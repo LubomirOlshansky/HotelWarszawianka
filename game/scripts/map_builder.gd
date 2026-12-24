@@ -258,6 +258,20 @@ var _lod2_footprints: Array = []
 ## The city objects plan, step 1: the collider's faces (three vertices each) by solid class
 ## ({StringName: PackedVector3Array}, a class of solidity.gd), filled through `_solid`.
 var _solids := {}
+## The Christmas set (landmarks.gd XMAS_SITES): its own meshes, `SolidXmas_<class>` bodies and signs, all in
+## this persistent group, so `show_xmas` takes them away and puts them back on both city paths.
+const XMAS_SET := &"xmas_set"
+const XMAS_BODY := "SolidXmas_"
+## Whether the set stands now (weather.gd `xmas`): the life round it (skaters, shoppers, the crowd at
+## the tree) reads it here. A city is built with it.
+var xmas_shown := true
+## Roof-grid cells the set covers: [roof height with it, without it, the tap grid's id with it, without it].
+@export_storage var _xmas_cells: Dictionary = {}
+var _xmas_lock := Mutex.new()  # a sector's build (the streamer's worker) adds cells while a switch reads them
+var _xmas_solids := {}
+var _xmas_on := false          # the set is being built now
+var _xmas_scratch := {}        # `_xmas_cells` of the build at hand
+var _xmas_under := PackedFloat32Array()  # the roof grid set aside while the set is built
 ## The city objects plan, step 4 (rule R2, game/tools/check_colliders.gd): when the check sets
 ## `note_solids`, every `_solid` call is kept in `solid_notes` as [class, faces, drawn, ground] (the
 ## faces as given, the call site's hint about its drawing: `_solid`; the ground under each
@@ -442,6 +456,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	landmark_info = marks.info
 	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
 	_build_parts(marks, false)
+	_keep_xmas_cells(marks.pick_grid())
 	_build_collision()
 	_index_raised()
 	# Step 7: the whole city's soft lines (soft_things.gd reads them from here with --monolithic).
@@ -1208,6 +1223,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	var ctx: Array = data.get("context", [])
 	_near = Rect2(ctx[0], ctx[1], ctx[2] - ctx[0], ctx[3] - ctx[1]) if ctx.size() == 4 else _sector_rect.grow(SECTOR_MARGIN)
 	_solids.clear()
+	_xmas_solids.clear()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# Lazy caches filled from `data`, which is this sector's file: kept from an earlier sector they would
@@ -1246,9 +1262,13 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		if not _wet_lamps.is_empty():
 			root.set_meta(&"wet_lamps", _wet_lamps)
 	if merge and not _cancelled():
+		_keep_xmas_cells(_marks.pick_grid())
 		_merge_roofs()
+		if not xmas_shown:
+			_swap_xmas_cells()  # the merge wrote the city as it is built, with the set
 	_merge = true
 	_solids.clear()
+	_xmas_solids.clear()
 	_wet_lamps = PackedFloat32Array()
 	_powisle_segs.clear()
 	_nowy_segs.clear()
@@ -1389,7 +1409,12 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if not _in_sector:
 		print("buildings: %d floating parts: %d lowered (%d to the ground), %d tiny left out · %d ms" % [floating_parts,
 				floating_parts - floating_dropped, floating_to_ground, floating_dropped, Time.get_ticks_msec() - t_parts])
+	var xmas := _new_surface()
+	xmas.none = roofs_only
+	marks.xmas_st = xmas
+	_xmas_scratch.clear()
 	marks.build(walls, _near if _in_sector else Rect2())
+	marks.xmas_st = null
 	if _cancelled():
 		return
 	if not roofs_only:
@@ -1437,8 +1462,10 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_add_mesh(walls, building_material, true)
+	_add_mesh(xmas, building_material, true, XMAS_SET)
 	_build_neon(keep, marks)
 	_build_landmark_signs(marks)
+	_build_landmark_signs(marks, true)
 	if _cancelled():
 		return
 
@@ -1566,13 +1593,116 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_load_tunnels()
 
 
-func _add_mesh(st, material: Material, shadows: bool) -> void:
+## `group`: a persistent group for the meshes (the prebuilt sector keeps it).
+func _add_mesh(st, material: Material, shadows: bool, group := &"") -> void:
 	for mesh in st.meshes(true):
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = material
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if group != &"":
+			mi.add_to_group(group, true)
 		_out.add_child(mi)
+
+
+## The Christmas set is being built (common.gd `_xmas_begin`): its roof heights go into an empty grid.
+func xmas_open() -> void:
+	_xmas_on = true
+	_xmas_under = _scratch_roof if _in_sector else _roof
+	var own := PackedFloat32Array()
+	own.resize(_xmas_under.size())
+	own.fill(NO_ROOF)
+	if _in_sector:
+		_scratch_roof = own
+	else:
+		_roof = own
+
+
+## The set is built: its heights join the city's (what is built next sees it standing, as the baked
+## map always did) and each of its cells keeps what is there without it. `pick`: the set's own
+## picking cells, joined into `under`, the landmarks' grid, which it returns. `box` holds the whole set, in plan.
+func xmas_close(box: Rect2, pick: PackedByteArray, under: PackedByteArray) -> PackedByteArray:
+	var own := _scratch_roof if _in_sector else _roof
+	var i0 := clampi(floori((box.position.x - _roof_x0) / ROOF_CELL), 0, _roof_nx - 1)
+	var i1 := clampi(floori((box.end.x - _roof_x0) / ROOF_CELL), 0, _roof_nx - 1)
+	var j0 := clampi(floori((box.position.y - _roof_z0) / ROOF_CELL), 0, _roof_nz - 1)
+	var j1 := clampi(floori((box.end.y - _roof_z0) / ROOF_CELL), 0, _roof_nz - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var k := j * _roof_nx + i
+			var id := pick.decode_u16(k * 2)
+			if own[k] == NO_ROOF and id == 0:
+				continue
+			var bare := _xmas_under[k]
+			var bare_id := under.decode_u16(k * 2)
+			if _xmas_scratch.has(k):  # another part of the set stands here already
+				var was: Array = _xmas_scratch[k]
+				bare = was[1] if bare <= float(was[0]) else bare
+				bare_id = was[3] if bare_id == int(was[2]) else bare_id
+			_xmas_under[k] = maxf(bare, own[k])
+			if id != 0:
+				under.encode_u16(k * 2, id)
+			_xmas_scratch[k] = [_xmas_under[k], bare, under.decode_u16(k * 2), bare_id]
+	if _in_sector:
+		_scratch_roof = _xmas_under
+	else:
+		_roof = _xmas_under
+	_xmas_under = PackedFloat32Array()
+	_xmas_on = false
+	return under
+
+
+## The Christmas set's cells of the build at hand (a sector: its own) into `_xmas_cells`, with what was
+## built over them since: another landmark's roof or tap cell stays when the set goes.
+func _keep_xmas_cells(grid: PackedByteArray) -> void:
+	if _xmas_scratch.is_empty():
+		return
+	var r := _cell_range() if _in_sector else Rect2i(0, 0, _roof_nx, _roof_nz)
+	var built := _scratch_roof if _in_sector else _roof
+	_xmas_lock.lock()
+	for k: int in _xmas_scratch:
+		if not r.has_point(Vector2i(k % _roof_nx, k / _roof_nx)):
+			continue
+		var c: Array = _xmas_scratch[k]
+		var id := grid.decode_u16(k * 2)
+		_xmas_cells[k] = [built[k], built[k] if built[k] > float(c[0]) else c[1], id, id if id != int(c[2]) else c[3]]
+	_xmas_lock.unlock()
+	_xmas_scratch.clear()
+
+
+## The Christmas set stands (`on`) or is gone: every loaded sector's, its cells of the roof and
+## picking grids (the helicopter's heights, the taps), the garlands and chandeliers of Krakowskie.
+func show_xmas(on: bool) -> void:
+	xmas_shown = on
+	_swap_xmas_cells()
+	for m: ShaderMaterial in cut_materials:
+		m.set_shader_parameter("fairy_lights", 1.0 if on else 0.0)
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group(XMAS_SET):
+			_show_xmas_node(n)
+
+
+func _swap_xmas_cells() -> void:
+	_xmas_lock.lock()
+	for k: int in _xmas_cells:
+		var c: Array = _xmas_cells[k]
+		_roof[k] = c[0] if xmas_shown else c[1]
+		_pick.encode_u16(k * 2, c[2] if xmas_shown else c[3])
+	_xmas_lock.unlock()
+
+
+## A sector comes in (main.gd `_on_sector_ready`, before its nodes join the city and again after).
+func show_xmas_in(sector: Node) -> void:
+	for n in sector.get_children():
+		if n.is_in_group(XMAS_SET):
+			_show_xmas_node(n)
+
+
+func _show_xmas_node(n: Node) -> void:
+	if n is CollisionObject3D:
+		(n as CollisionObject3D).collision_layer = 1 if xmas_shown else 0
+	elif n is Node3D:
+		(n as Node3D).visible = xmas_shown
 
 
 ## The baked occlusion map (tools/bake_ao.py): red the buildings' shade (the occlusion ghost
@@ -16525,9 +16655,11 @@ static func halo_quad(size: float) -> ArrayMesh:
 ## Loop 3e merge: the sectors share one Landmarks, whose `signs` grow with every landmark it
 ## builds, and a landmark can be built by more than one sector; so each sector takes only the
 ## signs standing in it, and the list is emptied after each build.
-func _build_landmark_signs(marks) -> void:
-	var list: Array = marks.signs.duplicate()
-	marks.signs.clear()
+## `xmas`: the Christmas set's own signs, in a holder of their own (XMAS_SET).
+func _build_landmark_signs(marks, xmas := false) -> void:
+	var from: Array = marks.xmas_signs if xmas else marks.signs
+	var list: Array = from.duplicate()
+	from.clear()
 	if _in_sector:
 		list = list.filter(func(s: Array) -> bool: return _sector_rect.has_point(Vector2((s[1] as Vector3).x, (s[1] as Vector3).z)))
 	if list.is_empty():
@@ -16551,7 +16683,9 @@ func _build_landmark_signs(marks) -> void:
 		colours.append(sign[4])
 		custom.append(Color(all.find(word), float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W, style, 0.0))
 	var holder := Node3D.new()
-	holder.name = "LandmarkSigns"
+	holder.name = "LandmarkSignsXmas" if xmas else "LandmarkSigns"
+	if xmas:
+		holder.add_to_group(XMAS_SET, true)
 	_out.add_child(holder)
 	_tree_multimesh(_shared["neon_quad"], _shared["neon"], spots, colours, custom, holder)
 	for c in holder.get_children():
@@ -17359,9 +17493,10 @@ const R2_DECK_GAP := {"none": "deck_gap"}
 ##         drop to the next piece).
 ## A site with no hint is held against the drawn meshes alone (the check's plan test).
 func _solid(cls: StringName, faces: PackedVector3Array, drawn := {}) -> void:
-	if not _solids.has(cls):
-		_solids[cls] = PackedVector3Array()
-	_solids[cls].append_array(faces)
+	var into := _xmas_solids if _xmas_on else _solids
+	if not into.has(cls):
+		into[cls] = PackedVector3Array()
+	into[cls].append_array(faces)
 	if note_solids:
 		_note_solid(cls, faces, drawn)
 
@@ -17379,10 +17514,20 @@ func _note_solid(cls: StringName, faces: PackedVector3Array, drawn: Dictionary) 
 
 ## The colliders: one StaticBody3D per solid class, `Solid_<class>` with meta "solid" = the class
 ## (step 1), in solidity.gd's order; all on layer 1, backface collision on, as the one body was.
+## The Christmas set's faces go into bodies of their own, `SolidXmas_<class>` (XMAS_SET).
 func _build_collision() -> void:
+	_file_solids(_solids)
+	_file_solids(_xmas_solids, true)
+	if not _in_sector:
+		var edge := _solid_body(&"edge")
+		_add_edge_walls(edge)
+		add_child(edge)
+
+
+func _file_solids(solids: Dictionary, xmas := false) -> void:
 	var order := Solidity.classes()
 	var extra: Array = []
-	for cls: StringName in _solids:
+	for cls: StringName in solids:
 		if not cls in order:
 			extra.append(cls)
 	if not extra.is_empty():
@@ -17390,9 +17535,9 @@ func _build_collision() -> void:
 		push_error("map: collider faces under classes solidity.gd doesn't know: %s" % [extra])
 		order.append_array(extra)
 	for cls: StringName in order:
-		if not _solids.has(cls):
+		if not solids.has(cls):
 			continue
-		var all: PackedVector3Array = _solids[cls]
+		var all: PackedVector3Array = solids[cls]
 		var faces := all
 		if _in_sector:
 			# Loop 3c: the faces whose centre lies in the sector (each face in exactly one).
@@ -17404,6 +17549,9 @@ func _build_collision() -> void:
 		if faces.is_empty():
 			continue
 		var body := _solid_body(cls)
+		if xmas:
+			body.name = XMAS_BODY + String(cls)
+			body.add_to_group(XMAS_SET, true)
 		if _in_sector:
 			# Loop 3d-2b: a sector's faces in shapes of at most COLLIDER_CHUNK faces, sorted by 64 m
 			# cell (each shape a compact patch). The physics server builds a shape made on the
@@ -17427,10 +17575,6 @@ func _build_collision() -> void:
 		shape.shape = concave
 		body.add_child(shape)
 		add_child(body)
-	if not _in_sector:
-		var edge := _solid_body(&"edge")
-		_add_edge_walls(edge)
-		add_child(edge)
 
 
 ## TD-26 (docs/architecture/tech-debt.md): the soft lines' colliders as the fences are by default

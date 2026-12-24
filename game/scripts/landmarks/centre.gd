@@ -6185,11 +6185,14 @@ func _build_cepelia(site: Dictionary) -> void:
 	var eu := (u0 + u1) * 0.5 + 3.0
 	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.35, pu + 0.35, v1 - CEP_RECESS - 0.35, v1 - CEP_RECESS + 0.35, b, b + CEP_LOW, Color("#2f6b5c"), M_STONE, Color("#2f6b5c"))
+	_xmas_begin()  # the garland only
+	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.5, pu + 0.5, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.7, b, b + 3.1, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
 	_ubox(eu - 2.8, eu + 2.8, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.75, b + 2.7, b + 3.3, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
 	for k in 7:
 		var gu := eu - 2.4 + 0.8 * float(k)
 		_ubox(gu - 0.14, gu + 0.14, v1 - CEP_RECESS + 0.72, v1 - CEP_RECESS + 0.82, b + 2.9, b + 3.2, Color("#d8343a"), M_LAMP, Color("#d8343a"))
+	_xmas_end(_box_of([_urect(eu - 3.0, eu + 3.0, v1 - CEP_RECESS, v1 - CEP_RECESS + 1.0)]).grow(4.0))
 	# The glass roof light in the middle of the roof (the city's 2026 render).
 	var um := (u0 + u1) * 0.5
 	var vm := (v0 + v1) * 0.5

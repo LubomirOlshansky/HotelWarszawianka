@@ -77,5 +77,7 @@ func build() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER)
 	mesh_instance.material_override = mat
+	mesh_instance.add_to_group(&"xmas_set")  # map_builder.gd XMAS_SET: the rides go with the market
+	mesh_instance.visible = map == null or map.get(&"xmas_shown") != false
 	part(mesh_instance)
 	count = batches.size()
