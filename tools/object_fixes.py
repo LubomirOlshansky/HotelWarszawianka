@@ -97,6 +97,33 @@ def point_fixes(data):
             for name, area in areas.items()}
 
 
+def _authored_paths_and_colours(out, areas, dry):
+    """`remove_paths` (a footway by the game coordinates of its first point: a path OSM draws through
+    a private yard, Karowa convent garden 2026-12-22) and `building_colours` ([x, z, wall, roof] by the
+    first corner of the outline) from road_objects.json point_fixes. Returns the notes of what changed."""
+    notes = []
+    areas = list(areas)
+    gone = {tuple(at) for area in areas for at in area.get("remove_paths", [])}
+    if gone:
+        keep = [w for w in out.get("paths", []) if tuple(w["p"][:2]) not in gone]
+        if len(keep) != len(out.get("paths", [])):
+            notes.append(f"paths {len(out['paths'])} → {len(keep)}")
+            if not dry:
+                out["paths"] = keep
+    paint = {(row[0], row[1]): row[2:4] for area in areas for row in area.get("building_colours", [])}
+    if paint:
+        n = 0
+        for b in out.get("buildings", []):
+            want = paint.get((b["p"][0], b["p"][1]))
+            if want and (b.get("c"), b.get("rc")) != (want[0], want[1]):
+                n += 1
+                if not dry:
+                    b["c"], b["rc"] = want[0], want[1]
+        if n:
+            notes.append(f"{n} building colours")
+    return notes
+
+
 def apply_point_fixes(out, dry=False):
     """Place photographed fixtures and parking bays on the baked map by their game coordinates."""
     areas = point_fixes(out).values()
@@ -105,6 +132,7 @@ def apply_point_fixes(out, dry=False):
     fixtures = [value for row in lamps for value in row]
     authored_parking = [value for row in parked for value in row[:2]]
     notes = []
+    notes += _authored_paths_and_colours(out, areas, dry)
     for key, stride, additions in (("lamps", 2, lamps), ("parked", 4, parked)):
         retire = {tuple(at) for area in areas for at in area.get("remove_" + key, [])}
         want = {tuple(row[:2]): row[:stride] for row in additions}
