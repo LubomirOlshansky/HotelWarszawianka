@@ -40,6 +40,7 @@ SAME = 0.15         # m: two ends this close are one point
 ALONG = 1.2         # m: a line that stops at the hole stops this near its edge, along the street
 MEET = 0.8          # m: a line's other half waits this near where it comes out
 SIDE = 1.0          # m outside the asphalt where the street's own kerb may stand
+NEAR = 150.0        # m: a map with no road this near the place does not hold it
 PAINT_SHORT = 1.0   # m: lane and cycle paint with nothing to meet ends this far before the hole's end
 JOINED = ("edge",)  # paint that must meet its other half; the rest may end in the open
 
@@ -155,12 +156,21 @@ def _lines(out, place, width):
     return notes
 
 
+def _covers(out, place):
+    """Whether this map has any road near the place: a bake of another box (tools/corner_rules_test.py's
+    small street) has nothing to join there. A street that only moved still stops the bake."""
+    a = place["a"]
+    return any(math.dist(p, a) < NEAR for r in out["roads"] for p in _pts(r["p"]))
+
+
 def apply(out):
     """Joins every PASSAGES place the map still has open; returns one line for the bake log."""
     import graft_graph
     done = []
     for place in PASSAGES:
         if joined(out, place):
+            continue
+        if not _covers(out, place):
             continue
         ra, rb = _road_at(out, place["a"]), _road_at(out, place["b"])
         if ra is None or rb is None or ra is rb:
@@ -176,7 +186,7 @@ def apply(out):
                                        ", ".join(f"{n} {k}" for k, n in sorted(notes.items()))))
     if done:
         out["graph"]["scc"] = graft_graph.scc_of(len(out["graph"]["nodes"]) // 2, out["graph"]["edges"], out["graph"]["portals"])
-    return ("joined " + "; ".join(done)) if done else f"{len(PASSAGES)} already joined"
+    return ("joined " + "; ".join(done)) if done else "nothing to join"
 
 
 def _inside(p, ring):
