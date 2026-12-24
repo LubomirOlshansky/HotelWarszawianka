@@ -49,7 +49,7 @@ Brand rule: no developer's, tower's or bank's name appears on screen. The signs 
 
 - **Office tower**: glass from floor to floor; slabs 1 m proud, every fifth deeper, each group of floors slid a little; planted edges on the lowest groups; a lit lobby.
 - **White tower**: a slot in the middle of every side; glazed bays and open terraces trade places floor by floor over copper undersides.
-- **Terracotta and stone towers**: one frame of slabs and uprights with a wide pane in every bay; creepers on the stone one.
+- **Terracotta and stone towers**: one frame of slabs and uprights with a wide pane in every bay; creepers on the stone one's lowest eight floors.
 - **Offices on Towarowa**: a bronze and a grey frame round glass over an open ground floor.
 - **Flats**: bands of balcony slabs with panes between; two-storey copper window frames on Gutenberga; beige bands on the house by Miedziana.
 - **Office House**: white slab edges and big teal panes, two slatted stair towers in the notches.
@@ -95,7 +95,7 @@ Profile: office_rows for the offices, flats_warm for the flats
 | --- | --- | --- | --- | --- |
 | edges | windows of every house | warm in flats, neutral in offices | dusk to midnight, a few late | `kit_panes` after `kit_use` |
 | lobby | office tower, white tower, pavilion, gallery café | warm (`#fff0d4`, `#ffe3b4`) | dusk to dawn | `M_PAVILION`, `kit_lobby` |
-| crown | six drums and four cones | soft white (`#edf1f1`) | dusk to dawn | `M_PAVILION` |
+| crown | six drums and four cones | soft cream (`#e6c79a`) between white slats | dusk to dawn | `M_LAMP` |
 | flood | round lamps hung under the hall's steel | warm (`#ffe2ae`) | dusk to dawn | `M_LAMP` |
 | letters | TOWAROWA 22 on the office tower, OSTATNI ŻURAW WOLI on the crane | warm neon | all night | `signs` |
 | aviation | the four towers | red | all night | `kit_aviation` |
@@ -104,7 +104,7 @@ By day and in rain: the low sun lights the slabs' edges and leaves the glass blu
 
 ## 8. Detail level and budget
 
-L3 exception, a whole quarter of sixteen buildings and a park, not one building: budget 46500 triangles (44,100 built), +0 draw calls (one shared mesh per sector).
+L3 exception, a whole quarter of sixteen buildings and a park, not one building: budget 46500 triangles (44,800 built), +0 draw calls (one shared mesh per sector).
 
 ## 9. Parts table
 
@@ -115,7 +115,7 @@ L3 exception, a whole quarter of sixteen buildings and a park, not one building:
 | terracotta tower | framed block, wavy crown | 25 x 33 m, 109 m | 91..116, 66..99 | `M_STONE`, `M_PANE` | 1 |
 | stone tower | framed block, creepers, flat cap | 23 x 26 m, 91 m | 131..154, 77..103 | `M_STONE`, `M_PANE` | 1 |
 | two offices | framed blocks with a terrace, screen, solar panels | 61 x 25 m, 35 m | 99..238, 31..68 | `M_STONE`, `M_PANE` | 2 |
-| terraces | block in planted slabs, six drums | 63 x 34 m, 26 m | 91..154, 126..160 | `M_STONE`, `M_PAVILION` | 5 |
+| terraces | block in planted slabs, six drums | 63 x 34 m, 26 m | 91..154, 126..160 | `M_STONE`, `M_LAMP` | 5 |
 | flats | stepped volumes in one outline per step | 70 x 35 m, 42 m; 72 x 55 m, 63 m; 67 x 74 m, 31 m | 171..243, 84..302 | `M_STONE`, `M_PANE` | 5 |
 | Office House and gallery | glass block with ledge, deck and roof with round openings | 69 x 66 m, 34 m; 22 x 39 m, 9 m | 2..71, 118..219 | `M_STONE`, `M_PANE` | 5 |
 | hall and pavilion | steel bars, columns, lamps; long hall with cones and steps | 78 x 41 m, 12 m; 68 x 15 m, 13 m | 72..167, 178..241 | `M_STONE`, `M_LAMP`, `M_PAVILION` | 3 |

@@ -62,6 +62,7 @@ const TQ_COPPER := Color("#9a5b45")
 const TQ_YELLOW := Color("#e9c21c")
 const TQ_GOLD := Color("#d9ae3c")
 const TQ_GLASS := Color("#8fb0c4")
+const TQ_GLASS_WARM := Color("#aeb2b0")
 const TQ_GLASS_DARK := Color("#4b5a63")
 const TQ_CORTEN := Color("#8a5236")
 
@@ -109,14 +110,14 @@ const TQ_TREES := [
 	[78.0, 262.0, 9.0, 3.2], [80.0, 272.0, 8.0, 2.8], [80.0, 293.0, 9.0, 3.0], [92.0, 296.0, 8.0, 2.8], [101.0, 299.0, 9.0, 3.1],
 	[112.0, 296.0, 10.0, 3.3], [121.0, 301.0, 8.0, 2.8], [131.0, 297.0, 9.0, 3.1], [141.0, 301.0, 10.0, 3.3], [150.0, 296.0, 8.0, 2.8],
 	[159.0, 301.0, 9.0, 3.1], [162.0, 288.0, 8.0, 2.8], [154.0, 282.0, 10.0, 3.3], [162.0, 272.0, 9.0, 3.0], [156.0, 262.0, 8.0, 2.8],
-	[162.0, 246.0, 9.0, 3.0], [140.0, 288.0, 9.0, 3.1], [118.0, 284.0, 8.0, 2.8], [139.0, 266.0, 8.0, 2.8], [113.0, 268.0, 7.0, 2.5],
+	[162.0, 246.0, 9.0, 3.0], [148.0, 289.0, 9.0, 3.1], [118.0, 284.0, 8.0, 2.8], [139.0, 266.0, 8.0, 2.8], [113.0, 268.0, 7.0, 2.5],
 	[146.0, 272.0, 9.0, 3.1], [104.0, 289.0, 8.0, 2.7], [126.0, 290.0, 9.0, 3.0],
 	# The thicket round its edges, a third of it pines (the last number).
 	[76.0, 246.0, 10.0, 2.4, 1], [75.5, 255.0, 9.0, 3.0], [76.0, 268.0, 11.0, 2.6, 1], [76.0, 279.0, 10.0, 3.2], [77.0, 288.0, 12.0, 2.8, 1],
 	[164.0, 252.0, 10.0, 2.4, 1], [165.0, 259.0, 9.0, 3.0], [165.0, 266.0, 11.0, 2.6, 1], [164.0, 280.0, 9.0, 3.0], [156.0, 290.0, 12.0, 2.8, 1],
 	[86.0, 299.0, 9.0, 3.0], [96.0, 302.0, 11.0, 2.6, 1], [105.0, 303.0, 9.0, 3.0], [116.0, 303.0, 12.0, 2.8, 1], [126.0, 298.0, 10.0, 3.2],
 	[137.0, 296.0, 11.0, 2.6, 1], [152.0, 302.0, 10.0, 3.2], [163.0, 296.0, 11.0, 2.6, 1], [122.0, 288.5, 8.0, 2.6], [98.0, 268.5, 8.0, 2.6],
-	[140.0, 283.0, 10.0, 2.4, 1], [153.0, 276.0, 9.0, 3.0], [145.0, 294.0, 9.0, 2.9], [110.0, 291.0, 9.0, 2.2, 1],
+	[153.0, 276.0, 9.0, 3.0], [110.0, 291.0, 9.0, 2.2, 1],
 ]
 
 
@@ -165,25 +166,49 @@ func _build_towarowa22(_site: Dictionary) -> void:
 	for r: Array in [TQ_AFI, TQ_DUO_A, TQ_GUT, TQ_OLD_HALL, TQ_PARK]:
 		g = minf(g, _ground_under(_tq_ring(r)))
 	_g = g
-	_tq_office_tower(g)
-	_tq_motion(g)
-	_tq_red(g)
-	_tq_grey(g)
-	_tq_duo(TQ_DUO_B, g, TQ_CONCRETE, Color("#7d7a73"))
-	_tq_duo(TQ_DUO_A, g, TQ_TEAL, TQ_BRONZE)
-	_tq_wronia(g)
-	_tq_flats(g)
-	_tq_gutenberga(g)
-	_tq_office_house(g)
-	_tq_pergola(g)
-	_tq_court_house(g)
+	_tq_office_tower(_tq_base([TQ_AFI, TQ_AFI_LOW]))
+	_tq_motion(_tq_base([TQ_MOTION]))
+	_tq_red(_tq_base([TQ_RED]))
+	_tq_grey(_tq_base([TQ_GREY]))
+	_tq_duo(TQ_DUO_B, _tq_base([TQ_DUO_B]), TQ_CONCRETE, Color("#7d7a73"))
+	_tq_duo(TQ_DUO_A, _tq_base([TQ_DUO_A]), TQ_TEAL, TQ_BRONZE)
+	_tq_wronia(_tq_base([TQ_WRONIA]))
+	_tq_flats(_tq_base(TQ_FLATS_PARTS))
+	_tq_gutenberga(_tq_base(TQ_GUT_PARTS))
+	var office := _tq_base([[2.0, 48.5, 118.5, 184.4], [48.5, 70.7, 123.0, 179.7]])
+	_tq_office_house(office)
+	_tq_pergola(office)
+	_tq_court_house(_tq_base(TQ_COURT_PARTS))
 	_tq_streets()
 	_tq_hall(g)
-	_tq_pavilion(g)
+	_tq_pavilion(_tq_base([TQ_PAVILION]))
 	_tq_park(g)
 	_tq_crane(g)
 	_tq_axes()
 	_mode = M_STONE
+
+
+## The level a house of `parts` (rects) stands on: the mean of the ground round them, with a plinth
+## down to the lowest of it. (The building pits are filled in map_builder.gd GRID_HOLD_RINGS.)
+func _tq_base(parts: Array) -> float:
+	var sum := 0.0
+	var count := 0
+	var low := INF
+	_tq_axes()
+	for r: Array in parts:
+		var ring := _tq_ring(r)
+		for i in ring.size():
+			for k in 8:
+				var p := ring[i].lerp(ring[(i + 1) % ring.size()], k / 8.0)
+				var h: float = map.terrain_height(p.x, p.y)
+				sum += h
+				low = minf(low, h)
+				count += 1
+	var base := sum / count
+	if base - low > 0.1:
+		for r: Array in parts:
+			_prism(_ring_out(_tq_ring(r), -0.12), low - 0.3, base, TQ_CONCRETE.darkened(0.25), Color(0, 0, 0, 0), M_STONE)
+	return base
 
 
 ## The quarter's trees go into the city's own tree list, so they take its seasons (the way
@@ -473,7 +498,7 @@ func _tq_motion(g: float) -> void:
 		_mode = M_STONE
 		for cheek: float in [-1.0, 1.0]:
 			var u := width * 0.5 + 2.46 * cheek
-			_wall(_w(u, -0.05), _w(u, -2.9), g + foot, top, -_a * cheek, Color("#76838b"))
+			_wall(_w(u, -0.05), _w(u, -2.9), g + foot, top, -_a * cheek, Color("#a5a8a6"))
 		for f in floors:
 			var y := g + foot + f * storey
 			var turn := (f / 2 + side) % 2 == 0
@@ -484,12 +509,12 @@ func _tq_motion(g: float) -> void:
 				# A wide window and a narrow one, swapped on the next floor.
 				var wide := u0 + (half * 0.36 if turn == (part == 0) else half * 0.64)
 				var narrow := u0 + (half * 0.80 if turn == (part == 0) else half * 0.20)
-				kit_panes([wide], [y + 0.55], half * 0.50, 2.45, TQ_GLASS, 0.05, home.call(part))
-				kit_panes([narrow], [y + 0.55], half * 0.20, 2.45, TQ_GLASS, 0.05, home.call(part + 2))
+				kit_panes([wide], [y + 0.55], half * 0.50, 2.45, TQ_GLASS_WARM, 0.05, home.call(part))
+				kit_panes([narrow], [y + 0.55], half * 0.20, 2.45, TQ_GLASS_WARM, 0.05, home.call(part + 2))
 			# The bay beside the slot: glazed on one side, a terrace on the other.
 			var bay_u := half - 1.6 if turn else width - half + 1.6
 			_kbox(bay_u - 1.9, bay_u + 1.9, 0.0, 2.1, y - 0.25, y + 0.55, TQ_WHITE.lightened(0.04))
-			_kquad(bay_u - 1.75, bay_u + 1.75, y + 0.55, y + 2.9, 2.02, TQ_GLASS, _lit(bay_u, y) if home.call(4) else pack_pane(1, 0.99, 0.75))
+			_kquad(bay_u - 1.75, bay_u + 1.75, y + 0.55, y + 2.9, 2.02, TQ_GLASS_WARM, _lit(bay_u, y) if home.call(4) else pack_pane(1, 0.99, 0.75))
 			_kquad(bay_u - 1.9, bay_u + 1.9, y - 0.42, y - 0.25, 2.1, TQ_COPPER)
 			# The slot's own window, deep in shade.
 			_kquad(width * 0.5 - 2.1, width * 0.5 + 2.1, y + 0.4, y + 3.0, -2.95, TQ_GLASS_DARK, _lit(width * 0.5, y) if home.call(5) else pack_pane(1, 0.99, 0.75))
@@ -565,14 +590,15 @@ func _tq_grey(g: float) -> void:
 		for k in n + 1:
 			var u := clampf(k * width / n, 0.3, width - 0.3)
 			_kbox(u - 0.3, u + 0.3, 0.2, 0.8, top, top + 3.4, TQ_STONE)
-		# Creepers on the terraces, thicker low down.
+		# Creepers on the lowest eight terraces, in runs of two or three bays, thicker low down.
 		var bays := floori(width / 2.4)
-		for k in 20 * bays:
-			var f := k / bays
-			if _hash01(k * 1.7, width) > 0.34 - 0.012 * f:
-				continue
-			var u := (k % bays + 0.5) * width / bays
-			kit_proud_block(u - 1.1, u + 1.1, 1.32, g + 5.0 + f * 3.35, g + 5.75 + f * 3.35, TQ_BED, 1))
+		for f in 8:
+			var k := floori(3.0 * _hash01(f * 1.7, width))
+			while k + 1 < bays:
+				var run := mini(2 + floori(2.0 * _hash01(k + f * 3.1, width)), bays - k)
+				if _hash01(k * 2.3 + f, width + 1.0) < 0.62 - 0.05 * f:
+					kit_proud_block(k * width / bays + 0.2, (k + run) * width / bays - 0.2, 1.32, g + 5.0 + f * 3.35, g + 5.75 + f * 3.35, TQ_BED, 1)
+				k += run + 1)
 	_tq_box(137.5, 147.5, 84.5, 95.5, top + 4.3, top + 9.0, Color("#5a5650"), Color("#6b675f"))
 	_tq_box(138.3, 146.7, 85.3, 94.7, top + 9.0, top + 9.08, Color("#4b4843"), Color("#4b4843"))
 	var at := _tq_ring(TQ_GREY)[0]
@@ -631,8 +657,8 @@ func _tq_wronia(g: float) -> void:
 		for f in 7:
 			var y := g + 4.2 + f * 3.55
 			for k in n:
-				# Planted stretches and bare ones trade places floor by floor, more bare than planted.
-				if (k + 2 * f + side) % 5 < 2:
+				# Planted stretches and bare ones trade places floor by floor, more planted than bare.
+				if (k + 2 * f + side) % 5 < 3:
 					var u := (k + 0.5) * width / n
 					kit_proud_block(u - width / n * 0.42, u + width / n * 0.42, 1.7, y, y + 0.6, TQ_GREEN.darkened(0.08 * float((k + f) % 3)), 1)
 			if f < 6:
@@ -643,7 +669,9 @@ func _tq_wronia(g: float) -> void:
 	for k in 6:
 		_tq_axes()
 		var c := _w(lerpf(97.0, 148.0, k / 5.0), 145.0)
-		_prism(_circle(c, 3.3, 12), top, top + 5.8, Color("#edf1f1"), Color("#dfe3e2"), M_PAVILION + 0.5, M_STONE)
+		_prism(_circle(c, 3.0, 12), top, top + 4.0, Color("#e6c79a"), Color("#e4e1da"), M_LAMP, M_STONE)
+		for slat in 3:
+			_prism(_circle(c, 3.3, 12), top + 0.1 + slat * 1.4, top + 1.05 + slat * 1.4, Color("#ece9e2"), Color("#e4e1da"), M_STONE, M_STONE)
 	_tq_box(117.0, 128.0, 131.0, 136.0, top, top + 2.2, TQ_CONCRETE)
 	# A meadow in patches over the pale gravel.
 	for bed: Array in [[93.0, 104.0, 128.0, 137.0], [106.0, 115.0, 129.0, 139.5], [130.0, 141.0, 128.0, 136.5], [143.0, 152.0, 130.0, 139.0],
@@ -719,9 +747,9 @@ func _tq_gutenberga(g: float) -> void:
 			# Two storeys of glass in a copper frame, a step round the tower at a time.
 			for f in range(1, floors - 1, 3):
 				var u := width * (0.72 if (f / 3 + side) % 2 == 0 else 0.87)
-				var y := g + 4.6 + f * storey
-				kit_proud_block(u - 1.35, u + 1.35, 1.05, y - 0.4, y + 2.0 * storey - 0.9, TQ_COPPER, 1)
-				_kquad(u - 0.95, u + 0.95, y + 0.1, y + 2.0 * storey - 1.4, 1.11, TQ_GLASS, _lit(u, y)))
+				_tq_copper_window(u, g + 4.6 + f * storey, storey)
+			for f in range(2, floors - 1, 3):
+				_tq_copper_window(width * (0.42 if (f / 3 + side) % 2 == 0 else 0.28), g + 4.6 + f * storey, storey))
 		var crown: float = p[5]
 		if crown > 0.0:
 			_tq_roof(ring, top, TQ_GREEN, 0.5, Color("#efeae0"))
@@ -821,7 +849,9 @@ func _tq_pergola(g: float) -> void:
 	_prism(rim, roof + 2.8, roof + 3.1, TQ_WHITE, Color(0, 0, 0, 0), M_STONE)
 	_mode = M_STONE
 	_strip(_circle(c, 3.8, 16), rim, roof + 3.1, TQ_WHITE)
-	_collide(_tq_ring([49.0, 60.0, 206.5, 216.0]))
+	_collide(_tq_ring([49.0, 62.0, 206.5, 216.0]))
+	_collide(_circle(_w(55.0, 192.0), 1.6, 5))
+	_collide(_circle(_w(57.5, 199.0), 1.8, 5))
 	_tq_bush(55.0, 192.0, g + 0.2, 1.6, 3.4, TQ_GREEN)
 	_tq_bush(57.5, 199.0, g + 0.2, 1.8, 4.0, TQ_BED)
 
@@ -882,6 +912,12 @@ func _tq_court_house(g: float) -> void:
 	_tq_sheet(_tq_blob([Vector2(197, 250), Vector2(217, 249), Vector2(218, 279), Vector2(198, 280)]), 0.24, TQ_LAWN)
 	_tq_beds([[198.0, 217.0, 250.0, 255.0], [198.0, 217.0, 273.0, 279.0]], 12)
 	_no_roof = false
+
+
+## Two storeys of glass in a copper frame, proud of the balconies.
+func _tq_copper_window(u: float, y: float, storey: float) -> void:
+	kit_proud_block(u - 1.35, u + 1.35, 1.05, y - 0.4, y + 2.0 * storey - 0.9, TQ_COPPER, 1)
+	_kquad(u - 0.95, u + 0.95, y + 0.1, y + 2.0 * storey - 1.4, 1.11, TQ_GLASS, _lit(u, y))
 
 
 ## A copper wall folded like a curtain round `ring`, folds `step` wide and `deep` out, both faces.
@@ -1055,7 +1091,9 @@ func _tq_beds(beds: Array, each: int) -> void:
 			var t := lerpf(b[2], b[3], _hash01(k * 2.7 + i, 7.7 + float(b[0])))
 			_tq_axes()
 			var at := _w(s, t)
-			_tq_bush(s, t, map.terrain_height(at.x, at.y) + 0.2, 0.8 + 0.7 * _hash01(k, s), 0.8 + 0.5 * _hash01(t, k), tones[(k + i) % tones.size()])
+			var r := 0.8 + 0.7 * _hash01(k, s)
+			_tq_bush(s, t, map.terrain_height(at.x, at.y) + 0.2, r, 0.8 + 0.5 * _hash01(t, k), tones[(k + i) % tones.size()])
+			_collide(_circle(at, r, 5))
 
 
 ## Ground over a rect of the current frame that follows the terrain: 10 m cells, each corner `dy`
@@ -1116,27 +1154,29 @@ func _tq_hall(g: float) -> void:
 	var c := _w(105.0, 200.0)
 	var yp: float = map.terrain_height(c.x, c.y)
 	_prism(_circle(c, 4.4, 14), yp, yp + 0.6, TQ_CORTEN, TQ_WATER, M_STONE, M_STONE)
-	# Yellow: columns, two chords and close purlins, 6 m by 6 m.
-	for i in 7:
-		var s := lerpf(89.0, 121.0, i / 6.0)
-		_tq_beam(Vector3(s, top, 178.0), Vector3(s, top, 219.0), 0.7, TQ_YELLOW)
-		_tq_beam(Vector3(s, top - 2.2, 178.0), Vector3(s, top - 2.2, 219.0), 0.5, TQ_YELLOW)
-		# Diagonals only in the end frames: a pixel or two wide, they would blur the rest.
-		for j in (6 if i in [0, 5, 6] else 0):
+	# Yellow: five deep trusses pitched to a ridge, tied by five purlins.
+	var rise := func(t: float) -> float: return top + 2.8 * (1.0 - absf(t - 198.5) / 20.5)
+	for i in 5:
+		var s := lerpf(89.0, 121.0, i / 4.0)
+		for half: Array in [[178.0, 198.38], [198.62, 219.0]]:
+			_tq_beam(Vector3(s, rise.call(half[0]), half[0]), Vector3(s, rise.call(half[1]), half[1]), 0.9, TQ_YELLOW)
+		_tq_beam(Vector3(s, top - 1.6, 178.0), Vector3(s, top - 1.6, 219.0), 0.6, TQ_YELLOW)
+		for j in 6:
 			var t0 := lerpf(178.0, 219.0, j / 6.0) + 0.35
 			var t1 := lerpf(178.0, 219.0, (j + 1) / 6.0) - 0.35
-			var up := (i + j) % 2 == 0
-			_tq_beam(Vector3(s, top - (2.1 if up else 0.1), t0), Vector3(s, top - (0.1 if up else 2.1), t1), 0.42, TQ_YELLOW)
-	for j in 9:
-		var t := lerpf(178.0, 219.0, j / 8.0)
-		_tq_beam(Vector3(89.0, top + 0.32, t), Vector3(121.0, top + 0.32, t), 0.48, TQ_YELLOW.lightened(0.06))
+			var up := j % 2 == 0
+			_tq_beam(Vector3(s, top - 1.6 if up else rise.call(t0) - 0.1, t0), Vector3(s, rise.call(t1) - 0.1 if up else top - 1.6, t1),
+					0.45, TQ_YELLOW.darkened(0.08))
+	for j in 5:
+		var t := lerpf(178.6, 218.4, j / 4.0)
+		_tq_beam(Vector3(89.0, rise.call(t) + 0.5, t), Vector3(121.0, rise.call(t) + 0.5, t), 0.55, TQ_YELLOW.lightened(0.06))
 	# White: portal trusses every 9 m, tied along the edges.
 	for i in 6:
 		var s := lerpf(124.0, 167.0, i / 5.0)
 		_tq_beam(Vector3(s, top, 178.0), Vector3(s, top, 219.0), 0.7, TQ_WHITE)
 		_tq_beam(Vector3(s, top - 1.9, 178.0), Vector3(s, top - 1.9, 219.0), 0.56, TQ_WHITE)
 		# Diagonals only in the end frames: a pixel or two wide, they would blur the rest.
-		for j in (6 if i in [0, 5, 6] else 0):
+		for j in (6 if i in [0, 5] else 0):
 			var t0 := lerpf(178.0, 219.0, j / 6.0) + 0.35
 			var t1 := lerpf(178.0, 219.0, (j + 1) / 6.0) - 0.35
 			var up := (i + j) % 2 == 0
@@ -1148,14 +1188,15 @@ func _tq_hall(g: float) -> void:
 		var s := lerpf(89.0, 167.0, i / 6.0)
 		for t: float in [178.0, 219.0]:
 			var overgrown := (i + int(t)) % 3 == 0
-			_tq_box(s - 0.45, s + 0.45, t - 0.45, t + 0.45, g, top - 0.3, TQ_BED if overgrown else (TQ_YELLOW if s < 122.0 else TQ_CONCRETE))
+			var thick := 0.4 if s < 122.0 or s > 160.0 else 0.6
+			_tq_box(s - thick, s + thick, t - thick, t + thick, g, top - 0.3, TQ_BED if overgrown else (TQ_YELLOW if s < 122.0 else TQ_CONCRETE))
 	# Round lamps hung from the frame: they glow over the grass at night.
 	for i in 7:
 		for j in 3:
 			var s := lerpf(96.0, 163.0, i / 6.0)
 			var t := lerpf(186.0, 212.0, j / 2.0)
 			var p := _w(s, t)
-			_prism(_circle(p, 0.75, 8), top - 4.6, top - 4.4, Color("#ffe2ae"), Color("#fff3d8"), M_LAMP, M_LAMP)
+			_prism(_circle(p, 1.1, 8), top - 4.6, top - 4.4, Color("#ffd79a"), Color("#ffdca6"), M_LAMP, M_LAMP)
 			_tq_box(s - 0.04, s + 0.04, t - 0.04, t + 0.04, top - 4.4, top - 1.9, TQ_BRONZE)
 	_collide(_tq_ring(r))
 
@@ -1211,6 +1252,7 @@ func _tq_pavilion(g: float) -> void:
 	for s0: float in [74.5, 131.5]:
 		for k in 6:
 			_tq_box(s0, s0 + 7.0, 235.0, 241.0 - k * 1.0, g, g + 0.62 * (k + 1), TQ_CONCRETE)
+		_collide(_tq_ring([s0, s0 + 7.0, 235.0, 241.0]))
 	# The house's old name on the brick, both ends of the park front.
 	kit_front_out(ring[2], ring[3], TQ_T)
 	kit_face(0.02)
@@ -1223,32 +1265,35 @@ func _tq_pavilion(g: float) -> void:
 ## that wind between dense beds, a pink and mint playground, a blue round canopy and a pond.
 func _tq_park(g: float) -> void:
 	_no_roof = true
-	_tq_sheet(_tq_rect_points([73.0, 166.6, 236.0, 307.0]), 0.25, TQ_BED.lightened(0.06))
+	_tq_sheet(_tq_rect_points([73.0, 166.6, 236.0, 307.0]), 0.19, TQ_BED.lightened(0.06))
 	# The open lawns.
 	_tq_sheet(_tq_blob([Vector2(86, 243), Vector2(108, 241.5), Vector2(132, 243), Vector2(133, 258), Vector2(120, 266), Vector2(98, 265), Vector2(85, 256)]),
-			0.30, TQ_LAWN)
-	_tq_sheet(_tq_blob([Vector2(140, 247), Vector2(157, 243), Vector2(160, 256), Vector2(148, 262), Vector2(138, 257)]), 0.30, TQ_LAWN)
-	_tq_sheet(_tq_blob([Vector2(112, 272), Vector2(124, 270), Vector2(126, 283), Vector2(113, 287)]), 0.30, TQ_LAWN)
-	_tq_sheet(_tq_blob([Vector2(138, 270), Vector2(154, 268), Vector2(159, 279), Vector2(146, 285), Vector2(136, 280)]), 0.30, TQ_LAWN)
+			0.23, TQ_LAWN)
+	_tq_sheet(_tq_blob([Vector2(140, 247), Vector2(157, 243), Vector2(160, 256), Vector2(148, 262), Vector2(138, 257)]), 0.23, TQ_LAWN)
+	_tq_sheet(_tq_blob([Vector2(112, 272), Vector2(124, 270), Vector2(126, 283), Vector2(113, 287)]), 0.23, TQ_LAWN)
+	_tq_sheet(_tq_blob([Vector2(138, 270), Vector2(154, 268), Vector2(159, 279), Vector2(146, 285), Vector2(136, 280)]), 0.23, TQ_LAWN)
 	# Paths, each a finger's height over the one it crosses.
-	_tq_path([Vector2(74, 240), Vector2(90, 239), Vector2(110, 238.6), Vector2(130, 239), Vector2(150, 239.5), Vector2(166, 241)], 4.0, 0.34, TQ_SAND)
-	_tq_path([Vector2(82, 239), Vector2(80, 252), Vector2(88, 266), Vector2(108, 270), Vector2(128, 266), Vector2(136, 254), Vector2(136, 240)], 3.6, 0.38, TQ_SAND)
-	_tq_path([Vector2(108, 270), Vector2(107, 280), Vector2(118, 290), Vector2(130, 284), Vector2(131, 272), Vector2(128, 266)], 3.2, 0.42, TQ_SAND)
-	_tq_path([Vector2(130, 284), Vector2(143, 290), Vector2(158, 285), Vector2(163, 272), Vector2(158, 262), Vector2(146, 265), Vector2(131, 272)], 3.2, 0.46, TQ_SAND)
-	_tq_path([Vector2(88, 266), Vector2(84, 280), Vector2(90, 292), Vector2(106, 294), Vector2(118, 290)], 3.2, 0.46, TQ_SAND)
-	_tq_path([Vector2(106, 294), Vector2(110, 306)], 3.0, 0.50, TQ_SAND)
-	_tq_path([Vector2(143, 290), Vector2(146, 307)], 3.0, 0.50, TQ_SAND)
+	_tq_path([Vector2(74, 240), Vector2(90, 239), Vector2(110, 238.6), Vector2(130, 239), Vector2(150, 239.5), Vector2(166, 241)], 4.0, 0.26, TQ_SAND)
+	_tq_path([Vector2(82, 239), Vector2(80, 252), Vector2(88, 266), Vector2(108, 270), Vector2(128, 266), Vector2(136, 254), Vector2(136, 240)], 3.6, 0.28, TQ_SAND)
+	_tq_path([Vector2(108, 270), Vector2(107, 280), Vector2(118, 290), Vector2(130, 284), Vector2(131, 272), Vector2(128, 266)], 3.2, 0.30, TQ_SAND)
+	_tq_path([Vector2(130, 284), Vector2(143, 290), Vector2(158, 285), Vector2(163, 272), Vector2(158, 262), Vector2(146, 265), Vector2(131, 272)], 3.2, 0.33, TQ_SAND)
+	_tq_path([Vector2(88, 266), Vector2(84, 280), Vector2(90, 292), Vector2(106, 294), Vector2(118, 290)], 3.2, 0.33, TQ_SAND)
+	_tq_path([Vector2(106, 294), Vector2(110, 306)], 3.0, 0.36, TQ_SAND)
+	_tq_path([Vector2(143, 290), Vector2(146, 307)], 3.0, 0.36, TQ_SAND)
 	# The sand circle round the blue canopy.
-	_tq_sheet(_tq_circle(Vector2(134.0, 277.5), 7.0), 0.54, TQ_SAND)
+	_tq_sheet(_tq_circle(Vector2(134.0, 277.5), 7.0), 0.36, TQ_SAND)
 	# The playground: two soft circles, pink and mint, with a hill, a slide and a swing in them.
-	_tq_sheet(_tq_blob([Vector2(92, 272), Vector2(103, 272.5), Vector2(104, 283), Vector2(96, 288), Vector2(90, 281)]), 0.35, Color("#dc9a94"))
-	_tq_sheet(_tq_blob([Vector2(94, 275), Vector2(100, 275), Vector2(100, 280), Vector2(94, 280)]), 0.40, Color("#9fd3bd"))
+	_tq_sheet(_tq_blob([Vector2(92, 272), Vector2(103, 272.5), Vector2(104, 283), Vector2(96, 288), Vector2(90, 281)]), 0.27, Color("#dc9a94"))
+	_tq_sheet(_tq_blob([Vector2(94, 275), Vector2(100, 275), Vector2(100, 280), Vector2(94, 280)]), 0.31, Color("#9fd3bd"))
 	_no_roof = false
 	_tq_axes()
 	var play := _w(97.0, 277.0)
-	var yp: float = map.terrain_height(play.x, play.y) + 0.35
+	var yp: float = map.terrain_height(play.x, play.y) + 0.27
 	_tq_bush(101.0, 281.5, yp, 2.4, 1.5, Color("#e8b26a"))
 	_tq_box(93.0, 95.0, 281.0, 283.0, yp, yp + 2.2, Color("#d75f52"), Color("#e8a23c"))
+	_collide(_circle(_w(101.0, 281.5), 2.4, 5))
+	_collide(_tq_ring([93.0, 95.0, 276.6, 283.0]))
+	_tq_axes()
 	_tq_beam(Vector3(94.0, yp + 2.1, 281.0), Vector3(94.0, yp + 0.2, 276.6), 0.7, Color("#e8c94a"))
 	for s: float in [98.0, 102.0]:
 		_tq_box(s - 0.08, s + 0.08, 273.9, 274.1, yp, yp + 2.6, Color("#4f7fb8"))
@@ -1269,20 +1314,39 @@ func _tq_park(g: float) -> void:
 			poly.append(w)
 			low = minf(low, map.terrain_height(w.x, w.y))
 		_prism(poly, low, low + 0.75 + 0.28 * i, TQ_CONCRETE, TQ_CONCRETE.lightened(0.08), M_STONE, M_STONE)
+		_collide(poly)
 	# The blue canopy, the pond, and four blue parasols by Miedziana.
 	var disc := _w(134.0, 277.5)
 	var yd: float = map.terrain_height(disc.x, disc.y)
-	_prism(_circle(disc, 4.2, 16), yd + 3.2, yd + 3.55, Color("#2f7fc0"), Color("#3f94d6"), M_STONE, M_STONE)
+	_prism(_circle(disc, 5.0, 16), yd + 3.2, yd + 3.55, Color("#2f7fc0"), Color("#3f94d6"), M_STONE, M_STONE)
 	_prism(_circle(disc, 0.22, 6), yd, yd + 3.2, TQ_WHITE, Color(0, 0, 0, 0), M_STONE)
 	var pond := _w(149.0, 252.0)
 	var yw: float = map.terrain_height(pond.x, pond.y)
 	_prism(_circle(pond, 5.0, 16), yw, yw + 0.55, TQ_CORTEN, TQ_WATER, M_STONE, M_STONE)
+	_collide(_circle(pond, 5.0, 16))
 	for p: Vector2 in [Vector2(78, 298), Vector2(83, 301), Vector2(79, 304), Vector2(86, 305)]:
 		var at := _wl(p)
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_circle(at, 0.08, 5), y, y + 2.5, TQ_WHITE, Color(0, 0, 0, 0), M_STONE)
 		_mode = M_STONE
 		_frustum(_circle(at, 1.9, 8), y + 2.4, _circle(at, 0.2, 8), y + 3.0, Color("#3f94d6"), Color("#3f94d6"))
+	# Big drifts of one flower each along the paths, the park's colour from above.
+	for drift: Array in [[143.0, 262.0, 4.5, 2.4, 0], [121.0, 283.5, 4.0, 2.2, 1], [111.0, 299.0, 5.0, 2.4, 0], [133.0, 301.0, 5.0, 2.2, 2],
+			[142.0, 294.0, 3.4, 2.6, 1], [150.0, 268.0, 3.6, 2.2, 2], [80.0, 273.0, 2.2, 5.0, 0], [79.0, 260.0, 2.2, 4.5, 1],
+			[98.0, 299.5, 4.6, 2.0, 2], [156.0, 296.0, 4.0, 2.6, 0], [117.0, 266.0, 4.6, 1.8, 2]]:
+		var poly := PackedVector2Array()
+		var low := INF
+		var high := -INF
+		for k in 9:
+			var a := TAU * k / 9.0
+			var wave := 0.82 + 0.3 * _hash01(k * 1.9, float(drift[0]))
+			var w := _wl(Vector2(float(drift[0]) + cos(a) * float(drift[2]) * wave, float(drift[1]) + sin(a) * float(drift[3]) * wave))
+			poly.append(w)
+			low = minf(low, map.terrain_height(w.x, w.y))
+			high = maxf(high, map.terrain_height(w.x, w.y))
+		var tone: Color = [Color("#8d6aa0"), Color("#d69aae"), Color("#e8e2dc")][int(drift[4])]
+		_prism(poly, low, high + 0.95, TQ_BED, tone, M_STONE, M_STONE)
+		_collide(poly)
 	_tq_beds([[75.0, 83.0, 243.0, 262.0], [138.0, 146.0, 243.0, 248.0], [75.0, 82.0, 266.0, 290.0], [108.0, 126.0, 294.0, 305.0],
 			[128.0, 142.0, 292.0, 305.0], [148.0, 165.0, 288.0, 305.0], [88.0, 104.0, 296.0, 305.0], [160.0, 165.0, 246.0, 268.0],
 			[139.0, 143.0, 266.0, 286.0], [110.0, 126.0, 262.0, 268.0]], 11)
