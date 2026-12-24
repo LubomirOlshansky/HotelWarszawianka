@@ -3045,6 +3045,7 @@ func tick(step: float) -> void:
 	var steps_lvl := 0.0
 	var plan_lvl := 0.0
 	var any_held := not _held_sites.is_empty()
+	var xmas: bool = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
 	for s in sites:
 		var kind := str(s["kind"])
 		var want := 0
@@ -3065,9 +3066,9 @@ func tick(step: float) -> void:
 			"kladka":
 				want = roundi(int(s["max"]) * k * steps_level(hour, month, rain, sunset))
 			"jarmark":
-				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
+				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if xmas else 0
 			"wiecha":
-				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if xmas else 0
 			"fontann":
 				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
