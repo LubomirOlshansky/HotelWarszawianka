@@ -1480,10 +1480,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the run or shell at %s is not replaced by its model" % [key, at])
 	var row73_neighbours := {
-		"przezdziecki": [Vector2(-82.52, -52.95), Vector2(-82.99, -81.46), Vector2(-108.04, -38.24),
+		"przezdziecki": [Vector2(-82.52, -52.95), Vector2(-82.99, -81.46),
 				Vector2(-23.43, -92.56), Vector2(-24.59, -64.59), Vector2(-9.48, -76.67)],
-		"bibl_krasinskich": [Vector2(-165.09, -157.61), Vector2(-147.98, -118.56), Vector2(-144.81, -109.24),
-				Vector2(-179.64, -177.51)],
+		"bibl_krasinskich": [Vector2(-179.64, -177.51)],
 	}
 	for key: String in row73_neighbours:
 		for at: Vector2 in row73_neighbours[key]:
@@ -1492,9 +1491,20 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var foksal8: Dictionary = marks.skin_of("adwentysci")
 	if foksal8.is_empty() or not is_same(foksal8, marks.skin_at(Rect2(-82.62, -53.05, 0.2, 0.2))):
 		problems.append("przezdziecki: Foksal 8 lost its existing skin")
-	# The long courtyard range and the block across Okólnik already have their own street models.
-	for neighbour: Array in [[Vector2(-190.26, -156.22), "blk_157249691"],
-			[Vector2(-90.11, -178.07), "blk_1390127"]]:
+	# The houses round the library and Foksal 10 are their own sites since 2026-12-22 (landmarks/okolnik.gd).
+	var okolnik := {
+		Vector2(-165.09, -157.61): "okolnik_9a", Vector2(-147.98, -118.56): "okolnik_9",
+		Vector2(-144.81, -109.24): "szczygla_slab", Vector2(-108.04, -38.24): "foksal_10",
+		Vector2(-190.26, -156.22): "kopernika_8", Vector2(-119.0, -69.0): "foksal_city",
+		Vector2(-161.45, -59.46): "szczygla_8", Vector2(-177.0, -51.0): "kopernika_6",
+		Vector2(30.48, 29.48): "smolna_10a",
+	}
+	for at: Vector2 in okolnik:
+		var key: String = okolnik[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: the run or shell at %s is not replaced by its model" % [key, at])
+	# The block across Okólnik already has its own street model.
+	for neighbour: Array in [[Vector2(-90.11, -178.07), "blk_1390127"]]:
 		var at: Vector2 = neighbour[0]
 		var block: String = neighbour[1]
 		if not _host_at(marks, at, {}).is_empty() or not marks.replaces(at) or not marks.sites.any(

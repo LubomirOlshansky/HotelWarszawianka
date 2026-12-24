@@ -24,7 +24,8 @@ extends SceneTree
 ##    only from a stop (the pull is dry's from SPIN_V), a lift-off in a turn swings the tail and it is
 ##    caught within SWING_CAUGHT s; never in the drag, on the bike, aiming or under the road nitro;
 ##  - the Realnie winter (F 2026-12-22, plan v2 Astra 6.3) on the real car (`_snow_drive`): the target
-##    card's bands, the gates, the stop sight, and a dry road that drives exactly as without it.
+##    card's bands, the gates, the stop sight, and a dry road that drives exactly as without it; the DEV
+##    row „Zima: poślizg" only widens or narrows the slide; the wheels' spin is there at a launch alone.
 ## The table it prints is the PR's numbers (0-50, 60-100, distance to 90 %, top).
 ##   godot --headless --path game --script res://tools/check_car_balance.gd
 
@@ -273,6 +274,18 @@ func _tune_presets() -> void:
 	_expect(FeelTune.trial.is_empty() and FeelTune.trial_step == 0 and player.tune.is_empty(), "driving feel: a run that starts puts the game back")
 	kit.on = true
 	_expect(not FeelTune.pick(player, "feel_trial", 2, kit) and FeelTune.trial.is_empty(), "driving feel: refused while an activity runs")
+	# „Zima: poślizg" (the winter plan v2, part B): the steps round trip, the game's step leaves no key,
+	# the other rows stay, and a run that starts puts the game back.
+	kit.on = false
+	for i in FeelTune.SNOW.size():
+		_expect(FeelTune.pick(player, "feel_snow", i, kit) and int(FeelTune.state(player)["feel_snow"]) == i
+				and player.tune.has("snow") == (i != FeelTune.SNOW_GAME), "winter row: step %d round trips" % i)
+	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and int(FeelTune.state(player)["feel_snow"]) == FeelTune.SNOW.size() - 1
+			and FeelTune.pick(player, "feel_snow", 0, kit) and int(FeelTune.state(player)["feel_speed"]) == 2, "winter row: it and the 0-100 row keep each other")
+	kit.run_started.emit(null)
+	_expect(player.tune.is_empty() and int(FeelTune.state(player)["feel_snow"]) == FeelTune.SNOW_GAME, "winter row: a run that starts puts the game back")
+	kit.on = true
+	_expect(not FeelTune.pick(player, "feel_snow", 2, kit) and player.tune.is_empty(), "winter row: refused while an activity runs")
 	player.free()
 	print("tuning    0-50  0-100   top   98 %% in")
 	var game_100 := 0.0
@@ -465,10 +478,11 @@ const DT_SIM := 1.0 / 60.0
 ## The real car on a flat empty plane (car.gd `_physics_process` stepped by hand at DT_SIM, no map, no
 ## forced speed): a run of `frames` steps from `kmh` straight ahead with `input` (Callable(c, frame)
 ## setting the controls), Realnie unless `realnie` is false, car `id` at engine stage 0 on slider
-## `character`. Rows per completed step: [beta deg (signed, body to ground velocity), forward km/h,
+## `character`, tuned by `tune` (feel_tune.gd). Rows per completed step: [beta deg (signed, body to ground velocity), forward km/h,
 ## swing rad/s, travel heading rad, ground m, body heading rad (unwrapped), ground km/h].
-func _drive(snow: float, kmh: float, frames: int, input: Callable, realnie := true, id := "hatch", character := Settings.CHARACTER_DEFAULT) -> Array:
+func _drive(snow: float, kmh: float, frames: int, input: Callable, realnie := true, id := "hatch", character := Settings.CHARACTER_DEFAULT, tune := {}) -> Array:
 	var c := _car(id, 0)
+	c.set_tune(tune)
 	c.set_character(character, realnie)
 	_expect(c.weighty == realnie, "winter drive: %s is %s Realnie" % [id, "not" if realnie else "still"])
 	root.add_child(c)
@@ -711,12 +725,55 @@ func _snow_drive() -> void:
 				worst = "%s %.0f" % [car["id"], ch]
 			_expect(_peak(r, 0, 240) <= cap and float(r[239][1]) > 20.0, "winter: %s on slider %.0f slips %.1f deg (at most %.1f) at %.0f km/h"
 					% [car["id"], ch, _peak(r, 0, 240), cap, r[239][1]])
+	_slide_row(full, go)
+	_spin()
 	_gates()
 	_dry_same()
 	print("winter: full lock 1/3 s %.1f/%.1f deg, line %.2fx; lift %.1f->%.1f (+1 s %.1f); stab %.1f->%.1f (+1 s %.1f); catch %.2f / counter %.2f s; stop 50 %.1f (dry %.1f), 80 %.1f (dry %.1f, today %.1f) m; 0-30 %.2f (dry %.2f) s; lane change %.2f deg; fleet worst %.1f deg (%s)"
 			% [s1, s3, ratio, kicks[0][0], kicks[0][1], kicks[0][2], kicks[1][0], kicks[1][1], kicks[1][2], catches[0], catches[1],
 			stops[0][1], stops[0][0], stops[1][1], stops[1][0], stops[1][2], t30, d30, _peak(ls, 0, 120), most, worst])
 	_stop_sight()
+
+
+## The DEV row „Zima: poślizg" (feel_tune.gd SNOW): each step slides further than the one before, none
+## spins (the loosest car included, at most SNOW_HOLD_TOP), and the launch and a dry road never notice it.
+func _slide_row(full: Callable, go: Callable) -> void:
+	var said: Array[String] = []
+	var last := 0.0
+	var launch := -1.0
+	var dry := _drive(0.0, 50.0, 180, full)
+	for i in FeelTune.SNOW.size():
+		var tune := FeelTune.tune_of(0, 0, 0, i)
+		var slid := absf(float(_drive(1.0, 50.0, 180, full, true, "hatch", Settings.CHARACTER_DEFAULT, tune)[179][0]))
+		_expect(slid >= last + 3.0, "winter row %s: the hatch slides %.1f deg, not 3 more than %.1f" % [FeelTune.SNOW[i][1], slid, last])
+		last = slid
+		var loose := _drive(1.0, 50.0, 360, full, true, "porsza", 1.0, tune)
+		_expect(_peak(loose, 0, 360) <= rad_to_deg(Car.SNOW_HOLD_TOP) + 1.0 and float(loose[359][1]) > 20.0,
+				"winter row %s: the Porsza slides %.1f deg at %.0f km/h (at most %.1f, no spin)" % [FeelTune.SNOW[i][1], _peak(loose, 0, 360), loose[359][1], rad_to_deg(Car.SNOW_HOLD_TOP) + 1.0])
+		var t30 := _reach(_drive(1.0, 0.0, 180, go, true, "hatch", Settings.CHARACTER_DEFAULT, tune), 30.0)
+		_expect(launch < 0.0 or t30 == launch, "winter row %s: 0-30 in %.2f s, not %.2f" % [FeelTune.SNOW[i][1], t30, launch])
+		launch = t30
+		_expect(_drive(0.0, 50.0, 180, full, true, "hatch", Settings.CHARACTER_DEFAULT, tune) == dry, "winter row %s: it changes a dry road" % FeelTune.SNOW[i][1])
+		said.append("%s %.1f (Porsza %.1f)" % [FeelTune.SNOW[i][1], slid, _peak(loose, 0, 360)])
+	print("winter row, full lock from 50 at 3 s: %s deg" % ", ".join(said))
+
+
+## The wheels' spin the engine is heard by (car.gd `spin`): up at a snowy launch, gone by SPIN_V, on the
+## brake, off the gas and after a relocation, and never on a dry road.
+func _spin() -> void:
+	for snow: float in [1.0, 0.0]:
+		var seen: Array[float] = []
+		_drive(snow, 0.0, 240, func(c: Car, i: int) -> void:
+			seen.append(c.spin)  # (the step before's)
+			c.throttle = 1.0 if i < 20 or i >= 60 else 0.0
+			c.braking = i >= 30 and i < 40)
+		var most: float = seen.max()
+		if snow == 0.0:
+			_expect(most == 0.0, "winter: the wheels spin %.2f on a dry road" % most)
+			continue
+		_expect(seen[2] > 0.8 and most <= 1.0, "winter: the launch spins the wheels %.2f (0.8-1)" % seen[2])
+		_expect(seen[21] == 0.0 and seen[35] == 0.0, "winter: the wheels spin off the gas or on the brake (%.2f, %.2f)" % [seen[21], seen[35]])
+		_expect(seen[239] == 0.0, "winter: the wheels still spin %.2f after 3 s of gas" % seen[239])
 
 
 ## The winter's gates on the hold itself: it never raises the yaw or flips it, a counter-steer passes,
@@ -767,8 +824,9 @@ func _gates() -> void:
 	_expect(c.swing == 0.0 and c._snow_path_rate == 0.0 and not c._wall_turn, "winter: a reset keeps the swing or the measured turn")
 	c.swing = 0.4
 	c._snow_path_rate = 1.0
+	c.spin = 0.5
 	c.relocate(Transform3D.IDENTITY)
-	_expect(c.swing == 0.0 and c._snow_path_rate == 0.0, "winter: a relocation keeps the swing or the measured turn")
+	_expect(c.swing == 0.0 and c._snow_path_rate == 0.0 and c.spin == 0.0, "winter: a relocation keeps the swing, the measured turn or the wheels' spin")
 	for k in 2:
 		c.swing = 0.4
 		c._snow_path_rate = 1.0

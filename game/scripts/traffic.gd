@@ -48,6 +48,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
@@ -1046,6 +1047,8 @@ class Driver:
 			flash = value
 			_lamp_bits = (_lamp_bits | FLASH_BIT) if value else (_lamp_bits & ~FLASH_BIT)
 	var _lamp_bits := 0
+	## A bike's rider: his helmet and jacket (moto_models.gd rider_bits); 0 on every other kind.
+	var rider_bits := 0
 	var _indicator_age := 0.0
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
@@ -1700,7 +1703,7 @@ func _bike_hits() -> void:
 			continue
 		var at := d.pos
 		if bikes != null:
-			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing)
+			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing, d.rider_bits)
 		var away := Vector3(player_pos.x - at.x, 0.0, player_pos.z - at.z).normalized()
 		_release(d)
 		i -= 1
@@ -2055,8 +2058,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
-				# PT-63: no town car starts on the stadium or port access lanes.
-				if graph.e_access[e]:
+				# PT-63: no town car starts on the stadium or port access lanes, nor on a street it
+				# could only vanish from.
+				if graph.e_access[e] or graph.e_stub[e]:
 					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
@@ -2192,7 +2196,12 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.shape = shape
 	var paints: Array = look["paint"]
 	var paint_roll := _rng.randi()
-	if kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+	var livery := 0
+	if kind == Kind.VAN and shape < Models.VAN_TOW:
+		livery = FleetLooks.livery(paint_roll / FleetLooks.TABLE_SIZE)
+	if livery > 0:
+		paint_courier(d, livery)
+	elif kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
 		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
 		d.paint = FleetLooks.SWATCHES[appearance & 31]
 		if kind == Kind.CAR:
@@ -2245,6 +2254,7 @@ func _bike_stats(d: Driver, look: Dictionary) -> void:
 	d.accel_factor = float(look["pull"])
 	d.bike_top = float(look["top"]) / 3.6
 	d.lean_yaw = d.yaw
+	d.rider_bits = MotoModels.rider_bits(hash(d.speed_factor))
 
 
 ## A crazy driver's racer mode with no route (CRAZY_* above), after _start (which clears a pooled
@@ -2289,6 +2299,8 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.node = null
 	d.core_only = false
 	d.crazy = crazy
+	if crazy == 2:
+		paint_courier(d, 1 + d.slot % (FleetLooks.LIVERIES.size() - 1))
 	crazy_count += 1
 	if crazy == 3:
 		pasat_count += 1
@@ -2297,6 +2309,13 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.v = 0.0
 	crazy_spawned.emit(d)
 	return d
+
+
+## Puts a van in courier livery `id` (fleet_looks.gd LIVERIES): `paint` is its body colour, the
+## upload carries the livery too.
+func paint_courier(d: Driver, id: int) -> void:
+	d.paint = FleetLooks.LIVERIES[id]["body"]
+	d.upload_paint = FleetLooks.pack_livery(id)
 
 
 ## Road life (2026-11-26, road_life.gd's wedding convoy): a CAR of `shape` in `paint` dressed
@@ -2360,6 +2379,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.pending = 0.0
 	d.arrived = false
 	d.bike_top = 0.0
+	d.rider_bits = 0
 	d.lean = 0.0
 	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
@@ -3604,7 +3624,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not graph.e_stub[f] and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:
@@ -7347,8 +7367,9 @@ func _write(dt := 0.0) -> void:
 			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
 			mode = 8
-		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved.
-		var packed := d.shape | mode | d._lamp_bits
+		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved;
+		# a bike rider's helmet and jacket 10–12 (moto_models.gd rider_bits).
+		var packed := d.shape | mode | d._lamp_bits | d.rider_bits
 		if packed & INDICATOR_MASK:
 			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
 				packed &= ~INDICATOR_MASK

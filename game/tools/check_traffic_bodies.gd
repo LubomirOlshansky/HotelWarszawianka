@@ -39,6 +39,7 @@ const CityLife := preload("res://scripts/city_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const First10 := preload("res://scripts/first10.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Settings := preload("res://scripts/settings.gd")
@@ -104,6 +105,7 @@ func _run() -> void:
 		problems.append("cold lean setup did not build just the two lean body meshes")
 	_check_road_meshes()
 	_check_look_tables()
+	_check_liveries()
 	_check_custom_packing()
 	await _check_spawn_contract(data, map, cam)
 	_check_avoidance_reset(traffic)
@@ -560,6 +562,28 @@ func _check_wild_bumpers(s: Models.Shape, shape: int) -> void:
 		problems.append("TAXI %d: %d of %d splitter, diffuser or bumper panel triangles are exposed" % [shape, exposed, wanted])
 
 
+## Courier liveries: the shares fill 100, the blue channel carries the id and gives the colour
+## back, red and green stay the body's own, and every courier's name fits its plate.
+func _check_liveries() -> void:
+	var share := 0
+	for id in FleetLooks.LIVERIES.size():
+		var row: Dictionary = FleetLooks.LIVERIES[id]
+		share += int(row["share"])
+		if FleetLooks.livery(share - 1) != id:
+			problems.append("livery %d does not fill its share" % id)
+		if id == 0:
+			continue
+		var body: Color = row["body"]
+		var packed := FleetLooks.pack_livery(id)
+		if floori(packed.b * 0.5) != id or not is_equal_approx(packed.b - 2.0 * id, body.b) or packed.r != body.r or packed.g != body.g:
+			problems.append("livery %d does not survive the blue channel" % id)
+		var name := FleetLooks.courier_name(id)
+		if name.is_empty() or PixelFont.width(name) > FleetLooks.NAME_COLS:
+			problems.append("courier %s has no name that fits a van's plate" % row["id"])
+	if share != 100:
+		problems.append("courier shares add up to %d, not 100" % share)
+
+
 func _check_look_tables() -> void:
 	for c: Color in FleetLooks.SWATCHES:
 		if c.s > 0.5 and (c.h < 0.11 or c.h > 0.95 or (c.h > 0.55 and c.h < 0.7)):
@@ -680,7 +704,7 @@ func _check_custom_packing() -> void:
 
 
 const PARENT_SPAWN_DIGEST := "81dcf6952fe276e04798f285cb0301c547ad784eed78d7897c3dbc85477da916"
-const PARENT_PAINT_DIGEST := "bf717947146aba701ad83292420eec5ea7337ac785e94ca4ec062c0bf14c7167"
+const PARENT_PAINT_DIGEST := "8873af2d6f4170a82c5246dd3f9c70823b6d086f88ba4db1f47b670e158185cb"
 
 
 func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
@@ -733,8 +757,13 @@ func _spawn_digests(traffic: Traffic) -> PackedStringArray:
 		var packed := d.upload_paint
 		looks.append(str(packed))
 		var generated := d.kind == Traffic.Kind.CAR and d.dress == Traffic.DRESS_NONE
+		var livery := floori(packed.b * 0.5)
 		if generated:
 			seen[Vector2i(d.shape, floori(packed.r * 0.5))] = true
+		elif livery > 0:
+			if (d.kind != Traffic.Kind.VAN or d.shape >= Models.VAN_TOW or livery >= FleetLooks.LIVERIES.size()
+					or d.paint != FleetLooks.LIVERIES[livery]["body"]):
+				problems.append("only a panel or box van wears a courier livery, over its body colour")
 		elif d.upload_paint != d.paint:
 			problems.append("a non-CAR or dressed driver uploaded a generated cabin or finish")
 		traffic._release(d)
