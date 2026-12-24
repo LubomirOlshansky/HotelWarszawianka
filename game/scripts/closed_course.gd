@@ -14,6 +14,8 @@ extends RefCounted
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const DATA := "res://data/closed_courses.json"
+## The barrier lines of the courses with `rails` (tools/bake_course_rails.gd).
+const RAILS := "res://data/closed_rails.json"
 
 ## A map point of the data is this near its junction (m), or the map has changed under the course.
 const ANCHOR := 12.0
@@ -49,6 +51,14 @@ var gate_at := PackedFloat32Array()
 var shut := PackedInt32Array()
 ## [{at: Vector2, out: Vector2 (off the loop), half: float (m each side), y: float, edge: int}]
 var barriers: Array[Dictionary] = []
+## The barrier lines along the two sides of the road, closed, the way the lap is driven (empty: the
+## course is shut by a line across each side street alone).
+var rail_left := PackedVector2Array()
+var rail_right := PackedVector2Array()
+## The camera the race is driven in (follow_camera.gd VIEW_*; -1: the player's own), and whether the
+## town's traffic is on the course.
+var view := -1
+var town := true
 ## Why the course could not be laid ("" when it is good).
 var error := ""
 
@@ -78,6 +88,8 @@ func _lay(lane_graph: LaneGraph, row: Dictionary) -> void:
 	version = int(row["version"])
 	name = row["name"]
 	laps = int(row["laps"])
+	view = int(row.get("view", -1))
+	town = bool(row.get("town", true))
 	line_node = _anchor(row["line"])
 	for g: Array in row["gates"]:
 		gate_nodes.append(_anchor(g))
@@ -93,6 +105,55 @@ func _lay(lane_graph: LaneGraph, row: Dictionary) -> void:
 			gate_at.append(length)
 		from = to
 	_close()
+	if bool(row.get("rails", false)):
+		_read_rails()
+
+
+func _read_rails() -> void:
+	var all: Variant = JSON.parse_string(FileAccess.get_file_as_string(RAILS)) if FileAccess.file_exists(RAILS) else null
+	var mine: Variant = (all as Dictionary).get(id) if all is Dictionary else null
+	if not mine is Dictionary or int((mine as Dictionary).get("version", -1)) != version:
+		return
+	rail_left = _points(mine["left"])
+	rail_right = _points(mine["right"])
+
+
+static func _points(flat: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, flat.size() - 1, 2):
+		out.append(Vector2(flat[i], flat[i + 1]))
+	return out
+
+
+## The middle of the road all the way round, a point every `step` m or so: [[at: Vector2, half the road's
+## width there (m)], ...]. Both ways of a two-way street are the road; through a junction it bends as a
+## car does. The rails stand along it.
+func driven(step: float) -> Array:
+	var way: Array = []
+	for i in edges.size():
+		var e := edges[i]
+		var road := road_span(e)
+		var mid := (road.x + road.y) * 0.5
+		var half := (road.y - road.x) * 0.5
+		var from := graph.e_s0[e]
+		var to := graph.e_s1[e]
+		var n := maxi(1, roundi((to - from) / step))
+		for k in n + 1:
+			var s := lerpf(from, to, float(k) / n)
+			way.append([graph.point_at(e, s, mid), half])
+		# On to the next street: a curve that leaves in this one's direction and comes in in that one's.
+		var f := edges[(i + 1) % edges.size()]
+		var next := road_span(f)
+		var a: Vector2 = way[-1][0]
+		var b := graph.point_at(f, graph.e_s0[f], (next.x + next.y) * 0.5)
+		var pull := a.distance_to(b) * 0.4
+		var c := a + graph.direction(e, to - 0.1) * pull
+		var d := b - graph.direction(f, graph.e_s0[f] + 0.1) * pull
+		var gap := maxi(1, roundi(a.distance_to(b) / step))
+		for k in range(1, gap):
+			var t := float(k) / gap
+			way.append([a.bezier_interpolate(c, d, b, t), lerpf(half, (next.y - next.x) * 0.5, t)])
+	return way
 
 
 func _anchor(p: Array) -> int:
@@ -174,6 +235,16 @@ func _where_from(f: int) -> bool:
 func _span(e: int) -> Vector2:
 	var w := graph.e_lw[e] * 0.5
 	return Vector2(graph.lane_offset(e, 0) - w, graph.lane_offset(e, graph.e_lanes[e] - 1) + w)
+
+
+## Both directions' lanes of street `e`: (left, right) of its centreline in metres.
+func road_span(e: int) -> Vector2:
+	var span := _span(e)
+	var r := graph.e_reverse[e]
+	if r < 0:
+		return span
+	var back := _span(r)
+	return Vector2(minf(span.x, -back.y), maxf(span.y, -back.x))
 
 
 func _clear_of_loop(f: int, off: bool, walked: float, mid: float, half: float) -> bool:

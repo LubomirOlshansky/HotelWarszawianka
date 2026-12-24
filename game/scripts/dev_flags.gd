@@ -304,7 +304,7 @@ var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
 ## The flying cow (cow_lift.gd): --cow=call (Sylwia rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
-## --cow=bar (over the bar), --cow=0 (none); --cow-log.
+## --cow=bar (over the bar), --cow=film (its pixel scenes), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
@@ -333,7 +333,7 @@ var tapczan_log := false
 ## invite 2 s after the join), `:night` (the hour 22: AFTER HOURS), `:skins` (the lobby's chair picker), `invite:book` (QUESTS after the note).
 var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
-## itself), each with `:rivals:N`; --closed-race=0 (none).
+## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
 var chairs_log := false
 var _crawl_auto := false
@@ -527,6 +527,8 @@ var film_rain := "-"
 var film_splash := "-"
 ## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
 var film_riders := false
+## --film-cast: police, a taxi driver and a night crowd placed for reel takes (film_cast.gd, data/film_cast.json).
+var film_cast := false
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -1155,6 +1157,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
 		elif arg == "--film-riders":
 			film_riders = true
+		elif arg == "--film-cast":
+			film_cast = true
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
