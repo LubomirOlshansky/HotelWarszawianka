@@ -360,6 +360,7 @@ def main() -> int:
     report("FAIL" if rondo else "OK", "rondo radoslawa", rondo or "tree belts, parked cars, the garage drive and the plaza in place")
     powstancow_check(data, report)
     florian_check(data, report)
+    legia_check(data, report)
     square = mdm_square_ground.check(data)
     report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
     square = krzyzy_ground.check(data)
@@ -681,6 +682,14 @@ def powstancow_check(data, report):
     import powstancow_square
     problem = powstancow_square.check(data)
     report("FAIL" if problem else "OK", "powstancow square", problem or "gravel, walks, stripes and trees in place")
+
+
+def legia_check(data, report):
+    """Round Stadion Leguminy and Torwar (tools/legia_ground.py): applied once, no parked car in another or in a tree."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import legia_ground
+    problem = legia_ground.check(data)
+    report("FAIL" if problem else "OK", "legia ground", problem or "forecourts, cars, trees and steps in place")
 
 
 def florian_check(data, report):

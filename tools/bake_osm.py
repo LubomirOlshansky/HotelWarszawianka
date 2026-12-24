@@ -729,6 +729,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # its road_objects.json rows. Before barrier_gates, which reads the lines.
     import krasinskich_ground
     print("krasinskich_ground: " + krasinskich_ground.apply(out))
+    # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
+    import legia_ground
+    print(legia_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
