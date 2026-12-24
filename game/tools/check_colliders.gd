@@ -370,11 +370,15 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var u := Vector2(cos(0.853), sin(0.853))
 		var y: float = runtime.terrain_height(o.x, o.y) + 1.0
 		var gap := o - u * 15.0
-		if _landmark_hit(sector, gap, -u * 1.0, y):
+		# The rink stands at Christmas only: its walls are the set's body, never the square's own.
+		var xmas := NodePath(MapBuilder.XMAS_BODY + "landmark")
+		if _landmark_hit(sector, gap, -u * 1.0, y, xmas):
 			problems.append("%s Rynek rink: an invisible wall across the way in" % source)
 		var board := o + u * 15.0
-		if not _landmark_hit(sector, board, u * 1.0, y):
+		if not _landmark_hit(sector, board, u * 1.0, y, xmas):
 			problems.append("%s Rynek rink: no collision at the boards" % source)
+		if _landmark_hit(sector, board, u * 1.0, y):
+			problems.append("%s Rynek rink: the boards stay solid once Christmas is over" % source)
 	elif key == GIELDA_SECTOR:
 		# R17-M1: the rotunda's drum is a solid at street level all round, not only its two wings.
 		var c := Vector2(-1479.7, -894.85)
@@ -470,7 +474,7 @@ func _build_places() -> void:
 	var firm := StaticBody3D.new()
 	firm.collision_layer = THROUGH_LAYER
 	firm.collision_mask = 0
-	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes:
+	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes + _places.xmas_meshes:
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(mi.mesh.get_faces())
