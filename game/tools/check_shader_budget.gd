@@ -18,6 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
+const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
@@ -29,6 +30,12 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
 const FILM_ONLY := ["film_car.gdshader"]
+## The scripts of the same kind.
+const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd"]
+## The largest const table either building shader may hold (build 21 shipped 16-row ones). The 64-row
+## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
+const TABLE_ROWS := 16
+const NO_GLASS := "#define NO_GLASS_TABLES\n"
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
@@ -46,7 +53,8 @@ func _init() -> void:
 		if not f.ends_with(".gdshader"):
 			continue
 		var code := _strip(_resolve(DIR + f, {}))
-		var variants := {f: code}
+		# The source as the compiler sees it: blocks its defines switch off are not in it.
+		var variants := {f: preprocess(code)}
 		if f == building_file:
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
@@ -54,8 +62,8 @@ func _init() -> void:
 				var lite := GPU_QUIRKS.lite_code(code)
 				if lite == code or not lite.contains(GPU_QUIRKS.BUILDING_LITE_MODE):
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
-				over.append_array(_glass_variant_problems(code, lite))
-				variants[f + " (lite)"] = lite
+				variants[f + " (lite)"] = preprocess(lite)
+				over.append_array(_glass_variant_problems(code, variants[f], variants[f + " (lite)"]))
 		for label: String in variants:
 			var source: String = variants[label]
 			# Check the A13 sampler rule on both source variants.
@@ -72,7 +80,7 @@ func _init() -> void:
 			if not source.contains("shader_type spatial"):
 				continue
 			if f in FILM_ONLY:
-				over.append_array(_shipped_in(f))
+				over.append_array(_shipped_in("shaders/" + f))
 				print("%s: videos only, left out of every export" % label)
 				continue
 			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
@@ -83,6 +91,16 @@ func _init() -> void:
 				over.append("%s %d > %d" % [label, cost, budget])
 			if CAPS.has(f) and cost >= int(CAPS[f]):
 				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
+	for f: String in FILM_SCRIPTS:
+		over.append_array(_shipped_in("scripts/" + f))
+	# The frozen copies old Adrenos draw: neither they nor the includes they share may grow (each links on
+	# the Nothing Phone 1 at exactly this cost).
+	for path: String in OLD_COSTS:
+		over.append_array(_table_problems(path))
+		var old_cost := fragment_cost(preprocess(_strip(_resolve(path, {}))))
+		print("%s: %d of %d (old Adrenos)" % [path.trim_prefix(DIR), old_cost, OLD_COSTS[path]])
+		if old_cost > int(OLD_COSTS[path]):
+			over.append("%s %d > %d" % [path, old_cost, OLD_COSTS[path]])
 	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
 			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
@@ -102,23 +120,57 @@ func _shipped_in(f: String) -> PackedStringArray:
 		return PackedStringArray(["export_presets.cfg does not load"])
 	for s in cfg.get_sections():
 		if cfg.has_section_key(s, "exclude_filter") \
-				and not String(cfg.get_value(s, "exclude_filter")).split(",").has("shaders/" + f):
+				and not String(cfg.get_value(s, "exclude_filter")).split(",").has(f):
 			out.append("%s is for videos only, but export \"%s\" carries it" % [f, cfg.get_value(s, "name", s)])
 	return out
 
 
-func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:
+func _glass_variant_problems(code: String, full: String, lite: String) -> PackedStringArray:
 	var problems: PackedStringArray = []
-	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS"]:
+	for name in ["lived_in_room", "office_rank ="]:
 		if not full.contains(name) or lite.contains(name):
 			problems.append("building.gdshader: %s must be present only in the full source" % name)
-	var pilot_gate := "if (all(bvec2(profile > 0, glass_mode > 0)))"
-	if not full.contains(pilot_gate):
+	# The tower glass is switched off by one define, and stays whole behind it.
+	if code.count(NO_GLASS) != 1:
+		problems.append("building.gdshader must have exactly one \"%s\"" % NO_GLASS.strip_edges())
+	var glass := preprocess(code.replace(NO_GLASS, ""))
+	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS", "GLASS_MODULE"]:
+		if not glass.contains(name):
+			problems.append("building.gdshader: %s is gone from behind NO_GLASS_TABLES" % name)
+		if full.contains(name) or lite.contains(name):
+			problems.append("building.gdshader: %s must be compiled out" % name)
+	if not glass.contains("if (all(bvec2(profile > 0, glass_mode > 0)))"):
 		problems.append("building.gdshader: A2 optics must require both a pilot tag and glass_mode > 0")
-	for variant in [full, lite]:
-		if not variant.contains("profile = id;") or not variant.contains("GLASS_MODULE[profile]"):
-			problems.append("building.gdshader: the full and lite night patterns both need the measured pilot profile")
+	if not glass.contains("profile = tag;") or not glass.contains("GLASS_MODULE[profile]"):
+		problems.append("building.gdshader: the tower night pattern needs the measured pilot profile")
+	# A const table indexed per pixel costs GPU time, on any phone, whoever adds it.
+	var table := RegEx.create_from_string("(?m)^const\\s+\\w+\\s+(\\w+)\\s*\\[(\\w+)\\]")
+	for variant: Array in [["full", full], ["lite", lite]]:
+		for m in table.search_all(variant[1]):
+			if not m.get_string(2).is_valid_int() or int(m.get_string(2)) > TABLE_ROWS:
+				problems.append("building.gdshader (%s): const table %s[%s] is over %d rows" % [variant[0], m.get_string(1), m.get_string(2), TABLE_ROWS])
 	return problems
+
+
+## The text with its #ifdef / #ifndef blocks resolved by its own #defines.
+static func preprocess(code: String) -> String:
+	var defined := {}
+	var live: Array[bool] = []  # one per open block
+	var out: PackedStringArray = []
+	for line in code.split("\n"):
+		var words := line.strip_edges().split(" ", false)
+		var head := words[0] if words.size() > 0 else ""
+		if head == "#ifdef" or head == "#ifndef":
+			live.append(defined.has(words[1]) == (head == "#ifdef"))
+		elif head == "#else":
+			live[-1] = not live[-1]
+		elif head == "#endif":
+			live.pop_back()
+		elif not live.has(false):
+			if head == "#define":
+				defined[words[1].get_slice("(", 0)] = true
+			out.append(line)
+	return "\n".join(out)
 
 
 ## The iPhone 11's GPU (A13, Metal without argument buffers) has 16 sampler slots in a stage, and
@@ -153,6 +205,24 @@ func fragment_cost(code: String) -> int:
 	if not bodies.has("fragment"):
 		return 0
 	return _cost("fragment", bodies, {})
+
+
+## The old Adrenos' building copy holds no const table, and gives a uniform to every one building.gdshader
+## has. With const tables indexed per pixel the Nothing Phone 1 links the shader and draws no house, with no
+## error anywhere (2026-12-24), so only this check can tell.
+func _table_problems(path: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	if path != GPU_QUIRKS.OLD_BUILDING:
+		return out
+	var code := _strip(_resolve(path, {}))
+	for found in RegEx.create_from_string("\\bconst\\s+\\w+\\s+(\\w+)\\s*\\[").search_all(code):
+		out.append("%s indexes a const table, %s: old Adrenos then draw no house; make it a uniform or work it out" % [path, found.get_string(1)])
+	var rows: Dictionary = GPU_QUIRKS.house_rows(FileAccess.get_file_as_string(GPU_QUIRKS.BUILDING))
+	for found in RegEx.create_from_string("uniform vec4 (HOUSE_[A-Z]+)\\[(\\d+)\\]").search_all(code):
+		var table := found.get_string(1)
+		if not rows.has(table) or (rows[table] as PackedVector4Array).size() != int(found.get_string(2)):
+			out.append("%s asks for %s[%s], building.gdshader has no such table" % [path, table, found.get_string(2)])
+	return out
 
 
 func _cost(name: String, bodies: Dictionary, memo: Dictionary) -> int:

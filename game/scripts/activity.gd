@@ -354,6 +354,7 @@ func install(ctx: GameCtx) -> bool:
 	wallet = ctx.wallet
 	map = ctx.map
 	clock_node = ctx.tod
+	_scene_up = ctx.scene_up
 	return true
 
 
@@ -1064,6 +1065,36 @@ func start() -> void:
 		wallet.release_save()
 
 
+# --- the pixel scenes ----------------------------------------------------------------------------
+
+## GameCtx.scene_up, and the scenes on the screen now.
+var _scene_up: Callable
+var pixel_scenes: PixelScene
+
+
+## Plays pixel-art scenes (pixel_scene.gd) full screen, the game still under them, then calls `then`; a tap
+## skips them. `then` comes at once when there is nothing to show them to or on: the autopilot, a run
+## played again, a check without a screen, a picture that is missing.
+func play_scenes(ids: Array[String], then: Callable) -> void:
+	var there := PixelScene.ready_of(ids)
+	if there.is_empty() or autopilot or replay_run or not _scene_up.is_valid() or pixel_scenes != null:
+		then.call()
+		return
+	var hud_was: bool = hud.visible
+	# The HUD hears no finger go up under the pause: a ▼ or GAS held into the scene stayed pressed after it.
+	hud.release_all()
+	hud.visible = false
+	_scene_up.call(true)
+	pixel_scenes = PixelScene.new(there, dialogue)
+	pixel_scenes.finished.connect(func() -> void:
+		pixel_scenes = null
+		hud.visible = hud_was
+		_scene_up.call(false)
+		then.call())
+	add_child(pixel_scenes)
+	_log("scenes: %s" % ", ".join(there))
+
+
 # --- the cards (TD-16) ---------------------------------------------------------------------------
 
 ## A card of the run, in the middle of the screen (at its bottom with `cards_low`): this
@@ -1498,6 +1529,16 @@ func grounded() -> Array:
 	return []
 
 
+## Why the helicopter may not land now (a load hangs under it): [Polish, English], or [] when it may.
+func load_words() -> Array:
+	return []
+
+
+## A run that waits for the helicopter while the player is on the ground (the HELI button's hint).
+func needs_heli() -> bool:
+	return false
+
+
 ## The M key (the pad's A): this activity takes it now (a card of its own is up: its first
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
@@ -1529,9 +1570,15 @@ func drive_player() -> bool:
 ## A close shot of the follow camera this frame (main.gd `_update_camera` asks the director,
 ## `activities.close_shot`): xyz the point the view centres on in place of the car's `focus`, w
 ## its height as a share of the player's view (1.0: the usual view; the camera's own ease takes
-## it there and back). The race back's grid by the Palm: both cars close, side by side.
+## it there and back; the helicopter keeps its own height and takes only the point). The race back's grid by the Palm: both cars close, side by side.
 func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
+## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):
+## (degrees over the ground, share 0..1 of the way there). It only ever looks further down than the player chose.
+func tilt() -> Vector2:
+	return Vector2.ZERO
 
 
 ## Back to idle: a subclass clears its own run here.
