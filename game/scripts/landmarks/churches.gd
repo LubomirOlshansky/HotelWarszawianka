@@ -8553,7 +8553,7 @@ const CATH_PANEL := Color("#e8cdbb")    # the gable's cream panels
 ## stood here from 2026-11-09, when LoD2 was a flat slab; it lay hidden inside and went on 2026-12-24.
 ## The roof is sheet copper gone green, not tile (2026-11-14: photo 3 shows the seamed copper sheets
 ## round the ridge turret, the orthophoto the whole roof grey-green; it was red-brown tile #85402f).
-const CATH_COPPER_ROOF := Color("#a6cab4")  # bright verdigris (2026-12-24, the 3D view; it was a dull grey-green)
+const CATH_COPPER_ROOF := Color("#86a391")  # verdigris after the 3D view, the same as the nave roof's skin (shared.gd, 2026-12-24); #a6cab4 came out mint in the sun
 const CATH_TOWER := Color("#ece7db")
 const CATH_TOWER_TILE := Color("#c8664a")
 const CATH_RIDGE := 45.8  # map height of LoD2's ridge
