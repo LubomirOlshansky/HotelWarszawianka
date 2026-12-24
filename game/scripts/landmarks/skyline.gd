@@ -1141,6 +1141,9 @@ func _varso_hedges() -> void:
 				var r := fposmod(sin(a.x * 12.9898 + j * 78.233) * 43758.5453, 1.0)
 				_kbox(length * j / n, length * (j + 1) / n, -hw, hw, _g - 0.3, _g + float(h[1]) + 0.35 * r,
 						VARSO_SHRUBS[2].lightened(0.12 * r))
+			# A thick clipped hedge stops the car, like the Powiśle ones.
+			var side := (b - a).normalized().orthogonal() * hw
+			_collide_span(PackedVector2Array([a - side, b - side, b + side, a + side]), _g, _g + float(h[1]))
 
 
 ## P1 the plaza's name sign: a granite plinth along Al. Jana Pawła II by the tower's north-east
