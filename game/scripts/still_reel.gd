@@ -540,7 +540,6 @@ static func _mesh(id: String) -> ArrayMesh:
 		"orange_load", "oranges", "crates": return _fruit(id)
 		"ring": return _ring()
 		"orange_balloon": return _orange_balloon()
-		"mat": return _boxes([[Vector3(0.0, 0.05, 0.0), Vector3(1.1, 0.1, 2.3), ""]])
 		"cradle": return _boxes([[Vector3(0.0, 0.1, 0.0), Vector3(4.6, 0.2, 1.1), "#c8322c"], [Vector3(0.0, 0.7, 0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"],
 				[Vector3(0.0, 0.7, -0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"], [Vector3(-2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"],
 				[Vector3(2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"], [Vector3(-1.0, 1.35, 0.0), Vector3(0.5, 1.1, 0.4), "#f2c230"],
