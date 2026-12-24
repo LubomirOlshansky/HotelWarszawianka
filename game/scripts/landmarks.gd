@@ -2791,8 +2791,6 @@ func _find_sites() -> void:
 	_run(&"_find_wiecha", [])
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
 	_run(&"_find_wiecha_swieta", [])
-	_run(&"_find_marsz136", [])
-	_run(&"_find_swieto30", [])
 	# The pavilion and the white end block share one mapped outline on Aleje.
 	_run(&"_find_sowa", [])
 	_run(&"_find_aleje2", [])
@@ -3293,6 +3291,10 @@ func _find_sites() -> void:
 	_run(&"_find_jagiellonska", [])
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
+	# Quiet houses that replace photo fronts: after every site with a card (they would shift its
+	# picking ID), before the fronts they replace.
+	_run(&"_find_marsz136", [])
+	_run(&"_find_swieto30", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
