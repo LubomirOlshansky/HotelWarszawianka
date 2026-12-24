@@ -109,7 +109,9 @@ static func _dark_glass(st: SurfaceTool, xf: Transform3D, ow: float, foot: float
 	var mid := (foot + head) * 0.5
 	var tall := head - foot
 	var n := maxi(1, roundi(ow / pitch))
-	pane(st, xf, Vector3(0, mid, PANE + 0.03), ow, tall, fill, Models.LIT_WINDOW)
+	# Closed for the night: one in three has a light left on, or a dark front would be the brightest on the street.
+	var on := goods == "painting" or int(absf(xf.origin.x + xf.origin.z)) % 3 == 0
+	pane(st, xf, Vector3(0, mid, PANE + 0.03), ow, tall, fill, Models.LIT_WINDOW if on else Models.FIXED)
 	pane(st, xf, Vector3(0, foot + tall * 0.14, PANE + 0.04), ow, tall * 0.28, fill.darkened(0.3))
 	for i in range(1, n, 3):
 		var l := ow * (float(i) / n - 0.5)
