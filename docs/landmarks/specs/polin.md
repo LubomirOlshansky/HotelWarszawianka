@@ -30,7 +30,7 @@ What makes it read:
 | --- | --- | --- | --- |
 | Museum box | OSM outline, LoD2 roof 18 m | a true square, 67.4 x 68 m; roof 18.7 m, glass edge 20 m | fixed: the notched outline replaced by the square, the edge added |
 | Hump behind the lens | LoD2 shows it, the first spec called it an artefact | smooth swell from the west corner, steep to the north-east, 3.8 m over the roof | fixed: built |
-| Crevice and its lip | first build: a straight wedge | S-shaped, its south lip up to 2.2 m, falling back over 10 m | fixed: nine measured pairs |
+| Crevice and its lip | first build: a straight wedge | S-shaped, its south lip up to 1.3 m, falling back over 10 m | fixed: nine measured pairs |
 | Cooling trench | first build: a plant room 13 x 7 m standing on the roof | sunk 24 x 9 m trench with two rows of fans and a duct box | fixed: sunk |
 | Corner wedge and dock | not in the first build | glass triangle at the west corner over a sunk court, a concrete dock box and a stepped terrace on the north-west | fixed: built |
 | Monument's platform | 30 x 16 m, sunk into the slope | black slab standing clear of the setts, steps on the west | fixed: laid 0.95 m over its highest corner |
@@ -106,7 +106,7 @@ seen from above, so the roof is its main face.
 | canyon | leaning quads | 15 m foot, 3.5 m top, 6 m deep | east front | M_STONE #a39378 | the wedge |
 | glazing | quad | across at v 6 | canyon | M_PAVILION #4a3f33 | entrance |
 | crevice | quads along nine pairs | 53 m long | roof | M_STONE, dark glass | the cut, its lip lifted |
-| hump | grid of quads | 32 m long, 3.8 m | behind the lens | M_STONE #aeb3b6 | the swell |
+| hump | grid of quads | 30 m long, 4.0 m | behind the lens | M_STONE #abb3b9 | the swell |
 | lens | fan, frame, bars | 50 x 16 m | west front | M_PAVILION #8b9a5c | the west window |
 | wedge | glass triangle, sunk court | 14 m | west corner | M_STONE, dark glass | the corner entrance |
 | roof_kit | trench, fans, pit, lift, skylights | trench 24 x 9 m | roof | M_STONE | plant |
