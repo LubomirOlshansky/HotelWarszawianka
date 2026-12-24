@@ -6969,11 +6969,19 @@ const KR_REAR := Color("#c9aa96")
 const KR_RECESS := Color("#3d302b")
 const KR_UNDER := Color("#8d6f5e")
 const KR_FRAME := Color("#f4f2ec")
-const KR_GLASS := Color("#2e3640")
+const KR_GLASS := Color("#6b6f70")
 const KR_TILE := Color("#3f4448")
 const KR_STONE := Color("#8c8a86")
-const KR_ROOF := Color("#4b4d51")
+const KR_EDGE := Color("#4b4d51")     # the dark metal lip on the boxes and under the windows
+const KR_ROOF := Color("#73747a")
+const KR_COPING := Color("#b9b3a8")   # the roof boxes' pale tops
+const KR_REVEAL := 0.12      # how deep a window sits in the wall
+const KR_SIDE := 1.2         # a corner window's width on the box's side, of 1.55
+const KR_FRAME_BROWN := Color("#86553a")
+const KR_BLIND := Color("#cfc7b8")
 const KR_WOOD := Color("#7a5534")
+const KR_PLANTS := [Color("#5f7d3c"), Color("#7a8f45"), Color("#96486c")]  # evergreens and heather, right in any season
+const KR_DISH := Color("#e6e4de")
 const KR_SHOP := Color("#8fa3ad")
 
 
@@ -7021,12 +7029,59 @@ func _kr_face(u0: float, v0: float, u1: float, v1: float, y0: float, y1: float, 
 	_wall(_w(u0, v0), _w(u1, v1), y0, y1, _a * out.x + _b * out.y, col, u0)
 
 
-## A pair of casements in heavy white frames, the block's one window, u0 to u1 on the plane `v`.
-func _kr_pair(u0: float, u1: float, v: float, y: float) -> void:
+## The block's window, a pair of casements in one white frame, u0 to u1 on the plane `v`. `corner`
+## makes the left stile the half of a corner post that `_kr_corner` finishes.
+func _kr_pair(u0: float, u1: float, v: float, y: float, frame := KR_FRAME, corner := false) -> void:
 	var m := (u0 + u1) * 0.5
-	var lit := _lit_flat(m, y)
-	_framed(_w(u0, v), _w(m, v), y, y + KR_WIN, _b, KR_FRAME, KR_GLASS, u0, lit)
-	_framed(_w(m, v), _w(u1, v), y, y + KR_WIN, _b, KR_FRAME, KR_GLASS, m, lit)
+	var keep := _mode
+	_mode = M_STONE
+	_kr_face(u0, v, u1, v, y, y + KR_WIN, Vector2(0, 1), frame)
+	_mode = _lit_flat(m, y)
+	_kr_face(u0 + (0.13 if corner else 0.08), v + 0.04, m - 0.05, v + 0.04, y, y + KR_WIN - 0.14, Vector2(0, 1), KR_GLASS)
+	_kr_face(m + 0.05, v + 0.04, u1 - 0.1, v + 0.04, y, y + KR_WIN - 0.14, Vector2(0, 1), KR_GLASS)
+	_mode = keep
+
+
+## The row's window seen in the wall between two boxes: set back in the roughcast over a dark metal
+## sill. It is the frame's plane that lies deeper, so from above the wall hides its foot (a white
+## bottom rail there drew a dashed line between the boxes, F's reel, 2026-12-23).
+func _kr_set_back(u0: float, u1: float, y: float, frame: Color, corner: bool) -> void:
+	var v := KR_WALL_V - KR_REVEAL
+	_kr_pair(u0, u1, v, y, frame, corner)
+	_kr_level([_w(u0, v), _w(u1, v), _w(u1, KR_WALL_V), _w(u0, KR_WALL_V)], y, true, KR_EDGE)
+	_kr_level([_w(u0, v), _w(u1, v), _w(u1, KR_WALL_V), _w(u0, KR_WALL_V)], y + KR_WIN, false, KR_UNDER)
+	if not corner:  # beside a balcony the frame's end stands free, a white post
+		_kr_face(u0 + 0.02, KR_WALL_V, u0 + 0.02, v, y, y + KR_WIN, Vector2(1, 0), frame)
+
+
+## A flat strip over (`up`) or under a window's opening.
+func _kr_level(p: Array[Vector2], y: float, up: bool, col: Color) -> void:
+	_quad(Vector3(p[0].x, y, p[0].y), Vector3(p[1].x, y, p[1].y), Vector3(p[2].x, y, p[2].y), Vector3(p[3].x, y, p[3].y),
+			Vector3.UP if up else Vector3.DOWN, col)
+
+
+## The corner window's other half: the box's downhill side at `u1` opened from the inner corner out,
+## the glass set back as deep as the wall's, so both meet in one white post and one sill runs round.
+## The side's plaster stays below, above and as a narrow pier at the box's edge. `blind` hangs
+## that far down inside (0 none).
+func _kr_corner(u1: float, y0: float, y1: float, y: float, frame: Color, blind: float) -> void:
+	var u := u1 - KR_REVEAL
+	var from := KR_WALL_V - KR_REVEAL
+	var to := KR_WALL_V + KR_SIDE
+	var side := Vector2(1, 0)
+	_mode = M_STONE
+	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y, side, KR_TAN)
+	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y + KR_WIN, y1, side, KR_TAN)
+	_kr_face(u1, KR_BOX_V, u1, to, y, y + KR_WIN, side, KR_TAN)
+	_kr_face(u, to, u, from, y, y + KR_WIN, side, frame)
+	_kr_face(u1, to, u, to, y, y + KR_WIN, Vector2(0, -1), KR_UNDER)
+	_kr_level([_w(u, to), _w(u1, to), _w(u1, KR_WALL_V), _w(u, KR_WALL_V)], y, true, KR_EDGE)
+	_kr_level([_w(u, to), _w(u1, to), _w(u1, KR_WALL_V), _w(u, KR_WALL_V)], y + KR_WIN, false, KR_UNDER)
+	_mode = _lit_flat(u1 + 1.05, y)
+	_kr_face(u + 0.04, to - 0.15, u + 0.04, from + 0.13, y, y + KR_WIN - 0.14 - blind, side, KR_GLASS)
+	_mode = M_STONE
+	if blind > 0.0:
+		_kr_face(u + 0.04, to - 0.15, u + 0.04, from + 0.13, y + KR_WIN - 0.14 - blind, y + KR_WIN - 0.14, side, KR_BLIND)
 
 
 ## What stands behind an upstand: a flat rim `w` wide at y round `poly`, its inner faces and the
@@ -7052,42 +7107,63 @@ func _kr_front() -> void:
 		var top := KR_HIGH if c < 4 else KR_LOW
 		var rows: int = KR_ROWS[0] if c < 4 else KR_ROWS[1]
 		var next := _kr_col(c + 1) - KR_HALF if c < 8 else KR_BAY
-		# the wall right of the column, up to the next one, a window on every storey
-		_kr_face(u1, KR_WALL_V, next, KR_WALL_V, KR_D, top if c != 3 else KR_LOW, Vector2(0, 1), KR_SPANDREL)
+		# the wall right of the column, up to the next one: a band of plaster under each row of
+		# windows, which fill it from box to box
+		var end := minf(next, u1 + 2.11)
+		var foot := KR_D
+		for k in rows + 1:
+			var head := _kr_sill(k) if k < rows else top
+			_kr_face(u1, KR_WALL_V, end, KR_WALL_V, foot, head, Vector2(0, 1), KR_SPANDREL)
+			if k < rows:
+				_kr_set_back(u1 - (KR_REVEAL if (k - c) % 2 != 0 else 0.0), end, head, _kr_frame(c, k), (k - c) % 2 != 0)
+			foot = head + KR_WIN
+		if end < next:
+			_kr_face(end, KR_WALL_V, next, KR_WALL_V, KR_D, top, Vector2(0, 1), KR_SPANDREL)
+			_kr_face(end, KR_WALL_V, end, KR_WALL_V - KR_REVEAL, KR_SILL, top, Vector2(-1, 0), KR_UNDER)
 		if c == 3:
-			_kr_face(u1, KR_WALL_V, KR_STEP, KR_WALL_V, KR_LOW, KR_HIGH, Vector2(0, 1), KR_SPANDREL)
-		for k in rows:
-			_kr_pair(u1 + 0.02, minf(next - 0.02, u1 + 2.1), KR_WALL_V, _kr_sill(k))
+			_kr_face(end, KR_WALL_V, KR_STEP, KR_WALL_V, KR_LOW, KR_HIGH, Vector2(0, 1), KR_SPANDREL)
+			_kr_face(end, KR_WALL_V, end, KR_WALL_V - KR_REVEAL, KR_LOW, KR_HIGH, Vector2(-1, 0), KR_UNDER)
 		# the boxes from the top down: a gap on every other storey, the odd columns a storey off
 		var y1 := top
-		var r := rows - 1
-		while r >= 0:
-			if (r - c) % 2 == 0:
-				var sill := _kr_sill(r)
-				_kr_box(u0, u1, sill + KR_WIN, y1, y1 < top - 0.1)
-				# the hole between two boxes, open to the balcony's sunk floor
-				kit_deep_loggia(u0, u1, sill - 0.8, sill + KR_WIN, KR_WALL_V, KR_DEEP_V, KR_RECESS, KR_SPANDREL, KR_GLASS,
-						_lit_flat(u1 + 1.05, sill))
-				y1 = sill + 0.1
-			else:
-				# the corner window: the row's window turns onto the box's downhill side
-				var y := _kr_sill(r)
-				_framed(_w(u1, KR_WALL_V + 1.12), _w(u1, KR_WALL_V + 0.1), y, y + KR_WIN, _a, KR_FRAME, KR_GLASS, u,
-						_lit_flat(u1 + 1.05, y))
-			r -= 1
-		_kr_box(u0, u1, KR_D, y1, true)
+		for r in range(rows - 1, -1, -1):
+			if (r - c) % 2 != 0:
+				continue
+			var sill := _kr_sill(r)
+			_kr_box(c, r + 1, u0, u1, sill + KR_WIN, y1, y1 < top - 0.1)
+			# the hole between two boxes, open to the balcony's sunk floor
+			kit_deep_loggia(u0, u1, sill - 0.8, sill + KR_WIN, KR_WALL_V, KR_DEEP_V, KR_RECESS, KR_SPANDREL, KR_GLASS,
+					_lit_flat(u1 + 1.05, sill))
+			y1 = sill + 0.1
+		_kr_box(c, 0, u0, u1, KR_D, y1, true)
 
 
-## One box from its soffit y0 to its parapet y1; `balcony` when a balcony stands in its top.
-func _kr_box(u0: float, u1: float, y0: float, y1: float, balcony: bool) -> void:
+## A window's frame: white, brown in the one flat that kept its wood (photo 1, fifth storey, low end).
+func _kr_frame(c: int, row: int) -> Color:
+	return KR_FRAME_BROWN if row == 4 and c >= 7 else KR_FRAME
+
+
+## One box of column `c` from its soffit y0 to its parapet y1. `row` is the storey behind its closed
+## part, where the row's window turns the corner onto it; `balcony` when a balcony stands in its top.
+func _kr_box(c: int, row: int, u0: float, u1: float, y0: float, y1: float, balcony: bool) -> void:
 	_mode = M_STONE
 	_kr_face(u0, KR_BOX_V, u1, KR_BOX_V, y0, y1, Vector2(0, 1), KR_TAN)
-	_kr_face(u0, KR_WALL_V, u0, KR_BOX_V, y0, y1, Vector2(-1, 0), KR_TAN)
-	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y1, Vector2(1, 0), KR_TAN)
+	_kr_face(u0, KR_WALL_V - KR_REVEAL, u0, KR_BOX_V, y0, y1, Vector2(-1, 0), KR_TAN)
+	var sill := _kr_sill(row)
+	if (row - c) % 2 != 0 and sill > y0 and sill + KR_WIN < y1:
+		var deal := _hash01(c * 2.3 + 0.7, row * 1.9 + 3.1)
+		_kr_corner(u1, y0, y1, sill, _kr_frame(c, row), 0.0 if deal < 0.5 else (0.4 if deal < 0.78 else 0.8))
+	else:
+		_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y1, Vector2(1, 0), KR_TAN)
 	_soffit(PackedVector2Array([_w(u0, KR_DEEP_V), _w(u1, KR_DEEP_V), _w(u1, KR_BOX_V), _w(u0, KR_BOX_V)]), y0, KR_UNDER)
 	if balcony:
 		_kr_tray(PackedVector2Array([_w(u0, KR_DEEP_V), _w(u1, KR_DEEP_V), _w(u1, KR_BOX_V), _w(u0, KR_BOX_V)]),
-				y1, 0.9, 0.14, KR_ROOF, KR_UNDER.darkened(0.25), KR_RECESS)
+				y1, 0.9, 0.14, KR_EDGE, KR_UNDER.darkened(0.25), KR_RECESS)
+		# a flower box hung on the parapet of every fourth balcony or so (photos 1, 4 and 5)
+		var plant := _hash01(c * 3.1 + 1.3, row * 2.7 + 0.9)
+		if plant < 0.28:
+			var from := u0 + 0.25 + plant * 2.0
+			_mode = M_STONE
+			_kbox(from, from + 1.25, KR_BOX_V - 0.1, KR_BOX_V + 0.2, y1 - 0.02, y1 + 0.3, KR_PLANTS[int(plant * 50.0) % 3])
 
 
 ## The last bay: flat wall, a window a storey, the terrace on top.
@@ -7095,7 +7171,7 @@ func _kr_last_bay() -> void:
 	_mode = M_STONE
 	_kr_face(KR_BAY, KR_WALL_V, KR_LEN, KR_WALL_V, KR_D, KR_TERRACE, Vector2(0, 1), KR_TAN)
 	for k in 6:
-		_kr_pair(KR_BAY + 0.35, KR_LEN - 0.45, KR_WALL_V, _kr_sill(k))
+		_kr_pair(KR_BAY + 0.35, KR_LEN - 0.45, KR_WALL_V + 0.04, _kr_sill(k), _kr_frame(9, k))
 
 
 ## slab: the ends, the step in the roof and the terrace's two walls. The rear is _kr_rear's.
@@ -7127,18 +7203,61 @@ func _kr_roofs() -> void:
 			line.append_array([_w(KR_BAY, KR_WALL_V), _w(KR_BAY, KR_BAY_V), _w(KR_LEN, KR_BAY_V), _w(KR_LEN, KR_REAR_V), _w(KR_STEP, KR_REAR_V)])
 			var e := _kr_col(4) - KR_HALF
 			_mode = M_STONE
-			_cap(PackedVector2Array([_w(e, KR_WALL_V), _w(KR_STEP, KR_WALL_V), _w(KR_STEP, KR_BOX_V), _w(e, KR_BOX_V)]), KR_LOW, KR_ROOF)
-		_kr_tray(line, KR_HIGH if low == 0 else KR_LOW, 0.5, 0.25, KR_ROOF.lightened(0.12), KR_TAN, KR_ROOF)
+			_cap(PackedVector2Array([_w(e, KR_WALL_V), _w(KR_STEP, KR_WALL_V), _w(KR_STEP, KR_BOX_V), _w(e, KR_BOX_V)]), KR_LOW, KR_EDGE)
+		_kr_tray(line, KR_HIGH if low == 0 else KR_LOW, 0.5, 0.25, KR_EDGE, KR_TAN, KR_ROOF)
 	_kr_tray(PackedVector2Array([_w(KR_BAY, KR_BAY_V), _w(KR_LEN, KR_BAY_V), _w(KR_LEN, KR_WALL_V), _w(KR_BAY, KR_WALL_V)]),
-			KR_TERRACE, 0.9, 0.2, KR_ROOF.lightened(0.12), KR_TAN, KR_ROOF)
+			KR_TERRACE, 0.9, 0.2, KR_EDGE, KR_TAN, KR_ROOF)
 	for s: Vector4 in [Vector4(5.7, 11.9, KR_HIGH, 34.6), Vector4(19.4, 25.7, KR_LOW, 31.9), Vector4(32.2, 38.3, KR_LOW, 31.9)]:
 		var box := PackedVector2Array([_w(s.x, KR_REAR_V - 0.25), _w(s.y, KR_REAR_V - 0.25), _w(s.y, -6.5), _w(s.x, -6.5)])
 		_kr_face(s.x, -6.5, s.y, -6.5, s.z - 0.5, s.w, Vector2(0, 1), KR_TAN)
 		_kr_face(s.x, KR_REAR_V, s.x, -6.5, s.z - 0.5, s.w, Vector2(-1, 0), KR_TAN)
 		_kr_face(s.y, -6.5, s.y, KR_REAR_V, s.z - 0.5, s.w, Vector2(1, 0), KR_TAN)
-		_kr_tray(box, s.w, 1.0, 0.35, KR_TAN.lightened(0.12), KR_UNDER, KR_ROOF)
+		_kr_tray(box, s.w, 1.0, 0.35, KR_COPING, KR_UNDER, KR_ROOF)
 		# the machine room's small window to the street
 		_framed(_w(s.y - 1.7, -6.5), _w(s.y - 0.7, -6.5), s.w - 2.1, s.w - 1.2, _b, KR_FRAME, KR_GLASS, s.x)
+	_kr_roof_things()
+
+
+## dishes, aerials, vents: what the 2026 orthophoto shows on the decks. The big dish stands behind the
+## parapet at the low end, a small one on the high roof, both turned south.
+func _kr_roof_things() -> void:
+	_mode = M_STONE
+	for d: Vector4 in [Vector4(35.2, -1.4, KR_LOW, 0.95), Vector4(12.4, -1.5, KR_HIGH, 0.55)]:
+		_kr_dish(d.x, d.y, d.z - 0.5, d.w)
+	for m: Vector4 in [Vector4(18.2, -2.2, KR_HIGH, 3.4), Vector4(29.6, -3.2, KR_LOW, 2.8)]:
+		var foot := Vector3(_w(m.x, m.y).x, m.z - 0.5, _w(m.x, m.y).y)
+		var head := foot + Vector3.UP * m.w
+		var along := Vector3(_a.x, 0.0, _a.y)
+		var across := Vector3(_b.x, 0.0, _b.y)
+		_beam(foot, head, 0.09, KR_DISH.darkened(0.3), false)
+		_beam(head - Vector3.UP * 0.25 - along * 0.8, head - Vector3.UP * 0.25 + along * 0.8, 0.07, KR_DISH.darkened(0.3), false)
+		for k in 3:
+			var c := head - Vector3.UP * 0.25 + along * (k - 1) * 0.65
+			_beam(c - across * (0.5 - 0.1 * k), c + across * (0.5 - 0.1 * k), 0.06, KR_DISH.darkened(0.3), false)
+	for q: Vector3 in [Vector3(3.2, -8.6, KR_HIGH), Vector3(3.4, -10.2, KR_HIGH), Vector3(15.4, -8.2, KR_HIGH), Vector3(15.6, -9.8, KR_HIGH),
+			Vector3(28.6, -8.0, KR_LOW), Vector3(28.8, -9.6, KR_LOW), Vector3(40.2, -9.2, KR_LOW)]:
+		_lbox(q.x, q.y, 0.42, 0.32, q.z - 0.5, q.z + 0.25, KR_COPING.darkened(0.12), M_STONE, KR_EDGE)
+
+
+## A satellite dish of radius `r` on a short post at (u, v), its bowl turned south and up: a hollow
+## of seven faces, seen from both sides.
+func _kr_dish(u: float, v: float, y: float, r: float) -> void:
+	var at := _w(u, v)
+	var c := Vector3(at.x, y + 0.7 + r, at.y)
+	_beam(Vector3(at.x, y, at.y), c, 0.12, KR_DISH.darkened(0.35), false)
+	var look := Vector3(0.0, 0.55, 0.84).normalized()
+	var right := Vector3.RIGHT
+	var up := look.cross(right).normalized()
+	var none := Vector2(-1, -1)
+	for k in 7:
+		var a := c + look * r * 0.3 + (right * cos(TAU * k / 7.0) + up * sin(TAU * k / 7.0)) * r
+		var b := c + look * r * 0.3 + (right * cos(TAU * (k + 1) / 7.0) + up * sin(TAU * (k + 1) / 7.0)) * r
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot(look) < 0.0:
+			n = -n
+		_tri(a, b, c, n, KR_DISH, none, none, none, -1.0)
+		_tri(a - look * 0.03, c - look * 0.03, b - look * 0.03, -n, KR_DISH.darkened(0.18), none, none, none, -1.0)
+	_beam(c, c + look * r * 0.95, 0.06, KR_DISH.darkened(0.35), false)
 
 
 ## garage_base, base_cladding, entrance: the dark tiled ground floor just behind the wall over it,
@@ -7171,7 +7290,7 @@ func _kr_rear() -> void:
 	_kr_face(step, 0.0, KR_LEN - KR_U0, 0.0, _g - 0.8, KR_HIGH, Vector2(0, 1), KR_REAR)
 	for u: float in [41.2, 30.6, 27.3, 17.6, 13.9, 2.9]:
 		for k: int in int(KR_ROWS[0] if u < KR_STEP else KR_ROWS[1]):
-			_kr_pair(KR_LEN - u - 1.2, KR_LEN - u + 1.2, 0.0, _kr_sill(k))
+			_kr_pair(KR_LEN - u - 1.2, KR_LEN - u + 1.2, 0.04, _kr_sill(k))
 	for s: Vector3 in [Vector3(5.7, 11.9, 34.6), Vector3(19.4, 25.7, 31.9), Vector3(32.2, 38.3, 31.9)]:
 		var a := KR_LEN - s.y
 		var b := KR_LEN - s.x

@@ -1113,6 +1113,11 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		(load("res://scripts/film_rain.gd") as GDScript).call("make", m, world, str(flags.get("film_rain")))
 	if "film_splash" in flags and str(flags.get("film_splash")) != "-":
 		(load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, str(flags.get("film_splash")))
+	if "film_riders" in flags and flags.get("film_riders") and ResourceLoader.exists("res://scripts/film_riders.gd"):
+		# An exported game leaves it and its models out (export_presets.cfg).
+		(load("res://scripts/film_riders.gd") as GDScript).call("make", m, world)
+	if "film_cast" in flags and flags.get("film_cast") and ResourceLoader.exists("res://scripts/film_cast.gd"):
+		(load("res://scripts/film_cast.gd") as GDScript).call("make", m, map, world)
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
