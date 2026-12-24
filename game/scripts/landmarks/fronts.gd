@@ -132,7 +132,7 @@ const LM_BLOCKS := [
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
-	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
+	"25844884", "25844922",  # Torwar II's rink and the Torwar arena, both built whole
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1027411715", "32132422",  # Hoserów and Warsaw Corporate Centre, rebuilt whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos

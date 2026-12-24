@@ -143,6 +143,7 @@ func _still_reels() -> void:
 	var dir := "res://data/still_reels/"
 	var files := DirAccess.get_files_at(dir)
 	_expect(not files.is_empty(), "no still reels found in %s" % dir)
+	_still_mesh_names()
 	for file in files:
 		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
 		root.add_child(rig)
@@ -228,6 +229,24 @@ func _light_dances() -> void:
 	for line in FileAccess.get_file_as_string("res://export_presets.cfg").split("\n"):
 		if line.begins_with("exclude_filter="):
 			_expect("scripts/promo_reel_mlotek.gd" in line and "data/promo/mlotek_*" in line, "an export preset carries the light reel")
+
+
+## Each prop's name belongs to one file of the rig: `_mesh` asks the place files (their IDS) before its own list, so a
+## name used twice draws the other place's prop without a word (2026-12-24: POLIN's exercise mats came out as Plac Zamkowy's crash mats).
+func _still_mesh_names() -> void:
+	var owner := {}
+	for file in DirAccess.get_files_at("res://scripts/"):
+		if file.begins_with("still_reel_") and file.ends_with(".gd"):
+			for id: String in (load("res://scripts/" + file) as GDScript).get_script_constant_map().get("IDS", []):
+				_expect(not owner.has(id), "the reel prop \"%s\" is in %s and in %s" % [id, owner.get(id, ""), file])
+				owner[id] = file
+	var code := FileAccess.get_file_as_string("res://scripts/still_reel.gd").get_slice("static func _mesh(", 1).get_slice("\nstatic func ", 0)
+	var names := RegEx.create_from_string("(?m)^\\t\\t\"(\\w+)\":").search_all(code)
+	_expect(names.size() > 20, "the reel's own props are not found in still_reel.gd _mesh (%d)" % names.size())
+	for m in names:
+		var id := m.get_string(1)
+		_expect(not owner.has(id), "the reel prop \"%s\" is in %s and in still_reel.gd" % [id, owner.get(id, "")])
+		owner[id] = "still_reel.gd"
 
 
 ## The guide's frame, COPY's --size and the stamp a screenshot carries, read back by promo_shot.py.
