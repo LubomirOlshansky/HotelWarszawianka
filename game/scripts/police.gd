@@ -1077,8 +1077,8 @@ func _on_bumped(d, speed: float) -> void:
 	if flying or speed < BUMP:
 		return
 	var u = _unit_of.get(d)
-	if u != null and u.role() == "ambulance":
-		return  # road life (road_life.gd): the ambulance's own rules, never a police offence
+	if u != null and u.role() in ["ambulance", "pursuit"]:
+		return  # road life (road_life.gd): the ambulance's own rules, a pursuit's none; never a police offence
 	if u != null and u.role() == "crash":
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
@@ -1599,6 +1599,35 @@ func ambulance_car(e: int, lane: int, s: float):
 		return null
 	traffic.set_lights(d, true)
 	return d
+
+
+## The units a pursuit of someone else leaves free: a chase of the player that starts beside it still
+## gets its chaser and the roadblock's two cars.
+const PURSUIT_SPARE := 3
+
+
+## Road life (street_pursuit.gd): a patrol after someone else, on lane (e, lane) at s, standing, its
+## lights on. A unit of role "pursuit": it sees nothing, starts and joins nothing, has no mark on the
+## minimap, and a bump into it is no offence. road_life.gd's pursuit drives it and gives it back with
+## `pursuit_leave`. Null unless PURSUIT_SPARE units stay free.
+func pursuit_car(e: int, lane: int, s: float):
+	if _free.size() <= PURSUIT_SPARE:
+		return null
+	var d = traffic.add_police(e, lane, s)
+	if d == null:
+		return null
+	if _bind(d, "pursuit") == null:
+		traffic.remove(d)
+		return null
+	traffic.set_lights(d, true)
+	return d
+
+
+## The pursuit's patrol goes: out of sight at once, in view it is an ordinary patrol again.
+func pursuit_leave(d) -> void:
+	var u = _unit_of.get(d)
+	if u != null and u.role() == "pursuit":
+		dismiss(u)
 
 
 ## A scene car turns chaser (street_meet.gd's raid, critique-night-quest 3.3: two of the cordon's four cars

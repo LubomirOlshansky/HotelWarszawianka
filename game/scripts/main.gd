@@ -3085,7 +3085,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
 			or (moments != null and moments.playing()) or activities.hush_street()
 	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
-	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees) as RoadLife  # the ambulance, Zielone!: quiet alike
+	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees, crash_scenes.caught_paint) as RoadLife  # the ambulance, Zielone!, the police chase going past (it may end as a crash scene): quiet alike
 	Rules.introduce([crash_scenes, road_life, packs, life, place_scenes], crash_scenes.hushed)
 
 

@@ -268,6 +268,8 @@
 			"radio_host:100": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [79, 10, 3]},
 			"radio_host:101": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [79, 10, 3]},
 			"radio_host:102": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:122": {"reason": "Full map street name in the incident report.", "en": [57, 7, 2], "pl": [57, 7, 2]},
+			"radio_host:123": {"reason": "Full map street name in the incident report.", "en": [60, 8, 2], "pl": [60, 8, 2]},
 			"radio_city:1": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 8, 2]},
 			"radio_city:2": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 9, 2]},
 			"radio_city:3": {"reason": "Full KILOMETRY I KRUASANY club name.", "en": [52, 8, 2], "pl": [52, 7, 2]},
