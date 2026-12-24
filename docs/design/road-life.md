@@ -115,13 +115,15 @@ Check: `game/tools/check_road_life.gd` (verify step `roadlife`, in CI).
   other, so four times a second the patrol's top speed follows the gap and the Pasatini eases off when the patrol
   drops back. The town pulls over for the patrol but not for the Pasatini, and the Pasatini doesn't pull over
   either (`flees`); the patrol stays behind it instead of overtaking it.
+- **Rammed or blocked** by the player, the patrol loses the Pasatini: once they are 60 m apart for 5 s its lights
+  go off and it drives on as traffic.
 - **The patrol** is one unit of the police pool in the role `pursuit`: it sees nothing, joins nothing, is not on
   the minimap, and sets off only while three units stay free (`PURSUIT_SPARE`).
 - **The end of it.** Once the player has seen the pair, the next big scene on a main road within four minutes is
   the same car pulled over (`crash_scenes.gd` kind `caught`): the taxi check's layout, the officer at the
   window, the driver's excuses (`dialogue.json` `caught_scene`) and a line on KEBAB FM.
 - **Off switch:** `ON` in `street_pursuit.gd`. +0 draw calls (the taxi and police pools).
-- **Flags:** `--pursuit=now|on|0`, `--crash=caught`.
+- **Flags:** `--pursuit=now|loop|on|0`, `--crash=caught`.
 
 ## Left
 

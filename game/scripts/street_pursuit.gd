@@ -63,13 +63,17 @@ const LIFE := 75.0
 const AWAY := 3.0
 const FAR := 420.0
 const LINGER := 40.0
+## The patrol has lost it (the player stood in its way or rammed it): PARTED m apart for PARTED_TIME s,
+## it calms down before the player's eyes instead of flashing beside them.
+const PARTED := 60.0
+const PARTED_TIME := 5.0
 
 ## road_life.gd: the graph, the traffic, the police, the player's road, the memory of moments.
 var life: Node
 ## func(paint: Color): the player has seen a chase of a Pasatini in this paint.
 var seen := Callable()
 var on := ON
-## The pursuit on the street: {runaway, patrol, generations, paint, age, away, done, linger, met}; {}: none.
+## The pursuit on the street: {runaway, patrol, generations, paint, age, away, parted, done, linger, met}; {}: none.
 var out := {}
 var sent := 0
 
@@ -136,7 +140,7 @@ func send(near: bool) -> bool:
 	sent += 1
 	life._recency.reset_action()
 	out = {"runaway": runaway, "patrol": patrol, "generations": Vector2i(runaway.generation, patrol.generation),
-			"paint": paint, "age": 0.0, "away": 0.0, "done": false, "linger": 0.0, "met": false}
+			"paint": paint, "age": 0.0, "away": 0.0, "parted": 0.0, "done": false, "linger": 0.0, "met": false}
 	var pair := out
 	_report(Exposure.Stage.ACTION, func() -> Array[Vector3]:
 		var points: Array[Vector3] = []
@@ -219,8 +223,10 @@ func step(dt: float, v: Array) -> void:
 	if not shown and (float(out["away"]) >= AWAY or far > FAR or float(out["age"]) > LIFE):
 		end("away")
 		return
+	var parted := bool(out["met"]) and runaway.pos.distance_to(patrol.pos) > PARTED
+	out["parted"] = float(out["parted"]) + dt if parted else 0.0
 	if (runaway.arrived or traffic.remaining(runaway) < NEXT_LEG) and not _next_leg(runaway, patrol) \
-			or float(out["age"]) > LIFE:
+			or float(out["age"]) > LIFE or float(out["parted"]) >= PARTED_TIME:
 		_calm(runaway, patrol)
 		return
 	_pace(runaway, patrol)

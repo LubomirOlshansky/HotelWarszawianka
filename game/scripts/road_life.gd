@@ -207,8 +207,9 @@ var run := {}
 ## The police after someone else, and its share of the emergency runs now (a check sets 0 or 1).
 var pursuit := Pursuit.new(self)
 var pursuit_share := Pursuit.SHARE
-## --pursuit=now: one after another, from close behind.
+## --pursuit=now: one from close behind, 2 s in; --pursuit=loop: one after another.
 var _pursuit_now := false
+var _pursuit_loop := false
 ## This session: ambulances sent, let through, blocked, hit at fault, honks at a green.
 var sent := 0
 var thanked := 0
@@ -282,8 +283,9 @@ func install(ctx) -> bool:
 			fire_share = 1.0
 		ambulance_on = f.ambulance_flag != "0" and (f._crash_auto or f.ambulance_flag != "")
 		honk_on = f._crash_auto or f.ambulance_flag != ""
-		pursuit.on = f.pursuit_flag == "on" or (f._crash_auto and Pursuit.ON and f.pursuit_flag != "0")
-		_pursuit_now = f.pursuit_flag == "now"
+		pursuit.on = f.pursuit_flag in ["on", "now"] or (f._crash_auto and Pursuit.ON and f.pursuit_flag != "0")
+		_pursuit_loop = f.pursuit_flag == "loop"
+		_pursuit_now = _pursuit_loop or f.pursuit_flag == "now"
 		wedding_on = f.wedding_flag != "0" and (f._crash_auto or f.wedding_flag != "")
 		_wed_now = f.wedding_flag == "now"
 		elka_on = f._crash_auto or f.elka_flag > 0.0 or f.elka_stall
@@ -352,7 +354,8 @@ func step(dt: float) -> void:
 			_convoy_step(dt, v)
 	if not _big_out() and stall.is_empty():
 		if _pursuit_now and not _quiet() and not _peer_active():
-			pursuit.send(true)
+			if pursuit.send(true):
+				_pursuit_now = _pursuit_loop
 		else:
 			_schedule(v)
 	if honk_on:

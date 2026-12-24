@@ -288,8 +288,8 @@ var ambulance_flag := ""
 ## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
 ## in a normal launch, none in a test run); --elka=stall (one stalls at the next light ahead).
 var wedding_flag := ""
-## Road life (street_pursuit.gd): --pursuit=now (the police after someone else, one chase after another,
-## from close behind), =0 (none), =on (on the timer in a test run too).
+## Road life (street_pursuit.gd): --pursuit=now (the police after someone else, from close behind, then
+## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
 var pursuit_flag := ""
 var elka_flag := -1.0
 var elka_stall := false

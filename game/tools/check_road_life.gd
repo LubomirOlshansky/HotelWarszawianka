@@ -1478,7 +1478,7 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 ## A race or a chase begins: unseen cars go at once, seen ones first drive out of the picture. A pursuit
 ## too old in view calms down, and its patrol never turns to the player.
 func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
-	for mode: String in ["hushed unseen", "stuck unseen", "hushed in view", "old in view"]:
+	for mode: String in ["hushed unseen", "stuck unseen", "hushed in view", "old in view", "parted in view"]:
 		var bits := _pursuit_life(map, 0.0)
 		await process_frame
 		var life: RoadLife = bits[0]
@@ -1494,8 +1494,15 @@ func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
 		var patrol: Traffic.Driver = pursuit.out["patrol"]
 		if not mode.ends_with("unseen"):
 			_pursuit_view(bits, runaway.pos.x - 7.0)
-		if mode == "old in view":
-			pursuit.out["age"] = Pursuit.LIFE
+		if mode in ["old in view", "parted in view"]:
+			if mode == "old in view":
+				pursuit.out["age"] = Pursuit.LIFE
+			else:
+				# The player rammed the patrol: the Pasatini is long gone.
+				pursuit.out["met"] = true
+				pursuit.out["parted"] = Pursuit.PARTED_TIME
+				_pursuit_view(bits, patrol.pos.x)
+				runaway.pos.x += Pursuit.PARTED + 20.0
 			life.step(0.25)
 			_want(not pursuit.running() and patrol.active and not patrol.lights and patrol.route.is_empty() and not runaway.flees,
 					"pursuit (%s): it did not calm down" % mode)

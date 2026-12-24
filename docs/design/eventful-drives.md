@@ -116,7 +116,8 @@ go once the player is past; and speech needs 30 s of driving first (a new player
 
 **After step 5** (the police chase somebody else past the player): it shares the ambulance's timer and slot
 (2 runs in 5), so it adds variety on the avenues, not pace. The police car is one of the pool's 8, sent only while 3 stay
-free for the player's own chase. How it works: [road-life.md](road-life.md), "Pościg".
+free for the player's own chase. In the cloud the traffic script costs
++0.16 ms while a chase is on (0.97 -> 1.13); the A56 number is owed. How it works: [road-life.md](road-life.md), "Pościg".
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to
