@@ -79,7 +79,7 @@ finished in 2-3 days.
    owner's PR. Reel tools are fine and stay reel-side: camera paths, a held clock, a posed car,
    hiding actors, crowd holds, the grade. They are committed (a `promo_*` rig behind a flag merged
    to main, or `tools/reel/`), never a shell variable on one machine.
-5. **Shoot READY places only**, on main or a merged sha, while other places are still being
+5. **Shoot READY places only**, on main or a merged sha (a still-shot reel: `tools/still_place.py film` checks it), while other places are still being
    modelled. Each round is one numbered take video, with the car always driving and in frame.
    A changed concept (route, length, grade) after a shoot round goes to F as a choice, with what it
    costs to re-shoot.

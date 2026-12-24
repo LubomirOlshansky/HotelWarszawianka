@@ -6606,6 +6606,27 @@
       }
     ],
     [
+      "Kółko wokół palmy i wracamy. On nie pamięta twarzy.",
+      "Once round the Palm and back. He never remembers a face.",
+      {
+        "only": "lap"
+      }
+    ],
+    [
+      "Mój kuzyn wszedł za piątym kółkiem. Wtedy grali już tylko ambient.",
+      "My cousin got in on his fifth lap. By then they were only playing ambient.",
+      {
+        "only": "lap"
+      }
+    ],
+    [
+      "Teraz nic nie mów. W Berlinie działa. Podobno.",
+      "Say nothing this time. It works in Berlin. Apparently.",
+      {
+        "only": "back"
+      }
+    ],
+    [
       "Wiedziałem, że dasz radę. Jesteś jednym z nas.",
       "Knew you'd make it. You're one of us.",
       {
@@ -6954,418 +6975,233 @@
       "That's enough, champ. Save some for Lusterko."
     ]
   ],
-  "club_decks_invite": [
+  "club_dawn_kolek": [
     [
-      "Wyjdę na powietrze. Potrzymasz set pięć minut? Dotykaj prawie niczego.",
-      "I'm stepping out for air. Hold the set for five minutes? Touch almost nothing."
-    ],
-    [
-      "Telefon od mamy. Pięć minut, zagraj coś. Nie ma złych decyzji, są tylko głośne.",
-      "A call from my mum. Five minutes, play something. No bad choices, only loud ones."
-    ],
-    [
-      "Kolejka do łazienki nie poczeka, ja też nie. Pięć minut za deckami?",
-      "The toilet queue won't wait, neither will I. Five minutes on the decks?"
-    ],
-    [
-      "Mam pięć minut przerwy i zero siły. Ty bierz decki, ja wezmę wodę.",
-      "I've got a five-minute break and zero energy. You take the decks, I'll take water."
-    ]
-  ],
-  "club_decks_mati": [
-    [
-      "Pomarańczowe kreski to ty. Kręć talerzem, aż staną równo z niebieskimi.",
-      "Orange marks are you. Spin the platter till they line up with the blue.",
+      "Płaszcz masz, okulary masz. Reszta sali to wampiry. No, prawie reszta.",
+      "You've got the coat and the shades. The rest of the room is vampires. Well, most of it.",
       {
-        "only": "learn_jog"
+        "only": "start"
       }
     ],
     [
-      "Złoty pas to wejście. Na złotej kresce przesuń suwak na dole w prawo.",
-      "The gold band is your way in. At the gold line, slide the bottom fader right.",
+      "Korba! Za tym słońcem jest prawdziwe słońce!",
+      "The crank! There's a real sun behind that sun!",
       {
-        "only": "learn_fader"
+        "only": "crank"
       }
     ],
     [
-      "Kreski uciekają? Suwak tempa z prawej, aż przestaną.",
-      "Marks drifting apart? Tempo slider on the right till they stop.",
+      "Spokojnie. To zraszacze. To tylko barszcz.",
+      "Relax. It's the sprinklers. It's only beetroot soup.",
       {
-        "only": "learn_pitch"
+        "only": "soup"
       }
     ],
     [
-      "Tak się to robi. Sala jest twoja.",
-      "That's how it's done. The room is yours.",
+      "Szósta rano. Idź spać, łowco. I oddaj płaszcz.",
+      "Six in the morning. Go to bed, hunter. And give the coat back.",
       {
-        "only": "learn_done"
+        "only": "dawn"
       }
     ],
     [
-      "Stary, ludzie patrzą w telefony. Rusz tym talerzem, błagam.",
-      "Mate, people are looking at their phones. Move that platter, please.",
+      "Czosnek był w cenie biletu. Więcej nie mam.",
+      "Garlic came with the ticket. I'm out.",
       {
-        "only": "cold"
+        "only": "last"
       }
     ],
     [
-      "Zakrywam oczy. Powiedz, kiedy będzie po wszystkim.",
-      "I'm covering my eyes. Tell me when it's over.",
+      "Ty tu pracujesz czy się bawisz?",
+      "Do you work here or are you having fun?",
       {
-        "only": "cold"
+        "only": "streak"
       }
     ],
     [
-      "Kiwają głowami. To dobry znak. Albo grzeczność. Warszawa.",
-      "They're nodding. Good sign. Or politeness. Warsaw.",
+      "Nie w tę stronę, łowco. Nie w tę!",
+      "The other way, hunter. The other way!",
       {
-        "only": "polite"
-      }
-    ],
-    [
-      "Nie jest źle! Jest… uprzejmie. Dociśnij trochę.",
-      "Not bad! It's… polite. Push it a little.",
-      {
-        "only": "polite"
-      }
-    ],
-    [
-      "Idzie! Podłoga drży, a to nie tramwaj.",
-      "It's working! The floor's shaking and it's not a tram.",
-      {
-        "only": "moving"
-      }
-    ],
-    [
-      "Trzymaj tak! Ręce w górze na każdym takcie!",
-      "Hold it like that! Hands up on every bar!",
-      {
-        "only": "moving"
-      }
-    ],
-    [
-      "Skaczą! Ktoś zgubił but i nawet nie szuka!",
-      "They're jumping! Someone lost a shoe and isn't even looking!",
-      {
-        "only": "hot"
-      }
-    ],
-    [
-      "Stary, ty to masz w rękach. Nie puszczaj.",
-      "Mate, you've got it in your hands. Don't let go.",
-      {
-        "only": "hot"
-      }
-    ],
-    [
-      "To jest piec! Ściany się pocą! Pan Kołek kiwa głową!",
-      "It's an oven! The walls are sweating! Pan Kołek is nodding!",
-      {
-        "only": "piec"
-      }
-    ],
-    [
-      "Mówiłem, że umiesz! Nic nie mówiłem, ale umiesz!",
-      "I said you could do it! I said nothing, but you can!",
-      {
-        "only": "piec"
+        "only": "weak"
       }
     ]
   ],
-  "club_decks_dj_back": [
+  "club_dawn_mati": [
     [
-      "Wróciłem. Cicho jak na świetlicy w piątek. Dzięki, że ogrzałeś krzesło.",
-      "I'm back. Quiet as a youth club on a Friday. Thanks for keeping the chair warm.",
-      {
-        "only": "swietlica"
-      }
-    ],
-    [
-      "No, nikt nie uciekł. To już sukces. Odbieram decki.",
-      "Well, nobody ran away. That's already a win. Taking the decks back.",
-      {
-        "only": "swietlica"
-      }
-    ],
-    [
-      "Rozgrzałeś ich. Do letniego. Ale zawsze to coś.",
-      "You warmed them up. To lukewarm. Still something.",
-      {
-        "only": "rozgrzewka"
-      }
-    ],
-    [
-      "Niezła rozgrzewka. Teraz ja wejdę i wszystko zepsuję profesjonalnie.",
-      "A decent warm-up. Now I'll come in and ruin it professionally.",
-      {
-        "only": "rozgrzewka"
-      }
-    ],
-    [
-      "Nawet brzmiało jak set. Nie mów reszcie, że to powiedziałem.",
-      "It actually sounded like a set. Don't tell the others I said that.",
-      {
-        "only": "dobry"
-      }
-    ],
-    [
-      "Parkiet pełny, nikt nie śpi. Stawiam wodę. Tę za dwanaście złotych.",
-      "Floor's full, nobody's asleep. I'm buying you a water. The twelve-złoty one.",
-      {
-        "only": "dobry"
-      }
-    ],
-    [
-      "Co tu się stało? Ściany się pocą. Z szacunku.",
-      "What happened here? The walls are sweating. Out of respect.",
-      {
-        "only": "piec"
-      }
-    ],
-    [
-      "Piec. Prawdziwy piec. Moja babcia piekłaby tu chleb.",
-      "An oven. A real oven. My gran would bake bread in here.",
-      {
-        "only": "piec"
-      }
-    ],
-    [
-      "Dobra, dobra, oddawaj.",
-      "Okay, okay, hand it over.",
+      "Wciągnęli cię na dno parkietu. Czosnek bierz podwójny, jak w kebabie.",
+      "They dragged you under the dance floor. Take double garlic, like at the kebab stand.",
       {
         "only": "early"
       }
     ],
     [
-      "Spokojnie, nikt cię nie wyprosi. Dobra, dobra, oddawaj, zanim zasną na stojąco.",
-      "Easy, nobody's throwing you out. Hand it over before they fall asleep standing.",
+      "Żyjesz. Trochę blady, ale w tym klubie to dress code.",
+      "You're alive. A bit pale, but in this club that's the dress code.",
       {
-        "only": "early"
+        "only": "t0"
       }
     ],
     [
-      "Ty, a ty gdzie grasz?",
-      "Hey, where do you play?",
+      "Połowa parkietu wyparowała, a DJ dalej gra. Profesjonalista.",
+      "Half the floor went up in smoke and the DJ just kept playing. A professional.",
       {
-        "only": "first_piec"
+        "only": "t1"
+      }
+    ],
+    [
+      "Stary, było ich ze stu! A bramkarz wpuścił wszystkich, bo mieli czarne buty.",
+      "Mate, there were a hundred of them! And the bouncer let them all in for their black shoes.",
+      {
+        "only": "t2"
+      }
+    ],
+    [
+      "Otworzyłeś słońce w klubie bez okien. Od jutra będą mówić, że to był wizual.",
+      "You opened the sun in a club with no windows. Tomorrow they'll say it was the visuals.",
+      {
+        "only": "t3"
       }
     ]
   ],
-  "club_decks_kolek": [
+  "club_dawn_ui": [
     [
-      "Nie słuchałem. Mój but sam wystukał rytm. Zdradziecki but.",
-      "I wasn't listening. My shoe tapped the beat on its own. Traitor shoe."
-    ],
-    [
-      "Tak, okulary opadły. Tak, na sekundę. Nie, nic nie widziałeś.",
-      "Yes, the sunglasses slipped. Yes, for a second. No, you saw nothing."
-    ],
-    [
-      "BETON był niezły. To znaczy… solidny. Konstrukcyjnie.",
-      "BETON was decent. I mean… sturdy. Structurally."
-    ],
-    [
-      "Głową kiwałem na muchę. Nie na bas. Na muchę.",
-      "I was nodding at a fly. Not at the bass. A fly."
-    ]
-  ],
-  "club_crowd_hot": [
-    [
-      "Zgubiłem telefon, kolegę i wstyd. Zostaję.",
-      "I lost my phone, my mate and my shame. I'm staying."
-    ],
-    [
-      "Ten bas masuje mi nerki. Dzięki, dobry człowieku zza decków.",
-      "That bass is massaging my kidneys. Thanks, kind soul behind the decks."
-    ],
-    [
-      "Sąsiedzi znów dzwonią na policję. Niech przyjdą. Zatańczą.",
-      "The neighbours are calling the police again. Let them come. They'll dance."
-    ],
-    [
-      "Pierwszy raz od lat nie patrzę w telefon. Patrzę w sufit. Ładny.",
-      "First time in years I'm not on my phone. I'm looking at the ceiling. It's nice."
-    ],
-    [
-      "Podłoga się trzęsie. Bar się trzęsie. Ja się trzęsę. Tak ma być.",
-      "The floor shakes. The bar shakes. I shake. As intended."
-    ]
-  ],
-  "club_crowd_cold": [
-    [
-      "Spokojnie, każdy miał pierwszy raz. Mój był na weselu. Wujek płakał.",
-      "Easy, everyone has a first time. Mine was at a wedding. My uncle cried."
-    ],
-    [
-      "Cicho jak w czytelni, ale lepsze światło. Dobre wejście.",
-      "Quiet as a reading room, but better lighting. Solid debut."
-    ],
-    [
-      "Idę po wodę. Nie dlatego, że źle. Woda jest po prostu blisko.",
-      "I'm off for water. Not because it's bad. The water's just close."
-    ],
-    [
-      "Trochę krzywo, ale szczerze. Szczerość też się tańczy. Wolno.",
-      "A bit wonky, but honest. Honesty can be danced to. Slowly."
-    ],
-    [
-      "Gdzieś tam jest bit. Chyba. Szukamy go wszyscy razem.",
-      "There's a beat in there somewhere. I think. We're all looking for it together."
-    ]
-  ],
-  "club_decks_ui": [
-    [
-      "DJ ZABRAŁ DECKI",
-      "THE DJ TOOK THE DECKS BACK",
+      "DO ŚWITU",
+      "TILL DAWN",
       {
-        "only": "r_dj_back"
+        "only": "title"
       }
     ],
     [
-      "ZŁAPANE",
-      "LOCKED",
+      "STUKNIJ",
+      "TAP",
       {
-        "only": "locked"
+        "only": "tap"
       }
     ],
     [
-      "SALA",
-      "ROOM",
+      "AUĆ!",
+      "OUCH!",
       {
-        "only": "lane_a"
+        "only": "bite"
       }
     ],
     [
-      "TY",
-      "YOU",
+      "UWAGA!",
+      "WATCH OUT!",
       {
-        "only": "lane_b"
+        "only": "bite_free"
       }
     ],
     [
-      "ŚWIETLICA",
-      "THE YOUTH CLUB",
+      "KRĘĆ!",
+      "CRANK IT!",
+      {
+        "only": "crank"
+      }
+    ],
+    [
+      "STUKAJ JAK SZALONY",
+      "TAP LIKE CRAZY",
+      {
+        "only": "crank_how"
+      }
+    ],
+    [
+      "SŁOŃCE!",
+      "SUNSHINE!",
+      {
+        "only": "sun"
+      }
+    ],
+    [
+      "PÓŁ SŁOŃCA",
+      "HALF A SUN",
+      {
+        "only": "half_sun"
+      }
+    ],
+    [
+      "ŚWIT!",
+      "DAWN!",
+      {
+        "only": "dawn"
+      }
+    ],
+    [
+      "NA PATIO!",
+      "TO THE PATIO!",
+      {
+        "only": "round2"
+      }
+    ],
+    [
+      "DO ŚRODKA! FINAŁ!",
+      "BACK INSIDE! LAST ONE!",
+      {
+        "only": "round3"
+      }
+    ],
+    [
+      "ZJEDZONY",
+      "EATEN",
+      {
+        "only": "fallen"
+      }
+    ],
+    [
+      "ŚNIADANIE WAMPIRA",
+      "VAMPIRE'S BREAKFAST",
       {
         "only": "tier0"
       }
     ],
     [
-      "ROZGRZEWKA",
-      "THE WARM-UP",
+      "BLADY, ALE WARIAT",
+      "PALE BUT CRAZY",
       {
         "only": "tier1"
       }
     ],
     [
-      "DOBRY SET",
-      "A GOOD SET",
+      "ŁOWCA",
+      "HUNTER",
       {
         "only": "tier2"
       }
     ],
     [
-      "PIEC",
-      "THE OVEN",
+      "SŁOŃCE SMOLNEJ",
+      "SUN OF SMOLNA",
       {
         "only": "tier3"
       }
     ],
     [
-      "CZYSTO",
-      "CLEAN",
+      "REKORD",
+      "BEST",
       {
-        "only": "g_clean"
+        "only": "r_best"
       }
     ],
     [
-      "DOBRZE",
-      "GOOD",
+      "NOWY REKORD!",
+      "NEW RECORD!",
       {
-        "only": "g_good"
+        "only": "r_record"
       }
     ],
     [
-      "KRZYWO",
-      "WONKY",
+      "WAMPIRY",
+      "VAMPIRES",
       {
-        "only": "g_wonky"
+        "only": "r_slain"
       }
     ],
     [
-      "ROZJECHANE",
-      "OFF THE BEAT",
+      "NAJDŁUŻSZA SERIA",
+      "LONGEST STREAK",
       {
-        "only": "g_gallop"
-      }
-    ],
-    [
-      "—",
-      "—",
-      {
-        "only": "g_none"
-      }
-    ],
-    [
-      "ZGRAJ STOPY",
-      "MATCH THE KICKS",
-      {
-        "only": "h_jog"
-      }
-    ],
-    [
-      "TERAZ FADER",
-      "NOW THE FADER",
-      {
-        "only": "h_fader"
-      }
-    ],
-    [
-      "RUSZ TEMPO",
-      "FIX THE TEMPO",
-      {
-        "only": "h_pitch"
-      }
-    ],
-    [
-      "NUMER SIĘ KOŃCZY",
-      "TRACK ENDING",
-      {
-        "only": "ending"
-      }
-    ],
-    [
-      "SET",
-      "SET",
-      {
-        "only": "r_set"
-      }
-    ],
-    [
-      "MIX",
-      "MIX",
-      {
-        "only": "r_mix"
-      }
-    ],
-    [
-      "NAJDŁUŻSZY LOCK",
-      "LONGEST LOCK",
-      {
-        "only": "r_lock"
-      }
-    ],
-    [
-      "TAKTÓW",
-      "BARS",
-      {
-        "only": "r_bars"
-      }
-    ],
-    [
-      "PARKIET",
-      "THE FLOOR",
-      {
-        "only": "r_floor"
+        "only": "r_combo"
       }
     ],
     [
@@ -7383,7 +7219,7 @@
       }
     ],
     [
-      "WIZYTA OPŁACONA",
+      "DZIŚ JUŻ ZAPŁACONE",
       "ALREADY PAID TONIGHT",
       {
         "only": "r_paid"
@@ -7404,24 +7240,73 @@
       }
     ],
     [
-      "ZA DECKI",
-      "TO THE DECKS",
+      "TYLKO CHMURY...",
+      "ONLY CLOUDS...",
       {
-        "only": "b_play"
+        "only": "weak_sun"
       }
     ],
     [
-      "NIE TERAZ",
-      "NOT NOW",
+      "O WŁOS!",
+      "CLOSE ONE!",
       {
-        "only": "b_later"
+        "only": "close"
       }
     ],
     [
-      "MIX",
-      "MIX",
+      "POWOLI!",
+      "EASY!",
       {
-        "only": "mix"
+        "only": "stumble"
+      }
+    ],
+    [
+      "JAK GRAĆ",
+      "HOW TO PLAY",
+      {
+        "only": "how_title"
+      }
+    ],
+    [
+      "WAMPIR BLISKO? STUKNIJ PO JEGO STRONIE.",
+      "VAMPIRE CLOSE? TAP HIS SIDE OF THE SCREEN.",
+      {
+        "only": "how1"
+      }
+    ],
+    [
+      "KRĘĆ! TERAZ STUKAJ JAK SZALONY.",
+      "CRANK IT! NOW TAP LIKE CRAZY.",
+      {
+        "only": "how2"
+      }
+    ],
+    [
+      "UGRYZIENIE ZABIERA CZOSNEK. DOTRWAJ DO ŚWITU!",
+      "A BITE TAKES A GARLIC. LAST TILL DAWN!",
+      {
+        "only": "how3"
+      }
+    ],
+    [
+      "STUKNIJ, BY ZACZĄĆ",
+      "TAP TO START",
+      {
+        "only": "how_go"
+      }
+    ],
+    [
+      "STUKNIJ, BY WRÓCIĆ",
+      "TAP TO RESUME",
+      {
+        "only": "resume"
+      }
+    ],
+    [
+      "JESZCZE!",
+      "MORE!",
+      {
+        "only": "more"
       }
     ]
   ],
@@ -8307,7 +8192,7 @@
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
     ["HELI · TELEFON: ODBLOKOWANE", "HELI · PHONE: UNLOCKED", {"only": "first_legacy_unlock"}],
     ["TELEFON ODBLOKOWANY", "PHONE UNLOCKED", {"only": "first_unlock"}],
-    ["HELI odblokujesz po rozdziale Kebabula.", "Finish Kebabulo’s chapter to unlock HELI.", {"only": "fm_heli_locked"}],
+    ["Zrób robotę dla Kebabula, a śmigłowiec jest twój.", "Finish Kebabulo’s job and the helicopter is yours.", {"only": "fm_heli_locked"}],
     ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
     ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
     ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],
@@ -9127,8 +9012,10 @@
   ],
   "tajny_klient": [
     ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
+    ["Zapłata? Mój śmigłowiec.", "The pay? My helicopter.", {"only": "ring_heli"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
     ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł BLIP-em od razu, a po robocie bierzesz mój śmigłowiec.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł by BLIP now, my helicopter when it's done.\"", {"only": "offer_body_heli"}],
     ["„Zaliczka już poszła BLIP-em. Wpadnij po kebab do Kemala, a potem dawaj pod Palmę.”", "“I already sent the advance by BLIP. Grab a kebab from Kemal’s and meet me at the Palm.”", {"only": "offer_taken"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
@@ -9213,6 +9100,7 @@
     ["HELI ODBLOKOWANY", "HELICOPTER UNLOCKED", {"only": "heli_open"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "btn_play"}],
+    ["LECĘ!", "FLY NOW", {"only": "btn_fly"}],
     ["JEŻDŻĘ", "JUST DRIVE", {"only": "btn_drive"}]
   ],
   "kemal_window": [
@@ -9948,7 +9836,43 @@
     ["Zagrania po szybie", "Glass returns", {"only": "a_glass"}],
     ["Najszybsza piłka", "Top speed", {"only": "a_speed"}],
     ["Widok z boku", "Sideline", {"only": "view_sideline"}],
-    ["Widok z klubu", "Club view", {"only": "view_club"}]
+    ["Widok z klubu", "Club view", {"only": "view_club"}],
+    ["Wielka Piątka", "The Big Five", {"only": "cup"}],
+    ["Runda {n} z 5 · {names}", "Round {n} of 5 · {names}", {"only": "cup_round"}],
+    ["Puchary: {n}", "Cups won: {n}", {"only": "cup_titles"}],
+    ["WIELKA PIĄTKA", "THE BIG FIVE", {"only": "round_cup"}],
+    ["Następna runda", "Next round", {"only": "cup_next"}],
+    ["Nowy puchar", "New cup", {"only": "cup_again"}],
+    ["Wielka Piątka wygrana!", "You won the Big Five!", {"only": "cup_won"}],
+    ["Dalej", "Up next", {"only": "cup_ahead"}],
+    ["Ta sama runda jeszcze raz", "The same round again", {"only": "cup_stay"}],
+    ["PETARDA", "PETARDA", {"only": "w_petarda"}],
+    ["Petarda gotowa! Dotknij płomienia i uderz", "Petarda ready! Tap the flame, then hit", {"only": "w_petarda_touch"}],
+    ["Petarda gotowa! Wciśnij E i uderz", "Petarda ready! Press E, then hit", {"only": "w_petarda_keys"}],
+    ["Petarda gotowa! Wciśnij prawy drążek i uderz", "Petarda ready! Press the right stick, then hit", {"only": "w_petarda_pad"}],
+    ["Petarda zatrzymana!", "Petarda stopped!", {"only": "w_block"}],
+    ["Czysto po szybie!", "Clean off the glass!", {"only": "w_off_glass"}],
+    ["Petarda", "Petarda", {"only": "h_petarda"}],
+    ["Czyste uderzenia i piłki po szybie ładują płomień. Gdy jest pełny, dotknij go i zagraj najmocniejszą piłkę.", "Clean hits and balls off the glass fill the flame. When it is full, tap it and play your hardest ball.", {"only": "touch_petarda"}],
+    ["E, gdy płomień jest pełny, a potem uderzenie.", "E when the flame is full, then hit.", {"only": "keys_petarda"}],
+    ["Wciśnij prawy drążek, gdy płomień jest pełny, a potem uderz.", "Press the right stick when the flame is full, then hit.", {"only": "pad_petarda"}]
+  ],
+  "padel_pairs": [
+    ["Dział HR. Grają czysto i bez ryzyka.", "The HR department. Clean, no risks.", {"only": "hr_d"}],
+    ["Dziękujemy za udział. Odezwiemy się.", "Thank you for taking part. We'll be in touch.", {"only": "hr_won"}],
+    ["To była cenna informacja zwrotna.", "That was valuable feedback.", {"only": "hr_lost"}],
+    ["Bródno. Biją każdą piłkę z całej siły.", "Bródno. They hit every ball as hard as they can.", {"only": "brodno_d"}],
+    ["Dobra, szacun. Rewanż na orliku.", "Fair play. Rematch on the school pitch.", {"only": "brodno_won"}],
+    ["A Mati nawet się nie rozgrzał.", "And Mati didn't even warm up.", {"only": "brodno_lost"}],
+    ["Działkowcy. Loby, skróty i pełny spokój.", "Allotment gardeners. Lobs, drop shots, no hurry.", {"only": "dzialka_d"}],
+    ["Ładnie! Weźcie ogórki na drogę.", "Lovely! Take some pickles for the road.", {"only": "dzialka_won"}],
+    ["Nie ma pośpiechu, kochani. Ogórki też rosną powoli.", "No rush, dears. Cucumbers grow slowly too.", {"only": "dzialka_lost"}],
+    ["Stoją przy siatce, bo tam jest lepsze światło.", "They stay at the net, the light is better there.", {"only": "rolki_d"}],
+    ["Tego nie wrzucamy.", "We're not posting that.", {"only": "rolki_won"}],
+    ["Mamy to! Jeszcze raz, ale z uśmiechem.", "Got it! One more time, but smile.", {"only": "rolki_lost"}],
+    ["Finał. Umieją wszystko i kort mają na rok z góry.", "The final. They can do it all and have the court booked for a year.", {"only": "prezes_d"}],
+    ["Proszę mi przysłać fakturę za tę porażkę.", "Please send me the invoice for this defeat.", {"only": "prezes_won"}],
+    ["Kort jest zajęty. Najbliższy termin w maju.", "The court is taken. The next free slot is in May.", {"only": "prezes_lost"}]
   ],
   "wedding_quest": [
     ["ORSZAK", "CONVOY", {"only": "title"}],
@@ -10045,6 +9969,22 @@
     ["Najpierw dokończ to, co robisz", "Finish what you're doing first", {"only": "busy"}],
     ["Tor nie pasuje do tej mapy", "The course doesn't fit this map", {"only": "no_course"}]
   ],
+  "smola_door": [
+    ["Nie dzisiaj.", "Not tonight.", {"only": "refused"}],
+    ["Rozumiem", "Fair enough", {"only": "refused_ok"}],
+    ["Powiedzmy, że nie słyszałem.", "Let's say I didn't hear that.", {"only": "slip"}],
+    ["Dziękuję", "Thank you", {"only": "slip_ok"}],
+    ["Dwa na trzy. Niech będzie.", "Two out of three. All right, then.", {"only": "passed_just"}],
+    ["Wchodzimy", "Let's go in", {"only": "passed_just_ok"}],
+    ["Trzy na trzy. Zapraszam.", "Three out of three. Come in.", {"only": "passed"}],
+    ["Wchodzimy", "Let's go in", {"only": "passed_ok"}],
+    ["Odjedź kawałek i wróć, kiedy chcesz", "Drive off and come back when you like", {"only": "come_back"}],
+    ["SMOŁA · runda 2", "SMOŁA · round 2", {"only": "status"}],
+    ["Objedź palmę i wróć", "Drive round the Palm and come back", {"only": "lap"}],
+    ["Wracaj na bramkę", "Back to the door", {"only": "back"}],
+    ["Mati dorzuca za kurs %d zł. +%d szacunku.", "Mati chips in %d zł for the ride. +%d respect.", {"only": "paid"}],
+    ["Bilet: %d zł.", "Ticket: %d zł.", {"only": "ticket"}]
+  ],
   "pixel_scenes": [
     ["Vika", "Vika", {"only": "who_vika"}],
     ["Młody Pyza", "Młody Pyza", {"only": "who_pyza"}],
@@ -10056,6 +9996,22 @@
     ["Muu. Mam wolne.", "Moo. Day off.", {"only": "beach_off"}],
     ["Muu?! Miałam wolne!", "Moo?! It's my day off!", {"only": "beach_hey"}],
     ["Pyzy gorące, krowa na dachu!", "Hot pyzy, cow on the roof!", {"only": "clip_rap"}],
-    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}]
+    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}],
+    ["Bramkarz", "Bouncer", {"only": "who_bouncer"}],
+    ["Mati", "Mati", {"only": "who_mati"}],
+    ["Pan Kołek", "Mr Kołek", {"only": "who_kolek"}],
+    ["Turysta", "Tourist", {"only": "who_tourist"}],
+    ["Mów mało. Patrz w dal.", "Say little. Stare into the distance.", {"only": "smola_queue"}],
+    ["Hi! Table for four?", "Hi! Table for four?", {"only": "smola_table"}],
+    ["Nie dzisiaj.", "Not tonight.", {"only": "smola_no"}],
+    ["Pierwszy raz tutaj?", "First time here?", {"only": "smola_first"}],
+    ["Pierwszy.", "First time.", {"only": "smola_first_yes"}],
+    ["To trzy pytania.", "Three questions, then.", {"only": "smola_three"}],
+    ["Jedna fotka dla mamy.", "One photo for my mum.", {"only": "smola_photo"}],
+    ["Zdjęcia zostają w głowie.", "The photos stay in your head.", {"only": "smola_head"}],
+    ["Potrzymaj. I uważaj na zęby.", "Hold this. And mind the teeth.", {"only": "smola_coat"}],
+    ["Teraz wspólna fotka!", "Now one all together!", {"only": "smola_together"}],
+    ["Ej, nie ma pana na zdjęciu.", "Hey, you're not in the photo.", {"only": "smola_where"}],
+    ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}]
   ]
 }

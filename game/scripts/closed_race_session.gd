@@ -11,15 +11,17 @@ extends "res://scripts/race_session.gd"
 ## No HUD, no words, no pay (closed_race.gd), and no game: check_closed_race.gd races it headless.
 
 const ClosedCourse := preload("res://scripts/closed_course.gd")
+const RaceCraft := preload("res://scripts/race_craft.gd")
 
 ## Catch-up as the night meet's pack has it (street_meet.gd PackRace): nothing under 2.5 s behind, all
 ## of the profile's `catch` from 6.5 s. A rival out in front of the player eases, from x s ahead, all
 ## of it at y s, to z of its pace: LEAD_FIRST for the first on the grid, LEAD_LAST for the last, so that
-## the field spreads and a slow driver has somebody to beat (all of them at 0.8 left the bench's average
-## driver last, 16 s behind the third, in six races of six).
-const BOOST_GAP := Vector2(2.5, 6.5)
-const LEAD_FIRST := Vector3(1.0, 6.0, 0.74)
-const LEAD_LAST := Vector3(0.0, 2.5, 0.5)
+## the field spreads and a slow driver has somebody to beat. (The last one's was 0.5 of its pace from 2.5 s on:
+## a car that visibly waits. A slow driver still catches it, later.)
+const BOOST_GAP := Vector2(0.8, 4.0)
+const LEAD_FIRST := Vector3(1.0, 6.0, 0.6)
+const LEAD_LAST := Vector3(-1.0, 2.5, 0.36)
+const LEAD_FORM := 0.5
 ## A rival that has just taken the finish is home this near the line (m); the player's car has the same.
 const LINE_NEAR := 5.0
 ## A rival that is home drives on round the course at this top (m/s). One that stopped at the line
@@ -31,12 +33,16 @@ const COOL_TOP := 11.0
 class Entrant:
 	var name := ""
 	var racer: Racer = null
+	## The car as race_craft.gd sees it.
+	var car: RaceCraft.Car = null
 	var leg := 0
 	## A rival past its last arrival: when it is over the line (s of the race's clock).
 	var due := INF
 	## Metres of course left, and round the lap, at the last look.
 	var left := INF
 	var at := 0.0
+	## The clock when `drive` last said where it is.
+	var seen := 0.0
 	var home := false
 	var time := 0.0
 	var place := 0
@@ -48,6 +54,8 @@ var closed_course: ClosedCourse
 var entrants: Array[Entrant] = []
 ## The race's clock (s), as last given to `advance`.
 var clock := 0.0
+## How the rivals fight for places.
+var craft := RaceCraft.new()
 
 
 ## The race on `on`, with the owner's planner. The streets must be shut already
@@ -63,19 +71,28 @@ func lay(on: ClosedCourse, traffic_node, race_planner: RacePlanner, race_cuts: R
 	course(nodes)
 	entrants.clear()
 	clock = 0.0
+	craft.lay(on)
 
 
-## A rival on Driver `d` (race_session.gd `add`): no shortcuts on a closed course.
+## A rival on Driver `d` (race_session.gd `add`): no shortcuts on a closed course. `opts` "craft": its character
+## among other cars (race_craft.gd PLAIN).
 func enter_racer(d, racer_name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Entrant:
 	var all := opts.duplicate()
 	all["cuts"] = false
-	var x := enter(racer_name)
+	var x := _enter(racer_name)
 	x.racer = add(d, racer_name, profile, pace, all)
+	x.car = craft.enter(d, opts.get("craft", {}), int(opts.get("dice", 0)))
 	return x
 
 
 ## A car somebody else drives (the player): its owner calls `drive` each frame.
 func enter(who: String) -> Entrant:
+	var x := _enter(who)
+	x.car = craft.enter_player()
+	return x
+
+
+func _enter(who: String) -> Entrant:
 	var x := Entrant.new()
 	x.name = who
 	x.left = closed_course.length * closed_course.laps
@@ -94,9 +111,11 @@ func distances(r: Racer, leg: int) -> PackedFloat32Array:
 ## Entrant `x`'s car is at `p` now (every frame, before `advance`). Returns "gate", "lap" or "home" when
 ## it has just taken one, "" otherwise. Gates count in their order only.
 func drive(x: Entrant, p: Vector3) -> String:
+	var xz := Vector2(p.x, p.z)
+	craft.see(x.car, xz, clock - x.seen)
+	x.seen = clock
 	if x.home:
 		return ""
-	var xz := Vector2(p.x, p.z)
 	x.at = closed_course.along(xz)
 	var last := closed_course.legs() - 1
 	if x.leg < last:
@@ -138,6 +157,7 @@ func _come_home(x: Entrant) -> void:
 
 
 func advance(now: float) -> void:
+	craft.step(maxf(now - clock, 0.0))
 	clock = now
 	super.advance(now)
 	for x in entrants:
@@ -186,9 +206,24 @@ func metres_left(r: Racer) -> float:
 
 
 func pace_racer(r: Racer, player_left: float) -> void:
-	var lead := LEAD_FIRST.lerp(LEAD_LAST, racers.find(r) / maxf(racers.size() - 1.0, 1.0))
+	var x: Entrant = null
+	for o in entrants:
+		if o.racer == r:
+			x = o
+	if x == null:
+		super(r, player_left)  # the test flag's driver of the player's car
+		return
+	# (With its form: with a slow player behind them they still change places.)
+	var share := racers.find(r) / maxf(entrants.size() - 2.0, 1.0) - LEAD_FORM * craft.form(x.car)
+	var lead := LEAD_FIRST.lerp(LEAD_LAST, clampf(share, 0.0, 1.0))
 	pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left,
 			catch_of(r.stats, r.ease), [lead.x, lead.y, lead.z], BOOST_GAP)
+	r.d.race_mistake *= craft.mistakes(x.car)
+
+
+func end() -> void:
+	craft.end()
+	super()
 
 
 ## The entrants in their order now: the ones home by their place, the rest by the metres left. A tie

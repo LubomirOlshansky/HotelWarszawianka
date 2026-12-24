@@ -927,10 +927,6 @@ static func heli_available(w: Node, fixture_access := true) -> bool:
 	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs)
 
 
-static func flight_locked_words() -> Array:
-	return FirstSteps.words("fm_heli_locked")
-
-
 ## Keep flight tied to the same save decision as take-off, including historic access.
 func _refresh_access() -> void:
 	if governed(wallet) and hud != null:
