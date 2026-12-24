@@ -18,6 +18,7 @@ const Cast := preload("res://scripts/scene_cast.gd")
 const Props := preload("res://scripts/scene_props.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rules := preload("res://scripts/road_rules.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 const BUBBLE := 70
 const DT := 1.0 / 30.0
@@ -36,18 +37,10 @@ class WetOrDry extends Node:
 		return wet
 
 
-class FlatMap extends Node3D:
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-
+## The shared flat map, with a shore: every point is 10 m inland.
+class InlandMap extends Fakes.FlatMap:
 	func shore_distance(_x: float, _z: float) -> float:
 		return -10.0
-
-	func deck_height(_deck: int, _x: float, _z: float) -> float:
-		return 0.0
-
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
 
 
 ## The traffic's two questions: what the wide view holds, and the camera.
@@ -255,7 +248,7 @@ func _owner(e: Dictionary) -> void:
 	view.cam = cam
 	var walkers := Walkers.new()
 	var own := PlaceScenes.new()
-	own.map = FlatMap.new()
+	own.map = InlandMap.new()
 	own.traffic = view
 	own.walkers = walkers
 	root.add_child(own)
@@ -332,7 +325,7 @@ func _pavement() -> void:
 	var people := Pedestrians.new()
 	root.add_child(people)
 	people.set_process(false)
-	var map := FlatMap.new()
+	var map := InlandMap.new()
 	await people.setup(map, null, null, {"paths": [{"k": "foot", "w": 2.0, "p": [0, 0, 60, 0]}, {"k": "foot", "w": 2.0, "p": [60, 0, 60, 40]}]})
 	for n in 30:
 		people._look(0)
