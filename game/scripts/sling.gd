@@ -219,8 +219,8 @@ func fly(dt: float, heli: Node3D, ring := Vector3.INF, ring_r := 0.0) -> void:
 func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ring_r := 0.0, excused := false) -> void:
 	if not attached:
 		return
-	dt = minf(dt, 0.05)
-	secs += dt
+	secs += dt  # the missions' clock is real time: a slow frame must not stretch it
+	dt = minf(dt, 0.05)  # only the swing and the winch are clamped, so they stay stable
 	_winch(dt, anchor, anchor_v, ring, ring_r)
 	var from := anchor
 	if lowering:

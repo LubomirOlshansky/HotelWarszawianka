@@ -137,6 +137,10 @@ func _initialize() -> void:
 func _modes(f: Dictionary) -> void:
 	for mode: String in QuestBook.MODES.values():
 		_expect(MapIcons.SHAPES.has("mode_" + mode), "no shape for the mode '%s'" % mode)
+	# A STORY chapter row ("arc_") carries its questline's mark.
+	for want: Array in [["arc_cow", "heli"], ["arc_striker", "heli"], ["arc_tesla", "heli"], ["arc_boat", "boat"],
+			["arc_chairs", "game"], ["arc_padel", "game"], ["arc_palety", "game"], ["arc_tajny", ""]]:
+		_expect(QuestBook.mode(want[0]) == want[1], "the row %s is marked '%s', not '%s'" % [want[0], QuestBook.mode(want[0]), want[1]])
 	for id: String in QuestBook.HELI_LINES:
 		_expect(QuestBook.mode("heli_" + id) == "heli", "the helicopter mission '%s' is not marked 'heli' in MODES" % id)
 	for t: Dictionary in QuestBook.tabs(f):

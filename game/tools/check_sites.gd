@@ -23,6 +23,7 @@ extends SceneTree
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Mdm := preload("res://scripts/landmarks/mdm.gd")
+const Florianska := preload("res://scripts/landmarks/florianska.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -304,6 +305,7 @@ func _initialize() -> void:
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
+	_check_twin_starts(marks, data, map)
 	_check_roof_props(marks, data, map)
 	_check_baseline(marks)
 	_check_address_anchors(marks)
@@ -3232,6 +3234,42 @@ func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
 			if Geometry2D.is_point_in_polygon(c, z):
 				return s
 	return {}
+
+
+## Two mapped houses that start at one point (Kłopotowskiego 36 and 38, at their shared wall): a site that
+## finds its houses by their first point took the first and left the other standing inside its own model.
+## Every house that starts where one of florianska.gd's does is replaced, by the sites the streamed city finds
+## in the sector index too when the derived index is here.
+func _check_twin_starts(marks, data: Dictionary, map: Node3D) -> void:
+	var index_text := FileAccess.get_file_as_string("res://map/index.json")
+	var index: Variant = JSON.parse_string(index_text) if index_text != "" else null
+	var streamed: Variant = null
+	if index is Dictionary:  # the same selection as map_builder.gd `setup_streamed`
+		var parts := {"buildings": index.get("site_parts", []), "steps": index.get("steps_wide", []), "kladka": index.get("kladka", {})}
+		for k: String in ["landmarks", "towers", "areas", "platforms"]:
+			parts[k] = index.get(k, [])
+		streamed = Landmarks.new(map, parts)
+	var n := 0
+	var twins := 0
+	for key: String in Florianska.FK_SITES:
+		var firsts := {}
+		for first: Vector2 in Florianska.FK_SITES[key]:
+			firsts[first] = true
+		for first: Vector2 in firsts:
+			var here := 0
+			for bld: Dictionary in data.get("buildings", []):
+				var p: Array = bld["p"]
+				if p.size() < 6 or Vector2(p[0], p[1]).distance_to(first) >= 0.15:
+					continue
+				here += 1
+				var c := _centre(p)
+				if not marks.replaces(c):
+					problems.append("%s: the house at %s is left standing in the site's model (FK_SITES)" % [key, c])
+				if streamed != null and not streamed.replaces(c):
+					problems.append("%s: the house at %s is left standing in the streamed city (bake_sectors.py SITE_AREAS)" % [key, c])
+			n += here
+			twins += 1 if here > 1 else 0
+	print("florianska: %d mapped houses replaced, %d starts shared by two%s" % [n, twins, "" if index is Dictionary else " (no sector index here)"])
 
 
 ## Boats on the river (build 20 M5, 2026-12-10): River Cafe, a mapped `boat`, missed the barge list

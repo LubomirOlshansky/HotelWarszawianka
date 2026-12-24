@@ -104,7 +104,6 @@ var _look_t := 0.0
 var _decide_t := 0.0
 var _line_t := 0.0
 var _sound_t := 0.0
-var _cap := BOARS
 
 ## The family out now (empty when none).
 var _fam: Array[Dictionary] = []
@@ -171,7 +170,6 @@ static func build(m: Node, data: Dictionary, world: Node3D) -> Node:
 ## Finds every site's paths. `data` is the map's (paths, areas); `sites` is dziki.json's list.
 func setup(data: Dictionary, sites: Array) -> void:
 	_rng.seed = seed_value
-	_cap = clampi(int(Tiers.value(Tiers.level, "boars", BOARS)), 3, 8)
 	add_to_group(Buses.HORN_GROUP)
 	_build_drawing()
 	# Each line's points and box once: every site made them again for the whole city's footways.
@@ -195,7 +193,7 @@ func setup(data: Dictionary, sites: Array) -> void:
 	var n := 0
 	for site in _sites:
 		n += (site["routes"] as Array).size()
-	print("dziki: %d sites, %d routes, cap %d, mode %d" % [_sites.size(), n, _cap, mode])
+	print("dziki: %d sites, %d routes, cap %d, mode %d" % [_sites.size(), n, cap(), mode])
 
 
 ## The park paths round one site: the foot paths' stretches inside a park area within the site's
@@ -291,6 +289,27 @@ func site_ids() -> Array[String]:
 	return out
 
 
+## The most animals a family may have at the quality level applied now. Read each time: main.gd builds
+## the boars before it sets the level, and the player or Auto can change it later.
+func cap() -> int:
+	return clampi(int(Tiers.value(Tiers.level, "boars", BOARS)), 3, 8)
+
+
+## The youngest at the back of the family go when the level drops under its size (never below a sow
+## and MIN_YOUNG).
+func _trim() -> void:
+	var most := maxi(cap(), 1 + Rules.MIN_YOUNG)
+	if _fam.size() <= most:
+		return
+	_fam.resize(most)
+	_pos.resize(most)
+	_size.resize(most)
+	_hop.resize(most)
+	_hop_t.resize(most)
+	if _lag >= most:
+		_lag = -1
+
+
 ## True while a family is out.
 func out() -> bool:
 	return not _fam.is_empty()
@@ -334,6 +353,7 @@ func _process(dt: float) -> void:
 			_log_us = spent_usec
 			_log_f = Engine.get_process_frames()
 	if out():
+		_trim()
 		_decide_t += dt
 		if _decide_t >= DECIDE:
 			_decide(f3, _decide_t)
@@ -429,7 +449,7 @@ func _start(si: int, f: Vector2, f3: Vector3) -> void:
 		var ahead := Rules.along(pts, cum, _s + 5.0)
 		_dir = 1 if ahead.distance_to(f) < pts[start].distance_to(f) else -1
 		var wt: bool = bool(winter.call()) if winter.is_valid() else false
-		_fam = Rules.family(_rng, _cap, wt)
+		_fam = Rules.family(_rng, cap(), wt)
 		_state = Rules.WALK
 		_state_t = _rng.randf_range(Rules.LASTS[Rules.WALK].x, Rules.LASTS[Rules.WALK].y)
 		_age = 0.0
