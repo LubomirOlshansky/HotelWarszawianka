@@ -9,6 +9,7 @@ extends Node3D
 ## costs the player no speed and pays nothing.
 ## A street race has piles of its own (race_things.gd): `most` things of another mesh (`thing_mesh`, 1 m a side,
 ## stretched to each one's size), stood on their spots by `stand`.
+## The dig's cones (pavement_scenes.gd) are a pile of the shared node with a mesh of their own, stood the same way.
 ## One MultiMesh in the city's shared material, hidden while there is no pile (+1 draw call while there is);
 ## `step` returns at once then, and writes the buffer only while something moves.
 
@@ -80,6 +81,9 @@ var most := CAP
 var thing_mesh: Mesh
 ## Boxes a car has sent flying (the checks, the log).
 var hits := 0
+## What this pile looks like, and the carton's mesh once it was needed.
+var _look: Mesh
+var _carton: Mesh
 var _way := Vector2.RIGHT
 var _dirty := false
 var _traffic_t := 0.0
@@ -93,9 +97,11 @@ func active() -> bool:
 	return not boxes.is_empty()
 
 
-## A pile of boxes, from the bottom up, on a street that runs along `way` (where the traffic pushes them).
-func pile(sizes: Array[Vector3], paints: Array[Color], way: Vector2, seed_value: int) -> void:
+## A pile of boxes, from the bottom up, on a street that runs along `way` (where the traffic pushes them), or of
+## things that look like `look` (null: `thing_mesh`).
+func pile(sizes: Array[Vector3], paints: Array[Color], way: Vector2, seed_value: int, look: Mesh = null) -> void:
 	clear()
+	_look = look if look != null else thing_mesh
 	_rng.seed = seed_value
 	_way = way
 	for i in mini(sizes.size(), most):
@@ -352,7 +358,6 @@ func _draw_on() -> void:
 		_mm.transform_format = MultiMesh.TRANSFORM_3D
 		_mm.use_custom_data = true
 		InstanceBuffers.prepare(_mm)
-		_mm.mesh = thing_mesh if thing_mesh != null else box_mesh()
 		_mm.instance_count = most
 		_buf.resize(most * 16)
 		_mmi = MultiMeshInstance3D.new()
@@ -362,6 +367,12 @@ func _draw_on() -> void:
 		_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_mmi)
+	if _look == null:
+		if _carton == null:
+			_carton = box_mesh()
+		_look = _carton
+	if _mm.mesh != _look:
+		_mm.mesh = _look
 	_mmi.visible = true
 	_dirty = true
 
@@ -385,6 +396,14 @@ func _write() -> void:
 		box = box.expand(b.at)
 	InstanceBuffers.send(_mm.get_rid(), _buf)
 	_mm.custom_aabb = box.grow(1.0)
+
+
+## `mesh`, standing on its foot and `size` big, as a pile wants it: 1 m a side round its middle.
+static func unit(mesh: ArrayMesh, size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE / size), Vector3(0, -0.5, 0)))
+	return st.commit()
 
 
 ## A unit carton: the instance's paint, a strip of bright tape over the top and round the ends, a label.

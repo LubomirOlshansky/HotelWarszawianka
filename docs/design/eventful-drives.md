@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 5 are built** (measured in section 5). Packs 2 and 3 wait for F.
+**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 6 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -118,6 +118,12 @@ go once the player is past; and speech needs 30 s of driving first (a new player
 (2 runs in 5), so it adds variety on the avenues, not pace. The police car is one of the pool's 8, sent only while 3 stay
 free for the player's own chase. In the cloud the traffic script costs
 +0.16 ms while a chase is on (0.97 -> 1.13); the A56 number is owed. How it works: [road-life.md](road-life.md), "Pościg".
+
+**After step 6** (road works beside the road): variety, not pace. In 21 drives before and after it (44 minutes;
+the bot has only a few different drives), the works came up by themselves twice, once on Hoża and once on
+Marszałkowska. Moments a minute: Hoża 1.12 -> 1.08, Powiśle 1.0 -> 1.0, Marszałkowska 1.25 -> 1.0 (8 minutes, two
+moments fewer; step 7 should look at it over more drives). Script: +0.11 ms on the cloud computer while the player
+is next to it, +2 draw calls; the A56 number is owed. The scene is drawn 30 times a second, not 60, which cut a third.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to

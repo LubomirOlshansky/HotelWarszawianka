@@ -1443,12 +1443,12 @@ class BandWalkers extends Fakes.Walkers:
 		return footway and absf(p.y - (from + 3.2)) < 1.0 + margin
 
 
-## Steps 3 and 4: the scooter stop, the clamp, the dog and the two stalls, on the right kerb and (one-way) on the left: whole figures inside the
+## Steps 3, 4 and 6: the scooter stop, the clamp, the dog, the two stalls and the dig, on the right kerb and (one-way) on the left: whole figures inside the
 ## stage, the turn only once somebody watches, the clamp on the car's wheel, the car in no lane, nothing left.
 func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers: Node3D, left: bool,
 		digest: PackedStringArray) -> void:
 	var stage := cs.pavement
-	for kind: String in ["scooter_stop", "clamp", "dog", "tills"]:
+	for kind: String in ["scooter_stop", "clamp", "dog", "tills", "dig"]:
 		var name := "%s (%s kerb)" % [kind, "left" if left else "right"]
 		var lay := Pavement.layout(g, 0, 500.0, left, kind)
 		var spot := {"e": 0, "lane": 0, "s0": 500.0 - Pavement.ALONG, "span": Pavement.ALONG * 2.0, "lay": lay,
@@ -1488,6 +1488,8 @@ func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers:
 			_check_tills(stage, lay, name)
 		elif kind == "dog":
 			_check_dog(stage, lay, name)
+		elif kind == "dig":
+			_check_dig(stage, lay, name)
 		if kind == "clamp":
 			var d: Traffic.Driver = cs.scene["drivers"][0]
 			var held := Vector3(stage.props._buf[3], 0.0, stage.props._buf[11])
@@ -1504,6 +1506,8 @@ func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers:
 					if v < 0.0 or v > Pavement.STRIP + 0.1:
 						problems.append("%s: the car's corner is %.2f m from the kerb" % [name, v])
 		cs.clear()
+		if not stage._solid_box.disabled or stage.soft.boxes.active():
+			problems.append("%s: a cleared scene left something to drive into" % name)
 		if stage.props.visible or not walkers.scenes.is_empty() or traffic._free_slots[Traffic.Kind.CAR].size() != free:
 			problems.append("%s: a cleared scene left its props, people or car" % name)
 	digest.append("stop and clamp %s" % ("left" if left else "right"))
@@ -1551,11 +1555,63 @@ func _check_dog(stage: Pavement, lay: Dictionary, name: String) -> void:
 				"dropped" if lost else "held", near, out_of])
 
 
+## Through three rounds the arm holds together, the bucket digs in the hole and empties over the heap, nothing of
+## the dig stands over the lane, and at any time at most one of the three directs. The digger is solid.
+func _check_dig(stage: Pavement, lay: Dictionary, name: String) -> void:
+	var from_kerb := func(p: Vector3) -> float: return (Vector2(p.x, p.z) - (lay["kerb"] as Vector2)).dot(lay["out"])
+	var low := INF
+	var high := -INF
+	var torn := 0.0
+	var spilt := false
+	var full := 0
+	var crowd := 0
+	for i in 60 * 14:
+		stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+		if not stage._draws:
+			continue  # it is drawn every other tick
+		var buf := stage.props._buf
+		# The stick hangs on the boom's end, the bucket on the stick's.
+		var tip := func(k: int, length: float) -> Vector3:
+			return Vector3(buf[k * 16 + 3] - buf[k * 16 + 2] * length, buf[k * 16 + 7] - buf[k * 16 + 6] * length,
+					buf[k * 16 + 11] - buf[k * 16 + 10] * length)
+		torn = maxf(torn, (tip.call(1, Pavement.StageProps.BOOM) as Vector3).distance_to(Vector3(buf[35], buf[39], buf[43])))
+		var bucket: Vector3 = tip.call(2, Pavement.StageProps.STICK)
+		var along := (Vector2(bucket.x, bucket.z) - (lay["kerb"] as Vector2)).dot(lay["way"])
+		var wanted: Vector2 = Pavement.bucket_at(fposmod(stage._t / Pavement.ROUND_TIME, 1.0))[0]
+		torn = maxf(torn, Vector2(along, bucket.y).distance_to(wanted))
+		low = minf(low, bucket.y)
+		high = maxf(high, bucket.y)
+		var laden := absf(buf[2 * 16 + 12] - Pavement.StageProps.BUCKET_FULL.r) < 0.01
+		full += int(laden)
+		spilt = spilt or (laden and along > 2.0) or absf(from_kerb.call(bucket) - Pavement.DIGGER_AT.y) > 0.01
+		var up := 0
+		for k in [1, 2, 3]:
+			up += int(stage.walkers.scenes[k].y > stage.figure(k).y + 0.05)
+		crowd = maxi(crowd, up)
+	if torn > 0.03 or spilt or full == 0:
+		problems.append("%s: the arm is %.2f m off its hinges or its round, %d frames with earth%s" % [name, torn, full, ", spilt" if spilt else ""])
+	if low < 0.15 or low > 0.4 or high < 1.5:
+		problems.append("%s: the bucket goes from %.2f to %.2f m" % [name, low, high])
+	if crowd != 1:
+		problems.append("%s: %d direct at once" % [name, crowd])
+	var boxes: Array = stage.soft.boxes.boxes
+	if boxes.size() != Pavement.CONES.size() or stage._solid_box.disabled:
+		problems.append("%s: %d cones, the digger %s" % [name, boxes.size(), "a ghost" if stage._solid_box.disabled else "solid"])
+	var solid := stage._solid.global_transform
+	for side: float in [-0.5, 0.5]:
+		var v: float = from_kerb.call(solid * Vector3(Pavement.DIGGER_BOX.x * side, 0.0, 0.0))
+		if v < 0.4 or v > Pavement.STRIP:
+			problems.append("%s: the digger's side is %.2f m from the kerb" % [name, v])
+	for b: LooseBoxes.Box in boxes:
+		if from_kerb.call(b.at) - b.size.z * 0.5 < 0.0 or b.state != LooseBoxes.State.RESTING:
+			problems.append("%s: a cone in the lane" % name)
+
+
 ## Where a street has no room for a van, every kind beside the kerb gets its try once, then the draw again.
 func _check_beside_order(cs: CrashScenes) -> void:
 	cs.hour = func() -> float: return 12.0
 	# The order holds also in a build that ships with a kind switched off (its _SHARE at 0).
-	for share: StringName in [&"parcels_share", &"scooter_stop_share", &"clamp_share", &"dog_share", &"tills_share"]:
+	for share: StringName in [&"parcels_share", &"scooter_stop_share", &"clamp_share", &"dog_share", &"tills_share", &"dig_share"]:
 		cs.set(share, 0.25)
 	var firsts := {}
 	for round_no in 40:

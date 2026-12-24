@@ -31,7 +31,7 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │    └─ pavement_scenes.gd  its kinds that need no lane: finds the free room beside the kerb and
      │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
      │                   a scooter stop, a wheel clamp, a dog with a bag, a second
-     │                   stall; props: stage_props.gd)
+     │                   stall, a dig with a digger; props: stage_props.gd)
      ├─ road_life.gd     the ambulance on a call behind the player (police pool shape 2, racer driver
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
      │    │              at a green, the Elka's lines and its stall at a green, the wedding convoy (traffic.gd add_car,
