@@ -96,7 +96,7 @@ func input(command: Dictionary, tick: int, queue_release: bool = true) -> void:
 	releases.append({"tick": tick, "seq": seq, "shot": shot,
 		"aim": clampf(float(command.get("aim_x", 0.0)), -1.0, 1.0),
 		"depth": clampf(float(command.get("depth", 0.5)), 0.0, 1.0),
-		"power": clampf(float(command.get("power", 0.55)), 0.0, 1.0)})
+		"power": clampf(float(command.get("power", 0.55)), 0.0, 1.0), "petarda": bool(command.get("petarda", false))})
 
 
 func expire_releases(tick: int) -> void:

@@ -33,6 +33,7 @@ func _initialize() -> void:
 	_point_breaks()
 	_serve_returns()
 	_missed_serves()
+	_power_and_pairs()
 	_presentation_predictions()
 	_forecast_and_cost()
 	_replay()
@@ -937,6 +938,51 @@ func _missed_serves() -> void:
 		_expect(rates[0] < prior and rates[1] < rates[0], "Level %d misses more serves than the one below, or more on the second try" % level)
 		_expect(reasons.has(&"Net") and reasons.has(&"Service box"), "Level %d misses its serves in one way only: %s" % [level, reasons])
 		prior = rates[0]
+
+
+## The flame fills on clean hits only, is spent by one PETARDA that flies faster than the same stroke, and
+## is not there at all when it is off; a pair of the cup changes what it is asked to and no more.
+func _power_and_pairs() -> void:
+	const Power := preload("res://scripts/padel_power.gd")
+	const Pairs := preload("res://scripts/padel_pairs.gd")
+	const Hand := preload("res://tools/padel3d_bench_input.gd")
+	_expect(Power.fill(0.5, 0.9, Stroke.CLEAN, true, true) == 0.5, "a late ball filled the flame")
+	_expect(Power.fill(0.0, 0.05, Stroke.CLEAN, false, false) > Power.fill(0.0, Stroke.CLEAN * 0.9, Stroke.CLEAN, false, false),
+		"a sweet hit fills no more than a clean one")
+	_expect(Power.fill(0.95, 0.0, Stroke.CLEAN, true, true) == 1.0, "the flame runs over")
+	var fired: int = 0
+	var fastest := [0.0, 0.0]
+	for on: bool in [true, false]:
+		for seed_value: int in [3, 11, 27]:
+			var sim := Match.new(&"quick", seed_value, 1, [true, false, false, false])
+			sim.power_on = on
+			var hand := Hand.new("timed", seed_value)
+			while sim.phase != &"over" and sim.tick < 60000:
+				var before: Array[float] = sim.bars.duplicate()
+				for event: Dictionary in sim.step(hand.next(sim)):
+					if event.type != &"hit":
+						continue
+					var team: int = int(event.player) / 2
+					var speed: float = (event.velocity as Vector3).length()
+					if event.get("petarda", false):
+						fired += 1
+						_expect(on and Power.ready(before[team]) and sim.bars[team] == 0.0, "a PETARDA without a full flame, or one that left it full")
+						_expect(event.stroke in Match.PETARDA_KINDS, "a %s was a PETARDA" % event.stroke)
+						fastest[0] = maxf(fastest[0], speed)
+					elif event.player == 0:
+						fastest[1] = maxf(fastest[1], speed)
+			_expect(on or sim.bars == ([0.0, 0.0] as Array[float]), "the flame filled while it was off")
+	_expect(fired >= 6, "only %d PETARDA in three matches" % fired)
+	_expect(fastest[0] > fastest[1], "a PETARDA (%.1f m/s) is no faster than a hit (%.1f)" % fastest)
+	var base := Match.new(&"quick", 3, 1, [true, false, false, false])
+	for index: int in Pairs.PAIRS.size():
+		var sim := Match.new(&"quick", 3, 1, [true, false, false, false])
+		sim.set_rivals(Pairs.pair(index).d3)
+		_expect(sim._profiles[1] == base._profiles[1], "%s changed your partner" % Pairs.pair(index).id)
+		for key: String in Pairs.pair(index).d3.profile:
+			_expect(is_equal_approx(sim._profiles[2][key], base._profiles[2][key] * Pairs.pair(index).d3.profile[key]), "%s lost its %s" % [Pairs.pair(index).id, key])
+	_expect(Pairs.after({}, true) == {"round": 1, "titles": 0} and Pairs.after({"round": 3}, false) == {"round": 3, "titles": 0}
+		and Pairs.after({"round": Pairs.FINAL, "titles": 2}, true) == {"round": 0, "titles": 3}, "the cup counts its rounds wrong")
 
 
 func _presentation_predictions() -> void:

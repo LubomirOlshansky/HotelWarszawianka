@@ -2257,6 +2257,7 @@ const PARTS: Array[String] = [
 	"wola_offices",
 	"daszynski",
 	"pepeo_tower",
+	"towarowa",
 	"fuel",
 	"works",
 	"powstancow",
