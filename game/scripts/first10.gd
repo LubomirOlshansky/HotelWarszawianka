@@ -1731,6 +1731,11 @@ func later_choice() -> void:
 	_later_at = t + LATER_DELAY
 
 
+## The player rang Kebabulo back meanwhile: there is no gap to fill, now or after the chapter.
+func _story_taken() -> bool:
+	return _tajny != null and int(_tajny.saved) != 0
+
+
 ## The guide is running now (a fresh save, not finished yet): everything it points at is the main
 ## line's first chapter (main_line.gd).
 func guide_on() -> bool:
@@ -1820,6 +1825,8 @@ func tick() -> void:
 			and hud != null and not hud.cards_up() and not first_win_waits() and not opening_unanswered():
 		_retry_due = false
 		_stage_choice(true, "retry")
+	if _later_due and _story_taken():
+		_later_due = false
 	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
@@ -2220,7 +2227,8 @@ func _show_choice() -> void:
 ## the nearest stand, or both. False when there is no order to offer: the race then keeps its own card.
 func _show_later(race: bool) -> bool:
 	_later_order = jobs.short_offer() if jobs != null and jobs.has_method("short_offer") else {}
-	if _later_order.is_empty() or hud.cards_up():
+	if _later_order.is_empty() or hud.cards_up() or _story_taken() \
+			or bool(automatic_offers_held.call()) or bool(side_busy.call()):
 		return false
 	_later_picks.assign(["race", "order"] if race else ["order"])
 	_choice_up = true

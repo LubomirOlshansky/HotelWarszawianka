@@ -229,6 +229,7 @@ func _initialize() -> void:
 	_janusz_side_offer()
 	_retry_race()
 	_later_two_things()
+	_later_story_taken()
 	_order_holds_janusz()
 	_reminders()
 	if _problems == 0:
@@ -2190,6 +2191,35 @@ func _later_two_things() -> void:
 		tk.put_off.emit()
 		_win_clock(g, g.t + First10.LATER_DELAY + First10.CHOICE_HALINA_WAIT + 1.0)
 		_expect(not hud.cards_up() and not riv.guide_hold, "later %s: a second LATER brings no second card" % case)
+		g.jobs = real_jobs
+		_win_free(r)
+		riv.free()
+		stands.free()
+		tk.free()
+
+
+## LATER, then the player rings Kebabulo back before the card is due: it must not wait for the chapter's end.
+func _later_story_taken() -> void:
+	for wait: float in [0.0, First10.LATER_DELAY + 0.5]:  # before Janusz is sent for, and while he rolls up
+		var r := _win_rig()
+		var g: First10 = r.g
+		var riv := ToyRivals.new()
+		riv.stage = true
+		g.rivals = riv
+		var stands := ToyStands.new()
+		var real_jobs: Node = g.jobs
+		g._first_win_end("skipped")
+		g.jobs = stands
+		riv.stopped = false
+		var tk := ToyPutOff.new()
+		tk.declines = 1
+		tk.held = false
+		g.link_tajny(tk)
+		tk.put_off.emit()
+		_win_clock(g, g.t + wait)
+		tk.saved = 1
+		_win_clock(g, g.t + First10.LATER_DELAY + First10.CHOICE_HALINA_WAIT + 2.0)
+		_expect(not r.hud.cards_up() and not riv.waiting and not riv.guide_hold, "later, story taken after %.1f s: no card, no offers held" % wait)
 		g.jobs = real_jobs
 		_win_free(r)
 		riv.free()
