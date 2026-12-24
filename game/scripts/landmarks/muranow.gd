@@ -2572,14 +2572,14 @@ const POLIN_S_TOP := [1.9, 1.7, 1.4, 1.2]
 ## The crevice across the roof as pairs: its north edge [s, t], its south lip [s, t], how far the
 ## lip stands over the roof and how deep the crevice is at the lip's foot.
 const POLIN_CREVICE := [
-	[Vector2(7.5, 47.5), Vector2(6.3, 51.0), 0.3, 0.3], [Vector2(11.0, 43.5), Vector2(10.5, 48.4), 1.2, 1.5],
-	[Vector2(16.8, 40.7), Vector2(16.0, 46.6), 1.9, 2.4], [Vector2(22.5, 40.0), Vector2(22.0, 46.1), 2.2, 2.4],
-	[Vector2(30.6, 41.0), Vector2(30.0, 47.3), 2.2, 2.2], [Vector2(38.0, 42.5), Vector2(38.0, 48.0), 2.0, 2.0],
-	[Vector2(46.0, 43.8), Vector2(46.0, 47.5), 1.7, 1.6], [Vector2(54.0, 45.0), Vector2(54.0, 46.8), 1.1, 1.0],
-	[Vector2(60.0, 46.6), Vector2(60.5, 47.0), 0.2, 0.2]]
+	[Vector2(7.5, 47.5), Vector2(6.3, 51.0), 0.1, 0.2], [Vector2(11.0, 43.5), Vector2(10.5, 48.4), 0.6, 0.9],
+	[Vector2(16.8, 40.7), Vector2(16.0, 46.6), 1.0, 1.6], [Vector2(22.5, 40.0), Vector2(22.0, 46.1), 1.3, 1.7],
+	[Vector2(30.6, 41.0), Vector2(30.0, 47.3), 1.3, 1.6], [Vector2(38.0, 42.5), Vector2(38.0, 48.0), 1.2, 1.4],
+	[Vector2(46.0, 43.8), Vector2(46.0, 47.5), 0.9, 1.1], [Vector2(54.0, 45.0), Vector2(54.0, 46.8), 0.5, 0.6],
+	[Vector2(60.0, 46.6), Vector2(60.5, 47.0), 0.1, 0.1]]
 const POLIN_LIP_W := 10.0                 # the lip falls back to the roof over this
 ## The hump: from s, to s, its first t, its height.
-const POLIN_HUMP := [33.0, 65.0, 3.2, 3.8]
+const POLIN_HUMP := [33.0, 63.0, 4.2, 4.0]
 const POLIN_TRENCH := Rect2(5.0, 2.7, 24.0, 9.2)    # the cooling units' trench (s, t)
 const POLIN_PIT := Rect2(18.3, 34.9, 10.3, 4.2)     # the small pit beside the crevice
 ## The lens on the west front: metres from the west corner, metres over the ground.
@@ -2589,7 +2589,7 @@ const POLIN_SKIN := Color("#6d8386")      # grey-green glass between the fins
 const POLIN_FINS := Color("#829798")      # the fins' lit edges
 const POLIN_CANYON := Color("#a39378")    # warm sand cast concrete
 const POLIN_FLOOR := Color("#d6cfbf")     # pale travertine in the canyon's mouth
-const POLIN_ROOF := Color("#aeb3b6")
+const POLIN_ROOF := Color("#abb3b9")
 const POLIN_TEAL := Color("#7d9896")      # the coping
 const POLIN_WALK := Color("#34474f")      # the sunk walkway behind it
 const POLIN_PLINTH := Color("#b4b3ad")    # board-marked concrete
@@ -2852,7 +2852,7 @@ func _polin_roof_kit(top: float) -> void:
 	for u: float in [p.position.x - 0.2, p.end.x + 0.2]:
 		_lbox(u, p.get_center().y, 0.2, p.size.y * 0.5, top - 0.1, top + 0.7, kerb)
 	for at: Vector2 in [Vector2(30.6, 32.4), Vector2(31.2, 18.0)]:
-		_lbox(at.x, at.y, 2.0, 0.9, top - 0.1, top + 1.5, Color("#8b979c"), M_STONE, Color("#5d8196"))
+		_lbox(at.x, at.y, 2.0, 0.9, top - 0.1, top + 1.5, Color("#9aa2a6"), M_STONE, Color("#8f999e"))
 	_lbox(62.4, 62.4, 1.9, 1.7, top - 0.1, top + 0.9, Color("#6c7577"), M_STONE, POLIN_DARK)
 
 
