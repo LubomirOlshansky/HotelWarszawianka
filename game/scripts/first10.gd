@@ -1900,7 +1900,7 @@ func facts() -> Dictionary:
 	var gone: bool = jobs != null and jobs.get("first_gone") == true
 	if _delivered_t < 0.0 and (Wallet.first_success(wallet) or gone) and not busy:
 		_delivered_t = t
-	_flown = _flown or air
+	_flown = _flown or (air and not (hud != null and hud.get("guided") == true))  # the borrowed flight is not it
 	var passed := false
 	if _stand >= 0 and jobs != null and car != null and (first_win or guide or _closest != INF):
 		var ring: Vector3 = jobs.stand_ring(_stand)

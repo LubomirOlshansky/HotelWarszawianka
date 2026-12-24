@@ -180,6 +180,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `drive_controls.gd` | Touch and key controls to throttle and steering (shared with `check_steering.gd`). |
 | `lane_assist.gd`, `stop_assist.gd` | Lane assist; how forgiving every stop zone is. |
 | `heli.gd` | The helicopter. |
+| `first_flight.gd` | The borrowed first flight (F 2026-12-24): guides the helicopter to Kemal's through `Heli.guide`, the thumb steering inside a corridor read from the roof grid at take-off, and lands it. `tajny_klient.gd` owns it (Stage FLIGHT, the FLY / DRIVE card, the lines), `hud.gd` `guided` hides the height pads and the ✕. Check: `check_first_flight` (step `firstflight`), `check_tajny` `_loan`. |
 | `heli_body.gd` | The helicopter's rich body on High and above (hull, blades, tail fan in one material; `heli.gd` `dress` picks it or the boxes at a take-off). |
 | `boat.gd` | Boats for the boat race. |
 | `boat_spray.gd`, `boat_streaks.gd` | The boat race shares one MultiMesh spray pool across all boats. Its HUD overlay draws speed streaks, the rank tag and the v2 next-gate chevron or edge arrow with distance. |

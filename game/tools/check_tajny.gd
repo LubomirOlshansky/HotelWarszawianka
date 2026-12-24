@@ -177,6 +177,7 @@ func _initialize() -> void:
 	_invitation_restart()
 	_retry_restart()
 	await _helicopter_promise()
+	_loan()
 	_malformed_invitation()
 	_race_start()
 	_quest_text()
@@ -1050,6 +1051,97 @@ class CallbackProbe extends StopProbe:
 	func _to_shop() -> void:
 		super._to_shop()
 		stage = Stage.TO_SHOP
+
+
+## The loan's answers counted: how the player set off for Kemal's.
+class LoanProbe extends CallbackProbe:
+	func _to_fly() -> bool:
+		legs.append("air")
+		stage = Stage.TO_SHOP
+		return true
+
+
+## A chapter 1 at checkpoint `at` whose Kebabulo has a helicopter to lend.
+func _loan_probe(at: int, hud: CanvasLayer, dlg: Node) -> LoanProbe:
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
+	if at > 0:
+		w.intro[Tajny.STAGE_KEY] = at
+	var t := _opening_install(w, hud, dlg, LoanProbe.new()) as LoanProbe
+	t.heli = Tajny.FirstFlight.Heli.new()
+	t.take_off = func() -> void: pass
+	return t
+
+
+func _loan_done(t: LoanProbe) -> void:
+	t._hide_own_card()
+	t.heli.free()
+	t.wallet.free()
+	t.free()
+
+
+## F 2026-12-24: Kebabulo lends the helicopter for the way to Kemal's. Both buttons take the job, silence
+## takes nothing, nothing is unlocked, and only a player who can't fly yet with the kebab to buy is asked.
+func _loan() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var t: LoanProbe
+	for answer: Array in [[0, "air"], [1, "shop"]]:
+		t = _loan_probe(0, hud, dlg)
+		_expect(t.ring(), "loan: Kebabulo rings")
+		hud.press(0)
+		_expect(t.phase == Tajny.Phase.OFFER and hud.button_words_en == PackedStringArray(["FLY", "DRIVE"])
+				and hud.card_ticket.get("gold", false), "loan: the offer is FLY (gold) or DRIVE: %s" % [hud.button_words_en])
+		_expect(hud.body_en.contains("lend"), "loan: the card says he lends it: %s" % hud.body_en)
+		hud.press(answer[0])
+		_expect(t.phase == Tajny.Phase.RUN and t.legs.size() == 1 and t.legs[0] == answer[1] and t.wallet.zl == Tajny.ADVANCE,
+				"loan: button %d sets off by %s with the advance paid once: %s, %d zł" % [answer[0], answer[1], t.legs, t.wallet.zl])
+		_expect(t._earns_flight(), "loan: the helicopter is still to be earned after it")
+		_loan_done(t)
+	# Nobody answers: no run, no money.
+	t = _loan_probe(0, hud, dlg)
+	t.ring()
+	hud.press(0)
+	for k in roundi((t.card_life + 2.0) / 0.5):
+		t._process(0.5)
+	_expect(t.phase != Tajny.Phase.RUN and t.phase != Tajny.Phase.OFFER and t.legs.is_empty() and t.wallet.zl == 0,
+			"loan: silence takes nothing (phase %d)" % t.phase)
+	_loan_done(t)
+	# GRAJ in STORY rings and answers in one: the choice still shows.
+	t = _loan_probe(0, hud, dlg)
+	t.quiet_ring = true
+	_expect(t.ring() and t.answer_now() and t.phase == Tajny.Phase.OFFER and hud.buttons == 2, "loan: PLAY shows the choice")
+	hud.press(0)
+	_expect(t.legs.size() == 1 and t.legs[0] == "air", "loan: PLAY then FLY flies")
+	_loan_done(t)
+	# Closed between the yes and Kemal's: the choice comes back, the advance doesn't.
+	t = _loan_probe(Tajny.Saved.TAKEN, hud, dlg)
+	t.saved = Tajny.Saved.TAKEN
+	t.resume_due = true
+	t._free_t = Tajny.RESUME_SETTLE
+	t._opening_resume()
+	_expect(t.phase == Tajny.Phase.OFFER and hud.buttons == 2 and hud.body_en.contains("advance is sent"),
+			"loan: a reopened game asks again: %s" % hud.body_en)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.legs.size() == 1 and t.wallet.zl == 0, "loan: it flies, the advance is not paid twice: %d zł" % t.wallet.zl)
+	_loan_done(t)
+	# Who isn't asked: the kebab bought, a replay, a save that flies.
+	t = _loan_probe(0, hud, dlg)
+	_expect(t._lends(), "loan: a new player is asked")
+	t.saved = Tajny.Saved.BOUGHT
+	_expect(not t._lends(), "loan: not with the kebab bought")
+	t.saved = Tajny.Saved.NONE
+	t.intent = "replay"
+	_expect(not t._lends(), "loan: not in a replay")
+	t.intent = ""
+	t.wallet.intro[Wallet.LEGACY_FLIGHT] = 1
+	_expect(not t._lends(), "loan: not for a save that flies")
+	_loan_done(t)
+	hud.free()
+	dlg.free()
 
 
 func _checkpoint_callback() -> void:

@@ -160,6 +160,9 @@ var lights := 0.0
 ## auto_share of top speed and hovers there; INF: steered by the game's input as usual.
 var auto_to := Vector2.INF
 var auto_share := 0.6
+## A guided flight (first_flight.gd): (stick, dt) -> the wanted direction in the world, asked at the top
+## of every step in place of the player's own; the player's ▲ ▼ do nothing under it.
+var guide: Callable
 ## False: no searchlight beam or pool at night (the promo helicopter, F 2026-11-21: only its
 ## beacon and strobe as it approaches).
 var searchlight := true
@@ -270,6 +273,9 @@ func _step(dt: float) -> void:
 	if auto_to != Vector2.INF:
 		var to := auto_to - Vector2(p.x, p.z)
 		input_dir = Vector3(to.x, 0.0, to.y).normalized() * auto_share if to.length() > 8.0 else Vector3.ZERO
+	if guide.is_valid():
+		input_dir = guide.call(_stick, dt)
+		climb = 0.0
 	if landing or _stick.x == 0.0:
 		yaw_rate = 0.0
 	else:
