@@ -848,6 +848,9 @@ const INFO := {
 	"ujazdowski": ["Zamek Ujazdowski",
 			"Z 1624 roku, zburzony w 1944, odbudowany. Dziś sztuka współczesna.",
 			"Built 1624, razed 1944, rebuilt. Now a centre for modern art."],
+	"ujazdowski_lab": ["Laboratorium",
+			"Drugi dom centrum sztuki, z czerwonym dachem. Kiedyś szpital.",
+			"The art centre's second house, under a red roof. Once a hospital."],
 	"polskie_radio": ["Polskie Radio",
 			"Siedziba Polskiego Radia przy Myśliwieckiej, tuż obok Agrykoli.",
 			"Polish Radio headquarters on Myśliwiecka, right beside Agrykola."],
@@ -1472,6 +1475,21 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
+			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
+			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"krakowskie_57_67": ["Krakowskie Przedmieście 57-67",
+			"Od frontu lody, od Koziej cisza. Dachy wszystkie na czerwono.",
+			"Ice cream at the front, quiet on Kozia. Red roofs all the way."],
+	"krakowskie_45_55": ["Krakowskie Przedmieście 45-55",
+			"Pięć pięter widoku na spacerowiczów.",
+			"Five floors with a view of everyone out for a walk."],
+	"kozia_long": ["Długa kamienica przy Koziej",
+			"Siedemnaście okien w rzędzie. Mycie zajmuje cały sezon.",
+			"Seventeen windows in a row. Washing them takes a season."],
+	"muzeum_karykatury": ["Muzeum Karykatury",
+			"Pawilon w ogrodzie na Koziej, w którym wolno się śmiać na głos.",
+			"A garden pavilion on Kozia where you may laugh out loud."],
 	"rynek": ["Rynek Starego Miasta",
 			"Serce Starówki, odbudowane po wojnie z gruzów. Pod parasolami kawa, lody i turyści.",
 			"The heart of the Old Town, rebuilt from rubble after the war. Coffee, ice cream and tourists under umbrellas."],
@@ -2055,8 +2073,8 @@ const INFO := {
 			"Port żeglarski przy Zaruskiego: klubowy domek, pomosty i jachty, które zimują tu od pokoleń.",
 			"The sailing harbour by Zaruskiego street: a club house, finger piers and yachts that have wintered here for generations."],
 	"bulwary_pawilony": ["Pawilony na bulwarach",
-			"Betonowe pawilony wpuszczone w nabrzeże, z trawą na dachu. Latem bary, leżaki i kolejka po lemoniadę.",
-			"Concrete pavilions set into the embankment, grass on their roofs. In summer: bars, deck chairs and a queue for lemonade."],
+			"Czarne drewniane pawilony na nabrzeżu, z białymi pergolami. Latem bary, leżaki i kolejka po lemoniadę.",
+			"Black timber pavilions on the quay, with white pergolas. In summer: bars, deck chairs and a queue for lemonade."],
 	"bulwary_bary": ["Kontenery na bulwarach",
 			"Kontenery z okienkiem: piwo, lemoniada, zapiekanki. Leżak obok zawsze zajęty.",
 			"Containers with a hatch: beer, lemonade, zapiekanki. The deck chair next to it is always taken."],
@@ -2198,6 +2216,7 @@ const PARTS: Array[String] = [
 	"karowa_yard",
 	"kaw",
 	"kladka",
+	"kladka_houses",
 	"mdm",
 	"mdm_houses",
 	"mirek",
@@ -2225,6 +2244,7 @@ const PARTS: Array[String] = [
 	"railway",
 	"river",
 	"rynek_houses",
+	"ujazdowski",
 	"row230",
 	"row_231",
 	"row_232",
@@ -2243,9 +2263,11 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"towarowa",
 	"fuel",
 	"works",
 	"powstancow",
+	"kladka_west",
 ]
 const PART_DIR := "res://scripts/landmarks/"
 
@@ -3309,6 +3331,9 @@ func _find_sites() -> void:
 	_run(&"_find_powstancow_pergola", [])
 	_run(&"_find_powstancow_pavilion", [])
 	_run(&"_find_swietokrzyska14", [])
+	_run(&"_find_klopotowskiego_2", [])
+	_run(&"_find_okrzei_1a", [])
+	_run(&"_find_karowa_corner_pavilions", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
 
@@ -3459,7 +3484,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_rynek", [s])
 			"syrenka":
 				_run(&"_build_syrenka", [s])
-			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj":
+			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
+			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury":
 				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
@@ -3757,6 +3783,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
 				_run(&"_build_palac_sapiehow", [s])
+			"klopotowskiego_2":
+				_id = 0
+				_run(&"_build_klopotowskiego_2", [s])
+			"okrzei_1a":
+				_id = 0
+				_run(&"_build_okrzei_1a", [s])
 			"powstancow_pavilion":
 				_id = 0
 				_run(&"_build_powstancow_pavilion", [s])
@@ -3766,6 +3798,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"powstancow_pergola":
 				_id = 0
 				_run(&"_build_powstancow_pergola", [s])
+			"karowa_corner_pavilions":
+				_id = 0
+				_run(&"_build_karowa_corner_pavilions", [s])
 			"warecka_hotel":
 				_id = 0
 				_run(&"_build_warecka_hotel", [s])
@@ -4209,6 +4244,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_polonia", [s])
 			"ujazdowski":
 				_run(&"_build_ujazdowski", [s])
+			"ujazdowski_lab":
+				_run(&"_build_ujazdowski_lab", [s])
 			"polskie_radio":
 				_run(&"_build_polskie_radio", [s])
 			"dom_poselski":

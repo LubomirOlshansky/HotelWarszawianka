@@ -1797,11 +1797,6 @@ static func _km(u: float, v: float) -> Vector2:
 	return KM_O + KM_U * u + KM_V * v
 
 
-static func _km_uv(p: Vector2) -> Vector2:
-	var d := p - KM_O
-	return Vector2(d.dot(KM_U), d.dot(KM_V))
-
-
 func _km_frame() -> void:
 	_o = KM_O
 	_a = KM_U
