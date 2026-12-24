@@ -38,9 +38,11 @@ extends RefCounted
 
 const Chatter := preload("res://scripts/chatter.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const GameSfx := preload("res://scripts/sfx.gd")
 
 
 class Hud extends CanvasLayer:
+	signal vehicle_pressed
 	signal card_pressed(index: int)
 	signal abort_pressed
 	signal challenge_pressed
@@ -53,6 +55,8 @@ class Hud extends CanvasLayer:
 	## The card that is up: its title ("" when none), its text, how many buttons, and the words on
 	## them in order.
 	var card := ""
+	## hud.gd `quest_on`: something the player took is on (main.gd).
+	var quest_on: Callable
 	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
 	var vehicle_shown := true
 	var body := ""
@@ -234,9 +238,12 @@ class Hud extends CanvasLayer:
 	var card_ticket := {}
 	func set_card_ticket(parts: Dictionary) -> void:
 		card_ticket = parts
+		if int(parts.get("close", -1)) >= 0:
+			close_as = int(parts["close"])
 
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
+	var heli_call := Callable()
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
@@ -468,6 +475,8 @@ class Hud extends CanvasLayer:
 	var _tick_at := -1
 
 	func cue(n: String) -> void:
+		if not GameSfx.UI.has(n):
+			push_error("no interface sound named \"%s\": the game plays nothing (sfx.gd UI)" % n)
 		cues.append(n)
 
 	func tick_clock(left: float) -> void:
@@ -837,6 +846,12 @@ class Wallet extends Node:
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
 
+	func hold_save() -> void:
+		pass
+
+	func release_save() -> void:
+		pass
+
 	func save() -> void:
 		saves += 1
 
@@ -1144,6 +1159,9 @@ class Sfx extends Node3D:
 	## A one-shot with no place (sfx.gd `play`): kept as [name, Vector3.INF].
 	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> void:
 		played.append([n, Vector3.INF])
+
+	func horn_player() -> void:
+		play("horn_player")
 
 	func pub_bed(on: bool) -> void:
 		pub_on = on

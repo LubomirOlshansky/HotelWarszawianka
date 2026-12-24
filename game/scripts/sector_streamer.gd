@@ -1244,13 +1244,6 @@ func _view_box(cam: Camera3D) -> void:
 		_view_ok = true
 
 
-## The loading fix: whether the sector's square, grown by `grow`, meets `rect`.
-func _square_meets(key: Vector2i, grow: float, rect: Rect2) -> bool:
-	var x0 := key.x * SECTOR - grow
-	var z0 := key.y * SECTOR - grow
-	return x0 < rect.end.x and x0 + SECTOR + 2.0 * grow > rect.position.x and z0 < rect.end.y and z0 + SECTOR + 2.0 * grow > rect.position.y
-
-
 ## The west-sectors fix (2026-11-01): the views a look at a new target will show (camera_shots.gd:
 ## orthographic, turned `yaw` and tipped `pitch` degrees, `aspect` wide), each [centre, size (m
 ## tall)] in the order the camera passes them: every sector whose box (its ground to its tallest

@@ -292,7 +292,6 @@ var _cap := 60
 ## Loop 2b: the BENCH button's run (the overlay or Settings): about a minute on the bench route
 ## at the current settings, then the result card. What it changes is put back afterwards.
 const PHONE_SETTLE := 5.0
-const PHONE_SECONDS := DevFlags.PHONE_SECONDS
 var _phone_bench := false
 var _phone_saved := {}
 var _phone_next_toast := 0
@@ -3445,6 +3444,7 @@ func _on_club_left() -> void:
 	hud.visible = not flags.hide_hud
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	_cut_camera()
+	if rave != null: rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
 
 
 # --- the shisha night ---------------------------------------------------------------------------
@@ -3603,7 +3603,8 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false); _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -4891,7 +4892,7 @@ func _quest_entries() -> Array:
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
-	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
+	for a: Activity in activities.list: out.append_array(a.quest_entries() if a.has_method("quest_entries") else [])  # the Spire's staff door, once invited; the street races
 	if garage != null and not garage.quest_entry().is_empty():
 		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
@@ -5142,7 +5143,7 @@ func _settings_state() -> Dictionary:
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
-			"chairs_3d": int(settings.chairs_3d), "previous": wallet != null and wallet.previous_ready(),
+			"chairs_3d": int(settings.chairs_3d), "race_spots": int(settings.race_spots), "previous": wallet != null and wallet.previous_ready(),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
@@ -5275,8 +5276,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			return
 		"drift", "chairs", "closed_race":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
-		"chairs_3d":
-			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
+		"chairs_3d", "race_spots":
+			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
 		"new_game", "previous_game":
 			_on_new_game.call_deferred(key == "previous_game")  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return
@@ -5372,6 +5373,7 @@ func _unstuck() -> void:
 	if boat_race != null and boat_race.recover_player():
 		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
+	if activities.recover_player(): return  # a run with its own way back
 	if car.in_water:
 		_tow_out_of_water()
 		return
@@ -6676,8 +6678,7 @@ func _toggle_vehicle() -> void:
 		if car.in_water:
 			return  # the tow is on its way
 		if not First10.heli_available(wallet):
-			var words := First10.flight_locked_words()
-			hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+			hud.explain_locked()
 			return
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
@@ -6996,14 +6997,6 @@ func _note_pad(event: InputEvent) -> void:
 	# keys); a finger or a click brings them back (hud.gd `_input`).
 	if hud != null and not hud.keys_mode and MacMode.keys_hide_pads() and MacMode.is_play_key(event):
 		hud.set_keys_mode(true, flags.no_touch)
-
-
-func _screen_to_world(s: Vector2) -> Vector3:
-	var right := cam.global_transform.basis.x
-	right.y = 0.0
-	var ahead := -cam.global_transform.basis.z
-	ahead.y = 0.0
-	return right.normalized() * s.x + ahead.normalized() * -s.y
 
 
 func _update_camera(dt: float) -> void:

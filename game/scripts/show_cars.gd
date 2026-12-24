@@ -33,14 +33,18 @@ static func ids() -> PackedStringArray:
 
 
 ## The car's mesh, nose at -z, standing on y = 0, for Models.material(). Built once.
-static func mesh(id: String) -> ArrayMesh:
-	if not _meshes.has(id):
+## `paint`: another coat than its own (an HTML colour).
+static func mesh(id: String, paint := "") -> ArrayMesh:
+	var key := id + paint
+	if not _meshes.has(key):
 		var spec: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + id + ".json"))
 		if not spec is Dictionary:
 			push_error("show_cars: no car %s" % id)
 			return null
-		_meshes[id] = _build(spec)
-	return _meshes[id]
+		if paint != "":
+			spec["inks"]["paint"] = paint
+		_meshes[key] = _build(spec)
+	return _meshes[key]
 
 
 static func _build(spec: Dictionary) -> ArrayMesh:
