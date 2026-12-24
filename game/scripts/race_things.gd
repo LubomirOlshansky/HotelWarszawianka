@@ -72,7 +72,7 @@ func build(rows: Array, course: RefCounted, ground: Callable) -> void:
 		var out: Vector2 = r[1]
 		var at: Vector2 = r[0] + out * (float(row[3]) if row.size() > 3 else -OFF_RAIL)
 		(spots[str(row[0])] as Array).append([Vector3(at.x, float(ground.call(at.x, at.y)), at.y), atan2(out.x, out.y)])
-	cones = _pile(spots["cone"], CONE, _unit(Props.cone(), CONE), [Color.WHITE] as Array[Color], ground)
+	cones = _pile(spots["cone"], CONE, LooseBoxes.unit(Props.cone(), CONE), [Color.WHITE] as Array[Color], ground)
 	bins = _pile(spots["bin"], BIN, _bin_mesh(), BIN_PAINT, ground)
 	_pile(spots["bollard"], BOLLARD, _bollard_mesh(), [Color.WHITE] as Array[Color], ground)
 	_pile(spots["scooter"], SCOOTER, _scooter_mesh(), [Color.WHITE] as Array[Color], ground)
@@ -224,14 +224,6 @@ func _pile(at: Array, size: Vector3, mesh: Mesh, paints: Array, ground: Callable
 		pile.pile(sizes, colours, Vector2.RIGHT, 7)
 		_spots[pile] = at
 	return pile
-
-
-## `mesh`, standing on its foot and `size` big, as loose_boxes.gd wants it: 1 m a side round its middle.
-static func _unit(mesh: ArrayMesh, size: Vector3) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE / size), Vector3(0, -0.5, 0)))
-	return st.commit()
 
 
 ## A wheeled bin in the instance's paint.

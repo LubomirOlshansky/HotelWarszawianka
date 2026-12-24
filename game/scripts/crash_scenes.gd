@@ -73,6 +73,7 @@ extends Node
 ## couriers' hours): a courier's stack goes over and its boxes roll into the gutter for the cars to scatter.
 ## "scooter_stop": two officers stop a Kukuryźnik on the pavement. "clamp": a city guard clamps a car left on it.
 ## "dog": a dog runs off with a courier's bag. "tills": a queue splits when a second stall opens.
+## "dig": a hole in the pavement with a small digger, one digs and three direct.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
@@ -213,6 +214,7 @@ const SCOOTER_STOP_SHARE := 0.25
 const CLAMP_SHARE := 0.25
 const DOG_SHARE := 0.25
 const TILLS_SHARE := 0.25
+const DIG_SHARE := 0.25
 const MINOR_SPAN := 15.0
 const MINOR_ROOM := 22.0
 const MINOR_LANE_WIDTH := 2.6
@@ -301,6 +303,7 @@ var scooter_stop_share := SCOOTER_STOP_SHARE
 var clamp_share := CLAMP_SHARE
 var dog_share := DOG_SHARE
 var tills_share := TILLS_SHARE
+var dig_share := DIG_SHARE
 ## The kinds beside the kerb (pavement_scenes.gd); main.gd gives it the soft things and the crowds.
 var pavement := Pavement.new()
 ## The kinds beside the kerb still to be tried where the street has no room for another one.
@@ -345,10 +348,10 @@ var spent_usec := 0
 
 ## The kinds a test flag may ask for (--crash=KIND, --crash=KIND,X,Z).
 const KINDS := ["taxi", "tow", "delivery", "sober", "minor_crash", "parcels", "scooter_stop", "clamp",
-		"dog", "tills", CAUGHT]
+		"dog", "tills", "dig", CAUGHT]
 const IMPORTANT_ROLES := {"crash": ["hitter", "hit"], "crash_tow": ["hitter", "hit"],
 		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], CAUGHT: ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": [], "scooter_stop": [], "clamp": [],
-		"dog": [], "tills": []}
+		"dog": [], "tills": [], "dig": []}
 
 
 ## Copies what it needs from the ctx (game_ctx.gd), as road_life.gd does: the traffic and its
@@ -1023,7 +1026,7 @@ static func people_of(kind: String) -> Array:
 			return MINOR_PEOPLE
 		"sober":
 			return SOBER_PEOPLE
-		"parcels", "scooter_stop", "clamp", "dog", "tills":
+		"parcels", "scooter_stop", "clamp", "dog", "tills", "dig":
 			return Pavement.CAST[kind]["people"]
 		"crash_tow":
 			var out := PEOPLE.duplicate()
@@ -1107,7 +1110,7 @@ func _small_shares() -> Dictionary:
 	var now := float(hour.call()) if hour.is_valid() else 12.0
 	var shares := {"delivery": delivery_share, "minor_crash": minor_share, "parcels": parcels_share,
 			"scooter_stop": scooter_stop_share, "clamp": clamp_share,
-			"dog": dog_share, "tills": tills_share}
+			"dog": dog_share, "tills": tills_share, "dig": dig_share}
 	for kind: String in Pavement.KINDS:
 		if not Pavement.open(kind, now) or not pavement.usable() or (_parcels_alone and kind != "parcels"):
 			shares[kind] = 0.0
@@ -1256,6 +1259,9 @@ func _hidden(lay: Dictionary) -> bool:
 		var p: Vector3 = row[0]
 		p.y = map.ground_height(p.x, p.z) if map != null else 0.0
 		if traffic.on_screen(p, 1.7):
+			return false
+	for p: Vector3 in lay.get("stands", []):
+		if traffic.on_screen(Vector3(p.x, map.ground_height(p.x, p.z), p.z), 2.6):
 			return false
 	return true
 
@@ -1437,7 +1443,7 @@ static func _exposure_family(kind: String) -> StringName:
 	return StringName({"taxi": "taxi_check", "delivery": "van", "sober": "sober_stop", CAUGHT: "pursuit_end",
 			"crash_tow": "crash", "parcels": "parcel_spill",
 			"scooter_stop": "scooter_ticket", "clamp": "wheel_clamp",
-			"dog": "dog_bag", "tills": "second_till"}.get(kind, kind))
+			"dog": "dog_bag", "tills": "second_till", "dig": "pavement_dig"}.get(kind, kind))
 
 
 ## Keep the taxi's hail, a van's horn reply, and the wreck's tow on their parent occurrence.
