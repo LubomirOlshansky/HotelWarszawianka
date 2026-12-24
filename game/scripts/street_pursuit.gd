@@ -45,14 +45,18 @@ const PATROL_ACCEL := 6.0
 const PATROL_HEADWAY := 0.2
 const START_SPEED := 15.0
 ## The least it eases off to while the patrol is far behind, as a share of TOP.
-const EASE := 0.5
+const EASE := 0.65
 ## Where they head: a graph node so far beyond the player (m, straight; by road at most ROUTE m), and
 ## another one from where they are when they come within NEXT_LEG m of it.
 const LEG := Vector2(700.0, 1200.0)
 const ROUTE := 2600.0
 const NEXT_LEG := 120.0
-## The route must run past the player: its length up to them may differ from `BACK` by so much (m).
-const DETOUR := 12.0
+## They need two lanes the same way from their start to WIDE m past the player (nobody gets by on one), a
+## junction's link shorter than LINK m aside. A pair still out of sight after GIVE_UP s stuck in traffic
+## and goes, or its siren would wail behind the player for nothing.
+const WIDE := 120.0
+const LINK := 15.0
+const GIVE_UP := 35.0
 ## It is over LIFE s after it set off, or AWAY s after both cars left the picture ahead of the player,
 ## or FAR m away. Still in view then, the lights go off and they drive on as traffic, LINGER s at most.
 const LIFE := 75.0
@@ -108,9 +112,7 @@ func send(near: bool) -> bool:
 	if goal.is_empty():
 		return false
 	var dist: PackedFloat32Array = goal["dist"]
-	var to_player: float = graph.remaining(dist, int(first["e"]), float(first["s"])) \
-			- graph.remaining(dist, int(road["e"]), float(road["s"]))
-	if absf(to_player - back) > DETOUR:
+	if not _passes(int(first["e"]), float(first["s"]), dist, int(road["e"]), float(road["s"])):
 		return false
 	var paint := Color(Traffic.PASAT_PAINT[rng.randi() % (Traffic.PASAT_PAINT.size() - 1)])  # the dark ones
 	var patrol: Traffic.Driver = life.police.pursuit_car(int(second["e"]), 0, float(second["s"]))
@@ -143,6 +145,34 @@ func send(near: bool) -> bool:
 		return points)
 	life._log("pursuit %d from edge %d, %.0f m back" % [sent, first["e"], back])
 	return true
+
+
+## The way from (e, s) by `dist` runs past the player at (at_e, at_s), and has two lanes from its start to
+## WIDE m past them.
+func _passes(e: int, s: float, dist: PackedFloat32Array, at_e: int, at_s: float) -> bool:
+	var graph: RefCounted = life.graph
+	var left := INF  # what must still be wide, once the player's edge is reached
+	for hop in 40:
+		var run: float = graph.e_len[e]
+		if graph.e_lanes[e] < 2 and run > LINK:
+			return false
+		if e == at_e and at_s >= s:
+			left = at_s + WIDE
+		left -= run
+		if left <= 0.0:
+			return true
+		s = 0.0
+		var best := -1
+		var best_way := INF
+		for f: int in graph.node_out[graph.e_b[e]]:
+			var way: float = graph.e_len[f] + dist[graph.e_b[f]]
+			if way < best_way:
+				best_way = way
+				best = f
+		if best < 0:
+			return false
+		e = best
+	return false
 
 
 func _report(stage: Exposure.Stage, anchor: Variant = null) -> void:
@@ -183,6 +213,9 @@ func step(dt: float, v: Array) -> void:
 	# (Behind a player who drove off from it, it is still coming.)
 	var past := (me - runaway.pos).dot(Vector3(-sin(runaway.yaw), 0.0, -cos(runaway.yaw))) < 0.0
 	out["away"] = float(out["away"]) + dt if bool(out["met"]) and not shown and (past or far > BACK.y) else 0.0
+	if not shown and not bool(out["met"]) and float(out["age"]) > GIVE_UP:
+		end("stuck")
+		return
 	if not shown and (float(out["away"]) >= AWAY or far > FAR or float(out["age"]) > LIFE):
 		end("away")
 		return

@@ -1414,6 +1414,9 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 	life.police.spare = false
 	_want(not life.pursuit.send(false) and life.pursuit.out.is_empty(), "pursuit: it took a unit a chase of the player needs")
 	life.police.spare = true
+	life.graph.e_lanes[0] = 1
+	_want(not life.pursuit.send(false), "pursuit: it set off where nobody can get past the player")
+	life.graph.e_lanes[0] = 2
 	# A slow town car in their way, which only the siren may move.
 	var town := traffic.add_car(0, 0, 420.0, 0, Color.WHITE)
 	town.speed_factor = 0.6
@@ -1475,7 +1478,7 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 ## A race or a chase begins: unseen cars go at once, seen ones first drive out of the picture. A pursuit
 ## too old in view calms down, and its patrol never turns to the player.
 func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
-	for mode: String in ["hushed unseen", "hushed in view", "old in view"]:
+	for mode: String in ["hushed unseen", "stuck unseen", "hushed in view", "old in view"]:
 		var bits := _pursuit_life(map, 0.0)
 		await process_frame
 		var life: RoadLife = bits[0]
@@ -1489,13 +1492,17 @@ func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
 		var pursuit := life.pursuit
 		var runaway: Traffic.Driver = pursuit.out["runaway"]
 		var patrol: Traffic.Driver = pursuit.out["patrol"]
-		if mode != "hushed unseen":
+		if not mode.ends_with("unseen"):
 			_pursuit_view(bits, runaway.pos.x - 7.0)
 		if mode == "old in view":
 			pursuit.out["age"] = Pursuit.LIFE
 			life.step(0.25)
 			_want(not pursuit.running() and patrol.active and not patrol.lights and patrol.route.is_empty() and not runaway.flees,
 					"pursuit (%s): it did not calm down" % mode)
+		elif mode == "stuck unseen":
+			pursuit.out["age"] = Pursuit.GIVE_UP
+			life.step(0.25)
+			_want(pursuit.out.is_empty() and life.wait >= RoadLife.GAP.x, "pursuit (%s): its siren goes on, or the next one comes at once" % mode)
 		else:
 			quiet[0] = true
 			life.step(0.25)

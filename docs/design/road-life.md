@@ -108,6 +108,9 @@ Check: `game/tools/check_road_life.gd` (verify step `roadlife`, in CI).
 - **When.** 40 % of the emergency timer's runs, so never beside an ambulance, a fire engine or the wedding, and
   under the same beat and five-minute memory. It leaves, out of sight, when a race, a story scene or a chase of
   the player begins.
+- **Where.** Only where the road has two lanes the same way from their start (110-170 m back) to 120 m past the
+  player, since nobody gets by on one: Marszałkowska and Aleje, not Hoża or Powiśle. A pair still out of sight
+  after 35 s is stuck in traffic and goes quietly (often the case at Busy; the default is Low).
 - **How they drive.** Both are `traffic.gd` racers on one route past the player. Other racers don't wait for each
   other, so four times a second the patrol's top speed follows the gap and the Pasatini eases off when the patrol
   drops back. The town pulls over for the patrol but not for the Pasatini, and the Pasatini doesn't pull over

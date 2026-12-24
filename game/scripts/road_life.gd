@@ -462,12 +462,12 @@ func _send_emergency() -> bool:
 	return send(false)
 
 
-## The pursuit's tick. One the player never saw comes again soon.
+## The pursuit's tick. One that ended early and unseen comes again soon; one stuck in traffic doesn't.
 func _pursuit_step(dt: float, v: Array) -> void:
-	var met: bool = pursuit.out["met"]
+	var tried: bool = pursuit.out["met"] or float(pursuit.out["age"]) > Pursuit.GIVE_UP * 0.5
 	pursuit.step(dt, v)
 	if pursuit.out.is_empty():
-		wait = _rng.randf_range(GAP.x, GAP.y) if met else RouteAhead.RETRY_SECONDS
+		wait = _rng.randf_range(GAP.x, GAP.y) if tried else RouteAhead.RETRY_SECONDS
 
 
 func _defer(kind: String, retry: float) -> void:
