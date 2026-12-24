@@ -8307,7 +8307,7 @@
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
     ["HELI · TELEFON: ODBLOKOWANE", "HELI · PHONE: UNLOCKED", {"only": "first_legacy_unlock"}],
     ["TELEFON ODBLOKOWANY", "PHONE UNLOCKED", {"only": "first_unlock"}],
-    ["HELI odblokujesz po rozdziale Kebabula.", "Finish Kebabulo’s chapter to unlock HELI.", {"only": "fm_heli_locked"}],
+    ["Zrób robotę dla Kebabula, a śmigłowiec jest twój.", "Finish Kebabulo’s job and the helicopter is yours.", {"only": "fm_heli_locked"}],
     ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
     ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
     ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],
@@ -9127,8 +9127,10 @@
   ],
   "tajny_klient": [
     ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
+    ["Zapłata? Mój śmigłowiec.", "The pay? My helicopter.", {"only": "ring_heli"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
     ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł BLIP-em od razu, a po robocie bierzesz mój śmigłowiec.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł by BLIP now, my helicopter when it's done.\"", {"only": "offer_body_heli"}],
     ["„Zaliczka już poszła BLIP-em. Wpadnij po kebab do Kemala, a potem dawaj pod Palmę.”", "“I already sent the advance by BLIP. Grab a kebab from Kemal’s and meet me at the Palm.”", {"only": "offer_taken"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
@@ -9213,6 +9215,7 @@
     ["HELI ODBLOKOWANY", "HELICOPTER UNLOCKED", {"only": "heli_open"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "btn_play"}],
+    ["LECĘ!", "FLY NOW", {"only": "btn_fly"}],
     ["JEŻDŻĘ", "JUST DRIVE", {"only": "btn_drive"}]
   ],
   "kemal_window": [

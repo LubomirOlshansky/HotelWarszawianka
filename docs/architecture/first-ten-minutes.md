@@ -20,7 +20,7 @@ The opening teaches driving through an optional short delivery. Payment or lesso
 | DALEJ or PÓŹNIEJ | A shown result introduces its successor. DALEJ starts it and PÓŹNIEJ or JUST DRIVE leaves its SMS. | Preserve the successor and manual access. An unseen successor may still receive one initial call. |
 | Chapter accepted or checkpoint saved | Follow the chapter objective. The advance pays once. Leaving the chapter keeps a manual RESUME action in STORY. | Resume the checkpoint before considering any guide spawn. |
 | Failed or stalled | Retry, resume or confirm an eligible chapter skip. | Restore failure count and eligibility. |
-| Chapter cleared | Resolve the next uncleared friend. Chapter 1 opens HELI and LISTA. | Preserve clearance and invitation state. |
+| Chapter cleared | Resolve the next uncleared friend. Chapter 1 opens HELI and LISTA; the first clear's card is headed HELICOPTER UNLOCKED and answers FLY NOW (takes off at once, the successor waits in STORY), PLAY 2/7, ALL QUESTS or ✕ (just drive). | Preserve clearance and invitation state. |
 | Replay | Temporarily run a cleared chapter. | Preserve career progression and earned rewards. |
 | Historical career | Preserve established story completion and earned flight. | Keep the migrated facts on subsequent loads. |
 
@@ -57,6 +57,7 @@ flowchart TD
     A -->|SKIP LESSON: no controls lesson| B
     B -->|paid or guided order retired| P[Phone opens, flight still locked]
     P --> K{Kebabulo: 10 eligible seconds}
+    P -->|tap on the locked HELI| R
     K -->|rings| R[Ring and offer]
     K -->|calls manually from STORY| R
     R -->|accept| C[Chapter run, checkpoint saved]
@@ -71,6 +72,7 @@ flowchart TD
     F -->|confirm skip, no credit| D
     D -->|chapter 1| H[HELI and LISTA open]
     D -->|DALEJ| N[Next friend starts]
+    D -->|FLY NOW, first clear of chapter 1| S2
     D -->|PÓŹNIEJ or JUST DRIVE| S2[Successor SMS, one initial call allowed]
     H --> N
     N --> R
@@ -127,6 +129,8 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | After the paid receipt closes, Kebabulo rings with a visible card and saves presentation while the HUD measures 50 km/h or more and tips are in use | `check_tajny`, `opening-drive` (production opening on the prebuilt city) |
 | A spent reading budget and an active caption allow an otherwise eligible call. The live turn, opening grace, guided lesson, receipt and decision holds still apply | `check_messages`, `check_first10` |
 | Chapter 1's first clear says the helicopter is open on CO DALEJ; a replay or an older save's earned flight does not | `check_tajny` |
+| Kebabulo's ring and offer promise the helicopter to a save that can't fly yet, and to no other. A tap on the locked HELI rings him as STORY CALL does; when he can't ring (first delivery, a run, his card already up) one toast says how to earn it | `check_tajny` (`_helicopter_promise`), `check_hud` |
+| FLY NOW ends the chapter first, leaves the successor's SMS and takes off once | `check_tajny` (`_helicopter_promise`) |
 | The guided first kebab never cools (F 19 Dec): its delivery always pays three stars and its hint does not count down; every other order cools as before | `check_job_play` |
 | Unseen calls retain their delay. Skips survive reload, replay preserves the successor and first-time awards remain unique | `check_story_quests`, `check_save`, `check_stats` |
 | The destination caption survives pickup. The first result announces the phone unlock and releases reading attention once | `check_job_play` |
@@ -142,6 +146,6 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 4. **Invitations.** Kebabulo owns the first automatic invitation after ten eligible seconds, including eligible parked time. His automatic rings each wait up to 20 seconds for an answer. A visible successor handoff with PLAY consumes that friend’s invitation; a blocked one (OK only) does not. Without a handoff, allow one call after six eligible seconds, outside the friends' call pacing. Release an undeliverable successor’s priority after 300 free seconds into manual access.
 5. **Deferral.** Decline, unanswered ring, answered-offer expiry, PÓŹNIEJ, JUST DRIVE or interruption after presentation leaves one SMS in STORY. After the first visible automatic invitation, Kebabulo re-rings at most twice, after 90 eligible seconds each. The clock requires ground play, ring admission and a free slot, and pauses for runs and order holds. Due re-rings keep STORY priority and use their own pacing. A refusal leaves Janusz independent. Genuine missed rings share the five-entry, 300-wall-second inbox, with one badge entry per chapter. The SMS stays after badge expiry and after both re-rings.
 6. **Admission.** Ring admission requires free play and at least 20 playable seconds. It holds during a live navigation turn (up to six seconds), a decision, the guided lesson and the first receipt. Speed, the reading budget and active captions leave ring eligibility unchanged. Callers apply their own ground and offer rules. Kebabulo's first call alone may ring over a taken GŁODNO order that is still on its way to the counter, because the stands wait for that call. Kebabulo counts ten eligible seconds after the receipt closes or the tour is let go, subject to the opening grace. Other automatic calls using the shared offer gate also wait for settle, spacing, post-finish quiet and the call gap. Clocks do not catch up from pause, flight, chase, competing activity or background. Story priority precedes friend, rescue, request and rival. Manual rescue follows chapter 1 clearance and ordinary gates. Automatic 112 additionally requires 600 accumulated foreground seconds.
-7. **Phone and navigation.** STORY first, active commitment and cancellation second, voluntary destination next, optional work below. QUESTS CALL and STORY CALL BACK show the ringing phone with ANSWER and DECLINE. The player-placed ringtone stops after six seconds and the card stays available while it owns the slot. These calls leave the decline streak and missed-call inbox alone, except that a visible callback clears its matching miss. ANSWER opens the offer and ACCEPT commits. RETRY, RESUME and replay keep their existing entry paths. DALEJ starts directly after validation. Only successful affirmative story starts change authored time. Chapter 1 retains current time. Story boat time is 06:30, ordinary opening 07:00. One current gold star and one active navigation arrow.
+7. **Phone and navigation.** STORY first, active commitment and cancellation second, voluntary destination next, optional work below. QUESTS CALL, STORY CALL BACK and a tap on the locked HELI show the ringing phone with ANSWER and DECLINE. The player-placed ringtone stops after six seconds and the card stays available while it owns the slot. These calls leave the decline streak and missed-call inbox alone, except that a visible callback clears its matching miss. ANSWER opens the offer and ACCEPT commits. RETRY, RESUME and replay keep their existing entry paths. DALEJ starts directly after validation. Only successful affirmative story starts change authored time. Chapter 1 retains current time. Story boat time is 06:30, ordinary opening 07:00. One current gold star and one active navigation arrow.
 8. **Attention.** Safety → decision/receipt → necessary driving cue → objective/reaction → optional teaching → flavour. Apply while moving and stopped. The speed-based reading budget applies to captions. A visible ringing card takes decision priority and retires non-safety reading during chapter 1. Remove obsolete phase messages. Keep distance, heat and cancellation accessible. Suppress automatic host speech and track captions for the first 20 playable seconds across launches and through the lesson and receipt. Preserve the longer 30 driven-second host hold. Music, pre-control narration and deliberate station changes remain available.
 9. **Collection.** LISTA holds experiences separately from seven earned friend inscriptions. First uncommitted flight offers Starówka z góry once. Retire cassette acquisition and guidance together while preserving historical rewards.
