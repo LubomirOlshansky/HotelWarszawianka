@@ -50,6 +50,15 @@ One item per thread: F's ask, a bug, or a backlog line.
   `launch_lost` and `session_end how=lost` (docs/STATS.md) can't. Google's bad-behaviour limits are 1.09 % for crashes and
   0.47 % for ANRs. Compare with PostHog's `launch_lost` by `stage`, `exit` and `device_model`; a cause
   seen on two phones or more gets a fix thread, ranked by players hit.
+- **The weekly dead code hunt** (F, 2026-12-24; Wednesdays, a scheduled task):
+  `python3 -I tools/dead_code.py --open=lubomirolshansky/hotelwarszawianka` lists functions, constants, scripts,
+  sounds, pictures, data and tools that nothing uses. It only lists, so check every row by hand: who
+  would have called it, is the name put together at run time, did somebody plan to use it soon.
+  Delete what is truly dead with its comment, and what only it used (run the tool again). Leave
+  alone the rows marked `new` or `open`, the areas a running thread is rebuilding, and a function
+  only the checks call (`test-only`) unless its check goes too. A row checked and left gets a line with
+  the reason in `tools/dead_code_keep.txt`. A dead row whose comment says it should work is a bug to
+  report, not code to delete. One pull request a week, no change to what the game does.
 - **Audit checklist first** (F, 2026-12-13): a PR that needs the audit's GO asks for the
   audit's checklist when it opens, or before the build for a big change, and brings that
   evidence (shots, timings, counts) in one go. A condition raised after that must be S1-level,

@@ -68,8 +68,6 @@ const LAPSED_R := GREET_R
 const LEAVE_M := 15.0
 ## The start beacon stands within this many metres of the nearest start.
 const BEACON_R := 320.0
-## The minimap pins a questline's badge to its rim up to this far (the garage's reach).
-const MINI_REACH := 1500.0
 ## The in-person card's life (s), then it goes as if NIE TERAZ (F 2026-11-09: 15 s was gone before a driver looked up).
 const CARD_LIFE := 45.0
 const TICK := 0.25

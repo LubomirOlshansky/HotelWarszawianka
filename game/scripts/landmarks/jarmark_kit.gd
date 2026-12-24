@@ -10,14 +10,8 @@ extends RefCounted
 ## `g` is the ground height under the origin (NAN: read from `b.map.terrain_height`). Heights are
 ## metres over that ground.
 ##
-## Moving parts follow jarmark.gd's `_jm_*_spin` pattern: a separate `*_spin` function builds what
-## turns about the origin (`at`), for jarmark_rides.gd's batches (the shader turns each batch about
-## its ride's axis, which must be `at`):
-##   tower_spin           -> ride TOWER (turns and runs down the mast TOWER_DROP, as now)
-##   tree_ride_spin       -> ride TREE_RIDE (turns the fir and its gondolas)
-##   venetian_spin(-1)    -> ride CAROUSEL (the canopy and crest); venetian_spin(0..11) -> HORSE + k/12
-##   teacups_spin         -> ride TEACUPS (the cups)
-## Everything else is static. No brand name or logo anywhere: parody or plain.
+## The rides are not here: jarmark.gd's `_jm_*_spin` functions build them for jarmark_rides.gd.
+## No brand name or logo anywhere: parody or plain.
 ## Helper copies: `string` is jarmark.gd `_jm_string` (bulbs on a sagging wire), `rider` calls
 ## jarmark.gd `_jm_rider`; the colours the spec gives are the constants below.
 
@@ -26,8 +20,6 @@ const M_LAMP := 10.0
 const M_LAMP_BLUE := 10.5
 const NOUV := Vector2(-1, -1)
 const CLEAR := Color(0, 0, 0, 0)
-## jarmark.gd TOWER_TOP: the carrier's height when built (the shader drops it TOWER_DROP = 18.9).
-const TOWER_TOP := 26.0
 
 const WHITE := Color("#f2f0ea")
 const SNOW := Color("#f4f6fa")
@@ -247,25 +239,6 @@ class Ctx extends RefCounted:
 			pts.append(Vector2(r * cos(a), yc + r * sin(a)))
 		panel(lu, lv, out, pts, col, mode, false, lift)
 
-	## A flat disc tilted to face `normal`, `thick` thick, lit on both faces (the tower's top disc).
-	func tilted_disc(centre: Vector3, normal: Vector3, r: float, thick: float, n: int, col: Color, rim: Color, mode := M_LAMP) -> void:
-		var nn := normal.normalized()
-		var t1 := nn.cross(Vector3.UP)
-		if t1.length_squared() < 0.001:
-			t1 = Vector3.RIGHT
-		t1 = t1.normalized()
-		var t2 := nn.cross(t1).normalized()
-		var h := nn * thick * 0.5
-		var pts: Array[Vector3] = []
-		for k in n:
-			var a := TAU * float(k) / float(n)
-			pts.append(centre + (t1 * cos(a) + t2 * sin(a)) * r)
-		for k in n:
-			var j := (k + 1) % n
-			tri(centre + h, pts[k] + h, pts[j] + h, col, mode, nn)
-			tri(centre - h, pts[j] - h, pts[k] - h, rim, M_STONE, -nn)
-			quad(pts[k] - h, pts[j] - h, pts[j] + h, pts[k] + h, rim, M_STONE, (pts[k] + pts[j]) * 0.5 - centre)
-
 	## A flat slab from a to c: `w0` wide at a, `w1` at c, `th` thick; `side` the way its width lies.
 	func slab(a: Vector3, c: Vector3, w0: float, w1: float, th: float, col: Color, mode := M_STONE) -> void:
 		var d := (c - a).normalized()
@@ -436,275 +409,18 @@ class Ctx extends RefCounted:
 # 1. The viewing tower ride (karuzela widokowa)
 # ---------------------------------------------------------------------------------------------
 
-const TOWER_NAVY := Color("#1e3a8a")
-const TOWER_GREY := Color("#8a8a90")
-const TOWER_MAST := Color("#2a3a9a")
-const TOWER_PINK := Color("#f07070")
-const TOWER_HUB := Color("#d9962e")
-## The mast: 30 m (the coordinator's second reading of the sprites: 26-30 m; the spec leaves it open, the wheel hub at TOWER_TOP 26).
-const TOWER_H := 30.0
 const CHAIRS := [Color("#f2c230"), Color("#e03a2a"), Color("#5a8cff"), Color("#4cb050")]
-
-
-## The tower ride's still parts: the 13 m grey platform with its navy skirt, white rail and
-## stair, the blue-violet mast (30 m) with eight white LED lines and a ring of blue dots round its
-## foot, and the pink-red disc on top, tilted up to the drone. `tilt` is the local angle the disc
-## faces (default -v).
-static func tower_static(b, at: Vector2, yaw := 0.0, g := NAN, tilt := -PI * 0.5) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.prism(0, 0, 6.5, 16, 0.0, 0.8, TOWER_NAVY, TOWER_GREY, M_STONE, M_STONE)
-	# The white rail round the platform, with a gap for the stair at local -v.
-	c.noroof(true)
-	for k in 16:
-		var a := TAU * float(k) / 16.0
-		var d := TAU * float(k + 1) / 16.0
-		if k == 12:
-			continue
-		var p0 := Vector3(cos(a), sin(a), 0.0) * 6.3
-		var p1 := Vector3(cos(d), sin(d), 0.0) * 6.3
-		c.lbeam(Vector3(p0.x, p0.y, 0.8), Vector3(p0.x, p0.y, 1.7), 0.08, WHITE)
-		c.lbeam(Vector3(p0.x, p0.y, 1.7), Vector3(p1.x, p1.y, 1.7), 0.07, WHITE)
-	c.noroof(false)
-	# The stair: three steps out at local -v.
-	for s in 3:
-		c.box(-1.0, 1.0, -6.5 - 0.6 * (s + 1), -6.5 + 0.2, 0.0, 0.8 - 0.25 * (s + 1) * 0.8, TOWER_GREY.darkened(0.1))
-	# The mast's collar with its ring of blue dots, then the mast.
-	c.frustum(0, 0, 2.3, 0.8, 1.0, 2.2, 16, TOWER_NAVY, CLEAR)
-	c.bulb_ring(0, 0, 2.0, 1.05, 16, 0.12, [Color(0.3, 0.5, 1.0)], M_LAMP, 0.1)
-	c.bulb_ring(0, 0, 1.7, 1.55, 12, 0.1, [Color(0.5, 0.65, 1.0)], M_LAMP, 0.2)
-	# The mast: a lit blue tube, four bright blue vertical LED lines, and a few pink-magenta segments.
-	c.prism(0, 0, 0.7, 8, 2.2, TOWER_H, TOWER_MAST, CLEAR, M_LAMP)
-	for seg in [[7.0, 8.6], [14.0, 15.4], [21.0, 22.6], [27.0, 28.2]]:
-		c.prism(0, 0, 0.73, 8, seg[0], seg[1], Color("#e0309a"), CLEAR, M_LAMP)
-	c.noroof(true)
-	var mr := c.ring(0, 0, 0.76, 8, 0.0)
-	for k in [0, 2, 4, 6]:
-		c.beam(Vector3(mr[k].x, c.g + 2.2, mr[k].y), Vector3(mr[k].x, c.g + TOWER_H, mr[k].y), 0.1, Color("#6a96ff"), M_LAMP)
-	c.noroof(false)
-	# The disc on top: a stem, then a pink-red lamp disc tilted towards the camera.
-	c.prism(0, 0, 0.45, 8, TOWER_H, TOWER_H + 1.1, TOWER_MAST.darkened(0.2))
-	var face := c.dir(tilt)
-	var nrm := Vector3(face.x * 0.62, 0.78, face.y * 0.62)
-	c.tilted_disc(c.p(0, 0, TOWER_H + 1.9), nrm, 1.45, 0.3, 14, TOWER_PINK, TOWER_PINK.darkened(0.35))
-	c.done()
-
-
-## The tower ride's turning carrier (built at TOWER_TOP; the shader runs it round and down the
-## mast): the orange sphere hub (r 1.8), twenty lit spokes to a flat white wheel (r 6, plus an
-## inner ring), and twenty chairs hanging on chains swung out to r 8.3, a rider in three of four.
-static func tower_spin(b, at: Vector2, yaw := 0.0, g := NAN, riders := true, rest := TOWER_TOP) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.noroof(true)
-	var yc := rest  # keep TOWER_TOP unless the shader's TOWER_DROP changes with it
-	c.sphere(0, 0, yc, 1.8, 12, 6, TOWER_HUB, M_LAMP)
-	# About thirty red LED dots over the hub (a golden-angle spread).
-	for q in 30:
-		var phi := acos(1.0 - 2.0 * (float(q) + 0.5) / 30.0)
-		var th := float(q) * 2.39996
-		c.lbulb(sin(phi) * cos(th) * 1.86, sin(phi) * sin(th) * 1.86, yc + cos(phi) * 1.86, 0.12, Color("#ff2a2a"))
-	var n := 20
-	var rim_prev := Vector3.ZERO
-	var first := Vector3.ZERO
-	for j in n:
-		var t := TAU * (float(j) + 0.5) / float(n)
-		var d := Vector2(cos(t), sin(t))
-		var hub := Vector3(d.x * 1.7, d.y * 1.7, yc + 0.35)
-		var tip := Vector3(d.x * 6.0, d.y * 6.0, yc - 0.25)
-		c.lbeam(Vector3(hub.x, hub.y, hub.z), Vector3(tip.x, tip.y, tip.z), 0.17, WHITE, M_LAMP)
-		var inner := Vector3(d.x * 3.7, d.y * 3.7, yc + 0.05)
-		if j > 0:
-			c.lbeam(Vector3(rim_prev.x, rim_prev.y, rim_prev.z), Vector3(tip.x, tip.y, tip.z), 0.14, WHITE, M_LAMP)
-		else:
-			first = tip
-		rim_prev = tip
-		c.lbulb(d.x * 6.0, d.y * 6.0, yc - 0.1, 0.2, LED)
-		c.lbulb(inner.x, inner.y, yc + 0.1, 0.14, LED)
-		# The chair on two chains, swung out.
-		var seat := Vector2(d.x, d.y) * 8.3
-		var tang := Vector2(-d.y, d.x)
-		var sy := yc - 6.3
-		for sd: float in [-1.0, 1.0]:
-			c.lbeam(Vector3(d.x * 6.0 + tang.x * sd * 0.25, d.y * 6.0 + tang.y * sd * 0.25, yc - 0.25),
-					Vector3(seat.x + tang.x * sd * 0.27, seat.y + tang.y * sd * 0.27, sy + 0.62), 0.04, WIRE)
-		var col: Color = CHAIRS[j % 4]
-		var ang := t + PI * 0.5
-		c.pbox(seat.x, seat.y, ang, 0.32, 0.27, sy, sy + 0.12, Color("#2a2d36"))
-		var back := seat - d * 0.25
-		c.pbox(back.x, back.y, ang, 0.32, 0.04, sy, sy + 0.62, col, CLEAR, M_LAMP)
-		if riders and j % 4 != 3:
-			c.rider(seat.x - d.x * 0.05, seat.y - d.y * 0.05, ang, sy + 0.12, j)
-	# Close the rim.
-	c.lbeam(Vector3(rim_prev.x, rim_prev.y, rim_prev.z), Vector3(first.x, first.y, first.z), 0.14, WHITE, M_LAMP)
-	# The second, smaller LED ring.
-	for j in n:
-		var a := TAU * (float(j) + 0.5) / float(n)
-		var d := TAU * (float(j) + 1.5) / float(n)
-		c.lbeam(Vector3(cos(a) * 3.7, sin(a) * 3.7, yc + 0.05), Vector3(cos(d) * 3.7, sin(d) * 3.7, yc + 0.05), 0.07, WHITE, M_LAMP)
-	c.done()
 
 
 # ---------------------------------------------------------------------------------------------
 # 2. The Christmas-tree carousel (karuzela choinka): one object, the market's big tree
 # ---------------------------------------------------------------------------------------------
 
-const TREE_FLOOR := Color("#5a8a30")
-const TREE_H := 11.0
-const BAUBLE := [Color("#d6252c"), Color("#e8b030"), Color("#d6252c"), Color("#f4efe6")]
-
-
-## The tree carousel's still parts: a green floor disc (r 4.6, 24 sides) with snow patches and a
-## slatted wooden fence 0.6 m high round it, a gap at local -v for the entrance.
-static func tree_ride_static(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.prism(0, 0, 4.6, 24, 0.0, 0.35, WOOD.darkened(0.1), TREE_FLOOR, M_STONE, M_STONE)
-	# Snow patches: low white blobs lying on the floor.
-	var patches := [[-1.2, 2.4, 0.9], [2.6, 1.0, 0.7], [-3.0, -0.8, 0.8], [0.8, -2.8, 1.0], [3.0, -2.1, 0.6], [-2.1, -2.6, 0.55]]
-	for pt in patches:
-		c.disc(pt[0], pt[1], pt[2], 7, 0.37, SNOW, M_STONE, true, pt[0])
-	# The fence: slats between posts, two rails.
-	c.noroof(true)
-	var slats := 40
-	for k in slats:
-		var a := TAU * float(k) / float(slats)
-		if absf(wrapf(a - PI * 1.5, -PI, PI)) < 0.2:
-			continue
-		var x := cos(a) * 4.45
-		var y := sin(a) * 4.45
-		c.pbox(x, y, a + PI * 0.5, 0.07, 0.025, 0.35, 0.95, WOOD, WOOD.lightened(0.1))
-	for h: float in [0.5, 0.78]:
-		for k in 24:
-			var a := TAU * float(k) / 24.0
-			var d := TAU * float(k + 1) / 24.0
-			if absf(wrapf(a - PI * 1.5, -PI, PI)) < 0.2:
-				continue
-			c.lbeam(Vector3(cos(a) * 4.5, sin(a) * 4.5, h), Vector3(cos(d) * 4.5, sin(d) * 4.5, h), 0.06, WOOD.darkened(0.15))
-	for k in 12:
-		var a := TAU * (float(k) + 0.5) / 12.0
-		c.pbox(cos(a) * 4.5, sin(a) * 4.5, a, 0.09, 0.09, 0.35, 1.05, WOOD.darkened(0.2), WOOD)
-	c.bulb_ring(0, 0, 4.5, 1.12, 24, 0.07, [LED, BULB], M_LAMP)
-	c.noroof(false)
-	# A big gold drum prop by the fence (on its side, as in F's photo).
-	c.drum(2.9, 3.3, 0.9, 0.9, 0.5, 1.25, 14, Color("#d8a830"), Color("#efe2a8"))
-	c.done()
-
-
-## The tree carousel's turning part (F's photos): the 11 m fir of wide flat sheet-metal fronds (green,
-## seven whorls of nine, drooping 35 degrees, ragged) each with a thin white snow strip on top
-## and tiny purple-white LED dots, up to 16 glossy red and gold baubles (2.4 m low to 0.8 m high); lit violet-blue at night hanging
-## off them, a gold star, and eight yellow-gold drum gondolas round the base.
-static func tree_ride_spin(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.noroof(true)
-	c.prism(0, 0, 0.32, 8, 0.35, TREE_H, WOOD.darkened(0.25))
-	var whorls := 7
-	var droop := deg_to_rad(35.0)
-	# At night the tree stays green under its own floodlights (F on site, 2026-11-22: green sheet
-	# fronds, white snow, cold white and pale blue LED dots); the fronds are a dim M_LAMP green (the
-	# colour is the strength).
-	var frond := Color("#17704a")
-	var led_cols := [Color("#e8f0ff"), Color("#8fb0ff")]
-	var placed: Array = []  # [x, y, z, r] of the baubles so far: no two overlap
-	var per_whorl := [3, 2, 2, 2, 2, 3, 2]
-	for k in whorls:
-		var t := float(k) / float(whorls - 1)
-		var y := lerpf(4.3, 10.0, t)
-		var len0 := lerpf(4.2, 0.9, t)
-		c.frustum(0, 0, len0 * cos(droop) * 0.55, y - len0 * sin(droop) * 0.5, 0.15, y + 0.9, 10, frond.darkened(0.5), CLEAR, M_LAMP)
-		var count := 9
-		for j in count:
-			var h := float((j * 7 + k * 13) % 10) / 10.0
-			var len := len0 * (0.82 + 0.3 * h)
-			var a := TAU * float(j) / float(count) + 0.62 * float(k) + 0.12 * (h - 0.5)  # the boughs spiral up the trunk
-			var dp := droop + deg_to_rad(8.0) * (h - 0.5)
-			var d := Vector2(cos(a), sin(a))
-			var run := len * cos(dp)
-			var root := Vector3(d.x * 0.25, d.y * 0.25, y + 0.1)
-			var tip := Vector3(d.x * run, d.y * run, y - len * sin(dp))
-			var wd := 0.45 + 0.75 * clampf(len / 4.2, 0.0, 1.0)
-			c.slab(c.p(root.x, root.y, root.z), c.p(tip.x, tip.y, tip.z), wd, wd * 0.3, 0.1, frond if (j + k) % 2 == 0 else frond.lightened(0.12), M_LAMP)
-			# A thinner snow strip along the upper edge (about a third of the frond's width).
-			var s0 := root.lerp(tip, 0.15)
-			var s1 := root.lerp(tip, 0.95)
-			c.slab(c.p(s0.x, s0.y, s0.z + 0.085), c.p(s1.x, s1.y, s1.z + 0.085), wd * 0.33, wd * 0.18, 0.08, Color("#f2f5f8"))
-			# Dense violet-blue LED dots on both halves of the frond (nine each).
-			for q_i in 9:
-				var f := 0.22 + 0.085 * float(q_i)
-				var q := root.lerp(tip, f)
-				var side := Vector2(-d.y, d.x) * wd * 0.3 * (1.0 if q_i % 2 == 0 else -1.0)
-				c.lbulb(q.x + side.x, q.y + side.y, q.z + 0.1, 0.06, led_cols[(q_i + j) % 2])
-			# A big glossy bauble, 1.5 m wide low down to 0.8 m near the top, clear of the others and the floor.
-			var m: int = per_whorl[k]
-			if (j * m) % count < m and placed.size() < 16:
-				var br := lerpf(1.2, 0.4, t)  # the lowest up to 2.4 m wide
-				var q := root.lerp(tip, 0.5 if k == 0 else 0.7)
-				var cz := q.z - 0.2 - br
-				var ok := cz > 0.35 + br + 0.15
-				for pl in placed:
-					if Vector3(pl[0], pl[1], pl[2]).distance_to(Vector3(q.x, q.y, cz)) < float(pl[3]) + br + 0.15:
-						ok = false
-				if ok:
-					placed.append([q.x, q.y, cz, br])
-					var bcol: Color = Color("#d6252c") if (placed.size() % 3 != 0) else Color("#e0b030")
-					c.lbeam(Vector3(q.x, q.y, q.z), Vector3(q.x, q.y, cz + br), 0.04, WIRE)
-					c.sphere(q.x, q.y, cz, br, 10, 5, bcol, M_STONE)
-	# The crown: a small cone and the gold star (two crossed).
-	c.frustum(0, 0, 0.55, 10.0, 0.0, 11.5, 8, frond)
-	b._mode = M_LAMP
-	b._jm_star(c.p(0, 0, 12.2), 1.25, Vector3(c.u.x, 0.0, c.u.y), Color("#e8b030"))
-	b._jm_star(c.p(0, 0, 12.2), 1.25, Vector3(c.v.x, 0.0, c.v.y), Color("#e8b030"))
-	# The star's outline in warm bulbs, in both planes.
-	for pl in 2:
-		var prev := Vector2.ZERO
-		for q in 11:
-			var ang := PI * 0.5 + TAU * float(q) / 10.0
-			var rr := 1.35 if q % 2 == 0 else 0.58
-			var pt := Vector2(cos(ang), sin(ang)) * rr
-			var lu := pt.x if pl == 0 else 0.0
-			var lv := pt.x if pl == 1 else 0.0
-			c.lbulb(lu, lv, 12.2 + pt.y, 0.13, Color("#ffd878"))
-			if q > 0:
-				var mid := (pt + prev) * 0.5
-				c.lbulb(mid.x if pl == 0 else 0.0, mid.x if pl == 1 else 0.0, 12.2 + mid.y, 0.1, Color("#ffd878"))
-			prev = pt
-	# The gondolas are the tree's big toys (F 2026-11-22, on site: "people inside the toys"): six
-	# glossy baubles 2 m wide, gold and red, open all round at chest height (a white cage band) so the
-	# two riders show, hung off the lowest boughs; three ride low by the floor, three up in the boughs.
-	for j in 6:
-		var a := TAU * float(j) / 6.0 + TAU / 12.0
-		var d := Vector2(cos(a), sin(a))
-		var low := j % 2 == 0
-		var rr := 3.75 if low else 3.3
-		var gx := d.x * rr
-		var gy := d.y * rr
-		var cz := 1.45 if low else 4.0
-		var col: Color = Color("#e0b030") if j % 3 != 1 else Color("#d6252c")
-		var hang := cz + 1.0
-		c.lbeam(Vector3(gx, gy, hang + (1.2 if low else 0.6)), Vector3(gx, gy, hang), 0.06, WIRE)
-		# The bowl (the bauble's lower half) and its cap (the upper third), a gap between.
-		c.frustum(gx, gy, 0.35, cz - 0.98, 0.78, cz - 0.6, 12, col, col)
-		c.frustum(gx, gy, 0.78, cz - 0.6, 1.0, cz - 0.05, 12, col, WHITE)
-		c.frustum(gx, gy, 0.98, cz + 0.45, 0.72, cz + 0.8, 12, col, col)
-		c.frustum(gx, gy, 0.72, cz + 0.8, 0.2, cz + 1.0, 12, col, col)
-		c.disc(gx, gy, 0.96, 12, cz + 0.44, WHITE, M_STONE)
-		# The white cage band: four bars joining bowl and cap.
-		for q in 4:
-			var qa := a + PI * 0.25 + TAU * float(q) / 4.0
-			c.lbeam(Vector3(gx + cos(qa) * 0.97, gy + sin(qa) * 0.97, cz - 0.05), Vector3(gx + cos(qa) * 0.97, gy + sin(qa) * 0.97, cz + 0.45), 0.06, WHITE)
-		c.bulb_ring(gx, gy, 1.0, cz - 0.05, 10, 0.06, [BULB], M_LAMP)
-		var s := Vector2(-d.y, d.x) * 0.3
-		c.rider(gx + s.x, gy + s.y, a, cz - 0.55, j * 2 + 2, 0.65)
-		c.rider(gx - s.x, gy - s.y, a, cz - 0.55, j * 2 + 3, 0.65)
-	c.done()
-
 
 # ---------------------------------------------------------------------------------------------
 # 3. The kurant (the tiered octagonal bar)
 # ---------------------------------------------------------------------------------------------
 
-const KURANT_CREAM := Color("#e8d8c0")
-const KURANT_GREEN := Color("#3e8f65")
-const KURANT_GREEN_D := Color("#1c4f3a")
-const KURANT_CAP := Color("#d8c8b0")
 const KURANT_WARM := Color("#ffc98a")
 const KURANT_BULB := Color(1.0, 0.86, 0.6)
 
@@ -809,403 +525,24 @@ static func kurant(b, at: Vector2, yaw := 0.0, g := NAN, strings := true, fan :=
 	c.done()
 
 
-## The kurant's turning crown (F's photos): a six-sided box wider at the top (r 1.2 at 13.4 m to r 2.2
-## at 15.4 m), red faces with white edges and a lighter white snowflake on each. Turn it slowly
-## about `at` (the rides shader: about one revolution in 12-20 s, a new ride number).
-static func kurant_spin(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	var y0 := 13.4
-	var y1 := 15.4
-	var red := Color("#b8282a")
-	c.frustum(0, 0, 1.2, y0, 2.2, y1, 6, red.darkened(0.25), red.darkened(0.4), M_LAMP)  # lit red at night
-	var a := c.ring(0, 0, 1.2, 6, 0.0)
-	var t := c.ring(0, 0, 2.2, 6, 0.0)
-	c.noroof(true)
-	for k in 6:
-		var j := (k + 1) % 6
-		var pa := Vector3(a[k].x, c.g + y0, a[k].y)
-		var pb := Vector3(a[j].x, c.g + y0, a[j].y)
-		var pc := Vector3(t[j].x, c.g + y1, t[j].y)
-		var pd := Vector3(t[k].x, c.g + y1, t[k].y)
-		c.beam(pa, pd, 0.1, WHITE)
-		c.beam(pd, pc, 0.1, WHITE)
-		# A snowflake on the face, lying in its plane, lifted out a little.
-		var cen := (pa + pb + pc + pd) * 0.25
-		var tx := (pb - pa).normalized()
-		var sy := ((pd + pc) * 0.5 - (pa + pb) * 0.5).normalized()
-		var nn := tx.cross(sy)
-		if Vector2(nn.x, nn.z).dot(Vector2(cen.x - c.o.x, cen.z - c.o.y)) < 0.0:
-			nn = -nn
-		var pts: Array[Vector3] = []
-		for q in 12:
-			var ang := TAU * float(q) / 12.0
-			var rr := 0.7 if q % 2 == 0 else 0.28
-			pts.append(cen + nn * 0.03 + tx * cos(ang) * rr + sy * sin(ang) * rr)
-		for q in 12:
-			c.tri(cen + nn * 0.03, pts[q], pts[(q + 1) % 12], Color("#f4f0e8"), M_STONE, nn)
-	c.noroof(false)
-	c.done()
-
-
 # ---------------------------------------------------------------------------------------------
 # 4. The Venetian carousel (karuzela wenecka)
 # ---------------------------------------------------------------------------------------------
-
-const VEN_FLOOR := Color("#d8b58a")
-const VEN_DRUM := Color("#5f3825")
-const VEN_ORANGE := Color("#e08a3a")
-const VEN_PURPLE := Color("#6a2a6a")
-const VEN_BROWN := Color("#5a2a1e")
-const VEN_SHIELD := Color("#d0702a")
-const VEN_INSET := Color("#c03a2a")
-const VEN_MEDALS := [Color("#3aa0d8"), Color("#e8c030"), Color("#d6407a"), Color("#4cb050"), Color("#8a5ad0")]
-const VEN_Y_EAVE := 3.3
-const VEN_R := 4.25
-
-
-## The Venetian carousel's still parts: the tan floor disc (r 5) with a stair at local -v, the dark
-## wood drum (r 4.25) with a frieze of sixteen painted lit medallions, gold bands, multicolour
-## bulbs on its top edge, and the centre column.
-static func venetian_static(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.prism(0, 0, 5.0, 16, 0.0, 0.4, VEN_DRUM.lightened(0.1), VEN_FLOOR, M_STONE, M_STONE)
-	for s in 3:
-		c.box(-1.1, 1.1, -5.0 - 0.45 * (s + 1), -4.9, 0.0, 0.4 - 0.13 * (s + 1), VEN_FLOOR.darkened(0.1))
-	c.prism(0, 0, VEN_R, 16, 0.4, 1.9, VEN_DRUM, VEN_DRUM.lightened(0.1))
-	c.prism(0, 0, VEN_R + 0.05, 16, 0.4, 0.6, GOLD.darkened(0.2))
-	c.prism(0, 0, VEN_R + 0.05, 16, 1.75, 1.9, GOLD.darkened(0.2))
-	# The medallion frieze: a lit round plate on every other face of the 32-sided look (16 plates).
-	var ap := VEN_R * cos(PI / 16.0) + 0.04
-	for k in 16:
-		var out := TAU * (float(k) + 0.5) / 16.0
-		c.round_panel(cos(out) * ap, sin(out) * ap, out, 0.3, 1.18, 8, VEN_MEDALS[k % 5], M_LAMP)
-		c.round_panel(cos(out) * (ap + 0.01), sin(out) * (ap + 0.01), out, 0.4, 1.18, 8, GOLD.darkened(0.25), M_STONE)
-	c.noroof(true)
-	c.bulb_ring(0, 0, VEN_R + 0.15, 1.98, 32, 0.09, MULTI, M_LAMP)
-	c.bulb_ring(0, 0, VEN_R + 0.15, 0.45, 32, 0.07, MULTI, M_LAMP, 0.05)
-	c.noroof(false)
-	c.prism(0, 0, 0.9, 12, 0.4, VEN_Y_EAVE + 1.6, Color("#c99a48"), CLEAR, M_LAMP)
-	c.done()
-
-
-## The Venetian carousel's turning canopy (`part` -1): eight gold-and-dark posts, the striped cone
-## (orange, purple and brown in 24 sectors, eave r 4.4 at 3.3 m up to the apex at 6 m), sixteen
-## orange scalloped shields with red insets round the eave, two rings of multicolour bulbs (the
-## eave and 60 % up) and a spire finial. `part` 0..11: one horse on its pole (a rider on seven).
-static func venetian_spin(b, at: Vector2, part: int, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.noroof(true)
-	if part < 0:
-		for k in 8:
-			var a := TAU * float(k) / 8.0
-			c.lbeam(Vector3(cos(a) * 4.0, sin(a) * 4.0, 1.9), Vector3(cos(a) * 4.0, sin(a) * 4.0, VEN_Y_EAVE), 0.16, GOLD)
-		var apex := 6.0
-		var sectors := 24
-		var cols := [VEN_ORANGE, VEN_PURPLE, VEN_BROWN]
-		var eave := c.ring(0, 0, 4.45, sectors, 0.0)
-		var apex_p := c.p(0, 0, apex)
-		for k in sectors:
-			var j := (k + 1) % sectors
-			var pa := Vector3(eave[k].x, c.g + VEN_Y_EAVE, eave[k].y)
-			var pb := Vector3(eave[j].x, c.g + VEN_Y_EAVE, eave[j].y)
-			var nrm := (pb - pa).cross(apex_p - pa)
-			if Vector2(nrm.x, nrm.z).dot((eave[k] + eave[j]) * 0.5 - c.o) < 0.0:
-				nrm = -nrm
-			c.tri(pa, pb, apex_p, cols[k % 3], M_STONE, nrm)
-		# The underside, dark.
-		c.disc(0, 0, 4.45, sectors, VEN_Y_EAVE - 0.02, VEN_BROWN.darkened(0.5), M_STONE, false)
-		# A thin ring beam at the eave and the scalloped shields on it.
-		for k in 16:
-			var a := TAU * float(k) / 16.0
-			var d := TAU * float(k + 1) / 16.0
-			c.lbeam(Vector3(cos(a) * 4.45, sin(a) * 4.45, VEN_Y_EAVE), Vector3(cos(d) * 4.45, sin(d) * 4.45, VEN_Y_EAVE), 0.14, GOLD)
-		for k in 16:
-			var out := TAU * (float(k) + 0.5) / 16.0
-			var px := cos(out) * 4.42
-			var py := sin(out) * 4.42
-			var y0 := VEN_Y_EAVE + 0.05
-			var sh: Array = [Vector2(-0.42, y0), Vector2(0.42, y0), Vector2(0.45, y0 + 0.5), Vector2(0.22, y0 + 0.8),
-					Vector2(0.0, y0 + 0.88), Vector2(-0.22, y0 + 0.8), Vector2(-0.45, y0 + 0.5)]
-			c.panel(px, py, out, sh, VEN_SHIELD, M_STONE, true)
-			c.panel(px, py, out, [Vector2(-0.2, y0 + 0.18), Vector2(0.2, y0 + 0.18), Vector2(0.2, y0 + 0.55), Vector2(0.0, y0 + 0.68),
-					Vector2(-0.2, y0 + 0.55)], VEN_INSET, M_LAMP, false, 0.02)
-			c.panel(px, py, out, [Vector2(-0.2, y0 + 0.18), Vector2(0.2, y0 + 0.18), Vector2(0.2, y0 + 0.55), Vector2(0.0, y0 + 0.68),
-					Vector2(-0.2, y0 + 0.55)], VEN_INSET, M_LAMP, false, -0.02)
-		# Bulb rings: at the eave, and 60 % of the way up the slope.
-		c.bulb_ring(0, 0, 4.5, VEN_Y_EAVE - 0.05, 32, 0.1, MULTI, M_LAMP)
-		var rr := 4.45 * 0.4
-		c.bulb_ring(0, 0, rr + 0.2, VEN_Y_EAVE + (apex - VEN_Y_EAVE) * 0.6 + 0.12, 24, 0.1, MULTI, M_LAMP)
-		# Spire.
-		c.frustum(0, 0, 0.3, apex, 0.08, apex + 0.7, 8, GOLD, GOLD)
-		c.sphere(0, 0, apex + 0.85, 0.2, 8, 3, BULB, M_LAMP)
-		c.done()
-		return
-	var k := part
-	var t := TAU * float(k) / 12.0
-	var r := 3.3 if k % 2 == 0 else 2.3
-	var d := Vector2(-sin(t), cos(t))
-	var px := cos(t) * r
-	var py := sin(t) * r
-	var hy := 1.25 + 0.3 * float(k % 3)
-	var coat: Color = [WHITE, Color("#e8d9b8"), Color("#8a4a2a"), Color("#b8b8c0")][k % 4]
-	c.lbeam(Vector3(px, py, 0.4), Vector3(px, py, VEN_Y_EAVE - 0.1), 0.06, GOLD)
-	var ang := t + PI * 0.5
-	# Body, neck, head, four legs, a coloured blanket.
-	c.lbeam(Vector3(px - d.x * 0.55, py - d.y * 0.55, hy), Vector3(px + d.x * 0.5, py + d.y * 0.5, hy), 0.4, coat)
-	c.lbeam(Vector3(px + d.x * 0.5, py + d.y * 0.5, hy + 0.05), Vector3(px + d.x * 0.75, py + d.y * 0.75, hy + 0.6), 0.2, coat)
-	c.lbeam(Vector3(px + d.x * 0.72, py + d.y * 0.72, hy + 0.6), Vector3(px + d.x * 0.98, py + d.y * 0.98, hy + 0.45), 0.15, coat)
-	for lx: float in [-0.45, 0.4]:
-		for ly: float in [-0.12, 0.12]:
-			var f := Vector2(cos(t), sin(t))
-			var q := Vector2(px, py) + d * lx + f * ly
-			c.lbeam(Vector3(q.x, q.y, hy - 0.1), Vector3(q.x, q.y, hy - 0.7), 0.08, coat.darkened(0.15))
-	var blanket: Color = [RED, Color("#3a6fc0"), GOLD][k % 3]
-	c.pbox(px, py, ang, 0.28, 0.23, hy + 0.2, hy + 0.3, blanket, CLEAR, M_LAMP)
-	if k in [0, 1, 3, 4, 6, 8, 10]:
-		c.rider(px, py, ang, hy + 0.3, k)
-	c.done()
 
 
 # ---------------------------------------------------------------------------------------------
 # 5. The teacups (filizanki)
 # ---------------------------------------------------------------------------------------------
 
-const CUP_NAVY := Color("#1e2a5a")
-const CUP_BLUE := Color("#2e4fa0")
-const CUP_R := 4.5
-const CUP_N := 7
-
-
-## The teacups' still parts: a navy floor (r 4.5) with ~30 white star dots and a red trim band, a
-## white picket fence (56 pickets, two rails, a gap at local -v), the blue teapot (2.5 m: belly,
-## lid, spout, handle) in the middle, and a white ticket booth outside the fence.
-static func teacups_static(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.prism(0, 0, CUP_R, 24, 0.0, 0.35, RED, CUP_NAVY, M_STONE, M_STONE)
-	c.prism(0, 0, CUP_R + 0.03, 24, 0.2, 0.3, Color("#f4efe6"), CLEAR, M_LAMP)
-	# Star dots: a golden-angle spread over the floor, outside the cups' track and the pot.
-	c.noroof(true)
-	for k in 34:
-		var a := float(k) * 2.39996
-		var rr := 1.6 + 2.7 * sqrt((float(k) + 0.5) / 34.0)
-		c.bulb(c.p(cos(a) * rr, sin(a) * rr, 0.4), 0.09, Color(0.95, 0.96, 1.0))
-	# The picket fence.
-	for k in 56:
-		var a := TAU * float(k) / 56.0
-		if absf(wrapf(a - PI * 1.5, -PI, PI)) < 0.22:
-			continue
-		c.pbox(cos(a) * 4.7, sin(a) * 4.7, a + PI * 0.5, 0.06, 0.02, 0.35, 1.25, WHITE, WHITE, M_STONE)
-	for h: float in [0.6, 1.05]:
-		for k in 28:
-			var a := TAU * float(k) / 28.0
-			var d := TAU * float(k + 1) / 28.0
-			if absf(wrapf(a - PI * 1.5, -PI, PI)) < 0.2:
-				continue
-			c.lbeam(Vector3(cos(a) * 4.72, sin(a) * 4.72, h), Vector3(cos(d) * 4.72, sin(d) * 4.72, h), 0.06, WHITE)
-	c.noroof(false)
-	# The teapot, blue, with a lid, a spout and a handle, white dots on its belly.
-	c.frustum(0, 0, 0.9, 0.35, 1.15, 0.75, 14, CUP_BLUE)
-	c.sphere(0, 0, 1.45, 1.1, 14, 6, CUP_BLUE)
-	c.frustum(0, 0, 0.7, 2.4, 0.45, 2.7, 14, CUP_BLUE, CUP_BLUE.lightened(0.1))
-	c.sphere(0, 0, 2.85, 0.18, 8, 3, WHITE)
-	var pb := CUP_BLUE.lightened(0.12)
-	c.lbeam(Vector3(0.9, 0.0, 0.95), Vector3(1.7, 0.0, 1.7), 0.4, pb)
-	c.lbeam(Vector3(1.7, 0.0, 1.7), Vector3(2.35, 0.0, 2.55), 0.28, pb)
-	c.lbeam(Vector3(2.35, 0.0, 2.55), Vector3(2.55, 0.0, 2.75), 0.2, WHITE)
-	c.lbeam(Vector3(-1.0, 0.0, 2.1), Vector3(-1.85, 0.0, 2.1), 0.3, pb)
-	c.lbeam(Vector3(-1.85, 0.0, 2.1), Vector3(-1.85, 0.0, 1.2), 0.3, pb)
-	c.lbeam(Vector3(-1.85, 0.0, 1.2), Vector3(-1.0, 0.0, 0.95), 0.3, pb)
-	for k in 9:
-		var a := TAU * float(k) / 9.0 + 0.3
-		var q := Vector2(cos(a), sin(a))
-		c.round_panel(q.x * 1.06, q.y * 1.06, a, 0.09, 1.2 + 0.3 * float(k % 3), 5, Color("#f4efe6"), M_STONE)
-	# The ticket booth: a white cube, a dark window with a lit counter.
-	var bx := 4.0
-	var by := 4.1
-	c.pbox(bx, by, PI * 0.25, 0.75, 0.75, 0.0, 2.3, WHITE, Color("#c9c9c4"))
-	var bo := PI * 0.25 + PI * 0.5
-	var bf := c.dir(bo)
-	c.rect_panel(bx + bf.x * 0.76, by + bf.y * 0.76, bo, 0.9, 1.2, 1.9, Color("#ffc98a"), M_LAMP)
-	c.done()
-
-
-## The teacups' turning part: seven blue cups (white inside, white dots, a handle) on white
-## saucers going round the pot at r 2.9, two riders in each.
-static func teacups_spin(b, at: Vector2, yaw := 0.0, g := NAN, riders := true) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.noroof(true)
-	for k in CUP_N:
-		var t := TAU * float(k) / float(CUP_N)
-		var px := cos(t) * 2.95
-		var py := sin(t) * 2.95
-		c.prism(px, py, 0.9, 12, 0.35, 0.45, WHITE, Color("#dcdcd6"))
-		# The cup: blue outside, a blue rim, white only inside; white dots on the blue.
-		c.frustum(px, py, 0.6, 0.45, 0.82, 1.35, 12, CUP_BLUE, CUP_BLUE.lightened(0.05))
-		c.disc(px, py, 0.66, 12, 1.37, WHITE, M_STONE)
-		for q in 9:
-			var a := t + 0.35 + TAU * float(q) / 9.0
-			c.round_panel(px + cos(a) * 0.78, py + sin(a) * 0.78, a, 0.1, 0.75 + 0.3 * float(q % 2), 5, WHITE, M_STONE, 0.02)
-		var f := Vector2(cos(t + PI * 0.5), sin(t + PI * 0.5))
-		c.lbeam(Vector3(px + f.x * 0.78, py + f.y * 0.78, 1.2), Vector3(px + f.x * 1.15, py + f.y * 1.15, 1.0), 0.14, CUP_BLUE.lightened(0.1))
-		c.lbeam(Vector3(px + f.x * 1.15, py + f.y * 1.15, 1.0), Vector3(px + f.x * 0.8, py + f.y * 0.8, 0.6), 0.14, CUP_BLUE.lightened(0.1))
-		if riders:
-			var d := Vector2(cos(t + 0.7 * float(k)), sin(t + 0.7 * float(k)))
-			c.rider(px + d.x * 0.35, py + d.y * 0.35, t + 0.7 * float(k) + PI * 0.5, 0.7, k * 2)
-			c.rider(px - d.x * 0.35, py - d.y * 0.35, t + 0.7 * float(k) + PI * 0.5, 0.7, k * 2 + 1)
-	c.done()
-
 
 # ---------------------------------------------------------------------------------------------
 # 6. The castle stage (P1-K): a stone castle front with four crenellated towers
 # ---------------------------------------------------------------------------------------------
 
-const CASTLE_STONE := Color("#b8a891")  # the spec's #B5ADA0, warmed
-const CASTLE_MERLON := Color("#cfc8bc")  # stone, as the walls (F on site, 2026-11-22)
-const CASTLE_WARM := Color("#ff5a32")  # the windows glow red-orange behind candle chandeliers
-const CASTLE_BLUE := Color("#2a58b0")
-const CASTLE_FLAG := Color("#1f2b5c")  # navy swallowtail flags, plain
-
-
-## The castle stage (the official P1-K, a plain castle: no brand mark): 7.5 x 7 m, grey stone, four
-## towers 1.8 m square and 7 m tall with stone merlons, a 5 m wall between them, arched red-lit
-## windows, a blue shield with a plain gold diamond on the front wall, navy flags on the towers,
-## fir garlands, and in front (local -v) a wooden counter with blue panels under a lean-to orange
-## roof and a small fir at each corner.
-static func castle_stage(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	var tx := 2.85
-	var tz := 2.6
-	c.box(-3.75, 3.75, -3.5, 3.5, 0.0, 0.2, CASTLE_STONE.darkened(0.2))
-	# The walls between the towers (back, both sides, the front wall in the middle).
-	c.box(-3.75, 3.75, 2.2, 3.0, 0.2, 5.0, CASTLE_STONE)
-	c.box(-3.75, -3.0, -3.0, 2.2, 0.2, 5.0, CASTLE_STONE)
-	c.box(3.0, 3.75, -3.0, 2.2, 0.2, 5.0, CASTLE_STONE)
-	c.box(-2.0, 2.0, -3.3, -2.3, 0.2, 5.0, CASTLE_STONE.lightened(0.04))
-	c.box(-2.0, 2.0, -2.3, 2.2, 0.2, 2.6, CASTLE_STONE.darkened(0.15))
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			var cu := sx * tx
-			var cv := sz * tz
-			c.box(cu - 0.9, cu + 0.9, cv - 0.9, cv + 0.9, 0.2, 7.0, CASTLE_STONE.lightened(0.03), CASTLE_STONE.darkened(0.2))
-			# The tower's merlons: a ring of small boxes round its top.
-			for k in 12:
-				var a := TAU * float(k) / 12.0
-				var mu := cu + clampf(cos(a) * 1.4, -0.82, 0.82)
-				var mv := cv + clampf(sin(a) * 1.4, -0.82, 0.82)
-				c.pbox(mu, mv, 0.0, 0.2, 0.2, 7.0, 7.4, CASTLE_STONE, CASTLE_MERLON)
-			# A pole and a red pennant.
-			c.lbeam(Vector3(cu, cv, 7.0), Vector3(cu, cv, 9.0), 0.06, WIRE)
-			c.panel(cu, cv, 0.0, [Vector2(0, 8.9), Vector2(0, 8.3), Vector2(1.1, 8.6)], CASTLE_FLAG, M_STONE, true, 0.0)
-			c.panel(cu, cv, PI * 0.5, [Vector2(0, 8.9), Vector2(0, 8.3), Vector2(1.1, 8.6)], CASTLE_FLAG, M_STONE, true, 0.0)
-			# The tower's arched window, on the faces that look out.
-			c.arch_panel(cu, cv + sz * 0.93, sz * PI * 0.5, 0.75, 3.3, 5.3, CASTLE_WARM, M_LAMP)
-			c.arch_panel(cu, cv + sz * 0.93, sz * PI * 0.5, 0.45, 5.6, 6.6, CASTLE_WARM, M_LAMP)
-			c.arch_panel(cu + sx * 0.93, cv, 0.0 if sx > 0.0 else PI, 0.75, 3.3, 5.3, CASTLE_WARM, M_LAMP)
-	# Merlons along the walls.
-	for k in 12:
-		var mu := -2.3 + 0.42 * float(k)
-		c.pbox(mu, 2.6, 0.0, 0.17, 0.17, 5.0, 5.4, CASTLE_STONE, CASTLE_MERLON)
-	for k in 5:
-		var mu := -1.7 + 0.85 * float(k)
-		c.pbox(mu, -2.8, 0.0, 0.2, 0.2, 5.0, 5.4, CASTLE_STONE, CASTLE_MERLON)
-	for sx: float in [-3.4, 3.4]:
-		for k in 4:
-			c.pbox(sx, -1.6 + 1.1 * float(k), 0.0, 0.2, 0.2, 5.0, 5.4, CASTLE_STONE, CASTLE_MERLON)
-	# The front wall: two windows and the blue shield with a plain gold diamond.
-	c.arch_panel(-1.35, -3.33, -PI * 0.5, 0.6, 2.9, 4.2, CASTLE_WARM, M_LAMP)
-	c.arch_panel(1.35, -3.33, -PI * 0.5, 0.6, 2.9, 4.2, CASTLE_WARM, M_LAMP)
-	c.panel(0.0, -3.33, -PI * 0.5, [Vector2(-0.7, 3.1), Vector2(0.7, 3.1), Vector2(0.7, 4.2), Vector2(0.0, 4.9), Vector2(-0.7, 4.2)], CASTLE_BLUE, M_LAMP)
-	c.panel(0.0, -3.34, -PI * 0.5, [Vector2(0, 3.5), Vector2(0.3, 4.0), Vector2(0, 4.5), Vector2(-0.3, 4.0)], Color("#f2c230"), M_LAMP)
-	# Fir garlands along the wall tops (front, both sides, back) with bulbs and red bows.
-	c.noroof(true)
-	for gl in [[-2.0, -3.4, 2.0, -3.4], [-3.85, -3.0, -3.85, 2.2], [3.85, -3.0, 3.85, 2.2], [-3.75, 2.9, 3.75, 2.9]]:
-		c.lbeam(Vector3(gl[0], gl[1], 4.9), Vector3(gl[2], gl[3], 4.9), 0.28, FIR)
-		var steps := 10
-		for k in steps + 1:
-			var gp := Vector2(lerpf(gl[0], gl[2], float(k) / steps), lerpf(gl[1], gl[3], float(k) / steps))
-			c.lbulb(gp.x, gp.y, 4.82, 0.07, MULTI[k % 4])
-			if k % 3 == 0:
-				c.box(gp.x - 0.1, gp.x + 0.1, gp.y - 0.1, gp.y + 0.1, 4.7, 4.95, Color("#d0222c"))
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			c.lbeam(Vector3(sx * tx - 0.95, sz * tz - 0.95, 3.0), Vector3(sx * tx + 0.95, sz * tz - 0.95, 3.0), 0.2, FIR)
-	c.noroof(false)
-	# The counter and its big lean-to roof in front: the full width, sloping down to the front.
-	c.box(-3.5, 3.5, -5.0, -3.7, 0.0, 1.05, WOOD, Color("#d9b27a"))
-	for k in 5:
-		c.rect_panel(-2.8 + 1.4 * float(k), -5.01, -PI * 0.5, 1.1, 0.2, 0.9, CASTLE_BLUE, M_STONE)
-	for sx: float in [-3.6, 3.6]:
-		c.pbox(sx, -5.3, 0.0, 0.09, 0.09, 0.0, 2.2, WOOD.darkened(0.2))
-	var orange := Color("#d8741a")
-	c.surface(-3.9, 3.9, -5.7, -3.3, 8, 4, func(_u: float, v: float) -> float: return 3.1 + (v + 3.3) * 0.5, orange, orange.darkened(0.12))
-	c.box(-3.9, 3.9, -5.78, -5.66, 1.85, 2.2, orange.darkened(0.3))
-	c.noroof(true)
-	for k in 16:
-		c.lbulb(-3.75 + 0.5 * float(k), -5.8, 1.8, 0.07, MULTI[k % 4])
-	c.noroof(false)
-	# Small firs at the corners.
-	for sx: float in [-1.0, 1.0]:
-		c.fir(sx * 4.3, -4.9, 2.4)
-	c.done()
-
 
 # ---------------------------------------------------------------------------------------------
 # 7. The food zone (strefa gastronomiczna)
 # ---------------------------------------------------------------------------------------------
-
-const FOOD_RED := Color("#c1422c")
-
-
-## The food zone, 14 x 10 m: a red booth (6 x 2.5 x 3 m) along the back (local +v) whose front has three
-## lit square panels with a white tree outline each, five white square umbrellas (3 x 3 m, at 2.6 m)
-## over round tables, fourteen firs with red planter boxes round the edge, and poles at the corners
-## and middles with bulb strings between them.
-static func food_zone(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.box(-3.0, 3.0, 3.2, 5.0, 0.0, 3.0, FOOD_RED, FOOD_RED.darkened(0.25))
-	c.box(-3.2, 3.2, 2.9, 3.2, 0.0, 1.0, FOOD_RED.darkened(0.15), WHITE)
-	c.box(-3.2, 3.2, 2.9, 5.2, 3.0, 3.15, FOOD_RED.darkened(0.3))
-	for k in 3:
-		var cu := -2.0 + 2.0 * float(k)
-		c.rect_panel(cu, 3.18, -PI * 0.5, 1.5, 1.2, 2.7, FOOD_RED.lightened(0.15), M_LAMP)
-		# The tree icon: three nested white triangles (lit) and a trunk.
-		for t in 3:
-			var y0 := 1.45 + 0.35 * float(t)
-			var hw := 0.52 - 0.1 * float(t)
-			c.panel(cu, 3.17, -PI * 0.5, [Vector2(-hw, y0), Vector2(hw, y0), Vector2(0.0, y0 + 0.62)], WHITE, M_LAMP)
-		c.rect_panel(cu, 3.17, -PI * 0.5, 0.12, 1.3, 1.45, WHITE, M_LAMP)
-	# Umbrellas over tables.
-	var spots := [[-4.6, -1.0], [0.0, -1.6], [4.6, -1.0], [-2.3, -3.8], [2.3, -3.8]]
-	for sp in spots:
-		var x: float = sp[0]
-		var z: float = sp[1]
-		c.noroof(true)
-		c.lbeam(Vector3(x, z, 0.0), Vector3(x, z, 2.6), 0.06, WIRE)
-		c.noroof(false)
-		c.prism(x, z, 0.45, 8, 0.7, 0.75, WOOD, Color("#d9b27a"))
-		c.prism(x, z, 0.06, 4, 0.0, 0.7, WIRE)
-		c.frustum(x, z, 2.1, 2.5, 0.0, 2.95, 4, WHITE, CLEAR, M_STONE, -1.0, PI * 0.25)
-		for k in 4:
-			var a := PI * 0.25 + TAU * float(k) / 4.0
-			c.pbox(x + cos(a) * 0.95, z + sin(a) * 0.95, a, 0.2, 0.2, 0.0, 0.45, WIRE, WOOD)
-	# Firs in red planters round the edge.
-	var firs := [[-6.5, 4.5], [-6.5, 1.5], [-6.5, -1.5], [-6.5, -4.5], [-3.5, -4.9], [0.0, -4.9], [3.5, -4.9], [6.5, -4.5],
-			[6.5, -1.5], [6.5, 1.5], [6.5, 4.5], [-4.0, 4.9], [4.0, 4.9], [-3.4, 4.9]]
-	for f in firs:
-		c.box(f[0] - 0.4, f[0] + 0.4, f[1] - 0.4, f[1] + 0.4, 0.0, 0.5, FOOD_RED)
-		c.fir(f[0], f[1], 2.8, true, false)
-	# Poles with bulb strings round the perimeter.
-	var poles: Array[Vector2] = []
-	for pt in [[-7.0, -5.0], [0.0, -5.0], [7.0, -5.0], [7.0, 0.0], [7.0, 5.0], [0.0, 5.2], [-7.0, 5.0], [-7.0, 0.0]]:
-		poles.append(Vector2(pt[0], pt[1]))
-	c.noroof(true)
-	for i in poles.size():
-		var q := poles[i]
-		var q2 := poles[(i + 1) % poles.size()]
-		c.lbeam(Vector3(q.x, q.y, 0.0), Vector3(q.x, q.y, 3.6), 0.08, WIRE)
-		c.string(c.p(q.x, q.y, 3.6), c.p(q2.x, q2.y, 3.6), 0.35)
-	c.noroof(false)
-	c.done()
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1286,7 +623,6 @@ static func kiosk_k1(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
 
 const FUN_MAGENTA := Color("#ff1a8c")
 const FUN_CYAN := Color("#33d9ff")
-const FUN_SKY := Color("#7cc8f0")
 
 
 ## Santa's Workshop (the official map's plac zabaw; F's photos on site, 2026-11-22): a two-deck
@@ -1761,7 +1097,6 @@ static func entrance_board(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
 
 ## F's choice (2026-11-21): the real photos' dark roofs are the default; orange is the other option.
 const HUT_ROOF_DARK := Color("#323438")
-const HUT_ROOF_ORANGE := Color("#af5f05")
 const HUT_FLAP := Color("#d4d0ca")
 ## The real reels: the eave and rake bulbs are warm white (the official map's multicolour is illustration).
 const HUT_BULB_WARM := Color("#ffd9a0")
@@ -2055,77 +1390,6 @@ static func gift_box(b, at: Vector2, yaw := 0.0, g := NAN, size := 1.6, color :=
 	c.done()
 
 
-## A dome tent, 8 m across (r 4, 3.2 m high), blue-white lit (M_LAMP), eight white ribs
-## and a base ring. No yaw.
-static func blue_dome(b, at: Vector2, g := NAN) -> void:
-	var c := Ctx.new(b, at, 0.0, g)
-	var skin := Color("#3c5088")
-	var rings := 6
-	for i in rings:
-		var a0 := (PI * 0.5) * float(i) / float(rings)
-		var a1 := (PI * 0.5) * float(i + 1) / float(rings)
-		c.frustum(0, 0, 4.0 * cos(a0), 4.0 * sin(a0) * 0.8, maxf(4.0 * cos(a1), 0.0), 4.0 * sin(a1) * 0.8, 16, skin.darkened(0.15 * float(i) / float(rings)), CLEAR, M_LAMP)
-	c.noroof(true)
-	for k in 8:
-		var a := TAU * float(k) / 8.0
-		var prev := Vector3(cos(a) * 4.05, sin(a) * 4.05, 0.0)
-		for i in range(1, rings + 1):
-			var e := (PI * 0.5) * float(i) / float(rings)
-			var q := Vector3(cos(a) * 4.05 * cos(e), sin(a) * 4.05 * cos(e), 4.05 * sin(e) * 0.8)
-			c.lbeam(prev, q, 0.1, Color("#f2f6ff"), M_LAMP)
-			prev = q
-	c.prism(0, 0, 4.05, 16, 0.0, 0.2, Color("#d8e2f4"), CLEAR, M_LAMP)
-	c.noroof(false)
-	c.done()
-
-
-## The beer garden, 14 x 10 m: dark decking, a grey fence (posts every 1.5 m, two rails) with warm bulbs
-## on top and a gap at local -v, six wooden tables with two benches each, and a bare tree in the back
-## corner.
-static func beer_garden(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	var grey := Color("#7a7d82")
-	c.box(-7.0, 7.0, -5.0, 5.0, 0.0, 0.1, Color("#4a3a2c"))
-	c.noroof(true)
-	var corners: Array = [Vector2(-7, -5), Vector2(7, -5), Vector2(7, 5), Vector2(-7, 5)]
-	for i in 4:
-		var a: Vector2 = corners[i]
-		var d: Vector2 = corners[(i + 1) % 4]
-		var cnt := int(a.distance_to(d) / 1.5)
-		for k in cnt + 1:
-			var q := a.lerp(d, float(k) / float(cnt))
-			if i == 0 and absf(q.x) < 1.6:
-				continue
-			c.pbox(q.x, q.y, 0.0, 0.06, 0.06, 0.1, 1.3, grey)
-			c.lbulb(q.x, q.y, 1.38, 0.07, WARM)
-		for h: float in [0.55, 1.05]:
-			if i == 0:
-				c.lbeam(Vector3(-7, -5, h), Vector3(-1.6, -5, h), 0.05, grey, M_STONE)
-				c.lbeam(Vector3(1.6, -5, h), Vector3(7, -5, h), 0.05, grey, M_STONE)
-			else:
-				c.lbeam(Vector3(a.x, a.y, h), Vector3(d.x, d.y, h), 0.05, grey, M_STONE)
-	c.noroof(false)
-	for ix in 3:
-		for iz in 2:
-			var tx := -4.0 + 4.0 * float(ix)
-			var tz := -1.8 + 3.2 * float(iz)
-			c.box(tx - 1.0, tx + 1.0, tz - 0.4, tz + 0.4, 0.7, 0.78, WOOD.lightened(0.15))
-			for sx: float in [-0.8, 0.8]:
-				c.pbox(tx + sx, tz, 0.0, 0.05, 0.3, 0.1, 0.7, WOOD.darkened(0.2))
-			for sz: float in [-0.75, 0.75]:
-				c.box(tx - 1.0, tx + 1.0, tz + sz - 0.18, tz + sz + 0.18, 0.4, 0.46, WOOD)
-	# A bare tree: trunk and two levels of branches.
-	c.noroof(true)
-	c.lbeam(Vector3(5.5, 3.8, 0.1), Vector3(5.5, 3.8, 3.2), 0.28, Color("#4a3a2c"), M_STONE)
-	for k in 5:
-		var a := TAU * float(k) / 5.0
-		var tip := Vector3(5.5 + cos(a) * 1.4, 3.8 + sin(a) * 1.4, 4.6)
-		c.lbeam(Vector3(5.5, 3.8, 2.6), tip, 0.12, Color("#4a3a2c"), M_STONE)
-		c.lbeam(tip, Vector3(5.5 + cos(a) * 1.9, 3.8 + sin(a) * 1.9, 5.2), 0.07, Color("#4a3a2c"), M_STONE)
-	c.noroof(false)
-	c.done()
-
-
 ## The Santa sleigh scene, 8 x 6 m: a red base, a red sleigh (runners curling up at the front, a body
 ## with a curved back and a white seat, gold trim), two white lit trees and a lit snowman.
 static func sleigh_scene(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
@@ -2141,69 +1405,6 @@ static func sleigh_scene(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
 	c.fir(-3.0, 1.8, 4.6, true, true, SNOW)
 	c.fir(2.8, 2.2, 3.4, true, true, SNOW)
 	c.snowman_at(3.0, -1.8, 1.0)
-	c.done()
-
-
-## A white vaulted tent (the three white tents, the big hall 20 x 12 m): `length` along u, `width`
-## across (default 0.6 x length), vault height 0.4 x width up to 5 m. White glow inside (M_LAMP),
-## blue ribs every 2.5 m, the two ends closed with white arches.
-static func white_tent(b, at: Vector2, yaw := 0.0, g := NAN, length := 10.0, width := -1.0) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	var w := width if width > 0.0 else length * 0.6
-	var hw := w * 0.5
-	var h := minf(w * 0.4, 5.0)
-	var hl := length * 0.5
-	var segs := 14
-	var skin := Color("#566274")
-	var rib := Color("#2a3a7a")
-	var ribs := maxi(2, int(length / 2.5))
-	var arc := func(i: int) -> Vector2:
-		var a := PI * float(i) / float(segs)
-		return Vector2(-cos(a) * hw, 0.3 + sin(a) * h)
-	for i in segs:
-		var p0: Vector2 = arc.call(i)
-		var p1: Vector2 = arc.call(i + 1)
-		c.quad(c.p(-hl, p0.x, p0.y), c.p(hl, p0.x, p0.y), c.p(hl, p1.x, p1.y), c.p(-hl, p1.x, p1.y), skin, M_LAMP, Vector3.ZERO, true)
-		for sd: float in [-1.0, 1.0]:
-			c.tri(c.p(sd * hl, 0.0, 0.3), c.p(sd * hl, p0.x, p0.y), c.p(sd * hl, p1.x, p1.y), skin.lightened(0.08), M_LAMP, Vector3(c.u.x * sd, 0.0, c.u.y * sd))
-	c.noroof(true)
-	for k in ribs + 1:
-		var ru := -hl + length * float(k) / float(ribs)
-		var pts: Array = []
-		for i in segs + 1:
-			var q: Vector2 = arc.call(i)
-			pts.append(q)
-		for i in segs:
-			var q0: Vector2 = pts[i]
-			var q1: Vector2 = pts[i + 1]
-			c.lbeam(Vector3(ru, q0.x, q0.y + 0.03), Vector3(ru, q1.x, q1.y + 0.03), 0.14, rib, M_STONE)
-	c.lbeam(Vector3(-hl, -hw, 0.3), Vector3(hl, -hw, 0.3), 0.14, rib, M_STONE)
-	c.lbeam(Vector3(-hl, hw, 0.3), Vector3(hl, hw, 0.3), 0.14, rib, M_STONE)
-	c.noroof(false)
-	c.done()
-
-
-## A blue-roofed arcade pavilion, 16 x 6 m, front local -v: white square piers every 2 m with eight warm
-## arched openings and a bar counter, a pitched blue roof (eave 3.6 m, ridge 5.2 m) and a small white
-## tower at the +u end with a red pyramid cap (to 6.6 m).
-static func blue_pavilion(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.box(-8.0, 8.0, -3.0, 3.0, 0.0, 0.2, Color("#9a9a98"))
-	c.box(-8.0, 8.0, 2.6, 3.0, 0.2, 3.6, Color("#e8e8ec"))
-	for k in 9:
-		c.box(-8.0 + 2.0 * float(k) - 0.2, -8.0 + 2.0 * float(k) + 0.2, -3.0, -2.6, 0.2, 3.6, WHITE)
-	for k in 8:
-		var cu := -7.0 + 2.0 * float(k)
-		c.arch_panel(cu, 2.58, -PI * 0.5, 1.4, 0.3, 3.0, WARM, M_LAMP)
-	c.box(-7.5, 7.5, -2.0, -1.5, 0.2, 1.05, WOOD, Color("#d9b27a"))
-	c.gable(8.0, 3.0, 3.6, 1.6, WHITE, Color("#2a58b0"), Color("#1e4088"), 0.4, 0.6)
-	c.noroof(true)
-	for k in 17:
-		c.lbulb(-8.0 + 1.0 * float(k), -3.55, 3.5, 0.07, WARM)
-	c.noroof(false)
-	c.box(5.6, 7.4, -0.9, 0.9, 3.6, 5.6, WHITE)
-	c.frustum(6.5, 0.0, 1.45, 5.6, 0.0, 7.0, 4, Color("#c03030"), CLEAR, M_STONE, -1.0, PI * 0.25)
-	c.arch_panel(6.5, -0.92, -PI * 0.5, 0.6, 4.0, 5.2, WARM, M_LAMP)
 	c.done()
 
 
@@ -2285,23 +1486,4 @@ static func led_tree_arch(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
 	b._mode = M_LAMP
 	b._jm_star(c.p(0, 0, 6.5), 0.45, Vector3(c.u.x, 0.0, c.u.y), Color("#e8b030"))
 	c.noroof(false)
-	c.done()
-
-
-## A snowman (`size` m tall, default 2.5): three white lit balls, a black hat, an orange nose, a red
-## scarf and two stick arms. No front: it looks towards local -v.
-static func snowman(b, at: Vector2, yaw := 0.0, g := NAN, size := 2.5) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	c.snowman_at(0.0, 0.0, size / 2.5)
-	c.done()
-
-
-## A yellow bench (the yellow seats round the tree): 1.9 m long, seat facing local -v, backrest at +v.
-static func yellow_bench(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
-	var c := Ctx.new(b, at, yaw, g)
-	var y := Color("#e9b62c")
-	c.box(-0.95, 0.95, -0.25, 0.25, 0.4, 0.5, y, y.lightened(0.1))
-	c.box(-0.95, 0.95, 0.2, 0.27, 0.5, 0.95, y)
-	for sx: float in [-0.8, 0.8]:
-		c.box(sx - 0.06, sx + 0.06, -0.2, 0.2, 0.0, 0.4, Color("#9a7a2a"))
 	c.done()

@@ -542,11 +542,6 @@ func found_total() -> int:
 	return n
 
 
-## The day an egg was found (yyyymmdd), 1 if before MW-6, 0 if not found.
-func found_day(id: String) -> int:
-	return int(wallet.eggs.get(id, 0)) if wallet != null else 0
-
-
 static func today() -> int:
 	var d := Time.get_date_dict_from_system()
 	return int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])

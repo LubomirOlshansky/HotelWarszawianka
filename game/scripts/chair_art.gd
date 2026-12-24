@@ -100,7 +100,6 @@ const SKY_M := 7.5
 const SOUTH_M := 2.0
 ## The window wall's height (m of height) and the lift core's.
 const WALL_M := 6.0
-const CORE_M := 3.0
 ## A rider's cell and pivot (the wheel hub) and a coworker's (the waist), in sheet px.
 const RW := 56
 const RH := 68
