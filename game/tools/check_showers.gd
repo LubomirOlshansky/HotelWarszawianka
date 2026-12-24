@@ -489,7 +489,24 @@ func _season() -> void:
 		var code := FileAccess.get_file_as_string(shader_path)
 		if not code.contains("smoothstep(0.0, 0.3, snow_cover)"):
 			problems.append("%s lost the winter dulling of bare lawn / hedge / roof / poured shrub (thin snow would show summer colours)" % shader_path)
+	_city_tree_stays_green()
 	_every_surface_has_a_winter()
+
+
+## The big Christmas tree on Plac Zamkowy is built from one lamp tag, and the building shader knows the tree by
+## it: without the exception the hedge rule and the snow turned the whole tree grey (2026-12-24).
+func _city_tree_stays_green() -> void:
+	var tree := FileAccess.get_file_as_string("res://scripts/landmarks/old_town.gd")
+	var from := tree.find("func _zamkowy_choinka()")
+	var tag := RegEx.create_from_string("_mode = M_LAMP \\+ ([0-9.]+)").search(tree, maxi(from, 0))
+	var code := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	var rule := RegEx.create_from_string("float s_tree = .*mode == M_LAMP.*style_x\\) - ([0-9.]+)\\) <").search(code)
+	if from < 0 or tag == null or rule == null:
+		problems.append("the city tree's foliage tag (old_town.gd) or building.gdshader's s_tree was not found")
+	elif absf(tag.get_string(1).to_float() - rule.get_string(1).to_float()) > 0.001:
+		problems.append("building.gdshader keeps lamp tag %s green in the snow, the city tree wears %s" % [rule.get_string(1), tag.get_string(1)])
+	elif code.count("* s_tree") < 2:
+		problems.append("building.gdshader no longer spares the city tree from the hedge dulling and the snow")
 
 
 ## Every ground surface the map lays (map_builder.gd `L_*`) is named in the ground shader's winter block,
