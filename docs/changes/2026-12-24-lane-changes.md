@@ -7,6 +7,7 @@
 - fixed: the taper passes of 14 November widened asphalt and left the old kerb standing in it (about 640 stretches, 7.4 km); `tools/road_layers.py --check` now fails on a kerb off the edge of its road
 - fixed: `check_bike_riders` hung on random traffic (a queue on the street, a second bike close behind); it clears the street first
 - fixed: `check_race_planner` judged the first race in Low traffic by one draw of the town's cars (both maps go over the limit on some draws); it takes the middle of three
+- found: `check_walk` baseline recorded again, since the lanes are sampled up to 1.6 m aside: 2307 -> 2308 cells; the biggest change is a dip of 0.27 m that is now 0.50 m on Aleja Solidarności (-1000, -1380); four lanes on Nowy Zjazd and Błońska keep their old line, a drop of up to 1.2 m lies beside them (`LEDGES`)
 - found: 126 lane changes the pass leaves as they were (`python3 -I tools/lane_lines.py --list`): 52 where OSM's two directions lie on top of each other, 46 with no lane lines, 28 others
 
 ## Evidence

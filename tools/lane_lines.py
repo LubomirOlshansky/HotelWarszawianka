@@ -66,6 +66,11 @@ BRIDGE = 14.0       # m of missing paint by the node (road_layers' cut, the node
 BEND_MIN = 0.15     # m: a smaller sideways move of the cars' line is none
 BEND_MAX = 6.0      # m: a bigger one is no lane change
 BEND_STEP = 4.0     # m between the points of a moved lane-graph edge
+# Lane points where the ground falls away beside the old lane (check_walk.gd HOLE and SAG found them): an
+# edge that would bend to within LEDGE_R of one keeps its line, or the cars hover or dip there.
+LEDGES = ((-360.0, -1515.7), (-365.9, -1513.3),     # Nowy Zjazd's ramp above Wybrzeże Gdańskie, 1.2 m
+          (-2855.5, -2539.0))                       # Błońska, 0.3 m
+LEDGE_R = 3.5         # m
 HARD_GAP = 1.5      # m from a lane's middle to a railing or wall: half a bus and a little
 KINK = 15.0         # degrees at one point of a moved edge that is no smooth drift
 LINE_MIN = 4.0      # m: a shorter new line is not drawn
@@ -789,7 +794,7 @@ def bend(out, ch):
             continue        # the drift does not fit this edge's own bends
         if e.get("br") or into_hard(ch.hard, pts, new, g):
             continue        # a deck keeps its parapets where they were
-        if into_parked(ch.parked, e, pts, new):
+        if into_parked(ch.parked, e, pts, new) or any(math.dist(p, q) < LEDGE_R for p in dense(new) for q in LEDGES):
             continue
         old_cum, new_cum = rs.cumulative(pts), rs.cumulative(new)
 
