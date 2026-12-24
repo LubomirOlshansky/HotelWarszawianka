@@ -200,7 +200,6 @@ const MAX_COST := ChaseRoute.MAX_COST
 const THERE := 30.0
 const RUSH := 10.0
 const LOOK_COST := 500.0
-const REPLAN := ChaseRoute.REPLAN
 ## No patrol car appears within this of the player during the cooldown.
 const COOLDOWN_SPAWN := 200.0
 ## The pull-over: a line's time, the reply's auto-pick, the longest it may take.

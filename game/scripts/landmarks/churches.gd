@@ -7965,7 +7965,6 @@ const ANNA_MID := 12.75
 const ANNA_WALL := Color("#e9dfc6")
 const ANNA_TRIM := Color("#f4eedd")
 const ANNA_BASE := Color("#b9ae96")
-const ANNA_ROOF := Color("#6f5a4e")
 const ANNA_GOLD := Color("#c9a24a")
 const ANNA_DOOR := Color("#3a3d40")
 const ANNA_CAP := Color("#e3d09a")        # the Corinthian capitals (photo 1: gilded cream)
@@ -8349,7 +8348,6 @@ func _kbox_world(p: Vector2, r: float, y0: float, y1: float, col: Color) -> void
 ## line from its north end (by the church) to its south end, u south along it, +v out to the street.
 const NK_WALL := Color("#e8dcc0")
 const NK_TRIM := Color("#f2ead8")
-const NK_DARK := Color("#34393d")
 const NK_SHADE := Color("#b9ac92")  # the loggias' back walls in their own shade (Fable 2026-11-26)
 const NK_ROOF := Color("#7d7f80")
 const NK_N := Vector2(-680.2, -1328.7)
@@ -9289,16 +9287,6 @@ func _build_teresy(_site: Dictionary) -> void:
 	_collide(_rect(5.9, 3.25, 15.9, 11.05))
 	_collide(_rect(-3.25, 21.6, 7.55, 7.4))
 	_collide(chapel)
-
-
-## A ring pulled in towards its centre by `d` metres (a roof's inner ring).
-func _shrink_ring(ring: PackedVector2Array, d: float) -> PackedVector2Array:
-	var c := _centre(ring)
-	var out := PackedVector2Array()
-	for p in ring:
-		var dir := p - c
-		out.append(p - dir.normalized() * minf(d, dir.length() * 0.9))
-	return out
 
 
 # --- Stadion Leguminy (Legia's ground, Łazienkowska) -----------------------------------------

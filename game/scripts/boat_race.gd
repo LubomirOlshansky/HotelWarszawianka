@@ -127,7 +127,6 @@ const RIVALS := [
 const STUNT_TIME := 1.0   # was 1.8; the boats are 1.9x faster (2026-11-10), a long show-off runs him out of the course
 const STUNT_MAX := 3
 const PLAYER_PAINT := Color("#ff8a1a")
-const RUBBER := 0.08
 const RUBBER_GAP := 45.0
 ## F 2026-11-26 ("the other boat is far ahead"): the pack waits for a slow player. A rival ahead
 ## eases off by up to RUBBER_AHEAD (off screen) or RUBBER_AHEAD_SEEN (in view) from RUBBER_NEAR m

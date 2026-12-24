@@ -1,7 +1,8 @@
 extends SceneTree
 ## The wedding quest (wedding.gd; docs/design/wedding-quest.md) on the activity kit, the real director, the real
 ## wallet, the committed lane graph and the game's traffic; the convoy's drives are check_wedding.gd's.
-##  Q1 the words: every tag the script and data/wedding.json ask for, in both languages, short;
+##  Q1 the words: every tag the script and data/wedding.json ask for, in both languages, short; whoever speaks has a
+##     face, no line comes twice before the others of its tag, and a stop's sound is one sfx.gd has;
 ##  Q2 the places: every stop and every step of the Old Town's ways is clear of the map's houses, each way ends at
 ##     its stop and starts at the one before, and nobody in a picture stands in another;
 ##  Q3 a whole run: photo, lanes, photo, brama (by the horn and by the sweets), leg, photo, leg, photo, album; paid
@@ -11,7 +12,9 @@ extends SceneTree
 ##  Q5 the ✕ at every stage: nothing is left, nothing paid, the cars and the traffic given back, and it starts clean;
 ##  Q6 the picture: which second is which verdict, the shutter works only when it is up, three pictures a stop and
 ##     the best one kept, NEXT needs one, nobody has to tap, the HUD is away meanwhile and comes back; what the figures
-##     do in their round is smooth, clear of the couple at the moment, and ends where it began.
+##     do in their round is smooth, clear of the couple at the moment, and ends where it began;
+##  Q7 what is heard and said: the guests' shout, the cheer or the laugh with the print, the mishap's sound and Aunt
+##     Bożenka's word once a round (never over the first stop's lesson), and the couple's talk on every drive.
 ##   godot --headless --path game --script res://tools/check_wedding_quest.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
@@ -27,6 +30,9 @@ const Props := preload("res://scripts/scene_props.gd")
 const Cast := preload("res://scripts/scene_cast.gd")
 const Shot := preload("res://scripts/wedding_shoot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Portraits := preload("res://scripts/portraits.gd")
+const Dialogues := preload("res://scripts/dialogue.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 const DT := 1.0 / 30.0
 ## A photo stop is over by itself within this long (s).
@@ -70,6 +76,8 @@ var _world: Node3D
 var _hud: Fakes.Hud
 var _wallet: Wallet
 var _dialogue: Fakes.Dialogue
+var _sfx: Fakes.Sfx
+var _bubbles: Fakes.Bubbles
 var _car: Fakes.Car
 var _traffic: Traffic
 var _scenes: Scenes
@@ -101,10 +109,12 @@ func _run() -> void:
 	_forget_file()
 	_words()
 	_open("on")
+	_turns()
 	_places()
 	_rounds()
 	_whole_run()
 	_pictures()
+	_heard()
 	_resumes()
 	_given_up()
 	_in_the_air()
@@ -147,7 +157,8 @@ func _words() -> void:
 	tags_made[1].erase("said_outtake")
 	for t: String in tags_made[0] + tags_made[1] + tags_made[2] + ["close", "wait", "ahead", "amber", "wave", "gone_on", "there"]:
 		want[Wedding.WORDS + "/" + t] = true
-	want[Wedding.TALK + "/bump"] = true
+	for t: String in ["bump", "rain"]:
+		want[Wedding.TALK + "/" + t] = true
 	var first := true
 	for s: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(Wedding.DATA)) as Dictionary)["stops"]:
 		if not first:
@@ -155,11 +166,30 @@ func _words() -> void:
 		first = false
 		if s["end"] == "photo":
 			want[Wedding.TALK + "/photo_" + str(s["id"])] = true
+			want[Wedding.TALK + "/aunt_" + str(s["id"])] = true
+			if s.has("sound"):
+				_ok(Sfx.SHOTS.has(s["sound"][0]) and s["sound"][1] > Shot.MOMENT.x and s["sound"][1] < Shot.MISHAP.y, "Q1 the sound of %s: %s" % [s["id"], s["sound"]])
 			want[Wedding.WORDS + "/joke_" + str(s["id"])] = true
 		if not str(s["by"]).begins_with("convoy"):
 			want[Wedding.WORDS + "/hint_" + str(s["id"])] = true
 	for t: String in want:
 		_ok(tags.has(t), "Q1 dialogue.json has no line %s" % t)
+	for l: Array in d[Wedding.TALK]:
+		var who := str((l[2] as Dictionary).get("who", ""))
+		_ok(who != "" and Portraits.face(who) != null, "Q1 nobody's face for %s (%s)" % [l[0], who])
+	_ok(Portraits.face(Wedding.BEST_MAN) != null and QuestBook.icon("wedding") != null, "Q1 no face for the caller, or no icon")
+	for name: String in Dialogues.words(Wedding.WORDS, "neighbours"):
+		_ok(not Portraits.has_face(name), "Q1 a crowd with a face: %s" % name)
+
+
+## The lines of a tag come one after the other.
+func _turns() -> void:
+	for key: String in ["wait", "said_frame", "joke_karowa"]:
+		var all := Dialogues.all_words(Wedding.WORDS, key)
+		var heard := {}
+		for i in all.size():
+			heard[_q._pick(Wedding.WORDS, key)[0]] = true
+		_ok(all.size() > 1 and heard.size() == all.size(), "Q1 %d of the %d lines of %s in a row" % [heard.size(), all.size(), key])
 
 
 # --- a game ---------------------------------------------------------------------------------------
@@ -171,6 +201,8 @@ func _open(flag: String) -> void:
 	_wallet = Wallet.new()
 	_wallet.path = SCRATCH
 	_dialogue = Fakes.Dialogue.new()
+	_sfx = Fakes.Sfx.new()
+	_bubbles = Fakes.Bubbles.new()
 	_car = Fakes.Car.new()
 	_scenes = Scenes.new()
 	_scenes.add_to_group("place_scenes")
@@ -180,7 +212,7 @@ func _open(flag: String) -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 50.0
 	_traffic = Traffic.new()
-	for n: Node in [_hud, _wallet, _dialogue, _car, _scenes, _police, map, cam, _traffic]:
+	for n: Node in [_hud, _wallet, _dialogue, _sfx, _bubbles, _car, _scenes, _police, map, cam, _traffic]:
 		_world.add_child(n)
 	_traffic.setup(_bench.graph, _bench._map, cam, {})
 	_traffic.set_process(false)
@@ -198,6 +230,8 @@ func _open(flag: String) -> void:
 	ctx.hud = _hud
 	ctx.wallet = _wallet
 	ctx.dialogue = _dialogue
+	ctx.sfx = _sfx
+	ctx.bubbles = _bubbles
 	ctx.map = map
 	ctx.graph = _bench.graph
 	ctx.traffic = _traffic
@@ -563,6 +597,53 @@ static func _shown(keys: Array, t: float) -> bool:
 func _tap_at(u: float) -> void:
 	_ok(_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE and absf(fposmod(_q._cast.clock, Shot.ROUND) - u) < DT, 12.0), "Q6 the shutter is not up at %.1f s" % u)
 	_ok(_q.primary(), "Q6 the button does nothing at a picture")
+
+
+func _played(n: String) -> int:
+	return _sfx.played.filter(func(p: Array) -> bool: return p[0] == n).size()
+
+
+## Is what the viewfinder says one of the lines of `key`?
+func _finder_has(key: String) -> bool:
+	return Dialogues.all_words(Wedding.TALK, key).any(func(l: Array) -> bool: return _q.finder._line.text in [l[0], l[1]])
+
+
+func _heard() -> void:
+	_q.start()
+	_sfx.played.clear()
+	_arrive(1.0)
+	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 6.0)
+	_tick(Shot.MISHAP.x + 0.3)
+	_ok(_played("wedding_gorzko") == 1, "Q7 %d shouts in the first round" % _played("wedding_gorzko"))
+	_ok(not _finder_has("aunt_zamkowy") and _q.finder._line.text != "", "Q7 the aunt talks over the lesson")
+	_tap_at(3.0)
+	_ok(_played("wedding_cheer") == 1 and _played("wedding_laugh") == 0, "Q7 no cheer at a kiss")
+	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 6.0)
+	_ok(_until(func() -> bool: return _finder_has("aunt_zamkowy"), Shot.ROUND) and _q.finder._face.visible, "Q7 the aunt says nothing, or has no face")
+	_q.move_on()
+	_until(func() -> bool: return _q.stage == Wedding.Stage.DRIVE, 8.0)
+	_bubbles.said.clear()
+	_tick(Wedding.CHAT_IN + 1.0)
+	_ok(_bubbles.said == [Dialogues.all_words(Wedding.TALK, "to_rynek")[0][0]], "Q7 on the way to the Rynek they say %s" % [_bubbles.said])
+	_arrive(1.0)
+	_sfx.played.clear()
+	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 6.0)
+	_tick(Shot.ROUND)
+	_ok(_played("ice_skid") == 1 and _finder_has("aunt_rynek"), "Q7 the skater is heard %d times in a round" % _played("ice_skid"))
+	_tap_at(Shot.MISHAP.x + 0.5)
+	_ok(_played("wedding_laugh") == 1, "Q7 no laugh at an outtake")
+	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 6.0)
+	_q.move_on()
+	_until(func() -> bool: return _q.stage == Wedding.Stage.DRIVE, 8.0)
+	_arrive(1.0)
+	_ok(_played("wedding_accordion") == 1, "Q7 no accordion at the brama")
+	_step_on()
+	_ok(_q.stage == Wedding.Stage.CONVOY and _q._chats.size() == 1 + Dialogues.all_words(Wedding.TALK, "on_convoy1").size(), "Q7 the back seat has %s for the first leg" % [_q._chats])
+	_bubbles.said.clear()
+	for i in 6:
+		_q._chat(Wedding.CHAT_GAP)
+	_ok(_bubbles.said.size() == 5 and _q._chats.is_empty(), "Q7 on the first leg they say %s" % [_bubbles.said])
+	_q.drop(true)
 
 
 func _pictures() -> void:
