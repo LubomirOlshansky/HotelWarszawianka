@@ -5538,6 +5538,13 @@ the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`w
 the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
 behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
 
+**The boulevard by the Syrenka (2026-12-23)**. `tools/bulwar_syrenka_ground.py` (a stamped post-pass after
+quay_water) moves the river's edge south of the water station out to the green bank's foot (orthophoto), splits
+that `shore` run into a natural and a quay (`q`) run (356 -> 357), adds 32 `areas` (plaza bands, garden paving,
+lawns; 13833 -> 13865), hides the living street and four walks over the plaza (`hide`) and one `sand` strip of stones (366 -> 367). The counts in check_map_data.py are unchanged.
+The levels are map_builder.gd SUNKEN `bs_*` and `quay_water_bs_*`. Guards: `check_map_data` "syrenka boulevard",
+`check_post_passes`, `check_quay_walls.gd`.
+
 **Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
 (a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
 the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
@@ -5788,7 +5795,7 @@ collider holds them and the openings keep their width), and not on the stadium's
 gates) or a line drawn by a placed style. Classic ignores both keys: its per-sector hashes are main's.
 
 **Fence hazards trial (2026-12-20)**. Gate stamp v3 covers crossing ways as well as line
-eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m and 611
+eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m (2026-12-22, Karowa convent garden private: 853 lines, 371 gaps over 948.7 m) and 611
 decorated ends after a fresh replan. The terrain-backed `barrier_tiers` pass records trial answers
 under `fv2` (704 lines and 371 gaps with the tier rules; `barrier_tiers.py --check` prints today's counts).
 It also stores separate structural heights for the protective rails and parapets whose source
