@@ -1480,6 +1480,7 @@ tvp_powstancow
 tyszkiewicz_potocki
 ufficio_primo
 ujazdowski
+ujazdowski_lab
 ujazdowskie47
 umschlagplatz
 underpass
@@ -1595,3 +1596,6 @@ zyletkowiec
 karowa_yard
 legia_tennis
 uk_embassy
+klopotowskiego_2
+okrzei_1a
+karowa_corner_pavilions

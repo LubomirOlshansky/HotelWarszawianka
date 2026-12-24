@@ -635,17 +635,10 @@ func _pkin_square() -> void:
 ## it on Złota and Jana Pawła II, the Skylight tower on Emilii Plater with its lit glass crown,
 ## the round glass drum on the station side. Every part keeps its mapped outline and heights;
 ## what the part is decides its look (TARASY_*).
-const TARASY_SAND := Color("#cac3b7")      # the podium's light grey-beige stone (3D Tiles 2026-11-28)
-const TARASY_SHOP := Color("#c8b27e")      # the podium's golden shop glass (S_GRID)
 const TARASY_TERRACE := Color("#788f68")   # the planted terraces (mapped #6EBE9F)
 const TARASY_DECK := Color("#7d7f80")      # the podium's charcoal membrane roofs (sRGB tuned for linear shading)
 const TARASY_LUMEN := Color("#758d9d")     # Lumen's cool steel-slate glass between pale ribbons (3D Tiles 2026-11-28)
 const TARASY_LUMEN_ROOF := Color("#909599")
-const TARASY_SKY := Color("#a3afb4")       # Skylight's light silver-grey cladding (Mac photos), a dark-teal window dash per floor
-const TARASY_SKY_ROOF := Color("#a7b3b8")
-const TARASY_CROWN := Color("#b9d2dc")     # Skylight's glass crown, lit cool white at night
-const TARASY_DRUM := Color("#c9b98f")      # the drum: golden glass lit warm
-const TARASY_BLOCK := Color("#3b3e4b")     # the screen block over the entrance: dark graphite
 const TARASY_RED := Color("#a86357")       # the terracotta-brick entrance boxes on Jana Pawła II (mapped tomato)
 const TARASY_PINK_STONE := Color("#cc9a92") # the soft reddish-pink stone corner bands (Emilii Plater / station / NW, 3D Tiles 2026-11-28)
 const TARASY_HALL_WALL := Color("#c2bcb2") # the cinema hall's solid light grey-beige upper cladding (3D Tiles 2026-11-28)
@@ -653,9 +646,6 @@ const TARASY_RIM := Color("#7e96ac")       # the wave's glass walls: the terrace
 const TARASY_WAVE := Color("#54708f")      # medium steel-slate glass wave (calmed 2026-11-28 from 3D Tiles)
 const TARASY_DRUM_GLASS := Color("#526d82") # the drum's steel-blue glass behind crisp white rings (3D Tiles 2026-11-28)
 const TARASY_SOUTH_GLASS := Color("#7e9eb0") # the station-side curved glass band (3D Tiles 2026-11-28)
-## How far Skylight's crown leans in (fraction of the way to the centre) and how high it is.
-const TARASY_CROWN_IN := 0.18
-const TARASY_CROWN_H := 8.0
 
 
 func _tarasy_dome(b: Dictionary) -> bool:
@@ -4278,7 +4268,6 @@ const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the c
 const DTC_GLASS := Color("#a6bdb4")     # the curtain wall: frosted pale green-grey panels (F's photos 2026-11-15)
 const DTC_ALU := Color("#c9cdcf")       # fascia, cornice, soffit: light aluminium
 const DTC_SLAT := Color("#a47a4c")      # the top storey's timber slats (F's aerial 2026-12-01)
-const DTC_TOP_WALL := Color("#8a6d4a")  # the crown: vertical bronze louvres (F's photos 2026-11-15)
 const DTC_ROOF := Color("#4f5559")      # the main roof
 const DTC_TOP_ROOF := Color("#5d6468")  # the top storey's roof
 const DTC_SOFFIT := Color("#eceeea")    # the arcade's white slatted ceiling (F's photo of the pasaż)
@@ -4447,31 +4436,6 @@ func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Ar
 		var wide := (s1 - s0) * 0.9
 		var k := minf(wide / Neon.length_of(word), 1.1 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append([word, Vector3(at.x, g + h - 2.2, at.y), Vector3(-DTC_EAST.x, 0.0, -DTC_EAST.y), k, DTC_SIGN])
-
-
-## F 2026-12-01, the aerial of Domy Towarowe Centrum: one-storey-lower service boxes step along
-## every east side, broken into two unequal roof levels so the rear is not another full-height slab.
-func _dtc_service(outline: PackedVector2Array, g: float) -> void:
-	var lo := INF
-	var hi := -INF
-	var back := -INF
-	for q in outline:
-		lo = minf(lo, q.dot(DTC_SOUTH))
-		hi = maxf(hi, q.dot(DTC_SOUTH))
-		back = maxf(back, q.dot(DTC_EAST))
-	var length := hi - lo
-	var specs := [
-			[lo + length * 0.08, lo + length * 0.36, back - 0.7, back + 3.7, DTC_BODY - 3.8],
-			[lo + length * 0.70, lo + length * 0.92, back - 0.7, back + 5.0, DTC_BODY - 6.7]]
-	for spec: Array in specs:
-		var box := PackedVector2Array([
-				DTC_SOUTH * float(spec[0]) + DTC_EAST * float(spec[2]),
-				DTC_SOUTH * float(spec[1]) + DTC_EAST * float(spec[2]),
-				DTC_SOUTH * float(spec[1]) + DTC_EAST * float(spec[3]),
-				DTC_SOUTH * float(spec[0]) + DTC_EAST * float(spec[3])])
-		var y := g + float(spec[4])
-		_prism(box, g + 0.15, y - 0.45, DTC_ALU.darkened(0.13), Color(0, 0, 0, 0), M_STONE)
-		_prism(box, y - 0.45, y, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
 
 
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: the raised crown occurs only on Junior's
@@ -5011,7 +4975,6 @@ func _dtc_sign(outline: PackedVector2Array, word: String, y: float) -> void:
 ## flat roofs, and a big rooftop billboard on the slab behind Sawa. Both unnamed (no card).
 const TOWER75_AT := Vector2(-819.0, 254.0)
 const TOWER75_PODIUM := 7.0
-const TOWER75_CLAD := Color("#d9dcdc")
 const TOWER75_GLASS := Color("#3e4e5e")
 const TOWER75_STOREY := 2.95
 const TOWER75_RAIL := Color("#c9cdcf")
@@ -6098,8 +6061,6 @@ const CEP_BAND := 5.4          # the ribbed band's top (F's photo 2026-12-01: a 
 const CEP_GLASS_TOP := 7.75    # the upper storey's tall glass, up to a thin edge
 const CEP_TOP := 8.0           # the fascia's top (OSM h 8)
 const CEP_RECESS := 1.6        # the ground floor's set-back under the upper storey
-const CEP_CORE := 5.5          # the stair core's length at the south end
-const CEP_GLASS := Color("#3f5866")
 ## The upper storey's glass: the shop lit warm behind it (the bookshelves in F's photo).
 const CEP_GLASS_UP := Color("#5c6058")
 const CEP_DOWNLIGHT := Color("#ffd89a")
@@ -6108,8 +6069,6 @@ const CEP_SILVER := Color("#c3c7cb")
 const CEP_RIB := Color("#a9aeb3")
 const CEP_EDGE := Color("#e8e8e4")
 const CEP_ROOF := Color("#e4e1d8")   # white (the city's 2026 render)
-const CEP_CORE_WALL := Color("#e7e3da")
-const CEP_GRANITE := Color("#b9b6ae")
 const CEP_MOSAIC := Color("#2b7a86")
 const CEP_WORD := "EMPIRYK"
 const CEP_SIGN := Color(1.0, 0.9, 0.7)   # warm bulb letters (F's dusk photo, 2026-12-01)

@@ -28,7 +28,6 @@ const ATLAS_W := 512
 ## A mark keeps this far (m) from a line's corners and ends, and from a gap's edges.
 const MARGIN := 0.3
 ## A wall shorter than this (m) carries no mark; a slogan's segment needs the quad plus SLOGAN_ROOM.
-const MIN_RUN := 0.8
 const SLOGAN_ROOM := 0.8
 ## The metres a segment of a line shorter than a patch is no good for.
 const MIN_PATCH := 0.8

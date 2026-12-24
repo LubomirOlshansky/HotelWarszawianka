@@ -1504,11 +1504,6 @@ const MPW_KASA := Rect2(-2911.5, 139.5, 7.0, 11.5)
 const MPW_TOBRUK := Vector2(-2926.0, 117.0)
 
 
-func _mpw_a() -> Vector2:
-	var b := MPW_B.normalized()
-	return Vector2(b.y, -b.x)
-
-
 func _mpw_frame() -> void:
 	_o = MPW_O
 	_b = MPW_B.normalized()
@@ -10970,4 +10965,3 @@ func _the_form_roof(top_ring: PackedVector2Array, court: PackedVector2Array,
 			mid + dir * hl + inward * 0.55, mid - dir * hl + inward * 0.55,
 		])
 		_prism(kit_ccw(r), _g + 20.4, _g + 21.0, FORM_METAL, FORM_GREEN)
-

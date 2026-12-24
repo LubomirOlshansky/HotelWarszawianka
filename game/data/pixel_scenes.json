@@ -4,5 +4,13 @@
 	"cow_beach": {"hold": 1.0, "side": "left", "says": [[0.2, "mucka", "beach_off"], [3.0, "mucka", "beach_hey"]]},
 	"cow_clip": {"hold": 1.6, "says": [[0.1, "pyza", "clip_rap"], [2.0, "vika", "clip_move"], [4.6, "", ""]]},
 	"oskar_pickup": {"hold": 0.4, "says": []},
-	"oskar_goal": {"hold": 1.0, "says": []}
+	"oskar_goal": {"hold": 1.0, "says": []},
+	"smola_door": {"hold": 0.1, "says": [[0.3, "mati", "smola_queue"], [2.3, "", ""], [2.9, "tourist", "smola_table"], [4.4, "", ""], [4.7, "bouncer", "smola_no"], [5.9, "", ""]]},
+	"smola_wait": {"hold": 0.0, "says": []},
+	"smola_ask": {"hold": 0.0, "says": []},
+	"smola_good": {"hold": 0.0, "says": []},
+	"smola_bad": {"hold": 0.0, "says": []},
+	"smola_again": {"hold": 0.3, "says": [[3.2, "bouncer", "smola_first"], [4.2, "mati", "smola_first_yes"], [5.2, "", ""], [5.5, "bouncer", "smola_three"]]},
+	"smola_in": {"hold": 0.1, "says": [[0.2, "mati", "smola_photo"], [1.6, "", ""], [2.4, "bouncer", "smola_head"], [3.9, "", ""], [6.2, "kolek", "smola_coat"], [8.0, "", ""]]},
+	"smola_out": {"hold": 1.2, "says": [[0.2, "mati", "smola_together"], [1.6, "", ""], [6.6, "mati", "smola_where"], [8.0, "", ""], [8.3, "bouncer", "smola_never"]]}
 }

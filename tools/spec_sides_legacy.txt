@@ -255,7 +255,6 @@ m19.md
 m2.md
 m20.md
 m21.md
-m22.md
 m23.md
 m24.md
 m25.md
@@ -524,7 +523,6 @@ tvp_powstancow.md
 tyszkiewicz_potocki.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md

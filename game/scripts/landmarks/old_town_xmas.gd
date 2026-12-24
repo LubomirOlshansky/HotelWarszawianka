@@ -637,7 +637,6 @@ const XZ_FRAME := Vector2(-718.0, -1513.0)
 const XZ_BOOK := Vector2(-724.0, -1502.0)
 const XZ_SLEIGH := Vector2(-684.0, -1492.0)
 const XZ_TEAL := Color("#2fd6c8")
-const XZ_TEAL_DARK := Color("#127a86")
 const XZ_LETTER_COLS := [Color("#ff3b30"), Color("#2f7bff"), Color("#2fd05a"), Color("#ffcc22"), Color("#ff8a1f"),
 		Color("#c94dff"), Color("#ff3b8a"), Color("#30c6ff")]
 

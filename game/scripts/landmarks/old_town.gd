@@ -386,8 +386,6 @@ const ZAMKOWY_TREE_R := 4.9         # at the lowest skirt
 ## The foliage is a lamp in "points" mode: plain spruce green by day, dark green studded with small round bulbs at night.
 const ZAMKOWY_SPRUCE := Color(0.05, 0.16, 0.08)
 const ZAMKOWY_SPRUCE_LIGHT := Color(0.07, 0.21, 0.1)
-const ZAMKOWY_BLUE := Color(0.18, 0.45, 1.0)
-const ZAMKOWY_ICE := Color(0.55, 0.85, 1.0)
 const ZAMKOWY_DROP := Color(0.62, 0.66, 0.74)
 const ZAMKOWY_STAR := Color(1.0, 0.78, 0.25)
 
@@ -896,10 +894,8 @@ func _zamek_court_paving() -> void:
 ## mapped parts, world x and z).
 const ZAMEK_CREAM := Color("#e6dbc0")     # quoins, cornices, the gate's surround, the lantern
 
-const ZAMEK_RUSTIC := Color("#cbb6a6")    # its rusticated ground floor, pinkish grey
 const ZAMEK_COPPER := Color("#6f9e86")    # the helms and the dome, green copper
 const ZAMEK_GILT := Color("#d6b04c")
-const ZAMEK_DIAL := Color("#1f2a3a")      # the clock faces: dark blue, gilt numerals
 const ZAMEK_IRON := Color("#2b2a2a")
 const ZAMEK_GATE := Color("#2f2a26")
 
@@ -4070,13 +4066,9 @@ const BRISTOL_BELV_TOP := 33.55
 const PRUS := Vector2(-519.7, -860.3)
 const WYSZYNSKI := Vector2(-503.0, -792.6)
 const STREET_AXIS := Vector2(0.37, 0.93)  # along Krakowskie Przedmieście here (south); +v is west
-const KP_STONE := Color("#e2d8c0")
-const KP_TRIM := Color("#f1eadb")
-const KP_BASE := Color("#b3a994")
 
 const KP_BRONZE := Color("#5e5c4c")
 const KP_GRANITE := Color("#8d8a86")
-const KP_COPPER := Color("#6f9382")
 const KP_IRON := Color("#25282a")
 
 # The photos' colours (report sections 1-6).
@@ -4266,7 +4258,6 @@ const UW_CREAM := Color("#ebdcb6")      ## Pałac Uruskich's warm cream plaster 
 const UW_CREAM_LIT := Color("#f2e7cb")  ## its pilasters, cornice and window surrounds
 const UW_LIB := Color("#ede4c9")        ## the Old Library's pale stone (8056)
 const UW_LIB_TRIM := Color("#f5efdc")   ## its columns, balustrades and cornice
-const UW_COPPER := Color("#7aa08e")     ## the Old Library's green copper roof (8070)
 const UW_YELLOW := Color("#e6cd7e")     ## Kazimierzowski's garden front (8065, 8066)
 const UW_BRICK := Color("#9a4a36")      ## the escarpment wall's brick (8066-8068)
 const UW_BRICK_DARK := Color("#7d3a2b")
