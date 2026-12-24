@@ -95,8 +95,7 @@ const TIME_PICKS := [[4, "Świt", "Dawn"], [0, "Dzień", "Day"], [1, "Zmierzch",
 ## Type sizes in points (hud.gd's).
 const T_TITLE := 17.0
 const T_SUB := 13.0
-## MOJE AUTO's width (points) and the NEXT line's height and widest.
-const QUESTS_W := 150.0
+## The NEXT line's height and widest (points).
 const NEXT_H := 44.0
 const NEXT_W := 330.0
 ## A questline's dot and name while something runs (quest focus): drawn this small and this faint.
@@ -112,14 +111,9 @@ const PIN_R := 17.0
 const MAIN_PIN_K := 2.4
 const STORY_PIN_K := 0.82
 const STORY_PIN_SMALL := 0.55
-## Room on ZADANIA's right for its NEW badge (pt), inline after the word.
-const BADGE_ROOM := 24.0
 ## The sheet's top block: the coloured disc (pt) left of its kicker and title.
 const SHEET_DISC := 44.0
-## The clock pill's left room for its sun / moon (the icon is 22 pt from 8 pt in).
-const CLOCK_ICON_ROOM := 34.0
 const CHIP_H := 44.0
-const NEW_RED := UiKit.ALERT
 
 ## Set by hud.gd before the first open.
 var hud: CanvasLayer
@@ -147,6 +141,8 @@ var car := Vector2.ZERO
 var car_yaw := 0.0
 ## A crash scene (hud.set_scene_mark), Vector2.INF for none.
 var scene_mark := Vector2.INF
+## Where the police look for the car (hud.set_search_area), Vector3.INF for no search.
+var search_area := Vector3.INF
 var found := PackedVector2Array()
 ## The map marker registry (map_markers.gd, TD-13; hud.gd hands its own over on open): the street
 ## jobs' places (JOB), the garage (SERVICE), the questlines' starts (STORY: each with its name in
@@ -411,8 +407,7 @@ func _build() -> void:
 	_quests_btn = _hub_button(Lang.pick(str(qw[0]), str(qw[1])), 1)
 	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void:
-		# Never back on KOLEKCJA (that tab has its own button; review 13).
-		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
+		open_screen())
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
 	_coll_btn = _hub_button(Lang.pick(str(cw[0]), str(cw[1])), 2)
@@ -1507,6 +1502,8 @@ func _rebuild() -> void:
 		_style_next(Access.tint(next_info["colour"]), bool(next_info.get("tracked", false)))
 	_screen.quit_what = quit_what
 	_screen.now_entry = book.get("now", {})
+	_screen.next_step = next_step
+	_screen.car = book.get("car", Vector2.INF)
 	if _screen.visible:
 		_screen.show_book(tabs)
 	_fit()
@@ -1683,14 +1680,20 @@ func _pin(e: Dictionary) -> void:
 
 ## The QUESTS screen looked at a NEW item: no longer new here (main.gd forgets it in the save).
 func _on_seen(id: String) -> void:
+	var marked := false  # an invite's mark (counted), not only the story's next chapter
 	for s: Dictionary in book.get("stories", []):
-		if "story_" + str(s["id"]) == id:
+		if str(s["id"]) == QuestBook.line_id(id) and bool(s.get("new", false)):
 			s["new"] = false
+			marked = true
+	var chairs: Dictionary = book.get("chairs", {})
+	if id == "job_chairs" and bool(chairs.get("new", false)):
+		chairs["new"] = false
+		marked = true
 	for t: Dictionary in tabs:  # in place: the screen's order and pick stay
 		for it: Dictionary in t["items"]:
 			if str(it["id"]) == id and bool(it["new"]):
 				it["new"] = false
-				t["new"] = maxi(0, int(t["new"]) - 1)
+				t["new"] = maxi(0, int(t["new"]) - (1 if marked else 0))
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):
@@ -1930,6 +1933,8 @@ func _paint() -> void:
 	for tris in _fog_soft:
 		for i in range(0, tris.size() - 2, 3):
 			hud._tri(to_screen(tris[i]), to_screen(tris[i + 1]), to_screen(tris[i + 2]), fog_step, fog_step, fog_step)
+	if search_area != Vector3.INF:
+		hud.search_mark(to_screen(Vector2(search_area.x, search_area.y)), search_area.z * ppm)
 	# The landmarks, printed small on the map (no pins since 2026-11-07): the most important first;
 	# one that would touch one already drawn is left out (they come back as it zooms in).
 	var r := ICON_R * pt
@@ -1994,7 +1999,10 @@ func _paint() -> void:
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
 			var sc := Color(Access.tint((stories["colour"] as PackedColorArray)[i]), story_k)
-			_pin_disc(at, PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt, sc, Color(Color.WHITE, story_k), "!")
+			var pin_r := PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt
+			_pin_disc(at, pin_r, sc, Color(Color.WHITE, story_k), "!")
+			var id := str((stories["extra"][i] as Dictionary).get("id", ""))
+			MapIcons.paint_mode(hud, QuestBook.mode(id), at + Vector2.ONE * pin_r * 0.78, pin_r * 0.62, story_k)
 			if _story_sel != "" and str((stories["extra"][i] as Dictionary).get("id", "")) == _story_sel:
 				hud._tri_ring(at, (PIN_R + 3.0) * pt, (PIN_R + 7.0) * pt, 0.0, TAU, GOLD)  # the chosen one
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)

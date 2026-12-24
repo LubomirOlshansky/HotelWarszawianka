@@ -7,6 +7,8 @@ extends SceneTree
 ##   W2 the traffic's roads (the lane graph) too: every edge that ends at the outline with no way on
 ##      but back is shut (`e_shut`) SHUT_PAD short of a closure's barrier line, and every edge that
 ##      starts there opens (`e_open`) past one; no traffic spawn slot lies on a closed stretch.
+##      A street inside the map with no way on and no barriers (`e_stub`) stays out of the town's
+##      traffic: a car that turned in was wiped away in full view (F 2026-12-23, Ossolińskich).
 ##   W3 the barriers are solid: rays at bumper height along each closure (every metre across its
 ##      span) and along every shut lane hit the closures' collider before the edge wall.
 ##   W4 the budget: one surface per mesh, at most MAX_PIECE_TRIS triangles in a CHUNK square and
@@ -19,11 +21,14 @@ extends SceneTree
 
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 const MAX_PIECE_TRIS := 60000
 const MAX_TRIS := 600000
 ## Road ends near the outline allowed to lead to no closure (a stub inside the edge band), at most.
 const MAX_LOST := 10
+## Streets inside the map that a town car could only vanish from, at most.
+const MAX_STUBS := 60
 
 
 ## The map's shape without a city (as check_edge.gd): the outline, a flat world.
@@ -206,7 +211,36 @@ func _graph(map, g, list: Array) -> String:
 			if not _closed_by(list, p, p - g.direction(e, g.e_open[e]) * 30.0):
 				bad += 1
 				problems.append("W2 edge %d (%s) opens at %s, where no closure stands" % [e, g.e_name[e], p.round()])
-	return "%d traffic edges at the edge: %d shut and %d opened at a barrier line, %d wholly behind one, %d wrong" % [dead, shut, opened, whole, bad]
+	return "%d traffic edges at the edge: %d shut and %d opened at a barrier line, %d wholly behind one, %d wrong, %s" % [dead, shut, opened, whole, bad, _stubs(g)]
+
+
+## Every street a car can turn into leads on or ends at barriers; asks the traffic's own choice.
+func _stubs(g) -> String:
+	var t := Traffic.new()
+	t.graph = g
+	var d := Traffic.Driver.new()
+	var stubs := 0
+	var asked := 0
+	for e in g.e_a.size():
+		if g.e_stub[e] == 1:
+			stubs += 1
+			continue
+		if g.e_shut[e] < INF:
+			continue
+		var by_stub := false
+		for f in g.node_out[g.e_b[e]]:
+			by_stub = by_stub or g.e_stub[f] == 1
+		for k in (30 if by_stub else 1):
+			d.edge = e
+			t._choose_way(d)
+			asked += 1
+			if d.next_edge < 0 or g.e_stub[d.next_edge] == 1:
+				problems.append("W2 a town car on edge %d (%s) goes on into %s and vanishes there" % [e, g.e_name[e], "nothing" if d.next_edge < 0 else g.e_name[d.next_edge]])
+				break
+	t.free()
+	if stubs > MAX_STUBS:
+		problems.append("W2 %d streets inside the map lead nowhere (at most %d): the roads' data changed?" % [stubs, MAX_STUBS])
+	return "%d streets that lead nowhere kept empty (%d choices asked)" % [stubs, asked]
 
 
 # --- W3 solid ------------------------------------------------------------------------------------

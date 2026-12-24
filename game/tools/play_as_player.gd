@@ -19,6 +19,7 @@ extends SceneTree
 ##   wait     s                let s seconds pass; ends early on a new card (until: "text": on that text)
 ##   tap      what | x, y      a tap on the button with that text or name, or on a point
 ##   hold     what[], s        thumbs held on named controls: gas, brake, left, right, climb, sink
+##            x, y, s          or one finger held on a point (pouring the sauce)
 ##   drive    s [x, z] [kmh]   drive by road to the arrow's goal (or x, z) the way a player follows the line
 ##   fly      s [x, z]         fly to the arrow's goal (or x, z), above the roofs, and stop over it
 ##   quit
@@ -30,10 +31,11 @@ extends SceneTree
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
 const Messages := preload("res://scripts/messages.gd")
 
-## Fingers: the left thumb steers, the right thumb is on the pedals, a tap uses a third.
+## Fingers: the left thumb steers, the right thumb is on the pedals. A tap has the first finger too:
+## nothing is held between moves, and the full-screen scenes (the counter, the tasting) hear only that one.
 const STEER_FINGER := 0
 const PEDAL_FINGER := 1
-const TAP_FINGER := 2
+const TAP_FINGER := 0
 ## A tap's length in frames (the HUD takes up to 350 ms as a tap).
 const TAP_FRAMES := 5
 ## How far (pt) the steering thumb goes for full lock, and the bearing (degrees) that asks for it.
@@ -47,6 +49,8 @@ const ARRIVE_KMH := 4.0
 const STUCK_S := 3.0
 const STUCK_MOVED_M := 1.5
 const BACK_S := 1.6
+## A drive ends when the pedals have been gone this long (s): a full-screen scene or a police talk is up.
+const NO_PEDALS_S := 1.0
 ## The answer lists what came and went on the screen, looked at this often (s).
 const WATCH_S := 0.2
 ## With no move for this long (s of real time) the agent is gone: quit.
@@ -73,6 +77,7 @@ var _tap_at := Vector2.INF
 var _moved_at := Vector2.INF
 var _still := 0.0
 var _backing := 0.0
+var _no_pedals := 0.0
 var _back_side := 1.0
 var _loading := true
 
@@ -136,6 +141,7 @@ func _next() -> bool:
 	_still = 0.0
 	_moved_at = Vector2.INF
 	_backing = 0.0
+	_no_pedals = 0.0
 	match str(_cmd.get("do", "")):
 		"look":
 			_end("looked")
@@ -153,6 +159,9 @@ func _next() -> bool:
 				_tap_left = TAP_FRAMES
 				_left = maxf(_left, 0.6)
 		"hold":
+			if _cmd.has("x") and _cmd.has("y"):
+				_held["steer"] = Vector2(float(_cmd["x"]), float(_cmd["y"]))
+				_touch(STEER_FINGER, _held["steer"], true)
 			for w: String in _cmd.get("what", []):
 				if not _press_control(w.to_lower(), true):
 					_lift_all()
@@ -213,6 +222,10 @@ func _end(why: String) -> void:
 func _drive(m: Node, dt: float) -> bool:
 	if m.get("flying") == true:
 		_end("in the helicopter: use fly")
+		return true
+	_no_pedals = 0.0 if _named("gas").has_area() else _no_pedals + dt
+	if _no_pedals > NO_PEDALS_S:
+		_end("the pedals are gone: a scene or a talk is up, take a shot and tap it")
 		return true
 	var st := _route_state()
 	if st.has("error"):

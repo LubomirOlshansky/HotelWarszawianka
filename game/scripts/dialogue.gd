@@ -57,7 +57,8 @@ const CITY_GAP := Vector2(240.0, 300.0)
 ## new title's caption (it holds 4.5 s) he does.
 const HOST_BETWEEN := 0.5
 const HOST_AFTER_TITLE := 5.0
-const DRIVERS := ["Kierowca", "Taksówkarz", "Dostawca", "Kierowca autobusu"]
+## By traffic.gd Kind (CAR, TAXI, VAN, BUS, POLICE, BIKE).
+const DRIVERS := ["Kierowca", "Taksówkarz", "Dostawca", "Kierowca autobusu", "Policjant", "Motocyklista"]
 
 var lines := {}
 var bubbles: Control
@@ -110,6 +111,20 @@ static func words(group: String, key: String) -> Array:
 				g[str(l[2]["only"])] = [str(l[0]), str(l[1])]
 		_fixed[group] = g
 	return (_fixed[group] as Dictionary).get(key, [key, key])
+
+
+## Every line of `group` whose {"only": key} note is `key`, whole ([Polish, English, notes]), for a script that keeps
+## its own turn of them; [[key, key, {}]] if there is none.
+static var _sets := {}
+static func all_words(group: String, key: String) -> Array:
+	if not _sets.has(group):
+		var g := {}
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		for l: Variant in (d.get(group, []) if d is Dictionary else []):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and (l[2] as Dictionary).has("only"):
+				(g.get_or_add(str(l[2]["only"]), []) as Array).append(l)
+		_sets[group] = g
+	return (_sets[group] as Dictionary).get(key, [[key, key, {}]])
 
 
 ## A line of `group` as [Polish, English] (plus its notes, if any), or [] if the

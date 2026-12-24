@@ -233,35 +233,42 @@ static func material() -> StandardMaterial3D:
 ## "signals" with four meshes, "brake", "left", "right" and "flash", all hidden. Bigger than a real
 ## car's lamps (LAMP_SCALE), and each with its glow on the road (`_pool`): they are read from the
 ## game's height, on a phone.
-static func build(size: Vector3) -> Node3D:
+static func build(size: Vector3, anchors: Dictionary = {}) -> Node3D:
 	var out := Node3D.new()
 	out.name = "signals"
 	var hw := size.x * 0.5
 	var hl := size.z * 0.5
 	var y := minf(size.y * 0.42, 0.8)
+	var mirror := Vector3(-1, 1, 1)
+	var tail: Vector3 = anchors.get("tail", Vector3(hw - 0.3, y, hl + 0.03))
+	var high: Vector3 = anchors.get("high", Vector3(0.0, minf(size.y * 0.78, y + 0.55), hl - 0.12))
 	# Brake: a lamp at each rear corner and the high strip between them.
 	var brake := [
-		[Vector3(-hw + 0.3, y, hl + 0.03), Vector3(0.56, 0.26, 0.1)],
-		[Vector3(hw - 0.3, y, hl + 0.03), Vector3(0.56, 0.26, 0.1)],
-		[Vector3(0.0, minf(size.y * 0.78, y + 0.55), hl - 0.12), Vector3(0.7, 0.1, 0.1)],
+		[tail * mirror, Vector3(0.56, 0.26, 0.1)],
+		[tail, Vector3(0.56, 0.26, 0.1)],
+		[high, Vector3(0.7, 0.1, 0.1)],
 	]
 	out.add_child(_lamp("brake", brake, RED, [[Vector3(0.0, POOL_Y, hl + BRAKE_POOL * 0.55), BRAKE_POOL]]))
+	var front_turn: Vector3 = anchors.get("front_turn", Vector3(hw - 0.12, y + 0.02, -hl - 0.02))
+	var rear_turn: Vector3 = anchors.get("rear_turn", Vector3(hw - 0.12, y + 0.3, hl + 0.02))
+	var side_turn: Vector3 = anchors.get("side_turn", Vector3(hw + 0.02, y + 0.12, -hl * 0.35))
 	for sgn: float in [-1.0, 1.0]:
 		# An indicator: the front and the rear corner, wrapped round it, and one on the wing.
-		var x := sgn * (hw + 0.02)
+		var side := Vector3(sgn, 1, 1)
 		var boxes := [
-			[Vector3(x - sgn * 0.14, y + 0.02, -hl - 0.02), Vector3(0.36, 0.26, 0.3)],
-			[Vector3(x - sgn * 0.14, y + 0.3, hl + 0.02), Vector3(0.36, 0.24, 0.3)],
-			[Vector3(x, y + 0.12, -hl * 0.35), Vector3(0.1, 0.16, 0.34)],
+			[front_turn * side, Vector3(0.36, 0.26, 0.3)],
+			[rear_turn * side, Vector3(0.36, 0.24, 0.3)],
+			[side_turn * side, Vector3(0.1, 0.16, 0.34)],
 		]
 		var pools := [
 			[Vector3(sgn * (hw + INDICATOR_POOL * 0.4), POOL_Y, -hl - INDICATOR_POOL * 0.25), INDICATOR_POOL],
 			[Vector3(sgn * (hw + INDICATOR_POOL * 0.4), POOL_Y, hl + INDICATOR_POOL * 0.25), INDICATOR_POOL],
 		]
 		out.add_child(_lamp("left" if sgn < 0.0 else "right", boxes, AMBER, pools))
+	var head: Vector3 = anchors.get("head", Vector3(hw - 0.36, y, -hl - 0.04))
 	var flash := [
-		[Vector3(-hw + 0.36, y, -hl - 0.04), Vector3(0.6, 0.28, 0.1)],
-		[Vector3(hw - 0.36, y, -hl - 0.04), Vector3(0.6, 0.28, 0.1)],
+		[head * mirror, Vector3(0.6, 0.28, 0.1)],
+		[head, Vector3(0.6, 0.28, 0.1)],
 	]
 	out.add_child(_lamp("flash", flash, WHITE, [[Vector3(0.0, POOL_Y, -hl - FLASH_POOL * 0.6), FLASH_POOL]]))
 	return out

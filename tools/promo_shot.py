@@ -151,7 +151,8 @@ def render_size(ratio):
 
 def flags(s):
     out = ["--cam=%.2f,%.2f,%.2f" % (s["x"], s["y"], s["z"]), "--yaw=%.2f" % s["yaw"],
-           "--pitch=%.2f" % -s["tilt"], "--size=%.2f" % s["frame_m"]]
+           "--pitch=%.2f" % -s["tilt"], "--size=%.2f" % s["frame_m"],
+           "--camview=0"]    # another saved driving view would override the pitch (2026-12-23, Dworzec Wilenski)
     if s["hour"] is not None:
         # A fixed look (--time=night) has an hour too; the game clock set to it lights the same
         # (time_of_day.gd set_mode), so the render must not fall back to Day (2026-12-12).

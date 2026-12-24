@@ -1,2 +1,0 @@
-part: 5
-| 22zztrees1 | Drive through Park Rydza-Śmigłego (Powiśle) and a tree-lined street such as Ujazdowskie on the A56 and the iPhone 11, under and behind big crowns; compare the frame with the same drive on build 21 | the crown in front of the car turns to a fine dither round it and the car stays in sight; the roofs round it stay whole; no flicker as the car passes trunk to trunk; the frame holds | this PR |

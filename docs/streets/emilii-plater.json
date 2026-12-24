@@ -1,13 +1,12 @@
 {
  "slug": "emilii-plater",
  "title": "Emilii Plater: Świętokrzyska to Aleje Jerozolimskie",
- "updated": "2026-11-06",
+ "updated": "2026-12-23",
  "stage": "baseline",
  "score": 93,
  "counts": {
   "L1": 5,
-  "L2": 10,
-  "L3": 1,
+  "L2": 12,
   "P1": 2
  },
  "blocks": [
@@ -33,10 +32,10 @@
    "title": "Złota to Aleje Jerozolimskie",
    "counts": {
     "L1": 1,
-    "L2": 5,
+    "L2": 7,
     "P1": 2
    },
-   "score": 88
+   "score": 86
   }
  ],
  "history": [
@@ -83,6 +82,20 @@
     "A": 96,
     "B": 96,
     "C": 88
+   }
+  },
+  {
+   "date": "2026-12-23",
+   "score": 93,
+   "counts": {
+    "L1": 5,
+    "L2": 12,
+    "P1": 2
+   },
+   "blocks": {
+    "A": 96,
+    "B": 96,
+    "C": 86
    }
   }
  ],
@@ -135,16 +148,6 @@
    "s": 623.8,
    "t": -19.6,
    "note": "1 -> 2 lanes, 6.5 -> 6.0 m wide where two ways meet",
-   "block": "-",
-   "status": "open"
-  },
-  {
-   "check": "L3",
-   "x": -1502.5,
-   "z": 13.7,
-   "s": -4.9,
-   "t": 19.7,
-   "note": "edge line crosses a kerb",
    "block": "-",
    "status": "open"
   },
@@ -260,6 +263,26 @@
   },
   {
    "check": "L2",
+   "x": -1325.6,
+   "z": 447.7,
+   "s": 463.2,
+   "t": -2.8,
+   "note": "lane line ends mid-block",
+   "block": "C",
+   "status": "open"
+  },
+  {
+   "check": "L2",
+   "x": -1328.4,
+   "z": 448.7,
+   "s": 463.2,
+   "t": 0.2,
+   "note": "lane line ends mid-block",
+   "block": "C",
+   "status": "open"
+  },
+  {
+   "check": "L2",
    "x": -1264.8,
    "z": 571.6,
    "s": 600.3,
@@ -334,13 +357,13 @@
    "id": "shelter:shelter:-1426:100",
    "cls": "shelter",
    "kind": "shelter",
-   "gap": 1.2,
+   "gap": 1.21,
    "len": 10.0,
    "angle": 90,
-   "s": 104,
+   "s": 100,
    "t": -24,
-   "x": -1424.9,
-   "z": 101.9,
+   "x": -1426.2,
+   "z": 98.1,
    "street": "Emilii Plater",
    "jn": 0,
    "rule": "B13",

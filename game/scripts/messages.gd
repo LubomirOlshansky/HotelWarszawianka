@@ -36,6 +36,12 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## OFFER_SPACING s after the last card of any kind closed (`spaced`). `offer_ok` is the gate for an
 ## offer (free roam, settled, spaced, past the quiet time), `call_ok` adds the call gap to it.
 ##
+## One message line (F 2026-12-22: "messages appear at random, wherever there is room"): the radio, a
+## find, a landmark, the job's feedback and a person's words share ONE place behind the car (hud.gd
+## `line_slot`), so the channels in LINE never show together, standing or moving. While the player
+## moves (or flies: a helicopter hanging still over a rescue is not parked) a street bubble counts as a
+## voice too. A finished job instruction that must stay up steps aside for a line and comes back after it.
+##
 ## Requests reserve room but spend words only when the renderer confirms a visible frame.
 ## Renderers keep their geometry and visible time. The director owns every pending line.
 
@@ -62,7 +68,9 @@ enum CallOrigin { AUTO, RETRY, PLAYER, LINE }
 
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
-const CHANNELS := ["ticker", "toast", "note", "find", "bubble", "panel", "coach", "call"]
+const CHANNELS := ["ticker", "toast", "note", "find", "info", "bubble", "panel", "coach", "call"]
+## The channels that share the message line behind the car.
+const LINE := ["ticker", "toast", "note", "find", "info", "panel"]
 
 ## The lowest priority each channel shows at once in each context; below it a line is deferred
 ## (`note`) or dropped (`ticker`, `toast`: a radio line or a flavour toast is stale a minute later).
@@ -107,7 +115,7 @@ const SPEECH := ["panel", "bubble"]
 static var TTL: float = Pacer.num("expiry", "note")
 static var TOAST_TTL: float = Pacer.num("expiry", "toast")
 static var EXPIRY := {"note": TTL, "find": TTL, "toast": TOAST_TTL,
-		"ticker": Pacer.num("expiry", "ticker"), "panel": Pacer.num("expiry", "panel"),
+		"info": TOAST_TTL, "ticker": Pacer.num("expiry", "ticker"), "panel": Pacer.num("expiry", "panel"),
 		"bubble": Pacer.num("expiry", "bubble"), "coach": Pacer.num("expiry", "coach"),
 		"call": Pacer.num("expiry", "call")}
 static var BUDGET := [Pacer.num("reading", "stopped"), Pacer.num("reading", "free"),
@@ -160,6 +168,8 @@ var attention := FREE_DRIVE
 var _slow_since := 0.0
 var _attention_due := STOP_TIME
 var _kmh := 0.0
+## In the helicopter: never "stopped", even at 0 km/h (hud.gd set_flying).
+var airborne := false
 var _queue: Array[Dictionary] = []
 var _active: Array[Dictionary] = []
 var _expires_at := INF
@@ -375,8 +385,9 @@ func _clear_opening_reading() -> void:
 			_enqueue(live)
 
 
+## A tapped landmark ranks as the player's own action, not as a warning.
 static func _safety(q: Dictionary) -> bool:
-	return q.priority == ALERT and q.channel != "ticker"
+	return q.priority == ALERT and q.channel not in ["ticker", "info"]
 
 
 func _opening_priority(q: Dictionary) -> int:
@@ -384,7 +395,7 @@ func _opening_priority(q: Dictionary) -> int:
 		return ALERT + 2
 	if q.channel == "coach":
 		return ALERT + 1 if guided else INFO
-	if q.channel == "ticker" and q.priority == ALERT:
+	if q.channel in ["ticker", "info"] and q.priority == ALERT:
 		return RADIO
 	return int(q.priority)
 
@@ -442,6 +453,16 @@ func tick(dt: float, now_context: int, speed_kmh := 0.0) -> void:
 	_update_attention()
 
 
+## Taking off ends a stop at once; landing starts counting one.
+func set_airborne(on: bool) -> void:
+	if on == airborne:
+		return
+	airborne = on
+	if not on and _kmh < STOP_KMH:
+		_slow_since = clock
+	_update_attention()
+
+
 ## A long stop inside a junction never overrides its live navigation hold.
 func _update_attention() -> void:
 	var state := QUEST_DRIVE if context == QUEST else FREE_DRIVE
@@ -453,12 +474,15 @@ func _update_attention() -> void:
 		_attention_due = _nav_turn_at + NAV_TURN_MAX
 	elif _kmh > Chatter.MUTE_KMH:
 		state = FAST
+	elif airborne:
+		pass
 	elif clock >= _slow_since + STOP_TIME:
 		state = STOPPED
 	else:
 		_attention_due = _slow_since + STOP_TIME
 	if state == attention:
 		return
+	var parked := attention == STOPPED
 	attention = state
 	attention_changed.emit()
 	_retry_at = -INF
@@ -481,6 +505,47 @@ func _update_attention() -> void:
 				_enqueue(q)
 			else:
 				_missed(q)
+	if parked:
+		_one_voice()
+
+
+## True when `a` and `b` can't be on screen together: they share the message line, or the player moves
+## and must hear one voice.
+func contends(a: Dictionary, b: Dictionary) -> bool:
+	if a.channel in LINE and b.channel in LINE:
+		return true
+	return attention != STOPPED and (a.channel in LINE or a.channel == "bubble") and (b.channel in LINE or b.channel == "bubble") \
+			and not (a.channel == "bubble" and b.channel == "bubble" and context == CHASE)
+
+
+## Pulling away from a stop: a bubble and a line that stood together become one voice, the more
+## important one (the newer of two equals).
+func _one_voice() -> void:
+	var best := NOTHING_READY
+	for q in _active:
+		if (q.channel in LINE or q.channel == "bubble") and (best.is_empty() or q.priority >= best.priority):
+			best = q
+	if best.is_empty():
+		return
+	for i in range(_active.size() - 1, -1, -1):
+		var q := _active[i]
+		if not is_same(q, best) and contends(q, best):
+			_step_aside(q, best)
+
+
+## `live` gives its place to `q`: an instruction that still holds, a person's words cut by a warning, and
+## a find nobody had time to read wait for their turn again; anything else is over.
+func _step_aside(live: Dictionary, q: Dictionary) -> void:
+	_retire(live, false)
+	var unread: bool = live.channel in DEFERS and clock < live.until and (not live.seen or clock < live.visible_at + TOAST_GLANCE)
+	if live.persistent or unread or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
+		if unread and live.seen:
+			live.credit = live.words
+		live.erase("moving")
+		live.seen = false
+		_enqueue(live)
+	else:
+		_missed(live)
 
 
 ## Reading admission combines the opening's single slot with the current caption budget.
@@ -778,6 +843,15 @@ func _rule(q: Dictionary) -> int:
 		if live.report and q.channel == "ticker" and q.coalesce_key == "track":
 			return DROP
 		if q.priority == ALERT:
+			# A warning goes first. Two of them on the one line: the first is seen before the next takes it,
+			# and the player's own radio or landmark tap never cuts one.
+			if live.priority == ALERT and live.slot != q.slot and contends(q, live) and not _safety(q) and _safety(live):
+				return DEFER
+			if live.priority == ALERT and live.slot != q.slot and contends(q, live) and _safety(live):
+				var glance: float = (live.visible_at if live.seen else live.at) + TOAST_GLANCE
+				if clock < glance:
+					_retry_at = minf(_retry_at, glance)
+					return DEFER
 			continue
 		if q.channel == "coach" or live.channel == "coach":
 			return DEFER
@@ -796,12 +870,14 @@ func _rule(q: Dictionary) -> int:
 				if clock >= live.visible_at + TOAST_GLANCE:
 					continue
 				_retry_at = minf(_retry_at, live.visible_at + TOAST_GLANCE)
-			if live.persistent and q.priority == QUEST_LINE and not q.persistent:
+			if live.persistent and not q.persistent and (q.priority == QUEST_LINE or _read(live)):
 				continue
 			if q.priority <= live.priority or live.priority == ALERT:
 				return DEFER
-		elif attention != STOPPED and not live.persistent and not q.persistent and q.channel != "coach":
-			if q.priority < QUEST_LINE or (live.priority >= QUEST_LINE and not q.report):
+		elif contends(q, live):
+			if live.persistent and not q.persistent and (q.priority == QUEST_LINE or _read(live)):
+				continue  # a line speaks over a standing instruction, which comes back after it
+			if q.priority < QUEST_LINE or live.priority >= QUEST_LINE:
 				return DEFER
 	if attention != STOPPED and clock < _gap_until and q.priority != ALERT and not q.report and not _related(q, _previous):
 		_retry_at = minf(_retry_at, _gap_until)
@@ -822,6 +898,14 @@ static func _erase_same(list: Array, q: Dictionary) -> void:
 	var i := _index_same(list, q)
 	if i >= 0:
 		list.remove_at(i)
+
+
+## A standing instruction the player has had time to read: any line that may show now can borrow its place.
+func _read(q: Dictionary) -> bool:
+	var due: float = q.visible_at + moving_time(q.words) if q.seen else INF
+	if clock < due:
+		_retry_at = minf(_retry_at, due)
+	return clock >= due
 
 
 static func _related(a: Dictionary, b: Dictionary) -> bool:
@@ -927,15 +1011,9 @@ func _start(q: Dictionary) -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var live := _active[i]
 		if _exclusive_opening() or (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
-				or (live.channel == "coach" and q.priority == ALERT) \
+				or (live.channel == "coach" and q.priority == ALERT) or contends(q, live) \
 				or (attention != STOPPED and live.optional and not q.optional):
-			_retire(live, false)
-			if live.persistent or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
-				live.erase("moving")
-				live.seen = false
-				_enqueue(live)
-			else:
-				_missed(live)
+			_step_aside(live, q)
 	q.moving = attention != STOPPED
 	if q.get("flavour", false):
 		_ambient_toast_at = clock

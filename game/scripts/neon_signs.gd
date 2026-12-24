@@ -29,6 +29,8 @@ const MDM_SHOPS := {
 const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
 		# BGK's roof (F, 2026-11-20): the energy group as the parody PEGE, its name in two words.
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
+		# Elektrownia's two kiosks (works.gd), 2026-12-23.
+		"PALCE LIZAĆ", "ZUPA MOC",
 		"METROPOLKA", "MAJAMI", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
 		# First scene item 3: the Eastern Wall's stores (parodies of their roof names).
 		"JUNIOREK", "SAWKA", "WARSIK", "WARSIK SAWKA", "ATOMIK 24H",
@@ -143,9 +145,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Phase C (2026-11-19): the kiosk row before Pawilon Tańca, Palomka (a parody of Paloma)
 		# and the bar barges' parody names (the pavilion's TANIEC and Zachodni Brzeżek's letters are geometry).
 		"GOFRY", "KAWA", "PALOMKA", "NOWA FALKA", "ZANURZENIE", "WIREK", "KALMAR", "BARKAS", "POMOST 411", "FALKA", "WODNIK",
-		# Towarowa 22 built as finished (2026-11-03): the drone port, the superblock's name and the
-		# gilded last crane's plaque (the "Warsaw of the future" jokes).
-		"WARSZAWA 2050", "DRONOPORT", "TOWAROWA 22", "OSTATNI ŻURAW WOLI",
+		# Towarowa 22 built as finished (2026-11-03): the address and the gilded last crane's plaque.
+		"TOWAROWA 22", "OSTATNI ŻURAW WOLI",
 		# Wola's 19. Dzielnica (F's photos, 2026-11-07): parodies of the building site's name on its
 		# hoarding, the contractor's on its cabins and the developer's on the towers' crown.
 		"OHO ONE", "ATLAS WIATR", "ASBUDKA",
@@ -204,8 +205,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Czech pub, Scena Relax's café and pizzeria, the café on Zgoda.
 		"STRYCH", "WEGE FUD", "AUREOLA TEA", "BLISKI ZACHÓD", "SŁOICZEK", "PIEROŻKARNIA", "KISIEL SUSHI",
 		"PO CZESKU", "KAWIARNIA RELAKS", "WŁOSKI ZASTÓJ", "KOSMOSIK",
-		# Warsztat u Mirka on Grzybowska (F, 2026-11-24): the fascia, the west wall, the roof's meme.
-		"WARSZTAT U MIRKA", "WARSZTAT", "U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!",
+		# Warsztat u Mirka on Emilii Plater (F, 2026-12-22): the portal, the tower, the hall, the lot.
+		"WARSZTAT U MIRKA", "WARSZTAT", "U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!", "KOMIS",
 		# Polskie Radio on Myśliwiecka: plain RADIO sign over the main entrance (no brand logo).
 		"RADIO",
 		# Wiejska 12A: one glass panel for each letter of the publisher parody.
@@ -215,7 +216,9 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Bielańska 1 modernist bar pavilion: parody sign on its corner roof pylon.
 		"RESORTO",
 		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
-		"PALETY", "PADEL", "KORTY DO PADLA"]
+		"PALETY", "PADEL", "KORTY DO PADLA",
+		# The game's own radio station on the roof beside Hotel Warszawa (powstancow.gd).
+		"KEBAB FM 87,3"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.
@@ -282,14 +285,15 @@ static func atlas() -> ImageTexture:
 	var h := ROW_H * all.size()
 	var img := Image.create_empty(ATLAS_W, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 1))
+	var px := img.get_data()
 	for r in all.size():
 		var word: String = all[r]
 		var x := PAD
-		var tube := {}
+		var tube: Array[Vector2i] = []
 		if not own_font(word):
-			PixelFont.each_pixel(word, PAD, func(px: int, row: int) -> void:
-				if px < ATLAS_W:
-					tube[Vector2i(px, r * ROW_H + row)] = true)
+			PixelFont.each_pixel(word, PAD, func(at: int, row: int) -> void:
+				if at < ATLAS_W:
+					tube.append(Vector2i(at, r * ROW_H + row)))
 			word = ""
 		for i in word.length():
 			if i > 0:
@@ -303,20 +307,32 @@ static func atlas() -> ImageTexture:
 				var line: String = rows[gy]
 				for gx in 5:
 					if line[gx] == "#":
-						tube[Vector2i(x + gx, r * ROW_H + PAD + gy)] = true
+						tube.append(Vector2i(x + gx, r * ROW_H + PAD + gy))
 			x += 5
-		for p in tube:
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					var q := Vector2i(p.x + dx, p.y + dy)
-					if q.x < 0 or q.y < r * ROW_H or q.x >= ATLAS_W or q.y >= (r + 1) * ROW_H:
-						continue
-					var g := 1.0 - (absi(dx) + absi(dy)) / 4.0
-					var c := img.get_pixelv(q)
-					img.set_pixelv(q, Color(c.r, maxf(c.g, g), 0, 1))
-		for p in tube:
-			img.set_pixelv(p, Color(1, 1, 0, 1))
+		light(px, tube, r * ROW_H, true)
+	img.set_data(ATLAS_W, h, false, Image.FORMAT_RGBA8, px)
 	return ImageTexture.create_from_image(img)
+
+
+## The glow's green, 0 to 4 pixels from a tube (steps across plus steps down).
+const GLOW: Array[int] = [255, 191, 127, 63, 0]
+
+
+## Lights the tubes `tube` (red and green full) in an atlas's bytes `px`, in the row starting at pixel
+## row `top`; with `glow`, light falls off around them in the green, two pixels far, inside the row.
+## Bytes, not Image calls: a colour read and written per pixel was 0.6 s of the launch (2026-12-22).
+static func light(px: PackedByteArray, tube: Array[Vector2i], top: int, glow: bool) -> void:
+	if glow:
+		for p in tube:
+			for y in range(maxi(p.y - 2, top), mini(p.y + 3, top + ROW_H)):
+				var dy := absi(y - p.y)
+				for x in range(maxi(p.x - 2, 0), mini(p.x + 3, ATLAS_W)):
+					var at := (y * ATLAS_W + x) * 4 + 1
+					px[at] = maxi(px[at], GLOW[absi(x - p.x) + dy])
+	for p in tube:
+		var at := (p.y * ATLAS_W + p.x) * 4
+		px[at] = 255
+		px[at + 1] = 255
 
 
 ## Whether every letter of `word` is in this file's FONT (else pixel_font.gd draws it).

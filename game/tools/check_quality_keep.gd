@@ -24,6 +24,12 @@ extends SceneTree
 ## - a manual level and a held governor never step;
 ## - the session verdict remembers a live drop to Low and uses only cool city frames;
 ## - switching between Auto and manual starts fresh, and New Game preserves Experimental.
+## Graphics settings review (2026-12-24):
+## - Medium at 34-50 fps is kept (Low caps at 30) but earns no calm session; under 33 it still drops;
+## - steps down measured on another level of the phone's are forgotten, a new build needs one calm session;
+## - three smooth sessions rise one level at the next launch, never past Ultra; too slow there, driving or in
+##   the air, steps back live and stays back; so does a session that died, however late; no Ultra under 5 GiB; a heavy flight or a
+##   slow session starts the count again.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
 const QualityKeep := preload("res://scripts/quality_keep.gd")
@@ -32,6 +38,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 const PATH := "user://check_quality_keep.cfg"
 
@@ -46,7 +53,7 @@ class FakeMain:
 	var quality := Tiers.MEDIUM
 	var quality_choice := Tiers.AUTO
 	var auto_quality := Tiers.MEDIUM
-	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2}
+	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2, "interval_ms": 1000.0 / 60.0}
 	var _wide := false
 	var flying := false
 	var title: Object = null
@@ -224,7 +231,7 @@ func _city_sampling() -> void:
 	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
 			"a short stale sample across a long tick gap earns no verdict time")
 	_blocking_load(main)
-	_population_drop(main)
+	await _population_drop(main)
 	main.free()
 
 
@@ -302,8 +309,154 @@ func _population_drop(main: TestGame) -> void:
 	main._set_quality(Tiers.HIGH, false)
 	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
 			"a manual High choice restores its own extras")
+	await _road_body_swaps(main)
 	for node: Node in [main.weather, main.tod, main.sun, main.traffic, main.walkers, main.wet_streaks]:
 		node.free()
+
+
+func _road_body_swaps(main: TestGame) -> void:
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	var graph := Main.LaneGraph.new({"nodes": [0.0, 0.0, 1200.0, 0.0], "scc": [1, 1],
+			"ctrl": [], "poles": [], "portals": [],
+			"edges": [{"a": 0, "b": 1, "p": [0.0, 0.0, 1200.0, 0.0], "k": "primary",
+					"n": 2, "lw": 3.25, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 1199.0}]}, map)
+	var traffic := main.traffic
+	traffic.spawning = false
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	map.add_child(traffic)
+	await traffic.setup(graph, map, main.cam, {})
+	main.car = Main.Car.new()
+	main.car.process_mode = Node.PROCESS_MODE_DISABLED
+	map.add_child(main.car)
+	main.trams = Main.Trams.new()
+	main.rivals = Main.Rivals.new()
+	var car := traffic.add_car(0, 0, 30.0, 1, Color.SLATE_GRAY, Main.Traffic.DRESS_WEDDING)
+	var taxi := traffic.add_crazy(0, 0, 55.0, 3)
+	var patrol := traffic.add_police(0, 1, 40.0)
+	patrol.lights = true
+	var bus_driver := traffic.add_bus(0, 0, 80.0)
+	var van_driver := traffic.add_crazy(0, 0, 104.0, 2)
+	van_driver.hazard = true
+	var clock := [22.49]
+	var buses := Main.Buses.new()
+	buses.traffic = traffic
+	buses.clock = func() -> Dictionary: return {"hour": clock[0], "weekday": 1}
+	buses.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	buses.focus = func() -> Vector3: return Vector3.ZERO
+	var bodies := traffic._mm.duplicate()
+	var bus := bodies[Main.Traffic.Kind.BUS] as MultiMesh
+	var day_mesh := bus.mesh
+	var van_mm := bodies[Main.Traffic.Kind.VAN] as MultiMesh
+	var rich_van := van_mm.mesh
+	var car_mm := bodies[Main.Traffic.Kind.CAR] as MultiMesh
+	var taxi_mm := bodies[Main.Traffic.Kind.TAXI] as MultiMesh
+	var patrol_mm := bodies[Main.Traffic.Kind.POLICE] as MultiMesh
+	var rich_car := car_mm.mesh
+	var rich_taxi := taxi_mm.mesh
+	var rich_patrol := patrol_mm.mesh
+	var layout := _pool_layout(traffic)
+	_expect(traffic._rich_bodies and Main.Models._car_bodies.has(false) and Main.Models._taxi_bodies.has(false)
+			and Main.Models._police_bodies.has(false) and Main.Models._van_bodies.has(false)
+			and Main.Models._bus_bodies.has(false) and Main.Traffic._bus_night.has(false)
+			and Main.Traffic._bus_night.has(true), "a rich launch prewarms all lean fallbacks and both night signs")
+	var lean_van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, false)
+	for choice in [Tiers.MEDIUM, Tiers.AUTO]:
+		var upgrade: int = Tiers.HIGH if choice != Tiers.AUTO else Tiers.AUTO
+		main.car.forward_speed = -5.0
+		main.auto_quality = Tiers.MEDIUM
+		main._set_quality(choice, false)
+		var lean_car := car_mm.mesh
+		var lean_taxi := taxi_mm.mesh
+		var lean_patrol := patrol_mm.mesh
+		_expect(lean_car != rich_car and lean_taxi != rich_taxi and lean_patrol != rich_patrol
+				and lean_taxi == Main.Models.traffic_mesh(Main.Traffic.Kind.TAXI, false) and not traffic._rich_bodies
+				and van_mm.mesh == lean_van and van_mm.mesh != rich_van
+				and bus.mesh == Main.Models.bus_mesh(false) and bus.mesh != day_mesh,
+				"%s drops all five body meshes immediately" % Tiers.NAMES[main.quality])
+		main.auto_quality = Tiers.HIGH
+		main._set_quality(upgrade, false)
+		car.v = 8.0
+		taxi.v = 8.0
+		var start := car.pos
+		var taxi_start := taxi.pos
+		# The offscreen driver may skip an alternate tick.
+		for i in 4:
+			main._feed_life(main.car.global_position)
+			traffic._process(1.0 / 60.0)
+		_expect(car.pos.distance_to(start) > 0.02 and taxi.pos.distance_to(taxi_start) > 0.02,
+				"the fixture's CAR and TAXI move during the queued upgrade")
+		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi and patrol_mm.mesh == lean_patrol,
+				"a queued upgrade waits while the player reverses")
+		var before := (traffic._buf[Main.Traffic.Kind.BUS] as PackedFloat32Array).duplicate()
+		clock[0] = 22.5
+		buses.tick(0.0)
+		main._feed_life(main.car.global_position)
+		_expect(traffic.body_upgrade_pending and bus.mesh == Main.Traffic.night_bus_mesh(false)
+				and bus.visible_instance_count == 1 and bus_driver.active and van_driver.active and van_mm.mesh == lean_van
+				and traffic._buf[Main.Traffic.Kind.BUS] == before, "at 22:30 the occupied BUS takes its lean night sign during the pending upgrade")
+		main.auto_quality = Tiers.MEDIUM
+		main._set_quality(choice, false)
+		main.car.forward_speed = 0.0
+		main._feed_life(main.car.global_position)
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi and patrol_mm.mesh == lean_patrol,
+				"a newer downgrade cancels the queued upgrade")
+		main.auto_quality = Tiers.HIGH
+		main._set_quality(upgrade, false)
+		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED
+		main._feed_life(main.car.global_position)
+		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi,
+				"the upgrade waits at the speed threshold")
+		var counts: Array[int] = []
+		for kind in bodies.size():
+			var expected := 0 if kind == Main.Traffic.Kind.BIKE else 1
+			_expect(bodies[kind].visible_instance_count == expected, "body swap fixture holds %d of kind %d" % [expected, kind])
+			counts.append(expected)
+		var before_car := [car.pos, car.paint, car.shape, car.dress]
+		var before_taxi := [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
+		var before_patrol := [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
+		var before_van := [van_driver.pos, van_driver.paint, van_driver.shape, van_driver.slot, van_driver.hazard]
+		var buffers: Array[PackedFloat32Array] = []
+		for buffer in traffic._buf:
+			buffers.append(buffer.duplicate())
+		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED - 0.01
+		main._feed_life(main.car.global_position)
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == rich_car and taxi_mm.mesh == rich_taxi
+				and patrol_mm.mesh == rich_patrol and van_mm.mesh == rich_van and bus.mesh == Main.Traffic.night_bus_mesh(true),
+				"dropping below the speed threshold restores all cached rich meshes")
+		_expect(traffic._mm == bodies and traffic._buf == buffers and _pool_layout(traffic) == layout
+				and _visible_counts(bodies) == counts
+				and before_car == [car.pos, car.paint, car.shape, car.dress]
+				and taxi.active and before_taxi == [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
+				and before_patrol == [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
+				and before_van == [van_driver.pos, van_driver.paint, van_driver.shape, van_driver.slot, van_driver.hazard]
+				and traffic.night_sign,
+				"manual and Auto swaps keep the drivers, buffers, bounds, counts, materials, shadows and night bus sign")
+		clock[0] = 5.0
+		buses.tick(0.0)
+		_expect(bus.mesh == day_mesh, "at 05:00 the bus returns to its rich day mesh")
+	buses.free()
+	main.trams.free()
+	main.rivals.free()
+	map.remove_child(traffic)
+	map.free()
+
+
+func _visible_counts(bodies: Array) -> Array[int]:
+	var counts: Array[int] = []
+	for mm: MultiMesh in bodies:
+		counts.append(mm.visible_instance_count)
+	return counts
+
+
+func _pool_layout(traffic: Main.Traffic) -> Array:
+	var layout := [traffic.get_child_count()]
+	for child in traffic.get_children():
+		if child is MultiMeshInstance3D:
+			var mm: MultiMesh = child.multimesh
+			layout.append([mm, mm.instance_count, mm.custom_aabb, child.material_override, child.cast_shadow])
+	return layout
 
 
 func _initialize() -> void:
@@ -399,6 +552,9 @@ func _initialize() -> void:
 	_choice_changes()
 	_live_steps_kept()
 	_auto_edges()
+	_medium_floor()
+	_old_steps()
+	_rises()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -658,6 +814,109 @@ func _choice_changes() -> void:
 	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty() and keep._live_settle == 0.0
 			and is_equal_approx(keep._auto_s, 10.0),
 			"S4-18 rejoining Auto at the same tier starts a fresh window and tally without settling again")
+
+
+func _medium_floor() -> void:
+	print("Medium above Low's cap:")
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	(r[0] as FakeMain).settings.auto_calm = 2
+	_play(r[0], r[1], 200.0, 0.35)
+	_expect(int(r[0].settings.auto_drop) == 0 and int(r[0].settings.auto_calm) == 0, "39 fps on Medium is kept, and is not calm")
+	_play(r[0], _launch(Tiers.MEDIUM)[1], 200.0, 0.5)
+	_expect(int(r[0].settings.auto_drop) == 1, "30 fps on Medium steps down")
+	_expect(QualityKeep.struggle_late(Tiers.MEDIUM, 1000.0 / 30.0) == QualityKeep.HEAVY_SHARE
+			and QualityKeep.struggle_late(Tiers.HIGH, 1000.0 / 60.0) == QualityKeep.HEAVY_SHARE, "the player's 30 cap and High keep the old limit")
+
+
+func _old_steps() -> void:
+	print("steps from another level or build:")
+	_fresh()
+	var r := _launch(Tiers.HIGH)
+	_play(r[0], r[1], 200.0, 0.5)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.MEDIUM, "a struggle at High starts the next launch at Medium")
+	_expect((_launch(Tiers.MEDIUM)[0] as FakeMain).quality == Tiers.MEDIUM, "the phone's own level now Medium: not one lower again")
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	r[0].settings.auto_drop = 1
+	r[0].settings.auto_build = "an older build"
+	r[0].settings.save()
+	r = _launch(Tiers.HIGH)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a new build keeps the step at first")
+	_play(r[0], r[1], 200.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "one calm session on the new build takes it back")
+
+
+## Three smooth sessions from `base`; returns the fourth launch.
+func _risen(base: int) -> Array:
+	_fresh()
+	for i in 3:
+		var r := _launch(base)
+		_play(r[0], r[1], 200.0, 0.04)
+	var up := _launch(base)
+	up[1].launch(up[0])
+	return up
+
+
+func _rises() -> void:
+	print("the level above:")
+	Thermal.forced = Thermal.NONE
+	var r := _risen(Tiers.HIGH)
+	var m: FakeMain = r[0]
+	_expect(m.quality == Tiers.ULTRA and int(m.settings.quality) == Tiers.AUTO, "three smooth sessions on High launch at Ultra (%s)" % Tiers.NAMES[m.quality])
+	_expect(bool(_settings().auto_rise_pending), "the launch is guarded")
+	_play(m, r[1], 600.0, 0.04)
+	_expect(m.quality == Tiers.ULTRA and _settings().auto_rise_pending, "it holds Ultra while it is smooth, still guarded after ten minutes")
+	Thermal.forced = Thermal.MODERATE
+	_play(m, r[1], 60.0, 0.3)
+	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "too slow later, also when hot: back to High at once, no step below it")
+	Thermal.forced = Thermal.NONE
+	for i in 4:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "it doesn't try again on this build")
+
+	r = _risen(Tiers.HIGH)
+	m = r[0]
+	m.flying = true
+	_play(m, r[1], 40.0, 0.4)
+	_expect(m.quality == Tiers.HIGH, "slow in the air: back to High")
+	r = _risen(Tiers.HIGH)
+	m = r[0]
+	_live(m, r[1], 70.0, 12.0, 0.0)
+	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "a collapse steps back one level, with no saved step (%s)" % Tiers.NAMES[m.quality])
+	r = _risen(Tiers.HIGH)
+	_play(r[0], r[1], 300.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a session at Ultra killed after five minutes isn't repeated")
+	r = _risen(Tiers.HIGH)
+	r[1].paused(r[0])
+	r[1].resumed(r[0])
+	_expect((r[0] as FakeMain).quality == Tiers.ULTRA and (_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH,
+			"back from the background it stays at Ultra and is guarded again")
+	for row: Array in [["iOS", 3.7, false], ["iOS", 5.5, true], ["iOS", 0.0, false], ["Android", 3.6, false],
+			["Android", 7.3, true], ["Android", 0.0, false], ["Linux", 0.0, true]]:
+		_expect(QualityKeep.has_ultra_memory(row[0], row[1]) == row[2], "Ultra on %s with %.1f GiB: %s" % row)
+	r = _risen(Tiers.HIGH)
+	r[1].paused(r[0])
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.ULTRA, "leaving early is no crash")
+	_expect((_risen(Tiers.ULTRA)[0] as FakeMain).quality == Tiers.ULTRA, "never past Ultra")
+	r = _risen(Tiers.LOW)
+	_play(r[0], r[1], 400.0, 0.35)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "Low to Medium holds at 39 fps, over Low's 30")
+
+	_fresh()
+	for i in 6:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.15 if i % 3 == 2 else 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "sessions that aren't smooth in a row earn nothing")
+	_fresh()
+	for i in 3:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.0)
+	r[0].flying = true
+	_play(r[0], r[1], 40.0, 0.4)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a heavy flight takes the earned step back")
 
 
 func LIVE_SETTLE() -> float:

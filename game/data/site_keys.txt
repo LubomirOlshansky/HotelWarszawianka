@@ -22,6 +22,7 @@ asp37
 astoria
 atelier
 ateneum
+atlas_tower
 atrium2
 atrium_centrum
 atrium_plaza
@@ -388,6 +389,9 @@ brzeska_east_south
 brzeska_west_north
 brzeska_west_south
 brzozowski
+bulwar_plac
+bulwar_syrenka
+bulwar_syrenka_bary
 bulwary_bary
 bulwary_basen
 bulwary_pawilony
@@ -471,6 +475,7 @@ crowne
 cst
 cube_house
 cyfryzacja
+cyryla_metodego_4
 czapski
 d19
 defilad_ramp
@@ -480,6 +485,7 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dobra55
 dom_chlopa
 dom_dziennikarza
 dom_katolicki_roma
@@ -513,7 +519,14 @@ filtry
 flaga
 flisac
 florian
+florianska_10
+florianska_2a
+florianska_3a
+florianska_6
+florianska_8
 foksal
+foksal_10
+foksal_city
 forest
 fort_legionow
 frascati_12
@@ -525,6 +538,7 @@ frascati_8_10
 frascati_8_10a
 frascati_gate_north
 frascati_gate_south
+fuel_solidarnosci100
 galeria_wilenska
 gaulle
 gbc
@@ -550,6 +564,7 @@ holiday_inn
 hortus
 hoserow
 hotel_canaletto
+hotel_hit
 hotel_kasztel
 hotel_mazowiecki
 hotel_saski
@@ -612,8 +627,11 @@ kancelaria_senatu
 kancelaria_wum
 karmelici
 karowa18a
+karowa_14_16
+karowa_20
 karskich
 katakumby
+kaw
 kaweczynska_12
 kaweczynska_depot_front
 kaweczynska_east_north
@@ -630,6 +648,9 @@ kino_muranow
 kladka
 klif
 klinika_dermatologiczna
+klopotowskiego_36
+klopotowskiego_manor
+klopotowskiego_school
 kolejowa
 kolmex_prime
 komuna_warszawa
@@ -642,12 +663,18 @@ konwiktorska_4
 konwiktorska_7
 konwiktorska_9
 kopernik
+kopernika_6
+kopernika_8
 kordegarda
 kosciuszkowcy
 kossakowski
 koszyki
+koszykowa_35
 kozia9
+kozia_long
 krakowiacy
+krakowskie_45_55
+krakowskie_57_67
 krasinski
 krasinski_ogrod
 krongold
@@ -713,6 +740,7 @@ marszalkowska94
 marszalkowska99
 mbpr
 mdm
+mdm_wyzwolenia
 medyczna
 memorial_wolnego_slowa
 mennica
@@ -741,6 +769,13 @@ mlotek
 mlt_west
 mniszchow
 moderna
+mokotowska_12
+mokotowska_14
+mokotowska_19
+mokotowska_21
+mokotowska_23
+mokotowska_25
+mokotowska_29a
 mokotowska_square
 monkey_love
 mostowski
@@ -751,6 +786,7 @@ mpwik
 msn
 muzeum
 muzeum_etnograficzne
+muzeum_karykatury
 muzeum_niepodleglosci
 muzeum_zoologii
 mw_cen
@@ -784,6 +820,7 @@ nowa_dziekanka
 nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
+nowowiejska
 nowy_swiat15
 nozyce
 ns4a
@@ -791,6 +828,8 @@ nsa
 nullo_13
 obeliski
 ochota
+okolnik_9
+okolnik_9a
 opera_kameralna
 orly
 ostrogski
@@ -1175,6 +1214,8 @@ pf_lod5635
 pf_lod5813
 pge_hq
 piano_house
+piekna_44
+piekna_46
 pijana
 pilsudski
 pko_branch
@@ -1231,6 +1272,8 @@ potocki
 powisle
 powisle_towers
 powstancow_blue
+powstancow_pavilion
+powstancow_pergola
 powstancow_ramp
 powszechny
 pp_basin
@@ -1258,6 +1301,7 @@ pw_lotniczy
 pw_mechaniki
 pw_nowy_lotniczy
 pwpw
+pwt
 pzu
 q22
 radisson_coll
@@ -1288,7 +1332,11 @@ rotunda
 rotunda_dynasy
 rpo
 rynek
+rynek_barssa
+rynek_dekerta
+rynek_kollataj
 rynek_swieta
+rynek_zakrzewski
 sad_najwyzszy
 sad_okregowy
 sad_rejonowy_ogrodowa
@@ -1328,6 +1376,21 @@ sf_jagiellonska_917
 sf_marszalkowska_wilcza_410
 sf_marszalkowska_wilcza_411
 sf_marszalkowska_wilcza_8905
+sf_powstancow_11882
+sf_powstancow_11883
+sf_powstancow_11884
+sf_powstancow_3197
+sf_powstancow_3199
+sf_powstancow_3201
+sf_powstancow_3205
+sf_powstancow_3212
+sf_powstancow_337
+sf_powstancow_338
+sf_powstancow_4650
+sf_powstancow_5747
+sf_powstancow_5748
+sf_powstancow_6863
+sf_powstancow_7202
 sheraton
 sienkiewicza3
 sienkiewicza4
@@ -1342,6 +1405,7 @@ smolensk
 smolna23
 smolna38
 smolna_10
+smolna_10a
 smolna_12
 smolna_14
 smolna_16
@@ -1356,6 +1420,7 @@ sobor_magdaleny
 socjologii
 solec_dom
 solec_residence
+sor_praski
 sowa
 sp_210
 spektrum
@@ -1381,6 +1446,7 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietokrzyska14
 sww
 symfonia
 syrenka
@@ -1389,6 +1455,8 @@ szaja
 szaniawski
 szarytki
 szarytki_zaulek
+szczygla_8
+szczygla_slab
 szelechowa
 szkola_biznesu
 szpital_praski
@@ -1406,6 +1474,7 @@ teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy
+the_form
 tides
 torwar
 torwar2
@@ -1419,6 +1488,7 @@ tvp_powstancow
 tyszkiewicz_potocki
 ufficio_primo
 ujazdowski
+ujazdowski_lab
 ujazdowskie47
 umschlagplatz
 underpass
@@ -1447,11 +1517,14 @@ varso_place
 villa_bogoria
 vitkac
 vizja_park
+warecka_hotel
 warsaw_towers
 warsztat_mirka
 wcc
 wcf
 wedel
+weteranow_1
+weteranow_tyl
 wiadukt_markiewicza
 widok
 wiecha
@@ -1471,10 +1544,12 @@ wilenska_south_east
 wilenska_south_west
 willa_pniewskiego
 willa_raua
+willa_struvego
 wise_point
 wiselka
 witos
 wizytki
+wk43
 wk_back_a
 wk_back_b
 wk_back_c
@@ -1508,6 +1583,7 @@ zachodni_brzezek
 zaglebie_row
 zamek
 zamkowy
+zamkowy_pierzeja
 zamkowy_swieta
 zamoyski
 zbawiciela
@@ -1526,3 +1602,7 @@ zoo_zabinscy
 zus_senatorska
 zygmunt
 zyletkowiec
+karowa_yard
+klopotowskiego_2
+okrzei_1a
+karowa_corner_pavilions

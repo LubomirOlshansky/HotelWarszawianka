@@ -27,6 +27,10 @@ var problems: Array[String] = []
 ## How near a neon word may come to a store's front on the plan (m); the words hang 0.14 m off their wall.
 const NEON_CLEAR := 0.5
 var neon_seen := 0
+## How far a front's foot may be from the pavement in front of it (m): one set by the ground under its wall hung
+## 12 m over Solec, on the viaduct's bank (2026-12-22). Store id -> the lowest point of its front.
+const FOOT_TOL := 1.3
+var feet := {}
 
 
 func _initialize() -> void:
@@ -57,6 +61,16 @@ func _initialize() -> void:
 		var map: Node3D = MapBuilder.new()
 		root.add_child(map)
 		map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(INDEX_JSON)), ShaderMaterial.new(), ShaderMaterial.new())
+		for k: Vector2i in by_sector:
+			for r: Dictionary in by_sector[k]:
+				if feet.has(r["id"]):
+					var foot := _mid(r) + Vector2(r["n"][0], r["n"][1]) * MapBuilder.CHAIN_FOOT
+					var off: float = feet[r["id"]] - map.ground_height(foot.x, foot.y)
+					var fit: Dictionary = r["fit"]
+					# a dressed host keeps its own glass: its front may begin at the sign
+					var top := maxf(float(fit.get("top", 3.0)), 3.0) if bool(fit.get("dress", false)) else 0.0
+					if off < -FOOT_TOL or off > top + FOOT_TOL:
+						problems.append("%s: store %s's front stands %.1f m off the pavement" % [k, r["id"], off])
 		var keys: Array = by_sector.keys()
 		keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 			var na: int = (by_sector[a] as Array).size()
@@ -115,10 +129,18 @@ func _prebuilt_tris(k: Vector2i, rows: Array) -> int:
 			problems.append("prebuilt %s: the chain fronts' shader has no occlusion ghost (OP21-F1)" % k)
 		var box := mi.global_transform * mi.mesh.get_aabb() if mi.is_inside_tree() else mi.transform * mi.mesh.get_aabb()
 		for r: Dictionary in rows:
-			var mid := (Vector2(r["a"][0], r["a"][1]) + Vector2(r["b"][0], r["b"][1])) * 0.5 \
-					+ Vector2(r["n"][0], r["n"][1]) * float(r["proud"])
+			var mid := _mid(r)
 			if mid.x < box.position.x - REACH or mid.x > box.end.x + REACH or mid.y < box.position.z - REACH or mid.y > box.end.z + REACH:
 				problems.append("prebuilt %s: store %s's front (%.0f, %.0f) is outside its sector's chain fronts" % [k, r["id"], mid.x, mid.y])
+		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for r: Dictionary in rows:
+			var mid := _mid(r)
+			var low := INF
+			for v in verts:
+				if absf(v.x - mid.x) < 2.0 and absf(v.z - mid.y) < 2.0:
+					low = minf(low, v.y)
+			if low < INF:
+				feet[r["id"]] = low
 	var cap := 0
 	for r: Dictionary in rows:
 		cap += TRIS_MODEL if str((r["fit"] as Dictionary).get("model", "")) != "" or bool((r["fit"] as Dictionary).get("pavilion", false)) else TRIS_FRONT
@@ -126,6 +148,11 @@ func _prebuilt_tris(k: Vector2i, rows: Array) -> int:
 		problems.append("prebuilt %s: %d triangles for %d stores (cap %d: simplify the kit)" % [k, tris, rows.size(), cap])
 	sector.free()
 	return tris
+
+
+## The middle of a store's front on the plan, on its drawn wall.
+func _mid(r: Dictionary) -> Vector2:
+	return (Vector2(r["a"][0], r["a"][1]) + Vector2(r["b"][0], r["b"][1])) * 0.5 + Vector2(r["n"][0], r["n"][1]) * float(r["proud"])
 
 
 func _fronts(n: Node) -> Array[MeshInstance3D]:
