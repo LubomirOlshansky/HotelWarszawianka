@@ -79,6 +79,8 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["blekitny"]},
 	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "rynek_square", "script": preload("res://scripts/rynek_square.gd"), "node": "RynekSquare", "tris": 40000, "own": 1,
+			"solo": ["rynek", "rynek_swieta"]},
 	{"key": "mdm_life", "script": preload("res://scripts/mdm_life.gd"), "node": "MdmLife", "tris": 22600, "own": 0,
 			"solo": ["mdm"]},
 	{"key": "plac_powstancow", "script": preload("res://scripts/plac_powstancow.gd"), "node": "PlacPowstancow", "tris": 11000, "own": 0},
