@@ -1,7 +1,8 @@
 extends "res://scripts/landmarks/shared.gd"
-## The office blocks round Rondo Daszyńskiego that stand in every reel from there: Proximo I and II
-## and Wronia 31, built from 3D Tiles (refs/f_dasz_nw, f_dasz_ne, f_dasz_metro) on 2026-12-24.
-## Heights and plans: docs/landmarks/specs/proximo.md and wronia31.md.
+## The office blocks that stand in every reel from Rondo Daszyńskiego and Rondo ONZ: Proximo I and II,
+## Wronia 31, Kaskada and al. Jana Pawła II 13, built from 3D Tiles (refs/f_dasz_nw, f_dasz_ne, f_dasz_metro) on 2026-12-24.
+## Heights and plans: docs/landmarks/specs/proximo.md, wronia31.md,
+## kaskada_biuro.md and jp2_13.md.
 
 ## Each Proximo as its real parts: [plan, top of the walls (m), has the screened plant deck].
 const PROX_PARTS := {
@@ -159,3 +160,112 @@ func _uprights(line: PackedVector2Array, y0: float, y1: float, step: float, wide
 			var c := a + e * (length * k / float(n)) + o * 0.14
 			_wall(c - e * wide * 0.5, c + e * wide * 0.5, y0, y1, o, col)
 	_mode = keep
+
+
+# --- Kaskada and its neighbour across al. Jana Pawła II, by Rondo ONZ ------------------------------
+
+## Kaskada: sea-green glass that cascades down to the yard in terraces, pink stone screens in front of its lower
+## storeys and a square glass turret with a pyramid roof on the street corner (3D Tiles, 2026-12-24).
+## Frame: u along ul. Sienna's side from the turret, v into the block; walls as [u0, u1, v0, v1].
+const KAS_O := Vector2(-1645.9, 259.6)
+const KAS_U := Vector2(0.9406, -0.3395)
+const KAS_V := Vector2(-0.3395, -0.9406)
+const KAS_LONG := 56.4
+const KAS_DEEP := 31.6
+const KAS_GLASS := Color("#2c5652")
+const KAS_BAR := Color("#2f8d81")
+const KAS_TRIM := Color("#3aa394")
+const KAS_STONE := Color("#b57f71")
+const KAS_STONE_PALE := Color("#c99c8c")
+const KAS_DECK := Color("#8f8c86")
+## The stone screens: [u0, u1, v0, v1, top, colour]; each side has a long low one and a taller end.
+const KAS_SCREENS := [
+	[9.0, 47.5, -0.7, 1.0, 21.6, KAS_STONE], [18.0, 47.5, 0.0, 1.0, 25.2, KAS_STONE_PALE], [47.5, 54.0, -0.35, 1.0, 25.2, KAS_STONE],
+	[9.0, 53.0, KAS_DEEP - 1.0, KAS_DEEP + 0.6, 21.6, KAS_STONE],
+	[-0.6, 1.0, 11.5, 28.0, 21.6, KAS_STONE],
+]
+
+## The glass storeys over the stone: [set-back from the avenue, from the car park, from Sienna, the
+## yard side's v, top over the ground]. The yard side cascades, the Sienna side hardly does.
+const KAS_TIERS := [
+	[1.6, 0.0, 0.5, 28.2, 26.6], [3.6, 1.2, 1.8, 24.6, 30.4], [5.6, 2.4, 3.2, 21.0, 34.0],
+]
+
+
+func _kas_box(u0: float, u1: float, v0: float, v1: float) -> PackedVector2Array:
+	var at := func(u: float, v: float) -> Vector2: return KAS_O + KAS_U * u + KAS_V * v
+	return kit_ccw(PackedVector2Array([at.call(u0, v0), at.call(u1, v0), at.call(u1, v1), at.call(u0, v1)]))
+
+
+func _build_kaskada(site: Dictionary) -> void:
+	var outline: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(outline)
+	var g := _g
+	var body := _kas_box(0.6, KAS_LONG, 0.5, KAS_DEEP)
+	_prism(body, g - 0.4, g + 4.2, KAS_GLASS.darkened(0.3), KAS_GLASS, M_PAVILION, M_STONE)
+	_prism(body, g + 4.2, g + 22.0, KAS_GLASS, KAS_DECK, M_GLASS, M_STONE)
+	_louvres(body, g + 7.8, g + 21.6, 3.6, 0.28, KAS_BAR)
+	# the cascade: each storey steps back from the yard side, under a sloping sea-green eave
+	var y := g + 22.0
+	for t: Array in KAS_TIERS:
+		var ring := _kas_box(t[0], KAS_LONG - float(t[1]), t[2], t[3])
+		var brim := _kas_box(float(t[0]) + 0.9, KAS_LONG - float(t[1]) - 0.9, float(t[2]) + 0.9, float(t[3]) - 0.9)
+		var top := g + float(t[4])
+		_prism(ring, y, top - 1.1, KAS_GLASS, Color(0, 0, 0, 0), M_GLASS)
+		_uprights(ring, y, top - 1.1, 3.0, 0.2, KAS_BAR)
+		_frustum(ring, top - 1.1, brim, top, KAS_TRIM, KAS_DECK)
+		y = top
+	_roof_plant(_kas_box(15.0, KAS_LONG - 8.0, 8.0, 17.5), func(_q: Vector2) -> float: return y, 91, 1.0)
+	# the plant's sea-green screens
+	_prism(_kas_box(12.0, 46.0, 18.0, 18.5), y, y + 2.8, KAS_TRIM, KAS_TRIM, M_STONE, M_STONE)
+	_prism(_kas_box(12.0, 12.5, 8.0, 18.0), y, y + 2.8, KAS_TRIM, KAS_TRIM, M_STONE, M_STONE)
+	for s: Array in KAS_SCREENS:
+		_prism(_kas_box(s[0], s[1], s[2], s[3]), g - 0.4, g + float(s[4]), s[5], (s[5] as Color).lightened(0.12),
+				M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+	# its name on the avenue's side
+	var west := kit_front_out(KAS_O + KAS_V * 28.0 - KAS_U * 0.6, KAS_O + KAS_V * 11.5 - KAS_U * 0.6, -KAS_U)
+	kit_letters("KASKADA", west * 0.5, g + 18.6, 1.9, Color("#d9d2c6"))
+	# the turret
+	var turret := _kas_box(-0.5, 9.0, -0.9, 9.0)
+	_prism(turret, g - 0.4, g + 32.8, KAS_GLASS, KAS_TRIM, M_GLASS, M_STONE)
+	_louvres(turret, g + 4.2, g + 32.0, 3.6, 0.28, KAS_BAR)
+	_uprights(turret, g, g + 32.8, 2.4, 0.22, KAS_BAR)
+	_pyramid(turret, g + 32.8, g + 38.0, KAS_TRIM)
+	_collide(outline)
+
+
+## Al. Jana Pawła II 13, the sea-green mirror block against Ilmet's south side: the map has no outline for
+## it, only the laser-scanned roof, so its plan comes from there (38.5 m tall).
+const JP13_RING := [Vector2(-1739.1, 198.9), Vector2(-1725.8, 232.5), Vector2(-1737.9, 237.3), Vector2(-1751.3, 203.6)]
+const JP13_TOP := 38.5
+const JP13_GLASS := Color("#426867")
+const JP13_BAND := Color("#c3c6c3")
+const JP13_BASE := Color("#4b3a34")
+const JP13_CROWN := Color("#3f6b80")
+
+
+func _find_jp2_13() -> void:
+	_add_site("jp2_13", [PackedVector2Array(JP13_RING)])
+
+
+func _build_jp2_13(_site: Dictionary) -> void:
+	var ring := kit_ccw(PackedVector2Array(JP13_RING))
+	_g = _ground_under(ring)
+	var top := _g + JP13_TOP
+	_prism(ring, _g - 0.4, _g + 4.5, JP13_BASE, JP13_BASE, M_PAVILION, M_STONE)
+	_prism(ring, _g + 4.5, top - 1.4, JP13_GLASS, JP13_CROWN, kit_glass_mode(GlassProfiles.UNIT), M_STONE)
+	_prism(ring, top - 1.4, top, JP13_CROWN, Color("#8a8984"), M_STONE, M_STONE)
+	_parapet(ring, top, 0.8, JP13_BAND)
+	# the pale stone bands low on the south end, running round the corner a third of the way north
+	var a: Vector2 = JP13_RING[1]
+	var b: Vector2 = JP13_RING[2]
+	var out := _out(ring, a, b)
+	var turn := a.lerp(JP13_RING[0], 0.33)
+	var side := _out(ring, a, turn)
+	_mode = M_STONE
+	for k in 4:
+		var y := _g + 5.6 + 3.6 * k
+		_wall(a + out * 0.12, b + out * 0.12, y, y + 1.6, out, JP13_BAND)
+		_wall(a + side * 0.12, turn + side * 0.12, y, y + 1.6, side, JP13_BAND)
+	_roof_plant(ring, func(_q: Vector2) -> float: return top, 97, 1.8)
+	_collide(ring)

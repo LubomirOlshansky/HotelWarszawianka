@@ -70,7 +70,7 @@ Plaza paving in front of the round end (the city's), the flush curved glazed ent
 
 ## 7. Night and hours
 
-Night check: no night photo (none found; the tower has stood largely empty since 2016), family default
+Night check: no night photo (Mapillary's of 2020 are blurred dashcam frames that do not show it; the tower has stood largely empty since 2016), family default
 
 Family: office tower
 

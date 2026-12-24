@@ -1005,6 +1005,12 @@ const INFO := {
 	"wronia31": ["Wronia 31",
 			"Szklane ostrze na niskim cokole z trawą na dachu.",
 			"A glass blade on a low base with grass on its roof."],
+	"kaskada_biuro": ["Kaskada",
+			"Różowy kamień, morskie szkło i wieżyczka. Lata 90. w pełnej krasie.",
+			"Pink stone, sea-green glass and a turret. The nineties in full bloom."],
+	"jp2_13": ["Aleja Jana Pawła II 13",
+			"Morskie lustro przytulone do Ilmetu.",
+			"A sea-green mirror snuggled up to Ilmet."],
 	"wronia_homes": ["Domy przy Łuckiej",
 			"Białe piętra i balkony schodzą tarasami ku podwórku.",
 			"White storeys and balconies step down to the courtyard."],
@@ -2661,6 +2667,8 @@ func _find_sites() -> void:
 	_run(&"_find_nikidw", [])
 	# Dom Polonii, the Institute's neighbour (F, build 21 video): a model instead of a street block.
 	_run(&"_find_dom_polonii", [])
+	# The glass block beside Ilmet has no mapped outline (daszynski.gd).
+	_run(&"_find_jp2_13", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
@@ -3709,6 +3717,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_proximo", [s])
 			"wronia31":
 				_run(&"_build_wronia31", [s])
+			"kaskada_biuro":
+				_run(&"_build_kaskada", [s])
+			"jp2_13":
+				_run(&"_build_jp2_13", [s])
 			"oxygen":
 				_run(&"_build_oxygen", [s])
 			"crown_square":

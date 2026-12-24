@@ -3886,15 +3886,16 @@ func _onz_chevrons(lawns: Array[PackedVector2Array]) -> void:
 									_drape_prism(piece, float(set[1]), (set[2] as Color).darkened(0.25), set[2])
 
 
-## The two fashion adverts, ten storeys tall, on the blank gables of the prefab blocks by the rondo
+## The adverts, ten storeys tall, on the blank gables of the prefab blocks by the rondo
 ## (3D Tiles and street photos; the brands and the people are made up). Flat shapes, one colour each:
 ## ZGADNIJ ("Guess!") faces the rondo from the north, MAX MARZNIE ("Max is freezing") looks down
-## al. Jana Pawła II. Each: [gable's ends, foot and head over the ground].
+## al. Jana Pawła II, and the third is the radio's own. Each: [gable's ends, foot and head over the ground, its side].
 const ONZ_ADVERTS := [
-	[Vector2(-1730.6, 7.4), Vector2(-1715.2, 3.5), 14.0, 46.0],
-	[Vector2(-1720.8, -31.9), Vector2(-1735.7, -28.0), 10.0, 46.0],
+	[Vector2(-1738.6, -2.1), Vector2(-1717.3, -7.4), 8.0, 41.0, Vector2.UP],
+	[Vector2(-1720.8, -31.9), Vector2(-1735.7, -28.0), 10.0, 46.0, Vector2.DOWN],
+	[Vector2(-1721.5, 288.7), Vector2(-1705.7, 282.4), 12.0, 42.0, Vector2.DOWN],
 ]
-const AD_SHEET := [Color("#b4b3ae"), Color("#93a9ba")]
+const AD_SHEET := [Color("#b4b3ae"), Color("#93a9ba"), Color("#2e3a5c")]
 const AD_DARK := Color("#26272a")
 const AD_SKIN := Color("#c79d80")
 const AD_RED := Color("#b8322c")
@@ -3908,7 +3909,7 @@ func _onz_adverts() -> void:
 		var b: Vector2 = ad[1]
 		var d := (b - a).normalized()
 		var out := Vector2(-d.y, d.x)
-		if out.dot(ONZ_C - (a + b) * 0.5) < 0.0 and k == 1 or out.y > 0.0 and k == 0:
+		if out.dot(ad[4]) < 0.0:
 			out = -out
 		var wide := kit_front_out(a, b, out)
 		var g: float = map.terrain_height(a.x, a.y)
@@ -3918,7 +3919,17 @@ func _onz_adverts() -> void:
 		# hung clear of the block's own drawn windows and joints
 		_face += 0.55
 		_kquad(0.8, wide - 0.8, y0, y1, _face + 0.25, AD_SHEET[k])
-		_ad_figure(mid, y0 + 6.0, (y1 - y0 - 7.5) / 24.0, k == 1)
+		if k == 2:
+			# a kebab on its spit over a rising sun, and the station's name
+			_ad_shape(mid, y0 + 17.0, 1.0, [[-5.6, 0.0], [5.6, 0.0], [4.8, 3.0], [2.8, 5.0], [0.0, 5.8], [-2.8, 5.0], [-4.8, 3.0]], Color("#e0a63a"), 0.27)
+			_ad_shape(mid, y0 + 17.0, 1.0, [[-0.25, 0.0], [0.25, 0.0], [0.25, 11.6], [-0.25, 11.6]], AD_WHITE, 0.29)
+			_ad_shape(mid, y0 + 17.8, 1.0, [[-1.3, 0.0], [1.3, 0.0], [2.9, 6.6], [2.4, 8.8], [-2.4, 8.8], [-2.9, 6.6]], Color("#8f5637"), 0.31)
+			_ad_text("KEBAB", mid, y0 + 11.6, 3.2, AD_WHITE, 0.36)
+			_ad_text("FM", mid, y0 + 7.2, 3.2, AD_WHITE, 0.36)
+			_ad_text("87,3", mid, y0 + 2.2, 3.2, Color("#e0a63a"), 0.36)
+			_face -= 0.55
+			continue
+		_ad_figure(mid, y0 + 6.0, (y1 - y0 - (10.5 if k == 0 else 7.5)) / 24.0, k == 1)
 		if k == 0:
 			_ad_shape(mid, y0, 1.0, [[-1.9, 5.2], [1.9, 5.2], [0.0, 2.0]], AD_RED, 0.36)
 			_ad_text("?", mid, y0 + 3.2, 1.9, AD_WHITE, 0.38)
@@ -3975,7 +3986,8 @@ func _m2_lift(ring: PackedVector2Array, col: Color) -> void:
 	const TOP := 3.6
 	var g := _ground_under(ring)
 	_prism(ring, g - 0.3, g + 0.35, M2_GRANITE, M2_GRANITE, M_STONE, M_STONE)
-	_prism(ring, g + 0.35, g + TOP, col, col.lightened(0.18), M_STONE, M_STONE)
+	# the coloured glass stands between steel rails, with the car's dark back seen through it
+	_prism(ring, g + 0.35, g + TOP, col.lerp(Color("#9fb0b6"), 0.35), Color("#9ca3a5"), M_GLASS, M_STONE)
 	for i in ring.size():
 		var p := ring[i]
 		var q := ring[(i + 1) % ring.size()]

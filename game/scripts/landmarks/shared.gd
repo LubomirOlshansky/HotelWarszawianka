@@ -723,6 +723,14 @@ const PAINT_ZONES := [
 		Vector2(-717.7, -1126.6), Vector2(-726.3, -1167.7), Vector2(-735.4, -1178.0)]},
 	{"roof": "#b5553c", "wall": "#e0d2ac", "ring": [Vector2(-731.9, -1156.3), Vector2(-780.7, -1127.4), Vector2(-787.1, -1137.8),
 		Vector2(-738.0, -1167.0)]},
+	# The tenements of ul. Sienna by Rondo ONZ: cream plaster under silver and green tin (3D Tiles, 2026-12-24)
+	{"roof": "#a7adb3", "wall": "#e2dac6", "ring": [Vector2(-1630.6, 275.4), Vector2(-1599.6, 263.7), Vector2(-1582.8, 257.8),
+		Vector2(-1578.6, 271.4), Vector2(-1574.6, 298.0), Vector2(-1574.6, 308.8), Vector2(-1583.7, 312.3), Vector2(-1591.2, 309.4), Vector2(-1615.4, 317.8)]},
+	{"roof": "#8aa48c", "wall": "#e2d6ba", "ring": [Vector2(-1583.0, 257.8), Vector2(-1542.0, 242.7), Vector2(-1524.6, 292.6),
+		Vector2(-1532.7, 295.7), Vector2(-1548.2, 301.2), Vector2(-1555.4, 303.0), Vector2(-1575.0, 292.0), Vector2(-1578.4, 271.4)]},
+	# the school on ul. Grzybowska behind Atrium: cream, not orange
+	{"roof": "#8d8a85", "wall": "#d6cab0", "ring": [Vector2(-1994.2, -122.2), Vector2(-1964.4, -144.6), Vector2(-1960.8, -142.7),
+		Vector2(-1944.7, -119.4), Vector2(-1940.2, -101.8), Vector2(-1958.7, -96.8), Vector2(-1966.7, -84.9), Vector2(-1982.6, -80.4)]},
 ]
 
 
@@ -853,6 +861,8 @@ const SKINS := [
 	{"key": "proximo2", "osm": "Proximo II", "hull": true, "model": true, "mode": M_GLASS, "wall": "#454b50", "roof": "#596168"},
 	{"key": "wronia31", "at": [Vector2(-2627.0, 193.0)], "model": true, "mode": M_GLASS, "wall": "#46535e", "roof": "#7a7b62"},
 	# The white homes with balconies behind it (3D Tiles 2026-12-24): off-white plaster, sandy roofs.
+	# Kaskada by Rondo ONZ: the whole model takes its street block's place.
+	{"key": "kaskada_biuro", "osm": "Kaskada", "model": true, "mode": M_GLASS, "wall": "#b57f71", "roof": "#8f8c86"},
 	{"key": "wronia_homes", "at": [Vector2(-2544.0, 153.0)], "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#e6e5e0", "roof": "#9c9388"},
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.

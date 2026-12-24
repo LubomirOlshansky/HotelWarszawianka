@@ -46,7 +46,7 @@ const CURTAIN_PROFILES := {
 	"platinum_a": [Profiles.PLATINUM_A_RECESS],
 	"platinum_b": [Profiles.PLATINUM_B_RECESS],
 	"jm": [Profiles.JM_OFFICES, Profiles.JM_HOTEL],
-	"spire": [Profiles.SPIRE_SHAFT], "jp2_21": [Profiles.UNIT], "rondo1": [Profiles.UNIT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
+	"spire": [Profiles.SPIRE_SHAFT], "jp2_21": [Profiles.UNIT], "jp2_13": [Profiles.UNIT], "rondo1": [Profiles.UNIT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
 	"q22": [Profiles.Q22], "cosmopolitan": [Profiles.COSMOPOLITAN_SHAFT], "plater49": [Profiles.PLATER49],
 	"varso": [Profiles.VARSO_SHAFT], "lim": [Profiles.LIM_OFFICES], "spektrum": [Profiles.SPEKTRUM_FIN],
 	"forest": [Profiles.FOREST_WINGS], "cedet": [Profiles.CEDET_UPPER],
@@ -343,7 +343,7 @@ const BUDGET := {
 	"gwardii": 1450,
 	"hub_b": 1100,  # 2026-12-24: the roof's plant, 913 measured; RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
 	"hub_c": 870,  # 2026-12-24: the roof's plant, 725 measured; RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
-	"proximo1": 2100, "proximo2": 2200, "wronia31": 1500,  # 2026-12-24 (docs/landmarks/specs/proximo.md, wronia31.md)
+	"wronia_homes": 100, "proximo1": 2100, "proximo2": 2200, "wronia31": 1500, "kaskada_biuro": 900, "jp2_13": 300,  # 2026-12-24 (docs/landmarks/specs/proximo.md, wronia31.md)
 	"ilmet": 3000,  # 2026-12-21 L2 photo rebuild (docs/landmarks/specs/ilmet.md)
 	"intraco": 3000,  # 2026-11-28 Intraco (Stawki 2): mirror-glass slab shaft with end notches, crown, 2-storey green podium
 	"jp2_21": 740,  # 2026-12-24: the flared glass tube and the roof's plant, 616 measured
@@ -739,7 +739,7 @@ const BUDGET := {
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)
 	"mw_cen": 2100,  # 2026-11-26 (metro wells): the other stations' open wells, sunk; measured 1622 / 5530 / 2916 / 3048 / 1470 / 2353 / 824 in the order below
-	"mw_onz": 9700,  # 2026-12-24: folded glass, seven lifts, the island and the two wall adverts, 9438 measured
+	"mw_onz": 9900,  # 2026-12-24: folded glass, seven lifts, the island and the three wall adverts, 9605 measured
 	"mw_dasz": 4400,  # 2026-12-24: folded glass and four lifts, 4150 measured
 	"mw_ratusz": 4000,
 	"mw_nsu": 1900,
@@ -825,7 +825,7 @@ const BUDGET := {
 const KNOWN := {
 	# flues and dormers that stand on the houses' own measured roofs, which are not in this mesh (2026-12-23)
 	# rails of one colour crossing at the island's switches; the giant wall adverts hang on the city's own prefab blocks (2026-12-24)
-	"mw_onz": {"zfight": 64, "float": 62},
+	"mw_onz": {"zfight": 59, "float": 98},
 	"koszykowa_35": {"float": 16}, "mokotowska_29a": {"float": 13},
 	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "rynek_barssa": {"plain": 222}, "rynek_dekerta": {"plain": 108}, "rynek_kollataj": {"plain": 236}, "rynek_zakrzewski": {"plain": 147}, "towarowa22": {"float": 8}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
 

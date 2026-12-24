@@ -2130,11 +2130,11 @@ const R1_TOP := 159.0
 const R1_ANTENNA := 192.0
 const R1_SCREEN_HI := 12.0     ## the screen over the rounded north end (T03-05)
 const R1_SCREEN_LO := 4.0      ## and over the south end
-const R1_GLASS := Color("#46524f")     ## grey-green glass with fine floor lines (3D Tiles from both sides, 2026-12-24)
-const R1_SLAB := Color("#58524f")      ## the west block's grey-brown metal (T03-02, T03-05, 3D Tiles)
+const R1_GLASS := Color("#434947")     ## grey-green glass with fine floor lines (3D Tiles from both sides, 2026-12-24)
+const R1_SLAB := Color("#6c6561")      ## the west block's grey-brown metal (T03-02, T03-05, 3D Tiles)
 const R1_LOUVRE := Color("#8d8a88")    ## its pale louvre at every storey
 const R1_COPPER := Color("#5c7f75")    ## the low annexe's green roof (3D Tiles)
-const R1_SCREEN := Color("#8f9a9d")    ## the screen's silver framing
+const R1_SCREEN := Color("#6d7778")    ## the screen's silver framing
 const R1_ROOF := Color("#8b8f8e")
 const R1_BASE := Color("#4e6266")
 const R1_STROKE := Color(1.0, 0.86, 0.1)
@@ -2203,7 +2203,7 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var block: PackedVector2Array = proud[0] if proud.size() == 1 else slab
 	## The west block is solid graphite cladding beside the separately glazed slab.
 	_prism(block, g - 0.4, top + 1.0, R1_SLAB, R1_SLAB.lightened(0.15), M_STONE, M_STONE)
-	_louvres(block, g + 6.0, top - 14.0, 4.2, 0.55, R1_LOUVRE)
+	_louvres(block, g + 6.0, top - 14.0, 3.0, 0.4, R1_LOUVRE)
 	_roof_plant(block, func(_q: Vector2) -> float: return top + 1.0, 32, 1.0)
 	_collide(slab)
 	# The name on the block's north and south faces: EJ, a yellow stroke over it.

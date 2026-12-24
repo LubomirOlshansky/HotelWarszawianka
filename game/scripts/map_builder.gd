@@ -13476,9 +13476,13 @@ func _build_lod2(walls, marks) -> Array:
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
 	uv2 = facades[1]
-	col = _paint_zones(marks, pos, nrm, col, uv2, dropped)
+	var zoned: Dictionary[int, Color] = {}
+	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, zoned)
 	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3], marks)
 	col = typed[0]
+	# The house types repaint a whole run; a zone's own colour, read off the real house, stays.
+	for t: int in zoned:
+		col[t] = zoned[t]
 	uv2 = typed[1]
 	col = _boulevard_dress(pos, nrm, col, building_runs)
 	var dress: Dictionary = facades[2]
@@ -15759,7 +15763,7 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 ## walls (probed a metre inside) its wall colour. A landmark's triangles (UV2.x >= 1), glass and
 ## undersides are left alone. Load time only; the same on both city paths.
 func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv2: PackedVector2Array, dropped: PackedByteArray) -> PackedColorArray:
+		uv2: PackedVector2Array, dropped: PackedByteArray, zoned: Dictionary[int, Color]) -> PackedColorArray:
 	var zones: Array = marks.paint_zones()
 	var boxes: Array[Rect2] = []
 	for z: Dictionary in zones:
@@ -15785,12 +15789,14 @@ func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: 
 					var paint := Color(str(z["roof"]))
 					for v in 3:
 						col[t + v] = paint
+						zoned[t + v] = paint
 			elif z.has("wall") and absf(nrm[t].y) < 0.3:
 				var probe := at - Vector2(nrm[t].x, nrm[t].z).normalized()
 				if Geometry2D.is_point_in_polygon(probe, rings[k]):
 					var paint := Color(str(z["wall"]))
 					for v in 3:
 						col[t + v] = paint
+						zoned[t + v] = paint
 			break
 	return col
 

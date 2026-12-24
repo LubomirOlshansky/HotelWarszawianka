@@ -44,9 +44,9 @@ The slab's roof is a well inside the screen, full of plant (`_roof_plant`), a 3 
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Slab and steps | #46524f | M_SKIN profiled glass |
-| Screen | #8f9a9d | M_SKIN S_FRAME |
-| West block, louvres | #58524f, #8d8a88 | M_STONE |
+| Slab and steps | #434947 | M_SKIN profiled glass |
+| Screen | #6d7778 | M_SKIN S_FRAME |
+| West block, louvres | #6c6561, #8d8a88 | M_STONE |
 | Base | #4e6266 | M_SKIN S_BANDS |
 | Roofs, annexe | #8b8f8e, #5c7f75 | M_STONE |
 | Antenna | #c8302a / #ecebe6 | M_STONE |

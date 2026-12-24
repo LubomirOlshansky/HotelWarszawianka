@@ -51,7 +51,7 @@ The city's pavement; the car collision follows the mapped outline.
 
 ## 7. Night and hours
 
-Night check: no night photo (none on Mapillary or Commons), family default
+Night check: no night photo (none on Mapillary), family default
 
 Family: office tower
 
