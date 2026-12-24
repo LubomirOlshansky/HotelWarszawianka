@@ -89,6 +89,8 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["deski"]},
 	{"key": "florian_square", "script": preload("res://scripts/florian_square.gd"), "node": "FlorianSquare", "tris": 14000, "own": 0,
 			"solo": ["florian"]},
+	{"key": "legia_bowl", "script": preload("res://scripts/legia_bowl.gd"), "node": "LegiaBowl", "tris": 6000, "own": 0,
+			"solo": ["legia"]},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
 			"study": true},
