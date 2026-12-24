@@ -39,8 +39,6 @@ func _initialize() -> void:
 			"--old": _old = true
 			"--lone": _lone = true
 	DirAccess.make_dir_recursive_absolute(_out)
-	RenderingServer.global_shader_parameter_set("lights_on", 0.0)
-	RenderingServer.global_shader_parameter_set("daylight", 1.0)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
