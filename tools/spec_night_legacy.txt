@@ -61,7 +61,6 @@ franciszkanki_piwna.md
 gbc.md
 generation_park_xz.md
 gmach_chemii.md
-gwardii.md
 harczyk.md
 hortus.md
 instytut_techniki_cieplnej.md
@@ -105,7 +104,6 @@ mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md

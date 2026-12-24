@@ -97,6 +97,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
+	"34627283", "34627284", "34627285",  # Plac Mirowski 10 and 14: built whole with their ribbon windows (street_fronts/mirowska.json).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
 	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
@@ -1529,6 +1530,10 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["roof_shape"] = str(j["roof_shape"])
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
+	if j.has("eaves"):
+		look["eaves"] = [float(j["eaves"][0]), float(j["eaves"][1]), Color(j["eaves"][2])]
+	if j.has("flues"):
+		look["flues"] = int(j["flues"])
 	look["plant"] = bool(j.get("plant", true))
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]

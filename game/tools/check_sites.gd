@@ -1596,7 +1596,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Behind the MDM blocks: each house owns its mapped block by the mean of its corners (the old white
 	# Piękna 44 stood through the new one: the mean of its U-shaped outline lies in the yard).
 	var behind_mdm := {"piekna_44": [Vector2(-666.48, 1174.26)], "piekna_46": [Vector2(-700.59, 1187.69), Vector2(-711.9, 1159.84)],
-			"willa_struvego": [Vector2(-671.29, 1142.65)], "mokotowska_25": [Vector2(-403.57, 1425.69)]}
+			"willa_struvego": [Vector2(-671.29, 1142.65)], "mokotowska_25": [Vector2(-403.57, 1425.69)],
+			# Plac Mirowski: one point per old market roof, slab and tower part under the new models.
+			"mirow_market": [Vector2(-1728.4, -544.3), Vector2(-1733.3, -563.7), Vector2(-1756.7, -557.8), Vector2(-1751.8, -538.4),
+					Vector2(-1740.1, -541.4), Vector2(-1744.9, -560.8), Vector2(-1790.7, -482.4), Vector2(-1803.3, -491.6),
+					Vector2(-1734.2, -516.0), Vector2(-1729.7, -506.3), Vector2(-1749.2, -512.3)], "mirow_stalls": [Vector2(-1666.8, -534.9)],
+			"marszalkowska_111a": [Vector2(-1366.6, -558.2)], "graniczna_4": [Vector2(-1435.4, -497.4)],
+			"jpii_32": [Vector2(-1901.0, -646.0), Vector2(-1911.0, -642.0)]}
 	for key: String in behind_mdm:
 		for at: Vector2 in behind_mdm[key]:
 			if _host_at(marks, at, {}).get("key") != key or marks.keeps_lod2_roof(at):
@@ -1901,7 +1907,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		for at: Vector2 in graniczna_runs[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: estate shell or LoD2 run at %s is not replaced by its model" % [key, at])
-	for at: Vector2 in [Vector2(-1435.02, -497.33), Vector2(-1507.29, -455.21),
+	for at: Vector2 in [Vector2(-1507.29, -455.21),
 			Vector2(-1500.0, -415.76), Vector2(-1522.75, -381.94), Vector2(-1383.6, -402.1),
 			Vector2(-1370.8, -410.3), Vector2(-1377.8, -393.9), Vector2(-1367.2, -463.9),
 			Vector2(-1396.2, -439.6)]:
@@ -1998,8 +2004,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: its mapped shell or LoD2 run would stay at %s" % [key, at])
-	# The north housing block, the red-roof houses and the square stay with the base city.
-	for at: Vector2 in [Vector2(-1995, -471), Vector2(-1940, -496), Vector2(-1997, -595),
+	# The red-roof houses and the square stay with the base city.
+	for at: Vector2 in [Vector2(-1995, -471), Vector2(-1940, -496),
 			Vector2(-2006, -506), Vector2(-1903, -58)]:
 		if marks.replaces(at):
 			problems.append("row 203: the neighbouring building or square at %s would be covered" % at)
