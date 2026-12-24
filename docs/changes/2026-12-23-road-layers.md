@@ -4,6 +4,7 @@
 ## Backlog
 - fixed: Marszałkowska by Ogród Saski (-1113, -263), the brown wedge of tram bed over the third lane
 - found: most broken markings lie where a street's lane count changes between two OSM ways (59 % of about 340 places); the kerb, asphalt and lines there need one shared edge
+- fixed: old Adrenos (Nothing Phone) draw the new wheel-track and gutter strips as plain road; `check_shader_budget` fails when a ground shader does not know a layer the builder lays
 - found: Prosta (-2059, 205), the kerb runs inside the tram bed, 1.5 m from the asphalt
 
 ## Evidence
