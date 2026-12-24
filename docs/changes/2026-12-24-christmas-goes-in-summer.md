@@ -14,3 +14,4 @@
 - check_stream_race: the season switched far away and while the sectors load on the prebuilt city; the set is wholly there or wholly gone (a ray at car height, the roof grid, every node).
 - Bench on the Rynek at Christmas, main pass 54 -> 55 draws, shadow pass 29 -> 30; in summer 53 and 29.
 - Played: drove over the tree's spot on Lato, flipped the map's snowflake to Zima and back, 0 engine errors.
+- check_streaming identity (local only, long red on main, see the BACKLOG): 1071 differences here, 1074 on main before this change; every one here is on main too, with the same numbers.
