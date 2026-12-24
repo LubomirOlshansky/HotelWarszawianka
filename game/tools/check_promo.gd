@@ -176,6 +176,19 @@ func _still_reels() -> void:
 		var alone: PackedStringArray = rig.call("faults")
 		_expect(alone.is_empty() == (puller == "boar"), "a sledge tied to %s: %s" % [puller, alone])
 		rig.free()
+	# A tram is one mover in the file and all its cars on the track, each behind the one before it.
+	var tram: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+	root.add_child(tram)
+	tram.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+			"roads": {"track": {"pts": [-200, 0, 0, 200, 0, 0]}},
+			"movers": [{"id": "tram", "mesh": "tram_smile", "road": "track", "start": 0, "speed": [[0, 6]]}]}, null)
+	var at := {}
+	for f: Array in tram.call("figures", 5.0):
+		if not at.has(f[0]):  # the first of its copies
+			at[f[0]] = (f[3] as Transform3D).origin.x
+	var x := at.values()
+	_expect(x.size() >= 3 and x[0] - x[1] > 5.0 and x[1] - x[2] > 5.0, "a tram's cars do not follow each other: %s" % at)
+	tram.free()
 	# A dog that runs through a fence is caught, one that stays on its side is not.
 	for z: float in [0.0, 8.0]:
 		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
