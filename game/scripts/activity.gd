@@ -467,6 +467,11 @@ func target_source() -> String:
 	return "job"
 
 
+## The tow truck asked for while this is on: true when it has put the player back its own way.
+func recover_player() -> bool:
+	return false
+
+
 ## The target is the main line's now (main.gd `_put_target`: the minimap's star in place of a pin):
 ## a side job's while the first minutes' guide runs (`guide`: the first job is the guide's goal).
 ## A race says its own (rivals.gd: any race while the guide runs, and the ladder's next rung).

@@ -36,6 +36,7 @@ const BoatRace := preload("res://scripts/boat_race.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 
 const START_FRAMES := 9000
@@ -95,6 +96,13 @@ func _run() -> void:
 	hud = g.hud
 	acts = g.activities
 	home = g.car.global_transform
+	# What main.gd hands every activity is really there: a lambda written on one line swallows the rest of that line,
+	# and the street race lost its camera without an error (2026-12-24).
+	for p: Dictionary in g._ctx.get_property_list():
+		if p["type"] == TYPE_CALLABLE and not (g._ctx.get(p["name"]) as Callable).is_valid():
+			_fail("the activities' ctx", "`%s` is not set" % p["name"])
+	if g._ctx.walkers == null:
+		_fail("the activities' ctx", "`walkers` is not set")
 	g.wallet.intro[Napkin.DAWN_KEY] = 1  # the story's end card came long ago
 	g.wallet.zl = 100000  # Mirek calls once something can be bought
 	await _clear()
@@ -198,7 +206,7 @@ func _on() -> PackedStringArray:
 		out.append("%s walks up" % g.stories.defs[g.stories.greeting]["id"])
 	if g.rivals.state == Rivals.State.PROMPT:
 		out.append("rival prompt")
-	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL]:
+	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL, ClosedRace.SPOT_PILL]:
 		if hud.pill_shown(p):
 			out.append("%s button" % p)
 	if out.is_empty() and hud.card_showing():
@@ -330,6 +338,7 @@ func _places() -> Dictionary:
 		out["round-up depot"] = {"is": g.jobs.roundup.tag, "at": _flat(g.jobs.roundup.depots[0]["at"])}
 	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
 	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
+	out["street race's start"] = {"is": ClosedRace.SPOT_PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is ClosedRace)[0]._spots[0]["at"]}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
@@ -722,6 +731,6 @@ func _enter(name: String) -> Activity:
 			hud.press_card(0)
 		elif g.rivals.state == Rivals.State.PROMPT:
 			hud.challenge_pressed.emit()
-		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL):
+		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL) or hud.pill_shown(ClosedRace.SPOT_PILL):
 			hud.press_pill()
 	return null

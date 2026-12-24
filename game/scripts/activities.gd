@@ -490,6 +490,12 @@ func grounded() -> Array:
 	return []
 
 
+## The pause menu's tow truck: true when the run that is on has put the player back its own way.
+func recover_player() -> bool:
+	var a := current()
+	return a != null and a.recover_player()
+
+
 ## Why the helicopter may not land: [Polish, English] from the run whose load hangs under it, [] with none.
 func load_words() -> Array:
 	var a := current()
