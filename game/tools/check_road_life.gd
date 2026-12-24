@@ -1439,6 +1439,7 @@ func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 	var cam: Camera3D = bits[6]
 	var g := life.graph
 	life.elka_on = true
+	life.stall_on = true  # the rules hold also in a build that ships with it off (STALL_ON)
 	var at := g.point_at(0, 100.0, g.lane_offset(0, 0))
 	car.global_position = Vector3(at.x, 0.0, at.y)
 	car.rotation.y = -PI * 0.5
