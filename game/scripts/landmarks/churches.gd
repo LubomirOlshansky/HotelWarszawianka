@@ -688,7 +688,7 @@ const JEZ_PRES := -29.0             ## where the lower presbytery roof begins
 const JEZ_EAVE := 22.8
 const JEZ_TRIM := Color("#efe6d2")   ## the cream pilasters and surrounds (F's photos)
 const JEZ_PINK := Color("#dd8f82")   ## the dusty pink plaster (F's day photos)
-const JEZ_ROOF := Color("#6a4d44")   ## the dark roofs (F's photos)
+const JEZ_ROOF := Color("#a85a4a")   ## red tiles, a little brown (2026-12-24, the 3D view; it was near black)
 const JEZ_TOWER := Vector2(6.3, -32.0)    ## the tower's decagon (LoD2), local u, v
 const JEZ_TURRET := Vector2(14.18, -32.6) ## the turret on the presbytery's ridge (LoD2 13.2, -32.1)
 
@@ -858,11 +858,13 @@ func _build_jezuici(site: Dictionary) -> void:
 	_prism(_jez_ring(tc, 3.3, 10), g + 44.5, g + 45.0, JEZ_TRIM, JEZ_TRIM, M_STONE, M_STONE)
 	_jez_openings(tc, 3.2, g + 25.5, g + 29.6, 0.45, 2, true)
 	_jez_openings(tc, 3.2, g + 35.8, g + 39.8, 0.62, 1, true)
-	# the green helm: a flared lip, a waist, the cream lantern with dark openings, the onion cap, ball and cross
-	_jez_stack(tc, [[3.0, 45.0], [3.55, 46.7], [2.7, 48.3], [1.7, 50.0]], PAL_PATINA_COPPER)
-	_prism(_jez_ring(tc, 1.35, 10), g + 50.0, g + 53.0, JEZ_TRIM, JEZ_TRIM, M_STONE, M_STONE)
-	_jez_openings(tc, 1.35, g + 50.6, g + 52.0, 0.32, 2, false)
-	_jez_stack(tc, [[1.7, 53.0], [1.55, 54.0], [0.9, 55.0], [0.3, 55.9]], PAL_PATINA_COPPER)
+	# the copper band under the bell stage, then the tall helm all in copper (3D view, 2026-12-24): a wide lip,
+	# a steep skirt, the lantern with dark openings, a pointed cap, ball and cross
+	_prism(_jez_ring(tc, 3.42, 10), g + 33.5, g + 34.6, PAL_PATINA_COPPER, PAL_PATINA_COPPER, M_STONE, M_STONE)
+	_jez_stack(tc, [[3.1, 45.0], [3.4, 46.0], [2.75, 47.4], [2.1, 49.4], [1.75, 50.4]], PAL_PATINA_COPPER)
+	_prism(_jez_ring(tc, 1.4, 10), g + 50.4, g + 53.0, PAL_PATINA_COPPER, PAL_PATINA_COPPER, M_STONE, M_STONE)
+	_jez_openings(tc, 1.4, g + 50.8, g + 52.1, 0.34, 2, false)
+	_jez_stack(tc, [[1.85, 53.0], [1.3, 54.1], [0.6, 55.0], [0.3, 55.9]], PAL_PATINA_COPPER)
 	_prism(_circle(tw, 0.3, 6), g + 55.9, g + 56.6, PAL_GOLD, PAL_GOLD, M_STONE, M_STONE)
 	_lbox(tc.x, tc.y, 0.07, 0.07, g + 56.6, g + 59.2, PAL_GOLD, M_STONE, PAL_GOLD)
 	_lbox(tc.x, tc.y, 0.45, 0.07, g + 57.8, g + 58.05, PAL_GOLD, M_STONE, PAL_GOLD)
@@ -8187,20 +8189,17 @@ func _anna_tower() -> void:
 			_kbox(u - 0.03, u + 0.03, rv - 0.03, rv + 0.03, g + 25.1, g + 26.15, ANNA_IRON)
 	_a = ax
 	_b = bx
-	# the green copper lantern, about half the tower's width (Fable 2026-11-26): an octagon of
-	# pilasters with arched openings, a cornice, a low dome
+	# the green copper canopy, about half the tower's width: eight posts one can see between, a frieze
+	# and a low pointed roof with wide eaves (3D view, 2026-12-24; it was a closed drum with a dome)
 	var c := _o
-	_prism(_circle(c, 2.7, 8), g + 25.1, g + 29.6, ANNA_COPPER.darkened(0.05), Color(0, 0, 0, 0), M_STONE)
+	_prism(_circle(c, 2.6, 8), g + 25.1, g + 25.7, ANNA_COPPER.darkened(0.1), ANNA_COPPER.darkened(0.25), M_STONE, M_STONE)
 	for k in 8:
-		var ang := TAU * float(k) / 8.0 + TAU / 16.0
-		var o2 := Vector2(cos(ang), sin(ang))
-		var along := Vector2(-o2.y, o2.x)
-		var at := c + o2 * 2.5
-		_arch_panel(at, along, o2, 0.62, g + 25.4, g + 28.0, ANNA_DOOR, 0.04, M_GLASS)
-		_kbox_world(c + Vector2(cos(ang - TAU / 16.0), sin(ang - TAU / 16.0)) * 2.75, 0.22, g + 25.1, g + 29.6, ANNA_COPPER)
-	_frustum(_circle(c, 3.1, 8), g + 29.6, _circle(c, 3.0, 8), g + 30.3, ANNA_COPPER.lightened(0.05))
-	_frustum(_circle(c, 2.85, 8), g + 30.3, _circle(c, 2.2, 8), g + 31.4, ANNA_COPPER)
-	_frustum(_circle(c, 2.2, 8), g + 31.4, _circle(c, 0.45, 8), g + 32.6, ANNA_COPPER.lightened(0.04))
+		var ang := TAU * float(k) / 8.0
+		_kbox_world(c + Vector2(cos(ang), sin(ang)) * 2.35, 0.27, g + 25.7, g + 28.5, ANNA_COPPER)
+	_prism(_circle(c, 2.7, 8), g + 28.4, g + 29.6, ANNA_COPPER, ANNA_COPPER, M_STONE, M_STONE)
+	_frustum(_circle(c, 2.7, 8), g + 29.6, _circle(c, 3.25, 8), g + 29.9, ANNA_COPPER.lightened(0.05))
+	_frustum(_circle(c, 3.25, 8), g + 29.9, _circle(c, 1.7, 8), g + 31.4, ANNA_COPPER.lightened(0.04))
+	_frustum(_circle(c, 1.7, 8), g + 31.4, _circle(c, 0.35, 8), g + 32.6, ANNA_COPPER.lightened(0.08))
 	_prism(_circle(c, 0.35, 8), g + 32.6, g + 33.3, ANNA_COPPER, ANNA_COPPER, M_STONE, M_STONE)
 	_lbox(0.0, 0.0, 0.07, 0.07, g + 33.3, g + 35.1, ANNA_GOLD, M_STONE, ANNA_GOLD)
 	_lbox(0.0, 0.0, 0.45, 0.07, g + 34.3, g + 34.55, ANNA_GOLD, M_STONE, ANNA_GOLD)
@@ -8540,29 +8539,28 @@ func _dpl_back(g: float, foot: float) -> void:
 ## with a tall pointed window, a pointed portal porch and pinnacles on the buttresses.
 ## Spec docs/landmarks/specs/archikatedra.md.
 ## Frame: origin at the front's west corner (outline point (-741.3, -1633.0)), u along the 27.6 m
-## front, +v out of it (south-west). Heights are estimates (no photo here).
+## front, +v out of it (south-west). Heights from the 3D view and LoD2 (2026-12-24).
 const ARCH := Vector2(-741.3, -1633.0)
 const ARCH_AXIS := Vector2(0.685, 0.729)
 const ARCH_MID := 13.8
-const ARCH_BRICK := Color("#9a4b38")
+const ARCH_BRICK := Color("#bf7259")   # the 3D view and street photos: warm salmon brick, not dark red (2026-12-24)
 const ARCH_TRIM := Color("#c8b393")
 const ARCH_ROOF := Color("#5e3a30")
 const ARCH_GLASS := Color("#262a2e")
 const ARCH_GOLD := Color("#c9a24a")
 const ARCH_COPPER := Color("#6f9a8a")   # photo 3: the ridge lantern's weathered copper
 const CATH_SPLAY := Color("#e8e1d2")    # the window splays (photo 1: white plaster)
-const CATH_PANEL := Color("#e3dccf")    # the gable's cream panels
-## The nave roof (F, 2026-11-09, photos E06-E08): the LoD2 mass is a flat slab to about 18.5 m over
-## the ground; a steep copper gable stands on it, eaves 0.7 m under the slab's top so the slab is
-## hidden inside, ridge along the nave's axis (u 14.2, half width 14.2 m, from the front gable
-## back to the tower at v -46).
+const CATH_PANEL := Color("#e8cdbb")    # the gable's cream panels
+## The nave's steep roof is LoD2's own (ridge at map height 45, 14.2 m to each eave). A hand-built gable
+## stood here from 2026-11-09, when LoD2 was a flat slab; it lay hidden inside and went on 2026-12-24.
 ## The roof is sheet copper gone green, not tile (2026-11-14: photo 3 shows the seamed copper sheets
 ## round the ridge turret, the orthophoto the whole roof grey-green; it was red-brown tile #85402f).
-const CATH_COPPER_ROOF := Color("#829a8f")
-const CATH_EAVE := 17.8
-const CATH_RISE := 11.2
-const CATH_NAVE_U := 14.2
-const CATH_NAVE_BACK := -46.0
+const CATH_COPPER_ROOF := Color("#a6cab4")  # bright verdigris (2026-12-24, the 3D view; it was a dull grey-green)
+const CATH_TOWER := Color("#ece7db")
+const CATH_TOWER_TILE := Color("#c8664a")
+const CATH_RIDGE := 45.8  # map height of LoD2's ridge
+const CATH_SLOPE := 1.79  # how far its roof falls for each metre from the ridge
+const CATH_NAVE_BACK := -41.9
 
 
 func _build_archikatedra(_site: Dictionary) -> void:
@@ -8610,7 +8608,7 @@ func _build_archikatedra(_site: Dictionary) -> void:
 	_mode = M_STONE
 	# the stepped gable: six levels, the outer one the full width
 	var base := g + body_top + 1.2
-	var tops := [4.4, 7.7, 11.0, 14.3, 17.6, 20.9]
+	var tops := [4.6, 8.7, 12.8, 16.9, 21.0, 25.1]  # the top step stands level with the roof's ridge (3D view)
 	for i in 6:
 		var hw := 13.0 - 2.2 * float(i)
 		var ty: float = base + float(tops[i])
@@ -8625,28 +8623,77 @@ func _build_archikatedra(_site: Dictionary) -> void:
 	_arch_panel(_w(m, 1.2), _a, _b, 0.6, base + 6.0, base + float(tops[5]) - 2.4, ARCH_BRICK.lightened(0.25), 0.03, M_STONE_LIT)
 	# the cross on the top step
 	var cy := base + float(tops[5]) + 0.3
-	_lbox(m, 0.62, 0.14, 0.14, g + body_top + 1.2 + 20.9, g + body_top + 1.2 + 24.4, ARCH_GOLD, M_STONE, ARCH_GOLD)
+	_lbox(m, 0.62, 0.14, 0.14, cy - 0.3, cy + 3.2, ARCH_GOLD, M_STONE, ARCH_GOLD)
 	_lbox(m, 0.62, 0.7, 0.14, cy + 2.0, cy + 2.4, ARCH_GOLD, M_STONE, ARCH_GOLD)
-	# the lantern on the roof ridge behind (photo 3): an octagonal copper bell turret with a
-	# pointed cap, a ball and a cross
-	# The nave roof: a steep copper gable over the LoD2 slab, the ridge along the nave (see CATH_*)
-	var eave := g + CATH_EAVE
-	var ridge := eave + CATH_RISE
-	var fa := _a
-	var fb := _b
-	_a = fb
-	_b = fa
-	_gable(-1.0, CATH_NAVE_BACK, CATH_NAVE_U, 14.2, eave, CATH_RISE, ARCH_BRICK, CATH_COPPER_ROOF, true)
-	_a = fa
-	_b = fb
-	# a stone ridge cap and the ridge's end blocks
-	_lbox(CATH_NAVE_U, (-1.0 + CATH_NAVE_BACK) * 0.5, 0.22, absf(CATH_NAVE_BACK + 1.0) * 0.5, ridge - 0.05, ridge + 0.25, ARCH_TRIM, M_STONE, ARCH_TRIM)
-	var tc := _w(CATH_NAVE_U, -20.0)
-	_prism(_circle(tc, 0.9, 8), g - 0.6, ridge + 0.2, ARCH_BRICK, ARCH_BRICK, M_STONE, M_STONE)  # the shaft inside the nave, so the turret stands on something
-	_prism(_circle(tc, 0.95, 8), ridge + 0.2, ridge + 4.2, ARCH_COPPER, ARCH_COPPER, M_STONE, M_STONE)
-	_frustum(_circle(tc, 1.25, 8), ridge + 4.2, _circle(tc, 0.12, 8), ridge + 7.2, ARCH_COPPER, ARCH_COPPER)
-	_lbox_at(tc, 0.07, ridge + 7.2, ridge + 9.0, ARCH_GOLD)
+	# The east gable over the lower chancel: seven white blind lancets that follow the roof (3D view).
+	for k in range(-3, 4):
+		var foot := 31.4 if k == 0 else 23.4
+		var head := CATH_RIDGE - CATH_SLOPE * absf(k * 3.0) - 3.6
+		if head > foot:
+			_arch_panel(_w(_cath_ridge_u(CATH_NAVE_BACK) + k * 3.0, CATH_NAVE_BACK), _a, -_b, 0.55, foot, head, CATH_SPLAY, 0.12, M_STONE_LIT)
+	# the small copper turret on the far end of the chancel's ridge: open octagon, cap, ball
+	var tc := _w(18.0, -55.6)
+	_prism(_circle(tc, 0.75, 8), 29.2, 32.9, ARCH_COPPER, ARCH_COPPER, M_STONE, M_STONE)
+	_frustum(_circle(tc, 1.05, 8), 32.9, _circle(tc, 0.1, 8), 35.3, ARCH_COPPER, ARCH_COPPER)
+	_lbox_at(tc, 0.07, 35.3, 36.5, ARCH_GOLD)
 	_collide(_rect(m, 1.0, 4.4, 1.4))
+	_cath_bell_tower(g)
+	_cath_chapel(g)
+	# Three rows of small copper vents down the long slope the square sees, on LoD2's own roof.
+	for row in 3:
+		for k in 6:
+			var v := -6.0 - k * 5.8 - row * 1.8
+			var off := 3.0 + row * 3.4
+			var y := CATH_RIDGE - CATH_SLOPE * off
+			_lbox(_cath_ridge_u(v) + off, v, 0.3, 0.16, y - 0.8, y + 0.7, ARCH_COPPER.darkened(0.35), M_STONE)
+
+
+## Where LoD2's ridge runs: it leaves the front's middle by 2 m on its way back.
+func _cath_ridge_u(v: float) -> float:
+	return 14.6 + (-1.9 - v) * 0.055
+
+
+## The bell tower at the front's right-hand corner (2026-12-24): white plaster with round-headed
+## openings under a flat tiled pyramid. LoD2 has its mass and roof, which the skin painted brick
+## and copper, so this one stands 25 cm round it. Its corner points, tops: the laser model's.
+func _cath_bell_tower(g: float) -> void:
+	var u := 33.2
+	var v := -2.6
+	var hu := 4.75
+	var hv := 5.25
+	var top := 30.7
+	var tower := _rect(u, v, hu, hv)
+	_prism(tower, g - 0.6, top, CATH_TOWER, CATH_TOWER, M_STONE_LIT, M_STONE)
+	_collide(tower)
+	for y: float in [18.4, top - 0.45]:
+		_lbox(u, v, hu + 0.16, hv + 0.16, y, y + 0.35, CATH_SPLAY, M_STONE_LIT, CATH_SPLAY)
+	for side: Array in [[_w(u, v + hv), _a, _b], [_w(u + hu, v), _b, _a], [_w(u - hu, v), _b, -_a], [_w(u, v - hv), _a, -_b]]:
+		_arch_panel(side[0], side[1], side[2], 1.15, 23.2, 26.4, CATH_SPLAY.darkened(0.12), 0.04, M_STONE_LIT)
+		_arch_panel(side[0], side[1], side[2], 0.85, 23.5, 26.4, ARCH_GLASS, 0.08, M_STONE)
+	_mode = 0.3  # below 1: the shader's tile courses
+	var eaves := _rect(u, v, hu + 0.45, hv + 0.45)
+	var peak := Vector3(_w(u, v).x, top + 4.75, _w(u, v).y)
+	for i in eaves.size():
+		var p := eaves[i]
+		var q := eaves[(i + 1) % eaves.size()]
+		var a := Vector3(p.x, top, p.y)
+		var b := Vector3(q.x, top, q.y)
+		var n := (b - a).cross(peak - a).normalized()
+		_tri(a, b, peak, n if n.y > 0.0 else -n, CATH_TOWER_TILE, -Vector2.ONE, -Vector2.ONE, -Vector2.ONE, -1.0)
+	_mode = M_STONE
+
+
+## The domed chapel at the nave's far corner on Dziekania's side: a brick drum, a low copper dome.
+func _cath_chapel(g: float) -> void:
+	var c := _w(27.4, -48.2)
+	_prism(_circle(c, 4.9, 12), g - 0.6, 18.3, ARCH_BRICK, ARCH_BRICK, M_GOTHIC_LIT, M_STONE)
+	_collide(_circle(c, 4.9, 12))
+	var none := Color(0, 0, 0, 0)
+	_mode = M_STONE
+	var ring := [[5.15, 18.3], [4.6, 19.9], [3.4, 21.2], [1.8, 22.0], [0.2, 22.3]]
+	for i in range(1, ring.size()):
+		_frustum(_circle(c, ring[i - 1][0], 12), ring[i - 1][1], _circle(c, ring[i][0], 12), ring[i][1], CATH_COPPER_ROOF, CATH_COPPER_ROOF if i == ring.size() - 1 else none)
+	_arch_panel(c + _a * 4.75, _b, _a, 0.8, 13.6, 16.0, ARCH_GLASS, 0.08, M_STONE)
 
 
 # --- Krakowskie Przedmieście from photos (2026-11-02; first pass K1-K5 2026-11-01) -------------
