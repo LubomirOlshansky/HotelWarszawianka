@@ -401,6 +401,10 @@ func _build_mirow_market(site: Dictionary) -> void:
 			[142.2, 3.0, 1.9, 1.7], [142.2, 9.0, 1.9, 1.8], [142.2, 28.5, 1.9, 1.7], [142.2, 34.0, 1.9, 1.8]]:
 		_mm_tarp(spot[0], spot[1], spot[2], spot[3], Color(MM_TARPS[(i * 7 + 3) % MM_TARPS.size()]), i)
 		i += 1
+	# white tents in the lane between Hala Mirowska and the bazaar
+	for u: float in [58.0, 64.5, 71.0, 77.5, 84.0, 90.5]:
+		_mm_tarp(u, -13.0, 2.4, 1.7, MS_LEDGE, i)
+		i += 1
 	for z: PackedVector2Array in site["zone"]:
 		if _area(z) > 20.0:
 			_collide(z)
@@ -709,8 +713,8 @@ func _strip_quad(u0: float, u1: float, v0: float, v1: float, y: float, colour: C
 ## storeys of triple windows between giant pilasters, a deep cornice and an attic. Frame: origin at
 ## the south-west corner, u along the avenue to the north, v away from it.
 const JP_AXIS := Vector2(-0.48564, -0.87416)
-const JP_WALL := Color("#b7ab9b")
-const JP_BASE := Color("#c9b28c")
+const JP_WALL := Color("#bab1a4")
+const JP_BASE := Color("#c6b69c")
 const JP_TRIM := Color("#cfc6b6")
 const JP_PANEL := Color("#8d7f70")
 

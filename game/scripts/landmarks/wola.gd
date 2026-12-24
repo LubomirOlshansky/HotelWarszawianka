@@ -9453,9 +9453,9 @@ func _build_atrium_plaza(site: Dictionary) -> void:
 	_mode = M_STONE
 	var origin := Vector2(-1992.0, -550.0)
 	kit_front(origin, origin + Vector2(0.968, -0.251))
-	var wall := Color("#bda396")
+	var wall := Color("#b99c94")
 	var base := Color("#865e58")
-	var roof := Color("#555153")
+	var roof := Color("#4d5057")
 	var roof_glass := Color("#4d627a")
 	var plant := Color("#9a9ca0")
 	var ground := _g - 1.0
