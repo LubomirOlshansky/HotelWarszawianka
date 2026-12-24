@@ -70,6 +70,8 @@ const KNOWN := {
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
 	"plac_powstancow": {"zfight": 77, "float": 34},
 	"tamka": {"zfight": 364, "float": 20},
+	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
+	"mdm_life": {"zfight": 364, "float": 4},
 	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"norblin_lane": {"zfight": 56, "float": 284, "low": 8},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
@@ -91,10 +93,10 @@ var problems: Array[String] = []
 var notes: Array[String] = []
 ## What a place hands to `ctx["parked"]` (SoftThings.add_parked) in `_mdm_square`.
 var grabbed: Array[Transform3D] = []
-var _mdm_rows: Array = []
+var _mdm_rows := {}  ## place name: its car rows on the first map, the second map must give the same
 
 
-func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color], fixture: String) -> void:
+func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color], part: String, fixture: String) -> void:
 	grabbed.append_array(spots)
 	var soft := SoftThings.new()
 	soft.add_parked(spots, mesh, material, paints)
@@ -110,7 +112,7 @@ func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, pai
 	if mm == null or mm.instance_count != spots.size() or paints.size() != spots.size() \
 			or not mm.use_custom_data or mm.use_colors != Models.InstanceBuffers.widen \
 			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != 96:
-		problems.append("mdm_square (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % fixture)
+		problems.append("%s (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % [part, fixture])
 		soft.free()
 		return
 	var read_slots := not mm.buffer.is_empty()
@@ -122,23 +124,23 @@ func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, pai
 		var code := roundi(paint.a)
 		if ids.has(id) or parked == null or parked.slot != i or not parked.bay.is_equal_approx(spots[i]) \
 				or code < 0 or code > 15 or float(code) != paint.a:
-			problems.append("mdm_square (%s): invalid bay, slot or preset for %s" % [fixture, id])
+			problems.append("%s (%s): invalid bay, slot or preset for %s" % [part, fixture, id])
 		if read_slots:
 			var stored := mm.get_instance_custom_data(i)
 			if stored.r8 != paint.r8 or stored.g8 != paint.g8 or stored.b8 != paint.b8 or stored.a != paint.a \
 					or not mm.get_instance_transform(i).is_equal_approx(spots[i]) \
 					or (mm.use_colors and not mm.get_instance_color(i).is_equal_approx(Color.WHITE)):
-				problems.append("mdm_square (%s): slot %d did not retain its transform, paint and preset" % [fixture, i])
+				problems.append("%s (%s): slot %d did not retain its transform, paint and preset" % [part, fixture, i])
 		ids[id] = true
 		outlines[code >> 2] = true
 		finishes[code & 3] = true
 		rows.append([id, Vector2(at.x, at.z), spots[i].basis, paint])
 	if outlines.size() != 4 or finishes.size() < 3:
-		problems.append("mdm_square (%s): expected four outlines and at least three finishes in its parking rows" % fixture)
-	if _mdm_rows.is_empty():
-		_mdm_rows = rows
-	elif rows != _mdm_rows:
-		problems.append("mdm_square: runtime and phone index differ in bay IDs, order, headings or packed looks")
+		problems.append("%s (%s): expected four outlines and at least three finishes in its parking rows" % [part, fixture])
+	if not _mdm_rows.has(part):
+		_mdm_rows[part] = rows
+	elif rows != _mdm_rows[part]:
+		problems.append("%s: runtime and phone index differ in bay IDs, order, headings or packed looks" % part)
 	soft.free()
 
 
@@ -612,7 +614,7 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 			x = float(edit[1])
 			z = float(edit[2])
 			yaw = float(edit[3])
-		if x < -600.0 or x > -400.0 or z < 1200.0 or z > 1450.0:
+		if x < -700.0 or x > -360.0 or z < 1080.0 or z > 1480.0:
 			continue
 		baked.append(_car_foot(x, z, yaw))
 		baked_at.append(Vector2(x, z))
@@ -636,6 +638,15 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 				hits += 1
 				problems.append("mdm_square: a car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
 						here.x, here.y, baked_at[k].x, baked_at[k].y])
+	for i in grabbed.size():
+		var at := grabbed[i].origin
+		for j in i:
+			var other := grabbed[j].origin
+			if at.distance_to(other) < 6.0 and not Geometry2D.intersect_polygons(
+					_car_foot(at.x, at.z, grabbed[i].basis.get_euler().y),
+					_car_foot(other.x, other.z, grabbed[j].basis.get_euler().y)).is_empty():
+				hits += 1
+				problems.append("mdm_square: two place cars overlap at (%.2f, %.2f)" % [at.x, at.z])
 	# The pub: rays in from 2 m outside every wing wall must hit a face on the wall, and the shape
 	# must collide from both sides (the wings are wound opposite ways).
 	var body := place.get_node_or_null("MdmPavilionCollider") as StaticBody3D
@@ -680,12 +691,16 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 
 func _make_mdm(map: Node3D, ctx: Dictionary, fixture: String) -> Array:
 	var c2 := ctx.duplicate()
-	c2["parked"] = _grab_parked.bind(fixture)
 	grabbed.clear()
 	var place: Node3D = (load("res://scripts/mdm_square.gd") as GDScript).new()
 	var col := Collector.new()
-	place.set("map", map)
-	place.set("ctx", c2)
-	place.set("hub", col)
-	place.call("build")
+	# mdm_life.gd's cars (the colonnade's row, the yards) keep the same rules, and off each other
+	var life: Node3D = (load("res://scripts/mdm_life.gd") as GDScript).new()
+	for one: Node3D in [place, life]:
+		one.set("map", map)
+		c2["parked"] = _grab_parked.bind("mdm_square" if one == place else "mdm_life", fixture)
+		one.set("ctx", c2)
+		one.set("hub", col)
+		one.call("build")
+	life.free()
 	return [place, col]
