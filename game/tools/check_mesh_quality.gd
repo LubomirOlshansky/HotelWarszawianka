@@ -21,11 +21,11 @@ extends SceneTree
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
 ## `--part=I/N` judges every N-th site (sorted by key, I from 1) so CI can run the sites in N jobs
-## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, signs, SUNKEN) go to
-## part 1 (signs, SUNKEN, kit) and part N (era sites); with no `--part` the run does all of it.
+## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, SUNKEN) go to
+## part 1 (SUNKEN, kit) and part N (era sites), each part judges its own sites' signs; with no `--part` the run does all of it.
 ## `--times` prints the seconds each site took (the slowest ten at the end) to find a slow one.
 ## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
-## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
+## `--site=KEY` judges that one site alone (budget, defects, signs; no sampler or SUNKEN checks): the
 ## builder's inner loop takes seconds instead of the whole run's minutes (Ufficio Primo pilot,
 ## 2026-11-26: 6.5 min in the cloud). The whole run stays the gate (verify step and CI).
 
@@ -905,6 +905,7 @@ func _initialize() -> void:
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
+		_judge_signs(marks.signs)
 		map.free()
 		for n in notes:
 			print("  note: " + n)
@@ -980,17 +981,7 @@ func _initialize() -> void:
 			_judge(key, found)
 		lm_script.era = 2026
 		era_map.free()
-	# Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS):
-	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
-	# than the atlas is cut off (HOTEL EUROPEJSKI).
-	var words := Neon.all_words()
-	for sign: Array in marks.signs:  # each part holds the signs of the sites it built (part 1 alone missed two thirds)
-		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
-		if not words.has(sign[0]) and not problems.has(miss):
-			problems.append(miss)
-		var wide := "sign %s: wider than the neon atlas (neon_signs.gd ATLAS_W)" % sign[0]
-		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
-			problems.append(wide)
+	_judge_signs(marks.signs)
 	for key: String in BUDGET:
 		# In a part: its own sites, the kit sampler (part 1) and the era sites no 2026 part builds (last part).
 		if parts > 1:
@@ -1162,6 +1153,21 @@ func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
 		missing.erase(code)
 	if not missing.is_empty():
 		problems.append("%s: missing curtain profiles %s" % [key, missing.values()])
+
+
+## Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS): a
+## missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider than the
+## atlas is cut off (HOTEL EUROPEJSKI). `signs` holds only the sites this run built, so every part
+## judges its own: while part 1 alone did, two thirds of the signs went unread (KEBAB FM, 2026-12-24).
+func _judge_signs(signs: Array) -> void:
+	var words := Neon.all_words()
+	for sign: Array in signs:
+		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
+		if not words.has(sign[0]) and not problems.has(miss):
+			problems.append(miss)
+		var wide := "sign %s: wider than the neon atlas (neon_signs.gd ATLAS_W)" % sign[0]
+		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
+			problems.append(wide)
 
 
 ## Compare the emitted roof on flat ground against the LoD2 survey or the highest OSM part.

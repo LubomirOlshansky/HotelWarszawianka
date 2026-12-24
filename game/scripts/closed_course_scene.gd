@@ -29,8 +29,11 @@ const Lang := preload("res://scripts/lang.gd")
 
 ## The solid class of its colliders (data/object_palette.json: a guard rail on the ground, hard).
 const SOLID := &"guard_ground"
-## The road's paint lies this far over the ground (m): over map_builder.gd's Y_MARK.
-const PAINT_Y := 0.09
+## The road's paint lies this far over the ground (m): over map_builder.gd's Y_MARK by enough for the road's drawn
+## surface, which stands up to about 0.2 m over `ground_height` (at 0.09 the start line was never seen, 2026-12-24).
+const PAINT_Y := 0.24
+## Paint in the ground's material: its depth bias, over the road's own markings, and the layer of worn paint.
+const PAINT_UV := Vector2(0.6, 7.0)
 ## The map's ground is taken only this near the course's own height (m): else it is a deck overhead.
 const Y_TRUST := 3.0
 
@@ -75,6 +78,11 @@ const WARN_AT: Array[float] = [75.0, 50.0, 25.0]
 ## With rails the posts stand past them.
 const RAIL_POST_OUT := 2.4
 
+## The board at a race's start in the street (m), turned so far to the road (radians).
+const START_BOARD := Vector2(4.2, 2.3)
+const START_TURN := 0.15
+const START_FOOT := 1.9
+
 ## The street level's stands go in lots of this many metres of the lap.
 const STREET_RUN := 60.0
 ## The houses go in longer ones: the row on one street is one mesh.
@@ -113,7 +121,7 @@ var _gate_meshes: Array[ArrayMesh] = []
 
 ## Builds the course once: its meshes under this node, its colliders on one body under `solids`.
 ## `map` gives the ground's height (`ground_height`, where it has one), `material` is the models'.
-func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) -> void:
+func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, ground: Material = null) -> void:
 	if _static != null:
 		return
 	_course = course
@@ -142,7 +150,10 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	for i in frames.size():
 		var lit := _begin()
 		if i == 0:
-			_start_line(st, lit, frames[0])
+			var paint := _begin()
+			_start_line(st, lit, paint if ground != null else st, frames[0])
+			if ground != null:
+				_piece(self, paint, ground, "StartPaint")
 		else:
 			if not railed:
 				_boards(st, frames[i])
@@ -517,9 +528,10 @@ func _gate(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 
 # --- start and finish ------------------------------------------------------------------------
 
-## The checkered line on the road and the gantry over it, its posts' colliders, and in `lit` the
-## gantry's lights.
-func _start_line(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
+## The checkered line on the road (in `paint_st`, for the ground's material: the road is drawn nearer to the lens
+## than it lies, ground.gdshader, and covers everything flat that isn't) and the gantry over it, its posts'
+## colliders, and in `lit` the gantry's lights.
+func _start_line(st: SurfaceTool, lit: SurfaceTool, paint_st: SurfaceTool, f: Dictionary) -> void:
 	var g := _across(f)
 	var clear := CLEARANCE if _course.view < 0 else CLEARANCE_LENS
 	var basis: Basis = g["basis"]
@@ -543,7 +555,7 @@ func _start_line(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 			var cz := (row - 1) * 0.7
 			var p := px * Vector3(cx, 0, cz)
 			var h := _height(Vector2(p.x, p.z), f["y"]) + PAINT_Y
-			_flat(st, Vector3(p.x, h, p.z), basis, Vector2(cw, 0.7), WHITE if (i + row) % 2 == 0 else BLACK)
+			_paint(paint_st, Vector3(p.x, h, p.z), basis, Vector2(cw, 0.7), WHITE if (i + row) % 2 == 0 else BLACK)
 	for p: Vector2 in [left, right]:
 		var post := Transform3D(basis, Vector3(p.x, _height(p, f["y"]), p.y))
 		var top := clear + 1.5
@@ -583,6 +595,60 @@ func _banner_name(st: SurfaceTool, xf: Transform3D, y: float, room: float) -> vo
 		# The reader of the -z face looks along +z, so his right is -x.
 		var origin := xf * Vector3(-face * wide * px * 0.5, top, face * 0.075)
 		PixelFont.add_quads(st, text, origin, xf.basis.x * face, Vector3.DOWN, px, LIME, Models.LIT_SIGN)
+
+
+## What stands in the street where a race starts while no race is on (closed_race.gd): the course's board with
+## its name on both faces, two barrier blocks beside it, and a chequered line on the asphalt across the circle
+## (`circle`, in its own frame). Its origin is on the pavement, -z the way the street is driven. One mesh, and a
+## collider that goes with it.
+static func start_board(text: String, circle: Vector3, material: Material) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RaceStart"
+	var st := _begin()
+	var face := Transform3D(Basis(Vector3.UP, START_TURN), Vector3(0.9, 0, 0))
+	var w := START_BOARD.x
+	var h := START_BOARD.y
+	var foot := START_FOOT
+	for x: float in [-w * 0.4, w * 0.4]:
+		_box(st, face, Vector3(x, foot * 0.5, 0), Vector3(0.12, foot, 0.12), STEEL)
+		_box(st, face, Vector3(x, 0.06, 0), Vector3(0.3, 0.12, 0.8), FOOT)
+	_box(st, face, Vector3(0, foot + h * 0.5, 0), Vector3(w, h, 0.12), NAVY)
+	_box(st, face, Vector3(0, foot + h + 0.08, 0), Vector3(w + 0.1, 0.16, 0.2), PINK, Models.LIT_SIGN)
+	var px := minf(0.12, (w - 0.3) / maxf(PixelFont.width(text.to_upper()), 1.0))
+	for side: float in [-1.0, 1.0]:
+		var wide := PixelFont.width(text.to_upper()) * px
+		PixelFont.add_quads(st, text.to_upper(), face * Vector3(-side * wide * 0.5, foot + h - 0.42, side * 0.075), face.basis.x * side,
+				Vector3.DOWN, px, WHITE, Models.LIT_SIGN)
+		var seen := face * Transform3D(Basis(Vector3.UP, 0.0 if side < 0.0 else PI), Vector3.ZERO)
+		for i in 4:
+			_chevron(st, seen, Vector3((i - 1.5) * 0.9, foot + 0.48, -0.075), side, 0.62, 0.68, 0.28, LIME, Models.LIT_SIGN)
+	for k in 2:
+		for i in 4:
+			_box(st, Transform3D(Basis(Vector3.UP, 0.12 * k), Vector3(0.5, 0, 2.6)), Vector3(0, 0.3 + 0.6 * k, (i - 1.5) * 0.45),
+					Vector3(0.44, 0.58, 0.45), RED if (i + k) % 2 == 0 else WHITE)
+	for i in 14:
+		for side: float in [-1.0, 1.0]:
+			_box(st, face, Vector3((i - 6.5) * w / 14.0, foot + h - 0.15, side * 0.065), Vector3(w / 14.0, 0.3, 0.02), WHITE if i % 2 == 0 else BLACK)
+	# The chequered line on the asphalt, across the circle.
+	for i in 10:
+		for row in 2:
+			_flat(st, circle + Vector3((i - 4.5) * 0.5, PAINT_Y, (row - 3.0) * 0.5), Basis(), Vector2(0.5, 0.5), WHITE if (i + row) % 2 == 0 else BLACK)
+	var board := MeshInstance3D.new()
+	board.mesh = st.commit()
+	board.material_override = material
+	root.add_child(board)
+	var body := StaticBody3D.new()
+	body.set_meta(&"solid", SOLID)
+	for part: Array in [[Vector3(w, foot + h, 0.3), face * Transform3D(Basis(), Vector3(0, (foot + h) * 0.5, 0))],
+			[Vector3(0.5, 1.2, 1.8), Transform3D(Basis(), Vector3(0.5, 0.6, 2.6))]]:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = part[0]
+		cs.shape = box
+		cs.transform = part[1]
+		body.add_child(cs)
+	root.add_child(body)
+	return root
 
 
 # --- shared ----------------------------------------------------------------------------------
@@ -681,6 +747,20 @@ static func _lamp(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vecto
 		st.set_normal(normals[i])
 		st.set_uv(Vector2(Models.TRAFFIC_SIGNAL + Models.MORPH, 1.0))
 		st.add_vertex(at[i])
+
+
+## A flat piece of road paint, in the ground's material (PAINT_UV).
+static func _paint(st: SurfaceTool, at: Vector3, basis: Basis, size: Vector2, colour: Color) -> void:
+	var u := basis.x * size.x * 0.5
+	var v := basis.z * size.y * 0.5
+	var q := [at - u - v, at + u - v, at + u + v, at - u + v]
+	if (q[1] - q[0]).cross(q[2] - q[0]).y > 0.0:
+		q.reverse()
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		st.set_color(colour)
+		st.set_normal(Vector3.UP)
+		st.set_uv(PAINT_UV)
+		st.add_vertex(q[k])
 
 
 ## A flat quad on the road, `size` (across, along) in `basis`.
