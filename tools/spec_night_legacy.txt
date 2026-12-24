@@ -208,7 +208,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-towarowa22.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md

@@ -2250,6 +2250,7 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"towarowa",
 	"fuel",
 	"works",
 	"powstancow",

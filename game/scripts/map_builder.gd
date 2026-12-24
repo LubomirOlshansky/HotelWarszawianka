@@ -3765,6 +3765,15 @@ func _hold_grid() -> void:
 		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
 			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
 				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	for e: Array in GRID_HOLD_RINGS:
+		var ring := PackedVector2Array(e[0])
+		var r := Rect2(ring[0], Vector2.ZERO)
+		for q in ring:
+			r = r.expand(q)
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				if Geometry2D.is_point_in_polygon(Vector2(x0 + i * step, z0 + j * step), ring):
+					_t_h[j * nx + i] = clampf(_t_h[j * nx + i], float(e[1]), float(e[2]))
 
 
 ## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
@@ -3773,6 +3782,16 @@ func _hold_grid() -> void:
 ## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
 ## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
 const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
+## Turned plots held between two levels, [ring, at least m, at most m]. Towarowa 22 (2026-12-24): GUGiK flew
+## over the building pits and earth heaps, 2 m under and 1 m over the streets round them (12.2-13.3 m); the
+## finished quarter is level paving. The second ring is the strip along Towarowa, whose carriageway lies
+## at 12.2-12.5 m (held at 12.6 m it bulged under the traffic, check_walk SAG); the third is the pit's edge
+## by Prosta, where the street is lower too. Nodes a street stands on must keep the street's own level.
+const GRID_HOLD_RINGS: Array = [
+	[[Vector2(-2608.3, 469.3), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2533.4, 691.0)], 12.6, 13.4],
+	[[Vector2(-2621.6, 473.7), Vector2(-2608.3, 469.3), Vector2(-2533.4, 691.0), Vector2(-2546.7, 695.4)], 12.25, 13.4],
+	[[Vector2(-2585.6, 445.8), Vector2(-2527.8, 426.2), Vector2(-2523.0, 440.5), Vector2(-2580.8, 460.0)], 12.2, 13.4],
+]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).

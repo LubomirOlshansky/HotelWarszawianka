@@ -516,7 +516,6 @@ teatr_polski.md
 teppera_duckerta.md
 tides.md
 torwar2.md
-towarowa22.md
 tower75.md
 tower_white.md
 trojca.md
