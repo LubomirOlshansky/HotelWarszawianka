@@ -487,7 +487,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		"balloons": return _balloons()
 		"piano": return _piano()
 		"hoist": return _hoist()
-		"kite": return _kite()
+		"kite": return _kite("#f8f8f4", "#e8283c")
+		"kite_sun": return _kite("#ffd21f", "#f08a2c")
 		"laundry": return _laundry()
 		"kayak": return _boxes([[Vector3.ZERO, Vector3(0.62, 0.3, 2.6), "#f8f8f4"], [Vector3(0.0, 0.03, 0.0), Vector3(0.34, 0.24, 4.4), "#f8f8f4"],
 				[Vector3(0.0, 0.14, 0.2), Vector3(0.36, 0.06, 0.9), "#26282e"]])
@@ -574,15 +575,15 @@ static func _hoist() -> ArrayMesh:
 	return _boxes(list)
 
 
-## A white and red diamond kite with a tail, its face to whoever holds it.
-static func _kite() -> ArrayMesh:
+## A diamond kite of `top` colour with a `tail`, its face to whoever holds it: white and red, or the sunny yellow one.
+static func _kite(top: String, tail: String) -> ArrayMesh:
 	var list := []
 	for i in 9:
 		var y := -1.2 + i * 0.3
 		var w := 2.1 * (1.0 - absf(y - 0.3) / 1.6)
-		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), "#f8f8f4" if y > 0.2 else "#e8283c"])
+		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), top if y > 0.2 else tail])
 	for i in 6:
-		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), "#e8283c" if i % 2 == 0 else "#f8f8f4"])
+		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), tail if i % 2 == 0 else top])
 	return _boxes(list)
 
 
