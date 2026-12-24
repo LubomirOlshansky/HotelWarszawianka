@@ -38,7 +38,7 @@ Two radial one-way passages at bearings 37.9° and 68.3°, 11.9 m wide, crown 0.
 | Roadway on the deck | 5.9 m | 11.2 m, survey 11.20 m | fixed (r 34.1 to 45.3, tools/karowa_road.py) |
 | Two passages | 11.9 m at 37.9° and 68.3° | the same spans and bearings | match |
 | Gallery opening | none | a third arch, about 9.4 m wide | fixed (half width 4.7 m, glass 0.8 m deep) |
-| Cones at the east end | none | stone-clad half cones at both faces | fixed (r 4.0 and 3.6 m) |
+| Cones at the east end | none | stone-clad half cones at both faces | fixed (r 4.0 and 2.8 m) |
 | Pier walk in the pit | grass | a rounded paved nose | fixed (2.9 m deep) |
 | Forecourt | pavement and a 6 m lane | one sheet of setts out to the far kerb | fixed (tools/karowa_road.py) |
 
@@ -86,7 +86,7 @@ the viaduct). Colliders: the faces and the passages' sides (struct_wall), the ba
 
 Both roads' widths, kerbs, paint, the hatched wedge in the pit and the forecourt come from
 `tools/karowa_road.py`, which also prints the setts' lines for the ground shader (KR_LINE) and checks
-that the map, this model's kerbs and the shader agree. The seven parked cars are hand-kept in
+that the map, this model's kerbs and the shader agree. The six parked cars are hand-kept in
 `game/data/road_objects.json` (`karowa_forecourt`). The setts are in segmental arcs; a stone under
 about two pixels fades to a calm mottle. Each lane's wheel tracks are a little darker, and three soft
 paired arcs of rubber lie on the deck's bend (`kr_skid`): **no photo shows the marks**, F asked for

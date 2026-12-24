@@ -3839,6 +3839,7 @@ func _int_measure(ring: PackedVector2Array) -> Dictionary:
 
 ## Builds Intraco's two-storey dark green podium, skinned glass slab shaft with narrow-end notches, crown and collision (docs/landmarks/specs/intraco.md).
 func _build_intraco(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var podium: PackedVector2Array = site.get("outline", PackedVector2Array())
 	var frame: Dictionary = site.get("frame", {})
 	if podium.size() < 3 or frame.is_empty():
@@ -4106,6 +4107,7 @@ func _find_intraco_prime() -> void:
 
 ## Spans the double-height corner recess with the office block and adds two inset roof screens.
 func _build_intraco_prime(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var ring: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(ring)
 	_mode = M_STONE

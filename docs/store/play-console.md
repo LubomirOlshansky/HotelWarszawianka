@@ -135,11 +135,14 @@ Data types to tick, each **Collected** (not shared), **Processed ephemerally: no
 | --- | --- |
 | App activity → App interactions | sessions, jobs and races, districts and secrets found, setting changes |
 | App info and performance → Diagnostics | the frame-rate sample |
+| App info and performance → Crash logs | a launch or a session that ended without its end line: the loading stage, the seconds, left or lost, Android's own one-word reason (since `launch_lost`, build 23; no stack trace) |
 | Device or other IDs → Device or other IDs | the random install ID the SDK makes (no advertising ID) |
 
 Summary Play will show: "Data collected: App activity, App info and performance, Device or other
 IDs · No data shared with third parties" (PostHog processes it for us, a service provider, which
-Play does not count as sharing). Saves stay on the device and never leave it.
+Play does not count as sharing). The save and the settings are in Android's own
+backup, in the player's Google account (ADR-0052): the developer has no access, so nothing is
+"collected" and these answers stay as they are.
 Android's own Play services crash reports are Google's and not declared by the app.
 
 ### Government apps, financial features, health, news

@@ -907,7 +907,8 @@ def game_shader():
             out.append('const %s %s = %s;' % (typ, name, val))
             continue
         out.append(ln)
-    glsl = ('#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
+    # The viewer uses the legacy glass path, like its previous glass_mode default of zero.
+    glsl = ('#define BUILDING_LITE\n#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
             + '\n'.join(vin) + '\nvec3 nW;\n'
             # The game's world-normal varying is the viewer's nW everywhere, helper functions too (palace_night
             # reads it outside fragment(), #1622: the viewer shader stopped compiling on 16 Dec).

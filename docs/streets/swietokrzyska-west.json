@@ -1,13 +1,12 @@
 {
  "slug": "swietokrzyska-west",
  "title": "Świętokrzyska: Emilii Plater to Rondo ONZ",
- "updated": "2026-11-06",
+ "updated": "2026-12-23",
  "stage": "baseline",
- "score": 82,
+ "score": 90,
  "counts": {
   "L1": 3,
-  "L2": 2,
-  "L3": 4
+  "L2": 2
  },
  "blocks": [
   {
@@ -15,10 +14,9 @@
    "title": "Emilii Plater to Rondo ONZ",
    "counts": {
     "L1": 3,
-    "L2": 1,
-    "L3": 4
+    "L2": 1
    },
-   "score": 82
+   "score": 90
   }
  ],
  "history": [
@@ -80,6 +78,17 @@
    },
    "blocks": {
     "C": 82
+   }
+  },
+  {
+   "date": "2026-12-23",
+   "score": 90,
+   "counts": {
+    "L1": 3,
+    "L2": 2
+   },
+   "blocks": {
+    "C": 90
    }
   }
  ],
@@ -168,46 +177,6 @@
    "s": 106.1,
    "t": 37.4,
    "note": "lane line ends mid-block",
-   "block": "C",
-   "status": "open"
-  },
-  {
-   "check": "L3",
-   "x": -1502.5,
-   "z": 13.7,
-   "s": 20.2,
-   "t": 2.3,
-   "note": "edge line crosses a kerb",
-   "block": "C",
-   "status": "open"
-  },
-  {
-   "check": "L3",
-   "x": -1553.2,
-   "z": 30.8,
-   "s": 73.3,
-   "t": -3.9,
-   "note": "edge line crosses a kerb",
-   "block": "C",
-   "status": "open"
-  },
-  {
-   "check": "L3",
-   "x": -1564.8,
-   "z": 69.7,
-   "s": 92.7,
-   "t": -39.6,
-   "note": "edge line crosses a kerb",
-   "block": "C",
-   "status": "open"
-  },
-  {
-   "check": "L3",
-   "x": -1577.0,
-   "z": 47.3,
-   "s": 100.0,
-   "t": -15.1,
-   "note": "edge line crosses a kerb",
    "block": "C",
    "status": "open"
   }

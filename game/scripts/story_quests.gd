@@ -40,7 +40,7 @@ extends Node
 ##   Callable() -> bool (optional, 2026-11-27: the drift side quest, drift_event.gd: false while its
 ##   gate is closed, so no badge, no start, no QUESTS row and no call from the list until it opens).
 ##
-## Cost: a 0.25 s timer; one shared start beacon (ring, column, waving friend: about 10 draw calls)
+## Cost: a 0.25 s timer; one shared start beacon (circle, waving friend: about 8 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
 const Activity := preload("res://scripts/activity.gd")
@@ -50,6 +50,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const MainLine := preload("res://scripts/main_line.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -714,7 +715,10 @@ func step(elapsed := TICK) -> void:
 		if near >= 0:
 			var s: Vector2 = defs[near]["at"]
 			var y: float = ground.call(s.x, s.y) if ground.is_valid() else p.y
-			_beacon.recolour(defs[near]["colour"])
+			# The main mission's start stands out: gold like its spot on both maps, and a higher wall.
+			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
+			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
+			_beacon.tall = main_start
 			_beacon.place(Vector3(s.x, y, s.y), GREET_R * 0.5)
 		else:
 			_beacon.visible = false
@@ -941,9 +945,10 @@ func _resolve(id: String, playing: bool, closing: Activity = null, offer := fals
 		if ready.is_valid() and not bool(ready.call()):
 			return Callable()
 	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	var act := call.get_object() as Activity if call.is_valid() else null
+	air_ok = air_ok or (act != null and act.flown)  # a mission that is flown is asked for from the air too
 	if not call.is_valid() or talking() or (not air_ok and flying):
 		return Callable()
-	var act := call.get_object() as Activity
 	if act != null and not act.idle():
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
@@ -1205,7 +1210,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		text = []
 	elif not reason.is_empty():
 		action = "blocked"
-	elif flying:
+	elif flying and (act == null or not act.flown):
 		action = "blocked"
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():

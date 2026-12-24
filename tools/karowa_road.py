@@ -49,6 +49,7 @@ STREET_W = 7.0                  # Karowa above the viaduct, west of this pass's 
 LOWER = (10.2, 1.9)             # the lower road: width, centre to the right of its line (towards the viaduct)
 PASS_W = 6.0
 ARM_W = 6.4                     # the one-way lane round the forecourt
+PART = 4                        # pieces of a line of setts the shader measures behind one box test
 DOUBLE = 0.17                   # the double line's halves this far off the centre
 # The ways by their first and last points: name -> (start, end, ((width, offset) at the start, at the end)).
 WAYS = {
@@ -63,6 +64,13 @@ WAYS = {
     "low": ((-280.4, -949.5), (-282.9, -907.2), (LOWER, LOWER)),
 }
 PASSES = (((-296.3, -908.2), (-312.8, -920.9)), ((-325.2, -911.4), (-317.1, -892.1)))
+# Where the cars drive (metres right of the way's line), for the edges whose lane centre would step aside.
+OFFSETS = (
+    ((-278.1, -1060.7), (-293.0, -974.5), 1.0),    # Karowa's one-way half, coming down
+    ((-293.0, -974.5), (-280.4, -949.5), 2.7), ((-280.4, -949.5), (-293.0, -974.5), 1.1),
+    ((-280.4, -949.5), (-282.9, -907.2), 3.15),
+    ((-298.5, -928.1), (-335.0, -899.3), 2.5), ((-335.0, -899.3), (-298.5, -928.1), 2.4),
+)
 # The loop along its length (metres from the pit): width, centre to the right (inwards). Its far side is
 # narrower and lies inside its OSM line, as on the photo, and keeps off the footway round it.
 LOOP = ((0.0, LOOP_W, 0.0), (28.0, LOOP_W, 0.0), (42.0, 9.4, 0.8), (122.0, 9.4, 0.8), (138.5, DECK_W, 0.0))
@@ -251,6 +259,8 @@ def plan(out):
 def apply(out, map_dir=None):
     if KEY in out:
         return "already applied"
+    if not any(r.get("name") == "Wiadukt Markiewicza" for r in out["roads"]):
+        return "no Karowa bridge on this map"  # (a test's scratch bake: tools/corner_rules_test.py)
     ways = plan(out)
     rings = {}
     for name, (r, pts, ws, cs) in ways.items():
@@ -267,8 +277,11 @@ def apply(out, map_dir=None):
     _tunnels(out)
     n["bridge"] = _bridge(out, ways)
     n["path"] = _lower_path(out)
+    n["level"] = _loop_level(out)
     # `g`: laid on the ground grid's own triangles (map_builder.gd), or the pit's grass cuts through.
     out["asphalt_fills"] += [{"p": flat(s), "g": 1} for s in sheets]
+    # The grass bed between the pit's old two arms: the real pit is one sheet of setts.
+    out["medians"] = [v for v in out["medians"] if not any(near(v["s"][i:i + 2], (-333.0, -929.43)) for i in range(0, len(v["s"]) - 1, 2))]
     # The deck's walks are small grey setts, not the city's pale slabs (Mapillary 170408941629760).
     for q in out["paths"]:
         if q["k"] == "foot" and "dk" in q and all(29.0 < math.dist(v, C) < 50.4 for v in pairs(q["p"])):
@@ -348,8 +361,10 @@ def _markings(out, ways):
         marks.append(m)
     add = []
 
-    def line(k, pts, dk=None):
+    def line(k, pts, dk=None, hatch=False):
         m = {"k": k, "p": flat(thin(pts))}
+        if hatch:
+            m["hatch"] = 1
         if dk is not None:
             m["dk"] = dk
         add.append(m)
@@ -374,18 +389,18 @@ def _markings(out, ways):
         t = k / n
         p = (tip[0] + (a[0] - tip[0]) * t, tip[1] + (a[1] - tip[1]) * t)
         q = (tip[0] + (b[0] - tip[0]) * min(1.0, t + 0.06), tip[1] + (b[1] - tip[1]) * min(1.0, t + 0.06))
-        line("edge", [p, q])
+        line("edge", [p, q], hatch=True)
     # The forecourt: the bays' outer line, the hatched ends, the solid pair that turns into the east arch.
     line("lane", [polar(59.4, d) for d in range(60, 27, -2)])
     for d0, d1, turn in ((42.4, 45.4, 1.0), (62.2, 65.0, -1.0)):
-        line("edge", [polar(53.4, d0 if turn > 0 else d1), polar(59.0, d1 if turn > 0 else d0)])
-        line("edge", [polar(53.4, d1 if turn > 0 else d0), polar(59.0, d1 if turn > 0 else d0)])
+        line("edge", [polar(53.4, d0 if turn > 0 else d1), polar(59.0, d1 if turn > 0 else d0)], hatch=True)
+        line("edge", [polar(53.4, d1 if turn > 0 else d0), polar(59.0, d1 if turn > 0 else d0)], hatch=True)
         for k in range(4):
             r0 = 54.2 + k * 1.2
             t = (r0 - 53.4) / 5.6
             near_d = d1 if turn > 0 else d0
             far_d = (d0 if turn > 0 else d1) + (near_d - (d0 if turn > 0 else d1)) * t
-            line("edge", [polar(r0, far_d), polar(r0 + 0.5, near_d)])
+            line("edge", [polar(r0, far_d), polar(r0 + 0.5, near_d)], hatch=True)
     line("centre", [polar(r, d) for r, d in ((51.5, 42.0), (54.5, 40.6), (57.0, 38.0), (58.8, 34.0), (59.6, 29.5), (59.8, 25.5))])
     # The new lines take the old ones' places first: furniture and boarding owners name markings by index.
     n_add = len(add)
@@ -421,6 +436,13 @@ def _graph(out, ways):
             if near(p[0], a) and near(p[-1], b):
                 e["lw"] = PASS_W
                 n += 1
+    # The lanes run on from way to way without a step (road_truth R3, lane_changes): where the road widens
+    # the cars keep nearer the middle than the wide lane's centre.
+    for e in out["graph"]["edges"]:
+        p = pairs(e["p"])
+        for a, b, o in OFFSETS:
+            if near(p[0], a) and near(p[-1], b) and e.get("name") in ("Karowa", "Wiadukt Markiewicza"):
+                e["o"] = o
     return n
 
 
@@ -445,12 +467,65 @@ def _tunnels(out):
 
 
 # Ground levelled under the wider road where the slope beside the old one would cover it: the line, its
-# heights (the road's own), and the reach left and right of travel.
+# heights (the road's own), and the reach left and right of travel. Two one-sided halves have no round
+# end (map_builder.gd _fill_base), so the west one stops where the slope across the road is least.
 CORRIDORS = (
-    ([(-350.9, -908.9), (-353.4, -912.6), (-355.8, -916.1), (-357.2, -918.1)], [-1.49, -1.3, -1.16, -1.1], 5.9, 5.9),
+    ([(-349.3, -906.8), (-353.4, -912.6), (-355.8, -916.1), (-358.1, -919.4), (-360.7, -923.1)], [-1.61, -1.3, -1.16, -1.05, -0.98], 6.8, 0.05),
+    ([(-349.3, -906.8), (-353.4, -912.6), (-355.8, -916.1), (-358.1, -919.4), (-360.7, -923.1)], [-1.61, -1.3, -1.16, -1.05, -0.98], 0.05, 6.8),
     ([(-277.2, -940.7), (-276.0, -935.1), (-275.6, -930.0), (-275.5, -925.3), (-275.9, -923.45)], [-9.94, -9.78, -9.6, -9.41, -9.32], 0.05, 7.6),
     ([(-335.9, -933.1), (-337.6, -934.8), (-339.0, -936.2)], [-7.18, -7.13, -6.92], 7.0, 5.4),
 )
+
+# The loop's own level round its north-east side (x, z, height): beside the bank the 10 m grid tears
+# into the wider road (road_profiles --scan). It lies 0.2 m over the outer footway, whose level and wall stay:
+# lifting those instead stands the grass in teeth before the wall.
+LOOP_LEVEL = (
+    (-337.2, -984.2, -4.86), (-333.4, -983.7, -4.93), (-329.8, -982.5, -5.04),
+    (-326.5, -980.6, -5.12), (-323.7, -978.1, -5.1), (-321.3, -975.2, -4.99), (-319.0, -970.8, -4.8), (-317.0, -967.2, -4.54),
+    (-315.0, -963.6, -4.2), (-313.0, -960.0, -3.84), (-311.1, -956.3, -3.56), (-309.1, -952.7, -3.36), (-307.1, -949.1, -3.16),
+    (-305.1, -945.5, -2.95), (-303.1, -941.9, -2.82), (-301.0, -938.4, -2.84), (-299.1, -933.5, -2.99), (-298.6, -930.4, -3.22),
+    (-298.5, -928.1, -3.47),
+)
+# The same from the pit up its west side, where the outer footway's bank lay 0.6 m high on the road's edge.
+WEST_LEVEL = (
+    (-340.4, -937.6, -6.69), (-344.6, -941.7, -6.43), (-348.8, -945.9, -6.21), (-352.1, -950.1, -6.03), (-354.6, -953.6, -5.88),
+    (-356.2, -955.9, -5.78), (-357.4, -958.5, -5.68), (-358.1, -961.2, -5.6), (-358.4, -964.1, -5.54), (-358.2, -967.1, -5.46),
+)
+
+
+def _loop_level(out):
+    """The loop's roadway lies on its own level, and the footway inside it comes down with it."""
+    q = [v[:2] for v in LOOP_LEVEL]
+    hs = [v[2] for v in LOOP_LEVEL]
+
+    def level(p, h):
+        best = (7.5, None)
+        for i, (a, b) in enumerate(zip(q, q[1:])):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz)))
+            d = math.dist(p, (a[0] + dx * t, a[1] + dz * t))
+            if d < best[0]:
+                best = (d, hs[i] + (hs[i + 1] - hs[i]) * t)
+        return h if best[1] is None else round(best[1] - 0.05, 2)
+    n = 0
+    for f in out["fills"]:
+        if f.get("k") == "path" and near(f["p"][:2], (-306.3, -933.0)):
+            f["h"] = [level(p, h) for p, h in zip(pairs(f["p"]), f["h"])]
+            n += 1
+        elif f.get("k") == "path" and near(f["p"][:2], (-291.0, -923.5)):
+            # The outer one only where it stood over the road, by the deck's end. Its ground moves out with
+            # the footway (_lower_path), or the slabs' far edge hangs over the bank and the bank shows through.
+            for was, now in (((-293.2, -934.7), (-292.45, -935.1)), ((-296.1, -939.9), (-295.35, -940.3)),
+                             ((-299.0, -945.2), (-298.7, -945.4))):
+                f["p"] = flat([now if math.dist(p, was) < 0.3 else p for p in pairs(f["p"])])
+            f["h"] = [min(h, level(p, h + 0.05)) for p, h in zip(pairs(f["p"]), f["h"])]
+            n += 1
+    # Two halves have no round caps to reach past the ends, but no round joins either: outside each bend a
+    # wedge kept the grid (a 0.36 m step, check_drive). A whole one, kept off both ends, fills those.
+    for line, l, r in ((LOOP_LEVEL, 4.6, 5.9), (WEST_LEVEL, 5.3, 5.3)):
+        for part, a, b in ((line, l, 0.05), (line, 0.05, r), (line[1:-2], 4.6, 4.6)):
+            out["fills"].append({"p": flat([v[:2] for v in part]), "h": [v[2] for v in part], "l": a, "r": b, "k": "road", "s": 1})
+    return n
 
 
 def _bridge(out, ways):
@@ -519,9 +594,22 @@ def _lower_path(out):
         if q["k"] == "foot" and near(q["p"][:2], (-293.0, -912.8)):
             q["p"] = flat([back(p) for p in pairs(q["p"])], 1)
             n += 1
+    # The loop's outer footway steps clear of the deck's wider end.
+    for q in out["paths"]:
+        if q["k"] == "foot" and near(q["p"][:2], (-291.0, -923.5)):
+            p = pairs(q["p"])
+            i = next(k for k, v in enumerate(p) if near(v, (-293.2, -934.7)))
+            p[i:i + 1] = [(-292.5, -935.1), (-296.3, -942.1), (-298.8, -945.3)]
+            q["p"] = flat(p, 1)
+            n += 1
     for w in out["walls"]:
         if near(w["p"][:2], (-286.44, -911.6)):
             w["p"] = flat([back(p) for p in pairs(w["p"])])
+            n += 1
+    # The low walls beside the wider roadway stop a car, as they look like they do (check_colliders kind T).
+    for w in out["walls"]:
+        if any(near(w["p"][:2], at) for at in ((-288.1, -912.52), (-334.35, -921.61), (-337.86, -928.25))):
+            w["f"] = [f | 1 for f in w["f"]]
             n += 1
     return n
 
@@ -571,7 +659,7 @@ def _push(q, pts, ws, cs, gap):
 # --- the setts and the check ---------------------------------------------------------------------
 
 def setts(out):
-    """ground.gdshader's KR_LINE for this plan: [x, z, half width] chains; 0 starts, a negative ends one."""
+    """ground.gdshader's KR_LINE for this plan: chains of [x, z, half width]."""
     ways = plan(out)
     chains = []
     r0 = ways
@@ -595,12 +683,7 @@ def setts(out):
     chains.append([(-334.5, -934.5, 1.5), polar(17.0, 53.1) + (5.5,), polar(24.5, 53.1) + (8.5,)])
     chains.append([polar(26.0, b) + (4.2,) for b in (42, 53, 64)])
     chains.append([polar(56.0, b) + (6.8,) for b in (29, 36, 44, 52, 60, 68, 74)])
-    rows = []
-    for c in chains:
-        rows.append((c[0][0], c[0][1], 0.0))
-        rows += c
-        rows.append((c[-1][0], c[-1][1], -1.0))
-    return rows
+    return chains
 
 
 def _thin3(q, tol=0.3):
@@ -636,18 +719,39 @@ def check(out):
         bad.append("karowa.gd MK_KERB is not the deck's %.1f m roadway" % DECK_W)
     with open(os.path.join(ROOT, "game/shaders/ground.gdshader"), encoding="utf-8") as f:
         src = f.read()
-    m = re.search(r"const int KR_N = (\d+);", src)
-    if not m or int(m[1]) != len(setts(out)) or setts_glsl(out) not in src:
+    if setts_glsl(out) not in src:
         bad.append("ground.gdshader KR_LINE is not this plan's setts (--setts prints it)")
     return bad
 
 
 def setts_glsl(out):
-    rows = setts(out)
-    lines = []
-    for i in range(0, len(rows), 4):
-        lines.append("\t" + ", ".join("vec3(%.1f, %.1f, %.2f)" % r for r in rows[i:i + 4]))
-    return "const vec3 KR_LINE[%d] = vec3[%d](\n%s);" % (len(rows), len(rows), ",\n".join(lines))
+    """The chains' points, and the chains cut into parts of at most PART pieces: each part's box (with
+    its widest half round it) and [first point, last point, metres along the list where it starts], so a
+    pixel measures only the few pieces near it and not the whole street."""
+    points, boxes, parts, run = [], [], [], 0.0
+    for c in setts(out):
+        c = [(round(x, 1), round(z, 1), round(h, 2)) for x, z, h in c]
+        n = len(c) - 1
+        m = math.ceil(n / PART)
+        run += math.dist(points[-1][:2], c[0][:2]) if points else 0.0
+        for j in range(m):
+            i0, i1 = n * j // m, n * (j + 1) // m
+            q = c[i0:i1 + 1]
+            h = max(v[2] for v in q) + 0.1
+            boxes.append((min(v[0] for v in q) - h, max(v[0] for v in q) + h, min(v[1] for v in q) - h, max(v[1] for v in q) + h))
+            parts.append((len(points) + i0, len(points) + i1, run))
+            run += sum(math.dist(u[:2], v[:2]) for u, v in zip(q, q[1:]))
+        points += c
+    return "\n".join(("const int KR_PARTS = %d;" % len(parts),
+                      _glsl_array("KR_LINE", "vec3(%.1f, %.1f, %.2f)", points),
+                      _glsl_array("KR_PART_BOX", "vec4(%.1f, %.1f, %.1f, %.1f)", boxes),
+                      _glsl_array("KR_PART", "vec3(%d.0, %d.0, %.2f)", parts)))
+
+
+def _glsl_array(name, form, rows):
+    lines = ["\t" + ", ".join(form % r for r in rows[i:i + 4]) for i in range(0, len(rows), 4)]
+    kind = form[:4]
+    return "const %s %s[%d] = %s[%d](\n%s);" % (kind, name, len(rows), kind, len(rows), ",\n".join(lines))
 
 
 def main(argv):
@@ -657,7 +761,6 @@ def main(argv):
         text = f.read()
     out = json.loads(text)
     if "--setts" in argv:
-        print("const int KR_N = %d;" % len(setts(out)))
         print(setts_glsl(out))
         return 0
     if "--check" in argv:

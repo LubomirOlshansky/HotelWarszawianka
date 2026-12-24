@@ -50,6 +50,34 @@ rain reads these, never its own copy; the night's numbers behind them are one ta
 `night_look.gd`. The night's globals, the layers that read them and the rules for a new light
 element: [night.md](night.md) (`check_night_sync`).
 
+### Curtain wall profiles
+
+`glass_mode` is a global integer with a project default of 0. `main.gd` writes it from
+the resolved tier in `_set_quality`. Mode 0 uses the legacy skin. Medium uses mode 1
+and High, Ultra and Max use mode 2. Modes 1 and 2 share the A1a module and occupancy
+treatment. Low and lite always use mode 0.
+
+`game/data/glass_profiles.json` is the 64-row ledger. Run
+`python3 -I tools/glass_profiles.py` to regenerate the named IDs in `glass_profiles.gd`
+and the constants in `building.gdshader`. The shader IDs check runs the generator
+with `--check` and exercises the serialized mesh and lite material swap. Both city
+digests include the ledger and the generated IDs.
+
+| ID | Pilot surface | Family | Bay × storey (m) | Datum above grade (m) | Use |
+| ---: | --- | --- | --- | ---: | --- |
+| 8 | Skyliner shaft | Navy | 1.50 × 4.00 | 0 | Office |
+| 9 | UNIT shaft | Navy | 1.50 × 4.05 | 27 | Office |
+| 20 | Spire shaft | Navy | 1.50 × 3.90 | 10 | Office |
+| 28 | Cosmopolitan shaft and overhang | Navy | 3.00 × 3.20 | 17.5 | Flat |
+| 31 | Plater49 hotel shaft | Silver-blue | 1.60 × 3.80 | 16.5 | Hotel |
+| 33 | Q22 shaft and wing | Green/charcoal | 1.50 × 3.70 | 0.4 | Office |
+
+The shared encoder writes `M_GLASS + id / 128.0` to `UV2.x`. The shader decodes
+from the flat varying and checks the range and step before looking up a row.
+Row 0 has safe dimensions and zero profile effect. The unbound rows are reserved
+for later work. Palace, Złota 44, Warsaw Towers and Asbud keep profile zero.
+Physical `M_PANE` retains its class, rank and tone fields.
+
 ## 3. Quality: tiers and the governor
 
 - `tiers.gd` defines Low, Medium, High, Ultra and Max. Auto starts from the device class and
@@ -72,8 +100,12 @@ element: [night.md](night.md) (`check_night_sync`).
 
 ## 4. Budgets (the gate)
 
-- **Draw calls**, not triangles: default views 124-190, helicopter 245, ceiling 500 at any view.
+- **Draw calls**: default views 124-190, helicopter 245, ceiling 500 at any view.
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
+- **Tiles** ([ADR-0053](decisions/0053-culling-tiles.md)): what is drawn is what the culling lets
+  through. Houses and ground are cut in 128 m tiles with shared corners (`chunked_surface.gd`), heavy
+  tree, lamp and parked-car batches and the places' dressing in 256 m cells
+  (`map_builder.gd` INSTANCE_CELL). A batch over the whole map is never culled: split it by area.
 - **Scripts**: all systems about 1 ms a frame on the Mac at the spawn.
 - **Adreno shader budget**: the Android driver fails to link fragment shaders past a
   control-flow ceiling. The full building shader and its generated lite copy each count 352 of 505

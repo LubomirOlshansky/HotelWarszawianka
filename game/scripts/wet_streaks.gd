@@ -88,6 +88,24 @@ func _bounds(rec: PackedFloat32Array) -> AABB:
 	return box
 
 
+## Whether a loaded street lamp's head hangs over the rectangle round `middle`: `half` m along `dir` and across
+## it (its post is a short arm away, so the caller's rectangle allows for that).
+func lamp_over(middle: Vector2, dir: Vector2, half: Vector2) -> bool:
+	var reach := half.length()
+	for entry: Array in _roots.values():
+		var box: AABB = entry[2]
+		if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(reach).has_point(middle):
+			continue
+		var rec: PackedFloat32Array = entry[1]
+		for i in range(0, rec.size() - STRIDE + 1, STRIDE):
+			var x := rec[i] - middle.x
+			if absf(x) < reach:
+				var d := Vector2(x, rec[i + 2] - middle.y)
+				if absf(d.dot(dir)) < half.x and absf(d.cross(dir)) < half.y:
+					return true
+	return false
+
+
 func _on_root_gone(id: int) -> void:
 	_roots.erase(id)
 	_dirty = true

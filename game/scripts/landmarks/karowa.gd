@@ -37,6 +37,7 @@ const MK_VAULT := Color("#dfcaa6")
 const MK_PAVING := Color("#99958e")  # the walks' small grey setts
 const MK_TERRACE := Color("#cbb793")  # the sand-coloured slabs in front of the gallery
 const MK_FIGURE := Color("#c8b797")  # the weathered sandstone figures
+const MK_WASH := 11.0  # metres under the deck where the night wash starts: 4 m below the lower road, or it burns out
 const MK_CONE := Color("#91867a")  # the stone-clad cones where the ring meets the embankment
 const MK_PORTAL := Color("#8c4a3c")
 const MK_PANES := Color("#5d727b")
@@ -113,7 +114,7 @@ func _find_szaja() -> void:
 # --- the viaduct ----------------------------------------------------------------------------
 
 func _build_markiewicz(_site: Dictionary) -> void:
-	_g = _mk_y(MK_MID)
+	_g = _mk_y(MK_MID) - MK_WASH  # heights in the night wash are measured from here
 	_mode = M_STONE
 	kit_flood(FLOOD_WARM)  # washed yellow from the ground at night (Mapillary 181361440403384)
 	for outer in [false, true]:
@@ -165,6 +166,13 @@ func _mk_out(outer: bool, a: float) -> Vector2:
 	return d if outer else -d
 
 
+## A stone quad the floodlights reach: its uv carries the height over the lower road, which is what the
+## night wash reads (a quad with no uv counts as a top and stays dark, building.gdshader M_STONE).
+func _mk_washed(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+	_quad(a, b, c, d, n, col, Vector2(0.0, a.y - _g), Vector2(0.0, b.y - _g), Vector2(0.0, c.y - _g),
+			Vector2(0.0, d.y - _g), MK_WASH)
+
+
 ## A band along a face at radius r (out of it `proud` metres, facing out) from bearing a0 to a1,
 ## from deck height + y0 to deck height + y1 (or absolute heights when `deck` is false): its front,
 ## its top and its underside.
@@ -183,11 +191,11 @@ func _mk_band(r: float, outer: bool, a0: float, a1: float, y0: float, y1: float,
 		var hi0 := y1 + (_mk_y(b0) if deck else 0.0)
 		var hi1 := y1 + (_mk_y(b1) if deck else 0.0)
 		var o := _mk_out(outer, (b0 + b1) * 0.5)
-		_quad(Vector3(p0.x, lo0, p0.y), Vector3(p1.x, lo1, p1.y), Vector3(p1.x, hi1, p1.y), Vector3(p0.x, hi0, p0.y),
+		_mk_washed(Vector3(p0.x, lo0, p0.y), Vector3(p1.x, lo1, p1.y), Vector3(p1.x, hi1, p1.y), Vector3(p0.x, hi0, p0.y),
 				Vector3(o.x, 0.0, o.y), col)
 		_quad(Vector3(q0.x, hi0, q0.y), Vector3(q1.x, hi1, q1.y), Vector3(p1.x, hi1, p1.y), Vector3(p0.x, hi0, p0.y),
 				Vector3.UP, col.lightened(0.04))
-		_quad(Vector3(q0.x, lo0, q0.y), Vector3(q1.x, lo1, q1.y), Vector3(p1.x, lo1, p1.y), Vector3(p0.x, lo0, p0.y),
+		_mk_washed(Vector3(q0.x, lo0, q0.y), Vector3(q1.x, lo1, q1.y), Vector3(p1.x, lo1, p1.y), Vector3(p0.x, lo0, p0.y),
 				Vector3.DOWN, col.darkened(0.2))
 
 
@@ -233,7 +241,7 @@ func _mk_face(outer: bool) -> void:
 			y0 = _mk_gallery_y(a0)
 			y1 = _mk_gallery_y(a1)
 			col = MK_STONE
-		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p1.x, _mk_y(a1), p1.y), Vector3(p0.x, _mk_y(a0), p0.y), n, col)
+		_mk_washed(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p1.x, _mk_y(a1), p1.y), Vector3(p0.x, _mk_y(a0), p0.y), n, col)
 		if k < 0:
 			# The lower level can't drive into the ring (a metre under the deck at most).
 			map._solid(&"struct_wall", PackedVector3Array([Vector3(p0.x, feet[i] - 0.6, p0.y), Vector3(p1.x, feet[i + 1] - 0.6, p1.y),
@@ -301,9 +309,9 @@ func _mk_modillions(r: float, outer: bool) -> void:
 			var q0: Vector2 = p[e[0]]
 			var q1: Vector2 = p[e[1]]
 			var n: Vector2 = e[2]
-			_quad(Vector3(q0.x, y - 0.42, q0.y), Vector3(q1.x, y - 0.42, q1.y), Vector3(q1.x, y - 0.2, q1.y), Vector3(q0.x, y - 0.2, q0.y),
+			_mk_washed(Vector3(q0.x, y - 0.42, q0.y), Vector3(q1.x, y - 0.42, q1.y), Vector3(q1.x, y - 0.2, q1.y), Vector3(q0.x, y - 0.2, q0.y),
 					Vector3(n.x, 0.0, n.y), c)
-		_quad(Vector3(p[0].x, y - 0.42, p[0].y), Vector3(p[1].x, y - 0.42, p[1].y), Vector3(p[2].x, y - 0.42, p[2].y),
+		_mk_washed(Vector3(p[0].x, y - 0.42, p[0].y), Vector3(p[1].x, y - 0.42, p[1].y), Vector3(p[2].x, y - 0.42, p[2].y),
 				Vector3(p[3].x, y - 0.42, p[3].y), Vector3.DOWN, c.darkened(0.2))
 		a += step
 
@@ -360,12 +368,12 @@ func _mk_archivolt(k: int, r: float, outer: bool) -> void:
 		var cur_out := Vector3(pb.x, yo, pb.y)
 		if s > 0:
 			var o := _mk_out(outer, phi + rad_to_deg(asin(x / r)))
-			_quad(prev_in, cur_in, cur_out, prev_out, Vector3(o.x, 0.0, o.y), MK_TRIM)
+			_mk_washed(prev_in, cur_in, cur_out, prev_out, Vector3(o.x, 0.0, o.y), MK_TRIM)
 			# The ring's soffit edge, so it doesn't read as paper from below.
 			var qa := _mk_p(r, phi + rad_to_deg(asin(clampf(x / r, -1.0, 1.0))))
 			var xp := -MK_ARCH_HW + 2.0 * MK_ARCH_HW * (s - 1) / steps
 			var qb := _mk_p(r, phi + rad_to_deg(asin(clampf(xp / r, -1.0, 1.0))))
-			_quad(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+			_mk_washed(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
 		prev_in = cur_in
 		prev_out = cur_out
 	_mk_frame(r, phi, outer)
@@ -409,7 +417,7 @@ func _mk_vault(k: int) -> void:
 			for e: Array in ends:
 				var e0 := float(e[0])
 				var e1 := float(e[1])
-				_quad(Vector3(lerpf(a0.x, b0.x, e0), lerpf(ya0, yb0, e0), lerpf(a0.y, b0.y, e0)), Vector3(lerpf(a0.x, b0.x, e1), lerpf(ya0, yb0, e1), lerpf(a0.y, b0.y, e1)),
+				_mk_washed(Vector3(lerpf(a0.x, b0.x, e0), lerpf(ya0, yb0, e0), lerpf(a0.y, b0.y, e0)), Vector3(lerpf(a0.x, b0.x, e1), lerpf(ya0, yb0, e1), lerpf(a0.y, b0.y, e1)),
 						Vector3(lerpf(a1.x, b1.x, e1), lerpf(ya1, yb1, e1), lerpf(a1.y, b1.y, e1)), Vector3(lerpf(a1.x, b1.x, e0), lerpf(ya1, yb1, e0), lerpf(a1.y, b1.y, e0)), n,
 						MK_TRIM.lightened(0.05) if e[2] else MK_VAULT)
 				t0 = e1
@@ -418,7 +426,7 @@ func _mk_vault(k: int) -> void:
 		var a: Vector2 = at.call(x, false)
 		var b: Vector2 = at.call(x, true)
 		var inward := Vector3(-ut.x * side, 0.0, -ut.y * side)
-		_quad(Vector3(a.x, fi - 0.4, a.y), Vector3(b.x, fo - 0.4, b.y), Vector3(b.x, fo + MK_SPRING, b.y),
+		_mk_washed(Vector3(a.x, fi - 0.4, a.y), Vector3(b.x, fo - 0.4, b.y), Vector3(b.x, fo + MK_SPRING, b.y),
 				Vector3(a.x, fi + MK_SPRING, a.y), inward, MK_VAULT.darkened(0.1))
 		map._solid(&"struct_wall", PackedVector3Array([Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, fo - 1.0, b.y),
 				Vector3(b.x, crown - 0.2, b.y), Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, crown - 0.2, b.y),
@@ -540,7 +548,7 @@ func _mk_scroll(y: float) -> void:
 		var p1 := _w(prev.x, 0.32)
 		var q0 := _w(cur.x, -0.32)
 		var q1 := _w(cur.x, 0.32)
-		_quad(Vector3(p0.x, y + prev.y, p0.y), Vector3(p1.x, y + prev.y, p1.y), Vector3(q1.x, y + cur.y, q1.y), Vector3(q0.x, y + cur.y, q0.y),
+		_mk_washed(Vector3(p0.x, y + prev.y, p0.y), Vector3(p1.x, y + prev.y, p1.y), Vector3(q1.x, y + cur.y, q1.y), Vector3(q0.x, y + cur.y, q0.y),
 				Vector3(_a.x * m.x, m.y + 0.1, _a.y * m.x).normalized(), MK_TRIM.lightened(0.03))
 		for s: float in [-1.0, 1.0]:
 			var c := _w(0.0, s * 0.32)
@@ -556,8 +564,8 @@ func _mk_wheel(c: Vector3, n: Vector2, rad: float, col: Color) -> void:
 	var at := func(k: int) -> Vector3:
 		return c + (side * cos(TAU * k / 6.0) + Vector3.UP * sin(TAU * k / 6.0)) * rad
 	var nn := Vector3(n.x, 0.0, n.y)
-	_quad(at.call(0), at.call(1), at.call(2), at.call(3), nn, col)
-	_quad(at.call(3), at.call(4), at.call(5), at.call(6), nn, col)
+	_mk_washed(at.call(0), at.call(1), at.call(2), at.call(3), nn, col)
+	_mk_washed(at.call(3), at.call(4), at.call(5), at.call(6), nn, col)
 
 
 ## An annular box on the ring: centre radius r, half width hw (across), from bearing a0 to a1,
@@ -567,7 +575,7 @@ func _mk_ringbox(r: float, hw: float, a0: float, a1: float, y0: float, y1: float
 		var p0 := _mk_p(r + s * hw, a0)
 		var p1 := _mk_p(r + s * hw, a1)
 		var o := _mk_out(true, (a0 + a1) * 0.5) * s
-		_quad(Vector3(p0.x, _mk_y(a0) + y0, p0.y), Vector3(p1.x, _mk_y(a1) + y0, p1.y), Vector3(p1.x, _mk_y(a1) + y1, p1.y),
+		_mk_washed(Vector3(p0.x, _mk_y(a0) + y0, p0.y), Vector3(p1.x, _mk_y(a1) + y0, p1.y), Vector3(p1.x, _mk_y(a1) + y1, p1.y),
 				Vector3(p0.x, _mk_y(a0) + y1, p0.y), Vector3(o.x, 0.0, o.y), col)
 	var i0 := _mk_p(r - hw, a0)
 	var i1 := _mk_p(r - hw, a1)
@@ -688,7 +696,7 @@ func _mk_blob(c: Vector3, rad: Vector3, col: Color) -> void:
 			var n: Vector3 = (p[2] - p[0]).cross(p[3] - p[1]).normalized()
 			if n.dot((p[0] + p[2]) * 0.5 - mid) < 0.0:
 				n = -n
-			_quad(p[0], p[1], p[2], p[3], n, col)
+			_mk_washed(p[0], p[1], p[2], p[3], n, col)
 		_mk_tri(at.call(k, 0.8), at.call(k + 1, 0.8), Vector3(m.x, c.y + rad.y, m.y), Vector3(0.0, 1.0, 0.0), col.lightened(0.04))
 
 
@@ -709,14 +717,14 @@ func _mk_gallery() -> void:
 		var q0 := _mk_p(back, a0)
 		var q1 := _mk_p(back, a1)
 		var o := _mk_out(true, (a0 + a1) * 0.5)
-		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+		_mk_washed(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
 		_mode = M_PAVILION
 		_quad(Vector3(q0.x, fl - 0.3, q0.y), Vector3(q1.x, fl - 0.3, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3(o.x, 0.0, o.y), MK_PANES)
 		_mode = keep
 		# The arch's cream ring, a hand proud of the wall.
 		var e0 := _mk_p(MK_OUT + 0.1, a0)
 		var e1 := _mk_p(MK_OUT + 0.1, a1)
-		_quad(Vector3(e0.x, y0, e0.y), Vector3(e1.x, y1, e1.y), Vector3(e1.x, y1 + 0.42, e1.y), Vector3(e0.x, y0 + 0.42, e0.y), Vector3(o.x, 0.0, o.y), MK_TRIM.lightened(0.04))
+		_mk_washed(Vector3(e0.x, y0, e0.y), Vector3(e1.x, y1, e1.y), Vector3(e1.x, y1 + 0.42, e1.y), Vector3(e0.x, y0 + 0.42, e0.y), Vector3(o.x, 0.0, o.y), MK_TRIM.lightened(0.04))
 	for s: float in [-1.0, 1.0]:
 		var a := MK_MID + s * g
 		var p := _mk_p(MK_OUT, a)
@@ -736,24 +744,24 @@ func _mk_gallery() -> void:
 ## The ground round the piers: the walk's rounded nose before the inner pier, the terrace before the
 ## gallery, and the stone-clad cones where both faces meet the embankment at the ring's east end.
 func _mk_ground() -> void:
+	_flood = false  # the pavings and the cones stay dark at night (Mapillary 181361440403384)
 	var slab := func(ring: PackedVector2Array, col: Color) -> void:
-		var top := -100.0
+		# It follows the ground: laid flat over the slope, its low side stood 0.46 m over the forecourt.
+		var top := func(p: Vector2) -> float: return map.terrain_height(p.x, p.y) + 0.24
 		var low := 100.0
 		for p in ring:
-			top = maxf(top, map.terrain_height(p.x, p.y))
 			low = minf(low, map.terrain_height(p.x, p.y))
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var o := (b - a).orthogonal().normalized()
-			if o.dot((a + b) * 0.5 - _centre(ring)) < 0.0:
-				o = -o
-			_quad(Vector3(a.x, low - 0.3, a.y), Vector3(b.x, low - 0.3, b.y), Vector3(b.x, top + 0.24, b.y), Vector3(a.x, top + 0.24, a.y), Vector3(o.x, 0.0, o.y), MK_TRIM.darkened(0.1))
 		var c := _centre(ring)
 		for i in ring.size():
 			var a := ring[i]
 			var b := ring[(i + 1) % ring.size()]
-			_mk_tri(Vector3(c.x, top + 0.24, c.y), Vector3(a.x, top + 0.24, a.y), Vector3(b.x, top + 0.24, b.y), Vector3.UP, col)
+			var o := (b - a).orthogonal().normalized()
+			if o.dot((a + b) * 0.5 - c) < 0.0:
+				o = -o
+			var ya: float = top.call(a)
+			var yb: float = top.call(b)
+			_quad(Vector3(a.x, low - 0.3, a.y), Vector3(b.x, low - 0.3, b.y), Vector3(b.x, yb, b.y), Vector3(a.x, ya, a.y), Vector3(o.x, 0.0, o.y), MK_TRIM.darkened(0.1))
+			_mk_tri(Vector3(c.x, top.call(c), c.y), Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), Vector3.UP, col)
 	var nose := PackedVector2Array()
 	for k in 9:
 		var t := -1.0 + k / 4.0
@@ -765,12 +773,19 @@ func _mk_ground() -> void:
 	for a: float in [60.2, 58.2, 55.8, 53.1, 50.4, 48.0, 46.0]:
 		terrace.append(_mk_p(MK_OUT + (2.2 if a > 60.0 or a < 47.0 else 3.0), a))
 	slab.call(terrace, MK_TERRACE)
-	for c: Array in [[_mk_p(MK_OUT - 2.2, MK_A0 - 0.5), 4.0, true], [_mk_p(MK_IN + 1.2, MK_A0 - 0.5), 3.6, false]]:
+	for c: Array in [[_mk_p(MK_OUT - 2.2, MK_A0 - 0.5), 4.0, true], [_mk_p(MK_IN - 0.2, MK_A0 - 0.5), 2.8, false]]:
 		var at: Vector2 = c[0]
 		var y1 := _mk_y(MK_A0) - 0.35
 		var y0 := _mk_floor(MK_A0, c[2]) - 0.5
+		_g = y0 - 12.0  # over the street lamps' reach too
 		_frustum(_circle(at, float(c[1]), 14), y0, _circle(at, float(c[1]) * 0.4, 14), y1, MK_CONE)
-		_collide(_circle(at, float(c[1]) * 0.85, 8))
+		# Solid only as high as the cone: the deck's own cars and walkers pass over its top.
+		var foot := _circle(at, float(c[1]) * 0.8, 8)
+		for i in foot.size():
+			var p := foot[i]
+			var q := foot[(i + 1) % foot.size()]
+			map._solid(&"landmark", PackedVector3Array([Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1 - 0.6, q.y),
+					Vector3(p.x, y0, p.y), Vector3(q.x, y1 - 0.6, q.y), Vector3(p.x, y1 - 0.6, p.y)]), _r2)
 
 
 # --- the memorial ------------------------------------------------------------------------------
@@ -795,47 +810,57 @@ func _build_szaja(_site: Dictionary) -> void:
 
 const PTH_WING_AT := Vector2(-381.0, -928.0)
 const PTH_EAVE := 14.7
-const PTH_WALL := Color("#d8cfbf")
-const PTH_BASE := Color("#82675b")
-const PTH_ORDER := Color("#b7a589")
-const PTH_FRAME := Color("#f1eee6")
-const PTH_GLASS := Color("#546371")
-const PTH_WING_FRAME := Color("#75625c")
-const PTH_WING_GLASS := Color("#607780")
-const PTH_STREET_TILE := Color("#825451")
-const PTH_COURT_TILE := Color("#a66b55")
-const PTH_ZINC := Color("#687c88")
-# Cross sections from the uphill gable through the bend. The last section is the join to 31A.
+const PTH_WALL := Color("#ddd3c2")
+const PTH_ORDER := Color("#f3ecde")
+const PTH_RECESS := Color("#bfb3a0")  # the wall behind the columns, always in their shade
+const PTH_COURT_WALL := Color("#ebe7dd")
+const PTH_SHADE := Color("#8d8375")
+const PTH_FRAME := Color("#f4f1ea")
+const PTH_GLASS := Color("#46535f")
+const PTH_ZINC := Color("#8f9694")
+const PTH_TILE := Color("#a8675b")
+const PTH_WING_STONE := Color("#c9c3b7")
+const PTH_FIN := Color("#e0dacd")
+const PTH_WING_GRANITE := Color("#97928a")
+const PTH_WING_FRAME := Color("#7d3a33")
+const PTH_WING_GLASS := Color("#7d939f")
+const PTH_WING_SPANDREL := Color("#3f3f47")
+const PTH_ROOF_GLASS := Color("#7fa3b8")
+const PTH_STEEL := Color("#aba69d")
+## The street front from the uphill gable: the straight west range (0-1), nine equal bays of the
+## colonnade (1-10) and the end bay by 31A (10-11).
 const PTH_STREET := [
-	Vector2(-430.9, -938.4), Vector2(-413.8, -949.8), Vector2(-408.8, -952.2),
-	Vector2(-404.5, -952.9), Vector2(-398.5, -952.6), Vector2(-393.8, -950.2),
-	Vector2(-390.0, -947.5), Vector2(-386.8, -944.1), Vector2(-385.0, -941.2),
+	Vector2(-430.9, -938.4), Vector2(-413.8, -949.8), Vector2(-410.83, -951.53), Vector2(-407.59, -952.69),
+	Vector2(-404.19, -953.24), Vector2(-400.75, -953.16), Vector2(-397.39, -952.44), Vector2(-394.21, -951.13),
+	Vector2(-391.33, -949.25), Vector2(-388.84, -946.88), Vector2(-386.8, -944.1), Vector2(-384.9, -941.3),
 ]
 const PTH_COURT := [
 	Vector2(-424.6, -927.0), Vector2(-410.8, -936.8), Vector2(-409.0, -934.3),
 	Vector2(-407.9, -933.0), Vector2(-405.0, -931.2), Vector2(-401.8, -930.8),
 	Vector2(-398.3, -932.0), Vector2(-395.3, -934.1), Vector2(-390.7, -931.3),
 ]
-# Vector3 holds x, rise above the eave, z.
+# Vector3 holds x, rise above the eave, z. One ridge point stands behind each court point.
 const PTH_RIDGE := [
 	Vector3(-427.75, 3.4, -932.7), Vector3(-410.0, 3.4, -944.9), Vector3(-405.7, 4.6, -944.3),
 	Vector3(-401.7, 5.6, -942.3), Vector3(-400.5, 5.2, -942.5), Vector3(-396.2, 4.35, -941.7),
 	Vector3(-393.2, 3.65, -940.1), Vector3(-390.85, 3.3, -938.7), Vector3(-387.85, 3.25, -936.25),
 ]
-const PTH_WING_STREET := [
-	Vector2(-382.7, -938.4), Vector2(-376.4, -929.6), Vector2(-368.0, -918.0), Vector2(-364.8, -913.4),
-]
-const PTH_WING_COURT := [
-	Vector2(-388.2, -927.8), Vector2(-391.3, -920.9), Vector2(-375.5, -913.9), Vector2(-368.3, -910.7),
-]
-const PTH_WING_RIDGE := [
-	Vector3(-385.45, 3.8, -933.1), Vector3(-382.2, 3.6, -925.8),
-	Vector3(-371.75, 3.3, -915.95), Vector3(-366.55, 0.0, -912.05),
-]
-const PTH_HISTORIC_BAYS := [
-	[1, 1, 1, 1, 1, 1, -0.55], [1], [1], [1, 1], [1.25, 1.25], [1], [1], [1, 1, -0.5],
-]
-const PTH_WING_BAYS := [[1.15], [1, 1, 1], [1, 1, 1, 1], [0.8]]
+## The ridge point each street station's roof strip leans on.
+const PTH_STREET_RIDGE := [0, 1, 1, 2, 3, 3, 4, 5, 6, 7, 7, 8]
+# Karowa 31A: the garden corner by the court, the inner corner, the tip by the viaduct, and where
+# the glass pyramid starts on the garden and street eaves.
+const PTH_WING_CORNER := Vector2(-391.3, -920.9)
+const PTH_WING_INNER := Vector2(-388.2, -927.8)
+const PTH_TIP_STREET := Vector2(-364.8, -913.4)
+const PTH_TIP_GARDEN := Vector2(-368.3, -910.7)
+const PTH_GLASS_GARDEN := Vector2(-376.5, -914.34)
+const PTH_GLASS_STREET := Vector2(-370.63, -921.53)
+# Its ridge: the inner edge of the street slope from the joint, where both slopes meet, the top of
+# the court gable, and the pyramid's peak. Between them lie the machine deck and a glazed strip.
+const PTH_WING_EDGE := Vector3(-386.7, 3.6, -933.4)
+const PTH_WING_MEET := Vector3(-381.4, 3.95, -922.5)
+const PTH_WING_PEAK := Vector3(-389.17, 4.0, -925.64)
+const PTH_GLASS_APEX := Vector3(-373.4, 3.9, -917.4)
 
 
 func _find_pth_higieniczne() -> void:
@@ -845,128 +870,456 @@ func _find_pth_higieniczne() -> void:
 	var wing := _outline_at(PTH_WING_AT)
 	if wing.size() < 3:
 		# Earlier sector indices omit Karowa 31A from site_parts. Its model still has the footprint.
-		var court := PTH_WING_COURT.duplicate()
-		court.reverse()
-		wing = PackedVector2Array([PTH_STREET[-1]] + PTH_WING_STREET + court + [PTH_COURT[-1]])
+		wing = PackedVector2Array([PTH_STREET[-1], PTH_TIP_STREET, PTH_TIP_GARDEN, PTH_WING_CORNER,
+				PTH_WING_INNER, PTH_COURT[-1]])
 	_add_site("pth_higieniczne", [outline, wing])
 
 
-## The tiled bend and the connected downhill wing share an eave and have a single outer wall.
+## Karowa 31 (Heurich's bend with its colonnade) and 31A (the glazed wing of 2003 that runs down
+## to the viaduct), rebuilt from the June 2026 street panoramas and the 3D view (2026-12-22).
 func _build_pth_higieniczne(site: Dictionary) -> void:
 	_g = _ground_under(site["zone"][0])
 	_mode = M_STONE
-	var eave := _g + PTH_EAVE
-	var street := PTH_STREET + PTH_WING_STREET
-	var court := PTH_COURT + PTH_WING_COURT
-	var ridge := PTH_RIDGE + PTH_WING_RIDGE
-	var reverse_court := court.duplicate()
-	reverse_court.reverse()
-	var shell := PackedVector2Array(street + reverse_court)
-	var extension := PTH_WALL.lerp(Color("#a9a9a7"), 0.22)
-	var prior_flood := _flood
-	for i in street.size() - 1:
-		var wing := i >= PTH_STREET.size() - 1
-		var wall := extension if wing else PTH_WALL
-		var r0: Vector3 = ridge[i] + Vector3.UP * eave
-		var r1: Vector3 = ridge[i + 1] + Vector3.UP * eave
-		var zinc := i == street.size() - 2
-		for on_street: bool in [true, false]:
-			var side := street if on_street else court
-			var a: Vector2 = side[i]
-			var b: Vector2 = side[i + 1]
-			var out := _out(shell, a, b) if on_street else _out(shell, b, a)
-			var width := kit_front_out(a, b, out)
-			kit_night("public_dark")
-			if on_street:
-				if not wing and i > 0:
-					kit_flood(FLOOD_CREAM)
-				_wall(a, b, _g - 0.9, _g + 3.60, out, PTH_BASE if not wing else wall.darkened(0.33))
-				_wall(a, b, _g + 3.60, eave, out, wall)
-				if wing:
-					_pth_annex_front(width, PTH_WING_BAYS[i - PTH_HISTORIC_BAYS.size()], wall)
-				else:
-					_pth_historic_front(width, i)
-				_flood = prior_flood
-			else:
-				_wall(a, b, _g - 0.9, eave, out, wall)
-				if width > 2.4 and i < 10:
-					var cols := _spread(0.16, width - 0.16, maxi(1, roundi(width / 3.3)))
-					kit_panes(cols, [_g + 6.2, _g + 9.05, _g + 12.0], 0.88, 1.32, PTH_GLASS)
-			var top := PTH_ZINC if zinc else (PTH_STREET_TILE if on_street else PTH_COURT_TILE)
-			var pa := Vector3(a.x, eave, a.y)
-			var pb := Vector3(b.x, eave, b.y)
-			_pth_roof_triangle(pa, pb, r1, top)
-			_pth_roof_triangle(pa, r1, r0, top)
-	var gable_out := _out(shell, court[0], street[0])
-	_wall(court[0], street[0], _g - 0.9, eave, gable_out, PTH_WALL)
-	_tri(Vector3(street[0].x, eave, street[0].y), Vector3(court[0].x, eave, court[0].y),
-			ridge[0] + Vector3.UP * eave, Vector3(gable_out.x, 0.0, gable_out.y), PTH_WALL,
-			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), PTH_EAVE)
-	_wall(street[-1], court[-1], _g - 0.9, eave, _out(shell, street[-1], court[-1]), extension)
+	var court := PTH_COURT + [PTH_WING_INNER, PTH_WING_CORNER, PTH_TIP_GARDEN]
+	var back := court.duplicate()
+	back.reverse()
+	var shell := PackedVector2Array(PTH_STREET + [PTH_TIP_STREET] + back)
+	_pth_roof()
+	_pth_street(shell)
+	_pth_court(shell, court)
+	_pth_wing_street(shell)
 	_collide(shell)
-	var plant := Vector2(-386.7, -930.0)
-	kit_front(plant, plant + Vector2(0.58, 0.82))
-	_lbox(0.0, 0.0, 2.45, 1.95, eave - 0.03, eave + 3.65,
-			PTH_WALL.darkened(0.14), M_STONE, PTH_ZINC.darkened(0.12))
-	for i: int in [1, 2, 3, 5, 7, 9, 10, 11]:
-		var at: Vector3 = ridge[i]
-		var pos := Vector2(at.x, at.z)
-		var next: Vector3 = ridge[i + 1]
-		kit_front(pos, Vector2(next.x, next.z))
-		kit_chimney(0.0, 0.0, eave + at.y - 0.38, 1.53, PTH_COURT_TILE.lightened(0.17), 0.86)
 
 
-## The local front of each facet runs downhill to uphill so its normal faces Karowa.
-func _pth_historic_front(width: float, facet: int) -> void:
-	var rhythm: Array = PTH_HISTORIC_BAYS[facet].duplicate()
-	rhythm.reverse()
-	var bays := kit_rhythm(0.12, width - 0.12, rhythm)
-	var half_glass := minf(0.62, (width - 0.24) / rhythm.size() * 0.24)
-	for u: float in bays:
-		kit_tenement_window(u, _g + 4.02, 2.01, half_glass,
-				PTH_FRAME, PTH_ORDER, Head.LINTEL, PTH_GLASS, Bars.CROSS)
-		kit_tenement_window(u, _g + 7.67, 2.19, half_glass,
-				PTH_FRAME, PTH_ORDER, Head.LINTEL, PTH_GLASS, Bars.CROSS)
-		kit_tenement_window(u, _g + 12.28, 0.83, half_glass * 0.73,
-				PTH_FRAME, PTH_ORDER, Head.ARCH, PTH_GLASS, Bars.MULLION)
-		if facet > 0:
-			var column := clampf(u - width * 0.5 / rhythm.size(), 0.39, width - 0.39)
-			kit_column(column, 0.23, _g + 3.70, _g + 10.77, PTH_ORDER, 0.24)
-		else:
-			kit_lesenes(u - 1.13, u - 1.13, _g + 3.70, _g + 10.52, 1, PTH_ORDER, 0.30)
-		if facet >= 2 and facet != 4:
-			kit_casement(u, _g + 1.98, 0.92, half_glass * 0.68,
-					PTH_FRAME, PTH_GLASS.darkened(0.24), Bars.MULLION, false)
-	kit_ledge(0.035, width - 0.035, _g + 10.78, 0.40, PTH_ORDER, 0.20)
-	kit_shade(0.06, width - 0.06, _g + 10.76, 0.20, PTH_WALL)
-	kit_shade(0.05, width - 0.05, _g + 14.44, 0.23, PTH_WALL)
-	if facet == 4:
-		var entry := width * 0.50
-		kit_gateway(entry, _g + 0.88, 2.52, 0.82, PTH_ORDER, false)
-		var ground := _g
-		_g = ground + 0.88
-		kit_lobby(entry - 0.70, entry + 0.70, 2.30, Color("#cda780"))
-		_g = ground
+# --- roof ---
+
+## A roof point: plan position with its rise over the eave.
+func _pth_up(p: Variant, rise := 0.0) -> Vector3:
+	if p is Vector3:
+		return p + Vector3.UP * (_g + PTH_EAVE)
+	return Vector3(p.x, _g + PTH_EAVE + rise, p.y)
 
 
-func _pth_annex_front(width: float, rhythm: Array, wall: Color) -> void:
-	var bays := kit_rhythm(0.14, width - 0.14, rhythm)
-	var half_glass := minf(0.83, (width - 0.28) / bays.size() * 0.34)
-	kit_casements(bays, [_g + 4.11, _g + 7.82], 2.54, half_glass,
-			PTH_WING_FRAME, PTH_WING_GLASS, Bars.MULLION, true)
-	kit_ribbon(0.14, width - 0.14, _g + 12.24, 1.05,
-			(width - 0.28) / bays.size(), PTH_WING_FRAME, PTH_WING_GLASS)
-	kit_ledge(0.035, width - 0.035, _g + 10.78, 0.23, wall.darkened(0.16), 0.12)
-	kit_shade(0.07, width - 0.07, _g + 14.43, 0.22, wall)
-	if rhythm.size() == 3:
-		kit_gateway(bays[1], _g + 0.48, 2.52, 0.82, PTH_WING_FRAME, false)
-
-
-func _pth_roof_triangle(a: Vector3, b: Vector3, c: Vector3, colour: Color) -> void:
+func _pth_slope(a: Vector3, b: Vector3, c: Vector3, colour: Color, mode := M_STONE) -> void:
 	var normal := (b - a).cross(c - a).normalized()
 	if normal.y < 0.0:
 		normal = -normal
+	var keep := _mode
+	_mode = mode
 	_tri(a, b, c, normal, colour, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_mode = keep
+
+
+## A flat strip lying 5 cm over a roof plane from a to b: glazing bars and sheet-metal flashings.
+func _pth_bar(a: Vector3, b: Vector3, normal: Vector3, width: float, colour: Color) -> void:
+	var side := (b - a).cross(normal).normalized() * width * 0.5
+	var lift := normal * 0.05
+	_quad(a - side + lift, b - side + lift, b + side + lift, a + side + lift, normal, colour)
+
+
+## One face of the glass pyramid with its grid of pale bars.
+func _pth_glass_face(tip: Vector3, eave: Vector3, apex: Vector3) -> void:
+	_pth_slope(tip, eave, apex, PTH_ROOF_GLASS)
+	var normal := (eave - tip).cross(apex - tip).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	for k in range(1, 6):
+		var t := k / 6.0
+		_pth_bar(tip.lerp(eave, t), tip.lerp(apex, t), normal, 0.10, PTH_FRAME.darkened(0.12))
+	for k in range(1, 4):
+		var t := k / 4.0
+		_pth_bar(tip.lerp(apex, t), eave.lerp(apex, t), normal, 0.10, PTH_FRAME.darkened(0.12))
+
+
+func _pth_roof() -> void:
+	var ridge: Array[Vector3] = []
+	for r: Vector3 in PTH_RIDGE:
+		ridge.append(_pth_up(r))
+	# Karowa side: eave stations 0.4 m out of the wall, one tile colour with the court side.
+	var eave := _pth_offset(PTH_STREET, 0.4)
+	for i in PTH_STREET.size() - 1:
+		var r0: int = PTH_STREET_RIDGE[i]
+		var r1: int = PTH_STREET_RIDGE[i + 1]
+		_pth_slope(_pth_up(eave[i]), _pth_up(eave[i + 1]), ridge[r1], PTH_TILE)
+		if r1 > r0:
+			_pth_slope(_pth_up(eave[i]), ridge[r1], ridge[r0], PTH_TILE)
+	for i in PTH_COURT.size() - 1:
+		var pa := _pth_up(PTH_COURT[i])
+		var pb := _pth_up(PTH_COURT[i + 1])
+		_pth_slope(pa, pb, ridge[i + 1], PTH_TILE)
+		_pth_slope(pa, ridge[i + 1], ridge[i], PTH_TILE)
+	# Ridge tiles, and the pale flashings of the two valleys beside the bow.
+	for i in ridge.size() - 1:
+		_beam(ridge[i], ridge[i + 1], 0.24, PTH_TILE.darkened(0.12), false)
+	for i: int in [1, 7]:
+		_beam(_pth_up(PTH_COURT[i]), ridge[i], 0.24, PTH_ORDER.darkened(0.06), false)
+	# 31A: two tiled slopes, then the glass pyramid over the tip.
+	var joint := _pth_up(PTH_STREET[-1])
+	var peak := _pth_up(PTH_WING_PEAK)
+	var edge_top := _pth_up(PTH_WING_EDGE)
+	var meet := _pth_up(PTH_WING_MEET)
+	var apex := _pth_up(PTH_GLASS_APEX)
+	var tip_s := _pth_up(PTH_TIP_STREET)
+	var tip_g := _pth_up(PTH_TIP_GARDEN)
+	var glass_s := _pth_up(PTH_GLASS_STREET)
+	var glass_g := _pth_up(PTH_GLASS_GARDEN)
+	var corner := _pth_up(PTH_WING_CORNER)
+	var inner := _pth_up(PTH_WING_INNER)
+	_pth_slope(joint, edge_top, ridge[-1], PTH_TILE)
+	_pth_slope(joint, meet, edge_top, PTH_TILE)
+	_pth_slope(joint, glass_s, meet, PTH_TILE)
+	_pth_slope(glass_s, apex, meet, PTH_TILE)
+	_pth_slope(corner, glass_g, meet, PTH_TILE)
+	_pth_slope(glass_g, apex, meet, PTH_TILE)
+	_pth_slope(corner, meet, peak, PTH_TILE)
+	_pth_glass_face(tip_s, glass_s, apex)
+	_pth_glass_face(tip_g, glass_g, apex)
+	_pth_slope(tip_s, tip_g, apex, PTH_ROOF_GLASS)
+	for edge: Array in [[glass_s, apex], [glass_g, apex], [edge_top, meet], [meet, apex], [peak, meet], [corner, peak], [tip_s, apex], [tip_g, apex]]:
+		_beam(edge[0], edge[1], 0.22, PTH_ZINC.lightened(0.1), false)
+	# The machine deck in the notch between the two houses, and the fire wall up the street slope.
+	var last := _pth_up(PTH_COURT[-1])
+	_pth_slope(inner, last, edge_top, PTH_ZINC.darkened(0.25))
+	_pth_slope(last, ridge[-1], edge_top, PTH_ZINC.darkened(0.25))
+	_pth_slope(inner, edge_top, peak, PTH_ZINC.darkened(0.25))
+	_pth_slope(edge_top, meet, peak, PTH_ROOF_GLASS)
+	_beam(joint, ridge[-1], 0.5, PTH_ZINC.lightened(0.18), false)
+	_pth_machines()
+	_pth_roof_bits(ridge)
+
+
+## The silver air handling units that stand over the joint of the two houses.
+func _pth_machines() -> void:
+	var y := _g + PTH_EAVE
+	# The base is the stair tower's top: it rises straight from the court wall.
+	kit_front(PTH_WING_INNER, PTH_COURT[-1])
+	if _b.dot(Vector2(PTH_WING_EDGE.x, PTH_WING_EDGE.z) - PTH_WING_INNER) > 0.0:
+		kit_front(PTH_COURT[-1], PTH_WING_INNER)
+	_kbox(0.02, 4.28, -3.4, -0.02, y - 0.1, y + 3.7, PTH_COURT_WALL.darkened(0.05))
+	var steel := PTH_STEEL.lightened(0.15)
+	_kbox(0.3, 2.0, -1.9, -0.4, y + 3.6, y + 5.2, steel)
+	_kbox(2.3, 3.9, -1.9, -0.4, y + 3.6, y + 4.9, steel.darkened(0.12))
+	_kbox(0.5, 3.8, -3.1, -2.2, y + 3.6, y + 4.6, PTH_WING_SPANDREL.lightened(0.15))
+	_kbox(4.0, 4.25, -2.6, -2.3, y + 3.6, y + 6.3, steel)
+	for k in 3:
+		_kquad(0.45 + k * 0.5, 0.78 + k * 0.5, y + 3.8, y + 5.0, -0.35, PTH_WING_SPANDREL)
+
+
+## Chimneys, vents and dormers, read off the 3D view.
+func _pth_roof_bits(ridge: Array[Vector3]) -> void:
+	var y := _g + PTH_EAVE
+	var white := PTH_COURT_WALL.darkened(0.04)
+	kit_front(Vector2(ridge[0].x, ridge[0].z), Vector2(ridge[1].x, ridge[1].z))
+	# Six little vents along the west ridge, all on the court side.
+	for k in 6:
+		var u := 3.4 + k * 2.7
+		_kbox(u - 0.26, u + 0.26, 0.35, 0.95, y + 2.7, y + 3.75, PTH_ZINC.lightened(0.2))
+	kit_chimney(1.6, 2.6, y + 1.6, 2.7, white, 0.9)
+	_kbox(10.9, 12.1, 2.6, 4.2, y + 0.9, y + 2.7, white)
+	_kquad(11.0, 12.0, y + 1.75, y + 2.5, 4.26, PTH_GLASS)
+	for at: Array in [[-404.9, -936.4, 2.2, 1.6], [-401.3, -935.6, 2.0, 1.6], [-400.8, -939.0, 3.7, 2.0], [-395.2, -932.6, 0.0, 3.6]]:
+		_lbox_at(Vector2(at[0], at[1]), 0.4, y + at[2], y + at[2] + at[3], white)
+	# 31A's garden slope: a square roof light and a zinc dormer. The front's v points up the slope.
+	kit_front(PTH_TIP_GARDEN, PTH_WING_CORNER)
+	_kbox(18.9, 20.1, 1.9, 3.1, y + 1.2, y + 2.9, white)
+	_kbox(11.4, 13.4, 0.7, 2.9, y + 0.2, y + 2.4, white)
+	_kbox(11.2, 13.6, 0.5, 3.3, y + 2.4, y + 2.6, PTH_ZINC)
+
+
+# --- mouldings ---
+
+## `line` moved `d` metres out over Karowa, mitred at its corners.
+func _pth_offset(line: Array, d: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in line.size():
+		var before: Vector2 = (line[i] - line[maxi(i - 1, 0)]).normalized()
+		var after: Vector2 = (line[mini(i + 1, line.size() - 1)] - line[i]).normalized()
+		if i == 0:
+			before = after
+		elif i == line.size() - 1:
+			after = before
+		var n1 := Vector2(before.y, -before.x)
+		var n2 := Vector2(after.y, -after.x)
+		out.append(line[i] + (n1 + n2) * (d / (1.0 + n1.dot(n2))))
+	return out
+
+
+## A moulding along the street line from station i0 to i1 with an unbroken mitred face: front from
+## y0 to y1 at `v1`, its top back to `v0` and its underside.
+func _pth_moulding(i0: int, i1: int, v0: float, v1: float, y0: float, y1: float, colour: Color,
+		under := true, top := Color(0, 0, 0, 0)) -> void:
+	var line := PTH_STREET.slice(i0, i1 + 1)
+	var inner := _pth_offset(line, v0)
+	var outer := _pth_offset(line, v1)
+	var lid := top if top.a > 0.0 else colour.darkened(0.08)
+	for i in line.size() - 1:
+		var a := outer[i]
+		var b := outer[i + 1]
+		var dir := (b - a).normalized()
+		var n := Vector3(dir.y, 0.0, -dir.x)
+		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, colour,
+				Vector2(0, y0 - _g), Vector2(a.distance_to(b), y0 - _g), Vector2(a.distance_to(b), y1 - _g), Vector2(0, y1 - _g), y1 - _g)
+		var c := inner[i]
+		var d := inner[i + 1]
+		_quad(Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3(d.x, y1, d.y), Vector3(c.x, y1, c.y), Vector3.UP, lid)
+		if under:
+			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(d.x, y0, d.y), Vector3(c.x, y0, c.y),
+					Vector3.DOWN, colour.darkened(0.25))
+	for e: int in [0, line.size() - 1]:
+		var p := outer[e]
+		var q := inner[e]
+		var dir: Vector2 = (line[1] - line[0]).normalized() * -1.0 if e == 0 else (line[-1] - line[-2]).normalized()
+		_quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y),
+				Vector3(dir.x, 0.0, dir.y), colour)
+
+
+## A pier or scroll bracket `w` wide at u whose face leans from `v0` at y0 to `v1` at y1: front, two
+## cheeks and a cap. 7 triangles.
+func _pth_lean(u: float, w: float, y0: float, y1: float, v0: float, v1: float, colour: Color) -> void:
+	var at := func(uu: float, v: float, y: float) -> Vector3:
+		var p := _w(uu, v)
+		return Vector3(p.x, y, p.y)
+	var l := u - w * 0.5
+	var r := u + w * 0.5
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var front := (out * (y1 - y0) + Vector3.UP * (v0 - v1)).normalized()
+	_quad(at.call(l, v0, y0), at.call(r, v0, y0), at.call(r, v1, y1), at.call(l, v1, y1), front, colour,
+			Vector2(l, y0 - _g), Vector2(r, y0 - _g), Vector2(r, y1 - _g), Vector2(l, y1 - _g), y1 - _g)
+	for side: float in [-1.0, 1.0]:
+		var uu := l if side < 0.0 else r
+		_quad(at.call(uu, _face, y0), at.call(uu, v0, y0), at.call(uu, v1, y1), at.call(uu, _face, y1),
+				Vector3(_a.x, 0.0, _a.y) * side, colour.darkened(0.12))
+	_quad(at.call(l, _face, y1), at.call(r, _face, y1), at.call(r, v1, y1), at.call(l, v1, y1), Vector3.UP, colour)
+
+
+# --- Karowa 31, the street side ---
+
+func _pth_street(shell: PackedVector2Array) -> void:
+	var y := _g
+	var eave := y + PTH_EAVE
+	var recess := _pth_offset(PTH_STREET.slice(1, 11), -0.5)
+	for i in PTH_STREET.size() - 1:
+		var a: Vector2 = PTH_STREET[i]
+		var b: Vector2 = PTH_STREET[i + 1]
+		var out := _out(shell, a, b)
+		var colonnade := i >= 1 and i <= 9
+		_wall(a, b, y - 0.9, y + 3.1, out, PTH_WALL)
+		if colonnade:
+			_wall(recess[i - 1], recess[i], y + 3.1, y + 9.7, out, PTH_RECESS)
+			_wall(a, b, y + 11.4, eave, out, PTH_WALL)
+		else:
+			_wall(a, b, y + 3.1, eave, out, PTH_WALL)
+		var width := kit_front_out(a, b, out)
+		kit_night("office_late")
+		if colonnade:
+			_pth_bend_bay(width, i)
+		else:
+			_pth_plain_front(width, 7 if i == 0 else 1)
+	# The colonnade's two returns, its floor, the beam on the columns, and the cornices.
+	for e: int in [0, 9]:
+		var p: Vector2 = PTH_STREET[1 + e]
+		var dir: Vector2 = (PTH_STREET[2] - PTH_STREET[1] if e == 0 else PTH_STREET[9] - PTH_STREET[10]).normalized()
+		_wall(p, recess[e], y + 3.1, y + 9.7, dir, PTH_RECESS)
+	_pth_moulding(1, 10, -0.5, 0.06, y + 2.98, y + 3.14, PTH_ORDER, false)
+	_pth_moulding(1, 10, -0.5, 0.10, y + 9.7, y + 10.3, PTH_ORDER)
+	_pth_moulding(1, 10, -0.05, 0.05, y + 10.3, y + 11.0, PTH_WALL, false)
+	_pth_moulding(0, 11, -0.05, 0.75, y + 11.0, y + 11.4, PTH_ORDER, true, PTH_SHADE)
+	_pth_moulding(0, 11, -0.05, 0.42, y + 14.35, eave - 0.03, PTH_ORDER, true, PTH_ZINC)
+
+
+## One of the nine bays: two tall windows behind a pair of half columns, a balustrade panel, an
+## arched attic window between two scroll brackets. Bay 5 has the oak door.
+func _pth_bend_bay(width: float, bay: int) -> void:
+	var y := _g
+	var mid := width * 0.5
+	kit_face(-0.5)
+	kit_casement(mid, y + 7.0, 2.3, 0.62, PTH_FRAME, PTH_GLASS, Bars.CROSS, true, PTH_ORDER)
+	if bay == 5:
+		kit_casement(mid, y + 5.0, 0.75, 0.62, PTH_FRAME, PTH_GLASS, Bars.MULLION, false, PTH_ORDER)
+		_kquad(mid - 0.5, mid + 0.5, y + 4.0, y + 4.45, -0.44, PAL_GOLD)
+	else:
+		kit_casement(mid, y + 3.4, 2.3, 0.62, PTH_FRAME, PTH_GLASS, Bars.CROSS, false, PTH_ORDER)
+	for u: float in [0.44, width - 0.44]:
+		kit_column(u, -0.27, y + 3.14, y + 9.7, PTH_ORDER, 0.31)
+	kit_face(0.0)
+	if bay == 5:
+		_kquad(mid - 0.75, mid + 0.75, y + 0.9, y + 3.6, 0.09, PAL_OAK)
+		_kbox(mid - 1.0, mid + 1.0, 0.0, 0.7, y - 0.4, y + 1.0, PTH_WING_GRANITE)
+		_kbox(mid - 0.95, mid + 0.95, -0.02, 0.16, y + 3.55, y + 3.8, PTH_ORDER)
+		_kquad(mid - 0.28, mid + 0.28, y + 2.7, y + 3.4, 0.12, Color("#e4ebee"), M_PAVILION + 0.5)
+	else:
+		_kquad(mid - 0.78, mid + 0.78, y + 2.12, y + 2.92, 0.03, PTH_SHADE)
+		for k in 5:
+			var u := mid + (k - 2) * 0.33
+			_kquad(u - 0.09, u + 0.09, y + 2.12, y + 2.92, 0.06, PTH_ORDER)
+		if bay >= 6:
+			kit_casement(mid, y + 0.65, 1.0, 0.55, PTH_ORDER.darkened(0.35), PTH_GLASS.darkened(0.2), Bars.THIRDS, false)
+		elif bay >= 3:
+			_kquad(mid - 0.45, mid + 0.45, y + 1.5, y + 1.85, 0.03, PTH_GLASS.darkened(0.3))
+	# The attic: a low window with a segmental head, scrolls over the columns.
+	kit_casement(mid, y + 12.0, 1.0, 0.6, PTH_FRAME, PTH_GLASS, Bars.THIRDS, false, PTH_ORDER)
+	var top := y + 13.23
+	_ktri(mid - 0.83, top, mid + 0.83, top, mid + 0.42, top + 0.33, 0.03, PTH_ORDER)
+	_ktri(mid - 0.83, top, mid + 0.42, top + 0.33, mid - 0.42, top + 0.33, 0.03, PTH_ORDER)
+	for u: float in [0.44, width - 0.44]:
+		_pth_lean(u, 0.36, y + 11.55, y + 14.1, 0.14, 0.44, PTH_ORDER)
+
+
+## The flat ends of the front: the seven-bay west range and the single bay by 31A.
+func _pth_plain_front(width: float, count: int) -> void:
+	var y := _g
+	var bays := kit_rhythm(0.0, width, [-0.35, 1, 1, 1, 1, 1, 1, 1, -0.3] if count == 7 else [1])
+	kit_casements(bays, [y + 3.75, y + 7.1], 2.05, 0.52, PTH_FRAME, PTH_GLASS, Bars.CROSS, true, PTH_ORDER)
+	kit_casements(bays, [y + 12.1], 1.3, 0.52, PTH_FRAME, PTH_GLASS, Bars.MULLION, false, PTH_ORDER)
+	kit_ledge(0.0, width, y + 3.0, 0.14, PTH_ORDER, 0.07)
+	kit_ledge(0.0, width, y + 10.0, 0.16, PTH_ORDER, 0.08)
+	if count == 1:
+		kit_casement(width * 0.5, y + 0.65, 1.0, 0.6, PTH_ORDER.darkened(0.35), PTH_GLASS.darkened(0.2), Bars.THIRDS, false)
+
+
+# --- the court and garden side ---
+
+func _pth_court(shell: PackedVector2Array, court: Array) -> void:
+	var y := _g
+	var eave := y + PTH_EAVE
+	for i in court.size() - 1:
+		var a: Vector2 = court[i]
+		var b: Vector2 = court[i + 1]
+		var out := _out(shell, b, a)
+		_wall(a, b, y - 0.9, eave, out, PTH_COURT_WALL)
+		var width := kit_front_out(a, b, out)
+		var flipped := _o.distance_to(a) > 0.01
+		kit_night("office_late")
+		var at := func(share: float) -> float:
+			return width * (1.0 - share if flipped else share)
+		if i != 8 and i != 9:
+			kit_ledge(0.05, width - 0.05, eave - 0.2, 0.17, PTH_ZINC, 0.22)
+		match i:
+			0:
+				# The west range: a loose row of small windows under the eave, fewer below.
+				for w: Array in [[0.10, 0.45], [0.28, 0.45], [0.43, 0.22], [0.57, 0.22], [0.70, 0.45], [0.83, 0.45], [0.95, 0.45]]:
+					kit_casement(at.call(w[0]), y + 12.0, 1.25, w[1], PTH_FRAME, PTH_GLASS, Bars.CROSS if w[1] > 0.4 else Bars.NONE, true)
+				for w: Array in [[0.12, 0.48], [0.43, 0.22], [0.72, 0.48], [0.85, 0.28], [0.95, 0.48]]:
+					kit_casement(at.call(w[0]), y + 8.3, 1.75, w[1], PTH_FRAME, PTH_GLASS, Bars.CROSS if w[1] > 0.4 else Bars.NONE, true)
+				for share: float in [0.82, 0.95]:
+					kit_casement(at.call(share), y + 5.0, 1.6, 0.45, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+			1:
+				kit_casement(at.call(0.5), y + 11.8, 1.5, 0.42, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+				kit_casement(at.call(0.5), y + 8.0, 1.9, 0.42, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+			3, 4, 5:
+				# The bow: a pair of sashes over a wide window of three lights.
+				kit_casement(at.call(0.5), y + 11.8, 1.6, 0.5, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+				kit_casement(at.call(0.5), y + 7.7, 2.2, 0.82, PTH_FRAME, PTH_GLASS, Bars.GRID, true)
+				if i == 5:
+					kit_casement(at.call(0.5), y + 4.0, 1.5, 0.7, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+			6:
+				# The ribbed air duct in the corner of the bow.
+				var u: float = at.call(0.86)
+				_kbox(u - 0.35, u + 0.35, 0.0, 0.62, y + 2.4, eave + 0.3, PTH_STEEL.lightened(0.12))
+				for k in 9:
+					_kquad(u - 0.35, u + 0.35, y + 3.4 + k * 1.2, y + 3.55 + k * 1.2, 0.65, PTH_SHADE)
+			7:
+				for sill: float in [4.6, 8.0, 11.8]:
+					kit_casement(at.call(0.2), y + sill, 1.6, 0.45, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+				kit_casement(at.call(0.62), y + 9.9, 3.2, 0.34, PTH_FRAME, PTH_GLASS, Bars.NONE, true)
+				kit_casement(at.call(0.62), y + 5.8, 1.5, 0.34, PTH_FRAME, PTH_GLASS, Bars.NONE, true)
+				# The small red canopy over the court door.
+				var u: float = at.call(0.24)
+				_kbox(u - 1.2, u + 1.2, 0.0, 1.7, y + 4.0, y + 4.22, PTH_TILE.darkened(0.32))
+				_kquad(u - 0.5, u + 0.5, y + 1.6, y + 3.8, 0.04, PAL_OAK)
+			8, 9:
+				# 31A's stair hall: brown-framed glass three storeys high, a ribbon above.
+				kit_curtain_grid(0.35, width - 0.35, [y + 3.2, y + 5.2, y + 7.2, y + 9.2, y + 10.4],
+						4 if i == 9 else 2, PTH_GLASS.lerp(PTH_WING_FRAME, 0.35), PTH_WING_FRAME.darkened(0.2))
+				kit_ribbon(0.35, width - 0.35, y + 12.0, 1.1, 1.5, PTH_WING_FRAME.darkened(0.2), PTH_GLASS)
+			10:
+				# The garden wall is blank: one dark slot from end to end under a proud top storey.
+				_kquad(0.0, width, y + 11.35, y + 12.0, 0.04, PTH_WING_SPANDREL.lightened(0.15))
+				kit_ledge(0.05, width - 0.05, y + 12.0, 0.16, PTH_COURT_WALL, 0.24)
+	# Two gables: the bare west end and the court end of 31A.
+	var west: Vector2 = PTH_STREET[0]
+	var west_out := _out(shell, court[0], west)
+	_wall(court[0], west, y - 0.9, eave, west_out, PTH_WALL)
+	_tri(_pth_up(west), _pth_up(court[0]), _pth_up(PTH_RIDGE[0]), Vector3(west_out.x, 0.0, west_out.y), PTH_WALL,
+			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), PTH_EAVE)
+	var coping := Vector3(west_out.x * 0.06, 0.07, west_out.y * 0.06)
+	for foot: Vector2 in [west, court[0]]:
+		_beam(_pth_up(foot) + coping, _pth_up(PTH_RIDGE[0]) + coping, 0.35 if foot == west else 0.42, PTH_ORDER, false)
+	var wing_out := _out(shell, PTH_WING_INNER, PTH_WING_CORNER)
+	_tri(_pth_up(PTH_WING_CORNER), _pth_up(PTH_WING_INNER), _pth_up(PTH_WING_PEAK),
+			Vector3(wing_out.x, 0.0, wing_out.y), PTH_COURT_WALL, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), PTH_EAVE)
+
+
+# --- Karowa 31A, the street side ---
+
+## The wing of 2003 from the tip (u = 0) up to the old house: a wide window, the entrance bay and
+## nine narrow bays between leaning stone fins over a granite base; a steel sunshade gallery in
+## red-brown frames on top.
+func _pth_wing_street(shell: PackedVector2Array) -> void:
+	var y := _g
+	var eave := y + PTH_EAVE
+	var a: Vector2 = PTH_STREET[-1]
+	var out := _out(shell, a, PTH_TIP_STREET)
+	_wall(a, PTH_TIP_STREET, y - 2.4, y + 3.0, out, PTH_WING_GRANITE)
+	_wall(a, PTH_TIP_STREET, y + 3.0, eave, out, PTH_WING_STONE)
+	var end_out := _out(shell, PTH_TIP_STREET, PTH_TIP_GARDEN)
+	_wall(PTH_TIP_STREET, PTH_TIP_GARDEN, y - 2.4, eave, end_out, PTH_WING_STONE)
+	var w := kit_front_out(a, PTH_TIP_STREET, out)
+	kit_night("office_late")
+	var fins: Array[float] = [0.6, 7.3, 11.2]
+	for k in 9:
+		fins.append(11.2 + (k + 1) * 2.32)
+	# Glass between the fins: dark panels at the head, the middle and the foot of two tall panes.
+	var cuts := [3.5, 4.0, 5.6, 6.9, 8.4, 9.8]
+	for f in fins.size() - 1:
+		var u0 := fins[f] + 0.36
+		var u1 := fins[f + 1] - 0.36
+		var lights: int = 5 if f == 0 else (4 if f == 1 else 1)
+		_kquad(u0, u1, y + 3.5, y + 9.8, 0.03, PTH_WING_FRAME)
+		var step := (u1 - u0) / lights
+		for row in 5:
+			var solid := row % 2 == 0
+			var y0: float = y + cuts[row] + 0.05
+			var y1: float = y + cuts[row + 1] - 0.05
+			for k in lights:
+				var c := u0 + step * (k + 0.5)
+				var half := step * 0.5 - 0.055
+				_kquad(c - half, c + half, y0, y1, 0.06, PTH_WING_SPANDREL if solid else PTH_WING_GLASS,
+						M_STONE if solid else _lit(c, y0))
+	for f in fins.size():
+		_pth_lean(fins[f], 1.15 if f == 0 else 0.72, y + 3.3, y + 9.8, 0.62, 0.16, PTH_FIN)
+	kit_ledge(0.0, w, y + 3.0, 0.32, PTH_WING_STONE.lightened(0.04), 0.66)
+	# Granite base: the glazed entrance, long louvres, the garage and the last door by number 31.
+	_kquad(7.8, 10.7, y - 0.6, y + 3.0, 0.05, PTH_WING_FRAME.darkened(0.15))
+	_kquad(8.3, 10.2, y - 0.6, y + 2.3, 0.08, Color("#c79a66"), M_PAVILION)
+	for k in 4:
+		_kquad(12.0, 25.0, y + 1.45 + k * 0.24, y + 1.58 + k * 0.24, 0.06, PTH_STEEL.lightened(0.1))
+	_kquad(12.0, 25.0, y + 1.4, y + 2.36, 0.03, PTH_WING_SPANDREL)
+	_kquad(25.9, 29.2, y - 0.6, y + 2.1, 0.04, PTH_STEEL.lightened(0.12))
+	_kquad(30.6, 31.9, y - 0.4, y + 2.5, 0.05, PTH_WING_SPANDREL)
+	# The gallery: a steel edge, red-brown lattice windows, raking struts, the sunshade and glass above.
+	var g1 := w - 1.3
+	_kbox(0.0, g1, 0.0, 0.95, y + 9.8, y + 10.1, PTH_STEEL)
+	_kquad(0.1, g1, y + 10.1, y + 12.2, 0.05, PTH_WING_FRAME)
+	_kquad(0.1, g1, y + 12.2, y + 14.4, 0.05, PTH_WING_FRAME)
+	for k in 22:
+		var c := 0.85 + k * 1.47
+		_kquad(c - 0.62, c - 0.04, y + 10.25, y + 12.1, 0.08, PTH_WING_GLASS.darkened(0.3), _lit(c, y + 10.3))
+		_kquad(c + 0.06, c + 0.62, y + 10.25, y + 12.1, 0.08, PTH_WING_GLASS.darkened(0.3), _lit(c + 0.6, y + 10.3))
+		_kquad(c - 0.62, c + 0.62, y + 12.65, y + 14.25, 0.08, PTH_WING_GLASS.lightened(0.18), _lit(c, y + 12.7))
+	var place := func(u: float, v: float, yy: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, yy, p.y)
+	for k in 15:
+		var u := 0.3 + k * (g1 - 0.6) / 14.0
+		_beam(place.call(u, 0.88, y + 10.05), place.call(u, 1.35, y + 12.3), 0.10, PTH_STEEL, false)
+	for k in 3:
+		_kbox(0.0, g1, 0.35 + k * 0.42, 0.55 + k * 0.42, y + 12.3, y + 12.4, PTH_STEEL.lightened(0.08))
+	_kquad(0.1, g1, y + 10.75, y + 10.85, 0.98, PTH_WING_FRAME)
+	_kbox(0.0, w, 0.0, 0.5, y + 14.4, eave - 0.03, PTH_ZINC)
+	# The garden end keeps the same dark slot turned round the corner.
+	var e := kit_front_out(PTH_TIP_STREET, PTH_TIP_GARDEN, end_out)
+	_kbox(0.0, e, 0.0, 0.2, eave - 0.2, eave - 0.03, PTH_ZINC)
 
 
 # --- Wydział Socjologii, Karowa 18 ----------------------------------------------------------
@@ -1087,3 +1440,326 @@ func _socjologii_facades(walls: PackedVector2Array) -> void:
 			kit_night("office_rows")
 			var columns := _spread(1.15, width - 1.15, maxi(2, roundi(width / 3.3)))
 			kit_panes(columns, rows, 1.25, 1.3, SOCJOLOGII_GLASS)
+
+
+# --- Karowa 20, the Bristol's cream neighbour ------------------------------------------------
+
+const K20_AT := Vector2(-495.0, -935.0)
+## The Karowa front, west end to east end.
+const K20_FRONT := [Vector2(-504.6, -918.8), Vector2(-476.8, -934.9)]
+const K20_WALL := Color("#d8d0bd")
+const K20_TRIM := Color("#c2b9a3")
+const K20_PLINTH := Color("#918b80")
+const K20_FRAME := Color("#eeeadf")
+const K20_GLASS := Color("#4d5a63")
+const K20_GRILLE := Color("#35342f")
+const K20_DECK := Color("#4b4c50")
+## Parapet over the pavement; the rear range behind it is lower (LoD2 25 m against 28 to 30 m).
+const K20_TOP := 26.0
+const K20_REAR_TOP := 22.4
+
+
+func _find_karowa20() -> void:
+	var outline := _outline_at(K20_AT)
+	if outline.size() >= 3:
+		_add_site("karowa_20", [outline])
+
+
+## A tall ground storey of barred windows under half-round lights, three floors between
+## pilasters, a deep cornice and an attic (Street photos and the 3D view, 2026-12-22).
+func _build_karowa20(site: Dictionary) -> void:
+	var walls := kit_ccw(_simplify(site["zone"][0], 0.45))
+	var foot := _ground_under(walls)
+	var a: Vector2 = K20_FRONT[0]
+	var b: Vector2 = K20_FRONT[1]
+	var mid := (a + b) * 0.5
+	_g = map.terrain_height(mid.x, mid.y)
+	_mode = M_STONE
+	var width := kit_front(a, b)
+	var cut := _rect(width * 0.5, -7.3, width * 0.5 + 6.0, 8.3)
+	var front_range := _largest(Geometry2D.intersect_polygons(walls, cut))
+	var rear := _largest(Geometry2D.clip_polygons(walls, cut))
+	_prism(front_range, foot - 1.0, _g + 2.6, K20_PLINTH, Color.TRANSPARENT)
+	_prism(front_range, _g + 2.6, _g + K20_TOP, K20_WALL, K20_DECK)
+	if rear.size() >= 3:
+		_prism(rear, foot - 1.0, _g + K20_REAR_TOP, K20_WALL.darkened(0.08), K20_DECK.lightened(0.08))
+	_collide(walls)
+	# The lift house and two plant boxes, set back from the parapet.
+	_lbox(9.0, -8.5, 2.6, 2.0, _g + K20_TOP, _g + K20_TOP + 1.8, K20_WALL.darkened(0.12), M_STONE, K20_DECK)
+	_lbox(21.0, -7.0, 1.3, 1.1, _g + K20_TOP, _g + K20_TOP + 0.9, PAL_WARM_GRANITE)
+	_lbox(26.0, -10.5, 0.9, 0.9, _g + K20_TOP, _g + K20_TOP + 0.7, PAL_WARM_GRANITE)
+
+	# The rear and court faces: plain rows of work windows.
+	var front_out := _b
+	for ring: PackedVector2Array in [front_range, rear]:
+		var top := K20_TOP if ring == front_range else K20_REAR_TOP
+		for i in ring.size():
+			var p := ring[i]
+			var q := ring[(i + 1) % ring.size()]
+			var out := _out(ring, p, q)
+			if out.dot(front_out) > -0.5 or p.distance_to(q) < 4.0:
+				continue
+			var w := kit_front_out(p, q, out)
+			kit_night("office_rows")
+			var rows: Array = []
+			var y := _g + 4.0
+			while y < _g + top - 2.0:
+				rows.append(y)
+				y += 3.6
+			kit_panes(_spread(0.8, w - 0.8, maxi(1, roundi(w / 3.4))), rows, 1.2, 1.7, K20_GLASS)
+	kit_front(a, b)
+	_karowa20_front(width, foot)
+
+
+func _karowa20_front(width: float, foot: float) -> void:
+	kit_night("office_rows")
+	var bays := kit_rhythm(0.25, width - 0.25, [1, 1, 1, 1, 1, 1, 1])
+	var bay := (width - 0.5) / bays.size()
+	kit_ledge(0.06, width - 0.06, _g + 2.6, 0.28, K20_TRIM, 0.16)
+	for i in bays.size():
+		var u := bays[i]
+		if i == 0:
+			# The way in, at the Bristol end, under a flat canopy.
+			kit_gateway(u, _g, 3.7, 1.15, K20_TRIM, false)
+			_kbox(u - 1.8, u + 1.8, 0.01, 0.9, _g + 4.2, _g + 4.38, K20_GRILLE.lightened(0.15))
+			kit_casement(u, _g + 5.1, 2.9, 1.2, K20_FRAME, K20_GLASS, Bars.THIRDS, false)
+		else:
+			kit_casement(u, _g + 0.75, 1.15, 0.95, K20_GRILLE, K20_GLASS.darkened(0.3), Bars.MULLION, false)
+			kit_face(0.15)
+			kit_railing(u - 1.02, u + 1.02, _g + 0.75, _g + 1.9, K20_GRILLE, 0.34, 0.055)
+			kit_face(0.0)
+			kit_casement(u, _g + 3.45, 4.55, 1.35, K20_FRAME, K20_GLASS, Bars.GRID)
+			kit_face(0.15)
+			kit_railing(u - 1.42, u + 1.42, _g + 3.45, _g + 8.0, K20_GRILLE, 0.4, 0.06)
+			kit_face(0.0)
+		_karowa20_lunette(u, _g + 8.95, 1.45)
+		# The stone balustrade panel under the first of the upper windows.
+		_kquad(u - 0.95, u + 0.95, _g + 11.5, _g + 12.4, 0.04, K20_TRIM.darkened(0.14))
+		for k in 5:
+			var x := u - 0.72 + 0.36 * k
+			_kquad(x - 0.07, x + 0.07, _g + 11.55, _g + 12.25, 0.07, K20_WALL)
+		_kquad(u - 1.0, u + 1.0, _g + 12.25, _g + 12.38, 0.09, K20_WALL.lightened(0.05))
+		kit_tenement_window(u, _g + 12.7, 2.15, 0.66, K20_FRAME, K20_TRIM, Head.HOOD, K20_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 16.2, 2.0, 0.66, K20_FRAME, K20_TRIM, Head.LINTEL, K20_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 19.4, 1.65, 0.66, K20_FRAME, K20_TRIM, Head.NONE, K20_GLASS, Bars.CROSS)
+		for s: float in [-0.95, 0.95]:
+			kit_casement(u + s, _g + 23.35, 1.1, 0.46, K20_FRAME, K20_GLASS, Bars.MULLION, true)
+	# Impost band, the belt over the arches, the deep main cornice and the parapet coping.
+	kit_ledge(0.06, width - 0.06, _g + 8.4, 0.3, K20_TRIM, 0.12)
+	kit_ledge(0.06, width - 0.06, _g + 10.8, 0.4, K20_TRIM, 0.26)
+	kit_shade(0.1, width - 0.1, _g + 10.78, 0.12, K20_WALL, 0.035)
+	for k in bays.size() + 1:
+		var u := clampf(0.25 + bay * k, 0.34, width - 0.34)
+		kit_pilaster(u, _g + 11.2, _g + 22.0, K20_WALL.lightened(0.04), 0.55, 0.14)
+	kit_ledge(0.06, width - 0.06, _g + 22.0, 0.25, K20_TRIM, 0.25)
+	kit_ledge(0.06, width - 0.06, _g + 22.25, 0.45, K20_TRIM.lightened(0.12), 0.65)
+	kit_shade(0.1, width - 0.1, _g + 22.0, 0.4, K20_WALL, 0.035)
+	kit_ledge(0.06, width - 0.06, _g + K20_TOP - 0.25, 0.3, K20_TRIM, 0.18)
+
+
+## The half-round light over a tall window: stone archivolt, glass and three radial bars.
+func _karowa20_lunette(u: float, y: float, r: float) -> void:
+	var lit := _lit_flat(u, y)
+	var outer := r + 0.24
+	for k in 6:
+		var a0 := PI * k / 6.0
+		var a1 := PI * (k + 1) / 6.0
+		_ktri(u, y, u + cos(a0) * outer, y + sin(a0) * outer, u + cos(a1) * outer, y + sin(a1) * outer,
+				0.04, K20_TRIM)
+		_ktri(u, y, u + cos(a0) * r, y + sin(a0) * r, u + cos(a1) * r, y + sin(a1) * r, 0.09, K20_GLASS, lit)
+	_kquad(u - r, u + r, y - 0.06, y + 0.06, 0.12, K20_FRAME)
+	for x: float in [-0.48, 0.0, 0.48]:
+		_kquad(u + x * r - 0.04, u + x * r + 0.04, y, y + r * sqrt(1.0 - x * x) - 0.05, 0.12, K20_FRAME)
+
+
+# --- Karowa 14/16, pale stone flats over the bend ---------------------------------------------
+
+const K14_AT := Vector2(-413.0, -984.0)
+## The Karowa front, west end to east end.
+const K14_FRONT := [Vector2(-422.6, -970.7), Vector2(-400.6, -986.0)]
+const K14_WALL := Color("#c3bcab")
+const K14_PLINTH := Color("#a49d8f")
+const K14_FRAME := Color("#eceae2")
+const K14_GLASS := Color("#54626b")
+const K14_RAIL := Color("#343438")
+const K14_DECK := Color("#515257")
+const K14_TERRACE := Color("#97684c")
+const K14_GLAZING := Color("#8fa4ad")
+const K14_TOP := 22.0
+const K14_WING_TOP := 18.8
+
+
+func _find_karowa14() -> void:
+	var outline := _outline_at(K14_AT)
+	if outline.size() >= 3:
+		_add_site("karowa_14_16", [outline])
+
+
+## The street range of flats, and behind its east half the lower rear wing with a glazed slope
+## and a brown terrace down the garden side.
+func _build_karowa14(site: Dictionary) -> void:
+	var walls := kit_ccw(_simplify(site["zone"][0], 0.45))
+	var foot := _ground_under(walls)
+	var a: Vector2 = K14_FRONT[0]
+	var b: Vector2 = K14_FRONT[1]
+	var mid := (a + b) * 0.5
+	_g = map.terrain_height(mid.x, mid.y)
+	_mode = M_STONE
+	var width := kit_front(a, b)
+	var cut := _rect(width * 0.5, -6.7, width * 0.5 + 8.0, 7.5)
+	var bar := _largest(Geometry2D.intersect_polygons(walls, cut))
+	var wing := _largest(Geometry2D.clip_polygons(walls, cut))
+	var front_out := _b
+	var along := _a
+	_prism(bar, foot - 1.0, _g + 3.9, K14_PLINTH, Color.TRANSPARENT)
+	_prism(bar, _g + 3.9, _g + K14_TOP, K14_WALL, K14_DECK)
+	_collide(walls)
+	# Roof boxes and the coping.
+	_lbox(14.0, -7.0, 4.2, 1.7, _g + K14_TOP, _g + K14_TOP + 1.7, K14_WALL, M_STONE, K14_DECK)
+	_lbox(22.0, -8.6, 1.2, 1.2, _g + K14_TOP, _g + K14_TOP + 2.4, K14_WALL.darkened(0.08), M_STONE, K14_DECK)
+	_lbox(5.0, -6.0, 0.7, 0.7, _g + K14_TOP, _g + K14_TOP + 0.8, PAL_WARM_GRANITE)
+	_parapet(bar, _g + K14_TOP, 0.45, K14_WALL)
+	_karowa14_sides(bar, K14_TOP, foot, front_out, along, true)
+
+	if wing.size() >= 3:
+		# Under the glazed slope the walls stop at the eaves; the top storey stands back 2 m
+		# from the garden (east) face.
+		var eave := _g + K14_WING_TOP - 2.6
+		_prism(wing, foot - 1.0, eave, K14_WALL, K14_DECK.lightened(0.1))
+		_karowa14_sides(wing, K14_WING_TOP - 2.6, foot, front_out, along, false)
+		var east := -1
+		var best := 0.0
+		for i in wing.size():
+			var p := wing[i]
+			var q := wing[(i + 1) % wing.size()]
+			var score := _out(wing, p, q).dot(along) * p.distance_to(q)
+			if score > best:
+				best = score
+				east = i
+		if east >= 0:
+			var p := wing[east]
+			var q := wing[(east + 1) % wing.size()]
+			var out := _out(wing, p, q)
+			var top := _g + K14_WING_TOP
+			var dir := (q - p).normalized()
+			var pi := p - out * 2.0
+			var qi := q - out * 2.0
+			var west := wing.duplicate()
+			west[east] = pi
+			west[(east + 1) % wing.size()] = qi
+			_prism(west, eave, top, K14_WALL, K14_TERRACE)
+			var normal := Vector3(out.x * 0.8, 0.6, out.y * 0.8).normalized()
+			_quad(Vector3(p.x, eave, p.y), Vector3(q.x, eave, q.y), Vector3(qi.x, top, qi.y),
+					Vector3(pi.x, top, pi.y), normal, K14_GLAZING)
+			# The glazing bars run up the slope.
+			var n := maxi(2, roundi(p.distance_to(q) / 1.2))
+			var lift := normal * 0.06
+			for k in n + 1:
+				var s := p.lerp(q, float(k) / n)
+				var t := s - out * 2.0
+				var half := dir * 0.05
+				_quad(Vector3(s.x - half.x, eave, s.y - half.y) + lift, Vector3(s.x + half.x, eave, s.y + half.y) + lift,
+						Vector3(t.x + half.x, top, t.y + half.y) + lift, Vector3(t.x - half.x, top, t.y - half.y) + lift,
+						normal, K14_FRAME)
+			kit_front_out(pi, qi, out)
+			var w := pi.distance_to(qi)
+			kit_railing(0.2, w - 0.2, top, top + 1.0, K14_RAIL, 0.9, 0.07)
+			_lbox(w * 0.35, -3.6, 1.3, 1.2, top, top + 1.4, K14_WALL.darkened(0.14), M_STONE, K14_DECK)
+			# The pergola frame on the terrace.
+			for k in 4:
+				var u := w * 0.55 + 1.6 * k
+				if u < w - 0.6:
+					_lbox(u, -3.4, 0.08, 2.4, top + 2.1, top + 2.25, K14_RAIL.lightened(0.25))
+					for v: float in [-1.1, -5.7]:
+						_lbox(u, v, 0.08, 0.08, top, top + 2.1, K14_RAIL.lightened(0.25))
+
+	kit_front(a, b)
+	_karowa14_front(width, foot)
+	_karowa14_forecourt(width)
+
+
+## Garden, gable and court faces: pairs of plain windows, down to the lower ground behind. The
+## street bar's west end stands against its neighbour and stays blind.
+func _karowa14_sides(ring: PackedVector2Array, top: float, foot: float, front_out: Vector2,
+		along: Vector2, street_bar: bool) -> void:
+	for i in ring.size():
+		var p := ring[i]
+		var q := ring[(i + 1) % ring.size()]
+		var out := _out(ring, p, q)
+		if out.dot(front_out) > 0.7 or p.distance_to(q) < 4.0 or (street_bar and out.dot(along) < -0.7):
+			continue
+		var w := kit_front_out(p, q, out)
+		kit_night("flats_warm")
+		kit_flat(3.4)
+		var ground: float = map.terrain_height((p.x + q.x) * 0.5 + out.x, (p.y + q.y) * 0.5 + out.y)
+		var y := _g + 4.9
+		while y - 3.25 > maxf(ground, foot) + 0.6:
+			y -= 3.25
+		var rows: Array = []
+		while y < _g + top - 2.0:
+			rows.append(y)
+			y += 3.25
+		kit_casements(_spread(0.7, w - 0.7, maxi(1, roundi(w / 3.3))), rows, 1.55, 0.7,
+				K14_FRAME, K14_GLASS, Bars.MULLION, false)
+
+
+## Six bays: the gate and a plain column of windows at the west end, then five columns with a
+## little iron balcony on each of the four upper floors.
+func _karowa14_front(width: float, foot: float) -> void:
+	kit_night("flats_warm")
+	var bays := kit_rhythm(0.2, width - 0.2, [1, 1, 1, 1, 1, 1])
+	kit_flat((width - 0.4) / bays.size())
+	kit_ledge(0.05, width - 0.05, _g + 3.9, 0.27, K14_WALL.lightened(0.14), 0.18)
+	kit_shade(0.1, width - 0.1, _g + 3.88, 0.2, K14_PLINTH, 0.05)
+	for i in bays.size():
+		var u := bays[i]
+		if i == 0:
+			kit_gateway(u, _g - 0.2, 3.35, 1.6, K14_WALL.lightened(0.14), false)
+			for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				_kquad(u + x - 0.03, u + x + 0.03, _g - 0.2, _g + 3.1, 0.1, K14_RAIL.lightened(0.18))
+		else:
+			kit_casement(u, _g + 1.15, 1.75, 0.82, K14_FRAME, K14_GLASS, Bars.GRID, true)
+			if i == 2 or i == 5:
+				var plaque := u - 2.1
+				_kquad(plaque - 0.45, plaque + 0.45, _g + 2.15, _g + 2.75, 0.09, Color("#3f3d38"))
+		for floor_i in 5:
+			var y := _g + 5.0 + 3.3 * floor_i
+			if i == 0 or floor_i == 0:
+				kit_casement(u, y + 0.1, 1.65, 1.02, K14_FRAME, K14_GLASS, Bars.MULLION, true)
+			else:
+				kit_casement(u, y - 0.6, 2.35, 0.92, K14_FRAME, K14_GLASS, Bars.MULLION, false)
+				kit_balcony_run(u - 1.2, u + 1.2, y - 0.66, Rail.PICKETS, K14_RAIL,
+						K14_WALL.lightened(0.1), 0.45)
+	kit_ledge(0.0, width, _g + K14_TOP - 0.38, 0.35, K14_WALL.lightened(0.14), 0.3)
+	kit_shade(0.0, width, _g + K14_TOP - 0.38, 0.3, K14_WALL, 0.035)
+
+
+## In front of the eastern bays: the raised bed with red flowers, three steps at its end and a
+## row of bollards along the paved viewpoint.
+func _karowa14_forecourt(width: float) -> void:
+	var u0 := 9.0
+	var u1 := width - 1.0
+	var steps := 8
+	for k in steps:
+		var c := lerpf(u0, u1, (k + 0.5) / float(steps))
+		var at := _w(c, 2.1)
+		var y: float = map.terrain_height(at.x, at.y)
+		_lbox(c, 2.1, (u1 - u0) * 0.5 / steps, 0.85, y - 0.4, y + 0.28, K14_PLINTH.darkened(0.08),
+				M_STONE, Color("#59663f"))
+		for j in 2:
+			var x := c - 0.6 + 1.2 * j
+			_lbox(x, 2.1 + 0.3 * (j * 2 - 1), 0.42, 0.28, y + 0.28, y + 0.52, Color("#9c3f3d"))
+	for k in 3:
+		var at := _w(u1 + 0.35 + 0.4 * k, 2.6)
+		var y: float = map.terrain_height(at.x, at.y)
+		_lbox(u1 + 0.35 + 0.4 * k, 2.6, 0.2, 1.5, y - 0.4, y + 0.48 - 0.14 * k, K14_PLINTH.lightened(0.12))
+	for k in 5:
+		var u := width - 5.0 + 2.2 * k
+		var at := _w(u, 6.4)
+		var y: float = map.terrain_height(at.x, at.y)
+		_lbox(u, 6.4, 0.09, 0.09, y - 0.2, y + 0.85, K14_RAIL)
+		_lbox(u, 6.4, 0.12, 0.12, y + 0.85, y + 0.97, K14_RAIL)
+		var ring := PackedVector2Array()
+		for q in 4:
+			ring.append(at + Vector2.from_angle(TAU * q / 4.0) * 0.16)
+		_collide(ring)

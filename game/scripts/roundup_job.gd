@@ -275,6 +275,8 @@ func _look() -> void:
 
 
 func _show_depots(on: bool) -> void:
+	for dp in depots:
+		(dp["marker"] as Beacon.Circle).refresh()  # colour-safe may have been switched while they show
 	if on == _shown:
 		return
 	_shown = on

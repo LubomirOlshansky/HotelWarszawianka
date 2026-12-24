@@ -1,5 +1,5 @@
 extends "res://scripts/landmarks/shared.gd"
-## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the brick works: Norblin,
+## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the brick works:
 ## Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle. Moved as it was from the one big file.
 ## landmarks.gd is the class the game makes; every file of game/scripts/landmarks/ is one link of
 ## its base chain (facade_kit.gd, common.gd, then the areas in the order of landmarks.gd's `extends`
@@ -7,13 +7,13 @@ extends "res://scripts/landmarks/shared.gd"
 ## helper two areas need goes to common.gd.
 
 
-# --- The brick works: Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle -------------
+# --- The brick works: Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle -------------
 
-## F's ask (2026-11-01): the four old-industry-turned-hangout sites of the west and south as
-## models (specs docs/landmarks/specs/norblin.md, browary.md, koszyki.md, elektrownia.md), each on
+## F's ask (2026-11-01): the old-industry-turned-hangout sites of the west and south as
+## models (specs docs/landmarks/specs/browary.md, koszyki.md, elektrownia.md), each on
 ## its mapped outline: brick walls on a plinth with round-headed windows in rows and a cornice, and
-## what makes each one itself. Norblin: glazed storeys over the restored halls and a chimney in the
-## court; the Browary: the brewhouse (Warzelnia) and the villa in brick, the office blocks clad in
+## what makes each one itself (Fabryka Norblina is in norblin.gd). The Browary: the brewhouse
+## (Warzelnia) and the villa in brick, the office blocks clad in
 ## warm grey with window bays, the brewery chimney; Koszyki: the market hall with its glass
 ## lantern; the power station: two big storeys of arches and two chimneys. No photos in the
 ## cloud: the Mac look check (BACKLOG) settles brick shade, storeys and the chimneys.
@@ -25,74 +25,12 @@ const WORKS_ROOF := Color("#5d6366")
 const WORKS_GLASS := Color("#2f3a40")
 const WORKS_TOP := Color("#9db4be")
 const WORKS_MODERN := Color("#b3a894")
-## Fabryka Norblina, rebuilt from the Mac's photo report (docs/landmarks/photo-reports/norblin.md,
-## GUGiK ortho, 2026-11-02): the factory is the block between Łucka, Żelazna and Prosta that OSM
-## maps as the office buildings "Plater" (east) and "Galwan" (west); the first pass stood on
-## "Modsen" north of Łucka, the wrong block. Both outlines come with their courts carved out
-## (tools/planted_trees.py COURTS). Their OSM height (50 m) is the glazed storeys' top.
-const NORBLIN_BLOCKS := ["Plater", "Galwan"]
-const NORBLIN_PT := Vector2(-2262.0, 190.0)
-const NORBLIN_H := 50.0
-const NORBLIN_SEDUM := Color("#7c8f55")   # the report's green sedum roofs (Browary's too)
-const NORBLIN_EDGE := Color("#5e7444")    # the planted edge round them
-const NORBLIN_PLANT := Color("#8b9094")   # roof plant rooms
-## The garden terraces upstairs on the north-west block (report: x -2290..-2275, z 140..160 and
-## x -2315..-2300, z 135..150; each pulled onto the roof when the outline lies a few metres off).
-const NORBLIN_TERRACES := [Vector2(-2283.0, 150.0), Vector2(-2307.0, 146.0)]
-## F's photos and look check (2026-11-03): the blocks' base is a tall copper (rust-orange)
-## metal-clad wall, lit warm at night on the lane's side; over it dark office storeys with fine
-## vertical fins, the top two set back with terraces; between the two blocks the covered passage
-## under a glass roof (the ortho's glazed strip; its exact extent is still to verify); no chimney.
-const NORBLIN_BASE := 12.0
-const NORBLIN_COPPER := Color("#a2552f")
-const NORBLIN_DARK := Color("#38424a")    # the office storeys' glass
-const NORBLIN_FIN := Color("#7c766c")     # their fine grey-bronze fins
-const NORBLIN_WHITE := Color("#ece9e2")   # the old works' white plaster
-const NORBLIN_ZINC := Color("#4d5256")    # their dark grey standing-seam roofs
-## The covered passage's centre line between Galwan and Plater, and its half width (the gap
-## between the two outlines inside it is roofed).
-const NORBLIN_PASSAGE := [Vector2(-2292.0, 136.0), Vector2(-2263.0, 199.0), 9.0]
-## Where the old works stand (their centres): the white workshops between the blocks and Prosta.
-const NORBLIN_OLD := Rect2(-2290.0, 185.0, 125.0, 50.0)
-const NORBLIN_HALL := "Verit"
-const NORBLIN_HALL_AT := Vector2(-2244.0, 242.0)
+const BROWARY_SEDUM := Color("#7c8f55")      # the photo report's green roofs
+const BROWARY_ROOF_EDGE := Color("#5e7444")  # the planted edge round them
 const BROWARY_NAMES := ["Warzelnia", "Laboratorium", "Biura przy Bramie", "Biura przy Warzelni", "Biura przy Willi", "Willa Schielego"]
 
 
 func _find_works() -> void:
-	var blocks: Array = []
-	var nor_zone: Array = []
-	for n: String in NORBLIN_BLOCKS:
-		var q := _landmark_near(n, NORBLIN_PT, 200.0)
-		if q.size() >= 3:
-			# OSM traces every pilaster (Galwan has 130 corners): the walls go on the outline
-			# simplified to 1.2 m (the court notches' corners stay).
-			var simple := _simplify(q, 1.2)
-			blocks.append(simple if simple.size() >= 3 else q)
-			# The court notch can take the outline's centre out of it: the hull keeps the
-			# plain block replaced (landmark pitfalls, Piano House).
-			nor_zone.append(q)
-			nor_zone.append(Geometry2D.convex_hull(q))
-	# The old works round the open lane (F's photos, 2026-11-03): the white one- and two-storey
-	# workshops and houses between the blocks and Prosta, and the long low glazed hall on Prosta
-	# ("Verit" in OSM), all generic boxes before.
-	var olds: Array = []
-	for bld in data["buildings"]:
-		if float(bld["mh"]) > 0.5 or float(bld["h"]) > 8.0:
-			continue
-		var q := _pts(bld["p"])
-		if q.size() < 3:
-			continue
-		var c := _centre(q)
-		var hall: bool = bld.get("name", "") == NORBLIN_HALL and c.distance_to(NORBLIN_HALL_AT) < 10.0
-		if hall or (NORBLIN_OLD.has_point(c) and bld.get("name", "") == ""):
-			olds.append([_simplify(q, 0.4), hall])
-			nor_zone.append(q)
-	if not blocks.is_empty():
-		_add_site("norblin", nor_zone)
-		if sites[-1]["key"] == "norblin":
-			sites[-1]["blocks"] = blocks
-			sites[-1]["olds"] = olds
 	var rings: Array = []
 	var roles: Array = []
 	for n: String in BROWARY_NAMES:
@@ -216,208 +154,6 @@ func _farthest(ring: PackedVector2Array, from: Vector2) -> Vector2:
 	return best
 
 
-## The long axis of a ring: [the origin (its low corner), the unit direction along the longest edge,
-## the unit across, the length, the width], for a lantern or ridge.
-func _long_axis(ring: PackedVector2Array) -> Array:
-	var a := Vector2.RIGHT
-	var best := 0.0
-	for i in ring.size():
-		var d := ring[(i + 1) % ring.size()] - ring[i]
-		if d.length() > best:
-			best = d.length()
-			a = d.normalized()
-	var b := Vector2(-a.y, a.x)
-	var u0 := INF
-	var u1 := -INF
-	var v0 := INF
-	var v1 := -INF
-	for q in ring:
-		u0 = minf(u0, q.dot(a))
-		u1 = maxf(u1, q.dot(a))
-		v0 = minf(v0, q.dot(b))
-		v1 = maxf(v1, q.dot(b))
-	return [a * u0 + b * v0, a, b, u1 - u0, v1 - v0]
-
-
-func _build_norblin(site: Dictionary) -> void:
-	var none := Color(0, 0, 0, 0)
-	var rings: Array = site["blocks"]
-	for ring: PackedVector2Array in rings:
-		_g = _ground_under(ring)
-		var g := _g
-		# The copper base: its panels' joints every 3 m, lit warm at night on the faces that look
-		# onto the lane and Prosta (south), plain copper elsewhere; its top a dark ledge.
-		var run := 0.0
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var o := _out(ring, a, b)
-			_mode = M_LAMP if o.y > 0.55 else M_STONE
-			_wall(a, b, g - 0.6, g + NORBLIN_BASE, o, NORBLIN_COPPER, run)
-			run += a.distance_to(b)
-		_mullions(ring, g + 0.3, g + NORBLIN_BASE, 3.0, 0.04, NORBLIN_COPPER.darkened(0.2))
-		_mode = M_STONE
-		_cap(ring, g + NORBLIN_BASE, NORBLIN_ZINC)
-		# The office storeys over it: dark glass behind fine fins, the top two set back further
-		# behind a terrace with planters.
-		var storeys := maxi(3, roundi((NORBLIN_H - NORBLIN_BASE) / 3.6))
-		var inner := _grown(ring, -1.8)
-		if inner.size() < 3:
-			_collide(ring)
-			continue
-		var y1 := g + NORBLIN_BASE + (storeys - 2) * 3.6
-		_prism(inner, g + NORBLIN_BASE, y1, NORBLIN_DARK, VARSO_DECK.darkened(0.25), M_GLASS, M_STONE)
-		_mullions(inner, g + NORBLIN_BASE, y1, 1.2, 0.22, NORBLIN_FIN)
-		_parapet(inner, y1, 1.0, NORBLIN_FIN.darkened(0.1))
-		var top := _grown(ring, -5.0)
-		var roof_y := y1
-		if top.size() >= 3:
-			roof_y = y1 + 7.2
-			_prism(top, y1, roof_y, NORBLIN_DARK.lightened(0.06), none, M_GLASS)
-			_mullions(top, y1, roof_y, 1.2, 0.18, NORBLIN_FIN)
-			_norblin_planters(inner, y1)
-		_mode = M_STONE
-		_cap(top if top.size() >= 3 else inner, roof_y, NORBLIN_EDGE)
-		_norblin_roof(inner, roof_y)
-		_collide(ring)
-	_norblin_passage(rings)
-	for old: Array in site.get("olds", []):
-		_norblin_old(old[0], old[1])
-	_mode = M_STONE
-	# No chimney: neither the ortho nor F's photos show one over the works.
-
-
-## Planters with small trees on the set-back terrace: one in each long edge's middle of `ring`
-## (the storeys' outline), 1.6 m in.
-func _norblin_planters(ring: PackedVector2Array, y: float) -> void:
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var l := a.distance_to(b)
-		if l < 12.0:
-			continue
-		var o := _out(ring, a, b)
-		var d := (b - a) / l
-		for f: float in ([0.3, 0.7] if l > 30.0 else [0.5]):
-			var p := a + d * l * f - o * 1.6
-			_prism(PackedVector2Array([p - d * 2.0 - o * 0.5, p + d * 2.0 - o * 0.5, p + d * 2.0 + o * 0.5, p - d * 2.0 + o * 0.5]),
-					y, y + 0.7, NORBLIN_PLANT, NORBLIN_EDGE, M_STONE, M_STONE)
-			_varso_tree(p, y + 0.7, 2.6, 0.9)
-
-
-## The covered passage between the two blocks: the gap between their outlines along
-## NORBLIN_PASSAGE, under a flat glass roof at the base's top on light steel ribs.
-func _norblin_passage(rings: Array) -> void:
-	var a: Vector2 = NORBLIN_PASSAGE[0]
-	var b: Vector2 = NORBLIN_PASSAGE[1]
-	var hw: float = NORBLIN_PASSAGE[2]
-	var d := (b - a).normalized()
-	var o := Vector2(-d.y, d.x) * hw
-	var pieces: Array = [PackedVector2Array([a - o, b - o, b + o, a + o])]
-	for r: PackedVector2Array in rings:
-		var grown := _grown(r, 0.15)
-		var next: Array = []
-		for pc: PackedVector2Array in pieces:
-			for q: PackedVector2Array in Geometry2D.clip_polygons(pc, grown if grown.size() >= 3 else r):
-				if q.size() >= 3 and not Geometry2D.is_polygon_clockwise(q):
-					next.append(q)
-		pieces = next
-	var gap := _largest(pieces)
-	if gap.size() < 3 or absf(_area(gap)) < 120.0:
-		return
-	_g = _ground_under(gap)
-	var y := _g + NORBLIN_BASE - 0.1
-	_mode = M_GLASS_ROOF
-	_cap(gap, y, WORKS_TOP)
-	_soffit(gap, y - 0.02, WORKS_TOP.darkened(0.2))
-	_mode = M_STONE
-	var len := a.distance_to(b)
-	for k in range(1, int(len / 4.5)):
-		var c := a + d * 4.5 * k
-		var p0 := c - o * 1.2
-		var p1 := c + o * 1.2
-		for piece: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([p0, p1]), gap):
-			if piece.size() == 2:
-				_beam(Vector3(piece[0].x, y + 0.15, piece[0].y), Vector3(piece[1].x, y + 0.15, piece[1].y), 0.18, NORBLIN_FIN)
-
-
-## One of the old works: a white workshop or house (two rows of windows when tall enough, a
-## dark grey standing-seam hipped roof), or the long low glazed hall on Prosta (glass walls lit
-## warm at night under a dark low hip).
-func _norblin_old(ring: PackedVector2Array, hall: bool) -> void:
-	if ring.size() < 3:
-		return
-	if Geometry2D.is_polygon_clockwise(ring):
-		ring.reverse()
-	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var ax := _long_axis(ring)
-	var width: float = ax[4]
-	var eave := 4.0 if hall else (6.4 if width > 12.0 else 4.6)
-	var rise := clampf(width * 0.22, 1.6, 3.4)
-	if hall:
-		_prism(ring, g - 0.4, g + 0.5, WORKS_PLINTH, none, M_STONE)
-		_prism(ring, g + 0.5, g + eave, WORKS_TOP.darkened(0.25), none, M_PAVILION)
-		_mullions(ring, g + 0.5, g + eave, 2.0, 0.05, NORBLIN_ZINC)
-	else:
-		_prism(ring, g - 0.4, g + 0.5, WORKS_PLINTH.lightened(0.15), none, M_STONE)
-		_bays(ring, 1.1, 2.9, 3.2, 1.3, WORKS_GLASS)
-		if eave > 6.0:
-			_bays(ring, 3.9, 5.6, 3.2, 1.2, WORKS_GLASS)
-		_prism(ring, g + 0.5, g + eave, NORBLIN_WHITE, none, M_STONE)
-	# The roof: a 0.4 m eave, slopes up to a ridge set in by most of the half width, its flat top.
-	var eaves := _inset_ring(ring, -0.4)
-	var ridge := _inset_ring(ring, minf(width * 0.42, 4.0))
-	_mode = M_STONE
-	_prism(eaves, g + eave - 0.25, g + eave, NORBLIN_ZINC.darkened(0.15), none, M_STONE)
-	_soffit(eaves, g + eave - 0.25, NORBLIN_WHITE.darkened(0.2))
-	_slope(ring, eaves, g + eave, ridge, g + eave + rise, NORBLIN_ZINC)
-	_cap(ridge, g + eave + rise, NORBLIN_ZINC.lightened(0.06))
-	_collide(ring)
-
-
-## A green roof on the glazed storeys of `ring` (top at y): the sedum field a step up inside a
-## 1.4 m planted edge, two grey plant rooms, and the garden terraces upstairs where a terrace spot
-## (NORBLIN_TERRACES) is near: planters with small trees.
-func _norblin_roof(ring: PackedVector2Array, y: float) -> void:
-	var inner := _grown(ring, -3.2)
-	if inner.size() < 3:
-		return
-	_mode = M_STONE
-	_prism(inner, y, y + 0.12, NORBLIN_EDGE, NORBLIN_SEDUM, M_STONE, M_STONE)
-	# Plant rooms on the long axis, a third in from each end.
-	var ax := _long_axis(inner)
-	var o: Vector2 = ax[0]
-	var a: Vector2 = ax[1]
-	var b: Vector2 = ax[2]
-	for f: float in [0.3, 0.62]:
-		var c := o + a * float(ax[3]) * f + b * float(ax[4]) * 0.5
-		if Geometry2D.is_point_in_polygon(c, inner):
-			var box := PackedVector2Array([c - a * 3.0 - b * 2.0, c + a * 3.0 - b * 2.0, c + a * 3.0 + b * 2.0, c - a * 3.0 + b * 2.0])
-			_prism(box, y + 0.12, y + 2.8, NORBLIN_PLANT, NORBLIN_PLANT.darkened(0.1), M_STONE, M_STONE)
-	var keep := _no_roof
-	_no_roof = true
-	for t: Vector2 in NORBLIN_TERRACES:
-		var at := t
-		if not Geometry2D.is_point_in_polygon(at, inner):
-			var best := INF
-			for i in inner.size():
-				var cp := Geometry2D.get_closest_point_to_segment(t, inner[i], inner[(i + 1) % inner.size()])
-				if cp.distance_to(t) < best:
-					best = cp.distance_to(t)
-					at = cp + (_centre(inner) - cp).normalized() * 2.5
-			if best > 9.0:
-				continue
-		# A timber deck with four planters round it, a small tree in each.
-		_prism(_square(at, 3.4), y + 0.12, y + 0.22, VARSO_DECK, VARSO_DECK, M_STONE, M_STONE)
-		for k in 4:
-			var p := at + Vector2.from_angle(TAU * k / 4.0 + 0.6) * 3.0
-			_prism(_square(p, 0.6), y + 0.12, y + 0.75, NORBLIN_PLANT, NORBLIN_EDGE, M_STONE, M_STONE)
-			_varso_tree(p, y + 0.75, 2.8 + 0.3 * (k % 2), 0.95)
-	_no_roof = keep
-
-
 func _build_browary(site: Dictionary) -> void:
 	var zone: Array[PackedVector2Array] = site["zone"]
 	var roles: Array = site["roles"]
@@ -443,12 +179,12 @@ func _build_browary(site: Dictionary) -> void:
 				_prism(_grown(ring, 0.2), g - 0.6, g + 3.0, WORKS_BRICK, WORKS_BRICK, M_STONE, M_STONE)
 				# The photo report: almost every Browary block has a green sedum roof with
 				# planted edges (the planted edge is the roof, the sedum field a step up).
-				_prism(ring, g - 0.6, g + h, WORKS_MODERN, NORBLIN_EDGE, M_STONE, M_STONE)
+				_prism(ring, g - 0.6, g + h, WORKS_MODERN, BROWARY_ROOF_EDGE, M_STONE, M_STONE)
 				_parapet(ring, g + h, 0.8, WORKS_TRIM)
 				_bays(ring, 3.4, h - 1.2, 3.0, 1.9, WORKS_GLASS)
 				var sedum := _grown(ring, -1.6)
 				if sedum.size() >= 3:
-					_prism(sedum, g + h, g + h + 0.12, NORBLIN_EDGE, NORBLIN_SEDUM, M_STONE, M_STONE)
+					_prism(sedum, g + h, g + h + 0.12, BROWARY_ROOF_EDGE, BROWARY_SEDUM, M_STONE, M_STONE)
 					if role == "Biura przy Warzelni":
 						_browary_roof_garden(sedum, g + h + 0.12)
 		_collide(ring)
@@ -860,7 +596,13 @@ const NBP_LEN := 133.24
 const NBP_RING := [Vector2(-703.2, -225.0), Vector2(-675.5, -234.3), Vector2(-671.1, -223.9), Vector2(-644.5, -151.7),
 		Vector2(-633.5, -115.6), Vector2(-630.9, -109.4), Vector2(-659.3, -99.2)]
 const NBP_TOP := 14.0
-const NBP_PANEL := Color("#4d4446")
+const NBP_PANEL := Color("#5a5250")
+const NBP_RUST := Color("#96603f")     # the vertical fins on the bands (the 2024 to 2027 rebuild)
+## the saw-tooth roof: along the front from, to, how many teeth; across it from, to (v)
+const NBP_SAW := Vector3(8.5, 121.5, 26)
+const NBP_SAW_V := Vector2(-21.0, -3.2)
+const NBP_SAW_SHEET := Color("#a4abb1")
+const NBP_SAW_GLASS := Color("#46566c")
 const NBP_JOINT := Color("#625a5c")
 const NBP_SHADOW := Color("#2f2a2b")
 const NBP_ROOF := Color("#6f7173")
@@ -911,12 +653,72 @@ func _build_nbp(_site: Dictionary) -> void:
 		for h: float in [5.6, 8.5, 11.3]:
 			_buw_face(p + out * 0.03, q + out * 0.03, gf + h - 0.14, gf + h, out, NBP_SHADOW)
 	_cap(ring, top, NBP_ROOF)
-	_ubox(2.0, 11.0, -22.0, -6.0, top, top + 2.2, NBP_ROOF.lightened(0.15))
-	_ubox(121.0, 130.0, -22.0, -6.0, top, top + 2.2, NBP_ROOF.lightened(0.15))
+	_nbp_saw_roof(top)
+	# Warecka's end (street photos): two glass storeys in light frames over a stone foot with slits
+	var e0: Vector2 = ring[n - 2]
+	var e1: Vector2 = ring[n - 1]
+	var eo := _out(ring, e0, e1)
+	_mode = M_GLASS
+	_buw_face(e0.lerp(e1, 0.05) + eo * 0.06, e0.lerp(e1, 0.95) + eo * 0.06, gf + 5.4, gf + 12.9, eo, NBP_GLASS)
+	_mode = M_STONE
+	_buw_face(e0 + eo * 0.06, e1 + eo * 0.06, lo, gf + 5.2, eo, NBP_STONE.darkened(0.12))
+	for h: float in [7.8, 10.3]:
+		_buw_face(e0.lerp(e1, 0.05) + eo * 0.09, e0.lerp(e1, 0.95) + eo * 0.09, gf + h - 0.05, gf + h + 0.05, eo, NBP_FRAME)
+	for k in 12:
+		var c := e0.lerp(e1, 0.09 + 0.82 * float(k) / 11.0) + eo * 0.09
+		var t := (e1 - e0).normalized() * 0.35
+		_buw_face(c - t, c + t, gf + 1.6, gf + 4.0, eo, NBP_SHADOW)
+	for k in 13:
+		var c := e0.lerp(e1, 0.05 + 0.9 * float(k) / 12.0) + eo * 0.09
+		var t := (e1 - e0).normalized() * 0.07
+		_buw_face(c - t, c + t, gf + 5.4, gf + 12.9, eo, NBP_FRAME)
 	_nbp_front(gf, lo)
 	_collide(ring)
 	_collide(_urect(0.0, NBP_LEN, -1.0, 0.5))
 	_collide(_urect(NBP_TERRACE.x, NBP_TERRACE.y, -1.0, 3.9))
+
+
+## The roof's rooflights (3D views h045 to h315): a row of teeth across the hall, each a ribbed
+## white sheet facing south and dark glass facing north, hipped at the back; behind them the low
+## service roof with its plant.
+func _nbp_saw_roof(top: float) -> void:
+	var pitch := (NBP_SAW.y - NBP_SAW.x) / NBP_SAW.z
+	var v0 := NBP_SAW_V.x
+	var v1 := NBP_SAW_V.y
+	var rise := 2.1
+	var at3 := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var none := Vector2(-1, -1)
+	for k in int(NBP_SAW.z):
+		var u0 := NBP_SAW.x + pitch * k
+		var u1 := u0 + pitch
+		var ur := u0 + pitch * 0.5
+		var r0: Vector3 = at3.call(ur, v0 + 1.6, top + rise)
+		var r1: Vector3 = at3.call(ur, v1, top + rise)
+		var south := (along * rise + Vector3.UP * pitch * 0.5).normalized()
+		var north := (-along * rise + Vector3.UP * pitch * 0.5).normalized()
+		_mode = M_STONE
+		_quad(at3.call(u1, v0, top), at3.call(u1, v1, top), r1, r0, south, NBP_SAW_SHEET)
+		for j in 6:   # the sheet's darker ribs
+			var v := lerpf(v0 + 2.8, v1 - 1.2, j / 5.0)
+			var lift := south * 0.04
+			_quad(at3.call(u1, v - 0.11, top) + lift, at3.call(u1, v + 0.11, top) + lift, at3.call(ur, v + 0.11, top + rise) + lift,
+					at3.call(ur, v - 0.11, top + rise) + lift, south, NBP_SAW_GLASS.lightened(0.18))
+		_tri(at3.call(u0, v1, top), at3.call(u1, v1, top), r1, out, NBP_FRAME, none, none, none, -1.0)
+		_tri(at3.call(u0, v0, top), at3.call(u1, v0, top), r0, (-out * rise + Vector3.UP * 1.6).normalized(), NBP_SAW_SHEET,
+				none, none, none, -1.0)
+		_mode = M_GLASS
+		_quad(at3.call(u0, v0, top), at3.call(u0, v1, top), r1, r0, north, NBP_SAW_GLASS)
+	_mode = M_STONE
+	_ubox(NBP_SAW.x, NBP_SAW.y, v0 - 0.7, v0 - 0.2, top, top + 0.5, NBP_FRAME)
+	_ubox(66.0, 82.0, -29.0, v0 - 0.9, top, top + 1.7, NBP_WHITE.darkened(0.08))
+	for q: Vector3 in [Vector3(14.0, 7.0, 1.4), Vector3(26.0, 5.0, 1.0), Vector3(44.0, 8.0, 1.5), Vector3(92.0, 4.0, 1.1), Vector3(107.0, 6.0, 1.3)]:
+		_ubox(q.x, q.x + q.y, -26.4, -23.6, top, top + q.z, NBP_ROOF.lightened(0.3))
+	for k in 6:   # the small vents by the end on Warecka
+		_ubox(124.4 + 0.2 * k, 125.9 + 0.2 * k, -21.0 + 3.0 * k, -19.4 + 3.0 * k, top, top + 1.0, NBP_WHITE.darkened(0.15))
 
 
 ## The front on the square: the bands either side of the stair slot, the slot, the glass ground
@@ -1008,7 +810,7 @@ func _nbp_front(gf: float, lo: float) -> void:
 
 
 ## One stretch of the panel bands (NBP_PROFILE) from u0 to u1, each band a shade lighter than the
-## one below (they catch more sky, T13-01), with a lighter seam every ~4 m.
+## one below (they catch more sky, T13-01), with a rust-coloured fin every ~2.8 m.
 func _nbp_bands(u0: float, u1: float, gf: float) -> void:
 	for k in NBP_PROFILE.size() - 1:
 		var p: Vector2 = NBP_PROFILE[k]
@@ -1024,7 +826,7 @@ func _nbp_bands(u0: float, u1: float, gf: float) -> void:
 				Vector3(b0.x, gf + q.x, b0.y), n, NBP_PANEL.lightened(0.012 * (p.x - 5.6)) if tall > 0.01 else NBP_JOINT)
 		if tall < 1.0:
 			continue
-		var m := maxi(1, roundi((u1 - u0) / 4.2))
+		var m := maxi(1, roundi((u1 - u0) / 2.8))
 		for j in range(1, m):
 			var u := u0 + (u1 - u0) * float(j) / float(m)
 			var c0 := _w(u - 0.05, p.y + 0.03 * nl.x)
@@ -1033,7 +835,7 @@ func _nbp_bands(u0: float, u1: float, gf: float) -> void:
 			var d1 := _w(u + 0.05, q.y + 0.03 * nl.x)
 			var h0 := gf + p.x + 0.03 * nl.y
 			var h1 := gf + q.x + 0.03 * nl.y
-			_quad(Vector3(c0.x, h0, c0.y), Vector3(c1.x, h0, c1.y), Vector3(d1.x, h1, d1.y), Vector3(d0.x, h1, d0.y), n, NBP_JOINT)
+			_quad(Vector3(c0.x, h0, c0.y), Vector3(c1.x, h0, c1.y), Vector3(d1.x, h1, d1.y), Vector3(d0.x, h1, d0.y), n, NBP_RUST)
 
 
 ## The bands' side at u, facing n (plan direction as a Vector3), from v `back` out to the profile.

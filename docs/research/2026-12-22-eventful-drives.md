@@ -25,6 +25,11 @@ report's `curated` ones; quiet time is on the same clock.
 | Hoża, 11:00 | 6 | 0 | 0 | 0 | 0 | the whole drive |
 | Powiśle, 11:00 | 6 | 0 | 0 | 3 (the same club each run) | 0.5 | 117 s |
 
+Correction, later on 22 Dec: the report's `curated` count leaves clubs and scooters out and counts the
+walkers who jump out of the car's way, so the fifth column is not what its title says. Counted by family
+on the same drives (`tools/street_beat.py`), staged moments per minute were 0.65 on the avenues, day and
+night, and 0.5 on both Hoża and Powiśle.
+
 - The target written on 12 Dec is 2-3 per minute and no quiet gap over 35 s.
 - Roadside scenes need 2+ lanes one way on a tertiary or bigger road: 24 % of our street length has room for the small crash (59 m), 19 % for the others (81 m). The 64 % with a single lane can host none.
 - Not counted: horns and lane changes, dogs, ordinary walkers, Łuber's GPS jokes, moped riders from PR #1734 (not merged). The bot does not crash and has no job running, so this says nothing about jams or a live delivery.
