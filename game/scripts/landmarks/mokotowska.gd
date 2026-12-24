@@ -98,45 +98,12 @@ func _mok_wash(top: float) -> void:
 	kit_flood_wall(top)
 
 
-## A home window with a surround that really stands out of the wall: jambs, head and sill are boxes, so
-## the row reads from along the street, where a flat frame would vanish. `sashes` as `kit_home_window`.
-func _mok_window(u: float, y: float, h: float, hw: float, trim: Color, proud := 0.09, sashes: Array = [1, 1],
+## A home window in a stone surround (`kit_proud_window`) with this street's glass and joinery.
+## Somewhat more lamps than the city's flats: the street is lived in, and the camera drives along it late.
+func _mok_home(u: float, y: float, h: float, hw: float, trim: Color, proud := 0.09, sashes: Array = [1, 1],
 		frame := MOK_WHITE, hood := 0.0) -> void:
-	# Somewhat more lamps than the city's flats: this street is lived in, and the camera drives along it late.
-	kit_home_window(u, y, h, hw, sashes, frame, MOK_GLASS, pow(_hash01(y * 1.3 + 5.9, u * 0.43 + 2.3), 1.5))
-	var f := _face
-	var bar := y + h * 0.68
-	_kquad(u - hw, u + hw, bar - 0.03, bar + 0.03, f + 0.08, frame)
-	_mok_block(u - hw - 0.21, u + hw + 0.21, proud + 0.06, y - 0.2, y - 0.07, trim, 1)
-	if proud < 0.05:
-		return
-	for side: float in [-1.0, 1.0]:
-		var c := u + side * (hw + 0.14)
-		_mok_block(c - 0.07, c + 0.07, proud, y - 0.07, y + h + 0.07, trim)
-	_mok_block(u - hw - 0.21, u + hw + 0.21, proud + 0.02, y + h + 0.07, y + h + 0.32, trim, -1)
-	if hood > 0.0:
-		_mok_block(u - hw - 0.4, u + hw + 0.4, hood, y + h + 0.32, y + h + 0.48, trim.lightened(0.06), -1)
-
-
-## A block standing `proud` out of the face from u0 to u1: its front and both cheeks, and its top (`lid` 1)
-## or its underside (`lid` -1), whichever the street can see. Six to eight triangles instead of a box's ten.
-func _mok_block(u0: float, u1: float, proud: float, y0: float, y1: float, col: Color, lid := 0) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	var back := _face
-	var front := _face + proud
-	_kquad(u0, u1, y0, y1, front, col)
-	_wall(_w(u0, back), _w(u0, front), y0, y1, -_a, col)
-	_wall(_w(u1, back), _w(u1, front), y0, y1, _a, col)
-	if lid != 0:
-		var y := y1 if lid > 0 else y0
-		var a := _w(u0, back)
-		var b := _w(u1, back)
-		var c := _w(u1, front)
-		var d := _w(u0, front)
-		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), Vector3.UP * lid,
-				col.darkened(0.08) if lid > 0 else col.darkened(0.3))
-	_mode = keep
+	kit_proud_window(u, y, h, hw, sashes, frame, MOK_GLASS, trim, proud, hood,
+			pow(_hash01(y * 1.3 + 5.9, u * 0.43 + 2.3), 1.5))
 
 
 ## The rough stone of a rusticated base: courses `step` high, every other one a little prouder, split
@@ -173,7 +140,7 @@ func _mok_brackets(u0: float, u1: float, y: float, h: float, step: float, proud:
 	var count := maxi(2, roundi((u1 - u0) / step))
 	for k in count:
 		var u := lerpf(u0, u1, (float(k) + 0.5) / count)
-		_mok_block(u - 0.09, u + 0.09, proud, y, y + h, col, -1)
+		kit_proud_block(u - 0.09, u + 0.09, proud, y, y + h, col, -1)
 
 
 ## Creeper on the wall between u0 and u1 from y0 up to a ragged top `y1` at the left and `y2` at the
@@ -269,7 +236,7 @@ func _build_mokotowska_23(_site: Dictionary) -> void:
 		var u: float = bays[bay]
 		if bay != 3:
 			kit_face(0.085)
-			_mok_window(u, g + 2.05, 2.25, 0.68, M23_BASE.lightened(0.14), 0.06)
+			_mok_home(u, g + 2.05, 2.25, 0.68, M23_BASE.lightened(0.14), 0.06)
 			kit_face(0.09)
 			kit_home_window(u, g + 0.42, 0.5, 0.42, [1], MOK_IRON, MOK_GLASS, 1.0)
 			kit_face(0.0)
@@ -277,10 +244,10 @@ func _build_mokotowska_23(_site: Dictionary) -> void:
 			var sill := g + 6.15 + storey * 4.15
 			if bay in [2, 4]:
 				# A glazed door on a small iron balcony.
-				_mok_window(u, sill - 0.55, 2.85, 0.68, M23_WALL.lightened(0.08), 0.06)
+				_mok_home(u, sill - 0.55, 2.85, 0.68, M23_WALL.lightened(0.08), 0.06)
 				kit_balcony_run(u - 1.05, u + 1.05, sill - 0.72, Rail.PICKET, MOK_IRON, M23_WALL.darkened(0.12), 0.85)
 			else:
-				_mok_window(u, sill, 2.3, 0.68, M23_WALL.lightened(0.08), 0.06)
+				_mok_home(u, sill, 2.3, 0.68, M23_WALL.lightened(0.08), 0.06)
 	# The arched gate with its dark wooden doors and a fanlight.
 	var mid: float = bays[3]
 	kit_face(0.05)
@@ -298,7 +265,7 @@ func _build_mokotowska_23(_site: Dictionary) -> void:
 	_m23_base(width, -1)
 	for storey in 3:
 		for u: float in [3.4, 7.6]:
-			_mok_window(u, g + 6.15 + storey * 4.15, 2.0, 0.6, M23_WALL.lightened(0.08), 0.06)
+			_mok_home(u, g + 6.15 + storey * 4.15, 2.0, 0.6, M23_WALL.lightened(0.08), 0.06)
 	_mok_yard(M23, [[M23[0], M23[1]], [M23[1], M23[2]], [M23[0], M23[6]]], [g + 2.2, g + 6.2, g + 10.35, g + 14.5], 2.0, MOK_WHITE)
 	# The attic storey behind its narrow terrace.
 	width = _mok_front(M23_ATTIC[0], M23_ATTIC[1])
@@ -352,7 +319,7 @@ func _build_mokotowska_21(_site: Dictionary) -> void:
 	for bay in 8:
 		if bay == 1 or bay == 2:
 			continue
-		_mok_window(bays[bay], g + 1.55, 2.55, 0.68, M21_STONE, 0.17)
+		_mok_home(bays[bay], g + 1.55, 2.55, 0.68, M21_STONE, 0.17)
 	# The pink stone arch of the gate with its iron leaves, and the small shop beside it.
 	kit_gateway(gate, g + 0.05, 2.75, 1.32, M21_PINK, true, 9)
 	_kquad(gate - 1.68, gate + 1.68, g + 4.32, g + 4.62, 0.15, M21_PINK)
@@ -378,14 +345,14 @@ func _build_mokotowska_21(_site: Dictionary) -> void:
 		var u: float = bays[bay]
 		var door := bay in [1, 5, 6]
 		kit_face(0.055)
-		_mok_window(u, g + (5.35 if door else 5.75), 2.8 if door else 2.4, 0.56, M21_STONE, 0.07, [1, 1], MOK_WHITE, 0.2)
-		_mok_window(u, g + (9.35 if door else 9.85), 2.75 if door else 2.25, 0.56, M21_STONE, 0.07, [1, 1], MOK_WHITE, 0.16)
+		_mok_home(u, g + (5.35 if door else 5.75), 2.8 if door else 2.4, 0.56, M21_STONE, 0.07, [1, 1], MOK_WHITE, 0.2)
+		_mok_home(u, g + (9.35 if door else 9.85), 2.75 if door else 2.25, 0.56, M21_STONE, 0.07, [1, 1], MOK_WHITE, 0.16)
 		if not door:
 			_kquad(u - 0.78, u + 0.78, g + 5.08, g + 5.5, 0.085, M21_STONE)
 		_quoins(u, g + 5.75, 2.4)
 		_quoins(u, g + 9.85, 2.25)
 		kit_face(0.03)
-		_mok_window(u, g + 14.05, 2.15, 0.6, M21_STONE.lightened(0.05), 0.12)
+		_mok_home(u, g + 14.05, 2.15, 0.6, M21_STONE.lightened(0.05), 0.12)
 		kit_face(0.0)
 		if bay > 0:
 			var pier := (float(bays[bay - 1]) + u) * 0.5
@@ -397,7 +364,7 @@ func _build_mokotowska_21(_site: Dictionary) -> void:
 	_kquad(0.0, width, g + 16.9, g + M21_EAVE - 0.2, 0.055, M21_STONE.darkened(0.16))
 	kit_ledge(0.0, width, g + 16.9, 0.22, M21_STONE, 0.2)
 	_mok_brackets(0.1, width - 0.1, g + 17.75, 0.7, 0.72, 0.5, M21_STONE.darkened(0.05))
-	_mok_block(0.0, width, 0.78, g + 18.45, g + 18.75, M21_STONE.darkened(0.1), -1)
+	kit_proud_block(0.0, width, 0.78, g + 18.45, g + 18.75, M21_STONE.darkened(0.1), -1)
 	_kbox(0.0, width, -0.17, 0.86, g + 18.75, g + M21_EAVE + 0.04, MOK_IRON.lightened(0.12))
 	# Balconies: stone balusters on brackets below, a bowed iron one above, over the gate and at bays 6-7.
 	var pair := (float(bays[5]) + float(bays[6])) * 0.5
@@ -507,15 +474,15 @@ func _m19_front(a: Vector2, b: Vector2, count: int, garage: bool) -> void:
 		_kbox(u - 0.95, u + 0.95, -0.04, 0.14, g + 5.2, g + 5.95, M19_TRIM.darkened(0.06))
 		for k in 6:
 			_kquad(u - 0.75 + k * 0.3 - 0.07, u - 0.75 + k * 0.3 + 0.07, g + 5.32, g + 5.83, 0.17, M19_TRIM.lightened(0.08))
-		_mok_window(u, g + 6.05, 2.75, 0.74, M19_TRIM, 0.13, [1, 1], M19_FRAME, 0.34)
-		_mok_window(u, g + 10.15, 2.4, 0.7, M19_TRIM, 0.11, [1, 1], M19_FRAME, 0.2)
-		_mok_window(u, g + 14.55, 2.0, 0.7, M19_TRIM, 0.1, [1, 1], M19_FRAME)
+		_mok_home(u, g + 6.05, 2.75, 0.74, M19_TRIM, 0.13, [1, 1], M19_FRAME, 0.34)
+		_mok_home(u, g + 10.15, 2.4, 0.7, M19_TRIM, 0.11, [1, 1], M19_FRAME, 0.2)
+		_mok_home(u, g + 14.55, 2.0, 0.7, M19_TRIM, 0.1, [1, 1], M19_FRAME)
 		if bay % 5 == 0:
 			kit_balcony_run(u - 1.1, u + 1.1, g + 9.75, Rail.PICKET, MOK_IRON, M19_TRIM.darkened(0.1), 0.6, M19_WALL)
 	# Frieze, brackets, cornice, and the dark flashing on it.
 	kit_ledge(0.0, width, g + 17.6, 0.2, M19_TRIM, 0.16)
 	_mok_brackets(0.1, width - 0.1, g + 18.1, 0.7, 0.68, 0.55, M19_TRIM.darkened(0.06))
-	_mok_block(0.0, width, 0.85, g + 18.8, g + 19.2, M19_TRIM, -1)
+	kit_proud_block(0.0, width, 0.85, g + 18.8, g + 19.2, M19_TRIM, -1)
 	_kbox(0.0, width, -0.17, 0.92, g + 19.2, g + M19_CORNICE, MOK_IRON.lightened(0.2))
 
 
@@ -557,24 +524,24 @@ func _build_mokotowska_14(site: Dictionary) -> void:
 			for side: float in [-1.0, 1.0]:
 				_kbox(u + side * 1.5 - 0.12, u + side * 1.5 + 0.12, 0.05, 0.3, g + 2.6, g + 3.05, Color("#ffd9a0"), M_LAMP)
 			continue
-		_mok_window(u, g + 1.45, 2.35, 0.56 if k in [1, 4, 5] else 0.82, M14_STONE.lightened(0.08), 0.1, [1, 1] if k in [1, 4, 5] else [1, 1, 1])
+		_mok_home(u, g + 1.45, 2.35, 0.56 if k in [1, 4, 5] else 0.82, M14_STONE.lightened(0.08), 0.1, [1, 1] if k in [1, 4, 5] else [1, 1, 1])
 	kit_ledge(0.0, width, g + 4.95, 0.3, M14_STONE.lightened(0.05), 0.2)
 	# First floor and the long balcony over it.
 	for u: float in [1.7, 5.3, 7.3, 9.3, 12.0, 14.9, 16.7, 18.5, 20.7]:
-		_mok_window(u, g + 6.1, 2.4, 0.62, M14_STONE, 0.09, [1, 1])
+		_mok_home(u, g + 6.1, 2.4, 0.62, M14_STONE, 0.09, [1, 1])
 	kit_balcony_run(0.6, width - 0.6, g + 9.75, Rail.STONE_BALUSTERS, M14_STONE.lightened(0.1), M14_STONE, 1.15, M14_WALL)
 	# Upper floors: single windows at the ends and the middle, and two stacks between flat pilasters.
 	for storey in 4:
 		var floor_y := g + 9.9 + storey * 4.05
 		for u: float in [1.7, 11.4, 20.4]:
-			_mok_window(u, floor_y + 0.75, 2.2, 0.74, M14_WALL.lightened(0.12), 0.09, [1, 1, 1])
+			_mok_home(u, floor_y + 0.75, 2.2, 0.74, M14_WALL.lightened(0.12), 0.09, [1, 1, 1])
 			if storey == 1:
 				kit_balcony_run(u - 1.1, u + 1.1, floor_y + 0.1, Rail.STONE_BALUSTERS, M14_STONE, M14_STONE, 0.5, M14_WALL)
 		for middle: float in [6.6, 16.0]:
 			_kquad(middle - 2.35, middle + 2.35, floor_y - 0.05, floor_y + 3.95, 0.055, M14_WALL.darkened(0.3))
 			kit_face(0.055)
 			for u: float in [middle - 1.5, middle, middle + 1.5]:
-				_mok_window(u, floor_y + 0.45, 2.4, 0.53, M14_WALL.lightened(0.08), 0.06)
+				_mok_home(u, floor_y + 0.45, 2.4, 0.53, M14_WALL.lightened(0.08), 0.06)
 			kit_face(0.03)
 			if storey > 0:
 				kit_curved_balcony_run(middle, floor_y + 0.1, 2.3, 1.3, M14_STONE.lightened(0.12), M14_STONE)
@@ -586,7 +553,7 @@ func _build_mokotowska_14(site: Dictionary) -> void:
 	for u: float in [1.7, 5.4, 7.8, 11.4, 14.8, 17.2, 20.4]:
 		kit_tenement_window(u, g + 28.0, 0.9, 0.62, MOK_WHITE, M14_WALL.lightened(0.1), Head.ARCH, MOK_GLASS, Bars.MULLION)
 	_mok_brackets(0.1, width - 0.1, g + 30.0, 0.5, 0.9, 0.55, M14_WALL.lightened(0.05))
-	_mok_block(0.0, width, 0.92, g + 30.5, g + 30.95, M14_WALL.lightened(0.14), -1)
+	kit_proud_block(0.0, width, 0.92, g + 30.5, g + 30.95, M14_WALL.lightened(0.14), -1)
 	kit_attic(0.0, width, g + 30.95, M14_WALL.lightened(0.05), M14_TOP - 30.95, Attic.WALL)
 	kit_pediment(width * 0.5, 4.2, g + M14_TOP - 0.3, 1.0, M14_WALL.lightened(0.1), MOK_FELT, 0.3)
 	# The creeper: over the whole north end, thinning to the south, out of the way of the windows.
@@ -659,7 +626,7 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 		var parts: Array = []
 		parts.resize(row[2])
 		parts.fill(1)
-		_mok_window(u, g + 5.7, 2.5, half, M12_STONE.lightened(0.1), 0.14, parts)
+		_mok_home(u, g + 5.7, 2.5, half, M12_STONE.lightened(0.1), 0.14, parts)
 		_kbox(u - half * 0.62, u + half * 0.62, -0.04, 0.15, g + 8.55, g + 8.8, M12_STONE.lightened(0.1))
 	kit_face(0.0)
 	kit_ledge(0.0, width, g + 9.4, 0.28, M12_STONE.lightened(0.12), 0.22)
@@ -674,11 +641,11 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 		var sill := g + 10.6 + storey * 4.0
 		kit_face(bay_out)
 		for part: Array in [[-1.55, 0.38, [1]], [0.0, 0.74, [1, 1]], [1.55, 0.38, [1]]]:
-			_mok_window(bay_u + float(part[0]), sill, 2.15, part[1], M12_WALL.lightened(0.14), 0.08, part[2])
+			_mok_home(bay_u + float(part[0]), sill, 2.15, part[1], M12_WALL.lightened(0.14), 0.08, part[2])
 		_kbox(bay_u - 2.3, bay_u + 2.3, bay_out - 0.04, bay_out + 0.2, sill - 0.36, sill - 0.22, M12_STONE)
 		kit_face(0.0)
 		for u: float in [2.2, 3.75, 8.05, 18.0]:
-			_mok_window(u, sill, 2.1, 0.55, M12_WALL.lightened(0.14), 0.08)
+			_mok_home(u, sill, 2.1, 0.55, M12_WALL.lightened(0.14), 0.08)
 		if storey == 0:
 			for row: Array in [[2.95, 1.9], [8.05, 1.1], [18.0, 1.0]]:
 				_kbox(float(row[0]) - float(row[1]), float(row[0]) + float(row[1]), -0.04, 0.3, sill + 2.65, sill + 2.85, M12_STONE.lightened(0.08))
@@ -700,12 +667,12 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 		for u: float in cols:
 			var half := 1.1 if width > 8.0 else minf(0.7, width * 0.26)
 			kit_curtain_grid(u - half, u + half, [g + 0.6, g + 2.25, g + 3.8], 2, Color("#dfe6ea"), MOK_WHITE, [], M_PAVILION + 0.9375, 0.084, 0.11, true)
-			_mok_window(u, g + 5.7, 2.5, half, M12_STONE.lightened(0.1), 0.12)
+			_mok_home(u, g + 5.7, 2.5, half, M12_STONE.lightened(0.1), 0.12)
 		kit_face(0.0)
 		kit_ledge(0.0, width, g + 9.4, 0.28, M12_STONE.lightened(0.12), 0.22)
 		for storey in 5:
 			for u: float in cols:
-				_mok_window(u, g + 10.6 + storey * 4.0, 2.1, 0.62 if width > 8.0 else 0.45, M12_WALL.lightened(0.14), 0.08)
+				_mok_home(u, g + 10.6 + storey * 4.0, 2.1, 0.62 if width > 8.0 else 0.45, M12_WALL.lightened(0.14), 0.08)
 		for u: float in cols:
 			kit_tenement_window(u, g + 31.0, 1.1, 0.5, MOK_WHITE, M12_WALL.lightened(0.12), Head.ARCH, MOK_GLASS, Bars.MULLION)
 		_m12_eave(width, 0.03 * (i % 2))  # neighbours' undersides cross at the corner: not in one plane
@@ -723,5 +690,5 @@ func _m12_eave(width: float, shift := 0.0) -> void:
 	var g := _g
 	kit_ledge(0.0, width, g + 30.2, 0.2, M12_STONE.lightened(0.1), 0.18)
 	_mok_brackets(0.1, width - 0.1, g + 33.4, 0.5, 0.95, 0.5, M12_WALL.darkened(0.1))
-	_mok_block(0.0, width, 0.8, g + 33.9 + shift, g + 34.2, M12_STONE.lightened(0.08), -1)
+	kit_proud_block(0.0, width, 0.8, g + 33.9 + shift, g + 34.2, M12_STONE.lightened(0.08), -1)
 	_kbox(0.0, width, -0.17, 0.88, g + 34.2, g + M12_EAVE + 0.03, M12_ROOF)

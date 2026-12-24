@@ -67,6 +67,6 @@ L3, a street the camera drives along. Triangle budget 9800 (exception: one house
 | --- | --- | --- | --- | --- | --- |
 | house | prism | 34.2 x 26 x 19.4 m | map corners | plaster | 1 |
 | ground floor | _mok_rustic, kit_display_window, kit_gateway | 4.85 m | three streets | stone | 2 |
-| windows | _mok_window, kit_pilaster | 12, 5 and 13 bays | three streets | plaster | 3 |
+| windows | kit_proud_window, kit_pilaster | 12, 5 and 13 bays | three streets | plaster | 3 |
 | cornice | _mok_brackets, _kbox | 0.9 m out | three streets | plaster | 4 |
 | attic | prism, kit_curtain_grid | to 22.7 m | 1.2 m back | glass | 4 |

@@ -67,7 +67,7 @@ L3, a street the camera drives along. Triangle budget 6000. The flats are homes:
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | house | prism | 19.5 x 24 x 34.4 m | map outline | plaster | 1 |
-| stone floors | _mok_rustic, _mok_window | 9.4 m | street | stone | 2 |
-| bay | _kbox, _mok_window | 5.8 x 0.85 x 20 m | over the pharmacy | plaster | 3 |
+| stone floors | _mok_rustic, kit_proud_window | 9.4 m | street | stone | 2 |
+| bay | _kbox, kit_proud_window | 5.8 x 0.85 x 20 m | over the pharmacy | plaster | 3 |
 | mansard | _frustum | 4 m | street wing | metal | 4 |
 | turret | kit_lantern | 2.3 m radius | the corner | plaster, metal | 4 |
