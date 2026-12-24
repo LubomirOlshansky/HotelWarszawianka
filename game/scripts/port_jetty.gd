@@ -51,9 +51,9 @@ func _boat(st: SurfaceTool, xf: Transform3D, size: float, i: int) -> void:
 	var hull := HULLS[i % HULLS.size()]
 	var w := size * 0.34
 	_box(st, xf, Vector3(0, 0.4, size * 0.12), Vector3(w, 0.9, size * 0.76), hull)
-	_box(st, xf, Vector3(0, 0.45, -size * 0.33), Vector3(w * 0.72, 0.8, size * 0.18), hull)
-	_box(st, xf, Vector3(0, 0.5, -size * 0.45), Vector3(w * 0.36, 0.7, size * 0.1), hull)
-	_box(st, xf, Vector3(0, 0.88, size * 0.2), Vector3(w * 0.76, 0.06, size * 0.5), Color("#c9ab7c"))
+	_box(st, xf, Vector3(0, 0.4, -size * 0.33), Vector3(w * 0.72, 0.78, size * 0.18), hull)
+	_box(st, xf, Vector3(0, 0.4, -size * 0.45), Vector3(w * 0.36, 0.62, size * 0.1), hull)
+	_box(st, xf, Vector3(0, 0.88, size * 0.2), Vector3(w * 0.76, 0.06, size * 0.48), Color("#c9ab7c"))
 	if i % 2 == 1:
 		_box(st, xf, Vector3(0, 1.1, size * 0.2), Vector3(w * 0.9, 0.5, size * 0.5), COVERS[(i / 2) % COVERS.size()])
 	else:

@@ -128,14 +128,14 @@ func _courts(flat: SurfaceTool, st: SurfaceTool, summer: SurfaceTool, g: Diction
 	var inner := HARD_IN if g["hard"] else CLAY_IN
 	_rect(flat, xf, -half.x, half.x, -half.y, half.y, LIFT, outer)
 	for cx: float in g["courts"]:
-		_rect(flat, xf, cx - 5.485, cx + 5.485, -11.885, 11.885, LIFT + 0.02, inner)
+		_rect(flat, xf, cx - 5.485, cx + 5.485, -11.885, 11.885, LIFT + 0.03, inner)
 		const W := 0.13
 		for x: float in [-5.485, -4.115, 4.115, 5.485]:
-			_rect(summer, xf, cx + x - W, cx + x + W, -11.885, 11.885, LIFT + 0.045, LINE)
+			_rect(summer, xf, cx + x - W, cx + x + W, -11.885, 11.885, LIFT + 0.06, LINE)
 		for z: float in [-11.885, -6.4, 6.4, 11.885]:
 			var w := 5.485 if absf(z) > 7.0 else 4.115
-			_rect(summer, xf, cx - w, cx + w, z - W, z + W, LIFT + 0.05, LINE)
-		_rect(summer, xf, cx - W, cx + W, -6.4, 6.4, LIFT + 0.045, LINE)
+			_rect(summer, xf, cx - w, cx + w, z - W, z + W, LIFT + 0.09, LINE)
+		_rect(summer, xf, cx - W, cx + W, -6.4, 6.4, LIFT + 0.06, LINE)
 		_box(summer, xf, Vector3(cx, 0.55, 0), Vector3(12.8, 0.8, 0.06), NET)
 		_box(summer, xf, Vector3(cx, 1.0, 0), Vector3(12.8, 0.12, 0.09), LINE)
 		for x: float in [-6.4, 6.4]:
@@ -242,6 +242,7 @@ func _mast(st: SurfaceTool, at: Vector2) -> void:
 	for k in 3:
 		_box(st, xf, Vector3(0, 1.0 + (k + 0.5) * MAST_H / 3.0, 0), Vector3.ONE * (0.95 - k * 0.2) + Vector3(0, MAST_H / 3.0 - 0.95 + k * 0.2, 0), Color("#a9afb0"))
 	var y := MAST_H + 1.0
+	_box(st, xf, Vector3(0, y + 1.1, -0.2), Vector3(0.3, 3.6, 0.2), Color("#7a8285"))
 	for r in 3:
 		_box(st, xf, Vector3(0, y + r * 1.1, 0), Vector3(5.4, 0.16, 0.5), Color("#7a8285"))
 		for k in 5:
