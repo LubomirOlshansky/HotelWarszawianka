@@ -45,8 +45,7 @@ What makes the goal film work:
 
 ## 3a. Draw it by hand (new scenes)
 
-`tools/pixel_scenes/draw.py` has the parts (figure, ball, letters, word, confetti, save) and `oskar.py` is the pattern (both come with the
-footballer mission's pull request).
+`tools/pixel_scenes/draw.py` has the parts (figure, ball, letters, word, confetti, save) and `oskar.py` is the pattern.
 
 - The place first: take a game shot or a photo from the real spot, and keep only the 3-5 shapes that name it. The Palace needs its spire,
   its side turrets and about 20 rows of sky, or it is a blob.
