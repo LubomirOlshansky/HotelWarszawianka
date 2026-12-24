@@ -36,8 +36,8 @@ window/size/always_on_top=true" > game/override.cfg
 	cd $ROOT
 done
 mkdir -p $W/seq/now
-ffmpeg -y -loglevel error -i $NOW_MASTER -frames:v 160 -start_number 0 $W/seq/now/%04d.png
-[[ -f $W/seq/now/0159.png ]]
+ffmpeg -y -loglevel error -i $NOW_MASTER -frames:v 200 -start_number 0 $W/seq/now/%04d.png
+[[ -f $W/seq/now/0199.png ]]
 python3 -m venv $W/venv && $W/venv/bin/pip install -q pillow
 $W/venv/bin/python -I $HERE/cut.py $W/seq $ROOT/game/fonts/title/PixelifySans.ttf drift $W/karowa-8-weeks-max.mp4 $ROOT/game/audio/radio/nocna_fm/kb1_palma_de_gaulle_a.ogg 101
 ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 $W/karowa-8-weeks-max.mp4
