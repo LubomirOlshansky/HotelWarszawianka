@@ -114,7 +114,6 @@
   {"id": "zan_out1", "mesh": "car", "road": "zan_out", "at": 76.0, "speed": [[0, 8.5]], "paint": "#5f6a74", "shape": 1, "from": 67.5, "to": 154.2},
   {"id": "lew_up1", "mesh": "car", "road": "lew_up", "at": 161.5, "speed": [[0, 8.5]], "paint": "#e6e7e4", "shape": 1, "from": 153.0, "to": 239.7},
   {"id": "lew_down0", "mesh": "car", "road": "lew_down", "at": 0.6, "speed": [[0, 10.0]], "paint": "#c9ccce", "shape": 0, "from": 0, "to": 92.6},
-  {"id": "lew_down1", "mesh": "show_nowa", "road": "lew_down", "at": -149.4, "speed": [[0, 10.0]], "paint": "#2f6e4e", "shape": 0, "from": 0, "to": -57.4},
   {"id": "kar_down0", "mesh": "taxi", "road": "kar_down", "at": 38.3, "speed": [[0, 9.0]], "paint": "#f2f2ee", "shape": 0, "from": 29.3, "to": 121.1},
   {"id": "kar_down1", "mesh": "car", "road": "kar_down", "at": 66.3, "speed": [[0, 9.0]], "paint": "#23262d", "shape": 1, "from": 57.3, "to": 149.1},
   {"id": "kar_down2", "mesh": "show_nowa", "road": "kar_down", "at": 166.3, "speed": [[0, 9.0]], "paint": "#7c8f4f", "shape": 0, "from": 157.3, "to": 249.1},
