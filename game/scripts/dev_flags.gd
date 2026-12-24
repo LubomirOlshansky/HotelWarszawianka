@@ -890,6 +890,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_ao = true
 		elif arg.begins_with("--house-test="):
 			HouseTest.modes = arg.trim_prefix("--house-test=").split(",")
+		elif arg == "--house-cycle" or arg.begins_with("--house-cycle="):
+			HouseCycle.read(arg.trim_prefix("--house-cycle").trim_prefix("="))
 		elif arg == "--lite-shaders":
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
 		elif arg == "--nohud":

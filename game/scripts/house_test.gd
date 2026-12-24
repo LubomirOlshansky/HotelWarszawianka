@@ -4,7 +4,10 @@ class_name HouseTest
 ##   plain     plain triangles, no index buffer (as before #1881)
 ##   remake    the same indexed mesh made again on the main thread (a fresh upload)
 ##   noshadow  the piece casts no shadow
-##   nocull    the piece is never culled
+##   nocull    a huge box: never culled by the view, first in the drawing order, a huge range for the sun's shadows
+##   order     only the drawing order of `nocull` (sorting_offset)
+##   box200    a box 200 m larger on every side
+##   range     only the shadow range of `nocull`: one tiny extra piece with a huge box, the houses keep theirs
 ##   flat      a plain red engine material in place of the building shader
 ##   hash      prints each piece's box, counts and a hash of the data read back from the GPU
 
@@ -35,6 +38,21 @@ static func apply(root: Node3D) -> void:
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if modes.has("nocull"):
 			piece.custom_aabb = AABB(Vector3(-20000, -500, -20000), Vector3(40000, 1500, 40000))
+		if modes.has("order"):
+			piece.sorting_offset = 100000.0
+		if modes.has("box200"):
+			piece.custom_aabb = made.get_aabb().grow(200.0)
+		if modes.has("range") and not root.has_node("RangeProbe"):
+			var probe := MeshInstance3D.new()
+			probe.name = "RangeProbe"
+			var bit := BoxMesh.new()
+			bit.size = Vector3.ONE * 0.01
+			var speck := ArrayMesh.new()
+			speck.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bit.get_mesh_arrays())
+			probe.mesh = speck
+			probe.position = made.get_aabb().get_center()
+			probe.custom_aabb = AABB(Vector3(-20000, -500, -20000), Vector3(40000, 1500, 40000))
+			root.add_child(probe)
 		if modes.has("flat"):
 			var red := StandardMaterial3D.new()
 			red.albedo_color = Color.RED

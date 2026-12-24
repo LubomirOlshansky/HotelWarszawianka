@@ -57,6 +57,8 @@ static func is_old_adreno(adapter: String) -> bool:
 ## The prebuilt city's baked materials keep their surfaces; only their shaders follow the adapter
 ## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
 static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
+	if HouseCycle.seconds > 0.0:
+		HouseCycle.start((Engine.get_main_loop() as SceneTree).root, building)
 	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
 		building.shader = building_shader()
 	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
