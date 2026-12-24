@@ -979,6 +979,7 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	var t := Time.get_ticks_usec()
 	_worked = true
 	root.visible = false
+	map.show_xmas_in(root)
 	sector_ready.emit(root)
 	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
 	var slices: Array = root.get_meta("map_slices", [])
@@ -1093,6 +1094,7 @@ func _finish(key: Vector2i) -> void:
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
 	_window_max = 0
+	map.show_xmas_in(root)  # again: a switch misses the pieces that wait in the queue
 	sector_ready.emit(root)
 	map.apply_sector_detail(root)
 	if log:
