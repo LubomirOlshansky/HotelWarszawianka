@@ -46,9 +46,9 @@ what it does better or worse, its traits (`bold`, `guard`, `nerve`, `straight`) 
 | Iskra | yellow sports coupe | goes for every gap, cracks when followed |
 | Kombi | beige estate | as wide as the street, lets nobody by |
 | Kosa | purple coupe with a wing | brakes last, passes inside, sometimes too late |
-| Szefowa | black limousine | no mistakes, waits for yours |
+| Szefowa | graphite limousine | no mistakes, waits for yours |
 | Żaba | small green roadster | slow on the straights, gone in the bends |
-| Bąbel | Maluch with a suitcase on the roof | fits where nobody else does |
+| Bąbel | turquoise Maluch with a suitcase on the roof | fits where nobody else does |
 | Darek | silver coupe | fair and fast |
 | Lena | cream rear-engined coupe | the best of them |
 
@@ -67,6 +67,9 @@ with its form, so that a slow player sees them swap places in front instead of a
 | average (73.5 s) | 61.7 to 81.0 s | 67.3 to 71.9 s, last by 1.6 s | 0 → 2.5 | 16 s of the lap |
 | fast (50.2 s) | 59.7 to 67.3 s | 51.6 to 52.8 s, first by 1.4 s | 0 → 3.2 | 12 s |
 | very fast (44.7 s) | 59.2 to 66.3 s | 47.1 to 48.8 s, first by 2.4 s | 0 → 3.2 | 7 s |
+
+(Script cost of the new driving: about 0.08 ms a frame for four cars and 0.23 ms for eight, debug build on a cloud
+machine.)
 
 (The test players are the race bench's; before, they could not pass on this course either and never got to the line in the
 bench. With seven rivals: 8 to 10 changes, the average player sixth of eight.)
