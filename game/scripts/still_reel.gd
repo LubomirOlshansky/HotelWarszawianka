@@ -267,7 +267,7 @@ static func _kind(mesh: String) -> String:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge"]:
 		return "bike"
-	if mesh in ["puff", "mat", "confetti"]:  # snow or paper in the air and a mat on the ground are in nobody's way
+	if mesh in ["puff", "mat", "yoga_mat", "confetti"]:  # snow or paper in the air and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
@@ -517,7 +517,7 @@ static func _mesh(id: String) -> ArrayMesh:
 		"deckchair": return _deckchair(false)
 		"deckchair_taken": return _deckchair(true)
 		"meadow_stage": return _meadow_stage()
-		"mat": return _boxes([[Vector3(0.0, 0.04, 0.0), Vector3(0.75, 0.05, 1.9), ""]])
+		"yoga_mat": return _boxes([[Vector3(0.0, 0.04, 0.0), Vector3(0.75, 0.05, 1.9), ""]])
 		"daffodils": return _daffodils()
 		"balloon_boar": return _balloon_boar(false)
 		"balloon_boar_winter": return _balloon_boar(true)  # the same one in a red hat and a scarf
