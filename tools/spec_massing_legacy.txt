@@ -181,8 +181,6 @@ ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
 uw_kampus.md
-varso.md
-varso_place.md
 vitkac.md
 wcf.md
 wedel.md

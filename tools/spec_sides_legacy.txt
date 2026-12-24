@@ -490,7 +490,6 @@ stolowka_pw.md
 stratos.md
 strzelnica_legia.md
 stygmatow.md
-swedecenter.md
 swietochowski.md
 sww.md
 symfonia.md
@@ -530,8 +529,6 @@ urzad_telekom.md
 usc_praga.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 villa_bogoria.md
 vitkac.md
 vizja_park.md
