@@ -81,6 +81,7 @@ func _run() -> void:
 	_promo()
 	_video_rigs()
 	_still_reels()
+	_light_dances()
 	_riders_back()
 	await _touches_reach_the_panel()
 	if _fails.is_empty():
@@ -191,6 +192,43 @@ func _still_reels() -> void:
 	for line in presets.split("\n"):
 		if line.begins_with("exclude_filter="):
 			_expect("scripts/still_reel.gd" in line and "data/still_reels/*" in line, "an export preset carries the still reels")
+
+
+## Every light choreography of the Młotek reel (data/promo/mlotek_*.json): it reads, each cue finds a light
+## of a kind the rig has and starts inside the loop, no light jumps at the loop's seam, and no store build
+## carries the files.
+func _light_dances() -> void:
+	var dance_script := load("res://scripts/promo_dance.gd") as GDScript
+	var kinds := ["tower", "smolna", "offices", "head", "gates", "shop", "sign", "station", "belfry_s", "belfry_n",
+			"city", "awake", "cars_front", "cars_back"]
+	var found := 0
+	for file in DirAccess.get_files_at("res://data/promo/"):
+		if not file.begins_with("mlotek_"):
+			continue
+		found += 1
+		var dance: Dictionary = dance_script.call("read", file.trim_prefix("mlotek_").trim_suffix(".json"))
+		_expect(not dance.is_empty() and float(dance.get("length", 0.0)) > 0.0, "%s: not a dance" % file)
+		if dance.is_empty():
+			continue
+		var length: float = dance["length"]
+		var items: Array[Dictionary] = []
+		for who: String in kinds:
+			items.append({"who": who, "x": 0.5, "y": 0.5, "u": 0.5, "rand": 0.5, "floor": 5})
+		for cue: Dictionary in dance["cues"]:
+			var who: Variant = cue["who"]
+			for name: String in (who if who is Array else [who]):
+				_expect(name == "all" or name in kinds, "%s: a cue for %s, which is no light of the rig" % [file, name])
+			_expect(float(cue["t"]) >= 0.0 and float(cue["t"]) < length, "%s: a cue at %s, outside its %.2f s" % [file, cue["t"], length])
+			cue.erase("pick")   # single windows and floors need the built city
+		var plan: Array = dance_script.call("compile", dance, items)
+		for i in items.size():
+			var before: float = dance_script.call("level", plan[i], length - 0.0005, length)
+			var after: float = dance_script.call("level", plan[i], 0.0, length)
+			_expect(absf(before - after) < 0.1, "%s: %s jumps from %.2f to %.2f at the loop's seam" % [file, items[i]["who"], before, after])
+	_expect(found > 0, "no light dances found")
+	for line in FileAccess.get_file_as_string("res://export_presets.cfg").split("\n"):
+		if line.begins_with("exclude_filter="):
+			_expect("scripts/promo_reel_mlotek.gd" in line and "data/promo/mlotek_*" in line, "an export preset carries the light reel")
 
 
 ## Each prop's name belongs to one file of the rig: `_mesh` asks the place files (their IDS) before its own list, so a
