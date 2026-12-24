@@ -163,9 +163,11 @@ const LESSON_STEER_HOLD := 0.3
 ## Taught on the road (F 2026-12-22; build 21: the lesson hid while the order ran, so 0 of 7 new players
 ## did STEER, BRAKE or REVERSE): on the first delivery BRAKE is the stand's own cue (`_slow_tick`) and
 ## STEER comes up STEER_LEAD_S seconds before the order's next turn, STEER_NEAR to STEER_FAR m from it.
-const STEER_LEAD_S := 3.0
-const STEER_NEAR := 40.0
-const STEER_FAR := 70.0
+## The distance runs to the middle of the crossing: on Marszałkowska that is 20 m past its edge, so at 3 s and
+## 40 m the cue came up as the car was already in the crossing.
+const STEER_LEAD_S := 5.0
+const STEER_NEAR := 75.0
+const STEER_FAR := 120.0
 ## A wheel held this far over for LESSON_STEER_HOLD s while rolling: this player steers already.
 const STEER_KNOWN := 0.35
 signal lesson_hint(id: String, how: String)
@@ -202,11 +204,13 @@ const PASS_FAR := 70.0
 const SLOW_NEAR := 45.0
 const SLOW_SPEED := 11.5
 const SLOW_TELLS := 2
-## After Kebabulo's first NOT NOW (`later_choice`), Janusz z Paszatem's race offer starts rolling up this
-## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
+## After LATER to Kebabulo's call (`later_choice`), Janusz z Paszatem starts rolling up for the card with two
+## things to do this many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
 ## gap after a turned-down call is 300 s (pacing.json calls.decline_gap): the offer made to keep a
 ## player who said no came after most of them had quit (A3; bug hunt 10 Dec A07).
 static var LATER_DELAY: float = Pacer.num("first_steps", "later_delay")
+## The next launch's second try with Janusz (RETRY_KEY) waits longer: the player has only just sat down.
+static var RETRY_DELAY: float = Pacer.num("first_steps", "retry_delay")
 const RETRY_KEY := "janusz_retry"
 ## [intro] keys: the guide began on this save (it then carries on in later sessions until `done`),
 ## and the opening (the flyover, the Palace start) was seen.
@@ -367,6 +371,10 @@ var _later_at := 0.0
 var _retry_due := false
 ## The choice card is the racer's offer alone (after Kebabulo's "not now", B20-7): START RACE or ✕.
 var _race_only := false
+## The card after LATER to Kebabulo's call: what its buttons do, in order ("race", "order"; [] on the
+## other cards), and the stand the order starts at (jobs.gd `short_offer`).
+var _later_picks: Array[String] = []
+var _later_order: Dictionary = {}
 ## Chapter 1's opening (tajny_klient.gd, `link_tajny`): while Kebabulo is not answered yet the
 ## roadside offers wait too (`_hold_offers`).
 var _tajny: Node
@@ -767,7 +775,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			messages.arm_opening()
 	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
 		_retry_due = true
-		_later_at = LATER_DELAY
+		_later_at = RETRY_DELAY
 	if first_win:
 		# First minute v3: a fresh save starts at the controls card again; beats an earlier launch
 		# saved are not restored (a saved "stand" restored a lure, so a restart ended the first win).
@@ -842,6 +850,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		jobs.first_dropped.connect(_on_first_dropped)
 	if jobs != null and jobs.has_signal("first_delivery_started"):
 		jobs.first_delivery_started.connect(_on_first_delivery_started)
+	if jobs != null and jobs.has_signal("first_helped"):
+		jobs.first_helped.connect(func(what: String) -> void: beat.emit("first_lost", what, t))
 	if jobs != null and jobs.has_signal("first_receipt_changed"):
 		jobs.first_receipt_changed.connect(_on_first_receipt)
 	_refresh_access()
@@ -1639,6 +1649,8 @@ func link_tajny(tajny: Node) -> void:
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
+	if tajny.has_signal("put_off") and not tajny.put_off.is_connected(later_choice):
+		tajny.put_off.connect(later_choice)
 	_tajny = tajny
 
 
@@ -1708,12 +1720,17 @@ func _on_first_receipt(open: bool) -> void:
 		_tajny.first_receipt_closed()
 
 
-## Queue the race-only invitation once per save. A failed placement is restored independently of the choice beat.
+## LATER to Kebabulo's call leads somewhere: once per save, two things to do close by (`_show_later`).
 func later_choice() -> void:
 	if guide or _retry_due or fired.has("choice") or (wallet != null and (wallet.intro.has("choice_pick") or wallet.intro.has("choice"))):
 		return
 	_later_due = true
 	_later_at = t + LATER_DELAY
+
+
+## The player rang Kebabulo back meanwhile: there is no gap to fill, now or after the chapter.
+func _story_taken() -> bool:
+	return _tajny != null and int(_tajny.saved) != 0
 
 
 ## The guide is running now (a fresh save, not finished yet): everything it points at is the main
@@ -1805,6 +1822,8 @@ func tick() -> void:
 			and hud != null and not hud.cards_up() and not first_win_waits() and not opening_unanswered():
 		_retry_due = false
 		_stage_choice(true, "retry")
+	if _later_due and _story_taken():
+		_later_due = false
 	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
@@ -1814,7 +1833,8 @@ func tick() -> void:
 	# A rival's RACE prompt during LATER_DELAY takes Janusz's slot: call_first refuses a PROMPT.
 	# Keep competing offers held until Janusz's race-only invitation is resolved.
 	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
-			or _retry_due or (not guide and (_later_due or _choice_pending or _choice_up)))
+			or _retry_due or (not guide and (_later_due or _choice_pending or _choice_up))
+			or (jobs != null and jobs.has_method("short_on") and bool(jobs.short_on())))
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
 			and waiting_intro(f, fired) != ""
 	if _choice_pending:
@@ -2086,7 +2106,7 @@ func _fire(id: String) -> void:
 			# The guide's offer waits for the call gate. A race-only invitation needs a clear card slot.
 			if _retry_due or hud == null or (guide and not hud.call_ok()) or (not guide and hud.cards_up()):
 				return
-			_stage_choice(not guide)
+			_stage_choice(not guide, "guide" if guide else "later")
 			return
 		"race":
 			# Janusz's flash is an offer: it waits like one (hud.gd `offer_ok`, F 2026-11-19).
@@ -2171,9 +2191,11 @@ func _end_guide() -> void:
 func _stage_choice(race_only: bool, source := "guide") -> void:
 	_race_only = race_only
 	_choice_source = source
-	if rivals != null and rivals.call_first(CHOICE_WHO, false):
+	if rivals != null and rivals.call_first(CHOICE_WHO, false, source == "later"):
 		_choice_pending = true
 		_choice_wait_t = t
+		_trigger("choice", "fired")
+	elif source == "later" and _show_later(false):
 		_trigger("choice", "fired")
 	else:
 		_miss_choice()
@@ -2181,6 +2203,8 @@ func _stage_choice(race_only: bool, source := "guide") -> void:
 
 ## A single side ticket follows the existing staged challenge and releases it on dismissal.
 func _show_choice() -> void:
+	if _choice_source == "later" and _show_later(true):
+		return
 	_choice_up = true
 	if wallet != null and not wallet.intro.has("choice"):
 		_save_beat("choice")
@@ -2196,10 +2220,80 @@ func _show_choice() -> void:
 		race_choice.emit(rivals, "shown", _choice_source)
 
 
+## The card after LATER: a short race with Janusz (`race`: he stands behind the car), a short kebab order from
+## the nearest stand, or both. False when there is no order to offer: the race then keeps its own card.
+func _show_later(race: bool) -> bool:
+	_later_order = jobs.short_offer() if jobs != null and jobs.has_method("short_offer") else {}
+	if _later_order.is_empty() or hud.cards_up() or _story_taken() \
+			or bool(automatic_offers_held.call()) or bool(side_busy.call()):
+		return false
+	_later_picks.assign(["race", "order"] if race else ["order"])
+	_choice_up = true
+	_choice_t = t
+	if wallet != null and not wallet.intro.has("choice"):
+		_save_beat("choice")
+	var w := later_words(float(rivals.first_route_m()) if race else -1.0, float(_later_order["road"]))
+	# The buttons stand side by side: stacked, the card found no room beside the car and never showed.
+	hud.show_side_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, w["title"][1], w["body"][1],
+			false, CHOICE_WHO if race else "", true)
+	hud.own_card(self)
+	hud.set_card_lead(0)
+	hud.set_card_close(_later_picks.size())
+	if race and hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
+	beat.emit("later", "shown", t)
+	return true
+
+
+## A press on that card, or its end. Only a pressed button starts something; the ✕ is just driving.
+func _pick_later(index: int, why: String) -> void:
+	var offered_race := "race" in _later_picks
+	var id: String = _later_picks[index] if why == "pressed" and index >= 0 and index < _later_picks.size() else ""
+	_later_picks.clear()
+	_choice_up = false
+	if hud != null and hud.card_is(self):
+		hud.hide_card()
+	var clear := not bool(automatic_offers_held.call()) and not bool(side_busy.call())
+	var started := false
+	if id == "race" and clear and rivals.first_stopped():
+		started = bool(rivals.first_start())
+	if rivals != null and rivals.first_waiting():
+		rivals.first_decline(true, true)
+	if id == "order" and clear:
+		started = jobs.take_short(_later_order)
+	_later_order = {}
+	var outcome := why if why != "pressed" else ((id if started else "failed") if id != "" else "exit")
+	if outcome == "unanswered":
+		outcome = "expired"
+	beat.emit("later", outcome, t)
+	if offered_race:
+		var decision := "accepted" if id == "race" and started else ("blocked" if id == "race" else ("refused" if why == "pressed" else outcome))
+		race_choice.emit(rivals, decision, "tap" if why == "pressed" else ("timer" if why == "unanswered" else "world"))
+	_trigger("race", "fired" if id == "race" and started else "skipped")
+	if why == "pressed" and wallet != null:
+		_keep("choice_pick", 1 if id == "race" else CHOICE_PICKS.size())
+
+
+## That card's words, as `choice_words`: the race's and the stand's road in metres (`race_m` below 0: no race).
+static func later_words(race_m: float, stand_m: float) -> Dictionary:
+	var buttons := PackedStringArray()
+	if race_m >= 0.0:
+		buttons.append("%s|%s" % FirstSteps.words("later_race"))
+	buttons.append("%s|%s" % FirstSteps.words("later_order"))
+	var km := "%.1f" % (race_m / 1000.0)
+	var near := roundi(stand_m / 10.0) * 10
+	var body: Array = FirstSteps.words("later_both" if race_m >= 0.0 else "later_one")
+	body = [str(body[0]) % [km.replace(".", ","), near], str(body[1]) % [km, near]] if race_m >= 0.0 \
+			else [str(body[0]) % near, str(body[1]) % near]
+	return {"title": FirstSteps.words("later_title"), "body": body, "buttons": buttons}
+
+
 func _miss_choice() -> void:
 	_choice_pending = false
 	if rivals != null and rivals.first_waiting():
 		rivals.first_decline(true)
+	if _choice_source == "later" and _show_later(false):
+		return
 	if wallet != null:
 		# Commit the retry and the consumed choice beat together. A second miss closes the retry.
 		_keep(RETRY_KEY, 0 if int(wallet.intro.get(RETRY_KEY, 0)) > 0 else 1, false)
@@ -2261,6 +2355,9 @@ static func choice_index(index: int, race_only: bool) -> int:
 ## One explicit action can start the staged race or choose an existing activity.
 ## Displacement and expiry release the rival and consume the invitation.
 func _pick(index: int, why := "pressed") -> void:
+	if not _later_picks.is_empty():
+		_pick_later(index, why)
+		return
 	index = choice_index(index, _race_only)
 	_race_only = false
 	_choice_up = false

@@ -65,6 +65,13 @@ const RESULT_OFF := 25.0
 ## 1.5-2.5 minutes (was 400-1,500 m, and 3.6 km across the river).
 const ORDER_MIN := 600.0
 const ORDER_MAX := 1800.0
+## The order offered after LATER to Kebabulo's call: a short trip that ends near where it was offered.
+const SHORT_MIN := 350.0
+const SHORT_MAX := 1000.0
+const SHORT_HOME := 550.0
+## The stand itself is no farther than this by road (the nearest is taken; one-way Marszałkowska north of
+## Królewska, where a lost first delivery ends, has none within 900 m).
+const SHORT_STAND := 1600.0
 ## Across the river it is "basically the centre": the customer's word, not the map's. At most
 ## 2.2 km now, so only the stands near a bridge find a door over the river (was 3.6 km: Rondo
 ## Dmowskiego to the Saska Kępa streets round by Rondo Waszyngtona).
@@ -114,6 +121,24 @@ var _ctx_ref: GameCtx
 ## for FIRST_STUCK s after GO. By progress, not by the clock: every PROGRESS_STEP m closer starts the
 ## wait again, so a slow player driving to the door keeps it.
 const FIRST_STUCK := 45.0
+## Nobody gets lost on the first delivery (docs/architecture/first-ten-minutes.md): after FIRST_HELP s with
+## no progress, or FIRST_AWAY_HELP m farther off than the car had already been, one line shows the way back.
+## After FIRST_COME s or FIRST_AWAY_COME m the customer walks to the car's own road, FIRST_COMES times at most.
+## Straight metres: after a missed turn the route loops, so its road metres shrink while the player is lost.
+const FIRST_HELP := 10.0
+const FIRST_COME := 25.0
+const FIRST_AWAY_HELP := 100.0
+const FIRST_AWAY_COME := 200.0
+const FIRST_COMES := 2
+## The new spot lies this far ahead of the car by road, and at least COME_GAIN m nearer than the old one.
+const COME_NEAR := 80.0
+const COME_FAR := 190.0
+const COME_GAIN := 50.0
+## A car that stopped this near the door without finding the ring: the customer walks up to it.
+const COME_HERE := 40.0
+## Room to the junctions at both ends of the spot's road, and how straight the way there stays.
+const COME_CLEAR := 22.0
+const COME_STRAIGHT := 0.8
 ## Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand right in front of the player"):
 ## the run starts ~40 m before the first stand (first10.gd START), so a new player still speeding up
 ## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
@@ -276,6 +301,9 @@ var craft_plain := false
 var _route: RouteLine
 var _route_on := false
 var next_stand := -1
+## The stand whose next order is the short one (`take_short`; -1: none) and where the player chose it.
+var _short_stand := -1
+var _short_home := Vector2.INF
 ## The card owns this snapshot until dismissal. Never run the ranking again on a tap.
 var _next_offer := {}
 var chosen_pin: Callable
@@ -290,6 +318,13 @@ var _best_r := INF  # the best road distance left to the door (PT-87), INF until
 var _reroute_n := 0  # road samples in a row that are REROUTE_M farther than the best
 var _road_t := 0.0
 var _stuck := 0.0
+## The guided first order's help so far: the nearest the car has been to the door (straight m), whether the
+## line was said since the last move, how often the customer came closer, and the wait to the next try.
+var _first_near := INF
+var _come_t := 0.0
+var _helped := false
+var _comes := 0
+var _help_n := 0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
 ## minute starts then, as after a delivery).
 var first_gone := false
@@ -299,6 +334,8 @@ var first_gone := false
 signal first_dropped(reason: String)
 signal first_entered(offset: Vector2, speed: float, entered: bool)
 signal first_delivery_started
+## The lost player's help on the guided first order: "way" (the line) or "closer" (the customer moved).
+signal first_helped(what: String)
 signal first_receipt_changed(open: bool)
 var _first_receipt_open := false
 
@@ -1263,6 +1300,7 @@ func _route_off(hud_too: bool) -> void:
 
 ## Gives up NASTĘPNE's route when another destination takes over.
 func clear_next_stand() -> void:
+	_short_stand = -1
 	if next_stand >= 0:
 		next_stand = -1
 		_route_off(true)
@@ -1380,11 +1418,39 @@ func point_next_stand(offer := {}) -> int:
 			or not stand_available(entry, _car_at(), false):
 		return -1
 	next_stand = entry["stand"]
+	_short_stand = -1
 	var st := _stands[next_stand]
 	_route_to(int(st["edge"]), float(st["s"]), st["ring"])
 	var line := PhoneRules.trip_line(entry)
 	hud.toast(line[0], line[1])
 	return next_stand
+
+
+## The nearest open stand for a short order (`stand_trips`' entry with its "road"), {} when none is near.
+func short_offer() -> Dictionary:
+	var best := {}
+	if car == null:
+		return best
+	for trip in stand_trips(_car_at()):
+		if float(trip["road"]) <= SHORT_STAND and (best.is_empty() or trip["road"] < best["road"]):
+			best = trip
+	return best
+
+
+## Leads to that stand; its next order stays short and ends near here. False when it can't start now.
+func take_short(offer: Dictionary) -> bool:
+	if offer.is_empty() or point_next_stand(offer) < 0:
+		return false
+	_short_stand = next_stand
+	var ring: Vector3 = _stands[next_stand]["ring"]
+	var at := Vector2(ring.x, ring.z)
+	_short_home = _car_at() if _car_at().distance_to(at) <= SHORT_HOME else at
+	return true
+
+
+## The player is on the way to that stand: the roadside offers wait (first10.gd `_hold_offers`).
+func short_on() -> bool:
+	return _short_stand >= 0 and pointing()
 
 
 # --- kebab -------------------------------------------------------------------------------
@@ -1397,7 +1463,7 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	# Now and then the customer is across the river from the stand.
 	var want_across := rng.randf() < 0.3 and not first
 	var from := Vector2(s["ring"].x, s["ring"].z)
-	var pick := first_pick(i) if first else {}
+	var pick := first_pick(i) if first else (_short_pick(i, rng) if i == _short_stand else {})
 	# Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
 	var zag: String = s["zag"]
 	var lo := maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
@@ -1424,6 +1490,14 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	pick["premium"] = false
 	pick["first"] = first
 	return pick
+
+
+## The short order's door: near the place where the player chose it ({}: the ordinary pick).
+func _short_pick(i: int, rng: RandomNumberGenerator) -> Dictionary:
+	var s := _stands[i]
+	return _pick_address(s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), SHORT_MIN, SHORT_MAX, rng,
+			func(a: Dictionary) -> bool: return a["d"] != "praga" and (a["door"] as Vector2).distance_to(_short_home) <= SHORT_HOME,
+			0.0, true)
 
 
 ## An address `lo`-`hi` metres by road from lane point (e, s) that passes `test`,
@@ -1545,6 +1619,7 @@ func _begin_kebab(i: int, n: int) -> void:
 		return
 	_orders += 1
 	next_stand = -1
+	_short_stand = -1
 	_route_off(true)
 	job = Job.KEBAB
 	stage = Stage.ORDER
@@ -1717,6 +1792,11 @@ func _go(source := "tap") -> void:
 	_reroute_n = 0
 	_road_t = 0.0
 	_stuck = 0.0
+	_first_near = INF
+	_come_t = 0.0
+	_helped = false
+	_comes = 0
+	_help_n = 0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
 	_beacon.place(ring3, stop_reach() - 0.5)
@@ -1843,10 +1923,14 @@ func _progress(d: float, dt: float) -> bool:
 			_reroute_n = 0
 	if nearer:
 		_stuck = 0.0
+		if first_guided and first_on() and not heat_frozen and not flying:
+			_first_help(d, dt)
 		return false
 	if heat_frozen:
 		return false  # a police pull-over's card holds the order's clocks, this one too (Astra review v3 F08)
 	_stuck += dt
+	if first_guided and first_on() and not flying:
+		_first_help(d, dt)
 	if job == Job.KEBAB and bool(_order.get("first", false)) and _stuck >= FIRST_STUCK:
 		drop_quiet("stuck")
 		return true
@@ -1861,6 +1945,98 @@ func _progress(d: float, dt: float) -> bool:
 	return false
 
 
+## A player who stands still or drives away on the guided first order: first the line that shows the way,
+## then the customer comes to the road the car is on. No turn is needed there, so it can't be missed twice.
+func _first_help(d: float, dt: float) -> void:
+	_first_near = minf(_first_near, d)
+	_come_t = maxf(0.0, _come_t - dt)
+	var away := d - _first_near
+	if _comes < FIRST_COMES and _come_t <= 0.0 and (_stuck >= FIRST_COME or away >= FIRST_AWAY_COME):
+		_come_t = ROAD_SAMPLE
+		if _come_closer():
+			return
+	if not _helped and (_stuck >= FIRST_HELP or away >= FIRST_AWAY_HELP):
+		_helped = true
+		var near := _flat(car.global_position, _order["ring"]) < COME_HERE
+		var line: Array = FirstSteps.words("fm_ring" if near else ("fm_way_back" if away >= FIRST_AWAY_HELP else "fm_way"))
+		hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
+		_help_n += 1
+		first_helped.emit("way")
+
+
+## Moves the guided order's door to `closer_spot`. False when there is none or it saves too little.
+func _come_closer() -> bool:
+	var at := _car_at()
+	if _flat(car.global_position, _order["ring"]) < COME_HERE:
+		if car.vel.length() >= ARRIVE_SPEED:
+			return false
+		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
+		_order.erase("stop_reach")
+		_comes += 1
+		_help_n += 1
+		first_helped.emit("closer")
+		print("jobs: the first customer walked up to the car")
+		return true
+	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	var left := _route.road_left(at, heading)
+	var hit := _route.snap_car(at, heading, car.global_position.y)
+	var spot := {} if hit.is_empty() else closer_spot(graph, int(hit[0]), float(hit[2]))
+	if spot.is_empty() or float(spot["ahead"]) > left - COME_GAIN:
+		return false
+	var edge: int = spot["edge"]
+	var ring: Vector2 = spot["ring"]
+	var street := String(graph.e_name[edge])
+	_order.merge({"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "door": ring, "edge": edge, "s": spot["s"],
+			"reached": true, "finish": graph.e_b[edge]}, true)
+	if street != "":
+		_order["name"] = street
+	_order.erase("stop_reach")  # any stop in the ordinary ring will do now
+	_comes += 1
+	_helped = false
+	_first_near = INF
+	_come_t = 0.0
+	_best_d = INF
+	_best_r = INF
+	_reroute_n = 0
+	_road_t = 0.0
+	_stuck = 0.0
+	_beacon.place(_order["ring"], stop_reach() - 0.5)
+	_route_to(edge, float(spot["s"]), _order["ring"])
+	var line: Array = FirstSteps.words("fm_closer")
+	hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
+	_help_n += 1
+	first_helped.emit("closer")
+	print("jobs: the first customer came closer (%d), %d m ahead on %s" % [_comes, roundi(float(spot["ahead"])), street])
+	return true
+
+
+## The kerb COME_NEAR to COME_FAR m ahead of lane point (e, s), going straight on: {edge, s, ring, ahead},
+## or {} when the way ends, turns or runs over a bridge or through a tunnel there.
+static func closer_spot(g: LaneGraph, e: int, s: float) -> Dictionary:
+	var gone := -s  # the road metres from the car to the start of edge `e`
+	var seen := {}
+	while e >= 0 and not seen.has(e) and gone < COME_FAR:
+		seen[e] = true
+		var length: float = g.e_len[e]
+		var lo := maxf(COME_CLEAR, COME_NEAR - gone)
+		var hi := minf(length - COME_CLEAR, COME_FAR - gone)
+		if lo <= hi and g.e_bridge[e] == 0 and g.e_tn[e] < 0 and g.e_access[e] == 0 \
+				and not g.closed_at(e, lo) and g.in_play(g.point_at(e, lo)):
+			var ring := g.point_at(e, lo, g.lane_offset(e, g.e_lanes[e] - 1) + 0.75)
+			return {"edge": e, "s": lo, "ring": ring, "ahead": gone + lo}
+		var way := g.direction(e, length)
+		var next := -1
+		var best := COME_STRAIGHT
+		for f: int in g.node_out[g.e_b[e]]:
+			var straight := way.dot(g.direction(f, 0.0))
+			if f != g.e_reverse[e] and g.node_scc[g.e_b[f]] != 0 and straight > best:
+				best = straight
+				next = f
+		gone += length
+		e = next
+	return {}
+
+
 ## The seconds since the car last came nearer the door (0 outside a drive).
 func stuck_s() -> float:
 	return _stuck if stage == Stage.DELIVER else 0.0
@@ -1870,7 +2046,11 @@ func stuck_s() -> float:
 ## The legacy opening keeps the short order and gives one toast.
 func drop_quiet(reason: String) -> void:
 	var opening_career: bool = wallet.intro.has(StoryArc.OPENING_RULES)
-	attempt.emit("drop", {"reason": reason})
+	# How far the player still was tells a lost player from a bored one.
+	var facts := {"reason": reason}
+	if stage == Stage.DELIVER:
+		facts.merge({"door_m": first_left(), "helps": _help_n})
+	attempt.emit("drop", facts)
 	if reason == "expired":
 		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
 	else:
@@ -2471,6 +2651,11 @@ func orders_started() -> int:
 ## one at another stand left the first win waiting for a lure that never came (fix 2, 2026-12-10).
 func first_on() -> bool:
 	return job == Job.KEBAB and stage != Stage.NONE and bool(_order.get("first", false))
+
+
+## The metres still left to the first customer in a straight line, -1 when that drive isn't on (play_stats.gd).
+func first_left() -> int:
+	return roundi(_flat(car.global_position, _order["ring"])) if car != null and first_on() and stage == Stage.DELIVER else -1
 
 
 ## F 2026-12-19 (onboarding weak-spot pass): the guided first kebab never cools, so the first
