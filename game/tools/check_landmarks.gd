@@ -24,7 +24,7 @@ extends SceneTree
 ## Strzelnica Legia (2026-12-04): the tallest roof-grid cell is 4.6 m above ground, below the 6 m flight floor.
 ## Katakumby: the shallow gallery ridge is below the 6 m flight floor.
 ## bulwar_plac (2026-12-23): the fountain, the beach, the sails and the wooden pavilion are 4.1 m at most, under the 6 m floor.
-const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bulwar_plac", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
+const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bulwar_plac", "bazar", "towarowa22", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "bulwar_syrenka", "bulwar_syrenka_bary", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
 ## Monuments lower than the heli's 6 m floor (the monuments pass, part 2): it flies at this height
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}
@@ -376,6 +376,8 @@ func _fly_checks() -> int:
 			"dom_dziennikarza", "allegro", "katakumby":
 				dir = Vector2.UP  # Fly in from open ground inside the city edge.
 				start = c + dir * 22.0
+			"bulwar_syrenka":
+				start = c + dir * 150.0  # Over the open river: 274 m out is the railway bridge's deck.
 			"urzad_marszalkowski":
 				dir = Vector2.DOWN  # Approach from inside the map, south of the Brechta wing.
 				start = c + dir * 36.0

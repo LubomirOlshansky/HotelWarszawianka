@@ -721,6 +721,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # the asphalt, the white line along kerbs a dark gutter, lane lines ended before a jog, wheel tracks.
     import road_layers
     print("road_layers: " + road_layers.apply(out))
+    # The boulevard from Most Świętokrzyski to the railway bridge (F 2026-12-23): the river's real edge, the
+    # striped plaza, the lawn and the green bank (map_builder SUNKEN `bs_*`).
+    import bulwar_syrenka_ground
+    print(bulwar_syrenka_ground.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)
