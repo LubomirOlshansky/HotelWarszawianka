@@ -26,8 +26,11 @@ static func whiten(mm: MultiMesh) -> void:
 			mm.set_instance_color(i, Color.WHITE)
 
 
-## The whole buffer, 16 floats an instance, as the scripts write it.
+## The whole buffer, 16 floats an instance, as the scripts write it. None for no instances: the renderer has no
+## buffer for an empty MultiMesh and prints an error for each write to it.
 static func send(rid: RID, buf: PackedFloat32Array) -> void:
+	if buf.is_empty():
+		return
 	if not widen:
 		RenderingServer.multimesh_set_buffer(rid, buf)
 		return

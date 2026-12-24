@@ -16,6 +16,7 @@ extends SceneTree
 
 const Models := preload("res://scripts/models.gd")
 const Car := preload("res://scripts/car.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 var _fails: PackedStringArray = []
 
@@ -25,17 +26,41 @@ func _init() -> void:
 
 
 func _run() -> void:
-	for spec: Array in [["car", 2.325, 0.6], ["bus", 9.0, 0.85]]:
-		_check_mesh(spec[0], Models.headlight_pools(spec[1], spec[2], 13.0, true, 0.42, null, true), spec[1])
+	for kind in Models.TRAFFIC.size():
+		var template := float(Traffic.LENGTH[kind]) * 0.5
+		var spread := 0.85 if kind == Traffic.Kind.BUS else 0.6
+		var mesh := Models.headlight_pools(template, spread, 13.0, true, 0.42, null, true)
+		_check_mesh("family %d" % kind, mesh, template)
+		for shape in Models.TRAFFIC[kind].size():
+			var row: Dictionary = Models.TRAFFIC[kind][shape]
+			_check_roots(mesh, template, Traffic.beam_half_lengths(kind), shape + 8, row)
 	var glow := FileAccess.get_file_as_string("res://shaders/glow.gdshader")
-	if glow.contains("INSTANCE_CUSTOM"):
-		_fail("glow.gdshader: traffic's shared buffer carries packed lamp flags, the pool shader must ignore them")
+	var decode := RegEx.create_from_string("int shape = ([^;]+);").search(glow)
+	var shape := Expression.new()
+	if decode == null or shape.parse(decode.get_string(1).replace("INSTANCE_CUSTOM.a", "alpha"), ["alpha"]) != OK:
+		_fail("glow.gdshader: could not read the fleet shape decoder")
+	else:
+		for alpha in 512:
+			if shape.execute([float(alpha)], null, false) != (alpha & 3):
+				_fail("glow.gdshader: the road pools read lamp flags as shape")
+				break
+	if not glow.contains("INSTANCE_CUSTOM.a < 0.0") or glow.count("INSTANCE_CUSTOM") != 2:
+		_fail("glow.gdshader: only the fleet shape and lifted-car visibility may read custom data")
 	if not glow.contains("float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);"):
 		_fail("glow.gdshader: traffic (soft_fan) tails are not shortened and wet-gated like the player's")
 	if not glow.contains("smooth_beam = max(player, float(soft_fan));"):
 		_fail("glow.gdshader: the cars' headlight fans are banded again on some nights (F: smooth always)")
 	if not glow.contains("COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);"):
 		_fail("glow.gdshader: the red tail streaks are no longer wet-only")
+	if decode == null or not decode.get_string(1).contains("& 31") \
+			or not glow.contains("fleet_template_half - fleet_half[shape]") \
+			or not glow.contains("mix(offset, -offset, tail)") \
+			or glow.find("VERTEX.z += mix(offset, -offset, tail)") > glow.find("VERTEX.z -= tail * UV.y"):
+		_fail("glow.gdshader: fleet roots must select the packed shape before shortening the tails")
+	var traffic := FileAccess.get_file_as_string("res://scripts/traffic.gd")
+	if not traffic.contains('set_instance_shader_parameter(&"fleet_half", beam_half_lengths(k))') \
+			or not traffic.contains('set_instance_shader_parameter(&"fleet_template_half", LENGTH[k] * 0.5)'):
+		_fail("traffic beam instances must receive the family lengths and template half-length")
 	_check_callers("res://scripts")
 	_check_player_headlights()
 	if _fails.is_empty():
@@ -139,6 +164,25 @@ func _check_mesh(name: String, mesh: ArrayMesh, half_length: float) -> void:
 		_fail("%s: tail streaks left %d right %d vertices (want both sides)" % [name, left, right])
 	if absf(max_uv - 1.0) > 0.01:
 		_fail("%s: streak UV.y runs to %.2f, not 1" % [name, max_uv])
+
+
+func _check_roots(mesh: ArrayMesh, template: float, lengths: Vector4, packed: int, row: Dictionary) -> void:
+	var offset := template - lengths[packed % 4]
+	var half: float = row.size.z * 0.5
+	var fan := -INF
+	var roots := Vector2(INF, INF)
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in verts.size():
+		var p := verts[i]
+		if p.z < 0.0:
+			fan = maxf(fan, p.z + offset)
+		elif is_zero_approx(uvs[i].y):
+			var side := 0 if p.x < 0.0 else 1
+			roots[side] = minf(roots[side], p.z - offset)
+	if absf(fan + half + 0.2) > 0.01 or absf(roots.x - half) > 0.01 or absf(roots.y - half) > 0.01:
+		_fail("%s: fan %.3f and streak roots %s do not meet half-length %.3f" % [row.name, fan, roots, half])
 
 
 func _fail(msg: String) -> void:

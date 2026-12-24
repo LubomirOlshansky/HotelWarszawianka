@@ -26,7 +26,8 @@ One item per thread: F's ask, a bug, or a backlog line.
 3. **Check.** Run the definition of done below, open the PR, turn on auto-merge when nothing else is
    owed (step 4 included), and end the thread with the merge. The next item gets a fresh thread (CLAUDE.md "Work and merging").
 4. **Play it.** For a change a player can meet, agent `play-tester` plays the finished branch from the
-   title with touches only (skill `play-test`), the plain path and two or three wrong moments. A FAIL
+   title with touches only (skill `play-test`), the plain path and two or three wrong moments; a new
+   quest, mission, activity, call or card gets the skill's whole break-it list (edge cases). A FAIL
    on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
    CI, so it adds no wait.
 
@@ -163,7 +164,8 @@ A path no rule knows is `full`.
 - **Before the push**, `tools/prepush.py` (a hook in `.claude/settings.json`) runs the `tier` job's text
   checks and compiles the changed scripts. `NW_PREPUSH=off git push` skips it, for a branch that is red on purpose.
 - Group `local` runs only in the nightly (`.github/workflows/nightly.yml`) and in the build gate.
-- When a job grows past about 20 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
+- A CI job runs two map steps or three quick steps side by side (`tools/ci_lanes.py`). A step that judges real time and fails beside others goes in its `ALONE` list.
+- When a job grows past about 30 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
 
 ## Milestone gates
 
@@ -180,4 +182,4 @@ scope; never skip the testing.
 ### The build train
 
 When and how a store build is cut (the review covering it, the Mac build gate, F's yes, the
-phone-check sitting) is in `docs/build-train.md`.
+phone-check sitting) is in `docs/build-train.md`; the order of work is skill `release`.

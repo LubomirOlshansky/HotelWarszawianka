@@ -189,12 +189,10 @@ func _check() -> int:
 		print("%-22s tallest cell %5.1f m above ground at %s · tap finds %s · car rays stopped %d/%d%s" % [
 				info["name"], tallest - ground, at.round(), ("it" + above) if tap == k else "id %d" % tap, hits, 12 - wet,
 				(" (%d over the water, left out)" % wet) if wet > 0 else ""])
-		# A bridge's pylon stands in the median between two carriageways: a car from along the
-		# deck passes beside it, so Most Świętokrzyski needs fewer stopped rays.
 		# A moored barge (barka_*, and the floating Dworzec Wodny) lies in the river: only the rays from the bank side meet a car's
 		# way, the others start over the water (2026-11-02, the first CI map run: 7-8 of 12).
 		# The Powiśle gate towers (powisle_towers) flank the Aleje: rays from along the road pass between them.
-		var need := 6 if info["key"] == "swieto" else (8 if info["key"] == "powisle_towers" else 10)
+		var need := 8 if info["key"] == "powisle_towers" else 10
 		if str(info["key"]).begins_with("barka_") or info["key"] == "dworzec_wodny":
 			need = 5  # Dworzec Wodny floats at the boulevard's edge like the barges
 		if info["key"] == "kladka":
@@ -267,7 +265,7 @@ func _fly_checks() -> int:
 		if info["key"] == "poniatowski":
 			c = Vector2(935.0, -128.0)  # the west pair
 		elif info["key"] == "swieto":
-			c = Vector2(735.0, -896.0)  # the pylon at 45 m (the site is a long strip: its middle is open air)
+			c = Vector2(755.0, -910.9)  # the pylon at 45 m (the site is a long strip: its middle is open air)
 		elif info["key"] == "palac_pod_blacha":
 			c = Vector2(-528.0, -1468.0)  # the copper-roofed pavilion, east of the open court
 		elif info["key"] == "arkady":

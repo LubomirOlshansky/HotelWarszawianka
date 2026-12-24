@@ -14,7 +14,7 @@ Frame (`norblin_life.gd`): `u` metres west along the lane from the gate, `v` sou
 White halls, trees and bare paving; one group of 30 people placed at a point inside a hall; dark blue at night.
 
 ## Truth by layer
-**(b) Edges.** The gate: an arch with an oval NORBLIN shield between two houses, 5 m clear.
+**(b) Edges.** The gate: a white bridge with an oval NORBLIN shield between two houses, 5 m clear.
 **(c) Surfaces.** Setts with rusted iron plates under the machines and narrow-gauge rails in the plaza.
 **(e) Furniture**, gate to plaza (real tenants as parodies):
 
@@ -43,8 +43,29 @@ Place `norblin_lane.gd` (0 draw items of its own, poured into the sector's mesh)
 2.2, stays clear for a car. Tables and chairs are not solid, like every café garden in the city; machines,
 stage, trailer, pots, gate piers and the flower car are.
 
-Different from the real place: canvases are shallow, so that the guests show from the camera; the
-rolling hall stays lower than it is (its spec), so that the lane shows over it.
+The canvases reach 2.5 m out (v -5.2): from the driving camera the guests still show under them.
+
+## The buildings (2026-12-23, `game/scripts/landmarks/norblin.gd`)
+Measured by solving the camera of a daytime aerial on the crossing's markings (residuals 1 to 14 px),
+then correcting the orthophoto's lean by it. OSM's outlines match the ground lines. This replaces the
+massing in docs/landmarks/specs/norblin.md, which took the roof gardens for courts on the ground.
+
+| Part | Plan (u, v) | Heights over Prosta |
+| --- | --- | --- |
+| Office blocks | Plater u -5..69, Galwan u 80..150, south face v -23 | base 8.5; copper 9.2 to 16.7; four floors to 31.6; set-back floor to 35.4; six finned roof blocks to 43.2 |
+| Żelazna's base | u -8.8, v -20..-68 | white wall 8.7, tall dark openings at the north end |
+| Roof gardens | u 20..43 and u 112..128 behind v -26 | on the 35.4 deck |
+| Lane houses | u -9..33, 46..69, 76..108, v -20..-8 | eaves 7.5, ridges 10.5 to 11.3 |
+| Machine hall | u 11..42, v 3..22 | eaves 7.1 and 8.6, ridge 11, lantern 13.6 |
+| Rolling hall | u 51..103, v 6..20 | eaves 7.6, ridge 10.6 |
+| Food hall | u 111..142, v -6..19 | two gables 10.5, terrace 7.6, glass cube 14 |
+| Brick range | u 108..150, v -22..-16 | 5.7 up to 8.4 |
+| Corner house | u -9..0, v 3..20 | eaves 8, gable 10.4 |
+
+Prosta's tram bed is grass from Żelazna to Rondo Daszyńskiego (`map_builder.gd` GREEN_TRACKS).
+
+Not measured, chosen to fit: the north faces on Łucka, the two northern roof blocks' exact plans, the
+number of ground-floor openings. The mural is our own picture in the real one's colours.
 
 ## Done
 See the pull request and `docs/changes/2026-12-22-norblin-life.md`.

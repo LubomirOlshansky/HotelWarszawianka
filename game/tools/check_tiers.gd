@@ -30,6 +30,7 @@ extends SceneTree
 
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
+const Main := preload("res://scripts/main.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -147,6 +148,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_road_detail()
 	_check_glass_mode()
 	_check_boars()
 	_check_render_extras()
@@ -160,6 +162,51 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_road_detail() -> void:
+	var main := Main.new()
+	main.flags.m = main
+	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Main.Models.rich_road = level < Tiers.HIGH
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=" + Tiers.NAMES[level]]))
+		main._load_settings()
+		if main.quality != level or Main.Models.rich_road != (level >= Tiers.HIGH):
+			problems.append("cold %s: road detail was not resolved before world setup" % Tiers.NAMES[level])
+	main.wet_streaks.free()
+	main.free()
+
+	# Read a fresh settings file through Main with no --quality flag. The synthetic desktop
+	# model uses High as its Auto base, and the saved drop takes it through the detail threshold.
+	const PATH := "user://check_tiers_road_detail.cfg"
+	for c in [[Tiers.AUTO, 1, Tiers.MEDIUM], [Tiers.HIGH, 1, Tiers.HIGH]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("world", "quality", c[0])
+		cfg.set_value("world", "tiers", 1)
+		cfg.set_value("world", "auto_drop", c[1])
+		if cfg.save(PATH) != OK:
+			problems.append("cold road detail: could not write the settings fixture")
+			return
+		main = Main.new()
+		main.settings.path = PATH
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
+		Main.Models.rich_road = c[2] < Tiers.HIGH
+		main._load_settings()
+		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \
+				or Main.Models.rich_road != (c[2] >= Tiers.HIGH):
+			problems.append("cold saved %s: expected %s road detail with Auto at Medium" % [
+					Tiers.NAMES[c[0]] if c[0] != Tiers.AUTO else "Auto", Tiers.NAMES[c[2]]])
+		var rich: bool = c[2] >= Tiers.HIGH
+		var van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN)
+		var day := Main.Models.bus_mesh()
+		var night := Main.Traffic.night_bus_mesh()
+		if van != Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, rich) or day != Main.Models.bus_mesh(rich) \
+				or night != Main.Traffic.night_bus_mesh(rich) or night == Main.Traffic.night_bus_mesh(not rich):
+			problems.append("cold saved %s: VAN and both BUS signs must resolve to the saved detail" % Tiers.NAMES[c[2]])
+		main.wet_streaks.free()
+		main.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 func _check_floor38() -> void:
@@ -485,7 +532,7 @@ func _check_glass_mode() -> void:
 	Tiers.overrides = {"lived_in": true}
 	if Tiers.walls(Tiers.LOW) != GpuQuirks.Walls.FULL:
 		problems.append("a walls' shader without rooms was picked with the rooms switched on")
-	if main_src.count("Tiers.apply_walls(building_mat, quality)") < 2 or not main_src.contains("GpuQuirks.building_shader(Tiers.walls(quality))"):
+	if main_src.count("Tiers.apply_walls(building_mat, quality)") < 2 or not main_src.contains("GpuQuirks.give_building(building_mat, Tiers.walls(quality))"):
 		problems.append("main.gd must pick the walls' shader by level at launch, on the prebuilt city and in _set_quality")
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:
@@ -609,11 +656,11 @@ func _gd_files(dir: String, out: Array[String]) -> void:
 
 
 ## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
-## owner's default 5, Ultra and Max 7), all inside the Dogs MultiMesh's 8 wild slots.
+## owner's default 5, Ultra and Max 7), all inside dziki.gd's DRAW_MAX of 8.
 func _check_boars() -> void:
 	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
 	for q: int in want:
 		var got := int(Tiers.value(q, "boars", 5))
 		if got != want[q] or got > 8:
-			problems.append("%s: boars %d, wanted %d (at most 8, city_life WILD_MAX)" % [Tiers.NAMES[q], got, want[q]])
+			problems.append("%s: boars %d, wanted %d (at most 8, dziki.gd DRAW_MAX)" % [Tiers.NAMES[q], got, want[q]])
 	print("boars: family caps by level checked")

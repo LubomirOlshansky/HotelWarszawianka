@@ -7,6 +7,10 @@
 //   node tools/tiles3d/render.mjs X Z --slug=NAME              (game metres, +x east, +z south)
 //   node tools/tiles3d/render.mjs --building="Ufficio Primo" --slug=NAME   (name in game/map/centrum.json;
 //                                                               centre and radius from its footprint)
+//   node tools/tiles3d/render.mjs --slug=NAME --frame="--cam=X,Y,Z --yaw=79.82 --pitch=-25.5 --size=167.5" [--size=1080x1920]
+//                                                              (the game's own camera, flags of a Promo Mode shot: one
+//                                                               view without perspective, NAME_frame.png, that lies
+//                                                               over the shot; tools/reel_frame.py --real= pairs them)
 // Turntable pairing: heading = (360 - turntable yaw) % 360; --angles=8 --pitch=-25 matches its low ring.
 // Options: --angles=6 (orbit views, evenly spaced from --heading0=0, 0 = looking north)
 //          --pitch=-28 (orbit camera pitch, degrees) --range=R (camera distance; default 2.6 x radius)
@@ -74,6 +78,14 @@ if (building) {
 	}
 	console.log(`tiles3d_render: "${building}" at game ${xz[0].toFixed(0)} ${xz[1].toFixed(0)}, radius ${autoRadius.toFixed(0)} m`);
 }
+// --frame: the game's orthographic free view (follow_camera.gd free_view; SIZE is the view's height in metres).
+const frame = opt("frame", "");
+const cam = {};
+if (frame) {
+	for (const [, k, v] of frame.matchAll(/--(cam|yaw|pitch|size)=(\S+)/g)) cam[k] = v.split(",").map(Number);
+	if (cam.cam?.length !== 3 || ![cam.yaw, cam.pitch, cam.size].every((v) => v && Number.isFinite(v[0]))) die('--frame needs "--cam=X,Y,Z --yaw= --pitch= --size="');
+	xz = [cam.cam[0], cam.cam[2]];
+}
 if (xz.length === 2) { lat = ORIGIN[0] - xz[1] / M_LAT; lon = ORIGIN[1] + xz[0] / M_LON; }
 if (!Number.isFinite(lat) || !Number.isFinite(lon)) die("give X Z or --lat= --lon=");
 const slug = opt("slug", "");
@@ -86,7 +98,7 @@ const height = Number(opt("height", Number.isFinite(autoHeight) ? autoHeight : 2
 const faces = !flag("no-faces") && !Number.isFinite(area);
 const heading0 = Number(opt("heading0", 0));
 const pitch = Number(opt("pitch", Number.isFinite(area) ? -35 : -28));
-const [W, H] = opt("size", "1600x1200").split("x").map(Number);
+const [W, H] = opt("size", frame ? "1080x1920" : "1600x1200").split("x").map(Number);
 const timeoutMs = Number(opt("timeout", 150)) * 1000;
 const out = resolve(opt("out", join(root, "refs", slug, "3dtiles")));
 const ion = process.env.CESIUM_ION_TOKEN || "";
@@ -148,11 +160,34 @@ try {
 	if (ground === null) { console.warn("tiles3d_render: no ground sample, using 140 m"); ground = 140; }
 	const aim = opt("aim", "") ? ground + Number(opt("aim", "0")) : ground + Math.min(radius * 0.35, 15);   // a little up the facade, not the pavement (--aim=H: H m over the ground)
 
+	// The game's zero height on the mesh: many points around the focus, mesh height less the game's terrain.
+	// Roofs and crowns only ever lift a sample, so a low one of them is the street.
+	let zero = ground;
+	if (frame) {
+		const file = join(root, "game", "map", "terrain.json");
+		if (!existsSync(file)) die("--frame needs game/map/terrain.json (tools/setup_map.sh)");
+		const t = JSON.parse(readFileSync(file, "utf8"));
+		const at = (x, z) => t.h[Math.round((z - t.z0) / t.step) * t.nx + Math.round((x - t.x0) / t.step)];
+		const pts = [];
+		for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {   // on the terrain's own grid points
+			pts.push([t.x0 + (Math.round((xz[0] - t.x0) / t.step) + i * 2) * t.step, t.z0 + (Math.round((xz[1] - t.z0) / t.step) + j * 2) * t.step]);
+		}
+		const got = await page.evaluate((q) => window.grounds(q), pts.map(([x, z]) => [ORIGIN[0] - z / M_LAT, ORIGIN[1] + x / M_LON]));
+		const diff = got.map((h, i) => h === null ? NaN : h - at(...pts[i])).filter(Number.isFinite).sort((a, b) => a - b);
+		if (diff.length < 10) die("--frame: the mesh gave too few heights around the focus");
+		zero = diff[Math.floor(diff.length * 0.2)];
+		console.log(`tiles3d_render: game height 0 = ${zero.toFixed(1)} m on the mesh (${diff.length} samples, spread ${diff[0].toFixed(1)} to ${diff.at(-1).toFixed(1)})`);
+	}
+
 	mkdirSync(out, { recursive: true });
 	const day = new Date().toISOString().slice(0, 10);
 	const views = [];
-	for (let i = 0; i < angles; i++) views.push({ name: `h${String(Math.round((heading0 + i * 360 / angles) % 360)).padStart(3, "0")}`, heading: (heading0 + i * 360 / angles) % 360, pitch, range });
-	if (faces) {
+	if (frame) {
+		await page.evaluate((w) => window.flat(w), cam.size[0] * W / H);
+		views.push({ name: "frame", heading: (360 - cam.yaw[0] + 360) % 360, pitch: cam.pitch[0], range: 900, aim: zero + cam.cam[1], far: 4000 });
+	}
+	for (let i = 0; i < angles && !frame; i++) views.push({ name: `h${String(Math.round((heading0 + i * 360 / angles) % 360)).padStart(3, "0")}`, heading: (heading0 + i * 360 / angles) % 360, pitch, range });
+	if (faces && !frame) {
 		// Square-on face ring: low pitch, range fitted so the whole height and width are in frame
 		// (Cesium's 60 degree fov spans the wider side; 4:3 leaves ~47 degrees vertically).
 		const vfov = 2 * Math.atan(Math.tan(Math.PI / 6) * Math.min(W, H) / Math.max(W, H));
@@ -163,7 +198,7 @@ try {
 			views.push({ name: `face${String(Math.round(hd)).padStart(3, "0")}`, heading: hd, pitch: -10, range: fit, aim: ground + faceHeight * 0.42, far: fit * 4 });
 		}
 	}
-	if (!flag("no-top")) views.push({ name: "top", heading: 0, pitch: -89.9, range: range * 1.15 });
+	if (!flag("no-top") && !frame) views.push({ name: "top", heading: 0, pitch: -89.9, range: range * 1.15 });
 	for (const v of views) {
 		const what = v.name === "top" ? "top-down, north up" : `${v.name.startsWith("face") ? "face, " : ""}camera looking ${Math.round(v.heading)}°`;
 		const label = `${slug} · ${what} · Google 3D Tiles, reference only`;

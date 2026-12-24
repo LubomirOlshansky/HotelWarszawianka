@@ -104,17 +104,15 @@ func _init() -> void:
 	_finish()
 
 
-## Keep the two cable fans on the graded membrane path and the shaft on its own stone profile.
+## Keep the cable fans on the graded membrane path and the pylon's legs on their own stone profile.
 func _check_swieto_lighting() -> void:
 	var river := FileAccess.get_file_as_string(RIVER)
 	var swieto := river.get_slice("func _build_swieto(", 1).get_slice("\n\n# ---", 0)
-	var west := swieto.get_slice("\tfor k in 12:\n", 1).get_slice("\tfor k in 9:\n", 0)
-	var east := swieto.get_slice("\tfor k in 9:\n", 1)
-	if swieto.count("_beam(") != 2:
-		_fail("Świętokrzyski needs the graded membrane mode and two stay families")
-	for family: String in [west, east]:
-		if family.count("_beam(") != 1 or not family.contains("SWIETO_STAY, false, SWIETO_STAY_MODE, true)"):
-			_fail("Świętokrzyski's 12 west and 9 east stays must use profiled membrane beams (no M_LAMP)")
+	# Every beam whose colour is the stays' is either a profiled membrane (the stay) or plain stone (its
+	# anchor housing): never a lamp.
+	var stays := swieto.count("SWIETO_STAY, false, SWIETO_STAY_MODE, true)")
+	if stays == 0 or swieto.count("_beam(") != stays + swieto.count("SWIETO_STAY, false, M_STONE)"):
+		_fail("Świętokrzyski's stays must use profiled membrane beams (no M_LAMP)")
 	var kit := FileAccess.get_file_as_string(FACADE_KIT)
 	var beam := kit.get_slice("func _beam(", 1).get_slice("\n\n\n##", 0)
 	if not beam.contains("profiled := false") or not beam.contains("Vector2(-1, -2 if profiled else -1)") \
@@ -127,10 +125,10 @@ func _check_swieto_lighting() -> void:
 	if not membrane.contains("clamp(-uv.y - 1.0, 0.0, 1.0)") or not membrane.contains("1.0 - smoothstep(0.0, 0.95, t)") \
 			or not membrane.contains("* gain, float(abs(param - SWIETO_STAY_PARAM) < 0.01)"):
 		_fail("building.gdshader's stay membrane must fade from deck to shaft")
-	var shaft := swieto.get_slice("\t_g = deck\n", 1).get_slice("\t_g = ground\n", 0)
-	if swieto.contains("kit_flood(") \
-			or not shaft.contains("_mode = SWIETO_PYLON_MODE\n\t_frustum(") or not swieto.contains("\t_g = ground\n"):
-		_fail("Świętokrzyski's shaft must use deck-relative uplight")
+	var leg := river.get_slice("func _swieto_leg(", 1).get_slice("\n\n\n", 0)
+	if swieto.contains("kit_flood(") or not swieto.contains("_mode = SWIETO_PYLON_MODE\n\t\t_swieto_leg(") \
+			or not leg.contains("var h0 := y0 - deck") or not leg.contains("SWIETO_TOP - deck)"):
+		_fail("Świętokrzyski's legs must use deck-relative uplight")
 	var stone := building.get_slice("} else if (mode == M_STONE) {", 1).get_slice("} else if (mode == M_ATTIC) {", 0)
 	if not stone.contains("abs(param - SWIETO_PYLON_PARAM) < 0.01") \
 			or not building.contains("mode == M_STONE, abs(fract(style_x) - SWIETO_PYLON_PARAM) < 0.01"):

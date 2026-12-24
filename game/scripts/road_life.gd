@@ -35,6 +35,9 @@ extends Node
 ## Elka (ELKA_CHANCE, the L box on the roof: models.gd `_dress`, +0 draw calls), slow and careful.
 ## Tailing one for ELKA_TAIL s, its instructor or learner speaks up (`road_life` "elka_*"); the
 ## player's horn behind one (`honk`) gets the instructor's look.
+## **It stalls at a green** (docs/design/eventful-drives.md, step 4): on the beat of the small moments an Elka
+## is put, out of view, first at a red light on the player's way. When the light is green and the player sees
+## it, it hops STALL_HOPS times on its hazards and stalls again, then pulls away. The horn costs one more hop.
 ##
 ## **The wedding convoy (orszak weselny, 2026-11-26).** Now and then by day (WED_HOURS) WED_CARS
 ## cars with white ribbons and a bouquet on the bonnet (traffic.gd `add_car`, DRESS_WEDDING: the
@@ -42,6 +45,9 @@ extends Node
 ## drive, to a far junction (their church; one bounded route shared by the column), never through
 ## a red. Near the player they honk all the way (sfx.gd horns, WED_HONK) and shout "Gorzko!"; the
 ## player's horn by them makes them a wedding guest once a convoy (+WED_GUEST_GAIN respect).
+##
+## **Pościg** (street_pursuit.gd, 2026-12-24): a share of the emergency runs is the police after
+## someone else, in the same slot, so never beside an ambulance, a fire engine or the wedding.
 ##
 ## The emergency vehicles use the police MultiMesh. The work is a tick at TICK (4 Hz)
 ## and one shortest-path table per hospital, made the first
@@ -56,6 +62,7 @@ const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Pursuit := preload("res://scripts/street_pursuit.gd")
 
 const TICK := 0.25
 ## The big moments' kinds: the memory's (road_rules.gd Recency) and the exposure report's.
@@ -103,6 +110,23 @@ const ELKA_SIDE := 1.8
 const ELKA_GAP := 35.0
 const ELKA_HONK := 25.0
 const ELKA_BUBBLE := Color("#5b9bf0")
+## The stall: seconds between two looks for a light, when the player gets there (s), the Elka's middle before
+## the stop line and the free lane it needs behind and before it (m), how near the player must be to see it
+## (m), its hops, the seconds from one to the next and of one hop, the hop's speed (m/s), and how long it may
+## wait for the player, and how far he may have come away from it again (m), before it is let go. `STALL_ON` false: no Elka stalls but --elka=stall's.
+const STALL := &"elka_stall"
+const STALL_ON := true
+const STALL_LOOK := 3.0
+const STALL_ARRIVAL := Vector2(5.0, 14.0)
+const STALL_LINE := 6.0
+const STALL_ROOM := Vector2(8.0, 7.0)
+const STALL_NEAR := 50.0
+const STALL_HOPS := 3
+const STALL_BEAT := 1.5
+const STALL_HOP := 0.5
+const STALL_KICK := 2.4
+const STALL_LIFE := 70.0
+const STALL_PASSED := 30.0
 ## The wedding convoy: seconds to the first and between them, its hours, its cars, their spacing (m),
 ## where it starts ahead of the player (m along their road), how far its church is (m, straight;
 ## reached by road within WED_ROUTE m), its pace (× the road's speed), its longest run (s), where
@@ -166,12 +190,27 @@ var _elka_wait := 0.0
 var _elka_turn := 0
 var _elka_honk_at := -INF
 var _elka_encounters := {}
+## The Elka that stalls: {d, generation, controller, group, age, t (-1: not yet), hops, left, honked, near}, {}: none.
+var stall := {}
+var stalls := 0
+var stall_on := STALL_ON
+var _stall_wait := 20.0
+## (at, from): a driver at `from` sees the ground point `at` past the roofs (pavement_scenes.gd `sees`); empty: yes.
+var sees := Callable()
+## --elka=stall: one at the next light on the way, whatever its colour, in view or not.
+var _stall_now := false
 var _elka_encounter_serial := 0
 var _wed_now := false
 
 ## Seconds to the next ambulance; the run now ({} = none).
 var wait := 0.0
 var run := {}
+## The police after someone else, and its share of the emergency runs now (a check sets 0 or 1).
+var pursuit := Pursuit.new(self)
+var pursuit_share := Pursuit.SHARE
+## --pursuit=now: one from close behind, 2 s in; --pursuit=loop: one after another.
+var _pursuit_now := false
+var _pursuit_loop := false
 ## This session: ambulances sent, let through, blocked, hit at fault, honks at a green.
 var sent := 0
 var thanked := 0
@@ -203,13 +242,15 @@ var _test_now := false
 
 ## A road life installed from the ctx, quiet while `hush` says so, added under `parent` and set up;
 ## or null (freed, so a --no-police run leaks no node at exit) when there is no traffic or police.
-static func make(ctx, parent: Node, hush: Callable) -> Node:
+static func make(ctx, parent: Node, hush: Callable, driver_sees := Callable(), pursuit_seen := Callable()) -> Node:
 	var life: Node = (load("res://scripts/road_life.gd") as GDScript).new()
 	if not life.install(ctx):
 		life.free()
 		return null
 	life.name = "RoadLife"
 	life.hushed = hush
+	life.sees = driver_sees
+	life.pursuit.seen = pursuit_seen
 	parent.add_child(life)
 	life.setup()
 	return life
@@ -222,6 +263,7 @@ func install(ctx) -> bool:
 	if traffic == null or police == null:
 		return false
 	graph = ctx.graph
+	graph.streets_changed.connect(func() -> void: _routes.clear())
 	dialogue = ctx.dialogue
 	radio = ctx.radio
 	hud = ctx.hud
@@ -242,9 +284,13 @@ func install(ctx) -> bool:
 			fire_share = 1.0
 		ambulance_on = f.ambulance_flag != "0" and (f._crash_auto or f.ambulance_flag != "")
 		honk_on = f._crash_auto or f.ambulance_flag != ""
+		pursuit.on = f.pursuit_flag in ["on", "now"] or (f._crash_auto and Pursuit.ON and f.pursuit_flag != "0")
+		_pursuit_loop = f.pursuit_flag == "loop"
+		_pursuit_now = _pursuit_loop or f.pursuit_flag == "now"
 		wedding_on = f.wedding_flag != "0" and (f._crash_auto or f.wedding_flag != "")
 		_wed_now = f.wedding_flag == "now"
-		elka_on = f._crash_auto or f.elka_flag > 0.0
+		elka_on = f._crash_auto or f.elka_flag > 0.0 or f.elka_stall
+		_stall_now = f.elka_stall
 	return true
 
 
@@ -283,8 +329,8 @@ func _process(dt: float) -> void:
 
 func _exit_tree() -> void:
 	if log_on:
-		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines)" % [
-				sent, fires, thanked, blocked, hits, honks, convoys, guests, elka_lines])
+		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines, %d pursuits)" % [
+				sent, fires, thanked, blocked, hits, honks, convoys, guests, elka_lines, pursuit.sent])
 
 
 ## One tick, `dt` seconds after the last.
@@ -292,30 +338,42 @@ func step(dt: float) -> void:
 	_clock += dt
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false, 0.0]
 	_recency.advance(dt, not bool(v[2]) and float(v[1]) > Rules.PACING_SPEED * 3.6)
-	if not (run.is_empty() and convoy.is_empty()) and _quiet():
+	if _big_out() and _quiet():
 		_leave_unseen()
-	if ambulance_on:
-		if run.is_empty():
-			wait -= dt
-		else:
-			if _recency.needs_observation():
-				_observe_run(dt, v)
-			_follow(dt, v)
+	if (ambulance_on or pursuit.on) and run.is_empty() and pursuit.out.is_empty():
+		wait -= dt
+	if not run.is_empty():
+		if _recency.needs_observation():
+			_observe_run(dt, v)
+		_follow(dt, v)
+	if not pursuit.out.is_empty():
+		_pursuit_step(dt, v)
 	if wedding_on:
 		if convoy.is_empty():
 			wed_wait -= dt
 		else:
 			_convoy_step(dt, v)
-	if run.is_empty() and convoy.is_empty():
-		_schedule(v)
+	if not _big_out() and stall.is_empty():
+		if _pursuit_now and not _quiet() and not _peer_active():
+			if pursuit.send(true):
+				_pursuit_now = _pursuit_loop
+		else:
+			_schedule(v)
 	if honk_on:
 		_green_step(dt, v)
 	if elka_on:
 		_elka_step(dt, v)
+		_stall_step(dt, v)
 
 
 func moment_status() -> Dictionary:
-	return _recency.status(not convoy.is_empty() or not (run.is_empty() or bool(run["done"])), false, _prepared_near)
+	return _recency.status(not convoy.is_empty() or pursuit.running() or not (run.is_empty() or bool(run["done"])),
+			not stall.is_empty(), _prepared_near)
+
+
+## A big moment of this owner's has its cars on the street.
+func _big_out() -> bool:
+	return not (run.is_empty() and convoy.is_empty() and pursuit.out.is_empty())
 
 
 func _peer_active() -> bool:
@@ -335,6 +393,9 @@ func _leave_unseen() -> void:
 		var d: Traffic.Driver = run["d"]
 		if not d.active or not traffic.on_screen(d.pos, d.size.y):
 			_end("quiet")
+	if not pursuit.out.is_empty() and not pursuit.in_view():
+		pursuit.end("quiet")
+		wait = _rng.randf_range(GAP.x, GAP.y)
 	if not convoy.is_empty():
 		for d: Traffic.Driver in convoy["cars"]:
 			if d.active and traffic.on_screen(d.pos, d.size.y):
@@ -345,7 +406,7 @@ func _leave_unseen() -> void:
 func _schedule(v: Array) -> void:
 	var kind := _prepared_kind
 	if kind.is_empty():
-		if ambulance_on and wait <= 0.0:
+		if (ambulance_on or pursuit.on) and wait <= 0.0:
 			kind = "emergency"
 		elif wedding_on and wed_wait <= 0.0:
 			kind = "wedding"
@@ -370,7 +431,7 @@ func _schedule(v: Array) -> void:
 	var allowed := Rules.may_activate(_prepared_near, _recency, others)
 	_prepared_near = {}
 	_prepared_kind = ""
-	if allowed and (send(false) if kind == "emergency" else send_convoy(false)):
+	if allowed and (_send_emergency() if kind == "emergency" else send_convoy(false)):
 		return
 	if allowed:
 		Exposure.no_room(&"road_life", StringName(kind))
@@ -381,13 +442,36 @@ func _can_prepare(kind: String, v: Array) -> bool:
 	if bool(v[2]) or _quiet():
 		return false
 	if kind == "emergency":
-		return _recency.rested(FIRE) or _recency.rested(AMBULANCE)
+		return (ambulance_on and (_recency.rested(FIRE) or _recency.rested(AMBULANCE))) or _pursuit_rested()
 	if kind == "wedding":
 		if not _recency.rested(WEDDING):
 			return false
 		var h := float(hour.call()) if hour.is_valid() else 12.0
 		return h >= WED_HOURS.x and h < WED_HOURS.y
 	return true
+
+
+func _pursuit_rested() -> bool:
+	return pursuit.on and _recency.rested(Pursuit.KIND)
+
+
+## The emergency slot's next run: the police after someone else, or an ambulance or a fire engine.
+func _send_emergency() -> bool:
+	if _pursuit_rested():
+		var crew_rests := not ambulance_on or not (_recency.rested(FIRE) or _recency.rested(AMBULANCE))
+		if (crew_rests or _rng.randf() < pursuit_share) and pursuit.send(false):
+			return true
+		if crew_rests:
+			return false
+	return send(false)
+
+
+## The pursuit's tick. One that ended early and unseen comes again soon; one stuck in traffic doesn't.
+func _pursuit_step(dt: float, v: Array) -> void:
+	var tried: bool = pursuit.out["met"] or float(pursuit.out["age"]) > Pursuit.GIVE_UP * 0.5
+	pursuit.step(dt, v)
+	if pursuit.out.is_empty():
+		wait = _rng.randf_range(GAP.x, GAP.y) if tried else RouteAhead.RETRY_SECONDS
 
 
 func _defer(kind: String, retry: float) -> void:
@@ -462,7 +546,7 @@ func _behind(e: int, s: float, back: float) -> Dictionary:
 ## Sends an ambulance (or, FIRE_SHARE of the time, a fire engine) up behind the player (`near`: a
 ## test's, 40-60 m back and maybe in view). True if one set off.
 func send(near: bool) -> bool:
-	if not run.is_empty() or not convoy.is_empty() or police == null or (near and _peer_active()):
+	if _big_out() or police == null or (near and _peer_active()):
 		return false
 	var road := _player_road()
 	if road.is_empty():
@@ -639,7 +723,7 @@ func _follow(dt: float, v: Array) -> void:
 		if there or float(run["age"]) > LIFE:
 			run["done"] = true
 			_run_exposure(Exposure.Stage.CLEARED)
-			traffic.stop_racing(d)
+			traffic.to_town(d)
 			traffic.set_lights(d, false)
 			reached = there
 			_log("%s at %s (%.0f s)" % [_what(), run["goal"], run["age"]] if there else "%s gave up after %.0f s" % [_what(), run["age"]])
@@ -761,7 +845,7 @@ func _end(why: String) -> void:
 	if d != null and d.active:
 		if bool(run.get("fire", false)):
 			if not d.route.is_empty():
-				traffic.stop_racing(d)
+				traffic.to_town(d)
 			traffic.set_lights(d, false)
 			if traffic.on_screen(d.pos, d.size.y):
 				d.persistent = false
@@ -885,6 +969,132 @@ func _elka_step(dt: float, v: Array) -> void:
 	_log("tailing an Elka: a line")
 
 
+## The Elka that stalls at a green: looked for on the beat, or played.
+func _stall_step(dt: float, v: Array) -> void:
+	if not stall.is_empty():
+		_stall_play(dt, v)
+		return
+	_stall_wait -= dt
+	if _stall_wait > 0.0 or _big_out() or not _prepared_near.is_empty() \
+			or bool(v[2]) or car == null or _quiet():
+		return
+	_stall_wait = STALL_LOOK
+	if not _stall_now and (not stall_on or float(v[1]) / 3.6 < Rules.PACING_SPEED or not _recency.rested(STALL) \
+			or not Rules.room_for(false, _recency, Rules.ask(peers))):
+		return
+	_stall_place(v)
+
+
+## An Elka first at the line of a light on the player's way that is red now, out of view. False: no such light.
+func _stall_place(v: Array) -> bool:
+	var ask := RouteAhead.Request.new()
+	ask.arrival = STALL_ARRIVAL if not _stall_now else Vector2(0.0, STALL_ARRIVAL.y)
+	ask.surfaces = RouteAhead.Surface.GROUND
+	var b := car.global_basis.z
+	var speed := maxf(float(v[1]) / 3.6, 8.0)
+	var others := Rules.ask(peers)
+	var tried := {}
+	for c: Dictionary in RouteAhead.candidates(graph, {}, car.global_position, -Vector2(b.x, b.z), speed, ask):
+		var e: int = c["edge"]
+		if tried.has(e):
+			continue
+		tried[e] = true
+		var stops := graph.e_stops[e]
+		for k in range(0, stops.size(), 3):
+			var s := stops[k] - STALL_LINE
+			var controller := int(stops[k + 1])
+			var group := int(stops[k + 2])
+			if s < float(c["s"]) - STALL_ROOM.x or s - STALL_ROOM.x < graph.e_s0[e] or graph.closed_at(e, s):
+				continue
+			var lane: int = c["lane"]
+			var q := graph.point_at(e, s, graph.lane_offset(e, lane))
+			if not _stall_now and (graph.light(controller, group) != LaneGraph.RED \
+					or traffic.on_screen(Vector3(q.x, graph.height(e, s), q.y), 2.0) \
+					or not Rules.site_free(q, false, _recency, others)):
+				continue
+			if not traffic.lane_free(e, lane, s - STALL_ROOM.x, s + STALL_ROOM.y, 0.0):
+				continue
+			var d: Traffic.Driver = traffic.add_car(e, lane, s, 0, Color("#f2f2ee"), Traffic.DRESS_ELKA)
+			if d == null:
+				return false
+			traffic.elka_count += 1  # `remove` takes it off again
+			d.speed_factor = Traffic.ELKA_PACE
+			d.accel_factor = Traffic.ELKA_ACCEL
+			d.stun = TICK * 2.0
+			stalls += 1
+			_stall_now = false
+			stall = {"d": d, "generation": d.generation, "controller": controller, "group": group, "age": 0.0,
+					"t": -1.0, "hops": 0, "left": STALL_HOPS, "honked": false, "near": INF}
+			_recency.reset_action()
+			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.ELIGIBLE, null, false, "", Exposure.Moment.SMALL)
+			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.PREPARED)
+			_log("an Elka waits at the light at %d,%d" % [roundi(q.x), roundi(q.y)])
+			return true
+	return false
+
+
+func _stall_play(dt: float, v: Array) -> void:
+	var d: Traffic.Driver = stall["d"]
+	if not d.active or d.generation != int(stall["generation"]):
+		_stall_over("gone")
+		return
+	stall["age"] = float(stall["age"]) + dt
+	var me: Vector3 = v[0]
+	var away := d.pos.distance_to(me)
+	var seen: bool = not bool(v[2]) and away < STALL_NEAR and traffic.moment_visible(d.pos, me.y) \
+			and (not sees.is_valid() or bool(sees.call(d.pos, me)))
+	var on := float(stall["t"]) >= 0.0
+	stall["near"] = minf(float(stall["near"]), away)
+	if not on and (float(stall["age"]) > STALL_LIFE or away > float(stall["near"]) + STALL_PASSED or _quiet()):
+		_stall_over("not met")
+		return
+	var green := graph.light(int(stall["controller"]), int(stall["group"])) == LaneGraph.GREEN
+	if not on:
+		d.stun = TICK * 2.0
+		if not green or not seen:
+			return
+		stall["t"] = 0.0
+		d.indicator = Traffic.Indicator.HAZARDS
+		_elka_wait = maxf(_elka_wait, ELKA_GAP)
+		var generation := d.generation
+		Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.ACTION,
+				func() -> Variant: return d.pos if d.active and d.generation == generation else null)
+		_shout(d, "stall_learner", ELKA_BUBBLE)
+		_log("the Elka stalls at the green")
+	if _recency.needs_observation():
+		_recency.observe(seen, dt, STALL, Vector2(d.pos.x, d.pos.z), false)
+	var t := float(stall["t"]) + dt
+	stall["t"] = t
+	if not green or int(stall["left"]) <= 0:
+		_stall_over("away")
+		return
+	# A hop: the clutch bites, half a car's length, and it stands again.
+	if t < STALL_BEAT:
+		d.stun = TICK * 2.0
+		if t >= STALL_BEAT - STALL_HOP:
+			d.stun = 0.0
+			d.v = maxf(d.v, STALL_KICK)
+	else:
+		stall["t"] = 0.0
+		stall["hops"] = int(stall["hops"]) + 1
+		stall["left"] = int(stall["left"]) - 1
+		d.stun = TICK * 2.0
+		if int(stall["hops"]) == 2:
+			_shout(d, "stall_instructor", ELKA_BUBBLE)
+
+
+## It drives on as ordinary traffic.
+func _stall_over(why: String) -> void:
+	var d: Traffic.Driver = stall["d"]
+	if d.active and d.generation == int(stall["generation"]):
+		d.stun = 0.0
+		d.indicator = Traffic.Indicator.OFF
+		d.persistent = false
+	Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.CLEARED)
+	_log("the Elka: %s after %.0f s, %d hops" % [why, stall["age"], stall["hops"]])
+	stall = {}
+
+
 ## The player's horn (main.gd `_honk`) at `at`: an Elka near ahead gets the instructor's word, a
 ## wedding convoy near makes the player a guest (once a convoy) and honks back.
 func honk(at: Vector3) -> void:
@@ -896,6 +1106,10 @@ func honk(at: Vector3) -> void:
 				elka_lines += 1
 				_shout(o, "elka_honked", ELKA_BUBBLE)
 				_log("honked at an Elka")
+				if not stall.is_empty() and o == stall["d"] and float(stall["t"]) >= 0.0 and not bool(stall["honked"]):
+					stall["honked"] = true
+					stall["left"] = int(stall["left"]) + 1
+					Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.RESPONDED, null, false, "honk")
 				break
 	if convoy.is_empty() or bool(convoy["guest"]):
 		return
@@ -924,7 +1138,7 @@ func _ahead(e: int, s: float, ahead: float) -> Dictionary:
 ## Sends a wedding convoy onto the player's road ahead of them, the way they drive (`near`: a
 ## test's, 50-70 m ahead and maybe in view). True if it set off.
 func send_convoy(near: bool) -> bool:
-	if not convoy.is_empty() or not run.is_empty() or (near and _peer_active()):
+	if _big_out() or (near and _peer_active()):
 		return false
 	var road := _player_road()
 	if road.is_empty():

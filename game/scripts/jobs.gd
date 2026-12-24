@@ -1214,14 +1214,24 @@ func _route_tick(dt: float) -> void:
 		publish_route(_route.points, target_colour(), "jobs", _route.ids, target_position())
 		_route_on = true
 		if first_guided and stage == Stage.DELIVER and not _order.get("turn_spoken", false) \
-				and "pawilon" in str(_order.get("name", "")).to_lower():
-			var guide := get_tree().get_first_node_in_group("route_guide")
-			if guide != null:
-				var shown: PackedVector2Array = guide.call("shown_route")
-				if not shown.is_empty() and shown[-1] == _route.goal_tail() and first_turn_due(guide.call("next_turn")):
-					var cue := StoryArc.words("first_turn")
-					_order["turn_spoken"] = true
-					hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
+				and "pawilon" in str(_order.get("name", "")).to_lower() and first_turn_due(first_turn()):
+			_order["turn_spoken"] = true
+			if not turn_line_ok.is_valid() or bool(turn_line_ok.call()):
+				var cue := StoryArc.words("first_turn")
+				hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
+
+
+## Whether the vendor may say the first turn: false while first10.gd's STEER cue owns it.
+var turn_line_ok := Callable()
+
+
+## The next turn of the delivery's own route (target_route.gd `next_turn`), {} while another is shown.
+func first_turn() -> Dictionary:
+	var guide := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	if guide == null or stage != Stage.DELIVER:
+		return {}
+	var shown: PackedVector2Array = guide.call("shown_route")
+	return guide.call("next_turn") if not shown.is_empty() and shown[-1] == _route.goal_tail() else {}
 
 
 ## The Pawilon cue requires a nearby left from the current directed route.
@@ -1730,7 +1740,7 @@ func _go(source := "tap") -> void:
 		_beacon.recolour(SLOIK_COLOUR)
 		# Nobody waits at the flat: the passenger rides with you.
 		_beacon.place(ring3, ARRIVE - 0.5, true, false)
-		hud.toast("Jedź płynnie, bo słoiki się tłuką", "Drive smoothly: hard bumps, braking and fast corners break jars")
+		hud.toast("Jedź płynnie, bo słoiki się tłuką", "Drive smoothly, the jars break")
 	_slide = false
 
 
@@ -2099,8 +2109,8 @@ func _trail(zag: String) -> void:
 	wallet.keep[Zaglebie.KEEP_TRAIL] = r[0]
 	if bool(r[1]):
 		wallet.pay(Zaglebie.TRAIL_ZL, Zaglebie.TRAIL_RESPECT)
-		hud.toast("SZLAK SZPILI: pięć kebabów, pięć zagłębi! +%d zł" % Zaglebie.TRAIL_ZL,
-				"Skewer Trail: five kebabs from five shops! +%d zł" % Zaglebie.TRAIL_ZL)
+		hud.toast("SZLAK SZPILI: komplet, 5 z 5! +%d zł" % Zaglebie.TRAIL_ZL,
+				"SKEWER TRAIL: all 5 shops! +%d zł" % Zaglebie.TRAIL_ZL)
 		print("jobs: Szlak Szpili complete")
 
 

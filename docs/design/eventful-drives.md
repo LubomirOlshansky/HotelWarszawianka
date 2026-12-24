@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: F approved pack 1 in this order on 22 Dec. Step 1 is built** (measured in section 5). Packs 2 and 3 wait for F.
+**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 6 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -89,6 +89,41 @@ the real start was lower on the avenues and higher on Hoża:
 
 What holds the rate down now is room, not spacing: most tries for a roadside scene find no stretch
 with two lanes and no junction, 6-12 s ahead. Steps 2-6 bring kinds that need less road.
+
+**After step 2** (the parcel avalanche; 11 drives on Hoża at 09:00, 11:00, 14:00, 16:00 and 19:00, on the
+prebuilt city): Hoża 0.50 -> 0.64 moments a minute, no drive without one (2 of 11 before), longest quiet
+120 -> 90 s; Powiśle stays at 1.00. It is not tied to surveyed setbacks: between the kerb and the mapped
+footway there is mostly room for the 1.9 m strip, and trees are what limits it (a quarter to a half of
+Hoża, Wilcza and Poznańska is free). A kind rests five minutes, so one kind adds at most one moment to a
+short drive: the way to 1 a minute on Hoża is a second and third kind beside the kerb (steps 3 and 4).
+Two things later scenes should copy: they wait until the driver has them in sight past the roofs
+(`follow_camera.gd` `shows`), and a kind that finds no second lane hands its turn to one that needs none.
+
+**After step 3** (the police stop a scooter rider, the city guard clamps a car; the same 11 Hoża drives):
+Hoża 0.64 -> 1.00 moments a minute at every hour of the day, longest quiet 90 -> 59 s, no kind twice in a
+drive; Marszałkowska 1.00 -> 1.20 on one drive of five minutes; Powiśle stays at 1.00. Only one kind is
+searched for in a tick, so the worst search did not grow (1.31 ms). Hoża has no mapped parked cars, so
+the clamp brings its own from the traffic pool, parked wholly on the pavement and in no lane.
+
+**After step 4** (a dog takes a courier's bag, a second stall opens and the queue splits, an Elka stalls at a
+green; the same 11 Hoża drives): Hoża 1.00 -> 1.09 moments a minute, longest quiet 60 s, no kind twice in a
+drive; Powiśle stays at 1.00. On the avenues the pace did not rise: over 12 drives of four minutes each side,
+Marszałkowska and Aleje Jerozolimskie had 56 moments before and 55 after. They already sit at the spacing's
+limit, so new kinds replace old ones there, and what a driver gains is variety: the Elka was seen on every one
+of the 12. Hoża and Powiśle never found a light for it, so it belongs to the avenues and the bigger junctions.
+Two things later scenes should copy: something staged and never met holds the beat for up to 20 s, so let it
+go once the player is past; and speech needs 30 s of driving first (a new player hears nobody).
+
+**After step 5** (the police chase somebody else past the player): it shares the ambulance's timer and slot
+(2 runs in 5), so it adds variety on the avenues, not pace. The police car is one of the pool's 8, sent only while 3 stay
+free for the player's own chase. In the cloud the traffic script costs
++0.16 ms while a chase is on (0.97 -> 1.13); the A56 number is owed. How it works: [road-life.md](road-life.md), "Pościg".
+
+**After step 6** (road works beside the road): variety, not pace. In 21 drives before and after it (44 minutes;
+the bot has only a few different drives), the works came up by themselves twice, once on Hoża and once on
+Marszałkowska. Moments a minute: Hoża 1.12 -> 1.08, Powiśle 1.0 -> 1.0, Marszałkowska 1.25 -> 1.0 (8 minutes, two
+moments fewer; step 7 should look at it over more drives). Script: +0.11 ms on the cloud computer while the player
+is next to it, +2 draw calls; the A56 number is owed. The scene is drawn 30 times a second, not 60, which cut a third.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to

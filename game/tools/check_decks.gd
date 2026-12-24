@@ -858,10 +858,6 @@ func _look(v: Match) -> void:
 
 # ---- 11: the club with stand-ins ----
 
-class PtHud extends Fakes.Hud:
-	var pt := 1.0
-
-
 ## Steps the club (and its set, when one is on) by `seconds` at 60 Hz; true while the club duck held.
 func _step(club: Club, seconds: float, ducks: Array) -> void:
 	for i in int(seconds * 60.0):
@@ -893,7 +889,7 @@ func _club() -> void:
 	world.add_child(cam)
 	cam.look_at_from_position(Club.PLACE + Vector3(18, 22, 18), Club.PLACE, Vector3.UP)
 	cam.current = true
-	var hud := PtHud.new()
+	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	var talk := Fakes.Dialogue.new()
 	root.add_child(talk)

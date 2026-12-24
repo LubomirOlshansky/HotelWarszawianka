@@ -19,6 +19,7 @@ extends Node3D
 
 const Lang := preload("res://scripts/lang.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 signal played(card_id: String)
 
@@ -101,7 +102,7 @@ func setup(places: Dictionary) -> bool:
 			s["at"] = places[str(s["place"])]
 			placed += 1
 	_mat = ShaderMaterial.new()
-	_mat.shader = GpuQuirks.building_shader()
+	GpuQuirks.give_building(_mat, Tiers.walls(Tiers.level))  # the city's own copy, so no new shader is compiled
 	_mat.set_shader_parameter("fade_radius", 0.0)
 	_mat.set_shader_parameter("occlusion_radius", 100000.0)
 	_mat.set_shader_parameter("ghost_keep", 0.0)

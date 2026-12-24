@@ -1796,6 +1796,7 @@ const JAGIELLONSKA_OUTLINES := {
 	"jagiellonska_plebania": [Vector2(554.3, -2285.1)],
 	"jagiellonska_praga_i": [Vector2(508.1, -2321.7), Vector2(461.9, -2394.0),
 		Vector2(502.7, -2387.2), Vector2(473.1, -2432.4), Vector2(407.6, -2479.5)],
+	"cyryla_metodego_4": [Vector2(595.1, -2320.6)],
 	"bialostocka_west": [Vector2(920.7, -2183.8), Vector2(944.1, -2192.8),
 		Vector2(946.9, -2177.2), Vector2(961.4, -2210.5)],
 	"bialostocka_school": [Vector2(1046.8, -2213.0), Vector2(1008.9, -2212.5),
@@ -1874,7 +1875,7 @@ func _jagiellonska_street(width: float, height: float, wall: Color, accent: Colo
 	var public := lyceum or style == JagiellonskaFront.PUBLIC
 	var estate := style == JagiellonskaFront.ESTATE
 	var dressed := style == JagiellonskaFront.DRESSED
-	var base_colour := wall.lerp(accent, 0.55)
+	var base_colour := wall.lerp(accent, float(detail.get("base_tone", 0.55)))
 	if lyceum:
 		base_colour = Color("#aaa297")
 		_kquad(0.13, width - 0.13, _g - 0.12, _g + 1.17, 0.026, base_colour)
@@ -1993,6 +1994,8 @@ func _build_jagiellonska(site: Dictionary) -> void:
 			_jagiellonska_plebania(outlines[0])
 		"jagiellonska_praga_i":
 			_jagiellonska_praga_i(outlines)
+		"cyryla_metodego_4":
+			_cyryla_metodego_4(outlines[0])
 		"bialostocka_west":
 			_jagiellonska_bialostocka(outlines)
 		"bialostocka_school":
@@ -2172,36 +2175,82 @@ func _jagiellonska_plebania(outline: PackedVector2Array) -> void:
 	var origin := Vector2(526.0, -2305.0)
 	kit_front(origin, origin + JAGIELLONSKA_AXIS)
 	_g = _ground_under(outline)
-	var sand := Color("#d3be98")
-	var ochre := Color("#a78352")
-	var tile := Color("#a35a52")
-	var stone := Color("#aa7b55")
+	var sand := Color("#e3d3a4")
+	var ochre := Color("#a98650")
+	var tile := Color("#a9504a")
+	var stone := Color("#b7833f")
 	var front := _jagiellonska_range([[16.35, 11.04], [46.32, 11.15], [46.46, 0.28], [16.53, 0.37]],
 		8.5, 4.7, sand, ochre, 0.95)
 	_jagiellonska_facades(front, 8.5, sand, stone, JagiellonskaFront.DRESSED, {
-		0: [[1.1, 1, 1, 1.25, 1, 1, 1.1], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true}],
-		1: [[1.12, 1, 1.10], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true}],
-		3: [[1, 1.13, 1], 1, 3.9, {"tall": 2.45, "hood": true}],
+		0: [[1.1, 1, 1, 1.25, 1, 1, 1.1], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true, "base_tone": 0.14}],
+		1: [[1.12, 1, 1.10], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true, "base_tone": 0.14}],
+		3: [[1, 1.13, 1], 1, 3.9, {"tall": 2.45, "hood": true, "base_tone": 0.14}],
 	}, [2])
 	var return_wall := _jagiellonska_range([[46.5, 0.26], [46.55, -14.9], [36.02, -14.75], [36.03, 0.27]],
 		8.5, 4.0, sand, ochre, 0.7)
 	_jagiellonska_facades(return_wall, 8.5, sand, stone, JagiellonskaFront.DRESSED, {
-		0: [[1, 1.2, 1, 1.2], 1, 3.9, {"lobby": 2, "closes": false, "tall": 2.35}],
+		0: [[1, 1.2, 1, 1.2], 1, 3.9, {"lobby": 2, "closes": false, "tall": 2.35, "base_tone": 0.14}],
 	}, [2])
 	var court := _jagiellonska_range([[16.55, 0.27], [16.8, -20.62], [26.63, -20.36], [26.55, 0.27]],
 		7.9, 3.9, sand.darkened(0.06), tile)
 	_jagiellonska_facades(court, 7.9, sand, stone, JagiellonskaFront.DRESSED, {
-		0: [[1, 1, 1.2, 1, 1], 1, 3.70, {"doors": [2]}],
+		0: [[1, 1, 1.2, 1, 1], 1, 3.70, {"doors": [2], "base_tone": 0.14}],
 	}, [1, 2])
 	var rear := _jagiellonska_range([[36.04, -14.85], [34.48, -36.82], [47.59, -36.62], [46.53, -14.88]],
 		8.4, 4.4, sand, tile)
 	_jagiellonska_facades(rear, 8.4, sand, stone, JagiellonskaFront.PLAIN, {
-		2: [[1, 1.1, 1], 1, 3.70],
+		2: [[1, 1.1, 1], 1, 3.70, {"base_tone": 0.14}],
 	}, [0, 1])
 	var bay := _lpoly([[33.66, 0.20], [36.0, 0.20], [36.0, -7.18], [33.82, -7.18],
 		[33.58, -4.26], [32.05, -3.7], [31.73, -2.2], [32.3, -0.86]])
 	_jagiellonska_deck(bay, 8.4, sand, ochre)
 	_pyramid(bay, _g + 8.42, _g + 11.4, ochre)
+	# The white chimney stacks along the ridges (3D Tiles view, 2026-12-22).
+	for at: Array in [[21.5, 4.2, 12.4], [27.5, 7.6, 12.2], [35.5, 4.0, 12.6], [41.5, 6.0, 12.6],
+			[41.3, -5.0, 12.0], [41.2, -11.0, 12.0], [21.7, -7.0, 11.4], [41.0, -26.0, 12.3]]:
+		_lbox(at[0], at[1], 0.62, 0.42, _g + 9.6, _g + at[2] + 0.9, Color("#e9e6dc"), M_STONE, Color("#8d7f78"))
+
+
+## Świętych Cyryla i Metodego 4 (3D Tiles view and Mapillary street photos, 2026-12-22): a plain
+## cream housing block of five floors, 70 m long, its windows in even rows, under a flat dark roof
+## with a row of small vents and stair houses. The end towards Jagiellońska shows over the parish house.
+func _cyryla_metodego_4(outline: PackedVector2Array) -> void:
+	var origin := Vector2(560.6, -2307.2)
+	var along := Vector2(0.8176, -0.5758)
+	kit_front(origin, origin + along)
+	_g = _ground_under(outline)
+	var height := 16.6
+	var cream := Color("#e4d6b0")
+	var roof := Color("#54575e")
+	var ring := _jagiellonska_deck(outline, height, cream, cream.lightened(0.15))
+	var fronts := {}
+	var yards: Array = []
+	for i in ring.size():
+		var side := ring[(i + 1) % ring.size()] - ring[i]
+		var length := side.length()
+		if length < 5.0:
+			continue
+		# The long wall on the street has the stairs and doors, and the end wall four windows a floor.
+		var out := _out(ring, ring[i], ring[(i + 1) % ring.size()])
+		if absf(side.normalized().dot(along)) > 0.9 and out.dot(Vector2(along.y, -along.x)) > 0.5 and length > 30.0:
+			fronts[i] = [[1, 1, -0.6, 1, 1, 1, 1, 1, -0.6, 1, 1, 1], 4, 3.2,
+					{"window": 0.66, "stairs": [0.21, 0.705], "doors": [2, 7]}]
+		elif absf(side.normalized().dot(along)) < 0.3:
+			fronts[i] = [[1, 1, 1, 1], 4, 3.2, {"window": 0.66}]
+		else:
+			yards.append(i)
+	_jagiellonska_facades(ring, height, cream, Color("#c9b88c"), JagiellonskaFront.PLAIN, fronts, yards,
+			Color("#5b4a3c"))
+	# The dark membrane inside the parapet's pale rim, then the stair houses and the vents.
+	for inner in Geometry2D.offset_polygon(ring, -0.45):
+		if inner.size() >= 3 and not Geometry2D.is_polygon_clockwise(inner) == Geometry2D.is_polygon_clockwise(ring):
+			inner.reverse()
+		_cap(inner, _g + height + 0.04, roof)
+	for u: float in [12.0, 34.0]:
+		_lbox(u, 7.0, 1.7, 1.2, _g + height - 0.05, _g + height + 1.9, cream.darkened(0.05), M_STONE, roof.lightened(0.1))
+	for i in 9:
+		var u := 5.0 + 5.2 * i
+		_lbox(u, 4.2 if i % 2 == 0 else 10.2, 0.45, 0.42, _g + height - 0.05, _g + height + 1.0 + 0.3 * (i % 3), Color("#b8b2a6"))
 
 
 func _jagiellonska_praga_i(outlines: Array) -> void:

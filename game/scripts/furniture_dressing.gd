@@ -25,7 +25,7 @@ func build() -> void:
 	var cells := {}
 	for i in range(0, signs.size(), 7):
 		var at := Vector2(signs[i], signs[i + 1])
-		var key := Vector2i(floori(at.x / Builder.SECTOR), floori(at.y / Builder.SECTOR))
+		var key := Vector2i(floori(at.x / Builder.INSTANCE_CELL), floori(at.y / Builder.INSTANCE_CELL))
 		var y: float = map.ground_height(at.x, at.y)
 		var xf := Transform3D(Basis(Vector3.UP, float(signs[i + 2])), Vector3(at.x, y, at.y))
 		if not cells.has(key):
@@ -37,4 +37,4 @@ func build() -> void:
 		count += 1
 	for key: Vector2i in cells:
 		var st: SurfaceTool = cells[key]
-		pour(st, false, "PilotSigns", (Vector2(key) + Vector2(0.5, 0.5)) * Builder.SECTOR)
+		pour(st, false, "PilotSigns", (Vector2(key) + Vector2(0.5, 0.5)) * Builder.INSTANCE_CELL)

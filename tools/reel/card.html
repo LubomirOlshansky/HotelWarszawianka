@@ -327,6 +327,8 @@ function layout() {
       b.style.left = x + "px"; b.style.top = y + "px"; b.style.width = bw + "px"; b.style.height = bh + "px";
     }
     android.style.borderColor = "#a4e86b";
+    // ?foot=Link%20in%20bio puts one line under the store plates (render.mjs --foot=)
+    if (P.get("foot")) { parts.foot = line(P.get("foot"), W / 2, H * 0.798, W * 0.047, "#ffe27a", 600); parts.foot.textContent = P.get("foot"); }
   } else {
     ios.remove(); android.remove();
     if (MODE === "square") parts.mark = mark(W / 2, H * 0.08, W * 0.74, W * 0.15);
@@ -349,6 +351,7 @@ function frame(t) {
   const kt = k(0.45, 0.7);
   parts.tag.setAttribute("opacity", kt);
   parts.tag.setAttribute("letter-spacing", parseFloat(parts.tag.getAttribute("font-size")) * (0.06 + 0.3 * (1 - kt)));
+  if (parts.foot) parts.foot.setAttribute("opacity", k(0.9, 1.15));
   for (const id of ["ios", "android"]) {
     const b = document.getElementById(id), kb = k(id === "ios" ? 0.7 : 0.8, id === "ios" ? 0.95 : 1.05);
     b.style.opacity = kb; b.style.transform = `translateY(${(1 - kb) * 40}px)`;

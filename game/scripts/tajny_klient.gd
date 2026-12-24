@@ -61,6 +61,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
@@ -348,7 +349,10 @@ func setup(world: Node3D) -> void:
 	_porsza = Node3D.new()
 	_porsza.name = "KebabuloPorsza"
 	var mi := MeshInstance3D.new()
-	mi.mesh = StreetMeet.car_mesh("porsze")
+	if traffic is Traffic:
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return StreetMeet.car_mesh("porsze", rich))
+	else:
+		mi.mesh = StreetMeet.car_mesh("porsze")
 	mi.material_override = Models.material()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_porsza.add_child(mi)
@@ -922,7 +926,8 @@ func _run_tick(dt: float) -> void:
 
 
 ## The drive to Kemal's is nearly two minutes with only the metres on screen, right after the hook (review
-## 2026-12-22): Kebabulo says a word a third and two thirds of the way. A short drive has none.
+## 2026-12-22): Kebabulo says a word a third and two thirds of the way. A short drive has none. They are
+## said and gone: with an objective id his second line came back for the rest of the chapter and into Bartek's.
 const SHOP_LINES := ["way_quiet", "way_sauce"]
 const SHOP_LINES_FROM := 700.0
 var _shop_from := 0.0
@@ -934,7 +939,7 @@ func _shop_lines(left: float) -> void:
 		return
 	var l := w(SHOP_LINES[_shop_said])
 	_shop_said += 1
-	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-way")
+	hud.toast(l[0], l[1], Messages.QUEST_LINE)  # no objective id: that would make his words a standing instruction
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:

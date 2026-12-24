@@ -22,6 +22,7 @@ asp37
 astoria
 atelier
 ateneum
+atlas_tower
 atrium2
 atrium_centrum
 atrium_plaza
@@ -471,6 +472,7 @@ crowne
 cst
 cube_house
 cyfryzacja
+cyryla_metodego_4
 czapski
 d19
 defilad_ramp
@@ -514,7 +516,14 @@ filtry
 flaga
 flisac
 florian
+florianska_10
+florianska_2a
+florianska_3a
+florianska_6
+florianska_8
 foksal
+foksal_10
+foksal_city
 forest
 fort_legionow
 frascati_12
@@ -526,6 +535,7 @@ frascati_8_10
 frascati_8_10a
 frascati_gate_north
 frascati_gate_south
+fuel_solidarnosci100
 galeria_wilenska
 gaulle
 gbc
@@ -551,6 +561,7 @@ holiday_inn
 hortus
 hoserow
 hotel_canaletto
+hotel_hit
 hotel_kasztel
 hotel_mazowiecki
 hotel_saski
@@ -634,6 +645,9 @@ kino_muranow
 kladka
 klif
 klinika_dermatologiczna
+klopotowskiego_36
+klopotowskiego_manor
+klopotowskiego_school
 kolejowa
 kolmex_prime
 komuna_warszawa
@@ -646,6 +660,8 @@ konwiktorska_4
 konwiktorska_7
 konwiktorska_9
 kopernik
+kopernika_6
+kopernika_8
 kordegarda
 kosciuszkowcy
 kossakowski
@@ -717,6 +733,7 @@ marszalkowska94
 marszalkowska99
 mbpr
 mdm
+mdm_wyzwolenia
 medyczna
 memorial_wolnego_slowa
 mennica
@@ -745,6 +762,11 @@ mlotek
 mlt_west
 mniszchow
 moderna
+mokotowska_12
+mokotowska_14
+mokotowska_19
+mokotowska_21
+mokotowska_23
 mokotowska_square
 monkey_love
 mostowski
@@ -796,6 +818,8 @@ nsa
 nullo_13
 obeliski
 ochota
+okolnik_9
+okolnik_9a
 opera_kameralna
 orly
 ostrogski
@@ -1348,6 +1372,7 @@ smolensk
 smolna23
 smolna38
 smolna_10
+smolna_10a
 smolna_12
 smolna_14
 smolna_16
@@ -1362,6 +1387,7 @@ sobor_magdaleny
 socjologii
 solec_dom
 solec_residence
+sor_praski
 sowa
 sp_210
 spektrum
@@ -1395,6 +1421,8 @@ szaja
 szaniawski
 szarytki
 szarytki_zaulek
+szczygla_8
+szczygla_slab
 szelechowa
 szkola_biznesu
 szpital_praski
@@ -1412,6 +1440,7 @@ teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy
+the_form
 tides
 torwar
 torwar2
@@ -1458,6 +1487,8 @@ warsztat_mirka
 wcc
 wcf
 wedel
+weteranow_1
+weteranow_tyl
 wiadukt_markiewicza
 widok
 wiecha
@@ -1481,6 +1512,7 @@ wise_point
 wiselka
 witos
 wizytki
+wk43
 wk_back_a
 wk_back_b
 wk_back_c

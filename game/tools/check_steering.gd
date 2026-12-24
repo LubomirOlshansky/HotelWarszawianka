@@ -467,8 +467,7 @@ func _camera_step(pos: Vector3, vel: Vector3, heading: float, speed: float, dt: 
 		_cam["yaw"] = lerpf(_cam["yaw"], _cam["yaw_target"], 1.0 - exp(-8.0 * dt))
 	var basis := Basis.from_euler(Vector3(deg_to_rad(PITCH), deg_to_rad(_cam["yaw"]), 0.0))
 	var base: float = _cam["base"]
-	var zoom: float = base * FollowCamera.SPEED_ZOOM * clampf(speed / _car.max_speed, 0.0, 1.0)
-	_cam["size"] = _fc.zoom_step(_cam["size"], base, zoom, dt)
+	_cam["size"] = _fc.zoom_step(_cam["size"], base, _fc.speed_zoom(base, speed, _car.max_speed, false, dt), dt)
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() if _cam["follow"] and _ctl.scheme == Controls.CLASSIC \
 			else Vector3.ZERO
 	var lead: Vector3 = _fc.lead_step(vel, _car.max_speed, _cam["size"], dt, forward)

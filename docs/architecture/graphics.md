@@ -27,7 +27,7 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 | Shader | Draws |
 | --- | --- |
 | `ground.gdshader` | Ground, parks, paths, roads, markings, rails (layers in UV.x) |
-| `building.gdshader` | LoD2 and OSM buildings and landmarks; a lite copy on Adreno 6xx and copies for Low, Medium and High with the switches they do not use as constants (`gpu_quirks.gd` `Walls`) |
+| `building.gdshader` | LoD2 and OSM buildings and landmarks; a frozen copy on Adreno 6xx (`old_adreno/`) and copies for Low, Medium and High with the switches they do not use as constants (`gpu_quirks.gd` `Walls`) |
 | `actor.gdshader` | Everything that moves: cars, trams, people (legs swing in the shader) |
 | `foliage.gdshader` | Tree crowns and the parked cars' paint. Trees: the kind (instance custom r, `map_builder.gd` TreeKind) bends the crown into its silhouette; the leaves left come from the shader global `tree_season` and the kind's row of `tree_look` (`map_builder.gd` TREE_LOOK): full, thin (the whole crown fading evenly towards twig brown, no patches, no discard) or bare (a warm brown twig crown keeping 18 % of its leaf tint, short limbs, UV 1, 1, width in world metres from CUSTOM0); nothing seasonal in the instance data; `limbs` 0 on Low (`tiers.gd` tree_limbs) |
 | `fixture.gdshader`, `glow.gdshader`, `neon.gdshader` | Lamps, additive light cones, neon signs (night only); a billboard halo keeps its instance's scale (the towers' red aviation lamps, map_builder.gd `_aviation_lamps`, ride in the street lamps' halo MultiMesh at 0.42 size) |
@@ -100,8 +100,12 @@ Physical `M_PANE` retains its class, rank and tone fields.
 
 ## 4. Budgets (the gate)
 
-- **Draw calls**, not triangles: default views 124-190, helicopter 245, ceiling 500 at any view.
+- **Draw calls**: default views 124-190, helicopter 245, ceiling 500 at any view.
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
+- **Tiles** ([ADR-0053](decisions/0053-culling-tiles.md)): what is drawn is what the culling lets
+  through. Houses and ground are cut in 128 m tiles with shared corners (`chunked_surface.gd`), heavy
+  tree, lamp and parked-car batches and the places' dressing in 256 m cells
+  (`map_builder.gd` INSTANCE_CELL). A batch over the whole map is never culled: split it by area.
 - **Scripts**: all systems about 1 ms a frame on the Mac at the spawn.
 - **Adreno shader budget**: the Android driver fails to link fragment shaders past a
   control-flow ceiling. The full building shader and its generated lite copy each count 352 of 505

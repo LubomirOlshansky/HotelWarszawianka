@@ -151,6 +151,8 @@ var _dive_yaw := PackedFloat32Array()
 var dives := 0
 var _phase := PackedFloat32Array()
 var _alive := PackedByteArray()
+## Walkers born so far (each one's look comes from it, Models.person_look).
+var _births := 0
 var _pos := PackedVector3Array()
 var _alive_count := 0
 var _filled := false
@@ -163,11 +165,16 @@ var _buf := PackedFloat32Array()
 ## Loop MW-4: the guests handed over by take_guests, merged into _buf before the next send.
 var _guest_buf := PackedFloat32Array()
 var _guests_new := false
+## Videos only (film_riders.gd): given the guests, answers with those it does not draw itself.
+var guest_filter := Callable()
 ## The night-buses loop: the stop figures' instances (STOPS × 16), the buffer's tail.
 var _stop_buf := PackedFloat32Array()
 var _stops_new := false
 ## The crash scenes: the scene's people (SCENE × 16), after the stop figures.
 var _scene_buf := PackedFloat32Array()
+## What `reserve` keeps clear of walkers: id -> (x, z, radius), and the footways' stretches in it.
+var _kept := {}
+var _kept_on := {}
 var _rng := RandomNumberGenerator.new()
 ## First scene item 6 (docs/design/first-scene.md, 2026-11-02): busy pavements. While the view's
 ## centre is inside a busy box, the walkers' target is `limit` × BUSY_BOOST (never above MAX: the
@@ -591,7 +598,7 @@ func clear_guest(i: int) -> void:
 ## Loop MW-4 (the cost cut): all the guests at once, `buf` in this buffer's layout (GUESTS × 16
 ## floats, as set_fixed writes them), put in before the next send; city_life.gd's writes.
 func take_guests(buf: PackedFloat32Array) -> void:
-	_guest_buf = buf
+	_guest_buf = guest_filter.call(buf) if guest_filter.is_valid() else buf
 	_guests_new = true
 
 
@@ -600,7 +607,9 @@ func set_stop(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) ->
 	var b := i * 16
 	var c := cos(yaw)
 	var s := sin(yaw)
-	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, trousers])
+	# Waiting people show looks too (a bag, a phone...), the same one for a slot.
+	var a := trousers + 16.0 * Models.person_look(7001 + i)
+	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, a])
 	for k in 16:
 		_stop_buf[b + k] = row[k]
 	_stops_new = true
@@ -776,17 +785,21 @@ static func pose_low(shape: int, bas: Basis) -> float:
 
 ## A walker's alpha that shows walker_family `shape` with his legs still and his trousers kept
 ## (actor.gdshader: shape = alpha - 4 rounded, no swing from 2 up, trousers from fract): 4 + shape + f,
-## f his trousers' 0..1 folded to -0.5..0.5. walk_alpha gets his own back.
+## f his trousers' 0..1 folded to -0.5..0.5. walk_alpha gets his own back. Both keep his look
+## (Models.person_look, the alpha's 16s) as it was.
 static func pose_alpha(a: float, shape: int) -> float:
-	var tr := walk_alpha(a)
-	return 4.0 + shape + (tr if tr < 0.5 else tr - 1.0)
+	var look := floorf(a / 16.0) * 16.0
+	var tr := walk_alpha(a - look)
+	return look + 4.0 + shape + (tr if tr < 0.5 else tr - 1.0)
 
 
 static func walk_alpha(a: float) -> float:
+	var look := floorf(a / 16.0) * 16.0
+	a -= look
 	if a < 3.5:
-		return a
+		return look + a
 	var f := a - roundf(a)
-	return f if f >= 0.0 else f + 1.0
+	return look + (f if f >= 0.0 else f + 1.0)
 
 
 ## Fun drives lane C: walker k `lat` m off the car's line (`side` its left) dives to DIVE_CLEAR past
@@ -1228,6 +1241,8 @@ func _spawn_ahead(i: int, s: float, size: int, level: float, centre: Vector2, ri
 	var offsets := PackedFloat32Array()
 	for j in size:
 		var at_s := start + j * spacing
+		if _is_kept(i, at_s):
+			return
 		var off := _rng.randf_range(-0.3, 0.3) * _width[i]
 		var q := _at(i, at_s, off)
 		var pos := Vector3(q.x, _height(i, at_s, q), q.y)
@@ -1278,6 +1293,8 @@ func _try_spawn_busy(centre: Vector2, right: Vector2, ahead: Vector2, half: Vect
 ## is filled) out of sight.
 func _spawn_on(i: int, s: float, centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2, anywhere: bool,
 		dir := 0.0) -> void:
+	if _is_kept(i, s):
+		return
 	var off := _rng.randf_range(-0.3, 0.3) * _width[i]
 	var q := _at(i, s, off)
 	var pos := Vector3(q.x, _height(i, s, q), q.y)
@@ -1311,7 +1328,9 @@ func _place_walker(n: int, i: int, s: float, off: float, pos: Vector3, dir: floa
 	_buf[b + 12] = shirt.r
 	_buf[b + 13] = shirt.g
 	_buf[b + 14] = shirt.b
-	_buf[b + 15] = _rng.randf() * 0.99
+	# His look (a bag, a pack, a phone, long hair, a coat) from a count of births, not the RNG.
+	_births += 1
+	_buf[b + 15] = _rng.randf() * 0.99 + 16.0 * Models.person_look(_births * 131 + n)
 
 
 ## Someone coming up out of an underpass: at the hidden end of a way in whose mouth is in the view's
@@ -1322,6 +1341,48 @@ func _try_spawn_portal(centre: Vector2, right: Vector2, ahead: Vector2, half: Ve
 		return
 	_look(i)
 	_spawn_on(i, _len[i] - 0.2, centre, right, ahead, half, true, -1.0)
+
+
+## A scene takes `r` m round `at` of the pavement (place_scenes.gd): nobody is put there and whoever comes up to
+## it turns back. Called while the spot is out of sight, so whoever is inside goes.
+func reserve(id: StringName, at: Vector2, r: float) -> void:
+	_kept[id] = Vector3(at.x, at.y, r)
+	_cut_kept()
+	for n in _alive.size():
+		if _alive[n] == 1 and _is_kept(_path[n], _s[n]):
+			_kill(n)
+
+
+func release(id: StringName) -> void:
+	_kept.erase(id)
+	_cut_kept()
+
+
+## The footways' stretches inside the reserved rounds: footway -> [from, to] pairs (m along it).
+func _cut_kept() -> void:
+	_kept_on.clear()
+	for round_: Vector3 in _kept.values():
+		var c := Vector2(round_.x, round_.y)
+		var ways := {}
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for i in _grid.get(_cell(c + Vector2(dx, dz) * CELL), PackedInt32Array()):
+					ways[i] = true
+		for i: int in ways:
+			var from := INF
+			var to := -INF
+			var s := 0.0
+			while s <= _len[i]:
+				if _at(i, s).distance_to(c) < round_.z:
+					from = minf(from, s)
+					to = maxf(to, s)
+				s += 0.5
+			if from <= to:
+				_kept_on[i] = _kept_on.get(i, []) + [Vector2(from, to)]
+
+
+func _is_kept(i: int, s: float) -> bool:
+	return _kept_on.has(i) and _kept_on[i].any(func(r: Vector2) -> bool: return s >= r.x and s <= r.y)
 
 
 func _kill(n: int) -> void:
@@ -1346,7 +1407,7 @@ func _walk(n: int, dt: float) -> void:
 		var end := (s < _lo[i] and _lo[i] <= 0.0) or (s > _hi[i] and _hi[i] >= _len[i])
 		var joins := (_joins_start[i] if s < _lo[i] else _joins_end[i]) if end else PackedInt32Array()
 		var j := joins[_rng.randi() % joins.size()] if not joins.is_empty() else -1
-		if j >= 0 and _enterable(j / 2, j % 2 == 0):
+		if j >= 0 and _enterable(j / 2, j % 2 == 0) and not _is_kept(j / 2, 0.0 if j % 2 == 0 else _len[j / 2]):
 			i = j / 2
 			_path[n] = i
 			_dir[n] = 1.0 if j % 2 == 0 else -1.0
@@ -1354,6 +1415,12 @@ func _walk(n: int, dt: float) -> void:
 		else:
 			_dir[n] = -_dir[n]
 			s = clampf(s, _lo[i], _hi[i])
+	if not _kept_on.is_empty() and _kept_on.has(i):
+		for r: Vector2 in _kept_on[i]:
+			if s > r.x and s < r.y:
+				# Up to a scene's place: back the way they came (or the short way out of it). One that takes the
+				# footway's whole end is left by its other end.
+				_dir[n] = 1.0 if (s > (r.x + r.y) * 0.5 and r.y < _hi[i]) or r.x <= _lo[i] else -1.0
 	_s[n] = s
 	var hop := 0.0
 	if _jump[n] > 0.0:
