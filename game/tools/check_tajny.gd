@@ -1566,6 +1566,8 @@ func _stops() -> void:
 	_expect(w0.saved.size() == 1 and w0.zl == Tajny.ADVANCE, "resuming TAKEN does not pay the advance again")
 	t.stage = Tajny.Stage.TO_SHOP
 	t._shop_kerb = {"ring": Vector3.ZERO}
+	t._target = Vector3.ZERO
+	t._shop_other = Vector2(0, 20)
 	t._run_tick(Tajny.HOLD)
 	_expect(t.stands == 0 and t.stage == Tajny.Stage.TO_SHOP, "hovering over Kemal does not count as a stop")
 	# The long drive to Kemal's has two words from Kebabulo, each once; a short one has none.
@@ -1584,7 +1586,10 @@ func _stops() -> void:
 		return got
 	_expect(said.call(1800.0) == [67.0, 33.0] and said.call(400.0).is_empty(), "Kebabulo's words a third and two thirds of the way (%s, short %s)" % [said.call(1800.0), said.call(400.0)])
 	_expect(standing.is_empty(), "his words on the way are said and gone, never a standing instruction: %s" % [standing])
-	vehicle.assign([Vector3.ZERO, 0.0, false])
+	vehicle.assign([Vector3(0, 0, 40), 0.0, false])
+	t._run_tick(Tajny.HOLD)
+	_expect(t.stands == 0, "a stop 20 m from Kemal's other side is no arrival")
+	vehicle.assign([Vector3(0, 0, 30), 0.0, false])  # level with him, across the street
 	t._run_tick(Tajny.HOLD)
 	t._counter()
 	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER and not hud.card_showing(),
