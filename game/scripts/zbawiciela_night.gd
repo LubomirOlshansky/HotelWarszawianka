@@ -39,6 +39,8 @@ func build() -> void:
 				[silver] as Array[Color])
 	count = RANK_LEN + 1
 
+	if ctx.get("film_cast", false):
+		return  # a reel puts its own people here (film_cast.gd)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Two drivers at the head car's kerb side, one smoking; two officers by the patrol car's door.

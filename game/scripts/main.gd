@@ -140,6 +140,7 @@ const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
+const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -464,6 +465,7 @@ var campus_cart: CampusCart
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
 ## point), --crash=on (the timer in a test run too), --crash=0 (none), --crash-log.
 var crash_scenes: CrashScenes
+var place_scenes: PlaceScenes  ## The scenes that belong to a place. Null when off.
 var target_route: TargetRoute
 ## Road life (road_life.gd, F 2026-11-23): the ambulance on a call, the honk at a green.
 var road_life: RoadLife
@@ -1522,7 +1524,7 @@ func _build_world() -> void:
 	_add_environment(world)
 
 	building_mat = ShaderMaterial.new()
-	building_mat.shader = GpuQuirks.building_shader()  # Adreno 6xx: its lite copy (gpu_quirks.gd)
+	GpuQuirks.give_building(building_mat)  # Adreno 6xx: its lite copy (gpu_quirks.gd)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		building_mat.shader = load("res://shaders/solo.gdshader")
 		building_mat.set_shader_parameter("look", 1 if flags.solo_look == "sil" else 0)
@@ -2115,7 +2117,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "film_cast": flags.film_cast,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -3025,13 +3027,9 @@ func _honk() -> void:
 		return
 	if buses != null and not buses.honk():
 		return  # too soon after the last honk
-	if fans != null:
-		fans.honk(car.global_position)
-	# Road life (2026-11-26): the courier answers, an Elka's instructor sighs, a wedding honks back.
-	if crash_scenes != null:
-		crash_scenes.honk(car.global_position)
-	if road_life != null:
-		road_life.honk(car.global_position)
+	for owner: Node in [fans, crash_scenes, road_life, place_scenes]:  # the courier answers, an Elka's instructor sighs, a wedding honks back
+		if owner != null:
+			owner.honk(car.global_position)
 
 
 ## The buses (buses.gd) on the traffic's lane graph, after everyday life (the dogs hear the horn).
@@ -3067,15 +3065,17 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 # --- the crash scenes -------------------------------------------------------------------------
 
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
-## pedestrians' scene figures. None with --no-traffic or --crash=0.
+## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 func _build_crash_scenes() -> void:
+	var driver_sees := func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, driver_sees) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
-	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale))
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, driver_sees)
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
@@ -3086,7 +3086,7 @@ func _build_crash_scenes() -> void:
 			or (moments != null and moments.playing()) or activities.hush_street()
 	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees) as RoadLife  # the ambulance, Zielone!: quiet alike
-	Rules.introduce([crash_scenes, road_life, packs, life], crash_scenes.hushed)
+	Rules.introduce([crash_scenes, road_life, packs, life, place_scenes], crash_scenes.hushed)
 
 
 # --- the boat race ---------------------------------------------------------------------------
@@ -3604,7 +3604,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -3629,7 +3629,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.focus = func() -> Vector3: return cam_focus
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
-	_ctx.city_drawn = set_city_drawn
+	_ctx.pause = _pause
 	_ctx.quality = func() -> int: return quality
 	return _ctx
 
@@ -4600,10 +4600,10 @@ func _rotate_camera(direction: int) -> void:
 ## C (and Settings → Kamera za autem): the camera follows the car or stays put. Loop 2e: a toast
 ## says which, so it never switches off unnoticed (it did with the old CAM button).
 ## F 2026-11-17: DEV's camera view (FollowCamera.VIEW_*; T toggles top-down), saved; Normal takes the saved zoom, not --size.
-func _set_view(mode: int, save_now := true) -> void:
+func _set_view(mode: int, save_now := true, keep := true) -> void:
 	top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
 	base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
-	settings.camera_view = mode
+	settings.camera_view = mode if keep else settings.camera_view
 	if save_now:
 		settings.save()
 	hud.settings_panel.sync(_settings_state())
@@ -5959,8 +5959,8 @@ func _process(dt: float) -> void:
 	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
-		hole = 0.0  # --no-ghost: the see-through hole is off too
-		leaf_hole = eyes.crown_hole()
+		hole = 0.0; leaf_hole = 0.0  # --no-ghost: the see-through hole is off too
+	eyes.clear_trees(map, car_view)
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
