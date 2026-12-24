@@ -1,11 +1,11 @@
-# version 2, second cut: takes on the bars. python3 shots3.py [wear]
+# version 3, with the Maluch: takes on the bars. python3 shots3.py [wear]
 src=open('/tmp/ny/shots2.py').read()
 exec(src[:src.index('# the party on Plac Defilad')].replace('SKY)','SKY)#').split('SKY=[')[0])
 random.seed(8)
 takes=[]
 SNOW=7000
 def T(**k):
-    k.setdefault("party",{}); k["party"]["snow"]=k["party"].get("snow",SNOW); takes.append(k)
+    k.setdefault("party",{}); k["party"]["snow"]=k["party"].get("snow",SNOW); k["bare_trees"]=True; k["lit"]=1.0; k.setdefault("windows",{"from":99,"beat":1,"low":0.55,"high":0.55}); takes.append(k)
 def tweak(n,**k):
     f=f"/tmp/ny/d_{n}.json"; d=json.load(open(f)); d.update(k); json.dump(d,open(f,"w"))
 # 0-2 clock
@@ -14,18 +14,18 @@ T(name="clock",line=line0,speed=0,start=0,len=2.0,midnight=1.0,party=dict(snow=2
 show("clock",P,112.5,[(1.0,0,300,130,"brocade",80,G,O),(1.45,-46,318,70,"peony",34,R,O,W),(1.6,48,330,80,"peony",34,B,"#cfe6ff"),(1.95,-20,345,150,"willow",60,G,O)],
   fans=[dict(t=1.0,at=[P[0]+0.94*20+sx*0.34,190,P[1]-0.34*20+sx*0.94],yaw=112.5,n=5,speed=52,wide=30,a=G,b=O) for sx in(-24,24)]+[dict(t=t0,at=[P[0]-30+sx*0.34,175,P[1]+10+sx*0.94],yaw=112.5,n=1,speed=95,wide=0,a=G,b=O) for t0,sx in((-0.25,-19),(0.1,21),(0.45,-15))])
 def car(name,start,speed,ln,cam,items,N=N):
-    T(name=name,car="tt",wear=WEAR,clear=6.5,line=N,speed=speed,start=start,len=ln,cam=dict(mode="chase",**cam))
+    T(name=name,car="maluch",wear="tree",clear=6.5,line=N,speed=speed,start=start,len=ln,cam=dict(mode="chase",**cam))
     x=at(start+speed*1.0,N); y=math.degrees(math.atan2(-(P[0]-x[0]),-(P[1]-x[1]))); show(name,P,y,items)
 # 2-4 beside the car: a salvo on the drop; two shells over the camera's back for the doors to mirror
-car("side",335,12,2.0,dict(yaw=68,back=8.0,up=0.62,pitch=14.5,fov=64,to=dict(yaw=76,back=7.2)),
+car("side",335,12,2.0,dict(yaw=68,back=6.4,up=0.62,pitch=15.5,fov=64,to=dict(yaw=76,back=5.7)),
  [(-1.6,-60,320,60,"willow",110,G,O),(-0.06,-95,300,30,"peony",95,R,O,W),(-0.02,45,385,60,"brocade",105,G,O),(0.0,120,280,20,"chrys",85,B,"#cfe6ff"),(0.08,-20,400,30,"palm",80,W,G),(0.0,190,350,40,"peony",75,V,Pk),
   (0.9,-140,340,20,"chrys",85,"#ff9d5c",R),(1.4,60,310,40,"peony",90,Pk,V,W),(-0.1,-60,150,-640,"brocade",95,G,O),(0.9,60,170,-640,"peony",95,R,O)])
 # 6-8 over the roof
-car("mirror",352,10,2.0,dict(yaw=47,back=4.1,up=2.45,pitch=4,fov=68,to=dict(yaw=56,back=3.5,up=2.2)),
+car("mirror",352,10,2.0,dict(yaw=57,back=2.75,up=1.42,side=0.42,pitch=15,fov=62,to=dict(yaw=63,back=2.15,up=1.48,side=0.36)),
  [(-1.0,-40,340,60,"willow",120,G,O),(-0.3,110,290,40,"peony",90,R,O,W),(0.0,260,300,60,"chrys",95,B,"#cfe6ff"),(0.5,30,330,30,"brocade",105,G,O),(1.0,190,350,40,"peony",100,V,Pk,W),(1.5,330,280,40,"palm",90,G,O),(1.5,90,400,30,"chrys",95,"#ff9d5c",R)])
 # 8-10 the car drives up to the lens
 S=[[-852,495],[-836,513],[-822,536],[-810,563],[-803,579],[-794,603],[-780,642],[-769,675],[-763,691],[-740,752],[-734,768]]
-car("front",100,14,2.0,dict(yaw=-153,back=15,up=0.75,side=-1.6,pitch=11,fov=52,to=dict(yaw=-158,back=4.3,up=0.70,side=-0.75,pitch=13,fov=66)),
+car("front",100,14,2.0,dict(yaw=-153,back=15,up=0.75,side=-1.6,pitch=11,fov=52,to=dict(yaw=-156,back=4.3,up=0.80,side=-0.20,pitch=12.5,fov=64)),
  [(-1.0,-60,330,-60,"willow",140,G,O),(-0.3,110,300,-80,"chrys",105,B,"#cfe6ff"),(0.0,20,400,-60,"peony",125,R,O,W),(0.5,-130,290,-60,"brocade",110,G,O),(1.0,140,370,-60,"palm",110,G,O),(1.5,-30,320,-80,"peony",120,V,Pk,W)],S)
 # 4-6 the party
 C=(-1085,192); Y=aim([*C,1.5],P,190)[0]; f=dirof(Y); r=(-f[1],f[0]); C=(C[0]+f[0]*2+r[0]*7,C[1]+f[1]*2+r[1]*7); Y=aim([*C,1.5],P,190)[0]+1.5; f=dirof(Y); r=(-f[1],f[0])
@@ -52,13 +52,24 @@ for row,(d,k) in enumerate([(7.6,5),(9.4,6),(11.4,8),(13.8,9),(16.6,10)]):
         if w!="dancer" and random.random()<.0: pass
         td,ts=(40,s*2.0) if random.random()<.72 else (3,random.uniform(-1,1))
         people.append(who(w,dd,s,td,ts,**c)); n+=1
+near=len(people)
+for _ in range(95):
+    d=random.uniform(20,95); s_=random.uniform(-.5,.5)*d; w=random.choice(["cheerer","jumper","sparkler","sparkler","dancer","toaster"])
+    c=dict(top=[random.choice(["coat","jacket"]),random.choice(tops)],size=random.uniform(.93,1.06)); people.append(who(w,d,s_,300,s_*1.5,**c))
+wide=[[*pt(30,-6),4,22,2.2,"#ffc98a"],[*pt(45,10),4,24,2.2,"#ffb878"],[*pt(65,-12),4,26,2.2,"#ffc98a"],[*pt(85,14),4,26,2.0,"#9fc4ff"]]
 party=dict(people=people,clear=[[*pt(10,0),16]],paper=[*pt(5,0),7,7,1300],lights=[[*pt(0.6,-2.2),2.8,11,2.0,"#ffc98a"],[*pt(9,3.5),3.2,11,1.6,"#ffb878"],[*pt(12,-3.5),3.2,11,1.4,"#9fc4ff"]])
-cam=dict(mode="side",stand=[*C,1.75],yaw=Y,pitch=24,fov=78,to=dict(rise=0.6,pitch=25.5))
-T(name="party",line=line0,speed=0,start=0,len=2.0,party=party,cam=cam)
+cam=dict(mode="side",stand=[*C,1.75],yaw=Y,pitch=23.5,fov=78,to=dict(rise=0.45,pitch=22.5))
+# The Maluch stands in the middle of the party and dances.
+CAR=(8.3,0.35)
+people=[p for p in people if (p[1]-pt(*CAR)[0])**2+(p[2]-pt(*CAR)[1])**2>2.55**2 and not (p is people[2] or p is people[3])]
+party["people"]=people
+a_=pt(CAR[0]+30,CAR[1]+14); b_=pt(CAR[0]-10,CAR[1]-4.667); LP=[[a_[0]+(b_[0]-a_[0])*i/8,a_[1]+(b_[1]-a_[1])*i/8] for i in range(9)]
+T(name="party",car="maluch",wear="tree",dance=1.0,clear=0,line=LP,speed=0,start=round(math.hypot(30,14),2),len=2.0,party=party,cam=cam)
 show("party",P,Y,[(-1.4,-105,285,10,"willow",80,G,O),(-0.4,95,270,0,"peony",70,R,O,W),(0.0,-95,250,0,"chrys",72,B,"#cfe6ff"),(0.5,105,300,0,"brocade",80,G,O),(1.0,-110,320,0,"peony",75,V,Pk,W),(1.5,90,240,0,"chrys",65,"#ff9d5c",R)])
 # 10-12 up with the rocket
-T(name="rocket",line=line0,speed=0,start=0,len=2.0,party=dict(party,snow=3000),cam=dict(mode="side",stand=[*C,1.75],rise=0,yaw=Y,pitch=30,fov=78,to=dict(rise=270,pitch=-22)))
-show("rocket",P,Y,[(-0.9,-70,300,40,"willow",90,G,O),(0.5,85,275,40,"peony",65,R,O,W),(0.95,-75,230,60,"chrys",75,B,"#cfe6ff"),(1.25,70,215,80,"peony",60,V,Pk),(1.5,-30,290,20,"brocade",95,G,O),(1.86,0,300,-50,"peony",110,W,G)],light=13)
+crowd=dict(party,snow=3000); crowd["lights"]=party["lights"]+wide
+T(name="rocket",line=line0,speed=0,start=0,len=2.0,party=crowd,cam=dict(mode="side",stand=[*C,1.75],rise=0,yaw=Y,pitch=30,fov=78,to=dict(rise=270,pitch=-22)))
+show("rocket",P,Y,[(-0.9,-70,300,40,"willow",90,G,O),(0.5,85,275,40,"peony",65,R,O,W),(0.95,-75,230,60,"chrys",75,B,"#cfe6ff"),(1.25,70,215,80,"peony",60,V,Pk),(1.5,-30,290,20,"brocade",95,G,O),(1.86,0,300,-50,"peony",110,"#ffb84d",R)],light=8); tweak("rocket",gain=0.6)
 # 12-16 the finale: back and up from the Palace while the sky writes the year
 F=[]
 def pair(t,sd0,h,de,kind,rad,a,b,*x): sd=sd0*0.74; F.append((t,-sd,h,de,kind,rad,a,b,*x)); F.append((t+0.03,sd,h,de,kind,rad,a,b,*x))
@@ -71,9 +82,11 @@ pair(2.0,125,215,-40,"peony",55,G,O); pair(2.25,200,300,120,"peony",60,B,"#cfe6f
 pair(2.5,95,190,30,"peony",48,Pk,V,W); pair(2.75,165,260,0,"chrys",62,R,O)
 pair(3.0,140,240,60,"palm",70,G,O); pair(3.25,210,240,40,"peony",60,W,G); pair(3.5,150,190,0,"chrys",55,R,O); pair(3.75,110,250,100,"chrys",60,B,"#cfe6ff")
 F+=[(2.6,-45,440,90,"brocade",80,G,O),(2.9,70,455,90,"chrys",75,B,"#cfe6ff"),(3.2,-95,430,60,"peony",70,V,Pk,W),(3.45,20,465,120,"willow",95,G,O)]
-d0=dirof(Y); word=dict(t=1.95,at=[P[0]+d0[0]*30,318,P[1]+d0[1]*30],words="2027",wide=172,yaw=Y,a="#ffd070",b="#ffc050",gain=2.6)
+d0=dirof(Y); word=dict(t=1.15,at=[P[0]+d0[0]*30,330,P[1]+d0[1]*30],words="2027",wide=196,bold=0.24,last=9.5,yaw=Y,a="#ffd070",b="#ffc050",gain=2.6)
 fans=[dict(t=t0,at=[P[0]-d0[0]*95+r[0]*sd,20,P[1]-d0[1]*95+r[1]*sd],yaw=Y,n=5,speed=78,wide=22,a=G,b=O) for t0 in(1.0,2.0,3.0) for sd in(-95,95)]
-T(name="finale",line=line0,speed=0,start=0,len=4.0,party=dict(snow=3000),windows=dict([("from",0.0),("beat",0.5),("low",0.05),("high",1.0)]),
+T(name="finale",line=line0,speed=0,start=0,len=4.0,party=crowd,windows=dict([("from",0.0),("beat",0.5),("low",0.05),("high",1.0)]),
   cam=dict(mode="side",stand=[*C,1.75],rise=235,dolly=95,yaw=Y,pitch=-7,fov=64,to=dict(rise=268,dolly=330,pitch=0.5,fov=60)))
-show("finale",P,Y,F,fans,light=9); tweak("finale",words=[word],gain=0.8)
+show("finale",P,Y,F,fans,light=9); tweak("finale",words=[word],gain=0.62)
+for k_ in takes:
+    if k_["name"] in ("front","party"): k_["looks"]=-1
 json.dump(takes,open("/tmp/ny/v3_takes.json","w"),indent=1)

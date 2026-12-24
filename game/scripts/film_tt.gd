@@ -137,6 +137,10 @@ class Turning extends Node3D:
 	## Of the real turning: at 30 pictures a second true wheels seem to stand or run backwards.
 	const SPIN := 0.2
 	var hubs: Array[Node3D] = []
+	## Front and rear axle, the tyre's radius, half the track.
+	var axles := Vector2(FRONT, BACK)
+	var tyre := TYRE
+	var track := 0.79
 	var wing: Node3D
 	var arms: Array[Node3D] = []
 	var _ride: Node3D
@@ -178,7 +182,7 @@ class Turning extends Node3D:
 		_stand(dt)
 		if absf(moved) < 5.0:
 			for h in hubs:
-				h.rotation.x -= moved / TYRE * SPIN
+				h.rotation.x -= moved / tyre * SPIN
 		for i in lamps.size():
 			lamps[i].albedo_color = Color.WHITE * (1.7 if (int(_time / BLINK) + i) % 2 == 0 else 0.45)
 
@@ -197,13 +201,13 @@ class Turning extends Node3D:
 			_road.call("_read_road", city)
 			_read = global_position
 		var down: Array[float] = []
-		for z: float in [FRONT, BACK]:
-			for x: float in [-0.79, 0.79]:
+		for z: float in [axles.x, axles.y]:
+			for x: float in [-track, track]:
 				down.append(float(_road.call("_road_over", global_transform * Vector3(x, 0.0, z))))
 		var nose := (down[0] + down[1]) * 0.5
 		var tail := (down[2] + down[3]) * 0.5
-		var pitch := (nose - tail) / (BACK - FRONT)
-		var want := Vector3((nose + tail) * 0.5 + pitch * (FRONT + BACK) * 0.5, pitch, (down[1] + down[3] - down[0] - down[2]) / 3.16)
+		var pitch := (nose - tail) / (axles.y - axles.x)
+		var want := Vector3((nose + tail) * 0.5 + pitch * (axles.x + axles.y) * 0.5, pitch, (down[1] + down[3] - down[0] - down[2]) / (4.0 * track))
 		_lift = want if _lift == Vector3.INF else _lift.lerp(want, 1.0 - exp(-dt / 0.08))
 		_ride.position.y = _lift.x
 		_ride.rotation = Vector3(atan(_lift.y), 0.0, atan(_lift.z))
@@ -654,59 +658,7 @@ func _bulb(into: RefCounted, at: Vector3, r: float, c: Color) -> void:
 func tree(bulbs: Array) -> void:
 	const LONG := 2.46
 	var foot := Vector3(0.0, 1.68, 1.68)  # high enough for the spoiler to rise under it
-	var up := (Vector3(0.0, 1.55, -0.76) - foot).normalized()
-	var lie := Transform3D(Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up) * 0.66), foot)
-	var greens := [[Color("#1b6034"), Vector2(Models.HERO, 0.3)], [Color("#267a42"), Vector2(Models.HERO, 0.3)], [Color("#319150"), Vector2(Models.HERO, 0.3)]]
-	var under := [Color("#0f3a20"), Vector2(Models.HERO, 0.15)]
-	var bark := fixed(Color("#6b4a2f"))
-	var snow := fixed(Color("#e8eef5"))
-	xform = lie
-	for b: RefCounted in bulbs:
-		b.xform = lie
-	_cone(Vector3(0, -0.34, 0), 0.062, 0.055, 0.5, bark, bark)
-	turn_cap(Vector3(0, -0.341, 0), 0.062, fixed(Color("#d9b98a")))
-	const ROWS := 9
-	const POINTS := 18
-	for i in ROWS:
-		var h := i / float(ROWS)
-		var y := h * LONG * 0.93
-		var r := lerpf(0.66, 0.16, pow(h, 0.9))
-		var tip := Vector3(0, y + lerpf(0.56, 0.32, h), 0)
-		for k in POINTS:
-			var a := TAU * (k + i * 0.5) / POINTS
-			var b := TAU * (k + 1 + i * 0.5) / POINTS
-			var ra := r * (1.0 + 0.10 * sin(k * 5.3 + i * 2.1)) * (1.0 if k % 2 == 0 else 0.72)
-			var rb := r * (1.0 + 0.10 * sin((k + 1) * 5.3 + i * 2.1)) * (0.72 if k % 2 == 0 else 1.0)
-			var u := Vector3(cos(a) * ra, y - (0.07 if k % 2 == 0 else -0.03), sin(a) * ra)
-			var v := Vector3(cos(b) * rb, y - (-0.03 if k % 2 == 0 else 0.07), sin(b) * rb)
-			tri(u, v, tip, greens[(k * 2 + i) % 3], (u + v) * 0.5 - Vector3(0, y, 0) + Vector3.UP * 0.2)
-			tri(u, v, Vector3(0, y + 0.13, 0), under, Vector3.DOWN)
-			# Snow caught on what looks up now that it lies.
-			if k % 2 == 0 and sin(a) > 0.15:
-				var s := u.lerp(tip, 0.12) + Vector3(cos(a), 0, sin(a)) * 0.012
-				tri(s, s + (v - u) * 0.34, u.lerp(tip, 0.42) + Vector3(cos(a), 0, sin(a)) * 0.016, snow, Vector3(cos(a), 0.3, sin(a)))
-	for i in 64:
-		var h := i / 63.0
-		var a := h * TAU * 7.0
-		var r := lerpf(0.64, 0.10, h) * 0.93 + 0.02
-		_bulb(bulbs[i % 2], Vector3(cos(a) * r, 0.02 + h * LONG * 0.95, sin(a) * r), 0.030, BULBS[i % BULBS.size()])
-	for i in 22:
-		var h := (i + 0.5) / 22.0
-		var a := i * 2.4
-		var r := lerpf(0.62, 0.14, h) + 0.035
-		_ball(Vector3(cos(a) * r, h * LONG * 0.9, sin(a) * r), 0.050, [[Color("#d8261c"), Color("#e8b63a"), Color("#c9d2dc")][i % 3], Vector2(Models.HERO, 0.5)])
-	xform = Transform3D.IDENTITY
-	for b: RefCounted in bulbs:
-		b.xform = Transform3D.IDENTITY
-	# The star at the tip, over the windscreen, facing the road.
-	var star := foot + up * (LONG - 0.04) + Vector3(0, 0.02, 0)
-	for b: RefCounted in bulbs:
-		for k in 5:
-			var a := TAU * k / 5.0
-			var p := func(t: float, r: float) -> Vector3: return star + Vector3(sin(t) * r, cos(t) * r, 0.0)
-			for z: float in [-0.035, 0.035]:
-				b.quad(star + Vector3(0, 0, z), p.call(a - PI / 5.0, 0.075), p.call(a, 0.185), p.call(a + PI / 5.0, 0.075),
-						[Color("#ffe07a") * 0.8, Vector2.ZERO], Vector3(0, 0, z))
+	spruce(bulbs, foot, Vector3(0.0, 1.55, -0.76), LONG)
 	# The straps, from door to door over the lot.
 	var strap := fixed(Color("#e0641e"))
 	for z: float in [0.05, 0.86]:
@@ -724,6 +676,65 @@ func tree(bulbs: Array) -> void:
 				var n := (p - last).cross(Vector3.BACK).normalized()
 				quad(last + Vector3(0, 0, -0.025), p + Vector3(0, 0, -0.025), p + Vector3(0, 0, 0.025), last + Vector3(0, 0, 0.025), strap, n if n.y >= 0.0 else -n)
 			last = p
+
+
+## A lying spruce with its lamps, baubles, star and red rag. `fat` is its share of the coupe's tree.
+func spruce(bulbs: Array, foot: Vector3, towards: Vector3, long: float, fat := 1.0, rag := true) -> void:
+	var up := (towards - foot).normalized()
+	var lie := Transform3D(Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up) * 0.66), foot)
+	var greens := [[Color("#1b6034"), Vector2(Models.HERO, 0.3)], [Color("#267a42"), Vector2(Models.HERO, 0.3)], [Color("#319150"), Vector2(Models.HERO, 0.3)]]
+	var under := [Color("#0f3a20"), Vector2(Models.HERO, 0.15)]
+	var bark := fixed(Color("#6b4a2f"))
+	var snow := fixed(Color("#e8eef5"))
+	xform = lie
+	for b: RefCounted in bulbs:
+		b.xform = lie
+	_cone(Vector3(0, -0.34, 0), 0.062, 0.055, 0.5, bark, bark)
+	turn_cap(Vector3(0, -0.341, 0), 0.062, fixed(Color("#d9b98a")))
+	const ROWS := 9
+	const POINTS := 18
+	for i in ROWS:
+		var h := i / float(ROWS)
+		var y := h * long * 0.93
+		var r := lerpf(0.66, 0.16, pow(h, 0.9)) * fat
+		var tip := Vector3(0, y + lerpf(0.56, 0.32, h) * fat, 0)
+		for k in POINTS:
+			var a := TAU * (k + i * 0.5) / POINTS
+			var b := TAU * (k + 1 + i * 0.5) / POINTS
+			var ra := r * (1.0 + 0.10 * sin(k * 5.3 + i * 2.1)) * (1.0 if k % 2 == 0 else 0.72)
+			var rb := r * (1.0 + 0.10 * sin((k + 1) * 5.3 + i * 2.1)) * (0.72 if k % 2 == 0 else 1.0)
+			var u := Vector3(cos(a) * ra, y - (0.07 if k % 2 == 0 else -0.03), sin(a) * ra)
+			var v := Vector3(cos(b) * rb, y - (-0.03 if k % 2 == 0 else 0.07), sin(b) * rb)
+			tri(u, v, tip, greens[(k * 2 + i) % 3], (u + v) * 0.5 - Vector3(0, y, 0) + Vector3.UP * 0.2)
+			tri(u, v, Vector3(0, y + 0.13, 0), under, Vector3.DOWN)
+			# Snow caught on what looks up now that it lies.
+			if k % 2 == 0 and sin(a) > 0.15:
+				var s := u.lerp(tip, 0.12) + Vector3(cos(a), 0, sin(a)) * 0.012
+				tri(s, s + (v - u) * 0.34, u.lerp(tip, 0.42) + Vector3(cos(a), 0, sin(a)) * 0.016, snow, Vector3(cos(a), 0.3, sin(a)))
+	for i in 64:
+		var h := i / 63.0
+		var a := h * TAU * 7.0
+		var r := lerpf(0.64, 0.10, h) * 0.93 * fat + 0.02
+		_bulb(bulbs[i % 2], Vector3(cos(a) * r, 0.02 + h * long * 0.95, sin(a) * r), 0.030, BULBS[i % BULBS.size()])
+	for i in 22:
+		var h := (i + 0.5) / 22.0
+		var a := i * 2.4
+		var r := lerpf(0.62, 0.14, h) * fat + 0.035
+		_ball(Vector3(cos(a) * r, h * long * 0.9, sin(a) * r), 0.050, [[Color("#d8261c"), Color("#e8b63a"), Color("#c9d2dc")][i % 3], Vector2(Models.HERO, 0.5)])
+	xform = Transform3D.IDENTITY
+	for b: RefCounted in bulbs:
+		b.xform = Transform3D.IDENTITY
+	# The star at the tip, over the windscreen, facing the road.
+	var star := foot + up * (long - 0.04) + Vector3(0, 0.02, 0)
+	for b: RefCounted in bulbs:
+		for k in 5:
+			var a := TAU * k / 5.0
+			var p := func(t: float, r: float) -> Vector3: return star + Vector3(sin(t) * r, cos(t) * r, 0.0)
+			for z: float in [-0.035, 0.035]:
+				b.quad(star + Vector3(0, 0, z), p.call(a - PI / 5.0, 0.075), p.call(a, 0.185), p.call(a + PI / 5.0, 0.075),
+						[Color("#ffe07a") * 0.8, Vector2.ZERO], Vector3(0, 0, z))
+	if not rag:
+		return
 	# The red rag on the trunk.
 	var end := foot - up * 0.30
 	for i in 2:

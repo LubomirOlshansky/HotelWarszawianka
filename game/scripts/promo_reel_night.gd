@@ -86,10 +86,13 @@ func _build() -> void:
 		lamp.material_override = mat
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_car.add_child(lamp)
-	if str(_take.get("car", "")) == "tt":  # F's own coupe, dressed for the New Year ("wear": tree or antlers)
+	if str(_take.get("car", "")) in ["tt", "maluch"]:  # dressed for the New Year ("wear": tree; the coupe also antlers)
 		for c: Node3D in _car.get_children():
 			c.visible = false
-		_tt = (load("res://scripts/film_tt.gd") as GDScript).call("make", str(_take.get("wear", "tree")))
+		_tt = (load("res://scripts/film_%s.gd" % _take["car"]) as GDScript).call("make", str(_take.get("wear", "tree")))
+		for key: String in ["dance", "looks"]:
+			if _take.has(key):
+				_tt.set(key, float(_take[key]))
 		_car.add_child(_tt)
 	elif Models.film_body:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
 		for c: Node3D in _car.get_children():

@@ -2529,6 +2529,11 @@ void fragment() {
 				glow = mix(vec3(0.95, 0.56, 0.24), vec3(0.90, 0.72, 0.50), key) * mix(0.30, 0.78, smoothstep(0.05, 0.85, level)) * mix(1.0, 0.20, stands)
 						+ vec3(1.0, 0.86, 0.6) * bulb * 1.3;
 				col *= 0.3;
+			} else if (!palace && UV.y >= 13.0 && most > 0.9 && min(glow.r, min(glow.g, glow.b)) > 0.3 * most) {
+				// A whole wall of light (the hotel's cut-out) is rooms behind mullions, not a blank sheet.
+				vec2 f = abs(fract(vec2(along / 2.7, UV.y / 3.6)) - 0.5);
+				float room = 0.25 + 0.75 * hash12(floor(vec2(along / 2.7, UV.y / 3.6)) + 2.7);
+				glow *= mix(0.05, 0.5 * room, step(f.x, 0.43) * step(f.y, 0.36));
 			}
 		}
 		glow /= 1.0 + film_lit * 0.55 * max(glow.r, max(glow.g, glow.b));  // neon and tree lights keep their colour on film
