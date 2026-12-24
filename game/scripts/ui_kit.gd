@@ -188,7 +188,8 @@ static func _warm_font(parent: Node, font: Font, sample: String) -> void:
 	l.text = sample
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", 14)
-	l.modulate = Color(1, 1, 1, 0.02)
+	# The renderer skips anything fainter than 0.007; ten of these on one spot at 0.02 could be read.
+	l.modulate = Color(1, 1, 1, 0.008)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.position = Vector2(-2.0, -2.0)
 	parent.add_child(l)
