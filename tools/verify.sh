@@ -1396,6 +1396,17 @@ for s in $want; do
 				0) row PASS "refs-store" $secs "refs_store: OK" ;;
 				*) row FAIL "refs-store" $secs "$(grep -m1 '^refs_store:' $logs/refs-store.log) ($logs/refs-store.log)" ;;
 			esac ;;
+		# Still-shot reels (F 2026-12-24, a bus on a street without buses): which vehicles may use each street
+		# of the picture, one-ways and sides (tools/reel_traffic.py, the cards in tools/reel_streets/).
+		reeltraffic)
+			t0=$EPOCHREALTIME
+			{ python3 -I $ROOT/tools/reel_traffic.py --selftest && python3 -I $ROOT/tools/reel_traffic.py; } > $logs/reeltraffic.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "reel traffic" $secs "reel_traffic: OK" ;;
+				*) row FAIL "reel traffic" $secs "$(grep -m1 -vE 'selftest OK' $logs/reeltraffic.log) ($logs/reeltraffic.log)" ;;
+			esac ;;
 		# Map north (2026-10-31): nothing of the map where the map isn't (its bounds without the
 		# corner left `outside`), every sector on the map (tools/check_outline.py O1-O5; O6, dead
 		# ends on the extension's edge, reported).

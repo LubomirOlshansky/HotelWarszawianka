@@ -31,6 +31,7 @@ extends Node3D
 ##                  stop at each key
 ##                  "flock": n draws it n times, scattered in the air round its own place; "flap": wingbeats and "spin":
 ##                  turns a loop, in whole numbers
+## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## A mover that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
@@ -56,6 +57,9 @@ const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": V
 
 var frames := 0
 var fps := 30.0
+## The frames that are checked: the whole loop, or the reel's "take".
+var first_frame := 0
+var last_frame := 0
 var span := 0.0  ## the loop, s
 var view := PackedFloat32Array()  ## the frame `pops` looks at: x, y, z, yaw, pitch, size
 var roads := {}  ## name -> {"p": PackedVector2Array, "y": PackedFloat32Array}
@@ -100,6 +104,9 @@ func setup(spec: Dictionary, map: Node) -> void:
 	_clear = (spec.get("clear", []) as Array).duplicate()
 	for id: String in spec["roads"]:
 		roads[id] = _road(spec["roads"][id])
+	var take: Array = spec.get("take", [0.0, span])
+	first_frame = roundi(float(take[0]) * fps)
+	last_frame = roundi(float(take[1]) * fps)
 	for d: Dictionary in spec["movers"]:
 		movers.append(_mover(d))
 	for d: Dictionary in spec["cast"]:
@@ -683,7 +690,7 @@ func faults() -> PackedStringArray:
 		if m.has("on"):
 			seen["%s and %s" % [m["on"], m["id"]]] = true
 			seen["%s and %s" % [m["id"], m["on"]]] = true
-	for n in range(0, frames, 3):
+	for n in range(first_frame, last_frame, 3):
 		var figs := figures(n / fps)
 		for i in figs.size():
 			for j in range(i + 1, figs.size()):
@@ -695,7 +702,8 @@ func faults() -> PackedStringArray:
 	for c in cast:
 		if float(c.get("level", 0.0)) < -100.0:
 			out.append("%s has no roof under its first key" % c["id"])
-	out.append_array(jumps())
+	if last_frame - first_frame >= frames:
+		out.append_array(jumps())
 	out.append_array(pops())
 	out.append_array(crossings())
 	return out
@@ -726,7 +734,7 @@ func crossings() -> PackedStringArray:
 		return PackedStringArray(["no fences in the map to check against"])
 	var seen := {}
 	var was := {}
-	for n in range(0, frames + 1, 3):
+	for n in range(first_frame, last_frame + 1, 3):
 		var count := {}
 		for f: Array in figures(n / fps):
 			if f[1] in ["line", "thing"] and not f[2] in ["dog", "boar", "piglet"]:
@@ -785,8 +793,8 @@ func pops() -> PackedStringArray:
 	for d: Dictionary in movers + cast:
 		if d.has("behind"):
 			behind[d["id"]] = true
-	var was := figures(0.0)
-	for n in range(1, frames + 1):
+	var was := figures(first_frame / fps)
+	for n in range(first_frame + 1, last_frame + 1):
 		var now := figures(n / fps)
 		for way: Array in [[now, was, "appears"], [was, now, "vanishes"]]:
 			for f: Array in way[0]:
