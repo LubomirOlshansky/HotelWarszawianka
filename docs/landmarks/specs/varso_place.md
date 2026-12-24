@@ -24,6 +24,22 @@ erratic found on the site to stand by the tower's entrance); Eurobuild CEE "Chmi
 Varso" (almost 200 m of Chmielna rebuilt: wider pavements, a raised crossing on the entrance's
 axis to Złota, marked bays, new lamps).
 
+**Rebuilt 2026-12-24** (F: the surroundings of Varso "like in real life"). `_varso_wings` now draws
+the two whole blocks, their glass towers included, which the map's own extrusions did before. Read
+from F's drone photo of the roofs (fitted to the outlines within 1.6 m), his aerials and the city
+orthophoto; Google has no sharp 3D here. What changed against the parts below:
+- the towers (`_varso_block`): glass #47605f behind near-black floor bands and posts, 71 and 80 m,
+  a decked terrace with beds, and a black plant crown to 81 and 90 m with grey grating and fans.
+  Parody signs NIKS and GROSIK on the ends over the car park, GROSIK also on the long west wall;
+- the wings are stepped, 6 to 8 storeys, as in the photos (`VARSO_WINGS` "levels"), with the real
+  penthouses (near-black walls, pale roofs), beds and garden tables where the photo has them,
+  instead of an even set-back storey and planters in rows (W3 to W5);
+- the atria are deep blue glass with dark ridge beams, below the roofs (W6);
+- the 10 m link between the blocks is glass between dark bands; clipped hedges run along the car
+  park (`VARSO_HEDGES`), a ragged one along its east edge.
+Left out: the billboard pavilion and the blue containers of a 2021 photo; nothing recent shows them.
+The car park's own surface is map data (`tools/varso_lot.py` v6).
+
 ## 1. Identity
 
 What makes it Varso Place rather than three glass boxes, seen from the street and from the
@@ -138,8 +154,8 @@ All `M_STONE` (plain, in the city's one building material) unless named.
 ## 7. Detail level and budget
 
 L2 for the plaza and the roofs (the tower stays L3). Triangles (`check_mesh_quality`): the tower
-with G1 2,182 (budget 1,680 → 2,500); T1-T3, the sign and the erratic 901; with the wings (L2) 6,846 (`varso_place`, budget
-7,200, 2026-11-17). No new node, material, light or draw call: everything is the city's building surface
+with G1 2,182 (budget 1,680 → 2,500); T1-T3, the sign and the erratic 901; with the wings (L2) 6,846 (2026-11-17);
+the whole blocks 9,713 (`varso_place`, budget 11,000, 2026-12-24). No new node, material, light or draw call: everything is the city's building surface
 (UV2 landmark codes) and the trees' existing MultiMesh. Shots: the sky garden from the helicopter
 (`--at=-1622,583 --yaw=225 --pitch=-40 --size=90`), the terraces (`--at=-1730,630 --size=90`),
 the corner plaza (`--at=-1590,560 --size=40`), day and dusk, both city paths.

@@ -68,7 +68,9 @@ from overlapping oblique frames.
 
 From the GUGiK 1 m height grid, the broad grey deck rises roughly 4 m
 across the slab depth. The two end caps intersect that shallow slope.
-Keep the 19 × 13 m raised enclosure at the north side of the centre and
+Since 2026-12-24 (aerial photos): white sawtooth skylights in three stepped rows, blue-clad plant
+rooms, ducts and screened chillers on a grey-brown membrane (`#77716a`), and a big generic advert
+on the car park's wall (`_swedecenter_roof`, `_swedecenter_banner`). Keep the 19 × 13 m raised enclosure at the north side of the centre and
 the isolated low caps across the deck. Use slightly different greys for
 the membrane, end caps and vents. The tile top view cannot resolve the
 membrane seams.
@@ -104,7 +106,7 @@ By day and in rain: The avenue-facing grey stone warms in low sun. Wet pavement 
 
 ## 8. Detail level and budget
 
-L2 triangle budget 1800. The plan estimates 1516 triangles including the
+L2 triangle budget 1800, raised to 2300 for the roof of 2026-12-24 (2,155 measured). The plan estimates 1516 triangles including the
 shape and roof. Review the massing top and orbit images before building the
 day, dusk, night and late facade sheet.
 

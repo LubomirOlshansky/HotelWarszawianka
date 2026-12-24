@@ -214,10 +214,13 @@ func _varso_frame(m: Dictionary, all: Array[Dictionary], crowns: Array[Dictionar
 				if c1 < s.y:
 					next.append(Vector2(c1, s.y))
 			spans = next
-		# The top slab's west face wears the same bands beside the mast (F's aerial from the west);
-		# the map has no crown strip behind it.
-		var bands := _g + 193.0
-		if crowned.is_empty() and y1 - _g > 220.0 and out.dot(Vector2(-0.78, 0.62)) > 0.9:
+		# The west face under the 230 m top wears the same bands beside the mast (F's aerial from the
+		# west); the map has no crown strip behind it.
+		var bands := maxf(_g + 193.0, y0)
+		var behind := (a + b) * 0.5 - out * 1.0
+		var tall := all.any(func(o: Dictionary) -> bool:
+				return float(o["y1"]) - _g > 220.0 and Geometry2D.is_point_in_polygon(behind, o["p"]))
+		if crowned.is_empty() and tall and y1 > bands and out.dot(Vector2(-0.78, 0.62)) > 0.9:
 			crowned.append(Vector2(bands, y1))
 			var under: Array[Vector2] = []
 			for s in spans:
