@@ -101,6 +101,7 @@ func _init() -> void:
 		print("%s: %d of %d (old Adrenos)" % [path.trim_prefix(DIR), old_cost, OLD_COSTS[path]])
 		if old_cost > int(OLD_COSTS[path]):
 			over.append("%s %d > %d" % [path, old_cost, OLD_COSTS[path]])
+	over.append_array(_unknown_ground_ids())
 	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
 			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
@@ -110,6 +111,24 @@ func _init() -> void:
 	else:
 		print("check_shader_budget: %d over: %s" % [over.size(), "; ".join(over)])
 		quit(1)
+
+
+## The ground layers the builder lays (map_builder.gd L_*) that a ground shader never names. The frozen old
+## Adreno copy missed the wheel tracks and gutters (24, 25), which would draw as flat bands there (2026-12-24).
+func _unknown_ground_ids() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var ids := RegEx.create_from_string("(?m)^const (L_[A-Z_]+)\\s*:?=\\s*([0-9]+)\\.0").search_all(
+			FileAccess.get_file_as_string("res://scripts/map_builder.gd"))
+	if ids.is_empty():
+		out.append("no L_* ground layers found in map_builder.gd")
+	for path: String in [GPU_QUIRKS.GROUND, GPU_QUIRKS.OLD_GROUND]:
+		var code := _strip(FileAccess.get_file_as_string(path))
+		for m in ids:
+			# 0 is the bare ground, which the shaders take with the negative ids.
+			var named := "\\bid <= 0\\b" if m.get_string(2) == "0" else "\\bid == %s\\b" % m.get_string(2)
+			if RegEx.create_from_string(named).search(code) == null:
+				out.append("%s does not know %s (%s)" % [path.trim_prefix(DIR), m.get_string(1), m.get_string(2)])
+	return out
 
 
 ## The export presets that would carry a videos-only shader.
