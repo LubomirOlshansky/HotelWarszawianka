@@ -1448,6 +1448,12 @@ const INFO := {
 	"gwardii": ["Hala Gwardii",
 			"Ceglana hala przy Żelaznej Bramie, bliźniaczka Mirowskiej.",
 			"A brick market hall by Żelazna Brama, Mirowska's twin."],
+	"mirow_market": ["Bazar pod Halą",
+			"Pomidory, kwiaty i pani, która wie lepiej, ile ci trzeba.",
+			"Tomatoes, flowers and a lady who knows better how much you need."],
+	"mirow_stalls": ["Stragany przy parku",
+			"Plandeka różowa, zielona, liliowa. Cena zależy od pogody.",
+			"Pink, green and lilac tarps. The price depends on the weather."],
 	"arkadia": ["Arkadka",
 			"Największe centrum handlowe w mieście, przy rondzie Radosława: okrągły plac z fontanną, wieża z neonem i parking na dachu.",
 			"The city's biggest mall, by Rondo Radosława: a round fountain plaza, a sign tower and a car park on the roof."],
@@ -2299,6 +2305,7 @@ const PARTS: Array[String] = [
 	"lazienkowska",
 	"mdm_houses",
 	"mirek",
+	"mirowska",
 	"mlotek",
 	"muranow",
 	"niecala",
@@ -2939,8 +2946,7 @@ func _find_sites() -> void:
 	_run(&"_find_trojca", [])
 	_run(&"_find_zacheta", [])
 	_add_site("kamienica_krasinskich", [_landmark(INFO["kamienica_krasinskich"][0])])
-	_run(&"_find_mirowska", [])
-	_run(&"_find_gwardii", [])
+	_run(&"_find_mirow", [])
 	_add_site("palac_lubomirskich", [_landmark(INFO["palac_lubomirskich"][0])])
 	_run(&"_find_prezydencki", [])
 	_run(&"_find_bbn", [])
@@ -3404,6 +3410,7 @@ func _find_sites() -> void:
 		if t.has("block"):
 			tower_uses[t["block"]] = t["use"]
 	_run(&"_find_blocks", [tower_uses])
+	_run(&"_find_mirow_quiet", [])
 	# Houses the street-fronts pipeline read from photos (2026-12-05): game/data/street_fronts/.
 	_run(&"_find_street_fronts", [])
 	# This quiet site comes after the existing picking IDs.
@@ -3719,6 +3726,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_mirowska", [s])
 			"gwardii":
 				_run(&"_build_gwardii", [s])
+			"mirow_market":
+				_run(&"_build_mirow_market", [s])
+			"mirow_stalls":
+				_run(&"_build_mirow_stalls", [s])
+			"marszalkowska_111a", "graniczna_4":
+				_run(&"_build_mirow_slab", [s])
+			"jpii_32":
+				_run(&"_build_jpii_32", [s])
 			"palac_lubomirskich":
 				_run(&"_build_palac_lubomirskich", [s])
 			"prezydencki":

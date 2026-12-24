@@ -139,7 +139,6 @@ graniczna_b.md
 grob.md
 grodzicki.md
 grzybowska_park.md
-gwardii.md
 harczyk.md
 helvetia.md
 holiday_inn.md
@@ -294,7 +293,6 @@ min_funduszy.md
 min_nauki.md
 ministerstwo_rozwoju.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md

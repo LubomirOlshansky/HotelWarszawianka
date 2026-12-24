@@ -356,7 +356,7 @@ const BUDGET := {
 	"gbc": 3600,
 	"grob": 340,
 	"grzybowska63": 2150,
-	"gwardii": 1450,
+	"gwardii": 5450,
 	"hub_b": 380,  # RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
 	"hub_c": 280,  # RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
 	"ilmet": 400,
@@ -373,7 +373,8 @@ const BUDGET := {
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
 	"mariensztat": 660,
 	"mennica": 3000,
-	"mirowska": 2050,
+	"mirowska": 4800,  # rebuilt 2026-12-24 with gwardii and the four rows below, docs/landmarks/specs/mirowska.md, mirow_market.md, mirow_slabs.md
+	"mirow_market": 4050, "mirow_stalls": 2850, "marszalkowska_111a": 6400, "graniczna_4": 6400, "jpii_32": 1250,
 	# Open courtyards (F, 2026-11-03): mf and muzeum gained their walled, windowed courts.
 	"mf": 2350,
 	"poczta": 710,
