@@ -617,7 +617,7 @@ const BUDGET := {
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	"cedet": 2300,
-	"polin": 450,
+	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
 	"czapski": 860,
 	"kazimierzowski": 2200,  # 2026-11-15: + the garden front, its gable and the howitzer (F's photos)
@@ -628,7 +628,7 @@ const BUDGET := {
 	"plac_centralny": 700,  # 2026-11-10 the field draped on the ground (no walls)
 	"trybuna": 900,  # 2026-11-08 the tribune from F's photos: 751 tris
 	"plac_centralny_lamps": 3500,  # 2026-11-15: the five-globe candelabras on granite columns (F's forecourt photo)
-	"getto": 650,
+	"getto": 900,
 	"nike": 200,
 	"slowacki": 320,
 	"starzynski": 150,

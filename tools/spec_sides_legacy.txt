@@ -383,7 +383,6 @@ poczta_praga.md
 pod_gryfami.md
 pod_strzelcem.md
 pokorna2.md
-polin.md
 politechnika.md
 polityka_bldg.md
 polna_corner.md
