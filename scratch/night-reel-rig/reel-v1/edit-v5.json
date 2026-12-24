@@ -7,7 +7,7 @@
  "cuts": [
   {
    "at": 0,
-   "clip": "y03-Palac-Kultury",
+   "clip": "v5:y03",
    "in": 2.1,
    "cloud": "y03"
   },
@@ -82,7 +82,7 @@
    "at": 15.29,
    "clip": "v5:gg1",
    "cloud": "gg1",
-   "in": 0.75
+   "in": 0.95
   },
   {
    "at": 16.79,
@@ -104,7 +104,7 @@
   },
   {
    "at": 20.54,
-   "clip": "y08-Trasa-Lazienkowska",
+   "clip": "v5:y08",
    "in": 2.5,
    "cloud": "y08"
   },
@@ -122,7 +122,7 @@
   },
   {
    "at": 22.79,
-   "clip": "experiment/x10-goodbye-Jerozolimskie",
+   "clip": "v5:e10",
    "in": 3.8,
    "cloud": "e10"
   }
