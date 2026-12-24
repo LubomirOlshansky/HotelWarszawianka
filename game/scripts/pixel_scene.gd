@@ -21,7 +21,8 @@ const GRACE := 0.6
 ## The picture may lose this share of a side to fill the screen; past it (a tablet) it keeps bars.
 const CROP := 0.12
 const BARS := Color("#1b1822")
-const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94")}
+const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94"),
+		"bouncer": Color("#ff6a6a"), "mati": Color("#c58cff"), "kolek": Color("#7ad7ff")}
 
 var dialogue: Node
 ## The scene on the screen, its frame, and seconds since it began.
@@ -105,15 +106,20 @@ func _words(tag: String) -> String:
 
 ## The next scene, or the end.
 func _next() -> void:
-	_reel = null
-	while _reel == null and not _ids.is_empty():
-		id = _ids.pop_front()
-		_reel = load(ART % id) as PixelReel
-	if _reel == null:
-		_end()
-		return
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	var mine: Dictionary = data.get(id, {})
+	while not _ids.is_empty():
+		var next: String = _ids.pop_front()
+		var reel := load(ART % next) as PixelReel
+		if reel != null:
+			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+			_start(next, reel, data.get(next, {}))
+			return
+	_end()
+
+
+## `reel` from its first picture; `mine`: its row of the data.
+func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
+	id = name
+	_reel = reel
 	_says = mine.get("says", [])
 	_hold = float(mine.get("hold", 1.0))
 	_left = mine.get("side", "") == "left"

@@ -6606,6 +6606,27 @@
       }
     ],
     [
+      "Bramkarz na głodzie to nie bramkarz. To pogoda.",
+      "A hungry bouncer isn't a bouncer. He's weather.",
+      {
+        "only": "kebab"
+      }
+    ],
+    [
+      "Bez czosnku. Powtórz. Bez. Czosnku.",
+      "No garlic. Say it back. No. Garlic.",
+      {
+        "only": "kebab"
+      }
+    ],
+    [
+      "Ciekawe, czemu on tak nie lubi czosnku.",
+      "Funny how much he hates garlic.",
+      {
+        "only": "kebab"
+      }
+    ],
+    [
       "Wiedziałem, że dasz radę. Jesteś jednym z nas.",
       "Knew you'd make it. You're one of us.",
       {
@@ -10035,6 +10056,23 @@
     ["Najpierw dokończ to, co robisz", "Finish what you're doing first", {"only": "busy"}],
     ["Tor nie pasuje do tej mapy", "The course doesn't fit this map", {"only": "no_course"}]
   ],
+  "smola_door": [
+    ["Źle. Ale głodny jestem. Kebab. Bez czosnku.", "Wrong. But I'm hungry. A kebab. No garlic.", {"only": "hungry"}],
+    ["Już lecę", "On my way", {"only": "hungry_ok"}],
+    ["Hm. Trzy na trzy. Wchodzicie.", "Hm. Three out of three. You're in.", {"only": "passed"}],
+    ["Wchodzimy", "Let's go in", {"only": "passed_ok"}],
+    ["Wróć na bramkę, kiedy chcesz", "Come back to the door whenever you like", {"only": "come_back"}],
+    ["BRAMKARZ · kebab", "BOUNCER · kebab", {"only": "status"}],
+    ["Kup mu kebab. Bez czosnku!", "Get him a kebab. No garlic!", {"only": "buy"}],
+    ["Zawieź kebab na bramkę", "Take the kebab to the door", {"only": "bring"}],
+    ["KEBAB DLA BRAMKARZA", "A KEBAB FOR THE BOUNCER", {"only": "order"}],
+    ["„Dla tego ze Smoły? Na koszt firmy. Jaki sos, szefie?”", "\"For the guy at Smoła? On the house. Which sauce, boss?\"", {"only": "which_sauce"}],
+    ["CZOSNKOWY", "GARLIC", {"only": "sauce_garlic"}],
+    ["OSTRY, BEZ CZOSNKU", "HOT, NO GARLIC", {"only": "sauce_right"}],
+    ["PODWÓJNY CZOSNEK", "DOUBLE GARLIC", {"only": "sauce_double"}],
+    ["Mati dorzuca za kurs %d zł. +%d szacunku.", "Mati chips in %d zł for the ride. +%d respect.", {"only": "paid"}],
+    ["Bilet: %d zł.", "Ticket: %d zł.", {"only": "ticket"}]
+  ],
   "pixel_scenes": [
     ["Vika", "Vika", {"only": "who_vika"}],
     ["Młody Pyza", "Młody Pyza", {"only": "who_pyza"}],
@@ -10046,6 +10084,21 @@
     ["Muu. Mam wolne.", "Moo. Day off.", {"only": "beach_off"}],
     ["Muu?! Miałam wolne!", "Moo?! It's my day off!", {"only": "beach_hey"}],
     ["Pyzy gorące, krowa na dachu!", "Hot pyzy, cow on the roof!", {"only": "clip_rap"}],
-    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}]
+    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}],
+    ["Bramkarz", "Bouncer", {"only": "who_bouncer"}],
+    ["Mati", "Mati", {"only": "who_mati"}],
+    ["Pan Kołek", "Mr Kołek", {"only": "who_kolek"}],
+    ["Mów mało. Patrz w dal.", "Say little. Stare into the distance.", {"only": "smola_queue"}],
+    ["Nie dzisiaj.", "Not tonight.", {"only": "smola_no"}],
+    ["Pani Jadziu, zapraszam.", "Mrs Jadzia, do come in.", {"only": "smola_granny"}],
+    ["Bez czosnku… Wchodźcie, kochani.", "No garlic… In you go, my dears.", {"only": "smola_love"}],
+    ["Czy to… czosnek?!", "Is that… garlic?!", {"only": "smola_garlic"}],
+    ["Kolejki nie ma. Wchodzimy!", "No more queue. In we go!", {"only": "smola_free"}],
+    ["Jedna fotka dla mamy.", "One photo for my mum.", {"only": "smola_photo"}],
+    ["Zdjęcia zostają w głowie.", "The photos stay in your head.", {"only": "smola_head"}],
+    ["Potrzymaj. I uważaj na zęby.", "Hold this. And mind the teeth.", {"only": "smola_coat"}],
+    ["Teraz wspólna fotka!", "Now one all together!", {"only": "smola_together"}],
+    ["Ej… a gdzie bramkarz?", "Hey… where's the bouncer?", {"only": "smola_where"}],
+    ["Ładnie wyszedłem?", "Do I look good in it?", {"only": "smola_pretty"}]
   ]
 }

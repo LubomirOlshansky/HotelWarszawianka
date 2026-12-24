@@ -75,7 +75,7 @@ def pulse(im, f, low=0.72):
 
 def street(f, gate, open_=True):
     """Smolna 38 with the middle of its gate at `gate`; the pavement starts at row 74."""
-    x = 148 - gate
+    x = min(max(148 - gate, 0), 288 - W)
     return pulse((FRONT_OPEN if open_ else FRONT).crop((x, 16, x + W, 16 + H)), f)
 
 
@@ -210,8 +210,8 @@ FACES = {k: widen(v, edges=WIDE) for k, v in {"bored": BORED, "say": SAY, "brow"
 
 def behind(f, gate=48):
     """Behind a face: the same house, dark, the red gate at `gate`, a calm wall where the words stand."""
-    a = np.array(FRONT_OPEN.crop((148 - gate, 16, 148 - gate + W, 16 + H)))
-    a[a[..., 3] == 0] = (34, 30, 52, 255)
+    x = min(max(148 - gate, 0), 288 - W)
+    a = np.array(FRONT_OPEN.crop((x, 16, x + W, 16 + H)))
     lamp = (a[..., 0] > 190) & (a[..., 1] > 130)
     a[..., :3] = (a[..., :3] * np.where(lamp, 0.62, 0.5)[..., None]).astype(np.uint8)
     return pulse(Image.fromarray(a), f, 0.8)
@@ -389,7 +389,7 @@ def word_small(im, x, y, text, n, col=STEAM):
             for c, bit in enumerate(line):
                 if bit == "1":
                     s.box(x + c * k, y + dy + r * k, k, k, col)
-                    if r == 0 or FAT[ch][r - 1][c] == "0":
+                    if r == 0:
                         s.box(x + c * k, y + dy + r * k, k, 1, WHITE)
         x += (len(FAT[ch][0]) + 1) * k
     s.put(im)
@@ -545,7 +545,9 @@ def o_photo():
             d.ellipse((100 - r, 29 - r, 100 + r, 29 + r), outline=GOLD, width=2), word_small(im, 95, 21, "?", 0, GOLD)
         s = Sprite()
         for i in range(4):
-            s.box(12, 30 + i * 12, 12, 10, (240, 160, 130)), s.box(12, 38 + i * 12, 12, 2, (176, 92, 110))
+            x, y = 11 + [1, 0, 0, 2][i], 30 + i * 12
+            s.box(x - 11, y, 23, 10, (240, 160, 130)), s.box(x + 12, y + 1, 1, 8, (240, 160, 130)), s.box(x - 11, y + 7, 23, 3, (176, 92, 110))
+            s.box(x + 7, y + 2, 5, 4, (255, 214, 190))
         s.put(im)
         yield im
 

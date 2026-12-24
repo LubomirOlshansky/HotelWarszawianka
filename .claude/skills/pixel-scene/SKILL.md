@@ -1,6 +1,6 @@
 ---
 name: pixel-scene
-description: The one pixel-art style of Around Warsaw, and how to make things in it - quest scenes (cut-scenes, intros, endings, a character who talks and asks), pixel mini-games (the club, padel) and their characters - with the palette, sizes, line, movement, the drawing kit (tools/pixel_scenes/), the style check, packing and the calls from an activity (pixel_scene.gd). Use before drawing or changing ANY pixel art or pixel animation for the game, when asked for a pixel scene, character or mini-game look, and to change one of the cow's scenes.
+description: The one pixel-art style of Around Warsaw, and how to make things in it - quest scenes (cut-scenes, intros, endings, a character who talks and asks), pixel mini-games (the club, padel) and their characters - with the palette, sizes, line, movement, the drawing kit (tools/pixel_scenes/), the style check, packing and the calls from an activity (pixel_scene.gd, pixel_talk.gd). Use before drawing or changing ANY pixel art or pixel animation for the game, when asked for a pixel scene, character or mini-game look, and to change one of the cow's scenes.
 ---
 
 # Pixel scene: a quest's short film
@@ -122,7 +122,14 @@ godot --headless --path game --script $PWD/$P/pack.gd -- --nosave --in=$W/pack/N
   also needs `who_NAME` there and a colour in `pixel_scene.gd` TINTS), and `play_scenes(["NAME"], then)` in the activity.
 - Call it only when nobody is steering: after a call is taken, after the pay. The game stands still under it and `then` always comes.
 
-## 5. Done means
+## 5. Someone who talks and asks (pixel_talk.gd)
+
+A big face on the left, the question and up to three answers on the right (Smoła's bouncer, `rave.gd` `_open_face`). Draw four loops that all start and end near the
+same picture: NAME_wait (breathes, blinks, looks you over), NAME_ask, NAME_good, NAME_bad, with the right half of the picture calm and dark (x over 100).
+The activity makes a `PixelTalk`, shows it with `show_talk(talk, then)` and calls `talk.ask(...)`; `answered` comes when the face has reacted. The card stays as the
+way for the autopilot and the checks.
+
+## 6. Done means
 
 - `python3 $P/style_check.py $W/frames.npz` passes.
 - `tools/verify.sh --only=pixelscenes`, plus the activity's own step.

@@ -31,6 +31,10 @@ extends SceneTree
 ##      a ✕; the ✕ in PICKUP, MEET and DRIVE (and not at the door); meeting in person, for both
 ##      nights; `busy`, `busy_kind`, `idle`, `under_way`; the script's dice, draw for draw through
 ##      one night; the director refusing a second activity.
+##   8. Smoła's door in pixels (F 2026-12-24), with a screen: the film, the bouncer's face, three right answers lead
+##      through the film into the club with no card between and the pay banked first; a wrong one sends for a kebab to
+##      an open stand, with and without garlic, and still gets in; who turns round can come back; leaving the club
+##      shows the last film, then one result card, and nothing leads in twice.
 ## Prints "check_rave: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_rave.gd [-- --verbose]
 
@@ -45,6 +49,8 @@ const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Story := preload("res://scripts/story_quests.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
@@ -52,11 +58,14 @@ const BUBBLE := 90
 const DT := 1.0 / 60.0
 
 
-## dialogue.gd's `line` over the real data: the first line of a group.
+## dialogue.gd's `line` over the real data: the first line of a group, or of its tag.
 class Talk extends Fakes.Dialogue:
 	var lines := {}
-	func line(group: String, _tag := "", _prefer := false) -> Array:
+	func line(group: String, wanted := "", _prefer := false) -> Array:
 		var rows: Array = lines.get(group, [])
+		for row: Array in rows:
+			if wanted != "" and row.size() > 2 and str((row[2] as Dictionary).get("only", "")) == wanted:
+				return row
 		return rows[0] if not rows.is_empty() else []
 
 
@@ -230,7 +239,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 		if not String(l[0]).contains("MORDOR") and not String(l[0]).contains("Mordor"):
 			problems.append("rave_rumour doesn't send you to MORDOR FM: %s" % l[0])
 	var by_tag := _tags(all, "rave_ziomek", banned)
-	for tag: String in ["board", "board_smola", "ride", "meet", "go", "go_smola", "door_ok", "door_out", "abort"]:
+	for tag: String in ["board", "board_smola", "ride", "meet", "go", "go_smola", "kebab", "door_ok", "door_out", "abort"]:
 		var want := 10 if tag == "ride" else 1
 		if int(by_tag.get(tag, 0)) < want:
 			problems.append("rave_ziomek: %d lines tagged %s (want %d+)" % [int(by_tag.get(tag, 0)), tag, want])
@@ -256,6 +265,10 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for q: Dictionary in Rave.QUESTIONS:
 		for row: Array in [q["q"], q["right"], q["wrong"][0], q["wrong"][1]]:
 			_line_ok("door", row, banned, 42)
+	var door := _tags(all, Rave.DOOR_WORDS, banned)
+	for tag: String in ["hungry", "hungry_ok", "passed", "passed_ok", "come_back", "status", "buy", "bring", "order", "which_sauce", "paid", "ticket"] + Rave.SAUCES:
+		if int(door.get(tag, 0)) != 1:
+			problems.append("%s: %d lines tagged %s (want 1)" % [Rave.DOOR_WORDS, int(door.get(tag, 0)), tag])
 	for p: String in Rave.PASSWORDS:
 		_line_ok("password", [p, p], banned, 14)
 	for k in by_tag:
@@ -986,6 +999,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.idle() and _entered == [["SMOŁA", "SMOŁA"]] and c.night_spot == kept_spot, "paid, in; Smoła's night does not move the rave")
 	_entered.clear()
 
+	_play_pixels()
+
 	# A call for Smoła by the story's button: pickup in amber, the gate's red once aboard.
 	_pos = Vector3.ZERO
 	_ok(c.ring("smola") and c.kind == "smola", "ring(smola) rings for Smoła")
@@ -1050,6 +1065,144 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_muted_password()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
+
+
+## Smoła's night up to its door.
+func _to_smola() -> void:
+	_hud.toasts.clear()
+	_ok(_rv.meet_in_person("smola"), "met at the Smoła start")
+	_nights += 1
+	_park()
+	_frames(1.2)
+
+
+## The films on the screen, tapped away; how many there were.
+func _skip_films() -> int:
+	var n := 0
+	while _rv.pixel_scenes != null and not _rv.pixel_scenes is PixelTalk and n < 9:
+		n += 1
+		_rv.pixel_scenes._age = 1.0
+		_rv.pixel_scenes.skip()
+	return n
+
+
+## An answer to the bouncer, his reaction watched to its end.
+func _tell(i: int) -> void:
+	var t := _rv.talk
+	t._age = 1.0
+	t.pick(i)
+	for k in 60:
+		if t._taken == PixelTalk.LEFT:
+			break
+		t._process(0.1)
+
+
+func _play_pixels() -> void:
+	var c := _rv
+	var pause := PauseReasons.new(self)
+	var ctx := GameCtx.new()
+	ctx.pause = pause
+	c.set("_scene_up", ctx.scene_up)
+	var stands := Stands.new()
+	c.stands = stands
+	var door: Vector3 = c.smola["door"]["at"]
+	stands.at = [door + Vector3(60, 0, 0), door + Vector3(200, 0, 0), door + Vector3(5000, 0, 0)]
+	_entered.clear()
+
+	# All right: the film, three questions, in.
+	_to_smola()
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_door" and paused and _hud.card == "", "the pixel door opens with its film, not with a card")
+	_ok(_skip_films() == 1 and c.talk != null and c.talk.buttons.size() == 3 and paused, "then the bouncer asks, three answers on the screen")
+	c.talk.pick(0)
+	_ok(c.quiz_i == 0 and c.talk._taken == PixelTalk.LEFT, "a finger still down from the film answers nothing")
+	var had: int = _wallet.zl
+	for k in 3:
+		_ok(c.talk.question == c.quiz[k][0], "question %d is the quiz's own" % (k + 1))
+		_tell(int(c.quiz[k][2]))
+	_ok(c.talk.buttons.size() == 1 and c.quiz_right == 3, "three right: one last word")
+	_tell(0)
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_in" and c.result == Activity.Result.GOLD and _wallet.zl == had + Rave.PAY, "paid before the film, gold")
+	_ok(_entered.is_empty() and _skip_films() == 1 and _entered == [["SMOŁA", "SMOŁA"]] and _hud.card == "" and not paused, "the film ends in the club, no card between")
+	_ok(_wallet.zl == had + Rave.PAY - Rave.ENTRY and c.busy(), "the ticket is paid; the night goes on while the player is inside")
+	_frames(2.0)
+	_ok(_hud.card == "" and _is(Rave.Stage.RESULT), "nothing happens outside meanwhile")
+	c.club_left()
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_out" and _skip_films() == 1, "outside again: the photo")
+	_ok(_hud.card == "SMOŁA" and _hud.buttons == 1, "one result card with one button")
+	c.club_left()
+	_ok(c.pixel_scenes == null, "the club's end counts once")
+	_hud.press(0)
+	_ok(c.idle() and _entered.size() == 1 and not paused, "OK ends the night and never leads in again")
+
+	# Wrong: he is hungry. Without garlic and with it.
+	for sauce: int in [1, 0]:
+		_entered.clear()
+		_to_smola()
+		_skip_films()
+		_tell((int(c.quiz[0][2]) + 1) % 3)
+		_ok(c.talk.buttons.size() == 1 and c.quiz_right == 0, "a wrong answer: he wants a kebab")
+		_tell(0)
+		_ok(_is(Rave.Stage.KEBAB) and c.target_position().is_equal_approx(stands.at[1]) and c.has_target() and not paused and _hud.visible,
+				"to the nearest stand that is open, not the closed one beside it")
+		_ok(not c.grounded().is_empty() and c.takes_abort(), "no flying on the way, the ✕ works")
+		_park()
+		_frames(1.2)
+		_ok(_hud.buttons == 3 and _hud.card == "KEBAB DLA BRAMKARZA", "at the stand: three sauces")
+		_hud.press(sauce)
+		_ok(_is(Rave.Stage.BACK) and c.garlic == (sauce == 0) and c.target_position() == door, "back to the door with it")
+		_park()
+		_frames(1.2)
+		_ok(c.pixel_scenes != null and c.pixel_scenes.id == ("smola_garlic" if sauce == 0 else "smola_kebab"), "he bites into the one that was bought")
+		_ok(_skip_films() == 2 and _entered.size() == 1 and c.result == Activity.Result.SILVER, "either way in, silver")
+		c.club_left()
+		_skip_films()
+		_hud.press(0)
+		_ok(c.idle(), "and the night ends")
+
+	# Turned round at the door: it asks again only after the car has left and come back, without the film.
+	_to_smola()
+	_skip_films()
+	c.talk._age = 1.0
+	c.talk.skip()
+	_ok(_is(Rave.Stage.DRIVE) and c.pixel_scenes == null and not paused and _hud.visible, "walked away: outside, the drive goes on")
+	_frames(3.0)
+	_ok(c.pixel_scenes == null, "standing still in the ring opens nothing by itself")
+	_pos = door + Vector3(60, 0, 0)
+	_frames(0.6)
+	_park()
+	_frames(1.2)
+	_ok(c.talk != null and c.pixel_scenes == c.talk, "back at the door: the bouncer at once, his film was seen")
+	# No open stand anywhere near: he lets you in as you are.
+	stands.at = []
+	_entered.clear()
+	_tell((int(c.quiz[0][2]) + 1) % 3)
+	_tell(0)
+	_ok(_skip_films() == 1 and _entered.size() == 1, "no stand near: in without the kebab")
+	c.club_left()
+	_skip_films()
+	_hud.press(0)
+	_ok(c.idle() and not paused, "the last pixel night ends")
+	_entered.clear()
+	c.set("_scene_up", Callable())
+	c.stands = null
+	stands.free()
+
+
+## jobs.gd's stands: the first one is closed.
+class Stands extends Node:
+	var at: Array[Vector3] = []
+
+	func stand_points() -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for p in at:
+			out.append(Vector2(p.x, p.z))
+		return out
+
+	func stand_open(i: int) -> bool:
+		return i > 0
+
+	func stand_ring(i: int) -> Vector3:
+		return at[i]
 
 
 ## Parks the car far from the target and lets one status line be written.
