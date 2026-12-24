@@ -3085,7 +3085,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
 			or (moments != null and moments.playing()) or activities.hush_street()
 	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
-	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees) as RoadLife  # the ambulance, Zielone!: quiet alike
+	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees, crash_scenes.caught_paint) as RoadLife  # the ambulance, Zielone!, the police chase going past (it may end as a crash scene): quiet alike
 	Rules.introduce([crash_scenes, road_life, packs, life, place_scenes], crash_scenes.hushed)
 
 
@@ -6663,10 +6663,7 @@ func _toggle_vehicle() -> void:
 	# Keyboard and pad input can still reach here when a venue hides the HUD.
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
-	if flying and activities.load_held(hud): return  # a cow or Oskar hangs under it
-	if flying and ev_tow != null and ev_tow.carrying():
-		hud.toast("Najpierw odstaw %s (albo ✕)" % EvTow.NAME, "Set the %s down first (or ✕)" % EvTow.NAME, Messages.ALERT)
-		return
+	if flying and activities.load_held(hud): return  # a cow, Oskar or a TESŁO hangs under it
 	if not flying:
 		var grounded := activities.grounded()
 		if not grounded.is_empty():

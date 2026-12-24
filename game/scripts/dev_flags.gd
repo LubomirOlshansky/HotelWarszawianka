@@ -30,7 +30,7 @@ const PHONE_SECONDS := 55.0
 
 ## Street exposure's production switches, through the same parsers as the explicit flags.
 const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=20261211", "--clock=11:00", "--time=day",
-		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on",
+		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on", "--pursuit=on",
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
@@ -147,6 +147,7 @@ var promo_heli := PackedFloat32Array()
 ## car and camera of promo_reel.gd, START s (6) after the city is up.
 ## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
 ## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## --reel=still,NAME[,START]: a still-shot reel's cast (still_reel.gd, data/still_reels/NAME.json).
 ## --reel=play,NAME[,TOP]: a mission played on the HUD's own stick and pedals for a gameplay reel
 ## (promo_play.gd: heli, kebab, police).
 ## Empty: none.
@@ -291,6 +292,9 @@ var ambulance_flag := ""
 ## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
 ## in a normal launch, none in a test run); --elka=stall (one stalls at the next light ahead).
 var wedding_flag := ""
+## Road life (street_pursuit.gd): --pursuit=now (the police after someone else, from close behind, then
+## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
+var pursuit_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
@@ -1430,6 +1434,8 @@ func parse_with(args: PackedStringArray) -> void:
 			ambulance_flag = arg.trim_prefix("--ambulance=")
 		elif arg.begins_with("--wedding="):
 			wedding_flag = arg.trim_prefix("--wedding=")
+		elif arg.begins_with("--pursuit="):
+			pursuit_flag = arg.trim_prefix("--pursuit=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):

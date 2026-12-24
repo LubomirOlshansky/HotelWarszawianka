@@ -1379,10 +1379,60 @@ func _check_beat(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("beat: the big kinds never came back")
 	digest.append("beat: quiet, entrances and the memory of kinds")
 	cs.clear()
+
+	# The police chase the player saw go past: its end is the next big scene, for a while, in the same paint.
+	cs._recency = RoadRules.Recency.new()
+	cs._next_kind = {true: "tow", false: ""}
+	var paint := Color(Traffic.PASAT_PAINT[2])
+	var police := ScenePolice.new()
+	police.traffic = traffic
+	cs.police = police
+	cs.caught_paint(paint)
+	_want_beat(cs._due_kind(true) == CrashScenes.CAUGHT and cs._due_kind(false) != CrashScenes.CAUGHT, "the chase's end is not the next big scene")
+	_want_beat(cs.place(from, Vector2.RIGHT, true, spot, CrashScenes.CAUGHT), "the chase's end found no place")
+	if not cs.scene.is_empty():
+		var held: Traffic.Driver = cs.scene["drivers"][1]
+		_want_beat(held.kind == Traffic.Kind.TAXI and held.shape == Models.TAXI_PASAT and held.paint == paint, "another car was caught")
+		_want_beat(cs.scene["people"].size() == CrashScenes.CAUGHT_PEOPLE.size(), "the caught car's people are missing")
+		cs.clear()
+		_want_beat(cs._due_kind(true) == CrashScenes.CAUGHT, "a missed end did not come again")
+		cs.place(from, Vector2.RIGHT, true, spot, CrashScenes.CAUGHT)
+		_scene_view(traffic, Vector3(spot.x, 0.0, spot.y))
+		pos[0].x = spot.x - 15.0
+		await process_frame
+		for i in 8:
+			cs.step(CrashScenes.TICK)
+		_want_beat(cs._due_kind(true) != CrashScenes.CAUGHT, "the chase ends twice")
+		cs.clear()
+	cs.caught_paint(paint)
+	cs._recency = RoadRules.Recency.new()
+	cs._clock += CrashScenes.CAUGHT_LIFE
+	_want_beat(cs._due_kind(true) != CrashScenes.CAUGHT, "the chase's end came long after it")
+	cs.police = null
+	police.free()
+	digest.append("the chased car is found once, in its own paint")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
 	await process_frame
+
+
+## police.gd's cars for a scene: a patrol car from the traffic's pool, and its leaving.
+class ScenePolice extends Node:
+	var traffic: Traffic
+
+	func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int) -> Traffic.Driver:
+		var d := traffic.add_police(e, lane, s, shape)
+		traffic.park(d, e, s, at, yaw, lane)
+		return d
+
+	func scene_leave(d: Traffic.Driver) -> void:
+		traffic.remove(d)
+
+
+func _want_beat(ok: bool, problem: String) -> void:
+	if not ok:
+		problems.append("beat: " + problem)
 
 
 ## The walkers' footway of the parcels' street: a band 2.2 to 4.2 m from its right kerb.

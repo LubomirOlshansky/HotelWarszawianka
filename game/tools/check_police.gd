@@ -1682,7 +1682,7 @@ func _police_map() -> void:
 	p._hud_frame()
 	_case("map on a rescue and in the air", rescue and hud.limit[0] == 0 and hud.patrols.is_empty(), "no sign on a rescue %s, none of it flying" % rescue)
 	p.flying = false
-	for role: String in ["club", "crash", "escort", "ambulance", "trap"]:
+	for role: String in ["club", "crash", "escort", "ambulance", "pursuit", "trap"]:
 		u.set_role(role)
 		p._hud_frame()
 		_case("map no shield for " + role, hud.patrols.is_empty() and hud.blocks.is_empty(), "%s" % [hud.patrols])
@@ -1777,7 +1777,7 @@ func _chase_eligibility() -> void:
 			and wallet.respect == 0 and wallet.escapes_total == 0
 			and logs.any(func(line: String) -> bool: return "no chase: no eligible unit (ram)" in line),
 			"a crash-scene ram logs the missing pursuer without starting or rewarding a chase")
-	for role: String in ["guard", "club", "crash"]:
+	for role: String in ["guard", "club", "pursuit", "crash"]:
 		scene.set_role(role)
 		p._start_chase(1, scene, "check")
 		_case("CH-12 direct %s" % role, p.phase == Police.Phase.CALM and scene.role() == role,
@@ -1797,6 +1797,37 @@ func _chase_eligibility() -> void:
 	await _steps(Police.SEARCH + Police.UNSEEN + 1.0)
 	_case("CH-03 lost pursuer", p.phase == Police.Phase.CALM and wallet.respect == 0 and wallet.escapes_total == 0,
 			"losing the last pursuer ends the chase without escape credit")
+
+
+## The police after someone else (road_life.gd's pursuit): one unit of the shared pool, only with
+## PURSUIT_SPARE left, that sees no offence, takes no part in a chase of the player and is hit for free.
+func _pursuit_unit() -> void:
+	_fresh(true)
+	var d: FakeDriver = p.pursuit_car(0, 0, 505.0)
+	var u: Unit = p._unit_of.get(d)
+	_case("pursuit takes one unit", u != null and u.role() == "pursuit" and d.lights and p._free.size() == Police.POOL - 1,
+			"%d units left" % p._free.size())
+	if u == null:
+		return
+	d.pos = car.global_position + Vector3(-12.0, 0.0, 0.0)
+	d.yaw = -PI * 0.5
+	car.vel = Vector3(p._limit + Police.SPEED_OVER + 8.0, 0.0, 0.0)
+	traffic.bumped_police.emit(d, Police.RAM + 1.0)
+	await _steps(3.0)
+	_case("pursuit ignores the player", p.phase == Police.Phase.CALM and p.strikes == 0 and u.role() == "pursuit" and d.lights,
+			"a ram and speeding beside it: phase %d, strikes %d" % [p.phase, p.strikes])
+	var patrol: Unit = _patrol(470.0)
+	p._start_chase(1, patrol, "check")
+	await _steps(Police.LEVEL_HOLD + 2.0)
+	_case("pursuit never joins a chase", p.phase == Police.Phase.CHASE and not u in p._engaged and u.role() == "pursuit",
+			"beside a chase of the player")
+	p.pursuit_leave(d)
+	_case("pursuit gives the unit back", d == null or not d.active or u.role() == "patrol", "gone, or a patrol in view")
+	_fresh(true)
+	for i in Police.POOL - Police.PURSUIT_SPARE:
+		p.scene_car(0, 0, 600.0 + i * 10.0, Vector3(600.0 + i * 10.0, 0.0, 12.0), 0.0, 0)
+	_case("pursuit leaves units for a chase", p.pursuit_car(0, 0, 505.0) == null and p._free.size() == Police.PURSUIT_SPARE,
+			"%d units free" % p._free.size())
 
 
 ## Both kinds of chase report the distance that actually triggered the search.
@@ -2035,6 +2066,7 @@ func _chase_regressions() -> void:
 	_raid_during_search()
 	_raid_during_chase()
 	await _chase_eligibility()
+	await _pursuit_unit()
 	_scripted_ram()
 	_search_distance_log()
 	_autopilot_objective()
