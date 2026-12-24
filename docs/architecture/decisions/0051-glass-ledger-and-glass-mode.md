@@ -26,3 +26,4 @@ Profiles outgrow the 128 slots of the code's fraction, or a phone bench shows Me
 ## History
 
 - 2026-12-21: first version, with towers A1a-A2.
+- 2026-12-23: the optics and tables are compiled out of both shader copies on every tier (`NO_GLASS_TABLES` in building.gdshader): +0.88 ms of GPU on the Galaxy A56 with `glass_mode` on or off. Bringing them back on Ultra and Max needs its own phone test.

@@ -608,6 +608,8 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(message.get("id") == EvTow.STORY_ID and "Plac Konstytucji" in message.text[1]
 			and "placu Konstytucji" in message.text[0] and _director.inbox().is_empty(),
 			"declining Bartek delivers his bilingual SMS without a miss")
+	chapter.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, true]
+	_ok(chapter.phone_story([], _director.inbox()).action != "blocked", "in flight the phone tells the player to land for Bartek, who is flown for")
 	t.call_in = 0.1
 	_frames(10.0)
 	_ok(t.idle(), "the activity's own clock cannot ring Bartek again after the SMS")
@@ -651,7 +653,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.ring()
 	_hud.press(0)
 	_hud.press(1)
-	_ok(t.idle() and t.job.is_empty() and _toasted("Spoko, poczekam"), "the offer declined: he will wait")
+	_ok(t.idle() and t.job.is_empty() and _toasted("Poczekam. Mam 0"), "the offer declined: he will wait")
 	_pos = Vector3(90000.0, 0.0, 90000.0)
 	t.ring()
 	_hud.press(0)
@@ -670,7 +672,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 			"the pickup ring: dashed, amber, Bartek waving beside his car")
 	_ok(t.has_target() and _director.targeted() == t and t.target_position() == car and t.target_colour() == EvTow.PICK_COLOUR
 			and t.stop_spot() == Vector3.INF, "the arrow leads to the car; no stop assist for a ring that is flown to")
-	_ok(_toasted("W górę! Leć do") and not _toasted("Do śmigłowca"), "lifted by LECĘ!: the toast says fly to the car, not go find the helicopter")
+	_ok(_toasted("Leć do") and not _toasted("Do śmigłowca"), "lifted by LECĘ!: the toast says fly to the car, not go find the helicopter")
 	_flying = false
 	_frames(0.5)
 	_ok("Do śmigłowca" in _hud.status and _hud.tint == EvTow.PICK_COLOUR, "landed again: the status line says take the helicopter")
@@ -808,7 +810,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	var bartek: float = t.call_in
 	_hover(m + Vector3(50.0, 30.0, 0.0))
 	_frames(0.5)
-	_ok(_toasted("Rozładowane"), "from the air: the hint to hook it on")
+	_ok(_toasted("Puste"), "from the air: the hint to hook it on")
 	_free = false
 	_hover(m + Vector3(2.0, 8.0, 0.0))
 	_frames(1.5)

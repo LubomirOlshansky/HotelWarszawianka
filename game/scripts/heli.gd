@@ -7,6 +7,12 @@ extends Node3D
 ## about 1.5 m above it, and the skids never go below the ground, a bridge deck
 ## or a roof. When the city's lights are on (`lights`, set by the game) a red
 ## beacon and a white strobe blink, and a searchlight throws a pool on the ground.
+##
+## Two bodies on the same skids, the same rotor height and the same rope: the boxes below on Low and
+## Medium, heli_body.gd's on High and above (`dress`).
+
+const Models := preload("res://scripts/models.gd")
+const HeliBody := preload("res://scripts/heli_body.gd")
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -167,14 +173,24 @@ var _nav: Array[StandardMaterial3D] = []
 func add_nav_lights() -> void:
 	_nav.append(_glow_box(Vector3(0.35, 0.22, 0.35), Vector3(-1.15, 0.1, 0.2), Color("#ff3020")))
 	_nav.append(_glow_box(Vector3(0.35, 0.22, 0.35), Vector3(1.15, 0.1, 0.2), Color("#2aff6a")))
-	_nav.append(_glow_box(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.2, 7.0), Color("#f4f6ff")))
-	_nav.append(_glow_box(Vector3(1.3, 0.7, 0.12), Vector3(0, 0.35, -2.05), Color("#ffd690")))
+	_nav.append(_glow_box(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.0, 7.5) if rich else Vector3(0, 1.2, 7.0), Color("#f4f6ff")))
+	if not rich:  # the rich body's cabin is lit by itself
+		_nav.append(_glow_box(Vector3(1.3, 0.7, 0.12), Vector3(0, 0.35, -2.05), Color("#ffd690")))
 var _beacon: StandardMaterial3D
 var _strobe: StandardMaterial3D
 var _search: MeshInstance3D
 var _search_beam: MeshInstance3D
 var _blink := 0.0
+## The rich body's night glow as last set (-1: not yet).
+var _glow := -1.0
+var _blur: StandardMaterial3D
+## Which body it wears (`dress`).
+var rich := false
+## The tilting node, and the body's parts under it (all but the beacon and the strobe).
 var _body: Node3D
+var _parts: Node3D
+var _beacon_box: MeshInstance3D
+var _strobe_box: MeshInstance3D
 var _rotor: Node3D
 var _tail_rotor: Node3D
 var _shadow: MeshInstance3D
@@ -184,15 +200,33 @@ var _spin := 0.0
 
 
 func _ready() -> void:
-	_body = _make_body()
+	_body = Node3D.new()
+	_body.position.y = HeliBody.PIVOT
 	add_child(_body)
 	_shadow = _make_shadow()
 	add_child(_shadow)
 	_make_lights()
+	dress(Models.rich_road)
+
+
+## Puts on the body for the quality: the rich one on High and above. A new quality shows at the next
+## take-off (`place`), never in flight, so a change of level is not a hitch in the air; the rich
+## body is the cheaper one in draw calls, so a phone that drops a level gains nothing by a swap.
+func dress(want_rich: bool) -> void:
+	if _parts != null and want_rich == rich:
+		return
+	rich = want_rich
+	if _parts != null:
+		_parts.free()
+	_parts = _make_rich_body() if rich else _make_body()
+	_body.add_child(_parts)
+	_beacon_box.position = HeliBody.BEACON_AT - Vector3(0.0, HeliBody.PIVOT, 0.0) if rich else BEACON_AT
+	_strobe_box.position = HeliBody.STROBE_AT - Vector3(0.0, HeliBody.PIVOT, 0.0) if rich else STROBE_AT
 
 
 ## Puts the helicopter somewhere new without sliding there.
 func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
+	dress(Models.rich_road)
 	global_position = at
 	rotation.y = yaw
 	yaw_rate = 0.0
@@ -515,11 +549,18 @@ func _update_shadow(x: float, z: float) -> void:
 	_shadow_mat.albedo_color.a = lerpf(0.6, 0.36, h)
 
 
+## The boxes' beacon and strobe, from the pivot (the rich body's are in heli_body.gd).
+const BEACON_AT := Vector3(0, 2.26, 6.75)
+const STROBE_AT := Vector3(0, -0.82, 0.6)
+
+
 ## Beacon (red, on the fin), strobe (white, under the belly) and the searchlight:
 ## a pool on whatever is below, a little ahead, and a faint beam down to it.
 func _make_lights() -> void:
-	_beacon = _glow_box(Vector3(0.22, 0.16, 0.22), Vector3(0, 2.26, 6.75), Color("#ff2a1c"))
-	_strobe = _glow_box(Vector3(0.2, 0.08, 0.2), Vector3(0, -0.82, 0.6), Color("#f4f6ff"))
+	_beacon = _glow_box(Vector3(0.22, 0.16, 0.22), BEACON_AT, Color("#ff2a1c"))
+	_beacon_box = _body.get_child(-1)
+	_strobe = _glow_box(Vector3(0.2, 0.08, 0.2), STROBE_AT, Color("#f4f6ff"))
+	_strobe_box = _body.get_child(-1)
 	var glow := load("res://scripts/models.gd").glow_material() as ShaderMaterial
 	_search = MeshInstance3D.new()
 	var st := SurfaceTool.new()
@@ -578,6 +619,11 @@ func _update_lights(dt: float, x: float, z: float) -> void:
 	var night := lights > 0.001
 	_search.visible = night and searchlight
 	_search_beam.visible = night and searchlight
+	if rich and _glow != lights:
+		_glow = lights
+		HeliBody.material().emission_energy_multiplier = lights
+		# The sweep is unshaded: dimmed with the day, or its pale rim would shine at night.
+		_blur.albedo_color = Color.WHITE.lerp(Color(0.35, 0.36, 0.45, 0.7), lights)
 	for m: StandardMaterial3D in _nav:
 		m.emission_energy_multiplier = 4.0 if night else 0.0
 	if not night:
@@ -630,12 +676,52 @@ func _make_shadow() -> MeshInstance3D:
 	return mi
 
 
+## The rich body's four pieces (heli_body.gd): hull, blades, their sweep and the tail fan.
+func _make_rich_body() -> Node3D:
+	var root := Node3D.new()
+	var o := Vector3(0.0, -HeliBody.PIVOT, 0.0)
+	var meshes := HeliBody.meshes()
+	_part(root, meshes[0], HeliBody.material())
+	_rotor = _part(root, meshes[1], HeliBody.material())
+	_rotor.position = o + HeliBody.ROTOR_AT
+	_tail_rotor = _part(root, meshes[2], HeliBody.material())
+	_tail_rotor.position = o + HeliBody.FAN_AT
+	var blur := _blur_material()
+	_blur = blur
+	_glow = -1.0
+	blur.albedo_color = Color.WHITE
+	blur.vertex_color_use_as_albedo = true
+	blur.vertex_color_is_srgb = true
+	blur.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var disc := _part(root, HeliBody.disc_mesh(), blur)
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.position = o + HeliBody.ROTOR_AT + Vector3(0.0, 0.03, 0.0)
+	return root
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+## The see-through material of the blades' sweep.
+func _blur_material() -> StandardMaterial3D:
+	var blur := StandardMaterial3D.new()
+	blur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blur.albedo_color = Color(0.16, 0.17, 0.19, 0.16)
+	blur.render_priority = AFTER_POST
+	return blur
+
+
 func _make_body() -> Node3D:
 	# A red-and-white rescue helicopter from boxes, readable at pixel scale. No
 	# markings. The front is -Z; the pivot sits in the cabin so it tilts naturally.
 	var root := Node3D.new()
-	root.position.y = 1.6
-	var o := Vector3(0, -1.6, 0)
+	var o := Vector3(0, -HeliBody.PIVOT, 0)
 	var red := Color("#c8322b")
 	var white := Color("#f2efe8")
 	var glass := Color("#2f3f52")
@@ -679,12 +765,7 @@ func _make_body() -> Node3D:
 	cyl.height = 0.02
 	cyl.radial_segments = 24
 	cyl.rings = 1
-	var blur := StandardMaterial3D.new()
-	blur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	blur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	blur.albedo_color = Color(0.16, 0.17, 0.19, 0.16)
-	blur.render_priority = AFTER_POST
-	cyl.material = blur
+	cyl.material = _blur_material()
 	disc.mesh = cyl
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	disc.position = o + Vector3(0, 3.42, -0.2)

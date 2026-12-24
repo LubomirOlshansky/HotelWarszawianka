@@ -11,6 +11,7 @@ extends SceneTree
 ##  6. a roof inside the ring is not a delivery; dragging the load along the ground is not careful.
 ## Prints "check_sling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_sling.gd
+const Fakes := preload("res://tools/fakes.gd")
 const Heli := preload("res://scripts/heli.gd")
 const Sling := preload("res://scripts/sling.gd")
 const DT := 1.0 / 60.0
@@ -20,15 +21,11 @@ var bad: Array[String] = []
 
 
 ## Flat ground with one house, HOUSE m tall, on `block`.
-class World:
-	extends Node3D
+class World extends Fakes.FlatMap:
 	const HOUSE := 18.0
 	var block := Rect2()
 
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-
-	func top_height(x: float, z: float, r: float) -> float:
+	func top_height(x: float, z: float, r := 0.0) -> float:
 		return HOUSE if block.has_area() and block.grow(r).has_point(Vector2(x, z)) else 0.0
 
 

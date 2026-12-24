@@ -606,7 +606,6 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Police := preload("res://scripts/police.gd")
 const Packs := preload("res://scripts/packs.gd")
-const PHONE_WIDTH := 667.0
 var _placeholder := RegEx.create_from_string("\\{[^{}]+\\}")
 
 
@@ -700,13 +699,13 @@ func _expand(text: String, tag: String, k: int, values: Dictionary, key: String)
 	return variants
 
 
-## The ticker wraps at half the safe phone width. Shape with its font and
+## The words of the one message line (hud.gd LINE_W). Shape with its font and
 ## word wrapping, including a mandatory break or a very wide unbroken word.
 func _measure(variants: Array, heads: Array) -> Dictionary:
 	var worst := [0, 0, 0]
 	var longest := ""
 	var paragraph := TextParagraph.new()
-	paragraph.width = Hud.ticker_width(PHONE_WIDTH)
+	paragraph.width = Hud.LINE_W - Hud.LINE_LEFT - Hud.LINE_RIGHT
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	for head: String in heads:
 		for body: String in variants:
@@ -716,7 +715,7 @@ func _measure(variants: Array, heads: Array) -> Dictionary:
 				worst[0] = text.length()
 			worst[1] = maxi(worst[1], Messages.word_count(text))
 			paragraph.clear()
-			paragraph.add_string(text, ThemeDB.fallback_font, int(UiKit.T_HINT))
+			paragraph.add_string(text, ThemeDB.fallback_font, int(Hud.LINE_TEXT))
 			worst[2] = maxi(worst[2], paragraph.get_line_count())
 	return {"peak": worst, "example": longest}
 
