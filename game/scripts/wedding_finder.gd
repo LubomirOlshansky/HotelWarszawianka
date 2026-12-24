@@ -14,6 +14,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Portraits := preload("res://scripts/portraits.gd")
 
 const LAYER := 20
 ## The picture's shape and its size in the album (px).
@@ -29,6 +30,8 @@ const FLASH := 0.28
 ## The paper round a print, and under it for the words (pt).
 const EDGE := 9.0
 const FOOT := 62.0
+## The face beside a spoken line (pt).
+const FACE := 34.0
 ## The stamp's ink by verdict (wedding_shoot.gd `Verdict`).
 const INKS := [UiKit.STAMPS[0], UiKit.STAMPS[1], UiKit.STAMPS[2]]
 
@@ -41,6 +44,7 @@ var _next: Button
 var _call: Label
 var _line: Label
 var _line_box: PanelContainer
+var _face: Control
 var _left: Label
 var _thumbs: Array[Control] = []
 var _print: Control
@@ -73,7 +77,13 @@ func _ready() -> void:
 	_line_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_line_box.visible = false
 	add_child(_line_box)
-	_line = _label(UiKit.font_for(600), UiKit.INK, _line_box)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_line_box.add_child(row)
+	_face = Portraits.badge(FACE)
+	row.add_child(_face)
+	_line = _label(UiKit.font_for(600), UiKit.INK, row)
+	_line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_left = _label(UiKit.font_for(600), UiKit.INK)
 	_shutter = _button("wedding_shutter")
 	_shutter.text = Lang.pick("FOTKA", "PHOTO")
@@ -133,6 +143,8 @@ func _lay_out() -> void:
 	box.content_margin_right = box.content_margin_left
 	_line_box.add_theme_stylebox_override("panel", box)
 	_line.add_theme_font_size_override("font_size", roundi(UiKit.T_HINT * pt))
+	_face.custom_minimum_size = Vector2.ONE * FACE * pt
+	_line_box.get_child(0).add_theme_constant_override("separation", roundi(8.0 * pt))
 	_place_line()
 	UiKit.style_button(_shutter, UiKit.Kind.PRIMARY, pt, UiKit.T_BODY, UiKit.R_PILL)
 	_shutter.size = Vector2.ONE * SHUTTER * pt
@@ -193,10 +205,12 @@ func live(on: bool, left := 0, can_leave := false) -> void:
 	_next.visible = on and can_leave
 
 
-## A line under the picture, half over the frame's edge: nobody's feet are behind it ("" for none).
-func say(words: String) -> void:
+## A line under the picture, half over the frame's edge: nobody's feet are behind it ("" for none). `who` says it: their
+## face stands beside it ("" for the game's own hint).
+func say(words: String, who := "") -> void:
 	_line_box.visible = words != ""
 	_line.text = words
+	Portraits.set_badge(_face, who, UiKit.GOLD)
 	_place_line()
 
 
