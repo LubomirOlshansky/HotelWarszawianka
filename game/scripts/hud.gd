@@ -2239,10 +2239,6 @@ func _perf_lines() -> String:
 	return "\n".join(lines.slice(0, 2))
 
 
-func perf_visible() -> bool:
-	return bool(_wants.get(_perf, false))
-
-
 ## Loop 2b: the bench's result: a card in the middle with the numbers (monospace, the same
 ## text as the clipboard's), KOPIUJ · COPY and ZAMKNIJ · CLOSE (44 pt). Loop 2e: the buttons
 ## sit in its title row and the numbers wrap to the card, so it fits a phone without shrinking.
@@ -2259,10 +2255,6 @@ func show_bench_card(text: String) -> void:
 func hide_bench_card() -> void:
 	if _bench_card != null:
 		_bench_card.visible = false
-
-
-func bench_card_visible() -> bool:
-	return _bench_card != null and _bench_card.visible
 
 
 func _build_bench_card() -> void:

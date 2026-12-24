@@ -1009,10 +1009,6 @@ func pub_bed(on: bool) -> void:
 		release("pub")
 
 
-func pub_inside() -> bool:
-	return _pub_on
-
-
 ## Birds now and then by day (not in the rain); at night, rarely, a far siren or a dog.
 func _events(dt: float, daylight: float, raining: float) -> void:
 	_event_wait -= dt

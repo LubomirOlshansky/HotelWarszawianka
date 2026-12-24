@@ -131,9 +131,6 @@ const STADIUM_STAIR := Color("#e0701a")
 const STAIR_REACH := 270.0
 ## The stairs' light lines: one per step (F's drone photo, 2026-11-21).
 const STAIR_STEP := 0.6
-## F (2026-11-21): the flights read as dark slabs with thin stripes from the heli's 485 m view.
-## Each line is now over half the step, so a flight reads as a glowing ladder.
-const STAIR_LINE := 0.36
 ## The handrail light: its height over the treads and its bright warm white (F's night photo).
 const STAIR_RAIL := 0.95
 const STADIUM_RAIL := Color("#f2822a")
@@ -2045,9 +2042,7 @@ const TG_PARAPET := Color("#b9b8b3")      # light grey parapet & coping
 const TG_SHOP_GLASS := Color("#50636b")   # ground-floor shop glass (M_PAVILION at night)
 const TG_UPPER_GLASS := Color("#4a5a63")  # upper ribbon windows
 const TG_SKY_GLASS := Color("#6f8590")    # skylight strip glazing
-const TG_VENT := Color("#a8aaac")         # rooftop vent boxes
 const TG_H_PLINTH := 0.4
-const TG_H_GROUND := 3.6
 const TG_H_ROOF := 7.0
 const TG_H_TOP := 7.6
 ## Generic Polish shop words already present in neon_signs.gd (no real brands).

@@ -4043,7 +4043,6 @@ const BBC_BASE := Color("#b9b5ab")
 const BBC_TIMBER_DARK := Color("#5a4535")
 const BBC_LEAF := Color("#4f8a46")
 const BBC_BARREL := Color("#7a583a")
-const BBC_SAIL := Color("#f8f6ee")
 const BBC_CHAIR := Color("#f1efe8")
 
 ## Pawilon Tańca i Innych Sztuk Performatywnych (Wybrzeże Kościuszkowskie 22): OSM's `Pawilon
@@ -4513,15 +4512,6 @@ func _bbc_dark_quad(u0: float, u1: float, y0: float, y1: float, v: float, side: 
 	var p1 := _w(u1, v)
 	_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, y1, p0.y),
 			Vector3(_b.x, 0.0, _b.y) * side, col)
-
-
-## A glazed door on the river face: a dark frame and a pane of glass in it.
-func _bbc_door(u: float, hv: float, side: float, g: float) -> void:
-	_lbox(u, hv + 0.03, 1.0, 0.03, g, g + 2.8, PAL_IRON)
-	_mode = M_PAVILION
-	_bbc_dark_quad(u - 0.8, u + 0.8, g + 0.1, g + 2.65, hv + 0.10, side, PAL_GLASS_NAVY)
-	_mode = M_STONE
-	_lbox(u, hv + 0.12, 0.04, 0.02, g + 0.1, g + 2.65, PAL_IRON)
 
 
 ## A white metal chair: a seat block and a thin back on the side away from the table.
