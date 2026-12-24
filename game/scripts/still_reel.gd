@@ -101,7 +101,8 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(r)
 	r.call("setup", spec, map)
-	for line: String in r.call("report"):
+	# A directed take (promo_play.gd) leaves by its cut, not by a loop: the slow loop check is for still shots.
+	for line: String in (r.call("report") if v[0] == "still" else []):
 		print("still reel: ", line)
 	return r
 
