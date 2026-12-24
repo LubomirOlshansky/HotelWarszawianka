@@ -51,6 +51,7 @@ from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
+import kladka_ground
 import mdm_square_ground
 import heli_reel_ground
 import krasinskich_ground
@@ -201,8 +202,12 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Zbawiciela (16 trees, 5 surfaces), Hala Mirowska (16 trees, 153 parked cars) and Zamek Ujazdowski (195 trees,
 # 7 parked cars, 42 surfaces), 2026-12-24: trees3d 314352 -> 315714, trees3d_crown 52392 -> 52619,
 # parked 24140 -> 24780, surfaces 1686 -> 1733.
-EXPECTED = {"trees3d": 315714, "pois": 7552, "trees3d_crown": 52619, "parked": 24780,
-            "surfaces": 1733, "markings": 19473, "symbols": 3840, "lamps": 11596,
+# The car park south of Varso (tools/varso_lot.py v6): a concrete slab with 11 patches, 160 more parked cars and no
+# bay lines on it; 26 parked cars on Świętokrzyska (road_objects.json): parked 24780 -> 25524, surfaces 1733 -> 1745,
+# markings 19473 -> 18952. The Praga bank by the Abakanowicz footbridge (tools/kladka_ground.py): 147 trees and
+# 125 bushes, trees3d 315714 -> 317346, trees3d_crown 52619 -> 52891.
+EXPECTED = {"trees3d": 317346, "pois": 7552, "trees3d_crown": 52891, "parked": 25524,
+            "surfaces": 1745, "markings": 18952, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -379,6 +384,8 @@ def main() -> int:
     report("FAIL" if square else "OK", "plac Trzech Krzyzy", square or "limes, knee rails, slabs and the grey cycle path in place")
     praga_beach_check(data, report)
     bulwar_syrenka_check(data, report)
+    bank = kladka_ground.check(data)
+    report("FAIL" if bank else "OK", "footbridge bank", bank or "wood, groyne and lawns in place, no tree on a way")
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")

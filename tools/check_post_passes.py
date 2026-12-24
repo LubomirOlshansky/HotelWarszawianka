@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
     import signal_bindings
     import bake_furniture
     return [
@@ -60,6 +60,8 @@ def passes(map_dir):
         ("varso_lot", lambda d: varso_lot.apply(d)),
         # The Praga bank at Most Świętokrzyski (2026-12-22): beach and woods, replaces its own tag
         ("praga_beach", lambda d: praga_beach.apply(d)),
+        # The Praga bank at the footbridge (2026-12-24): wood, groyne and lawns, replaces its own tag
+        ("kladka_ground", lambda d: kladka_ground.apply(d)),
         # WTS DESKA's garden, lawn and car park (2026-12-18), before barrier_gates (it reads the hedges)
         ("deska_ground", lambda d: deska_ground.apply(d)),
         # Plac Trzech Krzyży after its rebuild (2026-12-22), before barrier_gates (it reads the rails)

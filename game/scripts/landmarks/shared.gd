@@ -1364,6 +1364,10 @@ const KL_ROW := 0.42
 const KL_BACK := Vector2(0.75, 0.35)
 
 
+## The share of a bay's width that the seat rows take; the rest is the tall slope of boards behind them.
+const KL_TREADS := 0.5
+
+
 ## Seats are built where the bay is at least this much wider than the deck.
 const KL_SEAT_MIN := 1.2
 
@@ -1465,7 +1469,7 @@ static func kladka_plan(st: Dictionary) -> Dictionary:
 				var y := c.y
 				if rows > 0:
 					var e2 := _kl_extra(bays, taper, s + i * 0.62, side)
-					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, (k + 0.6) / rows)
+					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, KL_TREADS * (k + 0.6) / rows)
 					p = Vector2(c.x, c.z) + r * t
 					face = -r
 					y += KL_ROW * (k + 1)

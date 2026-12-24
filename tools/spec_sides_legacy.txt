@@ -209,7 +209,6 @@ kazimierz_sakramentki.md
 kazimierzowski.md
 kemal.md
 kiersnowska.md
-kladka.md
 klif.md
 klinika_dermatologiczna.md
 klopotowskiego_18.md

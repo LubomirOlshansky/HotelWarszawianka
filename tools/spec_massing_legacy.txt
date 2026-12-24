@@ -68,7 +68,6 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kordegarda.md
 kosciuszkowcy.md

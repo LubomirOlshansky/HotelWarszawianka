@@ -674,6 +674,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # neither OSM nor the tree scan has (tools/praga_beach.py).
     import praga_beach
     print(praga_beach.apply(out))
+    # The Praga bank at the footbridge (reel frame, 2026-12-24): its closed wood, green groyne and the
+    # lawns at the foot of Okrzei (tools/kladka_ground.py); after kladka, whose line it keeps off.
+    import kladka_ground
+    print(kladka_ground.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground

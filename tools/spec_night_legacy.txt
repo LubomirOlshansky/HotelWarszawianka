@@ -80,7 +80,6 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kopernik.md
 kordegarda.md
