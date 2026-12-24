@@ -46,7 +46,8 @@ var _auto_heavy := 0.0
 ##   SMOOTH_LATE of the refreshes with the GPU's extras untouched, and no heavy flight), from the
 ##   next launch. There it is watched all the time, hot or cool, driving and flying: RISE_BAD seconds of
 ##   AUTO_TALLY too slow, or a heavy flight, and it steps back live and stays back for this build.
-##   A launch at it that never got going (as `quality_pending`) does the same.
+##   A session at it that died in the foreground (a crash, a memory kill: `auto_rise_pending` is set until the
+##   game leaves in order) does the same.
 const MEDIUM_FLOOR := 33.0
 const RISE_CALM := 3
 const SMOOTH_LATE := 0.08
@@ -57,14 +58,13 @@ const RISE_BAD := 45.0
 const RISE_LATE := 0.15
 const RISE_LATE_MEDIUM := 0.4
 const AIR_TALLY := 30.0
-## Ultra's 4096 shadow map and MSAA need memory: no rise to it on an Android phone with less (GiB; 0 = unknown).
+## Ultra's 4096 shadow map and MSAA need memory: no rise to it on a phone with less, iPhone or Android (GiB).
 const ULTRA_RAM_GIB := 5.0
 var _auto_slow := 0.0
 var _auto_smooth := 0.0
 var _rise_on := false
 var _rise_s := 0.0
 var _rise_bad := 0.0
-var _rise_pending_s := -1.0
 var _air_s := 0.0
 var _air_heavy := 0.0
 var _auto_done := false
@@ -121,10 +121,8 @@ func launch(m: Object) -> void:
 	if m.settings.quality_guarded:
 		print("quality: the last launch at Experimental never got going · Ultra this time (settings.gd quality_pending)")
 	_arm(m)
-	# A run that saves nothing keeps nothing to guard with.
-	_rise_pending_s = 0.0 if _rise_on and m.quality_choice == Tiers.AUTO and m.settings.persistent else -1.0
-	m.settings.auto_rise_pending = _rise_pending_s >= 0.0
-	if _pending_s >= 0.0 or _rise_pending_s >= 0.0:
+	m.settings.auto_rise_pending = _rise_on and m.quality_choice == Tiers.AUTO and m.settings.persistent
+	if _pending_s >= 0.0 or m.settings.auto_rise_pending:
 		m.settings.save()
 
 
@@ -153,10 +151,13 @@ func _saved_level(m: Object) -> int:
 
 ## Whether Auto may try the level above `base` on this phone.
 static func can_rise(base: int) -> bool:
-	if base >= Tiers.ULTRA or Tiers.mac or GpuQuirks.lite():
-		return false
-	var ram := Tiers.ram_gib() if base == Tiers.HIGH and OS.get_name() == "Android" else 0.0
-	return ram <= 0.0 or ram >= ULTRA_RAM_GIB
+	return base < Tiers.ULTRA and not Tiers.mac and not GpuQuirks.lite() \
+			and (base < Tiers.HIGH or has_ultra_memory(OS.get_name(), Tiers.ram_gib()))
+
+
+## Ultra on a phone needs ULTRA_RAM_GIB; one that doesn't say how much it has doesn't get it.
+static func has_ultra_memory(os_name: String, ram: float) -> bool:
+	return ram >= ULTRA_RAM_GIB or not os_name in ["iOS", "Android"]
 
 
 ## What was measured on another level of this phone's, or before these were kept, says nothing now: gone.
@@ -173,7 +174,7 @@ func _forget_old(s: Object, base: int) -> void:
 		s.auto_calm = maxi(int(s.auto_calm), DROP_CALM - 1)
 		_forget_rise(s)
 	elif bool(s.auto_rise_pending):
-		print("quality: the last launch at the level above never got going, back to the phone's own")
+		print("quality: the last session at the level above died, back to the phone's own")
 		s.auto_rise = 0
 		s.auto_rise_no = true
 	s.auto_rise_pending = false
@@ -202,7 +203,6 @@ func _count_smooth(s: Object, smooth: bool) -> void:
 ## The level above could not be held: back to the phone's own now, for this build.
 func _rise_down(m: Object, why: String) -> void:
 	_rise_on = false
-	_rise_pending_s = -1.0
 	m.settings.auto_rise = 0
 	m.settings.auto_rise_no = true
 	m.settings.auto_rise_pending = false
@@ -300,6 +300,9 @@ func resumed(m: Object) -> void:
 	if _base < 0 or m.quality_choice != Tiers.AUTO:
 		return
 	var level := auto_level(m, _base, false)
+	if _rise_on and m.settings.persistent:
+		m.settings.auto_rise_pending = true
+		m.settings.save()
 	live_steps = 0  # the earned level replaces the live steps of the stretch before the background
 	_up_locked = false
 	_stepped_up = false
@@ -372,12 +375,6 @@ func frame(m: Object, dt: float) -> void:
 		if _pending_s >= PENDING_CLEAR_S:
 			_pending_s = -1.0
 			m.settings.quality_pending = false
-			m.settings.save()
-	if _rise_pending_s >= 0.0 and m.title == null and not m._opening_on:
-		_rise_pending_s += minf(dt, 0.1)
-		if _rise_pending_s >= PENDING_CLEAR_S:
-			_rise_pending_s = -1.0
-			m.settings.auto_rise_pending = false
 			m.settings.save()
 	if m.title == null and not m._opening_on:
 		heat = Thermal.status()

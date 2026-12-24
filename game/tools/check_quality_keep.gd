@@ -28,7 +28,7 @@ extends SceneTree
 ## - Medium at 34-50 fps is kept (Low caps at 30) but earns no calm session; under 33 it still drops;
 ## - steps down measured on another level of the phone's are forgotten, a new build needs one calm session;
 ## - three smooth sessions rise one level at the next launch, never past Ultra; too slow there, driving or in
-##   the air, steps back live and stays back; so does a launch that never got going; a heavy flight or a
+##   the air, steps back live and stays back; so does a session that died, however late; no Ultra under 5 GiB; a heavy flight or a
 ##   slow session starts the count again.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
@@ -867,7 +867,7 @@ func _rises() -> void:
 	_expect(m.quality == Tiers.ULTRA and int(m.settings.quality) == Tiers.AUTO, "three smooth sessions on High launch at Ultra (%s)" % Tiers.NAMES[m.quality])
 	_expect(bool(_settings().auto_rise_pending), "the launch is guarded")
 	_play(m, r[1], 600.0, 0.04)
-	_expect(m.quality == Tiers.ULTRA and not _settings().auto_rise_pending, "it holds Ultra while it is smooth")
+	_expect(m.quality == Tiers.ULTRA and _settings().auto_rise_pending, "it holds Ultra while it is smooth, still guarded after ten minutes")
 	Thermal.forced = Thermal.MODERATE
 	_play(m, r[1], 60.0, 0.3)
 	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "too slow later, also when hot: back to High at once, no step below it")
@@ -886,8 +886,17 @@ func _rises() -> void:
 	m = r[0]
 	_live(m, r[1], 70.0, 12.0, 0.0)
 	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "a collapse steps back one level, with no saved step (%s)" % Tiers.NAMES[m.quality])
-	_risen(Tiers.HIGH)
-	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a launch at Ultra that never got going isn't repeated")
+	r = _risen(Tiers.HIGH)
+	_play(r[0], r[1], 300.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a session at Ultra killed after five minutes isn't repeated")
+	r = _risen(Tiers.HIGH)
+	r[1].paused(r[0])
+	r[1].resumed(r[0])
+	_expect((r[0] as FakeMain).quality == Tiers.ULTRA and (_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH,
+			"back from the background it stays at Ultra and is guarded again")
+	for row: Array in [["iOS", 3.7, false], ["iOS", 5.5, true], ["iOS", 0.0, false], ["Android", 3.6, false],
+			["Android", 7.3, true], ["Android", 0.0, false], ["Linux", 0.0, true]]:
+		_expect(QualityKeep.has_ultra_memory(row[0], row[1]) == row[2], "Ultra on %s with %.1f GiB: %s" % row)
 	r = _risen(Tiers.HIGH)
 	r[1].paused(r[0])
 	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.ULTRA, "leaving early is no crash")

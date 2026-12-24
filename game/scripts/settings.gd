@@ -86,7 +86,7 @@ var device := OS.get_model_name()
 var auto_calm := 0
 ## Graphics settings review (2026-12-24), quality_keep.gd: Auto one level above the device's (`auto_rise` 0 or 1)
 ## after `auto_smooth` smooth sessions in a row; `auto_rise_no` when it could not hold it (this build),
-## `auto_rise_pending` while a launch at it has not got going. `auto_base` and `auto_build` are the
+## `auto_rise_pending` while a session at it is in the foreground. `auto_base` and `auto_build` are the
 ## device's level and the build all of these were measured on (-1 and "": a save from before).
 var auto_rise := 0
 var auto_smooth := 0

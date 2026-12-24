@@ -446,8 +446,9 @@ The table (`tiers.gd` `for_device`) is only the start. Auto then moves at most o
 | at that level: 45 s of 3 minutes under 51 fps (Medium: 36), or a quarter of 30 s of flight under 45 fps | back down now, no new try on this build |
 | the phone's own level changed in the table | all steps forgotten |
 
-GPUs with the lite shaders (Adreno 5xx and 6xx) never go above their level, and Android phones with under
-5 GiB never try Ultra. Max stays the player's own choice.
+GPUs with the lite shaders (Adreno 5xx and 6xx) never go above their level, and phones with under
+5 GiB (iPhone or Android) never try Ultra. A session at the level above that dies in the foreground, at any
+time, ends the try for this build. Max stays the player's own choice.
 
 ### 4.3 The governor (G1)
 
