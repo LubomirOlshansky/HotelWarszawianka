@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground, heli_reel_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -67,6 +67,8 @@ def passes(map_dir):
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # Aleje Ujazdowskie before Pod Gigantami (2026-12-23), stamped, replaces its own tag
         ("ujazdowskie_ground", lambda d: ujazdowskie_ground.apply(d)),
+        # The helicopter reel's bank and garden lane (2026-12-23), stamped, replaces its own tag
+        ("heli_reel_ground", lambda d: heli_reel_ground.apply(d)),
         # The car park beside Młotek (2026-12-22), stamped, replaces its own src
         ("mlotek_carpark", lambda d: mlotek_carpark.apply(d)),
         # Plac Powstańców Warszawy's gravel, walks and trees (2026-12-22), stamped, replaces its own

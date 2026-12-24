@@ -703,6 +703,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Aleje Ujazdowskie before Pod Gigantami (F 2026-12-23): grey cycle path, dry strips, the gate's setts.
     import ujazdowskie_ground
     print("ujazdowskie_ground: " + ujazdowskie_ground.apply(out))
+    # The helicopter reel's bank and garden lane (F 2026-12-23): the splash floor, the beach, the red strip.
+    import heli_reel_ground
+    print("heli_reel_ground: " + heli_reel_ground.apply(out))
     # The car park beside Młotek (F 2026-12-22): its blocks, setts, dashes and slabs; the cars, lamps and
     # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
     import mlotek_carpark

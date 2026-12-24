@@ -2411,7 +2411,7 @@ const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the co
 ## The stone portal's way out (F, 2026-12-11; powisle.gd `_buw_portal`): the middle of the corner's arc, 33 degrees.
 const BUW_PORTAL_DIR := Vector2(0.835, 0.55)
 ## SYRENKA, the ice-cream café in the ground floor of the north-west white block on Wybrzeże Kościuszkowskie
-## (F, 2026-12-11, v4 pin 4; powisle3.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
+## (F, 2026-12-11, v4 pin 4; leszczynska.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
 ## u WK_LODY_U along the block's street front (WK_A_FROM to WK_A_TO there), the hatch's world point, the
 ## front's direction (u growing north-west) and the way out to the street. The queue runs along -u.
 const WK_LODY_U := 112.6

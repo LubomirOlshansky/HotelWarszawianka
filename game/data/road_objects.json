@@ -1835,6 +1835,70 @@
           ]
         }
       ]
+    },
+    "leszczynska": {
+      "source": "Leszczyńska by the power station: cars half on the pavement (3D view and Street View, 2026-06; F 2026-12-23)",
+      "parked": [
+        [
+          231.97,
+          -791.37,
+          2.03,
+          5
+        ],
+        [
+          247.25,
+          -799.01,
+          2.04,
+          3
+        ]
+      ]
+    },
+    "skwer_church_road": {
+      "source": "The street by the church at Skwer Cubryny: a row of parked cars on the river side (3D view; F 2026-12-23)",
+      "parked": [
+        [
+          85.77,
+          -1068.97,
+          0.688,
+          2
+        ],
+        [
+          89.42,
+          -1064.34,
+          0.658,
+          5
+        ],
+        [
+          93.07,
+          -1059.71,
+          0.698,
+          0
+        ],
+        [
+          96.72,
+          -1055.08,
+          0.668,
+          7
+        ],
+        [
+          100.38,
+          -1050.44,
+          0.648,
+          4
+        ],
+        [
+          104.03,
+          -1045.81,
+          0.678,
+          1
+        ],
+        [
+          107.68,
+          -1041.18,
+          0.668,
+          6
+        ]
+      ]
     }
   },
   "items": {

@@ -172,6 +172,13 @@ func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
 
 
+## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
+## ground under it, so nothing invisible stands above it.
+func _collide_low(ring: PackedVector2Array, h: float) -> void:
+	var y := _ground_under(ring)
+	_collide_span(ring, y - 1.0, y + h)
+
+
 func _ground_under(poly: PackedVector2Array) -> float:
 	var g := INF
 	for q in poly:

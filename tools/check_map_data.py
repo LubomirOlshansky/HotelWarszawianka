@@ -52,6 +52,7 @@ from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
 import mdm_square_ground
+import heli_reel_ground
 import mlotek_carpark
 import signal_bindings
 from bake_furniture import FIELDS
@@ -178,6 +179,9 @@ from check_furniture import verify_map as verify_furniture_map
 # the scan lacks (trees3d 310920 -> 311472, trees3d_crown 51820 -> 51912).
 # Plac Powstańców's street lamps (2026-12-23, road_objects.json powstancow_lamps): nine slim lamps along
 # both kerbs, where the map had two for the square (lamps 11578 -> 11596).
+# The helicopter reel's two places (2026-12-23, tools/heli_reel_ground.py + road_objects.json leszczynska,
+# skwer_church_road): 9 parked cars (parked 22284 -> 22320); the bank's five surfaces for its two
+# playgrounds and a stone basin (surfaces 1635 -> 1637); two garden trees out, two in.
 EXPECTED = {"trees3d": 311472, "pois": 7552, "trees3d_crown": 51912, "parked": 22456,
             "surfaces": 1652, "markings": 19485, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
@@ -348,6 +352,8 @@ def main() -> int:
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
+    bank = heli_reel_ground.check(data)
+    report("FAIL" if bank else "OK", "helicopter reel's ground", bank or "the bank's surfaces, the river steps' walkways and the garden lane as laid out")
     bankowy_routes(data, report)
     dry_fountains(data, report)
 
