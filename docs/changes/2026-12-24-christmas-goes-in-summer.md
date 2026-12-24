@@ -10,5 +10,6 @@
 ## Evidence
 - Prebuilt city, 24 December, same camera before and after: 0 pixels differ on the Rynek, Plac Defilad, Pasaż Wiecha and Krakowskie by day, 61 on Plac Zamkowy (the clock's hands).
 - check_solids S7: the set's solid and drawn faces stand at Christmas, are gone after it and come back, runtime and prebuilt.
+- check_stream_race: the season switched far away and while the sectors load on the prebuilt city; the set is wholly there or wholly gone (a ray at car height, the roof grid, every node).
 - Bench on the Rynek at Christmas, main pass 54 -> 55 draws, shadow pass 29 -> 30; in summer 53 and 29.
 - Played: drove over the tree's spot on Lato, flipped the map's snowflake to Zima and back, 0 engine errors.

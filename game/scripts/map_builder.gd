@@ -267,7 +267,6 @@ const XMAS_BODY := "SolidXmas_"
 var xmas_shown := true
 ## Roof-grid cells the set covers: [roof height with it, without it, the tap grid's id with it, without it].
 @export_storage var _xmas_cells: Dictionary = {}
-var _xmas_lock := Mutex.new()  # a sector's build (the streamer's worker) adds cells while a switch reads them
 var _xmas_solids := {}
 var _xmas_on := false          # the set is being built now
 var _xmas_scratch := {}        # `_xmas_cells` of the build at hand
@@ -1659,14 +1658,12 @@ func _keep_xmas_cells(grid: PackedByteArray) -> void:
 		return
 	var r := _cell_range() if _in_sector else Rect2i(0, 0, _roof_nx, _roof_nz)
 	var built := _scratch_roof if _in_sector else _roof
-	_xmas_lock.lock()
 	for k: int in _xmas_scratch:
 		if not r.has_point(Vector2i(k % _roof_nx, k / _roof_nx)):
 			continue
 		var c: Array = _xmas_scratch[k]
 		var id := grid.decode_u16(k * 2)
 		_xmas_cells[k] = [built[k], built[k] if built[k] > float(c[0]) else c[1], id, id if id != int(c[2]) else c[3]]
-	_xmas_lock.unlock()
 	_xmas_scratch.clear()
 
 
@@ -1682,16 +1679,16 @@ func show_xmas(on: bool) -> void:
 			show_xmas_node(n, xmas_shown)
 
 
+## Main thread only, as every write of `_roof`, `_pick` and `_xmas_cells`: the streamer's worker builds with
+## `merge` off, so it marks its own scratch grids and never merges (sector_streamer.gd).
 func _swap_xmas_cells() -> void:
-	_xmas_lock.lock()
 	for k: int in _xmas_cells:
 		var c: Array = _xmas_cells[k]
 		_roof[k] = c[0] if xmas_shown else c[1]
 		_pick.encode_u16(k * 2, c[2] if xmas_shown else c[3])
-	_xmas_lock.unlock()
 
 
-## A sector comes in (main.gd `_on_sector_ready`, before its nodes join the city and again after).
+## A sector comes in (sector_streamer.gd, before its nodes join the city and again once all are in).
 func show_xmas_in(sector: Node) -> void:
 	for n in sector.get_children():
 		if n.is_in_group(XMAS_SET):
