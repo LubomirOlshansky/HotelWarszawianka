@@ -299,7 +299,7 @@ func _fresh() -> Wallet:
 func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities, jobs: Node = null) -> First10:
 	var ctx := First10.GameCtx.new()
 	ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
-			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
+			"end_card_flag": false, "first_race_flag": false, "no_hints": false, "hint_flag": ""}
 	ctx.wallet = w
 	ctx.hud = hud
 	ctx.car = car
@@ -797,7 +797,7 @@ func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> Fir
 	director.wallet = w
 	var ctx := First10.GameCtx.new()
 	ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
-			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
+			"end_card_flag": false, "first_race_flag": false, "no_hints": false, "hint_flag": ""}
 	ctx.hud = hud
 	ctx.wallet = w
 	var guide := First10.new()

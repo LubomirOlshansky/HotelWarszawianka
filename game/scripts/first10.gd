@@ -711,6 +711,7 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	automatic_offers_held = director.automatic_offers_held
 	_foreground_tick = director.foreground_tick
 	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	_held_cue = int(Hints.STEER_CUES.get(ctx.flags.hint_flag, 0))
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
 	var want_start: bool = ctx.flags.first10_flag or want_opening
@@ -873,6 +874,8 @@ func begin() -> void:
 
 
 func _process(dt: float) -> void:
+	if _held_cue != 0:
+		hold_steer_cue(_held_cue)
 	if not _running:
 		return
 	_lesson_frame(dt)
@@ -1286,6 +1289,8 @@ static func input_id(prefix: String, scheme: int, pad: bool, keys: bool, arrows 
 ## which way.
 var _lesson_words_key := ""
 var _lesson_words_cache: Array = ["", ""]
+## The side --hint=steer_left / steer_right holds the STEER cue up for, 0 none (`hold_steer_cue`).
+var _held_cue := 0
 
 
 func _lesson_words(id: String, arrows: bool, side := 0) -> String:

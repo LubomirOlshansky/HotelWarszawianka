@@ -13,6 +13,7 @@ extends SceneTree
 ## Prints `check_sector_order: OK` (exit 0) or the sectors that differ (exit 1).
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
 
 
 func _initialize() -> void:
@@ -100,8 +101,10 @@ func _collect(node: Node, builder: Node3D) -> Dictionary:
 		if mi != null and mi.mesh is ArrayMesh:
 			var arrays := (mi.mesh as ArrayMesh).surface_get_arrays(0)
 			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var c := (v[0] + v[1] + v[2]) / 3.0
-			var key := "mesh %s tile %d,%d" % [_kind(mi.material_override, builder), floori(c.x / 256.0), floori(c.z / 256.0)]
+			# The meshes share their corners (chunked_surface.gd `index_arrays`): the first triangle by its indices.
+			var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array([0, 1, 2])
+			var c := (v[ix[0]] + v[ix[1]] + v[ix[2]]) / 3.0
+			var key := "mesh %s tile %d,%d" % [_kind(mi.material_override, builder), floori(c.x / Chunked.TILE), floori(c.z / Chunked.TILE)]
 			out[key] = [v.size(), hash(arrays)]
 			var sum := 0
 			for i in v.size():
@@ -113,7 +116,7 @@ func _collect(node: Node, builder: Node3D) -> Dictionary:
 			var mm := mmi.multimesh
 			var o := mm.get_instance_transform(0).origin
 			var key := "multimesh %s %s tile %d,%d" % [_kind(mmi.material_override, builder),
-					n.get_parent().name if n.get_parent().name in ["LampHalos", "Neon"] else "", floori(o.x / 512.0), floori(o.z / 512.0)]
+					n.get_parent().name if n.get_parent().name in ["LampHalos", "Neon"] else "", floori(o.x / MapBuilder.INSTANCE_CELL), floori(o.z / MapBuilder.INSTANCE_CELL)]
 			# Node names are numbered in build order; sibling MultiMeshes of one kind are told apart by their place in the sector.
 			var base_key := key
 			var dup := 1

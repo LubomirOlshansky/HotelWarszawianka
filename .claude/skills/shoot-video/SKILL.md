@@ -6,6 +6,13 @@ argument-hint: "[reel|trailer|site] [shot names]"
 
 # Shooting video of the game
 
+**Quality, first of all (F, 2026-12-21 and 22; wins over any older line or example below):** every take F gets is `--quality=max` on the Mac, never Experimental,
+Ultra or High, never a cloud render. Drawn at full size: viewport 1080x1920 (the window may be half), `--lines=1920`, `AW_SS=2` (double drawing; so far only the still-reel rig and the night reel's rig read it),
+`--rendering-method forward_plus`. A take is good only if its log says `×1` and the full image size: 37 clips were once filmed at half size unseen.
+Keep a lossless master (libx264rgb -qp 0) and encode **once** at the end: CRF 14 or lower, veryslow, maxrate 23M. Still-shot reels have their own
+film script (pattern: `/mnt/project-files/karowa-reel/film/film.sh`) because `clip.sh` can't close a loop.
+Lock the weather, freeze the clock, and see that the sun is out. Picture and sound start in the first second.
+
 The picture always comes from the game itself, rendered offline with Godot's Movie Maker
 (`--write-movie`), so the game's own frame rate never shows in the clip. It does NOT prove the picture moved: Experimental takes stall at random on the start camera and Movie Maker repeats that frame (about one take in two at 1080x1920 on 2026-11-22); clip.sh fails such a take and retries it by itself. Art that
 is not the game (the logo, the end card, the background) is drawn in code: `tools/reel/card.html`,
@@ -47,7 +54,7 @@ READY places only. In short:
 
 ```zsh
 tools/clip.sh NAME WxH SECONDS [--fps=30] [--skip=4] [--preview] [--grade=d] [--retries=2] -- GAME FLAGS
-tools/clip.sh bridge 1080x1920 3 -- --at=560,-770 --heading=52 --demo --time=dusk --pitch=-28 --size=60 --nohud --no-touch --quality=experimental --lines=1920
+tools/clip.sh bridge 1080x1920 3 -- --at=560,-770 --heading=52 --demo --time=dusk --pitch=-28 --size=60 --nohud --no-touch --quality=max --lines=1920
 ```
 
 Out: `build/clips/NAME.mp4` (CRF 14 master, no audio), `NAME-sheet.png` (8 frames), `NAME.log`.
@@ -76,7 +83,7 @@ shot needs something it can't do, add it to clip.sh instead of writing a render 
 - **One Godot on the Mac at a time**, including stills; tell the next thread when the Mac is free.
 SECONDS and --skip are whole seconds. **Always pass `--lines=` equal to the video height** (`--lines=1920` for
 Reels): the style draws a fixed line count (Sharp 480), so a tall frame without it is blown-up blocks.
-Also pass `--governor=off`: otherwise the frame governor drops Experimental to Ultra mid-render.
+Also pass `--governor=off`: otherwise the frame governor drops the quality mid-render.
 Use a flag ARRAY in zsh (`Q=(--nohud ...)`), never a string, or the flags are silently dropped. `--preview` renders at half size and High for framing rounds.
 **Reels are 30 fps** (F, 2026-11-21: "for Instagram we need 30 only"): leave `--fps` at 30; 60 only for a trailer
 that F asked for in 60. **One Godot on the Mac at a time** (ask the coordinator who holds the Mac); run each
@@ -89,7 +96,7 @@ Flags that make shots (full table: `grep '^| \`--' docs/archive/DEVELOPMENT-full
 `--heli --heli-alt=M --heli-stick=X,Z` the helicopter flying one way; `--cam=X,Y,Z --yaw --pitch
 --size` a fixed camera (car hidden unless `--cam-car`); `--size=M` the view height in metres
 (portrait shows 9/16 of that across); `--time=day|dusk|night|dawn|live --clock=HH:MM
---date=YYYYMMDD --weather=rain`; `--nohud --no-touch --no-ghost`; `--quality=experimental`;
+--date=YYYYMMDD --weather=rain`; `--nohud --no-touch --no-ghost`; `--quality=max`;
 `--sectors=all` for wide views (about 5 GB a process); `--palace-lights=gold`.
 
 Known spots: Marszałkowska to the Palace `--at=-1113,-263 --heading=160`; the Palace from above
@@ -102,7 +109,7 @@ heading about 52°; Wola towers `--at=-2610,395 --heading=270 --yaw=90 --pitch=-
 Shots F accepted (copy these, don't rediscover them):
 - **Teaser 5, Stadion Narodowy at night with the helicopter** (v2, 2026-11-22):
   `--cam=1145.4,-22.9,-296.0 --yaw=139.2 --pitch=-16.4 --size=485.5 --at=1480,-790 --game-clock
-  --clock=20:49 --date=20261120 --promo-heli=684,33,1226,-133,24,1.0,3 --quality=experimental`, skip 8 s,
+  --clock=20:49 --date=20261120 --promo-heli=684,33,1226,-133,24,1.0,3` (shot at Experimental then, Max now), skip 8 s,
   7 s, `--grade=d`. `--at` keeps the car off the river (it spawns under the camera otherwise).
 - **Teaser 4, the palm at Rondo de Gaulle'a**: `--cam=-178.5,260.8 --yaw=237.2 --pitch=-27.6 --size=117.3
   --date=20261120 --clock=15:20 --season=summer --promo-at --scoot-gang`. A Promo Mode VIEW is the whole
@@ -116,7 +123,7 @@ Shots F accepted (copy these, don't rediscover them):
 
 | Use | Size | Encode |
 | --- | --- | --- |
-| Instagram Reels, Shorts, TikTok | 1080x1920 (9:16), 30 fps | H.264 High, yuv420p, CRF 17-18, maxrate 14M, AAC 48 kHz 192k stereo, `+faststart`, max 90 s for Reels |
+| Instagram Reels, Shorts, TikTok | 1080x1920 (9:16), 30 fps | H.264 High, yuv420p, CRF 14 or lower, maxrate 23M, AAC 48 kHz 192k stereo, `+faststart`, max 90 s for Reels |
 | Feed post | 1080x1350 (4:5) | same |
 | Trailer, YouTube | 1920x1080, 30 or 60 fps | same, CRF 16 |
 | Site loop | 1920x1080 and 720x900 phone crop | H.264 CRF ~26 no audio + VP9 webm (the website thread's recipe) |

@@ -77,6 +77,16 @@ COST = {
     "shed_lantern": (22, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
+    "slot_window": (6, 0, ""),
+    "moulded_cornice_ring": (0, 6, "corners"),
+    "arch_wall": (2, 24, "arches"),    # 4 segments, one face; +16 an arch with `back`
+    "arch_lattice": (0, 2, "bars"),
+    "night_pane": (6, 0, ""),          # 2 for a square one
+    "silhouette": (4, 6, "segments"),
+    "scroll_crest": (10, 18, "merlons"),  # +25 for each ball
+    "finial_ball": (25, 0, ""),
+    "light": (0, 0, ""),               # a list entry, nothing drawn
+    "lights_reset": (0, 0, ""),
     "pier_windows": (0, 2, "panes"),   # kit_pier_windows: tall panes between piers, a row at a time
 }
 

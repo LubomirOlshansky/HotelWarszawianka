@@ -17,6 +17,11 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
+241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
+batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
+streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
+
 2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
@@ -165,7 +170,7 @@ fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17
 only; nodes and pieces equal main's bake in every sector, so no new draw calls. The two sites' walls,
 windows and roofs join the sector's existing landmark meshes.
 
-2026-12-23, Plac Powstańców Warszawy (PR #1939): s_-2_-1 3974057 (up from 3379554, +18 %) recorded in
+2026-12-23, Plac Powstańców Warszawy (PR #1939): s_-2_-1 3984907 (up from 3381027, +18 %) recorded in
 bytes only; nodes and pieces equal main's bake. Fifteen houses with real fronts, the hotel, the bank,
 the pergola and 54 trees join the sector's existing meshes: no new draw calls.
 2026-12-23, Dworzec Wileński (PR #1938): s_1_-5 recorded in bytes only, 3169246 (up from 2832540, +12 %,
@@ -180,6 +185,10 @@ Usage:
   [--weights PATH] [--record-file PATH]                other files (tests)
 
 Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
+
+2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
+59 nodes and 43 pieces (58, 42). The two office blocks and the old works are 19747 triangles in the
+sector's one landmark mesh; the probe on the crossing counts 137 draw calls before and after by day.
 """
 import json
 import os

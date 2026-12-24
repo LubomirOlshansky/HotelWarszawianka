@@ -9009,27 +9009,31 @@ func _build_karmelici(site: Dictionary) -> void:
 # --- Zamek Ostrogskich and the Chopin Institute (Tamka 41) -----------------------------------
 
 ## The parish church of St Thérèse of the Child Jesus (Kościół św. Teresy od Dzieciątka Jezus,
-## Powiśle, Tamka): rebuilt 2026-11-13 from F's photos (a corner view from Tamka, the Flisac
-## visualisation). A light cream plastered hall under a grey-green gable roof: tall round-headed
-## windows with a lattice over plain panels, a round window in the front gable over a big arched
-## porch, a green copper gutter line, a slim copper-capped stair tower at the street corner, a
-## lower chapel at the choir end and the parish house behind. Not brick, as the first (photoless)
-## model had it. The whole mapped outline is replaced; the massing follows it. Spec
+## Powiśle, Tamka 4A): F's photos (2026-11-13) for the front and the windows, remeasured 2026-12-22 on
+## the 3D view and the GUGiK 2018 roofs: a cream plastered basilica, a high nave under a pale copper
+## roof between two lower aisles with their own copper roofs, tall round-headed windows, three more in
+## the choir's gable, a round window over a big arched porch on Tamka, an octagonal chapel with a
+## copper cap at the river end and the parish house behind. No tall spire: the first model's stood
+## where the 3D view shows none. The whole mapped outline is replaced. Spec
 ## docs/landmarks/specs/teresy.md.
 ## Frame: origin at the outline's centre, u along the nave (axis 50 degrees), +v to the right
-## of it; the nave is u -10..21.8, v -7.8..14.3, the front gable at u +21.8 (towards Tamka).
+## of it (away from the river); the church is u -10..21.8, v -7.8..14.3, its front at u +21.8.
 const TERESY := Vector2(369.93, -579.04)
 const TERESY_AXIS := Vector2(0.6428, 0.7660)
-const TERESY_BRICK_LOW := Color("#d9d0ac")  # the lower blocks and the panels under the windows
-const TERESY_TILE := Color("#5f6c66")       # the roof's grey-green
+const TERESY_BRICK_LOW := Color("#dfd5b6")  # the lower blocks and the panels under the windows
+const TERESY_TILE := Color("#8fb08c")       # the copper roofs, pale green
 const TERESY_TRIM := Color("#efe8cf")
 const TERESY_DARK := Color("#343a40")
 const TERESY_GOLD := Color("#c9a24a")
-const TERESY_COPPER := Color("#6f9d88")     # the gutter line and the spire
+const TERESY_COPPER := Color("#7fa487")     # gutters, the chapel's cap
 const TERESY_DOOR := Color("#5b3626")
-const TERESY_EAVES := 12.6
-const TERESY_RISE := 7.0
-const TERESY_WINDOWS := [-5.6, -0.2, 5.2, 10.6, 16.0]
+const TERESY_NAVE := Vector2(3.05, 6.85)    # the nave across: its middle and half width
+const TERESY_AISLE := 15.0                  # the aisles' eave
+const TERESY_EAVES := 21.4                  # the nave's
+const TERESY_RISE := 3.8
+const TERESY_CHAPEL := Vector2(-10.9, -9.0)
+## The aisle windows by side (the chapel hides the river side's far end, the parish house the other's).
+const TERESY_WINDOWS := {-1.0: [0.8, 6.6, 12.4, 18.2], 1.0: [7.4, 12.8, 18.2]}
 
 
 func _find_teresy() -> void:
@@ -9076,68 +9080,84 @@ func _build_teresy(_site: Dictionary) -> void:
 	var wall := TERESY_BRICK
 	var none := Color(0, 0, 0, 0)
 	var eaves := g + TERESY_EAVES
-	# the nave: a low plinth, cream plaster walls to the eaves, a green copper gutter line over a cornice
+	var nv := TERESY_NAVE.x
+	var nh := TERESY_NAVE.y
+	# the aisles: a low plinth, cream plaster to the gutter, a lean-to copper roof up to the nave
 	_lbox(5.9, 3.25, 15.9, 11.05, g - 0.6, g + 1.0, TERESY_TRIM.darkened(0.14), M_STONE, TERESY_TRIM)
-	_lbox(5.9, 3.25, 15.8, 10.95, g + 1.0, eaves - 0.5, wall, M_STONE, TERESY_TILE)
-	_lbox(5.9, 3.25, 15.9, 11.05, eaves - 0.5, eaves - 0.1, TERESY_COPPER, M_STONE, TERESY_COPPER)
-	_lbox(5.9, 3.25, 15.95, 11.1, eaves - 0.1, eaves + 0.3, TERESY_TRIM, M_STONE, TERESY_TILE)
-	# the steep gable roof, the front gable's face in plaster
-	_gable(21.95, -10.0, 3.25, 11.4, eaves + 0.3, TERESY_RISE, wall, TERESY_TILE)
-	# the lower annex at the choir end and the polygonal chapel on the north side
-	_lbox(-11.7, 5.8, 1.7, 8.5, g - 0.6, g + 6.5, TERESY_BRICK_LOW, M_STONE, TERESY_TILE)
-	var chapel := PackedVector2Array([_w(-9.8, -7.9), _w(-10.0, -9.8), _w(-7.0, -11.9), _w(-3.0, -10.6),
-			_w(-1.4, -7.6), _w(-1.4, -7.9)])
-	_prism(chapel, g - 0.6, g + 7.5, TERESY_BRICK_LOW, none, M_STONE, M_STONE)
-	_frustum(chapel, g + 7.5, _shrink_ring(chapel, 0.6), g + 9.0, TERESY_TILE, TERESY_TILE)
-	# the parish house behind the nave: plaster, a window storey, a hipped roof
-	_lbox(-3.25, 21.6, 7.55, 7.4, g - 0.6, g + 8.0, TERESY_BRICK_LOW, M_MONUMENT, TERESY_TILE)
-	_lbox(-3.25, 21.6, 7.75, 7.6, g + 8.0, g + 8.5, TERESY_TRIM, M_STONE, TERESY_TRIM)
-	_hip(-3.25, 21.6, 7.75, 7.6, g + 8.5, 3.6, TERESY_TILE)
-	# the tall round-headed windows along both sides, and the corner piers
+	_lbox(5.9, 3.25, 15.8, 10.95, g + 1.0, g + TERESY_AISLE - 0.1, wall, M_STONE, TERESY_TILE)
+	_lbox(5.9, 3.25, 15.95, 11.15, g + TERESY_AISLE - 0.35, g + TERESY_AISLE, TERESY_COPPER, M_STONE, TERESY_COPPER)
+	for sd: float in [-1.0, 1.0]:
+		var edge := 3.25 + sd * 11.15
+		var inner := nv + sd * (nh - 0.1)
+		kit_seamed_pitch(Vector3(-10.05, g + TERESY_AISLE, edge), Vector3(21.85, g + TERESY_AISLE, edge),
+				Vector3(-10.05, g + TERESY_AISLE + 3.2, inner), Vector3(21.85, g + TERESY_AISLE + 3.2, inner), TERESY_TILE, 4.0)
+		for ue: float in [-10.0, 21.8]:
+			var p0 := _w(ue, edge)
+			var p1 := _w(ue, inner)
+			var n2 := _a * signf(ue)
+			_tri(Vector3(p0.x, g + TERESY_AISLE, p0.y), Vector3(p1.x, g + TERESY_AISLE, p1.y), Vector3(p1.x, g + TERESY_AISLE + 3.2, p1.y),
+					Vector3(n2.x, 0.0, n2.y), wall, Vector2(0, TERESY_AISLE), Vector2(4, TERESY_AISLE), Vector2(4, TERESY_AISLE + 3.2), TERESY_AISLE + 3.2)
+	# the nave over them: plain walls, a copper gutter, the gabled copper roof
+	_lbox(5.9, nv, 15.85, nh, g + 1.0, eaves - 0.1, wall, M_STONE, TERESY_TILE)
+	_lbox(5.9, nv, 16.0, nh + 0.25, eaves - 0.3, eaves, TERESY_COPPER, M_STONE, TERESY_COPPER)
+	_gable(21.9, -10.1, nv, nh + 0.35, eaves, TERESY_RISE, wall, TERESY_TILE)
+	# the choir's gable: three tall windows
+	for k: float in [-1.0, 0.0, 1.0]:
+		kit_round_window(_w(-9.95, nv + k * 3.2), _b, -_a, g + 6.5, g + 16.5 + (1.2 if k == 0.0 else 0.0), 0.85, TERESY_TRIM, TERESY_DARK)
+	# the octagonal chapel: a band of window pairs under the eave, a copper cap with a finial
+	var chapel_c := _w(TERESY_CHAPEL.x + 1.6, TERESY_CHAPEL.y)
+	var chapel := _circle(chapel_c, 4.4, 8)
+	_prism(chapel, g - 0.6, g + 12.6, wall, none, M_STONE, M_STONE)
+	_band(chapel, 0.12, g - 0.6, g + 1.0, TERESY_TRIM.darkened(0.14))
+	_band(chapel, 0.12, g + 8.6, g + 8.9, TERESY_TRIM)
+	_band(chapel, 0.4, g + 12.4, g + 12.8, TERESY_COPPER)
+	for i in 8:
+		kit_front_out(chapel[i], chapel[(i + 1) % 8], (chapel[i] + chapel[(i + 1) % 8]) * 0.5 - chapel_c)
+		kit_panes([_front_w * 0.5 - 0.6, _front_w * 0.5 + 0.6], [g + 9.2], 0.9, 2.7, TERESY_DARK)
+	_o = TERESY
+	_a = TERESY_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_face = 0.0
+	_frustum(_circle(chapel_c, 4.8, 8), g + 12.8, _circle(chapel_c, 2.6, 8), g + 15.4, TERESY_TILE)
+	_pyramid(_circle(chapel_c, 2.6, 8), g + 15.4, g + 17.6, TERESY_TILE)
+	_beam(Vector3(chapel_c.x, g + 17.3, chapel_c.y), Vector3(chapel_c.x, g + 20.0, chapel_c.y), 0.14, TERESY_COPPER)
+	# the parish house behind the nave: plaster, window storeys, a flat dark roof
+	_lbox(-3.25, 21.6, 7.55, 7.4, g - 0.6, g + 15.6, TERESY_BRICK_LOW, M_MONUMENT, PAL_ROOF_GREY)
+	_lbox(-3.25, 21.6, 7.75, 7.6, g + 15.6, g + 16.0, TERESY_TRIM, M_STONE, PAL_ROOF_GREY)
+	# the tall round-headed windows along the aisles, and the corner piers
 	for sd: float in [-1.0, 1.0]:
 		var face := 3.25 + sd * 11.05
-		for u: float in TERESY_WINDOWS:
-			_teresy_window(face, sd, u, g + 4.0, 1.9, 7.3)
-		for cu: float in [-9.9, 21.7]:
-			_lbox(cu, 3.25 + sd * 10.8, 0.7, 0.45, g - 0.6, eaves - 0.1, TERESY_TRIM, M_STONE, TERESY_TRIM)
+		for u: float in TERESY_WINDOWS[sd]:
+			_teresy_window(face, sd, u, g + 4.4, 1.9, 8.0)
+		_lbox(21.7, 3.25 + sd * 10.8, 0.7, 0.45, g - 0.6, g + TERESY_AISLE - 0.1, TERESY_TRIM, M_STONE, TERESY_TRIM)
 	# the front: a stepped plinth, the big arched porch with a dark recess and a smaller arch in it,
 	# a round window with a trim ring over it, corner piers, a gilt cross at the apex
 	var fa := Vector3(_a.x, 0.0, _a.y)
 	_mode = M_STONE
-	var porch := _w(21.97, 3.25)
-	_wall(_w(21.96, 3.25 - 3.4), _w(21.96, 3.25 + 3.4), g + 0.4, g + 6.6, _a, TERESY_TRIM.darkened(0.05))
+	var porch := _w(21.97, nv)
+	_wall(_w(21.96, nv - 3.4), _w(21.96, nv + 3.4), g + 0.4, g + 6.6, _a, TERESY_TRIM.darkened(0.05))
 	_arch_cap(Vector3(porch.x, g + 6.6, porch.y), fa, 3.4, 10, TERESY_TRIM.darkened(0.05))
 	_mode = _pane_at(1.0, 2.0)
-	_wall(_w(21.99, 3.25 - 2.9), _w(21.99, 3.25 + 2.9), g + 0.9, g + 6.4, _a, TERESY_DARK.darkened(0.15))
+	_wall(_w(21.99, nv - 2.9), _w(21.99, nv + 2.9), g + 0.9, g + 6.4, _a, TERESY_DARK.darkened(0.15))
 	_arch_cap(Vector3(porch.x, g + 6.4, porch.y) + fa * 0.03, fa, 2.9, 10, TERESY_DARK.darkened(0.15))
 	_mode = M_STONE
-	_wall(_w(22.02, 3.25 - 1.5), _w(22.02, 3.25 + 1.5), g + 0.9, g + 5.0, _a, TERESY_DOOR)
+	_wall(_w(22.02, nv - 1.5), _w(22.02, nv + 1.5), g + 0.9, g + 5.0, _a, TERESY_DOOR)
 	for k in 3:
-		_lbox(22.6 + 0.5 * k, 3.25, 0.5, 3.9 - 0.3 * k, g - 0.6, g + 0.8 - 0.3 * k, TERESY_TRIM.darkened(0.12), M_STONE, TERESY_TRIM)
-	var oc := _w(21.99, 3.25)
-	_disc(Vector3(oc.x, g + 15.0, oc.y), fa, 2.1, 14, TERESY_TRIM.darkened(0.08))
+		_lbox(22.6 + 0.5 * k, nv, 0.5, 3.9 - 0.3 * k, g - 0.6, g + 0.8 - 0.3 * k, TERESY_TRIM.darkened(0.12), M_STONE, TERESY_TRIM)
+	var oc := _w(21.99, nv)
+	_disc(Vector3(oc.x, g + 17.4, oc.y), fa, 2.1, 14, TERESY_TRIM.darkened(0.08))
 	_mode = _pane_at(3.0, 4.0)
-	_disc(Vector3(oc.x, g + 15.0, oc.y) + fa * 0.03, fa, 1.65, 14, TERESY_DARK)
+	_disc(Vector3(oc.x, g + 17.4, oc.y) + fa * 0.03, fa, 1.65, 14, TERESY_DARK)
 	_mode = M_STONE
 	for sd: float in [-1.0, 1.0]:
-		_lbox(22.1, 3.25 + sd * 10.6, 0.4, 0.8, g - 0.6, eaves + 0.3, TERESY_TRIM, M_STONE, TERESY_TRIM)
-	_lbox(22.0, 3.25, 0.15, 0.15, g + 19.6, g + 22.6, TERESY_GOLD, M_STONE, TERESY_GOLD)
-	_lbox(22.0, 3.25, 0.18, 0.7, g + 21.0, g + 21.3, TERESY_GOLD, M_STONE, TERESY_GOLD)
+		_lbox(21.9, nv + sd * (nh - 0.6), 0.4, 0.7, g - 0.6, eaves - 0.3, TERESY_TRIM, M_STONE, TERESY_TRIM)
+	_lbox(21.8, nv, 0.15, 0.15, g + 25.0, g + 28.0, TERESY_GOLD, M_STONE, TERESY_GOLD)
+	_lbox(21.8, nv, 0.18, 0.7, g + 26.4, g + 26.7, TERESY_GOLD, M_STONE, TERESY_GOLD)
 	# the side door by the front corner (brown, under a small hood, three steps)
 	_wall(_w(18.6, 3.25 - 11.1), _w(20.4, 3.25 - 11.1), g + 0.3, g + 2.9, -_b, TERESY_DOOR)
 	_lbox(19.5, 3.25 - 11.3, 1.2, 0.35, g + 2.9, g + 3.2, TERESY_TRIM, M_STONE, TERESY_TRIM)
 	for k in 3:
 		_lbox(19.5, 3.25 - 11.4 - 0.3 * k, 1.3, 0.3, g - 0.6, g + 0.45 - 0.15 * k, TERESY_TRIM.darkened(0.12), M_STONE, TERESY_TRIM)
-	# the stair tower at the street corner: a cream shaft with louvres, a copper spire and a cross
-	_lbox(15.9, 3.25 + 11.4, 1.7, 1.5, g - 0.6, g + 20.4, wall, M_STONE, wall)
-	_lbox(15.9, 3.25 + 11.4, 1.9, 1.7, g + 20.2, g + 21.0, TERESY_TRIM, M_STONE, TERESY_TRIM)
-	_mode = M_STONE
-	for sd: float in [-1.0, 1.0]:
-		_wall(_w(14.8, 3.25 + 11.4 + sd * 1.52), _w(17.0, 3.25 + 11.4 + sd * 1.52), g + 15.4, g + 19.2, _b * sd, TERESY_DARK)
-		_wall(_w(15.9 + sd * 1.72, 3.25 + 11.4 - 0.9), _w(15.9 + sd * 1.72, 3.25 + 11.4 + 0.9), g + 15.4, g + 19.2, _a * sd, TERESY_DARK)
-	_pyramid(_rect(15.9, 3.25 + 11.4, 1.95, 1.75), g + 21.0, g + 30.0, TERESY_COPPER)
-	_lbox(15.9, 3.25 + 11.4, 0.12, 0.12, g + 30.0, g + 32.2, TERESY_GOLD, M_STONE, TERESY_GOLD)
-	_lbox(15.9, 3.25 + 11.4, 0.12, 0.55, g + 31.2, g + 31.5, TERESY_GOLD, M_STONE, TERESY_GOLD)
 	# the car stops at the walls
 	_collide(_rect(5.9, 3.25, 15.9, 11.05))
 	_collide(_rect(-3.25, 21.6, 7.55, 7.4))

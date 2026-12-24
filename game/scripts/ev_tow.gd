@@ -2,8 +2,8 @@ extends "res://scripts/activity.gd"
 ## Dead electric cars (F's ask, 2026-11-06): range anxiety, Warsaw edition.
 ##
 ## **The call.** Now and then, with nothing else on, the phone rings: BARTEK DZWONI. Answer it and
-## Bartek, a mate from school, explains that his TESŁO Model Ś (our parody: a white electric
-## fastback with green plates) stands at 0 % on a street across town. LECĘ! takes the player up
+## Bartek, a mate from school, explains that his TESŁO Cyberżuk (our parody: an angular bare-steel
+## electric pickup with green plates) stands at 0 % on a street across town. LECĘ! takes the player up
 ## in the helicopter at once (the car is left where it stands, as with the vehicle button). Fly
 ## to the car (Bartek waves next to it: the dashed pickup ring), come down until the sling hooks
 ## on, then carry the car on its rope to a charger by a real place (Elektrownia Powiśle, Hala
@@ -36,12 +36,13 @@ extends "res://scripts/activity.gd"
 
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
 
 const NAME := "TESŁO"
-const MODEL := "Model Ś"
+const MODEL := "Cyberżuk"
 const CALLER := "Bartek"
 ## His questline's id (main.gd `_build_stories`, story_arc.json chapter 2 since 2026-12-10).
 const STORY_ID := "tesla"
@@ -68,6 +69,11 @@ const HOOK_HOLD := 0.8
 ## Setting down: the car this close to the bay, resting on the ground, for DROP_HOLD s.
 const DROP_R := 9.0
 const DROP_HOLD := 0.6
+## Near the bay the hanging car turns to lie along it, whichever way round is the shorter turn, and the
+## last bit onto its middle is eased (F 2026-12-23: "when it lands the car changes direction").
+const BAY_TURN_R := 45.0
+const SETTLE := 0.5          ## s, and SETTLE_M more for each metre it is off the bay's middle
+const SETTLE_M := 0.1
 const REST := 0.35           ## the car's floor this close to the ground counts as resting
 ## A stalled push takes a second of near-zero horizontal speed to count as a blockage.
 const ROOF_HINT_SPEED := 1.0  ## m/s
@@ -126,14 +132,26 @@ const STORY_CHARGER := "leguminy"
 const STORY_REACH := 20.0
 const STORY_EDGE := 20.0
 
-## The car's size (x wide, y high, z long) and the paints.
-const SIZE := Vector3(1.95, 1.44, 4.7)
-const WHITE := Color("#eef0f2")
-const GLASS := Color("#1d242c")
-const TYRE := Color("#1a1a1c")
-const RIM := Color("#8a9097")
+## The car's size (x wide over the wheel arches, y high at the roof's peak, z long) and the paints.
+## Another car is another `car_mesh` and its SIZE: the collider, the hook and the hazards follow.
+const SIZE := Vector3(2.1, 1.82, 5.6)
+const STEEL := Color("#a9b1b8")        ## the bare steel of the doors and the roof rails
+const STEEL_DARK := Color("#939ba3")   ## the panels under the shoulder crease
+const STEEL_LIGHT := Color("#b4bbc2")  ## the bonnet and the tailgate
+const SEAM := Color("#4b5258")
+const TRIM := Color("#24272b")         ## the bumpers, sills and arches, raw plastic
+const COVER := Color("#3a4046")        ## the bed's roller cover
+const GLASS := Color("#151b22")
+## The bay's paint: this far over the road (m), and drawn as if this much nearer (m), as the road's own
+## lines are (map_builder.gd `_drape_bias`: 0.38). Paint without it lies under the asphalt from above.
+const PAINT_UP := 0.05
+const PAINT_BIAS := 0.55
+const STATION_GREEN := Color("#1fa85a")  ## the charging station's paint
+const TYRE := Color("#141416")
+const RIM := Color("#5c636b")
 const PLATE := Color("#3fa34d")   ## Polish EV plates are green
-const TAIL := Color("#c8202a")
+const TAIL := Color("#d8202a")
+const LAMP := Color("#ffffff")
 const AMBER := Color("#ffae1a")
 
 ## The run's own stages (the kit has the call and the offer): flying to the car, the car on the
@@ -198,6 +216,9 @@ var _hazards: MeshInstance3D
 var _body: StaticBody3D
 var _rope: MeshInstance3D
 var _totem: MeshInstance3D
+var _bay_paint: MeshInstance3D
+## The set-down car on its way to the bay's middle: {from, to: Transform3D, t, secs}; {} none.
+var _settle := {}
 var _strand_car: MeshInstance3D
 var _strand_hazards: MeshInstance3D
 var _strand_body: StaticBody3D
@@ -231,6 +252,10 @@ func setup(world: Node3D, seed_value := -1) -> void:
 	_strand_body = _collider(_strand_car)
 	_rope = _node(world, rope_mesh())
 	_totem = _node(world, charger_mesh())
+	_bay_paint = _node(_totem, bay_mesh())
+	if map.get("flat_material") != null:
+		_bay_paint.material_override = map.flat_material  # the road's own lines and paint
+	_bay_paint.visible = true
 	if graph != null:
 		chargers = find_chargers(graph, map)
 		_story_spot = story_spot(graph)
@@ -328,38 +353,116 @@ func _set_body(b: StaticBody3D, on: bool) -> void:
 
 # --- meshes ---------------------------------------------------------------------------------
 
-## The TESŁO Model Ś: a white fastback, a dark glass roof running into the rear window, no grille
-## (it has nothing to cool), green plates front and back, a full-width red tail strip. Local
-## frame: +Z forward, origin on the ground (the rope ties on at the roof's middle, SIZE.y).
+## The TESŁO Cyberżuk: a folded-steel wedge that reads from the air and across a street: one straight
+## line up the bonnet and windscreen to a sharp peak, one down the roof and the bed's cover to the
+## tail, a shoulder crease, black slab arches, a white light bar right across the nose and a red one
+## across the tail; no grille, no handles, green plates. Local frame: +Z forward, origin on the
+## ground (the rope ties on at the roof's middle, SIZE.y: the lifting eye).
 static func car_mesh() -> ArrayMesh:
-	var st := Models._begin()
-	var w := SIZE.x
-	var l := SIZE.z
-	Models.box(st, Vector3(0, 0.55, 0), Vector3(w, 0.62, l), WHITE)                       # the body
-	Models.box(st, Vector3(0, 0.82, 1.55), Vector3(w - 0.08, 0.12, 1.5), WHITE)            # the long smooth bonnet
-	Models.box(st, Vector3(0, 0.78, -1.75), Vector3(w - 0.08, 0.1, 1.1), WHITE)            # the boot lid
-	Models.box(st, Vector3(0, 1.12, -0.15), Vector3(w - 0.2, 0.62, 2.3), GLASS)            # the glass cabin
-	Models.box(st, Vector3(0, 1.1, 1.05), Vector3(w - 0.3, 0.42, 0.5), GLASS)              # the raked windscreen
-	Models.box(st, Vector3(0, 1.0, -1.45), Vector3(w - 0.3, 0.36, 0.55), GLASS)            # the fastback's rear glass
-	Models.box(st, Vector3(0, SIZE.y - 0.02, -0.15), Vector3(0.12, 0.04, 2.0), WHITE)      # the roof seam
-	Models.box(st, Vector3(0, 0.62, -l * 0.5 - 0.01), Vector3(w - 0.1, 0.07, 0.04), TAIL, Models.TAIL_LAMP)  # the tail strip
-	Models.box(st, Vector3(0, 0.42, -l * 0.5 - 0.02), Vector3(0.52, 0.12, 0.03), PLATE)    # green plates
-	Models.box(st, Vector3(0, 0.42, l * 0.5 + 0.02), Vector3(0.52, 0.12, 0.03), PLATE)
-	Models.box(st, Vector3(0, 0.66, l * 0.5 + 0.01), Vector3(w - 0.2, 0.05, 0.04), Color("#dfe6ee"))  # the light bar
-	for z: float in [-1.45, 1.45]:
-		for x: float in [-1.0, 1.0]:
-			var sx := x * (w * 0.5 - 0.12)
-			Models.box(st, Vector3(sx, 0.34, z), Vector3(0.26, 0.68, 0.68), TYRE)
-			Models.box(st, Vector3(sx + x * 0.135, 0.34, z), Vector3(0.02, 0.42, 0.42), RIM)
-	return st.commit()
+	var s := Models.Shape.new()
+	var steel := Models.fin(STEEL)
+	var dark := Models.fin(STEEL_DARK)
+	var light := Models.fin(STEEL_LIGHT)
+	var trim := Models.fin(TRIM)
+	var seam := Models.fin(SEAM)
+	var glass := Models.fin(GLASS)
+	var nose := SIZE.z * 0.5
+	# The cross-sections from nose to tail: z, then half-width and height of the sill, the shoulder
+	# crease and the roof line.
+	var cuts := [
+		[nose - 0.06, 0.90, 0.52, 0.97, 0.95, 0.94, 1.04],   # the nose
+		[1.72, 0.92, 0.46, 1.00, 1.03, 0.88, 1.33],          # the windscreen's foot
+		[0.38, 0.92, 0.46, 1.00, 1.09, 0.70, SIZE.y - 0.02],  # the peak
+		[-0.95, 0.92, 0.46, 1.00, 1.14, 0.76, 1.62],         # the cab's back
+		[-nose + 0.05, 0.90, 0.62, 0.97, 1.21, 0.88, 1.36]]  # the tail
+	var at := func(cut: int, row: int, sx: float) -> Vector3:
+		var c: Array = cuts[cut]
+		return Vector3(sx * float(c[1 + row * 2]), c[2 + row * 2], c[0])
+	for sx: float in [-1.0, 1.0]:
+		var out := Vector3(sx, 0, 0)
+		for i in 4:
+			s.quad_flat(at.call(i, 0, sx), at.call(i + 1, 0, sx), at.call(i + 1, 1, sx), at.call(i, 1, sx), dark, out)
+			s.quad_flat(at.call(i, 1, sx), at.call(i + 1, 1, sx), at.call(i + 1, 2, sx), at.call(i, 2, sx), steel, out)
+		# The side glass: one dark blade from the windscreen's foot, under the peak, to a point in the
+		# bed's sail, with the steel roof rail left above it.
+		var blade := func(cut: int, u: float, v: float) -> Vector3:
+			var low: Vector3 = at.call(cut, 1, sx).lerp(at.call(cut + 1, 1, sx), u)
+			var top: Vector3 = at.call(cut, 2, sx).lerp(at.call(cut + 1, 2, sx), u)
+			return low.lerp(top, v) + Vector3(0.018 * sx, 0.006, 0)
+		s.quad(blade.call(1, 0.12, 0.10), blade.call(1, 1.0, 0.10), blade.call(1, 1.0, 0.86), blade.call(1, 0.12, 0.72), glass, out)
+		s.quad(blade.call(2, 0.0, 0.10), blade.call(2, 1.0, 0.12), blade.call(2, 1.0, 0.80), blade.call(2, 0.0, 0.86), glass, out)
+		s.tri(blade.call(3, 0.0, 0.12), blade.call(3, 0.36, 0.42), blade.call(3, 0.0, 0.80), glass, out)
+		# The door pillar over the glass and the shut lines under it.
+		s.quad(blade.call(2, 0.10, 0.08) + out * 0.01, blade.call(2, 0.16, 0.08) + out * 0.01,
+				blade.call(2, 0.16, 0.88) + out * 0.01, blade.call(2, 0.10, 0.88) + out * 0.01, seam, out)
+		for z: float in [1.18, 0.22, -0.86]:
+			s.quad(Vector3(sx * 0.942, 0.56, z - 0.018), Vector3(sx * 0.942, 0.56, z + 0.018),
+					Vector3(sx * 1.012, 1.08, z + 0.018), Vector3(sx * 1.012, 1.08, z - 0.018), seam, out)
+		s.box(Vector3(sx * 0.93, 0.42, 0.0), Vector3(0.14, 0.2, 2.5), trim)  # the sill
+		# The black slab arches (straight cuts, no curve) over big covered wheels.
+		for z: float in [1.78, -1.80]:
+			var x := sx * SIZE.x * 0.5
+			var arch := [Vector2(-0.68, 0.40), Vector2(-0.50, 0.90), Vector2(-0.30, 1.02), Vector2(0.30, 1.02), Vector2(0.50, 0.90), Vector2(0.68, 0.40)]
+			for k in 5:
+				var a: Vector2 = arch[k]
+				var b: Vector2 = arch[k + 1]
+				var ai := a * Vector2(0.78, 0.88)
+				var bi := b * Vector2(0.78, 0.88)
+				s.quad(Vector3(x, a.y, z + a.x), Vector3(x, b.y, z + b.x), Vector3(x, bi.y, z + bi.x), Vector3(x, ai.y, z + ai.x), trim, out)
+				s.quad(Vector3(x, a.y, z + a.x), Vector3(x, b.y, z + b.x), Vector3(sx * 0.88, b.y, z + b.x), Vector3(sx * 0.88, a.y, z + a.x),
+						trim, Vector3(0, (a.y + b.y) * 0.5 - 0.4, (a.x + b.x) * 0.5))
+				# The dark of the well behind the wheel.
+				s.tri(Vector3(sx * 1.014, 0.4, z), Vector3(sx * 1.014, a.y, z + a.x), Vector3(sx * 1.014, b.y, z + b.x), Models.fin(Models.WELL), out)
+			s.wheel(Vector3(sx * 0.89, 0.44, z), 0.44, 0.29, 10, sx, Models.fin(TYRE), Models.fin(RIM))
+			for turn in 3:  # the wheel cover's three dark slots
+				var dir := Vector2.from_angle(PI / 3.0 * turn + PI / 6.0)
+				var n := dir.orthogonal() * 0.035
+				var cx := sx * 1.049
+				var p := [dir * 0.24 + n, dir * 0.24 - n, -dir * 0.24 - n, -dir * 0.24 + n]
+				s.quad(Vector3(cx, 0.44 + p[0].y, z + p[0].x), Vector3(cx, 0.44 + p[1].y, z + p[1].x),
+						Vector3(cx, 0.44 + p[2].y, z + p[2].x), Vector3(cx, 0.44 + p[3].y, z + p[3].x), Models.fin(TYRE), out)
+	# The top: bonnet, windscreen, glass roof, the bed's roller cover; steel rails run beside the glass.
+	var tops := [light, steel, steel, steel]
+	for i in 4:
+		s.quad_flat(at.call(i, 2, -1.0), at.call(i, 2, 1.0), at.call(i + 1, 2, 1.0), at.call(i + 1, 2, -1.0), tops[i], Vector3.UP)
+	for row: Array in [[1, 0.03, 0.97, 0.90, glass], [2, 0.05, 0.97, 0.86, glass], [3, 0.02, 0.96, 0.86, Models.fin(COVER)]]:
+		var i: int = row[0]
+		var pts: Array[Vector3] = []
+		for q: Array in [[-1.0, row[1]], [1.0, row[1]], [1.0, row[2]], [-1.0, row[2]]]:
+			var p: Vector3 = at.call(i, 2, q[0]).lerp(at.call(i + 1, 2, q[0]), q[1])
+			pts.append(Vector3(p.x * float(row[3]), p.y + 0.015, p.z))
+		s.quad(pts[0], pts[1], pts[2], pts[3], row[4], Vector3.UP)
+		if i == 3:  # the slats
+			for k in range(1, 6):
+				var l := pts[0].lerp(pts[3], k / 6.0) + Vector3(0, 0.008, 0)
+				var r := pts[1].lerp(pts[2], k / 6.0) + Vector3(0, 0.008, 0)
+				s.quad(l, r, r + Vector3(0, 0.003, 0.03), l + Vector3(0, 0.003, 0.03), Models.fin(TRIM), Vector3.UP)
+	s.box(Vector3(0, SIZE.y - 0.05, 0.0), Vector3(0.3, 0.1, 0.3), trim)  # the lifting eye the rope ties on
+	# The nose and the tail: steel, black below, the light bars from edge to edge.
+	for e: Array in [[0, 1.0], [4, -1.0]]:
+		var i: int = e[0]
+		var f: float = e[1]
+		var out := Vector3(0, 0, f)
+		s.quad_flat(at.call(i, 0, -1.0), at.call(i, 0, 1.0), at.call(i, 1, 1.0), at.call(i, 1, -1.0), light, out)
+		s.quad_flat(at.call(i, 1, -1.0), at.call(i, 1, 1.0), at.call(i, 2, 1.0), at.call(i, 2, -1.0), light, out)
+		s.box(Vector3(0, 0.52, f * (nose - 0.19)), Vector3(1.9, 0.26, 0.38), trim)
+		s.box(Vector3(0, 0.53, f * nose), Vector3(0.52, 0.12, 0.03), Models.fin(PLATE))
+	s.box(Vector3(0, 0.86, nose - 0.05), Vector3(1.94, 0.28, 0.05), trim)
+	s.box(Vector3(0, 0.94, nose - 0.04), Vector3(1.96, 0.1, 0.07), Models.fin(LAMP, Models.HEAD_LAMP))
+	s.box(Vector3(0, 1.17, -nose + 0.04), Vector3(1.94, 0.09, 0.06), Models.fin(TAIL, Models.TAIL_LAMP))
+	# The floor, seen when it swings.
+	s.quad(Vector3(-0.9, 0.42, nose - 0.2), Vector3(0.9, 0.42, nose - 0.2), Vector3(0.9, 0.42, -nose + 0.2), Vector3(-0.9, 0.42, -nose + 0.2), trim, Vector3.DOWN)
+	return s.mesh()
 
 
 ## The hazard lights: four amber corners (a second node, blinked by toggling it).
 static func hazard_mesh() -> ArrayMesh:
 	var st := Models._begin()
-	for z: float in [-SIZE.z * 0.5 - 0.02, SIZE.z * 0.5 + 0.02]:
+	for f: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			Models.box(st, Vector3(x * (SIZE.x * 0.5 - 0.2), 0.68, z), Vector3(0.36, 0.14, 0.06), AMBER, Models.LIT_SIGN)
+			# Small at the nose, so that by day the white bar reads as the headlights.
+			var at := Vector3(x * 0.86, 0.80, SIZE.z * 0.5 - 0.01) if f > 0.0 else Vector3(x * 0.78, 1.04, 0.01 - SIZE.z * 0.5)
+			Models.box(st, at, Vector3(0.18 if f > 0.0 else 0.3, 0.08, 0.06), AMBER, Models.LIT_SIGN)
 	return st.commit()
 
 
@@ -370,20 +473,82 @@ static func rope_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## The charger: a white totem 2.4 m tall, a dark screen, a green lightning bolt and band, the
-## cable's holster. Local frame: +Z towards the bay.
+## The charging station, made to be known at once from the helicopter (F 2026-12-23, "it must be plain
+## that this is a charger"): a kerb bay painted green with a white bolt, two charging posts under a
+## green roof with the same bolt on top, and a tall lit sign at its end. Local frame: +Z towards the
+## bay, whose middle on the road is `bay`. One mesh, no canopy over the bay (the car comes from above).
 static func charger_mesh() -> ArrayMesh:
-	var st := Models._begin()
-	Models.box(st, Vector3(0, 1.2, 0), Vector3(0.7, 2.4, 0.42), Color("#f4f4f2"))
-	Models.box(st, Vector3(0, 2.42, 0), Vector3(0.78, 0.06, 0.5), COLOUR)
-	Models.box(st, Vector3(0, 1.55, 0.22), Vector3(0.48, 0.42, 0.03), GLASS)
-	# The bolt: three slanted steps in green.
-	Models.box(st, Vector3(0.06, 2.12, 0.22), Vector3(0.12, 0.16, 0.03), COLOUR)
-	Models.box(st, Vector3(0.0, 2.0, 0.22), Vector3(0.22, 0.06, 0.03), COLOUR)
-	Models.box(st, Vector3(-0.06, 1.88, 0.22), Vector3(0.12, 0.16, 0.03), COLOUR)
-	Models.box(st, Vector3(0.3, 1.0, 0.24), Vector3(0.12, 0.3, 0.1), Color("#2b2c2f"))
-	Models.box(st, Vector3(0, 0.05, 0), Vector3(0.9, 0.1, 0.6), Color("#8f9499"))
+	var s := Models.Shape.new()
+	var white := Models.fin(Color("#f4f4f2"))
+	var green := Models.fin(STATION_GREEN)
+	var dark := Models.fin(TRIM)
+	var lit := Models.fin(Color("#f4fff6"), Models.LIT_SIGN)
+	var lit_green := Models.fin(COLOUR, Models.LIT_SIGN)
+	# The roof on two posts behind the kerb, a lit edge towards the road, the bolt on top.
+	for x: float in [-2.3, 2.9]:
+		s.box(Vector3(x, 1.6, -0.75), Vector3(0.16, 3.2, 0.16), white)
+	s.box(Vector3(0.3, 3.3, -0.35), Vector3(6.4, 0.2, 2.1), green)
+	s.box(Vector3(0.3, 3.3, 0.71), Vector3(6.4, 0.2, 0.04), lit_green)
+	_bolt(s, Vector3(0.3, 3.42, -0.35), Vector3.BACK * 0.85, Vector3.RIGHT * 2.0, white, Vector3.UP)
+	# Two charging posts: a dark screen, a green band, the cable in its holster.
+	for x: float in [-1.1, 1.7]:
+		s.box(Vector3(x, 0.95, -0.2), Vector3(0.75, 1.9, 0.5), white)
+		s.box(Vector3(x, 1.93, -0.2), Vector3(0.79, 0.1, 0.54), green)
+		s.box(Vector3(x, 1.42, 0.06), Vector3(0.5, 0.42, 0.03), lit)
+		s.box(Vector3(x + 0.44, 0.95, -0.1), Vector3(0.14, 0.34, 0.16), dark)
+		s.box(Vector3(x + 0.44, 0.45, -0.04), Vector3(0.07, 0.8, 0.07), dark)
+	# The sign: 6 m tall, green over white, a lit bolt on both faces.
+	s.box(Vector3(-3.6, 3.0, -0.45), Vector3(1.7, 6.0, 0.36), white)
+	for f: float in [1.0, -1.0]:
+		var face := Vector3(-3.6, 4.7, -0.45 + f * 0.19)
+		s.box(face, Vector3(1.6, 2.4, 0.03), lit_green)
+		_bolt(s, face + Vector3(0, 0, f * 0.03), Vector3.RIGHT * 0.95, Vector3.UP * 1.0, lit, Vector3(0, 0, f))
+	return s.mesh()
+
+
+## The painted bay round `bay` (from the station, +z the road): a white frame, green inside, the bolt along
+## it. In the ground's own terms (ground.gdshader: UV = depth bias and layer), so it lies on the
+## asphalt; `slope` is the street's rise per metre along x and z.
+static func bay_mesh(bay := Vector3(0.0, -0.12, 2.5), slope := Vector2.ZERO) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var at := bay + Vector3(0.0, PAINT_UP, 0.0)
+	var white := Color("#f4f4f2")
+	var bolt := PackedVector2Array([Vector2(0.3, 1.0), Vector2(-0.75, -0.12), Vector2(-0.05, -0.12), Vector2(0.05, 0.12)])
+	var layers := [[white, _rect(8.6, 3.5)], [STATION_GREEN, _rect(8.2, 3.1)]]
+	for k: float in [1.0, -1.0]:
+		var half := PackedVector2Array()
+		for q in bolt:
+			half.append(Vector2(q.y * 2.2, q.x * 0.9) * k)
+		layers.append([white, half])
+	for i in layers.size():
+		var p: PackedVector2Array = layers[i][1]
+		var up := 0.01 * mini(i, 2)
+		st.set_color(layers[i][0])
+		st.set_uv(Vector2(PAINT_BIAS + up, MapBuilder.L_MARK))
+		st.set_uv2(Vector2.ZERO)
+		for t: Vector3i in [Vector3i(0, 1, 2), Vector3i(0, 2, 3)]:
+			var a := p[t.x]
+			var b := p[t.y]
+			var c := p[t.z]
+			for q: Vector2 in ([a, b, c] if (b - a).cross(c - a) > 0.0 else [a, c, b]):
+				st.add_vertex(at + Vector3(q.x, up + q.dot(slope), q.y))
 	return st.commit()
+
+
+static func _rect(x: float, z: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(-x, -z) * 0.5, Vector2(x, -z) * 0.5, Vector2(x, z) * 0.5, Vector2(-x, z) * 0.5])
+
+
+## A lightning bolt round `at`: `across` its half width, `up` its half height, facing `out`.
+static func _bolt(s: Models.Shape, at: Vector3, across: Vector3, up: Vector3, f: Array, out: Vector3) -> void:
+	for k: float in [1.0, -1.0]:
+		var p: Array[Vector3] = []
+		for q: Vector2 in [Vector2(0.3, 1.0), Vector2(-0.75, -0.12), Vector2(-0.05, -0.12), Vector2(0.05, 0.12)]:
+			p.append(at + across * q.x * k + up * q.y * k)
+		s.tri(p[0], p[1], p[2], f, out)
+		s.tri(p[0], p[2], p[3], f, out)
 
 
 # --- static rules (check_ev_tow.gd runs them) ---------------------------------------------------
@@ -613,6 +778,8 @@ func _tick(dt: float) -> void:
 		_strand_hazards.visible = on
 	if stage == Stage.CARRY:
 		_carry(dt)
+	elif not _settle.is_empty():
+		_settle_down(dt)
 	_acc += dt
 	if _acc >= TICK:
 		step(_acc)
@@ -748,11 +915,11 @@ func _refused(timed_out: bool) -> void:
 	if _story_run():
 		return  # Bartek's SMS is the pinned chapter's subtitle.
 	if timed_out and phase == Phase.RING:
-		hud.toast("Nieodebrane połączenie: %s" % CALLER, "Missed call: %s" % CALLER)
+		hud.toast("Nieodebrane: %s" % CALLER, "Missed call: %s" % CALLER)
 	elif phase == Phase.RING:
-		hud.toast("Odrzucono. %s odłożył telefon." % CALLER, "Declined. %s put his phone down." % CALLER)
+		hud.toast("Odrzucono. %s poczeka." % CALLER, "Declined. %s will wait." % CALLER)
 	else:
-		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
+		hud.toast("„Poczekam. Mam 0 %% i dużo czasu.”", "\"I'll wait. 0 %% battery, lots of time.\"")
 
 
 ## Only the authored route can mark or finish the chapter. A stranger's tow and Bartek's
@@ -788,7 +955,7 @@ func _begin() -> void:
 	# Onboarding pass 19 Dec: LECĘ! has just put the player in the air (above), so the old "Do
 	# śmigłowca!" told a player already flying, often for the first time, to go and find it. A player
 	# who lands again gets that from the status line (`_fly`).
-	hud.toast("W górę! Leć do %s i zniż się nad auto" % NAME, "You're up! Fly to the %s and come down over it" % NAME)
+	hud.toast("Leć do %s i zniż się nad auto" % NAME, "Fly to the %s, then come down over it" % NAME)
 	_log("accepted: flying to the car")
 
 
@@ -842,7 +1009,16 @@ func _hook() -> void:
 	_swing_t = 5.0  # the first yank is expected
 	_drop_t = 0.0
 	var c: Dictionary = chargers[target]
-	_totem.global_transform = Transform3D(Basis(Vector3.UP, float(c["face"])), c["side"])
+	var side: Vector3 = c["side"]
+	var on_road: Vector3 = c["at"]
+	var on := Basis(Vector3.UP, float(c["face"]))
+	var rise := func(way: Vector3, reach: float) -> float:
+		var a := on_road + on * way * reach
+		var b := on_road - on * way * reach
+		return (map.ground_height(a.x, a.z) - map.ground_height(b.x, b.z)) / (2.0 * reach)
+	_bay_paint.mesh = bay_mesh(Vector3(0.0, on_road.y - side.y, Vector2(on_road.x - side.x, on_road.z - side.z).length()),
+			Vector2(rise.call(Vector3.RIGHT, 4.0), rise.call(Vector3.BACK, 1.2)))
+	_totem.global_transform = Transform3D(on, side)
 	_totem.visible = true
 	var bay: Vector3 = c["at"]
 	_beacon.pattern = Beacon.Pattern.SOLID
@@ -876,8 +1052,11 @@ func _carry(dt: float) -> void:
 		hang_v.z = 0.0
 	var resting: bool = r[2]
 	job["resting"] = resting
-	# The car turns with the helicopter, slowly, and tilts with the rope while it hangs.
-	var yaw := lerp_angle(float(job["yaw"]), heli.rotation.y + PI, 1.0 - exp(-1.2 * dt))
+	# The car turns with the helicopter, slowly, and tilts with the rope while it hangs; near the bay
+	# it turns to lie along it.
+	var bay: Vector3 = chargers[target]["at"]
+	var near := Vector2(hang.x - bay.x, hang.z - bay.z).length() < BAY_TURN_R
+	var yaw := lerp_angle(float(job["yaw"]), _bay_yaw() if near else heli.rotation.y + PI, 1.0 - exp(-1.2 * dt))
 	job["yaw"] = yaw
 	var up := Vector3.UP if resting else (anchor - hang).normalized().lerp(Vector3.UP, 0.6).normalized()
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
@@ -895,6 +1074,22 @@ func _carry(dt: float) -> void:
 		# rope_mesh runs from 0 down to -1: its local +y is the way up the rope (car to hook).
 		_rope.global_transform = Transform3D(Basis(rx, ry, rz) * Basis.from_scale(Vector3(1, len, 1)), anchor)
 	_carry_clock += dt
+
+
+## The way the car lies on its bay: along the lane, nose first or tail first, the nearer to how it
+## hangs now.
+func _bay_yaw() -> float:
+	var yaw: float = chargers[target]["yaw"]
+	return yaw if absf(angle_difference(float(job["yaw"]), yaw)) <= PI * 0.5 else yaw + PI
+
+
+## The set-down car eases from where it touched the ground onto the bay's middle.
+func _settle_down(dt: float) -> void:
+	_settle["t"] = float(_settle["t"]) + dt
+	var k := smoothstep(0.0, 1.0, float(_settle["t"]) / float(_settle["secs"]))
+	_car.global_transform = (_settle["from"] as Transform3D).interpolate_with(_settle["to"], k)
+	if k >= 1.0:
+		_settle = {}
 
 
 ## PT-70: tell the player to climb after a roof holds the loaded helicopter against the stick.
@@ -970,9 +1165,12 @@ func _carry_status() -> void:
 		_say("carry")
 
 
-## On the bay: the car straightens up on it, plugged in; the pay and the card.
+## On the bay: the car eases onto its middle, plugged in; the pay and the card.
 func _set_down() -> void:
 	var c: Dictionary = chargers[target]
+	var to := Transform3D(Basis(Vector3.UP, _bay_yaw()), c["at"])
+	_settle = {"from": _car.global_transform, "to": to, "t": 0.0,
+			"secs": SETTLE + SETTLE_M * _car.global_position.distance_to(to.origin)}
 	_rope.visible = false
 	clear_target()
 	heli.sling = 0.0
@@ -983,7 +1181,6 @@ func _set_down() -> void:
 	job["lane"] = c["lane"]
 	job["s"] = c["s"]
 	job["driver"] = _hold_lane(job)
-	_car.global_transform = Transform3D(Basis(Vector3.UP, float(c["yaw"])), c["at"])
 	_hazards.visible = false
 	_set_body(_body, true)
 	var p := pay(bool(job["stranger"]), _carry_clock)
@@ -1071,6 +1268,7 @@ func _ended() -> void:
 		_log("next call in %.0f s" % call_in)
 		return
 	_towing = false
+	_settle = {}
 	_release_lane(job)
 	heli.sling = 0.0
 	_car.visible = false
@@ -1178,7 +1376,7 @@ func _stranger_hook(dt: float, at: Vector3, flying: bool) -> void:
 	var flat := Vector2(at.x, at.z).distance_to(Vector2(m.x, m.z))
 	if flat < 60.0 and not bool(strand.get("hinted", false)):
 		strand["hinted"] = true
-		hud.toast("Rozładowane %s! Zniż się nad nie, żeby je podczepić" % NAME, "A dead %s! Come down over it to hook it on" % NAME)
+		hud.toast("Puste %s! Zniż się nad nie" % NAME, "A dead %s! Come down over it" % NAME)
 	if can_hook(flat, at.y - (m.y + SIZE.y), heli.speed()):
 		_hook_t += dt
 		if _hook_t >= HOOK_HOLD:
@@ -1209,7 +1407,7 @@ func _show_car(node: MeshInstance3D, lights: MeshInstance3D, body: StaticBody3D,
 func _hold_lane(c: Dictionary):
 	if traffic == null or int(c.get("e", -1)) < 0:
 		return null
-	var d = traffic.add_parked_car(int(c["e"]), float(c["s"]), c["at"], float(c["yaw"]) + PI, int(c["lane"]), 1, WHITE)
+	var d = traffic.add_parked_car(int(c["e"]), float(c["s"]), c["at"], float(c["yaw"]) + PI, int(c["lane"]), 1, STEEL)
 	if d != null:
 		d.ghost = true
 		d.visible = false

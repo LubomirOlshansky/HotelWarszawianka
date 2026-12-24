@@ -530,7 +530,8 @@ func setup(world: Node3D, data := {}) -> void:
 		body.name = "body"
 		node.add_child(body)
 		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(r["style"])
+		var style: int = r["style"]
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 		mi.material_override = Models.material()
 		body.add_child(mi)
 		if r["style"] == 0:
@@ -564,7 +565,7 @@ func setup(world: Node3D, data := {}) -> void:
 		beams.add_to_group("night_lights")
 		body.add_child(beams)
 		# Step 6a: its brake lights, indicators and headlight flash (hidden until one is lit).
-		var lamps := RaceSignals.build(r["size"])
+		var lamps := RaceSignals.build(r["size"], Models.rival_signal_anchors(r["style"]))
 		body.add_child(lamps)
 		_bodies.append(body)
 		_signals.append(lamps)

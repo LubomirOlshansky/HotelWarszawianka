@@ -30,6 +30,7 @@ const LEAF := Color("#4f7a3a")
 const TEAL := Color("#2a7f80")
 const BULB := Color("#ffd08a")
 const COPPER := Color("#a2552f")
+const GATE_WHITE := Color("#f3f2ee")
 
 ## The bars' boards on the houses' fronts: [text, u of the middle, v of the face, height of the top,
 ## pixel (m), board colour, letters]. All parodies; NORBLIN on the gate is the place's own name.
@@ -69,9 +70,9 @@ const HEATERS := [[7.6, -7.0], [14.3, -7.2], [21.8, -6.6], [32.4, -6.6], [56.4, 
 	[126.4, -14.8], [133.8, -13.0], [5.4, 4.6]]
 ## Canvases over the back rows: [u0, u1, v0, v1, height at v0, height at v1, colour]. Narrow and up against the
 ## fronts, so that the guests are seen from the camera's side.
-const SAILS := [[11.4, 20.8, -7.7, -6.45, 3.0, 2.6, "#e9dcc0"], [94.0, 102.4, -7.5, -6.45, 3.0, 2.6, "#efe6d2"],
-	[77.4, 87.0, -7.6, -6.45, 3.0, 2.6, "#c9a070"], [47.0, 62.6, -7.7, -6.45, 3.0, 2.6, "#33363a"],
-	[1.0, 9.4, -7.7, -6.45, 3.0, 2.6, "#7c2f28"], [22.6, 31.6, -7.7, -6.45, 3.0, 2.6, "#2a8f8a"]]
+const SAILS := [[11.4, 20.8, -7.7, -5.2, 3.1, 2.55, "#e9dcc0"], [94.0, 102.4, -7.5, -5.2, 3.1, 2.55, "#efe6d2"],
+	[77.4, 87.0, -7.6, -5.2, 3.1, 2.55, "#c9a070"], [47.0, 62.6, -7.7, -5.2, 3.1, 2.55, "#33363a"],
+	[1.0, 9.4, -7.7, -5.2, 3.1, 2.55, "#7c2f28"], [22.6, 31.6, -7.7, -5.2, 3.1, 2.55, "#2a8f8a"]]
 
 var _st: SurfaceTool
 var _basis: Basis
@@ -138,28 +139,29 @@ func _text(text: String, mid: Vector3, px: float, colour: Color, n := 1.0) -> vo
 	Pixel.add_quads(_st, text, mid - right * (Pixel.width(text) * px * 0.5), right, Vector3.DOWN, px, colour, Models.LIT_SIGN)
 
 
-## The gate on Żelazna: two brick piers on the houses' corners, a riveted iron lattice across and the
-## oval NORBLIN shield in its middle, read from the street and from the lane.
+## The gate on Żelazna: a white bridge between the corner house and the gate house, a dark steel
+## railing on it and the oval NORBLIN shield in its middle, read from the street and from the lane.
 func _gate() -> void:
-	var u := -8.7
+	var u := -8.4
 	var o := _p(u, 0.3)
-	for v: float in [-2.2, 2.75]:
+	for v: float in [-2.05, 2.65]:
 		var q := _p(u, v)
-		_b(q, Vector3(0, 2.3, 0), Vector3(0.6, 4.6, 0.5), Color("#8a4a34"))
-		_b(q, Vector3(0, 4.7, 0), Vector3(0.76, 0.2, 0.66), CREAM)
-		_solid(q, Vector3(0.6, 4.6, 0.5))
-	for y: float in [4.0, 5.0]:
-		_b(o, Vector3(0, y, 0), Vector3(0.16, 0.12, 4.8), IRON)
-	for k in 8:
-		var z := -2.1 + k * 0.6
-		_b(o, Vector3(0, 4.5, z), Vector3(0.07, 1.16, 0.07), IRON, Props.FIXED, Basis(Vector3.RIGHT, 0.5 if k % 2 == 0 else -0.5))
+		_b(q, Vector3(0, 2.0, 0), Vector3(1.2, 4.0, 0.36), GATE_WHITE)
+		_solid(q, Vector3(1.2, 4.0, 0.36))
+	_b(o, Vector3(0, 4.05, 0), Vector3(1.5, 0.5, 5.1), GATE_WHITE)
+	_b(o, Vector3(0, 4.34, 0), Vector3(1.7, 0.1, 5.1), Color("#c9c7c1"))
+	for x: float in [-0.65, 0.65]:
+		for y: float in [4.62, 5.35]:
+			_b(o, Vector3(x, y, 0), Vector3(0.07, 0.07, 4.9), IRON)
+		for k in 9:
+			_b(o, Vector3(x, 4.87, -2.4 + k * 0.6), Vector3(0.05, 0.98, 0.05), IRON)
 	# the shield: an oval of three slabs with a copper rim behind
 	for r: Array in [[3.5, 0.62, 0.0], [3.1, 0.98, 0.05], [2.5, 1.24, 0.1]]:
-		_b(o, Vector3(0, 4.55, 0), Vector3(0.22 + float(r[2]), float(r[1]) + 0.12, float(r[0]) + 0.12), COPPER)
-		_b(o, Vector3(0, 4.55, 0), Vector3(0.42 + float(r[2]), float(r[1]), float(r[0])), Color("#17202a"))
+		_b(o, Vector3(0, 5.05, 0), Vector3(1.5 + float(r[2]), float(r[1]) + 0.12, float(r[0]) + 0.12), COPPER)
+		_b(o, Vector3(0, 5.05, 0), Vector3(1.7 + float(r[2]), float(r[1]), float(r[0])), Color("#17202a"))
 	for side: float in [-1.0, 1.0]:
 		var right := _basis.z * -side
-		var mid := o + Vector3(0, 4.83, 0) + _basis.x * side * 0.29
+		var mid := o + Vector3(0, 5.33, 0) + _basis.x * side * 0.93
 		Pixel.add_quads(_st, "NORBLIN", mid - right * (Pixel.width("NORBLIN") * 0.034), right, Vector3.DOWN, 0.068, Color("#ffe2b0"), Models.LIT_SIGN)
 	count += 4
 

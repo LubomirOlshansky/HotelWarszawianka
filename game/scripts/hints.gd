@@ -113,7 +113,7 @@ const STEER_CUES := {"steer_left": -1, "steer_right": 1}
 ## --hint=ID; --map-coach (the map's coach marks as if never seen).
 func use_flags(flags: Object) -> void:
 	force = str(flags.hint_flag)
-	off = (bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints)) and not STEER_CUES.has(force)
+	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints) or STEER_CUES.has(force)
 	if bool(flags.map_coach):
 		for id: String in MAP_IDS:
 			seen.erase(id)
