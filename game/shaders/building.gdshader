@@ -2370,6 +2370,23 @@ vec3 roof_surface(vec3 col, vec3 srgb, vec3 n, float sx) {
 	return col * mix(0.97, (1.0 - 0.18 * joints) * (0.93 + 0.12 * hash12(floor(xz * 7.0))), detail);
 }
 
+// Winter's drifts on the roofs: the wind they lie along and the side the sun warms (world x, z; -z is north).
+const vec2 SNOW_WIND = vec2(0.91, -0.41);
+const vec2 SNOW_SUN = vec2(-0.2, 0.98);
+const float SNOW_SHEET = 1.2;  // m, two sheets of roof metal
+
+// value_noise with its slope: x the height 0..1, yz its gradient per unit of p.
+vec3 snow_drift(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0)) - a;
+	float c = hash12(i + vec2(0.0, 1.0)) - a;
+	float d = hash12(i + vec2(1.0, 1.0)) - a - b - c;
+	return vec3(a + b * u.x + c * u.y + d * u.x * u.y, 6.0 * f * (1.0 - f) * (vec2(b, c) + d * u.yx));
+}
+
 void fragment() {
 	vec3 col = srgb_to_linear(COLOR.rgb);
 	vec3 glow = vec3(0.0);
@@ -2450,28 +2467,56 @@ void fragment() {
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
 	}
-	// Winter: roofs, ledges, cornices and statue tops white in world patches; a pitched roof keeps
-	// it (Old Town roofs are about 50 degrees), a wall never. Behind one branch on the global so
-	// Lato pays nothing per fragment (audit 2026-12-14; ground and foliage do the same).
+	// Winter: roofs, ledges, cornices and statue tops under snow that lies the way it does on a real roof
+	// (F 2026-12-24, the Karowa reel: one even white sheet): drifts along the wind on a flat roof, streaks
+	// and slid patches down a pitched one, thinner on the side the sun warms, with the roof's own courses
+	// showing through where it is thin. The drifts tilt the normal, so the low sun shades them. Behind one
+	// branch on the global so Lato pays nothing per fragment (audit 2026-12-14; ground and foliage do the same).
 	if (snow_cover > 0.001) {
-		float s_up = smoothstep(0.3, 0.55, normalize(world_n).y);
-		float s_patch = value_noise(world_pos.xz * 0.22);
-		if (simple_snow < 0.5) {
-			s_patch = s_patch * 0.75 + value_noise(world_pos.xz * 0.9 + 5.1) * 0.25;
-		}
-		float s_on = s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.38);
-		s_on *= 1.0 - float(mode == M_ICE);  // a rink's ice stays ice (the skaters keep it clear)
-		// Winter look of what the snow does not cover (F 2026-12-17, castle shot: bright tile blotches
-		// through the snow and summer-green hedges): a bare roof is wet, dull grey-brown tile, a hedge
-		// or spruce a dark frosted green. The dulling comes with the first snow (not its amount), so a
-		// thin cover never shows a summer colour. Teal copper roofs (blue near green) are not hedges.
+		vec3 s_n = normalize(world_n);
+		float s_up = smoothstep(0.3, 0.55, s_n.y) * (1.0 - float(mode == M_ICE));  // a rink's ice stays ice (the skaters keep it clear)
+		float s_px = fwidth(world_pos.x) + fwidth(world_pos.z);
+		vec2 s_fall = s_n.xz / max(length(s_n.xz), 0.001);
+		// A flat plane that leans; a dome's normal turns from pixel to pixel and takes the wind's drifts.
+		float s_pitch = step(0.05, length(s_n.xz)) * step(fwidth(s_fall.x) + fwidth(s_fall.y), 0.0005);
+		// What the snow does not cover (F 2026-12-17, castle shot: bright tile blotches through the
+		// snow and summer-green hedges): a bare roof is wet, dull grey-brown tile, a hedge or spruce a
+		// dark frosted green. The dulling comes with the first snow (not its amount), so a thin cover
+		// never shows a summer colour. Teal copper roofs (blue near green) are not hedges.
 		float s_green = step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);
 		float s_cold = smoothstep(0.0, 0.3, snow_cover) * (1.0 - float(mode == M_ICE));
 		float s_lum = dot(col, vec3(0.3, 0.59, 0.11));
 		col = mix(col, vec3(s_lum) * vec3(1.0, 0.95, 0.9) * 0.85, s_up * s_cold * 0.65 * step(col.g * 1.12, col.r));  // tile red
 		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * 0.8);
-		s_on *= 1.0 - 0.45 * s_green;  // a dusting on a hedge's top, not a white wall
-		col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
+		if (s_up > 0.0) {
+			// The drifts' long axis: down the slope, or the west-south-west wind on a flat roof.
+			vec2 s_along = mix(SNOW_WIND, s_fall, s_pitch);
+			vec2 s_across = vec2(-s_along.y, s_along.x);
+			vec2 s_at = vec2(dot(world_pos.xz, s_along), dot(world_pos.xz, s_across));
+			vec2 s_big = mix(vec2(0.09, 0.2), vec2(0.19, 0.3), s_pitch);
+			// Snow slides off a pitched roof sheet by sheet: its patches step along the seams.
+			vec2 s_step = vec2(s_at.x, mix(s_at.y, (floor(s_at.y / SNOW_SHEET) + 0.5) * SNOW_SHEET, s_pitch));
+			vec3 s_drift = snow_drift(s_step * s_big);
+			float s_fine = mix(0.34, 0.2, s_pitch);
+			float s_depth = mix(s_drift.x, 0.5, s_fine);
+			vec2 s_slope = s_drift.yz * s_big * 0.55;
+			if (simple_snow < 0.5) {
+				vec2 s_small = mix(vec2(0.45, 1.1), vec2(0.8, 1.05), s_pitch);
+				vec3 s_ripple = snow_drift(s_at * s_small + 17.3);
+				float s_near = 1.0 - smoothstep(0.25, 0.7, s_px);
+				s_depth += (s_ripple.x - 0.5) * s_fine * s_near;
+				s_slope += s_ripple.yz * s_small * 0.07 * s_near;
+			}
+			// The depth over the level where the roof shows. The sun (south) and the slope take some.
+			float s_warm = s_pitch * (0.02 + 0.09 * max(dot(s_n.xz, SNOW_SUN), 0.0) / max(length(s_n.xz), 0.001));
+			float s_over = s_depth - mix(1.05, mix(-0.05, 0.0, s_pitch), snow_cover) - s_warm;
+			float s_edge = 1.0 - smoothstep(0.0, 0.14, s_over);  // the rim of a patch is steeper: the snow has a thickness
+			float s_on = s_up * smoothstep(-0.012, 0.012, s_over) * mix(0.62, 1.0, smoothstep(0.0, 0.13, s_over));
+			s_on *= 1.0 - 0.45 * s_green;  // a dusting on a hedge's top, not a white wall
+			col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.86, 1.03, smoothstep(0.05, 0.6, s_over)), s_on);
+			vec2 s_tilt = (s_along * s_slope.x + s_across * s_slope.y) * (1.0 + 1.5 * s_edge) * s_on;
+			NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(s_tilt.x, 0.0, s_tilt.y, 0.0)).xyz);
+		}
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	float is_ice = float(mode == M_ICE);
