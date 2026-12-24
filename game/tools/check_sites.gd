@@ -792,9 +792,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Kłopotowskiego 1/3 replaces the old Water Chamber's run, inside three separate housing slabs.
 	if not marks.replaces(Vector2(259.59, -1648.17)):
 		problems.append("usc_praga: the Water Chamber's LoD2 run would stay")
-	for at: Vector2 in [Vector2(228.93, -1675.44), Vector2(287.40, -1697.36), Vector2(314.91, -1624.64)]:
+	for at: Vector2 in [Vector2(228.93, -1675.44), Vector2(287.40, -1697.36)]:
 		if marks.replaces(at):
 			problems.append("usc_praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# The third slab, Kłopotowskiego 2, is a site of its own since 2026-12-24.
+	if _host_at(marks, Vector2(314.91, -1624.64), {}).get("key") != "klopotowskiego_2":
+		problems.append("usc_praga: the slab at Kłopotowskiego 2 belongs to another site")
 	# Desa Unicum replaces its OSM shell above. Keep the runs across Piękna and Johna Lennona
 	# and the small mapped service buildings at the corner and in the park.
 	for at: Vector2 in [Vector2(118.99, 1068.69), Vector2(226.65, 1135.89),

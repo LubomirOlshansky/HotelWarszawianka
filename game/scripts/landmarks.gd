@@ -2198,6 +2198,7 @@ const PARTS: Array[String] = [
 	"karowa_yard",
 	"kaw",
 	"kladka",
+	"kladka_houses",
 	"mdm",
 	"mdm_houses",
 	"mirek",
@@ -3309,6 +3310,8 @@ func _find_sites() -> void:
 	_run(&"_find_powstancow_pergola", [])
 	_run(&"_find_powstancow_pavilion", [])
 	_run(&"_find_swietokrzyska14", [])
+	_run(&"_find_klopotowskiego_2", [])
+	_run(&"_find_okrzei_1a", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
 
@@ -3757,6 +3760,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
 				_run(&"_build_palac_sapiehow", [s])
+			"klopotowskiego_2":
+				_id = 0
+				_run(&"_build_klopotowskiego_2", [s])
+			"okrzei_1a":
+				_id = 0
+				_run(&"_build_okrzei_1a", [s])
 			"powstancow_pavilion":
 				_id = 0
 				_run(&"_build_powstancow_pavilion", [s])
