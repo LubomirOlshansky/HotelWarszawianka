@@ -107,8 +107,8 @@ const TREE_POLL := 0.5
 
 var _course: RefCounted
 var _map: Node3D
-## The town's trees taken off the street for the race: [MultiMesh, instance, its transform].
-var _felled: Array[Array] = []
+## The town's trees taken off the street for the race: by MultiMesh, instance → its own transform.
+var _felled: Dictionary[MultiMesh, Dictionary] = {}
 ## The sectors already gone over, the box of the map to look in, and the wait to the next look.
 var _cleared: Dictionary[int, bool] = {}
 var _tree_line := Rect2()
@@ -209,6 +209,7 @@ func _process(dt: float) -> void:
 	if _poll > 0.0 or _map == null or not "cut_materials" in _map:
 		return
 	_poll = TREE_POLL
+	_cut_batches(_map)  # the whole city in one piece (--monolithic)
 	for holder: Node in _map.get_children():
 		if not _cut_batches(holder) and holder is Node3D:
 			for root: Node in holder.get_children():
@@ -233,22 +234,27 @@ func _cut_batches(root: Node) -> bool:
 		if m == null or m.shader != leaves or not m in _map.cut_materials or (m in _map.fade_materials and m != _map.leaf_material):
 			continue  # only crowns and trunks
 		var mm := batch.multimesh
+		if mm in _felled:
+			continue  # a sector that came in again with the same MultiMesh: its trees are down already
 		if not _tree_line.intersects(Rect2(mm.custom_aabb.position.x, mm.custom_aabb.position.z, mm.custom_aabb.size.x, mm.custom_aabb.size.z)):
 			continue
+		var down: Dictionary[int, Transform3D] = {}
 		for i in mm.instance_count:
 			var at := _tree_at(mm, i)
 			var p := Vector2(at.origin.x, at.origin.z)
 			if _tree_line.has_point(p) and _course.from_loop(p) < TREE_REACH:
-				_felled.append([mm, i, at])
+				down[i] = at
 				_put_tree(mm, i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), at.origin))
+		_felled[mm] = down
 	if found:
 		_cleared[root.get_instance_id()] = true
 	return found
 
 
 func _plant_trees() -> void:
-	for f: Array in _felled:
-		_put_tree(f[0], f[1], f[2])
+	for mm: MultiMesh in _felled:
+		for i: int in _felled[mm]:
+			_put_tree(mm, i, _felled[mm][i])
 	_felled.clear()
 	_cleared.clear()
 
@@ -272,8 +278,8 @@ func _street_level(data: Dictionary, material: Material) -> void:
 	for row: Dictionary in data["houses"]:
 		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"]))), row, ground)
 		_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK, -1.0, float(row["h"]), ground))
-		if row.has("slabs") or row.has("bays"):
-			_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK + 0.9, float(row["gf"]), float(row["h"]), ground))
+		for out: Vector3 in StreetLevel.juts(row):
+			_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), out.x, out.y, out.z, ground))
 	for row: Dictionary in data.get("overhangs", []):
 		var line: Array = row["line"]
 		for i in line.size() - 1:

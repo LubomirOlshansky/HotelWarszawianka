@@ -59,6 +59,11 @@ const LOOK_MOST := 50.0
 ## The look is tied to the street from so far off the road's edge to so far (m), then to so many degrees of it.
 const PAVEMENT := Vector2(-1.5, 1.5)
 const PAVEMENT_MOST := 4.0
+## On the road: so many degrees off the way at most (more in a bend, taken BEND_M before and after the car), and
+## the other way round once the car has turned past the second angle, until it is back under the first.
+const LOOK_SIDE := 28.0
+const BEND_M := 10.0
+const LOOK_TURN := Vector2(70.0, 110.0)
 const PILL := "closed_race"
 ## The start in the street: its button, how near its circle and board are drawn, the button comes (standing) and
 ## the open card goes again (m), the circle's radius.
@@ -160,6 +165,8 @@ var _good_at := 0.0
 var _still_t := 0.0
 ## Whether the car has left its place on the grid: until then it waits, it isn't stuck.
 var _moved := false
+## Whether the camera behind the car looks back down the street (`_look`).
+var _look_back := false
 var _off_t := 0.0
 var _wrong_t := 0.0
 var _wrong_shown := false
@@ -507,16 +514,29 @@ func _tick(dt: float) -> void:
 
 
 ## Where the camera behind the car looks (degrees): between where the car points and the road ahead. The
-## car turned round is looked after as it stands. On the pavement of a stretch without a rail it looks along the
-## street whatever the car does: behind a car that turns off a wall stands the lens, in the wall.
+## car turned round is looked after the other way along the street. Never far across it, and on the pavement of a
+## stretch without a rail not at all: behind a car that stands across a street of houses the lens is in one.
 func _look() -> float:
 	if _walk != null:
 		return _walk.look
 	var at := Vector2(car.global_position.x, car.global_position.z)
 	var free := _look_free(at)
-	var most := lerpf(180.0, PAVEMENT_MOST, smoothstep(PAVEMENT.x, PAVEMENT.y, course.from_loop(at)))
-	var way := rad_to_deg(course.pose(course.spot(course.along(at))).basis.get_euler().y)
-	return way + clampf(wrapf(free - way, -180.0, 180.0), -most, most)
+	# In a bend the way is all that lies between a few metres back and a few on.
+	var along := course.along(at)
+	var way := _way(along - BEND_M)
+	var bend := wrapf(_way(along + BEND_M) - way, -180.0, 180.0) * 0.5
+	way += bend
+	var off := wrapf(free - way, -180.0, 180.0)
+	_look_back = absf(off) > (LOOK_TURN.x if _look_back else LOOK_TURN.y)
+	if _look_back:
+		way += 180.0
+		off = wrapf(off - 180.0, -180.0, 180.0)
+	var most := lerpf(absf(bend) + LOOK_SIDE, PAVEMENT_MOST, smoothstep(PAVEMENT.x, PAVEMENT.y, course.from_loop(at)))
+	return way + clampf(off, -most, most)
+
+
+func _way(along: float) -> float:
+	return rad_to_deg(course.pose(course.spot(fposmod(along, course.length))).basis.get_euler().y)
 
 
 func _look_free(at: Vector2) -> float:
@@ -595,7 +615,20 @@ func _on_knocked(at: Vector3, speed: float, tall: bool) -> void:
 	Access.buzz(25 if tall else 12, 0.3)
 
 
+## No one walks or stands about by the course while it is shut, also after a change of the graphics level, which
+## sets both amounts anew (main.gd `_set_quality`): the new ones are what the town gets back.
+func _hush() -> void:
+	if _was.has("life") and _life.amount > 0.0:
+		_was["life"] = _life.amount
+		_life.amount = 0.0
+	if _was.has("crowds") and _crowds.amount > 0.0:
+		_was["crowds"] = _crowds.amount
+		_crowds.amount = 0.0
+		_crowds.refresh()
+
+
 func _run_tick(dt: float) -> void:
+	_hush()
 	_stage_t += dt
 	_street(dt)
 	match stage:

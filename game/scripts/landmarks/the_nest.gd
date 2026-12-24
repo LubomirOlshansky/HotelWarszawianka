@@ -49,6 +49,8 @@ const NEST_SLOT_T := 2.0 / NEST_BAYS  # how far the open corner runs along Koszy
 const NEST_TROUGH_U := 16.1
 const NEST_TROUGH_STEP := 1.36
 const NEST_TROUGH_HALF := 0.58
+## The troughs' middle, out of the shop floor's wall: at 4.15 their corners stood 0.4 m inside the race's barrier.
+const NEST_TROUGH_OUT := 3.3
 
 
 func _find_the_nest() -> void:
@@ -312,13 +314,13 @@ func _nest_terrace_canopy() -> void:
 		_beam(Vector3(head.x, _g + 0.05, head.y), Vector3(foot.x, _g + 1.7, foot.y), 0.06, steel)
 	for k in 6:
 		var u := NEST_TROUGH_U + NEST_TROUGH_STEP * k
-		_lbox(u, 4.15, NEST_TROUGH_HALF, 0.36, _g - 0.1, _g + 0.85, NEST_TROUGH, M_STONE, Color("#4a3d30"))
-		kit_face(4.51)
+		_lbox(u, NEST_TROUGH_OUT, NEST_TROUGH_HALF, 0.36, _g - 0.1, _g + 0.85, NEST_TROUGH, M_STONE, Color("#4a3d30"))
+		kit_face(NEST_TROUGH_OUT + 0.36)
 		for y: float in [0.22, 0.48]:
 			_kquad(u - 0.56, u + 0.56, _g + y, _g + y + 0.1, _face + 0.025, NEST_TROUGH.darkened(0.25))
 		kit_face(0.0)
 		for j in 4:
-			var at := _w(u - 0.42 + 0.28 * j, 4.15 + (0.1 if j % 2 == 0 else -0.1))
+			var at := _w(u - 0.42 + 0.28 * j, NEST_TROUGH_OUT + (0.1 if j % 2 == 0 else -0.1))
 			var tall := 0.65 + 0.5 * _hash01(float(k) + 0.3, float(j) + 0.7)
 			_pyramid(_circle(at, 0.2, 3), _g + 0.85, _g + 0.85 + tall, NEST_REED if j % 2 == 0 else Color("#b3a468"))
 
@@ -394,4 +396,4 @@ func _nest_solids() -> void:
 	map._solid(&"landmark", faces, _r2)
 	kit_front(NEST_GROUND[0], NEST_GROUND[1])
 	for k in 6:
-		_collide_span(_rect(NEST_TROUGH_U + NEST_TROUGH_STEP * k, 4.15, NEST_TROUGH_HALF, 0.36), _g - 0.5, _g + 0.85)
+		_collide_span(_rect(NEST_TROUGH_U + NEST_TROUGH_STEP * k, NEST_TROUGH_OUT, NEST_TROUGH_HALF, 0.36), _g - 0.5, _g + 0.85)

@@ -50,7 +50,7 @@ Wall: sky glass #7f9dba clouded with #a6b9cb on the upper blocks; the lower one 
 
 ## 6. Ground
 
-Black panels between shop panes; coarse check film for the hairdresser's houndstooth; boards read URODA and WŁOSY, the shop words are generic (the real names are left out). The word on the glass is GNIAZDO, 0.65 m high; shop words are about 0.3 m, each inside one pane, and the boards read upwards. Canopy 8.8 m long over the east half (16 to 24.8 m along the shop front), four posts with raking props. Six troughs 1.2 m long at 1.36 m pitch, from 15.5 to 23.5 m, stand 0.8 m from the wall's walkway, clear of the mapped footway and the kerb. Solid: the set-back shop floor, the core, the leaning lower block with its underside, the troughs to 0.85 m.
+Black panels between shop panes; coarse check film for the hairdresser's houndstooth; boards read URODA and WŁOSY, the shop words are generic (the real names are left out). The word on the glass is GNIAZDO, 0.65 m high; shop words are about 0.3 m, each inside one pane, and the boards read upwards. Canopy 8.8 m long over the east half (16 to 24.8 m along the shop front), four posts with raking props. Six troughs 1.2 m long at 1.36 m pitch, from 15.5 to 23.5 m, stand at the canopy's edge (3.3 m out of the shop floor), clear of the mapped footway, the kerb and the Koszyki race's barrier. Solid: the set-back shop floor, the core, the leaning lower block with its underside, the troughs to 0.85 m.
 
 ## 7. Night and hours
 

@@ -54,6 +54,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Parts := preload("res://scripts/street_parts.gd")
+const Nest := preload("res://scripts/landmarks/the_nest.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Models := preload("res://scripts/models.gd")
 const Places := preload("res://tools/check_places.gd")
@@ -81,6 +82,8 @@ const SIGN_MARKS := ["glasses", "flower", "face"]
 ## A house over this many triangles is named (skill `race-street`, "Budget").
 const HOUSE_TRIS := 5000
 ## A wall this far into the drivable strip (m) stands inside the rails.
+## The lens behind the car stands no further than this across a straight street (m).
+const LENS_SIDE := 8.5
 const IN_RAILS := 0.1
 
 var _bench: RaceBench
@@ -275,6 +278,11 @@ func _street(c: ClosedCourse) -> void:
 
 ## C3b, the files: every included one is there, holds only the lists `read` merges, and all its rows arrive.
 func _record(id: String, data: Dictionary) -> void:
+	var dir := DirAccess.open(StreetLevel.DIR + id)
+	if dir != null:
+		for file: String in dir.get_files():
+			_expect(id + "/" + file.get_basename() in (JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json")) as Dictionary).get("include", []),
+					"C3b %s: %s is not in its \"include\"" % [id, file])
 	var lists := ["houses", "stands", "loose", "overhangs", "open"]
 	var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json"))
 	var sum := {}
@@ -293,6 +301,18 @@ func _record(id: String, data: Dictionary) -> void:
 			sum[key] = int(sum.get(key, 0)) + (got.get(key, []) as Array).size()
 	for key: String in lists:
 		_expect((data.get(key, []) as Array).size() == int(sum.get(key, 0)), "C3b %s: \"%s\" lost rows in the merge" % [id, key])
+
+
+## The Nest's reed troughs by the start are the city's own solids and stand next to the barrier: the street side of each.
+func _troughs() -> Array:
+	var found: Array = []
+	var site: Array = Nest.NEST_GROUND
+	var from: Vector2 = site[0]
+	var along := ((site[1] as Vector2) - from).normalized()
+	for k in 6:
+		var mid := Nest.NEST_TROUGH_U + Nest.NEST_TROUGH_STEP * k
+		found.append([from + along * (mid - Nest.NEST_TROUGH_HALF), from + along * (mid + Nest.NEST_TROUGH_HALF), Nest.NEST_TROUGH_OUT + 0.36, "a trough of The Nest"])
+	return found
 
 
 ## C3b, the rows: each house is complete and its openings fit, each word is one the code draws, each sign's
@@ -425,8 +445,12 @@ func _clear(c: ClosedCourse, data: Dictionary) -> void:
 		return
 	var lines: Array = []  # [from, to, metres out of that line, what]
 	for f: Dictionary in data["houses"]:
-		var deep := StreetLevel.THICK + (0.9 if f.has("slabs") or f.has("bays") else 0.0)
+		var deep := StreetLevel.THICK
+		for out: Vector3 in StreetLevel.juts(f):
+			deep = maxf(deep, out.x)
 		lines.append([Vector2(f["from"][0], f["from"][1]), Vector2(f["to"][0], f["to"][1]), deep, f.get("street", "?")])
+	for own: Array in _troughs():
+		lines.append(own)
 	for row: Dictionary in data.get("overhangs", []):
 		var line: Array = row["line"]
 		for i in line.size() - 1:
@@ -522,6 +546,13 @@ func _trees(c: ClosedCourse) -> void:
 	scene._process(1.0)
 	_expect(scene.trees[0].basis.get_scale().length() < 0.01, "C3b %s: a tree beside the course stands through the race" % c.id)
 	_expect(scene.trees[1].is_equal_approx(was[1]), "C3b %s: a tree far from the course was taken" % c.id)
+	# The sector goes out and comes in again with the same MultiMesh, as the prebuilt city's do.
+	var again := Node3D.new()
+	var twin := batch.duplicate() as MultiMeshInstance3D
+	twin.multimesh = mm
+	again.add_child(twin)
+	map.add_child(again)
+	scene._process(1.0)
 	scene.show_course(false)
 	for i in 2:
 		_expect(scene.trees[i].is_equal_approx(was[i]), "C3b %s: tree %d is not back after the race" % [c.id, i])
@@ -529,14 +560,39 @@ func _trees(c: ClosedCourse) -> void:
 		n.free()
 
 
-## On a stretch without a rail the lens behind the car stays in the street, whichever way the car points on the
-## pavement: no wall between it and the car but for a car that all but touches one (eye_view.gd pulls it in there).
+## The lens behind the car stays in the street, whichever way the car points: no wall between it and the car but for
+## a car that all but touches one (eye_view.gd pulls it in there). On the pavement of a stretch without a rail, and
+## on the road all round the lap.
 func _lens(c: ClosedCourse, data: Dictionary) -> void:
 	var race := ClosedRace.new()
 	race.course = c
+	# A change of the graphics level during the race sets the town's people anew: nobody on the course, and the new
+	# number comes back after it.
+	race._life = Folk.new()
+	race._crowds = Folk.new()
+	race._was = {"life": 1.0, "crowds": 1.0}
+	race._life.amount = 0.5
+	race._crowds.amount = 0.5
+	race._hush()
+	_expect(race._life.amount == 0.0 and race._crowds.amount == 0.0 and race._was == {"life": 0.5, "crowds": 0.5}, "C3b %s: a change of the graphics level brings people onto the course" % c.id)
+	race._life.free()
+	race._crowds.free()
+	race._was = {}
 	var car := RaceCar.new()
 	root.add_child(car)
 	race.car = car
+	for m in range(0, int(c.length), 10):
+		var pose := c.pose(c.spot(float(m)))
+		var mid := Vector2(pose.origin.x, pose.origin.z)
+		for turn in 16:
+			car.position = Vector3(mid.x, 0.0, mid.y)
+			car.rotation.y = turn * TAU / 16.0
+			race._look_back = false
+			var yaw := deg_to_rad(race._look())
+			var way := pose.basis.get_euler().y
+			var bend := absf(wrapf(c.pose(c.spot(fposmod(m + 14.0, c.length))).basis.get_euler().y - c.pose(c.spot(fposmod(m - 14.0, c.length))).basis.get_euler().y, -PI, PI))
+			if bend < 0.2:
+				_expect(absf(sin(yaw - way)) * EyeView.HIGH_BACK < LENS_SIDE, "C3b %s: at %d m the lens stands %.1f m across the street, the car turned %d°" % [c.id, m, absf(sin(yaw - way)) * EyeView.HIGH_BACK, turn * 22])
 	for row: Array in data.get("open", []):
 		var m := float(row[1]) + 8.0
 		while m < float(row[2]) - 8.0:
@@ -548,8 +604,6 @@ func _lens(c: ClosedCourse, data: Dictionary) -> void:
 					car.rotation.y = turn * TAU / 8.0
 					var yaw := deg_to_rad(race._look())
 					var lens := at + Vector2(sin(yaw), cos(yaw)) * EyeView.HIGH_BACK
-					if out <= 0.0 and absf(wrapf(yaw - c.pose(c.spot(m)).basis.get_euler().y, -PI, PI)) > 0.6:
-						continue  # on the road the camera turns with the car
 					for f: Dictionary in data["houses"]:
 						var from := Vector2(f["from"][0], f["from"][1])
 						var to := Vector2(f["to"][0], f["to"][1])
@@ -906,6 +960,10 @@ func _exits() -> void:
 		if how == "ok" or how == "again":
 			a._care(20.0)
 			_expect(hud.pill != ClosedRace.PILL, "C6 %s: the way back is offered to a car that hasn't left the grid" % how)
+			a._moved = true
+			a._reset()
+			a._care(20.0)
+			_expect(hud.pill != ClosedRace.PILL, "C6 %s: the way back is offered again to a car it has just put back" % how)
 			a._over_line()
 			_expect(a.phase == ClosedRace.Phase.RUN and not hud.card_is(a), "C6 %s: the result covers the finish" % how)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RESULT)
@@ -1033,6 +1091,14 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		_expect(_graph.closed.is_empty(), "C7 %s: the streets stay shut" % id)
 		a.free()
 	_notes.append("%d start(s) in the street" % rows.size())
+
+
+## Who walks about in the city, with the one value a race and the graphics level both set.
+class Folk extends Node3D:
+	var amount := 1.0
+
+	func refresh() -> void:
+		pass
 
 
 class RaceCar extends CharacterBody3D:

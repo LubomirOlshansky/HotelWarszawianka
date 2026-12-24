@@ -100,6 +100,23 @@ static func add_house(st: SurfaceTool, row: Dictionary, ground: Callable) -> voi
 		Parts.extra(st, xf, e, share)
 
 
+## What stands out over the pavement for the whole width of a house's upper floors (bays, a balcony along each
+## floor): [metres out of its line, from this height, to that one]. A single balcony is no wall to the lens.
+static func juts(row: Dictionary) -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	if row.has("slabs") or row.has("bays"):
+		found.append(Vector3(THICK + 0.9, float(row["gf"]), float(row["h"])))
+	var y := float(row["gf"])
+	for z: Dictionary in row.get("zones", []):
+		var top := y + int(z["n"]) * float(z.get("storey", 3.3))
+		if str(z.get("look", "")) in ["long", "loggias"]:
+			found.append(Vector3(THICK + float(z.get("deep", 0.9)), y, top))
+		elif z.has("slabs") or z.has("bays"):
+			found.append(Vector3(THICK + 0.9, y, top))
+		y = top
+	return found
+
+
 ## A solid block behind the wall from `from` to `to` (left to right, seen from the street): its face `off` m out of
 ## that line, from `low` to `high` m over the ground: [size, middle].
 static func wall_block(from: Vector2, to: Vector2, off: float, low: float, high: float, ground: Callable) -> Array:

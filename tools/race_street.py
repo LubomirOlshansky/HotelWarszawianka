@@ -44,6 +44,8 @@ def lap_length(course):
 
 
 def shoot(a):
+    if a.step < 2.0 or a.jobs < 1:
+        sys.exit("race_street: --step is 2 m or more, --jobs 1 or more")
     out = os.path.join(ROOT, "build/race_street", a.course, a.name)
     os.makedirs(out, exist_ok=True)
     last = min(a.to, lap_length(a.course) - 1.0)
@@ -53,6 +55,7 @@ def shoot(a):
         stops.append(at)
         at += a.step
     share = math.ceil(len(stops) / a.jobs)
+    frames = 6000 + share * 400  # the walk quits by itself long before
     runs = []
     for j in range(a.jobs):
         mine = stops[j * share:(j + 1) * share]
@@ -60,8 +63,10 @@ def shoot(a):
             continue
         part = os.path.join(out, f"part{j}")
         os.makedirs(part, exist_ok=True)
+        for old in glob.glob(os.path.join(part, "*.png")) + glob.glob(os.path.join(part, "walk.json")):
+            os.remove(old)
         cmd = [os.environ.get("GODOT", "godot"), "--path", os.path.join(ROOT, "game"), "--fixed-fps", "30",
-               "--resolution", "%dx%d" % SIZE, "--", "--nosave", "--prebuilt", f"--quality={a.quality}", "--governor=off",
+               "--resolution", "%dx%d" % SIZE, "--quit-after", str(frames), "--", "--nosave", "--prebuilt", f"--quality={a.quality}", "--governor=off",
                "--weather=clear", f"--clock={a.clock}", *([f"--time={a.time}"] if a.time else []), f"--out={part}",
                f"--closed-race=go:course:{a.course}:walk:{a.step:g},{mine[0]:g},{mine[-1] + 0.5:g}"]
         if not os.environ.get("DISPLAY") and sys.platform != "darwin":
