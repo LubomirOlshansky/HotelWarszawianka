@@ -31,7 +31,7 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 | Place | Main event |
 | --- | --- |
 | Zamek Ujazdowski | inflatable boar tears loose with a man on the rope |
-| Plac Zamkowy | blow-up catfish pulled by bikes; winter: winged hussars in a snowball fight |
+| Plac Zamkowy | the Mermaid Parade with a giant ball; winter: the Three Kings' procession with a dragon and camels |
 | Hala Mirowska | oranges spill from a van, orange balloon; winter: a bauble rolls down the street |
 | Legia | giant cloth SMACZNEGO! and a pudding |
 | Footbridge | rowing eights and an old river boat |

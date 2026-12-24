@@ -35,7 +35,9 @@ extends Node3D
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
-## The winter props are meshes too: still_reel_winter.gd IDS; boats and what floats: still_reel_river.gd IDS.
+## The winter props are meshes too: still_reel_winter.gd IDS; boats and what floats: still_reel_river.gd IDS;
+## Plac Zamkowy's parade and procession: still_reel_square.gd IDS.
+## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
@@ -52,6 +54,7 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Winter := preload("res://scripts/still_reel_winter.gd")
+const Square := preload("res://scripts/still_reel_square.gd")
 const River := preload("res://scripts/still_reel_river.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
@@ -64,6 +67,8 @@ const FENCE_CELL := 16.0
 const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
 const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0}
 const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3)}
+## What cannot stand where something else stands: people may stand close, a car needs its own room.
+const SOLID := ["car", "bus", "bike"]
 
 var frames := 0
 var fps := 30.0
@@ -263,13 +268,15 @@ func _at(road: Dictionary, s: float) -> Vector3:
 # --- movers ----------------------------------------------------------------------------------
 
 static func _kind(mesh: String) -> String:
-	if mesh in ["person", "walker", "runner", "bride", "photographer"]:
+	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
 		return "person"
 	if mesh in ["bus", "plough", "coach"]:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	return "car" if mesh in ["car", "taxi", "van", "police"] or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
+	if mesh in ["puff", "mat", "confetti"]:  # snow or paper in the air and a mat on the ground are in nobody's way
+		return "line"
+	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
@@ -345,10 +352,16 @@ func figures(t: float) -> Array:
 			var fwd := b - a if m.get("back", false) else a - b
 			if m.has("slide"):
 				fwd = fwd.rotated(Vector3.UP, -deg_to_rad(_eased(m["slide"], s)))
+			var mesh := str(m["mesh"])
+			if m.has("stride"):
+				var u := s / float(m["stride"])
+				side.y += float(m.get("bound", 0.28)) * absf(sin(PI * u))
+				if mesh.ends_with("_a") and int(u) % 2 == 1:
+					mesh = mesh.trim_suffix("_a") + "_b"
 			var one := _stand((a + b) * 0.5 + side, fwd, 0.0, m)
 			if m.has("stroke"):
 				one *= River.stroke(str(m["mesh"]), TAU * float(m["stroke"]) * t / span + float(m.get("beat", 0.0)))
-			out.append([m["id"], m["kind"], m["mesh"], one, _boar_step(m, s) if _is_boar(m["mesh"]) else _paint(m)])
+			out.append([m["id"], m["kind"], mesh, one, _boar_step(m, s) if _is_boar(mesh) else _paint(m)])
 	for c in cast:
 		if c.has("link"):
 			var ends: Array[Vector3] = []
@@ -476,6 +489,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return MatchShow.mesh(id)
 	if id in Winter.IDS:
 		return Winter.mesh(id)
+	if id in Square.IDS:
+		return Square.mesh(id)
 	if id in River.IDS:
 		return River.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
@@ -685,7 +700,8 @@ func _build_pools() -> void:
 	var gait: ShaderMaterial = null
 	var most := {}
 	for m in movers:
-		most[m["mesh"]] = int(most.get(m["mesh"], 0)) + int(m["copies"])
+		for mesh: String in [m["mesh"], str(m["mesh"]).trim_suffix("_a") + "_b"] if str(m["mesh"]).ends_with("_a") else [m["mesh"]]:
+			most[mesh] = int(most.get(mesh, 0)) + int(m["copies"])
 	for c in cast:
 		most[c["mesh"]] = int(most.get(c["mesh"], 0)) + int(c.get("flock", 1))
 	for id: String in most:
@@ -775,12 +791,17 @@ func faults() -> PackedStringArray:
 			seen["%s and %s" % [m["id"], m["on"]]] = true
 	for n in range(first_frame, last_frame, 3):
 		var figs := figures(n / fps)
+		# Only a car, a bus or a bike can be in the way, so a crowd of thousands is not compared with itself.
 		for i in figs.size():
-			for j in range(i + 1, figs.size()):
-				var pair := "%s and %s" % [figs[i][0], figs[j][0]]
-				if not seen.has(pair) and _touch(figs[i], figs[j]):
+			if not figs[i][1] in SOLID:
+				continue
+			for j in figs.size():
+				if j == i or (j < i and figs[j][1] in SOLID) or not _touch(figs[i], figs[j]):
+					continue
+				var pair := "%s and %s" % [figs[mini(i, j)][0], figs[maxi(i, j)][0]]
+				if not seen.has(pair):
 					seen[pair] = true
-					var at: Vector3 = (figs[i][3] as Transform3D).origin
+					var at: Vector3 = (figs[mini(i, j)][3] as Transform3D).origin
 					out.append("%s touch at %.1f s (%.1f, %.1f)" % [pair, n / fps, at.x, at.z])
 	for c in cast:
 		if float(c.get("level", 0.0)) < -100.0:
@@ -885,18 +906,32 @@ func pops() -> PackedStringArray:
 		if d.has("behind") or d.has("spin"):  # blades that turn never face the same way twice
 			behind[d["id"]] = true
 	var was := figures(first_frame / fps)
+	var was_by := _by_id(was)
 	for n in range(first_frame + 1, last_frame + 1):
 		var now := figures(n / fps)
-		for way: Array in [[now, was, "appears"], [was, now, "vanishes"]]:
+		var now_by := _by_id(now)
+		for way: Array in [[now, was, "appears", was_by], [was, now, "vanishes", now_by]]:
 			# Only what looks the same can be the same: a crowd of hundreds is not compared one by one.
 			var alike := {}
 			for f: Array in way[1]:
 				(alike.get_or_add(_same_look(f), []) as Array).append(f)
 			for f: Array in way[0]:
+				if _stands(f, way[3].get(f[0], [])):  # itself a frame away, as nearly always
+					continue
 				var at := _picture((f[3] as Transform3D).origin)
 				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, alike.get(_same_look(f), [])):
 					out.append("%s %s at %.1f s (picture %d, %d)" % [f[0], way[2], n / fps, at.x, at.y])
 		was = now
+		was_by = now_by
+	return out
+
+
+static func _by_id(figs: Array) -> Dictionary:
+	var out := {}
+	for f: Array in figs:
+		if not out.has(f[0]):
+			out[f[0]] = []
+		out[f[0]].append(f)
 	return out
 
 
@@ -904,7 +939,7 @@ func pops() -> PackedStringArray:
 static func _stands(f: Array, figs: Array) -> bool:
 	var a: Transform3D = f[3]
 	for g: Array in figs:
-		if _same_look(g) == _same_look(f):
+		if (g[2] == f[2] or g[0] == f[0]) and (g[4] == f[4] or _is_boar(f[2])):  # a boar's own numbers are its stride
 			var b: Transform3D = g[3]
 			if a.origin.distance_squared_to(b.origin) < 0.4 and a.basis.z.normalized().dot(b.basis.z.normalized()) > 0.95:
 				return true
@@ -925,7 +960,7 @@ func _picture(p: Vector3) -> Vector2:
 
 static func _touch(a: Array, b: Array) -> bool:
 	# People stand close; what must not meet is a car or a bike and anything else.
-	if not (a[1] in ["car", "bus", "bike"] or b[1] in ["car", "bus", "bike"]) or "line" in [a[1], b[1]]:
+	if not (a[1] in SOLID or b[1] in SOLID) or "line" in [a[1], b[1]]:
 		return false
 	var ta: Transform3D = a[3]
 	var tb: Transform3D = b[3]

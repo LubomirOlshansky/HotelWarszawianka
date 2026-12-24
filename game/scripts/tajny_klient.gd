@@ -49,6 +49,8 @@ extends "res://scripts/activity.gd"
 
 signal beat(id: String, how: String, at: float)
 signal opening_skipped
+## The player put his call off with a button (first10.gd then offers two things to do close by).
+signal put_off
 
 const Crowds := preload("res://scripts/crowds.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -768,6 +770,10 @@ func _call_card() -> Dictionary:
 ## What the chapter earns stands on the call itself (first ten minutes review 2026-12-24: neither card said it).
 func _ring_hook(chapter: String) -> Array:
 	var hook := super._ring_hook(chapter)
+	if call_origin == CallOrigin.RETRY and chapter == StoryArc.TAJNY_KEY:
+		# He rings again after LATER: other words each time (story_quests.gd counts the calls).
+		var state: Variant = wallet.keep.get(StoryArc.RERING_KEY + chapter)
+		hook = w("ring_last" if state is Dictionary and int(state.get("n", 0)) > 0 else "ring_again")
 	return StoryArc.prepend(hook, w("ring_heli")) if _earns_flight() else hook
 
 
@@ -795,6 +801,8 @@ func _refused(timed_out: bool) -> void:
 		wallet.intro[NO_KEY] = 1
 		wallet.save()
 	_record_refusal(timed_out)
+	if not timed_out and not replay_run:
+		put_off.emit()
 
 
 func _player_refused(timed_out: bool) -> void:
