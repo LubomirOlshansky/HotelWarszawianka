@@ -92,7 +92,7 @@ func _build_m22() -> void:
 	var origin := Vector2(-212.6, -1227.9)
 	kit_front(origin, origin + Vector2(0.780, -0.625))
 	var axis := _a
-	var wall := Color("#eceae4")
+	var wall := Color("#e9e5d9")
 	var tile := Color("#8f3b35")
 	# Eaves share the same level. Each wing's ridge runs into the spine to form a valley.
 	var spine := _lpoly([[82.3, 29.6], [98.8, 29.4], [98.8, 42.7], [114.9, 42.7],
