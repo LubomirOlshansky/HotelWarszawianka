@@ -5,7 +5,9 @@ extends "res://scripts/place.gd"
 ##  1. the big café garden before the brick-red house: two long white awnings over rows of tables,
 ##     hedges in boxes round it, and the small garden under two white tents by the lime house;
 ##  2. the leaves of the oak in its round bench, over the bare limbs the site draws all year;
-##  3. the market tents on Krakowskie Przedmieście by St Anne's, the obwarzanki and flower stalls.
+##  3. the market tents on Krakowskie Przedmieście by St Anne's, the obwarzanki and flower stalls;
+##  4. the dark joints and the bollards of that pavement, and the old walls' two brick bands across the
+##     square, whole (the walks drawn over the map's own bands cut them up). Under the snow in Zima.
 ## All year: the round trees in tubs along the arcade of Krakowskie Przedmieście 66 (their leaves go).
 ## Static and poured: no draw call of its own. Nothing here is solid, like the other squares' gardens.
 
@@ -31,7 +33,12 @@ const TROUSERS: Array[Color] = [Color("#2d3440"), Color("#4a5a73"), Color("#6b5d
 const AWNINGS := [[0.5, 17.5, 9.0], [2.5, 19.5, 16.6]]
 ## The two tents by the lime house, and the market's: x, z, yaw.
 const TENTS := [[-731.0, -1514.6, 0.75], [-727.8, -1511.2, 0.75], [-692.8, -1308.6, 0.28], [-687.6, -1307.0, 0.28],
-		[-694.6, -1329.4, 0.28], [-689.4, -1330.4, 0.28]]
+		[-694.6, -1329.4, 0.28], [-689.4, -1330.4, 0.28], [-683.6, -1271.6, 0.28], [-678.4, -1273.0, 0.28],
+		[-679.4, -1257.4, 0.28], [-674.2, -1258.8, 0.28]]
+## The old walls' bands: from, to (tools/plac_zamkowy_ground.py LINES).
+const BANDS := [[-731.6, -1493.4, -678.6, -1472.0], [-729.0, -1508.4, -677.2, -1477.4]]
+## Krakowskie's wide pavement: the kerb side and the arcade side, north to south.
+const PAVEMENT := [Vector2(-698.6, -1315.6), Vector2(-678.4, -1244.8), Vector2(-683.6, -1320.0), Vector2(-663.0, -1249.0)]
 ## The arcade's line, north to south, and the trees along it (metres from its north end).
 const ARCADE := Vector2(-684.1, -1326.0)
 const ARCADE_ALONG := Vector2(0.275, 0.961)
@@ -55,6 +62,7 @@ func build() -> void:
 	var foot := _at(oak).origin
 	for c: Array in [[0.0, 10.4, 0.0, 4.6], [-3.1, 8.6, 1.2, 3.5], [3.0, 8.9, 1.6, 3.4], [0.8, 8.8, -3.2, 3.5], [-1.4, 12.9, -0.8, 3.1], [1.9, 12.3, 1.0, 2.9]]:
 		_leaves(foot + Vector3(c[0], c[1], c[2]), c[3])
+	_bands()
 	pour_summer(_summer, true, "ZamkowySummer", ANCHOR)
 
 	var tubs := _tool()
@@ -81,6 +89,26 @@ func _at(p: Vector2, yaw := 0.0) -> Transform3D:
 
 func _garden(along: float, out: float) -> Transform3D:
 	return _at(HOUSE + ALONG * along + OUT * out, atan2(ALONG.x, ALONG.y))
+
+
+## Flat stones laid over the paving, in pieces short enough to follow the ground.
+func _strip(a: Vector2, b: Vector2, wide: float, col: Color) -> void:
+	var n := ceili(a.distance_to(b) / 3.0)
+	var turn := Basis(Vector3.UP, atan2(b.x - a.x, b.y - a.y))
+	for k in n:
+		var p := a.lerp(b, (k + 0.5) / n)
+		Props.obox(_summer, Vector3(p.x, map.ground_height(p.x, p.y) + 0.05, p.y), turn, Vector3(wide, 0.05, a.distance_to(b) / n), col)
+
+
+func _bands() -> void:
+	for l: Array in BANDS:
+		_strip(Vector2(l[0], l[1]), Vector2(l[2], l[3]), 1.3, Color("#a5574a"))
+	for k in 14:
+		var u := (k + 0.5) / 14.0
+		_strip(PAVEMENT[0].lerp(PAVEMENT[1], u), PAVEMENT[2].lerp(PAVEMENT[3], u), 0.42, Color("#8f8272"))
+	for k in 30:
+		var p := PAVEMENT[0].lerp(PAVEMENT[1], (k + 0.5) / 30.0)
+		Props.obox(_summer, _at(p) * Vector3(0, 0.45, 0), Basis.IDENTITY, Vector3(0.26, 0.9, 0.26), FRAME)
 
 
 ## A long white awning on dark posts, a shallow ridge down its middle, tables and guests under its edge.

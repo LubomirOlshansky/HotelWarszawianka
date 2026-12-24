@@ -9,7 +9,7 @@ Camera: `--cam=-703.30,2.87,-1513.83 --yaw=356.11 --pitch=-16.63 --size=199.40 -
 
 ## What the game drew, and why it read wrong
 - The houses by the column and the double row to Kozia were painted map blocks with one even roof.
-- The cathedral is dark brick with a grey-green roof; its white bell tower is drawn as brick, its chapel as a box (next pull request).
+- The cathedral was dark brick with a grey-green roof; its white bell tower was drawn as brick, its chapel as a box.
 - Summer had a bare oak, no café garden and no stalls: only the winter half of the square existed.
 - One grey floor, where the square has four pavings and brick lines.
 
@@ -23,10 +23,14 @@ Camera: `--cam=-703.30,2.87,-1513.83 --yaw=356.11 --pitch=-16.63 --size=199.40 -
 ## Build
 - Houses: rows in `game/scripts/zamkowy_rows.gd`, drawn by `rynek_houses.gd`.
 - Summer: `game/scripts/zamkowy_summer.gd`, a row of `Places.TABLE`. Winter: `old_town_xmas.gd`, `zamkowy_christmas.gd`.
+- Cathedral, tower tops (second look, 2026-12-24): `churches.gd` (cathedral, Jesuit tower, St Anne's canopy), `old_town.gd` (castle clock tower).
+- Colours of three plain map blocks: `PAINT_ZONES` in `landmarks/shared.gd`.
 - Paving: a pass over `centrum.json`, in its own pull request.
 
 ## Known differences
-- The ochre house looks dull in the afternoon shade. The block at the frame's far left is grey, the real one cream.
+- The ochre house looks dull in the afternoon shade; at 11:00 the row's fronts have the sun.
+- The castle clock tower's helm is one pear with four dormers and a beaded spire (3D view, night photo); `zamek.md` still describes a lantern and a second onion.
+- Not right yet: the castle's corner turret, the houses on Piwna, the end wall of Krakowskie 45-55, two asphalt strips on the promenade (map roads).
 - The 3D view still shows scaffolds that are gone.
 
 ## Done

@@ -9,7 +9,6 @@ alberta.md
 allegro_bliska.md
 ambasada_wloch.md
 anna.md
-archikatedra.md
 architektura.md
 archiwum_agad.md
 arkada.md
