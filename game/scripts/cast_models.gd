@@ -16,7 +16,8 @@ const Body := RiderModels.Body
 ## Radians a second of a gesture that BEATS doesn't name: one every 1.7 s.
 const BEAT := 3.7
 ## The lively ones: a wag of the finger takes 0.75 s, so a reel's 1.5 s shows two.
-const BEATS := {"scold": 8.4, "plead": 6.0, "tell": 4.8, "laugh": 5.4, "hail": 7.0, "dance": 6.3}
+const BEATS := {"scold": 8.4, "plead": 6.0, "tell": 4.8, "laugh": 5.4, "hail": 7.0, "dance": 6.3,
+		"cheer": TAU, "jump": TAU * 1.5, "sparkle": TAU, "toast": TAU * 0.5, "embrace": TAU * 0.5}
 
 const NAVY := Color("#1f2a44")
 const NAVY_DARK := Color("#161d30")
@@ -55,10 +56,30 @@ const CAST := {
 	"filmer": {"act": "film", "top": ["hoodie", Color("#8f959c")], "legs": BLACK, "shoes": Color("#b4483a"), "phone": true, "hat": ["cap", Color("#30466b")], "size": 1.0},
 	"hailer": {"act": "hail", "top": ["jacket", Color("#2f5d5a")], "shirt": Color("#e6e1d6"), "legs": Color("#6d6557"), "shoes": Color("#3a2a20"), "hair_colour": FAIR, "skin": PALE, "size": 1.05},
 	"dancer": {"act": "dance", "top": ["tee", Color("#c7a04a")], "legs": Color("#2a2529"), "skirt": Color("#2b3350"), "shoes": RiderModels.WHITE, "hair": "pony", "size": 0.95},
+	# New Year's Eve on the square (film_party.gd): the party of the fireworks reel.
+	"cheerer": {"act": "cheer", "top": ["coat", Color("#a83232")], "scarf": Color("#efe6d2"), "legs": BLACK, "shoes": BOOT, "hat": ["beanie", Color("#efe6d2")], "skin": PALE, "size": 1.0},
+	"jumper": {"act": "jump", "top": ["jacket", Color("#2f6f8f")], "shirt": Color("#e6e1d6"), "legs": JEANS, "shoes": RiderModels.WHITE, "hat": ["party", Color("#e0b23c")], "size": 1.02},
+	"sparkler": {"act": "sparkle", "top": ["coat", Color("#c9a26a")], "scarf": Color("#8a3b3f"), "legs": BLACK, "shoes": BLACK, "hair": "long", "skin": PALE, "stick": true, "size": 0.95},
+	"toaster": {"act": "toast", "top": ["coat", Color("#2d3a55")], "scarf": Color("#c9b7a0"), "legs": BLACK, "shoes": BOOT, "flute": true, "size": 1.04},
+	"embracer": {"act": "embrace", "top": ["coat", Color("#4d6a56")], "legs": BLACK, "shoes": BOOT, "hat": ["beanie", Color("#8a3b3f")], "size": 1.0},
 	"waiter": {"act": "pockets", "top": ["coat", Color("#40566f")], "legs": Color("#2d2f35"), "shoes": BOOT, "hat": ["beanie", Color("#8a3b3f")], "size": 1.02, "fat": 1.1},
 }
 
+## From the hand that holds a sparkler to its burning end.
+const STICK := Vector3(0.05, 0.30, -0.07)
+
 static var _materials := {}
+
+
+## Where the burning end is, on the figure, at `at` radians into the gesture: the shader's own curve.
+static func spark_at(who: String, change: Dictionary, phase: float, at: float) -> Vector3:
+	var act: String = change.get("act", CAST[who]["act"])
+	var w := [0.25 + 0.25 * cos(2.0 * at) + 0.5 * cos(at), 0.25 - 0.25 * cos(2.0 * at) + 0.5 * sin(at),
+			0.25 + 0.25 * cos(2.0 * at) - 0.5 * cos(at), 0.25 - 0.25 * cos(2.0 * at) - 0.5 * sin(at)]
+	var hand := Vector3.ZERO
+	for k in 4:
+		hand += (_act(act, k + 4.0 * phase)["hands"][0] as Vector3) * float(w[k])
+	return (hand + STICK) * float(change.get("size", CAST[who]["size"]))
 
 
 ## The moving material of a gesture at `beat` radians a second (`beat_of()`).
@@ -147,6 +168,22 @@ static func _act(act: String, k: float) -> Dictionary:
 		"dance":
 			p.merge({"hips": Vector3(0.05 * s, 0.935 + 0.02 * cos(2.0 * a), 0), "turn": 14.0 * s, "yaw": -10.0 * s, "hands": [Vector3(0.36, 1.66 + 0.13 * s, -0.18), Vector3(-0.36, 1.66 - 0.13 * s, -0.18)],
 					"elbows": [Vector3(1.0, -0.4, 0.0), Vector3(1.0, -0.4, 0.0)], "feet": [Vector3(0.16, 0.105 + 0.05 * maxf(s, 0.0), 0), Vector3(-0.16, 0.105 + 0.05 * maxf(-s, 0.0), 0)]}, true)
+		"cheer":  # both arms up, bouncing on the toes, looking at the sky
+			p.merge({"hips": Vector3(0.02 * s, 0.955 + 0.03 * c, 0), "lean": 5.0, "nod": -20.0, "yaw": 6.0 * s, "hands": [Vector3(0.40 + 0.05 * s, 1.80 + 0.07 * c, -0.10), Vector3(-0.40 + 0.05 * s, 1.80 + 0.07 * c, -0.10)],
+					"elbows": [Vector3(1.0, -0.1, -0.1), Vector3(1.0, -0.1, -0.1)]}, true)
+		"jump":  # off the ground for half of it, fists in the air
+			var up := maxf(c, 0.0) * 0.30
+			p.merge({"hips": Vector3(0, 0.93 + up + 0.05 * c, 0), "lean": 4.0, "nod": -16.0, "hands": [Vector3(0.36, 1.62 + up + 0.22 * c, -0.12), Vector3(-0.36, 1.62 + up + 0.22 * c, -0.12)],
+					"elbows": [Vector3(1.0, -0.2, 0.0), Vector3(1.0, -0.2, 0.0)], "feet": [Vector3(0.15, 0.105 + up, 0.03 + 0.4 * up), Vector3(-0.15, 0.105 + up, -0.02 + 0.6 * up)]}, true)
+		"sparkle":  # a sparkler drawing circles over her head
+			p.merge({"hips": Vector3(0.03 * s, 0.955 + 0.015 * c, 0), "turn": 8.0 * s, "nod": -8.0, "hands": [Vector3(0.36 + 0.17 * s, 1.68 + 0.15 * c, -0.26), Vector3(-0.38, 1.18 + 0.05 * s, -0.16)],
+					"elbows": [Vector3(1.0, -0.5, 0.0), down]}, true)
+		"toast":  # the glass up to the sky, and down again
+			p.merge({"lean": 3.0, "nod": -10.0 - 6.0 * c, "hands": [Vector3(0.28, 1.58 + 0.16 * c, -0.32), Vector3(-0.26, 1.08, -0.14)],
+					"elbows": [Vector3(0.8, -0.8, 0.0), Vector3(0.9, -0.4, 0.4)]}, true)
+		"embrace":  # arms round whoever stands in front, swaying together
+			p.merge({"hips": Vector3(0.03 * s, 0.965, -0.02), "lean": -4.0, "yaw": 14.0, "nod": 4.0, "hands": [Vector3(0.13, 1.30, -0.42), Vector3(-0.13, 1.16, -0.42)],
+					"elbows": [Vector3(1.0, -0.3, 0.0), Vector3(1.0, -0.3, 0.0)]}, true)
 		"pockets":  # hands in the pockets, shoulders up, stepping from foot to foot
 			p.merge({"hips": Vector3(0.035 * s, 0.965, 0), "yaw": 15.0 * c, "hands": [Vector3(0.15, 0.97, 0.0), Vector3(-0.15, 0.97, 0.0)],
 					"elbows": [Vector3(0.9, -0.3, 0.6), Vector3(0.9, -0.3, 0.6)]}, true)
@@ -304,6 +341,9 @@ static func _headwear(b: Body, neck: Transform3D, w: Dictionary) -> void:
 		"flat":  # low, wider in front, a short peak
 			b.prism(top * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.235, -0.012)), [[-0.02, 0.0, 0.0], [-0.02, 0.108, 0.126], [0.035, 0.118, 0.14, -0.012], [0.065, 0.08, 0.1], [0.065, 0.0, 0.0]], f, 0.3)
 			b.block(top * Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, 0.222, -0.145)), Vector3.ZERO, Vector3(0.16, 0.018, 0.07), f)
+		"party":  # a paper cone with a ball on top
+			b.turned(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0.235, 0.0)), [[0.0, 0.0, 0.0], [0.0, 0.088, 0.088], [0.26, 0.006, 0.006], [0.26, 0.0, 0.0]], 8, f)
+			b.ball(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0.235, 0.0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0.27, 0)), Vector3.ONE * 0.034, 6, Models.fin(Color("#d84a6a")))
 		"peaked":  # the white plate of a traffic officer's cap over a dark band and a black peak
 			var at := top * Transform3D(Basis(Vector3.RIGHT, 0.07), Vector3(0, 0.225, 0.004))
 			b.prism(at, [[-0.02, 0.0, 0.0], [-0.02, 0.105, 0.121], [0.03, 0.107, 0.123]], Models.fin(NAVY_DARK), 0.35)
@@ -332,6 +372,10 @@ static func _props(b: Body, chest: Transform3D, hands: Array, w: Dictionary) -> 
 		var size := Vector3(0.17, 0.085, 0.014) if up else Vector3(0.08, 0.16, 0.014)
 		b.block(at, Vector3.ZERO, size, Models.fin(BLACK))
 		b.block(at, Vector3(0, 0, 0.01), size * Vector3(0.88, 0.88, 0.6), _shine(SCREEN, 0.75))
+	if w.get("stick", false):  # the sparkler's wire; its fire is film_party.gd's
+		b.tube(r, r + STICK, 0.006, Models.fin(Color("#8d8b88")))
+	if w.get("flute", false):
+		b.turned(Transform3D(Basis.IDENTITY, r + Vector3(0, 0.02, -0.03)), [[-0.05, 0.0, 0.0], [-0.05, 0.03, 0.03], [-0.045, 0.006, 0.006], [0.05, 0.006, 0.006], [0.07, 0.024, 0.024], [0.2, 0.03, 0.03], [0.2, 0.0, 0.0]], 8, _shine(Color("#f0d79a"), 0.6))
 	if w.get("cigarette", false):
 		b.block(id, r + Vector3(-0.03, 0.06, -0.06), Vector3(0.014, 0.014, 0.07), Models.fin(RiderModels.WHITE))
 		b.block(id, r + Vector3(-0.03, 0.06, -0.1), Vector3(0.022, 0.022, 0.022), Models.fin(Color("#ff7a2a"), Models.LIT_SIGN))

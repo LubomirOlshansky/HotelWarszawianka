@@ -53,6 +53,8 @@ uniform int ghost_debug = 0;
 // The Palace of Culture's clock (loop 1, main.gd, once a minute): the hour and minute
 // hands' angles in radians, clockwise from twelve, for the time in Warsaw.
 uniform vec2 clock_hands = vec2(5.32, 1.05);
+// Films only (promo_reel_night.gd): 1 makes the hands bolder and the dial calmer for a close-up.
+uniform float film_dial = 0.0;
 uniform float windows = 1.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
@@ -1999,11 +2001,11 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 	} else if (mode == M_DIAL) {
 		// The hands, from the point on the dial (landmarks.gd: x right, y up, in radii, -10).
 		vec2 q = uv + 10.0;
-		float ink = max(clock_hand(q, clock_hands.x, 0.55, 0.075), clock_hand(q, clock_hands.y, 0.84, 0.05));
+		float ink = max(clock_hand(q, clock_hands.x, 0.55, 0.075 * (1.0 + 0.4 * film_dial)), clock_hand(q, clock_hands.y, 0.84, 0.05 * (1.0 + 0.4 * film_dial)));
 		ink = max(ink, step(length(q), 0.09));
-		col = mix(col, srgb_to_linear(vec3(0.15, 0.14, 0.16)), ink);
+		col = mix(col, srgb_to_linear(vec3(0.15, 0.14, 0.16)) * (1.0 - 0.85 * film_dial), ink);
 		if (lights_on > 0.001) {
-			glow = col * vec3(1.0, 0.92, 0.75) * 1.4 * (1.0 - ink);
+			glow = col * vec3(1.0, 0.92, 0.75) * mix(1.4, 0.62, film_dial) * (1.0 - ink);
 		}
 		return col;
 	} else if (mode == M_WEAVE) {

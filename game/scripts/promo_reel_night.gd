@@ -26,6 +26,7 @@ var _car: Node3D
 var _lamp_mats: Array[StandardMaterial3D] = []
 var _beams: MeshInstance3D
 var _spot: SpotLight3D
+var _tt: Node3D = null
 
 
 static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Node3D:
@@ -83,7 +84,12 @@ func _build() -> void:
 		lamp.material_override = mat
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_car.add_child(lamp)
-	if Models.film_body:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
+	if str(_take.get("car", "")) == "tt":  # F's own coupe, dressed for the New Year ("wear": tree or antlers)
+		for c: Node3D in _car.get_children():
+			c.visible = false
+		_tt = (load("res://scripts/film_tt.gd") as GDScript).call("make", str(_take.get("wear", "tree")))
+		_car.add_child(_tt)
+	elif Models.film_body:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
 		for c: Node3D in _car.get_children():
 			c.visible = false
 		_car.add_child((load("res://scripts/film_car.gd") as GDScript).make(Color("#b0201c"), 1.0))
@@ -105,6 +111,8 @@ func _build() -> void:
 	_spot.rotation.x = deg_to_rad(-14.0)
 	_car.add_child(_spot)
 	add_child(_car)
+	if _take.has("party"):
+		(load("res://scripts/film_party.gd") as GDScript).call("make", _take["party"], _map, _main, self)
 	_place(0.0)
 
 
@@ -135,7 +143,26 @@ func _process(dt: float) -> void:
 	_send_ambulance(tl)
 	_place(tl)
 	_drive_ambulance(tl)
+	_mirror_sky()
 	_camera(tl)
+
+
+## The shells alight now, for the black paint to mirror: the brightest six.
+func _mirror_sky() -> void:
+	var sky := get_parent().get_node_or_null("FilmFireworks")
+	if _tt == null or sky == null:
+		return
+	var now: float = sky.get("_clock")
+	var rows: Array = []
+	for s: Dictionary in sky.get("_shells"):
+		var age: float = now - float(s["t"])
+		if age < 0.0 or age > 4.0:
+			continue
+		var at: Vector3 = s["at"]
+		var c: Vector3 = s["a"]
+		rows.append([Vector4(at.x, at.y, at.z, s["r"]), Vector4(c.x, c.y, c.z, age)])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1].w < b[1].w)
+	_tt.call("mirror_sky", rows.slice(0, 6))
 
 
 func _dist(tl: float) -> float:
@@ -213,7 +240,7 @@ func _clear_lane(tl: float) -> void:
 			continue
 		if _take.has("keep") and q.distance_to(Vector2(float(_take["keep"][0]), float(_take["keep"][1]))) < 25.0:
 			continue
-		if _curve.sample_baked(off).distance_to(q) < (10.0 if _take.has("pass") else 2.8) and d != _amb_driver():
+		if _curve.sample_baked(off).distance_to(q) < (10.0 if _take.has("pass") else float(_take.get("clear", 2.8))) and d != _amb_driver():
 			tr.call("remove", d)
 
 
@@ -344,6 +371,8 @@ func _lens() -> void:
 		var s: Array = c["stand"]
 		var p := Vector2(float(s[0]), float(s[1]))
 		at = Vector3(p.x, _ground(p) + float(s[2]) + _key(c, "rise", 0.0, u), p.y)
+		var away := _key(c, "dolly", 0.0, u)  # metres backwards along the look
+		at += Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * away
 		if bool(c.get("look", false)):
 			var to := _car.global_position + Vector3.UP * 0.8 - at
 			yaw = rad_to_deg(atan2(-to.x, -to.z)) + _key(c, "turn", 0.0, u)
@@ -371,7 +400,8 @@ func _city() -> void:
 	var tl := t - LEAD_IN
 	if _take.has("midnight"):
 		var k := clampf((tl - float(_take["midnight"])) / 0.12, 0.0, 1.0)
-		var m := 59.0 + k * (1.0 + 0.25 * sin(k * PI))  # a tick that overshoots a little
+		(_main.get("building_mat") as ShaderMaterial).set_shader_parameter(&"film_dial", 1.0)
+		var m := 58.0 + 2.0 * k * (1.0 + 0.12 * sin(k * PI))  # a tick that overshoots a little
 		(_main.get("building_mat") as ShaderMaterial).set_shader_parameter(&"clock_hands",
 				Vector2(TAU * (11.0 + m / 60.0) / 12.0, TAU * m / 60.0))
 	if _take.has("windows"):

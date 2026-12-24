@@ -15,13 +15,16 @@ const SHADER := preload("res://shaders/film_fireworks.gdshader")
 ## A spark's ribbon: this many pieces.
 const PIECES := 12
 const LIGHTS := 6
+## The figures a "words" shell can break into, 5 by 7 dots each.
+const FIGURES := {"2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"], "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+		"7": ["11111", "00001", "00010", "00100", "00100", "01000", "01000"]}
 ## stars, drag 1/s, life s, tail s, gravity share, half width m, twinkle, uneven speed, lamp seconds
 const KINDS := {
 	"peony": [180, 2.6, 1.8, 0.16, 0.9, 1.0, 0.0, 0.05, 0.6],
 	"chrys": [150, 2.2, 2.3, 0.6, 1.0, 0.75, 0.25, 0.05, 0.75],
 	"willow": [140, 1.9, 4.6, 1.5, 2.9, 0.62, 0.5, 0.14, 1.6],
 	"brocade": [240, 2.1, 3.2, 0.9, 2.0, 0.6, 1.0, 0.18, 1.3],
-	"palm": [16, 1.5, 2.8, 1.0, 1.9, 1.9, 0.3, 0.10, 1.0],
+	"palm": [46, 1.6, 2.6, 0.9, 1.7, 1.2, 0.3, 0.12, 1.0],
 	"ring": [64, 2.4, 1.8, 0.2, 0.8, 1.2, 0.0, 0.0, 0.5],
 	"strobe": [190, 2.4, 2.8, 0.05, 0.9, 0.9, 1.0, 0.35, 1.0],
 }
@@ -56,6 +59,8 @@ func _ready() -> void:
 	_clock = -float(show_file.get("lead", 2.0))
 	for s: Dictionary in show_file.get("shells", []):
 		_shell(s)
+	for w: Dictionary in show_file.get("words", []):
+		_words(w)
 	for f: Dictionary in show_file.get("fans", []):
 		_fan(f)
 	_pool(2, _quad(), 2)  # smoke behind, glow, then sparks, all over the post pass
@@ -120,6 +125,32 @@ func _shell(s: Dictionary) -> void:
 	_shells.append({"t": t, "at": at, "a": a, "b": b, "r": r, "lamp": float(k[8]), "life": float(k[2])})
 	if s.has("from"):
 		_rocket(Vector3(float(s["from"][0]), at.y - 200.0 if s["from"].size() < 3 else float(s["from"][2]), float(s["from"][1])), at, t)
+
+
+## A shell that breaks into figures and hangs there: {"t", "at", "words", "wide" (m), "yaw" the camera's, "a", "b"}.
+func _words(w: Dictionary) -> void:
+	var p: Array = w["at"]
+	var at := Vector3(float(p[0]), float(p[1]), float(p[2]))
+	var yaw := deg_to_rad(float(w["yaw"]))
+	var side := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var text := str(w["words"])
+	var dot := float(w.get("wide", 180.0)) / float(text.length() * 6 - 1)
+	var a := _col(str(w.get("a", "#ffd890"))) * float(w.get("gain", 1.0))
+	var b := _col(str(w.get("b", w.get("a", "#ffd890")))) * float(w.get("gain", 1.0))
+	var t := float(w["t"])
+	var drag := 3.2
+	for i in text.length():
+		var rows: Array = FIGURES[text[i]]
+		for y in 7:
+			for x in 5:
+				if str(rows[y])[x] != "1":
+					continue
+				for q in 9:
+					var off := side * ((float(i * 6 + x) - (float(text.length() * 6) - 2.0) * 0.5 + (float(q % 3) - 1.0) / 3.0) * dot) \
+							+ Vector3.UP * ((3.0 - float(y) + (float(q / 3) - 1.0) / 3.0) * dot)
+					_spark(at, off * drag, a, b, t, 4.6 * _rng.randf_range(0.9, 1.1), drag, 0.10, dot * 0.36, 0.0, 0.0)
+	_rows[1].append([Transform3D(Basis(Vector3(110.0, 0, 0), a.normalized(), b.normalized()), at), Color(t, 2.0, 0, 0), Color(0, 0, 0, 0.5)])
+	_shells.append({"t": t, "at": at, "a": a.normalized(), "b": b.normalized(), "r": 60.0, "lamp": 1.2, "life": 3.0})
 
 
 ## The rocket that carries a shell: it slows to a near stop where the shell breaks.

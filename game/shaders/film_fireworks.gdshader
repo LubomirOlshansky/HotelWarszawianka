@@ -63,6 +63,8 @@ void vertex() {
 				if (UV.x <= 0.0) {
 					side += along * w;  // a round head
 				}
+				// A star that hangs still has no trail to draw it along: a dot instead.
+				side -= along * w * 2.0 * UV.x * smoothstep(1.0, 0.0, l);
 				p.xy += side / half_px * p.w;
 				POSITION = p;
 			}
@@ -114,10 +116,10 @@ void fragment() {
 	} else if (mode == 1) {
 		float r = length(q);
 		float a = life.x;
-		float core = exp(-r * r * 90.0) * exp(-life.w * 9.0) * 4.0;
+		float core = exp(-r * r * 420.0) * exp(-life.w * 11.0) * 4.0;
 		float soft = max(1.0 - r * r, 0.0);
-		float halo = soft * soft * exp(-r * r * 5.0) * (0.40 * exp(-a * 7.0) + 0.07 * (1.0 - a));
-		c = vec3(1.0, 0.95, 0.88) * core + mix(tint_a, tint_b, a) * halo;
+		float halo = soft * soft * exp(-r * r * 5.0) * (0.55 * exp(-a * 9.0) + 0.07 * (1.0 - a));
+		c = mix(vec3(1.0, 0.95, 0.88), tint_a, 0.35) * core + mix(tint_a, tint_b, a) * halo;
 	} else {
 		float r = length(q);
 		float n = noise(q * 2.3 + life.z * 40.0) * 0.6 + noise(q * 5.1 + life.z * 80.0) * 0.4;
