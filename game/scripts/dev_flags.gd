@@ -536,6 +536,8 @@ var wet_hold := Vector2.INF
 var film_rain := "-"
 ## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
 var film_splash := "-"
+## --film-fireworks=FILE: a New Year firework show (film_fireworks.gd) from a JSON file for reel takes; "" = none.
+var film_fireworks := ""
 ## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
 var film_riders := false
 ## --film-cast: police, a taxi driver and a night crowd placed for reel takes (film_cast.gd, data/film_cast.json).
@@ -1166,6 +1168,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
+		elif arg.begins_with("--film-fireworks="):
+			film_fireworks = arg.trim_prefix("--film-fireworks=")
 		elif arg == "--film-riders":
 			film_riders = true
 		elif arg == "--film-cast":
