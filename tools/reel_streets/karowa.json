@@ -1,0 +1,8 @@
+{
+ "checked": "2026-12-24",
+ "source": "F, 2026-12-24 (no bus drives on Karowa); OpenStreetMap export of 2026-12-04, southern part of the city only: no line from there uses it; centrum.json for one-way and widths",
+ "streets": {
+  "Karowa": {"bus": [], "note": "No bus line on the climb from Browarna to Krakowskie. Line 118 uses the lowest block, Browarna to Wybrzeze Kosciuszkowskie, outside the frame."},
+  "Wiadukt Markiewicza": {"bus": [], "note": "The viaduct loop, same as Karowa. The Barborka rally closes it for one evening in December."}
+ }
+}

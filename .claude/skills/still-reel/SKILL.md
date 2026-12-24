@@ -77,7 +77,8 @@ For each thing to build, make the pack of `model-from-photos` and note what the 
 - **Yards**: what is it, who uses it, what stands there. Every wall starts and ends at something.
 - **Event**: a big shape (vehicle, group, light). Pixels per metre = 1920 / frame height; a person is 6 to 21 px, so a gesture is invisible.
 - **Loop**: spacing = speed x loop length, and the last frame flows into the first. Test it in grey boxes before modelling.
-- **Season**: two columns, summer and winter, for everything that isn't a building: what stands there, who is there, what the hero does. See step 5.
+- **Traffic**: which vehicles may use each street, and which way: the street card of `reel-life` 1b, checked by `tools/reel_traffic.py`.
+- **Season**: two columns, summer and winter, for everything that isn't a building: what stands there, who is there, what the hero does. Green trees need `--season=summer`. See step 5.
 - Tone: skill `warsaw-tone`; nothing funny at a memorial or about a church.
 
 ## 4. Build, join, show
