@@ -5917,6 +5917,7 @@ func _arkadia_hall_roof(g: float, main: Array) -> void:
 	_cap(_circle(dome, 7.4, 20), y + 5.8, Color("#c4c5c0"))
 	_prism(_circle(dome, 1.2, 10), y + 5.8, y + 7.0, Color("#8d9297"), Color("#9ba0a4"), M_STONE, M_STONE)
 	for i in 90:
+		_o = dome  # `_hash01` adds the current front's corner: without this, the house built before moves the plant
 		var at := Vector2(-2808.0 + 130.0 * _hash01(i, 1.7), -2570.0 + 82.0 * _hash01(i, 5.3))
 		var far := at.distance_to(ARKADIA_FOUNTAIN)
 		if at.distance_to(dome) < 15.5 or at.distance_to(ARKADIA_TOWER) < 11.0 or far < 80.0 and at.x > -2774.0 or far < 36.0:

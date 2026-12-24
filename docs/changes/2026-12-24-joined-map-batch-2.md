@@ -3,6 +3,7 @@
 
 ## Backlog
 - fixed: the parked rows at POLIN and on Świętokrzyska skip places beside a junction (`parked_thin`'s rule), one new tree at Torwar no longer reaches into the bridge and one at Zamek Ujazdowski no longer reaches into the footbridge
+- fixed: two parked cars at Hala Mirowska stood in cars already there, three trees at Torwar stood on the car park's lanes, and four cars on Świętokrzyska stood in the lane; the plant on Arkadia's hall roof moved with the order in which the map's squares were built (`_hash01` adds the last front's corner), it is now pinned to the dome (`check_sector_order`)
 - found: a stray patch of asphalt about 7 by 4 m behind the kerb of Marszałkowska at about (-985, 14), north of the Sienkiewicza crossing, beside the join of roads 960 and 7802; not traced
 
 ## Evidence
