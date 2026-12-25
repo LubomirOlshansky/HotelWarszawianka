@@ -1,0 +1,1 @@
+- In the stadium video the giant flag on the pitch now carries the Warsaw Syrenka and stands upright in the picture.

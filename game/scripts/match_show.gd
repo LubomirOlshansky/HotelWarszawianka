@@ -7,7 +7,7 @@ extends Node3D
 ## with the stewards after him. The reel's clock drives it all: `pose(t)`.
 ##
 ## The reel file's line: "match": {"rider": second the courier comes onto the grass, "cards": the east stand turns its
-## cards, "plough": {"at", "along", "half", "rows", "speed", "start"}: three tractors that clear a snowy training
+## cards, "flag": "fans" for green, white and red on the pitch instead of Warsaw's flag with the Syrenka, "plough": {"at", "along", "half", "rows", "speed", "start"}: three tractors that clear a snowy training
 ## pitch, `start` m of it done at second 0}. A part that is not named is left out.
 
 const Models := preload("res://scripts/models.gd")
@@ -36,17 +36,25 @@ const CHERRY := Color("#dc2b3c")
 ## Warsaw's colours, yellow over red.
 const CITY: Array[Color] = [Color("#f7c91e"), Color("#d8232f")]
 
-## The giant flag on the pitch: its middle, half its size across and along (m), how high it is held.
-const FLAG_AT := Vector2(0.0, -8.0)
-const FLAG_HALF := Vector2(15.0, 21.0)
+## The giant flag on the pitch: its middle, half its size along and up the cloth (m), how high it is held. It is turned
+## to the reel's camera, or its colours and the Syrenka would lie on their side in the picture.
+const FLAG_AT := Vector2(4.4, -7.2)
+const FLAG_HALF := Vector2(17.0, 18.0)
+const FLAG_ALONG := Vector2(0.794, 0.607)
+const FLAG_UP := Vector2(0.607, -0.794)
 const FLAG_HIGH := 2.1
+## The flag's patches, along and up; the game's own Syrenka (art/ui/syrenka.png) stands on it, so many patches big. She
+## is drawn tall, because the camera sees the pitch at 28 degrees.
+const PATCHES := Vector2i(136, 90)
+const SYRENKA := Vector2i(47, 82)
+const SYRENKA_LINE := Color("#1c1e34")
 const CHILDREN := 80
 ## The teams' line before the goal.
 const TEAM_Z := -42.0
 ## The courier's way: under the flag, a loop past the stewards at the near end, then to the teams' line. He is in the
 ## picture to the reel's last frame. m/s for a figure 1.8 times life.
-const WAY: Array[Vector2] = [Vector2(-46, 0), Vector2(-34, -2), Vector2(-15, -5), Vector2(15, -8), Vector2(22, 3), Vector2(14, 17), Vector2(23, 22), Vector2(30, 11),
-		Vector2(29, -10), Vector2(24, -30), Vector2(8, -36), Vector2(-14, -35), Vector2(-24, -24)]
+const WAY: Array[Vector2] = [Vector2(-46, 2), Vector2(-34, 0), Vector2(-15, -4), Vector2(4, 0), Vector2(17, 6), Vector2(23, 15), Vector2(29, 16), Vector2(32, 6),
+		Vector2(32.5, -12), Vector2(24, -29), Vector2(8, -36), Vector2(-14, -36)]
 const SPEED := 17.0
 const STEWARDS := 7
 
@@ -71,6 +79,7 @@ var _rider: MeshInstance3D
 var _waved: Array[MultiMesh] = []
 var _way := Curve3D.new()
 var _text := {}
+var _syrenka := {}  # patch -> colour, only where she covers the flag
 var _map: Node
 var _tractors: Array[MeshInstance3D] = []
 var _cleared: MeshInstance3D
@@ -94,6 +103,7 @@ func setup(d: Dictionary, map: Node) -> void:
 	PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void: _text[Vector2i(x, row)] = true)
 	_cards = _sheet()
 	_flag = _sheet()
+	_sew_syrenka()
 	for i in WAY.size():
 		var pull := (WAY[mini(i + 1, WAY.size() - 1)] - WAY[maxi(i - 1, 0)]) / 6.0
 		var out := Vector3(pull.x, 0.0, pull.y)
@@ -168,9 +178,20 @@ func _gone(since: float) -> float:
 ## The second the courier goes under the flag (-1) or comes out on its other side (1).
 func _under(side: float) -> float:
 	var s := 0.0
-	while _way.sample_baked(s).x < FLAG_HALF.x * side:
+	while _on_flag(_way.sample_baked(s)).x < FLAG_HALF.x * side:
 		s += 0.5
 	return (s - 12.0) / SPEED
+
+
+## A spot on the grass in the flag's own metres from its middle: along and up the cloth.
+static func _on_flag(at: Vector3) -> Vector2:
+	var p := Vector2(at.x, at.z) - FLAG_AT
+	return Vector2(p.dot(FLAG_ALONG), p.dot(FLAG_UP))
+
+
+static func _hidden(at: Vector3) -> bool:
+	var p := _on_flag(at).abs()
+	return p.x < FLAG_HALF.x and p.y < FLAG_HALF.y
 
 
 ## Metres the chaser `i` (0 the courier) is behind him.
@@ -215,29 +236,57 @@ func _pose_cards(since: float, t: float) -> void:
 	_cards.mesh = st.commit()
 
 
+## The colour of a patch of the giant flag: "flag": "fans" in the reel file is green, white and red, else Warsaw's.
+func _flag_ink(i: int, j: int) -> Color:
+	if spec.get("flag", "") == "fans":
+		return [CHERRY, WHITE, GREEN][j * 3 / PATCHES.y]
+	return _syrenka.get(Vector2i(i, j), CITY[0] if j * 2 >= PATCHES.y else CITY[1])
+
+
+## Puts the Syrenka's picture on the flag in two colours, white with a dark line round her.
+func _sew_syrenka() -> void:
+	var pic: Image = (load("res://art/ui/syrenka.png") as Texture2D).get_image()
+	if pic.is_compressed():
+		pic.decompress()
+	pic.convert(Image.FORMAT_RGBA8)
+	pic.resize(SYRENKA.x, SYRENKA.y, Image.INTERPOLATE_LANCZOS)
+	var first := Vector2i((PATCHES.x - SYRENKA.x) / 2, (PATCHES.y + SYRENKA.y) / 2 - 1)
+	var body := {}
+	for y in pic.get_height():
+		for x in pic.get_width():
+			var ink := pic.get_pixel(x, y)
+			if ink.a > 0.5:
+				body[first + Vector2i(x, -y)] = WHITE if ink.get_luminance() > 0.15 else SYRENKA_LINE
+	for at: Vector2i in body:
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			_syrenka[at + step] = SYRENKA_LINE
+	_syrenka.merge(body, true)
+
+
 ## The giant flag: it breathes in long waves, and whoever is under it makes a hump that travels.
 func _pose_flag(since: float, t: float) -> void:
-	var humps: Array[Vector3] = []  # x, z, height
+	var humps: Array[Vector3] = []  # along, up, height
 	for i in STEWARDS + 1:
-		var at := _spot(i, since).origin
-		humps.append(Vector3(at.x, at.z, 3.4 if i == 0 else 1.7))
-	var nx := 24
-	var nz := 34
+		var at := _on_flag(_spot(i, since).origin)
+		humps.append(Vector3(at.x, at.y, 3.4 if i == 0 else 1.7))
+	var nx := PATCHES.x
+	var nz := PATCHES.y
 	var at := PackedVector3Array()
 	for j in nz + 1:
 		for i in nx + 1:
 			var u := Vector2(i * 2.0 / nx - 1.0, j * 2.0 / nz - 1.0)
-			var p := FLAG_AT + u * FLAG_HALF
+			var p := u * FLAG_HALF
 			var free := (1.0 - pow(absf(u.x), 6.0)) * (1.0 - pow(absf(u.y), 6.0))  # the rim stays in the children's hands
 			var y := FLAG_HIGH + (0.3 + 0.7 * free) * (0.55 * sin(p.y * 0.42 - t * 4.2) + 0.4 * sin(p.x * 0.5 + p.y * 0.2 + t * 3.1)) - 0.5 * free
 			for h in humps:
-				y = maxf(y, 0.0) + (h.z * exp(-(p - Vector2(h.x, h.y)).length_squared() / (9.0 if h.z > 2.0 else 4.0)) if absf(h.x) < FLAG_HALF.x + 3.0 else 0.0)
-			at.append(Vector3(p.x, maxf(y, 0.5), p.y))
+				y = maxf(y, 0.0) + (h.z * exp(-p.distance_squared_to(Vector2(h.x, h.y)) / (9.0 if h.z > 2.0 else 4.0)) if absf(h.x) < FLAG_HALF.x + 3.0 else 0.0)
+			var on := FLAG_AT + p.x * FLAG_ALONG + p.y * FLAG_UP
+			at.append(Vector3(on.x, maxf(y, 0.5), on.y))
 	var st := _start()
 	for j in nz:
 		for i in nx:
 			var k := j * (nx + 1) + i
-			_quad(st, at[k], at[k + 1], at[k + nx + 2], at[k + nx + 1], CITY[0] if i >= nx / 2 else CITY[1])
+			_quad(st, at[k], at[k + 1], at[k + nx + 2], at[k + nx + 1], _flag_ink(i, j))
 	_flag.mesh = st.commit()
 
 
@@ -266,7 +315,7 @@ func _put(mm: MultiMesh, i: int, at: Vector3, yaw: float, ink: Color, size := St
 func _pose_people(since: float, t: float) -> void:
 	var courier := _spot(0, since)
 	_rider.transform = Transform3D(courier.basis.scaled(Vector3.ONE * 2.3), courier.origin)
-	_rider.visible = absf(courier.origin.x) > FLAG_HALF.x or absf(courier.origin.z - FLAG_AT.y) > FLAG_HALF.y
+	_rider.visible = not _hidden(courier.origin)
 	var round_flag := 4.0 * (FLAG_HALF.x + FLAG_HALF.y)
 	for i in CHILDREN:
 		var s := round_flag * i / CHILDREN
@@ -282,11 +331,11 @@ func _pose_people(since: float, t: float) -> void:
 			1: p = Vector2(FLAG_HALF.x + 0.5, s - FLAG_HALF.y)
 			2: p = Vector2(FLAG_HALF.x - s, FLAG_HALF.y + 0.5)
 			_: p = Vector2(-FLAG_HALF.x - 0.5, FLAG_HALF.y - s)
-		p += FLAG_AT
 		# They let him through.
-		var off := p - Vector2(courier.origin.x, courier.origin.z)
+		var off := p - _on_flag(courier.origin)
 		if side % 2 == 1:
 			p.y += signf(off.y) * 3.0 * exp(-off.length_squared() / 30.0)
+		p = FLAG_AT + p.x * FLAG_ALONG + p.y * FLAG_UP
 		var inward := FLAG_AT - p
 		_put(_children, i, Vector3(p.x, absf(sin(t * 5.0 + i * 0.9)) * 0.35, p.y), atan2(-inward.x, -inward.y), WHITE if i % 2 == 0 else GREEN, 1.45)
 	for i in 25:
@@ -297,8 +346,7 @@ func _pose_people(since: float, t: float) -> void:
 		_put(_teams, i, Vector3(x, 0.0, TEAM_Z), yaw, ink)
 	for i in STEWARDS:
 		var run := _spot(i + 1, since)
-		var hidden := absf(run.origin.x) < FLAG_HALF.x and absf(run.origin.z - FLAG_AT.y) < FLAG_HALF.y
-		_put(_stewards, i, run.origin + Vector3.UP * (absf(sin(t * 9.0 + i * 1.7)) * 0.5 - (20.0 if hidden else 0.0)), run.basis.get_euler().y, Color("#e6ee3a"))
+		_put(_stewards, i, run.origin + Vector3.UP * (absf(sin(t * 9.0 + i * 1.7)) * 0.5 - (20.0 if _hidden(run.origin) else 0.0)), run.basis.get_euler().y, Color("#e6ee3a"))
 
 
 ## Flags on poles, swung from side to side over the heads of the north stand and the east one's ends.
