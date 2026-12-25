@@ -370,6 +370,7 @@ var _card_art: Control
 ## with left) takes the title row in beside the words, so the card stays short (the choice card, which
 ## has to fit a 375 pt screen with its three stacked buttons).
 var _card_head: HBoxContainer
+var _card_heads: VBoxContainer  # its own place, over the headline and the sum
 var _card_text: VBoxContainer
 ## ... the card's width without it (px), and the room between the words and the picture (points).
 var _card_art_w := 0.0
@@ -2188,7 +2189,7 @@ func pill_free() -> bool:
 ## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
-const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "unstuck": 2, "call": 3,
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "bus_tour": 1, "unstuck": 2, "call": 3,
 		"drag": 4, "drag_shift": 4, "closed_race": 4}
 
 
@@ -2670,6 +2671,7 @@ func _build_mission_panels() -> void:
 	head.add_theme_constant_override("separation", roundi(10.0 * pt))
 	heads.add_child(head)
 	_card_head = head
+	_card_heads = heads
 	_card_title = _label(T_LABEL, ACCENT)
 	_card_title.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
 	head.add_child(_card_title)
@@ -3456,10 +3458,12 @@ func _drop_card_art() -> void:
 	if _card_art == null:
 		return
 	_card_art.get_parent().remove_child(_card_art)  # beside the words, or under them (`below`)
-	if _card_head.get_parent() != _card_rows:
+	if _card_head.get_parent() != _card_heads:
+		# Home again. (Set down in the card's rows instead, it left an empty row over every later card, which
+		# pushed a side card out of its place and over the car.)
 		_card_head.get_parent().remove_child(_card_head)
-		_card_rows.add_child(_card_head)
-		_card_rows.move_child(_card_head, 0)
+		_card_heads.add_child(_card_head)
+		_card_heads.move_child(_card_head, 0)
 	_card_art.queue_free()
 	_card_art = null
 	_set_card_width(_card_art_w / pt)
@@ -5274,6 +5278,18 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			_tri_rect(Rect2(at + Vector2(-0.56, -0.62) * h, Vector2(0.14, 1.3) * h), ink)
 			for k in 6:
 				_tri_rect(Rect2(at + Vector2(-0.42 + 0.36 * (k % 3), -0.62 + 0.36 * (k / 3)) * h, Vector2.ONE * 0.36 * h), ink if k % 2 == 0 else white)
+		MapIcons.POI_BUS:
+			# The old bus from the side on a disc in `colour`: a green body, a row of windows, two wheels.
+			var h := half * 1.25
+			var ink := Color(OUTLINE, colour.a)
+			var green := Color(UiKit.STAMPS[2], colour.a)
+			_tri_fan(at, h + o, 0.0, TAU, ink)
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-0.66, -0.4) * h, Vector2(1.32, 0.72) * h), green)
+			for k in 3:
+				_tri_rect(Rect2(at + Vector2(-0.56 + 0.4 * k, -0.28) * h, Vector2(0.3, 0.24) * h), white)
+			for k: float in [-0.36, 0.36]:
+				_tri_fan(at + Vector2(k, 0.34) * h, h * 0.17, 0.0, TAU, ink)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)

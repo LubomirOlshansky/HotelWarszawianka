@@ -38,6 +38,8 @@ boatrace             quick
 boot                 quick
 boot-run             smoke
 buses                quick
+busroutes            quick
+bustours             quick
 callcards            quick
 calls-soak           local     slow
 camera               quick

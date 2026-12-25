@@ -37,6 +37,7 @@ const ChairRace := preload("res://scripts/chair_race.gd")
 const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 
 const START_FRAMES := 9000
@@ -47,7 +48,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "bus_tour"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -206,7 +207,7 @@ func _on() -> PackedStringArray:
 		out.append("%s walks up" % g.stories.defs[g.stories.greeting]["id"])
 	if g.rivals.state == Rivals.State.PROMPT:
 		out.append("rival prompt")
-	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL, ClosedRace.SPOT_PILL]:
+	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL, ClosedRace.SPOT_PILL, BusTour.PILL]:
 		if hud.pill_shown(p):
 			out.append("%s button" % p)
 	if out.is_empty() and hud.card_showing():
@@ -340,6 +341,7 @@ func _places() -> Dictionary:
 	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
 	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
 	out["street race's start"] = {"is": ClosedRace.SPOT_PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is ClosedRace)[0]._spots[0]["at"]}
+	out["tour bus stop"] = {"is": BusTour.PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"]}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
@@ -732,6 +734,6 @@ func _enter(name: String) -> Activity:
 			hud.press_card(0)
 		elif g.rivals.state == Rivals.State.PROMPT:
 			hud.challenge_pressed.emit()
-		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL) or hud.pill_shown(ClosedRace.SPOT_PILL):
+		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL) or hud.pill_shown(ClosedRace.SPOT_PILL) or hud.pill_shown(BusTour.PILL):
 			hud.press_pill()
 	return null
