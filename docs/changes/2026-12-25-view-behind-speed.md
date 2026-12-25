@@ -1,6 +1,6 @@
 ## Backlog
 - fixed: from behind the car every wall and road pixel ran the tests for see-through holes that this view never opens
-- found: the first switch to the view from behind compiles its shaders on the spot and can stop the picture; prepare them ahead before players get the view
+- found: on the Galaxy A56 (High, fresh install) the new shaders of the view from behind stopped the first switch for 7.7 s, once per install; with the old ones it doesn't stop. Fixed in 2026-12-25-view-behind-no-stop.md
 - found: landmark walls with cut openings keep a `discard` in every house's shader from behind the car; a material of their own could give about 7 fps more on the A56
 
 ## Evidence

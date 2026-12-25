@@ -467,7 +467,8 @@ func _street_views() -> void:
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
-	_street_shaders(eyes, cam, sun, car)
+	await _street_shaders(eyes, cam, sun, car)
+	await _no_stop(cam, sun, car)
 	world.free()
 
 
@@ -475,6 +476,7 @@ func _street_views() -> void:
 ## the ghost, the deck ghost and the tunnel cut never open there, but every pixel paid for them), for today's GPUs and the
 ## old Adreno's copies; with the lens off they have their own shaders back, holes and all.
 func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	await eyes.prepare(Paints.new(), true)
 	for pair: Array in [[GpuQuirks.BUILDING, GpuQuirks.GROUND], [GpuQuirks.OLD_BUILDING, GpuQuirks.OLD_GROUND]]:
 		var town := Paints.new()
 		town.building_material.shader = load(pair[0])
@@ -489,6 +491,41 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 		eyes.release(cam, sun)
 		eyes.clear_trees(town, Vector3.ZERO)
 		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+
+
+## The switch to the view from behind never compiles its shaders on the spot (it stopped the Galaxy A56 for
+## 7.7 s, 2026-12-25): someone who never had the view gets the shaders from above, at the switch and with
+## nothing done at the launch; after that the loading bar draws each one once, and the switch takes them.
+func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var town := Paints.new()
+	town.building_material.shader = load(GpuQuirks.BUILDING)
+	town.flat_material.shader = load(GpuQuirks.GROUND)
+	var drawn: Array[String] = []
+	for m: ShaderMaterial in [town.building_material, town.flat_material]:
+		m.changed.connect(_note_shader.bind(weakref(m), drawn))
+	var hidden := SubViewport.new()
+	hidden.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(hidden)
+	LoadYield.warm_view = hidden
+	for used: bool in [false, true]:
+		var eyes := EyeView.new()
+		await eyes.prepare(town, used)
+		_expect(drawn == ([] as Array[String]) if not used else drawn == (["lean", "own", "lean", "own"] as Array[String]),
+				"the launch %s the shaders of the view from behind (%s)" % ["gets ready" if used else "leaves alone", drawn])
+		_expect((hidden.render_target_update_mode == SubViewport.UPDATE_ONCE) == used, "the hidden city is drawn in them: %s" % used)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		for m: ShaderMaterial in [town.building_material, town.flat_material]:
+			_expect(m.shader.code.contains("#define STREET_LENS") == used, "the switch draws with shaders that are ready (used before: %s)" % used)
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		drawn.clear()
+	LoadYield.warm_view = null
+	hidden.free()
+
+
+func _note_shader(material: WeakRef, drawn: Array[String]) -> void:
+	drawn.append("lean" if (material.get_ref() as ShaderMaterial).shader.code.contains("#define STREET_LENS") else "own")
 
 
 ## A shader's code as a pass with STREET_LENS defined reads it.
@@ -526,6 +563,17 @@ func _saves() -> void:
 		_expect(s.camera_view == c[1] and is_equal_approx(s.pitch, c[0]),
 				"a save with view %d at %.0f degrees keeps it (got %d at %.0f)" % [c[1], c[0], s.camera_view, s.pitch])
 		DirAccess.remove_absolute(path)
+	# The first street-level view is remembered, also once the player is back above, and also a race's loan.
+	var lens := Settings.new()
+	lens.path = dir.path_join("settings.cfg")
+	_expect(not lens.lens_used and not lens.first_lens(FollowCamera.VIEW_RISING) and lens.first_lens(FollowCamera.VIEW_HIGH)
+			and not lens.first_lens(FollowCamera.VIEW_HIGH), "only the first street-level view asks for a save")
+	lens.save()
+	var again := Settings.new()
+	again.path = lens.path
+	again.load_file()
+	_expect(again.lens_used and again.camera_view == FollowCamera.VIEW_NORMAL, "the next launch knows the view from behind was used")
+	DirAccess.remove_absolute(lens.path)
 	var fresh := Settings.new()
 	_expect(fresh.camera_view == FollowCamera.VIEW_NORMAL and FollowCamera.camera_row(fresh.camera_view, fresh.pitch) == 0,
 			"a fresh install starts on Klasyczna, the fixed view (F 2026-12-22)")

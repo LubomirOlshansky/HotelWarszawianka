@@ -133,6 +133,9 @@ var race_spots := false
 ## classic). Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
 ## the old start: it stays.
 var camera_view := FollowCamera.VIEW_NORMAL
+## Whether a street-level view (VIEW_CHASE and up; DEV's row or a closed race) was ever on: from the next launch
+## the loading bar gets its shaders ready (eye_view.gd `prepare`). Key "lens_used".
+var lens_used := false
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -339,6 +342,7 @@ func load_file() -> void:
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
 	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_HIGH)
+	lens_used = bool(cfg.get_value("display", "lens_used", camera_view >= FollowCamera.VIEW_CHASE))
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
@@ -431,6 +435,7 @@ func save() -> void:
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
+	cfg.set_value("display", "lens_used", lens_used)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
@@ -468,6 +473,14 @@ func summary() -> String:
 	return "controls %d pads %d, classic camera %s, traffic %s, quality %s, volume %.0f/%.0f/%.0f %%, perf %s, %d fps, style %d, camera view %d, zone cap %s, handling %d character %.2f lane %s rivals %d chatter %d, collide %d soft fences %s stats %s, access large %s calm %s colour-safe %s vibration %s assist %s left-handed %s arrow %d" % [
 			controls, pads, "follow" if classic_follow else "fixed", TRAFFIC_NAMES[traffic], "auto" if quality == AUTO else str(quality),
 			master * 100.0, music * 100.0, effects * 100.0, perf, fps, style, camera_view, zone_cap, handling, character, lane_assist, rivals, chatter, collide, soft_fences, stats, text_large, calm, color_safe, vibration, stop_assist, left_handed, arrow]
+
+
+## The view goes to `mode`: true when that is the first street-level one ever, which is worth a save.
+func first_lens(mode: int) -> bool:
+	if lens_used or mode < FollowCamera.VIEW_CHASE:
+		return false
+	lens_used = true
+	return true
 
 
 static func parse_traffic(v: String) -> int:
