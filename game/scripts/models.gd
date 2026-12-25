@@ -1190,6 +1190,8 @@ static func _traffic_vehicle(s: Shape, p: Dictionary, paint: Array, size: Vector
 ## shapes in TRAFFIC[kind], in that order.
 static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
 	var mesh := _traffic_mesh(kind, rich)
+	if kind == 3:
+		return mesh  # bus_mesh's own blocks: three outlines, not one
 	return blocky(mesh, 4, BLOCK_VAN) if kind == 2 else blocky(mesh)
 
 
@@ -2289,13 +2291,17 @@ static func parked_paint(x: float, z: float, seed: int) -> Color:
 
 
 static func parked_mesh() -> ArrayMesh:
-	var shapes: Array[Shape] = []
-	for profile: Array in PARKED_OUTLINES:
-		shapes.append(_parked_saloon(profile))
-	var mesh := family(shapes, 0.0)
-	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
-	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
-	return blocky(mesh)
+	if _parked == null:
+		var shapes: Array[Shape] = []
+		for profile: Array in PARKED_OUTLINES:
+			shapes.append(_parked_saloon(profile))
+		_parked = family(shapes, 0.0)
+		# The renderer culls using the base mesh, so cover the taller alternate outlines too.
+		_parked.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
+	return blocky(_parked)
+
+
+static var _parked: ArrayMesh  ## one for the game: `blocky` keeps a copy for each mesh it is given
 
 
 ## One parked outline (PARKED_OUTLINES) in its plain vertex colours, for a place that dresses a car up

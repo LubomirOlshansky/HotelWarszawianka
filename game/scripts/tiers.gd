@@ -70,7 +70,7 @@ static func floor38_flag(tier: String) -> int:
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
-	{"name": "Low", "lens_sight": 140.0, "lens_shadow": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "hole_free": true, "lens_sight": 140.0, "lens_shadow": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 110.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
@@ -107,6 +107,8 @@ const QUALITY := [
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on
 ## a tile-based GPU it ends the pass and copies the frame); the effect keeps what costs nothing
 ## (tipsy.gd: the camera's sway, the thoughts, the car's pull). Missing means true.
+## `hole_free` true (Low): seen from above the walls and the ground too draw without the see-through tests while no
+## hole is open (hole_shaders.gd). The two extra shaders lengthen the first loading, so the faster levels go without.
 ## Low omits the limbs from the shared crown (36 fewer triangles). `street_props` keeps
 ## ordinary benches at 1, adds racks at 2 and bins at 3 (default). The governor can trim more.
 ## `simple_snow` keeps two flake layers and one scale of surface noise on Low and Medium.
@@ -167,15 +169,17 @@ static func wants_blocks(choice: int, auto: int, adapter: String, earned: bool) 
 
 
 ## The GPUs that ran Low under about 12 fps on players' phones (PostHog, builds 20 to 23: Adreno 505, 610, 618
-## and 619), and those no faster on paper: older Adreno, Mali-T and G31 to G52, PowerVR GE8.
+## and 619), and those with a fraction of an Adreno 610's speed on paper: Adreno 504 to 512, Mali-G31, PowerVR GE8.
+## Any other phone tries Low first and earns the blocks (F 2026-12-25: never where Low holds): a Mali-G52 comes
+## with two to six cores, and an Adreno 530 or 540 is faster than a 610.
 static func blocks_gpu(adapter: String) -> bool:
 	var g := gpu_id(adapter)
 	var model: String = g["model"]
 	match str(g["family"]):
 		"adreno":
-			return int(model) > 0 and int(model) < 620
+			return int(model) in range(504, 513) or int(model) in range(610, 620)
 		"mali":
-			return model.begins_with("t") or model in ["g31", "g51", "g52"]
+			return model == "g31"
 		"powervr":
 			return model.begins_with("ge8")
 	return false

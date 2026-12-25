@@ -265,9 +265,10 @@ static func struggle_late(level: int, interval_ms: float) -> float:
 	return maxf(HEAVY_SHARE, 1.0 - MEDIUM_FLOOR * interval_ms / 1000.0) if level == Tiers.MEDIUM else HEAVY_SHARE
 
 
-## The share of missed refreshes that means under BLOCKS_FLOOR fps.
+## The share of missed refreshes that means under BLOCKS_FLOOR fps; a hair over it, so that exactly the floor
+## isn't under it.
 static func floor_late(interval_ms: float) -> float:
-	return maxf(HEAVY_SHARE, 1.0 - BLOCKS_FLOOR * interval_ms / 1000.0)
+	return maxf(HEAVY_SHARE, 1.0 - BLOCKS_FLOOR * interval_ms / 1000.0 + 0.001)
 
 
 ## The session's verdict on Auto's level, once AUTO_TALLY cool seconds are counted.
@@ -418,7 +419,8 @@ func frame(m: Object, dt: float) -> void:
 			var late := float(m.governor.late_share)
 			if late > struggle_late(int(m.quality), float(m.governor.get("interval_ms"))):
 				_auto_heavy += dt
-			if int(m.quality) == Tiers.LOW and late > floor_late(float(m.governor.get("interval_ms"))):
+			# The Image row's Full draws several times Low's pixels: slow there says nothing about Low.
+			if int(m.quality) == Tiers.LOW and not Tiers.full_image and late > floor_late(float(m.governor.get("interval_ms"))):
 				_auto_floor += dt
 			if late > HEAVY_SHARE:
 				_auto_slow += dt

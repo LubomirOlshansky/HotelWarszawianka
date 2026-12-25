@@ -663,8 +663,9 @@ func _check_render_extras() -> void:
 ## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
 ## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
 func _check_blocks() -> void:
-	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
-	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-G31", "PowerVR Rogue GE8320"]
+	# Unmeasured, or measured over it: these try Low first and earn the blocks.
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 540", "Mali-T830", "Mali-G51", "Mali-G52", "Mali-G52 MC2", "PowerVR B-Series BXM-8-256", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
 	for gpu: String in weak + strong:
 		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
 			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])
