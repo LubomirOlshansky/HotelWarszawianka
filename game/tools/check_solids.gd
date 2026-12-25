@@ -310,7 +310,10 @@ const TOTAL := 43589
 ## 2026-12-23 Młotek and its yard (#1884), per class against main efffc141, all in (0, 0): walls 648 → 474 (nine wall
 ## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
 ## four hedge beds and two planters 48): 43423 → 43305, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43305
+## 2026-12-25 the first race's houses on Bracka and Nowogrodzka (street set nowogrodzka, #2087), in (-2, 0) and (-2, 1):
+## 38 houses stand on their own clean rings in place of the old LoD2 walls: 43305 → 42656 (-649), `--record` with
+## and without them; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 42656
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
