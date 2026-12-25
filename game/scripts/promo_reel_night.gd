@@ -119,6 +119,8 @@ func _process(dt: float) -> void:
 		return
 	if OS.has_environment("AW_SS"):  # the city drawn at this multiple of the picture's size, then scaled down
 		(_main.get("sv") as SubViewport).scaling_3d_scale = float(OS.get_environment("AW_SS"))
+	if t == 0.0 and _take.has("lights"):  # seconds the traffic lights start ahead, so the car's way is green
+		_main.get("traffic").graph.clock += float(_take["lights"])
 	t += dt
 	_hide_beacons()
 	var tl := t - LEAD_IN
