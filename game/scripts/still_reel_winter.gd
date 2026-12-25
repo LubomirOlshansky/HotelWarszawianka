@@ -267,3 +267,42 @@ static func _bare_crown(map: Node) -> Array:
 static func _inside(p: Vector3, middle: Vector3, half: Vector3) -> Vector3:
 	var far := ((p - middle) / half).length()
 	return p if far < 0.98 else middle + (p - middle) * (0.98 / far)
+
+
+## One shovelful of snow as its lumps, each a "cast" row of its own: 20 of different sizes that spread as they fall and
+## fine powder that hangs behind them. Snow on snow is invisible, so throw it past a dark or shaded wall.
+## `row`: "id" and "throw": {"start": second, "at": [x, z], "y": roof height, "to": [x, z] metres a second, "drop": metres
+## down to where it lands, "lumps", "powder"}.
+static func thrown(row: Dictionary) -> Array[Dictionary]:
+	var way: Dictionary = row["throw"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(row["id"]))
+	var to := Vector2(way["to"][0], way["to"][1])
+	var side := to.orthogonal().normalized()
+	var lumps := int(way.get("lumps", 20))
+	var out: Array[Dictionary] = []
+	for i in lumps + int(way.get("powder", 16)):
+		var fine := i >= lumps
+		var apart := rng.randf_range(-0.9, 0.9)
+		var at := Vector2(way["at"][0], way["at"][1]) + side * apart * 0.6
+		var speed := to * rng.randf_range(0.6, 1.25) + side * apart * 0.8
+		var start := float(way["start"]) + (rng.randf_range(0.05, 0.5) if fine else rng.randf_range(0.0, 0.45))
+		var up := rng.randf_range(1.2, 3.2)
+		var fastest := rng.randf_range(3.0, 5.0) if fine else rng.randf_range(10.0, 14.0)
+		var spin := rng.randf_range(-200.0, 200.0)
+		var high := 0.0
+		var keys := []
+		var step := 0
+		while high > -float(way["drop"]) and step < 325:
+			var t := step * 0.02
+			if step % 10 == 0:
+				keys.append([start + t, at.x, at.y, spin * t, 0, high])
+			up = maxf(-fastest, up - 9.8 * 0.02)
+			high += up * 0.02
+			at += speed * exp(-t * 0.35) * 0.02
+			step += 1
+		keys.append([start + step * 0.02, at.x, at.y, spin * step * 0.02, 0, maxf(high, -float(way["drop"]))])
+		out.append({"id": "%s_%d" % [row["id"], i], "mesh": "snowball", "y": way["y"], "linear": true, "keys": keys,
+				"scale": rng.randf_range(0.45, 0.8) if fine else rng.randf_range(1.0, 2.6), "hide": [keys[-1][0], keys[0][0]],
+				"behind": "thrown snow leaves the shovel and lands on snow"})
+	return out
