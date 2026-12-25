@@ -30,7 +30,7 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 
 | Place | Main event |
 | --- | --- |
-| Zamek Ujazdowski | inflatable boar tears loose with a man on the rope |
+| Zamek Ujazdowski | inflatable boar tears loose with a man on the rope; winter: the castle gets knitted hats and a scarf, the last hat by helicopter |
 | Plac Zamkowy | the Mermaid Parade with a giant ball; winter: the Three Kings' procession with a dragon and camels |
 | Hala Mirowska | oranges spill from a van, orange balloon; winter: a bauble rolls down the street |
 | Legia | giant cloth SMACZNEGO! and a pudding |
