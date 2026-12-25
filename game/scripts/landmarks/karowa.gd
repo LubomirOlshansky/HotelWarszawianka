@@ -2,8 +2,8 @@ extends "res://scripts/landmarks/shared.gd"
 ## Karowa's serpentine (F, 2026-11-20; spec docs/landmarks/specs/wiadukt_markiewicza.md). One link of
 const MK_ARCH_HW := 5.95
 ## The deck's walk height: MK_DECK.y at bearing MK_DECK.x, rising MK_DECK.z a degree westwards
-## (the map's road piece, -3.43 at 16.2 to -2.46 at 88.6).
-const MK_DECK := Vector3(16.2, -3.43, 0.0134)
+## (the 1 m survey: -2.42 at 16.2 to -1.97 at 88.6; tools/karowa_heights.py DECK, whose check compares them).
+const MK_DECK := Vector3(16.2, -2.42, 0.0062)
 ## The lower road at each passage's two mouths [inner, outer] (the map's tunnel pieces).
 const MK_FLOOR := [Vector2(-7.81, -8.53), Vector2(-7.75, -8.05)]
 ## The arches: spring over the road, crown under the deck's walk.
@@ -363,7 +363,12 @@ func _mk_archivolt(k: int, r: float, outer: bool) -> void:
 			var qa := _mk_p(r, phi + rad_to_deg(asin(clampf(x / r, -1.0, 1.0))))
 			var xp := -MK_ARCH_HW + 2.0 * MK_ARCH_HW * (s - 1) / steps
 			var qb := _mk_p(r, phi + rad_to_deg(asin(clampf(xp / r, -1.0, 1.0))))
-			_mk_washed(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+			# Square to the arc there: straight down is over 60 degrees off beside the springs of an arch this tall.
+			var xm := (x + xp) * 0.5
+			var under := -Vector2(xm, sqrt(maxf(rs * rs - xm * xm, 0.0))) / rs
+			var along := deg_to_rad(phi)
+			_mk_washed(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y),
+					Vector3(-sin(along) * under.x, under.y, cos(along) * under.x), MK_TRIM.darkened(0.12))
 		prev_in = cur_in
 		prev_out = cur_out
 	_mk_frame(r, phi, outer)
@@ -648,7 +653,7 @@ func _mk_group() -> void:
 		var top := 1.75
 		for k in 4:
 			_lbox(s * (2.75 + 0.95 * k), 0.0, 0.5, 0.3, y - 0.05, y + top, MK_TRIM)
-			top = maxf(1.05, top - 0.34)
+			top = maxf(1.14, top - 0.34)  # clear of the rail's ridge (1.08)
 	var f := MK_FIGURE
 	var b := y + 1.95
 	# One tall mass of figures and stone cloth, as wide as the pedestal and higher than the lamp
