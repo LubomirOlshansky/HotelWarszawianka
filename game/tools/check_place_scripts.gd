@@ -722,7 +722,9 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 			x = float(edit[1])
 			z = float(edit[2])
 			yaw = float(edit[3])
-		if x < -700.0 or x > -360.0 or z < 1080.0 or z > 1480.0:
+		var mdm_box := x >= -700.0 and x <= -360.0 and z >= 1080.0 and z <= 1480.0
+		var aleje_box := x >= -720.0 and x <= -540.0 and z >= 320.0 and z <= 480.0
+		if not (mdm_box or aleje_box):
 			continue
 		baked.append(_car_foot(x, z, yaw))
 		baked_at.append(Vector2(x, z))
@@ -744,7 +746,7 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 		for k in baked.size():
 			if baked_at[k].distance_to(here) < 6.0 and not Geometry2D.intersect_polygons(foot, baked[k]).is_empty():
 				hits += 1
-				problems.append("mdm_square: a car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
+				problems.append("parked cars: a place car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
 						here.x, here.y, baked_at[k].x, baked_at[k].y])
 	for i in grabbed.size():
 		var at := grabbed[i].origin
@@ -804,11 +806,17 @@ func _make_mdm(map: Node3D, ctx: Dictionary, fixture: String) -> Array:
 	var col := Collector.new()
 	# mdm_life.gd's cars (the colonnade's row, the yards) keep the same rules, and off each other
 	var life: Node3D = (load("res://scripts/mdm_life.gd") as GDScript).new()
-	for one: Node3D in [place, life]:
+	# and Aleje Jerozolimskie's slanted rows (2026-12-25: two of them stood in a baked car)
+	var aleje: Node3D = (load("res://scripts/aleje_mid_life.gd") as GDScript).new()
+	for one: Node3D in [place, life, aleje]:
 		one.set("map", map)
 		c2["parked"] = _grab_parked.bind("mdm_square" if one == place else "mdm_life", fixture)
+		if one == aleje:  # two rows of one body: MDM's finish rules don't apply, only the footprints
+			c2["parked"] = func(spots: Array[Transform3D], _mesh: Mesh, _mat: Material, _paints: Array[Color]) -> void:
+				grabbed.append_array(spots)
 		one.set("ctx", c2)
 		one.set("hub", col)
 		one.call("build")
 	life.free()
+	aleje.free()
 	return [place, col]

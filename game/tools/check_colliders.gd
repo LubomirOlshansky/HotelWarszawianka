@@ -84,6 +84,8 @@ const FLORIAN_SECTOR := Vector2i(0, -4)  # Plac Weteranów's slab on columns and
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
 ## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
 ## through it), so the collider is whole where the footway meets the base.
+const WIDOK_SECTOR := Vector2i(-2, 0)  # Widok under Krucza 51 (aleje_mid.gd)
+const LESZCZYNSKA_SECTOR := Vector2i(0, -2)  # Leszczyńska's north lane (leszczynska.gd)
 const KRT_SECTOR := Vector2i(0, 0)
 const KRT_DOOR := Vector2(465.91, 33.92)      # in the south-west house's block, behind the café door
 const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
@@ -317,7 +319,7 @@ func _physics_process(_delta: float) -> bool:
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
 func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR]:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR]:
 		return
 	_landmark_sweeps(_built, key, "runtime")
 	if not test_prebuilt:
@@ -346,6 +348,18 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s WKD Ochota: landmark blocks the track under the kiosks" % source)
 		if not _landmark_hit(sector, mid, axis, high):
 			problems.append("%s WKD Ochota: no collision at kiosk level" % source)
+	elif key == WIDOK_SECTOR:
+		var mid := Vector2(-569.0, 271.35)
+		var y: float = runtime.terrain_height(mid.x, mid.y) + 1.0
+		var along := Vector2(0.947, -0.321)
+		if _landmark_hit(sector, mid, along * 7.0, y):
+			problems.append("%s Widok: a wall across the lane under Krucza 51" % source)
+		if not _landmark_hit(sector, mid, along.orthogonal() * 5.0, y):
+			problems.append("%s Widok: no walls along the passage under Krucza 51" % source)
+	elif key == LESZCZYNSKA_SECTOR:
+		var lane := Vector2(230.0, -798.8)
+		if _landmark_hit(sector, lane, Vector2(0.8, 0.6), runtime.terrain_height(lane.x, lane.y) + 0.35):
+			problems.append("%s Leszczyńska: something solid in the lane at %s" % [source, lane])
 	elif key == KRT_SECTOR:
 		var y: float = runtime.terrain_height(KRT_DOOR.x, KRT_DOOR.y) + 1.0
 		# 4 m either way: the block is 6.2 m wide, so the sweep reaches its walls from inside
@@ -544,6 +558,9 @@ func _build_places() -> void:
 	for b: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
 		b.collision_layer |= SOLID_LAYER
 	_places.add_child(firm)
+	# A disabled node takes its bodies out of physics (the default disable mode), so no ray met them.
+	for b: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
+		b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 	_places.process_mode = Node.PROCESS_MODE_DISABLED
 
 
