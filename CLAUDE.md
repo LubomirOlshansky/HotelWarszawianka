@@ -63,7 +63,7 @@ itself. Say which model each delegation used.
 
 - **Plan with research** (F, 2026-12-13): a gameplay, design or UX change of a day or more, or a
   new system, starts with skill `design-research` (how other games do it, what fits ours), then
-  the plan, then the critique (docs/WORKFLOW.md "The loop").
+  the plan (skill `make-plan`), then the critique (skill `critique`; docs/WORKFLOW.md "The loop").
 - **One item per thread, and the thread ends with its merge** (F, 2026-12-22: four long threads used
   half of all usage, 90 % of it re-reading their own history). The next item, even in the same area,
   gets a fresh thread with a short brief: goal, files, what was ruled out, how to check. Turn on
