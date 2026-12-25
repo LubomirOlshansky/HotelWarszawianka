@@ -365,6 +365,8 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 			var fn := (p[1] - p[0]).cross(p[2] - p[0])
 			if fn.length_squared() < 1e-10:
 				continue
+			if _in_south_porch(vs[idx[t]], vs[idx[t + 1]], vs[idx[t + 2]]):
+				continue
 			fn = fn.normalized()
 			# The glb's winding is outward: keep the face normal on the side the corners face.
 			if fn.dot(n[0] + n[1] + n[2]) < 0.0:
@@ -380,9 +382,86 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 		_dial(_w(nu * 6.42, nv * 6.42), g + 178.0, Vector2(_a * nu + _b * nv), 3.6)
 	for gate in P_GATES:
 		_palace_gate(float(gate[0]), float(gate[1]), float(gate[2]), float(gate[3]), g, SANDSTONE_LIGHT)
+	for porch: Array in P_PORCHES:
+		_palace_south_porch(porch, g)
 	_palace_name(54.05, g)
 	_palace_venues(g)
 	return true
+
+
+## The two tall porches on the south ends of the front wings (F's route pass, 2026-12-25; the 3D view and street
+## photos): six columns in a row and one behind each end, on four broad steps, under the wing's own roof edge. The
+## map's outline counts the porches as house, so the Blender model has walls there: _in_south_porch leaves them out.
+## Each its outline from west to east, (u, v).
+const P_PORCHES := [
+	[[[57.1, 127.1], [57.1, 130.1], [61.3, 130.0], [61.3, 132.3], [75.1, 132.4], [75.1, 129.9], [78.8, 129.9], [78.8, 123.9]]],
+	[[[-77.1, 124.4], [-77.1, 130.2], [-72.6, 130.3], [-72.6, 132.4], [-59.4, 132.4], [-59.3, 129.7], [-55.4, 129.7], [-55.5, 124.0]]],
+]
+const P_PORCH_TOP := 13.6     # the columns' top; the stone over them runs up to the cornice (16.8 m)
+const P_PORCH_FLOOR := 1.0
+const P_PORCH_SHADE := Color("#b59f78")
+const P_PORCH_DOOR := Color("#33302c")
+
+
+## Whether a triangle of the Palace model (its own frame) is a wall, plinth or column where a south porch is open.
+static func _in_south_porch(a: Vector3, b: Vector3, c: Vector3) -> bool:
+	if maxf(a.y, maxf(b.y, c.y)) > 16.85:
+		return false
+	for porch: Array in P_PORCHES:
+		var ring: Array = porch[0]
+		var u0: float = ring[0][0] - 0.3
+		var u1: float = ring[ring.size() - 1][0] + 0.3
+		var inside := true
+		for q: Vector3 in [a, b, c]:
+			inside = inside and q.x > u0 and q.x < u1 and q.z > 123.8
+		if inside:
+			return true
+	return false
+
+
+func _palace_south_porch(porch: Array, g: float) -> void:
+	var stone := Color(SANDSTONE, 0.75)          # alpha: the floodlight's foot at the ground, as the model's own walls
+	var light := Color(SANDSTONE_LIGHT, 0.75)
+	var shade := Color(P_PORCH_SHADE, 0.75)
+	var ring: Array = porch[0]
+	var last := ring.size() - 1
+	var u0: float = ring[0][0]
+	var u1: float = ring[last][0]
+	var back := minf(ring[0][1], ring[last][1])
+	var mid := (u0 + u1) * 0.5
+	# the back wall in the porch's shade, with five tall doors and a row of small windows over them
+	_mode = M_STONE
+	_wall(_w(u0, back), _w(u1, back), g - 0.4, g + 16.8, _b, shade)
+	if ring[0][1] > back:   # the neighbour bay stands further out: its flank
+		_wall(_w(u0, back), _w(u0, ring[0][1]), g - 0.4, g + 16.8, _a, stone)
+	for k in 5:
+		var u := mid + (k - 2) * 3.9
+		_wall(_w(u - 0.95, back + 0.08), _w(u + 0.95, back + 0.08), g + P_PORCH_FLOOR, g + 7.4, _b, P_PORCH_DOOR)
+		_wall(_w(u - 0.8, back + 0.08), _w(u + 0.8, back + 0.08), g + 9.4, g + 11.4, _b, P_PORCH_DOOR)
+	# the stone the columns carry, along the outline, and its underside
+	var out := PackedVector2Array()
+	for q: Array in ring:
+		out.append(_w(q[0], q[1]))
+	for i in last:
+		var a := out[i]
+		var b := out[i + 1]
+		var along := (b - a).normalized()
+		var n := Vector2(-along.y, along.x)     # the outline runs east, so its south is out
+		_wall(a, b, g + P_PORCH_TOP, g + 16.8, n, stone)
+		_wall(a - n * 1.6, b - n * 1.6, g + P_PORCH_TOP, g + 16.8, -n, shade)
+	# the floor and three steps before it
+	var front: float = 132.4
+	_lbox(mid, (back + front) * 0.5, (u1 - u0) * 0.5, (front - back) * 0.5, g - 0.3, g + P_PORCH_FLOOR, light, M_STONE, light)
+	for k in 3:
+		_lbox(mid, front + 0.35 + k * 0.7, (u1 - u0) * 0.5 - 0.4, 0.35, g - 0.3, g + P_PORCH_FLOOR * (3 - k) / 4.0, light, M_STONE, light)
+	# the columns
+	for k in 6:
+		var u := lerpf(u0 + 1.5, u1 - 1.5, k / 5.0)
+		_column(u, (129.1 if k == 0 or k == 5 else 131.4), 0.78, g + P_PORCH_FLOOR, g + P_PORCH_TOP, light)
+	for u: float in [u0 + 1.5, u1 - 1.5]:
+		_column(u, back + 2.0, 0.78, g + P_PORCH_FLOOR, g + P_PORCH_TOP, light)
+	# the car stops at the lowest step: the map's outline follows the columns, not the floor's corners
+	_collide(_rect(mid, (back + front + 2.1) * 0.5, (u1 - u0) * 0.5, (front + 2.1 - back) * 0.5))
 
 
 ## A gate in the Palace's base on the west-facing wall at plane u (the wall faces -u): a dark
@@ -3760,7 +3839,8 @@ func _onz_island() -> void:
 
 
 ## A run of flowers with a clipped hedge at its outer edge, just inside `lawn`, only along the edge
-## that follows the curved tracks through `by`.
+## that follows the curved tracks through `by`. All of the island's planting stays under bumper height
+## (0.4 m, drive_through.gd LOW): a car crosses it as it crosses a lawn, so it must not look like a wall.
 func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 	const BY_TRACK := 1.4
 	for at: Vector2 in by:
@@ -3789,7 +3869,7 @@ func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 		if edge.size() < 2:
 			push_warning("Rondo ONZ: no lawn edge along the track at %s" % at)
 			continue
-		for band: Array in [[0.7, 2.7, 0.35, ONZ_FLOWER_PALE], [0.6, 1.3, 0.55, ONZ_HEDGE]]:
+		for band: Array in [[0.7, 2.7, 0.25, ONZ_FLOWER_PALE], [0.6, 1.3, 0.35, ONZ_HEDGE]]:
 			for inside in Geometry2D.offset_polygon(lawn, -float(band[0]), Geometry2D.JOIN_MITER):
 				for run in Geometry2D.offset_polyline(edge, float(band[1])):
 					for piece in Geometry2D.intersect_polygons(inside, run):
@@ -3862,7 +3942,7 @@ func _onz_paving(lawns: Array[PackedVector2Array], island: PackedVector2Array) -
 func _onz_chevrons(lawns: Array[PackedVector2Array]) -> void:
 	var n := Vector2(ONZ_AXIS.y, -ONZ_AXIS.x)
 	var cube: PackedVector2Array = Geometry2D.offset_polygon(PackedVector2Array(ONZ_VENT), 0.8)[0]
-	for set: Array in [[ONZ_ORANGE, 0.4, ONZ_FLOWER], [ONZ_DARK, 0.3, ONZ_LEAF]]:
+	for set: Array in [[ONZ_ORANGE, 0.32, ONZ_FLOWER], [ONZ_DARK, 0.3, ONZ_LEAF]]:
 		for shape: Array in set[0]:
 			for m: float in [1.0, -1.0]:
 				var bed := PackedVector2Array()
@@ -4384,7 +4464,7 @@ func _sunk_mouth(sk: Dictionary) -> void:
 ## A steel canopy over a pavement flight (its ring): posts along both long sides every ~2.6 m on
 ## the parapet, a beam along each side and across every bay at 2.8 m over the street, glass in
 ## the lower bays only where posters hang (the green Śródmieście canopies carry ads), the roof
-## left open between the beams (the glass there would hide the stair and its people from the
+## left open over the top steps (a whole roof would hide the stair and its people from the
 ## game's camera: the frame reads as the canopy).
 func _sunk_canopy(sk: Dictionary) -> void:
 	var ring: PackedVector2Array = sk["ring"]
@@ -4414,6 +4494,13 @@ func _sunk_canopy(sk: Dictionary) -> void:
 	# Posters behind glass in the two middle bays of both long sides (green canopies only).
 	if str(sk["style"]) != "canopy_green":
 		return
+	# The sheet roof over the deep part of the flight (street photos, May 2026); the top steps stay
+	# open, so the camera still sees people come up and go down.
+	var up := ring[0].distance_to(sk["a"]) < ring[1].distance_to(sk["a"])
+	var t0 := 0.4 if up else -0.02
+	var t1 := 1.02 if up else 0.6
+	var roof := PackedVector2Array([ring[0].lerp(ring[1], t0), ring[0].lerp(ring[1], t1), ring[3].lerp(ring[2], t1), ring[3].lerp(ring[2], t0)])
+	_prism(roof, top + 2.9, top + 3.15, col.darkened(0.1), col.lightened(0.05), M_STONE, M_STONE)
 	var c := 0
 	for sd: Array in sides:
 		var a: Vector2 = sd[0]
@@ -5881,7 +5968,9 @@ const PKO_EAST := 28.5
 const PKO_STAIR := 41.0
 const PKO_GRANITE := Color("#5a3830")   # polished dark red-brown granite (the photo)
 const PKO_PIER := Color("#7a4a3d")
-const PKO_WING_WALL := Color("#d6c2b6") # the wings' pale pink stone (3D Tiles and the photos of 2024)
+const PKO_WING_WALL := Color("#d2ab98") # the wings' pale pink stone (photos of 30 Nov 2026 along Sienkiewicza)
+const PKO_FOOT := 4.4                   # the polished granite ground floor of the wings
+const PKO_GARDEN := Color("#8db4b8")    # the glass front to Plac Młynarskiego
 const PKO_GLASS := Color("#5f87a3")
 const PKO_ROOF := Color("#6c7074")
 const PKO_BLUE := Color("#1f4f8f")      # the bank's fascia
@@ -5974,9 +6063,24 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_pko_wall(Vector2(cu1, PKO_SLAB), Vector2(PKO_LEN, PKO_SLAB), g + PKO_WING, g + PKO_TOP, east, PKO_WING_WALL)
 	# --- the wings: a ring round the courtyard, plain punched stone
 	var outer := _pko_rect(0.0, PKO_SLAB, PKO_LEN, PKO_DEEP)
-	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g - 0.3, g + PKO_WING, north, PKO_WING_WALL)
-	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g - 0.3, g + PKO_WING, south, PKO_WING_WALL)
-	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g - 0.3, g + PKO_EAST, east, PKO_WING_WALL)
+	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g + PKO_FOOT, g + PKO_WING, north, PKO_WING_WALL)
+	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g + PKO_FOOT, g + PKO_WING, south, PKO_WING_WALL)
+	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g + PKO_FOOT, g + PKO_EAST, east, PKO_WING_WALL)
+	# their ground floor in the slab's granite, with a window to each bay on the street and the garden
+	_mode = M_STONE
+	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g - 0.3, g + PKO_FOOT, north, PKO_GRANITE)
+	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g - 0.3, g + PKO_FOOT, south, PKO_GRANITE)
+	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g - 0.3, g + PKO_FOOT, east, PKO_GRANITE)
+	_mode = M_GLASS
+	for k in 13:
+		var v := PKO_SLAB + 1.0 + k * 3.8
+		_pko_wall(Vector2(PKO_LEN + 0.12, v + 1.8), Vector2(PKO_LEN + 0.12, v), g + 0.8, g + 3.4, south, PKO_GLASS.darkened(0.3))
+	# the glass front to the garden, from the first floor to the fifth, in panes between pale posts
+	for k in 14:
+		var u := 1.5 + k * 3.8
+		_pko_wall(Vector2(u, PKO_DEEP + 0.15), Vector2(u + 3.6, PKO_DEEP + 0.15), g + 5.4, g + 20.0, east, PKO_GARDEN)
+		_pko_wall(Vector2(u, PKO_DEEP + 0.12), Vector2(u + 3.0, PKO_DEEP + 0.12), g + 0.6, g + 3.6, east, PKO_GLASS.darkened(0.3))
+	_mode = M_SKIN + float(S_PUNCHED) / 16.0
 	# the courtyard's three other faces look inwards
 	_pko_wall(Vector2(cu0, cv0), Vector2(cu0, cv1), g, g + PKO_WING, south, PKO_WING_WALL)
 	_pko_wall(Vector2(cu1, cv1), Vector2(cu1, cv0), g, g + PKO_WING, north, PKO_WING_WALL)
@@ -8856,6 +8960,7 @@ func _build_memorial_wolnego_slowa() -> void:
 			Vector3(2.7, -2.46, 0.45)]:
 		_lbox(seat.x, seat.y, seat.z, 0.40, _g - 0.12, _g + 0.45, granite)
 		_cap(_rect(seat.x, seat.y, seat.z * 0.68, 0.24), _g + 0.485, granite.lightened(0.13))
+		_collide_span(_rect(seat.x, seat.y, seat.z, 0.40), _g - 0.12, _g + 0.45)
 	_collide_span(_rect(-2.57, 0.0, 1.12, 1.02), _g - 0.10, _g + 2.64)
 
 

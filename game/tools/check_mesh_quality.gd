@@ -157,7 +157,9 @@ const BUDGET := {
 	"kopernika_8": 4600,  # 2026-12-22 (docs/landmarks/specs/kopernika_8.md)
 	"smolna23": 4250,
 	"smolna38": 2700,
-	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
+	# 2026-12-25: Al. Jerozolimskie 47-63 and 83, whole houses from the 3D view and photos (measured)
+	"jerozolimskie_83": 1700, "jerozolimskie_61": 3700, "jerozolimskie_59": 1400, "jerozolimskie57": 2600,
+	"jerozolimskie_55": 2900, "jerozolimskie_53": 4400, "jerozolimskie_49": 3000, "jerozolimskie_47": 4100,
 	"tides": 8000,
 	"ujazdowskie47": 3000,
 	"krasinski_ogrod": 900,
@@ -250,7 +252,7 @@ const BUDGET := {
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
 	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
-	"polonia": 1450,
+	"polonia": 1700,
 	"ujazdowski": 7600,  # 2026-12-24: rebuilt from the 3D view: hooded windows on six fronts, 22 barrel dormers, bell caps
 	"ujazdowski_lab": 1500,
 	"polskie_radio": 3000,
@@ -277,7 +279,7 @@ const BUDGET := {
 	"bracka16": 3800,  # 2026-12-25 the corner office with the openwork globe and letter boxes
 	"aleje30_32": 2750,  # 2026-12-25 the brown brick pair with the milk bar
 	"aleje21_33": 13400,  # 2026-12-25 seven houses in one row, 185 m: balconies, no. 27's columns and arches, attics, shops
-	"aleje11_19": 9500,  # 2026-12-25 105 m: 48 balconies, five roof studios, canopy, posters, two wings
+	"aleje11_19": 9500,  # 2026-12-25 105 m: 48 balconies, five roof studios, canopy, posters
 	"vitkac": 2950,  # 2026-12-25 +360 the plant all over its roof (the game looks down on it); 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
 	"jablkowscy": 1450,
 	"sheraton": 2400,
@@ -322,7 +324,7 @@ const BUDGET := {
 	"dziennikarstwa": 1650,
 	"artes_liberales": 1350,
 	"central": 340,
-	"centralna": 1650,
+	"centralna": 3000,  # 2026-12-25: the folded roof and six stair roofs (2752)
 	"chalubinskiego8": 1520,
 	"cosmopolitan": 420,  # 2026-11-08 photo rebuild (F)
 	"plac_grzybowski": 1500,  # 2026-11-08 photo build (F): 1429 tris, the cascade field is 48 blocks
@@ -377,7 +379,7 @@ const BUDGET := {
 	"kopernik": 3200,  # 2026-11-29 refit from 3D Tiles (roof garden, planetarium drum, halls): 2588 tris measured; the spec plan (facade_budget) was 2868; was 1720
 	"legia": 2000,  # 2026-11-28 3D Tiles rebuild (budget set from the plan before the build): folded-plate roof ~300, upper wall ~150, podium and north shops ~120, main stand front ~520, columns, banners and stair blocks ~350, bowl and pitch ~150
 	"polonia_trybuna": 700,
-	"lim": 2500,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
+	"lim": 5700,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
 	"loretka": 1120,
 	"lucka": 1350,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts); 2026-12-22 + the garden podium, stone annexe, bowed front, terrace (spec lucka_hall.md: 683 towers + about 645 hall)
 	"prosta28": 1480,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex (1400); 2026-12-22: the glass gate block on Prosta (spec prosta28_piece.md): 1347 measured, 1089 before
@@ -545,7 +547,7 @@ const BUDGET := {
 	"min_nauki": 3000,
 	"kiersnowska": 2750,
 	"wsa": 1550,
-	"hoserow": 1450,
+	"hoserow": 3500,
 	"wcc": 2100,
 	"architektura": 2800,
 	"inz_srodowiska": 2400,

@@ -3544,9 +3544,10 @@ const PLANT_LOUVRE := Color("#70767a")
 ## ONZ, 2026-12-24): chillers with their round fans, ducts, louvred plant houses, crates of small
 ## units, all in greys. From the game's camera the roof is the side of a tower one sees most, and a
 ## bare lid reads as a toy block. `poly` the roof, `y` its height at a point (Callable: a cut roof
-## slopes), `seed` fixes the layout, `edge` the bare walk kept along the rim (m). Boxes only: no new
+## slopes), `seed` fixes the layout, `edge` the bare walk kept along the rim (m),
+## `every` 2 or more fills only one cell in that many (a very wide roof). Boxes only: no new
 ## material, no light, about 30 triangles for every 37 m2 of roof.
-func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5) -> void:
+func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5, every := 1) -> void:
 	const CELL := Vector2(7.2, 5.2)
 	var inner := Geometry2D.offset_polygon(poly, -edge)
 	if inner.is_empty():
@@ -3584,6 +3585,8 @@ func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5) 
 		for k in cols:
 			var u := lo.x + size.x * (k + 0.5)
 			var v := lo.y + size.y * (r + 0.5)
+			if every > 1 and absi(hash(Vector3i(r, k, seed + 5))) % every != 0:
+				continue
 			match absi(hash(Vector3i(k, r, seed))) % 8:
 				0, 1:  # a chiller, two dark fans on top
 					box.call(u, v, 2.9, 1.4, 0.0, 2.0, PLANT_STEEL, PLANT_PALE)

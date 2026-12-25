@@ -92,6 +92,13 @@ const KNOWN := {
 	"legia_courts": {"zfight": 104, "float": 20},
 	# 2026-12-24: the same line crossings; every row of seats lies on the bowl's own slope, a landmark's (ujazdow.gd)
 	"legia_bowl": {"zfight": 60, "float": 248},
+	# 2026-12-25, the four places round the Palace: the undersides of bushes, slabs and people that rest on the
+	# ground or on each other, never seen; floats are the things on the raised deck, pads and vents, which the
+	# flat stub omits, and Zgoda 12's balconies, which hang on the map's house.
+	"music_garden": {"zfight": 64, "float": 594},
+	"museum_strip": {"zfight": 35},
+	"palace_forecourt": {"zfight": 22, "float": 92},
+	"skatepark": {"zfight": 46, "float": 92},
 	"port_jetty": {"zfight": 32},  # 2026-12-24: the ends of the canvases on the moored boats
 	"zamkowy_summer": {"zfight": 113, "float": 12},  # 2026-12-24: the shared person's own boxes (the guests of the café gardens), as at the other places; the oak's leaf balls hang on its limbs, which landmarks/old_town.gd draws
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)

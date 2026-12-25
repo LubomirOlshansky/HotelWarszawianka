@@ -232,6 +232,7 @@ func _build_kaskada(site: Dictionary) -> void:
 	_uprights(turret, g, g + 32.8, 2.4, 0.22, KAS_BAR)
 	_pyramid(turret, g + 32.8, g + 38.0, KAS_TRIM)
 	_collide(outline)
+	_collide(turret)  # it stands out of the mapped corner
 
 
 ## Al. Jana Pawła II 13, the sea-green mirror block against Ilmet's south side: the map has no outline for

@@ -72,7 +72,6 @@ bursa_salezjanska.md
 carpathia.md
 cedet.md
 central_point.md
-centralna.md
 centralna_north.md
 centrum_gieldowe.md
 centrum_informatyczne_uw.md
@@ -140,7 +139,6 @@ harczyk.md
 helvetia.md
 holiday_inn.md
 hortus.md
-hoserow.md
 hotel_mazowiecki.md
 ibis_budget.md
 ibis_stare_miasto.md
@@ -171,7 +169,6 @@ jer85.md
 jer87.md
 jer91.md
 jerozolimska.md
-jerozolimskie57.md
 jezuici.md
 kai.md
 kam_brenkina.md
@@ -227,7 +224,6 @@ lawrynowicz.md
 level26.md
 life_building.md
 lilpopow_warecka.md
-lim-podium.md
 lim.md
 lipowa1a.md
 listopada_east.md
@@ -375,7 +371,6 @@ pokorna2.md
 politechnika.md
 polityka_bldg.md
 polna_corner.md
-polonia.md
 polonia_trybuna.md
 polskie_radio.md
 pomnik_ak.md
@@ -506,7 +501,6 @@ uczennice_boskiego_mistrza.md
 ufficio_primo.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
-underpass-emilii-plater.md
 unique.md
 uokik.md
 urzad_marszalkowski.md

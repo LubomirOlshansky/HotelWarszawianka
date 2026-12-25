@@ -42,7 +42,7 @@ extends SceneTree
 ## Prints the counts per class and kind and `check_colliders: OK (...)` (exit 0), or the findings
 ## and exit 1. Default: the SECTORS (check_solids.gd's six and eight more), about 1.5 min; --all
 ## every sector and the `same` sites too (~11 min in the cloud). --through: kind T alone on every sector;
-## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4, nightly).
+## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --through --part=K/N --sectors=i,j;i,j
 ##       --verbose --review=DIR --prebuilt]
 ## --prebuilt runs the local landmark sweeps on the saved sectors too.

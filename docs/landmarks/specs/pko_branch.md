@@ -37,9 +37,9 @@ The zone is the frame's box grown 3-4 m: every part, LoD2 run and generated fron
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | west | Marszałkowska | 270 | refs/first_route/day/036.jpg, refs/first_route/day/038.jpg | yes | 17 bays of three panes between dark piers, two office floors of square windows, shop floor, blue fascias |
-| south | Sienkiewicza | 0 | refs/first_route/day/033.jpg | no | red-brown granite panels with joints, small stair windows, paler wing behind |
+| south | Sienkiewicza | 0 | refs/first_route/day/033.jpg, refs/mlynarskiego/n1.jpg | yes | red-brown granite panels with joints, small stair windows; the pink wing behind stands on a 4.4 m granite ground floor with tall windows |
 | north | the lane to the glass office | 180 | refs/first_route/day/039.jpg | no | the same granite end, the long pale wing |
-| east | the yard | 90 | none (closed yard, 3D view h090 only) | no | pale wall with punched windows |
+| east | Plac Młynarskiego, the music garden | 90 | refs/filh_st/street/map_486562962700425.jpg | yes | a glass front from 5.4 to 20 m over a stone storey with openings to the ground |
 
 ## 4. Roof
 
@@ -51,7 +51,9 @@ Grey roofs with boxes, fans, roof lights, ducts and felt seams placed from the 3
 | --- | --- | --- |
 | Granite ends, cornice | #5a3830 | M_STONE |
 | Glass bays, top floor | #5f87a3 and darker | M_GLASS |
-| Wings | #d6c2b6 | M_SKIN + S_PUNCHED |
+| Wings | #d2ab98 (photos of 30 November 2026) | M_SKIN + S_PUNCHED |
+| Garden front | #8db4b8 | M_GLASS |
+| Wings' ground floor | #5a3830 | M_STONE |
 | Roofs | #6c7074 | M_STONE |
 | Terrace | #8f9190 | M_STONE |
 | Green metal edge | #4f7f73 | M_STONE |
