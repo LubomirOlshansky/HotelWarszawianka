@@ -348,8 +348,16 @@ static func _floors(st: SurfaceTool, xf: Transform3D, long: float, row: Dictiona
 					_box(st, own, Vector3(0, y + storey + 0.4, 0.42), Vector3(ww + 0.9, 0.8, 0.12), trim)
 			_box(st, own, Vector3(0, (foot + head) * 0.5, PANE), Vector3(ww, wh, 0.06), pane, part)
 			var z := PANE + 0.05
-			_box(st, own, Vector3(0, (foot + head) * 0.5, z), Vector3(0.09, wh, 0.07), frame)
-			_box(st, own, Vector3(0, head - wh * 0.3, z), Vector3(ww, 0.09, 0.07), frame)
+			if row.has("lights"):
+				# A wide window of so many upright lights, no crossbar, in a slim frame.
+				var lights := int(row["lights"])
+				for k in lights + 1:
+					_box(st, own, Vector3((ww - 0.09) * (float(k) / lights - 0.5), (foot + head) * 0.5, z), Vector3(0.09, wh, 0.07), frame)
+				for e: float in [foot + 0.05, head - 0.05]:
+					_box(st, own, Vector3(0, e, z), Vector3(ww, 0.1, 0.07), frame)
+			else:
+				_box(st, own, Vector3(0, (foot + head) * 0.5, z), Vector3(0.09, wh, 0.07), frame)
+				_box(st, own, Vector3(0, head - wh * 0.3, z), Vector3(ww, 0.09, 0.07), frame)
 			_box(st, own, Vector3(0, foot - 0.05, THICK * 0.5 + 0.06), Vector3(ww + 0.2, 0.1, THICK + 0.1), trim)
 			if _has(rails, c):
 				_balcony(st, own, foot, ww + 0.5, 0.3)

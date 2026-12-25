@@ -256,6 +256,13 @@ func _nest_ground() -> void:
 ## One shop pane in a black frame, lit through the evening.
 func _nest_shop(u0: float, u1: float) -> void:
 	_kquad(u0 + 0.05, u1 - 0.05, _g + 0.15, _g + 2.9, 0.045, NEST_SHOP_GLASS, _retail_glass((u0 + u1) * 0.5, _g + 1.0))
+	# What is seen through it: a pale back wall low down, a counter before it, two lamps on their wires.
+	var w := u1 - u0
+	_kquad(u0 + 0.2, u1 - 0.2, _g + 0.75, _g + 1.35, 0.05, NEST_FILM.darkened(0.1), M_PAVILION + 0.96875)
+	_kquad(u0 + w * 0.18, u0 + w * 0.7, _g + 0.15, _g + 0.95, 0.055, Color("#7a5b41"), M_PAVILION + 0.96875)
+	for k: float in [0.28, 0.72]:
+		_kquad(u0 + w * k - 0.02, u0 + w * k + 0.02, _g + 1.95, _g + 2.9, 0.055, NEST_BLACK)
+		_kquad(u0 + w * k - 0.14, u0 + w * k + 0.14, _g + 1.72, _g + 1.95, 0.06, Color("#ffdf9e"), M_LAMP)
 
 
 func _nest_film(u0: float, u1: float) -> void:

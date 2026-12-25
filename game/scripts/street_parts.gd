@@ -1889,9 +1889,10 @@ static func extra_wilcza(st: SurfaceTool, xf: Transform3D, e: Dictionary, w: flo
 					if skip.has(float(c)):
 						continue
 					var own := xf * Transform3D(Basis.IDENTITY, Vector3(w * ((c + 0.5) / cols - 0.5), h * r / rows + float(e.get("foot", 0.8)), FACE))
+					var wide := float(e.get("wide", 0.2))
 					for s: float in [-1.0, 1.0]:
-						box(st, own, Vector3(s * (ww * 0.5 + 0.1), wh * 0.5, 0.06), Vector3(0.2, wh + 0.4, 0.2), paint)
-						box(st, own, Vector3(0, wh * 0.5 + s * (wh * 0.5 + 0.1), 0.07), Vector3(ww + 0.1, 0.2, 0.22), paint)
+						box(st, own, Vector3(s * (ww + wide) * 0.5, wh * 0.5, 0.06), Vector3(wide, wh + wide * 2.0, 0.2), paint)
+						box(st, own, Vector3(0, wh * 0.5 + s * (wh + wide) * 0.5, 0.07), Vector3(ww + 0.1, wide, 0.22), paint)
 		"yardfence":
 			# A yard's black iron fence, `h` high, and thick shrubs behind it, `deep` m of them, that hide the low wall the
 			# city draws there. `tall`: how high the shrubs grow.
