@@ -28,6 +28,7 @@ var _beams: MeshInstance3D
 var _spot: SpotLight3D
 var _tt: Node3D = null
 var _far_lit := false
+var _pack: Node3D
 var _trees_bare := false
 
 
@@ -116,6 +117,9 @@ func _build() -> void:
 	_spot.rotation.x = deg_to_rad(-14.0)
 	_car.add_child(_spot)
 	add_child(_car)
+	if _take.has("boars"):  # a pack after the car (film_boars.gd)
+		_pack = (load("res://scripts/film_boars.gd") as GDScript).new(_take["boars"], float(_take.get("len", 4.0)))
+		add_child(_pack)
 	if _take.has("party"):
 		(load("res://scripts/film_party.gd") as GDScript).call("make", _take["party"], _map, _main, self)
 	_place(0.0)
@@ -148,6 +152,8 @@ func _process(dt: float) -> void:
 	_send_ambulance(tl)
 	_place(tl)
 	_drive_ambulance(tl)
+	if _pack != null:
+		_pack.call("run", tl, _behind.bind(tl))
 	_mirror_sky()
 	_camera(tl)
 
@@ -189,6 +195,19 @@ func _place(tl: float) -> void:
 	var dir := _dir_at(d)
 	_car.position = Vector3(p.x, _ground(p), p.y)
 	_car.rotation = Vector3(0.0, atan2(-dir.x, -dir.y), 0.0)
+
+
+## The road `back` metres behind the car and `side` to its right, on the asphalt that is drawn.
+func _behind(back: float, side: float, tl: float) -> Array:
+	var d := maxf(_dist(tl) - back, 0.0)
+	var p := _curve.sample_baked(d)
+	var dir := _dir_at(d)
+	p += Vector2(-dir.y, dir.x) * side
+	var at := Vector3(p.x, _ground(p), p.y)
+	var road: Node3D = _tt.get("_road") if _tt != null else null
+	if road != null:
+		at.y += maxf(0.0, float(road.call("_road_over", at)))
+	return [at, dir]
 
 
 func _camera(tl: float) -> void:

@@ -375,6 +375,7 @@ See [graphics.md](graphics.md).
 | `promo_reel_night.gd` | one posed car and one film camera per take (`--reel=night,FILE,TAKE`) |
 | `film_tt.gd` | the festive black coupe for videos only (a night take with `"car": "tt"`, `"wear": "tree"` or `"antlers"`), with `film_tt.gdshader`; no player builds it |
 | `film_maluch.gd` | the New Year Maluch for videos only (a night take with `"car": "maluch"`; `"dance"` its bounce, `"looks"` the boar's side, `"pop"` when the cork flies), on film_tt.gd's tools, with `film_maluch.gdshader`; no player builds it |
+| `film_boars.gd` | a pack of the game's boars galloping after a filmed car, some in party hats (a night take's `"boars"` list); videos only, no player builds it |
 | `still_reel_winter.gd` (F 2026-12-24) | The winter props of a still-shot reel, as meshes: snow plough, Christmas tree on a car, sledges, snowman, falling snow. Videos only. |
 | `film_party.gd` | the celebrating crowd, confetti and falling snow of a filmed night take (its `"party"` key), with `film_party.gdshader` |
 | `wet_streaks.gd` | The street lamps' streaks on wet streets at night (ADR-0036): one MultiMesh of cards for the lamps near the view, fed by each sector's `wet_lamps` meta (map_builder.gd), updated by main.gd with the camera, wetness and lights_on; hidden when dry or by day. View only. |
