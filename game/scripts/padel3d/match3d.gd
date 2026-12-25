@@ -67,6 +67,7 @@ const Power := preload("res://scripts/padel_power.gd")
 const PLAYERS: Array[String] = ["alex", "kuba"]
 ## The ball is drawn this much bigger than it is: on a phone a real one is two pixels at the far end.
 const BALL_SIZE := 1.7
+const BALL_NEAR := 11.0
 ## The world holds its breath for a moment on a hard clean contact, longer on a PETARDA (seconds)...
 const STOP_SWEET := 0.035
 const STOP_BLAST := 0.085
@@ -90,6 +91,8 @@ const SLOW := 0.62
 const SLOW_TICKS := 84
 ## The result follows the last point by this long.
 const RESULT_AFTER := 0.5
+## A real match shows its winners up close for this long before the result (s).
+const PODIUM := 1.8
 
 ## mode, seed, level (0..2), names_us, names_them, words, touch, auto_play, indoor, quality, stay_on (a
 ## test run keeps playing when its window loses focus), menus (start at the title), story (one match
@@ -1093,7 +1096,7 @@ func _advance(dt: float) -> void:
 	sound.step(dt)
 	if sim.phase == &"over":
 		_over_for = maxf(_over_for, 0.0) + dt
-		if _over_for > RESULT_AFTER:
+		if _over_for > (RESULT_AFTER if mode in PRACTICE or auto_play else PODIUM):
 			_finish()
 
 
@@ -1134,6 +1137,8 @@ func _draw_waiting(dt: float) -> void:
 			for k in 2:
 				_spot(k, _athletes[0].foot(k), 0.2, 0.8)
 			continue
+		if not title and i >= 2 and _stage_t < Show.MEET:
+			at = Show.portrait_spot(i, _side(i))
 		_pose_athlete(i, at, sim.ball.position, dt, false)
 	_cam.transform = _show.title(Show.TITLE_VIEWS[_title_view], _stage_t) if title else _show.intro(_stage_t, sim.side_of(0))
 	_cam.fov = _show.fov
@@ -1180,6 +1185,8 @@ func _draw_replay(dt: float) -> void:
 func _draw_frame(dt: float) -> void:
 	var k := clampf(_clock / TICK, 0.0, 1.0)
 	var fresh := _shown_phase == &"point" and sim.phase != &"point"
+	# The winners up close before the result, in a real match.
+	var podium: bool = sim.phase == &"over" and _over_for >= 0.0 and sim.score.winner >= 0 and not mode in PRACTICE
 	if fresh and sim.phase != &"over":
 		_replay.finish(_point_hits)
 		_replay.start()
@@ -1188,6 +1195,8 @@ func _draw_frame(dt: float) -> void:
 	# A new point moves everybody at once: never smear that over a frame.
 	var ball := sim.ball.position if _was_ball.distance_to(sim.ball.position) > 1.0 else _was_ball.lerp(sim.ball.position, k)
 	_ball.position = ball
+	# Never smaller on the screen than an eye can follow: it grows with its distance from the camera.
+	_ball.scale = Vector3.ONE * BALL_SIZE * clampf(_cam.position.distance_to(ball) / BALL_NEAR, 1.0, 2.0)
 	_fx.follow(ball, sim.ball.velocity.length(), sim.phase == &"rally" or sim.phase == &"point")
 	var on_court := absf(ball.x) < 5.0 and absf(ball.z) < 10.0
 	_spot(8, ball, 0.11 + ball.y * 0.03, 0.75 if on_court else 0.0)
@@ -1199,6 +1208,8 @@ func _draw_frame(dt: float) -> void:
 		var now: Vector2 = sim.players[i].position
 		var at := now if fresh or _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
 		var p := Vector3(at.x, 0.0, at.y)
+		if podium and (i < 2) == (sim.score.winner == 0):
+			p = Show.portrait_spot(i, _side(i))
 		_pose_athlete(i, p, ball, dt, fresh)
 		if i == 0:
 			me = p
@@ -1220,6 +1231,10 @@ func _draw_frame(dt: float) -> void:
 	_cam.transform = _follow.transform()
 	_punch_t += dt if stage == &"play" else 0.0
 	_cam.fov = _follow.fov() - _punch * (exp(-3.2 * _punch_t) - exp(-15.0 * _punch_t))
+	if podium:
+		_hud.visible = false
+		_cam.transform = _show.portrait(_over_for, _side(0 if sim.score.winner == 0 else 2))
+		_cam.fov = _show.fov
 	_court.watch_from(_cam.position)
 	sound.ear = _cam.transform
 	_shake_t += dt
@@ -1324,7 +1339,7 @@ func _show_play() -> void:
 	elif sim.power_on and Power.ready(sim.bars[0]) and not _armed and not settings["petarda_seen"] and not auto_play:
 		hint = _word("petarda_" + _input_kind(), "")
 	elif mine and _hints_left > 0 and not shot_ready:
-		hint = _word("hit_hint", "") if _hud.touch_ui else _word("hit_key", "")
+		hint = _word("hit_hint", "").replace("{shot}", _word("smash" if high else "hit", "")) if _hud.touch_ui else _word("hit_key", "")
 	# F 2026-12-20 playtest: "Tap Serve or swipe" stood under the lesson's card; the card says the step.
 	if lesson_card_up():
 		hint = ""

@@ -1878,8 +1878,7 @@ func _start_match() -> void:
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _padel_story()}
 		# The result screen says what the match is worth, by the same sum `_end_match` banks.
-		var flew := bool(order.get("flew", false))
-		info["reward"] = func(us: int, them: int) -> Dictionary: return match_pay(arcade_tier(us, them), flew)
+		info["reward"] = func(us: int, them: int) -> Dictionary: return visit_pay(arcade_tier(us, them))
 		var nid := handoff_id() if run_story == "padel" else ""
 		if nid != "":
 			info["next"] = QuestBook.StoryArc.chapter(nid).get("friend", ["", ""])
@@ -1963,7 +1962,8 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		# result, the chapter stays open for a manual callback.
 		if log_on:
 			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
-		_fail(PADEL_LEFT, "quit")
+		# Only Kuba's chapter waits in STORY; any other match is simply there next time.
+		_fail(PADEL_LEFT if run_story == "padel" or dialogue == null else _padel_words("back"), "quit")
 		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
@@ -2021,19 +2021,29 @@ func _match_answer(index: int) -> void:
 	_end_match()
 
 
-## The match's end: the call's pay (on time) and the match's, the score on a card.
+## What the whole visit pays for a match of this tier: the call's pay (on time) and the match's. The court's own
+## result card shows this sum, the same one that is banked.
+func visit_pay(won: int) -> Dictionary:
+	var r := cz_pay(float(order["road"]), true)
+	if bool(order.get("late", false)):
+		r["zl"] = int(r["zl"]) - int(r["tip"])  # late: the friends waited, the tip is gone
+		r["tip"] = 0
+	var m := match_pay(won, bool(order["flew"]))
+	r["points"] = int(m["zl"])
+	r["zl"] = int(r["zl"]) + int(m["zl"])
+	r["respect"] = int(r["respect"]) + int(m["respect"])
+	return r
+
+
+## The match's end: the visit's pay, the score on a card.
 func _end_match() -> void:
 	order["stage"] = "done"
 	var won: int = order["won"]
 	var flew := bool(order["flew"])
 	result = Result.GOLD if won >= 2 else Result.SILVER  # Kuba's chapter: a won match is gold, a lost one silver
-	var r := cz_pay(float(order["road"]), true)
-	if bool(order.get("late", false)):
-		r["zl"] = int(r["zl"]) - int(r["tip"])  # late: the friends waited, the tip is gone
-		r["tip"] = 0
-	var m := match_pay(won, flew)
-	var zl := int(r["zl"]) + int(m["zl"])
-	var respect := int(r["respect"]) + int(m["respect"])
+	var r := visit_pay(won)
+	var zl := int(r["zl"])
+	var respect := int(r["respect"])
 	pay_and_bank(zl, respect, "trend")  # paid: the chapter's result now, one write (S1-1, A03)
 	done += 1
 	var score: Array = order.get("score", MATCH_SCORES[won])
@@ -2042,8 +2052,8 @@ func _end_match() -> void:
 			["Wygrane w tie-breaku! %s stuka gipsem w ławkę." % order["hurt"], "Won in the tie-break! %s bangs the cast on the bench." % order["hurt"]],
 			["Wygrane! Bluza klubowa twoja. Od poniedziałku grasz z nami na stałe.", "We won! The club hoodie is yours. From Monday you're our regular fourth."]][won]
 	_t = 0.0
-	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(m["zl"]), respect],
-			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
+	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(r["points"]), respect],
+			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(r["points"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
 	# says what comes next with one GRAJ that starts it (since 2026-12-10 Aga's chair race at 18:00).
 	var nid := handoff_id() if run_story == "padel" else ""
@@ -2058,7 +2068,7 @@ func _end_match() -> void:
 	show_card(["PADEL · %s · +%d zł" % [score[0], zl], "Padel · %s · +%d zł" % [score[1], zl]], body, buttons,
 			HANDOFF_LIFE if nid != "" else RESULT_LIFE)
 	print("trend job: DESKA match %d/%d (%s), %s: +%d zł (base %d, tip %d, points %d), +%d respect" % [won, DESKI_POINTS, score[1],
-			"landed by helicopter" if flew else "by car", zl, int(r["base"]), int(r["tip"]), int(m["zl"]), respect])
+			"landed by helicopter" if flew else "by car", zl, int(r["base"]), int(r["tip"]), int(r["points"]), respect])
 
 
 func _arrive_drop() -> void:

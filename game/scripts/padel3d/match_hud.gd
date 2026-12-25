@@ -478,7 +478,6 @@ func relayout() -> void:
 	_rects.special = Rect2(box.position + Vector2(-40.1, 13.7), Vector2(52.9, 52.9))
 	# The flame sits on the arc between Lob and Slice. Without touch buttons it stands alone in the corner.
 	_rects.power = Rect2(box.position + (Vector2(-11.2, -33.8) if touch_ui else Vector2(50.0, 50.0)), Vector2(48.0, 48.0))
-	_rects.hint_bottom = _view.y - 0.06 * _view.y
 	_rects.call_top = maxf(s.position.y + 66.3, timing.end.y + 13.3)
 	# The lesson card sits low between the stick and the shot buttons, clear of the timing bar.
 	var left: float = _rects.stick.end.x + 12.0
@@ -593,8 +592,10 @@ func _score_name(team: String) -> String:
 		return team
 	var names: PackedStringArray = team.split(" / ", false, 1)
 	var label: String = "%s / %s." % [names[0], names[1].left(1)] if names.size() == 2 else team
-	if _text_w(label, SCORE_NAME_SIZE, 600) <= SCORE_NAME_WIDTH:
-		return label
+	for n in range(names[1].length() - 1 if names.size() == 2 else 0, 0, -1):
+		var longer: String = "%s / %s." % [names[0], names[1].left(n)]
+		if _text_w(longer, SCORE_NAME_SIZE, 600) <= SCORE_NAME_WIDTH:
+			return longer
 	while not label.is_empty() and _text_w(label + "…", SCORE_NAME_SIZE, 600) > SCORE_NAME_WIDTH:
 		label = label.left(-1)
 	return label + "…"
@@ -738,7 +739,7 @@ func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void
 		_lob_icon(c)
 	else:
 		_spin_icon(c + Vector2(0.0, -8.8))
-	_text(label, c + Vector2(0.0, 12.0), READING_SIZE, 700, WHITE, r.size.x + 4.0)
+	_text(label, c + Vector2(0.0, 12.0), READING_SIZE, 700, WHITE, r.size.x - 4.0)
 
 
 ## The swipe under the finger: a tail that widens towards it, and round the fingertip the power ring
@@ -816,7 +817,7 @@ func _draw_hint() -> void:
 		tw = maxf(tw, _text_w(line, READING_SIZE, 700))
 	var w := tw + 26.0
 	var height := 29.0 + (lines.size() - 1) * 17.0
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.hint_bottom - height, w, height)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + (33.0 if _call_left > 0.0 else 0.0), w, height)
 	_rr(r, Color(PANEL_DARK, 0.9), 8.0)
 	_outline(r, Color(1, 1, 1, 0.1), 8.0, 1.0)
 	for i in lines.size():
@@ -847,7 +848,7 @@ func _draw_card() -> void:
 		tw = minf(maxf(tw, _text_w(_card_tip, READING_SIZE, 600)), _view.x * 0.6)
 	var w: float = maxf(tw + 44.0, 150.0)
 	var tips := _wrap(_card_tip, READING_SIZE, 600, w - 20.0)
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 + tips.size() * 19.0)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.timing.position.y, w, 58.0 + tips.size() * 19.0)
 	# The pair's colour shows as a lip on the left, the same colours as on the scoreboard.
 	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(GOOD if _card_ours else CORAL, a), 12.0)
 	_rr(r, Color(PANEL_DARK, a), 11.0)

@@ -14,6 +14,13 @@ class Purse extends Node:
 		else:
 			keep[key] = value
 
+## Stands for the city under the court: counts the touches that got past it.
+class Under extends Node:
+	var seen := 0
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch:
+			seen += 1
+
 var door: Door
 var purse := Purse.new()
 ## How many visits opened the first-time lesson.
@@ -63,6 +70,7 @@ func _go() -> void:
 	door.done.connect(func(a: int, b: int, s: Dictionary) -> void: ends.append([a, b, s]))
 	door.covered.connect(func(on: bool) -> void: covers.append(on))
 	await _pixels()
+	await _pixel_end()
 	await _back_while_loading()
 	await _choice()
 	await _leaves_lesson()
@@ -102,6 +110,66 @@ func _pixels() -> void:
 	door.pixel._finish(2, 1)
 	_ok(ends.size() == 1 and ends[0][0] == 2 and ends[0][1] == 1 and not ends[0][2]["quit"] and not door.inside, "no offer: the pixel result passes through")
 	_ok(covers == [true, false], "no offer: the city shows again")
+
+
+## A pixel match with the job's pay, played to its end through the door: the result card with the pay, a
+## rematch that pays nothing, and an × whose tap stays off the city under it.
+func _pixel_end() -> void:
+	var city := Under.new()
+	root.add_child(city)
+	var pay := func(us: int, them: int) -> Dictionary: return {"zl": 10 * us + them, "respect": us}
+	for story: bool in [true, false]:
+		_enter(_info(false, story, {"reward": pay}))
+		var px: Node = door.pixel
+		# Off the clock: the card's hold is real time.
+		px.set_process(false)
+		if not story:
+			px._menu = true
+			px._open_menu()
+			px._choose(&"cup")
+		_pixel_win(px)
+		_ok(px.stage == &"result" and px._result.get("won", false), "a decided pixel match shows its result (story %s): %s" % [story, px.stage])
+		_ok(str(px._result.get("pay", "")).contains("20"), "the pixel result shows the job's pay: %s" % px._result.get("pay", "none"))
+		await _frames(2)
+		if story:
+			px._choose(&"leave")
+		else:
+			_ok(int(door._saved()["cup"]["round"]) == 1, "a won pixel cup round moves the ladder on")
+			px._choose(&"cup")
+			_ok(px.stage == &"play" and px.pair == 1, "the next cup round is the next pair")
+			_pixel_win(px)
+			_ok(px._result.get("pay", "") == px.Words.shared("pay_friendly"), "the visit's second match pays: %s" % px._result.get("pay", ""))
+			px._choose(&"club")
+			_ok(px.stage == &"menu", "back to the start screen from the result")
+			city.seen = 0
+			var touch := InputEventScreenTouch.new()
+			touch.position = px._quit_c()
+			touch.pressed = true
+			root.push_input(touch)
+			_ok(not door.inside and city.seen == 0, "the × leaves (%s) and its tap reached the city %d times" % [not door.inside, city.seen])
+		_ok(ends.size() == 1 and ends[0][0] == 2 and ends[0][1] == 0 and not ends[0][2].get("quit", false), "a pixel match is handed over once: %s" % [ends])
+	city.queue_free()
+	purse.keep.clear()
+	ends.clear()
+
+
+## Your pair wins every point, by the sim's own scoring, until the card is up.
+func _pixel_win(px: Node) -> void:
+	px._howto = false
+	px.sim.end_warmup()
+	for i in 4000:
+		if px.stage == &"result":
+			return
+		if px.sim.phase == px.PadelSim.Phase.PLAY and px.sim.decided() < 0:
+			px.sim._point(0, "winner")
+		px._stop = 0.0
+		if px.sim.over():
+			# The card waits in real time: count it from the engine's start.
+			px._end_t = 0.0
+			OS.delay_msec(5)
+		px._process(0.05)
+		if px.sim.held and px.sim.phase == px.PadelSim.Phase.SERVE:
+			px._press(px.PadelSim.Shot.DRIVE)
 
 
 func _choice() -> void:
@@ -393,6 +461,22 @@ func _coming_back() -> void:
 	purse.keep = {}
 	_enter(_info(false, true, {"games": [1, 0]}))
 	_ok(door.pixel.inside and door.pick == null, "an open match from an old save goes on in pixels")
+	door.pixel._finish(1, 0, true)
+	purse.keep = {}
+	# A pixel match closed in the middle goes on in pixels, with its pair and kind; its cup is the 3D court's.
+	purse.keep[Door.KEY] = {"cup": {"round": 2, "titles": 1}}
+	_enter(_info(false, false))
+	await _frames(1)
+	door.pick.cards[0].pressed.emit()
+	_ok(door.pixel.stage == &"menu" and int(door.pixel.cup["round"]) == 2, "a free pixel visit opens on its start screen, the cup shared")
+	door.pixel._choose(&"cup")
+	door.pixel._on_game.call([1, 0])
+	saved = purse.keep.duplicate(true)
+	door.pixel._finish(1, 0, true)
+	purse.keep = saved
+	_enter(_info(false, false))
+	_ok(door.pick == null and door.pixel.stage == &"play" and door.pixel.pair == 2 and door.pixel.mode == &"cup" and int(door.pixel.sim.games[0]) == 1,
+		"a pixel cup round goes on where it stood: %s %d" % [door.pixel.stage, door.pixel.pair])
 	door.pixel._finish(1, 0, true)
 	purse.keep = {}
 	await _visit(_info(true, false))

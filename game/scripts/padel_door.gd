@@ -14,6 +14,7 @@ signal covered(on: bool)
 
 const Release := preload("res://scripts/release.gd")  # flags only in a debug run (check_dev_flags)
 const PadelMatch := preload("res://scripts/padel_match.gd")
+const Pairs := preload("res://scripts/padel_pairs.gd")
 const Pick := preload("res://scripts/padel_pick.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -107,7 +108,9 @@ func enter(info: Dictionary) -> void:
 	_booked = []
 	_begun = false
 	var open: Dictionary = _saved().get(_open_key(), {})
-	if not offer_3d:
+	if str(open.get("look", "3d")) == "pixel":
+		_play_pixel(open)
+	elif not offer_3d:
 		_play_pixel()
 	elif straight_3d:
 		_play_3d({})
@@ -148,19 +151,54 @@ func _on_picked(mode: StringName) -> void:
 		_play_pixel()
 
 
-func _play_pixel() -> void:
+## The pixel match. A free visit opens on its start screen; Kuba's match, the bots and an `open` match (one
+## a closed app left, with its pair and kind) go straight onto the court.
+func _play_pixel(open := {}) -> void:
 	if pixel == null:
 		pixel = PadelMatch.new()
 		pixel.name = "PadelMatch"
 		pixel.hud = hud
 		pixel.radio = radio
 		add_child(pixel)
-		pixel.done.connect(_end)
+		pixel.done.connect(_leave_pixel)
+		pixel.began.connect(_on_began)
+		pixel.finished.connect(_on_finished)
+		pixel.keep.connect(_on_keep)
 	pixel.log_on = log_on
 	pixel.auto_play = auto_play
-	_save(_open_key(), null)
-	pixel.enter(_info)
+	var story := bool(_info.get("story", false))
+	var info := _info.duplicate()
+	var games: Array = open.get("games", _info.get("games", [0, 0]))
+	_resuming = not open.is_empty()
+	if not _resuming:
+		_save(_open_key(), null)
+	info.merge({"games": games, "menu": not story and not auto_play and int(games[0]) + int(games[1]) == 0, "cup": _saved().get("cup", {}),
+		"mode": str(open.get("mode", "story" if story else "match")), "pair": int(open.get("pair", Pairs.FINAL)), "on_game": _on_pixel_game}, true)
+	if _info.get("reward") is Callable:
+		info["reward"] = _reward
+	pixel.enter(info)
 	covered.emit(true)
+
+
+## A game of the pixel match ended and the match goes on ([0, 0]: it was given up on the way to the start
+## screen): kept as the 3D court's are, marked with its look, so it comes back in pixels.
+func _on_pixel_game(games: Array) -> void:
+	if not _booked.is_empty():
+		return
+	var open := int(games[0]) + int(games[1]) > 0
+	_save(_open_key(), {"look": "pixel", "mode": str(pixel.mode), "pair": pixel.pair, "games": games} if open else null)
+	if bool(_info.get("story", false)) or _info.has("games"):
+		_tell(int(games[0]), int(games[1]))
+
+
+func _leave_pixel(us: int, them: int, stats: Dictionary) -> void:
+	_save(_open_key(), null)
+	if not _booked.is_empty():
+		_end(int(_booked[0]), int(_booked[1]), _booked[2])
+		return
+	if bool(stats.get("quit", false)) and not _begun:
+		stats["cancelled"] = true
+	_end(us, them, stats)
 
 
 func _play_3d(open: Dictionary) -> void:
