@@ -41,8 +41,13 @@ const DEFAULT_SIZE := 80.0
 ## the old 100 and 125 m steps are gone (a save there loads as 80).
 ## F 2026-12-23 (a tester: "the car is so small"): two closer steps, 28 and 20 m, the car twice as big at
 ## the closest as at the start.
-const VIEWS: Array[float] = [20.0, 28.0, 35.0, 40.0, 50.0, 65.0, 80.0]
-const START_VIEW := 40.0
+## F 2026-12-25 ("the standard zoom closer, and closer still"): the start is the 28 m step (was 40) and a
+## 15 m step joins; 15 m was left out on 23 December for showing 0.6 s of road at top speed, so the close
+## steps now look further ahead (`lead_share`).
+const VIEWS: Array[float] = [15.0, 20.0, 28.0, 35.0, 40.0, 50.0, 65.0, 80.0]
+const START_VIEW := 28.0
+## The start before (builds 20 to 23): a save still on it moves to START_VIEW once (settings.gd VIEW_DEFAULT).
+const OLD_START_VIEW := 40.0
 ## What takes a share of the player's zoom (the coffee run's bike, a quest's close shot) or must show
 ## more than the car (the boat race's rings) counts from this at the closest: the steps under it are
 ## for driving.
@@ -226,6 +231,12 @@ const YAW_DEAD := 1.0
 const LEAD_TIME := 0.4
 const LEAD_TIME_FAST := 0.25
 const LEAD_MAX := 0.2
+## A close view looks further ahead: from LEAD_FAR_VIEW m down to LEAD_NEAR_VIEW m the most grows from
+## LEAD_MAX to LEAD_NEAR of the view (the car then sits three quarters down the screen), so 28 m shows
+## about 1.3 s of road at 108 km/h, not 1.1, and 15 m 0.75 s, not 0.6.
+const LEAD_NEAR := 0.5
+const LEAD_NEAR_VIEW := 20.0
+const LEAD_FAR_VIEW := 40.0
 const LEAD_TAU := 0.7
 const LEAD_RATE := 0.035
 ## DEV „Czucie jazdy" ahead (feel_tune.gd TRIAL, F 2026-12-13): the Classic car's lead may grow this
@@ -474,6 +485,22 @@ func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vect
 		next += dir * (floor_along - along)
 	lead = next.limit_length(most)
 	return lead
+
+
+## The most the Classic car's look-ahead may be, a share of a view `size` m tall (see LEAD_NEAR).
+static func lead_share(size: float) -> float:
+	return remap(clampf(size, LEAD_NEAR_VIEW, LEAD_FAR_VIEW), LEAD_FAR_VIEW, LEAD_NEAR_VIEW, LEAD_MAX, LEAD_NEAR)
+
+
+## How fast that look-ahead may grow, a share of the view a second: `rate`, quickened in a close view as
+## much as the look-ahead is longer, so it is out by the time the car is fast.
+static func lead_pace(rate: float, size: float) -> float:
+	return rate * lead_share(size) / LEAD_MAX
+
+
+## The road (m) the fixed view `size` m tall shows ahead of the Classic car, the look-ahead fully out.
+static func road_ahead(size: float) -> float:
+	return size * 0.5 / sin(deg_to_rad(DEFAULT_PITCH)) + size * lead_share(size)
 
 
 ## A placed or towed car: no look-ahead.

@@ -934,13 +934,13 @@ func _zoom() -> void:
 	var p: Dictionary = _events(s, "session_end").front()
 	p = p.get("props", p)
 	var steps := PlayStats.FollowCamera.VIEWS.find(PlayStats.FollowCamera.START_VIEW)
-	_expect(p.get("zoom_40_s") == 4 and p.get("zoom_20_s") == 7 and p.get("zoom_28_s") == 0, "the seconds by zoom: %s" % p)
+	_expect(p.get("zoom_28_s") == 4 and p.get("zoom_15_s") == 7 and p.get("zoom_20_s") == 0, "the seconds by zoom: %s" % p)
 	_expect(p.get("zoom_moves") == steps and p.get("zoom_wants") == 1, "the changes and the wishes for closer: %s" % p)
 	s.resume()
 	s.pause()
 	var again: Dictionary = _events(s, "session_end").back()
 	again = again.get("props", again)
-	_expect(again.get("zoom_20_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
+	_expect(again.get("zoom_15_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
 			"a new stretch kept the last one's zoom: %s" % again)
 	s.free()
 	car.free()
