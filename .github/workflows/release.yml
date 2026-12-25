@@ -77,6 +77,7 @@ jobs:
         if: matrix.look == 'panels' && (github.event_name == 'push' || inputs.compare_mac_city)
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --resolution 320x180 --script res://tools/city_digest.gd -- --nosave --out="$RUNNER_TEMP/city-linux.txt"
+          xvfb-run -a godot --path game --script res://tools/trial_mesh_dump.gd -- res://map/sectors/s_2_0/7.res "$RUNNER_TEMP/mesh-linux.txt" # TRIAL
 
       - name: Pack the city
         run: tar -czf "$RUNNER_TEMP/city.tgz" $CITY && ls -l "$RUNNER_TEMP/city.tgz"
@@ -92,7 +93,7 @@ jobs:
         if: matrix.look == 'panels' && (github.event_name == 'push' || inputs.compare_mac_city)
         with:
           name: digest-linux
-          path: ${{ runner.temp }}/city-linux.txt
+          path: ${{ runner.temp }}/*-linux.txt
           retention-days: 14
 
       - name: Peak memory and disk
@@ -241,12 +242,14 @@ jobs:
           python3 -I tools/check_map_data.py --fresh --barriers=panels
 
       - name: What the city holds
-        run: godot --path game --resolution 320x180 --script res://tools/city_digest.gd -- --nosave --out="$RUNNER_TEMP/city-mac.txt"
+        run: |
+          godot --path game --resolution 320x180 --script res://tools/city_digest.gd -- --nosave --out="$RUNNER_TEMP/city-mac.txt"
+          godot --path game --script res://tools/trial_mesh_dump.gd -- res://map/sectors/s_2_0/7.res "$RUNNER_TEMP/mesh-mac.txt" # TRIAL
 
       - uses: actions/upload-artifact@v4
         with:
           name: digest-mac
-          path: ${{ runner.temp }}/city-mac.txt
+          path: ${{ runner.temp }}/*-mac.txt
           retention-days: 14
 
       - name: Peak memory and disk
@@ -270,4 +273,12 @@ jobs:
       - name: Compare
         run: |
           set -o pipefail
+          cd "$RUNNER_TEMP/digests"; python3 -I -c '
+          from collections import Counter
+          def g(n):
+              return Counter((int(float(x[0])),int(float(x[2])),x[4]) for x in map(str.split,open(n)))
+          a,b=g("mesh-linux.txt"),g("mesh-mac.txt")
+          for k in sorted(set(a)|set(b)):
+              if abs(a[k]-b[k])>1: print("DIFF",k,a[k],b[k])
+          ' | head -80; cd "$GITHUB_WORKSPACE" # TRIAL
           python3 -I tools/city_compare.py "$RUNNER_TEMP/digests/city-linux.txt" "$RUNNER_TEMP/digests/city-mac.txt" | tee -a "$GITHUB_STEP_SUMMARY"
