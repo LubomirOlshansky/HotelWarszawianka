@@ -1968,6 +1968,7 @@ func _build_world() -> void:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
+	weather.xmas_changed.connect(map.show_xmas)  # the Christmas set stands or is gone, colliders and all
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
 	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
@@ -3850,7 +3851,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
 	activities.opening_caller = tajny
-	if tajny != null: tajny.place_car = _place_car  # the race back's grid by the Palm (as the meet's)
+	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
 		_life_start.call_deferred()
@@ -4192,7 +4193,7 @@ func _build_cassettes(world: Node3D) -> void:
 	cassettes.wallet = wallet
 	cassettes.hud = hud
 	cassettes.radio = radio
-	cassettes.world = world
+	cassettes.world = null if flags.hide_hud else world  # not drawn in a picture or a film of the city
 	cassettes.blip = _blip_sound
 	add_child(cassettes)
 	if not cassettes.load_data():

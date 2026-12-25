@@ -5664,216 +5664,6 @@ func _framed(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, frame: 
 	_mode = keep
 
 
-## A hanging volume: `poly`'s walls and top, and its underside, which the street sees.
-func _hang(poly: PackedVector2Array, y0: float, y1: float, wall: Color, top: Color, under: Color) -> void:
-	_prism(poly, y0, y1, wall, top, M_STONE, M_STONE)
-	_mode = M_STONE
-	_soffit(poly, y0, under)
-
-
-## A flat roof from above: `poly` in a pale rim, the deck 40 cm inside it and 5 cm over it.
-func _rimmed(poly: PackedVector2Array, y: float, rim: Color, deck: Color) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	_cap(poly, y, rim)
-	var inner := _largest(Geometry2D.offset_polygon(poly, -0.4, Geometry2D.JOIN_MITER))
-	if inner.size() >= 3:
-		_prism(inner, y, y + 0.05, deck, deck, M_STONE, M_STONE)
-	_mode = keep
-
-
-## Młotek, Smolna 8 (1964-76, Jan Bogusławski and Bohdan Gniewiewski), from the Mac photo gather
-## (docs/landmarks/photo-reports/mlotek.md: 17 Commons photos and the GUGiK ortho). The slab of
-## grey-brown roughcast with its strip windows, the balconies with yellow edges stacked up both
-## ends, and on top the hammer's head: two storeys wider and 7.5 m longer than the slab, jutting
-## out over the east end on a dark soffit, a glazed band round it, its end face leaning out. The
-## concrete pergola stands at the east foot. Frame: u along the slab from its west end, v from
-## the north side to the south side. Spec mlotek.md.
-const ML_AT := Vector2(83.0, 32.0)
-const ML_O := Vector2(63.36, 31.27)
-const ML_A := Vector2(0.9252, -0.3794)
-const ML_LEN := 35.5
-const ML_WID := 17.1
-const ML_GROUND := 3.0       # the ground storey
-const ML_FLOOR := 2.8
-const ML_FLOORS := 19
-const ML_NECK := 56.2        # the slab's top, over the ground
-const ML_NOTCH := 54.5       # the dark notch over the west balconies starts here
-const ML_LEDGE := 57.0       # the head's underside
-const ML_BAND := 58.0        # the glazed band's sill
-const ML_BAND_TOP := 60.2
-const ML_TOP := 62.8         # the head's roof, flat: photo 3 shows a straight top, LoD2's deck averages map height 67.8
-const ML_JAW := 43.0         # the head's east end, in u (the ortho's roof length)
-const ML_JAW_ROOT := 54.5    # the underside where it leaves the slab, a storey under the ledge (photos 3, 13)
-const ML_HEAD := Color("#8a857c")
-const ML_SOFFIT := Color("#4a4743")
-const ML_YELLOW := Color("#d8bb45")
-const ML_DARK := Color("#3a3d40")
-const ML_RAIL := Color("#6e6b65")
-const ML_FRAME := Color("#e8e8e4")
-const ML_GLASS := Color("#2e3640")
-const ML_BASE := Color("#8c8a86")
-const ML_CONCRETE := Color("#7f7b74")
-const ML_ROOF := Color("#6d6f72")
-const ML_RIM := Color("#c8c6bf")
-## The long faces' four strip windows and the column of single ones, in u.
-const ML_STRIPS := [Vector2(5.3, 9.5), Vector2(9.9, 14.1), Vector2(14.5, 18.7), Vector2(19.1, 23.7), Vector2(25.7, 28.1)]
-
-
-func _find_mlotek() -> void:
-	var q := _tallest_at(ML_AT)
-	if q.size() < 3 or not Geometry2D.is_point_in_polygon(ML_O + ML_A * 18.0 + Vector2(-ML_A.y, ML_A.x) * 8.0, q):
-		return
-	_add_site("mlotek", [_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER))])
-	if not sites.is_empty() and sites[-1]["key"] == "mlotek":
-		sites[-1]["ring"] = _simplify(q, 0.4)
-		sites[-1]["raw"] = q
-
-
-func _build_mlotek(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	_o = ML_O
-	_a = ML_A
-	_b = Vector2(-ML_A.y, ML_A.x)   # from the north side to the south side
-	_mode = M_STONE
-	# Profile: flats_warm. Paired strips share the light of one flat. Across the slab, each
-	# face has its own pattern. Use the shared pavilion's warm and closed glass modes.
-	for k in ML_FLOORS:
-		var y := g + ML_GROUND + ML_FLOOR * k + 0.85
-		for i in ML_STRIPS.size():
-			var s: Vector2 = ML_STRIPS[i]
-			var flat := floorf(i * 0.5)
-			var south := M_PAVILION if _hash01(k, flat + 4.0) < 0.43 else M_PAVILION + 0.96875
-			var north := M_PAVILION if _hash01(k, flat + 9.0) < 0.43 else M_PAVILION + 0.96875
-			_framed(_w(s.x, ML_WID), _w(s.y, ML_WID), y, y + 1.5, _b, ML_FRAME, ML_GLASS, s.x + 4.5 * k, south)
-			_framed(_w(s.x, 0.0), _w(s.y, 0.0), y, y + 1.5, -_b, ML_FRAME, ML_GLASS, s.x + 13.5 * k, north)
-	# shaft: the slab, narrower behind the west balconies, the end walls behind both stacks.
-	_lbox(19.25, ML_WID * 0.5, 13.75, ML_WID * 0.5, g - 0.8, g + ML_NECK, ML_WALL, M_STONE, ML_SOFFIT)
-	_lbox(4.15, ML_WID * 0.5, 1.35, 6.35, g - 0.8, g + ML_NOTCH, ML_WALL, M_STONE, ML_SOFFIT)
-	for v: float in [0.25, ML_WID - 0.25]:
-		_lbox(34.25, v, 1.25, 0.25, g - 0.8, g + ML_NECK, ML_WALL, M_STONE, ML_SOFFIT)
-	# base: the ground storey's lobby glass and the plinth on the south front.
-	_framed(_w(8.0, ML_WID), _w(24.0, ML_WID), g + 0.6, g + ML_GROUND - 0.3, _b, ML_BASE, ML_GLASS, 8.0)
-	_framed(_w(26.0, ML_WID), _w(30.0, ML_WID), g + 0.3, g + ML_GROUND - 0.3, _b, ML_BASE, ML_GLASS, 26.0)
-	_band(_rect(19.25, ML_WID * 0.5, 13.75, ML_WID * 0.5), 0.12, g - 0.6, g + 0.6, ML_BASE)
-	# balcony_strip: a slab with a yellow edge on every storey up both ends, a dark balustrade on
-	# it, the glass doors behind.
-	for k in ML_FLOORS + 1:
-		var y := g + ML_GROUND + ML_FLOOR * k - 0.1
-		if k == ML_FLOORS:
-			continue
-		_hang(_rect(34.0, ML_WID * 0.5, 1.5, 8.05), y - 0.6, y, ML_YELLOW, ML_CONCRETE, ML_SOFFIT)
-		_hang(_rect(2.75, ML_WID * 0.5, 2.75, 7.5), y - 0.6, y, ML_YELLOW, ML_CONCRETE, ML_SOFFIT)
-		_mode = M_STONE
-		_wall(_w(ML_LEN, 0.5), _w(ML_LEN, ML_WID - 0.5), y + 0.1, y + 1.0, Vector2(_a), ML_RAIL, 0.0)
-		_wall(_w(0.0, 1.0), _w(0.0, 16.0), y + 0.1, y + 1.0, -_a, ML_RAIL, 0.0)
-		_wall(_w(0.0, 16.0), _w(5.5, 16.0), y + 0.1, y + 1.0, _b, ML_RAIL, 0.0)
-		_wall(_w(0.0, 1.0), _w(5.5, 1.0), y + 0.1, y + 1.0, -_b, ML_RAIL, 0.0)
-		_framed(_w(33.0, 1.0), _w(33.0, ML_WID - 1.0), y + 0.2, y + 2.3, _a, ML_FRAME, ML_GLASS, 0.0)
-		if y + 2.3 < g + ML_NOTCH:
-			_framed(_w(2.8, 2.6), _w(2.8, 14.5), y + 0.2, y + 2.3, -_a, ML_FRAME, ML_GLASS, 0.0)
-	_build_mlotek_head(g, none)
-	_build_mlotek_foot(g)
-	_collide_raw(site)
-
-
-## crown_slab, crown_glaze, roof_plant: the hammer's head on its dark neck, the underside sloping
-## up from a storey below the ledge to the head's east end, the end face leaning out.
-func _build_mlotek_head(g: float, none: Color) -> void:
-	var v0 := -0.6
-	var v1 := ML_WID + 0.6
-	var u0 := -0.3
-	var ue := ML_JAW - 0.9
-	var tip := ML_JAW - 0.6
-	# The neck: a dark recess between the slab and the head, a deep notch over the west balconies.
-	_lbox(19.25, ML_WID * 0.5, 13.75, ML_WID * 0.5 - 0.9, g + ML_NECK, g + ML_LEDGE, ML_SOFFIT, M_STONE, ML_SOFFIT)
-	_lbox(2.75, ML_WID * 0.5, 2.75, 6.0, g + ML_NOTCH, g + ML_LEDGE, ML_SOFFIT, M_STONE, ML_SOFFIT)
-	# The ledge over the slab, and the jaw east of it.
-	_hang(PackedVector2Array([_w(u0, v0), _w(35.5, v0), _w(35.5, v1), _w(u0, v1)]), g + ML_LEDGE, g + ML_BAND, ML_HEAD, ML_SOFFIT, ML_SOFFIT)
-	_mode = M_STONE
-	var yr := g + ML_JAW_ROOT
-	var yt := g + ML_LEDGE
-	var yb := g + ML_BAND
-	for c: Array in [[v1, _b], [v0, -_b]]:
-		var v: float = c[0]
-		var n := Vector3(c[1].x, 0.0, c[1].y)
-		var p0 := _w(35.5, v)
-		var p1 := _w(tip, v)
-		_quad(Vector3(p0.x, yr, p0.y), Vector3(p1.x, yt, p1.y), Vector3(p1.x, yb, p1.y), Vector3(p0.x, yb, p0.y), n, ML_HEAD)
-	var j0 := _w(35.5, v0)
-	var j1 := _w(35.5, v1)
-	var t0 := _w(tip, v0)
-	var t1 := _w(tip, v1)
-	_quad(Vector3(j0.x, yr, j0.y), Vector3(j1.x, yr, j1.y), Vector3(t1.x, yt, t1.y), Vector3(t0.x, yt, t0.y),
-			(Vector3(_a.x, 0.0, _a.y) * (yt - yr) + Vector3.DOWN * (tip - 35.5)).normalized(), ML_SOFFIT)
-	_wall(t0, t1, yt, yb, _a, ML_HEAD, 0.0)
-	_wall(_w(35.5, v1), _w(35.5, v0), yr, g + ML_LEDGE, -_a, ML_SOFFIT, 0.0)
-	var over := PackedVector2Array([_w(35.5, v0), _w(tip, v0), _w(tip, v1), _w(35.5, v1)])
-	_cap(over, yb, ML_SOFFIT)
-	# The glazed band, 30 cm in: glass from the middle of the long faces round the east end, the
-	# slit vents on the west half.
-	var i0 := v0 + 0.3
-	var i1 := v1 - 0.3
-	_lbox((u0 + 0.3 + ue) * 0.5, (i0 + i1) * 0.5, (ue - u0 - 0.3) * 0.5, (i1 - i0) * 0.5, g + ML_BAND, g + ML_BAND_TOP, ML_SOFFIT, M_STONE, ML_SOFFIT)
-	_framed(_w(19.0, i1), _w(ue, i1), g + ML_BAND + 0.1, g + ML_BAND_TOP - 0.1, _b, ML_FRAME, ML_GLASS, 0.0)
-	_framed(_w(19.0, i0), _w(ue, i0), g + ML_BAND + 0.1, g + ML_BAND_TOP - 0.1, -_b, ML_FRAME, ML_GLASS, 0.0)
-	_framed(_w(ue, i0), _w(ue, i1), g + ML_BAND + 0.1, g + ML_BAND_TOP - 0.1, _a, ML_FRAME, Color("#a9b4b8"), 0.0)
-	for y: float in [ML_BAND + 0.5, ML_BAND + 1.3]:
-		_mode = M_STONE
-		_wall(_w(1.0, i1 + 0.06), _w(18.5, i1 + 0.06), g + y, g + y + 0.35, _b, ML_HEAD.darkened(0.25), 0.0)
-	# The head: flat on top, its east end leaning out 1.5 m.
-	var ub := ML_JAW - 1.0
-	var ut := ML_JAW + 0.5
-	var y0 := g + ML_BAND_TOP
-	var y1 := g + ML_TOP
-	_soffit(PackedVector2Array([_w(u0, v0), _w(ub, v0), _w(ub, v1), _w(u0, v1)]), y0, ML_SOFFIT)
-	_mode = M_STONE
-	_wall(_w(u0, v1), _w(u0, v0), y0, y1, -_a, ML_HEAD, 0.0)
-	for c: Array in [[v1, _b], [v0, -_b]]:
-		var v: float = c[0]
-		var p0 := _w(u0, v)
-		var p1 := _w(ub, v)
-		var p2 := _w(ut, v)
-		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p2.x, y1, p2.y), Vector3(p0.x, y1, p0.y), Vector3(c[1].x, 0.0, c[1].y), ML_HEAD)
-	var e0 := _w(ub, v0)
-	var e1 := _w(ub, v1)
-	var e2 := _w(ut, v1)
-	var e3 := _w(ut, v0)
-	_quad(Vector3(e0.x, y0, e0.y), Vector3(e1.x, y0, e1.y), Vector3(e2.x, y1, e2.y), Vector3(e3.x, y1, e3.y),
-			(Vector3(_a.x, 0.0, _a.y) * (y1 - y0) + Vector3.DOWN * (ut - ub)).normalized(), ML_HEAD.darkened(0.08))
-	var top := PackedVector2Array([_w(u0, v0), _w(ut, v0), _w(ut, v1), _w(u0, v1)])
-	# The roof: the pale rim, the raised middle, the plant.
-	_rimmed(top, y1, ML_RIM, ML_ROOF)
-	var deck := y1 + 0.05
-	var mid := _rect(21.0, ML_WID * 0.5, 14.0, 5.6)
-	_prism(mid, deck, deck + 0.35, ML_ROOF, none, M_STONE)
-	_rimmed(mid, deck + 0.35, ML_RIM, ML_ROOF.lightened(0.08))
-	for p: Vector3 in [Vector3(9.0, 6.0, 2.2), Vector3(17.0, 11.0, 1.6), Vector3(26.0, 6.5, 2.0), Vector3(33.0, 10.5, 1.6), Vector3(39.0, 8.5, 1.4)]:
-		_lbox(p.x, p.y, 1.3, 1.3, deck - 0.05, deck + p.z, ML_BASE, M_STONE, ML_BASE)
-	for p: Vector2 in [Vector2(40.5, 3.0), Vector2(0.8, 14.5)]:
-		_lbox(p.x, p.y, 0.1, 0.1, deck - 0.05, deck + 3.0, ML_DARK, M_STONE, ML_DARK)
-
-
-## canopy: the concrete pergola on pilotis at the east foot, slats between its beams.
-func _build_mlotek_foot(g: float) -> void:
-	var u0 := 36.0
-	var u1 := 50.0
-	var v0 := 1.5
-	var v1 := 15.5
-	var y0 := g + 3.1
-	var y1 := g + 4.3
-	_hang(_rect((u0 + u1) * 0.5, v1, (u1 - u0) * 0.5, 0.3), y0, y1, ML_CONCRETE, ML_CONCRETE.lightened(0.05), ML_SOFFIT)
-	_hang(_rect((u0 + u1) * 0.5, v0, (u1 - u0) * 0.5, 0.3), y0, y1, ML_CONCRETE, ML_CONCRETE.lightened(0.05), ML_SOFFIT)
-	_hang(_rect(u1, (v0 + v1) * 0.5, 0.3, (v1 - v0) * 0.5 - 0.3), y0, y1, ML_CONCRETE, ML_CONCRETE.lightened(0.05), ML_SOFFIT)
-	for k in 9:
-		_hang(_rect(u0 + 1.2 + k * 1.45, (v0 + v1) * 0.5, 0.09, (v1 - v0) * 0.5 - 0.3), y0 + 0.3, y1 - 0.15, ML_DARK, ML_DARK, ML_DARK)
-	for p: Vector2 in [Vector2(u0 + 1.0, v0), Vector2(u0 + 1.0, v1), Vector2(u1 - 0.3, v0), Vector2(u1 - 0.3, v1), Vector2(43.0, v0), Vector2(43.0, v1)]:
-		_lbox(p.x, p.y, 0.25, 0.25, g - 0.6, y0, ML_CONCRETE, M_STONE, ML_CONCRETE)
-
-
 ## Kozia 9 (1974-76, Jerzy Kuźmienko and Piotr Sembrat), from the Mac photo gather
 ## (docs/landmarks/photo-reports/kozia9.md). A slab of cream-grey roughcast that climbs a storey
 ## at a time from five floors at its north-west end to nine at its south-east end, ending in a
@@ -7082,6 +6872,9 @@ func _build_cmarsz(site: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var top_y := g
+	# The outlines the names stand on: the whole outline takes in the arcade's posts, so a name on it floats.
+	var shop_ring := PackedVector2Array()
+	var top_ring := ring
 	# The parts stack (each tier's foot is the one under it's top) but overlap a little in the map:
 	# a tier starts no lower than the podium's top, and only a top no other tier stands on gets a
 	# parapet (two walls or fins in one plane flicker).
@@ -7098,7 +6891,9 @@ func _build_cmarsz(site: Dictionary) -> void:
 		var y1 := g + float(b["h"])
 		if y1 <= y0 + 0.5:
 			continue
-		top_y = maxf(top_y, y1)
+		if y1 > top_y:
+			top_y = y1
+			top_ring = poly
 		if float(b["mh"]) < 0.5:
 			if y1 < g + 6.0:
 				continue  # a low piece (the arcade's posts): the podium's shop storey covers it
@@ -7107,6 +6902,8 @@ func _build_cmarsz(site: Dictionary) -> void:
 			_prism(poly, g + 4.4, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
 			_mullions(poly, g + 4.6, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
 			_cm_leds(poly, g + 4.4, y1)
+			if absf(_area(poly)) > absf(_area(shop_ring)):
+				shop_ring = poly
 		else:
 			_prism(poly, y0, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
 			_mullions(poly, y0 + 0.2, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
@@ -7116,26 +6913,64 @@ func _build_cmarsz(site: Dictionary) -> void:
 			covered = covered or absf(f - float(b["h"])) < 0.3
 		if not covered:
 			_prism(poly, y1, y1 + 0.6, CM_FIN, none, M_STONE)  # the parapet
+			if y1 > g + 30.0:
+				_cm_roof(poly, y1)
 	# The names: the store over the shop storey on the corner, the offices on the top tier.
-	var i := _edge_facing(ring, CM_FRONT, 10.0)
+	var i := _edge_facing(shop_ring, CM_FRONT, 10.0)
 	if i >= 0:
-		var a := ring[i]
-		var c := ring[(i + 1) % ring.size()]
-		var o := _out(ring, a, c)
+		var a := shop_ring[i]
+		var c := shop_ring[(i + 1) % shop_ring.size()]
+		var o := _out(shop_ring, a, c)
 		var mid := (a + c) * 0.5 + o * 0.3
 		var k := minf(0.35 * a.distance_to(c) / Neon.length_of("SEZON"), 1.4 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append(["SEZON", Vector3(mid.x, g + 5.0, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.3, 0.85, 1.0)])
-		k = minf(0.3 * a.distance_to(c) / Neon.length_of("HEJ!"), 2.4 / (Neon.ROW_H * Neon.PIXEL))
+	i = _edge_facing(top_ring, CM_FRONT, 6.0)
+	if i >= 0:
+		var a := top_ring[i]
+		var c := top_ring[(i + 1) % top_ring.size()]
+		var o := _out(top_ring, a, c)
+		var mid := (a + c) * 0.5 - o * 0.4
+		var k := minf(0.3 * a.distance_to(c) / Neon.length_of("HEJ!"), 2.4 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append(["HEJ!", Vector3(mid.x, top_y + 0.7, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.25, 0.45, 1.0)])
-	var j := _edge_facing(ring, CM_NORTH, 6.0)
+	var j := _edge_facing(top_ring, CM_NORTH, 6.0)
 	if j >= 0:
-		var a := ring[j]
-		var c := ring[(j + 1) % ring.size()]
-		var o := _out(ring, a, c)
-		var mid := (a + c) * 0.5 + o * 0.3
+		var a := top_ring[j]
+		var c := top_ring[(j + 1) % top_ring.size()]
+		var o := _out(top_ring, a, c)
+		var mid := (a + c) * 0.5 - o * 0.4
 		var k := minf(0.7 * a.distance_to(c) / Neon.length_of("SPACJE"), 1.8 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append(["SPACJE", Vector3(mid.x, top_y + 0.7, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.95, 0.96, 1.0)])
 	_collide(ring)
+
+
+## The two top roofs (3D Tiles 2026-12-24; the building was still being finished on them, so the kinds
+## of plant are the view's and the layout is ours): a field of dark solar panels in white frames on
+## the Świętokrzyska end, chillers and ducts over the rest.
+func _cm_roof(poly: PackedVector2Array, y: float) -> void:
+	var along := Vector2(-CM_NORTH.x, -CM_NORTH.y).normalized()
+	var across := Vector2(along.y, -along.x)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in poly:
+		var p := Vector2(q.dot(along), q.dot(across))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var rows: Array = []
+	var u := 3.0
+	while u < 13.0:
+		var v := 2.6
+		while v < hi.y - lo.y - 2.0:
+			rows.append(["well", u, v, 1.35, 1.9, 0.5])
+			v += 4.3
+		u += 3.3
+	_roof_rows(poly, along * lo.x + across * lo.y, along, across, func(_p: Vector2) -> float: return y, rows)
+	# The plant stands on what the panels leave free.
+	var free := Geometry2D.intersect_polygons(poly, PackedVector2Array([along * (lo.x + 14.0) + across * (lo.y - 5.0),
+			along * (hi.x + 5.0) + across * (lo.y - 5.0), along * (hi.x + 5.0) + across * (hi.y + 5.0),
+			along * (lo.x + 14.0) + across * (hi.y + 5.0)]))
+	for piece: PackedVector2Array in free:
+		if _area(piece) > 60.0:
+			_roof_plant(piece, func(_p: Vector2) -> float: return y, 11, 1.8)
 
 
 ## The night photo's white LED lines: on every fourth fin a short lit stroke in each storey, the

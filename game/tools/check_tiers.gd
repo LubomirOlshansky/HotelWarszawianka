@@ -396,9 +396,11 @@ func _check_android() -> void:
 		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
 		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
 		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
-		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW], ["SM-M556E", "Adreno (TM) 644", 0.0, Tiers.LOW],
 		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["SM-A546B", "Mali-G68", 0.0, Tiers.LOW], ["SM-A166B", "Mali-G68", 0.0, Tiers.LOW],
 		["motorola edge 40 neo", "Mali-G610 MC3", 0.0, Tiers.LOW], ["RMX5056", "Mali-G615 MC2", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# 2026-12-25: the fast 6xx (S20, S21 FE) Medium; the Nothing Phone 1 did 30 fps there and stays Low.
+		["SM-G981B", "Adreno (TM) 650", 0.0, Tiers.MEDIUM], ["SM-G990B2", "Adreno (TM) 660", 0.0, Tiers.MEDIUM],
 		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
 		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["motorola edge 60 pro", "Mali-G615 MC6", 0.0, Tiers.MEDIUM],
 		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],

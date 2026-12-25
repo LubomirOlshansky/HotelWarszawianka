@@ -1,0 +1,9 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap way 354780453 (Most Łazienkowski: bus relations, 10 t limit); the ZTM timetables at e-podroznik.pl for the stops Torwar, Legia-Stadion and Zaruskiego (lines 131, 187); centrum.json for one-way and widths",
+ "streets": {
+  "Most Łazienkowski": {"bus": ["138", "143", "151", "182", "188", "411", "502", "507", "514", "520", "523", "525"], "not": ["truck", "bike"], "note": "10 t limit; bikes have the deck below"},
+  "Łazienkowska": {"bus": ["131", "187"], "note": "One-way pieces between Solec and the stadium, two-way west of it"},
+  "Solec": {"bus": [], "note": "The dual carriageway under the bridge (Czerniakowska south of it); no line of this card is confirmed on it, so none drives there"}
+ }
+}

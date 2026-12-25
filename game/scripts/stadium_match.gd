@@ -332,8 +332,24 @@ static func _footballer_mesh() -> ArrayMesh:
 	return s.mesh()
 
 
+## Both goals as surface arrays, for the bowl that keeps them there between matches (legia_bowl.gd).
+static func goals_arrays() -> Array:
+	var s := _goals_shape()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = s.pos
+	arrays[Mesh.ARRAY_NORMAL] = s.nrm
+	arrays[Mesh.ARRAY_COLOR] = s.col
+	arrays[Mesh.ARRAY_TEX_UV] = s.uv
+	return arrays
+
+
 ## Both goals: posts, bar, and a net of thin bars; drawn larger than life, as everybody is.
 static func _goals_mesh() -> ArrayMesh:
+	return _goals_shape().mesh()
+
+
+static func _goals_shape() -> Models.Shape:
 	var s := Models.Shape.new()
 	var post := Models.fin(Color.WHITE)
 	var net := Models.fin(Color("#8fa39a"))
@@ -354,7 +370,7 @@ static func _goals_mesh() -> ArrayMesh:
 					Vector3(x - 0.06, 0.05, back), net, Vector3(0, 0.5, -side))
 		for h: float in [0.1, 1.4, 2.8, 4.1]:
 			s.box(Vector3(0, h, lerpf(back, z + 1.5 * side, h / GOAL.y)), Vector3(GOAL.x * 2.0, 0.1, 0.1), net)
-	return s.mesh()
+	return s
 
 
 ## The board over the far stand, read from the pitch side (-x): LEGUMINA's row over KISIEL's.

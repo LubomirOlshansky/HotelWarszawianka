@@ -16,9 +16,10 @@ card, tools/reel_streets/NAME.json, filled in from a source before the first fil
                         "contraflow": ["bike"] for who may ride against a one-way,
                         "night": [lines that run only after 23:00: a reel set by day may not use them],
                         "oneway": true where the map's road list lacks the mark (a roundabout), "note"}
-    closed              an event that shuts the streets to normal traffic: {"why", "allow": [ids of its own vehicles]}
+    closed              an event that shuts the streets to normal traffic: {"why", "allow": [ids of its own vehicles],
+                        "kinds": [kinds that are the event itself, a bike ride's bikes], "whole": true if it fills both lanes}
 Every street a vehicle drives along must be on the card, so a new place cannot skip the look-up.
-Kinds: car, taxi, van, truck, bus, moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
+Kinds: car, taxi, van, truck, bus (a city line), coach (a hired one: no line needed), moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
 Prints `reel_traffic: OK` or the faults, exit 1.
 """
 import json
@@ -44,7 +45,7 @@ def kind(d):
     if mesh.startswith(("show_", "player_")):
         return "car"
     return {"car": "car", "taxi": "taxi", "van": "van", "police": "police", "moto": "moto", "bike": "bike",
-            "roadie": "bike", "scooter": "scooter", "plough": "truck", "truck": "truck"}.get(mesh)
+            "roadie": "bike", "scooter": "scooter", "plough": "truck", "truck": "truck", "coach": "coach"}.get(mesh)
 
 
 def pieces(roads):
@@ -115,11 +116,16 @@ def faults(reel, card, roads):
         if k and len(c.get("keys", [])) > 1:
             ways.append((c, k, way([(q[1], q[2], 0.0) for q in c["keys"]], 0, 1e9, 0.0)))
     for m, k, steps in ways:
-        if closed and m["id"] not in closed.get("allow", []) and k not in ("police", "fire"):
+        its_own = closed and (m["id"] in closed.get("allow", []) or k in closed.get("kinds", []))
+        if closed and not its_own and k not in ("police", "fire"):
             out.append("%s (%s) drives while the street is closed: %s" % (m["id"], k, closed.get("why", "")))
         bad = {}
+        if not steps:
+            continue
+        x0, x1, z0, z1 = min(q[1] for q in steps) - 12, max(q[1] for q in steps) + 12, min(q[2] for q in steps) - 12, max(q[2] for q in steps) + 12
+        here = [p for p in all_pieces if min(p[0], p[2]) < x1 and max(p[0], p[2]) > x0 and min(p[1], p[3]) < z1 and max(p[1], p[3]) > z0]
         for s, x, z, ux, uz in steps:
-            near = [p for p in all_pieces if min(p[0], p[2]) - 12 < x < max(p[0], p[2]) + 12 and min(p[1], p[3]) - 12 < z < max(p[1], p[3]) + 12]
+            near = [p for p in here if min(p[0], p[2]) - 12 < x < max(p[0], p[2]) + 12 and min(p[1], p[3]) - 12 < z < max(p[1], p[3]) + 12]
             hit = street(x, z, ux, uz, near)
             if hit is None:
                 if k not in ("bike", "scooter"):
@@ -143,7 +149,7 @@ def faults(reel, card, roads):
             if road["oneway"] or rule.get("oneway"):
                 if not along and k not in rule.get("contraflow", []):
                     bad.setdefault("goes against the one-way on %s" % (name or "a lane"), []).append((s, x, z))
-            elif road["w"] >= 5.0 and right < -0.3:
+            elif road["w"] >= 5.0 and right < -0.3 and not (its_own and closed.get("whole")):
                 bad.setdefault("drives in the oncoming lane on %s" % (name or "a lane"), []).append((s, x, z))
         for what, at in bad.items():
             metres = 2.0 * len(at)
@@ -183,7 +189,9 @@ def selftest():
             ("no line runs", one("bus", with_it)), (None, one("bus", with_it, shape=2)), ("may not drive", one("van", walk)),
             ("off every", one("car", [0, 25, 0, 100, 25, 0])), ("not on the street card", one("car", right, {"streets": {}})),
             ("night lines", one("bus", right, {"streets": {"Two": {"bus": [], "night": ["N1"]}}})), ("against", one("car", [100, 0, 1.7, 0, 0, 1.7], {"streets": {"Two": {"oneway": True}}})),
-            ("closed", one("car", right, {**card, "closed": {"why": "a rally", "allow": ["rally1"]}})), (None, one("runner", left))]:
+            ("closed", one("car", right, {**card, "closed": {"why": "a rally", "allow": ["rally1"]}})),
+            (None, one("bike", left, {**card, "closed": {"why": "a ride", "kinds": ["bike"], "whole": True}})),
+            ("oncoming", one("bike", left, {**card, "closed": {"why": "a ride", "kinds": ["bike"]}})), (None, one("runner", left))]:
         if (want is None) != (not got) or (want and want not in got[0]):
             print("reel_traffic: selftest: wanted %s, got %s" % (want, got))
             return 1

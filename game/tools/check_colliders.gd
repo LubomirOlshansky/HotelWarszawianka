@@ -64,6 +64,11 @@ const DriveThrough := preload("res://tools/drive_through.gd")
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
 ## Centralna's cutting and the tram stops on Aleje (-3,0), Praga by Most Śląsko-Dąbrowski (0,-2).
 ## The extra sectors cover the local landmark sweeps.
+## Stair flights that a site draws over the bank itself, not the map's `steps` (kind T: a car rides steps):
+## [one end, the other end, half the width].
+const SITE_FLIGHTS := [
+	[Vector2(2.1, -1255.4), Vector2(72.2, -1196.7), 7.4],  # bulwar_plac.gd BP_STEPS
+]
 const WKD_OCHOTA_SECTOR := Vector2i(-5, 1)
 const RESORT_SECTOR := Vector2i(-3, -3)
 const VARSO_SECTOR := Vector2i(-4, 1)
@@ -370,11 +375,15 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var u := Vector2(cos(0.853), sin(0.853))
 		var y: float = runtime.terrain_height(o.x, o.y) + 1.0
 		var gap := o - u * 15.0
-		if _landmark_hit(sector, gap, -u * 1.0, y):
+		# The rink stands at Christmas only: its walls are the set's body, never the square's own.
+		var xmas := NodePath(MapBuilder.XMAS_BODY + "landmark")
+		if _landmark_hit(sector, gap, -u * 1.0, y, xmas):
 			problems.append("%s Rynek rink: an invisible wall across the way in" % source)
 		var board := o + u * 15.0
-		if not _landmark_hit(sector, board, u * 1.0, y):
+		if not _landmark_hit(sector, board, u * 1.0, y, xmas):
 			problems.append("%s Rynek rink: no collision at the boards" % source)
+		if _landmark_hit(sector, board, u * 1.0, y):
+			problems.append("%s Rynek rink: the boards stay solid once Christmas is over" % source)
 	elif key == GIELDA_SECTOR:
 		# R17-M1: the rotunda's drum is a solid at street level all round, not only its two wings.
 		var c := Vector2(-1479.7, -894.85)
@@ -470,7 +479,7 @@ func _build_places() -> void:
 	var firm := StaticBody3D.new()
 	firm.collision_layer = THROUGH_LAYER
 	firm.collision_mask = 0
-	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes:
+	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes + _places.winter_meshes + _places.xmas_meshes:
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(mi.mesh.get_faces())
@@ -631,6 +640,8 @@ func _check_through(key: Vector2i) -> void:
 		var p: Array = f["p"]
 		for i in range(0, p.size() - 3, 2):
 			drive.rides.append([Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]), clampf(float(f.get("w", 2.4)), 1.0, 30.0) * 0.5])
+	for flight: Array in SITE_FLIGHTS:
+		drive.rides.append(flight)
 	for g: Dictionary in drive.find(key, file.get("roads", [])):
 		var at: Vector2 = g["at"]
 		var box: Rect2 = g["box"]

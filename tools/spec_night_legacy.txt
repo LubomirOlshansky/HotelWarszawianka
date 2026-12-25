@@ -32,7 +32,6 @@ cerkiew.md
 chrystusa_krola.md
 churches.md
 city_gate.md
-cmarsz.md
 crown_point.md
 crown_square.md
 crown_tower.md
@@ -49,7 +48,6 @@ duch.md
 dworzec_wodny.md
 dzieciatka.md
 dzielnica19.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
@@ -60,7 +58,6 @@ franciszkanki_piwna.md
 gbc.md
 generation_park_xz.md
 gmach_chemii.md
-gwardii.md
 harczyk.md
 hortus.md
 instytut_techniki_cieplnej.md
@@ -80,16 +77,13 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
 lawrynowicz.md
-legia.md
 level26.md
 lim-podium.md
 lim.md
@@ -99,16 +93,13 @@ mansjonaria.md
 marcin.md
 mariensztat.md
 meridian.md
-metro-wells.md
 mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 moderna.md
 mostowski.md
 mpw.md
@@ -138,7 +129,6 @@ patelnia.md
 pawilony.md
 piano_house.md
 piotr_pawel.md
-pko_branch.md
 pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md
@@ -152,12 +142,10 @@ plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
 pokorna2.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
 pomnik_ak.md
-pomnik_powstania.md
 pomnik_witosa.md
 poniatowski.md
 port_praski.md
@@ -175,7 +163,6 @@ reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
@@ -198,7 +185,6 @@ stacja_muzeum.md
 stadion_pkp.md
 stadium.md
 staszic.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
@@ -208,7 +194,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-torwar.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
@@ -219,8 +204,6 @@ underpass-emilii-plater.md
 unique.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 vitkac.md
 wcf.md
 wedel.md
@@ -236,7 +219,6 @@ wszystkich.md
 wtt.md
 zacheta.md
 zachodni_brzezek.md
-zbawiciela.md
 zielonoswiatkowy.md
 zlota44.md
 zwycieska.md

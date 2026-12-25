@@ -1,6 +1,9 @@
 {
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
+  "blk_34627283": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
+  "blk_34627284": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
+  "blk_34627285": "replaced by sf_mirowska_786: Plac Mirowski 10 is built whole in the market's street set (2026-12-24)",
   "blk_151852496": "replaced by zamkowy_pierzeja: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "blk_151852497": "replaced by zamkowy_pierzeja: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "blk_157249691": "replaced by kopernika_8, the block built whole with its balconies (2026-12-22)",
@@ -8,6 +11,7 @@
   "blk_27568844": "replaced by nowy_swiat15 (#1594)",
   "blk_27568846": "replaced by kossakowski (2026-12-18)",
   "blk_28126427": "replaced by aleje28 (#1594)",
+  "blk_25844922": "replaced by torwar: the arena is built whole from the 3D view and photos (2026-12-24)",
   "blk_28251553": "replaced by branicki_ns (#1594)",
   "blk_28513084": "replaced by branicki_ns (#1594)",
   "blk_28923906": "replaced by branicki_ns (#1594)",
@@ -23,6 +27,21 @@
   "pf_b3125": "replaced by mokotowska_23: the house is built whole from photos (2026-12-23)",
   "pf_b3175": "replaced by krakowskie_57_67: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "pf_b3469": "replaced by atlas_tower (Atlas Tower photo rebuild, 2026-12-20)",
+  "blk_30621661": "replaced by kaskada_biuro: the office is built whole from the 3D view (2026-12-24)",
+  "pf_b5886": "replaced by proximo1: the office is built whole (2026-12-24)",
+  "pf_b5579": "replaced by mokotowska_14: the house is built whole from photos (2026-12-23)",
+  "pf_b798": "replaced by komora_celna (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b799": "replaced by dluga_19 (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b800": "replaced by miodowa_23 (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b1844": "replaced by miodowa_26 (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b9090": "replaced by mokotowska_73 (landmarks/krzyzy_houses.gd, 2026-12-22)",
+  "pf_b739": "replaced by mokotowska_71 (landmarks/krzyzy_houses.gd, 2026-12-22)",
+  "pf_b774": "replaced by mokotowska_67 (landmarks/krzyzy_houses.gd, 2026-12-22)",
+  "pf_b9130": "replaced by mokotowska_64 (landmarks/krzyzy_houses.gd, 2026-12-22)",
+  "pf_b9129": "replaced by mokotowska_64 (landmarks/krzyzy_houses.gd, 2026-12-22)",
+  "pf_b6926": "replaced by plac3krzyzy_16 (landmarks/krzyzy_houses.gd, 2026-12-22)",
+  "pf_b9156": "replaced by nowy_swiat_2 (landmarks/krzyzy_houses.gd, 2026-12-23)",
+  "pf_b2145": "replaced by radoslawa_osiedle (landmarks/radoslawa.gd, 2026-12-23)",
   "pf_b5422": "replaced by krakowskie_45_55: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "pf_b5423": "replaced by krakowskie_45_55: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "pf_b5424": "replaced by krakowskie_57_67: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
@@ -30,8 +49,10 @@
   "pf_b5426": "replaced by krakowskie_57_67: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "pf_b5427": "replaced by krakowskie_57_67: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "pf_b5428": "replaced by krakowskie_57_67: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
-  "pf_b5579": "replaced by mokotowska_14: the house is built whole from photos (2026-12-23)",
   "pf_b6721": "replaced by the_nest: Piękna 49 is built whole from photos (2026-12-24)",
-  "pf_b6867": "replaced by krakowskie_45_55: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)"
+  "pf_b6867": "replaced by krakowskie_45_55: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
+  "pf_b754": "replaced by marsz136: the house is built whole from photos (2026-12-24)",
+  "pf_b8230": "replaced by swieto30: the block and its shops are built whole from photos (2026-12-24)",
+  "pf_b8231": "replaced by swieto30: the block and its shops are built whole from photos (2026-12-24)"
  }
 }

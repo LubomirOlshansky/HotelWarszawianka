@@ -12,7 +12,7 @@ const ShowCars := preload("res://scripts/show_cars.gd")
 const SNOW := Color("#f4f7fb")
 const ORANGE := Color("#e8741e")
 const NEEDLES: Array[Color] = [Color("#1f5a37"), Color("#2a6b42")]
-const IDS := ["plough", "show_roof_tree", "tree", "sledge", "tow_sledge", "empty_sledge", "snowman", "snowball", "snowfall", "bobble", "skis", "shovel", "drift", "snowcap", "broom", "show_maluch_red", "star"]
+const IDS := ["plough", "bauble", "rink", "sleigh", "show_roof_tree", "tree", "sledge", "tow_sledge", "empty_sledge", "snowman", "snowball", "snowfall", "bobble", "skis", "shovel", "drift", "snowcap", "broom", "show_maluch_red", "star", "cleared"]
 
 
 static func mesh(id: String) -> ArrayMesh:
@@ -33,6 +33,9 @@ static func mesh(id: String) -> ArrayMesh:
 				for z: float in [-0.08 - 0.04 * turn, 0.08 + 0.04 * turn]:
 					var gold := Models.fin(Color("#ffcf33") if turn == 0 else Color("#e8382c"))
 					s.quad(xf * (c[0] + Vector3(0, 0, z)), xf * (c[1] + Vector3(0, 0, z)), xf * (c[2] + Vector3(0, 0, z)), xf * (c[3] + Vector3(0, 0, z)), gold, Vector3(0, 0, signf(z)))
+		"bauble": _bauble(s)
+		"rink": _rink(s)
+		"sleigh": _sleigh(s)
 		"snowman": _snowman(s)
 		"snowball": _lump(s, Vector3.ZERO, 0.24, Models.fin(SNOW))
 		"snowfall":  # a slab of roof snow that breaks up as it goes
@@ -51,6 +54,9 @@ static func mesh(id: String) -> ArrayMesh:
 		"drift":  # what the plough's blade pushes ahead and to the kerb
 			for k: Array in [[-0.9, 0.0, 0.34], [-0.2, -0.3, 0.42], [0.6, -0.55, 0.5], [1.35, -0.7, 0.42]]:
 				_lump(s, Vector3(k[0], 0.2, k[1]), k[2], Models.fin(SNOW))
+		"cleared":  # where a roof has just been shovelled: its own colour, in "paint", with a ragged edge
+			for k: Array in [[0.0, 0.0, 1.5, 1.7], [0.16, 0.5, 1.6, 0.9], [-0.18, -0.45, 1.5, 1.0]]:
+				s.box(Vector3(k[0], 0.05 + 0.012 * absf(k[1]), k[1]), Vector3(k[2], 0.08, k[3]), Models.fin(Color.WHITE, Models.PAINT))
 		"snowcap":  # last night's snow on a roof nobody has brushed
 			s.box(Vector3(0.0, 0.07, 0.0), Vector3(1.05, 0.16, 1.25), Models.fin(SNOW))
 	return s.mesh()
@@ -97,6 +103,51 @@ static func _spruce(s: Models.Shape, xf: Transform3D, h: float, r: float, dresse
 				s.box(at, Vector3.ONE * 0.2, Models.fin([Color("#e8283c"), Color("#f2c230"), Color("#f4f4f0")][(k / 2 + t) % 3]))
 	if dressed:
 		s.box(xf * Vector3(0.0, h + 0.1, 0.0), Vector3(0.36, 0.36, 0.12), Models.fin(Color("#ffd84a")))
+
+
+## The city tree's bauble, 1 m in radius round its own middle (the cast scales it): a gold belt and pale spots, so that
+## one sees it roll, and the cap it hung on.
+static func _bauble(s: Models.Shape) -> void:
+	var at := func(ring: int, seg: int) -> Vector3:
+		var a := PI * ring / 12.0
+		var b := TAU * seg / 16.0
+		return Vector3(cos(a), sin(a) * cos(b), sin(a) * sin(b))
+	for ring in 12:
+		for seg in 16:
+			var c := Color("#d3202b") if (ring + seg) % 2 == 0 else Color("#e2333b")
+			if ring in [5, 6]:
+				c = Color("#ffc93a") if seg % 4 < 2 else Color("#fff3d0")
+			elif ring in [2, 9] and seg % 4 == 0:
+				c = Color("#fff3d0")
+			var p: Array[Vector3] = [at.call(ring, seg), at.call(ring, seg + 1), at.call(ring + 1, seg + 1), at.call(ring + 1, seg)]
+			if ring > 0:
+				s.tri(p[0], p[1], p[2], Models.fin(c), p[0] + p[2])
+			if ring < 11:
+				s.tri(p[0], p[2], p[3], Models.fin(c), p[0] + p[2])
+	s.box(Vector3(1.05, 0.0, 0.0), Vector3(0.22, 0.34, 0.34), Models.fin(Color("#d9a520")))
+
+
+## An ice rink for a square, 17 by 11 m, with its boards.
+static func _rink(s: Models.Shape) -> void:
+	s.box(Vector3(0.0, 0.12, 0.0), Vector3(17.0, 0.24, 11.0), Models.fin(Color("#a9d4ea")))
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(0.0, 0.5, side * 5.6), Vector3(17.4, 1.0, 0.2), Models.fin(Color("#d8342c")))
+		s.box(Vector3(side * 8.6, 0.5, 0.0), Vector3(0.2, 1.0, 11.4), Models.fin(Color("#2257d6")))
+
+
+## A red sleigh with a driver in a red coat and a sack; whoever pulls it is a mover or a cast of its own.
+static func _sleigh(s: Models.Shape) -> void:
+	var red := Models.fin(Color("#c8202a"))
+	var gold := Models.fin(Color("#ffc93a"))
+	for x: float in [-0.6, 0.6]:
+		s.box(Vector3(x, 0.08, -0.1), Vector3(0.1, 0.12, 3.2), gold)
+		s.box(Vector3(x, 0.45, -1.65), Vector3(0.1, 0.8, 0.12), gold)
+	s.box(Vector3(0.0, 0.6, 0.1), Vector3(1.4, 0.5, 2.5), red)
+	s.box(Vector3(0.0, 1.05, 1.25), Vector3(1.4, 0.9, 0.2), red)
+	s.box(Vector3(0.0, 1.2, 0.75), Vector3(1.1, 1.0, 0.8), Models.fin(Color("#8a5a2c")))
+	s.box(Vector3(0.0, 1.3, -0.2), Vector3(0.75, 0.95, 0.6), Models.fin(Color("#e8283c")))
+	s.box(Vector3(0.0, 1.95, -0.2), Vector3(0.42, 0.42, 0.42), Models.fin(SNOW))
+	s.box(Vector3(0.0, 2.25, -0.2), Vector3(0.46, 0.24, 0.46), Models.fin(Color("#e8283c")))
 
 
 ## A wooden sledge, 1.1 m long, with a child sitting on it or without one but with its rope.

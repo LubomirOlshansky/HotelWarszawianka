@@ -26,9 +26,11 @@ const MDM_SHOPS := {
 }
 ## The landmarks loop: words only the landmarks wear (never a shop's), after WORDS in the atlas:
 ## the parody of the brand on Warsaw Spire's crown, the mall by Rondo Radosława's.
-const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
+const LANDMARK_WORDS := ["GROSIK", "NIKS", "SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
 		# BGK's roof (F, 2026-11-20): the energy group as the parody PEGE, its name in two words.
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
+		# Elektrownia's two kiosks (works.gd), 2026-12-23.
+		"PALCE LIZAĆ", "ZUPA MOC",
 		"METROPOLKA", "MAJAMI", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
 		# First scene item 3: the Eastern Wall's stores (parodies of their roof names).
 		"JUNIOREK", "SAWKA", "WARSIK", "WARSIK SAWKA", "ATOMIK 24H",
@@ -216,7 +218,11 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
 		"PALETY", "PADEL", "KORTY DO PADLA",
 		# The game's own radio station on the roof beside Hotel Warszawa (powstancow.gd).
-		"KEBAB FM 87,3"]
+		"KEBAB FM 87,3",
+		# Świętokrzyska 30, the shops behind the first customer (first_route.gd): parodies of the photos' shops.
+		"KANTYNA", "NAPOLI Z WOLI", "VELVET RYJ", "JAMNIK",
+		# The two northern towers' roof names (28 November 2026 photos), parodies.
+		"HAJSENSE", "WACZEK"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.
