@@ -1932,9 +1932,30 @@ const INFO := {
 	"kozia9": ["Kozia 9",
 			"1974–76, Kuźmienko i Sembrat: blok wspina się po piętrze, okna chowają się w zębach.",
 			"1974-76, Kuźmienko and Sembrat: the block climbs a storey at a time, windows hidden in its teeth."],
-	"jerozolimskie57": ["Aleje Jerozolimskie 57-63",
-			"Rząd kamienic naprzeciw Pałacu: odnowiona czerwona z pomarańczowym dachem (dawna Nowa Jerozolima), biała pod białą płachtą, dwie ozdobne z mansardą i zielone arkady z gablotami.",
-			"The tenement row across from the Palace: the restored red one with the orange roof (where Nowa Jerozolima was), the white one under its white wrap, two ornate ones with zinc mansards, and the green arcades with their showcases."],
+	"jerozolimskie57": ["Aleje Jerozolimskie 57",
+			"Czerwona kamienica po remoncie: loggia na górze, dwa szczyty i ceglany dach. Parter wciąż za parkanem.",
+			"The red tenement after its restoration: a loggia on top, two gables and a tiled roof. The ground floor is still behind a hoarding."],
+	"jerozolimskie_83": ["Aleje Jerozolimskie 83",
+			"Szara, cofnięta kamienica. Całą robotę robi reklama na ścianie sąsiada.",
+			"A grey house that stands back. The advert on the neighbour's wall does all the work."],
+	"jerozolimskie_61": ["Aleje Jerozolimskie 61-63",
+			"Dwie białe kamienice ze wspólnym dziedzińcem pod szklanymi piramidami; w 63 mieszkał kiedyś Lipiński.",
+			"Two white tenements sharing a courtyard under glass pyramids; number 63 was once Lipiński's house."],
+	"jerozolimskie_59": ["Aleje Jerozolimskie 59",
+			"Skromna biała kamienica, a na niej reklama większa od niej samej.",
+			"A modest white house wearing an advert bigger than itself."],
+	"jerozolimskie_55": ["Aleje Jerozolimskie 55",
+			"Żółta kamienica na rogu Pankiewicza, z wieżyczkami na obu końcach.",
+			"The yellow house on the corner of Pankiewicza, with a little tower at each end."],
+	"jerozolimskie_53": ["Aleje Jerozolimskie 53",
+			"Kremowa kamienica z zaokrąglonym rogiem pełnym balkonów.",
+			"A cream tenement whose rounded corner is all balconies."],
+	"jerozolimskie_49": ["Aleje Jerozolimskie 49",
+			"Dwa zaokrąglone wykusze, wielki trójkątny szczyt i zielony dach z miedzi.",
+			"Two round bay windows, a great triangular gable and a green copper roof."],
+	"jerozolimskie_47": ["Aleje Jerozolimskie 47",
+			"Biała secesyjna kamienica na rogu Poznańskiej. Kopułę widać aż spod Pałacu.",
+			"A white Art Nouveau house on the corner of Poznańska. You can see its dome from the Palace."],
 	"smolna_36": ["Smolna 36",
 			"Niższa kamienica z kamiennymi balkonami i dawną pracownią w podwórzu.",
 			"A low tenement with stone balconies and a former courtyard studio."],
@@ -2007,6 +2028,9 @@ const INFO := {
 	"mokotowska_12": ["Mokotowska 12",
 			"Szary olbrzym z wieżyczką i apteką na dole, tuż przy placu.",
 			"A grey giant with a turret, and a pharmacy downstairs, right by the square."],
+	"the_nest": ["Piękna 49",
+			"Trzy szklane pudła krzywo jedno na drugim. Nos wisi nad chodnikiem.",
+			"Three glass boxes, stacked crooked. The nose hangs over the pavement."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -2327,6 +2351,7 @@ const PARTS: Array[String] = [
 	"lazienkowska",
 	"mdm_houses",
 	"zbawiciela_houses",
+	"jerozolimskie",
 	"mirek",
 	"mirowska",
 	"mlotek",
@@ -2337,6 +2362,7 @@ const PARTS: Array[String] = [
 	"nowowiejska",
 	"okolnik",
 	"mokotowska",
+	"the_nest",
 	"old_town",
 	"sad_najwyzszy",
 	"plac",
@@ -2364,6 +2390,7 @@ const PARTS: Array[String] = [
 	"row_235",
 	"row_236",
 	"row_237",
+	"aleje_mid",
 	"frascati",
 	"skyline",
 	"smolna_north",
@@ -2467,9 +2494,9 @@ func _init(builder, map_data: Dictionary) -> void:
 				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
 		if s.has("gone"):
 			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
-		if s["key"] == "smolna23" or s.has("pick_rings"):
-			# Earlier quiet sites count in sites but have no info card.
-			s["pick_id"] = info.size() + 1
+		# The card's place in `info`, not the site's in `sites`: quiet sites before it have no card, and
+		# counting them gave eight houses on Aleje Jerozolimskie their neighbour's card (2026-12-25).
+		s["pick_id"] = info.size() + 1
 		info.append(entry)
 
 
@@ -2999,7 +3026,6 @@ func _find_sites() -> void:
 	_run(&"_find_urzad_miasta", [_landmark(INFO["urzad_miasta"][0])])
 	_run(&"_find_uokik", [_landmark(INFO["uokik"][0])])
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
-	_run(&"_find_jerozolimskie57", [])
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
 	# Sąd Najwyższy and the IPN, the whole complex (sad_najwyzszy.gd, 2026-12-23).
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
@@ -3168,8 +3194,7 @@ func _find_sites() -> void:
 	if not sites.is_empty() and sites[-1]["key"] == "lawrynowicz":
 		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": LW_BRICK, "roof": Color("#6c6a66")}
 	# The Sisters of Charity on Tamka (F's photos, 2026-11-15): LoD2's mass in white plaster and green
-	# copper, the turret is ours. Sites with a card stay before the quiet ones below: the cards
-	# (`info`) skip quiet sites, so a carded site after one gets another site's picking id.
+	# copper, the turret is ours.
 	var szt := _outline_at(SZT_AT)
 	if szt.size() >= 3:
 		_add_site("szarytki", [szt])
@@ -3260,7 +3285,6 @@ func _find_sites() -> void:
 		if not sites.is_empty() and sites[-1]["key"] == "solec_dom":
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
 	# F (2026-11-24): Mirek's tuning workshop, since 2026-12-22 on the empty plot on Emilii Plater (garage.gd's place).
-	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
 	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_run(&"_find_niecala7", [])
@@ -3379,6 +3403,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
 	_run(&"_find_mokotowska", [])
+	_run(&"_find_the_nest", [])
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3428,10 +3453,16 @@ func _find_sites() -> void:
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
 	_run(&"_find_zbawiciela_houses", [])
-	# Quiet houses that replace photo fronts: after every site with a card (they would shift its
-	# picking ID), before the fronts they replace.
+	_run(&"_find_jerozolimskie", [])
+	# Quiet houses that replace photo fronts: before the fronts they replace.
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
+	_run(&"_find_aleje42", [])
+	_run(&"_find_krucza51", [])
+	_run(&"_find_bracka16", [])
+	_run(&"_find_aleje30_32", [])
+	_run(&"_find_aleje21_33", [])
+	_run(&"_find_aleje11_19", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
@@ -3528,7 +3559,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		# Narrow adjoining parcels use the footprint at each pick cell centre.
 		# Marking a whole triangle's bounds there could give the next house's card.
-		_id = 0 if s.has("pick_rings") else k + 1
+		_id = 0 if s.has("pick_rings") else int(s.get("pick_id", 0))
 		_r2 = {"site": key}
 		_walls.clear()
 		_caps.clear()
@@ -3820,6 +3851,24 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_sad_najwyzszy", [s])
 			"zbawiciela":
 				_run(&"_build_zbawiciela", [s])
+			"aleje42":
+				_id = 0  # not tappable
+				_run(&"_build_aleje42", [s])
+			"krucza51":
+				_id = 0  # not tappable
+				_run(&"_build_krucza51", [s])
+			"bracka16":
+				_id = 0  # not tappable
+				_run(&"_build_bracka16", [s])
+			"aleje30_32":
+				_id = 0  # not tappable
+				_run(&"_build_aleje30_32", [s])
+			"aleje21_33":
+				_id = 0  # not tappable
+				_run(&"_build_aleje21_33", [s])
+			"aleje11_19":
+				_id = 0  # not tappable
+				_run(&"_build_aleje11_19", [s])
 			"zbawiciela_plac":
 				_run(&"_build_zbawiciela_plac", [s])
 			"buw":
@@ -4565,7 +4614,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				# Triangle bounds from the angled party walls cross the neighbouring roofs.
 				_id = 0
 				var footprint: PackedVector2Array = _run(StringName("_build_" + key), [s])
-				_id = k + 1
+				_id = s["pick_id"]
 				_mark_zone({"box": s["box"], "zone": [footprint]})
 			"sowa":
 				_run(&"_build_sowa", [s])
@@ -4986,6 +5035,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_mokotowska_14", [s])
 			"mokotowska_12":
 				_run(&"_build_mokotowska_12", [s])
+			"the_nest":
+				_run(&"_build_the_nest", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
 			"smolna23":
@@ -5001,6 +5052,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_brzozowski", [s])
 			"jerozolimskie57":
 				_run(&"_build_jerozolimskie57", [s])
+			"jerozolimskie_83":
+				_run(&"_build_jerozolimskie_83", [s])
+			"jerozolimskie_61":
+				_run(&"_build_jerozolimskie_61", [s])
+			"jerozolimskie_59":
+				_run(&"_build_jerozolimskie_59", [s])
+			"jerozolimskie_55":
+				_run(&"_build_jerozolimskie_55", [s])
+			"jerozolimskie_53":
+				_run(&"_build_jerozolimskie_53", [s])
+			"jerozolimskie_49":
+				_run(&"_build_jerozolimskie_49", [s])
+			"jerozolimskie_47":
+				_run(&"_build_jerozolimskie_47", [s])
 			"nowogrodzka31":
 				_id = 0  # no card, not on the picking grid
 				_run(&"_build_nowogrodzka31", [s])

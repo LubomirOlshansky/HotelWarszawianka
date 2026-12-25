@@ -85,7 +85,7 @@ const CEN_STONE := Color("#bcbaab")     # mapped: the wings and their roof boxes
 const CEN_DECK := Color("#9c9a90")      # the wings' and boxes' roofs
 const CEN_DOOR := Color("#3f4c55")      # the vestibules' dark glass
 const CEN_FASCIA := Color("#e4e2dc")    # mapped white: the slab's edge and the shells' fascia
-const CEN_ROOF := Color("#638898")      # mapped roof colour
+const CEN_ROOF := Color("#8b9cb0")      # pale blue-grey sheet (the 2026 orthophoto)
 const CEN_SOFFIT := Color("#9a968c")    # the shells' underside: the ceiling, lit at night
 const CEN_PILLAR := Color("#bdb8ad")
 ## The shells' grid (local metres): the pillars stand on every other node along u (10 m apart
@@ -97,8 +97,22 @@ const CEN_LOW := 12.0    # the underside at the pillar rows: the pillars' heads 
 const CEN_APEX := 14.2   # the arch's crown between the rows, over the hall
 const CEN_EDGE := 16.0   # the underside at the slab's long edges: the wing tips, 2 m thick
 const CEN_HIGH := 16.5   # the hall's glass goes up into the roof to here
-const CEN_TOP := 18.0
 const CEN_STEPS := 6     # profile pieces per half bay
+## The roof's four long planes, read off the orthophoto and the mapped outline: [v, west end, east
+## end, height]. It falls from both long edges to a gutter over each pillar row and rises to a low
+## ridge between them; the ends are widest at the gutters.
+const CEN_FOLDS := [[-42.6, -65.7, 66.1, 18.0], [-20.6, -69.9, 70.2, 16.7], [0.4, -68.5, 68.7, 17.9],
+		[21.2, -70.0, 70.1, 16.7], [43.2, -65.9, 66.1, 18.0]]
+const CEN_VAULT := Color("#64896a")
+## The six stairs of the passage under the avenue: middle, direction down, half length.
+const CEN_VAULTS := [
+	[Vector2(-1467.3, 672.8), Vector2(-0.9423, 0.3348), 7.0],
+	[Vector2(-1463.4, 685.3), Vector2(-0.9423, 0.3348), 7.0],
+	[Vector2(-1366.8, 639.5), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1363.8, 648.8), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1357.3, 669.2), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1469.4, 652.2), Vector2(-0.9423, 0.3348), 7.0],
+]
 const CEN_END := Color("#b9b7b0")  # the shells' end faces, grey under the white fascia
 
 ## The station hall's glass box under the flat overhanging slab, and under the slab the roof's
@@ -132,24 +146,11 @@ func _build_centralna(site: Dictionary) -> void:
 		var l := _local(p)
 		_lbox(l.x, l.y, 0.55, 0.55, g - 0.4, g + CEN_LOW + 0.3, CEN_PILLAR, M_STONE)
 		_collide(_rect(l.x, l.y, 0.55, 0.55))
-	# The slab: straight white edges down to the wing tips, the mapped roof colour on top in a
-	# faint checker of panels over the shells' bays (every panel cut to the slab's outline; the
-	# end ones reach past it).
+	# The slab: white edges down to the wing tips, and the folded sheet roof on top of it.
 	var slab: PackedVector2Array = site.get("slab", _rect(0.0, 0.0, 70.0, 43.0))
 	_centralna_shells(g, slab)
-	_prism(slab, g + CEN_EDGE, g + CEN_TOP, CEN_FASCIA, none, M_STONE)
+	_centralna_roof(g)
 	_mode = M_STONE
-	var vb := [-44.0]
-	vb.append_array(CEN_SHELL_V.slice(0, 9, 2))
-	vb.append(45.0)
-	for j in vb.size() - 1:
-		for i in 14:
-			var u0 := -80.0 if i == 0 else CEN_SHELL_U0 - 5.0 + i * 10.0
-			var u1 := 80.0 if i == 13 else CEN_SHELL_U0 + 5.0 + i * 10.0
-			var cell := PackedVector2Array([_w(u0, vb[j]), _w(u1, vb[j]), _w(u1, vb[j + 1]), _w(u0, vb[j + 1])])
-			for piece in Geometry2D.intersect_polygons(cell, slab):
-				if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
-					_cap(piece, g + CEN_TOP, CEN_ROOF.darkened(0.03) if (i + j) % 2 == 1 else CEN_ROOF)
 	# The dusk loop (2026-10-31): small warm-white lamps along the slab's edge, every ~5 m,
 	# 0.6 m under its top, 0.08 m proud of it (0.8 m: smaller ones were under a pixel from
 	# the driving camera).
@@ -164,12 +165,125 @@ func _build_centralna(site: Dictionary) -> void:
 		for n in count:
 			var t := (float(n) + 0.5) / float(count)
 			var p := ea.lerp(eb, t) + eo * 0.08
-			var y := g + CEN_TOP - 0.6
+			var y := g + _centralna_roof_y(_local(p).y) - 0.6
 			var l := along * 0.4
 			_quad(Vector3(p.x - l.x, y - 0.4, p.y - l.y), Vector3(p.x + l.x, y - 0.4, p.y + l.y),
 					Vector3(p.x + l.x, y + 0.4, p.y + l.y), Vector3(p.x - l.x, y + 0.4, p.y - l.y),
 					Vector3(eo.x, 0.0, eo.y), lamp)
 	_mode = M_STONE
+	for row: Array in CEN_VAULTS:
+		_centralna_vault(row[0], row[1], row[2])
+
+
+## One of the green steel roofs over the stairs to the passage (orthophoto; street photos of May
+## 2026): a barrel of ribbed sheet 14 m long on fat round posts, a low stone wall under the glass on
+## three sides, posters towards the pavement. The middle of the plan, then the direction down the stair.
+func _centralna_vault(at: Vector2, down: Vector2, half: float) -> void:
+	const HW := 2.7
+	var side := Vector2(-down.y, down.x)
+	var foot := _ground_under(_oriented_box(at, down, side, half, HW))
+	_mode = M_STONE
+	# The barrel in five strips, drawn from both sides: players see it from above, drivers from below.
+	var arc := [Vector2(-1.0, 3.1), Vector2(-0.72, 3.75), Vector2(-0.28, 4.1), Vector2(0.28, 4.1), Vector2(0.72, 3.75), Vector2(1.0, 3.1)]
+	for k in 5:
+		var p: Vector2 = arc[k]
+		var q: Vector2 = arc[k + 1]
+		var a := at + side * (p.x * (HW + 0.35))
+		var b := at + side * (q.x * (HW + 0.35))
+		var e := down * (half + 0.4)
+		var n2 := side * (p.y - q.y) * -1.0
+		var normal := Vector3(-n2.x, (q.x - p.x) * (HW + 0.35), -n2.y).normalized()
+		var tone := CEN_VAULT.lightened([0.0, 0.05, 0.12, 0.07, 0.02][k])
+		var v0 := Vector3(a.x - e.x, foot + p.y, a.y - e.y)
+		var v1 := Vector3(a.x + e.x, foot + p.y, a.y + e.y)
+		var v2 := Vector3(b.x + e.x, foot + q.y, b.y + e.y)
+		var v3 := Vector3(b.x - e.x, foot + q.y, b.y - e.y)
+		_quad(v0, v1, v2, v3, normal, tone)
+		var drop := Vector3(0.0, -0.08, 0.0)
+		_quad(v3 + drop, v2 + drop, v1 + drop, v0 + drop, -normal, CEN_VAULT.darkened(0.3))
+	for s: float in [-1.0, 1.0]:
+		var edge := side * (s * HW)
+		_prism(_oriented_box(at + edge, down, side, half, 0.16), foot - 0.3, foot + 0.75, CEN_STONE, CEN_STONE.lightened(0.08), M_STONE)
+		_collide(_oriented_box(at + edge, down, side, half, 0.16))
+		for u: float in [-0.92, -0.31, 0.31, 0.92]:
+			_prism(_oriented_box(at + edge + down * (half * u), down, side, 0.12, 0.1), foot + 0.7, foot + 3.2, CEN_VAULT, CEN_VAULT, M_STONE)
+		_prism(_oriented_box(at + edge, down, side, half, 0.07), foot + 2.45, foot + 2.62, CEN_VAULT, CEN_VAULT, M_STONE)
+		for k in 3:  # posters behind glass in the bays
+			var c := at + edge + down * (half * (k - 1) * 0.62)
+			var face: Color = [Color("#2f77b8"), Color("#e6dfcf"), Color("#8fa9a6"), Color("#b8563f"), Color("#d8a63c")][(k + absi(int(at.x + at.y)) + (0 if s < 0.0 else 1)) % 5]
+			_prism(_oriented_box(c, down, side, half * 0.24, 0.04), foot + 0.7, foot + 2.5, face, face, M_STONE)
+	# The stair's dark mouth, and the wall across its deep end.
+	var mouth := _oriented_box(at - down * 0.15, down, side, half - 0.3, HW - 0.3)
+	_cap(mouth, foot + 0.05, Color("#3c3f42"))
+	for k in 6:
+		_cap(_oriented_box(at - down * (half * 0.86 - 0.75 * k), down, side, 0.17, HW - 0.4), foot + 0.09, CEN_STONE.darkened(0.08 * k))
+	var end := _oriented_box(at + down * half, down, side, 0.16, HW)
+	_prism(end, foot - 0.3, foot + 0.75, CEN_STONE, CEN_STONE.lightened(0.08), M_STONE)
+	_collide(end)
+
+
+## The roof's height over the ground at `v` across the hall.
+func _centralna_roof_y(v: float) -> float:
+	for k in CEN_FOLDS.size() - 1:
+		if v <= CEN_FOLDS[k + 1][0]:
+			return lerpf(CEN_FOLDS[k][3], CEN_FOLDS[k + 1][3], clampf(inverse_lerp(CEN_FOLDS[k][0], CEN_FOLDS[k + 1][0], v), 0.0, 1.0))
+	return CEN_FOLDS[-1][3]
+
+
+## The folded roof (orthophoto, 2026-12-25): four planes of pale sheet, the seams every ten metres
+## with their rows of anchors, rust along the two gutters, two white hatches, and the white fascia
+## that follows the folds round both ends.
+func _centralna_roof(g: float) -> void:
+	var seam := CEN_ROOF.darkened(0.2)
+	var at := func(u: float, v: float, lift: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, g + _centralna_roof_y(v) + lift, p.y)
+	# A flat strip on one plane, from (u0, v0) to (u1, v1), `half` metres to each side in u or v.
+	var strip := func(u0: float, v0: float, u1: float, v1: float, across: Vector2, col: Color, lift: float) -> void:
+		var a: Vector3 = at.call(u0 - across.x, v0 - across.y, lift)
+		var b: Vector3 = at.call(u0 + across.x, v0 + across.y, lift)
+		var c: Vector3 = at.call(u1 + across.x, v1 + across.y, lift)
+		var d: Vector3 = at.call(u1 - across.x, v1 - across.y, lift)
+		var n := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, n if n.y > 0.0 else -n, col)
+	_mode = M_STONE
+	for k in CEN_FOLDS.size() - 1:
+		var f: Array = CEN_FOLDS[k]
+		var e: Array = CEN_FOLDS[k + 1]
+		var a: Vector3 = at.call(f[1], f[0], 0.0)
+		var b: Vector3 = at.call(f[2], f[0], 0.0)
+		var c: Vector3 = at.call(e[2], e[0], 0.0)
+		var d: Vector3 = at.call(e[1], e[0], 0.0)
+		var n := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, n if n.y > 0.0 else -n, CEN_ROOF.darkened(0.07) if k % 2 == 0 else CEN_ROOF.lightened(0.09))
+		# The fascia round both ends of this plane.
+		for side in 2:
+			var p0: Vector3 = a if side == 0 else b
+			var p1: Vector3 = d if side == 0 else c
+			var foot0 := Vector3(p0.x, g + CEN_EDGE, p0.z)
+			var foot1 := Vector3(p1.x, g + CEN_EDGE, p1.z)
+			var out := (p1 - p0).cross(Vector3.UP).normalized()
+			if out.dot(Vector3(_a.x, 0.0, _a.y)) * (-1.0 if side == 0 else 1.0) < 0.0:
+				out = -out
+			_quad(foot0, foot1, p1, p0, out, CEN_FASCIA)
+		var v0: float = f[0] + 0.5
+		var v1: float = e[0] - 0.5
+		for i in 13:
+			var u := -60.0 + 10.0 * i
+			strip.call(u, v0, u, v1, Vector2(0.11, 0.0), seam, 0.05)
+			for j in 3:  # the anchors along the seam
+				var v := lerpf(v0, v1, (j + 0.5) / 3.0)
+				strip.call(u - 0.45, v, u + 0.45, v, Vector2(0.0, 0.32), seam.darkened(0.28), 0.08)
+	for end: Array in [CEN_FOLDS[0], CEN_FOLDS[-1]]:
+		_wall(_w(end[1], end[0]), _w(end[2], end[0]), g + CEN_EDGE, g + float(end[3]), _b * signf(end[0]), CEN_FASCIA)
+	# Rust along the gutters, and the two hatches on the ridge.
+	for row: Array in [[-20.6, [-66.0, -44.0, -12.0, 60.0]], [21.2, [-64.0, -30.0, 12.0, 34.0, 57.0]]]:
+		for u: float in row[1]:
+			for side: float in [-1.0, 1.0]:
+				var v: float = row[0] + side * 0.6
+				strip.call(u - 5.0, v, u + 5.0, v, Vector2(0.0, 0.42), CEN_ROOF.lerp(Color("#8d6a5c"), 0.45), 0.11)
+	for u: float in [-44.0, 42.0]:
+		_ubox(u - 0.9, u + 0.9, -0.4, 1.2, g + 17.6, g + 18.5, Color("#f1efe9"), M_STONE)
 
 
 ## The roof's underside (photo check on the Mac, 2026-11-01, refs/centralna 1-3): seen from

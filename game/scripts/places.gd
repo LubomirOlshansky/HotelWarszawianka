@@ -45,6 +45,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "centralna_north", "script": preload("res://scripts/centralna_north.gd"), "node": "CentralnaNorth", "tris": 7000, "own": 1},
 	{"key": "centralna_taxis", "script": preload("res://scripts/centralna_taxis.gd"), "node": "CentralnaTaxis", "tris": 780, "own": 0},
 	{"key": "zbawiciela_night", "script": preload("res://scripts/zbawiciela_night.gd"), "node": "ZbawicielaNight", "tris": 800, "own": 0},
+	{"key": "aleje_mid_life", "script": preload("res://scripts/aleje_mid_life.gd"), "node": "AlejeMidLife", "tris": 2600, "own": 0},
 	{"key": "trasa_wz", "script": preload("res://scripts/trasa_wz.gd"), "node": "TrasaWZ", "tris": 20300, "own": 0},
 	{"key": "patelnia", "script": preload("res://scripts/patelnia.gd"), "node": "Patelnia", "tris": 19300, "own": 0},
 	{"key": "plac_pieciu_rogow", "script": preload("res://scripts/plac_pieciu_rogow.gd"), "node": "PlacPieciuRogow", "tris": 10200, "own": 0},

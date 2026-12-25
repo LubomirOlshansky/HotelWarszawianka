@@ -3839,7 +3839,8 @@ func _onz_island() -> void:
 
 
 ## A run of flowers with a clipped hedge at its outer edge, just inside `lawn`, only along the edge
-## that follows the curved tracks through `by`.
+## that follows the curved tracks through `by`. All of the island's planting stays under bumper height
+## (0.4 m, drive_through.gd LOW): a car crosses it as it crosses a lawn, so it must not look like a wall.
 func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 	const BY_TRACK := 1.4
 	for at: Vector2 in by:
@@ -3868,7 +3869,7 @@ func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 		if edge.size() < 2:
 			push_warning("Rondo ONZ: no lawn edge along the track at %s" % at)
 			continue
-		for band: Array in [[0.7, 2.7, 0.35, ONZ_FLOWER_PALE], [0.6, 1.3, 0.55, ONZ_HEDGE]]:
+		for band: Array in [[0.7, 2.7, 0.25, ONZ_FLOWER_PALE], [0.6, 1.3, 0.35, ONZ_HEDGE]]:
 			for inside in Geometry2D.offset_polygon(lawn, -float(band[0]), Geometry2D.JOIN_MITER):
 				for run in Geometry2D.offset_polyline(edge, float(band[1])):
 					for piece in Geometry2D.intersect_polygons(inside, run):
@@ -3941,7 +3942,7 @@ func _onz_paving(lawns: Array[PackedVector2Array], island: PackedVector2Array) -
 func _onz_chevrons(lawns: Array[PackedVector2Array]) -> void:
 	var n := Vector2(ONZ_AXIS.y, -ONZ_AXIS.x)
 	var cube: PackedVector2Array = Geometry2D.offset_polygon(PackedVector2Array(ONZ_VENT), 0.8)[0]
-	for set: Array in [[ONZ_ORANGE, 0.4, ONZ_FLOWER], [ONZ_DARK, 0.3, ONZ_LEAF]]:
+	for set: Array in [[ONZ_ORANGE, 0.32, ONZ_FLOWER], [ONZ_DARK, 0.3, ONZ_LEAF]]:
 		for shape: Array in set[0]:
 			for m: float in [1.0, -1.0]:
 				var bed := PackedVector2Array()
@@ -4463,7 +4464,7 @@ func _sunk_mouth(sk: Dictionary) -> void:
 ## A steel canopy over a pavement flight (its ring): posts along both long sides every ~2.6 m on
 ## the parapet, a beam along each side and across every bay at 2.8 m over the street, glass in
 ## the lower bays only where posters hang (the green Śródmieście canopies carry ads), the roof
-## left open between the beams (the glass there would hide the stair and its people from the
+## left open over the top steps (a whole roof would hide the stair and its people from the
 ## game's camera: the frame reads as the canopy).
 func _sunk_canopy(sk: Dictionary) -> void:
 	var ring: PackedVector2Array = sk["ring"]
@@ -4493,6 +4494,13 @@ func _sunk_canopy(sk: Dictionary) -> void:
 	# Posters behind glass in the two middle bays of both long sides (green canopies only).
 	if str(sk["style"]) != "canopy_green":
 		return
+	# The sheet roof over the deep part of the flight (street photos, May 2026); the top steps stay
+	# open, so the camera still sees people come up and go down.
+	var up := ring[0].distance_to(sk["a"]) < ring[1].distance_to(sk["a"])
+	var t0 := 0.4 if up else -0.02
+	var t1 := 1.02 if up else 0.6
+	var roof := PackedVector2Array([ring[0].lerp(ring[1], t0), ring[0].lerp(ring[1], t1), ring[3].lerp(ring[2], t1), ring[3].lerp(ring[2], t0)])
+	_prism(roof, top + 2.9, top + 3.15, col.darkened(0.1), col.lightened(0.05), M_STONE, M_STONE)
 	var c := 0
 	for sd: Array in sides:
 		var a: Vector2 = sd[0]
@@ -8952,6 +8960,7 @@ func _build_memorial_wolnego_slowa() -> void:
 			Vector3(2.7, -2.46, 0.45)]:
 		_lbox(seat.x, seat.y, seat.z, 0.40, _g - 0.12, _g + 0.45, granite)
 		_cap(_rect(seat.x, seat.y, seat.z * 0.68, 0.24), _g + 0.485, granite.lightened(0.13))
+		_collide_span(_rect(seat.x, seat.y, seat.z, 0.40), _g - 0.12, _g + 0.45)
 	_collide_span(_rect(-2.57, 0.0, 1.12, 1.02), _g - 0.10, _g + 2.64)
 
 

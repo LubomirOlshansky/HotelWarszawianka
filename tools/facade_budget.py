@@ -72,6 +72,9 @@ COST = {
     "curtain": (2, 2, "panes and mullions"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
+    "raked_curtain": (2, 2, "panes"),   # +6 a fin
+    "slab_cladding": (0, 2, "slabs"),
+    "check_film": (0, 1, "cells"),
     "louvre_curtain": (42, 2, "panes and mullions"),
     "standing_seam": (2, 2, "strips"),
     "deep_window": (26, 0, ""),

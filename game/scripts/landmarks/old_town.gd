@@ -7040,6 +7040,15 @@ func _build_hotel(site: Dictionary) -> void:
 ## kept skin's (Bristol). `party` is a neighbour's outline (a shared wall carries no trim).
 ## Specs docs/landmarks/specs/bristol.md and polonia.md.
 const POLONIA_H := 25.5
+## The glazed yard and the roof's boxes (Google's 3D view, 2026-12-25): world corners; then plan
+## point, half length along the avenue, half depth, height over the flat top.
+const POLONIA_COURT: PackedVector2Array = [Vector2(-944.3, 539.4), Vector2(-926.1, 532.9), Vector2(-921.5, 545.7), Vector2(-939.8, 552.2)]
+const POLONIA_CORNER := Vector2(-964.9, 529.7)
+const POLONIA_ROOF := [
+	[Vector2(-927.3, 551.4), 1.5, 2.6, 3.2], [Vector2(-937.2, 528.4), 1.6, 1.0, 1.6], [Vector2(-946.5, 547.1), 1.0, 2.4, 1.4],
+	[Vector2(-950.5, 535.2), 0.5, 3.0, 0.9], [Vector2(-924.1, 526.5), 0.6, 0.6, 1.3], [Vector2(-918.7, 539.9), 2.6, 1.6, 2.0],
+	[Vector2(-918.2, 522.1), 0.6, 0.6, 1.2], [Vector2(-955.9, 539.3), 0.5, 0.5, 1.0], [Vector2(-942.0, 532.9), 0.5, 0.5, 1.2],
+]
 
 
 func _palace_hotel(ring: PackedVector2Array, g: float, h: float, spec: Dictionary, party: PackedVector2Array) -> void:
@@ -7095,7 +7104,21 @@ func _palace_hotel(ring: PackedVector2Array, g: float, h: float, spec: Dictionar
 	var m1 := _inset_ring(ring, 2.8)
 	_mode = M_STONE
 	_slope(ring, m0, g + h + 0.35, m1, g + h + 0.35 + mh, slate)
-	_cap(m1, g + h + 0.35 + mh, slate.lightened(0.06))
+	var courts: Array = spec.get("courts", [])
+	_cap_holes(m1, courts, g + h + 0.35 + mh, spec.get("top", slate.lightened(0.06)))
+	for court: PackedVector2Array in courts:
+		# A yard cut through the flat top: walls down `court_deep`, a dark floor, windows on every side.
+		var foot: float = g + h + 0.35 + mh - float(spec["court_deep"])
+		_cap(court, foot, Color("#4a4c4e"))
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			var wide := kit_front_out(a, b, -_out(court, a, b))
+			_kquad(0.0, wide, foot, g + h + 0.35 + mh, 0.0, wall.darkened(0.06))
+			var rows: Array = []
+			for k in 3:
+				rows.append(foot + 1.6 + 3.9 * k)
+			kit_panes(_spread(0.8, wide - 0.8, maxi(2, floori(wide / 3.0))), rows, 1.1, 1.8, spec["glass"], 0.05)
 	# Dormers, one every 4.4 m on each public front, each in its edge's frame (u along, v out).
 	var avoid: Vector2 = spec.get("avoid", Vector2(INF, INF))
 	var avoid_r: float = spec.get("avoid_r", 0.0)
@@ -7205,10 +7228,30 @@ func _wide_pediment(fe: Dictionary, g: float, h: float, w: float, wall: Color, t
 				minf(0.24, w * 1.5 / Neon.length_of(word)), spec["tube"]])
 
 
+## `ring` with the corner nearest `at` drawn as an arc that starts `cut` metres before it.
+func _round_corner(ring: PackedVector2Array, at: Vector2, cut: float) -> PackedVector2Array:
+	var near := 0
+	for i in ring.size():
+		if ring[i].distance_to(at) < ring[near].distance_to(at):
+			near = i
+	var c := ring[near]
+	var a := c.move_toward(ring[(near + ring.size() - 1) % ring.size()], cut)
+	var b := c.move_toward(ring[(near + 1) % ring.size()], cut)
+	var out := PackedVector2Array()
+	for i in ring.size():
+		if i != near:
+			out.append(ring[i])
+			continue
+		for k in 5:
+			var t := k / 4.0
+			out.append(a.lerp(c, t).lerp(c.lerp(b, t), t))
+	return out
+
+
 ## Hotel Polonia Palace (1913), Al. Jerozolimskie 45: the one grand hotel that came through the
 ## Uprising standing. Built whole (the OSM outline is a low shed) from the outline's `ring`.
 func _build_polonia(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
+	var ring := _round_corner(site["ring"], POLONIA_CORNER, 4.5)
 	var party := _landmark("Hotel Metropol")
 	# F's photos (2026-11-08): warm cream stone, a pale ground floor of tall shop windows, long
 	# balconies on the first and fourth floors, a steep grey-blue zinc mansard a storey and a half
@@ -7218,8 +7261,14 @@ func _build_polonia(site: Dictionary) -> void:
 			"wall": Color("#e2d0aa"), "base": Color("#d3c19c"), "trim": Color("#efe5cf"), "slate": Color("#626b72"),
 			"glass": Color("#353a40"), "name": "POLONIA PALACE", "name_w": 6.6, "board": Color("#3a1f24"),
 			"tube": Color(1.0, 0.85, 0.5), "whole": true, "canopy": Color("#6b2a2f"),
-			"mansard_h": 5.6, "pediment_w": 8.5, "name_high": "POLONIA PALACE HOTEL",
-			"balcony_rows": [9.2, 20.4]}, party)
+			"mansard_h": 5.6, "pediment_w": 11.3, "name_high": "POLONIA PALACE HOTEL",
+			"balcony_rows": [9.2, 20.4],
+			"top": Color("#98a4ac"), "courts": [POLONIA_COURT], "court_deep": 13.0}, party)
+	# The roof's sheet falls from a low ridge round the yard; the lift heads and flues stand on it.
+	_g = _ground_under(ring)
+	var top := POLONIA_H + 5.95
+	for row: Array in POLONIA_ROOF:
+		_mh_box(row[0], Vector2(0.9423, -0.3348), Vector2(row[1], row[2]), top - 0.2, top + float(row[3]), Color("#a9afb0"), Color("#7c868d"))
 	_collide(ring)
 
 
