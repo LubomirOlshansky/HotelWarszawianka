@@ -9094,6 +9094,12 @@ func _build_ilmet(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	]))
 	_prism(wp_ring, base, wp_top, ILMET_CREAM, ILMET_ROOF, M_STONE, M_STONE)
 	_parapet(wp_ring, wp_top, 0.65, ILMET_FRAME)
+	# The curtain wall's piers stand up to ~1 m proud of the mapped edge: a thin solid strip along the north front (check_colliders kind T).
+	var wn_edge := (p_n_junc - p_nw).normalized()
+	var wn_prud := Vector2(wn_edge.y, -wn_edge.x)
+	if wn_prud.y > 0.0:
+		wn_prud = -wn_prud
+	_collide(kit_ccw(PackedVector2Array([p_nw, p_n_junc, p_n_junc + wn_prud * 1.0, p_nw + wn_prud * 1.0])))
 
 	# West podium north front (Prosta / Rondo ONZ, hero): 6-storey silver-blue glass curtain wall.
 	var wn_dir := (p_n_junc - p_nw).normalized()
@@ -9115,6 +9121,10 @@ func _build_ilmet(zone: PackedVector2Array, _spec: Dictionary) -> void:
 		var u0: float = bx[0]
 		var u1: float = bx[1]
 		var bw := u1 - u0
+		# The box stands proud of the mapped outline: its footprint is solid too (check_colliders kind T).
+		_collide(kit_ccw(PackedVector2Array([
+			p_nw + wn_dir * u0 + wn_out * 0.04, p_nw + wn_dir * u1 + wn_out * 0.04,
+			p_nw + wn_dir * u1 + wn_out * port_depth, p_nw + wn_dir * u0 + wn_out * port_depth])))
 		kit_face(0.0)
 		kit_pier_slots([u0 + 0.55, (u0 + u1) * 0.5, u1 - 0.55], base, port_pier_top,
 				1.15, port_depth, ILMET_BEIGE, false)
