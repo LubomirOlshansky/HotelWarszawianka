@@ -8,28 +8,33 @@
 #   tools/release.sh --promote --phone-ok="who, which phones"
 #                                              a candidate's own files, not a rebuild, to them later
 # The gate, on the exact commit (docs/build-train.md): tools/release_evidence.py proves CI's newest
-# `verify` and a nightly of every local step on that very commit (dispatched on the release branch),
-# then the `local` steps of tools/ci_steps.txt run again on this Mac (Metal, macOS). The fast gate
-# leaves the longest ones to that nightly (gate_slow below; `streaming` only with --thorough);
-# --thorough runs all of them here. A step that fails or only warns stops
-# the build unless tools/release_known_red.txt names it with a reason.
-# Builds in a fresh folder outside the checkout, so uncommitted work is never touched.
+# `verify` and a nightly of every local step on that very commit (dispatched on the release branch).
+# Those steps are not run again here; --thorough runs them on this Mac too (Metal, macOS, and
+# `streaming`, which only a Mac runs). A step that fails or only warns stops the build unless
+# tools/release_known_red.txt names it with a reason.
+# Where the apps are built:
+#   default    on this Mac, in a fresh folder outside the checkout (uncommitted work is never touched)
+#   --github   by the `release` workflow on GitHub; this Mac fetches, signs and uploads. Once, before
+#              the first: python3 -I tools/release_github.py setup --stats-key=game/data/stats_key.json
+#              --ref must then be a branch of origin whose head is the commit (a release branch).
 #
 # usage: tools/release.sh [--ios] [--android] [options]     (neither flag: both)
 #   --ref=REF          what to build (default origin/main, fetched first)
 #   --dir=PATH         build folder (default /private/tmp/aw-release); wiped and refilled
 #   --ios-build=N      force the iOS build number (default: last uploaded + 1)
 #   --android-code=N   force the Android version code (default: last uploaded + 1)
-#   --skip-bake        reuse the folder's prebuilt sectors (only with --keep)
+#   --github           take the apps GitHub built (above); no bake and no export here
+#   --run=ID           the apps of that finished `release` run (after a failed upload; implies --github)
+#   --skip-bake        reuse the folder's prebuilt sectors (only with --keep; never for iOS after Android's)
 #   --keep             don't wipe the build folder (a re-run after a failed upload)
 #   --open-beta        go on to the outside testers once both uploads are in
-#   --thorough         the gate with every local step, hours (overnight)
+#   --thorough         the gate with every local step on this Mac too, hours (overnight)
 #   --promote          send the candidate, for the stores the candidate has (--ios / --android: only that one)
 #   --phone-ok=TEXT    the phone check's record for --promote and --open-beta (promoted.log) (docs/store/release.md)
-#   --gate-only        build folder, bake and gate, then stop
+#   --gate-only        the gate (with --thorough: build folder and bake first), then stop
 #   --no-gate          build without the gate: internal only, never becomes a candidate
 #   --notes=DIR        what's new: en-GB.txt and pl-PL.txt (up to 500 characters each); step 1 needs it
-#   --no-upload        build and sign only (the AAB goes to ~/Downloads, the iOS archive stays)
+#   --no-upload        build and sign only (the AAB goes to ~/Downloads, the iOS archive or .ipa stays)
 #   --check-keys       only say which keys are there and whether the stores accept them
 #
 # Keys, none of them in git (docs/store/release.md, "Keys"), all in ~/.config/aroundwarsaw/:
@@ -48,13 +53,11 @@
 set -e
 setopt pipefail
 self=${0:A}
-# Local steps the fast gate skips: soaks and walks of ten minutes and more.
-gate_slow=(streaming sectororder first10-run trzy-mosty police-soak life-soak lanedrive-grounded)
 export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8  # fastlane refuses other locales
 root=${AW_ROOT:-${0:A:h:h}}  # AW_ROOT: the checkout to copy from
 safe_rm=${0:A:h}/safe_rm.py  # every folder clear goes through it, never `rm -rf $var` (CLAUDE.md)
 do_ios=0 do_android=0 ref=origin/main dir=/private/tmp/aw-release
-ios_build= android_code= skip_bake=0 keep=0 promote=0 open_beta=0 thorough=0 phone_ok= gate=1 gate_only=0 upload=1 check_keys=0 notes=
+ios_build= android_code= skip_bake=0 keep=0 promote=0 open_beta=0 thorough=0 phone_ok= gate=1 gate_only=0 upload=1 check_keys=0 notes= github=0 run_id=
 for arg in "$@"; do
 	case $arg in
 		--ios) do_ios=1 ;;
@@ -73,6 +76,8 @@ for arg in "$@"; do
 		--no-gate) gate=0 ;;
 		--notes=*) notes=${${arg#*=}:a} ;;
 		--check-keys) check_keys=1 ;;
+		--github) github=1 ;;
+		--run=*) run_id=${arg#*=} github=1 ;;
 		--no-upload) upload=0 ;;
 		-h|--help) sed -n '2,/^set -e/p' $0 | sed '$d'; exit 0 ;;
 		*) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -85,6 +90,12 @@ if (( open_beta )) && [[ -z ${phone_ok//[[:space:]]/} ]]; then
 fi
 (( gate_only && ! gate )) && { echo "--gate-only and --no-gate contradict" >&2; exit 2 }
 (( skip_bake && ! keep )) && { echo "--skip-bake needs --keep" >&2; exit 2 }
+(( github && (skip_bake || keep) )) && { echo "--keep and --skip-bake are for a build on this Mac; use --run=ID" >&2; exit 2 }
+[[ -z $run_id || $run_id == <-> ]] || { echo "--run takes a run's number" >&2; exit 2 }
+(( github )) && [[ $ref != origin/* ]] && { echo "--github needs --ref=origin/BRANCH" >&2; exit 2 }
+[[ -n $run_id && -n "$ios_build$android_code" ]] && { echo "--run brings its own build numbers" >&2; exit 2 }
+# Without a folder, a bake and local steps of its own: GitHub builds, and CI's evidence is the gate.
+local_folder=$(( ! github || thorough ))
 
 team=S6PVT5UP7G
 package=com.olshanskysoft.nocnawarszawa
@@ -205,11 +216,14 @@ next_number() {  # next_number <last recorded> <store's latest or empty>
 	if [[ -n $2 ]] && (( $2 > n )); then n=$2; fi
 	print $(( n + 1 ))
 }
+if [[ -n $run_id ]]; then :
+else
 if (( do_ios )) && [[ -z $ios_build ]]; then ios_build=$(next_number $(last ios) "$(store_ios)"); fi
 if (( do_android )) && [[ -z $android_code ]]; then android_code=$(next_number $(last android) "$(store_android)"); fi
+fi
 
 # --- build folder --------------------------------------------------------------------------
-step "build folder $dir from $ref"
+step "$ref"
 if [[ $ref == origin/* ]]; then git -C $root fetch -q origin ${ref#origin/}; fi
 full=$(git -C $root rev-parse $ref) sha=${$(git -C $root rev-parse --short $ref)}
 if (( keep )) && [[ "$(cat $dir/RELEASE_SHA 2>/dev/null)" != $sha ]]; then
@@ -227,10 +241,13 @@ if (( gate )); then
 		--known=${0:A:h}/release_known_red.txt || { echo "refused: no CI evidence for $sha (above)" >&2; exit 1 }
 fi
 if (( ! keep )); then
+	step "build folder $dir"
 	# --dir must be a folder of its own under a temp root or build/ (it is wiped).
 	python3 -I $safe_rm --root /private/tmp --root /tmp --root ${TMPDIR:-/tmp} --root $root/build --mkdir $dir
 	# The commit resolved once above, never $ref again: a merge landing meanwhile must not be packaged.
 	git -C $root archive $full | tar -x -C $dir
+fi
+if (( ! keep && local_folder )); then
 	for p in game/.godot game/icons game/android game/data/stats_key.json game/map/terrain.json; do
 		[[ -e $root/$p ]] || { echo "missing $root/$p (see the header)" >&2; exit 1 }
 		rsync -a $root/$p ${dir}/${p:h}/
@@ -238,7 +255,7 @@ if (( ! keep )); then
 	cp $root/game/map/lod2.* $dir/game/map/
 	[[ -d $root/data ]] && ln -s $root/data $dir/data
 fi
-[[ -s $dir/game/data/stats_key.json ]] || { echo "no PostHog token in the build" >&2; exit 1 }
+(( local_folder )) && { [[ -s $dir/game/data/stats_key.json ]] || { echo "no PostHog token in the build" >&2; exit 1 } }
 print "$sha" > $dir/RELEASE_SHA
 
 cd $dir/game
@@ -247,7 +264,7 @@ if grep -q '^AutopilotPlaytest=' project.godot; then
 fi
 
 # --- bake once for both --------------------------------------------------------------------
-if (( ! skip_bake )); then
+if (( local_folder && ! skip_bake )); then
 	step "import and bake the prebuilt city"
 	godot --headless --path . --import > $dir/import.log 2>&1 || true
 	python3 -I ../tools/bake_sectors.py map > /dev/null
@@ -261,16 +278,12 @@ fi
 
 # --- the gate's second half ----------------------------------------------------------------
 # One verify.sh run per step, so a red step is named and none hides another.
-if (( gate )); then
-	step "gate: the steps CI does not run"
+if (( gate && thorough )); then
+	step "gate: the local steps on this Mac"
 	glog=$conf/gate/$sha
 	python3 -I $safe_rm --root $conf/gate --mkdir $glog
 	red=()
 	for s in $(awk '!/^#/ && $2 == "local" { print $1 }' ../tools/ci_steps.txt); do
-		if (( ! thorough )) && (( ${gate_slow[(Ie)$s]} )); then
-			[[ $s == streaming ]] && print "  Mac only, not run: streaming (--thorough runs it)" || print "  CI     $s (the nightly on $sha above)"
-			continue
-		fi
 		code=0
 		../tools/verify.sh --only=$s --logs=$glog/$s > $glog/$s.txt 2>&1 || code=$?
 		warned=$(grep -cE '^RESULT: PASS .* [1-9][0-9]* warned' $glog/$s.txt || true)
@@ -283,37 +296,142 @@ if (( gate )); then
 	done
 	(( ${#red} == 0 )) || { echo "refused: red on $sha: $red" >&2; exit 1 }
 	print "gate passed on $sha, logs in $glog"
-	(( gate_only )) && exit 0
 fi
+(( gate_only )) && exit 0
+
+# --- GitHub's apps -------------------------------------------------------------------------
+if (( github )); then
+	step "the apps GitHub built from $sha"
+	fetch=(--sha=$full --branch=${ref#origin/} --dir=$dir)
+	if [[ -n $run_id ]]; then
+		which=(); (( do_ios )) && which+=ios; (( do_android )) && which+=android
+		fetch+=(--run=$run_id --platforms=${(j:,:)which})
+	else
+		(( do_ios )) && fetch+=(--ios-build=$ios_build)
+		(( do_android )) && fetch+=(--android-code=$android_code)
+	fi
+	fetched=$dir/build/github.txt
+	mkdir -p $dir/build
+	python3 -I ${0:A:h}/release_github.py fetch $fetch > $fetched || { echo "refused: no apps from GitHub (above)" >&2; exit 1 }
+	github_said() { sed -n "s/^$1=//p" $fetched }
+	(( do_ios )) && ios_build=$(github_said ios_build) ios_tar=$(github_said ios_file)
+	(( do_android )) && android_code=$(github_said android_code) android_built=$(github_said android_file)
+	print "release run $(github_said run)"
+	if (( upload )); then
+		(( do_ios )) && (( ios_build <= $(last ios) )) && { echo "iOS build $ios_build was uploaded already" >&2; exit 1 }
+		(( do_android )) && (( android_code <= $(last android) )) && { echo "Android code $android_code was uploaded already" >&2; exit 1 }
+	fi
+fi
+
+# --- signing and upload, the same for both ways of building --------------------------------
+# $1: the .xcarchive of build $ios_build.
+upload_ios() {
+	local archive=$1 got destination=upload log=$dir/ios-upload.log
+	got=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' $archive/Info.plist)
+	[[ $got == $ios_build ]] || { echo "archive has build $got, expected $ios_build" >&2; exit 1 }
+	# A build on this Mac is signed already (the archive); GitHub's is not, so without an upload it
+	# is still exported once, to a signed .ipa.
+	(( upload || github )) || return 0
+	(( upload )) || destination=export log=$dir/ios-sign.log
+	# No $asc_args here: the API key (App Manager) cannot use the cloud-managed distribution
+	# certificate ("Cloud signing permission error", build 16); the Xcode account sign-in can.
+	cat > $dir/build/ExportOptions.plist <<-EOF
+	<?xml version="1.0" encoding="UTF-8"?>
+	<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+	<plist version="1.0"><dict>
+		<key>method</key><string>app-store-connect</string>
+		<key>destination</key><string>$destination</string>
+		<key>signingStyle</key><string>automatic</string>
+		<key>teamID</key><string>$team</string>
+		<key>uploadSymbols</key><true/>
+		<key>manageAppVersionAndBuildNumber</key><false/>
+	</dict></plist>
+	EOF
+	xcodebuild -exportArchive -archivePath $archive -exportOptionsPlist $dir/build/ExportOptions.plist \
+		-exportPath $dir/build/ios-$destination -allowProvisioningUpdates \
+		> $log 2>&1 || { tail -30 $log; exit 1 }
+	grep -qE 'Upload succeeded|EXPORT SUCCEEDED' $log || { tail -30 $log; exit 1 }
+	if (( ! upload )); then
+		print "iOS build $ios_build signed, not uploaded: $dir/build/ios-export"
+		return 0
+	fi
+	record ios $ios_build
+	print "iOS build $ios_build uploaded to App Store Connect (internal TestFlight after processing)"
+	short=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' $archive/Info.plist)
+	sent_ios=$ios_build
+}
+# $1: the signed AAB of $android_code.
+upload_android() {
+	local aab=$1
+	cp $aab ~/Downloads/
+	print "AAB: ~/Downloads/${aab:t}"
+	(( upload )) || return 0
+	if (( play_ready )); then
+		local meta=$dir/build/play-metadata skip_notes=true l
+		python3 -I $safe_rm --root $dir/build --mkdir $meta
+		if [[ -n $notes ]]; then
+			skip_notes=false
+			for l in en-GB pl-PL; do
+				mkdir -p $meta/$l/changelogs
+				cp $notes/$l.txt $meta/$l/changelogs/$android_code.txt
+			done
+		fi
+		fastlane supply --package_name $package --aab $aab --track internal \
+			--release_status completed --json_key $PLAY_JSON_KEY --metadata_path $meta \
+			--skip_upload_metadata true --skip_upload_images true --timeout 900 \
+			--skip_upload_screenshots true --skip_upload_changelogs $skip_notes
+		record android $android_code
+		sent_android=$android_code
+		print "Play internal testing: version code $android_code"
+	else
+		record android $android_code
+		print "No Google Play key (or no fastlane): upload ~/Downloads/${aab:t} in Play Console,"
+		print "Testing > Open testing > Create new release."
+	fi
+}
+
+if (( github )); then
+	if (( do_ios )); then
+		step "iOS build $ios_build: sign"
+		tar -xzf $ios_tar -C $dir/build
+		archive=$dir/build/AroundWarsaw-$ios_build.xcarchive
+		mv $dir/build/AroundWarsaw.xcarchive $archive
+		upload_ios $archive
+	fi
+	if (( do_android )); then
+		step "Android version code $android_code: sign with the upload key"
+		# jarsigner and keytool of the same Java Godot builds with.
+		if [[ -z $JAVA_HOME ]]; then
+			JAVA_HOME=$(sed -n 's|^export/android/java_sdk_path = "\(.*\)"|\1|p' \
+				$HOME/Library/Application\ Support/Godot/editor_settings-4*.tres(N) /dev/null | tail -1)
+			[[ -n $JAVA_HOME ]] && export JAVA_HOME || unset JAVA_HOME
+		fi
+		key=$HOME/.android-keys/nocnawarszawa-upload.jks
+		[[ -f $key ]] || { echo "no upload key at $key" >&2; exit 1 }
+		aab=$dir/build/${${android_built:t}%-TESTKEY.aab}.aab
+		cp $android_built $aab
+		# The password only in this one command's environment, never an argument or a file.
+		password=$(security find-generic-password -a upload -s nocnawarszawa-android-upload -w) \
+			|| { echo "the upload key's password is not in the login keychain" >&2; exit 1 }
+		AW_KEYSTORE_PASSWORD=$password python3 -I ${0:A:h}/release_github.py sign-aab $aab --keystore=$key
+		unset password
+		upload_android $aab
+	fi
+else
 
 # --- numbers into the build folder ---------------------------------------------------------
 # The numbers and icon lines live only in the build folder's preset (main's preset never
-# carries them: game/icons is not in git).
-presets=$dir/game/export_presets.cfg
-set_opt() {  # set_opt <preset name> <key> <value>: replace the key in that preset, or add it
-	PRESET=$1 KEY=$2 VAL=$3 perl -0pi -e '
-		my ($p, $k, $v) = @ENV{qw(PRESET KEY VAL)};
-		s{(name="\Q$p\E".*?\n\[preset\.\d+\.options\]\n)(.*?)(?=\n\[preset|\z)}{
-			my ($h, $b) = ($1, $2);
-			$b =~ s/^\Q$k\E=.*\n?//m;
-			"$h$k=$v\n$b"
-		}se' $presets
-}
-if (( do_ios )); then
-	set_opt iOS application/version "\"$ios_build\""
-	set_opt iOS icons/icon_1024x1024 '"res://icons/app_icon_1024.png"'
-fi
-if (( do_android )); then
-	set_opt Android version/code $android_code
-	set_opt Android launcher_icons/main_192x192 '"res://icons/android_main_192.png"'
-	set_opt Android launcher_icons/adaptive_foreground_432x432 '"res://icons/android_adaptive_foreground_432.png"'
-	set_opt Android launcher_icons/adaptive_background_432x432 '"res://icons/android_adaptive_background_432.png"'
-fi
+# carries them: tools/store_presets.py).
+python3 -I ${0:A:h}/store_presets.py $dir/game/export_presets.cfg \
+	--ios-build=${ios_build:-} --android-code=${android_code:-}
 print "commit $sha  ios build ${ios_build:--}  android code ${android_code:--}"
 
 # --- iOS -----------------------------------------------------------------------------------
 if (( do_ios )); then
 	step "iOS build $ios_build"
+	# Android's bake leaves typed fences in the folder: an iPhone app must not be made from it.
+	python3 -I ../tools/check_map_data.py --fresh --barriers=panels \
+		|| { echo "refused: the folder's city is not the iPhone's (run without --skip-bake)" >&2; exit 1 }
 	mkdir -p ../build/ios
 	# Fix 3a (2026-12-10): the play stats' and the feedback card's build name (play_stats.gd
 	# BUILD_STAMP). export_ios.sh and export_android.sh write it, but this folder is a git archive
@@ -336,32 +454,7 @@ if (( do_ios )); then
 		-configuration Release -destination generic/platform=iOS -archivePath $archive \
 		-allowProvisioningUpdates $asc_args CODE_SIGN_IDENTITY="Apple Development" archive \
 		> $dir/ios-archive.log 2>&1 || { tail -30 $dir/ios-archive.log; exit 1 }
-	got=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' $archive/Info.plist)
-	[[ $got == $ios_build ]] || { echo "archive has build $got, expected $ios_build" >&2; exit 1 }
-	if (( upload )); then
-		# No $asc_args here: the API key (App Manager) cannot use the cloud-managed distribution
-		# certificate ("Cloud signing permission error", build 16); the Xcode account sign-in can.
-		cat > $dir/build/ExportOptions.plist <<-EOF
-		<?xml version="1.0" encoding="UTF-8"?>
-		<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-		<plist version="1.0"><dict>
-			<key>method</key><string>app-store-connect</string>
-			<key>destination</key><string>upload</string>
-			<key>signingStyle</key><string>automatic</string>
-			<key>teamID</key><string>$team</string>
-			<key>uploadSymbols</key><true/>
-			<key>manageAppVersionAndBuildNumber</key><false/>
-		</dict></plist>
-		EOF
-		xcodebuild -exportArchive -archivePath $archive -exportOptionsPlist $dir/build/ExportOptions.plist \
-			-exportPath $dir/build/ios-upload -allowProvisioningUpdates \
-			> $dir/ios-upload.log 2>&1 || { tail -30 $dir/ios-upload.log; exit 1 }
-		grep -qE 'Upload succeeded|EXPORT SUCCEEDED' $dir/ios-upload.log || { tail -30 $dir/ios-upload.log; exit 1 }
-		record ios $ios_build
-		print "iOS build $ios_build uploaded to App Store Connect (internal TestFlight after processing)"
-		short=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' $archive/Info.plist)
-		sent_ios=$ios_build
-	fi
+	upload_ios $archive
 fi
 
 # --- Android -------------------------------------------------------------------------------
@@ -376,34 +469,9 @@ if (( do_android )); then
 	fi
 	../tools/export_android.sh --skip-city
 	aab=$(ls ../build/android/nocnawarszawa-*-$android_code.aab)
-	cp $aab ~/Downloads/
-	print "AAB: ~/Downloads/${aab:t}"
-	if (( upload )); then
-		if (( play_ready )); then
-			meta=$dir/build/play-metadata
-			python3 -I $safe_rm --root $dir/build --mkdir $meta
-			skip_notes=true
-			if [[ -n $notes ]]; then
-				skip_notes=false
-				for l in en-GB pl-PL; do
-					mkdir -p $meta/$l/changelogs
-					cp $notes/$l.txt $meta/$l/changelogs/$android_code.txt
-				done
-			fi
-			fastlane supply --package_name $package --aab $aab --track internal \
-				--release_status completed --json_key $PLAY_JSON_KEY --metadata_path $meta \
-				--skip_upload_metadata true --skip_upload_images true --timeout 900 \
-				--skip_upload_screenshots true --skip_upload_changelogs $skip_notes
-			record android $android_code
-			sent_android=$android_code
-			print "Play internal testing: version code $android_code"
-		else
-			record android $android_code
-			print "No Google Play key (or no fastlane): upload ~/Downloads/${aab:t} in Play Console,"
-			print "Testing > Open testing > Create new release."
-		fi
-	fi
+	upload_android $aab
 fi
+fi  # built on this Mac
 if (( gate && upload )); then
 	# The candidate keeps its own copy of the notes: step 2 must not pick up later ones.
 	python3 -I $safe_rm --root $conf $conf/candidate-notes; cp -R $notes $conf/candidate-notes
