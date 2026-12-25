@@ -168,7 +168,11 @@ func result(pen: PixelKit, w: int, h: int, t: float, r: Dictionary) -> void:
 	pen.card(x, y, pw, tall, INK, INK)
 	pen.rect(x + 1, y + 1, pw - 2, tall - 2, PLATE)
 	pen.rect(x + 1, y + 1, pw - 2, 12, US if won else THEM)
-	Shapes.word(pen, Words.one("win" if won else "lose"), w * 0.5, y - 18, GOLD if won else WHITE, 3)
+	var title := Words.one("win" if won else "lose")
+	# The title stands half above the card, so a plate keeps the hall's own sign from showing through it.
+	var plate := float(PixelKit.text_w(title, 3) + 16)
+	pen.card(roundf((w - plate) * 0.5), y - 22, plate, 26, PLATE, INK)
+	Shapes.word(pen, title, w * 0.5, y - 18, GOLD if won else WHITE, 3)
 	# The two pairs with the games between them: the winners jump, the others look at their feet.
 	var us: Array = r["us"]
 	var them: Array = r["them"]
