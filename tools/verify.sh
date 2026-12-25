@@ -61,7 +61,7 @@
 # reason (~2 min; `-- --all` the whole map, ~10 min). Since 2026-12-22 also the other way round (kind T,
 # drive_through.gd): a car driven from the streets never stands inside a drawn wall, but for the places
 # listed in game/tools/drive_through_known.tsv. `through-1` to `through-4` are kind T over every sector
-# of the map, a quarter each (nightly: ci_steps.txt `local`).
+# of the map, a quarter each (every landmark and map change: ci_steps.txt `through`).
 # `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
 # lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the

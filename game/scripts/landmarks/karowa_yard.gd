@@ -75,6 +75,7 @@ func _yard_piece(p: Dictionary) -> void:
 	var ring := _rect(0.0, 0.0, L * 0.5, W * 0.5)
 	# the walls from a metre under the ground (a slope shows no gap) up to the eave
 	_prism(ring, g - 1.0, g + eave, PLASTER, none, M_STONE)
+	_collide(ring)
 	var roof_col: Color = p["roof_col"]
 	if p["roof"] == "hip":
 		_hip(0.0, 0.0, L * 0.5 + 0.35, W * 0.5 + 0.35, g + eave, float(p["rise"]), roof_col)
@@ -130,6 +131,7 @@ func _yard_wood_piles() -> void:
 		_b = Vector2(-_a.y, _a.x)
 		_g = map.terrain_height(at.x, at.y)
 		_prism(_rect(0.0, 0.0, 1.3, 0.6), _g - 0.1, _g + 1.0, TIMBER.lightened(0.1), TIMBER.darkened(0.05), M_STONE, M_STONE)
+		_collide_low(_rect(0.0, 0.0, 1.3, 0.6), 1.0)
 
 
 ## The big old house (map 3256, "Kalwaria"): cream plaster ground floor, a dark timber upper
@@ -149,11 +151,13 @@ func _yard_pyramid_house() -> void:
 	# main block: u -4.5..4.5, v -7.7..1.3
 	var main := _rect(0.0, -3.2, 4.5, 4.5)
 	_prism(main, g - 1.0, g + 3.3, cream, none, M_STONE)
+	_collide(main)
 	_prism(_rect(0.0, -3.2, 4.52, 4.52), g + 3.3, g + 5.7, timber, none, M_STONE)
 	_hip(0.0, -3.2, 5.1, 5.1, g + 5.7, 5.2, slate)
 	# the lower wing, hipped
 	var wing := _rect(0.0, 4.5, 7.0, 3.2)
 	_prism(wing, g - 1.0, g + 3.4, cream, none, M_STONE)
+	_collide(wing)
 	_hip(0.0, 4.5, 7.5, 3.7, g + 3.4, 1.9, slate)
 	# the chimney through the main roof
 	_prism(_rect(1.2, -3.2, 0.45, 0.45), g + 6.0, g + 10.2, Color("#8a5a48"), Color("#5a4a44"), M_STONE)

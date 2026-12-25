@@ -501,6 +501,8 @@ func _mm_cross_vault(u0: float, u1: float, v0: float, v1: float, y: float) -> vo
 	var cu := (u0 + u1) * 0.5
 	_lbox(cu, (v0 + v1) * 0.5, (u1 - u0) * 0.5, (v1 - v0) * 0.5, _g - 0.6, y + 0.6, MM_SAND, M_STONE, HM_CLEAR)
 	_mm_shell(Vector2(cu, v0), Vector2(cu, v1), (u1 - u0) * 0.5 + 0.2, y + 0.6, 2.9, 7, Color("#b9c6b4"), 9)
+	# its two ends stand over a metre out of the bazaar's mapped outline, which is the collider there
+	_collide(_rect(cu, (v0 + v1) * 0.5, (u1 - u0) * 0.5, (v1 - v0) * 0.5))
 
 
 ## The skin of a vault from plan point p to q (local), `half` wide each way.
