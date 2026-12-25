@@ -1659,3 +1659,9 @@ okrzei_1a
 karowa_corner_pavilions
 marsz136
 swieto30
+aleje42
+krucza51
+bracka16
+aleje30_32
+aleje21_33
+aleje11_19

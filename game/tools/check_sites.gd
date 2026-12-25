@@ -1439,13 +1439,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var row64_owned := {
 		Vector2(-256.921, 678.172): "min_nauki", Vector2(-260.70, 674.44): "min_nauki",
 		Vector2(-450.255, 240.437): "kiersnowska", Vector2(-442.11, 235.42): "kiersnowska",
+		Vector2(-419.41, 271.406): "bracka16",   # the neighbour has its own model since 2026-12-25 (landmarks/aleje_mid.gd)
 	}
 	for at: Vector2 in row64_owned:
 		var key: String = row64_owned[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: its mapped shell or LoD2 run at %s would stay" % [key, at])
 	for at: Vector2 in [Vector2(-308.028, 709.956), Vector2(-315.48, 653.86),
-			Vector2(-216.503, 717.958), Vector2(-419.41, 271.406),
+			Vector2(-216.503, 717.958),
 			Vector2(-428.529, 208.217), Vector2(-486.16, 211.01)]:
 		if marks.replaces(at):
 			problems.append("Row 64: the neighbour at %s would be dropped" % at)
