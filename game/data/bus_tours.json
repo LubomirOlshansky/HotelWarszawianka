@@ -3,9 +3,9 @@
 	"colour": "#f2e2b0",
 	"dark": "#1f3a2c",
 	"pay": {
-		"first": 150,
+		"first": 110,
 		"again": 40,
-		"star": 8,
+		"star": 16,
 		"photo": 4,
 		"quiz": 10,
 		"respect": 6
@@ -187,7 +187,25 @@
 						"Po prawej święta Anna. W 1949 zjeżdżała ze skarpy. 400 osób trzymało ją dwa tygodnie.",
 						"On the right, St Anne's. In 1949 it was sliding downhill. 400 people held it for two weeks."
 					],
-					"before": 110
+					"before": 55
+				},
+				{
+					"id": "paczek",
+					"m": 885,
+					"line": [
+						"Kierowca, a pączek? Jeden. Na szybko.",
+						"Driver, how about a doughnut? Just one. Quickly."
+					],
+					"who": "riders"
+				},
+				{
+					"id": "student",
+					"m": 1560,
+					"line": [
+						"Ja tu studiowałem. Trzy tygodnie.",
+						"I studied here. For three weeks."
+					],
+					"who": "riders"
 				}
 			],
 			"stops": [
@@ -229,18 +247,19 @@
 								"You bought “bricks” voluntarily, by order. A tax, but with a smile."
 							]
 						}
-					]
+					],
+					"back": 30
 				},
 				{
 					"id": "kopernik",
 					"at": [
-						-434,
-						-482
+						-419,
+						-372
 					],
 					"look": [
-						-445,
-						-455,
-						14
+						-426,
+						-377,
+						5
 					],
 					"name": [
 						"Kopernik",
@@ -260,8 +279,8 @@
 						},
 						{
 							"claim": [
-								"W 1942 wisiał tu rozkaz: zima dłuższa o dwa miesiące. Podpisano: Kopernik.",
-								"In 1942 a notice hung here: winter extended by two months. Signed: Copernicus."
+								"W 1942 wisiał tu rozkaz: zima będzie dłuższa. Podpisano: Kopernik.",
+								"In 1942 a notice hung here: winter will be longer. Signed: Copernicus."
 							],
 							"true": true,
 							"story": [
@@ -269,7 +288,9 @@
 								"March 1942, the underground's work. For the Kiliński statue the Germans took."
 							]
 						}
-					]
+					],
+					"outline": false,
+					"tall": 60
 				},
 				{
 					"id": "prezydencki",
@@ -318,9 +339,9 @@
 						-1318
 					],
 					"look": [
-						-690,
-						-1400,
-						12
+						-724,
+						-1465,
+						10
 					],
 					"name": [
 						"Plac Zamkowy",
@@ -329,7 +350,8 @@
 					"story": [
 						"Kolumna Zygmunta: 1644. Jej stare trzony leżą obok zamku. Tu nic się nie marnuje.",
 						"Sigismund's Column: 1644. Its old shafts lie beside the castle. Nothing goes to waste here."
-					]
+					],
+					"outline": false
 				}
 			]
 		},
@@ -436,7 +458,6 @@
 						-928,
 						542
 					],
-					"before": 95,
 					"from": [
 						-786,
 						558
@@ -444,7 +465,8 @@
 					"line": [
 						"Po lewej hotel Polonia, 1913. Ocalał, więc po wojnie wprowadzili się dyplomaci.",
 						"On the left, Hotel Polonia, 1913. It survived, so after the war the diplomats moved in."
-					]
+					],
+					"tell": 1035
 				},
 				{
 					"id": "sciana",
@@ -459,25 +481,16 @@
 					]
 				},
 				{
-					"id": "palac",
+					"id": "msn",
 					"at": [
-						-1200,
-						250
-					],
-					"photo": true,
-					"look": [
-						-1100,
-						240,
-						40
-					],
-					"from": [
-						-957,
-						103
+						-975,
+						230
 					],
 					"line": [
-						"Po lewej Pałac: 3288 pokoi. Ktoś od 1955 szuka tam wyjścia.",
-						"On the left, the Palace: 3,288 rooms. Someone's been looking for the exit since 1955."
-					]
+						"Po lewej Muzeum Sztuki Nowoczesnej. Na gmach czekało od 2005 do 2024. Sztuka jest cierpliwa.",
+						"On the left, the Museum of Modern Art. It waited for a building from 2005 to 2024. Art is patient."
+					],
+					"tell": 1395
 				},
 				{
 					"id": "metro",
@@ -489,7 +502,8 @@
 					"line": [
 						"Pod nami jedyne miejsce w Warszawie, gdzie metro spotyka metro. Raczej się dogadują.",
 						"Below us, the only place in Warsaw where metro meets metro. They mostly get along."
-					]
+					],
+					"before": 70
 				},
 				{
 					"id": "pekin",
@@ -545,6 +559,23 @@
 						"Po prawej Złote Tarasy, 2007. Szklany dach, który ktoś położył, zanim wystygł.",
 						"On the right, Złote Tarasy, 2007. A glass roof somebody laid before it had cooled."
 					]
+				},
+				{
+					"id": "toaleta2",
+					"m": 1835,
+					"line": [
+						"Pani Lucyno, a ta toaleta to daleko?",
+						"Pani Lucyna, how far is that toilet?"
+					],
+					"who": "riders"
+				},
+				{
+					"id": "palac",
+					"m": 2200,
+					"line": [
+						"Pałac ma 3288 pokoi. Ktoś od 1955 szuka wyjścia.",
+						"The Palace has 3,288 rooms. Someone's been looking for the exit since 1955."
+					]
 				}
 			],
 			"stops": [
@@ -586,7 +617,9 @@
 								"22 July 1952. The constitution was replaced. The square stayed."
 							]
 						}
-					]
+					],
+					"back": 30,
+					"outline": false
 				},
 				{
 					"id": "rotunda",
@@ -635,9 +668,9 @@
 						-85
 					],
 					"look": [
-						-1200,
-						130,
-						40
+						-1235,
+						225,
+						70
 					],
 					"name": [
 						"Pałac Kultury",
@@ -666,7 +699,8 @@
 								"It was, for over 60 years. Now it's Varso. The Palace pretends not to notice."
 							]
 						}
-					]
+					],
+					"tall": 190
 				},
 				{
 					"id": "centralny",
@@ -686,7 +720,8 @@
 					"story": [
 						"Rok 1975, w pośpiechu na wizytę Breżniewa. Obok Varso: 310 metrów, najwyższy wieżowiec Unii.",
 						"1975, built in a rush for Brezhnev's visit. Beside it Varso: 310 metres, the EU's tallest."
-					]
+					],
+					"back": 30
 				}
 			]
 		},
@@ -814,11 +849,11 @@
 						-1990,
 						30
 					],
-					"before": 115,
 					"line": [
 						"Po lewej święty Florian: 75 metrów. Odpowiedź na cerkiew. Praga dyskutuje cegłą.",
 						"On the left, St Florian's: 75 metres. The answer to that church. Praga argues in brick."
-					]
+					],
+					"tell": 1292
 				},
 				{
 					"id": "misie",
@@ -860,15 +895,11 @@
 				},
 				{
 					"id": "tunel",
-					"at": [
-						-560,
-						-1420
-					],
-					"outline": false,
 					"line": [
 						"Tunel pod Starym Miastem. Nad nami król na kolumnie. Proszę nie trąbić.",
 						"The tunnel under the Old Town. There's a king on a column above us. No honking."
-					]
+					],
+					"m": 2590
 				},
 				{
 					"id": "lenin",
@@ -876,11 +907,11 @@
 						-1350,
 						-1257
 					],
-					"before": 150,
 					"line": [
 						"Po lewej pałac na wyspie między jezdniami. Był tu Lenin, jest Muzeum Niepodległości.",
 						"On the left, a palace on a traffic island. It was Lenin's museum. Now it's Independence."
-					]
+					],
+					"tell": 3165
 				},
 				{
 					"id": "synagoga",
@@ -895,6 +926,58 @@
 						"Tu stała Wielka Synagoga. Niemcy wysadzili ją 16 maja 1943 roku.",
 						"The Great Synagogue stood here. The Germans blew it up on 16 May 1943."
 					]
+				},
+				{
+					"id": "wolne",
+					"m": 150,
+					"line": [
+						"A kiedy czas wolny?",
+						"And when is our free time?"
+					],
+					"who": "riders"
+				},
+				{
+					"id": "na_pradze",
+					"m": 1110,
+					"line": [
+						"Ta Praga, nie czeska. Do tamtej jest inny autobus.",
+						"This is Praga, not Prague. For that one you need another bus."
+					]
+				},
+				{
+					"id": "wisla",
+					"m": 1920,
+					"line": [
+						"Wisła. Oba brzegi są pewne, że to one są centrum.",
+						"The Vistula. Each bank is sure that it's the centre."
+					]
+				},
+				{
+					"id": "syrenka",
+					"m": 2350,
+					"line": [
+						"Syrenka to ta z mieczem czy ta na czterech kołach?",
+						"Is the Mermaid the one with the sword or the one on four wheels?"
+					],
+					"who": "riders"
+				},
+				{
+					"id": "zdjecia",
+					"m": 2935,
+					"line": [
+						"Mam czterysta zdjęć. Na trzystu jest szyba.",
+						"I've got four hundred pictures. Three hundred are of the window."
+					],
+					"who": "riders"
+				},
+				{
+					"id": "zapach",
+					"m": 1610,
+					"line": [
+						"Syn mówi, że ten autobus pachnie historią.",
+						"My son says this bus smells of history."
+					],
+					"who": "riders"
 				}
 			],
 			"stops": [
@@ -905,9 +988,9 @@
 						-2275
 					],
 					"look": [
-						780,
-						-2330,
-						14
+						820,
+						-2300,
+						8
 					],
 					"name": [
 						"Dworzec Wileński",
@@ -936,7 +1019,8 @@
 								"Vodka, for a hundred and ten years. I said so at the start, but you were excited."
 							]
 						}
-					]
+					],
+					"back": 30
 				},
 				{
 					"id": "floriana",
@@ -985,9 +1069,9 @@
 						-1385
 					],
 					"look": [
-						-880,
-						-1340,
-						8
+						-800,
+						-1402,
+						6
 					],
 					"name": [
 						"Trasa W-Z",
@@ -1016,7 +1100,8 @@
 								"Piers: 1864. Tower: 1889. The top of the bridge is newer, but it always had good legs."
 							]
 						}
-					]
+					],
+					"outline": false
 				},
 				{
 					"id": "bankowy",
@@ -1025,9 +1110,9 @@
 						-1233
 					],
 					"look": [
-						-1400,
-						-1180,
-						10
+						-1480,
+						-978,
+						6
 					],
 					"name": [
 						"Plac Bankowy",
@@ -1036,7 +1121,8 @@
 					"story": [
 						"Słowacki stoi tam, gdzie do 1989 stał Dzierżyński. Poeta nie przesłuchuje.",
 						"The poet Słowacki stands where Dzerzhinsky stood until 1989. Poets don't interrogate."
-					]
+					],
+					"outline": false
 				}
 			]
 		}
@@ -1100,7 +1186,7 @@
 				"Don't worry, I read it online too."
 			],
 			[
-				"Trójka na szynach. Zdaje.",
+				"Trójka na szynach. Zaliczone.",
 				"A scraped pass. Still a pass."
 			]
 		],
@@ -1134,5 +1220,9 @@
 			"…i o tym właśnie mówię.",
 			"…which is exactly my point."
 		]
+	],
+	"skip": [
+		"Tu mieliśmy stanąć. Trudno, widziałam.",
+		"We were meant to stop there. Never mind, I've seen it."
 	]
 }

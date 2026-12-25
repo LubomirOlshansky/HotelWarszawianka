@@ -16,7 +16,9 @@ seeing in one order only. A route is a list of stretches (`via` in game/data/bus
   {"points": [[x, z], ...]}            as given
 
 The stretches are joined, the corners rounded, and the line is written as points about STEP m apart.
-Each stop of the tour is written with the metre of the route where it stands.
+Each stop of the tour is written with the metre of the route where it stands (`back`: that many metres
+before its point, clear of the queue at the lights), and with the outline of the house at its `look`.
+A sight with `m` and no `at` is small talk at that metre.
 """
 import heapq
 import json
@@ -266,8 +268,10 @@ def outline(data, at):
 
 
 def told(line, s, sight, ring):
-    """The metre where the guide starts on a sight that is abeam at `s`: as `before` says, else when the
+    """The metre where the guide starts on a sight that is abeam at `s`: as `tell` (a metre) or `before` says, else when the
     house comes on the screen."""
+    if "tell" in sight:
+        return float(sight["tell"])
     if "before" in sight:
         return s - float(sight["before"])
     if ring:
@@ -330,11 +334,17 @@ def bake(data, tours, talk=False):
             off, s = along(line, stop["at"])
             if off > STOP_OFF:
                 raise SystemExit(f"bus routes: {tour['id']}: stop {stop['id']} is {off:.0f} m off the line")
-            stops.append(round(s, 1))
+            stops.append(round(s - stop.get("back", 0), 1))
         if stops != sorted(stops):
             raise SystemExit(f"bus routes: {tour['id']}: the stops are not in the order of the line: {stops}")
+        # What glows while she talks at a circle: the building at its `look`.
+        glows = [[] if not stop.get("outline", True) else [round(v, 1) for q in outline(data, stop["look"][:2]) for v in q]
+                for stop in tour["stops"]]
         sights = []
         for sight in tour["sights"]:
+            if "m" in sight:  # talk with no place of its own
+                sights.append({"m": float(sight["m"]), "side": 0})
+                continue
             s = along(line, sight.get("from", sight["at"]))[1]
             ring = outline(data, sight["at"]) if sight.get("outline", True) else []
             row = {"m": round(max(0.0, told(line, s, sight, ring)), 1), "side": side(line, s, sight["at"])}
@@ -346,7 +356,7 @@ def bake(data, tours, talk=False):
                 if tight:
                     raise SystemExit(f"bus routes: {tour['id']}: the photo of {sight['id']} at {s:.0f} m is by the stop at {tight[0]:.0f} m")
             sights.append(row)
-        out[tour["id"]] = {"m": round(length(line)), "stops": stops, "sights": sights,
+        out[tour["id"]] = {"m": round(length(line)), "stops": stops, "glows": glows, "sights": sights,
                 "p": [round(v, 1) for q in line for v in q]}
         if talk:
             print(tour["id"], out[tour["id"]]["m"], "m, stops at", stops)

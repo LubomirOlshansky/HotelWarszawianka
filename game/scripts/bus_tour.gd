@@ -49,6 +49,12 @@ const PASSED := 45.0
 ## Off the way this far (m) the planner leads back to the next circle; on it again within BACK.
 const OFF := 32.0
 const BACK := 14.0
+## The way back joins this far (m) past where the bus left it; after BACK_S s off it a button offers to put it there.
+const REJOIN := 60.0
+const BACK_S := 6.0
+## In the queue at the lights before a circle: standing this near (m) for this long (s) is arriving.
+const QUEUE := 20.0
+const QUEUE_S := 1.5
 const TICK := 0.1
 const ROUTE_S := 0.5
 
@@ -58,17 +64,19 @@ const LATE_FIRST := 95.0       # the first one waits for her good morning
 const BREATH := 0.9
 const GLOW_IN := 0.5
 const GLOW_OUT := 1.2
-## The view on a tour (m tall), how far it leans to the house she talks about, and for how long.
+## The view on a tour (m tall) and how far it leans to the house she talks about (m, across the screen and up it).
 const VIEW := 66.0
-const VIEW_MOST := 2.2
-const LEAN := 13.0
-const LEAN_S := 3.0
+const VIEW_LIT := 80.0         # while a house glows
+const VIEW_STOP := 84.0        # at a circle, where it goes all the way to the place
+const VIEW_MOST := 5.0
+const CARD_ASIDE := 0.38       # of the height: the card covers the right of the screen
+const LEAN := Vector2(30.0, 12.0)
 
 const STARS := 5
 const HIT := 3.0               # m/s lost: a hit the passengers feel
 const HIT_KMH := 10.0
-const HIT_GAP := 1.5
-const FLASH_KMH := 32.0
+const HIT_GAP := 4.0            # one jam is one hit
+const FLASH_KMH := 35.0
 const FLASHES := 3
 const FLASH_S := 0.09
 const SMOOTH := 900.0          # m without a hit: they say so once
@@ -87,6 +95,7 @@ var asked := 0
 var _words := {}
 var _place_car: Callable
 var _car_view: Callable
+var _hour: Callable
 var _flag := ""
 var _world: Node3D
 var _ribbon: Ribbon
@@ -96,6 +105,8 @@ var _stop := 0
 var _sight := 0
 var _off := false
 var _stand := 0.0
+var _off_s := 0.0
+var _circle := Vector3.ZERO    # the next circle on the way (`_target` is the way back while off it)
 var _tick_t := 0.0
 var _route_t := 0.0
 var _kmh := 0.0
@@ -143,6 +154,7 @@ func install(ctx: GameCtx) -> bool:
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
 	_car_view = ctx.car_view
+	_hour = ctx.hour
 	autopilot = ctx.flags.autopilot
 	log_on = _flag != ""
 	_load()
@@ -162,23 +174,31 @@ func _load() -> void:
 			way.append(Vector2(r["p"][i], r["p"][i + 1]))
 		var tour := {"id": str(t["id"]), "name": t["name"], "about": t["about"], "way": way, "m": float(r["m"]), "at": way[0], "stops": [], "sights": []}
 		for i in t["stops"].size():
-			tour["stops"].append((t["stops"][i] as Dictionary).merged({"m": float(r["stops"][i])}))
+			tour["stops"].append((t["stops"][i] as Dictionary).merged({"m": float(r["stops"][i]), "ring": _points(r["glows"][i])}))
 		for i in t["sights"].size():
 			var s := (t["sights"][i] as Dictionary).merged(r["sights"][i], true)
-			var ring := PackedVector2Array()
-			var flat: Array = s.get("ring", [])
-			for k in range(0, flat.size(), 2):
-				ring.append(Vector2(flat[k], flat[k + 1]))
-			s["ring"] = ring
+			s["ring"] = _points(s.get("ring", []))
 			tour["sights"].append(s)
+		(tour["sights"] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["m"]) < float(b["m"]))
 		tours.append(tour)
+
+
+static func _points(flat: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in range(0, flat.size(), 2):
+		out.append(Vector2(flat[k], flat[k + 1]))
+	return out
 
 
 func setup(world: Node3D) -> void:
 	super(world)
 	_world = world
 	hud.context_pressed.connect(func(who: String) -> void:
-		if who == PILL and phase == Phase.IDLE and not _spot.is_empty():
+		if who == PILL and phase == Phase.RUN and _off:
+			_m = _ribbon.nearest(_flat(car.global_position), _m, float(_stops()[_stop]["m"]) - RING * 2.0).x
+			_put_on_way()
+			_aim()
+		elif who == PILL and phase == Phase.IDLE and not _spot.is_empty():
 			hud.hide_pill()
 			intent = "meet"
 			_offer())
@@ -424,7 +444,8 @@ func _begin() -> void:
 	car.set_model("ogorek")
 	_put_on_way()
 	sfx.play("door_swish")
-	_say_later(_guide_name(), _w("hello"))
+	var now: float = _hour.call() if _hour.is_valid() else 12.0
+	_say_later(_guide_name(), _w("hello" if now >= 5.0 and now < 18.0 else "evening"))
 	_aim()
 
 
@@ -435,12 +456,16 @@ func _put_on_way() -> void:
 	_place_car.call(s[0], atan2(-d.x, -d.y))
 	car.reset_motion()
 	_off = false
+	_off_s = 0.0
+	if hud.pill_shown(PILL):
+		hud.hide_pill()
 
 
 func _aim() -> void:
 	var s := _ribbon.spot(float(_stops()[_stop]["m"]))
 	set_target(Vector2(s[0].x, s[0].z), false, s[0], RING)
 	_target.y = s[0].y
+	_circle = _target
 	_stand = 0.0
 	_route_t = 0.0
 
@@ -462,11 +487,16 @@ func _run_tick(dt: float) -> void:
 func _drive(at: Vector3, dt: float) -> void:
 	# In the circle, standing.
 	var stop: Dictionary = _stops()[_stop]
-	var near := Vector2(at.x - _target.x, at.z - _target.z).length() < RING and absf(at.y - _target.y) < 4.0
-	_stand = _stand + dt if near and _kmh < STAND_KMH else 0.0
-	if _stand > STAND_S:
+	var far := Vector2(at.x - _circle.x, at.z - _circle.z).length() if absf(at.y - _circle.y) < 4.0 else INF
+	_stand = _stand + dt if far < QUEUE and _kmh < STAND_KMH else 0.0
+	if _stand > (STAND_S if far < RING else QUEUE_S):
 		_arrived(stop)
 		return
+	if _off:
+		_off_s += dt
+		if _off_s > BACK_S and not hud.pill_shown(PILL) and hud.pill_free_for(PILL):
+			var w := _w("back")
+			hud.show_pill(str(w[0]), str(w[1]), PILL)
 	_tick_t -= dt
 	if _tick_t > 0.0:
 		return
@@ -474,7 +504,7 @@ func _drive(at: Vector3, dt: float) -> void:
 	_follow(Vector2(at.x, at.z))
 	if float(stop["m"]) < _m - PASSED and _stop < _stops().size() - 1:
 		_log("stop %s skipped" % stop["id"])
-		_riders("miss")
+		_say_later(_guide_name(), _words["skip"])
 		_stop += 1
 		_aim()
 	_photos()
@@ -491,8 +521,17 @@ func _follow(p: Vector2) -> void:
 		_off = off
 		_route_t = 0.0
 		if off:
-			hud.clear_minimap_route(tag)  # target_route.gd draws its own way back
+			# target_route.gd draws its own way, to where the line goes on: the next circle can be streets away.
+			hud.clear_minimap_route(tag)
+			var back := _ribbon.spot(minf(_m + REJOIN, float(_stops()[_stop]["m"])))
+			_off_s = 0.0
 			_riders("off")
+			set_target(_flat(back[0]), false, back[0], SPOT_R)
+			_target.y = back[0].y
+		else:
+			if hud.pill_shown(PILL):
+				hud.hide_pill()
+			_aim()
 	if off:
 		return
 	_clean_m += maxf(here.x - _m, 0.0)
@@ -512,9 +551,9 @@ func _show(at: Vector3) -> void:
 			var ph := Vector2(s["photo"][0], s["photo"][1])
 			if _m < ph.y and ph.x < _m + 130.0:
 				stretches.append(ph)
-				if _m > ph.x - 45.0:
+				if _m > ph.x - 70.0:
 					hint = _w("slow")
-	_ribbon.show_line(_m, stop_m, 0.45 if _glow > 0.5 else 1.0, stretches)
+	_ribbon.show_line(_m, stop_m, 0.7 if _glow > 0.5 else 1.0, stretches)
 	_route_t -= TICK
 	if _route_t <= 0.0 and not _off:
 		_route_t = ROUTE_S
@@ -526,7 +565,7 @@ func _show(at: Vector3) -> void:
 		pts.append(Vector2(_target.x, _target.z))
 		publish_route(pts, colour, tag, PackedInt32Array(), target_position())
 	var left := maxf(stop_m - _m, 0.0) if not _off else Vector2(at.x - _target.x, at.z - _target.z).length()
-	status(_pick(_stops()[_stop]["name"]), star_text(stars), "%d m" % roundi(left), hint, clampf(_m / float(_tour["m"]), 0.0, 1.0),
+	status(_pick(_stops()[_stop]["name"] if not _off else _w("way_back")), star_text(stars), "%d m" % roundi(left), hint, clampf(_m / float(_tour["m"]), 0.0, 1.0),
 			Color(0, 0, 0, 0), "%d/%d" % [_stop + 1, _stops().size()])
 
 
@@ -550,12 +589,13 @@ func _photos() -> void:
 					flashes += 1
 					_flash_now()
 		else:
-			row[0] = FLASHES + 1
 			_log("photo %s: %d" % [s["id"], row[1]])
 			if row[1] >= 2 and stars < STARS:
 				stars += 1
 				hud.cue("ping")
-			_riders("photo" if row[1] > 0 else "miss")
+			if row[0] > 0:  # else the bus came in past it: nobody had the time to look
+				_riders("photo" if row[1] > 0 else "miss")
+			row[0] = FLASHES + 1
 		_photo[i] = row
 
 
@@ -599,8 +639,8 @@ func _guide_name() -> String:
 
 
 ## A line waits its turn. `sight`: the house that glows while it is said.
-func _say_later(who: String, line: Array, sight := {}) -> void:
-	_queue.append({"who": who, "line": line, "sight": sight, "tint": colour if who == _guide_name() else Color("#9fd3ff")})
+func _say_later(who: String, line: Array, sight := {}, kind := "") -> void:
+	_queue.append({"kind": kind, "who": who, "line": line, "sight": sight, "tint": colour if who == _guide_name() else Color("#9fd3ff")})
 
 
 ## The next line of the passengers' `kind`, in turn.
@@ -608,7 +648,7 @@ func _riders(kind: String) -> void:
 	var lines: Array = _words["riders"][kind]
 	var n := int(_turn.get(kind, 0))
 	_turn[kind] = n + 1
-	_say_later(_pick(_w("riders")), lines[n % lines.size()])
+	_say_later(_pick(_w("riders")), lines[n % lines.size()], {}, kind)
 
 
 ## One voice at a time: what waits first, then the next house on the way.
@@ -627,7 +667,7 @@ func _voice(dt: float) -> void:
 			var s: Dictionary = _sights()[_sight]
 			_sight += 1
 			if _m - float(s["m"]) <= (LATE if _sight > 1 else LATE_FIRST):
-				_say_later(_guide_name(), s["line"], s)
+				_say_later(_pick(_w("riders")) if s.has("who") else _guide_name(), s["line"], s)
 				break
 			_log("sight %s: too late" % s["id"])
 	if _queue.is_empty():
@@ -654,14 +694,14 @@ func _on_bump(_collider: Object, speed: float) -> void:
 	if bool((cut.get("sight", {}) as Dictionary).get("quiet", false)):
 		return  # nobody talks over this one
 	var half_said: bool = not cut.is_empty() and _left < float(cut["took"]) * 0.5 + BREATH
-	var waiting := _queue.duplicate()
+	var waiting := _queue.filter(func(l: Dictionary) -> bool: return not l["kind"] in ["bump", "lost"])
 	_queue.clear()
 	_left = 0.0
 	bubbles.forget(_guide_name())
 	_riders("bump")
 	if not cut.is_empty():
 		var lost: Array = _words["lost"]
-		_say_later(_guide_name(), lost[int(_turn["bump"]) % lost.size()])
+		_say_later(_guide_name(), lost[int(_turn["bump"]) % lost.size()], {}, "lost")
 		if not half_said:
 			_say_later(_guide_name(), cut["line"], cut["sight"])
 	_queue.append_array(waiting)
@@ -676,6 +716,12 @@ func _arrived(stop: Dictionary) -> void:
 	_queue.clear()
 	_left = 0.0
 	hud.cue("checkpoint")
+	sfx.play("door_swish")
+	if hud.pill_shown(PILL):
+		hud.hide_pill()
+	_lit = stop
+	_glow = 1.0
+	_ribbon.show_ring(stop["ring"], _glow, map.ground_height)
 	_log("stop %s" % stop["id"])
 	if stop.has("claims"):
 		var claims: Array = stop["claims"]
@@ -683,12 +729,12 @@ func _arrived(stop: Dictionary) -> void:
 		stage = Stage.ASK
 		hide_status()
 		card_face = _guide_name()
-		show_side_card(_upper(stop["name"]), _claim["claim"], PackedStringArray(["%s|%s" % _w("true"), "%s|%s" % _w("false")]))
+		show_side_card(_upper(stop["name"]), _claim["claim"], PackedStringArray(["%s|%s" % _w("true"), "%s|%s" % _w("false")]), 0.0, Color(0, 0, 0, 0), true)  # two like buttons: neither looks like the answer
 		return
 	stage = Stage.LAST
 	hide_status()
 	clear_target()
-	_say_later(_guide_name(), stop["story"])
+	_say_later(_guide_name(), stop["story"], stop)
 
 
 static func _upper(pair: Array) -> Array:
@@ -767,22 +813,33 @@ func hold_car(c: Node) -> void:
 	c.parked = true
 
 
-## The view stands back so that the houses fit, and leans to the one she talks about, or to the circle's own.
+## The view stands back so that the houses fit, and leans to the one that glows; at a circle it goes to the place
+## itself, left of the card.
 func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
-	var wide := clampf(VIEW / maxf(float(_car_view.call()) if _car_view.is_valid() else VIEW, 1.0), 1.0, VIEW_MOST)
-	var to := Vector2.INF
-	if stage == Stage.DRIVE and _left > 0.0 and _said.has("sight") and _said["sight"].has("at") and float(_said["took"]) + BREATH - _left < LEAN_S:
-		to = Vector2(_said["sight"]["at"][0], _said["sight"]["at"][1])
-	elif stage in [Stage.ASK, Stage.STORY, Stage.LAST]:
-		var look: Array = _stops()[_stop].get("look", [])
-		if look.size() > 1:
-			to = Vector2(look[0], look[1])
-	if to != Vector2.INF:
-		var by := (to - Vector2(focus.x, focus.z)).limit_length(LEAN)
+	var tall := VIEW
+	var cam := get_viewport().get_camera_3d()
+	var across := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized() if cam != null else Vector2.RIGHT
+	if stage in [Stage.ASK, Stage.STORY, Stage.LAST]:
+		var look: Array = _stops()[_stop]["look"]
+		tall = float(_stops()[_stop].get("tall", VIEW_STOP))
+		var aside := across * tall * CARD_ASIDE if stage != Stage.LAST else Vector2.ZERO
+		focus = Vector3(look[0] + aside.x, focus.y + float(look[2]), look[1] + aside.y)
+	elif stage == Stage.DRIVE and _left > 0.0 and not _off and (_said.get("sight", {}) as Dictionary).has("at"):
+		var s: Dictionary = _said["sight"]
+		var to := Vector2(s["at"][0], s["at"][1]) - _flat(focus)
+		if not (s["ring"] as PackedVector2Array).is_empty():
+			tall = VIEW_LIT
+		var up := Vector2(across.y, -across.x)
+		var by := across * clampf(to.dot(across), -LEAN.x, LEAN.x) + up * clampf(to.dot(up), -LEAN.y, LEAN.y)
 		focus += Vector3(by.x, 0.0, by.y)
+	var wide := clampf(tall / maxf(float(_car_view.call()) if _car_view.is_valid() else tall, 1.0), 1.0, VIEW_MOST)
 	return Vector4(focus.x, focus.y, focus.z, wide)
+
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 func target_arrow() -> bool:
@@ -840,6 +897,8 @@ func _ended() -> void:
 	stage = Stage.NONE
 	_queue.clear()
 	_said = {}
+	if hud.pill_shown(PILL):
+		hud.hide_pill()
 	bubbles.forget(_guide_name())
 	bubbles.forget(_pick(_w("riders")))
 	hud.clear_minimap_route(tag)

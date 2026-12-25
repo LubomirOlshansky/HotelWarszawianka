@@ -9,7 +9,7 @@ extends Node3D
 const Beacon := preload("res://scripts/beacon.gd")
 
 const LINE_W := 0.9
-const EDGE_W := 0.22
+const EDGE_W := 0.35
 const AHEAD := Vector2(6.0, 120.0)
 const FADE := Vector2(8.0, 45.0)
 const ARROW_EVERY := 6         # points of the way (4 m each)
@@ -96,6 +96,7 @@ func show_line(at: float, stop: float, share: float, photos: Array[Vector2] = []
 	_u.clear()
 	var from := at + AHEAD.x
 	var to := minf(at + AHEAD.y, stop)
+	var full := 1.0 / maxf(share, 0.1)  # a photo stretch never dims: it asks for something now
 	for i in range(maxi(metres.bsearch(from) - 1, 0), way.size() - 1):
 		if metres[i] >= to:
 			break
@@ -109,11 +110,11 @@ func show_line(at: float, stop: float, share: float, photos: Array[Vector2] = []
 			_arrow(i, a0)
 		for ph in photos:
 			if metres[i] >= ph.x and metres[i] < ph.y:
-				_strip(i, -PHOTO_W * 0.5, PHOTO_W * 0.5, PHOTO, a0 * 0.24, a1 * 0.24)
+				_strip(i, -PHOTO_W * 0.5, PHOTO_W * 0.5, PHOTO, a0 * 0.24 * full, a1 * 0.24 * full)
 				for s: float in [-1.0, 1.0]:
-					_strip(i, s * PHOTO_W * 0.5 - 0.12, s * PHOTO_W * 0.5 + 0.12, PHOTO, a0 * 0.95, a1 * 0.95)
+					_strip(i, s * PHOTO_W * 0.5 - 0.12, s * PHOTO_W * 0.5 + 0.12, PHOTO, a0 * 0.95 * full, a1 * 0.95 * full)
 				if i > 0 and metres[i - 1] < ph.x:
-					_camera(i + 1, a0)
+					_camera(i + 1, a0 * full)
 	_write(_line)
 
 

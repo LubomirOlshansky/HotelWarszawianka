@@ -35,6 +35,10 @@ const NAME_CHARS := 22
 const OWN := "coupe"
 ## Metres of the guide's own time between two houses: at a bus's speed the first line must be out.
 const TALK_KMH := 32.0
+## Metres on the tour with nothing, and what the view shows while a house glows: to a side, and ahead.
+const SILENCE := 280.0
+const SIDE := 105.0
+const AHEAD := 55.0
 
 
 class FlatMap extends Fakes.FlatMap:
@@ -116,6 +120,7 @@ func _pair(p: Variant, most: int, where: String) -> void:
 
 func _words() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BusTour.TOURS))
+	_pair(d["skip"], LINE_CHARS, "skip")
 	for kind: String in d["riders"]:
 		for l: Array in d["riders"][kind]:
 			_pair(l, LINE_CHARS, "riders " + kind)
@@ -195,6 +200,8 @@ func _open() -> void:
 
 
 func _ways() -> void:
+	_get_in(_q.tours[0])  # its ribbon
+	_q.drop(true)
 	_ok(Ogorek.FIXED == Models.FIXED and Ogorek.LIT_WINDOW == Models.LIT_WINDOW and Ogorek.LIT_SIGN == Models.LIT_SIGN and Ogorek.HERO == Models.HERO,
 			"B2 ogorek.gd's part codes are not models.gd's")
 	_ok(Models.ogorek_meshes().size() <= 3, "B2 the bus is more than three draw calls")
@@ -209,12 +216,41 @@ func _ways() -> void:
 				if h.has("photo"):
 					_ok(float(h["photo"][1]) < float(s["m"]) - 8.0 or float(h["photo"][0]) > float(s["m"]) + 8.0,
 							"B2 %s: the photo stretch of %s runs through the circle %s" % [t["id"], h["id"], s["id"]])
+		_quiet(t)
 		var free := 0.0
 		for h: Dictionary in t["sights"]:
 			var m := float(h["m"])
 			_ok(m >= free - BusTour.LATE, "B2 %s: %s at %.0f m comes while she is still on the one before (to %.0f m)" % [t["id"], h["id"], m, free])
-			_ok((h["ring"] as PackedVector2Array).size() >= 3 or not h.get("outline", true), "B2 %s: no house glows for %s" % [t["id"], h["id"]])
+			_ok((h["ring"] as PackedVector2Array).size() >= 3 or not h.get("outline", true) or not h.has("at"), "B2 %s: no house glows for %s" % [t["id"], h["id"]])
 			free = m + (Chatter.read_time(str(h["line"][0])) + BusTour.BREATH) * TALK_KMH / 3.6
+
+
+## Never long without a word, a picture or a circle; and a house whose foot glows is on the screen when she names it.
+func _quiet(t: Dictionary) -> void:
+	var at: Array[float] = [0.0]
+	for s: Dictionary in t["stops"]:
+		at.append(float(s["m"]))
+	for h: Dictionary in t["sights"]:
+		at.append(float(h["m"]))
+		if h.has("photo"):
+			at.append(float(h["photo"][0]))
+		if (h["ring"] as PackedVector2Array).is_empty():
+			continue
+		_q._ribbon.lay(t["way"], 0.0, func(_x: float, _z: float, _y: float) -> float: return 0.0)
+		var talk := Chatter.read_time(str(h["line"][0])) * TALK_KMH / 3.6
+		var here: Array = _q._ribbon.spot(float(h["m"]) + talk * 0.6)
+		var d: Vector2 = here[1]
+		var p := Vector2((here[0] as Vector3).x, (here[0] as Vector3).z)
+		var seen := false
+		var ring: PackedVector2Array = h["ring"]
+		for i in ring.size():
+			for k in 5:
+				var to := ring[i].lerp(ring[(i + 1) % ring.size()], k / 5.0) - p
+				seen = seen or (absf(to.dot(Vector2(-d.y, d.x))) < SIDE and to.dot(d) > -AHEAD * 0.6 and to.dot(d) < AHEAD)
+		_ok(seen, "B2 %s: %s glows where nobody sees it" % [t["id"], h["id"]])
+	at.sort()
+	for i in at.size() - 1:
+		_ok(at[i + 1] - at[i] < SILENCE, "B2 %s: %.0f m from %.0f with nothing to hear or do" % [t["id"], at[i + 1] - at[i], at[i]])
 
 
 ## The phone: nearest first, the ones not driven before the driven.
@@ -265,6 +301,10 @@ func _at(m: float, aside := 0.0) -> void:
 	var s: Array = _q._ribbon.spot(m)
 	var d: Vector2 = s[1]
 	_car.global_position = (s[0] as Vector3) + Vector3(-d.y, 0.0, d.x) * aside
+
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 func _stand() -> void:
@@ -339,7 +379,7 @@ func _careless(t: Dictionary) -> void:
 		_tick()
 	_ok(_q.stars == 4, "B4 one scrape is %d hits" % (5 - _q.stars))
 	for i in 8:
-		_tick(2.0)
+		_tick(5.0)
 		_car.bumped.emit(null, 6.0)
 	_ok(_q.stars == 1, "B4 a rough ride falls to %d stars" % _q.stars)
 	_circles(55.0, false, false)
@@ -357,6 +397,13 @@ func _lost(t: Dictionary) -> void:
 	_at(100.0, 60.0)
 	_tick(0.5)
 	_ok(_q._off and _q.target_arrow() and _hud.route_owner != "bus_tour", "B5 60 m off the way the planner's route does not take over")
+	_ok(_flat(_q.target_position()).distance_to(_flat(_q._ribbon.spot(160.0)[0])) < 1.0, "B5 off the way it leads to the far circle, not back to the line")
+	_tick(BusTour.BACK_S)
+	_ok(_hud.pill_shown(BusTour.PILL), "B5 lost for a while: no button back to the route")
+	_hud.context_pressed.emit(BusTour.PILL)
+	_ok(not _q._off and _q.stars == 5 and not _hud.pill_shown(BusTour.PILL), "B5 the button does not put the bus on the way for free")
+	_at(100.0, 60.0)
+	_tick(0.5)
 	_at(130.0, 0.0)
 	_tick(0.5)
 	_ok(not _q._off and absf(_q._m - 130.0) < 3.0, "B5 back on the way it is not taken as on it")

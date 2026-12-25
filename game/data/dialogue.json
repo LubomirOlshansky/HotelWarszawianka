@@ -10101,7 +10101,10 @@
     ["ZA KIEROWNICĘ", "TAKE THE WHEEL", {"only": "pill"}],
     ["Wycieczka", "Tour group", {"only": "riders"}],
     ["Dzień dobry państwu. To jest kierowca. Kierowca zna drogę. Prawda?", "Good morning, everyone. This is the driver. The driver knows the way. Right?", {"only": "hello"}],
-    ["Zwolnij: robią zdjęcia", "Slow down: photos", {"only": "slow"}],
+    ["Zdjęcia: poniżej 35 km/h", "Photos: under 35 km/h", {"only": "slow"}],
+    ["Dobry wieczór państwu. To jest kierowca. Kierowca widzi w ciemności. Prawda?", "Good evening, everyone. This is the driver. The driver can see in the dark. Right?", {"only": "evening"}],
+    ["NA TRASĘ", "BACK ON THE ROUTE", {"only": "back"}],
+    ["Powrót na trasę", "Back to the route", {"only": "way_back"}],
     ["PRAWDA", "TRUE", {"only": "true"}],
     ["ŚCIEMA", "MADE UP", {"only": "false"}],
     ["PRAWDA.", "TRUE.", {"only": "was_true"}],
@@ -10117,7 +10120,7 @@
     ["Wysiedli o własnych siłach. Też wynik.", "They walked off by themselves. It counts.", {"only": "bye_bad"}],
     ["WYSIADAM", "GET OFF", {"only": "done"}],
     ["Kolega z zajezdni podstawił Twoje auto.", "A colleague from the depot brought your car round.", {"only": "car_back"}],
-    ["Wycieczka idzie dalej pieszo. Twoje auto już stoi.", "The tour goes on on foot. Your car is here.", {"only": "quit"}],
+    ["Wycieczka idzie dalej pieszo. Twoje auto już stoi.", "The tour continues on foot. Your car is here.", {"only": "quit"}],
     ["Najpierw odstaw autobus.", "Park the bus first.", {"only": "no_heli"}],
     ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}]
   ]

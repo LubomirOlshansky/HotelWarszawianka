@@ -259,6 +259,8 @@ const KNEE_BLEND := 2.1
 var feel := FEEL_PLAIN.duplicate()
 ## The engine's pitch for sfx.gd (`feel.note`): the strongest cue of which car you are in.
 var engine_note := 1.0
+## The sightseeing bus turns over lower than any of the garage's cars.
+const BUS_NOTE := 0.72
 ## NITRO ("Kebab Boost"): bought at the garage. N1 (F 2026-11-22: "you have to take your thumb off
 ## the gas to use it; I want a normal nitro, one tap and a few seconds"): a **tap** fires one bottle,
 ## which burns NITRO_BURN s with the gas held for you (top speed ×NITRO_TOP, pull ×NITRO_ACCEL);
@@ -1723,7 +1725,7 @@ func _apply_handling() -> void:
 	drift_grip *= tail
 	_fade = float(feel.get("fade", 0.6))
 	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
-	engine_note = float(feel.get("note", 1.0))
+	_tune_note()
 	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
 
@@ -2027,8 +2029,13 @@ func borrowed() -> bool:
 	return BORROWED.has(model)
 
 
+func _tune_note() -> void:
+	engine_note = float(feel.get("note", 1.0)) * (BUS_NOTE if model == "ogorek" else 1.0)
+
+
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
+	_tune_note()
 	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else HALF
 	if want == half:
 		return
