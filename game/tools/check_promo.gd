@@ -189,6 +189,14 @@ func _still_reels() -> void:
 	var x := at.values()
 	_expect(x.size() >= 3 and x[0] - x[1] > 5.0 and x[1] - x[2] > 5.0, "a tram's cars do not follow each other: %s" % at)
 	tram.free()
+	# A show car in another factory colour really is that colour, and its own coat stays on the plain one.
+	var other := Color("#5f8fb4")
+	for id: String in ["show_maluch", "show_maluch#5f8fb4"]:
+		var body: ArrayMesh = (load("res://scripts/still_reel.gd") as GDScript).call("_mesh", id)
+		var painted := false
+		for c: Color in body.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+			painted = painted or (absf(c.r - other.r) + absf(c.g - other.g) + absf(c.b - other.b) < 0.02)
+		_expect(painted == ("#" in id), "%s: painted #5f8fb4 is %s" % [id, painted])
 	# A dog that runs through a fence is caught, one that stays on its side is not.
 	for z: float in [0.0, 8.0]:
 		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()

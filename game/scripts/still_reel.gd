@@ -557,7 +557,7 @@ static func _mesh(id: String) -> ArrayMesh:
 	if id in Evening.IDS:
 		return Evening.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
-		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), id.get_slice("#", 1) if "#" in id else "")
+		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
 		"moto": return MotoModels.bike_mesh()
 		"walker": return PeopleModels.walker_mesh()
