@@ -50,7 +50,7 @@ game run. Has the place been in a reel already? Is there an open pull request on
 **Summer and winter, on the first day.** F wants both reels of every place, so look at both before deciding anything:
 
 ```zsh
-python3 -I tools/bake_sectors.py && python3 -I tools/still_place.py bake STATE.md     # only the frame's sectors: 2 minutes, not 20
+python3 -I tools/bake_sectors.py && python3 -I tools/still_place.py bake STATE.md     # every sector the game loads for the frame: 5 minutes, not 20
 python3 -I tools/still_place.py shot STATE.md /tmp/SLUG                                # summer/ and winter/, about 2 minutes each
 ```
 
