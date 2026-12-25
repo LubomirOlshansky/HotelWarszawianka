@@ -19,7 +19,6 @@ astoria.md
 atelier.md
 atelier_residence.md
 ateneum.md
-atrium2.md
 atrium_centrum.md
 atrium_plaza.md
 auditorium_maximum.md
@@ -281,7 +280,6 @@ memorial_wolnego_slowa.md
 mercure_centrum.md
 mercure_grand.md
 meridian.md
-metro-wells.md
 metropoint.md
 mf.md
 mickiewicz.md
@@ -444,7 +442,6 @@ rezydencja_warecka.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md

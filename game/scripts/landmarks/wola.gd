@@ -5930,10 +5930,10 @@ func _prosta_office_lobby(width: float, canopy_y: float, canopy_depth: float) ->
 # --- Atrium 2 (docs/landmarks/specs/atrium2.md) -------------------------------------------------
 
 const ATRIUM2_WALL := Color("#e4e7e7")
-const ATRIUM2_ROOF := Color("#c5c9cd")
+const ATRIUM2_ROOF := Color("#b3b1a9")
 const ATRIUM2_SCREEN := Color("#a6afb7")
 const ATRIUM2_FRAME := Color("#343e49")
-const ATRIUM2_GLASS := Color("#5c7488")
+const ATRIUM2_GLASS := Color("#414a52")
 const ATRIUM2_BASE := 5.5
 const ATRIUM2_EAVE := 52.0
 const ATRIUM2_TOP := 56.5
@@ -5998,7 +5998,7 @@ func _atrium2_elevations(shaft: PackedVector2Array) -> void:
 				var at_start := edge == 2
 				var start := stack + 0.06 if at_start else 0.45
 				var end := width - 0.45 if at_start else width - stack - 0.06
-				kit_ribbon(start, end, y, 2.88, (end - start) / 27.0, ATRIUM2_WALL, ATRIUM2_GLASS)
+				kit_ribbon(start, end, y + 0.3, 2.4, (end - start) / 27.0, ATRIUM2_WALL, ATRIUM2_GLASS)
 				var u0 := 0.45 if at_start else width - stack + 0.24
 				var u1 := stack - 0.24 if at_start else width - 0.45
 				kit_panes(kit_rhythm(u0, u1, [1, 1]), [y], (u1 - u0) * 0.48, 2.88,
@@ -6013,6 +6013,13 @@ func _atrium2_elevations(shaft: PackedVector2Array) -> void:
 					kit_panes(bays, [y], half * 2.0, 2.74, ATRIUM2_GLASS.darkened(0.34), 0.055)
 				for u in bays:
 					_kquad(u - half, u + half, y - 0.13, y + 0.50, 0.15, ATRIUM2_SCREEN)
+		if edge in [0, 2]:
+			# the white piers between the window strips, what makes the block read white from above
+			var from := width * 0.18 if edge == 2 else 0.45
+			var to := width - 0.45 if edge == 2 else width * 0.82
+			_face += 0.09  # clear of the ribbons' panes and shade lines
+			kit_lesenes(from, to, _g + ATRIUM2_BASE + 0.3, _g + ATRIUM2_EAVE - 0.4, 27, ATRIUM2_WALL, 0.45)
+			_face -= 0.09
 		if edge in [1, 3]:
 			for start: float in [width * 0.055, width * 0.825]:
 				kit_lesenes(start, start + width * 0.12, _g + ATRIUM2_BASE + 0.1, _g + ATRIUM2_EAVE - 0.5,

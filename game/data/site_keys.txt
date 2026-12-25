@@ -1641,6 +1641,10 @@ zus_senatorska
 zygmunt
 zyletkowiec
 karowa_yard
+wronia31
+wronia_homes
+kaskada_biuro
+jp2_13
 legia_tennis
 uk_embassy
 klopotowskiego_2

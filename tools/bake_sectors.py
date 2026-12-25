@@ -165,6 +165,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    # Wronia 31 and the white homes behind it: nameless outlines (daszynski.gd, 2026-12-24)
+    (-2650.0, 150.0, -2595.0, 225.0), (-2595.0, 105.0, -2495.0, 200.0),
     (-1728.2, -540.3, -1726.2, -538.3),  # mirow_market (landmarks/mirowska.gd)
     (-1735.0, -567.3, -1733.0, -565.3),  # mirow_market (landmarks/mirowska.gd)
     (-1758.3, -561.4, -1756.3, -559.4),  # mirow_market (landmarks/mirowska.gd)
