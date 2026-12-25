@@ -2377,6 +2377,11 @@ static func _joined(a: ArrayMesh, b: ArrayMesh) -> ArrayMesh:
 	return mesh
 
 
+## Cars an activity lends that the garage doesn't have: "player_ID" and what gives its meshes [body, headlamps, tail lamps].
+## The activity puts its car here itself (rally.gd), so that this script, which the city's bake reads, doesn't load it.
+static var lent_bodies: Dictionary[String, Callable] = {}
+
+
 ## Road and garage use the current tier at build time. Car sheets request full detail.
 static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: bool,
 		rich: bool) -> Array[ArrayMesh]:
@@ -2397,6 +2402,8 @@ static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: boo
 		return player_bike_meshes(paint, stripes)
 	if kind == "player_ogorek":
 		return ogorek_meshes()
+	if lent_bodies.has(kind):
+		return lent_bodies[kind].call()
 	if SCULPT.has(kind):
 		return _sculpt_meshes(kind, paint, stripes, wing)
 	var s := Shape.new()

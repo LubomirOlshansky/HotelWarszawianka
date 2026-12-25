@@ -1921,7 +1921,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -3598,7 +3598,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.dialogue = dialogue
 	_ctx.bubbles = bubbles
 	_ctx.wallet = wallet
-	_ctx.map = map
+	_ctx.map = map; _ctx.soft_things = soft_things
 	_ctx.radio = radio
 	_ctx.city_sounds = city_sounds
 	_ctx.sfx = sfx
@@ -5277,7 +5277,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs", "closed_race":
+		"drift", "chairs", "closed_race", "rally":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d", "race_spots":
 			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
@@ -6764,7 +6764,7 @@ func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
 ## pixel walks the roof grid (map_builder.pick_landmark) until it meets something
 ## standing; only a landmark answers.
 func _on_tap(at: Vector2) -> void:
-	if not _started or title != null:
+	if not _started or title != null or hud.race_view:
 		return
 	var p := at / float(view.stretch_shrink)
 	var k: int = _pick_unghosted(cam.project_ray_origin(p), cam.project_ray_normal(p))  # sweep 2

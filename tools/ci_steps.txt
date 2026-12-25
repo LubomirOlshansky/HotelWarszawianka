@@ -272,6 +272,7 @@ railcut              smoke
 railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
+rally quick
 ram                  runs
 ratuszhub            quick
 rave                 quick

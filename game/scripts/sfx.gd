@@ -228,6 +228,8 @@ const SHOTS := {
 	# cheer at a kiss and laugh at an outtake, the neighbours' accordion at the brama and at the album; a skater who
 	# can't stop on the Rynek, the gust that takes Aunt Bożenka's hat.
 	"wedding_gorzko": -9.0, "wedding_cheer": -9.0, "wedding_laugh": -11.0, "wedding_accordion": -11.0, "ice_skid": -7.0, "wind_gust": -7.0,
+	# The people behind the fences of the rally stage when a car goes by sideways (rally.gd; from the Karowa reel).
+	"rally_cheer": -7.0,
 	"boat_gate_tick": -13.0, "boat_charge_ready": -11.0, "boat_pass_whoosh": -10.0,
 }
 ## Loop 3g-2: the siren loop (one positional voice) and its level there.
@@ -278,7 +280,7 @@ const SHOT_RULES := {
 	"sun_crank": [NORMAL, 2, 0.06], "sun_blast": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
 	"wedding_gorzko": [NORMAL, 1, 0.03], "wedding_cheer": [NORMAL, 1, 0.05], "wedding_laugh": [NORMAL, 1, 0.05],
-	"wedding_accordion": [NORMAL, 1, 0.0], "ice_skid": [NORMAL, 1, 0.05], "wind_gust": [NORMAL, 1, 0.05],
+	"wedding_accordion": [NORMAL, 1, 0.0], "ice_skid": [NORMAL, 1, 0.05], "wind_gust": [NORMAL, 1, 0.05], "rally_cheer": [NORMAL, 1, 0.05],
 	"boat_gate_tick": [NORMAL, 1, 0.04], "boat_charge_ready": [NORMAL, 1, 0.12], "boat_pass_whoosh": [NORMAL, 1, 0.12],
 }
 ## A sound may have more than one take: `name.wav`, then `name_2.wav` up to `name_4.wav` beside

@@ -49,6 +49,26 @@
 		"from": "ElevenLabs Sound Effects v2 (medium take 2, highs 3 dB down above 5 kHz)",
 		"prompt": "Moderate steady rain on a city street, even continuous patter on pavement, clearly audible but not a downpour, no thunder, no wind, no splashing cars"
 	},
+	"rally_cheer": {
+		"added": "2026-12-25",
+		"from": "ElevenLabs Sound Effects v2",
+		"prompt": "a rally crowd cheering as a car slides past (Karowa reel)"
+	},
+	"rally_cheer_2": {
+		"added": "2026-12-25",
+		"from": "ElevenLabs Sound Effects v2",
+		"prompt": "a rally crowd cheering as a car slides past (Karowa reel)"
+	},
+	"rally_cheer_3": {
+		"added": "2026-12-25",
+		"from": "ElevenLabs Sound Effects v2",
+		"prompt": "a rally crowd cheering as a car slides past (Karowa reel)"
+	},
+	"rally_cheer_4": {
+		"added": "2026-12-25",
+		"from": "ElevenLabs Sound Effects v2",
+		"prompt": "a rally crowd cheering as a car slides past (Karowa reel)"
+	},
 	"traffic_bus": {
 		"added": "2026-11-19",
 		"from": "ElevenLabs Sound Effects v2",

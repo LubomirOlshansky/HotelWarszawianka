@@ -16,6 +16,7 @@
 		"tesla": {"play": 2, "events": 1, "scene": 1, "why": "a dead electric car on the rope, Bartek talking all the way"},
 		"palety": {"play": 2, "events": 0, "scene": 2, "why": "a padel match indoors, no story round it"},
 		"closed_race": {"play": 2, "events": 1, "scene": 1, "why": "a lap of shut streets against three rivals"},
+		"rally": {"play": 2, "events": 1, "scene": 1, "why": "a lent rally car sideways up Karowa and back, two barrels, crowds behind the fences"},
 		"rival": {"play": 2, "events": 1, "scene": 0, "why": "a street race against a named rival"},
 		"final": {"play": 2, "events": 1, "scene": 1, "why": "the Six's last night race"},
 		"bus_tour": {"play": 1, "events": 2, "scene": 1, "why": "an old bus, a guide on the houses, true or false, passengers' photos"},

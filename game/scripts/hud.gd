@@ -2189,8 +2189,8 @@ func pill_free() -> bool:
 ## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
-const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "bus_tour": 1, "unstuck": 2, "call": 3,
-		"drag": 4, "drag_shift": 4, "closed_race": 4}
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "rally_spot": 1, "bus_tour": 1, "unstuck": 2, "call": 3,
+		"drag": 4, "drag_shift": 4, "closed_race": 4, "rally": 4}
 
 
 ## True when `owner` outranks `held` (an owner not in PILL_RANK ranks with a call).

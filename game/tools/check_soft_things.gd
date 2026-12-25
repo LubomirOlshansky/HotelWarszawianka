@@ -85,11 +85,14 @@ class SlotRecordingSoftThings extends SoftThings:
 	var written_mesh: MultiMesh
 	var written_slot := -1
 	var written_xf := Transform3D()
+	## Every slot's last transform (P8): slot -> Transform3D.
+	var written := {}
 
 	func _set_parked_slot_transform(mm: MultiMesh, slot: int, xf: Transform3D) -> void:
 		written_mesh = mm
 		written_slot = slot
 		written_xf = xf
+		written[slot] = xf
 		super(mm, slot, xf)
 
 
@@ -151,6 +154,7 @@ func _initialize() -> void:
 	_parked_mesh()
 	_p6_bay()
 	_p7_settings()
+	_p8_keep_clear()
 	_placement_occupancy()
 	_whole_city()
 	var cases_ms := Time.get_ticks_msec() - t0
@@ -1185,6 +1189,57 @@ func _p7_settings() -> void:
 	_soft = null
 	_car.free()
 	_car = null
+
+
+## A street kept clear for a rally (`keep_clear`): the cars it names are neither drawn nor hit, with the fences soft and hard,
+## the others stay; let go, each is in its bay, drawn and pushed as before.
+func _p8_keep_clear() -> void:
+	var near := Vector3(0.0, 0.0, 0.0)
+	var far := Vector3(30.0, 0.0, 0.0)
+	for hard in [false, true]:
+		var sectors := Node3D.new()
+		root.add_child(sectors)
+		_setup({}, Vector3(6.0, 0, 0), PI * 0.5)
+		_soft.no_soft = hard
+		var sec := Node3D.new()
+		sec.name = "s_0_0"
+		sec.set_meta(&"soft_cars", _cars([[near.x, near.z, 0.0, 0], [far.x, far.z, 0.0, 1]]))
+		var solid := StaticBody3D.new()
+		solid.name = "Solid_parked"
+		solid.set_meta(&"solid", &"parked")
+		var cs := CollisionShape3D.new()
+		var concave := ConcavePolygonShape3D.new()
+		concave.set_faces(MapBuilder.parked_faces(Transform3D(Basis.IDENTITY, near)))
+		cs.shape = concave
+		solid.add_child(cs)
+		sec.add_child(solid)
+		var mmi := MultiMeshInstance3D.new()
+		var builder := MapBuilder.new()
+		mmi.multimesh = builder._tile_multimesh(Models.parked_mesh(), [Transform3D(Basis.IDENTITY, near), Transform3D(Basis.IDENTITY, far)], [Color.WHITE, Color.WHITE], [], [0, 1])
+		builder.free()
+		mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
+		sec.add_child(mmi)
+		sectors.add_child(sec)
+		_soft.add_sector(sec)
+		var word := "hard" if hard else "soft"
+		_soft.keep_clear(func(p: Vector2) -> bool: return p.length() < 10.0)
+		var drawn: Transform3D = _soft.written.get(0, Transform3D.IDENTITY)
+		_expect((drawn.basis.get_scale().length() < 0.1 or drawn.origin.y < -10.0) and not _soft.written.has(1), "P8 %s: the wrong cars are drawn" % word)
+		_expect(_parked_faces(sec).is_empty(), "P8 %s: a cleared street has solid cars" % word)
+		_expect(is_equal_approx(_drive_to_hit(Vector3(-10.0, 0, 0), 120), 10.0), "P8 %s: a car that is away is hit" % word)
+		_soft.keep_clear(Callable())
+		drawn = _soft.written.get(0, Transform3D(Basis.IDENTITY, far))
+		_expect(drawn.origin.is_equal_approx(near) and drawn.basis.get_scale().x > 0.9, "P8 %s: the car is not back in its bay" % word)
+		if hard:
+			_expect(not _parked_faces(sec).is_empty(), "P8 hard: the cars are not solid again")
+		else:
+			_car.global_position = Vector3(6.0, 0, 0)
+			_expect(_drive_to_hit(Vector3(-10.0, 0, 0), 120) < 9.99, "P8 soft: the car back in its bay is driven through")
+		_soft.free()
+		_soft = null
+		_car.free()
+		_car = null
+		sectors.free()
 
 
 ## Occupancy uses the full rotated box and its current position and height.

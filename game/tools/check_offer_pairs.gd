@@ -51,7 +51,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "bus_tour"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -202,6 +202,15 @@ func _pacing_shut() -> void:
 		m.set(v, m.clock)
 
 
+## The buttons of the starts that stand in the street, whose press opens the offer.
+func _start_buttons() -> Array:
+	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL]
+	for a: Activity in acts.list:
+		if a is ClosedRace:
+			out.append(a.spot_pill)
+	return out
+
+
 ## Everything that is not idle: a run, a ring, an offer, a friend's card, a rival's prompt, a door's button.
 func _on() -> PackedStringArray:
 	var out := PackedStringArray()
@@ -212,7 +221,7 @@ func _on() -> PackedStringArray:
 		out.append("%s walks up" % g.stories.defs[g.stories.greeting]["id"])
 	if g.rivals.state == Rivals.State.PROMPT:
 		out.append("rival prompt")
-	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL, ClosedRace.SPOT_PILL, BusTour.PILL]:
+	for p: String in ["boat"] + _start_buttons():
 		if hud.pill_shown(p):
 			out.append("%s button" % p)
 	if out.is_empty() and hud.card_showing():
@@ -345,7 +354,9 @@ func _places() -> Dictionary:
 	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
 	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
 	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
-	out["street race's start"] = {"is": ClosedRace.SPOT_PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is ClosedRace)[0]._spots[0]["at"]}
+	for a: Activity in g.activities.list:
+		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
+			out["street start of " + a.tag] = {"is": a.spot_pill, "at": a._spots[0]["at"]}
 	out["tour bus stop"] = {"is": BusTour.PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"]}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
@@ -829,6 +840,6 @@ func _enter(name: String) -> Activity:
 			hud.press_card(0)
 		elif g.rivals.state == Rivals.State.PROMPT:
 			hud.challenge_pressed.emit()
-		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL) or hud.pill_shown(ClosedRace.SPOT_PILL) or hud.pill_shown(BusTour.PILL):
+		elif _start_buttons().any(hud.pill_shown):
 			hud.press_pill()
 	return null
