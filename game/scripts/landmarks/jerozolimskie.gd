@@ -445,6 +445,7 @@ func _build_jerozolimskie57(_site: Dictionary) -> void:
 		kit_face(0.0)
 	# The shops are still closed off: a grey hoarding with a red and white band.
 	_kbox(0.2, width - 0.2, 1.9, 2.0, g, g + 2.4, Color("#a59c96"))
+	_collide(_jz_box(488.7, 521.4, 13.7, 15.7))
 	for k in 18:
 		_kquad(0.2 + k * 1.815, 0.2 + (k + 1) * 1.815, g + 1.1, g + 1.4, 2.04, Color("#c5392f") if k % 2 == 0 else Color("#f1eee9"))
 	_kbox(0.2, width - 0.2, 0.0, 2.1, g + 2.9, g + 3.05, Color("#8c7a63"))
