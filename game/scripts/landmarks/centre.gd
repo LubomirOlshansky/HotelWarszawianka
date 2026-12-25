@@ -460,6 +460,8 @@ func _palace_south_porch(porch: Array, g: float) -> void:
 		_column(u, (129.1 if k == 0 or k == 5 else 131.4), 0.78, g + P_PORCH_FLOOR, g + P_PORCH_TOP, light)
 	for u: float in [u0 + 1.5, u1 - 1.5]:
 		_column(u, back + 2.0, 0.78, g + P_PORCH_FLOOR, g + P_PORCH_TOP, light)
+	# the car stops at the lowest step: the map's outline follows the columns, not the floor's corners
+	_collide(_rect(mid, (back + front + 2.1) * 0.5, (u1 - u0) * 0.5, (front + 2.1 - back) * 0.5))
 
 
 ## A gate in the Palace's base on the west-facing wall at plane u (the wall faces -u): a dark
