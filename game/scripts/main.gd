@@ -5065,7 +5065,7 @@ func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
 	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
-		return ["Najpierw skończ zlecenie", "Finish this delivery first"]
+		return ["Najpierw skończ zlecenie", "Finish this job first"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():

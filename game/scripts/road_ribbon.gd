@@ -28,6 +28,8 @@ var colour := Color("#f2e2b0")
 var way := PackedVector2Array()
 var heights := PackedFloat32Array()
 var metres := PackedFloat32Array()
+var _at := PackedVector3Array()     # its points on the road, and to the right of each (worked out once)
+var _right := PackedVector3Array()
 
 var _line := MeshInstance3D.new()
 var _ring := MeshInstance3D.new()
@@ -65,6 +67,12 @@ func lay(points: PackedVector2Array, start_y: float, drive: Callable) -> void:
 		if i > 0:
 			m += points[i].distance_to(points[i - 1])
 		metres[i] = m
+	_at.resize(points.size())
+	_right.resize(points.size())
+	for i in points.size():
+		var d := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+		_at[i] = Vector3(points[i].x, heights[i] + LIFT, points[i].y)
+		_right[i] = Vector3(-d.y, 0.0, d.x)
 
 
 ## The place `m` metres along: [position, direction].
@@ -148,7 +156,7 @@ func show_ring(ring: PackedVector2Array, alpha: float, ground: Callable) -> void
 			var j := (i + 1) % n
 			var b := Vector3(_ring_out[j].x, _ring_y[j] + LIFT, _ring_out[j].y)
 			var out := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * 0.5
-			_quad(a - out, b - out, b + out, a + out, GLOW, alpha, alpha, 0.0)
+			_quad(a - out, b - out, b + out, a + out, GLOW, alpha, alpha)
 			_wall(a, b, alpha * 0.85)
 	_write(_ring)
 
@@ -160,12 +168,11 @@ static func _alpha(m: float, from: float, to: float, stop: float) -> float:
 
 ## Point `i` of the way moved `off` m to the right of it.
 func _side(i: int, off: float) -> Vector3:
-	var d := (way[mini(i + 1, way.size() - 1)] - way[maxi(i - 1, 0)]).normalized()
-	return Vector3(way[i].x - d.y * off, heights[i] + LIFT, way[i].y + d.x * off)
+	return _at[i] + _right[i] * off
 
 
 func _strip(i: int, l: float, r: float, c: Color, a0: float, a1: float) -> void:
-	_quad(_side(i, l), _side(i, r), _side(i + 1, r), _side(i + 1, l), c, a0, a1, 0.0)
+	_quad(_side(i, l), _side(i, r), _side(i + 1, r), _side(i + 1, l), c, a0, a1)
 
 
 func _arrow(i: int, a: float) -> void:
@@ -186,7 +193,7 @@ func _camera(i: int, a: float) -> void:
 			[Vector2(-1.2, -0.7), Vector2(1.2, 0.7), PHOTO], [Vector2(0.75, 0.35), Vector2(1.05, 0.58), Color.WHITE]]:
 		var l: Vector2 = q[0]
 		var h: Vector2 = q[1]
-		_quad(at + right * l.x + up * l.y, at + right * h.x + up * l.y, at + right * h.x + up * h.y, at + right * l.x + up * h.y, q[2], a, a, 0.0)
+		_quad(at + right * l.x + up * l.y, at + right * h.x + up * l.y, at + right * h.x + up * h.y, at + right * l.x + up * h.y, q[2], a, a)
 	for lens: Array in [[0.55, DARK], [0.36, Color.WHITE], [0.2, DARK]]:
 		for k in 8:
 			var p := Vector2.from_angle(TAU * k / 8.0) * float(lens[0])
@@ -203,11 +210,13 @@ func _wall(a: Vector3, b: Vector3, alpha: float) -> void:
 			_u.append(Vector2(1.0, 0.0))
 
 
-func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, near: float, far: float, wall: float) -> void:
-	for p: Array in [[a, near], [b, near], [c, far], [a, near], [c, far], [d, far]]:
-		_v.append(p[0])
-		_c.append(Color(tint, p[1]))
-		_u.append(Vector2(wall, 0.0))
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, near: float, far: float) -> void:
+	var here := Color(tint, near)
+	var there := Color(tint, far)
+	_v.append_array([a, b, c, a, c, d])
+	_c.append_array([here, here, there, here, there, there])
+	for k in 6:
+		_u.append(Vector2.ZERO)
 
 
 func _tri(a: Vector3, b: Vector3, c: Vector3, tint: Color, alpha: float) -> void:

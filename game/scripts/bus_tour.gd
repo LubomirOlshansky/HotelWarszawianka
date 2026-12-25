@@ -77,6 +77,8 @@ const HIT := 3.0               # m/s lost: a hit the passengers feel
 const HIT_KMH := 10.0
 const HIT_GAP := 4.0            # one jam is one hit
 const FLASH_KMH := 35.0
+## Seconds the story stays whatever is tapped: its button stands where the answer's stood, and a double tap skipped it.
+const READ_S := 0.8
 const FLASHES := 3
 const FLASH_S := 0.09
 const SMOOTH := 900.0          # m without a hit: they say so once
@@ -116,6 +118,7 @@ var _smooth_said := false
 var _own := ""
 var _first := true
 var _claim := {}
+var _verdict: Array = []  # the title of the story after an answer
 var _photo := {}               # stretch -> flashes taken on it
 var _flash: MeshInstance3D
 var _flash_t := 0.0
@@ -389,7 +392,7 @@ func _offer_card() -> Dictionary:
 	for lang in 2:
 		var text := "%s\n%s" % [t["about"][lang], str(_w("facts")[lang]) % [("%.1f" % (float(t["m"]) / 1000.0)).replace(".", "," if lang == 0 else "."), t["stops"].size()]]
 		body.append(text + (" · " + star_text(row[0]) if row[1] > 0 else ""))
-	return {"title": [str(t["name"][0]).to_upper(), str(t["name"][1]).to_upper()], "body": body, "buttons": PackedStringArray(["%s|%s" % _w("take"), OFFER_BUTTONS[1]])}
+	return {"title": [str(t["name"][0]).to_upper(), str(t["name"][1]).to_upper()], "body": body}
 
 
 ## The offer with the way drawn on it.
@@ -750,17 +753,25 @@ func _card_pressed(index: int) -> void:
 				right += 1
 			hud.cue("checkpoint" if ok else "fail")
 			stage = Stage.STORY
-			card_face = _guide_name()
 			var head := _w(("was_true" if bool(_claim["true"]) else "was_false"))
 			var how := _w("hit" if ok else "miss")
-			show_side_card(["%s %s" % [head[0], how[0]], "%s %s" % [head[1], how[1]]], _claim["story"], PackedStringArray(["%s|%s" % _w("drive_on")]))
+			_verdict = ["%s %s" % [head[0], how[0]], "%s %s" % [head[1], how[1]]]
+			_story_card()
 			_riders("right" if ok else "wrong")
 		Stage.STORY:
+			if _t < READ_S:
+				_story_card()
+				return
 			stage = Stage.DRIVE
 			_stop += 1
 			_aim()
 		Stage.BILL:
 			finish()
+
+
+func _story_card() -> void:
+	card_face = _guide_name()
+	show_side_card(_verdict, _claim["story"], PackedStringArray(["%s|%s" % _w("drive_on")]))
 
 
 ## The autopilot answers right.

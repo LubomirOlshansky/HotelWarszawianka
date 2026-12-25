@@ -325,6 +325,10 @@ func _circles(kmh: float, slow: bool, right: bool) -> Array:
 		_hud.press(0 if bool(_q._claim["true"]) == right else 1)
 		_ok(_q.stage == BusTour.Stage.STORY, "an answer tells no story")
 		_hud.press(0)
+		_ok(_q.stage == BusTour.Stage.STORY and _hud.side, "a double tap on the answer skips the story")
+		_tick(1.0)
+		_hud.press(0)
+		_ok(_q.stage != BusTour.Stage.STORY, "DRIVE ON doesn't drive on")
 	_tick(20.0)
 	_ok(_q.stage == BusTour.Stage.BILL, "the last circle ends in no receipt (stage %d)" % _q.stage)
 	return asked
