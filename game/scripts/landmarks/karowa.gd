@@ -2,8 +2,8 @@ extends "res://scripts/landmarks/shared.gd"
 ## Karowa's serpentine (F, 2026-11-20; spec docs/landmarks/specs/wiadukt_markiewicza.md). One link of
 const MK_ARCH_HW := 5.95
 ## The deck's walk height: MK_DECK.y at bearing MK_DECK.x, rising MK_DECK.z a degree westwards
-## (the map's road piece, -3.43 at 16.2 to -2.46 at 88.6).
-const MK_DECK := Vector3(16.2, -3.43, 0.0134)
+## (the 1 m survey: -2.42 at 16.2 to -1.97 at 88.6; tools/karowa_heights.py DECK, whose check compares them).
+const MK_DECK := Vector3(16.2, -2.42, 0.0062)
 ## The lower road at each passage's two mouths [inner, outer] (the map's tunnel pieces).
 const MK_FLOOR := [Vector2(-7.81, -8.53), Vector2(-7.75, -8.05)]
 ## The arches: spring over the road, crown under the deck's walk.

@@ -596,6 +596,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
     import karowa_road
     print("karowa_road: " + karowa_road.apply(out, map_dir))
+    # Its bend, deck and footways at their surveyed heights (F, 2026-12-25, tools/karowa_heights.py), stamped.
+    import karowa_heights
+    print("karowa_heights: " + karowa_heights.apply(out, map_dir))
     # Karowa's park, trees and upper street (2026-12-22, tools/karowa_park.py), stamped.
     import karowa_park
     print("karowa_park: " + karowa_park.apply(out))
