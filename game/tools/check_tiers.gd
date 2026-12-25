@@ -654,46 +654,54 @@ func _check_first_launch() -> void:
 		LoadYield.warm_view = null
 		hidden.free()
 	LoadYield._first = false
-	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as
-	# none, and mending cuts it to what the engine takes. A whole, a half-written and a strange one stay.
-	# The note for the next start is there exactly while the file is one the engine takes, and a launch
-	# goes by the note: the engine may write its file again before the build begins (the A56, 2026-12-25).
+	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
+	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
+	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
+	# there exactly while the file is one the engine takes.
 	var dir := "user://check_tiers_pipes"
 	DirAccess.make_dir_recursive_absolute(dir)
 	var path := dir.path_join("pipelines.cache")
-	for row: Array in [[869, 100, 0, 148, 148], [869, 100, 37, 0, 148], [869, 100, -60, 0, 0], [7, 100, 37, 185, 185]]:
-		var file := FileAccess.open(path, FileAccess.WRITE)
-		file.store_32(row[0])
-		file.store_32(row[1])
-		file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 8 + int(row[1]) + int(row[2])))
-		file.close()
+	var good := path + LoadYield.GOOD_COPY
+	# [mark, length told, bytes more or less than told, driver, whole save kept before (0 none), counted before, after]
+	for row: Array in [[869, 100, 0, 1, 0, 148, 148], [869, 100, 37, 1, 0, 0, 148], [869, 100, 900, 1, 0, 0, 0],
+			[869, 100, 900, 1, 700, 0, 748], [869, 100, 37, 1, 50, 0, 148], [869, 100, 900, 2, 700, 0, 0],
+			[869, 100, -60, 1, 0, 0, 0], [7, 100, 37, 1, 0, 185, 185]]:
+		DirAccess.remove_absolute(good)
+		if row[4] > 0:
+			_save_pipes(path, 869, row[4], 0, 1)
+			LoadYield.look_over(dir)
+			if FileAccess.get_size(good) != LoadYield.PIPES_HEADER + int(row[4]):
+				problems.append("loading bar: a whole save of the pipelines is not copied")
+		_save_pipes(path, row[0], row[1], row[2], row[3])
 		var before := LoadYield.kept_bytes(dir)
-		LoadYield.mend_pipelines(dir)
-		var after := LoadYield.kept_bytes(dir)
-		if before != row[3] or after != row[4]:
-			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
-		LoadYield._looked = ""
 		LoadYield.look_over(dir)
+		var after := LoadYield.kept_bytes(dir)
+		if before != row[5] or after != row[6]:
+			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
 		if LoadYield.noted(dir) != (after > 0):
 			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
-		# written again with a loose end, as by a worker's late pipeline: the next look mends it
-		if row[0] == 869 and row[2] == 0:
-			file = FileAccess.open(path, FileAccess.READ_WRITE)
-			file.seek_end()
-			file.store_buffer(_zeros(20))
-			file.close()
-			LoadYield.look_over(dir)
-			if LoadYield.kept_bytes(dir) != row[4] or not LoadYield.noted(dir):
-				problems.append("loading bar: a save after the first look is not mended")
 	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(good)
 	LoadYield.look_over(dir)
 	if LoadYield.noted(dir):
 		problems.append("loading bar: the note outlives the saved pipelines")
+	for f: String in DirAccess.get_files_at(dir):
+		problems.append("loading bar: the look at the saved pipelines leaves %s behind" % f)
 	DirAccess.remove_absolute(dir)
-	LoadYield._looked = ""
-	var yield_src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
-	if not yield_src.contains("first_launch(driver, noted())"):
-		problems.append("loading bar: a first launch is not told by the note")
+	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
+		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
+	if not FileAccess.get_file_as_string("res://scripts/load_yield.gd").contains("first_launch(driver, noted() and not away)"):
+		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
+
+
+func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_32(mark)
+	file.store_32(told)
+	file.store_64(0)
+	file.store_32(driver)
+	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
+	file.close()
 
 
 func _zeros(n: int) -> PackedByteArray:
