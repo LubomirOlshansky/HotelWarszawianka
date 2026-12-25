@@ -49,7 +49,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"play_now", "play_drive", "play_fly", "play_story", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
+		"play_now", "play_drive", "play_fly", "play_story", "play_near", "play_other", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
 
@@ -532,6 +532,14 @@ func _play_now(f: Dictionary) -> void:
 	_expect(ids.call(PlayNow.offers(QuestBook.tabs(g), Vector2.ZERO))[0] == "story_kino", "PLAY NOW: the tracked place went")
 	for id: String in QuestBook.JOB_KINDS + QuestBook.RACE_LINES + QuestBook.HELI_LINES + Array(QuestBook.StoryArc.ids()) + QuestBook.STORY_COUNT.keys():
 		_expect("job_" + id in PlayNow.SKIP or PlayNow.minutes(id) > 0, "PLAY NOW: %s has no minutes (play_now.gd MINUTES)" % id)
+	# Every card has its picture: the place, and a face or at least an icon.
+	for o: Dictionary in all:
+		_expect(ResourceLoader.exists("res://art/mission_cards/place_%s.png" % o["scene"]), "PLAY NOW: no picture of %s" % o["scene"])
+		_expect(ResourceLoader.exists("res://art/mission_cards/face_%s.png" % o["face"]) or QuestBook.icon(str(o["icon"])) != null, "PLAY NOW: %s has no face and no icon" % o["id"])
+	for id: String in PlayNow.PLACES:
+		_expect(PlayNow.MINUTES.has(id) and ResourceLoader.exists("res://art/mission_cards/place_%s.png" % PlayNow.PLACES[id]), "PLAY NOW: PLACES names %s wrong" % id)
+	for id: String in PlayNow.JOB_FACES:
+		_expect(id in QuestBook.JOB_KINDS and ResourceLoader.exists("res://art/mission_cards/face_%s.png" % PlayNow.JOB_FACES[id]), "PLAY NOW: no cut-out for %s" % id)
 	for k: String in PlayNow.KINDS:
 		_expect(str(QuestBook.words("play_" + k)[0]) != "play_" + k, "PLAY NOW: no word for %s" % k)
 

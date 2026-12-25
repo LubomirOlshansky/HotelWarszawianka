@@ -246,7 +246,7 @@ var quest_pick: Dictionary = {}
 var book: Dictionary = {}
 var tabs: Array = []
 var _screen: QuestsScreen
-## PLAY NOW along the map's foot (F's pick 2026-12-25); `_play_folded` outlives a rebuild for a new language.
+## PLAY NOW down the map's right side (F 2026-12-25); `_play_folded` outlives a rebuild for a new language.
 var _play: PlayNowPanel
 var _play_folded := false
 var _play_shown := false  # noted once an opening
@@ -1078,10 +1078,9 @@ func _fit() -> void:
 	_car_btn.size = Vector2(_car_btn.get_combined_minimum_size().x, 44.0 * pt)
 	_car_btn.position = s.end - Vector2(0.0, 6.0 * pt) - _car_btn.size
 	_play.visible = on_map and not sheet and not _picker.visible
-	var play_top := _play.fit(s, Vector2(s.end.x, _car_btn.position.y - m))
+	var play_left := _play.fit(s, _close.position.y + _close.size.y + m, Vector2(s.end.x, _car_btn.position.y - m))
 	var play := _play.open_up()
-	# Between the header and PLAY NOW while it is up, else in the middle.
-	var zoom_y := (_close.position.y + _close.size.y + play_top) * 0.5 if play else s.get_center().y
+	var zoom_y := s.get_center().y
 	_zoom_in.position = Vector2(s.position.x + m, zoom_y - _zoom_in.size.y - m * 0.5)
 	_zoom_out.position = Vector2(_zoom_in.position.x, zoom_y + m * 0.5)
 	_zoom_in.visible = on_map
@@ -1145,7 +1144,7 @@ func _fit() -> void:
 		# A message: a small card bottom right over MY CAR.
 		_note_mode(false)
 		var left := s.position.x if play else _chips_right()
-		var room_w := minf(360.0 * pt, s.size.x - 2.0 * m - (left - s.position.x) - m)
+		var room_w := minf(360.0 * pt, minf(s.end.x, play_left) - s.position.x - 2.0 * m - (left - s.position.x) - m)
 		var nl := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
 		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nl.custom_minimum_size.x = 0.0
@@ -1171,8 +1170,8 @@ func _fit() -> void:
 		_note.reset_size()
 		var side := (box.content_margin_left + box.content_margin_right) if box != null else 28.0 * pt
 		_note.size = Vector2(maxf(inner.x + side, bw + m), inner.y + 12.0 * pt + mb)
-		var ny := minf(_car_btn.position.y if _car_btn.visible else s.end.y, play_top) - m - _note.size.y
-		_note.position = Vector2(s.end.x - m - _note.size.x, ny)
+		var ny := (_car_btn.position.y if _car_btn.visible else s.end.y) - m - _note.size.y
+		_note.position = Vector2(play_left - m - _note.size.x, ny)
 	if _note_close != null and not sheet:
 		_note_close.visible = _note.visible
 		_note_close.size = _note_close.custom_minimum_size
@@ -1712,17 +1711,17 @@ func _on_acted(key: String, e: Dictionary) -> void:
 func _look_at(p: Vector2) -> void:
 	centre = p
 	if _play.open_up():
-		var top := _close.position.y + _close.size.y
-		centre.y += (_view().y - top - float((_play.rects()["play_sheet"] as Rect2).position.y)) * 0.5 / ppm
+		var left := safe.position.x if safe.has_area() else 0.0
+		centre.x += (_view().x - left - float((_play.rects()["play_sheet"] as Rect2).position.x)) * 0.5 / ppm
 	_place()
 
 
-## Where a target's and the main mission's marks stand: the view less a rim, above PLAY NOW's sheet; one
+## Where a target's and the main mission's marks stand: the view less a rim, left of PLAY NOW's posters; one
 ## outside it waits at its edge.
 func edge_rect() -> Rect2:
 	var r := Rect2(Vector2.ZERO, _view())
 	if _play.open_up():
-		r.size.y = float((_play.rects()["play_sheet"] as Rect2).position.y) - global_position.y
+		r.size.x = float((_play.rects()["play_sheet"] as Rect2).position.x) - global_position.x
 	return r.grow(-24.0 * pt)
 
 
@@ -1911,6 +1910,16 @@ func _unselect() -> void:
 	if _offer != null:
 		_offer.visible = false
 		_details.visible = false
+
+
+## A short tap on a PLAY NOW face: its card becomes the big one.
+func _tap_face(at: Vector2) -> bool:
+	var i := _play.face_at(at, to_screen)
+	if i < 0:
+		return false
+	_cancel_hold()
+	_play.choose(i)
+	return true
 
 
 ## A short tap on a "?" mark: the First step's teaser line, and TRACK (the pin is its place).
@@ -2129,10 +2138,6 @@ func _paint() -> void:
 		if view.has_point(tp):
 			# Hub v3 (mock 1-mapa): a dark disc, gold rim, gold ◆; its name under it.
 			_pin_disc(tp, PIN_R * pt, UiKit.ON_GOLD, GOLD, "◆", GOLD)
-	var offer := _play.chosen_offer() if _play.open_up() else {}
-	if offer.get("at", Vector2.INF) != Vector2.INF:  # the big PLAY NOW card's place
-		o.draw_arc(to_screen(offer["at"]), 22.0 * pt, 0.0, TAU, 40, UiKit.ON_GOLD, 6.0 * pt, true)
-		o.draw_arc(to_screen(offer["at"]), 22.0 * pt, 0.0, TAU, 40, GOLD, 3.0 * pt, true)
 	if quest_pick.get("at", Vector2.INF) != Vector2.INF and (tracked.is_empty() or tracked["at"] != quest_pick["at"]):
 		hud.side_pin(to_screen(quest_pick["at"]), 1.9, Access.tint(quest_pick["colour"]))  # G12: the quest pin
 	var main_at := _main_at()
@@ -2201,6 +2206,9 @@ func _paint() -> void:
 	var taken: Array[Rect2] = [Rect2(_hold_hint.position, Vector2(_chips_right() - _hold_hint.position.x, s_end_y() - _hold_hint.position.y)).grow(4.0 * pt)]  # no name under the chips
 	if sheet_on():
 		taken.append(Rect2(_note.position, _note.size).grow(4.0 * pt))  # nor half a name under the sheet
+	if _play.open_up():
+		taken.append(_play.rects()["play_sheet"])
+		taken.append_array(_play.face_rects(to_screen))
 	for i in districts.size():
 		var dd := districts[i]
 		if not dd["found"]:
@@ -2308,6 +2316,7 @@ func _paint() -> void:
 		taken.append(box)
 		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(4), _place_outline())
 		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _place_ink())
+	_play.paint_faces(o, to_screen)  # the last, over every name
 
 
 ## F (2026-11-19): a small legend bottom left, so the marks read at a glance and the hold to jump is
@@ -2432,7 +2441,9 @@ func _place_coach() -> void:
 	# on the chip bar), so the two never stack.
 	_hold_hint.visible = id != "map_hold" and _hint_room()
 	if id == "map_hold":
-		at.y = (float((_play.rects()["play_sheet"] as Rect2).position.y) if _play.open_up() else _chip_bar.position.y) - m - _coach.size.y
+		at.y = (s.end.y if _play.open_up() else _chip_bar.position.y) - m - _coach.size.y
+	if _play.open_up():  # centred on what the posters leave of the map
+		at.x = s.position.x + maxf(0.0, (float((_play.rects()["play_fold"] as Rect2).position.x) - s.position.x - _coach.size.x) * 0.5) if id != "map_quests" else at.x
 	if sheet_on() and id == "map_hold":
 		# v3: the sheet owns the right side; the mark stands over the chips, centred left of it.
 		at.x = s.position.x + maxf(0.0, (_note.position.x - m - s.position.x - _coach.size.x) * 0.5)
@@ -2625,7 +2636,7 @@ func _input(event: InputEvent) -> void:
 				return  # a release of a press a button took (06: it cleared another finger's tap)
 			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
-				if not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
+				if not _tap_face(t.position) and not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
 					close_card()  # a tap on the map away from the card closes it (iPhone 14 Dec)
 			_tap_at = Vector2.INF
 			_touches.erase(t.index)

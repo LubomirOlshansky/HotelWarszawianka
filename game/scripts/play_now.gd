@@ -7,7 +7,8 @@ extends RefCounted
 ## with a QUESTS row joins by itself; its length goes into MINUTES. play_now_panel.gd draws them,
 ## full_map.gd holds the panel, play_start.gd puts the car at the start. Check: check_quest_book.gd.
 ##
-## An offer: {"id" (its QUESTS row), "slot" (SLOTS: why it was picked), "title": [pl, en], "who": [pl, en],
+## An offer: {"id" (its QUESTS row), "slot" (SLOTS: why it was picked), "title": [pl, en], "who": [pl, en], "face" (its portrait's file, "" none), "icon" (a key
+## of quest_book.gd ICONS), "scene" (PLACES),
 ## "kind" (KINDS), "min" (0: not known), "at" (map point or INF), "colour", "place": the entry START
 ## and DRIVE THERE take ({}: nowhere to drive), "ask": the entry START hands on when there is no
 ## place, "key": that button's key (full_map.gd `_on_acted`), "next": the
@@ -15,6 +16,7 @@ extends RefCounted
 
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Portraits := preload("res://scripts/portraits.gd")
 
 const MOST := 3
 const SLOTS := ["near", "other", "untried"]
@@ -28,13 +30,25 @@ const MINUTES := {
 	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 6,
 	"chairs": 1, "closed_race": 2, "rival": 1, "final": 3,
 	"tajny": 5, "tesla": 3, "padel": 3, "smola": 3, "rave": 4, "meet": 6, "boat": 3,
-	"dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "striker": 4, "wedding": 8,
+	"bus_tour": 6, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "striker": 4, "wedding": 8,
 	"vipkac_shop": 3, "vipkac_drop": 3,
 }
 ## Rows that are no mission to start from here: a shop, a tape to find, and the Łuber ride (its START
 ## opens the phone's app, and the fares find the player by themselves).
 const SKIP := ["job_garage", "job_cassette", "job_ride", "taxi_account"]
 const SKIP_TABS := ["steps", "collection"]
+## What a card's picture shows behind the face (game/art/mission_cards/place_<name>.png, a real place;
+## tools/mission_art.py), by questline id or job kind; PLACE_ANY for one not named.
+const PLACES := {
+	"tajny": "palm", "kebab": "palm", "padel": "stadium", "palety": "stadium", "striker": "stadium", "tesla": "centralna", "chairs": "centralna",
+	"sloik": "centralna", "bokiem": "centralna", "meet": "square", "closed_race": "square", "rival": "square", "wedding": "square", "drop": "square",
+	"cow": "river", "call": "river", "peacock": "river", "boat": "river", "rave": "river", "lezak": "river",
+	"kawa": "powisle", "mlask": "powisle", "crawl": "powisle", "vipkac_drop": "square", "vipkac_shop": "square",
+}
+const PLACE_ANY := "palace"
+## A job has no giver of its own: the portrait its card shows (none: its icon, large).
+const JOB_FACES := {"kebab": "michal", "call": "kamil", "sloik": "ola", "trend": "nikola", "mlask": "pan_hubert", "drop": "fabian",
+	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek"}
 ## One already played counts as this much farther (m), so the nearest kebab stand is not the first card for ever.
 const PLAYED_M := 400.0
 ## A request has no place: it counts as this far (m) beside the ones that have.
@@ -121,7 +135,8 @@ static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
 	if id.begins_with("arc_"):  # "3. Padel": the number is the STORY tab's
 		title = [str(title[0]).get_slice(". ", 1), str(title[1]).get_slice(". ", 1)] if ". " in str(title[0]) else title
 	var played := float(it.get("played", 1.0 if bool(it["done"]) else 0.0))
-	return {"id": id, "slot": "", "title": title, "who": _who(it), "kind": kind(it), "min": minutes(id), "at": at,
+	return {"id": id, "slot": "", "title": title, "who": _who(it), "face": _face(it), "icon": str(it["icon"]),
+			"scene": str(PLACES.get(_line(id), PLACE_ANY)), "kind": kind(it), "min": minutes(id), "at": at,
 			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played,
 			"next": id.begins_with("arc_") and bool(it.get("new", false)),
 			"d": (car.distance_to(at) if at != Vector2.INF else ASK_M) + PLAYED_M * played}
@@ -146,18 +161,30 @@ static func kind(it: Dictionary) -> String:
 	return "job" if str(it["tab"]) == "jobs" else "car"
 
 
+## The portrait on row `it`'s card.
+static func _face(it: Dictionary) -> String:
+	var who := Portraits.file_key(str(it["who"]))
+	return who if who != "" else str(JOB_FACES.get(_line(str(it["id"])), ""))
+
+
+## The questline id or job kind of row `id`, as MINUTES and PLACES name it.
+static func _line(id: String) -> String:
+	return "rival" if id.begins_with("rival_") else QuestBook.line_id(id).trim_prefix("job_")
+
+
 ## The minutes of row `id` (0: not known).
 static func minutes(id: String) -> int:
-	if id.begins_with("rival_"):
-		return int(MINUTES["rival"])
-	return int(MINUTES.get(QuestBook.line_id(id).trim_prefix("job_"), 0))
+	return int(MINUTES.get(_line(id), 0))
 
 
-## The card's small line, "who · how · 3 min · 580 m" ("main story" before it on the next chapter), in parts ([pl, en] each, the empty ones left out).
+## The card's tag: the story's next chapter, else why it was picked.
+static func tag(o: Dictionary) -> Array:
+	return QuestBook.words("play_story" if bool(o["next"]) else "play_" + str(o["slot"]))
+
+
+## The big card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).
 static func parts(o: Dictionary, car: Vector2) -> Array:
 	var out: Array = []
-	if bool(o["next"]):
-		out.append(QuestBook.words("play_story"))
 	if str(o["who"][1]) != "":
 		out.append(o["who"])
 	out.append(QuestBook.words("play_" + str(o["kind"])))

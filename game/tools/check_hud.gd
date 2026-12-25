@@ -2631,7 +2631,7 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
 ## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
-## big one and the map shows its place above the sheet; the arrow folds it and the pill brings it back; START
+## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it and the pill brings it back; START
 ## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
 func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " PLAY NOW"
@@ -2656,20 +2656,22 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 			problems.append("%s: no %s" % [where, k])
 			continue
 		_check_touch(where + " " + k, rs[k], pt, safe)
-		if not (rs["play_sheet"] as Rect2).grow(0.5).encloses(rs[k]):
+		if k != "play_fold" and not (rs["play_sheet"] as Rect2).grow(0.5).encloses(rs[k]):
 			problems.append("%s: %s is out of its sheet" % [where, k])
 	if not safe.grow(0.5).encloses(rs["play_sheet"]):
 		problems.append("%s: the sheet %s is outside the safe area" % [where, _pts(rs["play_sheet"], pt)])
 	for k: String in rs:
 		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_sheet"]):
 			problems.append("%s: the sheet and %s overlap" % [where, k])
-	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"]]:
+		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_fold"]):
+			problems.append("%s: the fold arrow and %s overlap" % [where, k])
+	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_sheet", "play_fold"]]:
 		if (rs[pair[0]] as Rect2).intersects(rs[pair[1]]):
 			problems.append("%s: %s and %s overlap" % [where, pair[0], pair[1]])
 	for k: String in ["play_card_1", "play_sheet"]:
 		if not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
 			problems.append("%s: a press on %s reaches the map" % [where, k])
-	if not fm.edge_rect().has_area() or fm.edge_rect().end.y > (rs["play_sheet"] as Rect2).position.y:
+	if not fm.edge_rect().has_area() or fm.edge_rect().end.x > (rs["play_sheet"] as Rect2).position.x:
 		problems.append("%s: the main mission's mark waits under the sheet" % where)
 	_check_fonts(fm, where, pt)
 	# START's and DRIVE THERE's words fit their buttons.
@@ -2677,8 +2679,8 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
 		if words + 8.0 * pt > b.size.x:
 			problems.append("%s: %s is cut (%.0f of %.0f px)" % [where, b.text, words, b.size.x])
-	var car_y: float = fm.to_screen(fm.car).y
-	if car_y > (rs["play_sheet"] as Rect2).position.y - 12.0 * pt:
+	var car_x: float = fm.to_screen(fm.car).x
+	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: the car is under the sheet" % where)
 	# Another card.
 	var at := -1
@@ -2690,8 +2692,12 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 		return
 	fm._play._cards[at].pressed.emit()
 	var spot: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
-	if fm._play.pick != at or spot.y > (fm.rects()["play_sheet"] as Rect2).position.y or spot.y < 0.0:
+	if fm._play.pick != at or spot.x > (fm.rects()["play_sheet"] as Rect2).position.x or spot.x < 0.0:
 		problems.append("%s: a tapped card did not show its place (%s)" % [where, spot])
+	# Its face on the map: a tap on it chooses, on the map's bare ground it does not.
+	var face: Vector2 = spot - Vector2(0.0, (fm._play.FACE_R + fm._play.STEM) * pt)
+	if fm._play.face_at(face, fm.to_screen) != at or fm._play.face_at(face + Vector2(0.0, -90.0 * pt), fm.to_screen) == at:
+		problems.append("%s: the face on the map does not take its tap" % where)
 	# Fold and back.
 	fm._play._fold.pressed.emit()
 	rs = fm.rects()
