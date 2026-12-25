@@ -34,6 +34,7 @@ extends Node3D
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
+## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
@@ -59,6 +60,7 @@ const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
+const RaveShow := preload("res://scripts/rave_show.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
@@ -165,6 +167,10 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_show = MatchShow.new()
 		add_child(_show)
 		_show.call("setup", spec["match"], map)
+	elif spec.has("rave") and map != null:
+		_show = RaveShow.new()
+		add_child(_show)
+		_show.call("setup", spec["rave"], map)
 	_place(_t)
 
 
@@ -983,7 +989,7 @@ func _hero_nodes(id: String, n: int) -> Array:
 
 func _place(t: float) -> void:
 	if _show != null:
-		_show.call("pose", fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
+		_show.call("pose", fposmod(t, span) if _show is RaveShow else fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and has_node("TyreMarks"):
