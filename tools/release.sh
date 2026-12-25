@@ -239,6 +239,13 @@ if (( gate )); then
 	branch=${ref#origin/}  # where release_evidence.py says to dispatch a missing run
 	python3 -I ${0:A:h}/release_evidence.py --sha=$full --branch=$branch \
 		--known=${0:A:h}/release_known_red.txt || { echo "refused: no CI evidence for $sha (above)" >&2; exit 1 }
+	# No local step is run again here, so every one must be in the nightly. `streaming` is Mac only and
+	# was never part of the fast gate; another step the nightly leaves out needs --thorough.
+	if (( ! thorough )); then
+		unproven=$(cd ${0:A:h} && python3 -c 'from ci_tier import NIGHTLY_SKIP
+print(*sorted(set(NIGHTLY_SKIP) - {"streaming"}))')
+		[[ -z $unproven ]] || { echo "refused: the nightly does not run: $unproven (use --thorough)" >&2; exit 1 }
+	fi
 fi
 if (( ! keep )); then
 	step "build folder $dir"
