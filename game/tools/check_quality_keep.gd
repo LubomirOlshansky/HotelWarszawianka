@@ -94,10 +94,9 @@ class SwapMain:
 	var auto_quality := Tiers.LOW
 	var flying := false
 	var on_quest := false
-	var toasts := 0
 	var car := Node3D.new()
-	var hud: Object = self
-	var map: Object = self
+	var hud := Fakes.Hud.new()
+	var map := Fakes.FlatMap.new()
 	var activities: Object = self
 	var start_at := Vector3.ZERO
 	var _resume_yaw := 0.0
@@ -108,12 +107,6 @@ class SwapMain:
 
 	func focus(running: bool, _missions: Object) -> bool:
 		return running
-
-	func toast(_pl: String, _en: String) -> void:
-		toasts += 1
-
-	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
-		return false
 
 	func _remember_frame(_dt: float, _now: bool) -> void:
 		wallet.remember_spot(car.global_position, car.rotation.y, false, 1000, 1.0)
@@ -929,6 +922,8 @@ func _swap_main() -> SwapMain:
 	m.wallet.path = SAVE
 	m.add_child(m.wallet)
 	m.add_child(m.car)
+	m.add_child(m.hud)
+	m.add_child(m.map)
 	m._pause = Main.PauseReasons.new(self)
 	m.quality_choice = m.settings.quality
 	root.add_child(m)
@@ -952,17 +947,17 @@ func _block_switch() -> void:
 	await process_frame
 	var m := _swap_main()
 	m.quality_choice = Tiers.BLOCKS
-	_expect(not BlockSwap.picked(m, true) and m.toasts == 1, "before the first delivery the blocks wait for the next launch")
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 1, "before the first delivery the blocks wait for the next launch")
 	m.wallet.zl = 1234
 	m.wallet.respect = 56
 	m.wallet.jobs["courier"] = 7
 	m.wallet.intro[Wallet.StoryArc.TAJNY_KEY] = 1
 	m.wallet.keep["smash_fence"] = 9  # one of those that only wait for the next save
 	m.on_quest = true
-	_expect(not BlockSwap.picked(m, true) and m.toasts == 2, "so they do with a run on")
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 2, "so they do with a run on")
 	m.on_quest = false
 	m.flying = true
-	_expect(not BlockSwap.picked(m, true) and m.toasts == 3, "and in the air")
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 3, "and in the air")
 	m.flying = false
 	m.car.position = Vector3(-882.0, 1.0, 363.0)
 	m.car.rotation.y = 1.25
