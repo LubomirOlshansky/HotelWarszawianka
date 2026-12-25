@@ -4665,7 +4665,7 @@ const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the c
 const DTC_GLASS := Color("#a6bdb4")     # the curtain wall: frosted pale green-grey panels (F's photos 2026-11-15)
 const DTC_ALU := Color("#c9cdcf")       # fascia, cornice, soffit: light aluminium
 const DTC_SLAT := Color("#a47a4c")      # the top storey's timber slats (F's aerial 2026-12-01)
-const DTC_ROOF := Color("#4f5559")      # the main roof
+const DTC_ROOF := Color("#5a6064")      # the main roof
 const DTC_TOP_ROOF := Color("#5d6468")  # the top storey's roof
 const DTC_SOFFIT := Color("#eceeea")    # the arcade's white slatted ceiling (F's photo of the pasaż)
 const DTC_SKY := Color("#cfd8dc")       # the roof lights, lit at night
@@ -4677,6 +4677,36 @@ const DTC_SIGN := Color(1.0, 0.86, 0.55)
 const DTC_SHOPS_FILE := "res://data/eastern_wall_shops.json"
 ## The street face (Marszałkowska), the back, the far end: the faces the file names.
 const DTC_EAST := Vector2(0.937, -0.349)
+
+
+## What stands on each store's roof, read off the 3D Tiles' top and oblique views (2026-12-24; the
+## stores' roofs fill a third of the game's very first picture): [kind, metres from the north end,
+## metres in from Marszałkowska's face, half length, half width, height], see `_roof_rows`.
+const DTC_ROOF_ROWS := {
+	"Junior": [
+		["well", 6.0, 13.0, 1.9, 5.2, 1.1], ["pale", 9.6, 15.8, 1.3, 0.35, 0.8],
+		["seam", 16.0, 9.4, 0.14, 4.4, 0.07], ["seam", 23.5, 9.4, 0.14, 4.4, 0.07], ["seam", 31.0, 9.4, 0.14, 4.4, 0.07],
+		["seam", 38.5, 9.4, 0.14, 4.4, 0.07], ["seam", 46.0, 9.4, 0.14, 4.4, 0.07], ["seam", 53.5, 9.4, 0.14, 4.4, 0.07],
+		["pale", 35.0, 16.4, 23.0, 0.3, 0.7], ["seam", 40.0, 4.9, 34.0, 0.16, 0.08],
+		["patch", 43.0, 20.4, 6.0, 2.6, 0.08], ["pale", 36.4, 20.4, 0.3, 3.0, 0.6],
+		["patch", 56.0, 20.6, 4.6, 2.2, 0.08], ["pale", 51.0, 20.2, 0.35, 3.0, 0.9], ["pale", 56.0, 17.9, 5.0, 0.35, 0.9],
+		["box", 66.0, 12.0, 3.2, 5.6, 1.7], ["well", 66.0, 20.2, 2.8, 2.0, 2.1], ["pale", 65.0, 8.6, 1.4, 1.2, 2.5],
+		["fans", 71.4, 13.0, 1.1, 7.2, 1.7], ["pale", 73.6, 13.0, 0.35, 8.4, 1.3], ["box", 75.2, 21.4, 1.8, 1.7, 2.7],
+		["seam", 79.0, 10.0, 0.14, 5.0, 0.07], ["seam", 86.0, 10.0, 0.14, 5.0, 0.07],
+		["pale", 82.0, 17.2, 6.4, 0.3, 0.7], ["patch", 84.0, 20.6, 5.0, 2.2, 0.08],
+		["box", 67.0, 2.7, 1.0, 0.5, 0.9], ["box", 69.6, 2.7, 0.7, 0.5, 1.3]],
+	"Sawa": [
+		["well", 8.0, 15.0, 2.2, 5.0, 1.1], ["pale", 44.0, 21.0, 30.0, 0.35, 0.8], ["seam", 50.0, 5.2, 42.0, 0.16, 0.08],
+		["fans", 18.0, 24.0, 5.6, 1.2, 1.7], ["fans", 32.0, 24.0, 5.6, 1.2, 1.7], ["box", 42.0, 24.2, 2.4, 1.6, 2.6],
+		["pale", 24.0, 10.0, 0.3, 4.4, 0.7], ["seam", 34.0, 10.0, 0.14, 4.4, 0.07], ["seam", 44.0, 10.0, 0.14, 4.4, 0.07],
+		["well", 54.0, 12.0, 3.4, 3.6, 1.6], ["pale", 59.4, 12.0, 1.2, 1.4, 2.3], ["fans", 60.0, 24.0, 6.6, 1.2, 1.7],
+		["seam", 68.0, 10.0, 0.14, 4.4, 0.07], ["seam", 78.0, 10.0, 0.14, 4.4, 0.07], ["patch", 80.0, 23.6, 7.0, 2.4, 0.08],
+		["box", 92.0, 20.0, 2.4, 3.6, 1.9], ["pale", 92.0, 11.0, 0.35, 4.6, 0.8]],
+	"Wars": [
+		["fans", 14.0, 27.0, 5.6, 1.2, 1.7], ["fans", 28.0, 27.0, 5.6, 1.2, 1.7], ["pale", 36.0, 23.6, 28.0, 0.35, 0.8],
+		["well", 40.0, 12.0, 3.0, 3.6, 1.5], ["box", 46.0, 27.0, 2.4, 1.8, 2.6], ["seam", 40.0, 5.2, 34.0, 0.16, 0.08],
+		["box", 62.0, 27.0, 3.0, 2.0, 1.9]],
+}
 
 
 ## The file's stores (osm name -> {banners, fronts, props}); empty when it is missing.
@@ -4995,6 +5025,14 @@ func _dtc_corner_box(outline: PackedVector2Array, y: float) -> void:
 	signs.append(["CITY", Vector3(m.x + o.x * 1.25, y + 2.2, m.y + o.y * 1.25), Vector3(o.x, 0.0, o.y), 0.7 * 2.0 * w / Neon.length_of("CITY"), Color(0.2, 0.5, 0.9)])
 
 
+## How far east Marszałkowska's face of a store stands (its least DTC_EAST coordinate).
+func _dtc_street(outline: PackedVector2Array) -> float:
+	var street := INF
+	for q in outline:
+		street = minf(street, q.dot(DTC_EAST))
+	return street
+
+
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: paired square roof lights, vents, plant
 ## boxes and a long service walk sit on every main roof; Wars's
 ## raised south crown alone gets the field of small dark perforations.
@@ -5043,6 +5081,8 @@ func _dtc_roof(outline: PackedVector2Array, top: PackedVector2Array, y: float, s
 		if Geometry2D.is_point_in_polygon(q, inset):
 			var ly := y + _dtc_lift(q, top)
 			_prism(_rot_square(q, 1.55), ly + 0.04, ly + 1.7, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+	_roof_rows(inset, DTC_SOUTH * (c.dot(DTC_SOUTH) + lo) + DTC_EAST * _dtc_street(outline), DTC_SOUTH, DTC_EAST,
+			func(p: Vector2) -> float: return y + _dtc_lift(p, top), DTC_ROOF_ROWS.get(store, []))
 	# Junior has compact plant on its north crown; Wars has the dotted/grid roof seen at Widok.
 	if store == "Junior" and top.size() >= 3:
 		var tc := _centre(top)
@@ -5378,6 +5418,10 @@ const TOWER75_RAIL := Color("#c9cdcf")
 const TOWER75_WINDOWS := Color("#6c7680")  # the sisters' window rows between the bands
 const TOWER75_METAL := Color("#a7adb2")    # Chmielna 35's grey metal panels (F's photos 2026-12-01)
 const TOWER75_WHITE := Color("#e4e4df")    # the sisters' white bands
+const TOWER_LEDGE := Color("#b9bdbf")      # the two northern towers' level metal bands (autumn 2026 photos)
+## The names on the two northern towers' roofs, facing west and north (street photos of 28 November
+## 2026), as parodies: teal by the stores, the burger chain's white at the Świętokrzyska corner.
+const TOWER_WHITE_WORDS := [["HAJSENSE", Color(0.12, 0.9, 0.62)], ["WACZEK", Color(1.0, 1.0, 1.0)]]
 const TOWER75_STONE := Color("#8e9396")    # the shop floor's piers
 const TOWER75_LOGGIA := Color("#3d4348")   # a loggia's recess
 const TOWER_WHITE_AT := [Vector2(-897.7, 59.4), Vector2(-985.0, -128.0)]
@@ -5491,8 +5535,8 @@ func _build_tower75(site: Dictionary) -> void:
 
 
 func _build_tower_white(site: Dictionary) -> void:
-	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts
-	# and the letters.
+	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts.
+	# These two carry a lit name each (TOWER_WHITE_WORDS, photos of 28 November 2026).
 	_build_wall_tower(site, true, false)
 	if site.has("infill"):
 		_build_tower_infill(site["infill"])
@@ -5624,7 +5668,8 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 		# stays inside the model instead of showing as a blank slab (F 2026-12-01).
 		var grown := _largest(Geometry2D.offset_polygon(shaft, 0.8, Geometry2D.JOIN_MITER))
 		if grown.size() >= 3:
-			shaft = grown
+			# Metre-long corners in a face would restart the skin's windows there.
+			shaft = _simplify(grown, 0.7)
 	if Geometry2D.is_polygon_clockwise(shaft) != Geometry2D.is_polygon_clockwise(outline):
 		shaft.reverse()
 	var top := g + 75.0
@@ -5687,7 +5732,7 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 			var a := shaft[i]
 			var b := shaft[(i + 1) % shaft.size()]
 			var run := a.distance_to(b)
-			if run < 8.0 or run > longest * 0.85:
+			if not crown or run < 8.0 or run > longest * 0.85:  # the northern two have level rows only
 				continue
 			var d := (b - a) / run
 			var o := _out(shaft, a, b)
@@ -5704,6 +5749,19 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 	# on the edge beside it, and (Chmielna 35) the two masts.
 	var c := _centre(shaft)
 	_prism(_square(c, 3.2), top, top + 3.0, Color("#b9bdbe"), Color("#8b9296"), M_STONE, M_STONE)
+	if not crown:
+		# The two northern towers (3D Tiles and street photos, 2026-12-24): a roof packed with plant
+		# inside a low parapet, and a level metal band a storey over the skin's window rows.
+		_parapet(shaft, top, 0.9, clad.lightened(0.15))
+		_roof_plant(shaft, func(_p: Vector2) -> float: return top + 0.02, 7, 1.6)
+		var ledge := _largest(Geometry2D.offset_polygon(shaft, 0.22, Geometry2D.JOIN_MITER))
+		for f in floors:
+			# The skin's windows start 0.8 m over every storey line counted from the ground (S_PUNCHED).
+			var y := g + (ceilf(TOWER75_PODIUM / TOWER75_STOREY) + f) * TOWER75_STOREY + 0.84
+			_prism(ledge, y - 1.36, y, TOWER_LEDGE, TOWER_LEDGE, M_STONE, M_STONE)
+		var word: Array = TOWER_WHITE_WORDS[1 if c.distance_to(TOWER_WHITE_AT[1]) < 40.0 else 0]
+		for want: Vector2 in [Vector2(-0.94, 0.34), Vector2(-0.34, -0.94)]:
+			_roof_frame(shaft, _edge_facing(shaft, want, 8.0), top + 0.6, 0.9, 5.4, word[0], word[1], 0.9)
 	if metal and crown:
 		var axis := (shaft[1] - shaft[0]).normalized()
 		for s: float in [-4.5, 4.5]:
@@ -5798,16 +5856,34 @@ const PKO_LEN := 56.0                   # the slab's length along the street
 const PKO_SLAB := 14.0                  # the slab's depth
 const PKO_DEEP := 64.0                  # the wings' reach east
 const PKO_COURT := Rect2(14.0, 14.0, 26.0, 38.0)   # (u0, v0, du, dv): the courtyard
-const PKO_BASE := 8.0                   # two storeys of granite and glass
-const PKO_GLASS_TOP := 31.0             # the piers end under the glass top floor
+const PKO_BASE := 11.0                  # the shop floor and two office floors of granite and glass
+const PKO_GLASS_TOP := 33.4             # the piers end under the cornice
 const PKO_TOP := 34.5
+const PKO_PENT_TOP := 38.6              # the curved glass top floor, set back behind the roof terrace
+## The set-back top floor's plan (u, v): its street glass bows away from the front to the south (3D
+## Tiles top and oblique views, 2026-12-24); it stops 9 m short of Sienkiewicza's end.
+const PKO_PENT := [Vector2(0.6, 1.2), Vector2(12.0, 1.8), Vector2(24.0, 3.2), Vector2(35.0, 5.4), Vector2(46.5, 8.2),
+		Vector2(46.5, 14.0), Vector2(0.6, 14.0)]
+const PKO_TERRACE := Color("#8f9190")   # the terrace's grey slabs
+const PKO_COPPER := Color("#4f7f73")    # the green metal edge of the cornice and the top floor
+## The roofs' plant (3D Tiles 2026-12-24), `_roof_rows` with u, v of this frame: the top floor's, the wings'.
+const PKO_PENT_ROWS := [["box", 10.0, 11.0, 3.4, 2.4, 2.0], ["sky", 24.0, 9.6, 1.1, 0.9, 0.4], ["pale", 28.0, 12.0, 1.8, 1.4, 1.4],
+		["box", 41.0, 11.4, 3.0, 2.1, 2.4], ["patch", 34.0, 11.4, 3.2, 1.8, 0.08], ["pale", 17.6, 12.4, 1.2, 0.7, 0.8]]
+const PKO_WING_ROWS := [["fans", 5.0, 24.0, 1.2, 5.0, 1.5], ["fans", 5.0, 38.0, 1.2, 5.0, 1.5], ["pale", 9.6, 31.0, 0.35, 12.0, 0.7],
+		["box", 4.6, 54.0, 2.4, 3.0, 2.0], ["seam", 48.0, 24.0, 6.6, 0.14, 0.07], ["seam", 48.0, 34.0, 6.6, 0.14, 0.07],
+		["pale", 45.0, 41.0, 1.2, 1.2, 0.9], ["box", 52.0, 20.0, 1.4, 1.4, 1.1]]
+const PKO_EAST_ROWS := [["box", 20.0, 59.0, 2.4, 2.0, 1.6], ["pale", 28.0, 60.0, 1.0, 1.0, 0.8], ["pale", 34.0, 56.0, 1.0, 1.0, 0.8],
+		["seam", 27.0, 58.0, 0.14, 5.0, 0.07]]
+## The dark glass box on the wings' south-east corner (u0, v0, u1, v1).
+const PKO_CORNER := [44.0, 49.0, 55.4, 63.4]
 const PKO_WING := 25.0
 const PKO_EAST := 28.5
-const PKO_GRANITE := Color("#64362e")   # polished dark red-brown granite (the photo)
+const PKO_STAIR := 41.0
+const PKO_GRANITE := Color("#5a3830")   # polished dark red-brown granite (the photo)
 const PKO_PIER := Color("#7a4a3d")
-const PKO_WING_WALL := Color("#a07f6e") # the wings' paler pinkish-brown stone
+const PKO_WING_WALL := Color("#d6c2b6") # the wings' pale pink stone (3D Tiles and the photos of 2024)
 const PKO_GLASS := Color("#5f87a3")
-const PKO_ROOF := Color("#77736d")
+const PKO_ROOF := Color("#6c7074")
 const PKO_BLUE := Color("#1f4f8f")      # the bank's fascia
 const PKO_PAVING := Color("#6f6a64")
 
@@ -5843,45 +5919,51 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_mode = M_STONE
 	_pko_wall(Vector2(0, 0), Vector2(0, PKO_SLAB), g - 0.3, g + PKO_TOP, north, PKO_GRANITE)
 	_pko_wall(Vector2(PKO_LEN, PKO_SLAB), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_TOP, south, PKO_GRANITE)
-	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_BASE, west, PKO_GRANITE)
-	# the front's spandrel and the tall piers, then the glass inset between them
-	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g + PKO_BASE, g + PKO_GLASS_TOP, west, PKO_PIER)
-	var bays := int(PKO_LEN / 2.4)
-	var bw := PKO_LEN / float(bays)
-	_mode = M_GLASS
+	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_TOP, west, PKO_GRANITE)
+	# The granite panels' joints on both ends, and the stair's small windows by the wing (the photos
+	# of September 2024 from the tram track, and the 3D view).
+	for end: Array in [[0.0, north], [PKO_LEN, south]]:
+		var w := kit_front_out(_pko_p(end[0], 0.0), _pko_p(end[0], PKO_SLAB), end[1])
+		kit_joints(0.0, w, g + 4.6, g + PKO_TOP, 3.5, 3.0, PKO_GRANITE)
+		var at := 1.6 if (_w(0.0, 0.0) - _pko_p(end[0], PKO_SLAB)).length() < 1.0 else w - 1.6
+		kit_panes([at], [g + 5.4, g + 9.0], 1.5, 1.2, PKO_GLASS.darkened(0.3))
+	# The front: 17 tall bays of glass (three panes each) between dark piers that stand proud.
+	var w_front := kit_front_out(_pko_p(0.0, 0.0), _pko_p(PKO_LEN, 0.0), west)
+	var bays := 17
+	var bw := w_front / float(bays)
 	for k in bays:
-		var u0 := k * bw + 0.45
-		var u1 := (k + 1) * bw - 0.45
-		_pko_wall(Vector2(u0, -0.12), Vector2(u1, -0.12), g + PKO_BASE + 1.4, g + PKO_GLASS_TOP - 0.5, west, PKO_GLASS)
-	# the ground floor: glass between granite piers in two bands
-	var gb := int(PKO_LEN / 3.6)
-	var gw := PKO_LEN / float(gb)
-	for k in gb:
-		var u0 := k * gw + 0.5
-		var u1 := (k + 1) * gw - 0.5
-		_pko_wall(Vector2(u0, -0.1), Vector2(u1, -0.1), g + 0.9, g + 4.1, west, PKO_GLASS.darkened(0.15))
-		_pko_wall(Vector2(u0, -0.1), Vector2(u1, -0.1), g + 4.9, g + 7.2, west, PKO_GLASS)
-	# the blue fascia over the doors and its parody name
+		var u := (k + 0.5) * bw
+		_kquad(u - bw * 0.5 + 0.4, u + bw * 0.5 - 0.4, g + PKO_BASE + 0.6, g + PKO_GLASS_TOP, 0.05, PKO_GLASS, M_GLASS)
+	for k in bays + 1:
+		var u := clampf(k * bw, 0.4, w_front - 0.4)
+		_kbox(u - 0.36, u + 0.36, 0.0, 0.4, g + PKO_BASE, g + PKO_GLASS_TOP, PKO_PIER)
+	# the two office floors over the shops: square windows in threes, a granite band over each
+	for fy: float in [5.3, 8.4]:
+		for k in bays:
+			var u := (k + 0.5) * bw
+			_kquad(u - bw * 0.5 + 0.5, u + bw * 0.5 - 0.5, g + fy, g + fy + 1.9, 0.05, PKO_GLASS, _lit(u, g + fy))
+		_kbox(0.0, w_front, 0.0, 0.3, g + fy + 2.05, g + fy + 2.55, PKO_PIER)
+	# the shop floor: lit glass between piers, the blue fascias and the bank's parody name
+	kit_shop_band(0.6, w_front - 0.6, g + 0.35, g + 3.7, bw, PKO_GLASS.darkened(0.35))
 	_mode = M_STONE
-	_pko_wall(Vector2(6.0, -0.2), Vector2(24.0, -0.2), g + 4.15, g + 4.85, west, PKO_BLUE)
-	_pko_wall(Vector2(34.0, -0.2), Vector2(50.0, -0.2), g + 4.15, g + 4.85, west, PKO_BLUE)
-	for u: float in [15.0, 42.0]:
-		var at := _pko_p(u, -0.3)
-		signs.append(["BANK POLSKA", Vector3(at.x, g + 4.5, at.y), Vector3(west.x, 0.0, west.y), 0.4, Color(0.95, 0.97, 1.0)])
-	# the top floor: a ledge, then raked glass leaning back from the piers' tops
-	_cap(_pko_rect(0.0, -0.3, PKO_LEN, 0.5), g + PKO_GLASS_TOP, PKO_GRANITE)
-	_pko_wall(Vector2(0, -0.3), Vector2(PKO_LEN, -0.3), g + PKO_GLASS_TOP - 0.6, g + PKO_GLASS_TOP, west, PKO_GRANITE)
-	_mode = M_GLASS
-	var a0 := _pko_p(0.0, 0.5)
-	var a1 := _pko_p(PKO_LEN, 0.5)
-	var b0 := _pko_p(0.0, 2.8)
-	var b1 := _pko_p(PKO_LEN, 2.8)
-	var n_rake := (Vector3(west.x, 0.0, west.y) * 0.8 + Vector3.UP * 0.6).normalized()
-	_quad(Vector3(a0.x, g + PKO_GLASS_TOP, a0.y), Vector3(a1.x, g + PKO_GLASS_TOP, a1.y),
-			Vector3(b1.x, g + PKO_TOP, b1.y), Vector3(b0.x, g + PKO_TOP, b0.y), n_rake, PKO_GLASS.lightened(0.1))
+	for f: Array in [[6.0, 24.0], [32.0, 50.0]]:
+		_kbox(f[0], f[1], 0.0, 0.22, g + 3.85, g + 4.7, PKO_BLUE)
+		var at := _w((float(f[0]) + float(f[1])) * 0.5, 0.32)
+		signs.append(["BANK POLSKA", Vector3(at.x, g + 3.98, at.y), Vector3(west.x, 0.0, west.y), 0.5, Color(0.95, 0.97, 1.0)])
+	# the cornice with its green metal edge, the terrace, and the curved glass top floor behind it
+	_kbox(-0.3, w_front + 0.3, 0.0, 0.7, g + PKO_GLASS_TOP, g + PKO_TOP, PKO_GRANITE)
 	_mode = M_STONE
-	# the slab's roof and its back (the courtyard and wing sides)
-	_cap(_pko_rect(0.0, 2.8, PKO_LEN, PKO_SLAB), g + PKO_TOP, PKO_ROOF)
+	_prism(_pko_rect(-0.3, -0.7, PKO_LEN + 0.3, 0.1), g + PKO_TOP, g + PKO_TOP + 0.25, PKO_COPPER, PKO_COPPER)
+	_prism(_pko_rect(PKO_LEN - 0.2, 0.1, PKO_LEN + 0.3, PKO_SLAB), g + PKO_TOP, g + PKO_TOP + 0.25, PKO_COPPER, PKO_COPPER)
+	_cap(_pko_rect(0.0, 0.0, PKO_LEN, PKO_SLAB), g + PKO_TOP, PKO_TERRACE)
+	var pent := PackedVector2Array()
+	for q: Vector2 in PKO_PENT:
+		pent.append(_pko_p(q.x, q.y))
+	pent = kit_ccw(pent)
+	_prism(pent, g + PKO_TOP, g + PKO_PENT_TOP - 0.3, PKO_GLASS.darkened(0.25), Color(0, 0, 0, 0), M_GLASS)
+	_prism(_ring_out(pent, 0.3), g + PKO_PENT_TOP - 0.3, g + PKO_PENT_TOP, PKO_COPPER, PKO_ROOF, M_STONE, M_STONE)
+	_roof_rows(pent, PKO_O, PKO_U, PKO_V, func(_p: Vector2) -> float: return g + PKO_PENT_TOP, PKO_PENT_ROWS)
+	_mode = M_STONE
 	var cu0 := PKO_COURT.position.x
 	var cu1 := PKO_COURT.end.x
 	var cv0 := PKO_COURT.position.y
@@ -5907,6 +5989,17 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_mode = M_SKIN + float(S_PUNCHED) / 16.0
 	_pko_wall(Vector2(cu0, cv1), Vector2(cu0, PKO_DEEP), g + PKO_WING, g + PKO_EAST, north, PKO_WING_WALL)
 	_pko_wall(Vector2(cu1, PKO_DEEP), Vector2(cu1, cv1), g + PKO_WING, g + PKO_EAST, south, PKO_WING_WALL)
+	# the roofs' plant, the dark glass box on the south-east corner, pale copings round the ring
+	_mode = M_STONE
+	_roof_rows(outer, PKO_O, PKO_U, PKO_V, func(_p: Vector2) -> float: return g + PKO_WING, PKO_WING_ROWS)
+	_roof_rows(east_wing, PKO_O, PKO_U, PKO_V, func(_p: Vector2) -> float: return g + PKO_EAST, PKO_EAST_ROWS)
+	var box := _pko_rect(PKO_CORNER[0], PKO_CORNER[1], PKO_CORNER[2], PKO_CORNER[3])
+	_prism(box, g + PKO_WING, g + PKO_EAST - 0.2, PKO_GLASS.darkened(0.3), Color(0, 0, 0, 0), M_GLASS)
+	_prism(_ring_out(box, 0.25), g + PKO_EAST - 0.2, g + PKO_EAST + 0.15, PKO_COPPER, PKO_ROOF, M_STONE, M_STONE)
+	for r: Array in [[0.0, PKO_SLAB, 0.45, PKO_DEEP], [PKO_LEN - 0.45, PKO_SLAB, PKO_LEN, PKO_CORNER[1]], [0.0, PKO_DEEP - 0.45, cu0, PKO_DEEP]]:
+		_prism(_pko_rect(r[0], r[1], r[2], r[3]), g + PKO_WING, g + PKO_WING + 0.4, PLANT_PALE, PLANT_PALE, M_STONE, M_STONE)
+	# the pale stair block that rises over the slab from the courtyard's north-west corner
+	_prism(_pko_rect(7.0, PKO_SLAB - 0.1, 15.5, PKO_SLAB + 9.0), g + PKO_WING, g + PKO_STAIR, PKO_WING_WALL.lightened(0.12), PKO_ROOF, M_STONE, M_STONE)
 	# the courtyard floor, paved dark
 	_mode = M_STONE
 	_cap(_pko_rect(cu0, cv0, cu1, cv1), g + 0.05, PKO_PAVING)
