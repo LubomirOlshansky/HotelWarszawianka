@@ -174,11 +174,9 @@ class World:
         """True if (x, z) stands over a graph edge's lanes (and `pad`) beside a segment's inside."""
         for a, b, (info, k) in self.edge_grid.near(x, z):
             foot, t, r, lat, s, u = self.frame(info, k, x, z)
-            ln = math.hypot(b[0] - a[0], b[1] - a[1])
-            # a point past a segment's end is the next segment's: only those inside count
-            if (u <= 0.0 or u >= 1.0) and not (u <= 0.0 and k == 0) and not (u >= 1.0 and k == len(info["p"]) - 2):
-                if math.hypot(x - foot[0], z - foot[1]) > info["right"] + pad:
-                    continue
+            # a point past a segment's end is the next segment's, and past the edge's own end no lane's
+            if (u <= 0.0 or u >= 1.0) and math.hypot(x - foot[0], z - foot[1]) > info["right"] + pad:
+                continue
             if info["left"] - pad < lat < info["right"] + pad:
                 return True
         return False
