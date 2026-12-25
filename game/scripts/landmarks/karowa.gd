@@ -363,7 +363,12 @@ func _mk_archivolt(k: int, r: float, outer: bool) -> void:
 			var qa := _mk_p(r, phi + rad_to_deg(asin(clampf(x / r, -1.0, 1.0))))
 			var xp := -MK_ARCH_HW + 2.0 * MK_ARCH_HW * (s - 1) / steps
 			var qb := _mk_p(r, phi + rad_to_deg(asin(clampf(xp / r, -1.0, 1.0))))
-			_mk_washed(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+			# Square to the arc there: straight down is over 60 degrees off beside the springs of an arch this tall.
+			var xm := (x + xp) * 0.5
+			var under := -Vector2(xm, sqrt(maxf(rs * rs - xm * xm, 0.0))) / rs
+			var along := deg_to_rad(phi)
+			_mk_washed(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y),
+					Vector3(-sin(along) * under.x, under.y, cos(along) * under.x), MK_TRIM.darkened(0.12))
 		prev_in = cur_in
 		prev_out = cur_out
 	_mk_frame(r, phi, outer)
@@ -648,7 +653,7 @@ func _mk_group() -> void:
 		var top := 1.75
 		for k in 4:
 			_lbox(s * (2.75 + 0.95 * k), 0.0, 0.5, 0.3, y - 0.05, y + top, MK_TRIM)
-			top = maxf(1.05, top - 0.34)
+			top = maxf(1.14, top - 0.34)  # clear of the rail's ridge (1.08)
 	var f := MK_FIGURE
 	var b := y + 1.95
 	# One tall mass of figures and stone cloth, as wide as the pedestal and higher than the lamp
