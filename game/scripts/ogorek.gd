@@ -8,6 +8,8 @@ extends RefCounted
 
 ## Half the bus's width and length (m): the body, and car.gd's collision box while it is driven.
 const HALF := Vector2(1.15, 4.0)
+## Written on the roof, for the view from above.
+const NAME := "OGÓREK"
 
 ## models.gd's part codes (check_bus_tours.gd holds them equal).
 const FIXED := 1.0

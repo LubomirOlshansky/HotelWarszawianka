@@ -2604,7 +2604,7 @@ static var _ogorek: Array[ArrayMesh] = []
 static func ogorek_meshes() -> Array[ArrayMesh]:
 	if _ogorek.is_empty():
 		var parts: Array[Shape] = [Shape.new(), Shape.new(), Shape.new()]
-		Ogorek.build(parts[0], parts[1], parts[2], _text_rects("OGÓREK"), PixelFont.width("OGÓREK"), passengers)
+		Ogorek.build(parts[0], parts[1], parts[2], _text_rects(Ogorek.NAME), PixelFont.width(Ogorek.NAME), passengers)
 		for part in parts:
 			_ogorek.append(part.mesh(true))
 	return _ogorek
