@@ -340,6 +340,12 @@ func _exits(row: Dictionary) -> void:
 		_soft.hits = Callable()
 		var saved: String = _wallet._save_config().encode_to_text()
 		_car.model = "hatch"
+		var way: RallyStage = RallyStage.load_stage(_graph, id)
+		var cruiser: Variant = null
+		if how == "quit_race":
+			var on := way.shut[way.shut.size() / 2]
+			cruiser = _traffic.add_node_driver(Node3D.new(), Vector3(1.8, 1.4, 4.2), on, 0, (_graph.e_s0[on] + _graph.e_s1[on]) * 0.5)
+			_traffic.add_child(cruiser.node)
 		a.start()
 		if how != "quit_fade":
 			_step(a, func() -> bool: return a.stage == Rally.Stage.SET)
@@ -355,6 +361,11 @@ func _exits(row: Dictionary) -> void:
 				a.resets = 0
 			_expect(director.recover_player() and a.resets == 1, "R5 %s: the tow truck takes the car off the stage" % id)
 			_expect(a.stop_spot() == Vector3.INF, "R5 %s: the braking help would stop the car" % id)
+		if cruiser != null:
+			_expect(not _graph.closed.has(cruiser.edge), "R5 %s: a street racer of the town cruises on the shut stage" % id)
+			cruiser.persistent = false
+			_traffic.remove(cruiser)
+			cruiser.node.free()
 		match how:
 			"quit_race":
 				a.abort()

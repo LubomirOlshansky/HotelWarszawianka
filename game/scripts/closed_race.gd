@@ -86,6 +86,8 @@ const LOST := Color("#ff2fa0")
 const RIVALS := 3
 ## The town's traffic on the course: never more than Settings' Low (the plan's first guess to try).
 const TRAFFIC_MOST: float = Settings.TRAFFIC[1]
+## A cruising street racer met on a shut street is sent at least this far away (m).
+const SENT_M := 700.0
 ## The screen goes dark in FADE s, stays so HOLD s while the grid is set and the city streams in.
 const FADE := 0.35
 const HOLD := 1.3
@@ -180,6 +182,7 @@ var _moved := false
 var _look_back := false
 var _off_t := 0.0
 var _wrong_t := 0.0
+var _send_t := 0.0
 var _wrong_shown := false
 var _last_home_t := INF
 ## The courses that start in the street: [{id, name, laps, view, at: Vector2}].
@@ -535,6 +538,10 @@ func _tick(dt: float) -> void:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:
 		_measure(dt)
+	_send_t -= dt
+	if _closed and _send_t <= 0.0:
+		_send_t = 1.0
+		_send_off(false)
 	if stage in [Stage.FADE_OUT, Stage.SET, Stage.COUNT, Stage.RESULT] and car != null:
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
@@ -843,8 +850,29 @@ func _close_town() -> void:
 		_was["gentle"] = police.gentle
 		police.gentle = true
 	traffic.refill()
+	_send_off(true)
 	traffic.turned_back.connect(_on_turned_back)
 	traffic.hop_refused.connect(_on_hop_refused)
+
+
+## The street racers who cruise the town are nobody's to clear (`persistent`): one on a shut street would drive round the
+## course for the whole run, against the cars on it. To an open street well away; during the run only out of sight.
+func _send_off(all: bool) -> void:
+	for d in traffic.drivers().duplicate():
+		if d.node == null or d.ghost or d.held or not d.route.is_empty() or not graph.closed.has(d.edge) or (d.visible and not all):
+			continue
+		if session != null and session.racers.any(func(r: Session.Racer) -> bool: return r.d == d):
+			continue
+		for attempt in 400:
+			var e := randi() % graph.e_a.size()
+			var s := (graph.e_s0[e] + graph.e_s1[e]) * 0.5
+			if graph.closed.has(e) or graph.e_class[e] > 1 or graph.e_shut[e] < INF or graph.e_s1[e] - graph.e_s0[e] < 20.0 \
+					or graph.node_scc[graph.e_a[e]] == 0 or graph.node_scc[graph.e_b[e]] == 0 \
+					or graph.point_at(e, s).distance_to(Vector2(car.global_position.x, car.global_position.z)) < SENT_M \
+					or not traffic.lane_free(e, 0, s - 3.0, s + 3.0, 6.0):
+				continue
+			traffic.teleport(d, e, 0, s)
+			break
 
 
 func _open_town() -> void:
