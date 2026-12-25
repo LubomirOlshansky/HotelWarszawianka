@@ -423,6 +423,12 @@ func _build_legia_tennis(site: Dictionary) -> void:
 	_mode = M_STONE
 	for ring: PackedVector2Array in site["rings"]:
 		_collide(ring)
+	# The stands' drawn front wall is an arc up to 0.7 m before the map's outline.
+	for side: float in [-1.0, 1.0]:
+		var front := PackedVector2Array()
+		for s in LT_SLICES + 1:
+			front.append(_lt_plan(side, -1.0 + 2.0 * s / LT_SLICES, 0.0))
+		_collide(front, false)
 
 
 ## One stand: rows of benches on raked concrete, seats in blocks of green with some red, aisles between the
