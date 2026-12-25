@@ -17,7 +17,7 @@ const Trial := preload("res://scripts/view_trial.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Pacer := preload("res://scripts/pacer.gd")
-const WORDS := ["title", "ask", "status", "hint", "which", "which_more", "above", "behind", "kept_above", "kept_behind", "slow", "quit", "grounded"]
+const WORDS := ["title", "ask", "status", "hint", "which", "which_more", "above", "behind", "slow", "quit", "grounded"]
 
 
 class FakeWallet extends Node:
@@ -200,7 +200,7 @@ func _minute() -> void:
 	kmh = 0.0
 	_play(t, 60.0)
 	_expect("minute: standing still counts as driving", hud.card == "")
-	_expect("minute: the camera button is up during it", hud.view_state == -1)
+	_expect("minute: the camera button or the zoom is up during it", hud.view_state == -2)
 	t.abort()
 	_expect("minute: the ✕ doesn't give the view back", t.idle() and view == FollowCamera.VIEW_NORMAL and t.picked() == "")
 	_play(t, 60.0)

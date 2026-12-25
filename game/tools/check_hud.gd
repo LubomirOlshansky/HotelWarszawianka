@@ -1692,6 +1692,10 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 	hud._layout()
 	if hud._zoom_in_button.visible or hud._zoom_out_button.visible or hud._view_button.position != view_at:
 		problems.append("the view behind the car: a zoom button is up, or the camera button moved")
+	hud.set_view_button(-2)
+	hud._layout()
+	if hud._zoom_in_button.visible or hud._view_button.visible:
+		problems.append("the view test's minute: a zoom button or the camera button is up")
 	hud.set_view_button(-1)
 	hud._layout()
 	if hud._view_button.visible or not hud._zoom_in_button.visible:

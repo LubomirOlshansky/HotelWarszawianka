@@ -225,7 +225,7 @@ func _too_slow() -> void:
 func _show_button(ground: bool) -> void:
 	if picked() != "" and int(_settings.camera_view) in ABOVE and above() != int(_kept("above", -1)):
 		_put({"above": above()})  # Settings changed it
-	var state := -1
+	var state := -2 if phase == Phase.RUN else -1  # the minute: no button, and no zoom behind the car
 	if picked() != "" and ground and phase != Phase.RUN and able():
 		state = int(int(_settings.camera_view) == BEHIND)
 	if state != _button:
@@ -347,7 +347,6 @@ func _card_pressed(index: int) -> void:
 	finish()
 	if pick == "behind":
 		_keep_view.call(BEHIND)
-	_say("kept_" + pick)
 
 
 ## The car waits while the player chooses.

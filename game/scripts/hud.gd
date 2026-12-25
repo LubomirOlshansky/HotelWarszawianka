@@ -309,7 +309,7 @@ var _alone_under: Array[CanvasItem] = []
 var _zoom_out_button: Button
 var _zoom_in_button: Button
 var _view_button: Button
-var _view_state := -1  ## the camera button: -1 none, 0 the view from above is on, 1 the one behind the car
+var _view_state := -1  ## the camera button: -1 none, 0 the view from above is on, 1 the one behind the car; -2 none, and that view is on
 var _radio_button: Button
 var _history_shade: ColorRect
 var _history_panel: PanelContainer
@@ -1185,7 +1185,7 @@ func set_zoom_known(on: bool) -> void:
 
 
 ## The camera button (view_trial.gd): -1 hides it, 0 the view from above is on, 1 the view behind the car,
-## where the zoom does nothing and its two buttons leave the screen.
+## where the zoom does nothing and its two buttons leave the screen; -2 that view with no camera button.
 func set_view_button(state: int) -> void:
 	if _view_state != state:
 		_view_state = state
@@ -1387,7 +1387,7 @@ func _layout_fixed() -> void:
 			_view_button.position = Vector2(zx, zy)
 			zx += _view_button.size.x + ceili(GAP * pt)
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = (flying or not _zoom_known) and not race_view and (flying or _view_state != 1)
+			zb.visible = (flying or not _zoom_known) and not race_view and (flying or _view_state not in [1, -2])
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
