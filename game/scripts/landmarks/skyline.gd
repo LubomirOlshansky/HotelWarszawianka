@@ -9795,3 +9795,32 @@ func _build_atlas_tower(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	_mode = keep
 
 
+## The Westin's lift tube (3D Tiles 2026-12-24): dark green glass, flaring towards the ground, its
+## top cut on a slant that rises to the hotel's side.
+const WESTIN_TUBE_C := Vector2(-1870.0, -164.6)
+const WESTIN_RADII := [Vector2(0.0, 12.0), Vector2(10.0, 10.8), Vector2(24.0, 9.5), Vector2(42.0, 8.5), Vector2(80.0, 8.0)]
+const WESTIN_RISE := Vector2(-0.77, 0.64)
+func _westin_tube(g: float, glass: Color) -> void:
+	const SIDES := 20
+	var circle := func(r: float) -> PackedVector2Array:
+		return _circle(WESTIN_TUBE_C, r, SIDES)
+	for k in WESTIN_RADII.size() - 1:
+		var lo: Vector2 = WESTIN_RADII[k]
+		var hi: Vector2 = WESTIN_RADII[k + 1]
+		_mode = kit_glass_mode(GlassProfiles.UNIT)
+		_frustum(circle.call(lo.y), g + lo.x - (0.4 if k == 0 else 0.0), circle.call(hi.y), g + hi.x, glass, Color.TRANSPARENT)
+		_mode = M_STONE
+		_louvres(circle.call(hi.y + 0.05), g + hi.x - 0.2, g + hi.x + 0.9, 1.0, 0.3, glass.lightened(0.25))
+	var rim: PackedVector2Array = circle.call(WESTIN_RADII[-1].y)
+	var top := func(q: Vector2) -> float:
+		return g + 90.0 + (q - WESTIN_TUBE_C).dot(WESTIN_RISE) * 0.75
+	_mode = kit_glass_mode(GlassProfiles.UNIT)
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var o := _out(rim, a, b)
+		var ya: float = top.call(a)
+		var yb: float = top.call(b)
+		_quad(Vector3(a.x, g + 80.0, a.y), Vector3(b.x, g + 80.0, b.y), Vector3(b.x, yb, b.y), Vector3(a.x, ya, a.y), Vector3(o.x, 0.0, o.y), glass)
+	_mode = M_STONE
+	_cut_roof(rim, top, glass.lightened(0.16))
