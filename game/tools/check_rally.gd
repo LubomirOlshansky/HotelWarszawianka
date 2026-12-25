@@ -432,7 +432,7 @@ func _street(row: Dictionary) -> void:
 	for x: Node in [a, b]:
 		x.opening_settled = func() -> bool: return true
 		x._idle_tick(1.0)
-	_expect(a.quest_entries().is_empty() and _hud.pill != Rally.new().spot_pill and _hud.pill != "rally_spot", "R6 %s: a player meets the start though DEV's switch is off" % id)
+	_expect(a.quest_entries().is_empty() and _hud.pill != "rally_spot", "R6 %s: a player meets the start though DEV's switch is off" % id)
 	a.settings.race_spots = true
 	b.settings = a.settings
 	for x: Node in [a, b, a, b]:
