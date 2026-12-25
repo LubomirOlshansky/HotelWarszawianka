@@ -115,7 +115,7 @@ const PIPES_MAGIC := 869
 ## Below 0: the bytes still missing of a file the engine is just writing.
 static func left_over(file: FileAccess) -> int:
 	if file.get_length() <= PIPES_HEADER:
-		return 0
+		return -1
 	file.seek(0)
 	if file.get_32() != PIPES_MAGIC:
 		return 0
@@ -125,26 +125,28 @@ static func left_over(file: FileAccess) -> int:
 ## Mend a file with such an end. Cutting it off is not enough: when the driver finds its data grown since
 ## it was asked for the size, it may hand over next to none (the Samsung A56, 2026-12-25: 1.97 MB of
 ## 1.98 MB missing, and the next launch had all its pipelines to compile). So the last whole save is put back
-## (`GOOD_COPY`); without one the cut file stays if it holds the larger part, else it goes. A file the
-## engine is just writing is shorter than its header says and is left as it is.
+## (`GOOD_COPY`); without one the cut file stays if it holds the larger part, else it goes. A file
+## shorter than its header says is one the engine is just writing, or, SETTLED_S later, one it never finished.
+## The engine's file is never changed in place, only replaced: a save under way then writes on into the
+## file that is gone, and the whole one stays.
+const SETTLED_S := 5
 static func mend_pipelines(dir: String = PIPES_DIR) -> void:
 	for path: String in _pipe_files(dir):
-		var file := FileAccess.open(path, FileAccess.READ_WRITE)
-		var extra := left_over(file) if file != null else 0
-		if extra <= 0:
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null:
 			continue
-		var whole := file.get_length() - extra
-		var how := "cut off"
+		var extra := left_over(file)
+		if extra == 0 or (extra < 0 and int(Time.get_unix_time_from_system()) - FileAccess.get_modified_time(path) < SETTLED_S):
+			continue
+		var whole := maxi(file.get_length() - extra, 0) if extra > 0 else 0
+		var how := "thrown away"
 		var good := path + GOOD_COPY
-		if _size(good) > whole and _same_driver(file, good):
-			file.close()
+		if _size(good) > whole and (file.get_length() < PIPES_HEADER or _same_driver(file, good)):
 			how = "the last whole save put back (%s)" % error_string(_copy(good, path))
 		elif whole > extra:
-			file.resize(whole)
+			how = "cut off (%s)" % error_string(_copy(path, path, whole))
 		else:
-			file.close()
 			DirAccess.remove_absolute(path)
-			how = "thrown away"
 		print("pipelines: %d bytes too many in the saved file, %d good ones: %s" % [extra, whole, how])
 
 
@@ -163,10 +165,26 @@ static func _same_driver(file: FileAccess, other: String) -> bool:
 	return file.get_buffer(PIPES_HEADER - PIPES_DRIVER_AT) == good.get_buffer(PIPES_HEADER - PIPES_DRIVER_AT)
 
 
-## Copied beside and renamed, so that an app killed in the middle never leaves half a file.
-static func _copy(from: String, to: String) -> Error:
-	var err := DirAccess.copy_absolute(from, to + ".part")
-	return err if err != OK else DirAccess.rename_absolute(to + ".part", to)
+## The first `size` bytes (all, below 0) of a file, written beside and renamed once they are whole, so
+## that neither an app killed in the middle nor a save under way leaves half a file.
+static func _copy(from: String, to: String, size: int = -1) -> Error:
+	var data := FileAccess.get_file_as_bytes(from)
+	if size >= 0:
+		data = data.slice(0, size)
+	var part := to + ".part"
+	var file := FileAccess.open(part, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_buffer(data)
+	file.close()
+	file = FileAccess.open(part, FileAccess.READ)
+	if file == null or file.get_length() != data.size() or left_over(file) != 0:
+		if file != null:
+			file.close()
+		DirAccess.remove_absolute(part)
+		return ERR_FILE_CORRUPT
+	file.close()
+	return DirAccess.rename_absolute(part, to)
 
 
 ## A file beside the engine's, there while the engine's last save is one the next start takes. The build
@@ -180,6 +198,8 @@ const LOOK_EVERY_S := 1.0
 static var _looked := ""
 ## The look at work on a worker thread, -1 for none: a copy of 2 MB would show in a frame.
 static var _look_task := -1
+## The looks go on for as long as the app runs, one chain of them: a scene loaded again builds again.
+static var _looking := false
 
 
 static func _size(path: String) -> int:
@@ -203,7 +223,7 @@ static func _changed(dir: String) -> bool:
 	for path: String in _pipe_files(dir):
 		var at := FileAccess.get_modified_time(path)
 		seen += "%d %d " % [at, FileAccess.get_size(path)]
-		fresh = fresh or now - at <= 1  # the time counts whole seconds: it may be written again in this one
+		fresh = fresh or now - at <= SETTLED_S + 1  # it may be written again in the same second, or never be finished
 	var changed := seen != _looked or fresh
 	_looked = seen
 	return changed
@@ -216,7 +236,7 @@ static func look_over(dir: String = PIPES_DIR) -> void:
 	for path: String in _pipe_files(dir):
 		var file := FileAccess.open(path, FileAccess.READ)
 		var good := path + GOOD_COPY
-		if file != null and file.get_length() > PIPES_HEADER and left_over(file) == 0 \
+		if file != null and left_over(file) == 0 \
 				and (_size(good) != file.get_length() or FileAccess.get_modified_time(good) < FileAccess.get_modified_time(path)):
 			file.close()
 			_copy(path, good)
@@ -251,7 +271,8 @@ static func begin() -> void:
 	_first = first_launch(driver, noted() and not away)
 	print("pipelines: %d KB kept from earlier launches%s%s" % [kept_bytes() / 1024, written,
 			", the first launch: compiled beside the build" if _first else ""])
-	if driver == "vulkan":
+	if driver == "vulkan" and not _looking:
+		_looking = true
 		_keep_looking()
 	frames = 0
 	waited_ms = 0

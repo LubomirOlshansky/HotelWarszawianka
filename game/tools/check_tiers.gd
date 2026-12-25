@@ -680,6 +680,17 @@ func _check_first_launch() -> void:
 			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
 		if LoadYield.noted(dir) != (after > 0):
 			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
+	# A save cut short by a kill: too short for its header long after, so the whole one comes back. The copy
+	# of a file that is not whole is refused, and leaves the good one as it was.
+	_save_pipes(path, 869, 700, 0, 1)
+	LoadYield.look_over(dir)
+	_save_pipes(path, 869, 700, -300, 1)
+	if LoadYield._copy(path, good) == OK or FileAccess.get_size(good) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: half a pipelines file replaces the whole copy")
+	OS.delay_msec((LoadYield.SETTLED_S + 1) * 1000)
+	LoadYield.look_over(dir)
+	if LoadYield.kept_bytes(dir) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: a pipelines file never finished is not put right")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(good)
 	LoadYield.look_over(dir)
@@ -690,7 +701,10 @@ func _check_first_launch() -> void:
 	DirAccess.remove_absolute(dir)
 	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
 		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
-	if not FileAccess.get_file_as_string("res://scripts/load_yield.gd").contains("first_launch(driver, noted() and not away)"):
+	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
+		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
+	if not src.contains("first_launch(driver, noted() and not away)"):
 		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
 
 
