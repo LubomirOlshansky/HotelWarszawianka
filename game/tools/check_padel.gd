@@ -60,11 +60,13 @@ func _initialize() -> void:
 	_guests()
 	if fails.is_empty():
 		print("check_padel: OK")
-		quit(0)
-	else:
-		for f in fails:
-			print("check_padel: FAIL " + f)
-		quit(1)
+	for f in fails:
+		print("check_padel: FAIL " + f)
+	# The sound server lets go of the last sounds on its own clock; quitting before that reads as a leak.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
+	quit(0 if fails.is_empty() else 1)
 
 
 ## The first match and its warm-up can be played without a touch or key.
