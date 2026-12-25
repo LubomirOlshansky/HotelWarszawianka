@@ -558,9 +558,6 @@ func _build_places() -> void:
 	for b: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
 		b.collision_layer |= SOLID_LAYER
 	_places.add_child(firm)
-	# A disabled node takes its bodies out of physics (the default disable mode), so no ray met them.
-	for b: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
-		b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 	_places.process_mode = Node.PROCESS_MODE_DISABLED
 
 
