@@ -55,6 +55,8 @@ const Railway := preload("res://scripts/landmarks/railway.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Praga2 := preload("res://scripts/landmarks/praga2.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
+const Florianska := preload("res://scripts/landmarks/florianska.gd")
+const FlorianSquare := preload("res://scripts/florian_square.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const Places := preload("res://scripts/places.gd")
@@ -78,16 +80,19 @@ const RINK_SECTOR := Vector2i(-2, -4)  # the Rynek's ice rink (old_town_xmas.gd)
 const TARGOWA_SECTOR := Vector2i(1, -5)  # Targowa 74's portico gates (praga2.gd), R20-M1
 const MURANOW_SECTOR := Vector2i(-4, -3)  # Kino Muranów's granite stairs (muranow.gd), R20-M2
 const GIELDA_SECTOR := Vector2i(-3, -2)  # the Giełda rotunda (old_town.gd BANK_ROT), R17-M1
+const FLORIAN_SECTOR := Vector2i(0, -4)  # Plac Weteranów's slab on columns and the Skorupka statue (florianska.gd)
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
 ## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
 ## through it), so the collider is whole where the footway meets the base.
+const WIDOK_SECTOR := Vector2i(-2, 0)  # Widok under Krucza 51 (aleje_mid.gd)
+const LESZCZYNSKA_SECTOR := Vector2i(0, -2)  # Leszczyńska's north lane (leszczynska.gd)
 const KRT_SECTOR := Vector2i(0, 0)
 const KRT_DOOR := Vector2(465.91, 33.92)      # in the south-west house's block, behind the café door
 const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
 const KRT_ALONG := Vector2(0.9493, -0.3144)   # river.gd KRT_AXIS, along the deck
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
 		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
-		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, GIELDA_SECTOR]
+		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, GIELDA_SECTOR, FLORIAN_SECTOR]
 ## A drawing under this is no drawing for a hard class (m; PT-47's planter kerbs drew 0.2 m).
 const R2_LOW := 0.3
 ## R2: no collider more than this outside its drawing in plan (m).
@@ -314,7 +319,7 @@ func _physics_process(_delta: float) -> bool:
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
 func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR]:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR]:
 		return
 	_landmark_sweeps(_built, key, "runtime")
 	if not test_prebuilt:
@@ -343,6 +348,18 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s WKD Ochota: landmark blocks the track under the kiosks" % source)
 		if not _landmark_hit(sector, mid, axis, high):
 			problems.append("%s WKD Ochota: no collision at kiosk level" % source)
+	elif key == WIDOK_SECTOR:
+		var mid := Vector2(-569.0, 271.35)
+		var y: float = runtime.terrain_height(mid.x, mid.y) + 1.0
+		var along := Vector2(0.947, -0.321)
+		if _landmark_hit(sector, mid, along * 7.0, y):
+			problems.append("%s Widok: a wall across the lane under Krucza 51" % source)
+		if not _landmark_hit(sector, mid, along.orthogonal() * 5.0, y):
+			problems.append("%s Widok: no walls along the passage under Krucza 51" % source)
+	elif key == LESZCZYNSKA_SECTOR:
+		var lane := Vector2(230.0, -798.8)
+		if _landmark_hit(sector, lane, Vector2(0.8, 0.6), runtime.terrain_height(lane.x, lane.y) + 0.35):
+			problems.append("%s Leszczyńska: something solid in the lane at %s" % [source, lane])
 	elif key == KRT_SECTOR:
 		var y: float = runtime.terrain_height(KRT_DOOR.x, KRT_DOOR.y) + 1.0
 		# 4 m either way: the block is 6.2 m wide, so the sweep reaches its walls from inside
@@ -430,6 +447,8 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var my: float = runtime.terrain_height(foot.x, foot.y) + 1.0
 		if not _landmark_hit(sector, foot, Muranow.KM_U * 1.0, my):
 			problems.append("%s Muranów: no collision at the foot of the south stairs" % source)
+	elif key == FLORIAN_SECTOR:
+		_florian_sweeps(sector, source)
 	elif key == VARSO_SECTOR:
 		var post := Vector2(-1561.2, 683.6)
 		var bay := Vector2(-1562.4, 683.0)
@@ -449,6 +468,56 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s Resort: no collision at the pergola post" % source)
 		if _landmark_hit(sector, bay, across, y):
 			problems.append("%s Resort: landmark blocks the open pergola bay" % source)
+
+
+## Plac Weteranów's slab stands on open columns: from outside, a car gets in between two of them as far as
+## the core, and a column stops it (the whole outline was a wall, half a metre before the columns). The
+## Skorupka statue's bottom step stops a car on every side where it is drawn.
+func _florian_sweeps(sector: Node3D, source: String) -> void:
+	var ring := PackedVector2Array()
+	for k in range(0, Florianska.WETERANOW_RING.size(), 2):
+		ring.append(Vector2(Florianska.WETERANOW_RING[k], Florianska.WETERANOW_RING[k + 1]))
+	var deep: float = Florianska.WETERANOW_DEEP
+	# The front to the square; the slab's other sides lie in the next sector.
+	var a := ring[3]
+	var b := ring[0]
+	var into := (b - a).normalized().orthogonal()
+	var mid := (a + b) * 0.5
+	if into.dot((ring[0] + ring[1] + ring[2] + ring[3]) / 4.0 - mid) < 0.0:
+		into = -into
+	var y: float = runtime.terrain_height(mid.x, mid.y) + 0.9
+	# From 1.5 m before the front to 0.3 m before the core, then on into it.
+	var reach := (1.5 + deep - 0.3) * 0.5
+	for body: NodePath in [^"Solid_landmark", ^"Solid_building", ^"Solid_lod2"]:
+		if _landmark_hit(sector, mid + into * (reach - 1.5), into * reach, y, body):
+			problems.append("%s Plac Weteranów: an invisible wall between the slab's columns (%s)" % [source, body])
+	if not _landmark_hit(sector, mid + into * deep, into * 0.5, y):
+		problems.append("%s Plac Weteranów: no collision at the core behind the columns" % source)
+	var post := a.move_toward(b, 0.4 + (a.distance_to(b) - 0.8) / 3.0) + into * 0.6
+	if not _landmark_hit(sector, post, into, y):
+		problems.append("%s Plac Weteranów: no collision at a column" % source)
+	if source != "runtime":
+		return  # the statue is a place script's: built the same over both cities
+	var at := FlorianSquare.STATUE
+	var step: Vector3 = FlorianSquare.STATUE_STEPS[0]
+	var ahead := FlorianSquare.WALK_DIR.normalized()
+	for turn in 4:
+		var edge := at + ahead.rotated(turn * PI / 2.0) * (step.x * 0.5 - 0.1)
+		for up: float in [0.3, 0.9]:  # the car's box starts 0.2 m over the ground
+			if not _place_solid_at(Vector3(edge.x, runtime.ground_height(edge.x, edge.y) + up, edge.y)):
+				problems.append("Skorupka statue: a car drives into the bottom step (side %d, %.1f m up)" % [turn, up])
+
+
+## Whether a place script's box collider holds the point.
+func _place_solid_at(p: Vector3) -> bool:
+	for body: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
+		if body.position.distance_squared_to(p) > 400.0:
+			continue
+		for cs: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			var box := cs.shape as BoxShape3D
+			if box != null and AABB(box.size * -0.5, box.size).has_point((body.transform * cs.transform).affine_inverse() * p):
+				return true
+	return false
 
 
 ## A horizontal sweep through `p` against the chosen class's double-sided triangles.

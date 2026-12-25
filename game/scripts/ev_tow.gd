@@ -1035,6 +1035,9 @@ func _carry_status() -> void:
 	if flat < 60.0:
 		hint = "Zostań nad kręgiem, %s zjeżdża na dół" % NAME
 		hint_en = "Stay over the ring, the %s goes down by itself" % NAME
+	if sling.too_high(Sling.anchor_of(heli), c["at"]):  # the whole rope is out and short of the bay
+		hint = "Trochę niżej (▼), lina nie sięga"
+		hint_en = "A bit lower (▼), the rope doesn't reach"
 	status("%s %s · 0%%" % [NAME, MODEL], "%d:%02d" % [int(sling.secs) / 60, int(sling.secs) % 60], dist, [hint, hint_en],
 			_drop_t / DROP_HOLD)
 	# Bartek talks; a wild swing gets its own line.

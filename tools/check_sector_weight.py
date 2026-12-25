@@ -17,6 +17,13 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-24: s_-1_3 recorded at 67 nodes, 50 pieces, 1698354 bytes (from 61, 44, 1651779) and s_-6_-4 at
+75, 60, 1970580 (from 69, 54). The wheel tracks and gutters are now cut to the asphalt, so they have more
+triangles; a ground block in each sector passes the 10000 limit and is cut in four (3 more draws while in view).
+
+2026-12-25: s_0_3 recorded in bytes only, 1636714 -> 1816204: the wheel tracks and gutters cut to the
+asphalt (24 Dec review) have more triangles there.
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the

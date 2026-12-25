@@ -664,6 +664,10 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t.sling.p.distance_to(_heli.global_position + Vector3(0.0, 0.2, 0.0)) <= Sling.ROPE + 0.01 and t._car.global_position.y > 20.0,
 			"the car hangs on the rope under the helicopter")
 	_ok(":" in _hud.count and "Ładowarka przy" in _hud.status and _hud.tint == EvTow.COLOUR, "the status line: the carry's clock and the charger")
+	_fly_to(Vector3(bay.x, 45.0, bay.z).lerp(Vector3(p.x, 45.0, p.z), 0.2), 30.0)
+	_fly_to(Vector3(bay.x, 150.0, bay.z), 30.0)
+	_frames(4.0)
+	_ok(_is(carry) and "lina nie sięga" in _hud.status, "150 m over the bay, past the whole rope: told to come down (%s)" % _hud.status)
 	_fly_to(Vector3(bay.x, 45.0, bay.z), 30.0)
 	_frames(2.0)
 	_ok(_said("ev_tow:carry") >= 1, "Bartek talks on the way")

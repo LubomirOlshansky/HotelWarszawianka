@@ -652,8 +652,10 @@ if (( ${#STEPS_ALL} == 0 )); then
 fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
-# STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots)
+# STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped. Every step that runs a
+# road or lane tool belongs here (tools/ci_tier.py --selftest fails when one is left out).
+STEPS_ROADS=(map roads lanelines streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots
+	roadlayers roadprofiles roadtruth lanechanges tapers karowaroad footroad)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1543,12 +1545,13 @@ for s in $want; do
 			esac ;;
 		openpassages)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/open_passages.py --check > $logs/openpassages.log 2>&1
+			python3 -I $ROOT/tools/open_passages.py --selftest > $logs/openpassages.log 2>&1 \
+				&& python3 -I $ROOT/tools/open_passages.py --check >> $logs/openpassages.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "openpassages" $secs "$(grep '^open_passages: ' $logs/openpassages.log | tail -1)" ;;
-				*) row FAIL "openpassages" $secs "$(grep '^open_passages: ' $logs/openpassages.log | tail -1) ($logs/openpassages.log)" ;;
+				*) row FAIL "openpassages" $secs "$(grep '^open_passages' $logs/openpassages.log | tail -1) ($logs/openpassages.log)" ;;
 			esac ;;
 		limbridge)
 			t0=$EPOCHREALTIME

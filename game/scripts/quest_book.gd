@@ -107,9 +107,9 @@ const MODES := {"cow": "heli", "striker": "heli", "tesla": "heli", "job_call": "
 const UNMARKED_TABS := ["collection", "steps"]
 
 
-## The mode of the row or questline `id` ("story_", "heli_" and "race_" rows are their questline's).
+## The mode of the row or questline `id` ("story_", "arc_", "heli_" and "race_" rows are their questline's).
 static func mode(id: String) -> String:
-	for prefix: String in ["story_", "heli_", "race_"]:
+	for prefix: String in ["story_", "arc_", "heli_", "race_"]:
 		id = id.trim_prefix(prefix)
 	return str(MODES.get(id, ""))
 const RIVAL_COLOUR := Color("#ff4f6d")
