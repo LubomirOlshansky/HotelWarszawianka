@@ -651,6 +651,9 @@ func _first_minutes() -> void:
 	hints.tick(0.0, f, null)
 	var rows := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "hint").map(
 			func(e: Dictionary) -> String: return "%s:%s" % [e.props.id, e.props.how])
+	s.play_now("start", {"id": "story_kino", "slot": "near", "place": {}})
+	_expect(s.tracked.back().event == "play_now" and s.tracked.back().props.id == "story_kino" and s.tracked.back().props.slot == "near"
+			and s.tracked.back().props.how == "start", "play_now row %s" % [s.tracked.back()])
 	_expect(rows.slice(0, 2) == ["reverse:shown", "reverse:timeout"], "hint rows %s" % [rows])
 	_expect(PlayStats.clean("ui_tap", {"what": "map", "locked": true, "t_play_s": 3, "x": 1}).get("props")
 			== {"what": "map", "locked": true, "t_play_s": 3}, "ui_tap schema")

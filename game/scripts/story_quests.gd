@@ -747,6 +747,24 @@ func step(elapsed := TICK) -> void:
 	_greet(near)
 
 
+## PLAY NOW's START put the car by questline `id`'s start (play_start.gd): its friend walks up at once. The
+## player asked for it, so no pacing holds it; a chapter played before starts by its own replay. True when
+## a card is up.
+func greet_now(id: String) -> bool:
+	var i := find(id)
+	if i < 0:
+		return false
+	_withdraw("another start was picked")
+	if not admitted(id):
+		return start(id)
+	_greeted.erase(id)
+	var idle: Callable = defs[i].get("idle", Callable())
+	if focus or (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "":
+		return false  # `step` greets once it can
+	_greet(i)
+	return true
+
+
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
 ## it can't tell (no activity behind the def).
 static func _ended_done(d: Dictionary) -> bool:

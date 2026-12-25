@@ -466,6 +466,33 @@ func _ui() -> void:
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm.visible = false
 
+	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB drives there.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	var story := func(id: String, x: float) -> Dictionary: return {"id": id, "pl": id, "en": id, "who": ["Mati", "Mati"], "at": Vector2(x, 0.0)}
+	var facts := {"car": Vector2(10.0, 20.0), "play_now": true, "stories": [story.call("kawa", 60.0), story.call("boat", 90.0)]}
+	fm.set_book(facts)
+	said = (note.get_child(0).get_child(0) as Label).text
+	if not note.visible or not said.contains("START") or said.contains("{"):
+		fails.append("PLAY NOW: the note doesn't name the pad's START (%s)" % said)
+	var begun := []
+	fm.play_started.connect(func(o: Dictionary) -> void: begun.append(o["id"]))
+	fm._input(_press(JOY_BUTTON_DPAD_RIGHT, true))
+	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	if fm._play.pick != 1 or fm._play.open_up():
+		fails.append("PLAY NOW: the cross picked card %d, folded %s" % [fm._play.pick, not fm._play.open_up()])
+	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
+	fm._input(_press(JOY_BUTTON_X, true))
+	if begun != [fm._play.offers[1]["id"]] or fm.visible:
+		fails.append("PLAY NOW: X started %s, the map open %s" % [begun, fm.visible])
+	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	fm.set_book(facts)
+	var pinned := []
+	fm.quest_picked.connect(func(e: Dictionary) -> void: pinned.append(e.get("id", "")))
+	fm._input(_press(JOY_BUTTON_RIGHT_SHOULDER, true))
+	if pinned.size() != 1 or fm.visible:
+		fails.append("PLAY NOW: RB pinned %s, the map open %s" % [pinned, fm.visible])
+	fm.visible = false
+
 	# P15
 	_context(hud)
 

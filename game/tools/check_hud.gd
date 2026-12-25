@@ -23,6 +23,7 @@ extends SceneTree
 ## Prints a line per screen and state, then `check_hud: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_hud.gd [-- --verbose]
 
+const Lines := preload("res://scripts/quest_lines.gd")
 const Access := preload("res://scripts/access.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -2494,6 +2495,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	(fm.get("_next") as Button).pressed.emit()
 	if fm.centre.distance_to(Vector2(300.0, -200.0)) > 1.0:
 		problems.append("%s: a tap on NEXT did not look at its place (%s)" % [where, fm.centre])
+	await _check_play_now(hud, fm, where, pt, safe)
 	await _check_map_track(hud, fm, where, pt, safe)
 	await _check_quests_screen(fm, where, pt, safe)
 	await _check_map_coach(fm, where, pt, safe)
@@ -2626,6 +2628,150 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 
 
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
+## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
+## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
+## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
+## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it and the pill brings it back; START
+## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
+func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
+	where += " PLAY NOW"
+	var old: Dictionary = fm.book
+	var near := Vector2(40.0, 60.0)
+	var chairs := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-150.0, 90.0), Color.GOLD)
+	var call := Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie", "Rescue call", Vector2.INF, Color.RED, "call")
+	var facts := {"car": Vector2(10.0, 20.0), "stories": [_story_fact("rave", near), _story_fact("kino", Vector2(200.0, 100.0))], "entries": [chairs, call]}
+	_expect_play(fm, where + " before the first job", false)
+	facts["play_now"] = true
+	fm.centre = fm.car  # as the map opens
+	fm.set_book(facts.duplicate(true))
+	await process_frame
+	_expect_play(fm, where, true)
+	var rs: Dictionary = fm.rects()
+	for k in ["chips", "my_car", "next"]:
+		if rs.has(k):
+			problems.append("%s: %s still shows under it" % [where, k])
+	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_drive", "play_fold"]
+	for k: String in mine:
+		if not rs.has(k):
+			problems.append("%s: no %s" % [where, k])
+			continue
+		_check_touch(where + " " + k, rs[k], pt, safe)
+		if k != "play_fold" and not (rs["play_sheet"] as Rect2).grow(0.5).encloses(rs[k]):
+			problems.append("%s: %s is out of its sheet" % [where, k])
+	if not safe.grow(0.5).encloses(rs["play_sheet"]):
+		problems.append("%s: the sheet %s is outside the safe area" % [where, _pts(rs["play_sheet"], pt)])
+	for k: String in rs:
+		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_sheet"]):
+			problems.append("%s: the sheet and %s overlap" % [where, k])
+		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_fold"]):
+			problems.append("%s: the fold arrow and %s overlap" % [where, k])
+	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_sheet", "play_fold"]]:
+		if (rs[pair[0]] as Rect2).intersects(rs[pair[1]]):
+			problems.append("%s: %s and %s overlap" % [where, pair[0], pair[1]])
+	for k: String in ["play_card_1", "play_sheet"]:
+		if not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
+			problems.append("%s: a press on %s reaches the map" % [where, k])
+	if not fm.edge_rect().has_area() or fm.edge_rect().end.x > (rs["play_sheet"] as Rect2).position.x:
+		problems.append("%s: the main mission's mark waits under the sheet" % where)
+	_check_fonts(fm, where, pt)
+	# START's and DRIVE THERE's words fit their buttons.
+	for b: Button in [fm._play._start, fm._play._drive]:
+		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		if words + 8.0 * pt > b.size.x:
+			problems.append("%s: %s is cut (%.0f of %.0f px)" % [where, b.text, words, b.size.x])
+	var car_x: float = fm.to_screen(fm.car).x
+	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
+		problems.append("%s: the car is under the sheet" % where)
+	# Another card.
+	var at := -1
+	for i in fm._play.offers.size():
+		if i > 0 and fm._play.offers[i]["at"] != Vector2.INF:
+			at = i
+	if at < 0:
+		problems.append("%s: no second offer with a place" % where)
+		return
+	fm._play._cards[at].pressed.emit()
+	var spot: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
+	if fm._play.pick != at or spot.x > (fm.rects()["play_sheet"] as Rect2).position.x or spot.x < 0.0:
+		problems.append("%s: a tapped card did not show its place (%s)" % [where, spot])
+	# Its face on the map: a tap on it chooses, on the map's bare ground it does not.
+	var face: Vector2 = (fm._play._face_box(at, fm.to_screen) as Rect2).get_center()
+	if fm._play.face_at(face, fm.to_screen) != at or fm._play.face_at(face + Vector2(0.0, -90.0 * pt), fm.to_screen) == at:
+		problems.append("%s: the face on the map does not take its tap" % where)
+	# Fold and back.
+	fm._play._fold.pressed.emit()
+	rs = fm.rects()
+	if rs.has("play_sheet") or not rs.has("play_open") or not rs.has("chips") or not rs.has("my_car"):
+		problems.append("%s: folded, the map's own row is not back (%s)" % [where, rs.keys()])
+	else:
+		_check_touch(where + " pill", rs["play_open"], pt, safe)
+		for k: String in rs:
+			if k != "play_open" and (rs[k] as Rect2).intersects(rs["play_open"]):
+				problems.append("%s: the pill and %s overlap" % [where, k])
+	fm._play._pill.pressed.emit()
+	_expect_play(fm, where + " unfolded", true)
+	var again: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
+	if again.distance_to(spot) > 2.0:
+		problems.append("%s: folded and back, the map moved from %s to %s" % [where, spot, again])
+	# Folded, the map opens with the car in the middle; unfolded then, the car stands left of the posters.
+	fm._play._fold.pressed.emit()
+	fm.centre = fm.car
+	fm._place()
+	fm._play._pill.pressed.emit()
+	if fm.to_screen(fm.car).x > (fm.rects()["play_sheet"] as Rect2).position.x - 12.0 * pt:
+		problems.append("%s: unfolded, the car is under the posters" % where)
+	# No face stands on the car or under the posters, wherever its mission is.
+	for near_m: float in [0.0, 30.0, 80.0, 9000.0]:
+		var o: Dictionary = fm._play.offers[at]
+		var was: Vector2 = o["at"]
+		o["at"] = fm.car + Vector2(near_m, 0.0)
+		var fb: Rect2 = fm._play._face_box(at, fm.to_screen)
+		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_fold"] as Rect2).position.x:
+			problems.append("%s: the face of a mission %.0f m away stands on the car or the posters (%s)" % [where, near_m, _pts(fb, pt)])
+		o["at"] = was
+	fm.open_screen()
+	_expect_play(fm, where + " under QUESTS", false)
+	fm.close_screen()
+	# START: refused, the map stays and says why; else it closes with the offer.
+	var got: Array = []
+	var on_start := func(o: Dictionary) -> void: got.append(o["id"])
+	fm.play_started.connect(on_start)
+	fm.can_teleport = func() -> Array: return ["Nie teraz", "Not now"]
+	fm._play._start.pressed.emit()
+	rs = fm.rects()
+	if not got.is_empty() or not fm.visible or not rs.has("note"):
+		problems.append("%s: a refused START must keep the map and say why" % where)
+	elif (rs["note"] as Rect2).intersects(rs["play_sheet"]) or not safe.grow(0.5).encloses(rs["note"]):
+		problems.append("%s: the refusal is under the sheet or out of the safe area" % where)
+	fm.can_teleport = Callable()
+	fm._play._start.pressed.emit()
+	if got != [fm._play.offers[at]["id"]] or fm.visible:
+		problems.append("%s: START gave %s, the map open: %s" % [where, got, fm.visible])
+	fm.play_started.disconnect(on_start)
+	# DRIVE THERE pins the start and closes.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	fm.set_book(facts.duplicate(true))
+	var pinned: Array = []
+	var on_pin := func(e: Dictionary) -> void: pinned.append(e.get("id", ""))
+	fm.quest_picked.connect(on_pin)
+	fm._play._drive.pressed.emit()
+	if pinned != [fm._play.offers[0]["place"]["id"]] or fm.visible:
+		problems.append("%s: DRIVE THERE pinned %s, the map open: %s" % [where, pinned, fm.visible])
+	fm.quest_picked.disconnect(on_pin)
+	# Something runs: nothing on offer.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	facts["now"] = Lines.entry("now", "now", Lines.Line.CAR, "Teraz", "Now", near, Color.WHITE, Lines.NOW)
+	fm.set_book(facts)
+	_expect_play(fm, where + " while something runs", false)
+	fm.set_book(old)
+	await process_frame
+
+
+func _expect_play(fm: Control, where: String, up: bool) -> void:
+	if (fm.rects() as Dictionary).has("play_sheet") != up:
+		problems.append("%s: the sheet is %s" % [where, "missing" if up else "up"])
+
+
 static func _story_fact(id: String, at: Vector2, is_new := false) -> Dictionary:
 	return {"id": id, "pl": "Sekretny rave pod mostem Poniatowskiego", "en": "The secret rave under Poniatowski Bridge",
 			"who": ["Mati", "Mati"], "blurb": ["Bas pod mostem", "Bass under the bridge"], "hello": ["„Wsiadam?”", "\"Can I get in?\""],

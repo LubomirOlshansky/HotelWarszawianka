@@ -34,7 +34,7 @@ extends RefCounted
 ## "colour", "who" (the face: a name portraits.gd knows, "" for none), "about": [pl, en],
 ## "facts": [[label [pl, en], value [pl, en]], ...], "done": bool, "new": bool, "at" (map point or
 ## INF), "icon": a key of ICONS ("" none), "buttons": [{"key", "words": [pl, en], "entry": the quest_lines entry it hands back,
-## "gold": bool}]}. A button's key: "map" (SHOW ON MAP: the entry becomes the quest pin and the map
+## "gold": bool}], "played" (1.0 finished before, 0.0 not, 0.5 not counted; jobs and questlines)}. A button's key: "map" (SHOW ON MAP: the entry becomes the quest pin and the map
 ## looks at it), "untrack" (the pin goes), "start" (a request: a ride, a rescue call, a friend's call,
 ## the night for the final: main.gd `_on_quest_picked`), "race" (a rival called out: `rung`).
 
@@ -169,7 +169,7 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
-				"future": not available, "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
+				"future": not available, "played": is_done(intro, id), "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
 				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
 				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
 	return out
@@ -591,8 +591,10 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 			when_v = words("v_open")
 		var count_key := str(STORY_COUNT.get(id, ""))
 		var done_v: Array = []
+		it["played"] = 1.0 if bool(s.get("played", false)) else 0.0  # finished before (play_now.gd)
 		if count_key != "":
 			var n := int(jobs.get(count_key, 0))
+			it["played"] = 1.0 if n > 0 else it["played"]
 			done_v = fmt("v_times", [n]) if n > 0 else words("v_not_yet")
 		var far := _far(car, at)
 		it["sub"] = [("%s · %s" % [when_v[0], far[0]]) if far[0] != "" else str(when_v[0]),
@@ -653,6 +655,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["who"] = own["who"]
 			it["about"] = own["about"]
 			it["at"] = own["at"]
+			it["played"] = 1.0 if it["done"] else own["played"]
 			if not future:
 				it["buttons"] = own["buttons"]
 		elif id == StoryArc.TAJNY_KEY and bool(r.get("next", false)):
@@ -698,6 +701,9 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		var far := _far(car, it["at"])
 		var key := str(JOB_COUNT.get(g, ""))
 		var n := int(jobs.get(key, 0)) if key != "" else -1
+		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
+		if g == "chairs":
+			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
 		var place := [str(e["pl"]), str(e["en"])]
 		it["sub"] = far if far[1] != "" else words("v_on_request")
 		if n > 0:
