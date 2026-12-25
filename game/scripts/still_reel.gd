@@ -35,13 +35,18 @@ extends Node3D
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
-## The winter props are meshes too: still_reel_winter.gd IDS; boats and what floats: still_reel_river.gd IDS;
+## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
+## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
 ## "eight_star" in the same place, each with "stroke": strokes a loop, in whole numbers, so all oars keep time.
+## A tram is a mover with "mesh": "tram_smile" (the newest), "tram_classic" (today's yellow one), "tram_pair", "tram_pair_new"
+## (the old boxy pair and the same rebuilt) or "tram_old" (the red and cream one of the summer weekends); its "road" is the track
+## and its place on it is the first car's middle. Its cars follow each other round the bends.
+## A show car keeps its own colour; "show_maluch#5f8fb4" is the same car in another factory colour.
 ## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
 
 const Models := preload("res://scripts/models.gd")
@@ -52,10 +57,15 @@ const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
+const Beacon := preload("res://scripts/beacon.gd")
+const TramFleet := preload("res://scripts/tram_fleet.gd")
+const OldTram := preload("res://scripts/old_tram.gd")
+const Trams := preload("res://scripts/trams.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Winter := preload("res://scripts/still_reel_winter.gd")
 const Square := preload("res://scripts/still_reel_square.gd")
 const River := preload("res://scripts/still_reel_river.gd")
+const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
@@ -66,10 +76,10 @@ const FENCE_CELL := 16.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
 ## Coats, knitted hats and scarves: the reels so far are summer ones; a winter figure asks for its `look`.
 const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
-const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0}
-const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3)}
+const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0, "tram": 3.2}
+const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
 ## What cannot stand where something else stands: people may stand close, a car needs its own room.
-const SOLID := ["car", "bus", "bike"]
+const SOLID := ["car", "bus", "bike", "tram"]
 
 var frames := 0
 var fps := 30.0
@@ -129,8 +139,15 @@ func setup(spec: Dictionary, map: Node) -> void:
 	if winter:
 		Winter.bare_trees(map)
 	for d: Dictionary in spec["movers"]:
-		movers.append(_mover(d.merged({"winter": winter})))
+		for one: Dictionary in _train(d):
+			movers.append(_mover(one.merged({"winter": winter})))
+	var rows: Array[Dictionary] = []
 	for d: Dictionary in spec["cast"]:
+		if d.has("throw"):
+			rows.append_array(Winter.thrown(d))
+		else:
+			rows.append(d)
+	for d in rows:
 		var c := d.merged({"winter": winter})
 		c["kind"] = _kind(d["mesh"])
 		if d.has("keys"):
@@ -146,6 +163,14 @@ func setup(spec: Dictionary, map: Node) -> void:
 	_place(_t)
 
 
+## No pick-up circles, nor who waits in them: the game draws them wherever a job is, in the middle of the picture too.
+func _hide_marks() -> void:
+	for n: VisualInstance3D in _main.find_children("*", "VisualInstance3D", true, false):
+		if n.layers != 0 and (n is Beacon.Circle or n.get_parent() is Beacon or (n.get_parent() != null and n.get_parent().get_parent() is Beacon) \
+				or (n.get_parent() != null and n.get_parent().get_parent() != null and n.get_parent().get_parent().get_parent() is Beacon)):
+			n.layers = 0
+
+
 func _process(dt: float) -> void:
 	_hold_clock()
 	_clear_bays()
@@ -158,6 +183,8 @@ func _process(dt: float) -> void:
 	if OS.has_environment("AW_SS"):
 		# A take can draw the city at this multiple of the picture's size and scale it down: far edges come out clean.
 		(_main.get("sv") as SubViewport).scaling_3d_scale = clampf(float(OS.get_environment("AW_SS")), 1.0, 2.0)
+	if Engine.get_process_frames() % 5 == 0:
+		_hide_marks()
 	_place(_t)
 	_t += dt
 
@@ -269,7 +296,37 @@ func _at(road: Dictionary, s: float) -> Vector3:
 
 # --- movers ----------------------------------------------------------------------------------
 
+## A tram as its cars, each a mover on the same timetable, "trail" metres behind the first; anything else as it is.
+static func _train(d: Dictionary) -> Array[Dictionary]:
+	var mesh := str(d["mesh"])
+	if not mesh.begins_with("tram_"):
+		return [d]
+	var pair := mesh.begins_with("tram_pair")
+	var step := TramFleet.PAIR_CAR + TramFleet.PAIR_JOINT if pair else Trams.CAR + Trams.JOINT
+	var out: Array[Dictionary] = []
+	for i in _tram_meshes(mesh).size():
+		var car := d.duplicate()
+		car["id"] = "%s car %d" % [d["id"], i + 1]
+		car["mesh"] = "%s/%d" % [mesh, i]
+		car["trail"] = i * step
+		car["tram"] = d["id"]
+		car["turned"] = i == 2  # the rear cab looks back
+		out.append(car)
+	return out
+
+
+static func _tram_meshes(mesh: String) -> Array:
+	match mesh.get_slice("/", 0):
+		"tram_smile": return TramFleet.meshes(TramFleet.Kind.SMILE)
+		"tram_pair": return TramFleet.meshes(TramFleet.Kind.PAIR)
+		"tram_pair_new": return TramFleet.meshes(TramFleet.Kind.PAIR_NEW)
+		"tram_old": return OldTram.vintage_meshes()
+	return TramFleet.meshes(TramFleet.Kind.CLASSIC)
+
+
 static func _kind(mesh: String) -> String:
+	if mesh.begins_with("tram_"):
+		return "tram"
 	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
 		return "person"
 	if mesh in ["bus", "plough", "coach"]:
@@ -347,11 +404,12 @@ func figures(t: float) -> Array:
 			var s := along(m, k, t)
 			if is_nan(s):
 				continue
+			s -= float(m.get("trail", 0.0))
 			var a := _at(road, s + reach)
 			var b := _at(road, s - reach)
 			var side := (a - b).cross(Vector3.UP).normalized() * float(m.get("side", 0.0))
 			side.y += float(m.get("up", 0.0))
-			var fwd := b - a if m.get("back", false) else a - b
+			var fwd := b - a if m.get("back", m.get("turned", false)) else a - b
 			if m.has("slide"):
 				fwd = fwd.rotated(Vector3.UP, -deg_to_rad(_eased(m["slide"], s)))
 			var mesh := str(m["mesh"])
@@ -489,16 +547,20 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 static func _mesh(id: String) -> ArrayMesh:
 	if id in MatchShow.IDS:
 		return MatchShow.mesh(id)
+	if id.begins_with("tram_"):
+		return _tram_meshes(id)[int(id.get_slice("/", 1))]
 	if id in Winter.IDS:
 		return Winter.mesh(id)
 	if id in Square.IDS:
 		return Square.mesh(id)
 	if id in River.IDS:
 		return River.mesh(id)
+	if id in Evening.IDS:
+		return Evening.mesh(id)
 	if id in Knit.IDS:
 		return Knit.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
-		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_"))
+		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
 		"moto": return MotoModels.bike_mesh()
 		"walker": return PeopleModels.walker_mesh()
@@ -526,6 +588,7 @@ static func _mesh(id: String) -> ArrayMesh:
 		"hoist": return _hoist()
 		"kite": return _kite("#f8f8f4", "#e8283c")
 		"kite_sun": return _kite("#ffd21f", "#f08a2c")
+		"moon": return _moon()
 		"laundry": return _laundry()
 		"deckchair": return _deckchair(false)
 		"deckchair_taken": return _deckchair(true)
@@ -691,6 +754,16 @@ static func _piano() -> ArrayMesh:
 			[Vector3(0.0, 0.9, -0.78), Vector3(1.5, 0.1, 0.2), "#1a1a1c"], [Vector3(-0.9, 1.55, 0.1), Vector3(0.1, 0.95, 1.3), "#ffffff"]])
 
 
+## A theatre's golden crescent moon, 2.8 m tall, carried upright.
+static func _moon() -> ArrayMesh:
+	var list := []
+	for i in 11:
+		var a := lerpf(-1.25, 1.25, i / 10.0)
+		var thick := 0.75 * cos(a) + 0.12
+		list.append([Vector3(0.0, 1.4 + 1.4 * sin(a), 0.9 - 1.25 * cos(a) + thick * 0.3), Vector3(0.14, 0.42, thick), "#f2c230"])
+	return _boxes(list)
+
+
 ## The mover's ladder: two yellow rails with rungs, 17 m, leaned by its keys.
 static func _hoist() -> ArrayMesh:
 	var list := [[Vector3(-0.5, 8.5, 0.0), Vector3(0.16, 17.0, 0.2), "#f2c230"], [Vector3(0.5, 8.5, 0.0), Vector3(0.16, 17.0, 0.2), "#f2c230"]]
@@ -842,6 +915,9 @@ func _build_pools() -> void:
 			if gait == null:
 				gait = _gait()
 			mat = gait
+		elif id in Evening.GLOWS:
+			mat = Models.glow_material()
+			Evening.light(mmi, mm, id)
 		mmi.material_override = Knit.material(id) if id in Knit.IDS and Knit.material(id) != null else mat
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mmi)
@@ -1080,10 +1156,12 @@ static func _touch(a: Array, b: Array) -> bool:
 	# People stand close; what must not meet is a car or a bike and anything else.
 	if not (a[1] in SOLID or b[1] in SOLID) or "line" in [a[1], b[1]]:
 		return false
+	if a[1] == "tram" and b[1] == "tram" and str(a[0]).get_slice(" car ", 0) == str(b[0]).get_slice(" car ", 0):
+		return false  # its own next car, coupled
 	var ta: Transform3D = a[3]
 	var tb: Transform3D = b[3]
 	# Standing in the very same place is one car handed from one way to the next.
-	if (a[2] == b[2] and a[4] == b[4] and ta.origin.distance_squared_to(tb.origin) < 0.04) or absf(ta.origin.y - tb.origin.y) > 2.5 or ta.origin.distance_squared_to(tb.origin) > 36.0:
+	if (a[2] == b[2] and a[4] == b[4] and ta.origin.distance_squared_to(tb.origin) < 0.04) or absf(ta.origin.y - tb.origin.y) > 2.5 or ta.origin.distance_squared_to(tb.origin) > 81.0:
 		return false
 	return _covers(ta, HALF[a[1]], tb, HALF[b[1]]) and _covers(tb, HALF[b[1]], ta, HALF[a[1]])
 
