@@ -1093,10 +1093,11 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   Tenement dress, all optional (Nowogrodzka and Bracka, 2026-12-25), on the dressed faces:
 ##   base: [colour, height]: the ground floor in another stone, closed by a ledge
 ##   trim: a colour: a surround round every window; heads: a colour: a bar over every upper window
-##   cornice: [proud, height, colour] under the roof's edge
+##   cornice: [proud, height, colour] under the roof's edge; a fourth entry sets it that many metres lower
 ##   fins: [colour, proud]: upright slabs between the windows of the upper floors
 ##   awning: a colour: an awning over every bay of the ground floor
-##   gable: [place along the face 0..1, half width, height]: a round-topped ornamental gable on the eave
+##   gable: [place along the face 0..1, half width, height]: a round-topped ornamental gable on the eave;
+##       with [.., x, z] only on the face whose middle is within 4 m of that point (not on a court wall)
 ##   dormers: metres between the dormers of a sloped street roof
 ##   party: a colour: under a pitched roof, every wall that is no `open` edge is a blind firewall in it
 ##   A cut may carry a third entry, its own wall colour (a dark tower on a stone block)
@@ -1245,12 +1246,14 @@ func _mf_trimmings(width: float, g: float, top: float, look: Dictionary, bridged
 		kit_ledge(0.0, width, g + float(look["base"][1]) - 0.1, 0.24, (look["base"][0] as Color).darkened(0.1), 0.12)
 	if look.has("cornice"):
 		var c: Array = look["cornice"]
-		kit_ledge(0.0, width, top - float(c[1]) - 0.06, float(c[1]), c[2], float(c[0]))
+		var drop := float(c[3]) if c.size() > 3 else 0.0
+		kit_ledge(0.0, width, top - drop - float(c[1]) - 0.06, float(c[1]), c[2], float(c[0]))
 	if look.has("gable"):
 		var spec: Array = look["gable"]
 		var hw := float(spec[1])
 		var u := clampf(width * float(spec[0]), hw, maxf(hw, width - hw))
-		if width >= hw * 2.0:
+		var here := spec.size() < 5 or _w(width * 0.5, 0.0).distance_to(Vector2(float(spec[3]), float(spec[4]))) < 4.0
+		if here and width >= hw * 2.0:
 			_mf_gable(u, hw, top - 0.3, float(spec[2]) + 0.3, look["wall"])
 
 
@@ -1482,7 +1485,7 @@ func _mf_roof_faces(poly: PackedVector2Array, ring: PackedVector2Array, slope: A
 		var nrm := (p1 - p0).cross(q0 - p0).normalized()
 		if nrm.dot(Vector3(out.x, 0.0, out.y)) < 0.0:
 			nrm = -nrm
-		var col := roof if slope[i] else wall
+		var col: Color = roof if slope[i] else look.get("party", wall)
 		var u0 := Vector2(0.0, top - _g)
 		var u1 := Vector2(poly[i].distance_to(poly[k]), top - _g)
 		_quad(p0, p1, q1, q0, nrm, col, u0, u1, Vector2(u1.x, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
