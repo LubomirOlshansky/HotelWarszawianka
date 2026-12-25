@@ -16,7 +16,7 @@ Site key `aleje11_19` in `game/scripts/landmarks/aleje_mid.gd` (`_find_aleje11_1
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | avenue block at -445, 352 | one outline with 1 to 2 m steps, h 25 m | one flat front, 26.6 m, five roof studios | fixed: one plane before the mapped steps, studios built |
-| wings on Krucza and Bracka | two outlines | one step lower | in the street set `nowogrodzka` |
+| wings on Krucza and Bracka | two outlines | one step lower | not ours: built by the street set `nowogrodzka` |
 
 ## 3. Facade
 
