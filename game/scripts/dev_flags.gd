@@ -9,6 +9,7 @@ extends RefCounted
 const Release := preload("res://scripts/release.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 const Car := preload("res://scripts/car.gd")
 const Heli := preload("res://scripts/heli.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
@@ -346,6 +347,9 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
+## The rally stage on Karowa (rally.gd): --rally=go (straight to the start line), =bot (the same, driven by itself), =spot (the car
+## in the circle in the street, `spot:card` with the offer up), each with `:above` (seen from above), `:at:M` from metre M; =0 (none).
+var rally_flag := ""
 ## The sightseeing bus (bus_tour.gd): --bus-tour=stand[:ID] (the car in the stop's circle), =go[:ID[:METRE]] (a tour
 ## under way), =bot[:ID] (the same, driven by itself), =1 (its stops open before the story does); =0 (none).
 var bus_tour_flag := ""
@@ -407,6 +411,10 @@ var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
 var tram_log := false
+## --lorries=N: at most N long-haul lorries (lorries.gd) at once; -1: the game's own number.
+var lorries_flag := -1
+## --lorry-here: one lorry always in the view (dev_harness.gd), for phone tests and pictures.
+var lorry_here := false
 var loud_flag := 3
 var loud_log := false
 ## --town-manners: the living town's drivers (traffic.gd TOWN_MANNERS), off in the shipped game.
@@ -727,7 +735,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or place_pass != "" or traffic_census or lorry_here or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -1355,6 +1363,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--closed-race="):
 			closed_race_flag = arg.trim_prefix("--closed-race=")
 			autopilot = autopilot or closed_race_flag.begins_with("bot")
+		elif arg.begins_with("--rally="):
+			rally_flag = arg.trim_prefix("--rally=")
 		elif arg.begins_with("--bus-tour="):
 			bus_tour_flag = arg.trim_prefix("--bus-tour=")
 			autopilot = autopilot or bus_tour_flag.begins_with("bot")
@@ -1457,6 +1467,10 @@ func parse_with(args: PackedStringArray) -> void:
 			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":
 			road_log = true
+		elif arg == "--lorry-here":
+			lorry_here = true
+		elif arg.begins_with("--lorries="):
+			lorries_flag = clampi(int(arg.trim_prefix("--lorries=")), 0, Lorries.MOST)
 		elif arg.begins_with("--loud="):
 			loud_flag = clampi(int(arg.trim_prefix("--loud=")), 0, 16)
 		elif arg == "--loud-log":
@@ -1728,7 +1742,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0") or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
+			or (closed_race_flag != "" and closed_race_flag != "0") or not rally_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:

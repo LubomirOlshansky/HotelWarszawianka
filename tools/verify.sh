@@ -311,6 +311,10 @@
 # family (four shapes, one surface: the supercar), the Browary meet clear of buildings and roads, the
 # car_meet / loud_driver / KEBAB FM lines and the rev sound, the real traffic's loud cars (never over
 # the cap), the revs and the radio line once; centrum.json only (CI too).
+# Long-haul lorries (2026-12-23): `lorries` runs game/tools/check_lorries.gd: the lorry is the buses' fourth
+# shape (one surface, no draw call), the hauliers' names and the shader's counts, the lorry roads on the
+# real graph, 90 s of real traffic (on their roads, never over the cap, the trailer folds without a jump,
+# nothing inside a tractor or trailer), the two-box body; centrum.json only (CI too).
 # Crazy drivers (2026-11-05): `crazy` runs game/tools/check_crazy_drivers.gd: the taxis' family (four
 # shapes: the Pasatini), the crazy_taxi / crazy_courier / crazy_pasatini / KEBAB FM lines (no real
 # marque), 60 s of real traffic through the centre (crazy drivers in racer mode on the lanes, never over
@@ -400,6 +404,7 @@
 # pass that fails is a FAIL, one recorded as a fail that passes is a WARN until it is recorded
 # (tools/race_bench.sh --write; the full matrix, ~4 min: tools/race_bench.sh), one recorded as
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
+# `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
@@ -2329,6 +2334,8 @@ for s in $want; do
 		heliswitch) check heliswitch '^check_heli_switch:' --script res://tools/check_heli_switch.gd ;;
 		# City-life satire #1: the loud cars and the Browary meet.
 		loud) check loud '^check_loud_cars:' --script res://tools/check_loud_cars.gd ;;
+		# Long-haul lorries: the mesh, the names, the roads, real traffic with them.
+		lorries) check lorries '^check_lorries:' --script res://tools/check_lorries.gd ;;
 		# Crazy drivers: Szkoda taxis, Szprynter couriers, the Pasatini.
 		crazy) check crazy '^check_crazy_drivers:' --script res://tools/check_crazy_drivers.gd ;;
 		oldtram) check oldtram '^check_old_tram:' --script res://tools/check_old_tram.gd ;;
@@ -2411,6 +2418,7 @@ for s in $want; do
 		wedding) check wedding '^check_wedding:' --script res://tools/check_wedding.gd ;;
 		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
+		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.

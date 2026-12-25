@@ -1,0 +1,458 @@
+extends SceneTree
+## The rally stage's check (rally.gd, rally_stage.gd, rally_drive.gd, car.gd `rally`, soft_things.gd `keep_clear`; the plan
+## docs/plans/2026-12-25-rally-stage.md). Headless, on the committed lane graph with the race bench's flat map; skipped
+## without map/centrum.json. For every stage of data/rally_stages.json:
+## - R1 it is whole: points STEP apart, no jump of the heading, the circles where it says, its signs before its bends, and with its
+##   streets shut nothing driven from a lane of it leaves it;
+## - R2 the handling: full steering with the gas on settles in a circle the barrels' rings hold, let go it runs straight again,
+##   and the brake stops it: the promise the offer makes ("steer all the way and keep the gas on");
+## - R3 a driver who does just that drives it all, from behind the car and from above, inside the fences, by each medal's rule;
+## - R4 a circle counts: only to the left, only all the way, and never by driving straight past again and again; a barrel touched costs once; the way back stays on the circle;
+## - R5 off is off: left in every way there is, the player has their own car with its own handling at the start, the parked cars,
+##   the city's scenes, the streets, the camera and the save are as before; the best time is kept once, for its view;
+## - R6 beside the closed races: each its own flag, button, row and words, and DEV's switch hides both.
+##   godot --headless --path game --script res://tools/check_rally.gd
+## Prints "check_rally: OK (...)" or the problems (exit 1). `-- --grips=0.3,0.5,0.8`: only the stage driven by drivers who use so much
+## of the tyres in the bends, a row each (how the medals' times were set).
+
+const RaceBench := preload("res://tools/race_bench.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Rally := preload("res://scripts/rally.gd")
+const RallyStage := preload("res://scripts/rally_stage.gd")
+const RallyDrive := preload("res://scripts/rally_drive.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Settings := preload("res://scripts/settings.gd")
+
+const DT := 1.0 / 60.0
+const LIMIT := 240.0
+## The car's middle may come this far past the road's edge: the fence stands FENCE_OFF past it, the car is this wide.
+const PAST := 0.4
+
+var _bench: RaceBench
+var _graph: LaneGraph
+var _problems := 0
+var _notes := PackedStringArray()
+var _grips := ""
+
+
+## The player's car as the rally sees it, on flat ground with no walls: car.gd's own hook, `_step`.
+class Car extends CharacterBody3D:
+	var vel := Vector3.ZERO
+	var forward_speed := 0.0
+	var throttle := 0.0
+	var steer := 0.0
+	var target_dir := Vector3.ZERO
+	var nitro_on := false
+	var braking := false
+	var parked := false
+	var stalled := 0.0
+	var top_mult := 1.0
+	var accel_mult := 1.0
+	var kerb_feel := Callable()
+	var _contact := 0.0
+	var model := "hatch"
+	var rally: RefCounted
+
+	func set_model(id: String) -> void:
+		model = id
+
+	func reset_motion() -> void:
+		vel = Vector3.ZERO
+		if rally != null:
+			rally.reset()
+
+	func step(dt: float) -> void:
+		if rally == null:
+			return
+		rotation.y = rally.step(rotation.y, Vector2(vel.x, vel.z), steer, throttle, braking, dt)
+		vel = Vector3(rally.vel.x, 0.0, rally.vel.y)
+		position += vel * dt
+
+
+class Map extends Fakes.FlatMap:
+	func drive_height(_x: float, _z: float, _near: float) -> float:
+		return 0.0
+
+
+class Soft extends Node:
+	var hits := Callable()
+
+	func keep_clear(what: Callable) -> void:
+		hits = what
+
+
+class Scenes extends Node:
+	var held := {}
+
+	func _init() -> void:
+		add_to_group("place_scenes")
+
+	func hold(id: StringName, on: bool) -> void:
+		held[id] = on
+
+
+var _traffic: Node3D
+var _wallet: Node
+var _hud: Node
+var _car: Car
+var _map: Map
+var _soft: Soft
+var _scenes: Scenes
+var _world: Node3D
+var _views: Array[int] = []
+var _here := [Vector3.ZERO, 0.0, false]
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		_problems += 1
+		print("  WRONG: %s" % what)
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--grips="):
+			_grips = arg.trim_prefix("--grips=")
+	await process_frame
+	_bench = RaceBench.new()
+	if not _bench.open(root):
+		print("check_rally: OK (skipped: %s)" % _bench.error)
+		quit(0)
+		return
+	_graph = _bench.graph
+	_handling()
+	_open_world()
+	for row: Dictionary in RallyStage.stage_table():
+		var s: RallyStage = RallyStage.load_stage(_graph, str(row["id"]))
+		_expect(s.error == "", "R1 %s: %s" % [row["id"], s.error])
+		if s.error != "":
+			continue
+		if _grips != "":
+			for g in _grips.split(","):
+				_driven(row, float(g))
+			continue
+		_whole(s)
+		_circles(s)
+		_driven(row)
+		_exits(row)
+		_street(row)
+	_bench.close()
+	print("check_rally: OK (%s)" % ", ".join(_notes) if _problems == 0 else "check_rally: %d problem(s)" % _problems)
+	quit(mini(_problems, 1))
+
+
+func _open_world() -> void:
+	_traffic = Traffic.new()
+	root.add_child(_traffic)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	_traffic.setup(_graph, _bench._map, cam, {})
+	_traffic.set_process(false)
+	_traffic.set_physics_process(false)
+	_traffic.density = 0.9
+	_wallet = Wallet.new()
+	_wallet.persistent = false
+	_hud = Fakes.Hud.new()
+	_car = Car.new()
+	_map = Map.new()
+	_soft = Soft.new()
+	_scenes = Scenes.new()
+	_world = Node3D.new()
+	for n: Node in [_wallet, _hud, _car, _map, _soft, _scenes, _world]:
+		root.add_child(n)
+
+
+func _make(script: GDScript, flag := "") -> Node:
+	var a: Node = script.new()
+	var ctx := GameCtx.new()
+	ctx.flags = {"closed_race_flag": "", "rally_flag": flag, "autopilot": false, "out_dir": ""}
+	ctx.hud = _hud
+	ctx.wallet = _wallet
+	ctx.map = _map
+	ctx.world = _world
+	ctx.graph = _graph
+	ctx.traffic = _traffic
+	ctx.settings = Settings.new()
+	ctx.soft_things = _soft
+	ctx.car = _car
+	ctx.vehicle = func() -> Array: return _here
+	ctx.lend_view = func(v: int) -> void: _views.append(v)
+	ctx.place_car = func(at: Vector3, yaw: float) -> void:
+		_car.position = at
+		_car.rotation.y = yaw
+	_expect(a.install(ctx), "the activity is not there")
+	_world.add_child(a)
+	a.setup(_world)
+	a.set_process(false)
+	return a
+
+
+# --- R1 ---------------------------------------------------------------------------------------
+
+func _whole(s: RallyStage) -> void:
+	for i in range(1, s.way.size()):
+		var gap := s.way[i].distance_to(s.way[i - 1])
+		if gap > RallyStage.STEP * 1.05 or gap < RallyStage.STEP * 0.8:
+			_expect(false, "R1 %s: a step of %.2f m at %d m" % [s.id, gap, i])
+			break
+		if absf(wrapf(s.yaws[i] - s.yaws[i - 1], -PI, PI)) > 0.45:
+			_expect(false, "R1 %s: the way breaks at %d m" % [s.id, i])
+			break
+	_expect(s.donuts.size() > 0 and s.notes.size() > 2 and s.finish_at > s.line_at, "R1 %s: no circle, no sign or no finish" % s.id)
+	for d in s.donuts:
+		_expect(d.angle >= TAU - 0.7 and d.angle < TAU * 1.75, "R1 %s: a circle of %.0f degrees" % [s.id, rad_to_deg(d.angle)])
+	for m: Array in s.medals:
+		_expect(float(m[0]) < float(m[1]) and float(m[1]) < float(m[2]), "R1 %s: the medals' times" % s.id)
+	_graph.close_streets(s.shut)
+	_expect(_graph.closed.size() == s.shut.size(), "R1 %s: %d of %d streets shut" % [s.id, _graph.closed.size(), s.shut.size()])
+	_graph.open_streets()
+	_expect(s.shut.size() > 8, "R1 %s: only %d streets shut" % [s.id, s.shut.size()])
+	_notes.append("%s %.0f m, %d signs" % [s.id, s.length, s.notes.size()])
+
+
+# --- R2 ---------------------------------------------------------------------------------------
+
+func _handling() -> void:
+	var r := RallyDrive.new()
+	var h := 0.0
+	var v := Vector2(0, -15.0)
+	var p := Vector2.ZERO
+	var box := Rect2()
+	for i in 480:
+		h = r.step(h, v, 1.0, 1.0, false, DT)
+		v = r.vel
+		p += v * DT
+		if i == 240:
+			box = Rect2(p, Vector2.ZERO)
+		elif i > 240:
+			box = box.expand(p)
+	var radius := (box.size.x + box.size.y) * 0.25
+	_expect(radius > 4.2 and radius < 6.2, "R2: full steering and gas is a circle of %.1f m, the barrels' are 5" % radius)
+	_expect(absf(r.slip) > RallyDrive.SLIDING * 2.0, "R2: the circle is no slide (%.0f degrees)" % rad_to_deg(r.slip))
+	for i in 45:
+		h = r.step(h, v, 0.0, 1.0, false, DT)
+		v = r.vel
+	_expect(absf(r.slip) < 0.05, "R2: let go, the car still goes sideways after 0.75 s (%.0f degrees)" % rad_to_deg(r.slip))
+	for i in 240:
+		h = r.step(h, v, 0.0, 0.0, true, DT)
+		v = r.vel
+		if v.length() < 0.2:
+			break
+	_expect(v.length() < 0.5, "R2: the brake doesn't stop it")
+	_notes.append("a circle of %.1f m" % radius)
+
+
+# --- R3 ---------------------------------------------------------------------------------------
+
+## The test's driver from the start line to the result.
+func _driven(row: Dictionary, grip := 0.5) -> void:
+	for above in [false, true] if _grips == "" else [false]:
+		var a := _make(Rally, "bot" + (":above" if above else ""))
+		_director(a)
+		a.bot_grip = grip
+		_views.clear()
+		a.start()
+		var past := 0.0
+		var where := 0.0
+		var t := 0.0
+		while t < LIMIT and a.stage != Rally.Stage.RESULT:
+			t += DT
+			a._process(DT)
+			if a.stage == Rally.Stage.RACE:
+				_car.step(DT)
+				var off: float = a.way.from_loop(Vector2(_car.position.x, _car.position.z))
+				if off > past:
+					past = off
+					where = a.way.at
+		_expect(a.stage == Rally.Stage.RESULT, "R3 %s: the driver stands at %.0f m" % [row["id"], a.way.at])
+		_expect(past < PAST, "R3 %s: the driver is %.1f m off the road at %.0f m" % [row["id"], past, where])
+		_expect(a.hits == 0 and a.resets == 0, "R3 %s: %d barrels touched, %d ways back" % [row["id"], a.hits, a.resets])
+		_expect(_views == ([] as Array[int] if above else [int(row["view"])] as Array[int]), "R3 %s: the camera lent: %s" % [row["id"], _views])
+		var medal: int = a.medal_of(a.total())
+		_expect(medal > 0 and medal < 4, "R3 %s: the plain driver gets no medal (%.1f s)" % [row["id"], a.total()])
+		_notes.append("%s %.1f s, %d stars, medal %d" % ["above" if above else "behind", a.race_t_home, a.stars, medal])
+		_expect(absf(a.best(above) - a.total()) < 0.01 and (above or a.best(true) == INF), "R3 %s: the best time is not kept for its view" % row["id"])
+		a.card_pressed(2)
+		_expect(a.idle() and _car.model == "hatch", "R3 %s: OK does not give the car back" % row["id"])
+		a.free()
+	_wallet.keep.erase(Rally.KEEP)
+
+
+func _director(a: Node) -> Activities:
+	var director := Activities.new()
+	director.wallet = _wallet
+	director.add(a)
+	return director
+
+
+# --- R4 ---------------------------------------------------------------------------------------
+
+func _circles(s: RallyStage) -> void:
+	for i in s.donuts.size():
+		var d := s.donuts[i]
+		for how: String in ["right", "half", "round"]:
+			s.begin()
+			for o in s.donuts.slice(0, i):
+				o.done = true
+			s.at = d.from
+			var a0 := (s.point(d.from) - d.at).angle()
+			var turn: float = {"right": 2.0 * TAU, "half": -d.angle * 0.6, "round": -d.angle}[how]
+			var done := false
+			for k in 401:
+				var p := d.at + Vector2.from_angle(a0 + turn * k / 400.0) * d.r
+				done = s.follow(Vector3(p.x, 0.0, p.y), 9.0) == "round" or done
+			if how == "right":
+				continue  # the net angle's size counts; the banner says the wrong way, below
+			_expect(done == (how == "round"), "R4 %s: circle %d driven %s: %s" % [s.id, i, how, done])
+		s.begin()
+
+
+# --- R5 ---------------------------------------------------------------------------------------
+
+func _step(a: Node, done: Callable) -> void:
+	for i in 1200:
+		if done.call():
+			return
+		a._process(DT)
+	_expect(false, "R5: the run stands at stage %d" % a.stage)
+
+
+func _exits(row: Dictionary) -> void:
+	var id := str(row["id"])
+	var spot := Vector2(row["spot"][0], row["spot"][1])
+	var density: float = _traffic.density
+	for how: String in ["quit_fade", "quit_set", "quit_count", "quit_race", "busted", "other_view", "freed"]:
+		var a := _make(Rally)
+		var director := _director(a)
+		_views.clear()
+		_soft.hits = Callable()
+		var saved: String = _wallet._save_config().encode_to_text()
+		_car.model = "hatch"
+		var way: RallyStage = RallyStage.load_stage(_graph, id)
+		var cruiser: Variant = null
+		if how == "quit_race":
+			var on := way.shut[way.shut.size() / 2]
+			cruiser = _traffic.add_node_driver(Node3D.new(), Vector3(1.8, 1.4, 4.2), on, 0, (_graph.e_s0[on] + _graph.e_s1[on]) * 0.5)
+			_traffic.add_child(cruiser.node)
+		a.start()
+		if how != "quit_fade":
+			_step(a, func() -> bool: return a.stage == Rally.Stage.SET)
+			_expect(_car.model == Rally.CAR and _car.rally != null, "R5 %s %s: no rally car" % [id, how])
+			_expect(Rally.Models.lent_bodies.has("player_" + Rally.CAR) and Rally.Models.lent_bodies["player_" + Rally.CAR].call().size() == 3,
+					"R5 %s %s: models.gd has no body for the lent car" % [id, how])
+			_expect(_soft.hits.is_valid() and _scenes.held.values().all(func(on: bool) -> bool: return on) and not _graph.closed.is_empty(), "R5 %s %s: the street is not cleared" % [id, how])
+		if not how in ["quit_fade", "quit_set"]:
+			_step(a, func() -> bool: return a.stage == Rally.Stage.COUNT)
+		if how in ["quit_race", "busted", "other_view", "freed"]:
+			_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
+			_barrel_once(a, id)
+			if how == "quit_race":
+				_straight_past(a, id)
+				a.resets = 0
+			_expect(director.recover_player() and a.resets == 1, "R5 %s: the tow truck takes the car off the stage" % id)
+			_expect(a.stop_spot() == Vector3.INF, "R5 %s: the braking help would stop the car" % id)
+		if cruiser != null:
+			_expect(not _graph.closed.has(cruiser.edge), "R5 %s: a street racer of the town cruises on the shut stage" % id)
+			cruiser.persistent = false
+			_traffic.remove(cruiser)
+			cruiser.node.free()
+		match how:
+			"quit_race":
+				a.abort()
+			"busted":
+				a.finish("busted")
+			"other_view":
+				a._result(false)
+				a.card_pressed(1)
+				_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
+				_expect(a._from_above and _views == [int(row["view"]), -1] and a.attempt_name() == "rally_%s_above" % id, "R5 %s: the other view: %s %s" % [id, _views, a.attempt_name()])
+				a.drop(true)
+				_wallet.keep.erase(Rally.KEEP)
+			"freed":
+				a.free()
+			_:
+				a.drop(true)
+		_expect(_car.rally == null, "R5 %s %s: the car keeps the rally's handling" % [id, how])
+		if how != "freed":
+			_expect(a.idle() and _car.model == "hatch", "R5 %s %s: the car is %s" % [id, how, _car.model])
+			_expect(not _soft.hits.is_valid() and _scenes.held.values().all(func(on: bool) -> bool: return not on), "R5 %s %s: the parked cars or the scenes stay away" % [id, how])
+			_expect(_views.is_empty() or _views[-1] == -1, "R5 %s %s: the camera stays lent" % [id, how])
+			_expect(how == "quit_fade" or Vector2(_car.position.x, _car.position.z).distance_to(spot) < 1.0, "R5 %s %s: the car is not at the start" % [id, how])
+			_expect(is_equal_approx(_traffic.density, density), "R5 %s %s: the traffic" % [id, how])
+			_expect(_wallet._save_config().encode_to_text() == saved, "R5 %s %s: the save is touched" % [id, how])
+			a.free()
+		_expect(_graph.closed.is_empty(), "R5 %s %s: the streets stay shut" % [id, how])
+	_notes.append("7 ways out")
+
+
+## A barrel driven into costs once, however long the car stands in it; the way back stands on the circle.
+func _barrel_once(a: Node, id: String) -> void:
+	var d = a.way.donuts[0]
+	var p: Vector2 = a.way.point(d.from)
+	a.way.at = d.from - 1.0
+	_car.position = Vector3(p.x, 0.0, p.y)
+	a._process(DT)
+	_car.position = Vector3(d.at.x, 0.0, d.at.y)
+	for i in 10:
+		a._process(DT)
+	_expect(a.hits == 1, "R5 %s: a barrel touched counts %d times" % [id, a.hits])
+	_expect(not a.way.donut_now().done, "R5 %s: a car that stands in the barrel has driven round it" % id)
+
+
+## Driven straight past again and again, a barrel is never a circle: each time the car stands before it again.
+func _straight_past(a: Node, id: String) -> void:
+	var d = a.way.donuts[0]
+	for n in 6:
+		var from: int = a.resets
+		var line: Vector2 = a.way.way_at(d.from)
+		var at: Vector2 = a.way.point(d.from)
+		a.way.at = d.from - 1.0
+		for k in 600:
+			at += line * 15.0 * DT
+			_car.position = Vector3(at.x, 0.0, at.y)
+			_car.vel = Vector3(line.x, 0.0, line.y) * 15.0
+			a._process(DT)
+			if a.resets > from:
+				break
+		_expect(a.resets == from + 1 and not d.done and d.wound == 0.0, "R4 %s: straight past the barrel, time %d: done %s, wound %.1f, %d resets" % [id, n, d.done, d.wound, a.resets - from])
+	_car.vel = Vector3.ZERO
+
+
+# --- R6 ---------------------------------------------------------------------------------------
+
+func _street(row: Dictionary) -> void:
+	var id := str(row["id"])
+	var spot := Vector2(row["spot"][0], row["spot"][1])
+	var lane: Array = _graph.snap(spot, 12.0, Vector2.ZERO, true, true, true, true)
+	_expect(not lane.is_empty() and _graph.point_at(lane[0], lane[2], _graph.lane_offset(lane[0], lane[1])).distance_to(spot) < 3.0, "R6 %s: the start is on no street's lane" % id)
+	var a := _make(Rally)
+	var b := _make(ClosedRace)
+	var director := _director(a)
+	director.add(b)
+	_here = [Vector3(spot.x, 0.0, spot.y), 0.0, false]
+	for x: Node in [a, b]:
+		x.opening_settled = func() -> bool: return true
+		x._idle_tick(1.0)
+	_expect(a.quest_entries().is_empty() and _hud.pill != "rally_spot", "R6 %s: a player meets the start though DEV's switch is off" % id)
+	a.settings.race_spots = true
+	b.settings = a.settings
+	for x: Node in [a, b, a, b]:
+		x._idle_tick(1.0)
+	_expect(_hud.pill == "rally_spot", "R6 %s: no button for a car that stands there (%s)" % [id, _hud.pill])
+	_expect(a.quest_entries().size() == 1 and _hud.markers.owned("rally").size() == 1 and _hud.markers.owned("closed_race").size() > 0, "R6 %s: no flag or no row beside the closed races'" % id)
+	_hud.context_pressed.emit("rally_spot")
+	_expect(a.phase == Rally.Phase.OFFER and b.idle() and _hud.card_is(a), "R6 %s: the button brings no card" % id)
+	_here[0] = Vector3(spot.x + 60.0, 0.0, spot.y)
+	a._process(DT)
+	_expect(a.idle(), "R6 %s: the card stays when the car drives away" % id)
+	for x: Node in [a, b]:
+		x.free()

@@ -5,6 +5,7 @@
 - fixed: pedestrians' 143 slots all went through the graphics chip though only 10 to 40 people were out (25,700 triangles in every picture)
 - fixed: Auto's blocks have a way back (three calm sessions, then Low; one more try a build), and the choice is saved as Low plus its own key, so an older build doesn't read it as Max
 - found: the sector streamer tests all 120 sectors every frame (0.3 to 0.7 ms on a desktop), also when the car stands still
+- found: long-haul lorries don't come at the Blocks level: their twelve pairs of cab and trailer share one mesh, which cubes can't take apart
 - found: the view census (`--probe`) now lists triangles by kind, for the next pass of this sort
 
 ## Evidence

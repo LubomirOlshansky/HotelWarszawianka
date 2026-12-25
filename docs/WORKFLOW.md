@@ -13,9 +13,9 @@ One item per thread: F's ask, a bug, or a backlog line.
    - **Research first** (F, 2026-12-13). Skill `design-research`: how comparable games solve the
      same problem (talks, postmortems, articles, forums) and what fits our game. The result is
      a brief of at most 2 pages with links, in `docs/research/`.
-   - **Plan**, linking that brief: owners from `docs/architecture/extending.md`, phases from
+   - **Plan** (skill `make-plan`, F, 2026-12-25), linking that brief: owners from `docs/architecture/extending.md`, phases from
      quick wins up, estimates in agent days.
-   - **Critique** by a second Claude (Opus 5.6, high) that sees the plan and the code, not the
+   - **Critique** (skill `critique`, agent `critic`) by a second Claude (Opus, high) that sees the plan and the code, not the
      author's opinion (Astra only for cross-system work or on F's word). Fable gives
      one final critique only when the plan is over a day of work or can't be undone.
    - Show F the plan before the build when it changes what the player sees or feels.

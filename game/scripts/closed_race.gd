@@ -86,6 +86,8 @@ const LOST := Color("#ff2fa0")
 const RIVALS := 3
 ## The town's traffic on the course: never more than Settings' Low (the plan's first guess to try).
 const TRAFFIC_MOST: float = Settings.TRAFFIC[1]
+## A cruising street racer met on a shut street is sent at least this far away (m).
+const SENT_M := 700.0
 ## The screen goes dark in FADE s, stays so HOLD s while the grid is set and the city streams in.
 const FADE := 0.35
 const HOLD := 1.3
@@ -121,6 +123,12 @@ var course: ClosedCourse
 var session: Session
 var me: Session.Entrant
 var stage := Stage.NONE
+## What a run of another kind on the same frame sets for itself before `install` (rally.gd): its buttons' names, the group of its
+## words in dialogue.json, the script of its look.
+var pill := PILL
+var spot_pill := SPOT_PILL
+var word_group := WORDS
+var scene_script := COURSE_SCENE
 var race_t := 0.0
 var rivals := RIVALS
 ## Driven by the test's driver (--closed-race=bot).
@@ -138,7 +146,7 @@ var _walk: RaceWalk
 var _flag := ""
 var _place_car: Callable
 var _scene: Node3D  # COURSE_SCENE's
-static var _scenery_script: GDScript
+static var _scenery_scripts: Dictionary[String, GDScript] = {}
 ## The people on the footways: none are about while a railed course is on (F 2026-12-23).
 var _walkers: Node3D
 ## The city's cyclists, couriers and runners (city_life.gd): the same.
@@ -174,6 +182,7 @@ var _moved := false
 var _look_back := false
 var _off_t := 0.0
 var _wrong_t := 0.0
+var _send_t := 0.0
 var _wrong_shown := false
 var _last_home_t := INF
 ## The courses that start in the street: [{id, name, laps, view, at: Vector2}].
@@ -188,13 +197,13 @@ var _lent := false
 
 
 func install(ctx: GameCtx) -> bool:
-	_flag = ctx.flags.closed_race_flag
+	_flag = _flag_in(ctx)
 	_out_dir = ctx.flags.out_dir
 	if ctx.traffic == null or ctx.graph == null or _flag == "0":
 		return false
 	super(ctx)
 	name = "ClosedRace"
-	tag = "closed_race"
+	_name_it()
 	colour = GOLD
 	rescue_calls = RescueCalls.HOLD
 	default_result = Result.NONE
@@ -226,11 +235,28 @@ func install(ctx: GameCtx) -> bool:
 			rivals = clampi(int(parts[i + 1]), 1, RaceCast.table().size())
 		elif parts[i] == "course" and parts[i + 1] in COURSES:
 			_course_id = parts[i + 1]
-	for row: Dictionary in ClosedCourse.table():
+	for row: Dictionary in _table():
 		if row.has("spot"):
-			_spots.append({"id": str(row["id"]), "name": row["name"], "laps": int(row["laps"]), "view": int(row.get("view", -1)),
+			_spots.append({"id": str(row["id"]), "name": row["name"], "laps": int(row.get("laps", 1)), "view": int(row.get("view", -1)),
 					"at": Vector2(float(row["spot"][0]), float(row["spot"][1]))})
 	return true
+
+
+## The test's flag, the tag it goes by everywhere, the rows of its courses and one of them, read.
+func _flag_in(ctx: GameCtx) -> String:
+	return ctx.flags.closed_race_flag
+
+
+func _name_it() -> void:
+	tag = "closed_race"
+
+
+func _table() -> Array:
+	return ClosedCourse.table()
+
+
+func _load_course(id: String) -> ClosedCourse:
+	return ClosedCourse.load_course(graph, id)
 
 
 func setup(world: Node3D) -> void:
@@ -246,21 +272,25 @@ func setup(world: Node3D) -> void:
 	_veil.visible = false
 	layer.add_child(_veil)
 	hud.context_pressed.connect(func(who: String) -> void:
-		if who == PILL and stage == Stage.RACE:
+		if who == pill and stage == Stage.RACE:
 			hud.hide_pill()
 			_reset()
-		elif who == SPOT_PILL and phase == Phase.IDLE and not _spot.is_empty():
+		elif who == spot_pill and phase == Phase.IDLE and not _spot.is_empty():
 			hud.hide_pill()
 			_ask())
 	var panel: Variant = hud.get("settings_panel")
 	if panel is Control and (panel as Control).has_signal("changed"):
 		(panel as Control).connect("changed", func(key: String, v: Variant) -> void:
-			if key == "closed_race":
+			if key == tag:
 				if phase == Phase.IDLE:
-					# 1 the Palace, 2 Koszyki from behind the car, 3 Koszyki from above.
-					_course_id = COURSES[clampi(int(v) - 1, 0, COURSES.size() - 1)]
-					_from_above = int(v) == 3
+					_pick(int(v))
 				ask_in.call_deferred())
+
+
+## DEV's button `n`: 1 the Palace, 2 Koszyki from behind the car, 3 Koszyki from above.
+func _pick(n: int) -> void:
+	_course_id = COURSES[clampi(n - 1, 0, COURSES.size() - 1)]
+	_from_above = n == 3
 
 
 func joined(_ctx: GameCtx) -> void:
@@ -313,11 +343,11 @@ func _idle_tick(dt: float) -> void:
 	if near != _spot:
 		_show_spot(near)
 	var stands: bool = not near.is_empty() and p.distance_to(near["at"]) < SPOT_NEAR and absf(float(v[1])) < SPOT_KMH
-	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(SPOT_PILL) or hud.pill_free_for(SPOT_PILL)):
-		if not hud.pill_shown(SPOT_PILL):
+	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(spot_pill) or hud.pill_free_for(spot_pill)):
+		if not hud.pill_shown(spot_pill):
 			var w := _say("spot")
-			hud.show_pill(str(w[0]), str(w[1]), SPOT_PILL)
-	elif hud.pill_shown(SPOT_PILL):
+			hud.show_pill(str(w[0]), str(w[1]), spot_pill)
+	elif hud.pill_shown(spot_pill):
 		hud.hide_pill()
 
 
@@ -344,7 +374,7 @@ func _show_marks(on: bool) -> void:
 func quest_entries() -> Array:
 	var out: Array = []
 	for s in _spots if _spots_shown else []:
-		out.append(QuestLines.entry("race_spot_%s" % s["id"], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD))
+		out.append(QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD))
 	return out
 
 
@@ -395,11 +425,12 @@ func _offer() -> void:
 	super()
 	if phase != Phase.OFFER or not hud.has_method("set_card_art"):
 		return
-	var lap := ClosedCourse.load_course(graph, _course_id)
+	var lap := _load_course(_course_id)
 	if lap.error != "":
 		return
 	var art := LapSketch.new()
 	art.points = float(hud.pt)
+	art.closed = not lap.open_way
 	for row: Array in lap.driven(4.0):
 		art.way.append(row[0])
 	art.custom_minimum_size = LapSketch.SIZE * art.points
@@ -431,6 +462,8 @@ class LapSketch extends Control:
 	const PAD := 9.0
 	var way := PackedVector2Array()
 	var points := 1.0
+	## A lap; else a way from a start to a finish.
+	var closed := true
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -446,7 +479,8 @@ class LapSketch extends Control:
 		var line := PackedVector2Array()
 		for p in way:
 			line.append(size * 0.5 + (p - box.get_center()) * zoom)
-		line.append(line[0])
+		if closed:
+			line.append(line[0])
 		draw_polyline(line, Color("#141418"), 7.0 * points, true)
 		draw_polyline(line, GOLD, 3.4 * points, true)
 		# The line, a chequered tile, and an arrow a little way on.
@@ -462,7 +496,7 @@ class LapSketch extends Control:
 
 
 func _say(key: String) -> Array:
-	return DialogueTable.words(WORDS, key)
+	return DialogueTable.words(word_group, key)
 
 
 func _toast(key: String) -> void:
@@ -473,7 +507,7 @@ func _toast(key: String) -> void:
 # --- the run -----------------------------------------------------------------------------------
 
 func _begin() -> void:
-	if hud.pill_shown(SPOT_PILL):
+	if hud.pill_shown(spot_pill):
 		hud.hide_pill()
 	_show_spot({})
 	if dialogue != null and dialogue.get("bubbles") != null:
@@ -504,6 +538,10 @@ func _tick(dt: float) -> void:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:
 		_measure(dt)
+	_send_t -= dt
+	if _closed and _send_t <= 0.0:
+		_send_t = 1.0
+		_send_off(false)
 	if stage in [Stage.FADE_OUT, Stage.SET, Stage.COUNT, Stage.RESULT] and car != null:
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
@@ -647,22 +685,29 @@ func _run_tick(dt: float) -> void:
 		Stage.SET:
 			if _start_walk():
 				return
-			session.plan_tick(true)
+			_think(true)
 			if _stage_t >= HOLD:
 				_veil_on(0.0)
 				_count = -1
 				_go_to(Stage.COUNT)
 		Stage.COUNT:
-			session.plan_tick(true)
+			_think(true)
 			_count_down()
 		Stage.RACE:
 			_race_frame(dt)
 		Stage.HOME:
 			race_t += dt
-			session.plan_tick(false)
-			session.advance(race_t)
+			_think(false)
+			if session != null:
+				session.advance(race_t)
 			if _stage_t >= ROLL:
 				_result(false)
+
+
+## The rivals' slice of thinking, if there are any.
+func _think(held: bool) -> void:
+	if session != null:
+		session.plan_tick(held)
 
 
 ## --closed-race=go:walk:STEP: no race, the street's pictures instead.
@@ -685,7 +730,7 @@ func _set_grid() -> bool:
 		if _scene != null:
 			_scene.queue_free()
 			_scene = null
-		course = ClosedCourse.load_course(graph, _course_id)
+		course = _load_course(_course_id)
 		if course.error != "":
 			push_error("closed_race: %s" % course.error)
 			course = null
@@ -755,10 +800,10 @@ func _lend(on: bool) -> void:
 
 
 ## The script of the course's look, loaded once a run.
-static func _scenery() -> GDScript:
-	if _scenery_script == null:
-		_scenery_script = load(COURSE_SCENE)
-	return _scenery_script
+func _scenery() -> GDScript:
+	if not _scenery_scripts.has(scene_script):
+		_scenery_scripts[scene_script] = load(scene_script)
+	return _scenery_scripts[scene_script]
 
 
 ## What the race changes in the town, each with its way back (`_open_town`).
@@ -777,27 +822,28 @@ func _close_town() -> void:
 	_scene.show_course(true)
 	if _scene.things != null:
 		_scene.things.restore()
-	if not course.rail_left.is_empty() and _walkers != null:
+	if course.quiet and _walkers != null:
 		_was["walkers"] = _walkers.visible
 		_walkers.visible = false
-	if not course.rail_left.is_empty() and _life != null:
+	if course.quiet and _life != null:
 		_was["life"] = _life.amount
 		_life.amount = 0.0
-	if not course.rail_left.is_empty() and _crowds != null:
+	if course.quiet and _crowds != null:
 		_was["crowds"] = _crowds.amount  # nobody stands about in a yard by the course either
 		_crowds.amount = 0.0
 		_crowds.refresh()
-	if not course.rail_left.is_empty() and "kerb_feel" in car:
+	if course.quiet and "kerb_feel" in car:
 		# Between rails the pavement is racing road; its kerbs would brake the player alone (the rivals keep to
 		# the lanes).
 		_was["kerb"] = car.kerb_feel
 		car.kerb_feel = func(_from: Vector2, _to: Vector2, _y: float) -> Vector2: return Vector2.ZERO
 	graph.close_streets(course.shut)
-	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target}, true)
+	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target, "lorries": traffic.lorries.most}, true)
 	var most := TRAFFIC_MOST if course.town else 0.0
 	traffic.density_most = most
 	traffic.density = minf(traffic.density, most)
 	traffic.crazy_target = 0
+	traffic.lorries.most = 0
 	if not course.town:
 		_was["patrols"] = traffic.police_target
 		traffic.police_target = 0
@@ -805,8 +851,29 @@ func _close_town() -> void:
 		_was["gentle"] = police.gentle
 		police.gentle = true
 	traffic.refill()
+	_send_off(true)
 	traffic.turned_back.connect(_on_turned_back)
 	traffic.hop_refused.connect(_on_hop_refused)
+
+
+## The street racers who cruise the town are nobody's to clear (`persistent`): one on a shut street would drive round the
+## course for the whole run, against the cars on it. To an open street well away; during the run only out of sight.
+func _send_off(all: bool) -> void:
+	for d in traffic.drivers().duplicate():
+		if d.node == null or d.ghost or d.held or not d.route.is_empty() or not graph.closed.has(d.edge) or (d.visible and not all):
+			continue
+		if session != null and session.racers.any(func(r: Session.Racer) -> bool: return r.d == d):
+			continue
+		for attempt in 400:
+			var e := randi() % graph.e_a.size()
+			var s := (graph.e_s0[e] + graph.e_s1[e]) * 0.5
+			if graph.closed.has(e) or graph.e_class[e] > 1 or graph.e_shut[e] < INF or graph.e_s1[e] - graph.e_s0[e] < 20.0 \
+					or graph.node_scc[graph.e_a[e]] == 0 or graph.node_scc[graph.e_b[e]] == 0 \
+					or graph.point_at(e, s).distance_to(Vector2(car.global_position.x, car.global_position.z)) < SENT_M \
+					or not traffic.lane_free(e, 0, s - 3.0, s + 3.0, 6.0):
+				continue
+			traffic.teleport(d, e, 0, s)
+			break
 
 
 func _open_town() -> void:
@@ -835,6 +902,7 @@ func _open_town() -> void:
 		_was.erase("patrols")
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]
+	traffic.lorries.most = _was["lorries"]
 	if _was.has("gentle"):
 		police.gentle = _was["gentle"]
 	traffic.refill()
@@ -887,7 +955,7 @@ func _count_down() -> void:
 	hud.show_banner(Lang.pick(go[0], go[1]), GOLD)
 	hud.cue("go")
 	Access.buzz(80, 0.7)
-	for r in session.racers:
+	for r in session.racers if session != null else []:
 		r.d.held = false
 		session.start(r)
 	race_committed.emit()
@@ -971,20 +1039,19 @@ func _care(dt: float) -> void:
 	var off := course.from_loop(p)
 	var v := Vector2(car.vel.x, car.vel.z)
 	if off < 0.0:
-		_good_at = me.at
+		_good_at = _metres()
 	_moved = _moved or v.length() > STUCK_V * 2.0
 	_still_t = _still_t + dt if _moved and v.length() < STUCK_V else 0.0
 	if _still_t > STUCK:
 		var w := _say("reset")
-		hud.show_pill(str(w[0]), str(w[1]), PILL)
-	elif _still_t == 0.0 and hud.pill_shown(PILL):
+		hud.show_pill(str(w[0]), str(w[1]), pill)
+	elif _still_t == 0.0 and hud.pill_shown(pill):
 		hud.hide_pill()
 	_off_t = _off_t + dt if off > LOST_M else 0.0
 	if _off_t > LOST_T:
 		_reset()
 		return
-	var here := course.spot(me.at)
-	var against := v.length() > 4.0 and v.normalized().dot(graph.direction(here[0], here[2])) < -0.5
+	var against := v.length() > 4.0 and v.normalized().dot(_way_driven()) < -0.5
 	_wrong_t = _wrong_t + dt if against else 0.0
 	if (_wrong_t > WRONG_T) != _wrong_shown:
 		_wrong_shown = not _wrong_shown
@@ -993,6 +1060,16 @@ func _care(dt: float) -> void:
 			hud.show_banner(Lang.pick(w[0], w[1]), LOST)
 		else:
 			hud.hide_banner()
+
+
+## How far round the player is (m), and the way driven there.
+func _metres() -> float:
+	return me.at
+
+
+func _way_driven() -> Vector2:
+	var here := course.spot(me.at)
+	return graph.direction(here[0], here[2])
 
 
 ## The car back on the course where it last was, or the first free lane behind that.
@@ -1187,7 +1264,7 @@ func _quit_words() -> Array:
 func _ended() -> void:
 	stage = Stage.NONE
 	hud.hide_banner()
-	if hud.pill_shown(PILL):
+	if hud.pill_shown(pill):
 		hud.hide_pill()
 	_wrong_shown = false
 	_drop_field()

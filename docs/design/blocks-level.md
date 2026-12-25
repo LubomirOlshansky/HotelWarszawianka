@@ -17,6 +17,7 @@ made uglier. This page says what the level is and which script owns what.
 - **Trees** are three cubes on the same grid. **Cars, vans, buses and police** are built of small cubes from the same models, so
   the paint, the lamps, the taxi's sign and the blue lights still work.
 - **The ground** keeps its roads, kerbs and markings, in flat colours with a coarse grain.
+- **No long-haul lorries**: twelve pairs of cab and trailer share one mesh, which cubes can't take apart.
 - **Fewer people**: half of Low's crowds; the places' dressing loses what is smaller than two pixels.
 - The picture is about 480 x 216 on a 2400 x 1080 screen, in whole screen pixels.
 

@@ -177,6 +177,7 @@ life-soak            local     slow
 limbridge            smoke
 loadmemory           quick
 lod2                 roads     slow
+lorries quick
 lots                 smoke
 loud                 quick
 mainline             quick
@@ -272,6 +273,7 @@ railcut              smoke
 railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
+rally quick
 ram                  runs
 ratuszhub            quick
 rave                 quick

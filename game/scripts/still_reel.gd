@@ -47,7 +47,7 @@ extends Node3D
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
 ## "eight_star" in the same place, each with "stroke": strokes a loop, in whole numbers, so all oars keep time.
 ## A tram is a mover with "mesh": "tram_smile" (the newest), "tram_classic" (today's yellow one), "tram_pair", "tram_pair_new"
-## (the old boxy pair and the same rebuilt) or "tram_old" (the red and cream one of the summer weekends); its "road" is the track
+## (the old boxy pair and the same rebuilt) "tram_old" (the red and cream one of the summer weekends), or for the night "tram_lit" and "tram_lit_back" (one can see into it); its "road" is the track
 ## and its place on it is the first car's middle. Its cars follow each other round the bends.
 ## A show car keeps its own colour; "show_maluch#5f8fb4" is the same car in another factory colour.
 ## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
@@ -332,6 +332,8 @@ static func _tram_meshes(mesh: String) -> Array:
 		"tram_pair": return TramFleet.meshes(TramFleet.Kind.PAIR)
 		"tram_pair_new": return TramFleet.meshes(TramFleet.Kind.PAIR_NEW)
 		"tram_old": return OldTram.vintage_meshes()
+		"tram_lit": return RaveShow.tram_meshes("23 PRAGA")
+		"tram_lit_back": return RaveShow.tram_meshes("23 BEMOWO")
 	return TramFleet.meshes(TramFleet.Kind.CLASSIC)
 
 
