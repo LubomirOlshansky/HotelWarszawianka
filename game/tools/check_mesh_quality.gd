@@ -279,7 +279,7 @@ const BUDGET := {
 	"bracka16": 3800,  # 2026-12-25 the corner office with the openwork globe and letter boxes
 	"aleje30_32": 2750,  # 2026-12-25 the brown brick pair with the milk bar
 	"aleje21_33": 13400,  # 2026-12-25 seven houses in one row, 185 m: balconies, no. 27's columns and arches, attics, shops
-	"aleje11_19": 9500,  # 2026-12-25 105 m: 48 balconies, five roof studios, canopy, posters, two wings
+	"aleje11_19": 9500,  # 2026-12-25 105 m: 48 balconies, five roof studios, canopy, posters
 	"vitkac": 2950,  # 2026-12-25 +360 the plant all over its roof (the game looks down on it); 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
 	"jablkowscy": 1450,
 	"sheraton": 2400,

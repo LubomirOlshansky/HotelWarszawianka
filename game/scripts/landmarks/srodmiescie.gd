@@ -6996,7 +6996,7 @@ func _build_marszalkowska99(site: Dictionary) -> void:
 ## teal and light blue down Parkingowa. The bar sits on the corner (parody names: KLUBOLEJNIA on
 ## Nowogrodzka, LEJALNIA drink bar on Parkingowa, blue neon, a red lit pier), then the dark entry
 ## with its red-and-white barrier and the blue P, the lit shops, and along the Nowogrodzka foot
-## the poster boards. Beside it the blank corrugated wall of the next block carries a parody of the
+## the poster boards. Beside it the face's blank corrugated half carries a parody of the
 ## paint brand's wordmark (KOLORKI) and the mural's red head. Frame: u along the Parkingowa face
 ## from the corner (south), v out of it (west); the corner is the origin. Log docs/landmarks/cparking.md.
 const CP_AT := Vector2(-660.0, 580.0)
@@ -7008,9 +7008,11 @@ const CP_LEVELS := 8
 const CP_BEAM := 0.65         # a spandrel hangs this far under its deck...
 const CP_PARAPET := 1.1       # ...and stands this far over it (1.75 m together)
 const CP_SETBACK := 5.0       # the lit core behind the open decks
-const CP_WALL_A := Vector2(-648.6, 533.2)   # the next block's Nowogrodzka face (the corrugated wall)
-const CP_WALL_B := Vector2(-627.1, 525.8)
-const CP_WALL_H := 22.0
+# The corrugated wall is the east half of the car park's own Nowogrodzka face (street photos of July 2020
+# and the 3D view). Until 2026-12-25 it stood on the next house, the dark tenement at number 25.
+const CP_WALL_A := Vector2(-667.0, 539.4)
+const CP_WALL_B := Vector2(-648.7, 533.24)
+const CP_WALL_H := 30.4
 const CP_RED_D := Color("#9b3b36")
 const CP_ORANGE := Color("#d98238")
 const CP_ORANGE_L := Color("#e69b48")
@@ -7262,7 +7264,7 @@ func _cp_ground(g: float) -> void:
 		p += 1
 
 
-## The corrugated wall of the next block on Nowogrodzka, its parody wordmark and the mural's red
+## The corrugated wall on the car park's Nowogrodzka face, its parody wordmark and the mural's red
 ## head climbing it from the car park's side, and the posters along its foot.
 func _cp_wall_panel(g: float) -> void:
 	var a := CP_WALL_A

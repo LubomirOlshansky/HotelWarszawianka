@@ -1526,6 +1526,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 			var own: Dictionary = f[2].duplicate()
 			if own.has("balc"):
 				own["balc"] = (own["balc"] as Array).map(func(v): return int(v))
+			_sf_dress(own, own)
 			row.append(own)
 		look["fronts"].append(row)
 	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
@@ -1557,15 +1558,33 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["huts"] = j["huts"]
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
+	_sf_dress(j, look)
 	if j.has("cuts"):
 		look["cuts"] = []
 		for c: Array in j["cuts"]:
-			look["cuts"].append([_pts(c[0]), float(c[1])])
+			look["cuts"].append([_pts(c[0]), float(c[1])] + ([Color(c[2])] if c.size() > 2 else []))
 	if j.has("rest"):
 		look["rest"] = []
 		for r: Array in j["rest"]:
 			look["rest"].append([Vector2(r[0][0], r[0][1]), float(r[1])])
 	return look
+
+
+## The tenement dress keys of `_mf_site` from the JSON look `j` into `look`: a house's or one face's.
+static func _sf_dress(j: Dictionary, look: Dictionary) -> void:
+	for k: String in ["trim", "heads", "awning", "party"]:
+		if j.has(k):
+			look[k] = Color(j[k])
+	if j.has("base"):
+		look["base"] = [Color(j["base"][0]), float(j["base"][1])]
+	if j.has("fins"):
+		look["fins"] = [Color(j["fins"][0]), float(j["fins"][1])]
+	if j.has("cornice"):
+		look["cornice"] = [float(j["cornice"][0]), float(j["cornice"][1]), Color(j["cornice"][2])]
+	if j.has("gable"):
+		look["gable"] = [float(j["gable"][0]), float(j["gable"][1]), float(j["gable"][2])]
+	if j.has("dormers"):
+		look["dormers"] = float(j["dormers"])
 
 
 ## One street front in the house's style. `classic`: sills, heads, string courses and a cornice;
