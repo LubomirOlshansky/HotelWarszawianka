@@ -28,6 +28,16 @@ the plaza on the south side is open to the sky.
 
 ## Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | ul. Pereca | 180 | refs/atrium2_all/street/map_362064388672248.jpg | yes | white bands and close white piers with dark glass between them, over a double-height black base set back under them |
+| west | ul. Pereca from the west | 270 | refs/atrium2_all/street/map_310723320493251.jpg | yes | the white grid above the low houses |
+| south | the plaza | 0 | none (no street photo reaches the plaza; 3D view f_onz_nw read) | no | the same long face |
+| east | ul. Ciepła | 90 | none (no street photo taken towards it; 3D view f_onz_nw read) | no | loggia stacks between white panels |
+
+Since 2026-12-24 the long faces carry 27 white piers over the ribbons: from above the block reads white,
+not grey-blue.
+
 Pereca and plaza elevations show thirteen clearly visible white office stripes
 above the recessed base and a shallow service transition under the roof. Each
 long face uses a ribbon of about 27 close vertical divisions plus the west stack, which reads as two broad
@@ -46,8 +56,8 @@ and roughly a dozen visible raised groups as simple prisms.
 ## Colour and material
 
 Off-white cladding `#e4e7e7`, silver-grey screen accent `#a6afb7`, and deep
-charcoal frames `#343e49`. Blue-grey curtain glass `#5c7488`, pale roof
-`#c5c9cd`, and dark charcoal at the double-height glass base.
+charcoal frames `#343e49`. Dark grey curtain glass `#414a52`, sandy roof
+`#b3b1a9`, and dark charcoal at the double-height glass base.
 
 ## Ground
 
@@ -71,7 +81,7 @@ mullions. Wet paving below the overhangs picks up pools of warm lobby light.
 
 ## Detail level and budget
 
-L2. **2800 triangles**. Before building, `facade_budget.py ribbon:26:28 panes:130
+L2. **3000 triangles** (2904 measured with the piers). Before building, `facade_budget.py ribbon:26:28 panes:130
 casement_dressed:18 shopfront:4 canopy:2 shade:12 --base=380 --budget=2800`
 estimated 2508 triangles. Shape turntable first, then day, dusk, night and late
 closeups and the night orbit. One shared-material mesh.

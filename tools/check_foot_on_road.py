@@ -28,7 +28,9 @@ CROSSING_CLEAR = 3.0   # m: near a zebra or cycle crossing people step off the k
 MAX = 9820             # m on the whole map after the Widok junction (2026-11-26; main had 9849, 398 footways)
 # North-east area (4 Dec 2026, PR #1319): 12,565 m, 470 footways; away from the corner and its seam band
 # 9,664 m (387), within main's 9,820; the corner adds 2,901 m (83 footways) until its street passes.
-MAX = 12565
+# 2026-12-24, road_layers.py: 12,565 -> 12,592 m, no footway or asphalt moved; 637 kerbs came to the road's
+# edge, so a few more footways that lay on the asphalt before have a kerb near enough to be counted.
+MAX = 12592
 CELL = 10.0
 
 

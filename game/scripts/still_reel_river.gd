@@ -5,7 +5,7 @@ extends RefCounted
 ## A figure faces -z and floats at y 0. Parts with an empty colour take the mover's own "paint".
 
 const Models := preload("res://scripts/models.gd")
-const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "galar", "launch", "sup", "floe", "sitter", "swan", "icebreaker", "swimmer", "santa", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs"]
+const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "galar", "launch", "sup", "floe", "sitter", "swan", "icebreaker", "swimmer", "santa", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat"]
 
 
 ## A wash from its white start to almost the water's own colour.
@@ -43,6 +43,8 @@ static func mesh(id: String) -> ArrayMesh:
 		"icebreaker": return _icebreaker()
 		"swimmer": return _swimmer()
 		"santa": return _santa()
+		"szkuta": return _szkuta()
+		"speedboat": return _speedboat()
 	return null
 
 
@@ -224,3 +226,43 @@ static func _boxes(list: Array) -> ArrayMesh:
 static func _add(s: Models.Shape, list: Array) -> void:
 	for k: Array in list:
 		s.box(k[0], k[1], Models.fin(Color.WHITE, Models.PAINT) if k[2] == "" else Models.fin(Color(str(k[2]))))
+
+
+## The Vistula's old cargo boat as the city still sails them: a tarred plank hull, open and wide, pointed at both ends,
+## one mast with a big square sail, a skipper at the long steering oar. 11 m, read from far above by the sail and the pale deck.
+static func _szkuta() -> ArrayMesh:
+	var hull := "#5a3a24"
+	var list := []
+	for k: Array in [[-5.2, 0.7], [-4.4, 1.5], [-3.2, 2.2], [-1.2, 2.6], [1.2, 2.6], [3.2, 2.3], [4.5, 1.6], [5.2, 0.9]]:
+		list.append([Vector3(0.0, 0.35, k[0]), Vector3(k[1], 0.9, 2.1 if absf(k[0]) < 3.0 else 1.3), hull])
+		if absf(k[0]) < 5.0:
+			list.append([Vector3(0.0, 0.8, k[0]), Vector3(k[1] - 0.4, 0.06, 2.2 if absf(k[0]) < 3.0 else 1.35), "#c99a5e"])
+	list.append_array([[Vector3(0.0, 3.6, -0.6), Vector3(0.18, 5.8, 0.18), "#6b4a2c"], [Vector3(0.0, 6.2, -0.75), Vector3(4.6, 0.14, 0.14), "#6b4a2c"],
+			[Vector3(0.0, 5.1, -0.95), Vector3(4.3, 1.9, 0.1), "#f1e6cc"], [Vector3(0.0, 3.3, -1.1), Vector3(4.5, 1.8, 0.1), "#f1e6cc"],
+			[Vector3(0.0, 4.2, -1.03), Vector3(4.55, 0.9, 0.34), "#c8402f"], [Vector3(0.0, 6.9, -0.6), Vector3(0.1, 0.5, 0.9), "#c8402f"]])
+	for at: Array in [[Vector3(-0.6, 1.25, 1.2), "#2f6fd0"], [Vector3(0.7, 1.25, 2.2), "#f2c230"], [Vector3(0.0, 1.45, 4.3), "#f8f8f4"]]:
+		list.append([at[0], Vector3(0.45, 0.9, 0.4), at[1]])
+		list.append([at[0] + Vector3(0.0, 0.62, 0.0), Vector3(0.28, 0.3, 0.28), "#e2b48c"])
+	list.append([Vector3(0.0, 0.9, 6.0), Vector3(0.12, 0.12, 3.4), "#6b4a2c"])
+	return _boxes(list)
+
+
+## A small motorboat with two aboard and the white water it leaves behind.
+static func _speedboat() -> ArrayMesh:
+	var list := []
+	for k: Array in [[-3.0, 0.5], [-2.5, 1.1], [-1.8, 1.7], [-0.6, 2.1], [0.8, 2.2], [2.1, 2.1]]:
+		list.append([Vector3(0.0, 0.45, k[0]), Vector3(k[1], 0.7, 1.4), "#f8f8f4"])
+		list.append([Vector3(0.0, 0.3, k[0]), Vector3(k[1] + 0.12, 0.3, 1.4), "#c8402f"])
+	list.append_array([[Vector3(0.0, 0.84, 0.9), Vector3(1.5, 0.08, 2.6), "#b98a55"], [Vector3(0.0, 1.05, -0.5), Vector3(1.5, 0.45, 0.12), "#2b3a4a"],
+			[Vector3(0.0, 0.8, 2.95), Vector3(0.5, 0.8, 0.5), "#26282e"]])
+	for at: Array in [[Vector3(-0.4, 1.2, 0.4), "#f2c230"], [Vector3(0.45, 1.2, 1.2), "#2f6fd0"]]:
+		list.append([at[0], Vector3(0.42, 0.7, 0.4), at[1]])
+		list.append([at[0] + Vector3(0.0, 0.5, 0.0), Vector3(0.27, 0.28, 0.27), "#e2b48c"])
+	for i in 9:
+		var z := 3.6 + i * 1.5
+		var wide := 0.5 + i * 0.36
+		for side: float in [-1.0, 1.0]:
+			list.append([Vector3(side * wide, 0.06, z), Vector3(0.62 - i * 0.05, 0.06, 1.75), "#c3d3dc"])
+		if i < 5:
+			list.append([Vector3(0.0, 0.05, z), Vector3(0.8 - i * 0.12, 0.05, 1.6), "#c3d3dc"])
+	return _boxes(list)

@@ -557,7 +557,7 @@ const LUBOMIRSKICH_WALL := Color("#dcd5c7")
 const LUBOMIRSKICH_TRIM := Color("#93877b")
 const LUBOMIRSKICH_SASH := Color("#faf7ee")
 const LUBOMIRSKICH_GLASS := Color("#58666c")
-const LUBOMIRSKICH_COPPER := Color("#89a996")
+const LUBOMIRSKICH_COPPER := Color("#86bd9d")
 const LUBOMIRSKICH_SLATE := Color("#62646a")
 
 

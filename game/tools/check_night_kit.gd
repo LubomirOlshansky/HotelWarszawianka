@@ -317,7 +317,7 @@ func _check_crowns() -> void:
 	var ribbon := KIT.skin_use(KIT.S_RIBBON, KIT.Use.OFFICE)
 	var walls := {
 		"q22": {Color("#40464b"): stone},
-		"rondo1": {Color("#3b4147"): stone},
+		"rondo1": {Color("#6c6561"): stone},
 		"skyliner": {Color("#1e2226"): stone},
 		"unit": {Color("#1b1e22"): stone, Color("#20252c"): stone},
 		"wtt": {Color("#c5c6c5"): tile},

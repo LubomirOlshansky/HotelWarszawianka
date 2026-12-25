@@ -61,7 +61,7 @@
 # reason (~2 min; `-- --all` the whole map, ~10 min). Since 2026-12-22 also the other way round (kind T,
 # drive_through.gd): a car driven from the streets never stands inside a drawn wall, but for the places
 # listed in game/tools/drive_through_known.tsv. `through-1` to `through-4` are kind T over every sector
-# of the map, a quarter each (nightly: ci_steps.txt `local`).
+# of the map, a quarter each (every landmark and map change: ci_steps.txt `through`).
 # `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
 # lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
@@ -452,7 +452,10 @@
 # Lane drops (2026-11-14): `tapers` runs tools/lane_tapers.py --check (two lanes become one along a
 # real-life taper, about 1:15; the lane drops steeper than 1:5 away from junctions never grow).
 # Road layers (2026-12-23): `roadlayers` runs tools/road_layers.py --check (no tram bed or grass strip over the
-# asphalt, no white line along a kerb, no lane line that jogs at a lane change, no kerb tail across the road).
+# asphalt, no white line along a kerb, no lane line that jogs at a lane change, no kerb tail across the road,
+# no kerb standing inside the asphalt of a widening road).
+# Lane lines (2026-12-24): `lanelines` runs tools/lane_lines.py --check (every lane change went through the
+# pass; the lines broken off beside their own continuation there never grow).
 # Lane changes (RT-4, 2026-11-15): `lanechanges` runs tools/lane_changes.py --check (the continuation
 # links that move a lane over steeper than 1:6, where a street gains, loses or moves a lane between two
 # of its ways, never grow; the pass that stretches them is parked until traffic drives long links, TD-27).
@@ -474,6 +477,8 @@
 # idempotent drifts it on every re-run).
 # Karowa (2026-12-22): `karowaroad` runs tools/karowa_road.py --check (both roads at their surveyed widths, no
 # lamp or tree in the roadway, and the viaduct's kerbs and the shader's setts on the same numbers).
+# Karowa's park (2026-12-22): `karowapark` runs tools/karowa_park.py --check (no rubber playground, at least 20 parked
+# cars along upper Karowa and none in its lanes, no tree in the street).
 # Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
@@ -1575,6 +1580,15 @@ for s in $want; do
 				0) row PASS "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1)" ;;
 				*) row FAIL "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1) ($logs/karowaroad.log)" ;;
 			esac ;;
+		karowapark)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/karowa_park.py --check > $logs/karowapark.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "karowapark" $secs "$(grep '^karowa_park: ' $logs/karowapark.log | tail -1)" ;;
+				*) row FAIL "karowapark" $secs "$(grep '^karowa_park: ' $logs/karowapark.log | tail -1) ($logs/karowapark.log)" ;;
+			esac ;;
 		roadprofiles)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/road_profiles.py --check > $logs/roadprofiles.log 2>&1
@@ -1646,6 +1660,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "roadlayers" $secs "$(grep '^road_layers: ' $logs/roadlayers.log | tail -1)" ;;
 				*) row FAIL "roadlayers" $secs "$(grep '^road_layers: ' $logs/roadlayers.log | tail -1) ($logs/roadlayers.log)" ;;
+			esac ;;
+		lanelines)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/lane_lines.py --check > $logs/lanelines.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "lanelines" $secs "$(grep '^lane_lines: ' $logs/lanelines.log | tail -1)" ;;
+				*) row FAIL "lanelines" $secs "$(grep '^lane_lines: ' $logs/lanelines.log | tail -1) ($logs/lanelines.log)" ;;
 			esac ;;
 		heights)
 			t0=$EPOCHREALTIME
@@ -2325,6 +2348,8 @@ for s in $want; do
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
+		# The borrowed first flight (first_flight.gd, F 2026-12-24): every kind of thumb, over the city's own roofs.
+		firstflight) [[ -f $GAME/map/index.res ]] || { row FAIL firstflight 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check firstflight '^check_first_flight:' --script res://tools/check_first_flight.gd -- --nosave ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
 		trafficsounds) check trafficsounds '^traffic_sounds:' --script res://tools/check_traffic_sounds.gd ;;
 		# The railway audit (2026-11-07): the light signals at the platforms' ends and the tunnel mouths.

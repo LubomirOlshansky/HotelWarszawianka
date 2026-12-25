@@ -33,12 +33,20 @@ extends Node3D
 ##                  turns a loop, in whole numbers
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
+## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
-## The winter props are meshes too: still_reel_winter.gd IDS; boats and what floats: still_reel_river.gd IDS.
+## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
+## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
+## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
+## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
 ## "eight_star" in the same place, each with "stroke": strokes a loop, in whole numbers, so all oars keep time.
+## A tram is a mover with "mesh": "tram_smile" (the newest), "tram_classic" (today's yellow one), "tram_pair", "tram_pair_new"
+## (the old boxy pair and the same rebuilt) or "tram_old" (the red and cream one of the summer weekends); its "road" is the track
+## and its place on it is the first car's middle. Its cars follow each other round the bends.
+## A show car keeps its own colour; "show_maluch#5f8fb4" is the same car in another factory colour.
 ## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
 
 const Models := preload("res://scripts/models.gd")
@@ -48,19 +56,30 @@ const RiderModels := preload("res://scripts/rider_models.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const MatchShow := preload("res://scripts/match_show.gd")
+const Beacon := preload("res://scripts/beacon.gd")
+const TramFleet := preload("res://scripts/tram_fleet.gd")
+const OldTram := preload("res://scripts/old_tram.gd")
+const Trams := preload("res://scripts/trams.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Winter := preload("res://scripts/still_reel_winter.gd")
+const Square := preload("res://scripts/still_reel_square.gd")
 const River := preload("res://scripts/still_reel_river.gd")
+const Evening := preload("res://scripts/still_reel_evening.gd")
+const Knit := preload("res://scripts/still_reel_knit.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
 const STEP := 0.5
 const EASE := 3.0
+const FENCE_CELL := 16.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
 ## Coats, knitted hats and scarves: the reels so far are summer ones; a winter figure asks for its `look`.
 const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
-const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0}
-const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3)}
+const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0, "tram": 3.2}
+const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
+## What cannot stand where something else stands: people may stand close, a car needs its own room.
+const SOLID := ["car", "bus", "bike", "tram"]
 
 var frames := 0
 var fps := 30.0
@@ -74,6 +93,7 @@ var movers: Array[Dictionary] = []
 var cast: Array[Dictionary] = []
 var _map: Node = null
 var _main: Node = null
+var _show: Node3D = null  ## the match day, if the place has one
 var _clear: Array = []  ## the parked cars still to be taken away: [x, z]
 var _t := 0.0
 var _rolling := false  ## the first frame of the take has been told
@@ -96,7 +116,8 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(r)
 	r.call("setup", spec, map)
-	for line: String in r.call("report"):
+	# A directed take (promo_play.gd) leaves by its cut, not by a loop: the slow loop check is for still shots.
+	for line: String in (r.call("report") if v[0] == "still" else []):
 		print("still reel: ", line)
 	return r
 
@@ -118,8 +139,15 @@ func setup(spec: Dictionary, map: Node) -> void:
 	if winter:
 		Winter.bare_trees(map)
 	for d: Dictionary in spec["movers"]:
-		movers.append(_mover(d.merged({"winter": winter})))
+		for one: Dictionary in _train(d):
+			movers.append(_mover(one.merged({"winter": winter})))
+	var rows: Array[Dictionary] = []
 	for d: Dictionary in spec["cast"]:
+		if d.has("throw"):
+			rows.append_array(Winter.thrown(d))
+		else:
+			rows.append(d)
+	for d in rows:
 		var c := d.merged({"winter": winter})
 		c["kind"] = _kind(d["mesh"])
 		if d.has("keys"):
@@ -128,7 +156,19 @@ func setup(spec: Dictionary, map: Node) -> void:
 			c["level"] = level if level is float else _level(Vector2(d["keys"][0][1], d["keys"][0][2]), str(level))
 		cast.append(c)
 	_build_pools()
+	if spec.has("match") and map != null:
+		_show = MatchShow.new()
+		add_child(_show)
+		_show.call("setup", spec["match"], map)
 	_place(_t)
+
+
+## No pick-up circles, nor who waits in them: the game draws them wherever a job is, in the middle of the picture too.
+func _hide_marks() -> void:
+	for n: VisualInstance3D in _main.find_children("*", "VisualInstance3D", true, false):
+		if n.layers != 0 and (n is Beacon.Circle or n.get_parent() is Beacon or (n.get_parent() != null and n.get_parent().get_parent() is Beacon) \
+				or (n.get_parent() != null and n.get_parent().get_parent() != null and n.get_parent().get_parent().get_parent() is Beacon)):
+			n.layers = 0
 
 
 func _process(dt: float) -> void:
@@ -143,6 +183,8 @@ func _process(dt: float) -> void:
 	if OS.has_environment("AW_SS"):
 		# A take can draw the city at this multiple of the picture's size and scale it down: far edges come out clean.
 		(_main.get("sv") as SubViewport).scaling_3d_scale = clampf(float(OS.get_environment("AW_SS")), 1.0, 2.0)
+	if Engine.get_process_frames() % 5 == 0:
+		_hide_marks()
 	_place(_t)
 	_t += dt
 
@@ -254,14 +296,46 @@ func _at(road: Dictionary, s: float) -> Vector3:
 
 # --- movers ----------------------------------------------------------------------------------
 
+## A tram as its cars, each a mover on the same timetable, "trail" metres behind the first; anything else as it is.
+static func _train(d: Dictionary) -> Array[Dictionary]:
+	var mesh := str(d["mesh"])
+	if not mesh.begins_with("tram_"):
+		return [d]
+	var pair := mesh.begins_with("tram_pair")
+	var step := TramFleet.PAIR_CAR + TramFleet.PAIR_JOINT if pair else Trams.CAR + Trams.JOINT
+	var out: Array[Dictionary] = []
+	for i in _tram_meshes(mesh).size():
+		var car := d.duplicate()
+		car["id"] = "%s car %d" % [d["id"], i + 1]
+		car["mesh"] = "%s/%d" % [mesh, i]
+		car["trail"] = i * step
+		car["tram"] = d["id"]
+		car["turned"] = i == 2  # the rear cab looks back
+		out.append(car)
+	return out
+
+
+static func _tram_meshes(mesh: String) -> Array:
+	match mesh.get_slice("/", 0):
+		"tram_smile": return TramFleet.meshes(TramFleet.Kind.SMILE)
+		"tram_pair": return TramFleet.meshes(TramFleet.Kind.PAIR)
+		"tram_pair_new": return TramFleet.meshes(TramFleet.Kind.PAIR_NEW)
+		"tram_old": return OldTram.vintage_meshes()
+	return TramFleet.meshes(TramFleet.Kind.CLASSIC)
+
+
 static func _kind(mesh: String) -> String:
-	if mesh in ["person", "walker", "runner", "bride", "photographer"]:
+	if mesh.begins_with("tram_"):
+		return "tram"
+	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
 		return "person"
-	if mesh in ["bus", "plough"]:
+	if mesh in ["bus", "plough", "coach"]:
 		return "bus"
-	if mesh in ["bike", "roadie", "moto", "scooter", "sledge"]:
+	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	return "car" if mesh in ["car", "taxi", "van", "police"] or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
+	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+		return "line"
+	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
@@ -330,17 +404,24 @@ func figures(t: float) -> Array:
 			var s := along(m, k, t)
 			if is_nan(s):
 				continue
+			s -= float(m.get("trail", 0.0))
 			var a := _at(road, s + reach)
 			var b := _at(road, s - reach)
 			var side := (a - b).cross(Vector3.UP).normalized() * float(m.get("side", 0.0))
 			side.y += float(m.get("up", 0.0))
-			var fwd := b - a if m.get("back", false) else a - b
+			var fwd := b - a if m.get("back", m.get("turned", false)) else a - b
 			if m.has("slide"):
 				fwd = fwd.rotated(Vector3.UP, -deg_to_rad(_eased(m["slide"], s)))
+			var mesh := str(m["mesh"])
+			if m.has("stride"):
+				var u := s / float(m["stride"])
+				side.y += float(m.get("bound", 0.28)) * absf(sin(PI * u))
+				if mesh.ends_with("_a") and int(u) % 2 == 1:
+					mesh = mesh.trim_suffix("_a") + "_b"
 			var one := _stand((a + b) * 0.5 + side, fwd, 0.0, m)
 			if m.has("stroke"):
 				one *= River.stroke(str(m["mesh"]), TAU * float(m["stroke"]) * t / span + float(m.get("beat", 0.0)))
-			out.append([m["id"], m["kind"], m["mesh"], one, _boar_step(m, s) if _is_boar(m["mesh"]) else _paint(m)])
+			out.append([m["id"], m["kind"], mesh, one, _boar_step(m, s) if _is_boar(mesh) else _paint(m)])
 	for c in cast:
 		if c.has("link"):
 			var ends: Array[Vector3] = []
@@ -464,12 +545,22 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 
 ## The traffic, bike and people meshes the city uses, and the few a reel needs of its own.
 static func _mesh(id: String) -> ArrayMesh:
+	if id in MatchShow.IDS:
+		return MatchShow.mesh(id)
+	if id.begins_with("tram_"):
+		return _tram_meshes(id)[int(id.get_slice("/", 1))]
 	if id in Winter.IDS:
 		return Winter.mesh(id)
+	if id in Square.IDS:
+		return Square.mesh(id)
 	if id in River.IDS:
 		return River.mesh(id)
+	if id in Evening.IDS:
+		return Evening.mesh(id)
+	if id in Knit.IDS:
+		return Knit.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
-		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_"))
+		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
 		"moto": return MotoModels.bike_mesh()
 		"walker": return PeopleModels.walker_mesh()
@@ -495,12 +586,31 @@ static func _mesh(id: String) -> ArrayMesh:
 		"balloons": return _balloons()
 		"piano": return _piano()
 		"hoist": return _hoist()
-		"kite": return _kite()
+		"kite": return _kite("#f8f8f4", "#e8283c")
+		"kite_sun": return _kite("#ffd21f", "#f08a2c")
+		"moon": return _moon()
 		"laundry": return _laundry()
+		"deckchair": return _deckchair(false)
+		"deckchair_taken": return _deckchair(true)
+		"meadow_stage": return _meadow_stage()
+		"yoga_mat": return _boxes([[Vector3(0.0, 0.04, 0.0), Vector3(0.75, 0.05, 1.9), ""]])
+		"daffodils": return _daffodils()
+		"balloon_boar": return _balloon_boar(false)
+		"balloon_boar_winter": return _balloon_boar(true)  # the same one in a red hat and a scarf
 		"kayak": return _boxes([[Vector3.ZERO, Vector3(0.62, 0.3, 2.6), "#f8f8f4"], [Vector3(0.0, 0.03, 0.0), Vector3(0.34, 0.24, 4.4), "#f8f8f4"],
 				[Vector3(0.0, 0.14, 0.2), Vector3(0.36, 0.06, 0.9), "#26282e"]])
 		"line": return _boxes([[Vector3.ZERO, Vector3(0.05, 0.05, 1.0), "#f4f4f0"]])
+		"rope": return _boxes([[Vector3.ZERO, Vector3(0.34, 0.34, 1.0), "#f4e9c8"]])
+		"speck": return _boxes([[Vector3.ZERO, Vector3.ONE * 0.1, "#f4e9c8"]])  # a rope's end
 		"photographer": return _photographer()
+		"orange_load", "oranges", "crates": return _fruit(id)
+		"ring": return _ring()
+		"orange_balloon": return _orange_balloon()
+		"cradle": return _boxes([[Vector3(0.0, 0.1, 0.0), Vector3(4.6, 0.2, 1.1), "#c8322c"], [Vector3(0.0, 0.7, 0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"],
+				[Vector3(0.0, 0.7, -0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"], [Vector3(-2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"],
+				[Vector3(2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"], [Vector3(-1.0, 1.35, 0.0), Vector3(0.5, 1.1, 0.4), "#f2c230"],
+				[Vector3(-1.0, 2.0, 0.0), Vector3(0.3, 0.3, 0.3), "#e2b48c"], [Vector3(1.1, 1.35, 0.0), Vector3(0.5, 1.1, 0.4), "#f2c230"],
+				[Vector3(1.1, 2.0, 0.0), Vector3(0.3, 0.3, 0.3), "#e2b48c"]])
 	return PeopleModels.poses_mesh()
 
 
@@ -554,6 +664,76 @@ static func _laundry() -> ArrayMesh:
 	return _boxes(list)
 
 
+## A wooden deckchair, its canvas in the instance's paint, empty or with somebody lying back in it.
+static func _deckchair(taken: bool) -> ArrayMesh:
+	var list := [[Vector3(-0.34, 0.2, 0.0), Vector3(0.06, 0.4, 1.3), "#c9a26a"], [Vector3(0.34, 0.2, 0.0), Vector3(0.06, 0.4, 1.3), "#c9a26a"]]
+	for i in 5:  # the canvas climbs from the feet to the head
+		list.append([Vector3(0.0, 0.34 + 0.05 * i * i, -0.5 + 0.27 * i), Vector3(0.6, 0.08, 0.3), ""])
+	if taken:
+		list.append_array([[Vector3(0.0, 0.5, -0.62), Vector3(0.3, 0.14, 0.75), "#35506e"], [Vector3(0.0, 0.8, 0.12), Vector3(0.42, 0.26, 0.55), "#e9e2d0"],
+				[Vector3(0.0, 1.2, 0.5), Vector3(0.24, 0.26, 0.26), "#e2b48c"], [Vector3(0.0, 1.32, 0.56), Vector3(0.27, 0.12, 0.28), "#4a3222"]])
+	return _boxes(list)
+
+
+## A low wooden stage on a lawn: two loudspeakers, a keyboard, a double bass, a string of paper flags behind. It plays towards -z.
+static func _meadow_stage() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.2, 0.0), Vector3(6.4, 0.4, 4.0), "#c39a63"], [Vector3(0.0, 0.42, 0.2), Vector3(4.6, 0.04, 2.4), "#b2483c"],
+			[Vector3(-1.7, 1.25, -0.6), Vector3(1.3, 0.12, 0.4), "#26282e"], [Vector3(-1.7, 0.8, -0.6), Vector3(0.1, 0.8, 0.1), "#26282e"],
+			[Vector3(0.55, 1.1, -0.35), Vector3(0.6, 1.0, 0.3), "#8a4a24"], [Vector3(0.55, 1.95, -0.35), Vector3(0.1, 0.8, 0.1), "#5a3018"]]
+	for x: float in [-2.9, 2.9]:
+		list.append([Vector3(x, 1.1, -1.5), Vector3(0.6, 1.4, 0.55), "#26282e"])
+		list.append([Vector3(x, 1.9, 1.8), Vector3(0.1, 3.2, 0.1), "#c9a26a"])
+	var flags := ["#ffd21f", "#f8f8f4", "#ef6a4c", "#38a3c9"]
+	for i in 12:
+		var u := (i + 0.5) / 12.0
+		list.append([Vector3(lerpf(-2.9, 2.9, u), 3.35 - 2.2 * u * (1.0 - u), 1.8), Vector3(0.36, 0.42, 0.05), flags[i % 4]])
+	return _boxes(list)
+
+
+## A bunch of yellow daffodils laid on the ground.
+static func _daffodils() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.1, 0.35), Vector3(0.22, 0.12, 0.6), "#4f8f3f"]]
+	for i in 9:
+		var at := Vector3((i % 3 - 1) * 0.2, 0.18 + 0.06 * (i % 2), (floori(i / 3.0) - 1) * 0.18 - 0.1)
+		list.append([at, Vector3(0.17, 0.12, 0.17), "#ffd21f"])
+		list.append([at + Vector3.UP * 0.08, Vector3(0.08, 0.08, 0.08), "#f08a2c"])
+	return _boxes(list)
+
+
+## The art centre's inflatable wild boar: the game's boar (boar_models.gd) as pink foil, blown up fat on short
+## legs, its tusks and eyes kept; at scale 1 it is an animal's size, a reel draws it house high.
+static func _balloon_boar(winter: bool) -> ArrayMesh:
+	var from := BoarModels.mesh().surface_get_arrays(0)
+	var pts: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var tint: PackedColorArray = from[Mesh.ARRAY_COLOR]
+	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+	var s := Models.Shape.new()
+	for i in range(0, order.size(), 3):
+		var q: Array[Vector3] = []
+		for k in 3:
+			var v := pts[order[i + k]]
+			var fat := 1.22 + 0.22 * sin(clampf(v.y / 1.1, 0.0, 1.0) * PI)
+			q.append(Vector3(v.x * fat, v.y if v.y > 0.45 else lerpf(0.2, 0.45, v.y / 0.45), v.z))
+		var c := tint[order[i]]
+		var light := c.get_luminance()
+		if light < 0.55 and light > 0.03:  # the coat, the mane and the snout: three pinks by how dark they are
+			c = Color("#d8327f") if light < 0.06 else (Color("#ff5c9e") if light < 0.25 else Color("#ff9cc4"))
+		var out := (q[2] - q[0]).cross(q[1] - q[0]).normalized()
+		s.tri(q[0], q[1], q[2], Models.fin(c), out)
+	if winter:
+		for k in 4:  # the scarf's stripes, round the neck, and its end on the chest
+			var ink := Models.fin(Color("#d8202c") if k % 2 == 0 else Color("#f8f8f4"))
+			s.box(Vector3(0.0, 0.62, -0.32 + 0.06 * k), Vector3(1.02, 0.7, 0.06), ink)
+			s.box(Vector3(0.34, 0.22 - 0.09 * k, -0.42), Vector3(0.22, 0.09, 0.08), ink)
+		var tip := Transform3D(Basis(Vector3.BACK, -0.35), Vector3(0.0, 1.06, -0.58)) * Transform3D(Basis.from_scale(Vector3.ONE * 0.7), Vector3.ZERO)
+		s.box(tip * Vector3(0.0, 0.04, 0.0), Vector3(0.66, 0.15, 0.6), Models.fin(Color("#f8f8f4")))
+		for k in 4:
+			var wide := 0.5 - 0.12 * k
+			s.box(tip * Vector3(0.05 * k * k * 0.5, 0.2 + 0.17 * k, 0.0), Vector3(wide, 0.18, wide), Models.fin(Color("#d8202c")))
+		s.box(tip * Vector3(0.36, 0.84, 0.0), Vector3.ONE * 0.2, Models.fin(Color("#f8f8f4")))
+	return s.mesh()
+
+
 ## A lawn sprinkler: three arcs of drops that turn with it.
 static func _sprinkler() -> ArrayMesh:
 	var list := [[Vector3(0.0, 0.2, 0.0), Vector3(0.12, 0.4, 0.12), "#3a4048"]]
@@ -574,6 +754,16 @@ static func _piano() -> ArrayMesh:
 			[Vector3(0.0, 0.9, -0.78), Vector3(1.5, 0.1, 0.2), "#1a1a1c"], [Vector3(-0.9, 1.55, 0.1), Vector3(0.1, 0.95, 1.3), "#ffffff"]])
 
 
+## A theatre's golden crescent moon, 2.8 m tall, carried upright.
+static func _moon() -> ArrayMesh:
+	var list := []
+	for i in 11:
+		var a := lerpf(-1.25, 1.25, i / 10.0)
+		var thick := 0.75 * cos(a) + 0.12
+		list.append([Vector3(0.0, 1.4 + 1.4 * sin(a), 0.9 - 1.25 * cos(a) + thick * 0.3), Vector3(0.14, 0.42, thick), "#f2c230"])
+	return _boxes(list)
+
+
 ## The mover's ladder: two yellow rails with rungs, 17 m, leaned by its keys.
 static func _hoist() -> ArrayMesh:
 	var list := [[Vector3(-0.5, 8.5, 0.0), Vector3(0.16, 17.0, 0.2), "#f2c230"], [Vector3(0.5, 8.5, 0.0), Vector3(0.16, 17.0, 0.2), "#f2c230"]]
@@ -582,15 +772,79 @@ static func _hoist() -> ArrayMesh:
 	return _boxes(list)
 
 
-## A white and red diamond kite with a tail, its face to whoever holds it.
-static func _kite() -> ArrayMesh:
+## A diamond kite of `top` colour with a `tail`, its face to whoever holds it: white and red, or the sunny yellow one.
+static func _kite(top: String, tail: String) -> ArrayMesh:
 	var list := []
 	for i in 9:
 		var y := -1.2 + i * 0.3
 		var w := 2.1 * (1.0 - absf(y - 0.3) / 1.6)
-		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), "#f8f8f4" if y > 0.2 else "#e8283c"])
+		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), top if y > 0.2 else tail])
 	for i in 6:
-		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), "#e8283c" if i % 2 == 0 else "#f8f8f4"])
+		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), tail if i % 2 == 0 else top])
+	return _boxes(list)
+
+
+## The market's oranges (drawn far too big, or a reel's height loses them): the load on a van's roof, some rolling
+## on the road, or a tower of crates in front of whoever carries it.
+static func _fruit(id: String) -> ArrayMesh:
+	var list := []
+	var orange := ["#f58a1c", "#ff9d2e", "#e87812"]
+	if id == "oranges":
+		for i in 11:
+			var at := Vector3(cos(i * 2.4), 0.0, sin(i * 2.4) * 1.5) * 0.62 * sqrt(i)
+			list.append([at + Vector3.UP * 0.3, Vector3(0.6, 0.6, 0.6), orange[i % 3]])
+		return _boxes(list)
+	if id == "crates":
+		for i in 4:
+			list.append([Vector3(0.05 * (i % 2), 0.85 + i * 0.42, 0.0), Vector3(0.9, 0.32, 0.65), "#b98a4e"])
+			list.append([Vector3(0.05 * (i % 2), 1.03 + i * 0.42, 0.0), Vector3(0.78, 0.14, 0.54), orange[0] if i % 2 == 0 else "#5aa53a"])
+		return _boxes(list)
+	list.append([Vector3(0.0, 2.3, 0.4), Vector3(1.9, 0.3, 3.9), "#9a6a34"])
+	for layer in 3:
+		var n := 5 - layer
+		for i in n * (n + 4):
+			var at := Vector3((i % n - (n - 1) * 0.5) * 0.37, 2.58 + layer * 0.3, 0.4 + (i / n - (n + 3) * 0.5) * 0.42)
+			list.append([at, Vector3(0.38, 0.38, 0.4), orange[(i * 2 + layer) % 3]])
+	return _boxes(list)
+
+
+## A hot-air balloon made as an orange, 17 m across, with its leaf and the basket: the market's advertisement.
+static func _orange_balloon() -> ArrayMesh:
+	var s := Models.Shape.new()
+	var tint := [Models.fin(Color("#f58a1c")), Models.fin(Color("#ff9d2e"))]
+	var at := func(ring: int, seg: int) -> Vector3:
+		var a := PI * ring / 10.0
+		var b := TAU * seg / 14.0
+		return Vector3(sin(a) * cos(b) * 8.5, 8.0 * cos(a) + 16.0, sin(a) * sin(b) * 8.5)
+	for ring in 10:
+		for seg in 14:
+			var p: Array[Vector3] = [at.call(ring, seg), at.call(ring, seg + 1), at.call(ring + 1, seg + 1), at.call(ring + 1, seg)]
+			var out := (p[0] + p[2]) * 0.5 - Vector3(0.0, 16.0, 0.0)
+			var f: Array = tint[(ring + seg) % 2]
+			if ring > 0:
+				s.tri(p[0], p[1], p[2], f, out)
+			if ring < 9:
+				s.tri(p[0], p[2], p[3], f, out)
+	s.box(Vector3(0.0, 24.6, 0.0), Vector3(0.8, 1.6, 0.8), Models.fin(Color("#6b4a26")))
+	s.box(Vector3(2.0, 24.8, 0.0), Vector3(4.0, 0.4, 2.2), Models.fin(Color("#3d9a3a")))
+	s.box(Vector3(0.0, 2.0, 0.0), Vector3(2.2, 1.6, 2.2), Models.fin(Color("#8a5a2c")))
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			s.box(Vector3(x * 1.2, 5.6, z * 1.2), Vector3(0.14, 6.0, 0.14), Models.fin(Color("#5a3a1c")))
+	return s.mesh()
+
+
+## A boxing ring on the square, 6 m: the white canvas, a red and a blue corner, three ropes.
+static func _ring() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.45, 0.0), Vector3(6.4, 0.9, 6.4), "#2b3f73"], [Vector3(0.0, 0.94, 0.0), Vector3(6.2, 0.1, 6.2), "#f1efe6"]]
+	for i in 4:
+		var x := -3.0 if i in [0, 3] else 3.0
+		var z := -3.0 if i < 2 else 3.0
+		list.append([Vector3(x, 1.7, z), Vector3(0.3, 1.6, 0.3), ["#e0202c", "#f4f4f0", "#2257d6", "#f4f4f0"][i]])
+		for k in 3:
+			var size := Vector3(6.0, 0.07, 0.07) if i % 2 == 0 else Vector3(0.07, 0.07, 6.0)
+			var at := Vector3(0.0, 1.4 + k * 0.4, z) if i % 2 == 0 else Vector3(x, 1.4 + k * 0.4, 0.0)
+			list.append([at, size, ["#e0202c", "#f4f4f0", "#2257d6"][k]])
 	return _boxes(list)
 
 
@@ -637,7 +891,8 @@ func _build_pools() -> void:
 	var gait: ShaderMaterial = null
 	var most := {}
 	for m in movers:
-		most[m["mesh"]] = int(most.get(m["mesh"], 0)) + int(m["copies"])
+		for mesh: String in [m["mesh"], str(m["mesh"]).trim_suffix("_a") + "_b"] if str(m["mesh"]).ends_with("_a") else [m["mesh"]]:
+			most[mesh] = int(most.get(mesh, 0)) + int(m["copies"])
 	for c in cast:
 		most[c["mesh"]] = int(most.get(c["mesh"], 0)) + int(c.get("flock", 1))
 	for id: String in most:
@@ -660,7 +915,10 @@ func _build_pools() -> void:
 			if gait == null:
 				gait = _gait()
 			mat = gait
-		mmi.material_override = mat
+		elif id in Evening.GLOWS:
+			mat = Models.glow_material()
+			Evening.light(mmi, mm, id)
+		mmi.material_override = Knit.material(id) if id in Knit.IDS and Knit.material(id) != null else mat
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mmi)
 		_pools[id] = {"mm": mm}
@@ -686,6 +944,8 @@ func _hero_nodes(id: String, n: int) -> Array:
 
 
 func _place(t: float) -> void:
+	if _show != null:
+		_show.call("pose", fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
 	for f: Array in figures(t):
@@ -725,12 +985,17 @@ func faults() -> PackedStringArray:
 			seen["%s and %s" % [m["id"], m["on"]]] = true
 	for n in range(first_frame, last_frame, 3):
 		var figs := figures(n / fps)
+		# Only a car, a bus or a bike can be in the way, so a crowd of thousands is not compared with itself.
 		for i in figs.size():
-			for j in range(i + 1, figs.size()):
-				var pair := "%s and %s" % [figs[i][0], figs[j][0]]
-				if not seen.has(pair) and _touch(figs[i], figs[j]):
+			if not figs[i][1] in SOLID:
+				continue
+			for j in figs.size():
+				if j == i or (j < i and figs[j][1] in SOLID) or not _touch(figs[i], figs[j]):
+					continue
+				var pair := "%s and %s" % [figs[mini(i, j)][0], figs[maxi(i, j)][0]]
+				if not seen.has(pair):
 					seen[pair] = true
-					var at: Vector3 = (figs[i][3] as Transform3D).origin
+					var at: Vector3 = (figs[mini(i, j)][3] as Transform3D).origin
 					out.append("%s touch at %.1f s (%.1f, %.1f)" % [pair, n / fps, at.x, at.z])
 	for c in cast:
 		if float(c.get("level", 0.0)) < -100.0:
@@ -764,6 +1029,13 @@ func crossings() -> PackedStringArray:
 			_fence(fences, l["p"] + l["p"].slice(0, 2), [], [])
 	if fences.is_empty():
 		return PackedStringArray(["no fences in the map to check against"])
+	var near := {}  # the fences by squares of FENCE_CELL m: a crowd is checked against those beside it only
+	for w: Array in fences:
+		var lo := (Vector2(minf(w[0].x, w[1].x), minf(w[0].y, w[1].y)) - Vector2(3.0, 3.0)) / FENCE_CELL
+		var hi := (Vector2(maxf(w[0].x, w[1].x), maxf(w[0].y, w[1].y)) + Vector2(3.0, 3.0)) / FENCE_CELL
+		for i in range(floori(lo.x), floori(hi.x) + 1):
+			for j in range(floori(lo.y), floori(hi.y) + 1):
+				(near.get_or_add(Vector2i(i, j), []) as Array).append(w)
 	var seen := {}
 	var was := {}
 	for n in range(first_frame, last_frame + 1, 3):
@@ -778,7 +1050,7 @@ func crossings() -> PackedStringArray:
 			was[key] = at
 			if seen.has(f[0]) or from == at or from.distance_squared_to(at) > 9.0:
 				continue
-			for w: Array in fences:
+			for w: Array in near.get(Vector2i(floori(at.x / FENCE_CELL), floori(at.z / FENCE_CELL)), []):
 				var hit: Variant = Geometry2D.segment_intersects_segment(Vector2(from.x, from.z), Vector2(at.x, at.z), w[0], w[1])
 				if hit == null:
 					continue
@@ -796,7 +1068,7 @@ func _fence(to: Array, p: Array, low: Array, top: Array) -> void:
 	for i in range(0, p.size() - 3, 2):
 		var a := Vector2(p[i], p[i + 1])
 		var b := Vector2(p[i + 2], p[i + 3])
-		if Geometry2D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < 260.0:
+		if Geometry2D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < maxf(260.0, float(view[5]) * 0.65):
 			var j := i / 2
 			to.append([a, b, minf(low[j], low[j + 1]) if low.size() > j + 1 else NAN, maxf(top[j], top[j + 1]) if top.size() > j + 1 else NAN])
 
@@ -825,17 +1097,35 @@ func pops() -> PackedStringArray:
 		return out
 	var behind := {}
 	for d: Dictionary in movers + cast:
-		if d.has("behind"):
+		if d.has("behind") or d.has("spin"):  # blades that turn never face the same way twice
 			behind[d["id"]] = true
 	var was := figures(first_frame / fps)
+	var was_by := _by_id(was)
 	for n in range(first_frame + 1, last_frame + 1):
 		var now := figures(n / fps)
-		for way: Array in [[now, was, "appears"], [was, now, "vanishes"]]:
+		var now_by := _by_id(now)
+		for way: Array in [[now, was, "appears", was_by], [was, now, "vanishes", now_by]]:
+			# Only what looks the same can be the same: a crowd of hundreds is not compared one by one.
+			var alike := {}
+			for f: Array in way[1]:
+				(alike.get_or_add(_same_look(f), []) as Array).append(f)
 			for f: Array in way[0]:
+				if _stands(f, way[3].get(f[0], [])):  # itself a frame away, as nearly always
+					continue
 				var at := _picture((f[3] as Transform3D).origin)
-				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, way[1]):
+				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, alike.get(_same_look(f), [])):
 					out.append("%s %s at %.1f s (picture %d, %d)" % [f[0], way[2], n / fps, at.x, at.y])
 		was = now
+		was_by = now_by
+	return out
+
+
+static func _by_id(figs: Array) -> Dictionary:
+	var out := {}
+	for f: Array in figs:
+		if not out.has(f[0]):
+			out[f[0]] = []
+		out[f[0]].append(f)
 	return out
 
 
@@ -843,11 +1133,16 @@ func pops() -> PackedStringArray:
 static func _stands(f: Array, figs: Array) -> bool:
 	var a: Transform3D = f[3]
 	for g: Array in figs:
-		if g[2] == f[2] and (g[4] == f[4] or _is_boar(f[2])):  # a boar's own numbers are its stride
+		if (g[2] == f[2] or g[0] == f[0]) and (g[4] == f[4] or _is_boar(f[2])):  # a boar's own numbers are its stride
 			var b: Transform3D = g[3]
 			if a.origin.distance_squared_to(b.origin) < 0.4 and a.basis.z.normalized().dot(b.basis.z.normalized()) > 0.95:
 				return true
 	return false
+
+
+## What has to be the same for two figures to be one: the mesh and its paint, but a boar's numbers are its stride.
+static func _same_look(f: Array) -> Array:
+	return [f[2]] if _is_boar(f[2]) else [f[2], f[4]]
 
 
 ## Where a place in the city lies in the 1080x1920 picture.
@@ -859,12 +1154,14 @@ func _picture(p: Vector3) -> Vector2:
 
 static func _touch(a: Array, b: Array) -> bool:
 	# People stand close; what must not meet is a car or a bike and anything else.
-	if not (a[1] in ["car", "bus", "bike"] or b[1] in ["car", "bus", "bike"]) or "line" in [a[1], b[1]]:
+	if not (a[1] in SOLID or b[1] in SOLID) or "line" in [a[1], b[1]]:
 		return false
+	if a[1] == "tram" and b[1] == "tram" and str(a[0]).get_slice(" car ", 0) == str(b[0]).get_slice(" car ", 0):
+		return false  # its own next car, coupled
 	var ta: Transform3D = a[3]
 	var tb: Transform3D = b[3]
 	# Standing in the very same place is one car handed from one way to the next.
-	if (a[2] == b[2] and a[4] == b[4] and ta.origin.distance_squared_to(tb.origin) < 0.04) or absf(ta.origin.y - tb.origin.y) > 2.5 or ta.origin.distance_squared_to(tb.origin) > 36.0:
+	if (a[2] == b[2] and a[4] == b[4] and ta.origin.distance_squared_to(tb.origin) < 0.04) or absf(ta.origin.y - tb.origin.y) > 2.5 or ta.origin.distance_squared_to(tb.origin) > 81.0:
 		return false
 	return _covers(ta, HALF[a[1]], tb, HALF[b[1]]) and _covers(tb, HALF[b[1]], ta, HALF[a[1]])
 

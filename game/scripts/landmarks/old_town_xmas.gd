@@ -8,8 +8,8 @@ extends "res://scripts/landmarks/shared.gd"
 ## common.gd, the facade kit and the Jarmark's object kit (jarmark_kit.gd, a kit, not an area).
 ## Refs (never shipped): /mnt/project-files/boar-santa-reel/refs/rynek-2026/ (the city's own
 ## carousel of 4 Dec 2026, drone photos of 29 Nov and 5 Dec 2026, the rink's opening).
-## Spec docs/landmarks/specs/rynek_swieta.md. Always on until the seasons plan (S0) switches it
-## after 14 February, like the Jarmark and the Zamkowy tree.
+## Spec docs/landmarks/specs/rynek_swieta.md. It stands at Christmas only (landmarks.gd XMAS_SITES;
+## weather.gd `xmas` says when), like the Jarmark and the Zamkowy tree.
 
 const XmKit := preload("res://scripts/landmarks/jarmark_kit.gd")
 

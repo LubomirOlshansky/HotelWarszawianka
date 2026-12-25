@@ -32,7 +32,8 @@ Skaters and crowds need --frames=150. About two minutes a picture in the cloud.
 `take` films CAST (game/data/still_reels/CAST.json) from the loop's second --open and cuts hard after --seconds. The real take is for the
 Mac: `film` must pass, Max, 1080x1920 drawn double, a lossless CAST-master.mkv and one CRF 14 CAST-take.mp4 without sound. --rough is the
 draft in the cloud: 540x960, 6 pictures a second, low quality, any branch. A take with a layout fault, a parking bay that isn't
-free, the wrong size or missing or repeated pictures is refused.
+free, the wrong size or missing or repeated pictures is refused. So is one that leaves the cast's "take" seconds: past them nothing was
+checked and movers run out (24 December 2026: a whole parade vanished three pictures before the end). Such a cast needs --open=0.
 """
 import hashlib
 import json
@@ -244,6 +245,9 @@ def take(state, cast, out, season, first, seconds, rough):
         sys.exit("still_place: no cast file " + spec_path)
     with open(spec_path) as f:
         spec = json.load(f)
+    outside = window_problem(spec, first, seconds)
+    if outside:
+        sys.exit("still_place: " + outside)
     if not os.path.exists(os.path.join(SECTORS, "city.stamp")):
         sys.exit("still_place: no prebuilt city: run the bake first")
     from safe_rm import safe_rmtree
@@ -295,6 +299,15 @@ def take(state, cast, out, season, first, seconds, rough):
                     "-movflags", "+faststart", "-an", film])
     safe_rmtree(pictures, out, ignore_errors=True)
     print("still_place: %d pictures, %s" % (body, film))
+
+
+def window_problem(spec, first, seconds):
+    """Why this start and length don't fit the seconds the cast is set up for, or an empty text."""
+    start, end = spec.get("take", (0, spec["frames"] / spec["fps"]))
+    if "take" not in spec or (start <= first and first + seconds <= end + 1e-6):
+        return ""
+    return ("the cast is set up for seconds %g to %g, this take shows %g to %g: " % (start, end, first, first + seconds)
+            + ("use --open=%g to --open=%g" % (start, round(end - seconds, 3)) if end - start >= seconds else "a take of %g s doesn't fit" % seconds))
 
 
 def run_ffmpeg(args):
@@ -359,6 +372,9 @@ def selftest():
     good = "still reel: layout OK\nstill reel: the bay at 1.0, 2.0 is free\nquality: Max x1 \u00b7 image 1920x1080\n"
     assert take_problems(good, 1, (1080, 1920), 360, 360) == []
     assert len(take_problems(good, 2, (540, 960), 300, 360)) == 3
+    cast = {"frames": 733, "fps": 30, "take": [0.0, 8.2]}
+    assert "--open=0 to --open=0.2" in window_problem(cast, 1.5, 8) and window_problem(cast, 0, 8) == ""
+    assert "doesn't fit" in window_problem(cast, 0, 9) and window_problem({"frames": 733, "fps": 30}, 20, 8) == ""
     print("still_place selftest: OK")
 
 

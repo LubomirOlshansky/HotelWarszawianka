@@ -215,8 +215,29 @@ func _tq_base(parts: Array) -> float:
 	var base := sum / count
 	if base - low > 0.1:
 		for r: Array in parts:
-			_prism(_ring_out(_tq_ring(r), -0.12), low - 0.3, base, TQ_CONCRETE.darkened(0.25), Color(0, 0, 0, 0), M_STONE)
+			var plinth := _ring_out(_tq_ring(r), -0.12)
+			_prism(plinth, low - 0.3, base, TQ_CONCRETE.darkened(0.25), Color(0, 0, 0, 0), M_STONE)
+			_tq_plinth_solid(plinth, base)
 	return base
+
+
+## Where the ground falls away under a plinth, its edge is a wall: a block set back from it (the office
+## tower's lobby) has its own collider metres further in.
+func _tq_plinth_solid(ring: PackedVector2Array, base: float) -> void:
+	const STEP := 0.3
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 2.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var q := a.lerp(b, float(k + 1) / n)
+			var gp: float = map.terrain_height(p.x, p.y)
+			var gq: float = map.terrain_height(q.x, q.y)
+			if base - minf(gp, gq) < STEP:
+				continue
+			map._solid(&"landmark", [Vector3(p.x, gp - 0.5, p.y), Vector3(q.x, gq - 0.5, q.y), Vector3(q.x, base, q.y),
+					Vector3(p.x, gp - 0.5, p.y), Vector3(q.x, base, q.y), Vector3(p.x, base, p.y)], _r2)
 
 
 ## The quarter's trees go into the city's own tree list, so they take its seasons (the way

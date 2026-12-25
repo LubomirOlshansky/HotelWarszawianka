@@ -1582,6 +1582,12 @@ const KOSC_BRONZE := Color("#55604f")   # the green-grey patina of the bridge ph
 const KOSC_GRANITE := Color("#77736d")
 const KOSC_PAVING := Color("#b9b4aa")
 ## The skaters' granite ledges on the plaza, west of the monument: [u, v, half length, half width].
+const KOSC_PLAZA := [Vector2(396.4, -1548.0), Vector2(427.3, -1528.9), Vector2(475.8, -1541.0), Vector2(466.0, -1576.6),
+		Vector2(407.5, -1562.9), Vector2(410.4, -1551.8)]
+const KOSC_BAND := 3.0   # half the width (m) of the grey band from the monument to the river
+const KOSC_GRID := 5.0   # between the paving's dark lines along the axis (m)
+const KOSC_ROWS := 4.2   # between those across it, broader: in the real paving each is a pair (m)
+const KOSC_LINE := Color("#77736d")
 const KOSC_LEDGES := [[11.0, -7.5, 5.0, 0.45], [11.0, 7.5, 5.0, 0.45], [24.0, 0.0, 3.5, 0.45]]
 
 
@@ -1591,7 +1597,8 @@ func _find_kosciuszkowcy() -> void:
 
 ## Pomnik Kościuszkowców (Andrzej Kasten and Bogusław Chyliński, 1985), from the Mapillary
 ## photos from the bridge ramp (refs/kosciuszkowcy): a 12 m bronze soldier on a dark granite
-## plinth, 16 m in all, striding west to the river, his left arm flung up and out with the hand
+## plinth 1.4 m high (3D view, 2026-12-24), striding west to the river, his left arm flung up and
+## out with the hand
 ## open (Warsaw calls it "Pięć piw proszę", five beers please), the PPSh at his right hip, the
 ## hood over his helmet and a cape that sweeps back and to his right like a sail down to the
 ## plinth. Round it the granite plaza, the skaters' ledges.
@@ -1602,9 +1609,11 @@ func _build_kosciuszkowcy(_site: Dictionary) -> void:
 	# the plinth: a step all round, then the dark granite block, a little narrower at its top
 	_lbox(0.0, 0.0, 7.4, 3.9, g - 0.3, g + 0.35, KOSC_PAVING.darkened(0.08), M_STONE, KOSC_PAVING)
 	_mode = M_STONE
-	_frustum(_rect(0.0, 0.0, 6.4, 3.0), g + 0.35, _rect(0.0, 0.0, 6.04, 2.73), g + 3.8, KOSC_GRANITE, KOSC_GRANITE.lightened(0.05))
-	_lbox(0.0, 0.0, 6.15, 2.85, g + 3.7, g + 4.0, KOSC_GRANITE.darkened(0.12), M_STONE, KOSC_GRANITE.lightened(0.05))
-	var y := g + 4.0
+	_frustum(_rect(0.0, 0.0, 6.4, 3.0), g + 0.35, _rect(0.0, 0.0, 6.2, 2.86), g + 1.25, KOSC_GRANITE, KOSC_GRANITE.lightened(0.05))
+	_lbox(0.0, 0.0, 6.25, 2.9, g + 1.15, g + 1.4, KOSC_GRANITE.darkened(0.12), M_STONE, KOSC_GRANITE.lightened(0.05))
+	# he stands at the slab's west end, the slab runs on behind him (3D view)
+	_mon_frame(KOSC_AT + KOSC_A.normalized() * 2.0, KOSC_A)
+	var y := g + 1.4
 	var bz := KOSC_BRONZE
 	var k := 12.0 / 3.3
 	# the legs: the left one forward and bent, the right one stretched back
@@ -1663,6 +1672,7 @@ func _build_kosciuszkowcy(_site: Dictionary) -> void:
 		_tri(pa, pb, pc, (pb - pa).cross(pc - pa).normalized(), q[4], Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 		if pd != pc:
 			_tri(pa, pc, pd, (pc - pa).cross(pd - pa).normalized(), q[4], Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_mon_frame(KOSC_AT, KOSC_A)
 	# the skaters' ledges: low granite blocks on the plaza in front of him
 	for l: Array in KOSC_LEDGES:
 		var lu: float = l[0]
@@ -1672,6 +1682,40 @@ func _build_kosciuszkowcy(_site: Dictionary) -> void:
 		_collide(_rect(lu, lv, float(l[2]), float(l[3])))
 	_collide(_rect(0.0, 0.0, 6.4, 3.0))
 	_mode = M_STONE
+	_kosc_paving()
+
+
+## The plaza's paving (3D view of the reel's camera, 2026-12-24): dark lines in a grid along the monument's
+## axis and a grey band from its foot to the river, laid on the ground.
+func _kosc_paving() -> void:
+	var plaza := PackedVector2Array()
+	for p: Vector2 in KOSC_PLAZA:
+		plaza.append(_local(p))
+	for k in range(-6, 7):
+		if absf(k * KOSC_GRID) > KOSC_BAND:
+			_kosc_line(Vector2(-12.0, k * KOSC_GRID), Vector2(76.0, k * KOSC_GRID), 0.16, KOSC_LINE, 0.15, plaza)
+	for k in range(2, 19):
+		# 4 cm over the lengthwise lines, so the crossings don't flicker
+		for s: float in [-1.0, 1.0]:
+			_kosc_line(Vector2(k * KOSC_ROWS, s * KOSC_BAND), Vector2(k * KOSC_ROWS, s * 34.0), 0.26, KOSC_LINE, 0.19, plaza)
+	_kosc_line(Vector2(7.6, 0.0), Vector2(76.0, 0.0), KOSC_BAND, KOSC_PAVING.darkened(0.2), 0.16, plaza)
+
+
+## One strip of paving from a to b ([u, v] of the monument), `half` wide to each side, cut to the plaza.
+func _kosc_line(a: Vector2, b: Vector2, half: float, col: Color, up: float, plaza: PackedVector2Array) -> void:
+	for run: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), plaza):
+		var from := run[0]
+		var to := run[run.size() - 1]
+		var n := maxi(1, ceili(from.distance_to(to) / 4.0))
+		var side := (to - from).normalized().orthogonal() * half
+		for i in n:
+			var p := from.lerp(to, float(i) / n)
+			var q := from.lerp(to, float(i + 1) / n)
+			var c: Array[Vector3] = []
+			for at: Vector2 in [p - side, q - side, q + side, p + side]:
+				var w := _w(at.x, at.y)
+				c.append(Vector3(w.x, map.ground_height(w.x, w.y) + up, w.y))
+			_quad(c[0], c[1], c[2], c[3], Vector3.UP, col)
 
 
 ## The portal in a broad flight (s0 its foot, s1 its head, w wide): a concrete block over the

@@ -20,6 +20,14 @@ var sites: Array[Dictionary] = []
 ## [word (neon_signs.gd LANDMARK_WORDS), bottom middle, outward normal, scale, tube colour].
 ## A sixth value of Neon.LANTERN_PANEL puts a square backlit letter panel flush at the anchor.
 var signs: Array = []
+## The Christmas set: its own surface while map_builder builds the city (null: a site drawn alone, a
+## check: the pieces go to `st` like any other), and the signs that belong to it.
+var xmas_st = null
+var xmas_signs: Array = []
+## What `_xmas_begin` set aside: the city's surface, how many signs there were, the picking grid.
+var _xm_st = null
+var _xm_signs := 0
+var _xm_pick := PackedByteArray()
 ## Collision outlines a site hands to map_builder's `_bridge_pockets`, so the slits and notches
 ## between it and the kept buildings next door get the same low collider walls as two kept
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
@@ -72,7 +80,9 @@ func _tallest_at(at: Vector2) -> PackedVector2Array:
 		if float(b["h"]) <= top:
 			continue
 		var q := _pts(b["p"])
-		if q.size() >= 3 and Geometry2D.is_point_in_polygon(at, q):
+		# The box first: is_point_in_polygon says yes to a far outline when its test ray runs through a
+		# corner (2026-12-24: a point of the Mirów market "stood in" a house 1.7 km away).
+		if q.size() >= 3 and _box_of([q]).has_point(at) and Geometry2D.is_point_in_polygon(at, q):
 			best = q
 			top = float(b["h"])
 	return best
@@ -130,6 +140,32 @@ func _parts_in(poly: PackedVector2Array, test: Callable) -> Array[Dictionary]:
 
 # --- emitting ----------------------------------------------------------------------------
 
+## Everything built from here to `_xmas_end` stands only at Christmas (weather.gd `xmas`): its faces,
+## colliders, signs, roof heights and tap cells are filed apart, so map_builder.gd can take them away.
+func _xmas_begin() -> void:
+	if xmas_st == null:
+		return
+	_xm_st = st
+	st = xmas_st
+	_xm_signs = signs.size()
+	_xm_pick = _pick
+	_pick = PackedByteArray()
+	_pick.resize(_xm_pick.size())
+	map.xmas_open()
+
+
+## Ends the Christmas part; `box` holds all of it (in plan).
+func _xmas_end(box: Rect2) -> void:
+	if xmas_st == null:
+		return
+	st = _xm_st
+	_xm_st = null
+	xmas_signs.append_array(signs.slice(_xm_signs))
+	signs.resize(_xm_signs)
+	_pick = map.xmas_close(box, _pick, _xm_pick)
+	_xm_pick = PackedByteArray()
+
+
 ## Car collision along a ring at street level (like map_builder's buildings). A
 ## shared party wall can be left open by walking its exterior from seam to seam.
 func _collide(ring: PackedVector2Array, closed := true) -> void:
@@ -170,6 +206,13 @@ func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
 		var b := ring[(i + 1) % ring.size()]
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
+## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
+## ground under it, so nothing invisible stands above it.
+func _collide_low(ring: PackedVector2Array, h: float) -> void:
+	var y := _ground_under(ring)
+	_collide_span(ring, y - 1.0, y + h)
 
 
 func _ground_under(poly: PackedVector2Array) -> float:
@@ -1025,6 +1068,9 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       punched-window tower skin with no parts (recipe: triangles go where the eye lands)
 ##       "blank" a plain party wall with no window at all
 ##   plant (optional): false leaves the flat roof without its long plant room
+##   eaves (optional): [overhang m, depth m, "#rrggbb"]: a flat roof slab that stands out past the walls
+##       (a post-war block's sheet roof, a deep MDM cornice) in place of the parapet
+##   flues (optional): how many ventilation stacks stand on the roof, in rows along it
 ##   skylight (optional): [x, z, half size]: a square glass pyramid on the flat roof (Warecka 11)
 ##   skin_over (optional): parts this tall or taller are all skin (a tower shaft)
 ##   panel (optional): [colour, first floor, last floor]: a field of another material (brick)
@@ -1039,6 +1085,23 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       integrity: no gap at the eaves, nothing standing off the mass); or "pitched": a part with
 ##       `eave`, `ridge` and `open` (tools/front_set.py roofs, from the LoD2 model) stops its walls at
 ##       the eave and slopes up from its open edges to the ridge, straight gables on party walls
+##   roof_in (optional, pitched): how far the slopes run in from the eaves (default 1.43 x the rise);
+##       near half the house's depth it is a low gable with a ridge (Muranów's felt roofs)
+##   course (optional): a colour: a flat band at every floor line of the dressed faces
+##   vents (optional): [metres apart, colour]: low chimney slabs lying across the roof behind each long wall
+##   huts (optional): [[x, z, half along, half across, height]]: lift houses on the roof, square to the longest wall
+##   Tenement dress, all optional (Nowogrodzka and Bracka, 2026-12-25), on the dressed faces:
+##   base: [colour, height]: the ground floor in another stone, closed by a ledge
+##   trim: a colour: a surround round every window; heads: a colour: a bar over every upper window
+##   cornice: [proud, height, colour] under the roof's edge; a fourth entry sets it that many metres lower
+##   fins: [colour, proud]: upright slabs between the windows of the upper floors
+##   awning: a colour: an awning over every bay of the ground floor
+##   gable: [place along the face 0..1, half width, height]: a round-topped ornamental gable on the eave;
+##       with [.., x, z] only on the face whose middle is within 4 m of that point (not on a court wall)
+##   dormers: metres between the dormers of a sloped street roof
+##   party: a colour: under a pitched roof, every wall that is no `open` edge is a blind firewall in it
+##   A cut may carry a third entry, its own wall colour (a dark tower on a stone block)
+##   A front may carry a third entry, look keys for that face alone (another rhythm, a shop floor on the street side)
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
@@ -1059,7 +1122,7 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
 			roof = {"rise": rise, "open": bld.get("open", [])}
 		for vol: Array in _mf_volumes(poly, h, look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look, roof)
+			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
 		_collide(poly)
 	_mode = M_STONE
 
@@ -1082,7 +1145,7 @@ func _mf_volumes(poly: PackedVector2Array, h: float, look: Dictionary) -> Array:
 		for piece: PackedVector2Array in left:
 			for hit: PackedVector2Array in Geometry2D.intersect_polygons(piece, rect):
 				if not Geometry2D.is_polygon_clockwise(hit) and _area(hit) > 12.0:
-					out.append([kit_ccw(_simplify(hit, 0.5)), float(cut[1])])
+					out.append([kit_ccw(_simplify(hit, 0.5)), float(cut[1])] + cut.slice(2))
 			for rem: PackedVector2Array in Geometry2D.clip_polygons(piece, rect):
 				if not Geometry2D.is_polygon_clockwise(rem) and _area(rem) > 12.0:
 					next.append(kit_ccw(_simplify(rem, 0.5)))
@@ -1111,24 +1174,36 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		var out := _out(poly, a, b)
 		var width := kit_front_out(a, b, out)
 		var style := ""
+		var face_look := look
 		for f: Array in look["fronts"]:
 			if out.dot(f[0]) > 0.6:
 				style = f[1]
+				face_look = look.merged(f[2], true) if f.size() > 2 else look
 		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
 			style = ""   # a tower shaft stays all skin, and so does a low podium
+		var face_wall := wall
+		if style == "" and look.has("party") and not roof.is_empty() and not _mf_open(a, b, roof["open"]):
+			style = "blank"
+			face_wall = look["party"]
 		slope[i] = style not in ["", "blank"]
 		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
-		if style not in ["", "blank"] and width >= 2.6:
-			field = _mf_face(width, g, y0, top, look, style, bridged)
+		var dressed := style not in ["", "blank"] and width >= 2.6
+		if dressed:
+			field = _mf_face(width, g, y0, top, face_look, style, bridged)
+			_mf_trimmings(width, g, top, face_look, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
 		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
 		var base := y0 - (0.0 if bridged else 0.4)
+		if dressed and not bridged and face_look.has("base"):   # the ground floor's own stone
+			var stone_top := minf(g + float(face_look["base"][1]), top - 1.0)
+			_wall(_w(0.0, 0.0), _w(width, 0.0), base, stone_top, _b, face_look["base"][0])
+			base = stone_top
 		if field.y > field.x:
-			_wall(_w(0.0, 0.0), _w(width, 0.0), base, field.x, _b, wall)
+			_wall(_w(0.0, 0.0), _w(width, 0.0), base, field.x, _b, face_wall)
 			_wall(_w(0.0, 0.0), _w(width, 0.0), field.x, field.y, _b, look["panel"][0])
-			_wall(_w(0.0, 0.0), _w(width, 0.0), field.y, top, _b, wall)
+			_wall(_w(0.0, 0.0), _w(width, 0.0), field.y, top, _b, face_wall)
 		else:
-			_wall(_w(0.0, 0.0), _w(width, 0.0), base, top, _b, wall)
+			_wall(_w(0.0, 0.0), _w(width, 0.0), base, top, _b, face_wall)
 	_mode = M_STONE
 	var pitched := false
 	if not roof.is_empty():
@@ -1136,16 +1211,26 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		for i in n:
 			open.append(_mf_open(poly[i], poly[(i + 1) % n], roof["open"]))
 		var rise := float(roof["rise"])
-		pitched = _mf_slopes(poly, open, top, rise, rise * 1.43, look)   # 35 degrees, steeper where the part is narrow
+		pitched = _mf_slopes(poly, open, top, rise, float(look.get("roof_in", rise * 1.43)), look)   # 35 degrees, steeper where the part is narrow
 	elif look.get("roof_shape", "flat") == "mansard":
 		pitched = _mf_slopes(poly, slope, top, float(look.get("roof_rise", 3.0)), float(look.get("roof_in", 2.4)), look)
 	if not pitched:
 		_cap(poly, top, look["roof"])
+	elif look.has("dormers"):
+		_mf_dormers(poly, slope, top, look)
 	if bridged:
 		_soffit(poly, y0, wall.darkened(0.3))
+	if look.has("flues"):
+		_mf_flues(poly, top + (float(roof["rise"]) if pitched and not roof.is_empty() else 0.25), int(look["flues"]), look)
+	_mf_roofscape(poly, top, float(roof["rise"]) if pitched and not roof.is_empty() else 0.0, look)
 	if pitched:
 		return
-	_parapet(poly, top, 0.7, wall)
+	if look.has("eaves"):
+		var edge: Array = look["eaves"]
+		_ring_slab(poly, top - float(edge[1]), top + 0.2, float(edge[0]), edge[2])
+		_cap(poly, top + 0.2, look["roof"])
+	else:
+		_parapet(poly, top, 0.7, wall)
 	if look.has("skylight") and Geometry2D.is_point_in_polygon(look["skylight"][0], poly):
 		_mf_skylight(poly, look["skylight"][0], look["skylight"][1], top)
 	if not look.get("plant", true):
@@ -1153,6 +1238,143 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 	var plant := Geometry2D.offset_polygon(poly, -3.2)
 	if plant.size() == 1 and _area(plant[0]) > 30.0 and top - g >= 12.0:   # no plant room on a podium
 		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
+
+
+## The look's tenement dress on the current face (`_mf_site`: base, cornice, gable).
+func _mf_trimmings(width: float, g: float, top: float, look: Dictionary, bridged: bool) -> void:
+	if look.has("base") and not bridged:
+		kit_ledge(0.0, width, g + float(look["base"][1]) - 0.1, 0.24, (look["base"][0] as Color).darkened(0.1), 0.12)
+	if look.has("cornice"):
+		var c: Array = look["cornice"]
+		var drop := float(c[3]) if c.size() > 3 else 0.0
+		kit_ledge(0.0, width, top - drop - float(c[1]) - 0.06, float(c[1]), c[2], float(c[0]))
+	if look.has("gable"):
+		var spec: Array = look["gable"]
+		var hw := float(spec[1])
+		var u := clampf(width * float(spec[0]), hw, maxf(hw, width - hw))
+		var here := spec.size() < 5 or _w(width * 0.5, 0.0).distance_to(Vector2(float(spec[3]), float(spec[4]))) < 4.0
+		if here and width >= hw * 2.0:
+			_mf_gable(u, hw, top - 0.3, float(spec[2]) + 0.3, look["wall"])
+
+
+## A round-topped gable on the current face from `y`, `h` high in the middle: ten strips under half
+## an ellipse on low shoulders, half a metre thick, with a front, a back and a top.
+func _mf_gable(u: float, hw: float, y: float, h: float, wall: Color) -> void:
+	var strips := 10
+	var last := Vector2.ZERO
+	var at := func(p: Vector2, v: float) -> Vector3:
+		var q := _w(p.x, v)
+		return Vector3(q.x, p.y, q.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	for k in strips + 1:
+		var t := -1.0 + 2.0 * k / strips
+		var p := Vector2(u + hw * t, y + h * (0.3 + 0.7 * sqrt(maxf(0.0, 1.0 - t * t))))
+		if k > 0:
+			var foot0 := Vector2(last.x, y)
+			var foot1 := Vector2(p.x, y)
+			for side: Array in [[_face + 0.1, out], [_face - 0.5, -out]]:
+				_quad(at.call(foot0, side[0]), at.call(foot1, side[0]), at.call(p, side[0]), at.call(last, side[0]), side[1], wall,
+						Vector2(foot0.x, y - _g), Vector2(foot1.x, y - _g), Vector2(p.x, p.y - _g), Vector2(last.x, last.y - _g), p.y - _g)
+			var up := (Vector3.UP * (p.x - last.x) - along * (p.y - last.y)).normalized()
+			_quad(at.call(last, _face + 0.1), at.call(p, _face + 0.1), at.call(p, _face - 0.5), at.call(last, _face - 0.5), up, wall.lightened(0.15))
+		last = p
+	_kbox(u - hw - 0.02, u - hw + 0.04, _face - 0.46, _face + 0.06, y + 0.02, y + h * 0.3 - 0.02, wall)
+	_kbox(u + hw - 0.04, u + hw + 0.02, _face - 0.46, _face + 0.06, y + 0.02, y + h * 0.3 - 0.02, wall)
+
+
+## Dormers over the street faces of a sloped roof, about `dormers` metres apart, set back from the eave.
+func _mf_dormers(poly: PackedVector2Array, slope: Array[bool], top: float, look: Dictionary) -> void:
+	var step := float(look["dormers"])
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var width := a.distance_to(b)
+		if not slope[i] or width < 4.0:
+			continue
+		var out := _out(poly, a, b)
+		var count := maxi(1, roundi(width / step))
+		for k in count:
+			kit_dormer(a.lerp(b, (k + 0.5) / count) - out * 1.3, out, top + 0.75, (look["roof"] as Color).darkened(0.12), look["frame"])
+
+
+## Ventilation stacks on a roof at `top`: `count` low brick boxes under dark lids in two rows along the
+## part's longest wall, as every pre-1970 Warsaw block carries.
+func _mf_flues(poly: PackedVector2Array, top: float, count: int, look: Dictionary) -> void:
+	var along := Vector2.RIGHT
+	var best := 0.0
+	for i in poly.size():
+		var d := poly[(i + 1) % poly.size()] - poly[i]
+		if d.length() > best:
+			best = d.length()
+			along = d.normalized()
+	var side := Vector2(-along.y, along.x)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in poly:
+		var q := Vector2(p.dot(along), p.dot(side))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var room := Geometry2D.offset_polygon(poly, -1.6)
+	if room.is_empty():
+		return
+	var rows := maxi(2, floori((hi.y - lo.y) / 6.0))
+	var steps := maxi(1, ceili(float(count) / rows))
+	var stack := (look["wall"] as Color).darkened(0.12)
+	var body := Vector2(0.95, 0.42)
+	for k in steps * rows:
+		var at := Vector2(lerpf(lo.x, hi.x, (k / rows + 0.5 + 0.22 * (k % 2)) / steps), lerpf(lo.y, hi.y, (k % rows + 0.5) / rows))
+		var spot := along * at.x + side * at.y
+		if not room.any(func(r: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(spot, r)):
+			continue
+		var turn := along if k % 3 else side
+		var across := Vector2(-turn.y, turn.x)
+		var box := PackedVector2Array()
+		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			box.append(spot + turn * c.x * body.x + across * c.y * body.y)
+		_prism(box, top - 0.6, top + 0.75, stack, Color("#565b61"), M_STONE, M_STONE)
+
+
+## The look's `vents` and `huts` on a part's roof: `top` the eave, `rise` the ridge over it.
+func _mf_roofscape(poly: PackedVector2Array, top: float, rise: float, look: Dictionary) -> void:
+	var col := Color.WHITE
+	var pitch := 0.0
+	if look.has("vents"):
+		pitch = float(look["vents"][0])
+		col = look["vents"][1]
+	var keep := [_o, _a, _b]
+	var longest := Vector2.ZERO
+	var placed: Array[Vector2] = []
+	for i in poly.size():
+		var a := poly[i]
+		var d := poly[(i + 1) % poly.size()] - a
+		if d.length() > longest.length():
+			longest = d
+		if pitch <= 0.0 or d.length() < 14.0:
+			continue
+		_a = d.normalized()
+		_b = -_out(poly, a, a + d)
+		var count := maxi(1, roundi(d.length() / pitch))
+		for k in count:
+			# Slabs of two lengths, a little off the even step, so the rows don't read as a pattern.
+			_o = a + _a * d.length() * (k + (0.38 if (k + i) % 3 == 0 else 0.55)) / count + _b * 3.3
+			var half := 1.3 if (k + i) % 2 == 0 else 0.7
+			var free := Geometry2D.is_point_in_polygon(_w(0.0, half + 0.5), poly) and Geometry2D.is_point_in_polygon(_w(0.0, -half - 0.5), poly)
+			for q in placed:
+				free = free and q.distance_to(_o) > 3.6
+			if free:
+				placed.append(_o)
+				_lbox(0.0, 0.0, 0.3, half, top - 0.1, top + rise * 0.75 + 0.6, col, M_STONE, col.darkened(0.22))
+	_a = longest.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	for hut: Array in look.get("huts", []):
+		_o = Vector2(hut[0], hut[1])
+		if Geometry2D.is_point_in_polygon(_o, poly):
+			_lbox(0.0, 0.0, float(hut[2]), float(hut[3]), top - 0.1, top + rise + float(hut[4]), look["wall"], M_STONE, look["roof"])
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_mode = M_STONE
 
 
 ## A square glass pyramid on a flat roof at `top`, set square to the part's longest wall: a pale
@@ -1263,7 +1485,7 @@ func _mf_roof_faces(poly: PackedVector2Array, ring: PackedVector2Array, slope: A
 		var nrm := (p1 - p0).cross(q0 - p0).normalized()
 		if nrm.dot(Vector3(out.x, 0.0, out.y)) < 0.0:
 			nrm = -nrm
-		var col := roof if slope[i] else wall
+		var col: Color = roof if slope[i] else look.get("party", wall)
 		var u0 := Vector2(0.0, top - _g)
 		var u1 := Vector2(poly[i].distance_to(poly[k]), top - _g)
 		_quad(p0, p1, q1, q0, nrm, col, u0, u1, Vector2(u1.x, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
@@ -1300,6 +1522,15 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	var floors := floori((top - 0.5 - first) / floor_h)
 	if floors < 1 or cols.is_empty():
 		return Vector2.ZERO
+	var trim: Color = look.get("trim", Color(0, 0, 0, 0))
+	if look.has("fins"):
+		for c in cols.size() + 1:
+			var u := clampf((cols[c - 1] + cols[c]) * 0.5 if c > 0 and c < cols.size() else (0.2 if c == 0 else width - 0.2), 0.2, width - 0.2)
+			_kbox(u - 0.14, u + 0.14, _face - 0.04, _face + float(look["fins"][1]), first, top - 0.5, look["fins"][0])
+	if look.has("awning") and ground > 0.0 and not bridged:
+		for c in cols.size():
+			var hw := minf(1.5, width / cols.size() * 0.42)
+			_kbox(cols[c] - hw, cols[c] + hw, _face - 0.04, _face + 0.95, g + ground - 1.15, g + ground - 0.95, look["awning"])
 	var band := Vector2.ZERO
 	kit_flat(float(look["unit_w"]) * 0.67)
 	var bands: bool = look["bands"] and style != "windows" and width >= 6.0
@@ -1316,8 +1547,11 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 		span += float(w)
 	for k in floors:
 		var y := first + floor_h * k
+		if look.get("course") is Color:
+			_kquad(0.0, width, y - 0.22, y + 0.05, _face + 0.045, look["course"])
 		if bands:
 			kit_balcony_run(0.25, width - 0.25, y + 0.1, rail, look["accent"], wall.darkened(0.08), 1.1, wall)
+			_mf_low_rail(0.25, width - 0.25, y + 0.1, g, 1.1)
 		var balc_floor := not balc.is_empty() and in_unit and style == "full" and k >= int(look.get("balc_from", 1)) \
 				and k <= int(look.get("balc_to", floors - 1))
 		for c in cols.size():
@@ -1326,13 +1560,26 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 				if hw > 0.6:
 					kit_balcony_run(cols[c] - hw, cols[c] + hw, y + 0.1, rail, look["accent"], wall.darkened(0.08),
 							float(look.get("balc_d", 1.1)), wall)
+					_mf_low_rail(cols[c] - hw, cols[c] + hw, y + 0.1, g, float(look.get("balc_d", 1.1)))
 			if is_equal_approx(float(widths[c]), 1.5) and style != "windows":
 				kit_loggia(cols[c], y + 0.1, floor_h - 0.35, 1.5, rail, look["accent"], wall)
 			elif style != "stacks" and not (not gate.is_empty() and absf(cols[c] - mid) < float(gate[0]) + 0.6 \
 					and y + float(win[2]) < gate_top):
-				kit_casement(cols[c], y + float(win[2]), float(win[1]), float(win[0]), look["frame"], PAL_GLASS_DARK, look["bars"], false)
+				kit_casement(cols[c], y + float(win[2]), float(win[1]), float(win[0]), look["frame"], PAL_GLASS_DARK, look["bars"], false, trim)
+				if look.has("heads"):
+					_kquad(cols[c] - float(win[0]) - 0.22, cols[c] + float(win[0]) + 0.22, y + float(win[2]) + float(win[1]) + 0.1,
+							y + float(win[2]) + float(win[1]) + 0.36, _face + 0.13, look["heads"])
 	kit_shade(0.0, width, top - 0.05, 0.4, wall)
 	return band
+
+
+## A balcony on the ground storey stands at bumper height, `depth` out of the wall and its collider: it
+## stops the car too. `y` is the balcony's floor, `g` the ground.
+func _mf_low_rail(u0: float, u1: float, y: float, g: float, depth: float) -> void:
+	const BUMPER := 1.2
+	if y - 0.18 < g + BUMPER:
+		var v := _face + depth
+		_collide(PackedVector2Array([_w(u0, 0.0), _w(u0, v), _w(u1, v), _w(u1, 0.0)]), false)
 
 
 ## `unit` (a `kit_rhythm` list) repeated as often as `length` holds units `unit_w` metres wide;
@@ -1346,3 +1593,71 @@ func _mf_units(length: float, unit_w: float, unit: Array) -> Array:
 	for k in maxi(1, roundi(length / unit_w)):
 		out.append_array(unit)
 	return out
+
+
+# --- plain houses drawn whole: helpers of mdm_houses.gd and zbawiciela_houses.gd ------------------
+
+const MH_CLEAR := Color(0, 0, 0, 0)
+const MH_GLASS := Color("#47535d")
+const MH_WHITE := Color("#eeebe3")
+const MH_ZINC := Color("#a9b2b8")
+const MH_FELT := Color("#4b4e54")
+
+
+## One site over the mapped outlines that hold the anchors. The map drops its own house by the mean
+## of its corners and the measured roof by the middle of its box; a bent outline can leave either
+## point outside, so a small square on each joins the zone.
+func _mh_find(key: String, anchors: Array, rings: Array) -> bool:
+	var zones: Array = []
+	for at: Vector2 in anchors:
+		var ring := _tallest_at(at)
+		if ring.size() < 3:
+			return false
+		zones.append(ring)
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for p in ring:
+			box = box.expand(p)
+		for middle: Vector2 in [_centre(ring), box.get_center()]:
+			# Even a middle just inside counts: the measured outline differs by half a metre.
+			zones.append(_square(middle, 1.2))
+	_add_site(key, zones)
+	if not rings.is_empty():
+		sites[-1]["box"] = sites[-1]["box"].grow(1.5)
+		var picks: Array[PackedVector2Array] = []
+		picks.assign(rings)
+		sites[-1]["pick_rings"] = picks
+	return true
+
+
+func _mh_front(ring: PackedVector2Array, edge: int, profile := "flats_warm") -> float:
+	var width := kit_front_out(ring[edge], ring[(edge + 1) % ring.size()], _out(ring, ring[edge], ring[(edge + 1) % ring.size()]))
+	kit_night(profile)
+	return width
+
+
+## A seamed sheet slope between plan points in world metres: the eave a-b, the ridge d-c.
+func _mh_slope(a: Vector2, b: Vector2, c: Vector2, d: Vector2, ya: float, yb: float, yc: float, yd: float, colour: Color, step := 1.4) -> void:
+	_o = Vector2.ZERO
+	_a = Vector2.RIGHT
+	_b = Vector2.DOWN
+	kit_seamed_pitch(Vector3(a.x, _g + ya, a.y), Vector3(b.x, _g + yb, b.y), Vector3(d.x, _g + yd, d.y), Vector3(c.x, _g + yc, c.y), colour, step)
+
+
+## A flat roof behind a kerb: walls to `top`, the felt 0.45 m lower.
+func _mh_flat(ring: PackedVector2Array, foot: float, top: float, wall: Color, felt: Color, kerb: Color) -> void:
+	_prism(ring, _g + foot, _g + top, wall, MH_CLEAR, M_STONE)
+	_mode = M_STONE
+	_cap(ring, _g + top - 0.45, felt)
+	var inner := _ring_out(ring, -0.4)
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_wall(inner[j], inner[i], _g + top - 0.45, _g + top, -_out(ring, ring[i], ring[j]), kerb.darkened(0.15))
+	_strip(inner, ring, _g + top, kerb)
+
+
+## A box in world metres on a roof, its long side along `along`.
+func _mh_box(at: Vector2, along: Vector2, half: Vector2, y0: float, y1: float, colour: Color, top := MH_CLEAR) -> void:
+	_o = at
+	_a = along.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_lbox(0.0, 0.0, half.x, half.y, _g + y0, _g + y1, colour, M_STONE, top)

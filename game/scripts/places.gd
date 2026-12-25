@@ -45,6 +45,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "centralna_north", "script": preload("res://scripts/centralna_north.gd"), "node": "CentralnaNorth", "tris": 7000, "own": 1},
 	{"key": "centralna_taxis", "script": preload("res://scripts/centralna_taxis.gd"), "node": "CentralnaTaxis", "tris": 780, "own": 0},
 	{"key": "zbawiciela_night", "script": preload("res://scripts/zbawiciela_night.gd"), "node": "ZbawicielaNight", "tris": 800, "own": 0},
+	{"key": "aleje_mid_life", "script": preload("res://scripts/aleje_mid_life.gd"), "node": "AlejeMidLife", "tris": 2600, "own": 0},
 	{"key": "trasa_wz", "script": preload("res://scripts/trasa_wz.gd"), "node": "TrasaWZ", "tris": 20300, "own": 0},
 	{"key": "patelnia", "script": preload("res://scripts/patelnia.gd"), "node": "Patelnia", "tris": 19300, "own": 0},
 	{"key": "plac_pieciu_rogow", "script": preload("res://scripts/plac_pieciu_rogow.gd"), "node": "PlacPieciuRogow", "tris": 10200, "own": 0},
@@ -79,11 +80,16 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["blekitny"]},
 	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "radoslawa_square", "script": preload("res://scripts/radoslawa_square.gd"), "node": "RadoslawaSquare", "tris": 12500, "own": 0},
 	{"key": "rynek_square", "script": preload("res://scripts/rynek_square.gd"), "node": "RynekSquare", "tris": 40000, "own": 1,
 			"solo": ["rynek", "rynek_swieta"]},
 	{"key": "mdm_life", "script": preload("res://scripts/mdm_life.gd"), "node": "MdmLife", "tris": 22600, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "zbawiciela_square", "script": preload("res://scripts/zbawiciela_square.gd"), "node": "ZbawicielaSquare", "tris": 1600, "own": 0,
+			"solo": ["zbawiciela_plac"]},
 	{"key": "plac_powstancow", "script": preload("res://scripts/plac_powstancow.gd"), "node": "PlacPowstancow", "tris": 11000, "own": 0},
+	{"key": "krasinskich_square", "script": preload("res://scripts/krasinskich_square.gd"), "node": "KrasinskichSquare", "tris": 2900, "own": 0},
+	{"key": "krzyzy_square", "script": preload("res://scripts/krzyzy_square.gd"), "node": "KrzyzySquare", "tris": 60000, "own": 0},
 	{"key": "zamkowy_summer", "script": preload("res://scripts/zamkowy_summer.gd"), "node": "ZamkowySummer", "tris": 12000, "own": 0,
 			"solo": ["zamkowy"]},
 	{"key": "praga_campfire", "script": preload("res://scripts/praga_campfire.gd"), "node": "PragaCampfire", "tris": 2000, "own": 1},
@@ -93,6 +99,14 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["ujazdowski"]},
 	{"key": "florian_square", "script": preload("res://scripts/florian_square.gd"), "node": "FlorianSquare", "tris": 14000, "own": 0,
 			"solo": ["florian"]},
+	{"key": "legia_courts", "script": preload("res://scripts/legia_courts.gd"), "node": "LegiaCourts", "tris": 9000, "own": 0,
+			"solo": ["legia_tennis"]},
+	{"key": "legia_bowl", "script": preload("res://scripts/legia_bowl.gd"), "node": "LegiaBowl", "tris": 6000, "own": 0,
+			"solo": ["legia"]},
+	{"key": "port_jetty", "script": preload("res://scripts/port_jetty.gd"), "node": "PortJetty", "tris": 2200, "own": 0},
+	{"key": "mlotek_yard", "script": preload("res://scripts/mlotek_yard.gd"), "node": "MlotekYard", "tris": 1600, "own": 0,
+			"solo": ["mlotek"]},
+	{"key": "karowa_garden", "script": preload("res://scripts/karowa_garden.gd"), "node": "KarowaGarden", "tris": 3500, "own": 0},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
 			"study": true},
@@ -102,18 +116,25 @@ const TABLE: Array[Dictionary] = [
 var facts := {}
 ## The merged sector meshes, after `build`.
 var sector_meshes: Array[MeshInstance3D] = []
-## The poured arrays waiting for the merge: [surface arrays, shadows, sector anchor, summer].
+## The poured arrays waiting for the merge: [surface arrays, shadows, sector anchor, set's group or &""].
 var _poured: Array = []
 ## The merged summer sets (Place.pour_summer): shown in Lato, hidden in Zima (bind_season).
 var summer_meshes: Array[MeshInstance3D] = []
+## The merged winter sets (Place.pour_winter): the other way round.
+var winter_meshes: Array[MeshInstance3D] = []
+## The merged Christmas sets (Place.pour_xmas): the map shows and hides them (map_builder.gd `show_xmas`).
+var xmas_meshes: Array[MeshInstance3D] = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
 var merged_tris := 0
+## The city (`build`): its Christmas set takes `xmas_meshes` in.
+var _map: Node3D
 
 
 ## Builds every place of TABLE (all of them, or with `solo_site` set only the rows that name it),
 ## then merges the poured dressing. `ctx` is what main.gd hands every place (place.gd).
 func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	var t_all := Time.get_ticks_usec()
+	_map = map
 	# The places read the map's data (`map.data`): on the prebuilt city it is the index only once
 	# SectorStreamer.open has handed it over; empty, places come out bare there and nowhere else.
 	if "index_data" in map and not (map.index_data as Dictionary).is_empty() and (map.data as Dictionary).is_empty():
@@ -166,26 +187,27 @@ func honk(at: Vector3) -> void:
 ## Takes poured arrays (Place.pour) with the point that names their sector: kept until `_merge` puts
 ## them all into their sector's mesh.
 func take(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
-	_poured.append([arrays, shadows, sector_anchor, false])
+	_poured.append([arrays, shadows, sector_anchor, &""])
 
 
-## Takes a summer set (Place.pour_summer): merged apart, shown in Lato only (bind_season).
-func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
-	_poured.append([arrays, shadows, sector_anchor, true])
+## Takes a set that comes and goes, merged apart: "summer_set" (Place.pour_summer), shown in Lato only
+## (bind_season), "winter_set" (Place.pour_winter), the other way round, or "xmas_set" (Place.pour_xmas), which goes with the city's Christmas.
+func take_set(arrays: Array, shadows: bool, sector_anchor: Vector2, set_group: StringName) -> void:
+	_poured.append([arrays, shadows, sector_anchor, set_group])
 
 
 ## One MeshInstance3D per (cell, shadows): the poured arrays concatenated as they are (positions,
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:
-	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "summer", "surfaces"}
+	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "set", "surfaces"}
 	for rec: Array in _poured:
 		var anchor: Vector2 = rec[2]
 		var cx := floori(anchor.x / CELL)
 		var cz := floori(anchor.y / CELL)
-		var gk := "%d_%d_%d_%d" % [cx, cz, 1 if rec[1] else 0, 1 if rec[3] else 0]
+		var gk := "%d_%d_%d_%s" % [cx, cz, 1 if rec[1] else 0, rec[3]]
 		if not groups.has(gk):
-			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "summer": rec[3], "surfaces": []}
+			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "set": rec[3], "surfaces": []}
 		(groups[gk]["surfaces"] as Array).append(rec[0])
 	_poured.clear()
 	var list: Array = groups.values()
@@ -194,22 +216,29 @@ func _merge() -> void:
 			return a["cx"] < b["cx"]
 		if a["cz"] != b["cz"]:
 			return a["cz"] < b["cz"]
-		if a["summer"] != b["summer"]:
-			return not a["summer"]
+		if a["set"] != b["set"]:
+			return String(a["set"]) < String(b["set"])
 		return a["shadows"] and not b["shadows"])
 	for g: Dictionary in list:
 		var merged := _concat(g["surfaces"] as Array)
 		(g["surfaces"] as Array).clear()  # the arrays go as each mesh is made, not all at the end
 		var mi := MeshInstance3D.new()
-		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", "_summer" if g["summer"] else ""]
+		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", String(g["set"]).trim_suffix("_set").insert(0, "_") if g["set"] != &"" else ""]
 		mi.mesh = merged
 		mi.material_override = Models.material()
 		if not g["shadows"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		if g["summer"]:
+		if g["set"] == &"summer_set":
 			mi.add_to_group(&"summer_set")
 			summer_meshes.append(mi)
+		elif g["set"] == &"winter_set":
+			mi.add_to_group(&"winter_set")
+			winter_meshes.append(mi)
+		elif g["set"] == &"xmas_set":
+			if _map != null and _map.has_method("join_xmas"):
+				_map.call("join_xmas", mi)
+			xmas_meshes.append(mi)
 		else:
 			sector_meshes.append(mi)
 		merged_tris += Place.mesh_triangles(merged)
@@ -293,7 +322,7 @@ func _fillc(n: int) -> PackedColorArray:
 	return a
 
 
-## Shows the summer sets in Lato and hides them in Zima, now and whenever the season flips
+## Shows the summer sets in Lato and the winter sets in Zima, now and whenever the season flips
 ## (weather.gd `season_changed`; the Map's snowflake, Settings "Pora roku", --season=winter).
 func bind_season(w: Node) -> void:
 	if w == null:
@@ -306,3 +335,9 @@ func bind_season(w: Node) -> void:
 func _on_season(season: int) -> void:
 	for mi: MeshInstance3D in summer_meshes:
 		mi.visible = season != Weather.SEASON_WINTER
+	for mi: MeshInstance3D in winter_meshes:
+		mi.visible = season == Weather.SEASON_WINTER
+	for place in get_children():
+		for n in place.get_children():
+			if n is CollisionObject3D and n.is_in_group(&"winter_set"):
+				(n as CollisionObject3D).collision_layer = 1 if season == Weather.SEASON_WINTER else 0
