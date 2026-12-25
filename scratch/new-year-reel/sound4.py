@@ -1,0 +1,57 @@
+import sys,subprocess
+import json,numpy as np,wave
+SR=48000;N=16*SR;out=np.zeros((N+SR*3,2));rng=np.random.default_rng(3)
+def lp(x,f):
+    X=np.fft.rfft(x);fr=np.fft.rfftfreq(len(x),1/SR);return np.fft.irfft(X/(1+(fr/f)**4)**.5,len(x))
+def add(t,x,pan=0,g=1):
+    i=int(t*SR)
+    if i<0: x=x[-i:]; i=0
+    n=min(len(x),len(out)-i)
+    if n>0:
+        out[i:i+n,0]+=x[:n]*g*(1-pan*.6); out[i:i+n,1]+=x[:n]*g*(1+pan*.6)
+def boom(r):
+    n=int(1.8*SR);t=np.arange(n)/SR
+    body=lp(rng.standard_normal(n),170)*np.exp(-t*3.2)*9+np.sin(2*np.pi*(38*t+18*(1-np.exp(-t*14))/14*3))*np.exp(-t*7)*.9
+    crack=lp(rng.standard_normal(n),2600)*np.exp(-t*38)*.8
+    return (body+crack)*(r/70)
+def crackle():
+    n=int(2.4*SR);x=np.zeros(n)
+    for _ in range(170):
+        i=int(rng.uniform(.35,2.2)*SR);m=min(n-i,500);x[i:i+m]+=rng.standard_normal(m)*np.exp(-np.arange(m)/60)*rng.uniform(.1,.5)
+    return x-lp(x,900)
+def bell(f):
+    n=3*SR;t=np.arange(n)/SR;return sum(a*np.sin(2*np.pi*f*k*t)*np.exp(-t*d) for k,a,d in [(1,.5,1.2),(2.0,.35,1.8),(2.76,.3,2.6),(5.4,.15,5)])
+def tick():
+    n=2000;return rng.standard_normal(n)*np.exp(-np.arange(n)/90)
+for t in (2.02,2.5): add(t,tick(),0,.6)
+add(3.0,bell(220),0,.36)
+def cork():
+    n=int(.5*SR);t=np.arange(n)/SR
+    return np.sin(2*np.pi*(420*t+900*t*t))*np.exp(-t*30)*1.4+lp(rng.standard_normal(n),3000)*np.exp(-t*60)*1.2
+add(4.25,cork(),.2,1.0)
+n=int(1.1*SR);t=np.arange(n)/SR;fz=rng.standard_normal(n);add(4.3,(fz-lp(fz,2500))*np.exp(-t*3.2)*.35,.3,.8)
+T={"clock":(2,2),"mirror":(4,2),"party":(6,2),"front":(8,2),"rocket":(10,2),"finale":(12,4)}
+for k,(o,l) in T.items():
+    for q in json.load(open(f"d_{k}.json"))["shells"]:
+        if -.1<q["t"]<l-.05:
+            p=rng.uniform(-.7,.7); add(o+q["t"]+.02,boom(q["r"]),p,.42)
+            if q["kind"] in("brocade","willow","strobe","palm"): add(o+q["t"],crackle(),p,.28)
+n=int(2.0*SR);t=np.arange(n)/SR  # the ride up with the rocket: a whistle over rushing air
+air=rng.standard_normal(n);air=(lp(air,3500)-lp(air,500))*np.clip(t/1.7,0,1)**1.5*np.exp(-np.clip(t-1.9,0,9)*30)
+add(10,air*.8+.10*np.sin(2*np.pi*(700*t+400*t*t))*np.clip(t*4,0,1)*np.exp(-np.clip(t-1.85,0,9)*30),0,.8)
+fx=out[:N]
+def load(p,ss=0): return np.frombuffer(subprocess.run(["ffmpeg","-v","error","-ss",str(ss),"-i",p,"-ar",str(SR),"-ac","2","-f","f32le","-"],capture_output=True,check=True).stdout,np.float32).reshape(-1,2).astype(float)
+def lufs(a):
+    r=subprocess.run(["ffmpeg","-hide_banner","-f","f32le","-ar",str(SR),"-ac","2","-i","-","-af","ebur128","-f","null","-"],input=a.astype(np.float32).tobytes(),capture_output=True).stderr.decode()
+    return float(r.split("Integrated loudness:")[1].split("I:")[1].split("LUFS")[0])
+db=lambda v:10**(v/20)
+song=load(sys.argv[1] if len(sys.argv)>1 else "mus/a.mp3",21.0)[:N]
+s2=load(sys.argv[1] if len(sys.argv)>1 else 'mus/a.mp3',40.0)[:2*SR].copy(); s2[-600:]*=np.linspace(1,0,600)[:,None]; song=song.copy(); song[:2*SR]=s2  # full song under the drive, then it stops for the clock
+cr=load("mus/crowd.mp3"); c=np.zeros((N,2)); s0=int(2.9*SR); m=min(len(cr),N-s0); c[s0:s0+m]=cr[:m]
+tt=np.arange(N)/SR; env=np.interp(tt,[0,2.95,3.05,3.9,4.2,5.9,6.1,7.9,8.2,11.9,12.2,16],[0,0,1.1,.7,.5,.5,1.3,1.3,.45,.4,.9,1.0])[:,None]
+song*=np.interp(tt,[0,1.95,2.0,2.95,3.0],[.85,.85,1.1,1.1,1])[:,None]
+x=song*db(-14-lufs(song))+fx*db(-20-lufs(fx))+c*env*db(-23-lufs(c))
+x*=db(-13.5-lufs(x)); lim=db(-1.2);k=.7*lim;a=np.abs(x); x=np.where(a>k,np.sign(x)*(k+(lim-k)*np.tanh((a-k)/(lim-k))),x)
+f=int(.012*SR);x[-f:]*=np.linspace(1,0,f)[:,None]
+print("loudness",lufs(x),"over knee %.2f%%"%(100*(a>k).mean()))
+w=wave.open("snd4.wav","wb");w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((x*32767).astype("<i2").tobytes());w.close()

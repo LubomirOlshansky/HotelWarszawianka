@@ -90,7 +90,7 @@ func _build() -> void:
 		for c: Node3D in _car.get_children():
 			c.visible = false
 		_tt = (load("res://scripts/film_%s.gd" % _take["car"]) as GDScript).call("make", str(_take.get("wear", "tree")))
-		for key: String in ["dance", "looks"]:
+		for key: String in ["dance", "looks", "pop"]:
 			if _take.has(key):
 				_tt.set(key, float(_take[key]))
 		_car.add_child(_tt)
@@ -421,8 +421,8 @@ void fragment() {
 	vec3 n = normalize(cross(dFdx(at), dFdy(at)));  // the far shapes carry no normals
 	vec2 g = vec2((abs(n.x) > abs(n.z) ? at.z : at.x) / 2.7, at.y / 3.6);
 	vec2 f = abs(fract(g) - 0.5);
-	float on = step(0.62, hash(vec2(floor(g.x * 0.5), floor(g.y)) + 9.1)) * step(f.x, 0.42) * step(f.y, 0.28);
-	ALBEDO = wall * vec3(0.045, 0.050, 0.080) + mix(vec3(1.0, 0.76, 0.46), vec3(0.72, 0.86, 1.0), step(0.6, hash(floor(g) * 0.37))) * 0.5 * on
+	float on = step(0.70, hash(floor(g) + 9.1)) * step(f.x, 0.36) * step(f.y, 0.28);
+	ALBEDO = wall * vec3(0.045, 0.050, 0.080) + vec3(1.0, 0.76, 0.46) * mix(0.25, 0.5, hash(floor(g) * 0.37)) * on
 			* step(abs(n.y), 0.4) * step(8.0, at.y);
 }"""
 	var mat := ShaderMaterial.new()

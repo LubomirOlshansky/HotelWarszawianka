@@ -1,13 +1,14 @@
 extends "res://scripts/film_tt.gd"
 ## The New Year reel's Maluch (F 2026-12-24: a small, funny, colourful Polish car instead of the coupe): red
-## with a white roof and chrome bumpers, fairy lights round every edge, and on its roof rack the tree and the
-## Christmas carp, still in its bathtub. For videos only: a reel's rig calls `make()`, no player builds it.
+## with a white roof and chrome bumpers, fairy lights round every edge, and on its roof rack the tree and a
+## Warsaw boar in a party hat with a big bottle of bubbly, whose cork flies at midnight. For videos only: a reel's rig calls `make()`, no player builds it.
 ## No maker's badge; the plate is the year.
 ##
 ## Shape and outlines were measured from photos of the real car: 3.05 long with its bumpers, 1.37 wide, 1.30
 ## high, 1.84 between the axles. Built as film_tt.gd is: one shell, its windows and lamps are outlines in
 ## film_maluch.gdshader. Metres, the front is -Z.
 
+const Boar := preload("res://scripts/boar_models.gd")
 const CAR_SHADER := preload("res://shaders/film_maluch.gdshader")
 const AXLE_AT := 0.92
 const WHEEL := 0.262
@@ -70,17 +71,12 @@ static func make(load_id := "tree", studio := false) -> Node3D:
 			m.vertex_color_is_srgb = true
 			car.lamps.append(m)
 			car.add(b.mesh(), m, car.body).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var fish := new()
-		fish.carp()
-		car.fish = Node3D.new()
-		car.fish.position = Vector3(0.0, RACK_Y + 0.40, -0.015)
-		car.body.add_child(car.fish)
-		car.add(fish.mesh(true), Models.material(), car.fish)
+		car.carry(load_id)
 		var halo := OmniLight3D.new()
 		halo.light_color = Color("#ffcf8a")
 		halo.light_energy = 0.45
 		halo.omni_range = 2.8
-		halo.position = Vector3(1.25, 2.05, -0.95)  # on the carp's face
+		halo.position = Vector3(1.25, 2.05, -0.95)  # on the boar's face
 		car.body.add_child(halo)
 	if not studio:
 		var under: Node3D = (load("res://scripts/film_party.gd") as GDScript).call("shade", Vector2(2.1, 4.0), 0.8)
@@ -103,29 +99,116 @@ static func make(load_id := "tree", studio := false) -> Node3D:
 	return car
 
 
-## Dances on its springs to the reel's 120 BPM, and the carp with it.
+## Dances on its springs to the reel's 120 BPM, and the boar with it.
 class Dancing extends Turning:
+	## Where the bottle lies: its foot, the way its neck points.
+	const FOOT := Vector3(0.30, RACK_Y + 0.115, 0.36)
+	const TILT := 0.50
+	const BOAR := 0.60
+	const NAPE := Vector3(0.0, 0.72, -0.30)
 	var body: Node3D
-	var fish: Node3D
+	var boar: Node3D
+	var head: Node3D
+	var bottle_at: Node3D
+	var cork: Node3D
+	var foam: MultiMesh
 	## How much it bounces: 1 standing at the party, less on the move.
 	var dance := 0.35
-	## The side the carp looks to: 1 the car's right, -1 its left.
+	## The side the boar looks to: 1 the car's right, -1 its left.
 	var looks := 1.0
+	## The second of the car's own clock the cork flies; below -50 it stays in.
+	var pop := -99.0
 
 	func lift_wing(_out: float) -> void:
 		pass
 
+	## `what`: "tree" the boar with its bottle, anything else a bigger bottle alone.
+	func carry(what: String) -> void:
+		var film := load("res://scripts/film_maluch.gd") as GDScript
+		var glass: RefCounted = film.new()
+		glass.bottle(1.0 if what == "tree" else 1.5)
+		var lie := Node3D.new()
+		lie.position = FOOT if what == "tree" else Vector3(0.0, RACK_Y + 0.17, 0.34)
+		lie.basis = Basis(Vector3.RIGHT, TILT) if what == "tree" else Basis(Vector3.RIGHT, 0.42)
+		body.add_child(lie)
+		bottle_at = lie
+		add(glass.mesh(true), Models.material(), lie)
+		cork = Node3D.new()
+		lie.add_child(cork)
+		var stopper: RefCounted = film.new()
+		stopper.stopper(1.0 if what == "tree" else 1.5)
+		add(stopper.mesh(true), Models.material(), cork)
+		var drop := SphereMesh.new()
+		drop.radius = 1.0
+		drop.height = 2.0
+		drop.radial_segments = 10
+		drop.rings = 6
+		var white := StandardMaterial3D.new()
+		white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		white.albedo_color = Color("#f3e6c4")
+		foam = MultiMesh.new()
+		foam.transform_format = MultiMesh.TRANSFORM_3D
+		foam.mesh = drop
+		foam.instance_count = 150
+		var spray := MultiMeshInstance3D.new()
+		spray.multimesh = foam
+		spray.material_override = white
+		spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lie.add_child(spray)
+		_uncork(-1.0)
+		if what != "tree":
+			return
+		boar = Node3D.new()
+		boar.scale = Vector3.ONE * BOAR
+		body.add_child(boar)
+		var trunk: RefCounted = film.new()
+		trunk.boar_part(false)
+		add(trunk.mesh(true), Models.material(), boar)
+		head = Node3D.new()
+		head.position = NAPE
+		boar.add_child(head)
+		var face: RefCounted = film.new()
+		face.boar_part(true)
+		face.party_hat()
+		add(face.mesh(true), Models.material(), head)
+
+	## `since` seconds after the cork went: it flies on along the neck, turning, with a fan of foam behind it.
+	func _uncork(since: float) -> void:
+		cork.visible = since < 2.5
+		var down := lifted().inverse() * Vector3.DOWN
+		if since > 0.0:
+			cork.position = Vector3(0.0, 0.0, -13.0 * since) + down * 3.0 * since * since
+			cork.rotation = Vector3(9.0 * since, 0.0, 5.0 * since)
+		for i in foam.instance_count:
+			var born := 0.006 * i
+			var age := since - born
+			if age <= 0.0 or age > 0.9:
+				foam.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3.ZERO))
+				continue
+			var turn := i * 2.399963
+			var wide := 0.9 * sqrt(fposmod(i * 0.618034, 1.0))
+			var fast := lerpf(7.5, 3.0, float(i) / foam.instance_count)
+			var at := Vector3(cos(turn) * wide, sin(turn) * wide, -fast) * age + down * 3.6 * age * age
+			var r := lerpf(0.014, 0.036, fposmod(i * 0.371, 1.0)) * (1.0 - smoothstep(0.55, 0.9, age))
+			foam.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * maxf(r, 0.0001)), Vector3(0.0, 0.0, -0.95) + at))
+
+	func lifted() -> Basis:
+		return Basis(Vector3.RIGHT, TILT)
+
 	func _process(dt: float) -> void:
 		super(dt)
+		if foam != null:
+			_uncork(_time - pop if pop > -50.0 else -1.0)
 		var beat := fposmod(_time, 0.5) / 0.5
 		var hop := absf(sin(PI * beat))
 		var sway := sin(TAU * _time)
 		body.position.y = 0.034 * dance * (hop - 0.5)
 		body.rotation = Vector3(0.012 * dance * cos(TAU * _time * 2.0), 0.0, 0.030 * dance * sway)
-		if fish != null:
-			fish.position.y = RACK_Y + 0.40 + 0.045 * hop
-			fish.rotation = Vector3(0.10 * sway, 0.10 * sin(TAU * _time), (-0.10 - 0.14 * sin(TAU * _time * 2.0)) * looks)
-			fish.scale = Vector3(-looks, 1.0, 1.0)
+		if boar != null:  # treads from side to side and nods on the beat
+			boar.rotation = Vector3(0.0, -0.30 * looks, 0.05 * sway)
+			boar.position = Vector3(0.20 * looks, RACK_Y - 0.01 + 0.02 * hop, -0.02)
+			bottle_at.position.x = -0.31 * looks  # behind the boar, so its face is free
+			head.rotation = Vector3(-0.10 + 0.20 * hop, -0.42 * looks + 0.10 * sway, 0.12 * sway)
 
 
 # ---- the shell ----
@@ -396,7 +479,6 @@ func roof_load(bulbs: Array) -> void:
 			tube(Vector3(0.60 * sgn, RACK_Y - 0.012, z), Vector3(0.590 * sgn, 1.225, z), 0.011, steel, 6)
 	for sgn: float in [-1.0, 1.0]:
 		tube(Vector3(0.60 * sgn, RACK_Y - 0.012, -0.20), Vector3(0.60 * sgn, RACK_Y - 0.012, 0.80), 0.011, steel, 6)
-	_tub()
 	spruce(bulbs, Vector3(0.0, 1.635, 0.42), Vector3(0.0, 1.47, 2.20), 1.72, 0.80, false)
 	var rope := fixed(Color("#e8d9a8"))
 	for z: float in [0.60, 0.98]:
@@ -432,86 +514,78 @@ func _rings(rows: Array, inks: Array, sides: int, inward := false) -> void:
 		smooth_from(first)
 
 
-func _tub() -> void:
-	var enamel := [Color("#c3c6cb"), Vector2(Models.HERO, 0.6)]
-	var inside := fixed(Color("#d5dfe2"))
-	var gold := [Color("#a8792a"), Vector2(Models.HERO, 0.4)]
-	var m := Vector3(0.0, RACK_Y, -0.015)
-	var up := func(y: float) -> Vector3: return m + Vector3.UP * y
-	_rings([[up.call(0.055), 0.24, 0.10], [up.call(0.075), 0.35, 0.150], [up.call(0.14), 0.425, 0.190], [up.call(0.24), 0.460, 0.208], [up.call(0.325), 0.478, 0.216]], [enamel, enamel, enamel, enamel], 32)
-	_rings([[up.call(0.325), 0.478, 0.216], [up.call(0.332), 0.512, 0.246], [up.call(0.352), 0.518, 0.250], [up.call(0.362), 0.500, 0.234], [up.call(0.350), 0.470, 0.208]], [enamel, enamel, enamel, enamel], 32)
-	_rings([[up.call(0.350), 0.470, 0.208], [up.call(0.292), 0.462, 0.202]], [inside], 32, true)
-	var water := [Color("#6fb4c8"), Vector2(Models.HERO, 1.3)]
-	_rings([[up.call(0.300), 0.466, 0.206], [up.call(0.301), 0.01, 0.01]], [water], 32)
-	for x: float in [-0.30, 0.30]:
-		for z: float in [-0.11, 0.11]:
-			_ball(m + Vector3(x, 0.030, z), 0.036, gold)
-			tube(m + Vector3(x, 0.03, z), m + Vector3(x * 0.92, 0.10, z * 0.92), 0.024, gold, 7)
-	# A rubber duck on the rim, watching the road.
-	var duck := [Color("#d9a81c"), Vector2(Models.HERO, 0.35)]
-	var d := m + Vector3(0.335, 0.362, -0.232)
-	_ball(d + Vector3(0, 0.042, 0.012), 0.050, duck)
-	_ball(d + Vector3(0, 0.104, -0.014), 0.036, duck)
-	_ball(d + Vector3(0, 0.099, -0.054), 0.013, [Color("#e8641e"), Vector2(Models.HERO, 0.5)])
-	tri(d + Vector3(-0.030, 0.052, 0.045), d + Vector3(0.030, 0.052, 0.045), d + Vector3(0, 0.092, 0.080), duck, Vector3(0, 0.6, 0.6))
-	for sgn: float in [-1.0, 1.0]:
-		_ball(d + Vector3(0.017 * sgn, 0.116, -0.042), 0.0065, fixed(Color("#101014")))
+## A magnum of bubbly along -Z from its foot: green glass, a cream label, gold foil. No maker's name.
+func bottle(big: float) -> void:
+	var glass := [Color("#14502c"), Vector2(Models.HERO, 1.3)]
+	var foil := [Color("#d9a52c"), Vector2(Models.HERO, 1.0)]
+	var label := [Color("#efe6cf"), Vector2(Models.HERO, 0.3)]
+	var band := [Color("#b8231d"), Vector2(Models.HERO, 0.4)]
+	var row := func(z: float, r: float) -> Array: return [-z * big, r * big]
+	_lathe([row.call(0.0, 0.085), row.call(0.012, 0.118), row.call(0.13, 0.122)], glass)
+	_lathe([row.call(0.13, 0.124), row.call(0.15, 0.124)], foil)
+	_lathe([row.call(0.15, 0.1245), row.call(0.40, 0.1245)], label)
+	_lathe([row.call(0.24, 0.1255), row.call(0.31, 0.1255)], band)
+	_lathe([row.call(0.40, 0.124), row.call(0.42, 0.124)], foil)
+	_lathe([row.call(0.42, 0.122), row.call(0.50, 0.120), row.call(0.57, 0.104), row.call(0.64, 0.076), row.call(0.70, 0.056)], glass)
+	_lathe([row.call(0.70, 0.058), row.call(0.80, 0.050), row.call(0.91, 0.047), row.call(0.915, 0.056), row.call(0.945, 0.056), row.call(0.95, 0.044), row.call(0.951, 0.0)], foil)
 
 
-## The Christmas carp, saved from the kitchen: fat, golden, wide awake, in a Santa hat. Its nose is at -X,
-## the origin in its middle.
-func carp() -> void:
-	var back := [Color("#7c6a2a"), Vector2(Models.HERO, 0.6)]
-	var flank := [Color("#c4932f"), Vector2(Models.HERO, 0.75)]
-	var belly := [Color("#e6cf98"), Vector2(Models.HERO, 0.55)]
-	var fin := [Color("#c8542a"), Vector2(Models.HERO, 0.5)]
-	# Along the fish: [x, middle y, half height, half thickness].
-	var form := [[-0.415, 0.022, 0.030, 0.026], [-0.395, 0.026, 0.056, 0.046], [-0.34, 0.034, 0.094, 0.074], [-0.26, 0.044, 0.136, 0.098], [-0.15, 0.052, 0.172, 0.114], [-0.03, 0.050, 0.178, 0.114],
-			[0.09, 0.044, 0.150, 0.094], [0.20, 0.050, 0.105, 0.064], [0.28, 0.066, 0.066, 0.038], [0.335, 0.086, 0.050, 0.024]]
-	const AROUND := 20
+## The cork and its wire cage, on the end of the neck.
+func stopper(big: float) -> void:
+	var cork := [Color("#c99a62"), Vector2(Models.HERO, 0.2)]
+	_lathe([[-0.935 * big, 0.036 * big], [-0.985 * big, 0.038 * big], [-0.99 * big, 0.058 * big], [-1.025 * big, 0.060 * big], [-1.045 * big, 0.040 * big], [-1.046 * big, 0.0]], cork)
+	_lathe([[-1.030 * big, 0.050 * big], [-1.050 * big, 0.034 * big], [-1.052 * big, 0.0]], [Color("#d6d9de"), Vector2(Models.HERO, 1.0)])
+
+
+## A turned shape along Z: [z, radius] rows.
+func _lathe(rows: Array, ink: Array) -> void:
+	const SIDES := 28
 	var first := pos.size()
-	for i in form.size() - 1:
-		for k in AROUND:
-			var at := func(row: Array, n: int) -> Vector3:
-				var a := TAU * n / AROUND
-				return Vector3(row[0], float(row[1]) + sin(a) * float(row[2]), cos(a) * float(row[3]))
-			var tone := sin(TAU * (k + 0.5) / AROUND)
-			var ink := back if tone > 0.55 else (belly if tone < -0.45 else flank)
-			if ink == flank and i > 2 and (i + k) % 2 == 0:
-				ink = [Color("#dcab46"), Vector2(Models.HERO, 0.8)]
-			quad(at.call(form[i], k), at.call(form[i], k + 1), at.call(form[i + 1], k + 1), at.call(form[i + 1], k), ink, Vector3(0, sin(TAU * (k + 0.5) / AROUND), cos(TAU * (k + 0.5) / AROUND)))
-	var lips := [Color("#e58a6a"), Vector2(Models.HERO, 0.5)]
-	for k in 14:  # an O of a mouth
-		var a := TAU * k / 14.0
-		_ball(Vector3(-0.418, 0.022 + sin(a) * 0.036, cos(a) * 0.030), 0.017, lips)
-	_ball(Vector3(-0.408, 0.022, 0.0), 0.026, fixed(Color("#3a1210")))
-	for sgn: float in [-1.0, 1.0]:
-		_ball(Vector3(-0.318, 0.092, 0.068 * sgn), 0.040, [Color("#d8d8d2"), Vector2(Models.HERO, 0.7)])
-		_ball(Vector3(-0.336, 0.096, 0.094 * sgn), 0.021, fixed(Color("#101014")))
-		tube(Vector3(-0.395, 0.0, 0.030 * sgn), Vector3(-0.425, -0.055, 0.060 * sgn), 0.006, lips, 5)
-		_fin([Vector3(-0.19, -0.02, 0.105 * sgn), Vector3(-0.10, -0.035, 0.112 * sgn), Vector3(-0.055, -0.105, 0.215 * sgn), Vector3(-0.13, -0.105, 0.205 * sgn)], fin)
-	_fin([Vector3(-0.09, 0.215, 0), Vector3(0.17, 0.140, 0), Vector3(0.20, 0.215, 0), Vector3(-0.04, 0.315, 0)], fin)
-	_fin([Vector3(0.32, 0.120, 0), Vector3(0.32, 0.050, 0), Vector3(0.44, 0.110, 0), Vector3(0.53, 0.300, 0)], fin)
-	_fin([Vector3(0.32, 0.120, 0), Vector3(0.32, 0.050, 0), Vector3(0.53, -0.055, 0), Vector3(0.44, 0.110, 0)], fin)
-	# The hat, over one eye.
-	var red := [Color("#d3241d"), Vector2(Models.HERO, 0.4)]
-	var fur := [Color("#c9cbd0"), Vector2(Models.HERO, 0.6)]
-	var path := [[Vector3(-0.255, 0.168, 0.0), 0.098], [Vector3(-0.250, 0.235, 0.0), 0.080], [Vector3(-0.225, 0.300, 0.012), 0.056], [Vector3(-0.170, 0.345, 0.035), 0.032], [Vector3(-0.105, 0.335, 0.055), 0.013]]
-	first = pos.size()
-	for i in path.size() - 1:
-		for k in 16:
-			var at := func(row: Array, n: int) -> Vector3: return (row[0] as Vector3) + Vector3(cos(TAU * n / 16.0), 0.0, sin(TAU * n / 16.0)) * float(row[1])
-			quad(at.call(path[i], k), at.call(path[i], k + 1), at.call(path[i + 1], k + 1), at.call(path[i + 1], k), red, Vector3(cos(TAU * (k + 0.5) / 16.0), 0.25, sin(TAU * (k + 0.5) / 16.0)))
+	for i in rows.size() - 1:
+		for k in SIDES:
+			var at := func(r: Array, n: int) -> Vector3: return Vector3(cos(TAU * n / SIDES) * float(r[1]), sin(TAU * n / SIDES) * float(r[1]), r[0])
+			var a := TAU * (k + 0.5) / SIDES
+			var slope := (float(rows[i][1]) - float(rows[i + 1][1])) / maxf(float(rows[i][0]) - float(rows[i + 1][0]), 0.0001)
+			quad(at.call(rows[i], k), at.call(rows[i], k + 1), at.call(rows[i + 1], k + 1), at.call(rows[i + 1], k), ink, Vector3(cos(a), sin(a), -slope).normalized())
 	smooth_from(first)
-	for k in 14:
-		_ball((path[0][0] as Vector3) + Vector3(cos(TAU * k / 14.0), 0.0, sin(TAU * k / 14.0)) * 0.098, 0.030, fur)
-	_ball(Vector3(-0.092, 0.318, 0.058), 0.042, fur)
 
 
-func _fin(p: Array[Vector3], ink: Array) -> void:
-	var n := (p[1] - p[0]).cross(p[2] - p[0]).normalized()
-	for sgn: float in [-1.0, 1.0]:
-		quad(p[0] + n * 0.006 * sgn, p[1] + n * 0.006 * sgn, p[2] + n * 0.002 * sgn, p[3] + n * 0.002 * sgn, ink, n * sgn)
+## The game's own boar (boar_models.gd) taken apart at the nape, so its head can turn: self-lit like the rest
+## of the load, because a small lamp near many others is dropped from shot to shot.
+func boar_part(front: bool) -> void:
+	var a: Array = Boar.mesh().surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var ids: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var shift := Dancing.NAPE if front else Vector3.ZERO
+	for i in range(0, ids.size(), 3):
+		var k := ids[i]
+		var bone := int(uv[k].y + 0.5)
+		if (bone == Boar.HEAD or bone == Boar.EAR) == front:
+			tri(v[k] - shift, v[ids[i + 1]] - shift, v[ids[i + 2]] - shift, [Color(minf(c[k].r * 1.28, 1.0), minf(c[k].g * 1.25, 1.0), minf(c[k].b * 1.20, 1.0)), Vector2(Models.HERO, 0.3)], n[k])
+
+
+## A tall paper cone in gold and red with a pompom, between the ears.
+func party_hat() -> void:
+	var foot := Vector3(0.05, 1.03, -0.50) - Dancing.NAPE
+	var tip := foot + Vector3(0.05, 0.46, 0.06)
+	var gold := [Color("#e8b02e"), Vector2(Models.HERO, 0.8)]
+	var red := [Color("#d3241d"), Vector2(Models.HERO, 0.5)]
+	const SIDES := 24
+	for i in 6:
+		for k in SIDES:
+			var at := func(row: int, m: int) -> Vector3:
+				var t := row / 6.0
+				var r := 0.165 * (1.0 - t) + 0.004
+				return foot.lerp(tip, t) + Vector3(cos(TAU * m / SIDES) * r, 0.0, sin(TAU * m / SIDES) * r)
+			var o := TAU * (k + 0.5) / SIDES
+			quad(at.call(i, k), at.call(i, k + 1), at.call(i + 1, k + 1), at.call(i + 1, k), gold if (i + k / 4) % 2 == 0 else red, Vector3(cos(o), 0.35, sin(o)))
+	var fluff := [Color("#efe9dc"), Vector2(Models.HERO, 0.5)]
+	for k in 12:
+		_ball(foot + Vector3(cos(TAU * k / 12.0), 0.0, sin(TAU * k / 12.0)) * 0.165, 0.040, fluff)
+	_ball(tip, 0.075, fluff)
 
 
 ## Big coloured lamps on a wire: along the gutter, down the pillars, round the bonnet and the waist.

@@ -2509,16 +2509,7 @@ void fragment() {
 			float most = max(glow.r, max(glow.g, glow.b));
 			bool palace = distance(world_pos.xz, floodlit.xy) < floodlit.z;
 			float along = abs(wn.x) > abs(wn.z) ? world_pos.z : world_pos.x;
-			if (!palace && UV.y > 11.0 && most < 0.10) {
-				vec2 grid = vec2(along / 2.7, UV.y / 3.6);
-				vec2 id = floor(grid);
-				vec2 f = abs(fract(grid) - 0.5);
-				float floor_on = step(0.52, hash12(vec2(id.y * 1.7, floor(along / 45.0) + 3.0)));
-				float room_on = step(mix(0.80, 0.42, floor_on), hash12(vec2(floor(id.x / 2.0), id.y) + 9.1));
-				float pane = (1.0 - smoothstep(0.40, 0.44 + px, f.x)) * (1.0 - smoothstep(0.26, 0.30 + px, f.y));
-				vec3 tone = mix(vec3(1.0, 0.72, 0.40), vec3(0.72, 0.86, 1.0), step(0.55, hash12(id * 0.37 + 4.0)));
-				glow += tone * 0.85 * room_on * pane * film_lit;
-			} else if (!palace && UV.y < 13.0 && most > 0.35 && (mode == M_GLASS || mode == M_PAVILION || mode == M_SKIN)) {
+			if (!palace && UV.y < 13.0 && most > 0.35 && (mode == M_GLASS || mode == M_PAVILION || mode == M_SKIN)) {
 				float level = fract(max(UV.y - 0.3, 0.0) / 4.4);
 				float bay = along / 2.2;
 				float key = hash12(vec2(floor(bay), floor(UV.y / 4.4)) + 1.3);
@@ -2535,6 +2526,13 @@ void fragment() {
 				float room = 0.25 + 0.75 * hash12(floor(vec2(along / 2.7, UV.y / 3.6)) + 2.7);
 				glow *= mix(0.05, 0.5 * room, step(f.x, 0.43) * step(f.y, 0.36));
 			}
+			if (!palace && UV.y > 6.0 && most > 0.02) {
+				// The house's own windows, all in lamp light: white and bluish panes read as noise on film.
+				// Neon and light shows (saturated) keep their colours.
+				float grey = max(glow.r, max(glow.g, glow.b));
+				float pale = smoothstep(0.42, 0.62, min(glow.r, min(glow.g, glow.b)) / max(grey, 0.001));
+				glow = mix(glow, grey * vec3(1.0, 0.74, 0.42), pale * 0.85);
+			}
 		}
 		glow /= 1.0 + film_lit * 0.55 * max(glow.r, max(glow.g, glow.b));  // neon and tree lights keep their colour on film
 		EMISSION = glow * lights_on;
@@ -2548,8 +2546,8 @@ void fragment() {
 		} else if (!walls && world_pos.y > 26.0 && max(EMISSION.r, max(EMISSION.g, EMISSION.b)) < 0.06) {
 			vec2 grid = vec2(along / 2.7, world_pos.y / 3.6);
 			vec2 f = abs(fract(grid) - 0.5);
-			float room_on = step(0.62, hash12(vec2(floor(grid.x / 2.0), floor(grid.y)) + 9.1));
-			EMISSION += vec3(1.0, 0.76, 0.46) * 0.7 * room_on * step(f.x, 0.42) * step(f.y, 0.28) * lights_on;
+			float room_on = step(0.72, hash12(floor(grid) + 9.1));
+			EMISSION += vec3(1.0, 0.76, 0.46) * 0.6 * room_on * step(f.x, 0.42) * step(f.y, 0.28) * lights_on;
 		}
 	}
 #ifndef BUILDING_LITE
