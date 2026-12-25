@@ -1,5 +1,5 @@
 """The chair race (chair_race.gd): the meeting on the 45th floor of the Spire that three people roll out of on their
-chairs, Kasia from HR who looks up once, and the invitation that comes afterwards. Nobody here shows a feeling.
+chairs, Kasia from HR who looks up once, and the invitation that comes afterwards: whoever was out has got the job. Nobody here shows a feeling.
 
 usage: python3 chairs.py FRAMES.npz [scene ...]   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
 
@@ -127,13 +127,13 @@ finish_room()
 
 
 def slide(im, n, last=False):
-    """What is on the screen: synergy, as two arrows that go round, and how much of it is left."""
+    """What is on the screen: the topic, who takes it, how much of it is left; at the end, who got it."""
     d = ImageDraw.Draw(im)
     d.rectangle((9, 18, 58, 46), PAGE)
     if last:
-        write(im, 10, 27, "PYTANIA?", TEAL)
+        write(im, 16, 23, "KTO?", LINE), write(im, 22, 33, "WY", TEAL)
     else:
-        write(im, 10, 20, "SYNERGIA", TEAL)
+        write(im, 19, 20, "TEMAT" if n < 48 else "KTO?", TEAL)
         for i, h in enumerate((4, 7, 5, 10) if n % 2 else (6, 4, 9, 7)):
             d.rectangle((12 + i * 5, 43 - h, 14 + i * 5, 43), AMBER if i == n % 4 else LINE)
         d.line((36, 33, 53, 33), LINE), d.line((36, 36, 50, 36), LINE)
@@ -193,10 +193,10 @@ def view(im, x0):
 # --- before the race ---------------------------------------------------------------------------------
 
 
-def m_synergy():
-    """The city at dusk, slide 47 of 112. He turns to the screen; the next slide is the same."""
+def m_meeting():
+    """The city at dusk, slide 47 of 112: the topic. The next one asks who takes it, and everybody has something to read."""
     for f in range(34):
-        im = room(f, 47 if f < 24 else 48)
+        im = room(f, 47 if f < 7 else 48)
         put(im, DIRECTOR[1 if f < 8 else 2 if f < 20 else 3 if f < 27 else 0], 71, 75)
         table(im, f)
         for x, who in SEATS:
@@ -336,7 +336,7 @@ def a_invite():
         d.rectangle((9, 6, 182, 12), (44, 62, 92))
         for i in range(3):
             d.rectangle((12 + i * 5, 8, 14 + i * 5, 10), (120, 146, 178))
-        d.rectangle((15, 17, 88, 74), PAGE), write(im, 19, 21, "SYNERGIA", TEAL)
+        d.rectangle((15, 17, 88, 74), PAGE), write(im, 19, 21, "NOTATKI", TEAL)
         for i in range(6):
             d.rectangle((19, 34 + i * 6, 19 + (58, 44, 62, 36, 54, 48)[i], 35 + i * 6), LINE)
         n = f - 8
@@ -348,7 +348,7 @@ def a_invite():
             d = ImageDraw.Draw(im)
             if n >= 4:
                 write(im, x + 4, 17, "KASIA, HR", WHITE)
-                write(im, x + 6, 30, "KRZESŁA", INK, 2)
+                write(im, x + 6, 30, "TEMAT", INK, 2)
                 write(im, x + 6, 50, "PN 8:00", TEAL)
                 d.rectangle((x + 54, 50, x + 78, 63), LINE), write(im, x + 59, 53, "NIE", (196, 212, 224))
                 on = f >= 45
@@ -371,7 +371,7 @@ def a_kasia():
 
 
 FILMS = {
-    "chairs_out": [m_synergy, m_feet, m_roll, m_kasia],
+    "chairs_out": [m_meeting, m_feet, m_roll, m_kasia],
     "kasia_wait": [f_wait],
     "kasia_ask": [f_ask],
     "kasia_good": [f_good],

@@ -10046,12 +10046,12 @@
   ],
   "chair_kasia": [
     ["A państwo dokąd?", "And where are you off to?", {"only": "where"}],
-    ["Mam drugiego calla.", "I have another call.", {"only": "call"}],
-    ["Udostępniam ekran.", "I'm sharing my screen.", {"only": "screen"}],
+    ["Nie mam na to przestrzeni.", "I don't have the space for this.", {"only": "space"}],
+    ["Wyrzuciło mnie z calla.", "I got dropped from the call.", {"only": "dropped"}],
     ["(nic nie mów i jedź dalej)", "(say nothing and keep rolling)", {"only": "nothing"}],
-    ["Ja mam trzy. Naraz.", "I have three. All at once.", {"only": "call_re"}],
-    ["Widzimy. To pasjans.", "We can see. It's solitaire.", {"only": "screen_re"}],
-    ["Rozumiem. Też bym wyszła.", "I understand. I'd leave too.", {"only": "nothing_re"}],
+    ["Jest przestrzeń. Cały korytarz.", "There's space. A whole corridor.", {"only": "space_re"}],
+    ["Siedzimy w jednej sali.", "We're in the same room.", {"only": "dropped_re"}],
+    ["Rozumiem. Ja mam kredyt.", "I understand. I have a mortgage.", {"only": "nothing_re"}],
     ["Jedziemy", "Let's roll", {"only": "go"}]
   ],
   "pixel_scenes": [
@@ -10084,9 +10084,9 @@
     ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}],
     ["Dyrektor", "The director", {"only": "who_director"}],
     ["Kasia z HR", "Kasia from HR", {"only": "who_kasia"}],
-    ["Jeszcze jedno słowo o synergii.", "Just one more word on synergy.", {"only": "chairs_synergy"}],
-    ["Są pytania?", "Any questions?", {"only": "chairs_questions"}],
-    ["Poniedziałek, ósma. Temat: krzesła.", "Monday, eight o'clock. Subject: chairs.", {"only": "chairs_monday"}],
-    ["Proszę przyjść ze swoim.", "Please bring your own.", {"only": "chairs_own"}]
+    ["Kto zaopiekuje temat?", "Who'll take ownership of this?", {"only": "chairs_who"}],
+    ["Super. Temat zaopiekowany.", "Great. Somebody owns it now.", {"only": "chairs_taken"}],
+    ["Kto wyszedł, ten ma temat.", "Whoever left, owns it.", {"only": "chairs_yours"}],
+    ["Krzesła już państwo mają.", "You already have the chairs.", {"only": "chairs_have"}]
   ]
 }

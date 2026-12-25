@@ -90,7 +90,7 @@ extends "res://scripts/activity.gd"
 ## `chair_floor` remembers the last floor picked. `:tier:low|medium|high|ultra` forces only the floor profile.
 ##
 ## The pixel scenes (F 2026-12-24, skill pixel-scene): the first visit, and the story's, begin in a meeting on the
-## floor (`chairs_out`): three chairs roll out of it, Kasia from HR looks up and asks where to (pixel_talk.gd; any
+## floor (`chairs_out`): somebody has to take a task on, three chairs roll out, Kasia from HR looks up and asks where to (pixel_talk.gd; any
 ## answer, or none, leads to the race), and after the race comes her invitation (`chairs_back`), then Zenek. They show
 ## from the lift, by day only (after hours nobody is there), never in a replay, a DEV race or a scripted visit.
 ##
@@ -140,7 +140,7 @@ const ROW_ID := "job_chairs"
 const MEDALS := 3
 ## Kasia from HR: her words (dialogue.json) and the answers in their order; saying nothing is the right one.
 const KASIA_WORDS := "chair_kasia"
-const KASIA_ANSWERS: Array[String] = ["call", "screen", "nothing"]
+const KASIA_ANSWERS: Array[String] = ["space", "dropped", "nothing"]
 ## COTAM's green (street_meet.gd's, the messenger parody's pins).
 const COTAM_GREEN := Color("#2fd36b")
 
