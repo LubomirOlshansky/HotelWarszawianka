@@ -961,6 +961,14 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 3))
 	perf_row.add_child(koszyki_above)
+	# The rally stage on Karowa (rally.gd), from behind the car and from above, to compare (F 2026-12-25).
+	for v: Array in [[1, "RAJD", "RALLY"], [2, "RAJD KAMERA MIASTA", "RALLY CITY CAMERA"]]:
+		var stage := _word_button(v[1], v[2])
+		stage.name = "rally_%d" % v[0]
+		stage.pressed.connect(func():
+			close()
+			changed.emit("rally", v[0]))
+		perf_row.add_child(stage)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.

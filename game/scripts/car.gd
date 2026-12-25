@@ -203,7 +203,9 @@ const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0]}
+## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
+var rally: RefCounted
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
 const HALF := Vector2(0.9, 2.0)
 var half := HALF
@@ -815,6 +817,8 @@ func _step(dt: float) -> void:
 	var fwd := _forward()
 	var speed := vel.dot(fwd)
 	var gas := clampf(throttle, 0.0, 1.0)
+	var heading_in := rotation.y
+	var vel_in := Vector2(vel.x, vel.z)
 	# The speed the gas asks for (a share of top speed); a big point-to-steer turn caps it.
 	_nitro_tick(dt)
 	if nitro_on:
@@ -948,6 +952,17 @@ func _step(dt: float) -> void:
 		var g := (drift_grip if brake_now and speed > 10.0 else grip) * road_grip()
 		lateral *= exp(-g * dt)
 	vel = fwd * speed + lateral
+	if rally != null:
+		# In place of all the above: the walls, the heights and the looks below are the car's own.
+		var stands := parked and vel_in.length() < 1.0  # held on the start line: the brake is no reverse there
+		rotation.y = rally.step(heading_in, Vector2.ZERO if stands else vel_in, clampf(steer, -1.0, 1.0), clampf(throttle, 0.0, 1.0), braking and not stands, dt)
+		vel = Vector3(rally.vel.x, 0.0, rally.vel.y)
+		yaw_rate = rally.yaw_rate
+		fwd = _forward()
+		speed = vel.dot(fwd)
+		lateral = vel - fwd * speed
+		slip = lateral.length()
+		brakes_on = braking
 
 	velocity = vel
 	move_and_slide()
@@ -1552,6 +1567,8 @@ func relocate(to: Transform3D) -> void:
 		nitro_on = false
 		_clear_contact_state()
 		_clear_snow_motion()
+		if rally != null:
+			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
 
@@ -1578,6 +1595,8 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	if rally != null:
+		rally.reset()
 	_body.position.y = 0.0
 	_bounce = 0.0
 	_last_xz = Vector2.INF

@@ -82,6 +82,8 @@ var car_view: Callable
 ## The people on the footways (pedestrians.gd); null in some checks.
 var walkers: Node3D
 var lend_view: Callable
+## The parked cars and fences that break (soft_things.gd); null in some checks.
+var soft_things: Node
 ## The hour of the local clock (time_of_day.gd), 0 to 24.
 var hour: Callable
 ## The hour of the city's life (city_life.gd `hour_now`; 12.0 when there is none, as with

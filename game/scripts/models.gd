@@ -2397,6 +2397,8 @@ static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: boo
 		return player_bike_meshes(paint, stripes)
 	if kind == "player_ogorek":
 		return ogorek_meshes()
+	if kind == "player_rajdowka":
+		return _rally_car_meshes()
 	if SCULPT.has(kind):
 		return _sculpt_meshes(kind, paint, stripes, wing)
 	var s := Shape.new()
@@ -2608,6 +2610,24 @@ static func ogorek_meshes() -> Array[ArrayMesh]:
 		for part in parts:
 			_ogorek.append(part.mesh(true))
 	return _ogorek
+
+
+static var _rally_car: Array[ArrayMesh] = []
+
+
+## The car rally.gd lends (data/show_cars/rajdowka.json), with lamps of its own that can be switched. show_cars.gd is loaded
+## only then: it preloads this script.
+static func _rally_car_meshes() -> Array[ArrayMesh]:
+	if _rally_car.is_empty():
+		var body: ArrayMesh = (load("res://scripts/show_cars.gd") as GDScript).call(&"mesh", "rajdowka")
+		var box := body.get_aabb()
+		var heads := Shape.new()
+		var tails := Shape.new()
+		for x: float in [-0.62, 0.62]:
+			heads.box(Vector3(x, 0.66, box.position.z + 0.06), Vector3(0.3, 0.14, 0.1), fin(Color("#fff2d0"), LIT_SIGN))
+			tails.box(Vector3(x, 0.84, box.end.z - 0.06), Vector3(0.26, 0.12, 0.1), fin(Color("#ff2a22"), LIT_SIGN))
+		_rally_car = [body, heads.mesh(), tails.mesh()]
+	return _rally_car
 
 
 static var _rival_meshes: Dictionary[int, ArrayMesh] = {}
