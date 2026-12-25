@@ -9,6 +9,7 @@ const Player := preload("res://scripts/padel3d/player.gd")
 const Tally := preload("res://scripts/padel3d/tally.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
+const Guest := preload("res://scripts/padel3d/guest3d.gd")
 ## The original's recorded shots, packed by tools/padel3d_fixtures.py; a missing one fails the check.
 const TRACES: String = "res://tools/fixtures/padel3d_traces/"
 const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &"Glass first", &"Fence first"]
@@ -31,6 +32,7 @@ func _initialize() -> void:
 	_interception_intent()
 	_service_drop()
 	_point_breaks()
+	_boar_visit()
 	_serve_returns()
 	_missed_serves()
 	_power_and_pairs()
@@ -844,6 +846,45 @@ func _point_breaks() -> void:
 
 
 ## Replay the recorded power, aim and depth grid through the human release path.
+## The boar (guest3d.gd): she comes only into a rally that counts for one plain point, a ball she stops costs
+## nobody anything and the same server opens again, and she always goes home.
+func _boar_visit() -> void:
+	var idle: Match = Match.new(&"quick", 5, 1, [false, false, false, false])
+	_expect(not idle.let_again() and idle.phase == &"ready", "A let was given with no ball in play")
+	for golden: bool in [false, true]:
+		var sim: Match = Match.new(&"quick", 5, 1, [false, false, false, false])
+		var points: Vector2i = Vector2i(3, 3) if golden else Vector2i(1, 2)
+		sim.score.points = points
+		var server: int = sim.score.server()
+		var ball: MeshInstance3D = MeshInstance3D.new()
+		var boar: Guest = Guest.new(ball)
+		boar.reset(5)
+		for i: int in 3:
+			boar.point()
+		_fixture(sim, Vector3(1.0, 0.4, 3.0), Vector3(0.0, 0.0, 0.1))
+		sim.rally_hits = Guest.HITS
+		var news: PackedStringArray = []
+		for tick: int in 120 * 20:
+			boar.step(1.0 / 120.0, sim)
+			if boar.news != "":
+				news.append(boar.news)
+			if boar.news == "take":
+				_expect(sim.let_again(), "The boar's let was refused in a rally")
+				_expect(sim.phase == &"point" and sim.score.points == points and sim.score.server() == server and sim.serve_attempt == 1,
+					"The boar's let changed the score, the server or the serve")
+			if not boar.here() and not news.is_empty():
+				break
+		if golden:
+			_expect(news.is_empty(), "The boar came into a deciding point")
+		else:
+			_expect(news == PackedStringArray(["in", "take"]) and not boar.here(), "The boar's visit went %s, still here %s" % [news, boar.here()])
+			for tick: int in Match.STOLEN_TICKS + 2:
+				sim.step()
+			_expect(sim.phase == &"ready" or sim.phase == &"serve", "No serve after the boar's let")
+		boar.free()
+		ball.free()
+
+
 func _serve_returns() -> void:
 	const TARGET: Array[float] = [78.0, 94.0, 98.0]
 	var trace: Variant = _trace_json("serves")
