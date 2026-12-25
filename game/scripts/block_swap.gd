@@ -34,7 +34,7 @@ static func picked(m: Node, save_now: bool) -> bool:
 	if _wanted(m) == Tiers.blocks:
 		return false
 	if m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet):
-		m.hud.toast("Nowe miasto po ponownym starcie gry", "The new city loads the next time you start the game")
+		m.hud.toast("Nowe miasto po ponownym starcie", "New city after a restart")
 		return false
 	m.settings.quality = m.quality_choice
 	_choice = m.quality_choice
