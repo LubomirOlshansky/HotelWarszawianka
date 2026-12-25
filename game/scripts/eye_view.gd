@@ -50,10 +50,6 @@ const CABIN_DOWN := 4.0
 ## How far the lens sees (m), by quality (tiers.gd LOW .. EXPERIMENTAL). post.gdshader fades the last
 ## half of it into the sky, so nothing is seen cut off.
 const SIGHT: Array[float] = [260.0, 340.0, 480.0, 600.0, 680.0]
-## The high camera looks down, so the road leaves the picture sooner: a shorter sight draws less.
-const HIGH_SIGHT: Array[float] = [180.0, 230.0, 300.0, 380.0, 440.0]
-## The sun's shadow map covers this far from the lens (the follow camera's covers its whole depth).
-const SHADOW_FAR := 110.0
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
 ## fence, a lamp or a parked car in between only passes by.
 const WALLS: Array[StringName] = [&"building", &"lod2", &"small_building", &"landmark", &"tunnel", &"portal", &"pier", &"struct_wall", &"pocket", &"garage_door"]
@@ -71,6 +67,8 @@ var _back := 1.0  ## the share of the way back to its place the camera stands at
 var _low := false  ## a deck too low for the high camera stands over it or the car
 var _asked := 0
 var _cleared := false
+var _dressed := false
+var _own := {}  ## material -> its shader for the view from above
 var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
@@ -127,10 +125,10 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
 	on = true
 	_far_shadow = sun.directional_shadow_max_distance
-	sun.directional_shadow_max_distance = SHADOW_FAR
+	sun.directional_shadow_max_distance = float(Tiers.value(quality, "lens_shadow"))
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	var high := mode == FollowCamera.VIEW_HIGH
-	cam.far = (HIGH_SIGHT if high else SIGHT)[clampi(quality, 0, SIGHT.size() - 1)]
+	cam.far = float(Tiers.value(quality, "lens_sight")) if high else SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
 	if high and map != null:
 		if _asked % DECK_EVERY == 0:
 			_low = _low_deck(map, car.global_position, yaw)
@@ -148,6 +146,7 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 ## fixture.gdshader `lens_fade`): `map`'s crowns, trunks and lamps, `car_view` the car in the camera's own space. Every frame; back as they were once
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
+	_dress(map)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
 	if not clear and not _cleared:
 		return
@@ -161,6 +160,18 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 		m.set_shader_parameter("lens_fade", float(clear))
 		if m != map.leaf_material:  # main.gd aims the leaves itself
 			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
+
+
+## The ground and the houses take their shaders for this view, and give them back with the lens.
+func _dress(map: Object) -> void:
+	if on == _dressed:
+		return
+	_dressed = on
+	for m: ShaderMaterial in [map.building_material, map.flat_material]:
+		if on:
+			_own[m] = m.shader
+		var plain := int(Tiers.value(Tiers.level, "lens_plain", 1))
+		m.shader = GpuQuirks.street_shader(_own[m], plain > 1) if on and plain > 0 else _own[m]
 
 
 ## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is

@@ -2444,9 +2444,11 @@ void fragment() {
 		bool cut;
 		col = landmark(mode, param, profile, col, UV, style.y, walls, world_pos,
 				pixel, wn, eye, reflection_emission, glow, cut);
+#ifndef STREET_LENS_SOLID
 		if (cut) {
 			discard;
 		}
+#endif
 	} else if (!walls) {
 		// Roofs: their material (RF1, docs/design/roofs.md).
 		col = roof_surface(col, COLOR.rgb, normalize(world_n), style_x);
@@ -2523,6 +2525,7 @@ void fragment() {
 	EMISSION += reflection_emission;
 #endif
 
+#ifndef STREET_LENS
 	if (!IN_SHADOW_PASS) {
 		if (ghost_debug == 1) {
 			ALBEDO = vec3(0.0);
@@ -2577,4 +2580,5 @@ void fragment() {
 			EMISSION = srgb_to_linear(mix(INNER_NIGHT, INNER_DAY, daylight));
 		}
 	}
+#endif
 }
