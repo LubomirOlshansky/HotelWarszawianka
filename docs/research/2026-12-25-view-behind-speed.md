@@ -4,9 +4,9 @@ F, 2026-12-25: research and speed up the view from behind (follow_camera.gd VIEW
 
 ## 1. Question
 
-- **Player problem**: the view test (docs/plans/2026-12-25-view-test.md) offers this view only to a phone that holds
-  48 fps from above and drops it under 40. About two thirds of the Android players of the last 14 days ran at Low
-  or Medium; Medium averaged 40 fps from above, so most of them would never see it.
+- **Player problem**: none yet: the view is a DEV switch for F's own test and in no player's game (F, 2026-12-25). If it ever
+  goes to players, about two thirds of the Android players of the last 14 days ran at Low or Medium, and Medium
+  averaged 40 fps already from above.
 - **Today**: A56 at High, standing by day: 60.5 fps from behind, 81.5 from above (24 Dec), about 4.3 ms a frame.
   Cloud bench, same level: 228 draw calls against 160, 1.25 M triangles against 0.99 M.
 - **Limits**: one city for both views, no new detail or loss of landmarks, the look at High stays.
@@ -29,6 +29,11 @@ F, 2026-12-25: research and speed up the view from behind (follow_camera.gd VIEW
   ghost, the deck ghost, the tunnel cut) never open behind the car, yet every pixel ran their tests and their `discard`.
 - **Copy, built**: how far the lens sees and its shadows reach are now values of each quality level (tiers.gd
   `lens_sight`, `lens_shadow`).
+- **Copy, built**: a shorter sight on weaker phones, 170 m at Medium (it was 230) and 140 m at Low (180); the haze already covers
+  what goes. Cloud, Marszałkowska by day at Medium, 160 m against 230: 99 draw calls instead of 120, 0.69 M triangles instead
+  of 0.84 M. High keeps 300 m: at 200 the far skyline is gone.
+- **Later, before players get it**: the view's shaders compiled ahead of time. The first switch to it in the cloud, with nothing
+  saved from earlier runs, stopped the picture for 9 s before this work and 15 s with it (a phone compiles faster; not measured there).
 - **Not now**: a stored list of what each street can see, or boxes that hide what is behind houses. Both need a new bake,
   and an open city has no fixed track.
 - **Not do**: a flat painted skyline. The Palace and the towers are the point of the view.
