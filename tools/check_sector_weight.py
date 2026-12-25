@@ -22,6 +22,10 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
 streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
 
+2026-12-25, the first race's houses (street set nowogrodzka, #2087): s_-1_0 recorded in bytes only, 5278887 -> 6115583
+(+16 %, CI's bake): Bracka and the east half of Nowogrodzka with windows, balconies and roofs of their own in place
+of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack; --probe shows no new draw calls.
+
 2026-12-24, Karowa and the riverbank joined: s_0_-3 recorded in bytes only, 1483196 -> 1637554 (+10 %, a cloud
 bake of the joined branch): the glass front of Elektrownia, the bank at Skwer Cubryny and the two Leszczyńska
 houses. Nodes 73 and pieces 55, one more of each than before them.
