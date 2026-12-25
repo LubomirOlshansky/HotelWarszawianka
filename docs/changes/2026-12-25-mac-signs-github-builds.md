@@ -4,7 +4,7 @@
 - found: `release.sh --github` is opt-in until a `--no-upload` run on the Mac has signed both apps; then make it the default
 
 ## Decisions
-- none yet: F's card of 2026-12-25 (the Mac signs and uploads) gets its record when GitHub's builds become the default
+- none: opt-in until it passes on the Mac; the record comes when GitHub builds become the default
 
 ## Evidence
 - `release_github.py --selftest` (encrypt and open, another commit, another key, a changed file, re-signing an AAB) and `store_presets.py --selftest` pass
