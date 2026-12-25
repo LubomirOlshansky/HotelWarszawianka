@@ -756,6 +756,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
     print("quay_water: " + quay_water.apply(out))
+    # Lane lines and the cars' lanes led through every lane change (F 2026-12-23), before road_layers,
+    # which makes the wheel tracks from these lines.
+    import lane_lines
+    print("lane_lines: " + lane_lines.apply(out))
     # The road's layers made to agree, last of the road passes (F 2026-12-23): tram beds and grass off
     # the asphalt, the white line along kerbs a dark gutter, lane lines ended before a jog, wheel tracks.
     import road_layers
