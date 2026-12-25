@@ -552,7 +552,6 @@ zaglebie_row.md
 zamek.md
 zegar.md
 zielonoswiatkowy.md
-zlota44.md
 znp.md
 zoo_akwarium.md
 zoo_brama.md
