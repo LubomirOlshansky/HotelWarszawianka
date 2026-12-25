@@ -898,7 +898,7 @@ func _build_aleje11_19(site: Dictionary) -> void:
 	for k in 3:
 		var ring := kit_ccw(rings[k])
 		_prism(ring, g - 0.4, g + A11_FOOT, Color("#a89c84"), none, M_STONE)
-		_prism(ring, g + A11_FOOT, g + A11_TOP - (0.0 if k == 0 else 1.4), A11_WALL if k == 0 else A11_YARD, AJ_ROOF, M_STONE, M_STONE)
+		_prism(ring, g + A11_FOOT, g + A11_TOP - (0.0 if k == 0 else 1.4), A11_YARD, AJ_ROOF, M_STONE, M_STONE)
 		_collide(ring)
 	var w := kit_front_out(Vector2(-496.1, 369.2), Vector2(-394.8, 335.0), north)
 	var bays := A11_BAYS.reverse()
