@@ -1876,6 +1876,22 @@ static func extra_wilcza(st: SurfaceTool, xf: Transform3D, e: Dictionary, w: flo
 						pane(st, xf, at + Vector3(k * (ww * 0.25 + 0.02), 0, 0.03), ww * 0.5 - 0.05, wh, Color("#cfbb8c") if lit else ink, Models.LIT_WINDOW if lit else Models.FIXED)
 					if r < int(e.get("sills", rows)):
 						box(st, xf, at + Vector3(0, -wh * 0.5 - 0.16, 0.06), Vector3(ww + 0.36, 0.12, 0.2), paint)
+		"surrounds":
+			# Flat stone frames standing out round windows, `cols` by `rows` of them over the field `w` by `h`: seen aslant they
+			# are what gives a plain wall its depth.
+			var skip: Array = e.get("skip", [])
+			var ww := float(e["win_w"])
+			var wh := float(e["win_h"])
+			var cols := int(e["cols"])
+			var rows := int(e["rows"])
+			for r in rows:
+				for c in cols:
+					if skip.has(float(c)):
+						continue
+					var own := xf * Transform3D(Basis.IDENTITY, Vector3(w * ((c + 0.5) / cols - 0.5), h * r / rows + float(e.get("foot", 0.8)), FACE))
+					for s: float in [-1.0, 1.0]:
+						box(st, own, Vector3(s * (ww * 0.5 + 0.1), wh * 0.5, 0.06), Vector3(0.2, wh + 0.4, 0.2), paint)
+						box(st, own, Vector3(0, wh * 0.5 + s * (wh * 0.5 + 0.1), 0.07), Vector3(ww + 0.1, 0.2, 0.22), paint)
 		"yardfence":
 			# A yard's black iron fence, `h` high, and thick shrubs behind it, `deep` m of them, that hide the low wall the
 			# city draws there. `tall`: how high the shrubs grow.
@@ -1911,7 +1927,7 @@ static func extra_wilcza(st: SurfaceTool, xf: Transform3D, e: Dictionary, w: flo
 			box(st, own, Vector3(0, h * 0.5, r * 0.94), Vector3(0.07, h, 0.07), ink)
 
 
-## More stands: "lime" a slim street tree, bare to 4 m so that a shop shows under it; "bush" a yard's big light green
+## More stands: "archtree" a big street tree whose loose crowns reach over the road; "lime" a slim street tree, bare to 4 m so that a shop shows under it; "bush" a yard's big light green
 ## bush; "baretree" a tall yard tree in April; "tarp" a building site's white sheet with its trades.
 static func stand_wilcza(st: SurfaceTool, xf: Transform3D, kind: String, long: float, tint: Color) -> bool:
 	match kind:
@@ -1932,6 +1948,20 @@ static func stand_wilcza(st: SurfaceTool, xf: Transform3D, kind: String, long: f
 			_crown(st, xf * Transform3D(Basis(Vector3.UP, 1.5), Vector3(long * 0.3, 9.0, -1.2)), Vector3(long * 0.33, 2.1, long * 0.36), tint.darkened(0.08))
 			_crown(st, xf * Transform3D(Basis(Vector3.UP, 2.3), Vector3(-long * 0.34, 8.5, -1.4)), Vector3(long * 0.27, 1.8, long * 0.27), tint.lightened(0.05))
 			box(st, xf, Vector3(0, 0.05, 0), Vector3(1.6, 0.12, 1.4), Color("#6d5b48"))
+		"archtree":
+			# A big street tree in young leaf that reaches over the road: five boughs in a fan and seven loose crowns with sky
+			# between them, `long` across. No leaf hangs under 7.6 m, so the shops show under it and the lens passes.
+			var bark := Color("#54483c")
+			_bough(st, xf, Vector3(0, -0.1, 0), Vector3(0.12, 4.2, 0.1), 0.44, bark)
+			_bough(st, xf, Vector3(0.12, 4.1, 0.1), Vector3(0, 7.4, 0.3), 0.34, bark)
+			for b: Array in [[-0.36, 9.2, 0.2], [0.34, 9.0, 0.7], [-0.12, 10.6, 1.6], [0.14, 10.8, -0.8], [0.0, 9.4, 2.6]]:
+				_bough(st, xf, Vector3(0.04, 5.6 + 0.12 * float(b[1]), 0.25), Vector3(long * float(b[0]), b[1], b[2]), 0.18, bark)
+			for c: Array in [[-0.36, 9.5, 0.2, 0.25, 1.7], [0.35, 9.3, 0.7, 0.26, 1.6], [-0.14, 11.2, 1.6, 0.29, 1.9], [0.16, 11.4, -0.7, 0.28, 1.8],
+					[0.0, 9.6, 3.2, 0.26, 1.5], [0.02, 12.9, 0.5, 0.24, 1.4], [-0.2, 9.8, -1.6, 0.22, 1.4]]:
+				var r := long * float(c[3])
+				var hue := tint.lightened(0.1) if float(c[1]) > 11.0 else tint.darkened(0.05) if float(c[2]) < 0.5 else tint
+				_crown(st, xf * Transform3D(Basis(Vector3.UP, float(c[0]) * 9.0), Vector3(long * float(c[0]), c[1], c[2])), Vector3(r, c[4], r * 0.92), hue)
+			box(st, xf, Vector3(0, 0.05, 0), Vector3(1.5, 0.12, 1.4), Color("#6d5b48"))
 		"bush":
 			_blob(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(long * 0.42, 1.9, long * 0.4), tint)
 			_blob(st, xf * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-long * 0.28, 1.2, 0.3)), Vector3(long * 0.3, 1.3, long * 0.3), tint.darkened(0.12))

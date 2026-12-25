@@ -46,7 +46,7 @@ From refs/nest/3dtiles/nest_top.png: a white rim round a pale timber terrace, a 
 
 ## 5. Colour and material
 
-Wall: sky glass #7f9dba clouded with #a6b9cb on the upper blocks; the lower one is the darkest, charcoal to bottle green, #1f2d2f with #3a4f52 (the shader lays a sixth of the sky over both), a greenish foot strip #2f443e. Accent: the dark seam and shop floor #2c3135 and #24272a. Frames: aluminium #8b9296 on the nose, the block edges and all of the lower block, #59656e on the long sides above it. Core: five blue slate greys from #4d555b to #768187. Panes are M_PANE; those that stay dark at night are closed shop glass (M_PAVILION + 0.96875), so their colour by day is ours; an office that lights up is matched to them by day (`kit_raked_curtain` with a `sky`). The rest is M_STONE.
+Wall: mirror glass, its picture drawn pane by pane in steps of 0.8 m (`_nest_tone`): sky from #587a9c low to #3f6ea8 high with clouds #c6d3de; on Koszykowa the dark office beside Hala Koszyki (#1c282d) on the left and the green-grey one (#54706a) on the right, with the hall's own gable between them added by the race's street level; on Piękna the old houses (#8c7a60); on the nose the square's trees (#31463a). A greenish foot strip #2f443e. Accent: the dark seam and shop floor #2c3135 and #24272a. Frames: aluminium #8b9296 on the nose, the block edges and all of the lower block, #59656e on the long sides above it. Core: five blue slate greys from #4d555b to #768187. Panes are M_PANE; those that stay dark at night are closed shop glass (M_PAVILION + 0.96875), so their colour by day is ours; an office that lights up is matched to them by day (`kit_raked_curtain` with a `mirror`). The rest is M_STONE.
 
 ## 6. Ground
 
@@ -70,7 +70,7 @@ By day and in rain: the Koszykowa glass takes the low sun and the clouds; on a w
 
 ## 8. Detail level and budget
 
-L2 (no night photo, so not L3), triangle budget 5000: a named exception to the L2 cap, because the start line of the street race looks straight at it. Estimate: 440 panes 880, mullions and fins 800, stone 250, shops and words 700, terrace 300, roof 250, poster 300. Shots: tools/turntable.sh the_nest, tools/closeups.sh the_nest, the race camera (`--camview=7`) from x -1000, -975 and -940 on Koszykowa.
+L2 (no night photo, so not L3), triangle budget 5600: a named exception to the L2 cap, because the start line of the street race looks straight at it. Estimate: 440 panes in about 750 pieces 1500, mullions and fins 800, stone 250, shops and words 700, terrace 300, roof 250, poster 300. Shots: tools/turntable.sh the_nest, tools/closeups.sh the_nest, the race camera (`--camview=7`) from x -1000, -975 and -940 on Koszykowa.
 
 ## 9. Parts table
 

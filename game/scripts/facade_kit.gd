@@ -3621,9 +3621,12 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 ## with `kit_night` after this front's own `kit_front`, which this part calls itself. An opaque `sky`
 ## mirrors clouds of that colour in every pane, in broad soft patches: the offices that light up at
 ## night look by day like the panes beside them, and mirrored glass takes no light from street lamps.
+## `mirror` draws what stands over the road into the panes instead of soft clouds: called with a pane's middle
+## (share of the width), its foot and head, it gives the pane's pieces from the foot up, [head, colour, bright].
+## No office pane can be as pale by day as a bright piece, so most of those stay unlit at night.
 ## 2 for the backing (2 a bay when head and foot are not parallel) + 2 a pane + 6 a fin triangles.
 func kit_raked_curtain(foot_a: Vector2, foot_b: Vector2, head_a: Vector2, head_b: Vector2, cuts: Array,
-		bays: int, glass: Array, frame: Color, fin := 0.0, fin_w := 0.09, sky := Color(0, 0, 0, 0)) -> void:
+		bays: int, glass: Array, frame: Color, fin := 0.0, fin_w := 0.09, sky := Color(0, 0, 0, 0), mirror := Callable()) -> void:
 	var y0 := float(cuts.front())
 	var y1 := float(cuts.back())
 	if bays < 1 or y1 - y0 < 0.05:
@@ -3664,8 +3667,15 @@ func kit_raked_curtain(foot_a: Vector2, foot_b: Vector2, head_a: Vector2, head_b
 			var d: Vector3 = corner.call(t0, hi) + n * 0.03
 			var pane := _lit((k + 0.5) * bay, float(cuts[r]) + 0.1, bay)
 			var col: Color = glass[mini(r, glass.size() - 1)]
+			var parts: Array = [[hi, col, false]]
 			if hi - lo < 1.2:
 				pane = M_PAVILION + 0.96875  # a strip of spandrel glass has no room behind it
+			elif mirror.is_valid():
+				parts = mirror.call((k + 0.5) / bays, lo, hi)
+				# A pane lit deep into the night keeps its light and takes the greyer cloud; the others keep the white.
+				var rank := unpack_pane(pane).y
+				if rank > 0.45 or (rank > 0.22 and parts.any(func(q: Array) -> bool: return q[2])):
+					pane = M_PAVILION + 0.96875
 			elif sky.a > 0.0:
 				var at := a.x * 0.55 - a.z * 0.4 + lo * 0.9
 				col = col.lerp(sky, clampf(0.45 + 0.4 * sin(at * 0.31) + 0.3 * sin(at * 0.83 + 1.7), 0.0, 1.0))
@@ -3675,15 +3685,28 @@ func kit_raked_curtain(foot_a: Vector2, foot_b: Vector2, head_a: Vector2, head_b
 					var twin := _pane_like_closed(pane, col)
 					pane = twin[0]
 					col = twin[1]
-			_mode = _reel_pane(a, b, d, pane)
-			if pane < M_PANE:
-				# The uv holds the shader's own mullion off the pane. Its height stands over the street
-				# lamps' wash (building.gdshader, gone at 12 m): on pale mirror glass that wash read as lit plaster.
-				var v := Vector2(12.1, 12.8) if sky.a > 0.0 else Vector2(3.0, 3.7)
-				_quad(a, b, c, d, n, col, Vector2(0.24, v.x), Vector2(0.84, v.x), Vector2(0.84, v.y), Vector2(0.24, v.y), v.y + 0.1)
-			else:
-				var up := Vector2(0.0, 12.0 if sky.a > 0.0 else 0.0)  # over the lamps' wash, as the closed panes
-				_quad(a, b, c, d, n, col, uv.call(t0, lo) + up, uv.call(t1, lo) + up, uv.call(t1, hi) + up, uv.call(t0, hi) + up, y1 - _g + up.y)
+			var foot := lo
+			for part: Array in parts:
+				var top := float(part[0])
+				var own := pane
+				if mirror.is_valid():
+					var twin := _pane_like_closed(pane, part[1]) if pane >= M_PANE else [pane, part[1]]
+					own = twin[0]
+					col = twin[1]
+					a = corner.call(t0, foot) + n * 0.03
+					b = corner.call(t1, foot) + n * 0.03
+					c = corner.call(t1, top) + n * 0.03
+					d = corner.call(t0, top) + n * 0.03
+				_mode = _reel_pane(a, b, d, own)
+				if own < M_PANE:
+					# The uv holds the shader's own mullion off the pane. Its height stands over the street
+					# lamps' wash (building.gdshader, gone at 12 m): on pale mirror glass that wash read as lit plaster.
+					var v := Vector2(12.1, 12.8) if sky.a > 0.0 else Vector2(3.0, 3.7)
+					_quad(a, b, c, d, n, col, Vector2(0.24, v.x), Vector2(0.84, v.x), Vector2(0.84, v.y), Vector2(0.24, v.y), v.y + 0.1)
+				else:
+					var up := Vector2(0.0, 12.0 if sky.a > 0.0 else 0.0)  # over the lamps' wash, as the closed panes
+					_quad(a, b, c, d, n, col, uv.call(t0, foot) + up, uv.call(t1, foot) + up, uv.call(t1, top) + up, uv.call(t0, top) + up, y1 - _g + up.y)
+				foot = top
 	_mode = M_STONE
 	if fin > 0.0:
 		var along := (p10 - p00).normalized()
