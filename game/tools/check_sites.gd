@@ -868,7 +868,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("m5: the Krucza range must be replaced independently of Nautilus")
 	# The Nowogrodzka tenement and the offices east of Nautilus stay as mapped.
 	for at: Vector2 in [Vector2(-392.34, 462.08), Vector2(-375.27, 494.09)]:
-		if marks.replaces(at):
+		if _taken_from(marks, at):
 			problems.append("nautilus: the neighbouring LoD2 run at %s would be dropped" % at)
 	# Row 230: raw OSM means and LoD2 run centres, including centres in open elbows.
 	var row230_replaced := {
@@ -900,7 +900,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if not marks.replaces(Vector2(-281.96, 570.99)):
 		problems.append("min_funduszy: the LoD2 run would stay")
 	for at: Vector2 in [Vector2(-199.98, 530.52), Vector2(-219.9, 574.47)]:
-		if marks.replaces(at):
+		if _taken_from(marks, at):
 			problems.append("min_funduszy: the neighbour at %s would be dropped" % at)
 	# These small eastern parts belong to the development ministry.
 	for at: Vector2 in [Vector2(-194.53, 564.67), Vector2(-204.75, 611.08), Vector2(-203.72, 614.65)]:
@@ -1593,7 +1593,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.replaces(run) or marks.keeps_lod2_roof(run) or _host_at(marks, run, {}).get("key") != key:
 			problems.append("%s: its LoD2 run would stay or be claimed by another site" % key)
 		for at: Vector2 in row74_76_route[key][1]:
-			if marks.replaces(at):
+			if _taken_from(marks, at):
 				problems.append("%s: the neighbouring LoD2 run at %s would be dropped" % [key, at])
 	# The adjacent runs already have whole-building models from earlier rows.
 	if _host_at(marks, Vector2(-158.65, 134.84), {}).get("key") != "smolna38":
@@ -2007,7 +2007,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Row 202: %s does not own the replacement at %s" % [owner, at])
 	for at: Vector2 in [Vector2(-255.93, 412.87), Vector2(-228.20, 387.31),
 			Vector2(-62.79, 402.59)]:
-		if marks.replaces(at):
+		if _taken_from(marks, at):
 			problems.append("Row 202: the neighbouring building at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b9159"):
 		problems.append("centrum_gieldowe: the replaced exchange photo front is still registered")
@@ -2306,7 +2306,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var neighbour: Vector2 = sample[2]
 		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != sample[0]:
 			problems.append("%s: OSM artwork point %s is outside its site" % [sample[0], at])
-		if marks.replaces(neighbour) or not _host_at(marks, neighbour, {}).is_empty():
+		if _taken_from(marks, neighbour):
 			problems.append("%s: adjacent outline at %s would be replaced" % [sample[0], neighbour])
 	var iron_gate_shell := false
 	for b: Dictionary in data["buildings"]:
@@ -3315,6 +3315,15 @@ func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
 			if Geometry2D.is_point_in_polygon(c, z):
 				return s
 	return {}
+
+
+## Whether a landmark swallows the ordinary house at `at`. A street-fronts house standing there itself
+## (fronts.gd, game/data/street_fronts) is no loss: it is that house, built whole.
+func _taken_from(marks, at: Vector2) -> bool:
+	var host := _host_at(marks, at, {})
+	if host.get("street_front", false):
+		return false
+	return marks.replaces(at) or not host.is_empty()
 
 
 ## Boats on the river (build 20 M5, 2026-12-10): River Cafe, a mapped `boat`, missed the barge list
