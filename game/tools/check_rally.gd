@@ -74,10 +74,7 @@ class Car extends CharacterBody3D:
 		position += vel * dt
 
 
-class Map extends Node3D:
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-
+class Map extends Fakes.FlatMap:
 	func drive_height(_x: float, _z: float, _near: float) -> float:
 		return 0.0
 
