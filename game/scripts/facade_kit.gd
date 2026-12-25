@@ -3612,6 +3612,170 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 	_mode = previous_mode
 
 
+## A leaning curtain wall (The Nest, Piękna 49, 2026-12-24): the glass skin of a storey block whose
+## head line stands over a different line than its foot, so the wall really leans. `foot_a`-`foot_b`
+## and `head_a`-`head_b` are plan points (walk the front with the street on your left); `cuts` the
+## absolute heights of the transoms, foot and head included; `bays` the panes across, edge to edge
+## and leaning with the wall. `glass` holds one colour a row, foot first. `fin` stands a mullion
+## that far out at every bay edge (0: flat frame lines only). Each pane is lit by the profile set
+## with `kit_night` after this front's own `kit_front`, which this part calls itself. An opaque `sky`
+## mirrors clouds of that colour in every pane, in broad soft patches: the offices that light up at
+## night look by day like the panes beside them, and mirrored glass takes no light from street lamps.
+## 2 for the backing (2 a bay when head and foot are not parallel) + 2 a pane + 6 a fin triangles.
+func kit_raked_curtain(foot_a: Vector2, foot_b: Vector2, head_a: Vector2, head_b: Vector2, cuts: Array,
+		bays: int, glass: Array, frame: Color, fin := 0.0, fin_w := 0.09, sky := Color(0, 0, 0, 0)) -> void:
+	var y0 := float(cuts.front())
+	var y1 := float(cuts.back())
+	if bays < 1 or y1 - y0 < 0.05:
+		return
+	var width := kit_front(foot_a, foot_b)
+	var corner := func(t: float, y: float) -> Vector3:
+		var k := (y - y0) / (y1 - y0)
+		var q := foot_a.lerp(foot_b, t).lerp(head_a.lerp(head_b, t), k)
+		return Vector3(q.x, y, q.y)
+	var p00: Vector3 = corner.call(0.0, y0)
+	var p10: Vector3 = corner.call(1.0, y0)
+	var p01: Vector3 = corner.call(0.0, y1)
+	var p11: Vector3 = corner.call(1.0, y1)
+	var n := (p11 - p00).cross(p01 - p10).normalized()
+	if n.dot(Vector3(_b.x, 0.0, _b.y)) < 0.0:
+		n = -n
+	var keep := _mode
+	_mode = M_STONE
+	var uv := func(t: float, y: float) -> Vector2: return Vector2(t * width, y - _g)
+	# A foot and a head that are not parallel make a twisted wall, and one flat backing would cut through its panes.
+	var strips := 1 if absf((p11 - p00).dot((p10 - p00).cross(p01 - p00).normalized())) < 0.04 else bays
+	for k in strips:
+		var t0 := float(k) / strips
+		var t1 := float(k + 1) / strips
+		_quad(corner.call(t0, y0), corner.call(t1, y0), corner.call(t1, y1), corner.call(t0, y1), n, frame,
+				uv.call(t0, y0), uv.call(t1, y0), uv.call(t1, y1), uv.call(t0, y1), y1 - _g)
+	var bay := width / bays
+	var mt := 0.045 / width
+	for r in cuts.size() - 1:
+		var lo := float(cuts[r]) + 0.05
+		var hi := float(cuts[r + 1]) - 0.05
+		for k in bays:
+			var t0 := float(k) / bays + mt
+			var t1 := float(k + 1) / bays - mt
+			var a: Vector3 = corner.call(t0, lo) + n * 0.03
+			var b: Vector3 = corner.call(t1, lo) + n * 0.03
+			var c: Vector3 = corner.call(t1, hi) + n * 0.03
+			var d: Vector3 = corner.call(t0, hi) + n * 0.03
+			var pane := _lit((k + 0.5) * bay, float(cuts[r]) + 0.1, bay)
+			var col: Color = glass[mini(r, glass.size() - 1)]
+			if hi - lo < 1.2:
+				pane = M_PAVILION + 0.96875  # a strip of spandrel glass has no room behind it
+			elif sky.a > 0.0:
+				var at := a.x * 0.55 - a.z * 0.4 + lo * 0.9
+				col = col.lerp(sky, clampf(0.45 + 0.4 * sin(at * 0.31) + 0.3 * sin(at * 0.83 + 1.7), 0.0, 1.0))
+				if unpack_pane(pane).y > 0.45:
+					pane = M_PAVILION + 0.96875  # closed shop glass keeps its colour by day
+				else:
+					var twin := _pane_like_closed(pane, col)
+					pane = twin[0]
+					col = twin[1]
+			_mode = _reel_pane(a, b, d, pane)
+			if pane < M_PANE:
+				# The uv holds the shader's own mullion off the pane. Its height stands over the street
+				# lamps' wash (building.gdshader, gone at 12 m): on pale mirror glass that wash read as lit plaster.
+				var v := Vector2(12.1, 12.8) if sky.a > 0.0 else Vector2(3.0, 3.7)
+				_quad(a, b, c, d, n, col, Vector2(0.24, v.x), Vector2(0.84, v.x), Vector2(0.84, v.y), Vector2(0.24, v.y), v.y + 0.1)
+			else:
+				var up := Vector2(0.0, 12.0 if sky.a > 0.0 else 0.0)  # over the lamps' wash, as the closed panes
+				_quad(a, b, c, d, n, col, uv.call(t0, lo) + up, uv.call(t1, lo) + up, uv.call(t1, hi) + up, uv.call(t0, hi) + up, y1 - _g + up.y)
+	_mode = M_STONE
+	if fin > 0.0:
+		var along := (p10 - p00).normalized()
+		for k in bays + 1:
+			var t := clampf(float(k) / bays, fin_w * 0.5 / width, 1.0 - fin_w * 0.5 / width)
+			var lo: Vector3 = corner.call(t, y0)
+			var hi: Vector3 = corner.call(t, y1)
+			var s := along * fin_w * 0.5
+			var o := n * fin
+			_quad(lo - s + o, lo + s + o, hi + s + o, hi - s + o, n, frame)
+			_quad(lo - s, lo - s + o, hi - s + o, hi - s, -along, frame.darkened(0.22))
+			_quad(lo + s + o, lo + s, hi + s, hi + s + o, along, frame.darkened(0.22))
+	_mode = keep
+
+
+## An office pane that shows by day what closed glass (M_PAVILION + 0.96875) in `col` shows beside it:
+## [its material, its vertex colour]. building.gdshader typed_pane mixes 0.7 of a glass tone hashed
+## from the pane's number with 0.135 of the vertex colour, so this takes the room pick (on the same
+## side of the cool and warm split, the same night rank) whose tone comes nearest and lets the colour make up the rest.
+func _pane_like_closed(pane: float, col: Color) -> Array:
+	var was := unpack_pane(pane)
+	if int(was.x) != PANE_OFFICE_ROOM:
+		return [pane, col]
+	const DAY_SKY := Color(0.66, 0.8, 0.91)  # time_of_day.gd's day `sky_colour`
+	var want := col.srgb_to_linear().lerp(DAY_SKY.srgb_to_linear(), 0.16) * 0.98
+	var dark := Color(0.22, 0.27, 0.34).srgb_to_linear()
+	var pale := Color(0.55, 0.66, 0.77).srgb_to_linear()
+	var best := [pane, col]
+	var best_off := INF
+	for k in 32:
+		var pick := (k + 0.5) / 32.0
+		if (pick >= 0.8) != (was.z >= 0.8):
+			continue
+		var code := pack_pane(PANE_OFFICE_ROOM, was.y, pick)
+		var p := (floorf((code - M_PANE) * 4096.0) + 0.5) / 4096.0
+		var tone := _shader_hash12(Vector2(floorf(p * 97.0) + p * 31.0, floorf(p * 311.0) + p * 31.0))
+		var rest := (want - dark.lerp(pale, tone * tone) * 0.7) * (1.0 / 0.135)
+		var paint := rest.clamp(Color(0, 0, 0, 0), Color(1, 1, 1, 1))
+		var off := absf(rest.r - paint.r) + absf(rest.g - paint.g) + absf(rest.b - paint.b)
+		if off < best_off - 0.001:
+			best_off = off
+			paint.a = 1.0
+			best = [code, paint.linear_to_srgb()]
+	return best
+
+
+## common.gdshaderinc's hash12, for the few places that must know what the shader will draw.
+static func _shader_hash12(p: Vector2) -> float:
+	var q := Vector3(fposmod(p.x * 0.1031, 1.0), fposmod(p.y * 0.1031, 1.0), fposmod(p.x * 0.1031, 1.0))
+	var d := q.dot(Vector3(q.y, q.z, q.x) + Vector3.ONE * 33.33)
+	return fposmod((q.x + q.y + 2.0 * d) * (q.z + d), 1.0)
+
+
+## Stone slab cladding (The Nest's stair core, 2026-12-24): courses about `course` metres tall of
+## slabs of uneven length laid in a running bond, each slab in one of `tones` by where it lies, flat on
+## the face with a hairline of the wall between them. 2 triangles a slab.
+func kit_slab_cladding(u0: float, u1: float, y0: float, y1: float, course: float, slab: float, tones: Array) -> void:
+	if u1 - u0 < 0.3 or tones.is_empty():
+		return
+	var rows := maxi(1, roundi((y1 - y0) / course))
+	var h := (y1 - y0) / rows
+	for r in rows:
+		var u := u0
+		var k := 0
+		while u < u1 - 0.05:
+			var hash := _hash01(float(r) * 1.7 + 0.3, float(k) * 2.9 + 1.1)
+			var w := slab * (0.6 + 0.8 * hash)
+			if k == 0 and r % 2 == 1:
+				w *= 0.55
+			var end := u + w
+			if u1 - end < slab * 0.4:
+				end = u1
+			var tone: Color = tones[mini(int(_hash01(float(k) * 5.3 + 0.7, float(r) * 3.1) * tones.size()), tones.size() - 1)]
+			_kquad(u + 0.02, end - 0.02, y0 + h * r + 0.02, y0 + h * (r + 1) - 0.02, _face + 0.03, tone)
+			u = end
+			k += 1
+
+
+## Patterned shop film (The Nest's hairdresser, 2026-12-24): a coarse check of `col` over the glass
+## from u0 to u1, y0 to y1 (absolute), squares of about `cell` metres. One layer over a pane.
+## 2 triangles a coloured square.
+func kit_check_film(u0: float, u1: float, y0: float, y1: float, cell: float, col: Color) -> void:
+	var nu := maxi(2, roundi((u1 - u0) / cell))
+	var ny := maxi(2, roundi((y1 - y0) / cell))
+	var w := (u1 - u0) / nu
+	var h := (y1 - y0) / ny
+	for r in ny:
+		for k in nu:
+			if (r + k) % 2 == 0:
+				_kquad(u0 + w * k, u0 + w * (k + 1), y0 + h * r, y0 + h * (r + 1), _face + 0.085, col)
+
+
 ## A full-height cladding face from u0 to u1, y0 to y1 (absolute) with 3D piers standing `depth`
 ## proud of recessed full-height glass openings (`slots`: array of [s0, s1] in local u, sorted).
 ## Draws solid piers, a top header band `head_h` tall, optional base band `sill_h` tall, reveal
@@ -4529,3 +4693,13 @@ func kit_sampler() -> void:
 	kit_double_skin(0.4, 9.6, [g + 3.0, g + 6.5, g + 10.0], 1.5, PAL_GLASS_STEEL, PAL_ROOF_PALE,
 			PAL_ALUMINIUM, [1])
 	kit_solar_rack(1.0, 9.0, -5.0, -1.0, g + 10.0, 4, PAL_GLASS_DARK, PAL_ALUMINIUM, 1.8, 0.4)
+	# A leaning glass front beside a slab-clad stone core, with a filmed shop pane (The Nest, 2026-12-24).
+	_g = g
+	kit_night("office_rows")
+	kit_raked_curtain(Vector2(x0 + 220.0, z0), Vector2(x0 + 228.0, z0), Vector2(x0 + 219.0, z0 + 0.6),
+			Vector2(x0 + 228.0, z0 + 0.6), [g, g + 3.0, g + 6.0], 5, [PAL_GLASS_STEEL, PAL_GLASS_PALE], PAL_ALUMINIUM, 0.16)
+	kit_front(Vector2(x0 + 228.0, z0), Vector2(x0 + 234.0, z0))
+	_kbox(0.0, 6.0, -5.0, 0.0, g, g + 8.0, PAL_DARK_GRANITE)
+	kit_slab_cladding(0.0, 3.0, g + 0.2, g + 7.8, 1.2, 1.6, [PAL_GREY_STONE, PAL_GREY_GRANITE, PAL_DARK_STEEL])
+	_kquad(3.4, 5.6, g + 0.2, g + 2.8, 0.05, PAL_GLASS_DARK, pack_pane(1, 0.99, 0.5))
+	kit_check_film(3.4, 5.6, g + 0.2, g + 2.8, 0.45, PAL_DARK_STEEL)

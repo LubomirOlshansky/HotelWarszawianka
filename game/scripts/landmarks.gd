@@ -2007,6 +2007,9 @@ const INFO := {
 	"mokotowska_12": ["Mokotowska 12",
 			"Szary olbrzym z wieżyczką i apteką na dole, tuż przy placu.",
 			"A grey giant with a turret, and a pharmacy downstairs, right by the square."],
+	"the_nest": ["Piękna 49",
+			"Trzy szklane pudła krzywo jedno na drugim. Nos wisi nad chodnikiem.",
+			"Three glass boxes, stacked crooked. The nose hangs over the pavement."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -2337,6 +2340,7 @@ const PARTS: Array[String] = [
 	"nowowiejska",
 	"okolnik",
 	"mokotowska",
+	"the_nest",
 	"old_town",
 	"sad_najwyzszy",
 	"plac",
@@ -3379,6 +3383,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
 	_run(&"_find_mokotowska", [])
+	_run(&"_find_the_nest", [])
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -4986,6 +4991,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_mokotowska_14", [s])
 			"mokotowska_12":
 				_run(&"_build_mokotowska_12", [s])
+			"the_nest":
+				_run(&"_build_the_nest", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
 			"smolna23":
