@@ -38,6 +38,8 @@ const LANDMARK_WORDS := ["GROSIK", "NIKS", "SAMSONG", "ARKADKA", "PREZYDENT", "N
 		"JUNIOR", "CITY",
 		# The stores' printed ad banners (the Mac photo check, 2026-11-01).
 		"PROMOCJA", "LODY",
+		# Aleje Jerozolimskie between the Rotunda and the Palm (aleje_mid.gd, 2026-12-25).
+		"BULDOŻEK", "BUŁA", "CHEMIA", "CYGARA", "DELIKATESY", "FARAON", "FRYTKI", "KREDYCIK", "KSIĘGI", "KURAK", "MASAŻ", "MECZE", "PIEROGI", "PĄCZEK", "RYBA", "ZEGARY",
 		# The tower and the slab behind the stores (specs C and D): a parody and a drink.
 		"KOKA-KOLKA", "ORANŻADA",
 		# The tower75 crown from F's photos (2026-11-05): the appliance maker as a parody.

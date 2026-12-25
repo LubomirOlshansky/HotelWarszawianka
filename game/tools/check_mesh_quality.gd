@@ -271,7 +271,13 @@ const BUDGET := {
 	"karskich": 4500,
 	"lindelfelda": 5500,
 	"sobieski": 1500,
-	"vitkac": 2600,  # 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
+	"aleje42": 11900,  # 2026-12-25 the way to Tajny klient: a 160 m block with 25 real loggias, attic, shops and the roof hoarding
+	"krucza51": 6400,  # 2026-12-25 two open tiers of columns on two streets, the attic and the pub
+	"bracka16": 3800,  # 2026-12-25 the corner office with the openwork globe and letter boxes
+	"aleje30_32": 2750,  # 2026-12-25 the brown brick pair with the milk bar
+	"aleje21_33": 13400,  # 2026-12-25 seven houses in one row, 185 m: balconies, no. 27's columns and arches, attics, shops
+	"aleje11_19": 9500,  # 2026-12-25 105 m: 48 balconies, five roof studios, canopy, posters, two wings
+	"vitkac": 2950,  # 2026-12-25 +360 the plant all over its roof (the game looks down on it); 2026-11-21 teaser 4 (F's photo): rounded granite corners, glass ribbons, shop glass and mullions, the glass top storey and its bar terrace: 2403 tris
 	"jablkowscy": 1450,
 	"sheraton": 2400,
 	"bgk": 2700,

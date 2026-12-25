@@ -2364,6 +2364,7 @@ const PARTS: Array[String] = [
 	"row_235",
 	"row_236",
 	"row_237",
+	"aleje_mid",
 	"frascati",
 	"skyline",
 	"smolna_north",
@@ -3427,6 +3428,12 @@ func _find_sites() -> void:
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
 	_run(&"_find_zbawiciela_houses", [])
+	_run(&"_find_aleje42", [])
+	_run(&"_find_krucza51", [])
+	_run(&"_find_bracka16", [])
+	_run(&"_find_aleje30_32", [])
+	_run(&"_find_aleje21_33", [])
+	_run(&"_find_aleje11_19", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
@@ -3815,6 +3822,24 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_sad_najwyzszy", [s])
 			"zbawiciela":
 				_run(&"_build_zbawiciela", [s])
+			"aleje42":
+				_id = 0  # not tappable
+				_run(&"_build_aleje42", [s])
+			"krucza51":
+				_id = 0  # not tappable
+				_run(&"_build_krucza51", [s])
+			"bracka16":
+				_id = 0  # not tappable
+				_run(&"_build_bracka16", [s])
+			"aleje30_32":
+				_id = 0  # not tappable
+				_run(&"_build_aleje30_32", [s])
+			"aleje21_33":
+				_id = 0  # not tappable
+				_run(&"_build_aleje21_33", [s])
+			"aleje11_19":
+				_id = 0  # not tappable
+				_run(&"_build_aleje11_19", [s])
 			"zbawiciela_plac":
 				_run(&"_build_zbawiciela_plac", [s])
 			"buw":
