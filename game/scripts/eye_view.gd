@@ -164,12 +164,13 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 
 ## This view's shaders for the ground and the houses, compiled behind the loading bar: main.gd at the end of
 ## the city's build. Compiled at the switch they stopped the Galaxy A56 for 7.7 s, once per install, and in the
-## background they still hold every worker thread, which the engine's culling waits for in each frame. So only
-## someone who has had the view before (`used`, settings.gd `lens_used`) waits for them, and a first switch draws
-## with the shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A
-## run with no title draws nothing here: they compile when the view first shows.
-func prepare(map: Object, used: bool) -> void:
-	if _plain() == 0 or not (used or Tiers.overrides.has("lens_plain")):
+## background they still hold every worker thread, which the engine's culling waits for in each frame. They cost
+## that phone 5.6 s of loading on a later launch too, so only a launch that starts in a street-level view
+## (`starts_low`: the saved one) waits for them; a switch in any other session, a race's too, draws with the
+## shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A run with
+## no title draws nothing here: they compile when the view first shows.
+func prepare(map: Object, starts_low: bool) -> void:
+	if _plain() == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
 		return
 	if LoadYield.warm_view != null:
 		var t0 := Time.get_ticks_msec()

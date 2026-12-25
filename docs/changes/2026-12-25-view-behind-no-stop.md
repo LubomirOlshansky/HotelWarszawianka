@@ -4,12 +4,17 @@
 
 ## Evidence
 
-The view is a DEV switch, so players see nothing of this. Cloud, software GPU, prebuilt city, High, longest frame at the first switch (an ordinary frame there is 0.3 s):
+The view is a DEV switch, so players see nothing of this. Only a launch that starts in the view (the saved one) gets its shaders ready, behind the loading bar. In any other session, a race's too, the view draws with the shaders from above: no stop, but without the 10 fps that its own shaders give.
 
-| | At the switch | At the launch |
+Galaxy A56, High, fresh install (commit 7551c1fd, which did this for anyone who had ever used the view):
+
+| | Longest gap at the switch | Shaders ready, added to the launch |
 | --- | --- | --- |
-| Before: compiled at the switch | 19.8 s | - |
-| First switch ever, now | 0.4 s | nothing added |
-| First launch after that | 2.7 s, 3.5 s (no new pipeline in it: this software GPU finishes compiling at the first draw) | 21 s, once per install |
-| Launches after that | 0.35 s | 3.4 s |
-| Tried: compiled on a thread while driving | 2.0 s (0.8 s just before it) | - |
+| Before: compiled at the switch | 7.68 s | - |
+| First switch ever | 0.20 s | nothing |
+| Next launch | 0.19 s | 9.6 s |
+| The launch after it | 0.17 s | 5.6 s |
+
+On those later launches the phone had also lost its kept pipelines, with the view never used too (one 9.0 s frame), so 5.6 s may shrink once that is fixed.
+
+Cloud, software GPU, prebuilt city, High, where an ordinary frame is 0.3 s: 19.8 s at the switch before, 0.4 s now; compiled on a thread while driving 2.0 s.
