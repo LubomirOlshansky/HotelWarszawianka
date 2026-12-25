@@ -64,6 +64,7 @@ func _run() -> void:
 	traffic.set_physics_process(false)
 	await traffic.setup(g, map, cam, data)
 	_check_roads(traffic.lorries, digest)
+	_check_works(g, digest)
 	traffic.lorries.eager = 8.0
 	var folded := 0.0
 	var seen := {}
@@ -169,8 +170,8 @@ func _check_roads(l: Lorries, digest: PackedStringArray) -> void:
 			onward = onward or f != g.e_reverse[e]
 			if l.closed[f] != 0 and l.liking(e, f) > 0.0:
 				problems.append("a lorry on %s may turn into %s, closed to it" % [g.e_name[e], g.e_name[f]])
-		if onward and not Array(g.node_out[g.e_b[e]]).any(func(f: int) -> bool: return f != g.e_reverse[e] and l.liking(e, f) > 0.0):
-			problems.append("a lorry on %s (edge %d) has no way on" % [g.e_name[e], e])
+		if onward and not Array(g.node_out[g.e_b[e]]).any(func(f: int) -> bool: return f != g.e_reverse[e] and l.liking(e, f) > Lorries.UNFIT):
+			problems.append("a lorry on %s (edge %d) has no way on that it fits" % [g.e_name[e], e])
 		# Walk on: the way with the longest run each time.
 		var gone := 0.0
 		var at := e
@@ -189,6 +190,19 @@ func _check_roads(l: Lorries, digest: PackedStringArray) -> void:
 	if metres < 25000.0:
 		problems.append("only %.0f km of lorry roads" % (metres / 1000.0))
 	digest.append("%.0f km of roads" % (metres / 1000.0))
+
+
+## The same with every road shut at the map's edge, as the game's roadworks leave it.
+func _check_works(g: LaneGraph, digest: PackedStringArray) -> void:
+	var before := g.e_shut.duplicate()
+	for e in g.e_a.size():
+		if g.node_out[g.e_b[e]].size() == int(g.e_reverse[e] >= 0):
+			g.e_shut[e] = 0.0
+	var l := Lorries.new()
+	l.setup(g)
+	digest.append("with the roadworks at the edge")
+	_check_roads(l, digest)
+	g.e_shut = before
 
 
 ## Whether a street the city closes to lorries in the centre is closed here (a zone file read wrong, or not
