@@ -97,6 +97,16 @@ WALKS = (
         (-380.67, -937.83, 0.15), (-383.8, -942.3, 0.21),
     ),  # the upper street, east side
 )
+# Where the two roads under the viaduct run into the loop. The grid held them 0.2 to 0.4 m low and then climbed 14 %
+# in three metres. By their fill's first two points.
+JOINS = (
+    ((-337.6, -934.8, -6.78), (-336.72, -933.14, -6.88), (-335.84, -931.47, -6.96), (-334.95, -929.81, -7.04), (-334.07, -928.15, -7.12),
+     (-333.19, -926.48, -7.2), (-332.31, -924.82, -7.28), (-331.43, -923.15, -7.34)),
+    ((-337.6, -934.8, -6.78), (-339.0, -936.19, -6.72), (-340.4, -937.57, -6.66)),
+    ((-326.03, -928.31, -7.42), (-327.68, -929.24, -7.32), (-329.33, -930.17, -7.22), (-330.99, -931.09, -7.12), (-332.64, -932.02, -7.04),
+     (-334.29, -932.95, -6.95), (-335.95, -933.87, -6.86), (-337.6, -934.8, -6.78)),
+    ((-335.9, -933.1, -6.88), (-337.6, -934.8, -6.78), (-339.0, -936.2, -6.72)),
+)
 # The bank outside the loop starts a step beyond the footway's wall. At the old 1.4 m it started before the wall
 # (1.7 m out), and the grass stood up in teeth against the wall's face.
 OUTER_WALK = (-291.0, -923.5)
@@ -139,6 +149,10 @@ def _replaced(f):
     return any(near(first, v[:2]) for v in ours) and len(f["h"]) > 4
 
 
+def _join(out, line):
+    return next(f for f in out["fills"] if "p" in f and len(f["p"]) == 2 * len(line) and near(f["p"][:2], line[0][:2]) and near(f["p"][2:4], line[1][:2]))
+
+
 def apply(out, map_dir=None):
     if KEY in out:
         return "already applied"
@@ -179,6 +193,8 @@ def apply(out, map_dir=None):
     for f in out["fills"]:
         if f.get("rp") == "karowa_m336_m900":
             f["h"] = [round(level(TOP, p)[0], 2) for p in pairs(f["p"])]
+    for line in JOINS:
+        _join(out, line)["h"] = [v[2] for v in line]
     keep = [f for f in out["fills"] if not _replaced(f)]
     n["fills"] = "%d for %d" % (len(corridors()), len(out["fills"]) - len(keep))
     out["fills"] = keep + corridors()
@@ -198,6 +214,9 @@ def check(out):
         r = karowa_road.find_way(out["roads"], name)
         if max(r["wv"]) * 0.5 + 0.4 > side:
             bad.append("the %s's corridor is narrower than its roadway" % name)
+    for line in JOINS:
+        if _join(out, line)["h"] != [v[2] for v in line]:
+            bad.append("the road under the viaduct lost its level at %s" % (line[0][:2],))
     for name, line in (("loop", LOOP), ("top", TOP), ("street", STREET)):
         for a, b in zip(line, line[1:]):
             if not -0.03 <= (b[2] - a[2]) / math.dist(a[:2], b[:2]) <= 0.09:
