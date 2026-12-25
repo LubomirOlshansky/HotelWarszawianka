@@ -132,7 +132,7 @@ const BUDGET := {
 		"prima_court": 1375,
 		"krongold": 2850,
 		"wsa": 1550,
-		"hoserow": 1450,
+		"hoserow": 3500,
 		"wcc": 2100,
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
@@ -217,7 +217,7 @@ const BUDGET := {
 		"atrium2": 3000, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 7600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
-		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
+		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1700, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
 		"gpxz": 12000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
@@ -944,9 +944,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["pf_b12808", "blk_1027411715", "blk_32132422"]):
 		problems.append("Row 78: a superseded frontage or street block is still registered")
-	for neighbour: String in ["blk_28513067", "blk_1630491"]:
+	# The two street blocks beside it are whole houses since 2026-12-25.
+	for neighbour: String in ["jerozolimskie_53", "jerozolimskie_49"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == neighbour):
-			problems.append("Row 78: the neighbouring street block %s is missing" % neighbour)
+			problems.append("Row 78: the neighbouring house %s is missing" % neighbour)
 	# The palace's LoD2 centre is in the open court. The Library and both castle neighbours
 	# have independent zones, including where the gardens' broad ARK_BOX reaches the Library.
 	var castle_south := {

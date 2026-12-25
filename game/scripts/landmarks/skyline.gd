@@ -4016,8 +4016,8 @@ func _blekitny_mast(at: Vector2, y0: float, y1: float, painted: bool) -> void:
 ## screens stand on the roof and one hangs on the tower's north face (LIM_SCREENS).
 const LIM_PANEL := Color("#d9d8d1")
 const LIM_SHOP := Color("#8fa2a6")
-const LIM_GALLERY_GLASS := Color("#7f989a")
-const LIM_RIBBON_GLASS := Color("#1f262b")
+const LIM_GALLERY_GLASS := Color("#4f8f8a")
+const LIM_RIBBON_GLASS := Color("#2c6a67")
 const LIM_LOUVRE := Color("#1b1d20")
 const LIM_ROOF := Color("#9a9c9c")
 const LIM_COLUMN := Color("#e4e2dc")
@@ -4110,6 +4110,14 @@ func _lim_podium(outer: PackedVector2Array, ground: PackedVector2Array, louvre: 
 	_prism(outer, g + LIM_RIBBON.y, g + LIM_TOP, LIM_PANEL, LIM_ROOF, panels, M_STONE)
 	if louvre.size() >= 3:
 		_prism(louvre, g + LIM_TOP, g + LIM_LOUVRE_TOP, LIM_LOUVRE, Color("#5c5f62"), skin_use(S_FINS, Use.SERVICE), M_STONE)
+	# Chillers, ducts and plant boxes cover the podium's roof (orthophoto of Centralna, its corner).
+	for part: PackedVector2Array in Geometry2D.clip_polygons(outer, _largest(Geometry2D.offset_polygon(louvre if louvre.size() >= 3 else tower, 1.5))):
+		for bare: PackedVector2Array in Geometry2D.clip_polygons(part, _largest(Geometry2D.offset_polygon(tower, 1.5))):
+			if not Geometry2D.is_polygon_clockwise(bare) == Geometry2D.is_polygon_clockwise(outer) or absf(_area(bare)) < 60.0:
+				continue
+			_roof_plant(bare, func(_q: Vector2) -> float: return g + LIM_TOP, 65, 1.6, 3)
+	if louvre.size() >= 3:
+		_roof_plant(louvre, func(_q: Vector2) -> float: return g + LIM_LOUVRE_TOP, 79, 1.6, 3)
 	_collide(outer)
 	# The street face: the longest edge facing north-west to north (Aleje Jerozolimskie), measured
 	# from its west end.
