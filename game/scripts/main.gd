@@ -206,6 +206,7 @@ const StuckOffer := preload("res://scripts/stuck_offer.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
+const PlayStart := preload("res://scripts/play_start.gd")
 const QualityKeep := preload("res://scripts/quality_keep.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const MainLine := preload("res://scripts/main_line.gd")
@@ -4733,7 +4734,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}}
+			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet)}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4839,6 +4840,7 @@ func _wire_full_map() -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
 	hud.full_map.can_teleport = _teleport_refusal
+	PlayStart.wire(self)  # PLAY NOW on the map (F 2026-12-25)
 
 
 ## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be

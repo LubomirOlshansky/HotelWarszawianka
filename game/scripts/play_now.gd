@@ -1,0 +1,169 @@
+extends RefCounted
+## PLAY NOW · ZAGRAJ TERAZ (F's pick 2026-12-25, idea 1 of the similar-games research): the full map
+## offers up to three missions worth playing: one close by, one of another kind, one not tried yet.
+## Each says who gives it, how it is played, how long it takes and how far it is.
+##
+## Pure: `offers` picks them from the rows QUESTS already has (quest_book.gd `tabs`), so an activity
+## with a QUESTS row joins by itself; its length goes into MINUTES. play_now_panel.gd draws them,
+## full_map.gd holds the panel, play_start.gd puts the car at the start. Check: check_quest_book.gd.
+##
+## An offer: {"id" (its QUESTS row), "slot" (SLOTS: why it was picked), "title": [pl, en], "who": [pl, en],
+## "kind" (KINDS), "min" (0: not known), "at" (map point or INF), "colour", "place": the entry START
+## and DRIVE THERE take ({}: nowhere to drive), "ask": the entry START hands on when there is no
+## place, "key": that button's key (full_map.gd `_on_acted`), "next": the
+## story's next chapter}.
+
+const QuestBook := preload("res://scripts/quest_book.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
+
+const MOST := 3
+const SLOTS := ["near", "other", "untried"]
+## How it is played, the word the card shows (dialogue.json "quest_book", play_<kind>).
+const KINDS := ["car", "job", "race", "heli", "boat", "game"]
+## About how many minutes one takes, by questline id or job kind: the median time players took from its
+## start to its end (PostHog `activity_end`, 30 days to 2026-12-25), rounded up; the ones few have
+## finished (cow, wedding, lezak, sloik, peacock, palety) from their own length. A row without a
+## number here shows no minutes, and check_quest_book.gd asks for one for every kind the game has.
+const MINUTES := {
+	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 6,
+	"chairs": 1, "closed_race": 2, "rival": 1, "final": 3,
+	"tajny": 5, "tesla": 3, "padel": 3, "smola": 3, "rave": 4, "meet": 6, "boat": 3,
+	"dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "striker": 4, "wedding": 8,
+	"vipkac_shop": 3, "vipkac_drop": 3,
+}
+## Rows that are no mission to start from here: a shop, a tape to find, and the Łuber ride (its START
+## opens the phone's app, and the fares find the player by themselves).
+const SKIP := ["job_garage", "job_cassette", "job_ride", "taxi_account"]
+const SKIP_TABS := ["steps", "collection"]
+## One already played counts as this much farther (m), so the nearest kebab stand is not the first card for ever.
+const PLAYED_M := 400.0
+## A request has no place: it counts as this far (m) beside the ones that have.
+const ASK_M := 1200.0
+
+
+## The three for the rows `tabs` (quest_book.gd) with the car at `car`: [] while something runs (`busy`).
+static func offers(tabs: Array, car: Vector2, busy := false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if busy:
+		return out
+	var pool := _pool(tabs, car)
+	# Near: the closest one with a place (a request only when nothing has one).
+	_take(out, pool, "near", func(o: Dictionary) -> float: return float(o["d"]) + (0.0 if o["at"] != Vector2.INF else 1e6))
+	if out.is_empty():
+		return out
+	# Another kind, one the player has not finished before one they have.
+	var first := str(out[0]["kind"])
+	_take(out, pool, "other", func(o: Dictionary) -> float:
+			return INF if str(o["kind"]) == first else float(o["d"]) + 1e5 * float(o["played"]))
+	# Not tried yet: the story's next chapter when it is not up already (the panel covers the map's
+	# NEXT button, so the main story stays one tap away), else one of a third kind if there is one.
+	var seen := out.map(func(o: Dictionary) -> String: return str(o["kind"]))
+	_take(out, pool, "untried", func(o: Dictionary) -> float:
+			return float(o["d"]) + 1e6 * float(o["played"]) + (1e5 if str(o["kind"]) in seen else 0.0) - (1e7 if bool(o["next"]) else 0.0))
+	return out
+
+
+## Moves the offer with the lowest `cost` from `pool` to `out` (INF: never).
+static func _take(out: Array[Dictionary], pool: Array[Dictionary], slot: String, cost: Callable) -> void:
+	var best := -1
+	var best_c := INF
+	for i in pool.size():
+		var c := float(cost.call(pool[i]))
+		if c < best_c:
+			best = i
+			best_c = c
+	if best < 0 or out.size() >= MOST:
+		return
+	var o: Dictionary = pool.pop_at(best)
+	o["slot"] = slot
+	out.append(o)
+
+
+## Everything that can start now, one offer a mission.
+static func _pool(tabs: Array, car: Vector2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for t: Dictionary in tabs:
+		if str(t["key"]) in SKIP_TABS:
+			continue
+		var rival := false
+		for i in QuestBook.shown(tabs, t):
+			var it: Dictionary = t["items"][i]
+			var id := str(it["id"])
+			if id in SKIP or bool(it.get("future", false)) or bool(it.get("locked", false)):
+				continue
+			if id.begins_with("rival_"):
+				if rival or bool(it["done"]):
+					continue  # the next one of the Six only
+				rival = true
+			var o := _offer(it, car)
+			if not o.is_empty():
+				out.append(o)
+	return out
+
+
+## The offer of QUESTS row `it` ({}: nothing in it starts now).
+static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
+	var id := str(it["id"])
+	var place := {}
+	var ask := {}
+	var key := ""
+	for b: Dictionary in it["buttons"]:
+		var e: Dictionary = b["entry"]
+		if str(b["key"]) in ["map", "untrack"] and e.get("at", Vector2.INF) != Vector2.INF:
+			place = e
+		elif str(b["key"]) in ["start", "race"] and ask.is_empty() and str(e.get("action", "")) != Lines.NIGHT:
+			ask = e
+			key = str(b["key"])
+	if place.is_empty() and ask.is_empty():
+		return {}
+	var at: Vector2 = place.get("at", Vector2.INF)
+	var title: Array = it["title"]
+	if id.begins_with("arc_"):  # "3. Padel": the number is the STORY tab's
+		title = [str(title[0]).get_slice(". ", 1), str(title[1]).get_slice(". ", 1)] if ". " in str(title[0]) else title
+	elif id.begins_with("rival_"):
+		title = QuestBook.fmt("play_rival", [title])
+	var played := float(it.get("played", 1.0 if bool(it["done"]) else 0.0))
+	return {"id": id, "slot": "", "title": title, "who": _who(it), "kind": kind(it), "min": minutes(id), "at": at,
+			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played,
+			"next": id.begins_with("arc_") and bool(it.get("new", false)),
+			"d": (car.distance_to(at) if at != Vector2.INF else ASK_M) + PLAYED_M * played}
+
+
+## The one who gives it, as QUESTS names them ("with"); a job's stand by its own name; ["", ""] nobody.
+static func _who(it: Dictionary) -> Array:
+	var with: Array = QuestBook.words("f_with")
+	for f: Array in it["facts"]:
+		if f[0] == with:
+			return f[1]
+	return ["", ""]
+
+
+## How row `it` is played (KINDS): its mode, else a race, a job or a friend's drive.
+static func kind(it: Dictionary) -> String:
+	var m := str(it.get("mode", ""))
+	if m != "":
+		return m
+	if str(it["tab"]) == "rivals":
+		return "race"
+	return "job" if str(it["tab"]) == "jobs" else "car"
+
+
+## The minutes of row `id` (0: not known).
+static func minutes(id: String) -> int:
+	if id.begins_with("rival_"):
+		return int(MINUTES["rival"])
+	return int(MINUTES.get(QuestBook.line_id(id).trim_prefix("job_"), 0))
+
+
+## The card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).
+static func parts(o: Dictionary, car: Vector2) -> Array:
+	var out: Array = []
+	if str(o["who"][1]) != "":
+		out.append(o["who"])
+	out.append(QuestBook.words("play_" + str(o["kind"])))
+	if int(o["min"]) > 0:
+		out.append(["%d min" % int(o["min"]), "%d min" % int(o["min"])])
+	var far := QuestBook.far(o, car)
+	if str(far[1]) != "":
+		out.append(far)
+	return out

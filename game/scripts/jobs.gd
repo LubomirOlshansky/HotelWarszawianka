@@ -1139,6 +1139,14 @@ func offer_places(pickup := false) -> Array:
 	return out
 
 
+## PLAY NOW's START at the stand or station with its ring at `at` (play_start.gd): it takes the car at once,
+## also when the last order from there has only just ended (`cool` waits for the car to drive off).
+func warm(at: Vector2) -> void:
+	for place: Dictionary in _stands + _stations:
+		if Vector2(place["ring"].x, place["ring"].z).distance_to(at) < 1.0:
+			place["cool"] = false
+
+
 ## Circles and minimap squares for the job places while nothing else runs.
 func _show_places(on: bool, again := false) -> void:
 	if _places_safe != Access.color_safe:  # switched in Settings: the circles change shape

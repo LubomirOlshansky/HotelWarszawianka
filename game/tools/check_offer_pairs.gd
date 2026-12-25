@@ -22,6 +22,8 @@ extends SceneTree
 ## The first row has nothing on, and there every column must really come: a column that no longer fires
 ## would otherwise pass in every row. An activity that no column starts fails the check: give it one in
 ## `_clocks` or `_places`.
+## Then every mission the full map's PLAY NOW can offer (play_now.gd) is started by its START, and one of them
+## from the air: it must bring its own card, call, door or run, never an empty street.
 ## Not here: the trend job's roadside fares (they need a crowd at one door; check_trend_job.gd).
 ##
 ## Run, one part at a time (each about four minutes, so CI runs them side by side):
@@ -38,6 +40,7 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const Napkin := preload("res://scripts/napkin.gd")
+const PlayNow := preload("res://scripts/play_now.gd")
 
 const START_FRAMES := 9000
 ## A clock set this far (s) does not come due during the check.
@@ -115,6 +118,7 @@ func _run() -> void:
 			_pacing_shut()
 			await _press("nothing on, %s" % name, buttons[name], true, false)
 			await _clear()
+		await _play_now()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -495,6 +499,68 @@ func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
 	if hud.phone_open():
 		hud.phone_hub.close()
 	acts._inbox = []
+
+
+## Every mission PLAY NOW can offer, at every point of the story, by its START on the real map.
+func _play_now() -> void:
+	var done := {}
+	var flown := false
+	for next: String in [""] + Array(StoryArc.ids()):
+		_career(next)
+		var ids := _pool().map(func(o: Dictionary) -> String: return str(o["id"]))
+		if log_on:
+			print("PLAY NOW, next %s: %s" % [next, ", ".join(ids)])
+		for id: String in ids:
+			var key := id + (next if id.begins_with("arc_") and id.ends_with("_" + next) else "")
+			if done.has(key) or (only != "" and not id.contains(only)):
+				continue
+			done[key] = true
+			await _play_start(id, next, false)
+			if not flown and id.begins_with("story_"):
+				flown = true
+				await _play_start(id, next, true)
+
+
+func _pool() -> Array[Dictionary]:
+	g._open_full_map()
+	var fm: Control = hud.full_map
+	var out := PlayNow._pool(fm.tabs, fm.car)
+	fm.close()
+	return out
+
+
+func _play_start(id: String, next: String, from_air: bool) -> void:
+	cells += 1
+	_career(next)
+	_pacing_shut()  # what the player presses waits for no timer
+	if from_air:
+		g._take_off(30.0)
+	var where := "PLAY NOW %s%s" % [id, " from the air" if from_air else ""]
+	var o := {}
+	for x: Dictionary in _pool():
+		if str(x["id"]) == id:
+			o = x
+	if o.is_empty():
+		_fail(where, "it is not on offer any more (%s)" % _why())
+		return
+	g._open_full_map()
+	hud.full_map._play_start(o)
+	if hud.full_map_open():
+		_fail(where, "the map stayed open (%s)" % _why())
+		hud.full_map.close()
+	var n := 0
+	while _on().is_empty() and g.quest_pin.get("call_out") == null and n < PATIENCE:
+		await process_frame
+		n += 1
+	var now := _on()
+	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
+		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
+	elif from_air and g.flying:
+		_fail(where, "still in the air")
+	elif log_on:
+		print("  %s: %s after %d frames, %.0f m from its start" % [where, now, n,
+				_flat(g.car.global_position).distance_to(o["at"]) if o["at"] != Vector2.INF else 0.0])
+	await _clear()
 
 
 func _tour() -> Activity:

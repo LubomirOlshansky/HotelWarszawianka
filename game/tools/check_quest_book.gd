@@ -22,6 +22,9 @@ extends SceneTree
 ## - the chair race's row (PR 3b, under RACES since plan row 7): only once its entry is offered (the invite), with its icon, NEW until
 ##   looked at (the QUESTS count), the league, races and wins, the records, the after-hours medals and the
 ##   chairs open from chair_race.gd's facts, SHOW ON MAP to the staff door.
+## - PLAY NOW (play_now.gd, F 2026-12-25): three different missions (the nearest, one of another kind, one not
+##   tried), each with somewhere to start; none that is locked or no mission, none while something runs; every
+##   kind the game has knows its minutes.
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -32,6 +35,7 @@ const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PlayNow := preload("res://scripts/play_now.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
 const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
@@ -45,7 +49,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
+		"play_now", "play_drive", "play_fly", "play_rival", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
 
@@ -118,6 +122,7 @@ func _initialize() -> void:
 	_jobs(f)
 	_rivals(f)
 	_heli(f)
+	_play_now(f)
 	_icons(f)
 	_modes(f)
 	_invites()
@@ -493,6 +498,42 @@ func _heli(f: Dictionary) -> void:
 			"its row: the friend's call, NEW on the group: %s" % [t])
 	_expect(QuestBook.twin(tabs, "story_cow") == "heli_cow", "the mission stands under HELIKOPTER, not under ZNAJOMI too")
 	_expect(int(_tab(tabs, "stories")["new"]) == int(_tab(QuestBook.tabs(f), "stories")["new"]), "NEW is not counted on ZNAJOMI as well")
+
+
+func _play_now(f: Dictionary) -> void:
+	var ids := func(list: Array) -> Array: return list.map(func(o: Dictionary) -> String: return str(o["id"]))
+	var got := PlayNow.offers(QuestBook.tabs(f), Vector2.ZERO)
+	# The kebab stand is 100 m off but played (+400 m), so the cinema at 300 m, never finished, is the near one.
+	_expect(ids.call(got)[0] == "story_kino" and got.size() == 3, "PLAY NOW: the near one, the played stand counted farther: %s" % [ids.call(got)])
+	_expect(got[1]["kind"] != got[0]["kind"], "PLAY NOW: the second is of another kind: %s" % [got.map(func(o: Dictionary) -> String: return o["kind"])])
+	_expect(float(got[2]["played"]) == 0.0, "PLAY NOW: the third is not tried yet: %s" % got[2]["id"])
+	for o in got:
+		_expect(not (o["place"] as Dictionary).is_empty() or not (o["ask"] as Dictionary).is_empty(), "PLAY NOW: %s can't start" % o["id"])
+		_expect(got.count(o) == 1 and str(o["title"][0]) != "" and str(o["title"][1]) != "", "PLAY NOW: %s twice or with no title" % o["id"])
+		_expect(not str(o["title"][1]).contains("%"), "PLAY NOW: %s' title lost its name: %s" % [o["id"], o["title"]])
+	_expect(PlayNow.offers(QuestBook.tabs(f), Vector2.ZERO, true).is_empty(), "PLAY NOW: offers while something runs")
+	# Nothing that is no mission, not open or already behind the player, whatever else is on.
+	var all := PlayNow._pool(QuestBook.tabs(f), Vector2.ZERO)
+	for id: String in ids.call(all):
+		_expect(not id in PlayNow.SKIP and not id.begins_with("step_") and not id.begins_with("col_") and id != "final", "PLAY NOW: %s is no offer" % id)
+	_expect(ids.call(all).filter(func(id: String) -> bool: return id.begins_with("rival_")) == ["rival_1"], "PLAY NOW: only the next rival: %s" % [ids.call(all)])
+	_expect(ids.call(all).count("race_boat") == 1 and not "story_boat" in ids.call(all), "PLAY NOW: the boat race once: %s" % [ids.call(all)])
+	_expect(PlayNow.offers(QuestBook.tabs({}), Vector2.ZERO).is_empty(), "PLAY NOW: an offer out of nothing")
+	# The story's next chapter is always one of the three: the panel covers the map's NEXT button.
+	for intro: Dictionary in [{}, {QuestBook.StoryArc.TAJNY_KEY: 2, "qdone_tesla": 1}]:
+		var h := f.duplicate(true)
+		h["arc"] = QuestBook.StoryArc.rows(intro, {})
+		var next := (h["arc"] as Array).filter(func(r: Dictionary) -> bool: return bool(r["next"])).map(func(r: Dictionary) -> String: return "arc_" + str(r["id"]))
+		var three: Array = ids.call(PlayNow.offers(QuestBook.tabs(h), Vector2.ZERO))
+		_expect(next.size() == 1 and next[0] in three, "PLAY NOW: the next chapter %s is not among %s" % [next, three])
+	# A place the map tracks is still an offer (its button is STOP TRACKING then).
+	var g := f.duplicate(true)
+	g["tracked"] = "start_kino"
+	_expect(ids.call(PlayNow.offers(QuestBook.tabs(g), Vector2.ZERO))[0] == "story_kino", "PLAY NOW: the tracked place went")
+	for id: String in QuestBook.JOB_KINDS + QuestBook.RACE_LINES + QuestBook.HELI_LINES + Array(QuestBook.StoryArc.ids()) + QuestBook.STORY_COUNT.keys():
+		_expect("job_" + id in PlayNow.SKIP or PlayNow.minutes(id) > 0, "PLAY NOW: %s has no minutes (play_now.gd MINUTES)" % id)
+	for k: String in PlayNow.KINDS:
+		_expect(str(QuestBook.words("play_" + k)[0]) != "play_" + k, "PLAY NOW: no word for %s" % k)
 
 
 func _icons(f: Dictionary) -> void:

@@ -131,6 +131,10 @@ const EVENTS := {
 	## at most UI_TAP_MAX times a button; and each hint (hints.gd) going up and down (`how` shown,
 	## done, timeout, cut).
 	"ui_tap": {"what": TYPE_STRING, "locked": TYPE_BOOL, "t_play_s": TYPE_INT},
+	## PLAY NOW on the full map (F 2026-12-25; does opening the map lead to a mission?): `how` shown (once an
+	## opening), start or drive, the big card's mission `id` (its QUESTS row) and `slot`, why it was offered
+	## (near, other, untried). The number to watch: map openings followed by an activity_start within two minutes.
+	"play_now": {"how": TYPE_STRING, "id": TYPE_STRING, "slot": TYPE_STRING, "t_play_s": TYPE_INT},
 	"hint": {"id": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
@@ -845,6 +849,12 @@ func _ui_tap(what: String, locked: bool) -> void:
 		return
 	_taps[what] = int(_taps.get(what, 0)) + 1
 	track("ui_tap", {"what": what, "locked": locked, "t_play_s": int(_play)})
+
+
+## full_map.gd `play_noted` (play_start.gd joins it): PLAY NOW shown or used.
+func play_now(how: String, offer: Dictionary) -> void:
+	if _begun:
+		track("play_now", {"how": how, "id": str(offer.get("id", "")), "slot": str(offer.get("slot", "")), "t_play_s": int(_play)})
 
 
 func _foreground_ms() -> int:

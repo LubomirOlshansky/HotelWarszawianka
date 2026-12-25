@@ -712,6 +712,22 @@ func offer_places() -> Array:
 	return out
 
 
+## PLAY NOW's START at one of `offer_places` (play_start.gd): its request at once, without waiting for `_look`.
+func offer_at(group: String, at: Vector2) -> bool:
+	match group:
+		"mlask":
+			_cool[-3] = _played + ML_COOL
+			return offer_mlask()
+		"drop":
+			_cool[-1] = _played + SLOT_COOL
+			return offer_drop()
+	var i: int = life.slot_doors.find(at) if life != null else -1
+	if i < 0:
+		return false
+	_cool[i] = _played + SLOT_COOL
+	return offer(i)
+
+
 ## The request at slot `i` (--trend-job too). False if no door fits. As every `offer_…` here: never
 ## during a run; one called while a call or a request of this job is still up takes its place, as
 ## before the kit (a test flag asks 1.5 s into the game, when the job may have asked by itself).
