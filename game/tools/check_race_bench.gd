@@ -244,7 +244,7 @@ func _sporting_replay() -> void:
 ## The races to run. Quick: the prototype race from Tamka (where F raced) with Janusz z Paszatem: a
 ## ladder race on clear roads against every test player, in heavy traffic, with the street
 ## blocked and with a crash; the guided first race; the three forced routes from Leszczyńska;
-## one race twice. Full: both starts and both tunings under everything, all six rivals, and the
+## one race twice; Janusz alone in three more draws of the traffic. Full: both starts and both tunings under everything, all six rivals, and the
 ## guided first race to the Palace from Marszałkowska (RaceBench.PALACE: the finish's circle).
 func _matrix(full: bool) -> Array:
 	var out: Array = []
@@ -283,6 +283,13 @@ func _matrix(full: bool) -> Array:
 		for tuning: String in ["ladder", "first"]:
 			out.append(_spec(JANUSZ, tuning, "leszczynska", "clear", RaceBench.PRO))
 	if not full:
+		# Janusz alone in other draws of the town's cars: what one race in traffic with a player is
+		# held against (RaceBench.INDEPENDENCE_ONE).
+		for draw: int in [1, 2, 3]:
+			var s := _spec(JANUSZ, "ladder", "tamka", "heavy", "none")
+			s["seed"] = draw
+			s["reference"] = true
+			out.append(s)
 		out.append_array(_pack_matrix(false))
 		out.append_array(_chase_matrix(false))
 		out.append_array(_crazy_matrix(false))

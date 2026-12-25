@@ -9,6 +9,8 @@
 - fixed: `check_race_planner` judged the first race in Low traffic by one draw of the town's cars (both maps go over the limit on some draws); it takes the middle of three
 - fixed: 34 yellow kerb lines were missing at bus stops, because `snap_props.py` `in_lane` took the ground past a street's end for its lane
 - fixed: `check_kebabulo_race` asked for no car driven through on one lucky draw of Low traffic
+- fixed: `check_race_bench` (Independence, quick set) held one race in Busy traffic against one other race, which fails by luck: over 24 draws from Tamka Janusz alone takes 124 to 308 s, and a random pair is over the 40 % limit 17 times in 100 on the old map and 29 on the new. It now holds the race against the span of his times alone over four draws. The rival is as fast as before: alone 189 s on average (182 on the old map), with a player 152 s (151)
+- found: on both maps one of those extra races (`halina/ladder/tamka/heavy-s1/none`) has the game move the stuck rival in the player's view once; the full set is where that is counted
 - found: in Low traffic Kebabulo drives through a car in 16 of 20 draws on the old map and 15 of 20 on the new one, mostly on Nowy Świat about 16 s after the start
 - found: `check_walk` baseline recorded again, since the lanes are sampled up to 1.6 m aside: 2307 -> 2308 cells; the biggest change is a dip of 0.27 m that is now 0.50 m on Aleja Solidarności (-1000, -1380); four lanes on Nowy Zjazd and Błońska keep their old line, a drop of up to 1.2 m lies beside them (`LEDGES`)
 - found: 127 lane changes the pass leaves as they were (`python3 -I tools/lane_lines.py --list`): 52 where OSM's two directions lie on top of each other, 46 with no lane lines, Karowa with its hand-made double line, 28 others
