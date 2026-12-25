@@ -1,13 +1,14 @@
 extends Node3D
 ## A match day at Stadion Leguminy for a still-shot reel (still_reel.gd "match", F 2026-12-22: "a match on and lots of
-## police outside"; the Legia and Torwar reel). Videos only. It puts the late striker's match (stadium_match.gd) and
-## its police (match_police.gd) in the stadium and adds the show in the stands: a giant cloth with SMACZNEGO ("enjoy
-## your meal": the home team is called pudding) that unrolls down the east stand, a wobbling pudding on the north one,
-## a goal, paper snow and coloured smoke. The reel's clock drives it all: `pose(t)`.
+## police outside"; F 2026-12-24: other flags on the pitch and more going on inside). Videos only. It takes the stands
+## of the late striker's match (stadium_match.gd) and its police (match_police.gd) and adds the minutes before kick-off:
+## children carry a giant flag of Warsaw over the pitch, the teams stand in line, flags wave in the stands and the
+## east stand's cards turn into WARSZAWA. Then a courier on a scooter rides in, under the flag and round the teams,
+## with the stewards after him. The reel's clock drives it all: `pose(t)`.
 ##
-## The reel file's line: "match": {"cloth": second the east cloth starts to unroll, "pudding": the north one,
-## "goal": second of the goal, "plough": {"at", "along", "half", "rows", "speed", "start"}: three tractors that clear a
-## snowy training pitch, `start` m of it done at second 0}. A part that is not named is left out.
+## The reel file's line: "match": {"rider": second the courier comes onto the grass, "cards": the east stand turns its
+## cards, "plough": {"at", "along", "half", "rows", "speed", "start"}: three tractors that clear a snowy training
+## pitch, `start` m of it done at second 0}. A part that is not named is left out.
 
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -15,47 +16,60 @@ const StadiumMatch := preload("res://scripts/stadium_match.gd")
 const MatchPolice := preload("res://scripts/match_police.gd")
 const LegiaBowl := preload("res://scripts/legia_bowl.gd")
 
-## Over the fans' heads, and the seconds a cloth takes to come down.
-const OVER := 3.7
-const UNROLL := 1.7
+## The cards lie over the fans' heads; one card along the stand (m).
+const OVER := 4.8
 const COLS := 60
 const ROWS := 12
-## A cloth's pixel along the stand (m).
 const PX := 1.2
-## Where the east cloth starts, from the pitch's middle: the roof hides the stand's south end from the city.
+## Where the east stand's cards start, from the pitch's middle: the roof hides the south end from the city.
 const EAST_FROM := -48.5
-const NORTH_FROM := -33.0
+const WORD := "WARSZAWA"
+## The seconds the turn needs to run along the stand.
+const TURN := 1.3
 
 const GREEN := Color("#1f9a57")
 const DEEP := Color("#14713f")
 const CREAM := Color("#fbe3a0")
-const SHADE := Color("#e9c070")
 const CARAMEL := Color("#8c4619")
 const WHITE := Color("#fbf9f2")
 const CHERRY := Color("#dc2b3c")
+## Warsaw's colours, yellow over red.
+const CITY: Array[Color] = [Color("#f7c91e"), Color("#d8232f")]
+
+## The giant flag on the pitch: its middle, half its size across and along (m), how high it is held.
+const FLAG_AT := Vector2(0.0, -8.0)
+const FLAG_HALF := Vector2(15.0, 21.0)
+const FLAG_HIGH := 2.1
+const CHILDREN := 80
+## The teams' line before the goal.
+const TEAM_Z := -42.0
+## The courier's way: under the flag, a loop past the stewards at the near end, then to the teams' line. He is in the
+## picture to the reel's last frame. m/s for a figure 1.8 times life.
+const WAY: Array[Vector2] = [Vector2(-46, 0), Vector2(-34, -2), Vector2(-15, -5), Vector2(15, -8), Vector2(22, 3), Vector2(14, 17), Vector2(23, 22), Vector2(30, 11),
+		Vector2(29, -10), Vector2(24, -30), Vector2(8, -36), Vector2(-14, -35), Vector2(-24, -24)]
+const SPEED := 17.0
+const STEWARDS := 7
+
+## Flags on poles over the two stands the city sees, a third of each kind.
+const FLAGS := 54
 
 const PAPERS := 420
 const PAPER_FALL := 2.6
-## Smoke pots at the fence of the two stands: [x, z] on the pitch's side, colour.
-const POTS: Array[Array] = [[-34.0, -62.0, CREAM], [36.0, -64.0, WHITE], [43.0, -62.0, CREAM]]
-const PUFFS := 16
-## The shot flies this long before the goal, from here into the net under the pudding.
-const SHOT := 0.7
-## The pass before it.
-const PASS := 0.9
-const SHOT_FROM := Vector3(3.0, 0.0, -8.0)
-const SHOT_TO := Vector3(2.0, 0.0, -54.0)
 
 ## What a match day adds to the reel's cast (still_reel.gd `_mesh`).
 const IDS := ["coach", "mounted", "heli", "rotor", "balloon", "motorboat"]
 
 var spec := {}
 var _match: StadiumMatch
-var _cloths := {}
+var _cards: MeshInstance3D
+var _flag: MeshInstance3D
 var _papers: MultiMesh
-var _smoke: MultiMesh
-var _shot := 0
-var _scored := false
+var _children: MultiMesh
+var _teams: MultiMesh
+var _stewards: MultiMesh
+var _rider: MeshInstance3D
+var _waved: Array[MultiMesh] = []
+var _way := Curve3D.new()
 var _text := {}
 var _map: Node
 var _tractors: Array[MeshInstance3D] = []
@@ -70,25 +84,27 @@ func setup(d: Dictionary, map: Node) -> void:
 	transform = StadiumMatch.frame(g)
 	_match = StadiumMatch.new()
 	add_child(_match)
-	_match.act = StadiumMatch.Act.PLAY
-	(_match.get("_board") as Node3D).visible = false  # it stands before the cloth
-	_match.clear_of = Vector3.INF
-	_match.rotation.y = PI  # the home team plays towards the pudding
-	_match.hero = Vector3(6.0, 0.0, 26.0)
-	(_match.get("_ball") as Node3D).scale *= 2.0  # it must be seen from the city
+	for part: String in ["_board", "_players", "_ball"]:  # the teams stand in line, there is no game yet
+		(_match.get(part) as Node3D).visible = false
 	var police := MatchPolice.new()
 	add_child(police)
 	police.build(func(p: Vector2) -> float:
 		var w := transform * Vector3(p.x, 0.0, p.y)
 		return float(map.call("terrain_height", w.x, w.z)) - g, false)
-	PixelFont.each_pixel("SMACZNEGO!", 0, func(x: int, row: int) -> void: _text[Vector2i(x, row)] = true)
-	for id: String in ["cloth", "pudding"]:
-		if spec.has(id):
-			var n := MeshInstance3D.new()
-			n.material_override = Models.material()
-			n.custom_aabb = AABB(Vector3(-80, -5, -100), Vector3(160, 60, 200))
-			add_child(n)
-			_cloths[id] = n
+	PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void: _text[Vector2i(x, row)] = true)
+	_cards = _sheet()
+	_flag = _sheet()
+	for i in WAY.size():
+		var pull := (WAY[mini(i + 1, WAY.size() - 1)] - WAY[maxi(i - 1, 0)]) / 6.0
+		var out := Vector3(pull.x, 0.0, pull.y)
+		_way.add_point(Vector3(WAY[i].x, 0.0, WAY[i].y), -out, out)
+	_children = _many(CHILDREN, StadiumMatch._fan_mesh())
+	_teams = _many(25, StadiumMatch._footballer_mesh())
+	_stewards = _many(STEWARDS, StadiumMatch._footballer_mesh())
+	for inks: Array in [[GREEN, WHITE], CITY, [WHITE, CHERRY]]:
+		_waved.append(_many(FLAGS / 3, _hand_flag(inks[0], inks[1])))
+	_rider = _sheet()
+	_rider.mesh = _scooter()
 	if spec.has("plough"):
 		_cleared = MeshInstance3D.new()
 		_cleared.material_override = Models.material()
@@ -101,19 +117,17 @@ func setup(d: Dictionary, map: Node) -> void:
 			n.top_level = true
 			add_child(n)
 			_tractors.append(n)
-	_papers = _many(PAPERS, Vector3(1.5, 0.08, 1.1))
-	_smoke = _many(POTS.size() * PUFFS, Vector3.ONE)
+	var paper := Models.Shape.new()
+	paper.box(Vector3.ZERO, Vector3(1.5, 0.08, 1.1), Models.fin(Color.WHITE, Models.PAINT))
+	_papers = _many(PAPERS, paper.mesh())
 
 
-func _many(n: int, size: Vector3) -> MultiMesh:
-	var s := Models.Shape.new()
-	s.box(Vector3.ZERO, size, Models.fin(Color.WHITE, Models.PAINT))
+func _many(n: int, mesh_of: Mesh) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = s.mesh()
+	mm.mesh = mesh_of
 	mm.instance_count = n
-	mm.visible_instance_count = 0
 	mm.custom_aabb = AABB(Vector3(-90, -5, -110), Vector3(180, 90, 220))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
@@ -122,127 +136,182 @@ func _many(n: int, size: Vector3) -> MultiMesh:
 	return mm
 
 
+func _sheet() -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.material_override = Models.material()
+	n.custom_aabb = AABB(Vector3(-80, -5, -100), Vector3(160, 60, 200))
+	add_child(n)
+	return n
+
+
 ## The show at second `t` of the reel.
 func pose(t: float) -> void:
 	for stand: Node3D in _match.get("_stands"):
-		stand.rotation.y = PI  # the teams changed ends, the guests did not
-	for id: String in _cloths:
-		_cloth(_cloths[id], id == "cloth", t, clampf((t - float(spec[id])) / UNROLL, 0.0, 1.0))
-	var since := t - float(spec.get("goal", 1e6))
-	if _shot == 0 and since >= -SHOT - PASS:
-		_shot = 1
-		_kick(_match.ball_at, -SHOT_FROM, PASS)
-	if _shot == 1 and since >= -SHOT:
-		_shot = 2
-		_kick(-SHOT_FROM, -SHOT_TO, SHOT)
-	if since >= 0.0:
-		if not _scored:
-			_match.ball_at = -SHOT_TO
-			_scored = true
-			_match.act = StadiumMatch.Act.GOAL
-			_match.score(1)
-		_match.joy = maxf(1.0 - since * 0.03, 0.5)
-	_pose_papers(since)
-	_pose_smoke(since)
+		stand.rotation.y = PI  # the guests sit where the city does not see them
+	var since := t - float(spec.get("rider", 1e6))
+	var out := since - _under(1.0)  # seconds since the courier came out from under the flag
+	_match.joy = 0.95 if out > 0.0 else 0.4
+	_pose_cards(t - float(spec.get("cards", 1e6)), t)
+	_pose_flag(since, t)
+	_pose_people(since, t)
+	_pose_waved(t, out > 0.0)
+	_pose_papers(out)
 	if spec.has("plough"):
 		_pose_plough(t)
 
 
-## The ball flies from `a` to `b` (the match's frame) in `secs`.
-func _kick(a: Vector3, b: Vector3, secs: float) -> void:
-	_match.set("_from", a)
-	_match.set("_to", b)
-	_match.set("_pass_secs", secs)
-	_match.set("_pass_t", 0.0)
+## Metres along the way at which the courier is `since` seconds after he comes onto the grass.
+func _gone(since: float) -> float:
+	return clampf(12.0 + since * SPEED, 0.0, _way.get_baked_length())
 
 
-## The colour of a cloth's pixel: `r` from the top.
-func _pixel(east: bool, c: int, r: int, t: float) -> Color:
-	if r == 0 or r == ROWS - 1 or c == 0 or c == COLS - 1:
-		return WHITE
-	if east:
-		var wide := PixelFont.width("SMACZNEGO!")
-		return WHITE if _text.has(Vector2i(c - (COLS - wide) / 2, r - 1)) else DEEP
-	# The pudding: it wobbles, more at the top than on its plate.
-	var x := c - 30 - roundi(sin(t * 7.0) * (9 - r) * (0.28 + 0.5 * _shake(t)))
-	if r == 1 and absi(x) <= 1 or r == 2 and absi(x) <= 1:
-		return CHERRY
-	if r == 10:
-		return WHITE if absi(c - 30) < 14 else GREEN
-	if r >= 3 and r <= 9:
-		var half := 6 + (r - 3) * 0.75
-		if absf(x) <= half:
-			var drip := 5 + (1 if posmod(x, 4) < 2 else 0)
-			return CARAMEL if r < drip else (SHADE if x > half - 3 else CREAM)
-	# A spoon either side.
-	for side: int in [-1, 1]:
-		var u := (c - 30) * side - 20
-		if (u == 0 and r > 4 and r < 10) or (absi(u) <= 1 and r >= 2 and r <= 4):
-			return WHITE
-	return GREEN if (c / 5) % 2 == 0 else DEEP
+## The second the courier goes under the flag (-1) or comes out on its other side (1).
+func _under(side: float) -> float:
+	var s := 0.0
+	while _way.sample_baked(s).x < FLAG_HALF.x * side:
+		s += 0.5
+	return (s - 12.0) / SPEED
 
 
-## 1 at the goal, gone two seconds later: the whole stand jumps under the pudding.
-func _shake(t: float) -> float:
-	var since := t - float(spec.get("goal", 1e6))
-	return 1.0 - smoothstep(0.8, 2.2, since) if since > 0.0 else 0.0
+## Metres the chaser `i` (0 the courier) is behind him.
+static func _behind(i: int) -> float:
+	return 0.0 if i == 0 else 6.0 + i * 3.4
 
 
-## A point of a cloth: `a` pixels along the stand, `d` 0 at the top row of the tier, 1 at the pitch.
-func _on(east: bool, a: float, d: float, t: float) -> Vector3:
+## The spot of the courier (0) or a steward, on the grass; the stewards do not run in one line.
+func _spot(i: int, since: float) -> Transform3D:
+	var s := maxf(_gone(since) - _behind(i), 0.0)
+	var at := _way.sample_baked(s, true)
+	var dir := (_way.sample_baked(s + 0.8, true) - _way.sample_baked(maxf(s - 0.8, 0.0), true)).normalized()
+	at += dir.cross(Vector3.UP) * (0.0 if i == 0 else (i % 3 - 1) * 2.2)
+	return Transform3D(Basis.looking_at(dir), at)
+
+
+## The colour of a card: stripes that turn into the word, from the north end on.
+func _card(c: int, r: int, turned: float) -> Color:
+	if turned < 0.5:
+		return GREEN if (c / 4) % 2 == 0 else WHITE
+	return WHITE if _text.has(Vector2i(c - (COLS - PixelFont.width(WORD)) / 2, r - 3)) else DEEP
+
+
+## A point over the east stand (or the north one): `a` cards along it, `d` 0 at the top row of the tier, 1 at the pitch.
+func _on(east: bool, a: float, d: float) -> Vector3:
 	var tier: Array = LegiaBowl.TIERS[0]
 	var out := lerpf(tier[1][0].x if east else tier[1][0].y, tier[0][0].x if east else tier[0][0].y, d)
 	var y := lerpf(tier[1][2], tier[0][2], d) - StadiumMatch.GRASS + OVER
-	# The cloth with the word lies calmer: its letters are a few pixels wide.
-	y += (0.55 * sin(a * 0.42 - t * 5.0) * sin(d * PI) + 0.35 * sin(a * 0.17 + d * 7.0 + t * 3.1)) * (0.4 if east else 1.0)
-	var along := (EAST_FROM if east else NORTH_FROM) + a * PX
+	var along := (EAST_FROM if east else -COLS * PX * 0.5) + a * PX
 	return Vector3(out, y, along) if east else Vector3(along, y, -out)
 
 
-func _cloth(node: MeshInstance3D, east: bool, t: float, open: float) -> void:
-	node.visible = open > 0.0
-	if open <= 0.0:
-		return
-	var down := 1.0 - pow(1.0 - open, 2.0)
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var col := PackedColorArray()
-	var uv := PackedVector2Array()
-	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ink: Color) -> void:
-		var up := (b - a).cross(d - a).normalized()
-		var flip := up.y < 0.0
-		if flip:
-			up = -up
-		for p: Vector3 in ([a, b, c, a, c, d] if flip else [a, c, b, a, d, c]):
-			v.append(p)
-			n.append(up)
-			col.append(ink)
-			uv.append(Vector2(LegiaBowl.DRY, 0.0))
-	for r in ROWS:
-		var d0 := float(r) / ROWS
-		if d0 >= down:
-			break
-		var d1 := minf(float(r + 1) / ROWS, down)
-		for c in COLS:
-			quad.call(_on(east, c, d0, t), _on(east, c + 1, d0, t), _on(east, c + 1, d1, t), _on(east, c, d1, t), _pixel(east, c, r, t))
-	if down < 0.995:  # the roll that is still to come
-		var thick := 0.5 + 1.6 * (1.0 - down)
-		for c in range(0, COLS, 4):
-			var a := _on(east, c, down, t)
-			var b := _on(east, c + 4, down, t)
-			var toward := (_on(east, c, minf(down + 0.08, 1.0), t) - _on(east, c, down - 0.02, t)).normalized() * thick
-			var lift := Vector3.UP * thick
-			quad.call(a, b, b + lift + toward * 0.3, a + lift + toward * 0.3, WHITE)
-			quad.call(a + lift + toward * 0.3, b + lift + toward * 0.3, b + toward * 1.4, a + toward * 1.4, Color("#d9dcd2"))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	arrays[Mesh.ARRAY_COLOR] = col
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	node.mesh = mesh
+func _pose_cards(since: float, t: float) -> void:
+	var st := _start()
+	for c in COLS:
+		var turned := clampf((since - TURN * c / COLS) / 0.35, 0.0, 1.0)
+		var lift := Vector3.UP * (1.8 * sin(turned * PI) + 0.25 * sin(c * 0.5 - t * 4.0))
+		for r in ROWS:
+			var d0 := (r + 0.06) / ROWS
+			var d1 := (r + 0.94) / ROWS
+			_quad(st, _on(true, c + 0.05, d0) + lift, _on(true, c + 0.95, d0) + lift, _on(true, c + 0.95, d1) + lift, _on(true, c + 0.05, d1) + lift, _card(c, r, turned))
+	_cards.mesh = st.commit()
+
+
+## The giant flag: it breathes in long waves, and whoever is under it makes a hump that travels.
+func _pose_flag(since: float, t: float) -> void:
+	var humps: Array[Vector3] = []  # x, z, height
+	for i in STEWARDS + 1:
+		var at := _spot(i, since).origin
+		humps.append(Vector3(at.x, at.z, 3.4 if i == 0 else 1.7))
+	var nx := 24
+	var nz := 34
+	var at := PackedVector3Array()
+	for j in nz + 1:
+		for i in nx + 1:
+			var u := Vector2(i * 2.0 / nx - 1.0, j * 2.0 / nz - 1.0)
+			var p := FLAG_AT + u * FLAG_HALF
+			var free := (1.0 - pow(absf(u.x), 6.0)) * (1.0 - pow(absf(u.y), 6.0))  # the rim stays in the children's hands
+			var y := FLAG_HIGH + (0.3 + 0.7 * free) * (0.55 * sin(p.y * 0.42 - t * 4.2) + 0.4 * sin(p.x * 0.5 + p.y * 0.2 + t * 3.1)) - 0.5 * free
+			for h in humps:
+				y = maxf(y, 0.0) + (h.z * exp(-(p - Vector2(h.x, h.y)).length_squared() / (9.0 if h.z > 2.0 else 4.0)) if absf(h.x) < FLAG_HALF.x + 3.0 else 0.0)
+			at.append(Vector3(p.x, maxf(y, 0.5), p.y))
+	var st := _start()
+	for j in nz:
+		for i in nx:
+			var k := j * (nx + 1) + i
+			_quad(st, at[k], at[k + 1], at[k + nx + 2], at[k + nx + 1], CITY[0] if i >= nx / 2 else CITY[1])
+	_flag.mesh = st.commit()
+
+
+func _start() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv(Vector2(LegiaBowl.DRY, 0.0))
+	return st
+
+
+## A piece of cloth that is seen from above.
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ink: Color) -> void:
+	var up := (c - a).cross(d - b).normalized()
+	st.set_color(ink)
+	st.set_normal(up if up.y > 0.0 else -up)
+	for p: Vector3 in ([a, b, c, a, c, d] if up.y < 0.0 else [a, c, b, a, d, c]):
+		st.add_vertex(p)
+
+
+func _put(mm: MultiMesh, i: int, at: Vector3, yaw: float, ink: Color, size := StadiumMatch.SIZE) -> void:
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at))
+	mm.set_instance_custom_data(i, ink)
+
+
+## The children round the flag, the two teams with the referees, the courier and his stewards.
+func _pose_people(since: float, t: float) -> void:
+	var courier := _spot(0, since)
+	_rider.transform = Transform3D(courier.basis.scaled(Vector3.ONE * 2.3), courier.origin)
+	_rider.visible = absf(courier.origin.x) > FLAG_HALF.x or absf(courier.origin.z - FLAG_AT.y) > FLAG_HALF.y
+	var round_flag := 4.0 * (FLAG_HALF.x + FLAG_HALF.y)
+	for i in CHILDREN:
+		var s := round_flag * i / CHILDREN
+		var p := Vector2.ZERO
+		var side := 0
+		for edge: float in [FLAG_HALF.x * 2.0, FLAG_HALF.y * 2.0, FLAG_HALF.x * 2.0, FLAG_HALF.y * 2.0]:
+			if s <= edge:
+				break
+			s -= edge
+			side += 1
+		match side:
+			0: p = Vector2(s - FLAG_HALF.x, -FLAG_HALF.y - 0.5)
+			1: p = Vector2(FLAG_HALF.x + 0.5, s - FLAG_HALF.y)
+			2: p = Vector2(FLAG_HALF.x - s, FLAG_HALF.y + 0.5)
+			_: p = Vector2(-FLAG_HALF.x - 0.5, FLAG_HALF.y - s)
+		p += FLAG_AT
+		# They let him through.
+		var off := p - Vector2(courier.origin.x, courier.origin.z)
+		if side % 2 == 1:
+			p.y += signf(off.y) * 3.0 * exp(-off.length_squared() / 30.0)
+		var inward := FLAG_AT - p
+		_put(_children, i, Vector3(p.x, absf(sin(t * 5.0 + i * 0.9)) * 0.35, p.y), atan2(-inward.x, -inward.y), WHITE if i % 2 == 0 else GREEN, 1.45)
+	for i in 25:
+		var x := (i - 12) * 1.9
+		var to := Vector2(courier.origin.x - x, courier.origin.z - TEAM_Z)
+		var yaw := atan2(-to.x, -to.y) if since > _under(1.0) else PI
+		var ink := Color("#26282e") if i in [11, 12, 13] else (StadiumMatch.LEGUMINA if i < 11 else StadiumMatch.KISIEL)
+		_put(_teams, i, Vector3(x, 0.0, TEAM_Z), yaw, ink)
+	for i in STEWARDS:
+		var run := _spot(i + 1, since)
+		var hidden := absf(run.origin.x) < FLAG_HALF.x and absf(run.origin.z - FLAG_AT.y) < FLAG_HALF.y
+		_put(_stewards, i, run.origin + Vector3.UP * (absf(sin(t * 9.0 + i * 1.7)) * 0.5 - (20.0 if hidden else 0.0)), run.basis.get_euler().y, Color("#e6ee3a"))
+
+
+## Flags on poles, swung from side to side over the heads of the north stand and the east one's ends.
+func _pose_waved(t: float, glad: bool) -> void:
+	for i in FLAGS:
+		var north := i % 9 < 7
+		var a := 5.0 + 50.0 * _roll(i, 6.0) if north else (-7.0 + 6.0 * _roll(i, 6.0) if i % 2 == 0 else COLS + 5.0 * _roll(i, 6.0))
+		var at := _on(not north, a, 0.1 + 0.8 * _roll(i, 7.0)) - Vector3.UP * 2.0
+		var beat := t * (5.2 if glad else 3.4) + i * 2.4
+		var turn := Basis(Vector3.UP, 0.75 + 0.5 * sin(beat)) * Basis(Vector3.BACK, 0.55 * sin(beat + 0.6))
+		var mm := _waved[i % 3]
+		mm.set_instance_transform(i / 3, Transform3D(turn, at))
+		mm.set_instance_custom_data(i / 3, WHITE)
 
 
 ## 0..1 for a number: the same every time.
@@ -250,41 +319,49 @@ static func _roll(i: int, k: float) -> float:
 	return fposmod(sin(i * 12.9898 + k * 78.233) * 43758.5453, 1.0)
 
 
-## Paper thrown up along both stands at the goal, coming down over the pitch's edge.
+## Paper thrown up along both stands as the courier comes out, coming down over the pitch's edge.
 func _pose_papers(since: float) -> void:
 	_papers.visible_instance_count = PAPERS if since > 0.0 else 0
 	if since <= 0.0:
 		return
 	for i in PAPERS:
-		var a := _roll(i, 1.0)
-		var east := i % 5 < 3
-		var at := _on(east, a * COLS, lerpf(0.6, 1.0, _roll(i, 2.0)), 0.0)
-		var u := maxf(since - _roll(i, 3.0) * 0.8, 0.0)
+		var east := i % 6 == 0
+		var at := _on(east, _roll(i, 1.0) * COLS, lerpf(0.75, 1.0, _roll(i, 2.0)))
+		var u := maxf(since - _roll(i, 3.0) * 1.6, 0.0)
 		var up := 4.0 + 6.0 * _roll(i, 4.0)
 		at.y += minf(up * (1.0 - exp(-u * 3.5)), up) - PAPER_FALL * u - (6.0 if u <= 0.0 else 0.0)
-		var drift := 34.0 * (1.0 - exp(-u * 1.5)) * _roll(i, 5.0)
+		var drift := 14.0 * (1.0 - exp(-u * 1.5)) * _roll(i, 5.0)
 		at += (Vector3.LEFT if east else Vector3.BACK) * drift + Vector3(sin(u * 3.0 + i), 0.0, cos(u * 2.6 + i)) * 0.7
 		var turn := Basis.from_euler(Vector3(u * 5.0 + i, i * 1.7, u * 4.0))
 		_papers.set_instance_transform(i, Transform3D(turn, at))
-		_papers.set_instance_custom_data(i, WHITE if i % 3 > 0 else CREAM)
+		_papers.set_instance_custom_data(i, WHITE if i % 3 > 0 else CITY[0])
 
 
-## Low-poly smoke: puffs that rise off each pot, grow and go.
-func _pose_smoke(since: float) -> void:
-	_smoke.visible_instance_count = POTS.size() * PUFFS if since > 0.0 else 0
-	if since <= 0.0:
-		return
-	const LIFE := 3.2
-	for p in POTS.size():
-		for k in PUFFS:
-			var i := p * PUFFS + k
-			var born := k * LIFE / PUFFS
-			var u := (since - born) / LIFE
-			var age := fposmod(u, 1.0) if u > 0.0 else 0.0
-			var size := 6.5 * sin(PI * clampf(age, 0.0, 1.0)) if u > 0.0 else 0.0
-			var at := Vector3(POTS[p][0], 1.0, POTS[p][1]) + Vector3(age * 7.0 + sin(k * 2.3) * 2.0, age * 13.0, cos(k * 1.9) * 2.0 - age * 5.0)
-			_smoke.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(k, k * 2.0 + age, k * 0.7)) * Basis.from_scale(Vector3.ONE * maxf(size, 0.001)), at))
-			_smoke.set_instance_custom_data(i, POTS[p][2])
+## A flag of two bands on an 8 m pole, 6.5 m long, in three bends so that it does not look like a board.
+static func _hand_flag(top: Color, low: Color) -> ArrayMesh:
+	var s := Models.Shape.new()
+	s.box(Vector3(0.0, 4.0, 0.0), Vector3(0.16, 8.0, 0.16), Models.fin(Color("#d9d4c6")))
+	var z := [0.0, 0.8, -0.4, 0.7]
+	for k in 3:
+		for band in 2:
+			var y := 7.9 - band * 2.1
+			var a := Vector3(k * 2.2, y, z[k])
+			var b := Vector3((k + 1) * 2.2, y, z[k + 1])
+			var drop := Vector3.DOWN * 2.1
+			var face := Vector3(-(b.z - a.z), 0.0, b.x - a.x)
+			for side: float in [-1.0, 1.0]:
+				s.quad(a, b, b + drop, a + drop, Models.fin(low if band == 1 else top), face * side)
+	return s.mesh()
+
+
+## The courier on an electric scooter with a big orange box on his back, facing -z.
+static func _scooter() -> ArrayMesh:
+	return _boxes([[Vector3(0.0, 0.16, 0.0), Vector3(0.3, 0.12, 1.3), "#26282c"], [Vector3(0.0, 0.16, -0.72), Vector3(0.12, 0.32, 0.32), "#1b1c1f"],
+			[Vector3(0.0, 0.16, 0.72), Vector3(0.12, 0.32, 0.32), "#1b1c1f"], [Vector3(0.0, 0.75, -0.62), Vector3(0.1, 1.1, 0.1), "#26282c"],
+			[Vector3(0.0, 1.28, -0.6), Vector3(0.7, 0.09, 0.09), "#26282c"], [Vector3(0.0, 0.62, 0.1), Vector3(0.32, 0.8, 0.3), "#22304a"],
+			[Vector3(0.0, 1.32, 0.05), Vector3(0.52, 0.65, 0.34), "#ff7a1a"], [Vector3(0.0, 1.82, 0.0), Vector3(0.32, 0.34, 0.36), "#f4f4f0"],
+			[Vector3(-0.3, 1.38, -0.28), Vector3(0.13, 0.13, 0.62), "#ff7a1a"], [Vector3(0.3, 1.38, -0.28), Vector3(0.13, 0.13, 0.62), "#ff7a1a"],
+			[Vector3(0.0, 1.45, 0.62), Vector3(0.85, 0.9, 0.75), "#ff7a1a"], [Vector3(0.0, 1.45, 1.0), Vector3(0.5, 0.5, 0.04), "#fbf9f2"]])
 
 
 ## A small orange tractor with a snow blade across its nose (-z).
