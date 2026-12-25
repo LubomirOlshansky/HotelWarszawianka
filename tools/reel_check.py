@@ -286,12 +286,9 @@ def check(path, opt):
     return 1 if bad else 0
 
 
-def selftest():
-    try:
-        import numpy as np
-    except ImportError:
-        print("reel_check selftest: OK (no numpy here, only the rules were read)")
-        return 0
+def test_pictures():
+    """The parts that need numpy: what is wrong, as a list."""
+    import numpy as np
     bad = []
     # A moving camera (2 pixels a picture), a car that drives, and at picture 12 a second car that is taken away.
     rng = np.random.default_rng(3)
@@ -317,6 +314,11 @@ def selftest():
     blown = (blown + np.roll(blown, 1, 0) + np.roll(blown, 1, 1) + np.roll(np.roll(blown, 1, 0), 1, 1)) / 4
     if not fineness(blown) < fineness(noise) / 4:
         bad.append("a blown-up picture is softer")
+    return bad
+
+
+def selftest():
+    bad = []
     opt = {"type": "place", "draft": False, "song_later": False}
     good = {"w": 1080, "h": 1920, "fps": 30.0, "s": 8.0, "sound": True}
     move = [1.0] * 60
@@ -326,7 +328,12 @@ def selftest():
                        "frozen": (good, -20.0, -18.0, move + [0.0] * 20), "dead start": (good, -20.0, -18.0, [0.02] * 15 + move), "size": (dict(good, w=720, h=1280), -20.0, -18.0, move)}.items():
         if len(judge(*args, [(0, 90.0)], 9.0, opt)[0]) != 1:
             bad.append(name + " is one fault")
-    print("reel_check selftest: " + ("FAIL " + "; ".join(bad) if bad else "OK"))
+    note = ""
+    try:
+        bad += test_pictures()
+    except ImportError:
+        note = " (no numpy here: the rules only, not the pictures)"
+    print("reel_check selftest: " + ("FAIL " + "; ".join(bad) if bad else "OK") + note)
     return 1 if bad else 0
 
 
