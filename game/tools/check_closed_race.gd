@@ -248,7 +248,9 @@ func _street(c: ClosedCourse) -> void:
 		var road := c.pose(c.spot(c.along(mid))).origin
 		# `side`: a yard's or an end wall, which the driver sees along the street and not from in front of it.
 		_expect(bool(f.get("side", false)) or out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
-		_expect(minf(c.from_loop(from + out), minf(c.from_loop(mid + out), c.from_loop(to + out))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
+		# The drawn front, half a metre off the lanes (behind the rail: `_clear`).
+		var face := out * StreetLevel.THICK
+		_expect(minf(c.from_loop(from + face), minf(c.from_loop(mid + face), c.from_loop(to + face))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
 	# Where there is no rail the houses close the road: straight out from the rail's line there is a front, no
 	# further than the ends' blocks reach.
 	for row: Array in data.get("open", []):
