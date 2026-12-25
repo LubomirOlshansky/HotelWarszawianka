@@ -8,6 +8,7 @@ extends SceneTree
 ## the player's own choice turning the rising chase on (F 2026-12-22), and main.gd's wiring.
 ##   godot --headless --path game --script res://tools/check_camera.gd
 
+const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Main := preload("res://scripts/main.gd")
@@ -25,12 +26,22 @@ class LookGame extends Main:
 
 
 ## The map's decks: one everywhere, its top at `top`.
-class Decks extends RefCounted:
+class Decks extends Fakes.FlatMap:
 	var top: float
+	var tunnel_z := -INF  ## a tunnel under everything north of it
 	func _init(at: float) -> void:
 		top = at
-	func _decks_at(_x: float, _z: float) -> PackedFloat32Array:
+	func _decks_at(_x: float, _z: float, _feet = null, _skip_rail := false) -> PackedFloat32Array:
 		return PackedFloat32Array([top])
+	func in_tunnel(_x: float, z: float, _y: float) -> bool:
+		return z < tunnel_z
+
+
+## Decks with their top at `at`, freed together with `world`.
+func _decks(world: Node, at: float) -> Decks:
+	var decks := Decks.new(at)
+	world.add_child(decks)
+	return decks
 
 
 var _problems := 0
@@ -388,14 +399,22 @@ func _street_views() -> void:
 		_expect(cam.unproject_position(Vector3(0.0, 0.0, -200.0)).y > size.y * 0.05, "200 m of road ahead stand in the high view")
 		eyes.release(cam, sun)
 	car.forward_speed = 0.0
-	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, Decks.new(5.5))
+	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, _decks(world, 5.5))
 	_expect(cam.global_position.y - car.global_position.y < EyeView.UP + 0.1, "under a low deck the high view comes down (%.1f m)" % (cam.global_position.y - car.global_position.y))
 	eyes.release(cam, sun)
 	for top: float in [0.3, 14.0]:
 		var over := EyeView.new()
-		over.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, Decks.new(top))
+		over.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, _decks(world, top))
 		_expect(absf(cam.global_position.y - car.global_position.y - EyeView.HIGH_UP) < 0.1, "a deck %.1f m over the car leaves the high view up (%.1f m)" % [top, cam.global_position.y - car.global_position.y])
 		over.release(cam, sun)
+	# A tunnel's lid is the ground: the camera is down before the car is in, and stays down till it is out.
+	for lid: Array in [[-EyeView.HIGH_BACK + 1.0, true], [1.0, true], [-EyeView.HIGH_BACK - 1.0, false]]:
+		var under := EyeView.new()
+		var town := _decks(world, 0.3)
+		town.tunnel_z = lid[0]
+		under.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, town)
+		_expect((cam.global_position.y - car.global_position.y < EyeView.UP + 0.1) == lid[1], "a tunnel from z %.1f: the high view at %.1f m" % [lid[0], cam.global_position.y - car.global_position.y])
+		under.release(cam, sun)
 	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 5.0)
 	var open := cam.global_position.distance_to(car.global_position)
 	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
@@ -502,6 +521,7 @@ func _wiring() -> void:
 	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
 	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
-	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)") and main.contains("if driving and fcam.eyed():"),
-			"main.gd takes the street view's lens off before anything else places the camera, and puts it on only while driving")
+	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)") and main.contains("if driving and lens:")
+			and main.contains("var lens := fcam.eyed() and shot.w >= 1.0"),
+			"main.gd takes the street view's lens off before anything else places the camera, and puts it on only while driving, never over a quest's own picture")
 	_expect(not main.contains("top_down = mode == FollowCamera.VIEW_TOP_DOWN"), "_set_view goes through fcam.set_mode")

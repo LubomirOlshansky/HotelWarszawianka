@@ -7047,13 +7047,14 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	cam_yaw = cam_yaw if fcam.eyed() else activities.turned(cam_yaw, top_down)  # a quest's picture
 	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
-	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin
 	focus.y += flags.cam_lift
 	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
 	focus = Vector3(shot.x, shot.y, shot.z)
+	var lens := fcam.eyed() and shot.w >= 1.0  # a quest's own picture is taken from above in every view
+	cam_yaw = cam_yaw if lens else activities.turned(cam_yaw, top_down)
+	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
@@ -7105,7 +7106,7 @@ func _update_camera(dt: float) -> void:
 			boat_race.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
-	if driving and fcam.eyed():
+	if driving and lens:
 		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, map)
 
 
