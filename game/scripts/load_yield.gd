@@ -44,10 +44,11 @@ const LOOK_AFTER := "build7"
 static var _first := false
 
 
-## Whether the engine starts with no saved pipelines: `driver` is the rendering driver, `kept` what
-## `kept_bytes` found. Vulkan only: Metal's are kept by the system, where the game can't see them.
-static func first_launch(driver: String, kept: int) -> bool:
-	return driver == "vulkan" and kept == 0
+## Whether the engine started with no saved pipelines: `driver` is the rendering driver, `noted` whether
+## the last launch left a file the engine takes (`KEPT_NOTE`). Vulkan only: Metal's are kept by the
+## system, where the game can't see them.
+static func first_launch(driver: String, noted: bool) -> bool:
+	return driver == "vulkan" and not noted
 
 
 ## The warm-up may start: `view` is the hidden 3D view, its camera, level and light as at play.
@@ -78,7 +79,7 @@ static var waited_ms := 0
 
 
 ## The engine's saved pipelines (Vulkan only; none on Metal, where the system keeps them), in bytes: what
-## the engine can load, so a file it turns away (`left_over`) counts as none.
+## the engine can load, so a file it turns away (`left_over` not 0) counts as none.
 ## The engine writes them when they have grown by the project's `save_chunk_size_mb`, else only when the
 ## game quits, and a phone's app never quits, it is killed: at the engine's 3 MB the Samsung A56 built
 ## the same 68 in an 8.5 s frame on every launch (2026-12-22). project.godot sets 0.25 MB.
@@ -96,7 +97,8 @@ static func _pipe_files(dir: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	if DirAccess.dir_exists_absolute(dir):
 		for f: String in DirAccess.get_files_at(dir):
-			out.append(dir.path_join(f))
+			if f.ends_with(".cache"):
+				out.append(dir.path_join(f))
 	return out
 
 
@@ -110,13 +112,14 @@ const PIPES_MAGIC := 869
 ## for the size, then for the data; when a worker adds a pipeline in between, the data comes out shorter
 ## than the file made for it, and the next launch turns the whole file away for that ("data_size" is not
 ## the file's) and compiles everything again (the A56's second launch, 9.8 s in one frame, 2026-12-23).
+## Below 0: the bytes still missing of a file the engine is just writing.
 static func left_over(file: FileAccess) -> int:
 	if file.get_length() <= PIPES_HEADER:
 		return 0
 	file.seek(0)
 	if file.get_32() != PIPES_MAGIC:
 		return 0
-	return maxi(int(file.get_length()) - PIPES_HEADER - int(file.get_32()), 0)
+	return int(file.get_length()) - PIPES_HEADER - int(file.get_32())
 
 
 ## Cut that end off, so the next launch can load the file: the header's length and hash are of the data
@@ -130,12 +133,66 @@ static func mend_pipelines(dir: String = PIPES_DIR) -> void:
 			print("pipelines: %d bytes too many in the saved file, cut off (%s)" % [extra, error_string(err)])
 
 
+## A file beside the engine's, there while the engine's last save is one the next start takes. The build
+## can't ask the engine's file itself: the engine reads it as the app starts and may write it again before
+## the build begins, so what lies there then says nothing of what was loaded (the A56, 2026-12-25: every
+## launch was taken for a first one, 6 s longer, though the pipelines were loaded).
+const KEPT_NOTE := "kept"
+## How often the engine's file is looked over: a phone kills the app without a word, so this is how long
+## a save that needs mending can lie there.
+const LOOK_EVERY_S := 2.0
+## The engine's files as they were last looked over: size and time of each.
+static var _looked := ""
+
+
+static func noted(dir: String = PIPES_DIR) -> bool:
+	return FileAccess.file_exists(dir.path_join(KEPT_NOTE))
+
+
+## Mend what the engine saved since the last look, and leave the note right for the next start. A file
+## that has not changed costs its size and time only.
+static func look_over(dir: String = PIPES_DIR) -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var seen := ""
+	var fresh := false
+	for path: String in _pipe_files(dir):
+		var at := FileAccess.get_modified_time(path)
+		seen += "%d %d " % [at, FileAccess.get_size(path)]
+		fresh = fresh or now - at <= 1  # the time counts whole seconds: it may be written again in this one
+	if seen == _looked and not fresh:
+		return
+	_looked = seen
+	mend_pipelines(dir)
+	var note := dir.path_join(KEPT_NOTE)
+	if kept_bytes(dir) == 0:
+		DirAccess.remove_absolute(note)
+	elif not noted(dir):
+		FileAccess.open(note, FileAccess.WRITE)
+
+
+static func _keep_looking() -> void:
+	look_over()
+	(Engine.get_main_loop() as SceneTree).create_timer(LOOK_EVERY_S).timeout.connect(_keep_looking)
+
+
+## How long before the app's start the engine's file was written, for a phone's log.
+static func _written(dir: String = PIPES_DIR) -> String:
+	var start := int(Time.get_unix_time_from_system() - Time.get_ticks_msec() / 1000.0)
+	for path: String in _pipe_files(dir):
+		var before := start - FileAccess.get_modified_time(path)
+		return " (written %d s %s this start)" % [absi(before), "before" if before > 0 else "after"]
+	return ""
+
+
 ## Start the clock of a build under the title.
 static func begin() -> void:
 	on = true
-	var kept := kept_bytes()
-	_first = first_launch(RenderingServer.get_current_rendering_driver_name(), kept)
-	print("pipelines: %d KB kept from earlier launches%s" % [kept / 1024, ", the first launch: compiled beside the build" if _first else ""])
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	_first = first_launch(driver, noted())
+	print("pipelines: %d KB kept from earlier launches%s%s" % [kept_bytes() / 1024, _written(),
+			", the first launch: compiled beside the build" if _first else ""])
+	if driver == "vulkan":
+		_keep_looking()
 	frames = 0
 	waited_ms = 0
 	_gap_ms = GAP_MS
@@ -200,9 +257,6 @@ static func gap_after(frame_ms: int) -> int:
 ## When the city was first shown (ticks; main.gd sets it as the title's view opens), until the next
 ## frame prints how long that frame took (moved from main.gd for its line band, #1434).
 static var launch_mark := -1
-## When the saved pipelines are looked over: once the title's last ones are written, and again once the
-## streets around the start have added theirs.
-const MEND_AFTER_S: Array[float] = [4.0, 60.0]
 static var _launch_frame_at := -1
 
 
@@ -221,8 +275,6 @@ static func launch_frame() -> void:
 			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))])
 	print(pipelines_line("first city frame", _warm_pipes))
 	launch_mark = -1
-	for s: float in MEND_AFTER_S:
-		(Engine.get_main_loop() as SceneTree).create_timer(s).timeout.connect(mend_pipelines.bind(PIPES_DIR))
 
 
 ## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the engine's

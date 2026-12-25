@@ -640,7 +640,7 @@ func _check_render_extras() -> void:
 ## The empty warm-up view (load_yield.gd `_away`, 2026-12-23) is for a launch with no saved pipelines
 ## only: with them kept it cost the Samsung A56 5.5 s a launch. It is gone once the city is looked at.
 func _check_first_launch() -> void:
-	if not LoadYield.first_launch("vulkan", 0) or LoadYield.first_launch("vulkan", 1) or LoadYield.first_launch("metal", 0):
+	if not LoadYield.first_launch("vulkan", false) or LoadYield.first_launch("vulkan", true) or LoadYield.first_launch("metal", false):
 		problems.append("loading bar: the empty warm-up view is not for a launch without saved Vulkan pipelines alone")
 	for first: bool in [true, false]:
 		var hidden := SubViewport.new()
@@ -656,10 +656,12 @@ func _check_first_launch() -> void:
 	LoadYield._first = false
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as
 	# none, and mending cuts it to what the engine takes. A whole, a half-written and a strange one stay.
+	# The note for the next start is there exactly while the file is one the engine takes, and a launch
+	# goes by the note: the engine may write its file again before the build begins (the A56, 2026-12-25).
 	var dir := "user://check_tiers_pipes"
 	DirAccess.make_dir_recursive_absolute(dir)
 	var path := dir.path_join("pipelines.cache")
-	for row: Array in [[869, 100, 0, 148, 148], [869, 100, 37, 0, 148], [869, 100, -60, 88, 88], [7, 100, 37, 185, 185]]:
+	for row: Array in [[869, 100, 0, 148, 148], [869, 100, 37, 0, 148], [869, 100, -60, 0, 0], [7, 100, 37, 185, 185]]:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_32(row[0])
 		file.store_32(row[1])
@@ -670,8 +672,28 @@ func _check_first_launch() -> void:
 		var after := LoadYield.kept_bytes(dir)
 		if before != row[3] or after != row[4]:
 			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
+		LoadYield._looked = ""
+		LoadYield.look_over(dir)
+		if LoadYield.noted(dir) != (after > 0):
+			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
+		# written again with a loose end, as by a worker's late pipeline: the next look mends it
+		if row[0] == 869 and row[2] == 0:
+			file = FileAccess.open(path, FileAccess.READ_WRITE)
+			file.seek_end()
+			file.store_buffer(_zeros(20))
+			file.close()
+			LoadYield.look_over(dir)
+			if LoadYield.kept_bytes(dir) != row[4] or not LoadYield.noted(dir):
+				problems.append("loading bar: a save after the first look is not mended")
 	DirAccess.remove_absolute(path)
+	LoadYield.look_over(dir)
+	if LoadYield.noted(dir):
+		problems.append("loading bar: the note outlives the saved pipelines")
 	DirAccess.remove_absolute(dir)
+	LoadYield._looked = ""
+	var yield_src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	if not yield_src.contains("first_launch(driver, noted())"):
+		problems.append("loading bar: a first launch is not told by the note")
 
 
 func _zeros(n: int) -> PackedByteArray:

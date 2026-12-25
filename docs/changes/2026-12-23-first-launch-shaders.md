@@ -4,13 +4,15 @@
 - fixed: on a first launch the loading stood still in one frame while the shaders of everything built so far were compiled. The hidden warm-up view now looks at nothing until the build is nearly done, so they compile beside it (load_yield.gd `_away`). Only when the engine starts with no saved pipelines: with them the empty view made each launch longer
 - found: the iPhone 11 has the same still frame on a first launch (14 s), but the game can't see on Metal whether the shaders are kept, so the iPhone stays as it was
 
-- fixed: after some launches the next one could not use the saved shaders and compiled them all again (9.8 s in one frame on the Samsung A56's second launch). The engine asks the driver for the size of its pipeline cache and then for the data; when a worker adds a pipeline in between, the saved file has bytes at its end that its header does not count, and the engine turns the whole file away at the next start. The game now cuts that end off after the launch (load_yield.gd `mend_pipelines`), and a file with it counts as no file
+- fixed: after some launches the next one could not use the saved shaders and compiled them all again (9.8 s in one frame on the Samsung A56's second launch). The engine asks the driver for the size of its pipeline cache and then for the data; when a worker adds a pipeline in between, the saved file has bytes at its end that its header does not count, and the engine turns the whole file away at the next start. The game now looks the file over every 2 s while it runs and cuts that end off (load_yield.gd `look_over`, `mend_pipelines`)
+- fixed: a later launch was taken for a first one, about 6 s longer, although the engine had most likely loaded its saved shaders (no frame over 100 ms). The game read the engine's file as the build began. Now the last good look leaves a note beside the file (`KEPT_NOTE`), and the next start goes by the note. The first start after this update has no note yet, so it counts as a first one, once
 - found: that is a fault of Godot 4.7.2 (`pipeline_cache_serialize` returns the longer buffer), worth a report upstream
 
 ## Decisions
 - ADR-0028
 
 ## Evidence
-- Samsung A56, main against an empty view on the first launch only, two fresh installs each. Launch 1: city built 22.5 / 22.4 s against 26.6 / 26.9 s, longest frame 4.2 / 4.3 s against 9.8 / 10.1 s. Launch 2: 21.8 / 21.5 s against 10.1 / 10.1 s, the turned-away file. Launch 3 equal. The mended version is not measured on a phone yet.
+- Samsung A56, main against an empty view on the first launch only, two fresh installs each. Launch 1: city built 22.5 / 22.4 s against 26.6 / 26.9 s, longest frame 4.2 / 4.3 s against 9.8 / 10.1 s. Launch 2: 21.8 / 21.5 s against 10.1 / 10.1 s, the turned-away file. Launch 3 equal.
+- Samsung A56, the version mended only at 4 and 60 s (4316ef10, 2026-12-25), city built at launches 1 / 2 / 3: 24.8 / 17.8 / 17.4 s and 23.5 / 15.6 / 16.3 s, against 29.9 / 10.4 / 11.0 s and 28.3 / 10.1 / 10.1 s. Longest frame of launch 1: 4.5 / 4.6 s against 10.7 / 10.7 s. "0 KB kept" at every launch. The version with the note is not measured on a phone yet.
 - The engine on a software GPU: a saved file with 100 bytes too many is "Invalid Vulkan pipelines cache header" at the start; the same file after `mend_pipelines` loads.
 - Guard: `check_tiers.gd` (`_check_first_launch`).

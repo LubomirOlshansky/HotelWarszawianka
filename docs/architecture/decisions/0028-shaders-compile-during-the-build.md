@@ -77,3 +77,6 @@ Chosen against:
 - 2026-12-23: compiling beside the build made the engine save its pipelines while workers added more, and
   such a file has bytes its header doesn't count, so the next start turned it away (A56: the 9.8 s frame
   came back on launch 2). `mend_pipelines` cuts them off 4 and 60 s after the city is first shown.
+- 2026-12-25: whether a launch is a first one is told by a note the last launch left beside a file that
+  was good when last looked over (`look_over`, every 2 s), not by the file as the build begins: on the
+  A56 that said "0 KB" at every launch, and each later one took the first launch's way, 6 s longer.
