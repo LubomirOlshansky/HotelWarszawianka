@@ -8,7 +8,7 @@ breaks things most often.
 ```
 data/raw/ (OSM extract, GUGiK LoD2 sheets, terrain, orthophoto; gitignored)
    │ tools/bake_all.sh → bake_osm.py, bake_gugik.py, bake_terrain.py, bake_structures.py,
-   │                     bake_ao.py, bake_lights.py, bake_water.py, fixes (road_fixes, lane_tapers, road_layers, object_fixes ..., parked_thin, barrier_gates, bake_furniture)
+   │                     bake_ao.py, bake_lights.py, bake_water.py, fixes (road_fixes, lane_tapers, lane_lines, road_layers, object_fixes ..., parked_thin, barrier_gates, bake_furniture)
    ▼
 game/map/centrum.json, ao.bin, lights.bin, water.bin   (committed: the ODbL database)
 game/map/lod2.*, terrain.json                          (derived; the "map pack" release asset)
@@ -175,6 +175,7 @@ listed in the archive's flags table. Every run passes `--nosave` and quits.
 - iOS: `tools/export_ios.sh` (splits the map, prebuilds sectors, exports `build/ios`), then Xcode.
   TestFlight builds use the release template, which reads no flags (`release.gd`).
 - Android: `tools/export_android.sh` (signed Play AAB).
+- Both on GitHub, by hand and without a store key: `.github/workflows/release.yml` (docs/build-train.md section 4).
 - Device runs (skill `device-run`) only when F says so for the current loop.
 - Never overlap `export_ios.sh` and `xcodebuild`; turn Autopilot off before exports.
 
