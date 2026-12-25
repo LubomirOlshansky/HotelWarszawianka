@@ -9,6 +9,7 @@ extends Node3D
 ## three-quarter travelling with it); chase: the yaw turns with the car (yaw 0 = right behind,
 ## 180 = in front); fixed: the camera stands at `at` and the car drives through. Videos only.
 
+const Beacon := preload("res://scripts/beacon.gd")
 const Models := preload("res://scripts/models.gd")
 
 const LEAD_IN := 2.0
@@ -221,6 +222,9 @@ func _hide_beacons() -> void:
 		return
 	_beacon_check = t + 0.5
 	for n: Node in get_tree().root.find_children("*", "Node3D", true, false):
+		if n is Beacon.Circle:  # a class inside beacon.gd has no path of its own; layers 0 holds when a job shows it again
+			(n as VisualInstance3D).layers = 0
+			continue
 		var sc: Script = n.get_script()
 		if sc != null and sc.resource_path.ends_with("beacon.gd") and (n as Node3D).visible:
 			(n as Node3D).visible = false
