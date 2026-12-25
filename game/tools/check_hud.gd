@@ -1679,6 +1679,23 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 	_gap(hud._gear, hud._phone_button, pt)
 	_gap(hud._minimap, hud._zoom_in_button, pt)
 	_gap(hud._zoom_in_button, hud._zoom_out_button, pt)
+	# The camera button (view_trial.gd) keeps its place in both views; behind the car the zoom buttons go.
+	hud.set_view_button(0)
+	hud._layout()
+	_round_hit(hud._view_button, pt)
+	_gap(hud._minimap, hud._view_button, pt)
+	_gap(hud._view_button, hud._zoom_in_button, pt)
+	var view_at: Vector2 = hud._view_button.position
+	if float(hud.get("_col_right")) < hud._zoom_in_button.get_rect().end.x:
+		problems.append("the card column starts over the zoom buttons beside the camera button")
+	hud.set_view_button(1)
+	hud._layout()
+	if hud._zoom_in_button.visible or hud._zoom_out_button.visible or hud._view_button.position != view_at:
+		problems.append("the view behind the car: a zoom button is up, or the camera button moved")
+	hud.set_view_button(-1)
+	hud._layout()
+	if hud._view_button.visible or not hud._zoom_in_button.visible:
+		problems.append("no camera button: it is up, or the zoom buttons are gone")
 	_gap(hud._skip_button, hud._vehicle_button, pt)
 	if screen != SCREENS[0]:
 		return

@@ -3529,6 +3529,21 @@
       "A Leżak standing up. In its own parking zone. Somebody should report this."
     ]
   ],
+  "view_test": [
+    ["Test kamery", "Camera test", {"only": "title"}],
+    ["Pomóż wybrać widok: minuta jazdy zza auta, potem ty decydujesz.", "Help choose the view: one minute from behind the car, then you decide.", {"only": "ask"}],
+    ["WIDOK ZZA AUTA", "BEHIND THE CAR", {"only": "status"}],
+    ["Jedź, dokąd chcesz", "Drive wherever you like", {"only": "hint"}],
+    ["Który widok zostaje?", "Which view stays?", {"only": "which"}],
+    ["Zmienisz go potem przyciskiem z aparatem.", "You can change it later with the camera button.", {"only": "which_more"}],
+    ["Z GÓRY", "FROM ABOVE", {"only": "above"}],
+    ["ZZA AUTA", "FROM BEHIND", {"only": "behind"}],
+    ["Zostaje widok z góry. Zmienisz go aparatem przy mapie.", "The view from above stays. The camera button by the map changes it.", {"only": "kept_above"}],
+    ["Zostaje widok zza auta. Zmienisz go aparatem przy mapie.", "The view from behind stays. The camera button by the map changes it.", {"only": "kept_behind"}],
+    ["Telefon się męczy w tym widoku. Wracamy na górę.", "This view is hard work for your phone. Back up we go.", {"only": "slow"}],
+    ["Wracamy do widoku z góry.", "Back to the view from above.", {"only": "quit"}],
+    ["Najpierw dokończ test kamery", "Finish the camera test first", {"only": "grounded"}]
+  ],
   "garage": [
     ["Mirek z Emilii Plater. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Emilii Plater. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
     ["Emilii Plater, wieża z autami. Wjedź na podnośnik.", "Emilii Plater, the tower full of cars. Drive onto the lift.", {"only": "go"}],

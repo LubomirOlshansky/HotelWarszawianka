@@ -215,7 +215,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `boat_spray.gd`, `boat_streaks.gd` | The boat race shares one MultiMesh spray pool across all boats. Its HUD overlay draws speed streaks, the rank tag and the v2 next-gate chevron or edge arrow with distance. |
 | `gamepad.gd` | Controllers. |
 | `follow_camera.gd` | The follow camera's rules (shared with tests), and the test-only free camera's flag text and view (`--cam=X,Y,Z`, main.gd `_update_free_camera`; check `check_free_cam`, verify step `freecam`). |
-| `eye_view.gd` | DEV's street-level views (follow_camera.gd VIEW_CHASE, VIEW_CABIN): a perspective lens put on the game's one camera after the follow camera's step while the player drives, and taken off at the start of the next frame, so every other picture keeps the orthographic camera. Check `check_camera`. |
+| `eye_view.gd` | The street-level views (follow_camera.gd VIEW_CHASE, VIEW_CABIN for DEV; VIEW_HIGH for races and view_trial.gd): a perspective lens put on the game's one camera after the follow camera's step while the player drives, and taken off at the start of the next frame, so every other picture keeps the orthographic camera. Check `check_camera`. |
 | `cabin.gd` | What the driver sees round them in VIEW_CABIN: dashboard, steering wheel, pillars, roof, mirror, fitted to each car's shape. |
 | `camera_shots.gd` | Cinematic moments on Phantom Camera. |
 | `tunnel_xray.gd` | The car seen through the ground in tunnels. |
@@ -407,6 +407,7 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `safe_file.gd` | The one way a kept file reaches the disk: a temp file, read back, then one rename (`write`, `copy`). Only `wallet.gd` and `settings.gd` call it. |
 | `upgrades.gd`, `garage.gd` | Parts and cars rules; the workshop. |
 | `roof_loads.gd` | Mirek's roof loads (taxi sign, tree, kebab, sofa): their shapes and where each car carries them (`AT`; a new car needs a row). `models.gd` `player_meshes` joins one to the body's surface, so it costs no draw call. |
+| `view_trial.gd` | The view test (F 2026-12-25, plan docs/plans/2026-12-25-view-test.md): an activity of the kit with no call. After the first delivery its offer card lends the view behind the car (`GameCtx.lend_view`, eye_view.gd VIEW_HIGH) for a minute, then two equal buttons ask which view stays (`GameCtx.keep_view` saves it). Owns the camera button (hud.gd `set_view_button`, `view_pressed`) and the 40 fps rule: counts whole driven seconds, and puts the view from above back on a phone that can't hold it. Wallet `keep.view_test`; tells play_stats.gd (`view_test`). Tested by `check_view_trial`. |
 | `mirek_call.gd` | Mirek's one call (F 2026-12-10, the one offer model's garage beat): an activity of the kit that rings once per save after the first earnings (garage.gd `open_rule`), through the one offer slot; ODBIERZ sends the player to garage.gd's SPOT with the kit's arrow, the run ends at the forecourt (the garage asks its own card). Replaces the first-earnings toast (`garage.call_tells`); wallet `keep.mirek_called`. Joined in main.gd `_build_garage`; tested by `check_garage`. |
 | `notebook.gd` | MOJA WARSZAWA, 72 places found. |
 | `eggs.gd`, `egg_book.gd` | Easter eggs; their cards. |

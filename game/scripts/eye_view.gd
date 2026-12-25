@@ -1,5 +1,6 @@
 extends RefCounted
-## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment): a low chase
+## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment; the high one is also
+## the races' and, since 2026-12-25, the view test's, view_trial.gd): a low chase
 ## camera behind the car (follow_camera.gd VIEW_CHASE), the driver's own eyes (VIEW_CABIN) and a high
 ## camera behind the car that looks down the road (VIEW_HIGH, F 2026-12-23, after the game #DRIVE), all
 ## through a perspective lens on the game's one camera.
@@ -37,6 +38,12 @@ const DECK_SLAB := 1.6
 const DECK_ROOM := 0.8
 const DECK_LEAST := 2.5
 const DECK_EVERY := 4
+## What stands nearer to the high camera than this (m) is not drawn: a lamp's arm or a tram's cross beam hangs
+## at its height. Never within HIGH_CLEAR m of the car, when a wall or a ceiling brings the camera in.
+const HIGH_NEAR := 2.5
+const HIGH_CLEAR := 3.5
+## The shaders with a `lens_fade`.
+const FADING := ["foliage.gdshader", "fixture.gdshader"]
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
@@ -64,6 +71,7 @@ var _back := 1.0  ## the share of the way back to its place the camera stands at
 var _low := false  ## a deck too low for the high camera stands over it or the car
 var _asked := 0
 var _cleared := false
+var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
 var _far_shadow := 900.0
@@ -136,27 +144,35 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 		_place_behind(cam, car, yaw, fast, high, dt)
 
 
-## The trees between the camera behind the car and the car go whole (foliage.gdshader `lens_fade`): `map`'s
-## crowns and trunks, `car_view` the car in the camera's own space. Every frame; back as they were once
+## The trees and street lamps between the camera behind the car and the car go whole (foliage.gdshader and
+## fixture.gdshader `lens_fade`): `map`'s crowns, trunks and lamps, `car_view` the car in the camera's own space. Every frame; back as they were once
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
 	if not clear and not _cleared:
 		return
 	_cleared = clear
-	for m: ShaderMaterial in map.cut_materials:
-		if m.shader != map.leaf_material.shader or m in map.fade_materials and m != map.leaf_material:
-			continue  # the lamps' own shader; the parked cars' paint
+	if _fading.is_empty():
+		for m: ShaderMaterial in map.cut_materials:
+			var paint: bool = m in map.fade_materials and m != map.leaf_material  # the parked cars'
+			if not paint and m.shader.resource_path.get_file() in FADING:
+				_fading.append(m)
+	for m in _fading:
 		m.set_shader_parameter("lens_fade", float(clear))
 		if m != map.leaf_material:  # main.gd aims the leaves itself
 			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
 
 
-## Whether a deck over the car, over the high camera or between them is too low for the camera.
+## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is
+## in a tunnel or about to enter one (its lid is the ground itself, which is no deck).
 func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * HIGH_BACK
-	for k in 3:
-		var p := at + away * (k * 0.5)
+	for k: float in [0.0, 0.5, 1.0, -0.5, -1.0]:
+		var p := at + away * k
+		if map.in_tunnel(p.x, p.z, at.y):
+			return true
+		if k < 0.0:
+			continue
 		for top: float in map._decks_at(p.x, p.z):
 			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + HIGH_UP + DECK_ROOM:
 				return true
@@ -174,7 +190,7 @@ func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bo
 	var reach := away * back + Vector3.UP * (lerpf(HIGH_UP, UP, _duck) - 1.3)
 	var room := _room(cam, car, from, reach, back)
 	_back = minf(room, move_toward(_back, room, BACK_OFF / back * dt))
-	cam.near = 0.3
+	cam.near = clampf(reach.length() * _back - HIGH_CLEAR, 0.3, HIGH_NEAR) if high else 0.3
 	cam.fov = HIGH_FOV if high else lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
 	cam.global_transform = Transform3D(basis, from + reach * _back)
 

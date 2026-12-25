@@ -403,6 +403,7 @@
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `viewtrial` runs game/tools/check_view_trial.gd (2026-12-25): the view test's moment, minute, pick, button and slow phones.
 # `wedding` runs game/tools/check_wedding.gd (2026-12-23): the wedding quest's convoy legs on the lane
 # graph, and five drives with a slow, an average, a stopping, a lost and a vanished driver; `weddingquest`
 # runs game/tools/check_wedding_quest.gd (2026-12-24): the whole quest on the kit, closed and given up at every stop. Then
@@ -2363,6 +2364,7 @@ for s in $want; do
 		# Wellness circles (docs/design/city-life-satire.md): sound healing, techno yoga, the 40+ club, park kung-fu.
 		wellness) check wellness '^check_wellness:' --script res://tools/check_wellness.gd ;;
 		tamka) check tamka '^check_tamka:' --script res://tools/check_tamka.gd ;;
+		viewtrial) check viewtrial '^check_view_trial:' --script res://tools/check_view_trial.gd ;;
 		garage) check garage '^check_garage:' --script res://tools/check_garage.gd ;;
 		save) check save '^check_save:' --script res://tools/check_save.gd ;;
 		errortrap) check errortrap '^check_error_trap:' --script res://tools/check_error_trap.gd ;;

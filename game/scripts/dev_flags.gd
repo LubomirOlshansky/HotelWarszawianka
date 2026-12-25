@@ -346,6 +346,9 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
+## The view test (view_trial.gd): --view-trial=now (the card at the first free moment), =on (at its usual moment,
+## on any phone), =0 (none).
+var view_trial_flag := ""
 ## The wedding quest (wedding.gd), off without its flag: --wedding-quest=on (Krzychu calls by the clock), =call (he
 ## rings at once), =go (it starts), =zamkowy|rynek|brama|karowa|most (it starts at that stop), =convoy1|convoy2 (that
 ## leg alone); `:bot` (it drives itself), `:bot:alone` (a leg's drive without the convoy, for a bench).
@@ -1349,6 +1352,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--wedding-quest="):
 			wedding_quest_flag = arg.trim_prefix("--wedding-quest=")
 			autopilot = autopilot or ":bot" in wedding_quest_flag
+		elif arg.begins_with("--view-trial="):
+			view_trial_flag = arg.trim_prefix("--view-trial=")
 		elif arg.begins_with("--closed-race="):
 			closed_race_flag = arg.trim_prefix("--closed-race=")
 			autopilot = autopilot or closed_race_flag.begins_with("bot")

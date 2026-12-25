@@ -147,6 +147,14 @@ class Hud extends CanvasLayer:
 	func release_all() -> void:
 		held = false
 
+	## hud.gd's camera button (view_trial.gd) and its race camera.
+	signal view_pressed
+	var view_state := -1
+	var race_view := false
+
+	func set_view_button(state: int) -> void:
+		view_state = state
+
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		_up(title, text, btn)
 		stacked = s

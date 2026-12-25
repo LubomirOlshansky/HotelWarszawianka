@@ -929,6 +929,8 @@ func _zoom() -> void:
 	s._play += 5.0
 	fcam.ask_zoom(choice.view, -1)
 	drive.call(7, 8.0)
+	fcam.mode = PlayStats.FollowCamera.VIEW_HIGH  # lent (a race, the view test): nobody's own view
+	drive.call(3, 8.0)
 	choice.camera_view = PlayStats.FollowCamera.VIEW_HIGH
 	drive.call(2, 8.0)
 	s.pause()
@@ -936,12 +938,13 @@ func _zoom() -> void:
 	p = p.get("props", p)
 	var steps := PlayStats.FollowCamera.VIEWS.find(PlayStats.FollowCamera.START_VIEW)
 	_expect(p.get("zoom_40_s") == 4 and p.get("zoom_20_s") == 7 and p.get("zoom_28_s") == 0, "the seconds by zoom: %s" % p)
+	_expect(p.get("view_above_s") == 11 and p.get("view_behind_s") == 2, "the seconds from above and behind the car: %s" % p)
 	_expect(p.get("zoom_moves") == steps and p.get("zoom_wants") == 1, "the changes and the wishes for closer: %s" % p)
 	s.resume()
 	s.pause()
 	var again: Dictionary = _events(s, "session_end").back()
 	again = again.get("props", again)
-	_expect(again.get("zoom_20_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
+	_expect(again.get("view_above_s") == 0 and again.get("view_behind_s") == 0 and again.get("zoom_20_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
 			"a new stretch kept the last one's zoom: %s" % again)
 	s.free()
 	car.free()
