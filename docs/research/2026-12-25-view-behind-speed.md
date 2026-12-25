@@ -1,0 +1,34 @@
+# The view from behind the car on weaker phones
+
+F, 2026-12-25: research and speed up the view from behind (follow_camera.gd VIEW_HIGH) for the different phones.
+
+## 1. Question
+
+- **Player problem**: the view test (docs/plans/2026-12-25-view-test.md) offers this view only to a phone that holds
+  48 fps from above and drops it under 40. About two thirds of the Android players of the last 14 days ran at Low
+  or Medium; Medium averaged 40 fps from above, so most of them would never see it.
+- **Today**: A56 at High, standing by day: 60.5 fps from behind, 81.5 from above (24 Dec), about 4.3 ms a frame.
+  Cloud bench, same level: 228 draw calls against 160, 1.25 M triangles against 0.99 M.
+- **Limits**: one city for both views, no new detail or loss of landmarks, the look at High stays.
+
+## 2. What others do
+
+- **Subway Surfers City**: a separate, simpler path and resolution for each phone level, shader variants for each level,
+  prewarmed; the skyline (260,000 vertices, 27 draw calls) became a flat mesh with moving textures; load on CPU
+  and GPU decides how far things are drawn; 60 fps ([Unity](https://unity.com/resources/sybo-subway-surfers-city)).
+- **Mali GPUs**: a shader that throws pixels away (`discard`) has to run in part before the GPU knows what it hides, and
+  the work runs again for what is seen, so it can mean more work overall
+  ([Arm](https://developer.arm.com/community/arm-community-blogs/b/mobile-graphics-and-gaming-blog/posts/immortalis-g925-the-fragment-prepass);
+  written about the G625, G725 and G925, newer than the A56's).
+- **#DRIVE**: 30 to 50 thousand vertices on screen, shadows painted on, 30 fps on weak phones; **Angry Birds Go!** drew
+  only what each piece of track can see (sources in 2026-12-23-street-race-low-camera.md).
+
+## 3. What fits us
+
+- **Copy, built**: a version of the ground's and the houses' shaders for this view. The see-through holes round the car (the
+  ghost, the deck ghost, the tunnel cut) never open behind the car, yet every pixel ran their tests and their `discard`.
+- **Copy, built**: how far the lens sees and its shadows reach are now values of each quality level (tiers.gd
+  `lens_sight`, `lens_shadow`).
+- **Not now**: a stored list of what each street can see, or boxes that hide what is behind houses. Both need a new bake,
+  and an open city has no fixed track.
+- **Not do**: a flat painted skyline. The Palace and the towers are the point of the view.

@@ -201,6 +201,7 @@ static func set_soft_filter(want: int) -> bool:
 ## option can be measured or set on its own; missing keys fall back to the level's row, then to
 ## `fallback`. Keys are QUALITY's (shadows, shadow_size, glow, rain, reflect, reflect_refine, traffic, people,
 ## small_shadows, tree_limbs, panel_holes, fine_trees, step, budget, full, msaa, aniso, lod, soft)
+## `lens_sight` and `lens_shadow` (how far the view from behind the car sees and its shadows reach, m, eye_view.gd),
 ## plus `scale`: the image's whole screen pixels per image pixel, exact (no style, step or budget).
 static var overrides: Dictionary = {}
 
