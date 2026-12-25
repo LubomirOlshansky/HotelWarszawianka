@@ -8864,6 +8864,7 @@ func _build_memorial_wolnego_slowa() -> void:
 			Vector3(2.7, -2.46, 0.45)]:
 		_lbox(seat.x, seat.y, seat.z, 0.40, _g - 0.12, _g + 0.45, granite)
 		_cap(_rect(seat.x, seat.y, seat.z * 0.68, 0.24), _g + 0.485, granite.lightened(0.13))
+		_collide_span(_rect(seat.x, seat.y, seat.z, 0.40), _g - 0.12, _g + 0.45)
 	_collide_span(_rect(-2.57, 0.0, 1.12, 1.02), _g - 0.10, _g + 2.64)
 
 
