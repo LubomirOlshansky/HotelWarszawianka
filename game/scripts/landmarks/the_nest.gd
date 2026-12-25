@@ -6,7 +6,7 @@ extends "res://scripts/landmarks/shared.gd"
 ## over the pavement.
 
 const NEST_FRAME := Color("#8b9296")      # the bare aluminium of the nose fins and block edges
-const NEST_FIN := Color("#b3babd")        # the deep fins of the nose catch the light
+const NEST_FIN := Color("#828d95")        # the deep fins of the nose, darker than the clouds in the glass between them
 const NEST_MULLION := Color("#59656e")    # the upper blocks' mullions on the long sides, dark against the sky
 const NEST_DARK := Color("#2c3135")       # the dark seam slabs, shop frames
 const NEST_BLACK := Color("#24272a")      # the black ground-floor panels and the blind east wall
@@ -15,6 +15,14 @@ const NEST_LOW_GLASS := Color("#1f2d2f")  # the lower block: the dark street mir
 const NEST_LOW_SHINE := Color("#3a4f52")
 const NEST_SKY_GLASS := Color("#7f9dba")  # the upper blocks: the sky in them
 const NEST_SKY_SHINE := Color("#a6b9cb")  # and its clouds
+## What the glass mirrors (`_nest_tone`): two office houses, old plaster, trees, the sky from low to high, clouds.
+const NEST_MIRROR_DARK := Color("#1c282d")
+const NEST_MIRROR_GREEN := Color("#54706a")
+const NEST_MIRROR_TAN := Color("#8c7a60")
+const NEST_MIRROR_TREE := Color("#31463a")
+const NEST_MIRROR_BLUE := Color("#587a9c")
+const NEST_MIRROR_ZENITH := Color("#3f6ea8")
+const NEST_MIRROR_CLOUD := Color("#c6d3de")
 const NEST_SHOP_GLASS := Color("#2f3a3e")
 const NEST_FILM := Color("#47575d")  # a shade off the filmed glass by day
 const NEST_BANNER := Color("#dcd9d2")
@@ -92,7 +100,45 @@ func _nest_face(foot: Array, head: Array, side: int, y0: float, y1: float, cuts:
 	var heights: Array = cuts.map(func(y: float) -> float: return _g + y)
 	kit_raked_curtain(fa.lerp(fb, t0).lerp(ha.lerp(hb, t0), k0), fa.lerp(fb, t1).lerp(ha.lerp(hb, t1), k0),
 			fa.lerp(fb, t0).lerp(ha.lerp(hb, t0), k1), fa.lerp(fb, t1).lerp(ha.lerp(hb, t1), k1),
-			heights, bays, glass, (NEST_FIN if fin > 0.0 else NEST_FRAME) if side == 3 else bar, fin, fin_w, sky)
+			heights, bays, glass, (NEST_FIN if fin > 0.0 else NEST_FRAME) if side == 3 else bar, fin, fin_w, sky,
+			_nest_mirror.bind(side, t0, t1, _g))
+
+
+## What one pane mirrors, its pieces from the foot up for `kit_raked_curtain`: steps of about 0.8 m, so a roof line or
+## a cloud's edge climbs across the bays like pixels.
+func _nest_mirror(t: float, lo: float, hi: float, side: int, t0: float, t1: float, ground: float) -> Array:
+	var got: Array = []
+	var n := maxi(1, roundi((hi - lo) / 0.8))
+	for i in n:
+		var y := lo + (hi - lo) * (i + 0.5) / n
+		var tone := _nest_tone(side, lerpf(t0, t1, t), y - ground)
+		var top := lo + (hi - lo) * (i + 1) / n
+		if not got.is_empty() and got[-1][1] == tone[0]:
+			got[-1][0] = top
+		else:
+			got.append([top, tone[0], tone[1]])
+	return got
+
+
+## The picture in the glass at a share of a side's length and a height: [colour, too bright for an office pane].
+## Koszykowa: the dark office beside Hala Koszyki on the left, the green-grey one on the right, a calm sky between them
+## (the race draws the hall's own gable there). Piękna: the old houses. The nose: the square's trees. Clouds over all.
+func _nest_tone(side: int, t: float, y: float) -> Array:
+	var u := t * (6.0 if side == 3 else 30.0)
+	var bay := int(u / 1.3)
+	if side == 0 and y < (15.6 if u < 3.9 else 12.4 if u < 6.6 else 0.0):
+		return [NEST_MIRROR_DARK if (bay + int(y / 1.6)) % 3 else NEST_MIRROR_DARK.lightened(0.16), false]
+	if side == 0 and u > 22.0 and y < (9.2 if u > 24.6 else 7.8):
+		return [NEST_MIRROR_GREEN if int(y / 1.6) % 2 else NEST_MIRROR_GREEN.darkened(0.35), false]
+	if side == 2 and y < 8.2 + 1.7 * (int(u / 5.2) % 3):
+		return [NEST_MIRROR_TAN if bay % 2 or int(y / 1.6) % 2 else NEST_MIRROR_DARK.lightened(0.1), false]
+	if side == 3 and y < 6.6 + 1.6 * (bay % 2):
+		return [NEST_MIRROR_TREE, false]
+	var cloud := 0.55 * sin(u * 0.36 + y * 0.31 + 0.8) + 0.45 * sin(u * 0.19 - y * 0.52 + 2.4 + side)
+	var blue := NEST_MIRROR_BLUE.lerp(NEST_MIRROR_ZENITH, clampf((y - 6.0) / 20.0, 0.0, 1.0))
+	if cloud > 0.42 and not (side == 0 and y < 10.4 and u > 8.0):
+		return [NEST_MIRROR_CLOUD, true]
+	return [blue.lerp(NEST_MIRROR_CLOUD, 0.45) if cloud > 0.0 else blue, false]
 
 
 func _nest_blocks() -> void:
@@ -113,7 +159,7 @@ func _nest_blocks() -> void:
 		var bays := NEST_NOSE_BAYS if side == 3 else NEST_BAYS
 		var nose := side == 3
 		_nest_face(NEST_LOW, NEST_LOW_HEAD, side, 3.25, NEST_SEAM1, low_cuts, 0.0, 1.0, bays, low_glass,
-				0.24 if nose else 0.10, 0.19 if nose else 0.11, NEST_LOW_SHINE, NEST_FRAME)
+				0.15 if nose else 0.10, 0.13 if nose else 0.09, NEST_LOW_SHINE, NEST_FRAME)
 		_nest_face(NEST_MID, NEST_MID_HEAD, side, NEST_SEAM1 + 0.15, NEST_SEAM2, mid_cuts, 0.0, 1.0, bays, mid_glass,
 				0.0 if nose else 0.07, 0.07)
 	# The lower block's lid: a pale metal edge that the middle block stands back from.
@@ -129,8 +175,8 @@ func _nest_blocks() -> void:
 	var band := [NEST_SLOT, NEST_HEAD]
 	_nest_face(NEST_TOP, NEST_TOP_HEAD, 0, NEST_UP, NEST_HEAD, under, 0.0, NEST_SLOT_T, 2, top_glass, 0.10, 0.11)
 	_nest_face(NEST_TOP, NEST_TOP_HEAD, 0, NEST_UP, NEST_HEAD, band, 0.0, NEST_SLOT_T, 2, [top_glass[2]], 0.10, 0.11)
-	_nest_face(NEST_TOP, NEST_TOP_HEAD, 3, NEST_UP, NEST_HEAD, under, 0.0, 1.0, NEST_NOSE_BAYS, top_glass, 0.22, 0.17)
-	_nest_face(NEST_TOP, NEST_TOP_HEAD, 3, NEST_UP, NEST_HEAD, band, 0.0, 1.0, NEST_NOSE_BAYS, [top_glass[2]], 0.22, 0.17)
+	_nest_face(NEST_TOP, NEST_TOP_HEAD, 3, NEST_UP, NEST_HEAD, under, 0.0, 1.0, NEST_NOSE_BAYS, top_glass, 0.14, 0.12)
+	_nest_face(NEST_TOP, NEST_TOP_HEAD, 3, NEST_UP, NEST_HEAD, band, 0.0, 1.0, NEST_NOSE_BAYS, [top_glass[2]], 0.14, 0.12)
 	# The glass turns the south-east and north-east corners back to the stone core.
 	for turn: Array in [[Vector2(-907.3, 1244.35), Vector2(-907.3, 1243.6)], [Vector2(-906.9, 1234.7), Vector2(-906.9, 1233.55)]]:
 		var w := kit_front(turn[0], turn[1])
@@ -210,6 +256,14 @@ func _nest_ground() -> void:
 ## One shop pane in a black frame, lit through the evening.
 func _nest_shop(u0: float, u1: float) -> void:
 	_kquad(u0 + 0.05, u1 - 0.05, _g + 0.15, _g + 2.9, 0.045, NEST_SHOP_GLASS, _retail_glass((u0 + u1) * 0.5, _g + 1.0))
+	# What is seen through it: a pale back wall low down, a counter before it, two lamps on their wires.
+	# Each layer is 2.5 cm clear of the last: closer ones flicker from the car.
+	var w := u1 - u0
+	_kquad(u0 + 0.2, u1 - 0.2, _g + 0.75, _g + 1.35, 0.07, NEST_FILM.darkened(0.1), M_PAVILION + 0.96875)
+	_kquad(u0 + w * 0.18, u0 + w * 0.7, _g + 0.15, _g + 0.95, 0.095, Color("#7a5b41"), M_PAVILION + 0.96875)
+	for k: float in [0.28, 0.72]:
+		_kquad(u0 + w * k - 0.02, u0 + w * k + 0.02, _g + 1.95, _g + 2.9, 0.095, NEST_BLACK)
+		_kquad(u0 + w * k - 0.14, u0 + w * k + 0.14, _g + 1.72, _g + 1.95, 0.095, Color("#ffdf9e"), M_LAMP)
 
 
 func _nest_film(u0: float, u1: float) -> void:
@@ -239,7 +293,7 @@ func _nest_banner(u: float, word: String) -> void:
 
 
 func _nest_words(text: String, u: float, y: float, h: float) -> void:
-	kit_face(0.05)
+	kit_face(0.1)
 	kit_letters(text, u, _g + y, h, NEST_WHITE)
 	kit_face(0.0)
 
@@ -294,7 +348,7 @@ func _nest_nose_shop() -> void:
 	var c := (width + 0.2) * 0.5
 	for line: Array in [[-0.55, -0.55, -0.55, 0.55], [0.55, -0.55, 0.55, 0.55], [-0.55, 0.55, 0.55, 0.55],
 			[-0.3, -0.45, 0.05, 0.3], [0.05, 0.3, 0.35, 0.05], [0.0, -0.4, 0.35, 0.05]]:
-		_kdiag(c + line[0], _g + 1.95 + line[1], c + line[2], _g + 1.95 + line[3], 0.035, 0.09, NEST_WHITE)
+		_kdiag(c + line[0], _g + 1.95 + line[1], c + line[2], _g + 1.95 + line[3], 0.035, 0.12, NEST_WHITE)
 	_nest_words("WŁOSY", c, 0.85, 0.3)
 	_nest_film(width - 0.9, width)
 
