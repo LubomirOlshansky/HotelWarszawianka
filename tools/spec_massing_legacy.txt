@@ -28,7 +28,6 @@ centralna.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
-cmarsz.md
 cube_house.md
 czapski.md
 czestochowska.md

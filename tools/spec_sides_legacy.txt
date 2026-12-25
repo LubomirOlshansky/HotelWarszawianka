@@ -81,7 +81,6 @@ cerkiew.md
 chrystusa_krola.md
 churches.md
 city_gate.md
-cmarsz.md
 collegium_anatomicum.md
 concept_tower.md
 crown_point.md
@@ -110,7 +109,6 @@ dom_technika.md
 dominikanie.md
 dosir.md
 dsp.md
-dtc.md
 duch.md
 dworzec_gdanski.md
 dworzec_wodny.md
@@ -500,7 +498,6 @@ teppera_duckerta.md
 tides.md
 torwar2.md
 tower75.md
-tower_white.md
 trojca.md
 trojca_solec.md
 tvp_powstancow.md

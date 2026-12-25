@@ -32,7 +32,6 @@ cerkiew.md
 chrystusa_krola.md
 churches.md
 city_gate.md
-cmarsz.md
 crown_point.md
 crown_square.md
 crown_tower.md

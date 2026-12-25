@@ -249,6 +249,9 @@ def check(out):
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__)
+        return 0
     args = [a for a in argv if not a.startswith("--")]
     path = args[0] if args else MAP
     with open(path, encoding="utf-8") as f:
