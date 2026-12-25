@@ -2085,6 +2085,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	print("rondo de gaulle: %d busy pavement points" % busy)
 	traffic.bumped_driver.connect(dialogue.on_driver_bumped)
 	traffic.blocked_by_player.connect(dialogue.on_driver_blocked)
+	car.refitted.connect(traffic.fit_player)  # the sightseeing bus is longer than a car
 	# The street racers (rivals.gd wires itself; its setup reads the map data), under main.gd. The
 	# director keeps one activity of the kit at a time; the race's own tests for the air, the rescue
 	# and the cards stay in rivals.gd (`world_free` would refuse the guide's first race).
@@ -3774,6 +3775,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	life.wallet = wallet
 	life.hud = hud
 	life.car = car
+	car.refitted.connect(life.fit_car)
 	life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
 	life.dogs_log = flags.dogs_log
 	life.trend_log = flags.trend_log

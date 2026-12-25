@@ -21,6 +21,7 @@ extends RefCounted
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const Ogorek := preload("res://scripts/ogorek.gd")  # the sightseeing bus
 const RoofLoads := preload("res://scripts/roof_loads.gd")  # Mirek's loads on the player's roof
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
@@ -2394,6 +2395,8 @@ static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: boo
 		return built
 	if kind == "player_bike":
 		return player_bike_meshes(paint, stripes)
+	if kind == "player_ogorek":
+		return ogorek_meshes()
 	if SCULPT.has(kind):
 		return _sculpt_meshes(kind, paint, stripes, wing)
 	var s := Shape.new()
@@ -2592,6 +2595,19 @@ static func player_bike_meshes(paint: Array, stripes: Array) -> Array[ArrayMesh]
 	var tails := Shape.new()
 	tails.box(Vector3(0, 0.74, 0.82) * k, Vector3(0.12, 0.08, 0.04) * k, fin(Color.WHITE))
 	return [body, heads.mesh(), tails.mesh()]
+
+
+static var _ogorek: Array[ArrayMesh] = []
+
+
+## The sightseeing bus (ogorek.gd), built once: it has one livery, whatever the player's paint is.
+static func ogorek_meshes() -> Array[ArrayMesh]:
+	if _ogorek.is_empty():
+		var parts: Array[Shape] = [Shape.new(), Shape.new(), Shape.new()]
+		Ogorek.build(parts[0], parts[1], parts[2], _text_rects("OGÓREK"), PixelFont.width("OGÓREK"), passengers)
+		for part in parts:
+			_ogorek.append(part.mesh(true))
+	return _ogorek
 
 
 static var _rival_meshes: Dictionary[int, ArrayMesh] = {}
