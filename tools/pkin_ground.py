@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""The ground north and east of the Palace of Culture as it is in December 2026 (F's route pass, 2026-12-25;
+docs/areas/plac_defilad.md).
+
+    python3 -I tools/pkin_ground.py [game/map/centrum.json] [--dry]   (rewrites the map in place)
+    python3 -I tools/pkin_ground.py --check [game/map/centrum.json]   (exit 1 unless applied)
+
+OpenStreetMap had three building sites here. Two are finished and the game drew them as brown earth: Sienkiewicza
+(opened again on 30 November 2026, pale setts and slabs) and Plac Mlynarskiego by the Filharmonia (the music garden).
+The third, behind the skatepark's wall, is the theatre site's yard: grey gravel.
+
+What this does on the finished map data:
+  - re-kinds and tones those surfaces (SURFACES);
+  - gives the two lanes that end at Sienkiewicza its setts' tone (LANES);
+  - gives the walks over the Palace's south square its slabs' tone and drops a walk's loose end by the theatre site;
+  - hides the 14 m block that the outline of the round timber pergola had become ("br", as the bridges the game skips;
+    the building stays in the list, because lod2.json counts on the order): music_garden.gd builds the pergola;
+  - adds the TREES of the new gardens and the rows of parked CARS that the photos and the 3D view show and the bake
+    had left out. Both keep a list (TREES_KEY, CARS_KEY), so a second run takes its own out first.
+Standard library only, deterministic. Then run bake_sectors.py and bake_city.gd.
+"""
+import json
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAP = os.path.join(ROOT, "game", "map", "centrum.json")
+STAMP = "pkin_ground"
+VERSION = 1
+CARS_KEY = "pkin_cars"
+TREES_KEY = "pkin_trees"
+PLACE = (-1400.0, -780.0, -200.0, 620.0)   # x0, x1, z0, z1
+
+# A building site: (x, z) inside its outline's box, box size, (new kind, tone)
+SURFACES = [
+    ("sienkiewicza", (-970.0, -800.0, -45.0, 62.0), "paving", "#cfcbc1"),
+    ("mlynarskiego", (-925.0, -880.0, -66.0, 2.0), "paving", "#cfcbc1"),
+    ("theatre yard", (-1126.0, -1068.0, -13.0, 33.0), "paving", "#a8a69f"),
+]
+# Two lanes that end at Sienkiewicza keep its setts, not black asphalt: a point near the end that meets the street.
+LANES = [(-889.2, 5.1), (-869.9, -2.7)]
+LANE_TONE = "#b9b5ab"
+# The Palace's south square: its slabs run on under the walks the bake drew in cream, so every walk that lies less than
+# half on a lawn takes the slabs' own tone.
+SQUARE = (-1300.0, -1010.0, 330.0, 560.0)
+WALK_TONE = "#b3b2b1"
+# A walk that ended in the middle of the asphalt by the theatre site: its loose end goes.
+LOOSE_END = (-1126.0, 18.0)
+PERGOLA = (-901.3, 36.9)
+
+# (x, z, height, crown radius per metre of height)
+TREES = [
+    (-951.4, 24.8, 7.5, 0.33), (-915.0, 10.7, 7.5, 0.33), (-884.3, -1.2, 7.5, 0.33), (-861.9, -9.9, 7.5, 0.33), (-948.6, 34.8, 6.8, 0.33),
+    (-850.7, -3.0, 6.8, 0.33), (-917.1, -48.8, 8.5, 0.36), (-915.0, -42.6, 7.5, 0.36), (-912.3, -34.0, 8.0, 0.36), (-907.0, -18.9, 8.5, 0.36),
+    (-901.8, -6.5, 9.0, 0.36), (-906.9, -42.2, 7.0, 0.36), (-901.2, -26.2, 7.5, 0.36), (-908.8, -54.0, 6.5, 0.36), (-894.6, -12.0, 7.5, 0.36),
+    (-917.5, 27.5, 8.0, 0.34), (-918.0, 43.5, 8.5, 0.34), (-904.5, 34.2, 6.0, 0.34), (-898.0, 39.6, 5.6, 0.34), (-880.5, 51.0, 7.0, 0.34),
+    (-885.0, 40.0, 7.5, 0.34), (-909.5, 53.2, 6.5, 0.34),
+]
+# (x, z, yaw): the rows by the Palace's south road and its two side roads, Marszalkowska by the museum, the lane north
+# of PAST-a, Sienkiewicza's bays. About one place in eleven stays empty.
+CARS = [
+    (-1249.0, 411.0, 0.36), (-1246.66, 410.13, 0.36), (-1244.31, 409.26, 0.36), (-1241.97, 408.39, 0.36), (-1237.28, 406.65, 0.36),
+    (-1234.94, 405.78, -2.78), (-1232.6, 404.91, 0.36), (-1230.25, 404.04, 0.36), (-1227.91, 403.17, 0.36), (-1225.56, 402.3, 0.36),
+    (-1223.22, 401.42, 0.36), (-1220.88, 400.55, 0.36), (-1218.53, 399.68, -2.78), (-1216.19, 398.81, 0.36), (-1190.65, 387.13, 0.36),
+    (-1188.31, 386.27, 0.36), (-1185.96, 385.4, 0.36), (-1183.62, 384.54, 0.36), (-1181.27, 383.67, -2.78), (-1178.93, 382.8, 0.36),
+    (-1176.58, 381.94, 0.36), (-1174.24, 381.07, 0.36), (-1166.0, 378.0, 0.36), (-1163.66, 377.13, 0.36), (-1158.97, 375.4, -2.78),
+    (-1156.62, 374.53, 0.36), (-1154.28, 373.66, 0.36), (-1151.93, 372.79, 0.36), (-1149.59, 371.93, 0.36), (-1147.24, 371.06, 0.36),
+    (-1120.0, 361.0, 0.36), (-1117.66, 360.13, -2.78), (-1115.31, 359.26, 0.36), (-1112.97, 358.39, 0.36), (-1108.28, 356.64, 0.36),
+    (-1105.94, 355.77, 0.36), (-1103.6, 354.9, 0.36), (-1101.25, 354.03, -2.78), (-1098.91, 353.16, 0.36), (-1096.57, 352.29, 0.36),
+    (-1094.22, 351.41, 0.36), (-1091.88, 350.54, 0.36), (-1089.54, 349.67, 0.36), (-1249.0, 425.0, -2.78), (-1244.31, 423.26, -2.78),
+    (-1241.97, 422.39, -2.78), (-1239.63, 421.52, -2.78), (-1237.28, 420.65, -2.78), (-1234.94, 419.78, -2.78), (-1232.6, 418.91, -2.78),
+    (-1212.0, 411.2, 0.36), (-1209.66, 410.33, -2.78), (-1207.31, 409.47, -2.78), (-1204.97, 408.6, -2.78), (-1200.28, 406.87, -2.78),
+    (-1197.93, 406.0, -2.78), (-1195.59, 405.13, 0.36), (-1193.24, 404.27, -2.78), (-1190.9, 403.4, -2.78), (-1131.0, 381.0, -2.78),
+    (-1128.65, 380.14, -2.78), (-1126.31, 379.27, -2.78), (-1123.96, 378.41, -2.78), (-1121.62, 377.54, 0.36), (-1116.92, 375.82, -2.78),
+    (-1114.58, 374.95, -2.78), (-1112.23, 374.09, -2.78), (-1109.89, 373.23, -2.78), (-1286.14, 359.45, -1.24), (-1285.29, 361.8, 1.9),
+    (-1280.14, 375.89, -1.24), (-1279.28, 378.24, 1.9), (-1278.43, 380.58, 1.9), (-1276.71, 385.28, 1.9), (-1275.85, 387.63, 1.9),
+    (-1275.0, 389.98, 1.9), (-1274.14, 392.33, -1.24), (-1273.28, 394.67, 1.9), (-1269.85, 404.07, 1.9), (-1070.49, 326.9, -1.2),
+    (-1068.79, 331.6, -1.2), (-1067.08, 336.3, -1.2), (-1064.52, 343.35, -1.2), (-1063.67, 345.7, -1.2), (-1062.81, 348.05, -1.2),
+    (-1061.96, 350.4, -1.2), (-1061.11, 352.75, -1.2), (-1059.4, 357.45, 1.94), (-1058.55, 359.8, -1.2), (-1055.99, 366.85, -1.2),
+    (-1055.14, 369.2, -1.2), (-994.61, 73.63, 0.34), (-990.73, 84.14, -2.8), (-986.85, 94.65, -2.8), (-982.97, 105.15, -2.8),
+    (-1263.67, -116.91, -2.78), (-1266.05, -116.13, -2.78), (-1273.17, -113.77, 0.36), (-1277.91, -112.2, -2.78), (-1285.03, -109.84, -2.78),
+    (-1287.41, -109.05, -2.78), (-942.71, 22.31, -1.2), (-937.3, 20.22, -1.2), (-906.8, 8.43, -1.2), (-901.49, 6.37, -1.2),
+    (-896.17, 4.32, -1.2), (-890.85, 2.26, -1.2), (-875.93, -3.51, -1.2), (-870.52, -5.6, -1.2), (-940.97, 30.97, 1.94),
+    (-935.56, 28.88, 1.94), (-930.16, 26.78, 1.94), (-919.52, 22.67, 1.94), (-914.11, 20.58, 1.94), (-900.4, 15.28, 1.94),
+    (-876.34, 5.98, 1.94), (-1106.5, 371.9, -2.78), (-1101.82, 370.15, -2.78), (-1099.48, 369.27, 0.36), (-1097.13, 368.4, -2.78),
+    (-1094.79, 367.52, -2.78), (-1092.45, 366.65, -2.78), (-1090.11, 365.77, -2.78), (-1087.77, 364.9, -2.78), (-1085.43, 364.02, -2.78),
+    (-1226.66, 416.73, -2.78), (-1224.31, 415.86, -2.78), (-1221.97, 415.0, -2.78), (-1219.62, 414.13, -2.78), (-1256.4, 427.7, -2.78),
+    (-1254.05, 426.84, -2.78), (-1251.71, 425.98, 0.36),
+]
+
+
+def _rows(flat, stride):
+    return [flat[i:i + stride] for i in range(0, len(flat) - stride + 1, stride)]
+
+
+def _key(row):
+    return (round(row[0], 2), round(row[1], 2))
+
+
+def _here(x, z):
+    return PLACE[0] < x < PLACE[1] and PLACE[2] < z < PLACE[3]
+
+
+def _sites(out):
+    """[(surface, row of SURFACES)] of the building sites, found by their outline's box, done or not."""
+    found = []
+    for s in out.get("surfaces", []):
+        if s["k"] != "construction" and s.get("tone") not in {r[3] for r in SURFACES}:
+            continue
+        xs, zs = s["p"][0::2], s["p"][1::2]
+        for row in SURFACES:
+            x0, x1, z0, z1 = row[1]
+            if x0 <= min(xs) and max(xs) <= x1 and z0 <= min(zs) and max(zs) <= z1:
+                found.append((s, row))
+                break
+    return found
+
+
+def _lanes(out):
+    return [r for r in out.get("roads", []) if any(math.dist(e, at) < 1.0 for at in LANES for e in (r["p"][:2], r["p"][-2:]))]
+
+
+def _square_walks(out):
+    """The foot walks of the south square that run over its slabs, not over a lawn."""
+    from bake_osm import point_in_poly
+    x0, x1, z0, z1 = SQUARE
+    lawns = [a["p"] for a in out.get("areas", []) if a["k"] in ("park", "grass", "garden", "meadow", "scrub") and x0 < a["p"][0] < x1 and z0 < a["p"][1] < z1]
+    lawns = [(min(p[0::2]), max(p[0::2]), min(p[1::2]), max(p[1::2]), [(p[i], p[i + 1]) for i in range(0, len(p) - 1, 2)]) for p in lawns]
+    walks = []
+    for w in out.get("paths", []):
+        pts = _rows(w["p"], 2)
+        if w["k"] != "foot" or not all(x0 < x < x1 and z0 < z < z1 for x, z in pts):
+            continue
+        on = n = 0
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            steps = max(1, round(math.dist((ax, az), (bx, bz))))
+            for i in range(steps):
+                x, z = ax + (bx - ax) * (i + 0.5) / steps, az + (bz - az) * (i + 0.5) / steps
+                n += 1
+                on += any(a < x < b and c < z < d and point_in_poly(x, z, poly) for a, b, c, d, poly in lawns)
+        if n and on < n * 0.5:
+            walks.append(w)
+    return walks
+
+
+def _pergola(out):
+    for b in out.get("buildings", []):
+        xs, zs = b["p"][0::2], b["p"][1::2]
+        if b["kind"] == "construction" and math.dist(((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2), PERGOLA) < 2.0:
+            return b
+    return None
+
+
+def car_rows():
+    """[x, z, yaw, paint] of every car this pass adds."""
+    return [[x, z, yaw, (n * 7 + n // 5) % 10] for n, (x, z, yaw) in enumerate(CARS)]
+
+
+def apply(out):
+    """Rewrites the place (its own old rows out first); returns a one-line summary. A map without the place (a test
+    fixture, a scratch bake of another corner) is left as it is."""
+    from bake_osm import point_in_poly
+    from varso_lot import LOTS
+    sites = _sites(out)
+    if not sites:
+        return f"{STAMP}: the place is not in this map, nothing done"
+    if out.get(STAMP) == VERSION and check(out) is None:
+        return f"{STAMP}: already in place"
+    for s, row in sites:
+        s["k"], s["tone"] = row[2], row[3]
+    for r in _lanes(out):
+        r["tone"] = LANE_TONE
+    for w in _square_walks(out):
+        w["tone"] = WALK_TONE
+    for w in out.get("paths", []):
+        if len(w["p"]) > 4 and math.dist(w["p"][:2], LOOSE_END) < 1.0:
+            del w["p"][:2]
+    block = _pergola(out)
+    if block is not None:
+        block["br"] = 1
+    old = {_key(r) for r in out.get(CARS_KEY, [])}
+    parked = [r for r in _rows(out.get("parked", []), 4) if _key(r) not in old]
+    # At the end, before only the cars varso_lot puts last: lots.json names parked rows by their index (florian_ground.py).
+    at = len(parked)
+    while at and any(point_in_poly(parked[at - 1][0], parked[at - 1][1], poly) for poly in LOTS.values()):
+        at -= 1
+    rows = car_rows()
+    out["parked"] = [v for r in parked[:at] + rows + parked[at:] for v in r]
+    out[CARS_KEY] = [[r[0], r[1]] for r in rows]
+    trees, crowns = _rows(out["trees3d"], 6), out["trees3d_crown"]
+    if len(trees) != len(crowns):
+        raise ValueError(f"{STAMP}: trees3d and trees3d_crown are out of step")
+    gone = {_key(r) for r in out.get(TREES_KEY, [])}
+    kept = [(t, c) for t, c in zip(trees, crowns) if _key(t) not in gone]
+    # deska_ground takes its own trees out and puts them back last: ours go before those.
+    last = {_key(r) for r in out.get("deska_trees", [])}
+    at = len(kept)
+    while at and _key(kept[at - 1][0]) in last:
+        at -= 1
+    mine = tree_rows()
+    kept[at:at] = [(t, 100) for t in mine]
+    out["trees3d"] = [v for t, _ in kept for v in t]
+    out["trees3d_crown"] = [c for _, c in kept]
+    out[TREES_KEY] = [[t[0], t[1]] for t in mine]
+    out[STAMP] = VERSION
+    return f"{STAMP}: {len(sites)} finished sites, {len(rows)} parked cars, {len(mine)} trees"
+
+
+def tree_rows():
+    """[x, z, height, trunk side, crown radius, shape]: the map's own proportions for a height."""
+    return [[x, z, h, round(h * 0.28, 1), round(h * k, 1), 0] for x, z, h, k in TREES]
+
+
+def check(out):
+    """None when the pass is in and its cars and trees stand free, else what is wrong."""
+    from deska_ground import _boxes_meet
+    sites = _sites(out)
+    if not sites:
+        return None
+    if out.get(STAMP) != VERSION:
+        return "the map lacks the pass (stamp)"
+    if any(s["k"] == "construction" for s, _ in sites):
+        return "a finished site is still brown earth"
+    if any(r.get("tone") != LANE_TONE for r in _lanes(out)):
+        return "a lane at Sienkiewicza has lost its tone"
+    if any(w.get("tone") != WALK_TONE for w in _square_walks(out)):
+        return "a walk over the south square has lost its tone"
+    block = _pergola(out)
+    if block is not None and not block.get("br"):
+        return "the pergola is still a 14 m block"
+    parked = [r for r in _rows(out.get("parked", []), 4) if _here(r[0], r[1])]
+    mine = {_key(r) for r in out.get(CARS_KEY, [])}
+    if len(mine) != len(CARS) or not mine <= {_key(r) for r in parked}:
+        return "a parked car is missing"
+    if len(out.get("trees3d_crown", [])) * 6 != len(out.get("trees3d", [])):
+        return "trees3d and trees3d_crown are out of step"
+    rows = _rows(out.get("trees3d", []), 6)
+    if not {_key(t) for t in TREES} <= {_key(t) for t in rows}:
+        return "a tree is missing"
+    trees = [(t[0], t[1]) for t in rows if _here(t[0], t[1])]
+    for i, a in enumerate(parked):
+        for b in parked[i + 1:]:
+            if (_key(a) in mine or _key(b) in mine) and _boxes_meet(a[:3], b[:3]):
+                return f"the parked cars at ({a[0]}, {a[1]}) and ({b[0]}, {b[1]}) overlap"
+        if _key(a) in mine and any(math.dist(t, a[:2]) < 1.5 for t in trees):
+            return f"the parked car at ({a[0]}, {a[1]}) stands in a tree"
+    return None
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    path = args[0] if args else MAP
+    with open(path, encoding="utf-8") as f:
+        out = json.load(f)
+    if "--check" in argv:
+        err = check(out)
+        print(f"{STAMP}: " + (err or "OK"))
+        return 1 if err else 0
+    print(apply(out))
+    if "--dry" not in argv:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.exit(main(sys.argv[1:]))

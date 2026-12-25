@@ -596,7 +596,7 @@ const BUDGET := {
 	"pokorna2": 5000,
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
 	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
-	"pko_branch": 220,  # 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
+	"pko_branch": 300,  # 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard); 2026-12-25: 250 with the wings' granite ground floor and the garden glass
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1000,
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls

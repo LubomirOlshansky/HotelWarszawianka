@@ -354,7 +354,6 @@ petyskus.md
 pge_hq.md
 piano_house.md
 piotr_pawel.md
-pko_branch.md
 pko_marszalkowska.md
 plac_centralny.md
 plac_north_1930.md
