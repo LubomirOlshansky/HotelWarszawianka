@@ -257,12 +257,13 @@ func _nest_ground() -> void:
 func _nest_shop(u0: float, u1: float) -> void:
 	_kquad(u0 + 0.05, u1 - 0.05, _g + 0.15, _g + 2.9, 0.045, NEST_SHOP_GLASS, _retail_glass((u0 + u1) * 0.5, _g + 1.0))
 	# What is seen through it: a pale back wall low down, a counter before it, two lamps on their wires.
+	# Each layer is 2.5 cm clear of the last: closer ones flicker from the car.
 	var w := u1 - u0
-	_kquad(u0 + 0.2, u1 - 0.2, _g + 0.75, _g + 1.35, 0.05, NEST_FILM.darkened(0.1), M_PAVILION + 0.96875)
-	_kquad(u0 + w * 0.18, u0 + w * 0.7, _g + 0.15, _g + 0.95, 0.055, Color("#7a5b41"), M_PAVILION + 0.96875)
+	_kquad(u0 + 0.2, u1 - 0.2, _g + 0.75, _g + 1.35, 0.07, NEST_FILM.darkened(0.1), M_PAVILION + 0.96875)
+	_kquad(u0 + w * 0.18, u0 + w * 0.7, _g + 0.15, _g + 0.95, 0.095, Color("#7a5b41"), M_PAVILION + 0.96875)
 	for k: float in [0.28, 0.72]:
-		_kquad(u0 + w * k - 0.02, u0 + w * k + 0.02, _g + 1.95, _g + 2.9, 0.055, NEST_BLACK)
-		_kquad(u0 + w * k - 0.14, u0 + w * k + 0.14, _g + 1.72, _g + 1.95, 0.06, Color("#ffdf9e"), M_LAMP)
+		_kquad(u0 + w * k - 0.02, u0 + w * k + 0.02, _g + 1.95, _g + 2.9, 0.095, NEST_BLACK)
+		_kquad(u0 + w * k - 0.14, u0 + w * k + 0.14, _g + 1.72, _g + 1.95, 0.095, Color("#ffdf9e"), M_LAMP)
 
 
 func _nest_film(u0: float, u1: float) -> void:
@@ -292,7 +293,7 @@ func _nest_banner(u: float, word: String) -> void:
 
 
 func _nest_words(text: String, u: float, y: float, h: float) -> void:
-	kit_face(0.05)
+	kit_face(0.1)
 	kit_letters(text, u, _g + y, h, NEST_WHITE)
 	kit_face(0.0)
 
@@ -347,7 +348,7 @@ func _nest_nose_shop() -> void:
 	var c := (width + 0.2) * 0.5
 	for line: Array in [[-0.55, -0.55, -0.55, 0.55], [0.55, -0.55, 0.55, 0.55], [-0.55, 0.55, 0.55, 0.55],
 			[-0.3, -0.45, 0.05, 0.3], [0.05, 0.3, 0.35, 0.05], [0.0, -0.4, 0.35, 0.05]]:
-		_kdiag(c + line[0], _g + 1.95 + line[1], c + line[2], _g + 1.95 + line[3], 0.035, 0.09, NEST_WHITE)
+		_kdiag(c + line[0], _g + 1.95 + line[1], c + line[2], _g + 1.95 + line[3], 0.035, 0.12, NEST_WHITE)
 	_nest_words("WŁOSY", c, 0.85, 0.3)
 	_nest_film(width - 0.9, width)
 
