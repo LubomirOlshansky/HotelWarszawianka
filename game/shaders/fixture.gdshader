@@ -13,6 +13,13 @@ global uniform float lights_on;
 // The Christmas switch, under the name foliage.gdshader has for its garlands.
 uniform float fairy_lights = 1.0;
 
+// The lens camera behind the car (eye_view.gd `clear_trees`): a lamp between it and the car sinks away. 0 off;
+// `car_view` the car in the camera's own space. Told from the shadow pass by the projection.
+uniform float lens_fade = 0.0;
+uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
+// How near the line to the car a lamp may stand (m): by the lens, where it covers most, and by the car.
+const vec2 LENS_CLEAR = vec2(2.4, 0.9);
+
 varying float head;
 varying vec3 lamp;
 
@@ -21,6 +28,16 @@ void vertex() {
 	lamp = INSTANCE_CUSTOM.rgb;
 	if (head > 1.5 && fairy_lights < 0.5) {
 		VERTEX = vec3(0.0);
+	}
+	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+		// Seen from over the road: only what lies across the ground counts, a lamp is tall.
+		vec3 up = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0);
+		vec3 foot = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
+		vec3 to_car = car_view - up * dot(car_view, up);
+		foot -= up * dot(foot, up);
+		float along = clamp(dot(foot, to_car) / max(dot(to_car, to_car), 0.01), 0.0, 1.0);
+		float far = distance(foot, to_car * along) - mix(LENS_CLEAR.x, LENS_CLEAR.y, along);
+		VERTEX *= smoothstep(0.0, 0.6, far);
 	}
 	// The tunnel cutaway: a lamp standing over the opened ground goes with it.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);

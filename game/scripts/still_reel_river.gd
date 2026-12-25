@@ -1,11 +1,12 @@
 extends RefCounted
-## What floats on the river in a still-shot reel (still_reel.gd): rowing eights, a galar, a coach's launch, boards, an
-## icebreaker, floes, and the people who sit by the water or swim in it. Videos only, like the rig itself.
+## What floats on the river in a still-shot reel (still_reel.gd): rowing eights, motorboats, a coach's launch, boards,
+## midsummer wreaths, floes, and the people who sit, wave or skate by the water. Videos only, like the rig itself.
 ##
 ## A figure faces -z and floats at y 0. Parts with an empty colour take the mover's own "paint".
 
 const Models := preload("res://scripts/models.gd")
-const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "galar", "launch", "sup", "floe", "sitter", "swan", "icebreaker", "swimmer", "santa", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat"]
+const IDS := ["eight", "eight_crew", "eight_port", "eight_star", "launch", "sup", "floe", "sitter", "swan", "waver", "stork", "floe_b", "floe_c", "floe_d", "crumbs", "szkuta", "speedboat", "police_boat_a", "police_boat_b", "wreath", "big_wreath",
+		"santa_a", "santa_b", "flake_a", "flake_b", "tree_board", "skater", "skater_push"]
 
 
 ## A wash from its white start to almost the water's own colour.
@@ -18,7 +19,6 @@ static func mesh(id: String) -> ArrayMesh:
 		"eight_crew": return _eight_crew()
 		"eight_port": return _eight_oars(-1.0)
 		"eight_star": return _eight_oars(1.0)
-		"galar": return _galar()
 		"launch": return _launch()
 		"sup": return _boxes([[Vector3.ZERO, Vector3(0.8, 0.14, 3.0), ""], [Vector3(0.0, 0.0, -1.7), Vector3(0.45, 0.14, 0.5), ""]])
 		"floe": return _floe(1, 7, "#f4f8fa")
@@ -40,11 +40,19 @@ static func mesh(id: String) -> ArrayMesh:
 		"swan": return _boxes([[Vector3(0.0, 0.2, 0.0), Vector3(0.62, 0.36, 1.0), "#fbfbf7"], [Vector3(0.0, 0.32, 0.55), Vector3(0.4, 0.2, 0.4), "#e9ecec"],
 				[Vector3(0.0, 0.6, -0.55), Vector3(0.14, 0.75, 0.16), "#fbfbf7"], [Vector3(0.0, 0.98, -0.68), Vector3(0.18, 0.18, 0.34), "#fbfbf7"],
 				[Vector3(0.0, 0.95, -0.92), Vector3(0.1, 0.09, 0.2), "#e8792a"]])
-		"icebreaker": return _icebreaker()
-		"swimmer": return _swimmer()
-		"santa": return _santa()
 		"szkuta": return _szkuta()
 		"speedboat": return _speedboat()
+		"police_boat_a": return _police_boat(true)
+		"police_boat_b": return _police_boat(false)
+		"wreath": return _wreath(0.75, 9, false)
+		"big_wreath": return _wreath(2.5, 20, true)
+		"santa_a": return _on_board(true, 1.0)
+		"santa_b": return _on_board(true, -1.0)
+		"flake_a": return _on_board(false, 1.0)
+		"flake_b": return _on_board(false, -1.0)
+		"tree_board": return _tree_board()
+		"skater": return _skater(false)
+		"skater_push": return _skater(true)
 	return null
 
 
@@ -96,22 +104,6 @@ static func _eight_oars(out: float) -> ArrayMesh:
 	return _boxes(list)
 
 
-## A galar, the old flat Vistula cargo boat: tarred planks, a linen sail set along the boat on a sprit (across it, it would be a
-## line from the side), barrels, a man at the long steering oar.
-static func _galar() -> ArrayMesh:
-	var plank := "#6b4a30"
-	var list := [[Vector3(0.0, 0.3, 0.0), Vector3(2.9, 0.7, 9.4), plank], [Vector3(0.0, 0.55, -5.2), Vector3(2.5, 0.5, 1.6), plank],
-			[Vector3(0.0, 0.8, -6.2), Vector3(2.0, 0.4, 0.9), plank], [Vector3(0.0, 0.55, 5.2), Vector3(2.5, 0.5, 1.4), plank],
-			[Vector3(0.0, 0.66, 0.0), Vector3(2.4, 0.04, 9.0), "#a5805a"], [Vector3(0.0, 4.6, -1.2), Vector3(0.2, 8.0, 0.2), "#4b3524"],
-			[Vector3(0.0, 8.35, 1.0), Vector3(0.12, 0.14, 4.6), "#4b3524"], [Vector3(0.0, 8.9, -1.2), Vector3(0.05, 0.5, 0.9), "#d8322c"],
-			[Vector3(0.0, 1.3, 4.2), Vector3(0.5, 1.2, 0.36), "#7a2f2a"], [Vector3(0.0, 2.05, 4.2), Vector3(0.3, 0.3, 0.3), "#e2b48c"],
-			[Vector3(0.0, 2.25, 4.2), Vector3(0.62, 0.08, 0.62), "#d9c089"], [Vector3(0.0, 1.35, 6.6), Vector3(0.12, 0.12, 5.0), "#a5805a"]]
-	for i in 6:  # the sail bellies to one side, darker seams between its cloths
-		list.append([Vector3(0.22 * sin(PI * (i + 0.5) / 6.0), 3.05 + i * 0.95, 0.75 + i * 0.12), Vector3(0.08, 0.95, 3.6 + i * 0.24), "#e6d3a8" if i % 2 == 0 else "#dcc695"])
-	for k: Array in [[-0.6, 1.2], [0.5, 1.5], [-0.1, 2.3]]:
-		list.append([Vector3(k[0], 1.1, k[1]), Vector3(0.75, 0.9, 0.75), "#8f5e34"])
-	return _boxes(list)
-
 
 ## The coach's white motor launch, he stands with a red megaphone; two lines of wash.
 static func _launch() -> ArrayMesh:
@@ -153,68 +145,7 @@ static func _crumbs() -> ArrayMesh:
 	return _boxes(list)
 
 
-## A small river icebreaker, 26 m: black hull with a red waterline and a raised bow, white wheelhouse, a red funnel, and
-## the crew's Christmas tree on the foredeck.
-static func _icebreaker() -> ArrayMesh:
-	var black := "#23272e"
-	var red := "#d8322c"
-	var white := "#f6f4ec"
-	var list := [[Vector3(0.0, 0.25, 1.0), Vector3(6.6, 0.6, 20.0), "#8e2a26"], [Vector3(0.0, 1.35, 1.0), Vector3(6.8, 1.7, 20.0), red],
-						[Vector3(0.0, 2.45, -6.4), Vector3(6.9, 0.5, 5.4), black], 
-			[Vector3(0.0, 2.32, 4.0), Vector3(6.9, 0.25, 14.2), black], [Vector3(0.0, 2.5, -0.5), Vector3(6.0, 0.1, 17.0), "#a8563f"],
-			[Vector3(0.0, 3.6, 1.6), Vector3(5.2, 2.3, 8.4), white], [Vector3(0.0, 3.8, 1.6), Vector3(5.26, 0.6, 7.0), "#38506a"],
-			[Vector3(0.0, 4.85, 1.6), Vector3(5.6, 0.2, 8.8), "#cfd6da"], [Vector3(0.0, 5.9, -0.4), Vector3(4.2, 2.0, 3.4), white],
-			[Vector3(0.0, 6.2, -0.4), Vector3(4.28, 0.75, 3.48), "#2b4058"], [Vector3(0.0, 7.0, -0.4), Vector3(4.8, 0.22, 4.0), red],
-			[Vector3(0.0, 6.1, 3.8), Vector3(1.7, 2.6, 1.7), red], [Vector3(0.0, 6.9, 3.8), Vector3(1.76, 0.5, 1.76), white], [Vector3(0.0, 7.5, 3.8), Vector3(1.76, 0.3, 1.76), black],
-			[Vector3(0.0, 8.4, -0.4), Vector3(0.16, 2.8, 0.16), white], [Vector3(0.0, 9.0, -0.4), Vector3(1.8, 0.1, 0.1), white],
-			[Vector3(0.0, 3.3, 9.6), Vector3(0.1, 1.9, 0.1), white], [Vector3(0.05, 4.0, 10.2), Vector3(0.05, 0.4, 1.1), "#f8f8f4"], [Vector3(0.05, 3.6, 10.2), Vector3(0.05, 0.4, 1.1), red],
-			[Vector3(0.0, 2.95, 7.8), Vector3(1.8, 0.8, 1.6), "#e8a33a"]]
-	for side: float in [-1.0, 1.0]:
-		for i in 5:
-			list.append([Vector3(side * 3.0, 3.0, -9.0 + i * 1.3), Vector3(0.08, 0.7, 0.08), white])
-		list.append([Vector3(side * 3.0, 3.35, -6.4), Vector3(0.08, 0.08, 5.6), white])
-	for i in 4:  # the tree: four tiers, baubles, a star
-		var wide := 2.6 - i * 0.6
-		list.append([Vector3(0.0, 3.3 + i * 0.95, -7.2), Vector3(wide, 0.95, wide), "#1f5a37" if i % 2 == 0 else "#2a6b42"])
-		for side: float in [-1.0, 1.0]:
-			list.append([Vector3(side * wide * 0.5, 3.2 + i * 0.95, -7.2 + side * wide * 0.2), Vector3(0.26, 0.26, 0.26), "#ffcf33" if i % 2 == 0 else "#e8382c"])
-			list.append([Vector3(side * wide * 0.2, 3.35 + i * 0.95, -7.2 + side * wide * 0.5), Vector3(0.26, 0.26, 0.26), "#e8382c" if i % 2 == 0 else "#ffcf33"])
-	list.append([Vector3(0.0, 7.2, -7.2), Vector3(0.5, 0.5, 0.5), "#ffcf33"])
-	for side: float in [-1.0, 1.0]:  # broken ice and foam along the hull
-		for i in 7:
-			list.append([Vector3(side * (3.9 + (i * 5 % 7) * 0.3), 0.08, -10.5 + i * 3.4 + (i * 3 % 5) * 0.5), Vector3(0.7 + (i % 3) * 0.4, 0.12, 1.0 + (i * 4 % 5) * 0.55), "#e8f2f5"])
-	for i in 16:  # churned water astern
-		list.append([Vector3((fposmod(i * 0.618, 1.0) - 0.5) * 4.4, 0.05, 11.4 + i * 0.55), Vector3(0.5 + (i % 3) * 0.4, 0.08, 0.5 + (i % 4) * 0.25), WAKE[mini(i / 5, 3)]])
-	var s := Models.Shape.new()
-	_add(s, list)
-	# The bow: it rides up on the ice and breaks it, so its foot lies far behind its nose.
-	var foot := [Vector3(3.4, 0.0, -9.0), Vector3(0.0, 0.0, -10.6)]
-	var belt := [Vector3(3.4, 2.2, -9.0), Vector3(0.0, 2.2, -14.2)]
-	var rail := [Vector3(3.45, 2.75, -9.0), Vector3(0.0, 2.9, -14.9)]
-	for side: float in [1.0, -1.0]:
-		var m := Vector3(side, 1.0, 1.0)
-		var out := Vector3(side, 0.0, -0.7).normalized()
-		s.quad(foot[0] * m, foot[1] * m, belt[1] * m, belt[0] * m, Models.fin(Color(red)), out)
-		s.quad(belt[0] * m, belt[1] * m, rail[1] * m, rail[0] * m, Models.fin(Color(black)), out)
-		s.tri(Vector3(0.0, 2.7, -9.0), rail[0] * m, rail[1] * m, Models.fin(Color("#a8563f")), Vector3.UP)
-	return s.mesh()
 
-
-## A winter swimmer in the river up to the shoulders, in a woolly hat (the paint).
-static func _swimmer() -> ArrayMesh:
-	return _boxes([[Vector3(0.0, 0.12, 0.0), Vector3(0.62, 0.34, 0.34), "#e2a886"], [Vector3(0.0, 0.46, 0.0), Vector3(0.3, 0.3, 0.3), "#e8b494"],
-			[Vector3(0.0, 0.66, 0.0), Vector3(0.36, 0.2, 0.36), ""], [Vector3(0.0, 0.82, 0.0), Vector3(0.18, 0.16, 0.18), "#f8f8f4"]])
-
-
-## Santa standing on a board, with a paddle.
-static func _santa() -> ArrayMesh:
-	var red := "#e0262c"
-	var white := "#fbfbf7"
-	return _boxes([[Vector3(0.0, 0.2, 0.0), Vector3(0.44, 0.34, 0.36), "#22252b"], [Vector3(0.0, 0.62, 0.0), Vector3(0.5, 0.56, 0.4), red],
-			[Vector3(0.0, 1.16, 0.0), Vector3(0.7, 0.66, 0.52), red], [Vector3(0.0, 0.88, 0.0), Vector3(0.74, 0.14, 0.56), white], [Vector3(0.0, 1.06, 0.0), Vector3(0.72, 0.1, 0.54), "#22252b"],
-			[Vector3(0.0, 1.62, 0.0), Vector3(0.32, 0.3, 0.32), "#e8b494"], [Vector3(0.0, 1.5, -0.16), Vector3(0.4, 0.34, 0.16), white],
-			[Vector3(0.0, 1.8, 0.0), Vector3(0.44, 0.12, 0.44), white], [Vector3(0.0, 1.98, 0.02), Vector3(0.34, 0.26, 0.34), red], [Vector3(0.0, 2.16, 0.14), Vector3(0.2, 0.16, 0.3), red],
-			[Vector3(0.0, 2.1, 0.34), Vector3(0.18, 0.18, 0.18), white], [Vector3(0.52, 0.95, -0.2), Vector3(0.07, 2.1, 0.07), "#d9b26a"], [Vector3(0.52, -0.02, -0.2), Vector3(0.22, 0.4, 0.08), "#d9b26a"]])
 
 
 static func _boxes(list: Array) -> ArrayMesh:
@@ -258,11 +189,92 @@ static func _speedboat() -> ArrayMesh:
 	for at: Array in [[Vector3(-0.4, 1.2, 0.4), "#f2c230"], [Vector3(0.45, 1.2, 1.2), "#2f6fd0"]]:
 		list.append([at[0], Vector3(0.42, 0.7, 0.4), at[1]])
 		list.append([at[0] + Vector3(0.0, 0.5, 0.0), Vector3(0.27, 0.28, 0.27), "#e2b48c"])
-	for i in 9:
-		var z := 3.6 + i * 1.5
-		var wide := 0.5 + i * 0.36
+	_wash(list)
+	return _boxes(list)
+
+
+## The river police's boat, 7 m: a dark blue hull with a white wheelhouse, a yellow stripe and a lamp that is lit on one
+## side or the other (the mover's stride swaps the two).
+static func _police_boat(left: bool) -> ArrayMesh:
+	var list := []
+	for k: Array in [[-3.4, 0.6], [-2.8, 1.3], [-1.9, 1.9], [-0.5, 2.3], [1.0, 2.4], [2.5, 2.3]]:
+		list.append([Vector3(0.0, 0.5, k[0]), Vector3(k[1], 0.75, 1.5), "#1d3f7a"])
+		list.append([Vector3(0.0, 0.62, k[0]), Vector3(k[1] + 0.1, 0.16, 1.5), "#f2c230"])
+		list.append([Vector3(0.0, 0.9, k[0]), Vector3(k[1] - 0.3, 0.08, 1.4), "#dfe3e6"])
+	list.append_array([[Vector3(0.0, 1.55, 0.1), Vector3(1.6, 1.3, 1.9), "#f4f4f0"], [Vector3(0.0, 1.75, 0.1), Vector3(1.66, 0.5, 1.96), "#22303f"],
+			[Vector3(0.0, 2.24, 0.1), Vector3(1.7, 0.1, 2.0), "#f4f4f0"], [Vector3(0.0, 0.9, 3.3), Vector3(1.1, 0.9, 0.5), "#22252b"],
+			[Vector3(-0.45, 2.42, 0.1), Vector3(0.7, 0.3, 0.4), "#3f8cff" if left else "#173a80"],
+			[Vector3(0.45, 2.42, 0.1), Vector3(0.7, 0.3, 0.4), "#173a80" if left else "#3f8cff"]])
+	_wash(list)
+	return _boxes(list)
+
+
+## What a fast hull leaves: two lines that open behind it and white water between them.
+static func _wash(list: Array) -> void:
+	for i in 14:
+		var z := 4.2 + i * 1.7
 		for side: float in [-1.0, 1.0]:
-			list.append([Vector3(side * wide, 0.06, z), Vector3(0.62 - i * 0.05, 0.06, 1.75), "#c3d3dc"])
-		if i < 5:
-			list.append([Vector3(0.0, 0.05, z), Vector3(0.8 - i * 0.12, 0.05, 1.6), "#c3d3dc"])
+			list.append([Vector3(side * (0.6 + i * 0.3), 0.05, z), Vector3(0.7 - i * 0.03, 0.05, 1.9), WAKE[mini(i / 4, 3)]])
+		if i < 7:
+			list.append([Vector3(0.0, 0.04, z), Vector3(1.0 - i * 0.11, 0.05, 1.8), WAKE[mini(i / 3, 3)]])
+
+
+## A midsummer wreath as people put them on the river at Wianki: a ring of leaves with flowers on it, wider than a real
+## one so that it reads. The big one, 5 m, is the city's own.
+static func _wreath(r: float, n: int, big: bool) -> ArrayMesh:
+	var list := []
+	var flowers := ["#ffffff", "#f7d038", "#e8415a", "#f29ac0", "#5b7fe0"]
+	var thick := 0.62 if big else 0.4
+	for i in n:
+		var at := Vector3(cos(TAU * i / n) * r, 0.14, sin(TAU * i / n) * r)
+		list.append([at, Vector3(thick * 1.35, 0.24, thick * 1.35), "#4f9a3c" if i % 2 == 0 else "#6fb04a"])
+		list.append([at + Vector3(0.0, 0.2, 0.0), Vector3(thick, 0.2, thick) * (0.8 if i % 2 == 0 else 0.62), flowers[i % 5]])
+	return _boxes(list)
+
+
+## Santa, or a girl dressed as a snowflake, standing on a board with the paddle in the water on one side: the winter trip
+## from Port Czerniakowski down the river, in costume. A mover's stride swaps the two sides.
+static func _on_board(santa: bool, side: float) -> ArrayMesh:
+	var coat := "#e0262c" if santa else "#8fd0f0"
+	var white := "#fbfbf7"
+	var list := [[Vector3(0.0, 0.0, 0.0), Vector3(0.8, 0.14, 3.1), ""], [Vector3(0.0, 0.0, -1.75), Vector3(0.45, 0.14, 0.5), ""],
+			[Vector3(0.0, 0.42, 0.0), Vector3(0.44, 0.7, 0.36), "#22252b" if santa else white], [Vector3(0.0, 0.98, 0.0), Vector3(0.74, 0.3, 0.6), coat],
+			[Vector3(0.0, 1.36, 0.0), Vector3(0.68, 0.6, 0.5), coat], [Vector3(0.0, 0.84, 0.0), Vector3(0.8, 0.14, 0.66), white],
+			[Vector3(0.0, 1.82, 0.0), Vector3(0.32, 0.3, 0.32), "#e8b494"]]
+	if santa:
+		list.append_array([[Vector3(0.0, 1.7, -0.17), Vector3(0.4, 0.34, 0.16), white], [Vector3(0.0, 2.0, 0.0), Vector3(0.44, 0.12, 0.44), white],
+				[Vector3(0.0, 2.18, 0.02), Vector3(0.34, 0.26, 0.34), coat], [Vector3(0.0, 2.34, 0.14), Vector3(0.2, 0.16, 0.3), coat],
+				[Vector3(0.0, 2.3, 0.34), Vector3(0.18, 0.18, 0.18), white]])
+	else:
+		list.append_array([[Vector3(0.0, 2.02, 0.05), Vector3(0.4, 0.16, 0.42), "#f0d27a"], [Vector3(0.0, 2.2, 0.0), Vector3(0.5, 0.2, 0.12), white]])
+	list.append_array([[Vector3(side * 0.56, 1.12, -0.42), Vector3(0.08, 2.1, 0.08), "#d9b26a"], [Vector3(side * 0.56, 0.02, -0.42), Vector3(0.24, 0.4, 0.1), "#d9b26a"],
+			[Vector3(side * 0.42, 1.4, -0.3), Vector3(0.2, 0.2, 0.6), coat], [Vector3(side * 0.62, 0.03, 0.9), Vector3(0.3, 0.03, 0.7), WAKE[1]]])
+	return _boxes(list)
+
+
+## The trip's big board, 6 m, for a whole crew (they are movers of their own), with a lit Christmas tree in the middle.
+static func _tree_board() -> ArrayMesh:
+	var list := [[Vector3.ZERO, Vector3(1.9, 0.24, 5.4), "#f4f4f0"], [Vector3(0.0, 0.0, -2.95), Vector3(1.2, 0.24, 0.7), "#e0262c"],
+			[Vector3(0.0, 0.13, 0.0), Vector3(1.3, 0.03, 4.6), "#2f7fd0"], [Vector3(0.0, 0.35, 0.0), Vector3(0.24, 0.5, 0.24), "#6b4a2c"]]
+	for i in 5:
+		var wide := 1.7 - i * 0.34
+		list.append([Vector3(0.0, 0.8 + i * 0.52, 0.0), Vector3(wide, 0.5, wide), "#1f6b3a" if i % 2 == 0 else "#2a7f47"])
+		for k in 4:
+			var a := TAU * (k + 0.5 * (i % 2)) / 4.0 + 0.4
+			list.append([Vector3(cos(a) * wide * 0.52, 0.8 + i * 0.52, sin(a) * wide * 0.52), Vector3(0.2, 0.2, 0.2), ["#ffd23f", "#e0262c", "#ffffff"][(i + k) % 3]])
+	list.append([Vector3(0.0, 3.5, 0.0), Vector3(0.36, 0.36, 0.36), "#ffd23f"])
+	return _boxes(list)
+
+
+## A skater side-on on the board, knees bent and arms out; or upright, one foot on the ground to push.
+static func _skater(push: bool) -> ArrayMesh:
+	var jeans := "#2f3b52"
+	var skin := "#e2b48c"
+	var low := 0.0 if push else -0.16
+	var list := [[Vector3(0.0, 0.13, 0.0), Vector3(0.24, 0.05, 0.9), "#c8402f"], [Vector3(0.0, 0.06, 0.3), Vector3(0.24, 0.1, 0.1), "#f4f4f0"],
+			[Vector3(0.0, 0.06, -0.3), Vector3(0.24, 0.1, 0.1), "#f4f4f0"], [Vector3(0.04, 0.5 + low * 0.5, -0.24), Vector3(0.2, 0.74 + low, 0.2), jeans],
+			[Vector3(0.04, 1.16 + low, 0.0), Vector3(0.34, 0.62, 0.46), ""], [Vector3(0.04, 1.62 + low, -0.04), Vector3(0.27, 0.28, 0.27), skin],
+			[Vector3(0.04, 1.77 + low, -0.06), Vector3(0.31, 0.1, 0.34), "#22252b"], [Vector3(0.04, 1.34 + low, -0.52), Vector3(0.14, 0.14, 0.62), skin],
+			[Vector3(0.04, 1.34 + low, 0.52), Vector3(0.14, 0.14, 0.62), skin]]
+	list.append([Vector3(0.34, 0.42, 0.34), Vector3(0.2, 0.8, 0.2), jeans] if push else [Vector3(0.04, 0.42, 0.26), Vector3(0.2, 0.6, 0.2), jeans])
 	return _boxes(list)

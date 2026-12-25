@@ -45,6 +45,9 @@ const POINT_WORDS := ["0", "15", "30", "40"]
 ## Your side in the game's own gold (ui_kit.gd): the ring under you, your partner's calls, the goal.
 const LIME := Color("#ffd23f")
 const Athlete := preload("res://scripts/padel3d/athlete.gd")
+const Cast := preload("res://scripts/padel3d/cast.gd")
+const Crowd := preload("res://scripts/padel3d/crowd.gd")
+const Guest := preload("res://scripts/padel3d/guest3d.gd")
 const Venue := preload("res://scripts/padel3d/venue.gd")
 const Deska := preload("res://scripts/padel3d/venue_deska.gd")
 const Palety := preload("res://scripts/padel3d/venue_palety.gd")
@@ -67,12 +70,15 @@ const Power := preload("res://scripts/padel_power.gd")
 const PLAYERS: Array[String] = ["alex", "kuba"]
 ## The ball is drawn this much bigger than it is: on a phone a real one is two pixels at the far end.
 const BALL_SIZE := 1.7
+const BALL_NEAR := 11.0
 ## The world holds its breath for a moment on a hard clean contact, longer on a PETARDA (seconds)...
 const STOP_SWEET := 0.035
 const STOP_BLAST := 0.085
 ## ...and runs slowly for a moment after the shot that decided a game.
 const DRAMA_PACE := 0.35
 const DRAMA_SECONDS := 0.55
+## How the four take a stolen ball.
+const BOAR_MOODS: Array[StringName] = [&"head_hands", &"shrug", &"belly", &"tantrum"]
 ## How far the camera jumps on a PETARDA, metres.
 const SHAKE := 0.085
 ## Reactions start this many ticks after a point.
@@ -90,6 +96,8 @@ const SLOW := 0.62
 const SLOW_TICKS := 84
 ## The result follows the last point by this long.
 const RESULT_AFTER := 0.5
+## A real match shows its winners up close for this long before the result (s).
+const PODIUM := 1.8
 
 ## mode, seed, level (0..2), names_us, names_them, words, touch, auto_play, indoor, quality, stay_on (a
 ## test run keeps playing when its window loses focus), menus (start at the title), story (one match
@@ -143,6 +151,12 @@ var _back_to: StringName = &"pause"
 var _point_hits := 0
 ## The pair that won the last point.
 var _cheers := -1
+## How happy the stands still are about the last point (crowd.gd), and where they look.
+var _joy := 0.0
+## The boar that runs in now and then, and whether she was seen in this point.
+var _guest: Guest
+var _visited := false
+var _seen := Vector3.ZERO
 var _matches := 0
 var _streaks: Array = [0, 0, 0]
 var _best_target := 0
@@ -266,6 +280,8 @@ func _begin(kind: StringName, level: int) -> void:
 	_emotes.fill(&"")
 	_fx.clear()
 	_fx.prewarm()
+	_guest.reset(sim.seed_value)
+	_visited = false
 	var numbers: Dictionary = (info.get("resume", {}) as Dictionary).get("tally", {})
 	_pick_up()
 	if kind != &"lesson":
@@ -409,6 +425,7 @@ func _go_title() -> void:
 	mode = &"cup"
 	_choose_pair()
 	_fx.clear()
+	_guest.reset(0)
 	_emotes.fill(&"")
 	_ends = sim.score.ends
 	_snapshot()
@@ -418,6 +435,7 @@ func _go_title() -> void:
 	_shown_phase = &""
 	for a in _athletes:
 		a.visible = true
+		a.scared = false
 	_machine.visible = false
 	_set_stage(&"title")
 	_show_title()
@@ -478,6 +496,8 @@ func _build() -> void:
 	ball.rings = 6
 	_ball = _mesh(ball, Color("#e6ff3c"), true)
 	_ball.scale = Vector3.ONE * BALL_SIZE
+	_guest = Guest.new(_ball)
+	_view.add_child(_guest)
 	_fx = Fx.new()
 	_view.add_child(_fx)
 	_contacts = MultiMesh.new()
@@ -1081,6 +1101,9 @@ func _advance(dt: float) -> void:
 			_on_event(e)
 		if sim.tick == _call_at:
 			_call_ball()
+	if not mode in PRACTICE and info.get("guests", not auto_play):
+		_guest.step(dt * _pace, sim)
+		_hear_guest()
 	if _lesson != null and Vector2(float(command.get("stick_x", 0.0)), float(command.get("stick_z", 0.0))).length() > 0.2 \
 			and _lesson.walked(was.distance_to(sim.players[0].position)):
 		_lesson_moved_on()
@@ -1093,8 +1116,29 @@ func _advance(dt: float) -> void:
 	sound.step(dt)
 	if sim.phase == &"over":
 		_over_for = maxf(_over_for, 0.0) + dt
-		if _over_for > RESULT_AFTER:
+		if _over_for > (RESULT_AFTER if mode in PRACTICE or auto_play else PODIUM):
 			_finish()
+
+
+## What the boar has just done: she runs in, stops the ball, or picks it up after the point.
+func _hear_guest() -> void:
+	if _guest.news == "":
+		return
+	var at := _guest.snout()
+	match _guest.news:
+		"in":
+			_visited = true
+			_fx.burst(at)
+			sound.snort(at)
+			_joy = maxf(_joy, 0.5)
+			_hud.call_out(_word("boar", "A boar!"), Hud.HOT)
+		"take":
+			if sim.let_again():
+				sound.snort(at, 1.25)
+				_on_event({"type": &"call", "reason": &"boar", "tick": sim.tick, "position": at, "player": -1})
+		"keep":
+			sound.snort(at, 1.25)
+			_hud.call_out(_word("boar_keeps", "The boar has the ball!"), Hud.HOT)
 
 
 ## Controls speak from the player's seat (up = towards the net); the court's axes are fixed, so after
@@ -1119,6 +1163,7 @@ func _arm() -> void:
 func _draw_waiting(dt: float) -> void:
 	var title := stage == &"title"
 	_ball.visible = false
+	_guest.visible = false
 	_spot(8, sim.ball.position, 0.11, 0.0)
 	_ring.visible = false
 	_mark.visible = false
@@ -1134,6 +1179,8 @@ func _draw_waiting(dt: float) -> void:
 			for k in 2:
 				_spot(k, _athletes[0].foot(k), 0.2, 0.8)
 			continue
+		if not title and i >= 2 and _stage_t < Show.MEET:
+			at = Show.portrait_spot(i, _side(i))
 		_pose_athlete(i, at, sim.ball.position, dt, false)
 	_cam.transform = _show.title(Show.TITLE_VIEWS[_title_view], _stage_t) if title else _show.intro(_stage_t, sim.side_of(0))
 	_cam.fov = _show.fov
@@ -1142,6 +1189,7 @@ func _draw_waiting(dt: float) -> void:
 
 
 func _draw_replay(dt: float) -> void:
+	_guest.visible = false
 	var was := _take_t
 	if _take_on:
 		_take_t += dt * SPEEDS[_take_speed]
@@ -1170,6 +1218,7 @@ func _draw_replay(dt: float) -> void:
 	_mark.visible = false
 	_goal.visible = false
 	_aim_spot.visible = false
+	_tell_crowd(dt, ball)
 	_cam.transform = _show.replay(_take_view, _take_t / whole, ball, dt)
 	_cam.fov = _show.fov
 	_court.watch_from(_cam.position, Show.is_travelling_replay(_take_view))
@@ -1180,17 +1229,28 @@ func _draw_replay(dt: float) -> void:
 func _draw_frame(dt: float) -> void:
 	var k := clampf(_clock / TICK, 0.0, 1.0)
 	var fresh := _shown_phase == &"point" and sim.phase != &"point"
+	# The winners up close before the result, in a real match.
+	var podium: bool = sim.phase == &"over" and _over_for >= 0.0 and sim.score.winner >= 0 and not mode in PRACTICE
 	if fresh and sim.phase != &"over":
-		_replay.finish(_point_hits)
+		# A point the boar was in is no replay: she isn't in the recording.
+		_replay.finish(0 if _visited else _point_hits)
+		_visited = false
 		_replay.start()
 	_ball.visible = true
 	_ring.visible = true
 	# A new point moves everybody at once: never smear that over a frame.
 	var ball := sim.ball.position if _was_ball.distance_to(sim.ball.position) > 1.0 else _was_ball.lerp(sim.ball.position, k)
+	# The boar has it: everybody looks after her until the next point opens with a new ball.
+	var stolen: bool = _guest.has_ball and _guest.here() and (sim.phase == &"point" or sim.phase == &"over")
+	if stolen:
+		ball = _guest.snout()
+	_ball.visible = not stolen
 	_ball.position = ball
-	_fx.follow(ball, sim.ball.velocity.length(), sim.phase == &"rally" or sim.phase == &"point")
+	# Never smaller on the screen than an eye can follow: it grows with its distance from the camera.
+	_ball.scale = Vector3.ONE * BALL_SIZE * clampf(_cam.position.distance_to(ball) / BALL_NEAR, 1.0, 2.0)
+	_fx.follow(ball, sim.ball.velocity.length(), not stolen and (sim.phase == &"rally" or sim.phase == &"point"))
 	var on_court := absf(ball.x) < 5.0 and absf(ball.z) < 10.0
-	_spot(8, ball, 0.11 + ball.y * 0.03, 0.75 if on_court else 0.0)
+	_spot(8, ball, 0.11 + ball.y * 0.03, 0.75 if on_court and not stolen else 0.0)
 	var me := Vector3.ZERO
 	# The score changes ends at once; the players and the camera do when the next point opens.
 	if sim.phase != &"point" and sim.phase != &"over":
@@ -1199,9 +1259,16 @@ func _draw_frame(dt: float) -> void:
 		var now: Vector2 = sim.players[i].position
 		var at := now if fresh or _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
 		var p := Vector3(at.x, 0.0, at.y)
+		if podium and (i < 2) == (sim.score.winner == 0):
+			p = Show.portrait_spot(i, _side(i))
+		var afraid := _guest.scares(p)
+		if afraid and not _athletes[i].scared:
+			_athletes[i].split()
+		_athletes[i].scared = afraid
 		_pose_athlete(i, p, ball, dt, fresh)
 		if i == 0:
 			me = p
+	_guest.visible = _guest.here() and not podium
 	_shown_phase = sim.phase
 	_ring.position = me + Vector3(0.0, 0.01, 0.0)
 	var land: Vector3 = sim.landing() if sim.has_method("landing") else Vector3.INF
@@ -1220,7 +1287,12 @@ func _draw_frame(dt: float) -> void:
 	_cam.transform = _follow.transform()
 	_punch_t += dt if stage == &"play" else 0.0
 	_cam.fov = _follow.fov() - _punch * (exp(-3.2 * _punch_t) - exp(-15.0 * _punch_t))
+	if podium:
+		_hud.visible = false
+		_cam.transform = _show.portrait(_over_for, _side(0 if sim.score.winner == 0 else 2))
+		_cam.fov = _show.fov
 	_court.watch_from(_cam.position)
+	_tell_crowd(dt, ball)
 	sound.ear = _cam.transform
 	_shake_t += dt
 	if _shake_t < 0.6:
@@ -1231,6 +1303,13 @@ func _draw_frame(dt: float) -> void:
 	if stage == &"play" and _stop <= 0.0:
 		_replay.keep(dt, _athletes, ball)
 	_show_play()
+
+
+## The people in the stands look after the ball, a little late, and calm down after a point.
+func _tell_crowd(dt: float, ball: Vector3) -> void:
+	_joy = maxf(0.0, _joy - dt * 0.45)
+	_seen = _seen.lerp(ball, 1.0 - exp(-7.0 * dt))
+	get_tree().call_group(Crowd.GROUP, &"watch", _seen, _joy)
 
 
 ## The soft spot under one foot (two per player) or the ball (8).
@@ -1324,7 +1403,7 @@ func _show_play() -> void:
 	elif sim.power_on and Power.ready(sim.bars[0]) and not _armed and not settings["petarda_seen"] and not auto_play:
 		hint = _word("petarda_" + _input_kind(), "")
 	elif mine and _hints_left > 0 and not shot_ready:
-		hint = _word("hit_hint", "") if _hud.touch_ui else _word("hit_key", "")
+		hint = _word("hit_hint", "").replace("{shot}", _word("smash" if high else "hit", "")) if _hud.touch_ui else _word("hit_key", "")
 	# F 2026-12-20 playtest: "Tap Serve or swipe" stood under the lesson's card; the card says the step.
 	if lesson_card_up():
 		hint = ""
@@ -1436,6 +1515,8 @@ func _on_event(e: Dictionary) -> void:
 				Access.buzz(roundi(remap(clampf(fast, 8.0, 38.0), 8.0, 38.0, 24.0, 60.0)), clampf(fast / 34.0, 0.35, 1.0))
 			_call_at = sim.tick + CALL_TICKS
 		&"floor", &"glass", &"fence", &"net":
+			if _guest.has_ball:
+				return
 			sound.touch(e["type"], e["position"], float(e.get("speed", 5.0)))
 			_replay.heard(&"touch", e["type"], e["position"], float(e.get("speed", 5.0)))
 			if sim.phase == &"rally":
@@ -1448,11 +1529,13 @@ func _on_event(e: Dictionary) -> void:
 				return
 			_show_score()
 			sound.stands(int(e["hits"]), false)
+			_joy = minf(0.4 + 0.07 * int(e["hits"]), 1.1)
 			var tied_at_forty: bool = sim.score.points == Vector2i(3, 3) and not sim.score.is_tiebreak()
 			if tied_at_forty and mode != &"story":
 				sound.umpire(&"deuce")
 			var ours := int(e["team"]) == 0
 			_cheers = int(e["team"])
+			_guest.point()
 			_react_to(e)
 			var title: String = _word("point_us", "Your point") if ours else _word("point_them", "Point lost")
 			if tied_at_forty and mode == &"story":
@@ -1464,7 +1547,9 @@ func _on_event(e: Dictionary) -> void:
 		&"call":
 			if e["reason"] == &"let":
 				_hud.call_out(_word("let", "Let"), LIME)
-			elif e["reason"] == &"receiver" and int(e["player"]) < 2:
+			elif e["reason"] == &"boar":
+				_boar_took_it()
+			elif e["reason"] == &"receiver" and int(e["player"]) < 2 and not _guest.just_in():
 				_hud.call_out(_partner() + " · " + (_word("yours", "Yours!") if int(e["player"]) == 0 else _word("mine", "Mine!")), LIME)
 			elif e["reason"] == &"game":
 				_big_moment(sim.score.finished)
@@ -1473,6 +1558,8 @@ func _on_event(e: Dictionary) -> void:
 				if not sim.score.finished:
 					game.emit(_open_match())
 			elif e["reason"] == &"match":
+				# A tie-break match ends without a "game" call.
+				_big_moment(true)
 				sound.umpire(&"match", Sound.UMPIRE_AFTER + 0.9)
 				_book()
 			_show_score()
@@ -1531,21 +1618,33 @@ func _react_to(e: Dictionary) -> void:
 		var hero := int(_last_struck.get("who", won * 2))
 		if hero / 2 != won:
 			hero = won * 2
-		_emotes[hero] = &"jump" if big else &"fist"
+		_emotes[hero] = (&"spin" if hits % 2 == 0 else &"jump") if big else Cast.mood(_cast[hero], true)
 		if big:
 			_fx.burst(e["position"])
 			_drama = DRAMA_SECONDS if settings["camera_fx"] and not Access.calm else 0.0
 	elif who >= 0 and who / 2 != won:
-		_emotes[who] = &"head_hands" if big else &"sulk"
+		_emotes[who] = &"head_hands" if big else Cast.mood(_cast[who], false)
+
+
+## The boar stopped the ball: the point is played again, and each takes it in their own way.
+func _boar_took_it() -> void:
+	_call_at = -1
+	_cheers = -1
+	_joy = 1.2
+	sound.stands(9, false)
+	for i in 4:
+		_emotes[i] = BOAR_MOODS[(i + _matches) % BOAR_MOODS.size()]
+	_hud.show_point(_word("boar_keeps", "The boar has the ball!"), _word("boar_let", "We play the point again. The ball has gone to the woods."), true)
 
 
 ## A game (or the match) is won: both winners and both losers show it.
 func _big_moment(whole_match: bool) -> void:
+	_joy = 1.6
 	for i in 4:
 		if i / 2 == _cheers:
-			_emotes[i] = &"jump" if whole_match or i % 2 == 0 else &"fist"
+			_emotes[i] = Cast.mood(_cast[i], true) if i % 2 == 0 or not whole_match else &"jump"
 		else:
-			_emotes[i] = (&"knees" if i % 2 == 0 else &"head_hands") if whole_match else (&"racket" if i % 2 == 0 else &"sulk")
+			_emotes[i] = (&"faint" if i % 2 == 0 else &"knees") if whole_match else Cast.mood(_cast[i], false)
 
 
 ## A practice ball is over.
@@ -1579,7 +1678,7 @@ func _call_ball() -> void:
 	if eta < 0 or (who == 0 and not wall) or not sim._active(says):
 		return
 	var word := sound.call_ball(Vector3(sim.players[says].position.x, 1.5, sim.players[says].position.y), wall)
-	if word == &"glass" and says == 1:
+	if word == &"glass" and says == 1 and not _guest.just_in():
 		_hud.call_out(_partner() + " · " + _word("glass", "Glass!"), LIME)
 
 

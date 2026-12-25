@@ -569,6 +569,16 @@ const OUT_WAY := 6
 const OUT_MEET := 1.2
 const PLAYER_LONG := 4.5
 const PLAYER_WIDE := 1.9
+## The same for what the player drives now (car.gd `refitted`: the sightseeing bus is longer), and its hit box.
+var player_long := PLAYER_LONG
+var player_wide := PLAYER_WIDE
+var car_box := CAR_BOX
+
+
+func fit_player(half: Vector2) -> void:
+	car_box = Vector3(half.x * 2.0, CAR_BOX.y, half.y * 2.0)
+	player_long = PLAYER_LONG - CAR_BOX.z + car_box.z
+	player_wide = PLAYER_WIDE - CAR_BOX.x + car_box.x
 ## ... and the knot rule is the last resort only: a racer stands in a queue like any car, and
 ## slips through the car ahead only after RACE_KNOT_LAST s without moving (a ring of cars that
 ## wait for each other; the town's own cars give up on one after 8 s). A driver's own `race_knot`
@@ -1700,7 +1710,7 @@ func _bike_hits() -> void:
 			continue
 		# The heights: the car's box against the bike's.
 		var car_mid := player_pos.y + CAR_BOX_Y
-		if absf(d.pos.y + d.size.y * 0.5 - car_mid) > (CAR_BOX.y + d.size.y) * 0.5:
+		if absf(d.pos.y + d.size.y * 0.5 - car_mid) > (car_box.y + d.size.y) * 0.5:
 			continue
 		var bf := Vector2(-sin(d.yaw), -cos(d.yaw))
 		var bike_v := Vector3(bf.x, 0.0, bf.y) * d.v
@@ -1741,7 +1751,7 @@ func _bike_swept(d: Driver, bf: Vector2, prev: Vector3, prev_yaw: float) -> Vect
 		var cp := Vector2(lerpf(prev.x, player_pos.x, t), lerpf(prev.z, player_pos.z, t))
 		var cy := lerp_angle(prev_yaw, player_yaw, t)
 		var bp := Vector2(d.pos.x, d.pos.z) - bike_step * (1.0 - t)
-		if _sat(Vector2(-sin(cy), -cos(cy)), CAR_BOX.z, CAR_BOX.x, bf, d.size.z, d.size.x, bp - cp, 0.0):
+		if _sat(Vector2(-sin(cy), -cos(cy)), car_box.z, car_box.x, bf, d.size.z, d.size.x, bp - cp, 0.0):
 			return Vector3(bp.x - cp.x, bp.y - cp.y, t)
 	return Vector3.INF
 
@@ -4531,11 +4541,11 @@ func _drive(d: Driver, dt: float) -> void:
 			var way := graph.direction(e, clampf(d.s, 0.0, graph.e_len[e]))
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			d.shoulder_t -= dt
-			if d.shoulder_t <= 0.0 or not _player_on_level(d) or rel.dot(way) < -(PLAYER_LONG + d.length) * 0.5 - 1.0 \
+			if d.shoulder_t <= 0.0 or not _player_on_level(d) or rel.dot(way) < -(player_long + d.length) * 0.5 - 1.0 \
 					or Vector2(player_vel.x, player_vel.z).length_squared() > 4.0:
 				d.shoulder = 0.0
 			else:
-				side_to = d.off + rel.dot(RaceLine.right(way)) + d.shoulder * ((d.size.x + PLAYER_WIDE) * 0.5 + SIDE_CLEAR + 0.1)
+				side_to = d.off + rel.dot(RaceLine.right(way)) + d.shoulder * ((d.size.x + player_wide) * 0.5 + SIDE_CLEAR + 0.1)
 		elif d.craft and d.swerve == 0.0:
 			side_to += d.craft_beside
 		elif d.move_state < Manners.Move.SIGNAL_AND_CHECK and (d.swerve != 0.0 or d.swerve_now != 0.0):
@@ -4791,11 +4801,11 @@ func _drive(d: Driver, dt: float) -> void:
 					var way := graph.direction(e, clampf(d.s, 0.0, graph.e_len[e]))
 					var al := rel.dot(way)
 					var pl := lat + rel.dot(RaceLine.right(way))
-					var half := d.size.x * 0.5 + BESIDE_GAP + PLAYER_WIDE * 0.5
+					var half := d.size.x * 0.5 + BESIDE_GAP + player_wide * 0.5
 					var lat_to := lat if d.shoulder != 0.0 else lat + side_to - d.off
 					if al > 0.0 and pl > minf(lat, lat_to) - half and pl < maxf(lat, lat_to) + half \
-							and (al >= (PLAYER_LONG + d.length) * 0.5 or (absf(pl - lat) < (d.size.x + PLAYER_WIDE) * 0.5 - SIDE_RUB \
-							and al >= (PLAYER_LONG + d.length) * 0.5 - PLAYER_IN)):
+							and (al >= (player_long + d.length) * 0.5 or (absf(pl - lat) < (d.size.x + player_wide) * 0.5 - SIDE_RUB \
+							and al >= (player_long + d.length) * 0.5 - PLAYER_IN)):
 						g = al - d.length * 0.5 - d.keep_gap
 				# Loop 3g-1: a chaser looks wider and keeps `keep_gap` behind (it never rams); step 6b
 				# part 2: one on its racing line, whose line may pick another lane than the player's,
@@ -5341,7 +5351,7 @@ func _edge_landing(d: Driver, e: int) -> float:
 		return INF
 	var reach := Vector2(d.size.x, d.length).length() * 0.5 + 0.5
 	if player_on_road and absf(player_pos.y - y) <= BODY_LEVEL_GAP \
-			and q.distance_to(Vector2(player_pos.x, player_pos.z)) < reach + Vector2(PLAYER_WIDE, PLAYER_LONG).length() * 0.5:
+			and q.distance_to(Vector2(player_pos.x, player_pos.z)) < reach + Vector2(player_wide, player_long).length() * 0.5:
 		return INF
 	for o in _active:
 		if o != d and not o.ghost and absf(o.pos.y - y) <= BODY_LEVEL_GAP \
@@ -5943,8 +5953,8 @@ func _side_room(d: Driver, lat: float, to: float) -> float:
 		var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 		if rel.length_squared() < 100.0:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
-			if absf(rel.dot(way)) < (PLAYER_LONG + d.length) * 0.5 + 1.0:
-				_side_limit(d, d.off + rel.dot(RaceLine.right(way)), PLAYER_WIDE)
+			if absf(rel.dot(way)) < (player_long + d.length) * 0.5 + 1.0:
+				_side_limit(d, d.off + rel.dot(RaceLine.right(way)), player_wide)
 	if _sr_lo > _sr_hi:
 		return (_sr_lo + _sr_hi) * 0.5
 	return clampf(to, _sr_lo, _sr_hi)
@@ -6041,10 +6051,10 @@ func _pass_cars(d: Driver, from: float) -> void:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
 			var along := rel.dot(way)
 			var at := d.ls + along
-			if at + PLAYER_LONG * 0.5 > from \
+			if at + player_long * 0.5 > from \
 					and absf(_lat_at(e, d.s + along, Vector2(player_pos.x, player_pos.z)) - graph.lane_offset(e, 0)) < graph.e_lw[e] * 0.5 + 0.5 \
 					and _player_level_ahead(d, along):
-				_pass_add(at - PLAYER_LONG * 0.5, at + PLAYER_LONG * 0.5, maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(way)))
+				_pass_add(at - player_long * 0.5, at + player_long * 0.5, maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(way)))
 
 
 func _pass_add(rear: float, front: float, v: float) -> void:
@@ -6318,10 +6328,10 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 			var at := clampf(d.s, graph.e_s0[e], graph.e_s1[e])
 			var way := graph.direction(e, at)
 			var rel := Vector2(player_pos.x, player_pos.z) - graph.point_at(e, at, graph.lane_offset(e, k))
-			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + PLAYER_WIDE * 0.5:
+			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + player_wide * 0.5:
 				var al := rel.dot(way)
-				if al > -(PLAYER_LONG + d.length) * 0.5 - 4.0:
-					room = minf(room, al - (PLAYER_LONG + d.length) * 0.5)
+				if al > -(player_long + d.length) * 0.5 - 4.0:
+					room = minf(room, al - (player_long + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
 		var off := graph.lane_offset(e, k)

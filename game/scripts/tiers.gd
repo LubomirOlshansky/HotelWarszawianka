@@ -100,8 +100,9 @@ const QUALITY := [
 ## keys take EXTRA_DEFAULTS.
 ## Perf thread (2026-11-19): `fine_trees` true (Max only; missing means false) draws the cut
 ## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown.
-## `fine_people` true (Ultra up: on High it cost the Galaxy A56 1.5 ms of GPU, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and mopeds with joints
-## and round wheels; missing means the box ones.
+## `fine_people` true (Ultra up; High has it on the newer iPhones only, see draws_fine_people: it cost
+## the Galaxy A56 1.5 ms of GPU there, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and
+## mopeds with joints and round wheels; missing means the box ones.
 ## THE TAPCZAN (2026-11-24, perf audit): `screen_fx` false (Low, so also Auto's Low on an old Adreno)
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on
 ## a tile-based GPU it ends the pass and copies the frame); the effect keeps what costs nothing
@@ -210,6 +211,15 @@ static func value(quality: int, key: String, fallback: Variant = null) -> Varian
 		return overrides[key]
 	var q: Dictionary = QUALITY[clampi(quality, 0, QUALITY.size() - 1)]
 	return q.get(key, fallback)
+
+
+## Whether this phone draws the low-poly people and bikes at a level: where the row says so, and on
+## High on an iPhone 11 or newer (`iPhone12,x` up), which held 60 fps with them at High and Ultra
+## (2026-12-25). Older iPhones, iPads and Android weren't measured or were too slow. An override wins.
+static func draws_fine_people(quality: int, model: String) -> bool:
+	if quality == HIGH and not overrides.has("fine_people"):
+		return model.begins_with("iPhone") and int(model.trim_prefix("iPhone").get_slice(",", 0)) >= 12
+	return bool(value(quality, "fine_people", false))
 
 
 ## Profile modes follow the effective tier. Low and lite always use the original skin.

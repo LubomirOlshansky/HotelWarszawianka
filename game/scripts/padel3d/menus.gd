@@ -1251,7 +1251,8 @@ func _build_result() -> void:
 		rows = [rows[0], [_w("pay"), _w("pay_friendly") if pay.is_empty() else _w("pay_sum", {"zl": pay["zl"], "respect": pay["respect"]})]]
 		if _data.has("next"):
 			rows.append([_w("next_up"), str(_data["next"])])
-		rows.append([_w("longest"), _shots(int(_data.get("longest", 0)))])
+		if (_data.get("cup", {}) as Dictionary).is_empty():
+			rows.append([_w("longest"), _shots(int(_data.get("longest", 0)))])
 		if not analysis.is_empty():
 			analysis = analysis + [["winners", win_pair[0], win_pair[1]], ["errors", fl_pair[0], fl_pair[1]]]
 	var rpitch: float = 32.0
@@ -1261,6 +1262,10 @@ func _build_result() -> void:
 		rows.insert(1, [_w("cup"), "%d / %d" % [int(cup["passed"]), Pairs.PAIRS.size()] if int(cup["passed"]) < Pairs.PAIRS.size() \
 				else _w("cup_titles", {"n": int(cup["titles"])})])
 		rows.insert(2, [_w("cup_ahead") if won else _w("cup_stay"), pair_names(ahead)])
+	# The score stands big beside the verdict, not in the table.
+	var verdict: String = str(_data.get("title", _w("victory" if won else "defeat")))
+	if not _data.has("rows"):
+		verdict += "  %s" % rows.pop_front()[1]
 	var quote: String = str(_data.get("quote", ""))
 	var reason: String = str(_data.get("reason", ""))
 	if not quote.is_empty():
@@ -1303,7 +1308,7 @@ func _build_result() -> void:
 		if _analysis_open:
 			y += 28.0 * float(analysis.size()) + 6.0
 	y += 8.0
-	_frame(str(_data.get("title", _w("victory" if won else "defeat"))), DLG_W, y + foot_h, &"home", foot_h, true)
+	_frame(verdict, DLG_W, y + foot_h, &"home", foot_h, true)
 	_txt(true, reason, PAD_X, reason_y + 12.0, UiKit.T_META, 500, UiKit.SUB)
 	for i: int in rows.size():
 		var ry: float = r0 + rpitch * float(i)

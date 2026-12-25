@@ -1,0 +1,451 @@
+extends SceneTree
+## The sightseeing bus (bus_tour.gd, road_ribbon.gd, ogorek.gd; docs/design/bus-tours.md) on the activity kit, the
+## real director, the real wallet and the committed lane graph; the bus is moved along its way by the check.
+##  B1 the words: both languages everywhere, short enough for their place, every tag the script asks for is there;
+##  B2 the ways: each starts on a lane, every circle and house is in order on it, photo stretches end before the next
+##     circle, no two lines of the guide start on top of each other, and the bus fits models.gd's car codes;
+##  B3 all three tours driven whole: every circle and every house, slow for the photos and right answers: five stars,
+##     paid once, the stamp kept, and the player's own car back; the second time the other claim is asked;
+##  B4 a careless one: fast past the photos, hits and wrong answers: still finished and paid, never under one star;
+##     a hit is one hit however long it scrapes, and a slow or a soft one is none;
+##  B5 the way left: the planner's route takes over, a shortcut is taken as driven, a circle left behind is skipped,
+##     the tow puts the bus back on the way;
+##  B6 the ✕ at every stage: nothing paid, no stamp, nothing left in the street, the player's car back, no helicopter
+##     meanwhile; and the phone names the nearest tour not driven yet.
+##   godot --headless --path game --script res://tools/check_bus_tours.gd -- --nosave
+const Fakes := preload("res://tools/fakes.gd")
+const RaceBench := preload("res://tools/race_bench.gd")
+const Activity := preload("res://scripts/activity.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const DevFlags := preload("res://scripts/dev_flags.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Models := preload("res://scripts/models.gd")
+const Ogorek := preload("res://scripts/ogorek.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
+const Chatter := preload("res://scripts/chatter.gd")
+
+const DT := 1.0 / 20.0
+const SCRATCH := "user://check_bus_tours.cfg"
+## Letters: a line spoken over the road, a claim or a story on its card, a circle's name in the status line.
+const LINE_CHARS := 100
+const CLAIM_CHARS := 95
+const STORY_CHARS := 110
+const NAME_CHARS := 22
+const OWN := "coupe"
+## Metres of the guide's own time between two houses: at a bus's speed the first line must be out.
+const TALK_KMH := 32.0
+## Metres on the tour with nothing, and what the view shows while a house glows: to a side, and ahead.
+const SILENCE := 280.0
+const SIDE := 105.0
+const AHEAD := 55.0
+
+
+class FlatMap extends Fakes.FlatMap:
+	func drive_height(_x: float, _z: float, _near: float) -> float:
+		return 0.0
+
+
+class Car extends CharacterBody3D:
+	signal bumped(collider: Object, speed: float)
+	var vel := Vector3.ZERO
+	var model := OWN
+	func set_model(id: String) -> void:
+		model = id
+	func reset_motion() -> void:
+		vel = Vector3.ZERO
+
+
+var bad: Array[String] = []
+var _bench: RaceBench
+var _world: Node3D
+var _hud: Fakes.Hud
+var _wallet: Wallet
+var _bubbles: Fakes.Bubbles
+var _car: Car
+var _director: Activities
+var _q: BusTour
+var _kmh := 0.0
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _ok(good: bool, what: String) -> void:
+	if not good:
+		bad.append(what)
+
+
+func _run() -> void:
+	await process_frame
+	_bench = RaceBench.new()
+	if not _bench.open(root):
+		print("check_bus_tours: OK (skipped: %s)" % _bench.error)
+		quit(0)
+		return
+	_forget_file()
+	_words()
+	_open()
+	_ways()
+	_phone()
+	for t: Dictionary in _q.tours:
+		_whole(t)
+	_careless(_q.tours[0])
+	_lost(_q.tours[1])
+	_given_up(_q.tours[2])
+	_world.free()
+	_bench.close()
+	_forget_file()
+	if bad.is_empty():
+		print("check_bus_tours: OK")
+	for b in bad:
+		print("check_bus_tours: " + b)
+	quit(0 if bad.is_empty() else 1)
+
+
+func _forget_file() -> void:
+	for path: String in [SCRATCH, SCRATCH.replace(".cfg", ".bak.cfg")]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- B1 the words ----------------------------------------------------------------------------------
+
+func _pair(p: Variant, most: int, where: String) -> void:
+	_ok(p is Array and (p as Array).size() == 2 and str(p[0]) != "" and str(p[1]) != "", "B1 %s: not in both languages" % where)
+	for s: String in p:
+		_ok(s.length() <= most, "B1 %s: %d letters, over %d: %s" % [where, s.length(), most, s])
+
+
+func _words() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BusTour.TOURS))
+	_pair(d["skip"], LINE_CHARS, "skip")
+	for kind: String in d["riders"]:
+		for l: Array in d["riders"][kind]:
+			_pair(l, LINE_CHARS, "riders " + kind)
+	for l: Array in d["lost"]:
+		_pair(l, LINE_CHARS, "lost")
+	for t: Dictionary in d["tours"]:
+		_pair(t["name"], NAME_CHARS + 6, t["id"])
+		_pair(t["about"], LINE_CHARS, t["id"])
+		for s: Dictionary in t["sights"]:
+			_pair(s["line"], LINE_CHARS, "%s/%s" % [t["id"], s["id"]])
+		for s: Dictionary in t["stops"]:
+			var id := "%s/%s" % [t["id"], s["id"]]
+			_pair(s["name"], NAME_CHARS, id)
+			if s == t["stops"][-1]:
+				_ok(s.has("story") and not s.has("claims"), "B1 %s: the last circle ends the tour with a story" % id)
+				_pair(s["story"], STORY_CHARS, id)
+				continue
+			_ok(s.get("claims", []).size() == 2, "B1 %s: not two claims, one for each time round" % id)
+			for c: Dictionary in s.get("claims", []):
+				_pair(c["claim"], CLAIM_CHARS, id)
+				_pair(c["story"], STORY_CHARS, id)
+				_ok(c["true"] is bool, "B1 %s: a claim neither true nor made up" % id)
+		var truths := (t["stops"] as Array).filter(func(s: Dictionary) -> bool: return s.has("claims")).map(func(s: Dictionary) -> bool: return s["claims"][0]["true"])
+		_ok(true in truths and false in truths, "B1 %s: always the same answer the first time round" % t["id"])
+	var tags := {}
+	for l: Array in (JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json")) as Dictionary)[BusTour.WORDS]:
+		tags[str((l[2] as Dictionary)["only"])] = true
+	for m: RegExMatch in RegEx.create_from_string("_w\\(\"([a-z_]+)\"").search_all(FileAccess.get_file_as_string("res://scripts/bus_tour.gd")):
+		_ok(tags.has(m.get_string(1)) or m.get_string(1) == "bye_", "B1 dialogue.json bus_tour has no '%s'" % m.get_string(1))
+	for t: String in ["was_true", "was_false", "hit", "miss", "bye_good", "bye_bad"]:
+		_ok(tags.has(t), "B1 dialogue.json bus_tour has no '%s'" % t)
+
+
+# --- B2 the ways ------------------------------------------------------------------------------------
+
+func _open() -> void:
+	_world = Node3D.new()
+	root.add_child(_world)
+	_hud = Fakes.Hud.new()
+	_wallet = Wallet.new()
+	_wallet.path = SCRATCH
+	_bubbles = Fakes.Bubbles.new()
+	_car = Car.new()
+	var sfx := Fakes.Sfx.new()
+	var dialogue := Fakes.Dialogue.new()
+	var map := FlatMap.new()
+	for n: Node in [_hud, _wallet, dialogue, sfx, _bubbles, _car, map]:
+		_world.add_child(n)
+	_director = Activities.new()
+	_director.world_free = func() -> bool: return true
+	_director.wallet = _wallet
+	var ctx := GameCtx.new()
+	ctx.flags = DevFlags.new()
+	ctx.world = _world
+	ctx.hud = _hud
+	ctx.wallet = _wallet
+	ctx.dialogue = dialogue
+	ctx.sfx = sfx
+	ctx.bubbles = _bubbles
+	ctx.map = map
+	ctx.graph = _bench.graph
+	ctx.car = _car
+	ctx.vehicle = func() -> Array: return [_car.global_position, _kmh, false, _kmh / 3.6]
+	ctx.hour = func() -> float: return 12.0
+	ctx.place_car = func(at: Vector3, yaw: float) -> void:
+		_car.global_position = at
+		_car.rotation.y = yaw
+	_q = BusTour.new()
+	_ok(_q.install(ctx), "the tours install")
+	_world.add_child(_q)
+	_q.setup_in(ctx)
+	_q.set_process(false)
+	_q.log_on = false
+	_q.opening_settled = func() -> bool: return true
+	_director.add(_q)
+	_q.joined(ctx)
+
+
+func _ways() -> void:
+	_get_in(_q.tours[0])  # its ribbon
+	_q.drop(true)
+	_ok(Ogorek.FIXED == Models.FIXED and Ogorek.LIT_WINDOW == Models.LIT_WINDOW and Ogorek.LIT_SIGN == Models.LIT_SIGN and Ogorek.HERO == Models.HERO,
+			"B2 ogorek.gd's part codes are not models.gd's")
+	_ok(Models.ogorek_meshes().size() <= 3, "B2 the bus is more than three draw calls")
+	for t: Dictionary in _q.tours:
+		var way: PackedVector2Array = t["way"]
+		_ok(not _bench.graph.snap(way[0], 6.0, way[1] - way[0], false, true).is_empty(), "B2 %s does not start on a street" % t["id"])
+		var last := 0.0
+		for s: Dictionary in t["stops"]:
+			_ok(float(s["m"]) > last + 150.0 and float(s["m"]) <= float(t["m"]) + 1.0, "B2 %s: the circle %s at %.0f m is out of order" % [t["id"], s["id"], s["m"]])
+			last = s["m"]
+			for h: Dictionary in t["sights"]:
+				if h.has("photo"):
+					_ok(float(h["photo"][1]) < float(s["m"]) - 8.0 or float(h["photo"][0]) > float(s["m"]) + 8.0,
+							"B2 %s: the photo stretch of %s runs through the circle %s" % [t["id"], h["id"], s["id"]])
+		_quiet(t)
+		var free := 0.0
+		for h: Dictionary in t["sights"]:
+			var m := float(h["m"])
+			_ok(m >= free - BusTour.LATE, "B2 %s: %s at %.0f m comes while she is still on the one before (to %.0f m)" % [t["id"], h["id"], m, free])
+			_ok((h["ring"] as PackedVector2Array).size() >= 3 or not h.get("outline", true) or not h.has("at"), "B2 %s: no house glows for %s" % [t["id"], h["id"]])
+			free = m + (Chatter.read_time(str(h["line"][0])) + BusTour.BREATH) * TALK_KMH / 3.6
+
+
+## Never long without a word, a picture or a circle; and a house whose foot glows is on the screen when she names it.
+func _quiet(t: Dictionary) -> void:
+	var at: Array[float] = [0.0]
+	for s: Dictionary in t["stops"]:
+		at.append(float(s["m"]))
+	for h: Dictionary in t["sights"]:
+		at.append(float(h["m"]))
+		if h.has("photo"):
+			at.append(float(h["photo"][0]))
+		if (h["ring"] as PackedVector2Array).is_empty():
+			continue
+		_q._ribbon.lay(t["way"], 0.0, func(_x: float, _z: float, _y: float) -> float: return 0.0)
+		var talk := Chatter.read_time(str(h["line"][0])) * TALK_KMH / 3.6
+		var here: Array = _q._ribbon.spot(float(h["m"]) + talk * 0.6)
+		var d: Vector2 = here[1]
+		var p := Vector2((here[0] as Vector3).x, (here[0] as Vector3).z)
+		var seen := false
+		var ring: PackedVector2Array = h["ring"]
+		for i in ring.size():
+			for k in 5:
+				var to := ring[i].lerp(ring[(i + 1) % ring.size()], k / 5.0) - p
+				seen = seen or (absf(to.dot(Vector2(-d.y, d.x))) < SIDE and to.dot(d) > -AHEAD * 0.6 and to.dot(d) < AHEAD)
+		_ok(seen, "B2 %s: %s glows where nobody sees it" % [t["id"], h["id"]])
+	at.sort()
+	for i in at.size() - 1:
+		_ok(at[i + 1] - at[i] < SILENCE, "B2 %s: %.0f m from %.0f with nothing to hear or do" % [t["id"], at[i + 1] - at[i], at[i]])
+
+
+## The phone: nearest first, the ones not driven before the driven.
+func _phone() -> void:
+	var a: Dictionary = _q.tours[0]
+	var o := _q.phone_offer(a["at"])
+	_ok(str(o.get("entry", {}).get("id", "")).ends_with(a["id"]), "B6 beside the first bus the phone names another: %s" % o)
+	_wallet.keep_set(BusTour.KEEP, {a["id"]: [3, 1]})
+	o = _q.phone_offer(a["at"])
+	_ok(not str(o.get("entry", {}).get("id", "")).ends_with(a["id"]), "B6 the phone names a tour already driven before a new one")
+	_wallet.keep_set(BusTour.KEEP, {})
+	_ok(_q.quest_entries().size() == _q.tours.size(), "B6 not every tour is in QUESTS")
+
+
+# --- the driver ------------------------------------------------------------------------------------
+
+func _tick(seconds := DT) -> void:
+	for i in maxi(roundi(seconds / DT), 1):
+		_q._process(DT)
+
+
+func _get_in(t: Dictionary) -> void:
+	_kmh = 0.0
+	_car.global_position = Vector3(t["at"].x, 0.0, t["at"].y)
+	_tick(1.0)
+	_ok(_hud.pill_shown(BusTour.PILL), "%s: no button beside the bus" % t["id"])
+	_hud.context_pressed.emit(BusTour.PILL)
+	_ok(_q.phase == Activity.Phase.OFFER, "%s: the button shows no card" % t["id"])
+	_hud.press(0)
+	_ok(_q.phase == Activity.Phase.RUN and _car.model == "ogorek", "%s: a yes does not put the player in the bus" % t["id"])
+	_ok(_q._parked == null and _q._guide == null, "%s: the parked bus is still there while its twin drives" % t["id"])
+
+
+## Along the way from here to metre `to` (kept off the line by `aside`) at `kmh`, slower on photo stretches when `slow`.
+func _drive_to(to: float, kmh: float, slow: bool, aside := 0.0) -> void:
+	var m := _q._m
+	while m < to:
+		_kmh = kmh
+		for s: Dictionary in _q._sights():
+			if slow and s.has("photo") and m > float(s["photo"][0]) - 8.0 and m < float(s["photo"][1]) + 4.0:
+				_kmh = minf(kmh, 25.0)
+		m = minf(m + _kmh / 3.6 * DT, to)
+		_at(m, aside)
+		_tick()
+
+
+func _at(m: float, aside := 0.0) -> void:
+	var s: Array = _q._ribbon.spot(m)
+	var d: Vector2 = s[1]
+	_car.global_position = (s[0] as Vector3) + Vector3(-d.y, 0.0, d.x) * aside
+
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+
+func _stand() -> void:
+	_kmh = 0.0
+	_tick(1.0)
+
+
+## Every circle to the last one's goodbye; answers right or wrong. The claims that were asked.
+func _circles(kmh: float, slow: bool, right: bool) -> Array:
+	var asked := []
+	while _q.stage == BusTour.Stage.DRIVE and asked.size() < 9:
+		_drive_to(float(_q._stops()[_q._stop]["m"]), kmh, slow)
+		_stand()
+		if _q.stage != BusTour.Stage.ASK:
+			break
+		asked.append(_q._claim["claim"][0])
+		_ok(not _hud.status.contains("★") or not _hud.side, "the status line stays up behind the claim")
+		_hud.press(0 if bool(_q._claim["true"]) == right else 1)
+		_ok(_q.stage == BusTour.Stage.STORY, "an answer tells no story")
+		_hud.press(0)
+		_ok(_q.stage == BusTour.Stage.STORY and _hud.side, "a double tap on the answer skips the story")
+		_tick(1.0)
+		_hud.press(0)
+		_ok(_q.stage != BusTour.Stage.STORY, "DRIVE ON doesn't drive on")
+	_tick(20.0)
+	_ok(_q.stage == BusTour.Stage.BILL, "the last circle ends in no receipt (stage %d)" % _q.stage)
+	return asked
+
+
+# --- B3, B4 ------------------------------------------------------------------------------------------
+
+func _whole(t: Dictionary) -> void:
+	var id: String = t["id"]
+	var said := {}
+	var first := []
+	for time in 2:
+		var zl := _wallet.zl
+		_bubbles.clear()
+		_get_in(t)
+		var claims := _circles(34.0, true, true)
+		_ok(claims.size() == t["stops"].size() - 1, "B3 %s: %d claims for %d circles" % [id, claims.size(), t["stops"].size()])
+		_ok(_q.stars == BusTour.STARS and _q.right == claims.size(), "B3 %s: a perfect drive is %d stars, %d right" % [id, _q.stars, _q.right])
+		var photos := (t["sights"] as Array).filter(func(s: Dictionary) -> bool: return s.has("photo")).size()
+		_ok(_q.flashes == photos * BusTour.FLASHES, "B3 %s: %d flashes on %d slow stretches" % [id, _q.flashes, photos])
+		_ok(_q._sight == t["sights"].size(), "B3 %s: she told %d of %d houses" % [id, _q._sight, t["sights"].size()])
+		var got := _wallet.zl - zl
+		_hud.press(0)
+		_ok(_q.phase == Activity.Phase.IDLE and _car.model == OWN, "B3 %s: after the receipt the player is still in the bus" % id)
+		_ok(got > 0 and _wallet.zl - zl == got, "B3 %s: paid %d, then %d" % [id, got, _wallet.zl - zl])
+		_ok(_q.best(id) == [BusTour.STARS, time + 1], "B3 %s: the stamp is %s" % [id, _q.best(id)])
+		if time == 0:
+			first = claims
+			said["zl"] = got
+		else:
+			_ok(said["zl"] > got, "B3 %s: the second time pays %d, the first paid %d" % [id, got, said["zl"]])
+			for c: String in claims:
+				_ok(not c in first, "B3 %s: the same claim the second time: %s" % [id, c])
+
+
+func _careless(t: Dictionary) -> void:
+	var zl := _wallet.zl
+	_get_in(t)
+	_drive_to(60.0, 50.0, false)
+	_kmh = 50.0
+	_tick()
+	_car.bumped.emit(null, 1.0)
+	_ok(_q.stars == 5, "B4 a kerb's tap costs a star")
+	_kmh = 5.0
+	_tick()
+	_car.bumped.emit(null, 6.0)
+	_ok(_q.stars == 5, "B4 being hit while standing costs a star")
+	_kmh = 50.0
+	_tick()
+	for i in 6:
+		_car.bumped.emit(null, 6.0)
+		_tick()
+	_ok(_q.stars == 4, "B4 one scrape is %d hits" % (5 - _q.stars))
+	for i in 8:
+		_tick(5.0)
+		_car.bumped.emit(null, 6.0)
+	_ok(_q.stars == 1, "B4 a rough ride falls to %d stars" % _q.stars)
+	_circles(55.0, false, false)
+	_ok(_q.stars == 1 and _q.right == 0 and _q.flashes == 0, "B4 fast and wrong: %d stars, %d right, %d flashes" % [_q.stars, _q.right, _q.flashes])
+	_hud.press(0)
+	_ok(_wallet.zl > zl and _q.best(t["id"])[0] == BusTour.STARS, "B4 the worst tour is not paid, or it took the old stars away")
+
+
+# --- B5, B6 --------------------------------------------------------------------------------------------
+
+func _lost(t: Dictionary) -> void:
+	_get_in(t)
+	_drive_to(100.0, 40.0, true)
+	_ok(_hud.route_owner == "bus_tour", "B5 the line is not on the minimap")
+	_at(100.0, 60.0)
+	_tick(0.5)
+	_ok(_q._off and _q.target_arrow() and _hud.route_owner != "bus_tour", "B5 60 m off the way the planner's route does not take over")
+	_ok(_flat(_q.target_position()).distance_to(_flat(_q._ribbon.spot(160.0)[0])) < 1.0, "B5 off the way it leads to the far circle, not back to the line")
+	_tick(BusTour.BACK_S)
+	_ok(_hud.pill_shown(BusTour.PILL), "B5 lost for a while: no button back to the route")
+	_hud.context_pressed.emit(BusTour.PILL)
+	_ok(not _q._off and _q.stars == 5 and not _hud.pill_shown(BusTour.PILL), "B5 the button does not put the bus on the way for free")
+	_at(100.0, 60.0)
+	_tick(0.5)
+	_at(130.0, 0.0)
+	_tick(0.5)
+	_ok(not _q._off and absf(_q._m - 130.0) < 3.0, "B5 back on the way it is not taken as on it")
+	# A shortcut past the first circle.
+	_at(float(t["stops"][0]["m"]) + BusTour.PASSED + 20.0)
+	_kmh = 40.0
+	_tick(0.5)
+	_ok(_q._stop == 1 and _q.stage == BusTour.Stage.DRIVE, "B5 a circle left behind is still the target")
+	_at(_q._m, 80.0)
+	_tick(0.5)
+	var stars := _q.stars
+	_ok(_q.recover_player(), "B5 the tow does not come for the bus")
+	_tick(0.5)
+	_ok(not _q._off and _q.stars == stars - 1, "B5 after the tow the bus is not on the way, or it cost %d stars" % (stars - _q.stars))
+	_q.drop(true)
+
+
+func _given_up(t: Dictionary) -> void:
+	var zl := _wallet.zl
+	var kept := _q.best(t["id"])
+	for stage: int in [BusTour.Stage.DRIVE, BusTour.Stage.ASK, BusTour.Stage.STORY, BusTour.Stage.LAST]:
+		_get_in(t)
+		_ok(not _q.grounded().is_empty(), "B6 the helicopter may take off with a bus full of people")
+		_drive_to(80.0, 40.0, true)
+		if stage == BusTour.Stage.LAST:
+			_q._stop = t["stops"].size() - 1
+			_q._aim()
+		if stage != BusTour.Stage.DRIVE:
+			_at(float(_q._stops()[_q._stop]["m"]))
+			_stand()
+		if stage == BusTour.Stage.STORY:
+			_hud.press(0)
+		_ok(_q.stage == stage, "B6 not at stage %d but %d" % [stage, _q.stage])
+		_q.drop(true)
+		_ok(_q.phase == Activity.Phase.IDLE and _car.model == OWN and _wallet.zl == zl and _q.best(t["id"]) == kept,
+				"B6 given up at stage %d: still in the bus, paid or stamped" % stage)
+		_ok(_hud.card == "" and _hud.status == "" and _hud.route_owner != "bus_tour" and _q.grounded().is_empty(),
+				"B6 given up at stage %d: something is left on the screen" % stage)
+		for n: Node in _q._ribbon.get_children():
+			_ok((n as MeshInstance3D).mesh.get_surface_count() == 0, "B6 given up at stage %d: the line or the glow is left in the street" % stage)
+		_tick(1.5)

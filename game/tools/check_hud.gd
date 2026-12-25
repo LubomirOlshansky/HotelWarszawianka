@@ -284,6 +284,20 @@ func _check_order_take(hud: CanvasLayer, pt: float, tag: String) -> void:
 			problems.append("%s: TAKE %.0f pt cannot hold its word and ring (%.0f pt)" % [where, take.size.x / pt, need / pt])
 	hud.set_speed(0)
 	hud.clear_all()
+	# A picture on the left takes the title row with it (`set_card_art`); the next card is as tall as before.
+	var tall := []
+	for k in 2:
+		hud.show_side_card("TYTUŁ", "Zdanie.", PackedStringArray(["TAK|YES", "NIE|NO"]), Color("#ff8a3d"), "TITLE", "A line.", true, "Kemal")
+		await process_frame
+		await process_frame
+		tall.append((hud.get("_card") as Control).get_combined_minimum_size().y)
+		var art := Control.new()
+		art.custom_minimum_size = Vector2(80, 80) * pt
+		hud.set_card_art(art, true)
+		await process_frame
+	if absf(tall[1] - tall[0]) > 0.5:
+		problems.append("%s: after a card with a picture the next card is %.1f pt taller" % [tag, (tall[1] - tall[0]) / pt])
+	hud.clear_all()
 
 
 ## PT-90: every shown paint tile's name fits whole (no "…") and its price or lock words show every line.

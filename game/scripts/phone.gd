@@ -362,12 +362,18 @@ func _searched(key: String) -> void:
 				var at := Vector2(pos.x, pos.z)
 				_food = Rules.food_offer(jobs.stand_trips(at, bool(m.get("flying"))), at)
 				offer = _food
+		"ogorek":
+			var tours := _bus_tours()
+			if tours != null and not busy() and not current_pin().get("order", false):
+				var pos: Vector3 = m.call("_vehicle_position")
+				_food = tours.phone_offer(Vector2(pos.x, pos.z))
+				offer = _food
 	if offer.is_empty():
 		hub.show_none(key, title, colour)
 	else:
 		hub.show_offer(key, title, offer, colour)
 		if hub.visible:
-			_offer_owner = m.get("rides") if key == "luber" else m.get("jobs")
+			_offer_owner = {"luber": m.get("rides"), "glodno": m.get("jobs"), "ogorek": _bus_tours()}.get(key)
 			_phone_decision("shown")
 
 
@@ -395,6 +401,23 @@ func _taken(key: String) -> void:
 				owner.offer_step("pin", "accepted" if ok else "blocked", "phone")
 			if not ok:
 				_stale()
+		"ogorek":
+			# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
+			if food.is_empty() or busy() or current_pin().get("order", false):
+				_stale()
+			else:
+				m.set("quest_pin", (food["entry"] as Dictionary).duplicate())
+				if owner != null:
+					owner.offer_step("pin", "accepted", "phone")
+
+
+## The sightseeing bus among the director's activities (bus_tour.gd), null with --bus-tour=0.
+func _bus_tours() -> Node:
+	var director: Variant = m.get("activities")
+	for a: Node in director.list if director != null else []:
+		if a.has_method("phone_offer"):
+			return a
+	return null
 
 
 ## An app order holds offers. A suggestion is only directions, like ROUTE on the map.
@@ -567,7 +590,7 @@ func close_flight_hook() -> void:
 func _skipped(key: String) -> void:
 	_phone_decision("refused")
 	print("phone: skipped %s" % key)
-	if key == "glodno":
+	if key in ["glodno", "ogorek"]:
 		_food = {}
 		_home()
 	else:

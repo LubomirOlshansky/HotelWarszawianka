@@ -116,7 +116,9 @@ static func get_drive_state(x := NAN, z := NAN, kerb := false, cruise_kmh := 50.
 	out["goal_x"] = snappedf(goal.x, 0.1)
 	out["goal_z"] = snappedf(goal.y, 0.1)
 	out["goal_m"] = snappedf(at.distance_to(goal), 0.1)
-	var path := _route(graph, goal, at, fwd)
+	var path := _drawn(m.get("hud"), goal, at)
+	if path.is_empty():
+		path = _route(graph, goal, at, fwd)
 	out.merge(steer(graph, path, at, fwd, speed, kerb, cruise_kmh, goal))
 	return out
 
@@ -125,6 +127,21 @@ static func get_drive_state(x := NAN, z := NAN, kerb := false, cruise_kmh := 50.
 static func clear_route() -> void:
 	_line = null
 	_goal = Vector2.INF
+
+
+## The way an activity itself draws for the player to this goal (a bus tour's line), from the car on; empty when
+## there is none or the car is off it. A tester follows what is on the screen, not a shorter way.
+static func _drawn(hud: Node, goal: Vector2, at: Vector2) -> PackedVector2Array:
+	if hud == null or not hud.has_method("minimap_route_owner") or str(hud.minimap_route_owner()) != "bus_tour":
+		return PackedVector2Array()
+	var way: PackedVector2Array = hud.minimap_route()
+	if way.size() < 2 or way[-1].distance_to(goal) > REGOAL_M:
+		return PackedVector2Array()
+	var best := 0
+	for i in way.size():
+		if way[i].distance_squared_to(at) < way[best].distance_squared_to(at):
+			best = i
+	return way.slice(mini(best, way.size() - 2)) if way[best].distance_to(at) < 25.0 else PackedVector2Array()
 
 
 ## The route from the car to `goal` as a polyline (the lane graph's centrelines, then the goal);

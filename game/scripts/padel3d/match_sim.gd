@@ -18,6 +18,8 @@ const FEED_PAUSE_TICKS: int = 98
 const READY_TICKS: int = 42
 const POINT_TICKS: int = 108
 const RETRY_TICKS: int = 60
+## Long enough to see who ran off with the ball.
+const STOLEN_TICKS: int = 160
 ## A tap may end a break once this much of it has been seen.
 const SKIP_AFTER_TICKS: int = 42
 const POINT_BRAKE_TICKS: int = 18
@@ -847,6 +849,16 @@ func _let(at: Vector3) -> void:
 		return
 	_event(&"call", at, last_player, last_stroke, {"reason": &"let", "attempt": serve_attempt})
 	_start_break(RETRY_TICKS)
+
+
+## Something that isn't padel stopped the ball in a rally (guest3d.gd's boar): the point is played again
+## by the same server, from the first serve. False when no ball is in play.
+func let_again() -> bool:
+	if phase != &"rally":
+		return false
+	serve_attempt = 1
+	_start_break(STOLEN_TICKS)
+	return true
 
 
 func _point(winner: int, reason: StringName, at: Vector3, delay: int = POINT_TICKS) -> void:

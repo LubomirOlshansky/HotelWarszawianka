@@ -190,6 +190,8 @@ const TREE_CELL := 32.0
 ## The car: no mover within CLEAR m of its middle (pushed aside), its footprint for the soak.
 const CLEAR := 3.0
 const CAR_HALF := Vector2(0.9, 2.0)
+## The player's own half size now (car.gd `refitted`: the sightseeing bus is longer than a car).
+var _car_half := CAR_HALF
 const BODY_R := 0.3
 
 ## Dogs (vision 3.7): the pool, the walkers by the view, twice in the zones.
@@ -1100,10 +1102,15 @@ static func aport_step(mem: Dictionary, heli: Vector3, alt: float, ball: Vector3
 	return false
 
 
+## The player drives something else now (car.gd `refitted`).
+func fit_car(half: Vector2) -> void:
+	_car_half = half
+
+
 ## A point inside the car's footprint (`car` the middle, `yaw` its heading), grown by BODY_R?
-static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float) -> bool:
+static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float, half := CAR_HALF) -> bool:
 	var q := (p - car_at).rotated(yaw)
-	return absf(q.x) < CAR_HALF.x + BODY_R and absf(q.y) < CAR_HALF.y + BODY_R
+	return absf(q.x) < half.x + BODY_R and absf(q.y) < half.y + BODY_R
 
 
 ## Where a body at `p` goes to keep CLEAR of the car at `car_at` and of where it will be `ahead`
@@ -3025,7 +3032,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		var mdt := dt + m.acc
 		m.acc = 0.0
 		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > BUMP_AGAIN \
-				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh):
+				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh, _car_half):
 			_bump(m, car2)
 		if ped and m.bump > 0.0:
 			_bump_step(m, mdt, kd, car2, ahead, has_car)
@@ -4187,7 +4194,7 @@ func _soak_frame(dt: float) -> void:
 			for key in (["p2", "d2"] if m["kind"] == "dog" else ["p2"]):
 				var q: Vector2 = m[key]
 				closest = minf(closest, q.distance_to(cp))
-				if overlaps_car(q, cp, yaw):
+				if overlaps_car(q, cp, yaw, _car_half):
 					overlaps += 1
 					if overlaps <= 5:
 						print("life: OVERLAP %s at %.1f, %.1f, %.2f m from the car's middle" % [m["kind"], q.x, q.y, q.distance_to(cp)])
@@ -4652,13 +4659,13 @@ func _write_scoots() -> void:
 
 ## Fun drives lane C: whether the car at `rel` from a rider (him minus it), moving `car_v` at `kmh`,
 ## is driving at him: ahead of its back, within BUMP_LINE of its line, a clearing step or two ahead.
-static func bumped(rel: Vector2, car_v: Vector2, kmh: float) -> bool:
+static func bumped(rel: Vector2, car_v: Vector2, kmh: float, half := CAR_HALF) -> bool:
 	var speed := car_v.length()
 	if kmh < BUMP_KMH or speed < 0.1:
 		return false
 	var fwd := car_v / speed
 	var along := rel.dot(fwd)
-	return along >= -CAR_HALF.y and along <= CAR_HALF.y + CLEAR + speed * MOVE_TICK * 2.0 \
+	return along >= -half.y and along <= half.y + CLEAR + speed * MOVE_TICK * 2.0 \
 			and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < BUMP_LINE
 
 
@@ -4823,7 +4830,7 @@ func _walker_dive() -> void:
 	if veh.size() < 6 or bool(veh[2]) or veh[0] == Vector3.INF or not veh[5] is Vector3:
 		return
 	var v: Vector3 = veh[5]
-	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), CAR_HALF.x)
+	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), _car_half.x)
 	if got.is_empty():
 		return
 	walker_dives += got.size()
