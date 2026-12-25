@@ -4734,7 +4734,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet)}
+			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:

@@ -43,8 +43,8 @@ var _cards: Array[Button] = []
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	_sheet = Panel.new()
-	_sheet.add_theme_stylebox_override("panel", UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE2, pt, UiKit.R_SHEET, 1.0))
+	_sheet = Panel.new()  # opaque: the map's names would read between the cards
+	_sheet.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.NIGHT_CARD, 1.0), UiKit.LINE2, pt, UiKit.R_SHEET, 1.0))
 	add_child(_sheet)
 	var w := QuestBook.words("play_now")
 	_head = Label.new()
@@ -216,6 +216,7 @@ func _card(c: Button, o: Dictionary, big: bool) -> void:
 		lines.append_array([" · ".join(texts), ""])
 	else:
 		lines.append_array([" · ".join(texts.slice(0, cut)), " · ".join(texts.slice(cut))])
+	(c.get_child(0) as Label).add_theme_color_override("font_color", UiKit.GOLD if bool(o["next"]) else UiKit.INK)
 	var y := 9.0 * pt
 	for i in 3:
 		var l := c.get_child(i) as Label
@@ -225,6 +226,8 @@ func _card(c: Button, o: Dictionary, big: bool) -> void:
 		var font := l.get_theme_font("font")
 		var px := l.get_theme_font_size("font_size")
 		var two := i == 0 and not big and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w
+		if two:  # "Chair race · Spire" breaks at its dot
+			l.text = l.text.replace(" · ", "\n")
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if two else TextServer.AUTOWRAP_OFF
 		l.max_lines_visible = 2 if two else -1
 		l.size = Vector2(w, ceilf(font.get_height(px)) * (2.0 if two else 1.0) + (l.get_theme_constant("line_spacing") + 2.0 if two else 0.0))

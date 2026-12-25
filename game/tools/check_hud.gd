@@ -2655,6 +2655,8 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	for k: String in ["play_card_1", "play_sheet"]:
 		if not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
 			problems.append("%s: a press on %s reaches the map" % [where, k])
+	if not fm.edge_rect().has_area() or fm.edge_rect().end.y > (rs["play_sheet"] as Rect2).position.y:
+		problems.append("%s: the main mission's mark waits under the sheet" % where)
 	_check_fonts(fm, where, pt)
 	# START's and DRIVE THERE's words fit their buttons.
 	for b: Button in [fm._play._start, fm._play._drive]:

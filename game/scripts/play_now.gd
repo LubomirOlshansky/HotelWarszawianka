@@ -120,8 +120,6 @@ static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
 	var title: Array = it["title"]
 	if id.begins_with("arc_"):  # "3. Padel": the number is the STORY tab's
 		title = [str(title[0]).get_slice(". ", 1), str(title[1]).get_slice(". ", 1)] if ". " in str(title[0]) else title
-	elif id.begins_with("rival_"):
-		title = QuestBook.fmt("play_rival", [title])
 	var played := float(it.get("played", 1.0 if bool(it["done"]) else 0.0))
 	return {"id": id, "slot": "", "title": title, "who": _who(it), "kind": kind(it), "min": minutes(id), "at": at,
 			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played,
@@ -155,9 +153,11 @@ static func minutes(id: String) -> int:
 	return int(MINUTES.get(QuestBook.line_id(id).trim_prefix("job_"), 0))
 
 
-## The card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).
+## The card's small line, "who · how · 3 min · 580 m" ("main story" before it on the next chapter), in parts ([pl, en] each, the empty ones left out).
 static func parts(o: Dictionary, car: Vector2) -> Array:
 	var out: Array = []
+	if bool(o["next"]):
+		out.append(QuestBook.words("play_story"))
 	if str(o["who"][1]) != "":
 		out.append(o["who"])
 	out.append(QuestBook.words("play_" + str(o["kind"])))

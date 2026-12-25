@@ -119,6 +119,7 @@ func _run() -> void:
 			await _press("nothing on, %s" % name, buttons[name], true, false)
 			await _clear()
 		await _play_now()
+		await _play_end_card()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -519,6 +520,34 @@ func _play_now() -> void:
 			if not flown and id.begins_with("story_"):
 				flown = true
 				await _play_start(id, next, true)
+
+
+## A given-up order's end card is still up: PLAY NOW waits for its OK, or its START would be refused.
+func _play_end_card() -> void:
+	cells += 1
+	_career("")
+	var fm: Control = hud.full_map
+	for x: Dictionary in _pool():
+		if str(x["id"]) == "job_kebab":
+			g._open_full_map()
+			fm._play_start(x)
+	var n := 0
+	while not acts.job_on() and n < PATIENCE:
+		await process_frame
+		n += 1
+	acts.abort()
+	await process_frame
+	g._open_full_map()
+	if not hud.card_showing() or not acts.job_on():
+		_fail("PLAY NOW over an end card", "no end card came (%s)" % _why())
+	elif fm._play.open_up():
+		_fail("PLAY NOW over an end card", "it offers a START that is refused: %s" % [g._teleport_refusal()])
+	fm.close()
+	await _clear()
+	g._open_full_map()
+	if not fm._play.open_up() and not fm._play.folded:
+		_fail("PLAY NOW after an end card", "it did not come back (%s)" % _why())
+	fm.close()
 
 
 func _pool() -> Array[Dictionary]:

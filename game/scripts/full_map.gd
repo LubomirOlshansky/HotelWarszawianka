@@ -1717,6 +1717,15 @@ func _look_at(p: Vector2) -> void:
 	_place()
 
 
+## Where a target's and the main mission's marks stand: the view less a rim, above PLAY NOW's sheet; one
+## outside it waits at its edge.
+func edge_rect() -> Rect2:
+	var r := Rect2(Vector2.ZERO, _view())
+	if _play.open_up():
+		r.size.y = float((_play.rects()["play_sheet"] as Rect2).position.y) - global_position.y
+	return r.grow(-24.0 * pt)
+
+
 ## PLAY NOW's START: why not yet, on the map; else the map closes and the mission begins, at its start or by its call.
 func _play_start(o: Dictionary) -> void:
 	var why: Array = can_teleport.call() if can_teleport.is_valid() else []
@@ -2094,7 +2103,7 @@ func _paint() -> void:
 		# the screen it waits at the edge on the way to it (the registry's TARGET mark, TD-13).
 		var tp := to_screen((targets["at"] as PackedVector2Array)[i])
 		var tc := Access.tint((targets["colour"] as PackedColorArray)[i])  # colour-safe (access.gd)
-		var inner_t := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
+		var inner_t := edge_rect()
 		var road := _route_to(tp)
 		if road.size() >= 2:
 			# By road (target_route.gd, TD-13 step 4): the minimap's solid amber line, wider.
@@ -2130,7 +2139,7 @@ func _paint() -> void:
 	if main_at != Vector2.INF:
 		# The main line's star; off the screen it waits at the edge, smaller, on the way to it.
 		var mp := to_screen(main_at)
-		var inner := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
+		var inner := edge_rect()
 		# F 2026-12-21 ("the main mission always bold, a gold spot; the others smaller"): the minimap's
 		# gold spot, MAIN_PIN_K times a pin (it was Hub v3's neon disc, the size of a questline's).
 		if inner.has_point(mp):
