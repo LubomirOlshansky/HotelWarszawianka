@@ -246,7 +246,8 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
         layer = num(t.get("layer")) or (1 if bridge else 0)
         # Loop 3a (R4): a drivable tunnel is kept as a tunnel road (not drawn on the surface;
         # loop 3b builds it), a way below ground that is no tunnel (layer < 0: a cutting) is an
-        # ordinary road. Building passages and service tunnels (garage interiors, R9) stay out.
+        # ordinary road. Building passages and service tunnels (garage interiors, R9) stay out;
+        # tools/open_passages.py joins the few whose building is modelled open.
         tunnel = t.get("tunnel") == "yes" and hw in DRIVABLE and hw != "service" and t.get("area") != "yes"
         if tunnel and is_passage(coords(ids)):
             continue  # loop 3b: a short "tunnel" under a building is a gate (a building passage)
@@ -591,6 +592,16 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # runs on a baked map). After lane_tapers: the corridors take the roads' final widths.
     import road_profiles
     print("road_profiles: " + road_profiles.apply(out, map_dir))
+    # Karowa's bridge and both its roads at their surveyed widths, with the kerbs, paint, forecourt and
+    # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
+    import karowa_road
+    print("karowa_road: " + karowa_road.apply(out, map_dir))
+    # Its bend, deck and footways at their surveyed heights (F, 2026-12-25, tools/karowa_heights.py), stamped.
+    import karowa_heights
+    print("karowa_heights: " + karowa_heights.apply(out, map_dir))
+    # Karowa's park, trees and upper street (2026-12-22, tools/karowa_park.py), stamped.
+    import karowa_park
+    print("karowa_park: " + karowa_park.apply(out))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
@@ -600,6 +611,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # it reads these arrows as the approaches' turn:lanes (the three Plac Bankowy edges' `tl`).
     import bankowy_ground
     print("bankowy_ground: " + bankowy_ground.apply(out))
+    # Streets that run through a building in the open (2026-12-23): the ways `tunnel=building_passage`
+    # leaves out above, joined again where the building's model is open (tools/open_passages.py; the
+    # same code runs on a baked map). Before lane_links: it reads the joined graph.
+    import open_passages
+    print("open_passages: " + open_passages.apply(out))
     # Lane links (RT-2, F 2026-11-15 "td-23 you can go"): each lane's landing lane across every
     # junction and its turn codes, from the turn:lanes arrows as they stand, the arrows seated on
     # their lanes (tools/lane_links.py; the same code runs on a baked map). After road_fixes, which
@@ -647,6 +663,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # as they finally stand, as on main's map (tools/parked_thin.py; the same code runs on a baked map).
     import parked_thin
     print("parked_thin: " + parked_thin.apply(out, map_dir))
+    # Rondo Radosława and Arkadia: trees the scan lacks, parked cars, the garage drive
+    # (tools/radoslawa_ground.py); before the passes that append
+    # their own trees and cars behind (varso_lot, deska_ground), and barrier_gates, which reads the fences.
+    import radoslawa_ground
+    print(radoslawa_ground.apply(out))
     # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
     # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
     # code runs on a baked map).
@@ -656,10 +677,48 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # neither OSM nor the tree scan has (tools/praga_beach.py).
     import praga_beach
     print(praga_beach.apply(out))
+    # The Praga bank at the footbridge (reel frame, 2026-12-24): its closed wood, green groyne and the
+    # lawns at the foot of Okrzei (tools/kladka_ground.py); after kladka, whose line it keeps off.
+    import kladka_ground
+    print(kladka_ground.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
+    # The Plac Konstytucji (MDM) car park (F 2026-12-14): the island's asphalt, angled bays and lot
+    # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
+    import mdm_ground
+    print("mdm_ground: " + mdm_ground.apply(out))
+    # The square round it (F 2026-12-22): young trees, pale slabs, the paved tram bed.
+    import mdm_square_ground
+    print(mdm_square_ground.apply(out))
+    # Plac Zbawiciela (F 2026-12-24, a reel frame): dark beds, paved tram tracks, pavements to the kerb, hedges, trees.
+    import zbawiciela_ground
+    print(zbawiciela_ground.apply(out))
+    # St Florian's Cathedral (F 2026-12-22): the park, trees, bays, fence type and house colours round it
+    # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
+    import florian_ground
+    print(florian_ground.apply(out))
+    # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
+    import hala_mirowska_ground
+    print(hala_mirowska_ground.apply(out))
+    # Zamek Ujazdowski (F 2026-12-24, a reel frame): the terrace, forecourt and car park paved, the escarpment's trees, the footbridge.
+    import ujazdowski_ground
+    print(ujazdowski_ground.apply(out))
+    # Plac Trzech Krzyży after its rebuild: limes, knee rails, slabs, the grey cycle path
+    # (tools/krzyzy_ground.py); before barrier_gates, which reads the rails.
+    import krzyzy_ground
+    print(krzyzy_ground.apply(out))
+    # The POLIN museum's square (2026-12-24): pale setts, mulch beds, wider crowns, rows of parked cars
+    # (tools/polin_ground.py).
+    import polin_ground
+    print(polin_ground.apply(out))
+    # Round the Palace of Culture (F 2026-12-25, the first route): Sienkiewicza and Plac Mlynarskiego finished, cars, trees.
+    import pkin_ground
+    print(pkin_ground.apply(out))
+    # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
+    import plac_zamkowy_ground
+    print(plac_zamkowy_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -679,14 +738,42 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
     import powisle_ground
     print("powisle_ground: " + powisle_ground.apply(out))
+    # Aleje Ujazdowskie before Pod Gigantami (F 2026-12-23): grey cycle path, dry strips, the gate's setts.
+    import ujazdowskie_ground
+    print("ujazdowskie_ground: " + ujazdowskie_ground.apply(out))
+    # The helicopter reel's bank and garden lane (F 2026-12-23): the splash floor, the beach, the red strip.
+    import heli_reel_ground
+    print("heli_reel_ground: " + heli_reel_ground.apply(out))
     # The car park beside Młotek (F 2026-12-22): its blocks, setts, dashes and slabs; the cars, lamps and
     # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
     import mlotek_carpark
     print("mlotek_carpark: " + mlotek_carpark.apply(out))
+    # Plac Powstańców Warszawy as finished in 2026: the maze's gravel and walks, its young trees.
+    import powstancow_square
+    print(powstancow_square.apply(out))
+    # Plac Krasińskich (2026-12-23): grey setts, slabs, trees, no cycle strips; its cars, lamps and posts are
+    # its road_objects.json rows. Before barrier_gates, which reads the lines.
+    import krasinskich_ground
+    print("krasinskich_ground: " + krasinskich_ground.apply(out))
+    # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
+    import legia_ground
+    print(legia_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
     print("quay_water: " + quay_water.apply(out))
+    # Lane lines and the cars' lanes led through every lane change (F 2026-12-23), before road_layers,
+    # which makes the wheel tracks from these lines.
+    import lane_lines
+    print("lane_lines: " + lane_lines.apply(out))
+    # The road's layers made to agree, last of the road passes (F 2026-12-23): tram beds and grass off
+    # the asphalt, the white line along kerbs a dark gutter, lane lines ended before a jog, wheel tracks.
+    import road_layers
+    print("road_layers: " + road_layers.apply(out))
+    # The boulevard from Most Świętokrzyski to the railway bridge (F 2026-12-23): the river's real edge, the
+    # striped plaza, the lawn and the green bank (map_builder SUNKEN `bs_*`).
+    import bulwar_syrenka_ground
+    print(bulwar_syrenka_ground.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)

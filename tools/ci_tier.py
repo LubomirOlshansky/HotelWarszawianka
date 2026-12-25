@@ -65,11 +65,12 @@ QUICK_TOOLS = ["tools/%s" % name for name in [
     "chair3d/*", "chair_art_sheets.py", "check_alignment.py", "check_codex_review.py", "check_facade_kit.py",
     "check_fixed_fps.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
     "ci_health.py", "city_inventory.py", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
-    "codex_run.py", "decks_art_sheets.py", "device_run.sh", "facade_budget.py", "fixtures/chair3d/*",
+    "codex_run.py", "dawn_art_sheets.py", "dead_code.py", "dead_code_keep.txt", "device_run.sh",
+    "facade_budget.py", "fixtures/chair3d/*",
     "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",
     "make_*.py", "model_tracker.py", "night_readability.py", "overlay_landmarks.py", "phone_bench.json",
     "phones_status.sh", "place_exposure.py", "prepush.py", "promo_shot.py", "race_ai.sh", "race_bench.sh", "race_cuts.py",
-    "race_traffic.*", "reel/*", "refs_compare.py", "shots.sh", "site_parity.py", "street_sample.sh",
+    "race_traffic.*", "reel/*", "reel_streets/*", "reel_traffic.py", "refs_compare.py", "shots.sh", "site_parity.py", "street_sample.sh",
     "turntable.sh",
 ]]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).
@@ -79,12 +80,12 @@ CONTENT_DATA = [
     "shisha", "syrenki", "taxi_stories", "then_cards",
     # 2026-12-22: read by gameplay and interface scripts only; the selftest holds them against the
     # bake's own input list (bake_city.gd CITY_INPUTS).
-    "chair3d_garage", "chair3d_lines", "chair3d_ui", "chair_art", "decks_art", "feedback", "lang_uk",
+    "chair3d_garage", "chair3d_lines", "chair3d_ui", "chair_art", "dawn_art", "feedback", "lang_uk",
     "napkin", "site_retired", "tips",
 ]
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
-    "chair_race", "decks", "decks_tracks", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
+    "chair_race", "dawn", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
     "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
@@ -143,21 +144,26 @@ CODE = [
 # 28-34 min, `meshq` 8 of them). A shard now has a part count: its steps go to that many jobs,
 # longest first, each to the job with the fewest seconds so far (STEP_SECONDS, measured on main's
 # run 46497669304 on 2026-11-30; a step not listed counts DEFAULT_STEP_SECONDS). Each extra job
-# costs about 1-2 runner minutes of setup and the checks' longest job is about 16 min.
+# costs about 1-2 runner minutes of setup and the checks' longest job was about 16 min.
+# 2026-12-23 (queue audit, with Korpo Kart): a job used about one of its machine's four cores, and a full
+# run took 20 jobs while 100 to 190 waited in the account's queue. A map job now runs two steps side by
+# side and a quick job three (tools/ci_lanes.py), so half the jobs do the same checks in about the same time.
 SMOKE_SHARDS = [
-    ("smoke", ["smoke"], 2),
-    ("smoke long", ["smokelong"], 2),
+    ("smoke", ["smoke", "smokelong"], 2),
 ]
 FULL_SHARDS = SMOKE_SHARDS + [
-    ("landmarks", ["landmarks"], 2),
-    ("roads and drive", ["roads"], 2),
-    ("water", ["water"], 1),
-    ("drape and ground", ["ground"], 2),
-    ("runs", ["runs"], 3),
+    ("landmarks and water", ["landmarks", "water"], 1),
+    ("roads and drive", ["roads"], 1),
+    ("drape and ground", ["ground"], 1),
+    ("runs", ["runs"], 1),
+    ("drawn walls", ["through"], 1),
 ]
-LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 2)]
+# 2026-12-25: `through` (drawn walls a car drives through, the whole map in four steps) was nightly only,
+# and `colliders` looks at 16 of the 120 sectors: nine new places merged green in two days and the
+# night went red. It joins every landmark change, about 15 min in one job.
+LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 1), ("drawn walls", ["through"], 1)]
 # The quick group's jobs.
-QUICK_PARTS = 3
+QUICK_PARTS = 2
 DEFAULT_STEP_SECONDS = 5
 # A quick step runs under verify.sh's 900 s step limit; one that reaches two thirds of it (600 s) must
 # be split by `check()` below. `meshq` ran 471 s in November, 890 s on 2026-12-18 (788 sites, one
@@ -167,19 +173,27 @@ STEP_LIMIT = 900
 STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
-    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "closedrace": 75, "devflags": 25,
-    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 372, "meshq2": 459, "meshq3": 359,
-    "opening-drive": 60, "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
-    "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
+    "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "closedrace": 75, "rally": 30, "wedding": 60, "devflags": 30,
+    "drift": 62, "drift-event": 25, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
+    "opening-drive": 40, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
+    "raceplanner": 57, "rivals": 42, "sites": 110, "tapczan": 20, "turntable": 45,
     # the map groups split in parts
-    "finite": 929, "lanedrive": 528, "drift-quest": 436,
-    "landmarks": 940, "aviation": 514,
-    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19, "centralnataxis": 20,
-    "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
+    "finite": 192, "lanedrive": 444, "drift-quest": 268,
+    "landmarks": 858, "aviation": 418,
+    "drive": 1056, "stuckspots": 609, "courts": 53, "lod2": 40, "roads": 18, "centralnataxis": 8,
+    "chairs-run": 454, "drift-run": 426, "ram": 457, "teleport": 402, "plain": 452, "firstlife": 420,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
-    "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
-    "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "offerpairs-runs": 420, "offerpairs-moments": 300, "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
+    "water": 764, "drape": 872, "ground": 1025, "barrierpaths": 198, "colliders": 496, "drivelog": 146,
+    "panelstates": 230, "softthings": 254, "solids": 320, "water-prebuilt": 103,
+    "offerpairs-runs": 169, "offerpairs-moments": 122, "oldtowndrive": 102, "streamquit": 82, "walk": 192, "cityzfight": 174, "railnet": 356,
+    # added 2026-12-23 from two full runs: 30 s and over
+    "blockeaves": 43, "chainbuild": 90, "chair3dclock": 34, "chair3dflow": 52, "chair3dpack": 114, "chair3dpackv2": 269,
+    "chairs-door": 66, "chairs-invite": 463, "chairs-night": 449, "delivery": 42, "drive-prebuilt": 32,
+    "frontbodies": 50, "fronts": 70, "heightthreads": 44, "kebabulorace": 86, "lots": 76, "nightkit": 63,
+    "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "trafficbodies": 40, "trafficlevels": 44,
+    "workerbuild": 57,
+    # the nightly of 2026-12-25, one step at a time
+    "through-1": 468, "through-2": 419, "through-3": 565, "through-4": 449,
 }
 
 
@@ -374,6 +388,23 @@ def bake_input_gaps() -> list[str]:
     return sorted(p for p in out if TIERS.index(tier_of(p)) < TIERS.index("code"))
 
 
+# A road, lane or street tool, by its name: a step that runs one can be broken by a road rule.
+ROAD_TOOL = re.compile(r"tools/(?:(?:check_)?(?:road|lane|street)s?(?:_\w+)?|\w+_road)\.py")
+
+
+def road_set_gaps(verify: str) -> list[str]:
+    """What is wrong with `verify.sh --roads` (STEPS_ROADS): a step that runs a road or lane tool and is not
+    in it, or a name no step has (the runner drops such a name without a word)."""
+    block = re.search(r"^STEPS_ROADS=\((.*?)\)", verify, re.M | re.S)
+    if not block:
+        return ["STEPS_ROADS could not be read"]
+    listed = block.group(1).split()
+    _rest, arms = _without_cases(verify)
+    out = ["%s runs %s" % (step, tool.group(0)) for step, arm in arms.items()
+           if step not in listed for tool in [ROAD_TOOL.search(arm)] if tool]
+    return sorted(out + ["%s is no step" % s for s in listed if s not in arms])
+
+
 def gate_faults(workflow: str) -> list[str]:
     """What is wrong with verify.yml's `gate` job, the one check main requires."""
     jobs = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", workflow.split("\njobs:\n", 1)[-1] + "\n", re.M))
@@ -467,12 +498,10 @@ NIGHTLY_SHARDS = 4
 NIGHTLY_DEFAULT_MINUTES = 15
 # Measured on the first nightly (PR #1246's proof run, 2026-11-30, ubuntu-latest, one step's row time).
 NIGHTLY_MINUTES: dict[str, float] = {
-    "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "decks-run": 6, "first10-run": 13,
+    "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "dawn-run": 6, "first10-run": 13,
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
-    "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
+    "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 25, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
-    # The whole map for drawn walls a car drives through (2026-12-22), measured in the cloud, not a runner.
-    "through-1": 7, "through-2": 9, "through-3": 9, "through-4": 9,
 }
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.
@@ -657,6 +686,13 @@ def selftest() -> int:
         failed += 1
     for gap in bake_input_gaps():
         print("ci_tier selftest: FAIL: the city bake reads %s but its change bakes no city" % gap)
+        failed += 1
+    verify = (ROOT / "tools" / "verify.sh").read_text(encoding="utf-8")
+    for gap in road_set_gaps(verify):
+        print("ci_tier selftest: FAIL: verify.sh --roads (STEPS_ROADS) misses a step: %s" % gap)
+        failed += 1
+    if not any(g.startswith("roadlayers ") for g in road_set_gaps(re.sub(r"\broadlayers\b(?!\))", "", verify))):
+        print("ci_tier selftest: FAIL: --roads without `roadlayers` passes")
         failed += 1
     for gap in map_tool_gaps():
         print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)

@@ -9,6 +9,8 @@ extends RefCounted
 ## itself. An activity copies what it needs into its own fields in `install` and does not keep the
 ## ctx. A field joins when the next activity that moves needs it.
 
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
+
 ## The 3D world the activities put their rings and beacons in.
 var world: Node3D
 ## centrum.json, the city's data (`origin`: the map's [lat, lon] at 0, 0).
@@ -72,6 +74,16 @@ var ground_mat: Material
 var vehicle: Callable
 ## place_car(at, yaw): the player's car stands there at once, the camera cut with it (a grid, a reset).
 var place_car: Callable
+## follow_camera.gd, and lend_view(mode): the camera view VIEW_* for as long as an activity needs its own
+## (closed_race.gd's race from behind the car), nothing saved; -1 gives the player's own back.
+var fcam: RefCounted
+## How tall (m) the car's view is at the player's zoom, what a close shot (activity.gd) is a share of.
+var car_view: Callable
+## The people on the footways (pedestrians.gd); null in some checks.
+var walkers: Node3D
+var lend_view: Callable
+## The parked cars and fences that break (soft_things.gd); null in some checks.
+var soft_things: Node
 ## The hour of the local clock (time_of_day.gd), 0 to 24.
 var hour: Callable
 ## The hour of the city's life (city_life.gd `hour_now`; 12.0 when there is none, as with
@@ -92,6 +104,19 @@ var night_now: Callable
 ## (bool) -> void: the city's 3D drawn or not (main.gd `set_city_drawn`): off while a full-screen
 ## pixel game covers it (padel, the pub's beer pong), so the frame is the 2D canvas alone.
 var city_drawn: Callable
+## (bool) -> void: a pixel-art scene of a quest is up or gone (activity.gd `play_scenes`): the game stands
+## still under it and the city is not drawn.
+var scene_up: Callable
+## The game's pause (pause_reasons.gd), set by main.gd: the two callables above are its.
+var pause: RefCounted:
+	set(value):
+		pause = value
+		city_drawn = func(on: bool) -> void: value.set_pixel_cover(not on)
+		scene_up = func(on: bool) -> void:
+			if on:
+				value.hold(PauseReasons.SCENE)
+			else:
+				value.release(PauseReasons.SCENE)
 ## () -> int: the graphics level in use (tiers.gd LOW..; main.gd `quality`, Auto resolved): Circle
 ## Back's 3D floor is offered from High up, weaker phones keep the pixel chair race.
 var quality: Callable

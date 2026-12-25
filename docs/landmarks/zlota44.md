@@ -22,3 +22,12 @@ Spec: [specs/zlota44.md](specs/zlota44.md). Site key `zlota44` (`landmarks.gd` `
   glass wedge is hidden inside the podium on the east side).
 - Still differs: the far skyline stand-in was not looked at (it takes the glass colour, now paler); crown box height
   and extent and the wing's lean wait for the Mac photo check (QUESTIONS).
+
+## 2026-12-25: the outline measured from the 3D view (F: "another shape towards the Palace")
+
+- Before: a straight east face with a flare at the tip only, standing on the podium. After: one
+  out-in-out curve over the whole east side with its foot in the air, the folds round the south
+  (from 90 m) and the north, the leaning strip leg, the block 4.5 m out over the west pavement.
+- Method worth repeating for any tall tower: cut the building out of the 3D view and look at it without
+  perspective from eight sides, with a metre grid over the pictures; two views give each edge in 3D.
+- Values and the second look: spec, "Update 2026-12-25". The names in the log above are the old model's.

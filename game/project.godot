@@ -88,6 +88,18 @@ night_hours={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 0)
 }
+block_sun={
+"type": "vec3",
+"value": Vector3(1.25, 1.02, 0.73)
+}
+block_sun_dir={
+"type": "vec3",
+"value": Vector3(0.28, 0.77, 0.57)
+}
+block_ambient={
+"type": "vec3",
+"value": Vector3(0.33, 0.39, 0.49)
+}
 night_sky={
 "type": "vec3",
 "value": Vector3(0.0134117, 0.0153252, 0.0835351)

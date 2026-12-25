@@ -1,0 +1,8 @@
+{
+ "checked": "2026-12-24",
+ "source": "naszemiasto.pl 2023-10-31 (the reopened viaduct: the lines that stop at Rozbrat and the bus lane); Panoramax 2026-06-26 (the bus lane by the castle); one-ways from the map",
+ "streets": {
+  "Aleja Armii Ludowej": {"bus": ["182", "187", "188", "411", "502", "514", "520", "523", "525"], "night": ["N25"], "note": "Trasa Łazienkowska: three lanes each way, the right one a bus lane, also for taxis. 138, 143 and 151 stop at Rozbrat too, but were not checked on this stretch."},
+  "Jazdów": {"bus": []}
+ }
+}

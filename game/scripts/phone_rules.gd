@@ -31,6 +31,7 @@ const GROUP := "phone_hub"
 ## and offers inside the phone, "screen" opens the big QUESTS screen, "form" opens the feedback card
 ## (feedback.gd), "soon" does nothing yet (no app is "soon" now; the kind stays for the next one).
 const APPS := [["luber", Color("#5fd4ff"), "offer"], ["glodno", Color("#ff4fd8"), "offer"],
+		["ogorek", Color("#f2e2b0"), "offer"],
 		["quests", Color("#ff7a2a"), "screen"], ["cotam", Color("#2fd36b"), "form"]]
 ## The food-delivery app's places: the side-job groups (jobs.gd `stand_trips`) it offers.
 const FOOD_GROUPS := ["kebab"]
@@ -59,12 +60,12 @@ static func words(key: String) -> Array:
 ## Every key the model and the view ask for (check_phone_hub.gd checks them against the file).
 static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
-			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
+			"none_luber", "none_glodno", "none_ogorek", "offer_glodno", "offer_glodno_sub",
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_sub", "missed_expired",
-			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
+			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "messages_missed", "story_label", "story_complete", "story_land", "story_missed",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
 			"story_gold", "story_silver", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
@@ -94,7 +95,7 @@ static func model(facts: Dictionary) -> Dictionary:
 		var enabled := str(a[2]) != "soon"
 		if key == "luber":
 			enabled = bool(facts.get("can_ride", false))
-		elif key == "glodno":
+		elif key in ["glodno", "ogorek"]:
 			enabled = not busy and not bool(facts.get("pin", {}).get("order", false))
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
@@ -273,8 +274,8 @@ static func _sub(key: String, facts: Dictionary, enabled: bool) -> Array:
 			if enabled:
 				return words("app_luber_sub")
 			return words("no_ride") if bool(facts.get("flying", false)) else words("busy")
-		"glodno":
-			return words("app_glodno_sub") if enabled else words("busy")
+		"glodno", "ogorek":
+			return words("app_%s_sub" % key) if enabled else words("busy")
 		"quests":
 			var n := int(facts.get("jobs_done", 0))
 			var w := words("app_quests_sub")

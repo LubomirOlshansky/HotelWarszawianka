@@ -196,13 +196,6 @@ func _walk(map: MapBuilder, pts: PackedVector2Array, dk: int, ri: int) -> float:
 	return length
 
 
-func _in_tunnel(p: Vector2) -> bool:
-	for t: Array in Trains.all_tunnels():
-		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(t)):
-			return true
-	return false
-
-
 ## Warszawa Ochota's hall (railway.gd och_hall_frame, och_deck_levels) on the real terrain: +u
 ## must point to the street (the ground OCH_PROBE m out on that side at least 3 m over the
 ## cutting's floor under the hall) and the deck must be the street's level, not the floor's.

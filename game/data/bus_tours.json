@@ -1,0 +1,1228 @@
+{
+	"guide": "Pani Lucyna",
+	"colour": "#f2e2b0",
+	"dark": "#1f3a2c",
+	"pay": {
+		"first": 110,
+		"again": 40,
+		"star": 16,
+		"photo": 4,
+		"quiz": 10,
+		"respect": 6
+	},
+	"tours": [
+		{
+			"id": "trakt",
+			"name": [
+				"Trakt Królewski",
+				"The Royal Route"
+			],
+			"about": [
+				"Od placu Trzech Krzyży na plac Zamkowy, ulicą tylko dla autobusów.",
+				"From Plac Trzech Krzyży to the castle, down a street for buses only."
+			],
+			"via": [
+				{
+					"lanes": [
+						[
+							-135,
+							560,
+							"Trzech"
+						],
+						[
+							-183.3,
+							343.9,
+							"Nowy"
+						],
+						[
+							-228,
+							213,
+							"Nowy"
+						]
+					]
+				},
+				{
+					"roads": "Nowy Świat",
+					"from": [
+						-262,
+						197
+					],
+					"to": [
+						-434,
+						-465
+					]
+				},
+				{
+					"roads": "Krakowskie Przedmieście",
+					"from": [
+						-434,
+						-465
+					],
+					"to": [
+						-717,
+						-1333
+					]
+				}
+			],
+			"sights": [
+				{
+					"id": "aleksander",
+					"at": [
+						-111,
+						540
+					],
+					"line": [
+						"Po lewej święty Aleksander. Wzór: rzymski Panteon. Metraż: warszawski.",
+						"On the left, St Alexander's. Modelled on Rome's Pantheon. Sized like a Warsaw flat."
+					]
+				},
+				{
+					"id": "krzyze",
+					"at": [
+						-111,
+						540
+					],
+					"before": -60,
+					"outline": false,
+					"line": [
+						"Trzy krzyże? Ja naliczyłam więcej. Nikt nie chce zmieniać tabliczek.",
+						"Three crosses? I count more. Nobody wants to change the street signs."
+					]
+				},
+				{
+					"id": "palma",
+					"at": [
+						-213.9,
+						238.5
+					],
+					"outline": false,
+					"photo": true,
+					"line": [
+						"Palma stoi tu od 2002 roku. Sztuczna, więc zimę znosi lepiej niż my.",
+						"The palm has stood here since 2002. It's fake, so it takes winter better than we do."
+					]
+				},
+				{
+					"id": "nowy_swiat",
+					"at": [
+						-318,
+						50
+					],
+					"outline": false,
+					"photo": true,
+					"line": [
+						"Nowy Świat: tylko autobusy i taksówki. Proszę machać, my tu jesteśmy legalnie.",
+						"Nowy Świat: buses and taxis only. Do wave, we're allowed to be here."
+					]
+				},
+				{
+					"id": "zamoyscy",
+					"at": [
+						-395,
+						-242
+					],
+					"outline": false,
+					"line": [
+						"Domy odbudowano po wojnie w starym stylu. Część lokatorów jest starsza.",
+						"Rebuilt after the war in the old style. Some of the tenants are older."
+					]
+				},
+				{
+					"id": "krzyz",
+					"at": [
+						-473,
+						-525
+					],
+					"line": [
+						"Po lewej Święty Krzyż. W filarze jest serce Chopina. Reszta została w Paryżu.",
+						"On the left, Holy Cross. Chopin's heart is in a pillar. The rest stayed in Paris."
+					],
+					"before": 30
+				},
+				{
+					"id": "uw",
+					"at": [
+						-439,
+						-619
+					],
+					"photo": true,
+					"line": [
+						"Po prawej uniwersytet, rok 1816. Kolejka do dziekanatu: rok 1817.",
+						"On the right, the university, 1816. The queue at the dean's office: 1817."
+					],
+					"before": 12
+				},
+				{
+					"id": "bristol",
+					"at": [
+						-560,
+						-900
+					],
+					"line": [
+						"Po prawej hotel Bristol, 1901. Udziały miał pianista. Potem został premierem.",
+						"On the right, Hotel Bristol, 1901. A pianist owned shares. He became prime minister."
+					]
+				},
+				{
+					"id": "mickiewicz",
+					"at": [
+						-626,
+						-1073
+					],
+					"outline": false,
+					"photo": true,
+					"before": 45,
+					"line": [
+						"Po prawej Mickiewicz. „Litwo, ojczyzno moja”, a stoi w Warszawie. Jak pół miasta.",
+						"On the right, the poet Mickiewicz. Wrote “Lithuania, my homeland”. Stands in Warsaw."
+					]
+				},
+				{
+					"id": "anna",
+					"at": [
+						-658,
+						-1350
+					],
+					"line": [
+						"Po prawej święta Anna. W 1949 zjeżdżała ze skarpy. 400 osób trzymało ją dwa tygodnie.",
+						"On the right, St Anne's. In 1949 it was sliding downhill. 400 people held it for two weeks."
+					],
+					"before": 55
+				},
+				{
+					"id": "paczek",
+					"m": 885,
+					"line": [
+						"Kierowca, a pączek? Jeden. Na szybko.",
+						"Driver, how about a doughnut? Just one. Quickly."
+					],
+					"who": "riders"
+				},
+				{
+					"id": "student",
+					"m": 1560,
+					"line": [
+						"Ja tu studiowałem. Trzy tygodnie.",
+						"I studied here. For three weeks."
+					],
+					"who": "riders"
+				}
+			],
+			"stops": [
+				{
+					"id": "de_gaulle",
+					"at": [
+						-168,
+						372
+					],
+					"look": [
+						-130,
+						330,
+						14
+					],
+					"name": [
+						"Dom Partii",
+						"The Party House"
+					],
+					"claims": [
+						{
+							"claim": [
+								"W tym domu partii komunistycznej była potem giełda.",
+								"The Communist Party's own house later held the stock exchange."
+							],
+							"true": true,
+							"story": [
+								"Od 1991 do 2000 roku. Kapitał wprowadził się, Marksa nie pytał.",
+								"1991 to 2000. Capital moved in. Nobody asked Marx."
+							]
+						},
+						{
+							"claim": [
+								"Na ten dom ludzie składali się z dobrej woli.",
+								"People chipped in for this house of their own free will."
+							],
+							"true": false,
+							"story": [
+								"Cegiełki kupowało się obowiązkowo dobrowolnie. Taki podatek, tylko z uśmiechem.",
+								"You bought “bricks” voluntarily, by order. A tax, but with a smile."
+							]
+						}
+					],
+					"back": 30
+				},
+				{
+					"id": "kopernik",
+					"at": [
+						-419,
+						-372
+					],
+					"look": [
+						-426,
+						-377,
+						5
+					],
+					"name": [
+						"Kopernik",
+						"Copernicus"
+					],
+					"claims": [
+						{
+							"claim": [
+								"Domy, które minęliśmy na Nowym Świecie, przetrwały wojnę.",
+								"The houses we passed on Nowy Świat survived the war."
+							],
+							"true": false,
+							"story": [
+								"Odbudowano je po wojnie w starym stylu. Mówiłam. Kto słuchał, ten wie.",
+								"They were rebuilt afterwards in the old style. I did say. Some of you were listening."
+							]
+						},
+						{
+							"claim": [
+								"W 1942 wisiał tu rozkaz: zima będzie dłuższa. Podpisano: Kopernik.",
+								"In 1942 a notice hung here: winter will be longer. Signed: Copernicus."
+							],
+							"true": true,
+							"story": [
+								"Marzec 1942, robota podziemia. Za Kilińskiego, którego wywieźli Niemcy.",
+								"March 1942, the underground's work. For the Kiliński statue the Germans took."
+							]
+						}
+					],
+					"outline": false,
+					"tall": 60
+				},
+				{
+					"id": "prezydencki",
+					"at": [
+						-603,
+						-930
+					],
+					"look": [
+						-562,
+						-985,
+						12
+					],
+					"name": [
+						"Pałac Prezydenta",
+						"Presidential Palace"
+					],
+					"claims": [
+						{
+							"claim": [
+								"Układ Warszawski podpisano w Moskwie.",
+								"The Warsaw Pact was signed in Moscow."
+							],
+							"true": false,
+							"story": [
+								"Tutaj, 14 maja 1955 roku. Nazwa trochę zdradza.",
+								"Right here, on 14 May 1955. The name gives it away a little."
+							]
+						},
+						{
+							"claim": [
+								"Udziałowiec Bristolu grał na fortepianie i rządził krajem.",
+								"A shareholder of the Bristol played the piano and ran the country."
+							],
+							"true": true,
+							"story": [
+								"Paderewski. W tej kolejności: fortepian, hotel, premier.",
+								"Paderewski. In that order: piano, hotel, prime minister."
+							]
+						}
+					]
+				},
+				{
+					"id": "zamkowy",
+					"at": [
+						-706,
+						-1318
+					],
+					"look": [
+						-724,
+						-1465,
+						10
+					],
+					"name": [
+						"Plac Zamkowy",
+						"Castle Square"
+					],
+					"story": [
+						"Kolumna Zygmunta: 1644. Jej stare trzony leżą obok zamku. Tu nic się nie marnuje.",
+						"Sigismund's Column: 1644. Its old shafts lie beside the castle. Nothing goes to waste here."
+					],
+					"outline": false
+				}
+			]
+		},
+		{
+			"id": "szklo",
+			"name": [
+				"Od kolumn do szkła",
+				"Columns to Glass"
+			],
+			"about": [
+				"Z placu Zbawiciela pod Dworzec Centralny: socrealizm, Pałac i wieżowce.",
+				"From Plac Zbawiciela to the Central Station: columns, the Palace and the towers."
+			],
+			"via": [
+				{
+					"lanes": [
+						[
+							-405,
+							1575,
+							"Marszałkowska"
+						],
+						[
+							-800,
+							560,
+							"Marszałkowska"
+						],
+						[
+							-1010,
+							-40,
+							"Marszałkowska"
+						],
+						[
+							-1390,
+							60,
+							"Świętokrzyska"
+						],
+						[
+							-1420,
+							350,
+							"Emilii"
+						],
+						[
+							-1300,
+							600,
+							"Emilii"
+						]
+					]
+				}
+			],
+			"sights": [
+				{
+					"id": "mdm",
+					"at": [
+						-480,
+						1440
+					],
+					"outline": false,
+					"line": [
+						"To MDM, rok 1952. Kolumny jak w Rzymie, tylko piętro wyżej suszy się pranie.",
+						"This is MDM, 1952. Columns like in Rome, with laundry drying one floor up."
+					]
+				},
+				{
+					"id": "siatkarka",
+					"at": [
+						-560,
+						1240
+					],
+					"outline": false,
+					"before": -10,
+					"line": [
+						"Neonowa siatkarka z 1961 roku. Piłka jeszcze nie spadła.",
+						"The neon volleyball girl, 1961. She hasn't dropped the ball yet."
+					]
+				},
+				{
+					"id": "toaleta",
+					"at": [
+						-625,
+						1005
+					],
+					"outline": false,
+					"photo": true,
+					"line": [
+						"Marszałkowska. Do mety mamy trzy przystanki i jedną toaletę. Jest na mecie.",
+						"Marszałkowska. Three stops to go and one toilet. It's at the last one."
+					]
+				},
+				{
+					"id": "remont",
+					"at": [
+						-709,
+						781
+					],
+					"outline": false,
+					"line": [
+						"Proszę państwa, Warszawa w skrócie: co zburzą, odbudują. Co odbudują, remontują.",
+						"Warsaw in short: what they knock down, they rebuild. What they rebuild, they repair."
+					]
+				},
+				{
+					"id": "polonia",
+					"at": [
+						-928,
+						542
+					],
+					"from": [
+						-786,
+						558
+					],
+					"line": [
+						"Po lewej hotel Polonia, 1913. Ocalał, więc po wojnie wprowadzili się dyplomaci.",
+						"On the left, Hotel Polonia, 1913. It survived, so after the war the diplomats moved in."
+					],
+					"tell": 1035
+				},
+				{
+					"id": "sciana",
+					"at": [
+						-880,
+						250
+					],
+					"photo": true,
+					"line": [
+						"Po prawej Ściana Wschodnia. Lata sześćdziesiąte: Ameryka, ale na zeszyt.",
+						"On the right, the Eastern Wall. The sixties: America, on credit."
+					]
+				},
+				{
+					"id": "msn",
+					"at": [
+						-975,
+						230
+					],
+					"line": [
+						"Po lewej Muzeum Sztuki Nowoczesnej. Na gmach czekało od 2005 do 2024. Sztuka jest cierpliwa.",
+						"On the left, the Museum of Modern Art. It waited for a building from 2005 to 2024. Art is patient."
+					],
+					"tell": 1395
+				},
+				{
+					"id": "metro",
+					"at": [
+						-1022,
+						-65
+					],
+					"outline": false,
+					"line": [
+						"Pod nami jedyne miejsce w Warszawie, gdzie metro spotyka metro. Raczej się dogadują.",
+						"Below us, the only place in Warsaw where metro meets metro. They mostly get along."
+					],
+					"before": 70
+				},
+				{
+					"id": "pekin",
+					"at": [
+						-1290,
+						-65
+					],
+					"before": -20,
+					"outline": false,
+					"line": [
+						"237 metrów, dar bratniego narodu. Zwrotów nie przyjmowali.",
+						"237 metres, a gift from a brother nation. They didn't take returns."
+					]
+				},
+				{
+					"id": "inter",
+					"at": [
+						-1460,
+						186
+					],
+					"before": 75,
+					"photo": true,
+					"line": [
+						"Po prawej hotel z wycięciem. Sąsiedzi walczyli o słońce i trochę wywalczyli.",
+						"On the right, a hotel with a piece cut out. The neighbours fought for sunlight and got some."
+					]
+				},
+				{
+					"id": "zlota",
+					"at": [
+						-1478,
+						315
+					],
+					"before": 30,
+					"photo": true,
+					"line": [
+						"Po prawej żagiel: Złota 44, 192 metry. Do morza trzysta kilometrów.",
+						"On the right, a sail: Złota 44, 192 metres. The sea is three hundred kilometres away."
+					]
+				},
+				{
+					"id": "tarasy",
+					"at": [
+						-1485,
+						445
+					],
+					"before": 20,
+					"from": [
+						-1331,
+						434
+					],
+					"line": [
+						"Po prawej Złote Tarasy, 2007. Szklany dach, który ktoś położył, zanim wystygł.",
+						"On the right, Złote Tarasy, 2007. A glass roof somebody laid before it had cooled."
+					]
+				},
+				{
+					"id": "toaleta2",
+					"m": 1835,
+					"line": [
+						"Pani Lucyno, a ta toaleta to daleko?",
+						"Pani Lucyna, how far is that toilet?"
+					],
+					"who": "riders"
+				},
+				{
+					"id": "palac",
+					"m": 2200,
+					"line": [
+						"Pałac ma 3288 pokoi. Ktoś od 1955 szuka wyjścia.",
+						"The Palace has 3,288 rooms. Someone's been looking for the exit since 1955."
+					]
+				}
+			],
+			"stops": [
+				{
+					"id": "konstytucji",
+					"at": [
+						-505,
+						1300
+					],
+					"look": [
+						-560,
+						1300,
+						12
+					],
+					"name": [
+						"Plac Konstytucji",
+						"Plac Konstytucji"
+					],
+					"claims": [
+						{
+							"claim": [
+								"MDM to skrót od „Mój Drogi Mąż”.",
+								"MDM is short for “My Dear Man”."
+							],
+							"true": false,
+							"story": [
+								"Marszałkowska Dzielnica Mieszkaniowa. Mąż się nie zmieścił.",
+								"Marszałkowska Housing District. No room for the man."
+							]
+						},
+						{
+							"claim": [
+								"Plac otwarto tego samego dnia, gdy uchwalono konstytucję.",
+								"The square opened on the very day the constitution was passed."
+							],
+							"true": true,
+							"story": [
+								"22 lipca 1952 roku. Konstytucję zmieniono, plac został.",
+								"22 July 1952. The constitution was replaced. The square stayed."
+							]
+						}
+					],
+					"back": 30,
+					"outline": false
+				},
+				{
+					"id": "rotunda",
+					"at": [
+						-804,
+						443
+					],
+					"look": [
+						-793,
+						392,
+						6
+					],
+					"name": [
+						"Rotunda",
+						"The Rotunda"
+					],
+					"claims": [
+						{
+							"claim": [
+								"To ta sama Rotunda, pod którą umawiali się twoi rodzice.",
+								"This is the same Rotunda where your parents used to meet."
+							],
+							"true": false,
+							"story": [
+								"Tamta była z 1966 roku. Tę otwarto w 2019. Spóźniają się pod nią tak samo.",
+								"That one was from 1966. This one opened in 2019. People are just as late."
+							]
+						},
+						{
+							"claim": [
+								"W hotelu Polonia po wojnie urzędowali dyplomaci, każdy w swoim pokoju.",
+								"After the war, diplomats worked out of rooms at Hotel Polonia."
+							],
+							"true": true,
+							"story": [
+								"Najlepiej ocalały hotel w mieście. Jedno piętro: kilka państw i jedna winda.",
+								"The best surviving hotel in town. Several countries a floor, one breakfast."
+							]
+						}
+					]
+				},
+				{
+					"id": "kongresowa",
+					"at": [
+						-1226,
+						-85
+					],
+					"look": [
+						-1235,
+						225,
+						70
+					],
+					"name": [
+						"Pałac Kultury",
+						"Palace of Culture"
+					],
+					"claims": [
+						{
+							"claim": [
+								"Rolling Stonesi grali w tym Pałacu za komuny.",
+								"The Rolling Stones played this Palace in communist times."
+							],
+							"true": true,
+							"story": [
+								"Rok 1967. Bilety dostali ci, co trzeba. Pod drzwiami stała reszta miasta.",
+								"1967. The right people got the tickets. The rest of the city stood outside."
+							]
+						},
+						{
+							"claim": [
+								"Pałac jest najwyższy w Polsce.",
+								"The Palace is the tallest building in Poland."
+							],
+							"true": false,
+							"story": [
+								"Był, ponad 60 lat. Teraz jest Varso. Pałac udaje, że nie widzi.",
+								"It was, for over 60 years. Now it's Varso. The Palace pretends not to notice."
+							]
+						}
+					],
+					"tall": 190
+				},
+				{
+					"id": "centralny",
+					"at": [
+						-1277,
+						592
+					],
+					"look": [
+						-1400,
+						580,
+						14
+					],
+					"name": [
+						"Dworzec Centralny",
+						"Central Station"
+					],
+					"story": [
+						"Rok 1975, w pośpiechu na wizytę Breżniewa. Obok Varso: 310 metrów, najwyższy wieżowiec Unii.",
+						"1975, built in a rush for Brezhnev's visit. Beside it Varso: 310 metres, the EU's tallest."
+					],
+					"back": 30
+				}
+			]
+		},
+		{
+			"id": "praga",
+			"name": [
+				"Praga i z powrotem",
+				"Praga and Back"
+			],
+			"about": [
+				"Od Konesera przez Wisłę i tunel na plac Bankowy. Tu mury są stare naprawdę.",
+				"From Koneser over the river and through the tunnel. Here the walls really are old."
+			],
+			"via": [
+				{
+					"lanes": [
+						[
+							1417,
+							-2268,
+							"Ząbkowska"
+						],
+						[
+							930,
+							-2010,
+							"Ząbkowska"
+						],
+						[
+							720,
+							-2220,
+							"Targowa"
+						],
+						[
+							560,
+							-2060,
+							"Solidarności"
+						],
+						[
+							100,
+							-1750,
+							"Solidarności"
+						],
+						[
+							-1330,
+							-1250,
+							"Solidarności"
+						]
+					]
+				}
+			],
+			"end": [
+				-1444,
+				-1231
+			],
+			"sights": [
+				{
+					"id": "koneser",
+					"at": [
+						1353,
+						-2288
+					],
+					"line": [
+						"Po prawej Koneser. Sto dziesięć lat robili tu wódkę. Dziś robią spotkania.",
+						"On the right, Koneser. A hundred and ten years of making vodka. Now they make meetings."
+					]
+				},
+				{
+					"id": "zabkowska",
+					"at": [
+						1130,
+						-2110
+					],
+					"outline": false,
+					"photo": true,
+					"before": 60,
+					"line": [
+						"Te kamienice przetrwały obie wojny. Teraz próbują przetrwać remont.",
+						"These tenements survived both wars. Now they're trying to survive renovation."
+					]
+				},
+				{
+					"id": "rozycki",
+					"at": [
+						1008,
+						-2050
+					],
+					"outline": false,
+					"line": [
+						"Po lewej, za domami, Bazar Różyckiego. Pyzy ze słoika, widelec na łańcuszku.",
+						"On the left, behind the houses, Różycki Bazaar. Dumplings from a jar, fork on a chain."
+					]
+				},
+				{
+					"id": "pianista",
+					"at": [
+						859,
+						-2121
+					],
+					"outline": false,
+					"before": 20,
+					"line": [
+						"Na Pradze kręcono „Pianistę”. Przedwojennej ulicy nie trzeba było budować.",
+						"They shot The Pianist in Praga. No need to build a pre-war street."
+					]
+				},
+				{
+					"id": "cerkiew",
+					"at": [
+						632,
+						-2302
+					],
+					"photo": true,
+					"line": [
+						"Po prawej cerkiew Marii Magdaleny, 1869. Obok dworca, żeby było ją widać.",
+						"On the right, the Orthodox church, 1869. By the station, so nobody could miss it."
+					]
+				},
+				{
+					"id": "florian",
+					"at": [
+						471,
+						-1959
+					],
+					"look": [
+						440,
+						-1990,
+						30
+					],
+					"line": [
+						"Po lewej święty Florian: 75 metrów. Odpowiedź na cerkiew. Praga dyskutuje cegłą.",
+						"On the left, St Florian's: 75 metres. The answer to that church. Praga argues in brick."
+					],
+					"tell": 1292
+				},
+				{
+					"id": "misie",
+					"at": [
+						250,
+						-1960
+					],
+					"outline": false,
+					"line": [
+						"Po prawej był wybieg misiów, od 1952 do 2020. Tu nawet tramwaj się nie spieszył.",
+						"On the right, the bear run, 1952 to 2020. Even the tram took its time here."
+					]
+				},
+				{
+					"id": "most",
+					"at": [
+						-20,
+						-1778
+					],
+					"outline": false,
+					"line": [
+						"Most ma filary z 1864 roku. Góra nowa, nogi stare. Jak ja.",
+						"The bridge stands on piers from 1864. New on top, old legs. Like me."
+					]
+				},
+				{
+					"id": "starowka",
+					"at": [
+						-300,
+						-1650
+					],
+					"outline": false,
+					"before": 40,
+					"photo": true,
+					"line": [
+						"Po prawej Stare Miasto. Odbudowane po wojnie. Najmłodsza starówka, jaką znam.",
+						"On the right, the Old Town. Rebuilt after the war. The youngest old town I know."
+					]
+				},
+				{
+					"id": "tunel",
+					"line": [
+						"Tunel pod Starym Miastem. Nad nami król na kolumnie. Proszę nie trąbić.",
+						"The tunnel under the Old Town. There's a king on a column above us. No honking."
+					],
+					"m": 2590
+				},
+				{
+					"id": "lenin",
+					"at": [
+						-1350,
+						-1257
+					],
+					"line": [
+						"Po lewej pałac na wyspie między jezdniami. Był tu Lenin, jest Muzeum Niepodległości.",
+						"On the left, a palace on a traffic island. It was Lenin's museum. Now it's Independence."
+					],
+					"tell": 3165
+				},
+				{
+					"id": "synagoga",
+					"at": [
+						-1469,
+						-1130
+					],
+					"before": 100,
+					"outline": false,
+					"quiet": true,
+					"line": [
+						"Tu stała Wielka Synagoga. Niemcy wysadzili ją 16 maja 1943 roku.",
+						"The Great Synagogue stood here. The Germans blew it up on 16 May 1943."
+					]
+				},
+				{
+					"id": "wolne",
+					"m": 150,
+					"line": [
+						"A kiedy czas wolny?",
+						"And when is our free time?"
+					],
+					"who": "riders"
+				},
+				{
+					"id": "na_pradze",
+					"m": 1110,
+					"line": [
+						"Ta Praga, nie czeska. Do tamtej jest inny autobus.",
+						"This is Praga, not Prague. For that one you need another bus."
+					]
+				},
+				{
+					"id": "wisla",
+					"m": 1920,
+					"line": [
+						"Wisła. Oba brzegi są pewne, że to one są centrum.",
+						"The Vistula. Each bank is sure that it's the centre."
+					]
+				},
+				{
+					"id": "syrenka",
+					"m": 2350,
+					"line": [
+						"Syrenka to ta z mieczem czy ta na czterech kołach?",
+						"Is the Mermaid the one with the sword or the one on four wheels?"
+					],
+					"who": "riders"
+				},
+				{
+					"id": "zdjecia",
+					"m": 2935,
+					"line": [
+						"Mam czterysta zdjęć. Na trzystu jest szyba.",
+						"I've got four hundred pictures. Three hundred are of the window."
+					],
+					"who": "riders"
+				},
+				{
+					"id": "zapach",
+					"m": 1610,
+					"line": [
+						"Syn mówi, że ten autobus pachnie historią.",
+						"My son says this bus smells of history."
+					],
+					"who": "riders"
+				}
+			],
+			"stops": [
+				{
+					"id": "wilenski",
+					"at": [
+						765,
+						-2275
+					],
+					"look": [
+						820,
+						-2300,
+						8
+					],
+					"name": [
+						"Dworzec Wileński",
+						"Wileński Station"
+					],
+					"claims": [
+						{
+							"claim": [
+								"Ten dworzec nazywał się kiedyś Petersburski.",
+								"This station was once called the Petersburg Station."
+							],
+							"true": true,
+							"story": [
+								"Od 1862 jechało się stąd do Petersburga. Dziś do Wołomina. Też da się żyć.",
+								"From 1862 you left here for St Petersburg. Now it's Wołomin. One copes."
+							]
+						},
+						{
+							"claim": [
+								"W Koneserze, skąd ruszyliśmy, robiono czekoladę.",
+								"Koneser, where we started, used to make chocolate."
+							],
+							"true": false,
+							"story": [
+								"Wódkę, przez sto dziesięć lat. Mówiłam na początku, ale rozumiem: emocje.",
+								"Vodka, for a hundred and ten years. I said so at the start, but you were excited."
+							]
+						}
+					],
+					"back": 30
+				},
+				{
+					"id": "floriana",
+					"at": [
+						405,
+						-2078
+					],
+					"look": [
+						450,
+						-2000,
+						20
+					],
+					"name": [
+						"Święty Florian",
+						"St Florian's"
+					],
+					"claims": [
+						{
+							"claim": [
+								"Pomnik kapeli za rogiem grał piosenki na zamówienie SMS-em.",
+								"The band monument round the corner played songs you ordered by text message."
+							],
+							"true": true,
+							"story": [
+								"Od 2006 do 2013 roku, około stu piosenek. Potem kapela się zepsuła. Jak to kapela.",
+								"From 2006 to 2013, about a hundred songs. Then the band broke down. Bands do."
+							]
+						},
+						{
+							"claim": [
+								"Święty Florian jest patronem policjantów.",
+								"St Florian is the patron saint of policemen."
+							],
+							"true": false,
+							"story": [
+								"Strażaków. Policja dojechała później.",
+								"Firefighters. The police turned up later."
+							]
+						}
+					]
+				},
+				{
+					"id": "wz",
+					"at": [
+						-900,
+						-1385
+					],
+					"look": [
+						-800,
+						-1402,
+						6
+					],
+					"name": [
+						"Trasa W-Z",
+						"The W-Z Route"
+					],
+					"claims": [
+						{
+							"claim": [
+								"Tunel, którym przejechaliśmy, wykopano jeszcze za cara.",
+								"The tunnel we just drove through was dug back in the Tsar's day."
+							],
+							"true": false,
+							"story": [
+								"Rok 1949. Do tego ruchome schody na plac Zamkowy. Atrakcja na całą niedzielę.",
+								"1949. Plus an escalator up to Castle Square. A whole Sunday's entertainment."
+							]
+						},
+						{
+							"claim": [
+								"Filary naszego mostu są starsze niż wieża Eiffla.",
+								"The piers of our bridge are older than the Eiffel Tower."
+							],
+							"true": true,
+							"story": [
+								"Filary: 1864. Wieża: 1889. Góra mostu jest nowsza, ale nogi miał zawsze dobre.",
+								"Piers: 1864. Tower: 1889. The top of the bridge is newer, but it always had good legs."
+							]
+						}
+					],
+					"outline": false
+				},
+				{
+					"id": "bankowy",
+					"at": [
+						-1440,
+						-1233
+					],
+					"look": [
+						-1480,
+						-978,
+						6
+					],
+					"name": [
+						"Plac Bankowy",
+						"Plac Bankowy"
+					],
+					"story": [
+						"Słowacki stoi tam, gdzie do 1989 stał Dzierżyński. Poeta nie przesłuchuje.",
+						"The poet Słowacki stands where Dzerzhinsky stood until 1989. Poets don't interrogate."
+					],
+					"outline": false
+				}
+			]
+		}
+	],
+	"riders": {
+		"bump": [
+			[
+				"To było w programie?",
+				"Was that in the programme?"
+			],
+			[
+				"Kierowca, moja kanapka!",
+				"Driver, my sandwich!"
+			],
+			[
+				"Ja tylko pytam: gdzie są pasy?",
+				"Just asking: where are the seat belts?"
+			],
+			[
+				"Poprawiłam szminkę. Na czole.",
+				"I've fixed my lipstick. On my forehead."
+			]
+		],
+		"photo": [
+			[
+				"Mam! I pół palca.",
+				"Got it! And half a thumb."
+			],
+			[
+				"Jeszcze jedno, mrugnęłam!",
+				"One more, I blinked!"
+			],
+			[
+				"Wrzucam. Bez filtra.",
+				"Posting it. No filter."
+			]
+		],
+		"miss": [
+			[
+				"Wyszła mi latarnia. Artystycznie.",
+				"I got a lamp post. Artistic."
+			],
+			[
+				"Rozmazane. Powiem, że to Paryż.",
+				"Blurred. I'll say it's Paris."
+			]
+		],
+		"right": [
+			[
+				"Kierowca po historii? Szacun.",
+				"A driver with a history degree? Respect."
+			],
+			[
+				"Ja też wiedziałem. Tylko nie mówiłem.",
+				"I knew too. I just didn't say."
+			]
+		],
+		"wrong": [
+			[
+				"Spokojnie, ja też z internetu.",
+				"Don't worry, I read it online too."
+			],
+			[
+				"Trójka na szynach. Zaliczone.",
+				"A scraped pass. Still a pass."
+			]
+		],
+		"off": [
+			[
+				"Skrót czy porwanie?",
+				"A shortcut or a kidnapping?"
+			],
+			[
+				"Tego w folderze nie było.",
+				"That wasn't in the brochure."
+			]
+		],
+		"smooth": [
+			[
+				"Prowadzi jak babcia. To komplement.",
+				"Drives like my gran. That's a compliment."
+			],
+			[
+				"Zasnęłam. Pięć gwiazdek.",
+				"I nodded off. Five stars."
+			]
+		]
+	},
+	"lost": [
+		[
+			"…na czym to ja skończyłam?",
+			"…where was I?"
+		],
+		[
+			"…i o tym właśnie mówię.",
+			"…which is exactly my point."
+		]
+	],
+	"skip": [
+		"Tu mieliśmy stanąć. Trudno, widziałam.",
+		"We were meant to stop there. Never mind, I've seen it."
+	]
+}

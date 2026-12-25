@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 22 December 2026
+Last updated: 25 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -28,8 +28,8 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   was active. We record offers shown, choices, runs started or resumed, results and in-game
   rewards. At the first stand we count approaches, speed and distance ranges, whether the
   guide appeared and why an order was dropped. In the first minutes we also count which on-screen buttons you press (map, phone, menu, helicopter), whether you first drive by touch, keyboard or controller, and which tips appeared and whether you followed them. Other events include session starts and ends (with minutes played, kilometres
-  driven, the number of crashes and tows, the steering control used and when you made your first turn), job and race starts and finishes, time between jobs, districts and secrets found,
-  settings changes, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session, or an earlier start that never got past loading, ended unexpectedly: how far it got, and on Android the reason the system gives (a crash, a full memory, or closed by you). Each copy
+  driven, the number of crashes and tows, the steering control used, how close you keep the camera and when you made your first turn), job and race starts and finishes, time between jobs, districts and secrets found,
+  settings changes, the frame rate and its longest stalls (with the district and rough part of the game map, and what you were doing in the game), whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session, or an earlier start that never got past loading, ended unexpectedly: how far it got, and on Android the reason the system gives (a crash, a full memory, or closed by you). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
   identifiers. Your IP address is discarded on arrival and the phone's model and system version (for example "iPhone 16 Pro", "iOS 27"), its graphics chip and its memory size are sent so we know which phones the game must run on, and so a Mac running the iPhone app is told apart from a phone, but no language list. The events go to PostHog (EU Cloud, servers in Frankfurt), are used only to improve the
   game, are never sold or used for advertising, and are kept for at most one year.

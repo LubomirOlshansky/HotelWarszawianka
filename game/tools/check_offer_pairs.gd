@@ -22,6 +22,8 @@ extends SceneTree
 ## The first row has nothing on, and there every column must really come: a column that no longer fires
 ## would otherwise pass in every row. An activity that no column starts fails the check: give it one in
 ## `_clocks` or `_places`.
+## Then every mission the full map's PLAY NOW can offer (play_now.gd) is started by its START, and one of them
+## from the air: it must bring its own card, call, door or run, never an empty street.
 ## Not here: the trend job's roadside fares (they need a crowd at one door; check_trend_job.gd).
 ##
 ## Run, one part at a time (each about four minutes, so CI runs them side by side):
@@ -36,7 +38,10 @@ const BoatRace := preload("res://scripts/boat_race.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
 const Napkin := preload("res://scripts/napkin.gd")
+const PlayNow := preload("res://scripts/play_now.gd")
 
 const START_FRAMES := 9000
 ## A clock set this far (s) does not come due during the check.
@@ -46,7 +51,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -95,6 +100,13 @@ func _run() -> void:
 	hud = g.hud
 	acts = g.activities
 	home = g.car.global_transform
+	# What main.gd hands every activity is really there: a lambda written on one line swallows the rest of that line,
+	# and the street race lost its camera without an error (2026-12-24).
+	for p: Dictionary in g._ctx.get_property_list():
+		if p["type"] == TYPE_CALLABLE and not (g._ctx.get(p["name"]) as Callable).is_valid():
+			_fail("the activities' ctx", "`%s` is not set" % p["name"])
+	if g._ctx.walkers == null:
+		_fail("the activities' ctx", "`walkers` is not set")
 	g.wallet.intro[Napkin.DAWN_KEY] = 1  # the story's end card came long ago
 	g.wallet.zl = 100000  # Mirek calls once something can be bought
 	await _clear()
@@ -107,6 +119,8 @@ func _run() -> void:
 			_pacing_shut()
 			await _press("nothing on, %s" % name, buttons[name], true, false)
 			await _clear()
+		await _play_now()
+		await _play_end_card()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -188,6 +202,15 @@ func _pacing_shut() -> void:
 		m.set(v, m.clock)
 
 
+## The buttons of the starts that stand in the street, whose press opens the offer.
+func _start_buttons() -> Array:
+	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL]
+	for a: Activity in acts.list:
+		if a is ClosedRace:
+			out.append(a.spot_pill)
+	return out
+
+
 ## Everything that is not idle: a run, a ring, an offer, a friend's card, a rival's prompt, a door's button.
 func _on() -> PackedStringArray:
 	var out := PackedStringArray()
@@ -198,7 +221,7 @@ func _on() -> PackedStringArray:
 		out.append("%s walks up" % g.stories.defs[g.stories.greeting]["id"])
 	if g.rivals.state == Rivals.State.PROMPT:
 		out.append("rival prompt")
-	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL]:
+	for p: String in ["boat"] + _start_buttons():
 		if hud.pill_shown(p):
 			out.append("%s button" % p)
 	if out.is_empty() and hud.card_showing():
@@ -330,6 +353,11 @@ func _places() -> Dictionary:
 		out["round-up depot"] = {"is": g.jobs.roundup.tag, "at": _flat(g.jobs.roundup.depots[0]["at"])}
 	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
 	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
+	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
+	for a: Activity in g.activities.list:
+		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
+			out["street start of " + a.tag] = {"is": a.spot_pill, "at": a._spots[0]["at"]}
+	out["tour bus stop"] = {"is": BusTour.PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"]}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
@@ -487,6 +515,96 @@ func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
 	acts._inbox = []
 
 
+## Every mission PLAY NOW can offer, at every point of the story, by its START on the real map.
+func _play_now() -> void:
+	var done := {}
+	var flown := false
+	for next: String in [""] + Array(StoryArc.ids()):
+		_career(next)
+		var ids := _pool().map(func(o: Dictionary) -> String: return str(o["id"]))
+		if log_on:
+			print("PLAY NOW, next %s: %s" % [next, ", ".join(ids)])
+		for id: String in ids:
+			var key := id + (next if id.begins_with("arc_") and id.ends_with("_" + next) else "")
+			if done.has(key) or (only != "" and not id.contains(only)):
+				continue
+			done[key] = true
+			await _play_start(id, next, false)
+			if not flown and id.begins_with("story_"):
+				flown = true
+				await _play_start(id, next, true)
+
+
+## A given-up order's end card is still up: PLAY NOW waits for its OK, or its START would be refused.
+func _play_end_card() -> void:
+	cells += 1
+	_career("")
+	var fm: Control = hud.full_map
+	for x: Dictionary in _pool():
+		if str(x["id"]) == "job_kebab":
+			g._open_full_map()
+			fm._play_start(x)
+	var n := 0
+	while not acts.job_on() and n < PATIENCE:
+		await process_frame
+		n += 1
+	acts.abort()
+	await process_frame
+	g._open_full_map()
+	if not hud.card_showing() or not acts.job_on():
+		_fail("PLAY NOW over an end card", "no end card came (%s)" % _why())
+	elif fm._play.open_up():
+		_fail("PLAY NOW over an end card", "it offers a START that is refused: %s" % [g._teleport_refusal()])
+	fm.close()
+	await _clear()
+	g._open_full_map()
+	if not fm._play.open_up() and not fm._play.folded:
+		_fail("PLAY NOW after an end card", "it did not come back (%s)" % _why())
+	fm.close()
+
+
+func _pool() -> Array[Dictionary]:
+	g._open_full_map()
+	var fm: Control = hud.full_map
+	var out := PlayNow._pool(fm.tabs, fm.car)
+	fm.close()
+	return out
+
+
+func _play_start(id: String, next: String, from_air: bool) -> void:
+	cells += 1
+	_career(next)
+	_pacing_shut()  # what the player presses waits for no timer
+	if from_air:
+		g._take_off(30.0)
+	var where := "PLAY NOW %s%s" % [id, " from the air" if from_air else ""]
+	var o := {}
+	for x: Dictionary in _pool():
+		if str(x["id"]) == id:
+			o = x
+	if o.is_empty():
+		_fail(where, "it is not on offer any more (%s)" % _why())
+		return
+	g._open_full_map()
+	hud.full_map._play_start(o)
+	if hud.full_map_open():
+		_fail(where, "the map stayed open (%s)" % _why())
+		hud.full_map.close()
+	var n := 0
+	while _on().is_empty() and g.quest_pin.get("call_out") == null and n < PATIENCE:
+		await process_frame
+		n += 1
+	var now := _on()
+	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
+		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
+	elif from_air and g.flying:
+		_fail(where, "still in the air")
+	elif log_on:
+		print("  %s: %s after %d frames, %.0f m from its start" % [where, now, n,
+				_flat(g.car.global_position).distance_to(o["at"]) if o["at"] != Vector2.INF else 0.0])
+	await _clear()
+
+
 func _tour() -> Activity:
 	return g.dekalog_tour if acts.current() != g.dekalog_tour else g.kino_tour
 
@@ -642,6 +760,17 @@ func _moment(row: String, m: Dictionary) -> void:
 		if c.has("def"):
 			c["def"]["at"] = c["at"]
 		await _clear()
+	if row == "a police chase":
+		# The dispatch key itself (main.gd `_primary`): not a button on a screen, so not in `buttons`.
+		await _begin_moment(m)
+		var before := _on()
+		cells += 1
+		for i in 2:
+			g._primary()
+			await _frames(2)
+		if _on() != before:
+			_fail("%s, M twice" % row, "%s became %s" % [before, _on()])
+		await _clear()
 	for name: String in buttons:
 		await _begin_moment(m)
 		if not m.has("enter") or StoryArc.number(columns[m["enter"]]["next"]) == 0:
@@ -711,6 +840,6 @@ func _enter(name: String) -> Activity:
 			hud.press_card(0)
 		elif g.rivals.state == Rivals.State.PROMPT:
 			hud.challenge_pressed.emit()
-		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL):
+		elif _start_buttons().any(hud.pill_shown):
 			hud.press_pill()
 	return null

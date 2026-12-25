@@ -48,8 +48,11 @@ MAX_USERS = 40
 TEXT_CHECKS = [
     ["ci_tier.py", "--check"],
     ["ci_tier.py", "--selftest"],
+    ["ci_lanes.py", "--selftest"],
     ["ci_health.py", "--selftest"],
     ["release_evidence.py", "--selftest"],
+    ["release_github.py", "--selftest"],
+    ["store_presets.py", "--selftest"],
     ["check_architecture.py"],
     ["check_architecture.py", "--selftest"],
     ["check_spec.py", "--selftest"],

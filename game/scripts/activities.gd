@@ -48,6 +48,7 @@ const OfferSlot := preload("res://scripts/offer_slot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
 enum Callback { EXPIRED, BLOCKED, RINGING }
@@ -440,13 +441,38 @@ func targeted(flying := false) -> Activity:
 
 
 ## The follow camera's close shot now (activity.gd `close_shot`): the first activity that asks for
-## one, else the car's own `focus` at the usual view.
+## one (another height, or another point), else the vehicle's own `focus` at the usual view.
 func close_shot(focus: Vector3) -> Vector4:
 	for a in list:
 		var shot := a.close_shot(focus)
-		if shot.w != 1.0:
+		if shot != Vector4(focus.x, focus.y, focus.z, 1.0):
 			return shot
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
+## The follow camera's `yaw` (degrees) with what an activity asks for (activity.gd `turn_view`).
+func turned(yaw: float, from_above := false) -> float:
+	for a in list:
+		yaw = a.turn_view(yaw, from_above)
+	return yaw
+
+
+## What the see-through window opens on: the vehicle at `pos`, or what an activity shows (activity.gd `shows`).
+func shown(pos: Vector3) -> Vector3:
+	for a in list:
+		pos = a.shows(pos)
+	return pos
+
+
+## The camera's `pitch` (main.gd's sign: minus degrees over the ground) with what a mission asks for (activity.gd
+## `tilt`: a stadium is looked down into, a picture has its own angle).
+func tilted(pitch: float) -> float:
+	for a in list:
+		var down := a.tilt()
+		if down.y > 0.0:
+			var to := lerpf(pitch, -down.x, down.y)
+			return to if down.z > 0.0 else minf(pitch, to)
+	return pitch
 
 
 ## Why the helicopter is refused now: [Polish, English] from the activity that is on or ringing.
@@ -462,6 +488,32 @@ func grounded() -> Array:
 			if not words.is_empty():
 				return words
 	return []
+
+
+## The pause menu's tow truck: true when the run that is on has put the player back its own way.
+func recover_player() -> bool:
+	var a := current()
+	return a != null and a.recover_player()
+
+
+## Why the helicopter may not land: [Polish, English] from the run whose load hangs under it, [] with none.
+func load_words() -> Array:
+	var a := current()
+	return a.load_words() if a != null else []
+
+
+## A load hangs under the helicopter: says so on `hud` and keeps it in the air.
+func load_held(hud: CanvasLayer) -> bool:
+	var words := load_words()
+	if not words.is_empty():
+		hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+	return not words.is_empty()
+
+
+## The run on now waits for the player to take the helicopter.
+func needs_heli() -> bool:
+	var a := current()
+	return a != null and a.needs_heli()
 
 
 ## One of the side jobs is on (an activity with `is_job`: from its order or request taken to the

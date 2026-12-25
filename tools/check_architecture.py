@@ -186,7 +186,7 @@ RATCHETS = {
     "main.gd functions": (258, "band"),  # 252 + 6
     "main.gd _build_* lines": (1613, "band"),  # 1,573 + 40 after TD-4 b12 (the wiring of the kit is out; phase 2 next)
     "main.gd flags. reads": (470, "band"),  # 460 + 10 after TD-4 b12 (activities read their own; test flags in the harness)
-    "main.gd private busy tests": (4, "exact"),  # _free_block, _story_free, _world_free, _ev_free (TD-1)
+    "main.gd private busy tests": (3, "exact"),  # _free_block, _story_free, _world_free, _ev_free (TD-1)
     # TD-4 b (docs/design/wiring-out-of-main.md): an activity of the kit wires itself and main.gd joins
     # it with `_join` (or `_install`, then `_add`); this counts the calls still wired by hand (the two
     # tours share one). Measured on b1's head (2026-11-15): 12; on b2's: 11; on b3's: 10; on b4's: 9; on b5's: 8; on b6's: 7; on b7's: 6; on b8's: 4 (Łuber and the deliveries, two); on b9's: 3; on b10's: 2; on b11's: 1; on b12's: 0 (the rescue line, the last). It stays at 0.
@@ -197,7 +197,8 @@ RATCHETS = {
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
     # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
-    "wallet writes outside wallet.gd": (102, "exact"),
+    # 99 on 2026-12-24 (Za deckami gone; its follower in Smoła keeps two values, not five).
+    "wallet writes outside wallet.gd": (99, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 

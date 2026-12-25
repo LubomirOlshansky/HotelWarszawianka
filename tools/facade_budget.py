@@ -25,6 +25,10 @@ COST = {
     "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
     "home_window": (4, 2, "sashes"),   # +2 sill
+    "proud_window": (34, 2, "sashes"),  # +8 with a hood
+    "proud_block": (6, 0, ""),         # +2 with a lid
+    "balcony_flush": (8, 0, ""),
+    "trough": (6, 0, ""),
     "reel_site": (0, 0, ""),           # the reel's light table, draws nothing
     "reel_tag": (0, 0, ""),
     "tenement_window": (20, 0, ""),    # HOOD; 16 LINTEL, 24 GABLE, 22 ARCH
@@ -41,6 +45,7 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
@@ -67,6 +72,9 @@ COST = {
     "curtain": (2, 2, "panes and mullions"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
+    "raked_curtain": (2, 2, "panes"),   # +6 a fin
+    "slab_cladding": (0, 2, "slabs"),
+    "check_film": (0, 1, "cells"),
     "louvre_curtain": (42, 2, "panes and mullions"),
     "standing_seam": (2, 2, "strips"),
     "deep_window": (26, 0, ""),
@@ -77,6 +85,16 @@ COST = {
     "shed_lantern": (22, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
+    "slot_window": (6, 0, ""),
+    "moulded_cornice_ring": (0, 6, "corners"),
+    "arch_wall": (2, 24, "arches"),    # 4 segments, one face; +16 an arch with `back`
+    "arch_lattice": (0, 2, "bars"),
+    "night_pane": (6, 0, ""),          # 2 for a square one
+    "silhouette": (4, 6, "segments"),
+    "scroll_crest": (10, 18, "merlons"),  # +25 for each ball
+    "finial_ball": (25, 0, ""),
+    "light": (0, 0, ""),               # a list entry, nothing drawn
+    "lights_reset": (0, 0, ""),
     "pier_windows": (0, 2, "panes"),   # kit_pier_windows: tall panes between piers, a row at a time
 }
 

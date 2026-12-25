@@ -150,6 +150,14 @@ var _street_pack_usec := PackedInt32Array()
 var _street_pack_last := 0
 var _street_draws := PackedInt32Array()
 var _traffic_census: TrafficCensus
+## --lorry-here: how near (m) the lorry is put, and its watch.
+const LORRY_NEAR := Vector2(12.0, 26.0)
+var _lorry_spots: Array = []
+var _lorry_time := 0.0
+var _lorry_seen := 0.0
+var _lorry_next := 1.0
+var _lorry_log := 10.0
+var _lorry_count := 0
 var _lamp_cars: Array[Traffic.Driver] = []
 var _lamp_time := 0.0
 
@@ -186,6 +194,11 @@ var m: Main:
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
 var _game_loop_usec := PackedFloat32Array()
+## --hud-load: when the next lines are due (ms), and the measured frames that had each of them up.
+var _hud_load_at := 0
+var _hud_load_toast_at := 0
+var _hud_load_text := "Zamówienie jedzie, sos w prawo"
+var _hud_load_frames := {"message": 0, "one bubble": 0, "two bubbles": 0}
 var _spot_i := 0
 var _furniture_halo_material: ShaderMaterial
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
@@ -443,6 +456,54 @@ func _frame(dt: float) -> void:
 			_street_frame(dt)
 	if m.flags.traffic_lamps != "" and _lamp_cars.size() == 5:
 		_traffic_lamps_frame(dt)
+	if m.flags.lorry_here and m.traffic != null:
+		_lorry_here_frame(dt)
+
+
+## --lorry-here: a lorry on the nearest lorry road, LORRY_NEAR m from the player's car, driving on with the
+## traffic; the next one when it has left. The log says how long one was in the view, so a speed test shows
+## that it had one ("lorry here: in view 57 of 60 s").
+func _lorry_here_frame(dt: float) -> void:
+	var traffic: Traffic = m.traffic
+	var at := Vector2(m.car.global_position.x, m.car.global_position.z)
+	var seen := false
+	for d in traffic.drivers():
+		if d.lorry and d.visible and Vector2(d.pos.x, d.pos.z).distance_to(at) < LORRY_NEAR.y:
+			seen = true
+	_lorry_time += dt
+	if seen:
+		_lorry_seen += dt
+	elif _lorry_time >= _lorry_next:
+		_lorry_next = _lorry_time + 0.5
+		_put_lorry(traffic, at)
+	if _lorry_time >= _lorry_log:
+		_lorry_log += 10.0
+		print("lorry here: in view %.0f of %.0f s, %d out" % [_lorry_seen, _lorry_time, traffic.lorries.out])
+
+
+func _put_lorry(traffic: Traffic, at: Vector2) -> void:
+	var g: LaneGraph = m.graph
+	if _lorry_spots.is_empty():
+		for e in g.e_a.size():
+			var s: float = g.e_s0[e] + Traffic.Lorries.LENGTH * 0.5
+			while traffic.lorries.roads[e] != 0 and s < g.e_s1[e] - Traffic.Lorries.LENGTH * 0.5:
+				for lane in g.e_lanes[e]:
+					var away := g.point_at(e, s, g.lane_offset(e, lane)).distance_to(at)
+					if away > LORRY_NEAR.x and away < LORRY_NEAR.y and g.lane_available_for(e, lane, 0):
+						_lorry_spots.append([away, e, lane, s])
+				s += 4.0
+		_lorry_spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		if _lorry_spots.is_empty():
+			push_error("lorry here: no lorry road within %.0f m" % LORRY_NEAR.y)
+			_lorry_next = INF
+			return
+	var spot: Array = _lorry_spots[0]
+	var p := g.point_at(spot[1], spot[3], g.lane_offset(spot[1], spot[2]))
+	for d in traffic.drivers():
+		if not d.persistent and Vector2(d.pos.x, d.pos.z).distance_to(p) < Traffic.Lorries.LENGTH:
+			traffic._release(d)
+	traffic.add_lorry(spot[1], spot[2], spot[3], _lorry_count % 7, 11 + 29 * _lorry_count)
+	_lorry_count += 1
 
 
 func _traffic_census_row(row: Dictionary) -> void:
@@ -868,6 +929,7 @@ func _street_effective_config() -> Dictionary:
 				"scene_present": crash != null and not crash.scene.is_empty()}),
 		"road_life": _street_owner(road, {"ambulance": road != null and road.ambulance_on,
 				"green_honks": road != null and road.honk_on, "wedding": road != null and road.wedding_on,
+				"pursuit": road != null and road.pursuit.on,
 				"elka": road != null and road.elka_on and m.traffic != null and m.traffic.elka_share > 0.0}),
 		"city_life": _street_owner(m.life, {"movers": m.life != null and m.life.amount > 0.0,
 				"pedzik": m.life != null and m.life.pedzik_on,
@@ -909,7 +971,7 @@ func _street_effective_config() -> Dictionary:
 			"automatic": {"rave": m.flags._rave_auto, "shisha": m.flags._shisha_auto, "meet": m.flags._meet_auto,
 				"ev_tow": m.flags._ev_auto, "crawl": m.flags._crawl_auto, "showers": m.weather.showers},
 			"requested_street_switches": {"crash": m.flags.crash_flag, "ambulance": m.flags.ambulance_flag,
-				"wedding": m.flags.wedding_flag, "elka": m.flags.elka_flag},
+				"wedding": m.flags.wedding_flag, "pursuit": m.flags.pursuit_flag, "elka": m.flags.elka_flag},
 			"scenario_day": {"requested": m.flags.barrier_day,
 				"police_traps": m.police._today if m.police != null else null,
 				"roadworks": m.eggs.barriers_day if m.eggs != null else null},
@@ -1782,6 +1844,8 @@ func _inject_clicks() -> void:
 func _bench_frame() -> void:
 	if _bench_done:
 		return
+	if m.flags.hud_load:
+		_hud_load_frame()
 	if m._measure_t0 == 0:
 		if m.frame < m._bench_settle and Time.get_ticks_msec() - m._bench_t0 < Main.SETTLE_SECONDS * 1000.0:
 			return
@@ -1826,11 +1890,42 @@ func _bench_frame() -> void:
 			print("probe barrier cull: %.0f µs median, %.0f µs p95 over %d tests (%d frames)" % [
 					c[c.size() / 2], c[ceili(c.size() * 0.95) - 1], c.size(), n])
 		print("probe view: %s" % _view_census())
+	if m.flags.hud_load:
+		print("%s hud load: of %d frames, message up in %d, one bubble or more in %d, two in %d" % [what, int(n),
+				_hud_load_frames["message"], _hud_load_frames["one bubble"], _hud_load_frames["two bubbles"]])
 	m._write_bench_result(text)
 	print("bench audio peaks, mean / loudest dBFS (-200 = silent or no audio device): Master %.1f / %.1f · Music (radio) %.1f / %.1f · SFX %.1f / %.1f · Ambience %.1f / %.1f" % [
 			_meters["Master"] / n, _meter_top["Master"], _meters["Music"] / n, _meter_top["Music"],
 			_meters["SFX"] / n, _meter_top["SFX"], _meters["Ambience"] / n, _meter_top["Ambience"]])
 	m.get_tree().quit()
+
+
+## --hud-load: the driving screen at its fullest, the same on every run, so that two builds can be
+## compared. The lines go through the game's own requests (hud.toast, bubbles.say), so each build
+## places them its own way; the result line says how many measured frames really had them.
+func _hud_load_frame() -> void:
+	var now := Time.get_ticks_msec()
+	m.hud.show_status("Pawilon Świętokrzyska", "%d%%" % (99 - now / 1000 % 60), "%d m" % (900 - now / 100 % 600),
+			"", 0.5, Color.GOLD)
+	if not m.hud.toast_is(_hud_load_text) and now >= _hud_load_toast_at:
+		_hud_load_toast_at = now + 500
+		m.hud.toast(_hud_load_text, "Order on its way, sauce goes right")
+	if now >= _hud_load_at:
+		_hud_load_at = now + 4000
+		var at := m.car.global_position
+		m.bubbles.say(at + Vector3(5.0, 2.6, 0.0), "", "Kompot. Był.", "Compote. Was.", 5.0)
+		m.bubbles.say(at + Vector3(-5.0, 2.6, -4.0), "", "Gołąb patrzy na kebaba.", "The pigeon is eyeing the kebab.", 5.0)
+	if m._measure_t0 == 0:
+		return
+	_hud_load_frames["message"] += int(m.hud.toast_is(_hud_load_text))
+	_hud_load_frames["one bubble"] += int(m.bubbles.count() >= 1)
+	_hud_load_frames["two bubbles"] += int(m.bubbles.count() >= 2)
+
+
+## A node's name for the census, its script's when it was never named.
+func _owner_name(n: Node) -> String:
+	var script := n.get_script() as Script
+	return script.resource_path.get_file().get_basename() if String(n.name).begins_with("@") and script != null else String(n.name)
 
 
 ## Loop 2b, --probe: what stands in the camera's view: nodes and instances, shadow casters,
@@ -1844,6 +1939,7 @@ func _view_census() -> String:
 	var casters := 0
 	var caster_instances := 0
 	var kinds := {}
+	var kind_tris := {}
 	var proxy_n := 0
 	var proxy_tris := 0
 	var tower_only := 0
@@ -1901,10 +1997,13 @@ func _view_census() -> String:
 		elif g.material_override != null:
 			mat_name = g.material_override.get_class()
 		var kind := "%s %s %s %d" % ["MMI" if g is MultiMeshInstance3D else g.get_class(), mat_name,
-				g.get_parent().name.left(12), mesh.get_surface_count() if mesh != null else 0]
+				_owner_name(g.get_parent()).left(16), mesh.get_surface_count() if mesh != null else 0]
 		if mesh is ArrayMesh and mesh.get_surface_count() > 0 and g is MultiMeshInstance3D:
 			kind += " v%d" % mesh.surface_get_array_len(0)
 		kinds[kind] = kinds.get(kind, 0) + 1
+		if mesh is ArrayMesh:
+			for k in mesh.get_surface_count():
+				kind_tris[kind] = int(kind_tris.get(kind, 0)) + count * maxi(mesh.surface_get_array_index_len(k), 0 if mesh.surface_get_array_index_len(k) > 0 else mesh.surface_get_array_len(k)) / 3
 		instances += count
 		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			casters += 1
@@ -1923,7 +2022,7 @@ func _view_census() -> String:
 			shaders[(m as ShaderMaterial).shader.resource_path.get_file() if m is ShaderMaterial else m.get_class()] = true
 	var parts := PackedStringArray()
 	for k in kinds:
-		parts.append("%s ×%d" % [k, kinds[k]])
+		parts.append("%s ×%d %.1fk tris" % [k, kinds[k], int(kind_tris.get(k, 0)) / 1000.0])
 	var far := ""
 	if m.streamer != null:
 		far = "\nprobe far level: %d proxies in view, %d triangles; %d sectors in full detail; %d nodes in view from %d sectors whose ground and low buildings are out of it" % [proxy_n, proxy_tris,

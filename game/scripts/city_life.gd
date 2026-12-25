@@ -39,6 +39,8 @@ extends Node3D
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -188,6 +190,8 @@ const TREE_CELL := 32.0
 ## The car: no mover within CLEAR m of its middle (pushed aside), its footprint for the soak.
 const CLEAR := 3.0
 const CAR_HALF := Vector2(0.9, 2.0)
+## The player's own half size now (car.gd `refitted`: the sightseeing bus is longer than a car).
+var _car_half := CAR_HALF
 const BODY_R := 0.3
 
 ## Dogs (vision 3.7): the pool, the walkers by the view, twice in the zones.
@@ -321,8 +325,8 @@ const BLVD_SIG_SHIFT := 31
 ## lie 600 m apart, so one of them is near at a time).
 ## The scooters' and rollerbladers' own MultiMesh: instances (the riders in boulevard_life.gd are 6,
 ## on the footbridge 7, the skaters at Pomnik Kościuszkowców SKATERS.size(): the footbridge's
-## Praga end is 100 m from their plaza, so both can be up at once: 11).
-const SCOOT_CAP := 24
+## Praga end is 100 m from their plaza, so both can be up at once: 11; the Rynek's rink has 36).
+const SCOOT_CAP := 56
 ## A scooter (0), a rollerblader (1), a cyclist (2, the footbridge's) or a skateboarder (3, Pomnik
 ## Kościuszkowców) as a family mesh shape (the family's four are all taken now).
 enum { SCOOTER, BLADER, CYCLIST, SKATER }
@@ -354,12 +358,24 @@ const RINK_R := 220.0
 const RINK_ICE := 0.14
 const RINK_QUAD := [Vector2(-854.2, -1756.1), Vector2(-811.2, -1796.6), Vector2(-758.2, -1735.9), Vector2(-799.7, -1695.4)]
 const RINK_SKATERS := [
-	[12.8, 3.6, 0.00, 0.6, "#c8202a"], [12.6, 3.5, 0.03, 0.5, "#1f2a44"],
-	[11.5, 3.0, 0.21, 0.8, "#f4f1ea"], [13.4, 4.2, 0.33, 0.4, "#2f6b4f"],
-	[10.2, 2.6, 0.45, 1.0, "#d9a531"], [12.0, 3.2, 0.58, 0.7, "#e07aa0"],
-	[11.9, 3.2, 0.61, 0.7, "#3a5f9e"], [9.0, 2.2, 0.72, 0.9, "#7a3b2e"],
-	[13.0, 3.9, 0.84, 0.5, "#5a5a62"], [8.2, 1.8, 0.92, 0.6, "#8fc3e0"],
-	[10.8, 2.8, 0.12, 1.1, "#b5462f"], [7.4, 1.6, 0.40, 0.5, "#f0d44a"],
+	[13.1, 3.9, 0.01, 0.6, "#c8202a"], [12.9, 3.9, 0.14, 0.4, "#1f2a44"],
+	[12.9, 3.9, 0.25, 0.3, "#f4f1ea"], [13.2, 3.9, 0.34, 0.3, "#2f6b4f"],
+	[13.2, 3.9, 0.49, 0.3, "#d9a531"], [13.0, 3.9, 0.59, 0.7, "#e07aa0"],
+	[13.2, 3.9, 0.69, 0.7, "#3a5f9e"], [12.9, 3.9, 0.83, 0.4, "#7a3b2e"],
+	[13.0, 3.9, 0.90, 0.4, "#5a5a62"], [12.0, 3.2, 0.01, 0.5, "#8fc3e0"],
+	[11.9, 3.2, 0.13, 0.5, "#b5462f"], [11.5, 3.2, 0.23, 0.4, "#f0d44a"],
+	[11.9, 3.2, 0.36, 0.4, "#6a3f7a"], [11.9, 3.2, 0.47, 0.4, "#2b2c2f"],
+	[12.0, 3.2, 0.60, 0.4, "#c8202a"], [11.8, 3.2, 0.70, 0.7, "#1f2a44"],
+	[11.9, 3.2, 0.80, 0.7, "#f4f1ea"], [11.6, 3.2, 0.91, 0.6, "#2f6b4f"],
+	[10.0, 2.6, 0.03, 0.3, "#d9a531"], [10.3, 2.6, 0.18, 0.5, "#e07aa0"],
+	[10.4, 2.6, 0.27, 0.6, "#3a5f9e"], [10.3, 2.6, 0.41, 0.5, "#7a3b2e"],
+	[10.4, 2.6, 0.56, 0.5, "#5a5a62"], [10.3, 2.6, 0.63, 0.6, "#8fc3e0"],
+	[10.3, 2.6, 0.82, 0.6, "#b5462f"], [10.1, 2.6, 0.90, 0.6, "#f0d44a"],
+	[8.3, 2.1, 0.04, 0.4, "#6a3f7a"], [8.4, 2.1, 0.17, 0.6, "#2b2c2f"],
+	[8.4, 2.1, 0.36, 0.5, "#c8202a"], [8.8, 2.1, 0.51, 0.5, "#1f2a44"],
+	[8.6, 2.1, 0.75, 0.6, "#f4f1ea"], [8.8, 2.1, 0.86, 0.5, "#2f6b4f"],
+	[7.1, 1.6, 0.12, 0.7, "#d9a531"], [7.0, 1.6, 0.27, 0.4, "#e07aa0"],
+	[7.0, 1.6, 0.57, 0.5, "#3a5f9e"], [7.1, 1.6, 0.75, 0.5, "#7a3b2e"],
 ]
 const ARM_SHIRT := Color("#c96b2c")
 ## Pale yellow, mint, white (never the jobs' orange).
@@ -722,12 +738,6 @@ var _guests_used := 0
 var _dog_mm: MultiMesh
 var _dog_mmi: MultiMeshInstance3D
 var _dog_buf := PackedFloat32Array()
-## The boars' rows (dziki.gd's own list, read in place: no copy), their first slot after the last
-## full write's dogs, how many are drawn, and their box apart from the dogs' (`_dbox`).
-var _wild: Array = []
-var _wild0 := 0
-var _wild_n := 0
-var _wbox := AABB()
 var _bike_mm: MultiMesh
 var _bike_mmi: MultiMeshInstance3D
 var _ped_mm: MultiMesh
@@ -753,7 +763,6 @@ var _shutter_t := 0.0
 var _hour := 12.0
 var _weekday := 5
 var _days := 0
-var _cafe_t := 0.0
 var _dn := 0
 var _dbox := AABB()
 var _move_n := 0
@@ -802,7 +811,6 @@ var _reach2 := 0.0
 var _bikes_moved := false
 var _ball_slot := -1
 var _bbox := AABB()
-var _bikes_n := 0
 var _kolka_slot := -1
 var _hyrax_slot := -1
 ## Kolka's members as last written (each at 7.5 Hz, as the runners: half of them a step).
@@ -825,10 +833,6 @@ var _kp_h := PackedFloat32Array()
 var _kp_len := 0.0
 
 const DOG_CAP := 48
-## Wild boars (dziki.gd, F 2026-12-20): rented at the end of the dog MultiMesh, after every dog,
-## barrier and ball (`set_wild`), at most WILD_MAX, in the squat dog's shape scaled and coloured.
-## Their slots come on top of DOG_CAP, so the dogs' share is unchanged.
-const WILD_MAX := 8
 const BIKE_CAP := 24
 
 
@@ -1098,10 +1102,15 @@ static func aport_step(mem: Dictionary, heli: Vector3, alt: float, ball: Vector3
 	return false
 
 
+## The player drives something else now (car.gd `refitted`).
+func fit_car(half: Vector2) -> void:
+	_car_half = half
+
+
 ## A point inside the car's footprint (`car` the middle, `yaw` its heading), grown by BODY_R?
-static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float) -> bool:
+static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float, half := CAR_HALF) -> bool:
 	var q := (p - car_at).rotated(yaw)
-	return absf(q.x) < CAR_HALF.x + BODY_R and absf(q.y) < CAR_HALF.y + BODY_R
+	return absf(q.x) < half.x + BODY_R and absf(q.y) < half.y + BODY_R
 
 
 ## Where a body at `p` goes to keep CLEAR of the car at `car_at` and of where it will be `ahead`
@@ -1543,6 +1552,21 @@ static func family_mesh(parts: Array, shapes: Array) -> ArrayMesh:
 	return st.commit()
 
 
+## A bike's alpha: its shape, and its rider's look for the detailed mesh (the light one passes it by).
+static func _bike_alpha(m: Mover) -> float:
+	return RiderModels.city_alpha(m.shape, m.shirt.to_rgba32() + int(m.v * 1000.0), m.wait > 0.0)
+
+
+## The big fluffy dog's boxes [centre, size], in dog_mesh's order of parts (stage_props.gd draws him too).
+static func fluffy_dog() -> Array:
+	return [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
+			[Vector3(0, 0.8, -0.69), Vector3(0.14, 0.12, 0.12)],
+			[Vector3(-0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(-0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(0, 0.84, 0.5), Vector3(0.13, 0.13, 0.3)],
+			[Vector3(-0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)], [Vector3(0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)]]
+
+
 ## The dogs (long and low, squat and flat-faced, big and fluffy; ≤ 120 triangles each) and the
 ## cordon's barrier, facing -z.
 static func dog_mesh() -> ArrayMesh:
@@ -1562,12 +1586,7 @@ static func dog_mesh() -> ArrayMesh:
 			[Vector3(-0.1, 0.08, 0.14), Vector3(0.08, 0.16, 0.08)], [Vector3(0.1, 0.08, 0.14), Vector3(0.08, 0.16, 0.08)],
 			[Vector3(0, 0.34, 0.23), Vector3(0.06, 0.06, 0.06)],
 			[Vector3(-0.1, 0.5, -0.26), Vector3(0.06, 0.06, 0.03)], [Vector3(0.1, 0.5, -0.26), Vector3(0.06, 0.06, 0.03)]]
-	var fluffy := [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
-			[Vector3(0, 0.8, -0.69), Vector3(0.14, 0.12, 0.12)],
-			[Vector3(-0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)],
-			[Vector3(-0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)],
-			[Vector3(0, 0.84, 0.5), Vector3(0.13, 0.13, 0.3)],
-			[Vector3(-0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)], [Vector3(0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)]]
+	var fluffy := fluffy_dog()
 	# The barrier: two boards across x, two legs, the rest folded away.
 	var barrier := [[Vector3(0, 0.85, 0), Vector3(1.9, 0.24, 0.04)], [Vector3(0, 0.45, 0), Vector3(1.9, 0.18, 0.04)],
 			[Z, Z], [Vector3(-0.88, 0.47, 0), Vector3(0.05, 0.94, 0.05)], [Vector3(0.88, 0.47, 0), Vector3(0.05, 0.94, 0.05)],
@@ -1607,7 +1626,7 @@ static func bike_mesh() -> ArrayMesh:
 			Z, Z, [Vector3(0, 0.62, -0.62), Vector3(0.62, 0.42, 0.62)], [Vector3(0, 0.98, -0.62), Vector3(0.2, 0.2, 0.2)],
 			bar, seat] + rider
 	var parked := [wf, wr, Z, frame, basket, Z, Z, bar, seat, Z, Z, Z, Z, Z, Z]
-	return family_mesh(parts, [commuter, rowerilo, cargo, parked])
+	return Models.figure(family_mesh(parts, [commuter, rowerilo, cargo, parked]), "city")
 
 
 ## The boulevard's scooter riders (Schodki Phase B), facing -z, a family of three: an e-scooter (a thin
@@ -1659,7 +1678,7 @@ static func scooter_mesh() -> ArrayMesh:
 			[Vector3(0.04, 1.12, 0.0), Vector3(0.26, 0.58, 0.42)], [Vector3(0.06, 1.55, 0.0), Vector3(0.24, 0.24, 0.24)],
 			[Vector3(0.06, 1.69, 0.0), Vector3(0.26, 0.07, 0.27)], Z, Z,
 			[Vector3(0.0, 1.22, -0.48), Vector3(0.1, 0.1, 0.5)], [Vector3(0.0, 1.3, 0.48), Vector3(0.1, 0.1, 0.5)]]
-	return family_mesh(parts, [scooter, blader, cyclist, skater])
+	return Models.figure(family_mesh(parts, [scooter, blader, cyclist, skater]), "roller")
 
 
 ## The skaters at Pomnik Kościuszkowców at clock `t` and `hour`, as the riders' instances
@@ -1759,8 +1778,9 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 
 func _build_drawing() -> void:
-	_dog_mm = _new_mm(dog_mesh(), DOG_CAP + WILD_MAX)
-	_dog_buf.resize((DOG_CAP + WILD_MAX) * 16)
+	add_child(FigureDetail.new())  # the whole city's people, bikes and riders by the quality level
+	_dog_mm = _new_mm(dog_mesh(), DOG_CAP)
+	_dog_buf.resize(DOG_CAP * 16)
 	_dog_buf.fill(0.0)
 	_dog_mmi = _new_mmi(_dog_mm, "Dogs")
 	_bike_mm = _new_mm(bike_mesh(), BIKE_CAP)
@@ -2191,7 +2211,7 @@ func tick(step: float) -> void:
 	# The skaters at Pomnik Kościuszkowców: on the plaza by day and evening when the view is near.
 	_skate_on = amount > 0.0 and in_hours(SKATE_HOURS, _hour) and eye.distance_to(SKATE_C) < SKATE_R
 	near_fixed = near_fixed or _skate_on
-	_rink_on = amount > 0.0 and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
+	_rink_on = amount > 0.0 and _xmas() and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
 	near_fixed = near_fixed or _rink_on
 	var kolka_near := kphase != "" and not _kolka.is_empty() and eye.distance_to(_kolka_centre()) < NEAR_R + 200.0
 	if _banner != null:
@@ -2364,8 +2384,6 @@ func _hide_all() -> void:
 	_dog_mm.visible_instance_count = 0
 	_dog_mmi.visible = false
 	_dn = 0
-	_wild0 = 0
-	_wild_n = 0
 	_bike_mm.visible_instance_count = 0
 	_bike_mmi.visible = false
 	_ped_mm.visible_instance_count = 0
@@ -3014,7 +3032,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		var mdt := dt + m.acc
 		m.acc = 0.0
 		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > BUMP_AGAIN \
-				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh):
+				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh, _car_half):
 			_bump(m, car2)
 		if ped and m.bump > 0.0:
 			_bump_step(m, mdt, kd, car2, ahead, has_car)
@@ -3075,7 +3093,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				if slot0 + idx < PEDZIK_CAP:
 					_ped_box = _ped_box.expand(_put_rider(_ped_buf, slot0 + idx, m, false))
 			elif rider:
-				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.shape)
+				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, _bike_alpha(m))
 				_bbox = _bbox.expand(m.p3)
 			else:
 				put(_gbuf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.tr)
@@ -3318,8 +3336,6 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		if _dn < DOG_CAP:
 			_ball_slot = _dn
 		_add_dog(ball, 0.0, Vector3(0.6, 0.6, 0.45), Color("#e8f23a"), SQUAT)
-	_wild0 = _dn
-	_put_wild()
 	_dog_mm.visible_instance_count = _dn
 	if _dn > 0:
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
@@ -3340,7 +3356,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		n = _dock_n
 		bbox = _dock_box
 		for r in _riders:
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, r.shape)
+			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
 			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
 			n += 1
 	else:
@@ -3350,7 +3366,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		for r in _riders:
 			if n >= BIKE_CAP:
 				break
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, r.shape)
+			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
 			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
 			n += 1
 		var first := n
@@ -3406,7 +3422,7 @@ func _put_docks(from: int, mask: int) -> int:
 				break
 			var q: Vector2 = (dock["at"] as Vector2) + dir * (k - int(dock["n"]) * 0.5) * 0.75
 			var at := Vector3(q.x, _ground(q), q.y)
-			put(_bike_buf, n, at, atan2(dir.y, -dir.x), Vector3.ONE, Color.WHITE, PARKED)
+			put(_bike_buf, n, at, atan2(dir.y, -dir.x), Vector3.ONE, Color.WHITE, RiderModels.city_alpha(PARKED, 0, true))
 			_bike_box = AABB(at, Vector3.ZERO) if n == from else _bike_box.expand(at)
 			n += 1
 	return n
@@ -3420,47 +3436,9 @@ func _infl_fixed() -> Vector3:
 	return _infl["p3"]
 
 
-## The wild boars' instances (dziki.gd `draw`): each [at, yaw, scale, coat], written after the
-## last full write's dogs (`_wild0`) and sent at once; an empty list takes them away (and the
-## Dogs node goes when nothing else is in it). The dogs' own per-step writes go to their slots
-## below `_wild0` (`_step_dogs`, the ball, the steps' dog), so the two never overwrite each other.
-func set_wild(list: Array) -> void:
-	_wild = list
-	if _dog_mm == null:
-		return
-	_dn = _wild0
-	_put_wild()
-	_dog_mm.visible_instance_count = _dn
-	if _dn > 0:
-		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dog_aabb()
-	_dog_mmi.visible = _dn > 0
-
-
-## The boars from `_wild0` on, at most WILD_MAX; their own box.
-func _put_wild() -> void:
-	_wild_n = 0
-	for k in mini(_wild.size(), WILD_MAX):
-		var w: Array = _wild[k]
-		var at: Vector3 = w[0]
-		put(_dog_buf, _dn, at, float(w[1]), w[2], w[3], SQUAT)
-		_wbox = AABB(at, Vector3.ZERO) if _wild_n == 0 else _wbox.expand(at)
-		_dn += 1
-		_wild_n += 1
-
-
-## The Dogs MultiMesh's box: the dogs' (`_dbox`, when there are any) and the boars' (`_wbox`, when
-## there are any), grown by the figures' size.
-func dog_box() -> AABB:
-	var b := _dbox
-	if _wild_n > 0:
-		b = _wbox if _wild0 == 0 else _dbox.merge(_wbox)
-	return b
-
-
+## The Dogs MultiMesh's box, grown by the figures' size.
 func _dog_aabb() -> AABB:
-	var b := dog_box()
-	return b.grow(1.5).expand(b.end + Vector3(0, 1.5, 0))
+	return _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
 
 
 func _add_dog(at: Vector3, yaw: float, sc: Vector3, paint: Color, shape: int) -> void:
@@ -3585,12 +3563,18 @@ func _hyrax_loop() -> void:
 
 # --- Schodki nad Wisłą, Phase B (boulevard_life.gd) ---------------------------------------------
 
+## The Christmas set stands (map_builder.gd `show_xmas`): the rink, the market and Wiecha's lights have people.
+func _xmas() -> bool:
+	return map == null or map.get(&"xmas_shown") != false
+
+
 ## The view is near the steps and the street life is up at this hour.
 func _blvd_near(eye: Vector2) -> bool:
 	_blvd_on = amount > 0.0 and BoulevardLife.active(_hour) and eye.distance_to(BoulevardLife.C) < BoulevardLife.NEAR_R
 	_kl_on = amount > 0.0 and not _blvd_on and KladkaLife.near(eye, _hour)
-	var wx_near := amount > 0.0 and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
-	_jm_on = amount > 0.0 and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
+	var xmas := _xmas()
+	var wx_near := amount > 0.0 and xmas and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
+	_jm_on = amount > 0.0 and xmas and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
 			and not (wx_near and eye.distance_to(WiechaLife.centre()) < eye.distance_to(JarmarkLife.centre()))
 	_wx_on = wx_near and not _jm_on
 	_nb_on = amount > 0.0 and not (_blvd_on or _kl_on or _jm_on or _wx_on) and NorblinLife.near(eye, _hour)
@@ -3694,7 +3678,7 @@ func _write_scooters() -> void:
 		var q := f[0] as Vector2
 		# a skater carries his board's lift off the plaza's paving (never on the footbridge's deck)
 		var at := Vector3(q.x, _ground(q) + float(f[4]) if f.size() > 4 else _life_y(q), q.y)
-		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, float(f[2]))
+		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, RiderModels.roller_alpha(int(f[2]), (f[3] as Color).to_rgba32()))
 		box = AABB(at, Vector3.ZERO) if i == 0 else box.expand(at)
 	_scoot_mm.visible_instance_count = n
 	if n > 0:
@@ -3826,33 +3810,7 @@ func _kolka_centre() -> Vector2:
 	return Vector2((a[0] as Vector3).x, (a[0] as Vector3).z)
 
 
-## The club's members now: gathered at the start, running in rows of three, back at the start.
-func kolka_figures(car2: Vector2) -> Array:
-	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
-	_kolka_members(int(cal.get("date", 0)))
-	var out: Array = []
-	var length: float = _kolka["len"]
-	var lead := _kolka_lead(length)
-	var still := _kolka_state == "gather" or lead >= 2.0 * length
-	for m: Dictionary in _kolka["members"]:
-		if still:
-			var a: Array = _kolka_at(0.0)
-			var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2.from_angle(float(m["a"])) * (1.5 + int(m["row"]) * 0.5)
-			if car2 != Vector2.INF:
-				q = clear_of_car(q, car2)
-			out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), float(m["a"]) + PI, m["shirt"], m["tr"]])
-			continue
-		var s := clampf(lead - int(m["row"]) * 1.3 - float(m["back"]), 0.0, 2.0 * length)
-		var a: Array = _kolka_at(s)
-		var dir: Vector2 = a[1]
-		var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2(-dir.y, dir.x) * float(m["lat"])
-		if car2 != Vector2.INF:
-			q = clear_of_car(q, car2)
-		out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), atan2(-dir.x, -dir.y), m["shirt"], m["tr"]])
-	return out
-
-
-## Kolka's members into the step's guest lists (kolka_figures without its arrays; the date as the
+## Kolka's members into the step's guest lists (the date as the
 ## last tick read it), each also kept in _kf_pos and _kf_yaw.
 func _kolka_figs(car2: Vector2) -> void:
 	_kolka_members(_date)
@@ -4236,7 +4194,7 @@ func _soak_frame(dt: float) -> void:
 			for key in (["p2", "d2"] if m["kind"] == "dog" else ["p2"]):
 				var q: Vector2 = m[key]
 				closest = minf(closest, q.distance_to(cp))
-				if overlaps_car(q, cp, yaw):
+				if overlaps_car(q, cp, yaw, _car_half):
 					overlaps += 1
 					if overlaps <= 5:
 						print("life: OVERLAP %s at %.1f, %.1f, %.2f m from the car's middle" % [m["kind"], q.x, q.y, q.distance_to(cp)])
@@ -4264,6 +4222,11 @@ func _soak_frame(dt: float) -> void:
 	var to := _soak_target - cp
 	var d := to.length()
 	car.collision_mask = 0
+	# The rig is the car's only driver: with its own physics step on, car.gd also moved the car by
+	# `vel` (twice the rig's 25 km/h) and turned that `vel` its own way, so the movers' look ahead
+	# (the car's `vel`) pointed elsewhere than the car went and riders were cleared off the wrong
+	# line (the 23 Dec nightly's overlaps, after the winter handling's slide).
+	car.set_physics_process(false)
 	car.set("vel", Vector3.ZERO)
 	if d > 0.5:
 		var stepm := minf(d, 7.0 * dt)
@@ -4696,13 +4659,13 @@ func _write_scoots() -> void:
 
 ## Fun drives lane C: whether the car at `rel` from a rider (him minus it), moving `car_v` at `kmh`,
 ## is driving at him: ahead of its back, within BUMP_LINE of its line, a clearing step or two ahead.
-static func bumped(rel: Vector2, car_v: Vector2, kmh: float) -> bool:
+static func bumped(rel: Vector2, car_v: Vector2, kmh: float, half := CAR_HALF) -> bool:
 	var speed := car_v.length()
 	if kmh < BUMP_KMH or speed < 0.1:
 		return false
 	var fwd := car_v / speed
 	var along := rel.dot(fwd)
-	return along >= -CAR_HALF.y and along <= CAR_HALF.y + CLEAR + speed * MOVE_TICK * 2.0 \
+	return along >= -half.y and along <= half.y + CLEAR + speed * MOVE_TICK * 2.0 \
 			and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < BUMP_LINE
 
 
@@ -4867,7 +4830,7 @@ func _walker_dive() -> void:
 	if veh.size() < 6 or bool(veh[2]) or veh[0] == Vector3.INF or not veh[5] is Vector3:
 		return
 	var v: Vector3 = veh[5]
-	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), CAR_HALF.x)
+	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), _car_half.x)
 	if got.is_empty():
 		return
 	walker_dives += got.size()
@@ -4908,6 +4871,12 @@ func scoot_summary() -> String:
 ## two on one deck (the second holds the speaker up), the wipeout (on its side, the rider sitting
 ## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
 static func kukuryznik_mesh() -> ArrayMesh:
+	var family := kukuryznik_family()
+	return Models.figure(family_mesh(family[0], family[1]), "corn")
+
+
+## Its boxes for `family_mesh`, [parts, the four shapes]: stage_props.gd draws a stopped one with them.
+static func kukuryznik_family() -> Array:
 	var deck := [Color("#2a2c30"), Models.FIXED]
 	var tyre := [Models.TYRE, Models.FIXED]
 	var metal := [Color("#3a3b3f"), Models.FIXED]
@@ -4949,7 +4918,7 @@ static func kukuryznik_mesh() -> ArrayMesh:
 			[Vector3(0.6, 1.22, 0.1), Vector3(0.42, 0.56, 0.28)], [Vector3(0.84, 1.45, 0.08), Vector3(0.1, 0.42, 0.1)],
 			[Vector3(0.6, 1.62, 0.08), Vector3(0.24, 0.24, 0.24)], [Vector3(0.6, 1.68, 0.13), Vector3(0.3, 0.22, 0.28)]]
 	var phone := up + standing + [Z, Z, Z, [Vector3(0.75, 1.64, 0.02), Vector3(0.04, 0.15, 0.08)]]
-	return family_mesh(parts, [solo, duo, gleba, phone])
+	return [parts, [solo, duo, gleba, phone]]
 
 
 func _exit_tree() -> void:

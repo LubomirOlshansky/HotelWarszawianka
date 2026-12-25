@@ -1,0 +1,10 @@
+{
+ "checked": "2026-12-25",
+ "source": "OpenStreetMap through centrum.json; Street View and photos of the bridge",
+ "streets": {
+  "Most Śląsko-Dąbrowski": {
+   "bus": [],
+   "note": "trams both ways in the middle of the carriageway; buses run too but no line was looked up, so the reel has none"
+  }
+ }
+}

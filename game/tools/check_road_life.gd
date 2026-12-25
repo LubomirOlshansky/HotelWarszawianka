@@ -33,11 +33,16 @@ extends SceneTree
 ##   7. stage 3, the wreck towed: a fender bender with a laweta in the ambulance's place (its
 ##      operator in the paramedic's) keeps the hit car and the laweta apart on 60 real spots, and
 ##      on the test road the laweta takes the hit car away the same way.
+##   8. the police after someone else (street_pursuit.gd): on the test road the Pasatini and the patrol
+##      come from behind and pass the player close together, the Pasatini slowed by no siren, with no
+##      toast, radio or respect; both cars leave out of sight, the emergency slot is theirs alone, none
+##      sets off without a spare police unit, and one over in view puts its lights off first.
 ## Prints "check_road_life: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_road_life.gd [-- --verbose]
 
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
+const Pursuit := preload("res://scripts/street_pursuit.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -49,6 +54,8 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Models := preload("res://scripts/models.gd")
 const BUBBLE := 70
+## A road of 300 + 500 m, and one that turns off it at 300 m.
+const PASS_NODES: Array[Vector2] = [Vector2(0, 0), Vector2(300, 0), Vector2(800, 0), Vector2(300, 700)]
 
 
 ## police.gd for the ambulance: its car from the pool, lights on; and its leaving.
@@ -73,6 +80,18 @@ class Police extends Node:
 	func scene_leave(d) -> void:
 		if d != null and d.active:
 			traffic.remove(d)
+
+	## Units left for a chase of the player: false, and no pursuit sets off (police.gd PURSUIT_SPARE).
+	var spare := true
+
+	func pursuit_car(e: int, lane: int, s: float):
+		var d = traffic.add_police(e, lane, s) if spare else null
+		if d != null:
+			traffic.set_lights(d, true)
+		return d
+
+	func pursuit_leave(d) -> void:
+		scene_leave(d)
 
 
 ## What road_life.gd's install reads (game_ctx.gd's fields it uses).
@@ -138,8 +157,12 @@ func _run() -> void:
 	await _check_sober(map, digest, 0.5, "stop")
 	await _check_sober(map, digest, 0.0, "past")
 	await _check_sober(map, digest, 0.5, "stop", 120)
+	await _check_pursuit(map, digest)
+	await _check_pursuit_ends(map, digest)
 	await _check_wedding(map, digest)
 	await _check_elka(map, digest)
+	await _check_elka_stall(map, digest)
+	await _check_passes(map)
 	if problems.is_empty():
 		print("check_road_life: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -275,7 +298,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for k in ["names", "rejected"]:
 		banned.append_array(deny.get(k, []))
 	var counts := {}
-	for group: String in ["taxi_check", "tow_scene", "road_life", "delivery_scene", "sober_check"]:
+	for group: String in ["taxi_check", "tow_scene", "road_life", "delivery_scene", "sober_check", "caught_scene"]:
 		var by_tag := {}
 		for l: Array in all.get(group, []):
 			var only: String = (l[2] as Dictionary).get("only", "") if l.size() > 2 else ""
@@ -296,9 +319,12 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for p: Array in CrashScenes.TOW_PEOPLE:
 		if int(counts["tow_scene"].get(p[0], 0)) < 3:
 			problems.append("tow_scene: %d lines for %s (want 3+)" % [int(counts["tow_scene"].get(p[0], 0)), p[0]])
+	for p: Array in CrashScenes.CAUGHT_PEOPLE:
+		if int(counts["caught_scene"].get(p[0], 0)) < 3:
+			problems.append("caught_scene: %d lines for %s (want 3+)" % [int(counts["caught_scene"].get(p[0], 0)), p[0]])
 	for tag: String in ["amb_behind", "amb_thanks", "amb_block", "amb_hit", "medic_block", "medic_hit", "medic_thanks", "green",
 			"fire_behind", "fire_thanks", "fire_block", "fire_hit", "fireman_block", "fireman_hit", "fireman_thanks",
-			"elka_instructor", "elka_learner", "elka_honked", "wedding", "wedding_guest", "wed_guest"]:
+			"elka_instructor", "elka_learner", "elka_honked", "stall_learner", "stall_instructor", "wedding", "wedding_guest", "wed_guest"]:
 		if not counts["road_life"].has(tag):
 			problems.append("road_life: no line for %s" % tag)
 	for p: Array in CrashScenes.DELIVERY_PEOPLE + [["honked"]]:
@@ -310,12 +336,12 @@ func _check_lines(digest: PackedStringArray) -> void:
 	var radio := {}
 	for l: Array in all.get("radio_host", []):
 		var only = (l[2] as Dictionary).get("only", "") if l.size() > 2 else ""
-		if only in ["taxi_check", "ambulance", "ambulance_hit", "tow", "fire", "sober", "wedding"]:
+		if only in ["taxi_check", "ambulance", "ambulance_hit", "tow", "fire", "sober", "wedding", "caught"]:
 			radio[only] = int(radio.get(only, 0)) + 1
 			if not String(l[0]).contains("{street}") or not String(l[1]).contains("{street}"):
 				problems.append("radio %s line without {street}: %s" % [only, l[0]])
 			_line_ok("radio_host", l, banned, 200)
-	for tag: String in ["taxi_check", "ambulance", "ambulance_hit", "tow", "fire", "sober", "wedding"]:
+	for tag: String in ["taxi_check", "ambulance", "ambulance_hit", "tow", "fire", "sober", "wedding", "caught"]:
 		if int(radio.get(tag, 0)) < 2:
 			problems.append("radio_host: %d %s lines (want 2+)" % [int(radio.get(tag, 0)), tag])
 	digest.append("lines taxi %d, tow %d, road %d, radio %s" % [all.get("taxi_check", []).size(), all.get("tow_scene", []).size(), all.get("road_life", []).size(), radio])
@@ -570,6 +596,7 @@ func _life(map: Node3D, respect: int) -> Array:
 		problems.append("ambulance: install refused with traffic and police")
 	life.hospitals = [{"name": "Szpital Testowy", "pos": Vector3(1195.0, 0.0, 0.0), "children": false}]
 	life.honk_on = false
+	life.pursuit.on = false  # its own checks send it
 	life.fire_share = 0.0
 	life.log_on = verbose
 	life.set_process(false)
@@ -1351,6 +1378,157 @@ func _check_sober(map: Node3D, digest: PackedStringArray, tipsy: float, how: Str
 	await process_frame
 
 
+## A road life whose player drives east at `speed` m/s by the centre line from x 300, the camera over them.
+func _pursuit_life(map: Node3D, speed: float) -> Array:
+	var bits := _life(map, Ladder.threshold(1) + 40)
+	(bits[0] as RoadLife).ambulance_on = false
+	(bits[7] as Array)[0] = speed
+	(bits[1] as Traffic).player_on_road = true
+	(bits[1] as Traffic).player_vel = Vector3(speed, 0.0, 0.0)
+	_pursuit_frame(bits, 0.0)
+	return bits
+
+
+func _pursuit_frame(bits: Array, moved: float) -> void:
+	var car: Node3D = bits[2]
+	var x := 300.0 if moved == 0.0 else car.global_position.x + moved
+	car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, 0.0, (bits[0] as RoadLife).graph.lane_offset(0, 0)))
+	(bits[1] as Traffic).player_pos = car.global_position
+	_pursuit_view(bits, x + 8.0)
+
+
+func _pursuit_view(bits: Array, x: float) -> void:
+	var cam: Camera3D = bits[6]
+	cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(x, 50.0, 40.0)).looking_at(Vector3(x, 0.0, 0.0), Vector3.UP)
+	cam.make_current()
+	cam.reset_physics_interpolation()
+	(bits[1] as Traffic)._update_view()
+
+
+func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
+	var bits := _pursuit_life(map, 10.0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var sfx: Fakes.Sfx = bits[5]
+	var paints: Array[Color] = []
+	life.pursuit.seen = func(paint: Color) -> void: paints.append(paint)
+	life.police.spare = false
+	_want(not life.pursuit.send(false) and life.pursuit.out.is_empty(), "pursuit: it took a unit a chase of the player needs")
+	life.police.spare = true
+	life.graph.e_lanes[0] = 1
+	_want(not life.pursuit.send(false), "pursuit: it set off where nobody can get past the player")
+	life.graph.e_lanes[0] = 2
+	# A slow town car in their way, which only the siren may move.
+	var town := traffic.add_car(0, 0, 420.0, 0, Color.WHITE)
+	town.speed_factor = 0.6
+	if not life.pursuit.send(false):
+		problems.append("pursuit: none set off on the test road")
+		_free(bits)
+		return
+	var runaway: Traffic.Driver = life.pursuit.out["runaway"]
+	var patrol: Traffic.Driver = life.pursuit.out["patrol"]
+	var paint: Color = life.pursuit.out["paint"]
+	_want(runaway.kind == Traffic.Kind.TAXI and runaway.shape == Models.TAXI_PASAT and patrol.lights and not runaway.lights,
+			"pursuit: it is not a Pasatini and a lit patrol car")
+	_want(not life.send(false) and not life.send_convoy(false) and life.moment_status()["major_active"],
+			"pursuit: an ambulance or a wedding set off beside it")
+	var gaps: Array[float] = []
+	var speeds: Array[float] = []
+	var passed := -1.0
+	var both_past := false
+	var yielded := false
+	var asked := false
+	var t := 0.0
+	while t < 90.0 and not life.pursuit.out.is_empty():
+		t += 1.0 / 60.0
+		_pursuit_frame(bits, 10.0 / 60.0)
+		traffic.call("_process", 1.0 / 60.0)
+		yielded = yielded or runaway.yield_t > 0.0
+		asked = asked or town.yield_t > 0.0
+		if passed < 0.0 and runaway.pos.x > car.global_position.x:
+			passed = t
+		if patrol.active:
+			both_past = both_past or patrol.pos.x > car.global_position.x + 5.0
+			if traffic.on_screen(runaway.pos, 1.5) or traffic.on_screen(patrol.pos, 1.5):
+				gaps.append(runaway.pos.distance_to(patrol.pos))
+				speeds.append(runaway.v)
+		if roundi(t * 60.0) % 15 == 0:
+			life.step(0.25)
+			if not life.pursuit.out.is_empty():
+				_want(sfx.siren_patrol and sfx.siren.distance_to(patrol.pos) < 3.0, "pursuit: no police siren at the patrol")
+	_want(passed > 5.0 and passed < 25.0 and both_past, "pursuit: past the player after %.1f s (the patrol too: %s)" % [passed, both_past])
+	if not gaps.is_empty():
+		gaps.sort()
+		_want(gaps[0] > 7.0 and gaps[gaps.size() / 2] < 28.0 and gaps[-1] < 40.0,
+				"pursuit: the cars were %.0f-%.0f m apart in the picture" % [gaps[0], gaps[-1]])
+	_want(asked and not yielded, "pursuit: the siren moved the town %s, the Pasatini %s" % [asked, yielded])
+	_want(paints == ([paint] as Array[Color]), "pursuit: the player's sight of it was told %d times" % paints.size())
+	_want(life.pursuit.out.is_empty() and not patrol.active and not runaway.active, "pursuit: still on the road after %.0f s" % t)
+	_want((bits[4].toasts as Array).is_empty() and (bits[8] as Fakes.Radio).said.is_empty() and bits[3].respect == Ladder.threshold(1) + 40,
+			"pursuit: a toast, the radio or respect came with it")
+	_want(sfx.siren == Vector3.INF, "pursuit: its siren never stopped")
+	digest.append("pursuit: past the player in %.0f s at %.0f km/h, %.0f-%.0f m apart, gone in %.0f s" % [passed,
+			(speeds.max() if not speeds.is_empty() else 0.0) * 3.6, gaps.min() if not gaps.is_empty() else 0.0,
+			gaps.max() if not gaps.is_empty() else 0.0, t])
+	traffic.drop_parked(town)
+	_pool_whole(traffic, "pursuit")
+	_free(bits)
+	await process_frame
+
+
+## A race or a chase begins: unseen cars go at once, seen ones first drive out of the picture. A pursuit
+## too old in view calms down, and its patrol never turns to the player.
+func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
+	for mode: String in ["hushed unseen", "stuck unseen", "hushed in view", "old in view", "parted in view"]:
+		var bits := _pursuit_life(map, 0.0)
+		await process_frame
+		var life: RoadLife = bits[0]
+		var traffic: Traffic = bits[1]
+		var quiet := [false]
+		life.hushed = func() -> bool: return quiet[0]
+		if not life.pursuit.send(false):
+			problems.append("pursuit (%s): none set off" % mode)
+			_free(bits)
+			continue
+		var pursuit := life.pursuit
+		var runaway: Traffic.Driver = pursuit.out["runaway"]
+		var patrol: Traffic.Driver = pursuit.out["patrol"]
+		if not mode.ends_with("unseen"):
+			_pursuit_view(bits, runaway.pos.x - 7.0)
+		if mode in ["old in view", "parted in view"]:
+			if mode == "old in view":
+				pursuit.out["age"] = Pursuit.LIFE
+			else:
+				# The player rammed the patrol: the Pasatini is long gone.
+				pursuit.out["met"] = true
+				pursuit.out["parted"] = Pursuit.PARTED_TIME
+				_pursuit_view(bits, patrol.pos.x)
+				runaway.pos.x += Pursuit.PARTED + 20.0
+			life.step(0.25)
+			_want(not pursuit.running() and patrol.active and not patrol.lights and patrol.route.is_empty() and not runaway.flees
+					and patrol.race_accel == 0.0 and runaway.race_accel == 0.0,
+					"pursuit (%s): it did not calm down" % mode)
+		elif mode == "stuck unseen":
+			pursuit.out["age"] = Pursuit.GIVE_UP
+			life.step(0.25)
+			_want(pursuit.out.is_empty() and life.wait >= RoadLife.GAP.x, "pursuit (%s): its siren goes on, or the next one comes at once" % mode)
+		else:
+			quiet[0] = true
+			life.step(0.25)
+			_want(pursuit.out.is_empty() == (mode == "hushed unseen"), "pursuit (%s): %s" % [mode, "gone before the player's eyes" if pursuit.out.is_empty() else "still there"])
+		_pursuit_view(bits, 9000.0)
+		life.step(0.25)
+		_want(pursuit.out.is_empty() and not patrol.active, "pursuit (%s): its patrol stayed out of sight" % mode)
+		if runaway.active:
+			traffic.drop_parked(runaway)
+		_pool_whole(traffic, "pursuit (%s)" % mode)
+		_free(bits)
+		await process_frame
+	digest.append("pursuit leaves for a race and calms down in view")
+
+
 ## The wedding convoy just ahead of the player on the test road: WED_CARS dressed cars in one
 ## column in the kerb lane, all to one church, never through a red; near the player they honk and
 ## shout; the player's horn by them is a guest's (+1, once).
@@ -1423,6 +1601,135 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 		if d.active:
 			traffic.remove(d)
 	_pool_whole(bits[1], "wedding")
+	_free(bits)
+	await process_frame
+
+
+## An ambulance's or a fire engine's way runs past the player and on along their road.
+func _check_passes(map: Node3D) -> void:
+	var rows: Array = []
+	for row: Array in [[0, 1, "Testowa"], [1, 2, "Testowa"], [1, 3, "Boczna"]]:
+		var a := PASS_NODES[row[0]]
+		var b := PASS_NODES[row[1]]
+		rows.append({"a": row[0], "b": row[1], "p": [a.x, a.y, b.x, b.y], "k": "primary", "n": 2, "lw": 3.25, "o": 1.6,
+				"v": 13.9, "s0": 1.0, "s1": a.distance_to(b) - 1.0, "name": row[2]})
+	var nodes: Array = []
+	for at in PASS_NODES:
+		nodes.append_array([at.x, at.y])
+	var bits := _life(map, 0)
+	var life: RoadLife = bits[0]
+	life.graph = LaneGraph.new({"nodes": nodes, "scc": [1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": rows}, map)
+	var road := {"e": 1, "s": 60.0}  # the player, past the junction
+	_want(life.passes(0, 250.0, life.graph.distances_to(2), road, RoadLife.PAST), "an ambulance's way past the player is refused")
+	_want(not life.passes(0, 250.0, life.graph.distances_to(3), road, RoadLife.PAST),
+			"an ambulance is sent the way that turns off behind the player")
+	_want(not life.passes(0, 250.0, life.graph.distances_to(2), road, RoadLife.PAST, 3), "two lanes counted as three")
+	_free(bits)
+	await process_frame
+
+
+## An Elka is put at a red light on the player's way, out of view and only in a free lane; it stands until the
+## light is green and the player sees it, hops, and drives on as ordinary traffic within the same green.
+## Waiting there it holds nobody back, and with another moment due at the green it just drives off.
+func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
+	var bits := _life(map, 0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var cam: Camera3D = bits[6]
+	var g := life.graph
+	life.elka_on = true
+	life.stall_on = true  # the rules hold also in a build that ships with it off (STALL_ON)
+	var at := g.point_at(0, 100.0, g.lane_offset(0, 0))
+	car.global_position = Vector3(at.x, 0.0, at.y)
+	car.rotation.y = -PI * 0.5
+	traffic.player_pos = car.global_position
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([185.0, 0.0, 0.0])
+	var look := func(x: float) -> void:
+		cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(x, 50.0, 0.0)).looking_at(Vector3(x, 0.0, 0.0), Vector3.FORWARD)
+		cam.size = 40.0
+		traffic._update_view()
+	var driving := [car.global_position, 36.0, false, 10.0]
+	look.call(100.0)
+	g.clock = 1.0
+	_want(not life._stall_place(driving), "elka stall: placed at a green light")
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	look.call(181.0)
+	_want(not life._stall_place(driving), "elka stall: placed in plain view")
+	look.call(100.0)
+	life._recency.seen[RoadLife.STALL] = life._recency.clock
+	life._stall_wait = 0.0
+	life._stall_step(RoadLife.TICK, driving)
+	_want(life.stall.is_empty(), "elka stall: twice within the kind's rest")
+	life._recency.seen.clear()
+	life._stall_wait = 0.0
+	life._stall_step(RoadLife.TICK, driving)
+	if life.stall.is_empty():
+		problems.append("elka stall: none at a red light with a free lane")
+	else:
+		var d: Traffic.Driver = life.stall["d"]
+		_want(traffic.elka_count == 1, "elka stall: not counted")
+		_want(not bool(life.moment_status()["small_waiting"]), "elka stall: a learner at a red light holds the street's beat")
+		_want(not life._stall_place(driving), "elka stall: a second car in the same place")
+		var tick := func() -> void:
+			for i in 15:
+				traffic._process(1.0 / 60.0)
+				await process_frame
+			life._stall_step(RoadLife.TICK, driving)
+		g.clock = LaneGraph.CYCLE + 0.5
+		var from := d.pos
+		for i in 8:
+			await tick.call()
+		_want(d.pos.distance_to(from) < 0.3 and float(life.stall["t"]) < 0.0, "elka stall: played with nobody watching")
+		look.call(181.0)
+		life.sees = func(_at: Vector3, _from: Vector3) -> bool: return false
+		await tick.call()
+		_want(float(life.stall["t"]) < 0.0, "elka stall: played behind a roof")
+		life.sees = Callable()
+		var near := g.point_at(0, 172.0, g.lane_offset(0, 0))
+		car.global_position = Vector3(near.x, 0.0, near.y)
+		traffic.player_pos = car.global_position
+		driving[0] = car.global_position
+		driving[1] = 0.0
+		var again: Dictionary = life.stall.duplicate()
+		await tick.call()
+		_want(bool(life.moment_status()["small_waiting"]) or not life._recency.needs_observation(), "elka stall: the beat not told")
+		_want(not life.stall.is_empty() and float(life.stall["t"]) >= 0.0 and d.indicator == Traffic.Indicator.HAZARDS,
+				"elka stall: nothing happened at the green in front of the player")
+		life.honk(car.global_position)
+		life._clock += 10.0
+		life.honk(car.global_position)
+		_want(life.stall.is_empty() or int(life.stall["left"]) == RoadLife.STALL_HOPS + 1, "elka stall: the horn costs one hop, once")
+		var ticks := 0
+		var moved := from.distance_to(d.pos)
+		while not life.stall.is_empty() and ticks < 60:
+			await tick.call()
+			ticks += 1
+			if not life.stall.is_empty():
+				moved = from.distance_to(d.pos)
+		_want(life.stall.is_empty() and ticks * RoadLife.TICK < 9.0, "elka stall: it stood for %.1f s" % (ticks * RoadLife.TICK))
+		_want(moved > 1.5 and moved < 9.0, "elka stall: it hopped %.1f m" % moved)
+		_want(not life._recency.rested(RoadLife.STALL), "elka stall: seen and not remembered")
+		_want(not d.active or (not d.persistent and d.stun <= 0.0 and d.indicator != Traffic.Indicator.HAZARDS),
+				"elka stall: not let go as ordinary traffic")
+		digest.append("elka stall: %.1f m in %.1f s" % [moved, ticks * RoadLife.TICK])
+		# Somebody else's moment is due as the light goes green: this one drives off without a word.
+		if d.active:
+			life._recency = Rules.Recency.new()
+			life.peers.assign([func() -> Dictionary:
+				return Rules.Recency.new().status(false, false, Rules.prepare_site("other", 0, Vector2.ZERO, 0.0, false))])
+			life.stall = again
+			g.clock = LaneGraph.CYCLE + 0.5
+			life._stall_step(RoadLife.TICK, driving)
+			_want(life.stall.is_empty() and d.indicator != Traffic.Indicator.HAZARDS, "elka stall: played into another moment")
+			life.peers.clear()
+		if d.active:
+			traffic.remove(d)
+	_want(traffic.elka_count == 0, "elka stall: the count is off")
+	_pool_whole(bits[1], "elka stall")
 	_free(bits)
 	await process_frame
 

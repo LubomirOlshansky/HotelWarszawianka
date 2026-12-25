@@ -633,10 +633,6 @@ func _abort() -> void:
 	hud.abort_pressed.emit()
 
 
-func _ph() -> int:
-	return tj.phase
-
-
 func _is_phase(ph: int) -> bool:
 	return tj.phase == ph
 
@@ -1085,7 +1081,7 @@ func _d_run() -> void:
 	_by(ring, 12.0, 5.9)
 	_ok(_stays_stage(Trend.Stage.PICKUP, 1.4), "not picked up before 1.4 s")
 	_ok(_until_stage(Trend.Stage.DELIVER, 0.2), "picked up by 1.6 s")
-	_ok(_toast("Odbiór na aplikację: kolejka przepuszcza kuriera", "App pickup: the queue lets the courier through"), "the pickup's toast")
+	_ok(_toast("Kolejka przepuszcza kuriera", "The queue lets the courier through"), "the pickup's toast")
 	_ok(_ring_is(door, PINK, true) and tj.has_target() and _near(tj.target_position(), door) and _near(tj.stop_spot(), door), "the ring and the target move to the door, waving")
 	_by(door, 200.0, 12.0)
 	_secs(0.5)
@@ -1308,7 +1304,7 @@ func _f_czwarty() -> void:
 	_frame()
 	_ok(_status("CZWARTY · ODBIÓR", "Stań pod drzwiami gracza", "Stop at the player's door") and hud.tint == TEAL, "the pickup's status")
 	_pick_up(1.5)
-	_ok(_toast("Jest! Na kort, grają bez ciebie", "Got them! To the court, they're starting without you") and _ring_is(_kerb_ring(a), TEAL, true), "picked up: the toast, the ring at the court")
+	_ok(_toast("Jest! Na kort, grają bez ciebie", "Got them! To the court, they've started") and _ring_is(_kerb_ring(a), TEAL, true), "picked up: the toast, the ring at the court")
 	_secs(0.5)
 	_ok(_status("CZWARTY → PADELNIA", "Jedź do turkusowego światła", "Head for the teal beacon") and hud.count == "6:59" and hud.tint == TEAL, "the way: title, hint, 6:59")
 	var m0 := wallet.money
@@ -1733,7 +1729,7 @@ func _mlask_run(cold: bool, late: bool, close_by_clock := false) -> void:
 	_frame()
 	_ok(_status("MLASK · DUBAJSKA", "Stań przy kolejce", "Stop by the queue") and hud.tint == ORANGE, "the pickup's status")
 	_pick_up(1.5)
-	_ok(_toast("Kolejka przepuszcza: to dla Kebabula! Wieź, póki ciepłe", "The queue lets you through: it's for Kebabulo! Bring it warm") and _ring_is(vr, ORANGE, true), "picked up: the toast, the ring at the van")
+	_ok(_toast("Dla Kebabula! Wieź, póki ciepłe", "For Kebabulo! Bring it warm") and _ring_is(vr, ORANGE, true), "picked up: the toast, the ring at the van")
 	_secs(0.5)
 	_ok(_status("MLASK → KEBABULO", "Do vana Kebabula, póki ciepłe", "To Kebabulo's van while it's warm") and hud.count == "4:59" and hud.tint == ORANGE, "the way to the van: title, hint, 4:59")
 	tj._clock = 301.0
@@ -2061,11 +2057,11 @@ func _i_dzemini() -> void:
 	var m0 := wallet.money
 	var r0 := wallet.respect
 	_press(0)
-	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Dżemini: kebab dla Kebabula, Świętokrzyska", "Dżemini: a kebab for Kebabulo, on Świętokrzyska") and _ring_is(shop, ORANGE, false), "JADĘ: the toast, the orange ring at the shop's kerb")
+	_ok(_in_stage(Trend.Stage.PICKUP) and _toast("Kebab dla Kebabula, Świętokrzyska", "A kebab for Kebabulo, Świętokrzyska") and _ring_is(shop, ORANGE, false), "JADĘ: the toast, the orange ring at the shop's kerb")
 	_frame()
 	_ok(_status("DŻEMINI · ODBIÓR", "Stań przy kolejce", "Stop by the queue"), "the pickup's status")
 	_pick_up(1.5)
-	_ok(_toast("Agent: „Na pewno kebab? Mogę też napisać o nim wiersz.”", "The agent: \"Sure about the kebab? I can also write a poem about it.\""), "picked up: the agent's toast")
+	_ok(_toast("Agent: „Kebab? Mogę napisać o nim wiersz.”", "Agent: \"A kebab? I can write it a poem.\""), "picked up: the agent's toast")
 	_secs(0.5)
 	_ok(_status("DŻEMINI → KEBABULO", "Do vana Kebabula, póki ciepłe", "To Kebabulo's van while it's warm"), "the way: DŻEMINI → KEBABULO")
 	var vr: Vector3 = tj.van["ring"]
@@ -2191,7 +2187,7 @@ func _kawa_ride(late: bool, glow_after_wall: bool) -> void:
 	var f_bike := _frames
 	_ok(car.models.slice(n_models) == ["bike"] and car.resets == resets0 + 1 and car.copies == copies0 + 1 and tj._parked != null and tj._parked.get_parent() == world \
 			and _near(tj._parked.global_position, car.global_position), "the bike: the car stopped once, one copy of it left standing at its place in the world")
-	_ok(_toast("Rower z ROWERILO! Zuzia czeka w KROPCE.", "A ROWERILO bike! Zuzia's waiting at KROPKA."), "the bike's toast")
+	_ok(_toast("Rower z ROWERILO! Zuzia czeka w KROPCE.", "Got a bike! Zuzia's waiting at KROPKA."), "the bike's toast")
 	_ok(_sub() == "stop" and _near(tj.target_position(), _terrain(STOP_DOORS[0])), "the first café is the target")
 	_secs(0.5)
 	_ok(hud.count == "3:59" and hud.status_title == "KAWA 0/4 → KROPKA.", "the clock from 4:00, the first café's status")
@@ -2238,8 +2234,8 @@ func _kawa_ride(late: bool, glow_after_wall: bool) -> void:
 		if own:
 			paid_expect += price
 		_ok(wallet.money == (m - price if own else m), "café %d: the coffee is paid for from the wallet" % i)
-		_ok(_toast("Pieczątka %d/4! %s, %s: %s" % [i + 1, CAFES[i][0], CAFES[i][2], ("-%d zł" % price) if own else "na koszt Zuzi"],
-				"Stamp %d/4! %s, %s: %s" % [i + 1, CAFES[i][0], CAFES[i][3], ("-%d zł" % price) if own else "Zuzia's treat"]), "café %d: the stamp's toast" % i)
+		_ok(_toast("%d/4 %s · %s" % [i + 1, CAFES[i][0], ("-%d zł" % price) if own else "na koszt Zuzi"],
+				"%d/4 %s · %s" % [i + 1, CAFES[i][0], ("-%d zł" % price) if own else "Zuzia's treat"]), "café %d: the stamp's toast" % i)
 		if i == 0:
 			var joke: Array = CoffeeRun.STOPS[0]["line"]
 			_ok(hud.status == joke[0] and hud.hint_en == joke[1], "the café's joke is the status hint")
@@ -2300,7 +2296,7 @@ func _j_kawa() -> void:
 	var c0 := calls.closed
 	_press(0)
 	_ok(_in_stage(Trend.Stage.DELIVER) and _sub() == "dock" and _near(tj.target_position(), _terrain(DOCK)) and tj.target_colour() == BROWN, "JADĘ: the dock leg, the dock at the terrain height, the brown target")
-	_ok(_toast("Kawowy rajd: jedź do stacji ROWERILO przy Elektrowni", "Coffee run: drive to the ROWERILO dock by Elektrownia") and calls._held() and calls.closed == c0 + 1, "the toast, the rescue line paused and closed")
+	_ok(_toast("Po rower: ROWERILO, Elektrownia", "Get a bike: ROWERILO, Elektrownia") and calls._held() and calls.closed == c0 + 1, "the toast, the rescue line paused and closed")
 	wallet.money = 500
 	_kawa_ride(false, true)
 	_ok(not tj.kawa_idle() and tj.idle(), "after a run Zuzia rests: idle() but not kawa_idle()")
@@ -3506,7 +3502,8 @@ func _q_padel_story() -> void:
 	tj.invites["padel"] = ["Padel na Desce", "Padel at the Deck"]
 	tj.invites["kawa"] = ["Kawowy rajd", "Coffee run"]
 	tj.story_finished = func(id: String) -> void: finished.append(id)
-	tj.enter_padel = func(_d: Dictionary) -> void: pass
+	var court := {}
+	tj.enter_padel = func(d: Dictionary) -> void: court.merge(d, true)
 	_hour(18.25, 1)
 	_deska_go()
 	_ok(tj.run_story == "padel", "the DESKA call is Kuba's chapter (run_story '%s')" % tj.run_story)
@@ -3537,7 +3534,13 @@ func _q_padel_story() -> void:
 	_frame()
 	# Build 20 plan T2: late to Kuba's chapter, the match is still played (it was a card and no match).
 	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "arcade", "late to Kuba's chapter: the match is still played")
+	# The court's result card said +0 zł and the city paid 61 (play test, 2026-12-24): one sum for both.
+	var told: Dictionary = court["reward"].call(1, 2)
+	var z0 := wallet.money
+	var r0 := wallet.respect
 	tj.arcade_done(1, 2, {})
+	_ok(int(told["zl"]) > 0 and int(told["zl"]) == wallet.money - z0 and int(told["respect"]) == wallet.respect - r0,
+			"the court's card says %s, the wallet got %d zł and %d respect" % [told, wallet.money - z0, wallet.respect - r0])
 	_ok(finished == ["padel"] and tj.ended_result != Activity.Result.NONE or (_in_stage(Trend.Stage.RESULT) and tj.result == Activity.Result.SILVER),
 			"late, lost 1:2: the chapter counts (silver; finished %s)" % [finished])
 	_press(0)

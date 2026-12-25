@@ -39,6 +39,7 @@ const CityLife := preload("res://scripts/city_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const First10 := preload("res://scripts/first10.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Settings := preload("res://scripts/settings.gd")
@@ -104,6 +105,7 @@ func _run() -> void:
 		problems.append("cold lean setup did not build just the two lean body meshes")
 	_check_road_meshes()
 	_check_look_tables()
+	_check_liveries()
 	_check_custom_packing()
 	await _check_spawn_contract(data, map, cam)
 	_check_avoidance_reset(traffic)
@@ -261,8 +263,8 @@ func _check_road_meshes() -> void:
 		_check_family("TAXI " + level, Models.traffic_mesh(Traffic.Kind.TAXI, rich), 468 if rich else 384, 0x7fffffff)
 		_check_family("POLICE " + level, Models.police_mesh(rich), 780 if rich else 698, 2163 if rich else 1366)
 		_check_family("VAN " + level, Models.traffic_mesh(Traffic.Kind.VAN, rich), 560 if rich else 452, 1400 if rich else 1049, Traffic.Kind.VAN)
-		_check_family("BUS day " + level, Models.bus_mesh(rich), 780 if rich else 700, 1600 if rich else 1528, Traffic.Kind.BUS)
-		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 820 if rich else 740, 1750 if rich else 1723, Traffic.Kind.BUS)
+		_check_family("BUS day " + level, Models.bus_mesh(rich), 1860 if rich else 1430, 3610 if rich else 2830, Traffic.Kind.BUS)
+		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 1900 if rich else 1470, 3710 if rich else 2920, Traffic.Kind.BUS)
 		var vans: Array[Models.Shape] = []
 		var buses: Array[Models.Shape] = []
 		var night_buses: Array[Models.Shape] = []
@@ -560,6 +562,28 @@ func _check_wild_bumpers(s: Models.Shape, shape: int) -> void:
 		problems.append("TAXI %d: %d of %d splitter, diffuser or bumper panel triangles are exposed" % [shape, exposed, wanted])
 
 
+## Courier liveries: the shares fill 100, the blue channel carries the id and gives the colour
+## back, red and green stay the body's own, and every courier's name fits its plate.
+func _check_liveries() -> void:
+	var share := 0
+	for id in FleetLooks.LIVERIES.size():
+		var row: Dictionary = FleetLooks.LIVERIES[id]
+		share += int(row["share"])
+		if FleetLooks.livery(share - 1) != id:
+			problems.append("livery %d does not fill its share" % id)
+		if id == 0:
+			continue
+		var body: Color = row["body"]
+		var packed := FleetLooks.pack_livery(id)
+		if floori(packed.b * 0.5) != id or not is_equal_approx(packed.b - 2.0 * id, body.b) or packed.r != body.r or packed.g != body.g:
+			problems.append("livery %d does not survive the blue channel" % id)
+		var name := FleetLooks.courier_name(id)
+		if name.is_empty() or PixelFont.width(name) > FleetLooks.NAME_COLS:
+			problems.append("courier %s has no name that fits a van's plate" % row["id"])
+	if share != 100:
+		problems.append("courier shares add up to %d, not 100" % share)
+
+
 func _check_look_tables() -> void:
 	for c: Color in FleetLooks.SWATCHES:
 		if c.s > 0.5 and (c.h < 0.11 or c.h > 0.95 or (c.h > 0.55 and c.h < 0.7)):
@@ -679,8 +703,12 @@ func _check_custom_packing() -> void:
 	Models.InstanceBuffers.widen = compat
 
 
-const PARENT_SPAWN_DIGEST := "81dcf6952fe276e04798f285cb0301c547ad784eed78d7897c3dbc85477da916"
-const PARENT_PAINT_DIGEST := "bf717947146aba701ad83292420eec5ea7337ac785e94ca4ec062c0bf14c7167"
+## The rolls land on the lane graph, so a road added to or taken from it changes this one on purpose; the
+## paint digest below must stay, unless a street crosses the 50 m of `_spawn_digests` and moves every later
+## roll (say so here). 2026-12-24: the street under the Institute's bridge (open_passages.py). Same day:
+## the lane graph bent through the lane changes (lane_lines.py), 2171 -> 2172 streets over 50 m, so both.
+const PARENT_SPAWN_DIGEST := "50fc56802a1c77b3973a04838e2eb3d8e7ca663bab46d5f905e3e1a5e7bbec8b"
+const PARENT_PAINT_DIGEST := "026f83935bb95cdf64bdceac6ffad898c16116c86c34d431de3eab11d3045fc3"
 
 
 func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
@@ -692,6 +720,9 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 		traffic.set_process(false)
 		traffic.set_physics_process(false)
 		await traffic.setup(graph, map, cam, {})
+		# The long-haul lorries take their own dice (check_lorries.gd): with none wanted, every other
+		# spawn is what it was.
+		traffic.lorries.most = 0
 		var digests := _spawn_digests(traffic)
 		if repeat == 0:
 			_check_pooled_looks(traffic)
@@ -733,8 +764,13 @@ func _spawn_digests(traffic: Traffic) -> PackedStringArray:
 		var packed := d.upload_paint
 		looks.append(str(packed))
 		var generated := d.kind == Traffic.Kind.CAR and d.dress == Traffic.DRESS_NONE
+		var livery := floori(packed.b * 0.5)
 		if generated:
 			seen[Vector2i(d.shape, floori(packed.r * 0.5))] = true
+		elif livery > 0:
+			if (d.kind != Traffic.Kind.VAN or d.shape >= Models.VAN_TOW or livery >= FleetLooks.LIVERIES.size()
+					or d.paint != FleetLooks.LIVERIES[livery]["body"]):
+				problems.append("only a panel or box van wears a courier livery, over its body colour")
 		elif d.upload_paint != d.paint:
 			problems.append("a non-CAR or dressed driver uploaded a generated cabin or finish")
 		traffic._release(d)
@@ -829,7 +865,8 @@ func _check_family(label: String, mesh: ArrayMesh, tri_cap: int, vert_cap: int, 
 		else:
 			for k in range(t, t + 3):
 				body_vertices[indices[k]] = true
-	var lamp_budget := 52 if kind == Traffic.Kind.BUS or kind == Traffic.Kind.VAN else 40
+	# The buses' family has the lorry's four lamps too.
+	var lamp_budget := 60 if kind == Traffic.Kind.BUS else (52 if kind == Traffic.Kind.VAN else 40)
 	if count <= 0 or count % 3 != 0 or count / 3 - lamp_triangles > tri_cap or body_vertices.size() > vert_cap:
 		problems.append("%s: %d body triangles and %d body vertices exceed caps %d / %d" % [
 				label, count / 3 - lamp_triangles, body_vertices.size(), tri_cap, vert_cap])
@@ -880,6 +917,8 @@ func _check_shape(label: String, shape: int, pos: PackedVector3Array, nrm: Packe
 		minimum = size - Vector3(0.10, 0.30, 0.05)
 		# Mirrors and the laweta's ramp extend beyond the chassis. Bus trim has shorter overhangs.
 		maximum = size + (Vector3(0.30, 0.15, 0.68) if kind == Traffic.Kind.VAN else Vector3(0.10, 0.10, 0.30))
+		if kind == Traffic.Kind.BUS and shape % 4 == Models.BUS_LORRY:
+			maximum = size + Vector3(0.50, 0.10, 0.30)  # its mirrors stand well out
 	if absf(bounds.position.y) > 0.002 \
 			or bounds.size.x < minimum.x or bounds.size.y < minimum.y or bounds.size.z < minimum.z \
 			or bounds.size.x > maximum.x or bounds.size.y > maximum.y or bounds.size.z > maximum.z:
@@ -1314,9 +1353,11 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 		if batch.multimesh in traffic._mm:
 			if batch.material_override != Models.material():
 				problems.append("traffic family lost its shared actor material")
-		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos] \
+		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in traffic._lamps and batch.multimesh not in traffic._halos \
 				and not (traffic.bikes != null and traffic.bikes.is_ancestor_of(batch)):  # the bike crash pool's two (hidden when empty)
 			problems.append("unexpected traffic batch outside the vehicles, beams and junction signals")
+		elif (batch.multimesh in traffic._lamps or batch.multimesh in traffic._halos) and maxf(batch.multimesh.custom_aabb.size.x, batch.multimesh.custom_aabb.size.z) > Traffic.LAMP_CELL + 5.0:
+			problems.append("the junction signals' lamps are one batch past %.0f m: drawn wherever the view is (ADR-0053)" % Traffic.LAMP_CELL)
 	if not traffic.find_children("*", "Light3D", true, false).is_empty():
 		problems.append("traffic lamp rendering added a light node")
 	traffic._active.erase(d)

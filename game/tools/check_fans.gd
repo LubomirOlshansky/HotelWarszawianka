@@ -423,7 +423,7 @@ func _check_match_day(data: Dictionary, digest: PackedStringArray) -> void:
 	now = {"hour": kick + Fans.FULL_TIME + 0.05, "weekday": 6}
 	f.tick(0.5)
 	_expect(f.phase == "leave" and f.result == "win" and f.celebrating(), "no win at full time (%s, %s)" % [f.phase, f.result])
-	_expect(hud.ambient.size() == 1 and str(hud.ambient[0]).contains("wygrana"), "no full-time toast after a win (%s)" % [hud.ambient])
+	_expect(hud.ambient.size() == 1 and str(hud.ambient[0]).contains("Wygrana"), "no full-time toast after a win (%s)" % [hud.ambient])
 	for i in 3000:
 		f.t += 0.1
 		f.move(0.1)

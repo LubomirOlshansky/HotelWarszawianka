@@ -4,6 +4,10 @@ Usage:
     python3 -I tools/reel_frame.py SHOT.png [--out=DIR] [--sites=sites.json --zones=zones.json]
     python3 -I tools/reel_frame.py --flags="--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23"
     python3 -I tools/reel_frame.py --flags="..." --game=STILL.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
+    python3 -I tools/reel_frame.py --triple=OUT.jpg --before=OLD.png --after=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png [--title="..."] [--note="..."]
+    python3 -I tools/reel_frame.py --numbered=OUT.jpg --shot=SHOT.png --frame=NEW.png --key=KEY.txt [--title="..."]
+    python3 -I tools/reel_frame.py --match=DIR --key=KEY.txt --frame=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png
+    python3 -I tools/reel_frame.py --marked=DIR/match.md
     python3 -I tools/reel_frame.py --selftest
 
 The first step of a still-shot reel (skill `still-reel`). SHOT is a Promo Mode screenshot (its stamp
@@ -20,7 +24,7 @@ another drops out. It writes to DIR (default build/reel/):
     labels.png   the screenshot's frame (or the boxes) with the ledger's numbers on it (needs Pillow)
 
 --real is the same view of the real place (`node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS"`,
-Google 3D Tiles: keep the output under refs/, never in a PR, a post or the shared folder). The two
+Google 3D Tiles: keep the pair sheets under refs/, never in a PR, a post or the shared folder). The two
 pictures are cut into the same 3 x 5 cells, real left and game right, one sheet a row:
 
     pair_1.jpg .. pair_5.jpg   the rows from the top; cells A, B, C from the left
@@ -28,6 +32,22 @@ pictures are cut into the same 3 x 5 cells, real left and game right, one sheet 
 
 Cells, not houses, because what a frame misses is what the map does not list: yard houses, a tower
 behind a roof, trees. --game takes the picture to judge (a scout still) when it is not SHOT.
+
+--triple makes the one picture F is shown of a place: before, after and the real view from the same
+camera, side by side. --note says what is out of date in the real view (3D Tiles can be years old).
+It holds Google imagery with its credit line: F's private project only, never the repo or a public place.
+
+--marked=match.md fails while a row has no mark, or a 0 is left: the end of pass 2.
+
+--numbered makes the other picture F is shown of a place: F's own screenshot and the same frame, both with the
+same number on every building we named, and the names. KEY.txt has one line a building, "U V name", U and V
+the label's place as shares of the frame (frame.json's `px`), numbered from the top of the file. End a line
+with " @ U V" when the building sits elsewhere on the screenshot, or " @ -" when it wasn't there yet.
+
+--match is the second look, after the building (skill `place-match`): every named thing of KEY.txt is cut out of the
+new frame and of the real view at the same spot, magnified and side by side, six to a sheet (match_1.jpg ..), and
+match.md gets a row for each with marks to fill in: shape, front, roof, colour, what stands by it. A match.md that is
+there already is kept: later rounds add their marks to it. DIR holds Google imagery, so refs/ or outside the repository.
 
 Status is a proposal, checked by eye on the scout still:
     READY   a model of its own with a 3D Tiles spec and a night check
@@ -515,6 +535,133 @@ def pairs(out, game, real, ratio):
         im.save(os.path.join(out, "pair_%d.jpg" % (r + 1)), quality=90)
 
 
+def may_hold_google(path):
+    """Google imagery may be written outside the repository or under its gitignored refs/, nowhere else."""
+    full = os.path.realpath(path) + os.sep
+    root = os.path.realpath(ROOT)
+    return not full.startswith(root + os.sep) or full.startswith(os.path.join(root, "refs") + os.sep)
+
+
+def triple(path, before, after, real, title="", note="", ratio=0.5625):
+    """What F is shown: before, after and the real place from the same camera, side by side."""
+    from PIL import Image, ImageDraw, ImageFont
+    w, gap, top, foot = 1080, 24, 130, 80
+    h = round(w / ratio)
+    im = Image.new("RGB", (3 * w + 2 * gap, top + h + foot), (16, 20, 26))
+    d = ImageDraw.Draw(im)
+
+    def text(x, y, words, size, room, fill="white"):
+        face = os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf")   # has the Polish letters
+        font = ImageFont.truetype(face, size)
+        while d.textlength(words, font=font) > room and size > 20:
+            size -= 2
+            font = ImageFont.truetype(face, size)
+        d.text((x, y), words, fill=fill, font=font, anchor="mm")
+    for i, (words, src) in enumerate((("BEFORE", before), ("AFTER", after), ("REAL PLACE", real))):
+        im.paste(fitted(src, ratio, w), (i * (w + gap), top))
+        text(i * (w + gap) + w / 2, top / 2, words, 60, w)
+    line = " - ".join(t for t in (title, "Real view: " + (note or "Google 3D Tiles, same camera")) if t)
+    text(im.size[0] / 2, top + h + foot / 2, line, 44, im.size[0] - 40, (255, 214, 120) if note else "white")
+    im.save(path, quality=92)
+
+
+def read_key(text):
+    """The rows of a key file: (u, v, name, where on the old screenshot or None when it isn't there)."""
+    rows = []
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            u, v, name = line.split(None, 2)
+            name, _, old = (part.strip() for part in name.partition(" @ "))
+            new = (float(u), float(v))
+            rows.append(new + (name, None if old == "-" else tuple(map(float, old.split())) if old else new))
+    return rows
+
+
+def numbered(path, shot, frame, rows, title="", ratio=0.5625):
+    """F's screenshot and the same frame, both with a number on each named building, and the names."""
+    from PIL import Image, ImageDraw, ImageFont
+    w, gap, top = 1080, 24, 130
+    h = round(w / ratio)
+    im = Image.new("RGB", (3 * w + 2 * gap, top + h), (16, 20, 26))
+    d = ImageDraw.Draw(im)
+
+    def font(size):
+        return ImageFont.truetype(os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf"), size)
+
+    def tag(x, y, n):
+        d.ellipse((x - 31, y - 31, x + 31, y + 31), fill=(20, 60, 170), outline="white", width=4)
+        d.text((x, y), str(n), fill="white", font=font(38), anchor="mm")
+    for i, (words, src) in enumerate((("YOUR SCREENSHOT", shot), ("NEW PICTURE", frame))):
+        im.paste(fitted(src, ratio, w), (i * (w + gap), top))
+        d.text((i * (w + gap) + w / 2, top / 2), words, fill="white", font=font(60), anchor="mm")
+    x0 = 2 * (w + gap)
+    d.text((x0 + 20, top / 2), title, fill=(255, 214, 120), font=font(56), anchor="lm")
+    step = min(96, h / max(1, len(rows)))
+    for n, (u, v, name, old) in enumerate(rows, 1):
+        for x, at in ((0, old), (w + gap, (u, v))):
+            if at:
+                tag(x + min(w - 36, max(36, at[0] * w)), top + min(h - 36, max(36, at[1] * h)), n)
+        y = top + step * (n - 0.5)
+        tag(x0 + 50, y, n)
+        size = 44
+        while d.textlength(name, font=font(size)) > w - 130 and size > 24:
+            size -= 2
+        d.text((x0 + 105, y), name, fill="white", font=font(size), anchor="lm")
+    im.save(path, quality=92)
+
+
+def match_box(u, v, share, w, h):
+    """The square cut round a point of the frame, pushed back inside the picture's edges."""
+    side = round(share * w)
+    x, y = (min(size - side, max(0, round(at * size) - side // 2)) for at, size in ((u, w), (v, h)))
+    return x, y, x + side, y + side
+
+
+def match(out, frame, real, rows, ratio=0.5625, share=0.3):
+    """Each named thing twice at the same spot: the real place left, the game right, six things to a sheet."""
+    from PIL import Image, ImageDraw, ImageFont
+    a, b = fitted(real, ratio), fitted(frame, ratio)
+    big, bar, gap, cols = 420, 40, 8, 2       # a 3D Tiles cut has no more detail than that, and big sheets cost tokens
+    font = ImageFont.truetype(os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf"), 26)
+    per = 3 * cols
+    for first in range(0, len(rows), per):
+        im = Image.new("RGB", (2 * cols * (big + gap), 3 * (big + bar)), (16, 20, 26))
+        d = ImageDraw.Draw(im)
+        for k, (u, v, name, _) in enumerate(rows[first:first + per]):
+            x, y = k % cols * 2 * (big + gap), k // cols * (big + bar)
+            box = match_box(u, v, share, *a.size)
+            for i, src in enumerate((a, b)):
+                im.paste(src.crop(box).resize((big, big)), (x + i * (big + gap), y + bar))
+            d.text((x + 12, y + bar / 2), "%d %s: real, game" % (first + k + 1, name), fill="white", font=font, anchor="lm")
+        im.save(os.path.join(out, "match_%d.jpg" % (first // per + 1)), quality=90)
+
+
+def match_table(rows):
+    """The marks to fill in, one row a thing."""
+    out = ["# Second look: every thing against the real place", "",
+           "Marks 0 wrong, 1 differs, 2 right, - not to be seen. Evidence: the photo or view that settles it, with its date.", "",
+           "| No. | What | Shape | Front | Roof | Colour | Beside it | Evidence | What to fix | Round |", "| --- |" + " --- |" * 9]
+    out += ["| %d | %s | OPEN | | | | | | | 1 |" % (n, row[2]) for n, row in enumerate(rows, 1)]
+    return "\n".join(out) + "\n"
+
+
+def unmarked(text):
+    """What keeps a filled-in match.md from being done. The last row of a number counts (round 2 comes under round 1)."""
+    last = {}
+    for line in text.splitlines():
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) == 10 and c[0].isdigit():
+            last[int(c[0])] = c
+    bad = []
+    for n, c in sorted(last.items()):
+        marks = c[2:7]
+        if any(m not in ("0", "1", "2", "-") for m in marks):
+            bad.append("%d %s: not marked" % (n, c[1]))
+        elif "0" in marks:
+            bad.append("%d %s: still wrong" % (n, c[1]))
+    return bad or ([] if last else ["no rows"])
+
+
 def labels(path, f, depth, shot):
     """The frame with the ledger's numbers: green READY, amber CHECK, red MODEL, blue letters ground."""
     try:
@@ -584,6 +731,17 @@ def selftest():
     want(status_of("model", {"spec": "s", "spec_kind": "photo", "next": ""})[0] == "CHECK", "photo-only shape is CHECK")
     want((cell(0.0, 0.0), cell(0.5, 0.5), cell(1.0, 1.0)) == ("A1", "B3", "C5"), "the cells cover the frame")
     want(compare_sheet(f, "x").count("| OPEN |") == CELLS[0] * CELLS[1], "every cell waits for a verdict")
+    want(not may_hold_google(os.path.join(ROOT, "docs", "x.jpg")), "Google imagery is refused in the repository")
+    want(may_hold_google(os.path.join(ROOT, "refs", "a", "x.jpg")), "refs/ may hold Google imagery")
+    want(read_key("# x\n0.5 0.25 Hotel Bristol\n") == [(0.5, 0.25, "Hotel Bristol", (0.5, 0.25))], "a key row is a place and a name")
+    want([row[3] for row in read_key("0.5 0.25 A @ 0.4 0.3\n0.5 0.25 B @ -\n")] == [(0.4, 0.3), None],
+         "a key row can sit elsewhere on the old screenshot, or not be there")
+    want(match_box(0.0, 1.0, 0.3, 1000, 2000) == (0, 1700, 300, 2000), "a thing at the edge is cut out whole")
+    want(match_table(read_key("0.5 0.25 A\n0.1 0.2 B\n")).count("| OPEN |") == 2, "every thing waits for its marks")
+    row = "| 1 | A | %s | 2 | 2 | 2 | - | photo | | 1 |\n"
+    want(unmarked(match_table(read_key("0.5 0.25 A\n"))) and unmarked(row % "0") and unmarked("") and not unmarked(row % "1"),
+         "a table is done when every row has marks and none is 0")
+    want(not unmarked(row % "0" + row % "2"), "the later round counts")
     import promo_shot
     stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
     want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
@@ -599,6 +757,43 @@ def main(argv):
         return selftest()
     opt = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     shots = [a for a in argv if not a.startswith("--")]
+    if "numbered" in opt:
+        if not all(k in opt for k in ("shot", "frame", "key")):
+            sys.exit("reel_frame: --numbered needs --shot=, --frame= and --key=")
+        with open(opt["key"], encoding="utf-8") as fh:
+            rows = read_key(fh.read())
+        numbered(opt["numbered"], opt["shot"], opt["frame"], rows, opt.get("title", ""))
+        print("reel_frame: %d named buildings -> %s" % (len(rows), opt["numbered"]))
+        return 0
+    if "marked" in opt:
+        with open(opt["marked"], encoding="utf-8") as fh:
+            bad = unmarked(fh.read())
+        print("reel_frame: " + ("; ".join(bad) if bad else "every row marked, nothing wrong left"))
+        return 1 if bad else 0
+    if "match" in opt:
+        if not all(k in opt for k in ("key", "frame", "real")):
+            sys.exit("reel_frame: --match needs --key=, --frame= and --real=")
+        out = opt["match"]
+        if not may_hold_google(out):
+            sys.exit("reel_frame: --match writes Google imagery, so its folder must be under refs/ or outside the repository")
+        with open(opt["key"], encoding="utf-8") as fh:
+            rows = read_key(fh.read())
+        os.makedirs(out, exist_ok=True)
+        match(out, opt["frame"], opt["real"], rows)
+        table = os.path.join(out, "match.md")
+        if not os.path.exists(table):       # marks already given are kept
+            with open(table, "w", encoding="utf-8") as fh:
+                fh.write(match_table(rows))
+        print("reel_frame: %d things to mark -> %s" % (len(rows), table))
+        return 0
+    if "triple" in opt:
+        if not all(k in opt for k in ("before", "after", "real")):
+            sys.exit("reel_frame: --triple needs --before=, --after= and --real=")
+        if not may_hold_google(opt["triple"]):
+            sys.exit("reel_frame: --triple holds Google imagery: write it outside the repository or under refs/")
+        triple(opt["triple"], opt["before"], opt["after"], opt["real"], opt.get("title", ""), opt.get("note", ""))
+        print("reel_frame: before, after and the real place -> " + opt["triple"])
+        return 0
     if len(shots) + ("flags" in opt) != 1:
         sys.exit(__doc__)
     if shots:
@@ -634,9 +829,8 @@ def main(argv):
         game = opt.get("game") or (shots[0] if shots else "")
         if not game:
             sys.exit("reel_frame: --real needs the game's picture too (--game=STILL.png)")
-        real_out = os.path.abspath(out)
-        if os.path.join(ROOT, "refs") + os.sep not in real_out + os.sep:
-            sys.exit("reel_frame: --real writes Google imagery, so --out must be inside refs/ (gitignored)")
+        if not may_hold_google(out):
+            sys.exit("reel_frame: --real writes Google imagery, so --out must be under refs/ or outside the repository")
         pairs(out, game, opt["real"], ratio)
         sheet = os.path.join(out, "compare.md")
         if not os.path.exists(sheet):       # verdicts already filled in are kept

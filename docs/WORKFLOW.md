@@ -13,9 +13,9 @@ One item per thread: F's ask, a bug, or a backlog line.
    - **Research first** (F, 2026-12-13). Skill `design-research`: how comparable games solve the
      same problem (talks, postmortems, articles, forums) and what fits our game. The result is
      a brief of at most 2 pages with links, in `docs/research/`.
-   - **Plan**, linking that brief: owners from `docs/architecture/extending.md`, phases from
+   - **Plan** (skill `make-plan`, F, 2026-12-25), linking that brief: owners from `docs/architecture/extending.md`, phases from
      quick wins up, estimates in agent days.
-   - **Critique** by a second Claude (Opus 5.6, high) that sees the plan and the code, not the
+   - **Critique** (skill `critique`, agent `critic`) by a second Claude (Opus, high) that sees the plan and the code, not the
      author's opinion (Astra only for cross-system work or on F's word). Fable gives
      one final critique only when the plan is over a day of work or can't be undone.
    - Show F the plan before the build when it changes what the player sees or feels.
@@ -26,7 +26,8 @@ One item per thread: F's ask, a bug, or a backlog line.
 3. **Check.** Run the definition of done below, open the PR, turn on auto-merge when nothing else is
    owed (step 4 included), and end the thread with the merge. The next item gets a fresh thread (CLAUDE.md "Work and merging").
 4. **Play it.** For a change a player can meet, agent `play-tester` plays the finished branch from the
-   title with touches only (skill `play-test`), the plain path and two or three wrong moments. A FAIL
+   title with touches only (skill `play-test`), the plain path and two or three wrong moments; a new
+   quest, mission, activity, call or card gets the skill's whole break-it list (edge cases). A FAIL
    on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
    CI, so it adds no wait.
 
@@ -49,6 +50,15 @@ One item per thread: F's ask, a bug, or a backlog line.
   `launch_lost` and `session_end how=lost` (docs/STATS.md) can't. Google's bad-behaviour limits are 1.09 % for crashes and
   0.47 % for ANRs. Compare with PostHog's `launch_lost` by `stage`, `exit` and `device_model`; a cause
   seen on two phones or more gets a fix thread, ranked by players hit.
+- **The weekly dead code hunt** (F, 2026-12-24; Wednesdays, a scheduled task):
+  `python3 -I tools/dead_code.py --open=lubomirolshansky/hotelwarszawianka` lists functions, constants, scripts,
+  sounds, pictures, data and tools that nothing uses. It only lists, so check every row by hand: who
+  would have called it, is the name put together at run time, did somebody plan to use it soon.
+  Delete what is truly dead with its comment, and what only it used (run the tool again). Leave
+  alone the rows marked `new` or `open`, the areas a running thread is rebuilding, and a function
+  only the checks call (`test-only`) unless its check goes too. A row checked and left gets a line with
+  the reason in `tools/dead_code_keep.txt`. A dead row whose comment says it should work is a bug to
+  report, not code to delete. One pull request a week, no change to what the game does.
 - **Audit checklist first** (F, 2026-12-13): a PR that needs the audit's GO asks for the
   audit's checklist when it opens, or before the build for a big change, and brings that
   evidence (shots, timings, counts) in one go. A condition raised after that must be S1-level,
@@ -78,7 +88,7 @@ finished in 2-3 days.
    owner's PR. Reel tools are fine and stay reel-side: camera paths, a held clock, a posed car,
    hiding actors, crowd holds, the grade. They are committed (a `promo_*` rig behind a flag merged
    to main, or `tools/reel/`), never a shell variable on one machine.
-5. **Shoot READY places only**, on main or a merged sha, while other places are still being
+5. **Shoot READY places only**, on main or a merged sha (a still-shot reel: `tools/still_place.py film` checks it), while other places are still being
    modelled. Each round is one numbered take video, with the car always driving and in frame.
    A changed concept (route, length, grade) after a shoot round goes to F as a choice, with what it
    costs to re-shoot.
@@ -163,7 +173,8 @@ A path no rule knows is `full`.
 - **Before the push**, `tools/prepush.py` (a hook in `.claude/settings.json`) runs the `tier` job's text
   checks and compiles the changed scripts. `NW_PREPUSH=off git push` skips it, for a branch that is red on purpose.
 - Group `local` runs only in the nightly (`.github/workflows/nightly.yml`) and in the build gate.
-- When a job grows past about 20 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
+- A CI job runs two map steps or three quick steps side by side (`tools/ci_lanes.py`). A step that judges real time and fails beside others goes in its `ALONE` list.
+- When a job grows past about 30 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
 
 ## Milestone gates
 
@@ -180,4 +191,4 @@ scope; never skip the testing.
 ### The build train
 
 When and how a store build is cut (the review covering it, the Mac build gate, F's yes, the
-phone-check sitting) is in `docs/build-train.md`.
+phone-check sitting) is in `docs/build-train.md`; the order of work is skill `release`.

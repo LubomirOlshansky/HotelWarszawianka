@@ -206,6 +206,21 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 			problems.append("%s: %d %s%s" % [key, f[kind], kind, _at(at)])
 
 
+## Whether `part` is a wing of the mapped house `whole`: a house drawn round its court is split into
+## wings (Nowogrodzka 12 to 18), so its map outline is ours although no part repeats it and its centre
+## lies in the court. A neighbour never holds nine tenths of our part.
+func _wing_of(part: PackedVector2Array, whole: PackedVector2Array) -> bool:
+	var area := func(ring: PackedVector2Array) -> float:
+		var sum := 0.0
+		for k in ring.size():
+			sum += ring[k].cross(ring[(k + 1) % ring.size()])
+		return absf(sum) * 0.5
+	var shared := 0.0
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(part, whole):
+		shared += area.call(piece)
+	return shared > 0.9 * float(area.call(part))
+
+
 ## COVER: the map tests one point of a building (vertex mean, box centre) against the site zones;
 ## both points of every part's own outline must be replaced, and no other building whose centre
 ## stands outside the house may be dropped by this site's probe circles (fronts.gd).
@@ -236,7 +251,7 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 			if Geometry2D.is_point_in_polygon(c, o):
 				in_house = true
 				break
-		if in_house:
+		if in_house or _wing_of(outlines[0], _pts(p)):
 			continue
 		for z: PackedVector2Array in s["zone"]:
 			if Geometry2D.is_point_in_polygon(c, z):

@@ -229,12 +229,21 @@ func _keep_looks(map: Dictionary) -> void:
 		var painted := _typed_run(mb, keep[0], 24.0, grey)
 		HouseTypes._keep = saved
 		_expect(painted[0] != grey, "without keep_look the zone palette repaints %s (the check can fail)" % keep[0])
+	# A paint zone's wall colour outlives the house types and the boulevard plasters (2026-12-24: the
+	# cream tenements of ul. Sienna by al. Jana Pawła II came out tan).
+	var zone_at := Vector2(-1600.0, 290.0)
+	var cream := Color("#e2dac6")
+	var zone_marks = Builder.Landmarks.new(mb, map)
+	_expect(_typed_run(mb, zone_at, 18.0, Color("#b0885c"), zone_marks, Rect2(), true)[0] == cream,
+			"the paint zone at %s keeps its wall colour" % zone_at)
+	_expect(_typed_run(mb, zone_at, 18.0, Color("#b0885c"), zone_marks)[0] != cream,
+			"without the zone the house types repaint %s (the check can fail)" % zone_at)
 	mb.free()
 
 
 ## One made-up LoD2 run (a 6 m wall square round `at`, `h` tall, colour `c`, seed 0.3) through
-## MapBuilder._typed_lod2: [its first wall colour, its UV2.x].
-func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color, marks = null, bounds := Rect2()) -> Array:
+## MapBuilder._typed_lod2, or with `whole` through every repaint: [its first wall colour, its UV2.x].
+func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color, marks = null, bounds := Rect2(), whole := false) -> Array:
 	var pos := PackedVector3Array()
 	var nrm := PackedVector3Array()
 	var col := PackedColorArray()
@@ -254,7 +263,8 @@ func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color, marks = null, bound
 	var runs: Array[Vector3i] = [Vector3i(0, pos.size(), 0)]
 	var painted := PackedByteArray()
 	painted.resize(pos.size() / 3)
-	var out: Array = mb._typed_lod2(pos, nrm, col, uv2, runs, painted, marks)
+	var out: Array = mb._repaint_lod2(marks, pos, nrm, col, uv2, painted, runs, painted) if whole \
+			else mb._typed_lod2(pos, nrm, col, uv2, runs, painted, marks)
 	return [(out[0] as PackedColorArray)[0], (out[1] as PackedVector2Array)[0].x]
 
 

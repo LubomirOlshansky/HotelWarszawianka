@@ -19,10 +19,14 @@ extends RefCounted
 ## hatch, a saloon, an estate and an SUV share one draw call. A part one shape doesn't
 ## have shrinks to a point in that shape (Shape.hide()).
 
+const Tiers := preload("res://scripts/tiers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const Ogorek := preload("res://scripts/ogorek.gd")  # the sightseeing bus
+const RoofLoads := preload("res://scripts/roof_loads.gd")  # Mirek's loads on the player's roof
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
+const LorryModel := preload("res://scripts/lorry_model.gd")
 
 const PAINT := 0.0
 const FIXED := 1.0
@@ -126,6 +130,9 @@ const TRAFFIC := [
 		# Road life stage 3 (F, 2026-11-23): the fire engine (straż pożarna, bus_shape(BUS_FIRE)),
 		# never a random bus (share 0): road_life.gd sends one on a call (traffic.gd add_fire_engine).
 		{"name": "fire engine", "share": 0.0, "size": Vector3(2.5, 3.4, 8.4), "paint": ["#ffffff"]},
+		# The long-haul lorry (F 2026-12-23), never a random bus: lorries.gd says where one spawns, and
+		# its looks are fleet_looks.gd LORRY_LIVERIES.
+		{"name": "lorry", "share": 0.0, "size": Vector3(2.5, 3.9, 16.5), "paint": ["#ffffff"]},
 	],
 	# POLICE draws police_mesh() (its own shapes, police.md section 9).
 	[],
@@ -455,6 +462,7 @@ static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = load("res://shaders/actor.gdshader")
+		FleetLooks.dress_material(_material)
 	return _material
 
 
@@ -731,6 +739,13 @@ static func _glow_vertex(st: SurfaceTool, p: Vector3, c: Color) -> void:
 ## own; the others go in CUSTOM0..2 as position and packed normal, see actor.gdshader). A
 ## shape's triangles keep the winding of the first shape in which they have an area.
 static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
+	var st := family_tool(shapes, part_offset)
+	return st.commit() if st != null else (shapes[0] as Shape).mesh()
+
+
+## family()'s triangles before they reach the renderer (figure_detail.gd builds them on a worker);
+## null when the shapes differ.
+static func family_tool(shapes: Array, part_offset := MORPH) -> SurfaceTool:
 	var base: Shape = shapes[0]
 	var count := base.pos.size()
 	var chans: Array[Shape] = []
@@ -739,7 +754,7 @@ static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
 	for s: Shape in shapes:
 		if s.pos.size() != count:
 			push_error("models: a family's shapes differ (%d vs %d vertices)" % [s.pos.size(), count])
-			return base.mesh()
+			return null
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ch in 3:
@@ -765,7 +780,7 @@ static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
 			st.set_uv(Vector2(base.uv[o0].x + part_offset, base.uv[o0].y))
 			st.add_vertex(base.pos[o0])
 	st.index()
-	return st.commit()
+	return st
 
 
 ## A unit normal as one float: octahedral, 12 bits a coordinate (exact in a 32-bit float);
@@ -1174,6 +1189,28 @@ static func _traffic_vehicle(s: Shape, p: Dictionary, paint: Array, size: Vector
 ## Loop 2c: traffic.gd's mesh for a kind (0 cars, 1 taxis, 2 vans, 3 the bus): a family of the
 ## shapes in TRAFFIC[kind], in that order.
 static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
+	var mesh := _traffic_mesh(kind, rich)
+	return blocky(mesh, 4, BLOCK_VAN) if kind == 2 else blocky(mesh)
+
+
+static var _blocky: Dictionary[ArrayMesh, ArrayMesh] = {}
+const BLOCK_CAR := Vector3(0.36, 0.34, 0.40)
+const BLOCK_VAN := Vector3(0.5, 0.5, 0.5)
+const BLOCK_PLAYER := Vector3(0.3, 0.3, 0.32)
+
+
+## A vehicle as the Blocks level (tiers.gd) draws it, made once a mesh; the mesh itself on every other level.
+## `shapes`: how many of a family's outlines matter there (block_city.gd vehicle()).
+static func blocky(mesh: ArrayMesh, shapes := 1, cell := BLOCK_CAR) -> ArrayMesh:
+	if not Tiers.blocks:
+		return mesh
+	if not _blocky.has(mesh):
+		# loaded here: block_city.gd preloads this script
+		_blocky[mesh] = load("res://scripts/block_city.gd").vehicle(mesh, cell, shapes)
+	return _blocky[mesh]
+
+
+static func _traffic_mesh(kind: int, rich: bool) -> ArrayMesh:
 	match kind:
 		0:
 			if _car_bodies.has(rich):
@@ -1717,7 +1754,36 @@ static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> vo
 		for x: float in [0.11, 0.89]:
 			for v: float in [0.10, 0.78]:
 				s.pane(rear, x - 0.032, x + 0.032, v, v + 0.035, hinge, 0.018)
+	_van_livery(s, boxed, p, rich)
 	s.show()
+
+
+## Courier liveries (fleet_looks.gd LIVERIES): two bands on the roof, which the camera sees most,
+## one along each sill, and with `rich` a name plate on each flank (the shader writes the brand on
+## it). One mesh for all of them; the shader keeps the instance's own (+0 draw calls).
+static func _van_livery(s: Shape, boxed: bool, p: Dictionary, rich: bool) -> void:
+	var roof: float = p["roof_y"] if not boxed else 2.76
+	var half := 1.0 if boxed else 0.88
+	var end: float = p["L"] * 0.5
+	var band := fin(Color.WHITE, FIXED, -32.0)
+	for span: Vector2 in [Vector2(0.15, 1.05), Vector2(1.3, 1.55)]:
+		s.quad(Vector3(-half, roof + 0.016, span.x), Vector3(half, roof + 0.016, span.x),
+				Vector3(half, roof + 0.016, span.y), Vector3(-half, roof + 0.016, span.y), band, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		s.side_rect(side * 1.05 if boxed else side * 1.012, side, 0.74, 1.08, -1.2, end - 0.16, band)
+	if not rich:
+		return
+	var mid := Vector2(1.18, 2.02) if boxed else Vector2(1.15, 1.7)
+	var y0 := mid.y - 0.242
+	var y1 := mid.y + 0.242
+	var z0 := mid.x - 1.408
+	var z1 := mid.x + 1.37
+	for side: float in [-1.0, 1.0]:
+		# The panel van's flank leans in from the belt to the roof.
+		var x0 := 1.062 if boxed else lerpf(0.97, 0.92, inverse_lerp(1.12, 2.42, y0)) + 0.025
+		var x1 := 1.062 if boxed else lerpf(0.97, 0.92, inverse_lerp(1.12, 2.42, y1)) + 0.025
+		s.quad(Vector3(side * x0, y0, z0), Vector3(side * x0, y0, z1), Vector3(side * x1, y1, z1),
+				Vector3(side * x1, y1, z0), fin(Color.WHITE, FIXED, -33.0), Vector3(side, 0, 0))
 
 
 ## The hitched car keeps the hatch's wheelbase, roof height and footprint at the end
@@ -1767,8 +1833,9 @@ static func _tow_cargo(s: Shape, rich: bool) -> void:
 ## LENGTH keeps the longest).
 static func bus_mesh(rich: bool = rich_road) -> ArrayMesh:
 	if not _bus_bodies.has(rich):
-		_bus_bodies[rich] = family([bus_shape(BUS_ARTIC, rich), bus_shape(BUS_SOLO, rich), bus_shape(BUS_FIRE, rich)])
-	return _bus_bodies[rich]
+		_bus_bodies[rich] = family([bus_shape(BUS_ARTIC, rich), bus_shape(BUS_SOLO, rich), bus_shape(BUS_FIRE, rich),
+				bus_shape(BUS_LORRY, rich)])
+	return blocky(_bus_bodies[rich], 3, BLOCK_VAN)   # no lorry there (lorries.gd wants)
 
 
 ## The BUS family's shapes: the articulated bus, the solo bus and (road life stage 3) the fire
@@ -1776,6 +1843,8 @@ static func bus_mesh(rich: bool = rich_road) -> ArrayMesh:
 const BUS_ARTIC := 0
 const BUS_SOLO := 1
 const BUS_FIRE := 2
+## The long-haul lorry (lorry_model.gd): its origin is the hitch, not its middle (lorries.gd).
+const BUS_LORRY := 3
 const FIRE_RED := Color("#c4161c")
 ## A Shape.xform that shrinks what follows to one point (a part this shape doesn't have, even one
 ## whose builder calls show() on its way).
@@ -1787,8 +1856,9 @@ static func gone(at: Vector3) -> Transform3D:
 static func bus_shape(which: int, rich := false) -> Shape:
 	var solo := which == BUS_SOLO
 	var fire := which == BUS_FIRE
-	# The fire engine has none of the bus: every bus part goes to one point.
-	var none := gone(Vector3(0.0, 1.5, 0.0)) if fire else Transform3D.IDENTITY
+	var lorry := which == BUS_LORRY
+	# The fire engine and the lorry have none of the bus: every bus part goes to one point.
+	var none := gone(Vector3(0.0, 1.5, 0.0)) if fire or lorry else Transform3D.IDENTITY
 	var s := Shape.new()
 	var red := fin(Color("#c8282a"))
 	var yellow := fin(Color("#f2c12e"))
@@ -1860,11 +1930,13 @@ static func bus_shape(which: int, rich := false) -> Shape:
 	s.show()
 	s.xform = Transform3D.IDENTITY if fire else gone(Vector3(0.0, 1.5, 0.0))
 	_fire_engine(s, rich)
+	s.xform = Transform3D.IDENTITY if lorry else gone(Vector3(0.0, 1.5, 0.0))
+	LorryModel.build(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
 	var half_length := 4.2 if fire else (6.0 if solo else 9.0)
-	_indicator_pair(s, W + 0.021, 1.06, -half_length - 0.028, BUS_SIGNAL_SIZE, true)
-	_indicator_pair(s, W + 0.021, 1.14, half_length + 0.028, BUS_SIGNAL_SIZE, false)
+	_indicator_pair(s, W + 0.021, 1.06, (-half_length if not lorry else -LorryModel.FRONT) - 0.028, BUS_SIGNAL_SIZE, true)
+	_indicator_pair(s, W + 0.021, 1.14, (half_length if not lorry else LorryModel.REAR) + 0.028, BUS_SIGNAL_SIZE, false)
 	return s
 
 
@@ -1968,7 +2040,7 @@ static func _fire_engine(s: Shape, rich: bool) -> void:
 static func police_mesh(rich: bool = rich_road) -> ArrayMesh:
 	if not _police_bodies.has(rich):
 		_police_bodies[rich] = family([_police(0, rich), _police(1, rich), _police(2, rich), _police(3, rich)])
-	return _police_bodies[rich]
+	return blocky(_police_bodies[rich], 4)
 
 
 ## Shape `which` of the police family: 0 the patrol estate, 1 the guards' car, 2 the ambulance,
@@ -2223,7 +2295,15 @@ static func parked_mesh() -> ArrayMesh:
 	var mesh := family(shapes, 0.0)
 	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
 	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
-	return mesh
+	return blocky(mesh)
+
+
+## One parked outline (PARKED_OUTLINES) in its plain vertex colours, for a place that dresses a car up
+## (krzyzy_square.gd's wedding car): no paint roles, so it needs no instance paint.
+static func parked_shape_plain(outline: int) -> Shape:
+	var s := _parked_saloon(PARKED_OUTLINES[outline])
+	s.uv.fill(Vector2(FIXED, 0.0))
+	return s
 
 
 static func _parked_saloon(profile: Array) -> Shape:
@@ -2257,7 +2337,8 @@ static func _parked_saloon(profile: Array) -> Shape:
 ## (car.gd BODIES) wear their own kit (`_player_kit`) and lamps instead of the twin stripes; the
 ## Bawarka keeps Darek's silver and blue whatever the paint.
 ## `wing` (F 2026-11-24, bought at Mirek's: upgrades.gd LOOKS "wing"): a GT wing on two struts, its
-## plate in the stripes' colour, in the body's one mesh (no new draw call).
+## plate in the stripes' colour, in the body's one mesh (no new draw call). `roof`: a load on the roof
+## (upgrades.gd ROOFS, roof_loads.gd), in that mesh too.
 ## The shop's cars (upgrades.gd CARS ids) and their bodies here (car.gd, the garage's stage).
 const PLAYER_BODIES := {"hatch": "player", "tt": "player_tt", "bolonez": "player_bolonez", "paszat": "player_paszat",
 		"mjata": "player_mjata", "kadilak": "player_kadilak", "gr86": "player_gr86", "porsza": "player_porsza",
@@ -2288,9 +2369,59 @@ static func has_rich_body(kind: String) -> bool:
 	return RICH_BODIES.has(kind)
 
 
-## Road and garage use the current tier at build time. Car sheets request full detail.
+## The player's car with what stands on its roof: `_player_bodies` and, for a `roof` load, its triangles
+## joined to the body's one surface. The lamps are the car's own.
 static func player_meshes(paint: Array, stripes: Array, kind := "player", wing := false,
-		rich: bool = rich_road) -> Array[ArrayMesh]:
+		rich: bool = rich_road, roof := "") -> Array[ArrayMesh]:
+	var bare := _player_bodies(paint, stripes, kind, wing, rich)
+	if Tiers.blocks and kind != "player_bike":   # a bicycle is too thin for blocks
+		var blocks: GDScript = load("res://scripts/block_city.gd")
+		bare = [blocks.vehicle(bare[0], BLOCK_PLAYER, 1, stripes[0]), blocks.lamps(bare[1], BLOCK_PLAYER),
+				blocks.lamps(bare[2], BLOCK_PLAYER)] as Array[ArrayMesh]
+	if roof == "" or not RoofLoads.fits(kind):
+		return bare
+	var load_shape := Shape.new()
+	RoofLoads.add(load_shape, roof, kind, wing)
+	return [_joined(bare[0], load_shape.mesh(true)), bare[1], bare[2]]
+
+
+## The first surfaces of two meshes as one: `b`'s vertices after `a`'s, its indices moved up by them.
+static func _joined(a: ArrayMesh, b: ArrayMesh) -> ArrayMesh:
+	var had := a.surface_get_arrays(0)
+	var more := b.surface_get_arrays(0)
+	var pos: PackedVector3Array = had[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = had[Mesh.ARRAY_NORMAL]
+	var colour: PackedColorArray = had[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = had[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = had[Mesh.ARRAY_INDEX]
+	var first := pos.size()
+	pos.append_array(more[Mesh.ARRAY_VERTEX])
+	normal.append_array(more[Mesh.ARRAY_NORMAL])
+	colour.append_array(more[Mesh.ARRAY_COLOR])
+	uv.append_array(more[Mesh.ARRAY_TEX_UV])
+	for i: int in more[Mesh.ARRAY_INDEX]:
+		index.append(first + i)
+	# The channels the actor material reads, no others (the engine hands back filled-in tangents).
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = pos
+	out[Mesh.ARRAY_NORMAL] = normal
+	out[Mesh.ARRAY_COLOR] = colour
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return mesh
+
+
+## Cars an activity lends that the garage doesn't have: "player_ID" and what gives its meshes [body, headlamps, tail lamps].
+## The activity puts its car here itself (rally.gd), so that this script, which the city's bake reads, doesn't load it.
+static var lent_bodies: Dictionary[String, Callable] = {}
+
+
+## Road and garage use the current tier at build time. Car sheets request full detail.
+static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: bool,
+		rich: bool) -> Array[ArrayMesh]:
 	if rich and has_rich_body(kind):
 		# A rich body takes ~30 ms to build on a desktop CPU (several times that on a weak phone),
 		# so each (kind, paint, stripes, wing) is built once and kept (audit 18 Dec, PR #1687).
@@ -2306,6 +2437,10 @@ static func player_meshes(paint: Array, stripes: Array, kind := "player", wing :
 		return built
 	if kind == "player_bike":
 		return player_bike_meshes(paint, stripes)
+	if kind == "player_ogorek":
+		return ogorek_meshes()
+	if lent_bodies.has(kind):
+		return lent_bodies[kind].call()
 	if SCULPT.has(kind):
 		return _sculpt_meshes(kind, paint, stripes, wing)
 	var s := Shape.new()
@@ -2506,6 +2641,19 @@ static func player_bike_meshes(paint: Array, stripes: Array) -> Array[ArrayMesh]
 	return [body, heads.mesh(), tails.mesh()]
 
 
+static var _ogorek: Array[ArrayMesh] = []
+
+
+## The sightseeing bus (ogorek.gd), built once: it has one livery, whatever the player's paint is.
+static func ogorek_meshes() -> Array[ArrayMesh]:
+	if _ogorek.is_empty():
+		var parts: Array[Shape] = [Shape.new(), Shape.new(), Shape.new()]
+		Ogorek.build(parts[0], parts[1], parts[2], _text_rects(Ogorek.NAME), PixelFont.width(Ogorek.NAME), passengers)
+		for part in parts:
+			_ogorek.append(part.mesh(true))
+	return _ogorek
+
+
 static var _rival_meshes: Dictionary[int, ArrayMesh] = {}
 
 
@@ -2513,7 +2661,7 @@ static func rival_mesh(style: int, rich: bool = rich_road) -> ArrayMesh:
 	var key := style * 2 + int(rich)
 	if not _rival_meshes.has(key):
 		_rival_meshes[key] = _build_rival(style, rich)
-	return _rival_meshes[key]
+	return blocky(_rival_meshes[key])
 
 
 const SPORT_SIDE_RECESS := 0.034
@@ -3039,6 +3187,13 @@ const LOOK_PACK := 1
 const LOOK_LONG_HAIR := 2
 const LOOK_COAT := 3
 const LOOK_PHONE := 4
+## These only people_models.gd's figure has (Ultra up); the box one passes them by.
+const LOOK_CAP := 5
+const LOOK_BEANIE := 6
+const LOOK_FAIR := 7
+const LOOK_FAIR_LONG := 8
+const LOOK_SCARF := 9
+const LOOKS := 10
 const PERSON := [
 	["thigh_l", Vector3(-0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, -1.0, -1, Vector3(-0.1, 0.86, 0), false],
 	["shin_l", Vector3(-0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, -1.0, 0, Vector3(-0.1, 0.45, 0), false],
@@ -3134,7 +3289,7 @@ static func _about(at: Vector3, deg: Vector3) -> Transform3D:
 ## A person's look as the number actor.gdshader reads (INSTANCE_CUSTOM.a's 16s): one per person,
 ## from `key` alone (no shared RNG drawn), so a person keeps his look and the walkers' draws stay
 ## as they were. About 15 % carry a tote, 12 % a pack, 10 % are on the phone, 35 % have long hair,
-## 30 % (55 % in winter) wear a coat.
+## 30 % (55 % in winter) wear a coat; caps, beanies, fair hair and scarves come on top.
 static func person_look(key: int, winter := false) -> int:
 	var h := hash(key * 2654435761 + 97)
 	var bag := h % 100
@@ -3149,6 +3304,16 @@ static func person_look(key: int, winter := false) -> int:
 		look |= 1 << LOOK_LONG_HAIR
 	if (h / 1000000) % 100 < (55 if winter else 30):
 		look |= 1 << LOOK_COAT
+	# On the head, the hair's colour and round the neck: a second number, so the five above stay as they were.
+	h = hash(key * 104729 + 41)
+	if h % 100 < 14:
+		look |= 1 << LOOK_CAP
+	elif h % 100 < (45 if winter else 26):
+		look |= 1 << LOOK_BEANIE
+	if (h / 100) % 100 < 35:
+		look |= 1 << (LOOK_FAIR_LONG if look & 1 << LOOK_LONG_HAIR else LOOK_FAIR)
+	if (h / 10000) % 100 < (45 if winter else 18):
+		look |= 1 << LOOK_SCARF
 	return look
 
 
@@ -3156,13 +3321,20 @@ static func person_look(key: int, winter := false) -> int:
 ## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
 ## pose_alpha picks them during a dive). The same look as person_mesh by construction.
 static func walker_family() -> ArrayMesh:
-	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
+	return figure(family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)]), "walker")
 
 
 ## Everyone else's figure (crowds, stops, trains, clubs...): the same figure standing; its looks
 ## follow the instance's alpha like the walkers' (none below 16).
 static func person_mesh() -> ArrayMesh:
-	return person_shape().mesh()
+	return figure(person_shape().mesh(), "person")
+
+
+## Names a light figure's mesh for figure_detail.gd, which draws the detailed one of that name in its
+## place from High up.
+static func figure(mesh: ArrayMesh, what: String) -> ArrayMesh:
+	mesh.set_meta("figure", what)
+	return mesh
 
 
 ## The A1 sheet's figure: simple or rich in a PILOT_POSES pose (looks folded as the pose says).

@@ -1,0 +1,4 @@
+{
+ "_about": "Streets no long-haul lorry takes, wide or not (lorries.gd): weight limits, or the showpiece centre streets with trams and crowds. The lorries themselves are in fleet_looks.gd LORRY_LIVERIES, their firms' names in chains.json hauliers.",
+ "keep_off": ["Marszałkowska", "Most Księcia Józefa Poniatowskiego", "Aleja Księcia Józefa Poniatowskiego", "Plac Konstytucji", "Ludwika Waryńskiego", "Most Śląsko-Dąbrowski", "Nowy Zjazd", "Grodzka", "Kapucyńska"]
+}

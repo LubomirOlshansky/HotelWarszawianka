@@ -29,6 +29,7 @@ func next(sim: Match) -> Dictionary:
 	if fire:
 		command.shot = &"drive"
 		command.depth = 0.69
+		command.power = 0.66 if policy == "steady" else 0.62
 	elif sim.phase == &"rally" and released < sim._last_hit_tick:
 		if policy == "steady":
 			if sim.receiver == 0:
@@ -50,6 +51,11 @@ func next(sim: Match) -> Dictionary:
 					command.depth = 0.69
 					if policy == "casual" and random.randf() < 0.08:
 						command.shot = &"lob"
+					elif policy == "lobber":
+						# The review of 2026-12-22: the same deep lob to the right, again and again.
+						command.shot = &"lob"
+						command.depth = 1.0
+						command.power = 1.0
 					elif policy == "aggressive":
 						if high:
 							command.shot = &"smash"
@@ -63,6 +69,9 @@ func next(sim: Match) -> Dictionary:
 		seq += 1
 		command.seq = seq
 		command.aim_x = sin(seq * 7.3) * 0.8
+		command.petarda = sim.power_on
+		if policy == "lobber" and sim.phase == &"rally":
+			command.aim_x = 1.0
 		if policy == "aggressive" and sim.phase == &"rally":
 			command.aim_x = signf(sin(seq * 7.3)) * (0.96 if seq % 2 == 0 else 0.27)
 	return inputs

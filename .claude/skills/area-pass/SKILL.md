@@ -55,7 +55,8 @@ Each PR has its change note (docs/changes/) and needs the audit thread's GO befo
 8. **Budget**: at most +1 draw call per area for the place mesh; bench before/after.
 9. **Models wisely**: Opus plans, decides and accepts; Sonnet applies specs; Haiku dumps and counts;
    Codex and Fable as in CLAUDE.md "Model routing".
-10. **Photos stay local** (refs/); Google imagery never leaves the working copy; brands as parodies.
+10. **3D Tiles**: reuse saved views first, then one run per place with every angle you need (skill `model-from-photos`, Gates).
+11. **Photos stay local** (refs/); Google imagery never leaves the working copy; brands as parodies.
 
 ## Commands that the pilots needed
 

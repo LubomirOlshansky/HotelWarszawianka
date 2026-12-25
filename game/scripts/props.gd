@@ -241,6 +241,12 @@ static func deckchairs(spots: Array, seed_n: int, sling := Color("#1e1f22")) -> 
 ## `spots` are [x, z, yaw, ground y, dog (0/1)] in world space, facing their -Z after `yaw`.
 static func standers(spots: Array, seed_n: int) -> ArrayMesh:
 	var st := _begin()
+	add_standers(st, spots, seed_n)
+	return st.commit()
+
+
+## The same people into a place's own surface (no mesh of their own, nothing read back from the chip).
+static func add_standers(st: SurfaceTool, spots: Array, seed_n: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_n
 	var shirts := [Color("#f2efe8"), Color("#2f6fb5"), Color("#e0b23a"), Color("#3b8f5a"), Color("#e57aa0"),
@@ -275,7 +281,6 @@ static func standers(spots: Array, seed_n: int) -> ArrayMesh:
 			obox(st, o + b * Vector3(-0.55, 0.45, -0.05), b, Vector3(0.18, 0.18, 0.24), dc)
 			obox(st, o + b * Vector3(-0.55, 0.42, -0.2), b, Vector3(0.1, 0.09, 0.1), dc.darkened(0.25))
 			beam(st, o + b * Vector3(-0.3, 0.95 * k, 0.0), o + b * Vector3(-0.55, 0.42, -0.02), 0.02, 0.02, Color("#d8432f"))
-	return st.commit()
 
 
 ## The Party House plaza's lamp (F's photos, 2026-11-20): a tall pale grey-blue fluted post
@@ -1429,7 +1434,7 @@ static func _metro_m(st: SurfaceTool, xf: Transform3D, c: Vector3, px: float, si
 ## (+x) with his legs straight and his arms down, the bike parked beside him; shapes 2 and 3 his bump
 ## (PEDZIK_DISMOUNT, PEDZIK_BAG). A MeshInstance3D (the courier race's rider) draws shape 0.
 static func pedzik_rider() -> ArrayMesh:
-	return Models.family([_pedzik_pose(0), _pedzik_pose(1), _pedzik_pose(2), _pedzik_pose(3)])
+	return Models.figure(Models.family([_pedzik_pose(0), _pedzik_pose(1), _pedzik_pose(2), _pedzik_pose(3)]), "courier")
 
 
 ## One of pedzik_rider's shapes: the same parts in the same order (the family's rule): 0 riding, 1

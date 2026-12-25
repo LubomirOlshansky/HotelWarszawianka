@@ -97,11 +97,15 @@ var zone_cap := INF
 ## (`weighty`): the brakes bite progressively to about 1.1 g instead of 3 g, the car coasts on
 ## rolling and air drag instead of stopping off the gas, the yaw follows the steering through the
 ## body's inertia (a short lag that grows with speed), the turn is limited by the tyres' sideways
-## grip (about 1.2 g, so a fast corner needs braking first), and the load moves: braking puts weight
+## grip (about 1.5 g, so a fast corner needs braking first), and the load moves: braking puts weight
 ## on the nose (sharper turn-in, a lighter tail that can step out), the gas lifts it (a little
 ## wider), and braking and turning share one friction circle, so hard braking in a bend slides.
 ## The body pitches and rolls on a damped spring from the real accelerations. The pull (accel),
 ## the top speed and every wall rule are the other profiles' own, so races and the drag are fair.
+## F 2026-12-25 (four days after it became the default: "the steering is heavy, not agile or sensitive
+## enough"): in the first 0.3 s of a turn it had turned half as far as the arcade car. It now answers
+## about as quickly and holds a tighter line; its weight stays in the brakes, the coasting, the load
+## and the tail (check_handling.gd `_turn_in`).
 enum Handling { CRUISE, SPORT, GROUNDED }
 const PROFILES := {
 	Handling.CRUISE: {"grip": 16.0, "drift_grip": 5.0, "turn_cap": 1.8, "turn_pull": 10.0, "turn_floor": 0.3,
@@ -109,16 +113,16 @@ const PROFILES := {
 	Handling.SPORT: {"grip": 9.0, "drift_grip": 1.6, "turn_cap": 2.3, "turn_pull": 18.0, "turn_floor": 0.35,
 			"pivot": 1.5, "steer_time": 0.08, "onset": 0.35, "weighty": false},
 	# turn_pull is the tyres' sideways grip here (m/s², with no floor: turn = turn_pull / speed).
-	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 1.7, "turn_pull": 12.0, "turn_floor": 0.0,
-			"pivot": 1.2, "steer_time": 0.12, "onset": 0.22, "weighty": true},
+	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 2.05, "turn_pull": 15.0, "turn_floor": 0.0,
+			"pivot": 1.35, "steer_time": 0.09, "onset": 0.22, "weighty": true},
 }
 ## The controls plan PR 2: Realnie's steering at the slider's sharp end (STEER_FULL and on): the
 ## turn limit and pivot of Sport, a quicker wheel and a little more of the tyres' sideways grip used.
-const GROUNDED_SHARP := {"turn_cap": 2.2, "turn_pull": 14.0, "pivot": 1.45, "steer_time": 0.08}
+const GROUNDED_SHARP := {"turn_cap": 2.35, "turn_pull": 17.0, "pivot": 1.5, "steer_time": 0.065}
 ## ... and at CRUISE_AT (calmer than Realnie was; left of CRUISE_AT the slider's gain calms it more).
 const GROUNDED_CALM := {"turn_cap": 1.45, "turn_pull": 10.5, "pivot": 1.05, "steer_time": 0.16}
 ## The slider's setting default (settings.gd CHARACTER_DEFAULT), where Realnie keeps its own numbers,
-## so a player who never moved the slider drives Realnie exactly as before.
+## so a player who never moved the slider drives PROFILES' Realnie exactly.
 const REALNIE_AT := 0.65
 ## GROUNDED's numbers (see PROFILES). The brakes' peak (m/s²) and how long they take to build to it
 ## from BRAKE_FIRST of it (s); the coast off the gas (m/s², plus AIR_DRAG × speed²) and the engine
@@ -129,11 +133,11 @@ const BRAKE_BUILD := 0.25
 const COAST := 1.4
 const AIR_DRAG := 0.0012
 const ENGINE_BRAKE := 2.6
-## The yaw's lag behind the steering (s): YAW_LAG + YAW_LAG_V × speed (0.04 s slow, 0.085 s at 108 km/h);
-## the steering's own smoothing grows by speed / STEER_SLOW (×1.33 at 108 km/h).
-const YAW_LAG := 0.04
-const YAW_LAG_V := 0.0015
-const STEER_SLOW := 90.0
+## The yaw's lag behind the steering (s): YAW_LAG + YAW_LAG_V × speed (0.02 s slow, 0.044 s at 108 km/h);
+## the steering's own smoothing grows by speed / STEER_SLOW (×1.15 at 108 km/h).
+const YAW_LAG := 0.02
+const YAW_LAG_V := 0.0008
+const STEER_SLOW := 200.0
 ## The load (-1 full gas lift .. +1 full braking on the nose) follows the pull with the suspension's
 ## LOAD_TIME; it scales the turn by 1 + LOAD_STEER × load and the tail's grip by 1 - LOAD_REAR × load.
 const LOAD_TIME := 0.12
@@ -183,6 +187,8 @@ var model := "hatch"
 ## drawn only when owned: +1 draw call then, none otherwise).
 var wing := false
 var neon := false
+## The load on the roof (upgrades.gd ROOFS id, "" none): in the body's one mesh too (roof_loads.gd).
+var roof := ""
 const NEON_COLOUR := Color("#5fd4ff")  # ui_kit.gd NEON_CYAN, the brand's
 var _neon_pad: MeshInstance3D
 ## The coffee run (coffee_run.gd): the player swaps the car for a ROWERILO bike at a dock. On the
@@ -192,6 +198,19 @@ var _neon_pad: MeshInstance3D
 ## arcade city bike) and a livelier pull.
 const BIKE_TOP := 11.5
 const BIKE_PULL := 0.8
+## The sightseeing bus (bus_tour.gd, model "ogorek"): 55 km/h whatever the engine, a slow pull, a wider turn.
+const BUS_TOP := 15.3
+const BUS_PULL := 0.5
+const BUS_TURN := 0.8
+## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0]}
+## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
+var rally: RefCounted
+## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
+const HALF := Vector2(0.9, 2.0)
+var half := HALF
+signal refitted(half: Vector2)
+var _box: BoxShape3D
 var top_mult := 1.0
 var accel_mult := 1.0
 ## The pull over the knee (`_pull`): the car's `feel.high` × the engine's stages (`set_tuning`).
@@ -202,7 +221,8 @@ var _high_tune := 1.0
 ## feel_tune.gd writes it (session only, never saved); {} is today's car exactly. Keys:
 ## `a0`, `p` the pull curve a = a0 × (1 - (v / top)^p) (m/s², the car's pull_mult on top), `top`
 ## a multiplier on the top speed, `curve` false the old pull (`new_curve`), `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
-## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*).
+## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*), `snow` a multiplier on Realnie's
+## slide allowance on snow (SNOW_HOLD).
 var tune := {}
 ## `tune.turn`: the most sideways pull (m/s²) per unit of today's turn_pull (the default slider's
 ## 15.3 → 18 m/s², a 10.7 m turn at 50 km/h and ~43 m at 100), the wheel's time × TUNE_STEER, and
@@ -245,6 +265,8 @@ const KNEE_BLEND := 2.1
 var feel := FEEL_PLAIN.duplicate()
 ## The engine's pitch for sfx.gd (`feel.note`): the strongest cue of which car you are in.
 var engine_note := 1.0
+## The sightseeing bus turns over lower than any of the garage's cars.
+const BUS_NOTE := 0.72
 ## NITRO ("Kebab Boost"): bought at the garage. N1 (F 2026-11-22: "you have to take your thumb off
 ## the gas to use it; I want a normal nitro, one tap and a few seconds"): a **tap** fires one bottle,
 ## which burns NITRO_BURN s with the gas held for you (top speed ×NITRO_TOP, pull ×NITRO_ACCEL);
@@ -476,16 +498,31 @@ var slip := 0.0
 var wet := 0.0
 ## 0..1, how snowy the road is (weather.gd `snow`; F 2026-12-11, "As planned"): the tail lets go
 ## (SNOW_GRIP), the brakes bite less (SNOW_BRAKE), the wheels spin from a stop (SNOW_SPIN), and a
-## lift-off or a stab of the brake in a corner swings the tail out (`_swing`, SWING_*), caught again
-## within about a second unless the brake stays on.
+## lift-off or a stab of the brake in a corner swings the tail out (`_swing_step`, SWING_*), caught
+## again within about a second unless the brake stays on. Realnie also holds the slide (`_snow_hold`).
+## Only weather.gd `feed_snow` writes it.
 var snow := 0.0
-## The yaw rate (rad/s) the snow's tail swing adds now (decays at SWING_CATCH s; SWING_HELD on the brake).
+## The yaw rate (rad/s) the snow's tail swing adds now (decays at SWING_CATCH s; see SWING_KICK).
 var swing := 0.0
 ## The raw gas over the last SWING_LIFT_T s (its highest), for a lift-off read off the thumb, not off
 ## Point steering's own lift before a big turn; the brake as the player pressed it last step.
 var _gas_peak := 0.0
 var _gas_peak_t := 0.0
 var _brake_was := false
+## Realnie winter (2026-12-22): the last step was aimed (Point/Fixed `target_dir`), so its release
+## tick is not a Classic lift; this step's turn is a wall's line (`_classic_wall_steer`), not the wheel.
+var _was_aiming := false
+var _wall_turn := false
+## Realnie winter: how fast the travel (the ground velocity) turned last step (rad/s, + as `yaw_rate`),
+## measured before the collisions; 0 when the step was not one `_snow_hold` may use (see SNOW_HOLD).
+var _snow_path_rate := 0.0
+## Realnie winter: the car's own share of SNOW_HOLD (its `feel.slide` within SNOW_TAIL_MIN..MAX, times the
+## DEV row's `tune.snow`, the whole allowance at most SNOW_HOLD_TOP).
+var _snow_tail := 1.0
+## 0..1, how much the wheels spin on snow this step (`_pull`: the pull lost as a share of SPIN_GR, times the
+## gas; 0 on a dry road, on the brake, coasting or at a speed cap). Set anew every step; sfx.gd revs the
+## engine by it.
+var spin := 0.0
 var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
 var _turn_side := 0.0
@@ -566,7 +603,8 @@ func _ready() -> void:
 	wall_min_slide_angle = 0.0
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.8, 1.2, 4.0)
+	box.size = Vector3(half.x * 2.0, 1.2, half.y * 2.0)
+	_box = box
 	shape.shape = box
 	shape.position.y = 0.8
 	add_child(shape)
@@ -632,7 +670,7 @@ func _apply_brake_lights() -> void:
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
 func _fit_night_beams(lamps: Mesh) -> void:
-	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, lamps)
+	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.52, lamps)
 
 
 ## Two quick flashes of the headlights (none with the Calm setting, access.gd).
@@ -722,6 +760,7 @@ func _keep_finite() -> void:
 	forward_speed = 0.0
 	steer_now = 0.0
 	yaw_rate = 0.0
+	_clear_snow_motion()
 	if not _body.rotation.is_finite():
 		_body.rotation = Vector3.ZERO
 	if _good_seen:
@@ -771,12 +810,15 @@ func _assist_cap(speed: float, fwd: Vector3, dt: float) -> float:
 
 func _step(dt: float) -> void:
 	_clock += dt
+	spin = 0.0
 	if in_water:
 		_float(dt)
 		return
 	var fwd := _forward()
 	var speed := vel.dot(fwd)
 	var gas := clampf(throttle, 0.0, 1.0)
+	var heading_in := rotation.y
+	var vel_in := Vector2(vel.x, vel.z)
 	# The speed the gas asks for (a share of top speed); a big point-to-steer turn caps it.
 	_nitro_tick(dt)
 	if nitro_on:
@@ -789,6 +831,7 @@ func _step(dt: float) -> void:
 
 	var s := steer
 	if target_dir != Vector3.ZERO:
+		_wall_turn = false
 		var want := target_dir
 		# Reversing (the brake held at a standstill or going back): the tail goes where you point.
 		if braking and speed < 0.5:
@@ -835,6 +878,7 @@ func _step(dt: float) -> void:
 	else:
 		_turn_side = 0.0
 		var w := _classic_wall_steer(fwd, speed, gas)
+		_wall_turn = w != 0.0
 		if w != 0.0:
 			# Collision rework v2, step 1: the player's own steering wins when it turns harder
 			# the same way (or away from the wall); otherwise the wall's line does.
@@ -858,10 +902,13 @@ func _step(dt: float) -> void:
 	if lane_pull != 0.0:
 		var most := max_turn(absf(speed), maxf(gas, throttle))
 		yaw = clampf(yaw + lane_pull, -most, most)
-	yaw += _swing_step(yaw, speed, clampf(throttle, 0.0, 1.0), braking, dt)
+	yaw += _swing_step(speed, clampf(throttle, 0.0, 1.0), dt)
+	_was_aiming = target_dir != Vector3.ZERO
 	if weighty:
 		# GROUNDED: the body's inertia: the yaw follows what the wheels ask for with a short lag.
 		yaw_rate = lerpf(yaw_rate, yaw, 1.0 - exp(-dt / (YAW_LAG + YAW_LAG_V * absf(speed))))
+		if snow > 0.0:
+			yaw_rate = _snow_hold(yaw_rate, fwd, speed)
 	else:
 		yaw_rate = yaw
 	rotate_y(yaw_rate * dt)
@@ -889,7 +936,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
+	speed = minf(speed, BORROWED[model][0] if borrowed() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -899,11 +946,23 @@ func _step(dt: float) -> void:
 
 	if weighty:
 		lateral = _grounded_grip(lateral, (speed - speed_in) / maxf(dt, 0.0001), dt)
+		_snow_path_rate = _snow_path(fwd, fwd * speed + lateral, dt) if snow > 0.0 else 0.0
 	else:
 		# Wet and snowy roads: the tail lets go sooner and slides longer.
 		var g := (drift_grip if brake_now and speed > 10.0 else grip) * road_grip()
 		lateral *= exp(-g * dt)
 	vel = fwd * speed + lateral
+	if rally != null:
+		# In place of all the above: the walls, the heights and the looks below are the car's own.
+		var stands := parked and vel_in.length() < 1.0  # held on the start line: the brake is no reverse there
+		rotation.y = rally.step(heading_in, Vector2.ZERO if stands else vel_in, clampf(steer, -1.0, 1.0), clampf(throttle, 0.0, 1.0), braking and not stands, dt)
+		vel = Vector3(rally.vel.x, 0.0, rally.vel.y)
+		yaw_rate = rally.yaw_rate
+		fwd = _forward()
+		speed = vel.dot(fwd)
+		lateral = vel - fwd * speed
+		slip = lateral.length()
+		brakes_on = braking
 
 	velocity = vel
 	move_and_slide()
@@ -1080,6 +1139,7 @@ func _step(dt: float) -> void:
 		in_water = true
 		_sink = 0.0
 		_pinned = 0.0
+		_clear_snow_motion()
 		splashed.emit(vel.length())
 		return
 
@@ -1299,8 +1359,12 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 func _pull(speed: float, top: float, gas: float, dt: float) -> float:
 	var to := _pull_dry(speed, top, gas, dt)
 	if snow > 0.0 and drag_fade < 0.0 and to > speed:
-		# Snow: the wheels spin from a stop; the pull is back in full by SPIN_V.
-		to = speed + (to - speed) * (1.0 - SNOW_SPIN * snow * clampf(1.0 - absf(speed) / SPIN_V, 0.0, 1.0))
+		# Snow: the wheels spin from a stop; the pull is back in full by SPIN_V. Realnie going forward
+		# loses SPIN_GR of it (the winter plan's slower launch), the rest SNOW_SPIN.
+		var share := SPIN_GR if speed >= 0.0 and _realnie_snow_ok() else SNOW_SPIN
+		var lost := share * snow * clampf(1.0 - absf(speed) / SPIN_V, 0.0, 1.0)
+		to = speed + (to - speed) * (1.0 - lost)
+		spin = lost * gas / SPIN_GR
 	return to
 
 
@@ -1309,7 +1373,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if (tune.has("a0") or new_curve()) and model != "bike" and _drag_free():
+	if (tune.has("a0") or new_curve()) and not borrowed() and _drag_free():
 		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
 		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
 		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
@@ -1320,7 +1384,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if nitro_on and tune.get("nitro", false) and _drag_free():
 		return minf(top, speed + (accel * accel_mult * (onset + (1.0 - onset) * gas) * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) \
 				* high_share(speed) + _nitro_kick(speed)) * dt)
-	return minf(top, speed + accel * (BIKE_PULL if model == "bike" else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
+	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
 
 
@@ -1335,7 +1399,7 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	if not _drag_free() or model == "bike":
+	if not _drag_free() or borrowed():
 		return 1.0
 	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
@@ -1354,7 +1418,7 @@ func _high_rel(speed: float) -> float:
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
 func high_share(speed: float) -> float:
-	if model == "bike":
+	if borrowed():
 		return 1.0
 	var knee := KNEE_SHARE * max_speed * top_mult
 	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
@@ -1389,7 +1453,7 @@ func _weighty_speed(speed: float, top: float, gas: float, brake_now: bool, dt: f
 			var bite := GR_BRAKE * (BRAKE_FIRST + (1.0 - BRAKE_FIRST) * _brake_build)
 			if speed < 3.0:
 				bite = GR_BRAKE
-			return move_toward(speed, 0.0, bite * road_brake(0.25) * dt)
+			return move_toward(speed, 0.0, bite * grounded_brake(speed) * dt)
 		if parked:
 			return move_toward(speed, 0.0, brake_decel * dt)
 		return move_toward(speed, -reverse_speed, accel * 0.6 * dt)
@@ -1502,6 +1566,9 @@ func relocate(to: Transform3D) -> void:
 		nitro_queued = 0.0
 		nitro_on = false
 		_clear_contact_state()
+		_clear_snow_motion()
+		if rally != null:
+			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
 
@@ -1528,6 +1595,8 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	if rally != null:
+		rally.reset()
 	_body.position.y = 0.0
 	_bounce = 0.0
 	_last_xz = Vector2.INF
@@ -1541,9 +1610,7 @@ func reset_motion() -> void:
 	_nitro_was = nitro_hold
 	steer_now = 0.0
 	yaw_rate = 0.0
-	swing = 0.0
-	_gas_peak = 0.0
-	_brake_was = false
+	_clear_snow_motion()
 	nose_load = 0.0
 	_brake_build = 0.0
 	_pitch_v = 0.0
@@ -1681,7 +1748,9 @@ func _apply_handling() -> void:
 	drift_grip *= tail
 	_fade = float(feel.get("fade", 0.6))
 	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
-	engine_note = float(feel.get("note", 1.0))
+	_tune_note()
+	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
+	_clear_snow_motion()
 
 
 ## The car's top speed without nitro (m/s): the model's, the engine's and the speed curve's
@@ -1692,8 +1761,8 @@ func cruise_top() -> float:
 
 ## G13: the car's top speed now (m/s): the model's and the engine's, with nitro on top.
 func top_speed() -> float:
-	if model == "bike":
-		return BIKE_TOP
+	if borrowed():
+		return BORROWED[model][0]
 	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
 		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
 		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
@@ -1710,21 +1779,60 @@ const SNOW_GRIP := 0.35
 const SNOW_BRAKE := 0.25
 const SNOW_SPIN := 0.35
 const SPIN_V := 8.3
-## The tail swing on snow: a lift-off (the thumb's gas from SWING_LIFT_FROM to under SWING_LIFT_TO
-## within SWING_LIFT_T s) or a stab of the player's brake while turning (|steer| > SWING_STEER) above
-## SWING_V m/s kicks the yaw rate by up to SWING_KICK rad/s (SWING_BRAKE for the brake; full by
-## SWING_V + SWING_RAMP m/s): about 6 degrees of extra yaw at 50 km/h on a lift. It dies away at
-## SWING_CATCH s (the slide caught), or SWING_HELD s while the brake stays on (a spin is the player's).
-const SWING_KICK := 0.6
-const SWING_BRAKE := 0.9
+## Realnie winter (F 2026-12-22, "winter sliding"; plan v1 Opus, review and plan v2 Astra 6.3, SR01-SR10):
+## on snow Realnie's body could out-turn its travel without end (the yaw never lost grip, so full lock
+## spun the car in 3 s). Now the body may lead the travel by SNOW_HOLD rad (× the car's `_snow_tail`,
+## plus SWING_ROOM_T s of a same-way swing up to SWING_ROOM_MAX); near that, `_snow_hold` trims the
+## yaw rate to the travel's own measured turn (`_snow_path_rate`) plus a SNOW_HOLD_T s catch back, so
+## the tail steps out, holds and comes back when the thumb straightens. It only lowers a yaw that grows
+## the lead (a counter-steer passes), blends in from SNOW_HOLD_FROM to SNOW_HOLD_FULL m/s and from no
+## snow to SNOW_HOLD_SURFACE (a trace of snow is a trace of hold, SR06), and never for the bike, the
+## drag, an event bottle, a parked car, reversing, a contact or a wall's line (`_realnie_snow_ok`).
+## The launch loses SPIN_GR below SPIN_V; the brakes lose BRAKE_GR_SNOW up to BRAKE_TAPER_FROM m/s,
+## none by BRAKE_TAPER_TO (`grounded_brake`: a longer city stop, high-speed stops no worse than before).
+const SNOW_HOLD := 0.30
+## The most any car's allowance may be (rad), the DEV row's Mocno on the loosest car included.
+const SNOW_HOLD_TOP := 0.48
+const SNOW_HOLD_T := 0.20
+const SNOW_HOLD_FROM := 3.0
+const SNOW_HOLD_FULL := 4.0
+const SNOW_HOLD_SURFACE := 0.35
+const SNOW_TAIL_MIN := 0.8
+const SNOW_TAIL_MAX := 1.5
+const SWING_ROOM_T := 0.24
+const SWING_ROOM_MAX := 0.12
+const SPIN_GR := 0.55
+const BRAKE_GR_SNOW := 0.35
+const BRAKE_TAPER_FROM := 15.0
+const BRAKE_TAPER_TO := 20.0
+## The tail swing on snow, every handling (#1524, reworked by #1750 and the winter plan v2): a lift-off
+## (the thumb's gas from SWING_LIFT_FROM to under SWING_LIFT_TO within SWING_LIFT_T s) or a stab of the
+## player's own brake (it wins over a lift on the same tick) with the wheel turned past SWING_STEER
+## (full by SWING_STEER_FULL; the raw wheel and the steering agreeing, the weaker counts) kicks the yaw
+## by up to SWING_KICK rad/s (SWING_BRAKE for the brake), inside the speed window `snow_window` (none
+## under SWING_V, full SWING_FULL to SWING_FADE, gone by SWING_END: a motorway lane change stays calm).
+## It dies away off the gas at SWING_CATCH s, on the brake SWING_HELD s, with the wheel straight (under
+## COUNTER_INPUT) SWING_CENTRE s, steering against it SWING_COUNTER s. Never for Point/Fixed aiming (nor
+## its release tick), a wall's line, a contact, the bike, the drag, parked, in the water or the stop
+## assist (`_swing_ok`), nor a lift while the road nitro holds the gas down.
+const SWING_KICK := 0.56
+const SWING_BRAKE := 0.68
 const SWING_LIFT_FROM := 0.55
 const SWING_LIFT_TO := 0.08
 const SWING_LIFT_T := 0.15
-const SWING_STEER := 0.3
+const SWING_STEER := 0.35
+const SWING_STEER_FULL := 0.75
 const SWING_V := 8.0
-const SWING_RAMP := 12.0
-const SWING_CATCH := 0.35
-const SWING_HELD := 0.75
+const SWING_FULL := 13.0
+const SWING_FADE := 19.0
+const SWING_END := 27.5
+const SWING_CATCH := 0.36
+const SWING_HELD := 0.46
+const SWING_CENTRE := 0.18
+const SWING_COUNTER := 0.09
+const COUNTER_INPUT := 0.12
+## Under this forward speed (m/s) any swing left is dropped (a crawl never spins on).
+const SWING_STOP := 2.0
 
 
 ## The road's sideways grip share now: the stronger of the rain's and the snow's loss (1 dry).
@@ -1737,12 +1845,98 @@ func road_brake(wet_share: float) -> float:
 	return 1.0 - maxf(wet_share * wet, SNOW_BRAKE * snow)
 
 
-## The snow's tail swing this step (`yaw` the steering's own yaw rate, `speed` m/s forward, `gas`
-## the thumb's throttle, `pressed` the player's brake, not Point's own): a new lift-off or brake stab
-## in a turn kicks it, then it is caught. Never in the drag or on the bike.
-func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float) -> float:
+## Realnie's brakes' share on this road at forward `v` m/s (1 dry): on snow BRAKE_GR_SNOW in town,
+## tapering to none by BRAKE_TAPER_TO (rain's 0.25 stays the floor); `road_brake(0.25)` for the cars
+## the winter plan leaves alone (`_realnie_snow_ok`). The lane driver (lane_driver.gd) plans with it.
+func grounded_brake(v: float) -> float:
+	if not _realnie_snow_ok():
+		return road_brake(0.25)
+	return 1.0 - maxf(0.25 * wet, BRAKE_GR_SNOW * snow * (1.0 - smoothstep(BRAKE_TAPER_FROM, BRAKE_TAPER_TO, v)))
+
+
+## Whether the Realnie winter effects (the hold, SPIN_GR, BRAKE_GR_SNOW) are this car's now: GROUNDED
+## on snow, not the bike (the coffee job keeps `weighty`), the drag (`_drag_free`), an event bottle
+## (`has_event_nitro`), parked or afloat. (Inlined: it runs a few times a snowy step.)
+func _realnie_snow_ok() -> bool:
+	return weighty and snow > 0.0 and drag_fade < 0.0 and not parked and not in_water and not borrowed() \
+			and _road_nitro.is_empty()
+
+
+## The slide hold (see SNOW_HOLD): `rate` the yaw rate this step, `fwd` the nose before it turns, `v`
+## the forward speed. Lowers |rate| only while it grows the body's lead over the travel past the
+## allowance, towards the travel's own turn last step plus a SNOW_HOLD_T s catch; never raises it.
+func _snow_hold(rate: float, fwd: Vector3, v: float) -> float:
+	if rate == 0.0 or v <= 0.0 or _contact > 0.0 or _wall_turn or not _realnie_snow_ok():
+		return rate
+	var flat := Vector3(vel.x, 0.0, vel.z)
+	var u := flat.length()
+	if u <= SNOW_HOLD_FROM:
+		return rate
+	var side := signf(rate)
+	var lead := -fwd.signed_angle_to(flat, Vector3.UP) * side
+	if lead <= 0.0:
+		return rate
+	var room := minf(SWING_ROOM_MAX, SWING_ROOM_T * maxf(0.0, swing * side))
+	var permitted := maxf(0.0, _snow_path_rate * side + (SNOW_HOLD * _snow_tail + room - lead) / SNOW_HOLD_T)
+	var k := smoothstep(SNOW_HOLD_FROM, SNOW_HOLD_FULL, u) * smoothstep(0.0, SNOW_HOLD_SURFACE, snow)
+	return side * lerpf(absf(rate), minf(absf(rate), permitted), k)
+
+
+## The travel's turn this step (rad/s) from the step's entry velocity (`vel`) to `after` (the velocity
+## the grip has just made, before the collisions; `f` the nose), for `_snow_hold` next step; 0 when
+## not one it may use (not Realnie on snow, backwards, a contact, too slow).
+func _snow_path(f: Vector3, after: Vector3, dt: float) -> float:
+	if dt <= 0.0 or _contact > 0.0 or not _realnie_snow_ok():
+		return 0.0
+	var a := Vector3(vel.x, 0.0, vel.z)
+	var b := Vector3(after.x, 0.0, after.z)
+	if a.dot(f) <= 0.0 or b.dot(f) <= 0.0 or a.length_squared() <= SNOW_HOLD_FROM * SNOW_HOLD_FROM \
+			or b.length_squared() <= SNOW_HOLD_FROM * SNOW_HOLD_FROM:
+		return 0.0
+	return a.signed_angle_to(b, Vector3.UP) / dt
+
+
+## 0..1, how much of the snow's swing a forward speed `v` (m/s) gets: none under SWING_V, full from
+## SWING_FULL to SWING_FADE, none from SWING_END (smooth both ways).
+static func snow_window(v: float) -> float:
+	return smoothstep(SWING_V, SWING_FULL, v) * (1.0 - smoothstep(SWING_FADE, SWING_END, v))
+
+
+## Whether the snow's swing is the player's now (see SWING_KICK): the Classic driver's own wheel, on
+## snow, every handling; not the bike, the drag, parked, afloat, the stop assist, aiming (or the tick
+## after), a wall's line or a contact.
+func _swing_ok() -> bool:
+	return snow > 0.0 and not borrowed() and _drag_free() and not parked and not in_water and not assisting \
+			and target_dir == Vector3.ZERO and not _was_aiming and not _wall_turn and _contact <= 0.0
+
+
+## No swing, and the pedals' history seeded with now (`gas` the thumb's, `pressed` the player's brake),
+## so coming back to snow (a race's end, a tow) can't read an old press as a fresh lift or stab.
+func _swing_clear(gas: float, pressed: bool) -> void:
+	swing = 0.0
+	_gas_peak = gas
+	_gas_peak_t = 0.0
+	_brake_was = pressed
+
+
+## Drops the winter's passing state (a reset, a relocation, the water, a NaN recovery, a vehicle or
+## handling change): the swing, the pedals' history (seeded from the controls now), the measured travel
+## turn and the aiming and wall flags. The car's own momentum is never touched here.
+func _clear_snow_motion() -> void:
+	_swing_clear(clampf(throttle, 0.0, 1.0), braking)
+	_snow_path_rate = 0.0
+	spin = 0.0
+	_was_aiming = false
+	_wall_turn = false
+
+
+## The snow's tail swing this step (rad/s on top of the steering's yaw; see SWING_KICK): `speed` m/s
+## forward, `gas` the thumb's raw throttle; the wheel is `steer`, the player's brake `braking`.
+func _swing_step(speed: float, gas: float, dt: float) -> float:
+	var pressed := braking
 	_gas_peak_t += dt
-	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T:
+	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T or nitro_on:
+		# (The road nitro holds the gas down: no lift while it burns, none made up when it ends.)
 		_gas_peak = gas
 		_gas_peak_t = 0.0
 	var lift := _gas_peak >= SWING_LIFT_FROM and gas <= SWING_LIFT_TO
@@ -1750,14 +1944,25 @@ func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float)
 	_brake_was = pressed
 	if lift:
 		_gas_peak = gas
-	if snow <= 0.0 or model == "bike" or drag_fade >= 0.0:
-		swing = 0.0
+	if not _swing_ok() or speed < SWING_STOP:
+		_swing_clear(gas, pressed)
 		return 0.0
-	if (lift or stab) and absf(steer_now) > SWING_STEER and speed > SWING_V and yaw != 0.0:
-		var k := (SWING_BRAKE if stab else SWING_KICK) * snow * clampf((speed - SWING_V) / SWING_RAMP, 0.0, 1.0)
-		if absf(k) > absf(swing):
-			swing = signf(yaw) * k
-	swing *= exp(-dt / (SWING_HELD if pressed and speed > SWING_V else SWING_CATCH))
+	var wheel := steer
+	var opposite := swing * wheel < 0.0 and absf(wheel) > COUNTER_INPUT
+	var intent := minf(absf(wheel), absf(steer_now)) if wheel * steer_now > 0.0 else 0.0
+	var turn := smoothstep(SWING_STEER, SWING_STEER_FULL, intent)
+	if (lift or stab) and turn > 0.0 and not opposite:
+		var kick := (SWING_BRAKE if stab else SWING_KICK) * snow * snow_window(speed) * turn
+		if kick > absf(swing):
+			swing = signf(steer_now) * kick
+	var tau := SWING_CATCH
+	if opposite:
+		tau = SWING_COUNTER
+	elif absf(wheel) <= COUNTER_INPUT:
+		tau = SWING_CENTRE
+	elif pressed and speed > SWING_V:
+		tau = SWING_HELD
+	swing *= exp(-dt / tau)
 	if absf(swing) < 0.01:
 		swing = 0.0
 	return swing
@@ -1805,12 +2010,14 @@ func set_tune(t: Dictionary) -> void:
 
 ## G13: the model on the road: the three body meshes are made again once (a swap, no new node).
 func set_model(id: String) -> void:
-	model = id if id in Models.PLAYER_BODIES or id == "bike" else "hatch"
+	model = id if id in Models.PLAYER_BODIES or id in BORROWED else "hatch"
+	_fit_box()
+	_clear_snow_motion()
 	if _night_beams != null:
 		_apply_lights()
 	if _body != null and _body.get_child_count() >= 3:
 		var m := Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)
+				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)
 		(_body.get_child(0) as MeshInstance3D).mesh = m[0]
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
@@ -1818,7 +2025,7 @@ func set_model(id: String) -> void:
 		_fit_spoiler(_body)
 		_fit_film()
 	if _neon_pad != null:
-		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike
+		_neon_pad.visible = neon and not borrowed()  # no underglow under the ROWERILO bike
 
 
 ## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
@@ -1840,15 +2047,39 @@ func _fit_film() -> void:
 		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
+## What is driven now is lent for a job (BORROWED), not the player's own.
+func borrowed() -> bool:
+	return BORROWED.has(model)
+
+
+func _tune_note() -> void:
+	engine_note = float(feel.get("note", 1.0)) * (BUS_NOTE if model == "ogorek" else 1.0)
+
+
+## The collision box, the lamps' cones and the real light follow the body's length.
+func _fit_box() -> void:
+	_tune_note()
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else HALF
+	if want == half:
+		return
+	half = want
+	if _box != null:
+		_box.size = Vector3(half.x * 2.0, _box.size.y, half.y * 2.0)
+		_spot.position.z = -half.y - 0.2
+		_beams.position.z = HALF.y - half.y
+	refitted.emit(half)
+
+
 func _kind() -> String:
-	return "player_bike" if model == "bike" else str(Models.PLAYER_BODIES.get(model, "player"))
+	return "player_" + model if borrowed() else str(Models.PLAYER_BODIES.get(model, "player"))
 
 
 
 ## F 2026-11-24: the looks bought at Mirek's: the GT wing (the body made again once) and the underglow.
-func set_looks(has_wing: bool, has_neon: bool) -> void:
-	if has_wing != wing:
+func set_looks(has_wing: bool, has_neon: bool, on_roof := "") -> void:
+	if has_wing != wing or on_roof != roof:
 		wing = has_wing
+		roof = on_roof
 		set_model(model)
 	neon = has_neon
 	if neon and _neon_pad == null:
@@ -1879,7 +2110,7 @@ func set_looks(has_wing: bool, has_neon: bool) -> void:
 		_neon_pad.position = Vector3(0.0, 0.06, 0.0)
 		_body.add_child(_neon_pad)
 	if _neon_pad != null:
-		_neon_pad.visible = neon and model != "bike"
+		_neon_pad.visible = neon and not borrowed()
 
 
 ## The coffee run: a still copy of the car's three body meshes (the paint, lamps unlit), left at the
@@ -1901,7 +2132,7 @@ func parked_copy() -> Node3D:
 
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
-	var can := model != "bike" and nitro_owned and not in_water
+	var can := not borrowed() and nitro_owned and not in_water
 	var can_fire := can and not _event_bottle_used
 	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
@@ -2000,7 +2231,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and model != "bike" and not _event_bottle_used:
+	if nitro_owned and not borrowed() and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 
@@ -2048,7 +2279,7 @@ func max_turn(v: float, gas := 0.0) -> float:
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.
 	var weight := (1.0 + LOAD_STEER * nose_load) if weighty else 1.0
-	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight
+	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model == "ogorek" else 1.0)
 
 
 ## Classic (steer strip + GAS/BRAKE, the default since 2026-11-04): touching a wall with the
@@ -2254,7 +2485,7 @@ func _make_body() -> Node3D:
 	# The garage loop: the paint and the stripes are the car's (`set_paint`).
 	var root := Node3D.new()
 	var meshes := Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-			Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)
+			Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)
 	_part(root, meshes[0], Models.material(), true)
 	_body_mesh = root.get_child(0) as MeshInstance3D
 	var lamp := StandardMaterial3D.new()
@@ -2300,7 +2531,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 	stripe_glow = stripes_glow
 	if _body_mesh != null:
 		_body_mesh.mesh = Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
+				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)[0]
 		if _body != null:
 			_fit_spoiler(_body)
 			_fit_film()

@@ -1105,7 +1105,7 @@ func _log(line: String) -> void:
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
 ## the self-running Saski, Powiśle and Pawilon Tańca casts selected by --reel (promo_reel.gd,
-## promo_powisle.gd, promo_reel_pawilon.gd).
+## promo_powisle.gd, promo_reel_pawilon.gd), and a still-shot reel's cast (still_reel.gd).
 static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
 	if "film_rain" in flags and str(flags.get("film_rain")) != "-":
@@ -1113,11 +1113,24 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		(load("res://scripts/film_rain.gd") as GDScript).call("make", m, world, str(flags.get("film_rain")))
 	if "film_splash" in flags and str(flags.get("film_splash")) != "-":
 		(load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, str(flags.get("film_splash")))
+	if "film_riders" in flags and flags.get("film_riders") and ResourceLoader.exists("res://scripts/film_riders.gd"):
+		# An exported game leaves it and its models out (export_presets.cfg).
+		(load("res://scripts/film_riders.gd") as GDScript).call("make", m, world)
+	if "film_cast" in flags and flags.get("film_cast") and ResourceLoader.exists("res://scripts/film_cast.gd"):
+		(load("res://scripts/film_cast.gd") as GDScript).call("make", m, map, world)
+	if "mist" in flags and not (flags.get("mist") as PackedStringArray).is_empty() and ResourceLoader.exists("res://scripts/promo_mist.gd"):
+		# load, not preload: an exported game leaves the light reel's scripts out (export_presets.cfg).
+		(load("res://scripts/promo_mist.gd") as GDScript).call("make", flags.get("mist"), map, world)
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "pawilon":
 		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "mlotek" and ResourceLoader.exists("res://scripts/promo_reel_mlotek.gd"):
+		(load("res://scripts/promo_reel_mlotek.gd") as GDScript).call("make", reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "still":
+		# load, not preload: the script and its places stay out of the store builds.
+		(load("res://scripts/still_reel.gd") as GDScript).call("make", reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "play":
 		# load, not preload: a player's start never reads the script.
 		(load("res://scripts/promo_play.gd") as GDScript).call("make", reel, m)

@@ -114,6 +114,9 @@ levels (if their folder is given) to balance the buses against.
       (a 10 s loop)
   beer_pour / glass_clink   WYPIJ PIWKO (tapczan_room.gd): the tap's pour as the glass fills (1.8 s);
       two pint glasses touched (0.9 s)
+  blade_slash / blade_whiff / blade_clang / vamp_bite / sun_crank / sun_blast   Do świtu, the vampire
+      game in Smoła (dawn_match.gd): a knife through a vampire, the air and off a chain; a bite; one
+      turn of the iron sun's crank; the daylight coming in on the drop
   pong_bounce / pong_cup / pong_rim   beer pong (pong_match.gd): the ball's tock on the table; into a
       cup of beer (a tick and a plop); spinning on a rim (slowing ticks)
   boat_nitro_loop / boat_spray / quack   the arcade pass (boat_race.gd, 2026-11-26): the boat's nitro
@@ -1460,6 +1463,85 @@ def smash_hedge(seed):
     return fade(out, 0.002, 0.1)
 
 
+def blade_slash(seed):
+    """Do świtu: a long knife through a vampire, 0.4 s: the swing's rush, a wet chop, then he goes up
+    like paper in a flame (crackling)."""
+    rnd = random.Random(seed)
+    n = int(0.4 * RATE)
+    out = zeros(n)
+    rush = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        rush[i] *= math.exp(-((t - 0.02) / 0.022) ** 2)
+    _place_cut(out, biquad(rush, "bp", 3200.0, 1.2), 0, 1.3)
+    _place_cut(out, _thud(int(0.12 * RATE), 95.0, 210.0, 30.0), int(0.015 * RATE), 0.9)
+    _place_cut(out, bell(int(0.2 * RATE), [(3150.0, 1.0, 0.05), (4720.0, 0.6, 0.035)]), int(0.02 * RATE), 0.22)
+    burn = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        burn[i] *= (0.25 + (1.0 if rnd.random() < 0.02 else 0.0)) * (0.0 if t < 0.05 else math.exp(-(t - 0.05) * 9.0))
+    _place_cut(out, biquad(burn, "hp", 1400.0, 0.7), 0, 0.9)
+    return fade(saturate(out, 1.5), 0.0, 0.06)
+
+
+def blade_whiff(seed):
+    """Do świtu: the knife through the air, 0.22 s."""
+    rnd = random.Random(seed)
+    n = int(0.22 * RATE)
+    w = noise(n, rnd)
+    for i in range(n):
+        w[i] *= math.exp(-((i / RATE - 0.08) / 0.04) ** 2)
+    return fade(biquad(w, "bp", 1500.0, 1.5), 0.002, 0.04)
+
+
+def blade_clang(seed):
+    """Do świtu: the knife off the big one's chains, 0.45 s: a short high ring over a thud."""
+    rnd = random.Random(seed)
+    n = int(0.45 * RATE)
+    out = bell(n, [(1240.0, 1.0, 0.1), (2090.0, 0.8, 0.08), (3480.0, 0.5, 0.05)], 0.5, rnd)
+    _place_cut(out, _thud(int(0.15 * RATE), 80.0, 150.0, 24.0), 0, 0.9)
+    return fade(out, 0.0, 0.08)
+
+
+def vamp_bite(seed):
+    """Do świtu: a hiss that snaps shut, 0.4 s."""
+    rnd = random.Random(seed)
+    n = int(0.4 * RATE)
+    h = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        h[i] *= min(1.0, t / 0.1) if t < 0.14 else math.exp(-(t - 0.14) * 45.0)
+    out = mix((0.8, biquad(h, "bp", 3800.0, 1.4)), (0.4, biquad(h, "bp", 900.0, 2.0)))
+    _place_cut(out, _thud(int(0.22 * RATE), 60.0, 190.0, 16.0), int(0.13 * RATE), 1.3)
+    return fade(saturate(out, 1.6), 0.002, 0.08)
+
+
+def sun_crank(seed):
+    """Do świtu: one turn of the sun's iron crank, 0.18 s: three teeth of a ratchet, the last one heavy."""
+    rnd = random.Random(seed)
+    n = int(0.18 * RATE)
+    out = zeros(n)
+    for at, g in ((0.0, 0.6), (0.035, 0.7), (0.075, 1.0)):
+        _place_cut(out, bell(int(0.07 * RATE), [(620.0, 1.0, 0.02), (1490.0, 0.8, 0.015), (2600.0, 0.4, 0.01)], 0.8, rnd), int(at * RATE), g)
+    return fade(out, 0.0, 0.03)
+
+
+def sun_blast(seed):
+    """Do świtu: the sun coming in on the drop, 1.8 s: a deep boom, a wave of fire rolling away and a
+    bright shimmer on top."""
+    rnd = random.Random(seed)
+    n = int(1.8 * RATE)
+    out = zeros(n)
+    _place_cut(out, _thud(int(0.7 * RATE), 130.0, 95.0, 6.0), 0, 0.7)
+    w = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        w[i] *= math.exp(-t * 2.4) * (0.7 + 0.3 * math.sin(t * 61.0) * math.sin(t * 23.0))
+    out = mix((1.0, out), (1.5, biquad(w, "lp", 1100.0, 0.7)), (0.8, biquad(w, "bp", 3600.0, 0.8)))
+    _place_cut(out, bell(n, [(880.0, 1.0, 0.5), (1320.0, 0.7, 0.45), (1760.0, 0.6, 0.35), (2640.0, 0.3, 0.25)]), 0, 0.16)
+    return fade(saturate(out, 1.5), 0.0, 0.3)
+
+
 def steps_guitar(seed):
     """The guitarist on the river steps: the same three chords (G, C, D at 92 BPM), a bar
     each with a lazy strum, nylon-soft (Karplus-Strong with more damping than the busker's),
@@ -2500,6 +2582,10 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "pub_room": lambda: [pub_room(115)], "beer_pour": lambda: [beer_pour(116)],
         "glass_clink": lambda: [glass_clink(117)], "pong_bounce": lambda: [pong_bounce(118)],
         "pong_cup": lambda: [pong_cup(119)], "pong_rim": lambda: [pong_rim(120)],
+        # Do świtu (dawn_match.gd): the blade, the bite, the sun's crank and its light.
+        "blade_slash": lambda: [blade_slash(131)], "blade_whiff": lambda: [blade_whiff(132)],
+        "blade_clang": lambda: [blade_clang(133)], "vamp_bite": lambda: [vamp_bite(134)],
+        "sun_crank": lambda: [sun_crank(135)], "sun_blast": lambda: [sun_blast(136)],
         # The arcade pass (boat_race.gd): the nitro's roar, the hull's spray, the ducks' quack.
         "boat_nitro_loop": lambda: [boat_nitro_loop(121)], "boat_spray": lambda: [boat_spray(122)],
         "quack": lambda: [quack(123)],
@@ -2507,12 +2593,36 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "boat_pass_whoosh": lambda: [boat_pass_whoosh(124)]}
 
 
+# The hits you hear many times in a row get extra takes, so no two in a row are the same recording
+# (F, 2026-12-24: the "machine gun effect"). name -> (its maker, the shipped first take's seed);
+# take k is the same maker on the seed + (k - 1) * 1000. sfx.gd `_take` shuffles them.
+TAKES = {"smash_fence_metal": (smash_fence_metal, 112), "smash_fence_wood": (smash_fence_wood, 113),
+         "smash_hedge": (smash_hedge, 114), "smash_stone": (smash_stone, 115), "crash": (crash, 43)}
+MAX_TAKES = 4  # sfx.gd MAX_TAKES
+
+
+def rms(chan):
+    return math.sqrt(sum(v * v for v in chan) / len(chan))
+
+
+def extra_takes(name):
+    """Takes 2 to MAX_TAKES of `name`: as loud (RMS) as the first one, and never over its -3 dBFS peak."""
+    maker, seed = TAKES[name]
+    first = rms(normalise([maker(seed)], -3.0)[0])
+    out = {}
+    for k in range(2, MAX_TAKES + 1):
+        chan = normalise([maker(seed + (k - 1) * 1000)], -3.0)[0]
+        g = min(1.0, first / rms(chan))
+        out["%s_%d" % (name, k)] = [array.array("d", (v * g for v in chan))]
+    return out
+
+
 def main(out_dir, radio_dir=None, only=None):
     os.makedirs(out_dir, exist_ok=True)
     made = {}
     if only:
         for name in only:
-            made[name] = CITY[name]()
+            made[name] = [TAKES[name][0](TAKES[name][1])] if name in TAKES else CITY[name]()
         return _write_all(out_dir, made, radio_dir)
     idle, idle_rpm = engine(850.0, 0.1, 2.0, 11)
     mid, mid_rpm = engine(2400.0, 0.55, 1.6, 12)
@@ -2571,6 +2681,10 @@ def _write_all(out_dir, made, radio_dir):
         # players and buses in sfx.gd, not by the files.
         write(path, normalise(chans, -3.0))
         rows.append(check(path, name in LOOPS))
+        for take, sound in (extra_takes(name) if name in TAKES else {}).items():
+            path = os.path.join(out_dir, take + ".wav")
+            write(path, sound)
+            rows.append(check(path, False))
     print()
     print("| file | ch | s | KB | peak dBFS | RMS dBFS | loop seam step / slope (x p99.9) | energy < 2 kHz | 85% roll-off |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")

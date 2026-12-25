@@ -12,6 +12,8 @@
 		{"script": "furniture_models.gd", "func": "fixture_material",
 			"why": "map_builder makes the shared fixture material at setup before workers use it"},
 		{"script": "map_builder.gd", "func": "set_tree_detail",
-			"why": "the settings' fine trees, from main.gd on the main thread"}
+			"why": "the settings' fine trees, from main.gd on the main thread"},
+		{"script": "map_builder.gd", "func": "_block_trees",
+			"why": "the Blocks level's trees, called by set_tree_detail only"}
 	]
 }

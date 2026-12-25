@@ -71,8 +71,8 @@ func forget(d) -> void:
 
 
 ## Every perception tick: `racers` (the chase's session's) after the player's car on street `street`
-## (-1: on none) at `p`.
-func tick(racers: Array, street: int, p: Vector2, clock: float) -> void:
+## (-1: on none) at `p`; `live` false: that is only where it was last seen, no car is coming by.
+func tick(racers: Array, street: int, p: Vector2, clock: float, live := true) -> void:
 	for r in racers:
 		var d = r.d
 		if d == null:
@@ -94,7 +94,7 @@ func tick(racers: Array, street: int, p: Vector2, clock: float) -> void:
 		var speed := clampf(sqrt(GRIP * from.distance_to(over) * 0.5), SPEED.x, SPEED.y)
 		d.turn_v = speed
 		d.turn_s = place.y
-		if d.s < place.y - 1.5 or d.v > speed + 1.0 or _coming(f, place.z, street, p):
+		if d.s < place.y - 1.5 or d.v > speed + 1.0 or (live and _coming(f, place.z, street, p)):
 			continue
 		if traffic.turn_round(d, f, place.z, speed):
 			_asked.erase(d)
