@@ -22,7 +22,6 @@ game/audio/sfx/* *  # sfx.gd: takes _2 to _4 of a sound
 game/audio/voice/radio/* *  # greeting_clips.gd: hello, weather and bye clips
 game/data/show_cars/* *  # show_cars.gd reads the folder
 game/data/street_fronts/* *  # landmarks/fronts.gd reads the folder
-game/art/padel3d/athletes/*.webp *  # the engine unpacks them from the .glb files on import
 # Called through call("_" + name).
 game/tools/check_siren_way.gd *  # its cases W1 to T3 are called by name
 # Run by hand, no other file names them.
@@ -31,8 +30,7 @@ game/tools/shot_*.gd *  # picture of one screen
 game/tools/bench_*.gd *  # speed of one game
 game/tools/check_sun.gd check_sun.gd  # prints the sun's times against a table
 tools/make_*.py *  # how a shipped sound, picture or fixture was made
-tools/bake_padel3d_crowd.py *  # how crowd.glb was made
-tools/finish_padel3d_athletes.py *  # how the athletes' .glb files were made
+tools/slim_padel3d_rigs.py *  # how the padel players' skeletons (athletes/*.glb) were made
 tools/graft_main.py *  # the map graft's steps, needed again for the next piece of map
 tools/seam_report.py *  # the same
 tools/reel/night_grade.py *  # colour looks for the night reel

@@ -391,8 +391,8 @@ func _corners(k: MeshKit) -> void:
 			k.box(Vector3(sx * SIDE_D, 1.16, sz * (SIDE_L + 0.05)), Vector3(sx * (SIDE_D + 0.03), 1.2, sz * END_D), _g(AMBER, 0.35))
 
 
-## All spectators, drawn by the shared Crowd kit: the front two rows with the full model, the rows
-## behind with the cheap one, a few standing and cheering on the deck at the back.
+## All spectators, drawn by the shared Crowd kit: the front two rows with faces, the rows behind without,
+## a few standing on the deck at the back.
 func _people(stands: Array[Dictionary]) -> void:
 	var f: float = [0.33, 0.66, 1.0][clampi(quality, 0, 2)]
 	var p_front := 0.26 * f
@@ -420,7 +420,6 @@ func _people(stands: Array[Dictionary]) -> void:
 			var count := int(floor(2.0 * half / 0.62))
 			var band := 0 if row < 2 else (1 if row < 4 else 2)
 			var crowd := crowds[band]
-			var seated_pose: String = ["", "mid_sit", "far_sit"][band]
 			var p: float = [p_front, p_mid, p_back][band]
 			for j in count:
 				var x := -half + 0.35 + j * 0.62 + _rng.randf_range(-0.05, 0.05)
@@ -428,15 +427,15 @@ func _people(stands: Array[Dictionary]) -> void:
 				var watch := Vector3(_rng.randf_range(-4.0, 4.0), 1.3, _rng.randf_range(-3.0, 3.0))
 				if row >= ROWS:
 					if _rng.randf() < 0.025 * f * edge:
-						crowd.stand(xf * Vector3(x, DECK, -(ROWS * TREAD + 0.5)), watch, _rng, true, true)
+						crowd.stand(xf * Vector3(x, DECK, -(ROWS * TREAD + 0.5)), watch, _rng, true)
 					continue
 				if _rng.randf() > p * edge:
 					continue
 				var h := RISE0 + RISE * row
 				if row >= 2 and _rng.randf() < 0.015:
-					crowd.stand(xf * Vector3(x, h, -(row * TREAD + 0.4)), watch, _rng, true, true)
+					crowd.stand(xf * Vector3(x, h, -(row * TREAD + 0.4)), watch, _rng, true)
 				else:
-					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, seated_pose)
+					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, band > 0)
 	for crowd in crowds:
 		crowd.finish()
 		if metrics != null:

@@ -83,12 +83,10 @@ const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOO
 ## turn (-1: none yet). The zoom (F 2026-12-23: "do they bring it closer still, or not?"): `zoom_N_s` the
 ## seconds the car moved with the view N m tall (follow_camera.gd VIEWS, check_stats keeps them the same;
 ## no heli, boat, bike or street view), `zoom_moves` the times the player changed it, `zoom_wants` the
-## times they asked for closer with no closer step left. The two views (F 2026-12-25, view_trial.gd):
-## `view_above_s` and `view_behind_s`, the seconds the car moved in the player's own view from above or behind
-## the car; a view lent by a race or by the view test's minute counts in neither.
+## times they asked for closer with no closer step left.
 const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
 		"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
-		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT, "view_above_s": TYPE_INT, "view_behind_s": TYPE_INT}
+		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT}
 ## A knock that takes this much speed (m/s, 18 km/h) is a crash; one crash per CRASH_GAP s of scraping.
 const CRASH_MS := 5.0
 const CRASH_GAP := 2.0
@@ -115,10 +113,6 @@ const EVENTS := {
 			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
 	"run_bank": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
 			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	## The view test (view_trial.gd, F 2026-12-25): `step` offered, refused, started, quit, slow (the phone
-	## could not hold 40 fps), picked or switched (the camera button); `pick` above or behind; `first` the
-	## button that stood first; `seconds` driven behind the car in the test.
-	"view_test": {"step": TYPE_STRING, "pick": TYPE_STRING, "first": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING,
 			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
@@ -148,7 +142,7 @@ const EVENTS := {
 			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING,
 			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
 			"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
-			"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT, "view_above_s": TYPE_INT, "view_behind_s": TYPE_INT,
+			"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT,
 			"exit": TYPE_STRING},
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
@@ -160,7 +154,7 @@ const EVENTS := {
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
 			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT,
 			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT, "vehicle": TYPE_STRING, "activity": TYPE_STRING,
-			"district": TYPE_STRING, "sector": TYPE_STRING, "venue": TYPE_STRING, "camera": TYPE_STRING},
+			"district": TYPE_STRING, "sector": TYPE_STRING, "venue": TYPE_STRING},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
@@ -342,8 +336,6 @@ var _zoom_s: Array[int] = []
 var _zoom_moves := 0
 var _zoom_wants := 0
 var _zoom_at := -INF
-var _view_s := [0, 0]  ## seconds driven from above, behind the car
-var _fcam: Object
 var _headings := PackedFloat32Array()
 var _heading_m := PackedFloat32Array()
 ## A session found unfinished at launch (`_recover`): the next `begin` says so.
@@ -683,7 +675,6 @@ func watch(ctx: Dictionary) -> void:
 	settings = ctx.get("settings")
 	var fcam: Object = ctx.get("fcam")
 	if fcam != null:
-		_fcam = fcam
 		fcam.zoomed.connect(_on_zoomed)
 	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
@@ -703,9 +694,6 @@ func watch(ctx: Dictionary) -> void:
 		_streamer.worker_stuck.connect(_on_worker_stuck)
 	if activities != null and activities.has_signal("run_started"):
 		activities.run_started.connect(_on_run_started)
-		for a: Object in (activities.list if "list" in activities else []):
-			if a.has_signal("view_test"):
-				a.view_test.connect(func(facts: Dictionary) -> void: track("view_test", facts.merged({"t_play_s": _play})))
 		if activities.has_signal("attempt"):
 			activities.attempt.connect(_attempt)
 		if wallet != null and wallet.has_signal("race_paid"):
@@ -895,7 +883,6 @@ func begin(resumed := false, opening := false) -> void:
 	_zoom_s.assign(FollowCamera.VIEWS.map(func(_v: float) -> int: return 0))
 	_zoom_moves = 0
 	_zoom_wants = 0
-	_view_s = [0, 0]
 	_headings.clear()
 	_heading_m.clear()
 	_last_pos = Vector3.INF
@@ -1121,8 +1108,7 @@ func _context(event: String) -> Dictionary:
 	if event == "session_end":
 		fields.merge({"crashes": _crashes, "tows": _tows, "steer": steer_name(), "first_turn_s": _first_turn_s,
 				"handling": int(settings.handling) if settings != null and "handling" in settings else 0,
-				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants,
-				"view_above_s": _view_s[0], "view_behind_s": _view_s[1]})
+				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants})
 		# The player left during the first delivery: how far the customer still was (absent otherwise).
 		var first_jobs: Variant = _first10.get("jobs") if is_instance_valid(_first10) else null
 		var left := int(first_jobs.first_left()) if is_instance_valid(first_jobs) and first_jobs.has_method("first_left") else -1
@@ -1148,28 +1134,9 @@ func _zoom_second() -> void:
 	if not int(settings.camera_view) in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING] \
 			or str(car.get("model")) == "bike" or (_boats != null and bool(_boats.call("boating"))):
 		return
-	if _view_lent():
-		return
 	var k := FollowCamera.VIEWS.find(FollowCamera.view_step(float(settings.view), 0))
 	if k >= 0 and k < _zoom_s.size():
 		_zoom_s[k] += 1
-
-
-## The view on screen is not the player's own: a race's, or the view test's minute.
-func _view_lent() -> bool:
-	return _fcam != null and "mode" in _fcam and int(_fcam.mode) != int(settings.camera_view)
-
-
-## A second the car moved, for the view the player keeps.
-func _view_second() -> void:
-	if settings == null or not "camera_view" in settings or _view_lent() \
-			or str(car.get("model")) == "bike" or (_boats != null and bool(_boats.call("boating"))):
-		return
-	match int(settings.camera_view):
-		FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING:
-			_view_s[0] += 1
-		FollowCamera.VIEW_HIGH:
-			_view_s[1] += 1
 
 
 func _on_bumped(_collider: Object, lost: float) -> void:
@@ -1563,7 +1530,6 @@ func _second() -> void:
 			_turn_second(car.global_rotation.y, d)
 			if d >= MOVING_M and d < JUMP:
 				_zoom_second()
-				_view_second()
 		# Start the first movement sample at control, even if the last km sample was mid-flight.
 		if _control_pos != Vector3.INF:
 			d = Vector2(p.x - _control_pos.x, p.z - _control_pos.z).length()
@@ -1595,8 +1561,7 @@ func _second() -> void:
 	if _fps_sent >= FPS_AT.size():
 		return
 	# Hunt B-07: a new level or vehicle starts a new window (the sample is taken a little later).
-	var camera := camera_name(int(_fcam.mode)) if _fcam != null and "mode" in _fcam else ""
-	var state := "%s_%s_%s" % [q, flying, camera]
+	var state := "%s_%s" % [q, flying]
 	if state != _fps_state:
 		_fps_state = state
 		_fps.clear()
@@ -1622,8 +1587,6 @@ func _second() -> void:
 				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 				"worst_ms": _worst.max(), "hitches": _hitch.reduce(func(a: int, b: int) -> int: return a + b, 0),
 				"heat": Thermal.status()}
-		if camera != "":
-			sample["camera"] = camera
 		var at := crumbs()
 		for k: String in PLACE:
 			if at.has(k):
