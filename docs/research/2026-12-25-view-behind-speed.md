@@ -37,17 +37,3 @@ F, 2026-12-25: research and speed up the view from behind (follow_camera.gd VIEW
 - **Not now**: a stored list of what each street can see, or boxes that hide what is behind houses. Both need a new bake,
   and an open city has no fixed track.
 - **Not do**: a flat painted skyline. The Palace and the towers are the point of the view.
-
-## 4. What the phones say
-
-Car standing at the start, day, clear, 60 s a run (release thread, 25 Dec). GPU ms in brackets.
-
-| Phone, level | From above | From behind, before | From behind, now | With no `discard` at all (test) |
-| --- | --- | --- | --- | --- |
-| Galaxy A56, High (mean of 2) | 59.5 fps (14.4) | 49.8 fps (16.5) | 59.9 fps (13.0) | 67.5 fps (11.3) |
-| Nothing Phone 1, Low (1 run) | 31.2 fps (20.0) | 30.4 fps (20.9) | 39.5 fps (15.5) | 42.8 fps (14.4) |
-
-- At High only the shaders changed (same sight, same draw calls), so they alone give 10 fps on the A56. At Low the shorter sight is in the number too.
-- The last column (`--gfx=lens_plain=2`) also drops the openings cut in landmark walls and looks wrong on some of them. A
-  material of their own for those walls would give the rest of the city that speed.
-- Not measured yet: driving, Medium in full, the iPhone 11.
