@@ -35,8 +35,8 @@ const Lang := preload("res://scripts/lang.gd")
 const Portraits := preload("res://scripts/portraits.gd")
 
 ## Screens v3 (F 14 Dec, mock 3-telefon): a bigger handset in the middle of the screen.
-const PHONE_W := 268.0
-const PHONE_LARGE_W := 316.0
+const PHONE_W := 316.0  # five apps in a row with ZADANIA whole (check_phone_hub.gd)
+const PHONE_LARGE_W := 344.0
 const PHONE_H := 404.0
 const TILE_H := 64.0
 ## The tiles' height when CO TERAZ? rows stand above them (the phone keeps its height).
@@ -308,7 +308,7 @@ func show_home(model: Dictionary) -> void:
 	var tiles := GridContainer.new()
 	tiles.name = "tiles"
 	tiles.columns = maxi((model.get("apps", []) as Array).size(), 1)  # screens v3: the apps in one row
-	tiles.add_theme_constant_override("h_separation", UiKit.px(7.0, pt))
+	tiles.add_theme_constant_override("h_separation", UiKit.px(4.0, pt))
 	tiles.add_theme_constant_override("v_separation", UiKit.px(7.0, pt))
 	for a: Dictionary in model.get("apps", []):
 		tiles.add_child(_tile(a))

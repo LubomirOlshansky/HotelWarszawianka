@@ -8,17 +8,17 @@ Research: [docs/research/2026-12-25-bus-tours.md](../research/2026-12-25-bus-tou
 
 ## In one paragraph
 
-A retro bus, the "ogórek" (cucumber, what everyone calls that round shape), waits at a stop with pani Jadzia, a guide who has
-said it all a thousand times and still enjoys it. You park, take the wheel and follow a thin cream line on the road. Passing a
-house, its outline lights up on the ground and she says one or two sentences about it. Now and then the passengers want a
-photo: slow down and the flashes go off. At a circle you stop, she says something about the place, and you
-judge it: TRUE or NONSENSE. At the end the passengers tip by their mood.
+A retro bus, the "ogórek" (cucumber, what everyone calls that round shape), waits at a stop with pani Lucyna, a guide who has
+said it all a thousand times and still enjoys it. You park, take the wheel and follow a cream line on the road. As a house comes
+on screen its foot glows gold and she says a sentence or two about it. Now and then a stretch of the road is lit with a camera: slow
+down and the flashes go off. At a circle you stop, she makes a claim about the place, and you judge it: TRUE or MADE UP. At the end the
+passengers tip by how you drove.
 
 ## Why it is fun
 
 - The city is the content: every tour is a different Warsaw, and what she says is true.
-- The bus may drive where cars may not. Krakowskie Przedmieście and Nowy Świat are bus and taxi streets, so they have no car traffic in
-  the game. On a tour that is your street.
+- The bus may drive where cars may not. Krakowskie Przedmieście and Nowy Świat are bus and taxi streets, so they have no car
+  traffic in the game. On a tour that is your street.
 - Three small jobs, one at a time: keep it smooth, slow down for a photo, call her bluff.
 - Nothing fails it. No timer, no timetable, no penalty for braking.
 
@@ -26,9 +26,9 @@ judge it: TRUE or NONSENSE. At the end the passengers tip by their mood.
 
 | Tour | Way | Circles |
 | --- | --- | --- |
-| **Trakt Królewski / The Royal Route** | Plac Trzech Krzyży (once round the church), Nowy Świat, Krakowskie Przedmieście, Plac Zamkowy; 2.2 km | the Party House and the Palm, Copernicus, the Presidential Palace, end at the castle |
+| **Trakt Królewski / The Royal Route** | Plac Trzech Krzyży (once round the church), Nowy Świat, Krakowskie Przedmieście, Plac Zamkowy; 2.2 km | the Party House, Copernicus, the Presidential Palace, end at the castle |
 | **Od kolumn do szkła / Columns to Glass** | Plac Zbawiciela, Plac Konstytucji, Marszałkowska, Świętokrzyska, Emilii Plater; 2.9 km | Plac Konstytucji, the Rotunda, the Palace, end at the Central Station |
-| **Praga i z powrotem / Praga and Back** | Ząbkowska, Targowa, al. Solidarności, Most Śląsko-Dąbrowski, the W-Z tunnel, Plac Bankowy; 3.4 km | Wileński station, St Florian's, after the tunnel, end at the Blue Tower |
+| **Praga i z powrotem / Praga and Back** | Ząbkowska, Targowa, al. Solidarności, Most Śląsko-Dąbrowski, the W-Z tunnel, Plac Bankowy; 3.4 km | Wileński Station, St Florian's, after the tunnel, end at Plac Bankowy |
 
 At 35 to 45 km/h with the stops that is 4 to 6 minutes. A tour ends somewhere else than it began: a colleague from the depot has driven
 your car round, so it stands at the end and you drive on from there. The same when you give up on the way: you are never left without your car.
@@ -36,41 +36,42 @@ your car round, so it stands at the end and you drive on from there. The same wh
 ## The mechanics
 
 **Start.** Three stops on the map (one mark each, `MapMarkers` service layer), a row in QUESTS under SIDE JOBS, and the app
-OGÓREK on the phone between GŁODNO and ZADANIA. The app offers the nearest tour you haven't done, then the nearest; TAKE pins its stop, as
-GŁODNO pins a stand. At the stop: the parked bus, a circle, the guide. Stop in the circle: the offer card with the way drawn on it. A yes
-swaps you into the bus. It never calls you: no phone nagging.
+OGÓREK on the phone between GŁODNO and ZADANIA. They appear once the story's opening is over. The app offers the nearest tour not driven
+yet, then the nearest; TAKE pins its stop, as GŁODNO pins a stand. At the stop: the parked bus, a circle, the guide. Stand in the circle:
+TAKE THE WHEEL, then the offer card with the way drawn on it. A yes swaps you into the bus. It never calls you: no phone nagging.
 
-**The way.** The route is authored, not planned: a tour that takes the shortest way is no tour. `tools/bake_bus_routes.py` lays it on the lane
-graph and on the drawn roads, and `check_bus_tours.gd` holds it to the map.
-- *On the road:* a cream line 0.5 m wide, drawn from 6 m to about 110 m ahead of the bus, fading at both ends, on the drive height (bridge and
-  tunnel too). It stops at the next circle.
-- *On the minimap and the arrow:* the same route (`publish_route`), so there is one truth.
-- *Leaving it:* nothing is said. Over 35 m off, the line leads from the bus back to the nearest point ahead by the ordinary planner. Skipped sights are
-  skipped, not queued.
+**The way.** The route is authored, not planned: a tour that takes the shortest way is no tour. `tools/bake_bus_routes.py` lays it on the
+lane graph and on the drawn roads.
+- *On the road:* a cream line 0.9 m wide with a dark edge and small arrowheads, from just ahead of the bus to about 110 m on, fading at both
+  ends, on the drive height (bridge and tunnel too). It stops at the next circle and dims while a house glows, so that one thing calls at a time.
+- *On the minimap:* the same route (`publish_route`), one truth. No arrow at the screen's edge while the bus is on the line.
+- *Leaving it:* over 32 m off, the passengers wonder aloud, the game's own planner leads to the next circle and the arrow comes back; within
+  14 m of the line the tour goes on from there. Sights gone by are skipped, not queued, and so is a circle left 45 m behind.
 
-**The guide.** A sight has a metre on the route, so what she says depends on where you are. One line at a time, at least 1.5 s between; a line that would
-start more than 60 m late is dropped. While she speaks, the house's outline glows on the ground (a 0.6 m line along its real footprint, fades in and out), and
-the line starts with "Po lewej" or "Po prawej". Bumping interrupts nothing.
+**The guide.** A sight has a metre on the route, so what she says depends on where you are. One line at a time with a breath between; a line that
+would start more than 60 m late is dropped. While she speaks, a low see-through gold wall (6 m) stands round the house's real footprint and
+the view leans 13 m towards it for three seconds. The view on a tour is 66 m tall, so that the houses fit.
 
-**Photos.** Four sights a tour. The status line says "Zwolnij, robią zdjęcia"; under 30 km/h near the house for 1.2 s and flashes go off in the bus windows:
-one photo. Drive past fast and there is a sigh, nothing more.
+**Photos.** Three or four stretches of 40 m a tour, lit on the road with a camera at their start. Under 32 km/h there: up to three flashes in the
+bus's windows (with Calm on only the shutter's click). Two or more give a lost star back. Past it fast: a blurred lamp post, nothing more.
 
-**Circles.** Stop in it for a second. The camera leans towards the building, a card at the side gives her claim and two buttons, PRAWDA / ŚCIEMA. Then the answer with the
-real story in one or two sentences, and DRIVE ON. Right or wrong, you learn the same.
+**Circles.** Stand in one for a moment (under 9 km/h). A side card gives her claim and two buttons, TRUE and MADE UP; then the answer and the real
+story in a sentence or two, and DRIVE ON. Right or wrong, you learn the same. Each circle has two claims: the second time round it asks the other.
+The last circle has a story and no question.
 
-**Mood.** Five stars. A hit over 3 m/s takes one, at most one every 1.5 s; never below one star. Each photo gives one back.
+**Mood.** Five stars. A hit of the bus's own front of 3 m/s or more, at over 10 km/h, takes one, at most one every 1.5 s, never below one star. A
+passenger complains, then she picks up her thread: "…where was I?"
 
-**Pay.** Base plus stars, photos and right answers, through `pay_and_bank` (`jobs` in the wallet). A tour pays about what a ŁUBER ride of the same length does. The best result of each tour is kept
-as a stamp (`bus_tours` in the wallet, 0 to 5 stars); all three stamps pay one bonus once.
+**Pay.** 150 zł the first time and 40 zł after, 8 a star, 4 a flash, 10 a right answer: about 260 zł for a good first tour and 150 for the next.
+The best stars and the times driven are kept as a stamp (`wallet.keep` `bus_tours`), shown on the offer.
 
-**The bus.** 8 m long, 2.3 m wide, rounded, cream over dark green, no badge. Its own collision box while driven, softer acceleration, top speed 55 km/h, no nitro, no
-underglow. A horn of its own is not planned.
+**The bus.** 8 m long, 2.3 m wide, rounded, cream over dark green, OGÓREK on the roof, no badge; three draw calls, as a car. Its own collision
+box while driven (car.gd `BORROWED`), slower to start, no nitro. The traffic and the walkers keep off its whole length (`refitted`).
 
 ## What she says
 
-Tone: dry, a bit absurd, never against anyone. The war and the synagogue get no joke. PL first; each line at most about 95 letters.
-
-The texts live in `game/data/bus_tours.json`; the sources of every fact in the table below.
+Tone: dry, a bit absurd, never against anyone. The war and the synagogue get no joke, and nobody talks over that line. PL first; the limits
+are in `check_bus_tours.gd` (a line 100 letters, a claim 95, a story 110). The texts live in `game/data/bus_tours.json`.
 
 | Fact | Source |
 | --- | --- |
@@ -97,20 +98,27 @@ The texts live in `game/data/bus_tours.json`; the sources of every fact in the t
 | The bear run built in 1952; in 2020 the zoo decided to take the bears in | oko.press |
 | W-Z route opened 22 July 1949, Poland's first escalators | dzieje.pl, Trasa W-Z |
 | The Blue Tower on the site of the Great Synagogue, destroyed 1943; built from the 1960s to 1991 | en.wikipedia Błękitny Wieżowiec |
+| Museum of Independence: Lenin's museum from 21 April 1955, Independence since 1990; it stands between the carriageways | en.wikipedia Przebendowski Palace |
+| Złote Tarasy opened 7 February 2007 | en.wikipedia Złote Tarasy |
+| Hotel Polonia 14 July 1913; survived; embassies in its rooms 1945 to 1951 | en.wikipedia Hotel Polonia Palace |
+| The Pianist shot on Mała and Stalowa in Praga | kb.pl |
+| Słowacki since 2001 where Dzierżyński stood until 1989; the synagogue blown up on 16 May 1943 | en.wikipedia Bank Square; jhi.pl |
+| University 1816; St Mary Magdalene 1869; the Petersburg Station 1862; the old Rotunda 1966; one metro interchange, Świętokrzyska; jars of dumplings at Różycki | common knowledge, not looked up again |
 
 ## Where it plugs in
 
 | Part | Owner |
 | --- | --- |
 | The run | `bus_tour.gd`, an `activity.gd` (`is_job`); one `_join` line in `main.gd` |
-| Line on the road and house outline | `road_ribbon.gd`: one mesh and one material each, rebuilt a few times a second, not per frame |
-| Bus body | `models.gd` (a player body that isn't in the garage), `car.gd` `set_model("ogorek")` |
+| Line on the road and the house's glow | `road_ribbon.gd`: one mesh each with the circles' own material (beacon.gd), the line rebuilt ten times a second |
+| Bus body | `ogorek.gd` through `models.gd` `player_meshes`, `car.gd` `set_model("ogorek")`; not in the garage |
 | Words | `bus_tours.json` for the tour, `dialogue.json` for the guide's small talk and the phone |
 | Map, QUESTS, phone | `map_markers.gd`, `quest_book.gd` JOB_KINDS, `phone_rules.gd` APPS |
-| Saved stamps | `wallet.gd` with `check_save.gd` |
-| Check | `check_bus_tours.gd`: routes on the map, order of stops and sights, letter limits, a whole tour played, the car back after finish, ✕ and restart |
+| Saved stamps | `wallet.gd` `keep_set`; no change of the save's format |
+| Check | `check_bus_tours.gd`: words, order on the way, three whole tours twice, a careless one, a lost one, one given up at every stage |
+| The offer's drawing | `way_sketch.gd`, put in with `hud.gd` `set_card_art` |
 
-**Cost.** Idle: a distance test four times a second, and the parked bus and its circle within 120 m. On a tour: the bus instead of the car, line +1, outline +1,
+**Cost.** Idle: a distance test four times a second, and the parked bus and its circle within 150 m. On a tour: the bus instead of the car, line +1, glow +1,
 circle as every job. Budget +2 draw calls on a tour, 0 idle away from the stops.
 
 ## Edge cases
@@ -125,5 +133,5 @@ circle as every job. Budget +2 draw calls on a tour, 0 idle away from the stops.
 
 ## Not in the first version
 
-A recorded voice, passengers walking in and out, a double-decker, a fourth tour, a timetable.
+A recorded voice, a portrait of pani Lucyna and an icon for QUESTS (until they are drawn: her initial, a coloured dot), passengers walking in and out, a double-decker, a fourth tour, a timetable.
 

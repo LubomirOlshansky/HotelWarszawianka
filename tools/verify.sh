@@ -403,6 +403,9 @@
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `bustours` runs game/tools/check_bus_tours.gd (2026-12-25): the sightseeing bus's words, ways and three whole
+# tours, a careless one, a lost one and one given up at every stage; `busroutes` runs tools/bake_bus_routes.py
+# --check (data/bus_routes.json is what the map and data/bus_tours.json give).
 # `wedding` runs game/tools/check_wedding.gd (2026-12-23): the wedding quest's convoy legs on the lane
 # graph, and five drives with a slow, an average, a stopping, a lost and a vanished driver; `weddingquest`
 # runs game/tools/check_wedding_quest.gd (2026-12-24): the whole quest on the kit, closed and given up at every stop. Then
@@ -1649,6 +1652,15 @@ for s in $want; do
 				0) row PASS "tapers" $secs "$(grep '^lane_tapers: ' $logs/tapers.log | tail -1)" ;;
 				*) row FAIL "tapers" $secs "$(grep '^lane_tapers: ' $logs/tapers.log | tail -1) ($logs/tapers.log)" ;;
 			esac ;;
+		busroutes)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_bus_routes.py --check > $logs/busroutes.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "busroutes" $secs "$(grep '^bus routes: ' $logs/busroutes.log | tail -1)" ;;
+				*) row FAIL "busroutes" $secs "$(grep '^bus routes: ' $logs/busroutes.log | tail -1) ($logs/busroutes.log)" ;;
+			esac ;;
 		roadlayers)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/road_layers.py --check > $logs/roadlayers.log 2>&1
@@ -2395,6 +2407,7 @@ for s in $want; do
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		wedding) check wedding '^check_wedding:' --script res://tools/check_wedding.gd ;;
 		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
+		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.

@@ -21,6 +21,7 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const WaySketch := preload("res://scripts/way_sketch.gd")
 const Chatter := preload("res://scripts/chatter.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 const TOURS := "res://data/bus_tours.json"
@@ -41,7 +42,7 @@ const SPOT_R := 5.5
 
 ## The circles on the way: half the bus's length more than a car's.
 const RING := 9.0
-const STAND_KMH := 4.0
+const STAND_KMH := 9.0
 const STAND_S := 0.3
 ## A circle left this far behind (m) is skipped.
 const PASSED := 45.0
@@ -53,6 +54,7 @@ const ROUTE_S := 0.5
 
 ## What she says: a line that would start this late (m) is dropped, the breath after each (s).
 const LATE := 60.0
+const LATE_FIRST := 95.0       # the first one waits for her good morning
 const BREATH := 0.9
 const GLOW_IN := 0.5
 const GLOW_OUT := 1.2
@@ -183,7 +185,12 @@ func setup(world: Node3D) -> void:
 	car.bumped.connect(_on_bump)
 
 
-func joined(_ctx: GameCtx) -> void:
+func joined(ctx: GameCtx) -> void:
+	# The bus is longer than a car: the traffic and the walkers keep off all of it.
+	if ctx.traffic != null:
+		ctx.car.refitted.connect(ctx.traffic.fit_player)
+	if ctx.life != null:
+		ctx.car.refitted.connect(ctx.life.fit_car)
 	_show_marks(_open())
 	if _flag != "" and _flag != "1":
 		get_tree().create_timer(1.5).timeout.connect(_test_start)
@@ -484,6 +491,7 @@ func _follow(p: Vector2) -> void:
 		_off = off
 		_route_t = 0.0
 		if off:
+			hud.clear_minimap_route(tag)  # target_route.gd draws its own way back
 			_riders("off")
 	if off:
 		return
@@ -618,7 +626,7 @@ func _voice(dt: float) -> void:
 		while _sight < _sights().size() and float(_sights()[_sight]["m"]) <= _m:
 			var s: Dictionary = _sights()[_sight]
 			_sight += 1
-			if _m - float(s["m"]) <= LATE:
+			if _m - float(s["m"]) <= (LATE if _sight > 1 else LATE_FIRST):
 				_say_later(_guide_name(), s["line"], s)
 				break
 			_log("sight %s: too late" % s["id"])
@@ -724,7 +732,7 @@ func _bill() -> void:
 	for r: Array in rows:
 		total += r[1]
 		if r[1] > 0:
-			lines.append([r[0], "%d zł" % r[1]])
+			lines.append([r[0], Wallet.money(r[1])])
 	var old := best(_tour["id"])
 	var kept: Dictionary = (wallet.keep.get(KEEP, {}) as Dictionary).duplicate() if wallet.keep.get(KEEP, {}) is Dictionary else {}
 	kept[_tour["id"]] = [maxi(stars, old[0]), old[1] + 1]
@@ -732,10 +740,10 @@ func _bill() -> void:
 	wallet.keep_set(KEEP, kept)
 	pay_and_bank(total, int(pay["respect"]), tag)
 	wallet.release_save()
-	card_ticket = {"big": "+%d zł" % total, "stars": star_text(stars), "lines": lines, "body": true, "width": 330.0}
+	card_ticket = {"big": "+" + Wallet.money(total), "stars": star_text(stars), "lines": lines, "body": true, "width": 330.0}
 	card_face = _guide_name()
 	show_card(_upper(_tour["name"]), _w("bye_%s" % ("good" if stars >= 4 else "bad")), PackedStringArray(["%s|%s" % _w("done")]))
-	_log("done: %d stars, %d flashes, %d of %d right, %d zł" % [stars, flashes, right, asked, total])
+	_log("done: %d stars, %d flashes, %d of %d right, %d" % [stars, flashes, right, asked, total])
 
 
 # --- the bus in the game's hands ------------------------------------------------------------------------------
@@ -834,6 +842,7 @@ func _ended() -> void:
 	_said = {}
 	bubbles.forget(_guide_name())
 	bubbles.forget(_pick(_w("riders")))
+	hud.clear_minimap_route(tag)
 	_ribbon.hide_line()
 	_ribbon.show_ring(PackedVector2Array(), 0.0, map.ground_height)
 	if _flash != null:
