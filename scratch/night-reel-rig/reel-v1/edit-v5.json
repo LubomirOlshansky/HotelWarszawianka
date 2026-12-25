@@ -1,12 +1,12 @@
 {
- "note": "v5, F 23 Dec 23:24-23:28: new clips; police moved into the club shot (old 5 out); Karowa from above in its place; Pod Gigantami from behind instead of Mokotowska; no captions (F adds the song and Instagram's lyrics). Order: street level and from above take turns, never more than two alike in a row; the pharmacy is out (same street as Pod Gigantami), Tamka takes its beat. clip 'v5:NAME' = picks/final-v5/NAME.mp4.",
+ "note": "FINAL-d, F 25 Dec 13:20: Powisle early, before the SOWA club; no Tamka and no Politechnika; the shout stays on Plac Zbawiciela from above, the ambulance by the palm follows it. From the hotel to Centralna the cuts follow the real drive (Nowy Swiat, Cedet, Rotunda). y04 and e10 filmed again (new people, no job circle). Subtitles: F pastes the lines.",
  "fps": 30,
  "seconds": 24.47,
  "song_start": 6.5,
  "text": [],
  "cuts": [
   {
-   "at": 0,
+   "at": 0.0,
    "clip": "v5:y03",
    "in": 2.1,
    "cloud": "y03"
@@ -14,45 +14,45 @@
   {
    "at": 1.25,
    "clip": "v5:t201",
-   "cloud": "t201",
-   "in": 3.3
+   "in": 3.3,
+   "cloud": "t201"
   },
   {
    "at": 2.54,
    "clip": "v5:e02",
-   "cloud": "e02",
-   "in": 1.0
+   "in": 1.0,
+   "cloud": "e02"
   },
   {
    "at": 4.04,
-   "clip": "v5:y07",
-   "cloud": "y07",
-   "in": 1.7
+   "clip": "v5:t014",
+   "in": 1.2,
+   "cloud": "t014"
   },
   {
    "at": 5.54,
    "clip": "v5:e04",
-   "cloud": "e04",
-   "in": 2.4
+   "in": 2.4,
+   "cloud": "e04"
   },
   {
    "at": 7.04,
-   "clip": "v5:t202",
-   "in": 1.75,
-   "cloud": "pf"
+   "clip": "v5:y07",
+   "in": 1.7,
+   "cloud": "y07"
   },
   {
    "at": 8.54,
+   "clip": "v5:y04",
+   "in": 0.05,
+   "cloud": "y04"
+  },
+  {
+   "at": 10.04,
    "clip": "v5:t031",
    "in": 0.0,
    "cloud": "t031",
    "lut": "calm.cube"
-  },
-  {
-   "at": 10.04,
-   "clip": "v5:y04",
-   "cloud": "y04",
-   "in": 0.6
   },
   {
    "at": 10.79,
@@ -69,8 +69,8 @@
   {
    "at": 12.29,
    "clip": "v5:y02",
-   "cloud": "y02",
-   "in": 0.1
+   "in": 0.1,
+   "cloud": "y02"
   },
   {
    "at": 13.79,
@@ -81,8 +81,8 @@
   {
    "at": 15.29,
    "clip": "v5:gg1",
-   "cloud": "gg1",
-   "in": 0.95
+   "in": 0.95,
+   "cloud": "gg1"
   },
   {
    "at": 16.79,
@@ -93,26 +93,26 @@
   {
    "at": 17.54,
    "clip": "v5:t204r",
-   "cloud": "t204r",
-   "in": 4.1
+   "in": 4.1,
+   "cloud": "t204r"
   },
   {
    "at": 19.04,
    "clip": "v5:e08r",
-   "cloud": "e08r",
-   "in": 1.4
+   "in": 1.4,
+   "cloud": "e08r"
   },
   {
    "at": 20.54,
-   "clip": "v5:y08",
-   "in": 2.5,
-   "cloud": "y08"
+   "clip": "v5:t202",
+   "in": 2.2,
+   "cloud": "pf"
   },
   {
    "at": 21.29,
-   "clip": "v5:tk3",
-   "cloud": "tk3",
-   "in": 1.6
+   "clip": "v5:y08",
+   "in": 2.5,
+   "cloud": "y08"
   },
   {
    "at": 22.04,
