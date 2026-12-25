@@ -97,11 +97,15 @@ var zone_cap := INF
 ## (`weighty`): the brakes bite progressively to about 1.1 g instead of 3 g, the car coasts on
 ## rolling and air drag instead of stopping off the gas, the yaw follows the steering through the
 ## body's inertia (a short lag that grows with speed), the turn is limited by the tyres' sideways
-## grip (about 1.2 g, so a fast corner needs braking first), and the load moves: braking puts weight
+## grip (about 1.5 g, so a fast corner needs braking first), and the load moves: braking puts weight
 ## on the nose (sharper turn-in, a lighter tail that can step out), the gas lifts it (a little
 ## wider), and braking and turning share one friction circle, so hard braking in a bend slides.
 ## The body pitches and rolls on a damped spring from the real accelerations. The pull (accel),
 ## the top speed and every wall rule are the other profiles' own, so races and the drag are fair.
+## F 2026-12-25 (four days after it became the default: "the steering is heavy, not agile or sensitive
+## enough"): in the first 0.3 s of a turn it had turned half as far as the arcade car. It now answers
+## about as quickly and holds a tighter line; its weight stays in the brakes, the coasting, the load
+## and the tail (check_handling.gd `_turn_in`).
 enum Handling { CRUISE, SPORT, GROUNDED }
 const PROFILES := {
 	Handling.CRUISE: {"grip": 16.0, "drift_grip": 5.0, "turn_cap": 1.8, "turn_pull": 10.0, "turn_floor": 0.3,
@@ -109,16 +113,16 @@ const PROFILES := {
 	Handling.SPORT: {"grip": 9.0, "drift_grip": 1.6, "turn_cap": 2.3, "turn_pull": 18.0, "turn_floor": 0.35,
 			"pivot": 1.5, "steer_time": 0.08, "onset": 0.35, "weighty": false},
 	# turn_pull is the tyres' sideways grip here (m/s², with no floor: turn = turn_pull / speed).
-	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 1.7, "turn_pull": 12.0, "turn_floor": 0.0,
-			"pivot": 1.2, "steer_time": 0.12, "onset": 0.22, "weighty": true},
+	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 2.05, "turn_pull": 15.0, "turn_floor": 0.0,
+			"pivot": 1.35, "steer_time": 0.09, "onset": 0.22, "weighty": true},
 }
 ## The controls plan PR 2: Realnie's steering at the slider's sharp end (STEER_FULL and on): the
 ## turn limit and pivot of Sport, a quicker wheel and a little more of the tyres' sideways grip used.
-const GROUNDED_SHARP := {"turn_cap": 2.2, "turn_pull": 14.0, "pivot": 1.45, "steer_time": 0.08}
+const GROUNDED_SHARP := {"turn_cap": 2.35, "turn_pull": 17.0, "pivot": 1.5, "steer_time": 0.065}
 ## ... and at CRUISE_AT (calmer than Realnie was; left of CRUISE_AT the slider's gain calms it more).
 const GROUNDED_CALM := {"turn_cap": 1.45, "turn_pull": 10.5, "pivot": 1.05, "steer_time": 0.16}
 ## The slider's setting default (settings.gd CHARACTER_DEFAULT), where Realnie keeps its own numbers,
-## so a player who never moved the slider drives Realnie exactly as before.
+## so a player who never moved the slider drives PROFILES' Realnie exactly.
 const REALNIE_AT := 0.65
 ## GROUNDED's numbers (see PROFILES). The brakes' peak (m/s²) and how long they take to build to it
 ## from BRAKE_FIRST of it (s); the coast off the gas (m/s², plus AIR_DRAG × speed²) and the engine
@@ -129,11 +133,11 @@ const BRAKE_BUILD := 0.25
 const COAST := 1.4
 const AIR_DRAG := 0.0012
 const ENGINE_BRAKE := 2.6
-## The yaw's lag behind the steering (s): YAW_LAG + YAW_LAG_V × speed (0.04 s slow, 0.085 s at 108 km/h);
-## the steering's own smoothing grows by speed / STEER_SLOW (×1.33 at 108 km/h).
-const YAW_LAG := 0.04
-const YAW_LAG_V := 0.0015
-const STEER_SLOW := 90.0
+## The yaw's lag behind the steering (s): YAW_LAG + YAW_LAG_V × speed (0.02 s slow, 0.044 s at 108 km/h);
+## the steering's own smoothing grows by speed / STEER_SLOW (×1.15 at 108 km/h).
+const YAW_LAG := 0.02
+const YAW_LAG_V := 0.0008
+const STEER_SLOW := 200.0
 ## The load (-1 full gas lift .. +1 full braking on the nose) follows the pull with the suspension's
 ## LOAD_TIME; it scales the turn by 1 + LOAD_STEER × load and the tail's grip by 1 - LOAD_REAR × load.
 const LOAD_TIME := 0.12
