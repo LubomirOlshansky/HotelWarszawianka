@@ -175,6 +175,7 @@ listed in the archive's flags table. Every run passes `--nosave` and quits.
 - iOS: `tools/export_ios.sh` (splits the map, prebuilds sectors, exports `build/ios`), then Xcode.
   TestFlight builds use the release template, which reads no flags (`release.gd`).
 - Android: `tools/export_android.sh` (signed Play AAB).
+- Both on GitHub, by hand and without a store key: `.github/workflows/release.yml` (docs/build-train.md section 4).
 - Device runs (skill `device-run`) only when F says so for the current loop.
 - Never overlap `export_ios.sh` and `xcodebuild`; turn Autopilot off before exports.
 
