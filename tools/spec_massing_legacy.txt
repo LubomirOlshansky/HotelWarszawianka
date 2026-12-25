@@ -24,7 +24,6 @@ browary.md
 bulwary.md
 bulwary_basen.md
 cedet.md
-centralna.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -54,7 +53,6 @@ jablkowscy.md
 jacek.md
 jarmark.md
 jerozolimska.md
-jerozolimskie57.md
 jezuici.md
 kaplica_florianska.md
 kaplica_hoza.md
@@ -72,7 +70,6 @@ kozia9.md
 krasinski.md
 lawrynowicz.md
 level26.md
-lim-podium.md
 lim.md
 lipowa1a.md
 lucka.md
@@ -121,7 +118,6 @@ plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
 politechnika.md
-polonia.md
 polskie_radio.md
 pomnik_witosa.md
 poniatowski.md
@@ -169,7 +165,6 @@ uczennice_boskiego_mistrza.md
 ufficio_primo.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
-underpass-emilii-plater.md
 uw_kampus.md
 vitkac.md
 wcf.md

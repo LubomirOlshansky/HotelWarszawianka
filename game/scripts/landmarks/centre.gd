@@ -4384,7 +4384,7 @@ func _sunk_mouth(sk: Dictionary) -> void:
 ## A steel canopy over a pavement flight (its ring): posts along both long sides every ~2.6 m on
 ## the parapet, a beam along each side and across every bay at 2.8 m over the street, glass in
 ## the lower bays only where posters hang (the green Śródmieście canopies carry ads), the roof
-## left open between the beams (the glass there would hide the stair and its people from the
+## left open over the top steps (a whole roof would hide the stair and its people from the
 ## game's camera: the frame reads as the canopy).
 func _sunk_canopy(sk: Dictionary) -> void:
 	var ring: PackedVector2Array = sk["ring"]
@@ -4414,6 +4414,13 @@ func _sunk_canopy(sk: Dictionary) -> void:
 	# Posters behind glass in the two middle bays of both long sides (green canopies only).
 	if str(sk["style"]) != "canopy_green":
 		return
+	# The sheet roof over the deep part of the flight (street photos, May 2026); the top steps stay
+	# open, so the camera still sees people come up and go down.
+	var up := ring[0].distance_to(sk["a"]) < ring[1].distance_to(sk["a"])
+	var t0 := 0.4 if up else -0.02
+	var t1 := 1.02 if up else 0.6
+	var roof := PackedVector2Array([ring[0].lerp(ring[1], t0), ring[0].lerp(ring[1], t1), ring[3].lerp(ring[2], t1), ring[3].lerp(ring[2], t0)])
+	_prism(roof, top + 2.9, top + 3.15, col.darkened(0.1), col.lightened(0.05), M_STONE, M_STONE)
 	var c := 0
 	for sd: Array in sides:
 		var a: Vector2 = sd[0]
