@@ -69,7 +69,7 @@ Mac. Landscape only.
 
 | Part | Choice | Why |
 | --- | --- | --- |
-| Engine | Godot 4.7.2, Mobile renderer, GDScript with static types | free, small builds, one code base for both stores |
+| Engine | Godot 4.8, Mobile renderer, GDScript with static types | free, small builds, one code base for both stores |
 | Testers' builds | the release engine | speed for testers (F, 2026-11-12); it hides script mistakes, so the checks, the nightly smoke and the crash context cover them |
 | Map tools | Python 3, standard library only (`tools/*.py`) | repeatable bakes, no dependencies |
 | Models | built in code on `facade_kit.gd`; one Blender trial (the Palace) | no draw call per model, no art pipeline to keep |

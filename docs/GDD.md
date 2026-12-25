@@ -16,7 +16,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 | Genre | Open-city arcade driving with story chapters, jobs, races and minigames |
 | View | Isometric, small car; helicopter, bike, boat and on-foot scenes |
 | Platforms | iPhone first (Metal), Android; a Mac version after v1.0 |
-| Engine | Godot 4.7.2, Mobile renderer |
+| Engine | Godot 4.8, Mobile renderer |
 | Setting | Central Warsaw from OpenStreetMap and GUGiK open data, about 20 km², 96 sectors |
 | Players | Single player, offline |
 | Audience | People who live in or love Warsaw; casual phone drivers; Polish first, English always under it |

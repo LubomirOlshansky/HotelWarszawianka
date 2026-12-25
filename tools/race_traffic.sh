@@ -32,7 +32,7 @@ fi
 mkdir -p $out || exit 1
 if (( ! fit_only )); then
 	if ! command -v $GODOT > /dev/null; then
-		print -r -- "'$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
+		print -r -- "'$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
 	fi
 	# A clone Godot has never opened: import first (as tools/race_bench.sh does).
 	if [[ ! -f $ROOT/game/.godot/global_script_class_cache.cfg ]]; then
