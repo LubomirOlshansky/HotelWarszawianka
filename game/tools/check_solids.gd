@@ -310,7 +310,15 @@ const TOTAL := 43589
 ## 2026-12-23 Młotek and its yard (#1884), per class against main efffc141, all in (0, 0): walls 648 → 474 (nine wall
 ## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
 ## four hedge beds and two planters 48): 43423 → 43305, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43305
+## 2026-12-25 Aleje Jerozolimskie from the Rotunda to the Palm (landmarks/aleje_mid.gd, #2085), per class against main
+## c946bae2, all in (-2, 0): the houses' own rings +572 landmark faces in place of the old shells (892 LoD2, 22 building,
+## 38 pocket): 43305 -> 42925, `--record`; CI's fresh bake compares the paths (TOTAL not measured again).
+## 2026-12-25 Aleje Jerozolimskie 47 to 63 (landmarks/jerozolimskie.gd, #2086), all in (-2, 1): the new houses stand on
+## clean rings in place of LoD2 runs: lod2 -126, landmarks -51, pocket +6: 42925 → 42754, `--record` with and without them.
+## 2026-12-25 the first race's houses on Bracka and Nowogrodzka (street set nowogrodzka, #2087), in (-2, 0) and (-2, 1):
+## 38 houses stand on their own clean rings in place of the old LoD2 walls, two of them in place of the wings of
+## aleje11_19 (#2085): 42754 → 41995 (-759), `--record` after joining #2086; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 41995
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

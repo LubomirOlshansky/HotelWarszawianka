@@ -38,6 +38,8 @@ const LANDMARK_WORDS := ["GROSIK", "NIKS", "SAMSONG", "ARKADKA", "PREZYDENT", "N
 		"JUNIOR", "CITY",
 		# The stores' printed ad banners (the Mac photo check, 2026-11-01).
 		"PROMOCJA", "LODY",
+		# Aleje Jerozolimskie between the Rotunda and the Palm (aleje_mid.gd, 2026-12-25).
+		"BULDOŻEK", "BUŁA", "CHEMIA", "CYGARA", "DELIKATESY", "FARAON", "FRYTKI", "KREDYCIK", "KSIĘGI", "KURAK", "MASAŻ", "MECZE", "PIEROGI", "PĄCZEK", "RYBA", "ZEGARY",
 		# The tower and the slab behind the stores (specs C and D): a parody and a drink.
 		"KOKA-KOLKA", "ORANŻADA",
 		# The tower75 crown from F's photos (2026-11-05): the appliance maker as a parody.
@@ -218,7 +220,11 @@ const LANDMARK_WORDS := ["GROSIK", "NIKS", "SAMSONG", "ARKADKA", "PREZYDENT", "N
 		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
 		"PALETY", "PADEL", "KORTY DO PADLA",
 		# The game's own radio station on the roof beside Hotel Warszawa (powstancow.gd).
-		"KEBAB FM 87,3"]
+		"KEBAB FM 87,3",
+		# Świętokrzyska 30, the shops behind the first customer (first_route.gd): parodies of the photos' shops.
+		"KANTYNA", "NAPOLI Z WOLI", "VELVET RYJ", "JAMNIK",
+		# The two northern towers' roof names (28 November 2026 photos), parodies.
+		"HAJSENSE", "WACZEK"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.

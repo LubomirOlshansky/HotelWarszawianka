@@ -7,6 +7,7 @@
     python3 -I tools/front_set.py read --set=NAME --looks=FILE
     python3 -I tools/front_set.py budget --set=NAME --log=FILE [--again]
     python3 -I tools/front_set.py roofs --set=NAME
+    python3 -I tools/front_set.py old [--set=NAME] [--write]
 
 init    writes game/data/street_fronts/NAME.json: one house a line, each with the mapped parts it
         covers (outline `p`, height `h`, foot `mh`, copied from game/map/centrum.json so both city
@@ -27,6 +28,10 @@ roofs   reads each part's measured roof from the LoD2 model (game/map/lod2.bin, 
         a street or a court (no other building within 0.8 m): the roof slopes up from those and
         stands straight on the party walls. A part whose ridge is 1.5 m or more over its eave gets a
         pitched roof (`_mf_site`); a flat LoD2 roof keeps the flat top. Run after init, before read.
+old     lists the LoD2 houses that would still be drawn inside a set's houses: the map drops a LoD2 house
+        when its box centre is replaced, and in a bent or ringed outline that point lies in the court
+        or at a neighbour's. --write puts the missing centres into the house's `probes`. Needs the
+        split map (tools/bake_sectors.py). Without --set every set is read. Exit 1 if any is left.
 budget  sets each house's "budget" (triangles) from a check_fronts.gd log of the set: the count
         measured plus 20 %, rounded up to 50. A house that has a budget keeps it unless --again
         (the budget is set from the plan before the build is judged, never raised to pass).
@@ -41,6 +46,7 @@ skylight [x, z, half size] (a glass pyramid on the flat roof). A front may also 
 A house may carry `probes` [[x, z]]: the middle of a LoD2 building it shares with nobody else's outline
 (two mapped houses, one LoD2 model), so that LoD2 building goes. Standard library only.
 """
+import array
 import json
 import math
 import subprocess
@@ -338,8 +344,56 @@ def cmd_roofs(args: dict) -> int:
     return 0
 
 
+def lod2_houses() -> list:
+    """Every LoD2 house of the split map: [box centre, its triangles' middles (x, z)]."""
+    ranges = set()
+    for path in sorted((ROOT / "game" / "map" / "sectors").glob("*_*.json")):
+        runs = json.loads(path.read_text()).get("lod2_runs", [])
+        ranges.update(zip(runs[0::2], runs[1::2]))
+    out = []
+    with open(ROOT / "game" / "map" / "lod2.bin", "rb") as file:
+        for first, end in sorted(ranges):
+            file.seek(4 + first * 12)
+            v = array.array("f", file.read((end - first) * 12))
+            xs, zs = v[0::3], v[2::3]
+            out.append((((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2),
+                        [(sum(xs[k:k + 3]) / 3, sum(zs[k:k + 3]) / 3) for k in range(0, len(xs), 3)]))
+    return out
+
+
+def cmd_old(args: dict) -> int:
+    paths = [set_path(args["set"])] if args.get("set") else sorted(OUT.glob("*.json"))
+    old = lod2_houses()
+    left = 0
+    for path in paths:
+        doc = json.loads(path.read_text())
+        rings = [(h, list(zip(q["p"][0::2], q["p"][1::2]))) for h in doc["houses"] for q in h["parts"]]
+        for centre, middles in old:
+            # The probe the site makes is a diamond of 0.65 m (fronts.gd `_circle`): 0.4 m is surely in it.
+            if any(inside(ring, *centre) for _, ring in rings) or any(
+                    math.dist(centre, at) < 0.4 for h, _ in rings for at in h.get("probes", [])):
+                continue
+            for h, ring in rings:
+                if abs(ring[0][0] - centre[0]) > 80 or abs(ring[0][1] - centre[1]) > 80:
+                    continue
+                share = sum(inside(ring, *m) for m in middles) / len(middles)
+                if share < 0.4:
+                    continue
+                left += 1
+                at = [round(centre[0], 1), round(centre[1], 1)]
+                print("front_set: %s: an old LoD2 house (centre %s, %d %% inside) is not named" % (h["id"], at, share * 100))
+                if "write" in args:
+                    h.setdefault("probes", []).append(at)
+                break
+        if "write" in args:
+            write_set(path, doc)
+    print("front_set: %d old houses %s" % (left, "written as probes" if "write" in args else "left"))
+    return 1 if left and "write" not in args else 0
+
+
 def main(argv: list) -> int:
-    cmds = {"roofs": cmd_roofs, "init": cmd_init, "photos": cmd_photos, "brief": cmd_brief, "read": cmd_read, "budget": cmd_budget}
+    cmds = {"roofs": cmd_roofs, "init": cmd_init, "photos": cmd_photos, "brief": cmd_brief, "read": cmd_read, "budget": cmd_budget,
+            "old": cmd_old}
     if not argv or argv[0] not in cmds:
         print(__doc__)
         return 2

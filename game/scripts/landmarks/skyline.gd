@@ -1306,6 +1306,11 @@ func _build_tower(site: Dictionary) -> void:
 		var poly := _pts(b["p"])
 		var h := float(b["h"])
 		var mh := float(b["mh"])
+		if spec["key"] == "jp2_21" and str(b.get("c", "")).to_lower() == "#99b6b3":
+			if mh < 0.5:
+				_westin_tube(g, glass)  # both mapped rings are one tube of glass, wider at its foot
+				_collide(poly)
+			continue
 		if spec["key"] == "blekitny" and str(b.get("c", "")) == "darkslategray":
 			blek_vault.append(poly)  # the glass barrel-vaulted hall, built whole (_blekitny_vault)
 			_collide(poly)  # the strips stand on the ground: they stop cars as before
@@ -1454,6 +1459,9 @@ func _build_tower(site: Dictionary) -> void:
 				_chamfered_top(poly, g + h, wall)
 			if spec.has("patches") and h >= 100.0:
 				_tower_patches(poly, base, g + h, Color(spec["patches"]))
+			if spec.has("roof_plant") and h >= 60.0 and not crown:
+				var roof_y := g + h
+				_roof_plant(poly, func(_q: Vector2) -> float: return roof_y, int(spec["roof_plant"]))
 			if spec.has("parapet") and h >= minf(top_h, float(spec.get("top", INF))) - 0.5:
 				_tower_roof(poly, g + h, Color(spec["parapet"]), spec.get("plant", Vector2.ZERO),
 						float(spec.get("screen", 0.0)), wall)
@@ -2443,11 +2451,13 @@ const R1_TOP := 159.0
 const R1_ANTENNA := 192.0
 const R1_SCREEN_HI := 12.0     ## the screen over the rounded north end (T03-05)
 const R1_SCREEN_LO := 4.0      ## and over the south end
-const R1_GLASS := Color("#8aa3b5")     ## silver-blue glass in light floor bands (T03-05, T03-08)
-const R1_SLAB := Color("#3b4147")      ## the west block's graphite panels (T03-02, T03-05)
-const R1_SCREEN := Color("#b9c2c8")    ## the screen's silver framing
-const R1_ROOF := Color("#a9b3b9")
-const R1_BASE := Color("#7c8e9a")
+const R1_GLASS := Color("#434947")     ## grey-green glass with fine floor lines (3D Tiles from both sides, 2026-12-24)
+const R1_SLAB := Color("#6c6561")      ## the west block's grey-brown metal (T03-02, T03-05, 3D Tiles)
+const R1_LOUVRE := Color("#8d8a88")    ## its pale louvre at every storey
+const R1_COPPER := Color("#5c7f75")    ## the low annexe's green roof (3D Tiles)
+const R1_SCREEN := Color("#6d7778")    ## the screen's silver framing
+const R1_ROOF := Color("#8b8f8e")
+const R1_BASE := Color("#4e6266")
 const R1_STROKE := Color(1.0, 0.86, 0.1)
 
 
@@ -2457,6 +2467,7 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var bands := skin_use(S_BANDS, Use.OFFICE)
+	var sheet := kit_glass_mode(GlassProfiles.UNIT)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	parts = parts.filter(func(b: Dictionary) -> bool: return str(b.get("name", "")) != spec.get("osm", ""))
 	var main := PackedVector2Array()
@@ -2479,13 +2490,17 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 		var base := g + mh - (0.4 if mh < 0.5 else 0.0)
 		if h >= 40.0:
 			# The steps down to the south-west: the slab's glass, a parapet on each roof.
-			_prism(poly, base, g + h, R1_GLASS, R1_ROOF, bands, M_STONE)
+			_prism(poly, base, g + h, R1_GLASS, R1_ROOF, sheet, M_STONE)
 			_tower_roof(poly, g + h, R1_ROOF.darkened(0.1), Vector2.ZERO)
 		else:
 			# The base and the neighbours in the outline, in their mapped colours where mapped
 			# (the car park's teal); Rondo 1's own base a darker glass.
 			var col := R1_BASE if str(b.get("c", "")).to_upper() == "#87CEEB" else _osm(b["c"], R1_BASE)
-			_prism(poly, base, g + h, col, R1_ROOF, bands, M_STONE)
+			var teal := str(b.get("c", "")).to_upper() == "#5D918F"
+			_prism(poly, base, g + h, col, R1_COPPER if teal else R1_ROOF, bands, M_STONE)
+			if teal and h > 30.0:
+				var y := g + h
+				_roof_plant(poly, func(_q: Vector2) -> float: return y, 33, 3.0)
 		if mh < 2.0:
 			_collide(poly)
 	if main.size() < 3 or slab.size() < 3:
@@ -2494,19 +2509,23 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var top := g + R1_TOP
 	# The slab: glass to the roof, then the screen of open framing over its edge, falling from the
 	# rounded north end to the south end (the high side `slope_to`, along the slab).
-	_prism(main, g - 0.4, top, R1_GLASS, R1_ROOF, bands, M_STONE)
+	_prism(main, g - 0.4, top, R1_GLASS, R1_ROOF, sheet, M_STONE)
 	_collide(main)
 	var north := Vector2(0.0, -1.0)
 	_tower_cut(main, top, top + R1_SCREEN_HI, {"slope_to": north, "cut_drop": R1_SCREEN_HI - R1_SCREEN_LO},
 			R1_SCREEN, none, M_SKIN + float(S_FRAME) / 16.0)
-	var plant := Geometry2D.offset_polygon(main, -5.0)
+	# The roof is a long well full of plant inside a pale walk (3D Tiles).
+	var plant := Geometry2D.offset_polygon(main, -4.0)
 	if plant.size() >= 1:
-		_prism(plant[0], top, top + 3.0, Color("#8f979b"), Color("#a6adb0"), M_STONE, M_STONE)
+		_prism(plant[0], top, top + 0.4, Color("#6f6a63"), Color("#6b655d"), M_STONE, M_STONE)
+		_roof_plant(plant[0], func(_q: Vector2) -> float: return top + 0.4, 31, 0.5)
 	# The west block: graphite, 0.15 m proud where it meets the slab's glass.
 	var proud := Geometry2D.offset_polygon(slab, 0.15, Geometry2D.JOIN_MITER)
 	var block: PackedVector2Array = proud[0] if proud.size() == 1 else slab
 	## The west block is solid graphite cladding beside the separately glazed slab.
 	_prism(block, g - 0.4, top + 1.0, R1_SLAB, R1_SLAB.lightened(0.15), M_STONE, M_STONE)
+	_louvres(block, g + 6.0, top - 14.0, 3.0, 0.4, R1_LOUVRE)
+	_roof_plant(block, func(_q: Vector2) -> float: return top + 1.0, 32, 1.0)
 	_collide(slab)
 	# The name on the block's north and south faces: EJ, a yellow stroke over it.
 	for i in block.size():
@@ -2681,6 +2700,8 @@ func _tower_cut(poly: PackedVector2Array, y0: float, hi: float, spec: Dictionary
 		for flat in Geometry2D.merge_polygons(poly, PackedVector2Array()):
 			if flat.size() >= 3 and not Geometry2D.is_polygon_clockwise(flat):
 				_cut_roof(flat, top, roof)
+				if spec.has("roof_plant"):
+					_roof_plant(flat, top, int(spec["roof_plant"]))
 	if spec.has("fin"):
 		_cut_fin(poly, c, axis, hi, top, Color(spec["fin"]))
 	_mode = keep
@@ -2900,40 +2921,30 @@ func _gate_hall(lifted: Array[PackedVector2Array], g: float, lift: float, inset:
 		_collide(m)
 
 
-## RD-3 Generation Park Y's black spandrels (the report, photo 1): on each face 3 m bays a storey
-## (3.9 m) tall; every few storeys a row holds a patch a bay or two wide, and the top two storeys
-## are dark under a 1.2 m white parapet. Panels 0.1 m proud of the glass, picked by a fixed hash.
+## Generation Park Y's dark storeys (F's photos of 2026-11 and 2026-12-24 from the Rondo, both sides): the
+## plant floors, two storeys tall, cross the whole grid as black louvres at a third and two thirds of
+## the height, and the two top storeys the same under a pale parapet. The first version scattered
+## black squares over the glass; from the air they read as holes.
 func _tower_patches(poly: PackedVector2Array, y0: float, y1: float, col: Color) -> void:
+	const STOREY := 3.9
 	var keep := _mode
 	_mode = M_STONE
-	var white := Color("#e3e1da")
-	var run := 0.0
+	var rise := y1 - y0
 	for i in poly.size():
 		var a := poly[i]
 		var b := poly[(i + 1) % poly.size()]
-		var l := a.distance_to(b)
 		var o := _out(poly, a, b)
-		var e := (b - a) / maxf(l, 0.01)
-		var lo := a + o * 0.1
-		if l >= 6.0:
-			var bays := int(l / 3.0)
-			var pad := (l - bays * 3.0) * 0.5
-			for lv in range(2, int((y1 - y0) / 3.9) - 2):
-				var row := hash(Vector2i(lv, 7)) % 100
-				if row >= 24:
-					continue
-				for bay in bays:
-					var r := hash(Vector3i(bay + int(run), lv, i)) % 100
-					if r >= 22:
-						continue
-					var w := 6.0 if r < 8 and bay < bays - 1 else 3.0
-					var t := pad + bay * 3.0
-					_wall(lo + e * t, lo + e * (t + w), y0 + lv * 3.9, y0 + (lv + 1) * 3.9, o, col)
-		# the dark top storeys and the white parapet over them, all round
-		_wall(lo, lo + e * l, y1 - 7.8, y1 - 1.2, o, col)
-		_wall(lo, lo + e * l, y1 - 1.2, y1 + 0.3, o, white)
-		run += l
+		var a1 := a + o * 0.1
+		var b1 := b + o * 0.1
+		for share: float in [0.34, 0.67]:
+			var y := y0 + roundf(rise * share / STOREY) * STOREY
+			_wall(a1, b1, y + 0.4, y + STOREY - 0.4, o, col)
+		_wall(a1, b1, y1 - STOREY * 2.0, y1 - 1.2, o, col)
+		_wall(a1, b1, y1 - 1.2, y1 + 0.3, o, GPY_PARAPET)
 	_mode = keep
+
+
+const GPY_PARAPET := Color("#b9bcbc")
 
 
 ## RD-4 the HUB's roofs (the report's ortho): a 1.5 m parapet with a silver edge, its inner face
@@ -4005,8 +4016,8 @@ func _blekitny_mast(at: Vector2, y0: float, y1: float, painted: bool) -> void:
 ## screens stand on the roof and one hangs on the tower's north face (LIM_SCREENS).
 const LIM_PANEL := Color("#d9d8d1")
 const LIM_SHOP := Color("#8fa2a6")
-const LIM_GALLERY_GLASS := Color("#7f989a")
-const LIM_RIBBON_GLASS := Color("#1f262b")
+const LIM_GALLERY_GLASS := Color("#4f8f8a")
+const LIM_RIBBON_GLASS := Color("#2c6a67")
 const LIM_LOUVRE := Color("#1b1d20")
 const LIM_ROOF := Color("#9a9c9c")
 const LIM_COLUMN := Color("#e4e2dc")
@@ -4099,6 +4110,14 @@ func _lim_podium(outer: PackedVector2Array, ground: PackedVector2Array, louvre: 
 	_prism(outer, g + LIM_RIBBON.y, g + LIM_TOP, LIM_PANEL, LIM_ROOF, panels, M_STONE)
 	if louvre.size() >= 3:
 		_prism(louvre, g + LIM_TOP, g + LIM_LOUVRE_TOP, LIM_LOUVRE, Color("#5c5f62"), skin_use(S_FINS, Use.SERVICE), M_STONE)
+	# Chillers, ducts and plant boxes cover the podium's roof (orthophoto of Centralna, its corner).
+	for part: PackedVector2Array in Geometry2D.clip_polygons(outer, _largest(Geometry2D.offset_polygon(louvre if louvre.size() >= 3 else tower, 1.5))):
+		for bare: PackedVector2Array in Geometry2D.clip_polygons(part, _largest(Geometry2D.offset_polygon(tower, 1.5))):
+			if not Geometry2D.is_polygon_clockwise(bare) == Geometry2D.is_polygon_clockwise(outer) or absf(_area(bare)) < 60.0:
+				continue
+			_roof_plant(bare, func(_q: Vector2) -> float: return g + LIM_TOP, 65, 1.6, 3)
+	if louvre.size() >= 3:
+		_roof_plant(louvre, func(_q: Vector2) -> float: return g + LIM_LOUVRE_TOP, 79, 1.6, 3)
 	_collide(outer)
 	# The street face: the longest edge facing north-west to north (Aleje Jerozolimskie), measured
 	# from its west end.
@@ -4978,7 +4997,7 @@ const SPIRE_CANOPY_GLOW := Color("#7ca2bd")   # cool night glow under the entran
 const SPIRE_SPINE := Color("#9fbfd8")      # the fins' pale glass
 const SPIRE_MAST_RED := Color("#c8322c")
 const SPIRE_DRUM := Color("#d9dcdc")       # the roof drum's pale ribbed cladding (IMG_7351)
-const SPIRE_WING_GLASS := Color("#355679")  # dark blue-steel curtain wall (1.jpg, Street View)
+const SPIRE_WING_GLASS := Color("#36485c")
 const SPIRE_WING_LOBBY := Color("#28404e")
 const SPIRE_WING_CROWN := Color("#c4b69c")  # the top storey's pale stone panels (IMG_7331)
 const SPIRE_WING_EAVE := Color("#dfe4e7")   # the thin white roof edge (IMG_7330)
@@ -5324,6 +5343,7 @@ func _spire_wing(poly: PackedVector2Array) -> void:
 	var inner := Geometry2D.offset_polygon(p, -3.5)
 	if not inner.is_empty():
 		_prism(inner[0], g + 55.45, g + 58.2, SPIRE_WING_STONE, SPIRE_WING_STONE.lightened(0.06), M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_roof_plant(inner[0], func(_q: Vector2) -> float: return g + 58.2, int(absf(p[0].x)) % 97, 1.0)
 	# Plaza-facing cantilevered glass entrance canopy (Ox0rdEGsur_h000/090, CAoSFk_h000/270).
 	_spire_wing_canopy(p, g)
 	_collide(p)
@@ -5349,16 +5369,6 @@ func _spire_wing_canopy(p: PackedVector2Array, g: float) -> void:
 	var base_box := _oriented_box(anchor + out * 1.6, along, out, 5.5, 1.8)
 	var cg: float = map.terrain_height(anchor.x, anchor.y)
 	_prism(base_box, cg + 5.1, cg + 5.38, SPIRE_STEEL, Color("#b8cdd8"), M_STONE, M_PAVILION + 0.5)
-
-
-## Oriented rectangle centred at `c` with half-widths `hu` along `u` and `hv` along `v`.
-func _oriented_box(c: Vector2, u: Vector2, v: Vector2, hu: float, hv: float) -> PackedVector2Array:
-	return PackedVector2Array([
-		c - u * hu - v * hv,
-		c + u * hu - v * hv,
-		c + u * hu + v * hv,
-		c - u * hu + v * hv,
-	])
 
 
 ## Continuous outer boundary of the pale granite paving covering the SSW entrance forecourt, west
@@ -9783,3 +9793,5 @@ func _build_atlas_tower(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	# 5. Rooftop plant boxes, chiller rows and aviation lamps (keeping NNW terrace clear for Level 26).
 	_atlas_roof_plant(g)
 	_mode = keep
+
+
