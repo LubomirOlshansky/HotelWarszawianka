@@ -20,7 +20,7 @@ const ALL_NIGHT := ["0.85 * lights_on"]
 ## Position, normal, colour, UV and material stream at 5c100c1.
 const KEEP_MESH := {
 	"palace": "20aeb74884b653bbb12ad7f64d2c9ec1595ae4992234e59dc70d8bace3cb74c5",  # 2026-12-25: the south porches
-	"zlota44": "9dabe07841aebe53e54e207d2fbcbd42c9f1339d4e93d7550fe3e7ab17d5b698",
+	"zlota44": "94817ffd1ed87ae83b2f9da060cc57a2e208c5fc21ad8f958b54b6e05ce96089",  # 2026-12-25: the outline measured from the 3D view
 	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
 	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
 }
