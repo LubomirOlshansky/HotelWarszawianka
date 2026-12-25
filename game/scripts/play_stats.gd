@@ -149,10 +149,12 @@ const EVENTS := {
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	## Fix 3e (2026-12-10): with the governor's CPU work per frame (`cpu_ms`), its levels (`governor`,
 	## "g2_c2", "_held" when a manual level or a test holds it) and the frame's triangles (`tris`).
+## Where it was read (the A36 slowdown, 2026-12-25): PLACE from crumbs(), slugs only.
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
 			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT,
-			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT},
+			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT, "vehicle": TYPE_STRING, "activity": TYPE_STRING,
+			"district": TYPE_STRING, "sector": TYPE_STRING, "venue": TYPE_STRING},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
@@ -242,6 +244,8 @@ const CHECKPOINT := 15.0
 ## The crash and hang crumbs (architecture audit C1, 2026-11-30): where the player was at the last
 ## checkpoint, written into it and sent with a lost session's end. Slugs only, never a position.
 const CRUMBS := ["activity", "district", "vehicle", "sector", "worker", "venue"]
+## The crumbs an `fps_sample` carries, so a slow phone names its place (the sector is a 512 m map cell).
+const PLACE := ["activity", "district", "vehicle", "sector", "venue"]
 ## The settings flag file for F's own devices: the DEV page's "test device" toggle sets
 ## settings `test_device`; PostHog's filter drops events with `test_device = true`.
 ## A string property: a short slug, so no free text (a name, a sentence) can leave by mistake.
@@ -1575,14 +1579,19 @@ func _second() -> void:
 		var total := 0.0
 		for f in _fps:
 			total += f
-		track("fps_sample", {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
+		var sample := {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
 				"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
 				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play,
 				"cpu_ms": float(governor.get("cpu_ms")) if governor != null else 0.0, "governor": governor_name(),
 				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 				"worst_ms": _worst.max(), "hitches": _hitch.reduce(func(a: int, b: int) -> int: return a + b, 0),
-				"heat": Thermal.status()})
+				"heat": Thermal.status()}
+		var at := crumbs()
+		for k: String in PLACE:
+			if at.has(k):
+				sample[k] = at[k]
+		track("fps_sample", sample)
 
 
 ## The heli's landing: where (district, roof or ground) and how long the flight was.
