@@ -3711,6 +3711,36 @@ func _build_filharmonia(_site: Dictionary) -> void:
 	signs.append(["SALA", Vector3(name_at.x, base - 1.0, name_at.y), n3, 0.45, FIL_NEON])
 	signs.append(["KONCERTOWA", Vector3(name_at.x, base - 2.1, name_at.y), n3, 0.45, FIL_NEON])
 	_collide(_rect(m, 1.0, m + 0.3, 1.2))
+	_fil_side_arches(g)
+
+
+## The Sienkiewicza side (3D view, 2026-12-25): a smooth stone wall over the ground floor, blank at both
+## ends, with seven tall round-headed openings between piers in the middle and a ledge over them.
+func _fil_side_arches(g: float) -> void:
+	var from := _w(55.3, -4.0)     # LoD2's wall line on this side, from the sign's pilaster to the back
+	var to := _w(53.5, -42.8)
+	var along := (to - from).normalized()
+	var out := Vector2(-along.y, along.x)
+	if out.dot(_a) < 0.0:
+		out = -out
+	var y0 := g + FIL_BASE_TOP
+	var y1 := g + FIL_TOP + 0.6
+	var half := from.distance_to(to) * 0.5
+	var keep := [_o, _a, _b]
+	_o = from
+	_a = along
+	_b = out
+	_mode = M_STONE
+	_wall(_w(0.0, 0.3), _w(half * 2.0, 0.3), y0, y1, _b, FIL_WALL)
+	_lbox(half, 0.35, half, 0.45, y1, y1 + 0.45, FIL_COLUMN, M_STONE, FIL_COLUMN)
+	_lbox(half, 0.3, half, 0.35, y0 - 0.4, y0, FIL_COLUMN, M_STONE, FIL_COLUMN)
+	for k in 7:
+		_arch_panel(_w(half + (k - 3) * 3.7, 0.3), _a, _b, 1.2, y0 + 0.5, y0 + 7.6, FIL_DARK, 0.04, M_GLASS)
+	for k in 8:
+		_lbox(half + (k - 3.5) * 3.7, 0.5, 0.42, 0.35, y0, y1, FIL_COLUMN, M_STONE, FIL_COLUMN)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
 
 
 ## An inscription cut in the frieze: `text` in PixelFont's letters as dark stone runs, centred at

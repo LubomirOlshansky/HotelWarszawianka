@@ -710,6 +710,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/polin_ground.py).
     import polin_ground
     print(polin_ground.apply(out))
+    # Round the Palace of Culture (F 2026-12-25, the first route): Sienkiewicza and Plac Mlynarskiego finished, cars, trees.
+    import pkin_ground
+    print(pkin_ground.apply(out))
     # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
     import plac_zamkowy_ground
     print(plac_zamkowy_ground.apply(out))
