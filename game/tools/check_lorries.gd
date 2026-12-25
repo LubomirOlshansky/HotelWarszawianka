@@ -22,6 +22,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 const PLACES := [Vector2(-849.0, 430.0), Vector2(982.0, 84.0)]
 const SECONDS := 45
@@ -173,6 +174,15 @@ func _check_roads(l: Lorries, digest: PackedStringArray) -> void:
 	if metres < 40000.0:
 		problems.append("only %.0f km of lorry roads" % (metres / 1000.0))
 	digest.append("%.0f km of roads" % (metres / 1000.0))
+	# The Blocks level draws no lorry (its buses are cubes of the first three shapes), so none may come.
+	var road := l.roads.find(2)
+	var middle := (l.graph.e_s0[road] + l.graph.e_s1[road]) * 0.5
+	Tiers.blocks = true
+	for i in 500:
+		if l.wants(road, middle):
+			problems.append("a lorry comes at the Blocks level, where none is drawn")
+			break
+	Tiers.blocks = false
 
 
 ## Traffic for SECONDS with the view at `at`; the furthest a lorry in sight folded (rad).

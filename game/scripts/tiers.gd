@@ -143,6 +143,49 @@ const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
 static var level := HIGH
+## Blocks (F 2026-12-25, docs/design/blocks-level.md): the level under Low, for phones that run Low at a
+## few frames a second. It is Low with this row over it, a city of blocks (block_city.gd) and unlit
+## shaders (shaders/blocks/), so everything that asks for a level still gets LOW.
+static var blocks := false
+## The player's choice of it (settings.gd `quality`), one past Max, so the settings' row and the saved number stay
+## in step. No level of its own: `drawn` says LOW for it.
+const BLOCKS := 5
+const BLOCKS_NAME := "Blocks"
+const BLOCKS_ROW := {"budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
+		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
+
+
+## The level drawn for a choice, `auto` being what Auto picked.
+static func drawn(choice: int, auto: int) -> int:
+	return LOW if blocks or choice == BLOCKS else (auto if choice == AUTO else choice)
+
+
+## Whether a choice draws blocks: picked by hand, or Auto at Low on a GPU that can't hold Low
+## (`blocks_gpu`), or on a phone whose last session at Low was unplayable (`earned`, quality_keep.gd).
+static func wants_blocks(choice: int, auto: int, adapter: String, earned: bool) -> bool:
+	return choice == BLOCKS or (choice == AUTO and auto == LOW and (earned or blocks_gpu(adapter)))
+
+
+## The GPUs that ran Low under about 12 fps on players' phones (PostHog, builds 20 to 23: Adreno 505, 610, 618
+## and 619), and those no faster on paper: older Adreno, Mali-T and G31 to G52, PowerVR GE8.
+static func blocks_gpu(adapter: String) -> bool:
+	var g := gpu_id(adapter)
+	var model: String = g["model"]
+	match str(g["family"]):
+		"adreno":
+			return int(model) > 0 and int(model) < 620
+		"mali":
+			return model.begins_with("t") or model in ["g31", "g51", "g52"]
+		"powervr":
+			return model.begins_with("ge8")
+	return false
+
+
+## A level's name for the stats and the log.
+static func name_of(quality: int) -> String:
+	return BLOCKS_NAME if blocks and quality == LOW else NAMES[clampi(quality, LOW, EXPERIMENTAL)]
+
+
 const EXTRA_DEFAULTS := {"full": false, "msaa": Viewport.MSAA_DISABLED, "lod": 1.0,
 		"soft": RenderingServer.SHADOW_QUALITY_HARD}
 
@@ -210,6 +253,8 @@ static var overrides: Dictionary = {}
 static func value(quality: int, key: String, fallback: Variant = null) -> Variant:
 	if overrides.has(key):
 		return overrides[key]
+	if blocks and quality == LOW and BLOCKS_ROW.has(key):
+		return BLOCKS_ROW[key]
 	var q: Dictionary = QUALITY[clampi(quality, 0, QUALITY.size() - 1)]
 	return q.get(key, fallback)
 
@@ -557,7 +602,8 @@ static func parse(text: String) -> int:
 	var t := text.to_lower()
 	# Max (was Experimental) by name only: a number still stops at Ultra.
 	var named := {"auto": AUTO, "low": LOW, "medium": MEDIUM, "med": MEDIUM, "high": HIGH, "ultra": ULTRA,
-			"experimental": EXPERIMENTAL, "exp": EXPERIMENTAL, "max": EXPERIMENTAL}
+			"experimental": EXPERIMENTAL, "exp": EXPERIMENTAL, "max": EXPERIMENTAL,
+			"blocks": BLOCKS, "potato": BLOCKS}
 	if named.has(t):
 		return named[t]
 	if t.is_valid_int():
@@ -570,5 +616,10 @@ static func parse(text: String) -> int:
 static func describe(choice: int, level: int, model: String, scale := 0) -> String:
 	var tail := " ×%d" % scale if scale > 0 else ""
 	if choice == AUTO:
-		return "Auto→%s%s (%s)" % [NAMES[level], tail, model]
-	return NAMES[clampi(choice, LOW, EXPERIMENTAL)] + tail
+		return "Auto→%s%s (%s)" % [name_of(level), tail, model]
+	return (BLOCKS_NAME if choice == BLOCKS else NAMES[clampi(choice, LOW, EXPERIMENTAL)]) + tail
+
+
+## The share of the crowds and of everyday life (crowds.gd, city_life.gd) that a level draws.
+static func people(level: int) -> float:
+	return 0.25 if blocks else (0.5 if level == LOW else 1.0)

@@ -13,6 +13,7 @@ extends RefCounted
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 ## At most this many out at once, and the share of the spawns on their roads that are lorries: the
 ## through roads (primary: Wisłostrada, Trasa Łazienkowska) and the other wide avenues.
@@ -136,9 +137,10 @@ func liking(e: int, f: int) -> float:
 
 
 ## Whether the spawn of a car at s on edge e is a lorry instead (its own dice, so every other car's
-## stay the same).
+## stay the same). None at the Blocks level: a lorry folds its cab and trailer out of one mesh of them all, and
+## blocks made of that mesh would be a mix of every one.
 func wants(e: int, s: float) -> bool:
-	if roads[e] == 0:
+	if roads[e] == 0 or Tiers.blocks:
 		return false
 	var chance := CHANCE_THROUGH if roads[e] == 2 else CHANCE_AVENUE
 	return _rng.randf() < chance * eager and out < most and s - graph.e_s0[e] > LENGTH * 0.5 and graph.e_s1[e] - s > LENGTH * 0.5

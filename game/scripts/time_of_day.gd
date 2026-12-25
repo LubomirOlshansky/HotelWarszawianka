@@ -690,6 +690,7 @@ func _turn_sun() -> void:
 	var step := hold_angle()
 	if delta.length_squared() >= step * step:
 		sun.rotation = Vector3(pitch, yaw, 0.0)
+		RenderingServer.global_shader_parameter_set("block_sun_dir", sun.basis.z.normalized())
 
 
 ## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
@@ -840,6 +841,10 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	var shade := clampf(float(look["shadows"]), 0.0, 1.0)
 	sun.shadow_enabled = shade > 0.02 and shadows_allowed
 	sun.shadow_opacity = shade * (1.0 - 0.5 * r)
+	# The Blocks level's materials are unlit (shaders/blocks/): the same sun and sky as globals.
+	RenderingServer.global_shader_parameter_set("block_sun", _linear3(sun.light_color) * sun.light_energy)
+	RenderingServer.global_shader_parameter_set("block_sun_dir", sun.basis.z.normalized())
+	RenderingServer.global_shader_parameter_set("block_ambient", _linear3(env.ambient_light_color) * env.ambient_light_energy)
 	lights_on = look["lights_on"]
 	daylight = look["daylight"]
 	RenderingServer.global_shader_parameter_set("lights_on", lights_on)
