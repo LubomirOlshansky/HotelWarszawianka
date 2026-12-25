@@ -16,6 +16,7 @@ extends "res://scripts/closed_race.gd"
 const RallyStage := preload("res://scripts/rally_stage.gd")
 const RallyDrive := preload("res://scripts/rally_drive.gd")
 const RallySign := preload("res://scripts/rally_sign.gd")
+const ShowCars := preload("res://scripts/show_cars.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 
 const CAR := "rajdowka"
@@ -86,8 +87,26 @@ func install(ctx: GameCtx) -> bool:
 	if not super(ctx):
 		return false
 	name = "Rally"
+	Models.lent_bodies["player_" + CAR] = _car_meshes
 	_course_id = str(RallyStage.stage_table()[0]["id"])
 	return true
+
+
+static var _car_parts: Array[ArrayMesh] = []
+
+
+## The lent car (data/show_cars/rajdowka.json), built at the first run, with lamps of its own that can be switched.
+static func _car_meshes() -> Array[ArrayMesh]:
+	if _car_parts.is_empty():
+		var body := ShowCars.mesh(CAR)
+		var box := body.get_aabb()
+		var heads := Models.Shape.new()
+		var tails := Models.Shape.new()
+		for x: float in [-0.62, 0.62]:
+			heads.box(Vector3(x, 0.66, box.position.z + 0.06), Vector3(0.3, 0.14, 0.1), Models.fin(Color("#fff2d0"), Models.LIT_SIGN))
+			tails.box(Vector3(x, 0.84, box.end.z - 0.06), Vector3(0.26, 0.12, 0.1), Models.fin(Color("#ff2a22"), Models.LIT_SIGN))
+		_car_parts = [body, heads.mesh(), tails.mesh()]
+	return _car_parts
 
 
 func _flag_in(ctx: GameCtx) -> String:

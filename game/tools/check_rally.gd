@@ -350,6 +350,8 @@ func _exits(row: Dictionary) -> void:
 		if how != "quit_fade":
 			_step(a, func() -> bool: return a.stage == Rally.Stage.SET)
 			_expect(_car.model == Rally.CAR and _car.rally != null, "R5 %s %s: no rally car" % [id, how])
+			_expect(Rally.Models.lent_bodies.has("player_" + Rally.CAR) and Rally.Models.lent_bodies["player_" + Rally.CAR].call().size() == 3,
+					"R5 %s %s: models.gd has no body for the lent car" % [id, how])
 			_expect(_soft.hits.is_valid() and _scenes.held.values().all(func(on: bool) -> bool: return on) and not _graph.closed.is_empty(), "R5 %s %s: the street is not cleared" % [id, how])
 		if not how in ["quit_fade", "quit_set"]:
 			_step(a, func() -> bool: return a.stage == Rally.Stage.COUNT)
