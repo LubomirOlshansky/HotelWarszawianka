@@ -36,6 +36,7 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Kit := preload("res://scripts/facade_kit.gd")
+const Florianska := preload("res://scripts/landmarks/florianska.gd")
 const Profiles := Kit.GlassProfiles
 const MAPPED_ROOF_SITES := ["grzybowska63", "platinum_a", "platinum_b", "jm", "m32", "pepeo_tower"]
 const MAPPED_ROOF_TOLERANCE := 2.0
@@ -148,7 +149,7 @@ const BUDGET := {
 	"okolnik_9a": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9a.md)
 	"szczygla_8": 1800,  # 2026-12-22 (docs/landmarks/specs/szczygla_8.md)
 	"kopernika_6": 2600,  # 2026-12-22 (docs/landmarks/specs/kopernika_6.md)
-	"the_nest": 5000,  # 2026-12-24 (docs/landmarks/specs/the_nest.md)
+	"the_nest": 5700,  # 2026-12-25, was 5000: the mirrored street in its glass and the lit shops (docs/landmarks/specs/the_nest.md)
 	"mokotowska_12": 6000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_12.md)
 	"mokotowska_14": 8000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_14.md)
 	"mokotowska_19": 9800,  # 2026-12-23 (docs/landmarks/specs/mokotowska_19.md)
@@ -962,6 +963,7 @@ func _initialize() -> void:
 			_judge_lights(only, marks.site_lights, one)
 		_check_profile(only, one)
 		_check_mapped_roof(marks, only, one)
+		_check_centrum_praha(only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
@@ -990,6 +992,7 @@ func _initialize() -> void:
 		_judge_flights(key, marks.kit_flights.slice(nf))
 		_check_profile(key, rec)
 		_check_mapped_roof(marks, key, rec)
+		_check_centrum_praha(key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
 			continue  # a skin site: it builds nothing of its own
@@ -1213,6 +1216,30 @@ func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
 		missing.erase(code)
 	if not missing.is_empty():
 		problems.append("%s: missing curtain profiles %s" % [key, missing.values()])
+
+
+## Centrum Praha's front to the crossing: the stone grid (it stands 0.6 to 0.9 m proud of the glass) runs from
+## where the glass corner ends to the far corner. It was mirrored by the other front's width and covered the glass.
+func _check_centrum_praha(key: String, rec: MeshProbe.Recorder) -> void:
+	if key != "centrum_praha":
+		return
+	var corner: Vector2 = Florianska.CP_CORNER
+	var far: Vector2 = Florianska.CP_SOUTH
+	var along := (far - corner).normalized()
+	var out := along.orthogonal()
+	if out.dot(Vector2(829.2, -1957.0) - corner) > 0.0:   # the back corner: behind the front
+		out = -out
+	var from := INF
+	var to := -INF
+	for p in rec.pos:
+		var d := Vector2(p.x, p.z) - corner
+		if p.y > 8.0 and p.y < 24.0 and d.dot(out) > 0.65 and d.dot(out) < 1.0:
+			from = minf(from, d.dot(along))
+			to = maxf(to, d.dot(along))
+	var width := corner.distance_to(far)
+	if absf(from - Florianska.CP_GRID_AT) > 0.1 or absf(to - width) > 0.1:
+		problems.append("centrum_praha: the stone grid runs from %.2f to %.2f m along the crossing front (want %.2f to %.2f)" % [
+				from, to, Florianska.CP_GRID_AT, width])
 
 
 ## Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS): a

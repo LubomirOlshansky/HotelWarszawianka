@@ -733,7 +733,7 @@ func _lz_garden() -> void:
 			[196.0, -797.0, 206.0, -802.2, 2], [201.6, -846.0, 196.4, -852.2, 1], [181.4, -872.0, 175.4, -880.2, 0], [174.4, -881.6, 163.0, -896.4, 3]]:
 		_lz_hedge(Vector2(run[0], run[1]), Vector2(run[2], run[3]), 0.9, 1.15, run[4])
 	# Stone planters with small spruces along the pavement of Leszczyńska.
-	for at: Vector2 in [Vector2(230.0, -798.8), Vector2(214.8, -796.6), Vector2(236.4, -808.8), Vector2(233.4, -806.6), Vector2(241.6, -812.4)]:
+	for at: Vector2 in [Vector2(214.8, -796.6), Vector2(236.4, -808.8), Vector2(233.4, -806.6), Vector2(241.6, -812.4)]:
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_circle(at, 0.55, 8), y - 0.1, y + 0.6, Color("#77746e"), LZ_MULCH, M_STONE, M_STONE)
 		_collide_low(_circle(at, 0.55, 6), 2.0)

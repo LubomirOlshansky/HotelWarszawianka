@@ -10044,6 +10044,16 @@
     ["Mati dorzuca za kurs %d zł. +%d szacunku.", "Mati chips in %d zł for the ride. +%d respect.", {"only": "paid"}],
     ["Bilet: %d zł.", "Ticket: %d zł.", {"only": "ticket"}]
   ],
+  "chair_kasia": [
+    ["A państwo dokąd?", "And where are you off to?", {"only": "where"}],
+    ["Nie mam na to przestrzeni.", "I don't have the space for this.", {"only": "space"}],
+    ["Wyrzuciło mnie z calla.", "I got dropped from the call.", {"only": "dropped"}],
+    ["(nic nie mów i jedź dalej)", "(say nothing and keep rolling)", {"only": "nothing"}],
+    ["Jest przestrzeń. Cały korytarz.", "There's space. A whole corridor.", {"only": "space_re"}],
+    ["Siedzimy w jednej sali.", "We're in the same room.", {"only": "dropped_re"}],
+    ["Rozumiem. Ja mam kredyt.", "I understand. I have a mortgage.", {"only": "nothing_re"}],
+    ["Jedziemy", "Let's roll", {"only": "go"}]
+  ],
   "pixel_scenes": [
     ["Vika", "Vika", {"only": "who_vika"}],
     ["Młody Pyza", "Młody Pyza", {"only": "who_pyza"}],
@@ -10071,6 +10081,12 @@
     ["Potrzymaj. I uważaj na zęby.", "Hold this. And mind the teeth.", {"only": "smola_coat"}],
     ["Teraz wspólna fotka!", "Now one all together!", {"only": "smola_together"}],
     ["Ej, nie ma pana na zdjęciu.", "Hey, you're not in the photo.", {"only": "smola_where"}],
-    ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}]
+    ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}],
+    ["Dyrektor", "The director", {"only": "who_director"}],
+    ["Kasia z HR", "Kasia from HR", {"only": "who_kasia"}],
+    ["Kto zaopiekuje temat?", "Who'll take ownership of this?", {"only": "chairs_who"}],
+    ["Super. Temat zaopiekowany.", "Great. Somebody owns it now.", {"only": "chairs_taken"}],
+    ["Kto wyszedł, ten ma temat.", "Whoever left, owns it.", {"only": "chairs_yours"}],
+    ["Krzesła już państwo mają.", "You already have the chairs.", {"only": "chairs_have"}]
   ]
 }

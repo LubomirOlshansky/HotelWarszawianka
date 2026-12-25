@@ -17,7 +17,8 @@ card, tools/reel_streets/NAME.json, filled in from a source before the first fil
                         "night": [lines that run only after 23:00: a reel set by day may not use them],
                         "oneway": true where the map's road list lacks the mark (a roundabout), "note"}
     closed              an event that shuts the streets to normal traffic: {"why", "allow": [ids of its own vehicles],
-                        "kinds": [kinds that are the event itself, a bike ride's bikes], "whole": true if it fills both lanes}
+                        "kinds": [kinds that are the event itself, a bike ride's bikes], "whole": true if it fills both lanes,
+                        "paved": [[x, z, radius], ...]: squares and pavements the event itself drives on}
 Every street a vehicle drives along must be on the card, so a new place cannot skip the look-up.
 Kinds: car, taxi, van, truck, bus (a city line), coach (a hired one: no line needed), moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
 People on foot: whoever walks or runs may be on a carriageway only on a pedestrian crossing (F, 2026-12-24: a running club
@@ -132,7 +133,8 @@ def faults(reel, card, roads):
             near = [p for p in round_it if min(p[0], p[2]) - 12 < x < max(p[0], p[2]) + 12 and min(p[1], p[3]) - 12 < z < max(p[1], p[3]) + 12]
             hit = street(x, z, ux, uz, near)
             if hit is None:
-                if k not in ("bike", "scooter"):
+                paved = its_own and any(math.hypot(x - q[0], z - q[1]) <= q[2] for q in closed.get("paved", []))
+                if k not in ("bike", "scooter") and not paved:
                     bad.setdefault("is off every street", []).append((s, x, z))
                 continue
             road, along, right, straight = hit

@@ -134,5 +134,10 @@ what other houses use.
 - Google's pictures and the pair sheets stay in `refs/`.
 - Later options, all in `street_parts.gd` with a comment each: extras `kos_balusters`, `kos_rails`, `kos_patch`, `kos_mirror`, `picture`;
   stands `oldplane` (an old leaning street tree, `lean`) and `yardfence`; `pairs` with `gone`, `flat_from` and `single`; `panes` with `sills`.
+- A wall that faces north stands in blue shade all day here and turns grey: paint it one step warmer than the photo's sample, and give
+  it extras `surrounds` (stone frames round `cols` by `rows` windows) and `masonry` with a low `fill` (some slabs a tone off).
+- A wide 1930s window: `lights` 3 in its zone (uprights, no crossbar) with `surrounds` `wide` 0.12, nearly the wall's colour.
+- A tree in front of a shop sign hides it from the car long before it is passed: look at every new tree from 40 m back.
+- Trees: stand `archtree` (`long` across) reaches over the road, no leaf under 7.6 m. One every 15 to 20 m a side, sides taking turns.
 - The street level goes in runs of 125 m, houses and stands in one mesh, and a run is not drawn past `STREET_SEEN`: with the runs at
   60 and 200 m the lap cost 20 draw calls more than bare, so now 12 (closed_course_scene.gd).

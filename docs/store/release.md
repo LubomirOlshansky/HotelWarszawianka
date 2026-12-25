@@ -16,10 +16,13 @@ tools/release.sh --no-gate                 # internal only, can never be promote
 
 `DIR` holds `en-GB.txt` and `pl-PL.txt`, up to 500 characters each.
 
-- **The gate** refuses to build unless CI's `verify` is green on that exact main commit and the
-  `local` steps of `tools/ci_steps.txt` pass on the Mac, a warning counting as red. The fast gate
-  leaves the longest steps to the night; `--thorough` runs all. Exceptions: only lines of
-  `tools/release_known_red.txt`, each with a reason and F's yes. Logs: `~/.config/aroundwarsaw/gate/`.
+- **The gate** refuses to build unless CI's `verify` is green on that exact commit and a `nightly`
+  of every local step ran on it (`tools/release_evidence.py`). `--thorough` also runs the `local`
+  steps of `tools/ci_steps.txt` on the Mac, a warning counting as red (logs:
+  `~/.config/aroundwarsaw/gate/`). Exceptions: only lines of `tools/release_known_red.txt`, each with
+  a reason and F's yes.
+- **`--github`** takes the apps GitHub built instead of building here; the Mac signs and uploads
+  (docs/build-train.md section 4).
 - **iOS** goes out with `xcodebuild` (team S6PVT5UP7G; the export uses the Xcode account sign-in, not the API key, which cannot use cloud-managed certificates) to internal TestFlight, then `pilot` (after waiting until Apple lists the build) adds it
   to "Beta test external" and sends it to Apple's beta review.
 - **Android** goes to Play internal testing, then the same version code is promoted to open testing.

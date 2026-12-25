@@ -36,7 +36,7 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 | Legia | first a giant cloth SMACZNEGO! and a pudding, then a giant Warsaw flag with the Syrenka on the pitch and a scooter courier under it |
 | Footbridge | rowing eights and an old river boat |
 | Plac Zbawiciela | trams meet, small Fiats, an evening outside the bar; winter: Christmas trees on Fiats |
-| Karowa | red cabrio over and under the viaduct; winter: plough, sledges |
+| Karowa | red cabrio over and under the viaduct; winter: plough, sledges; a Story: Rajd Barbórka round the barrel, 740 fans |
 | Promos | flying boars, Santa's sleigh |
 
 ## Real events by place (pages opened 24 December 2026)

@@ -9015,6 +9015,429 @@ func _life_building_fronts(podium: PackedVector2Array, shaft: PackedVector2Array
 			kit_shade(0.22, width - 0.22, _g + 8.55, 0.34, plinth)
 
 
+# --- Ilmet (Al. Jana Pawła II 15, 103 m; docs/landmarks/specs/ilmet.md) ----------------------
+
+const ILMET_TERRA := Color("#c6907d")       ## tower flat terracotta brick wall, muted pinkish-brown (SV h247, 3D face341)
+const ILMET_SPANDREL := Color("#c29282")    ## curved cylinder spandrel bands & north attic screen, muted pinkish-tan terracotta (SV h287)
+const ILMET_BEIGE := Color("#e5d6c0")       ## east podium & north portico warm sand-beige stone (SV h247, h207)
+const ILMET_CREAM := Color("#e8e2d6")       ## south vertical stripe, crown box & SW podium walls (3D face341, h000)
+const ILMET_GLASS := Color("#8fa7b8")       ## tower curved ribbon & east podium blue-grey glass (SV h287, Mapillary 1455288591656310)
+const ILMET_POD_GLASS := Color("#98b4c8")   ## north/NW podium curtain wall & upper vertical glass bay (Mapillary 2076091583196125)
+const ILMET_FRAME := Color("#dad8d0")       ## pale silver-grey frames, ledges & copings (SV h247)
+const ILMET_MULLION := Color("#b6bcc2")     ## medium-pale metallic mullions on cylinder & lobby (SV h287, Mapillary 1413430733862787)
+const ILMET_PIER := Color("#6b6863")        ## east podium 2-storey dark-grey corner pier & neighbour seam (Mapillary 1408529587770294)
+const ILMET_ROOF := Color("#969088")        ## flat roof membrane / gravel (3D top)
+const ILMET_LOBBY := Color("#6b655c")       ## curved & east recessed lobby glass: mid-toned by day, warm white at night (M_PAVILION)
+const ILMET_CENTRE := Vector2(-1766.8, 190.2)
+
+
+func _ilmet_pt(e: float, n: float) -> Vector2:
+	var a := deg_to_rad(10.0)
+	var ax_e := Vector2(cos(a), sin(a))
+	var ax_n := Vector2(sin(a), -cos(a))
+	return ILMET_CENTRE + ax_e * e + ax_n * n
+
+
+func _ilmet_arc(ce: float, cn: float, r: float, segs: int, a0 := 0.0, a1 := PI) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k in segs + 1:
+		var ang := lerpf(a0, a1, float(k) / float(segs))
+		pts.append(_ilmet_pt(ce + cos(ang) * r, cn + sin(ang) * r))
+	return pts
+
+
+## Ilmet (Al. Jana Pawła II 15, 1997, 22 storeys, 84 m main roof / 97.5 m crown): rebuilt from
+## Google 3D Tiles, Street View 2026-05 (h207/h247/h287) and Mapillary 2022-2026 (spec ilmet.md).
+## Splits the mapped 38-corner outline into:
+##   1. 6-storey west podium (22.8 m) with silver-blue north/NW curtain wall, two projecting
+##      4-storey beige-stone colonnaded portico boxes, stepped terracotta/cream roof attic screen
+##      close to the north edge, two louver banks, and an elongated octagonal glazed atrium skylight;
+##   2. East beige-stone podium wing along Al. Jana Pawła II (6 storeys / 22.8 m south stepping
+##      to 5 storeys / 19.2 m north) with recessed glazed entrance lobby, 2-storey dark-grey corner
+##      pier, 5 tall 1st-floor windows (2+3), paired square upper windows (10/8/6 bays), 3-window
+##      top south strip, and diagonal terracotta ribbon step-in;
+##   3. 22-storey terracotta tower (+10 deg CW from North): 22.4 x 16.4 m rear shaft (0-84 m) in
+##      office-lit S_PUNCHED muted terracotta with wide pale cream south central stripe, 8-facet
+##      semicircular NE cylinder (r 11.4 m, 0-61 m) with flush double-height curved glazed lobby
+##      (no canopy) and 15 terracotta spandrel bands / 14 blue-grey glass ribbons up to the 61 m
+##      shoulder, 6-storey set-back curved upper drum (61-84 m) with slim NE vertical glass bay
+##      (61-89.5 m), stepped roof & pale cream mechanical crown (84-97.5 m), and red aviation beacons.
+func _build_ilmet(zone: PackedVector2Array, _spec: Dictionary) -> void:
+	_g = _ground_under(zone)
+	var g := _g
+	var none := Color(0, 0, 0, 0)
+	var punched_off := skin_use(S_PUNCHED, Use.OFFICE)
+	var bay_off := skin_use(S_BANDS, Use.OFFICE)
+	var base := g - 0.4
+	_collide(zone)
+
+	# Key mapped footprint points (from centrum.json 38-corner outline, verified against ilmet_top.png).
+	var p_nw := Vector2(-1823.5, 192.9)   # zone[33]: NW corner of west podium
+	var p_n_junc := Vector2(-1778.9, 183.4)  # zone[1]: north podium meets tower NW
+	var p_w_prow := Vector2(-1832.2, 211.2)  # zone[32]: west chamfered prow
+	var p_sw_in := Vector2(-1825.7, 221.6)   # zone[31]: SW notch inner
+	var p_sw_w := Vector2(-1832.1, 225.7)    # zone[30]: SW notch outer
+	var p_sw := Vector2(-1830.5, 230.4)      # zone[29]: SW corner
+	var p_s_mid := Vector2(-1797.0, 218.9)   # zone[25]: south podium courtyard corner
+	var p_e_n := Vector2(-1755.5, 180.4)     # zone[19]: east wing meets NE curve
+	var p_e_s := Vector2(-1738.9, 198.7)     # zone[22]: SE corner on Al. Jana Pawła II
+	var p_se_b := Vector2(-1751.7, 203.2)    # zone[23]: SE back edge
+
+	# Tower rear shaft corners (22.4 m E-W x 16.4 m N-S, strictly inside zone; +10 deg CW from North).
+	var tw_sw := _ilmet_pt(-11.5, -12.2)
+	var tw_se := _ilmet_pt(10.9, -12.2)
+	var tw_nw := _ilmet_pt(-11.5, 4.2)
+	var tw_ne := _ilmet_pt(10.9, 4.2)
+	# Courtyard recess between west podium and tower SW (ilmet_top / ilmet_h000).
+	var p_court_w := Vector2(-1795.0, 210.5)
+	var p_court_e := _ilmet_pt(-11.1, -10.2)
+
+	# --- 1. West Podium (0 to 22.8 m, 6 storeys) ---
+	var wp_h := 22.8
+	var wp_top := g + wp_h
+	var wp_ring := kit_ccw(PackedVector2Array([
+		p_nw, p_w_prow, p_sw_in, p_sw_w, p_sw, p_s_mid,
+		p_court_w, p_court_e, _ilmet_pt(-11.1, 4.1), p_n_junc
+	]))
+	_prism(wp_ring, base, wp_top, ILMET_CREAM, ILMET_ROOF, M_STONE, M_STONE)
+	_parapet(wp_ring, wp_top, 0.65, ILMET_FRAME)
+	# The curtain wall's piers stand up to ~1 m proud of the mapped edge: a thin solid strip along the north front (check_colliders kind T).
+	var wn_edge := (p_n_junc - p_nw).normalized()
+	var wn_prud := Vector2(wn_edge.y, -wn_edge.x)
+	if wn_prud.y > 0.0:
+		wn_prud = -wn_prud
+	_collide(kit_ccw(PackedVector2Array([p_nw, p_n_junc, p_n_junc + wn_prud * 1.0, p_nw + wn_prud * 1.0])))
+
+	# West podium north front (Prosta / Rondo ONZ, hero): 6-storey silver-blue glass curtain wall.
+	var wn_dir := (p_n_junc - p_nw).normalized()
+	var wn_out := Vector2(wn_dir.y, -wn_dir.x)
+	if wn_out.y > 0.0:
+		wn_out = -wn_out
+	var wn_in := -wn_out
+	var wn_w := kit_front_out(p_nw, p_n_junc, wn_out)
+	kit_flat(0.0)  # Profile: office_late
+	kit_night("office_late", wp_h)
+	kit_curtain(0.3, wn_w - 0.3, g + 0.2, wp_top - 0.35, 2.3, 3.70,
+			ILMET_POD_GLASS, ILMET_FRAME.darkened(0.06), ILMET_FRAME)
+
+	# Two projecting 4-storey beige-stone portico boxes on the north front (ilmet_h135/h180, Mapillary 2076091583196125).
+	var port_depth := 2.4
+	var port_pier_top := g + 7.6
+	var port_top := g + 15.2
+	for bx: Array in [[12.5, 23.5], [28.5, 39.5]]:
+		var u0: float = bx[0]
+		var u1: float = bx[1]
+		var bw := u1 - u0
+		# The box stands proud of the mapped outline: its footprint is solid too (check_colliders kind T).
+		_collide(kit_ccw(PackedVector2Array([
+			p_nw + wn_dir * u0 + wn_out * 0.04, p_nw + wn_dir * u1 + wn_out * 0.04,
+			p_nw + wn_dir * u1 + wn_out * port_depth, p_nw + wn_dir * u0 + wn_out * port_depth])))
+		kit_face(0.0)
+		kit_pier_slots([u0 + 0.55, (u0 + u1) * 0.5, u1 - 0.55], base, port_pier_top,
+				1.15, port_depth, ILMET_BEIGE, false)
+		_kbox(u0, u1, 0.04, port_depth, port_pier_top, port_top, ILMET_BEIGE)
+		_soffit(_rect((u0 + u1) * 0.5, port_depth * 0.5 + 0.02, bw * 0.5, port_depth * 0.5 - 0.02),
+				port_pier_top, ILMET_BEIGE.darkened(0.24))
+		kit_face(port_depth)
+		kit_ledge(u0 - 0.08, u1 + 0.08, port_top - 0.28, 0.32, ILMET_FRAME, 0.10)
+		var pcols := kit_rhythm(u0 + 0.8, u1 - 0.8, [1, 1, 1, 1])
+		kit_casements(pcols, [g + 8.4, g + 11.7], 2.0, 0.72, ILMET_FRAME, ILMET_GLASS,
+				Bars.NONE, true)
+		kit_face(0.0)
+
+	# West chamfered prow (p_nw -> p_w_prow): silver-blue curtain wall with corner piers (ilmet_h135).
+	var ww_e := (p_w_prow - p_nw).normalized()
+	var ww_out := Vector2(ww_e.y, -ww_e.x)
+	if ww_out.x > 0.0:
+		ww_out = -ww_out
+	var ww_w := kit_front_out(p_nw, p_w_prow, ww_out)
+	kit_flat(0.0)  # Profile: office_late
+	kit_night("office_late", wp_h)
+	kit_curtain(0.3, ww_w - 0.3, g + 0.2, wp_top - 0.35, 2.4, 3.70,
+			ILMET_POD_GLASS, ILMET_FRAME.darkened(0.06), ILMET_FRAME)
+
+	# West podium back faces (non-hero; 3D views ilmet_h000 / ilmet_h045 show cream walls + banded court glass).
+	var ws_e := (p_s_mid - p_sw).normalized()
+	var ws_out := Vector2(ws_e.y, -ws_e.x)
+	if ws_out.y < 0.0:
+		ws_out = -ws_out
+	var ws_w := kit_front_out(p_sw, p_s_mid, ws_out)
+	kit_flat(0.0)  # Profile: office_late
+	kit_night("office_late", wp_h)
+	var scols := kit_rhythm(1.2, ws_w - 1.2, [1, 1, 1, 1, -1.5, 1, 1, 1, 1])
+	kit_panes(scols, [g + 11.4, g + 15.0, g + 18.6], 1.5, 1.8, ILMET_GLASS)
+	# Courtyard glass ribbon wall adjacent to tower with pale cream spandrels (ilmet_h000).
+	var wc_e := (p_court_e - p_court_w).normalized()
+	var wc_out := Vector2(wc_e.y, -wc_e.x)
+	if wc_out.y < 0.0:
+		wc_out = -wc_out
+	var wc_w := kit_front_out(p_court_w, p_court_e, wc_out)
+	kit_flat(0.0)  # Profile: office_late
+	kit_night("office_late", wp_h)
+	kit_curtain(0.3, wc_w - 0.3, g + 4.0, wp_top - 0.35, 2.6, 3.70,
+			ILMET_POD_GLASS, ILMET_CREAM, ILMET_FRAME)
+
+	# Stepped terracotta-north / cream-south rooftop attic screen close to north edge (Mapillary 1455288591656310, 3D h135/h180).
+	var attic_specs := [
+		[7.5, 15.5, 2.4, 8.2, 26.8],
+		[15.5, 25.0, 1.6, 8.0, 28.0],
+		[25.0, 34.5, 1.2, 7.6, 28.8],
+		[34.5, 42.5, 2.0, 7.2, 27.4],
+	]
+	for sp: Array in attic_specs:
+		var a0 := p_nw + wn_dir * float(sp[0]) + wn_in * float(sp[2])
+		var a1 := p_nw + wn_dir * float(sp[1]) + wn_in * float(sp[2])
+		var a2 := p_nw + wn_dir * float(sp[1]) + wn_in * float(sp[3])
+		var a3 := p_nw + wn_dir * float(sp[0]) + wn_in * float(sp[3])
+		var aring := kit_ccw(PackedVector2Array([a0, a1, a2, a3]))
+		_prism(aring, wp_top, g + float(sp[4]), ILMET_CREAM, ILMET_ROOF.lightened(0.06), M_STONE, M_STONE)
+		var aw := kit_front_out(a0, a1, wn_out)
+		_kquad(0.0, aw, wp_top, g + float(sp[4]), 0.04, ILMET_SPANDREL)
+		kit_ledge(-0.04, aw + 0.04, g + float(sp[4]) - 0.22, 0.24, ILMET_FRAME, 0.08)
+	# Two cooling louver / skylight banks between the attic screen and the tower (ilmet_top.png).
+	for lx: float in [29.5, 37.0]:
+		var l0 := p_nw + wn_dir * lx + wn_in * 8.4
+		var l1 := p_nw + wn_dir * (lx + 6.4) + wn_in * 8.4
+		var l2 := p_nw + wn_dir * (lx + 6.4) + wn_in * 15.2
+		var l3 := p_nw + wn_dir * lx + wn_in * 15.2
+		var lring := kit_ccw(PackedVector2Array([l0, l1, l2, l3]))
+		_prism(lring, wp_top, wp_top + 1.35, ILMET_FRAME.darkened(0.12), ILMET_PIER, M_STONE, M_STONE)
+
+	# Elongated octagonal glazed atrium skylight on west podium roof (ilmet_top, ilmet_h045, ilmet_h090).
+	var sky_c := p_nw + wn_dir * 13.5 + wn_in * 16.8
+	var sky_oct := PackedVector2Array()
+	for k in 8:
+		var ang := TAU * (float(k) + 0.5) / 8.0
+		sky_oct.append(sky_c + wn_dir * (cos(ang) * 6.2) + wn_in * (sin(ang) * 4.4))
+	sky_oct = kit_ccw(sky_oct)
+	_prism(sky_oct, wp_top, wp_top + 1.0, ILMET_CREAM, none, M_STONE)
+	var sky_top := PackedVector2Array()
+	for q: Vector2 in sky_oct:
+		sky_top.append(sky_c.lerp(q, 0.26))
+	_mode = M_GLASS_ROOF + 0.75
+	_frustum(sky_oct, wp_top + 1.0, sky_top, wp_top + 2.6, ILMET_POD_GLASS, ILMET_POD_GLASS.lightened(0.08))
+	_mode = M_STONE
+	for k in 8:
+		var a := sky_oct[k]
+		var b := sky_top[k]
+		_beam(Vector3(a.x, wp_top + 1.02, a.y), Vector3(b.x, wp_top + 2.62, b.y), 0.13, ILMET_FRAME, false)
+
+	# --- 2. East Podium Wing along Al. Jana Pawła II (6 storeys south / 22.8 m stepping to 5 north / 19.2 m) ---
+	var ep_lo_h := 19.2
+	var ep_hi_h := 22.8
+	var ep_lo_top := g + ep_lo_h
+	var ep_hi_top := g + ep_hi_h
+	var ep_ring := kit_ccw(PackedVector2Array([
+		p_e_n, p_e_s, p_se_b, _ilmet_pt(10.5, -12.0), _ilmet_pt(10.5, 4.1)
+	]))
+	_prism(ep_ring, base, ep_lo_top, ILMET_BEIGE, ILMET_ROOF, M_STONE, M_STONE)
+	# 6th-storey beige step on the south 58% of the east podium (SV h247, h207, 3D h225).
+	var p_e_step := p_e_s.lerp(p_e_n, 0.58)
+	var ep_hi_ring := kit_ccw(PackedVector2Array([
+		p_e_step, p_e_s, p_se_b, _ilmet_pt(10.5, -12.0), _ilmet_pt(10.5, -2.2)
+	]))
+	_prism(ep_hi_ring, ep_lo_top, ep_hi_top, ILMET_BEIGE, ILMET_ROOF, M_STONE, M_STONE)
+	_parapet(ep_hi_ring, ep_hi_top, 0.65, ILMET_FRAME)
+	# North 5th-storey terracotta step recessed slightly behind the 5-storey beige edge (SV h247, 3D h225).
+	var ep_n_ter := kit_ccw(PackedVector2Array([
+		p_e_n, p_e_step, _ilmet_pt(10.5, -2.2), _ilmet_pt(10.5, 4.1)
+	]))
+	_prism(ep_n_ter, ep_lo_top, g + 22.2, ILMET_SPANDREL, ILMET_ROOF, M_STONE, M_STONE)
+
+	# Hero east facade along Al. Jana Pawła II (Street View h247, h207, Mapillary 1028155143346613).
+	var ep_e := (p_e_s - p_e_n).normalized()
+	var ep_out := Vector2(ep_e.y, -ep_e.x)
+	if ep_out.x < 0.0:
+		ep_out = -ep_out
+	var ep_w := kit_front_out(p_e_n, p_e_s, ep_out)
+	var north_left := _o.distance_to(p_e_n) < _o.distance_to(p_e_s)
+	var step_u := ep_w * 0.42 if north_left else ep_w * 0.58
+	kit_flat(0.0)  # Profile: office_late
+	kit_night("office_late", ep_hi_h)
+	# Vertical dark-grey stone shadow seam beside the blue-glass south neighbour.
+	var seam_u := ep_w - 0.55 if north_left else 0.55
+	_kquad(seam_u - 0.45, seam_u + 0.45, g, ep_hi_top, 0.03, ILMET_PIER)
+	# Tall 2-storey dark-grey smooth stone corner pier near the NE curve (SV h247, Mapillary 1408529587770294).
+	var pier_u0 := 0.4 if north_left else ep_w - 4.4
+	var pier_u1 := 4.4 if north_left else ep_w - 0.4
+	_kquad(pier_u0, pier_u1, g, g + 7.8, 0.035, ILMET_PIER)
+	_kquad(pier_u0, pier_u1, g + 7.6, g + 7.8, 0.06, KIT_SHADE)
+	# South body range (between the dark-grey pier and the south neighbour seam).
+	var sb0 := (pier_u1 + 0.5) if north_left else 1.2
+	var sb1 := (ep_w - 1.2) if north_left else (pier_u0 - 0.5)
+	# Ground floor: 2 narrow south bays + wide recessed glazed entrance lobby next to the dark pier (SV h247, Mapillary 1028155143346613).
+	var ent_u0 := sb0 if north_left else lerpf(sb0, sb1, 0.36)
+	var ent_u1 := lerpf(sb0, sb1, 0.64) if north_left else sb1
+	var shp_u0 := lerpf(sb0, sb1, 0.68) if north_left else sb0
+	var shp_u1 := sb1 if north_left else lerpf(sb0, sb1, 0.32)
+	kit_lobby(ent_u0 + 0.15, ent_u1 - 0.15, 3.65, ILMET_LOBBY, false)
+	for k in 5:
+		var mu := lerpf(ent_u0 + 0.15, ent_u1 - 0.15, float(k) / 4.0)
+		_kquad(mu - 0.06, mu + 0.06, g + 0.1, g + 3.54, 0.15, ILMET_PIER)
+	_kquad(ent_u0, ent_u1, g + 3.55, g + 3.85, 0.15, KIT_SHADE)
+	kit_shop_band(shp_u0, shp_u1, g + 0.2, g + 3.7, 2.6, ILMET_GLASS)
+	# 1st floor: 5 tall rectangular windows grouped 2 + 3 (SV h247, h207).
+	var r1_pat := [1, 1, 1, -0.45, 1, 1] if north_left else [1, 1, -0.45, 1, 1, 1]
+	var r1_cols := kit_rhythm(sb0 + 0.3, sb1 - 0.3, r1_pat)
+	kit_casements(r1_cols, [g + 4.35], 3.05, 0.88, ILMET_PIER, ILMET_GLASS, Bars.MULLION, true)
+	# 2nd, 3rd, 4th floors: paired square punched windows (10 / 8 / 6 bays across, SV h247 & h207).
+	var sq_rows := [
+		[8.6, 0.4, [1, 1, -0.42, 1, 1, -0.42, 1, 1, -0.42, 1, 1, -0.42, 1, 1]],
+		[12.1, 5.2, [1, 1, -0.42, 1, 1, -0.42, 1, 1, -0.42, 1, 1]],
+		[15.6, 9.2, [1, 1, -0.42, 1, 1, -0.42, 1, 1]],
+	]
+	for sr: Array in sq_rows:
+		var cut_n: float = sr[1]
+		var r0 := maxf(cut_n + 0.35, 0.5) if north_left else 1.2
+		var r1 := (ep_w - 1.2) if north_left else minf(ep_w - cut_n - 0.35, ep_w - 0.5)
+		var rcols := kit_rhythm(r0, r1, sr[2])
+		kit_casements(rcols, [g + float(sr[0])], 1.95, 0.62, ILMET_FRAME, ILMET_GLASS, Bars.NONE, true)
+	# Subtle horizontal sandstone course ledges between storeys (SV h247).
+	for ly: float in [8.0, 11.5, 15.0, 18.6]:
+		var l0 := 0.2 if north_left else 1.15
+		var l1 := (ep_w - 1.15) if north_left else (ep_w - 0.2)
+		kit_ledge(l0, l1, g + ly, 0.15, ILMET_BEIGE.lightened(0.08), 0.05)
+	# Diagonal terracotta ribbon step-in at the north end of floors 3-5 (SV h247, 3D h225).
+	var diag_runs := [
+		[0.0, 5.0, 11.8, 3.0],
+		[0.0, 9.0, 15.3, 3.0],
+	]
+	for dr: Array in diag_runs:
+		var d0 := float(dr[0]) if north_left else ep_w - float(dr[1])
+		var d1 := float(dr[1]) if north_left else ep_w - float(dr[0])
+		_kquad(d0, d1, g + float(dr[2]), g + float(dr[2]) + float(dr[3]), 0.03, ILMET_SPANDREL)
+		kit_face(0.04)
+		kit_ribbon(d0 + 0.2, d1 - 0.2, g + float(dr[2]) + 0.85, 1.85, 2.0, ILMET_MULLION, ILMET_GLASS)
+		kit_face(0.0)
+	# Floor 5 north terracotta ribbon directly on the stepped ep_n_ter prism (19.2..22.2 m).
+	var r5_0 := 0.2 if north_left else step_u + 0.2
+	var r5_1 := step_u - 0.2 if north_left else ep_w - 0.2
+	kit_ribbon(r5_0, r5_1, g + 19.95, 1.85, 2.0, ILMET_MULLION, ILMET_GLASS)
+	# 5th floor far-south 3-window strip on the 6-storey beige step (SV h247, h207).
+	var top_u0 := (ep_w - 6.6) if north_left else 1.3
+	var top_u1 := (ep_w - 1.3) if north_left else 6.6
+	var top_cols := kit_rhythm(top_u0, top_u1, [1, 1, 1])
+	kit_casements(top_cols, [g + 19.7], 1.85, 0.65, ILMET_PIER, ILMET_GLASS, Bars.NONE, true)
+
+	# --- 3. Tower Rear Rectangular Shaft (0 to 84.0 m, 22 storeys) ---
+	var sh_y := g + 61.0   # 16th-storey cylinder shoulder
+	var tw_top := g + 84.0 # 22nd-storey main terracotta parapet
+	var tw_rear := kit_ccw(PackedVector2Array([tw_sw, tw_se, tw_ne, tw_nw]))
+	# Flat west, south and east walls in office-lit muted terracotta punched-window skin (3D face071, face341, SV h247).
+	_prism(tw_rear, base, tw_top, ILMET_TERRA, ILMET_ROOF, punched_off, M_STONE)
+	_parapet(tw_rear, tw_top, 0.85, ILMET_TERRA)
+
+	# South face pale cream-beige vertical central stripe (3D face341, h000): ~1/3 width, rises continuously into crown.
+	var s_stripe := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-4.2, -12.35), _ilmet_pt(3.6, -12.35),
+		_ilmet_pt(3.6, -11.8), _ilmet_pt(-4.2, -11.8)
+	]))
+	_prism(s_stripe, base, tw_top, ILMET_CREAM, none, punched_off)
+
+	# --- 4. Tower Semicircular NE Cylinder (0 to 61.0 m, 16 storeys) ---
+	var cyl_arc := _ilmet_arc(-0.3, 4.2, 11.4, 8, 0.0, PI)  # east (0) through north (PI/2) to west (PI)
+	var cyl_poly := PackedVector2Array(cyl_arc)
+	cyl_poly.append(_ilmet_pt(-11.7, 4.0))
+	cyl_poly.append(_ilmet_pt(11.1, 4.0))
+	cyl_poly = kit_ccw(cyl_poly)
+	_prism(cyl_poly, base, sh_y, ILMET_SPANDREL, ILMET_ROOF, M_STONE, M_STONE)
+	# Crisp shoulder parapet & pale coping ring at 61 m.
+	kit_ledge_ring(cyl_poly, sh_y - 0.15, 0.70, ILMET_SPANDREL, 0.14)
+	kit_ledge_ring(cyl_poly, sh_y + 0.55, 0.18, ILMET_FRAME, 0.18)
+
+	# Dress each of the 8 curved NE facets: flush double-height glazed lobby + 14 glass ribbons / 15 terracotta bands.
+	var cyl_c := _ilmet_pt(-0.3, 4.2)
+	for i in 8:
+		var a := cyl_arc[i]
+		var b := cyl_arc[i + 1]
+		var out := ((a + b) * 0.5 - cyl_c).normalized()
+		var fw := kit_front_out(a, b, out)
+		kit_flat(0.0)  # Profile: office_late
+		kit_night("office_late", 61.0)
+		# Ground floor (0 to 3.9 m): warm-white curved entrance lobby glass (M_PAVILION, all night) with metallic mullions.
+		kit_lobby(0.06, fw - 0.06, 3.84, ILMET_LOBBY, false)
+		for mu: float in [0.06, fw * 0.34, fw * 0.66, fw - 0.06]:
+			_kquad(mu - 0.06, mu + 0.06, g + 0.1, g + 3.84, 0.15, ILMET_MULLION)
+		# Mid transom bar between ground lobby and 1st-floor mezzanine glazing (no projecting canopy per photos).
+		_kquad(0.0, fw, g + 3.86, g + 4.16, 0.15, ILMET_MULLION)
+		# 1st floor mezzanine curved glass (4.18 to 7.65 m): flush curtain ribbon aligned to lobby mullions.
+		kit_ribbon(0.05, fw - 0.05, g + 4.25, 3.30, fw / 3.0, ILMET_MULLION, ILMET_GLASS)
+		# Storeys 2..15 (7.8 to 60.8 m, 14 glass ribbons / 15 terracotta spandrel bands, ~50/50 ratio per SV h287 & Mapillary 1413430733862787).
+		var band_step := (sh_y - 0.2 - (g + 7.8)) / 14.0
+		for fl in 14:
+			var ry := g + 7.8 + float(fl) * band_step + band_step * 0.44
+			var rstep := fw * 0.5 if fl < 4 else fw * 1.1
+			kit_ribbon(0.03, fw - 0.03, ry, band_step * 0.52, rstep, ILMET_MULLION, ILMET_GLASS)
+
+	# --- 5. Upper Stepped Curved Drum (61.0 to 84.0 m, 6 storeys) & Slim Vertical Glass Bay (61.0 to 89.5 m) ---
+	var up_arc := _ilmet_arc(0.5, 4.2, 8.2, 6, 0.0, PI)
+	var up_poly := PackedVector2Array(up_arc)
+	up_poly.append(_ilmet_pt(-7.7, 3.9))
+	up_poly.append(_ilmet_pt(8.7, 3.9))
+	up_poly = kit_ccw(up_poly)
+	_prism(up_poly, sh_y, tw_top, ILMET_SPANDREL, ILMET_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(up_poly, tw_top - 0.1, 0.85, ILMET_SPANDREL, 0.12)
+	var up_c := _ilmet_pt(0.5, 4.2)
+	for i in 6:
+		var a := up_arc[i]
+		var b := up_arc[i + 1]
+		var out := ((a + b) * 0.5 - up_c).normalized()
+		var fw := kit_front_out(a, b, out)
+		kit_flat(0.0)  # Profile: office_late
+		kit_night("office_late", 84.0)
+		var u_step := (tw_top - 0.2 - (sh_y + 0.25)) / 6.0
+		for fl in 6:
+			var ry := sh_y + 0.25 + float(fl) * u_step + u_step * 0.42
+			kit_ribbon(0.03, fw - 0.03, ry, u_step * 0.52, fw * 1.1, ILMET_MULLION, ILMET_GLASS)
+
+	# Slim projecting vertical blue-grey glass bay on the upper NE nose (61.0 to 89.5 m; SV h247, 3D face161).
+	var vbay := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-0.4, 4.5), _ilmet_pt(2.8, 4.5),
+		_ilmet_pt(2.8, 13.4), _ilmet_pt(-0.4, 13.4)
+	]))
+	_prism(vbay, sh_y, g + 89.5, ILMET_POD_GLASS, ILMET_ROOF, bay_off, M_STONE)
+
+	# --- 6. Tower Roof Step, Pale Mechanical Crown (84.0 to 97.5 m) & Aviation Beacons ---
+	# Slight east-half roof deck step (ilmet_top.png).
+	var e_deck := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-0.6, -11.8), _ilmet_pt(10.5, -11.8),
+		_ilmet_pt(10.5, 4.1), _ilmet_pt(-0.6, 4.1)
+	]))
+	_prism(e_deck, tw_top, tw_top + 1.2, ILMET_TERRA, ILMET_ROOF.lightened(0.05), M_STONE, M_STONE)
+	# Main pale cream-beige mechanical crown continuing the south stripe up to 95.0 m (3D face341, face071, face161).
+	var ph_main := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-4.2, -12.35), _ilmet_pt(3.8, -12.35),
+		_ilmet_pt(3.8, 4.2), _ilmet_pt(-4.2, 4.2)
+	]))
+	_prism(ph_main, tw_top, g + 95.0, ILMET_CREAM, ILMET_ROOF.lightened(0.06), M_STONE, M_STONE)
+	# Central-south stepped mechanical / former star plinth box to 97.5 m + smaller north rooftop plant box (ilmet_top.png, face341).
+	var ph_hi := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-3.3, -10.8), _ilmet_pt(2.9, -10.8),
+		_ilmet_pt(2.9, -1.6), _ilmet_pt(-3.3, -1.6)
+	]))
+	_prism(ph_hi, g + 95.0, g + 97.5, ILMET_CREAM.darkened(0.06), ILMET_PIER, M_STONE, M_STONE)
+	var ph_plant := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-2.4, 0.6), _ilmet_pt(2.2, 0.6),
+		_ilmet_pt(2.2, 3.6), _ilmet_pt(-2.4, 3.6)
+	]))
+	_prism(ph_plant, g + 95.0, g + 96.8, ILMET_FRAME.darkened(0.08), ILMET_ROOF, M_STONE, M_STONE)
+	# North grey-beige mechanical fin extension meeting the vertical glass bay (3D face161, ilmet_top).
+	var ph_n_box := kit_ccw(PackedVector2Array([
+		_ilmet_pt(-3.0, 4.2), _ilmet_pt(3.0, 4.2),
+		_ilmet_pt(3.0, 9.2), _ilmet_pt(-3.0, 9.2)
+	]))
+	_prism(ph_n_box, tw_top, g + 92.2, ILMET_FRAME.darkened(0.10), ILMET_ROOF, M_STONE, M_STONE)
+
+	# Steady red aviation beacons seated on the crown and main roof corners (all night, M_LAMP).
+	var av_pts := [
+		Vector3(_ilmet_pt(-3.0, -10.4).x, g + 97.78, _ilmet_pt(-3.0, -10.4).y),
+		Vector3(_ilmet_pt(2.6, -10.4).x, g + 97.78, _ilmet_pt(2.6, -10.4).y),
+		Vector3(_ilmet_pt(3.3, 3.8).x, g + 95.28, _ilmet_pt(3.3, 3.8).y),
+		Vector3(_ilmet_pt(-10.8, -11.6).x, tw_top + 0.28, _ilmet_pt(-10.8, -11.6).y),
+	]
+	kit_aviation(av_pts, 0.58)
+
+
 # --- Atlas Tower (Al. Jerozolimskie 123A, 1999, 116 m) ----------------------------------------
 
 ## Rebuilt 2026-12-20 from Street View, Mapillary, Commons, fotopolska and GUGiK orthophoto
@@ -9387,376 +9810,6 @@ func _build_atlas_tower(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	# 5. Rooftop plant boxes, chiller rows and aviation lamps (keeping NNW terrace clear for Level 26).
 	_atlas_roof_plant(g)
 	_mode = keep
-
-
-# --- Ilmet (Al. Jana Pawła II 15, 103 m; docs/landmarks/specs/ilmet.md) ----------------------
-
-const ILMET_TERRA := Color("#a0705f")       ## tower terracotta cladding (Street View h247, 3D face161)
-const ILMET_BEIGE := Color("#c9b9a3")       ## east podium & north portico beige tiled stone (SV h247)
-const ILMET_CREAM := Color("#dcd4c5")       ## south vertical stripe, penthouse & back walls (3D face341)
-const ILMET_GLASS := Color("#3d4f5d")       ## tower ribbon & lobby dark blue-grey glass (SV h287)
-const ILMET_POD_GLASS := Color("#5c7484")   ## west podium curtain & upper vertical glass bay (Mapillary 2076091583196125)
-const ILMET_FRAME := Color("#d8d5cc")       ## pale grey-white frames, mullions & copings (SV h247)
-const ILMET_DARK_FRAME := Color("#393e44")  ## dark lobby frames & east recessed pier (Mapillary 1408529587770294)
-const ILMET_ROOF := Color("#88827a")        ## flat roof membrane / gravel (3D top)
-const ILMET_LOBBY := Color("#4e4a44")       ## dark glass by day, warm white at night (r >= b -> M_PAVILION warm)
-const ILMET_CENTRE := Vector2(-1767.0, 191.0)
-
-
-func _ilmet_pt(e: float, n: float) -> Vector2:
-	var a := deg_to_rad(10.0)
-	var ax_e := Vector2(cos(a), sin(a))
-	var ax_n := Vector2(sin(a), -cos(a))
-	return ILMET_CENTRE + ax_e * e + ax_n * n
-
-
-func _ilmet_arc(ce: float, cn: float, r: float, segs: int, a0 := 0.0, a1 := PI) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for k in segs + 1:
-		var ang := lerpf(a0, a1, float(k) / float(segs))
-		pts.append(_ilmet_pt(ce + cos(ang) * r, cn + sin(ang) * r))
-	return pts
-
-
-## Ilmet (Al. Jana Pawła II 15, 1997, 22 storeys, 103 m): rebuilt from Google 3D Tiles,
-## Street View 2026-05 (h247/h287) and Mapillary 2022-2026 (spec docs/landmarks/specs/ilmet.md).
-## Splits the mapped 38-corner outline into:
-##   1. 6-storey west podium (~23 m) with silver-blue north curtain wall, two projecting
-##      4-storey beige-stone colonnaded portico boxes, stepped terracotta/cream roof attic,
-##      and elongated octagonal glazed atrium skylight;
-##   2. 6-storey east beige-stone podium wing (~23.5 m) along Al. Jana Pawła II with glazed
-##      base, 2-storey dark grey recessed pier, 5 tall 1st-floor windows (2+3), square upper
-##      windows and diagonal terracotta ribbon step-in;
-##   3. 22-storey terracotta tower (+10 deg from north): flat S_PUNCHED west/east/south walls
-##      (with pale cream vertical central stripe on the south), 8-facet semicircular NE cylinder
-##      with 2-storey glazed warm-lit lobby, entrance canopy brow, and 14 horizontal terracotta
-##      spandrel bands ending at a 66 m shoulder, set-back 6-storey curved upper prow (66-90 m)
-##      bisected by a projecting vertical blue-grey glass bay (to 96 m), and pale cream-beige
-##      mechanical penthouse (90-103 m) with red aviation beacons.
-func _build_ilmet(zone: PackedVector2Array, _spec: Dictionary) -> void:
-	_g = _ground_under(zone)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var punched := M_SKIN + float(S_PUNCHED) / 16.0
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var base := g - 0.4
-	_collide(zone)
-
-	# Key mapped footprint points (from centrum.json 38-corner outline, verified against ilmet_top.png).
-	var p_nw := Vector2(-1823.5, 192.9)   # zone[33]: NW corner of west podium
-	var p_n_junc := Vector2(-1778.9, 183.4)  # zone[1]: north podium meets tower NW
-	var p_w_prow := Vector2(-1832.2, 211.2)  # zone[32]: west chamfered prow
-	var p_sw_in := Vector2(-1825.7, 221.6)   # zone[31]: SW notch inner
-	var p_sw_w := Vector2(-1832.1, 225.7)    # zone[30]: SW notch outer
-	var p_sw := Vector2(-1830.5, 230.4)      # zone[29]: SW corner
-	var p_s_mid := Vector2(-1797.0, 218.9)   # zone[25]: south podium courtyard corner
-	var p_e_n := Vector2(-1755.5, 180.4)     # zone[19]: east wing meets NE curve
-	var p_e_s := Vector2(-1738.9, 198.7)     # zone[22]: SE corner on Al. Jana Pawła II
-	var p_se_b := Vector2(-1751.7, 203.2)    # zone[23]: SE back edge
-
-	# Tower reference corners (all strictly inside zone; tower axis +10 deg CW from North).
-	var tw_sw := _ilmet_pt(-11.4, -13.0)
-	var tw_se := _ilmet_pt(9.8, -13.0)
-	var tw_nw := _ilmet_pt(-11.4, 5.1)
-	var tw_ne := _ilmet_pt(9.8, 5.1)
-	# Courtyard recess point between west podium and tower SW (visible in ilmet_top / ilmet_h000).
-	var p_court_w := Vector2(-1795.0, 210.5)
-	var p_court_e := _ilmet_pt(-11.0, -10.5)
-
-	# --- 1. West Podium (0 to 23.0 m, 6 storeys) ---
-	var wp_h := 23.0
-	var wp_top := g + wp_h
-	var wp_ring := kit_ccw(PackedVector2Array([
-		p_nw, p_w_prow, p_sw_in, p_sw_w, p_sw, p_s_mid,
-		p_court_w, p_court_e, _ilmet_pt(-11.0, 5.0), p_n_junc
-	]))
-	_prism(wp_ring, base, wp_top, ILMET_CREAM, ILMET_ROOF, M_STONE, M_STONE)
-	_parapet(wp_ring, wp_top, 0.65, ILMET_FRAME)
-
-	# West podium north front (Prosta / Rondo ONZ, hero): 6-storey silver-blue glass curtain wall.
-	var wn_dir := (p_n_junc - p_nw).normalized()
-	var wn_out := Vector2(wn_dir.y, -wn_dir.x)
-	if wn_out.y > 0.0:
-		wn_out = -wn_out
-	var wn_in := -wn_out
-	var wn_w := kit_front_out(p_nw, p_n_junc, wn_out)
-	kit_flat(0.0)  # Profile: office_rows
-	kit_night("office_rows", wp_h)
-	kit_curtain(0.4, wn_w - 0.4, g + 0.2, wp_top - 0.4, 2.7, 3.75,
-			ILMET_POD_GLASS, ILMET_FRAME.darkened(0.08), ILMET_FRAME)
-
-	# Two projecting 4-storey beige-stone portico boxes on the north front (ilmet_h180, Mapillary 2076091583196125).
-	var port_depth := 2.4
-	var port_pier_top := g + 7.4
-	var port_top := g + 15.2
-	for bx: Array in [[9.5, 20.5], [27.0, 38.0]]:
-		var u0: float = bx[0]
-		var u1: float = bx[1]
-		var bw := u1 - u0
-		kit_face(0.0)
-		kit_pier_slots([u0 + 0.55, (u0 + u1) * 0.5, u1 - 0.55], base, port_pier_top,
-				1.1, port_depth, ILMET_BEIGE, false)
-		_kbox(u0, u1, 0.04, port_depth, port_pier_top, port_top, ILMET_BEIGE)
-		_soffit(_rect((u0 + u1) * 0.5, port_depth * 0.5 + 0.02, bw * 0.5, port_depth * 0.5 - 0.02),
-				port_pier_top, ILMET_BEIGE.darkened(0.28))
-		kit_face(port_depth)
-		kit_ledge(u0 - 0.08, u1 + 0.08, port_top - 0.28, 0.32, ILMET_FRAME, 0.10)
-		var pcols := kit_rhythm(u0 + 0.8, u1 - 0.8, [1, 1, 1, 1])
-		kit_casements(pcols, [g + 8.3, g + 11.7], 2.0, 0.72, ILMET_FRAME, ILMET_GLASS,
-				Bars.MULLION, true)
-		kit_face(0.0)
-
-	# West chamfered prow (p_nw -> p_w_prow): wrapped in the same silver-blue curtain wall.
-	var ww_e := (p_w_prow - p_nw).normalized()
-	var ww_out := Vector2(ww_e.y, -ww_e.x)
-	if ww_out.x > 0.0:
-		ww_out = -ww_out
-	var ww_w := kit_front_out(p_nw, p_w_prow, ww_out)
-	kit_flat(0.0)  # Profile: office_rows
-	kit_night("office_rows", wp_h)
-	kit_curtain(0.4, ww_w - 0.4, g + 0.2, wp_top - 0.4, 2.8, 3.75,
-			ILMET_POD_GLASS, ILMET_FRAME.darkened(0.08), ILMET_FRAME)
-
-	# West podium back faces (non-hero; 3D views ilmet_h000 / ilmet_h045 show cream walls + court glass).
-	var ws_e := (p_s_mid - p_sw).normalized()
-	var ws_out := Vector2(ws_e.y, -ws_e.x)
-	if ws_out.y < 0.0:
-		ws_out = -ws_out
-	var ws_w := kit_front_out(p_sw, p_s_mid, ws_out)
-	kit_flat(0.0)  # Profile: office_rows
-	kit_night("office_rows", wp_h)
-	var scols := kit_rhythm(1.2, ws_w - 1.2, [1, 1, 1, 1, -1.5, 1, 1, 1, 1])
-	kit_panes(scols, [g + 11.5, g + 15.1, g + 18.7], 1.5, 1.8, ILMET_GLASS)
-	# Courtyard glass ribbon wall adjacent to tower (visible in ilmet_h000).
-	var wc_e := (p_court_e - p_court_w).normalized()
-	var wc_out := Vector2(wc_e.y, -wc_e.x)
-	if wc_out.y < 0.0:
-		wc_out = -wc_out
-	var wc_w := kit_front_out(p_court_w, p_court_e, wc_out)
-	kit_flat(0.0)  # Profile: office_rows
-	kit_night("office_rows", wp_h)
-	kit_curtain(0.3, wc_w - 0.3, g + 4.0, wp_top - 0.4, 2.8, 3.75,
-			ILMET_POD_GLASS, ILMET_FRAME, ILMET_FRAME)
-
-	# Stepped terracotta-north / cream-south rooftop attic screen on west podium (23.0 to 28.5 m).
-	var attic_specs := [
-		[11.0, 21.5, 4.5, 10.5, 27.6],
-		[21.5, 31.5, 3.5, 9.5, 28.5],
-		[31.5, 41.5, 4.0, 9.0, 27.2],
-	]
-	for sp: Array in attic_specs:
-		var a0 := p_nw + wn_dir * float(sp[0]) + wn_in * float(sp[2])
-		var a1 := p_nw + wn_dir * float(sp[1]) + wn_in * float(sp[2])
-		var a2 := p_nw + wn_dir * float(sp[1]) + wn_in * float(sp[3])
-		var a3 := p_nw + wn_dir * float(sp[0]) + wn_in * float(sp[3])
-		var aring := kit_ccw(PackedVector2Array([a0, a1, a2, a3]))
-		_prism(aring, wp_top, g + float(sp[4]), ILMET_CREAM, ILMET_ROOF.lightened(0.06), M_STONE, M_STONE)
-		# Terracotta-clad north face of the roof attic (seen in Mapillary 1455288591656310 & 3D h135).
-		var aw := kit_front_out(a0, a1, wn_out)
-		_kquad(0.0, aw, wp_top, g + float(sp[4]), 0.04, ILMET_TERRA)
-	# Two cooling louver banks between the attic and the tower (ilmet_top.png).
-	for lx: float in [33.0, 39.5]:
-		var l0 := p_nw + wn_dir * lx + wn_in * 10.0
-		var l1 := p_nw + wn_dir * (lx + 5.2) + wn_in * 10.0
-		var l2 := p_nw + wn_dir * (lx + 5.2) + wn_in * 16.0
-		var l3 := p_nw + wn_dir * lx + wn_in * 16.0
-		_prism(kit_ccw(PackedVector2Array([l0, l1, l2, l3])), wp_top, wp_top + 1.4,
-				ILMET_DARK_FRAME, ILMET_DARK_FRAME.lightened(0.1), M_STONE, M_STONE)
-
-	# Elongated octagonal glazed atrium skylight on west podium roof (ilmet_top, ilmet_h045).
-	var sky_c := p_nw + wn_dir * 13.5 + wn_in * 17.5
-	var sky_oct := PackedVector2Array()
-	for k in 8:
-		var ang := TAU * (float(k) + 0.5) / 8.0
-		sky_oct.append(sky_c + wn_dir * (cos(ang) * 5.2) + wn_in * (sin(ang) * 3.8))
-	sky_oct = kit_ccw(sky_oct)
-	_prism(sky_oct, wp_top, wp_top + 0.9, ILMET_FRAME, none, M_STONE)
-	var sky_top := PackedVector2Array()
-	for q: Vector2 in sky_oct:
-		sky_top.append(sky_c.lerp(q, 0.28))
-	_mode = M_GLASS_ROOF + 0.75
-	_frustum(sky_oct, wp_top + 0.9, sky_top, wp_top + 2.3, ILMET_POD_GLASS, ILMET_POD_GLASS.lightened(0.08))
-	_mode = M_STONE
-	for k in 8:
-		var a := sky_oct[k]
-		var b := sky_top[k]
-		_beam(Vector3(a.x, wp_top + 0.92, a.y), Vector3(b.x, wp_top + 2.32, b.y), 0.12, ILMET_FRAME, false)
-
-	# --- 2. East Podium Wing along Al. Jana Pawła II (0 to 23.5 m, 6 storeys) ---
-	var ep_h := 23.5
-	var ep_top := g + ep_h
-	var ep_ring := kit_ccw(PackedVector2Array([
-		p_e_n, p_e_s, p_se_b, _ilmet_pt(9.5, -12.8), _ilmet_pt(9.5, 5.0)
-	]))
-	_prism(ep_ring, base, ep_top, ILMET_BEIGE, ILMET_ROOF, M_STONE, M_STONE)
-	_parapet(ep_ring, ep_top, 0.65, ILMET_FRAME)
-
-	# Hero east facade along Al. Jana Pawła II (Street View h247, Mapillary 1028155143346613).
-	var ep_e := (p_e_s - p_e_n).normalized()
-	var ep_out := Vector2(ep_e.y, -ep_e.x)
-	if ep_out.x < 0.0:
-		ep_out = -ep_out
-	var ep_w := kit_front_out(p_e_n, p_e_s, ep_out)
-	# Orient local u so we know which end is north (p_e_n) vs south (p_e_s).
-	var north_left := _o.distance_to(p_e_n) < _o.distance_to(p_e_s)
-	kit_flat(0.0)  # Profile: office_rows
-	kit_night("office_rows", ep_h)
-	# Vertical dark grey shadow seam beside the blue-glass south neighbour.
-	var seam_u := ep_w - 0.6 if north_left else 0.6
-	_kquad(seam_u - 0.5, seam_u + 0.5, g, ep_top, 0.03, ILMET_DARK_FRAME)
-	# Tall 2-storey dark grey recessed entrance pier near the north curve (SV h247, Mapillary 1408529587770294).
-	var pier_u0 := 0.8 if north_left else ep_w - 5.0
-	var pier_u1 := 5.0 if north_left else ep_w - 0.8
-	_kquad(pier_u0, pier_u1, g, g + 8.0, 0.035, ILMET_DARK_FRAME)
-	# South body range (between the dark grey pier and the south neighbour seam).
-	var sb0 := (pier_u1 + 0.6) if north_left else 1.4
-	var sb1 := (ep_w - 1.4) if north_left else (pier_u0 - 0.6)
-	# Ground floor shop/office glass band.
-	kit_shop_band(sb0, sb1, g + 0.2, g + 3.8, 3.2, ILMET_GLASS)
-	# 1st floor: 5 tall vertical windows grouped 2 + 3 (SV h247).
-	var r1_pat := [1, 1, 1, -0.5, 1, 1] if north_left else [1, 1, -0.5, 1, 1, 1]
-	var r1_cols := kit_rhythm(sb0 + 0.3, sb1 - 0.3, r1_pat)
-	kit_casements(r1_cols, [g + 4.5], 3.1, 0.85, ILMET_DARK_FRAME, ILMET_GLASS, Bars.MULLION, true)
-	# 2nd, 3rd, 4th floors: square punched windows strictly outside the diagonal terracotta step-in.
-	var sq_rows := [
-		[9.0, 0.6, [1, 1, -0.4, 1, 1, -0.4, 1, 1]],
-		[12.6, 5.6, [1, 1, -0.4, 1, 1, -0.4, 1, 1]],
-		[16.2, 9.6, [1, 1, -0.4, 1, 1, 1]],
-	]
-	for sr: Array in sq_rows:
-		var cut_n: float = sr[1]
-		var r0 := maxf(cut_n + 0.4, 0.6) if north_left else 1.4
-		var r1 := (ep_w - 1.4) if north_left else minf(ep_w - cut_n - 0.4, ep_w - 0.6)
-		var rcols := kit_rhythm(r0, r1, sr[2])
-		kit_casements(rcols, [g + float(sr[0])], 2.0, 0.72, ILMET_FRAME, ILMET_GLASS, Bars.NONE, true)
-	# Subtle horizontal stone ledges between storeys (stopped short of seam).
-	for ly: float in [8.25, 11.85, 15.45, 19.05]:
-		var l0 := 0.2 if north_left else 1.3
-		var l1 := (ep_w - 1.3) if north_left else (ep_w - 0.2)
-		kit_ledge(l0, l1, g + ly, 0.16, ILMET_BEIGE.lightened(0.12), 0.06)
-	# Diagonal terracotta ribbon step-in at the north end of floors 3-5 (SV h247 signature!).
-	var diag_runs := [
-		[0.0, 5.4, 12.2, 3.1],
-		[0.0, 9.4, 15.8, 3.1],
-		[0.0, 14.5, 19.4, 3.5],
-	]
-	for dr: Array in diag_runs:
-		var d0 := float(dr[0]) if north_left else ep_w - float(dr[1])
-		var d1 := float(dr[1]) if north_left else ep_w - float(dr[0])
-		_kquad(d0, d1, g + float(dr[2]), g + float(dr[2]) + float(dr[3]), 0.03, ILMET_TERRA)
-		kit_face(0.04)
-		kit_ribbon(d0 + 0.2, d1 - 0.2, g + float(dr[2]) + 1.0, 1.85, 2.2, ILMET_DARK_FRAME, ILMET_GLASS)
-		kit_face(0.0)
-	# 5th floor south beige ribbon (3-window dark strip on left of SV h247).
-	var top_u0 := (ep_w - 8.5) if north_left else 1.4
-	var top_u1 := (ep_w - 1.4) if north_left else 8.5
-	kit_ribbon(top_u0, top_u1, g + 20.1, 1.9, 2.2, ILMET_DARK_FRAME, ILMET_GLASS)
-
-	# --- 3. Tower Rear Rectangular Shaft (0 to 90.0 m, 22 storeys) ---
-	var sh_y := g + 66.0   # 16th-storey cylinder shoulder
-	var tw_top := g + 90.0 # 22nd-storey main terracotta parapet
-	var tw_rear := kit_ccw(PackedVector2Array([tw_sw, tw_se, tw_ne, tw_nw]))
-	# Flat west, south and east walls in terracotta punched-window skin (3D face071, face341, SV h247).
-	_prism(tw_rear, base, tw_top, ILMET_TERRA, ILMET_ROOF, punched, M_STONE)
-	_parapet(tw_rear, tw_top, 0.85, ILMET_TERRA)
-
-	# South face pale cream-beige vertical central stripe (3D face341, h000): rises continuously into penthouse.
-	var s_stripe := kit_ccw(PackedVector2Array([
-		_ilmet_pt(-4.0, -13.15), _ilmet_pt(2.6, -13.15),
-		_ilmet_pt(2.6, -12.6), _ilmet_pt(-4.0, -12.6)
-	]))
-	_prism(s_stripe, base, tw_top, ILMET_CREAM, none, punched)
-
-	# --- 4. Tower Semicircular NE Cylinder (0 to 66.0 m, 16 storeys) ---
-	var cyl_arc := _ilmet_arc(-0.8, 5.1, 10.6, 8, 0.0, PI)  # east (0) through north (PI/2) to west (PI)
-	var cyl_poly := PackedVector2Array(cyl_arc)
-	cyl_poly.append(_ilmet_pt(-11.4, 4.9))
-	cyl_poly.append(_ilmet_pt(9.8, 4.9))
-	cyl_poly = kit_ccw(cyl_poly)
-	# Core backing drum: solid terracotta plinth up to 8 m + dark reflective glass above (or terracotta drum with kit_curtain).
-	_prism(cyl_poly, base, sh_y, ILMET_TERRA, ILMET_ROOF, M_STONE, M_STONE)
-	# Crisp pale shoulder parapet ring at 66 m.
-	kit_ledge_ring(cyl_poly, sh_y - 0.15, 0.75, ILMET_FRAME, 0.18)
-
-	# Dress each of the 8 curved NE facets: 2-storey warm-lit lobby + canopy brow + 14 terracotta/glass ribbon storeys.
-	var cyl_c := _ilmet_pt(-0.8, 5.1)
-	for i in 8:
-		var a := cyl_arc[i]
-		var b := cyl_arc[i + 1]
-		var out := ((a + b) * 0.5 - cyl_c).normalized()
-		var fw := kit_front_out(a, b, out)
-		kit_flat(0.0)  # Profile: office_rows
-		kit_night("office_rows", 66.0)
-		# Ground floor (0 to 4.0 m): warm-white glowing entrance lobby glass (M_PAVILION, all night).
-		kit_lobby(0.06, fw - 0.06, 3.85, ILMET_LOBBY, false)
-		# Dark vertical frame bars over lobby edges and centre.
-		for mu: float in [0.08, fw * 0.5, fw - 0.08]:
-			_kquad(mu - 0.06, mu + 0.06, g + 0.1, g + 3.95, 0.15, ILMET_DARK_FRAME)
-		# Mezzanine / 1st floor curved glass (4.1 to 7.8 m): flush dark-framed curtain ribbon (no canopy per photos).
-		kit_ribbon(0.05, fw - 0.05, g + 4.25, 3.35, 2.0, ILMET_DARK_FRAME, ILMET_GLASS)
-		# Storeys 2..15 (8.0 to 65.8 m, 14 storeys = 4 podium + 10 shaft): terracotta spandrels + continuous dark glass ribbons.
-		kit_curtain(0.03, fw - 0.03, g + 8.0, sh_y - 0.2, fw * 0.5, 4.12,
-				ILMET_GLASS, ILMET_TERRA, ILMET_DARK_FRAME)
-
-	# --- 5. Upper Stepped Curved Prow (66.0 to 90.0 m, 6 storeys) & Vertical Glass Bay (66.0 to 96.0 m) ---
-	var up_arc := _ilmet_arc(0.4, 5.1, 7.6, 6, 0.0, PI)
-	var up_poly := PackedVector2Array(up_arc)
-	up_poly.append(_ilmet_pt(-7.2, 4.8))
-	up_poly.append(_ilmet_pt(8.0, 4.8))
-	up_poly = kit_ccw(up_poly)
-	_prism(up_poly, sh_y, tw_top, ILMET_TERRA, ILMET_ROOF, M_STONE, M_STONE)
-	kit_ledge_ring(up_poly, tw_top - 0.1, 0.85, ILMET_TERRA, 0.12)
-	var up_c := _ilmet_pt(0.4, 5.1)
-	for i in 6:
-		var a := up_arc[i]
-		var b := up_arc[i + 1]
-		var out := ((a + b) * 0.5 - up_c).normalized()
-		var fw := kit_front_out(a, b, out)
-		kit_flat(0.0)  # Profile: office_rows
-		kit_night("office_rows", 90.0)
-		kit_curtain(0.03, fw - 0.03, sh_y + 0.3, tw_top - 0.2, fw * 0.5, 3.92,
-				ILMET_GLASS, ILMET_TERRA, ILMET_DARK_FRAME)
-
-	# Projecting vertical blue-grey glass curtain bay on the upper north prow (66.0 to 96.0 m; SV h247, 3D face161).
-	var vbay := kit_ccw(PackedVector2Array([
-		_ilmet_pt(-0.6, 5.2), _ilmet_pt(3.4, 5.2),
-		_ilmet_pt(3.4, 13.3), _ilmet_pt(-0.6, 13.3)
-	]))
-	_prism(vbay, sh_y, g + 96.0, ILMET_POD_GLASS, ILMET_FRAME, grid, M_STONE)
-
-	# --- 6. Tower Roof Step, Pale Mechanical Penthouse (90.0 to 103.0 m) & Aviation Beacons ---
-	# Slight east-half roof deck step (ilmet_top.png).
-	var e_deck := kit_ccw(PackedVector2Array([
-		_ilmet_pt(-1.5, -12.6), _ilmet_pt(9.4, -12.6),
-		_ilmet_pt(9.4, 5.0), _ilmet_pt(-1.5, 5.0)
-	]))
-	_prism(e_deck, tw_top, tw_top + 1.4, ILMET_TERRA, ILMET_ROOF.lightened(0.05), M_STONE, M_STONE)
-	# Main pale cream-beige mechanical penthouse continuing the south stripe up to 103.0 m (3D face341, face071, face161).
-	var ph_main := kit_ccw(PackedVector2Array([
-		_ilmet_pt(-4.0, -13.15), _ilmet_pt(4.2, -13.15),
-		_ilmet_pt(4.2, 4.5), _ilmet_pt(-4.0, 4.5)
-	]))
-	_prism(ph_main, tw_top, g + 101.2, ILMET_CREAM, ILMET_ROOF.lightened(0.08), M_STONE, M_STONE)
-	# Higher south/central crown step to 103.0 m + north louver plant box.
-	var ph_hi := kit_ccw(PackedVector2Array([
-		_ilmet_pt(-3.6, -12.8), _ilmet_pt(3.8, -12.8),
-		_ilmet_pt(3.8, -1.0), _ilmet_pt(-3.6, -1.0)
-	]))
-	_prism(ph_hi, g + 101.2, g + 103.0, ILMET_CREAM.lightened(0.04), ILMET_ROOF, M_STONE, M_STONE)
-	var ph_n_box := kit_ccw(PackedVector2Array([
-		_ilmet_pt(-3.2, 4.5), _ilmet_pt(3.4, 4.5),
-		_ilmet_pt(3.4, 9.2), _ilmet_pt(-3.2, 9.2)
-	]))
-	_prism(ph_n_box, tw_top, g + 98.2, ILMET_FRAME.darkened(0.12), ILMET_ROOF, M_STONE, M_STONE)
-
-	# Steady red aviation beacons seated on the penthouse and main roof corners (all night, M_LAMP).
-	var av_pts := [
-		Vector3(_ilmet_pt(-3.2, -12.4).x, g + 103.22, _ilmet_pt(-3.2, -12.4).y),
-		Vector3(_ilmet_pt(3.4, -12.4).x, g + 103.22, _ilmet_pt(3.4, -12.4).y),
-		Vector3(_ilmet_pt(3.6, 4.1).x, g + 101.42, _ilmet_pt(3.6, 4.1).y),
-		Vector3(_ilmet_pt(-10.8, -12.4).x, tw_top + 0.22, _ilmet_pt(-10.8, -12.4).y),
-	]
-	kit_aviation(av_pts, 0.55)
 
 
 ## The Westin's lift tube (3D Tiles 2026-12-24): dark green glass, flaring towards the ground, its
