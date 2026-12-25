@@ -37,7 +37,7 @@ extends Node3D
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
-## Plac Zamkowy's parade and procession: still_reel_square.gd IDS.
+## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
@@ -66,6 +66,7 @@ const Winter := preload("res://scripts/still_reel_winter.gd")
 const Square := preload("res://scripts/still_reel_square.gd")
 const River := preload("res://scripts/still_reel_river.gd")
 const Evening := preload("res://scripts/still_reel_evening.gd")
+const Knit := preload("res://scripts/still_reel_knit.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -332,7 +333,7 @@ static func _kind(mesh: String) -> String:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["puff", "mat", "yoga_mat", "confetti"]:  # snow or paper in the air and a mat on the ground are in nobody's way
+	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
@@ -556,6 +557,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return River.mesh(id)
 	if id in Evening.IDS:
 		return Evening.mesh(id)
+	if id in Knit.IDS:
+		return Knit.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
@@ -915,7 +918,7 @@ func _build_pools() -> void:
 		elif id in Evening.GLOWS:
 			mat = Models.glow_material()
 			Evening.light(mmi, mm, id)
-		mmi.material_override = mat
+		mmi.material_override = Knit.material(id) if id in Knit.IDS and Knit.material(id) != null else mat
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mmi)
 		_pools[id] = {"mm": mm}
