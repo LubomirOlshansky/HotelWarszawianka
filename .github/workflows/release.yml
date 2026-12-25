@@ -1,15 +1,20 @@
-# Both store apps built on GitHub, by hand only, with NO store key (docs/build-train.md section 4,
-# step 2; F, 2026-12-25). It proves that the builds work here and measures them. It uploads nothing to
-# a store, and it keeps no app: the repo is public, so its logs and artifacts are public too. Never
-# add a signing key here as a repository secret, a schedule, or a pull request trigger.
+# Both store apps built on GitHub, by hand only, with NO store key (docs/build-train.md section 4;
+# F, 2026-12-25: GitHub bakes and builds, F's Mac signs and uploads). It uploads nothing to a store.
+# The repo is public, so its logs and artifacts are public too: an app is kept only encrypted for
+# the Mac (tools/release_github.py), and only when a build number is given. Never add a signing key
+# here, a schedule, or a pull request trigger.
 #   city      the prebuilt city on Linux, twice: `panels` fences for the iPhone, `typed` for Android
-#   android   the release AAB on Linux, signed with a key made for the run and thrown away
-#   iphone    Godot's Xcode project and an unsigned Release archive on a GitHub Mac (3 CPUs, 7 GB)
+#   android   the release AAB on Linux, signed with a key made for the run and thrown away (the Mac
+#             signs it again with the upload key)
+#   iphone    Godot's Xcode project and an unsigned Release archive on a GitHub Mac (the Mac signs it)
 #   mac-city, compare   only with `compare_mac_city`: the iPhone's city baked on the Mac as well, and
 #             whether the two hold the same (tools/city_compare.py)
-# Each job's summary has its times, its peak memory and disk (tools/runner_usage.py).
-# Run it from the Actions tab (Run workflow), on main or on a release branch.
+# `tools/release.sh --github` starts it and fetches the result. Started from the Actions tab with no
+# numbers it is a trial that keeps no app. Each job's summary has its times, its peak memory and disk
+# (tools/runner_usage.py). Needed for a numbered run: the variable RELEASE_PUBLIC_KEY and the secret
+# STATS_KEY_JSON (`release_github.py setup` on the Mac sets both), and game/icons in the repo.
 name: release
+run-name: release ios=${{ inputs.ios_build }} android=${{ inputs.android_code }} ${{ inputs.tag }}
 
 permissions:
   contents: read
@@ -21,6 +26,18 @@ on:
         description: "Also bake the iPhone's city on the Mac and compare it with the Linux one"
         type: boolean
         default: false
+      ios_build:
+        description: "iPhone build number (empty: no iPhone app is kept)"
+        type: string
+        default: ""
+      android_code:
+        description: "Android version code (empty: no Android app is kept)"
+        type: string
+        default: ""
+      tag:
+        description: "Set by release.sh, to find its own run"
+        type: string
+        default: ""
 
 concurrency:
   group: release-${{ github.ref }}
@@ -52,8 +69,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
-          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q godot.zip && rm godot.zip && mv Godot_v* godot && chmod +x godot
+          f="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
+          grep "  $f\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | sha256sum -c -
+          unzip -q "$f" && rm "$f" && mv Godot_v* godot && chmod +x godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
 
@@ -99,6 +118,7 @@ jobs:
   android:
     name: Android app
     needs: city
+    if: inputs.android_code != '' || inputs.ios_build == ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -113,16 +133,35 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q zsh
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
-          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q godot.zip && rm godot.zip && mv Godot_v* godot && chmod +x godot
+          f="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
+          grep "  $f\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | sha256sum -c -
+          unzip -q "$f" && rm "$f" && mv Godot_v* godot && chmod +x godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           for m in android_source.zip android_release.apk android_debug.apk; do
-            python3 -I tools/release_template.py --version "$GODOT_VERSION" --member "$m"
+            python3 -I tools/release_template.py --version "$GODOT_VERSION" --member "$m" --dest "$templates"
+            (cd "$templates" && grep "  $m\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | sha256sum -c -)
           done
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
             "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.7.tres
+
+      # A store build: its number, its icons and the statistics token, before Godot reads the project.
+      - name: The build's number, icons and statistics token
+        if: inputs.android_code != ''
+        env:
+          NUMBER: ${{ inputs.android_code }}
+          PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+          STATS_KEY_JSON: ${{ secrets.STATS_KEY_JSON }}
+        run: |
+          case "$NUMBER" in *[!0-9]*) echo "not a build number: $NUMBER"; exit 1 ;; esac
+          test -n "$PUBLIC_KEY" || { echo "no RELEASE_PUBLIC_KEY variable: run release_github.py setup on the Mac"; exit 1; }
+          test -n "$STATS_KEY_JSON" || { echo "no STATS_KEY_JSON secret: run release_github.py setup on the Mac"; exit 1; }
+          for f in android_main_192.png android_adaptive_foreground_432.png android_adaptive_background_432.png; do test -s "game/icons/$f" || { echo "game/icons/$f is not in the repo"; exit 1; }; done
+          printf '%s' "$STATS_KEY_JSON" > game/data/stats_key.json
+          python3 -I tools/store_presets.py game/export_presets.cfg --android-code="$NUMBER"
 
       - uses: actions/download-artifact@v4
         with:
@@ -142,6 +181,25 @@ jobs:
           zsh tools/export_android.sh --skip-city --test-key 2>&1 | tee "$RUNNER_TEMP/export.log" | tail -40
           { echo '```'; tail -5 "$RUNNER_TEMP/export.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Encrypt the app for the Mac
+        if: inputs.android_code != ''
+        env:
+          NUMBER: ${{ inputs.android_code }}
+          PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+        run: |
+          file=$(ls build/android/nocnawarszawa-*-"$NUMBER"-TESTKEY.aab)
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+          python3 -I tools/release_github.py pack --public-key="$RUNNER_TEMP/public.pem" --out="$RUNNER_TEMP/store" \
+            --sha="$GITHUB_SHA" --android-code="$NUMBER" "$file"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.android_code != ''
+        with:
+          name: store-android
+          path: ${{ runner.temp }}/store
+          retention-days: 5
+          compression-level: 0
+
       - name: What failed
         if: failure()
         run: grep -nE 'ERROR|FAILURE|error:|wrong' "$RUNNER_TEMP/export.log" | head -40 || true
@@ -153,6 +211,7 @@ jobs:
   iphone:
     name: iPhone app (unsigned)
     needs: city
+    if: inputs.ios_build != '' || inputs.android_code == ''
     runs-on: macos-26
     timeout-minutes: 120
     steps:
@@ -167,13 +226,31 @@ jobs:
         run: |
           xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
-          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
-          unzip -q godot.zip && rm godot.zip
+          f="Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
+          grep "  $f\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | shasum -a 256 -c -
+          unzip -q "$f" && rm "$f"
           printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "$PWD" > godot && chmod +x godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
-          python3 -I tools/release_template.py --version "$GODOT_VERSION" --member ios.zip \
-            --dest "$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          python3 -I tools/release_template.py --version "$GODOT_VERSION" --member ios.zip --dest "$templates"
+          (cd "$templates" && grep "  ios.zip\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | shasum -a 256 -c -)
+
+      # A store build: its number, its icons and the statistics token, before Godot reads the project.
+      - name: The build's number, icons and statistics token
+        if: inputs.ios_build != ''
+        env:
+          NUMBER: ${{ inputs.ios_build }}
+          PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+          STATS_KEY_JSON: ${{ secrets.STATS_KEY_JSON }}
+        run: |
+          case "$NUMBER" in *[!0-9]*) echo "not a build number: $NUMBER"; exit 1 ;; esac
+          test -n "$PUBLIC_KEY" || { echo "no RELEASE_PUBLIC_KEY variable: run release_github.py setup on the Mac"; exit 1; }
+          test -n "$STATS_KEY_JSON" || { echo "no STATS_KEY_JSON secret: run release_github.py setup on the Mac"; exit 1; }
+          for f in app_icon_1024.png; do test -s "game/icons/$f" || { echo "game/icons/$f is not in the repo"; exit 1; }; done
+          printf '%s' "$STATS_KEY_JSON" > game/data/stats_key.json
+          python3 -I tools/store_presets.py game/export_presets.cfg --ios-build="$NUMBER"
 
       - uses: actions/download-artifact@v4
         with:
@@ -190,6 +267,7 @@ jobs:
           set -o pipefail
           zsh tools/export_ios.sh --release --skip-city 2>&1 | tee "$RUNNER_TEMP/export.log" | tail -30
           test -d build/ios/NocnaWarszawa.xcodeproj
+          if grep -q 'ERROR.*[Ii]con' "$RUNNER_TEMP/export.log"; then grep 'ERROR.*[Ii]con' "$RUNNER_TEMP/export.log"; exit 1; fi
 
       - name: The app, an unsigned Release archive
         run: |
@@ -199,6 +277,26 @@ jobs:
           app=$(ls -d build/AroundWarsaw.xcarchive/Products/Applications/*.app)
           { echo "- app: $(du -sm "$app" | cut -f1) MB, game data $(du -sm "$app"/*.pck | cut -f1) MB"
             echo "- $(file "$app/NocnaWarszawa" | sed 's/.*: //')"; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Encrypt the app for the Mac
+        if: inputs.ios_build != ''
+        env:
+          NUMBER: ${{ inputs.ios_build }}
+          PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+        run: |
+          file="$RUNNER_TEMP/AroundWarsaw-$NUMBER.xcarchive.tar.gz"
+          tar -czf "$file" -C build AroundWarsaw.xcarchive
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+          python3 -I tools/release_github.py pack --public-key="$RUNNER_TEMP/public.pem" --out="$RUNNER_TEMP/store" \
+            --sha="$GITHUB_SHA" --ios-build="$NUMBER" "$file"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.ios_build != ''
+        with:
+          name: store-ios
+          path: ${{ runner.temp }}/store
+          retention-days: 5
+          compression-level: 0
 
       - name: Peak memory and disk
         if: always()
@@ -220,8 +318,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
-          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
-          unzip -q godot.zip && rm godot.zip
+          f="Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
+          grep "  $f\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | shasum -a 256 -c -
+          unzip -q "$f" && rm "$f"
           printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "$PWD" > godot && chmod +x godot
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch

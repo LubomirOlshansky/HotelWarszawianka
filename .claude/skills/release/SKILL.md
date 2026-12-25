@@ -73,11 +73,15 @@ apps, internal upload, candidate. F then tries the very files the testers get, a
 tools/release.sh --ref=origin/BRANCH --notes=/ABSOLUTE/DIR
 ```
 
-Without that yes, three runs, and the last one repeats up to 2 hours of work after F says "upload":
+**With GitHub's builds** (`--github`, once it has passed on the Mac; docs/build-train.md section 4): the
+same commands with `--github`. GitHub bakes and builds in about 20 minutes, the Mac fetches, signs and
+uploads. It prints `release run N`: `--run=N` uses those same files again, with no new bake or build.
+
+Without that yes, on the Mac's own build, three runs, and the last one repeats the bake and export after F says "upload":
 
 ```zsh
 A="--ref=origin/BRANCH --notes=/ABSOLUTE/DIR"
-tools/release.sh ${=A} --gate-only                                   # 1. folder, bake, local steps
+tools/release.sh ${=A} --gate-only                                   # 1. folder, bake, CI evidence
 tools/release.sh ${=A} --no-gate --no-upload --keep --skip-bake      # 2. both apps, from the folder step 1 passed
 tools/release.sh ${=A} --keep                                        # 3. only on F's "upload" (section 5)
 ```
@@ -90,7 +94,8 @@ tools/release.sh ${=A} --keep                                        # 3. only o
   there), with an absolute `--notes` path.
 - Run it **detached**, so that a closed session doesn't kill it. macOS has no `setsid`:
   `perl -e 'use POSIX; exit if fork; POSIX::setsid(); exec @ARGV' zsh -c 'tools/release.sh ... > LOG 2>&1'`
-- The gate took about 2 h for build 22 (folder, bake and local steps). Write down each part's time.
+- The gate is CI's evidence for the commit; `--thorough` also runs the local steps here (about 2 h).
+  Write down each part's time.
 - A run without `--keep` starts over in an empty folder. Never reuse a bake from another commit.
 
 ## 4. The finished build on the phones
@@ -105,9 +110,9 @@ One comparison replaces the single benches that pull requests still owe:
 
 ## 5. Upload
 
-With F's internal yes the upload is already done: go to section 6. Otherwise, on F's word: command 3. Today it repeats the bake and the local steps before it uploads, because only
-a run with the gate becomes the candidate that can go to the testers. Tell F that this takes a while
-(docs/build-train.md section 4 has the fix). Afterwards tell F the two build numbers, and that they are in
+With F's internal yes the upload is already done: go to section 6. Otherwise, on F's word: command 3 (with
+GitHub's builds, `--github --run=N`). On the Mac's own build it repeats the bake and export before it uploads, because only
+a run with the gate becomes the candidate that can go to the testers. Tell F that this takes a while. Afterwards tell F the two build numbers, and that they are in
 internal testing only. Never `--no-gate` for an upload that testers are meant to get.
 
 ## 6. To the testers, and after
