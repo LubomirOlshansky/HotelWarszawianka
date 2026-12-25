@@ -537,6 +537,14 @@ static func _mesh(id: String) -> ArrayMesh:
 		"rope": return _boxes([[Vector3.ZERO, Vector3(0.34, 0.34, 1.0), "#f4e9c8"]])
 		"speck": return _boxes([[Vector3.ZERO, Vector3.ONE * 0.1, "#f4e9c8"]])  # a rope's end
 		"photographer": return _photographer()
+		"orange_load", "oranges", "crates": return _fruit(id)
+		"ring": return _ring()
+		"orange_balloon": return _orange_balloon()
+		"cradle": return _boxes([[Vector3(0.0, 0.1, 0.0), Vector3(4.6, 0.2, 1.1), "#c8322c"], [Vector3(0.0, 0.7, 0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"],
+				[Vector3(0.0, 0.7, -0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"], [Vector3(-2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"],
+				[Vector3(2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"], [Vector3(-1.0, 1.35, 0.0), Vector3(0.5, 1.1, 0.4), "#f2c230"],
+				[Vector3(-1.0, 2.0, 0.0), Vector3(0.3, 0.3, 0.3), "#e2b48c"], [Vector3(1.1, 1.35, 0.0), Vector3(0.5, 1.1, 0.4), "#f2c230"],
+				[Vector3(1.1, 2.0, 0.0), Vector3(0.3, 0.3, 0.3), "#e2b48c"]])
 	return PeopleModels.poses_mesh()
 
 
@@ -697,6 +705,70 @@ static func _kite(top: String, tail: String) -> ArrayMesh:
 		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), top if y > 0.2 else tail])
 	for i in 6:
 		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), tail if i % 2 == 0 else top])
+	return _boxes(list)
+
+
+## The market's oranges (drawn far too big, or a reel's height loses them): the load on a van's roof, some rolling
+## on the road, or a tower of crates in front of whoever carries it.
+static func _fruit(id: String) -> ArrayMesh:
+	var list := []
+	var orange := ["#f58a1c", "#ff9d2e", "#e87812"]
+	if id == "oranges":
+		for i in 11:
+			var at := Vector3(cos(i * 2.4), 0.0, sin(i * 2.4) * 1.5) * 0.62 * sqrt(i)
+			list.append([at + Vector3.UP * 0.3, Vector3(0.6, 0.6, 0.6), orange[i % 3]])
+		return _boxes(list)
+	if id == "crates":
+		for i in 4:
+			list.append([Vector3(0.05 * (i % 2), 0.85 + i * 0.42, 0.0), Vector3(0.9, 0.32, 0.65), "#b98a4e"])
+			list.append([Vector3(0.05 * (i % 2), 1.03 + i * 0.42, 0.0), Vector3(0.78, 0.14, 0.54), orange[0] if i % 2 == 0 else "#5aa53a"])
+		return _boxes(list)
+	list.append([Vector3(0.0, 2.3, 0.4), Vector3(1.9, 0.3, 3.9), "#9a6a34"])
+	for layer in 3:
+		var n := 5 - layer
+		for i in n * (n + 4):
+			var at := Vector3((i % n - (n - 1) * 0.5) * 0.37, 2.58 + layer * 0.3, 0.4 + (i / n - (n + 3) * 0.5) * 0.42)
+			list.append([at, Vector3(0.38, 0.38, 0.4), orange[(i * 2 + layer) % 3]])
+	return _boxes(list)
+
+
+## A hot-air balloon made as an orange, 17 m across, with its leaf and the basket: the market's advertisement.
+static func _orange_balloon() -> ArrayMesh:
+	var s := Models.Shape.new()
+	var tint := [Models.fin(Color("#f58a1c")), Models.fin(Color("#ff9d2e"))]
+	var at := func(ring: int, seg: int) -> Vector3:
+		var a := PI * ring / 10.0
+		var b := TAU * seg / 14.0
+		return Vector3(sin(a) * cos(b) * 8.5, 8.0 * cos(a) + 16.0, sin(a) * sin(b) * 8.5)
+	for ring in 10:
+		for seg in 14:
+			var p: Array[Vector3] = [at.call(ring, seg), at.call(ring, seg + 1), at.call(ring + 1, seg + 1), at.call(ring + 1, seg)]
+			var out := (p[0] + p[2]) * 0.5 - Vector3(0.0, 16.0, 0.0)
+			var f: Array = tint[(ring + seg) % 2]
+			if ring > 0:
+				s.tri(p[0], p[1], p[2], f, out)
+			if ring < 9:
+				s.tri(p[0], p[2], p[3], f, out)
+	s.box(Vector3(0.0, 24.6, 0.0), Vector3(0.8, 1.6, 0.8), Models.fin(Color("#6b4a26")))
+	s.box(Vector3(2.0, 24.8, 0.0), Vector3(4.0, 0.4, 2.2), Models.fin(Color("#3d9a3a")))
+	s.box(Vector3(0.0, 2.0, 0.0), Vector3(2.2, 1.6, 2.2), Models.fin(Color("#8a5a2c")))
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			s.box(Vector3(x * 1.2, 5.6, z * 1.2), Vector3(0.14, 6.0, 0.14), Models.fin(Color("#5a3a1c")))
+	return s.mesh()
+
+
+## A boxing ring on the square, 6 m: the white canvas, a red and a blue corner, three ropes.
+static func _ring() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.45, 0.0), Vector3(6.4, 0.9, 6.4), "#2b3f73"], [Vector3(0.0, 0.94, 0.0), Vector3(6.2, 0.1, 6.2), "#f1efe6"]]
+	for i in 4:
+		var x := -3.0 if i in [0, 3] else 3.0
+		var z := -3.0 if i < 2 else 3.0
+		list.append([Vector3(x, 1.7, z), Vector3(0.3, 1.6, 0.3), ["#e0202c", "#f4f4f0", "#2257d6", "#f4f4f0"][i]])
+		for k in 3:
+			var size := Vector3(6.0, 0.07, 0.07) if i % 2 == 0 else Vector3(0.07, 0.07, 6.0)
+			var at := Vector3(0.0, 1.4 + k * 0.4, z) if i % 2 == 0 else Vector3(x, 1.4 + k * 0.4, 0.0)
+			list.append([at, size, ["#e0202c", "#f4f4f0", "#2257d6"][k]])
 	return _boxes(list)
 
 

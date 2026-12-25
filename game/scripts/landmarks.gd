@@ -2226,6 +2226,15 @@ const INFO := {
 	"mokotowska_25": ["Mokotowska 25",
 			"Pół dachu czerwone, pół szare. Głosowali i był remis.",
 			"Half the roof is red, half is grey. They voted and it was a tie."],
+	"mokotowska_13": ["Mokotowska 13",
+			"Teatr na rogu Jaworzyńskiej. Biały dach to jedyna kurtyna, którą widać z góry.",
+			"The theatre at the corner of Jaworzyńska. Its white roof is the only curtain you see from above."],
+	"mokotowska_15": ["Mokotowska 15",
+			"Kamienica naprzeciw kościoła. Budzik niepotrzebny, są dzwony.",
+			"The house opposite the church. No alarm clock needed, there are bells."],
+	"mokotowska_15a": ["Mokotowska 15A",
+			"Białe mieszkania z tarasem na samej górze. Najwyższy leżak w okolicy.",
+			"White flats with a terrace at the very top. The highest deckchair around."],
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
@@ -2317,6 +2326,7 @@ const PARTS: Array[String] = [
 	"mdm",
 	"lazienkowska",
 	"mdm_houses",
+	"zbawiciela_houses",
 	"mirek",
 	"mirowska",
 	"mlotek",
@@ -3417,6 +3427,7 @@ func _find_sites() -> void:
 	_run(&"_find_jagiellonska", [])
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
+	_run(&"_find_zbawiciela_houses", [])
 	# Quiet houses that replace photo fronts: after every site with a card (they would shift its
 	# picking ID), before the fronts they replace.
 	_run(&"_find_marsz136", [])
@@ -4872,6 +4883,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_willa_struvego", [s])
 			"mokotowska_25":
 				_run(&"_build_mokotowska_25", [s])
+			"mokotowska_13":
+				_run(&"_build_mokotowska_13", [s])
+			"mokotowska_15":
+				_run(&"_build_mokotowska_15", [s])
+			"mokotowska_15a":
+				_run(&"_build_mokotowska_15a", [s])
+			"jaworzynska_4", "wyzwolenia_14a", "wyzwolenia_16":
+				_run(&"_build_zbh_kept", [s])  # laser shape kept (a skin); its flues
 			"koszykowa_35", "mokotowska_29a":
 				_run(&"_build_mh_kept", [s])  # laser shape kept (a skin); its flues and dormers
 			"mdm_wyzwolenia":
