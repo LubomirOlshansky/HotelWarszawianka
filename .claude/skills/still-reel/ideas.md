@@ -34,7 +34,7 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 | Plac Zamkowy | the Mermaid Parade with a giant ball; winter: the Three Kings' procession with a dragon and camels |
 | Hala Mirowska | oranges spill from a van, orange balloon; winter: a bauble rolls down the street |
 | Legia | first a giant cloth SMACZNEGO! and a pudding, then a giant Warsaw flag with the Syrenka on the pitch and a scooter courier under it |
-| Footbridge | rowing eights and an old river boat |
+| Footbridge | a motorboat with the river police behind it, midsummer wreaths; winter: Santas on paddle boards |
 | Plac Zbawiciela | trams meet, small Fiats, an evening outside the bar; winter: Christmas trees on Fiats |
 | Karowa | red cabrio over and under the viaduct; winter: plough, sledges |
 | Promos | flying boars, Santa's sleigh |
@@ -50,6 +50,7 @@ Offers, not orders: build one only when F has picked it. List with sources: http
 | Plac Trzech Krzyży, Plac Konstytucji | on the half marathon's course (March; 22,562 runners in 2026) |
 | Hala Mirowska | a couple of dozen flower stalls; men queue there on 8 March, tulips sell best |
 | Dworzec Wileński | Night of Museums in May: old buses about every 5 minutes (timetable of 2025) |
+| Footbridge | winter: the paddleboard trip in Santa and snowflake costumes, 6 December 2026, from Port Czerniakowski to the Żoliborz beach, so under the bridge; summer: the Vistula Day's evening boat parade, 2 August 2026, from Rusałka beach towards Most Poniatowskiego and back; every day: people on the steps of both bends, a quarter of all crossings by bike, dark tyre marks on the pale deck. No icebreaker works there (F 2026-12-25: "шляпа") |
 | Vistula by the fountain park | Wianki in June: wreaths on the water, one of them 4 m wide; the page names no bridge |
 | Rynek | round ice rink about the Mermaid, up to 200 skaters, closed for an hour at 12, 15 and 18 |
 | Fabryka Norblina | open-air Latin dancing on summer Sundays, 12:00 to 15:00 |

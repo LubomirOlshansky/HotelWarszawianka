@@ -39,6 +39,7 @@ extends Node3D
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
+## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
@@ -155,6 +156,8 @@ func setup(spec: Dictionary, map: Node) -> void:
 			c["fixed"] = level is float or str(level) == "roof"
 			c["level"] = level if level is float else _level(Vector2(d["keys"][0][1], d["keys"][0][2]), str(level))
 		cast.append(c)
+	if spec.has("marks"):
+		_tyre_marks(spec["marks"])
 	_build_pools()
 	if spec.has("match") and map != null:
 		_show = MatchShow.new()
@@ -887,6 +890,33 @@ static func _hide_car(root: Node, cars: PackedFloat64Array, o: int) -> bool:
 
 
 ## One MultiMesh per mesh (a player's car is nodes: its paint is in its mesh), as many as can be on their way at once.
+## The marks as one sheet of thin ribbons just over the deck, paler at both ends: what bicycles leave where they brake.
+func _tyre_marks(marks: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for v: Array in marks:
+		var n := v.size() / 2
+		var line: Array[Vector3] = []
+		for i in n:
+			line.append(Vector3(v[i * 2], _level(Vector2(v[i * 2], v[i * 2 + 1]), "top") + 0.16, v[i * 2 + 1]))
+		for i in n - 1:
+			var side := (line[i + 1] - line[i]).cross(Vector3.UP).normalized() * 0.075
+			for k: Array in [[i, -1.0], [i + 1, 1.0], [i + 1, -1.0], [i, -1.0], [i, 1.0], [i + 1, 1.0]]:
+				st.set_color(Color("#77726a") if k[0] > 0 and k[0] < n - 1 else Color("#a39d93"))
+				st.add_vertex(line[k[0]] + side * float(k[1]))
+	var sheet := MeshInstance3D.new()
+	sheet.name = "TyreMarks"
+	sheet.mesh = st.commit()
+	var ink := StandardMaterial3D.new()
+	ink.vertex_color_use_as_albedo = true
+	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ink.roughness = 1.0
+	sheet.material_override = ink
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sheet)
+
+
 func _build_pools() -> void:
 	var gait: ShaderMaterial = null
 	var most := {}
@@ -948,6 +978,8 @@ func _place(t: float) -> void:
 		_show.call("pose", fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
+	if cam != null and has_node("TyreMarks"):
+		(get_node("TyreMarks") as Node3D).position = cam.global_basis.z * 0.45  # as the cars below: the drawn deck leans to the camera
 	for f: Array in figures(t):
 		var pool: Dictionary = _pools[f[2]]
 		if str(f[2]).begins_with("show_") and cam != null:
