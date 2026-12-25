@@ -1322,15 +1322,11 @@ func _crash_note() -> void:
 ## `back`: Settings' BRING BACK THE PREVIOUS GAME instead (wallet.gd): the scene loads again on that save, its title offering CONTINUE.
 func _on_new_game(back := false) -> void:
 	var zl_before_reset := wallet.zl
-	var first_view: int = preload("res://scripts/view_trial.gd").first_view(settings.camera_view, wallet.keep)
 	if not (wallet.restore_previous() if back else wallet.start_over()):
 		if title != null: title.new_game_failed()
 		elif hud != null:
 			hud.settings_panel.new_game_failed(back)
 		return
-	if first_view != settings.camera_view:  # the setting alone: from the title there is no HUD yet
-		settings.camera_view = first_view
-		settings.save()
 	_remember_on = false
 	if play_stats != null: play_stats.pause(zl_before_reset)
 	_keep.paused(self)
@@ -1926,7 +1922,7 @@ func _build_world() -> void:
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/wedding.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
 	_build_stories(world)
-	_join(preload("res://scripts/view_trial.gd").new(), world, func() -> bool: return _free_block(false, true, true) == ""); _join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
+	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
 	crawl = _join(BarCrawl.new(), world) as BarCrawl
@@ -3608,7 +3604,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.keep_view = _set_view; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides

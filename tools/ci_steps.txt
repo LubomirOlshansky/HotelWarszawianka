@@ -370,7 +370,6 @@ turngaps             quick
 turntable           quick
 uikit                quick
 varsolot             quick
-viewtrial            quick
 vipkac               quick
 vipkac-run           local     slow
 walk                 smoke     slow

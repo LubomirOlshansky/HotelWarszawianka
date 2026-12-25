@@ -1,6 +1,5 @@
 extends RefCounted
-## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment; the high one is also
-## the races' and, since 2026-12-25, the view test's, view_trial.gd): a low chase
+## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment; the high one is also the closed races'): a low chase
 ## camera behind the car (follow_camera.gd VIEW_CHASE), the driver's own eyes (VIEW_CABIN) and a high
 ## camera behind the car that looks down the road (VIEW_HIGH, F 2026-12-23, after the game #DRIVE), all
 ## through a perspective lens on the game's one camera.

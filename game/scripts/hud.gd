@@ -215,7 +215,6 @@ const PEDAL_MISS := 40.0
 ## Loop 3h slice 4: the ghost finger's gesture, once every this many seconds.
 const FINGER_LOOP := 1.8
 signal vehicle_pressed
-signal view_pressed                  # the camera button: the view from above or behind the car (view_trial.gd)
 signal zoom_pressed(steps: int)       # G3 (2026-11-01): the − (+1, wider) and + (-1, closer) buttons
 signal card_pressed(index: int)       # a button on the mission card
 signal pill_pressed                   # the context button: a rescue call that came in
@@ -308,8 +307,6 @@ var _alone: CanvasItem = null
 var _alone_under: Array[CanvasItem] = []
 var _zoom_out_button: Button
 var _zoom_in_button: Button
-var _view_button: Button
-var _view_state := -1  ## the camera button: -1 none, 0 the view from above is on, 1 the one behind the car; -2 none, and that view is on
 var _radio_button: Button
 var _history_shade: ColorRect
 var _history_panel: PanelContainer
@@ -1038,11 +1035,6 @@ func _ready() -> void:
 	add_child(_zoom_in_button)
 	_zoom_in_button.name = "zoom_in"
 	_zoom_in_button.pressed.connect(func(): zoom_pressed.emit(-1))
-	_view_button = UiKit.icon_button("camera", pt)
-	add_child(_view_button)
-	_view_button.name = "view"
-	_view_button.visible = false
-	_view_button.pressed.connect(func(): view_pressed.emit())
 	_pill_chip(_pill)
 
 	radio_pressed.connect(radio_touched)
@@ -1181,14 +1173,6 @@ func count_pinch(wallet: Node) -> void:
 func set_zoom_known(on: bool) -> void:
 	if _zoom_known != on:
 		_zoom_known = on
-		_mark()
-
-
-## The camera button (view_trial.gd): -1 hides it, 0 the view from above is on, 1 the view behind the car,
-## where the zoom does nothing and its two buttons leave the screen; -2 that view with no camera button.
-func set_view_button(state: int) -> void:
-	if _view_state != state:
-		_view_state = state
 		_mark()
 
 
@@ -1380,14 +1364,8 @@ func _layout_fixed() -> void:
 		var zx := _minimap.position.x + _minimap.size.x + ceili(GAP * pt)
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
 		# Once the player pinches they leave the driving screen (`set_zoom_known`).
-		# The camera button keeps the place nearest the map in both views; the zoom moves over for it.
-		_view_button.visible = _view_state >= 0 and not flying and not race_view
-		if _view_button.visible:
-			_view_button.size = _view_button.custom_minimum_size
-			_view_button.position = Vector2(zx, zy)
-			zx += _view_button.size.x + ceili(GAP * pt)
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = (flying or not _zoom_known) and not race_view and (flying or _view_state not in [1, -2])
+			zb.visible = (flying or not _zoom_known) and not race_view
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
@@ -1397,7 +1375,7 @@ func _layout_fixed() -> void:
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
 	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
 	_col_y = _wallet.position.y + _wallet.size.y + GAP * pt
-	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (ceili(GAP * pt) + _zoom_in_button.size.x if _zoom_in_button.visible else 0.0) + (ceili(GAP * pt) + _view_button.size.x if _view_button.visible else 0.0)) + GAP * pt
+	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (ceili(GAP * pt) + _zoom_in_button.size.x if _zoom_in_button.visible else 0.0)) + GAP * pt
 	# Loop 3g-1: the koguty beside the wallet, on its row.
 	_koguty.position = Vector2(_wallet.position.x + (_wallet.size.x + 6.0 * pt if _wallet.visible else 0.0), _wallet.position.y)
 	_koguty.size = Vector2(KOGUTY_W * pt, _wallet.size.y)
@@ -1430,7 +1408,7 @@ func _layout() -> void:
 	if _call_mode and (not is_equal_approx(_call_w, _call_base()) or _call_about.text != _call_about_full):
 		_call_about.text = _call_about_full
 		_set_call_width()  # the phone's own width first; it grows again only if it must
-	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _view_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
+	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
 		if c != null and c.visible:
 			_taken.append(Rect2(c.position, c.size))
 	_taken.append(_speed_rect())
@@ -1996,7 +1974,7 @@ func touch_targets() -> Dictionary:
 	if _dirty:
 		_layout()
 	var out := {}
-	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _view_button, _zoom_out_button, _zoom_in_button, _challenge]:
+	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _challenge]:
 		if c.is_visible_in_tree():
 			out[c.name] = c.get_global_rect()
 	for c: Control in [_card, _status, _bench_card, _history_panel] + _panel_spots.keys():
@@ -2036,7 +2014,7 @@ func named_rects() -> Dictionary:
 	if _dirty:
 		_layout()
 	var out := {}
-	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _view_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
+	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
 		if c != null and c.visible:
 			out[c.name] = Rect2(c.position, c.size)
 	out["speed"] = _speed_rect()
@@ -4440,7 +4418,7 @@ func _aim(centre: Vector2) -> Vector2:
 
 ## Touches on the buttons and cards belong to them, not to the stick.
 func _over_panel(p: Vector2) -> bool:
-	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _view_button, _zoom_out_button, _zoom_in_button, _card, _status, _challenge, _bench_card]:
+	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _card, _status, _challenge, _bench_card]:
 		if c != null and c.visible and c.get_global_rect().has_point(p):
 			return true
 	return false
@@ -8459,7 +8437,7 @@ func _blocks(banner_only: bool, with_speech := true, reserve_turn := false) -> A
 	if not banner_only:
 		# The edge arrow keeps off the fixed controls too: pointing up-left it hid under the
 		# minimap and the wallet (the main line's arrow to a rival in the west, 2026-11-03).
-		for c: Control in [_view_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
+		for c: Control in [_zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
 			if c != null and c.visible:
 				out.append(Rect2(c.position, c.size))
 		out.append_array(_pedal_rects())

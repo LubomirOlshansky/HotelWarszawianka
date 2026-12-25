@@ -86,16 +86,6 @@
 		"first_call": 30,
 		"call_cool": 600
 	},
-	"view_test": {
-		"_note": "The view test (view_trial.gd, F 2026-12-25): its card comes after_first s after a new player's first receipt closed (before Kebabulo's call, which waits for it), or after free s of free play for a player who has delivered before; it stays offer_life s and comes at most offers times in all. The test lasts drive s of driving, longest s in all, and the last card waits up to calm_wait s more for a slow moment.",
-		"after_first": 2.5,
-		"free": 20,
-		"offer_life": 15,
-		"offers": 2,
-		"drive": 50,
-		"longest": 100,
-		"calm_wait": 15
-	},
 	"offers": {
 		"_note": "The one offer slot (offer_slot.gd, F 2026-12-10): a call nobody answered (it rang out) stays in the phone's inbox inbox_life real seconds, where the player can still take it; the inbox keeps at most inbox_max offers, one per activity.",
 		"inbox_life": 300,
