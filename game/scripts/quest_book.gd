@@ -19,10 +19,10 @@ extends RefCounted
 ##               once done, the next one marked; its buttons are the questline's own (SHOW ON
 ##               MAP, PHONE), so a chapter starts here as it does from QUESTLINES. Only when
 ##               main.gd hands over the `arc` fact;
-##   stories     QUESTLINES: every friend's questline (story_quests.gd), open ones first,
-##               nearest first, "new" ones (invited, not opened here yet) on top;
+##   stories     QUESTLINES: every friend's questline (story_quests.gd), open ones first, the ones where
+##               more happens first (quest_appeal.gd), then nearest; "new" ones (invited, not opened here yet) on top;
 ##   jobs        SIDE JOBS: one entry per kind of job on offer now (the nearest place of
-##               that kind), with how many the player has done (wallet.gd `jobs`);
+##               that kind), the fuller ones first (quest_appeal.gd), with how many the player has done (wallet.gd `jobs`);
 ##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
@@ -43,6 +43,7 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Appeal := preload("res://scripts/quest_appeal.gd")
 
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "quest_book"
@@ -60,7 +61,7 @@ const RACE_LINES := ["meet", "boat", "bokiem"]
 const HELI_LINES := ["striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
-## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
+## The side jobs' kinds, in the tab's order among equals (quest_appeal.gd stars go first), and the wallet.gd `jobs` key that counts each ("" none).
 const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs", "closed_race", "rally", "bus_tour"]
 ## The side jobs' rows that stand under RACES instead.
 const RACE_ROWS := ["job_chairs", "job_closed_race", "job_rally"]
@@ -614,7 +615,7 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 			buttons.append({"key": "start", "words": fmt("b_phone", [[str(who[0]).to_upper(), str(who[1]).to_upper()]]),
 					"entry": call, "gold": at == Vector2.INF})
 		it["buttons"] = buttons
-		it["d"] = (0.0 if it["new"] else 1e7) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
+		it["d"] = (0.0 if it["new"] else 1e7) + 2e6 * (3 - Appeal.stars(id)) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
 		out.append(it)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
 	return out
@@ -690,7 +691,10 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		if not best.has(g) or (at != Vector2.INF and d < float(best[g]["d"])):
 			best[g] = {"e": e, "d": d}
 	var out: Array = []
-	for g: String in JOB_KINDS:
+	var kinds: Array = []
+	for stars: int in [3, 2, 1]:  # F 2026-12-25: the fuller ones first
+		kinds += JOB_KINDS.filter(func(g: String) -> bool: return Appeal.stars(g) == stars)
+	for g: String in kinds:
 		if not best.has(g):
 			continue
 		var e: Dictionary = best[g]["e"]
