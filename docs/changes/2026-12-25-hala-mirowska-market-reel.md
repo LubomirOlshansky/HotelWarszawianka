@@ -1,0 +1,5 @@
+## Backlog
+- changed: both casts of the Hala Mirowska still-shot reel, after F's verdict on version 1 (it was not clear what the spilled oranges and the rolling bauble were). They now show what really happens there. Summer (`game/data/still_reels/hala_mirowska.json`): a boar family walks off with the florists' sunflowers, the cars crawl behind, the florists run after them on the pavement. Winter (`hala_mirowska_winter.json`): the 8 March queue for tulips, a van with fresh ones stops at the other end and the back half of the queue runs to it
+- added: meshes for still-shot reels, videos only (`still_reel_market.gd`): flower stalls, the florists' glazed pavilions of October 2026, bouquets, a boar's sunflowers, a van's load of tulips
+- removed: version 1's meshes that no reel uses any more: orange load, oranges, orange balloon, bauble, rink, sleigh
+- found: the row of glazed flower pavilions before Hala Mirowska (aleja Jana Pawła II, since 14 October 2026) is missing from the city itself; only the reels show it

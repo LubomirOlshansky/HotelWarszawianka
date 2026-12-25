@@ -39,6 +39,7 @@ extends Node3D
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## Karowa's night rally: still_reel_rally.gd IDS.
+## Hala Mirowska's flower stalls, pavilions and bouquets: still_reel_market.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
@@ -69,6 +70,7 @@ const River := preload("res://scripts/still_reel_river.gd")
 const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
+const Market := preload("res://scripts/still_reel_market.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -563,6 +565,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Knit.mesh(id)
 	if id in Rally.IDS:
 		return Rally.mesh(id)
+	if id in Market.IDS:
+		return Market.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
@@ -607,9 +611,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		"rope": return _boxes([[Vector3.ZERO, Vector3(0.34, 0.34, 1.0), "#f4e9c8"]])
 		"speck": return _boxes([[Vector3.ZERO, Vector3.ONE * 0.1, "#f4e9c8"]])  # a rope's end
 		"photographer": return _photographer()
-		"orange_load", "oranges", "crates": return _fruit(id)
+		"crates": return _crates()
 		"ring": return _ring()
-		"orange_balloon": return _orange_balloon()
 		"cradle": return _boxes([[Vector3(0.0, 0.1, 0.0), Vector3(4.6, 0.2, 1.1), "#c8322c"], [Vector3(0.0, 0.7, 0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"],
 				[Vector3(0.0, 0.7, -0.5), Vector3(4.6, 1.0, 0.1), "#e8402f"], [Vector3(-2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"],
 				[Vector3(2.2, 4.4, 0.0), Vector3(0.12, 8.0, 0.12), "#30343a"], [Vector3(-1.0, 1.35, 0.0), Vector3(0.5, 1.1, 0.4), "#f2c230"],
@@ -788,54 +791,13 @@ static func _kite(top: String, tail: String) -> ArrayMesh:
 	return _boxes(list)
 
 
-## The market's oranges (drawn far too big, or a reel's height loses them): the load on a van's roof, some rolling
-## on the road, or a tower of crates in front of whoever carries it.
-static func _fruit(id: String) -> ArrayMesh:
+## A porter's tower of four market crates, oranges and greens by turns.
+static func _crates() -> ArrayMesh:
 	var list := []
-	var orange := ["#f58a1c", "#ff9d2e", "#e87812"]
-	if id == "oranges":
-		for i in 11:
-			var at := Vector3(cos(i * 2.4), 0.0, sin(i * 2.4) * 1.5) * 0.62 * sqrt(i)
-			list.append([at + Vector3.UP * 0.3, Vector3(0.6, 0.6, 0.6), orange[i % 3]])
-		return _boxes(list)
-	if id == "crates":
-		for i in 4:
-			list.append([Vector3(0.05 * (i % 2), 0.85 + i * 0.42, 0.0), Vector3(0.9, 0.32, 0.65), "#b98a4e"])
-			list.append([Vector3(0.05 * (i % 2), 1.03 + i * 0.42, 0.0), Vector3(0.78, 0.14, 0.54), orange[0] if i % 2 == 0 else "#5aa53a"])
-		return _boxes(list)
-	list.append([Vector3(0.0, 2.3, 0.4), Vector3(1.9, 0.3, 3.9), "#9a6a34"])
-	for layer in 3:
-		var n := 5 - layer
-		for i in n * (n + 4):
-			var at := Vector3((i % n - (n - 1) * 0.5) * 0.37, 2.58 + layer * 0.3, 0.4 + (i / n - (n + 3) * 0.5) * 0.42)
-			list.append([at, Vector3(0.38, 0.38, 0.4), orange[(i * 2 + layer) % 3]])
+	for i in 4:
+		list.append([Vector3(0.05 * (i % 2), 0.85 + i * 0.42, 0.0), Vector3(0.9, 0.32, 0.65), "#b98a4e"])
+		list.append([Vector3(0.05 * (i % 2), 1.03 + i * 0.42, 0.0), Vector3(0.78, 0.14, 0.54), "#f58a1c" if i % 2 == 0 else "#5aa53a"])
 	return _boxes(list)
-
-
-## A hot-air balloon made as an orange, 17 m across, with its leaf and the basket: the market's advertisement.
-static func _orange_balloon() -> ArrayMesh:
-	var s := Models.Shape.new()
-	var tint := [Models.fin(Color("#f58a1c")), Models.fin(Color("#ff9d2e"))]
-	var at := func(ring: int, seg: int) -> Vector3:
-		var a := PI * ring / 10.0
-		var b := TAU * seg / 14.0
-		return Vector3(sin(a) * cos(b) * 8.5, 8.0 * cos(a) + 16.0, sin(a) * sin(b) * 8.5)
-	for ring in 10:
-		for seg in 14:
-			var p: Array[Vector3] = [at.call(ring, seg), at.call(ring, seg + 1), at.call(ring + 1, seg + 1), at.call(ring + 1, seg)]
-			var out := (p[0] + p[2]) * 0.5 - Vector3(0.0, 16.0, 0.0)
-			var f: Array = tint[(ring + seg) % 2]
-			if ring > 0:
-				s.tri(p[0], p[1], p[2], f, out)
-			if ring < 9:
-				s.tri(p[0], p[2], p[3], f, out)
-	s.box(Vector3(0.0, 24.6, 0.0), Vector3(0.8, 1.6, 0.8), Models.fin(Color("#6b4a26")))
-	s.box(Vector3(2.0, 24.8, 0.0), Vector3(4.0, 0.4, 2.2), Models.fin(Color("#3d9a3a")))
-	s.box(Vector3(0.0, 2.0, 0.0), Vector3(2.2, 1.6, 2.2), Models.fin(Color("#8a5a2c")))
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			s.box(Vector3(x * 1.2, 5.6, z * 1.2), Vector3(0.14, 6.0, 0.14), Models.fin(Color("#5a3a1c")))
-	return s.mesh()
 
 
 ## A boxing ring on the square, 6 m: the white canvas, a red and a blue corner, three ropes.

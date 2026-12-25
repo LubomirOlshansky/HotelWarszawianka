@@ -32,7 +32,7 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 | --- | --- |
 | Zamek Ujazdowski | inflatable boar tears loose with a man on the rope; winter: the castle gets knitted hats and a scarf, the last hat by helicopter |
 | Plac Zamkowy | the Mermaid Parade with a giant ball; winter: the Three Kings' procession with a dragon and camels |
-| Hala Mirowska | oranges spill from a van, orange balloon; winter: a bauble rolls down the street |
+| Hala Mirowska | boars walk off with the florists' sunflowers, cars crawl behind; winter: the 8 March tulip queue runs to a second van (version 1, spilled oranges and a rolling bauble, was turned down: F could not tell what they were) |
 | Legia | first a giant cloth SMACZNEGO! and a pudding, then a giant Warsaw flag with the Syrenka on the pitch and a scooter courier under it |
 | Footbridge | rowing eights and an old river boat |
 | Plac Zbawiciela | trams meet, small Fiats, an evening outside the bar; winter: Christmas trees on Fiats |
@@ -48,7 +48,7 @@ Offers, not orders: build one only when F has picked it. List with sources: http
 | Karowa | Rajd Barbórka's evening stage in December; in 2026 on snow and ice, one stranded car held up the last group |
 | Plac Konstytucji, Plac Zbawiciela | tram parade along Marszałkowska, 12 December 2026: 19 trams, a 1907 car in front, no stops for passengers |
 | Plac Trzech Krzyży, Plac Konstytucji | on the half marathon's course (March; 22,562 runners in 2026) |
-| Hala Mirowska | a couple of dozen flower stalls; men queue there on 8 March, tulips sell best |
+| Hala Mirowska | over 20 glazed flower pavilions since 14 October 2026; men queue there on 8 March, tulips sell best, and their parked cars jam the street (tvn24, 2019); chrysanthemums before All Saints; Christmas trees for sale in December |
 | Dworzec Wileński | Night of Museums in May: old buses about every 5 minutes (timetable of 2025) |
 | Vistula by the fountain park | Wianki in June: wreaths on the water, one of them 4 m wide; the page names no bridge |
 | Rynek | round ice rink about the Mermaid, up to 200 skaters, closed for an hour at 12, 15 and 18 |
