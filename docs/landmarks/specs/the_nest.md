@@ -70,7 +70,7 @@ By day and in rain: the Koszykowa glass takes the low sun and the clouds; on a w
 
 ## 8. Detail level and budget
 
-L2 (no night photo, so not L3), triangle budget 5600: a named exception to the L2 cap, because the start line of the street race looks straight at it. Estimate: 440 panes in about 750 pieces 1500, mullions and fins 800, stone 250, shops and words 700, terrace 300, roof 250, poster 300. Shots: tools/turntable.sh the_nest, tools/closeups.sh the_nest, the race camera (`--camview=7`) from x -1000, -975 and -940 on Koszykowa.
+L2 (no night photo, so not L3), triangle budget 5700: a named exception to the L2 cap, because the start line of the street race looks straight at it. Estimate: 440 panes in about 750 pieces 1500, mullions and fins 800, stone 250, shops and words 860, terrace 300, roof 250, poster 300. Shots: tools/turntable.sh the_nest, tools/closeups.sh the_nest, the race camera (`--camview=7`) from x -1000, -975 and -940 on Koszykowa.
 
 ## 9. Parts table
 
