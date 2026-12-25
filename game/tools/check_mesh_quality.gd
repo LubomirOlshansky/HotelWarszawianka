@@ -296,6 +296,10 @@ const BUDGET := {
 	"piekna_46": 1170,  # 2026-12-23 (docs/landmarks/specs/piekna_46.md), measured 970
 	"willa_struvego": 1280,  # 2026-12-23 (docs/landmarks/specs/willa_struvego.md), measured 1064
 	"mokotowska_25": 1150,  # 2026-12-23 (docs/landmarks/specs/mokotowska_25.md), measured 954
+	"mokotowska_13": 2000,  # 2026-12-24 (docs/landmarks/specs/mokotowska_13.md)
+	"mokotowska_15": 2000,  # 2026-12-24 (docs/landmarks/specs/mokotowska_15.md)
+	"mokotowska_15a": 1300,  # 2026-12-24 (docs/landmarks/specs/mokotowska_15a.md)
+	"jaworzynska_4": 60, "wyzwolenia_14a": 140, "wyzwolenia_16": 80,  # 2026-12-24: only the flues on their measured roofs
 	"koszykowa_35": 320,  # 2026-12-23: only the flues and dormers on its measured roof (landmarks/mdm_houses.gd)
 	"mokotowska_29a": 240,  # the same
 	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
@@ -754,7 +758,7 @@ const BUDGET := {
 	"dom_polonii": 4000,  # 2026-12-20: Dom Polonii whole (spec dom_polonii.md, L2 exception): porch, four-storey middle block, wings, full back
 	"arkady": 2600,
 	"kino_muranow": 16000,  # 2026-12-18 full rebuild: 170 m complex (stepped arcaded podium, 2 stairs, 2 corner pavilions, 2 4-storey 18-bay blocks, open vaulted arch, columns, fountain)
-	"zbawiciela": 3400,
+	"zbawiciela": 8000,  # 2026-12-24: the hero of a reel, rebuilt with all four gables, both chapels and the column ring of the towers.
 	"zbawiciela_plac": 12000,  # Arcades, Plan C, the retained street shells, the NW corner house and the yard walls (2026-12-11).
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)
@@ -865,6 +869,7 @@ const KNOWN := {
 	# rails of one colour crossing at the island's switches; the giant wall adverts hang on the city's own prefab blocks (2026-12-24)
 	"mw_onz": {"zfight": 59, "float": 98},
 	"koszykowa_35": {"float": 16}, "mokotowska_29a": {"float": 13},
+	"jaworzynska_4": {"float": 3}, "wyzwolenia_14a": {"float": 10}, "wyzwolenia_16": {"float": 5},  # 2026-12-24: the same, flues on the measured roof
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh

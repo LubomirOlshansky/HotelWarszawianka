@@ -5,11 +5,6 @@ extends "res://scripts/landmarks/shared.gd"
 ## 3D view and the 2018 laser heights (docs/landmarks/specs/<key>.md). The silver-roofed houses of
 ## Koszykowa and Mokotowska keep their measured shape and take their own colours, dormers and flues.
 ## Heights are metres over the house's lowest ground; plan points are world metres.
-const MH_CLEAR := Color(0, 0, 0, 0)
-const MH_GLASS := Color("#47535d")
-const MH_WHITE := Color("#eeebe3")
-const MH_ZINC := Color("#a9b2b8")
-const MH_FELT := Color("#4b4e54")
 
 const P44_RIDGE := [Vector2(-680.9, 1183.7), Vector2(-655.8, 1180.4)]
 const P44: PackedVector2Array = [Vector2(-680.1, 1190.2), Vector2(-655.0, 1187.0), Vector2(-655.8, 1180.4), Vector2(-656.6, 1174.3),
@@ -76,38 +71,7 @@ func _find_mdm_houses() -> void:
 		sites[-1]["roof_things"] = row[4]
 
 
-## One site over the mapped outlines that hold the anchors. The map drops its own house by the mean
-## of its corners and the measured roof by the middle of its box; a bent outline can leave either
-## point outside, so a small square on each joins the zone.
-func _mh_find(key: String, anchors: Array, rings: Array) -> bool:
-	var zones: Array = []
-	for at: Vector2 in anchors:
-		var ring := _tallest_at(at)
-		if ring.size() < 3:
-			return false
-		zones.append(ring)
-		var box := Rect2(ring[0], Vector2.ZERO)
-		for p in ring:
-			box = box.expand(p)
-		for middle: Vector2 in [_centre(ring), box.get_center()]:
-			# Even a middle just inside counts: the measured outline differs by half a metre.
-			zones.append(_square(middle, 1.2))
-	_add_site(key, zones)
-	if not rings.is_empty():
-		sites[-1]["box"] = sites[-1]["box"].grow(1.5)
-		var picks: Array[PackedVector2Array] = []
-		picks.assign(rings)
-		sites[-1]["pick_rings"] = picks
-	return true
-
-
 # --- shared by these houses only ---
-
-func _mh_front(ring: PackedVector2Array, edge: int, profile := "flats_warm") -> float:
-	var width := kit_front_out(ring[edge], ring[(edge + 1) % ring.size()], _out(ring, ring[edge], ring[(edge + 1) % ring.size()]))
-	kit_night(profile)
-	return width
-
 
 ## One wall of a ring whose top may slope: `ya` over the first corner, `yb` over the second.
 func _mh_wall(ring: PackedVector2Array, edge: int, ya: float, yb: float, colour: Color) -> void:
@@ -117,34 +81,6 @@ func _mh_wall(ring: PackedVector2Array, edge: int, ya: float, yb: float, colour:
 	_mode = M_STONE
 	_quad(Vector3(a.x, _g - 0.8, a.y), Vector3(b.x, _g - 0.8, b.y), Vector3(b.x, _g + yb, b.y), Vector3(a.x, _g + ya, a.y),
 			Vector3(out.x, 0.0, out.y), colour)
-
-
-## A seamed sheet slope between plan points in world metres: the eave a-b, the ridge d-c.
-func _mh_slope(a: Vector2, b: Vector2, c: Vector2, d: Vector2, ya: float, yb: float, yc: float, yd: float, colour: Color, step := 1.4) -> void:
-	_o = Vector2.ZERO
-	_a = Vector2.RIGHT
-	_b = Vector2.DOWN
-	kit_seamed_pitch(Vector3(a.x, _g + ya, a.y), Vector3(b.x, _g + yb, b.y), Vector3(d.x, _g + yd, d.y), Vector3(c.x, _g + yc, c.y), colour, step)
-
-
-## A flat roof behind a kerb: walls to `top`, the felt 0.45 m lower.
-func _mh_flat(ring: PackedVector2Array, foot: float, top: float, wall: Color, felt: Color, kerb: Color) -> void:
-	_prism(ring, _g + foot, _g + top, wall, MH_CLEAR, M_STONE)
-	_mode = M_STONE
-	_cap(ring, _g + top - 0.45, felt)
-	var inner := _ring_out(ring, -0.4)
-	for i in ring.size():
-		var j := (i + 1) % ring.size()
-		_wall(inner[j], inner[i], _g + top - 0.45, _g + top, -_out(ring, ring[i], ring[j]), kerb.darkened(0.15))
-	_strip(inner, ring, _g + top, kerb)
-
-
-## A box in world metres on a roof, its long side along `along`.
-func _mh_box(at: Vector2, along: Vector2, half: Vector2, y0: float, y1: float, colour: Color, top := MH_CLEAR) -> void:
-	_o = at
-	_a = along.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	_lbox(0.0, 0.0, half.x, half.y, _g + y0, _g + y1, colour, M_STONE, top)
 
 
 func _build_mh_kept(site: Dictionary) -> void:

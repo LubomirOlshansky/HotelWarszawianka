@@ -84,6 +84,8 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["rynek", "rynek_swieta"]},
 	{"key": "mdm_life", "script": preload("res://scripts/mdm_life.gd"), "node": "MdmLife", "tris": 22600, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "zbawiciela_square", "script": preload("res://scripts/zbawiciela_square.gd"), "node": "ZbawicielaSquare", "tris": 1600, "own": 0,
+			"solo": ["zbawiciela_plac"]},
 	{"key": "plac_powstancow", "script": preload("res://scripts/plac_powstancow.gd"), "node": "PlacPowstancow", "tris": 11000, "own": 0},
 	{"key": "krasinskich_square", "script": preload("res://scripts/krasinskich_square.gd"), "node": "KrasinskichSquare", "tris": 2900, "own": 0},
 	{"key": "krzyzy_square", "script": preload("res://scripts/krzyzy_square.gd"), "node": "KrzyzySquare", "tris": 60000, "own": 0},
