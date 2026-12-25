@@ -167,6 +167,7 @@ laneassist           quick
 lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
+lanelines            quick
 language             smoke
 life                 quick
 life-soak            local     slow

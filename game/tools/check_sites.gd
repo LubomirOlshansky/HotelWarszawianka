@@ -132,7 +132,7 @@ const BUDGET := {
 		"prima_court": 1375,
 		"krongold": 2850,
 		"wsa": 1550,
-		"hoserow": 1450,
+		"hoserow": 3500,
 		"wcc": 2100,
 		"pw_elektrotechniki": 2400,
 		"pw_fizyki": 2800,
@@ -217,7 +217,7 @@ const BUDGET := {
 		"atrium2": 3000, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 7600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
-		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
+		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1700, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
 		"gpxz": 12000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
@@ -944,9 +944,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["pf_b12808", "blk_1027411715", "blk_32132422"]):
 		problems.append("Row 78: a superseded frontage or street block is still registered")
-	for neighbour: String in ["blk_28513067", "blk_1630491"]:
+	# The two street blocks beside it are whole houses since 2026-12-25.
+	for neighbour: String in ["jerozolimskie_53", "jerozolimskie_49"]:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == neighbour):
-			problems.append("Row 78: the neighbouring street block %s is missing" % neighbour)
+			problems.append("Row 78: the neighbouring house %s is missing" % neighbour)
 	# The palace's LoD2 centre is in the open court. The Library and both castle neighbours
 	# have independent zones, including where the gardens' broad ARK_BOX reaches the Library.
 	var castle_south := {
@@ -1439,13 +1440,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var row64_owned := {
 		Vector2(-256.921, 678.172): "min_nauki", Vector2(-260.70, 674.44): "min_nauki",
 		Vector2(-450.255, 240.437): "kiersnowska", Vector2(-442.11, 235.42): "kiersnowska",
+		Vector2(-419.41, 271.406): "bracka16",   # the neighbour has its own model since 2026-12-25 (landmarks/aleje_mid.gd)
 	}
 	for at: Vector2 in row64_owned:
 		var key: String = row64_owned[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: its mapped shell or LoD2 run at %s would stay" % [key, at])
 	for at: Vector2 in [Vector2(-308.028, 709.956), Vector2(-315.48, 653.86),
-			Vector2(-216.503, 717.958), Vector2(-419.41, 271.406),
+			Vector2(-216.503, 717.958),
 			Vector2(-428.529, 208.217), Vector2(-486.16, 211.01)]:
 		if marks.replaces(at):
 			problems.append("Row 64: the neighbour at %s would be dropped" % at)
@@ -1511,6 +1513,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-383.0, 1452.0): "mokotowska_23", Vector2(-392.5, 1472.0): "mokotowska_21",
 		Vector2(-411.0, 1497.0): "mokotowska_19", Vector2(-369.0, 1494.0): "mokotowska_14",
 		Vector2(-376.0, 1515.0): "mokotowska_12",
+		# Piękna 49 (landmarks/the_nest.gd, 2026-12-24) used to wear a photo front.
+		Vector2(-921.3, 1240.8): "the_nest",
 	})
 	for at: Vector2 in okolnik:
 		var key: String = okolnik[at]

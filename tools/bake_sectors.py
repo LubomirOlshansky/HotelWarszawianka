@@ -153,6 +153,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Kolmex", "Prime Corporate Center",  # Row 215: upper L, shaft, wing and crown
               "Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji",  # Row 218
               "Dom Dziennikarza", "Allegro", "Katakumby",  # Row 219
+              "The Nest",  # Piękna 49 (landmarks/the_nest.gd)
               "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
               "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
@@ -165,6 +166,14 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
+    (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
+    (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
+    (-1015.7, 590.0, -1013.7, 592.0),  # jerozolimskie_49 (landmarks/jerozolimskie.gd)
+    (-993.5, 545.4, -991.5, 547.4),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
+    (-981.9, 552.2, -979.9, 554.2),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
+    (-1007.2, 563.9, -1005.2, 565.9),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
+    (-995.8, 570.0, -993.8, 572.0),  # jerozolimskie_47 (landmarks/jerozolimskie.gd)
     # Wronia 31 and the white homes behind it: nameless outlines (daszynski.gd, 2026-12-24)
     (-2650.0, 150.0, -2595.0, 225.0), (-2595.0, 105.0, -2495.0, 200.0),
     (-1728.2, -540.3, -1726.2, -538.3),  # mirow_market (landmarks/mirowska.gd)
