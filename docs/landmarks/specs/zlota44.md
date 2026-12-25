@@ -64,6 +64,14 @@ Map side from `python3 -I tools/massing_parts.py --at=-1478,315 --radius=45 --he
 
 ## 3. Facade, base to top
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| east | ul. Emilii Plater, Plac Defilad and the Palace | 90 | refs/zlota44/2.jpg, refs/zlota44/1.jpg, refs/zlota44/3.jpg | yes | the whole banded sail with its bend, the slanted cut down to the north, strips on the block behind it, the foot in the air over the lawn |
+| south-east | corner of Złota and Emilii Plater | 45 | refs/zlota44/street/map_1851971441634647.jpg, refs/zlota44/5.jpg | yes | the crease and the fold, the strips beside it; at the street the banded base block, its corner cut open over a glazed hall on white struts |
+| south | ul. Złota | 0 | refs/zlota44/5.jpg | yes | the narrow side: strips on the left, the folded band on the right up to the sharp tip |
+| north | yards towards ul. Sienna | 180 | none (no street photo reaches it; 3D views from the north and north-east read) | no | the short north fold with its bands, then vertical strips to the west |
+| west | yards towards al. Jana Pawła II | 270 | none (no street photo reaches it; 3D views from the west and south-west read) | no | the block in vertical strips, hanging out over a glazed foot |
+
 - **Base**: the podium's mapped parts in the same banded skin; the tower runs to the ground on
   the south and west.
 - **Shaft**: floors every 3.55 m; per floor a white cassette band (half the floor) and a glass
@@ -88,11 +96,27 @@ lean in it anyway, so the plan is OSM's. Aviation lights: three on the crown box
 | Crown top | #58788c lerped 60 % to #e4e8ea | M_STONE |
 | Garden | deck, beds, trees as Varso's terraces | M_STONE, M_PAVILION rail |
 
-## 6. Ground and night
+## 6. Ground
 
-The tower stands on the lowest ground under its plan (the site's `g`). At night the apartments
-light floor by floor (the skin's lit windows), the crown box stays dark glass, red lights on the
-crown and the tip. The garden is lit only by the city's light.
+The tower stands on the lowest ground under its plan (the site's `g`). The garden is lit only by the
+city's light.
+
+## 6a. Night and hours
+
+Night check: refs/zlota44/street/map_1851971441634647.jpg 2026-12-25 (the foot from the street); the tower itself was read on 2026-11-28 from F's five night photos from the Palace, see that update
+
+Family: edge and crown
+
+Profile: skin
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| edges | the crease from the slab's foot to the tip and the slanted top edges | red | dusk to dawn | `_zlota_led`, M_LAMP + 0.75 |
+| crown | the slab's bands, a gradient from the crease to the north | pale pink, blue, violet, red | dusk to dawn | S_SAIL in the shader |
+| lobby | the entrance on Złota and the strip under its canopy | warm white | dusk to dawn | `_zlota_foot`, M_PAVILION and M_LAMP |
+| aviation | the roof's corners and the tip | red | dusk to dawn | `_led` boxes, M_LAMP |
+
+By day and in rain: the low sun catches the pale bands and leaves the glass between them blue-grey; the wet street on Złota mirrors the lit entrance.
 
 ## 7. Detail level and budget
 

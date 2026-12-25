@@ -215,7 +215,6 @@ wtt.md
 zacheta.md
 zachodni_brzezek.md
 zielonoswiatkowy.md
-zlota44.md
 zwycieska.md
 zwycieska_klasztor.md
 zyletkowiec.md
