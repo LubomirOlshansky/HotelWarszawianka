@@ -16,3 +16,11 @@ Bench, prebuilt city, day, 1200 x 540, software renderer (a relative hint only; 
 | frame | 108.20 ms | 64.05 ms |
 | main pass triangles | 0.42 M | 0.26 M |
 | video memory | 452 MB | 348 MB |
+
+On a Nothing Phone 1 (Adreno 642L, e6d38689, car standing, 90 s), no shader link errors:
+
+| | Low, day | Blocks, day | Blocks, night |
+|---|---|---|---|
+| fps | 31.8 | 58.6 (the screen's 60 Hz) | 58.7 |
+| graphics chip | 19.7 ms | 5.1 ms | 5.2 ms |
+| scripts | 14.8 ms | 9.4 ms | 9.4 ms |
