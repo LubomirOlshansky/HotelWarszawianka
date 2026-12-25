@@ -816,7 +816,7 @@ const BUDGET := {
 	"pepeo_tower": 3000,  # 2026-12-22 whole building from photos (spec pepeo_tower.md): the L2 ceiling, set before the build
 	"atlas_tower": 2100,  # 2026-12-20 photo rebuild (spec atlas-tower.md, measured 1727 tris)
 	"zacheta": 720,
-	"zlota44": 2740,  # 2026-11-28 3D Tiles rebuild: 2280 measured + 20 % (spec zlota44.md, same number): back block + proud curved sail, thin-bar open crown, red leading + sloped top edge LEDs; +0 draw calls (was 2160 for 1659)
+	"zlota44": 1600,  # 2026-12-25 outline measured from the 3D view: 1310 measured + 20 % (spec zlota44.md; was 2740 for 2280 with the bar crown)
 	"zygmunt": 320,
 	# Towarowa 22 built as finished (2026-11-03): seven towers and blocks, the hall's steel frame,
 	# the pavilion, the park, the drone port and the gilded crane.

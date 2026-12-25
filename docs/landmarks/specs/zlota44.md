@@ -37,14 +37,14 @@ SW (-1488.5, 334.8), NW (-1501.1, 298.5), about 30 x 37 m.
 
 **Shape from the 3D view (2026-11-28 rebuild).**
 
-3D check: refs/zlota44/3dtiles/zlota44_top.png 2026-11-28 (with the orbit views refs/zlota44/3dtiles_upper/zlota44_h000..h315.png aimed at 125 m, and F's night photos from the Palace)
+3D check: refs/z44_hi/3dtiles/z44_hi_top.png 2026-12-25 (with the tower alone, without perspective, from 7 directions: refs/z44_ca and z44_cb; the volumes' present shape is in "Update 2026-12-25" at the end, this table's verdicts for the sail, the block, the tip and the crown are the 2026-11-28 build's)
 
 Map side from `python3 -I tools/massing_parts.py --at=-1478,315 --radius=45 --heights`; the volumes the 3D view shows that the map has no part for are the last rows. The table above (2026-11-02) is kept as history; this one is the shape now built.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| part at -1469, 315 | h 192.0 m (LoD2), 23 corners, 41 x 24 m, 167 m2 | the sail: curved blade round the E and S faces, ~2 m proud of the back block, concave E face, waist at ~58 m, sharp tip 192 m over the SE corner (h270, h315, h045) | fixed: was one lofted shape with the block; now a separate proud sail (`_zlota_sail`) |
-| part at -1477, 318 | h 180.0 m (OSM tag only), 9 corners, 38 x 32 m, 1094 m2 | the back block: straight W and N faces, flat roof at ~175 m with an open crown of thin bars to ~184 m (h045, h090, h180; LoD2 147-154 m is the roof well) | fixed: block with its own vertical-strip skin, flat roof 175 m, crown screen 184.5 m (`_zlota_back_block`, `_zlota_crown`) |
+| part at -1469, 315 | h 192.0 m (LoD2), 23 corners, 41 x 24 m, 167 m2 | the sail: a slab on the whole east side, one curve out-in-out, folded round the south above 90 m and round the north, its foot in the air at 36 to 38 m; tip 192.4 m | fixed 2026-12-25: was a face that stood straight in the north and only flared at the south-east tip (`_zlota_sail`) |
+| part at -1477, 318 | h 180.0 m (OSM tag only), 9 corners, 38 x 32 m, 1094 m2 | the back block: the same plan pushed 4.5 m west of the mapped outline from 33 m up, south face leaning in to 90 m and out again, solid parapet 183 to 187 m | fixed 2026-12-25: was a prism on the mapped outline with an open bar crown (`_zlota_back_block`) |
 | part at -1464, 306 | h 99.0 m (LoD2), 8 corners, 30 x 3 m, 71 m2 | a thin skin strip of the sail's lower part (3 m wide) | match: inside the sail's loft, not drawn alone |
 | part at -1471, 330 | h 99.0 m (OSM tag only), 9 corners, 20 x 3 m, 41 m2 | a thin skin strip of the sail's lower part (3 m wide) | match: inside the sail's loft, not drawn alone |
 | part at -1472, 291 | h 99.0 m (OSM tag only), 6 corners, 15 x 3 m, 29 m2 | a thin skin strip of the sail's lower part (3 m wide) | match: inside the sail's loft, not drawn alone |
@@ -59,8 +59,8 @@ Map side from `python3 -I tools/massing_parts.py --at=-1478,315 --radius=45 --he
 | part at -1512, 309 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
 | part at -1518, 345 | h 8.0 m (OSM tag only), 4 corners, 0 x 0 m, 0 m2 | a post of the street canopy along Złota | not ours: a street post the map draws |
 | part at -1523, 281 | h 4.3 m (OSM tag only), 9 corners, 17 x 7 m, 124 m2 | a small pavilion north-west on Złota | not ours: the map's building |
-| tip over the flat roof | (no part) | the sail's tip is a thin blade standing ~17 m over the back block's flat roof, seen from SW and N (h045, h180) | fixed: tip 192 m vs roof 175 m |
-| crown | (no part) | an open screen of many thin vertical bars on the N and W roof edges (night photo from the Palace, h180) | fixed: 0.42 m bars every ~1.55 m, 9.5 m tall, top rail; was a solid glass box |
+| tip over the flat roof | (no part) | the tip stands 9 m over the parapet, its back is one glazed slope | fixed 2026-12-25: tip 6.6 m east, 15.1 m south of (-1470, 313), was 7 m too far south |
+| crown | (no part) | no open screen: the strip facade runs up as a parapet round a roof sunk 3 to 6 m, full of plant | fixed 2026-12-25: the bars are gone |
 
 ## 3. Facade, base to top
 
@@ -309,3 +309,54 @@ Varso Tower's night red edge lines and lit spire lattice).
 - Varso Tower night pass (`_varso_pier_light`, `_varso_edge_lights`, `_varso_spire`): day-neutral
   `M_LAMP + 0.75` vertical red LED lines up piers and outer corners + red-lit spire lattice between
   warm-white dish rings and red tip; measured **3624 tris** (was 3614, budget 4300), +0 draw calls.
+
+## Update 2026-12-25 (the outline measured from the 3D view)
+
+F, looking at the before / after / real sheets of Rondo ONZ: Złota 44 has another shape on the side
+that looks at the Palace of Culture. He was right. The earlier passes had no level side view of the
+upper part. This one cut the tower out of the 3D view and looked at it without perspective from the
+south, south-east, east, north-east, north, west and south-west, so every edge could be read in
+metres in at least two views. Where this section and an older one differ, this one is what is built.
+
+What was wrong: the east face stood straight in the north and only its south-east corner flared; the
+tip leaned about 7 m too far south; there was no waist to the foot, the foot stood on the podium; the
+bands ran down the whole south face; the north fold was missing; the block stood on its mapped
+outline; the crown was an open screen of bars.
+
+Edges in metres east and north of (-1470, 313), by height over the ground (the full lists are the
+constants in `skyline.gd`, `ZLOTA_CREASE` and the ones after it):
+
+| height | crease (south-east) | north-east edge | bands end, north | bands end, south | block's south-west corner |
+| --- | --- | --- | --- | --- | --- |
+| foot of the slab | 6.7, -4.5 (38.5 m) | 6.7, 26.0 (36.4 m) | -5.0, 22.8 | none | -23.4, -20.7 (33 m) |
+| 60 | 2.1, -7.3 | 0.9, 24.5 | -8.8, 22.4 | none | -23.5, -19.3 |
+| 90 | -2.1, -10.9 | -3.3, 23.7 | -21.7, 19.1 | -16.6, -15.6 | -24.0, -17.7 |
+| 120 (the waist) | -2.8, -12.8 | -4.2, 24.4 | -21.8, 19.1 | -19.0, -18.6 | -23.7, -19.3 |
+| 150 | -0.7, -13.9 | -2.3, 26.0 | above the cut | -17.9, -19.4 | -23.3, -20.8 |
+| top | 6.6, -15.1 (192.4 m) | -1.9, 26.5 (157 m) | -20.1, 19.6 (143 m) | -15.1, -20.0 (175 m) | -22.6, -22.4 (183 m) |
+
+Volumes and faces:
+
+1. **The slab** (`_zlota_sail`): east face, both folds, its own 2.4 m thickness beside the leg, a
+   plain underside over the lawn. White bands (S_SAIL, pale glass colour).
+2. **The leg** (`_zlota_leg`): under the south fold, 0 to 90 m, a face of vertical strips that leans
+   out to the east by 13 m on its way down; a triangle of gridded glass between it and the slab; a
+   gridded glass storey under the slab.
+3. **The block** (`_zlota_back_block`): strips on the west, the north and the east face over the cut;
+   on the south a corner of strips and then a tall slot of dark glass that sets the sail off; a
+   flat underside at 33 m, 4.5 m out over the west pavement; the foot in banded glass.
+4. **The cut**: one glazed slope from the tip to 157 m at the north-east and 143 m round the corner.
+5. **The roof**: a deck at 180.5 m inside the parapet with one plant block, a duct ring, two rows
+   of air handling units.
+
+Colour: the sail's glass and the block's glass are darker than before, and the strips cover about
+45 % of the block instead of 55 % (constants in S_SAIL, no new code).
+
+Night: unchanged family (a landmark with its own LED bands). The gradient starts at the crease and
+goes red to the north; the new north fold takes the red end. The leg, the slot and the block stay dark
+with scattered warm windows. No night photo of the north side was found, so its light is a guess.
+
+Budget: measured 1310 tris (was 2280), budget 1600; no new draw call or material.
+
+Second look (art-director, did not build it): shape east 5, south-east, north-east, north and west 4,
+south and south-west 3 for the missing dark slot and the too white block; both are built since.
