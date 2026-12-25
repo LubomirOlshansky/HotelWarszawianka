@@ -5,6 +5,7 @@
 ## Backlog
 - fixed: Al. Jerozolimskie 57 to 63 stood one house too far west and carried the wrong house numbers
 - fixed: Centralna's roof was a flat checkered lid
+- fixed: a house with a card registered after a house without one opened its neighbour's card when tapped; the card's number now comes from the card list itself
 - found: Centralna's taxi and car park rows have far fewer parked cars than the orthophoto (map data, joined map change)
 - found: the tram stop Dworzec Centralny has two shelters in the game, four on the street (map data)
 - found: roofs of the ordinary houses behind the row are brown, the real ones are grey (map data)

@@ -51,6 +51,12 @@ func _find_jerozolimskie() -> void:
 		sites[-1]["box"] = sites[-1]["box"].grow(2.0)
 		if not row[2].is_empty():
 			sites[-1]["replaces_photo_fronts"] = row[2]
+		# Party walls: a tap reads the mapped outlines, not the triangles that reach over the next house.
+		var picks: Array[PackedVector2Array] = []
+		for ring: PackedVector2Array in sites[-1]["zone"]:
+			if ring.size() > 4 or ring[0].distance_to(ring[2]) > 6.0:
+				picks.append(ring)
+		sites[-1]["pick_rings"] = picks
 
 
 # --- the avenue's frame ---------------------------------------------------------------------------

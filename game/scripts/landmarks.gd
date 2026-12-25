@@ -2489,9 +2489,9 @@ func _init(builder, map_data: Dictionary) -> void:
 				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
 		if s.has("gone"):
 			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
-		if s["key"] == "smolna23" or s.has("pick_rings"):
-			# Earlier quiet sites count in sites but have no info card.
-			s["pick_id"] = info.size() + 1
+		# The card's place in `info`, not the site's in `sites`: quiet sites before it have no card, and
+		# counting them gave eight houses on Aleje Jerozolimskie their neighbour's card (2026-12-25).
+		s["pick_id"] = info.size() + 1
 		info.append(entry)
 
 
@@ -3189,8 +3189,7 @@ func _find_sites() -> void:
 	if not sites.is_empty() and sites[-1]["key"] == "lawrynowicz":
 		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": LW_BRICK, "roof": Color("#6c6a66")}
 	# The Sisters of Charity on Tamka (F's photos, 2026-11-15): LoD2's mass in white plaster and green
-	# copper, the turret is ours. Sites with a card stay before the quiet ones below: the cards
-	# (`info`) skip quiet sites, so a carded site after one gets another site's picking id.
+	# copper, the turret is ours.
 	var szt := _outline_at(SZT_AT)
 	if szt.size() >= 3:
 		_add_site("szarytki", [szt])
@@ -3281,7 +3280,6 @@ func _find_sites() -> void:
 		if not sites.is_empty() and sites[-1]["key"] == "solec_dom":
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
 	# F (2026-11-24): Mirek's tuning workshop, since 2026-12-22 on the empty plot on Emilii Plater (garage.gd's place).
-	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
 	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_run(&"_find_niecala7", [])
@@ -3449,14 +3447,13 @@ func _find_sites() -> void:
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
 	_run(&"_find_zbawiciela_houses", [])
-	# Quiet houses that replace photo fronts: after every site with a card (they would shift its
-	# picking ID), before the fronts they replace.
+	_run(&"_find_jerozolimskie", [])
+	# Quiet houses that replace photo fronts: before the fronts they replace.
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
-	_run(&"_find_jerozolimskie", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -3550,7 +3547,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
 		# Narrow adjoining parcels use the footprint at each pick cell centre.
 		# Marking a whole triangle's bounds there could give the next house's card.
-		_id = 0 if s.has("pick_rings") else k + 1
+		_id = 0 if s.has("pick_rings") else int(s.get("pick_id", 0))
 		_r2 = {"site": key}
 		_walls.clear()
 		_caps.clear()
@@ -4587,7 +4584,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				# Triangle bounds from the angled party walls cross the neighbouring roofs.
 				_id = 0
 				var footprint: PackedVector2Array = _run(StringName("_build_" + key), [s])
-				_id = k + 1
+				_id = s["pick_id"]
 				_mark_zone({"box": s["box"], "zone": [footprint]})
 			"sowa":
 				_run(&"_build_sowa", [s])
