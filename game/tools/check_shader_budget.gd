@@ -29,9 +29,9 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
-const FILM_ONLY := ["film_car.gdshader"]
+const FILM_ONLY := ["film_car.gdshader", "promo_glow.gdshader", "promo_mist.gdshader", "promo_pane.gdshader"]
 ## The scripts of the same kind.
-const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd"]
+const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd", "promo_reel_mlotek.gd", "promo_dance.gd", "promo_mist.gd"]
 ## The largest const table either building shader may hold (build 21 shipped 16-row ones). The 64-row
 ## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
 const TABLE_ROWS := 16

@@ -761,7 +761,6 @@ var _shutter_t := 0.0
 var _hour := 12.0
 var _weekday := 5
 var _days := 0
-var _cafe_t := 0.0
 var _dn := 0
 var _dbox := AABB()
 var _move_n := 0
@@ -810,7 +809,6 @@ var _reach2 := 0.0
 var _bikes_moved := false
 var _ball_slot := -1
 var _bbox := AABB()
-var _bikes_n := 0
 var _kolka_slot := -1
 var _hyrax_slot := -1
 ## Kolka's members as last written (each at 7.5 Hz, as the runners: half of them a step).
@@ -2206,7 +2204,7 @@ func tick(step: float) -> void:
 	# The skaters at Pomnik Kościuszkowców: on the plaza by day and evening when the view is near.
 	_skate_on = amount > 0.0 and in_hours(SKATE_HOURS, _hour) and eye.distance_to(SKATE_C) < SKATE_R
 	near_fixed = near_fixed or _skate_on
-	_rink_on = amount > 0.0 and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
+	_rink_on = amount > 0.0 and _xmas() and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
 	near_fixed = near_fixed or _rink_on
 	var kolka_near := kphase != "" and not _kolka.is_empty() and eye.distance_to(_kolka_centre()) < NEAR_R + 200.0
 	if _banner != null:
@@ -3558,12 +3556,18 @@ func _hyrax_loop() -> void:
 
 # --- Schodki nad Wisłą, Phase B (boulevard_life.gd) ---------------------------------------------
 
+## The Christmas set stands (map_builder.gd `show_xmas`): the rink, the market and Wiecha's lights have people.
+func _xmas() -> bool:
+	return map == null or map.get(&"xmas_shown") != false
+
+
 ## The view is near the steps and the street life is up at this hour.
 func _blvd_near(eye: Vector2) -> bool:
 	_blvd_on = amount > 0.0 and BoulevardLife.active(_hour) and eye.distance_to(BoulevardLife.C) < BoulevardLife.NEAR_R
 	_kl_on = amount > 0.0 and not _blvd_on and KladkaLife.near(eye, _hour)
-	var wx_near := amount > 0.0 and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
-	_jm_on = amount > 0.0 and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
+	var xmas := _xmas()
+	var wx_near := amount > 0.0 and xmas and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
+	_jm_on = amount > 0.0 and xmas and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
 			and not (wx_near and eye.distance_to(WiechaLife.centre()) < eye.distance_to(JarmarkLife.centre()))
 	_wx_on = wx_near and not _jm_on
 	_nb_on = amount > 0.0 and not (_blvd_on or _kl_on or _jm_on or _wx_on) and NorblinLife.near(eye, _hour)
@@ -3799,33 +3803,7 @@ func _kolka_centre() -> Vector2:
 	return Vector2((a[0] as Vector3).x, (a[0] as Vector3).z)
 
 
-## The club's members now: gathered at the start, running in rows of three, back at the start.
-func kolka_figures(car2: Vector2) -> Array:
-	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
-	_kolka_members(int(cal.get("date", 0)))
-	var out: Array = []
-	var length: float = _kolka["len"]
-	var lead := _kolka_lead(length)
-	var still := _kolka_state == "gather" or lead >= 2.0 * length
-	for m: Dictionary in _kolka["members"]:
-		if still:
-			var a: Array = _kolka_at(0.0)
-			var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2.from_angle(float(m["a"])) * (1.5 + int(m["row"]) * 0.5)
-			if car2 != Vector2.INF:
-				q = clear_of_car(q, car2)
-			out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), float(m["a"]) + PI, m["shirt"], m["tr"]])
-			continue
-		var s := clampf(lead - int(m["row"]) * 1.3 - float(m["back"]), 0.0, 2.0 * length)
-		var a: Array = _kolka_at(s)
-		var dir: Vector2 = a[1]
-		var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2(-dir.y, dir.x) * float(m["lat"])
-		if car2 != Vector2.INF:
-			q = clear_of_car(q, car2)
-		out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), atan2(-dir.x, -dir.y), m["shirt"], m["tr"]])
-	return out
-
-
-## Kolka's members into the step's guest lists (kolka_figures without its arrays; the date as the
+## Kolka's members into the step's guest lists (the date as the
 ## last tick read it), each also kept in _kf_pos and _kf_yaw.
 func _kolka_figs(car2: Vector2) -> void:
 	_kolka_members(_date)

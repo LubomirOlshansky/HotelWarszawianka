@@ -50,41 +50,9 @@ const JM_WIRE := Color("#2b2c2f")
 const JM_RAINBOW := [Color("#e8333a"), Color("#f08a24"), Color("#f2d230"), Color("#4cc35a"), Color("#2fa8e0"),
 		Color("#3a5be0"), Color("#9a4ad8")]
 
-## Every other object of the official map at its georeferenced spot (u, v): the box's bottom through
-## the homography, a ride's radius back. Placeholder anchors for the kit's new models
-## (landmarks/jarmark_kit.gd wires them: the kurant, the tree carousel, the castle stage, the food
-## zone, the fun house, the bars, the photo booths...) and the source for the constants below.
-const JM_PLAN := {
-	"wejscie-01": Vector2(176.8, -8.4), "wejscie-02": Vector2(226.2, -5.6), "wejscie-03": Vector2(271.0, -9.4),
-	"wejscie-04": Vector2(161.4, 16.3), "wejscie-05": Vector2(161.1, 38.8), "wejscie-06": Vector2(91.6, 23.9),
-	"wejscie-07": Vector2(270.2, 29.4), "wejscie-08": Vector2(267.6, 73.0), "wejscie-09": Vector2(136.2, 95.7),
-	"wejscie-10": Vector2(86.4, 133.6), "metro-1": Vector2(226.5, 20.3), "metro-3": Vector2(142.4, -24.3),
-	"metro-2": Vector2(227.5, -21.4), "p2-l": Vector2(170.5, 86.7), "kontenery-na-odpady": Vector2(239.4, 88.8),
-	"wino-1": Vector2(177.6, 87.3), "strefa-gastronomiczna": Vector2(193.0, 89.2), "bar-1": Vector2(158.9, 67.8),
-	"p1-k": Vector2(205.6, 87.9), "kiosk-k1": Vector2(214.4, 86.3), "wino-4": Vector2(141.4, 44.6),
-	"wino-5": Vector2(151.3, 44.2), "bar-2": Vector2(225.2, 64.3), "wino-3": Vector2(216.1, 51.6),
-	"wino-2": Vector2(264.5, 64.4), "bar-4": Vector2(186.1, 23.2), "kiosk-k2": Vector2(265.1, 53.1),
-	"wino-6": Vector2(216.7, 21.5), "bar-3": Vector2(265.3, 41.3), "plac-zabaw": Vector2(48.6, 129.5),
-	"trybuna": Vector2(79.9, 100.8), "karuzela-wenecka": Vector2(134.8, 124.4),
-	"namiot-piernikowy": Vector2(120.0, 84.2), "fotel-mikolaja-zet": Vector2(135.5, 83.9),
-	"koszykowka-2": Vector2(152.4, 87.7), "koszykowka-1": Vector2(160.9, 87.2),
-	"labirynt-swiateczny": Vector2(118.1, 63.9), "karuzela-widokowa": Vector2(137.7, 63.2),
-	"sciana-murali": Vector2(130.3, 46.1), "karuzela-filizanki": Vector2(101.3, 25.8),
-	"carnival-2": Vector2(226.2, 72.2), "carnival-1": Vector2(231.9, 71.9), "budka-telefoniczna": Vector2(250.0, 70.9),
-	"carnival-3": Vector2(199.2, 32.4), "automaty-pluszaki": Vector2(216.4, 30.2),
-	"karuzela-choinka": Vector2(198.6, 9.8), "carnival-4": Vector2(210.5, -5.7), "kurant": Vector2(243.4, 7.2),
-	"fotobudka-1": Vector2(60.0, 135.2), "fotobudka-2": Vector2(129.8, 99.8), "bankomat-1": Vector2(129.4, 98.3),
-	"fotobudka-3": Vector2(146.2, 73.6), "fotobudka-6": Vector2(118.9, 44.9), "medycyna": Vector2(229.6, 44.8),
-	"dla-pracownikow-2": Vector2(234.9, 44.1), "ochrona": Vector2(232.0, 41.5),
-	"serwis-sprzatajacy": Vector2(235.5, 40.8), "punkt-m": Vector2(164.9, 8.6), "wc-damskie-2": Vector2(239.3, 40.8),
-	"wc-damskie-1": Vector2(241.8, 40.5), "wc-meskie-2": Vector2(245.2, 40.6), "wc-meskie-1": Vector2(247.9, 40.3),
-	"dla-pracownikow": Vector2(250.6, 40.2), "tech-supp": Vector2(166.0, -0.4), "biuro": Vector2(175.8, -0.0),
-	"fotobudka-5": Vector2(264.1, 36.7), "bankomat-2": Vector2(264.1, 34.5), "fotobudka-4": Vector2(223.6, 12.2),
-	"bankomat-3": Vector2(223.5, 5.7), "domek-mikolaja": Vector2(246.6, 70.8),
-}
 
 ## Every placed object of the market by name (gen_anchors.py, 2026-11-21): [kit builder, u, v, quarter, arg].
-## The official map's labelled objects (JM_PLAN), its unlabelled decorations read by eye (+-2 m) and the
+## The official map's labelled objects, its unlabelled decorations read by eye (+-2 m) and the
 ## photo details F asked for. An empty builder is a reference point or a thing jarmark.gd builds itself;
 ## "led_figure_hung" is led_figure 5 m up. `_jm_kit_objects` builds each one whose builder the kit has.
 const JM_ANCHORS := {
@@ -248,7 +216,6 @@ const JM_ANCHORS := {
 	"led-angel-9-3a": ["led_figure", 83.5, 31.3, 2, 1],
 	"led-angel-9-3b": ["led_figure", 83.5, 35.1, 0, 1],
 }
-const JM_HEXBAR := JM_KURANT
 ## The south gate's sign and GRZANIEC booth (F's drone img4); the LED hat stands 16 m towards the
 ## street from it. Strings and figures keep clear of both.
 const JM_SOUTH_GATE := Vector2(258.5, 66.0)

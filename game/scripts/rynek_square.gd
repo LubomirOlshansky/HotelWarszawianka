@@ -6,9 +6,10 @@ extends "res://scripts/place.gd"
 ##     on the setts, a horse cab waiting in the west corner and a barrel organ in the north one;
 ##  2. strollers who walk: along the house fronts and round the inside of the market. One MultiMesh, up
 ##     only while the view is within ACTIVE_R of the fountain, and not built with --life=0.
-## The 58 café parasols that stood open beside the ice are gone: the market has the square all year
-## until the seasons plan takes it down; the summer cafés (eight white octagons on the Barss side, white
-## tents on the Kołłątaj side) belong to that change.
+## All of it but the benches goes with the market (Place.pour_xmas, map_builder.gd `show_xmas`): people in
+## winter coats round a rink that isn't there would make no summer. The 58 café parasols that stood open
+## beside the ice are gone; the summer cafés (eight white octagons on the Barss side, white tents on the
+## Kołłątaj side) are still to be built (Place.pour_summer).
 ## Everything that stands still is poured, so it adds no draw call. Only the horse cab is solid.
 ##
 ## Frame: the market's (landmarks/old_town_xmas.gd XM_YAW), `u` along the square from the Dekert side (-)
@@ -84,9 +85,11 @@ func build() -> void:
 	_square_crowd(st)
 	_cab(st)
 	_organ(st)
+	pour_xmas(st, true, "RynekLife", FOUNTAIN)
+	var benches := _tool()
 	for b: Array in BENCHES:
-		Props.add_long_bench(st, _at(b[0], b[1], float(b[2])), 2.2)
-	pour(st, true, "RynekLife", FOUNTAIN)
+		Props.add_long_bench(benches, _at(b[0], b[1], float(b[2])), 2.2)
+	pour(benches, true, "RynekBenches", FOUNTAIN)
 	if bool(ctx.get("life", true)):  # --life=0, as for the skaters (city_life.gd): the crowd's cost in one build
 		_build_walkers()
 	set_process(_walkers != null)
@@ -263,7 +266,7 @@ func _cab(st: SurfaceTool) -> void:
 	cs.shape = box
 	body.add_child(cs)
 	body.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.2, -1.4))
-	part(body)
+	part_xmas(body)
 
 
 ## The barrel organ of the Old Town with its player and the green parrot that draws fortunes.
@@ -341,8 +344,8 @@ func _process(dt: float) -> void:
 	if _walkers == null:
 		return
 	var focus: Callable = ctx.get("focus", Callable())
-	var near := true
-	if focus.is_valid():
+	var near := xmas_shown()
+	if near and focus.is_valid():
 		var at: Vector3 = focus.call()
 		near = Vector2(at.x, at.z).distance_to(FOUNTAIN) < ACTIVE_R
 	_walkers.visible = near

@@ -979,6 +979,7 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	var t := Time.get_ticks_usec()
 	_worked = true
 	root.visible = false
+	map.show_xmas_in(root)
 	sector_ready.emit(root)
 	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
 	var slices: Array = root.get_meta("map_slices", [])
@@ -1093,6 +1094,7 @@ func _finish(key: Vector2i) -> void:
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
 	_window_max = 0
+	map.show_xmas_in(root)  # again: a switch misses the pieces that wait in the queue
 	sector_ready.emit(root)
 	map.apply_sector_detail(root)
 	if log:
@@ -1242,13 +1244,6 @@ func _view_box(cam: Camera3D) -> void:
 	if lo.x <= hi.x:
 		_view_rect = Rect2(lo, hi - lo)
 		_view_ok = true
-
-
-## The loading fix: whether the sector's square, grown by `grow`, meets `rect`.
-func _square_meets(key: Vector2i, grow: float, rect: Rect2) -> bool:
-	var x0 := key.x * SECTOR - grow
-	var z0 := key.y * SECTOR - grow
-	return x0 < rect.end.x and x0 + SECTOR + 2.0 * grow > rect.position.x and z0 < rect.end.y and z0 + SECTOR + 2.0 * grow > rect.position.y
 
 
 ## The west-sectors fix (2026-11-01): the views a look at a new target will show (camera_shots.gd:

@@ -830,6 +830,16 @@ class Driver:
 	var race_boost := 1.0
 	## Seconds of following room used by the racer braking model.
 	var race_headway := RACE_HEADWAY
+	## Race craft (race_craft.gd, a closed race): it says where beside the racing line this racer drives
+	## (`craft_beside`, m to the right, within `craft_span`), the other racer or the player's car it brakes for
+	## (`craft_gap`, `craft_v`) and its straight-line speed now (`craft_pace`). Two racers with it leave each
+	## other to it; the town's cars and the junctions stay this script's.
+	var craft := false
+	var craft_beside := 0.0
+	var craft_span := Vector2.ZERO
+	var craft_gap := INF
+	var craft_v := 0.0
+	var craft_pace := 1.0
 	var pass_t := 0.0
 	var pass_off := 0.0
 	## Racer mode: the seconds it still holds the lane it has just moved to (RACE_LANE_HOLD).
@@ -2432,6 +2442,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.away_debt = 0.0
 	d.away_pace = 1.0
 	d.race_headway = RACE_HEADWAY
+	d.craft = false
 	if not d.persistent:
 		_clear_racer(d)
 		d.race_boost = 1.0
@@ -2663,6 +2674,7 @@ func stop_racing(d: Driver) -> void:
 		d.recovery.pause(d)
 		d.recovery = null
 	d.race_headway = RACE_HEADWAY
+	d.craft = false
 	d.squeeze = 0.0
 	_pass_end(d, 0.0)
 	d.cross_ignore = 0.0
@@ -3199,7 +3211,7 @@ func _junction_conflicts() -> void:
 			var q := junction_cars[b]
 			# Followers in one lane keep their gap by the lane; two curves merging into one lane
 			# (two turn lanes into one) are both registered there, side by side: checked here.
-			if q.reg == p.reg and not (p.in_conn and q.in_conn and p.lane != q.lane):
+			if q.reg == p.reg and not (p.in_conn and q.in_conn and p.lane != q.lane) or (p.craft and q.craft):
 				continue
 			var qf := Vector2(-sin(q.yaw), -cos(q.yaw))
 			# The traffic loop (2026-10-30): the other car's body and where it goes in the next
@@ -4393,6 +4405,8 @@ func _drive(d: Driver, dt: float) -> void:
 		v0 *= 1.0 - SNOW_SLOW * snow
 	if racer and d.race_top > 0.0:
 		v0 = boosted(d, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share * d.race_effort)
+		if d.craft:
+			v0 *= d.craft_pace
 		if d.crazy > 0:
 			v0 = minf(v0, graph.e_speed[e] * CRAZY_OVER[d.crazy])
 	if d.v_cap > 0.0:
@@ -4522,6 +4536,8 @@ func _drive(d: Driver, dt: float) -> void:
 				d.shoulder = 0.0
 			else:
 				side_to = d.off + rel.dot(RaceLine.right(way)) + d.shoulder * ((d.size.x + PLAYER_WIDE) * 0.5 + SIDE_CLEAR + 0.1)
+		elif d.craft and d.swerve == 0.0:
+			side_to += d.craft_beside
 		elif d.move_state < Manners.Move.SIGNAL_AND_CHECK and (d.swerve != 0.0 or d.swerve_now != 0.0):
 			if d.way_t > 0.0:
 				# Between the cars that make way for its siren (siren_way.gd kept it on the road).
@@ -4559,7 +4575,7 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_parked = false
 		else:
 			for o: Driver in _lane_cars[lane_id]:
-				if o != d and o.ls > d.ls:
+				if o != d and o.ls > d.ls and not (d.craft and o.craft):
 					var g: float = o.ls - d.ls - (o.length + d.length) * 0.5
 					if g < gap:
 						gap = g
@@ -4599,7 +4615,7 @@ func _drive(d: Driver, dt: float) -> void:
 			# ... and any car sees a racer that is out of its lane, or stands, by where it is
 			# (and waits for it no longer than for a crossing car: `cross_wait`).
 			for r in _racers_out:
-				if r == d or r.reg == lane_id or (by_place and r.edge == e and not r.in_conn) or (racer and r.v < 1.0):
+				if r == d or r.reg == lane_id or (d.craft and r.craft) or (by_place and r.edge == e and not r.in_conn) or (racer and r.v < 1.0):
 					continue
 				var r_rel := Vector2(r.pos.x - d.pos.x, r.pos.z - d.pos.z)
 				if r_rel.length_squared() > OUT_SEE * OUT_SEE or absf(r.pos.y - d.pos.y) > 2.5:
@@ -4633,6 +4649,8 @@ func _drive(d: Driver, dt: float) -> void:
 					# (Step 4b: a car on another street's curve into that lane is not in front of a
 					# racer by the lane's metres: it is where it is, `_race_cross` looks at it.)
 					if by_place and d.crazy == 0 and o.in_conn and o.edge != e:
+						continue
+					if d.craft and o.craft:
 						continue
 					if g < gap:
 						gap = g
@@ -4743,7 +4761,14 @@ func _drive(d: Driver, dt: float) -> void:
 				gap = hg
 				lead_v = 0.0
 				controlled = true
-		if player_on_road and not d.ghost and not releasing:
+		if d.craft:
+			if d.craft_gap < gap:
+				gap = d.craft_gap
+				lead_v = d.craft_v
+				binding_lead = null
+				binding_next = false
+				controlled = false
+		elif player_on_road and not d.ghost and not releasing:
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			if rel.length_squared() < (1600.0 if d.chase else 900.0):
 				var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
@@ -4825,7 +4850,9 @@ func _drive(d: Driver, dt: float) -> void:
 		var queued := gap <= RACE_GAP + 0.5 and Recovery.controlled_queue(self, binding_lead if crossing_lead == null else crossing_lead)
 		var control_gap := minf(red, yield_gap)
 		d.recovery.waiting_for_control = queued or (control_gap < INF and control_gap <= maxf(gap, MIN_GAP + 0.5))
-	if can_release and not d.recovery.short_waits and not releasing and d.squeeze <= 0.0:
+	# (Held by another racer or the player's car on the move: race craft finds the way past. One that stands is an obstacle.)
+	var crafted := d.craft and gap == d.craft_gap and (d.v > 0.5 or d.craft_v > 1.0)
+	if can_release and not d.recovery.short_waits and not releasing and d.squeeze <= 0.0 and not crafted:
 		var blocker := binding_lead
 		if blocker == null and recovery_obstacle != 0:
 			blocker = instance_from_id(recovery_obstacle) as Driver
@@ -4874,7 +4901,7 @@ func _drive(d: Driver, dt: float) -> void:
 		gap = yield_gap
 		lead_v = 0.0
 		controlled = true
-	if ladder and not releasing and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead if crossing_lead == null else crossing_lead,
+	if ladder and not releasing and not crafted and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead if crossing_lead == null else crossing_lead,
 			player_gap, red, yield_gap, cut_wait,
 			recovery_departure, recovery_obstacle, crawl_room < INF and crawl_room > 0.0):
 		return
@@ -4905,7 +4932,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# (A patrol keeps behind the car it chases, street_pursuit.gd: it is no slow car to pass.)
 		var chased := d.lights and binding_lead != null and binding_lead.flees
 		_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
-		if d.race_block > 0.0:
+		if d.race_block > 0.0 and not d.craft:
 			_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):
 		_overtake(d, leader_gap, dt)
@@ -4949,6 +4976,8 @@ func _drive(d: Driver, dt: float) -> void:
 			# (The band limits the slide. An offset outside it already is left there: a racer that
 			# changed lane in the daze of a mistake was put 2.6 m sideways in one frame, race bench.)
 			d.off = clampf(d.off + d.slide * dt, minf(d.off, d.off_target - SHOVE_ACROSS), maxf(d.off, d.off_target + SHOVE_ACROSS))
+			if d.craft:
+				d.off = clampf(d.off, d.off_target + d.craft_span.x, d.off_target + d.craft_span.y)
 		d.slide = move_toward(d.slide, 0.0, SLIDE_DECEL * dt)
 		d.off_v = 0.0
 	else:
@@ -5090,7 +5119,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# (In a junction's curve it comes back to its line, or steers round a car that stands with
 		# its side in the way, SWERVE_*.)
 		if d.in_conn and crawl_room == INF:
-			d.line_dyn = _side_step(d, d.line_dyn, d.swerve, dt)
+			d.line_dyn = _side_step(d, d.line_dyn, d.craft_beside if d.craft and d.swerve == 0.0 else d.swerve, dt)
 			d.swerve_now = d.line_dyn if d.swerve != 0.0 else 0.0
 		elif not d.in_conn:
 			d.line_dyn = d.off - graph.lane_offset(e, d.lane)
@@ -5649,7 +5678,7 @@ func _race_cross_look(d: Driver) -> bool:
 	var here := Vector2(d.pos.x, d.pos.z)
 	_rc_near.clear()
 	for q in junction_cars:
-		if q == d or absf(q.pos.y - d.pos.y) > 2.5:
+		if q == d or absf(q.pos.y - d.pos.y) > 2.5 or (d.craft and q.craft):
 			continue
 		# Racer AI step 6b part 1b, the night club's pack (several racers with plans in one race;
 		# never the test player's car, so a race of one is as before): another of them behind it
@@ -5845,7 +5874,7 @@ func _race_gap(d: Driver, lat: float, lat_to: float) -> void:
 	var lane0 := graph.e_lane0[e]
 	for k in graph.e_lanes[e]:
 		for o: Driver in _lane_cars[lane0 + k]:
-			if o == d or o.ls <= d.ls:
+			if o == d or o.ls <= d.ls or (d.craft and o.craft):
 				continue
 			var g: float = o.ls - d.ls - (o.length + d.length) * 0.5
 			if g >= _rg_gap:
@@ -5900,7 +5929,7 @@ func _side_room(d: Driver, lat: float, to: float) -> float:
 	var lane0 := graph.e_lane0[e]
 	for k in graph.e_lanes[e]:
 		for o: Driver in _lane_cars[lane0 + k]:
-			if o != d and absf(o.ls - d.ls) < (o.length + d.length) * 0.5 + 1.0:
+			if o != d and absf(o.ls - d.ls) < (o.length + d.length) * 0.5 + 1.0 and not (d.craft and o.craft):
 				_side_limit(d, _lat_of(o, e) - dev, o.size.x)
 	var rev := graph.e_reverse[e]
 	if rev >= 0 and minf(to, d.off) + dev - d.size.x * 0.5 < graph.lane_offset(e, 0) - graph.e_lw[e] * 0.5:
@@ -5910,7 +5939,7 @@ func _side_room(d: Driver, lat: float, to: float) -> float:
 				var dd: float = at - o.ls
 				if dd > -(o.length + d.length) * 0.5 - 1.0 and dd < (o.length + d.length) * 0.5 + 1.0 + (d.v + o.v) * 0.4:
 					_side_limit(d, _lat_at(e, graph.e_len[e] - o.ls, Vector2(o.pos.x, o.pos.z)) - dev, o.size.x)
-	if _player_on_level(d):
+	if _player_on_level(d) and not d.craft:
 		var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 		if rel.length_squared() < 100.0:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))

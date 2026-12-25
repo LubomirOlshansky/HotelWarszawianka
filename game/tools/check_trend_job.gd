@@ -633,10 +633,6 @@ func _abort() -> void:
 	hud.abort_pressed.emit()
 
 
-func _ph() -> int:
-	return tj.phase
-
-
 func _is_phase(ph: int) -> bool:
 	return tj.phase == ph
 

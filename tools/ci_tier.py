@@ -65,7 +65,8 @@ QUICK_TOOLS = ["tools/%s" % name for name in [
     "chair3d/*", "chair_art_sheets.py", "check_alignment.py", "check_codex_review.py", "check_facade_kit.py",
     "check_fixed_fps.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
     "ci_health.py", "city_inventory.py", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
-    "codex_run.py", "dawn_art_sheets.py", "device_run.sh", "facade_budget.py", "fixtures/chair3d/*",
+    "codex_run.py", "dawn_art_sheets.py", "dead_code.py", "dead_code_keep.txt", "device_run.sh",
+    "facade_budget.py", "fixtures/chair3d/*",
     "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",
     "make_*.py", "model_tracker.py", "night_readability.py", "overlay_landmarks.py", "phone_bench.json",
     "phones_status.sh", "place_exposure.py", "prepush.py", "promo_shot.py", "race_ai.sh", "race_bench.sh", "race_cuts.py",
@@ -155,8 +156,12 @@ FULL_SHARDS = SMOKE_SHARDS + [
     ("roads and drive", ["roads"], 1),
     ("drape and ground", ["ground"], 1),
     ("runs", ["runs"], 1),
+    ("drawn walls", ["through"], 1),
 ]
-LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 1)]
+# 2026-12-25: `through` (drawn walls a car drives through, the whole map in four steps) was nightly only,
+# and `colliders` looks at 16 of the 120 sectors: nine new places merged green in two days and the
+# night went red. It joins every landmark change, about 15 min in one job.
+LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 1), ("drawn walls", ["through"], 1)]
 # The quick group's jobs.
 QUICK_PARTS = 2
 DEFAULT_STEP_SECONDS = 5
@@ -187,6 +192,8 @@ STEP_SECONDS: dict[str, int] = {
     "frontbodies": 50, "fronts": 70, "heightthreads": 44, "kebabulorace": 86, "lots": 76, "nightkit": 63,
     "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "trafficbodies": 40, "trafficlevels": 44,
     "workerbuild": 57,
+    # the nightly of 2026-12-25, one step at a time
+    "through-1": 468, "through-2": 419, "through-3": 565, "through-4": 449,
 }
 
 
@@ -476,10 +483,8 @@ NIGHTLY_DEFAULT_MINUTES = 15
 NIGHTLY_MINUTES: dict[str, float] = {
     "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "dawn-run": 6, "first10-run": 13,
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
-    "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
+    "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 25, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
-    # The whole map for drawn walls a car drives through (2026-12-22), measured in the cloud, not a runner.
-    "through-1": 7, "through-2": 9, "through-3": 9, "through-4": 9,
 }
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.

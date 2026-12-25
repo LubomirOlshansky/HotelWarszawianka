@@ -131,6 +131,13 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   stores carry their names on the street faces *(photo check)*: the south end is a game
   choice for the iso camera, which sees the stores' street faces only edge-on.
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | Marszałkowska | 270 | refs/first_route/day/028.jpg, refs/first_route/day/029.jpg, refs/first_route/day/031.jpg | yes | frosted curtain wall in bays, big printed banners, glazed fields, the shop floor under the cantilever |
+| south | Chmielna and Złota | 0 | refs/first_route/day/000.jpg, refs/first_route/day/005.jpg | yes | the curtain wall's end, banners |
+| north | Sienkiewicza | 180 | refs/first_route/day/033.jpg | no | curtain wall end over the shop floor |
+| east | Pasaż Wiecha | 90 | none (F's own photos of the arcade, kept on the Mac) | no | see the notes above |
+
 ## 4. Roof
 
 Flat at 17.5 m, #4f5559; the top storey's roof at 20.5 m #5d6468. Down its middle every 12 m:
@@ -141,6 +148,8 @@ two big plant boxes (3.4 m square, 1.9 m tall) at the north end. Junior: a light
 near the south end), a third plant box; its skylights move onto the lower west half. Optional
 A6 (a second parody name on the west top-storey face) is not built: the iso camera never sees
 the west faces (parked in QUESTIONS).
+
+2026-12-24 (the first two minutes; 3D Tiles top and h000 to h270): the three stores' own plant is placed by hand from the aerial, `DTC_ROOF_ROWS` drawn by `_roof_rows`: grey housings, white units, fan rows, light wells, felt fields and welts, so the roofs beside the start no longer read as blank lids.
 
 ## 5. Colour and material
 
@@ -189,7 +198,8 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 
 ## 7. Detail level and budget
 
-L2 (facade articulation from the mapped parts), triangle budget 1950 (1439 measured on
+L2 (facade articulation from the mapped parts), triangle budget 1950 as written in 2026-11; an exception since 2026-12-02: three
+whole stores in one site, 14758 measured on 2026-12-24 (1439 measured on
 2026-11-01 after the Mac photo check, 1767 on 2026-11-05 with the shop fronts, furniture, red portals and green roof strips,
 `check_mesh_quality.gd` BUDGET).
 

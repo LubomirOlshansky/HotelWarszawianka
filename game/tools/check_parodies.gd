@@ -137,6 +137,7 @@ func _run() -> void:
 	var setup_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	_check_picks(sf, data, book, graph)
 	_check_words(lines)
+	_check_fields(lines)
 	_check_glow()
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
@@ -481,6 +482,25 @@ func _check_glow() -> void:
 		for p: Vector2i in tube:
 			img.set_pixelv(p, Color(1, 1, 0, 1))
 		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
+
+
+## In every group of the file, a line's Polish and English take the same number of values (%s, %d), and so do all
+## lines with the same {"only": key}. A wedding shout filed among the closed race's words broke its "AHEAD %s %s s".
+func _check_fields(lines: Dictionary) -> void:
+	var field := RegEx.create_from_string("%[+\\-0-9.]*[sdf]")
+	for g: String in lines:
+		if not lines[g] is Array:
+			continue
+		var by_key := {}
+		for l: Variant in lines[g]:
+			if not l is Array or (l as Array).size() < 2 or not l[0] is String or not l[1] is String:
+				continue
+			var n := field.search_all(str(l[0]).replace("%%", "")).size()
+			_expect(field.search_all(str(l[1]).replace("%%", "")).size() == n, "%s: PL and EN take different values: %s" % [g, l])
+			if (l as Array).size() < 3 or not l[2] is Dictionary or not (l[2] as Dictionary).has("only"):
+				continue
+			var key := str(l[2]["only"])
+			_expect(int(by_key.get_or_add(key, n)) == n, "%s: a line for \"%s\" takes other values than its first: %s" % [g, key, l[0]])
 
 
 func _check_words(lines: Dictionary) -> void:

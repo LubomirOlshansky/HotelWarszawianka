@@ -7,6 +7,8 @@ const MDM_A := Vector2(0.349, 0.937)
 const MDM_STONE := Color("#dfdacc")
 ## Every roof but two is dark blue-grey felt (3D view, 2026-12-23), with rows of roof windows on it.
 const MDM_ROOF := Color("#6b6e74")
+## The blocks at Plac Zbawiciela: white eaves and only flues on the roof (3D view, 2026-12-24).
+const MDM_FLUE_ROOFS := ["zbawiciela_east", "zbawiciela_west", "nowowiejska"]
 const MDM_SLATE := Color("#5d6168")
 const MDM_SILVER_ROOF := Color("#b9bfc3")
 const MDM_RED_ROOF := Color("#84433f")
@@ -50,6 +52,7 @@ const MDM_RUN_CENTRES := [
 
 
 ## The flat roofs of the block being built: [ring, height, colour], lowest first.
+var _mdm_crown := MDM_COPPER  # the end pavilions' cornice colour, set per block
 var _mdm_decks: Array = []
 
 
@@ -336,8 +339,9 @@ func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) 
 	_collide(ground)
 	_mdm_decks = [[ring, g + h, roof]]
 	_mdm_roofs(block, ring, h, roof)
-	_mdm_roof_life(ring)
+	_mdm_roof_life(ring, block in MDM_FLUE_ROOFS)
 	_g = g
+	_mdm_crown = MDM_TRIM if block in MDM_FLUE_ROOFS else MDM_COPPER
 	_mdm_elevations(block, ring, streets, h, arcades, depth)
 	if MDM_TERRACES.has(block):
 		_mdm_terrace(ring, MDM_TERRACES[block])
@@ -437,7 +441,7 @@ func _mdm_setback(ring: PackedVector2Array, bottom: float, inset: float, height:
 ## What the roofs carry in the 3D view: two or three staggered rows of white roof windows with dark
 ## glass, and flat dark flues between them. Each stands on the highest deck over its spot, clear of
 ## every edge. `ring` is the block's own outline; the grid follows its longest side.
-func _mdm_roof_life(ring: PackedVector2Array) -> void:
+func _mdm_roof_life(ring: PackedVector2Array, flues_only := false) -> void:
 	var longest := 0
 	for i in ring.size():
 		if ring[i].distance_to(ring[(i + 1) % ring.size()]) > ring[longest].distance_to(ring[(longest + 1) % ring.size()]):
@@ -460,20 +464,23 @@ func _mdm_roof_life(ring: PackedVector2Array) -> void:
 					var v := lerpf(v0, v1, (float(lane) + 0.5) / lanes)
 					# shaken off the grid by the spot itself, the same on every phone
 					var shake := absi(hash(Vector2i(roundi(_w(u, v).x), roundi(_w(u, v).y))))
-					_mdm_roof_thing(u + float(shake % 21 - 10) * 0.11, v + float(shake / 21 % 13 - 6) * 0.1, shake / 300 % 10, inner)
+					_mdm_roof_thing(u + float(shake % 21 - 10) * 0.11, v + float(shake / 21 % 13 - 6) * 0.1,
+							(10 if shake / 300 % 5 < 2 else 6) if flues_only else shake / 300 % 10, inner)
 
 
-## A white roof window or a dark flue at one spot of the roof frame, by `pick`; nothing over an edge.
+## A white roof window, a dark flue or (10) a long plastered chimney at one spot of the roof frame, by
+## `pick`; nothing over an edge.
 func _mdm_roof_thing(u: float, v: float, pick: int, inner: Array[PackedVector2Array]) -> void:
 	if pick == 6:
 		return
 	var flue := pick in [1, 4]
-	var half := Vector2(0.42, 1.0) if flue else Vector2(1.45 if pick in [3, 8] else 0.85, 0.75)
+	var chimney := pick == 10
+	var half := Vector2(0.45, 1.7) if chimney else Vector2(0.42, 1.0) if flue else Vector2(1.45 if pick in [3, 8] else 0.85, 0.75)
 	var y := _mdm_deck_under(_rect(u, v, half.x + 0.1, half.y + 0.1), inner)
 	if y == -INF:
 		return
-	if flue:
-		_kbox(u - half.x, u + half.x, v - half.y, v + half.y, y, y + 1.2, Color("#45484d"))
+	if flue or chimney:
+		_kbox(u - half.x, u + half.x, v - half.y, v + half.y, y, y + 1.2, Color("#b4aea3") if chimney else Color("#45484d"))
 		return
 	_kbox(u - half.x, u + half.x, v - half.y, v + half.y, y, y + 0.55, MDM_ROOF_FRAME)
 	_mode = M_STONE
@@ -720,8 +727,8 @@ func _mdm_street(plan: Array, h: float, depth: float, balconies: Array, colonnad
 			kit_balcony_run(u - span, u + span, y, rail_kind, rail_col, MDM_TRIM, 0.70)
 	if base == MdmBase.ARCHES:
 		# Patinated green copper cornice & attic on the two north gate piers (J4NNP_h315, mdm_h000).
-		kit_cornice(0.60, w - 0.60, roof - 0.48, MDM_COPPER, 0.46, 0.72)
-		kit_attic(0.68, w - 0.68, roof - 0.04, MDM_COPPER.darkened(0.06), 0.62, Attic.WALL)
+		kit_cornice(0.60, w - 0.60, roof - 0.48, _mdm_crown, 0.46, 0.72)
+		kit_attic(0.68, w - 0.68, roof - 0.04, _mdm_crown.darkened(0.06), 0.62, Attic.WALL)
 	elif main and (w > 36.0 or look == MdmWindows.PILASTER_PAIRED):
 		kit_cornice(0.70, w - 0.70, roof - 0.48, MDM_TRIM, 0.44, 0.64)
 		if look == MdmWindows.PILASTER_PAIRED:
@@ -1439,9 +1446,31 @@ const ZBP_ARCADES := [
 ]
 const ZBP_ROOF_PARTS := [Vector2(-465.5, 1552.6), Vector2(-447.6, 1604.8), Vector2(-372.3, 1535.5)]
 const ZBP_DEPTHS := [4.1, 4.25, 4.0, 4.3]
-const ZBP_WALL_DEPTHS := [9.3, 12.1, 11.5]
-const ZBP_WALL_HEIGHTS := [23.2, 22.4, 20.5]
-const ZBP_WALL_ROOFS := [Color("#777d70"), Color("#814f49"), PAL_ROOF_GREY]
+const ZBP_WALL_DEPTHS := [9.3, 15.6, 11.5]
+const ZBP_WALL_HEIGHTS := [23.2, 22.5, 24.4]
+const ZBP_WALL_ROOFS := [Color("#777d70"), Color("#6f5a5a"), Color("#8b9097")]
+## The curved southwest house beyond its arcade: it reaches the pavement of Mokotowska and runs to
+## number 15, and its hollow back stands 15 m behind the colonnade (3D view, 2026-12-24).
+const ZBP_CURVE_STREET := Vector2(-446.6, 1620.3)
+const ZBP_CURVE_YARD: Array[Vector2] = [Vector2(-451.0, 1618.6), Vector2(-459.0, 1615.3), Vector2(-457.9, 1612.0),
+		Vector2(-465.0, 1605.0), Vector2(-471.4, 1596.4), Vector2(-476.2, 1582.5), Vector2(-479.4, 1577.5)]
+## The northeast house's yard line, from number 12's party wall round to the Wyzwolenia wing.
+const ZBP_EAST_YARD: Array[Vector2] = [Vector2(-359.0, 1528.7), Vector2(-353.2, 1540.9), Vector2(-349.0, 1541.1),
+		Vector2(-349.0, 1552.7)]
+## What stands on the two roofs: [middle, half length, half width, height], long side across the house.
+const ZBP_CURVE_FLUES := [[Vector2(-470.0, 1578.5), 0.9, 0.8, 1.6], [Vector2(-468.8, 1585.7), 1.5, 0.4, 1.1],
+		[Vector2(-470.6, 1590.0), 0.8, 0.5, 1.0], [Vector2(-468.0, 1594.7), 1.0, 0.4, 1.1], [Vector2(-461.7, 1596.0), 1.5, 0.4, 1.2],
+		[Vector2(-465.2, 1599.6), 1.0, 0.4, 1.1], [Vector2(-457.0, 1602.0), 1.7, 0.4, 1.2], [Vector2(-461.3, 1603.4), 1.0, 0.5, 1.0],
+		[Vector2(-458.0, 1605.0), 1.0, 0.4, 1.1], [Vector2(-451.7, 1606.5), 1.1, 0.7, 1.5], [Vector2(-450.4, 1609.6), 0.6, 0.9, 0.9],
+		[Vector2(-455.8, 1610.4), 0.5, 0.7, 0.9], [Vector2(-452.4, 1614.6), 1.1, 0.4, 1.1], [Vector2(-447.6, 1612.6), 1.8, 0.3, 0.7]]
+const ZBP_EAST_FLUES := [[Vector2(-360.6, 1537.7), 1.7, 0.5, 1.3], [Vector2(-358.4, 1546.0), 1.0, 0.6, 1.0],
+		[Vector2(-353.3, 1548.4), 1.2, 0.5, 1.2], [Vector2(-355.0, 1541.6), 0.7, 0.5, 1.0], [Vector2(-361.2, 1532.6), 0.8, 0.5, 1.1]]
+## Where the curved roof was patched with fresh red felt.
+const ZBP_CURVE_PATCHES := [
+	[Vector2(-471.7, 1575.4), Vector2(-467.4, 1577.4), Vector2(-465.8, 1584.3), Vector2(-471.0, 1585.6), Vector2(-475.2, 1582.2), Vector2(-477.6, 1579.2)],
+	[Vector2(-468.0, 1597.4), Vector2(-464.4, 1599.1), Vector2(-458.2, 1609.4), Vector2(-459.4, 1610.0), Vector2(-466.6, 1602.6)],
+	[Vector2(-456.2, 1605.8), Vector2(-450.8, 1610.0), Vector2(-452.1, 1613.6), Vector2(-456.6, 1611.6)],
+]
 ## The corner house's floor height over the terrace, and its windows per street face (the arcade's
 ## bays: the Marszałkowska return, then the square front).
 const ZBP_HOUSE_STEP := 2.95
@@ -1455,7 +1484,7 @@ const ZBP_FRAME := Color("#484038")
 const ZBP_GLASS := Color("#817769")
 const ZBP_LANTERN := Color("#ffc887")
 
-enum ZbpElevation { CASEMENTS, ARCHES, TENEMENT, GUARDED, COURSED }
+enum ZbpElevation { CASEMENTS, ARCHES, TENEMENT, GUARDED }
 ## Street-facing LoD2 wall runs and their eaves. Endpoints put the street on the
 ## positive side of the kit frame. Adjacent courtyard walls and roof shapes stay in the city mesh.
 ## Each row gives endpoints, eave over grade, bay count, upper rows, and elevation type.
@@ -1476,10 +1505,7 @@ const ZBP_STREET_FRONTS := [
 	[Vector2(-325.6, 1582.0), Vector2(-348.9, 1581.1), 18.9, 7, 4, ZbpElevation.ARCHES],
 	[Vector2(-380.3, 1619.8), Vector2(-375.8, 1618.2), 22.8, 1, 5, ZbpElevation.CASEMENTS],
 	[Vector2(-375.8, 1618.2), Vector2(-363.9, 1651.2), 22.8, 9, 5, ZbpElevation.CASEMENTS],
-	# Mokotowska 15 on the other side of the church.
-	[Vector2(-452.9, 1622.6), Vector2(-451.1, 1618.5), 18.5, 1, 4, ZbpElevation.COURSED],
-	[Vector2(-451.1, 1618.5), Vector2(-458.6, 1615.5), 18.5, 2, 4, ZbpElevation.COURSED],
-	[Vector2(-463.0, 1648.0), Vector2(-452.4, 1622.8), 19.1, 8, 4, ZbpElevation.COURSED],
+	# Mokotowska 15 is a whole house of its own (landmarks/zbawiciela_houses.gd, 2026-12-24).
 ]
 
 
@@ -1504,10 +1530,14 @@ func _find_zbawiciela_plac() -> void:
 		extent.append(_zbp_strip(front, _zbp_offset(front, depth)))
 		if i == 0:
 			extent.append(PackedVector2Array(ZBP_HOUSE_YARD))
+		elif i == 1:
+			extent.append(PackedVector2Array(ZBP_CURVE_YARD))
+		elif i == 2:
+			extent.append(PackedVector2Array(ZBP_EAST_YARD))
 	for plan: Array in ZBP_STREET_FRONTS:
 		extent.append(PackedVector2Array([plan[0], plan[1]]))
 	sites[-1]["box"] = _box_of(extent)
-	sites[-1]["replaces_photo_fronts"] = ["b6873", "b409"]
+	sites[-1]["replaces_photo_fronts"] = ["b6873"]
 
 
 ## Join the street return and the sweep at their common corner.
@@ -1602,15 +1632,23 @@ func _zbp_terrace_rail(front: PackedVector2Array, top: float) -> void:
 ## Redress the missing upper walls over the arcade with pitched bay groups and a belt course.
 ## The existing east backing already has its upper courses in the paired MDM site.
 func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Array, top: float) -> void:
+	if index == 1:
+		back = _zbp_curve_face(front, back)
 	var body := _zbp_body(index, front, back)
 	var roof := _g + float(ZBP_WALL_HEIGHTS[index])
 	var col := PAL_CREAM_STONE
-	_prism(body, _g - 0.45, roof, col, ZBP_WALL_ROOFS[index], M_STONE, M_STONE)
+	if index == 0:
+		_prism(body, _g - 0.45, roof, col, ZBP_WALL_ROOFS[index], M_STONE, M_STONE)
+	else:
+		_mh_flat(body, -0.45, float(ZBP_WALL_HEIGHTS[index]) + 0.35, col, ZBP_WALL_ROOFS[index], PAL_WHITE_STONE)
+		_zbp_roof(index, roof - _g - 0.1)
 	_collide(body)
 	_prism(_ring_out(body, 0.18), roof - 0.48, roof - 0.09, PAL_WHITE_STONE, Color.TRANSPARENT, M_STONE)
-	if index < 2:
+	if index == 1:
+		_zbp_curve_back(body, back.size() - 1, roof)
+	elif index == 0:
 		# the corner house's cornice band (frieze to slab) stays clear of the yard windows
-		var band := top + ZBP_HOUSE_STEP * 4.0 + 0.25 if index == 0 else INF
+		var band := top + ZBP_HOUSE_STEP * 4.0 + 0.25
 		_zbp_yard_faces(body, back.size() - 1, roof, band - 0.45, band + 0.4)
 	if index == 0:
 		_zbp_corner_house(body, back, top, roof)
@@ -1619,24 +1657,18 @@ func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Arra
 		var a := back[i]
 		var b := back[i + 1]
 		var w := kit_front_out(a, b, a.direction_to(b).orthogonal())
-		_kquad(0.025, w - 0.025, top + 6.40, top + 6.68, 0.061, MDM_TRIM)
+		_kquad(0.025, w - 0.025, top + (8.2 if index == 2 else 6.40), top + (8.48 if index == 2 else 6.68), 0.061, MDM_TRIM)
 		kit_flat(5.7)
 		kit_night("flats_warm", roof - _g)
 		var plan_c := index == 2 and i >= 2
 		var columns := maxi(1, roundi(w / (3.65 if plan_c else 3.05)))
-		var floors := 3 if index == 2 else 4
+		var floors := 4
 		var cols := _spread(0.0, w, columns)
 		var pair_w := minf(0.72, w / columns * 0.23)
 		for f in floors:
-			var y := top + float([0.94, 3.74, 7.15, 10.1][f])
-			if f == 0 and plan_c:
-				for u: float in cols:
-					var glass_w := minf(w / columns * 0.8, 2.55)
-					_zbp_glazing(u, y - 0.08, y + 2.12, glass_w, true, false)
-					_kquad(u - glass_w * 0.33, u - 0.16, y + 0.12, y + 0.53, 0.18, ZBP_FRAME)
-					_kquad(u + 0.23, u + glass_w * 0.30, y + 0.12, y + 0.36, 0.18, ZBP_FRAME)
-			elif f == 0 or (index == 1 and f == 1):
-				kit_casements(cols, [y], 2.04, pair_w, MDM_FRAME, MDM_GLASS, Bars.TEE, false)
+			var y := top + float(([0.94, 5.0, 9.0, 12.4] if index == 2 else [0.94, 3.74, 7.15, 10.1])[f])
+			if f == 0 or (index == 1 and f == 1):
+				kit_casements(cols, [y], 2.6 if index == 2 else 2.04, pair_w, MDM_FRAME, MDM_GLASS, Bars.TEE, false)
 			else:
 				kit_panes(cols, [y], pair_w * (1.87 if f == 1 else 1.55),
 						1.89 if f == 1 else 1.55, MDM_GLASS)
@@ -1652,7 +1684,95 @@ func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Arra
 func _zbp_body(index: int, front: PackedVector2Array, back: PackedVector2Array) -> PackedVector2Array:
 	if index == 0:
 		return _zbp_strip(back, PackedVector2Array(ZBP_HOUSE_YARD))
-	return _zbp_strip(back, _zbp_offset(front, ZBP_WALL_DEPTHS[index]))
+	# `_zbp_strip` turns its second line round, so the yards that start at the street's end go in turned.
+	var yard := PackedVector2Array(ZBP_CURVE_YARD if index == 1 else ZBP_EAST_YARD)
+	yard.reverse()
+	return _zbp_strip(back, yard)
+
+
+## The curved house's street line above the arcade: the wall behind the terrace runs straight on over
+## the last bay to the pavement of Mokotowska and turns along it.
+func _zbp_curve_face(front: PackedVector2Array, back: PackedVector2Array) -> PackedVector2Array:
+	var face := back.slice(0, back.size() - 2)
+	var n := back.size()
+	var corner: Variant = Geometry2D.line_intersects_line(back[n - 3], back[n - 2] - back[n - 3],
+			front[n - 2], front[n - 1] - front[n - 2])
+	face.append(corner if corner != null else front[n - 1])
+	face.append(ZBP_CURVE_STREET)
+	return face
+
+
+## A felt patch with worn, uneven edges: points along its outline pushed in and out by where they lie.
+func _zbp_worn(patch: PackedVector2Array) -> PackedVector2Array:
+	var middle := _centre(patch)
+	var worn := PackedVector2Array()
+	for i in patch.size():
+		var a := patch[i]
+		var b := patch[(i + 1) % patch.size()]
+		var steps := maxi(1, roundi(a.distance_to(b) / 1.3))
+		for k in steps:
+			var p := a.lerp(b, float(k) / steps)
+			worn.append(p.lerp(middle, 0.16 * absf(sin(p.x * 5.3 + p.y * 3.1))))
+	return worn
+
+
+## What the curved and the northeast roof carry: long flues across the house, a plant deck, fresh red
+## felt and the frame of an old aerial.
+func _zbp_roof(index: int, deck: float) -> void:
+	_mode = M_STONE
+	if index == 1:
+		for patch: Array in ZBP_CURVE_PATCHES:
+			_cap(kit_ccw(_zbp_worn(PackedVector2Array(patch))), _g + deck + 0.03, Color("#8f5450"))
+		for leg: Array in [[Vector2(-466.4, 1590.4), Vector2(-463.0, 1593.6)], [Vector2(-463.6, 1589.4), Vector2(-466.0, 1594.4)]]:
+			var a: Vector2 = leg[0]
+			var b: Vector2 = leg[1]
+			var peak := Vector3((a.x + b.x) * 0.5, _g + deck + 2.4, (a.y + b.y) * 0.5)
+			_beam(Vector3(a.x, _g + deck, a.y), peak, 0.14, Color("#6b5a5a"))
+			_beam(Vector3(b.x, _g + deck, b.y), peak, 0.14, Color("#6b5a5a"))
+	else:
+		var hall := PackedVector2Array([Vector2(-364.0, 1533.4), Vector2(-359.6, 1531.0), Vector2(-354.2, 1542.6),
+				Vector2(-350.4, 1542.8), Vector2(-350.2, 1550.6), Vector2(-357.6, 1550.0), Vector2(-361.6, 1542.0)])
+		_prism(hall, _g + deck, _g + deck + 1.1, PAL_WHITE_STONE, ZBP_WALL_ROOFS[2].lightened(0.06), M_STONE, M_STONE)
+		deck += 1.0
+	var hub := Vector2(-431.0, 1575.0) if index == 1 else Vector2(-382.0, 1550.0)
+	for row: Array in (ZBP_CURVE_FLUES if index == 1 else ZBP_EAST_FLUES):
+		var at: Vector2 = row[0]
+		_mh_box(at, at - hub, Vector2(row[1], row[2]), deck - 0.1, deck + float(row[3]), Color("#c9c2b6"), Color("#77787b"))
+
+
+## The curved house's back to the yard: white plaster, seven rows of small paired windows, a string
+## course under the attic row, and the stair bay that stands out in the middle.
+func _zbp_curve_back(body: PackedVector2Array, street_edges: int, roof: float) -> void:
+	var n := body.size()
+	var white := Color("#ece9e2")
+	var tall := roof - _g
+	for i in range(street_edges, n):
+		var a := body[i]
+		var b := body[(i + 1) % n]
+		if a.distance_to(b) < 2.0:
+			continue
+		var w := kit_front_out(a, b, _out(body, a, b))
+		_kquad(0.0, w, _g - 0.45, roof - 0.5, 0.03, white)
+		kit_face(0.03)
+		var stair := i == street_edges + 4
+		if stair:
+			_kbox(w * 0.28, w * 0.72, 0.0, 0.75, _g - 0.45, roof - 0.5, white.lightened(0.15))
+		kit_night("flats_warm", tall)
+		kit_flat(5.2)
+		var count := maxi(1, floori(w / 2.35))
+		for k in count:
+			var u := w * (k + 0.5) / count
+			var on_stair := stair and u > w * 0.26 and u < w * 0.74
+			kit_face(0.75 if on_stair else 0.03)
+			for f in 7:
+				if on_stair and f in [1, 6]:
+					continue
+				var low := f == 6
+				kit_casements([u], [_g + 1.0 + 2.98 * f + (0.35 if low else 0.0)], 0.85 if low else 1.4, 0.52, MDM_FRAME, MDM_GLASS,
+						Bars.MULLION, false)
+		kit_face(0.03)
+		kit_ledge(0.0, w, _g + 18.35, 0.18, MDM_TRIM, 0.12)
+		kit_ledge(0.0, w, _g + 3.55, 0.14, MDM_TRIM, 0.08)
 
 
 ## The northwest corner house over the arcade (MDM, Nowowiejska / Marszałkowska): four floors
@@ -1687,8 +1807,7 @@ func _zbp_corner_house(body: PackedVector2Array, back: PackedVector2Array, top: 
 		kit_casements(cols, [cornice + 0.95], 1.15, 0.5, MDM_FRAME, MDM_GLASS, Bars.MULLION, true, MDM_TRIM)
 
 
-## The yard and end walls of the two western arcade backings (the northeast one stands in its
-## block, out of sight): plain punched windows on every floor from the
+## The yard and end walls of the northwest corner house: plain punched windows on every floor from the
 ## ground up, so the courtyard sides seen from the roundabout and the next streets are not blank.
 ## Edges 0 to `street_edges` - 1 of the ring are the street faces, dressed by the caller; no row
 ## crosses band_lo..band_hi (a cornice).
@@ -1730,16 +1849,17 @@ func _zbp_street_front(plan: Array) -> void:
 	var classical := style == ZbpElevation.TENEMENT
 	var arched := style == ZbpElevation.ARCHES
 	var guarded := style == ZbpElevation.GUARDED
-	var coursed := style == ZbpElevation.COURSED
 	var trim := MDM_TRIM
 	var shade := MDM_SAND if not classical else PAL_WARM_GRANITE.lightened(0.16)
 	var stone := PAL_CREAM_STONE if not classical else MDM_STONE
+	if arched:
+		stone = Color("#d2c2a2")  # both Wyzwolenia wings are browner sandstone than the square
 	var belt := _g + 5.45
 	var crown := roof - 0.55
 	var face := 0.17
 	_kquad(0.015, w - 0.015, _g - 0.43, belt, face, shade)
 	_kquad(0.015, w - 0.015, belt, crown, face, stone)
-	if style == ZbpElevation.COURSED or (guarded and bays > 3):
+	if guarded and bays > 3:
 		for level in [1.38, 2.76, 4.14]:
 			_kquad(0.12, w - 0.12, _g + level, _g + level + 0.08, face + 0.03, shade.darkened(0.18))
 	kit_face(face)
@@ -1760,7 +1880,7 @@ func _zbp_street_front(plan: Array) -> void:
 				face + 0.125, ZBP_GLASS, M_PAVILION + 0.75)
 		_kquad(u - half + 0.11, u + half - 0.11, top - 0.76, top - 0.64,
 				face + 0.155, ZBP_FRAME)
-		if coursed or guarded:
+		if guarded:
 			_kquad(u - 0.04, u + 0.04, foot + 0.13, top - 0.11, face + 0.187, ZBP_FRAME)
 
 	kit_face(face)
@@ -1771,7 +1891,7 @@ func _zbp_street_front(plan: Array) -> void:
 	var top_rows: Array[float] = []
 	for j in rows:
 		var sill := belt + 0.61 + step * j
-		if (j == 0 and (classical or coursed)) or guarded:
+		if (j == 0 and classical) or guarded:
 			kit_casements(cols, [sill], step * 0.72, half, MDM_FRAME, MDM_GLASS, Bars.MULLION, false)
 		else:
 			top_rows.append(sill)
