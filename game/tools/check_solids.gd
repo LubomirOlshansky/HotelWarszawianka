@@ -316,9 +316,9 @@ const TOTAL := 43589
 ## 2026-12-25 Aleje Jerozolimskie 47 to 63 (landmarks/jerozolimskie.gd, #2086), all in (-2, 1): the new houses stand on
 ## clean rings in place of LoD2 runs: lod2 -126, landmarks -51, pocket +6: 42925 → 42754, `--record` with and without them.
 ## 2026-12-25 the first race's houses on Bracka and Nowogrodzka (street set nowogrodzka, #2087), in (-2, 0) and (-2, 1):
-## 38 houses stand on their own clean rings in place of the old LoD2 walls: 43305 → 42656 (-649), `--record` with
-## and without them; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 42754
+## 38 houses stand on their own clean rings in place of the old LoD2 walls, two of them in place of the wings of
+## aleje11_19 (#2085): 42754 → 41995 (-759), `--record` after joining #2086; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 41995
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
