@@ -504,6 +504,11 @@ class Hud extends CanvasLayer:
 	func set_quest_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		dots = points.size()
 
+	## As hud.gd: a guided flight keeps the ▲ ▼ pads away.
+	var guided := false
+	func set_guided(on: bool) -> void:
+		guided = on
+
 	func set_hush(on: bool) -> void:
 		hush = on
 
@@ -533,6 +538,9 @@ class Hud extends CanvasLayer:
 	var calls_ok := true
 
 	func call_ok() -> bool:
+		return calls_ok
+
+	func offer_ok() -> bool:
 		return calls_ok
 
 	## What `ring_ok` answers (hud.gd: a ringing card may come up now, the owed chapter call's and the
@@ -923,6 +931,20 @@ class BuilderMap extends Node3D:
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
 	var _sunk: Array[Dictionary] = []
+	## The Christmas set's nodes (Place.pour_xmas, part_xmas), shown and hidden by the map's own rule.
+	var xmas_shown := true
+	var _xmas_nodes: Array[Node] = []
+
+	func join_xmas(n: Node) -> void:
+		n.add_to_group(&"xmas_set")
+		_xmas_nodes.append(n)
+
+	func show_xmas(on: bool) -> void:
+		xmas_shown = on
+		var mb: GDScript = load("res://scripts/map_builder.gd")
+		for n in _xmas_nodes:
+			if is_instance_valid(n):
+				mb.show_xmas_node(n, on)
 
 	func _init() -> void:
 		# Loaded here, not preloaded at the top: every check takes fakes.gd, and only these build.

@@ -27,6 +27,8 @@ COST = {
     "home_window": (4, 2, "sashes"),   # +2 sill
     "proud_window": (34, 2, "sashes"),  # +8 with a hood
     "proud_block": (6, 0, ""),         # +2 with a lid
+    "balcony_flush": (8, 0, ""),
+    "trough": (6, 0, ""),
     "reel_site": (0, 0, ""),           # the reel's light table, draws nothing
     "reel_tag": (0, 0, ""),
     "tenement_window": (20, 0, ""),    # HOOD; 16 LINTEL, 24 GABLE, 22 ARCH
@@ -43,6 +45,7 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
@@ -69,6 +72,9 @@ COST = {
     "curtain": (2, 2, "panes and mullions"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
+    "raked_curtain": (2, 2, "panes"),   # +6 a fin
+    "slab_cladding": (0, 2, "slabs"),
+    "check_film": (0, 1, "cells"),
     "louvre_curtain": (42, 2, "panes and mullions"),
     "standing_seam": (2, 2, "strips"),
     "deep_window": (26, 0, ""),

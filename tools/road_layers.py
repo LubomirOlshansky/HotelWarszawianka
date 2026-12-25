@@ -16,6 +16,9 @@ What:
 1. Beds: a tram bed's or grass strip's cross-section ends at the kerb by the asphalt's edge, or where
    the asphalt starts when no kerb is there (over BED_IN m inside it). A cross-section with no ground
    of its own (a street crossing the bed) is left alone.
+   Before that the kerbs themselves go to the asphalt's edge: where a road gets wider or narrower the
+   old kerb often stayed inside it (635 places, 7 km on 2026-12-24: the taper passes moved a kerb only
+   where it stood by the edge they changed), and some stood out in the bed, off their road.
 2. Kerb lines: the white edge line painted along a kerb becomes `gutter`, a soft dark strip of dirt.
    Warsaw's streets have no such line (11 random spots looked at on street photos, 2026-12-23: none
    has it, from Okopowa to Senatorska); we drew some 300 km, and it doubled every jog of the kerb.
@@ -43,6 +46,19 @@ BED_STEP = 0.1      # m: how finely a cross-section is tested
 BED_LAP = 0.2       # m of bed left over the asphalt's edge, so that no gap opens between cross-sections
 BED_EVERY = 2.0     # m between cross-sections beside a trimmed one, so that the bed follows a bend
 BED_MIN = 0.3       # m: a narrower strip of ground left is no bed
+TAPER_MIN = 0.3     # m a way's width changes by to count as widening
+KERB_EVERY = 0.5    # m between the places of its edge that are looked at
+KERB_SEAT = 0.25    # m: a kerb this near the asphalt's edge stands on it
+KERB_MOVE = 0.4     # m: a stretch of kerb that is nowhere further off than this stays
+KERB_IN = 3.2       # m inside the edge a kerb may stand and still be that edge's
+STRIP_MIN = 1.6     # m of a strip between two carriageways that must be left when a kerb moves
+KERB_SKIP = 3       # points (about 1 m each) that may miss inside one stretch
+LOOSE_MAX = 2.0     # m off the asphalt a kerb in a bed may stand and still be that road's
+LOOSE_MOVE = 0.7    # m: less, and the two rules could push one kerb to and fro
+LOOSE_LEN = 5       # points of it, at least
+LOOSE_COS = 0.94    # a stretch that turns more than this (20 degrees) is an island's round end
+NOSE_THIN = 0.6     # m: a strip this narrow has run out
+NOSE_WIDE = 1.2     # m: and this wide again at its very end, it is a stray triangle
 KERB_BESIDE = 1.2   # m: a kerb this close to an edge line is the one it runs along
 KEEP_FREE = 12.0    # m of edge line with no kerb beside it that is a line of its own
 HATCH_NEAR = 1.2    # m: an edge line this close to hatching outlines it
@@ -63,6 +79,7 @@ TRACK_APART = 1.4   # m: closer than this is the same lane, found from its other
 ROUNDS = 6
 CHECK_BEDS = 0      # bed cross-sections still over the asphalt
 CHECK_EDGE_M = 0    # m of white line left along kerbs
+CHECK_KERBS = 0     # kerbs left inside the asphalt of a widening road, or loose in a bed beside it
 CHECK_WIGGLES = 0   # lane lines that jog at a lane change
 CHECK_TAILS = 0     # kerb tails across the road at a lane change
 
@@ -234,6 +251,195 @@ def refine(out, asphalt):
                 n = max(1, int(math.ceil(max(math.dist(a[:2], b[:2]), math.dist(a[2:], b[2:])) / BED_EVERY - 0.05)))
             new += [[round(u + (v - u) * t / n, 2) for u, v in zip(a, b)] for t in range(1, n)] + [b]
         m["s"] = [v for row in new for v in row]
+
+
+# --- 1b. kerbs of a road that gets wider or narrower ----------------------------------------------
+
+def edge_points(out):
+    """[(edge point, direction along the road, outward normal)] every KERB_EVERY m along both sides of
+    the drawn ways whose width changes (`wv`), where the way draws its own asphalt."""
+    found = []
+    for r in out["roads"]:
+        wv = r.get("wv")
+        if r["k"] in rs.MINOR or not wv or not ground(r) or max(wv) - min(wv) < TAPER_MIN:
+            continue
+        pts, cv = rs.pts_of(r["p"]), r.get("cv") or [float(r.get("c", 0.0))] * len(wv)
+        s0 = 0.0
+        for k, (a, b) in enumerate(zip(pts, pts[1:])):
+            n, u = math.dist(a, b), rs.unit(a, b)
+            if u is None:
+                continue
+            for q in range(max(1, int(round(n / KERB_EVERY)))):
+                t = (q + 0.5) / max(1, int(round(n / KERB_EVERY)))
+                if any(h[0] - 0.5 <= s0 + n * t <= h[1] + 0.5 for h in r.get("hide", ())):
+                    continue
+                w, c = wv[k] + (wv[k + 1] - wv[k]) * t, cv[k] + (cv[k + 1] - cv[k]) * t
+                for side in (-1, 1):
+                    out_n = (-u[1] * side, u[0] * side)
+                    off = c * side + w / 2
+                    found.append(((a[0] + (b[0] - a[0]) * t + out_n[0] * off, a[1] + (b[1] - a[1]) * t + out_n[1] * off), u, out_n))
+            s0 += n
+    return found
+
+
+def bed_sampler(out):
+    """Whether a tram bed or a grass strip covers a point."""
+    quads = defaultdict(list)
+    for m in out.get("medians", []):
+        s = m["s"]
+        for i in range(0, len(s) - 7, 4) if ground(m) else ():
+            q = [(s[i], s[i + 1]), (s[i + 2], s[i + 3]), (s[i + 6], s[i + 7]), (s[i + 4], s[i + 5])]
+            for u in range(math.floor(min(p[0] for p in q) / 8.0), math.floor(max(p[0] for p in q) / 8.0) + 1):
+                for v in range(math.floor(min(p[1] for p in q) / 8.0), math.floor(max(p[1] for p in q) / 8.0) + 1):
+                    quads[(u, v)].append(q)
+    return lambda x, z: any(rs._poly_hit(q, x, z) for q in quads.get((math.floor(x / 8.0), math.floor(z / 8.0)), ()))
+
+
+def taper_kerbs(out, asphalt):
+    """[(kerb, its new points)]: the kerbs that stand inside the asphalt beside a changing width go
+    out to its edge. A kerb that has another one on the edge outside it (an island's) stays, and so
+    does a strip's between two carriageways that would be left under STRIP_MIN m wide."""
+    bed, thin = bed_sampler(out), set()
+    kerbs = [k for k in out.get("kerbs", []) if ground(k) and len(k["p"]) >= 4]
+    near, dens = defaultdict(list), []
+    for i, k in enumerate(kerbs):
+        q = rs.pts_of(k["p"])
+        d = dense(q, 1.0)
+        ring = len(q) > 3 and math.dist(q[0], q[-1]) < 0.5
+        dens.append((d, ring))
+        for j, p in enumerate(d):
+            u = rs.unit(d[max(j - 1, 0)], d[min(j + 1, len(d) - 1)])
+            near[(math.floor(p[0] / 3.0), math.floor(p[1] / 3.0))].append((i, j, p, u))
+    move = defaultdict(dict)
+    for e, u, n in edge_points(out):
+        own, taken = {}, False
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                for i, j, p, ku in near.get((math.floor(e[0] / 3.0) + a, math.floor(e[1] / 3.0) + b), ()):
+                    dx, dz = p[0] - e[0], p[1] - e[1]
+                    if abs(dx * u[0] + dz * u[1]) > 0.75 or ku is None or abs(ku[0] * u[0] + ku[1] * u[1]) < 0.85:
+                        continue
+                    inside = -(dx * n[0] + dz * n[1])
+                    if abs(inside) <= KERB_SEAT:
+                        taken = True
+                    elif KERB_SEAT < inside < KERB_IN and not dens[i][1] and (not own or inside < min(own.values())[0]):
+                        own = {(i, j): (inside,)}
+        if own and not taken:
+            inside = min(own.values())[0]
+            if bed(e[0] - n[0] * inside / 2, e[1] - n[1] * inside / 2) and any(
+                    asphalt(e[0] + n[0] * q, e[1] + n[1] * q) for q in (0.5, 1.0, STRIP_MIN)):
+                thin.update(own)
+        if own and not taken and not asphalt(e[0] + n[0] * 0.5, e[1] + n[1] * 0.5):
+            for (i, j), (inside,) in own.items():
+                move[i][j] = (n[0] * inside, n[1] * inside)
+    found = []
+    for i, hits in sorted(move.items()):
+        d = dens[i][0]
+        new = shifted(d, hits, 3, lambda run, i=i: any((i, j) in thin for j in range(run[0] - KERB_SKIP, run[-1] + KERB_SKIP + 1)))
+        if new != d:
+            found.append((kerbs[i], rs.simplify(new, 0.03), d, new))
+    return found
+
+
+def loose_kerbs(out, asphalt):
+    """[(kerb, its new points)]: kerbs that stand out in a tram bed or a grass strip, off the asphalt
+    they belong to, go back to its edge."""
+    bed, found = bed_sampler(out), []
+    for k in out.get("kerbs", []):
+        q = rs.pts_of(k["p"]) if ground(k) else []
+        if len(q) < 2 or (len(q) > 3 and math.dist(q[0], q[-1]) < 0.5):
+            continue
+        d = dense(q, 1.0)
+        if not any(bed(*p) for p in d):
+            continue
+        hits = {}
+        for j, p in enumerate(d):
+            u = rs.unit(d[max(j - 1, 0)], d[min(j + 1, len(d) - 1)])
+            if u is None:
+                continue
+            at = []
+            for n in ((-u[1], u[0]), (u[1], -u[0])):
+                on = [asphalt(p[0] + n[0] * t * BED_STEP, p[1] + n[1] * t * BED_STEP) for t in range(int(LOOSE_MAX / BED_STEP) + 1)]
+                at.append((on.index(True) * BED_STEP if True in on else None, n))
+            # asphalt on one side only: a thin strip's kerb between two carriageways has its place
+            near = [q for q in at if q[0] is not None]
+            if len(near) == 1 and near[0][0] > KERB_SEAT:
+                t, n = near[0]
+                if bed(p[0] + n[0] * t / 2, p[1] + n[1] * t / 2):
+                    hits[j] = (n[0] * t, n[1] * t)
+        dirs = {j: rs.unit(d[max(j - 1, 0)], d[min(j + 1, len(d) - 1)]) for j in hits}
+
+        def round_end(run):
+            a, b = dirs[run[0]], dirs[run[-1]]
+            return a[0] * b[0] + a[1] * b[1] < LOOSE_COS
+        hits = {j: tuple(sum(v[x] for v in w) / len(w) for x in (0, 1))
+                for j in hits for w in [[hits[q] for q in range(j - 3, j + 4) if q in hits]]}
+        new = shifted(d, hits, LOOSE_LEN, round_end, LOOSE_MOVE)
+        if new != d:
+            found.append((k, rs.simplify(new, 0.03), d, new))
+    return found
+
+
+def follow(out, moved):
+    """The dark strip and the edge line beside a moved kerb go with it, and its lowered places."""
+    near = rs.Grid(4.0)
+    for _, _, old, new in moved:
+        for a, b in zip(old, new):
+            near.add((a, (b[0] - a[0], b[1] - a[1])), *a)
+    for m in out["markings"]:
+        if m["k"] not in ("gutter", "edge") or not ground(m) or m.get("src") or m.get("lot") or m.get("hatch"):
+            continue
+        q = rs.pts_of(m["p"])
+        if len(q) > 3 and math.dist(q[0], q[-1]) < 0.5:
+            continue
+        d, new = dense(q, 1.0), []
+        for x, z in d:
+            best = min(((math.dist(a, (x, z)), v) for a, v in near.near(x, z, KERB_BESIDE)), default=None)
+            new.append((x + best[1][0], z + best[1][1]) if best and best[0] <= KERB_BESIDE else (x, z))
+        if new != d:
+            m["p"] = rs.flat_of(rs.simplify(new, 0.05))
+    for drop in out.get("kerb_drops", []):
+        x, z = drop["x"], drop["z"]
+        best = min(((math.dist(a, (x, z)), v) for a, v in near.near(x, z, KERB_BESIDE)), default=None)
+        if best and best[0] <= KERB_BESIDE:
+            drop["x"], drop["z"] = round(x + best[1][0], 1), round(z + best[1][1], 1)
+
+
+def shifted(d, hits, least, stop=lambda run: False, move=KERB_MOVE):
+    """The points `d` with those in `hits` {index: (dx, dz)} moved, stretch by stretch: a stretch may
+    miss KERB_SKIP points inside (they go with their neighbours) and has at least `least` points."""
+    js, runs = sorted(hits), []
+    for j in js:
+        if runs and j - runs[-1][-1] <= KERB_SKIP:
+            runs[-1].append(j)
+        else:
+            runs.append([j])
+    new = list(d)
+    for run in runs:
+        if len(run) < least or stop(run) or max(math.hypot(*hits[j]) for j in run) < move:
+            continue
+        for j in range(run[0], run[-1] + 1):
+            lo, hi = max(q for q in run if q <= j), min(q for q in run if q >= j)
+            t = (j - lo) / (hi - lo) if hi > lo else 0.0
+            new[j] = tuple(d[j][x] + hits[lo][x] + (hits[hi][x] - hits[lo][x]) * t for x in (0, 1))
+    return new
+
+
+def noses(out):
+    """Cuts a strip's end that flares again after it has already run out to a point. Returns how many."""
+    n = 0
+    for m in out.get("medians", []):
+        if not ground(m):
+            continue
+        rows = [m["s"][i:i + 4] for i in range(0, len(m["s"]) - 3, 4)]
+        wide = [math.dist(r[:2], r[2:]) for r in rows]
+        while len(rows) > 3 and wide[-1] > NOSE_WIDE > NOSE_THIN > wide[-2]:
+            rows, wide, n = rows[:-1], wide[:-1], n + 1
+        while len(rows) > 3 and wide[0] > NOSE_WIDE > NOSE_THIN > wide[1]:
+            rows, wide, n = rows[1:], wide[1:], n + 1
+        if len(rows) * 4 != len(m["s"]):
+            m["s"] = [v for r in rows for v in r]
+    return n
 
 
 # --- 2. white lines along kerbs ----------------------------------------------------------------
@@ -483,11 +689,11 @@ def tracks(out):
 
 # --- the pass ----------------------------------------------------------------------------------
 
-def measure(out):
-    asphalt = asphalt_sampler(out)
+def measure(out, asphalt=None, kerbs=True):
+    asphalt = asphalt or asphalt_sampler(out)
     nodes = lane_change_nodes(out)
     marks, edge_m = split_edges(out)
-    return {"beds": beds(out, asphalt), "marks": marks, "edge_m": edge_m,
+    return {"beds": beds(out, asphalt), "kerbs": taper_kerbs(out, asphalt) + loose_kerbs(out, asphalt) if kerbs else [], "marks": marks, "edge_m": edge_m,
             "wiggles": [(m, p) for m in marks if m["k"] == "lane" for p in [cut_wiggles(m, nodes)] if p is not None],
             "tails": tails(out, asphalt, nodes)}
 
@@ -495,9 +701,21 @@ def measure(out):
 def apply(out):
     """Fits the layers in place; returns a one-line summary. Repeated until nothing changes (a cut
     can leave a new end), so a second run finds nothing."""
+    asphalt = asphalt_sampler(out)      # no step here moves asphalt
+    kerbs = noses(out)
+    for _ in range(ROUNDS):             # first: beds and gutters go by the kerbs
+        moved = taper_kerbs(out, asphalt) + loose_kerbs(out, asphalt)
+        follow(out, moved)
+        for k, new, _, _ in moved:
+            k["p"] = rs.flat_of(new)
+        kerbs += len(moved)
+        if not moved:
+            break
+    if kerbs:
+        rs.seat_edges(out)              # the white lines left keep inside the kerbs that moved
     total = [0, 0.0, 0, 0]
     for _ in range(ROUNDS):
-        done = _fit(out)
+        done = _fit(out, asphalt)
         if not any(done):
             break
         total = [a + b for a, b in zip(total, done)]
@@ -505,12 +723,13 @@ def apply(out):
     out["markings"] = [m for m in out["markings"] if m["k"] != "track"] + lanes
     return (f"{total[0]} bed cross-sections off the asphalt, {total[1] / 1000:.1f} km of white line "
             f"along kerbs now a dark gutter, {total[2]} lane lines ended before a jog, {total[3]} kerb tails cut, "
+            f"{kerbs} kerbs moved to the edge of their road, "
             f"{sum(rs.length(rs.pts_of(m['p'])) for m in lanes) / 1000:.0f} km of lanes with wheel tracks")
 
 
-def _fit(out):
-    refine(out, asphalt_sampler(out))
-    m = measure(out)
+def _fit(out, asphalt):
+    refine(out, asphalt)
+    m = measure(out, asphalt, kerbs=False)
     for med, i, a, b in m["beds"]:
         med["s"][i:i + 4] = [round(a[0], 2), round(a[1], 2), round(b[0], 2), round(b[1], 2)]
     cut = {id(line): pieces for line, pieces in m["wiggles"]}
@@ -530,13 +749,15 @@ def main():
         m = measure(d)
         if "--list" in sys.argv:
             for what, x, z in [("bed", *b[2]) for b in m["beds"]] + [("lane line", *w[0]["p"][:2]) for w in m["wiggles"]] \
-                    + [("kerb tail", *t[1][0]) for t in m["tails"]]:
+                    + [("kerb off the edge", *k[0]["p"][:2]) for k in m["kerbs"]] + [("kerb tail", *t[1][0]) for t in m["tails"]]:
                 print(f"  {what} --at={x:.1f},{z:.1f}")
         ok = len(m["beds"]) <= CHECK_BEDS and m["edge_m"] <= CHECK_EDGE_M + 0.5 \
-            and len(m["wiggles"]) <= CHECK_WIGGLES and len(m["tails"]) <= CHECK_TAILS
+            and len(m["wiggles"]) <= CHECK_WIGGLES and len(m["tails"]) <= CHECK_TAILS \
+            and len(m["kerbs"]) <= CHECK_KERBS
         print(f"road_layers: {'OK' if ok else 'FAIL'}: bed cross-sections over the asphalt {len(m['beds'])} (max {CHECK_BEDS}), "
               f"white line along kerbs {m['edge_m']:.0f} m (max {CHECK_EDGE_M}), jogging lane lines at a lane change "
-              f"{len(m['wiggles'])} (max {CHECK_WIGGLES}), kerb tails {len(m['tails'])} (max {CHECK_TAILS})")
+              f"{len(m['wiggles'])} (max {CHECK_WIGGLES}), kerb tails {len(m['tails'])} (max {CHECK_TAILS}), "
+              f"kerbs off the edge of their road {len(m['kerbs'])} (max {CHECK_KERBS})")
         return 0 if (ok or "--check" not in sys.argv) else 1
     print("road_layers: " + apply(d))
     with open(path, "w", encoding="utf-8") as fh:

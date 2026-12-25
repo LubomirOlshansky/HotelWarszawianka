@@ -25,7 +25,7 @@ extends "res://scripts/activity.gd"
 ##
 ## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
 ## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:look:0` (no street level), `:above` (seen from above);
-## --closed-race=spot (the car stands in the circle; `spot:card` with the offer up); --closed-race=0 (none).
+## --closed-race=go:walk:STEP[,FROM,TO] (the street critic's pictures, race_walk.gd), --closed-race=spot (the car stands in the circle; `spot:card` with the offer up); --closed-race=0 (none).
 
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
@@ -39,11 +39,16 @@ const RaceCast := preload("res://scripts/race_cast.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
-const CourseScene := preload("res://scripts/closed_course_scene.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
+const RaceWalk := preload("res://scripts/race_walk.gd")
+
+## The course's look with its street kit (street_level.gd, street_parts.gd), loaded when a race or a start board first
+## needs it (`_scenery`) and not with the game: preloaded, its 4,500 lines are compiled together with
+## main.tscn's whole set and count in the launch's memory peak (check_load_memory.gd).
+const COURSE_SCENE := "res://scripts/closed_course_scene.gd"
 
 const WORDS := "closed_race"
 ## The courses by the DEV page's number, from 1 (`--closed-race=go:course:ID` by name).
@@ -58,6 +63,11 @@ const LOOK_MOST := 50.0
 ## The look is tied to the street from so far off the road's edge to so far (m), then to so many degrees of it.
 const PAVEMENT := Vector2(-1.5, 1.5)
 const PAVEMENT_MOST := 4.0
+## On the road: so many degrees off the way at most (more in a bend, taken BEND_M before and after the car), and
+## the other way round once the car has turned past the second angle, until it is back under the first.
+const LOOK_SIDE := 28.0
+const BEND_M := 10.0
+const LOOK_TURN := Vector2(70.0, 110.0)
 const PILL := "closed_race"
 ## The start in the street: its button, how near its circle and board are drawn, the button comes (standing) and
 ## the open card goes again (m), the circle's radius.
@@ -122,13 +132,19 @@ var _fcam: RefCounted
 var _lend_view: Callable
 ## The ground's material, for the paint on the road.
 var _ground_mat: Material
+var _out_dir := ""
+## The street critic's walk (race_walk.gd), while it takes its pictures.
+var _walk: RaceWalk
 var _flag := ""
 var _place_car: Callable
-var _scene: CourseScene
+var _scene: Node3D  # COURSE_SCENE's
+static var _scenery_script: GDScript
 ## The people on the footways: none are about while a railed course is on (F 2026-12-23).
 var _walkers: Node3D
 ## The city's cyclists, couriers and runners (city_life.gd): the same.
 var _life: Node3D
+## The people who stand about at the city's places (crowds.gd): the same.
+var _crowds: Node
 ## Whether the street level is drawn (closed_course_scene.gd `dressed`; `:look:0` leaves it out, to measure what it costs).
 var _dressed := true
 ## `:above`: the same race in the player's own view, from above.
@@ -154,6 +170,8 @@ var _good_at := 0.0
 var _still_t := 0.0
 ## Whether the car has left its place on the grid: until then it waits, it isn't stuck.
 var _moved := false
+## Whether the camera behind the car looks back down the street (`_look`).
+var _look_back := false
 var _off_t := 0.0
 var _wrong_t := 0.0
 var _wrong_shown := false
@@ -171,6 +189,7 @@ var _lent := false
 
 func install(ctx: GameCtx) -> bool:
 	_flag = ctx.flags.closed_race_flag
+	_out_dir = ctx.flags.out_dir
 	if ctx.traffic == null or ctx.graph == null or _flag == "0":
 		return false
 	super(ctx)
@@ -189,6 +208,7 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	_walkers = ctx.walkers
 	_life = ctx.life
+	_crowds = ctx.crowds
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
 	_fcam = ctx.fcam
@@ -348,7 +368,7 @@ func _show_spot(s: Dictionary) -> void:
 	var way := graph.direction(lane[0], lane[2])
 	var edge := graph.point_at(lane[0], lane[2], graph.lane_offset(lane[0], graph.e_lanes[lane[0]] - 1) + graph.e_lw[lane[0]] * 0.5 + BOARD_OFF)
 	var xf := Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(edge.x, _ground(edge), edge.y))
-	_board = CourseScene.start_board(str(Lang.pick(str(s["name"][0]), str(s["name"][1]))), xf.affine_inverse() * Vector3(at.x, _ground(at), at.y), Models.material())
+	_board = _scenery().start_board(str(Lang.pick(str(s["name"][0]), str(s["name"][1]))), xf.affine_inverse() * Vector3(at.x, _ground(at), at.y), Models.material())
 	_beacon.get_parent().add_child(_board)
 	_board.global_transform = xf
 
@@ -499,14 +519,29 @@ func _tick(dt: float) -> void:
 
 
 ## Where the camera behind the car looks (degrees): between where the car points and the road ahead. The
-## car turned round is looked after as it stands. On the pavement of a stretch without a rail it looks along the
-## street whatever the car does: behind a car that turns off a wall stands the lens, in the wall.
+## car turned round is looked after the other way along the street. Never far across it, and on the pavement of a
+## stretch without a rail not at all: behind a car that stands across a street of houses the lens is in one.
 func _look() -> float:
+	if _walk != null:
+		return _walk.look
 	var at := Vector2(car.global_position.x, car.global_position.z)
 	var free := _look_free(at)
-	var most := lerpf(180.0, PAVEMENT_MOST, smoothstep(PAVEMENT.x, PAVEMENT.y, course.from_loop(at)))
-	var way := rad_to_deg(course.pose(course.spot(course.along(at))).basis.get_euler().y)
-	return way + clampf(wrapf(free - way, -180.0, 180.0), -most, most)
+	# In a bend the way is all that lies between a few metres back and a few on.
+	var along := course.along(at)
+	var way := _way(along - BEND_M)
+	var bend := wrapf(_way(along + BEND_M) - way, -180.0, 180.0) * 0.5
+	way += bend
+	var off := wrapf(free - way, -180.0, 180.0)
+	_look_back = absf(off) > (LOOK_TURN.x if _look_back else LOOK_TURN.y)
+	if _look_back:
+		way += 180.0
+		off = wrapf(off - 180.0, -180.0, 180.0)
+	var most := lerpf(absf(bend) + LOOK_SIDE, PAVEMENT_MOST, smoothstep(PAVEMENT.x, PAVEMENT.y, course.from_loop(at)))
+	return way + clampf(off, -most, most)
+
+
+func _way(along: float) -> float:
+	return rad_to_deg(course.pose(course.spot(fposmod(along, course.length))).basis.get_euler().y)
 
 
 func _look_free(at: Vector2) -> float:
@@ -547,7 +582,7 @@ func _measure(dt: float) -> void:
 
 	# How the bends are driven: the speed coming in, the least in it, the least room to a rail (the car's middle).
 	if _bends.is_empty():
-		for b: Array in CourseScene.sharp_bends(course):
+		for b: Array in _scenery().sharp_bends(course):
 			_bends.append([float(b[0]), 0.0, INF, INF])
 	for b: Array in _bends:
 		var to := wrapf(m - float(b[0]), -course.length * 0.5, course.length * 0.5)
@@ -585,7 +620,20 @@ func _on_knocked(at: Vector3, speed: float, tall: bool) -> void:
 	Access.buzz(25 if tall else 12, 0.3)
 
 
+## No one walks or stands about by the course while it is shut, also after a change of the graphics level, which
+## sets both amounts anew (main.gd `_set_quality`): the new ones are what the town gets back.
+func _hush() -> void:
+	if _was.has("life") and _life.amount > 0.0:
+		_was["life"] = _life.amount
+		_life.amount = 0.0
+	if _was.has("crowds") and _crowds.amount > 0.0:
+		_was["crowds"] = _crowds.amount
+		_crowds.amount = 0.0
+		_crowds.refresh()
+
+
 func _run_tick(dt: float) -> void:
+	_hush()
 	_stage_t += dt
 	_street(dt)
 	match stage:
@@ -597,6 +645,8 @@ func _run_tick(dt: float) -> void:
 					return
 				_go_to(Stage.SET)
 		Stage.SET:
+			if _start_walk():
+				return
 			session.plan_tick(true)
 			if _stage_t >= HOLD:
 				_veil_on(0.0)
@@ -613,6 +663,19 @@ func _run_tick(dt: float) -> void:
 			session.advance(race_t)
 			if _stage_t >= ROLL:
 				_result(false)
+
+
+## --closed-race=go:walk:STEP: no race, the street's pictures instead.
+func _start_walk() -> bool:
+	var parts := _flag.split(":")
+	if _walk == null and "walk" in parts:
+		_drop_field()
+		_veil.visible = false
+		hud.visible = false
+		_walk = RaceWalk.new()
+		add_child(_walk)
+		_walk.start(course, parts[parts.find("walk") + 1], _put_car, _out_dir)
+	return _walk != null
 
 
 ## The streets shut, the town's cars put down anew on what is open, the field on the grid. False:
@@ -691,13 +754,20 @@ func _lend(on: bool) -> void:
 		_fcam.look_to = INF
 
 
+## The script of the course's look, loaded once a run.
+static func _scenery() -> GDScript:
+	if _scenery_script == null:
+		_scenery_script = load(COURSE_SCENE)
+	return _scenery_script
+
+
 ## What the race changes in the town, each with its way back (`_open_town`).
 func _close_town() -> void:
 	if _closed:
 		return
 	_closed = true
 	if _scene == null:
-		_scene = CourseScene.new()
+		_scene = _scenery().new()
 		_scene.name = "ClosedCourse"
 		_beacon.get_parent().add_child(_scene)
 		_scene.dressed = _dressed
@@ -713,6 +783,10 @@ func _close_town() -> void:
 	if not course.rail_left.is_empty() and _life != null:
 		_was["life"] = _life.amount
 		_life.amount = 0.0
+	if not course.rail_left.is_empty() and _crowds != null:
+		_was["crowds"] = _crowds.amount  # nobody stands about in a yard by the course either
+		_crowds.amount = 0.0
+		_crowds.refresh()
 	if not course.rail_left.is_empty() and "kerb_feel" in car:
 		# Between rails the pavement is racing road; its kerbs would brake the player alone (the rivals keep to
 		# the lanes).
@@ -747,6 +821,10 @@ func _open_town() -> void:
 	if _was.has("life"):
 		_life.amount = _was["life"]
 		_was.erase("life")
+	if _was.has("crowds"):
+		_crowds.amount = _was["crowds"]
+		_was.erase("crowds")
+		_crowds.refresh()
 	if _was.has("kerb"):
 		car.kerb_feel = _was["kerb"]
 		_was.erase("kerb")
@@ -838,7 +916,7 @@ func _race_frame(dt: float) -> void:
 	session.advance(race_t)
 	if bot and _ghost_racer != null and _ghost_racer.home and _ghost.arrived:
 		session.roll_on(_ghost_racer)  # over the line, as the rivals go
-	match session.drive(me, car.global_position):
+	match session.drive(me, car.global_position, car.global_rotation.y):
 		"gate":
 			hud.cue("checkpoint")
 			_aim()
@@ -921,6 +999,7 @@ func _care(dt: float) -> void:
 func _reset() -> void:
 	resets += 1
 	_still_t = 0.0
+	_moved = false  # the car stands: nothing to offer until it has driven again
 	_off_t = 0.0
 	_wrong_t = 0.0
 	_veil.modulate.a = 1.0

@@ -882,6 +882,18 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 		lights_switched.emit(on)
 
 
+## A film rig's own city lights for this frame, over the clock's (promo_reel_mlotek.gd, which runs after
+## `_process`): the globals keep one writer. Nothing in the game calls it.
+static func film_lights(level: float) -> void:
+	RenderingServer.global_shader_parameter_set("lights_on", level)
+
+
+## A film rig's own night sky, over the look's. Nothing in the game calls it.
+static func film_sky(sky: Color) -> void:
+	RenderingServer.global_shader_parameter_set("sky_colour", Vector3(sky.r, sky.g, sky.b))
+	RenderingServer.global_shader_parameter_set("night_sky", _linear3(sky))
+
+
 ## The city's lights are on at all (lights_on above NightLook.LIT): what night-only nodes, signs and
 ## the police light bars ask, and what `lights_switched` reports. Night audit PR 3: the one place a
 ## script's "are the lights on" lives; never test `lights_on` against a number in a script.

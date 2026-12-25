@@ -12,7 +12,7 @@ extends "res://scripts/landmarks/shared.gd"
 
 const ZAMEK_STONE := Color("#e2d8c4")
 const ZYGMUNT_GRANITE := Color("#a39e96")  # steps (photo report zygmunt.md)
-const ZYGMUNT_STONE := Color("#9a9186")  # the shaft, grey-brown granite
+const ZYGMUNT_STONE := Color("#c9bda9")  # the shaft: pale warm granite in sun (2026-12-24, the 3D view)
 const ZYGMUNT_PLINTH := Color("#77746f")  # the pedestal, dark grey granite
 const ZYGMUNT_CAPITAL := Color("#4a443a")
 const ZYGMUNT_BRONZE := Color("#4f4a40")
@@ -299,8 +299,10 @@ func _build_zamkowy(_site: Dictionary) -> void:
 		for v: float in [-0.8, 0.8]:
 			_lbox(v, 0.0, 0.2, 0.2, gy, gy + 0.45, RYNEK_CHAIR, M_STONE)
 	_zamkowy_oak()
+	_xmas_begin()
 	_zamkowy_choinka()
 	_zamkowy_bazyliszek()
+	_xmas_end(Rect2(ZAMKOWY_TREE, Vector2.ZERO).expand(ZAMKOWY_BASILISK).grow(12.0))
 	_no_roof = false
 
 
@@ -309,8 +311,8 @@ func _build_zamkowy(_site: Dictionary) -> void:
 ## ring (0.88 m) people sit on all round, each tier of 24 blocks in slightly different browns
 ## with a dark joint between them, a rounded coping on the seat, the soil on top behind an iron
 ## railing. F's second look (2026-11-26, "the laweczki near the tree"): the flat grey rings read as
-## a fountain basin, not a bench. The tree itself is the laser scan's, made big by `tree_set`.
-const ZAMKOWY_OAK := Vector2(-682.4, -1552.2)
+## a fountain basin, not a bench. Its bare limbs stand all year; the leaves are zamkowy_summer.gd's.
+## ZAMKOWY_OAK, the trunk, is in shared.gd.
 const ZAMKOWY_BENCH := Color("#8f8170")   # the photo's warm grey-brown granite
 const ZAMKOWY_JOINT := Color("#4f463d")
 const ZAMKOWY_BLOCKS := 24
@@ -586,7 +588,7 @@ func _zamkowy_star(at: Vector3, ax: Vector3, n: Vector3, r_out: float, r_in: flo
 ## square. Spec docs/landmarks/specs/mansjonaria.md.
 const MJ_N := Vector2(-689.81, -1564.41)
 const MJ_S := Vector2(-679.35, -1575.45)
-const MJ_WALL := Color("#dccf9f")
+const MJ_WALL := Color("#e8dfc0")  # paler cream (2026-12-24, the 3D view in sun)
 const MJ_BUTTRESS := Color("#c9bb8c")   # a shade darker than the wall (F's photo)
 const MJ_TRIM := Color("#e8dfc2")
 const MJ_STONE := Color("#77736a")   # the window surrounds, dark stone
@@ -783,8 +785,8 @@ const TEATR_COPPER := Color("#7fa894")   ## the green copper roofs (T06-08)
 ## The Royal Castle (Zamek Królewski). Pass 1 kept LoD2's mass in its skin and added the stone
 ## plinth; pass 2 (2026-11-02, from 13 Commons photos and the GUGiK orthophoto, refs/zamek/ on the
 ## Mac) adds what makes it read as the castle: the Clock Tower's shaft with its cream quoins, the
-## gate, the iron balcony, four clock dials, and its green copper helm with the lantern, a second
-## onion and the spire; the two square corner turrets of the west front with their bulbous caps;
+## gate, the iron balcony, four clock dials, and its pear-shaped copper helm that runs up into a beaded
+## spire; the two square corner turrets of the west front with their bulbous caps;
 ## the cream-white Vistula front over a rusticated ground floor with its cornice; the oval central
 ## risalit with its copper dome and gilt figures; and the row of tubbed ball trees on the terrace
 ## in front of it. Spec docs/landmarks/specs/zamek.md.
@@ -2016,8 +2018,8 @@ func _ledge(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, col: Color
 
 ## The Clock Tower: the shaft (0.3 m proud of the mapped one) with cream quoins and string
 ## courses, the gate to the courtyard, the balcony (stone slab, iron rail) two thirds up, a dial on every face, the
-## cornice with a gilt frieze, then the helm: the copper onion, the open lantern, a second onion,
-## the spire with two gilt balls and a flag (56 m).
+## cornice with a gilt frieze, then the helm: one copper pear with four dormers, the beaded spire
+## with a gilt ball and a flag (56 m).
 func _zamek_clock_tower() -> void:
 	_o = ZAMEK_CLOCK
 	_a = ZAMEK_FRONT
@@ -2061,22 +2063,22 @@ func _zamek_clock_tower() -> void:
 		_zamek_clock(_w(f.x * (h + 0.02), f.y * (h + 0.02)), g + 24.0, nrm)
 	_lbox(0.0, 0.0, h + 0.4, h + 0.4, g + 29.5, g + 30.3, ZAMEK_CREAM, M_STONE, ZAMEK_CREAM)
 	_lbox(0.0, 0.0, h + 0.15, h + 0.15, g + 30.3, g + 30.7, ZAMEK_GILT, M_STONE, ZAMEK_GILT)
-	# the helm
+	# the helm (3D view and a street photo, 2026-12-24: one pear of copper that runs up into a beaded spire,
+	# a dormer to each side; it had a cream lantern and a second onion)
 	var c := ZAMEK_CLOCK
 	_mode = M_STONE
-	var prof := [[4.4, 30.7], [4.4, 32.0], [5.0, 33.6], [4.6, 35.2], [3.2, 37.0], [1.9, 38.4]]
+	var prof := [[4.6, 30.7], [4.5, 31.4], [3.8, 31.7], [4.2, 33.2], [4.05, 34.6], [3.3, 36.3], [2.2, 37.9], [1.3, 39.5], [0.8, 41.0],
+			[1.15, 42.0], [1.05, 43.2], [0.5, 44.2], [0.72, 45.0], [0.35, 45.9], [0.55, 46.8], [0.3, 47.8], [0.2, 50.0]]
 	for k in prof.size() - 1:
 		_frustum(_circle(c, float(prof[k][0]), 8), g + float(prof[k][1]), _circle(c, float(prof[k + 1][0]), 8),
-				g + float(prof[k + 1][1]), ZAMEK_COPPER.lightened(0.03 * k), ZAMEK_COPPER)
-	_prism(_circle(c, 1.8, 8), g + 38.4, g + 42.0, ZAMEK_CREAM, Color(0, 0, 0, 0), M_MONUMENT)
-	_prism(_circle(c, 2.05, 8), g + 42.0, g + 42.4, ZAMEK_CREAM, ZAMEK_COPPER, M_STONE, M_STONE)
+				g + float(prof[k + 1][1]), ZAMEK_COPPER.lightened(0.03 * (k % 3)), ZAMEK_COPPER)
+	for f: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+		_lbox(f.x * 3.7, f.y * 3.7, 0.75, 0.75, g + 32.2, g + 34.6, ZAMEK_COPPER, M_STONE, ZAMEK_COPPER.darkened(0.1))
+		var nrm := _a * f.x + _b * f.y
+		_arch_panel(_w(f.x * 4.46, f.y * 4.46), Vector2(nrm.y, -nrm.x), nrm, 0.42, g + 32.6, g + 33.7, ZAMEK_GATE, 0.03, M_STONE)
 	_mode = M_STONE
-	var cap := [[1.6, 42.4], [2.1, 43.4], [1.6, 44.6], [0.6, 45.8], [0.2, 46.4]]
-	for k in cap.size() - 1:
-		_frustum(_circle(c, float(cap[k][0]), 8), g + float(cap[k][1]), _circle(c, float(cap[k + 1][0]), 8),
-				g + float(cap[k + 1][1]), ZAMEK_COPPER, ZAMEK_COPPER)
-	_prism(_circle(c, 0.14, 4), g + 46.4, g + 55.6, ZAMEK_COPPER, ZAMEK_COPPER, M_STONE, M_STONE)
-	for y: float in [49.6, 55.6]:
+	_prism(_circle(c, 0.14, 4), g + 49.8, g + 55.6, ZAMEK_COPPER, ZAMEK_COPPER, M_STONE, M_STONE)
+	for y: float in [55.6]:
 		_prism(_circle(c, 0.42, 6), g + y, g + y + 0.75, ZAMEK_GILT, ZAMEK_GILT, M_STONE, M_STONE)
 	_wall(c + _a * 0.15, c + _a * 1.6, g + 53.6, g + 54.6, _b, ZAMEK_COPPER)
 	_wall(c + _a * 1.6, c + _a * 0.15, g + 53.6, g + 54.6, -_b, ZAMEK_COPPER)
@@ -3709,6 +3711,36 @@ func _build_filharmonia(_site: Dictionary) -> void:
 	signs.append(["SALA", Vector3(name_at.x, base - 1.0, name_at.y), n3, 0.45, FIL_NEON])
 	signs.append(["KONCERTOWA", Vector3(name_at.x, base - 2.1, name_at.y), n3, 0.45, FIL_NEON])
 	_collide(_rect(m, 1.0, m + 0.3, 1.2))
+	_fil_side_arches(g)
+
+
+## The Sienkiewicza side (3D view, 2026-12-25): a smooth stone wall over the ground floor, blank at both
+## ends, with seven tall round-headed openings between piers in the middle and a ledge over them.
+func _fil_side_arches(g: float) -> void:
+	var from := _w(55.3, -4.0)     # LoD2's wall line on this side, from the sign's pilaster to the back
+	var to := _w(53.5, -42.8)
+	var along := (to - from).normalized()
+	var out := Vector2(-along.y, along.x)
+	if out.dot(_a) < 0.0:
+		out = -out
+	var y0 := g + FIL_BASE_TOP
+	var y1 := g + FIL_TOP + 0.6
+	var half := from.distance_to(to) * 0.5
+	var keep := [_o, _a, _b]
+	_o = from
+	_a = along
+	_b = out
+	_mode = M_STONE
+	_wall(_w(0.0, 0.3), _w(half * 2.0, 0.3), y0, y1, _b, FIL_WALL)
+	_lbox(half, 0.35, half, 0.45, y1, y1 + 0.45, FIL_COLUMN, M_STONE, FIL_COLUMN)
+	_lbox(half, 0.3, half, 0.35, y0 - 0.4, y0, FIL_COLUMN, M_STONE, FIL_COLUMN)
+	for k in 7:
+		_arch_panel(_w(half + (k - 3) * 3.7, 0.3), _a, _b, 1.2, y0 + 0.5, y0 + 7.6, FIL_DARK, 0.04, M_GLASS)
+	for k in 8:
+		_lbox(half + (k - 3.5) * 3.7, 0.5, 0.42, 0.35, y0, y1, FIL_COLUMN, M_STONE, FIL_COLUMN)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
 
 
 ## An inscription cut in the frieze: `text` in PixelFont's letters as dark stone runs, centred at
@@ -7008,6 +7040,15 @@ func _build_hotel(site: Dictionary) -> void:
 ## kept skin's (Bristol). `party` is a neighbour's outline (a shared wall carries no trim).
 ## Specs docs/landmarks/specs/bristol.md and polonia.md.
 const POLONIA_H := 25.5
+## The glazed yard and the roof's boxes (Google's 3D view, 2026-12-25): world corners; then plan
+## point, half length along the avenue, half depth, height over the flat top.
+const POLONIA_COURT: PackedVector2Array = [Vector2(-944.3, 539.4), Vector2(-926.1, 532.9), Vector2(-921.5, 545.7), Vector2(-939.8, 552.2)]
+const POLONIA_CORNER := Vector2(-964.9, 529.7)
+const POLONIA_ROOF := [
+	[Vector2(-927.3, 551.4), 1.5, 2.6, 3.2], [Vector2(-937.2, 528.4), 1.6, 1.0, 1.6], [Vector2(-946.5, 547.1), 1.0, 2.4, 1.4],
+	[Vector2(-950.5, 535.2), 0.5, 3.0, 0.9], [Vector2(-924.1, 526.5), 0.6, 0.6, 1.3], [Vector2(-918.7, 539.9), 2.6, 1.6, 2.0],
+	[Vector2(-918.2, 522.1), 0.6, 0.6, 1.2], [Vector2(-955.9, 539.3), 0.5, 0.5, 1.0], [Vector2(-942.0, 532.9), 0.5, 0.5, 1.2],
+]
 
 
 func _palace_hotel(ring: PackedVector2Array, g: float, h: float, spec: Dictionary, party: PackedVector2Array) -> void:
@@ -7063,7 +7104,21 @@ func _palace_hotel(ring: PackedVector2Array, g: float, h: float, spec: Dictionar
 	var m1 := _inset_ring(ring, 2.8)
 	_mode = M_STONE
 	_slope(ring, m0, g + h + 0.35, m1, g + h + 0.35 + mh, slate)
-	_cap(m1, g + h + 0.35 + mh, slate.lightened(0.06))
+	var courts: Array = spec.get("courts", [])
+	_cap_holes(m1, courts, g + h + 0.35 + mh, spec.get("top", slate.lightened(0.06)))
+	for court: PackedVector2Array in courts:
+		# A yard cut through the flat top: walls down `court_deep`, a dark floor, windows on every side.
+		var foot: float = g + h + 0.35 + mh - float(spec["court_deep"])
+		_cap(court, foot, Color("#4a4c4e"))
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			var wide := kit_front_out(a, b, -_out(court, a, b))
+			_kquad(0.0, wide, foot, g + h + 0.35 + mh, 0.0, wall.darkened(0.06))
+			var rows: Array = []
+			for k in 3:
+				rows.append(foot + 1.6 + 3.9 * k)
+			kit_panes(_spread(0.8, wide - 0.8, maxi(2, floori(wide / 3.0))), rows, 1.1, 1.8, spec["glass"], 0.05)
 	# Dormers, one every 4.4 m on each public front, each in its edge's frame (u along, v out).
 	var avoid: Vector2 = spec.get("avoid", Vector2(INF, INF))
 	var avoid_r: float = spec.get("avoid_r", 0.0)
@@ -7173,10 +7228,30 @@ func _wide_pediment(fe: Dictionary, g: float, h: float, w: float, wall: Color, t
 				minf(0.24, w * 1.5 / Neon.length_of(word)), spec["tube"]])
 
 
+## `ring` with the corner nearest `at` drawn as an arc that starts `cut` metres before it.
+func _round_corner(ring: PackedVector2Array, at: Vector2, cut: float) -> PackedVector2Array:
+	var near := 0
+	for i in ring.size():
+		if ring[i].distance_to(at) < ring[near].distance_to(at):
+			near = i
+	var c := ring[near]
+	var a := c.move_toward(ring[(near + ring.size() - 1) % ring.size()], cut)
+	var b := c.move_toward(ring[(near + 1) % ring.size()], cut)
+	var out := PackedVector2Array()
+	for i in ring.size():
+		if i != near:
+			out.append(ring[i])
+			continue
+		for k in 5:
+			var t := k / 4.0
+			out.append(a.lerp(c, t).lerp(c.lerp(b, t), t))
+	return out
+
+
 ## Hotel Polonia Palace (1913), Al. Jerozolimskie 45: the one grand hotel that came through the
 ## Uprising standing. Built whole (the OSM outline is a low shed) from the outline's `ring`.
 func _build_polonia(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
+	var ring := _round_corner(site["ring"], POLONIA_CORNER, 4.5)
 	var party := _landmark("Hotel Metropol")
 	# F's photos (2026-11-08): warm cream stone, a pale ground floor of tall shop windows, long
 	# balconies on the first and fourth floors, a steep grey-blue zinc mansard a storey and a half
@@ -7186,241 +7261,19 @@ func _build_polonia(site: Dictionary) -> void:
 			"wall": Color("#e2d0aa"), "base": Color("#d3c19c"), "trim": Color("#efe5cf"), "slate": Color("#626b72"),
 			"glass": Color("#353a40"), "name": "POLONIA PALACE", "name_w": 6.6, "board": Color("#3a1f24"),
 			"tube": Color(1.0, 0.85, 0.5), "whole": true, "canopy": Color("#6b2a2f"),
-			"mansard_h": 5.6, "pediment_w": 8.5, "name_high": "POLONIA PALACE HOTEL",
-			"balcony_rows": [9.2, 20.4]}, party)
+			"mansard_h": 5.6, "pediment_w": 11.3, "name_high": "POLONIA PALACE HOTEL",
+			"balcony_rows": [9.2, 20.4],
+			"top": Color("#98a4ac"), "courts": [POLONIA_COURT], "court_deep": 13.0}, party)
+	# The roof's sheet falls from a low ridge round the yard; the lift heads and flues stand on it.
+	_g = _ground_under(ring)
+	var top := POLONIA_H + 5.95
+	for row: Array in POLONIA_ROOF:
+		_mh_box(row[0], Vector2(0.9423, -0.3348), Vector2(row[1], row[2]), top - 0.2, top + float(row[3]), Color("#a9afb0"), Color("#7c868d"))
 	_collide(ring)
 
 
-# --- Plac Krasińskich: Pomnik Powstania Warszawskiego and Pałac Krasińskich --------------------
+# --- Plac Krasińskich: Pałac Krasińskich (the monument is in plac_krasinskich.gd) ---------------
 
-## The Warsaw Uprising Monument (Wincenty Kućma and Jacek Budyn, 1989; spec
-## docs/landmarks/specs/pomnik_powstania.md, from the Mac's Commons photos and GUGiK ortho,
-## 2026-11-02). Two bronze groups at the Supreme Court's foot, 26 m apart: "Szturmujący" (north),
-## insurgents running out of a broken brick wall under two huge tilted granite slabs, on a
-## granite landing beside the wide steps up to the court's colonnade; "Przejście kanałami"
-## (south, on the paved square's west edge), a priest and soldiers going down a sewer manhole.
-## Frame: u along the court's wall (bearing 67, ENE), +v the groups' front (SSE, to the square).
-## OpenStreetMap maps only the big group's outline (way 1327606552) and a nameless 4x5 m way for
-## the small one, neither a building: the zone is a 0.2 m square in front of the landing, so the
-## site drops nothing of the map.
-const PP := Vector2(-1235.0, -1700.0)        # the big group's centre (the OSM outline's)
-const PP_AXIS := Vector2(0.9205, -0.3907)    # u: bearing 67
-const PP_LANDING := 0.6                      # the landing over the ground at PP
-const PP_KANALY := Vector2(-1234.5, -1674.0) # the small group's centre (ortho)
-const PP_KANALY_FWD := Vector2(0.766, 0.643) # the small group faces SE, bearing ~130
-const PP_GRANITE := Color("#c5c7ba")
-const PP_GRANITE_TOP := Color("#d6d8d3")
-const PP_GRANITE_SHADE := Color("#9a9f9b")
-const PP_BRONZE := Color("#3b3628")
-const PP_BRONZE_DARK := Color("#2a261f")
-const PP_STEPS := Color("#cfd0ca")
-const PP_SETTS := Color("#8f8a8a")
-const PP_MANHOLE := Color("#1f1d1a")
-const PP_LAMP := Color("#ffb066")
-## The ruin's brick wall in bronze, in pieces of broken height: [cu, hu, top over the landing].
-const PP_WALL := [[-6.6, 0.9, 2.6], [-5.0, 0.8, 3.6], [-3.5, 0.8, 3.1], [3.3, 0.9, 3.8], [5.0, 0.8, 2.9], [6.6, 0.8, 2.2]]
-## The "rubble city" between the slabs: vertical bronze blocks [cu, cv, hu, hv, top].
-const PP_RUBBLE := [[-2.2, -0.9, 0.55, 0.7, 4.6], [-1.2, -1.2, 0.45, 0.6, 5.6], [-0.2, -0.8, 0.5, 0.75, 4.1],
-		[0.8, -1.3, 0.45, 0.55, 5.2], [1.8, -0.9, 0.5, 0.7, 4.4]]
-## The fighters running out of the wall: [cu, cv, heading u, heading v, pose] (0 running, 1 kneeling
-## with a rifle, 2 running with a rifle raised).
-const PP_FIGHTERS := [[-7.0, 0.9, -0.6, 0.8, 0], [-5.6, 1.6, -0.35, 0.94, 2], [-3.4, 1.2, -0.1, 1.0, 0],
-		[-2.0, 2.3, 0.0, 1.0, 1], [-0.6, 1.3, 0.05, 1.0, 2], [0.9, 2.1, 0.15, 1.0, 0], [2.3, 1.1, 0.2, 0.98, 0],
-		[3.9, 1.9, 0.3, 0.95, 2], [5.4, 1.1, 0.45, 0.9, 0], [6.8, 2.0, 0.6, 0.8, 1], [7.6, 0.8, 0.7, 0.7, 2]]
-
-
-func _find_pomnik_powstania() -> void:
-	# Only where the square is (the start-area-sized test maps have no Plac Krasińskich).
-	if _landmark("Pałac Krasińskich").size() < 3:
-		return
-	var p := PP + Vector2(0.39, 0.92) * 6.5
-	_add_site("pomnik_powstania", [PackedVector2Array([p, p + Vector2(0.2, 0), p + Vector2(0.2, 0.2), p + Vector2(0, 0.2)])])
-
-
-func _build_pomnik_powstania(_site: Dictionary) -> void:
-	_o = PP
-	_a = PP_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	_g = map.terrain_height(PP.x, PP.y)
-	var land := _g + PP_LANDING
-	var foot := minf(_g, minf(map.terrain_height(_w(-20.0, 6.0).x, _w(-20.0, 6.0).y),
-			map.terrain_height(_w(0.0, 7.0).x, _w(0.0, 7.0).y))) - 0.6
-	# the landing the big group stands on, level with the top of the court's steps
-	_lbox(0.0, 0.0, 9.0, 3.4, foot, land, PP_GRANITE_SHADE, M_STONE, PP_GRANITE_TOP)
-	# four treads down from its front edge to the square
-	for k in 4:
-		var top := land - 0.17 * (k + 1)
-		_lbox(0.0, 3.4 + 0.45 * k + 0.225, 9.0, 0.225, foot, top, PP_STEPS.darkened(0.05), M_STONE, PP_STEPS)
-	# the wide flight west of it, rising towards the colonnade (risers along u)
-	for k in 8:
-		var v0 := 4.0 - 1.5 * (k + 1)
-		var top := land - 0.19 * (7 - k)
-		_lbox(-18.0, v0 + 0.75, 9.0, 0.75, foot, top, PP_STEPS.darkened(0.05), M_STONE, PP_STEPS)
-	_collide(_rect(-9.0, -0.5, 18.0, 5.6))
-	# the broken brick wall in bronze, the gap in the middle where the fighters come out
-	for wpc: Array in PP_WALL:
-		_lbox(wpc[0], -1.6, wpc[1], 0.55, land, land + float(wpc[2]), PP_BRONZE_DARK, M_STONE, PP_BRONZE)
-	for r: Array in PP_RUBBLE:
-		_lbox(r[0], r[1], r[2], r[3], land, land + float(r[4]), PP_BRONZE_DARK, M_STONE, PP_BRONZE)
-	# the two tilted slabs: the short high one leaning west, the long one east, broad faces to the square
-	var up := Vector3(_a.x, 0.0, _a.y)
-	var front := Vector3(_b.x, 0.0, _b.y)
-	var bl := _w(-4.2, -1.4)
-	_pp_slab(Vector3(bl.x, land + 1.0, bl.y), (-up * 0.5 + front * 0.18 + Vector3.UP).normalized(), front, 9.0, 4.8, 1.2)
-	var br := _w(4.4, -1.5)
-	_pp_slab(Vector3(br.x, land + 1.2, br.y), (up * 0.46 + front * 0.15 + Vector3.UP).normalized(), front, 10.5, 5.6, 1.3)
-	# the insurgents
-	for f: Array in PP_FIGHTERS:
-		_pp_fighter(_w(f[0], f[1]), _a * float(f[2]) + _b * float(f[3]), land, 2.3, int(f[4]))
-	# up-lights at the front edge, warm on the bronze at night
-	for u: float in [-5.0, 0.0, 5.0]:
-		var keep := _mode
-		_mode = M_LAMP
-		_prism(_rect(u, 3.1, 0.18, 0.12), land, land + 0.16, PP_LAMP, PP_LAMP, M_LAMP, M_LAMP)
-		_mode = keep
-	# "Przejście kanałami": the low stone block, the manhole at its front, the priest, three soldiers
-	var c := PP_KANALY
-	var fwd := PP_KANALY_FWD.normalized()
-	var side := Vector2(-fwd.y, fwd.x)
-	var gk: float = map.terrain_height(c.x, c.y)
-	var keep_o := _o
-	var keep_a := _a
-	var keep_b := _b
-	_o = c
-	_a = fwd
-	_b = side
-	_g = gk
-	_lbox(0.0, 0.0, 3.4, 4.6, gk - 0.4, gk + 0.06, PP_SETTS, M_STONE, PP_SETTS)
-	_lbox(-0.6, 0.0, 0.8, 1.4, gk + 0.06, gk + 0.8, PP_GRANITE_SHADE, M_STONE, PP_GRANITE)
-	_mode = M_STONE
-	_prism(_circle(_w(1.1, 0.4), 0.45, 8), gk + 0.06, gk + 0.12, PP_MANHOLE, PP_MANHOLE, M_STONE, M_STONE)
-	# the broken stepped slab lying in the bed in front, the "sewer cover" debris
-	_lbox(2.4, -2.2, 1.2, 0.8, gk + 0.06, gk + 0.38, PP_BRONZE, M_STONE, PP_BRONZE.lightened(0.08))
-	_lbox(2.0, -2.0, 0.7, 0.5, gk + 0.38, gk + 0.62, PP_BRONZE, M_STONE, PP_BRONZE.lightened(0.08))
-	_pp_priest(_w(-0.6, -0.9), fwd, gk + 0.8)
-	_pp_fighter(_w(-0.4, 0.8), fwd, gk + 0.8, 2.3, 3)
-	_pp_fighter(_w(0.5, -0.2), (fwd + side * 0.4).normalized(), gk + 0.06, 2.3, 1)
-	_pp_fighter(_w(1.1, 0.4), fwd, gk - 0.75, 2.3, 4)
-	_collide(_rect(0.0, 0.0, 1.6, 1.7))
-	_o = keep_o
-	_a = keep_a
-	_b = keep_b
-
-
-## A tilted granite slab: from `base` along `up` for `length`, `width` across (in the plane of
-## up and the world's up), `thick` along `face` (its broad face's normal, roughly).
-func _pp_slab(base: Vector3, up: Vector3, face: Vector3, length: float, width: float, thick: float) -> void:
-	var t := (face - up * face.dot(up)).normalized()
-	var s := up.cross(t).normalized()
-	var hw := s * width * 0.5
-	var ht := t * thick * 0.5
-	var top := base + up * length
-	var keep := _mode
-	_mode = M_STONE
-	var c := [base - hw - ht, base + hw - ht, base + hw + ht, base - hw + ht]
-	var d := [top - hw - ht, top + hw - ht, top + hw + ht, top - hw + ht]
-	var cols := [PP_GRANITE_SHADE, PP_GRANITE, PP_GRANITE, PP_GRANITE]
-	for k in 4:
-		var a0: Vector3 = c[k]
-		var a1: Vector3 = c[(k + 1) % 4]
-		var mid := (a0 + a1) * 0.5 - base
-		_quad(a0, a1, d[(k + 1) % 4], d[k], mid.normalized(), cols[k])
-	_quad(d[0], d[1], d[2], d[3], up, PP_GRANITE_TOP)
-	_quad(c[0], c[1], c[2], c[3], -up, PP_GRANITE_SHADE)
-	_mode = keep
-
-
-## One bronze insurgent at `at` heading `fwd`, standing on y, `h` tall. Poses: 0 running, 1
-## kneeling with a rifle, 2 running with a rifle raised, 3 bending down over the manhole,
-## 4 half in the manhole (only the chest and arms show).
-func _pp_fighter(at: Vector2, fwd: Vector2, y: float, h: float, pose: int) -> void:
-	var keep_o := _o
-	var keep_a := _a
-	var keep_b := _b
-	_o = at
-	_a = fwd.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	var k := h / 2.3
-	var bz := PP_BRONZE
-	var none := Color(0, 0, 0, 0)
-	var p := func(u: float, v: float, yy: float) -> Vector3:
-		var w := _w(u * k, v * k)
-		return Vector3(w.x, y + yy * k, w.y)
-	var hip: Vector3
-	var sh: Vector3
-	match pose:
-		1:
-			hip = p.call(0.0, 0.0, 0.62)
-			sh = p.call(0.12, 0.0, 1.35)
-			_beam(p.call(0.0, 0.16, 0.6), p.call(0.42, 0.16, 0.55), 0.2 * k, bz)    # thigh forward
-			_beam(p.call(0.42, 0.16, 0.55), p.call(0.45, 0.16, 0.0), 0.18 * k, bz)  # shin down
-			_beam(p.call(0.0, -0.16, 0.6), p.call(-0.1, -0.16, 0.08), 0.2 * k, bz)  # knee on the ground
-			_beam(p.call(-0.1, -0.16, 0.08), p.call(-0.55, -0.16, 0.06), 0.16 * k, bz)
-		3:
-			hip = p.call(-0.2, 0.0, 1.0)
-			sh = p.call(0.45, 0.0, 1.3)
-			for sd: float in [1.0, -1.0]:
-				_beam(p.call(-0.2, 0.15 * sd, 1.0), p.call(-0.25 + 0.15 * sd, 0.18 * sd, 0.0), 0.2 * k, bz)
-		4:
-			hip = p.call(0.0, 0.0, 0.5)
-			sh = p.call(0.0, 0.0, 1.35)
-		_:
-			hip = p.call(0.1, 0.0, 1.02)
-			sh = p.call(0.32, 0.0, 1.72)
-			_beam(p.call(0.1, 0.14, 1.0), p.call(0.55, 0.15, 0.05), 0.2 * k, bz)    # front leg
-			_beam(p.call(0.1, -0.14, 1.0), p.call(-0.45, -0.15, 0.18), 0.2 * k, bz) # back leg pushing off
-			_beam(p.call(-0.45, -0.15, 0.18), p.call(-0.6, -0.15, 0.05), 0.14 * k, bz)
-	# the quilted jacket: a thick torso from the hip to the shoulders
-	_beam(hip, sh, 0.46 * k, bz)
-	# the head and the helmet
-	var head := sh + Vector3.UP * 0.2 * k + (sh - hip).normalized() * 0.05 * k
-	var hp := Vector2(head.x, head.z)
-	_mode = M_STONE
-	_prism(_circle(hp, 0.11 * k, 6), head.y - 0.08 * k, head.y + 0.12 * k, bz.lightened(0.08), none, M_STONE)
-	_prism(_circle(hp, 0.16 * k, 6), head.y + 0.08 * k, head.y + 0.2 * k, PP_BRONZE_DARK, PP_BRONZE_DARK, M_STONE, M_STONE)
-	# the arms and what they hold
-	var sl := sh + Vector3(_b.x, 0.0, _b.y) * 0.24 * k
-	var sr := sh - Vector3(_b.x, 0.0, _b.y) * 0.24 * k
-	var fw := Vector3(_a.x, 0.0, _a.y)
-	match pose:
-		1, 2:
-			var butt := sh - Vector3(_b.x, 0.0, _b.y) * 0.08 * k + fw * 0.3 * k + Vector3.UP * (0.05 if pose == 1 else 0.25) * k
-			var muzzle := butt + fw * 1.1 * k + Vector3.UP * (0.08 if pose == 1 else 0.55) * k
-			_beam(sr, butt + fw * 0.35 * k, 0.11 * k, bz)
-			_beam(sl, butt + fw * 0.65 * k + Vector3.UP * 0.05 * k, 0.11 * k, bz)
-			_beam(butt, muzzle, 0.07 * k, PP_BRONZE_DARK)
-		3, 4:
-			for s: Vector3 in [sl, sr]:
-				_beam(s, s + fw * 0.55 * k - Vector3.UP * 0.5 * k, 0.11 * k, bz)
-		_:
-			_beam(sl, sl + fw * 0.5 * k + Vector3.UP * 0.25 * k, 0.11 * k, bz)    # an arm flung forward
-			_beam(sr, sr - fw * 0.35 * k - Vector3.UP * 0.4 * k, 0.11 * k, bz)    # the other swinging back
-	_o = keep_o
-	_a = keep_a
-	_b = keep_b
-
-
-## The priest of "Przejście kanałami": standing, bareheaded, in a long robe, hands joined.
-func _pp_priest(at: Vector2, fwd: Vector2, y: float) -> void:
-	var keep_o := _o
-	var keep_a := _a
-	var keep_b := _b
-	_o = at
-	_a = fwd.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	var bz := PP_BRONZE
-	var none := Color(0, 0, 0, 0)
-	_mode = M_STONE
-	_frustum(_rect(0.0, 0.0, 0.42, 0.5), y, _rect(0.0, 0.0, 0.26, 0.34), y + 1.75, bz, none)
-	_frustum(_rect(0.0, 0.0, 0.26, 0.34), y + 1.75, _rect(0.0, 0.0, 0.2, 0.3), y + 2.15, bz, bz)
-	_prism(_circle(_w(0.03, 0.0), 0.13, 6), y + 2.15, y + 2.45, bz.lightened(0.08), bz.lightened(0.05), M_STONE, M_STONE)
-	var hands := _w(0.35, 0.0)
-	for sd: float in [1.0, -1.0]:
-		var s := _w(0.0, 0.3 * sd)
-		_beam(Vector3(s.x, y + 2.05, s.y), Vector3(hands.x, y + 1.7, hands.y), 0.13, bz)
-	_o = keep_o
-	_a = keep_a
-	_b = keep_b
 const KRAS_EAVES := 16.0       # LoD2: the walls' top ~16.5 m with the cornice
 const KRAS_RISE := 5.2         # LoD2: the ridge ~21.5 m
 const KRAS_WALL := Color("#e6e5e0")
