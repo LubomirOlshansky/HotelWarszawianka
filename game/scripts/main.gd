@@ -1322,11 +1322,15 @@ func _crash_note() -> void:
 ## `back`: Settings' BRING BACK THE PREVIOUS GAME instead (wallet.gd): the scene loads again on that save, its title offering CONTINUE.
 func _on_new_game(back := false) -> void:
 	var zl_before_reset := wallet.zl
+	var first_view: int = preload("res://scripts/view_trial.gd").first_view(settings.camera_view, wallet.keep)
 	if not (wallet.restore_previous() if back else wallet.start_over()):
 		if title != null: title.new_game_failed()
 		elif hud != null:
 			hud.settings_panel.new_game_failed(back)
 		return
+	if first_view != settings.camera_view:  # the setting alone: from the title there is no HUD yet
+		settings.camera_view = first_view
+		settings.save()
 	_remember_on = false
 	if play_stats != null: play_stats.pause(zl_before_reset)
 	_keep.paused(self)

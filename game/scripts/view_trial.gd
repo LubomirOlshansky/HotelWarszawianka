@@ -133,6 +133,16 @@ func above() -> int:
 	return kept if kept in ABOVE else FollowCamera.VIEW_NORMAL
 
 
+## The view a new game starts in: from above, whatever the old one's pick was. The pick goes with the old
+## game's wallet, and the view behind the car without one has no button and no watch on the frame rate.
+static func first_view(now: int, keep: Dictionary) -> int:
+	if now != BEHIND:
+		return now
+	var all: Variant = keep.get(KEY, {})
+	var kept := int((all as Dictionary).get("above", FollowCamera.VIEW_NORMAL)) if all is Dictionary else FollowCamera.VIEW_NORMAL
+	return kept if kept in ABOVE else FollowCamera.VIEW_NORMAL
+
+
 func _delivered() -> bool:
 	return wallet.jobs_done() > 0
 
