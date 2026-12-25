@@ -10,10 +10,27 @@ global uniform vec3 block_ambient;
 // The side of a texel of the blocks' pattern, metres.
 const float TEXEL = 0.5;
 
+// The blocks' grid is turned to the streets of the centre: block_city.gd TURN's cosine and sine.
+const vec2 GRID = vec2(0.943801, -0.330514);
+
+vec2 to_grid(vec2 xz) {
+	return vec2(dot(xz, GRID), dot(xz, vec2(-GRID.y, GRID.x)));
+}
+
+vec2 from_grid(vec2 g) {
+	return vec2(g.x * GRID.x - g.y * GRID.y, g.x * GRID.y + g.y * GRID.x);
+}
+
+// 1 where a texel is at least two pixels of the picture, 0 where it is under one and a pattern of texels
+// would only flicker (from the air). `metres` a pixel.
+float block_near(float metres) {
+	return 1.0 - smoothstep(0.3, 0.65, metres);
+}
+
 // A face's light: the sun by its angle, and a fixed step between the two pairs of sides, so a
 // corner reads even where the sun hits both alike.
 vec3 block_light(vec3 n) {
-	return (block_ambient + block_sun * max(dot(n, block_sun_dir), 0.0)) * (1.0 - 0.14 * abs(n.x));
+	return (block_ambient + block_sun * max(dot(n, block_sun_dir), 0.0)) * (1.0 - 0.14 * abs(dot(n.xz, GRID)));
 }
 
 // 1, less along two edges of every 2 m cube: what says "blocks" on a big wall. `at` in metres along the face.

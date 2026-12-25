@@ -17,7 +17,11 @@ Bench, prebuilt city, day, 1200 x 540, software renderer (a relative hint only; 
 | main pass triangles | 0.42 M | 0.26 M |
 | video memory | 452 MB | 348 MB |
 
-On a Nothing Phone 1 (Adreno 642L, e6d38689, car standing, 90 s), no shader link errors:
+After F's critique the houses got flat walls, one colour each, real windows and plain roofs. Against the version before,
+measured one after the other on the same machine: 69.9 to 75.8 ms a frame, the same 48 draws, 0.26 to 0.28 M triangles in
+view (8 % fewer in the whole city), 15.2 MB of block files.
+
+On a Nothing Phone 1 (Adreno 642L, e6d38689, before that critique, car standing, 90 s), no shader link errors:
 
 | | Low, day | Blocks, day | Blocks, night |
 |---|---|---|---|

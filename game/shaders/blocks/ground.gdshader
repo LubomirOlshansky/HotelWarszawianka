@@ -44,9 +44,12 @@ void fragment() {
 	if (tunnel_cut.z > 0.0 && tunnel_test(world_pos).x < 0.0 && world_pos.y > tunnel_cut.w + TUNNEL_CUT_OVER) {
 		discard;
 	}
-	vec2 cell = floor(wp / TEXEL);
-	vec2 mid = (cell + 0.5) * TEXEL;
-	vec2 slab = floor(wp / 2.0);
+	vec2 gp = to_grid(wp);
+	vec2 cell = floor(gp / TEXEL);
+	vec2 mid = from_grid((cell + 0.5) * TEXEL);
+	vec2 slab = floor(gp / 2.0);
+	vec2 pixel = fwidth(wp);
+	float near = block_near(max(pixel.x, pixel.y));
 	float tile = block_hash(vec3(slab, 5.0));
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	float depth = 0.14;
@@ -57,9 +60,9 @@ void fragment() {
 			base = srgb_to_linear(vec3(0.57, 0.59, 0.62));
 		}
 		vec2 in_slab = cell - slab * 4.0;
-		base *= (0.95 + 0.1 * tile) * (min(in_slab.x, in_slab.y) < 0.5 ? 0.86 : 1.0);
+		base *= (0.95 + 0.1 * tile) * (min(in_slab.x, in_slab.y) < 0.5 ? mix(0.96, 0.86, near) : 1.0);
 		depth = 0.09;
-		soft = 0.75;
+		soft = 1.15;
 	} else if (id == 1 || id == 11) {
 		base *= vec3(0.90, 0.95, 0.88) * (0.88 + 0.24 * tile);
 		depth = 0.17;
@@ -71,13 +74,15 @@ void fragment() {
 		depth = 0.05;
 	} else if (id == 5) {
 		base = srgb_to_linear(vec3(0.60, 0.31, 0.28));
-		soft = 0.3;
+		soft = 0.0;                       // a swept lane
 	} else if (id == 7 || id == 23) {
 		depth = 0.05;
 		soft = 0.0;
+		base = mix(base, base * 0.6 + srgb_to_linear(vec3(0.27, 0.27, 0.29)) * 0.4, 1.0 - near);   // paint seen from the air
 	} else if (id == 9 || id == 21) {
-		depth = 0.4;
-		soft = 0.8;
+		base = mix(base, vec3(dot(base, vec3(0.33))), 0.45);
+		depth = 0.12;
+		soft = 1.25;
 	} else if (id == 6 || id == 24 || id == 25 || id == 22) {
 		base *= 0.94 + 0.12 * tile;
 		depth = 0.12;
@@ -86,16 +91,17 @@ void fragment() {
 		depth = 0.2;
 		soft = 0.9;
 	}
-	base *= block_grain(vec3(cell, 1.0), depth);
+	base *= block_grain(vec3(cell, 1.0), depth * near);
 	if (id != 3) {
 		base *= 1.0 - 0.3 * wetness;
 	}
 	if (snow_cover > 0.001) {
-		float on = step(block_hash(vec3(floor(wp), 9.0)), snow_cover * soft * 1.3);
-		base = mix(base, SNOW * block_grain(vec3(cell, 4.0), 0.07), on);
+		float on = step(block_hash(vec3(slab, 9.0)), snow_cover * soft);
+		base = mix(base, SNOW * block_grain(vec3(cell, 4.0), 0.07 * near), on);
 	}
 	vec2 aom = city_ao_at(mid).rg;
 	float ghost = ghost_fade(VERTEX.xy, wp);
+	ghost = max(ghost, ghost_region(VERTEX.xy));   // the whole hole, or the baked shade ends in a line at the car
 	float ao = mix(1.0, mix(aom.r, 1.0, ghost) * aom.g, ao_strength);
 	// the contact shadow in four flat steps
 	ao = floor(ao * 5.0 + 0.5) / 5.0;

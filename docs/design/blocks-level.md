@@ -6,10 +6,15 @@ made uglier. This page says what the level is and which script owns what.
 
 ## What it looks like
 
-- **Houses and landmarks** are stacks of 2 m cubes on one grid for the whole city. A slanted wall is a
-  staircase, a pitched roof steps, a tower stays a tower, so a place keeps its outline and its colours.
-  Windows are whole cubes, lit at night.
-- **Trees** are three cubes. **Cars, vans, buses and police** are built of small cubes from the same models, so
+- **Houses and landmarks** are stacks of 2 m cubes on one grid for the whole city. The grid is turned 19.3 degrees,
+  to the streets of the centre: 82 % of the wall length within 900 m of the Palace lies along it and stays flat. A
+  wall at another angle is a staircase, a pitched roof steps, a tower stays a tower.
+- **One house, one colour**: near shades of a wall become one, greys stay grey and the rest is a little stronger. No roof is
+  so dark that it reads as a hole.
+- **Windows** sit in the middle of each cube, with a sill, a cornice and a plinth; shops have awnings, offices panes in
+  a light frame, landmarks tall windows with a bar. Steps of a roof have none. They light up at night.
+- **Small things stay as modelled**: metro entrances, kiosks, stairs, low walls. Loose shards beside a block are left out.
+- **Trees** are three cubes on the same grid. **Cars, vans, buses and police** are built of small cubes from the same models, so
   the paint, the lamps, the taxi's sign and the blue lights still work.
 - **The ground** keeps its roads, kerbs and markings, in flat colours with a coarse grain.
 - **Fewer people**: half of Low's crowds; the places' dressing loses what is smaller than two pixels.
@@ -21,7 +26,7 @@ People, trams and small street things keep their Low models: they are boxes alre
 
 - `block_city.gd` turns any building mesh into blocks (`faces`), and any vehicle (`vehicle`). Nothing is
   modelled twice: a new house gets its blocks from the next bake.
-- `tools/bake_city.gd` saves each house mesh's blocks beside it (`<n>b.res`, about 14 MB for the city).
+- `tools/bake_city.gd` saves each house mesh's blocks beside it (`<n>b.res`, about 15 MB for the city).
   `sector_streamer.gd` loads those under the detailed mesh's path, so the detailed one is never read. A runtime city
   (no bake) turns its meshes as it builds.
 - `shaders/blocks/` holds the shaders: unlit, one sun and one ambient colour from `time_of_day.gd`
@@ -46,4 +51,6 @@ People, trams and small street things keep their Low models: they are boxes alre
 
 - A new material on the city needs a cheap version in `shaders/blocks/` or it brings the light loop back.
 - A new kind of vehicle goes through `models.gd blocky`.
+- `block_city.gd TURN` and `blocks.gdshaderinc GRID` are one number (`check_tiers.gd` compares them and builds a test house).
+- After a change in `block_city.gd` the prebuilt city needs a new bake: the blocks are saved files.
 - Test with `--quality=blocks` (or `potato`), both cities.

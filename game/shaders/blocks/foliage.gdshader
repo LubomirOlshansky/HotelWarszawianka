@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
 // The Blocks level's trees: map_builder.gd's crowns and trunks as stacks of cubes that face the
-// world's axes whatever way the tree was turned. Colours and seasons are foliage.gdshader's.
+// grid whatever way the tree was turned. Colours and seasons are foliage.gdshader's.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
@@ -43,9 +43,12 @@ void vertex() {
 		}
 	}
 	vec3 at = MODEL_MATRIX[3].xyz;
-	at.xz = floor(at.xz) + 0.5;
-	world_pos = tunnel_hide(VERTEX * vec3(s, up, s), at) + at;
+	at.xz = from_grid(floor(to_grid(at.xz)) + 0.5);
+	vec3 off = VERTEX * vec3(s, up, s);
+	off.xz = from_grid(off.xz);
+	world_pos = tunnel_hide(off, at) + at;
 	world_n = NORMAL;
+	world_n.xz = from_grid(NORMAL.xz);
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(world_pos, 1.0));
 	VERTEX = (VIEW_MATRIX * vec4(world_pos, 1.0)).xyz;
 }
@@ -56,7 +59,8 @@ void fragment() {
 			&& block_dither(FRAGCOORD.xy) < smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92) {
 		discard;
 	}
-	vec3 cell = floor((world_pos - world_n * 0.05) / TEXEL);
+	vec3 inside = world_pos - world_n * 0.05;
+	vec3 cell = floor(vec3(to_grid(inside.xz), inside.y).xzy / TEXEL);
 	vec3 col = srgb_to_linear(paint) * block_grain(cell, sway > 0.0 ? 0.5 : 0.25);
 	if (tree_season.w > 0.001 && world_n.y > 0.5) {
 		col = mix(col, SNOW, step(block_hash(cell + 3.0), tree_season.w * 1.2));

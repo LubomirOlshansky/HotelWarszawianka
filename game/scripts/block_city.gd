@@ -1,7 +1,7 @@
 extends RefCounted
 ## The Blocks level (tiers.gd): the city as stacked blocks, for phones too weak for Low. Turns one
-## of a sector's building meshes into columns on a 2 m grid with steps of 2 m: a diagonal wall becomes a
-## staircase, a pitched roof a stepped one, a tower a stack. Any mesh of the city will do (houses,
+## of a sector's building meshes into columns on a 2 m grid with steps of 2 m, the grid turned to the streets of
+## the centre (GRID): a wall at another angle becomes a staircase, a pitched roof a stepped one, a tower a stack. Any mesh of the city will do (houses,
 ## landmarks), so nothing is modelled twice. What is low (steps, plinths, kerbs) or thin (poles) keeps
 ## its own triangles: a block there would stand in the road.
 ##
@@ -17,6 +17,19 @@ const LOW := 2.6          ## what rises less than this over its surroundings sta
 const THIN := 1.3         ## a cell with less wall than this (metres of plan length) and no roof stays too
 const SLIM := 0.45        ## a triangle narrower than this makes no block
 const EMPTY := -1e6
+## The grid's turn from the map's axes: 82 % of the wall length within 900 m of the Palace runs within 3 degrees
+## of it (measured on centrum.json, 2026-12-25). shaders/blocks/blocks.gdshaderinc GRID is the same.
+const TURN := deg_to_rad(-19.3)
+const SMALL_CELLS := 40    ## a free-standing thing of fewer cells and lower than SMALL_HIGH stays as modelled: kiosks,
+const SMALL_HIGH := 8.5    ## metro entrances, stairs
+const LOW_HIGH := 4.6      ## so does anything lower than this however long: walls of a passage, sheds
+const RISER := 2           ## steps: a rise from one block to the next up to this is roof
+const GROUNDED := 8        ## added to the kind of a wall that goes down into the ground
+const BURIED := 2.5        ## how far that wall's foot is under the street, metres, on average (2 to 4)
+const ALIKE := 0.16        ## walls (or roofs) closer in colour than this are one house's
+const HOUSE_CELLS := 6     ## a patch of colour smaller than this takes its neighbour's
+const ROOF_DARK := 0.34    ## no roof is darker: it reads as a hole
+const WALL_DARK := 0.26
 ## What UV.x starts from, so blocks/building.gdshader tells these meshes from the others with its material.
 const TAG := -4000.0
 
@@ -105,6 +118,7 @@ static func faces(arrays: Array) -> Dictionary:
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	if pos.is_empty():
 		return {}
+	pos = Transform3D(grid(), Vector3.ZERO) * pos
 	var col: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var uv2 := PackedVector2Array()
@@ -121,7 +135,7 @@ static func faces(arrays: Array) -> Dictionary:
 	var box := AABB(pos[0], Vector3.ZERO)
 	for p in pos:
 		box = box.expand(p)
-	# The grid is the world's own, so neighbouring meshes' blocks line up.
+	# The grid is the city's, so neighbouring meshes' blocks line up.
 	var x0 := floori(box.position.x / CELL) - 2
 	var z0 := floori(box.position.z / CELL) - 2
 	var w := floori(box.end.x / CELL) + 3 - x0
@@ -149,6 +163,8 @@ static func faces(arrays: Array) -> Dictionary:
 	kinds.resize(n * 4)
 	var home := PackedInt32Array()        # the cell each triangle belongs to (-1: not drawn)
 	home.resize(idx.size() / 3)
+	var thin := PackedByteArray()          # its poles and wires
+	thin.resize(home.size())
 
 	for t in range(0, idx.size() - 2, 3):
 		var i0 := idx[t]
@@ -169,6 +185,7 @@ static func faces(arrays: Array) -> Dictionary:
 			continue
 		# A pole, a wire, a rail: never a block, and as modelled where no block swallows it.
 		if twice < SLIM * sqrt(maxf(a.distance_squared_to(b), maxf(b.distance_squared_to(c), c.distance_squared_to(a)))):
+			thin[t / 3] = 1
 			continue
 		var up := absf(cr.y) / twice
 		var colour := Vector3(col[i0].r, col[i0].g, col[i0].b)
@@ -243,6 +260,7 @@ static func faces(arrays: Array) -> Dictionary:
 	for k in n:
 		if hi[k] > EMPTY and hi[k] - base[k] > LOW and (run[k] > THIN or roof[k] > EMPTY):
 			solid[k] = 1
+	_leave_small(solid, hi, base, w, d)
 	# Round the outside at street level: a roof cell it reaches hangs over a passage or a forecourt and
 	# stays a slab; one it can't reach is the inside of a house and goes down to the ground.
 	var open := PackedByteArray()
@@ -268,6 +286,8 @@ static func faces(arrays: Array) -> Dictionary:
 	top.resize(n)
 	side.resize(n)
 	lid.resize(n)
+	var walls := _houses(wall_col, wall_w, solid, w, d, kinds)
+	var roofs := _houses(roof_col, roof_w, solid, w, d)
 	for k in n:
 		if solid[k] == 0:
 			continue
@@ -276,16 +296,16 @@ static func faces(arrays: Array) -> Dictionary:
 			y = roof[k]
 		foot[k] = floori(lo[k] / STEP) if open[k] == 1 else floori(base[k] / STEP) - 1
 		top[k] = maxi(roundi(y / STEP), foot[k] + 1)
-		var best := 0
-		for m in 4:
-			if kinds[k * 4 + m] > kinds[k * 4 + best]:
+		var best := KIND_BLANK
+		for m: int in [KIND_HOUSE, KIND_GLASS, KIND_STONE]:
+			if kinds[k * 4 + m] > kinds[k * 4 + best] * (0.3 if best == KIND_BLANK else 1.0):
 				best = m
-		var wc := wall_col[k] / wall_w[k] if wall_w[k] > 0.0 else (roof_col[k] * 0.9 if roof_w[k] > 0.0 else Vector3(0.6, 0.6, 0.6))
-		var rc := roof_col[k] if roof_w[k] > 0.0 else wc
-		side[k] = _pack(wc) | (best << 24)
-		lid[k] = _pack(rc)
-	_calm(side, solid, w, d)
-	_calm(lid, solid, w, d)
+		var wc := walls[k]
+		if wc.x < 0.0:
+			wc = roofs[k] * 0.9 if roofs[k].x >= 0.0 else Vector3(0.6, 0.6, 0.6)
+		var rc := roofs[k] if roofs[k].x >= 0.0 else wc
+		side[k] = _pack(_plain(wc, WALL_DARK if best != KIND_GLASS else 0.0)) | (best << 24)
+		lid[k] = _pack(_plain(rc, ROOF_DARK))
 
 	# Lids: rectangles of one height and colour.
 	var done := PackedByteArray()
@@ -332,6 +352,11 @@ static func faces(arrays: Array) -> Dictionary:
 						if solid[k] == 1:
 							now = _span(k, k + across, part, solid, foot, top)
 							its = side[k]
+							if part == 0 and solid[k + across] == 1:
+								if now.y - now.x <= RISER:
+									its = lid[k]   # a step of a pitched roof, not a wall with windows
+							elif open[k] == 0:
+								its |= GROUNDED << 24
 					if start >= 0 and (now != span or its != look):
 						var gx := start if dir < 2 else line + far
 						var gz := line + far if dir < 2 else start
@@ -341,10 +366,13 @@ static func faces(arrays: Array) -> Dictionary:
 						start = s
 						span = now
 						look = its
-	# What stays as it was modelled, drawn from both sides (its winding is not to be trusted).
+	# What stays as it was modelled. A cornice or a balcony beside a block would hang in the air as a shard.
 	for t in home.size():
 		var k := home[t]
 		if k < 0 or solid[k] == 1:
+			continue
+		if thin[t] == 0 and minf(pos[idx[t * 3]].y, minf(pos[idx[t * 3 + 1]].y, pos[idx[t * 3 + 2]].y)) - base[k] > LOW \
+				and (solid[k + 1] == 1 or solid[k - 1] == 1 or solid[k + w] == 1 or solid[k - w] == 1):
 			continue
 		for e in 3:
 			var p := pos[idx[t * 3 + e]] * FINE
@@ -395,10 +423,9 @@ static func mesh_of(f: Dictionary) -> ArrayMesh:
 		var v := Vector3(0, 0, quads[n * 5 + i] * CELL) if face == 0 else Vector3(0, quads[n * 5 + i] * STEP, 0)
 		var normal := FACES[face]
 		var colour := _unpack(quads[n * 7 + i])
-		if face == 0 and maxf(colour.r, maxf(colour.g, colour.b)) - minf(colour.r, minf(colour.g, colour.b)) < 0.08:
-			var grey := (colour.r + colour.g + colour.b) / 3.0   # a grey rounded a step apart reads as mint or lilac
-			colour = Color(grey, grey, grey)
-		var tag := Vector2(TAG - quads[n * 6 + i], foot)
+		var kind := quads[n * 6 + i]
+		colour.a = clampf((quads[n * 5 + i] * STEP - (BURIED if kind & GROUNDED else 0.0)) / 510.0, 0.0, 1.0) if face > 0 else 1.0   # the wall's height, for its cornice
+		var tag := Vector2(TAG - (kind & 7), foot + (BURIED if kind & GROUNDED else 0.0))
 		o_pos[at] = p
 		o_pos[at + 1] = p + u
 		o_pos[at + 2] = p + u + v
@@ -435,6 +462,9 @@ static func mesh_of(f: Dictionary) -> ArrayMesh:
 			o_idx[ix + k] = at + k
 		at += 3
 		ix += 3
+	var back := Transform3D(grid().transposed(), Vector3.ZERO)
+	o_pos = back * o_pos
+	o_nrm = back * o_nrm
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = o_pos
@@ -466,39 +496,142 @@ static func _spread_min(values: PackedFloat32Array, w: int, d: int, reach: int) 
 	return out
 
 
-## 4 bits a channel: walls a shade apart become one, so they merge and read as one material.
+## From the map's axes to the grid's.
+static func grid() -> Basis:
+	return Basis(Vector3.UP, TURN)
+
+
+## 6 bits a channel.
 static func _pack(c: Vector3) -> int:
-	return (clampi(roundi(c.x * 15.0), 0, 15) << 8) | (clampi(roundi(c.y * 15.0), 0, 15) << 4) | clampi(roundi(c.z * 15.0), 0, 15)
+	return (clampi(roundi(c.x * 63.0), 0, 63) << 12) | (clampi(roundi(c.y * 63.0), 0, 63) << 6) | clampi(roundi(c.z * 63.0), 0, 63)
 
 
 static func _unpack(p: int) -> Color:
-	return Color(((p >> 8) & 15) / 15.0, ((p >> 4) & 15) / 15.0, (p & 15) / 15.0)
+	return Color(((p >> 12) & 63) / 63.0, ((p >> 6) & 63) / 63.0, (p & 63) / 63.0)
 
 
-## A cell that none of its neighbours agrees with takes the look most of them share.
-static func _calm(look: PackedInt32Array, solid: PackedByteArray, w: int, d: int) -> void:
-	var was := look.duplicate()
-	for z in range(1, d - 1):
-		for x in range(1, w - 1):
-			var k := x + z * w
-			if solid[k] == 0:
-				continue
-			var votes := {}
-			var alone := true
-			for o: int in [1, -1, w, -w, w + 1, w - 1, 1 - w, -1 - w]:
-				if solid[k + o] == 0:
-					continue
-				if was[k + o] == was[k]:
-					alone = false
-					break
-				votes[was[k + o]] = int(votes.get(was[k + o], 0)) + 1
-			if not alone:
-				continue
-			var most := 1
-			for v: int in votes:
-				if votes[v] > most:
-					most = votes[v]
-					look[k] = v
+## A block's plain colour: a near-grey is grey (a big face of it reads as mint or lilac), anything else a step
+## stronger, and none darker than `floor_at`.
+static func _plain(c: Vector3, floor_at: float) -> Vector3:
+	var grey := (c.x + c.y + c.z) / 3.0
+	var most := maxf(c.x, maxf(c.y, c.z))
+	var strength := most - minf(c.x, minf(c.y, c.z))
+	var out := Vector3.ONE * grey
+	if strength > 0.05:
+		out += (c - out) * (1.25 if c.x >= c.z else 1.0)
+	if most < floor_at:
+		out += Vector3.ONE * (floor_at - most)
+	return out.clampf(0.0, 1.0)
+
+
+## Takes the blocks off what is small or low and stands free: as modelled it is still a kiosk, a metro entrance or a
+## flight of steps, as blocks a lump on the pavement.
+static func _leave_small(solid: PackedByteArray, hi: PackedFloat32Array, base: PackedFloat32Array, w: int, d: int) -> void:
+	var seen := PackedByteArray()
+	seen.resize(w * d)
+	for from in w * d:
+		if solid[from] == 0 or seen[from] == 1:
+			continue
+		var cells := PackedInt32Array([from])
+		seen[from] = 1
+		var tall := 0.0
+		var i := 0
+		while i < cells.size():
+			var k := cells[i]
+			i += 1
+			tall = maxf(tall, hi[k] - base[k])
+			for o: int in [1, -1, w, -w]:
+				if solid[k + o] == 1 and seen[k + o] == 0:
+					seen[k + o] = 1
+					cells.append(k + o)
+		if tall < LOW_HIGH or (cells.size() < SMALL_CELLS and tall < SMALL_HIGH):
+			for k in cells:
+				solid[k] = 0
+
+
+## One colour a house: neighbouring cells of nearly the same colour (`sum` over `weight`) become one patch with its
+## mean, a patch under HOUSE_CELLS takes the neighbour it touches most, and a cell with none (the inside of a house)
+## the nearest. `kinds`, four weights a cell, is summed over each patch too, so a house has one sort of wall.
+## (-1, -1, -1) where nothing near has a colour.
+static func _houses(sum: PackedVector3Array, weight: PackedFloat32Array, solid: PackedByteArray, w: int, d: int,
+		kinds := PackedFloat32Array()) -> PackedVector3Array:
+	var n := w * d
+	var steps: Array[int] = [1, -1, w, -w, w + 1, w - 1, 1 - w, -1 - w]
+	var of := PackedInt32Array()          # the patch a cell is in
+	of.resize(n)
+	of.fill(-1)
+	var patches: Array[PackedInt32Array] = []
+	var means := PackedVector3Array()
+	for from in n:
+		if solid[from] == 0 or weight[from] <= 0.0 or of[from] >= 0:
+			continue
+		var id := patches.size()
+		var cells := PackedInt32Array([from])
+		var mean := sum[from] / weight[from]
+		var total := sum[from]
+		var mass := weight[from]
+		of[from] = id
+		var i := 0
+		while i < cells.size():
+			var k := cells[i]
+			i += 1
+			for o in steps:
+				var m := k + o
+				if solid[m] == 1 and of[m] < 0 and weight[m] > 0.0 and (sum[m] / weight[m]).distance_to(mean) < ALIKE:
+					of[m] = id
+					cells.append(m)
+					total += sum[m]
+					mass += weight[m]
+					mean = total / mass
+		patches.append(cells)
+		means.append(mean)
+	for id in patches.size():
+		if patches[id].size() >= HOUSE_CELLS:
+			continue
+		var touch := {}
+		for k in patches[id]:
+			for o in steps:
+				var other := of[k + o]
+				if other >= 0 and other != id and patches[other].size() >= HOUSE_CELLS:
+					touch[other] = int(touch.get(other, 0)) + 1
+		var into := -1
+		for other: int in touch:
+			if into < 0 or int(touch[other]) > int(touch[into]):
+				into = other
+		if into >= 0:
+			for k in patches[id]:
+				of[k] = into
+	if not kinds.is_empty():
+		var votes := PackedFloat32Array()
+		votes.resize(patches.size() * 4)
+		for k in n:
+			if of[k] >= 0:
+				for m in 4:
+					votes[of[k] * 4 + m] += kinds[k * 4 + m]
+		for k in n:
+			if of[k] >= 0:
+				for m in 4:
+					kinds[k * 4 + m] = votes[of[k] * 4 + m]
+	var out := PackedVector3Array()
+	out.resize(n)
+	var todo := PackedInt32Array()
+	for k in n:
+		out[k] = means[of[k]] if of[k] >= 0 else -Vector3.ONE
+		if of[k] >= 0:
+			todo.append(k)
+	var at := 0
+	while at < todo.size():
+		var k := todo[at]
+		at += 1
+		for o: int in [1, -1, w, -w]:
+			var m := k + o
+			if solid[m] == 1 and out[m].x < 0.0:
+				out[m] = out[k]
+				if not kinds.is_empty():
+					for c in 4:
+						kinds[m * 4 + c] = kinds[k * 4 + c]
+				todo.append(m)
+	return out
 
 
 static func _same_lid(a: int, b: int, solid: PackedByteArray, done: PackedByteArray, top: PackedInt32Array, lid: PackedInt32Array) -> bool:

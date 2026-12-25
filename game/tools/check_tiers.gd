@@ -32,6 +32,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
 const Main := preload("res://scripts/main.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -154,6 +155,7 @@ func _initialize() -> void:
 	_check_glass_mode()
 	_check_boars()
 	_check_blocks()
+	_check_block_houses()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -708,6 +710,76 @@ func _check_blocks() -> void:
 		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
 			problems.append("living rows: a new row did not fill the hole (%s)" % order)
 	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
+
+
+## What makes a house of blocks look built (F's critique, 2026-12-25): a house along the centre's streets keeps flat walls,
+## one colour a wall kind though its mesh has several shades, and no windows on the steps of a pitched
+## roof; the shaders' grid is the converter's; the saved form gives the same mesh.
+func _check_block_houses() -> void:
+	var inc := FileAccess.get_file_as_string("res://shaders/blocks/blocks.gdshaderinc")
+	var at := inc.find("const vec2 GRID = vec2(")
+	var pair := inc.substr(at + 23, inc.find(")", at) - at - 23).split(",")
+	if at < 0 or pair.size() != 2 or not Vector2(float(pair[0]), float(pair[1])).is_equal_approx(Vector2(cos(BlockCity.TURN), sin(BlockCity.TURN))):
+		problems.append("blocks: blocks.gdshaderinc GRID is not block_city.gd TURN")
+	# 24 x 12 m, eaves at 10 m, ridge at 16 m, set along the grid, its walls in four near shades
+	var c: Array[Vector3] = [Vector3(0, 0, 0), Vector3(24, 0, 0), Vector3(24, 0, 12), Vector3(0, 0, 12)]
+	var tris: Array[Array] = []
+	for i in 4:
+		var a := c[i]
+		var b := c[(i + 1) % 4]
+		var shade := Color(0.60 + 0.02 * i, 0.50, 0.40)
+		tris.append([a, b, b + Vector3(0, 10, 0), shade])
+		tris.append([a, b + Vector3(0, 10, 0), a + Vector3(0, 10, 0), shade])
+	var ridge: Array[Vector3] = [Vector3(0, 16, 6), Vector3(24, 16, 6)]
+	var up := Vector3(0, 10, 0)
+	for t: Array in [[c[0] + up, c[1] + up, ridge[1]], [c[0] + up, ridge[1], ridge[0]], [c[3] + up, c[2] + up, ridge[1]], [c[3] + up, ridge[1], ridge[0]]]:
+		tris.append(t + [Color(0.7, 0.2, 0.1)])
+	var pos := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	for t in tris:
+		for e in 3:
+			pos.append(BlockCity.grid().inverse() * (t[e] as Vector3))
+			col.append(t[3])
+			uv.append(Vector2.ZERO)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var built := BlockCity.build(mesh)
+	if built == null:
+		problems.append("blocks: a plain house makes none")
+		return
+	var out := built.surface_get_arrays(0)
+	var o_pos: PackedVector3Array = Transform3D(BlockCity.grid(), Vector3.ZERO) * (out[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var o_nrm: PackedVector3Array = out[Mesh.ARRAY_NORMAL]
+	var o_uv: PackedVector2Array = out[Mesh.ARRAY_TEX_UV]
+	var o_col: PackedColorArray = out[Mesh.ARRAY_COLOR]
+	var colours := {}
+	var fronts := {}
+	for i in o_pos.size():
+		if absf(o_nrm[i].y) > 0.5:
+			continue
+		var kind := roundi(BlockCity.TAG - o_uv[i].x)
+		if kind == BlockCity.KIND_BLANK:
+			continue
+		if o_uv[i].y > 9.0:
+			problems.append("blocks: windows on a step of the roof, %.0f m up" % o_uv[i].y)
+			break
+		colours[Color(o_col[i], 1.0).to_html()] = true
+		var n := BlockCity.grid() * o_nrm[i]
+		if absf(n.z) > 0.5:
+			fronts[snappedf(o_pos[i].z, 0.1)] = true
+	if colours.size() != 1:
+		problems.append("blocks: one house's walls in %d colours" % colours.size())
+	if fronts.size() != 2:
+		problems.append("blocks: a house along the grid has its two long walls on %d lines" % fronts.size())
+	if BlockCity.unpack(BlockCity.pack(mesh)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != out[Mesh.ARRAY_VERTEX]:
+		problems.append("blocks: the saved form is another mesh")
+	print("blocks: a pitched house on the grid, %d vertices, walls flat and of one colour" % o_pos.size())
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:
