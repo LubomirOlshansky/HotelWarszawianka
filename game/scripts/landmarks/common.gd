@@ -1461,6 +1461,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 			_kquad(0.0, width, y - 0.22, y + 0.05, _face + 0.045, look["course"])
 		if bands:
 			kit_balcony_run(0.25, width - 0.25, y + 0.1, rail, look["accent"], wall.darkened(0.08), 1.1, wall)
+			_mf_low_rail(0.25, width - 0.25, y + 0.1, g, 1.1)
 		var balc_floor := not balc.is_empty() and in_unit and style == "full" and k >= int(look.get("balc_from", 1)) \
 				and k <= int(look.get("balc_to", floors - 1))
 		for c in cols.size():
@@ -1469,6 +1470,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 				if hw > 0.6:
 					kit_balcony_run(cols[c] - hw, cols[c] + hw, y + 0.1, rail, look["accent"], wall.darkened(0.08),
 							float(look.get("balc_d", 1.1)), wall)
+					_mf_low_rail(cols[c] - hw, cols[c] + hw, y + 0.1, g, float(look.get("balc_d", 1.1)))
 			if is_equal_approx(float(widths[c]), 1.5) and style != "windows":
 				kit_loggia(cols[c], y + 0.1, floor_h - 0.35, 1.5, rail, look["accent"], wall)
 			elif style != "stacks" and not (not gate.is_empty() and absf(cols[c] - mid) < float(gate[0]) + 0.6 \
@@ -1476,6 +1478,15 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 				kit_casement(cols[c], y + float(win[2]), float(win[1]), float(win[0]), look["frame"], PAL_GLASS_DARK, look["bars"], false)
 	kit_shade(0.0, width, top - 0.05, 0.4, wall)
 	return band
+
+
+## A balcony on the ground storey stands at bumper height, `depth` out of the wall and its collider: it
+## stops the car too. `y` is the balcony's floor, `g` the ground.
+func _mf_low_rail(u0: float, u1: float, y: float, g: float, depth: float) -> void:
+	const BUMPER := 1.2
+	if y - 0.18 < g + BUMPER:
+		var v := _face + depth
+		_collide(PackedVector2Array([_w(u0, 0.0), _w(u0, v), _w(u1, v), _w(u1, 0.0)]), false)
 
 
 ## `unit` (a `kit_rhythm` list) repeated as often as `length` holds units `unit_w` metres wide;
