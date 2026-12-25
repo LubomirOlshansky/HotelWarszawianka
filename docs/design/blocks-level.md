@@ -38,8 +38,9 @@ People, trams and small street things keep their Low models: they are boxes alre
 ## Who gets it
 
 - **Settings, Graphics level, Klocki / Blocks**: any phone.
-- **Auto**: a phone whose chip is in `tiers.gd blocks_gpu`, or whose last session at Low struggled
-  (`quality_keep.gd`, more than a quarter of three minutes under about 22 fps). From the next start, never in the
+- **Auto**: a phone whose chip is in `tiers.gd blocks_gpu`, or whose last session at Low was
+  unplayable (`quality_keep.gd BLOCKS_FLOOR`, more than a quarter of three minutes under 15 fps). A phone at 15 to 30 fps
+  keeps the usual city on Auto (F 2026-12-25) and can still pick blocks by hand. From the next start, never in the
   middle of a drive. Picking Low by hand brings the usual city back.
 - **Back from it**: a phone that struggled gets Low again after three calm sessions on blocks. If Low struggles
   again, it keeps the blocks until the next build, where one calm session earns another try. The way up is always

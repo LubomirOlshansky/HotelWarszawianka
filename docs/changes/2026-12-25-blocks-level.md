@@ -1,4 +1,4 @@
-- New graphics level "Klocki / Blocks" for very weak phones: Warsaw built of cubes, with a coarse pixel picture. Pick it in the graphics settings; phones too weak for Low get it by themselves.
+- New graphics level "Klocki / Blocks" for very weak phones: Warsaw built of cubes, with a coarse pixel picture. Pick it in the graphics settings; phones that can't play Low at all (under about 15 fps) get it by themselves.
 - A little less work for the phone on every graphics level when few people are on the pavements.
 
 ## Backlog

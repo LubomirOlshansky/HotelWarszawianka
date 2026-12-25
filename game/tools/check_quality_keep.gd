@@ -522,7 +522,7 @@ func _initialize() -> void:
 	var c: FakeMain = cold[0]
 	c.settings.auto_calm = 2
 	c.settings.save()
-	_play(c, cold[1], 200.0, 0.5)
+	_play(c, cold[1], 200.0, 0.83)
 	_expect(int(c.settings.auto_calm) == 0 and int(c.settings.auto_drop) == 1,
 			"resets the calm count, no deeper than Low (calm %d, drop %d)" % [c.settings.auto_calm, c.settings.auto_drop])
 
@@ -892,7 +892,7 @@ func _old_steps() -> void:
 	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a new build keeps the step at first")
 	_play(r[0], r[1], 200.0, 0.0)
 	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "one calm session on the new build takes it back")
-	# The Blocks level (F 2026-12-25): nothing is lower than Low but the blocks, and only a struggle there earns them.
+	# The Blocks level (F 2026-12-25): nothing is lower than Low but the blocks, and only an unplayable session there earns them.
 	_fresh()
 	r = _launch(Tiers.LOW)
 	_play(r[0], r[1], 200.0, 0.0)
@@ -903,6 +903,14 @@ func _old_steps() -> void:
 	_expect(Tiers.blocks, "a struggle at Low is saved: the next launch draws blocks")
 	r = _launch(Tiers.MEDIUM)
 	_expect(int(r[0].settings.auto_blocks) == 0, "another level of the phone's own forgets it")
+	_fresh()
+	# Slow but playable keeps the usual city (F 2026-12-25): only a phone under BLOCKS_FLOOR gets blocks.
+	for fps: float in [20.0, 16.0, 12.0]:
+		r = _launch(Tiers.LOW)
+		r[0].governor["interval_ms"] = 1000.0 / 30.0  # Low's cap
+		_play(r[0], r[1], 200.0, 1.0 - fps / 30.0)
+		_launch(Tiers.LOW)
+		_expect(Tiers.blocks == (fps < QualityKeep.BLOCKS_FLOOR), "%d fps at Low draws blocks: %s" % [fps, Tiers.blocks])
 	_fresh()
 	Thermal.forced = Thermal.MODERATE
 	r = _launch(Tiers.LOW)

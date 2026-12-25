@@ -161,7 +161,7 @@ static func drawn(choice: int, auto: int) -> int:
 
 
 ## Whether a choice draws blocks: picked by hand, or Auto at Low on a GPU that can't hold Low
-## (`blocks_gpu`), or on a phone whose last session at Low struggled (`earned`, quality_keep.gd).
+## (`blocks_gpu`), or on a phone whose last session at Low was unplayable (`earned`, quality_keep.gd).
 static func wants_blocks(choice: int, auto: int, adapter: String, earned: bool) -> bool:
 	return choice == BLOCKS or (choice == AUTO and auto == LOW and (earned or blocks_gpu(adapter)))
 
