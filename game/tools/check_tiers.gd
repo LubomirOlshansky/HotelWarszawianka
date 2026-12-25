@@ -31,6 +31,7 @@ extends SceneTree
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
 const Main := preload("res://scripts/main.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -152,6 +153,7 @@ func _initialize() -> void:
 	_check_road_detail()
 	_check_glass_mode()
 	_check_boars()
+	_check_blocks()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -654,6 +656,52 @@ func _check_render_extras() -> void:
 			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
 	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
 			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
+## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
+func _check_blocks() -> void:
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	for gpu: String in weak + strong:
+		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
+			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])
+		if Tiers.wants_blocks(Tiers.LOW, Tiers.LOW, gpu, true):
+			problems.append("blocks: Low picked by hand on '%s' draws blocks" % gpu)
+		if not Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, gpu, false):
+			problems.append("blocks: picked by hand on '%s', not drawn" % gpu)
+	if not Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, strong[1], true) or Tiers.wants_blocks(Tiers.AUTO, Tiers.MEDIUM, strong[1], true):
+		problems.append("blocks: a phone that struggled at Low gets them at Low only")
+	if Tiers.parse("blocks") != Tiers.BLOCKS or Tiers.parse("5") == Tiers.BLOCKS:
+		problems.append("blocks: --quality= takes them by name only")
+	var low := {}
+	for k: String in Tiers.BLOCKS_ROW:
+		low[k] = Tiers.value(Tiers.LOW, k)
+	var people := Tiers.people(Tiers.LOW)
+	Tiers.blocks = true
+	for k: String in low:
+		if low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
+			problems.append("blocks: %s is %s, Low has %s" % [k, Tiers.value(Tiers.LOW, k), low[k]])
+	if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW or Tiers.people(Tiers.LOW) >= people or Tiers.name_of(Tiers.LOW) != "Blocks":
+		problems.append("blocks: not Low with less on it")
+	Tiers.blocks = false
+	var buf := PackedFloat32Array()
+	buf.resize(16 * 8)
+	var order := PackedInt32Array()
+	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], []]:
+		for row in 8:
+			for i in 16:
+				buf[row * 16 + i] = row * 100.0 + i + 1.0 if row in alive else 0.0
+		var before := order.duplicate()
+		var sent := InstanceBuffers.living(buf, order)
+		if sent.size() != buf.size() or order.size() != alive.size():
+			problems.append("living rows: %d drawn of %d" % [order.size(), alive.size()])
+		for at in order.size():
+			if order[at] not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(order[at] * 16, order[at] * 16 + 16):
+				problems.append("living rows: place %d holds the wrong row" % at)
+			if at < before.size() and before[at] in alive and before[at] != order[at]:
+				problems.append("living rows: row %d lost its place while it lived" % before[at])
+	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:

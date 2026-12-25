@@ -1866,6 +1866,12 @@ func _hud_load_frame() -> void:
 	_hud_load_frames["two bubbles"] += int(m.bubbles.count() >= 2)
 
 
+## A node's name for the census, its script's when it was never named.
+func _owner_name(n: Node) -> String:
+	var script := n.get_script() as Script
+	return script.resource_path.get_file().get_basename() if String(n.name).begins_with("@") and script != null else String(n.name)
+
+
 ## Loop 2b, --probe: what stands in the camera's view: nodes and instances, shadow casters,
 ## distinct materials and shaders (each shader brings its own pipelines).
 func _view_census() -> String:
@@ -1877,6 +1883,7 @@ func _view_census() -> String:
 	var casters := 0
 	var caster_instances := 0
 	var kinds := {}
+	var kind_tris := {}
 	var proxy_n := 0
 	var proxy_tris := 0
 	var tower_only := 0
@@ -1934,10 +1941,13 @@ func _view_census() -> String:
 		elif g.material_override != null:
 			mat_name = g.material_override.get_class()
 		var kind := "%s %s %s %d" % ["MMI" if g is MultiMeshInstance3D else g.get_class(), mat_name,
-				g.get_parent().name.left(12), mesh.get_surface_count() if mesh != null else 0]
+				_owner_name(g.get_parent()).left(16), mesh.get_surface_count() if mesh != null else 0]
 		if mesh is ArrayMesh and mesh.get_surface_count() > 0 and g is MultiMeshInstance3D:
 			kind += " v%d" % mesh.surface_get_array_len(0)
 		kinds[kind] = kinds.get(kind, 0) + 1
+		if mesh is ArrayMesh:
+			for k in mesh.get_surface_count():
+				kind_tris[kind] = int(kind_tris.get(kind, 0)) + count * maxi(mesh.surface_get_array_index_len(k), 0 if mesh.surface_get_array_index_len(k) > 0 else mesh.surface_get_array_len(k)) / 3
 		instances += count
 		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			casters += 1
@@ -1956,7 +1966,7 @@ func _view_census() -> String:
 			shaders[(m as ShaderMaterial).shader.resource_path.get_file() if m is ShaderMaterial else m.get_class()] = true
 	var parts := PackedStringArray()
 	for k in kinds:
-		parts.append("%s ×%d" % [k, kinds[k]])
+		parts.append("%s ×%d %.1fk tris" % [k, kinds[k], int(kind_tris.get(k, 0)) / 1000.0])
 	var far := ""
 	if m.streamer != null:
 		far = "\nprobe far level: %d proxies in view, %d triangles; %d sectors in full detail; %d nodes in view from %d sectors whose ground and low buildings are out of it" % [proxy_n, proxy_tris,

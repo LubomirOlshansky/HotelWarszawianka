@@ -21,6 +21,10 @@ const BUILDING_MODE := "render_mode cull_disabled;"
 ## tables come as uniforms (`give_building`): indexed const tables link there and draw no house.
 const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
 const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
+## The Blocks level's (tiers.gd `blocks`), on any GPU.
+const BLOCKS_BUILDING := "res://shaders/blocks/building.gdshader"
+const BLOCKS_GROUND := "res://shaders/blocks/ground.gdshader"
+const Tiers := preload("res://scripts/tiers.gd")
 const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
 
@@ -58,6 +62,11 @@ static func is_old_adreno(adapter: String) -> bool:
 ## The prebuilt city's baked materials keep their surfaces; only their shaders follow the adapter
 ## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
 static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
+	if Tiers.blocks:
+		give_building(building)
+		if ground != null:
+			ground.shader = ground_shader()
+		return
 	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
 		give_building(building)
 	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
@@ -66,19 +75,19 @@ static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMater
 
 ## The ground's shader for this GPU.
 static func ground_shader() -> Shader:
-	return load(OLD_GROUND if lite() else GROUND) as Shader
+	return load(BLOCKS_GROUND if Tiers.blocks else (OLD_GROUND if lite() else GROUND)) as Shader
 
 
 ## The buildings' shader for this GPU.
 static func building_shader() -> Shader:
-	return load(OLD_BUILDING if lite() else BUILDING) as Shader
+	return load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
 ## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
 static func give_building(material: ShaderMaterial) -> void:
 	material.shader = building_shader()
-	if lite():
+	if lite() and not Tiers.blocks:
 		var rows := house_rows((load(BUILDING) as Shader).code)
 		for table: String in rows:
 			material.set_shader_parameter(table, rows[table])

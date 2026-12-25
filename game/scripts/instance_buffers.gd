@@ -26,6 +26,39 @@ static func whiten(mm: MultiMesh) -> void:
 			mm.set_instance_color(i, Color.WHITE)
 
 
+## The rows of `buf` that draw anything, one after the other, for a set whose slots are mostly empty: an empty
+## slot (all zeros) is folded to a point but its whole mesh still goes through the vertex shader. `order` is the
+## caller's, kept between frames: a row keeps its place while it lives (actor.gdshader takes a walker's step from
+## the instance's number), and the last row moves into a hole. Returns a whole
+## buffer with those rows first; `order.size()` is the set's visible count.
+static func living(buf: PackedFloat32Array, order: PackedInt32Array) -> PackedFloat32Array:
+	var n := buf.size() / 16
+	var known := PackedByteArray()
+	known.resize(n)
+	var i := 0
+	while i < order.size():
+		var row := order[i]
+		if row < n and _drawn(buf, row):
+			known[row] = 1
+			i += 1
+		else:
+			order[i] = order[order.size() - 1]
+			order.resize(order.size() - 1)
+	for row in n:
+		if known[row] == 0 and _drawn(buf, row):
+			order.append(row)
+	var out := PackedFloat32Array()
+	for row in order:
+		out.append_array(buf.slice(row * 16, row * 16 + 16))
+	out.resize(buf.size())  # the renderer takes a whole buffer
+	return out
+
+
+static func _drawn(buf: PackedFloat32Array, row: int) -> bool:
+	var b := row * 16
+	return buf[b] != 0.0 or buf[b + 1] != 0.0 or buf[b + 2] != 0.0
+
+
 ## The whole buffer, 16 floats an instance, as the scripts write it. None for no instances: the renderer has no
 ## buffer for an empty MultiMesh and prints an error for each write to it.
 static func send(rid: RID, buf: PackedFloat32Array) -> void:

@@ -169,6 +169,7 @@ func _forget_old(s: Object, base: int) -> void:
 			print("quality: Auto forgets %d step%s down, measured on another level" % [s.auto_drop, "" if s.auto_drop == 1 else "s"])
 		s.auto_drop = 0
 		s.auto_calm = 0
+		s.auto_blocks = false
 		_forget_rise(s)
 	elif str(s.auto_build) != build:
 		s.auto_calm = maxi(int(s.auto_calm), DROP_CALM - 1)
@@ -272,6 +273,9 @@ func _auto_verdict(m: Object) -> void:
 			# Code review 13 Dec: the cool steps taken live count too (High to Low is two, not one), so the next
 			# launch starts where this session ended; a hot drop earns nothing.
 			s.auto_drop = mini(int(s.auto_drop) + maxi(1, _cool_steps), 3)
+		elif not Tiers.blocks and not Tiers.mac:
+			s.auto_blocks = true  # nothing lower but the blocks: from the next launch (tiers.gd wants_blocks)
+			print("quality: Auto struggled at Low, the next launch draws blocks")
 		s.auto_calm = 0
 	elif _auto_slow > _auto_s * STRUGGLE_SHARE:
 		s.auto_calm = 0  # Medium between its floor and smooth: kept, and no reason to go up

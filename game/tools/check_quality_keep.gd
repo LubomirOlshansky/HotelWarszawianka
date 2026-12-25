@@ -846,6 +846,17 @@ func _old_steps() -> void:
 	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a new build keeps the step at first")
 	_play(r[0], r[1], 200.0, 0.0)
 	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "one calm session on the new build takes it back")
+	# The Blocks level (F 2026-12-25): nothing is lower than Low but the blocks, and only a struggle there earns them.
+	_fresh()
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 200.0, 0.0)
+	_expect(not _settings().auto_blocks, "a calm session at Low keeps the usual city")
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 200.0, 0.83)
+	_expect(_settings().auto_blocks, "a struggle at Low is saved: the next launch draws blocks")
+	r = _launch(Tiers.MEDIUM)
+	_expect(not r[0].settings.auto_blocks, "another level of the phone's own forgets it")
+	_fresh()
 
 
 ## Three smooth sessions from `base`; returns the fourth launch.
