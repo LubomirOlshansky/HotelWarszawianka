@@ -114,6 +114,7 @@ feedback             quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
+firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
@@ -151,6 +152,7 @@ hud                  quick
 jobplay              quick
 jobs2                quick
 juice                quick
+karowapark           quick
 karowaroad           quick
 kebab                local     slow
 kebabstand           quick

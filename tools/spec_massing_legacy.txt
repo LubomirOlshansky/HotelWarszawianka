@@ -41,7 +41,6 @@ duch.md
 dworzec_wodny.md
 dzieciatka.md
 dzielnica19.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 filharmonia.md
@@ -49,7 +48,6 @@ foksal.md
 forest.md
 franciszkanki_piwna.md
 generation_park_xz.md
-gwardii.md
 harczyk.md
 hortus.md
 jablkowscy.md
@@ -67,10 +65,8 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
@@ -83,16 +79,13 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-metro-wells.md
 mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 moderna.md
 mpw.md
 msn.md
@@ -127,11 +120,9 @@ plebania_pallotynow.md
 plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
-pomnik_powstania.md
 pomnik_witosa.md
 poniatowski.md
 port_praski.md
@@ -147,7 +138,6 @@ reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 sala_faustyny.md
 saski.md
 scena_relax.md
@@ -165,7 +155,6 @@ spektrum.md
 stacja_muzeum.md
 stadion_pkp.md
 staszic.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
@@ -174,7 +163,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-torwar.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
@@ -183,8 +171,6 @@ ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
 uw_kampus.md
-varso.md
-varso_place.md
 vitkac.md
 wcf.md
 wedel.md

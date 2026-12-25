@@ -158,7 +158,6 @@ blk_24881932
 blk_24881933
 blk_24881936
 blk_24881938
-blk_25844922
 blk_2617355
 blk_266238051
 blk_27568844
@@ -272,9 +271,6 @@ blk_32820932
 blk_334199221
 blk_341809531
 blk_341813016
-blk_34627283
-blk_34627284
-blk_34627285
 blk_34627833
 blk_35009306
 blk_35551717
@@ -389,10 +385,15 @@ brzeska_east_south
 brzeska_west_north
 brzeska_west_south
 brzozowski
+bulwar_plac
+bulwar_syrenka
+bulwar_syrenka_bary
 bulwary_bary
 bulwary_basen
 bulwary_pawilony
 bulwary_pomosty
+burakowska_16
+burakowska_yard
 burger
 burke
 bursa_6
@@ -482,6 +483,9 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dluga_19
+dluga_22
+dluga_red_row
 dobra55
 dom_chlopa
 dom_dziennikarza
@@ -547,6 +551,7 @@ gis
 gmach_chemii
 gpxz
 gpy
+graniczna_4
 graniczna_a
 graniczna_b
 grob
@@ -568,6 +573,7 @@ hotel_saski
 hotel_starowka
 hotel_warszawa
 houseboats
+hoza_1
 hub_b
 hub_c
 ibis_budget
@@ -609,6 +615,7 @@ jezuici
 jm
 jp2_21
 jp2_wschod
+jpii_32
 kaczynski
 kai
 kam_brenkina
@@ -645,11 +652,13 @@ kino_muranow
 kladka
 klif
 klinika_dermatologiczna
+klopot_hotel
 klopotowskiego_36
 klopotowskiego_manor
 klopotowskiego_school
 kolejowa
 kolmex_prime
+komora_celna
 komuna_warszawa
 koneser_works
 konopacka_east
@@ -676,6 +685,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+ksiazeca_6
 landau
 lawrynowicz
 legia
@@ -735,6 +745,7 @@ mariensztat
 marina
 marszalkowska94
 marszalkowska99
+marszalkowska_111a
 mbpr
 mdm
 mdm_wyzwolenia
@@ -759,6 +770,10 @@ min_funduszy
 min_nauki
 ministerstwo_rozwoju
 ministerstwo_sprawiedliwosci
+miodowa_23
+miodowa_26
+mirow_market
+mirow_stalls
 mirowska
 misjonarze_tyl
 mlodziejowski
@@ -773,6 +788,11 @@ mokotowska_21
 mokotowska_23
 mokotowska_25
 mokotowska_29a
+mokotowska_64
+mokotowska_67
+mokotowska_69
+mokotowska_71
+mokotowska_73
 mokotowska_square
 monkey_love
 mostowski
@@ -819,6 +839,8 @@ nowogrodzka31
 nowolipie17b
 nowowiejska
 nowy_swiat15
+nowy_swiat_2
+nowy_swiat_4
 nozyce
 ns4a
 nsa
@@ -956,7 +978,6 @@ pf_b1793
 pf_b1834
 pf_b1839
 pf_b1843
-pf_b1844
 pf_b1851
 pf_b1853
 pf_b187
@@ -979,7 +1000,6 @@ pf_b2101
 pf_b2103
 pf_b2104
 pf_b2105
-pf_b2145
 pf_b236
 pf_b237
 pf_b238
@@ -1150,9 +1170,6 @@ pf_b7805
 pf_b7806
 pf_b792
 pf_b793
-pf_b798
-pf_b799
-pf_b800
 pf_b8040
 pf_b810
 pf_b811
@@ -1175,6 +1192,7 @@ pf_b8916
 pf_b8977
 pf_b9042
 pf_b9065
+pf_b9080
 pf_b9083
 pf_b9084
 pf_b9090
@@ -1217,6 +1235,7 @@ pijana
 pilsudski
 pko_branch
 pko_marszalkowska
+plac3krzyzy_16
 plac3krzyzy_crosses
 plac_centralny
 plac_centralny_lamps
@@ -1302,6 +1321,7 @@ pwt
 pzu
 q22
 radisson_coll
+radoslawa_osiedle
 radziwillowa
 radzyminska_corner
 radzyminska_east_folwarczna
@@ -1341,6 +1361,7 @@ sanepid
 saski
 saski_park
 scena_relax
+schillera_4
 schodki_wisla
 sejm
 sejm_fr_front_wing
@@ -1373,6 +1394,25 @@ sf_jagiellonska_917
 sf_marszalkowska_wilcza_410
 sf_marszalkowska_wilcza_411
 sf_marszalkowska_wilcza_8905
+sf_mirowska_11631
+sf_mirowska_12274
+sf_mirowska_12275
+sf_mirowska_2117
+sf_mirowska_2702
+sf_mirowska_3171
+sf_mirowska_7401
+sf_mirowska_7403
+sf_mirowska_7408
+sf_mirowska_7409
+sf_mirowska_7417
+sf_mirowska_7418
+sf_mirowska_786
+sf_mirowska_787
+sf_mirowska_941
+sf_mirowska_942
+sf_mirowska_944
+sf_mirowska_945
+sf_mirowska_946
 sf_powstancow_11882
 sf_powstancow_11883
 sf_powstancow_11884
@@ -1443,6 +1483,7 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietojerska_9
 swietokrzyska14
 sww
 symfonia
@@ -1600,6 +1641,12 @@ zus_senatorska
 zygmunt
 zyletkowiec
 karowa_yard
+wronia31
+wronia_homes
+kaskada_biuro
+jp2_13
+legia_tennis
+uk_embassy
 klopotowskiego_2
 okrzei_1a
 karowa_corner_pavilions

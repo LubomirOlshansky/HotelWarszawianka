@@ -1968,6 +1968,7 @@ func _build_world() -> void:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
+	weather.xmas_changed.connect(map.show_xmas)  # the Christmas set stands or is gone, colliders and all
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
 	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
@@ -4192,7 +4193,7 @@ func _build_cassettes(world: Node3D) -> void:
 	cassettes.wallet = wallet
 	cassettes.hud = hud
 	cassettes.radio = radio
-	cassettes.world = world
+	cassettes.world = null if flags.hide_hud else world  # not drawn in a picture or a film of the city
 	cassettes.blip = _blip_sound
 	add_child(cassettes)
 	if not cassettes.load_data():

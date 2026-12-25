@@ -723,6 +723,21 @@ const PAINT_ZONES := [
 		Vector2(-717.7, -1126.6), Vector2(-726.3, -1167.7), Vector2(-735.4, -1178.0)]},
 	{"roof": "#b5553c", "wall": "#e0d2ac", "ring": [Vector2(-731.9, -1156.3), Vector2(-780.7, -1127.4), Vector2(-787.1, -1137.8),
 		Vector2(-738.0, -1167.0)]},
+	# The tenements of ul. Sienna by Rondo ONZ: cream plaster under silver and green tin (3D Tiles, 2026-12-24)
+	{"roof": "#a7adb3", "wall": "#e2dac6", "ring": [Vector2(-1630.6, 275.4), Vector2(-1599.6, 263.7), Vector2(-1582.8, 257.8),
+		Vector2(-1578.6, 271.4), Vector2(-1574.6, 298.0), Vector2(-1574.6, 308.8), Vector2(-1583.7, 312.3), Vector2(-1591.2, 309.4), Vector2(-1615.4, 317.8)]},
+	{"roof": "#8aa48c", "wall": "#e2d6ba", "ring": [Vector2(-1583.0, 257.8), Vector2(-1542.0, 242.7), Vector2(-1524.6, 292.6),
+		Vector2(-1532.7, 295.7), Vector2(-1548.2, 301.2), Vector2(-1555.4, 303.0), Vector2(-1575.0, 292.0), Vector2(-1578.4, 271.4)]},
+	# the school on ul. Grzybowska behind Atrium: cream, not orange
+	{"roof": "#8d8a85", "wall": "#d6cab0", "ring": [Vector2(-1994.2, -122.2), Vector2(-1964.4, -144.6), Vector2(-1960.8, -142.7),
+		Vector2(-1944.7, -119.4), Vector2(-1940.2, -101.8), Vector2(-1958.7, -96.8), Vector2(-1966.7, -84.9), Vector2(-1982.6, -80.4)]},
+	# the white block with green roofs west of the POLIN museum's lawn, by Mila 6 (its reel's frame, 2026-12-24)
+	{"roof": "#7c8d86", "wall": "#ecebe8", "ring": [Vector2(-2512.0, -1772.0), Vector2(-2475.0, -1790.0),
+		Vector2(-2465.0, -1787.0), Vector2(-2459.0, -1776.0), Vector2(-2453.8, -1766.2), Vector2(-2456.8, -1755.8),
+		Vector2(-2479.0, -1744.0), Vector2(-2490.8, -1737.8), Vector2(-2506.8, -1743.8), Vector2(-2515.6, -1761.2)]},
+	# Mila 6 itself: white walls, set-back terraces and dark felt roofs
+	{"roof": "#66666a", "wall": "#ecebe8", "ring": [Vector2(-2429.7, -1772.4), Vector2(-2440.0, -1791.5),
+		Vector2(-2404.2, -1810.8), Vector2(-2394.1, -1792.0), Vector2(-2420.4, -1777.5)]},
 	# Plac Zamkowy's frame (2026-12-24, 3D view): the house beside St Anne's nave, the one north of Kozia's
 	# tiled row, the white block at the frame's left edge
 	{"roof": "#8f9ca6", "wall": "#ecd9c6", "ring": [Vector2(-672.0, -1396.0), Vector2(-636.0, -1396.0), Vector2(-636.0, -1324.0), Vector2(-672.0, -1324.0)]},
@@ -757,7 +772,7 @@ const SKINS := [
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
-	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#bf7259", "roof": "#a6cab4",
+	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#bf7259", "roof": "#86a391",
 			"steep": 0.3},
 	# The Jesuit church (F's Old Town trailer pass, 2026-11-08): LoD2 draws the church with its tower
 	# over 55 m, so the bake gave it the office towers' blue glass. Salmon plaster with white
@@ -851,10 +866,16 @@ const SKINS := [
 	{"key": "saski", "osm": "Saski Crescent", "hull": true, "mode": M_GLASS, "wall": "#5f948f", "roof": "#7d8589"},
 	{"key": "senator", "osm": "Senator", "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#dbd0bc", "roof": "#a3a7a8"},
 	# The office pass from F's photos (2026-11-07, docs/landmarks/specs/offices.md): Brama Zachodnia's apricot
-	# cladding, Proximo I's glass with ochre mullions, Proximo II's dark glass.
+	# cladding.
 	{"key": "brama_zach", "osm": "Brama Zachodnia", "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#d9a27c", "roof": "#878d8f"},
-	{"key": "proximo1", "osm": "Proximo I", "hull": true, "mode": M_GLASS, "wall": "#667f93", "roof": "#6d7377"},
-	{"key": "proximo2", "osm": "Proximo II", "hull": true, "mode": M_SKIN + float(S_DARK) / 16.0, "wall": "#35495b", "roof": "#596168"},
+	# Both Proximos and Wronia 31 are whole models since 2026-12-24 (landmarks/daszynski.gd).
+	{"key": "proximo1", "osm": "Proximo I", "hull": true, "model": true, "photo_front": "b5886", "mode": M_GLASS, "wall": "#454b50", "roof": "#6d7377"},
+	{"key": "proximo2", "osm": "Proximo II", "hull": true, "model": true, "mode": M_GLASS, "wall": "#454b50", "roof": "#596168"},
+	{"key": "wronia31", "at": [Vector2(-2627.0, 193.0)], "model": true, "mode": M_GLASS, "wall": "#46535e", "roof": "#7a7b62"},
+	# The white homes with balconies behind it (3D Tiles 2026-12-24): off-white plaster, sandy roofs.
+	# Kaskada by Rondo ONZ: the whole model takes its street block's place.
+	{"key": "kaskada_biuro", "osm": "Kaskada", "model": true, "mode": M_GLASS, "wall": "#b57f71", "roof": "#8f8c86"},
+	{"key": "wronia_homes", "at": [Vector2(-2544.0, 153.0)], "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#e6e5e0", "roof": "#9c9388"},
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
 	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
@@ -1369,6 +1390,10 @@ const KL_ROW := 0.42
 const KL_BACK := Vector2(0.75, 0.35)
 
 
+## The share of a bay's width that the seat rows take; the rest is the tall slope of boards behind them.
+const KL_TREADS := 0.5
+
+
 ## Seats are built where the bay is at least this much wider than the deck.
 const KL_SEAT_MIN := 1.2
 
@@ -1470,7 +1495,7 @@ static func kladka_plan(st: Dictionary) -> Dictionary:
 				var y := c.y
 				if rows > 0:
 					var e2 := _kl_extra(bays, taper, s + i * 0.62, side)
-					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, (k + 0.6) / rows)
+					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, KL_TREADS * (k + 0.6) / rows)
 					p = Vector2(c.x, c.z) + r * t
 					face = -r
 					y += KL_ROW * (k + 1)
@@ -1617,8 +1642,8 @@ static func zamkowy_floor(m: Object, p: Vector2, high: float) -> float:
 ## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:
 ## /mnt/project-files/refs/choinka-zamkowy-2026/, the opening-night reel and F's photo): a spruce on a
 ## low blue-lit stage in front of the Clock Tower, dense strings of blue and cool white lights, rows
-## of big white drop baubles, a gold star. It stands for the whole game: the game has no season clock
-## (the Jarmark and Wiecha's lights are always on too), so see docs/questions/2026-12-05-choinka-season.md.
+## of big white drop baubles, a gold star. It stands at Christmas only, with the rest of the set
+## (common.gd `_xmas_begin`; weather.gd `xmas_on` says when).
 ## Cost: +0 draw calls (the city surface); the lights and baubles are M_LAMP, so they glow at night
 ## and show their colour by day. Cars stop at the stage's edge.
 const ZAMKOWY_TREE := Vector2(-692.0, -1522.0)
@@ -1908,16 +1933,16 @@ static func powisle_jazz_plan() -> Dictionary:
 
 # --- The Powiśle boulevards: the riverside Syrenka, Dworzec Wodny, Kaskada (2026-11-01) -----------
 
-## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-11-20 from F's
-## photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
+## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-12-23 from
+## street photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
 ## boulevard by Centrum Nauki Kopernik, over Tunel Wisłostrady, where the ground drops to the
 ## lower boulevard by the river, 17 m north-west of the metro's stair. Ludwika Nitschowa's 2.75 m
-## bronze on a pedestal of three sandstone blocks in a sandstone fountain basin (6 m in all); the
-## basin's front is a sandstone wall down the slope with three bronze spouts in arched niches
-## that pour into a dark water strip at its foot, cobbled slopes either side. Measured on the
+## bronze kneels on a low pedestal in a sandstone fountain basin (5.1 m in all); the basin's
+## front is a rough sandstone wall down to the plaza with three arches of falling water and a
+## water strip at its foot, cobbled slopes either side. Measured on the
 ## orthophoto (52.24027 N, 21.03209 E) and OSM's basin (the mapped `water` ring and its stone
 ## wall, 10.2 x 4.8 m: the frame below is that ring's centre and axes, so the basin covers the map's
-## pond); she faces down the slope, to the river and the bridge. Until 2026-11-20 she stood 48 m
+## pond); she looks along the bank to Most Świętokrzyski (street photos, 2026-12-23). Until 2026-11-20 she stood 48 m
 ## east on the lower promenade, where the bake's guessed point (OSM maps no artwork there) had
 ## put her egg.
 const POWISLE_SYRENKA := Vector2(550.8, -692.0)
@@ -2003,6 +2028,10 @@ const SCHODKI_FLIGHTS := [
 	# plaza's north-west wall (F's oblique; frame u -32.7, v 14.6 to 21.7, its 3 m ends reaching the top edge and
 	# the quay), and OSM's flight 677 by the barge (u -71.15) from the walkway down the lower rows to the quay.
 	[Vector2(255.6, -1032.8), Vector2(260.3, -1038.0)], [Vector2(232.7, -1064.8), Vector2(233.4, -1065.5)],
+	# The boulevard by the Syrenka (2026-12-23, SUNKEN `bs_*`): OSM's flights 681 at the west rows' end, 665 + 2008
+	# and 666 by the white barge, 667 by Kaskada, squared to the rows.
+	[Vector2(602.4, -694.6), Vector2(606.2, -697.9)], [Vector2(671.9, -592.4), Vector2(679.6, -598.0)],
+	[Vector2(680.4, -581.0), Vector2(688.1, -586.6)], [Vector2(738.0, -501.9), Vector2(745.7, -507.5)],
 ]
 
 
@@ -2418,7 +2447,7 @@ const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the co
 ## The stone portal's way out (F, 2026-12-11; powisle.gd `_buw_portal`): the middle of the corner's arc, 33 degrees.
 const BUW_PORTAL_DIR := Vector2(0.835, 0.55)
 ## SYRENKA, the ice-cream café in the ground floor of the north-west white block on Wybrzeże Kościuszkowskie
-## (F, 2026-12-11, v4 pin 4; powisle3.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
+## (F, 2026-12-11, v4 pin 4; leszczynska.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
 ## u WK_LODY_U along the block's street front (WK_A_FROM to WK_A_TO there), the hatch's world point, the
 ## front's direction (u growing north-west) and the way out to the street. The queue runs along -u.
 const WK_LODY_U := 112.6
@@ -3628,4 +3657,22 @@ func _roof_flat(ring: PackedVector2Array, y: float, col: Color) -> void:
 	_no_roof = true
 	_cap(kit_ccw(ring), y, col)
 	_no_roof = keep_roof
+	_mode = keep
+
+
+## A hanging volume: `poly`'s walls and top, and its underside, which the street sees.
+func _hang(poly: PackedVector2Array, y0: float, y1: float, wall: Color, top: Color, under: Color) -> void:
+	_prism(poly, y0, y1, wall, top, M_STONE, M_STONE)
+	_mode = M_STONE
+	_soffit(poly, y0, under)
+
+
+## A flat roof from above: `poly` in a pale rim, the deck 40 cm inside it and 5 cm over it.
+func _rimmed(poly: PackedVector2Array, y: float, rim: Color, deck: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_cap(poly, y, rim)
+	var inner := _largest(Geometry2D.offset_polygon(poly, -0.4, Geometry2D.JOIN_MITER))
+	if inner.size() >= 3:
+		_prism(inner, y, y + 0.05, deck, deck, M_STONE, M_STONE)
 	_mode = keep

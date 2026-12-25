@@ -2204,7 +2204,7 @@ func tick(step: float) -> void:
 	# The skaters at Pomnik Kościuszkowców: on the plaza by day and evening when the view is near.
 	_skate_on = amount > 0.0 and in_hours(SKATE_HOURS, _hour) and eye.distance_to(SKATE_C) < SKATE_R
 	near_fixed = near_fixed or _skate_on
-	_rink_on = amount > 0.0 and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
+	_rink_on = amount > 0.0 and _xmas() and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
 	near_fixed = near_fixed or _rink_on
 	var kolka_near := kphase != "" and not _kolka.is_empty() and eye.distance_to(_kolka_centre()) < NEAR_R + 200.0
 	if _banner != null:
@@ -3556,12 +3556,18 @@ func _hyrax_loop() -> void:
 
 # --- Schodki nad Wisłą, Phase B (boulevard_life.gd) ---------------------------------------------
 
+## The Christmas set stands (map_builder.gd `show_xmas`): the rink, the market and Wiecha's lights have people.
+func _xmas() -> bool:
+	return map == null or map.get(&"xmas_shown") != false
+
+
 ## The view is near the steps and the street life is up at this hour.
 func _blvd_near(eye: Vector2) -> bool:
 	_blvd_on = amount > 0.0 and BoulevardLife.active(_hour) and eye.distance_to(BoulevardLife.C) < BoulevardLife.NEAR_R
 	_kl_on = amount > 0.0 and not _blvd_on and KladkaLife.near(eye, _hour)
-	var wx_near := amount > 0.0 and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
-	_jm_on = amount > 0.0 and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
+	var xmas := _xmas()
+	var wx_near := amount > 0.0 and xmas and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
+	_jm_on = amount > 0.0 and xmas and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
 			and not (wx_near and eye.distance_to(WiechaLife.centre()) < eye.distance_to(JarmarkLife.centre()))
 	_wx_on = wx_near and not _jm_on
 	_nb_on = amount > 0.0 and not (_blvd_on or _kl_on or _jm_on or _wx_on) and NorblinLife.near(eye, _hour)

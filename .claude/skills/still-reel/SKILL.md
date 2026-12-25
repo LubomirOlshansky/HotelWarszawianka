@@ -114,7 +114,7 @@ python3 -I tools/still_place.py take STATE.md NAME OUT --rough                  
 python3 -I tools/still_place.py take STATE.md NAME_winter OUT --season=winter      # the film, on the Mac: Max, lossless master, one encode
 ```
 
-  It refuses a take with a layout fault, a bay that isn't free, a wrong size or repeated pictures. Name and music come after it: `reel-life` 5.
+  It refuses a take with a layout fault, a bay that isn't free, a wrong size, repeated pictures, or a start (`--open`, 1.5 if you leave it out) that runs past the cast's `take` seconds. Name and music come after it: `reel-life` 5.
 - **Winter is a second reel, not a filter**: same camera, its own cast file (`NAME_winter.json`), its own hero moment and small finds.
   - Leaves the frame: parasols, café gardens, open cars, mopeds, road bikes, summer clothes, leaves the hero was hidden behind.
   - Comes: coats and hats (`look`), what people here really do in the cold, cleared paths, steam, lit windows, Christmas lights only from December to February.

@@ -96,8 +96,10 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30621661",  # Kaskada: glass, stone screens and turret are built whole in daszynski.gd
 	"151852496", "151852497",  # Plac Zamkowy by Piwna: the coloured fronts, built whole (zamkowy_rows.gd).
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
+	"34627283", "34627284", "34627285",  # Plac Mirowski 10 and 14: built whole with their ribbon windows (street_fronts/mirowska.json).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
 	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
@@ -132,7 +134,7 @@ const LM_BLOCKS := [
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
-	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
+	"25844884", "25844922",  # Torwar II's rink and the Torwar arena, both built whole
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1027411715", "32132422",  # Hoserów and Warsaw Corporate Centre, rebuilt whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
@@ -1513,7 +1515,13 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		"unit_w": float(j["unit_w"]), "bands": bool(j.get("bands", false)), "fronts": [],
 	}
 	for f: Array in j["fronts"]:
-		look["fronts"].append([Vector2(f[0][0], f[0][1]).normalized(), str(f[1])])
+		var row: Array = [Vector2(f[0][0], f[0][1]).normalized(), str(f[1])]
+		if f.size() > 2:   # look keys for this face alone (plain numbers and lists)
+			var own: Dictionary = f[2].duplicate()
+			if own.has("balc"):
+				own["balc"] = (own["balc"] as Array).map(func(v): return int(v))
+			row.append(own)
+		look["fronts"].append(row)
 	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
 		if j.has(k):
 			look[k] = float(j[k])
@@ -1530,7 +1538,17 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["roof_shape"] = str(j["roof_shape"])
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
+	if j.has("eaves"):
+		look["eaves"] = [float(j["eaves"][0]), float(j["eaves"][1]), Color(j["eaves"][2])]
+	if j.has("flues"):
+		look["flues"] = int(j["flues"])
 	look["plant"] = bool(j.get("plant", true))
+	if j.has("course"):
+		look["course"] = Color(j["course"])
+	if j.has("vents"):
+		look["vents"] = [float(j["vents"][0]), Color(j["vents"][1])]
+	if j.has("huts"):
+		look["huts"] = j["huts"]
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	if j.has("cuts"):

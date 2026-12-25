@@ -3283,12 +3283,31 @@ const RONDO_WELLS_BOX := [Vector2(-890.0, 400.0), Vector2(-772.0, 521.0)]
 const METRO_WELLS_BOXES := {
 	"mw_cen": [Vector2(-968.3, 165.2), Vector2(-909.2, 219.1)],
 	"mw_onz": [Vector2(-1829.3, 25.4), Vector2(-1681.3, 177.7)],
-	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2748.0, 489.7)],
+	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2737.0, 489.7)],
 	"mw_ratusz": [Vector2(-1597.8, -1258.1), Vector2(-1499.8, -1115.0)],
 	"mw_nsu": [Vector2(-551.9, -310.7), Vector2(-498.8, -274.4)],
 	"mw_poli": [Vector2(-601.1, 1576.3), Vector2(-550.9, 1629.8)],
 	"mw_cnk": [Vector2(427.7, -649.6), Vector2(486.0, -614.0)],
 	"mw_varso": [Vector2(-1601.0, 585.0), Vector2(-1545.0, 694.0)],
+}
+## The lifts beside the M2 stairs (OSM's little boxes 3.1-5 m across; street photos 2025-26, 3D Tiles):
+## a glass box in its station's own colour, steel at every corner, as tall as the shelters' flanks.
+const M2_LIFTS := {
+	"mw_onz": [
+		[Vector2(-1758.3, 46.1), Vector2(-1757.0, 45.6), Vector2(-1756.1, 45.2), Vector2(-1755.2, 47.4), Vector2(-1757.4, 48.3)],
+		[Vector2(-1709.1, 51.7), Vector2(-1705.8, 52.0), Vector2(-1706.0, 53.8), Vector2(-1706.0, 54.4), Vector2(-1706.7, 54.3), Vector2(-1709.2, 54.1), Vector2(-1709.1, 52.8)],
+		[Vector2(-1698.7, 117.7), Vector2(-1697.5, 117.9), Vector2(-1696.2, 118.1), Vector2(-1696.8, 121.8), Vector2(-1699.3, 121.4)],
+		[Vector2(-1737.2, 156.7), Vector2(-1739.7, 157.5), Vector2(-1740.6, 154.9), Vector2(-1739.3, 154.4), Vector2(-1738.1, 154.0)],
+		[Vector2(-1774.2, 155.2), Vector2(-1773.4, 153.3), Vector2(-1770.0, 154.6), Vector2(-1770.3, 155.6), Vector2(-1770.7, 156.6)],
+		[Vector2(-1809.7, 103.3), Vector2(-1806.8, 102.4), Vector2(-1806.2, 104.3), Vector2(-1809.1, 105.2)],
+		[Vector2(-1814.1, 88.2), Vector2(-1815.3, 86.3), Vector2(-1812.0, 84.3), Vector2(-1811.4, 85.1), Vector2(-1810.8, 86.2)],
+	],
+	"mw_dasz": [
+		[Vector2(-2743.5, 412.7), Vector2(-2739.4, 411.6), Vector2(-2738.5, 414.9), Vector2(-2742.6, 416.0)],
+		[Vector2(-2847.6, 475.7), Vector2(-2844.7, 474.9), Vector2(-2844.1, 477.2), Vector2(-2847.0, 478.0), Vector2(-2847.3, 476.9)],
+		[Vector2(-2739.4, 461.1), Vector2(-2739.3, 462.1), Vector2(-2739.2, 463.0), Vector2(-2742.1, 463.3), Vector2(-2742.3, 461.5)],
+		[Vector2(-2859.0, 428.3), Vector2(-2862.0, 429.5), Vector2(-2862.4, 428.5), Vector2(-2862.9, 427.4), Vector2(-2859.8, 426.2)],
+	],
 }
 ## The WKD Warszawa Śródmieście entrance by Varso (build 20 map row M1, F 2026-12-10, his Street
 ## View and photos): a thin curved concrete canopy, two round ends joined by a waist (OSM roof part
@@ -3412,6 +3431,10 @@ func _find_sunken() -> void:
 				var g := Geometry2D.offset_polygon(sk["ring"], 0.6, Geometry2D.JOIN_MITER)
 				if not g.is_empty():
 					mw.append(g[0])
+		for b: Array in M2_LIFTS.get(key, []):
+			mw.append(PackedVector2Array(b))
+		if key == "mw_onz":
+			mw.append(PackedVector2Array(ONZ_VENT))
 		if key == "mw_poli":
 			for b: Array in POLI_BARRELS:
 				mw.append(PackedVector2Array(b))
@@ -3453,6 +3476,10 @@ func _build_sunken(site: Dictionary) -> void:
 			_sunk_glass_canopy(sk)
 		elif str(sk.get("style", "")).begins_with("canopy"):
 			_sunk_canopy(sk)
+	for b: Array in M2_LIFTS.get(key, []):
+		_m2_lift(PackedVector2Array(b), M2_LIFT_GLASS[key])
+	if key == "mw_onz":
+		_onz_island()
 	if key == "tarasy_plaza":
 		_tarasy_plaza_dress()
 	if key == "mw_poli":
@@ -3537,58 +3564,428 @@ func _mw_handrails(sk: Dictionary) -> void:
 		_beam(Vector3(t0.x, ha + 1.0, t0.y), Vector3(t1.x, hb + 0.95, t1.y), 0.05, col, false)
 
 
-## M2's coloured glass canopy over a well (SUNKEN style "canopy_glass", `roof` its glass: Rondo
-## Daszyński's red, Nowy Świat-Uniwersytet's violet; Google 3D Tiles 2026-11-26): a long low wedge,
-## 2.6 m over the street at the mouth sinking to 1.2 m at the far end, glass sides on the granite
-## upstand along every edge that drops, the tinted roof over the whole ring, dark frame edges.
-## The mouth (the stair's top, level with the street) stays open.
+## M2's folded glass shelter over a well (SUNKEN style "canopy_glass", `roof` its glass: Rondo
+## Daszyńskiego's red, Rondo ONZ's sea green, Nowy Świat-Uniwersytet's violet). Rebuilt 2026-12-24 from
+## street photos (Mapillary 2025-26) and 3D Tiles: seen from its mouth a wide one is an M, two sharp
+## peaks with a valley between them over the steel spine that carries the yellow M disc; a narrow one
+## is a single leaning crystal. The peaks reach out over the mouth and the glass falls towards the far
+## end, on concrete cheeks that rise from the pavement. `_fold` rows: across (share of the half width),
+## height at the mouth, height at the far end, metres it reaches out over the mouth.
+const M2_FOLD := [Vector4(-1.0, 0.95, 0.95, -1.1), Vector4(-0.52, 5.3, 3.3, 1.3), Vector4(0.0, 3.7, 2.35, 0.5),
+		Vector4(0.52, 5.3, 3.3, 1.3), Vector4(1.0, 0.95, 0.95, -1.1)]
+const M2_FOLD_SLIM := [Vector4(-1.0, 0.95, 0.95, -0.9), Vector4(0.15, 4.5, 2.7, 1.0), Vector4(1.0, 0.95, 0.95, -0.9)]
+## Under this width (m) a well has the slim shelter.
+const M2_SLIM := 3.2
+## Glass panes along a shelter; their tone steps, so the folds read as glass and not as painted card.
+const M2_PANES := 3
+const M2_CONCRETE := Color("#8d8a84")
+const M2_DISC := Color("#ffc92e")
+const M2_DISC_M := Color("#d3222a")
+const M2_LIFT_GLASS := {"mw_onz": Color("#5f9b98"), "mw_dasz": Color("#a3203a")}
+
+
 func _sunk_glass_canopy(sk: Dictionary) -> void:
 	var ring: PackedVector2Array = sk["ring"]
 	var a: Vector2 = sk["a"]
 	var d: Vector2 = ((sk["b"] as Vector2) - a).normalized()
+	var side := Vector2(-d.y, d.x)
 	var u0 := INF
 	var u1 := -INF
+	var v0 := INF
+	var v1 := -INF
 	for q in ring:
 		u0 = minf(u0, (q - a).dot(d))
 		u1 = maxf(u1, (q - a).dot(d))
+		v0 = minf(v0, (q - a).dot(side))
+		v1 = maxf(v1, (q - a).dot(side))
+	var mid := (v0 + v1) * 0.5
+	var half := (v1 - v0) * 0.5
 	var street: float = map._grid_height(a.x, a.y)
-	var roof_y := func(p: Vector2) -> float:
-		var t := clampf(((p - a).dot(d) - u0) / maxf(u1 - u0, 0.1), 0.0, 1.0)
-		return street + lerpf(2.6, 1.2, t)
-	var col: Color = sk.get("roof", Color("#8e2b33"))
+	var col: Color = sk.get("roof", Color("#a3203a"))
+	var fold: Array = M2_FOLD_SLIM if half * 2.0 < M2_SLIM else M2_FOLD
+	var at := func(u: float, v: float, y: float) -> Vector3:
+		var p := a + d * u + side * (mid + v * half)
+		return Vector3(p.x, street + y, p.y)
+	var keep := _mode
 	_mode = M_STONE
-	# The roof: the ring's triangles at the wedge's height, both faces (the camera looks down on it).
-	var idx := Geometry2D.triangulate_polygon(ring)
-	for t in range(0, idx.size() - 2, 3):
-		var p := [ring[idx[t]], ring[idx[t + 1]], ring[idx[t + 2]]]
-		var v: Array[Vector3] = []
-		for q: Vector2 in p:
-			v.append(Vector3(q.x, float(roof_y.call(q)), q.y))
-		_tri(v[0], v[1], v[2], Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-		_tri(v[0], v[2], v[1], Vector3.DOWN, col.darkened(0.25), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	# The sides: glass from the upstand to the roof on every edge but the mouth; a frame along the
-	# roof's edges and a post at each corner.
-	for i in ring.size():
-		var p0 := ring[i]
-		var p1 := ring[(i + 1) % ring.size()]
-		var r0: float = roof_y.call(p0)
-		var r1: float = roof_y.call(p1)
-		_beam(Vector3(p0.x, r0, p0.y), Vector3(p1.x, r1, p1.y), 0.09, M2_GRANITE, false)
-		_beam(Vector3(p0.x, map._grid_height(p0.x, p0.y), p0.y), Vector3(p0.x, r0, p0.y), 0.08, M2_GRANITE, false)
-		var mid := (p0 + p1) * 0.5
-		if absf((mid - a).dot(d) - u0) < 0.3:
-			continue  # the mouth
-		var dd := (p1 - p0).normalized()
-		var out := Vector2(dd.y, -dd.x)
-		if Geometry2D.is_point_in_polygon(mid + out * 0.1, ring):
+	var front: Array[Vector3] = []
+	var back: Array[Vector3] = []
+	for f: Vector4 in fold:
+		front.append(at.call(u0 - f.w, f.x, f.y))
+		back.append(at.call(u1, f.x, f.z))
+	for i in fold.size() - 1:
+		var flank := i == 0 or i == fold.size() - 2
+		for k in M2_PANES:
+			var t0 := float(k) / M2_PANES
+			var t1 := float(k + 1) / M2_PANES
+			var tone := 0.16 * float((k + i) % 2) + (0.0 if flank else 0.14)
+			_glass_fold(front[i].lerp(back[i], t0), front[i + 1].lerp(back[i + 1], t0),
+					front[i + 1].lerp(back[i + 1], t1), front[i].lerp(back[i], t1), col.lightened(tone))
+		# the far end's glass, from the cheeks' height up
+		var foot := street + 0.95
+		var foot_a := Vector3(back[i].x, foot, back[i].z)
+		var foot_b := Vector3(back[i + 1].x, foot, back[i + 1].z)
+		if i == 0 or i == fold.size() - 2:  # a triangle: the outer fold starts at the cheek's own height
+			var out_end := Vector3(d.x, 0.0, d.y)
+			for s: float in [1.0, -1.0]:
+				_tri(foot_a, foot_b, back[i + 1] if i == 0 else back[i], out_end * s, col.darkened(0.12 if s > 0.0 else 0.38),
+						Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		else:
+			_glass_fold(foot_a, foot_b, back[i + 1], back[i], col.darkened(0.12))
+		_beam(front[i], front[i + 1], 0.12, M2_STEEL, false)
+		_beam(back[i], back[i + 1], 0.08, M2_STEEL, false)
+	for i in range(1, fold.size() - 1):
+		_beam(front[i], back[i], 0.1, M2_STEEL, false)
+	# the concrete cheeks down both sides: street level at the mouth, 0.95 m from a third of the way on
+	for s: float in [-1.0, 1.0]:
+		var p0: Vector3 = at.call(u0 + 0.1, s, 0.02)
+		var p1: Vector3 = at.call(u0 + (u1 - u0) * 0.3, s, 0.95)
+		var p2: Vector3 = at.call(u1, s, 0.95)
+		var out := Vector3(side.x, 0.0, side.y) * s
+		for w: float in [0.12, -0.06]:
+			var o := out * w
+			_tri(p0 + o, p1 + o, Vector3(p1.x, p0.y, p1.z) + o, out * signf(w), M2_CONCRETE, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_quad(Vector3(p1.x, p0.y, p1.z) + o, Vector3(p2.x, p0.y, p2.z) + o, p2 + o, p1 + o, out * signf(w), M2_CONCRETE)
+		_quad(p0 + out * 0.12, p1 + out * 0.12, p1 - out * 0.06, p0 - out * 0.06, Vector3.UP, M2_CONCRETE.lightened(0.15))
+		_quad(p1 + out * 0.12, p2 + out * 0.12, p2 - out * 0.06, p1 - out * 0.06, Vector3.UP, M2_CONCRETE.lightened(0.15))
+	# the spine and its disc over the mouth
+	var tip: Vector3 = front[fold.size() / 2]
+	if fold.size() == M2_FOLD.size():
+		var foot3: Vector3 = at.call(u0 + 0.5, 0.0, 0.3)
+		_beam(foot3, tip, 0.18, M2_GRANITE, false)
+	var disc := tip + Vector3.UP * 0.75 - Vector3(d.x, 0.0, d.y) * 0.1
+	_beam(tip, disc, 0.09, M2_STEEL, false)
+	_m2_disc(disc, d, side)
+	_mode = keep
+
+
+## One pane of a folded shelter: both faces, the under one a step darker.
+func _glass_fold(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color) -> void:
+	var n := (p2 - p0).cross(p3 - p1).normalized()
+	if n.y < 0.0:
+		n = -n
+	_quad(p0, p1, p2, p3, n, col)
+	_quad(p0, p1, p2, p3, -n, col.darkened(0.3))
+
+
+## Warsaw Metro's sign at an M2 mouth: a yellow disc 1.3 m across, a red M on both faces, lit at night.
+func _m2_disc(c: Vector3, d: Vector2, side: Vector2) -> void:
+	const R := 0.65
+	const SEGS := 10
+	const M := [Vector2(-0.36, -0.32), Vector2(-0.26, 0.34), Vector2(0.0, -0.12), Vector2(0.26, 0.34), Vector2(0.36, -0.32)]
+	const NO_UV := Vector2(-1, -1)
+	var x := Vector3(side.x, 0.0, side.y)
+	var keep := _mode
+	for s: float in [-1.0, 1.0]:
+		var n := Vector3(d.x, 0.0, d.y) * s
+		var o := c + n * 0.06
+		_mode = M_LAMP
+		for k in SEGS:
+			var e0 := Vector2.from_angle(TAU * k / SEGS) * R
+			var e1 := Vector2.from_angle(TAU * (k + 1) / SEGS) * R
+			_tri(o, o + x * e0.x + Vector3.UP * e0.y, o + x * e1.x + Vector3.UP * e1.y, n, M2_DISC, NO_UV, NO_UV, NO_UV, -1.0)
+		_mode = M_STONE
+		for k in M.size() - 1:
+			var m0: Vector2 = M[k]
+			var m1: Vector2 = M[k + 1]
+			var q0 := o + n * 0.03 + x * m0.x + Vector3.UP * m0.y
+			var q1 := o + n * 0.03 + x * m1.x + Vector3.UP * m1.y
+			_quad(q0 - x * 0.08, q0 + x * 0.08, q1 + x * 0.08, q1 - x * 0.08, n, M2_DISC_M)
+	_mode = keep
+
+
+## Rondo ONZ's island (3D Tiles from two sides, 2026-12-24): four lawns between the tram tracks, each
+## with a clipped hedge and a run of yellow flowers along the curved track, chevrons of orange
+## flowers and dark leaves in the two big ones, pale slabs under the straight track and warm brown
+## ones under the curves, and the metro's white ventilation cube (OSM draws it as a brown hut).
+const ONZ_C := Vector2(-1755.0, 100.0)
+const ONZ_VENT := [Vector2(-1757.7, 103.8), Vector2(-1756.6, 107.0), Vector2(-1760.4, 108.2), Vector2(-1761.5, 105.0)]
+## The lawns by their mapped middles, each with the curved track (a point on it) its flowers follow.
+const ONZ_LAWNS := [
+	[Vector2(-1735.8, 93.8), []],
+	[Vector2(-1774.9, 86.6), [Vector2(-1770.7, 87.8)]],
+	[Vector2(-1762.7, 120.1), [Vector2(-1756.7, 117.6)]],
+	[Vector2(-1760.6, 99.9), [Vector2(-1755.9, 113.7), Vector2(-1767.2, 89.1)]],
+]
+## The straight track's axis through the island, and the chevrons as [along, across] of it: positive
+## `across` is the north-east lawn, negative the triangle by the cube. Mirrored along the axis.
+const ONZ_AXIS_AT := Vector2(-1748.6, 97.0)
+const ONZ_AXIS := Vector2(0.3615, 0.9324)
+const ONZ_ORANGE := [[Vector2(1.6, 7.2), Vector2(9.6, 15.6), Vector2(13.4, 7.2)], [Vector2(4.6, -7.0), Vector2(11.5, -7.0), Vector2(3.0, -13.0), Vector2(1.0, -10.5)]]
+const ONZ_DARK := [[Vector2(0.0, 7.6), Vector2(0.0, 16.4), Vector2(7.6, 16.4)], [Vector2(14.6, 7.2), Vector2(11.6, 13.6), Vector2(20.0, 7.2)], [Vector2(0.0, -7.0), Vector2(3.6, -7.0), Vector2(0.0, -10.4)]]
+const ONZ_SLAB := Color("#b9b3a8")
+const ONZ_BRICK := Color("#a58d7c")
+const ONZ_FLOWER := Color("#bd8a38")
+const ONZ_FLOWER_PALE := Color("#c4a54c")
+const ONZ_HEDGE := Color("#3f5a2c")
+const ONZ_LEAF := Color("#3a3a2e")
+const ONZ_RAIL := Color("#6c6862")
+
+
+func _onz_island() -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var lawns: Array[PackedVector2Array] = []
+	var all := PackedVector2Array()
+	for want: Array in ONZ_LAWNS:
+		for ar: Dictionary in data.get("areas", []):
+			if str(ar.get("k", "")) != "grass":
+				continue
+			var q := _pts(ar["p"])
+			if q.size() < 3 or _centre(q).distance_to(want[0]) > 4.0:
+				continue
+			if Geometry2D.is_polygon_clockwise(q):
+				q.reverse()
+			lawns.append(q)
+			all.append_array(q)
+			_onz_border(q, want[1])
+			break
+	if lawns.size() != ONZ_LAWNS.size():
+		push_warning("Rondo ONZ: %d of %d island lawns are on the map" % [lawns.size(), ONZ_LAWNS.size()])
+		_mode = keep
+		return
+	_onz_paving(lawns, Geometry2D.convex_hull(all))
+	_onz_adverts()
+	_onz_chevrons(lawns)
+	# the vent: white panels, a dark grille let into the top
+	var vent := PackedVector2Array(ONZ_VENT)
+	var g: float = map.terrain_height(ONZ_VENT[0].x, ONZ_VENT[0].y)
+	_prism(vent, g - 0.4, g + 4.2, Color("#dcdcd6"), Color("#e6e6e0"), M_STONE, M_STONE)
+	for p in Geometry2D.offset_polygon(vent, -0.55, Geometry2D.JOIN_MITER):
+		_prism(p, g + 4.2, g + 4.24, ONZ_LEAF, ONZ_LEAF, M_STONE, M_STONE)
+	for p in Geometry2D.offset_polygon(vent, 0.35, Geometry2D.JOIN_MITER):
+		_prism(p, g - 0.4, g + 0.35, Color("#c9c9c2"), Color("#d4d4cd"), M_STONE, M_STONE)
+	_collide(vent)
+	_mode = keep
+
+
+## A run of flowers with a clipped hedge at its outer edge, just inside `lawn`, only along the edge
+## that follows the curved tracks through `by`.
+func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
+	const BY_TRACK := 1.4
+	for at: Vector2 in by:
+		var track := _onz_track(at)
+		if track.is_empty():
+			continue  # a build without the tram lines (the far copies): the hedge stands in the island's own sector
+		var gaps: Array[float] = []
+		var near := INF
+		for q in lawn:
+			var gap := INF
+			for i in track.size() - 1:
+				gap = minf(gap, q.distance_to(Geometry2D.get_closest_point_to_segment(q, track[i], track[i + 1])))
+			gaps.append(gap)
+			near = minf(near, gap)
+		# the longest run of corners that keeps the lawn's own nearest distance to the track
+		var edge := PackedVector2Array()
+		for start in lawn.size():
+			var run := PackedVector2Array()
+			for i in lawn.size():
+				var k := (start + i) % lawn.size()
+				if gaps[k] > near + BY_TRACK:
+					break
+				run.append(lawn[k])
+			if run.size() > edge.size():
+				edge = run
+		if edge.size() < 2:
+			push_warning("Rondo ONZ: no lawn edge along the track at %s" % at)
+			continue
+		for band: Array in [[0.7, 2.7, 0.35, ONZ_FLOWER_PALE], [0.6, 1.3, 0.55, ONZ_HEDGE]]:
+			for inside in Geometry2D.offset_polygon(lawn, -float(band[0]), Geometry2D.JOIN_MITER):
+				for run in Geometry2D.offset_polyline(edge, float(band[1])):
+					for piece in Geometry2D.intersect_polygons(inside, run):
+						if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+							_drape_prism(piece, float(band[2]), (band[3] as Color).darkened(0.25), band[3])
+
+
+## The mapped tracks. The landmarks' own `data` carries them in a whole-map build only; in the streamed
+## city they are the sector's (map.data).
+func _tram_lines() -> Array:
+	return data["trams"] if data.has("trams") else map.data.get("trams", [])
+
+
+## The mapped tram track that passes nearest to `at`, its points within the island's reach.
+func _onz_track(at: Vector2) -> PackedVector2Array:
+	var best := PackedVector2Array()
+	var gap := 1.0
+	for t: Dictionary in _tram_lines():
+		var line := _pts(t["p"])
+		if line[0].distance_to(ONZ_C) > 120.0:
+			continue
+		for q in line:
+			if q.distance_to(at) < gap:
+				gap = q.distance_to(at)
+				best = line
+	return best
+
+
+## Slabs over everything of the island that is no lawn, and the rails drawn again on top of them.
+func _onz_paving(lawns: Array[PackedVector2Array], island: PackedVector2Array) -> void:
+	const LIFT := 0.15
+	if Geometry2D.is_polygon_clockwise(island):
+		island.reverse()
+	# The band under the straight track first, then what is left on both sides of it: the lawns touch
+	# its edges, so none ends up as a hole inside a piece (clip_polygons hands a hole back as a
+	# separate ring, and the slabs once lay over the whole middle lawn).
+	var n := Vector2(ONZ_AXIS.y, -ONZ_AXIS.x)
+	var straight := PackedVector2Array([ONZ_AXIS_AT - ONZ_AXIS * 40.0 - n * 4.6, ONZ_AXIS_AT - ONZ_AXIS * 40.0 + n * 4.6,
+			ONZ_AXIS_AT + ONZ_AXIS * 40.0 + n * 4.6, ONZ_AXIS_AT + ONZ_AXIS * 40.0 - n * 4.6])
+	if Geometry2D.is_polygon_clockwise(straight):
+		straight.reverse()
+	for pass_: Array in [[Geometry2D.intersect_polygons(island, straight), ONZ_SLAB], [Geometry2D.clip_polygons(island, straight), ONZ_BRICK]]:
+		var rest: Array[PackedVector2Array] = []
+		rest.assign(pass_[0])
+		for lawn in lawns:
+			var next: Array[PackedVector2Array] = []
+			for r in rest:
+				for piece in Geometry2D.clip_polygons(r, lawn):
+					if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+						next.append(piece)
+			rest = next
+		for r in rest:
+			_drape_cap(r, LIFT, pass_[1])
+	for t: Dictionary in _tram_lines():
+		var line := _pts(t["p"])
+		if line[0].distance_to(ONZ_C) > 120.0:
+			continue
+		for side: float in [-0.72, 0.72]:
+			for rail in Geometry2D.intersect_polyline_with_polygon(line, island):
+				for i in rail.size() - 1:
+					var d := (rail[i + 1] - rail[i]).normalized()
+					var o := Vector2(-d.y, d.x)
+					var a := rail[i] + o * side
+					var b := rail[i + 1] + o * side
+					_quad(_dv(a - o * 0.09, LIFT + 0.03), _dv(b - o * 0.09, LIFT + 0.03), _dv(b + o * 0.09, LIFT + 0.03),
+							_dv(a + o * 0.09, LIFT + 0.03), Vector3.UP, ONZ_RAIL)
+
+
+## The chevron beds, both ways along the axis, kept a metre inside the lawns and off the cube.
+func _onz_chevrons(lawns: Array[PackedVector2Array]) -> void:
+	var n := Vector2(ONZ_AXIS.y, -ONZ_AXIS.x)
+	var cube: PackedVector2Array = Geometry2D.offset_polygon(PackedVector2Array(ONZ_VENT), 0.8)[0]
+	for set: Array in [[ONZ_ORANGE, 0.4, ONZ_FLOWER], [ONZ_DARK, 0.3, ONZ_LEAF]]:
+		for shape: Array in set[0]:
+			for m: float in [1.0, -1.0]:
+				var bed := PackedVector2Array()
+				for p: Vector2 in shape:
+					bed.append(ONZ_AXIS_AT + ONZ_AXIS * (p.x * m) + n * p.y)
+				if Geometry2D.is_polygon_clockwise(bed):
+					bed.reverse()
+				for lawn in lawns:
+					for inside in Geometry2D.offset_polygon(lawn, -1.0, Geometry2D.JOIN_MITER):
+						for cut in Geometry2D.intersect_polygons(bed, inside):
+							for piece in Geometry2D.clip_polygons(cut, cube):
+								if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+									_drape_prism(piece, float(set[1]), (set[2] as Color).darkened(0.25), set[2])
+
+
+## The adverts, ten storeys tall, on the blank gables of the prefab blocks by the rondo
+## (3D Tiles and street photos; the brands and the people are made up). Flat shapes, one colour each:
+## ZGADNIJ ("Guess!") faces the rondo from the north, MAX MARZNIE ("Max is freezing") looks down
+## al. Jana Pawła II, and the third is the radio's own. Each: [gable's ends, foot and head over the ground, its side].
+const ONZ_ADVERTS := [
+	[Vector2(-1738.6, -2.1), Vector2(-1717.3, -7.4), 8.0, 41.0, Vector2.UP],
+	[Vector2(-1720.8, -31.9), Vector2(-1735.7, -28.0), 10.0, 46.0, Vector2.DOWN],
+	[Vector2(-1721.5, 288.7), Vector2(-1705.7, 282.4), 12.0, 42.0, Vector2.DOWN],
+]
+const AD_SHEET := [Color("#b4b3ae"), Color("#93a9ba"), Color("#2e3a5c")]
+const AD_DARK := Color("#26272a")
+const AD_SKIN := Color("#c79d80")
+const AD_RED := Color("#b8322c")
+const AD_WHITE := Color("#ecebe6")
+
+
+func _onz_adverts() -> void:
+	for k in ONZ_ADVERTS.size():
+		var ad: Array = ONZ_ADVERTS[k]
+		var a: Vector2 = ad[0]
+		var b: Vector2 = ad[1]
+		var d := (b - a).normalized()
+		var out := Vector2(-d.y, d.x)
+		if out.dot(ad[4]) < 0.0:
 			out = -out
-		var g0: float = map._grid_height(p0.x, p0.y) + 0.3
-		var g1: float = map._grid_height(p1.x, p1.y) + 0.3
-		var n3 := Vector3(out.x, 0.0, out.y)
-		var q0 := p0 + out * 0.1
-		var q1 := p1 + out * 0.1
-		_quad(Vector3(q0.x, g0, q0.y), Vector3(q1.x, g1, q1.y), Vector3(q1.x, r1, q1.y), Vector3(q0.x, r0, q0.y), n3, col.lerp(M2_GLASS, 0.45))
-		_quad(Vector3(q1.x, g1, q1.y), Vector3(q0.x, g0, q0.y), Vector3(q0.x, r0, q0.y), Vector3(q1.x, r1, q1.y), -n3, col.lerp(M2_GLASS, 0.45).darkened(0.2))
+		var wide := kit_front_out(a, b, out)
+		var g: float = map.terrain_height(a.x, a.y)
+		var mid := wide * 0.5
+		var y0 := g + float(ad[2])
+		var y1 := g + float(ad[3])
+		# hung clear of the block's own drawn windows and joints
+		_face += 0.55
+		_kquad(0.8, wide - 0.8, y0, y1, _face + 0.25, AD_SHEET[k])
+		if k == 2:
+			# a kebab on its spit over a rising sun, and the station's name
+			_ad_shape(mid, y0 + 17.0, 1.0, [[-5.6, 0.0], [5.6, 0.0], [4.8, 3.0], [2.8, 5.0], [0.0, 5.8], [-2.8, 5.0], [-4.8, 3.0]], Color("#e0a63a"), 0.27)
+			_ad_shape(mid, y0 + 17.0, 1.0, [[-0.25, 0.0], [0.25, 0.0], [0.25, 11.6], [-0.25, 11.6]], AD_WHITE, 0.29)
+			_ad_shape(mid, y0 + 17.8, 1.0, [[-1.3, 0.0], [1.3, 0.0], [2.9, 6.6], [2.4, 8.8], [-2.4, 8.8], [-2.9, 6.6]], Color("#8f5637"), 0.31)
+			_ad_text("KEBAB", mid, y0 + 11.6, 3.2, AD_WHITE, 0.36)
+			_ad_text("FM", mid, y0 + 7.2, 3.2, AD_WHITE, 0.36)
+			_ad_text("87,3", mid, y0 + 2.2, 3.2, Color("#e0a63a"), 0.36)
+			_face -= 0.55
+			continue
+		_ad_figure(mid, y0 + 6.0, (y1 - y0 - (10.5 if k == 0 else 7.5)) / 24.0, k == 1)
+		if k == 0:
+			_ad_shape(mid, y0, 1.0, [[-1.9, 5.2], [1.9, 5.2], [0.0, 2.0]], AD_RED, 0.36)
+			_ad_text("?", mid, y0 + 3.2, 1.9, AD_WHITE, 0.38)
+			_ad_text("ZGADNIJ", mid, y1 - 3.4, 2.1, AD_DARK, 0.36)
+		else:
+			_ad_text("MAX", mid, y0 + 3.6, 2.1, AD_DARK, 0.36)
+			_ad_text("MARZNIE", mid, y0 + 0.9, 2.1, AD_DARK, 0.36)
+		_face -= 0.55
+
+
+## A fashion figure from flat shapes, 24 units of `k` m tall from `y`: a long coat, hat or scarf.
+func _ad_figure(u: float, y: float, k: float, winter: bool) -> void:
+	var coat := AD_WHITE if winter else AD_DARK
+	_ad_shape(u, y, k, [[-1.7, 0.0], [-0.3, 0.0], [-0.4, 5.0], [-1.6, 5.0]], AD_DARK, 0.27)
+	_ad_shape(u, y, k, [[0.4, 0.0], [1.8, 0.0], [1.6, 5.0], [0.5, 5.0]], AD_DARK, 0.27)
+	_ad_shape(u, y, k, [[-3.4, 4.0], [3.4, 4.0], [2.1, 11.0], [3.2, 16.2], [1.4, 17.8], [-1.4, 17.8], [-3.2, 16.2], [-2.1, 11.0]], coat, 0.29)
+	_ad_shape(u, y, k, [[-3.2, 16.2], [-2.1, 13.6], [-3.6, 10.4], [-2.4, 8.4], [-3.4, 8.6], [-4.9, 10.6]], coat.darkened(0.12), 0.31)
+	_ad_shape(u, y, k, [[3.2, 16.2], [4.6, 9.6], [3.7, 7.4], [2.8, 8.0], [3.3, 10.0], [2.2, 13.6]], coat.darkened(0.12), 0.31)
+	_ad_shape(u, y, k, [[-0.25, 4.0], [0.05, 4.0], [0.6, 17.0], [-0.6, 17.0]], coat.darkened(0.3) if winter else AD_WHITE, 0.32)
+	_ad_shape(u, y, k, [[-0.7, 17.4], [0.7, 17.4], [0.7, 18.8], [-0.7, 18.8]], AD_SKIN.darkened(0.15), 0.32)
+	_ad_shape(u, y, k, [[-1.0, 18.8], [0.0, 18.2], [1.0, 18.8], [1.3, 20.4], [1.0, 21.8], [-1.0, 21.8], [-1.3, 20.4]], AD_SKIN, 0.34)
+	if winter:
+		_ad_shape(u, y, k, [[-1.7, 17.2], [1.7, 17.2], [1.9, 18.7], [-1.9, 18.7]], AD_RED, 0.35)
+		_ad_shape(u, y, k, [[0.4, 17.4], [1.5, 17.4], [1.9, 11.8], [0.9, 11.8]], AD_RED, 0.35)
+		_ad_shape(u, y, k, [[-1.5, 21.0], [1.5, 21.0], [1.3, 23.0], [0.0, 23.8], [-1.3, 23.0]], AD_RED.darkened(0.15), 0.36)
+	else:
+		_ad_shape(u, y, k, [[-2.7, 21.2], [2.7, 21.6], [2.6, 22.0], [-2.7, 21.6]], AD_DARK, 0.36)
+		_ad_shape(u, y, k, [[-1.4, 21.5], [1.4, 21.7], [1.1, 23.7], [-1.0, 23.6]], AD_DARK, 0.36)
+
+
+## One flat shape of an advert, `pts` as [across, up] in units of `k` m from (u, y), `lift` off the wall.
+func _ad_shape(u: float, y: float, k: float, pts: Array, col: Color, lift: float) -> void:
+	var flat := PackedVector2Array()
+	for p: Array in pts:
+		flat.append(Vector2(u + float(p[0]) * k, y + float(p[1]) * k))
+	var up := Vector3(_b.x, 0.0, _b.y)
+	var at := func(p: Vector2) -> Vector3:
+		var q := _w(p.x, _face + lift)
+		return Vector3(q.x, p.y, q.y)
+	var idx := Geometry2D.triangulate_polygon(flat)
+	for i in range(0, idx.size(), 3):
+		_tri(at.call(flat[idx[i]]), at.call(flat[idx[i + 1]]), at.call(flat[idx[i + 2]]), up, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+func _ad_text(text: String, u: float, y: float, h: float, col: Color, lift: float) -> void:
+	var face := _face
+	_face += lift
+	kit_letters(text, u, y, h, col, M_STONE, true)
+	_face = face
+
+
+## A lift's glass box on its mapped plan (M2_LIFTS), 3.6 m high.
+func _m2_lift(ring: PackedVector2Array, col: Color) -> void:
+	const TOP := 3.6
+	var g := _ground_under(ring)
+	_prism(ring, g - 0.3, g + 0.35, M2_GRANITE, M2_GRANITE, M_STONE, M_STONE)
+	# the coloured glass stands between steel rails, with the car's dark back seen through it
+	_prism(ring, g + 0.35, g + TOP, col.lerp(Color("#9fb0b6"), 0.35), Color("#9ca3a5"), M_GLASS, M_STONE)
+	for i in ring.size():
+		var p := ring[i]
+		var q := ring[(i + 1) % ring.size()]
+		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + TOP + 0.05, p.y), 0.14, M2_STEEL, false)
+		_beam(Vector3(p.x, g + TOP, p.y), Vector3(q.x, g + TOP, q.y), 0.14, M2_STEEL, false)
+	_collide(ring)
 
 
 ## The car park ramp's surface between its walls (ring edges 5-0 and 1-2 are the sides): a dark slab
@@ -6237,11 +6634,14 @@ func _build_cepelia(site: Dictionary) -> void:
 	var eu := (u0 + u1) * 0.5 + 3.0
 	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.35, pu + 0.35, v1 - CEP_RECESS - 0.35, v1 - CEP_RECESS + 0.35, b, b + CEP_LOW, Color("#2f6b5c"), M_STONE, Color("#2f6b5c"))
+	_xmas_begin()  # the garland only
+	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.5, pu + 0.5, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.7, b, b + 3.1, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
 	_ubox(eu - 2.8, eu + 2.8, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.75, b + 2.7, b + 3.3, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
 	for k in 7:
 		var gu := eu - 2.4 + 0.8 * float(k)
 		_ubox(gu - 0.14, gu + 0.14, v1 - CEP_RECESS + 0.72, v1 - CEP_RECESS + 0.82, b + 2.9, b + 3.2, Color("#d8343a"), M_LAMP, Color("#d8343a"))
+	_xmas_end(_box_of([_urect(eu - 3.0, eu + 3.0, v1 - CEP_RECESS, v1 - CEP_RECESS + 1.0)]).grow(4.0))
 	# The glass roof light in the middle of the roof (the city's 2026 render).
 	var um := (u0 + u1) * 0.5
 	var vm := (v0 + v1) * 0.5
