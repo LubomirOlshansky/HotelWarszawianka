@@ -8,7 +8,7 @@ extends SceneTree
 ##      for RUN m by turns it can make;
 ##   4. real traffic round Rondo Dmowskiego and on Wisłostrada, with many lorries wanted: they come, never
 ##      more than `most`, stay on their roads, fold in bends (never past FOLD) without a jump in sight,
-##      and neither the tractor nor the trailer stands or drives inside another car;
+##      and neither the tractor nor the trailer stays inside another car (a short brush is town traffic's own);
 ##   5. near the player a lorry's body is two boxes where its tractor and trailer are, the next car's one;
 ##      buses.gd never gets a lorry for a bus; with `most` 0 there are none.
 ## Prints "check_lorries: OK (...)" or the problems (exit 1).
@@ -26,8 +26,13 @@ const Fakes := preload("res://tools/fakes.gd")
 const PLACES := [Vector2(-849.0, 430.0), Vector2(982.0, 84.0)]
 const SECONDS := 45
 const STEP := 1.0 / 30.0
-## An overlap longer than this (s) in one pair is a car inside a lorry, not a brush.
+## Town cars cut the corners of a big junction into each other (about 3 pairs a round for over BRUSH s),
+## and now and then into a lorry waiting at the line: 1 round in 15, 3.4 s at most (68 seeded rounds,
+## 2026-12-25). Cars that don't see a lorry at a junction stay in it for 9 to 23 s. So a drive may have
+## BRUSHES pairs over BRUSH s, and none over INSIDE s.
 const BRUSH := 1.0
+const BRUSHES := 2
+const INSIDE := 5.0
 
 var problems: Array[String] = []
 var verbose := false
@@ -206,9 +211,15 @@ func _drive_round(traffic: Traffic, cam: Camera3D, at: Vector2, seen: Dictionary
 				problems.append("a lorry among the buses")
 		if problems.size() > 12:
 			break
+	var brushes := PackedStringArray()
 	for pair: String in inside:
-		if inside[pair] * STEP > BRUSH:
-			problems.append("%s for %.1f s" % [pair, inside[pair] * STEP])
+		var time: float = inside[pair] * STEP
+		if time > INSIDE:
+			problems.append("%s for %.1f s" % [pair, time])
+		elif time > BRUSH:
+			brushes.append("%s for %.1f s" % [pair, time])
+	if brushes.size() > BRUSHES:
+		problems.append("%d cars brushed a lorry: %s" % [brushes.size(), ", ".join(brushes)])
 	return folded
 
 

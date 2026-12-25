@@ -1,2 +1,3 @@
 - Long-haul lorries now drive the big roads: three cabs, four kinds of trailer that swing through the bends, and seven haulage firms, from JANUSZPOL to KOMPOT.
 - found: Kebabulo can stand about 40 s in the box at Rondo Dmowskiego behind a queue waiting for its red light (3 of 61 Busy races, with lorries or without).
+- found: town cars turning from different lanes cut the corner into each other at big junctions, about 3 pairs over 1 s in 45 s at Rondo Dmowskiego and on Wisłostrada at full traffic; into a lorry about 1 round in 15.
