@@ -4,7 +4,7 @@ Usage:
     python3 -I tools/still_place.py new STATE.md SHOT.png --name="Plac Zamkowy"   # a state file with the camera filled in
     python3 -I tools/still_place.py check STATE.md [STATE.md ...]                 # what is done, what is claimed too early
     python3 -I tools/still_place.py film STATE.md                                 # may this checkout be filmed? exit 1 = no
-    python3 -I tools/still_place.py bake STATE.md                                 # only the sectors this frame sees
+    python3 -I tools/still_place.py bake STATE.md                                 # only the sectors the game loads for this frame
     python3 -I tools/still_place.py shot STATE.md OUT_DIR [--season=summer|winter|both] [--quality=high] [--frames=90]
     python3 -I tools/still_place.py take STATE.md CAST OUT_DIR [--season=summer|winter] [--open=1.5] [--seconds=8] [--rough]
     python3 -I tools/still_place.py --selftest
@@ -20,7 +20,7 @@ missing, and no film stage before stage 5. Run `git fetch origin main` first.
 `film` is `check` plus: this checkout is a commit of origin/main with no local change under game/. Why (2026-12-24):
 Karowa was filmed from a joined branch, its park, garden and small fixes never reached the game, and F found that.
 
-`bake` runs a copy of bake_city.gd that keeps only the sectors in the frame (minutes instead of about 20) and
+`bake` runs a copy of bake_city.gd that keeps only the sectors the game loads for it (minutes instead of about 20) and
 marks the city as partly built, so check_map_data.py and verify.sh still ask for the whole bake. It needs
 tools/bake_sectors.py run first and GODOT set when godot is not on the path. Before it this was a scratch copy
 in every place thread.
@@ -56,7 +56,9 @@ IN_GAME, FIRST_FILM = 5, 6
 SEASONS = {"summer": "--season=summer --date=20260828 --weather=clear",
            "winter": "--season=winter --date=20261218 --weather=clear"}
 KEYS_LINE = "\t\tkeys.append(Vector2i(int(k[0]), int(k[1])))\n"
-TALL = 90.0  # m of house over the ground that may reach into the frame from below it
+# sector_streamer.gd's LOAD_REACH less a sector, and its VIEW_GROW (m); the selftest compares them.
+REACH_MORE, VIEW_GROW = 192.0, 128.0
+LOWEST, TALL = -45.0, 90.0  # m: under any ground, and over any low sector's roofs
 PARTIAL = "only the sectors of one frame (tools/still_place.py bake)"
 
 
@@ -150,20 +152,39 @@ def film_problems(state, merged, folder):
     return bad
 
 
-def sectors_of(cam, keys, size):
-    """The sectors with ground, or a house up to TALL, inside the frame (a tenth wider, for shadows)."""
-    out, n = [], 8
+def sectors_of(cam, keys, size, tops=None):
+    """Every sector the game asks for with this camera, by sector_streamer.gd's own two rules: its square lies within
+    LOAD_REACH of the camera's focus, or its box (ground to tallest roof, VIEW_GROW wider) meets the frame. TOPS: a
+    sector's tallest roof. Not only what the frame shows: one missing file is asked for again every other picture, and no
+    sector behind it in the queue loads (the footbridge, 25 December 2026)."""
+    out, reach = [], size + REACH_MORE
+    half_w, half_h = cam.size * cam.ratio / 2, cam.size / 2
     for i, j in keys:
-        hit = False
-        for a in range(n + 1):
-            for b in range(n + 1):
-                x, z = (i + a / n) * size, (j + b / n) * size
-                for y in (-15.0, 0.0, TALL / 2, TALL):
-                    c, r, _ = cam.project(x, cam.f[1] + y, z)
-                    hit = hit or (-0.1 * cam.w <= c <= 1.1 * cam.w and -0.1 * cam.h <= r <= 1.1 * cam.h)
-        if hit:
+        x0, z0 = i * size, j * size
+        near = x0 - reach < cam.f[0] < x0 + size + reach and z0 - reach < cam.f[2] < z0 + size + reach
+        lo = (x0 - VIEW_GROW, LOWEST, z0 - VIEW_GROW)
+        hi = (x0 + size + VIEW_GROW, max(TALL, (tops or {}).get((i, j), 0.0)), z0 + size + VIEW_GROW)
+        seen = True
+        for axis, half in ((cam.right, half_w), (cam.up, half_h)):
+            ends = [sorted((n * (a - f), n * (b - f))) for n, a, b, f in zip(axis, lo, hi, cam.f)]
+            seen = seen and sum(e[0] for e in ends) <= half and sum(e[1] for e in ends) >= -half
+        if near or seen:
             out.append((i, j))
     return out
+
+
+def tops_of(keys):
+    """The tallest house of each sector over the map's zero (m), with room for the hill it stands on."""
+    tops = {}
+    for i, j in keys:
+        with open(os.path.join(SECTORS, "%d_%d.json" % (i, j))) as f:
+            tops[(i, j)] = max((float(b.get("h", 0)) for b in json.load(f).get("buildings", [])), default=0.0) + 40.0
+    return tops
+
+
+def missing_sectors(log):
+    """The sectors the game asked for and did not find."""
+    return sorted(set(re.findall(r"Cannot open file 'res://map/sectors/s_(-?\d+_-?\d+)\.scn'", log)))
 
 
 def near_script(source, keys):
@@ -195,7 +216,8 @@ def bake(state):
             index = json.load(f)["sectors"]
     except FileNotFoundError:
         sys.exit("still_place: no game/map/index.json: run python3 -I tools/bake_sectors.py")
-    keys = sectors_of(reel_frame.cam_from_flags(state["camera"], 0.5625), [(int(k[0]), int(k[1])) for k in index["keys"]], index["size"])
+    every = [(int(k[0]), int(k[1])) for k in index["keys"]]
+    keys = sectors_of(reel_frame.cam_from_flags(state["camera"], 0.5625), every, index["size"], tops_of(every))
     if not keys:
         sys.exit("still_place: the camera sees no sector of the map")
     print("still_place: %d of %d sectors: %s" % (len(keys), len(index["keys"]), " ".join("%d_%d" % k for k in keys)))
@@ -233,7 +255,11 @@ def shot(state, out, season, quality, frames):
                 "--prebuilt", "--governor=off", "--quality=" + quality, "--lines=1920", "--camview=0", "--shots=%d" % frames, "--out=" + folder]
         godot(args + view.split() + SEASONS[name].split(), os.path.join(folder, "shot.log"))
         done = [f for f in os.listdir(folder) if f.endswith(".png")]
-        bad += not done
+        with open(os.path.join(folder, "shot.log"), errors="replace") as f:
+            lost = missing_sectors(f.read())
+        if lost:
+            print("still_place: %s: FAIL, sectors not baked: %s" % (name, " ".join(lost)))
+        bad += not done or bool(lost)
         print("still_place: %s: %s" % (name, os.path.join(folder, done[0]) if done else "NO PICTURE, see %s/shot.log" % folder))
     return bad
 
@@ -324,6 +350,8 @@ def take_problems(log, bays, size, pictures, wanted):
         bad.append("%d of %d parking bays are free" % (free, bays))
     if not {"image %dx%d" % size, "image %dx%d" % size[::-1]} & set(re.findall(r"image \d+x\d+", log)):
         bad.append("the log has no 'image %dx%d'" % size)
+    if missing_sectors(log):
+        bad.append("sectors not baked: %s (run bake again)" % " ".join(missing_sectors(log)))
     if "gles3" in log.lower():
         bad.append("drawn by GLES3, not Vulkan or Metal")
     if pictures < wanted:
@@ -363,14 +391,24 @@ def selftest():
     import reel_frame
     keys = [(i, j) for i in range(-4, 4) for j in range(-4, 4)]
     straight = sectors_of(reel_frame.cam_from_flags("--cam=256,0,256 --yaw=0 --pitch=-89 --size=300", 0.5625), keys, 512)
-    assert straight == [(0, 0)], straight
-    low = sectors_of(reel_frame.cam_from_flags("--cam=256,0,256 --yaw=0 --pitch=-15 --size=300", 0.5625), keys, 512)
-    assert (0, 0) in low and (0, -1) in low and (0, 1) in low and (3, 0) not in low, low
+    assert straight == [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)], straight
+    low = "--cam=256,0,256 --yaw=0 --pitch=-15 --size=300"
+    seen = sectors_of(reel_frame.cam_from_flags(low, 0.5625), keys, 512)
+    assert (0, -2) in seen and (0, 2) in seen and (3, 0) not in seen and (0, 3) not in seen, seen
+    assert (0, 3) in sectors_of(reel_frame.cam_from_flags(low, 0.5625), keys, 512, {(0, 3): 400.0})  # a tower below the frame
+    bridge = "--cam=224.96,-21.09,-1471.46 --yaw=305.31 --pitch=-16.00 --size=274.36"
+    keys = [(i, j) for i in range(-7, 5) for j in range(-6, 4)]
+    assert {(-1, -4), (1, -3)} <= set(sectors_of(reel_frame.cam_from_flags(bridge, 0.5625), keys, 512))
+    with open(os.path.join(ROOT, "game", "scripts", "sector_streamer.gd")) as f:
+        streamer = f.read()
+    assert "LOAD_REACH := SECTOR + %.1f\n" % REACH_MORE in streamer and "VIEW_GROW := %.1f\n" % VIEW_GROW in streamer
     with open(os.path.join(ROOT, "game", "tools", "bake_city.gd")) as f:
         out = near_script(f.read(), [(1, -2)])
     assert "in [Vector2i(1, -2)]:\n\t\t\tkeys.append(" in out
     good = "still reel: layout OK\nstill reel: the bay at 1.0, 2.0 is free\nquality: Max x1 \u00b7 image 1920x1080\n"
     assert take_problems(good, 1, (1080, 1920), 360, 360) == []
+    lost = good + "ERROR: Cannot open file 'res://map/sectors/s_-1_-4.scn'.\n"
+    assert take_problems(lost, 1, (1080, 1920), 360, 360) == ["sectors not baked: -1_-4 (run bake again)"]
     assert len(take_problems(good, 2, (540, 960), 300, 360)) == 3
     cast = {"frames": 733, "fps": 30, "take": [0.0, 8.2]}
     assert "--open=0 to --open=0.2" in window_problem(cast, 1.5, 8) and window_problem(cast, 0, 8) == ""
