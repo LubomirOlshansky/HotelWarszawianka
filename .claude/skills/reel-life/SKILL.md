@@ -39,6 +39,7 @@ Write `tools/reel_streets/NAME.json`, one line per street, and look each up, nev
 - **Its own side**: right-hand traffic on every two-way street, also in the bend and behind the trees.
 - **An event** that closes the street (a rally, a run, a procession): `closed` on the card lists the only vehicles that may drive; no normal traffic, no parked cars on the route.
 - **Season**: no mopeds, road-bike clubs or open cars in snow.
+- **On foot**: runners, walkers and skiers keep to the pavement and cross a road only at a pedestrian crossing (F, 2026-12-24: a running club ran over the road). The tool checks it; `on_foot` on the card names one that may stay, with the reason.
 
 Fire engines, ambulances and police may go anywhere, the right way round. Parked cars point the way their lane runs. The tool can't see a map error, so
 look at the finished video once for this alone: follow each vehicle from where it comes in to where it leaves.

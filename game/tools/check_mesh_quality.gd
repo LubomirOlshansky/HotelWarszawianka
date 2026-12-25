@@ -350,7 +350,7 @@ const BUDGET := {
 	"syrenka": 480,
 	"syrenka_powisle": 2300,  # 2026-12-23: the kneeling figure, a rough stone wall with three arches, two sett slopes (spec syrenka_powisle.md)
 	"dworzec_wodny": 310,
-	"dtc": 14271,  # 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
+	"dtc": 14900,  # 14758 on 2026-12-24 with the stores' own roof plant; 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
 	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)
 	"flaga": 300,  # 2026-12-23 the braced mast on its V base (284 tris; 170 was a bare pole)
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
@@ -602,7 +602,9 @@ const BUDGET := {
 	"pokorna2": 5000,
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
 	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
-	"pko_branch": 220,  # 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
+	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
+	"swieto30": 3000,  # 2026-12-24 the first customer's long block (first_route.gd)
+	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1000,
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls
@@ -611,7 +613,7 @@ const BUDGET := {
 	"nozyce": 700,  # the gold scissors on their granite plinth (F's photo, 2026-11-15)
 	"jarmark": 192000,  # 2026-11-22 the official-map rebuild with the object kit (jarmark_kit.gd: shutters, plank grooves, bulbs on every chalet, Santa's Workshop, the castle stage), 190,815 tris, still one mesh, +0 draw calls; the iPhone bench near the Palace is owed before TestFlight. Before: 2026-11-20 the finished Jarmark Warszawski 2026 (F, for the trailer), 69,003 tris: over 200 stalls, the LED tree, the 38 m tower carousel, the Venetian carousel, bulb strings over every aisle; an exception to the L3 cap, a whole 160 by 90 m market in one site, +0 draw calls (one mesh)
 	"obeliski": 600,  # the two 1955 granite obelisks by the Palace and their exit hatches (F, 2026-11-15, 2026-11-17)
-	"tower_white": 2150,  # 2026-12-22: 1009 for the two white towers (2026-12-02, measured) + about 1,030 for the glass block, passage shop and street cafe between the north tower and Poczta Glowna (spec sw27.md, L2) + a tenth of the new part
+	"tower_white": 3800,  # 3615 on 2026-12-24 with roof names and floor ledges and roof plant; 2026-12-22: 1009 for the two white towers (2026-12-02, measured) + about 1,030 for the glass block, passage shop and street cafe between the north tower and Poczta Glowna (spec sw27.md, L2) + a tenth of the new part
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
 	"the_form": 4200,  # Pańska 97 (docs/landmarks/specs/the-form.md): 9-floor rounded glass office ring with court and stepped terraces
@@ -622,7 +624,7 @@ const BUDGET := {
 	"sienkiewicza3": 3200,  # 2026-11-24 the 1950s arcade block opposite: piers, arcade, balustrade, passage
 	"pijana": 2200,  # 2026-11-08 PIJANA CZEREŚNIA kiosk (F): 1806 tris (octagon, drum, painted windows, deck rail, string lights)
 	"zodiak": 1500,  # 2026-11-19 neon star, string lights on three poles
-	"cmarsz": 2200,
+	"cmarsz": 2500,  # 2249 on 2026-12-24 with the roof plant
 	"aleje2": 3350,
 	"aleje4": 2150,  # L2 pre-build allowance for the documented Smolna 11 ground-floor refit.
 	"aleje4a": 1600,
