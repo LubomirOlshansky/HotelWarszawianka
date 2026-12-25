@@ -53,9 +53,17 @@ const TRAILERS := 4
 var roads := PackedByteArray()
 ## Per edge: how far a lorry can go on from its start (m; INF: for ever, 0: no road for it).
 var run := PackedFloat32Array()
-## Streets no lorry takes, wide or not: weight limits, or the showpiece centre streets with trams and
-## crowds (lorry_roads.json).
+## Per edge: 1 where no lorry may drive (`banned`).
+var closed := PackedByteArray()
+## Streets no lorry takes, wide or not: a weight limit of their own, or the showpiece centre streets with
+## trams and crowds (lorry_roads.json).
 var keep_off := []
+## The city's zones closed to lorries day and night (x, z rings), and the streets they end at, which are
+## open (F, 2026-12-25: "шо би тракі ці їздили там де їм мона").
+var zones: Array[PackedVector2Array] = []
+var border := []
+## The zones that are one stretch with a sign of its own: closed on a border street too.
+var signs: Array[PackedVector2Array] = []
 var out := 0
 ## How many may be out (main.gd --lorries=N; 0 none), and a share of the chances above (tests: more).
 var most := MOST
@@ -75,7 +83,18 @@ func ask(count: int) -> void:
 ## fit for it, so it does not have to turn round or squeeze into a side street in front of the player.
 func setup(lane_graph: LaneGraph) -> void:
 	graph = lane_graph
-	keep_off = JSON.parse_string(FileAccess.get_file_as_string(ROADS))["keep_off"]
+	var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROADS))
+	keep_off = rules["keep_off"]
+	border = rules["border"]
+	zones.clear()
+	signs.clear()
+	for zone: Dictionary in rules["zones"]:
+		var ring := PackedVector2Array()
+		for i in range(0, zone["ring"].size(), 2):
+			ring.append(Vector2(zone["ring"][i], zone["ring"][i + 1]))
+		zones.append(ring)
+		if zone.has("sign"):
+			signs.append(ring)
 	_rng.seed = 2034
 	var n := graph.e_a.size()
 	roads.resize(n)
@@ -83,10 +102,12 @@ func setup(lane_graph: LaneGraph) -> void:
 	run.resize(n)
 	run.fill(0.0)
 	var ways := {}  # edge -> the wide roads it can turn into
+	closed.resize(n)
 	for e in n:
+		closed[e] = int(banned(e))
 		var kind := graph.e_through[e]
 		if (kind > 0 or (graph.e_class[e] == 0 and graph.e_lanes[e] >= 2)) and graph.e_shut[e] == INF \
-				and not graph.e_name[e] in keep_off:
+				and closed[e] == 0:
 			roads[e] = 2 if kind == 1 else 1
 			run[e] = INF
 			ways[e] = PackedInt32Array()
@@ -108,10 +129,51 @@ func setup(lane_graph: LaneGraph) -> void:
 			if most < INF:
 				run[e] = graph.e_len[e] + most
 				again = true
+	_keep_ways_out(ways)
 	for e: int in ways:
 		if run[e] < RUN:
 			run[e] = 0.0
 			roads[e] = 0
+
+
+## Drops the roads that end only at streets closed to lorries or too small for them: the lorry would
+## have to go on into one. What stays goes on for ever or leaves by the map's edge.
+func _keep_ways_out(ways: Dictionary) -> void:
+	var out_of_town := {}
+	for e: int in ways:
+		if run[e] == INF or _at_edge(e):
+			out_of_town[e] = true
+	var again := true
+	while again:
+		again = false
+		for e: int in ways:
+			if not out_of_town.has(e) and Array(ways[e]).any(func(f: int) -> bool: return out_of_town.has(f)):
+				out_of_town[e] = true
+				again = true
+	for e: int in ways:
+		if not out_of_town.has(e):
+			run[e] = 0.0
+
+
+## Whether edge e ends at the map's edge: nothing after it, or its road goes on behind the roadworks there.
+func _at_edge(e: int) -> bool:
+	for f in graph.node_out[graph.e_b[e]]:
+		if f != graph.e_reverse[e] and graph.e_shut[f] < INF and closed[f] == 0 and can_turn(e, f):
+			return true
+	return graph.node_out[graph.e_b[e]].size() == int(graph.e_reverse[e] >= 0)
+
+
+## Whether edge e is closed to lorries: kept off by name, or in one of the zones, wholly or in part.
+func banned(e: int) -> bool:
+	if graph.e_name[e] in keep_off:
+		return true
+	var rings := signs if graph.e_name[e] in border else zones
+	for share: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var at := graph.point_at(e, graph.e_len[e] * share, 0.0)
+		for ring in rings:
+			if Geometry2D.is_point_in_polygon(at, ring):
+				return true
+	return false
 
 
 ## Whether a lorry can turn from the end of edge e into edge f.
@@ -128,8 +190,10 @@ func can_turn(e: int, f: int) -> bool:
 
 ## How much a lorry on edge e likes the way on into f, times the town's own liking for it: a road it
 ## can stay on, one that goes on for ever before one that ends; a road unfit for it only when nothing
-## else is open.
+## else is open, and never one closed to it.
 func liking(e: int, f: int) -> float:
+	if closed[f] != 0:
+		return 0.0
 	if roads[f] == 0 or not can_turn(e, f):
 		return 0.0001
 	return (1.0 if run[f] == INF else 0.02) * (3.0 if roads[f] == 2 else 1.0)
