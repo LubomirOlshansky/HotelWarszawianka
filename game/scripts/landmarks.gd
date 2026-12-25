@@ -1932,9 +1932,30 @@ const INFO := {
 	"kozia9": ["Kozia 9",
 			"1974–76, Kuźmienko i Sembrat: blok wspina się po piętrze, okna chowają się w zębach.",
 			"1974-76, Kuźmienko and Sembrat: the block climbs a storey at a time, windows hidden in its teeth."],
-	"jerozolimskie57": ["Aleje Jerozolimskie 57-63",
-			"Rząd kamienic naprzeciw Pałacu: odnowiona czerwona z pomarańczowym dachem (dawna Nowa Jerozolima), biała pod białą płachtą, dwie ozdobne z mansardą i zielone arkady z gablotami.",
-			"The tenement row across from the Palace: the restored red one with the orange roof (where Nowa Jerozolima was), the white one under its white wrap, two ornate ones with zinc mansards, and the green arcades with their showcases."],
+	"jerozolimskie57": ["Aleje Jerozolimskie 57",
+			"Czerwona kamienica po remoncie: loggia na górze, dwa szczyty i ceglany dach. Parter wciąż za parkanem.",
+			"The red tenement after its restoration: a loggia on top, two gables and a tiled roof. The ground floor is still behind a hoarding."],
+	"jerozolimskie_83": ["Aleje Jerozolimskie 83",
+			"Szara, cofnięta kamienica. Całą robotę robi reklama na ścianie sąsiada.",
+			"A grey house that stands back. The advert on the neighbour's wall does all the work."],
+	"jerozolimskie_61": ["Aleje Jerozolimskie 61-63",
+			"Dwie białe kamienice ze wspólnym dziedzińcem pod szklanymi piramidami; w 63 mieszkał kiedyś Lipiński.",
+			"Two white tenements sharing a courtyard under glass pyramids; number 63 was once Lipiński's house."],
+	"jerozolimskie_59": ["Aleje Jerozolimskie 59",
+			"Skromna biała kamienica, a na niej reklama większa od niej samej.",
+			"A modest white house wearing an advert bigger than itself."],
+	"jerozolimskie_55": ["Aleje Jerozolimskie 55",
+			"Żółta kamienica na rogu Pankiewicza, z wieżyczkami na obu końcach.",
+			"The yellow house on the corner of Pankiewicza, with a little tower at each end."],
+	"jerozolimskie_53": ["Aleje Jerozolimskie 53",
+			"Kremowa kamienica z zaokrąglonym rogiem pełnym balkonów.",
+			"A cream tenement whose rounded corner is all balconies."],
+	"jerozolimskie_49": ["Aleje Jerozolimskie 49",
+			"Dwa zaokrąglone wykusze, wielki trójkątny szczyt i zielony dach z miedzi.",
+			"Two round bay windows, a great triangular gable and a green copper roof."],
+	"jerozolimskie_47": ["Aleje Jerozolimskie 47",
+			"Biała secesyjna kamienica na rogu Poznańskiej. Kopułę widać aż spod Pałacu.",
+			"A white Art Nouveau house on the corner of Poznańska. You can see its dome from the Palace."],
 	"smolna_36": ["Smolna 36",
 			"Niższa kamienica z kamiennymi balkonami i dawną pracownią w podwórzu.",
 			"A low tenement with stone balconies and a former courtyard studio."],
@@ -2327,6 +2348,7 @@ const PARTS: Array[String] = [
 	"lazienkowska",
 	"mdm_houses",
 	"zbawiciela_houses",
+	"jerozolimskie",
 	"mirek",
 	"mirowska",
 	"mlotek",
@@ -2998,7 +3020,6 @@ func _find_sites() -> void:
 	_run(&"_find_urzad_miasta", [_landmark(INFO["urzad_miasta"][0])])
 	_run(&"_find_uokik", [_landmark(INFO["uokik"][0])])
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
-	_run(&"_find_jerozolimskie57", [])
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
 	# Sąd Najwyższy and the IPN, the whole complex (sad_najwyzszy.gd, 2026-12-23).
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
@@ -3430,6 +3451,7 @@ func _find_sites() -> void:
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
+	_run(&"_find_jerozolimskie", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -4990,6 +5012,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_brzozowski", [s])
 			"jerozolimskie57":
 				_run(&"_build_jerozolimskie57", [s])
+			"jerozolimskie_83":
+				_run(&"_build_jerozolimskie_83", [s])
+			"jerozolimskie_61":
+				_run(&"_build_jerozolimskie_61", [s])
+			"jerozolimskie_59":
+				_run(&"_build_jerozolimskie_59", [s])
+			"jerozolimskie_55":
+				_run(&"_build_jerozolimskie_55", [s])
+			"jerozolimskie_53":
+				_run(&"_build_jerozolimskie_53", [s])
+			"jerozolimskie_49":
+				_run(&"_build_jerozolimskie_49", [s])
+			"jerozolimskie_47":
+				_run(&"_build_jerozolimskie_47", [s])
 			"nowogrodzka31":
 				_id = 0  # no card, not on the picking grid
 				_run(&"_build_nowogrodzka31", [s])
