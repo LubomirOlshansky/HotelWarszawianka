@@ -6515,6 +6515,9 @@ func _build_cmarsz(site: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var top_y := g
+	# The outlines the names stand on: the whole outline takes in the arcade's posts, so a name on it floats.
+	var shop_ring := PackedVector2Array()
+	var top_ring := ring
 	# The parts stack (each tier's foot is the one under it's top) but overlap a little in the map:
 	# a tier starts no lower than the podium's top, and only a top no other tier stands on gets a
 	# parapet (two walls or fins in one plane flicker).
@@ -6531,7 +6534,9 @@ func _build_cmarsz(site: Dictionary) -> void:
 		var y1 := g + float(b["h"])
 		if y1 <= y0 + 0.5:
 			continue
-		top_y = maxf(top_y, y1)
+		if y1 > top_y:
+			top_y = y1
+			top_ring = poly
 		if float(b["mh"]) < 0.5:
 			if y1 < g + 6.0:
 				continue  # a low piece (the arcade's posts): the podium's shop storey covers it
@@ -6540,6 +6545,8 @@ func _build_cmarsz(site: Dictionary) -> void:
 			_prism(poly, g + 4.4, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
 			_mullions(poly, g + 4.6, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
 			_cm_leds(poly, g + 4.4, y1)
+			if absf(_area(poly)) > absf(_area(shop_ring)):
+				shop_ring = poly
 		else:
 			_prism(poly, y0, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
 			_mullions(poly, y0 + 0.2, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
@@ -6549,26 +6556,64 @@ func _build_cmarsz(site: Dictionary) -> void:
 			covered = covered or absf(f - float(b["h"])) < 0.3
 		if not covered:
 			_prism(poly, y1, y1 + 0.6, CM_FIN, none, M_STONE)  # the parapet
+			if y1 > g + 30.0:
+				_cm_roof(poly, y1)
 	# The names: the store over the shop storey on the corner, the offices on the top tier.
-	var i := _edge_facing(ring, CM_FRONT, 10.0)
+	var i := _edge_facing(shop_ring, CM_FRONT, 10.0)
 	if i >= 0:
-		var a := ring[i]
-		var c := ring[(i + 1) % ring.size()]
-		var o := _out(ring, a, c)
+		var a := shop_ring[i]
+		var c := shop_ring[(i + 1) % shop_ring.size()]
+		var o := _out(shop_ring, a, c)
 		var mid := (a + c) * 0.5 + o * 0.3
 		var k := minf(0.35 * a.distance_to(c) / Neon.length_of("SEZON"), 1.4 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append(["SEZON", Vector3(mid.x, g + 5.0, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.3, 0.85, 1.0)])
-		k = minf(0.3 * a.distance_to(c) / Neon.length_of("HEJ!"), 2.4 / (Neon.ROW_H * Neon.PIXEL))
+	i = _edge_facing(top_ring, CM_FRONT, 6.0)
+	if i >= 0:
+		var a := top_ring[i]
+		var c := top_ring[(i + 1) % top_ring.size()]
+		var o := _out(top_ring, a, c)
+		var mid := (a + c) * 0.5 - o * 0.4
+		var k := minf(0.3 * a.distance_to(c) / Neon.length_of("HEJ!"), 2.4 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append(["HEJ!", Vector3(mid.x, top_y + 0.7, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.25, 0.45, 1.0)])
-	var j := _edge_facing(ring, CM_NORTH, 6.0)
+	var j := _edge_facing(top_ring, CM_NORTH, 6.0)
 	if j >= 0:
-		var a := ring[j]
-		var c := ring[(j + 1) % ring.size()]
-		var o := _out(ring, a, c)
-		var mid := (a + c) * 0.5 + o * 0.3
+		var a := top_ring[j]
+		var c := top_ring[(j + 1) % top_ring.size()]
+		var o := _out(top_ring, a, c)
+		var mid := (a + c) * 0.5 - o * 0.4
 		var k := minf(0.7 * a.distance_to(c) / Neon.length_of("SPACJE"), 1.8 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append(["SPACJE", Vector3(mid.x, top_y + 0.7, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.95, 0.96, 1.0)])
 	_collide(ring)
+
+
+## The two top roofs (3D Tiles 2026-12-24; the building was still being finished on them, so the kinds
+## of plant are the view's and the layout is ours): a field of dark solar panels in white frames on
+## the Świętokrzyska end, chillers and ducts over the rest.
+func _cm_roof(poly: PackedVector2Array, y: float) -> void:
+	var along := Vector2(-CM_NORTH.x, -CM_NORTH.y).normalized()
+	var across := Vector2(along.y, -along.x)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in poly:
+		var p := Vector2(q.dot(along), q.dot(across))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var rows: Array = []
+	var u := 3.0
+	while u < 13.0:
+		var v := 2.6
+		while v < hi.y - lo.y - 2.0:
+			rows.append(["well", u, v, 1.35, 1.9, 0.5])
+			v += 4.3
+		u += 3.3
+	_roof_rows(poly, along * lo.x + across * lo.y, along, across, func(_p: Vector2) -> float: return y, rows)
+	# The plant stands on what the panels leave free.
+	var free := Geometry2D.intersect_polygons(poly, PackedVector2Array([along * (lo.x + 14.0) + across * (lo.y - 5.0),
+			along * (hi.x + 5.0) + across * (lo.y - 5.0), along * (hi.x + 5.0) + across * (hi.y + 5.0),
+			along * (lo.x + 14.0) + across * (hi.y + 5.0)]))
+	for piece: PackedVector2Array in free:
+		if _area(piece) > 60.0:
+			_roof_plant(piece, func(_p: Vector2) -> float: return y, 11, 1.8)
 
 
 ## The night photo's white LED lines: on every fourth fin a short lit stroke in each storey, the

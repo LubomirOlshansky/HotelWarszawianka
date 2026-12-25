@@ -1,0 +1,12 @@
+{
+ "checked": "2026-12-24",
+ "source": "wikiroutes.info stop Plac Zbawiciela (trams 15, 16, 18; no bus line); go2warsaw.pl Warsaw tourist lines (line T, weekends 27 June to 30 August 2026, by Nowowiejska and Marszałkowska); Street View June and August 2026",
+ "streets": {
+  "Plac Zbawiciela": {"bus": [], "oneway": true, "note": "a roundabout, anticlockwise; cars wait for trams at the crossings"},
+  "Marszałkowska": {"bus": [], "note": "one-way north here; trams both ways in the middle"},
+  "Mokotowska": {"bus": [], "contraflow": ["bike", "scooter"], "note": "south of the square one-way out, with a red two-way cycle path beside the church"},
+  "Nowowiejska": {"bus": [], "note": "one-way into the square; trams both ways"},
+  "Aleja Wyzwolenia": {"bus": []},
+  "Jaworzyńska": {"bus": []}
+ }
+}

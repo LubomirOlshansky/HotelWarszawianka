@@ -2401,6 +2401,7 @@ const PARTS: Array[String] = [
 	"towarowa",
 	"fuel",
 	"works",
+	"first_route",
 	"powstancow",
 	"kladka_west",
 ]
@@ -3448,6 +3449,10 @@ func _find_sites() -> void:
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
 	_run(&"_find_zbawiciela_houses", [])
+	# Quiet houses that replace photo fronts: after every site with a card (they would shift its
+	# picking ID), before the fronts they replace.
+	_run(&"_find_marsz136", [])
+	_run(&"_find_swieto30", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
@@ -4614,6 +4619,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_sienkiewicza3", [s])
 			"wiecha":
 				_run(&"_build_wiecha", [s])
+			"marsz136":
+				_id = 0  # not tappable
+				_run(&"_build_marsz136", [s])
+			"swieto30":
+				_id = 0  # not tappable
+				_run(&"_build_swieto30", [s])
 			"wiecha_swieta":
 				_run(&"_build_wiecha_swieta", [s])
 			"warsztat_mirka":
