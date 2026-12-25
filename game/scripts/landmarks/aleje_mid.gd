@@ -909,6 +909,7 @@ func _build_aleje11_19(site: Dictionary) -> void:
 		sills.append(g + 7.9 + r * 3.2)
 	# The mapped front steps in and out by a metre: one plane before its foremost line (0.36 m) carries the front.
 	_kbox(0.0, w, -1.6, 0.4, g + A11_FOOT, g + A11_TOP, A11_WALL)
+	_collide(PackedVector2Array([_w(0.0, 0.4), _w(w, 0.4)]), false)  # the drawn plane: the map's outline steps back behind it
 	kit_face(0.4)
 	var windows: Array = []
 	for c in n:

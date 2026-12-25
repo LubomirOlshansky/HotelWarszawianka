@@ -1309,7 +1309,7 @@ func _build_tower(site: Dictionary) -> void:
 		if spec["key"] == "jp2_21" and str(b.get("c", "")).to_lower() == "#99b6b3":
 			if mh < 0.5:
 				_westin_tube(g, glass)  # both mapped rings are one tube of glass, wider at its foot
-				_collide(poly)
+				_collide(_circle(WESTIN_TUBE_C, (WESTIN_RADII[0] as Vector2).y, 20))  # the drawn foot, not the narrower mapped ring
 			continue
 		if spec["key"] == "blekitny" and str(b.get("c", "")) == "darkslategray":
 			blek_vault.append(poly)  # the glass barrel-vaulted hall, built whole (_blekitny_vault)
