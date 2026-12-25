@@ -119,5 +119,26 @@ whole match now live in dialogue.json, group `padel_match`.
 ## Autopilot follow-ups (2026-11-27)
 
 - **PT-61, the CZYSTO window.** `check_padel.gd` now taps 0.05, 0.08 and 0.11 s off the ring, early and late, at 60 fps and at a jittery 30-60 fps, and checks that every hit is graded on the error the tap really made. The window (CLEAN_S 0.06) is right. Below 20 fps the match's 0.05 s frame clamp slows the game against the wall clock, so a tester timing taps on the wall clock sees them as earlier than the game does.
-- **PT-62, buttons over the court.** On a canvas narrower than 440 px (16:9 is 384) the court is drawn at up to 0.88 of its size with the ground line at 184 instead of 196 (`_zoom`, `_gy` in `_resize`), so the near corners clear UDERZ, LOB and the stick. 19.5:9 and wider are unchanged. `padel_shots.gd` prints in how many play frames a rival is under a button.
+- **PT-62, buttons over the court.** On a canvas narrower than 440 px (16:9 is 384) the court is drawn at up to 0.88 of its size with the ground line at 184 instead of 196 (until 2.0; now `padel_px/court.gd` `resize`), so the near corners clear UDERZ, LOB and the stick. 19.5:9 and wider are unchanged. `padel_shots.gd` prints in how many play frames a rival is under a button.
 - **POMIŃ from a keyboard:** P or Tab, while the card or the warm-up is up. Enter (like Space) answers the card and starts the warm-up.
+
+## Version 2.0 (2026-12-24, F: "treat it as 1.0 and make 2.0")
+Both games share one evening at the club, told in two looks:
+
+- **The Big Five** (Wielka Piątka), a cup of five rounds: Kasia and Tomek (HR), Seba and Mati (Bródno), Pani Halina
+  and Pan Heniek (the allotment), Oliwka and Kamerzysta (rollerskates), Prezes and Pan Zbyszek. A loss
+  repeats the round. The cup is one for both looks (`padel_door.gd`). Pairs differ in taste, not in level
+  (`padel_pairs.gd`): lobbers, smashers, careful, quick and wild.
+- **The flame.** Clean hits fill it, faster in long rallies. Full: tap it, and the next hard hit is a
+  PETARDA the rivals can hardly return. They have one too. Sums in `padel_power.gd`.
+- **Pixel look** (F, 2026-12-24: "more fun when they were little cubes"; a first redraw with taller, outlined people was
+  turned down): people about 25 rows tall out of flat blocks with no line round them, a cube of 8 for a head, 40
+  pictures each at 12 a second; the dark court, round trees, bunting and the bright crowd of version 1.0.
+- **Guests** (F, the same day: a boar runs in while people play), pixel match only so far: from the second or third
+  point a boar, later a food courier or a lady with a trolley, comes through the door by the net during a rally, at
+  most three a match, never on a golden point or against a PETARDA. A ball they stop is played again: nobody loses a
+  point to a joke (`padel_px/guest.gd`, `PadelSim.let`).
+- **Labels.** Your label shows only as a point begins; the gold ring does it after.
+- **Shots over the court.** The rival pair stands in front of the camera for 1.3 s before a 3D match, the
+  winners for 1.8 s after it.
+- Measured (`check_padel.gd`): a hand 45 ms off wins 20 of 24 pixel matches, 110 ms off 10, a masher 1.

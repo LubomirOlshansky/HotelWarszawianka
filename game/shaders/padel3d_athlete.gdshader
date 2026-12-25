@@ -24,7 +24,8 @@ void vertex() {
 			vec3 hue = COLOR.rgb / max(max(COLOR.r, COLOR.g), max(COLOR.b, 0.001));
 			vec3 shirt = dye_from[0] / max(dye_from[0].r, max(dye_from[0].g, dye_from[0].b));
 			vec3 trim = dye_from[1] / max(dye_from[1].r, max(dye_from[1].g, dye_from[1].b));
-			d = distance(hue, shirt) < distance(hue, trim) ? 0 : 1;
+			// A skirt is marked by its alpha (split_padel3d_athletes.py): it wears the second colour.
+			d = COLOR.a < 0.05 && distance(hue, shirt) < distance(hue, trim) ? 0 : 1;
 		}
 		if (d >= 0) {
 			float shade = dot(COLOR.rgb, vec3(0.333)) / dot(dye_from[d], vec3(0.333));
@@ -34,7 +35,15 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb * texture(cloth, UV).rgb;
+	vec3 weave = texture(cloth, UV).rgb;
+	if (dyed && kind == 0) {
+		// Another person's shirt: the seams stay as a shade, the first owner's badge on back and sleeve goes.
+		vec2 back = abs(UV - vec2(0.500, 0.082));
+		vec2 sleeve = abs(UV - vec2(0.910, 0.142));
+		bool badge = (back.x < 0.034 && back.y < 0.034) || (sleeve.x < 0.034 && sleeve.y < 0.034);
+		weave = badge ? vec3(0.93) : vec3(dot(weave, vec3(0.333)));
+	}
+	ALBEDO = COLOR.rgb * weave;
 	ROUGHNESS = ROUGH[kind];
 	SPECULAR = kind == 2 ? 0.12 : 0.4;  // strands are thinner than a pixel and would sparkle
 }
