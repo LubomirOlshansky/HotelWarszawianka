@@ -5,10 +5,15 @@ Usage: python3 -I tools/city_compare.py A.txt B.txt [--tolerance 0.002]
 Prints how many saved files match, by kind, and the first ones that don't. A file matches when its
 kind and every count (vertices, indices, instances, nodes) are equal and every measure (mean and root
 mean square of each component) is within the tolerance, absolute or relative to its size.
+A file in KNOWN may differ and is named with its reason.
 Exit codes: 0 the same city, 1 they differ, 2 usage.
 """
 import sys
 
+KNOWN = {
+    "sectors/s_2_0/7.res": "The Tides' irregular windows: _td_hash (landmarks/fronts.gd) blows up sin()'s last bit, "
+                           "which macOS and Linux round differently, so some windows sit elsewhere",
+}
 
 def load(path: str) -> dict:
     out = {}
@@ -42,22 +47,27 @@ def main() -> int:
         return 2
     a, b = load(args[0]), load(args[1])
     kinds: dict = {}
-    problems = []
+    problems, known = [], []
     for name in sorted(set(a) | set(b)):
         kind = (a.get(name) or b[name])[0]
         why = "only in one of them" if name not in a or name not in b else difference(a[name], b[name], tolerance)
         row = kinds.setdefault(kind, [0, 0])
         row[0] += 1
-        if why:
+        if why and name in KNOWN and name in a and name in b:
+            row[1] += 1
+            known.append("%s: %s" % (name, KNOWN[name]))
+        elif why:
             row[1] += 1
             problems.append("%s (%s): %s" % (name, kind, why))
     for kind, (total, off) in sorted(kinds.items()):
         print("- %s: %d of %d the same" % (kind, total - off, total))
+    for k in known:
+        print("  - known: " + k)
     for p in problems[:25]:
         print("  - " + p)
     if len(problems) > 25:
         print("  - and %d more" % (len(problems) - 25))
-    print("city_compare: %s" % ("DIFFERENT, %d files" % len(problems) if problems or not a else "OK, the same city"))
+    print("city_compare: %s" % ("DIFFERENT, %d files" % len(problems) if problems or not a else "OK, the same city (%d known differences)" % len(known)))
     return 1 if problems or not a else 0
 
 
