@@ -69,6 +69,7 @@ func _run() -> void:
 	_minute()
 	_picks()
 	_button()
+	_new_game()
 	_slow()
 	for p in problems:
 		print("check_view_trial: ", p)
@@ -263,6 +264,18 @@ func _button() -> void:
 	_expect("button: up before a pick", hud.view_state == -1)
 	hud.view_pressed.emit()
 	_expect("button: works while hidden", settings.camera_view == FollowCamera.VIEW_NORMAL)
+
+
+## NEW GAME wipes the pick but not the settings: the next first delivery is driven from above.
+func _new_game() -> void:
+	var rising := {"view_test": {"pick": "behind", "above": FollowCamera.VIEW_RISING}}
+	_expect("new game: starts behind the car", Trial.first_view(FollowCamera.VIEW_HIGH, rising) == FollowCamera.VIEW_RISING)
+	_expect("new game: starts behind the car with nothing kept", Trial.first_view(FollowCamera.VIEW_HIGH, {}) == FollowCamera.VIEW_NORMAL)
+	_expect("new game: changes another view", Trial.first_view(FollowCamera.VIEW_RISING, {}) == FollowCamera.VIEW_RISING)
+	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var at := main.find("first_view(settings.camera_view, wallet.keep)")
+	_expect("new game: main.gd doesn't ask first_view before the wallet is wiped", at > 0 and at < main.find("wallet.start_over()")
+			and main.contains("settings.camera_view = first_view\n\t\tsettings.save()"))
 
 
 func _slow() -> void:

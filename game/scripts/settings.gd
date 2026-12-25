@@ -104,9 +104,11 @@ var perf := false
 const FPS := [60, 30]
 var fps := 60
 ## The follow-camera loop (2026-10-30): the driving view's height in metres, the player's zoom
-## (follow_camera.gd VIEWS). The start view is START_VIEW, 40 m (build 20, F 2026-12-08: players zoom
-## all the way in at once; was 65 m since 2026-11-20). A save keeps the zoom it has.
+## (follow_camera.gd VIEWS). The start view is START_VIEW, 28 m (F 2026-12-25; was 40 m from build 20,
+## 65 m before). A save keeps the zoom it has, but one still on the old start moves to the new one once.
 var view := FollowCamera.START_VIEW
+## The `view_default` the save writes: 1 the 28 m start.
+const VIEW_DEFAULT := 1
 ## F, 2026-11-07: the camera's angle over the ground in degrees (follow_camera.gd PITCHES; 30, the
 ## game's look, is the default). Since the camera rework (2026-12-05) Obraz offers Klasyczna (30°)
 ## and Wznosząca (`camera_view` VIEW_RISING), key "angle"; the other angles are DEV's test slider.
@@ -328,6 +330,8 @@ func load_file() -> void:
 	map_look_chosen = bool(cfg.get_value("display", "map_look_chosen", false))
 	map_night = bool(cfg.get_value("display", "map_night", false))
 	view = clampf(float(cfg.get_value("display", "view", view)), FollowCamera.VIEWS[0], FollowCamera.VIEWS[-1])
+	if int(cfg.get_value("display", "view_default", 0)) < VIEW_DEFAULT and is_equal_approx(view, FollowCamera.OLD_START_VIEW):
+		view = FollowCamera.START_VIEW
 	pitch = float(cfg.get_value("display", "pitch", pitch))
 	if not pitch in FollowCamera.PITCHES and not pitch in FollowCamera.TEST_PITCHES:
 		pitch = FollowCamera.DEFAULT_PITCH
@@ -423,6 +427,7 @@ func save() -> void:
 	cfg.set_value("display", "map_night", map_night)
 	cfg.set_value("display", "map_look_chosen", map_look_chosen)
 	cfg.set_value("display", "view", view)
+	cfg.set_value("display", "view_default", VIEW_DEFAULT)
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
