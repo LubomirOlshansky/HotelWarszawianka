@@ -31,12 +31,14 @@ const POI_WRENCH := 8
 ## A chequered flag on a disc: where a closed street race starts (closed_race.gd, SERVICE layer; F
 ## 2026-12-24). Drawn by hud.gd `poi_mark` on both maps.
 const POI_FLAG := 9
+## An old round bus from the side: a sightseeing tour starts here (bus_tour.gd, SERVICE layer).
+const POI_BUS := 10
 ## The SERVICE marks drawn as their own icon (`poi_mark`) rather than a plain diamond.
-const SERVICE_ICONS := [POI_MUG, POI_CHAIR, POI_WRENCH, POI_FLAG]
+const SERVICE_ICONS := [POI_MUG, POI_CHAIR, POI_WRENCH, POI_FLAG, POI_BUS]
 ## A SERVICE mark's `poi_mark` half size (pt) on the minimap and the full map. Mirek's spanner is the
 ## bigger one (F 2026-12-21: "Mirek's workshop is not prominent on the map"): about a questline's badge,
 ## well under the main mission's gold spot (hud.gd MAIN_SPOT_R).
-const SERVICE_HALF := {POI_WRENCH: [4.6, 9.5], POI_FLAG: [4.6, 9.5]}
+const SERVICE_HALF := {POI_WRENCH: [4.6, 9.5], POI_FLAG: [4.6, 9.5], POI_BUS: [4.6, 9.5]}
 const SERVICE_HALF_PLAIN := [3.6, 6.0]
 
 

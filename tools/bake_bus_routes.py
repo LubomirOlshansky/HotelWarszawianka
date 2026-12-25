@@ -40,7 +40,7 @@ FAR = 150.0         # m before a house is abeam: the guide starts no earlier, ho
 PHOTO = 40.0        # m of road beside a sight where the passengers take pictures
 SPACE = 110.0       # m between a photo and the start or a circle: the bus stands there anyway
 SPEED = 11.0        # m/s on a tour, for the silences --list shows
-OUTLINE_STEP = 0.6  # m: a house's outline without its smallest notches
+OUTLINE_STEP = 4.0  # m: a house's outline without its smallest notches
 
 
 def pairs(flat):

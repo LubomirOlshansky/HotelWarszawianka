@@ -243,8 +243,8 @@
 						14
 					],
 					"name": [
-						"Pomnik Kopernika",
-						"The Copernicus Monument"
+						"Kopernik",
+						"Copernicus"
 					],
 					"claims": [
 						{
@@ -283,8 +283,8 @@
 						12
 					],
 					"name": [
-						"Pałac Prezydencki",
-						"The Presidential Palace"
+						"Pałac Prezydenta",
+						"Presidential Palace"
 					],
 					"claims": [
 						{
@@ -561,7 +561,7 @@
 					],
 					"name": [
 						"Plac Konstytucji",
-						"Constitution Square"
+						"Plac Konstytucji"
 					],
 					"claims": [
 						{
@@ -641,7 +641,7 @@
 					],
 					"name": [
 						"Pałac Kultury",
-						"The Palace of Culture"
+						"Palace of Culture"
 					],
 					"claims": [
 						{
@@ -681,7 +681,7 @@
 					],
 					"name": [
 						"Dworzec Centralny",
-						"The Central Station"
+						"Central Station"
 					],
 					"story": [
 						"Rok 1975, w pośpiechu na wizytę Breżniewa. Obok Varso: 310 metrów, najwyższy wieżowiec Unii.",
