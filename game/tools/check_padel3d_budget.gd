@@ -13,20 +13,22 @@ const Crowd := preload("res://scripts/padel3d/crowd.gd")
 # 2026-12-22: +1 surface, +56 triangles, +1 material for the spot a swipe aims at, drawn only while a finger swipes.
 # 2026-12-24: +1 surface, +1 material for the ball's trail and sparks (fx3d.gd, one draw while something flies, none
 # otherwise); the players wear hats, glasses and buns, part of their own surface: up to 13,000 more triangles.
+# 2026-12-25: block players and block people in the stands (cube_cast.gd, crowd.gd): half the triangles, a tenth of
+# the casters' in the hall, no cloth textures; +1 material for the boar family (guest3d.gd, one draw while they are in).
 const BASELINE := {
 	"deska": [
-		[42, 162772, 33, 153048, 13, 133662, 34, 0, 7, 998400],
-		[43, 186110, 34, 176386, 14, 156086, 34, 0, 7, 998400],
-		[43, 186386, 34, 176662, 14, 156030, 34, 0, 7, 998400],
-		[43, 186386, 34, 176662, 14, 156030, 34, 0, 7, 998400],
-		[43, 186386, 34, 176662, 14, 156030, 34, 0, 7, 998400],
+		[42, 72000, 31, 55200, 11, 35800, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
 	],
 	"palety": [
-		[47, 160518, 38, 150794, 10, 103268, 35, 0, 10, 1327104],
-		[47, 196666, 38, 186942, 10, 104036, 35, 0, 10, 1327104],
-		[47, 224996, 38, 215272, 10, 104036, 35, 0, 10, 1327104],
-		[47, 224996, 38, 215272, 10, 104036, 35, 0, 10, 1327104],
-		[47, 224996, 38, 215272, 10, 104036, 35, 0, 10, 1327104],
+		[46, 68200, 35, 51400, 10, 11400, 36, 0, 8, 802816],
+		[46, 87800, 35, 71000, 10, 12000, 36, 0, 8, 802816],
+		[46, 106800, 35, 90000, 10, 12000, 36, 0, 8, 802816],
+		[46, 106800, 35, 90000, 10, 12000, 36, 0, 8, 802816],
+		[46, 106800, 35, 90000, 10, 12000, 36, 0, 8, 802816],
 	],
 }
 ## The cup round whose pair has the most triangles (Seba and Mati).
@@ -191,8 +193,8 @@ func _check(view: SubViewport, venue: String, tier: int) -> void:
 		_fail("DESKA has no leaf texture")
 	if venue == "palety":
 		print("padel3d budget: PALETY/%d crowd triangles %d" % [tier, _counts.crowd_triangles])
-		if tier >= 2 and (_counts.crowd_triangles < 85000 or _counts.crowd_triangles > 95000):
-			_fail("PALETY High crowd is outside 85,000–95,000 triangles")
+		if tier >= 2 and (_counts.crowd_triangles < 40000 or _counts.crowd_triangles > 60000):
+			_fail("PALETY High crowd is outside 40,000–60,000 triangles")
 	if venue == "deska" and tier >= 2 and (_counts.far_foliage_triangles <= 0 or _counts.far_foliage_triangles > FAR_FOLIAGE_HIGH):
 		_fail("DESKA High far foliage must use at most %d triangles" % FAR_FOLIAGE_HIGH)
 	if _counts.sign_viewports > 0 or _counts.static_signs < STATIC_SIGNS[venue]:

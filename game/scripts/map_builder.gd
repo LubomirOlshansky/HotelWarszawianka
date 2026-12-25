@@ -2402,18 +2402,31 @@ func _index_raised() -> void:
 	_kerb_segs.clear()
 	_kerb_cells.clear()
 	var raised: Array[PackedVector2Array] = []
+	# The outlines a car hops: a median is stored as a strip of quads (its height), but only the
+	# strip's own edge is a kerb, never the seams between its cross-sections.
+	var rings: Array[PackedVector2Array] = []
 	for a in data.get("islands", []):
 		if int(a.get("dk", -1)) < 0:
 			raised.append(_pts(a["p"]))
+			rings.append(raised[-1])
 	for m in data.get("medians", []):
 		if m["k"] != "grass" or int(m.get("dk", -1)) >= 0:
 			continue
 		var s4: Array = m["s"]
-		for i in range(0, s4.size() - 7, 4):
-			raised.append(PackedVector2Array([Vector2(s4[i], s4[i + 1]), Vector2(s4[i + 2], s4[i + 3]),
-					Vector2(s4[i + 6], s4[i + 7]), Vector2(s4[i + 4], s4[i + 5])]))
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		for i in range(0, s4.size() - 3, 4):
+			left.append(Vector2(s4[i], s4[i + 1]))
+			right.append(Vector2(s4[i + 2], s4[i + 3]))
+			if i > 0:
+				var k := left.size() - 1
+				raised.append(PackedVector2Array([left[k - 1], right[k - 1], right[k], left[k]]))
+		right.reverse()
+		left.append_array(right)
+		rings.append(left)
 	var roadside_count := raised.size()
 	raised.append_array(_ground_beds)
+	rings.append_array(_ground_beds)
 	for i in raised.size():
 		var poly := raised[i]
 		if poly.size() < 3:
@@ -2430,13 +2443,42 @@ func _index_raised() -> void:
 				var list: PackedInt32Array = _raise_cells.get(key, PackedInt32Array())
 				list.append(id)
 				_raise_cells[key] = list
-		var ring := PackedVector2Array(poly)
-		ring.append(poly[0])
-		_add_kerb_line(ring)
+	for ring in rings:
+		if ring.size() < 3:
+			continue
+		for i in ring.size():
+			_add_ring_kerb(ring[i], ring[(i + 1) % ring.size()])
 	for k in data.get("kerbs", []):
 		if int(k.get("dk", -1)) < 0:
 			for line in _road_kerb_runs(_pts(k["p"])):
 				_add_kerb_line(line)
+
+
+## One edge of a raised outline as a kerb line, but for the stretches (RING_STEP m each) where the raised
+## ground runs on over it.
+const RING_STEP := 2.0
+func _add_ring_kerb(a: Vector2, b: Vector2) -> void:
+	var n := maxi(1, ceili(a.distance_to(b) / RING_STEP))
+	var from := -1
+	for k in n + 1:
+		var kerb := k < n and not _level_across(a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n))
+		if kerb and from < 0:
+			from = k
+		elif not kerb and from >= 0:
+			_add_kerb_line(PackedVector2Array([a.lerp(b, float(from) / n), a.lerp(b, float(k) / n)]))
+			from = -1
+
+
+## Whether the raised ground runs on at one height over the outline's edge a-b (a median that starts
+## where another ends): there is no kerb to hop there.
+func _level_across(a: Vector2, b: Vector2) -> bool:
+	var off := (b - a).normalized().orthogonal() * 0.15
+	for t: float in [0.2, 0.5, 0.8]:
+		var p := a.lerp(b, t)
+		var h := raise_at(p.x + off.x, p.y + off.y)
+		if h <= 0.0 or h != raise_at(p.x - off.x, p.y - off.y):
+			return false
+	return true
 
 
 func _add_kerb_line(poly: PackedVector2Array) -> void:
@@ -8396,6 +8438,8 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 	if ((p[1] - p[0]).cross(p[2] - p[0]).dot(Vector3.UP) > 0.0) == CLOCKWISE_FRONT:
 		p = [p[0], p[2], p[1]]
 	var noted := false
+	if _cover_on and _layer == L_ROAD and _dk < 0 and _tn < 0:
+		_asphalt.add(Vector2(p[0].x, p[0].z), Vector2(p[1].x, p[1].z), Vector2(p[2].x, p[2].z))
 	if _cover_on and _dk < 0 and _tn < 0:
 		# Loop 3d-2a: a triangle of a layer that hides the ground, noted if it lies at the ground's
 		# height (game/tools/check_ground.gd reads the meshes by the same rule).
@@ -8661,6 +8705,222 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 	_axis = Vector2.ZERO
 	_across0 = 0.0
 	_along0 = 0.0
+
+
+## Flat triangles in plan, filed under CELL m cells: what the strips of the asphalt's wear are fitted to.
+class PlanTris:
+	const CELL := 10.0
+	var corners := PackedVector2Array()
+	var _cells: Dictionary[Vector2i, Array] = {}
+
+	func clear() -> void:
+		corners.clear()
+		_cells.clear()
+
+	func add(a: Vector2, b: Vector2, c: Vector2) -> void:
+		var lo := a.min(b).min(c)
+		var hi := a.max(b).max(c)
+		for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+			for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+				var key := Vector2i(cx, cz)
+				if not _cells.has(key):
+					_cells[key] = []
+				_cells[key].append(corners.size())
+		corners.append(a)
+		corners.append(b)
+		corners.append(c)
+
+	## The triangles that reach into the strip `hw` m each side of the line from p along dir, in the
+	## strip's own frame (metres along, metres across).
+	func along(p: Vector2, dir: Vector2, length: float, hw: float) -> PackedVector2Array:
+		var side := Vector2(-dir.y, dir.x)
+		var q := p + dir * length
+		var lo := p.min(q) - Vector2(hw, hw)
+		var hi := p.max(q) + Vector2(hw, hw)
+		var out := PackedVector2Array()
+		var seen := {}
+		for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+			for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+				for k: int in _cells.get(Vector2i(cx, cz), []):
+					if seen.has(k):
+						continue
+					seen[k] = true
+					var a := corners[k] - p
+					var b := corners[k + 1] - p
+					var c := corners[k + 2] - p
+					a = Vector2(a.dot(dir), a.dot(side))
+					b = Vector2(b.dot(dir), b.dot(side))
+					c = Vector2(c.dot(dir), c.dot(side))
+					var from := a.min(b).min(c)
+					var to := a.max(b).max(c)
+					if to.x > 0.0 and from.x < length and to.y > -hw and from.y < hw:
+						out.append(a)
+						out.append(b)
+						out.append(c)
+		return out
+
+
+## The asphalt laid on the ground so far (the road layer's triangles, noted by `_emit_draped` while the
+## layers that cover the ground are laid), and the gutters' strips (`_note_gutters`).
+var _asphalt := PlanTris.new()
+var _gutters := PlanTris.new()
+
+
+## Every gutter's strip, before the first is laid: the wheel tracks end where one begins.
+func _note_gutters() -> void:
+	_gutters.clear()
+	for m in data.get("markings", []):
+		if m["k"] != "gutter" or int(m.get("dk", -1)) >= 0:
+			continue
+		var poly := _pts(m["p"])
+		for i in poly.size() - 1:
+			var a := poly[i]
+			var b := poly[i + 1]
+			if a.distance_to(b) < 0.01 or (_in_sector and not _touches(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y),
+					Vector3(a.x, 0, a.y), COVER_REACH + GUTTER_W)):
+				continue
+			var side := (b - a).normalized().orthogonal() * GUTTER_W * 0.5
+			_gutters.add(a + side, b + side, b - side)
+			_gutters.add(a + side, b - side, a - side)
+
+
+## A strip of the asphalt's wear on the ground: road colour that never leaves the asphalt drawn under it.
+## Each piece is as wide as `width` and the asphalt round the line allow, on either side by itself, and
+## there is none where the line has no asphalt. A gutter runs along the kerb, half of it over the road's
+## edge: laid whole it painted the ground there grey wherever the kerb stood back or was missing. With
+## `beside` (the wheel tracks) the strip also ends where a gutter begins: laid over each other, the two
+## shades fought for the same pixels. Pieces are cut every 10 m from the line's own start, so a sector
+## lays the same ones as the whole city.
+func _wear_strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, beside: bool) -> void:
+	var hw := width * 0.5
+	for i in poly.size() - 1:
+		var a := poly[i]
+		var length := a.distance_to(poly[i + 1])
+		if length < 0.01:
+			continue
+		var dir := (poly[i + 1] - a) / length
+		var side := Vector2(-dir.y, dir.x)
+		_axis = dir
+		_across0 = -a.x * dir.y + a.y * dir.x
+		var pieces := maxi(1, ceili(length / 10.0))
+		var step := length / pieces
+		for k in pieces:
+			var p := a + dir * (step * k)
+			var q := p + dir * step
+			if _in_sector and not _touches(Vector3(p.x, 0, p.y), Vector3(q.x, 0, q.y), Vector3(p.x, 0, p.y), hw + 0.1):
+				continue
+			var none := PackedVector2Array()
+			var rows := _wear_rows(_asphalt.along(p, dir, step, hw), _gutters.along(p, dir, step, hw) if beside else none, step, hw)
+			for r in rows.size() - 1:
+				var u := rows[r]
+				var v := rows[r + 1]
+				if u.y >= u.z or v.y >= v.z:
+					continue
+				var p0 := p + dir * u.x
+				var q0 := p + dir * v.x
+				var pr := p0 + side * u.z
+				var qr := q0 + side * v.z
+				var ql := q0 + side * v.y
+				var pl := p0 + side * u.y
+				_quad(st, Vector3(pr.x, y, pr.y), Vector3(qr.x, y, qr.y), Vector3(ql.x, y, ql.y), Vector3(pl.x, y, pl.y), Vector3.UP, col)
+	_axis = Vector2.ZERO
+	_across0 = 0.0
+
+
+## The strip's edges along a piece `length` m long: rows of (metres along, left edge, right edge), left =
+## right where there is no strip, as few rows as keep the edges within WEAR_FIT m of the true ones. `on` is
+## the asphalt and `off` the gutters it must keep out of, both in the piece's frame.
+const WEAR_FIT := 0.02
+static func _wear_rows(on: PackedVector2Array, off: PackedVector2Array, length: float, hw: float) -> PackedVector3Array:
+	var rows := PackedVector3Array()
+	if on.is_empty():
+		return rows
+	var stops := PackedFloat32Array([0.0, length])
+	# A corner by the strip is where its edge turns, or the asphalt starts or ends.
+	for list: PackedVector2Array in [on, off]:
+		for v in list:
+			if absf(v.y) <= hw + 0.3:
+				for u: float in [v.x - 0.02, v.x + 0.02]:
+					if u > 0.0 and u < length:
+						stops.append(u)
+	var even := ceili(length / 2.5)
+	for k in range(1, even):
+		stops.append(length * k / even)
+	stops.sort()
+	var all := PackedVector3Array()
+	for u in stops:
+		if all.is_empty() or u - all[-1].x > 0.005:
+			all.append(_wear_row(on, off, u, hw))
+	# Leave out the rows a straight edge between their neighbours already gives.
+	rows.append(all[0])
+	var from := 0
+	while from < all.size() - 1:
+		var to := from + 1
+		while to + 1 < all.size() and _straight_rows(all, from, to + 1):
+			to += 1
+		rows.append(all[to])
+		from = to
+	return rows
+
+
+static func _straight_rows(all: PackedVector3Array, from: int, to: int) -> bool:
+	var a := all[from]
+	var b := all[to]
+	for k in range(from + 1, to):
+		var at := a.lerp(b, (all[k].x - a.x) / (b.x - a.x))
+		if absf(at.y - all[k].y) > WEAR_FIT or absf(at.z - all[k].z) > WEAR_FIT or (all[k].y >= all[k].z) != (a.y >= a.z):
+			return false
+	return (a.y >= a.z) == (b.y >= b.z)
+
+
+## The strip across the line at `u` m along it: the asphalt that holds the line, or the nearest to it, up
+## to the first gutter on each side.
+static func _wear_row(on: PackedVector2Array, off: PackedVector2Array, u: float, hw: float) -> Vector3:
+	var spans := _spans_at(on, u, hw)
+	if spans.is_empty():
+		return Vector3(u, 0.0, 0.0)
+	var left := spans[0].x
+	var right := spans[0].y
+	for s in spans:
+		if maxf(s.x, -s.y) < maxf(left, -right):
+			left = s.x
+			right = s.y
+	var grown := true
+	while grown:
+		grown = false
+		for s in spans:
+			if s.x <= right + 0.01 and s.y >= left - 0.01 and (s.x < left or s.y > right):
+				left = minf(left, s.x)
+				right = maxf(right, s.y)
+				grown = true
+	left = maxf(left, -hw)
+	right = minf(right, hw)
+	for s in _spans_at(off, u, hw):
+		if s.x > 0.0:
+			right = minf(right, s.x)
+		elif s.y < 0.0:
+			left = maxf(left, s.y)
+		else:
+			right = left
+	return Vector3(u, left, right) if right > left else Vector3(u, 0.0, 0.0)
+
+
+## The stretches (from, to; metres across) of the triangles' cut at `u` m along the strip.
+static func _spans_at(tris: PackedVector2Array, u: float, hw: float) -> PackedVector2Array:
+	var spans := PackedVector2Array()
+	for k in range(0, tris.size(), 3):
+		var lo := INF
+		var hi := -INF
+		for e in 3:
+			var a := tris[k + e]
+			var b := tris[k + (e + 1) % 3]
+			if (a.x <= u) != (b.x <= u):
+				var v := lerpf(a.y, b.y, (u - a.x) / (b.x - a.x))
+				lo = minf(lo, v)
+				hi = maxf(hi, v)
+		if lo < hi and hi > -hw and lo < hw:
+			spans.append(Vector2(lo, hi))
+	return spans
 
 
 # --- layers -------------------------------------------------------------------
@@ -9312,6 +9572,8 @@ func _cover_reset() -> void:
 	_cover_cells.clear()
 	_cover_whole.clear()
 	_cover_area.clear()
+	_asphalt.clear()
+	_gutters.clear()
 
 
 ## One outline (plan) of a flat layer on the ground, filed under the grid cells its box meets.
@@ -12418,6 +12680,11 @@ const MARK_STYLE := {
 const TRACK_W := 2.3
 const GUTTER_W := 1.0
 const WEAR_BIAS := 0.33
+const WEAR_Y := Y_ROAD + 0.003
+## The gutter's own depth, nearer than the track's: the two meet edge to edge (`_wear_strip`), and over the
+## few millimetres two drapes differ there the gutter wins.
+const GUTTER_BIAS := 0.335
+const GUTTER_Y := Y_ROAD + 0.005
 ## The bus stops' paint (tools/bus_stops.py, 2026-11-07, from street photos at our stops): the
 ## white stop zigzag (P-17) in the kerb lane, a 0.22 m line (the real one is 0.12 m: too thin to read
 ## from the game's camera), and the yellow line on the kerb along
@@ -12484,6 +12751,7 @@ func _build_slasko_bus(st, group: int) -> void:
 func _build_markings(st) -> void:
 	var keep_bias := _drape_bias
 	var slasko := _slasko_group()
+	_note_gutters()
 	for m in data.get("markings", []):
 		var poly := _pts(m["p"])
 		if Landmarks.era == 1930 and poly.size() > 0 and _era_1930_at(poly[0]):
@@ -12504,8 +12772,15 @@ func _build_markings(st) -> void:
 			continue
 		if kind == "track" or kind == "gutter":
 			_layer = L_TRACK if kind == "track" else L_GUTTER
-			_drape_bias = WEAR_BIAS if keep_bias >= 0.0 else keep_bias
-			_strip(st, poly, TRACK_W if kind == "track" else GUTTER_W, Y_ROAD + 0.003, COL["road"], false)
+			var track := kind == "track"
+			var width := TRACK_W if track else GUTTER_W
+			var y := WEAR_Y if track else GUTTER_Y
+			if keep_bias >= 0.0:
+				_drape_bias = WEAR_BIAS if track else GUTTER_BIAS
+			if _dk >= 0 or _tn >= 0:
+				_strip(st, poly, width, y, COL["road"], false)  # a deck is asphalt from side to side
+			else:
+				_wear_strip(st, poly, width, y, COL["road"], track)
 			_drape_bias = keep_bias
 			continue
 		_layer = L_MARK

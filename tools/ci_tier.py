@@ -388,6 +388,23 @@ def bake_input_gaps() -> list[str]:
     return sorted(p for p in out if TIERS.index(tier_of(p)) < TIERS.index("code"))
 
 
+# A road, lane or street tool, by its name: a step that runs one can be broken by a road rule.
+ROAD_TOOL = re.compile(r"tools/(?:(?:check_)?(?:road|lane|street)s?(?:_\w+)?|\w+_road)\.py")
+
+
+def road_set_gaps(verify: str) -> list[str]:
+    """What is wrong with `verify.sh --roads` (STEPS_ROADS): a step that runs a road or lane tool and is not
+    in it, or a name no step has (the runner drops such a name without a word)."""
+    block = re.search(r"^STEPS_ROADS=\((.*?)\)", verify, re.M | re.S)
+    if not block:
+        return ["STEPS_ROADS could not be read"]
+    listed = block.group(1).split()
+    _rest, arms = _without_cases(verify)
+    out = ["%s runs %s" % (step, tool.group(0)) for step, arm in arms.items()
+           if step not in listed for tool in [ROAD_TOOL.search(arm)] if tool]
+    return sorted(out + ["%s is no step" % s for s in listed if s not in arms])
+
+
 def gate_faults(workflow: str) -> list[str]:
     """What is wrong with verify.yml's `gate` job, the one check main requires."""
     jobs = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", workflow.split("\njobs:\n", 1)[-1] + "\n", re.M))
@@ -669,6 +686,13 @@ def selftest() -> int:
         failed += 1
     for gap in bake_input_gaps():
         print("ci_tier selftest: FAIL: the city bake reads %s but its change bakes no city" % gap)
+        failed += 1
+    verify = (ROOT / "tools" / "verify.sh").read_text(encoding="utf-8")
+    for gap in road_set_gaps(verify):
+        print("ci_tier selftest: FAIL: verify.sh --roads (STEPS_ROADS) misses a step: %s" % gap)
+        failed += 1
+    if not any(g.startswith("roadlayers ") for g in road_set_gaps(re.sub(r"\broadlayers\b(?!\))", "", verify))):
+        print("ci_tier selftest: FAIL: --roads without `roadlayers` passes")
         failed += 1
     for gap in map_tool_gaps():
         print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)

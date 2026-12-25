@@ -7084,9 +7084,9 @@ func _update_camera(dt: float) -> void:
 	# The look-ahead along the way it goes, and the dead zone's window (follow_camera.gd).
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
-	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
+	fcam.lead_rate = FollowCamera.lead_pace(FollowCamera.TRIAL_LEAD_RATE if FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE, _view_size) if forward != Vector3.ZERO else FollowCamera.LEAD_RATE
 	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
-			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
+			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.lead_share(_view_size) if forward != Vector3.ZERO else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view

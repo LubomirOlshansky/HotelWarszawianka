@@ -6,10 +6,13 @@ extends SceneTree
 
 const Match3D := preload("res://scripts/padel3d/match3d.gd")
 const Athlete := preload("res://scripts/padel3d/athlete.gd")
+const CubeCast := preload("res://scripts/padel3d/cube_cast.gd")
 const TICK := 1.0 / 120.0
 const SEEDS := [3, 11, 27, 58]
 const SECONDS := 60.0
 const STORY := ["alex", "kuba", "prezes", "zbyszek"]
+## A block person: the four on the court are drawn twice (the sun's shadow).
+const MOST_TRIANGLES := 1600
 ## Metres. The ball itself is 3.35 cm in radius.
 const ON_FACE := 0.05
 const SLIDE := 0.0005
@@ -40,7 +43,6 @@ func _run() -> void:
 	var worst_hit := 0.0
 	var hits := 0
 	var most := {}
-	var leo_triangles := 0
 	for visit in SEEDS.size() + 1:
 		var story := visit == SEEDS.size()
 		if story and hits < 60:
@@ -55,8 +57,6 @@ func _run() -> void:
 		var bones: Array[Skeleton3D] = []
 		for a: Athlete in game._athletes:
 			bones.append(a.find_children("*", "Skeleton3D", true, false)[0])
-		if visit == 0:
-			leo_triangles = _athlete_triangles(bones[2])
 		var was: Array[Dictionary] = [{}, {}, {}, {}]
 		for n in int(SECONDS / TICK):
 			var before: int = game.sim.tick
@@ -97,7 +97,7 @@ func _run() -> void:
 				elif old.has("when"):
 					now["when"] = old["when"]
 		if story:
-			_check_story(game._athletes, bones, leo_triangles)
+			_check_story(game._athletes, bones)
 		game.free()
 	print("  %d hits, racket at most %.1f cm off the ball" % [hits, worst_hit * 100.0])
 	for joint: String in most:
@@ -117,21 +117,22 @@ func _players(visit: int) -> Array:
 	return ["alex", "mia", "leo", "ines"] if visit == 0 else Match3D.PLAYERS + (Match3D.Pairs.pair(visit)["players"] as Array)
 
 
-func _check_story(athletes: Array[Athlete], bones: Array[Skeleton3D], leo_triangles: int) -> void:
-	for i in [1, 2]:
-		var extra := _athlete_triangles(bones[i]) - leo_triangles
-		if extra < 300 or extra > 600:
-			_fail("%s head detail has %d extra triangles" % [STORY[i], extra])
+func _check_story(athletes: Array[Athlete], bones: Array[Skeleton3D]) -> void:
 	for i in STORY.size():
 		var a := athletes[i]
 		var b := bones[i]
+		var triangles := _athlete_triangles(b)
+		if triangles > MOST_TRIANGLES:
+			_fail("%s has %d triangles, more than a block figure needs" % [STORY[i], triangles])
 		var mesh := b.find_children("*", "MeshInstance3D", false, false)[0] as MeshInstance3D
-		var paint: PackedColorArray = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-		var ids := {}
-		for colour in paint:
-			ids[roundi(colour.a * 5.0)] = true
-		if ids.size() != 6:
-			_fail("%s paint lost a material ID" % STORY[i])
+		var parts := {}
+		for uv: Vector2 in mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array:
+			parts[roundi(uv.x)] = true
+		for part: int in range(CubeCast.EYES_OPEN, CubeCast.BROWS_SAD + 1):
+			# A moustache hides the quiet mouths.
+			var hidden: bool = part in [CubeCast.MOUTH_SMILE, CubeCast.MOUTH_FLAT, CubeCast.MOUTH_SAD] and (Match3D.Cast.PEOPLE[STORY[i]].get("on", {}) as Dictionary).has("moustache")
+			if not parts.has(part) and not hidden:
+				_fail("%s has no face part %d, so one of the moods shows no face" % [STORY[i], part])
 		# Use the original recorded overhead contact with each story skeleton.
 		a.put(Vector3.ZERO, 1)
 		var contact := a.motion.swing(a.motion.find(&"smash", 1)).contact * a.size
@@ -143,9 +144,6 @@ func _check_story(athletes: Array[Athlete], bones: Array[Skeleton3D], leo_triang
 		a.move(TICK, 0.0)
 		if _face(a, b).distance_to(contact) > ON_FACE:
 			_fail("%s overhead missed its contact by %.1f cm" % [STORY[i], _face(a, b).distance_to(contact) * 100.0])
-	var cap := bones[3].find_children("*", "BoneAttachment3D", false, false)
-	if cap.size() != 1 or (cap[0] as BoneAttachment3D).bone_idx != bones[3].find_bone("head"):
-		_fail("Zbyszek's cap must follow the head bone")
 
 
 func _athlete_triangles(bones: Skeleton3D) -> int:

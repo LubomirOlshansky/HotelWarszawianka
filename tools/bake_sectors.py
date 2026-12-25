@@ -317,6 +317,7 @@ SITE_AREAS = [
     (511.0, -2046.5, 514.0, -2043.5),   # weteranow_tyl
     (484.5, -2070.0, 487.5, -2067.0),   # weteranow_tyl
     (834.4, -2000.5, 837.4, -1997.5),   # klopotowskiego_36
+    (861.6, -2009.0, 864.6, -2006.0),   # klopotowskiego_36, the corner house (it starts at the first one's point)
     (841.4, -1980.7, 844.4, -1977.7),   # klopotowskiego_36
     (815.0, -1986.4, 818.0, -1983.4),   # klopotowskiego_36
     (734.1, -2063.7, 737.1, -2060.7),   # klopotowskiego_school

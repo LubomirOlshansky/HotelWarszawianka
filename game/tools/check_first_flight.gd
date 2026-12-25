@@ -82,6 +82,7 @@ func _run() -> void:
 		_fly("hands off from %.0f, %.0f" % [at.x, at.y], at, thumbs["hands off"], 0)
 		_fly("full right from %.0f, %.0f" % [at.x, at.y], at, thumbs["full right"], 0)
 	_fly("two places taken", PAWILON, thumbs["hands off"], 2)
+	_held_thumb()
 	_chapter()
 	_visitor()
 	print("check_first_flight: %s" % ("OK" if _failed == 0 else "FAIL (%d)" % _failed))
@@ -153,6 +154,19 @@ func _fly(name: String, from: Vector2, thumb: Callable, refused: int) -> PackedV
 	print("  %s: the roofs read in %.1f ms, thumb on %.0f %% of the way, first touch %.1f s" % [name, usec / 1000.0,
 			100.0 * flight.steered_s / maxf(flight.flown_s, 0.01), flight.first_touch])
 	return track
+
+
+## A phone under 60 fps steps the physics twice between two reads of the stick: a held thumb steers both.
+func _held_thumb() -> void:
+	var flight := FirstFlight.new()
+	var places: Array[Vector3] = [Vector3(KEMAL.x, _map.ground_height(KEMAL.x, KEMAL.y), KEMAL.y)]
+	_heli.place(Vector3(PAWILON.x, _map.ground_height(PAWILON.x, PAWILON.y) + 6.0, PAWILON.y), 0.0, Heli.CRUISE)
+	flight.start(_heli, places)
+	_heli.steer(Vector2.RIGHT)
+	for k in 4:
+		_heli._step(DT)
+	flight.stop()
+	_expect(flight.steered_s > 3.5 * DT, "a held thumb steered %.0f of 4 steps" % (flight.steered_s / DT))
 
 
 ## The chapter with the counter only counted, its kerb on the real lanes.

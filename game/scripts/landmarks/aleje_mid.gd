@@ -348,6 +348,9 @@ func _a42_yard(main: PackedVector2Array, wing: PackedVector2Array, g: float) -> 
 
 const K51_TOP := 27.4
 const K51_TIERS := [[5.3, 12.1], [12.1, 19.2]]
+## Widok drives under the block's north end (the lane graph's edge): the ground floor leaves this strip open.
+const K51_WIDOK := [Vector2(-578.0, 274.4), Vector2(-560.0, 268.3)]
+const K51_WIDOK_HALF := 3.2
 
 
 func _find_krucza51() -> void:
@@ -372,7 +375,12 @@ func _build_krucza51(site: Dictionary) -> void:
 	var south_first := _w(0.0, 0.0).distance_to(se) < 1.0
 	var e0 := 0.4 if south_first else ew - 10.4
 	open = _aj_cut(open, e0, e0 + 10.0, 1.2)
-	_prism(open, g - 0.4, g + 4.6, AJ_GRANITE, none, M_STONE)
+	var a: Vector2 = K51_WIDOK[0]
+	var b: Vector2 = K51_WIDOK[1]
+	var side := (b - a).normalized().orthogonal() * K51_WIDOK_HALF
+	var passage := kit_ccw(PackedVector2Array([a + side, b + side, b - side, a - side]))
+	for part: PackedVector2Array in Geometry2D.clip_polygons(open, passage):
+		_prism(kit_ccw(part), g - 0.4, g + 4.6, AJ_GRANITE, none, M_STONE)
 	for t: Array in K51_TIERS:
 		_prism(ring, g + float(t[0]) - 0.7, g + float(t[0]), A42_PALE, A42_BACK, M_STONE, M_STONE)
 		_prism(open, g + float(t[0]), g + float(t[1]) - 0.7, A42_STONE, none, M_STONE)
@@ -382,7 +390,8 @@ func _build_krucza51(site: Dictionary) -> void:
 	var attic := _simplify(_aj_setback(ring, [AJ_SOUTH, east], 1.25), 0.1)
 	_prism(attic, g + 19.2, g + K51_TOP, A42_PALE, AJ_ROOF, M_STONE, M_STONE)
 	kit_ledge_ring(attic, g + K51_TOP - 0.25, 0.25, A42_STONE, 0.25)
-	_collide(ring)
+	for part: PackedVector2Array in Geometry2D.clip_polygons(ring, passage):
+		_collide(kit_ccw(part))
 	w = kit_front_out(sw, se, AJ_SOUTH)
 	_k51_face(0.0, w, 5, g)
 	kit_face(-1.2)

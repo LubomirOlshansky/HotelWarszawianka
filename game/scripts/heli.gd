@@ -46,6 +46,7 @@ const REVERSE_SHARE := 0.2                # 10 m/s at full back stick without a 
 const REVERSE_AT := 0.5                   # m/s forward before reverse engages
 var yaw_rate := 0.0                       # rad/s, positive to the left
 var _stick := Vector2.ZERO
+var _thumb := Vector2.ZERO  # the last steer(): a guided flight reads it on every physics step
 var _world_input := Vector3.ZERO
 var input_dir: Vector3:
 	get:
@@ -256,6 +257,7 @@ func speed() -> float:
 
 func steer(stick: Vector2) -> void:
 	_stick = stick.clamp(-Vector2.ONE, Vector2.ONE)
+	_thumb = _stick
 	_world_input = Vector3.ZERO
 
 
@@ -276,7 +278,7 @@ func _step(dt: float) -> void:
 		var to := auto_to - Vector2(p.x, p.z)
 		input_dir = Vector3(to.x, 0.0, to.y).normalized() * auto_share if to.length() > 8.0 else Vector3.ZERO
 	if guide.is_valid():
-		input_dir = guide.call(_stick, dt)
+		input_dir = guide.call(_thumb, dt)
 		climb = 0.0
 	if landing or _stick.x == 0.0:
 		yaw_rate = 0.0

@@ -290,6 +290,7 @@ func _log() -> void:
 				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
 		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
 				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
+		_expect(p0.get("vehicle") == "car", "fps_sample's place: %s" % p0)
 		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
 	# Plan row 10 (2026-12-10): still_playing at 2, 5 and 10 minutes of play, once each.
 	var playing := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "still_playing").map(
@@ -934,13 +935,13 @@ func _zoom() -> void:
 	var p: Dictionary = _events(s, "session_end").front()
 	p = p.get("props", p)
 	var steps := PlayStats.FollowCamera.VIEWS.find(PlayStats.FollowCamera.START_VIEW)
-	_expect(p.get("zoom_40_s") == 4 and p.get("zoom_20_s") == 7 and p.get("zoom_28_s") == 0, "the seconds by zoom: %s" % p)
+	_expect(p.get("zoom_28_s") == 4 and p.get("zoom_15_s") == 7 and p.get("zoom_20_s") == 0, "the seconds by zoom: %s" % p)
 	_expect(p.get("zoom_moves") == steps and p.get("zoom_wants") == 1, "the changes and the wishes for closer: %s" % p)
 	s.resume()
 	s.pause()
 	var again: Dictionary = _events(s, "session_end").back()
 	again = again.get("props", again)
-	_expect(again.get("zoom_20_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
+	_expect(again.get("zoom_15_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
 			"a new stretch kept the last one's zoom: %s" % again)
 	s.free()
 	car.free()

@@ -239,9 +239,9 @@ func _draw_ring(r: Array) -> void:
 	var x := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
 	var y := normal.cross(x)
 	var outer := float(r[4]) * (0.25 + 0.75 * sqrt(k))
-	var inner := outer * lerpf(0.55, 0.9, k)
+	var inner := outer * lerpf(0.72, 0.94, k)
 	var full: Color = r[5]
-	var c := Color(full, full.a * (1.0 - k) * 0.8)
+	var c := Color(full, full.a * (1.0 - k) * 0.55)
 	var at: Vector3 = r[0]
 	var was := x
 	for i in range(1, RING_SIDES + 1):

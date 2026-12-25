@@ -5536,7 +5536,9 @@ last of the road post-passes (after quay_water), fits the layers that separate p
 into `gutter` strips (4487; edge lines 5605 -> 1618), 47 lane lines ended before a sideways jog, 8 kerb
 tails gone, 372 km of painted lanes given `track` strips (5526). Markings 13427 -> 19485. The game lays
 `track` and `gutter` as strips of the road's asphalt (map_builder.gd L_TRACK, L_GUTTER) that
-ground.gdshader darkens: same mesh and material, no draw call. road_smooth's ratchets went down with
+ground.gdshader darkens: same mesh and material, no draw call. Since 2026-12-24 both are cut to the
+asphalt that is really laid (`_wear_strip`: they carry the road's colour, so past it they painted
+tarmac over kerbs and paving) and a track ends where a gutter begins; `check_drape` measures it. road_smooth's ratchets went down with
 it (line jogs 28 -> 26, edge lines across kerbs 413 -> 89).
 
 **Marszałkowska street furniture pilot (2026-12-21).** The furniture post-pass writes 44 lamp

@@ -19,7 +19,7 @@ const PLANTER := Color("#8d8a83")
 ## turn off square, and what already stands in the row (u: trees, lamps), whose bays stay empty.
 const ROWS := [
 	[139.0, 233.0, 5.35, 2.35, 28.0, [168.0, 181.0, 209.0]],
-	[195.0, 241.0, 36.2, 35.9, -28.0, []],
+	[195.0, 241.0, 36.2, 35.9, -28.0, [234.0, 237.25]],
 ]
 const CAR_STEP := 3.25
 
