@@ -603,11 +603,16 @@ func _build() -> void:
 	_play.driven.connect(_play_drive)
 	_play.chosen.connect(func(o: Dictionary) -> void:
 		_fit()
-		if o["at"] != Vector2.INF:
-			_look_at(o["at"]))
+		var to := _play.place_of(_play.pick)
+		if to != Vector2.INF:
+			_look_at(to))
 	_play.folded_changed.connect(func() -> void:
 		_play_folded = _play.folded
-		_fit())
+		if _play.folded:
+			centre.x -= _play_push()
+		_fit()
+		if not _play.folded:  # what was in the middle stays in the middle of what the posters leave
+			_look_at(centre))
 	add_child(_play)
 	_screen = QuestsScreen.new()
 	_screen.name = "quests_screen"
@@ -1080,9 +1085,12 @@ func _fit() -> void:
 	_play.visible = on_map and not sheet and not _picker.visible
 	var play_left := _play.fit(s, _close.position.y + _close.size.y + m, Vector2(s.end.x, _car_btn.position.y - m))
 	var play := _play.open_up()
+	_play.main_at = _main_at()
 	var zoom_y := s.get_center().y
 	_zoom_in.position = Vector2(s.position.x + m, zoom_y - _zoom_in.size.y - m * 0.5)
 	_zoom_out.position = Vector2(_zoom_in.position.x, zoom_y + m * 0.5)
+	_play.free = Rect2(_zoom_in.position.x + _zoom_in.size.x + m, _close.position.y + _close.size.y + m, 0.0, 0.0)
+	_play.free.end = Vector2(play_left - m, s.end.y - m)
 	_zoom_in.visible = on_map
 	_zoom_out.visible = on_map
 	_clock_label.text = _clock_words()
@@ -1711,9 +1719,14 @@ func _on_acted(key: String, e: Dictionary) -> void:
 func _look_at(p: Vector2) -> void:
 	centre = p
 	if _play.open_up():
-		var left := safe.position.x if safe.has_area() else 0.0
-		centre.x += (_view().x - left - float((_play.rects()["play_sheet"] as Rect2).position.x)) * 0.5 / ppm
+		centre.x += _play_push()
 	_place()
+
+
+## How far (m) PLAY NOW's posters push the middle of the map to the left.
+func _play_push() -> float:
+	var left := safe.position.x if safe.has_area() else 0.0
+	return (_view().x - left - _play.left_end()) * 0.5 / ppm
 
 
 ## Where a target's and the main mission's marks stand: the view less a rim, left of PLAY NOW's posters; one
@@ -2627,7 +2640,7 @@ func _input(event: InputEvent) -> void:
 				_tap_at = t.position
 				_tap_ms = Time.get_ticks_msec()
 				# A press on a questline's dot is a tap on it, never the start of a jump (05).
-				if not _story_near(t.position):
+				if not _story_near(t.position) and _play.face_at(t.position, to_screen) < 0:  # a face stands beside its place
 					_start_hold(t.index, t.position)
 			else:
 				_cancel_hold()  # a second finger: a pinch

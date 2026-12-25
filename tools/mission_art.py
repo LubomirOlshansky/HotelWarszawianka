@@ -30,17 +30,22 @@ SCENES = ["mati", "szymek"]
 # Missions nobody gives: their QUESTS icon (game/art/quest_icons) cut out the same way.
 ICONS = ["bus", "chair", "scooter"]
 # What the flood leaves behind: points inside a closed-in patch of ground, and boxes to clear.
-MORE = {"nikola": [(183, 148)]}
+MORE = {"nikola": [(183, 148), (200, 150)], "krzychu": [(172, 130)], "mrozulo": [(152, 150)]}
+# How far (0-255) from the ground's colour still counts as ground; less where a dark thing stands on a dark ground.
+REACH = {"bus": 7, "chair": 10, "scooter": 14, "barman_kuba": 16, "wiktor": 16}
 CLEAR = {"janusz": [(204, 0, 256, 92)], "mrozulo": [(170, 0, 256, 48)]}
 # name: (camera [x, z, yaw, pitch, size], crop in the 1024x640 frame, dark colour, light colour)
 PLACES = {
     "palm": ([-214, 239, 76, 26, 34], (440, 0, 1024, 438), "#3a1036", "#ffb35c"),
-    "palace": ([-1190, 150, 45, 16, 240], (100, 0, 840, 555), "#1d1450", "#ff9ec0"),
+    "palace": ([-1400, -60, 45, 12, 320], (20, 0, 660, 480), "#1d1450", "#ff9ec0"),
     "stadium": ([1480, -605, -30, 28, 260], (120, 20, 853, 570), "#0f2a4a", "#ffd98a"),
     "square": ([-150, 400, 20, 28, 70], (170, 60, 970, 640), "#241a4e", "#ffc59a"),
     "centralna": ([-1440, 560, -30, 24, 130], (0, 0, 853, 640), "#10264f", "#8fe0ff"),
     "powisle": ([285, -806, -40, 30, 45], (330, 0, 1024, 520), "#3b1420", "#ffc27a"),
-    "river": ([1100, -600, -45, 20, 220], (60, 60, 713, 550), "#0c2f52", "#9be8dc"),
+    "river": ([1000, -900, 150, 10, 330], (384, 0, 1024, 480), "#0c2f52", "#9be8dc"),
+    # The same frame in the colours of Mati's club and of Szymek's river, behind portraits that keep theirs.
+    "river_night": ([1000, -900, 150, 10, 330], (384, 0, 1024, 480), "#0d0838", "#4a35d8"),
+    "river_day": ([1000, -900, 150, 10, 330], (384, 0, 1024, 480), "#164a78", "#a5dcf5"),
 }
 SIZE = (192, 144)
 FADE = 22  # px at a portrait's sides that fade out: its frame cuts a sleeve or a kebab straight off
@@ -57,13 +62,14 @@ def cut(name, folder=PORTRAITS):
         im.putalpha(alpha)
         return im
     work = im.copy()
+    reach = REACH.get(name, 46)
     key = (1, 254, 3)
     for x in range(0, w, 4):
         for at in [(x, 0), (0, x), (w - 1, x)]:
             if at[1] < h * 0.8 and work.getpixel(at) != key:
                 near = [abs(a - b) for a, b in zip(im.getpixel(at), im.getpixel((3, 3)))]
                 if max(near) < 40:
-                    ImageDraw.floodfill(work, at, key, thresh=46)
+                    ImageDraw.floodfill(work, at, key, thresh=reach)
     for at in MORE.get(name, []):
         ImageDraw.floodfill(work, at, key, thresh=46)
     for box in CLEAR.get(name, []):
@@ -89,7 +95,12 @@ def main():
         for n in FACES + SCENES:
             cut(n).quantize(128, method=Image.Quantize.FASTOCTREE).save(os.path.join(OUT, "face_%s.png" % n))
         for n in ICONS:
-            cut(n, os.path.join(ROOT, "game/art/quest_icons")).quantize(64, method=Image.Quantize.FASTOCTREE).save(os.path.join(OUT, "icon_%s.png" % n))
+            im = cut(n, os.path.join(ROOT, "game/art/quest_icons"))
+            box = im.getchannel("A").getbbox()  # as large as it goes, on its own square
+            side = round(max(box[2] - box[0], box[3] - box[1]) * 1.06)
+            whole = Image.new("RGBA", (side, side))
+            whole.paste(im.crop(box), ((side - box[2] + box[0]) // 2, (side - box[3] + box[1]) // 2))
+            whole.quantize(64, method=Image.Quantize.FASTOCTREE).save(os.path.join(OUT, "icon_%s.png" % n))
     elif todo == "places" and len(sys.argv) > 2:
         for n in PLACES:
             place(os.path.join(sys.argv[2], n + ".png"), n).save(os.path.join(OUT, "place_%s.png" % n))

@@ -2695,7 +2695,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if fm._play.pick != at or spot.x > (fm.rects()["play_sheet"] as Rect2).position.x or spot.x < 0.0:
 		problems.append("%s: a tapped card did not show its place (%s)" % [where, spot])
 	# Its face on the map: a tap on it chooses, on the map's bare ground it does not.
-	var face: Vector2 = spot - Vector2(0.0, (fm._play.FACE_R + fm._play.STEM) * pt)
+	var face: Vector2 = (fm._play._face_box(at, fm.to_screen) as Rect2).get_center()
 	if fm._play.face_at(face, fm.to_screen) != at or fm._play.face_at(face + Vector2(0.0, -90.0 * pt), fm.to_screen) == at:
 		problems.append("%s: the face on the map does not take its tap" % where)
 	# Fold and back.
@@ -2710,6 +2710,25 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 				problems.append("%s: the pill and %s overlap" % [where, k])
 	fm._play._pill.pressed.emit()
 	_expect_play(fm, where + " unfolded", true)
+	var again: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
+	if again.distance_to(spot) > 2.0:
+		problems.append("%s: folded and back, the map moved from %s to %s" % [where, spot, again])
+	# Folded, the map opens with the car in the middle; unfolded then, the car stands left of the posters.
+	fm._play._fold.pressed.emit()
+	fm.centre = fm.car
+	fm._place()
+	fm._play._pill.pressed.emit()
+	if fm.to_screen(fm.car).x > (fm.rects()["play_sheet"] as Rect2).position.x - 12.0 * pt:
+		problems.append("%s: unfolded, the car is under the posters" % where)
+	# No face stands on the car or under the posters, wherever its mission is.
+	for near_m: float in [0.0, 30.0, 80.0, 9000.0]:
+		var o: Dictionary = fm._play.offers[at]
+		var was: Vector2 = o["at"]
+		o["at"] = fm.car + Vector2(near_m, 0.0)
+		var fb: Rect2 = fm._play._face_box(at, fm.to_screen)
+		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_sheet"] as Rect2).position.x:
+			problems.append("%s: the face of a mission %.0f m away stands on the car or the posters (%s)" % [where, near_m, _pts(fb, pt)])
+		o["at"] = was
 	fm.open_screen()
 	_expect_play(fm, where + " under QUESTS", false)
 	fm.close_screen()

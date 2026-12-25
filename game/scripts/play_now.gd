@@ -24,10 +24,10 @@ const SLOTS := ["near", "other", "untried"]
 const KINDS := ["car", "job", "race", "heli", "boat", "game"]
 ## About how many minutes one takes, by questline id or job kind: the median time players took from its
 ## start to its end (PostHog `activity_end`, 30 days to 2026-12-25), rounded up; the ones few have
-## finished (cow, wedding, lezak, sloik, peacock, palety) from their own length. A row without a
+## finished (cow, wedding, lezak, sloik, peacock, palety, the pub's beer pong under crawl) from their own length. A row without a
 ## number here shows no minutes, and check_quest_book.gd asks for one for every kind the game has.
 const MINUTES := {
-	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 6,
+	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 3,
 	"chairs": 1, "closed_race": 2, "rival": 1, "final": 3,
 	"tajny": 5, "tesla": 3, "padel": 3, "smola": 3, "rave": 4, "meet": 6, "boat": 3,
 	"bus_tour": 6, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "striker": 4, "wedding": 8,
@@ -42,7 +42,7 @@ const SKIP_TABS := ["steps", "collection"]
 const PLACES := {
 	"tajny": "palm", "kebab": "palm", "padel": "stadium", "palety": "stadium", "striker": "stadium", "tesla": "centralna", "chairs": "centralna",
 	"sloik": "centralna", "bokiem": "centralna", "meet": "square", "closed_race": "square", "rival": "square", "wedding": "square", "drop": "square",
-	"cow": "river", "call": "river", "peacock": "river", "boat": "river", "rave": "river", "lezak": "river",
+	"cow": "river", "call": "river", "peacock": "river", "boat": "river_day", "rave": "river_night", "smola": "river_night", "lezak": "river",
 	"kawa": "powisle", "mlask": "powisle", "crawl": "powisle", "vipkac_drop": "square", "vipkac_shop": "square",
 }
 const PLACE_ANY := "palace"
@@ -135,7 +135,10 @@ static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
 	if id.begins_with("arc_"):  # "3. Padel": the number is the STORY tab's
 		title = [str(title[0]).get_slice(". ", 1), str(title[1]).get_slice(". ", 1)] if ". " in str(title[0]) else title
 	var played := float(it.get("played", 1.0 if bool(it["done"]) else 0.0))
-	return {"id": id, "slot": "", "title": title, "who": _who(it), "face": _face(it), "icon": str(it["icon"]),
+	if id == "job_crawl":  # the pub: its beer pong is there at any hour, the crawl itself only rings at night
+		title = QuestBook.words("play_pub")
+	var who := _who(it)
+	return {"id": id, "slot": "", "title": title, "who": ["", ""] if who == title else who, "face": _face(it), "icon": str(it["icon"]),
 			"scene": str(PLACES.get(_line(id), PLACE_ANY)), "kind": kind(it), "min": minutes(id), "at": at,
 			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played,
 			"next": id.begins_with("arc_") and bool(it.get("new", false)),
@@ -153,6 +156,8 @@ static func _who(it: Dictionary) -> Array:
 
 ## How row `it` is played (KINDS): its mode, else a race, a job or a friend's drive.
 static func kind(it: Dictionary) -> String:
+	if str(it["id"]) == "job_crawl":
+		return "game"
 	var m := str(it.get("mode", ""))
 	if m != "":
 		return m
