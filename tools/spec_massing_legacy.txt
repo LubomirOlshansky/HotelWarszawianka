@@ -49,7 +49,6 @@ foksal.md
 forest.md
 franciszkanki_piwna.md
 generation_park_xz.md
-gwardii.md
 harczyk.md
 hortus.md
 jablkowscy.md
@@ -81,12 +80,10 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-metro-wells.md
 mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
@@ -143,7 +140,6 @@ reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 sala_faustyny.md
 saski.md
 scena_relax.md
@@ -169,7 +165,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-torwar.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
@@ -191,7 +186,6 @@ wszystkich.md
 wtt.md
 zacheta.md
 zachodni_brzezek.md
-zbawiciela.md
 zielonoswiatkowy.md
 zwycieska.md
 zwycieska_klasztor.md

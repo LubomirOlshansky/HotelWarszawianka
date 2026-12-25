@@ -151,8 +151,11 @@ var promo_heli := PackedFloat32Array()
 ## --reel=still,NAME[,START]: a still-shot reel's cast (still_reel.gd, data/still_reels/NAME.json).
 ## --reel=play,NAME[,TOP]: a mission played on the HUD's own stick and pedals for a gameplay reel
 ## (promo_play.gd: heli, kebab, police).
+## --reel=mlotek[,START][,WORDS]: the Młotek light reel (promo_reel_mlotek.gd lists the words).
 ## Empty: none.
 var reel := PackedStringArray()
+## A light low mist over any shot (promo_mist.gd), --mist=PERCENT[,day][,ground=Y][,depth=M][,loop=S][,back=N].
+var mist := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
 ## built once (a street pass needs 6-10 cameras; a launch per camera cost ~70 s each).
@@ -938,6 +941,8 @@ func parse_with(args: PackedStringArray) -> void:
 				preload("res://scripts/screen_points.gd").film_safe = Vector2(float(hs_safe[0]), float(hs_safe[1]))
 		elif arg.begins_with("--reel="):
 			reel = arg.trim_prefix("--reel=").split(",")
+		elif arg.begins_with("--mist="):
+			mist = arg.trim_prefix("--mist=").split(",")
 		elif arg.begins_with("--promo-heli="):
 			for v in arg.trim_prefix("--promo-heli=").split(","):
 				promo_heli.append(float(v))
@@ -1691,6 +1696,12 @@ func parse_with(args: PackedStringArray) -> void:
 		# furniture, so the reel always builds the city at runtime (tools/clip.sh adds --prebuilt).
 		if prebuilt:
 			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
+		prebuilt = false
+	# The Młotek light reel lights its houses itself: they are built dark and list their panes.
+	if not reel.is_empty() and reel[0] == "mlotek":
+		preload("res://scripts/facade_kit.gd").reel_sites = {"smolna_10": [], "smolna_10a": [], "foksal_city": []}
+		preload("res://scripts/mlotek_lights.gd").dark = true
+		preload("res://scripts/landmarks.gd").lights_out = true
 		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
 	if fleet != "":

@@ -158,7 +158,6 @@ blk_24881932
 blk_24881933
 blk_24881936
 blk_24881938
-blk_25844922
 blk_2617355
 blk_266238051
 blk_27568844
@@ -272,9 +271,6 @@ blk_32820932
 blk_334199221
 blk_341809531
 blk_341813016
-blk_34627283
-blk_34627284
-blk_34627285
 blk_34627833
 blk_35009306
 blk_35551717
@@ -555,6 +551,7 @@ gis
 gmach_chemii
 gpxz
 gpy
+graniczna_4
 graniczna_a
 graniczna_b
 grob
@@ -609,6 +606,7 @@ jamnik
 jana_bozego
 jarmark
 jasinski
+jaworzynska_4
 jer85
 jer87
 jer91
@@ -618,6 +616,7 @@ jezuici
 jm
 jp2_21
 jp2_wschod
+jpii_32
 kaczynski
 kai
 kam_brenkina
@@ -747,6 +746,7 @@ mariensztat
 marina
 marszalkowska94
 marszalkowska99
+marszalkowska_111a
 mbpr
 mdm
 mdm_wyzwolenia
@@ -773,6 +773,8 @@ ministerstwo_rozwoju
 ministerstwo_sprawiedliwosci
 miodowa_23
 miodowa_26
+mirow_market
+mirow_stalls
 mirowska
 misjonarze_tyl
 mlodziejowski
@@ -781,7 +783,10 @@ mlt_west
 mniszchow
 moderna
 mokotowska_12
+mokotowska_13
 mokotowska_14
+mokotowska_15
+mokotowska_15a
 mokotowska_19
 mokotowska_21
 mokotowska_23
@@ -1393,6 +1398,25 @@ sf_jagiellonska_917
 sf_marszalkowska_wilcza_410
 sf_marszalkowska_wilcza_411
 sf_marszalkowska_wilcza_8905
+sf_mirowska_11631
+sf_mirowska_12274
+sf_mirowska_12275
+sf_mirowska_2117
+sf_mirowska_2702
+sf_mirowska_3171
+sf_mirowska_7401
+sf_mirowska_7403
+sf_mirowska_7408
+sf_mirowska_7409
+sf_mirowska_7417
+sf_mirowska_7418
+sf_mirowska_786
+sf_mirowska_787
+sf_mirowska_941
+sf_mirowska_942
+sf_mirowska_944
+sf_mirowska_945
+sf_mirowska_946
 sf_powstancow_11882
 sf_powstancow_11883
 sf_powstancow_11884
@@ -1588,6 +1612,8 @@ wszystkich
 wtt
 wydzial_pedagogiczny
 wyszynski
+wyzwolenia_14a
+wyzwolenia_16
 zabkowska_east_north
 zabkowska_east_south_brzeska
 zabkowska_east_south_markowska
@@ -1621,6 +1647,12 @@ zus_senatorska
 zygmunt
 zyletkowiec
 karowa_yard
+wronia31
+wronia_homes
+kaskada_biuro
+jp2_13
+legia_tennis
+uk_embassy
 klopotowskiego_2
 okrzei_1a
 karowa_corner_pavilions

@@ -59,7 +59,6 @@ franciszkanki_piwna.md
 gbc.md
 generation_park_xz.md
 gmach_chemii.md
-gwardii.md
 harczyk.md
 hortus.md
 instytut_techniki_cieplnej.md
@@ -86,7 +85,6 @@ koszyki.md
 kozia9.md
 krasinski.md
 lawrynowicz.md
-legia.md
 level26.md
 lim-podium.md
 lim.md
@@ -96,12 +94,10 @@ mansjonaria.md
 marcin.md
 mariensztat.md
 meridian.md
-metro-wells.md
 mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
@@ -169,7 +165,6 @@ reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
@@ -201,7 +196,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-torwar.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
@@ -227,7 +221,6 @@ wszystkich.md
 wtt.md
 zacheta.md
 zachodni_brzezek.md
-zbawiciela.md
 zielonoswiatkowy.md
 zlota44.md
 zwycieska.md

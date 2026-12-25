@@ -19,7 +19,6 @@ astoria.md
 atelier.md
 atelier_residence.md
 ateneum.md
-atrium2.md
 atrium_centrum.md
 atrium_plaza.md
 auditorium_maximum.md
@@ -139,7 +138,6 @@ graniczna_b.md
 grob.md
 grodzicki.md
 grzybowska_park.md
-gwardii.md
 harczyk.md
 helvetia.md
 holiday_inn.md
@@ -228,7 +226,6 @@ krasinski.md
 krolewska_1930.md
 krongold.md
 lawrynowicz.md
-legia.md
 level26.md
 life_building.md
 lilpopow_warecka.md
@@ -283,7 +280,6 @@ memorial_wolnego_slowa.md
 mercure_centrum.md
 mercure_grand.md
 meridian.md
-metro-wells.md
 metropoint.md
 mf.md
 mickiewicz.md
@@ -295,7 +291,6 @@ min_funduszy.md
 min_nauki.md
 ministerstwo_rozwoju.md
 miodowa.md
-mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
@@ -447,7 +442,6 @@ rezydencja_warecka.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md
@@ -505,7 +499,6 @@ teatr.md
 teatr_polski.md
 teppera_duckerta.md
 tides.md
-torwar.md
 torwar2.md
 tower75.md
 tower_white.md
@@ -567,7 +560,6 @@ zacheta.md
 zachodni_brzezek.md
 zaglebie_row.md
 zamek.md
-zbawiciela.md
 zegar.md
 zielonoswiatkowy.md
 zlota44.md

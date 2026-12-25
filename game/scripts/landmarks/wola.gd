@@ -1194,257 +1194,7 @@ func _zelazna_sienna65(poly: PackedVector2Array, height: float) -> void:
 
 # --- Plac Małachowskiego and the Presidential Palace (2026-10-31) ------------------------------
 
-## Hala Mirowska (Stefan Szyller and Czesław Domaniewski, 1899-1901), the western of the twin
-## market halls on Plac Mirowski: a red-brick hall, 97 x 44 m, its main front to the east, to the
-## square. Massing from the mapped parts (spec docs/landmarks/specs/mirowska.md): brick walls 10 m
-## high round the whole hall with round-headed windows between cream pilasters, a cornice, the
-## nave's gabled roof (ridge 14.5 m) with a glazed lantern on top (17 m), thin tall gable ends
-## (18 m, a pinnacle each) between four corner turrets with pyramid caps, and a low arcaded
-## annex at the west end under a steep red tile roof (10 m). Frame: origin at the south-west
-## corner, u east along the long side, +v to the north across the hall.
-const MIROWSKA := Vector2(-1857.4, -501.8)
-const MIROWSKA_AXIS := Vector2(0.970, -0.242)
-const MIROWSKA_HU := 97.4
-const MIROWSKA_HV := 43.6
-const MIROWSKA_BRICK := Color("#a85c40")
-
-const MIROWSKA_PLINTH := Color("#857e74")
-const MIROWSKA_ROOF := Color("#6d7470")
-const MIROWSKA_NAVE := Color("#8b948f")
-const MIROWSKA_CAP := Color("#6f7f78")
-const MIROWSKA_TILE := Color("#a8493a")
-
 const MIROWSKA_DOOR := Color("#33271f")
-const MIROWSKA_SKY := Color("#a9bcc4")
-## The market stalls' awnings on the square (2026-11-01).
-const MIROWSKA_AWNINGS := ["#c8553a", "#3f7fa8", "#d6a53a", "#5c9a5a", "#b8607a"]
-
-
-func _find_mirowska() -> void:
-	var outline := _landmark("Hala Mirowska")
-	if outline.size() >= 3:
-		_add_site("mirowska", [outline])
-		if not sites.is_empty() and sites[-1]["key"] == "mirowska":
-			sites[-1]["ring"] = outline
-
-
-func _build_mirowska(site: Dictionary) -> void:
-	_o = MIROWSKA
-	_a = MIROWSKA_AXIS.normalized()
-	_b = Vector2(_a.y, -_a.x)  # to the north, across the hall
-	var hu := MIROWSKA_HU
-	var hv := MIROWSKA_HV
-	var body := _rect(hu * 0.5, hv * 0.5, hu * 0.5, hv * 0.5)
-	_g = _ground_under(body)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var nave_v := hv * 0.5
-	var nave_hw := 13.3
-	var bay := (85.4 - 12.5) / 16.0
-	# windows first, so the walls behind them stay whole (they stand off the wall by cm)
-	for side in 2:
-		var v := 0.0 if side == 0 else hv
-		var out := -_b if side == 0 else _b
-		for k in 18:
-			_arch_win(_w(12.5 + (k + 0.5) * bay, v), _a, out, 1.15, g + 2.4, g + 6.6)
-		for u: float in [4.2, 8.6]:  # the annex's arcade on its long sides
-			_arch_win(_w(u, v), _a, out, 0.75, g + 1.1, g + 2.6)
-	# the east front: a portal in the middle bay between six windows
-	var pitch := hv / 7.0
-	for k in 7:
-		var v := (k + 0.5) * pitch
-		if k == 3:
-			_arch_win(_w(hu, v), _b, _a, 1.7, g + 1.3, g + 5.6, MIROWSKA_DOOR)
-		else:
-			_arch_win(_w(hu, v), _b, _a, 1.3, g + 2.4, g + 6.6)
-	# the west face: the arcade of the annex
-	for k in 8:
-		_arch_win(_w(0.0, (k + 0.5) * hv / 8.0), _b, -_a, 0.8, g + 1.1, g + 2.6)
-	# the thin tall gable ends: a big window in each
-	_arch_win(_w(90.1, nave_v), _b, _a, 1.8, g + 11.0, g + 13.8)
-	_arch_win(_w(7.7, nave_v), _b, -_a, 1.8, g + 11.0, g + 13.8)
-	# the walls: brick, 10 m, flat grey roof (the nave stands on it)
-	_mode = M_STONE
-	var main := _rect((12.5 + hu) * 0.5, hv * 0.5, (hu - 12.5) * 0.5, hv * 0.5)
-	_prism(main, g - 0.5, g + 10.0, MIROWSKA_BRICK, MIROWSKA_ROOF, M_STONE, M_STONE)
-	# the annex: low brick walls under a steep red hipped roof
-	_prism(_rect(6.25, hv * 0.5, 6.25, hv * 0.5), g - 0.5, g + 4.0, MIROWSKA_BRICK, none, M_STONE, M_STONE)
-	_hip(6.25, hv * 0.5, 6.4, hv * 0.5 + 0.15, g + 4.0, 6.0, MIROWSKA_TILE)
-	# plinth: four thin boxes round the foot
-	_lbox(hu * 0.5, -0.1, hu * 0.5 + 0.2, 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	_lbox(hu * 0.5, hv + 0.1, hu * 0.5 + 0.2, 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	_lbox(hu + 0.1, hv * 0.5, 0.2, hv * 0.5 - 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	_lbox(-0.1, hv * 0.5, 0.2, hv * 0.5 - 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	# the cornice along the main block's three outer sides
-	_lbox((12.5 + hu) * 0.5, -0.17, (hu - 12.5) * 0.5 + 0.35, 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	_lbox((12.5 + hu) * 0.5, hv + 0.17, (hu - 12.5) * 0.5 + 0.35, 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	_lbox(hu + 0.17, hv * 0.5, 0.35, hv * 0.5 - 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	# pilasters between the bays: along both long sides and across the east front
-	var pil: Array[float] = []
-	for k in 17:
-		pil.append(12.5 + k * bay)
-	pil.append_array([90.0, 94.5, hu - 0.25])
-	for u: float in pil:
-		_lbox(u, -0.15, 0.25, 0.15, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-		_lbox(u, hv + 0.15, 0.25, 0.15, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	for k in 8:
-		var v := clampf(k * pitch, 0.25, hv - 0.25)
-		_lbox(hu + 0.15, v, 0.15, 0.25, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	# the glazed gallery on the east front (photo 2026-11-07, `warsaw-needed-photos`): a dark glass
-	# band across the front over the market's ground floor, under a thin dark fascia
-	_lbox(hu + 0.9, nave_v, 0.9, hv * 0.5 - 3.0, g + 3.6, g + 8.8, MIROWSKA_GLASS, M_GLASS, none)
-	_lbox(hu + 0.95, nave_v, 1.0, hv * 0.5 - 2.9, g + 8.8, g + 9.5, Color("#4b2e29"), M_STONE, Color("#5a3a33"))
-	# the portal's steps
-	for k in 3:
-		_lbox(hu + 0.4 + (2 - k) * 0.4, nave_v, 0.4 + (2 - k) * 0.4, 2.6, g - 0.5, g + 0.4 * (k + 1), MIROWSKA_PLINTH, M_STONE,
-				MIROWSKA_PLINTH.lightened(0.05))
-	# the nave's gabled roof and its tall gable ends
-	_gable(88.7, 9.1, nave_v, nave_hw, g + 10.0, 4.5, MIROWSKA_BRICK, MIROWSKA_NAVE)
-	_gable(90.1, 88.7, nave_v, nave_hw, g + 10.0, 8.0, MIROWSKA_BRICK, MIROWSKA_TRIM)
-	_gable(7.7, 9.1, nave_v, nave_hw, g + 10.0, 8.0, MIROWSKA_BRICK, MIROWSKA_TRIM)
-	_pinnacle(89.4, nave_v, 0.9, g + 17.8, 2.2, MIROWSKA_TRIM)
-	_pinnacle(8.4, nave_v, 0.9, g + 17.8, 2.2, MIROWSKA_TRIM)
-	# four corner turrets with pyramid caps
-	for cu: float in [10.1, 88.0]:
-		for cv: float in [11.3, hv - 11.3]:
-			_lbox(cu, cv, 2.5, 2.4, g + 10.0, g + 14.4, MIROWSKA_BRICK, M_STONE, none)
-			_lbox(cu, cv, 2.65, 2.55, g + 14.2, g + 15.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-			_mode = M_STONE
-			_pyramid(_rect(cu, cv, 2.7, 2.6), g + 15.0, g + 18.8, MIROWSKA_CAP)
-	# the lantern along the ridge: glass sides on the slope, a glass roof
-	_lbox(49.45, nave_v, 31.05, 5.5, g + 12.4, g + 16.0, MIROWSKA_SKY, M_GLASS, none)
-	_mode = M_GLASS_ROOF
-	_frustum(_rect(49.45, nave_v, 31.05, 5.5), g + 16.0, _rect(49.45, nave_v, 31.05, 0.3), g + 17.4, MIROWSKA_SKY, MIROWSKA_SKY)
-	_mode = M_STONE
-	# the market on the square (2026-11-01): ten trestle stalls under striped awnings in a row
-	# along the east front, a lane's width off the wall, a bench-high counter and a thin awning
-	# on each, in the stalls' mixed colours
-	for k in 10:
-		var sv := 3.4 + k * 4.1
-		var cl := Color(MIROWSKA_AWNINGS[k % MIROWSKA_AWNINGS.size()])
-		_lbox(hu + 5.0, sv, 0.8, 1.1, g + 0.0, g + 0.95, MIROWSKA_PLINTH.darkened(0.1), M_STONE, MIROWSKA_TRIM)
-		_lbox(hu + 5.0, sv, 1.0, 1.4, g + 2.2, g + 2.32, cl, M_STONE, cl.lightened(0.1))
-		for pv: float in [-1.2, 1.2]:
-			_lbox(hu + 5.9, sv + pv, 0.05, 0.05, g, g + 2.2, Color("#4a4d52"), M_STONE)
-	_collide(site["ring"])
-
-
-## Hala Gwardii (Stefan Szyller and Czesław Domaniewski, 1899-1901), the eastern twin of Hala
-## Mirowska on the other side of Plac Mirowski, 96.8 x 44.1 m, long axis the same as its twin's.
-## OSM maps only the outline (no 3D parts) but maps it down to the pilasters, so the bays here are
-## measured from it (spec docs/landmarks/specs/gwardii.md): the hall is symmetric end to end, a
-## portal in the middle of both short ends, 15 pilasters on each long side. It reuses Mirowska's
-## helpers, colours and massing (nave, lantern, gable ends, turrets) and drops the annex.
-## Frame: origin at the south-west corner, u east along the long side, +v to the north.
-const GWARDII := Vector2(-1712.77, -537.24)
-const GWARDII_HU := 96.8
-const GWARDII_HV := 44.1
-## Pilaster centres along a long side, from the west end to the middle; the east half mirrors them.
-const GWARDII_PILASTERS: Array[float] = [1.0, 7.5, 11.1, 18.3, 24.95, 31.65, 38.25, 45.1]
-## Window centres along a long side, west half; the east half mirrors them, plus one at the middle.
-const GWARDII_BAYS: Array[float] = [14.7, 21.6, 28.3, 35.0, 41.7]
-## Pilaster centres across a short end, from the south to the middle; the north half mirrors them.
-const GWARDII_END_PILASTERS: Array[float] = [1.0, 7.4, 18.1]
-
-
-func _find_gwardii() -> void:
-	var outline := _landmark("Hala Gwardii")
-	if outline.size() >= 3:
-		_add_site("gwardii", [outline])
-		if not sites.is_empty() and sites[-1]["key"] == "gwardii":
-			sites[-1]["ring"] = outline
-
-
-func _build_gwardii(site: Dictionary) -> void:
-	_o = GWARDII
-	_a = MIROWSKA_AXIS.normalized()
-	_b = Vector2(_a.y, -_a.x)  # to the north, across the hall
-	var hu := GWARDII_HU
-	var hv := GWARDII_HV
-	var body := _rect(hu * 0.5, hv * 0.5, hu * 0.5, hv * 0.5)
-	_g = _ground_under(body)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var nave_v := hv * 0.5
-	var nave_hw := 13.3
-	var mid := hu * 0.5
-	# window and pilaster positions along a long side, mirrored about the middle
-	var wins: Array[float] = []
-	for u in GWARDII_BAYS:
-		wins.append(u)
-		wins.append(hu - u)
-	wins.append(mid)
-	var pils: Array[float] = []
-	for u in GWARDII_PILASTERS:
-		pils.append(u)
-		pils.append(hu - u)
-	var end_pils: Array[float] = []
-	for v in GWARDII_END_PILASTERS:
-		end_pils.append(v)
-		end_pils.append(hv - v)
-	# windows first, so the walls behind them stay whole (they stand off the wall by cm)
-	for side in 2:
-		var v := 0.0 if side == 0 else hv
-		var out := -_b if side == 0 else _b
-		for u in wins:
-			_arch_win(_w(u, v), _a, out, 1.15, g + 2.4, g + 6.6)
-		for u: float in [4.25, hu - 4.25]:  # the corner bays are narrower
-			_arch_win(_w(u, v), _a, out, 0.9, g + 2.4, g + 6.6)
-	# both short ends: a portal in the middle bay between two windows each side
-	for end in 2:
-		var u := 0.0 if end == 0 else hu
-		var out := -_a if end == 0 else _a
-		for cv: float in [4.2, 12.75, 31.35, hv - 4.2]:
-			var small := cv < 6.0 or cv > hv - 6.0
-			_arch_win(_w(u, cv), _b, out, 0.9 if small else 1.3, g + 2.4, g + 6.6)
-		_arch_win(_w(u, nave_v), _b, out, 1.7, g + 1.3, g + 5.6, MIROWSKA_DOOR)
-	# the thin tall gable ends: a big window in each
-	_arch_win(_w(89.1, nave_v), _b, _a, 1.8, g + 11.0, g + 13.8)
-	_arch_win(_w(7.7, nave_v), _b, -_a, 1.8, g + 11.0, g + 13.8)
-	# the walls: brick, 10 m, flat grey roof (the nave stands on it)
-	_mode = M_STONE
-	_prism(body, g - 0.5, g + 10.0, MIROWSKA_BRICK, MIROWSKA_ROOF, M_STONE, M_STONE)
-	# plinth: four thin boxes round the foot
-	_lbox(mid, -0.1, mid + 0.2, 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	_lbox(mid, hv + 0.1, mid + 0.2, 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	_lbox(hu + 0.1, nave_v, 0.2, nave_v - 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	_lbox(-0.1, nave_v, 0.2, nave_v - 0.2, g - 0.5, g + 1.2, MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	# the cornice round all four sides
-	_lbox(mid, -0.17, mid + 0.35, 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	_lbox(mid, hv + 0.17, mid + 0.35, 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	_lbox(hu + 0.17, nave_v, 0.35, nave_v - 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	_lbox(-0.17, nave_v, 0.35, nave_v - 0.35, g + 9.0, g + 10.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	# pilasters between the bays (the outline's own jogs): both long sides and both ends
-	for u in pils:
-		_lbox(u, -0.15, 0.6, 0.15, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-		_lbox(u, hv + 0.15, 0.6, 0.15, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	for v in end_pils:
-		_lbox(-0.15, v, 0.15, 0.6, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-		_lbox(hu + 0.15, v, 0.15, 0.6, g + 1.2, g + 9.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-	# the portals' steps, both ends
-	for k in 3:
-		var e := 0.4 + (2 - k) * 0.4
-		_lbox(hu + e, nave_v, e, 2.6, g - 0.5, g + 0.4 * (k + 1), MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-		_lbox(-e, nave_v, e, 2.6, g - 0.5, g + 0.4 * (k + 1), MIROWSKA_PLINTH, M_STONE, MIROWSKA_PLINTH.lightened(0.05))
-	# the nave's gabled roof and its two tall gable ends
-	_gable(87.7, 9.1, nave_v, nave_hw, g + 10.0, 4.5, MIROWSKA_BRICK, MIROWSKA_NAVE)
-	_gable(89.1, 87.7, nave_v, nave_hw, g + 10.0, 8.0, MIROWSKA_BRICK, MIROWSKA_TRIM)
-	_gable(7.7, 9.1, nave_v, nave_hw, g + 10.0, 8.0, MIROWSKA_BRICK, MIROWSKA_TRIM)
-	_pinnacle(88.4, nave_v, 0.9, g + 17.8, 2.2, MIROWSKA_TRIM)
-	_pinnacle(8.4, nave_v, 0.9, g + 17.8, 2.2, MIROWSKA_TRIM)
-	# four corner turrets with pyramid caps
-	for cu: float in [10.1, hu - 10.1]:
-		for cv: float in [11.3, hv - 11.3]:
-			_lbox(cu, cv, 2.5, 2.4, g + 10.0, g + 14.4, MIROWSKA_BRICK, M_STONE, none)
-			_lbox(cu, cv, 2.65, 2.55, g + 14.2, g + 15.0, MIROWSKA_TRIM, M_STONE, MIROWSKA_TRIM)
-			_mode = M_STONE
-			_pyramid(_rect(cu, cv, 2.7, 2.6), g + 15.0, g + 18.8, MIROWSKA_CAP)
-	# the lantern along the ridge: glass sides on the slope, a glass roof
-	_lbox(mid, nave_v, 31.05, 5.5, g + 12.4, g + 16.0, MIROWSKA_SKY, M_GLASS, none)
-	_mode = M_GLASS_ROOF
-	_frustum(_rect(mid, nave_v, 31.05, 5.5), g + 16.0, _rect(mid, nave_v, 31.05, 0.3), g + 17.4, MIROWSKA_SKY, MIROWSKA_SKY)
-	_mode = M_STONE
-	_collide(site["ring"])
 
 
 # --- Muzeum Powstania Warszawskiego (2026-11-02, spec docs/landmarks/specs/mpw.md) ------------
@@ -6180,10 +5930,10 @@ func _prosta_office_lobby(width: float, canopy_y: float, canopy_depth: float) ->
 # --- Atrium 2 (docs/landmarks/specs/atrium2.md) -------------------------------------------------
 
 const ATRIUM2_WALL := Color("#e4e7e7")
-const ATRIUM2_ROOF := Color("#c5c9cd")
+const ATRIUM2_ROOF := Color("#b3b1a9")
 const ATRIUM2_SCREEN := Color("#a6afb7")
 const ATRIUM2_FRAME := Color("#343e49")
-const ATRIUM2_GLASS := Color("#5c7488")
+const ATRIUM2_GLASS := Color("#414a52")
 const ATRIUM2_BASE := 5.5
 const ATRIUM2_EAVE := 52.0
 const ATRIUM2_TOP := 56.5
@@ -6248,7 +5998,7 @@ func _atrium2_elevations(shaft: PackedVector2Array) -> void:
 				var at_start := edge == 2
 				var start := stack + 0.06 if at_start else 0.45
 				var end := width - 0.45 if at_start else width - stack - 0.06
-				kit_ribbon(start, end, y, 2.88, (end - start) / 27.0, ATRIUM2_WALL, ATRIUM2_GLASS)
+				kit_ribbon(start, end, y + 0.3, 2.4, (end - start) / 27.0, ATRIUM2_WALL, ATRIUM2_GLASS)
 				var u0 := 0.45 if at_start else width - stack + 0.24
 				var u1 := stack - 0.24 if at_start else width - 0.45
 				kit_panes(kit_rhythm(u0, u1, [1, 1]), [y], (u1 - u0) * 0.48, 2.88,
@@ -6263,6 +6013,13 @@ func _atrium2_elevations(shaft: PackedVector2Array) -> void:
 					kit_panes(bays, [y], half * 2.0, 2.74, ATRIUM2_GLASS.darkened(0.34), 0.055)
 				for u in bays:
 					_kquad(u - half, u + half, y - 0.13, y + 0.50, 0.15, ATRIUM2_SCREEN)
+		if edge in [0, 2]:
+			# the white piers between the window strips, what makes the block read white from above
+			var from := width * 0.18 if edge == 2 else 0.45
+			var to := width - 0.45 if edge == 2 else width * 0.82
+			_face += 0.09  # clear of the ribbons' panes and shade lines
+			kit_lesenes(from, to, _g + ATRIUM2_BASE + 0.3, _g + ATRIUM2_EAVE - 0.4, 27, ATRIUM2_WALL, 0.45)
+			_face -= 0.09
 		if edge in [1, 3]:
 			for start: float in [width * 0.055, width * 0.825]:
 				kit_lesenes(start, start + width * 0.12, _g + ATRIUM2_BASE + 0.1, _g + ATRIUM2_EAVE - 0.5,
@@ -9698,9 +9455,9 @@ func _build_atrium_plaza(site: Dictionary) -> void:
 	_mode = M_STONE
 	var origin := Vector2(-1992.0, -550.0)
 	kit_front(origin, origin + Vector2(0.968, -0.251))
-	var wall := Color("#bda396")
+	var wall := Color("#b99c94")
 	var base := Color("#865e58")
-	var roof := Color("#555153")
+	var roof := Color("#4d5057")
 	var roof_glass := Color("#4d627a")
 	var plant := Color("#9a9ca0")
 	var ground := _g - 1.0

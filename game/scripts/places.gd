@@ -84,6 +84,8 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["rynek", "rynek_swieta"]},
 	{"key": "mdm_life", "script": preload("res://scripts/mdm_life.gd"), "node": "MdmLife", "tris": 22600, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "zbawiciela_square", "script": preload("res://scripts/zbawiciela_square.gd"), "node": "ZbawicielaSquare", "tris": 1600, "own": 0,
+			"solo": ["zbawiciela_plac"]},
 	{"key": "plac_powstancow", "script": preload("res://scripts/plac_powstancow.gd"), "node": "PlacPowstancow", "tris": 11000, "own": 0},
 	{"key": "krasinskich_square", "script": preload("res://scripts/krasinskich_square.gd"), "node": "KrasinskichSquare", "tris": 2900, "own": 0},
 	{"key": "krzyzy_square", "script": preload("res://scripts/krzyzy_square.gd"), "node": "KrzyzySquare", "tris": 60000, "own": 0},
@@ -96,6 +98,11 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["ujazdowski"]},
 	{"key": "florian_square", "script": preload("res://scripts/florian_square.gd"), "node": "FlorianSquare", "tris": 14000, "own": 0,
 			"solo": ["florian"]},
+	{"key": "legia_courts", "script": preload("res://scripts/legia_courts.gd"), "node": "LegiaCourts", "tris": 9000, "own": 0,
+			"solo": ["legia_tennis"]},
+	{"key": "legia_bowl", "script": preload("res://scripts/legia_bowl.gd"), "node": "LegiaBowl", "tris": 6000, "own": 0,
+			"solo": ["legia"]},
+	{"key": "port_jetty", "script": preload("res://scripts/port_jetty.gd"), "node": "PortJetty", "tris": 2200, "own": 0},
 	{"key": "mlotek_yard", "script": preload("res://scripts/mlotek_yard.gd"), "node": "MlotekYard", "tris": 1600, "own": 0,
 			"solo": ["mlotek"]},
 	{"key": "karowa_garden", "script": preload("res://scripts/karowa_garden.gd"), "node": "KarowaGarden", "tris": 3500, "own": 0},
@@ -112,6 +119,8 @@ var sector_meshes: Array[MeshInstance3D] = []
 var _poured: Array = []
 ## The merged summer sets (Place.pour_summer): shown in Lato, hidden in Zima (bind_season).
 var summer_meshes: Array[MeshInstance3D] = []
+## The merged winter sets (Place.pour_winter): the other way round.
+var winter_meshes: Array[MeshInstance3D] = []
 ## The merged Christmas sets (Place.pour_xmas): the map shows and hides them (map_builder.gd `show_xmas`).
 var xmas_meshes: Array[MeshInstance3D] = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
@@ -181,7 +190,7 @@ func take(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
 
 
 ## Takes a set that comes and goes, merged apart: "summer_set" (Place.pour_summer), shown in Lato only
-## (bind_season), or "xmas_set" (Place.pour_xmas), which goes with the city's Christmas.
+## (bind_season), "winter_set" (Place.pour_winter), the other way round, or "xmas_set" (Place.pour_xmas), which goes with the city's Christmas.
 func take_set(arrays: Array, shadows: bool, sector_anchor: Vector2, set_group: StringName) -> void:
 	_poured.append([arrays, shadows, sector_anchor, set_group])
 
@@ -222,6 +231,9 @@ func _merge() -> void:
 		if g["set"] == &"summer_set":
 			mi.add_to_group(&"summer_set")
 			summer_meshes.append(mi)
+		elif g["set"] == &"winter_set":
+			mi.add_to_group(&"winter_set")
+			winter_meshes.append(mi)
 		elif g["set"] == &"xmas_set":
 			if _map != null and _map.has_method("join_xmas"):
 				_map.call("join_xmas", mi)
@@ -309,7 +321,7 @@ func _fillc(n: int) -> PackedColorArray:
 	return a
 
 
-## Shows the summer sets in Lato and hides them in Zima, now and whenever the season flips
+## Shows the summer sets in Lato and the winter sets in Zima, now and whenever the season flips
 ## (weather.gd `season_changed`; the Map's snowflake, Settings "Pora roku", --season=winter).
 func bind_season(w: Node) -> void:
 	if w == null:
@@ -322,3 +334,9 @@ func bind_season(w: Node) -> void:
 func _on_season(season: int) -> void:
 	for mi: MeshInstance3D in summer_meshes:
 		mi.visible = season != Weather.SEASON_WINTER
+	for mi: MeshInstance3D in winter_meshes:
+		mi.visible = season == Weather.SEASON_WINTER
+	for place in get_children():
+		for n in place.get_children():
+			if n is CollisionObject3D and n.is_in_group(&"winter_set"):
+				(n as CollisionObject3D).collision_layer = 1 if season == Weather.SEASON_WINTER else 0

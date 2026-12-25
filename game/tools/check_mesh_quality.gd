@@ -46,7 +46,7 @@ const CURTAIN_PROFILES := {
 	"platinum_a": [Profiles.PLATINUM_A_RECESS],
 	"platinum_b": [Profiles.PLATINUM_B_RECESS],
 	"jm": [Profiles.JM_OFFICES, Profiles.JM_HOTEL],
-	"spire": [Profiles.SPIRE_SHAFT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
+	"spire": [Profiles.SPIRE_SHAFT], "jp2_21": [Profiles.UNIT], "jp2_13": [Profiles.UNIT], "rondo1": [Profiles.UNIT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
 	"q22": [Profiles.Q22], "cosmopolitan": [Profiles.COSMOPOLITAN_SHAFT], "plater49": [Profiles.PLATER49],
 	"varso": [Profiles.VARSO_SHAFT], "varso_place": [Profiles.VARSO_SHAFT, Profiles.VARSO_I_OFFICES, Profiles.VARSO_II_OFFICES],
 	"lim": [Profiles.LIM_OFFICES], "spektrum": [Profiles.SPEKTRUM_FIN],
@@ -296,6 +296,10 @@ const BUDGET := {
 	"piekna_46": 1170,  # 2026-12-23 (docs/landmarks/specs/piekna_46.md), measured 970
 	"willa_struvego": 1280,  # 2026-12-23 (docs/landmarks/specs/willa_struvego.md), measured 1064
 	"mokotowska_25": 1150,  # 2026-12-23 (docs/landmarks/specs/mokotowska_25.md), measured 954
+	"mokotowska_13": 2000,  # 2026-12-24 (docs/landmarks/specs/mokotowska_13.md)
+	"mokotowska_15": 2000,  # 2026-12-24 (docs/landmarks/specs/mokotowska_15.md)
+	"mokotowska_15a": 1300,  # 2026-12-24 (docs/landmarks/specs/mokotowska_15a.md)
+	"jaworzynska_4": 60, "wyzwolenia_14a": 140, "wyzwolenia_16": 80,  # 2026-12-24: only the flues on their measured roofs
 	"koszykowa_35": 320,  # 2026-12-23: only the flues and dormers on its measured roof (landmarks/mdm_houses.gd)
 	"mokotowska_29a": 240,  # the same
 	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
@@ -344,7 +348,7 @@ const BUDGET := {
 	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)
 	"flaga": 300,  # 2026-12-23 the braced mast on its V base (284 tris; 170 was a bare pole)
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
-	"gpy": 2000,  # RD-3 (2026-11-06): black patches, the wings' decks, trees and tables
+	"gpy": 2800,  # 2026-12-24: real plant floors and the roof's plant, 2500 measured; RD-3 (2026-11-06): the wings' decks, trees and tables
 	"gpxz": 12000,  # Generation Park X and Z: two 11-16 storey stone-grid office blocks framing Y
 	"gaulle": 880,
 	"rondo": 10307,  # 2026-12-02: Empik square kerbs, beds and paving; measured
@@ -356,12 +360,13 @@ const BUDGET := {
 	"gbc": 3600,
 	"grob": 340,
 	"grzybowska63": 2150,
-	"gwardii": 1450,
-	"hub_b": 380,  # RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
-	"hub_c": 280,  # RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
-	"ilmet": 400,
+	"gwardii": 5450,
+	"hub_b": 1100,  # 2026-12-24: the roof's plant, 913 measured; RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
+	"hub_c": 870,  # 2026-12-24: the roof's plant, 725 measured; RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
+	"proximo1": 2100, "proximo2": 2200, "wronia31": 1500, "kaskada_biuro": 900, "jp2_13": 300,  # 2026-12-24 (docs/landmarks/specs/proximo.md, wronia31.md)
+	"ilmet": 3000,  # 2026-12-21 L2 photo rebuild (docs/landmarks/specs/ilmet.md)
 	"intraco": 3000,  # 2026-11-28 Intraco (Stawki 2): mirror-glass slab shaft with end notches, crown, 2-storey green podium
-	"jp2_21": 280,
+	"jp2_21": 740,  # 2026-12-24: the flared glass tube and the roof's plant, 616 measured
 	"kopernik": 3200,  # 2026-11-29 refit from 3D Tiles (roof garden, planetarium drum, halls): 2588 tris measured; the spec plan (facade_budget) was 2868; was 1720
 	"legia": 2000,  # 2026-11-28 3D Tiles rebuild (budget set from the plan before the build): folded-plate roof ~300, upper wall ~150, podium and north shops ~120, main stand front ~520, columns, banners and stair blocks ~350, bowl and pitch ~150
 	"polonia_trybuna": 700,
@@ -373,7 +378,8 @@ const BUDGET := {
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
 	"mariensztat": 660,
 	"mennica": 3000,
-	"mirowska": 2050,
+	"mirowska": 4800,  # rebuilt 2026-12-24 with gwardii and the four rows below, docs/landmarks/specs/mirowska.md, mirow_market.md, mirow_slabs.md
+	"mirow_market": 4050, "mirow_stalls": 2850, "marszalkowska_111a": 6400, "graniczna_4": 6400, "jpii_32": 1250,
 	# Open courtyards (F, 2026-11-03): mf and muzeum gained their walled, windowed courts.
 	"mf": 2350,
 	"poczta": 710,
@@ -398,7 +404,8 @@ const BUDGET := {
 	# Browary + the Central Garden's gravel path, café clearings and the sedum roofs (2026-11-02).
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
-	"torwar": 1500,  # 2026-11-15 from photos, over its street block: the portico's columns, entablature, parapet and letters; pilasters and lattice panels round the hall
+	"torwar": 2700,  # 2026-12-24: the whole arena in one site (it stood over a street block of its own, about 500 more): hall, vault, annexes, cooling plant, portico
+	"legia_tennis": 2300, "uk_embassy": 1150,
 	"torwar2": 1150,
 	"ibis_styles": 1900,
 	"ibis_budget": 2200,
@@ -557,7 +564,7 @@ const BUDGET := {
 	"ncs": 800,
 	"padel_blonia": 1550,  # 2026-12-11 L2 spec budget: gabled membrane hall, 18 bays (58 m), legs, roof seams, doors, east fence, north sign
 	"wschodnia_podm": 780,
-	"atrium2": 2800,
+	"atrium2": 3000,
 	"mlt_west": 2400,
 	"pereca": 3000,
 	"v_tower": 4300,
@@ -579,10 +586,10 @@ const BUDGET := {
 	"poniatowski": 4800,  # 2026-11-03: the towers strengthened (F), 2556 -> 4574 tris over four groups; +0 draw calls
 	"prezydencki": 10000,  # 2026-12-22 court slabs, dome pavilion, links, garden gallery (same material, +0 draw calls)
 	"q22": 720,  # 2026-11-08 photo rebuild (top-50 T02): 607 tris
-	"rondo1": 900,  # 2026-11-08 photo rebuild (top-50 T03): 769 tris
+	"rondo1": 2200,  # 2026-12-24: the roof's plant and the west block's louvres, 1956 measured; 2026-11-08 photo rebuild (top-50 T03)
 	"rotunda": 2799,  # 2026-12-02: plaza floor and bands; measured
-	"skyliner": 440,  # 2026-11-19: the KANTOR and SUSHI boards toward the Rondo
-	"skysawa": 170,
+	"skyliner": 1050,  # 2026-12-24: the roof's plant, 893 measured; 2026-11-19: the KANTOR and SUSHI boards toward the Rondo
+	"skysawa": 440,  # 2026-12-24: the roof's plant, 368 measured
 	"powstancow_blue": 100,
 	"slabs": 1100,   # 2026-11-03: balcony bands, a ledge every storey on the long faces (look check)
 	"zelazna": 18000,  # 2026-12-14 photo rebuild of 11 slabs (spec zelazna.md exception: ~1,500 tris/block, +0 draw calls)
@@ -646,7 +653,7 @@ const BUDGET := {
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
 	"ochota": 1450,
-	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
+	"powisle": 10800,   # 9000 measured with the hall's night interior, doors and platform lamps (2026-12-22) +20 %
 	"kruczk_towers": 6600,   # the viaduct's gate over Kruczkowskiego: 4 white houses with ball parapets, arched kit windows, the café terrace, bollards (2026-12-11, 6072; one surface, no new draw call)
 	"nordic_park": 3000,
 	"powisle_towers": 8000,   # the viaduct's Powiśle gate towers, arcade, open gallery, end pavilion and kiosk (2026-12-22, spec powisle_towers.md, 7963)
@@ -751,13 +758,13 @@ const BUDGET := {
 	"dom_polonii": 4000,  # 2026-12-20: Dom Polonii whole (spec dom_polonii.md, L2 exception): porch, four-storey middle block, wings, full back
 	"arkady": 2600,
 	"kino_muranow": 16000,  # 2026-12-18 full rebuild: 170 m complex (stepped arcaded podium, 2 stairs, 2 corner pavilions, 2 4-storey 18-bay blocks, open vaulted arch, columns, fountain)
-	"zbawiciela": 3400,
+	"zbawiciela": 8000,  # 2026-12-24: the hero of a reel, rebuilt with all four gables, both chapels and the column ring of the towers.
 	"zbawiciela_plac": 12000,  # Arcades, Plan C, the retained street shells, the NW corner house and the yard walls (2026-12-11).
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)
 	"mw_cen": 2100,  # 2026-11-26 (metro wells): the other stations' open wells, sunk; measured 1622 / 5530 / 2916 / 3048 / 1470 / 2353 / 824 in the order below
-	"mw_onz": 7200,
-	"mw_dasz": 3800,
+	"mw_onz": 9900,  # 2026-12-24: folded glass, seven lifts, the island and the three wall adverts, 9605 measured
+	"mw_dasz": 4400,  # 2026-12-24: folded glass and four lifts, 4150 measured
 	"mw_ratusz": 4000,
 	"mw_nsu": 1900,
 	"mw_poli": 3100,
@@ -859,7 +866,10 @@ const KNOWN := {
 	"burakowska_16": {"zfight": 289, "badnormal": 2}, "radoslawa_osiedle": {"zfight": 3}, "klopot_hotel": {"zfight": 1},
 	"burakowska_yard": {"zfight": 3},
 	# flues and dormers that stand on the houses' own measured roofs, which are not in this mesh (2026-12-23)
+	# rails of one colour crossing at the island's switches; the giant wall adverts hang on the city's own prefab blocks (2026-12-24)
+	"mw_onz": {"zfight": 59, "float": 98},
 	"koszykowa_35": {"float": 16}, "mokotowska_29a": {"float": 13},
+	"jaworzynska_4": {"float": 3}, "wyzwolenia_14a": {"float": 10}, "wyzwolenia_16": {"float": 5},  # 2026-12-24: the same, flues on the measured roof
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
