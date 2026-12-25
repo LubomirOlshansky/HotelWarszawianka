@@ -2028,6 +2028,9 @@ const INFO := {
 	"mokotowska_12": ["Mokotowska 12",
 			"Szary olbrzym z wieżyczką i apteką na dole, tuż przy placu.",
 			"A grey giant with a turret, and a pharmacy downstairs, right by the square."],
+	"the_nest": ["Piękna 49",
+			"Trzy szklane pudła krzywo jedno na drugim. Nos wisi nad chodnikiem.",
+			"Three glass boxes, stacked crooked. The nose hangs over the pavement."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -2359,6 +2362,7 @@ const PARTS: Array[String] = [
 	"nowowiejska",
 	"okolnik",
 	"mokotowska",
+	"the_nest",
 	"old_town",
 	"sad_najwyzszy",
 	"plac",
@@ -2386,6 +2390,7 @@ const PARTS: Array[String] = [
 	"row_235",
 	"row_236",
 	"row_237",
+	"aleje_mid",
 	"frascati",
 	"skyline",
 	"smolna_north",
@@ -3398,6 +3403,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
 	_run(&"_find_mokotowska", [])
+	_run(&"_find_the_nest", [])
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3451,6 +3457,12 @@ func _find_sites() -> void:
 	# Quiet houses that replace photo fronts: before the fronts they replace.
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
+	_run(&"_find_aleje42", [])
+	_run(&"_find_krucza51", [])
+	_run(&"_find_bracka16", [])
+	_run(&"_find_aleje30_32", [])
+	_run(&"_find_aleje21_33", [])
+	_run(&"_find_aleje11_19", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
@@ -3839,6 +3851,24 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_sad_najwyzszy", [s])
 			"zbawiciela":
 				_run(&"_build_zbawiciela", [s])
+			"aleje42":
+				_id = 0  # not tappable
+				_run(&"_build_aleje42", [s])
+			"krucza51":
+				_id = 0  # not tappable
+				_run(&"_build_krucza51", [s])
+			"bracka16":
+				_id = 0  # not tappable
+				_run(&"_build_bracka16", [s])
+			"aleje30_32":
+				_id = 0  # not tappable
+				_run(&"_build_aleje30_32", [s])
+			"aleje21_33":
+				_id = 0  # not tappable
+				_run(&"_build_aleje21_33", [s])
+			"aleje11_19":
+				_id = 0  # not tappable
+				_run(&"_build_aleje11_19", [s])
 			"zbawiciela_plac":
 				_run(&"_build_zbawiciela_plac", [s])
 			"buw":
@@ -5005,6 +5035,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_mokotowska_14", [s])
 			"mokotowska_12":
 				_run(&"_build_mokotowska_12", [s])
+			"the_nest":
+				_run(&"_build_the_nest", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
 			"smolna23":

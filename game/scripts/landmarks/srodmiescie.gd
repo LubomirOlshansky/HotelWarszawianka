@@ -3872,7 +3872,7 @@ const VITKAC_BASE := Color("#3f4042")
 const VITKAC_GLASS := Color("#2c3238")
 const VITKAC_SHOP := Color("#c9b48c")   # warm-lit shop windows behind the glass
 const VITKAC_TOP_GLASS := Color("#4a5a66")
-const VITKAC_ROOF := Color("#6c6353")
+const VITKAC_ROOF := Color("#62656a")
 ## The Bracka front's two ends (game coords, from the outline): the terrace's trees stand along it.
 const VITKAC_BRACKA := [Vector2(-358.7, 327.4), Vector2(-337.9, 391.8)]
 
@@ -4011,6 +4011,9 @@ func _build_vitkac(site: Dictionary) -> void:
 		_mullions(top, g + VITKAC_EAVE, g + VITKAC_TOP, 1.8, 0.05, VITKAC_BASE)
 		var lid := _largest(Geometry2D.offset_polygon(top, 0.6, Geometry2D.JOIN_ROUND))
 		_prism(lid, g + VITKAC_TOP, g + VITKAC_TOP + 0.45, VITKAC_BASE, VITKAC_ROOF.darkened(0.1), M_STONE, M_STONE)
+		# Chillers, ducts and louvred boxes over nearly the whole lid (3D view, 2026-12-25).
+		var lid_y := g + VITKAC_TOP + 0.45
+		_roof_plant(lid, func(_p: Vector2) -> float: return lid_y, 23, 1.6)
 	# The bar's terrace on the Jerozolimskie end, between the glass storey and the balustrade:
 	# cream parasols over low tables, dark sofas, square planters.
 	var deck := far - north * 2.2
