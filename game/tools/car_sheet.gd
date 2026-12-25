@@ -135,7 +135,7 @@ func _run(cars: Array, paint: Color, stripe: Color, wing: bool, out: String, mix
 			var v: Array = VIEWS[col]
 			var yaw := deg_to_rad(float(v[0]))
 			var pitch := deg_to_rad(float(v[1]))
-			var d := float(v[2])
+			var d := float(v[2]) * (1.8 if kind == "player_ogorek" else 1.0)  # twice a car's length
 			# Yaw 0 looks at the nose (the car faces -Z): the camera stands at -Z.
 			var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 			var target := Vector3(0.0, 0.6, 0.0)

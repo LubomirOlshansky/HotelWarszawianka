@@ -145,6 +145,9 @@ const HUMAN_LINES := {
 }
 ## The Palm is the finish when it is at most this far by road from her; else an ordinary one.
 const FIRST_FAR := 1600.0
+## The race offered after LATER to Kebabulo's call: this long by road, to the finish nearest the start.
+const NEAR_MIN := 600.0
+const NEAR_MAX := 1400.0
 ## She rolls up from about FIRST_BACK m behind; the prompt waits FIRST_WAIT s for the flash, or
 ## until the player is FIRST_AWAY m from her; she gives up rolling up after FIRST_ROLL s.
 const FIRST_BACK := 45.0
@@ -435,6 +438,9 @@ var _nudged := false
 ## `call_first(name, false)`: she stops behind the car held, says her line and waits with no prompt on
 ## screen for the choice card's pick (first10.gd): `first_start` or `first_decline`.
 var _quiet_call := false
+## The race on offer is the short one (`call_first` near), and the finish it was offered with.
+var _first_near := false
+var _near_goal: Dictionary = {}
 ## The result card's NEXT button: the rival it calls out (RIVALS' index, -1: none).
 var _next_rival := -1
 var first_race := false
@@ -832,7 +838,7 @@ func start_race(i: int, finish := {}) -> void:
 	_next_rival = -1
 	_rematch = {"i": i, "spot": [d.edge, d.lane, d.s], "car": car.global_transform, "finish": {}}
 	_start_node = graph.e_a[d.edge]
-	_finish = _first_finish() if first_race else finish
+	_finish = _first_finish(d) if first_race else finish
 	if first_race and not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
 		_finish = {}  # the player is far from the Palm (another stand's order): a nearer finish, the same tuning
 	if _finish.is_empty():
@@ -878,6 +884,20 @@ func _pick_finish(d) -> Dictionary:
 	if fits.is_empty():
 		return nearest
 	return fits[(_races * 7 + rival * 3) % fits.size()]
+
+
+## The finish nearest `d` in a straight line whose road there is NEAR_MIN to NEAR_MAX m ({}: none).
+func near_finish(d) -> Dictionary:
+	var from := Vector2(d.pos.x, d.pos.z)
+	var best := {}
+	var best_far := INF
+	for f in _finishes:
+		var road := graph.remaining(_distances(f["node"]), d.edge, d.s)
+		var far := Vector2(f["pos"].x, f["pos"].z).distance_to(from)
+		if road >= NEAR_MIN and road <= NEAR_MAX and far < best_far:
+			best = f
+			best_far = far
+	return best
 
 
 ## The roads' own distances to `node` (cached; the race sessions share the cache).
@@ -1661,7 +1681,11 @@ func _update_tags() -> void:
 # --- loop 3h slice 4: the guided first race ------------------------------------------------
 
 ## The Palm's finish (FIRST_FINISH), or {} if the map has none.
-func _first_finish() -> Dictionary:
+func _first_finish(d) -> Dictionary:
+	if _first_near:
+		if _near_goal.is_empty():  # kept, so the race ends where the card said
+			_near_goal = near_finish(d)
+		return _near_goal
 	for f in _finishes:
 		if f["name"] == FIRST_FINISH:
 			return f
@@ -1834,7 +1858,8 @@ func _cruise(d) -> void:
 ## the rival is unknown or no lane is near the car. `prompt` false (the choice card, first hour
 ## step 3): she stops behind the car held and says her line, with no prompt and no flash back; the
 ## card's START RACE is `first_start`, anything else `first_decline`; `first_stopped` says she is there.
-func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
+## `near`: a short race whose finish stays close (`near_finish`), not the Palm.
+func call_first(name := "Janusz z Paszatem", prompt := true, near := false) -> bool:
 	if state != State.CRUISE or _caller >= 0 or flying:
 		return false
 	var i := -1
@@ -1858,6 +1883,8 @@ func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
 	_call_up = false
 	_nudged = false
 	_quiet_call = not prompt
+	_first_near = near
+	_near_goal = {}
 	rival = i
 	print("first race: %s rolls up %.0f m behind (edge %d)" % [name, FIRST_BACK, spot[0]])
 	return true
@@ -2067,10 +2094,11 @@ func first_start() -> bool:
 	return true
 
 
-## Release the staged rival. The side ticket closes quietly when ignored or displaced.
-func first_decline(quiet := false) -> void:
+## Release the staged rival. The side ticket closes quietly when ignored or displaced. `cool`: she leaves the
+## player alone for a while, or her RACE prompt comes up seconds after they chose something else.
+func first_decline(quiet := false, cool := false) -> void:
 	if _caller >= 0:
-		_first_give_up(not quiet, false)
+		_first_give_up(not quiet, cool)
 
 
 ## The road distance in metres from the first race's rival (the one rolling up, or Janusz z Paszatem where
@@ -2083,7 +2111,7 @@ func first_route_m() -> float:
 	if i < 0 or i >= _drivers.size():
 		return -1.0
 	var d = _drivers[i]
-	var f := _first_finish()
+	var f := _first_finish(d)
 	var m := INF
 	if not f.is_empty():
 		m = graph.remaining(_distances(f["node"]), d.edge, d.s)

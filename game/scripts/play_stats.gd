@@ -84,8 +84,8 @@ const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOO
 ## seconds the car moved with the view N m tall (follow_camera.gd VIEWS, check_stats keeps them the same;
 ## no heli, boat, bike or street view), `zoom_moves` the times the player changed it, `zoom_wants` the
 ## times they asked for closer with no closer step left.
-const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT,
-		"zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
+const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
+		"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
 		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT}
 ## A knock that takes this much speed (m/s, 18 km/h) is a crash; one crash per CRASH_GAP s of scraping.
 const CRASH_MS := 5.0
@@ -117,7 +117,8 @@ const EVENTS := {
 			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
-	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING,
+			"door_m": TYPE_INT, "helps": TYPE_INT},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	## Android safety (2026-12-22): an earlier launch that never got to the game (launch_mark.gd): the loading
 	## `stage` it had reached, its `seconds` from the start, `how` left (in the background when it ended)
@@ -130,6 +131,10 @@ const EVENTS := {
 	## at most UI_TAP_MAX times a button; and each hint (hints.gd) going up and down (`how` shown,
 	## done, timeout, cut).
 	"ui_tap": {"what": TYPE_STRING, "locked": TYPE_BOOL, "t_play_s": TYPE_INT},
+	## PLAY NOW on the full map (F 2026-12-25; does opening the map lead to a mission?): `how` shown (once an
+	## opening), start or drive, the big card's mission `id` (its QUESTS row) and `slot`, why it was offered
+	## (near, other, untried). The number to watch: map openings followed by an activity_start within two minutes.
+	"play_now": {"how": TYPE_STRING, "id": TYPE_STRING, "slot": TYPE_STRING, "t_play_s": TYPE_INT},
 	"hint": {"id": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
@@ -139,8 +144,8 @@ const EVENTS := {
 	"session_end": {"minutes_played": TYPE_FLOAT, "km_driven": TYPE_FLOAT, "zl_earned": TYPE_INT, "runs_done": TYPE_INT,
 			"heli_pct": TYPE_INT, "how": TYPE_STRING, "activity": TYPE_STRING, "district": TYPE_STRING,
 			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING,
-			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT,
-			"zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
+			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
+			"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
 			"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT,
 			"exit": TYPE_STRING},
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
@@ -148,10 +153,12 @@ const EVENTS := {
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	## Fix 3e (2026-12-10): with the governor's CPU work per frame (`cpu_ms`), its levels (`governor`,
 	## "g2_c2", "_held" when a manual level or a test holds it) and the frame's triangles (`tris`).
+## Where it was read (the A36 slowdown, 2026-12-25): PLACE from crumbs(), slugs only.
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
 			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT,
-			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT},
+			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT, "vehicle": TYPE_STRING, "activity": TYPE_STRING,
+			"district": TYPE_STRING, "sector": TYPE_STRING, "venue": TYPE_STRING},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
@@ -241,6 +248,8 @@ const CHECKPOINT := 15.0
 ## The crash and hang crumbs (architecture audit C1, 2026-11-30): where the player was at the last
 ## checkpoint, written into it and sent with a lost session's end. Slugs only, never a position.
 const CRUMBS := ["activity", "district", "vehicle", "sector", "worker", "venue"]
+## The crumbs an `fps_sample` carries, so a slow phone names its place (the sector is a 512 m map cell).
+const PLACE := ["activity", "district", "vehicle", "sector", "venue"]
 ## The settings flag file for F's own devices: the DEV page's "test device" toggle sets
 ## settings `test_device`; PostHog's filter drops events with `test_device = true`.
 ## A string property: a short slug, so no free text (a name, a sentence) can leave by mistake.
@@ -842,6 +851,12 @@ func _ui_tap(what: String, locked: bool) -> void:
 	track("ui_tap", {"what": what, "locked": locked, "t_play_s": int(_play)})
 
 
+## full_map.gd `play_noted` (play_start.gd joins it): PLAY NOW shown or used.
+func play_now(how: String, offer: Dictionary) -> void:
+	if _begun:
+		track("play_now", {"how": how, "id": str(offer.get("id", "")), "slot": str(offer.get("slot", "")), "t_play_s": int(_play)})
+
+
 func _foreground_ms() -> int:
 	return _launch.foreground_ms + (Time.get_ticks_msec() - _foreground_start if _foreground_start >= 0 else 0)
 
@@ -1104,6 +1119,11 @@ func _context(event: String) -> Dictionary:
 		fields.merge({"crashes": _crashes, "tows": _tows, "steer": steer_name(), "first_turn_s": _first_turn_s,
 				"handling": int(settings.handling) if settings != null and "handling" in settings else 0,
 				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants})
+		# The player left during the first delivery: how far the customer still was (absent otherwise).
+		var first_jobs: Variant = _first10.get("jobs") if is_instance_valid(_first10) else null
+		var left := int(first_jobs.first_left()) if is_instance_valid(first_jobs) and first_jobs.has_method("first_left") else -1
+		if left >= 0:
+			fields["first_m"] = left
 		for i in _zoom_s.size():
 			fields["zoom_%d_s" % int(FollowCamera.VIEWS[i])] = _zoom_s[i]
 	return fields
@@ -1262,7 +1282,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier", "heli"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
@@ -1569,14 +1589,19 @@ func _second() -> void:
 		var total := 0.0
 		for f in _fps:
 			total += f
-		track("fps_sample", {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
+		var sample := {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
 				"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
 				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play,
 				"cpu_ms": float(governor.get("cpu_ms")) if governor != null else 0.0, "governor": governor_name(),
 				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 				"worst_ms": _worst.max(), "hitches": _hitch.reduce(func(a: int, b: int) -> int: return a + b, 0),
-				"heat": Thermal.status()})
+				"heat": Thermal.status()}
+		var at := crumbs()
+		for k: String in PLACE:
+			if at.has(k):
+				sample[k] = at[k]
+		track("fps_sample", sample)
 
 
 ## The heli's landing: where (district, roof or ground) and how long the flight was.

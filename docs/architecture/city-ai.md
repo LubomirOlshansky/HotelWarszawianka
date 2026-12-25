@@ -335,7 +335,7 @@ traffic Driver because the campus paths are not in the lane graph.
 
 - **One MultiMesh, about 60 walkers** (`MAX`, scaled by quality), legs swung in `actor.gdshader`.
 - **Fixed slots in the same MultiMesh** are rented by other systems for +0 draw calls:
-  `set_fixed` (trap officers, guards), `set_guest` (city life), `set_stop` (bus stops),
+  `set_fixed` (trap officers, guards), city life's guests, `set_stop` (bus stops),
   `set_scene` (crash scenes). The slot ranges are agreed by hand today (tech-debt TD-6).
 - **Crowds, packs, fans, wellness** draw still or looping figures in the same person mesh and
   material. They switch on by the game clock and place (`hours`, weekdays).

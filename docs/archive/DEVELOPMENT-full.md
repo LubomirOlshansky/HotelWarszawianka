@@ -5503,6 +5503,27 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
+road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
+between two OSM ways: 377 places. Lanes that go on are paired through the graph's links, their lines run
+through and drift over the widening asphalt, and only the lane that opens or closes starts or ends, by
+paint. 615 lane-graph edges bend with them, so traffic and the race line drive the drawn lanes: kept
+lanes that jump over 1 m went 510 -> 126. Left alone: 52 with lanes on top of each other, 46 without
+lines, 10 whose lines lie off the lanes, 19 others (Karowa's hand-made double line) (`--list` names each). The map keeps `lane_lines`
+(`done` = nodes seen, `ends` = where a line may start or stop; street_pass rule L2 reads it).
+`tools/road_layers.py` now also moves kerbs: the November taper passes widened asphalt and left the old
+kerb standing in it at about 640 stretches (7.4 km); 637 go to the edge with their gutters, edge lines
+and drops, and kerbs buried in a tram bed (Prosta, Królewska) come out to the asphalt. Markings
+18952 -> 19044 (34 of them yellow kerb lines at stops); a lane that would bend into a stop's shelter or a parked car stays (lots.json names the cars by their place in the list, so none may leave it), as do four on ledges (`LEDGES`). Ratchets: line jogs 26 -> 22, lines under zebras 4 -> 0, edge lines across kerbs
+89 -> 91 (two at slip-road tips, their kerb is now on the asphalt).
+
+**Rondo Radosława (2026-12-23, a reel place)**. `tools/radoslawa_ground.py` (a stamped post-pass,
+`check_post_passes`, before varso_lot) plants the tree belts round the roundabout that the laser scan
+lacks (208 trees: `trees3d` 311,472 → 312,720 values, `trees3d_crown` 51,912 → 52,120), parks 43 cars
+(`parked` 22,456 → 22,628), narrows the garage drive under Babka to 5 m, gives the service way over
+Arkadia's plaza the plaza's tone and drops a hoarding round nothing. ao.bin and lights.bin re-baked.
+[The area record](../areas/radoslawa.md).
+
 **Plac Powstańców Warszawy as finished in September 2026 (2026-12-23).** `tools/powstancow_square.py`
 lays the maze's golden gravel, its granite walk and four paving stripes (`surfaces` 1634 -> 1641), tones
 22 mapped walks and plants 54 young trees in rows (`trees3d` 309030 -> 309354, `trees3d_crown` 51505 ->
@@ -5515,7 +5536,9 @@ last of the road post-passes (after quay_water), fits the layers that separate p
 into `gutter` strips (4487; edge lines 5605 -> 1618), 47 lane lines ended before a sideways jog, 8 kerb
 tails gone, 372 km of painted lanes given `track` strips (5526). Markings 13427 -> 19485. The game lays
 `track` and `gutter` as strips of the road's asphalt (map_builder.gd L_TRACK, L_GUTTER) that
-ground.gdshader darkens: same mesh and material, no draw call. road_smooth's ratchets went down with
+ground.gdshader darkens: same mesh and material, no draw call. Since 2026-12-24 both are cut to the
+asphalt that is really laid (`_wear_strip`: they carry the road's colour, so past it they painted
+tarmac over kerbs and paving) and a track ends where a gutter begins; `check_drape` measures it. road_smooth's ratchets went down with
 it (line jogs 28 -> 26, edge lines across kerbs 413 -> 89).
 
 **Marszałkowska street furniture pilot (2026-12-21).** The furniture post-pass writes 44 lamp
@@ -5537,6 +5560,13 @@ quay, 6102's stub to the gone barge), 6104 laid 1.2 m inside the tread, one scan
 the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`water`, -23.13) replace
 the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
 behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
+
+**The boulevard by the Syrenka (2026-12-23)**. `tools/bulwar_syrenka_ground.py` (a stamped post-pass after
+quay_water) moves the river's edge south of the water station out to the green bank's foot (orthophoto), splits
+that `shore` run into a natural and a quay (`q`) run (356 -> 357), adds 32 `areas` (plaza bands, garden paving,
+lawns; 13833 -> 13865), hides the living street and four walks over the plaza (`hide`) and one `sand` strip of stones (366 -> 367). The counts in check_map_data.py are unchanged.
+The levels are map_builder.gd SUNKEN `bs_*` and `quay_water_bs_*`. Guards: `check_map_data` "syrenka boulevard",
+`check_post_passes`, `check_quay_walls.gd`.
 
 **Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
 (a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
@@ -5609,6 +5639,10 @@ tunnel). F's aerial showed only ~35 brightness levels between the real lot and i
 surfaces, carriage, roads and paths (lots #8a8783, aisles #7f7c79, paving and walks #b0aeac).
 On main with Varso's lots the counts rise from 1,527 to 1,533 surfaces, 11,985 to 12,093
 markings, 3,355 to 3,357 symbols and 5,358 to 5,371 lamps (10,716 to 10,742 values). `tools/check_map_data.py` records them.
+
+The Praga bank at the footbridge (2026-12-24, `tools/kladka_ground.py`): four `park` floors where the bare
+ground showed grey, 147 trees and 125 bushes. Counts: trees3d 313104, trees3d_crown 52184. The footbridge's
+own line (`tools/kladka.py` version 3) puts both seat bays on the south-east side.
 
 **The walk check's baseline (TD-31 phase 1 PR 1, 2026-12-03)**: `game/tools/check_walk.gd` (verify step `walk`, smoke) walks every lane of the lane graph at 0.5 m (1,082,226 samples a path) and across every deck and approach piece every 5 m, on the runtime and the prebuilt index, plus six named regression probes (PT-41's slit, Poniatowski's west strips, Świętokrzyski's pylon joint, the W-Z tunnel hole). Findings are kept per 20 m cell and kind in `tools/check_walk_baseline.json`; a new cell or a worse one fails, `-- --record` re-records. Main 0e655515 (findings / cells): FALL 2 / 1 (Most Poniatowskiego, 926.8, -130.2, 1.29 m), HIDDEN 1,390 / 333 (falls only the per-frame `STRIP` search catches; deck 29, Most Łazienkowski, up to 18.1 m), GRADE 105 / 105, HOLE 20,190 / 438 (drawn ground off the asked ground by over 0.10 m outside tunnels), LEVEL 60 / 4 (Andersa by the map's north edge 6.5 m; 919.9, 15.6 0.57 m), SAG 31,136 / 1,384 (traffic's 8 m centreline samples off its lane's surface by over 0.10 m), CROSS 4 / 2 (deck 14 at -2429.8, 940.7; deck 4 at 496.0, -1451.5), PROBE 42 / 5, PATHS 0, NAN 0. About 85 s for both paths on one core; the runtime planted-gap selftest (a 2 m cut in deck group 8 must fail) about 50 s more. Phase 1's later PRs bring FALL, HIDDEN, CROSS, LEVEL and PATHS to 0 (docs/design/heights.md).
 
@@ -5788,7 +5822,7 @@ collider holds them and the openings keep their width), and not on the stadium's
 gates) or a line drawn by a placed style. Classic ignores both keys: its per-sector hashes are main's.
 
 **Fence hazards trial (2026-12-20)**. Gate stamp v3 covers crossing ways as well as line
-eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m and 611
+eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m (2026-12-22, Karowa convent garden private: 853 lines, 371 gaps over 948.7 m) and 611
 decorated ends after a fresh replan. The terrain-backed `barrier_tiers` pass records trial answers
 under `fv2` (704 lines and 371 gaps with the tier rules; `barrier_tiers.py --check` prints today's counts).
 It also stores separate structural heights for the protective rails and parapets whose source
@@ -6165,7 +6199,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | --- | --- |
 | `--promo-at=X,Z[,T]` | videos: two trams (one up Marszałkowska, one east along the Aleje two seconds later) and a bus up Marszałkowska, placed rolling so they pass X,Z about T s (default 6) after the start; prints `promo:` (F, 2026-11-19, teaser 2) |
 | `--pigeons-at=T` | videos: Plac Zamkowy's tourists and pigeons stay awake wherever the player is, and the flock bursts up T s after the start (F, 2026-11-19, teaser 3) |
-| `--season=summer` | videos: green summer crowns (shader global `tree_season`), until the season module sets it from the date (F, 2026-11-20, teaser 4) |
+| `--season=summer` | videos: green summer crowns (shader global `tree_season`), until the season module sets it from the date (F, 2026-11-20, teaser 4) . Also takes the whole Christmas set away (trees, rink, stalls, light figures, their colliders and people; `weather.gd` `xmas_on`, 2026-12-24); `--season=winter` always has it |
 | `--scoot-gang=X,Z[,T[,DIR]]` | videos: a pack of five Kukuryźnik riders on the footway nearest (X, Z), T s after the start (default 3), DIR -1 against the path (F, 2026-11-21, teaser 4) |
 | `--people=N` | videos: the walkers' target N whatever the quality and traffic level (at most pedestrians.gd MAX, 60) (F, 2026-11-21, teaser 4) |
 | `--palace-lights=ID` | the Palace of Culture's night lighting forced to one row of `data/palace_lights.json` (`independence`, `parade`, `christmas`...; `gold` the nightly gold), whatever the date (2026-11-07) |
@@ -6178,6 +6212,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--at=x,z` | start at map coordinates (metres, +x east, +z south), on top of a bridge deck if there is one |
 | `--heading=deg` | the car's heading at the start (0 north, 90 east), for testing: with `--demo` it drives off that way |
 | `--nohud` | hide the controls |
+| `--no-circles` | 2026-12-23: the circles of light on the ground (missions, jobs) and the people waiting in them are not drawn, for stills and reels of the plain street |
 | `--left-handed` | accessibility (2026-11-01): the left-handed layout for this run (the pedals, the horn and the helicopter's pads bottom left, the stick's side and Classic's strip on the right, the credit line bottom right), as Settings → DOSTĘP → "Dla leworęcznych" sets it; for shots (`tools/check_hud.gd` checks it) |
 | `--color-safe` | accessibility (2026-11-03): colour-safe markers for this run, as Settings → DOSTĘP sets them: the HUD's green and red tinted, the drop-off ring blue, the rescue pickup's ring dashed and the race ring chequered (`beacon.gd`); for shots |
 | `--pin=X,Z` | the road arrow (2026-12-03): a picked place at X,Z as the active target (main.gd `quest_pin`) once the world is up, so the edge arrow follows the road route there (`target_route.gd` guide point, the turn hint); for shots with `--at= --heading=` (dev_harness.gd) |
@@ -6211,7 +6246,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--promo-delay=S` | F 2026-11-21: place the `--promo-at` actors S s after the start (a long `--skip` clip) |
 | `--promo-parts=LIST` | F 2026-11-21: which `--promo-at` actors come (tram-up, tram-east, bus, police; default all) |
 | `--promo-heli=X,Z,TX,TZ,ALT[,SHARE[,SCALE]]` | teaser 5 (F, 2026-11-21): a second helicopter for a promo shot, ALT m over (X, Z), flying itself towards (TX, TZ) at SHARE of top speed (0.6), drawn SCALE times its size (1), its beacon and strobe on at night, no searchlight |
-| `--reel=play,NAME[,TOP]` | a gameplay reel's take (promo_play.gd): `heli` (with `--heli --at=-440,-540`), `pick` (the hook on Aleje Jerozolimskie by the palm, with `--heli --at=260,-950`; `pick,X,Z,DEG` elsewhere), `land` (its last 150 m, with `--heli --at=67.7,-838.1`), `kebab` (with `--kebab=N`), `police,TOP,X,Z,X,Z...` (with `--police=N`), driven at most TOP km/h on the real controls; with `--nosave`, `--quit-after N` |
+| `--reel=play,NAME[,TOP]` | a gameplay reel's take (promo_play.gd): `heli` (with `--heli --at=-440,-540`), `pick` (the hook on Wisłostrada by the Karowa steps, with `--heli --at=260,-950`; `pick,X,Z,DEG` elsewhere), `land` (its last 150 m, with `--heli --at=67.7,-838.1`), `kebab` (with `--kebab=N`), `police,TOP,X,Z,X,Z...` (with `--police=N`), driven at most TOP km/h on the real controls; with `--nosave`, `--quit-after N`. `AW_ONLY="14.7-18,38.7-42"` in the environment draws only those movie seconds |
 | `--hud-safe=TOP,BOTTOM` | videos: shares of the screen's height kept free of the HUD (Instagram's own buttons), e.g. `0.13,0.22` on 1080x1920 |
 | `--reel=saski[,START][,quit]` | the Pałac Saski reel (F, 2026-12-03; docs/saski-reel/README.md): promo_reel.gd's posed car and camera on the reel clock, t 0 START s (6) after the game is up (printed as `reel: t 0 at frame N`); `quit` stops after one 12 s loop. Pair with `--era=` (runtime city only) |
 | `--heli-stick=X,Z` | the L-shaped map loop (2026-10-31): the helicopter's stick held towards that world direction (x east, z south; length up to 1) the whole run, for screenshots of the clamp along the map's outline (with `--heli --at=`) |
@@ -6271,7 +6306,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--vipkac=shop` / `--vipkac=drop` / `--vipkac=call` / `--vipkac=client` / `--vipkac=0` / `--vipkac-log` | 2026-12-03: Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): Klaudia or Fabian met in person a second in; Klaudia rings at once; picked up at the door and Pani Bożena rings at once; neither questline; the `vipkac_shop:` and `vipkac_drop:` log lines (the run's stages, the bumps, the pay and result). Verify step `vipkac-run` plays the shopper with the autopilot |
 | `--drift=osemka` / `--drift=osemka:bot` / `--drift=osemka:pose:H:B` / `--drift=0` | 2026-11-27: Bokiem na Narodowym, the grey box (drift_stadium.gd, docs/design/critique-drift.md section 4): straight into the drift practice on the stadium floor (Ósemka) a second after the city is built (the same as the DEV page's BOKIEM button); `bot`: the decent bot (drift_bot.gd) drives every run (verify step `drift-run`, shots with smoke and marks); `pose:H:B`: the car stands still at the first point of the line whose course is H° (rotation.y) with B° of slip on the bend's side, for the wedge's shots (change 4: 20, 40, 60° at 0, 90, 180, 270°); a last `:top` starts in WIDOK Z GÓRY (`--drift=osemka:pose:0:40:top`); `:wide` (2026-11-27, PR 2) frames the whole stadium from the iso side for shots of the venue (pitch 30°, view 150 m; with `:top` from above, 200 m), e.g. `--drift=osemka:bot:wide`; `0`: none. Any of them logs `drift:` lines (the visit, each bank, loss, zone and flick, `run over: total N (linia, kat, styl) ...`, and the frame's draw calls, live puffs and marks once 6 s into a run; PR 2 adds the level and its smoke cap, crowd and flames) |
 | `--drift=quest` / `--drift=quest:bot` / `--drift=final:bot` | 2026-11-27: Bokiem na Narodowym PR 3, the side quest (drift_event.gd, docs/design/drift-narodowy.md 0b.5, critique-drift.md 7, 8, 11): `quest` forces the gate open (no night meet needed) and Darek rings 1.5 s after the city is built; `quest:bot` plays the whole quest by itself: the call and the offer answered (the kit's autopilot taps), the car put in the gate's ring at "Parking pod Narodowym" a second later, the warm-up, qualifying and the final driven by the decent bot, every stadium card pressed (PONÓW up to twice on a short run, WYJDŹ on a lost final), ending with `drift: quest over: won|lost|out, paid N zł, qualifying N runs (best N, cut N), final N to N` (verify step `drift-quest`); `final:bot` the same as a rematch, straight to the final (shots of the tandem). Logs `drift:` lines for the call, the gate, the warm-up, each qualifying run, each final run (`final: run N over: you N, Hrabia N (contacts, gifts, close s)`) and the tandem's words (`tandem: close|contact|away|gift`) |
-| `--closed-race=go` / `--closed-race=bot` (each with `:rivals:N`, 1 to 7, and `:course:ID`, e.g. `koszyki_loop`, the track seen from behind the car; `:look:0` without its street level; `:above` the same race from above) / `--closed-race=0` | 2026-12-22: closed-city racing's test version (closed_race.gd): `go` puts the car on the Palace loop's grid 1.5 s after the city is built (the same as the DEV page's TOR / TRACK button); `bot` turns `--autopilot` on, a driver like the rivals' drives the player's car for the two laps and the result card is left; prints `closed race: home, place ...` with every time |
+| `--closed-race=go` / `--closed-race=bot` (each with `:rivals:N`, 1 to 7, and `:course:ID`, e.g. `koszyki_loop`, the track seen from behind the car; `:look:0` without its street level; `:above` the same race from above) / `--closed-race=go:course:ID:walk:STEP[,FROM,TO]` (with `--out=DIR`) / `--closed-race=0` | 2026-12-22: closed-city racing's test version (closed_race.gd): `go` puts the car on the Palace loop's grid 1.5 s after the city is built (the same as the DEV page's TOR / TRACK button); `bot` turns `--autopilot` on, a driver like the rivals' drives the player's car for the two laps and the result card is left; prints `closed race: home, place ...` with every time. `walk` (2026-12-24, race_walk.gd): no race, the car is put down every STEP m of the lap (FROM to TO), the race camera's pictures ahead, left and right and `walk.json` go to `--out`, then the game quits; needs a renderer (tools/race_street.py runs it) |
+| `--bus-tour=stand[:ID]` / `go[:ID[:METRE]]` / `bot[:ID[:METRE]]` / `1` / `0` (ID `trakt`, `szklo` or `praga`) | 2026-12-25: the sightseeing bus (bus_tour.gd), about 1.5 s after the city is built: the car in the circle beside the parked bus; a tour under way, from that metre of its way; the same driven by the game to its receipt; only the log and the stops open at once; none at all |
 | `--wedding-quest=on` / `call` / `go` / `zamkowy` / `rynek` / `brama` / `karowa` / `most` (2026-12-24) / `convoy1` / `convoy2` (each with `:bot`, and `:bot:alone`) | 2026-12-23: one convoy leg of the wedding quest (wedding.gd), about 1.5 s after the city is built; without the flag the quest is not in the game. `on`: Krzychu calls by the clock; `call`: he rings at once; `go`: it starts; a stop's name: it starts standing there. `:bot` turns `--autopilot` on and a driver that knows the way drives the player's car; `:alone` is the same drive and traffic without the convoy, the other half of a bench; prints `wedding: convoy1 over in ...` |
 | `--chairs=gp` (with `:bot`, `:seed:N`, `:feel:kick\|roll`, `:steer:slide\|point`, `:track:tour\|oval`, `:zoom:N`, `:league:gentle\|staz\|etat\|zarzad`, `:items:0`, `:hazards:0`) / `--chairs=0` | 2026-11-30: Open Space Grand Prix, the office-chair race's grey box (chair_race.gd, chair_match.gd, chair_sim.gd; docs/design/chair-race.md as changed by the critique of 2026-11-30): `gp` goes straight to the grid 1.5 s after the city is built (the same as the DEV page's KRZESŁA / CHAIRS button), the thumbs drive; `bot`: the decent script drives chair 0 and the view closes 2 s after the card (verify step `chairs-run`); `seed`: the race's seed (else a random one); `feel`: `kick` (the default: free swivel, kicks in a stride rhythm, a held thumb auto-kicks) or `roll` (the coffee meter); `steer`: `slide` (the default: the left thumb's slider) or `point` (the chair turns to where the left thumb points); `track`: `tour` (the default, 132 m, 3 laps) or `oval` (42 m, 7 laps, chevron pads); `zoom`: 12 to 20 px a metre (default 16); `league`: the rivals' skill (else the gentle league until the first win of the session, then ETAT); `items:0`, `hazards:0` (2026-12-03, PR 2b): the in-trays and their items, or the hazards (soft props, the cake, the lift lobby's paper and person, lap 3's fog), off for the session (both on by default, the kick feel on the tour); `0`: the race is not joined at all |
 | `--chairs=door` (with `:bot`, `:hold` and the race options of `gp`) / `--chairs=lobby` (the same) | 2026-12-03, PR 3a (chair_race.gd, chair_lobby.gd; chair-race.md 13.9): `door` puts the car on the Spire's staff-door ring on the service drive off Łucka (`RING`, -2712.5, 237.6, facing east; `--at=` and `--heading=` win) and prints the probe 4 s after the join (`chairs: probe: ...`: the ring in play, the nearest lane of any kind and of the connected graph, a route from Łucka, solids between the ring and the door and along the drive in from Łucka, the car, the pill and its gate); with `:bot` it waits up to 30 s for the WEJDŹ / GO IN pill, presses it and plays the visit (the lobby, RACE, the lift, a race by the decent script, the payslip, LIFT DOWN, Zenek's goodbye; verify step `chairs-door` on the prebuilt city); `lobby` goes straight into the lobby 1.5 s after the join (`:bot` plays the visit the same way); `:hold` keeps a scripted race's card and payslip up (shots). With `--chairs-log`: the lobby, the fund, each GO's slot, the pay with the wallet before and after, the records. `--nosave` as always: a visit writes the day's slots, the league ladder and the records only in a real save |
@@ -6315,6 +6351,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
 | `--film-rain[=AMOUNT[,PARTS]]` | the filming rain (film_rain.gd) for reel takes at Max: drops in the city's space instead of the flat streaks; AMOUNT 0..1 (0.45 when left out), PARTS any of `s` air, `l` lamps, `h` headlights, `p` splashes, `r` rings (all when left out). Use with `--wet-hold=0.45,1`; never on a phone (F 2026-12-22) |
+| `--reel=mlotek[,START][,WORDS]` | the Młotek light reel (promo_reel_mlotek.gd lists the words); the final take is `scratch/mlotek-reel/film.sh` |
+| `--mist=PERCENT[,day][,ground=Y][,depth=M][,loop=S][,back=N]` | a light low night mist over any filmed shot (promo_mist.gd) |
 | `--reel=still,NAME[,START]` | a still-shot reel's cast from `data/still_reels/NAME.json` (still_reel.gd; its header has the file's format), from second START; use with F's `--cam` frame, `--game-clock --clock=`, `--no-traffic --people=0 --crowd=0 --bikes=0 --life=0 --place-scenes=0 --no-parodies`; it prints `still reel: layout OK` or what touches. Environment `AW_SS=2` draws the city at twice the picture's size and scales it down. A take is `frames` long and closes on itself (Karowa: 733 frames at 30 fps) |
 | `--film-splash[=AMOUNT[,PARTS]]` | the wheels' water on a wet street (film_splash.gd) for reel takes at Max: a light spray, a stronger one in puddles, wet tracks; AMOUNT 0..1.5 (1 when left out), PARTS any of `d` drops, `m` mist, `t` tracks, `o` the other cars (all when left out). Needs a wet road (`--wet-hold=0.45,1`); never on a phone (F 2026-12-22) |
 | `--snow-road=X` | the roads this snowy (0..1) for the run: weather.gd `snow` (the car's grip, brakes, wheelspin and tail swing, the snow trail, the town's traffic slower and sliding, crash scenes sooner); the DEV row "Śnieg na drodze" sets 1 for the session (F 2026-12-11) |

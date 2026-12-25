@@ -1,0 +1,39 @@
+{
+ "checked": "2026-12-25",
+ "source": "barborka.pl, map and timetable of the Karowa stage, 12 December 2026",
+ "streets": {
+  "Karowa": {
+   "bus": [],
+   "contraflow": [
+    "car"
+   ]
+  },
+  "Wiadukt Markiewicza": {
+   "bus": []
+  },
+  "Browarna": {
+   "bus": []
+  }
+ },
+ "closed": {
+  "why": "Rajd Barborka, evening stage: up over the viaduct, round the barrels at both ends of Karowa",
+  "allow": [
+   "hero",
+   "next",
+   "coupe"
+  ],
+  "whole": true,
+  "paved": [
+   [
+    -397,
+    -964,
+    14
+   ],
+   [
+    -283,
+    -1049,
+    15
+   ]
+  ]
+ }
+}

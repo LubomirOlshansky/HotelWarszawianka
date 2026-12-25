@@ -1,0 +1,10 @@
+{
+ "checked": "2026-12-24",
+ "source": "polin.pl, how to get here (buses 111 and 180, stop Nalewki Muzeum); centrum.json for one-way and widths",
+ "streets": {
+  "Mordechaja Anielewicza": {"bus": ["111", "180"], "note": "Both lines stop here, the museum's own stop. The only bus street in the frame."},
+  "Józefa Lewartowskiego": {"bus": [], "note": "A quiet two-way street by the lawn, no bus."},
+  "Karmelicka": {"bus": [], "note": "Two-way, no bus north of Anielewicza."},
+  "Ludwika Zamenhofa": {"bus": [], "note": "Two-way, no bus in the frame."}
+ }
+}

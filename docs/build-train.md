@@ -38,8 +38,8 @@ and then it has to be fast. "Train" below means one such build. The order of wor
 3. **The gate**, on the Mac: `tools/release.sh --ref=origin/BRANCH --notes=DIR`. Before touching
    the folder it refuses without CI evidence for that exact commit (`release_evidence.py`: the
    newest completed verify is green, and the nightly on the commit is green or red only on lines F
-   allowed in `tools/release_known_red.txt`). Then it re-bakes and runs the local steps on the Mac
-   (the long ones are already proven by that nightly; `streaming` only with `--thorough`).
+   allowed in `tools/release_known_red.txt`). The local steps are not run again (2026-12-25): that
+   nightly proves every one but `streaming`, which `--thorough` runs on the Mac with all the others.
    Extra steps, only when their files changed since the last build, each result on the release page:
    - `lane_graph.gd`, `traffic.gd`, `race_*.gd` or `tools/lane_links.py`: `tools/race_bench.sh` against
      `game/data/race_bench.json` (#762, #841), and one REWANŻ run: lose, press REWANŻ, both cars back
@@ -93,18 +93,48 @@ phones. Measured on build 22: GitHub 1 h 43 min, the Mac gate about 2 h.
 | the local steps once more in the Mac gate | the Mac | yes: the nightly on the same commit proves all of them but `streaming` |
 | the city bake | the Mac | yes: CI bakes the same city on Linux; its look has to be compared once |
 | the Android app | the Mac | yes: a cloud container built a real one on 2026-12-22 with a test key |
-| the iPhone app | the Mac | to be tried: GitHub's Macs are free for a public repo, with 3 cores, 7 GB of memory and 14 GB of disk |
+| the iPhone app | the Mac | yes, all but the signature: GitHub's Mac built it on 2026-12-25 |
 | phone comparisons, looks on Metal, reels | the Mac | no: they need the phones on a cable or a real Apple GPU |
 
-The order, nothing of it built yet, and nothing before build 23 is out:
+The order (1 and 2 are built, 2026-12-25; F answered 3 the same day: the Mac signs and uploads, no
+key goes to GitHub):
 
-1. `tools/release.sh`: drop the repeated local steps and keep CI's results in their place; let one build
-   be gated, tried on the phones and then uploaded as the same files (today the upload run bakes and
-   builds again); refuse `--skip-bake` for iOS on a folder that holds Android's bake (its fences differ).
-2. A `release` workflow that bakes and builds both apps on GitHub **without any store key**. It shows
-   the time, the disk and whether the look matches.
-3. F decides about the signing keys. They would be secrets of a GitHub environment that asks for F's
-   approval on every run, never plain repository secrets, because the repo is public. Without a yes the
-   Mac only signs and uploads what GitHub built.
+1. `tools/release.sh` drops the repeated local steps (CI's results are the gate) and refuses to make
+   an iPhone app from a folder that holds Android's bake.
+2. The `release` workflow (`.github/workflows/release.yml`) bakes and builds both apps on GitHub
+   **without any store key**. Below.
+3. `tools/release.sh --github` starts that workflow for the release branch, fetches the apps, signs
+   them on the Mac and uploads them. `--run=ID` uploads the same files again after a failed upload.
+   **Opt-in until it has passed on the Mac**: sign with `--no-upload` first, then it becomes the default.
 4. A second Mac only if the phones and the reels still get in each other's way after that. Never connect
    one to this repo as a self-hosted runner: a stranger's pull request could run code on it.
+
+### The `release` workflow, measured on 2026-12-25
+
+Two runs, 22 and 18 minutes from start to both apps, with free runners at once. GitHub's standard runners cost nothing for
+a public repo. The summary of every run has these numbers again (`tools/runner_usage.py`).
+
+| Job | Time | Peak memory | Disk added at the peak |
+| --- | --- | --- | --- |
+| city, iPhone fences (Linux, 4 cores, 16 GB) | 18 min | 4.5 GB | 1.1 GB |
+| city, Android fences (Linux) | 15 min | 4.5 GB | 1.0 GB |
+| Android app, 368 MB AAB, test key (Linux) | 2.5 min | 5.3 GB | 5.2 GB |
+| iPhone app, unsigned Release archive, 420 MB, Xcode 26.6 (Mac, 3 cores, 7 GB) | 3.5 min | 4.4 GB | 2.5 GB |
+
+The city baked on GitHub's Mac takes 23 min, so it is baked on Linux. `compare_mac_city` bakes it on both
+and compares every saved mesh, collider and scene (`tools/city_compare.py`): 6,730 of 6,731
+hold the same. The one that differs is The Tides' irregular window pattern (a rounding of `sin()`), listed as
+known in that script. GitHub's Mac stood in for F's here.
+
+What it does not prove: the signatures, an upload, and the look on a phone.
+
+### What GitHub needs for a store build
+
+- **The apps stay private.** The repo is public, so an app is kept only encrypted to a key that
+  exists on the Mac (`tools/release_github.py`), for 5 days, and only when a build number is given.
+- **Once, on the Mac:** `python3 -I tools/release_github.py setup --stats-key=game/data/stats_key.json`.
+  It makes the key pair and gives GitHub the public half (variable `RELEASE_PUBLIC_KEY`) and the
+  play statistics' token (secret `STATS_KEY_JSON`; the token is in every shipped app, and it is no
+  store key).
+- **`game/icons` in the repo:** the four app icons. A numbered run refuses without them.
+- **Godot's files** are checked against `tools/godot_checksums.txt` before anything runs them.

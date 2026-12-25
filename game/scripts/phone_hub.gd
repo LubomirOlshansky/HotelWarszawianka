@@ -35,14 +35,13 @@ const Lang := preload("res://scripts/lang.gd")
 const Portraits := preload("res://scripts/portraits.gd")
 
 ## Screens v3 (F 14 Dec, mock 3-telefon): a bigger handset in the middle of the screen.
-const PHONE_W := 268.0
-const PHONE_LARGE_W := 316.0
+const PHONE_W := 316.0  # five apps in a row with ZADANIA whole (check_phone_hub.gd)
+const PHONE_LARGE_W := 344.0
 const PHONE_H := 404.0
 const TILE_H := 64.0
 ## The tiles' height when CO TERAZ? rows stand above them (the phone keeps its height).
 const TILE_H_ROWS := 64.0
 const ROW_H := 44.0
-const EDGE_GAP := 20.0
 ## A handset this much shorter than PHONE_H uses closer rows and a compact offer header.
 const SHORT_BY := 30.0
 ## The story SMS on the home: at most this many lines, so the whole phone fits one screen.
@@ -308,8 +307,8 @@ func show_home(model: Dictionary) -> void:
 	_tile_h = TILE_H_ROWS if rows > 0 else TILE_H
 	var tiles := GridContainer.new()
 	tiles.name = "tiles"
-	tiles.columns = 4  # screens v3: the four apps in one row
-	tiles.add_theme_constant_override("h_separation", UiKit.px(7.0, pt))
+	tiles.columns = maxi((model.get("apps", []) as Array).size(), 1)  # screens v3: the apps in one row
+	tiles.add_theme_constant_override("h_separation", UiKit.px(4.0, pt))
 	tiles.add_theme_constant_override("v_separation", UiKit.px(7.0, pt))
 	for a: Dictionary in model.get("apps", []):
 		tiles.add_child(_tile(a))
@@ -351,7 +350,7 @@ func _over() -> float:
 ## stays on its tile; work under way never gives way). Recheck the SMS and bar before growing tiles
 ## into the room freed by a later step.
 func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
-	var lines := ceili(apps.size() / 4.0)
+	var lines := ceili(apps.size() / float(tiles.columns))
 	if lines == 0:
 		return
 	var top := _tile_h
@@ -1074,7 +1073,7 @@ func _show_why(key: String, title: Array, why: Array, colour: Color) -> void:
 	_home_bar()
 
 
-## The four app icons, drawn: ŁUBER a car, GŁODNO a kebab on its spit, ZADANIA a flag, COTAM an envelope.
+## The app icons, drawn: ŁUBER a car, GŁODNO a kebab on its spit, OGÓREK a round bus, ZADANIA a flag, COTAM an envelope.
 func _draw_glyph(c: Control, key: String, disc: Color, ink: Color) -> void:
 	var r := c.size.x * 0.5
 	var m := c.size * 0.5
@@ -1090,6 +1089,13 @@ func _draw_glyph(c: Control, key: String, disc: Color, ink: Color) -> void:
 			for i in 3:
 				var w := r * (0.5 + 0.12 * (1 - absf(i - 1)))
 				c.draw_rect(Rect2(m + Vector2(-w * 0.5, -r * 0.42 + i * r * 0.3), Vector2(w, r * 0.24)), ink)
+		"ogorek":
+			c.draw_rect(Rect2(m + Vector2(-r * 0.6, -r * 0.36), Vector2(r * 1.2, r * 0.66)), ink)
+			for i in 3:
+				c.draw_rect(Rect2(m + Vector2(-r * 0.5 + i * r * 0.36, -r * 0.24), Vector2(r * 0.28, r * 0.22)), disc)
+			for s: float in [-0.32, 0.32]:
+				c.draw_circle(m + Vector2(r * s, r * 0.32), r * 0.17, ink)
+				c.draw_circle(m + Vector2(r * s, r * 0.32), r * 0.08, disc)
 		"quests":
 			c.draw_line(m + Vector2(-r * 0.3, -r * 0.55), m + Vector2(-r * 0.3, r * 0.55), ink, maxf(2.0, r * 0.1))
 			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-r * 0.3, -r * 0.5), m + Vector2(r * 0.5, -r * 0.25), m + Vector2(-r * 0.3, r * 0.05)]), ink)

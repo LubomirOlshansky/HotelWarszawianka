@@ -137,7 +137,6 @@ const BANK_Y := -0.008
 const Y_PATH := 0.04
 const Y_ROAD := 0.06
 const Y_MARK := 0.08
-const FLOOR_HEIGHT := 3.3
 
 const COL := {
 	"ground": Color("#bdb6a3"),
@@ -258,6 +257,19 @@ var _lod2_footprints: Array = []
 ## The city objects plan, step 1: the collider's faces (three vertices each) by solid class
 ## ({StringName: PackedVector3Array}, a class of solidity.gd), filled through `_solid`.
 var _solids := {}
+## The Christmas set (landmarks.gd XMAS_SITES): its own meshes, `SolidXmas_<class>` bodies and signs, all in
+## this persistent group, so `show_xmas` takes them away and puts them back on both city paths.
+const XMAS_SET := &"xmas_set"
+const XMAS_BODY := "SolidXmas_"
+## Whether the set stands now (weather.gd `xmas`): the life round it (skaters, shoppers, the crowd at
+## the tree) reads it here. A city is built with it.
+var xmas_shown := true
+## Roof-grid cells the set covers: [roof height with it, without it, the tap grid's id with it, without it].
+@export_storage var _xmas_cells: Dictionary = {}
+var _xmas_solids := {}
+var _xmas_on := false          # the set is being built now
+var _xmas_scratch := {}        # `_xmas_cells` of the build at hand
+var _xmas_under := PackedFloat32Array()  # the roof grid set aside while the set is built
 ## The city objects plan, step 4 (rule R2, game/tools/check_colliders.gd): when the check sets
 ## `note_solids`, every `_solid` call is kept in `solid_notes` as [class, faces, drawn, ground] (the
 ## faces as given, the call site's hint about its drawing: `_solid`; the ground under each
@@ -442,6 +454,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	landmark_info = marks.info
 	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
 	_build_parts(marks, false)
+	_keep_xmas_cells(marks.pick_grid())
 	_build_collision()
 	_index_raised()
 	# Step 7: the whole city's soft lines (soft_things.gd reads them from here with --monolithic).
@@ -1208,6 +1221,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	var ctx: Array = data.get("context", [])
 	_near = Rect2(ctx[0], ctx[1], ctx[2] - ctx[0], ctx[3] - ctx[1]) if ctx.size() == 4 else _sector_rect.grow(SECTOR_MARGIN)
 	_solids.clear()
+	_xmas_solids.clear()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
 	# Lazy caches filled from `data`, which is this sector's file: kept from an earlier sector they would
@@ -1246,9 +1260,13 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		if not _wet_lamps.is_empty():
 			root.set_meta(&"wet_lamps", _wet_lamps)
 	if merge and not _cancelled():
+		_keep_xmas_cells(_marks.pick_grid())
 		_merge_roofs()
+		if not xmas_shown:
+			_swap_xmas_cells()  # the merge wrote the city as it is built, with the set
 	_merge = true
 	_solids.clear()
+	_xmas_solids.clear()
 	_wet_lamps = PackedFloat32Array()
 	_powisle_segs.clear()
 	_nowy_segs.clear()
@@ -1389,7 +1407,12 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if not _in_sector:
 		print("buildings: %d floating parts: %d lowered (%d to the ground), %d tiny left out · %d ms" % [floating_parts,
 				floating_parts - floating_dropped, floating_to_ground, floating_dropped, Time.get_ticks_msec() - t_parts])
+	var xmas := _new_surface()
+	xmas.none = roofs_only
+	marks.xmas_st = xmas
+	_xmas_scratch.clear()
 	marks.build(walls, _near if _in_sector else Rect2())
+	marks.xmas_st = null
 	if _cancelled():
 		return
 	if not roofs_only:
@@ -1437,8 +1460,10 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_add_mesh(walls, building_material, true)
+	_add_mesh(xmas, building_material, true, XMAS_SET)
 	_build_neon(keep, marks)
 	_build_landmark_signs(marks)
+	_build_landmark_signs(marks, true)
 	if _cancelled():
 		return
 
@@ -1566,13 +1591,121 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_load_tunnels()
 
 
-func _add_mesh(st, material: Material, shadows: bool) -> void:
+## `group`: a persistent group for the meshes (the prebuilt sector keeps it).
+func _add_mesh(st, material: Material, shadows: bool, group := &"") -> void:
 	for mesh in st.meshes(true):
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = material
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if group != &"":
+			mi.add_to_group(group, true)
 		_out.add_child(mi)
+
+
+## The Christmas set is being built (common.gd `_xmas_begin`): its roof heights go into an empty grid.
+func xmas_open() -> void:
+	_xmas_on = true
+	_xmas_under = _scratch_roof if _in_sector else _roof
+	var own := PackedFloat32Array()
+	own.resize(_xmas_under.size())
+	own.fill(NO_ROOF)
+	if _in_sector:
+		_scratch_roof = own
+	else:
+		_roof = own
+
+
+## The set is built: its heights join the city's (what is built next sees it standing, as the baked
+## map always did) and each of its cells keeps what is there without it. `pick`: the set's own
+## picking cells, joined into `under`, the landmarks' grid, which it returns. `box` holds the whole set, in plan.
+func xmas_close(box: Rect2, pick: PackedByteArray, under: PackedByteArray) -> PackedByteArray:
+	var own := _scratch_roof if _in_sector else _roof
+	var i0 := clampi(floori((box.position.x - _roof_x0) / ROOF_CELL), 0, _roof_nx - 1)
+	var i1 := clampi(floori((box.end.x - _roof_x0) / ROOF_CELL), 0, _roof_nx - 1)
+	var j0 := clampi(floori((box.position.y - _roof_z0) / ROOF_CELL), 0, _roof_nz - 1)
+	var j1 := clampi(floori((box.end.y - _roof_z0) / ROOF_CELL), 0, _roof_nz - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var k := j * _roof_nx + i
+			var id := pick.decode_u16(k * 2)
+			if own[k] == NO_ROOF and id == 0:
+				continue
+			var bare := _xmas_under[k]
+			var bare_id := under.decode_u16(k * 2)
+			if _xmas_scratch.has(k):  # another part of the set stands here already
+				var was: Array = _xmas_scratch[k]
+				bare = was[1] if bare <= float(was[0]) else bare
+				bare_id = was[3] if bare_id == int(was[2]) else bare_id
+			_xmas_under[k] = maxf(bare, own[k])
+			if id != 0:
+				under.encode_u16(k * 2, id)
+			_xmas_scratch[k] = [_xmas_under[k], bare, under.decode_u16(k * 2), bare_id]
+	if _in_sector:
+		_scratch_roof = _xmas_under
+	else:
+		_roof = _xmas_under
+	_xmas_under = PackedFloat32Array()
+	_xmas_on = false
+	return under
+
+
+## The Christmas set's cells of the build at hand (a sector: its own) into `_xmas_cells`, with what was
+## built over them since: another landmark's roof or tap cell stays when the set goes.
+func _keep_xmas_cells(grid: PackedByteArray) -> void:
+	if _xmas_scratch.is_empty():
+		return
+	var r := _cell_range() if _in_sector else Rect2i(0, 0, _roof_nx, _roof_nz)
+	var built := _scratch_roof if _in_sector else _roof
+	for k: int in _xmas_scratch:
+		if not r.has_point(Vector2i(k % _roof_nx, k / _roof_nx)):
+			continue
+		var c: Array = _xmas_scratch[k]
+		var id := grid.decode_u16(k * 2)
+		_xmas_cells[k] = [built[k], built[k] if built[k] > float(c[0]) else c[1], id, id if id != int(c[2]) else c[3]]
+	_xmas_scratch.clear()
+
+
+## The Christmas set stands (`on`) or is gone: every loaded sector's, its cells of the roof and
+## picking grids (the helicopter's heights, the taps), the garlands and chandeliers of Krakowskie.
+func show_xmas(on: bool) -> void:
+	xmas_shown = on
+	_swap_xmas_cells()
+	for m: ShaderMaterial in cut_materials:
+		m.set_shader_parameter("fairy_lights", 1.0 if on else 0.0)
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group(XMAS_SET):
+			show_xmas_node(n, xmas_shown)
+
+
+## Main thread only, as every write of `_roof`, `_pick` and `_xmas_cells`: the streamer's worker builds with
+## `merge` off, so it marks its own scratch grids and never merges (sector_streamer.gd).
+func _swap_xmas_cells() -> void:
+	for k: int in _xmas_cells:
+		var c: Array = _xmas_cells[k]
+		_roof[k] = c[0] if xmas_shown else c[1]
+		_pick.encode_u16(k * 2, c[2] if xmas_shown else c[3])
+
+
+## A sector comes in (sector_streamer.gd, before its nodes join the city and again once all are in).
+func show_xmas_in(sector: Node) -> void:
+	for n in sector.get_children():
+		if n.is_in_group(XMAS_SET):
+			show_xmas_node(n, xmas_shown)
+
+
+## A node built outside the sectors (a place's market crowd, its horse cab's body) joins the set.
+func join_xmas(n: Node) -> void:
+	n.add_to_group(XMAS_SET)
+	show_xmas_node(n, xmas_shown)
+
+
+## A hidden body still stops a car, so a body goes by its layer.
+static func show_xmas_node(n: Node, on: bool) -> void:
+	if n is CollisionObject3D:
+		(n as CollisionObject3D).collision_layer = 1 if on else 0
+	elif n is Node3D:
+		(n as Node3D).visible = on
 
 
 ## The baked occlusion map (tools/bake_ao.py): red the buildings' shade (the occlusion ghost
@@ -2269,18 +2402,31 @@ func _index_raised() -> void:
 	_kerb_segs.clear()
 	_kerb_cells.clear()
 	var raised: Array[PackedVector2Array] = []
+	# The outlines a car hops: a median is stored as a strip of quads (its height), but only the
+	# strip's own edge is a kerb, never the seams between its cross-sections.
+	var rings: Array[PackedVector2Array] = []
 	for a in data.get("islands", []):
 		if int(a.get("dk", -1)) < 0:
 			raised.append(_pts(a["p"]))
+			rings.append(raised[-1])
 	for m in data.get("medians", []):
 		if m["k"] != "grass" or int(m.get("dk", -1)) >= 0:
 			continue
 		var s4: Array = m["s"]
-		for i in range(0, s4.size() - 7, 4):
-			raised.append(PackedVector2Array([Vector2(s4[i], s4[i + 1]), Vector2(s4[i + 2], s4[i + 3]),
-					Vector2(s4[i + 6], s4[i + 7]), Vector2(s4[i + 4], s4[i + 5])]))
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		for i in range(0, s4.size() - 3, 4):
+			left.append(Vector2(s4[i], s4[i + 1]))
+			right.append(Vector2(s4[i + 2], s4[i + 3]))
+			if i > 0:
+				var k := left.size() - 1
+				raised.append(PackedVector2Array([left[k - 1], right[k - 1], right[k], left[k]]))
+		right.reverse()
+		left.append_array(right)
+		rings.append(left)
 	var roadside_count := raised.size()
 	raised.append_array(_ground_beds)
+	rings.append_array(_ground_beds)
 	for i in raised.size():
 		var poly := raised[i]
 		if poly.size() < 3:
@@ -2297,13 +2443,42 @@ func _index_raised() -> void:
 				var list: PackedInt32Array = _raise_cells.get(key, PackedInt32Array())
 				list.append(id)
 				_raise_cells[key] = list
-		var ring := PackedVector2Array(poly)
-		ring.append(poly[0])
-		_add_kerb_line(ring)
+	for ring in rings:
+		if ring.size() < 3:
+			continue
+		for i in ring.size():
+			_add_ring_kerb(ring[i], ring[(i + 1) % ring.size()])
 	for k in data.get("kerbs", []):
 		if int(k.get("dk", -1)) < 0:
 			for line in _road_kerb_runs(_pts(k["p"])):
 				_add_kerb_line(line)
+
+
+## One edge of a raised outline as a kerb line, but for the stretches (RING_STEP m each) where the raised
+## ground runs on over it.
+const RING_STEP := 2.0
+func _add_ring_kerb(a: Vector2, b: Vector2) -> void:
+	var n := maxi(1, ceili(a.distance_to(b) / RING_STEP))
+	var from := -1
+	for k in n + 1:
+		var kerb := k < n and not _level_across(a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n))
+		if kerb and from < 0:
+			from = k
+		elif not kerb and from >= 0:
+			_add_kerb_line(PackedVector2Array([a.lerp(b, float(from) / n), a.lerp(b, float(k) / n)]))
+			from = -1
+
+
+## Whether the raised ground runs on at one height over the outline's edge a-b (a median that starts
+## where another ends): there is no kerb to hop there.
+func _level_across(a: Vector2, b: Vector2) -> bool:
+	var off := (b - a).normalized().orthogonal() * 0.15
+	for t: float in [0.2, 0.5, 0.8]:
+		var p := a.lerp(b, t)
+		var h := raise_at(p.x + off.x, p.y + off.y)
+		if h <= 0.0 or h != raise_at(p.x - off.x, p.y - off.y):
+			return false
+	return true
 
 
 func _add_kerb_line(poly: PackedVector2Array) -> void:
@@ -2694,27 +2869,36 @@ static func _on_markiewicz(pts: PackedVector2Array) -> bool:
 	return true
 
 
-## Karowa's serpentine (F, 2026-11-20): its lamps are the cast-iron lanterns of the Royal Route, as
-## on Krakowskie Przedmieście (Mapillary 2019-2025), from the viaduct's west end down the loop and
-## the lower road to the bend at the escarpment's foot. Points [x, z] of the street's line.
+## Karowa's lamps are tall black posts with a curved hook and a hanging head (the single pendant;
+## Mapillary 2019-2026), from the viaduct's west end down the loop and the lower road to the bend
+## at the escarpment's foot (KAROWA_LANTERNS), and up the street past 14/16 and 18 (KAROWA_UPPER).
+## Points [x, z] of the street's line.
 const KAROWA_LANTERNS := [Vector2(-358.0, -918.0), Vector2(-345.0, -903.0), Vector2(-330.0, -899.0),
 		Vector2(-308.0, -910.0), Vector2(-298.0, -930.0), Vector2(-305.0, -960.0), Vector2(-330.0, -984.0),
 		Vector2(-352.0, -976.0), Vector2(-358.0, -962.0), Vector2(-348.0, -945.0), Vector2(-338.0, -935.0),
 		Vector2(-322.0, -905.0), Vector2(-316.0, -888.0), Vector2(-296.0, -886.0), Vector2(-283.0, -907.0),
 		Vector2(-276.0, -930.0), Vector2(-280.0, -950.0), Vector2(-293.0, -974.0)]
+const KAROWA_UPPER := [Vector2(-356.0, -916.0), Vector2(-384.0, -954.0), Vector2(-401.0, -962.0),
+		Vector2(-417.0, -960.0), Vector2(-489.0, -920.0)]
 const KAROWA_LANTERN_REACH := 9.0
 
 
-## Whether a lamp at `at` stands by Karowa's serpentine (KAROWA_LANTERNS).
-static func _on_karowa(at: Vector2) -> bool:
-	if at.x < -375.0 or at.x > -265.0 or at.y < -995.0 or at.y > -875.0:
-		return false
-	for i in KAROWA_LANTERNS.size() - 1:
-		var a: Vector2 = KAROWA_LANTERNS[i]
-		var b: Vector2 = KAROWA_LANTERNS[i + 1]
-		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < KAROWA_LANTERN_REACH:
-			return true
-	return false
+## The pendant fixture [yaw, kind] of a lamp at `at` on Karowa, its hook towards the street's
+## line; empty for a lamp that is not on Karowa.
+static func _karowa_fixture(at: Vector2) -> Array:
+	if at.x < -495.0 or at.x > -265.0 or at.y < -995.0 or at.y > -875.0:
+		return []
+	var best := KAROWA_LANTERN_REACH
+	var to := Vector2.ZERO
+	for line: Array in [KAROWA_LANTERNS, KAROWA_UPPER]:
+		for i in line.size() - 1:
+			var c := Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1])
+			if c.distance_to(at) < best:
+				best = c.distance_to(at)
+				to = c - at
+	if best >= KAROWA_LANTERN_REACH:
+		return []
+	return [atan2(-to.y, to.x), "single_pendant"]
 
 
 ## The height of deck group g at a point (its nearest piece, projected onto it), or the
@@ -3254,35 +3438,35 @@ const SUNKEN := [
 		"a": Vector2(-949.0, 215.1), "b": Vector2(-951.7, 207.6),
 		"ring": [Vector2(-951.0, 216.1), Vector2(-954.2, 207.2), Vector2(-950.1, 205.7), Vector2(-946.9, 214.5)],
 		"walk": [Vector2(-949.0, 215.1), Vector2(-951.7, 207.6), Vector2(-952.6, 205.0)]},
-	{"key": "mw_onz_1", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_1", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#5f9b98"),
 		"a": Vector2(-1731.9, 167.9), "b": Vector2(-1734.3, 161.4),
 		"ring": [Vector2(-1733.1, 168.6), Vector2(-1736.0, 160.8), Vector2(-1731.7, 159.2), Vector2(-1728.8, 167.0)],
 		"walk": [Vector2(-1731.9, 167.9), Vector2(-1734.3, 161.4), Vector2(-1735.2, 158.9)]},
-	{"key": "mw_onz_2", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.8, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_2", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.8, "roof": Color("#5f9b98"),
 		"a": Vector2(-1750.2, 173.9), "b": Vector2(-1755.5, 167.2),
 		"ring": [Vector2(-1751.0, 174.7), Vector2(-1757.1, 166.9), Vector2(-1755.3, 165.5), Vector2(-1749.2, 173.3)],
 		"walk": [Vector2(-1750.2, 173.9), Vector2(-1755.5, 167.2), Vector2(-1757.2, 165.1)]},
-	{"key": "mw_onz_3", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_3", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#5f9b98"),
 		"a": Vector2(-1808.6, 149.8), "b": Vector2(-1801.7, 148.8),
 		"ring": [Vector2(-1809.2, 146.6), Vector2(-1801.0, 145.4), Vector2(-1800.4, 149.9), Vector2(-1808.6, 151.0)],
 		"walk": [Vector2(-1808.6, 149.8), Vector2(-1801.7, 148.8), Vector2(-1799.1, 148.4)]},
-	{"key": "mw_onz_4", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.8, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_4", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.8, "roof": Color("#5f9b98"),
 		"a": Vector2(-1696.8, 155.1), "b": Vector2(-1698.5, 146.8),
 		"ring": [Vector2(-1698.0, 155.6), Vector2(-1700.0, 145.9), Vector2(-1697.5, 145.4), Vector2(-1695.5, 155.1)],
 		"walk": [Vector2(-1696.8, 155.1), Vector2(-1698.5, 146.8), Vector2(-1699.1, 144.2)]},
-	{"key": "mw_onz_5", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_5", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#5f9b98"),
 		"a": Vector2(-1686.9, 98.3), "b": Vector2(-1691.7, 103.2),
 		"ring": [Vector2(-1684.3, 100.5), Vector2(-1690.2, 106.4), Vector2(-1693.3, 103.3), Vector2(-1687.5, 97.4)],
 		"walk": [Vector2(-1686.9, 98.3), Vector2(-1691.7, 103.2), Vector2(-1693.6, 105.1)]},
-	{"key": "mw_onz_6", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.0, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_6", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.0, "roof": Color("#5f9b98"),
 		"a": Vector2(-1697.2, 55.8), "b": Vector2(-1704.2, 55.4),
 		"ring": [Vector2(-1697.2, 60.0), Vector2(-1705.6, 59.5), Vector2(-1705.3, 54.2), Vector2(-1696.9, 54.7)],
 		"walk": [Vector2(-1697.2, 55.8), Vector2(-1704.2, 55.4), Vector2(-1706.9, 55.2)]},
-	{"key": "mw_onz_7", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.5, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_7", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.5, "roof": Color("#5f9b98"),
 		"a": Vector2(-1739.0, 29.3), "b": Vector2(-1735.5, 36.6),
 		"ring": [Vector2(-1737.6, 28.4), Vector2(-1733.5, 36.9), Vector2(-1736.4, 38.4), Vector2(-1740.6, 29.9)],
 		"walk": [Vector2(-1739.0, 29.3), Vector2(-1735.5, 36.6), Vector2(-1734.3, 39.0)]},
-	{"key": "mw_onz_8", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.8, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_8", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.8, "roof": Color("#5f9b98"),
 		"a": Vector2(-1798.5, 42.7), "b": Vector2(-1798.6, 51.2),
 		"ring": [Vector2(-1797.7, 42.5), Vector2(-1797.8, 52.4), Vector2(-1799.4, 52.4), Vector2(-1799.3, 42.5)],
 		"walk": [Vector2(-1798.5, 42.7), Vector2(-1798.6, 51.2), Vector2(-1798.6, 53.9)]},
@@ -3290,35 +3474,35 @@ const SUNKEN := [
 		"a": Vector2(-1818.8, 110.5), "b": Vector2(-1809.5, 107.5),
 		"ring": [Vector2(-1818.5, 111.9), Vector2(-1808.0, 108.5), Vector2(-1808.4, 107.1), Vector2(-1808.9, 105.7), Vector2(-1819.4, 109.1)],
 		"walk": [Vector2(-1818.8, 110.5), Vector2(-1809.5, 107.5), Vector2(-1807.0, 106.6)]},
-	{"key": "mw_onz_10", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_10", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#5f9b98"),
 		"a": Vector2(-1824.9, 97.0), "b": Vector2(-1819.1, 93.3),
 		"ring": [Vector2(-1826.3, 95.3), Vector2(-1819.3, 90.8), Vector2(-1816.8, 94.7), Vector2(-1823.7, 99.2)],
 		"walk": [Vector2(-1824.9, 97.0), Vector2(-1819.1, 93.3), Vector2(-1816.8, 91.9)]},
-	{"key": "mw_onz_11", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.3, "roof": Color("#4f9e97"),
+	{"key": "mw_onz_11", "site": "mw_onz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.3, "roof": Color("#5f9b98"),
 		"a": Vector2(-1758.1, 34.7), "b": Vector2(-1755.0, 42.1),
 		"ring": [Vector2(-1756.2, 33.7), Vector2(-1752.6, 42.4), Vector2(-1756.7, 44.1), Vector2(-1760.3, 35.4)],
 		"walk": [Vector2(-1758.1, 34.7), Vector2(-1755.0, 42.1), Vector2(-1753.9, 44.6)]},
-	{"key": "mw_dasz_1", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#9a2a33"),
+	{"key": "mw_dasz_1", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#a3203a"),
 		"a": Vector2(-2832.8, 469.9), "b": Vector2(-2840.1, 471.8),
 		"ring": [Vector2(-2832.1, 471.7), Vector2(-2840.8, 474.1), Vector2(-2841.8, 470.2), Vector2(-2833.1, 467.9)],
 		"walk": [Vector2(-2832.8, 469.9), Vector2(-2840.1, 471.8), Vector2(-2842.7, 472.5)]},
-	{"key": "mw_dasz_2", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#9a2a33"),
+	{"key": "mw_dasz_2", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#a3203a"),
 		"a": Vector2(-2878.2, 485.0), "b": Vector2(-2870.9, 483.0),
 		"ring": [Vector2(-2879.5, 481.1), Vector2(-2870.8, 478.7), Vector2(-2869.3, 484.3), Vector2(-2877.9, 486.7)],
 		"walk": [Vector2(-2878.2, 485.0), Vector2(-2870.9, 483.0), Vector2(-2868.3, 482.3)]},
-	{"key": "mw_dasz_3", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.3, "roof": Color("#9a2a33"),
+	{"key": "mw_dasz_3", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.3, "roof": Color("#a3203a"),
 		"a": Vector2(-2760.3, 457.8), "b": Vector2(-2752.7, 456.8),
 		"ring": [Vector2(-2760.7, 456.1), Vector2(-2751.8, 455.0), Vector2(-2751.0, 461.4), Vector2(-2759.9, 462.5)],
 		"walk": [Vector2(-2760.3, 457.8), Vector2(-2752.7, 456.8), Vector2(-2750.1, 456.5)]},
-	{"key": "mw_dasz_4", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#9a2a33"),
+	{"key": "mw_dasz_4", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#a3203a"),
 		"a": Vector2(-2845.7, 424.9), "b": Vector2(-2852.8, 427.7),
 		"ring": [Vector2(-2844.8, 426.7), Vector2(-2853.1, 430.0), Vector2(-2854.6, 426.3), Vector2(-2846.2, 422.9)],
 		"walk": [Vector2(-2845.7, 424.9), Vector2(-2852.8, 427.7), Vector2(-2855.3, 428.7)]},
-	{"key": "mw_dasz_5", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.3, "roof": Color("#9a2a33"),
+	{"key": "mw_dasz_5", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 4.3, "roof": Color("#a3203a"),
 		"a": Vector2(-2771.6, 416.3), "b": Vector2(-2764.3, 414.3),
 		"ring": [Vector2(-2772.3, 414.5), Vector2(-2763.7, 412.1), Vector2(-2762.6, 415.9), Vector2(-2771.3, 418.3)],
 		"walk": [Vector2(-2771.6, 416.3), Vector2(-2764.3, 414.3), Vector2(-2761.7, 413.6)]},
-	{"key": "mw_dasz_6", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#9a2a33"),
+	{"key": "mw_dasz_6", "site": "mw_dasz", "style": "canopy_glass", "sub": 20, "hb": NAN, "drop": 3.9, "roof": Color("#a3203a"),
 		"a": Vector2(-2890.8, 438.2), "b": Vector2(-2883.5, 436.1),
 		"ring": [Vector2(-2891.8, 435.7), Vector2(-2883.1, 433.2), Vector2(-2881.7, 438.4), Vector2(-2890.3, 440.9)],
 		"walk": [Vector2(-2890.8, 438.2), Vector2(-2883.5, 436.1), Vector2(-2880.4, 437.3)]},
@@ -3560,6 +3744,68 @@ const SUNKEN := [
 	{"key": "km_fore_s_pav", "site": "kino_muranow", "style": "floor", "sub": 10, "ha": 9.40, "hb": 10.35,
 		"a": Vector2(-1631.28, -1146.09), "b": Vector2(-1624.21, -1133.21),
 		"ring": [Vector2(-1631.98, -1145.71), Vector2(-1624.91, -1132.83), Vector2(-1623.51, -1133.60), Vector2(-1630.58, -1146.47)]},
+	# The Syrenka's wall and slopes (2026-12-23, aerial and street photos): the square's edge falls 2.9 m to the plaza
+	# within 5 m at a wall and two sett slopes, where the 10 m grid had one long ramp. Site `syrenka_powisle`.
+	{"key": "sy_foot", "site": "syrenka_powisle", "style": "floor", "sub": 10, "hb": -16.62,
+		"a": Vector2(554.57, -695.28), "b": Vector2(554.57, -695.28),
+		"ring": [Vector2(547.07, -695.38), Vector2(549.37, -697.38), Vector2(540.19, -707.95), Vector2(545.13, -712.25), Vector2(560.87, -694.13), Vector2(553.63, -687.83)]},
+	{"key": "sy_north", "site": "syrenka_powisle", "style": "floor", "sub": 10, "ha": -13.85, "hb": -16.62,
+		"a": Vector2(541.95, -700.21), "b": Vector2(544.78, -702.67),
+		"ring": [Vector2(537.35, -705.49), Vector2(540.19, -707.95), Vector2(549.37, -697.38), Vector2(546.54, -694.92)]},
+	{"key": "sy_corner", "site": "syrenka_powisle", "style": "floor", "sub": 10, "ha": -14.3, "hb": -16.62,
+		"a": Vector2(558.11, -685.11), "b": Vector2(558.43, -691.61),
+		"ring": [Vector2(553.32, -687.57), Vector2(560.12, -693.47), Vector2(563.40, -689.70), Vector2(559.58, -686.78), Vector2(555.16, -685.46)]},
+	# The boulevard from Most Świętokrzyski to the railway bridge (F, 2026-12-23: "these boulevards are not yet
+	# redone"; docs/areas/bulwar_syrenka.md, GUGiK's current orthophoto and 1 m terrain): the 10 m grid drew the
+	# bank as one slope from the plaza (-17.1) into the river. West, by the Syrenka: a 3 m wall down to a walkway
+	# (-20.3), five rows to the lower quay (-21.9) and the river. Middle, by the water station: a wide terrace at the
+	# walkway's level with four rows sunk into its edge, a stair and a long ramp up to the plaza between two walls.
+	# East: six 0.53 m rows over 7.8 m and 234 m along, the quay at their foot, then a green bank down to the water
+	# (tools/bulwar_syrenka_ground.py moves the river's edge there). `quay_water_bs_*`: the river flat at the quay
+	# walls' foot. The walls stand on OSM's own lines, so city_barriers.gd leaves those out. Site `bulwar_syrenka`.
+	{"key": "bs_w_walk", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "hb": -20.3,
+		"a": Vector2(569.84, -730.50), "b": Vector2(569.84, -730.50),
+		"ring": [Vector2(536.45, -767.64), Vector2(602.00, -692.30), Vector2(603.22, -693.36), Vector2(537.67, -768.70)]},
+	{"key": "bs_w_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "ride": true, "rows": 5, "coping": false,
+		"a": Vector2(570.45, -731.03), "b": Vector2(574.52, -734.58),
+		"ring": [Vector2(537.67, -768.70), Vector2(603.22, -693.36), Vector2(608.00, -697.40), Vector2(564.35, -748.22), Vector2(555.93, -757.97),
+			Vector2(544.70, -770.90)]},
+	{"key": "bs_m_stair", "site": "bulwar_syrenka", "style": "stair", "sub": 10, "ha": -17.1, "hb": -20.3,
+		"a": Vector2(600.95, -691.40), "b": Vector2(605.22, -686.50),
+		"ring": [Vector2(599.90, -690.50), Vector2(602.00, -692.30), Vector2(606.27, -687.40), Vector2(604.17, -685.60)]},
+	{"key": "bs_m_terrace", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "hb": -20.3,
+		"a": Vector2(621.33, -670.28), "b": Vector2(621.33, -670.28),
+		"ring": [Vector2(602.00, -692.30), Vector2(608.00, -697.40), Vector2(641.50, -656.60), Vector2(638.60, -654.20), Vector2(652.88, -640.60),
+			Vector2(646.20, -636.40), Vector2(642.90, -640.80), Vector2(618.60, -671.40), Vector2(618.50, -671.60), Vector2(614.40, -676.60),
+			Vector2(610.90, -680.90), Vector2(609.00, -679.40), Vector2(606.10, -683.00), Vector2(604.17, -685.60), Vector2(606.27, -687.40)]},
+	{"key": "bs_m_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "ride": true, "rows": 4, "coping": false,
+		"a": Vector2(620.17, -673.75), "b": Vector2(623.03, -676.10),
+		"ring": [Vector2(609.38, -686.89), Vector2(630.96, -660.61), Vector2(635.29, -664.17), Vector2(613.71, -690.44)]},
+	{"key": "bs_m_ramp", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "ha": -20.3, "hb": -17.1,
+		"a": Vector2(617.60, -670.80), "b": Vector2(642.20, -640.20),
+		"ring": [Vector2(616.60, -670.10), Vector2(618.60, -671.40), Vector2(642.90, -640.80), Vector2(641.50, -639.60)]},
+	{"key": "bs_s_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -17.1, "hb": -20.3, "ride": true, "rows": 6,
+		"a": Vector2(712.62, -538.98), "b": Vector2(718.92, -543.58),
+		"ring": [Vector2(643.44, -633.70), Vector2(782.00, -444.00), Vector2(791.45, -450.90), Vector2(652.88, -640.60)]},
+	{"key": "bs_s_bank", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "ha": -20.3, "hb": -23.13,
+		"a": Vector2(722.48, -546.17), "b": Vector2(727.16, -549.60),
+		"ring": [Vector2(638.60, -654.20), Vector2(652.88, -640.60), Vector2(791.45, -450.90), Vector2(801.38, -458.16), Vector2(662.82, -647.86),
+			Vector2(648.00, -662.00), Vector2(641.50, -656.60)]},
+	{"key": "quay_water_bs_0", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
+		"a": Vector2(559.81, -764.15), "b": Vector2(559.81, -764.15),
+		"ring": [Vector2(544.70, -770.90), Vector2(564.35, -748.22), Vector2(574.91, -757.41), Vector2(555.26, -780.09)]},
+	{"key": "quay_water_bs_1", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
+		"a": Vector2(580.56, -740.10), "b": Vector2(580.56, -740.10),
+		"ring": [Vector2(564.35, -748.22), Vector2(586.20, -722.80), Vector2(596.76, -731.99), Vector2(574.91, -757.41)]},
+	{"key": "quay_water_bs_2", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
+		"a": Vector2(602.38, -714.69), "b": Vector2(602.38, -714.69),
+		"ring": [Vector2(586.20, -722.80), Vector2(607.60, -697.87), Vector2(618.56, -706.59), Vector2(596.76, -731.99)]},
+	{"key": "quay_water_bs_3", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
+		"a": Vector2(621.66, -691.79), "b": Vector2(621.66, -691.79),
+		"ring": [Vector2(607.60, -697.87), Vector2(624.75, -677.00), Vector2(635.31, -686.19), Vector2(618.56, -706.59)]},
+	{"key": "quay_water_bs_4", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
+		"a": Vector2(638.41, -671.39), "b": Vector2(638.41, -671.39),
+		"ring": [Vector2(624.75, -677.00), Vector2(641.50, -656.60), Vector2(652.06, -665.79), Vector2(635.31, -686.19)]},
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
 		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
 		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
@@ -3608,6 +3854,28 @@ const GRID_HOLD := [
 	# are SUNKEN `mw_varso_*`, cut back down inside their rings.
 	[Vector2(-1566.1, 670.4), 14.5], [Vector2(-1576.1, 680.4), 14.35], [Vector2(-1586.1, 680.4), 14.3],
 	[Vector2(-1596.1, 680.4), 14.2],
+	# The boulevard by the Syrenka (2026-12-23, SUNKEN `bs_*`): the nodes at and just past the river wall and the
+	# steps' top, which sagged the plaza's edge by up to 3 m; the rings cut the rest back down.
+	[Vector2(533.9, -759.6), -17.12],
+	[Vector2(543.9, -759.6), -17.12], [Vector2(553.9, -759.6), -17.12], [Vector2(543.9, -749.6), -17.12], [Vector2(553.9, -749.6), -17.12],
+	[Vector2(563.9, -749.6), -17.12], [Vector2(553.9, -739.6), -17.12], [Vector2(563.9, -739.6), -17.12], [Vector2(573.9, -739.6), -17.12],
+	[Vector2(563.9, -729.6), -17.12], [Vector2(573.9, -729.6), -17.12], [Vector2(583.9, -729.6), -17.12], [Vector2(573.9, -719.6), -17.12],
+	[Vector2(583.9, -719.6), -17.12], [Vector2(593.9, -719.6), -17.12], [Vector2(583.9, -709.6), -17.12], [Vector2(593.9, -709.6), -17.12],
+	[Vector2(603.9, -709.6), -17.12], [Vector2(583.9, -699.6), -17.12], [Vector2(593.9, -699.6), -17.12], [Vector2(603.9, -699.6), -17.12],
+	[Vector2(593.9, -689.6), -17.12], [Vector2(603.9, -689.6), -17.12], [Vector2(613.9, -689.6), -17.12], [Vector2(603.9, -679.6), -17.12],
+	[Vector2(613.9, -679.6), -17.12], [Vector2(613.9, -669.6), -17.12], [Vector2(623.9, -669.6), -17.12], [Vector2(623.9, -659.6), -17.12],
+	[Vector2(633.9, -659.6), -17.12], [Vector2(623.9, -649.6), -17.12], [Vector2(633.9, -649.6), -17.12], [Vector2(643.9, -649.6), -17.12],
+	[Vector2(633.9, -639.6), -17.12], [Vector2(643.9, -639.6), -17.12], [Vector2(653.9, -639.6), -17.12], [Vector2(643.9, -629.6), -17.12],
+	[Vector2(653.9, -629.6), -17.12], [Vector2(653.9, -619.6), -17.12], [Vector2(663.9, -619.6), -17.12], [Vector2(663.9, -609.6), -17.12],
+	[Vector2(673.9, -609.6), -17.12], [Vector2(673.9, -599.6), -17.12], [Vector2(683.9, -599.6), -17.12], [Vector2(673.9, -589.6), -17.12],
+	[Vector2(683.9, -589.6), -17.12], [Vector2(683.9, -579.6), -17.12], [Vector2(693.9, -579.6), -17.12], [Vector2(693.9, -569.6), -17.12],
+	[Vector2(703.9, -569.6), -17.12], [Vector2(693.9, -559.6), -17.12], [Vector2(703.9, -559.6), -17.12], [Vector2(713.9, -559.6), -17.12],
+	[Vector2(703.9, -549.6), -17.12], [Vector2(713.9, -549.6), -17.12], [Vector2(713.9, -539.6), -17.12], [Vector2(723.9, -539.6), -17.12],
+	[Vector2(723.9, -529.6), -17.12], [Vector2(733.9, -529.6), -17.12], [Vector2(723.9, -519.6), -17.12], [Vector2(733.9, -519.6), -17.12],
+	[Vector2(733.9, -509.6), -17.12], [Vector2(743.9, -509.6), -17.12], [Vector2(743.9, -499.6), -17.12], [Vector2(753.9, -499.6), -17.12],
+	[Vector2(743.9, -489.6), -17.12], [Vector2(753.9, -489.6), -17.12], [Vector2(763.9, -489.6), -17.12], [Vector2(753.9, -479.6), -17.12],
+	[Vector2(763.9, -479.6), -17.12], [Vector2(763.9, -469.6), -17.12], [Vector2(773.9, -469.6), -17.12], [Vector2(773.9, -459.6), -17.12],
+	[Vector2(783.9, -459.6), -17.12], [Vector2(773.9, -449.6), -17.12], [Vector2(783.9, -449.6), -17.12], [Vector2(783.9, -439.6), -17.12],
 ]
 
 
@@ -3631,6 +3899,15 @@ func _hold_grid() -> void:
 		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
 			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
 				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	for e: Array in GRID_HOLD_RINGS:
+		var ring := PackedVector2Array(e[0])
+		var r := Rect2(ring[0], Vector2.ZERO)
+		for q in ring:
+			r = r.expand(q)
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				if Geometry2D.is_point_in_polygon(Vector2(x0 + i * step, z0 + j * step), ring):
+					_t_h[j * nx + i] = clampf(_t_h[j * nx + i], float(e[1]), float(e[2]))
 
 
 ## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
@@ -3639,6 +3916,16 @@ func _hold_grid() -> void:
 ## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
 ## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
 const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
+## Turned plots held between two levels, [ring, at least m, at most m]. Towarowa 22 (2026-12-24): GUGiK flew
+## over the building pits and earth heaps, 2 m under and 1 m over the streets round them (12.2-13.3 m); the
+## finished quarter is level paving. The second ring is the strip along Towarowa, whose carriageway lies
+## at 12.2-12.5 m (held at 12.6 m it bulged under the traffic, check_walk SAG); the third is the pit's edge
+## by Prosta, where the street is lower too. Nodes a street stands on must keep the street's own level.
+const GRID_HOLD_RINGS: Array = [
+	[[Vector2(-2608.3, 469.3), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2533.4, 691.0)], 12.6, 13.4],
+	[[Vector2(-2621.6, 473.7), Vector2(-2608.3, 469.3), Vector2(-2533.4, 691.0), Vector2(-2546.7, 695.4)], 12.25, 13.4],
+	[[Vector2(-2585.6, 445.8), Vector2(-2527.8, 426.2), Vector2(-2523.0, 440.5), Vector2(-2580.8, 460.0)], 12.2, 13.4],
+]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).
@@ -3647,7 +3934,7 @@ const SINK_MARGIN := 0.5
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk", "coping"
 ## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway),
-## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`)}.
+## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`), "ride" (seating rows a car rides over, `sunk_ride`)}.
 @export_storage var _sunk: Array[Dictionary] = []
 @export_storage var _sunk_box := Rect2()
 ## The raised rings' (`raise`) boxes merged: `sunk_raised` asks nothing outside it (every ground fill's
@@ -3710,7 +3997,7 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
 			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
-			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
+			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false)), "ride": bool(e.get("ride", false))}
 
 
 ## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
@@ -3752,7 +4039,7 @@ func sunk_floor(x: float, z: float, grown := false) -> float:
 			continue
 		if not Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
 			continue
-		best = minf(best, sunk_level(sk, p))
+		best = minf(best, sunk_level(sk, p) if grown or not sk["ride"] else sunk_ride(sk, p))
 	return best
 
 
@@ -3814,6 +4101,16 @@ static func sunk_level(sk: Dictionary, p: Vector2) -> float:
 		return float(sk["hb"])
 	var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
 	return lerpf(float(sk["ha"]), float(sk["hb"]), t)
+
+
+## Seating rows a car rides over (`ride`): half a tread behind `sunk_level`'s slope, so the wheels cut through
+## the middle of each row's drawn edge, not its foot (check_colliders.gd kind T: 0.5 m rows stood over the
+## bumper). The drawn ground keeps `sunk_level`, under the treads.
+static func sunk_ride(sk: Dictionary, p: Vector2) -> float:
+	var a: Vector2 = sk["a"]
+	var ab: Vector2 = (sk["b"] as Vector2) - a
+	var t := (p - a).dot(ab) / ab.length_squared() - 0.5 / float(sk["rows"])
+	return lerpf(float(sk["ha"]), float(sk["hb"]), clampf(t, 0.0, 1.0))
 
 
 ## The railway cutting west of Centralna (rail_cut.gd), from every rail of the map (the index's in
@@ -8141,6 +8438,8 @@ func _emit_draped(st, a: Vector3, b: Vector3, c: Vector3, col: Color) -> bool:
 	if ((p[1] - p[0]).cross(p[2] - p[0]).dot(Vector3.UP) > 0.0) == CLOCKWISE_FRONT:
 		p = [p[0], p[2], p[1]]
 	var noted := false
+	if _cover_on and _layer == L_ROAD and _dk < 0 and _tn < 0:
+		_asphalt.add(Vector2(p[0].x, p[0].z), Vector2(p[1].x, p[1].z), Vector2(p[2].x, p[2].z))
 	if _cover_on and _dk < 0 and _tn < 0:
 		# Loop 3d-2a: a triangle of a layer that hides the ground, noted if it lies at the ground's
 		# height (game/tools/check_ground.gd reads the meshes by the same rule).
@@ -8408,6 +8707,222 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 	_along0 = 0.0
 
 
+## Flat triangles in plan, filed under CELL m cells: what the strips of the asphalt's wear are fitted to.
+class PlanTris:
+	const CELL := 10.0
+	var corners := PackedVector2Array()
+	var _cells: Dictionary[Vector2i, Array] = {}
+
+	func clear() -> void:
+		corners.clear()
+		_cells.clear()
+
+	func add(a: Vector2, b: Vector2, c: Vector2) -> void:
+		var lo := a.min(b).min(c)
+		var hi := a.max(b).max(c)
+		for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+			for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+				var key := Vector2i(cx, cz)
+				if not _cells.has(key):
+					_cells[key] = []
+				_cells[key].append(corners.size())
+		corners.append(a)
+		corners.append(b)
+		corners.append(c)
+
+	## The triangles that reach into the strip `hw` m each side of the line from p along dir, in the
+	## strip's own frame (metres along, metres across).
+	func along(p: Vector2, dir: Vector2, length: float, hw: float) -> PackedVector2Array:
+		var side := Vector2(-dir.y, dir.x)
+		var q := p + dir * length
+		var lo := p.min(q) - Vector2(hw, hw)
+		var hi := p.max(q) + Vector2(hw, hw)
+		var out := PackedVector2Array()
+		var seen := {}
+		for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+			for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+				for k: int in _cells.get(Vector2i(cx, cz), []):
+					if seen.has(k):
+						continue
+					seen[k] = true
+					var a := corners[k] - p
+					var b := corners[k + 1] - p
+					var c := corners[k + 2] - p
+					a = Vector2(a.dot(dir), a.dot(side))
+					b = Vector2(b.dot(dir), b.dot(side))
+					c = Vector2(c.dot(dir), c.dot(side))
+					var from := a.min(b).min(c)
+					var to := a.max(b).max(c)
+					if to.x > 0.0 and from.x < length and to.y > -hw and from.y < hw:
+						out.append(a)
+						out.append(b)
+						out.append(c)
+		return out
+
+
+## The asphalt laid on the ground so far (the road layer's triangles, noted by `_emit_draped` while the
+## layers that cover the ground are laid), and the gutters' strips (`_note_gutters`).
+var _asphalt := PlanTris.new()
+var _gutters := PlanTris.new()
+
+
+## Every gutter's strip, before the first is laid: the wheel tracks end where one begins.
+func _note_gutters() -> void:
+	_gutters.clear()
+	for m in data.get("markings", []):
+		if m["k"] != "gutter" or int(m.get("dk", -1)) >= 0:
+			continue
+		var poly := _pts(m["p"])
+		for i in poly.size() - 1:
+			var a := poly[i]
+			var b := poly[i + 1]
+			if a.distance_to(b) < 0.01 or (_in_sector and not _touches(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y),
+					Vector3(a.x, 0, a.y), COVER_REACH + GUTTER_W)):
+				continue
+			var side := (b - a).normalized().orthogonal() * GUTTER_W * 0.5
+			_gutters.add(a + side, b + side, b - side)
+			_gutters.add(a + side, b - side, a - side)
+
+
+## A strip of the asphalt's wear on the ground: road colour that never leaves the asphalt drawn under it.
+## Each piece is as wide as `width` and the asphalt round the line allow, on either side by itself, and
+## there is none where the line has no asphalt. A gutter runs along the kerb, half of it over the road's
+## edge: laid whole it painted the ground there grey wherever the kerb stood back or was missing. With
+## `beside` (the wheel tracks) the strip also ends where a gutter begins: laid over each other, the two
+## shades fought for the same pixels. Pieces are cut every 10 m from the line's own start, so a sector
+## lays the same ones as the whole city.
+func _wear_strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, beside: bool) -> void:
+	var hw := width * 0.5
+	for i in poly.size() - 1:
+		var a := poly[i]
+		var length := a.distance_to(poly[i + 1])
+		if length < 0.01:
+			continue
+		var dir := (poly[i + 1] - a) / length
+		var side := Vector2(-dir.y, dir.x)
+		_axis = dir
+		_across0 = -a.x * dir.y + a.y * dir.x
+		var pieces := maxi(1, ceili(length / 10.0))
+		var step := length / pieces
+		for k in pieces:
+			var p := a + dir * (step * k)
+			var q := p + dir * step
+			if _in_sector and not _touches(Vector3(p.x, 0, p.y), Vector3(q.x, 0, q.y), Vector3(p.x, 0, p.y), hw + 0.1):
+				continue
+			var none := PackedVector2Array()
+			var rows := _wear_rows(_asphalt.along(p, dir, step, hw), _gutters.along(p, dir, step, hw) if beside else none, step, hw)
+			for r in rows.size() - 1:
+				var u := rows[r]
+				var v := rows[r + 1]
+				if u.y >= u.z or v.y >= v.z:
+					continue
+				var p0 := p + dir * u.x
+				var q0 := p + dir * v.x
+				var pr := p0 + side * u.z
+				var qr := q0 + side * v.z
+				var ql := q0 + side * v.y
+				var pl := p0 + side * u.y
+				_quad(st, Vector3(pr.x, y, pr.y), Vector3(qr.x, y, qr.y), Vector3(ql.x, y, ql.y), Vector3(pl.x, y, pl.y), Vector3.UP, col)
+	_axis = Vector2.ZERO
+	_across0 = 0.0
+
+
+## The strip's edges along a piece `length` m long: rows of (metres along, left edge, right edge), left =
+## right where there is no strip, as few rows as keep the edges within WEAR_FIT m of the true ones. `on` is
+## the asphalt and `off` the gutters it must keep out of, both in the piece's frame.
+const WEAR_FIT := 0.02
+static func _wear_rows(on: PackedVector2Array, off: PackedVector2Array, length: float, hw: float) -> PackedVector3Array:
+	var rows := PackedVector3Array()
+	if on.is_empty():
+		return rows
+	var stops := PackedFloat32Array([0.0, length])
+	# A corner by the strip is where its edge turns, or the asphalt starts or ends.
+	for list: PackedVector2Array in [on, off]:
+		for v in list:
+			if absf(v.y) <= hw + 0.3:
+				for u: float in [v.x - 0.02, v.x + 0.02]:
+					if u > 0.0 and u < length:
+						stops.append(u)
+	var even := ceili(length / 2.5)
+	for k in range(1, even):
+		stops.append(length * k / even)
+	stops.sort()
+	var all := PackedVector3Array()
+	for u in stops:
+		if all.is_empty() or u - all[-1].x > 0.005:
+			all.append(_wear_row(on, off, u, hw))
+	# Leave out the rows a straight edge between their neighbours already gives.
+	rows.append(all[0])
+	var from := 0
+	while from < all.size() - 1:
+		var to := from + 1
+		while to + 1 < all.size() and _straight_rows(all, from, to + 1):
+			to += 1
+		rows.append(all[to])
+		from = to
+	return rows
+
+
+static func _straight_rows(all: PackedVector3Array, from: int, to: int) -> bool:
+	var a := all[from]
+	var b := all[to]
+	for k in range(from + 1, to):
+		var at := a.lerp(b, (all[k].x - a.x) / (b.x - a.x))
+		if absf(at.y - all[k].y) > WEAR_FIT or absf(at.z - all[k].z) > WEAR_FIT or (all[k].y >= all[k].z) != (a.y >= a.z):
+			return false
+	return (a.y >= a.z) == (b.y >= b.z)
+
+
+## The strip across the line at `u` m along it: the asphalt that holds the line, or the nearest to it, up
+## to the first gutter on each side.
+static func _wear_row(on: PackedVector2Array, off: PackedVector2Array, u: float, hw: float) -> Vector3:
+	var spans := _spans_at(on, u, hw)
+	if spans.is_empty():
+		return Vector3(u, 0.0, 0.0)
+	var left := spans[0].x
+	var right := spans[0].y
+	for s in spans:
+		if maxf(s.x, -s.y) < maxf(left, -right):
+			left = s.x
+			right = s.y
+	var grown := true
+	while grown:
+		grown = false
+		for s in spans:
+			if s.x <= right + 0.01 and s.y >= left - 0.01 and (s.x < left or s.y > right):
+				left = minf(left, s.x)
+				right = maxf(right, s.y)
+				grown = true
+	left = maxf(left, -hw)
+	right = minf(right, hw)
+	for s in _spans_at(off, u, hw):
+		if s.x > 0.0:
+			right = minf(right, s.x)
+		elif s.y < 0.0:
+			left = maxf(left, s.y)
+		else:
+			right = left
+	return Vector3(u, left, right) if right > left else Vector3(u, 0.0, 0.0)
+
+
+## The stretches (from, to; metres across) of the triangles' cut at `u` m along the strip.
+static func _spans_at(tris: PackedVector2Array, u: float, hw: float) -> PackedVector2Array:
+	var spans := PackedVector2Array()
+	for k in range(0, tris.size(), 3):
+		var lo := INF
+		var hi := -INF
+		for e in 3:
+			var a := tris[k + e]
+			var b := tris[k + (e + 1) % 3]
+			if (a.x <= u) != (b.x <= u):
+				var v := lerpf(a.y, b.y, (u - a.x) / (b.x - a.x))
+				lo = minf(lo, v)
+				hi = maxf(hi, v)
+		if lo < hi and hi > -hw and lo < hw:
+			spans.append(Vector2(lo, hi))
+	return spans
+
+
 # --- layers -------------------------------------------------------------------
 
 ## A rail bed piece over the grid sags under it when the grid bends between its ends by more than this.
@@ -8621,6 +9136,12 @@ func _fine_index() -> void:
 		var r: Rect2 = (sk["box"] as Rect2).grow(SINK_MARGIN)
 		for j in range(clampi(floori((r.position.y - gz) / step), 0, nz - 2), clampi(floori((r.end.y - gz) / step), 0, nz - 2) + 1):
 			for i in range(clampi(floori((r.position.x - gx) / step), 0, nx - 2), clampi(floori((r.end.x - gx) / step), 0, nx - 2) + 1):
+				# Not every cell of the ring's box: a long slanted ring's box is mostly cells it never reaches, each
+				# drawn in up to 800 pieces a layer (2026-12-23: the 240 m steps by the Syrenka, 130,000 triangles).
+				var lo := Vector2(gx + i * step, gz + j * step) - Vector2.ONE * SINK_MARGIN
+				var hi := lo + Vector2.ONE * (step + 2.0 * SINK_MARGIN)
+				if Geometry2D.intersect_polygons(PackedVector2Array([lo, Vector2(hi.x, lo.y), hi, Vector2(lo.x, hi.y)]), sk["grown"]).is_empty():
+					continue
 				_fine_cells[Vector2i(i, j)] = maxi(int(_fine_cells.get(Vector2i(i, j), 0)), int(sk["sub"]))
 	for a in _aprons:
 		var o := Vector2(a[0], a[1])
@@ -9051,6 +9572,8 @@ func _cover_reset() -> void:
 	_cover_cells.clear()
 	_cover_whole.clear()
 	_cover_area.clear()
+	_asphalt.clear()
+	_gutters.clear()
 
 
 ## One outline (plan) of a flat layer on the ground, filed under the grid cells its box meets.
@@ -9735,6 +10258,8 @@ func _build_paths(st) -> void:
 	for p in data["paths"]:
 		if p["k"] in ["cyclecross", "zebra"]:
 			continue  # these lie on the road; the crossing builder paints them
+		if int(p.get("hide", 0)) == 1:
+			continue  # a walk over a plaza's own slabs, for the people only (bulwar_syrenka_ground.py)
 		if p["k"] == "foot" and _in_pkin_forecourt(p["p"]):
 			continue  # Teatr Studio's forecourt is one granite square, its bands drawn with it
 		if p["k"] == "foot" and _mostly_in(p["p"], FOOT_PAVED_OVER):
@@ -10384,6 +10909,19 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
+	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
+	"mlotek": [
+		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],
+		# the broad stair down to the car park (mlotek_yard.gd), OSM 1361 and 1911 (upper run), 1910 (lower)
+		[Vector2(100.78, 41.87), Vector2(103.37, 40.80), Vector2(107.24, 50.24), Vector2(104.65, 51.30)],
+		[Vector2(99.74, 54.61), Vector2(105.47, 52.26), Vector2(107.67, 57.63), Vector2(101.94, 59.98)],
+		# the woods' flights down the escarpment (mlotek_yard.gd WOODS), OSM 1364, 1906, 1913, 1914, 1005
+		[Vector2(145.98, 56.01), Vector2(145.19, 56.18), Vector2(144.02, 50.69), Vector2(144.81, 50.52)],
+		[Vector2(133.77, 57.04), Vector2(133.06, 56.67), Vector2(136.43, 50.26), Vector2(137.14, 50.63)],
+		[Vector2(141.92, 44.17), Vector2(141.33, 43.62), Vector2(152.28, 31.93), Vector2(152.87, 32.48)],
+		[Vector2(145.32, 63.28), Vector2(145.02, 64.02), Vector2(140.68, 62.22), Vector2(140.98, 61.48)],
+		[Vector2(137.93, 60.29), Vector2(137.61, 61.03), Vector2(135.47, 60.11), Vector2(135.79, 59.37)],
+	],
 	# Kino Muranów (landmarks/muranow.gd KM_SIDE_N, KM_SIDE_S, KM_MAIN, KM_282), frame KM_O/KM_U/KM_V.
 	"kino_muranow": [
 		# north side flight, OSM 283: u -23.9..-11.5, v -9.4..-1.5
@@ -12142,6 +12680,11 @@ const MARK_STYLE := {
 const TRACK_W := 2.3
 const GUTTER_W := 1.0
 const WEAR_BIAS := 0.33
+const WEAR_Y := Y_ROAD + 0.003
+## The gutter's own depth, nearer than the track's: the two meet edge to edge (`_wear_strip`), and over the
+## few millimetres two drapes differ there the gutter wins.
+const GUTTER_BIAS := 0.335
+const GUTTER_Y := Y_ROAD + 0.005
 ## The bus stops' paint (tools/bus_stops.py, 2026-11-07, from street photos at our stops): the
 ## white stop zigzag (P-17) in the kerb lane, a 0.22 m line (the real one is 0.12 m: too thin to read
 ## from the game's camera), and the yellow line on the kerb along
@@ -12208,6 +12751,7 @@ func _build_slasko_bus(st, group: int) -> void:
 func _build_markings(st) -> void:
 	var keep_bias := _drape_bias
 	var slasko := _slasko_group()
+	_note_gutters()
 	for m in data.get("markings", []):
 		var poly := _pts(m["p"])
 		if Landmarks.era == 1930 and poly.size() > 0 and _era_1930_at(poly[0]):
@@ -12228,8 +12772,15 @@ func _build_markings(st) -> void:
 			continue
 		if kind == "track" or kind == "gutter":
 			_layer = L_TRACK if kind == "track" else L_GUTTER
-			_drape_bias = WEAR_BIAS if keep_bias >= 0.0 else keep_bias
-			_strip(st, poly, TRACK_W if kind == "track" else GUTTER_W, Y_ROAD + 0.003, COL["road"], false)
+			var track := kind == "track"
+			var width := TRACK_W if track else GUTTER_W
+			var y := WEAR_Y if track else GUTTER_Y
+			if keep_bias >= 0.0:
+				_drape_bias = WEAR_BIAS if track else GUTTER_BIAS
+			if _dk >= 0 or _tn >= 0:
+				_strip(st, poly, width, y, COL["road"], false)  # a deck is asphalt from side to side
+			else:
+				_wear_strip(st, poly, width, y, COL["road"], track)
 			_drape_bias = keep_bias
 			continue
 		_layer = L_MARK
@@ -13476,11 +14027,9 @@ func _build_lod2(walls, marks) -> Array:
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
 	uv2 = facades[1]
-	col = _paint_zones(marks, pos, nrm, col, uv2, dropped)
-	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3], marks)
-	col = typed[0]
-	uv2 = typed[1]
-	col = _boulevard_dress(pos, nrm, col, building_runs)
+	var repainted := _repaint_lod2(marks, pos, nrm, col, uv2, dropped, building_runs, facades[3])
+	col = repainted[0]
+	uv2 = repainted[1]
 	var dress: Dictionary = facades[2]
 	if not walls.none:
 		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress)
@@ -15085,7 +15634,11 @@ func _build_street_furniture() -> void:
 			kp.append(Transform3D(Basis(Vector3.UP, atan2(-kp_dir.y, kp_dir.x)), t.origin))
 			kp_glows.append(LED_GLOW)  # white LED heads (the night photos), whatever the light map says
 			continue
-		if _on_royal_route(x, z, royal) or _on_karowa(Vector2(x, z)):
+		var karowa := _karowa_fixture(Vector2(x, z))
+		if not karowa.is_empty():
+			fixtures[Vector2(x, z)] = karowa  # _place_styled_lamps draws it, with its head and halo
+			continue
+		if _on_royal_route(x, z, royal):
 			lanterns.append(t)
 			lantern_glows.append(WARM_GLOW if _warm_at(x, z) else LED_GLOW)
 			continue
@@ -15101,6 +15654,10 @@ func _build_street_furniture() -> void:
 			continue  # Kładka Abakanowicz has no lamp posts: its light is the LED under the handrails
 		if Landmarks.mk_covers(Vector2(x, z), 1.0):
 			continue  # Wiadukt Markiewicza is lit by its own obelisk lamps
+		var karowa := _karowa_fixture(Vector2(x, z))
+		if not karowa.is_empty():
+			fixtures[Vector2(x, z)] = karowa
+			continue
 		var t := Transform3D(Basis(Vector3.UP, _extra_lamps[i + 2]), Vector3(x, ground_height(x, z), z))
 		spots.append(t)
 		var head := t * Vector3(1.2, 0.0, 0.0)
@@ -15754,12 +16311,28 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 				RoofDress.chimneys, RoofDress.rooms, RoofDress.antennas, RoofDress.triangles - before])
 
 
+## The colours of the plain LoD2 houses, in order: paint zones, house types, boulevard plasters. The last
+## two repaint a whole run, so a zone's own colour, read off the real house, goes on again after them.
+## Returns [colours, UV2s].
+func _repaint_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
+		uv2: PackedVector2Array, dropped: PackedByteArray, runs: Array[Vector3i], painted: PackedByteArray) -> Array:
+	var zoned: Dictionary[int, Color] = {}
+	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, painted, zoned)
+	var typed := _typed_lod2(pos, nrm, col, uv2, runs, painted, marks)
+	col = _boulevard_dress(pos, nrm, typed[0], runs)
+	for t: int in zoned:
+		col[t] = zoned[t]
+	return [col, typed[1]]
+
+
 ## Single plain LoD2 houses repainted by plan (landmarks shared.gd PAINT_ZONES; F's Krakowskie above
 ## check, 2026-12-13): their roof faces (steeper than 0.3 or flat) take the zone's roof colour, their
 ## walls (probed a metre inside) its wall colour. A landmark's triangles (UV2.x >= 1), glass and
-## undersides are left alone. Load time only; the same on both city paths.
+## undersides are left alone. Its walls are marked in `painted` (the tenements' list), or the house
+## types would paint them again (Mila 6, 2026-12-24). Load time only; the same on both city paths.
 func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv2: PackedVector2Array, dropped: PackedByteArray) -> PackedColorArray:
+		uv2: PackedVector2Array, dropped: PackedByteArray, painted: PackedByteArray,
+		zoned: Dictionary[int, Color]) -> PackedColorArray:
 	var zones: Array = marks.paint_zones()
 	var boxes: Array[Rect2] = []
 	for z: Dictionary in zones:
@@ -15785,12 +16358,15 @@ func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: 
 					var paint := Color(str(z["roof"]))
 					for v in 3:
 						col[t + v] = paint
+						zoned[t + v] = paint
 			elif z.has("wall") and absf(nrm[t].y) < 0.3:
 				var probe := at - Vector2(nrm[t].x, nrm[t].z).normalized()
 				if Geometry2D.is_point_in_polygon(probe, rings[k]):
 					var paint := Color(str(z["wall"]))
+					painted[t / 3] = 1
 					for v in 3:
 						col[t + v] = paint
+						zoned[t + v] = paint
 			break
 	return col
 
@@ -16539,9 +17115,11 @@ static func halo_quad(size: float) -> ArrayMesh:
 ## Loop 3e merge: the sectors share one Landmarks, whose `signs` grow with every landmark it
 ## builds, and a landmark can be built by more than one sector; so each sector takes only the
 ## signs standing in it, and the list is emptied after each build.
-func _build_landmark_signs(marks) -> void:
-	var list: Array = marks.signs.duplicate()
-	marks.signs.clear()
+## `xmas`: the Christmas set's own signs, in a holder of their own (XMAS_SET).
+func _build_landmark_signs(marks, xmas := false) -> void:
+	var from: Array = marks.xmas_signs if xmas else marks.signs
+	var list: Array = from.duplicate()
+	from.clear()
 	if _in_sector:
 		list = list.filter(func(s: Array) -> bool: return _sector_rect.has_point(Vector2((s[1] as Vector3).x, (s[1] as Vector3).z)))
 	if list.is_empty():
@@ -16565,7 +17143,9 @@ func _build_landmark_signs(marks) -> void:
 		colours.append(sign[4])
 		custom.append(Color(all.find(word), float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W, style, 0.0))
 	var holder := Node3D.new()
-	holder.name = "LandmarkSigns"
+	holder.name = "LandmarkSignsXmas" if xmas else "LandmarkSigns"
+	if xmas:
+		holder.add_to_group(XMAS_SET, true)
 	_out.add_child(holder)
 	_tree_multimesh(_shared["neon_quad"], _shared["neon"], spots, colours, custom, holder)
 	for c in holder.get_children():
@@ -17373,9 +17953,10 @@ const R2_DECK_GAP := {"none": "deck_gap"}
 ##         drop to the next piece).
 ## A site with no hint is held against the drawn meshes alone (the check's plan test).
 func _solid(cls: StringName, faces: PackedVector3Array, drawn := {}) -> void:
-	if not _solids.has(cls):
-		_solids[cls] = PackedVector3Array()
-	_solids[cls].append_array(faces)
+	var into := _xmas_solids if _xmas_on else _solids
+	if not into.has(cls):
+		into[cls] = PackedVector3Array()
+	into[cls].append_array(faces)
 	if note_solids:
 		_note_solid(cls, faces, drawn)
 
@@ -17393,10 +17974,20 @@ func _note_solid(cls: StringName, faces: PackedVector3Array, drawn: Dictionary) 
 
 ## The colliders: one StaticBody3D per solid class, `Solid_<class>` with meta "solid" = the class
 ## (step 1), in solidity.gd's order; all on layer 1, backface collision on, as the one body was.
+## The Christmas set's faces go into bodies of their own, `SolidXmas_<class>` (XMAS_SET).
 func _build_collision() -> void:
+	_file_solids(_solids)
+	_file_solids(_xmas_solids, true)
+	if not _in_sector:
+		var edge := _solid_body(&"edge")
+		_add_edge_walls(edge)
+		add_child(edge)
+
+
+func _file_solids(solids: Dictionary, xmas := false) -> void:
 	var order := Solidity.classes()
 	var extra: Array = []
-	for cls: StringName in _solids:
+	for cls: StringName in solids:
 		if not cls in order:
 			extra.append(cls)
 	if not extra.is_empty():
@@ -17404,9 +17995,9 @@ func _build_collision() -> void:
 		push_error("map: collider faces under classes solidity.gd doesn't know: %s" % [extra])
 		order.append_array(extra)
 	for cls: StringName in order:
-		if not _solids.has(cls):
+		if not solids.has(cls):
 			continue
-		var all: PackedVector3Array = _solids[cls]
+		var all: PackedVector3Array = solids[cls]
 		var faces := all
 		if _in_sector:
 			# Loop 3c: the faces whose centre lies in the sector (each face in exactly one).
@@ -17418,6 +18009,9 @@ func _build_collision() -> void:
 		if faces.is_empty():
 			continue
 		var body := _solid_body(cls)
+		if xmas:
+			body.name = XMAS_BODY + String(cls)
+			body.add_to_group(XMAS_SET, true)
 		if _in_sector:
 			# Loop 3d-2b: a sector's faces in shapes of at most COLLIDER_CHUNK faces, sorted by 64 m
 			# cell (each shape a compact patch). The physics server builds a shape made on the
@@ -17441,10 +18035,6 @@ func _build_collision() -> void:
 		shape.shape = concave
 		body.add_child(shape)
 		add_child(body)
-	if not _in_sector:
-		var edge := _solid_body(&"edge")
-		_add_edge_walls(edge)
-		add_child(edge)
 
 
 ## TD-26 (docs/architecture/tech-debt.md): the soft lines' colliders as the fences are by default

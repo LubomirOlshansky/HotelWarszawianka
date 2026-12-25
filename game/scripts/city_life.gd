@@ -190,6 +190,8 @@ const TREE_CELL := 32.0
 ## The car: no mover within CLEAR m of its middle (pushed aside), its footprint for the soak.
 const CLEAR := 3.0
 const CAR_HALF := Vector2(0.9, 2.0)
+## The player's own half size now (car.gd `refitted`: the sightseeing bus is longer than a car).
+var _car_half := CAR_HALF
 const BODY_R := 0.3
 
 ## Dogs (vision 3.7): the pool, the walkers by the view, twice in the zones.
@@ -761,7 +763,6 @@ var _shutter_t := 0.0
 var _hour := 12.0
 var _weekday := 5
 var _days := 0
-var _cafe_t := 0.0
 var _dn := 0
 var _dbox := AABB()
 var _move_n := 0
@@ -810,7 +811,6 @@ var _reach2 := 0.0
 var _bikes_moved := false
 var _ball_slot := -1
 var _bbox := AABB()
-var _bikes_n := 0
 var _kolka_slot := -1
 var _hyrax_slot := -1
 ## Kolka's members as last written (each at 7.5 Hz, as the runners: half of them a step).
@@ -1102,10 +1102,15 @@ static func aport_step(mem: Dictionary, heli: Vector3, alt: float, ball: Vector3
 	return false
 
 
+## The player drives something else now (car.gd `refitted`).
+func fit_car(half: Vector2) -> void:
+	_car_half = half
+
+
 ## A point inside the car's footprint (`car` the middle, `yaw` its heading), grown by BODY_R?
-static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float) -> bool:
+static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float, half := CAR_HALF) -> bool:
 	var q := (p - car_at).rotated(yaw)
-	return absf(q.x) < CAR_HALF.x + BODY_R and absf(q.y) < CAR_HALF.y + BODY_R
+	return absf(q.x) < half.x + BODY_R and absf(q.y) < half.y + BODY_R
 
 
 ## Where a body at `p` goes to keep CLEAR of the car at `car_at` and of where it will be `ahead`
@@ -2206,7 +2211,7 @@ func tick(step: float) -> void:
 	# The skaters at Pomnik Kościuszkowców: on the plaza by day and evening when the view is near.
 	_skate_on = amount > 0.0 and in_hours(SKATE_HOURS, _hour) and eye.distance_to(SKATE_C) < SKATE_R
 	near_fixed = near_fixed or _skate_on
-	_rink_on = amount > 0.0 and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
+	_rink_on = amount > 0.0 and _xmas() and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
 	near_fixed = near_fixed or _rink_on
 	var kolka_near := kphase != "" and not _kolka.is_empty() and eye.distance_to(_kolka_centre()) < NEAR_R + 200.0
 	if _banner != null:
@@ -3027,7 +3032,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		var mdt := dt + m.acc
 		m.acc = 0.0
 		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > BUMP_AGAIN \
-				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh):
+				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh, _car_half):
 			_bump(m, car2)
 		if ped and m.bump > 0.0:
 			_bump_step(m, mdt, kd, car2, ahead, has_car)
@@ -3558,12 +3563,18 @@ func _hyrax_loop() -> void:
 
 # --- Schodki nad Wisłą, Phase B (boulevard_life.gd) ---------------------------------------------
 
+## The Christmas set stands (map_builder.gd `show_xmas`): the rink, the market and Wiecha's lights have people.
+func _xmas() -> bool:
+	return map == null or map.get(&"xmas_shown") != false
+
+
 ## The view is near the steps and the street life is up at this hour.
 func _blvd_near(eye: Vector2) -> bool:
 	_blvd_on = amount > 0.0 and BoulevardLife.active(_hour) and eye.distance_to(BoulevardLife.C) < BoulevardLife.NEAR_R
 	_kl_on = amount > 0.0 and not _blvd_on and KladkaLife.near(eye, _hour)
-	var wx_near := amount > 0.0 and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
-	_jm_on = amount > 0.0 and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
+	var xmas := _xmas()
+	var wx_near := amount > 0.0 and xmas and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
+	_jm_on = amount > 0.0 and xmas and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
 			and not (wx_near and eye.distance_to(WiechaLife.centre()) < eye.distance_to(JarmarkLife.centre()))
 	_wx_on = wx_near and not _jm_on
 	_nb_on = amount > 0.0 and not (_blvd_on or _kl_on or _jm_on or _wx_on) and NorblinLife.near(eye, _hour)
@@ -3799,33 +3810,7 @@ func _kolka_centre() -> Vector2:
 	return Vector2((a[0] as Vector3).x, (a[0] as Vector3).z)
 
 
-## The club's members now: gathered at the start, running in rows of three, back at the start.
-func kolka_figures(car2: Vector2) -> Array:
-	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
-	_kolka_members(int(cal.get("date", 0)))
-	var out: Array = []
-	var length: float = _kolka["len"]
-	var lead := _kolka_lead(length)
-	var still := _kolka_state == "gather" or lead >= 2.0 * length
-	for m: Dictionary in _kolka["members"]:
-		if still:
-			var a: Array = _kolka_at(0.0)
-			var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2.from_angle(float(m["a"])) * (1.5 + int(m["row"]) * 0.5)
-			if car2 != Vector2.INF:
-				q = clear_of_car(q, car2)
-			out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), float(m["a"]) + PI, m["shirt"], m["tr"]])
-			continue
-		var s := clampf(lead - int(m["row"]) * 1.3 - float(m["back"]), 0.0, 2.0 * length)
-		var a: Array = _kolka_at(s)
-		var dir: Vector2 = a[1]
-		var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2(-dir.y, dir.x) * float(m["lat"])
-		if car2 != Vector2.INF:
-			q = clear_of_car(q, car2)
-		out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), atan2(-dir.x, -dir.y), m["shirt"], m["tr"]])
-	return out
-
-
-## Kolka's members into the step's guest lists (kolka_figures without its arrays; the date as the
+## Kolka's members into the step's guest lists (the date as the
 ## last tick read it), each also kept in _kf_pos and _kf_yaw.
 func _kolka_figs(car2: Vector2) -> void:
 	_kolka_members(_date)
@@ -4209,7 +4194,7 @@ func _soak_frame(dt: float) -> void:
 			for key in (["p2", "d2"] if m["kind"] == "dog" else ["p2"]):
 				var q: Vector2 = m[key]
 				closest = minf(closest, q.distance_to(cp))
-				if overlaps_car(q, cp, yaw):
+				if overlaps_car(q, cp, yaw, _car_half):
 					overlaps += 1
 					if overlaps <= 5:
 						print("life: OVERLAP %s at %.1f, %.1f, %.2f m from the car's middle" % [m["kind"], q.x, q.y, q.distance_to(cp)])
@@ -4674,13 +4659,13 @@ func _write_scoots() -> void:
 
 ## Fun drives lane C: whether the car at `rel` from a rider (him minus it), moving `car_v` at `kmh`,
 ## is driving at him: ahead of its back, within BUMP_LINE of its line, a clearing step or two ahead.
-static func bumped(rel: Vector2, car_v: Vector2, kmh: float) -> bool:
+static func bumped(rel: Vector2, car_v: Vector2, kmh: float, half := CAR_HALF) -> bool:
 	var speed := car_v.length()
 	if kmh < BUMP_KMH or speed < 0.1:
 		return false
 	var fwd := car_v / speed
 	var along := rel.dot(fwd)
-	return along >= -CAR_HALF.y and along <= CAR_HALF.y + CLEAR + speed * MOVE_TICK * 2.0 \
+	return along >= -half.y and along <= half.y + CLEAR + speed * MOVE_TICK * 2.0 \
 			and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < BUMP_LINE
 
 
@@ -4845,7 +4830,7 @@ func _walker_dive() -> void:
 	if veh.size() < 6 or bool(veh[2]) or veh[0] == Vector3.INF or not veh[5] is Vector3:
 		return
 	var v: Vector3 = veh[5]
-	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), CAR_HALF.x)
+	var got: Array = walkers.dive(veh[0], Vector2(v.x, v.z), _car_half.x)
 	if got.is_empty():
 		return
 	walker_dives += got.size()

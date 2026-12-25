@@ -7,6 +7,7 @@
 extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
+const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Lorries := preload("res://scripts/lorries.gd")
 const Car := preload("res://scripts/car.gd")
@@ -151,8 +152,11 @@ var promo_heli := PackedFloat32Array()
 ## --reel=still,NAME[,START]: a still-shot reel's cast (still_reel.gd, data/still_reels/NAME.json).
 ## --reel=play,NAME[,TOP]: a mission played on the HUD's own stick and pedals for a gameplay reel
 ## (promo_play.gd: heli, kebab, police).
+## --reel=mlotek[,START][,WORDS]: the Młotek light reel (promo_reel_mlotek.gd lists the words).
 ## Empty: none.
 var reel := PackedStringArray()
+## A light low mist over any shot (promo_mist.gd), --mist=PERCENT[,day][,ground=Y][,depth=M][,loop=S][,back=N].
+var mist := PackedStringArray()
 var out_dir := "user://"
 ## --spots: [name, Vector2 x/z, heading or INF] per camera; one run shoots them all, the city
 ## built once (a street pass needs 6-10 cameras; a launch per camera cost ~70 s each).
@@ -343,6 +347,9 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
+## The sightseeing bus (bus_tour.gd): --bus-tour=stand[:ID] (the car in the stop's circle), =go[:ID[:METRE]] (a tour
+## under way), =bot[:ID] (the same, driven by itself), =1 (its stops open before the story does); =0 (none).
+var bus_tour_flag := ""
 ## The wedding quest (wedding.gd), off without its flag: --wedding-quest=on (Krzychu calls by the clock), =call (he
 ## rings at once), =go (it starts), =zamkowy|rynek|brama|karowa|most (it starts at that stop), =convoy1|convoy2 (that
 ## leg alone); `:bot` (it drives itself), `:bot:alone` (a leg's drive without the convoy, for a bench).
@@ -908,6 +915,8 @@ func parse_with(args: PackedStringArray) -> void:
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
 		elif arg == "--nohud":
 			hide_hud = true
+		elif arg == "--no-circles":
+			Beacon.Circle.off = true  # beacon.gd: a still of the plain street
 		elif arg == "--no-touch":
 			no_touch = true  # desktop: --no-touch
 		elif arg == "--mac" or arg == "--mac=on":
@@ -940,6 +949,8 @@ func parse_with(args: PackedStringArray) -> void:
 				preload("res://scripts/screen_points.gd").film_safe = Vector2(float(hs_safe[0]), float(hs_safe[1]))
 		elif arg.begins_with("--reel="):
 			reel = arg.trim_prefix("--reel=").split(",")
+		elif arg.begins_with("--mist="):
+			mist = arg.trim_prefix("--mist=").split(",")
 		elif arg.begins_with("--promo-heli="):
 			for v in arg.trim_prefix("--promo-heli=").split(","):
 				promo_heli.append(float(v))
@@ -1349,6 +1360,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--closed-race="):
 			closed_race_flag = arg.trim_prefix("--closed-race=")
 			autopilot = autopilot or closed_race_flag.begins_with("bot")
+		elif arg.begins_with("--bus-tour="):
+			bus_tour_flag = arg.trim_prefix("--bus-tour=")
+			autopilot = autopilot or bus_tour_flag.begins_with("bot")
 		elif arg == "--chairs-log":
 			chairs_log = true
 		elif arg == "--rave-log":
@@ -1698,6 +1712,12 @@ func parse_with(args: PackedStringArray) -> void:
 		if prebuilt:
 			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
 		prebuilt = false
+	# The Młotek light reel lights its houses itself: they are built dark and list their panes.
+	if not reel.is_empty() and reel[0] == "mlotek":
+		preload("res://scripts/facade_kit.gd").reel_sites = {"smolna_10": [], "smolna_10a": [], "foksal_city": []}
+		preload("res://scripts/mlotek_lights.gd").dark = true
+		preload("res://scripts/landmarks.gd").lights_out = true
+		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
 	if fleet != "":
 		lineup = true
@@ -1717,7 +1737,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0") or not wedding_quest_flag in ["", "0", "on"]:
+			or (closed_race_flag != "" and closed_race_flag != "0") or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:

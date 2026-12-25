@@ -65,6 +65,8 @@ byte-identical).
 4. **Read**: an agent looks at each house's photos (`front_set.py brief`) and writes the look:
    colours, floor height, the shop floor, the bay rhythm (`unit`, `unit_w`), windows, balconies,
    roof. `front_set.py read --set=NAME --looks=FILE` merges it and marks the house read.
+4b. **Old houses out**: `front_set.py old --set=NAME --write` names the LoD2 houses that would stay drawn
+   inside ours (their box centre lies in a court or on a neighbour's plot; eight of 38 on Nowogrodzka).
 5. **Build + budget**: `check_fronts.gd --set=NAME` once, then `front_set.py budget --set=NAME
    --log=LOG` sets each budget to the measured count + 20 %; later changes must fit it.
 6. **Check**: `godot --headless --path game --script res://tools/check_fronts.gd` (verify step

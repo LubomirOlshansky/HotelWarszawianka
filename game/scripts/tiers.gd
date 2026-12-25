@@ -70,18 +70,18 @@ static func floor38_flag(tier: String) -> int:
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
-	{"name": "Low", "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "lens_sight": 140.0, "lens_shadow": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
-	{"name": "Medium", "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
+	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 110.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
+	{"name": "High", "lens_sight": 300.0, "lens_shadow": 110.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -100,8 +100,9 @@ const QUALITY := [
 ## keys take EXTRA_DEFAULTS.
 ## Perf thread (2026-11-19): `fine_trees` true (Max only; missing means false) draws the cut
 ## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown.
-## `fine_people` true (Ultra up: on High it cost the Galaxy A56 1.5 ms of GPU, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and mopeds with joints
-## and round wheels; missing means the box ones.
+## `fine_people` true (Ultra up; High has it on the newer iPhones only, see draws_fine_people: it cost
+## the Galaxy A56 1.5 ms of GPU there, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and
+## mopeds with joints and round wheels; missing means the box ones.
 ## THE TAPCZAN (2026-11-24, perf audit): `screen_fx` false (Low, so also Auto's Low on an old Adreno)
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on
 ## a tile-based GPU it ends the pass and copies the frame); the effect keeps what costs nothing
@@ -201,6 +202,7 @@ static func set_soft_filter(want: int) -> bool:
 ## option can be measured or set on its own; missing keys fall back to the level's row, then to
 ## `fallback`. Keys are QUALITY's (shadows, shadow_size, glow, rain, reflect, reflect_refine, traffic, people,
 ## small_shadows, tree_limbs, panel_holes, fine_trees, step, budget, full, msaa, aniso, lod, soft)
+## `lens_sight` and `lens_shadow` (how far the view from behind the car sees and its shadows reach, m, eye_view.gd),
 ## plus `scale`: the image's whole screen pixels per image pixel, exact (no style, step or budget).
 static var overrides: Dictionary = {}
 
@@ -210,6 +212,15 @@ static func value(quality: int, key: String, fallback: Variant = null) -> Varian
 		return overrides[key]
 	var q: Dictionary = QUALITY[clampi(quality, 0, QUALITY.size() - 1)]
 	return q.get(key, fallback)
+
+
+## Whether this phone draws the low-poly people and bikes at a level: where the row says so, and on
+## High on an iPhone 11 or newer (`iPhone12,x` up), which held 60 fps with them at High and Ultra
+## (2026-12-25). Older iPhones, iPads and Android weren't measured or were too slow. An override wins.
+static func draws_fine_people(quality: int, model: String) -> bool:
+	if quality == HIGH and not overrides.has("fine_people"):
+		return model.begins_with("iPhone") and int(model.trim_prefix("iPhone").get_slice(",", 0)) >= 12
+	return bool(value(quality, "fine_people", false))
 
 
 ## Profile modes follow the effective tier. Low and lite always use the original skin.
@@ -311,6 +322,10 @@ const LOW_RAM_GIB := 4.0
 const SMALL_MALI := 3
 ## The newest Malis (G925, G1) with this many cores or more are flagships: High (a G1 MC12 held 52 fps at a hand-picked Ultra on build 21).
 const BIG_MALI := 10
+## An Adreno 6xx from this number up (650 S20, 660 S21 FE, 680, 690) starts at Medium: it holds Low's 30
+## fps cap with time to spare (S21 FE on build 21), and Medium draws whole with the lite shaders (Nothing
+## Phone 1, a 642L: 12 bench runs on 2026-12-25 with no link error, though only 30 fps, so that one stays Low).
+const FAST_OLD_ADRENO := 650
 
 
 ## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say. Android
@@ -404,10 +419,10 @@ static func gpu_id(adapter: String) -> Dictionary:
 
 
 ## Quality audit (2026-12-04): an Android GPU's level, -1 for one this doesn't know. Low: Adreno
-## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, every
+## 3xx-644 (FAST_OLD_ADRENO), Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, every
 ## G68 (it never has more than 5 cores and its driver says only "Mali-G68": the Galaxy A16 5G ran 14
 ## fps on Medium, the A54 25 there and 28.5 on Low's 30 cap), any Mali with SMALL_MALI cores or fewer
-## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
+## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 650-690, 7xx under 740 and 8xx under 825 (Adreno 810
 ## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
 ## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
 ## under 540 and the Xclipse 920 and 930 (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
@@ -421,7 +436,7 @@ static func android_gpu_level(adapter: String) -> int:
 		"adreno":
 			var n := int(model)
 			if n < 700:
-				return LOW
+				return MEDIUM if n >= FAST_OLD_ADRENO else LOW
 			if n < 800:
 				return HIGH if n >= 740 else MEDIUM
 			if n < 900:

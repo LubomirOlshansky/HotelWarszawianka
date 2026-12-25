@@ -226,9 +226,33 @@ func _owner() -> void:
 	_expect(not d.out(), "a family started while the guide held the city")
 	held[0] = false
 	d.mode = Dziki.FORCE
+	_tier_change(d, focus, car)
 	_summary = "%d touches, %d scares, %d walker calls" % [d.touches, d.scares, walker_calls[0]]
 	d.map.free()
 	d.queue_free()
+
+
+## The quality level is set after the boars are built (main.gd) and can change while a family is out: a
+## new family takes the level's cap as it is then, and a lower level trims the one that is out.
+func _tier_change(d: Node, focus: Array, car: Array) -> void:
+	var was: int = Dziki.Tiers.level
+	focus[0] = Vector3(0, 0, 120)
+	car[0] = focus[0]
+	Dziki.Tiers.level = Dziki.Tiers.ULTRA
+	_step(d, 0.1)
+	var most := 0
+	for k in 40:
+		d.force_now()
+		most = maxi(most, d.animals().size())
+		if most > 5:
+			break
+	_expect(most > 5 and most <= 7, "set to Ultra after the build, the biggest of 40 families is %d (cap 7, High's 5)" % most)
+	Dziki.Tiers.level = Dziki.Tiers.LOW
+	_step(d, 0.2)
+	var low := maxi(3, 1 + Rules.MIN_YOUNG)
+	_expect(d.out() and d.animals().size() == low, "dropped to Low: %d animals out, not %d" % [d.animals().size(), low])
+	_expect(d._mm.visible_instance_count == d.animals().size(), "dropped to Low: %d drawn for %d animals" % [d._mm.visible_instance_count, d.animals().size()])
+	Dziki.Tiers.level = was
 
 
 func _step(d: Node, seconds: float) -> void:

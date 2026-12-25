@@ -61,7 +61,7 @@
 # reason (~2 min; `-- --all` the whole map, ~10 min). Since 2026-12-22 also the other way round (kind T,
 # drive_through.gd): a car driven from the streets never stands inside a drawn wall, but for the places
 # listed in game/tools/drive_through_known.tsv. `through-1` to `through-4` are kind T over every sector
-# of the map, a quarter each (nightly: ci_steps.txt `local`).
+# of the map, a quarter each (every landmark and map change: ci_steps.txt `through`).
 # `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
 # lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
@@ -407,6 +407,9 @@
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `bustours` runs game/tools/check_bus_tours.gd (2026-12-25): the sightseeing bus's words, ways and three whole
+# tours, a careless one, a lost one and one given up at every stage; `busroutes` runs tools/bake_bus_routes.py
+# --check (data/bus_routes.json is what the map and data/bus_tours.json give).
 # `wedding` runs game/tools/check_wedding.gd (2026-12-23): the wedding quest's convoy legs on the lane
 # graph, and five drives with a slow, an average, a stopping, a lost and a vanished driver; `weddingquest`
 # runs game/tools/check_wedding_quest.gd (2026-12-24): the whole quest on the kit, closed and given up at every stop. Then
@@ -456,7 +459,10 @@
 # Lane drops (2026-11-14): `tapers` runs tools/lane_tapers.py --check (two lanes become one along a
 # real-life taper, about 1:15; the lane drops steeper than 1:5 away from junctions never grow).
 # Road layers (2026-12-23): `roadlayers` runs tools/road_layers.py --check (no tram bed or grass strip over the
-# asphalt, no white line along a kerb, no lane line that jogs at a lane change, no kerb tail across the road).
+# asphalt, no white line along a kerb, no lane line that jogs at a lane change, no kerb tail across the road,
+# no kerb standing inside the asphalt of a widening road).
+# Lane lines (2026-12-24): `lanelines` runs tools/lane_lines.py --check (every lane change went through the
+# pass; the lines broken off beside their own continuation there never grow).
 # Lane changes (RT-4, 2026-11-15): `lanechanges` runs tools/lane_changes.py --check (the continuation
 # links that move a lane over steeper than 1:6, where a street gains, loses or moves a lane between two
 # of its ways, never grow; the pass that stretches them is parked until traffic drives long links, TD-27).
@@ -478,6 +484,8 @@
 # idempotent drifts it on every re-run).
 # Karowa (2026-12-22): `karowaroad` runs tools/karowa_road.py --check (both roads at their surveyed widths, no
 # lamp or tree in the roadway, and the viaduct's kerbs and the shader's setts on the same numbers).
+# Karowa's park (2026-12-22): `karowapark` runs tools/karowa_park.py --check (no rubber playground, at least 20 parked
+# cars along upper Karowa and none in its lanes, no tree in the street).
 # Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
@@ -651,8 +659,10 @@ if (( ${#STEPS_ALL} == 0 )); then
 fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
-# STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots)
+# STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped. Every step that runs a
+# road or lane tool belongs here (tools/ci_tier.py --selftest fails when one is left out).
+STEPS_ROADS=(map roads lanelines streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot mdmground objects tramstops drive stuckspots
+	roadlayers roadprofiles roadtruth lanechanges tapers karowaroad footroad)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1542,12 +1552,13 @@ for s in $want; do
 			esac ;;
 		openpassages)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/open_passages.py --check > $logs/openpassages.log 2>&1
+			python3 -I $ROOT/tools/open_passages.py --selftest > $logs/openpassages.log 2>&1 \
+				&& python3 -I $ROOT/tools/open_passages.py --check >> $logs/openpassages.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "openpassages" $secs "$(grep '^open_passages: ' $logs/openpassages.log | tail -1)" ;;
-				*) row FAIL "openpassages" $secs "$(grep '^open_passages: ' $logs/openpassages.log | tail -1) ($logs/openpassages.log)" ;;
+				*) row FAIL "openpassages" $secs "$(grep '^open_passages' $logs/openpassages.log | tail -1) ($logs/openpassages.log)" ;;
 			esac ;;
 		limbridge)
 			t0=$EPOCHREALTIME
@@ -1575,6 +1586,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1)" ;;
 				*) row FAIL "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1) ($logs/karowaroad.log)" ;;
+			esac ;;
+		karowapark)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/karowa_park.py --check > $logs/karowapark.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "karowapark" $secs "$(grep '^karowa_park: ' $logs/karowapark.log | tail -1)" ;;
+				*) row FAIL "karowapark" $secs "$(grep '^karowa_park: ' $logs/karowapark.log | tail -1) ($logs/karowapark.log)" ;;
 			esac ;;
 		roadprofiles)
 			t0=$EPOCHREALTIME
@@ -1639,6 +1659,15 @@ for s in $want; do
 				0) row PASS "tapers" $secs "$(grep '^lane_tapers: ' $logs/tapers.log | tail -1)" ;;
 				*) row FAIL "tapers" $secs "$(grep '^lane_tapers: ' $logs/tapers.log | tail -1) ($logs/tapers.log)" ;;
 			esac ;;
+		busroutes)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_bus_routes.py --check > $logs/busroutes.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "busroutes" $secs "$(grep '^bus routes: ' $logs/busroutes.log | tail -1)" ;;
+				*) row FAIL "busroutes" $secs "$(grep '^bus routes: ' $logs/busroutes.log | tail -1) ($logs/busroutes.log)" ;;
+			esac ;;
 		roadlayers)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/road_layers.py --check > $logs/roadlayers.log 2>&1
@@ -1647,6 +1676,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "roadlayers" $secs "$(grep '^road_layers: ' $logs/roadlayers.log | tail -1)" ;;
 				*) row FAIL "roadlayers" $secs "$(grep '^road_layers: ' $logs/roadlayers.log | tail -1) ($logs/roadlayers.log)" ;;
+			esac ;;
+		lanelines)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/lane_lines.py --check > $logs/lanelines.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "lanelines" $secs "$(grep '^lane_lines: ' $logs/lanelines.log | tail -1)" ;;
+				*) row FAIL "lanelines" $secs "$(grep '^lane_lines: ' $logs/lanelines.log | tail -1) ($logs/lanelines.log)" ;;
 			esac ;;
 		heights)
 			t0=$EPOCHREALTIME
@@ -2328,6 +2366,8 @@ for s in $want; do
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
+		# The borrowed first flight (first_flight.gd, F 2026-12-24): every kind of thumb, over the city's own roofs.
+		firstflight) [[ -f $GAME/map/index.res ]] || { row FAIL firstflight 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check firstflight '^check_first_flight:' --script res://tools/check_first_flight.gd -- --nosave ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
 		trafficsounds) check trafficsounds '^traffic_sounds:' --script res://tools/check_traffic_sounds.gd ;;
 		# The railway audit (2026-11-07): the light signals at the platforms' ends and the tunnel mouths.
@@ -2376,6 +2416,7 @@ for s in $want; do
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		wedding) check wedding '^check_wedding:' --script res://tools/check_wedding.gd ;;
 		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
+		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.

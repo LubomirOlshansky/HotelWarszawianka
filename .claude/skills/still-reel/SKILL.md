@@ -50,7 +50,7 @@ game run. Has the place been in a reel already? Is there an open pull request on
 **Summer and winter, on the first day.** F wants both reels of every place, so look at both before deciding anything:
 
 ```zsh
-python3 -I tools/bake_sectors.py && python3 -I tools/still_place.py bake STATE.md     # only the frame's sectors: 2 minutes, not 20
+python3 -I tools/bake_sectors.py && python3 -I tools/still_place.py bake STATE.md     # every sector the game loads for the frame: 5 minutes, not 20
 python3 -I tools/still_place.py shot STATE.md /tmp/SLUG                                # summer/ and winter/, about 2 minutes each
 ```
 
@@ -71,7 +71,7 @@ For each thing to build, make the pack of `model-from-photos` and note what the 
 
 ## 3. Decide, one page
 
-- **Hero**: one thing, readable at phone size in a second. What hides it?
+- **Hero**: one thing, readable at phone size in a second. What hides it? Choose it with `ideas.md` beside this file: a real event of this place stretched a little, never a giant object from nowhere.
 - **Houses**: 2 % of the frame or next to the action = full model; 0.5 to 2 % = real shape and photo fronts; less = right height, roof, colour.
   In the near half nothing generic stays, whatever its share.
 - **Yards**: what is it, who uses it, what stands there. Every wall starts and ends at something.
@@ -114,7 +114,7 @@ python3 -I tools/still_place.py take STATE.md NAME OUT --rough                  
 python3 -I tools/still_place.py take STATE.md NAME_winter OUT --season=winter      # the film, on the Mac: Max, lossless master, one encode
 ```
 
-  It refuses a take with a layout fault, a bay that isn't free, a wrong size or repeated pictures. Name and music come after it: `reel-life` 5.
+  It refuses a take with a layout fault, a bay that isn't free, a wrong size, repeated pictures, or a start (`--open`, 1.5 if you leave it out) that runs past the cast's `take` seconds. Name and music come after it: `reel-life` 5.
 - **Winter is a second reel, not a filter**: same camera, its own cast file (`NAME_winter.json`), its own hero moment and small finds.
   - Leaves the frame: parasols, café gardens, open cars, mopeds, road bikes, summer clothes, leaves the hero was hidden behind.
   - Comes: coats and hats (`look`), what people here really do in the cold, cleared paths, steam, lit windows, Christmas lights only from December to February.
@@ -125,5 +125,5 @@ python3 -I tools/still_place.py take STATE.md NAME_winter OUT --season=winter   
   - Judge winter only at Max: at High and Low the snow is flat and grey. Max also renders in the cloud (a still in a minute, 8 seconds in about six), so drafts need no Mac.
   - White on white vanishes: put every pale prop (snowman, doves) in a patch of sun, or take a dark one (rooks). Snow half hides railings, so check that skis
     and sledges start on the right side of them.
-- What a place script draws only for summer goes through `pour_summer` (`place.gd`). There is no winter twin yet: Christmas trees and markets stand
-  all year, also in the August picture (seen on Plac Zamkowy). Until one exists, list them in `state.md`; don't film a summer reel over a Christmas tree.
+- **Always name the season** (`--season=summer` or `winter`, never only a date): summer has no Christmas things, winter always has them; without the flag they
+  follow the date (1 December to 14 February). A place's own summer things go through `pour_summer`, its Christmas pieces through `pour_xmas` and `part_xmas` (`place.gd`).

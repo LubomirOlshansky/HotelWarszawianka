@@ -145,6 +145,7 @@ func _initialize() -> void:
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_fine_people()
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
@@ -355,6 +356,22 @@ func _check_shadow_trial() -> void:
 ## Perf thread (2026-11-19): --gfx= overrides win over the level's row at every level, parse
 ## their values, set the image's scale exactly, and leave the tables alone when cleared; Auto on an
 ## Adreno 5xx/6xx is Low.
+## The low-poly people on High: only where a phone held its frame rate with them; the test flag wins.
+func _check_fine_people() -> void:
+	var kept := Tiers.overrides
+	Tiers.overrides = {}
+	for c: Array in [["iPhone12,1", true], ["iPhone18,1", true], ["iPhone11,8", false], ["iPhone10,3", false],
+			["iPad8,6", false], ["SM-A566B", false], ["", false], ["iPhone", false]]:
+		if Tiers.draws_fine_people(Tiers.HIGH, c[0]) != c[1]:
+			problems.append("the low-poly people on High on '%s': wanted %s" % c)
+		if Tiers.draws_fine_people(Tiers.MEDIUM, c[0]) or not Tiers.draws_fine_people(Tiers.ULTRA, c[0]):
+			problems.append("'%s' has the low-poly people on Medium or not on Ultra" % c[0])
+	Tiers.overrides = {"fine_people": false}
+	if Tiers.draws_fine_people(Tiers.HIGH, "iPhone12,1"):
+		problems.append("--gfx=fine_people=off leaves the low-poly people on High")
+	Tiers.overrides = kept
+
+
 func _check_overrides() -> void:
 	var o := Tiers.parse_overrides("scale=2,msaa=4,shadow_size=2048,small_shadows=off,soft=0,rain=0.5,aniso=16,bad")
 	var want := {"scale": 2, "msaa": Viewport.MSAA_4X, "shadow_size": 2048, "small_shadows": false, "soft": 0,
@@ -396,9 +413,11 @@ func _check_android() -> void:
 		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
 		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
 		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
-		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW], ["SM-M556E", "Adreno (TM) 644", 0.0, Tiers.LOW],
 		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["SM-A546B", "Mali-G68", 0.0, Tiers.LOW], ["SM-A166B", "Mali-G68", 0.0, Tiers.LOW],
 		["motorola edge 40 neo", "Mali-G610 MC3", 0.0, Tiers.LOW], ["RMX5056", "Mali-G615 MC2", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# 2026-12-25: the fast 6xx (S20, S21 FE) Medium; the Nothing Phone 1 did 30 fps there and stays Low.
+		["SM-G981B", "Adreno (TM) 650", 0.0, Tiers.MEDIUM], ["SM-G990B2", "Adreno (TM) 660", 0.0, Tiers.MEDIUM],
 		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
 		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["motorola edge 60 pro", "Mali-G615 MC6", 0.0, Tiers.MEDIUM],
 		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],

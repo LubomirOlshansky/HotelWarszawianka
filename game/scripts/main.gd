@@ -206,6 +206,7 @@ const StuckOffer := preload("res://scripts/stuck_offer.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
+const PlayStart := preload("res://scripts/play_start.gd")
 const QualityKeep := preload("res://scripts/quality_keep.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const MainLine := preload("res://scripts/main_line.gd")
@@ -292,7 +293,6 @@ var _cap := 60
 ## Loop 2b: the BENCH button's run (the overlay or Settings): about a minute on the bench route
 ## at the current settings, then the result card. What it changes is put back afterwards.
 const PHONE_SETTLE := 5.0
-const PHONE_SECONDS := DevFlags.PHONE_SECONDS
 var _phone_bench := false
 var _phone_saved := {}
 var _phone_next_toast := 0
@@ -1921,7 +1921,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/wedding.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -1969,6 +1969,7 @@ func _build_world() -> void:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
+	weather.xmas_changed.connect(map.show_xmas)  # the Christmas set stands or is gone, colliders and all
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
 	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
@@ -3443,6 +3444,7 @@ func _on_club_left() -> void:
 	hud.visible = not flags.hide_hud
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	_cut_camera()
+	if rave != null: rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
 
 
 # --- the shisha night ---------------------------------------------------------------------------
@@ -3848,7 +3850,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
 	activities.opening_caller = tajny
-	if tajny != null: tajny.place_car = _place_car  # the race back's grid by the Palm (as the meet's)
+	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
 		_life_start.call_deferred()
@@ -4190,7 +4192,7 @@ func _build_cassettes(world: Node3D) -> void:
 	cassettes.wallet = wallet
 	cassettes.hud = hud
 	cassettes.radio = radio
-	cassettes.world = world
+	cassettes.world = null if flags.hide_hud else world  # not drawn in a picture or a film of the city
 	cassettes.blip = _blip_sound
 	add_child(cassettes)
 	if not cassettes.load_data():
@@ -4730,7 +4732,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}}
+			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4836,6 +4838,7 @@ func _wire_full_map() -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
 	hud.full_map.can_teleport = _teleport_refusal
+	PlayStart.wire(self)  # PLAY NOW on the map (F 2026-12-25)
 
 
 ## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
@@ -5062,7 +5065,7 @@ func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
 	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
-		return ["Najpierw skończ zlecenie", "Finish this delivery first"]
+		return ["Najpierw skończ zlecenie", "Finish this job first"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
@@ -6676,8 +6679,7 @@ func _toggle_vehicle() -> void:
 		if car.in_water:
 			return  # the tow is on its way
 		if not First10.heli_available(wallet):
-			var words := First10.flight_locked_words()
-			hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+			hud.explain_locked()
 			return
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
@@ -6998,14 +7000,6 @@ func _note_pad(event: InputEvent) -> void:
 		hud.set_keys_mode(true, flags.no_touch)
 
 
-func _screen_to_world(s: Vector2) -> Vector3:
-	var right := cam.global_transform.basis.x
-	right.y = 0.0
-	var ahead := -cam.global_transform.basis.z
-	ahead.y = 0.0
-	return right.normalized() * s.x + ahead.normalized() * -s.y
-
-
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun)
 	if venues.view(cam, camera_pitch, dt):
@@ -7053,13 +7047,14 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	cam_yaw = cam_yaw if fcam.eyed() else activities.turned(cam_yaw, top_down)  # a quest's picture
 	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
-	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin
 	focus.y += flags.cam_lift
 	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
 	focus = Vector3(shot.x, shot.y, shot.z)
+	var lens := fcam.eyed() and shot.w >= 1.0  # a quest's own picture is taken from above in every view
+	cam_yaw = cam_yaw if lens else activities.turned(cam_yaw, top_down)
+	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
@@ -7090,9 +7085,9 @@ func _update_camera(dt: float) -> void:
 	# The look-ahead along the way it goes, and the dead zone's window (follow_camera.gd).
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
-	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
+	fcam.lead_rate = FollowCamera.lead_pace(FollowCamera.TRIAL_LEAD_RATE if FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE, _view_size) if forward != Vector3.ZERO else FollowCamera.LEAD_RATE
 	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
-			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
+			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.lead_share(_view_size) if forward != Vector3.ZERO else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
@@ -7111,7 +7106,7 @@ func _update_camera(dt: float) -> void:
 			boat_race.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
-	if driving and fcam.eyed():
+	if driving and lens:
 		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, map)
 
 

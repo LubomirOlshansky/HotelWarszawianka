@@ -39,6 +39,11 @@
 		"from": "ElevenLabs Sound Effects v3",
 		"prompt": "Small indoor crowd letting out a short disappointed groan"
 	},
+	"ice_skid": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Ice skates scraping hard in a failed stop, blades hissing on ice, then a soft comic bump into a padded coat, short, no voices"
+	},
 	"rain": {
 		"added": "2026-11-12",
 		"from": "ElevenLabs Sound Effects v2 (medium take 2, highs 3 dB down above 5 kHz)",
@@ -68,5 +73,35 @@
 		"added": "2026-11-19",
 		"from": "ElevenLabs Sound Effects v2",
 		"prompt": "One long unbroken tyre squeal at a constant level and constant pitch, rubber screeching on dry asphalt during a long steady drift, sustained the whole time with no gaps, no start or stop, no engine, no crash, no voices"
+	},
+	"wedding_accordion": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Solo accordion, a fast lively run of eight different notes going up in polka rhythm, then two short staccato chords, village wedding feel, no voices, no drums"
+	},
+	"wedding_cheer": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Loud close cheer and clapping of fifteen wedding guests, starts at once at full volume, one whistle, fades after two seconds, no music"
+	},
+	"wedding_gorzko": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Polish wedding guests outdoors, about fifteen men and women, shouting together in rhythm Gorzko! Gorzko! Gorzko!, cheerful, close by on a city street, no music"
+	},
+	"wedding_gorzko_2": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Polish wedding guests outdoors, about fifteen men and women, shouting together in rhythm Gorzko! Gorzko! Gorzko!, cheerful, close by on a city street, no music"
+	},
+	"wedding_laugh": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Loud close group laughter, ten wedding guests burst out laughing together for two seconds and calm down, warm, recorded close, no words, no music"
+	},
+	"wind_gust": {
+		"added": "2026-12-24",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "One sudden gust of wind on a river bridge snatching a hat away, whoosh with light fabric flapping, short, no voices"
 	}
 }

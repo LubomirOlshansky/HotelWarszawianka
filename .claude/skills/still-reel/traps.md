@@ -15,6 +15,8 @@ Collected on 24 December 2026 from their threads. Each cost at least one CI roun
 
 ## The ground pass (`tools/SLUG_ground.py`, for the map batch)
 
+The batch itself, and what a place hands over: `bake-map/batch.md`.
+
 - Main's `centrum.json` plus your pass must give your map. Never merge that file by hand.
 - Trees and parked cars are named by row number in `lots.json`: only append, replace only your own rows at their old place, and never delete a row of
   `trees3d` (set its `tree_edits` row to `[index]`). Otherwise 43 cars vanish or giant trees grow elsewhere.
@@ -25,8 +27,19 @@ Collected on 24 December 2026 from their threads. Each cost at least one CI roun
 - Roads, kerbs or paths moved: also the verify steps `roadtruth`, `trafficbodies`, `cornerrules`, `delivery`, `racecuts`.
 - A plain `bake_lights.py` changes thousands of pixels far away: keep only those of your place.
 
+## A place that is still being built (Towarowa 22, Rondo Daszyńskiego)
+
+- Google's 3D view shows the building site, so the target is the architects' and developers' own renders: their press pages have them full size, investor pages smaller.
+- Measure the angle of the street grid first. The old model was 9.5 degrees askew, and every house looked wrong because of it.
+- An aerial render of the whole plan can be calibrated on the towers in it that already stand; then it gives footprints and heights.
+- The height data holds the pits. Fill them (`GRID_HOLD_RINGS` in `map_builder.gd`) before placing houses, or ground floors sink.
+- `site_free`, `parked_free` and `lane_free` clear old fences, parked cars and service lanes off the plot. Trees added to `map.data["trees3d"]` when the city
+  is built follow the seasons and need no map change.
+- `check_colliders.gd -- --through --sectors=i,j` found 65 places to drive through that no picture showed.
+
 ## Pictures
 
+- A failed near bake leaves the old city, and the picture still looks fine. `still_place.py bake` stops on it; after any other bake look for `bake_city: OK`.
 - Google's 3D view was years out of date at half of the places (squares, car parks, new houses). Shapes from it, ground from street photos of the last two years.
 - A nice house by eye is not a checked one: F found St Florian's windows wrong on a place that had been handed over.
 - Never start `tools/verify.sh` while a bake runs: it starts a second one that wipes the first.

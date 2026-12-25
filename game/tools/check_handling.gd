@@ -257,6 +257,43 @@ func _judge_traffic() -> void:
 		print(line)
 
 
+## Realnie answers the thumb (F 2026-12-25, "the steering is heavy"): the slider pushed to its end in 80 ms
+## at 50 and 90 km/h with the gas held: after 0.3 s it has turned at least TURN_IN_SHARE of what the arcade
+## car has, and the yaw is at 90 % of its most within TURN_IN_S.
+const TURN_IN_SHARE := 0.7
+const TURN_IN_S := 0.27
+
+func _turn_in() -> void:
+	for kmh: float in [50.0, 90.0]:
+		var turned := {}
+		var late := 0.0
+		for realnie: bool in [false, true]:
+			var c := Car.new()
+			c.set_character(Settings.CHARACTER_DEFAULT, realnie)
+			root.add_child(c)
+			c.set_physics_process(false)
+			c.vel = Vector3(0, 0, -kmh * KMH)
+			c.forward_speed = kmh * KMH
+			var ctl := Controls.new()
+			var rates := PackedFloat32Array()
+			for i in 60:
+				ctl.drive(c, Vector2(minf((i + 1) / 60.0 / 0.08, 1.0), 0.0), true, {}, true, false, 0.0, 1.0 / 60.0)
+				c._physics_process(1.0 / 60.0)
+				rates.append(absf(c.yaw_rate))
+				if i == 17:
+					turned[realnie] = absf(rad_to_deg(c.rotation.y))
+			var most: float = Array(rates).max()
+			for i in rates.size():
+				if rates[i] >= 0.9 * most:
+					late = (i + 1) / 60.0
+					break
+			root.remove_child(c)
+			c.free()
+		print("  turn-in at %.0f km/h: after 0.3 s Realnie has turned %.1f°, the arcade car %.1f°; 90 %% of the turn in %.0f ms" % [kmh, turned[true], turned[false], late * 1000.0])
+		if turned[true] < TURN_IN_SHARE * turned[false] or late > TURN_IN_S:
+			_problems.append("Realnie turns in late at %.0f km/h: %.1f° in 0.3 s (arcade %.1f°), 90 %% after %.0f ms" % [kmh, turned[true], turned[false], late * 1000.0])
+
+
 func _finish() -> bool:
 	# Freed now, not queued: nothing is left alive when the script quits (verify.sh fails on leak warnings).
 	_world.free()
@@ -316,6 +353,7 @@ func _finish() -> bool:
 		if rturns[i] <= rturns[i - 1] + 0.001:
 			_problems.append("Realnie: the slider step %d does not sharpen the steering (%s)" % [i, rturns])
 			break
+	_turn_in()
 	# The controls plan PR 2: BRAKE held from forward travel holds the car still REVERSE_PAUSE s
 	# before it backs up; a fresh press at a standstill reverses at once.
 	# The controls plan PR 2: the slider's curve: half travel gives about 35 % of the lock (31 %

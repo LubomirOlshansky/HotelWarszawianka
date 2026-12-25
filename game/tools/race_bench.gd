@@ -214,14 +214,17 @@ const ROUTES := {
 ## draws of the town's cars it was run in (a pair's seconds with the player over all its draws
 ## against its seconds alone over the same draws: one race in traffic is 5 to 12 % from the
 ## next draw's with nothing changed, and the worst of thirty such races passed or failed with the
-## draw, step 4a), and no single race in traffic more than INDEPENDENCE_ONE (a rival that does
-## something else altogether because of the player: the turn back behind a car that only waits);
+## draw, step 4a), and no single race in traffic more than INDEPENDENCE_ONE outside the span of its
+## times alone over the draws run (a rival that does something else altogether because of the
+## player: the turn back behind a car that only waits). The span and not one race alone: from
+## Tamka in Busy Janusz' time alone runs from 124 to 308 s over 24 draws, so one race against one
+## failed by luck on a sixth of them, whatever the change under test was (2026-12-25);
 const INDEPENDENCE := 0.15
 const INDEPENDENCE_ONE := 0.4
 ## A pair is held to INDEPENDENCE over its draws only with INDEPENDENCE_DRAWS of them or more: one
 ## race's time moves 11 to 12 % with the draw of the town's cars by itself (tools/race_traffic.sh,
 ## step 4b's fit), and a rival out of the player's sight pays the mean of them. With fewer (the
-## quick matrix has one draw) each race is held to INDEPENDENCE_ONE only.
+## quick matrix has one draw with a player) each race is held to INDEPENDENCE_ONE only.
 const INDEPENDENCE_DRAWS := 3
 ## a count over races in traffic is also given draw by draw for the draws with this many races
 ## or more (the whole set run again with other dice);
@@ -989,6 +992,8 @@ func race(spec: Dictionary) -> Dictionary:
 			"finished": false, "time": TIME_LIMIT, "hold_s": 0.0}
 	if spec.has("via_name"):
 		out["via"] = spec["via_name"]
+	if spec.get("reference", false):
+		out["reference"] = true
 	var name := String(spec["rival"])
 	var who := rival_index(name)
 	var rung := Ladder.rung_of(name)
@@ -2059,6 +2064,9 @@ static func judge(results: Array) -> Array:
 	# by the same four marks, all of them by their own two.
 	var crazies: Array = []
 	var crazed: Array = []
+	# Races run only for the rival's time alone (a spec's `reference`): Independence's measure of
+	# one race in traffic, and no other mark's.
+	var references: Array = []
 	for r: Dictionary in results:
 		if r.has("error"):
 			continue
@@ -2071,6 +2079,9 @@ static func judge(results: Array) -> Array:
 			chases.append(r)
 			if r.get("mode", "") == "new":
 				chased.append(r)
+			continue
+		if r.get("reference", false):
+			references.append(r)
 			continue
 		if by_id.has(r["id"]):
 			repeats.append(r)
@@ -2134,6 +2145,15 @@ static func judge(results: Array) -> Array:
 	var draws := {}
 	for key: String in groups:
 		var g: Dictionary = groups[key]
+		# The rival's times alone in each kind of traffic, over the draws: [least, most].
+		var alone := {}
+		for r: Dictionary in g.values() + references:
+			if r["player"] == "none" and _in_traffic(r) and r["finished"] and \
+					key == "%s/%s/%s" % [String(r["id"]).get_slice("/", 0), r["tuning"], r["start"]]:
+				var kind: String = r["situation"]
+				var t := _run(r)
+				var span: Array = alone.get(kind, [t, t])
+				alone[kind] = [minf(span[0], t), maxf(span[1], t)]
 		for sp: String in g:
 			var base: Dictionary = g.get(sp.get_slice("/", 0) + "/none", {})
 			if base.is_empty() or sp.ends_with("/none") or sp.ends_with("/" + PRO) or not base["finished"]:
@@ -2155,8 +2175,10 @@ static func judge(results: Array) -> Array:
 					dev = x
 					worst = r["id"]
 				continue
-			if x > one:
-				one = x
+			var span: Array = alone[r["situation"]]
+			var out_by := maxf(_run(r) / maxf(span[1], 1.0) - 1.0, 1.0 - _run(r) / maxf(span[0], 1.0))
+			if out_by > one:
+				one = out_by
 				worst_one = r["id"]
 			var pair := "%s/%s/%s" % [key, r["situation"], r["player"]]
 			if not pairs.has(pair):
@@ -2185,7 +2207,7 @@ static func judge(results: Array) -> Array:
 		indep_worst = worst_one
 	out.append(_mark("independence", "Independence", indep_ok if judged > 0 else null,
 			"the rival's time moves with the player up to %d %% on clear roads (limit %d %%)%s%s%s" % [roundi(dev * 100.0), roundi(INDEPENDENCE * 100.0),
-			"; in traffic up to %d %% for a pair over its draws (limit %d %%; %d pairs, %d draws) and %d %% in one race (limit %d %%)" % [
+			"; in traffic up to %d %% for a pair over its draws (limit %d %%; %d pairs, %d draws) and %d %% in one race past its times alone (limit %d %%)" % [
 				roundi(pair_dev * 100.0), roundi(INDEPENDENCE * 100.0), pairs.size(), draws.size(), roundi(one * 100.0), roundi(INDEPENDENCE_ONE * 100.0)] if not pairs.is_empty() else "",
 			"; %d of %d races it finishes alone it never finishes with the player" % [lost, judged] if lost > 0 else "",
 			"; %d not judged here: boxed in behind the player's stopped car with no lane to pass in (Finishes counts it)" % boxed if boxed > 0 else ""],

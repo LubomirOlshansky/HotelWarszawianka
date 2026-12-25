@@ -7,11 +7,20 @@ extends SceneTree
 ## - C2 it is closed: with its streets shut nothing driven from the loop leaves it and nothing from
 ##   outside reaches it, by the graph's own searches; opened again the graph is as it was;
 ## - C3 every side street has its barrier line, clear of the loop's lanes, and the grid stands on them;
-##   a course with rails has both, without a hole and off the road;
+##   a course with rails has both, without a hole and off the road; and its street level (C3b): the record
+##   and its included files are whole, every word in it is one the code draws, the signs' letters are in the
+##   font and name no real brand, fronts stand behind the rails, and the town's trees by the course go for
+##   the race and come back;
 ## - C4 the ruler: the metres left fall all the way round, never jump by a lap at a gate, a gate out of
 ##   order counts for nothing, and the race cannot be won by turning round over the line;
 ## - C5 races: every rival comes home on the loop alone, through every gate, in every lap; the town's
 ##   cars keep to the open streets; the order is one, and the times are the clock's;
+## - C5b they race one another (race_craft.gd): over a few races places change on the road, on every course, one-lane
+##   streets too; no two rivals stand in each other, none is off the road, and a car that stands on the line is
+##   driven round;
+## - C5c the player's car stands in the street with six rivals behind it, parked, across or askew: they all get by and home;
+## - C8 the cast (race_cast.gd): every driver has a club racer, a car that fits its street, and a character of known
+##   traits; every course's field is of the cast;
 ## - C6 off is off: the game's own activity, left in every way there is (the result's OK, a rematch, the
 ##   ✕ at each stage, a failure from outside, its node freed), leaves the streets, the traffic, the
 ##   police and the road distances as it found them, and never touches the save; a bus on its way
@@ -23,7 +32,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_closed_race.gd
 ## Prints "check_closed_race: OK (...)" or the problems (exit 1). The bench: `-- --bench` races fields
 ## of 3, 5 and 7 against the race bench's test players over SEEDS draws and prints a row for each
-## (`--levels=0,1,2 --fields=3,5,7 --kinds=average,pro` pick rows, to run them side by side).
+## (`--levels=0,1,2 --fields=3,5,7 --kinds=average,pro` pick rows and `--draws=1,2` draws, to run them side by side;
+## `--trace` prints each car's place second by second). `-- --stands=200:0:90,...` races six rivals past the player's car
+## standing so many m round the lap, m right of the road's middle, turned so many degrees, and prints a row for each.
 
 const EyeView := preload("res://scripts/eye_view.gd")
 const StreetLevel := preload("res://scripts/street_level.gd")
@@ -36,12 +47,19 @@ const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const RaceCast := preload("res://scripts/race_cast.gd")
+const RaceCraft := preload("res://scripts/race_craft.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Parts := preload("res://scripts/street_parts.gd")
+const Nest := preload("res://scripts/landmarks/the_nest.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+const Models := preload("res://scripts/models.gd")
+const Places := preload("res://tools/check_places.gd")
 
 ## The lap against the one written down (a share of it): more, and the course is another one, and its
 ## `version` must go up.
@@ -54,6 +72,21 @@ const RAIL_SLOPE := 0.2
 const DT := 1.0 / 60.0
 const LIMIT := 420.0
 const SEEDS := 6
+## The words the street level's data may use (C3b): one the code does not know falls through unseen. A new one
+## in street_level.gd or street_parts.gd joins its list here. (Stands, extras and sign marks are drawn and
+## counted instead.)
+const UNITS := ["win", "shop", "door", "gate", "garage", "arcade", "wall", "glass", "passage", "open"]
+const LOOKS := ["windows", "curtain", "grid", "long", "loggias", "strips", "pairs", "blind"]
+const FRONTS := ["iron", "solid", "panels", "stone"]
+const HEADS := ["hood", "pediment", "round", "key"]
+const LOOSE := ["cone", "bin", "bollard", "scooter", "post"]
+const SIGN_MARKS := ["glasses", "flower", "face"]
+## A house over this many triangles is named (skill `race-street`, "Budget").
+const HOUSE_TRIS := 5000
+## A wall this far into the drivable strip (m) stands inside the rails.
+## The lens behind the car stands no further than this across a straight street (m).
+const LENS_SIDE := 8.5
+const IN_RAILS := 0.1
 
 var _bench: RaceBench
 var _graph: LaneGraph
@@ -79,11 +112,19 @@ func _run() -> void:
 		quit(0)
 		return
 	_graph = _bench.graph
+	var stands := _arg("stands", "")
 	var bench := "--bench" in OS.get_cmdline_user_args()
 	for row: Dictionary in ClosedCourse.table() if not "--exits" in OS.get_cmdline_user_args() else []:
+		if not str(row["id"]) in _arg("courses", str(row["id"])).split(","):
+			continue
 		var c: ClosedCourse = ClosedCourse.load_course(_graph, str(row["id"]))
 		if bench:
 			_rows(c)
+			continue
+		if stands != "":
+			for spot in stands.split(","):
+				var r := race(c, 6, "stand:" + spot, 0, 1)
+				print("%s %s: %d of 6 home, last %.0f s, by it after %.0f, into it %.1f m2, piled %.1f s, stood %s" % [c.id, spot, r["home"], r["last"], r["by"], r["deep"], r["piled"], r["jam"]])
 			continue
 		_lies(c, row)
 		if c.error != "":
@@ -94,9 +135,12 @@ func _run() -> void:
 		_street(c)
 		_ruler(c)
 		_races(c)
-	if not bench:  # `-- --exits`: C6 alone, 10 s
-		_exits()
+		_fights(c)
+		_blocked(c)
+	if not bench and stands == "":  # `-- --exits`: C6 alone, 10 s
+		await _exits()
 		_caches()
+		_cast()
 	_bench.close()
 	if _problems == 0:
 		print("check_closed_race: OK (%s)" % " · ".join(_notes))
@@ -144,7 +188,7 @@ func _barred(c: ClosedCourse) -> void:
 	for e in c.shut:
 		var r := _graph.e_reverse[e]
 		_expect(barred.has(e) or (r >= 0 and r in c.edges), "C3 %s: no barrier on %s (edge %d)" % [c.id, _graph.e_name[e], e])
-	for g: Array in c.grid(ClosedRace.FIELD.size() + 1):
+	for g: Array in c.grid(RaceCast.table().size() + 1):
 		var p := c.pose(g).origin
 		_expect(g[0] in c.edges and c.from_loop(Vector2(p.x, p.z)) < 0.0, "C3 %s: a grid place is off the start's street" % c.id)
 
@@ -191,14 +235,22 @@ func _street(c: ClosedCourse) -> void:
 	var data := StreetLevel.read(c.id)
 	if data.is_empty():
 		return
+	_record(c.id, data)
+	if not _words(c, data):
+		return
+	_clear(c, data)
+	_trees(c)
 	for f: Dictionary in data["houses"]:
 		var from := Vector2(f["from"][0], f["from"][1])
 		var to := Vector2(f["to"][0], f["to"][1])
 		var mid := (from + to) * 0.5
 		var out := Vector2(-(to - from).y, (to - from).x).normalized()
 		var road := c.pose(c.spot(c.along(mid))).origin
-		_expect(out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
-		_expect(minf(c.from_loop(from + out), minf(c.from_loop(mid + out), c.from_loop(to + out))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
+		# `side`: a yard's or an end wall, which the driver sees along the street and not from in front of it.
+		_expect(bool(f.get("side", false)) or out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
+		# The drawn front, half a metre off the lanes (behind the rail: `_clear`).
+		var face := out * StreetLevel.THICK
+		_expect(minf(c.from_loop(from + face), minf(c.from_loop(mid + face), c.from_loop(to + face))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
 	# Where there is no rail the houses close the road: straight out from the rail's line there is a front, no
 	# further than the ends' blocks reach.
 	for row: Array in data.get("open", []):
@@ -235,14 +287,323 @@ func _street(c: ClosedCourse) -> void:
 	things.free()
 
 
-## On a stretch without a rail the lens behind the car stays in the street, whichever way the car points on the
-## pavement: no wall between it and the car but for a car that all but touches one (eye_view.gd pulls it in there).
+## C3b, the files: every included one is there, holds only the lists `read` merges, and all its rows arrive.
+func _record(id: String, data: Dictionary) -> void:
+	var dir := DirAccess.open(StreetLevel.DIR + id)
+	if dir != null:
+		for file: String in dir.get_files():
+			_expect(id + "/" + file.get_basename() in (JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json")) as Dictionary).get("include", []),
+					"C3b %s: %s is not in its \"include\"" % [id, file])
+	var lists := ["houses", "stands", "loose", "overhangs", "open"]
+	var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json"))
+	var sum := {}
+	var names: Array = [id]
+	names.append_array(base.get("include", []))
+	for part: String in names:
+		var path := StreetLevel.DIR + part + ".json"
+		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_expect(got is Dictionary, "C3b %s: %s is missing or does not parse" % [id, path])
+		if not got is Dictionary:
+			continue
+		for key: String in got:
+			_expect(key in lists or key.begins_with("_") or (part == id and key in ["include", "finished"]),
+					"C3b %s: %s has \"%s\", which nothing reads" % [id, part, key])
+		for key: String in lists:
+			sum[key] = int(sum.get(key, 0)) + (got.get(key, []) as Array).size()
+	for key: String in lists:
+		_expect((data.get(key, []) as Array).size() == int(sum.get(key, 0)), "C3b %s: \"%s\" lost rows in the merge" % [id, key])
+
+
+## The Nest's reed troughs by the start are the city's own solids and stand next to the barrier: the street side of each.
+func _troughs() -> Array:
+	var found: Array = []
+	var site: Array = Nest.NEST_GROUND
+	var from: Vector2 = site[0]
+	var along := ((site[1] as Vector2) - from).normalized()
+	for k in 6:
+		var mid := Nest.NEST_TROUGH_U + Nest.NEST_TROUGH_STEP * k
+		found.append([from + along * (mid - Nest.NEST_TROUGH_HALF), from + along * (mid + Nest.NEST_TROUGH_HALF), Nest.NEST_TROUGH_OUT + 0.36, "a trough of The Nest"])
+	return found
+
+
+## C3b, the rows: each house is complete and its openings fit, each word is one the code draws, each sign's
+## letters are in the pixel font and name nothing on the brand denylist. False: a row would break the drawing.
+func _words(c: ClosedCourse, data: Dictionary) -> bool:
+	var sound := true
+	var places := Places.new()
+	var deny: Array[String] = places._denylist()
+	places.free()
+	_expect(not deny.is_empty(), "C3b %s: no brand denylist" % c.id)
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var squeezed := 0
+	var heavy := PackedStringArray()
+	for f: Dictionary in data["houses"]:
+		var who := "C3b %s: \"%s\"" % [c.id, f.get("street", "?")]
+		var hero := str(f.get("hero", ""))
+		if not (f.has("from") and f.has("to") and f.has("gf") and f.has("h") and f.has("wall") and (hero != "" or (f.has("ground") and f.has("base")))):
+			_expect(false, "%s lacks from, to, gf, h, wall, base or ground" % who)
+			sound = false
+			continue
+		_expect(float(f["gf"]) > 0.0 and float(f["h"]) >= float(f["gf"]), "%s: heights %s under %s" % [who, f["h"], f["gf"]])
+		_expect(hero in ["", "koszyki"], "%s: unknown hero \"%s\"" % [who, hero])
+		var long := Vector2(f["from"][0], f["from"][1]).distance_to(Vector2(f["to"][0], f["to"][1]))
+		var units: Array = f.get("ground", []) if hero == "" else []
+		var sum := 0.0
+		for u: Dictionary in units:
+			sum += float(u.get("w", 0.0))
+			if not str(u.get("k", "")) in UNITS:
+				_expect(false, "%s: unknown ground unit \"%s\"" % [who, u.get("k", "")])
+				sound = false
+		_expect(hero != "" or sum > 0.0, "%s: its ground floor has no width" % who)
+		for u: Dictionary in units:
+			var k := str(u.get("k", ""))
+			var w := float(u.get("w", 0.0)) * long / maxf(sum, 0.01)
+			_expect(w > 0.0, "%s: a \"%s\" unit %.2f m wide" % [who, k, w])
+			_goods(who, u)
+			_known(who, u, "top", HEADS)
+			if k in ["wall", "open"]:
+				continue
+			# The opening as street_level.gd `_unit` takes it: none, and the unit is drawn as bare wall.
+			var wide: float = {"win": 1.4, "door": 1.25, "shop": w - 0.7, "gate": w - 0.9, "garage": w - 0.9, "arcade": w - 0.8, "glass": w - 0.12, "passage": w - 0.7}.get(k, 0.0)
+			var open := float(u.get("open", wide))
+			_expect(minf(open, w - 0.2) > 0.0, "%s: a \"%s\" unit %.2f m wide has no room for its opening" % [who, k, w])
+			squeezed += int(u.has("open") and open > w - 0.2 + 0.005)
+		for u: Dictionary in f.get("shops", []):
+			_goods(who, u)
+		_known(who, f, "heads", HEADS)
+		for row: Dictionary in f.get("balconies", []) + f.get("ledges", []):
+			_known(who, row, "front", FRONTS)
+		for z: Dictionary in f.get("zones", []):
+			_known(who, z, "look", LOOKS)
+			_known(who, z, "front", FRONTS)
+			_known(who, z, "heads", HEADS)
+			for row: Dictionary in z.get("balconies", []):
+				_known(who, row, "front", FRONTS)
+		for e: Dictionary in f.get("extras", []):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			Parts.extra(st, Transform3D.IDENTITY, e, 1.0)
+			_expect(_tris(st) > 0, "%s: extra \"%s\" draws nothing" % [who, e.get("k", "")])
+			_known(who, e, "front", FRONTS)
+			_known(who, e, "top", HEADS)
+			for line in e.get("text", []):
+				_text(who, str(line), deny)
+			if e.has("text"):
+				_text(who, " ".join(PackedStringArray(e["text"])), deny)
+		for s: Dictionary in f.get("signs", []):
+			var mark := str(s.get("mark", ""))
+			if mark != "" and not mark in SIGN_MARKS:
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				Parts.mark(st, Transform3D.IDENTITY, mark, float(s["w"]), float(s["h"]))
+				_expect(_tris(st) > 0, "%s: sign mark \"%s\" draws nothing" % [who, mark])
+			_expect(mark == "" or not bool(s.get("blade", false)), "%s: a blade sign drops its mark \"%s\"" % [who, mark])
+			var all := PackedStringArray()
+			for line: Array in s.get("text", []):
+				all.append(str(line[0]))
+				_text(who, str(line[0]), deny)
+			_text(who, " ".join(all), deny)
+		if sound:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			StreetLevel.add_house(st, f, flat)
+			var n := _tris(st)
+			if n > HOUSE_TRIS:
+				heavy.append("%s (%d)" % [f.get("street", "?"), n])
+	for row: Array in data["stands"]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		StreetLevel.add_stand(st, row, c, flat)
+		_expect(_tris(st) > 0, "C3b %s: stand \"%s\" at %s m draws nothing" % [c.id, row[0], row[1]])
+	for row: Array in data["loose"]:
+		if not str(row[0]) in LOOSE:
+			_expect(false, "C3b %s: unknown loose thing \"%s\"" % [c.id, row[0]])
+			sound = false
+	if squeezed > 0:
+		print("  note: %s: %d openings are wider than their unit and are drawn narrower" % [c.id, squeezed])
+	if not heavy.is_empty():
+		print("  WARN %s: %d houses over %d triangles:\n    %s" % [c.id, heavy.size(), HOUSE_TRIS, "\n    ".join(heavy)])
+	return sound
+
+
+func _known(who: String, row: Dictionary, key: String, words: Array) -> void:
+	_expect(not row.has(key) or str(row[key]) in words, "%s: unknown %s \"%s\"" % [who, key, row.get(key)])
+
+
+func _goods(who: String, u: Dictionary) -> void:
+	var goods := str(u.get("goods", ""))
+	_expect(goods in ["", "dark", "painting"] or goods in Parts.GOODS, "%s: unknown goods \"%s\"" % [who, goods])
+
+
+func _text(who: String, text: String, deny: Array[String]) -> void:
+	_expect(PixelFont.missing(text) == "", "%s: \"%s\" has letters the pixel font lacks: %s" % [who, text, PixelFont.missing(text)])
+	var hit: String = Places._deny_hit(text, deny)
+	_expect(hit == "", "%s: \"%s\" shows \"%s\" (brand_denylist.json)" % [who, text, hit])
+
+
+static func _tris(st: SurfaceTool) -> int:
+	var arrays := st.commit_to_arrays()
+	var index: Variant = arrays[Mesh.ARRAY_INDEX]
+	if index != null and not (index as PackedInt32Array).is_empty():
+		return (index as PackedInt32Array).size() / 3
+	var verts: Variant = arrays[Mesh.ARRAY_VERTEX]
+	return 0 if verts == null else (verts as PackedVector3Array).size() / 3
+
+
+## C3b, the walls: no front, no balcony's solid and no overhang reaches into the strip between the rails.
+func _clear(c: ClosedCourse, data: Dictionary) -> void:
+	if c.rail_left.is_empty():
+		return
+	var lines: Array = []  # [from, to, metres out of that line, what]
+	for f: Dictionary in data["houses"]:
+		var deep := StreetLevel.THICK
+		for out: Vector3 in StreetLevel.juts(f):
+			deep = maxf(deep, out.x)
+		lines.append([Vector2(f["from"][0], f["from"][1]), Vector2(f["to"][0], f["to"][1]), deep, f.get("street", "?")])
+	for own: Array in _troughs():
+		lines.append(own)
+	for row: Dictionary in data.get("overhangs", []):
+		var line: Array = row["line"]
+		for i in line.size() - 1:
+			lines.append([Vector2(line[i][0], line[i][1]), Vector2(line[i + 1][0], line[i + 1][1]), float(row["out"]), row.get("house", "?")])
+	var said := {}
+	for l: Array in lines:
+		var from: Vector2 = l[0]
+		var to: Vector2 = l[1]
+		var off := Vector2(-(to - from).y, (to - from).x).normalized() * float(l[2])
+		var n := maxi(1, ceili(from.distance_to(to) / 0.5))
+		var worst := 0.0
+		var at := Vector2.ZERO
+		for i in n + 1:
+			var p := from.lerp(to, float(i) / n) + off
+			# One rail runs inside the other: the strip is inside exactly one of them.
+			if _inside(p, c.rail_left) == _inside(p, c.rail_right):
+				continue
+			var near := INF
+			for rail: PackedVector2Array in [c.rail_left, c.rail_right]:
+				for k in rail.size():
+					near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, rail[k], rail[(k + 1) % rail.size()])))
+			if near > worst:
+				worst = near
+				at = p
+		if worst > IN_RAILS and not said.has(l[3]):
+			said[l[3]] = true
+			_expect(false, "C3b %s: \"%s\" stands %.2f m inside the rails at (%.1f, %.1f)" % [c.id, l[3], worst, at.x, at.y])
+
+
+## Whether `p` lies inside the closed `line`, by the crossings to its right (Geometry2D.is_point_in_polygon
+## answers wrong for a point here and there along a rail).
+static func _inside(p: Vector2, line: PackedVector2Array) -> bool:
+	var inside := false
+	for i in line.size():
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x):
+			inside = not inside
+	return inside
+
+
+class TreeMap extends Node3D:
+	var leaf_material: ShaderMaterial
+	var cut_materials: Array = []
+	var fade_materials: Array = []
+
+
+## The course's scene with the trees' places kept here: headless, a MultiMesh keeps none.
+class TreeScene extends "res://scripts/closed_course_scene.gd":
+	var trees: Array[Transform3D] = []
+
+	func _tree_at(_mm: MultiMesh, i: int) -> Transform3D:
+		return trees[i]
+
+	func _put_tree(_mm: MultiMesh, i: int, at: Transform3D) -> void:
+		trees[i] = at
+
+
+## C3b, the town's trees: with the race on, a crown beside the course is scaled to nothing and one far away is
+## left; off again, both are as before.
+func _trees(c: ClosedCourse) -> void:
+	if c.rail_left.is_empty():
+		return
+	var map := TreeMap.new()
+	map.leaf_material = ShaderMaterial.new()
+	map.leaf_material.shader = Shader.new()
+	map.cut_materials = [map.leaf_material]
+	var solids := Node3D.new()
+	var scene := TreeScene.new()
+	for n: Node in [map, solids, scene]:
+		root.add_child(n)
+	scene.build(c, map, Models.material(), solids)
+	var near := c.rail_left[0]
+	var far := near
+	for p: Vector2 in c.rail_left:
+		far = far.max(p)
+	far += Vector2(500.0, 500.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 2
+	var was: Array[Transform3D] = []
+	for p: Vector2 in [near, far]:
+		was.append(Transform3D(Basis.from_scale(Vector3.ONE * 1.5), Vector3(p.x, 3.0, p.y)))
+	scene.trees.assign(was)
+	mm.custom_aabb = AABB(Vector3(near.x, 0, near.y), Vector3.ZERO).expand(Vector3(far.x, 6.0, far.y)).grow(2.0)
+	var sector := Node3D.new()
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = mm
+	batch.material_override = map.leaf_material
+	sector.add_child(batch)
+	map.add_child(sector)
+	scene.show_course(true)
+	scene._process(1.0)
+	_expect(scene.trees[0].basis.get_scale().length() < 0.01, "C3b %s: a tree beside the course stands through the race" % c.id)
+	_expect(scene.trees[1].is_equal_approx(was[1]), "C3b %s: a tree far from the course was taken" % c.id)
+	# The sector goes out and comes in again with the same MultiMesh, as the prebuilt city's do.
+	var again := Node3D.new()
+	var twin := batch.duplicate() as MultiMeshInstance3D
+	twin.multimesh = mm
+	again.add_child(twin)
+	map.add_child(again)
+	scene._process(1.0)
+	scene.show_course(false)
+	for i in 2:
+		_expect(scene.trees[i].is_equal_approx(was[i]), "C3b %s: tree %d is not back after the race" % [c.id, i])
+	for n: Node in [scene, solids, map]:
+		n.free()
+
+
+## The lens behind the car stays in the street, whichever way the car points: no wall between it and the car but for
+## a car that all but touches one (eye_view.gd pulls it in there). On the pavement of a stretch without a rail, and
+## on the road all round the lap.
 func _lens(c: ClosedCourse, data: Dictionary) -> void:
 	var race := ClosedRace.new()
 	race.course = c
+	# A change of the graphics level during the race sets the town's people anew: nobody on the course, and the new
+	# number comes back after it.
+	race._life = Folk.new()
+	race._crowds = Folk.new()
+	race._was = {"life": 1.0, "crowds": 1.0}
+	race._life.amount = 0.5
+	race._crowds.amount = 0.5
+	race._hush()
+	_expect(race._life.amount == 0.0 and race._crowds.amount == 0.0 and race._was == {"life": 0.5, "crowds": 0.5}, "C3b %s: a change of the graphics level brings people onto the course" % c.id)
+	race._life.free()
+	race._crowds.free()
+	race._was = {}
 	var car := RaceCar.new()
 	root.add_child(car)
 	race.car = car
+	for m in range(0, int(c.length), 10):
+		var pose := c.pose(c.spot(float(m)))
+		var mid := Vector2(pose.origin.x, pose.origin.z)
+		for turn in 16:
+			car.position = Vector3(mid.x, 0.0, mid.y)
+			car.rotation.y = turn * TAU / 16.0
+			race._look_back = false
+			var yaw := deg_to_rad(race._look())
+			var way := pose.basis.get_euler().y
+			var bend := absf(wrapf(c.pose(c.spot(fposmod(m + 14.0, c.length))).basis.get_euler().y - c.pose(c.spot(fposmod(m - 14.0, c.length))).basis.get_euler().y, -PI, PI))
+			if bend < 0.2:
+				_expect(absf(sin(yaw - way)) * EyeView.HIGH_BACK < LENS_SIDE, "C3b %s: at %d m the lens stands %.1f m across the street, the car turned %d°" % [c.id, m, absf(sin(yaw - way)) * EyeView.HIGH_BACK, turn * 22])
 	for row: Array in data.get("open", []):
 		var m := float(row[1]) + 8.0
 		while m < float(row[2]) - 8.0:
@@ -254,8 +615,6 @@ func _lens(c: ClosedCourse, data: Dictionary) -> void:
 					car.rotation.y = turn * TAU / 8.0
 					var yaw := deg_to_rad(race._look())
 					var lens := at + Vector2(sin(yaw), cos(yaw)) * EyeView.HIGH_BACK
-					if out <= 0.0 and absf(wrapf(yaw - c.pose(c.spot(m)).basis.get_euler().y, -PI, PI)) > 0.6:
-						continue  # on the road the camera turns with the car
 					for f: Dictionary in data["houses"]:
 						var from := Vector2(f["from"][0], f["from"][1])
 						var to := Vector2(f["to"][0], f["to"][1])
@@ -311,6 +670,67 @@ func _races(c: ClosedCourse) -> void:
 		_notes.append("%d rivals home in %.0f to %.0f s, the test player %.0f m from home a minute later" % [field, r["first"], r["last"], r["player_left"]])
 
 
+## The most of a race two rivals may overlap and one may
+## be off the road (shares of its time).
+const OVERLAP := 0.02
+const OFF := 0.03
+## Behind the player's standing car: the longest one rival may stand (s), the most of it one may be in (m2), and the
+## longest two may stand in each other (s).
+const JAM := 30.0
+const INTO := 1.0
+const PILE := 5.0
+
+
+func _fights(c: ClosedCourse) -> void:
+	var changed := 0
+	for draw: int in [1, 2]:
+		# (The "pro" is home first and stops on the line: the rivals have to get round it.)
+		var r := race(c, 3, "pro", 0, draw)
+		changed += r["passes"]
+		var time: float = r["last"]
+		_expect(r["home"] == 3, "C5b %s: %d of 3 rivals got round the car on the line" % [c.id, r["home"]])
+		if r["home"] == 3:
+			_expect(r["rubs"] < time * OVERLAP, "C5b %s: two rivals were in each other for %.1f s of %.0f" % [c.id, r["rubs"], time])
+			_expect(r["off"] < time * OFF, "C5b %s: a rival was off the road for %.1f s of %.0f" % [c.id, r["off"], time])
+	_expect(changed > 0, "C5b %s: nobody changed places in two races" % c.id)
+	_notes.append("%d places changed in 2 races" % changed)
+
+
+## C5c: the player's car stands in the road with six rivals behind it: parked in the middle of the street, across it,
+## and askew with room on one side. Everybody gets by and home, nobody waits for ever, and where a car fits beside it
+## nobody drives through it (across a street that it fills they have to push past).
+func _blocked(c: ClosedCourse) -> void:
+	for how: Array in [[0.2, 0.0, 0.0, true], [0.3, 0.0, 90.0, false], [0.07, 1.2, 60.0, true]]:
+		var spot := "%.0f:%.1f:%.0f" % [c.length * float(how[0]), how[1], how[2]]
+		var r := race(c, 6, "stand:" + spot, 0, 1)
+		var most := 0.0
+		for who: String in r["jam"]:
+			most = maxf(most, r["jam"][who])
+		_expect(r["home"] == 6, "C5c %s: %d of 6 rivals home with the player's car at %s" % [c.id, r["home"], spot])
+		_expect(most < JAM, "C5c %s: a rival stood %.0f s behind the player's car at %s" % [c.id, most, spot])
+		_expect(r["deep"] < INTO or not how[3], "C5c %s: a rival drove %.1f m2 into the player's car at %s" % [c.id, r["deep"], spot])
+		_expect(r["piled"] < PILE, "C5c %s: two rivals stood in each other for %.1f s, the player's car at %s" % [c.id, r["piled"], spot])
+	_notes.append("6 rivals got by the player's car parked, across and askew in the road")
+
+
+func _cast() -> void:
+	var table := RaceCast.table()
+	_expect(table.size() >= 7, "C8: only %d drivers" % table.size())
+	for id: String in table:
+		var row: Dictionary = table[id]
+		_expect(int(row["club"]) >= 0 and int(row["club"]) < Ladder.CLUB.size(), "C8 %s: no club racer %s" % [id, row["club"]])
+		var size := RaceCast.size(id)
+		_expect(size.x > 1.2 and size.x < 2.2 and size.z > 2.5 and size.z < 6.0, "C8 %s: a car of %s m" % [id, size])
+		for key: String in row["craft"]:
+			_expect(RaceCraft.PLAIN.has(key), "C8 %s: no trait \"%s\"" % [id, key])
+		for key: String in row.get("skill", {}):
+			_expect(Ladder.club(int(row["club"])).has(key), "C8 %s: no skill \"%s\"" % [id, key])
+	for row: Dictionary in ClosedCourse.table():
+		for id: String in row.get("field", []):
+			_expect(table.has(id), "C8 %s: \"%s\" races there and is not in the cast" % [row["id"], id])
+	_notes.append("%d drivers" % table.size())
+
+
 ## One race headless: `field` rivals, test player `kind` (race_bench.gd; "none"), traffic level, draw.
 func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> Dictionary:
 	seed(draw)
@@ -323,6 +743,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	var traffic: Node3D = Traffic.new()
 	traffic.active_recovery = true
 	traffic.commit_preview = true
+	traffic.race_debug = "--trace" in OS.get_cmdline_user_args()
 	root.add_child(traffic)
 	traffic.setup(_graph, _bench._map, cam, {})
 	traffic.set_process(false)
@@ -334,32 +755,51 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	var s := Session.new()
 	s.lay(c, traffic, _bench.planner, _bench.cuts)
 	var spots := c.grid(field + 1)
+	var nodes: Array[Node3D] = []
+	var who := RaceCast.field(c.field, field)
 	for k in field:
-		var row: Dictionary = ClosedRace.FIELD[k]
-		var d = traffic.add_car(spots[k][0], spots[k][1], spots[k][2], int(row["shape"]), row["paint"])
+		var node := Node3D.new()
+		root.add_child(node)
+		nodes.append(node)
+		var d = traffic.add_node_driver(node, RaceCast.size(who[k]), spots[k][0], spots[k][1], spots[k][2])
 		d.held = true
-		s.enter_racer(d, str(row["club"]), Ladder.club(row["club"]), Ladder.CLUB_PACE,
-				{"top": Ladder.class_top(0, 0), "dice": hash("%d/%d" % [k, draw]), "from": spots[k][0]})
+		s.enter_racer(d, who[k], RaceCast.skill(who[k]), Ladder.CLUB_PACE,
+				{"top": Ladder.class_top(0, 0), "dice": hash("%s/%d" % [who[k], draw]), "from": spots[k][0], "craft": RaceCast.craft(who[k])})
 	var mine: Array = spots[field]
 	var ghost = null
 	var me: Session.Entrant = null
-	if kind != "none":
+	# "stand:M:LAT:DEG": the player's car stands M m round the lap, LAT m right of the road's middle, turned DEG.
+	var stands := Vector3.ZERO
+	var stands_yaw := 0.0
+	if kind.begins_with("stand:"):
+		var how := kind.split_floats(":")
+		var way := c.pose(c.spot(how[1]))
+		var x_axis := way.basis.x.normalized()
+		me = s.enter("player")
+		s.craft.see(me.car, Vector2(way.origin.x, way.origin.z), 0.0)
+		stands = way.origin + x_axis * (how[2] - me.car.lat)
+		stands_yaw = way.basis.get_euler().y + deg_to_rad(how[3])
+	elif kind != "none":
 		ghost = traffic.add_ghost(mine[0], mine[1], mine[2])
 		ghost.held = true
 		me = s.enter("player")
+		# The test player looks for a way past like anybody (the traffic alone would never leave a one-lane street's line).
+		s.craft.leave(me.car)
+		me.car = s.craft.enter(ghost, {}, 1000 + draw)
 	s.prepare()
 	traffic.turned_back.connect(func(d) -> void: s.turned_back(d))
 	traffic.hop_refused.connect(func(d) -> void: s.hop_refused(d))
-	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0}
+	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0}
+	var over := {}  # who was in front of whom
 	var t := -2.0
 	var tick := 0.0
 	var leader: Session.Entrant = null
 	var most := 0
 	var late := LIMIT
 	while t < LIMIT:
-		var focus: Vector3 = ghost.pos if ghost != null else s.order()[0].racer.d.pos
-		traffic.player_on_road = ghost != null
-		traffic.player_pos = focus if ghost != null else Vector3(9000, 0, 9000)
+		var focus: Vector3 = ghost.pos if ghost != null else stands if me != null else s.order()[0].racer.d.pos
+		traffic.player_on_road = me != null
+		traffic.player_pos = focus if me != null else Vector3(9000, 0, 9000)
 		traffic.player_vel = Vector3(-sin(ghost.yaw), 0.0, -cos(ghost.yaw)) * ghost.v if ghost != null else Vector3.ZERO
 		_bench._look(cam, focus)
 		if t < 0.0 and t + DT >= 0.0:
@@ -373,7 +813,10 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 		s.plan_tick(t < 0.0)
 		if t >= 0.0:
 			s.advance(t)
-			if me != null and s.drive(me, ghost.pos) == "gate":
+			if ghost == null and me != null:
+				s.drive(me, stands, stands_yaw)
+				_watch_jam(s, me, stands_yaw, out)
+			elif me != null and s.drive(me, ghost.pos) == "gate":
 				_arm(traffic, s, c, ghost, me, kind)
 			tick -= DT
 			if tick <= 0.0:
@@ -388,6 +831,19 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 			most = maxi(most, Time.get_ticks_usec() - u0)
 		traffic._process(DT)
 		t += DT
+		if ghost != null and not me.home and me.leg == c.legs() - 1 and ghost.arrived:
+			# The traffic stops its cars at the mouth of the junction, short of the line: over it from there.
+			s._come_home(me)
+			traffic.race_to(ghost, c.leg_node(0), _graph.distances_to(c.leg_node(0), INF, false))  # out of the others' way
+		if t > 0.0:
+			_watch_fight(s, me, over, out)
+			_watch_pile(s, out)
+			if "--trace" in OS.get_cmdline_user_args() and fmod(t, 1.0) < DT:
+				var row := "%3.0f" % t
+				for x in s.entrants:
+					var a := x.car
+					row += " | %-6s m%4.0f v%4.1f lat%5.1f/%3.1f %s%+d t%.1f p%.1f g%5.1f>%d%s" % [x.name.left(6), a.m, a.v, a.lat, a.half, "LAC"[a.mode], int(a.side), a.tow, a.press, minf(a.d.craft_gap, 99.0) if a.d != null else -1.0, s.craft.cars.find(a.lead), (" D" if a.d != null and a.d.daze > 0.0 else "") + (" stuck%.1f%s" % [a.stuck, "T" if a.through else ""])]
+				print(row)
 		for r in s.racers:
 			if r.started and not r.home and not r.d.edge in c.edges:
 				out["strayed"] += 1
@@ -397,7 +853,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 					out["town_shut"] += 1
 				elif d.edge in c.edges:
 					out["town"] += 1
-		if s.racers.all(func(r: Session.Racer) -> bool: return r.home):
+		if s.entrants.all(func(x: Session.Entrant) -> bool: return x.home or x.racer == null):
 			if me == null or me.home or t > late:
 				break
 			late = minf(late, t + ClosedRace.LATE)
@@ -423,10 +879,94 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 			var d = x.racer.d
 			print("  not home: %s on edge %d %s at %.0f, %.0f m left, v %.1f, still %.0f s, next %d, commit %s, recovery failed %s" % [x.name, d.edge,
 					_graph.e_name[d.edge], d.s, x.left, d.v, d.still, d.next_edge, d.commit != null, Session.recovery_failed(x.racer)])
+	for r in s.racers:
+		out["mistakes"] += r.d.mistakes
 	s.end()
 	traffic.free()
+	for n in nodes:
+		n.free()
 	cam.free()
 	_graph.open_streets()
+	return out
+
+
+## How the cars fight: places changed on the road (one car from 2 m behind another to 2 m ahead of it), the
+## seconds somebody is side by side, the seconds bodies are into each other, the seconds a rival is off the
+## road, the seconds the player has a rival within a second.
+func _watch_fight(s: Session, me: Session.Entrant, over: Dictionary, out: Dictionary) -> void:
+	var craft := s.craft
+	var beside := false
+	var rub := false
+	var near := false
+	for i in craft.cars.size():
+		var a: RaceCraft.Car = craft.cars[i]
+		if a.d != null and absf(a.lat) > a.half + 0.3 and not a.d.in_conn:
+			out["off"] += DT
+		for j in range(i + 1, craft.cars.size()):
+			var b: RaceCraft.Car = craft.cars[j]
+			if s.entrants[i].home or s.entrants[j].home or not a.on or not b.on:
+				continue
+			var by := craft.ahead(a, b)
+			var long := (a.size.y + b.size.y) * 0.5
+			var wide := (a.size.x + b.size.x) * 0.5
+			var side := absf(a.lat - b.lat)
+			beside = beside or (absf(by) < long and side > wide - 0.3)
+			rub = rub or (absf(by) < long - 0.3 and side < wide - 0.3 and s.entrants[i] != me and s.entrants[j] != me)
+			if a.d != null and b.d != null and absf(by) < long - 0.3 and side < wide - 0.3 and "--trace" in OS.get_cmdline_user_args():
+				print("RUB %.2f %s %s: by %.1f side %.2f, lat %.1f/%.1f v %.1f/%.1f half %.1f %s%+d %s%+d conn %s/%s daze %.1f/%.1f want %.1f/%.1f" % [s.clock, s.entrants[i].name, s.entrants[j].name, by, side, a.lat, b.lat, a.v, b.v, a.half, "LAC"[a.mode], int(a.side), "LAC"[b.mode], int(b.side), a.d.in_conn, b.d.in_conn, a.d.daze, b.d.daze, a.want, b.want])
+			near = near or ((s.entrants[i] == me or s.entrants[j] == me) and absf(by) < maxf(a.v, 8.0))
+			var key := i * 100 + j
+			var now := signf(by) if absf(by) > long + 2.0 else 0.0
+			if now != 0.0:
+				out["passes"] += int(over.get(key, now) != now)
+				over[key] = now
+	out["beside"] += DT * float(beside)
+	out["rubs"] += DT * float(rub)
+	out["fight"] += DT * float(near)
+
+
+## The seconds two rivals stand in each other, those that are home too.
+func _watch_pile(s: Session, out: Dictionary) -> void:
+	for i in s.racers.size():
+		var a = s.racers[i].d
+		for j in range(i + 1, s.racers.size()):
+			var b = s.racers[j].d
+			if a.v > 0.7 or b.v > 0.7 or a.pos.distance_squared_to(b.pos) > 36.0:
+				continue
+			var both := Geometry2D.intersect_polygons(_body(Vector2(a.pos.x, a.pos.z), a.yaw, Vector2(a.size.x, a.size.z)), _body(Vector2(b.pos.x, b.pos.z), b.yaw, Vector2(b.size.x, b.size.z)))
+			if not both.is_empty() and _area(both[0]) > 1.0:
+				out["piled"] += DT
+
+
+## The player's car stands in the road: the seconds each rival stands behind it, the time the last one is by, and
+## the most a rival's body is into it.
+func _watch_jam(s: Session, me: Session.Entrant, yaw: float, out: Dictionary) -> void:
+	var here := _body(me.car.at, yaw, RaceCraft.PLAYER_SIZE)
+	for x in s.entrants:
+		if x == me or x.laps.size() > 0 or x.home:
+			continue
+		var by := s.craft.ahead(x.car, me.car)
+		if by > -4.0 and by < 60.0:
+			out["by"] = s.clock
+			if x.car.v < 0.7:
+				out["jam"][x.name] = float(out["jam"].get(x.name, 0.0)) + DT
+		var d = x.racer.d
+		var both := Geometry2D.intersect_polygons(here, _body(Vector2(d.pos.x, d.pos.z), d.yaw, x.car.size))
+		if not both.is_empty():
+			out["deep"] = maxf(out["deep"], _area(both[0]))
+
+
+func _area(p: PackedVector2Array) -> float:
+	var twice := 0.0
+	for k in p.size():
+		twice += p[k].cross(p[(k + 1) % p.size()])
+	return absf(twice) * 0.5
+
+
+func _body(at: Vector2, yaw: float, size: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		out.append(at + (k * size * 0.5).rotated(-yaw))
 	return out
 
 
@@ -479,7 +1019,7 @@ func _exits() -> void:
 	for how: String in ["ok", "again", "quit_fade", "quit_set", "quit_count", "quit_race", "timeout", "busted", "freed"]:
 		var a := ClosedRace.new()
 		var ctx := GameCtx.new()
-		ctx.flags = {"closed_race_flag": "", "autopilot": false}
+		ctx.flags = {"closed_race_flag": "", "autopilot": false, "out_dir": ""}
 		ctx.hud = hud
 		ctx.wallet = wallet
 		ctx.map = _bench._map
@@ -513,6 +1053,10 @@ func _exits() -> void:
 		if how == "ok" or how == "again":
 			a._care(20.0)
 			_expect(hud.pill != ClosedRace.PILL, "C6 %s: the way back is offered to a car that hasn't left the grid" % how)
+			a._moved = true
+			a._reset()
+			a._care(20.0)
+			_expect(hud.pill != ClosedRace.PILL, "C6 %s: the way back is offered again to a car it has just put back" % how)
 			a._over_line()
 			_expect(a.phase == ClosedRace.Phase.RUN and not hud.card_is(a), "C6 %s: the result covers the finish" % how)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RESULT)
@@ -539,6 +1083,8 @@ func _exits() -> void:
 				_expect(after[i] == before[i], "C6 %s: the town's %s is not as it was" % [how,
 						["shut list", "e_shut", "density_most", "density", "crazy_target", "police", "distances", "save", "save's writes"][i]])
 			_expect(a.idle() and traffic.drivers().filter(func(d) -> bool: return d.persistent and d != bus).is_empty(), "C6 %s: a rival is left in the town" % how)
+			await process_frame
+			_expect(world.find_children("Racer_*", "", true, false).is_empty(), "C6 %s: a rival's car is left standing" % how)
 			_expect(bus.route == open_way, "C6 %s: the bus still goes by the shut town's streets" % how)
 			_expect(told[0] == (0 if how == "quit_fade" else 2), "C6 %s: the keepers of distances were told %d times" % [how, told[0]])
 			a.free()
@@ -564,7 +1110,7 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		var views: Array[int] = []
 		var a := ClosedRace.new()
 		var ctx := GameCtx.new()
-		ctx.flags = {"closed_race_flag": "", "autopilot": false}
+		ctx.flags = {"closed_race_flag": "", "autopilot": false, "out_dir": ""}
 		ctx.hud = hud
 		ctx.wallet = wallet
 		ctx.map = _bench._map
@@ -640,6 +1186,14 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 	_notes.append("%d start(s) in the street" % rows.size())
 
 
+## Who walks about in the city, with the one value a race and the graphics level both set.
+class Folk extends Node3D:
+	var amount := 1.0
+
+	func refresh() -> void:
+		pass
+
+
 class RaceCar extends CharacterBody3D:
 	var vel := Vector3.ZERO
 	var forward_speed := 0.0
@@ -685,27 +1239,21 @@ func _arg(key: String, other: String) -> String:
 
 
 func _rows(c: ClosedCourse) -> void:
-	print("closed race bench: %s, %d laps of %.0f m, %d draws a row" % [c.id, c.laps, c.length, SEEDS])
+	var draws: Array = Array(_arg("draws", ",".join(range(1, SEEDS + 1))).split(",")).map(func(t: String) -> int: return int(t))
+	print("closed race bench: %s, %d laps of %.0f m, draws %s" % [c.id, c.laps, c.length, draws])
 	for level: int in Array(_arg("levels", "0,1,2").split(",")).map(func(t: String) -> int: return int(t)):
 		for field: int in Array(_arg("fields", "3,5,7").split(",")).map(func(t: String) -> int: return int(t)):
 			for kind: String in _arg("kinds", "average,pro").split(","):
+				var sum := {}
 				var wins := 0
-				var places := 0.0
-				var player := 0.0
-				var first := 0.0
-				var last := 0.0
-				var leads := 0
-				var home := 0
 				var most := 0
-				for draw in SEEDS:
-					var r := race(c, field, kind, level, draw + 1)
+				for draw in draws:
+					var r := race(c, field, kind, level, draw)
 					wins += int(r["place"] == 1)
-					places += r["place"]
-					player += r["player"]
-					first += r["first"]
-					last += r["last"]
-					leads += r["leads"]
-					home += r["home"]
 					most = maxi(most, r["most_usec"])
-				print("traffic %d · %d rivals · %-8s wins %d/%d, place %.1f, %.1f s; rivals %.1f to %.1f s, %d/%d home; %.1f leaders; session %.2f ms at most" % [
-						level, field, kind, wins, SEEDS, places / SEEDS, player / SEEDS, first / SEEDS, last / SEEDS, home, field * SEEDS, leads / float(SEEDS), most / 1000.0])
+					for key: String in ["place", "player", "first", "last", "leads", "home", "passes", "beside", "rubs", "off", "fight", "mistakes"]:
+						sum[key] = float(sum.get(key, 0.0)) + float(r.get(key, 0.0)) / draws.size()
+				print("traffic %d · %d rivals · %-8s wins %d/%d, place %.1f, %.1f s; rivals %.1f to %.1f s, %.1f home; %.1f leaders; session %.2f ms at most" % [
+						level, field, kind, wins, draws.size(), sum["place"], sum["player"], sum["first"], sum["last"], sum["home"], sum["leads"], most / 1000.0])
+				print("    places changed %.1f, side by side %.1f s, into each other %.2f s, off the road %.2f s, %.1f mistakes; the player with a rival within 1 s: %.0f s" % [
+						sum["passes"], sum["beside"], sum["rubs"], sum["off"], sum["mistakes"], sum["fight"]])

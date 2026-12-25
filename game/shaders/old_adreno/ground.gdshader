@@ -449,6 +449,7 @@ void fragment() {
 	// A bridge deck over this point, and whether this fragment lies under it.
 	float deck_y = surf.a > 0.0 ? surf.a * 255.0 / 4.0 - 32.0 : -1e4;
 	bool under_deck = world_pos.y < deck_y - 1.5;
+#ifndef STREET_LENS
 	// The deck ghost (F, 2026-11-07): a deck's road, walks and markings between the car under it
 	// and the camera keep only the ghost's thin dither, as a building's walls do; the ground under
 	// the deck (under_deck) and everything near the car's own height stay whole.
@@ -464,6 +465,7 @@ void fragment() {
 	if (all(bvec2(tunnel_test(world_pos).x < 0.0, world_pos.y > tunnel_cut.w + TUNNEL_CUT_OVER))) {
 		discard;
 	}
+#endif
 	vec3 emit = vec3(0.0);
 	float puddle = 0.0;
 	float sheen = 0.0;
@@ -852,7 +854,11 @@ void fragment() {
 		base = mix(base, s_dead, s_soft * smoothstep(0.0, 0.3, snow_cover) * 0.9);
 		base = mix(base, s_white, s_on);
 	}
+#ifdef STREET_LENS
+	float ghost = 0.0;
+#else
 	float ghost = ghost_fade(VERTEX.xy, wp);
+#endif
 	float ao = mix(1.0, mix(aom.r, 1.0, ghost) * aom.g, ao_strength);
 	ALBEDO = base * shade * ao * (1.0 - clouds * daylight * (1.0 - rain) * cloud_shadow(wp, TIME));
 	if (ghost > 0.0) {

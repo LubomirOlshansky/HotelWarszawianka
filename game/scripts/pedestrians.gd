@@ -16,7 +16,7 @@ const MAX := 60
 ## officers, 3 the first contact's officer, 4-11 the city guards (police/guards.gd).
 const FIXED := 12
 ## Loop MW-4: guests (city_life.gd: the dog walkers, runners, Kolka, the Hyrax loop, the dog's
-## photographers) after the fixed people, written by their owner (`set_guest`): +0 draw calls.
+## photographers) after the fixed people, written by their owner: +0 draw calls.
 const GUESTS := 48
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
@@ -583,16 +583,6 @@ func on_footway(p: Vector2, margin := 1.0) -> bool:
 func clear_fixed(i: int) -> void:
 	for k in 12:
 		_buf[(MAX + i) * 16 + k] = 0.0
-
-
-## Loop MW-4: guest `i` (0..GUESTS-1) at `at` facing `yaw` (as set_fixed); it walks as the rest
-## do (the legs swing).
-func set_guest(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -> void:
-	set_fixed(FIXED + i, at, yaw, shirt, trousers)
-
-
-func clear_guest(i: int) -> void:
-	clear_fixed(FIXED + i)
 
 
 ## Loop MW-4 (the cost cut): all the guests at once, `buf` in this buffer's layout (GUESTS × 16

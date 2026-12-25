@@ -120,7 +120,7 @@ func _run() -> void:
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
-	_check_map(g, map, digest)
+	_check_map(g, map, data["parked"], digest)
 	var sp: Dictionary = data.get("spawn", {})
 	await _check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
 	if problems.is_empty():
@@ -240,8 +240,11 @@ func _check_rules(digest: PackedStringArray) -> void:
 	digest.append("hook and pay rules, Bartek %d-%d zł, tip %d zł" % [slow[0], quick[0], tip[0]])
 
 
-func _check_map(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
+func _check_map(g: LaneGraph, map: Node3D, parked: Array, digest: PackedStringArray) -> void:
 	var found := EvTow.find_chargers(g, map)
+	# The station as ev_tow draws it (origin `side`, +Z to the bay), seen from above.
+	var box := EvTow.charger_mesh().get_aabb()
+	var station := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 	if found.size() != EvTow.CHARGERS.size():
 		problems.append("chargers: %d of %d found" % [found.size(), EvTow.CHARGERS.size()])
 	for c: Dictionary in found:
@@ -257,6 +260,11 @@ func _check_map(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
 		var half := absf(g.lane_offset(e, int(c["lane"]))) + g.e_lw[e] * 0.5
 		if side.distance_to(g.point_at(e, float(c["s"]))) < half:
 			problems.append("charger %s: its totem stands on the carriageway" % c["id"])
+		# A parked car (4.4 m long, along the kerb as the station is) must not stand in the station.
+		for i in range(0, parked.size(), 4):
+			var car := (Vector2(parked[i], parked[i + 1]) - side).rotated(float(c["face"]))
+			if station.intersects(Rect2(car.x - 2.2, car.y - 0.9, 4.4, 1.8)):
+				problems.append("charger %s: a parked car stands in it at %.1f,%.1f" % [c["id"], parked[i], parked[i + 1]])
 		if verbose:
 			print("  charger %s at %d,%d (%s)" % [c["id"], roundi(bay.x), roundi(bay.y), g.e_name[e]])
 	var rng := RandomNumberGenerator.new()
@@ -656,6 +664,10 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t.sling.p.distance_to(_heli.global_position + Vector3(0.0, 0.2, 0.0)) <= Sling.ROPE + 0.01 and t._car.global_position.y > 20.0,
 			"the car hangs on the rope under the helicopter")
 	_ok(":" in _hud.count and "Ładowarka przy" in _hud.status and _hud.tint == EvTow.COLOUR, "the status line: the carry's clock and the charger")
+	_fly_to(Vector3(bay.x, 45.0, bay.z).lerp(Vector3(p.x, 45.0, p.z), 0.2), 30.0)
+	_fly_to(Vector3(bay.x, 150.0, bay.z), 30.0)
+	_frames(4.0)
+	_ok(_is(carry) and "lina nie sięga" in _hud.status, "150 m over the bay, past the whole rope: told to come down (%s)" % _hud.status)
 	_fly_to(Vector3(bay.x, 45.0, bay.z), 30.0)
 	_frames(2.0)
 	_ok(_said("ev_tow:carry") >= 1, "Bartek talks on the way")

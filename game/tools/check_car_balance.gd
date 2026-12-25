@@ -47,7 +47,9 @@ const REACH_MAX := 250.0
 const KNEE_FLOOR := 0.45
 const STAGE_GAIN := 0.15
 const REACTION := 0.4
-const START_VIEW := FollowCamera.START_VIEW
+## The rising chase's sight is judged at the zoom it was tuned for (Klasyczna is the default since F
+## 2026-12-22; its own start zoom is judged in check_camera.gd `_classic_sight` and in `_stop_sight`).
+const START_VIEW := FollowCamera.OLD_START_VIEW
 const TUNE_TOL := 0.05
 const TURN_50 := Vector2(10.0, 11.5)
 const TURN_100 := Vector2(40.0, 48.0)
@@ -928,7 +930,7 @@ func _stop_sight() -> void:
 	town.set_character(Settings.CHARACTER_DEFAULT, true)
 	_feed(town, 1.0)
 	var v50 := 50.0 / 3.6
-	var ahead50 := START_VIEW * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
+	var ahead50 := minf(START_VIEW * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH)), FollowCamera.road_ahead(FollowCamera.START_VIEW))
 	var stop50 := _stop_m(town, 50.0) + REACTION * v50
 	town.free()
 	_expect(stop50 <= ahead50, "winter: the stop from 50 km/h with reaction is %.1f m, the start zoom shows %.1f" % [stop50, ahead50])
