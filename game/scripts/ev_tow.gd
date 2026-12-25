@@ -20,8 +20,8 @@ extends "res://scripts/activity.gd"
 ## out (`radio_host`, tag `ev`). From the helicopter, with nothing else on, come down over one
 ## and it hooks on as well: a shorter carry to the nearest charger for a tip.
 ##
-## The car on the rope is a damped pendulum under the helicopter (`swing_step`, static: the check
-## runs it), resting on whatever is under it (ground, deck or roof: map `top_height`). Cost: the
+## The rope is the shared one (sling.gd): the swing and its colour, the care and quick stars, and over the
+## bay it lets the car down by itself (F 2026-12-23, docs/design/heli-carry.md). Cost: the
 ## car is one mesh (one draw call, the models' material) plus its hazards (one more, blinking),
 ## the rope a thin box (one), the charger a totem (one); only while a car is out. Idle: a timer.
 ##
@@ -40,6 +40,7 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
+const Sling := preload("res://scripts/sling.gd")
 
 const NAME := "TESŁO"
 const MODEL := "Cyberżuk"
@@ -61,11 +62,6 @@ const RING_LIFE := 25.0
 ## Where his car stands: a main road this far from the player.
 const CAR_FROM := 450.0
 const CAR_TO := 1050.0
-## The sling: rope length (helicopter skids to the car's roof), hooking reach and speed.
-const ROPE := 10.0
-const HOOK_R := 7.0
-const HOOK_SPEED := 8.0      ## m/s, the helicopter no faster than this
-const HOOK_HOLD := 0.8
 ## Setting down: the car this close to the bay, resting on the ground, for DROP_HOLD s.
 const DROP_R := 9.0
 const DROP_HOLD := 0.6
@@ -74,17 +70,10 @@ const DROP_HOLD := 0.6
 const BAY_TURN_R := 45.0
 const SETTLE := 0.5          ## s, and SETTLE_M more for each metre it is off the bay's middle
 const SETTLE_M := 0.1
-const REST := 0.35           ## the car's floor this close to the ground counts as resting
 ## A stalled push takes a second of near-zero horizontal speed to count as a blockage.
 const ROOF_HINT_SPEED := 1.0  ## m/s
 const ROOF_HINT_HOLD := 1.0
 const ROOF_HINT_GAP := 8.0
-## The pendulum: the air's drag on the car (per second: what makes it trail behind a flying
-## helicopter, about 25° at full speed), the swing's own damping (its motion relative to the hook,
-## so it doesn't add to the trail) and how far (radians) counts as a wild swing.
-const AIR_DRAG := 0.15
-const SWING_DAMP := 0.9
-const SWING_WILD := 0.6
 const SWING_GAP := 9.0
 ## Bartek talks every TALK_GAP s during the carry.
 const TALK_GAP := Vector2(7.5, 11.0)
@@ -189,12 +178,10 @@ var calls := 0
 var carried := 0
 var last_pay := {}
 
-## The pendulum: the car's rope point (its roof) and velocity.
-var hang := Vector3.ZERO
-var hang_v := Vector3.ZERO
+## The rope the car hangs on (sling.gd: the swing, its colour, the lowering over the bay, the shaking).
+var sling: Sling
 var _hook_t := 0.0
 var _drop_t := 0.0
-var _carry_clock := 0.0
 var _roof_push := 0.0
 var _roof_hint_shown := false
 var _roof_hint_at := -INF
@@ -214,7 +201,6 @@ var _heli_anchor := func() -> Vector3: return heli.global_position
 var _car: MeshInstance3D
 var _hazards: MeshInstance3D
 var _body: StaticBody3D
-var _rope: MeshInstance3D
 var _totem: MeshInstance3D
 var _bay_paint: MeshInstance3D
 ## The set-down car on its way to the bay's middle: {from, to: Transform3D, t, secs}; {} none.
@@ -250,7 +236,9 @@ func setup(world: Node3D, seed_value := -1) -> void:
 	_strand_car = _node(world, mesh)
 	_strand_hazards = _node(_strand_car, lights)
 	_strand_body = _collider(_strand_car)
-	_rope = _node(world, rope_mesh())
+	sling = Sling.new()
+	sling.map = map
+	world.add_child(sling)
 	_totem = _node(world, charger_mesh())
 	_bay_paint = _node(_totem, bay_mesh())
 	if map.get("flat_material") != null:
@@ -314,7 +302,7 @@ func _test_start(mode: String, at_car: Node3D, focus_at: Callable) -> void:
 			if not bool(vehicle.call()[2]):
 				take_off.call()
 			var carry := mode == "tow=carry"
-			heli.place(at + Vector3(-3.0, 0.0, 2.0), heli.rotation.y, 22.0 if carry else ROPE + SIZE.y - 0.5)
+			heli.place(at + Vector3(-3.0, 0.0, 2.0), heli.rotation.y, 22.0 if carry else Sling.ROPE + SIZE.y - 0.5)
 			focus_at.call(heli.global_position)
 			if carry:
 				_hook()
@@ -466,13 +454,6 @@ static func hazard_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## The rope: a dark 12 cm box (thick enough to read from the follow camera) one metre long from y 0 down to -1 (scaled to the length).
-static func rope_mesh() -> ArrayMesh:
-	var st := Models._begin()
-	Models.box(st, Vector3(0, -0.5, 0), Vector3(0.12, 1.0, 0.12), Color("#2b2620"))
-	return st.commit()
-
-
 ## The charging station, made to be known at once from the helicopter (F 2026-12-23, "it must be plain
 ## that this is a charger"): a kerb bay painted green with a white bolt, two charging posts under a
 ## green roof with the same bolt on top, and a tall lit sign at its end. Local frame: +Z towards the
@@ -552,43 +533,6 @@ static func _bolt(s: Models.Shape, at: Vector3, across: Vector3, up: Vector3, f:
 
 
 # --- static rules (check_ev_tow.gd runs them) ---------------------------------------------------
-
-## One step of the car on the rope: `p` the rope's end (the car's roof), `v` its velocity, the
-## helicopter's hook at `anchor` moving at `anchor_v`, `rope` long; `floor_y` is the top of whatever is under the car
-## (its roof can't go below floor_y + SIZE.y). Gravity, damping, the rope's pull (it never
-## stretches), the ground's push and friction. Returns [p, v, resting].
-static func swing_step(p: Vector3, v: Vector3, anchor: Vector3, anchor_v: Vector3, rope: float, dt: float, floor_y: float) -> Array:
-	v += Vector3(0, -9.8, 0) * dt
-	v *= exp(-AIR_DRAG * dt)
-	v = anchor_v + (v - anchor_v) * exp(-SWING_DAMP * dt)
-	p += v * dt
-	var d := p - anchor
-	var len := d.length()
-	if len > rope and len > 0.001:
-		var n := d / len
-		p = anchor + n * rope
-		var out := v.dot(n)
-		if out > 0.0:
-			v -= n * out
-	var resting := false
-	var low := floor_y + SIZE.y
-	if p.y <= low:
-		p.y = low
-		if v.y < 0.0:
-			v.y = 0.0
-		v.x *= exp(-6.0 * dt)
-		v.z *= exp(-6.0 * dt)
-		resting = true
-	return [p, v, resting]
-
-
-## The swing's angle from straight down (radians), 0 when the rope is slack or the car rests.
-static func swing_angle(p: Vector3, anchor: Vector3) -> float:
-	var d := p - anchor
-	if d.length() < 0.5:
-		return 0.0
-	return d.angle_to(Vector3.DOWN)
-
 
 ## An edge that can hold a dead car: the crash scenes' rule (a main or secondary road of 2+ lanes,
 ## off bridges, decks and tunnels, long enough), so the traffic can go round it.
@@ -838,9 +782,9 @@ static func story_next(intro: Dictionary, jobs: Dictionary) -> bool:
 	return StoryArc.next_id(intro, jobs) == STORY_ID
 
 
-## The car hangs on the rope: the vehicle button can't land (main.gd).
-func carrying() -> bool:
-	return stage == Stage.CARRY
+## The car hangs on the rope: the vehicle button may not land (activities.gd `load_words`).
+func load_words() -> Array:
+	return ["Najpierw odstaw %s pod ładowarkę (albo ✕)" % NAME, "Set the %s down at the charger first (or ✕)" % NAME] if stage == Stage.CARRY else []
 
 
 ## The arrow's point: the car to pick up, then the charger's bay, at their own height (a car on
@@ -945,7 +889,7 @@ func _begin() -> void:
 	_beacon.pattern = Beacon.Pattern.DASHED
 	_beacon.waving = true
 	_beacon.recolour(PICK_COLOUR)
-	set_target(Vector2(car_at.x, car_at.z), true, car_at + Vector3(-1.6, 0, 1.2).rotated(Vector3.UP, float(job["yaw"])), HOOK_R)
+	set_target(Vector2(car_at.x, car_at.z), true, car_at + Vector3(-1.6, 0, 1.2).rotated(Vector3.UP, float(job["yaw"])), Sling.HOOK_R)
 	stage = Stage.FLY
 	_hook_t = 0.0
 	_said_low = false
@@ -971,9 +915,9 @@ func _fly(dt: float, at: Vector3, flying: bool) -> void:
 		hint = "Do śmigłowca! (przycisk pojazdu)"
 		hint_en = "Take the helicopter (the vehicle button)"
 		_hook_t = 0.0
-	elif can_hook(flat, above, heli.speed()):
+	elif Sling.can_hook(flat, above, heli.speed()):
 		_hook_t += dt
-		if _hook_t >= HOOK_HOLD:
+		if _hook_t >= Sling.HOOK_HOLD:
 			_hook()
 			return
 	else:
@@ -981,13 +925,7 @@ func _fly(dt: float, at: Vector3, flying: bool) -> void:
 		if flat < 40.0 and not _said_low:
 			_said_low = true
 			_say("hello")
-	status("%s %s · 0%%" % [NAME, MODEL], "", "%d m" % roundi(flat), [hint, hint_en], _hook_t / HOOK_HOLD, PICK_COLOUR)
-
-
-## The sling hooks on: the helicopter within HOOK_R m of the car, its hook no more than the rope
-## above the roof (and not inside it), going no faster than HOOK_SPEED.
-static func can_hook(flat: float, above: float, speed: float) -> bool:
-	return flat <= HOOK_R and above >= 0.5 and above <= ROPE + 2.0 and speed <= HOOK_SPEED
+	status("%s %s · 0%%" % [NAME, MODEL], "", "%d m" % roundi(flat), [hint, hint_en], _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
 func _hook() -> void:
@@ -997,12 +935,9 @@ func _hook() -> void:
 		heli.landing = false
 	_release_lane(job)
 	_set_body(_body, false)
-	hang = job["at"] + Vector3(0, SIZE.y, 0)
-	hang_v = Vector3.ZERO
-	_rope.visible = true
+	sling.hook(job["at"], SIZE.y)
 	heli.sling = 1.0
 	stage = Stage.CARRY
-	_carry_clock = 0.0
 	_roof_push = 0.0
 	_roof_hint_shown = false
 	_talk_t = 5.0
@@ -1035,45 +970,16 @@ func _hook() -> void:
 ## Every frame while the car hangs: the pendulum, the car's pose, the rope.
 func _carry(dt: float) -> void:
 	_roof_hint(dt)
-	var anchor := _anchor()
-	var before := hang
-	var floor_y := _floor(hang, anchor)
-	var hv: Vector3 = heli.vel
-	var r := swing_step(hang, hang_v, anchor, Vector3(hv.x, heli.vy, hv.z), ROPE, minf(dt, 0.05), floor_y)
-	hang = r[0]
-	hang_v = r[1]
-	# A roof the car can't sit on under the hook is a wall (Autopilot run, 2026-11-06: swung over
-	# a 108 m tower's footprint the car "rested" on its roof, 50 m above the helicopter): the car
-	# stays where it was across, losing its sideways speed.
-	if map != null and is_wall(map.top_height(hang.x, hang.z, 1.2), anchor.y):
-		hang.x = before.x
-		hang.z = before.z
-		hang_v.x = 0.0
-		hang_v.z = 0.0
-	var resting: bool = r[2]
-	job["resting"] = resting
+	var bay: Vector3 = chargers[target]["at"]
+	sling.fly(dt, heli, bay, DROP_R)
+	job["resting"] = sling.resting
 	# The car turns with the helicopter, slowly, and tilts with the rope while it hangs; near the bay
 	# it turns to lie along it.
-	var bay: Vector3 = chargers[target]["at"]
-	var near := Vector2(hang.x - bay.x, hang.z - bay.z).length() < BAY_TURN_R
+	var near := Vector2(sling.p.x - bay.x, sling.p.z - bay.z).length() < BAY_TURN_R
 	var yaw := lerp_angle(float(job["yaw"]), _bay_yaw() if near else heli.rotation.y + PI, 1.0 - exp(-1.2 * dt))
 	job["yaw"] = yaw
-	var up := Vector3.UP if resting else (anchor - hang).normalized().lerp(Vector3.UP, 0.6).normalized()
-	var fwd := Vector3(sin(yaw), 0, cos(yaw))
-	var right := up.cross(fwd).normalized()
-	fwd = right.cross(up).normalized()
-	var b := Basis(right, up, fwd)
-	_car.global_transform = Transform3D(b, hang - up * SIZE.y)
-	job["at"] = hang - Vector3(0, SIZE.y, 0)
-	var d := anchor - hang
-	var len := d.length()
-	if len > 0.05:
-		var ry := d / len
-		var rz := (Vector3.RIGHT if absf(ry.x) < 0.9 else Vector3.FORWARD).cross(ry).normalized()
-		var rx := ry.cross(rz).normalized()
-		# rope_mesh runs from 0 down to -1: its local +y is the way up the rope (car to hook).
-		_rope.global_transform = Transform3D(Basis(rx, ry, rz) * Basis.from_scale(Vector3(1, len, 1)), anchor)
-	_carry_clock += dt
+	_car.global_transform = sling.pose(Sling.anchor_of(heli), yaw)
+	job["at"] = sling.p - Vector3(0, SIZE.y, 0)
 
 
 ## The way the car lies on its bay: along the lane, nose first or tail first, the nearer to how it
@@ -1112,33 +1018,11 @@ func _roof_hint(dt: float) -> void:
 	_log("roof blocked: %s / %s" % [words[0], words[1]])
 
 
-## The floor under the hanging car at `p`: the top of whatever is there (ground, deck, roof),
-## or the ground where that top is a wall (`is_wall`).
-func _floor(p: Vector3, anchor: Vector3) -> float:
-	if map == null:
-		return 0.0
-	var top: float = map.top_height(p.x, p.z, 1.2)
-	return map.ground_height(p.x, p.z) if is_wall(top, anchor.y) else top
-
-
-## A surface `top` high is a wall for a car hanging from a hook at `anchor_y`, not a floor: the
-## car on it would stand level with the hook or above it.
-static func is_wall(top: float, anchor_y: float) -> bool:
-	return top + SIZE.y > anchor_y - 0.5
-
-
-## The rope's top: under the helicopter's belly, drawn where the helicopter is drawn.
-func _anchor() -> Vector3:
-	var t: Transform3D = heli.get_global_transform_interpolated() if heli.is_inside_tree() else heli.global_transform
-	return t.origin + Vector3(0, 0.2, 0)
-
-
 func _carry_status() -> void:
 	var c: Dictionary = chargers[target]
 	var car_at: Vector3 = job["at"]
 	var flat := Vector2(car_at.x, car_at.z).distance_to(Vector2(c["at"].x, c["at"].z))
-	var resting := bool(job.get("resting", false))
-	if flat <= DROP_R and resting:
+	if sling.stands_on(c["at"], DROP_R):
 		_drop_t += TICK
 		if _drop_t >= DROP_HOLD:
 			_set_down()
@@ -1149,13 +1033,13 @@ func _carry_status() -> void:
 	var hint := "Ładowarka przy: %s" % c["place"]
 	var hint_en := "Charger by %s" % c["place"]
 	if flat < 60.0:
-		hint = "Opuść %s na stanowisko (▼)" % NAME
-		hint_en = "Lower the %s onto the bay (▼)" % NAME
-	status("%s %s · 0%%" % [NAME, MODEL], "%d:%02d" % [int(_carry_clock) / 60, int(_carry_clock) % 60], dist, [hint, hint_en],
+		hint = "Zostań nad kręgiem, %s zjeżdża na dół" % NAME
+		hint_en = "Stay over the ring, the %s goes down by itself" % NAME
+	status("%s %s · 0%%" % [NAME, MODEL], "%d:%02d" % [int(sling.secs) / 60, int(sling.secs) % 60], dist, [hint, hint_en],
 			_drop_t / DROP_HOLD)
 	# Bartek talks; a wild swing gets its own line.
 	_swing_t -= TICK
-	if swing_angle(hang, _anchor()) > SWING_WILD and _swing_t <= 0.0:
+	if sling.angle > Sling.SWING_WILD and _swing_t <= 0.0:
 		_swing_t = SWING_GAP
 		_say("swing", true)
 		return
@@ -1171,7 +1055,9 @@ func _set_down() -> void:
 	var to := Transform3D(Basis(Vector3.UP, _bay_yaw()), c["at"])
 	_settle = {"from": _car.global_transform, "to": to, "t": 0.0,
 			"secs": SETTLE + SETTLE_M * _car.global_position.distance_to(to.origin)}
-	_rope.visible = false
+	var secs := sling.secs
+	var stars := Sling.stars(sling.churn <= Sling.CAREFUL, secs <= QUICK)
+	sling.release()
 	clear_target()
 	heli.sling = 0.0
 	hide_status()
@@ -1183,19 +1069,20 @@ func _set_down() -> void:
 	job["driver"] = _hold_lane(job)
 	_hazards.visible = false
 	_set_body(_body, true)
-	var p := pay(bool(job["stranger"]), _carry_clock)
-	last_pay = {"zl": p[0], "respect": p[1], "bonus": p[2], "secs": _carry_clock}
-	result = Result.GOLD if p[2] > 0 else Result.SILVER  # Bartek's chapter: gold for the quick-flight bonus
+	var p := pay(bool(job["stranger"]), secs)
+	last_pay = {"zl": p[0], "respect": p[1], "bonus": p[2], "secs": secs, "stars": stars}
+	result = Result.GOLD if stars == 3 else Result.SILVER  # Bartek's chapter: gold for a quick and careful flight
 	pay_and_bank(p[0], p[1], "ev_tow")  # paid: the chapter's result now, one write (S1-1, A03)
 	carried += 1
 	_said_low = false
-	var title := "NAŁADOWANE: 3 %"
+	var title := "NAŁADOWANE: 3 % " + Sling.star_text(stars)
+	var title_en := "CHARGED: 3 % " + Sling.star_text(stars)
 	var bonus_pl := " (+%d zł za szybki lot)" % p[2] if p[2] > 0 else ""
 	var bonus_en := " (+%d zł for a quick flight)" % p[2] if p[2] > 0 else ""
 	stage = Stage.RESULT
 	_result_t = 0.0
 	if bool(job["stranger"]):
-		show_card([title, "CHARGED: 3 %"], ["Kierowca obcego %s płaci %d zł%s. „Pan z nieba! Napiszę na grupie, że diesle nie mają takiego serwisu.”" % [NAME, p[0], bonus_pl],
+		show_card([title, title_en], ["Kierowca obcego %s płaci %d zł%s. „Pan z nieba! Napiszę na grupie, że diesle nie mają takiego serwisu.”" % [NAME, p[0], bonus_pl],
 				"The stranger pays %d zł%s. \"A man from the sky! I'm posting in the group that diesels get no service like this.\"" % [p[0], bonus_en]],
 				PackedStringArray(["OK"]))
 	elif bool(job.get("story", false)):
@@ -1215,12 +1102,12 @@ func _set_down() -> void:
 			var nl: Array = offer["line"]
 			body = ["%s\n%s" % [body[0], nl[0]], "%s\n%s" % [body[1], nl[1]]]
 			buttons = offer["buttons"]
-		show_card([title, "CHARGED: 3 %"], body, buttons, HANDOFF_LIFE if nid != "" else 0.0)
+		show_card([title, title_en], body, buttons, HANDOFF_LIFE if nid != "" else 0.0)
 	else:
-		show_card([title, "CHARGED: 3 %"], ["%s płaci %d zł%s i +%d szacunku. „40 minut i jestem jak nowy. Kawa i rogal na mnie. A szwagrowi z Pasatini ani słowa!”" % [CALLER, p[0], bonus_pl, p[1]],
+		show_card([title, title_en], ["%s płaci %d zł%s i +%d szacunku. „40 minut i jestem jak nowy. Kawa i rogal na mnie. A szwagrowi z Pasatini ani słowa!”" % [CALLER, p[0], bonus_pl, p[1]],
 				"%s pays %d zł%s and +%d respect. \"40 minutes and I'm good as new. Coffee and a croissant on me. And not a word to my brother-in-law with the Pasatini!\"" % [CALLER, p[0], bonus_en, p[1]]],
 				PackedStringArray(["OK"]))
-	_log("set down at %s after %.0f s: +%d zł" % [c["id"], _carry_clock, p[0]])
+	_log("set down at %s after %.0f s: +%d zł" % [c["id"], secs, p[0]])
 
 
 ## A story line's blanks: {who} Bartek, {zl} the pay, {bonus} the quick-flight words, {respect}.
@@ -1275,7 +1162,7 @@ func _ended() -> void:
 	_hazards.visible = false
 	_set_body(_body, false)
 	_totem.visible = false
-	_rope.visible = false
+	sling.release()
 	job = {}
 	target = -1
 	if not was_stranger:
@@ -1377,9 +1264,9 @@ func _stranger_hook(dt: float, at: Vector3, flying: bool) -> void:
 	if flat < 60.0 and not bool(strand.get("hinted", false)):
 		strand["hinted"] = true
 		hud.toast("Puste %s! Zniż się nad nie" % NAME, "A dead %s! Come down over it" % NAME)
-	if can_hook(flat, at.y - (m.y + SIZE.y), heli.speed()):
+	if Sling.can_hook(flat, at.y - (m.y + SIZE.y), heli.speed()):
 		_hook_t += dt
-		if _hook_t >= HOOK_HOLD:
+		if _hook_t >= Sling.HOOK_HOLD:
 			# The stranded car becomes the job's car.
 			job = strand.duplicate()
 			strand = {}

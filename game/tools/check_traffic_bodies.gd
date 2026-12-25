@@ -703,8 +703,12 @@ func _check_custom_packing() -> void:
 	Models.InstanceBuffers.widen = compat
 
 
-const PARENT_SPAWN_DIGEST := "81dcf6952fe276e04798f285cb0301c547ad784eed78d7897c3dbc85477da916"
-const PARENT_PAINT_DIGEST := "8873af2d6f4170a82c5246dd3f9c70823b6d086f88ba4db1f47b670e158185cb"
+## The rolls land on the lane graph, so a road added to or taken from it changes this one on purpose; the
+## paint digest below must stay, unless a street crosses the 50 m of `_spawn_digests` and moves every later
+## roll (say so here). 2026-12-24: the street under the Institute's bridge (open_passages.py). Same day:
+## the lane graph bent through the lane changes (lane_lines.py), 2171 -> 2172 streets over 50 m, so both.
+const PARENT_SPAWN_DIGEST := "50fc56802a1c77b3973a04838e2eb3d8e7ca663bab46d5f905e3e1a5e7bbec8b"
+const PARENT_PAINT_DIGEST := "026f83935bb95cdf64bdceac6ffad898c16116c86c34d431de3eab11d3045fc3"
 
 
 func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void:

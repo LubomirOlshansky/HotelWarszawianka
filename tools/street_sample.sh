@@ -170,7 +170,7 @@ for path in sys.argv[8:]:
         if snapshot.get("sector_meshes", True) != sector_meshes:
             sys.exit(f"street sample: sector mesh mode differed in {path}")
         if snapshot["prebuilt"] != (city == "prebuilt") or not owners["crash_scenes"]["active"]["scheduler"] or not all(
-                road[kind] for kind in ("ambulance", "wedding", "elka")):
+                road[kind] for kind in ("ambulance", "wedding", "pursuit", "elka")):
             sys.exit(f"street sample: city path or a preset street switch differed in {path}")
         if snapshot["car_physics"] or snapshot["car_collision_layer"] or snapshot["car_collision_mask"]:
             sys.exit(f"street sample: the route rig did not disable car physics and collision in {path}")

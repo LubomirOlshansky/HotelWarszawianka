@@ -1,54 +1,95 @@
 # Zamek Ujazdowski: spec
 
-Site key `ujazdowski` in `game/scripts/landmarks.gd` (`_build_ujazdowski`, `_portal`, `_dormers`). Written 2026-11-01 in a cloud thread (F: "improve Ujazdów and the castle on it") from the OpenStreetMap outline in `centrum.json`; no photo and no LoD2 here. Values marked *(photo check)* wait for the Mac's `refs/`. Before this the castle was only the mapped boxes in one skin.
+Site key `ujazdowski` (`game/scripts/landmarks/ujazdowski.gd`, `_build_ujazdowski`, `_uj_*`). Rebuilt whole on
+2026-12-24 (F: the castle as a reel place, frame 9807). The first version of 2026-11-01 was made from the
+OpenStreetMap outline alone: round towers, wings 10 m deep round an open lawn, a classical portal; none of the three
+is there. Sources: Google 3D Tiles through six orbits, four faces, the top and the game's own camera
+(`refs/ujazdowski/3dtiles/`), GUGiK LoD2 for the heights, Google Street View of June 2026 and 2011
+(`refs/ujazdowski/streetview/`), a drone photo and a corner photo of the project's store. All local reference, never shipped.
 
 ## 1. Identity
 
-Ujazdowski Castle (Al. Ujazdowskie 6): a Baroque residence built for Sigismund III in 1619-24, razed in 1944, rebuilt from 1975, now the Centre for Contemporary Art. A square of four steep-roofed wings round a courtyard with a round tower at each outer corner.
+Ujazdowski Castle (ul. Jazdów 2): built for Sigismund III from 1619, burnt in 1944, pulled down in 1954, rebuilt from
+1975, now the Centre for Contemporary Art. What makes a passer-by say its name, in order:
+1. A white square block with four **six-sided corner towers** under green copper bells with an onion on top.
+2. One continuous copper-green roof round the block, steep outside, long inside, with tall white chimneys on the ridge.
+3. The courtyard under a **white tent roof**, barrel dormers on all four sides of it.
+4. Two regular rows of windows in stone frames under straight metal-topped hoods; an arched gate in the west front.
+5. The big exhibition banners beside the gate.
 
 ## 2. Massing
 
-Frame: origin (460.5, 1601.7), u along the north wall (2.25 degrees off east), v south. Wings (OSM outline): west u -27.4 to -17.4, east 13.6 to 23.6, north and south 9.5 m deep between them; all to the 9 m eave (OSM 8.8). The east wing has a bay 5.7 m deep and 24.6 m wide (v -12 to 12.5), as the outline does. The courtyard stays open (the map's lawns and path show). Four round towers (radius 3.35, octagon) at the outer corners, to 16 m.
+3D check: refs/ujazdowski/3dtiles/ujazdowski_top.png 2026-12-24, with the orbits `ujazdowski_h000.png`..`ujazdowski_h300.png` and the faces `ujazdowski_face002.png`..`ujazdowski_face272.png`.
+
+Frame: origin (460.5, 1601.7), u along the north wall (2.25 degrees off east), v south. Heights over the plinth's foot.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| block | outline 50.8 x 51.5 m, eave 8.8 m | eave about 13 m, ridge about 22 m | fixed: walls u -27.4..23.4, v -25.5..26.0, eave 13, ridge 21.8 (LoD2) |
+| courtyard | 31 x 42 m by the old model | 23 x 17.5 m under a white tent | fixed: u -11..12.2, v -8.3..9.2, tent ridge along u |
+| corner towers | four 6.7 m rounds, 16 m | six-sided, three storeys, bell and onion, about 29 m | fixed: were eight-sided drums with pointed hats |
+| east bay | 5.7 x 24.6 m | own roof standing over the main ridge | fixed: eave 12.4, ridge 24.1 |
+| glass tent at the bay | not mapped | restaurant's clear tent on the escarpment | differs: hidden behind the castle from the reel's camera, left out |
+| Laboratorium | house of 16.4 x 50.2 m | white house with a red roof | not ours: site ujazdowski_lab |
 
 ## 3. Facade, base to top
 
-Cream plaster in the M_MONUMENT window shader; a 1.1 m stone plinth; a trim cornice under every eave. West portal on the wing's middle: three stone steps, a bay 1.2 m out, a warm lit door between two trim posts and a lintel, two lamps, and a pediment over the eave *(photo check: where the real entrance is)*.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | the forecourt | 270 | refs/ujazdowski/streetview/lKrGy15IMVpJHF4qABU7Aw_h040.jpg, refs/ujazdowski/streetview/1YE2s5opcIYxAmZUn5oYlA_h110.jpg | yes | eleven windows up, ten low ones and the arched gate, a string course, banners before the wall |
+| north | the car park | 0 | refs/ujazdowski/streetview/0POSyPj5SV64fp5TSv8JRg_h160.jpg | yes | uneven bays, two small windows between the rows, two side doors, pale aprons |
+| south | the lane to the Laboratorium | 180 | refs/ujazdowski/streetview/lKrGy15IMVpJHF4qABU7Aw_h110.jpg | no | the same rows, the café's corner; the middle built from the 3D view |
+| east | the escarpment and the canal | 90 | refs/ujazdowski/streetview/MjEVAyedb8xWXxtMb3pX0A_h270.jpg | no | the bay with three arches at its foot, four windows up, two small ones on the left |
+
+Walls: white lime plaster on a low pale stone foot, a moulded cornice under the eave. Each window has a stone frame, a
+cross-barred casement and a straight hood whose top is grey sheet metal; upper windows stand on a pale panel. A metal-topped
+string course runs round the block and the towers. The gate is a brown arch with a keystone and two lamps. The banners
+carry our own flat pictures.
 
 ## 4. Roof
 
-Copper-green hipped roofs, 6.2 m of rise over the 9 m eave (OSM ridge 15 m); the east bay's roof is lower (3.4 m rise). Hipped dormers every 6 m on the outer faces (not under the portal's pediment). Six stone chimneys on the ridges. Tower caps: a flared bell, a tapering shoulder, a lantern in trim, a copper spire to 26.5 m *(photo check: the real cap shape and height)*.
+Copper sheet with standing seams: a flatter foot, a steep outer slope, a ridge right round, long inner slopes to the
+court. Twelve plastered chimneys with dark flues on the ridge; 22 barrel dormers round the court, four small pointed ones
+on the north and south slopes. The towers' bells narrow to a slim neck and an onion.
 
 ## 5. Colour and material
 
-| Part | Colour | Material code |
-| --- | --- | --- |
-| Wall | #ece4d0 | M_MONUMENT |
-| Plinth, chimneys | #bdb4a0 | M_STONE |
-| Trim | #f5efe0 | M_STONE |
-| Copper roofs | #8fae9b (spires 12 % darker) | M_STONE |
-| Portal door | #f3d9a8 | M_PAVILION |
+Plaster `#efece4`, stone foot `#c9c4b8`, trim `#d9d4c7`, sheet metal `#5c6462`, copper `#74a592` and `#679583`, bells
+`#5f9482`, tent `#f5f4ef`, gate `#4b3b2e`. The city's own surface (M_STONE, M_GLASS, M_LAMP); no new material or draw call.
 
-No new material, shader or draw call (the OSM roof colour is the pale copper #b9d0bf).
+## 6. Ground
 
-## 6. Ground and night
+Car walls follow the outline and the towers (47 edges). The lawns along the walls, the paved forecourt and the car park are
+the map's; the café's umbrellas, the bike racks, the stones and the footbridge's arch are `ujazdowski_park.gd`.
 
-Own car walls: the whole outline (47 edges). The door glows and two lamps burn at night; the monument shader lights the windows. Card: "Zamek Ujazdowski". Open *(photo check)*: the facade's real colour, the courtyard (open or roofed: OSM maps an 8.8 m roof patch in it), the entrance side.
+## 7. Night and hours
 
-## 7. Detail level and budget
+Night check: no night photo (none in the store, Commons refused the search on 2026-12-24), family default
+Family: floodlit stone
+Profile: public_dark
 
-L2; 1379 triangles measured, budget 1650 (`check_mesh_quality.gd`, `check_sites.gd`).
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the two lamps beside the gate | warm HOTEL_LAMP | dusk to dawn | M_LAMP boxes in `_uj_front` |
 
-Shot: `--at=455,1602 --yaw=270 --pitch=-30 --time=dusk --size=60 --nohud --no-ghost`.
+By day and in rain: the afternoon sun lights the west front and the inner slopes while the north side stays blue; the wet forecourt mirrors the white wall.
 
-## 8. Parts table
+## 8. Detail level and budget
+
+L2, triangle budget 7600 (exception: the subject of a reel frame, a block of 52 x 52 m with four towers, a court and 22
+dormers; about 6,360 measured, one site mesh, no draw call of its own).
+Shots: `tools/turntable.sh ujazdowski`.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| wings | four boxes | 9.5-10 m deep, 9 m high | ring round the courtyard | M_MONUMENT | 2 massing |
-| plinth, cornice | boxes | 1.1 m and 0.8 m high | foot and eave of each wing | M_STONE | 3 facade |
-| roofs | hips | 6.2 m rise | over each wing | M_STONE copper | 4 roof |
-| east bay | box and hip | 5.7 x 24.6 m | east wing, middle | M_MONUMENT | 2 massing |
-| towers | octagon prisms, frustums, pyramid | r 3.35, 26.5 m high | four outer corners | M_MONUMENT, copper | 4 roof |
-| portal | steps, box, gable | 8 m wide, 1.2 m out | west wing, middle | M_STONE, M_PAVILION | 3 facade |
-| dormers | box and hip | 1.1 m wide, every 6 m | outer roof faces | M_STONE, M_GLASS | 4 roof |
-| chimneys | boxes | 0.9 m square | ridges | M_STONE | 4 roof |
+| walls | prism, foot and cornice | 50.8 x 51.5 m, 13 m high | the block | M_STONE | 1 |
+| towers | hexagon prisms, six-step bells | r 3.45, 29 m high | four corners | M_STONE copper | 1 |
+| ring_roof | seamed pitches, ridge beams | ridge 21.8 m | round the court | M_STONE copper | 2 |
+| chimneys | boxes with caps and flues | 1.7 m over the ridge | along the ridge | M_STONE | 2 |
+| court | walls, tent of two slopes | 23.2 x 17.5 m | middle | M_STONE | 3 |
+| court_dormers | boxes with barrel tops | 1.9 m wide | round the court | M_STONE, M_GLASS | 3 |
+| windows | casements, frames, hoods | 1.4 m wide | all fronts | M_GLASS, M_STONE | 4 |
+| bay | prism, hip roof, arches | 5.9 x 24.7 m | east side | M_STONE, M_GLASS | 2 |
+| banners | thin boxes with flat shapes | 5.2 x 7.3 m | west front | M_STONE | 5 |

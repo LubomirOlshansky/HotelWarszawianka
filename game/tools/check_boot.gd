@@ -30,7 +30,6 @@ extends SceneTree
 const Boot := preload("res://scripts/boot.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
-const ErrorTrap := preload("res://scripts/error_trap.gd")
 const STUB := "user://check_boot_stub.tscn"
 const SETTINGS := "user://check_boot_settings.cfg"
 const SESSION := "user://check_boot_session.log"

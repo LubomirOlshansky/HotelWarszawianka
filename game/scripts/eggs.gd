@@ -949,11 +949,12 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	shape.position.y = 1.0
 	body.add_child(shape)
 	node.add_child(body)
-	# A cool floodlight at night.
+	# A white floodlight at night (street photos: she stands out pale over the dark square), round the bronze where
+	# she kneels on her low pedestal.
 	var halo := MeshInstance3D.new()
-	halo.mesh = Props.halo(6.5, Color(0.45, 0.95, 1.0, 0.45))
+	halo.mesh = Props.halo(6.5, Color(1.0, 0.96, 0.84, 0.3))
 	halo.material_override = Props.glow_material(true, 1.5)
-	halo.position = Vector3(0, 5.2, 0)  # round the bronze, 3.3 m up on her pedestal
+	halo.position = Vector3(River.POWISLE_FIGURE_V, 3.6, -River.POWISLE_FIGURE_U)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
 	halo.add_to_group("night_lights")

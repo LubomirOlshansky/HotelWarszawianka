@@ -38,13 +38,15 @@ const FOOT_CELL := 40.0
 const FOOT_MARGIN := 1.4
 const FOOT_PARALLEL := 0.939692621  ## cos(20°)
 ## SHA-256 of ordered id:from:to entries owned by each rung, from HEAD 0ec8b3fd's unclassified cuts.
+## 2026-12-24: cut 73 (Grzybowska to Wronia) is gone from three of them: Wronia's lanes bend with their
+## paint now (lane_lines.py), and its way out turns a hair over EXIT_TURN.
 const LEGACY_OWNERS := [
-	"8ad38f18bb23a3b56c797cc5f84a37a67ccca8de92a9c09d770345905dd20814",
+	"7b67b6453aed45d94518d0c758e88d1a24fe856709d0d2a37381af1f6b86d3c3",
 	"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 	"b013d451a1efa7394510eb4e58c78e5c4cc010f9aaa44cc08cb1064ff27c7e40",
 	"eb0b42184c6e710b331a5d3ad3733be286268145072703607d666269229a37b7",
-	"ab235ee94ee7d10778160c48640e7e1561f34697377731747473518e73ae02be",
-	"698b222e4373bedc341a2fe71e6a9f1f95865d238548115ecaf263675cc82380",
+	"1a97e90a51754769ce7dd85c78e14272035246306067c3baa7e0cee26912d17f",
+	"a5e81e9d37195e49b6eaf32124f75195c0c3a36aff00824b125fc96eab694eca",
 ]
 
 

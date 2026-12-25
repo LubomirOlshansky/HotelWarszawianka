@@ -96,7 +96,11 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"30621661",  # Kaskada: glass, stone screens and turret are built whole in daszynski.gd
+	"151852496", "151852497",  # Plac Zamkowy by Piwna: the coloured fronts, built whole (zamkowy_rows.gd).
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
+	"28108685",  # Al. Jerozolimskie 32: built whole with no. 30 (aleje_mid.gd).
+	"34627283", "34627284", "34627285",  # Plac Mirowski 10 and 14: built whole with their ribbon windows (street_fronts/mirowska.json).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
 	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
@@ -131,7 +135,7 @@ const LM_BLOCKS := [
 	"118255654",  # Nobu Hotel Warsaw: both hotel wings are built in srodmiescie.gd
 	"118252397", "13384786",  # Komuna Warszawa and Wilcza 64: replaced by their whole models
 	"238605131",  # Warszawa Wschodnia's suburban hall: the folded roof and service block
-	"25844884",  # Torwar II rink: the Torwar arena keeps blk_25844922
+	"25844884", "25844922",  # Torwar II's rink and the Torwar arena, both built whole
 	"28010955", "28010954", "44190667", "44190669",  # Aleje Jerozolimskie 57-63: the four houses, built whole
 	"1027411715", "32132422",  # Hoserów and Warsaw Corporate Centre, rebuilt whole
 	"1456269648", "1149651967",  # Prosta 28: the tower and its annex from the photos
@@ -203,6 +207,10 @@ const LM_BLOCKS := [
 const OFFICE_BLOCKS := ["238772839", "105154470", "947207791", "947207792"]
 
 
+## Built whole by jerozolimskie.gd: Aleje Jerozolimskie 57, 53 and 49.
+const JZ_BLOCKS := ["44190665", "28513067", "1630491"]
+
+
 func _find_blocks(tower_uses: Dictionary) -> void:
 	if not FileAccess.file_exists(BLOCKS_DIR + "/index.json"):
 		return
@@ -214,7 +222,8 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 		if q.size() < 3:
 			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
-				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK]:
+				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] \
+				or str(d["id"]) in JZ_BLOCKS:
 			continue
 		var key := "blk_" + str(d["id"])
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]
@@ -1011,8 +1020,8 @@ func _gg_pavement(mid: float) -> void:
 		for leaf: Array in [[-0.2, 0.1, 0.55, 1.3], [0.25, -0.15, 0.5, 1.7], [0.05, 0.25, 0.42, 2.1]]:
 			var c := _w(q.x + leaf[0], q.y + leaf[1])
 			var foot: float = g + 0.9
-			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.5, Color("#3d4c30"))
-			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.5, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3], Color("#4d5f3a"), Color("#4d5f3a"))
+			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.5, Color("#28331f"))
+			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.5, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3], Color("#323f26"), Color("#323f26"))
 
 
 ## A stone baluster at u, v: a round foot, the swelling and a slim neck.
@@ -1488,6 +1497,10 @@ func _find_street_fronts() -> void:
 				for c: Vector2 in [_centre(outline), box.get_center()]:
 					if not Geometry2D.is_point_in_polygon(c, outline):
 						probes.append(_circle(c, 0.65, 4))
+			# Houses that share one LoD2 building: the point the map asks about lies in neither outline
+			# (the ministry block on Jasna with its Moniuszki wing), so the set names it.
+			for at: Array in house.get("probes", []):
+				probes.append(_circle(Vector2(at[0], at[1]), 0.65, 4))
 			zone.append_array(probes)
 			_add_site(key, zone)
 			if not sites.is_empty() and sites[-1]["key"] == key:
@@ -1508,7 +1521,14 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		"unit_w": float(j["unit_w"]), "bands": bool(j.get("bands", false)), "fronts": [],
 	}
 	for f: Array in j["fronts"]:
-		look["fronts"].append([Vector2(f[0][0], f[0][1]).normalized(), str(f[1])])
+		var row: Array = [Vector2(f[0][0], f[0][1]).normalized(), str(f[1])]
+		if f.size() > 2:   # look keys for this face alone (plain numbers and lists)
+			var own: Dictionary = f[2].duplicate()
+			if own.has("balc"):
+				own["balc"] = (own["balc"] as Array).map(func(v): return int(v))
+			_sf_dress(own, own)
+			row.append(own)
+		look["fronts"].append(row)
 	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
 		if j.has(k):
 			look[k] = float(j[k])
@@ -1525,15 +1545,46 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["roof_shape"] = str(j["roof_shape"])
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
+	if j.has("eaves"):
+		look["eaves"] = [float(j["eaves"][0]), float(j["eaves"][1]), Color(j["eaves"][2])]
+	if j.has("flues"):
+		look["flues"] = int(j["flues"])
+	look["plant"] = bool(j.get("plant", true))
+	if j.has("course"):
+		look["course"] = Color(j["course"])
+	if j.has("vents"):
+		look["vents"] = [float(j["vents"][0]), Color(j["vents"][1])]
+	if j.has("huts"):
+		look["huts"] = j["huts"]
+	if j.has("skylight"):
+		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
+	_sf_dress(j, look)
 	if j.has("cuts"):
 		look["cuts"] = []
 		for c: Array in j["cuts"]:
-			look["cuts"].append([_pts(c[0]), float(c[1])])
+			look["cuts"].append([_pts(c[0]), float(c[1])] + ([Color(c[2])] if c.size() > 2 else []))
 	if j.has("rest"):
 		look["rest"] = []
 		for r: Array in j["rest"]:
 			look["rest"].append([Vector2(r[0][0], r[0][1]), float(r[1])])
 	return look
+
+
+## The tenement dress keys of `_mf_site` from the JSON look `j` into `look`: a house's or one face's.
+static func _sf_dress(j: Dictionary, look: Dictionary) -> void:
+	for k: String in ["trim", "heads", "awning", "party"]:
+		if j.has(k):
+			look[k] = Color(j[k])
+	if j.has("base"):
+		look["base"] = [Color(j["base"][0]), float(j["base"][1])]
+	if j.has("fins"):
+		look["fins"] = [Color(j["fins"][0]), float(j["fins"][1])]
+	if j.has("cornice"):
+		look["cornice"] = [float(j["cornice"][0]), float(j["cornice"][1]), Color(j["cornice"][2])]
+	if j.has("gable"):
+		look["gable"] = [float(j["gable"][0]), float(j["gable"][1]), float(j["gable"][2])]
+	if j.has("dormers"):
+		look["dormers"] = float(j["dormers"])
 
 
 ## One street front in the house's style. `classic`: sills, heads, string courses and a cornice;

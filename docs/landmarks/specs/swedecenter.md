@@ -53,6 +53,14 @@ full-height ends. Keep the paved recess long and the northern lane open.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | Al. Jerozolimskie | 0 | refs/swedecenter/street/map_1428382562296483.jpg | yes | two rows of blue office glass between pale stone bands over a recessed shop base with columns |
+| south-west | the corner by Żelazna | 315 | refs/swedecenter_w/street/map_1440944297704761.jpg | yes | taller glass at the corner with a red pharmacy sign over the ground floor |
+| south-east | the end towards the car park, seen from the avenue | 45 | refs/swedecenter_e/street/map_1409662870227504.jpg | yes | the higher end with wide glass fields, shop windows below, parked cars beside it |
+| east | the car park | 90 | /mnt/project-files/refs/varso/6.jpg | no | an advert wall towards the car park, stepped white skylights on the roof |
+| north | the lane behind | 180 | none (Mapillary has only pictures from inside the railway tunnel there) | no | quiet office ribbons, by analogy with the avenue side |
+
 Avenue front, reading east from the corner. Use the working rhythm
 `[1.6, 1.6, -0.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.5, 1.5, 1.5]`.
 The wide ends have taller uninterrupted glass fields. Two tiers of
@@ -68,7 +76,9 @@ from overlapping oblique frames.
 
 From the GUGiK 1 m height grid, the broad grey deck rises roughly 4 m
 across the slab depth. The two end caps intersect that shallow slope.
-Keep the 19 × 13 m raised enclosure at the north side of the centre and
+Since 2026-12-24 (aerial photos): white sawtooth skylights in three stepped rows, blue-clad plant
+rooms, ducts and screened chillers on a grey-brown membrane (`#77716a`), and a big generic advert
+on the car park's wall (`_swedecenter_roof`, `_swedecenter_banner`). Keep the 19 × 13 m raised enclosure at the north side of the centre and
 the isolated low caps across the deck. Use slightly different greys for
 the membrane, end caps and vents. The tile top view cannot resolve the
 membrane seams.
@@ -104,7 +114,7 @@ By day and in rain: The avenue-facing grey stone warms in low sun. Wet pavement 
 
 ## 8. Detail level and budget
 
-L2 triangle budget 1800. The plan estimates 1516 triangles including the
+L2 triangle budget 1800, raised to 2300 for the roof of 2026-12-24 (2,155 measured). The plan estimates 1516 triangles including the
 shape and roof. Review the massing top and orbit images before building the
 day, dusk, night and late facade sheet.
 

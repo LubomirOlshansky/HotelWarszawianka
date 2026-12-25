@@ -1286,9 +1286,11 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float mirror_refl = refl_height * 0.11 + 0.05 * refl_noise;
 		c = mix(col * mix(0.35, 1.0, daylight), mirror_sky, mirror_refl);
 		frame = any(bvec2(fract(h / fh) < 0.07, fract(u / 2.4) < 0.04));
-		frame_col = mix(c * 1.5, mix(silver, white, 0.3) * 0.92, tint);
+		// The slab edges of dark glass are pale metal too, half drowned in the glass: at 1.5 times the
+		// pane alone a 150 m wall read as one flat sheet from the air (Rondo Daszyńskiego, 2026-12-24).
+		frame_col = mix(mix(c * 1.5, silver * 0.62, 0.45), mix(silver, white, 0.3) * 0.92, tint);
 		c = mix(c, mirror_sky, 0.16 * mix(0.5, 1.0, tint));
-		c *= 0.9 + 0.2 * value_noise(vec2(u * 0.11, h * 0.025));
+		c *= 0.82 + 0.36 * value_noise(vec2(u * 0.11, h * 0.025));
 	} else if (s == S_TILE) {
 		// White tiled panels, floodlit at night. The wall colour picks the face:
 		// warm (red over blue: the HUB's hotel, the Rondo photos' first Novotel, 2026-10-31): a
@@ -1564,9 +1566,15 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		// blue at the same luminance so even the unreflected pane reads blue-grey.
 		float blue_shift = charcoal_bands * max(1.03 * c.g - c.b, 0.0) / (LUMA.g + 1.03 * LUMA.b);
 		c += blue_shift * vec3(0.0, -LUMA.b, LUMA.g);
-		c *= 1.0 + mix(0.015, 0.03, detail) * pane_detail * variation;
 		// Leave headroom for the added reflection while keeping navy panes in their value band.
 		c *= mix(1.0, min(1.0, GLASS_NAVY_BASE_Y / max(dot(c, LUMA), 0.001)), navy);
+		// Panes differ a little, and here and there a pair on one floor has its blinds down (paler and
+		// greyer) or stands open and dark. After the navy cap, which would flatten them again.
+		c *= 1.0 + mix(0.03, 0.07, detail) * pane_detail * variation;
+		float blinds = hash12(floor(vec2(pane_x * 0.5, floor_y)) + seed * 1.7);
+		float pair_seen = detail * smoothstep(1.5, 3.0, 2.0 * module.x / max(pixel.x, 0.001));
+		c = mix(c, vec3(dot(c, LUMA)) * 1.35, 0.7 * pair_seen * step(0.86, blinds));
+		c *= 1.0 - 0.16 * pair_seen * step(blinds, 0.16);
 		vec3 reflection = glass_reflection(profile, wn, eye, h, detail);
 		// A smooth shoulder caps both the reflection and the finished pane against pre-A2
 		// luminance. Keep the sky and silhouette changes visible as they approach the cap.
@@ -1964,6 +1972,11 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			spread = mix(spread, 1.0, 0.60 * t);
 			float vertical = 0.23 + 0.35 * exp(-2.8 * t);
 			glow = col * vec3(0.90, 1.00, 1.09) * vertical * spread * mix(1.0, 0.64, narrow) * step(0.001, top);
+		} else if (param > 0.2 && param < 0.3) {
+			// M_STATUE_LIT (fraction 0.25): a statue in a white floodlight, its facets still told apart.
+			// The floods stand on the square and the bridge side; from the river she is nearly a silhouette.
+			float facing = 0.3 + 0.85 * max(dot(wn, vec3(-0.9, 0.35, -0.28)), 0.0);
+			glow = mix(col, vec3(dot(col, LUMA)) * vec3(1.0, 0.93, 0.78), 0.55) * facing * 2.0;
 		} else {
 			glow = col * vec3(1.0, 0.8, 0.56) * step(0.25, param) * 0.55;
 		}
@@ -2109,7 +2122,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		float scratch = smoothstep(0.62, 0.9, value_noise(vec2(q.x * 0.35, q.y * 9.0)));
 		float wet = value_noise(wp.xz * 0.6 + 4.2);
 		vec3 sky = srgb_to_linear(sky_colour);
-		vec3 ice = mix(col * vec3(0.72, 0.84, 1.0), sky, 0.22 + 0.16 * wet) * 0.8;
+		vec3 ice = mix(col * vec3(0.93, 0.97, 1.0), sky, 0.08 + 0.10 * wet) * 0.88;  // white under the skates' dust, not a pond (2026-12-23)
 		ice = mix(ice, vec3(0.9, 0.94, 1.0), scratch * 0.5);
 		// at night the rink's floodlights throw slow coloured pools on it (F 12 Dec photo:
 		// violet, blue, green, pink)
@@ -2466,11 +2479,15 @@ void fragment() {
 		// or spruce a dark frosted green. The dulling comes with the first snow (not its amount), so a
 		// thin cover never shows a summer colour. Teal copper roofs (blue near green) are not hedges.
 		float s_green = step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);
+		// The dressed city tree (M_LAMP "points", old_town.gd _zamkowy_choinka) keeps its spruce green under a
+		// dusting: its steep tiers count as "up", and the hedge rule turned the whole tree grey.
+		float s_tree = float(all(bvec2(mode == M_LAMP, abs(fract(style_x) - 0.9) < 0.03)));
 		float s_cold = smoothstep(0.0, 0.3, snow_cover) * (1.0 - float(mode == M_ICE));
 		float s_lum = dot(col, vec3(0.3, 0.59, 0.11));
 		col = mix(col, vec3(s_lum) * vec3(1.0, 0.95, 0.9) * 0.85, s_up * s_cold * 0.65 * step(col.g * 1.12, col.r));  // tile red
-		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * 0.8);
+		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * (0.8 - 0.7 * s_tree));
 		s_on *= 1.0 - 0.45 * s_green;  // a dusting on a hedge's top, not a white wall
+		s_on *= 1.0 - 0.75 * s_tree;
 		col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
