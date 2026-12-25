@@ -838,11 +838,12 @@ func _close_town() -> void:
 		_was["kerb"] = car.kerb_feel
 		car.kerb_feel = func(_from: Vector2, _to: Vector2, _y: float) -> Vector2: return Vector2.ZERO
 	graph.close_streets(course.shut)
-	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target}, true)
+	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target, "lorries": traffic.lorries.most}, true)
 	var most := TRAFFIC_MOST if course.town else 0.0
 	traffic.density_most = most
 	traffic.density = minf(traffic.density, most)
 	traffic.crazy_target = 0
+	traffic.lorries.most = 0
 	if not course.town:
 		_was["patrols"] = traffic.police_target
 		traffic.police_target = 0
@@ -901,6 +902,7 @@ func _open_town() -> void:
 		_was.erase("patrols")
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]
+	traffic.lorries.most = _was["lorries"]
 	if _was.has("gentle"):
 		police.gentle = _was["gentle"]
 	traffic.refill()
