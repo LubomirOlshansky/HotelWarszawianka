@@ -209,7 +209,9 @@ from check_furniture import verify_map as verify_furniture_map
 # Lane changes redrawn (2026-12-24, tools/lane_lines.py): 377 places, their lines in fewer or more
 # pieces, 637 kerbs back on the edge of the asphalt and 34 yellow kerb lines
 # back at the stops (snap_props.py in_lane took the ground past a street's end for its lane) (markings 18952 -> 19044).
-EXPECTED = {"trees3d": 317346, "pois": 7552, "trees3d_crown": 52891, "parked": 25500,
+# Round the Palace of Culture (2026-12-25, tools/pkin_ground.py): 126 parked cars, 22 garden trees; three building
+# sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
+EXPECTED = {"trees3d": 317478, "pois": 7552, "trees3d_crown": 52913, "parked": 26004,
             "surfaces": 1745, "markings": 19044, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
@@ -380,6 +382,7 @@ def main() -> int:
     zbawiciela_check(data, report)
     legia_check(data, report)
     polin_check(data, report)
+    pkin_check(data, report)
     plac_zamkowy_check(data, report)
     square = mdm_square_ground.check(data)
     report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
@@ -752,6 +755,14 @@ def polin_check(data, report):
     import polin_ground
     problem = polin_ground.check(data)
     report("FAIL" if problem else "OK", "polin square", problem or "setts, beds, trees and parked cars in place")
+
+
+def pkin_check(data, report):
+    """Round the Palace of Culture (tools/pkin_ground.py): applied once, its cars and trees stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import pkin_ground
+    problem = pkin_ground.check(data)
+    report("FAIL" if problem else "OK", "palace surroundings", problem or "finished streets, parked cars and trees in place")
 
 
 def plac_zamkowy_check(data, report):

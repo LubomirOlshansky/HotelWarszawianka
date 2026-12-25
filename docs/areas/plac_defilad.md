@@ -28,8 +28,7 @@ white cabins in two storeys behind the pits. Timber pergola on eight pairs of le
 (docs/roads/marsz_defilad.json), though older photos show none.
 
 ## Build
-- Ground: `tools/pkin_ground.py`, a stamped map pass. It goes into the map with the next batch, not with the places' PR.
-  Until then the garden stands partly inside the old 14 m block.
+- Ground: `tools/pkin_ground.py`, a stamped map pass in `bake_osm.py`, `check_post_passes` and `check_map_data`.
 - Places: `skatepark.gd`, `music_garden.gd`, `museum_strip.gd`, `palace_forecourt.gd` (rows of `Places.TABLE`), helpers in `place_kit.gd`.
 - House: the bank block on Sienkiewicza (`pko_branch` in landmarks/centre.gd): pink stone, granite ground floor, glass to the garden.
 - The Palace: the deep porches on the south ends of its two front wings, six tall columns each (`_palace_south_porch`, same file).
