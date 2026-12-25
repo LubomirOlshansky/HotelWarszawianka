@@ -145,6 +145,7 @@ func _initialize() -> void:
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_fine_people()
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
@@ -355,6 +356,22 @@ func _check_shadow_trial() -> void:
 ## Perf thread (2026-11-19): --gfx= overrides win over the level's row at every level, parse
 ## their values, set the image's scale exactly, and leave the tables alone when cleared; Auto on an
 ## Adreno 5xx/6xx is Low.
+## The low-poly people on High: only where a phone held its frame rate with them; the test flag wins.
+func _check_fine_people() -> void:
+	var kept := Tiers.overrides
+	Tiers.overrides = {}
+	for c: Array in [["iPhone12,1", true], ["iPhone18,1", true], ["iPhone11,8", false], ["iPhone10,3", false],
+			["iPad8,6", false], ["SM-A566B", false], ["", false], ["iPhone", false]]:
+		if Tiers.draws_fine_people(Tiers.HIGH, c[0]) != c[1]:
+			problems.append("the low-poly people on High on '%s': wanted %s" % c)
+		if Tiers.draws_fine_people(Tiers.MEDIUM, c[0]) or not Tiers.draws_fine_people(Tiers.ULTRA, c[0]):
+			problems.append("'%s' has the low-poly people on Medium or not on Ultra" % c[0])
+	Tiers.overrides = {"fine_people": false}
+	if Tiers.draws_fine_people(Tiers.HIGH, "iPhone12,1"):
+		problems.append("--gfx=fine_people=off leaves the low-poly people on High")
+	Tiers.overrides = kept
+
+
 func _check_overrides() -> void:
 	var o := Tiers.parse_overrides("scale=2,msaa=4,shadow_size=2048,small_shadows=off,soft=0,rain=0.5,aniso=16,bad")
 	var want := {"scale": 2, "msaa": Viewport.MSAA_4X, "shadow_size": 2048, "small_shadows": false, "soft": 0,
