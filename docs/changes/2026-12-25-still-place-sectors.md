@@ -1,2 +1,3 @@
 ## Backlog
 - fixed: `tools/still_place.py bake` made only the sectors it saw in the frame, while the game also loads those round the camera and just outside the view. The footbridge's frame lacked two of them; the game asked for a missing one again every other picture and loaded nothing behind it. The bake now follows `sector_streamer.gd`'s own two rules (16 sectors for the footbridge, about 5 minutes in the cloud), the selftest compares its distances with the streamer's, and `shot` and `take` refuse a run whose log names a sector that was not baked
+- fixed: `still_place.py take` keeps its window on top, as `tools/clip.sh` does: macOS draws nothing for a covered window, and a take of the footbridge came out as 240 equal pictures

@@ -297,9 +297,10 @@ def take(state, cast, out, season, first, seconds, rough):
         os.environ["AW_SS"] = "2"
     try:
         # macOS clamps a 1920-tall window: the picture is full size and only the window is half of it.
+        # always_on_top: macOS draws nothing for a covered window, so every picture is the same (25 December 2026: 239 of 240).
         with open(override, "w") as f:
             f.write("[display]\nwindow/size/viewport_width=%d\nwindow/size/viewport_height=%d\nwindow/size/window_width_override=540\n"
-                    "window/size/window_height_override=960\nwindow/stretch/mode=\"viewport\"\n" % (w, h))
+                    "window/size/window_height_override=960\nwindow/size/always_on_top=true\nwindow/stretch/mode=\"viewport\"\n" % (w, h))
         godot(args + view.split() + SEASONS[season].split(), log)
     finally:
         os.remove(override)
@@ -366,7 +367,7 @@ def repeated(paths):
             d = hashlib.md5(f.read()).digest()
         same += d in seen
         seen.add(d)
-    return ["%d repeated pictures" % same] if same else []
+    return ["%d repeated pictures (on a Mac: was the window covered, or the screen locked?)" % same] if same else []
 
 
 def selftest():
