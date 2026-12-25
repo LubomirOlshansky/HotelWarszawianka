@@ -16,7 +16,7 @@ static var _spot: Array = []
 
 static func _wanted(m: Node) -> bool:
 	return Tiers.wants_blocks(m.quality_choice, m.auto_quality,
-			RenderingServer.get_video_adapter_name() if m.flags._flag_model == "" else "", m.settings.auto_blocks)
+			RenderingServer.get_video_adapter_name() if m.flags._flag_model == "" else "", int(m.settings.auto_blocks) > 0)
 
 
 ## The launch's level: main.gd's `quality_choice` and `quality`, and whether the city is blocks.

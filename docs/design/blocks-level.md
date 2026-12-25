@@ -35,6 +35,10 @@ People, trams and small street things keep their Low models: they are boxes alre
 - **Auto**: a phone whose chip is in `tiers.gd blocks_gpu`, or whose last session at Low struggled
   (`quality_keep.gd`, more than a quarter of three minutes under about 22 fps). From the next start, never in the
   middle of a drive. Picking Low by hand brings the usual city back.
+- **Back from it**: a phone that struggled gets Low again after three calm sessions on blocks. If Low struggles
+  again, it keeps the blocks until the next build, where one calm session earns another try. The way up is always
+  blocks, Low, then a saved step. A phone on the chip list keeps the blocks on Auto. Only cool minutes count.
+- **Saved** as Low plus `world/blocks`, so an older build draws Low, not Max.
 - Going to or from Blocks loads the city again (`block_swap.gd`): every mesh is another one. The car stays where it
   stood; with a run on, the first delivery not made or in the air the choice waits for the next start and a toast says so.
 

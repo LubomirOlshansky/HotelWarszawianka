@@ -158,7 +158,7 @@ var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
 var _mm: MultiMesh
-## Which rows of `_buf` are drawn, in order (instance_buffers.gd `living`): 143 slots, about 40 people.
+## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`): 143 slots, about 40 people.
 var _order := PackedInt32Array()
 var _mmi: MultiMeshInstance3D
 ## The people's umbrellas (+1 draw call while it rains).

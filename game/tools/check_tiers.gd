@@ -688,19 +688,25 @@ func _check_blocks() -> void:
 	var buf := PackedFloat32Array()
 	buf.resize(16 * 8)
 	var order := PackedInt32Array()
-	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], []]:
+	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], [0, 1, 6, 7], [1], []]:
 		for row in 8:
 			for i in 16:
 				buf[row * 16 + i] = row * 100.0 + i + 1.0 if row in alive else 0.0
 		var before := order.duplicate()
 		var sent := InstanceBuffers.living(buf, order)
-		if sent.size() != buf.size() or order.size() != alive.size():
+		if sent.size() != buf.size() or order.size() - order.count(-1) != alive.size() or (not order.is_empty() and order[-1] < 0):
 			problems.append("living rows: %d drawn of %d" % [order.size(), alive.size()])
 		for at in order.size():
-			if order[at] not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(order[at] * 16, order[at] * 16 + 16):
+			var row := order[at]
+			if row < 0:
+				if sent.slice(at * 16, at * 16 + 16).count(0.0) != 16:
+					problems.append("living rows: the hole at %d draws something" % at)
+			elif row not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(row * 16, row * 16 + 16):
 				problems.append("living rows: place %d holds the wrong row" % at)
 			if at < before.size() and before[at] in alive and before[at] != order[at]:
 				problems.append("living rows: row %d lost its place while it lived" % before[at])
+		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
+			problems.append("living rows: a new row did not fill the hole (%s)" % order)
 	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
 
 

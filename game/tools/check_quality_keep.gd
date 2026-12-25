@@ -11,7 +11,7 @@ extends SceneTree
 ## - a manual Low is never named heavy (nothing is lower), also after a fresh pick, and does not
 ##   hold the governor (QualityKeep.holds_governor: only a manual level above Low does; fix 3d);
 ## - a struggle at Low resets the calm count (it can't climb back on the calm sessions around it);
-## - three calm sessions take a step back, as before.
+## - three calm sessions take a step back, as before; from the Blocks level the way up is Low first.
 ## Build 20 T5 (F 2026-12-10), Auto's live steps (quality_keep.gd `_live_frame`), on real frame counts:
 ## - a steady 12 fps on Auto Medium steps down to Low in the session, choice still Auto, nothing saved
 ##   as the player's and no auto_drop from the live step itself;
@@ -30,6 +30,8 @@ extends SceneTree
 ## - three smooth sessions rise one level at the next launch, never past Ultra; too slow there, driving or in
 ##   the air, steps back live and stays back; so does a session that died, however late; no Ultra under 5 GiB; a heavy flight or a
 ##   slow session starts the count again.
+## The Blocks level (2026-12-25): earned by a cool struggle at Low, left through Low, saved as Low for older builds;
+## and the switch to it in play (block_swap.gd) keeps the record, the story and the car's place.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
 const QualityKeep := preload("res://scripts/quality_keep.gd")
@@ -39,8 +41,12 @@ const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const BlockSwap := preload("res://scripts/block_swap.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const PATH := "user://check_quality_keep.cfg"
+const SAVE := "user://check_quality_keep_save.cfg"
+const SCENE := "user://check_quality_keep.tscn"
 
 var problems: PackedStringArray = []
 
@@ -70,6 +76,47 @@ class FakeMain:
 		quality = auto_quality if choice == Tiers.AUTO else choice
 		keep.applied(quality)
 		applied += 1
+
+
+## What block_swap.gd reads and calls of main.gd, with the real wallet, settings and QualityKeep on scratch files.
+class SwapMain:
+	extends Node
+	var flags := {"_flag_model": ""}
+	var settings: Object
+	var wallet: Node
+	var _keep := QualityKeep.new()
+	var _pause: Object
+	var play_stats: Object = null
+	var missions: Object = null
+	var _phone_bench := false
+	var quality := Tiers.LOW
+	var quality_choice := Tiers.AUTO
+	var auto_quality := Tiers.LOW
+	var flying := false
+	var on_quest := false
+	var toasts := 0
+	var car := Node3D.new()
+	var hud: Object = self
+	var map: Object = self
+	var activities: Object = self
+	var start_at := Vector3.ZERO
+	var _resume_yaw := 0.0
+	var start_in_tunnel := false
+
+	func _quest_running() -> bool:
+		return on_quest
+
+	func focus(running: bool, _missions: Object) -> bool:
+		return running
+
+	func toast(_pl: String, _en: String) -> void:
+		toasts += 1
+
+	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
+		return false
+
+	func _remember_frame(_dt: float, _now: bool) -> void:
+		wallet.remember_spot(car.global_position, car.rotation.y, false, 1000, 1.0)
 
 
 ## Main's real viewport and New Game handlers, with no city to load.
@@ -109,6 +156,7 @@ func _launch(base: int, choice := Tiers.AUTO) -> Array:
 	m.auto_quality = keep.auto_level(m, base)
 	m.quality_choice = choice
 	m.quality = m.auto_quality if choice == Tiers.AUTO else choice
+	Tiers.blocks = Tiers.wants_blocks(choice, m.auto_quality, "", int(m.settings.auto_blocks) > 0)  # block_swap.gd launch
 	keep.applied(m.quality)
 	return [m, keep]
 
@@ -487,6 +535,10 @@ func _initialize() -> void:
 
 	print("calm sessions:")
 	for i in 3:
+		var b := _launch(Tiers.MEDIUM)
+		_play(b[0], b[1], 200.0, 0.0)
+	_expect(int(_settings().auto_drop) == 1, "that struggle earned blocks: calm there leads to Low, not past it (drop %d)" % _settings().auto_drop)
+	for i in 3:
 		var k := _launch(Tiers.MEDIUM)
 		_play(k[0], k[1], 200.0, 0.0)
 	_expect(int(_settings().auto_drop) == 0, "three calm sessions take the step back (drop %d)" % _settings().auto_drop)
@@ -555,6 +607,7 @@ func _initialize() -> void:
 	_medium_floor()
 	_old_steps()
 	_rises()
+	await _block_switch()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -850,13 +903,141 @@ func _old_steps() -> void:
 	_fresh()
 	r = _launch(Tiers.LOW)
 	_play(r[0], r[1], 200.0, 0.0)
-	_expect(not _settings().auto_blocks, "a calm session at Low keeps the usual city")
+	_expect(int(_settings().auto_blocks) == 0, "a calm session at Low keeps the usual city")
 	r = _launch(Tiers.LOW)
 	_play(r[0], r[1], 200.0, 0.83)
-	_expect(_settings().auto_blocks, "a struggle at Low is saved: the next launch draws blocks")
+	_launch(Tiers.LOW)
+	_expect(Tiers.blocks, "a struggle at Low is saved: the next launch draws blocks")
 	r = _launch(Tiers.MEDIUM)
-	_expect(not r[0].settings.auto_blocks, "another level of the phone's own forgets it")
+	_expect(int(r[0].settings.auto_blocks) == 0, "another level of the phone's own forgets it")
 	_fresh()
+	Thermal.forced = Thermal.MODERATE
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 400.0, 0.83)
+	_launch(Tiers.LOW)
+	_expect(not Tiers.blocks, "a hot phone's struggle at Low earns no blocks")
+	Thermal.forced = Thermal.NONE
+	_blocks_way_back()
+	Tiers.blocks = false
+	_fresh()
+
+
+func _swap_main() -> SwapMain:
+	var m := SwapMain.new()
+	m.settings = _settings()
+	m.wallet = Wallet.new()
+	m.wallet.path = SAVE
+	m.add_child(m.wallet)
+	m.add_child(m.car)
+	m._pause = Main.PauseReasons.new(self)
+	m.quality_choice = m.settings.quality
+	root.add_child(m)
+	BlockSwap.launch(m)
+	return m
+
+
+## To the blocks and back in the middle of play: the record, the story and the car's place come through the load,
+## and it waits while a run is on, before the first delivery and in the air.
+func _block_switch() -> void:
+	_fresh()
+	for f: String in [SAVE, SAVE.replace(".cfg", ".bak.cfg")]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var pack := PackedScene.new()
+	var blank := Node.new()
+	pack.pack(blank)
+	blank.free()
+	ResourceSaver.save(pack, SCENE)
+	change_scene_to_file(SCENE)
+	await process_frame
+	await process_frame
+	var m := _swap_main()
+	m.quality_choice = Tiers.BLOCKS
+	_expect(not BlockSwap.picked(m, true) and m.toasts == 1, "before the first delivery the blocks wait for the next launch")
+	m.wallet.zl = 1234
+	m.wallet.respect = 56
+	m.wallet.jobs["courier"] = 7
+	m.wallet.intro[Wallet.StoryArc.TAJNY_KEY] = 1
+	m.wallet.keep["smash_fence"] = 9  # one of those that only wait for the next save
+	m.on_quest = true
+	_expect(not BlockSwap.picked(m, true) and m.toasts == 2, "so they do with a run on")
+	m.on_quest = false
+	m.flying = true
+	_expect(not BlockSwap.picked(m, true) and m.toasts == 3, "and in the air")
+	m.flying = false
+	m.car.position = Vector3(-882.0, 1.0, 363.0)
+	m.car.rotation.y = 1.25
+	for to: int in [Tiers.BLOCKS, Tiers.LOW, Tiers.AUTO]:
+		if to == Tiers.AUTO:
+			_expect(not BlockSwap.picked(m, true), "Low to Auto at Low is no load")
+			break
+		var was := current_scene
+		m.quality_choice = to
+		_expect(BlockSwap.picked(m, true), "free on the ground: the city loads again")
+		await process_frame
+		await process_frame
+		_expect(current_scene != was, "the scene was loaded again")
+		m.free()
+		m = _swap_main()
+		_expect(Tiers.blocks == (to == Tiers.BLOCKS) and m.quality_choice == to and int(m.settings.quality) == to,
+				"the choice came through (%d, blocks %s)" % [m.quality_choice, Tiers.blocks])
+		_expect(m.wallet.zl == 1234 and m.wallet.respect == 56 and int(m.wallet.jobs.get("courier", 0)) == 7
+				and m.wallet.intro.has(Wallet.StoryArc.TAJNY_KEY) and int(m.wallet.keep.get("smash_fence", 0)) == 9,
+				"money, respect, jobs, story and what waited for a save came through")
+		_expect(BlockSwap.resume(m) and m.start_at.is_equal_approx(Vector3(-882.0, 1.0, 363.0)) and is_equal_approx(m._resume_yaw, 1.25),
+				"the car starts where it stood")
+		_expect(BlockSwap.auto_go() and not BlockSwap.auto_go(), "past the title, once")
+		m.car.position = m.start_at
+		m.car.rotation.y = m._resume_yaw
+	m.free()
+	Tiers.blocks = false
+	for f: String in [SAVE, SAVE.replace(".cfg", ".bak.cfg"), SCENE]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	_fresh()
+
+
+## The way up from the blocks is Low, never past it, and one second try a build.
+func _blocks_way_back() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	r[0].settings.auto_drop = 1
+	r[0].settings.save()
+	r = _launch(Tiers.MEDIUM)
+	_play(r[0], r[1], 200.0, 0.83)
+	for i in 3:
+		r = _launch(Tiers.MEDIUM)
+		_expect(Tiers.blocks, "blocks for calm session %d" % (i + 1))
+		_play(r[0], r[1], 200.0, 0.0)
+	r = _launch(Tiers.MEDIUM)
+	_expect(not Tiers.blocks and (r[0] as FakeMain).quality == Tiers.LOW, "three calm sessions on blocks try Low, not Medium (%s)" % Tiers.NAMES[r[0].quality])
+	_expect(int(r[0].settings.auto_rise) == 0 and int(r[0].settings.auto_smooth) == 0, "nor count towards the level above")
+	_play(r[0], r[1], 200.0, 0.83)
+	for i in 5:
+		r = _launch(Tiers.MEDIUM)
+		_play(r[0], r[1], 200.0, 0.0)
+	_launch(Tiers.MEDIUM)
+	_expect(Tiers.blocks, "Low struggled again: blocks for the rest of this build")
+	r[0].settings.auto_build = "an older build"
+	r[0].settings.save()
+	r = _launch(Tiers.MEDIUM)
+	_expect(Tiers.blocks, "a new build keeps the blocks at first")
+	_play(r[0], r[1], 200.0, 0.0)
+	r = _launch(Tiers.MEDIUM)
+	_expect(not Tiers.blocks and (r[0] as FakeMain).quality == Tiers.LOW, "one calm session on it tries Low again")
+	_play(r[0], r[1], 200.0, 0.83)
+	_launch(Tiers.MEDIUM)
+	_expect(Tiers.blocks, "and a struggle there brings the blocks back")
+	# A build without the level reads the choice as Low.
+	_fresh()
+	var s := _settings()
+	s.quality = Settings.BLOCKS
+	s.save()
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	_expect(int(cfg.get_value("world", "quality")) == Tiers.LOW, "Blocks picked by hand is Low to an older build")
+	_expect(int(_settings().quality) == Settings.BLOCKS, "and Blocks to this one")
+	s.quality = Tiers.LOW
+	s.save()
+	_expect(int(_settings().quality) == Tiers.LOW, "Low picked after it is Low")
 
 
 ## Three smooth sessions from `base`; returns the fourth launch.
