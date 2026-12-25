@@ -401,7 +401,7 @@ func _lens() -> void:
 			var to := _car.global_position + Vector3.UP * 0.8 - at
 			yaw = rad_to_deg(atan2(-to.x, -to.z)) + _key(c, "turn", 0.0, u)
 			pitch = rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length())) + _key(c, "tilt", 0.0, u)
-		cam.global_transform = Transform3D(_aim(yaw, pitch), at)
+		cam.global_transform = Transform3D(_aim(yaw + _key(c, "pan", 0.0, u), pitch), at)
 		return
 	if str(c.get("mode", "follow")) == "chase":
 		var dir := Vector2.ZERO
@@ -414,7 +414,8 @@ func _lens() -> void:
 		pitch = _key(c, "tilt", 0.0, u) - rad_to_deg(atan2(high - 0.8, back))
 	var b := _aim(yaw, pitch)
 	var flat := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw)))
-	cam.global_transform = Transform3D(b, at + flat * back
+	var eye := _aim(yaw + _key(c, "pan", 0.0, u), pitch)  # "pan" turns the lens and leaves the camera where it is
+	cam.global_transform = Transform3D(eye, at + flat * back
 			+ Vector3.UP * high + b.x * _key(c, "side", 0.0, u))
 
 
@@ -494,6 +495,13 @@ func _aim(yaw: float, pitch: float) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 
 
+## A take's camera value: from its own to "to", or, where "track" has it, off a table of `rate` values a second
+## that starts at "from" seconds (an edit's moves, which run at full speed through the cut).
 func _key(c: Dictionary, k: String, or_else: float, u: float) -> float:
+	var track: Dictionary = c.get("track", {})
+	if track.has(k):
+		var row: Array = track[k]
+		var x := clampf((t - LEAD_IN - float(track["from"])) * float(track["rate"]), 0.0, row.size() - 1.001)
+		return lerpf(float(row[int(x)]), float(row[int(x) + 1]), x - floorf(x))
 	var a := float(c.get(k, or_else))
 	return lerpf(a, float((c.get("to", {}) as Dictionary).get(k, a)), u)
