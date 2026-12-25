@@ -2525,8 +2525,8 @@ void fragment() {
 	EMISSION += reflection_emission;
 #endif
 
-#ifndef STREET_LENS
 	if (!IN_SHADOW_PASS) {
+#ifndef STREET_LENS
 		if (ghost_debug == 1) {
 			ALBEDO = vec3(0.0);
 			EMISSION = vec3(0.0, 0.6, 0.0);
@@ -2579,6 +2579,6 @@ void fragment() {
 			SPECULAR = 0.0;
 			EMISSION = srgb_to_linear(mix(INNER_NIGHT, INNER_DAY, daylight));
 		}
-	}
 #endif
+	}
 }
