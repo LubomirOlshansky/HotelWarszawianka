@@ -1090,7 +1090,7 @@ func _fit() -> void:
 	_zoom_in.position = Vector2(s.position.x + m, zoom_y - _zoom_in.size.y - m * 0.5)
 	_zoom_out.position = Vector2(_zoom_in.position.x, zoom_y + m * 0.5)
 	_play.free = Rect2(_zoom_in.position.x + _zoom_in.size.x + m, _close.position.y + _close.size.y + m, 0.0, 0.0)
-	_play.free.end = Vector2(play_left - m, s.end.y - m)
+	_play.free.end = Vector2(play_left - 2.0 * m - UiKit.TOUCH * pt, s.end.y - m)  # nor under the fold arrow
 	_zoom_in.visible = on_map
 	_zoom_out.visible = on_map
 	_clock_label.text = _clock_words()

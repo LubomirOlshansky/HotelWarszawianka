@@ -2726,7 +2726,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 		var was: Vector2 = o["at"]
 		o["at"] = fm.car + Vector2(near_m, 0.0)
 		var fb: Rect2 = fm._play._face_box(at, fm.to_screen)
-		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_sheet"] as Rect2).position.x:
+		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_fold"] as Rect2).position.x:
 			problems.append("%s: the face of a mission %.0f m away stands on the car or the posters (%s)" % [where, near_m, _pts(fb, pt)])
 		o["at"] = was
 	fm.open_screen()
