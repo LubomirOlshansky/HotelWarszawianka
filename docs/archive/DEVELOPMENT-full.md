@@ -5503,6 +5503,20 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
+road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
+between two OSM ways: 377 places. Lanes that go on are paired through the graph's links, their lines run
+through and drift over the widening asphalt, and only the lane that opens or closes starts or ends, by
+paint. 615 lane-graph edges bend with them, so traffic and the race line drive the drawn lanes: kept
+lanes that jump over 1 m went 510 -> 126. Left alone: 52 with lanes on top of each other, 46 without
+lines, 10 whose lines lie off the lanes, 19 others (Karowa's hand-made double line) (`--list` names each). The map keeps `lane_lines`
+(`done` = nodes seen, `ends` = where a line may start or stop; street_pass rule L2 reads it).
+`tools/road_layers.py` now also moves kerbs: the November taper passes widened asphalt and left the old
+kerb standing in it at about 640 stretches (7.4 km); 637 go to the edge with their gutters, edge lines
+and drops, and kerbs buried in a tram bed (Prosta, Królewska) come out to the asphalt. Markings
+18952 -> 19044 (34 of them yellow kerb lines at stops); a lane that would bend into a stop's shelter or a parked car stays (lots.json names the cars by their place in the list, so none may leave it), as do four on ledges (`LEDGES`). Ratchets: line jogs 26 -> 22, lines under zebras 4 -> 0, edge lines across kerbs
+89 -> 91 (two at slip-road tips, their kerb is now on the asphalt).
+
 **Rondo Radosława (2026-12-23, a reel place)**. `tools/radoslawa_ground.py` (a stamped post-pass,
 `check_post_passes`, before varso_lot) plants the tree belts round the roundabout that the laser scan
 lacks (208 trees: `trees3d` 311,472 → 312,720 values, `trees3d_crown` 51,912 → 52,120), parks 43 cars
