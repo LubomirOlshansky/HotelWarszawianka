@@ -914,7 +914,7 @@ func _build_pools() -> void:
 			mat = gait
 		elif id in Evening.GLOWS:
 			mat = Models.glow_material()
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Evening.light(mmi, mm, id)
 		mmi.material_override = mat
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mmi)

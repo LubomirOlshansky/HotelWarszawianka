@@ -50,8 +50,17 @@ static func mesh(id: String) -> ArrayMesh:
 			for k in 5:
 				s.box(Vector3(cos(k * 1.9) * 0.3, 0.12, sin(k * 1.9) * 0.3), Vector3(0.1, 0.2, 0.1), Models.fin(BULB, Models.LIT_SIGN))
 		"glow_pool": return _pool()
-		"glow_beam": return Models.headlight_pools(2.0)
+		"glow_beam": return ArrayMesh.new()  # `light` builds it with its instance
 	return s.mesh()
+
+
+## Draws a pool of light: the glow material, no shadow, and for a car's beam the traffic's own smooth fan.
+static func light(mmi: MultiMeshInstance3D, mm: MultiMesh, id: String) -> void:
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if id == "glow_beam":
+		mm.mesh = Models.headlight_pools(2.0, 0.6, 13.0, true, 0.42, null, true)
+		mmi.multimesh = mm
+		mmi.set_instance_shader_parameter(&"soft_fan", true)
 
 
 ## A concrete block of the summer closure, 4 m along x: wide foot, narrow top, yellow, painted on the side to the road (-z).
