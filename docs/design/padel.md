@@ -134,10 +134,16 @@ Both games share one evening at the club, told in two looks:
 - **Pixel look** (F, 2026-12-24: "more fun when they were little cubes"; a first redraw with taller, outlined people was
   turned down): people about 25 rows tall out of flat blocks with no line round them, a cube of 8 for a head, 40
   pictures each at 12 a second; the dark court, round trees, bunting and the bright crowd of version 1.0.
-- **Guests** (F, the same day: a boar runs in while people play), pixel match only so far: from the second or third
+- **3D look** (F, 2026-12-25: "I like that they are square, the main thing is their animations"; the spectators square too,
+  for speed): players and stands are block figures built in code (`cube_cast.gd`, `crowd.gd`). The original's recorded
+  strokes and footwork move them, with more on top: a bigger wind-up, a bouncy run, a head that wobbles after the
+  body, blinking and moods on the face, and 15 reactions to a point, each person with their own (`cast.gd`).
+- **Guests** (F, 2026-12-24: a boar runs in while people play), in the pixel match: from the second or third
   point a boar, later a food courier or a lady with a trolley, comes through the door by the net during a rally, at
   most three a match, never on a golden point or against a PETARDA. A ball they stop is played again: nobody loses a
   point to a joke (`padel_px/guest.gd`, `PadelSim.let`).
+  In the 3D match a boar with two piglets comes, at most twice a match, by the same rules (`padel3d/guest3d.gd`,
+  `match_sim.gd` `let_again`).
 - **Labels.** Your label shows only as a point begins; the gold ring does it after.
 - **Shots over the court.** The rival pair stands in front of the camera for 1.3 s before a 3D match, the
   winners for 1.8 s after it.
