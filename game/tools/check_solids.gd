@@ -318,7 +318,9 @@ const TOTAL := 43589
 ## 2026-12-25 the first race's houses on Bracka and Nowogrodzka (street set nowogrodzka, #2087), in (-2, 0) and (-2, 1):
 ## 38 houses stand on their own clean rings in place of the old LoD2 walls, two of them in place of the wings of
 ## aleje11_19 (#2085): 42754 → 41995 (-759), `--record` after joining #2086; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 41995
+## 2026-12-25 the ground round the Palace (tools/pkin_ground.py, #2089), per class against main 45d3d9d48, all in (-2, 0):
+## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
+const TOTAL_TYPED := 42099
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
