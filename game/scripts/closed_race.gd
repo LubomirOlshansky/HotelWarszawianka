@@ -39,12 +39,16 @@ const RaceCast := preload("res://scripts/race_cast.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
-const CourseScene := preload("res://scripts/closed_course_scene.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const RaceWalk := preload("res://scripts/race_walk.gd")
+
+## The course's look with its street kit (street_level.gd, street_parts.gd), loaded when a race or a start board first
+## needs it (`_scenery`) and not with the game: preloaded, its 4,500 lines are compiled together with
+## main.tscn's whole set and count in the launch's memory peak (check_load_memory.gd).
+const COURSE_SCENE := "res://scripts/closed_course_scene.gd"
 
 const WORDS := "closed_race"
 ## The courses by the DEV page's number, from 1 (`--closed-race=go:course:ID` by name).
@@ -133,7 +137,8 @@ var _out_dir := ""
 var _walk: RaceWalk
 var _flag := ""
 var _place_car: Callable
-var _scene: CourseScene
+var _scene: Node3D  # COURSE_SCENE's
+static var _scenery_script: GDScript
 ## The people on the footways: none are about while a railed course is on (F 2026-12-23).
 var _walkers: Node3D
 ## The city's cyclists, couriers and runners (city_life.gd): the same.
@@ -363,7 +368,7 @@ func _show_spot(s: Dictionary) -> void:
 	var way := graph.direction(lane[0], lane[2])
 	var edge := graph.point_at(lane[0], lane[2], graph.lane_offset(lane[0], graph.e_lanes[lane[0]] - 1) + graph.e_lw[lane[0]] * 0.5 + BOARD_OFF)
 	var xf := Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(edge.x, _ground(edge), edge.y))
-	_board = CourseScene.start_board(str(Lang.pick(str(s["name"][0]), str(s["name"][1]))), xf.affine_inverse() * Vector3(at.x, _ground(at), at.y), Models.material())
+	_board = _scenery().start_board(str(Lang.pick(str(s["name"][0]), str(s["name"][1]))), xf.affine_inverse() * Vector3(at.x, _ground(at), at.y), Models.material())
 	_beacon.get_parent().add_child(_board)
 	_board.global_transform = xf
 
@@ -577,7 +582,7 @@ func _measure(dt: float) -> void:
 
 	# How the bends are driven: the speed coming in, the least in it, the least room to a rail (the car's middle).
 	if _bends.is_empty():
-		for b: Array in CourseScene.sharp_bends(course):
+		for b: Array in _scenery().sharp_bends(course):
 			_bends.append([float(b[0]), 0.0, INF, INF])
 	for b: Array in _bends:
 		var to := wrapf(m - float(b[0]), -course.length * 0.5, course.length * 0.5)
@@ -749,13 +754,20 @@ func _lend(on: bool) -> void:
 		_fcam.look_to = INF
 
 
+## The script of the course's look, loaded once a run.
+static func _scenery() -> GDScript:
+	if _scenery_script == null:
+		_scenery_script = load(COURSE_SCENE)
+	return _scenery_script
+
+
 ## What the race changes in the town, each with its way back (`_open_town`).
 func _close_town() -> void:
 	if _closed:
 		return
 	_closed = true
 	if _scene == null:
-		_scene = CourseScene.new()
+		_scene = _scenery().new()
 		_scene.name = "ClosedCourse"
 		_beacon.get_parent().add_child(_scene)
 		_scene.dressed = _dressed
