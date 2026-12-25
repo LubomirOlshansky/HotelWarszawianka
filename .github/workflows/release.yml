@@ -1,0 +1,273 @@
+# Both store apps built on GitHub, by hand only, with NO store key (docs/build-train.md section 4,
+# step 2; F, 2026-12-25). It proves that the builds work here and measures them. It uploads nothing to
+# a store, and it keeps no app: the repo is public, so its logs and artifacts are public too. Never
+# add a signing key here as a repository secret, a schedule, or a pull request trigger.
+#   city      the prebuilt city on Linux, twice: `panels` fences for the iPhone, `typed` for Android
+#   android   the release AAB on Linux, signed with a key made for the run and thrown away
+#   iphone    Godot's Xcode project and an unsigned Release archive on a GitHub Mac (3 CPUs, 7 GB)
+#   mac-city, compare   only with `compare_mac_city`: the iPhone's city baked on the Mac as well, and
+#             whether the two hold the same (tools/city_compare.py)
+# Each job's summary has its times, its peak memory and disk (tools/runner_usage.py).
+# Run it from the Actions tab (Run workflow), on main or on a release branch.
+name: release
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      compare_mac_city:
+        description: "Also bake the iPhone's city on the Mac and compare it with the Linux one"
+        type: boolean
+        default: false
+  # TRIAL ONLY, removed before the merge
+  push:
+    branches: [claude/project-thread-0ta6d3]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+  CITY: game/map/index.json game/map/index.res game/map/proxies.scn game/map/sectors game/map/shared
+
+jobs:
+  city:
+    name: city (${{ matrix.look }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        look: [panels, typed]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Watch memory and disk
+        run: nohup python3 -I tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
+
+      - name: Install Xvfb and software Vulkan
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-vulkan-drivers
+
+      - name: Godot and the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip && mv Godot_v* godot && chmod +x godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+
+      - name: Import the project
+        run: godot --headless --path game --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/import.log"; exit 1; }
+
+      # Always a fresh bake, never the checks' cache: a store build's city comes from its own commit.
+      - name: Bake the city
+        env:
+          LOOK: ${{ matrix.look }}
+        run: |
+          python3 -I tools/bake_sectors.py game/map > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --resolution 320x180 --script res://tools/bake_city.gd -- --barriers="$LOOK" > "$RUNNER_TEMP/bake.log" 2>&1 || { tail -30 "$RUNNER_TEMP/bake.log"; exit 1; }
+          grep '^bake_city' "$RUNNER_TEMP/bake.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I tools/check_map_data.py --fresh --barriers="$LOOK"
+
+      - name: What the city holds
+        if: matrix.look == 'panels' && (github.event_name == 'push' || inputs.compare_mac_city)
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --resolution 320x180 --script res://tools/city_digest.gd -- --nosave --out="$RUNNER_TEMP/city-linux.txt"
+
+      - name: Pack the city
+        run: tar -czf "$RUNNER_TEMP/city.tgz" $CITY && ls -l "$RUNNER_TEMP/city.tgz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: city-${{ matrix.look }}
+          path: ${{ runner.temp }}/city.tgz
+          retention-days: 1
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.look == 'panels' && (github.event_name == 'push' || inputs.compare_mac_city)
+        with:
+          name: digest-linux
+          path: ${{ runner.temp }}/city-linux.txt
+          retention-days: 14
+
+      - name: Peak memory and disk
+        if: always()
+        run: python3 -I tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android app
+    needs: city
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Watch memory and disk
+        run: nohup python3 -I tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
+
+      - name: zsh, Godot, its Android template and the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q zsh
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip && mv Godot_v* godot && chmod +x godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+          for m in android_source.zip android_release.apk android_debug.apk; do
+            python3 -I tools/release_template.py --version "$GODOT_VERSION" --member "$m"
+          done
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.7.tres
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: city-typed
+          path: ${{ runner.temp }}/city
+
+      # The city is checked first: export_android.sh would bake a stale one again.
+      - name: Unpack the city and import the project
+        run: |
+          tar -xzf "$RUNNER_TEMP/city/city.tgz" && rm "$RUNNER_TEMP/city/city.tgz"
+          python3 -I tools/check_map_data.py --fresh --barriers=typed
+          godot --headless --path game --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/import.log"; exit 1; }
+
+      - name: Build the app (throwaway test key)
+        run: |
+          set -o pipefail
+          zsh tools/export_android.sh --skip-city --test-key 2>&1 | tee "$RUNNER_TEMP/export.log" | tail -40
+          { echo '```'; tail -5 "$RUNNER_TEMP/export.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: What failed
+        if: failure()
+        run: grep -nE 'ERROR|FAILURE|error:|wrong' "$RUNNER_TEMP/export.log" | head -40 || true
+
+      - name: Peak memory and disk
+        if: always()
+        run: python3 -I tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  iphone:
+    name: iPhone app (unsigned)
+    needs: city
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Watch memory and disk
+        run: nohup python3 -I tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
+
+      - name: Godot, its iOS template and the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -q godot.zip && rm godot.zip
+          printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "$PWD" > godot && chmod +x godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+          python3 -I tools/release_template.py --version "$GODOT_VERSION" --member ios.zip \
+            --dest "$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: city-panels
+          path: ${{ runner.temp }}/city
+
+      - name: Unpack the city and import the project
+        run: |
+          tar -xzf "$RUNNER_TEMP/city/city.tgz" && rm "$RUNNER_TEMP/city/city.tgz"
+          godot --headless --path game --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/import.log"; exit 1; }
+
+      - name: Godot's Xcode project
+        run: |
+          set -o pipefail
+          zsh tools/export_ios.sh --release --skip-city 2>&1 | tee "$RUNNER_TEMP/export.log" | tail -30
+          test -d build/ios/NocnaWarszawa.xcodeproj
+
+      - name: The app, an unsigned Release archive
+        run: |
+          xcodebuild -project build/ios/NocnaWarszawa.xcodeproj -scheme NocnaWarszawa -configuration Release \
+            -destination generic/platform=iOS -archivePath build/AroundWarsaw.xcarchive \
+            CODE_SIGNING_ALLOWED=NO archive > "$RUNNER_TEMP/archive.log" 2>&1 || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
+          app=$(ls -d build/AroundWarsaw.xcarchive/Products/Applications/*.app)
+          { echo "- app: $(du -sm "$app" | cut -f1) MB, game data $(du -sm "$app"/*.pck | cut -f1) MB"
+            echo "- $(file "$app/NocnaWarszawa" | sed 's/.*: //')"; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Peak memory and disk
+        if: always()
+        run: python3 -I tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  mac-city:
+    name: city (panels) on the Mac
+    if: github.event_name == 'push' || inputs.compare_mac_city
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Watch memory and disk
+        run: nohup python3 -I tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
+
+      - name: Godot and the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          curl -sSfL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -q godot.zip && rm godot.zip
+          printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "$PWD" > godot && chmod +x godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+
+      - name: Import the project
+        run: godot --headless --path game --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/import.log"; exit 1; }
+
+      - name: Bake the city
+        run: |
+          python3 -I tools/bake_sectors.py game/map > /dev/null
+          godot --path game --resolution 320x180 --script res://tools/bake_city.gd > "$RUNNER_TEMP/bake.log" 2>&1 || { head -20 "$RUNNER_TEMP/bake.log"; tail -30 "$RUNNER_TEMP/bake.log"; exit 1; }
+          head -5 "$RUNNER_TEMP/bake.log"
+          grep '^bake_city' "$RUNNER_TEMP/bake.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I tools/check_map_data.py --fresh --barriers=panels
+
+      - name: What the city holds
+        run: godot --path game --resolution 320x180 --script res://tools/city_digest.gd -- --nosave --out="$RUNNER_TEMP/city-mac.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-mac
+          path: ${{ runner.temp }}/city-mac.txt
+          retention-days: 14
+
+      - name: Peak memory and disk
+        if: always()
+        run: python3 -I tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  compare:
+    name: the two cities
+    needs: [city, mac-city]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+
+      - name: Compare
+        run: |
+          set -o pipefail
+          python3 -I tools/city_compare.py "$RUNNER_TEMP/digests/city-linux.txt" "$RUNNER_TEMP/digests/city-mac.txt" | tee -a "$GITHUB_STEP_SUMMARY"
