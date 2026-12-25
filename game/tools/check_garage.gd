@@ -1384,7 +1384,9 @@ func _check_looks() -> void:
 	for id: String in shown_ids:
 		var shown: ArrayMesh = show_cars.call("mesh", id)
 		var triangles := Models.arrays_triangles(shown.surface_get_arrays(0)) if shown != null and shown.get_surface_count() == 1 else 0
-		_expect("show car %s: one surface, 200 to 1,000 triangles (%d)" % [id, triangles], triangles >= 200 and triangles <= 1000, true)
+		# A car marked "reel" is filmed close up, a few at a time, so it may be finer.
+		var most := 5000 if bool((JSON.parse_string(FileAccess.get_file_as_string("res://data/show_cars/%s.json" % id)) as Dictionary).get("reel", false)) else 1000
+		_expect("show car %s: one surface, 200 to %d triangles (%d)" % [id, most, triangles], triangles >= 200 and triangles <= most, true)
 		_expect("show car %s stands on the road" % id, shown != null and absf(shown.get_aabb().position.y) < 0.02, true)
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)

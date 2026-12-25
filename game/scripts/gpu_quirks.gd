@@ -83,6 +83,22 @@ static func building_shader() -> Shader:
 	return load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
 
 
+## `shader` (the ground's or the buildings', either GPU's) for the camera behind the car: without the see-through
+## holes, the ghost and the tunnel's cut, which that view never opens but every pixel of the city paid for.
+## `solid` (a test): without the landmarks' openings either, so nothing in it discards.
+static func street_shader(shader: Shader, solid := false) -> Shader:
+	var key := shader.resource_path + ("+" if solid else "")
+	if not _street.has(key):
+		var made := Shader.new()
+		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else ""))
+		_street[key] = made
+	return _street[key]
+
+
+const SPATIAL := "shader_type spatial;"
+static var _street := {}
+
+
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
 ## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
 static func give_building(material: ShaderMaterial) -> void:

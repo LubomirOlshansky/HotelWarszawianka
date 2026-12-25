@@ -16,6 +16,7 @@ const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
+const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
 const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
 
@@ -35,6 +36,15 @@ class Decks extends Fakes.FlatMap:
 		return PackedFloat32Array([top])
 	func in_tunnel(_x: float, z: float, _y: float) -> bool:
 		return z < tunnel_z
+
+
+## The map's paints, as far as the view from behind changes them.
+class Paints extends RefCounted:
+	var building_material := ShaderMaterial.new()
+	var flat_material := ShaderMaterial.new()
+	var leaf_material: ShaderMaterial
+	var cut_materials: Array[ShaderMaterial] = []
+	var fade_materials: Array[ShaderMaterial] = []
 
 
 ## Decks with their top at `at`, freed together with `world`.
@@ -457,7 +467,45 @@ func _street_views() -> void:
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
+	_street_shaders(eyes, cam, sun, car)
 	world.free()
+
+
+## Behind the car the ground and the houses draw with the see-through tests left out (GpuQuirks.street_shader:
+## the ghost, the deck ghost and the tunnel cut never open there, but every pixel paid for them), for today's GPUs and the
+## old Adreno's copies; with the lens off they have their own shaders back, holes and all.
+func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	for pair: Array in [[GpuQuirks.BUILDING, GpuQuirks.GROUND], [GpuQuirks.OLD_BUILDING, GpuQuirks.OLD_GROUND]]:
+		var town := Paints.new()
+		town.building_material.shader = load(pair[0])
+		town.flat_material.shader = load(pair[1])
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		for m: ShaderMaterial in [town.building_material, town.flat_material]:
+			var left := _without_guarded(m.shader.code)
+			_expect(m.shader.code.contains("#define STREET_LENS\n"), "behind the car %s draws its street version" % [pair])
+			for test: String in ["ghost_fade(", "tunnel_test("]:
+				_expect(m.shader.code.contains(test) and not left.contains(test), "the street version of %s leaves %s out" % [pair, test])
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+
+
+## A shader's code as a pass with STREET_LENS defined reads it.
+func _without_guarded(code: String) -> String:
+	var out := PackedStringArray()
+	var stack: Array[bool] = []
+	for line in code.split("\n"):
+		if line.begins_with("#if"):
+			stack.append(line.strip_edges() != "#ifndef STREET_LENS")
+		elif line.begins_with("#else"):
+			if not stack.is_empty():
+				stack[-1] = not stack[-1]
+		elif line.begins_with("#endif"):
+			stack.pop_back()
+		elif not stack.has(false):
+			out.append(line)
+	return "\n".join(out)
 
 
 ## Saves (F 2026-12-22, the rising chase is no longer the start): a new install and every older save

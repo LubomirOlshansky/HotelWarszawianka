@@ -33,10 +33,10 @@ static func mesh(id: String) -> ArrayMesh:
 	return s.mesh()
 
 
-## The rally car (data/show_cars/rajdowka.json) of the other crew: deep blue with yellow.
+## The rally car (data/show_cars/rajdowka.json) of the other crew: white with red.
 static func _car() -> ArrayMesh:
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/show_cars/rajdowka.json"))
-	spec["inks"].merge({"paint": "#1d4f9e", "stripe": "#f2c21c", "stripe2": "#eceae3", "seam": "#12315f", "alloy": "#f2c21c"}, true)
+	spec["inks"].merge({"paint": "#e9e6dd", "white": "#c5202b", "red": "#17181c", "alloy": "#f2c21c"}, true)
 	return ShowCars._build(spec)
 
 
