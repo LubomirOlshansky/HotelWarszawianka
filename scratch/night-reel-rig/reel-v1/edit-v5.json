@@ -1,5 +1,5 @@
 {
- "note": "FINAL-d, F 25 Dec 13:20: Powisle early, before the SOWA club; no Tamka and no Politechnika; the shout stays on Plac Zbawiciela from above, the ambulance by the palm follows it. From the hotel to Centralna the cuts follow the real drive (Nowy Swiat, Cedet, Rotunda). y04 and e10 filmed again (new people, no job circle). Subtitles: F pastes the lines.",
+ "note": "FINAL-d and FINAL-g, F 25 Dec 13:20: Powisle early, before the SOWA club; no Tamka and no Politechnika; the shout stays on Plac Zbawiciela from above, the ambulance by the palm follows it. From the hotel to Centralna the cuts follow the real drive (Nowy Swiat, Cedet, Rotunda). y04 and e10 filmed again (new people, no job circle). FINAL-g: y08 starts at 1.95, before the game takes a van off the road in view; subtitles by make_subs.py and cut.py --text.",
  "fps": 30,
  "seconds": 24.47,
  "song_start": 6.5,
@@ -111,7 +111,7 @@
   {
    "at": 21.29,
    "clip": "v5:y08",
-   "in": 2.5,
+   "in": 1.95,
    "cloud": "y08"
   },
   {
