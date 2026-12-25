@@ -310,7 +310,9 @@ const TOTAL := 43589
 ## 2026-12-23 Młotek and its yard (#1884), per class against main efffc141, all in (0, 0): walls 648 → 474 (nine wall
 ## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
 ## four hedge beds and two planters 48): 43423 → 43305, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43305
+## 2026-12-25 Aleje Jerozolimskie 47 to 63 (landmarks/jerozolimskie.gd, #2086), all in (-2, 1): the new houses stand on
+## clean rings in place of LoD2 runs: lod2 -126, landmarks -51, pocket +6: 43305 → 43134, `--record` with and without them.
+const TOTAL_TYPED := 43134
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
