@@ -82,3 +82,4 @@ Chosen against:
   A56 that said "0 KB" at every launch, and each later one took the first launch's way, 6 s longer.
   A save made while workers compile can come out almost empty, so the last whole one is kept beside it
   and put back (`GOOD_COPY`).
+  And once all is quiet the engine is asked for one more save (`_save_pipelines`).

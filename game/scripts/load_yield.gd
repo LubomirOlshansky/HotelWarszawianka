@@ -138,6 +138,7 @@ static func mend_pipelines(dir: String = PIPES_DIR) -> void:
 		var extra := left_over(file)
 		if extra == 0 or (extra < 0 and int(Time.get_unix_time_from_system()) - FileAccess.get_modified_time(path) < SETTLED_S):
 			continue
+		_save_owed = true
 		var whole := maxi(file.get_length() - extra, 0) if extra > 0 else 0
 		var how := "thrown away"
 		var good := path + GOOD_COPY
@@ -251,9 +252,57 @@ static func _keep_looking() -> void:
 	if _look_task >= 0 and WorkerThreadPool.is_task_completed(_look_task):
 		WorkerThreadPool.wait_for_task_completion(_look_task)
 		_look_task = -1
-	if _look_task < 0 and _changed(PIPES_DIR):
-		_look_task = WorkerThreadPool.add_task(look_over.bind(PIPES_DIR), false, "pipelines file")
+	var counts := pipeline_counts()
+	_quiet = _quiet + 1 if counts == _counts and not on else 0
+	_counts = counts
+	if _look_task < 0:
+		if _changed(PIPES_DIR):
+			_look_task = WorkerThreadPool.add_task(look_over.bind(PIPES_DIR), false, "pipelines file")
+		elif save_now(_save_owed, _quiet, _saves):
+			_save_owed = false
+			_saves += 1
+			_look_task = WorkerThreadPool.add_task(_save_pipelines.bind(_saves), false, "pipelines save")
 	(Engine.get_main_loop() as SceneTree).create_timer(LOOK_EVERY_S).timeout.connect(_keep_looking)
+
+
+## The engine saves only while it compiles, just when a save can come out short, and then not again until
+## there are another 0.25 MB: on the A56 the last whole save of a first launch was once 1.0 of 1.8 MB, and
+## the next launch compiled the rest in a frame of 5 s (2026-12-26). So once nothing has been compiled for
+## QUIET_LOOKS looks after a first build or a short save, the game has the engine save everything.
+const QUIET_LOOKS := 3
+## At most so many in one run, should a driver never hand over a whole one.
+const SAVES_MAX := 5
+static var _save_owed := false
+static var _saves := 0
+static var _quiet := 0
+static var _counts := PackedInt32Array()
+
+
+static func save_now(owed: bool, quiet: int, saves: int) -> bool:
+	return owed and quiet >= QUIET_LOOKS and saves < SAVES_MAX
+
+
+## The engine looks whether to save as it makes a pipeline, so it is given a tiny one to make, a new one
+## each time (`nth`), with the size it waits for at nothing. On a worker thread: neither call needs the
+## render thread, and the driver's compiler would show in a frame.
+const SAVE_SIZE := "rendering/rendering_device/pipeline_cache/save_chunk_size_mb"
+static func _save_pipelines(nth: int) -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null:
+		return
+	var source := RDShaderSource.new()
+	source.source_compute = "#version 450\nlayout(local_size_x = 1) in;\nlayout(set = 0, binding = 0, std430) buffer B { uint n; } b;\nvoid main() { b.n += %du; }\n" % nth
+	var shader := rd.shader_create_from_spirv(rd.shader_compile_spirv_from_source(source))
+	if not shader.is_valid():
+		return
+	var usual: float = ProjectSettings.get_setting(SAVE_SIZE)
+	ProjectSettings.set_setting(SAVE_SIZE, 0.0)
+	var pipe := rd.compute_pipeline_create(shader)
+	ProjectSettings.set_setting(SAVE_SIZE, usual)
+	print("pipelines: all quiet, the engine asked to save them (%d)" % nth)
+	if pipe.is_valid():
+		rd.free_rid(pipe)
+	rd.free_rid(shader)
 
 
 ## Start the clock of a build under the title.
@@ -271,6 +320,7 @@ static func begin() -> void:
 	_first = first_launch(driver, noted() and not away)
 	print("pipelines: %d KB kept from earlier launches%s%s" % [kept_bytes() / 1024, written,
 			", the first launch: compiled beside the build" if _first else ""])
+	_save_owed = _save_owed or _first
 	if driver == "vulkan" and not _looking:
 		_looking = true
 		_keep_looking()

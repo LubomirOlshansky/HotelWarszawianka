@@ -727,6 +727,14 @@ func _check_first_launch() -> void:
 	DirAccess.remove_absolute(dir)
 	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
 		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
+	if not LoadYield._save_owed:
+		problems.append("loading bar: a short save of the pipelines owes no whole one")
+	LoadYield._save_owed = false
+	if not LoadYield.save_now(true, LoadYield.QUIET_LOOKS, 0) or LoadYield.save_now(false, 99, 0) \
+			or LoadYield.save_now(true, LoadYield.QUIET_LOOKS - 1, 0) or LoadYield.save_now(true, 99, LoadYield.SAVES_MAX):
+		problems.append("loading bar: the engine is asked to save its pipelines at the wrong time")
+	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
+		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
 	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
 	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
 		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
