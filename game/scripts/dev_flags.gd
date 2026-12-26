@@ -357,7 +357,7 @@ var rally_flag := ""
 ## The timed boar round-up by the Palace (boar_rush.gd): --boar-rush=go (straight to its start), =bot (the same, driven by
 ## itself), =spot (its circle in the street and its rows, as players will get them), =0 (off).
 var boar_rush_flag := ""
-## The portable toilets' test on Karowa (toilet_run.gd): --toilets=go (straight into the truck), =bot[:KMH[:all]] (driven by
+## The portable toilets' test on Wisłostrada (toilet_run.gd): --toilets=go (straight into the rig), =bot[:KMH[:all]] (driven by
 ## itself at that speed; `all`: it waits for nobody), each with `:at:M` (from metre M of the way), =0 (off).
 var toilets_flag := ""
 ## The sightseeing bus (bus_tour.gd): --bus-tour=stand[:ID] (the car in the stop's circle), =go[:ID[:METRE]] (a tour
