@@ -205,6 +205,10 @@ func _call_card() -> Dictionary:
 	return {"who": PYZA, "about": _w("call")}
 
 
+func _reward() -> Array:
+	return up_to(PAY.max() + QUICK_PAY)
+
+
 func _offer_card() -> Dictionary:
 	return {"title": _w("offer_title"), "body": _w("offer_body"), "face": PYZA}
 

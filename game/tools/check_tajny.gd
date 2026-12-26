@@ -809,8 +809,7 @@ func _first_call() -> void:
 	hud.press(1)
 	_tick_story(story, 90.0)
 	_expect(t.phase == Tajny.Phase.RING, "declining again makes Kebabulo re-ring a second time")
-	hud.press(0)
-	_expect(t.phase == Tajny.Phase.OFFER and not director.grounded().is_empty(), "answering the retry presents the grounded offer")
+	_expect(t.open_offer_now() and t.phase == Tajny.Phase.OFFER and not director.grounded().is_empty(), "the retry's offer (START on the map) is a grounded one")
 	t._process(t.card_life + 0.1)
 	_tick_story(story, 180.0)
 	var outcomes: Array = []
@@ -1007,6 +1006,9 @@ func _first_call_with_unfinished_lesson() -> void:
 			_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings through the real HUD after " + exit)
 		if paid:
 			hud._press_card(1)
+			_expect(t.phase == Tajny.Phase.RING, "a tap in the instant the invite comes up takes nothing")
+			hud._frame(Hud.INVITE_GRACE + 0.05)
+			hud._press_card(1)
 			hud.set_speed(0)
 			hud._relayout()
 			_expect(hud._toast_box.is_visible_in_tree(), "LATER says where Kebabulo stays")
@@ -1095,10 +1097,8 @@ func _loan() -> void:
 	for answer: Array in [[0, "air"], [1, "shop"]]:
 		t = _loan_probe(0, hud, dlg)
 		_expect(t.ring(), "loan: Kebabulo rings")
-		hud.press(0)
-		_expect(t.phase == Tajny.Phase.OFFER and hud.button_words_en == PackedStringArray(["FLY", "DRIVE"])
-				and hud.card_ticket.get("gold", false), "loan: the offer is FLY (gold) or DRIVE: %s" % [hud.button_words_en])
-		_expect(hud.body_en.contains("lend"), "loan: the card says he lends it: %s" % hud.body_en)
+		_expect(hud.button_words_en == PackedStringArray(["FLY!", "DRIVE!", "×"]), "loan: his invite is FLY or DRIVE: %s" % [hud.button_words_en])
+		_expect(hud.body_en.contains("helicopter + "), "loan: the invite says what it pays: %s" % hud.body_en)
 		hud.press(answer[0])
 		_expect(t.phase == Tajny.Phase.RUN and t.legs.size() == 1 and t.legs[0] == answer[1] and t.wallet.zl == Tajny.ADVANCE,
 				"loan: button %d sets off by %s with the advance paid once: %s, %d zł" % [answer[0], answer[1], t.legs, t.wallet.zl])
@@ -1107,7 +1107,6 @@ func _loan() -> void:
 	# Nobody answers: no run, no money.
 	t = _loan_probe(0, hud, dlg)
 	t.ring()
-	hud.press(0)
 	for k in roundi((t.card_life + 2.0) / 0.5):
 		t._process(0.5)
 	_expect(t.phase != Tajny.Phase.RUN and t.phase != Tajny.Phase.OFFER and t.legs.is_empty() and t.wallet.zl == 0,
@@ -1342,9 +1341,8 @@ func _checkpoint_callback() -> void:
 	var chapter := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
 	_expect(chapter in hud.body and chapter in hud.body_en, "the call shows the chapter count in both languages")
 	hud.press(0)
-	hud.press(0)
 	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
-			"accepting the chapter saves its checkpoint and pays the advance")
+			"one press starts the chapter, saves its checkpoint and pays the advance")
 	_expect(director.abort(), "the player can quit at the checkpoint")
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	_tick_tajny(t, 600.0)
@@ -1402,10 +1400,10 @@ func _retry_restart() -> void:
 				_tick_story(story, 90.0)
 				_expect(t.phase == Tajny.Phase.RING and w.keep.get(RETRY_KEY, {}).get("n") == 1,
 						"the first visible re-ring is recorded before an answer")
-				_expect(t.w("ring_again")[1] in hud.body_en and t.w("ring_heli")[1] in hud.body_en,
+				_expect(t.w("ring_again")[1] in hud.body_en and "helicopter" in hud.body_en,
 						"the re-ring has new words and still promises the helicopter: %s" % hud.body_en)
 			"offer", "expired":
-				hud.press(0)
+				t.open_offer_now()
 				if state == "expired":
 					t._process(t.card_life + 0.1)
 			"refused":
@@ -1611,9 +1609,6 @@ func _helicopter_promise() -> void:
 	_expect(locked_tap.call() and t.phase == Tajny.Phase.RING, "locked HELI after the first delivery rings Kebabulo")
 	_expect(not locked_tap.call() and t.phase == Tajny.Phase.RING, "a second tap leaves the ringing call alone")
 	_expect(hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"), "the call promises the helicopter: %s" % hud.body_en)
-	hud.press(0)
-	_expect(t.phase == Tajny.Phase.OFFER and hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"),
-			"the offer promises the helicopter: %s" % hud.body_en)
 	hud.press(0)
 	_expect(t.phase == Tajny.Phase.RUN and not locked_tap.call(), "locked HELI in the chapter keeps to the toast")
 	w.intro[Wallet.LEGACY_FLIGHT] = 1

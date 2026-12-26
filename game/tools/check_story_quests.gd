@@ -735,8 +735,6 @@ func _retry_admission() -> void:
 	_expect("Kebabulo re-rings after ringing last with a waiting friend and rival", opening.phase == Activity.Phase.RING
 			and w.keep.get(key, {}).get("n") == 1)
 	hud.press(0)
-	_expect("ANSWER preserves retry entitlement while the offer is showing", w.keep.get(key, {}).get("n") == 1)
-	hud.press(0)
 	var saved := w._save_config()
 	_expect("accepting clears the retry in Kebabulo's checkpoint", opening.phase == Activity.Phase.RUN
 			and not saved.has_section_key("keep", key) and saved.get_value("intro", Opening.STAGE_KEY, 0) == Opening.Saved.TAKEN)

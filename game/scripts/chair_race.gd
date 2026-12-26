@@ -1426,6 +1426,15 @@ func _offer_card() -> Dictionary:
 	return {"title": _sw("name"), "body": QuestBook.StoryArc.prepend(QuestBook.StoryArc.hook(STORY_ID, "opening"), _sw("offer"))}
 
 
+## A win now: the day's first race pays double, a league's first win on top.
+func _reward() -> Array:
+	if wallet == null:
+		return super()
+	var pay := pay_of(1, true, slots_used(wallet, today()), not (wallet.keep as Dictionary).has("chair_first_" + top_league(wallet)))
+	var zl := int(pay["base"]) + int(pay["bonus"]) + int(pay["league"])
+	return up_to(zl) if zl > 0 else InviteCard.words("glory")
+
+
 ## Met at the door (the story's walk-up): the visit at once, as the pill.
 func meet() -> bool:
 	if phase != Phase.IDLE:
