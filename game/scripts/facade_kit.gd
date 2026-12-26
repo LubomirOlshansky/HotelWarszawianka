@@ -1196,6 +1196,22 @@ func kit_grid_skin(u0: float, u1: float, y0: float, y1: float, bays: int, rows: 
 	_mode = keep
 
 
+## A solid upstand on a flat, irregular roof. Both faces start on the deck.
+func kit_shaded_parapet_ring(ring: PackedVector2Array, y: float, height: float, width: float, stone: Color) -> void:
+	var inside := _largest(Geometry2D.offset_polygon(ring, -width, Geometry2D.JOIN_MITER))
+	if inside.size() < 3:
+		return
+	var keep := _mode
+	_mode = M_STONE
+	_prism(ring, y, y + height, stone, Color.TRANSPARENT)
+	for i in inside.size():
+		var a := inside[i]
+		var b := inside[(i + 1) % inside.size()]
+		_wall(a, b, y, y + height, -_out(inside, a, b), stone.darkened(0.27))
+	_cap_holes(ring, [inside], y + height, stone.lightened(0.08))
+	_mode = keep
+
+
 ## UV2.x curtain tag. The zero tag is the ordinary M_GLASS code.
 static func kit_glass_mode(profile_id: int) -> float:
 	if profile_id < 0 or profile_id >= GlassProfiles.COUNT:
@@ -2708,6 +2724,46 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 	_wall(_w(u1, front), _w(u1, back), y0, y1, -_a, recess, u1)
 	_kquad(u0 + 0.8, u1 - 0.1, y0 + 0.1, y1 - 0.05, back + 0.04, frame)
 	_kquad(u0 + 0.9, u1 - 0.2, y0 + 0.2, y1 - 0.15, back + 0.09, glass, pane)
+	_mode = keep
+
+
+## Stacked panel-block loggias. One backing wall and full-height returns share the 0.95 m
+## recess across the floors. Large panes and solid panels keep the group legible from above.
+## The caller supplies the plinth and roof. `side_windows` alternates in an adjacent pane.
+func kit_panel_loggias(width: float, base: float, floors: int, storey: float, bays: int,
+		wall: Color, rail: Color, glass: Color, side_windows: bool) -> void:
+	var top := base + floors * storey
+	var pitch := (width - 1.2) / bays
+	var front := _face
+	var back := front - 0.95
+	var recess := wall.darkened(0.31)
+	var keep := _mode
+	_mode = M_STONE
+	_kquad(0.0, width, base, top, back, recess)
+	kit_flat(pitch, true)
+	var edge := 0.0
+	for bay in bays:
+		var left := 0.6 + (bay + 0.12) * pitch
+		var right := left + 0.54 * pitch
+		_kquad(edge, left, base, top, front, wall)
+		_wall(_w(left, back), _w(left, front), base, top, _a, recess)
+		_wall(_w(right, front), _w(right, back), base, top, -_a, recess.darkened(0.10))
+		var mid := 0.5 * (left + right)
+		for floor in floors:
+			var y := base + floor * storey
+			var pane := _lit_flat(mid - 0.6, y + 1.0)
+			_kquad(left + 0.22, right - 0.22, y + 0.84, y + storey - 0.45, back + 0.06, glass, pane)
+			_kquad(left + 0.06, right - 0.06, y + 0.27, y + 1.07, front + 0.06, rail)
+			if side_windows and bay % 2 == 0:
+				_kquad(right + 0.21, right + 0.34 * pitch, y + 1.11, y + storey - 0.48, front + 0.06, glass, pane)
+		edge = right
+	_kquad(edge, width, base, top, front, wall)
+	var deck := PackedVector2Array([_w(0.06, back), _w(width - 0.06, back),
+		_w(width - 0.06, front + 0.12), _w(0.06, front + 0.12)])
+	for floor in floors:
+		var y := base + floor * storey
+		_kquad(0.06, width - 0.06, y, y + 0.25, front + 0.12, wall.lightened(0.13))
+		_cap(deck, y + 0.25, wall.darkened(0.20))
 	_mode = keep
 
 
@@ -4889,3 +4945,11 @@ func kit_sampler() -> void:
 	kit_face(0.06)
 	kit_hotel_curtain(3.18, 5.85, g + 3.1, g + 7.9, 2, glass, PAL_PATINA_COPPER, PAL_ALUMINIUM)
 	kit_face(0.0)
+	# Stacked loggias of a panel block and a solid upstand on its flat roof.
+	kit_front(Vector2(x0 + 238.0, z0), Vector2(x0 + 248.0, z0))
+	var panel_roof := _rect(5.0, -2.4, 5.0, 2.4)
+	_prism(panel_roof, g, g + 1.0, PAL_CREAM_STONE, Color.TRANSPARENT, M_STONE)
+	_prism(panel_roof, g + 9.4, g + 10.1, PAL_CREAM_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	kit_night("panel_estate", 10.1)
+	kit_panel_loggias(10.0, g + 1.0, 3, 2.8, 2, PAL_WHITE_STONE, PAL_OCHRE, glass, true)
+	kit_shaded_parapet_ring(panel_roof, g + 10.1, 0.32, 0.25, PAL_CREAM_STONE)

@@ -5919,12 +5919,18 @@ const TWG_LETTERS := Color("#fbf7ee")
 ## Eastern Wall photo pass in BACKLOG).
 const TOWER75_WORD := "PRALKA PLUS"
 const SLAB_AT := [Vector2(-862.0, 86.0), Vector2(-853.0, 190.0), Vector2(-813.0, 207.0), Vector2(-778.0, 308.0)]
-const SLAB_BILLBOARD := 1     # the slab behind Sawa (index in SLAB_AT)
-## F's look check (2026-11-03): light warm grey (provisional), with clear horizontal balcony
-## bands (SLAB_BAND ledges, one a storey on the long faces); the ends the same grey a shade down.
-const SLAB_PLASTER := Color("#d3cfc6")
-const SLAB_END := Color("#c4bfb5")
-const SLAB_BAND := Color("#aaa499")
+const SLAB_BILLBOARD := 3     # the Widok 24 slab (index in SLAB_AT)
+const SLAB_PLASTER := Color("#ece4d5")
+const SLAB_END := Color("#e2d3b7")
+const SLAB_GLASS := Color("#465159")
+const SLAB_RAILS := [Color("#c19e71"), Color("#ba8875"), Color("#c1bab0"), Color("#be9273")]
+const SLAB_LOOK := Vector2(-0.937, 0.349)  # west-southwest across the passage
+const SLAB_WEST_BAYS := [8, 15, 9, 9]
+const SLAB_YARD_BAYS := [{0: 1, 2: 1, 8: 6}, {0: 15}, {1: 10}, {0: 3, 2: 4, 4: 3}]
+const SLAB_END_BAYS := [{3: 2}, {1: 2}, {2: 2}, {5: 2, 7: 1}]
+const SLAB_TOP := 37.3
+const SLAB_FIRST := 5.6
+const SLAB_FLOORS := 11
 const SLAB_STOREY := 2.8
 const SLAB_WORD := "ORANŻADA"
 
@@ -5965,9 +5971,9 @@ func _find_behind() -> void:
 	var outlines: Array[PackedVector2Array] = []
 	for at: Vector2 in SLAB_AT:
 		var q := _outline_at(at)
+		outlines.append(q)
 		if q.size() >= 3:
 			slabs.append(_largest(Geometry2D.offset_polygon(q, 3.0, Geometry2D.JOIN_MITER)))
-			outlines.append(q)
 	_add_site("slabs", slabs)
 	if not sites.is_empty() and sites[-1]["key"] == "slabs":
 		sites[-1]["outlines"] = outlines
@@ -6254,62 +6260,79 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 
 
 func _build_slabs(site: Dictionary) -> void:
-	var k := 0
-	for z: PackedVector2Array in site["outlines"]:
-		var poly := _simplify(z, 0.6)
-		if poly.size() < 3:
-			k += 1
+	var outlines: Array = site["outlines"]
+	for k in outlines.size():
+		if outlines[k].size() < 3:
 			continue
+		var poly := _simplify(outlines[k], 0.6)
 		_g = _ground_under(poly)
 		var g := _g
-		var top := g + 37.3
-		# Walls: the long faces in plaster with their balcony bands, the ends plain.
-		var longest := 0.0
-		for i in poly.size():
-			longest = maxf(longest, poly[i].distance_to(poly[(i + 1) % poly.size()]))
-		var run := 0.0
+		var top := g + SLAB_TOP
+		var first := g + SLAB_FIRST
+		var west := _edge_facing(poly, SLAB_LOOK, 20.0)
+		kit_night("panel_estate", SLAB_TOP)
+		var rows: Array = []
+		for floor in SLAB_FLOORS:
+			rows.append(first + floor * SLAB_STOREY + 1.0)
 		for i in poly.size():
 			var a := poly[i]
 			var b := poly[(i + 1) % poly.size()]
-			var long_face := a.distance_to(b) > longest * 0.5
-			_mode = M_SKIN + float(S_SLAB) / 16.0 if long_face else M_STONE
 			var o := _out(poly, a, b)
-			_wall(a, b, g - 0.4, top, o, SLAB_PLASTER if long_face else SLAB_END, run)
-			run += a.distance_to(b)
-			if long_face:
-				var d := (b - a).normalized()
-				var y := g + 4.2
-				while y < top - 1.5:
-					var a1 := a + d * 0.3
-					var b1 := b - d * 0.3
-					_prism(PackedVector2Array([a1, b1, b1 + o * 0.45, a1 + o * 0.45]), y, y + 0.25, SLAB_BAND, SLAB_BAND.lightened(0.1),
-							M_STONE, M_STONE)
-					y += SLAB_STOREY
-		_mode = M_STONE
-		_cap(poly, top, Color("#8c8a84"))
-		# The roof: lift and stair houses along the slab's long axis.
-		var axis := Vector2.ZERO
-		for i in poly.size():
-			var e := poly[(i + 1) % poly.size()] - poly[i]
-			if e.length() > axis.length():
-				axis = e
-		axis = axis.normalized()
-		var c := _centre(poly)
-		var span := 0.0
-		for q in poly:
-			span = maxf(span, absf((q - c).dot(axis)))
-		for f: float in [-0.45, 0.45]:
-			var p := c + axis * span * f
-			var across := Vector2(-axis.y, axis.x)
-			_prism(PackedVector2Array([p - axis * 3.0 - across * 2.2, p + axis * 3.0 - across * 2.2, p + axis * 3.0 + across * 2.2,
-					p - axis * 3.0 + across * 2.2]), top, top + 3.2, SLAB_PLASTER.darkened(0.06), Color("#7d7b75"), M_STONE, M_STONE)
-		if k == SLAB_BILLBOARD:
-			var face := _edge_facing(poly, BEHIND_FACE, 15.0)
-			if face >= 0:
-				_roof_frame(poly, face, top, 4.5, 5.5, SLAB_WORD, Color(1.0, 0.62, 0.15), minf(0.9, 25.0 / poly[face].distance_to(poly[(face + 1) % poly.size()])), Color("#1d3d6b"))
+			var width := kit_front_out(a, b, o)
+			if i == west:
+				_wall(a, b, g - 0.4, first, o, SLAB_END.darkened(0.17))
+				if k == 2:
+					var back := -0.95
+					var loggia_top := first + SLAB_FLOORS * SLAB_STOREY
+					_wall(_w(0.0, back), _w(width, back), first, loggia_top, o, SLAB_PLASTER.darkened(0.29))
+					kit_face(back)
+					kit_panes(_spread(0.6, width - 0.6, SLAB_WEST_BAYS[k]), rows, 2.65, 1.12, SLAB_GLASS, 0.06)
+					kit_face(0.0)
+					for floor in SLAB_FLOORS:
+						kit_balcony_flush(0.38, width - 0.38, first + 0.45 + floor * SLAB_STOREY,
+								-back, SLAB_RAILS[k], SLAB_PLASTER, SLAB_END.darkened(0.22))
+				else:
+					kit_panel_loggias(width, first, SLAB_FLOORS, SLAB_STOREY, SLAB_WEST_BAYS[k],
+							SLAB_PLASTER, SLAB_RAILS[k], SLAB_GLASS, k == 1)
+				_wall(a, b, first + SLAB_FLOORS * SLAB_STOREY, top, o, SLAB_PLASTER)
+				continue
+			var yard_bays: int = SLAB_YARD_BAYS[k].get(i, 0)
+			var end_bays: int = SLAB_END_BAYS[k].get(i, 0)
+			_wall(a, b, g - 0.4, top, o, SLAB_PLASTER if yard_bays > 0 else SLAB_END)
+			if yard_bays > 0:
+				kit_panes(_spread(0.55, width - 0.55, yard_bays), rows, 1.85, 1.14, SLAB_GLASS, 0.06)
+			if end_bays > 0:
+				kit_panes(_spread(width * 0.25, width * 0.75, end_bays), rows, 1.12, 1.10, SLAB_GLASS, 0.06)
+				if i == _edge_facing(poly, BEHIND_FACE, 8.0) and k < 3:
+					kit_display_window(width * 0.52, g + 0.16, g + 2.8, 0.95, PAL_DARK_STEEL, PAL_GLASS_STEEL, true, true)
+		_slab_crown(poly, west, k, top)
 		_collide(poly)
-		k += 1
 	_mode = M_STONE
+
+
+func _slab_crown(poly: PackedVector2Array, west: int, index: int, y: float) -> void:
+	var roof: Color = [Color("#65666a"), Color("#77777a"), Color("#838487"), Color("#61636a")][index]
+	_cap(poly, y, roof)
+	kit_shaded_parapet_ring(poly, y, 0.32, 0.25, SLAB_PLASTER.darkened(0.19))
+	if west < 0:
+		return
+	var a := poly[west]
+	var b := poly[(west + 1) % poly.size()]
+	var width := kit_front_out(a, b, _out(poly, a, b))
+	# From the aerials: the larger heads are on the Junior and Sawa slabs. The eastern slab
+	# has low stair caps and chimney rows. The Widok roof is dominated by the sign scaffold.
+	var heads: Array = [[Vector3(0.73, 2.4, 1.55)], [Vector3(0.77, 2.4, 1.8), Vector3(0.24, 1.7, 0.9)],
+		[Vector3(0.23, 1.45, 0.75), Vector3(0.65, 1.45, 0.9)], [Vector3(0.77, 1.45, 1.0)]][index]
+	for head: Vector3 in heads:
+		_lbox(width * head.x, -3.5, head.y, 1.5, y, y + head.z, SLAB_END, M_STONE, roof.darkened(0.13))
+	var vents: Array = [[0.39, 0.56, 0.89], [0.14, 0.56], [0.14, 0.39, 0.56, 0.89], [0.14, 0.39, 0.89]][index]
+	for f: float in vents:
+		kit_chimney(width * f, -5.4, y, 0.45, SLAB_END.darkened(0.16), 0.9)
+	var mast := width * 0.47
+	_kbox(mast - 0.13, mast + 0.13, -4.93, -4.67, y, y + 1.85, PAL_DARK_STEEL)
+	_kbox(mast - 0.85, mast + 0.85, -4.95, -4.65, y + 1.36, y + 1.62, PAL_ALUMINIUM)
+	if index == SLAB_BILLBOARD:
+		_roof_frame(poly, west, y, 2.1, 4.3, SLAB_WORD, Color(1.0, 0.62, 0.15), 0.84, Color("#333640"))
 
 
 # --- I Oddział PKO: the first branch on Marszałkowska at Sienkiewicza --------------------------
@@ -7180,7 +7203,16 @@ func _build_zodiak(site: Dictionary) -> void:
 	var up := _urect(u0, u1, v0, v1 - ZOD_TERRACE)
 	_prism(up, g + ZOD_SLAB, g + ZOD_H, ZOD_GLASS.lightened(0.1), none, M_PAVILION)
 	_mullions(up, g + ZOD_SLAB, g + ZOD_H, 1.7, 0.05, ZOD_WHITE)
-	_prism(up, g + ZOD_H, g + ZOD_H + ZOD_ROOF, ZOD_WHITE, ZOD_CONCRETE, M_STONE, M_STONE)
+	var roof_y := g + ZOD_H + ZOD_ROOF
+	var roof_v := v1 - ZOD_TERRACE
+	_prism(up, g + ZOD_H, roof_y, ZOD_WHITE, Color("#747779"), M_STONE, M_STONE)
+	kit_shaded_parapet_ring(up, roof_y, 0.28, 0.27, ZOD_WHITE)
+	var roof_mid := (v0 + roof_v) * 0.5
+	for f: float in [0.37, 0.49, 0.61, 0.73]:
+		kit_shed_lantern(lerpf(u0, u1, f), roof_mid, 1.1, 1.45, roof_y, 0.34, 0.0, 0.0,
+				PAL_GLASS_STEEL, PAL_ALUMINIUM)
+	_ubox(u0 + 1.3, u0 + 3.8, roof_mid - 1.3, roof_mid + 1.15, roof_y, roof_y + 0.70,
+			PAL_ALUMINIUM, M_STONE, PAL_ROOF_PALE)
 	# The slatted pergola over the terrace: thin white slats across it, a beam along its front.
 	var y := g + ZOD_H + 0.05
 	_ubox(u0, u1, v1 + 0.15, v1 + 0.45, y, y + 0.35, ZOD_WHITE)
@@ -7217,7 +7249,7 @@ func _build_zodiak(site: Dictionary) -> void:
 ## Mac photo report (docs/landmarks/photo-reports/dt_pawilony.md: three Commons photos of the
 ## pasaż and the 2025 GUGiK orthophoto): two-storey flat-roofed modernist boxes, a black and dark
 ## grey shop storey of glass in thin dark frames under a dark fascia, a white upper band with one
-## strip window round it, a flat roof with a few plant boxes. Four OpenStreetMap outlines, found by
+## strip window round it, a flat roof with service runs and terrace strips. Four OpenStreetMap outlines, found by
 ## their vertex average (two sit under or against the slabs, whose outlines hold the same
 ## points): north to south the podium row under the slab behind Sawa, the block by tower75, the
 ## pavilion on the square by Chmielna, and the podium under the south slab by Aleje
@@ -7235,19 +7267,27 @@ const WIECHA_SHOP := Color("#2b3035")
 const WIECHA_FRAME := Color("#1b1d20")
 const WIECHA_WHITE := Color("#e9e8e3")
 const WIECHA_GLASS := Color("#3b4753")
-const WIECHA_ROOF := Color("#8b8c89")
+const WIECHA_ROOFS := [Color("#a3a19b"), Color("#5d6062"), Color("#595b60"), Color("#505359")]
+const WIECHA_ROOF_FRAMES := [
+	[Vector2(-877.6, 149.0), Vector2(-852.2, 218.0)],
+	[Vector2(-834.0, 219.2), Vector2(-828.6, 234.6)],
+	[Vector2(-847.6, 196.5), Vector2(-806.5, 182.2)],
+	[Vector2(-821.6, 303.1), Vector2(-807.0, 342.7)],
+]
 
 
 func _find_wiecha() -> void:
 	var zones: Array[PackedVector2Array] = []
 	var outlines: Array[PackedVector2Array] = []
 	for at: Vector2 in WIECHA_AT:
+		var outline := PackedVector2Array()
 		for bld in data["buildings"]:
 			var q := _pts(bld["p"])
 			if q.size() >= 3 and float(bld["mh"]) < 0.5 and _centre(q).distance_to(at) < 1.5:
-				outlines.append(_simplify(q, 0.4))
+				outline = _simplify(q, 0.4)
 				zones.append(_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER)))
 				break
+		outlines.append(outline)
 	_add_site("wiecha", zones)
 	if not sites.is_empty() and sites[-1]["key"] == "wiecha":
 		sites[-1]["outlines"] = outlines
@@ -7275,25 +7315,59 @@ func _build_wiecha(site: Dictionary) -> void:
 			_cap_holes(over, [outline], y + WIECHA_FASCIA, WIECHA_FRAME.lightened(0.12))
 			_soffit(over, y, WIECHA_FRAME.lightened(0.2))
 		# The white upper band, and its strip window just proud of it all round.
-		_prism(outline, g + WIECHA_LOW + WIECHA_FASCIA, g + WIECHA_TOP, WIECHA_WHITE, WIECHA_ROOF, M_STONE, M_STONE)
-		var strip := _largest(Geometry2D.offset_polygon(outline, 0.04, Geometry2D.JOIN_MITER))
+		var roof_y := g + WIECHA_TOP
+		_prism(outline, g + WIECHA_LOW + WIECHA_FASCIA, roof_y, WIECHA_WHITE, WIECHA_ROOFS[idx], M_STONE, M_STONE)
+		var strip := _largest(Geometry2D.offset_polygon(outline, 0.06, Geometry2D.JOIN_MITER))
 		if strip.size() >= 3:
 			_prism(strip, g + WIECHA_STRIP.x, g + WIECHA_STRIP.y, WIECHA_GLASS, none, M_PAVILION + 0.5)
 			_mullions(strip, g + WIECHA_STRIP.x, g + WIECHA_STRIP.y, 1.5, 0.03, WIECHA_FRAME)
-		# A low parapet and two plant boxes on the roof.
-		var inner := _largest(Geometry2D.offset_polygon(outline, -0.25, Geometry2D.JOIN_MITER))
-		if inner.size() >= 3:
-			_prism(outline, g + WIECHA_TOP, g + WIECHA_TOP + 0.35, WIECHA_WHITE.darkened(0.04), none, M_STONE)
-			_mode = M_STONE
-			_cap_holes(outline, [inner], g + WIECHA_TOP + 0.35, WIECHA_WHITE.darkened(0.08))
-		var c := _centre(outline)
-		for k in 2:
-			var p := c + Vector2(2.2 * (k * 2 - 1), 0.8 * (k * 2 - 1))
-			if Geometry2D.is_point_in_polygon(p, outline):
-				_prism(_square(p, 0.9), g + WIECHA_TOP, g + WIECHA_TOP + 1.1, Color("#a9aaa6"), Color("#7f807c"), M_STONE, M_STONE)
+		kit_shaded_parapet_ring(outline, roof_y, 0.35, 0.28, WIECHA_WHITE.darkened(0.12))
+		_wiecha_roof(idx, roof_y)
 		_wiecha_life(outline, idx, g)
 		_collide(outline)
 	_mode = M_STONE
+
+
+## Each roof has its own service layout. U runs along the marked edge of the roof in the
+## orthophoto. Negative V is inboard, so the narrow terrace stays clear of the tall slab.
+func _wiecha_roof(index: int, y: float) -> void:
+	var frame: Array = WIECHA_ROOF_FRAMES[index]
+	kit_front(frame[0], frame[1])
+	var curb := Color("#9b9b94")
+	var steel := Color("#b0b4b3")
+	var plant := Color("#67734e")
+	match index:
+		0:
+			# Gravel terrace beside Złota 11, with pavers, a few small units and one planted bed.
+			_kbox(8.0, 61.0, -1.32, -0.67, y - 0.12, y + 0.14, PAL_PALE_CONCRETE)
+			for u: float in [13.0, 34.5, 57.5, 66.5]:
+				_lbox(u, -1.72, 0.65, 0.28, y, y + 0.51, curb, M_STONE, steel)
+			_lbox(2.7, -2.04, 1.25, 0.59, y, y + 0.42, curb, M_STONE, plant)
+		1:
+			# The freestanding pavilion's single long rooflight and rear exhausts.
+			kit_shed_lantern(8.2, -4.8, 4.0, 1.45, y, 0.54, 0.0, 0.0, PAL_GLASS_STEEL, steel)
+			for u: float in [4.4, 11.9]:
+				_lbox(u, -7.8, 0.6, 0.46, y, y + 0.65, curb, M_STONE, PAL_ROOF_DARK)
+		2:
+			# Transverse light strips and dividing curbs on the link between the slabs.
+			for u: float in [5.0, 11.5, 18.0, 24.5, 31.0, 37.5]:
+				_kbox(u, u + 0.32, -12.1, -1.05, y, y + 0.30, curb)
+			for u: float in [7.8, 14.4, 27.2, 33.8]:
+				kit_shed_lantern(u, -7.3, 0.58, 3.3, y, 0.38, 0.0, 0.0, PAL_GLASS_STEEL, PAL_ROOF_PALE)
+			_lbox(19.8, -2.0, 1.2, 0.68, y, y + 0.45, curb, M_STONE, plant)
+		3:
+			# The south podium has the largest mechanical yard: two ranks of equipment and
+			# broad right-angle ducts, with a clear strip between the plant and the slab.
+			_kbox(4.0, 36.0, -4.0, -2.0, y, y + 0.25, PAL_ROOF_GREY)
+			for u: float in [7.8, 15.1, 22.4, 29.7, 34.5]:
+				_lbox(u, -7.6, 1.6, 1.15, y, y + 0.88, curb, M_STONE, steel)
+				_lbox(u, -8.6, 0.85, 0.45, y + 0.88, y + 1.18, PAL_DARK_STEEL)
+			for u: float in [10.2, 24.8, 33.0]:
+				_kbox(u, u + 0.85, -16.47, -11.1, y + 0.28, y + 0.95, steel)
+				_kbox(u - 3.0, u + 0.85, -17.8, -16.47, y, y + 0.67, steel.darkened(0.11))
+				_kbox(u + 0.10, u + 0.75, -12.0, -11.35, y, y + 0.28, PAL_DARK_STEEL)
+			_lbox(19.5, -12.9, 1.45, 1.0, y, y + 0.92, curb, M_STONE, PAL_ROOF_PALE)
+			_lbox(32.0, -20.0, 1.55, 0.9, y, y + 0.49, curb, M_STONE, PAL_ROOF_PALE)
 
 
 # Night life on the shop storeys (F, 2026-11-19, the "Warsaw 3 a.m." teaser): each bay between two
@@ -7370,8 +7444,8 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 			if not shop.is_empty() and k != hatch:
 				h = 0
 			var half := bay * 0.5 - 0.14
-			var p0 := c - d * half + o * 0.03
-			var p1 := c + d * half + o * 0.03
+			var p0 := c - d * half + o * 0.05
+			var p1 := c + d * half + o * 0.05
 			var nrm := Vector3(o.x, 0.0, o.y)
 			_mode = M_LAMP
 			if k == hatch:
@@ -7391,8 +7465,8 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 					Vector3(p0.x, g + 2.6, p0.y), nrm, glow.darkened(0.4))
 			# A shelf and a dark row of goods across the lit pane.
 			_mode = M_STONE
-			var s0 := c - d * half + o * 0.06
-			var s1 := c + d * half + o * 0.06
+			var s0 := c - d * half + o * 0.08
+			var s1 := c + d * half + o * 0.08
 			_quad(Vector3(s0.x, g + 1.25, s0.y), Vector3(s1.x, g + 1.25, s1.y), Vector3(s1.x, g + 1.4, s1.y),
 					Vector3(s0.x, g + 1.4, s0.y), nrm, WIECHA_FRAME)
 			if h < 3 and on_front and shop.is_empty():

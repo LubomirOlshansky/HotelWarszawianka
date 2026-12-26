@@ -603,7 +603,7 @@ const BUDGET := {
 	"skyliner": 1050,  # 2026-12-24: the roof's plant, 893 measured; 2026-11-19: the KANTOR and SUSHI boards toward the Rondo
 	"skysawa": 440,  # 2026-12-24: the roof's plant, 368 measured
 	"powstancow_blue": 100,
-	"slabs": 1100,   # 2026-11-03: balcony bands, a ledge every storey on the long faces (look check)
+	"slabs": 4797,   # 2026-12-26: 3997 for loggia stacks, balcony runs and roof silhouettes, +20 %.
 	"zelazna": 18000,  # 2026-12-14 photo rebuild of 11 slabs (spec zelazna.md exception: ~1,500 tris/block, +0 draw calls)
 	"pokorna2": 5000,
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
@@ -629,7 +629,7 @@ const BUDGET := {
 	"harczyk": 6800,  # 2026-11-24 Kamienica Harczyka: chamfered corner, mansard with dormers, balconies, three fronts
 	"sienkiewicza3": 3200,  # 2026-11-24 the 1950s arcade block opposite: piers, arcade, balustrade, passage
 	"pijana": 2200,  # 2026-11-08 PIJANA CZEREŚNIA kiosk (F): 1806 tris (octagon, drum, painted windows, deck rail, string lights)
-	"zodiak": 1500,  # 2026-11-19 neon star, string lights on three poles
+	"zodiak": 1467,  # 2026-12-26: 1222 with the rooflight row and pale upstand, +20 %.
 	"cmarsz": 2500,  # 2249 on 2026-12-24 with the roof plant
 	"aleje2": 3350,
 	"aleje4": 2150,  # L2 pre-build allowance for the documented Smolna 11 ground-floor refit.
@@ -637,7 +637,7 @@ const BUDGET := {
 	"sowa": 2300,  # L3 glass pavilion, west annex and link
 	"jerozolimskie6": 1700,  # L2 white end block
 	"brama": 100,  # equator and equator2 build only their signs on their street blocks (TOWERS on_block, 2026-11-26): no budget
-	"wiecha": 3700,  # 2026-11-19 night life (lit displays, awnings, kebab hatch, bulbs); 2026-11-22 the cafés' own lit bays, words and bulb strings (3,042)
+	"wiecha": 4215,  # 2026-12-26: 3512 with four distinct service roofs and terraces, +20 %.
 	"niecala7": 13000,  # 2026-11-26 Rezydencja Opera, Niecała 7 (F): the whole block on its mapped outline, stacked round balconies, pergola; +0 draw calls. 8000 → 11500 the same day: F asked for the balconies of the photos F sent (dish bowls, posts, hoops, a stack on every arc edge), 10930 tris; 13000 for the ivy and the geranium boxes (F, 12478 tris)
 	"warsztat_mirka": 10800,  # 2026-12-22 (was 4200): rebuilt on Emilii Plater (F), measured 9,013: the car tower with 17 cars, the drive-in bay, the hall with three lifts, the lot
 	"rynek_swieta": 58000,  # 2026-12-12 the Rynek at Christmas 2026: rink, light net from two masts (hoops, sleeves) to gold-poled light trees with a bulb festoon, 24 stalls, light trees, 4 arches, folk-baubled tree, angel; measured 53,043 tris; +0 draw calls (one mesh)
@@ -838,7 +838,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6700,  # Includes the staggered rooflight grid.
+	"kit_sampler": 7000,  # With the rooflight grid, hotel curtain, panel loggias and flat-roof parapets (2026-12-26).
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
