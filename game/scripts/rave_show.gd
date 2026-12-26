@@ -24,7 +24,7 @@ const OldTram := preload("res://scripts/old_tram.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 
-const NAME := "MOST WANTED"  # "most" is a bridge
+const NAME := "LEKKO TECHNO"  # F, 2026-12-26
 
 const BLACK := Color("#17171a")
 const CABINET := Color("#1c1c20")
@@ -40,8 +40,8 @@ const SKIN := Color("#a68f82")  # pale and tired, not tanned
 const STEPS := 52  # thirteen pictures a beat
 const BEATS := 4.0
 enum Move { MARCH, STOMP, PUMP, SLICE, SWING, KICK, FIST, HEAD, NOD, UP, FAN, PHONE, STILL, DJ, CARRY, SIT, REST, POINT,
-		GROOVE, SWEEP, TURN, COP_NOD, COP_DANCE }
-const MOVES := Move.COP_DANCE + 1
+		GROOVE, SWEEP, TURN, COP_NOD, COP_DANCE, COP_LOOK }
+const MOVES := Move.COP_DANCE + 1  # COP_LOOK is the officers' alone
 ## What a dancer wears, a bit each (the figure's own meaning for actor.gdshader's looks).
 const LOOK_TEE := 0
 const LOOK_CARGO := 1
@@ -70,7 +70,10 @@ const SHARE: Array[int] = [
 ## A figure made for one shot (dancer()'s third argument): the river police, and the pair that dances close to the lens.
 enum Kit { NONE, POLICE, GIRL, BOY,
 		ANGLER, GRANNY, COURIER, CLERK, UNCLE, FLAMINGO, BRIDE, TRACKSUIT }  # from ANGLER on: the odd ones, each with a body of their own
-const COP_MOVES: Array[int] = [Move.STILL, Move.COP_NOD, Move.COP_DANCE, Move.PUMP]
+const PER_BEAT := STEPS / BEATS
+const COP_TAKE := 156  ## pictures of the officers' take: twelve beats, the last four of them over and over
+const COP_ROW := 1000  ## their row in _kits: this plus the officer's number
+const PEEK := 1.2  ## the second officer's look at the first
 ## Where the two officers stand on the boat's deck.
 const DECK: Array[Vector3] = [Vector3(-0.3, 1.02, 1.95), Vector3(-0.3, 1.02, 3.25)]
 ## The river's level under this bridge.
@@ -102,7 +105,10 @@ var _front: OmniLight3D
 var _boat: Node3D
 var _beacon: Array[MeshInstance3D] = []
 var _boar: MultiMesh
+var _piglet: MultiMesh
+var _piglet_at := Transform3D.IDENTITY
 var _collar: MeshInstance3D
+var _grips: Array[MeshInstance3D] = []
 var _kits := {}  # Vector2i(kit, move) -> its pictures
 var _key: SpotLight3D
 var _river: ShaderMaterial
@@ -115,7 +121,6 @@ var _sky: ShaderMaterial
 var _far := false
 var _tubes: MultiMesh
 var _fence: MeshInstance3D
-var _bank_row: MeshInstance3D  ## Praga's lit houses beyond the water, behind the boat
 var _pier: MeshInstance3D  ## the dark pier over the inlet, only for lenses that look away from the stage
 var _clods: MultiMesh
 ## Crates by the bank: x, the way they face, z.
@@ -139,7 +144,6 @@ func setup(d: Dictionary, map: Node) -> void:
 	_build_lamps()
 	_build_people()
 	_build_boat()
-	_build_bank_row()
 	pose(0.0)
 	if OS.has_environment("AW_LENS_MAP"):
 		survey()
@@ -225,14 +229,7 @@ func _build_stage() -> void:
 	for i in 3:
 		b.block(Transform3D(Basis(Vector3.UP, 0.3 * i), Vector3(gx - 0.4 + 0.75 * i, _ground(gx, 4.4), 4.4 + 0.2 * i)), Vector3(0, 0.2, 0), Vector3(0.6, 0.4, 0.42), Models.fin(Color("#33405a") if i != 1 else Color("#6b2c2c")))
 	_add(b.s)
-	# The name, painted on a bed sheet and tied under the lamps' bar.
-	b = Body.new()
-	var sheet := Transform3D(Basis(Vector3.BACK, -0.015) * Basis(Vector3.RIGHT, 0.04), Vector3(0.0, g0 + 5.05, 1.24))
-	b.block(sheet, Vector3.ZERO, Vector3(4.6, 0.86, 0.02), Models.fin(Color("#8f897c")))
-	_letters(b, sheet * Transform3D(Basis.IDENTITY, Vector3(0, 0.27, 0.02)), NAME, 4.1, Color("#141212"), 0.02)
-	for x: float in [-2.25, -0.8, 0.8, 2.25]:
-		b.tube(sheet * Vector3(x, 0.42, 0), Vector3(x, g0 + 5.62, 1.2), 0.012, Models.fin(Color("#b9b3a4")))
-	_add(b.s)
+	_build_cloth(g0)
 	_build_sand()
 	_build_dirt()
 	# The loudspeakers' cones move with the kick.
@@ -247,6 +244,97 @@ func _build_stage() -> void:
 
 
 ## The bank here is trodden sand (the game has grass and a paved path): a sheet over the floor, its edge uneven.
+## The name over the stage: a black cloth tied to the lamps' bar by hand, creased and sagging, the words on it in white
+## spray paint (F, 2026-12-26). It hangs before the bar and the wires, so nothing crosses the letters.
+func _build_cloth(g0: float) -> void:
+	var wide := 6.6
+	var high := 1.7
+	var nx := 66
+	var ny := 16
+	var at := func(i: int, j: int) -> Vector3:
+		var u := i / float(nx)
+		var v := j / float(ny)
+		var tie := absf(sin(u * PI * 5.0))  # held at six places, hanging through between them
+		var y := g0 + 5.78 - v * high - 0.13 * tie * (1.0 - 0.6 * v) - 0.05 * sin(u * 4.0) * v
+		var fold := 0.05 * sin(u * 31.0 + v * 2.2) * (0.35 + 0.65 * v) + 0.035 * sin(u * 13.0 - v * 5.0) + 0.03 * sin(v * 9.0 + u * 7.0)
+		return Vector3((u - 0.5) * wide * (1.0 - 0.02 * v), y, 1.72 + fold)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in nx:
+		for j in ny:
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				st.set_uv(Vector2((i + q.x) / float(nx), (j + q.y) / float(ny)))
+				st.add_vertex(at.call(i + q.x, j + q.y))
+	st.index()
+	st.generate_normals()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(_spray(NAME))
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.emission_enabled = true  # enough to be read when the lamps are off
+	mat.emission_texture = mat.albedo_texture
+	mat.emission_energy_multiplier = 0.3
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+	var b := Body.new()
+	var rope := Models.fin(Color("#b9b3a4"))
+	for k in 6:
+		var top: Vector3 = at.call(roundi(k * nx / 5.0), 0)
+		b.tube(top + Vector3(0, -0.04, 0), Vector3(top.x + 0.05 * sin(k * 2.0), g0 + 6.0, 1.22), 0.014, rope)
+		b.block(Transform3D(Basis(Vector3.BACK, 0.5 * sin(k * 3.1)), top + Vector3(0.0, 0.0, 0.03)), Vector3.ZERO, Vector3(0.07, 0.09, 0.05), rope)
+	_add(b.s)
+
+
+## Words sprayed by one unsteady hand: soft round dabs along each letter's strokes, a mist beside them, some paint that ran.
+static func _spray(text: String) -> Image:
+	var size := Vector2i(1320, 340)
+	var img := Image.create(size.x, size.y, true, Image.FORMAT_RGB8)
+	img.fill(Color("#0b0b0d"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 138
+	var strokes := {
+		"L": [[0, 0, 0, 1, 0.62, 0.98]], "E": [[0.62, 0.02, 0, 0, 0, 1, 0.64, 0.98], [0, 0.5, 0.5, 0.47]],
+		"K": [[0, 0, 0.02, 1], [0.62, 0, 0.03, 0.56, 0.66, 1]], "T": [[-0.04, 0.03, 0.7, 0], [0.33, 0, 0.35, 1]],
+		"H": [[0, 0, 0, 1], [0.62, 0, 0.64, 1], [0, 0.52, 0.62, 0.48]], "N": [[0, 1, 0.02, 0, 0.6, 1, 0.62, 0]],
+		"O": [[0.33, 0, 0.1, 0.12, 0, 0.5, 0.1, 0.88, 0.33, 1, 0.56, 0.88, 0.66, 0.5, 0.56, 0.12, 0.3, 0.01]],
+		"C": [[0.62, 0.14, 0.36, 0, 0.1, 0.12, 0, 0.5, 0.1, 0.88, 0.36, 1, 0.64, 0.84]]}
+	var dab := func(c: Vector2, r: float, strength: float) -> void:
+		for y in range(maxi(0, int(c.y - r)), mini(size.y, int(c.y + r) + 1)):
+			for x in range(maxi(0, int(c.x - r)), mini(size.x, int(c.x + r) + 1)):
+				var a := smoothstep(1.0, 0.72, Vector2(x, y).distance_to(c) / r) * strength
+				if a > 0.0:
+					img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color("#eceae2"), a))
+	var x := 62.0
+	for ch in text:
+		if ch == " ":
+			x += 58.0
+			continue
+		var h := 218.0 + rng.randf_range(-12.0, 12.0)
+		var o := Vector2(x, 58.0 + rng.randf_range(-10.0, 10.0))
+		var tilt := rng.randf_range(-0.05, 0.05)
+		for line: Array in strokes[ch]:
+			var last := Vector2.ZERO
+			for k in range(0, line.size(), 2):
+				var p := (Vector2(float(line[k]) * 124.0, float(line[k + 1]) * h) + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-4.0, 4.0))).rotated(tilt) + o
+				if k > 0:
+					var n := int(last.distance_to(p) / 5.0) + 1
+					for i in n:
+						var c := last.lerp(p, i / float(n))
+						dab.call(c, 14.5 + rng.randf_range(-1.0, 1.0), 0.85)
+						if rng.randf() < 0.5:  # the mist
+							dab.call(c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(14.0, 30.0), rng.randf_range(1.2, 2.6), 0.55)
+				last = p
+			if rng.randf() < 0.6:  # it ran
+				var long := rng.randf_range(16.0, 46.0)
+				for i in int(long / 3.0):
+					dab.call(last + Vector2(0, 8.0 + i * 3.0), 3.6 - 1.4 * i * 3.0 / long, 0.9)
+		x += 124.0 * 0.66 + 27.0
+	img.generate_mipmaps()
+	return img
+
+
 func _build_sand() -> void:
 	var s := Models.Shape.new()
 	var step := 0.75
@@ -268,7 +356,8 @@ func _build_sand() -> void:
 			var f := Models.fin(Color("#322f2b").lerp(Color("#4a463f"), tone).lerp(Color("#3c5232"), 0.75 * smoothstep(0.6, 1.05, edge)))
 			s.tri(p[0], p[1], p[2], f, Vector3.UP)
 			s.tri(p[0], p[2], p[3], f, Vector3.UP)
-	# The drawn roads are pulled towards the camera (ground.gdshader): so is the sand that covers one.
+	# Not pulled towards the camera like the city's ground: that hid everybody's feet and shins (F, 2026-12-26). The city's
+	# own ground is left out under it instead (_clear_ground).
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
 varying vec3 at;
@@ -294,9 +383,6 @@ void vertex() {
 	at = VERTEX;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * view;
-	view.z += min(1.0, -view.z * 0.25);
-	vec4 near = PROJECTION_MATRIX * view;  // its depth only: a lens would move the sheet itself
-	POSITION.z = near.z / near.w * POSITION.w;
 }
 void fragment() {
 	// Trodden sand: lumps and boot prints, only damp where it lies low, so it never shines in the lamps' colour.
@@ -412,12 +498,13 @@ func _build_bank(mat: ShaderMaterial) -> void:
 render_mode unshaded;
 uniform vec3 glow = vec3(0.0);
 uniform vec3 blue = vec3(0.0);
+uniform vec2 boat = vec2(6.0, 46.5);
 varying vec3 at;
 void vertex() {
 	at = VERTEX;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * view;
-	view.z += min(mix(0.6, 2.4, smoothstep(5.0, 9.0, length(VERTEX.xz - vec2(6.0, 46.5)))), -view.z * 0.2);
+	view.z += min(mix(0.6, 2.4, smoothstep(5.0, 9.0, length(VERTEX.xz - boat))), -view.z * 0.2);
 	vec4 near = PROJECTION_MATRIX * view;
 	POSITION.z = near.z / near.w * POSITION.w;
 }
@@ -428,7 +515,7 @@ void fragment() {
 	float bank = smoothstep(62.0, 39.0, at.z);  // the rave's red lies on the water in broken strips
 	float gusts = 0.5 + 0.5 * sin(p.x * 0.31 + 2.0 * sin(p.y * 0.17)) * sin(p.y * 0.43 + p.x * 0.12 + TIME * 0.15);  // calm water between them
 	float tide = 0.5 + 0.5 * sin(p.x * 0.23 - p.y * 0.4 + TIME * 0.3);
-	ALBEDO = vec3(0.0016, 0.0032, 0.006) * (1.0 + tide) + crest * gusts * gusts * (vec3(0.004, 0.008, 0.014) + glow * bank * smoothstep(20.0, 4.0, abs(p.x)) * 0.45 + blue * 0.6 * smoothstep(18.0, 3.0, length(p - vec2(6.0, 46.5))));
+	ALBEDO = vec3(0.0016, 0.0032, 0.006) * (1.0 + tide) + crest * gusts * gusts * (vec3(0.004, 0.008, 0.014) + glow * bank * smoothstep(20.0, 4.0, abs(p.x)) * 0.45 + blue * 0.6 * smoothstep(18.0, 3.0, length(p - boat)));
 }"""
 	_river = ShaderMaterial.new()
 	_river.shader = sh
@@ -664,7 +751,7 @@ func _pose_lamps(beats: float) -> void:
 		_key.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(l[4])) * Basis(Vector3.RIGHT, deg_to_rad(l[5]) - 0.12), Vector3(l[1] + 0.8, l[2] + 1.0, l[3]))
 		_key.light_energy = (2.4 if dropped else 1.6) * l[9] * (0.6 if broken else 0.1 + 0.9 * _hit(beats, 1.4))
 		# The officers stand in white light until the drop: then the rave's red reaches them.
-		_key.light_color = Color("#ff5a45") if dropped and l[8] > 0.0 else Color("#e4e9ff")
+		_key.light_color = Color("#e4e9ff").lerp(Color("#ff5a45"), smoothstep(1.0, 1.5, into) if l[8] > 0.0 else 0.0)
 	# The river police's searchlight in the break: across the crowd, once, slowly.
 	var look := -1.0
 	if broken:
@@ -698,7 +785,7 @@ func _pose_lamps(beats: float) -> void:
 		_haze.set_instance_transform(9 + i, Transform3D(Basis.from_scale(size * lerpf(0.25, 1.0, near)), lamp + Vector3(0, [0.0, 0.6, -6.5][i], 0)))
 		var c: Color = [Color("#eaf2ff"), Color("#2f63ff"), Color("#2f63ff")][i]
 		var a: float = [2.2 if broken else 0.5, 1.7 if blue else 0.15, 0.7 if blue else 0.05][i]
-		_haze.set_instance_color(9 + i, Color(c, a * lerpf(0.3 if i == 0 else 0.05, 1.0, near) if _boat != null and _boat.visible else 0.0))
+		_haze.set_instance_color(9 + i, Color(c, a * lerpf(0.3 if i == 0 else 0.05, 1.0, near) if _boat != null and _boat.visible and into >= 0.0 else 0.0))
 	_pose_dirt(beats, kick, broken, dropped, into)
 	for i in 9:
 		var z := 3.0 + 3.6 * i
@@ -822,6 +909,8 @@ func _build_dirt() -> void:
 				x = float(l[1]) + rng.randf_range(-1.3, 1.3)
 				z = float(l[3]) - rng.randf_range(0.9, 4.0)
 		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.BACK, PI * 0.5), Vector3(x, _ground(x, z) + SAND + 0.05, z))
+		if (spec.get("lens", []) as Array).any(func(l: Array) -> bool: return float(l[2]) < 8.0 and Vector2(l[1], l[3]).distance_to(Vector2(x, z)) < 2.2):
+			continue  # a can at the lens is a white lump
 		match i % 5:
 			0, 1:
 				b.turned(at, [[-0.07, 0.0, 0.0], [-0.07, 0.036, 0.036], [0.07, 0.036, 0.036], [0.07, 0.0, 0.0]], 6, Models.fin([Color("#b9bcc4"), Color("#a3262a"), Color("#c79a2b"), Color("#2f6a3c")][rng.randi() % 4]))
@@ -924,7 +1013,7 @@ func _build_puddles(rng: RandomNumberGenerator) -> void:
 void vertex() {
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * view;
-	view.z += min(1.03, -view.z * 0.27);  // as the mud under it
+	view.z += min(0.02, -view.z * 0.01);  // just over the sand
 	vec4 near = PROJECTION_MATRIX * view;
 	POSITION.z = near.z / near.w * POSITION.w;
 }
@@ -966,7 +1055,7 @@ func _pose_dirt(beats: float, kick: float, broken: bool, dropped: bool, into: fl
 		_haze.set_instance_transform(HAZE_JET + i, Transform3D(Basis.from_scale(Vector3.ONE * (1.2 + 4.5 * h)), Vector3(side * (8.0 + 0.8 * h), 1.2 + (2.0 + 0.9 * (i / 2)) * sqrt(h) * 1.5, 5.2)))
 		_haze.set_instance_color(HAZE_JET + i, Color(Color("#e8e4e0"), 0.2 * (1.0 - h) if age > 0.0 else 0.0))
 	_river.set_shader_parameter(&"glow", Vector3(1.0, 0.3, 0.2) * (0.01 if broken else 0.05 + 0.07 * kick))
-	_river.set_shader_parameter(&"blue", Vector3(0.1, 0.25, 1.0) * (0.9 if _boat != null and _boat.visible and int(beats * 2.0) % 2 == 0 else 0.0))
+	_river.set_shader_parameter(&"blue", Vector3(0.1, 0.25, 1.0) * (0.9 if _boat != null and _boat.visible and beats / 4.0 >= float(spec.get("break", 4)) and int(beats * 2.0) % 2 == 0 else 0.0))
 
 
 # --- people -------------------------------------------------------------------------------------
@@ -982,256 +1071,24 @@ static func _snap(keys: Array[Vector3], u: float) -> Vector3:
 
 ## One picture of a four-beat phrase. Keep planted ankles in floor space. For the dancing
 ## arms, key the wrists in the trunk's frame so a turn carries the elbows past the ribs.
-static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
+## `mixed` is a pose to build instead of the move's own (_cop_stance()).
+static func dancer(move: int, k: int, kit := Kit.NONE, mixed := {}) -> Models.Shape:
 	var b := Body.new()
-	var u := float(k) / STEPS * BEATS
-	var beat := floori(u)
-	var f := u - beat
-	var bar := TAU * u / BEATS
-	var bounce := TAU * u
-	# A short compression straddles the kick. The lamps' instantaneous _hit would pop here.
-	var down := pow(0.5 + 0.5 * cos(bounce), 1.5)
-	var half := sin(PI * u)
-	var arc := sin(PI * f)
-	arc *= 0.6 + 0.4 * arc
-	var free := 1 - beat % 2
-	var weight := half * (1.0 + 0.08 * cos(bar))
-	var trail := sin(PI * (u - 0.13))
-	var hips := Vector3(0.05 * weight, 0.95 - 0.055 * down, 0)
-	var turn := Vector3(0, 0.16 * half, -0.045 * weight)
-	var lean := -6.0 - 6.0 * down
-	var nod := -4.0 - 12.0 * pow(0.5 + 0.5 * cos(bounce - 0.48), 2.0)
-	var feet: Array[Vector3] = [Vector3(0.15, 0.105, 0.03), Vector3(-0.15, 0.105, 0.03)]
-	var pitch: Array[float] = [0.0, 0.0]
-	var hands: Array[Vector3] = [Vector3(0.3, 1.12, -0.24), Vector3(-0.3, 1.12, -0.24)]
-	var pole: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-	var local_arms := false
-	var long := true
-	var phone := false
-	var up := maxf(half, 0.0)
-	var other := maxf(-half, 0.0)
-	match move:
-		Move.MARCH, Move.COP_DANCE:
-			# A 2.04–3.88. Spring off the ball of the supporting foot, catch the body
-			# on it again while the other knee is still high, then change feet.
-			var formal := move == Move.COP_DANCE
-			var hop := pow(maxf(0.0, sin(TAU * (f - 0.04))), 2.0)
-			var lift := arc * (0.41 if formal else 0.415 + 0.024 * sin(bar))
-			hips = Vector3(0.105 * half, 0.961 - 0.082 * down + 0.032 * hop - 0.044 * arc * arc, 0.025 * arc)
-			feet = [Vector3(0.12, 0.105, 0), Vector3(-0.12, 0.105, 0)]
-			feet[beat % 2].y += 0.047 * hop
-			pitch[beat % 2] = 0.16 * hop
-			feet[free] += Vector3(0.028 * half, lift, -(0.16 + 0.085 * sin(bounce)) * arc)
-			pitch[free] = 0.77 * arc
-			turn = Vector3(0, 0.22 * half, -0.065 * half)
-			lean = -2.0 - 13.0 * arc * arc
-			nod = 2.0 - 13.0 * arc * arc - 3.0 * sin(bar)
-			local_arms = true
-			if formal:
-				turn *= 0.18
-				lean = -1.0
-				nod = 0.0
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				if formal:
-					hands[i] = Vector3(s * 0.292, 0.075, -0.143 - 0.035 * s * trail)
-					pole[i] = Vector3(s * 0.4, -0.6, 0.8)
-				else:
-					# Both elbows drive together. Round the corners of the stroke and
-					# let one fist trail the other by a picture over the raised knee.
-					var stroke := bounce - 0.46 * i
-					var forward := 0.5 - 0.5 * cos(stroke)
-					hands[i] = Vector3(s * (0.35 - 0.135 * forward * forward),
-							0.22 - 0.13 * cos(stroke + 0.45) + 0.032 * s * trail, 0.064 - 0.35 * forward)
-					pole[i] = Vector3(s * (1.0 + 0.19 * sin(stroke)), -0.21 + 0.35 * sin(stroke), 0.66)
-		Move.STOMP, Move.SWEEP, Move.TURN:
-			# B 0.24–2.08 and 7.56–9.40. Keep the outside boot down for two
-			# kicks. The other lands close on the first, wide on the second.
-			var wide := 0.33 if move == Move.SWEEP else 0.295
-			var side := 1.0 if beat < 2 else -1.0
-			var across := sin(bar)
-			var shift := across * (1.35 - 0.35 * across * across)
-			var close := 0.5 - 0.5 * cos(PI * u)
-			var inward := beat % 2 == 0
-			free = 1 if beat < 2 else 0
-			feet = [Vector3(wide, 0.105, 0), Vector3(-wide, 0.105, 0)]
-			feet[free] += Vector3(side * (wide + 0.025) * close, (0.2 if inward else 0.105) * arc, -0.07 * close)
-			pitch[free] = (0.48 if inward else 0.28) * arc
-			hips = Vector3((wide - 0.055) * shift, 0.9 - 0.078 * down, 0.035 - 0.045 * close)
-			turn = Vector3(0, -0.55 * sin(bar - 0.62), -0.16 * shift)
-			lean = -9.0 - 8.0 * down - 3.0 * across
-			local_arms = true
-			if move == Move.SWEEP:
-				hips.y -= 0.043
-				turn.z *= 1.45
-			elif move == Move.TURN:
-				# Step forward and face across the floor on the inside tap.
-				feet[free].z -= 0.16 * close
-				hips.z -= 0.09 * close
-				turn.y = -0.26 - 0.65 * sin(bar - 0.52)
-				lean -= 3.0 * shift
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				var t := u - 0.12 - 2.0 * i
-				var swing: Vector3
-				if move == Move.SWEEP:
-					# B 8.72 and C 8.12. Only one arm opens all the way each bar.
-					swing = _snap([Vector3(0.34, 0.08, -0.16), Vector3(0.24, 0.23, -0.32),
-							Vector3(0.4, 0.10, 0.025), Vector3(0.73, 0.48, -0.08)], t)
-					if i == 0:
-						swing = swing.lerp(Vector3(0.31, 0.14, -0.19), 0.55)
-				elif move == Move.TURN:
-					swing = _snap([Vector3(0.22, 0.23, -0.31), Vector3(0.39, 0.05, 0.12),
-							Vector3(0.31, 0.10, 0.06), Vector3(0.47, 0.34, -0.26)], t)
-				else:
-					swing = _snap([Vector3(0.08, 0.28, -0.31), Vector3(0.38, 0.01, -0.13),
-							Vector3(0.405, 0.10, -0.02), Vector3(0.15, 0.32, -0.35)], t)
-				hands[i] = Vector3(s * swing.x, swing.y + 0.036 * sin(bar + i), swing.z)
-				pole[i] = Vector3(s * 0.85, -0.52, 0.72)
-		Move.SLICE, Move.SWING, Move.KICK:
-			# B 9.36–11.20. Change legs on every kick. Let the unloaded knee
-			# fold in, with the heel flicking out late on the wider variation.
-			var flick := move == Move.KICK
-			var width := 0.19 if move == Move.SLICE else 0.245
-			hips = Vector3((width - 0.045) * weight, 0.913 - 0.073 * down, 0.018 * arc)
-			feet = [Vector3(width, 0.105, 0.015), Vector3(-width, 0.105, 0.015)]
-			feet[free] += Vector3(0.085 * half, (0.235 if flick else 0.125) * arc, -0.075 * arc)
-			pitch[free] = 0.36 * arc
-			if flick:
-				var out := smoothstep(0.22, 0.72, f) * arc * arc
-				feet[free] += Vector3((-0.18 if free == 0 else 0.18) * out, 0, -0.22 * out)
-				pitch[free] -= 0.69 * out
-				long = false
-			turn = Vector3(0, (0.47 if move == Move.SWING else 0.32) * half, -0.14 * weight)
-			lean = -8.0 - 7.0 * down + 2.0 * sin(bar)
-			local_arms = true
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				var reach := 0.5 + 0.5 * s * trail
-				var wrist: Vector3
-				if move == Move.SLICE:
-					wrist = Vector3(0.35 - 0.425 * reach * reach, 0.08 + 0.29 * reach, -0.08 - 0.26 * reach)
-				elif move == Move.SWING:
-					wrist = Vector3(0.74 - 0.54 * reach, 0.43 - 0.18 * sin(reach * PI), -0.055 - 0.245 * reach)
-				else:
-					wrist = Vector3(0.36 - 0.17 * reach * reach, 0.07 + 0.18 * reach, 0.08 - 0.4 * reach)
-				hands[i] = Vector3(s * wrist.x, wrist.y + 0.047 * sin(bar + i), wrist.z)
-				pole[i] = Vector3(s * 0.84, -0.5, 0.68)
-		Move.NOD, Move.GROOVE, Move.PUMP, Move.FIST, Move.UP:
-			# B 16.68–18.52, reduced to a two-step. The chin dips first and the
-			# shoulder follows. Save a single high accent for the drop.
-			var small := move == Move.NOD
-			var shrug := 0.5 + 0.5 * cos(bounce - 1.05)
-			hips = Vector3(0.097 * weight, 0.955 - (0.034 if small else 0.055) * down, 0)
-			feet[free] += Vector3(0.027 * half, (0.043 if small else 0.073) * arc, -0.035 * arc)
-			pitch[free] = 0.13 * arc
-			turn = Vector3(0, (0.11 if small else 0.21) * half, -0.07 * trail + 0.04 * shrug)
-			lean = -5.0 - 5.0 * shrug
-			nod = -4.0 - (17.0 if small else 11.0) * down
-			local_arms = true
-			long = small or move == Move.GROOVE
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				var curl := 0.5 + 0.5 * s * trail
-				var accent := 0.0
-				if move == Move.GROOVE:
-					# Every other step both fists come in together, then the elbows pull back.
-					curl = 0.5 + 0.5 * cos(PI * (u - 0.12 - 0.08 * i))
-					accent = 0.24 * curl
-				elif move == Move.PUMP:
-					accent = curl * (0.62 + 0.38 * sin(bar))
-				elif move == Move.FIST and i == 0:
-					accent = pow(0.5 + 0.5 * sin(bar - 0.3), 3.0)
-				elif move == Move.UP and i == 1:
-					accent = 1.23 * pow(0.5 - 0.5 * cos(bar - 0.38), 2.0)
-				var bend := (0.045 if small else 0.14) * curl
-				hands[i] = Vector3(s * (0.31 - 0.05 * curl), 0.015 + bend + 0.019 * s + 0.46 * accent,
-						-0.095 - bend - 0.13 * accent)
-				pole[i] = Vector3(s * 0.48, -0.68, 0.74 - 0.8 * accent)
-		Move.COP_NOD:
-			var give := pow(0.5 + 0.5 * cos(bounce - 1.15), 2.0)
-			hips = Vector3(0.012 * give, 0.973 - 0.012 * give, 0)
-			turn = Vector3(0, 0.025 * give, -0.038 * give)
-			lean = -1.8 * give
-			nod = -10.0 * down
-			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
-			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
-		Move.HEAD:  # hands behind the head, the hips go round
-			hips = Vector3(0.11 * sin(PI * u * 0.5), 0.93 - 0.05 * down, 0.05 * cos(PI * u * 0.5))
-			feet = [Vector3(0.19, 0.105, 0.0), Vector3(-0.19, 0.105, 0.0)]
-			turn = Vector3(0, 0.25 * sin(PI * u * 0.5), -0.1 * sin(PI * u * 0.5))
-			local_arms = true
-			hands = [Vector3(0.14, 0.68, 0.17), Vector3(-0.14, 0.68, 0.17)]
-			pole = [Vector3(1.0, 0.5, -0.3), Vector3(-1.0, 0.5, -0.3)]
-			lean = 2.0 - 4.0 * down
-			nod = 6.0 - 12.0 * down
-		Move.FAN:  # a big black fan cracked open over the head
-			hips = Vector3(half * 0.1, 0.95 - 0.05 * down, 0)
-			feet = [Vector3(0.17, 0.105 + 0.08 * other, 0.0), Vector3(-0.17, 0.105 + 0.08 * up, 0.0)]
-			turn = Vector3(0, half * 0.2, 0)
-			hands = [Vector3(0.36 + 0.07 * sin(TAU * u), 1.74, -0.22), Vector3(-0.32, 1.2 + 0.1 * half, -0.24)]
-		Move.PHONE:
-			hips.y = 0.975 - 0.02 * down
-			lean = -2.0
-			nod = 4.0
-			turn.y = 0.0
-			hands = [Vector3(0.16, 1.795, -0.31), Vector3(-0.25, 1.05, -0.2)]
-			phone = true
-		Move.STILL:
-			hips = Vector3(0, 0.975, 0)
-			turn = Vector3.ZERO
-			lean = 0.0
-			nod = 0.0
-			hands = [Vector3(0.27, 0.84, -0.03), Vector3(-0.27, 0.84, -0.03)]
-		Move.DJ:
-			hips.y = 0.965 - 0.06 * down
-			lean = -9.0 - 4.0 * down
-			nod = 2.0 - 15.0 * down
-			feet[free].y += 0.07 * arc
-			var wave := smoothstep(-0.72, 0.72, -sin(bar))
-			hands = [Vector3(0.46, 1.13, -0.42).lerp(Vector3(0.34, 1.84 - 0.08 * down, -0.2), wave),
-					Vector3(-0.18 + 0.08 * half, 1.14 + 0.03 * half, -0.46)]
-			pole[0] = Vector3(0.85, -0.6, 0.2)
-		Move.CARRY:
-			hips = Vector3(0, 0.965 - 0.04 * down, 0)
-			turn = Vector3.ZERO
-			lean = 0.0
-			nod = 0.0
-			feet = [Vector3(0.18, 0.105 + 0.05 * up, 0.0), Vector3(-0.18, 0.105 + 0.05 * other, 0.0)]
-			hands = [Vector3(0.2, 1.3, -0.3), Vector3(-0.2, 1.3, -0.3)]
-		Move.SIT:  # on somebody's shoulders: the origin is the seat
-			hips = Vector3(0, 0.1 - 0.04 * down, 0.04)
-			feet = [Vector3(0.17, -0.36 - 0.04 * down, -0.26), Vector3(-0.17, -0.36 - 0.04 * down, -0.26)]
-			pitch = [0.4, 0.4]
-			turn = Vector3(0, half * 0.25, 0.1 * half)
-			hands = [Vector3(0.34, 0.918 - 0.248 * (1.0 - down), -0.2), _snap([Vector3(-0.3, 0.86, -0.28), Vector3(-0.55, 0.9, -0.1), Vector3(-0.14, 0.72, -0.35), Vector3(-0.55, 0.9, -0.1)], u)]
-			pole = [Vector3(1.0, 0.0, -0.4), Vector3(-1.0, 0.0, -0.4)]
-			lean = 4.0
-			nod = 4.0 - 8.0 * down
-		Move.REST:  # on a crate, elbows on the knees
-			hips = Vector3(0, 0.52, 0.1)
-			feet = [Vector3(0.24, 0.105, -0.34), Vector3(-0.24, 0.105 + 0.04 * arc, -0.34)]
-			turn = Vector3.ZERO
-			lean = -34.0 - 2.0 * down
-			nod = 14.0 - 12.0 * down
-			hands = [Vector3(0.12, 0.72, -0.5), Vector3(-0.12, 0.72, -0.5)]
-		Move.POINT:  # hardly moves his feet: two fingers count the beat out at the loudspeakers
-			hips = Vector3(half * 0.06, 0.96 - 0.05 * down, 0)
-			feet[free].y += 0.05 * arc
-			turn = Vector3(0, half * 0.24, -half * 0.05)
-			lean = -5.0 - 5.0 * down
-			nod = -14.0 * down
-			hands = [_snap([Vector3(0.24, 1.3, -0.5), Vector3(0.3, 1.06, -0.36), Vector3(0.16, 1.32, -0.52), Vector3(0.3, 1.06, -0.36)], u),
-					_snap([Vector3(-0.3, 1.06, -0.36), Vector3(-0.24, 1.3, -0.5), Vector3(-0.3, 1.06, -0.36), Vector3(-0.16, 1.32, -0.52)], u)]
-			pole = [Vector3(0.5, -1.0, 0.3), Vector3(-0.5, -1.0, 0.3)]
-	if local_arms:
-		var torso := Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean))
-		for i in 2:
-			hands[i] = hips + torso * hands[i]
-			pole[i] = torso * pole[i]
+	var p := mixed if not mixed.is_empty() else _stance(move, k)
+	var hips: Vector3 = p["hips"]
+	var turn: Vector3 = p["turn"]
+	var lean: float = p["lean"]
+	var nod: float = p["nod"]
+	var feet: Array[Vector3] = p["feet"]
+	var pitch: Array[float] = p["pitch"]
+	var hands: Array[Vector3] = p["hands"]
+	var pole: Array[Vector3] = p["pole"]
+	var phone := move == Move.PHONE
+	var u: float = p["u"]
+	var half: float = p["half"]
+	var arc: float = p["arc"]
 	if kit >= Kit.ANGLER:
-		_odd(b, kit, {"move": move, "u": u, "half": half, "arc": arc, "down": down, "hips": hips, "turn": turn, "lean": lean, "nod": nod,
-				"feet": feet, "pitch": pitch, "hands": hands, "pole": pole})
+		_odd(b, kit, p)
 		return b.s
 	var black := Models.fin(BLACK)
 	var skin := Models.fin(SKIN)
@@ -1277,7 +1134,7 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 		b.block(Transform3D(Basis(Vector3.RIGHT, -float(pitch[i])), feet[i]), Vector3(0, -0.095, -0.065), Vector3(0.135, 0.035, 0.31), sole)
 	RiderModels._pelvis(b, pelvis, black)
 	var chest := Transform3D(Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
-	var neck := Transform3D(Basis.from_euler(turn * 0.3) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3 + nod)), chest * Vector3(0, 0.52, 0))
+	var neck := Transform3D(Basis.from_euler(turn * 0.3) * Basis(Vector3.UP, float(p["look"])) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3 + nod)), chest * Vector3(0, 0.52, 0))
 	var top := RiderModels.skull(neck) if officer else neck
 	var fitted := Models.fin(Color.WHITE, Models.PAINT, Models.NOT_LOOK + LOOK_BARE)
 	var tee := Models.fin(Color.WHITE, Models.PAINT, 0.0 if close else Models.LOOK + LOOK_TEE)
@@ -1442,15 +1299,291 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 		b.block(top, Vector3(0, 0.289, 0.0), Vector3(0.154, 0.014, 0.028), black)
 	return b.s
 
+## A move's pose at picture k: the hips, turn (rad), lean, nod (degrees), the head's own turn, ankles, wrists, elbow poles.
+static func _stance(move: int, k: int) -> Dictionary:
+	var u := float(k) / STEPS * BEATS
+	var beat := floori(u)
+	var f := u - beat
+	var bar := TAU * u / BEATS
+	var bounce := TAU * u
+	# A short compression straddles the kick. The lamps' instantaneous _hit would pop here.
+	var down := pow(0.5 + 0.5 * cos(bounce), 1.5)
+	var half := sin(PI * u)
+	var arc := sin(PI * f)
+	arc *= 0.6 + 0.4 * arc
+	var free := 1 - beat % 2
+	var weight := half * (1.0 + 0.08 * cos(bar))
+	var trail := sin(PI * (u - 0.13))
+	var hips := Vector3(0.05 * weight, 0.95 - 0.055 * down, 0)
+	var turn := Vector3(0, 0.16 * half, -0.045 * weight)
+	var lean := -6.0 - 6.0 * down
+	var nod := -4.0 - 12.0 * pow(0.5 + 0.5 * cos(bounce - 0.48), 2.0)
+	var feet: Array[Vector3] = [Vector3(0.15, 0.105, 0.03), Vector3(-0.15, 0.105, 0.03)]
+	var pitch: Array[float] = [0.0, 0.0]
+	var hands: Array[Vector3] = [Vector3(0.3, 1.12, -0.24), Vector3(-0.3, 1.12, -0.24)]
+	var pole: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var local_arms := false
+	var up := maxf(half, 0.0)
+	var other := maxf(-half, 0.0)
+	match move:
+		Move.MARCH, Move.COP_DANCE:
+			# A 2.04–3.88. Spring off the ball of the supporting foot, catch the body
+			# on it again while the other knee is still high, then change feet.
+			var formal := move == Move.COP_DANCE
+			var hop := pow(maxf(0.0, sin(TAU * (f - 0.04))), 2.0)
+			var lift := arc * (0.41 if formal else 0.415 + 0.024 * sin(bar))
+			hips = Vector3(0.105 * half, 0.961 - 0.082 * down + 0.032 * hop - 0.044 * arc * arc, 0.025 * arc)
+			feet = [Vector3(0.12, 0.105, 0), Vector3(-0.12, 0.105, 0)]
+			feet[beat % 2].y += 0.047 * hop
+			pitch[beat % 2] = 0.16 * hop
+			feet[free] += Vector3(0.028 * half, lift, -(0.16 + 0.085 * sin(bounce)) * arc)
+			pitch[free] = 0.77 * arc
+			turn = Vector3(0, 0.22 * half, -0.065 * half)
+			lean = -2.0 - 13.0 * arc * arc
+			nod = 2.0 - 13.0 * arc * arc - 3.0 * sin(bar)
+			local_arms = true
+			if formal:
+				turn *= 0.18
+				lean = -1.0
+				nod = 0.0
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				if formal:
+					hands[i] = Vector3(s * 0.292, 0.075, -0.143 - 0.035 * s * trail)
+					pole[i] = Vector3(s * 0.4, -0.6, 0.8)
+				else:
+					# Both elbows drive together. Round the corners of the stroke and
+					# let one fist trail the other by a picture over the raised knee.
+					var stroke := bounce - 0.46 * i
+					var forward := 0.5 - 0.5 * cos(stroke)
+					hands[i] = Vector3(s * (0.35 - 0.135 * forward * forward),
+							0.22 - 0.13 * cos(stroke + 0.45) + 0.032 * s * trail, 0.064 - 0.35 * forward)
+					pole[i] = Vector3(s * (1.0 + 0.19 * sin(stroke)), -0.21 + 0.35 * sin(stroke), 0.66)
+		Move.STOMP, Move.SWEEP, Move.TURN:
+			# B 0.24–2.08 and 7.56–9.40. Keep the outside boot down for two
+			# kicks. The other lands close on the first, wide on the second.
+			var wide := 0.33 if move == Move.SWEEP else 0.295
+			var side := 1.0 if beat < 2 else -1.0
+			var across := sin(bar)
+			var shift := across * (1.35 - 0.35 * across * across)
+			var close := 0.5 - 0.5 * cos(PI * u)
+			var inward := beat % 2 == 0
+			free = 1 if beat < 2 else 0
+			feet = [Vector3(wide, 0.105, 0), Vector3(-wide, 0.105, 0)]
+			feet[free] += Vector3(side * (wide + 0.025) * close, (0.2 if inward else 0.105) * arc, -0.07 * close)
+			pitch[free] = (0.48 if inward else 0.28) * arc
+			hips = Vector3((wide - 0.055) * shift, 0.9 - 0.078 * down, 0.035 - 0.045 * close)
+			turn = Vector3(0, -0.55 * sin(bar - 0.62), -0.16 * shift)
+			lean = -9.0 - 8.0 * down - 3.0 * across
+			local_arms = true
+			if move == Move.SWEEP:
+				hips.y -= 0.043
+				turn.z *= 1.45
+			elif move == Move.TURN:
+				# Step forward and face across the floor on the inside tap.
+				feet[free].z -= 0.16 * close
+				hips.z -= 0.09 * close
+				turn.y = -0.26 - 0.65 * sin(bar - 0.52)
+				lean -= 3.0 * shift
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				var t := u - 0.12 - 2.0 * i
+				var swing: Vector3
+				if move == Move.SWEEP:
+					# B 8.72 and C 8.12. Only one arm opens all the way each bar.
+					swing = _snap([Vector3(0.34, 0.08, -0.16), Vector3(0.24, 0.23, -0.32),
+							Vector3(0.4, 0.10, 0.025), Vector3(0.73, 0.48, -0.08)], t)
+					if i == 0:
+						swing = swing.lerp(Vector3(0.31, 0.14, -0.19), 0.55)
+				elif move == Move.TURN:
+					swing = _snap([Vector3(0.22, 0.23, -0.31), Vector3(0.39, 0.05, 0.12),
+							Vector3(0.31, 0.10, 0.06), Vector3(0.47, 0.34, -0.26)], t)
+				else:
+					swing = _snap([Vector3(0.08, 0.28, -0.31), Vector3(0.38, 0.01, -0.13),
+							Vector3(0.405, 0.10, -0.02), Vector3(0.15, 0.32, -0.35)], t)
+				hands[i] = Vector3(s * swing.x, swing.y + 0.036 * sin(bar + i), swing.z)
+				pole[i] = Vector3(s * 0.85, -0.52, 0.72)
+		Move.SLICE, Move.SWING, Move.KICK:
+			# B 9.36–11.20. Change legs on every kick. Let the unloaded knee
+			# fold in, with the heel flicking out late on the wider variation.
+			var flick := move == Move.KICK
+			var width := 0.19 if move == Move.SLICE else 0.245
+			hips = Vector3((width - 0.045) * weight, 0.913 - 0.073 * down, 0.018 * arc)
+			feet = [Vector3(width, 0.105, 0.015), Vector3(-width, 0.105, 0.015)]
+			feet[free] += Vector3(0.085 * half, (0.235 if flick else 0.125) * arc, -0.075 * arc)
+			pitch[free] = 0.36 * arc
+			if flick:
+				var out := smoothstep(0.22, 0.72, f) * arc * arc
+				feet[free] += Vector3((-0.18 if free == 0 else 0.18) * out, 0, -0.22 * out)
+				pitch[free] -= 0.69 * out
+			turn = Vector3(0, (0.47 if move == Move.SWING else 0.32) * half, -0.14 * weight)
+			lean = -8.0 - 7.0 * down + 2.0 * sin(bar)
+			local_arms = true
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				var reach := 0.5 + 0.5 * s * trail
+				var wrist: Vector3
+				if move == Move.SLICE:
+					wrist = Vector3(0.35 - 0.425 * reach * reach, 0.08 + 0.29 * reach, -0.08 - 0.26 * reach)
+				elif move == Move.SWING:
+					wrist = Vector3(0.74 - 0.54 * reach, 0.43 - 0.18 * sin(reach * PI), -0.055 - 0.245 * reach)
+				else:
+					wrist = Vector3(0.36 - 0.17 * reach * reach, 0.07 + 0.18 * reach, 0.08 - 0.4 * reach)
+				hands[i] = Vector3(s * wrist.x, wrist.y + 0.047 * sin(bar + i), wrist.z)
+				pole[i] = Vector3(s * 0.84, -0.5, 0.68)
+		Move.NOD, Move.GROOVE, Move.PUMP, Move.FIST, Move.UP:
+			# B 16.68–18.52, reduced to a two-step. The chin dips first and the
+			# shoulder follows. Save a single high accent for the drop.
+			var small := move == Move.NOD
+			var shrug := 0.5 + 0.5 * cos(bounce - 1.05)
+			hips = Vector3(0.097 * weight, 0.955 - (0.034 if small else 0.055) * down, 0)
+			feet[free] += Vector3(0.027 * half, (0.043 if small else 0.073) * arc, -0.035 * arc)
+			pitch[free] = 0.13 * arc
+			turn = Vector3(0, (0.11 if small else 0.21) * half, -0.07 * trail + 0.04 * shrug)
+			lean = -5.0 - 5.0 * shrug
+			nod = -4.0 - (17.0 if small else 11.0) * down
+			local_arms = true
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				var curl := 0.5 + 0.5 * s * trail
+				var accent := 0.0
+				if move == Move.GROOVE:
+					# Every other step both fists come in together, then the elbows pull back.
+					curl = 0.5 + 0.5 * cos(PI * (u - 0.12 - 0.08 * i))
+					accent = 0.24 * curl
+				elif move == Move.PUMP:
+					accent = curl * (0.62 + 0.38 * sin(bar))
+				elif move == Move.FIST and i == 0:
+					accent = pow(0.5 + 0.5 * sin(bar - 0.3), 3.0)
+				elif move == Move.UP and i == 1:
+					accent = 1.23 * pow(0.5 - 0.5 * cos(bar - 0.38), 2.0)
+				var bend := (0.045 if small else 0.14) * curl
+				hands[i] = Vector3(s * (0.31 - 0.05 * curl), 0.015 + bend + 0.019 * s + 0.46 * accent,
+						-0.095 - bend - 0.13 * accent)
+				pole[i] = Vector3(s * 0.48, -0.68, 0.74 - 0.8 * accent)
+		Move.COP_NOD:
+			var give := pow(0.5 + 0.5 * cos(bounce - 1.15), 2.0)
+			hips = Vector3(0.012 * give, 0.973 - 0.012 * give, 0)
+			turn = Vector3(0, 0.025 * give, -0.038 * give)
+			lean = -1.8 * give
+			nod = -10.0 * down
+			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
+			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
+		Move.COP_LOOK:  # like a post; _cop_stance() turns the head
+			hips = Vector3(0, 0.975, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
+			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
+		Move.HEAD:  # hands behind the head, the hips go round
+			hips = Vector3(0.11 * sin(PI * u * 0.5), 0.93 - 0.05 * down, 0.05 * cos(PI * u * 0.5))
+			feet = [Vector3(0.19, 0.105, 0.0), Vector3(-0.19, 0.105, 0.0)]
+			turn = Vector3(0, 0.25 * sin(PI * u * 0.5), -0.1 * sin(PI * u * 0.5))
+			local_arms = true
+			hands = [Vector3(0.14, 0.68, 0.17), Vector3(-0.14, 0.68, 0.17)]
+			pole = [Vector3(1.0, 0.5, -0.3), Vector3(-1.0, 0.5, -0.3)]
+			lean = 2.0 - 4.0 * down
+			nod = 6.0 - 12.0 * down
+		Move.FAN:  # a big black fan cracked open over the head
+			hips = Vector3(half * 0.1, 0.95 - 0.05 * down, 0)
+			feet = [Vector3(0.17, 0.105 + 0.08 * other, 0.0), Vector3(-0.17, 0.105 + 0.08 * up, 0.0)]
+			turn = Vector3(0, half * 0.2, 0)
+			hands = [Vector3(0.36 + 0.07 * sin(TAU * u), 1.74, -0.22), Vector3(-0.32, 1.2 + 0.1 * half, -0.24)]
+		Move.PHONE:
+			hips.y = 0.975 - 0.02 * down
+			lean = -2.0
+			nod = 4.0
+			turn.y = 0.0
+			hands = [Vector3(0.16, 1.795, -0.31), Vector3(-0.25, 1.05, -0.2)]
+		Move.STILL:
+			hips = Vector3(0, 0.975, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			hands = [Vector3(0.27, 0.84, -0.03), Vector3(-0.27, 0.84, -0.03)]
+		Move.DJ:
+			hips.y = 0.965 - 0.06 * down
+			lean = -9.0 - 4.0 * down
+			nod = 2.0 - 15.0 * down
+			feet[free].y += 0.07 * arc
+			var wave := smoothstep(-0.72, 0.72, -sin(bar))
+			hands = [Vector3(0.46, 1.13, -0.42).lerp(Vector3(0.34, 1.84 - 0.08 * down, -0.2), wave),
+					Vector3(-0.18 + 0.08 * half, 1.14 + 0.03 * half, -0.46)]
+			pole[0] = Vector3(0.85, -0.6, 0.2)
+		Move.CARRY:
+			hips = Vector3(0, 0.965 - 0.04 * down, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			feet = [Vector3(0.18, 0.105 + 0.05 * up, 0.0), Vector3(-0.18, 0.105 + 0.05 * other, 0.0)]
+			hands = [Vector3(0.2, 1.3, -0.3), Vector3(-0.2, 1.3, -0.3)]
+		Move.SIT:  # on somebody's shoulders: the origin is the seat
+			hips = Vector3(0, 0.1 - 0.04 * down, 0.04)
+			feet = [Vector3(0.17, -0.36 - 0.04 * down, -0.26), Vector3(-0.17, -0.36 - 0.04 * down, -0.26)]
+			pitch = [0.4, 0.4]
+			turn = Vector3(0, half * 0.25, 0.1 * half)
+			hands = [Vector3(0.34, 0.918 - 0.248 * (1.0 - down), -0.2), _snap([Vector3(-0.3, 0.86, -0.28), Vector3(-0.55, 0.9, -0.1), Vector3(-0.14, 0.72, -0.35), Vector3(-0.55, 0.9, -0.1)], u)]
+			pole = [Vector3(1.0, 0.0, -0.4), Vector3(-1.0, 0.0, -0.4)]
+			lean = 4.0
+			nod = 4.0 - 8.0 * down
+		Move.REST:  # on a crate, elbows on the knees
+			hips = Vector3(0, 0.52, 0.1)
+			feet = [Vector3(0.24, 0.105, -0.34), Vector3(-0.24, 0.105 + 0.04 * arc, -0.34)]
+			turn = Vector3.ZERO
+			lean = -34.0 - 2.0 * down
+			nod = 14.0 - 12.0 * down
+			hands = [Vector3(0.12, 0.72, -0.5), Vector3(-0.12, 0.72, -0.5)]
+		Move.POINT:  # hardly moves his feet: two fingers count the beat out at the loudspeakers
+			hips = Vector3(half * 0.06, 0.96 - 0.05 * down, 0)
+			feet[free].y += 0.05 * arc
+			turn = Vector3(0, half * 0.24, -half * 0.05)
+			lean = -5.0 - 5.0 * down
+			nod = -14.0 * down
+			hands = [_snap([Vector3(0.24, 1.3, -0.5), Vector3(0.3, 1.06, -0.36), Vector3(0.16, 1.32, -0.52), Vector3(0.3, 1.06, -0.36)], u),
+					_snap([Vector3(-0.3, 1.06, -0.36), Vector3(-0.24, 1.3, -0.5), Vector3(-0.3, 1.06, -0.36), Vector3(-0.16, 1.32, -0.52)], u)]
+			pole = [Vector3(0.5, -1.0, 0.3), Vector3(-0.5, -1.0, 0.3)]
+	if local_arms:
+		var torso := Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean))
+		for i in 2:
+			hands[i] = hips + torso * hands[i]
+			pole[i] = torso * pole[i]
+	return {"move": move, "u": u, "half": half, "arc": arc, "down": down, "hips": hips, "turn": turn, "lean": lean, "nod": nod,
+			"feet": feet, "pitch": pitch, "hands": hands, "pole": pole, "look": 0.0}
 
-## The river police: a yellow vest with grey bands, the word on its back and front, a flat cap with a white top.
+
+## An officer's pose `n` pictures after the lamps snap on: one unbroken take, each move growing out of the one before (F,
+## 2026-12-26: "should be one video"). He looks the wrong way, the head snaps round, he stares; the first starts to nod, his
+## colleague looks at him and nods too; the knees come up on the drop, a little more on every beat, and last the arms.
+static func _cop_stance(i: int, n: int) -> Dictionary:
+	var b := n / PER_BEAT
+	var k := posmod(n + i * STEPS / 4, STEPS)
+	var pose := _stance(Move.COP_LOOK, k)
+	var late := 0.3 * i
+	for layer: Array in [[Move.COP_NOD, 2.9 + 2.2 * late, 3.35 + 2.0 * late], [Move.COP_DANCE, 3.8 + late, 4.9 + late], [Move.PUMP, 6.0 + 2.0 * late, 7.0 + 2.0 * late]]:
+		var w := smoothstep(float(layer[1]), float(layer[2]), b)
+		if w <= 0.0:
+			continue
+		var next := _stance(layer[0], k)
+		for part: String in ["hips", "turn", "lean", "nod"]:
+			pose[part] = lerp(pose[part], next[part], w)
+		for part: String in ["feet", "pitch", "hands", "pole"]:
+			for side in 2:
+				pose[part][side] = lerp(pose[part][side], next[part][side], w)
+	var look := lerpf(1.15 - 0.25 * i, 0.0, smoothstep(2.2 + 0.05 * i, 2.4 + 0.05 * i, b))
+	if i == 1:
+		look = lerpf(look, PEEK, smoothstep(3.0, 3.22, b) * (1.0 - smoothstep(3.6, 3.85, b)))
+	pose["look"] = look
+	return pose
+
+
+
+## The river police: a yellow vest with grey bands and no word on it (F, 2026-12-26), a flat cap with a white top.
 static func _police(b: Body, chest: Transform3D, top: Transform3D) -> void:
 	var vest := Models.fin(Color("#d3e02c"))
 	b.prism(chest, [[0.06, 0.0, 0.0], [0.06, 0.196, 0.148], [0.3, 0.205, 0.152], [0.46, 0.185, 0.14], [0.5, 0.1, 0.09], [0.5, 0.0, 0.0]], vest, 0.3)
 	for y: float in [0.1, 0.24]:
 		b.prism(chest, [[y, 0.0, 0.0], [y, 0.212, 0.158], [y + 0.045, 0.212, 0.158], [y + 0.045, 0.0, 0.0]], Models.fin(Color("#dfe6ea")), 0.3)
-	_letters(b, chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.42, 0.158)), "POLICJA", 0.3, Color("#1a2c55"))
-	_letters(b, chest * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.4, -0.158)), "POLICJA", 0.2, Color("#1a2c55"))
 	b.prism(top, [[0.19, 0.0, 0.0], [0.19, 0.098, 0.115], [0.235, 0.098, 0.115], [0.235, 0.0, 0.0]], Models.fin(Color("#14203c")), 0.35)
 	b.prism(top, [[0.235, 0.0, 0.0], [0.235, 0.105, 0.12], [0.275, 0.14, 0.155], [0.29, 0.13, 0.145], [0.29, 0.0, 0.0]], Models.fin(Color("#e8ebee")), 0.35)
 	b.block(top, Vector3(0, 0.2, -0.145), Vector3(0.15, 0.014, 0.09), Models.fin(Color("#0a0c12")))
@@ -2552,6 +2685,9 @@ func _build_people() -> void:
 	for q: Array in spec.get("odd", []):
 		var at := Vector3(q[0], _ground(q[0], q[1]) + SAND + 0.06, q[1])
 		var yaw := atan2(float(q[0]), float(q[1])) + deg_to_rad(q[2])
+		if String(q[4]) == "PIGLET":
+			_build_piglet(q)
+			continue
 		if String(q[4]) == "BOAR":
 			_build_boar(Transform3D(Basis(Vector3.UP, yaw), at))
 			continue
@@ -2585,11 +2721,32 @@ func _build_boar(at: Transform3D) -> void:
 	_collar.transform = at
 
 
+## A striped young one on a pile of crates in the crowd, who dances on every beat (F, 2026-12-26: "one more small boar
+## somewhere in the background, dancing too").
+func _build_piglet(q: Array) -> void:
+	var g := _ground(q[0], q[1]) + SAND
+	var b := Body.new()
+	for i in 3:
+		var crate := Transform3D(Basis(Vector3.UP, 0.12 * (i - 1) + deg_to_rad(q[2])), Vector3(q[0], g + 0.31 * i, q[1]))
+		var red := Models.fin([Color("#8c2320"), Color("#25405e"), Color("#8c2320")][i])
+		b.block(crate, Vector3(0, 0.155, 0), Vector3(0.62, 0.3, 0.46), red)
+		b.block(crate, Vector3(0, 0.2, 0), Vector3(0.64, 0.07, 0.48), Models.fin(Color("#111114")))
+	_add(b.s)
+	_piglet = _multi(BoarModels.mesh(), BoarModels.material(), 1, false, true)
+	_piglet_at = Transform3D(Basis(Vector3.UP, atan2(float(q[0]), float(q[1])) + deg_to_rad(q[2])), Vector3(q[0], g + 0.93, q[1]))
+
+
 func _pose_boar(beats: float) -> void:
 	if _boar == null:
 		return
 	var down := pow(0.5 + 0.5 * cos(TAU * beats), 1.5)
 	var still := _in_break(beats)
+	if _piglet != null:  # hops on the beat and swings its behind, first one way, then the other
+		var f := fposmod(beats, 1.0)
+		var hop := 0.0 if still else 0.13 * sin(PI * f)
+		var way := 0.0 if still else 0.42 * sin(PI * beats)
+		_piglet.set_instance_transform(0, _piglet_at * Transform3D(Basis(Vector3.UP, way) * Basis(Vector3.RIGHT, 0.0 if still else 0.2 * cos(TAU * f)) * Basis.from_scale(Vector3.ONE * 0.9), Vector3(0, hop, 0)))
+		_piglet.set_instance_custom_data(0, BoarModels.custom(BoarModels.PIGLET, fposmod(beats / 2.0, 1.0), 0.0 if still else 0.5, 0.0, true, 0.6))
 	_boar.set_instance_custom_data(0, BoarModels.custom(BoarModels.SOW, fposmod(beats / 4.0, 1.0), 0.0, 0.0 if still else 0.42 * down, true, 0.5))
 
 
@@ -2626,12 +2783,8 @@ func _pose_people(beats: float) -> void:
 		var move: int = p["move"]
 		var paired := move == Move.CARRY or move == Move.SIT or move == Move.REST
 		var lit := false
-		if broken and _boat != null:  # only whoever the searchlight passes stops and looks; the rest have not noticed
-			var into := bar - at
-			var here: Vector3 = p["p"]
-			var beam := lerpf(-1.0, -11.0, smoothstep(0.0, 0.8, into))
-			lit = into > 0.12 * float(p["late"]) and here.z > 14.0 and absf(here.x - beam) < 5.0
-			lit = (lit or (into > 0.2 * float(p["late"]) and here.z > 25.0 and float(p["late"]) < 0.6)) and move != Move.DJ
+		if broken and _boat != null:  # the lamps snap on and everybody stands still, all at once (F, 2026-12-26)
+			lit = bar - at > 0.04 * float(p["late"]) and move != Move.DJ
 		if lit and move != Move.PHONE and not paired:
 			move = Move.STILL
 		elif broken and move != Move.PHONE and move != Move.DJ and not paired:
@@ -2646,7 +2799,7 @@ func _pose_people(beats: float) -> void:
 		var yaw: float = p["yaw"]
 		if lit:
 			var to := _boat.position - o
-			yaw = lerp_angle(yaw, atan2(-to.x, -to.z), smoothstep(0.0, 0.22, bar - at - 0.12 * float(p["late"])))
+			yaw = lerp_angle(yaw, atan2(-to.x, -to.z), smoothstep(0.0, 0.12, bar - at - 0.04 * float(p["late"])))
 		if p.has("kit"):
 			_pose_kit(p["kit"], move, step, 0, Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * float(p["s"])), o), p["look"], p["paint"])
 			continue
@@ -2665,40 +2818,6 @@ func _pose_people(beats: float) -> void:
 
 
 # --- the river ----------------------------------------------------------------------------------
-
-## What stands behind the river police: a row of Praga tenements with some windows lit, and the lamps of the path along the water.
-func _build_bank_row() -> void:
-	var b := Body.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 87
-	var roof := Models.fin(Color("#10131d"), Models.LIT_SIGN)
-	var x := -78.0
-	while x < 78.0:
-		var wide := rng.randf_range(11.0, 19.0)
-		var floors := rng.randi_range(4, 6)
-		var high := floors * 3.3 + 1.0
-		var wall := Models.fin([Color("#1b2030"), Color("#211f2c"), Color("#191d2a"), Color("#26222c")][rng.randi() % 4], Models.LIT_SIGN)
-		var at := Transform3D(Basis.IDENTITY, Vector3(x + wide * 0.5, -2.0, 150.0 + rng.randf_range(-5.0, 5.0)))
-		b.block(at, Vector3(0, high * 0.5, 5.0), Vector3(wide, high, 10.0), wall)
-		b.prism(at.translated_local(Vector3(0, high, 5.0)), [[0.0, wide * 0.5 + 0.3, 5.3], [2.6, wide * 0.5 - 1.5, 1.2], [2.6, 0.0, 0.0]], roof)
-		if rng.randf() < 0.7:
-			b.block(at, Vector3(rng.randf_range(-0.3, 0.3) * wide, high + 2.6, 4.0), Vector3(1.0, 2.4, 0.9), roof)
-		var n := int((wide - 1.6) / 2.4)
-		for f in floors:
-			for i in n:
-				var glow := Color("#0c0f18")
-				if rng.randf() < 0.36:
-					glow = [Color("#c98f4a"), Color("#d9a860"), Color("#b9783c"), Color("#8fa3b8")][rng.randi() % 4]
-					glow = glow.darkened(rng.randf() * 0.45)
-				b.block(at, Vector3((i - (n - 1) * 0.5) * 2.4, 2.4 + f * 3.3, -0.06), Vector3(1.05, 1.7, 0.1), Models.fin(glow, Models.LIT_SIGN))
-		x += wide + (rng.randf_range(3.0, 8.0) if rng.randf() < 0.3 else 0.0)
-	for i in 11:
-		var o := Vector3(-62.0 + i * 12.4, -1.5, 118.0 + 3.0 * sin(i * 1.7))
-		b.tube(o, o + Vector3(0, 4.6, 0), 0.09, roof, 4)
-		b.ball(Transform3D(Basis.IDENTITY, o + Vector3(0, 4.7, 0)), Vector3(0.26, 0.26, 0.26), 6, Models.fin(Color("#ffcf8a"), Models.LIT_SIGN))
-	_bank_row = _add(b.s)
-	_bank_row.visible = false
-
 
 func _build_boat() -> void:
 	_search = SpotLight3D.new()
@@ -2738,9 +2857,14 @@ func _build_boat() -> void:
 	for i in DECK.size():
 		var mi := _add(grab.s)
 		mi.reparent(_boat, false)
+		_grips.append(mi)
 		mi.transform = Transform3D(Basis(Vector3.UP, _watch(i) - atan2(float(spec["boat"][0]) - float(spec["boat"][1]), 0.0)), DECK[i])
-	for m in COP_MOVES:
-		_add_kit(Kit.POLICE, m, DECK.size())
+	for i in DECK.size():
+		var row: Array[MultiMesh] = []
+		for n in COP_TAKE:
+			row.append(_multi(_mesh_of(dancer(Move.COP_DANCE, 0, Kit.POLICE, _cop_stance(i, n))), Models.material(), 1, false, true))
+			row[-1].visible_instance_count = 0
+		_kits[Vector2i(Kit.POLICE, COP_ROW + i)] = row
 
 
 ## A patrol boat of the river police, 9.4 m, its bow at -z: a dark blue hull with a yellow and white band and a grey
@@ -2749,7 +2873,7 @@ static func _police_boat() -> Models.Shape:
 	var b := Body.new()
 	var navy := Models.fin(Color("#17336b"))
 	var white := Models.fin(Color("#e6e9ea"))
-	var grey := Models.fin(Color("#9aa1a8"))
+	var grey := Models.fin(Color("#4a5057"))
 	var rail := Models.fin(Color("#c3c8cd"))
 	# Stations from the bow: z, half the deck's width, half the keel's, the deck's height.
 	var st := [[-5.2, 0.03, 0.02, 1.62], [-4.4, 0.62, 0.3, 1.5], [-3.2, 1.12, 0.7, 1.34], [-1.4, 1.42, 1.1, 1.18], [1.0, 1.5, 1.25, 1.08], [4.2, 1.45, 1.25, 1.05]]
@@ -2766,8 +2890,29 @@ static func _police_boat() -> Models.Shape:
 	b.s.quad(Vector3(-1.25, -0.35, 4.2), Vector3(1.25, -0.35, 4.2), Vector3(1.45, 1.05, 4.2), Vector3(-1.45, 1.05, 4.2), navy, Vector3.BACK)
 	b.block(Transform3D.IDENTITY, Vector3(0, 0.75, 4.45), Vector3(0.62, 1.1, 0.5), Models.fin(Color("#15171b")))  # the engine
 	b.block(Transform3D.IDENTITY, Vector3(0, 1.36, 4.42), Vector3(0.7, 0.3, 0.62), Models.fin(Color("#23262c")))
+	# The working deck: tread plates with worn edges, a hatch, a box, a coiled rope, cleats, wet boot prints.
+	var tread := Models.fin(Color("#5b626a"))
+	var worn := Models.fin(Color("#6f767e"))
+	for i in 5:
+		for s: float in [-1.0, 1.0]:
+			var c := Vector3(s * 0.64, 1.055, 1.42 + i * 0.6)
+			b.block(Transform3D.IDENTITY, c, Vector3(1.24, 0.02, 0.57), tread)
+			for k in 7:  # the raised ribs, one way and the other in turn
+				b.block(Transform3D(Basis(Vector3.UP, 0.7 if (k + i) % 2 else -0.7), c + Vector3(-0.51 + 0.17 * k, 0.012, 0.0)), Vector3.ZERO, Vector3(0.03, 0.012, 0.36), worn)
+	b.block(Transform3D.IDENTITY, Vector3(0.62, 1.08, 2.6), Vector3(0.7, 0.03, 0.7), Models.fin(Color("#30353b")))
+	b.block(Transform3D.IDENTITY, Vector3(0.62, 1.1, 2.86), Vector3(0.2, 0.03, 0.05), rail)
+	b.block(Transform3D.IDENTITY, Vector3(1.08, 1.27, 1.62), Vector3(0.42, 0.42, 0.8), Models.fin(Color("#d3601f")))  # life jackets
+	b.block(Transform3D.IDENTITY, Vector3(1.08, 1.5, 1.62), Vector3(0.46, 0.05, 0.84), Models.fin(Color("#e9e4d8")))
+	b.block(Transform3D.IDENTITY, Vector3(1.1, 1.2, 2.32), Vector3(0.4, 0.28, 0.4), Models.fin(Color("#23262c")))
+	for ring in 3:
+		var turns: Array = []
+		for k in 13:
+			turns.append(Vector3(0.98, 1.1 + 0.045 * ring, 3.72) + Vector3(cos(TAU * k / 12.0), 0, sin(TAU * k / 12.0)) * (0.27 - 0.03 * ring))
+		b.pipe(turns, 0.026, Models.fin(Color("#c9b98f")))
 	for s: float in [-1.0, 1.0]:
-		_letters(b, Transform3D(Basis(Vector3.UP, s * PI * 0.5) * Basis(Vector3.RIGHT, 0.12), Vector3(s * 1.47, 0.62, 1.7)), "POLICJA", 3.4, Color("#f4f6f7"))
+		for z: float in [1.35, 3.9]:
+			b.block(Transform3D.IDENTITY, Vector3(s * 1.33, 1.1, z), Vector3(0.07, 0.09, 0.07), rail)
+			b.block(Transform3D.IDENTITY, Vector3(s * 1.33, 1.16, z), Vector3(0.06, 0.04, 0.3), rail)
 	# The wheelhouse: posts, warm light inside, the wheel's console and one more at it.
 	var g := -1.7
 	var e := 1.05
@@ -2809,7 +2954,9 @@ static func _police_boat() -> Models.Shape:
 
 
 ## The way an officer faces: from where the boat stops, at the middle of the crowd.
-func _watch(i: int) -> float:
+func _watch(i: int, at := Vector3.ZERO, l := PackedFloat32Array()) -> float:
+	if l.size() > 11:  # in their own shot: straight into the lens
+		return atan2(at.x - l[1], at.z - l[3])
 	var w: Array = spec["boat"]
 	return atan2(float(w[1]), float(w[2]) - 18.0) + 0.1 * (0.5 - i)
 
@@ -2825,25 +2972,25 @@ func _pose_boat(beats: float) -> void:
 	u = 1.0 - (1.0 - u) * (1.0 - u)
 	var y := RIVER - position.y + 0.02 * sin(_t * 1.7)
 	_boat.visible = bar > at - 1.6
-	_boat.transform = Transform3D(Basis(Vector3.UP, atan2(float(w[0]) - float(w[1]), 0.0)) * Basis(Vector3.BACK, 0.012 * sin(_t * 1.3)), Vector3(lerpf(w[0], w[1], u), y, w[2]))
+	var l := _lens(bar)
+	var off := Vector3(l[10], 0, l[11]) if l.size() > 11 else Vector3.ZERO  # a close shot may take the boat to where the bridge stands behind it
+	_boat.transform = Transform3D(Basis(Vector3.UP, atan2(float(w[0]) - float(w[1]), 0.0)) * Basis(Vector3.BACK, 0.012 * sin(_t * 1.3)), Vector3(lerpf(w[0], w[1], u), y, w[2]) + off)
+	_blue.position = _boat.position + Vector3(0, 0, -4.5) + Vector3.UP * (2.2 - _boat.position.y)
+	_river.set_shader_parameter(&"boat", Vector2(_boat.position.x, _boat.position.z))
+	var lit := bar >= at  # it comes in dark; the lamps snap on with the beat the music stops at
 	var blue := int(beats * 2.0) % 2
 	for i in 2:
-		_beacon[i].visible = blue == i
+		_beacon[i].visible = lit and blue == i
 	if not _boat.visible:
 		return
-	# Straight faces all through: they look, the first one's head starts to nod over the rail, on the drop his knees go
-	# up, and his colleague holds out for one beat more.
+	var n := maxi(int(floor((beats - at * 4.0) * PER_BEAT + 0.001)), 0)
+	if n >= COP_TAKE:
+		n = COP_TAKE - STEPS + (n - COP_TAKE) % STEPS
 	for i in DECK.size():
 		var o := _boat.transform * DECK[i]
-		var move := Move.STILL
-		if bar >= at + 1.6 + 0.5 * i:
-			move = Move.PUMP  # and in the end the arms too
-		elif bar >= at + 1.0 + 0.25 * i:
-			move = Move.COP_DANCE
-		elif bar >= at + 0.5 + 0.35 * i:
-			move = Move.COP_NOD
-		var step := posmod(int(floor(beats / BEATS * STEPS + 0.001)) + i * STEPS / 4, STEPS)
-		_pose_kit(Kit.POLICE, move, step, i, Transform3D(Basis(Vector3.UP, _watch(i)), o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
+		var facing := Basis(Vector3.UP, _watch(i, o, l))
+		_grips[i].global_basis = global_basis * facing  # the rail his hand rests on
+		_pose_kit(Kit.POLICE, COP_ROW + i, n, 0, Transform3D(facing, o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
 
 
 # --- the clock ----------------------------------------------------------------------------------
@@ -3007,18 +3154,17 @@ func _process(_dt: float) -> void:
 		if bar >= _lenses[i][0]:
 			l = _lenses[i]
 			until = _lenses[i + 1][0] if i + 1 < _lenses.size() else float(spec.get("bars", 8))
-	_pier.visible = absf(l[4]) > 90.0
+	_pier.visible = false
 	_fence.visible = absf(l[4]) > 90.0 and not (l.size() > 8 and l[8] > 0.0)  # a ninth number: the river stands open
-	_bank_row.visible = _pier.visible and not _fence.visible and l.size() > 9
-	if _bank_row.visible:  # drawn small and near about the eye, so that the dark trees on that bank do not hide it
-		_bank_row.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.1), Vector3(l[1], l[2], l[3]) * 0.9)
 	var u := clampf((bar - l[0]) / maxf(until - l[0], 0.01), 0.0, 1.0)
 	var yaw := deg_to_rad(l[4])
 	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, deg_to_rad(l[5]))
 	var o := Vector3(l[1], l[2], l[3]) - Basis(Vector3.UP, yaw).z * (l[7] if l.size() > 7 else 0.0) * u
 	if l[2] < 8.0:  # down among the people somebody holds the camera
-		var still := 0.35 if _in_break(bar * 4.0) else 1.0
-		var hit := 0.0 if _in_break(bar * 4.0) else _hit(bar * 4.0, 3.0)
+		var into := bar - float(spec.get("break", 1e6))
+		var calm := smoothstep(-0.1, 0.0, into) * (1.0 - smoothstep(1.0, 1.75, into))
+		var still := 1.0 - 0.65 * calm
+		var hit := (1.0 - calm) * _hit(bar * 4.0, 3.0)
 		o += Vector3(sin(_t * 2.3) + 0.5 * sin(_t * 5.1), sin(_t * 3.1 + 1.0) + 0.4 * sin(_t * 6.3) - 0.8 * hit, 0.0) * 0.035 * still
 		look = look * Basis(Vector3.BACK, 0.012 * sin(_t * 1.9) * still) * Basis(Vector3.RIGHT, (0.006 * sin(_t * 2.7) + 0.009 * hit) * still)
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE

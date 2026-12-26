@@ -30,6 +30,7 @@ extends RefCounted
 ## the helicopter 0.6 s after a release), the lead shrank with the speed (the view slid 8 m back
 ## after a hard stop from 90 km/h) and the speed zoom came back in at once.
 
+
 ## The default view height in metres while driving (was 110 before loop 2a): the car is
 ## ~58 px long side-on on an iPhone's 1170 lines; still ~3 s of road ahead at 90 km/h.
 const DEFAULT_SIZE := 80.0
@@ -267,6 +268,11 @@ var mode := VIEW_NORMAL
 ## The rising chase's felt speed (km/h) and angle now (degrees over the ground).
 var felt := 0.0
 var rise := RISE_LOW
+
+## Apply an offset in the camera plane, shared by driving and boating.
+static func translate_view(cam: Camera3D, offset: Vector2) -> void:
+	var basis := cam.global_transform.basis
+	cam.global_translate(basis.x * offset.x + basis.y * offset.y)
 
 
 ## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
