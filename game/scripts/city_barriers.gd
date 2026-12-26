@@ -87,6 +87,32 @@ const OLD_TOWN_HEART := Vector2(-805.0, -1745.0)
 ## steel rail round it, not walls. The stairs up to the cinema's roof at both ends of the pavilion:
 ## their parapets are the site's own (2026-12-20, muranow.gd `_km_stairs`; map_builder SITE_FLIGHTS).
 const SITE_WALLS := [
+	# Stone boulevard. 1772 shares its start with 1504, 8110 with 76.
+	[Vector2(-366.9, -1641.8), ""],  # 76
+	[Vector2(-315.2, -1542.0), ""],  # 74
+	[Vector2(-63.9, -1275.9), ""],  # 1491
+	[Vector2(-126.13, -1339.79), ""],  # 1492
+	[Vector2(-253.9, -1475.6), ""],  # 1493
+	[Vector2(-100.0, -1350.3), ""],  # 1497
+	[Vector2(-152.6, -1409.5), ""],  # 1498
+	[Vector2(-232.0, -1494.4), ""],  # 1499
+	[Vector2(-253.4, -1524.3), ""],  # 1500
+	[Vector2(-298.4, -1534.0), ""],  # 1501
+	[Vector2(-250.3, -1511.4), ""],  # 1502
+	[Vector2(-293.74, -1570.84), ""],  # 1503
+	[Vector2(-358.4, -1659.3), ""],  # 1504
+	[Vector2(-307.1, -1580.05), ""],  # 1505
+	[Vector2(-296.45, -1565.77), ""],  # 1506
+	[Vector2(-19.4, -1244.2), ""],  # 1768
+	[Vector2(-5.7, -1232.3), ""],  # 1769
+	[Vector2(-305.81, -1580.95), ""],  # 1773
+	[Vector2(-295.33, -1566.56), ""],  # 1774
+	[Vector2(-232.18, -1455.62), ""],  # 6083
+	[Vector2(-231.3, -1494.3), ""],  # 8091
+	[Vector2(-301.9, -1582.2), ""],  # 8092
+	[Vector2(-291.94, -1568.92), ""],  # 8093
+	[Vector2(-222.3, -1484.2), ""],  # 8094
+	[Vector2(-291.44, -1572.44), ""],  # 8095
 	# The University's escarpment wall over Powiśle: the site `uw_skarpa` builds it in brick (2026-11-15).
 	[Vector2(-210.5, -650.9), ""],
 	[Vector2(-1639.7, -1217.3), ""],
@@ -1808,6 +1834,23 @@ func build_barriers(st) -> void:
 	for l in map.data.get("lines", []):
 		if str(l.get("ty", "")) == "removed":
 			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
+		# Retain the far ends of the lines that cross the stone boulevard limits.
+		# Work on a copy. The full map lines are shared by adjacent sector builds.
+		if l["k"] in ["wall", "fence"] and (l["p"] as Array).size() >= 4:
+			var flat: Array = l["p"]
+			var start := Vector2(flat[0], flat[1])
+			if start.distance_to(Vector2(-302.28, -1586.57)) < 0.1:  # 8096
+				l = l.duplicate()
+				l["p"] = [-353.5, -1659.6] + flat.slice(14)
+			elif start.distance_to(Vector2(-44.3, -1302.0)) < 0.1:  # 1495
+				l = l.duplicate()
+				l["p"] = [-21.1, -1281.5] + flat.slice(6)
+			elif start.distance_to(Vector2(-120.1, -1331.1)) < 0.1:  # 6082
+				l = l.duplicate()
+				l["p"] = [-65.6, -1274.5] + flat.slice(6)
+			elif start.distance_to(Vector2(-366.7, -1628.5)) < 0.1:  # 1512
+				l = l.duplicate()
+				l["p"] = [-339.5, -1588.4] + flat.slice(2)
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
