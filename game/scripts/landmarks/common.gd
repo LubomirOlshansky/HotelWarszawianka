@@ -1113,14 +1113,33 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
+##       A fourth entry [[x,z], ...] in a setback row moves only the edges at those anchors.
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
+##   villa (optional): photo-built villas and one-storey cafés (docs/design/villa-kit.md).
+##       faces: [{at: [x,z], cols: [window centre fractions], ...}]; u runs in kit_front_out's frame.
+##           stair: {u, width, from, to, style, proud, above, color}, style ladder, block or strip.
+##           ribbon, porthole: [{span or u, width, from, to, sill, height}]; corner windows use joined
+##           ribbons with span reaching 0 or 1 on both sides. A stair or special window reserves its bay.
+##           loggia: [{span, from, to, depth, projection, slab, parapet, color, pipes, top_pipe, cheeks}].
+##           ground: {shops, canopy, awnings, door}; plinth: [height, color, basement centre fractions].
+##           ivy: [start fraction, end fraction, lower m, upper m, color].
+##       balconies: [{at: [x,z], u, arc, radius, depth, segments, from, to, slab, pipes, color}].
+##           Half-round uses u on a face; quarter and three-quarter use a corner anchor.
+##       curves: [[x,z,reach]] dresses the short chords of existing corners or a mapped curve.
+##       roof: {hip, eaves, thickness, rails, hut, pergola, drum, upper, upper_frame, metal, upper_band}.
+##           rails: true or edge anchors; hut/pergola: [x,z,half length,half depth,height].
+##           drum: [x,z,half length,half depth,rise,shoulder,kind?,heading?]; kind is half-drum or barrel.
+##           upper: wall colour of the setback storey; metal adds seams, upper_band sets ribbon height.
+##       pavilion: {base, eaves, pane, color}; the mapped ring (including any corners) is glazed.
+##       Villa floor 0 starts look.ground metres above grade, or 0.6 m up for flats at grade.
+##       Floor ranges are inclusive; every and phase optionally stagger balcony rows.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
-func _mf_site(site: Dictionary, look: Dictionary) -> void:
+func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> void:
 	var parts: Array = site["parts"]
 	_g = INF
 	for bld in parts:
@@ -1139,7 +1158,11 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
 			roof = {"rise": rise, "open": bld.get("open", [])}
 		for vol: Array in _mf_volumes(poly, h, look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
+			var finish := look if vol.size() < 3 else look.merged({"wall": vol[2]}, true)
+			if build_part.is_valid():
+				build_part.call(vol[0], g, y0, g + float(vol[1]), finish, roof)
+			else:
+				_mf_part(vol[0], g, y0, g + float(vol[1]), finish, roof)
 		_collide(poly)
 	_mode = M_STONE
 
@@ -1309,6 +1332,13 @@ func _mf_tiers(poly: PackedVector2Array, height: float, look: Dictionary) -> Arr
 	var ring := poly
 	for row: Array in rows:
 		var rings := Geometry2D.offset_polygon(ring, -float(row[0]), Geometry2D.JOIN_MITER)
+		if row.size() > 3:
+			var selected: Array[bool] = []
+			for i in ring.size():
+				selected.append(_mf_edge_at(ring[i], ring[(i + 1) % ring.size()], row[3]))
+			if not selected.has(true):
+				return []
+			rings = [_mf_top_ring(ring, selected, float(row[0]))]
 		if rings.size() != 1 or _area(rings[0]) < 6.0:
 			return []
 		ring = kit_ccw(_simplify(rings[0], 0.25))
@@ -1316,6 +1346,15 @@ func _mf_tiers(poly: PackedVector2Array, height: float, look: Dictionary) -> Arr
 		tiers.append([ring, low, high, row[2]])
 		low = high
 	return tiers
+
+
+## A data anchor on an edge, away from its ends so it selects a single face.
+func _mf_edge_at(a: Vector2, b: Vector2, anchors: Array) -> bool:
+	for at: Array in anchors:
+		var p := Vector2(at[0], at[1])
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= 0.55:
+			return true
+	return false
 
 
 ## The look's tenement dress on the current face (`_mf_site`: base, cornice, gable).
