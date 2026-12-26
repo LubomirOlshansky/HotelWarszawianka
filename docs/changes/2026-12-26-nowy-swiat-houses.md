@@ -7,3 +7,4 @@
 - found: the courtyard walls of two Nowogrodzka houses (12728, 423) are dark brown in the game and pale plaster in the 3D view
 - found: Nowy Świat 53 has a bare end wall and roof towards the yard; the real house has windows there
 - found: the houses south of Wilcza by Krucza still have the old brown stock walls
+- found: the pavilions' spec still calls their roofs a patchwork; they are now one long dark roof with faint joints, as in the 3D view

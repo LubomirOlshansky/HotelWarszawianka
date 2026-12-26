@@ -241,10 +241,8 @@ m17.md
 m18.md
 m19.md
 m2.md
-m20.md
 m21.md
 m23.md
-m24.md
 m25.md
 m26.md
 m28.md
