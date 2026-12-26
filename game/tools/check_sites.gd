@@ -127,6 +127,7 @@ const BUDGET := {
 		"moxy_city": 2125,
 		"ibis_styles_city": 1550,
 		"tyszkiewicz_potocki": 1950,
+		"mniszchow": 5600,
 		"grodzicki": 2000,
 		"boduen": 2400,
 		"rostkowski": 3000,
@@ -597,7 +598,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"pod_strzelcem", "instytut_pileckiego", "petyskus", "reduta_bp", "puro_hotel",
 				"ambasada_wloch", "brain_embassy", "dom_technika", "nowa_dziekanka", "dziekanka",
 				"departament_mecenatu", "bialy_palacyk", "rezydencja_orlowicza",
-				"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki",
+				"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "mniszchow",
 				"boduen", "rostkowski", "krongold", "metropoint", "pauza_ochota", "polityka_bldg",
 				"znp", "carpathia", "bfg", "dsp", "mik", "kamienica_osnosa",
 				"strzelnica_legia", "wiselka", "bursa_salezjanska"] and s.has("skin"):
@@ -621,7 +622,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
-				or name in ["Biały Pałacyk", "Rezydencja Orłowicza"] \
+				or name in ["Biały Pałacyk", "Rezydencja Orłowicza", "Pałac Mniszchów"] \
 				or name == "Kamienica Bagieńskiego" \
 				or name in ["Kamienica pod Gryfami", "Indigo", "Pałac Brzozowskich"] \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
@@ -680,6 +681,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 			kept += 1
 			if not marks.keeps_building(bld):
 				problems.append("%s at %s is dropped, but stands outside the landmarks" % [name if name != "" else str(bld.get("kind", "")), c.round()])
+	var palace_run := Vector2(-1382.09, -1074.58)  # Senatorska 34, LoD2 run 3250
+	if not marks.replaces(palace_run) or _host_at(marks, palace_run, {}).get("key") != "mniszchow":
+		problems.append("mniszchow: the palace model must replace its LoD2 run")
 	# The museum's LoD2 model is one run round its courtyards: its box's centre is in one.
 	if not marks.replaces(Vector2(47.5, 237.5)):
 		problems.append("muzeum: a model centred in its east courtyard (the LoD2 run) would stay")
@@ -3017,7 +3021,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika", \
 				"nowa_dziekanka", "dziekanka", "departament_mecenatu", \
-				"bialy_palacyk", "rezydencja_orlowicza":
+				"bialy_palacyk", "rezydencja_orlowicza", "mniszchow":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia", \

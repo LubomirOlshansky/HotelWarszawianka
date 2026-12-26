@@ -68,7 +68,7 @@ the spec.
 | Part | What it builds | Triangles |
 | --- | --- | --- |
 | `kit_pilaster(u, y0, y1, col, w := 0.6, proud := 0.12)` | a flat pilaster on the face: shaft, a base and a capital block each a little wider and prouder | 30 |
-| `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital; `DORIC` no base, a round 16-sided shaft tapering to 0.82 r in alternating light and shade faces (eight flutes), a flared 8-sided echinus, a square abacus 1.3 diameters wide (Targowa 74, 2026-12-19) | 34 to 60 (`DORIC` 58) |
+| `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital; `DORIC` no base, a round 16-sided shaft tapering to 0.82 r in alternating light and shade faces (eight flutes), a flared 8-sided echinus, a square abacus 1.3 diameters wide (Targowa 74, 2026-12-19). `FLUTED_CORINTHIAN` has a plinth, twelve shaded flutes and a pleated bell under a square abacus (Senatorska 34) | 34 to 60 (`DORIC` 58), 118 for `FLUTED_CORINTHIAN` |
 | `kit_colonnade(u0, u1, n, v, y0, y1, col, r, order)` | n columns evenly from u0 to u1; returns their u | n columns |
 | `kit_pier_slots(axes, y0, y1, width, depth, stone, capped := true)` | square gallery piers standing in front of a backing wall, with room for recessed glass between them, under a roof or lintel | 6 per pier, +2 with a cap |
 
@@ -262,7 +262,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_flood_wall(top)` | says the floodlit wall being drawn is one wall `top` m over the ground however many pieces it has, so `kit_flood`'s cornice glow falls once; 0 ends it | 0 |
 | `kit_light(stem, u, y0, y1, hw, proud, arched := false)` | lists one light in `site_lights` (id, place, facing, size) for a reel to play or a check to count | 0 |
 | `kit_lights_reset(key)` | forgets a site's listed lights before it is built again | 0 |
-| `kit_dormer(at, out, y, body, trim, glass := PAL_GLASS_DARK)` | a dormer on a roof slope: a box 1.3 m wide, 1.5 m over the slope at its front `at` (`out` the plan step down the slope, `y` the slope's height there), base 0.8 m under it, 1.8 m deep, a small hip cap, a framed 0.8 x 1.0 m window lit by chance; takes its own frame and gives the caller's back (the Royal Castle, 2026-11-26) | about 60 |
+| `kit_dormer(at, out, y, body, trim, glass := PAL_GLASS_DARK, segmental := false)` | a dormer on a roof slope: a box 1.3 m wide, 1.5 m over the slope at its front `at` (`out` the plan step down the slope, `y` the slope's height there), base 0.8 m under it, 1.8 m deep, a small hip cap, a framed 0.8 x 1.0 m window lit by chance; takes its own frame and gives the caller's back (the Royal Castle, 2026-11-26). `segmental` gives a 1.68 m body, a shallow three-facet hood and a cross sash (Senatorska 34) | about 60, 34 segmental |
 | `kit_peak_dormer(at, out, y, w, h, pitch, roof, glass := PAL_GLASS_DARK)` | a pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall on the slope at `at` (`out` down the slope, `pitch` its rise per plan metre), two roof faces back into the slope, a small lit window; keeps the caller's frame (Targowa 74, 2026-12-19) | 6 |
 
 ## 4. The palette

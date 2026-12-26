@@ -807,7 +807,7 @@ const SKINS := [
 	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "model": true, "run": [-1494.35, -892.80],
 			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
 	{"key": "arsenal", "osm": "Arsenał", "mode": M_MONUMENT, "wall": "#e8dfc6", "roof": "#8b5a44"},
-	{"key": "mniszchow", "osm": "Pałac Mniszchów", "mode": M_MONUMENT, "wall": "#e2cdb6", "roof": "#7a6a62"},
+	{"key": "mniszchow", "osm": "Pałac Mniszchów", "model": true, "wall": "#ded9c9", "roof": "#c45c39"},
 	# "Dom Bankowy Landaua" (key landau) had no building of its own: its outline holds the unnamed east block,
 	# which is now the bankowy_east site (old_town.gd, 2026-12-16), so that row is gone.
 	{"key": "kazimierzowski", "osm": "Pałac Kazimierzowski", "mode": M_MONUMENT, "wall": "#e2c77a", "roof": "#b5503a"},
