@@ -738,6 +738,8 @@ func _check_first_launch() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
 	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
 		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
+	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
+		problems.append("loading bar: the save's shader is freed off the render thread, which the engine refuses")
 	if not src.contains("first_launch(driver, noted() and not away)"):
 		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
 

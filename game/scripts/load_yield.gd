@@ -283,8 +283,8 @@ static func save_now(owed: bool, quiet: int, saves: int) -> bool:
 
 
 ## The engine looks whether to save as it makes a pipeline, so it is given a tiny one to make, a new one
-## each time (`nth`), with the size it waits for at nothing. On a worker thread: neither call needs the
-## render thread, and the driver's compiler would show in a frame.
+## each time (`nth`), with the size it waits for at nothing. On a worker thread, as the driver's compiler
+## would show in a frame: only the freeing has to be on the render thread.
 const SAVE_SIZE := "rendering/rendering_device/pipeline_cache/save_chunk_size_mb"
 static func _save_pipelines(nth: int) -> void:
 	var rd := RenderingServer.get_rendering_device()
@@ -300,9 +300,9 @@ static func _save_pipelines(nth: int) -> void:
 	var pipe := rd.compute_pipeline_create(shader)
 	ProjectSettings.set_setting(SAVE_SIZE, usual)
 	print("pipelines: all quiet, the engine asked to save them (%d)" % nth)
-	if pipe.is_valid():
-		rd.free_rid(pipe)
-	rd.free_rid(shader)
+	for rid: RID in [pipe, shader]:
+		if rid.is_valid():
+			RenderingServer.call_on_render_thread(rd.free_rid.bind(rid))
 
 
 ## Start the clock of a build under the title.
