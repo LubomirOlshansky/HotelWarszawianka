@@ -191,20 +191,35 @@ func show_course(on: bool) -> void:
 		return
 	for cs: Node in _body.get_children() + _walls.get_children():
 		(cs as CollisionShape3D).disabled = not on
-	_tree_line = Rect2()
-	if on and dressed and not _course.rail_left.is_empty() and not StreetLevel.read(_course.id).is_empty():
-		_tree_line = Rect2(_course.rail_left[0], Vector2.ZERO)
-		for p: Vector2 in _course.rail_left:
-			_tree_line = _tree_line.expand(p)
-		_tree_line = _tree_line.grow(TREE_REACH + 15.0)
-	if not on:
-		_plant_trees()
-	_poll = 0.0
+	var railed: bool = dressed and not _course.rail_left.is_empty() and not StreetLevel.read(_course.id).is_empty()
+	_clear_line(_course.rail_left if on and railed else PackedVector2Array())
 	set_process(_tree_line.has_area())
 
 
-## A sector of the city can come in during the race (the start from the DEV page jumps across town).
+## The trees by `line` go (`_by_course`), or with none all of them come back.
+func _clear_line(line: PackedVector2Array) -> void:
+	_tree_line = Rect2()
+	if line.is_empty():
+		_plant_trees()
+	else:
+		_tree_line = Rect2(line[0], Vector2.ZERO)
+		for p in line:
+			_tree_line = _tree_line.expand(p)
+		_tree_line = _tree_line.grow(TREE_REACH + 15.0)
+	_poll = 0.0
+
+
+## A tree at `p` stands in the picture from behind the car.
+func _by_course(p: Vector2) -> bool:
+	return _course.from_loop(p) < TREE_REACH
+
+
 func _process(dt: float) -> void:
+	_poll_trees(dt)
+
+
+## A sector of the city can come in during the race (the start from the DEV page jumps across town).
+func _poll_trees(dt: float) -> void:
 	_poll -= dt
 	if _poll > 0.0 or _map == null or not "cut_materials" in _map:
 		return
@@ -242,7 +257,7 @@ func _cut_batches(root: Node) -> bool:
 		for i in mm.instance_count:
 			var at := _tree_at(mm, i)
 			var p := Vector2(at.origin.x, at.origin.z)
-			if _tree_line.has_point(p) and _course.from_loop(p) < TREE_REACH:
+			if _tree_line.has_point(p) and _by_course(p):
 				down[i] = at
 				_put_tree(mm, i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), at.origin))
 		_felled[mm] = down

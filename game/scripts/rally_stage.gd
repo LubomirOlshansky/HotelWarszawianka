@@ -19,7 +19,6 @@ const AHEAD := 22.0
 ## A circle counts between these metres off the barrel, at this speed (m/s) and over; it is done this much short of its
 ## whole angle (rad): the way out is open once the nose points to it.
 const WIND := Vector2(2.2, 11.0)
-const WIND_V := 3.0
 const WIND_SPARE := 0.7
 ## Farther than this from the barrel (m) its circle is missed; the car is put back this far before it.
 const MISSED := 15.0
@@ -58,6 +57,12 @@ var donuts: Array[Donut] = []
 ## [{at: m where it begins, turn: 1 left / -1 right, number: 1..5, angle: rad}]
 var notes: Array[Dictionary] = []
 var stands: Array = []
+## The crews' cars off the road: {"car", "at": [x, z], "yaw": degrees} or {"tent": colour, ...}.
+var crews: Array = []
+## Where no fence stands: [x, z, how far round it].
+var open_at: Array = []
+## Blocks off the way: {"line": [x, z, x, z, ...], "side", "m", "rows"} (rally_scene.gd `_bar`).
+var bars: Array = []
 ## The fences' cloths: [brand, its ground, its letters].
 var cloths: Array = []
 var medals: Array = []
@@ -96,6 +101,9 @@ func _lay_stage(lane_graph: LaneGraph, row: Dictionary) -> void:
 	quiet = true
 	open_way = true
 	stands = row["stands"]
+	crews = row.get("crews", [])
+	open_at = row.get("no_fence", [])
+	bars = row.get("bars", [])
 	cloths = row["cloths"]
 	medals = row["medals"]
 	var legs_row: Array = row["legs"]
@@ -253,11 +261,11 @@ func follow(p: Vector3, v: float) -> String:
 		at = m
 		return ""
 	var off := xz - d.at
-	if d.last != Vector2.INF and v > WIND_V and off.length() > WIND.x and off.length() < WIND.y:
-		d.wound += -d.last.angle_to(off)  # to the left the angle falls (z points down the map)
+	if d.last != Vector2.INF and off.length() > WIND.x and off.length() < WIND.y:
+		d.wound = maxf(d.wound - d.last.angle_to(off), 0.0)  # to the left the angle falls (z points down the map); to the right wins nothing
 	d.last = off
-	at = lerpf(d.from, d.to, clampf(absf(d.wound) / d.angle, 0.0, 1.0))
-	if absf(d.wound) >= d.angle - WIND_SPARE:
+	at = lerpf(d.from, d.to, clampf(d.wound / d.angle, 0.0, 1.0))
+	if d.wound >= d.angle - WIND_SPARE:
 		d.done = true
 		at = d.to
 		return "round"
