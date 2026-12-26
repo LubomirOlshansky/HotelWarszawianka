@@ -710,6 +710,46 @@ func kit_pitch_rooflight(centre: Vector3, size: Vector2, gradient: Vector2,
 	_mode = keep
 
 
+## A shallow barrel roof along local u. Its six curved strips close against
+## the end walls, with an optional taller shoulder above the original wall top.
+func kit_barrel_roof(plan: Rect2, base: float, rise: float, shoulder: float,
+		wall: Color, roof: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var sides := PackedVector2Array([_w(plan.position.x, plan.position.y), _w(plan.end.x, plan.position.y),
+			_w(plan.end.x, plan.end.y), _w(plan.position.x, plan.end.y)])
+	if shoulder > 0.0:
+		_wall(sides[0], sides[1], base, base + shoulder, -_b, wall)
+		_wall(sides[2], sides[3], base, base + shoulder, _b, wall)
+	for i in 6:
+		var t0 := float(i) / 6.0
+		var t1 := float(i + 1) / 6.0
+		var h0 := base + shoulder + rise * sin(PI * t0)
+		var h1 := base + shoulder + rise * sin(PI * t1)
+		var a := sides[0].lerp(sides[3], t0)
+		var b := sides[1].lerp(sides[2], t0)
+		var c := sides[1].lerp(sides[2], t1)
+		var d := sides[0].lerp(sides[3], t1)
+		var pa := Vector3(a.x, h0, a.y)
+		var pb := Vector3(b.x, h0, b.y)
+		var pc := Vector3(c.x, h1, c.y)
+		var pd := Vector3(d.x, h1, d.y)
+		var n := (pb - pa).cross(pd - pa).normalized()
+		_quad(pa, pb, pc, pd, n if n.y > 0.0 else -n, roof)
+		for end: Array in [[pa, pd, -_a], [pb, pc, _a]]:
+			var p: Vector3 = end[0]
+			var q: Vector3 = end[1]
+			var out: Vector2 = end[2]
+			var foot_p := Vector3(p.x, base, p.z)
+			var foot_q := Vector3(q.x, base, q.z)
+			var normal := Vector3(out.x, 0, out.y)
+			if p.distance_squared_to(foot_p) > 0.0001:
+				_tri(foot_p, p, q, normal, wall, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+			if q.distance_squared_to(foot_q) > 0.0001:
+				_tri(foot_p, q, foot_q, normal, wall, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+	_mode = keep
+
+
 ## A hipped roof over a local rectangle: from the eaves at y up `rise` to a ridge along the
 ## longer side.
 func _hip(cu: float, cv: float, hu: float, hv: float, y: float, rise: float, col: Color) -> void:
@@ -4634,7 +4674,8 @@ func kit_sampler() -> void:
 	for k in cols.size():
 		kit_casement(cols[k], g + 1.2, 1.7, 0.8, PAL_DARK_STEEL, glass, styles[k], true, PAL_GREY_STONE)
 	kit_casements(cols, floors, 1.5, 0.75, PAL_WHITE_STONE, glass, Bars.CROSS, true, Color(0, 0, 0, 0),
-			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
+			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(3, 1), Vector2i(4, 1),
+			Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
 	# a lived-in home's window in each of its states
 	for k in 3:
 		kit_home_window(cols[3 + k], g + 13.1, 1.4, 0.8, [1, 2, 1], PAL_WHITE_STONE, glass, 0.1, k * 2 as HomeLight, true)
@@ -4643,7 +4684,7 @@ func kit_sampler() -> void:
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
 	kit_loggia(cols[7], g + 9.4, 2.5, 1.5, Rail.SOLID, PAL_SIGNAL_RED, plaster, glass)
 	kit_framed_loggia(cols[3], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_OAK, PAL_GLASS_PALE, glass, 2)
-	kit_deep_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
+	kit_lattice_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)

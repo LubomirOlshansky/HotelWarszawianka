@@ -84,6 +84,23 @@ def side_pairs(key, spec, shots):
     for r in rows:
         cell = {k: (r[j].strip() if j < len(r) else "") for k, j in idx.items()}
         photos = [f for f in check_spec.PHOTO.findall(cell["photo"]) if "3dtiles" not in f]
+        # wola_przyokopowa.gd cites Mapillary by folder and SOURCES.md camera position.
+        locator = check_spec.street_locator(cell["photo"])
+        if not photos and locator:
+            directory, date, x, z = locator.groups()
+            source = os.path.join(ROOT, directory, "SOURCES.md")
+            if os.path.isfile(source):
+                stamp = f"{date}; camera at ({x}, {z}),"
+                matches = set()
+                with open(source, encoding="utf-8") as manifest:
+                    for ln in manifest:
+                        m = re.search(r"`street/([\w.-]+\.jpg)`:", ln, re.I)
+                        if stamp in ln and m:
+                            matches.add(f"{directory}{m.group(1)}")
+                if len(matches) == 1:
+                    photos = list(matches)
+                else:
+                    print(f"refs_compare: side {cell['side']}: {len(matches)} photos match in {directory}, left out")
         if not photos or not cell["view"].isdigit():
             continue
         photo = os.path.join(ROOT, photos[0])

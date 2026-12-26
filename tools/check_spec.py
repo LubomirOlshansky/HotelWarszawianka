@@ -340,15 +340,26 @@ def check_sides(body, invented=False):
 				errs.append(f"S7 side '{name}' `none` needs its reason in brackets")
 		else:
 			files = PHOTO.findall(photo)
-			if not files:
+			# wola_przyokopowa.gd uses directory citations with a dated camera
+			# position from SOURCES.md. The references are absent in normal CI.
+			if not files and street_locator(photo) is None:
 				errs.append(f"S7 side '{name}' photo names no file under refs/ (.jpg, .png, .webp)")
-			elif all("3dtiles" in f for f in files):
+			elif files and all("3dtiles" in f for f in files):
 				errs.append(f"S7 side '{name}' photo is a 3D Tiles render: it blurs columns and bays, use a street-level photo")
 		if not is_open(cell["shows"]) and len(cell["shows"]) < 12:
 			errs.append(f"S7 side '{name}' shows is too short: say what the photo shows on that side")
 	if not heroes:
 		errs.append("S7 no hero side: name the sides the reel camera or a busy road sees")
 	return errs
+
+
+def street_locator(cell):
+	"""Parse a folder citation with a unique date and camera position from SOURCES.md."""
+	# wola_przyokopowa.gd uses folder citations for supplied Mapillary photos.
+	return re.search(
+		r"`?(refs/[\w.-]+/street/)`? · (20\d\d-\d\d-\d\d), camera \((-?\d+\.\d+), (-?\d+\.\d+)\)",
+		cell.replace("−", "-"),
+	)
 
 
 def legacy(path=LEGACY):
