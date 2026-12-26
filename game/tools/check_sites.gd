@@ -621,7 +621,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
-				or name in ["Biały Pałacyk", "Rezydencja Orłowicza"] \
+				or name in ["Biały Pałacyk", "Rezydencja Orłowicza", "Teatr Narodowy"] \
 				or name == "Kamienica Bagieńskiego" \
 				or name in ["Kamienica pod Gryfami", "Indigo", "Pałac Brzozowskich"] \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
@@ -656,7 +656,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
-				or name in ["Pałac Potockich", "Teatr Narodowy", "Przychodnia przyszpitalna"] \
+				or name in ["Pałac Potockich", "Przychodnia przyszpitalna"] \
 				or name in ["Budynek Starej Kotłowni", "Muzeum Politechniki Warszawskiej", "Biuro Legia Sekcja Strzelecka"] \
 				or c.distance_to(Vector2(986.0, 135.89)) < 0.25 \
 				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
@@ -1230,6 +1230,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-1209.49, -1186.81): "reduta_bp",
 		Vector2(-1088.46, -1003.90): "puro_hotel",
 		Vector2(-1098.59, -1016.68): "puro_hotel",
+		# Round Plac Teatralny (2026-12-26): once kept neighbours, now models of their own.
+		Vector2(-1090.95, -1203.32): "canaletta_n",
+		Vector2(-1096.36, -1146.50): "canaletta_se",
+		Vector2(-1065.40, -1001.54): "ratusz_biuro",
+		Vector2(-714.0, -1014.0): "trebacka_biuro",
+		Vector2(-982.0, -950.0): "teatr_narodowy",
 	}
 	for at: Vector2 in model_runs:
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
@@ -1239,13 +1245,11 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Canaletta and Bielańska neighbours (including both Senator runs).
 	var neighbour_runs := {
 		Vector2(-1169.50, -1278.48): "dom_pod_krolami",
-		Vector2(-1090.95, -1203.32): "dom_pod_krolami",
 		Vector2(-906.63, -1252.88): "palac_blanka",
 		Vector2(-2132.61, 373.16): "pod_strzelcem",
 		Vector2(-2160.22, 388.33): "instytut_pileckiego",
 		Vector2(-2195.49, 414.79): "instytut_pileckiego",
 		Vector2(-1045.68, -1028.35): "petyskus",
-		Vector2(-1065.40, -1001.54): "puro_hotel",
 		Vector2(-1188.90, -1193.53): "reduta_bp",
 		Vector2(-1221.39, -1205.97): "reduta_bp",
 		Vector2(-1259.81, -1234.32): "reduta_bp",
@@ -1302,9 +1306,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key) \
 				or not _host_at(marks, royal_neighbours[key], {}).is_empty():
 			problems.append("Royal Route #69: neighbouring %s would be taken over" % key)
-	for at: Vector2 in [Vector2(-531.0, -1098.0), Vector2(-698.58, -1073.17), Vector2(-714.0, -1014.0)]:
+	for at: Vector2 in [Vector2(-531.0, -1098.0), Vector2(-698.58, -1073.17)]:
 		if marks.replaces(at):
-			problems.append("Royal Route #69: the seminary, palace or office run at %s would be dropped" % at)
+			problems.append("Royal Route #69: the seminary or palace run at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b1458", "pf_b12660"]):
 		problems.append("Royal Route #69: an old Dziekanka photo front is still registered")
 	# Row 70: the palace replaces its LoD2 run. The residence postdates LoD2.
@@ -2231,7 +2235,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: OSM shell or LoD2 run at %s survives its replacement" % [key, at])
 	# Ordinary shells and runs beside the row keep their map geometry.
-	for at: Vector2 in [Vector2(-1096.36, -1146.50),
+	for at: Vector2 in [
 			Vector2(-268.22, -504.45), Vector2(-236.03, -498.65), Vector2(-232.29, -489.05),
 			Vector2(-861.49, -1280.81), Vector2(-875.85, -1260.35), Vector2(885.06, -1702.42),
 			Vector2(695.99, -1869.00), Vector2(703.51, -1904.83)]:
