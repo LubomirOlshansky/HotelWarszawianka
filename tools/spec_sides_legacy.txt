@@ -64,7 +64,6 @@ brzeska_east_south.md
 brzeska_west_north.md
 brzeska_west_south.md
 brzozowski.md
-bulwary.md
 bulwary_basen.md
 burke.md
 bursa_6.md

@@ -21,7 +21,6 @@ bgk.md
 brama_uw.md
 bridge.md
 browary.md
-bulwary.md
 bulwary_basen.md
 cedet.md
 cerkiew.md
