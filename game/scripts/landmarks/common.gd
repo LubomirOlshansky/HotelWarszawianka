@@ -1124,6 +1124,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
 ##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
+##   volume_looks: [{at: [x, z], roof: color, floor: metres}] overrides either or both
+##       values on the mapped volume containing the point, after cuts.
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
 ##       For a "ring" roof exit, half length and half depth give the outer and inner radii.

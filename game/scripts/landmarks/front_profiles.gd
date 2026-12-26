@@ -6,6 +6,14 @@ func _build_profiled_front(site: Dictionary) -> void:
 
 
 func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
+	for row: Dictionary in look.get("volume_looks", []):
+		var at: Array = row["at"]
+		if Geometry2D.is_point_in_polygon(Vector2(at[0], at[1]), poly):
+			look = look.merged({
+				"roof": Color(row["roof"]) if row.has("roof") else look["roof"],
+				"floor": float(row.get("floor", look["floor"])),
+			}, true)
+			break
 	var tiers := _mf_tiers(poly, top - g, look)
 	if tiers.is_empty():
 		super._mf_part(poly, g, y0, top, look, roof)
