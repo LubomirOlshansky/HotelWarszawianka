@@ -1808,6 +1808,26 @@ func kit_round_window(at: Vector2, along: Vector2, out: Vector2, y0: float, spri
 	_arch_panel(at, along, out, hw, y0, spring, glass, 0.09, mode if mode >= 0.0 else _lit(l.x + l.y, y0))
 
 
+## A semicircular fanlight with a stepped stone surround and radial glazing bars.
+## The concentric lower arc ties the spokes together in Pałac Staszica's attic.
+func kit_fanlight(u: float, spring: float, radius: float, trim: Color, frame: Color, glass: Color) -> void:
+	var outer := radius + 0.25
+	var inner := radius * 0.39
+	var v := _face
+	for i in 12:
+		var a := Vector2.from_angle(PI * i / 12.0)
+		var b := Vector2.from_angle(PI * (i + 1) / 12.0)
+		_ktri(u, spring, u + a.x * outer, spring + a.y * outer, u + b.x * outer, spring + b.y * outer, v + 0.04, trim)
+		var reveal := radius + 0.12
+		_ktri(u, spring, u + a.x * reveal, spring + a.y * reveal, u + b.x * reveal, spring + b.y * reveal, v + 0.075, trim.darkened(0.28))
+		_ktri(u, spring, u + a.x * radius, spring + a.y * radius, u + b.x * radius, spring + b.y * radius, v + 0.11, glass, M_GLASS)
+		_kdiag(u + a.x * inner, spring + a.y * inner, u + b.x * inner, spring + b.y * inner, 0.039, v + 0.18, frame)
+	for i in range(1, 8):
+		var p := Vector2.from_angle(PI * i / 8.0)
+		_kdiag(u + p.x * 0.20, spring + p.y * 0.20, u + p.x * radius * 0.985, spring + p.y * radius * 0.985, 0.035, v + 0.145, frame)
+	kit_ledge(u - outer - 0.10, u + outer + 0.10, spring - 0.15, 0.14, trim, 0.27)
+
+
 ## A window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`
 ## (absolute); `h` a float or an array with one per sill; `skip` holds `Vector2i(bay, floor)` to
 ## leave out. Returns the bay centres.
@@ -4493,6 +4513,11 @@ func kit_sampler() -> void:
 	_lbox(wide * 0.5, -6.4, wide * 0.5, 6.0, g, top, PAL_SANDSTONE, M_STONE, PAL_ROOF_GREY)
 	kit_wall(0.0, wide, g - 0.3, g + 5.0, PAL_GREY_STONE)
 	kit_wall(0.0, wide, g + 5.0, top, PAL_CREAM_STONE)
+	# High in the long side return, above the test shops.
+	kit_front(Vector2(x0 + 30.0, z0 - 12.4), Vector2(x0 + 30.0, z0))
+	_b = Vector2.RIGHT
+	kit_fanlight(6.0, g + 14.0, 1.25, PAL_WHITE_STONE, PAL_ALUMINIUM, glass)
+	kit_front(Vector2(x0, z0), Vector2(x0 + 30.0, z0))
 	# Ground floor: shop bays, the door in the middle bay; the grooves only on the piers between.
 	var spans: Array[Vector2] = []
 	var centres := _spread(0.0, wide, bays)

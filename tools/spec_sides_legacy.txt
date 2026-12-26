@@ -467,7 +467,6 @@ stadium.md
 stalowa_north.md
 stalowa_south_east.md
 stalowa_south_west.md
-staszic.md
 stolowka_pw.md
 stratos.md
 strzelnica_legia.md

@@ -68,6 +68,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/common.gd` | What two areas of the landmark code share: the map data and the site list, `_add_site`, `_landmark`, `_parts_in`, the ground and the colliders, the shared small parts. |
 | `landmarks/smolna_north.gd` | Smolna’s north-side parcels, from the tenements east of No. 38 to the eastern courtyard. Owns the model, roof and collision for each address in the row. |
 | `landmarks/kp_mf.gd` | Landmark area for Ministerstwo Finansów, its comb roof and the façades around the three courts. The mapped outline supplies the site boundary. |
+| `landmarks/kp_staszic.gd` | Pałac Staszica at Krakowskie Przedmieście 72. Builds the palace, copper roofs, court and the Copernicus monument as one landmark. |
 | `landmarks/powstancow.gd` | Landmark area: Plac Powstańców Warszawy: Hotel Warszawa (the Prudential), the hotel wing at Warecka and the pergola with its pavilions over the car park. |
 | `landmarks/mlotek.gd` | Młotek (Smolna 8): its find, tower, head, balcony stacks, terrace and planting. Windows come from `mlotek_lights.gd`; its yard is the place `mlotek_yard.gd`. |
 | `mlotek_lights.gd` | Młotek's windows and head glass as one table (F's light reel, 2026-12-22): `landmarks/mlotek.gd` `_build_mlotek` builds every opening from it, a reel rig reads the same panes through `panes()`; `dark` leaves them unlit for the rig, `HEAD_*` set the head's colour. `check_sites.gd` holds the table to the built glass. |

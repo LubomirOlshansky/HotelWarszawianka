@@ -149,7 +149,6 @@ solec_dom.md
 spektrum.md
 stacja_muzeum.md
 stadion_pkp.md
-staszic.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
