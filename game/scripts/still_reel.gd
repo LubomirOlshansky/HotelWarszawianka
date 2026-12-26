@@ -40,7 +40,7 @@ extends Node3D
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
-## Karowa's night rally: still_reel_rally.gd IDS.
+## Karowa's night rally: still_reel_rally.gd IDS. Towarowa in 2028, its flying cars: still_reel_future.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
@@ -74,6 +74,7 @@ const River := preload("res://scripts/still_reel_river.gd")
 const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
+const Future := preload("res://scripts/still_reel_future.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -350,7 +351,7 @@ static func _kind(mesh: String) -> String:
 		return "bike"
 	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling", "spray", "flash", "flood_pool"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
-	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
+	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_pod", "city_wedge", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
@@ -610,6 +611,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Knit.mesh(id)
 	if id in Rally.IDS:
 		return Rally.mesh(id)
+	if id in Future.IDS:
+		return Future.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
