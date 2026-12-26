@@ -516,7 +516,8 @@ func offer_step(at: String, decision: String, source: String) -> void:
 		if at not in ["phone", "pin", "meet"] and (hud == null or not hud.card_is(self)):
 			return
 		_offered_phase = at
-		if at == "ring" and story_ring_shown.is_valid():
+		# START on the map opens the offer with no ring before it: it counts as one, so left unanswered he still calls back.
+		if (at == "ring" or (at == "offer" and source == "play_now")) and story_ring_shown.is_valid():
 			story_ring_shown.call(self)
 		elif at == "ring" or at == "offer":
 			QuestBook.StoryArc.present(wallet, invitation_id())

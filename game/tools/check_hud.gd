@@ -2693,6 +2693,37 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 	fm._place()
 
 
+## What a poster promises is read whole: every kind of mission, the loan and a job left half done, on the big
+## one in two lines at most and on a small one in one, and CONTINUE beside DRIVE THERE.
+func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
+	var play: Control = fm._play
+	var was: Dictionary = play.offers[1].duplicate()
+	var forms: Array = []
+	for k: String in play.PlayNow.KINDS:
+		forms.append({"kind": k, "loan": false, "stage": 0})
+	forms += [{"loan": true, "stage": 0}, {"loan": false, "stage": 1}, {"loan": false, "stage": 2}]
+	for form: Dictionary in forms:
+		play.offers[1].merge(form.merged({"min": 5}), true)
+		for i in [0, 1]:
+			play.pick = i
+			fm._fit()
+			var l := play._cards[1].get_child(1) as Label
+			var px := l.get_theme_font_size("font_size")
+			var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			if (l.get_line_count() > maxi(l.max_lines_visible, 1)) if i == 1 else (wide > l.size.x):
+				problems.append("%s: the %s poster's line is cut: %s (%.0f of %.0f px)" % [where, "big" if i == 1 else "small", l.text, wide, l.size.x])
+			var title := play._cards[1].get_child(0) as Label
+			if title.position.y < 0.0:
+				problems.append("%s: the poster's words for %s leave its top" % [where, l.text])
+		var b: Button = play._start
+		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		if words + 8.0 * pt > b.size.x:
+			problems.append("%s: %s is cut" % [where, b.text])
+	play.offers[1] = was
+	play.pick = 0
+	fm._fit()
+
+
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
@@ -2745,6 +2776,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
 		if words + 8.0 * pt > b.size.x:
 			problems.append("%s: %s is cut (%.0f of %.0f px)" % [where, b.text, words, b.size.x])
+	_check_poster_lines(fm, where, pt)
 	var car_x: float = fm.to_screen(fm.car).x
 	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: the car is under the sheet" % where)

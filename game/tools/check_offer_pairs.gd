@@ -609,6 +609,8 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 	var now := _on()
 	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
 		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
+	elif not now.is_empty() and now[0].ends_with(" rings") and str(o["ask"].get("action", "")) == "story":
+		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
 	elif g.rivals.first_waiting():

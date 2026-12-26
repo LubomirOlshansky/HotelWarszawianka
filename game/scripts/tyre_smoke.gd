@@ -22,6 +22,9 @@ const EVERY := 0.3
 const LENS_M := 4.5
 const WHEEL := Vector3(0.78, 0.15, 1.3)
 
+## A place whose show is its smoke (drift_drive.gd) lights it on a weak phone too, with that tier's few puffs.
+var always := false
+
 var _age := PackedFloat32Array()
 var _at := PackedVector3Array()
 var _going := PackedVector3Array()
@@ -77,18 +80,18 @@ static func _puff_mesh() -> ArrayMesh:
 
 
 ## The car slides at `v` (m/s) for `dt` s: a puff every EVERY m, from one back wheel and then the other.
-func slide(car: Transform3D, v: float, dt: float) -> void:
+func slide(car: Transform3D, v: float, dt: float, big := 1.0) -> void:
 	_way += v * dt
 	if _way < EVERY:
 		return
 	_way = fmod(_way, EVERY)
 	_side = -_side
-	puff(car * (WHEEL * Vector3(_side, 1.0, 1.0)), Vector3.UP * RISE, 1.0)
+	puff(car * (WHEEL * Vector3(_side, 1.0, 1.0)), Vector3.UP * RISE * big, big)
 
 
 ## One puff at `at` that goes `going` m in its life, `big` times the wheels' size.
 func puff(at: Vector3, going: Vector3, big: float) -> void:
-	if Access.calm or Tiers.level < Tiers.HIGH:
+	if Access.calm or (Tiers.level < Tiers.HIGH and not always):
 		return  # a weaker phone has no room for it
 	var cap := clampi(int(Tiers.value(Tiers.level, "drift_smoke", CAP)), 1, CAP)
 	_next = (_next + 1) % cap

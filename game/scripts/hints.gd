@@ -289,14 +289,17 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if current != "":
 		up_for += dt
 		if not _counted and hud != null:
-			if hud.spotlight_target() != "":
+			# Its own words, not any cue: another one up (first10.gd's flight tip) once counted the
+			# first flight's hint as read, and it never showed (PR 2134 play-test).
+			if hud.spotlight_words() == words(current):
 				_counted = true
 				seen[current] = int(seen.get(current, 0)) + 1
 				dirty = true
 			elif up_for > UNSHOWN_S:  # dropped before it was ever shown: take it back, ask again later
 				changed.emit(current, "dropped")
 				current = ""
-				hud.spotlight_off()
+				if not (hud.has_method("coach_up") and str(hud.coach_up()) != ""):
+					hud.spotlight_off()  # another's cue shares the slot: not ours to take down
 				_since = 0.0
 		if current != "" and done_now(f):
 			changed.emit(current, _end_how(f))
