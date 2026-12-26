@@ -37,6 +37,7 @@ COST = {
     "loggia": (10, 0, ""),
     "deep_loggia": (10, 0, "the opening, floor and ceiling are the caller's"),
     "panel_loggias": (4, 6, "stack returns, before glazing and the four triangles per shared floor band"),
+    "panel_loggia_stack": (8, 10, "one mixed-front loggia column, per storey"),
     "balcony_run": (20, 0, ""),
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),

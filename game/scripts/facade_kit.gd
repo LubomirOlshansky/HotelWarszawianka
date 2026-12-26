@@ -2767,6 +2767,29 @@ func kit_panel_loggias(width: float, base: float, floors: int, storey: float, ba
 	_mode = keep
 
 
+## One panel-block loggia column, with full-height cheeks and a lit pane behind each solid rail.
+## The caller leaves this strip open between the base and the wall above the last storey.
+func kit_panel_loggia_stack(u0: float, u1: float, y0: float, floors: int, storey: float,
+		depth: float, wall: Color, frame: Color, rail: Color) -> void:
+	var front := _face
+	var back := maxf(-0.26, front - depth)
+	var top := y0 + floors * storey
+	var recess := wall.darkened(0.30)
+	_wall(_w(u0, back), _w(u1, back), y0, top, _b, recess, u0)
+	_wall(_w(u0, back), _w(u0, front), y0, top, _a, recess, u0)
+	_wall(_w(u1, front), _w(u1, back), y0, top, -_a, recess, u1)
+	var deck := PackedVector2Array([_w(u0, back), _w(u1, back), _w(u1, front), _w(u0, front)])
+	_soffit(deck, top, recess.darkened(0.12))
+	for i in floors:
+		var y := y0 + i * storey
+		_cap(deck, y + 0.26, recess)
+		_kquad(u0, u1, y, y + 0.26, front, wall.lightened(0.11))
+		_kquad(u0 + 0.24, u1 - 0.24, y + 0.45, y + storey - 0.27, back + 0.06, frame)
+		_kquad(u0 + 0.32, u1 - 0.32, y + 0.53, y + storey - 0.35, back + 0.09,
+				PAL_GLASS_DARK, _lit_flat((u0 + u1) * 0.5, y + 0.53))
+		_kquad(u0 + 0.06, u1 - 0.06, y + 0.26, y + 1.10, front + 0.06, rail)
+
+
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
 # The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
 # shop floor and the roof each get the few parts that say which they are, by the rules of the
