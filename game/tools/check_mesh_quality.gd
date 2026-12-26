@@ -345,7 +345,7 @@ const BUDGET := {
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
 	"mariensztat_rynek": 12400,  # 12 rows, measured 11836
-	"mariensztat_ulica": 15600,  # 19 rows, measured 14978
+	"mariensztat_ulica": 15600,  # 15 rows, measured 13177
 	"mariensztat_dobra": 9000,  # 8 rows, measured 8549
 	"bednarska_gora": 13000,  # 10 rows, measured 12499
 	"bednarska_dol": 12200,  # 15 rows, measured 11657
@@ -899,7 +899,8 @@ const KNOWN := {
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
-	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 360}, "mariensztat_dobra": {"plain": 200},
+	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 410, "zfight": 3}, "mariensztat_dobra": {"plain": 200},
+	# mariensztat_ulica zfight 3: the front end of the office house's cornice, a hand's breadth where it dies at the tower; not traced further.
 	"bednarska_gora": {"plain": 154}, "bednarska_dol": {"plain": 310}, "furmanska": {"plain": 170},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},

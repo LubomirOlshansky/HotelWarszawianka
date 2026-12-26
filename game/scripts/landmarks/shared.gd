@@ -743,6 +743,8 @@ const PAINT_ZONES := [
 	{"roof": "#8f9ca6", "wall": "#ecd9c6", "ring": [Vector2(-672.0, -1396.0), Vector2(-636.0, -1396.0), Vector2(-636.0, -1324.0), Vector2(-672.0, -1324.0)]},
 	{"roof": "#c1573c", "wall": "#eed2ae", "ring": [Vector2(-784.0, -1338.0), Vector2(-755.8, -1338.0), Vector2(-755.8, -1316.2), Vector2(-784.0, -1312.0)]},
 	{"roof": "#d9d6cc", "wall": "#eeeae0", "ring": [Vector2(-806.0, -1170.0), Vector2(-779.6, -1170.0), Vector2(-779.6, -1140.0), Vector2(-806.0, -1140.0)]},
+	# The big block south of upper Bednarska (Mariensztat's frame, 2026-12-26, 3D view): white walls under near-black roofs
+	{"roof": "#4a484e", "wall": "#ece7dc", "ring": [Vector2(-556.5, -1208.0), Vector2(-492.0, -1208.0), Vector2(-492.0, -1135.0), Vector2(-556.5, -1135.0)]},
 ]
 
 

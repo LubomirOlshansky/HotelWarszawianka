@@ -11,7 +11,6 @@ const MZ_EDGE := [Vector2(-470, -1391.8), Vector2(-457.4, -1391.55), Vector2(-45
 const MZ_STONE := Color("#b9b0a0")
 const MZ_PALE := Color("#d6cdbb")
 const MZ_WATER := Color("#497f7d")
-const MZ_BRONZE := Color("#497767")
 
 
 func _find_mariensztat() -> void:
@@ -71,29 +70,14 @@ func _mz_fountain() -> void:
 	_cap(_circle(c, 3.27, 32), _g + 0.65, MZ_WATER)
 	_mz_course(_circle(c, 3.43, 32), _circle(c, 3.27, 32), _g + 0.65, Color("#62938c"))
 
-	_mz_profile(c, _g, [Vector2(0.56, 0.78), Vector2(0.75, 0.72), Vector2(1.26, 0.46),
-			Vector2(1.34, 0.58), Vector2(1.46, 0.97), Vector2(1.63, 1.35),
-			Vector2(1.73, 1.37), Vector2(1.73, 1.14), Vector2(1.49, 1.10)], 20, MZ_PALE)
-	_cap(_circle(c, 1.16, 20), _g + 1.57, MZ_WATER.lightened(0.08))
-	_mz_profile(c, _g, [Vector2(1.52, 0.47), Vector2(1.77, 0.39)], 10, MZ_STONE, true)
-	_mz_boy(c + Vector2(-0.19, -0.08), _g + 1.76, 0.92, -1.0)
-	_mz_boy(c + Vector2(0.20, 0.10), _g + 1.76, 0.75, 1.0)
+	# No bowl in the middle: a flat pool, and two crouching stone boys astride the rim, as in the photos.
+	var across := Vector2(0.41, 0.91)
+	for side: float in [-1.0, 1.0]:
+		var at := c + across * side * 3.72
+		_mz_profile(at, _g, [Vector2(-0.1, 0.42), Vector2(0.5, 0.46), Vector2(1.12, 0.38)], 8, MZ_STONE)
+		_mz_profile(at, _g, [Vector2(1.12, 0.38), Vector2(1.5, 0.3), Vector2(1.62, 0.16)], 8, MZ_PALE)
+		_mz_profile(at + across * side * 0.12, _g, [Vector2(1.58, 0.13), Vector2(1.76, 0.2), Vector2(1.94, 0.12)], 8, MZ_STONE, true)
 	_collide_span(_circle(c, 3.91, 24), _g - 1.0, _g + 1.11)
-
-
-func _mz_boy(p: Vector2, y: float, h: float, side: float) -> void:
-	_o = p
-	_a = Vector2(1, 0)
-	_b = Vector2(0, 1)
-	for k: float in [-1.0, 1.0]:
-		_lbox(k * 0.075, k * 0.035, 0.046, 0.071, y, y + h * 0.46, MZ_BRONZE, M_STONE)
-	_mz_profile(p, y, [Vector2(h * 0.40, 0.125), Vector2(h * 0.70, 0.142),
-			Vector2(h * 0.77, 0.074)], 7, MZ_BRONZE)
-	_mz_profile(p + Vector2(side * 0.029, -0.025), y,
-			[Vector2(h * 0.74, 0.068), Vector2(h * 0.83, 0.102), Vector2(h * 0.96, 0.088),
-			Vector2(h, 0.048)], 7, MZ_BRONZE.lightened(0.12), true)
-	_lbox(side * 0.152, -0.065, 0.042, 0.051, y + h * 0.45, y + h * 0.71, MZ_BRONZE, M_STONE)
-	_lbox(-side * 0.123, -0.105, 0.039, 0.055, y + h * 0.60, y + h * 0.84, MZ_BRONZE, M_STONE)
 
 
 func _mz_przekupka() -> void:

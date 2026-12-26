@@ -32,6 +32,14 @@ const QUARTER_LAMPS := [Vector2(-378.2, -1205.9), Vector2(-361.1, -1190.5), Vect
 		Vector2(-380.0, -1245.7), Vector2(-357.1, -1243.1), Vector2(-344.1, -1262.2), Vector2(-322.6, -1270.8),
 		Vector2(-299.6, -1271.2), Vector2(-286.6, -1290.4), Vector2(-322.0, -1356.7), Vector2(-344.2, -1364.0),
 		Vector2(-358.5, -1345.9), Vector2(-438.2, -1376.4), Vector2(-295.2, -1231.5), Vector2(-330.5, -1202.6)]
+## The low pale wall round the car park behind Bednarska, on its street and school sides.
+const LOT_WALL := [[Vector2(-350.0, -1238.7), Vector2(-325.0, -1255.4)], [Vector2(-350.0, -1238.0), Vector2(-332.4, -1204.6)]]
+## The coach park under the viaduct, where the Old Town's tour coaches wait: rear, front, paint (metres and
+## places from the straight-down view; off the drive through the park).
+const COACHES := [[Vector2(-457.4, -1453.8), Vector2(-450.8, -1443.4), "#e9ebea"], [Vector2(-463.2, -1447.5), Vector2(-456.8, -1437.4), "#f0efea"],
+		[Vector2(-476.4, -1446.2), Vector2(-465.1, -1442.0), "#e4e7e8"], [Vector2(-468.9, -1434.0), Vector2(-457.6, -1429.9), "#dfe3e6"],
+		[Vector2(-464.4, -1428.7), Vector2(-453.6, -1424.5), "#f0efea"], [Vector2(-455.2, -1436.3), Vector2(-448.4, -1426.2), "#eceeec"],
+		[Vector2(-449.8, -1442.3), Vector2(-443.4, -1432.1), "#a93a40"]]
 # Building 819's front edge, from its footprint. Local -Z points out from the facade.
 const BEDNARSKA_FRONT := [Vector2(-379.4, -1221.1), Vector2(-367.1, -1200.5)]
 const CORNER_BOLLARDS := [Vector2(-450, -1339.4), Vector2(-450, -1337.7),
@@ -47,7 +55,6 @@ const STONE := Color("#b9b0a0")
 const IRON := Color("#222528")
 const CREAM := Color("#f1e5cc")
 const SNOW := Color("#e6edf2")
-const SOIL := Color("#625145")
 const WOOD := Color("#875f42")
 const SKIN := Color("#dcb391")
 const DARK := Color("#39414a")
@@ -105,6 +112,16 @@ func build() -> void:
 			if _nearest_quarter(p) == near:
 				_street_lantern(lamps, p)
 		pour(lamps, true, "MariensztatLanterns", near)
+
+	_lamp_halos()
+	var coaches := _tool()
+	for c: Array in COACHES:
+		_coach(coaches, c[0], c[1], Color(c[2]))
+	pour(coaches, true, "MariensztatCoaches", COACHES[0][0])
+	var walls := _tool()
+	for run: Array in LOT_WALL:
+		_low_wall(walls, run[0], run[1])
+	pour(walls, true, "MariensztatLotWall", LOT_WALL[0][0])
 
 	var bednarska := _tool()
 	_bracket_lamps(bednarska)
@@ -235,6 +252,60 @@ func _street_lantern(st: SurfaceTool, p: Vector2) -> void:
 	_solid(xf, Vector3(0.34, 4.1, 0.34), _solids)
 
 
+## One soft halo over each lantern after dark, as the city's street lamps have: one MultiMesh, shown at night.
+func _lamp_halos() -> void:
+	var heads: Array[Vector3] = []
+	for p: Vector2 in SQUARE_LAMPS + STREET_LAMPS:
+		heads.append(_at(p).origin + Vector3.UP * 3.75)
+	for p: Vector2 in QUARTER_LAMPS:
+		heads.append(_at(p).origin + Vector3.UP * 3.95)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Props.halo(4.2, Color(1.0, 0.72, 0.38, 0.8))
+	mm.instance_count = heads.size()
+	for i in heads.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, heads[i]))
+	var halos := MultiMeshInstance3D.new()
+	halos.name = "MariensztatLampHalos"
+	halos.multimesh = mm
+	halos.material_override = Props.glow_material(true)
+	halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halos.add_to_group(&"night_lights")
+	part(halos)
+
+
+## A knee-high wall with a coping, in lengths of about 4 m that follow the ground.
+func _low_wall(st: SurfaceTool, a: Vector2, b: Vector2) -> void:
+	var n := ceili(a.distance_to(b) / 4.0)
+	for i in n:
+		var from := a.lerp(b, float(i) / n)
+		var to := a.lerp(b, float(i + 1) / n)
+		var xf := _facing((from + to) * 0.5, to)
+		var long := from.distance_to(to)
+		_box(st, xf, Vector3(0, 0.2, 0), Vector3(0.34, 0.9, long), STONE)
+		_box(st, xf, Vector3(0, 0.7, 0), Vector3(0.5, 0.1, long), STONE.lightened(0.25))
+		_solid(xf, Vector3(0.4, 0.75, long), _solids)
+
+
+## A tour coach at rest: a white shell, a dark band of glass all round, the roof's cooler and hatches.
+func _coach(st: SurfaceTool, rear: Vector2, front: Vector2, paint: Color) -> void:
+	var xf := _facing((rear + front) * 0.5, front)
+	var long := rear.distance_to(front)
+	var glass := Color("#2b343b")
+	_box(st, xf, Vector3(0, 0.98, 0), Vector3(2.5, 1.2, long), paint)
+	_box(st, xf, Vector3(0, 2.07, 0.05), Vector3(2.44, 1.0, long - 0.14), glass)
+	_box(st, xf, Vector3(0, 2.9, 0.1), Vector3(2.5, 0.66, long - 0.2), paint)
+	_box(st, xf, Vector3(0, 3.33, long * 0.2), Vector3(1.7, 0.24, 2.6), paint.darkened(0.12))
+	for z: float in [-0.3, -0.05]:
+		_box(st, xf, Vector3(0, 3.27, long * z), Vector3(0.8, 0.1, 0.8), glass.lightened(0.15))
+	_box(st, xf, Vector3(0, 1.9, -long * 0.5 + 0.02), Vector3(2.2, 1.5, 0.12), glass)
+	for side: float in [-1.0, 1.0]:
+		_box(st, xf, Vector3(side * 1.26, 0.86, 0), Vector3(0.03, 0.16, long * 0.72), Color("#a93a40") if paint.r > paint.g * 0.98 and paint.g > 0.8 else CREAM)
+		for z: float in [-0.29, 0.27]:
+			_box(st, xf, Vector3(side * 1.12, 0.48, long * z), Vector3(0.36, 0.98, 0.98), Color("#1d1f22"))
+	_solid(xf, Vector3(2.6, 3.2, long), _solids)
+
+
 func _bracket_lamps(st: SurfaceTool) -> void:
 	var along: Vector2 = BEDNARSKA_FRONT[0].direction_to(BEDNARSKA_FRONT[1])
 	var out := Vector2(-along.y, along.x)
@@ -255,11 +326,12 @@ func _planter(st: SurfaceTool, snow: SurfaceTool, p: Vector2) -> void:
 		for z: float in [-2.5, 2.5]:
 			foot = minf(foot, float(map.terrain_height(p.x + x, p.y + z)) - xf.origin.y)
 	_box(st, xf, Vector3(0, foot * 0.5 + 0.18, 0), Vector3(4.92, 0.58 - foot, 4.92), STONE.darkened(0.10))
+	# A bench of brown boards runs round the rim.
 	for side: float in [-1.0, 1.0]:
-		_box(st, xf, Vector3(0, 0.565, side * 2.37), Vector3(5, 0.27, 0.26), STONE)
-		_box(st, xf, Vector3(side * 2.36, 0.557, 0), Vector3(0.28, 0.28, 4.48), STONE)
+		_box(st, xf, Vector3(0, 0.565, side * 2.32), Vector3(5.02, 0.27, 0.46), WOOD)
+		_box(st, xf, Vector3(side * 2.31, 0.557, 0), Vector3(0.48, 0.28, 4.18), WOOD)
 	# The recessed soil and a narrow evergreen bed leave the map tree's trunk clear.
-	_box(st, xf, Vector3(0, 0.54, 0), Vector3(4.49, 0.14, 4.49), SOIL)
+	_box(st, xf, Vector3(0, 0.54, 0), Vector3(4.49, 0.14, 4.49), Color("#5d7048"))
 	for i in 7:
 		var x := -1.82 + 0.59 * i
 		var z := 1.34 + 0.12 * sin(i * 2.0)

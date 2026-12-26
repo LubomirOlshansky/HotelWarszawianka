@@ -69,6 +69,7 @@ const ROW_FILES := [
 	preload("res://scripts/starowka_rows.gd"),
 	preload("res://scripts/mariensztat_rows.gd"),
 ]
+const RH_LEAD := Color("#8b9094")  # the estate's sheet dormers
 const RH_WHITE := Color("#efebe0")
 const RH_CREAM := Color("#e4d9c0")
 const RH_WALL := Color("#d9d0bd")  # fire walls and their copings
@@ -327,7 +328,7 @@ func _find_rynek_houses() -> void:
 
 
 func _rh_ring(h: Dictionary) -> PackedVector2Array:
-	return _pts(h["q"])
+	return _pts(h.get("ring", h["q"]))
 
 
 var _mz_parts: RefCounted
@@ -345,6 +346,9 @@ func _build_rynek_houses(site: Dictionary, mariensztat_parts: RefCounted) -> voi
 ## One house: the front, the yard side, the roof with all that stands on it, the open side of a corner.
 func _rh_house(row: Dictionary) -> void:
 	var q := _rh_ring(row)
+	if row.has("shell"):
+		_rh_shell_house(row, q)
+		return
 	if row.has("survey"):
 		_rh_free_house(row, q)
 		return
@@ -1360,7 +1364,7 @@ func _rh_fire_wall(q: PackedVector2Array, f: Array) -> void:
 	_rh_frame(q)
 
 
-func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color, white_block := false) -> void:
+func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color) -> void:
 	var at := _local(_rh_at(q, float(c[0]), float(c[1])))
 	var wide: float = c[3]
 	var top: float = c[2]
@@ -1370,10 +1374,18 @@ func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color, white_block :=
 	_kbox(at.x - hu - 0.07, at.x + hu + 0.07, at.y - hv - 0.07, at.y + hv + 0.07, top - 0.2, top, RH_WALL.darkened(0.14))
 	for k in 2:
 		var v := at.y + (float(k) - 0.5) * hv
-		if white_block:
-			_cap(_lrect(Rect2(at.x - 0.12, v - 0.13, 0.24, 0.26)), top + 0.028, Color("#665b51"))
-			continue
 		_kbox(at.x - 0.13, at.x + 0.13, v - 0.13, v + 0.13, top, top + 0.35, Color("#9c5a45"))
+
+
+## The estate's chimneys are long slabs across the ridge, on the party walls, well clear of the tiles.
+func _rh_long_chimney(q: PackedVector2Array, c: Array) -> void:
+	var a := _rh_at(q, c[0], c[1])
+	var keep := [_o, _a, _b]
+	kit_front(a, a + _b)
+	_rh_stack(Vector2.ZERO, Vector2(float(c[3]) * 2.1, 0.36), float(c[2]) - 5.5, float(c[2]) + 0.55, RH_FIRE)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
 
 
 ## No. 32's flat dark roof: the long dark glass over the museum's stair, vents and a hatch.
@@ -1570,6 +1582,131 @@ func _rh_yard(h: Dictionary, q: PackedVector2Array) -> void:
 
 
 # --- House rows with surveyed ground and more than one street face -------------------------------
+
+## A house whose roof has no plain cross-section: the measured model's own facets ("shell"), and the
+## street walls, roof windows and terrace rims laid on them. Mariensztat's office house.
+func _rh_shell_house(row: Dictionary, q: PackedVector2Array) -> void:
+	# "plan" is the shell's real outline where the four corners of "q" cut across it.
+	_collide(_pts(row["plan"]) if row.has("plan") else q)
+	var shell: Dictionary = row["shell"]
+	var points: Array = shell["v"]
+	var wall := _rh_plaster(row["col"])
+	var sheet := Color(row["sheet"])
+	var none := Vector2(-1.0, -1.0)
+	for part: Array in [["roof", sheet, RH_ROOF_MODE], ["wall", wall, M_STONE], ["deck", Color("#b9b4aa"), M_STONE]]:
+		_mode = part[2]
+		var order: Array = shell.get(part[0], [])
+		for i in range(0, order.size(), 3):
+			var t: Array[Vector3] = []
+			for k in 3:
+				var at := int(order[i + k]) * 3
+				t.append(Vector3(points[at], points[at + 1], points[at + 2]))
+			# The model winds its facets clockwise, seen from outside.
+			_tri(t[0], t[1], t[2], (t[2] - t[0]).cross(t[1] - t[0]).normalized(), part[1], none, none, none, -1.0)
+	_mode = M_STONE
+	for f: Array in row["faces"]:
+		var foot := minf(f[5], f[6]) - 0.6
+		_rh_free_face(row, Vector2(f[0], f[1]), Vector2(f[2], f[3]), f[4], foot, f[5], f[6], _rh_return_face(row, f[7]))
+	var frame := Color("#f0ece2")
+	var trim := Color(row["trim"])
+	for f: Array in row.get("windows", []):
+		kit_front(Vector2(f[0], f[1]), Vector2(f[2], f[3]))
+		for o: Array in f[4]:
+			kit_casement(o[0], o[1], o[2], o[3], frame, RH_GLASS, Bars.MULLION, true, trim)
+	for f: Array in row.get("rims", []):
+		var w := kit_front(Vector2(f[0], f[1]), Vector2(f[2], f[3]))
+		_kbox(0.0, w, -0.42, 0.06, float(f[4]) - 0.1, float(f[4]) + 0.75, sheet)
+		_kbox(0.0, w, -0.47, 0.1, float(f[4]) + 0.75, float(f[4]) + 0.85, RH_WHITE)
+	for d: Array in row.get("hoods", []):
+		var on := _rh_on_shell(shell, Vector2(d[0], d[1]))
+		_rh_dormer(Vector2(d[0], d[1]), Vector2(on.x, on.z), on.y, d[2], d[3], Vector2(on.x, on.z).length(), RH_LEAD, "round", true, M_STONE)
+	for c: Array in row.get("stacks", []):
+		var on := _rh_on_shell(shell, Vector2(c[0], c[1]))
+		var down := Vector2(on.x, on.z).normalized()
+		kit_front(Vector2(c[0], c[1]), Vector2(c[0], c[1]) + down)
+		_rh_stack(Vector2.ZERO, Vector2(c[2], 0.36), on.y - 1.2, on.y + 2.2, RH_FIRE)
+	if not row.has("glass_bay"):
+		return
+	var street: Array = row["faces"][0]
+	kit_front(Vector2(street[0], street[1]), Vector2(street[2], street[3]))
+	var pitch: Array = row["roof"]
+	var eave: float = pitch[0][1]
+	var slope := (float(pitch[1][1]) - eave) / float(pitch[1][0])
+	_rh_street_bays(row, eave, slope, sheet, wall)
+	for u: float in row["roof_lights"]:
+		_rh_shell_light(shell, u, 0.55, 0.8, 1.75, 0.08, RH_WHITE)
+		_rh_shell_light(shell, u, 0.42, 0.92, 1.63, 0.12, Color("#c9d6dc"))
+
+
+## Where a plan point meets the shell's roof: the height in y, the fall towards the eave in x and z.
+func _rh_on_shell(shell: Dictionary, at: Vector2) -> Vector3:
+	var v: Array = shell["v"]
+	var order: Array = shell["roof"]
+	for i in range(0, order.size(), 3):
+		var t: Array[Vector3] = []
+		for k in 3:
+			var n := int(order[i + k]) * 3
+			t.append(Vector3(v[n], v[n + 1], v[n + 2]))
+		if Geometry2D.point_is_inside_triangle(at, Vector2(t[0].x, t[0].z), Vector2(t[1].x, t[1].z), Vector2(t[2].x, t[2].z)):
+			var up := (t[2] - t[0]).cross(t[1] - t[0])
+			var fall := Vector2(up.x, up.z) / up.y
+			return Vector3(fall.x, t[0].y - fall.dot(at - Vector2(t[0].x, t[0].z)), fall.y)
+	push_error("rynek_houses: no roof under %s" % at)
+	return Vector3(0.0, 0.0, 1.0)
+
+
+## The estate's long whitewashed chimney slab with its row of dark flues: `half` is half its length and thickness.
+func _rh_stack(at: Vector2, half: Vector2, foot: float, top: float, plaster: Color) -> void:
+	_kbox(at.x - half.x, at.x + half.x, at.y - half.y, at.y + half.y, foot, top - 0.2, plaster)
+	_kbox(at.x - half.x - 0.08, at.x + half.x + 0.08, at.y - half.y - 0.08, at.y + half.y + 0.08, top - 0.2, top, RH_WALL.darkened(0.14))
+	var flues := maxi(roundi(half.x * 2.4), 2)
+	for k in flues:
+		var d := (float(k) + 0.5) / flues * 2.0 - 1.0
+		_cap(_lrect(Rect2(at.x + d * half.x * 0.9 - 0.13, at.y - 0.14, 0.26, 0.28)), top + 0.028, Color("#665b51"))
+
+
+## A flat pane on the shell's street pitch, `lift` metres over it; `v0` and `v1` are metres behind the front.
+func _rh_shell_light(shell: Dictionary, u: float, hw: float, v0: float, v1: float, lift: float, col: Color) -> void:
+	var p: Array[Vector3] = []
+	for c: Vector2 in [Vector2(u - hw, v0), Vector2(u + hw, v0), Vector2(u + hw, v1), Vector2(u - hw, v1)]:
+		var at := _w(c.x, -c.y)
+		p.append(Vector3(at.x, _rh_on_shell(shell, at).y + lift, at.y))
+	_rh_plane(p[0], p[1], p[2], p[3], col, M_STONE)
+
+
+## The office house's street side: the pointed bay with its strip of glass, and the grey middle bay.
+func _rh_street_bays(row: Dictionary, eave: float, slope: float, sheet: Color, wall: Color) -> void:
+	var g := (float(row["survey"][0]) + float(row["survey"][1])) * 0.5
+	var bay: Array = row["glass_bay"]
+	var u: float = bay[0]
+	var hw: float = bay[1]
+	var rise: float = bay[2]
+	var white := Color("#f0ece2")
+	_kbox(u - hw, u + hw, 0.0, 0.3, g, eave, wall)
+	_ktri(u - hw, eave, u + hw, eave, u, eave + rise, 0.3, wall)
+	kit_face(0.3)
+	kit_stair_strip(u, g + 3.0, eave + 0.25, 0.62, white, RH_GLASS)
+	kit_face(0.0)
+	var back := _w(u, -rise / slope)
+	var top := _w(u, 0.5)
+	for side: float in [-1.0, 1.0]:
+		var low := _w(u + side * (hw + 0.2), 0.5)
+		var foot := _w(u + side * (hw + 0.2), 0.0)
+		_rh_plane(Vector3(low.x, eave - 0.12, low.y), Vector3(top.x, eave + rise + 0.1, top.y), Vector3(back.x, eave + rise + 0.1, back.y),
+				Vector3(foot.x, eave + 0.02, foot.y), sheet)
+	var grey: Array = row["grey_bay"]
+	u = grey[0]
+	hw = grey[1]
+	var stone := Color("#b7aeac")
+	_kbox(u - hw, u + hw, 0.0, 0.4, g, eave + 0.55, stone)
+	_kbox(u - hw - 0.12, u + hw + 0.12, -0.5, 0.5, eave + 0.55, eave + 0.75, sheet)
+	_kbox(u - hw * 0.55, u + hw * 0.55, -0.7, 0.45, eave + 0.75, eave + 1.05, sheet)
+	kit_face(0.4)
+	for y: float in [g + 0.9, g + 4.6, g + 8.3]:
+		for side: float in [-1.0, 1.0]:
+			kit_casement(u + side * hw * 0.48, y, 1.9, 0.52, Color("#4a4749"), RH_GLASS, Bars.MULLION, true, stone.darkened(0.12))
+	kit_face(0.0)
+
 
 func _rh_free_house(row: Dictionary, q: PackedVector2Array) -> void:
 	var grade: Array = row["survey"]
@@ -1996,8 +2133,12 @@ func _rh_free_roof(h: Dictionary, q: PackedVector2Array) -> void:
 		_rh_skylight(q, roof, l[0], l[1], float(l[2]) / w, l[3])
 	for d: Array in h.get("roof_windows", []):
 		_rh_roof_opening(h, q, d)
+	for d: Array in h.get("yard_hoods", []):
+		var v := depth - float(d[1])
+		var at := _rh_height(roof, v)
+		_rh_dormer(_rh_at(q, d[0], v), -_b, at.x, float(d[3]), d[2], absf(at.y), RH_LEAD, "", true, M_STONE)
 	for c: Array in h.get("chimneys", []):
-		_rh_chimney(q, c, RH_FIRE, true)
+		_rh_long_chimney(q, c)
 
 
 func _rh_peak(roof: Array) -> float:

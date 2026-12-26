@@ -17,13 +17,14 @@ black asphalt, bare grey yards, a brown building site by the river road, five pa
 Garbarska with a balustrade; stairs of brick and cobbles climb to Krakowskie; Bednarska's gardens end at a wall.
 **(b) Edges.** A turned stone balustrade with urns on the Garbarska side, low hedges on the lane side of the south row, a
 brick wall behind the convent's garden, black iron bollards at every corner.
-**(c) Surfaces.** The square: pale slabs in a fine red grid of about 2.35 m, a slate terrace on the west, cobbles with red
+**(c) Surfaces.** The square: grey granite setts in a fine brick-red grid of about 2.35 m, a slate terrace on the west, cobbles with red
 bands before the south row, brick on its lane side. Mariensztat, Garbarska, Sowia: dark blocks with white dashed bays;
-Bednarska: pale setts; walks: grey slabs. The car park behind Bednarska: pale slabs in a red lattice of about 3 m.
+Bednarska: pale setts; walks: grey slabs. The car park behind Bednarska: pale slabs under a red lattice laid diagonally, a low
+pale wall on the street and school sides; the open galleries of Furmańska's long white house look onto it. Dom Schichta's car park is paved throughout.
 **(d) Structures.** docs/landmarks/specs/mariensztat.md (fountain, Przekupka, balustrade), dom_schichta.md, dziennikarstwa.md,
 mariensztat_houses.md (six sites, rows in game/scripts/mariensztat_rows.gd).
-**(e) Furniture.** Black twin lanterns, stone planters, long stone benches, parking meters, bike stands.
-**(f) Life.** Cars stand nose-in on both sides of Garbarska and Sowia and along Bednarska; the kindergarten's garden; the café.
+**(e) Furniture.** Black twin lanterns, square planters with a bench of brown boards round the rim, a flat stone pool with two boys on it, long stone benches, parking meters, bike stands.
+**(f) Life.** Tour coaches of the Old Town's visitors wait in the park under the viaduct, seven of them in the 3D view. Cars stand nose-in on both sides of Garbarska and Sowia and along Bednarska; the kindergarten's garden; the café.
 **(g) Night.** The map had no street lamp here at all: 40 lanterns stand in mariensztat_life.gd, their pools of light in
 game/data/garden_lights.json (with the map batch). Lit windows, the arcade's shops.
 

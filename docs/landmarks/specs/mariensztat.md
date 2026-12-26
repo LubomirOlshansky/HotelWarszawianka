@@ -4,7 +4,7 @@ Site key `mariensztat` in `game/scripts/landmarks/mariensztat_square.gd`. Street
 
 ## 1. Identity
 
-The market square of the rebuilt Mariensztat estate. Its stone fountain with two small bronze-green boys, the market woman Przekupka and the turned balustrade give the square its identity from above.
+The market square of the rebuilt Mariensztat estate. Its stone fountain with two small stone boys, the market woman Przekupka and the turned balustrade give the square its identity from above.
 
 ## 2. Massing
 
@@ -12,13 +12,13 @@ The market square of the rebuilt Mariensztat estate. Its stone fountain with two
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| fountain | water and basin-rim loop centered at (-466.0, -1379.1) | stacked round steps and low rim in the north panorama | fixed, model at the centre of the mapped ring with two steps and a raised bowl |
+| fountain | water and basin-rim loop centered at (-466.0, -1379.1) | stacked round steps and low rim in the north panorama | fixed, model at the centre of the mapped ring with two steps, one flat pool and the boys on its rim |
 | Przekupka | generic statue at (-529.32, -1342.15) | the western approach is visible in n_rynek.jpg | differs, the long skirt, scarf and hen follow the brief because the local photos give no close detail |
 | terrace edge | bent low-wall strip near Garbarska | north and east photos show a moulded coping, turned balusters and square posts | fixed, stone rail on a low plinth with north and south returns |
 
 ## 3. Facade
 
-The outer fountain steps are concentric. The thick rim has a slight overhang and an inward wall. A raised bowl sits on a stem, with the two figures on a small central base. Przekupka faces east with a flared skirt, a scarf framing the head, and the hen tucked against her side. The balustrade has a moulded stone rail and round urns with low conifers on every third post.
+The outer fountain steps are concentric. The thick rim has a slight overhang and an inward wall. Nothing stands in the middle of the pool: two crouching stone figures sit astride the rim, opposite each other. Przekupka faces east with a flared skirt, a scarf framing the head, and the hen tucked against her side. The balustrade has a moulded stone rail and round urns with low conifers on every third post.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
@@ -30,16 +30,16 @@ The outer fountain steps are concentric. The thick rim has a slight overhang and
 
 ## 4. Roof
 
-The copings and rims are the topmost stone surfaces. Their bevels catch daylight and remain legible in the orthographic view. The raised bowl has a visible water surface beneath the two figures.
+The copings and rims are the topmost stone surfaces. Their bevels catch daylight and remain legible in the orthographic view. The water fills the whole ring.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| steps, bowl and urns | #d6cdbb | M_STONE |
+| steps, rim and urns | #d6cdbb | M_STONE |
 | terrace and basin rim | #b9b0a0 | M_STONE |
 | Przekupka | #c3c2be | M_STONE |
-| boys | #497767 | M_STONE |
+| boys | #b9b0a0, heads #d6cdbb | M_STONE |
 | water | #497f7d with a lighter edge ripple | M_STONE |
 | conifers | #395744 | M_STONE |
 
@@ -71,9 +71,8 @@ Shot with an orthographic view centered near (-489, -1365) at -38° pitch, size 
 | --- | --- | --- | --- | --- | --- |
 | outer-steps | stepped circular courses | radii 4.6 m and 4.25 m | (-466.0, -1379.1), base to +0.31 m | pale stone | broad base |
 | basin | circular walls and moulded rim | outer rim radius 3.94 m, 0.8 m high above steps | same centre, +0.31 to +1.11 m | weathered stone | main basin |
-| water | flat disks and ripple ring | main water radius 3.44 m, bowl radius 1.16 m | +0.65 m and +1.57 m | blue-green | water surfaces |
-| bowl | turned stem and raised bowl | rim radius 1.37 m | same centre, +0.56 to +1.73 m | pale stone | upper fountain |
-| boys | pair of faceted figures | 0.92 m and 0.75 m | raised bowl on central base | patinated bronze | fountain sculpture |
+| water | flat disk and ripple ring | radius 3.44 m | +0.65 m | blue-green | water surfaces |
+| boys | pair of crouching faceted figures | 1.9 m to the top of the head from the step | on the rim, 3.72 m from the centre | pale stone | fountain sculpture |
 | plinth | block with shallow coping | 1.24 × 1.18 m, 1 m high | (-533.25, -1343.5) | pale grey stone | pedestal |
 | przekupka | layered, faceted figure | 1.9 m high | plinth top, faces east | pale grey stone | skirt, scarf and hen |
 | terrace | wall, posts, turned balusters and moulded rail | 0.34 m wall and 1.05 m rail above it | east x -454.6 from z -1384.6 to -1346, with a set-back north corner and two returns | weathered stone | square edge |

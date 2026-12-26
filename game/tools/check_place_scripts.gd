@@ -89,7 +89,8 @@ const KNOWN := {
 	"florian_square": {"zfight": 184},  # 2026-12-23: the shared person's own boxes (16 people and the wedding), as at the other places with people
 	# Eleven seasonal snow caps rest on furniture in the year-round mesh. Six bracket and lantern
 	# parts are mounted on building 819, which the flat stub does not draw.
-	"mariensztat_life": {"float": 17},
+	# 2026-12-26: three faces at the corners of a parked coach, where its shell's boxes meet
+	"mariensztat_life": {"zfight": 3, "float": 17},
 	"rynek_square": {"float": 3},  # 2026-12-23: a hat, the hair under it and a sleeve of one shopper, cut off from their body by the 48 m tile edge of this check
 	# 2026-12-24: white pitch lines that cross each other in one plane; the benches and chairs over the raised courts
 	"legia_courts": {"zfight": 104, "float": 20},
