@@ -2,21 +2,21 @@ extends "res://scripts/activity.gd"
 ## "Boars to the zoo": the timed round-up north of the Palace (F 2026-12-26, "how many boars you pick up against the
 ## clock", then "add it as a mission"; docs/plans/2026-12-26-boar-roundup.md).
 ##
-## An activity of the kit that starts from its circle in the street, where the zoo's truck stands (nobody phones), from
-## the maps and QUESTS; DEV's DZIKI and --boar-rush= start it too. The zoo lends its open truck (boar_truck.gd), boars do
-## Warsaw things on and around the square (boar_herd.gd, data/boar_rush.json), and the clock (the data's `seconds`) runs
-## from the player's first touch of the gas, the wheel or the horn. A boar nearer than CATCH leaps in by itself; the horn,
-## which stands where the nitro does and only in this truck, calls those who hear it. Groups caught come back once the
-## truck is away, and past the back's eight places the boars stand on one another: the pile is the score. Then the result
+## An activity of the kit that starts from its circle in the street, where the zoo's trailer stands (nobody phones), from
+## the maps and QUESTS; DEV's DZIKI and --boar-rush= start it too. The zoo hooks its open trailer (boar_trailer.gd) on the
+## player's own car (F 2026-12-26: "not a truck"), boars do Warsaw things on and around the square (boar_herd.gd, data/boar_rush.json), and the clock (the data's `seconds`) runs
+## from the player's first touch of the gas, the wheel or the horn. A boar nearer than CATCH to the car or the
+## trailer leaps in by itself, over the roof if need be; the horn, which stands where the nitro does and only here, calls those who hear it. Groups caught come back once the
+## car is away, and past the back's eight places the boars stand on one another: the pile is the score. Then the result
 ## with AGAIN, as often as the player likes.
 ##
 ## It owns the rules: the clock, what is caught, when the horn may sound, the pay and the record, `wallet.keep.boar_rush`:
-## {"n": the most in one try, "s": the quickest full truck or 0, "runs"}. The truck is never saved, and however it ends the
-## player's own car stands where the truck was handed over.
+## {"n": the most in one try, "s": the quickest full trailer or 0, "runs"}. With the trailer on every car
+## drives alike (TOW_TOP), so no garage buys a record. However it ends, the car stands without it where it was hooked on.
 
 const DialogueTable := preload("res://scripts/dialogue.gd")
 const Models := preload("res://scripts/models.gd")
-const Truck := preload("res://scripts/boar_truck.gd")
+const Trailer := preload("res://scripts/boar_trailer.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -35,7 +35,7 @@ const GROUP := &"boar_rush"
 const FOR_ALL := false
 const KEEP := "boar_rush"
 const PILL := "boar_rush"
-## The circle's radius, how near and slow the button comes (m, km/h), how far the parked truck is drawn, how often it looks (s).
+## The circle's radius, how near and slow the button comes (m, km/h), how far the parked trailer is drawn, how often it looks (s).
 const SPOT_R := 5.0
 const SPOT_NEAR := 9.0
 const SPOT_KMH := 25.0
@@ -45,7 +45,9 @@ const GOLD := Color("#ffd23f")
 const BOAR := Color("#c9a26b")
 const DARK := Color("#2b1d12")
 
-## A boar this near (m) leaps, on the truck's level (m) and with no wall between.
+## The most any car drives with the trailer (m/s).
+const TOW_TOP := 18.0
+## A boar this near (m) leaps, on the car's level (m) and with no wall between.
 const CATCH := 6.0
 const LEVEL := 2.5
 ## Who hears the horn (m), and how long it rests (s).
@@ -55,10 +57,11 @@ const HORN_REST := 2.0
 const COMBO := 3
 const COMBO_S := 2.2
 const BANNER_S := 0.9
-## The truck stands so long over the last landing before the card (s).
+## The car stands so long over the last landing before the card (s).
 const LAST_S := 1.2
-## How hard one boar's landing pushes the back down (radians): grown, young.
-const SQUAT: Array[float] = [0.075, 0.035]
+## How hard one boar's landing pushes the trailer down (m/s), and the car's tail with it (radians): grown, young.
+const BUMP: Array[float] = [1.5, 0.8]
+const SQUAT: Array[float] = [0.03, 0.015]
 ## The arrow goes this near a group (m).
 const ARROW_M := 24.0
 ## The rave is heard so near (m).
@@ -85,7 +88,7 @@ var _sfx: Node
 var _traffic: Node3D
 var _police: Node
 var _place_car: Callable
-var _own := ""
+var _trailer: Trailer
 var _was := {}
 var _horn := 0.0
 var _landed: Array[float] = []
@@ -127,7 +130,6 @@ func install(ctx: GameCtx) -> bool:
 	bot = _flag == "bot"
 	_place = JSON.parse_string(FileAccess.get_file_as_string(PLACE))
 	seconds = float(_place["seconds"])
-	Models.lent_bodies["player_" + Truck.MODEL] = Truck.meshes
 	return true
 
 
@@ -219,7 +221,7 @@ func _idle_tick(dt: float) -> void:
 		hud.hide_pill()
 
 
-## The zoo's truck waiting beside the circle.
+## The zoo's trailer waiting beside the circle.
 func _show_spot(on: bool) -> void:
 	if on == (_parked != null):
 		return
@@ -231,14 +233,7 @@ func _show_spot(on: bool) -> void:
 	var at := _start_at()
 	var d := (Vector2(_place["toward"][0], _place["toward"][1]) - at).normalized()
 	set_mark(Vector3(at.x, _ground(at), at.y), SPOT_R, BOAR)
-	_parked = Node3D.new()
-	var meshes := Truck.meshes()
-	for i in meshes.size():
-		var mi := MeshInstance3D.new()
-		mi.mesh = meshes[i]
-		if i == 0:
-			mi.material_override = Models.material()
-		_parked.add_child(mi)
+	_parked = Trailer.new()
 	_beacon.get_parent().add_child(_parked)
 	var stand := at + Vector2(-d.y, d.x) * 4.6 - d * 2.0
 	_parked.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(stand.x, _ground(stand), stand.y))
@@ -292,15 +287,19 @@ func _begin() -> void:
 		herd = Herd.new()
 		herd.name = "BoarHerd"
 		_beacon.get_parent().add_child(herd)
-		herd.setup(_place["groups"], Truck.seats(), map.ground_height, map.drive_height)
+		herd.setup(_place["groups"], Trailer.seats(), map.ground_height, map.drive_height)
 		herd.landed.connect(_on_landed)
 		herd.smashed.connect(func(at: Vector3) -> void:
 			Access.buzz(60, 0.7)
 			if _sfx != null:
 				_sfx.play_at("smash_fence_wood", at, 2.0))
 	add_to_group(GROUP)
-	_own = car.model
-	car.set_model(Truck.MODEL)
+	if _trailer == null:
+		_trailer = Trailer.new()
+		_beacon.get_parent().add_child(_trailer)
+		_trailer.joined.connect(_on_joined)
+	_trailer.visible = true
+	car.tow_top = TOW_TOP
 	if _police != null and "gentle" in _police:
 		_was["gentle"] = _police.gentle
 		_police.gentle = true
@@ -311,9 +310,10 @@ func _begin() -> void:
 		_traffic.police_target = 0
 	hud.capture_nitro_taps = true
 	_set_up()
+	_trailer.join(car)
 
 
-## A try from its beginning: the truck empty at the start, everybody at their thing, the clock full and waiting.
+## A try from its beginning: the trailer empty at the start, everybody at their thing, the clock full and waiting.
 func _set_up() -> void:
 	stage = Stage.READY
 	left = seconds
@@ -335,19 +335,25 @@ func _put_car() -> void:
 	var d := Vector2(_place["toward"][0], _place["toward"][1]) - at
 	_place_car.call(Vector3(at.x, _ground(at), at.y), atan2(-d.x, -d.y))
 	car.reset_motion()
+	if _trailer != null:
+		_trailer.stand(car)
 
 
-## The truck's body as it is drawn: the boars in the back lean and dip with it.
-func _truck_now() -> Transform3D:
-	var n: Node3D = car.inside() if car.has_method("inside") and car.inside() != null else car
-	return n.get_global_transform_interpolated() if n.is_inside_tree() else n.transform
+## Clunk: it is on.
+func _on_joined() -> void:
+	if car.has_method("squat"):
+		car.squat(0.05)
+	if _sfx != null:
+		_sfx.play_at("thump_soft", _trailer.global_position, 3.0)
+	Access.buzz(60, 0.6)
 
 
-## The herd moves in every stage, under the card too: a full truck nods to its radio.
+## The herd moves in every stage, under the card too: a full trailer nods to its radio.
 func _tick(dt: float) -> void:
 	if stage == Stage.NONE:
 		return
-	herd.tick(dt, _truck_now(), car.vel)
+	_trailer.tick(dt, car, car.vel, map.drive_height)
+	herd.tick(dt, _trailer.global_transform, car.vel)
 	_music(dt)
 	_horn = maxf(_horn - dt, 0.0)
 	if _banner_t > 0.0:
@@ -373,6 +379,7 @@ func _run_tick(dt: float) -> void:
 			hud.tick_clock(left)
 			_catch()
 			herd.crash(car.global_position, car.vel)
+			herd.crash(_trailer.global_position, car.vel)
 			herd.refill(dt, car.global_position)
 			_aim()
 			_show_status()
@@ -395,22 +402,22 @@ func _touched() -> bool:
 
 
 func _catch() -> void:
-	var at: Vector3 = car.global_position
 	for i in herd.boars.size():
-		var b := herd.boars[i]
-		if b.loose() and Vector2(b.at.x - at.x, b.at.z - at.z).length() < CATCH and absf(b.at.y - at.y) < LEVEL \
-				and bool(clear.call(at + Vector3.UP * 1.3, b.at + Vector3.UP * 1.1)):
-			herd.take(i)
+		for at: Vector3 in [car.global_position, _trailer.global_position]:
+			var b := herd.boars[i]
+			if b.loose() and Vector2(b.at.x - at.x, b.at.z - at.z).length() < CATCH and absf(b.at.y - at.y) < LEVEL \
+					and bool(clear.call(at + Vector3.UP * 1.3, b.at + Vector3.UP * 1.1)):
+				herd.take(i)
 
 
-## Houses, walls and parked things stop a leap; the truck itself doesn't.
+## Houses, walls and parked things stop a leap; the car itself doesn't.
 func _clear(from: Vector3, to: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1, [car.get_rid()])
 	return get_tree().root.world_3d.direct_space_state.intersect_ray(q).is_empty() if car.get_world_3d() == null \
 			else car.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## The horn. False while it rests or the truck may not drive.
+## The horn. False while it rests or the car may not drive.
 func blow() -> bool:
 	if not stage in [Stage.READY, Stage.GO] or _horn > 0.0:
 		return false
@@ -459,6 +466,7 @@ func _music(_dt: float) -> void:
 
 
 func _on_landed(count: int, kind: int) -> void:
+	_trailer.bump(BUMP[kind])
 	if car.has_method("squat"):
 		car.squat(SQUAT[kind])
 	if _sfx != null:
@@ -576,7 +584,7 @@ func _auto_button() -> int:
 	return 1
 
 
-## However it ends: the player's own car where the truck was handed over, no horn, no dots, the city as it was.
+## However it ends: the player's car without the trailer, where it was hooked on, no horn, no dots, the city as it was.
 func _ended() -> void:
 	if stage == Stage.NONE:
 		return
@@ -594,9 +602,8 @@ func _ended() -> void:
 	if _was.has("patrols"):
 		_traffic.police_target = _was["patrols"]
 	_was.clear()
-	if car.model == Truck.MODEL:
-		car.set_model(_own)
-	_own = ""
+	car.tow_top = 0.0
+	_trailer.visible = false
 	_put_car()
 
 
@@ -620,6 +627,8 @@ func hold_car(c: Node) -> void:
 func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
+	if stage in [Stage.LAST, Stage.RESULT]:
+		focus = focus.lerp(_trailer.global_position, smoothstep(0.0, 1.0, _turned))
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
 
 
@@ -631,11 +640,11 @@ func turn_view(yaw: float, from_above := false) -> float:
 	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), _side, smoothstep(0.0, 1.0, _turned)))
 
 
-## The side of the truck from which no house stands before it, the nearer turn first; the player's own view if none.
+## The side of the trailer from which no house stands before it, the nearer turn first; the player's own view if none.
 func _free_side() -> float:
-	var at: Vector3 = car.global_position + Vector3.UP * 3.0
+	var at: Vector3 = _trailer.global_position + Vector3.UP * 3.0
 	for turn: float in [PI * 0.5, -PI * 0.5, PI * 0.3, -PI * 0.3, PI * 0.7, -PI * 0.7]:
-		var a: float = car.global_rotation.y + turn
+		var a: float = _trailer.global_rotation.y + turn
 		if bool(clear.call(at, at + Vector3(sin(a), 0.9, cos(a)) * 80.0)):
 			return a
 	return deg_to_rad(_yaw)
@@ -663,7 +672,7 @@ func grounded() -> Array:
 	return _say("no_heli") if phase == Phase.RUN else []
 
 
-## The tow brings the truck to its start; the clock goes on.
+## The tow brings the car to its start; the clock goes on.
 func recover_player() -> bool:
 	if phase != Phase.RUN:
 		return false
@@ -682,7 +691,7 @@ func _hold_wheel(c: Node) -> void:
 	var way: Array = _place["bot"]
 	var p := Vector2(c.global_position.x, c.global_position.z)
 	c.target_dir = Vector3.ZERO
-	if _bot_way >= way.size():
+	if _bot_way >= way.size() or not _trailer.hooked():
 		c.steer = 0.0
 		c.throttle = 0.0
 		c.braking = c.vel.length() > 0.5

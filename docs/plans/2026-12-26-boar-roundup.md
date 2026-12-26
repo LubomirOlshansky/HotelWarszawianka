@@ -120,6 +120,14 @@ counts from the top: "Cztery, pięć... A ten ostatni to jamnik." / "Four, five.
 Stands on `sling.gd` (the cow, the footballer). New: `sling.gd` carries one load, the chain needs several that follow each other; a load reads from the air only at about car size, so the boars are drawn bigger. Guess: 2 to 3
 agent-days. Not checked: which sandbank the map has. Moving preview: `/mnt/project-files/boar-roundup/boar-rope.mp4`.
 
+## The trailer and the choice (F, 26 December, evening)
+
+F: a trailer on the player's own car that the boars jump into, not a truck; and after the first kebab a screen with two pictures in place of the map, Kebabulo or the boars. F picked "Trailer first, then the choice".
+
+1. **The trailer** (built): `boar_trailer.gd` on the car's tail, every car alike with it (`car.gd` `tow_top`), boars vault over the roof into it, the pile in layers of 6, 5 and 5 that lean back so that the car stays in sight.
+2. **The screen**, once F has driven the trailer. Kebabulo's picture is the bigger one: 17 of the 22 new players who finished the first kebab on build 23 took his job.
+3. **The joins**: after the boars Kebabulo comes at once, after Kebabulo the boars are offered.
+
 ## Not here
 
 The fountains themselves. A held junction at Wileński. Becoming a boar. The other ideas (the work call, the dodge game, the robot).

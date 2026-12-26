@@ -213,12 +213,15 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
-## The zoo's open truck (boar_truck.gd) and the portable toilets', the same one (toilet_crew.gd): half its box.
+## The portable toilets' open truck (boar_truck.gd, toilet_crew.gd): half its box.
 const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [18.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [18.0, 1.0]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
+## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls and
+## tops out like every other, without nitro, so no garage buys a record.
+var tow_top := 0.0
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
 const HALF := Vector2(0.9, 2.0)
 var half := HALF
@@ -965,7 +968,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BORROWED[model][0] if borrowed() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
+	speed = minf(speed, top_speed() if levelled() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -1506,7 +1509,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if (tune.has("a0") or new_curve()) and not borrowed() and _drag_free():
+	if (tune.has("a0") or new_curve()) and not levelled() and _drag_free():
 		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
 		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
 		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
@@ -1517,7 +1520,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if nitro_on and tune.get("nitro", false) and _drag_free():
 		return minf(top, speed + (accel * accel_mult * (onset + (1.0 - onset) * gas) * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) \
 				* high_share(speed) + _nitro_kick(speed)) * dt)
-	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
+	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else (1.0 if tow_top > 0.0 else accel_mult)) * (nitro_accel_scale if nitro_on else 1.0) \
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
 
 
@@ -1532,7 +1535,7 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	if not _drag_free() or borrowed():
+	if not _drag_free() or levelled():
 		return 1.0
 	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
@@ -1551,7 +1554,7 @@ func _high_rel(speed: float) -> float:
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
 func high_share(speed: float) -> float:
-	if borrowed():
+	if levelled():
 		return 1.0
 	var knee := KNEE_SHARE * max_speed * top_mult
 	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
@@ -1900,6 +1903,8 @@ func cruise_top() -> float:
 func top_speed() -> float:
 	if borrowed():
 		return BORROWED[model][0]
+	if tow_top > 0.0:
+		return tow_top
 	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
 		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
 		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
@@ -2186,12 +2191,17 @@ func _fit_film() -> void:
 
 ## The player's nitro is in the car being driven (a lent bus or bike has none).
 func nitro_fitted() -> bool:
-	return nitro_owned and not borrowed()
+	return nitro_owned and not levelled()
 
 
 ## What is driven now is lent for a job (BORROWED), not the player's own.
 func borrowed() -> bool:
 	return BORROWED.has(model)
+
+
+## The garage counts for nothing now: a lent vehicle, or the player's own with a job's trailer on.
+func levelled() -> bool:
+	return borrowed() or tow_top > 0.0
 
 
 func _tune_note() -> void:
@@ -2201,7 +2211,7 @@ func _tune_note() -> void:
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model in ["boar_truck", "toilet_truck"] else HALF)
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model == "toilet_truck" else HALF)
 	if want == half:
 		return
 	half = want
@@ -2274,7 +2284,7 @@ func parked_copy() -> Node3D:
 
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
-	var can := not borrowed() and nitro_owned and not in_water
+	var can := not levelled() and nitro_owned and not in_water
 	var can_fire := can and not _event_bottle_used
 	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
@@ -2373,7 +2383,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and not borrowed() and not _event_bottle_used:
+	if nitro_owned and not levelled() and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 

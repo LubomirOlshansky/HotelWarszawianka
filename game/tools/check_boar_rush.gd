@@ -1,6 +1,6 @@
 extends SceneTree
-## The timed boar round-up (boar_rush.gd, boar_herd.gd, boar_truck.gd; docs/plans/2026-12-26-boar-roundup.md) on the
-## activity kit and the real director; the truck is moved by the check.
+## The timed boar round-up (boar_rush.gd, boar_herd.gd, boar_trailer.gd; docs/plans/2026-12-26-boar-roundup.md) on the
+## activity kit and the real director; the car is moved by the check.
 ##  R1 the words in both languages with the right Polish counts, no trick without its move;
 ##  R2 the clock stands until the player's first touch; a boar counts once, no two take one seat, and none leaps
 ##     through a wall or from another level;
@@ -11,8 +11,10 @@ extends SceneTree
 ##  R6 a group caught whole comes back only while the truck is away; the tower takes every seat once, layer by layer, and
 ##     only a full one ends the try early; the stall flies once;
 ##  R7 the result pays by the boar, the first try and a better one get more, a worse one never lowers the record;
-##  R8 for players: closed until FOR_ALL; open, the circle, the truck, the mark and the QUESTS row stand together, the
+##  R8 for players: closed until FOR_ALL; open, the circle, the trailer, the mark and the QUESTS row stand together, the
 ##     button asks, nothing of them during a run or over another quest.
+##  R9 the trailer: it hangs on the hitch in every bend, folds no further than FOLD, backing up straightens it, a car put
+##     elsewhere has it straight behind; it goes round a lamp and never holds the car; every car drives alike with it.
 ##   godot --headless --path game --script res://tools/check_boar_rush.gd -- --nosave
 const RealCar := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -22,7 +24,7 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
-const Truck := preload("res://scripts/boar_truck.gd")
+const Trailer := preload("res://scripts/boar_trailer.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
 
 const Lang := preload("res://scripts/lang.gd")
@@ -42,6 +44,7 @@ class Car extends CharacterBody3D:
 	var throttle := 0.0
 	var steer := 0.0
 	var target_dir := Vector3.ZERO
+	var tow_top := 0.0
 	var model := OWN
 	func set_model(id: String) -> void:
 		model = id
@@ -91,6 +94,8 @@ func _run() -> void:
 	_tower()
 	_money()
 	_street()
+	_towing()
+	await _round_a_lamp()
 	_world.free()
 	if bad.is_empty():
 		print("check_boar_rush: OK")
@@ -149,7 +154,7 @@ func _tick(seconds := DT) -> void:
 
 func _start() -> void:
 	_q.ask_in()
-	_ok(_q.phase == Activity.Phase.RUN and _car.model == Truck.MODEL, "it does not put the player in the truck")
+	_ok(_q.phase == Activity.Phase.RUN and _car.model == OWN and _car.tow_top > 0.0 and _q._trailer.visible, "R9 the trailer is not on the player's own car")
 	if not _q.herd.landed.is_connected(_count):
 		_q.herd.landed.connect(_count)
 	_landings = 0
@@ -201,7 +206,6 @@ func _words() -> void:
 		_ok(str(w[0]) != t and str(w[0]) != "" and str(w[1]) != "", "R1 no words for \"%s\" in both languages" % t)
 	for row: Array in [[1, "1 DZIK"], [2, "2 DZIKI"], [5, "5 DZIKÓW"], [8, "8 DZIKÓW"], [12, "12 DZIKÓW"], [23, "23 DZIKI"], [0, "0 DZIKÓW"]]:
 		_ok(BoarRush.boars_words(row[0])[0] == row[1], "R1 %d is called \"%s\"" % [row[0], BoarRush.boars_words(row[0])[0]])
-	_ok(RealCar.BORROWED.has(Truck.MODEL) and RealCar.BOAR_TRUCK_HALF == Truck.HALF, "R1 car.gd does not lend the truck, or with another size")
 	var herd_src := FileAccess.get_file_as_string("res://scripts/boar_herd.gd")
 	for g: Dictionary in _q._place["groups"]:
 		for b: Dictionary in g["boars"]:
@@ -244,7 +248,7 @@ func _horn() -> void:
 	_start()
 	_go()
 	var herd := _q.herd
-	_ok(_hud.horn[0], "R3 no horn in the truck")
+	_ok(_hud.horn[0], "R3 no horn with the trailer")
 	_ok(_q.blow(), "R3 the horn does not sound")
 	_ok(not _q.blow(), "R3 the horn does not rest")
 	_tick(BoarRush.HORN_REST + 0.1)
@@ -301,7 +305,7 @@ func _time() -> void:
 	_ok(not _q.has_target(), "R4 an arrow to the boars left behind stays beside the result card")
 	_hud.press(0)
 	_car.throttle = 0.0
-	_ok(_q.stage == BoarRush.Stage.READY and herd.aboard() == 0 and is_equal_approx(_q.left, _q.seconds) and _car.model == Truck.MODEL,
+	_ok(_q.stage == BoarRush.Stage.READY and herd.aboard() == 0 and is_equal_approx(_q.left, _q.seconds) and _q._trailer.visible,
 			"R4 AGAIN does not begin a new try")
 	_landings = 0
 	_tick(1.0)
@@ -322,7 +326,7 @@ func _endings() -> void:
 		_car.throttle = 0.0
 		_ok(_police.gentle and _police.off_duty and _traffic.police_target == 0 and get_nodes_in_group(BoarRush.GROUP).size() == 1,
 				"R5 the police and the town's own boars go on during a run")
-		_ok(not _q.grounded().is_empty(), "R5 the helicopter may be taken from the truck")
+		_ok(not _q.grounded().is_empty(), "R5 the helicopter may be taken with the trailer on")
 		if stage != BoarRush.Stage.READY:
 			_go()
 		if stage == BoarRush.Stage.LAST:
@@ -340,7 +344,7 @@ func _back(how: String) -> void:
 	_car.throttle = 0.0
 	var at := Vector2(_q._place["start"][0], _q._place["start"][1])
 	_ok(_q.phase == Activity.Phase.IDLE and _q.stage == BoarRush.Stage.NONE, "R5 %s: it goes on" % how)
-	_ok(_car.model == OWN, "R5 %s: the player is left in %s" % [how, _car.model])
+	_ok(_car.model == OWN and _car.tow_top == 0.0 and not _q._trailer.visible, "R5 %s: the trailer stays on the car" % how)
 	_ok(Vector2(_car.global_position.x, _car.global_position.z).distance_to(at) < 1.0, "R5 %s: the player's car is not at the start" % how)
 	_ok(not _hud.horn[0] and not _hud.capture_nitro_taps, "R5 %s: the horn stays" % how)
 	_ok(not _q.has_target() and not _q.herd.visible, "R5 %s: the arrow or the herd stays" % how)
@@ -389,7 +393,7 @@ func _tower() -> void:
 	herd.smashed.connect(func(_at: Vector3) -> void: hits[0] += 1)
 	var stall := herd.boars[_group("queue")[0]].home + Vector3(0, 0, -3.4)
 	herd.crash(stall, Vector3(0, 0, -1))
-	_ok(hits[0] == 0, "R6 a crawling truck breaks the stall")
+	_ok(hits[0] == 0, "R6 a crawling car breaks the stall")
 	herd.crash(stall, Vector3(0, 0, -12))
 	herd.crash(stall, Vector3(0, 0, -12))
 	_ok(hits[0] == 1, "R6 the stall breaks %d times" % hits[0])
@@ -442,7 +446,7 @@ func _street() -> void:
 		_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street for players")
 	_q._flag = "spot"
 	_tick(0.5)
-	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no truck or no button")
+	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no trailer or no button")
 	var was := Lang.code
 	for c: String in [Lang.PL, Lang.EN]:
 		Lang.set_code(c)
@@ -459,7 +463,7 @@ func _street() -> void:
 	_ok(_q.phase == Activity.Phase.OFFER, "R8 the button does not ask")
 	_hud.press(0)
 	_tick()
-	_ok(_q.phase == Activity.Phase.RUN and _q._parked == null and _hud.pill == "", "R8 GO does not start it, or the parked truck stays")
+	_ok(_q.phase == Activity.Phase.RUN and _q._parked == null and _hud.pill == "", "R8 GO does not start it, or the parked trailer stays")
 	_paid = _wallet.money
 	_hud.abort_pressed.emit()
 	_back("the cross after the circle")
@@ -469,3 +473,107 @@ func _street() -> void:
 func _mark_name() -> String:
 	var own: Array = _hud.markers.owned(_q.tag)
 	return "" if own.is_empty() else str(own[0].get("name", own[0].get("extra", {}).get("name", "")))
+
+
+# --- the trailer -----------------------------------------------------------------------------------
+
+## How far the coupling is from the hitch behind the car (m, seen from above), and how far it is folded (radians).
+func _hang(t: Trailer, car: Node3D) -> Vector2:
+	var nose := t.global_transform * Vector3(0, 0, Trailer.NOSE)
+	var hook := car.global_transform * Vector3(0, 0, Trailer.TAIL + Trailer.GAP)
+	var a := t.global_transform.basis.z
+	var b := car.global_transform.basis.z
+	return Vector2(Vector2(nose.x - hook.x, nose.z - hook.z).length(), absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))))
+
+
+func _towing() -> void:
+	var car := Node3D.new()
+	var t := Trailer.new()
+	_world.add_child(car)
+	_world.add_child(t)
+	t.stand(car)
+	_ok(_hang(t, car).length() < 0.01, "R9 it does not stand straight behind the car")
+	var most := 0.0
+	# A full lock, on and on, then straight.
+	for i in 400:
+		car.rotate_y(2.4 * DT if i < 300 else 0.0)
+		var v := -car.global_transform.basis.z * 9.0
+		car.global_position += v * DT
+		t.tick(DT, car, v, Callable())
+		var h := _hang(t, car)
+		most = maxf(most, h.y)
+		_ok(h.x < 0.05 and h.y <= Trailer.FOLD + 0.01, "R9 frame %d of a bend: %.2f m off the hitch, folded %.2f" % [i, h.x, h.y])
+	_ok(most > 0.4, "R9 it does not cut the bend: folded %.2f at most" % most)
+	_ok(_hang(t, car).y < 0.05, "R9 it does not come straight after the bend")
+	for i in 60:
+		car.rotate_y(1.2 * DT)
+		t.tick(DT, car, -car.global_transform.basis.z * 6.0, Callable())
+	for i in 90:
+		var v := car.global_transform.basis.z * 4.0
+		car.global_position += v * DT
+		t.tick(DT, car, v, Callable())
+	_ok(_hang(t, car).y < 0.1, "R9 backing up folds it: %.2f" % _hang(t, car).y)
+	car.global_transform = Transform3D(Basis(Vector3.UP, 2.0), Vector3(300, 0, 300))
+	t.tick(DT, car, Vector3.ZERO, Callable())
+	# Another job's, longer and hooked on over the axle of what tows it.
+	var long := Trailer.new(BoxMesh.new())
+	long.nose = 0.0
+	long.axle = 7.0
+	long.hitch = 1.75
+	_world.add_child(long)
+	long.stand(car)
+	_ok((long.global_position - car.global_transform * Vector3(0, 0, 1.75)).length() < 0.01 and (long.get_child(0) as MeshInstance3D).mesh is BoxMesh, "R9 a trailer with its own measures hangs elsewhere")
+	long.free()
+	_ok(_hang(t, car).length() < 0.01, "R9 a car put elsewhere drags it across the town")
+	var clunks := [0]
+	t.joined.connect(func() -> void: clunks[0] += 1)
+	t.join(car)
+	_ok(not t.hooked() and _hang(t, car).x > 2.0, "R9 it does not roll up from behind")
+	for i in 60:
+		t.tick(DT, car, Vector3.ZERO, Callable())
+	_ok(t.hooked() and clunks[0] == 1 and _hang(t, car).length() < 0.05, "R9 it does not hook on once by itself")
+	t.join(car)
+	t.tick(DT, car, Vector3(0, 0, -3), Callable())
+	_ok(t.hooked() and clunks[0] == 2, "R9 who drives off at once leaves it behind")
+	car.free()
+	t.free()
+	var tops := {}
+	for mult: float in [0.8, 1.0, 1.5]:
+		var real := RealCar.new()
+		real.top_mult = mult
+		real.accel_mult = mult
+		real.nitro_owned = true
+		real.tow_top = BoarRush.TOW_TOP
+		tops["%.2f %.3f %s" % [real.top_speed(), real._pull(5.0, real.top_speed(), 1.0, DT), real.nitro_fitted()]] = true
+		real.free()
+	_ok(tops.size() == 1 and str(tops.keys()[0]).ends_with("false"), "R9 with the trailer on the garage still counts: %s" % [tops.keys()])
+
+
+## A lamp post half a metre off the car's way: the trailer goes round it, the car drives on.
+func _round_a_lamp() -> void:
+	var car := Node3D.new()
+	var t := Trailer.new()
+	var post := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = CylinderShape3D.new()
+	(shape.shape as CylinderShape3D).radius = 0.15
+	(shape.shape as CylinderShape3D).height = 6.0
+	post.add_child(shape)
+	for n: Node3D in [car, t, post]:
+		_world.add_child(n)
+	car.global_position = Vector3(500, 0, 20)
+	post.global_position = Vector3(500.75, 0, 0)
+	t.stand(car)
+	await physics_frame
+	await physics_frame
+	var most := 0.0
+	for i in 150:
+		var v := Vector3(0, 0, -8)
+		car.global_position += v * DT
+		t.tick(DT, car, v, Callable())
+		most = maxf(most, 500.0 - (t.global_transform * Vector3(0, 0, 1)).x)
+		_ok(_hang(t, car).x < 0.05, "R9 the lamp holds the trailer back")
+	_ok(most > 0.2, "R9 it goes through a lamp: %.2f m aside" % most)
+	_ok(_hang(t, car).y < 0.05, "R9 it does not come straight after the lamp")
+	for n: Node3D in [car, t, post]:
+		n.free()

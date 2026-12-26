@@ -1,5 +1,5 @@
 extends Node3D
-## A herd of toy boars that do Warsaw things (a coffee rave, yoga), answer a horn, leap into a truck and ride in it
+## A herd of toy boars that do Warsaw things (a coffee rave, yoga), answer a horn, leap into a trailer and ride in it
 ## (F 2026-12-26; docs/plans/2026-12-26-boar-roundup.md). No rules of play here: the owner (boar_rush.gd) says which
 ## boar is caught and when the herd is called, and hears `landed`. Two draws: the boars are one MultiMesh of
 ## boar_models.gd's boar posed with whole-body moves, and everything they wear and use is boxes in another.
@@ -20,6 +20,10 @@ signal smashed(at: Vector3)
 
 const LEAP_S := 0.4
 const LEAP_H := 1.5
+## From further than LEAP_NEAR (m) it is a vault, over the car's roof to the trailer: so much longer and higher a metre (s, m).
+const LEAP_NEAR := 4.0
+const VAULT_S := 0.03
+const VAULT_H := 0.22
 ## A called boar looks up for HEAR_S, then runs for COME_S at this speed, or this much faster than the truck (m/s).
 const HEAR_S := 0.12
 const COME_S := 3.0
@@ -84,6 +88,8 @@ class Boar:
 	var lag := 0.0
 	var haste := 1.0
 	var seat := -1
+	## How far its leap was when it began, past LEAP_NEAR (m).
+	var far := 0.0
 	## Where its leap (or its answer to the horn) began, and this frame's pose.
 	var from := Transform3D.IDENTITY
 	var xf := Transform3D.IDENTITY
@@ -114,7 +120,7 @@ class Thing:
 
 
 var boars: Array[Boar] = []
-## boar_truck.gd's SEATS (or another carrier's), and the ground: (x, z) -> y, and near a height: (x, z, y) -> y.
+## boar_trailer.gd's `seats` (or another carrier's), and the ground: (x, z) -> y, and near a height: (x, z, y) -> y.
 var seats: Array[Dictionary] = []
 var ground: Callable
 var ground_near: Callable
@@ -132,6 +138,8 @@ var _gone: Array[float] = []
 var _sway := Vector2.ZERO
 var _sway_v := Vector2.ZERO
 var _vel := Vector3.ZERO
+## The carrier, a frame ago.
+var _at := Transform3D.IDENTITY
 
 
 func setup(groups: Array, places: Array[Dictionary], first: Callable, near: Callable) -> void:
@@ -319,6 +327,7 @@ func take(i: int) -> bool:
 	b.haste = 1.0
 	b.t = 0.0
 	b.from = b.xf
+	b.far = clampf(b.xf.origin.distance_to(_seat(b, _at).origin) - LEAP_NEAR, 0.0, 6.0)
 	_drop_cup(i)
 	return true
 
@@ -346,6 +355,7 @@ func _near(b: Boar, at: Vector3, r: float) -> bool:
 
 func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 	_clock += dt
+	_at = truck
 	_lean(dt, truck, vel)
 	for i in boars.size():
 		var b := boars[i]
@@ -503,12 +513,12 @@ func _seat(b: Boar, truck: Transform3D) -> Transform3D:
 
 
 func _leap(b: Boar, truck: Transform3D) -> void:
-	var k := clampf(b.t / LEAP_S, 0.0, 1.0)
+	var k := clampf(b.t / (LEAP_S + b.far * VAULT_S), 0.0, 1.0)
 	var to := _seat(b, truck)
 	var turn := b.from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), smoothstep(0.1, 0.9, k))
 	var nose := Quaternion(Vector3.RIGHT, 0.7 * cos(k * PI) * (1.0 - smoothstep(0.8, 1.0, k)))
 	var size := lerpf(b.from.basis.get_scale().x, to.basis.get_scale().x, k)
-	b.xf = Transform3D(Basis(turn * nose).scaled(Vector3.ONE * size), b.from.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * LEAP_H, 0))
+	b.xf = Transform3D(Basis(turn * nose).scaled(Vector3.ONE * size), b.from.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * (LEAP_H + b.far * VAULT_H), 0))
 	b.at = b.xf.origin
 	b.gait = 2.5
 	b.phase = fposmod(b.phase + 0.03, 1.0)
