@@ -325,6 +325,8 @@ def cmd_roofs(args: dict) -> int:
                           if any(seg_dist(c[0] + 0.5, c[1] + 0.5, (e[0], e[1]), (e[2], e[3])) < 1.5 for e in part["open"])]
             edge_cells.sort()
             eave = edge_cells[int(0.2 * (len(edge_cells) - 1))] if edge_cells else heights[int(0.2 * (len(heights) - 1))]
+            if ridge < 3.0:
+                continue   # LoD2 holds only bare ground here (a house newer than 2018, or lost): the map's height
             part["eave"] = round(eave, 1)
             part["ridge"] = round(ridge, 1)
             if 1.5 <= ridge - eave <= 6.0:
