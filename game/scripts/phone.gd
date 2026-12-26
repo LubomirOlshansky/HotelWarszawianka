@@ -25,6 +25,8 @@ var _offers := {}
 var _suggestion := {}
 ## Whose job the home's own card shows (jobs.gd), for its decision.
 var _offer_owner: Object
+## A draw can land on a passenger nobody can drive to: WORK draws again before it says "nobody near".
+const RIDE_LOOKS := 5
 const NEXT_LINE_MS := 3000
 var _flight_pin: Dictionary = {}
 var _skip_id := ""
@@ -348,7 +350,10 @@ func _show_work() -> void:
 			match key:
 				"luber":
 					owner = rides
-					offer = {} if rides.peek().is_empty() else (rides.peeked as Dictionary).duplicate(true)
+					for i in RIDE_LOOKS:
+						if not rides.peek().is_empty():
+							offer = (rides.peeked as Dictionary).duplicate(true)
+							break
 				"glodno":
 					var jobs := m.get("jobs") as Jobs
 					owner = jobs

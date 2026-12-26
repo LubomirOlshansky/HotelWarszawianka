@@ -43,7 +43,6 @@ const FITS := [[3, 56.0, 40.0], [3, 48.0, 32.0], [2, 48.0, 32.0], [2, 44.0, 24.0
 ## WORK's cards share the screen's height between these.
 const JOB_H := Vector2(66.0, 110.0)
 const JOB_ART_W := 92.0
-const TALL_JOB := 98.0
 ## The pictures (Codex, 2026-12-26): an app's icon, a job's picture, the wallpaper.
 const ICON_DIR := "res://art/phone_icons/%s.png"
 const JOB_DIR := "res://art/phone/job_%s.png"
@@ -703,6 +702,10 @@ func _person(name_: String, who: String, title: Array, sub: Array, ink: Color, m
 ## that cannot be had now is dim and says why.
 func _job_card(j: Dictionary, h: float) -> Button:
 	var on: bool = j.ready
+	# Two lines of detail where they fit; on a short screen only the second stays: how far it is.
+	var lines := func(n: int) -> float: return _type_height(UiKit.T_BODY) + n * _type_height(UiKit.T_META) + (_type_height(UiKit.T_NAME) if on else 0.0)
+	var tall: bool = lines.call(2) + 9.0 * pt <= h * pt
+	var roomy: bool = lines.call(2) + 16.0 * pt <= h * pt
 	var b := Button.new()
 	b.name = "take_" + str(j.key)
 	b.disabled = not on
@@ -724,8 +727,8 @@ func _job_card(j: Dictionary, h: float) -> Button:
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_top", UiKit.px(7.0 if h >= TALL_JOB else 4.0, pt))
-	pad.add_theme_constant_override("margin_bottom", UiKit.px(8.0 if h >= TALL_JOB else 4.0, pt))
+	pad.add_theme_constant_override("margin_top", UiKit.px(7.0 if roomy else 4.0, pt))
+	pad.add_theme_constant_override("margin_bottom", UiKit.px(8.0 if roomy else 4.0, pt))
 	pad.add_theme_constant_override("margin_right", UiKit.px(9.0, pt))
 	row.add_child(pad)
 	var words := VBoxContainer.new()
@@ -737,8 +740,6 @@ func _job_card(j: Dictionary, h: float) -> Button:
 	t.add_theme_font_override("font", UiKit.font_for(600))
 	t.add_theme_color_override("font_color", UiKit.INK if on else UiKit.SUB)
 	words.add_child(t)
-	# On a short screen only the second line stays: how far it is.
-	var tall := h >= TALL_JOB
 	var said: Array = j.sub if tall else (j.sub as Array).map(func(w: String) -> String: return w.get_slice("\n", w.get_slice_count("\n") - 1))
 	var s := _wrap(said, "sub")
 	s.name = "detail"
@@ -766,7 +767,7 @@ func _job_card(j: Dictionary, h: float) -> Button:
 		take.add_theme_stylebox_override("normal", gold)
 		foot.add_child(take)
 	# Large text needs more than a share of the screen; WORK scrolls then.
-	var need := _type_height(UiKit.T_BODY) + s.max_lines_visible * _type_height(UiKit.T_META) + (_type_height(UiKit.T_NAME) if on else 0.0) + (16.0 if tall else 9.0) * pt
+	var need: float = lines.call(s.max_lines_visible) + 9.0 * pt
 	b.custom_minimum_size = Vector2(UiKit.HIT_MIN * pt, maxf(h * pt, need))
 	return b
 
