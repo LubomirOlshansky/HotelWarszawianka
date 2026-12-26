@@ -1956,6 +1956,12 @@ const INFO := {
 	"jerozolimskie_47": ["Aleje Jerozolimskie 47",
 			"Biała secesyjna kamienica na rogu Poznańskiej. Kopułę widać aż spod Pałacu.",
 			"A white Art Nouveau house on the corner of Poznańska. You can see its dome from the Palace."],
+	"wolf_marszalkowska": ["Marszałkowska 89",
+			"Srebrne żebra nad ulicą, a wyżej ogród i szklany dach.",
+			"Silver fins above the street and a rooftop garden beside the glass."],
+	"pko_marszalkowska": ["Biurowiec przy Nowogrodzkiej",
+			"Jasne pasy i granatowe szyby nad szerokim podcieniem.",
+			"Pale bands and navy glazing above a wide overhang."],
 	"smolna_36": ["Smolna 36",
 			"Niższa kamienica z kamiennymi balkonami i dawną pracownią w podwórzu.",
 			"A low tenement with stone balconies and a former courtyard studio."],
@@ -2408,6 +2414,7 @@ const PARTS: Array[String] = [
 	"fuel",
 	"works",
 	"first_route",
+	"aleje_offices",
 	"powstancow",
 	"kladka_west",
 ]
@@ -2631,6 +2638,8 @@ static func tower_colour(key: String, fallback: Color) -> Color:
 	for t: Dictionary in SKINS:
 		if t["key"] == key:
 			return Color(t["wall"])
+	if key in ALEJE_OFFICE_WALLS:
+		return ALEJE_OFFICE_WALLS[key]
 	# Plac Piłsudskiego, part 2: the square's models and skins.
 	if PLAC_WALLS.has(key):
 		return Color(PLAC_WALLS[key])
@@ -2811,6 +2820,7 @@ func _find_sites() -> void:
 	_run(&"_find_mdm", [])
 	_run(&"_find_mdm_wyzwolenia", [])
 	_run(&"_find_skins", [])
+	_run(&"_find_aleje_offices", [])
 	_run(&"_find_vizja_park", [])
 	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -4650,6 +4660,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"marsz136":
 				_id = 0  # not tappable
 				_run(&"_build_marsz136", [s])
+			"wolf_marszalkowska":
+				_run(&"_build_wolf_marszalkowska", [s])
+			"pko_marszalkowska":
+				_run(&"_build_pko_marszalkowska", [s])
 			"swieto30":
 				_id = 0  # not tappable
 				_run(&"_build_swieto30", [s])

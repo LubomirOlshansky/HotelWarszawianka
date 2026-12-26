@@ -22,6 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const AlejeOffices := preload("res://scripts/landmarks/aleje_offices.gd")
 const Mdm := preload("res://scripts/landmarks/mdm.gd")
 const Florianska := preload("res://scripts/landmarks/florianska.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -31,8 +32,14 @@ const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
 const MIN_BASELINE_KEYS := 1000
+## The two offices replace specific mapped volumes and their measured LoD2 runs.
+const ALEJE_OFFICES := {
+	"wolf_marszalkowska": [8041, 8048, 8040, 8049, 8047, 8046],
+	"pko_marszalkowska": [8050, 8052, 8042, 8043, 8054, 8055, 8051, 8053, 8056],
+}
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
 		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
@@ -298,6 +305,7 @@ func _initialize() -> void:
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
 	var marks = Landmarks.new(map, data)
 	_check_zones(marks, data)
+	_check_aleje_offices(marks, map, data)
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
@@ -2778,6 +2786,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"wolf_marszalkowska", "pko_marszalkowska":
+			marks.build(rec, Rect2(), key)
 		"grzybowska63", "platinum_a", "platinum_b", "jm":
 			marks.build(rec, Rect2(), key)
 		"sowa", "jerozolimskie6", "aleje2", "aleje4", "aleje4a":
@@ -3162,9 +3172,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
 	var cells := 0
 	var wrong_id := false
+	var pick_id := int(s["pick_id"]) if key in ALEJE_OFFICES else k + 1
 	for c in map._roof_nx * map._roof_nz:
 		var actual_id: int = marks._pick.decode_u16(c * 2)
-		if actual_id == k + 1:
+		if actual_id == pick_id:
 			cells += 1
 		elif actual_id > 0:
 			wrong_id = true
@@ -3183,7 +3194,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: only %d tap cells" % [key, cells])
 	if key == "desa_unicum" and s.has("quiet"):
 		return  # The auction house stays off the landmark card list.
-	if k >= marks.info.size() or marks.info[k]["key"] != key or wrong_id:
+	if pick_id > marks.info.size() or marks.info[pick_id - 1]["key"] != key or wrong_id:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
@@ -3321,6 +3332,36 @@ func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
 			if Geometry2D.is_point_in_polygon(c, z):
 				return s
 	return {}
+
+
+## On the phone the map has no building outlines. Check that both offices still register
+## their own volumes and that the old model's two LoD2 centres fall in the new zones.
+func _check_aleje_offices(marks: Landmarks, map: Fakes.BuilderMap, data: Dictionary) -> void:
+	var prebuilt := AlejeOffices.new()
+	prebuilt.map = map
+	prebuilt.data = {"buildings": []}
+	prebuilt._find_aleje_offices()
+	var centres := {
+		"wolf_marszalkowska": Vector2(-823.05, 661.05),
+		"pko_marszalkowska": Vector2(-829.8, 622.7),
+	}
+	var neighbour := _centre(data["buildings"][12787]["p"])
+	for city: Variant in [marks, prebuilt]:
+		for key: String in ALEJE_OFFICES:
+			var site: Dictionary = {}
+			for s: Dictionary in city.sites:
+				if s["key"] == key:
+					site = s
+					break
+			_expect_ok(not site.is_empty() and not site.has("skin"), "%s registers as a model" % key)
+			for id: int in ALEJE_OFFICES[key]:
+				var p := _centre(data["buildings"][id]["p"])
+				_expect_ok(_host_at(city, p, {}).get("key") == key,
+						"%s replaces part %d" % [key, id])
+			_expect_ok(_host_at(city, centres[key], {}).get("key") == key, "%s replaces its LoD2 run" % key)
+			for ring: PackedVector2Array in site.get("zone", []):
+				_expect_ok(not Geometry2D.is_point_in_polygon(neighbour, ring), "%s leaves the courtyard neighbour" % key)
+	print("check_sites: Aleje offices replace their map parts and LoD2 runs with or without building outlines")
 
 
 ## Two mapped houses that start at one point (Kłopotowskiego 36 and 38, at their shared wall): a site that

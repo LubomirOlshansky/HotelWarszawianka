@@ -158,7 +158,9 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               "XVIII Liceum Ogólnokształcące im. Jana Zamoyskiego",
-              'Trybuna "Kamienna"']
+              'Trybuna "Kamienna"',
+              "Wolf Marszałkowska", "PKO BP",  # Aleje offices (landmarks/aleje_offices.gd)
+              ]
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
@@ -166,6 +168,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-830.0, 645.0, -797.0, 672.0),  # wolf_marszalkowska podium, plant and east frontage
+    (-842.0, 606.0, -810.0, 640.0),  # pko_marszalkowska shaft, podium and service court
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)

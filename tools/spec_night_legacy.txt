@@ -126,7 +126,6 @@ patelnia.md
 pawilony.md
 piano_house.md
 piotr_pawel.md
-pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md
 plater49.md

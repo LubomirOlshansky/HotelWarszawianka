@@ -750,6 +750,12 @@ func paint_zones() -> Array:
 	return PAINT_ZONES
 
 
+## The Aleje offices' wall colours also supply their far skyline proxies.
+const ALEJE_OFFICE_WALLS := {
+	"wolf_marszalkowska": Color("#45484a"),
+	"pko_marszalkowska": Color("#c5c6c2"),
+}
+
 const SKINS := [
 	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
@@ -908,13 +914,6 @@ const SKINS := [
 			"mode": M_STONE, "wall": "#dcd6c9", "roof": "#7d7f8c"},
 	# The mapped theatre registers here as a whole model, so its LoD2 run is replaced.
 	{"key": "powszechny", "osm": "Teatr Powszechny", "model": true, "mode": M_STONE, "wall": "#ebe8df", "roof": "#b9babc"},
-	# PKO BP's office on Marszałkowska by Nowogrodzka from Mapillary photos (2026-11-16,
-	# docs/landmarks/specs/pko_marszalkowska.md): light grey bands round the floors with blue ribbon
-	# glazing between them, not the dark glass box LoD2 gave it.
-	{"key": "pko_marszalkowska", "osm": "PKO BP", "mode": M_SKIN + float(S_RIBBON) / 16.0, "wall": "#4f7db8", "roof": "#8a9094"},
-	# Its neighbour Wolf Marszałkowska (the same photos): a glass tower with silver floor bands
-	# over a dark stone and glass base, not a dark punched block.
-	{"key": "wolf_marszalkowska", "osm": "Wolf Marszałkowska", "mode": M_SKIN + float(S_BANDS) / 16.0, "wall": "#5f7a90", "roof": "#596066"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
 	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
 	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",

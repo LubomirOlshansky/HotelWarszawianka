@@ -1,72 +1,80 @@
-# PKO BP and Wolf Marszałkowska (Marszałkowska by Nowogrodzka): spec
+# PKO office at Marszałkowska and Nowogrodzka
 
-Site keys `pko_marszalkowska` and `wolf_marszalkowska` (SKINS entries in
-`game/scripts/landmarks/fronts.gd`, found by their OSM names "PKO BP" and "Wolf Marszałkowska").
-Written 2026-11-16 in a cloud thread from eight Mapillary photos of the corner of Marszałkowska
-and Nowogrodzka (2020 to 2026, CC BY-SA, `refs/pko_marszalkowska/street/SOURCES.md`); reference
-only, never shipped. The two office blocks stand side by side on the west side of Marszałkowska,
-PKO BP on the corner with the rounded end, Wolf Marszałkowska south of it.
+Site `pko_marszalkowska` at (-841, 610) is on the west side of Marszałkowska. Its long north face looks onto Nowogrodzka and its narrow ribbed end faces Marszałkowska. The tower corner and pale podium appear together in `refs/a_pko/street/map_1030829159791357.jpg`. The supplied street views establish the corner address.
 
-## 1. Identity
+## Identity
 
-1. PKO BP: light grey bands round every floor with **blue ribbon glazing** between them, wrapping
-   the rounded corner (the photos' strongest feature from Marszałkowska and from Nowogrodzka).
-2. Wolf Marszałkowska: a **glass tower with silver floor bands**, blue-grey glass, over a darker
-   base.
-3. Before this pass LoD2 gave them a dark punched block (Wolf) and a grey-blue box of punched
-   windows (PKO BP): they read as two more anonymous blocks on the most-driven street.
+1. A slim slab tower with pale grey belts, dark blue ribbons and little vertical ribs. The belts wrap the narrow ends.
+2. A two-storey podium with a pale overhang ahead of the shaft, above recessed shop glazing.
+3. A lower wing and service court toward Wolf, with small punched openings across their grey yard walls.
 
-## 2. Massing
+## Massing
 
-The map's LoD2 masses kept as they are: the rounded corner, the setbacks and the roof boxes are
-LoD2's own.
+3D check: refs/aleje_marsz/3dtiles/aleje_marsz_top.png 2026-12-26, with h090, h180, h225 and aleje_d_frame.png
 
-## 3. Facade
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Main tower | 8052, 39 × 13 m, tagged 7–40.5 m | Narrow slab with eleven ribbons under a pale cap, LoD2 roof around 44–46 m by the lowest ground sample | fixed, eleven bands above the podium to a 43 m felt deck |
+| Roof plant | 8050, 14 × 7 m, tagged 39.6–43 m | Low housing and small exposed equipment along the inset tower deck | fixed, put the plant on top of the flat deck |
+| Podium and canopy | 8042, tagged 3–7 m | Pale projecting storey wraps the street corner over a glazed lower level | fixed, separate the lower facade from the upper overhang and cap the soffit |
+| South return | 8043, tagged 3.3–28 m | Taller rectangle at the east edge of the service court, roughly 29 m in LoD2 | match, six rows above the lower podium level |
+| Court deck | 8054, 19 × 13 m, tagged 5.5–6.5 m | Pale inset roof with two caps in the court | fixed, lay the inset above the lower court volume |
+| Low link | 8055, 21 × 6 m, tagged 5.5–9.5 m | Short flat-roof volume in the gap near Wolf | match, grey service link with a dark roof |
+| Podium details | 8051, 8053 and 8056 | Narrow lift or roof strip, ground-floor setback and the court's low floor | fixed, folded into the podium and service volumes |
 
-- PKO BP: the S_RIBBON skin, a white band over 30 % of every 3.2 m floor and a thin mullion every
-  3 m, the glass in between tinted blue (#4f7db8).
-- Wolf Marszałkowska: the S_BANDS skin, a silver band over 30 % of every 3.8 m floor and a mullion
-  every 1.5 m, the glass blue-grey (#5f7a90).
+## Facade
 
-## 4. Roof
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| east | Marszałkowska | 90 | refs/a_pko/street/map_2082401639041907.jpg, refs/a_wolf/street/map_424515557317084.jpg | yes | narrow end of the tower with thick little ribs, pale overhanging glazed podium and dark ground floor |
+| north | Nowogrodzka | 180 | refs/a_pko/street/map_1030829159791357.jpg, refs/a_pko/street/map_2162917244602477.jpg | yes | long pale floor bands, continuous navy ribbons and narrow metal ribs across them, low glazed podium as in the h180 orbit |
+| west | service yard and drive | 270 | none (the supplied street sequence looks into the main intersection, read from the h090 orbit) | no | ribbon and ribs wrap the end above a low cap; the return faces it across a grey service court |
+| south | gap toward Wolf | 0 | none (the street sequence does not reach the service gap, read from aleje_b_frame.png and the h045 orbit) | no | ribbon glazing continues across the tower, with six rows of smaller openings on the short wing |
 
-LoD2's roofs, grey: PKO BP #8a9094, Wolf #596066 (the photos do not show the roofs; defaults).
+Eleven horizontal bands repeat around the tower. The north and south faces have 34 ribs per ribbon. Both narrow ends have 11. The lower podium has wider panes below a projecting pale fascia. The yard face of the return uses small punched panes in six rows and a separate stair strip.
 
-## 5. Colour and material
+## Roof
 
-| Part | Colour | Material |
+Mid-grey tower felt inside pale parapets. A central plant housing, low vents and dark felt patches follow the visible service strip. The return has a shallow dark flat roof. A pale rectangular deck with two dark vent caps picks out the lower court.
+
+## Colour and material
+
+| part | colour | material |
 | --- | --- | --- |
-| PKO BP glass | #4f7db8 | skin (M_SKIN, S_RIBBON) |
-| PKO BP bands | the shader's white | skin |
-| PKO BP roof | #8a9094 (a default) | skin |
-| Wolf glass | #5f7a90 | skin (M_SKIN, S_BANDS) |
-| Wolf bands | the shader's silver | skin |
-| Wolf roof | #596066 (a default) | skin |
+| Bands and ribs | pale grey #c5c6c2 | M_STONE |
+| Ribbon panes | subdued blue #384d60 | M_PANE |
+| Canopy and yard | pale grey fascia, darker grey yard wall #777a7a | M_STONE |
+| Main and return roofs | grey #696d6e | M_STONE |
 
-No new material, no shader change (building.gdshader stays at 501 of 505), no draw call.
+## Ground
 
-## 6. Ground and night
+Collision follows the inset lower glazing and outside service walls. The projecting storey has collision above its soffit. The towers and service decks use the city roof grid.
 
-The blocks' collision is unchanged. At night the skins' own lit panes show (S_RIBBON lights a
-little more than S_BANDS). No sign words, no floodlights.
+## Night and hours
 
-## 7. Detail level and budget
+Night check: refs/a_pko/street/map_1657042772781571.jpg 2026-11-28
 
-L1, triangle budget 0 (skins only: no triangles of their own, so no `check_mesh_quality.gd` row)
-and no turntable (`tools/turntable.sh` frames sites that build triangles). Checked with city
-before/after shots by day and at night, runtime and prebuilt.
+Family: office tower, screens and shop glass
 
-## 8. Parts table
+Profile: office_late
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | street-level glazing under the canopy | warm white | evening | kit_shop_band with Use.RETAIL |
+| stairwells | west face of the shorter office return | soft neutral white | evening and late | kit_stair_strip with Use.LOBBY |
+
+By day and in rain: pale ribs catch the light on the narrow end. At dusk the low glazed band and pavement reflections sit under a nearly dark tower, as in the November street view.
+
+## Detail level and budget
+
+L3, triangle budget 5000 in `check_mesh_quality.gd`. The shaft and wings use the shared building surface. The finer ribs, canopy corner and roof plant spacing are approximated from the photographs.
+
+## Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| pko_mass | the map's block | the outline | Marszałkowska x Nowogrodzka | skin S_RIBBON | 1.1 bands and blue ribbons |
-| wolf_mass | the map's block | the outline | south of PKO BP | skin S_BANDS | 1.2 glass with silver bands |
-
-## 9. Not built, and what only the phone can show
-
-- The grey bands are as tall as the windows in the photos; the skin's bands take 30 % of a
-  floor, so the glass reads a little stronger than the real front. Wolf's dark stone base and the
-  PKO BP ground-floor shop fronts are not built.
-- Only the phone shows whether PKO BP's ribbons read as bands round the rounded corner at phone
-  zoom (PHONE-CHECK 15e).
+| shaft | prism with wraparound ribbons and ribs | 39 × 13 m, 35 m above canopy | Nowogrodzka side | M_STONE, M_PANE | eleven navy ribbons between pale bands |
+| podium | recessed ground shell and overhanging glazed band | 55 m long, 8.1 m high | around street corner and under tower | M_STONE, M_PANE | pale fascia and shop glass |
+| return | prism and punched window grid | 13 × 18 m, 28.2 m high | east edge of service court | M_STONE, M_PANE | lower office wing |
+| court | low deck and connecting prism | 24 × 29 m and 21 × 6 m | between tower, return and Wolf | M_STONE | pale inset service roof and dark link |
+| roof_plant | low boxes, vents and parapet | 39 × 13 m roof | tower cap | M_STONE | felt deck and pale perimeter |
