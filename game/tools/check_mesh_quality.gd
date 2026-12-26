@@ -461,6 +461,11 @@ const BUDGET := {
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,
+	# wola_okopowa.gd: measured headless mesh plus 20 percent, rounded up.
+	"wo_chlodna64": 2830,
+	"wo_grzybowska": 894,
+	"wo_ogrodowa": 1545,
+	"wo_unia": 833,
 	"ibis_styles_city": 1550,
 	"tyszkiewicz_potocki": 1950,
 	"grodzicki": 2000,

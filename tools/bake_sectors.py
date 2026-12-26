@@ -682,6 +682,11 @@ SITE_AREAS = [
     (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
     (302.0, -1645.0, 329.0, -1605.0),   # klopotowskiego_2 (kladka_houses.gd): the unnamed slab outline
     (380.0, -1657.0, 407.0, -1634.0),   # okrzei_1a (kladka_houses.gd): the unnamed tower outline
+    # wola_okopowa.gd: boxes enclose the means of the parts selected by each site's finder.
+    (-2864, -230, -2860, -226),  # wo_chlodna64
+    (-2806, -287, -2782, -234),  # wo_unia
+    (-2882, -317, -2822, -277),  # wo_ogrodowa
+    (-2739, 66, -2712, 71),      # wo_grzybowska
     (-112.0, -1180.0, -55.0, -1128.0),   # karowa_corner_pavilions (kladka_west.gd): the four unnamed outlines
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm

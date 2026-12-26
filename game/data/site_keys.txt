@@ -1703,3 +1703,9 @@ bracka16
 aleje30_32
 aleje21_33
 aleje11_19
+
+# wola_okopowa.gd
+wo_chlodna64
+wo_grzybowska
+wo_ogrodowa
+wo_unia
