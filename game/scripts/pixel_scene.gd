@@ -23,7 +23,13 @@ const CROP := 0.12
 const BARS := Color("#1b1822")
 const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94"),
 		"bouncer": Color("#ff6a6a"), "mati": Color("#c58cff"), "kolek": Color("#7ad7ff"),
-		"tourist": Color("#ffd9a0"), "director": Color("#c9b8ff"), "kasia": Color("#ffc48a")}
+		"tourist": Color("#ffd9a0"), "director": Color("#c9b8ff"), "kasia": Color("#ffc48a"),
+		"neighbour": Color("#78d7f0"), "boar": Color("#d6966e"), "tram_fan": Color("#ff82aa"),
+		"wola_fan": Color("#50aa96"), "kebab_fan": Color("#7878dc")}
+## A comment under a video: paper, as in the phones people read it on.
+const COMMENT := Color("#faf6ee")
+const COMMENT_WHO := Color("#786e8c")
+const COMMENT_INK := Color("#1c1628")
 
 var dialogue: Node
 ## The scene on the screen, its frame, and seconds since it began.
@@ -36,7 +42,7 @@ var _over := false
 var _reel: PixelReel
 var _says: Array = []
 var _hold := 1.0
-var _left := false
+var _corner := ""
 var _said := -2
 var _back: ColorRect
 var _picture: TextureRect
@@ -46,6 +52,9 @@ var _panel: PanelContainer
 var _who: Label
 var _line: Label
 var _skip: Label
+## The cards of `notes` (data): each its row there and its panel; the comments stand in `_comments`.
+var _notes: Array[Dictionary] = []
+var _comments: VBoxContainer
 
 
 ## The scenes of `ids` that are there to play, in order.
@@ -83,6 +92,9 @@ func _ready() -> void:
 	_panel.add_child(rows)
 	_who = _label(rows, 600)
 	_line = _label(rows, 600)
+	_comments = VBoxContainer.new()
+	_comments.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_comments)
 	_skip = _label(self, 500)
 	_skip.text = _words("skip")
 	_skip.add_theme_color_override("font_color", UiKit.INK)
@@ -123,7 +135,8 @@ func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
 	_reel = reel
 	_says = mine.get("says", [])
 	_hold = float(mine.get("hold", 1.0))
-	_left = mine.get("side", "") == "left"
+	_corner = str(mine.get("side", ""))
+	_make_notes(mine.get("notes", []))
 	_said = -2
 	_t = 0.0
 	frame = 0
@@ -132,6 +145,69 @@ func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
 	_picture.texture = _texture
 	_panel.visible = false
 	_lay_out()
+
+
+## The cards of a scene: a time card stands alone, a comment has a name over it and a dot for a face. They all
+## keep their place from the start and only show in their time, so a new one never moves the others.
+func _make_notes(rows: Array) -> void:
+	for n in _notes:
+		n["panel"].free()
+	_notes.clear()
+	for row: Array in rows:
+		var who := str(row[2])
+		var panel := PanelContainer.new()
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.modulate.a = 0.0
+		panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		(self if who == "" else _comments).add_child(panel)
+		var side_by := HBoxContainer.new()
+		panel.add_child(side_by)
+		var note := {"from": float(row[0]), "to": float(row[1]), "who": who, "panel": panel}
+		if who != "":
+			note["face"] = Panel.new()
+			note["face"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			side_by.add_child(note["face"])
+		var lines := VBoxContainer.new()
+		lines.add_theme_constant_override("separation", 0)
+		side_by.add_child(lines)
+		if who != "":
+			note["name"] = _label(lines, 600)
+			note["name"].text = _words("who_" + who)
+			note["name"].add_theme_color_override("font_color", COMMENT_WHO)
+		note["line"] = _label(lines, 600)
+		note["line"].text = _words(str(row[3]))
+		if who != "":
+			note["line"].add_theme_color_override("font_color", COMMENT_INK)
+			for l: Label in [note["name"], note["line"]]:
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_notes.append(note)
+
+
+func _lay_out_notes(screen: Vector2, safe: Rect2, pt: float) -> void:
+	for n in _notes:
+		var panel: PanelContainer = n["panel"]
+		var box := UiKit.card(pt, 5.0)
+		box.content_margin_left = UiKit.px(14.0, pt)
+		box.content_margin_right = box.content_margin_left
+		n["line"].add_theme_font_size_override("font_size", roundi((18.0 if n["who"] == "" else 17.0) * pt))
+		if n["who"] == "":
+			panel.add_theme_stylebox_override("panel", box)
+			panel.reset_size()
+			panel.position = Vector2((screen.x - panel.size.x) * 0.5, safe.position.y + 12.0 * pt)
+			continue
+		box.bg_color = COMMENT
+		box.content_margin_left = UiKit.px(8.0, pt)
+		panel.add_theme_stylebox_override("panel", box)
+		n["name"].add_theme_font_size_override("font_size", roundi(UiKit.T_SUB * pt))
+		n["face"].custom_minimum_size = Vector2.ONE * 24.0 * pt
+		var dot := StyleBoxFlat.new()
+		dot.bg_color = TINTS.get(n["who"], UiKit.GOLD)
+		dot.set_corner_radius_all(roundi(12.0 * pt))
+		n["face"].add_theme_stylebox_override("panel", dot)
+		panel.get_child(0).add_theme_constant_override("separation", roundi(8.0 * pt))
+	_comments.add_theme_constant_override("separation", roundi(5.0 * pt))
+	_comments.reset_size()
+	_comments.position = Vector2(safe.position.x + 14.0 * pt, safe.end.y - _comments.size.y - 8.0 * pt)
 
 
 ## Fills the screen when that costs little of the picture, else fits it between bars; the words stand at
@@ -160,7 +236,18 @@ func _lay_out() -> void:
 	_skip.reset_size()
 	_skip.position = Vector2(safe.end.x - _skip.size.x - 14.0 * pt, safe.end.y - _skip.size.y - 10.0 * pt)
 	_panel.reset_size()
-	_panel.position = Vector2(safe.position.x + 14.0 * pt if _left else (screen.x - _panel.size.x) * 0.5, safe.end.y - _panel.size.y - 8.0 * pt)
+	var x := (screen.x - _panel.size.x) * 0.5
+	if _corner_now() == "left":
+		x = safe.position.x + 14.0 * pt
+	elif _corner_now() == "right":  # beside the word that skips, which has the corner
+		x = _skip.position.x - 14.0 * pt - _panel.size.x
+	_panel.position = Vector2(x, safe.end.y - _panel.size.y - 8.0 * pt)
+	_lay_out_notes(screen, safe, pt)
+
+
+## Where the words on the screen stand: the line's own side, else the scene's.
+func _corner_now() -> String:
+	return str(_says[_said][3]) if _said >= 0 and _says[_said].size() > 3 else _corner
 
 
 func _unpack(bytes: PackedByteArray) -> Image:
@@ -194,6 +281,8 @@ func _process(dt: float) -> void:
 		_next()
 		return
 	_show(mini(n, _reel.frames.size() - 1))
+	for c in _notes:
+		c["panel"].modulate.a = 1.0 if _t >= c["from"] and _t < c["to"] else 0.0
 	var said := -1
 	for i in _says.size():
 		if _t >= float(_says[i][0]):
