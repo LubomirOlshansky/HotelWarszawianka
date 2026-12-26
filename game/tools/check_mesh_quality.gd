@@ -56,6 +56,9 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"kp_obozna": 5500,  # 2026-12-26: the two tile ridges, arcade and dressed square bays.
+	"kp_sewerynow_tall": 2000,  # 2026-12-26: stepped party walls, roof pieces and plant.
+	"kopernika_block": 2000,  # 2026-12-26: six floors, north balconies and sheet roof.
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
@@ -844,7 +847,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6750,  # 2026-12-26: sample the palace fanlight and its radial glazing bars.
+	"kit_sampler": 6850,  # 2026-12-26: sample the palace fanlight and the zinc dormer on its pitched roof.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

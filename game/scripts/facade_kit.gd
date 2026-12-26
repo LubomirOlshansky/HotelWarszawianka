@@ -2090,6 +2090,44 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 	_mode = keep_mode
 
 
+## A zinc-clad round dormer at Oboźna. The barrel curves down around the head of the
+## window and runs back into the tile pitch. Pitch is the main roof's rise per plan metre.
+func kit_barrel_dormer(at: Vector2, out: Vector2, y: float, width: float, rise: float, pitch: float,
+		metal: Color, glass := PAL_GLASS_DARK) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var norm := out.normalized()
+	var along := Vector2(-norm.y, norm.x)
+	var forward := Vector3(norm.x, 0.0, norm.y)
+	var sideways := Vector3(along.x, 0.0, along.y)
+	var radius := width * 0.5
+	var spring := y + rise - radius
+	var centre := Vector3(at.x, spring, at.y)
+	var foot := Vector3(at.x, y - 0.18, at.y)
+	var reach := 1.0 / maxf(pitch, 0.1)
+	var skin := metal.darkened(0.14)
+	const UV := Vector2(-1.0, -1.0)
+	_quad(foot - sideways * radius, foot + sideways * radius, centre + sideways * radius,
+			centre - sideways * radius, forward, skin)
+	for side: float in [-1.0, 1.0]:
+		var top := centre + sideways * radius * side
+		var meet := top - forward * ((top.y - y) * reach + 0.14)
+		_tri(foot + sideways * radius * side, top, meet, sideways * side, metal, UV, UV, UV, -1.0)
+	for i in 8:
+		var a := Vector2.from_angle(PI * i / 8.0)
+		var b := Vector2.from_angle(PI * (i + 1) / 8.0)
+		var p := centre + (sideways * a.x + Vector3.UP * a.y) * radius
+		var q := centre + (sideways * b.x + Vector3.UP * b.y) * radius
+		var p_back := p - forward * ((p.y - y) * reach + 0.14)
+		var q_back := q - forward * ((q.y - y) * reach + 0.14)
+		var normal := (sideways * (a.x + b.x) + Vector3.UP * (a.y + b.y)).normalized()
+		_tri(centre, p, q, forward, skin, UV, UV, UV, -1.0)
+		_quad(p, q, q_back, p_back, normal, metal)
+	kit_round_window(at, along, norm, y + 0.16, spring - 0.035, radius * 0.56,
+			metal.lightened(0.22), glass, radius * 0.14)
+	_mode = keep
+
+
 ## A pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall standing on the
 ## slope at the plan point `at` (the slope `y` high there, `out` the plan step down the slope,
 ## `pitch` the slope's rise per plan metre), its two roof faces running back into the slope in
@@ -4511,6 +4549,8 @@ func kit_sampler() -> void:
 	var bays := 7
 	var bay := wide / bays
 	_lbox(wide * 0.5, -6.4, wide * 0.5, 6.0, g, top, PAL_SANDSTONE, M_STONE, PAL_ROOF_GREY)
+	_gable(10.0, 16.0, -7.0, 2.5, top, 1.5, PAL_CREAM_STONE, PAL_ROOF_TILE)
+	kit_barrel_dormer(_w(13.0, -5.3), _b, top + 0.48, 1.35, 1.23, 0.60, PAL_ALUMINIUM)
 	kit_wall(0.0, wide, g - 0.3, g + 5.0, PAL_GREY_STONE)
 	kit_wall(0.0, wide, g + 5.0, top, PAL_CREAM_STONE)
 	# High in the long side return, above the test shops.
