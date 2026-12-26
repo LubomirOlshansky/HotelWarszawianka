@@ -363,12 +363,10 @@ func layout() -> void:
 	if index < 0 or _panel == null:
 		return
 	var pad := UiKit.PAD * pt
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(UiKit.CARD, 0.82)
-	plate.set_corner_radius_all(int(UiKit.R_SMALL * pt))
-	plate.border_color = UiKit.GOLD
+	# The kit's card, a little clearer so the picture shows through, with a gold edge at the left only.
+	var plate := UiKit.box(Color(UiKit.CARD, 0.82), UiKit.GOLD, pt, UiKit.R_SMALL, 0.0, UiKit.PAD * 0.75)
+	plate.set_border_width_all(0)
 	plate.border_width_left = maxi(int(3.0 * pt), 2)
-	plate.set_content_margin_all(pad * 0.75)
 	plate.content_margin_left = pad
 	plate.content_margin_right = pad
 	_panel.add_theme_stylebox_override("panel", plate)
