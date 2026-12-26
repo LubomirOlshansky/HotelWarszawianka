@@ -701,14 +701,6 @@ const FL_BRICK := Color("#7a493d")
 ## faces (red tile, or silver zinc), `wall` (optional) the colour of its walls. F's Krakowskie above
 ## check, 2026-12-13, against 3D Tiles. map_builder.gd `_paint_zones`.
 const PAINT_ZONES := [
-	# the courtyard block behind the Res Sacra Miser church: cream walls, red tile
-	{"roof": "#b5553c", "wall": "#e4d6aa", "ring": [Vector2(-635.7, -1240.6), Vector2(-638.4, -1248.9), Vector2(-632.7, -1250.6),
-		Vector2(-596.7, -1262.7), Vector2(-593.3, -1254.0), Vector2(-586.5, -1248.0), Vector2(-583.9, -1240.6),
-		Vector2(-581.0, -1233.1), Vector2(-577.9, -1231.2), Vector2(-576.8, -1229.4), Vector2(-582.6, -1226.1),
-		Vector2(-581.9, -1224.2), Vector2(-588.4, -1222.3), Vector2(-584.2, -1211.0), Vector2(-588.7, -1208.0),
-		Vector2(-585.8, -1200.1), Vector2(-606.8, -1193.6), Vector2(-624.5, -1192.8), Vector2(-623.4, -1188.9),
-		Vector2(-630.3, -1186.9), Vector2(-631.9, -1185.9), Vector2(-640.9, -1209.2), Vector2(-645.7, -1219.7),
-		Vector2(-652.1, -1235.3), Vector2(-641.0, -1238.9)]},
 	# the courtyard block behind Pałac Wesslów: it was dark navy; cream walls, silver pitched roofs
 	{"roof": "#a9b3bf", "wall": "#e6dcc2", "ring": [Vector2(-787.8, -1048.7), Vector2(-785.4, -1050.1), Vector2(-772.8, -1053.9),
 		Vector2(-775.1, -1056.3), Vector2(-782.1, -1078.2), Vector2(-769.7, -1081.7), Vector2(-762.8, -1059.8),

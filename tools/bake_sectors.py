@@ -175,6 +175,8 @@ SITE_AREAS = [
     (-563.0, -551.0, -560.0, -548.0),  # traugutta_block (landmarks/kp_krolewska.gd)
     # Krakowskie Przedmieście 4 to 26 with their yards (krakowskie_rows.gd).
     (-445.0, -640.0, -363.0, -500.0),
+    # The seminary behind the Carmelites, Res Sacra Miser with its court, Bednarska 2 (the same file).
+    (-533.0, -1100.0, -529.0, -1096.0), (-618.0, -1233.0, -600.0, -1215.0), (-600.0, -1184.0, -592.0, -1176.0),
     # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
     (-724.0, -1182.0, -679.0, -1056.0),
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83

@@ -2,6 +2,7 @@
 - The roadway there is grey granite setts all the way to Świętokrzyska, with flower bowls, café tables, benches and hire bikes along it.
 - The University of Warsaw's campus houses and the Wizytki convent on Krakowskie Przedmieście have their real fronts, tile roofs and colours instead of a random window grid.
 - The houses across from Holy Cross stand one by one: nine coloured fronts with their own dormers and fire walls, the wings in their yards, and St Roch's hospital round its court. By Trębacka the Wessel Palace and its eleven neighbours do too.
+- The seminary behind the Carmelite church and Res Sacra Miser are ranges round their own courts now, with tile and green sheet roofs, rows of dormers and the second stepped front by Bednarska.
 
 ## Backlog
 - found: the Słowiańskie institute wings and the Archiwum UW annex still have the flat window grid

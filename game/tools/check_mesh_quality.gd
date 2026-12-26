@@ -359,6 +359,9 @@ const BUDGET := {
 	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
+	"seminarium": 11500,  # 2026-12-26: 13 ranges round the garden court, 70 dormers
+	"res_sacra_miser": 8000,  # 2026-12-26: 9 ranges round the court and the church's twin front
+	"kp_bednarska_2": 1800,  # 2026-12-26
 	"kp_row_north": 6000,  # 2026-12-26: 4 street houses and 4 yard ranges
 	"kp_row_south": 7900,  # 2026-12-26: 5 street houses and 7 yard wings
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
@@ -891,7 +894,7 @@ const BUDGET := {
 ## block's `facade` walls do (fronts.gd _build_block): they go into the same building surface, so no
 ## draw call of their own; any plain triangle more than that number still fails.
 ## kp_row_north "zfight": the ends of two sheds' gutter boards inside the wall that closes them, never seen.
-## rynek_*, the Plac Zamkowy and the kp_row sites and uw_roch "plain": the roof planes of the houses take the building shader's own tile and sheet
+## rynek_*, the Plac Zamkowy and the krakowskie_rows.gd sites "plain": the roof planes of the houses take the building shader's own tile and sheet
 ## surfaces (UV2.x 0.3, as the city's roofs do), in the same building surface.
 ## dom_chlopa "plain": the one wall quad (works.gd _dch_fill_front) over its south-west front, the same way.
 const KNOWN := {
@@ -907,6 +910,7 @@ const KNOWN := {
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
+	"seminarium": {"plain": 296}, "res_sacra_miser": {"plain": 244}, "kp_bednarska_2": {"plain": 36},
 	"kp_row_north": {"plain": 96, "zfight": 4}, "kp_row_south": {"plain": 108}, "uw_roch": {"plain": 98},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},

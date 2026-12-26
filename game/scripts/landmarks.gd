@@ -1549,6 +1549,15 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"seminarium": ["Wyższe Seminarium Duchowne",
+			"Ogród z widokiem na Wisłę. Wejście tylko z powołaniem.",
+			"A garden over the Vistula. You need a calling to get in."],
+	"res_sacra_miser": ["Res Sacra Miser",
+			"Po łacinie: ubogi to rzecz święta. Po warszawsku: tu zawsze ktoś pomoże.",
+			"Latin for: the poor are sacred. In Warsaw terms: someone here will always help."],
+	"kp_bednarska_2": ["Bednarska przy Krakowskim",
+			"Stąd na Powiśle jest z górki. Z powrotem już nie.",
+			"It is downhill to Powiśle from here. Not on the way back."],
 	"kp_row_north": ["Krakowskie Przedmieście 16-22",
 			"Kawa z widokiem na św. Krzyż. Kolejka też ma widok.",
 			"Coffee with a view of Holy Cross. So has the queue."],
@@ -3646,8 +3655,11 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
 			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
-			"kp_row_north", "kp_row_south", "uw_roch":
+			"kp_row_north", "kp_row_south", "uw_roch", "seminarium", "kp_bednarska_2":
 				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
+			"res_sacra_miser":
+				_run(&"_build_rynek_houses", [s])
+				_run(&"_build_np_twin")
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":

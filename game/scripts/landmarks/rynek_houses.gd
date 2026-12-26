@@ -510,7 +510,7 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 			for r: Array in [[0.5, trim, 0.03], [0.36, col.darkened(0.2), 0.055]]:
 				_kdiamond(x * w, 14.4, float(r[0]), float(r[2]), r[1])
 	if h.has("sign"):
-		kit_letters(h["sign"], w * 0.5, 11.75, 0.42, Color("#4a4650"))
+		kit_letters(h["sign"], w * 0.5, h.get("sign_at", 11.75), 0.42, Color("#4a4650"))
 	if h.has("balcony"):
 		kit_balcony(w * 0.5, float(h["balcony"]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
 	for b: Array in h.get("balconies", []):  # several on one front: [share, floor]
@@ -712,11 +712,22 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 			var past := 1.0 + 0.38 / w
 			s0 = past if i == 1 else short
 			s1 = short if i == 1 else past
-		_rh_plane(_rh_p(q, 0.0, v0, y0), _rh_p(q, s0, v0, y0), _rh_p(q, s1, v1, y1), _rh_p(q, 0.0, v1, y1), cloth[kind])
+		var l0 := 0.0
+		var l1 := 0.0
+		if h.has("tent"):  # hipped at both ends, on all four sides
+			var short := float(h["tent"]["run"]) / w
+			l0 = -0.38 / w if i == 1 else short
+			l1 = short if i == 1 else -0.38 / w
+			s0 = 1.0 - l0
+			s1 = 1.0 - l1
+		_rh_plane(_rh_p(q, l0, v0, y0), _rh_p(q, s0, v0, y0), _rh_p(q, s1, v1, y1), _rh_p(q, l1, v1, y1), cloth[kind])
 	if h.has("end"):
 		_rh_hip_end(h, q, tile)
 		_rh_frame(q)
-	for s: float in [0.0] if h.has("end") else [0.0, 1.0]:
+	if h.has("tent"):
+		_rh_tent_ends(h, q, tile)
+		_rh_frame(q)
+	for s: float in [0.0] if h.has("end") else ([] if h.has("tent") else [0.0, 1.0]):
 		_rh_party(q, roof, s, h.has("flat"), wall, _g - 0.6 if h.has("foot") else 12.0,
 				_rh_plaster(h["col"]) if h.has("foot") else (RH_FIRE if h.has("coping") else RH_SIDE), h.get("coping", 0.32))
 	_rh_frame(q)
@@ -753,6 +764,27 @@ func _rh_hip_end(h: Dictionary, q: PackedVector2Array, tile: Color) -> void:
 	var tip := _rh_p(q, 1.0 - float(h["end"]["run"]) / w, float(roof[1][0]), float(roof[1][1]))
 	_rh_plane(_rh_p(q, past, -0.38, low - f0), _rh_p(q, past, depth + 0.38, back - f1), tip, _rh_p(q, past, -0.38, low - f0), tile)
 	_rh_street_wall(h, q[1], q[2], minf(low, back), int(h["end"]["bays"]), {})
+
+
+## The two end slopes of a roof hipped all round ("tent": {"run": metres the ridge stops short of each
+## end, "bays": windows in the end walls}), and the walls under them. The roof is [eave, ridge, eave].
+func _rh_tent_ends(h: Dictionary, q: PackedVector2Array, tile: Color) -> void:
+	var roof: Array = h["roof"]
+	var depth := _rh_depth(q)
+	var w := _rh_frame(q)
+	var low: float = roof[0][1]
+	var back: float = roof[2][1]
+	var out := 0.38
+	var f0 := (float(roof[1][1]) - low) / float(roof[1][0]) * out
+	var f1 := (float(roof[1][1]) - back) / (float(roof[2][0]) - float(roof[1][0])) * out
+	var cloth := Color(h.get("sheet", "#7d8588")) if roof[1].size() > 2 else tile
+	for k in 2:
+		var s := -out / w if k == 0 else 1.0 + out / w
+		var tip := _rh_p(q, float(h["tent"]["run"]) / w if k == 0 else 1.0 - float(h["tent"]["run"]) / w, float(roof[1][0]), float(roof[1][1]))
+		var front := _rh_p(q, s, -out, low - f0)
+		_rh_plane(front, _rh_p(q, s, depth + out, back - f1), tip, front, cloth)
+	_rh_street_wall(h, q[1], q[2], minf(low, back), int(h["tent"]["bays"]), {"plain": true})
+	_rh_street_wall(h, q[3], q[0], minf(low, back), int(h["tent"]["bays"]), {"plain": true})
 
 
 ## A white dormer with a flat lid: its box runs back into the slope.
@@ -1057,7 +1089,7 @@ func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: in
 		if hip.get("cellar", false) and k != 2:
 			_rh_low_arch(open * (k + 0.5) / bays)
 			continue
-		_rh_opening([kind, (k + 0.5) / bays, 0.7, 1.6], open, trim, frame)
+		_rh_opening(["w", (k + 0.5) / bays, 0.5, 1.4] if hip.has("plain") else [kind, (k + 0.5) / bays, 0.7, 1.6], open, trim, frame)
 	kit_face(0.0)
 	var out := 0.45 * (hip.get("steps", []) as Array).size()
 	if out > 0.0:

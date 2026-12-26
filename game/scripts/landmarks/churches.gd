@@ -774,6 +774,8 @@ func _build_kapucyni(site: Dictionary) -> void:
 ## the viewer's right), +v out to the square (west).
 const NP_O := Vector2(-655.8, -1243.3)
 const NP_TO := Vector2(-652.7, -1235.1)
+const NP_TWIN_O := Vector2(-645.55, -1218.0)
+const NP_TWIN_TO := Vector2(-641.9, -1209.0)
 const NP_C := 4.5                      ## the front's mirror axis (u): the door, the window, the cross
 const NP_W := 8.77                     ## the front's width
 const NP_WALL := Color("#e8c19f")      ## the apricot plaster (photos: warm, a little pink)
@@ -830,6 +832,17 @@ func _build_niepokalanego(site: Dictionary) -> void:
 	_lbox(5.95, -21.3, 4.25, 3.15, g - 1.6, g + 6.5, NP_WALL, M_STONE, none)
 	_prism(_rect(5.95, -21.3, 4.45, 3.35), g + 6.3, g + 6.65, trim, none, M_STONE, M_STONE)
 	_hip(5.95, -21.3, 4.45, 3.35, g + 6.65, 4.7, NP_ROOF)
+	_np_front()
+	_collide(outline)
+
+
+## The tower-like front with the stepped attic and the cross, in the frame `kit_front` has set and on
+## the ground `_g`: the church has it, and so has the gate house twin at the other end of the row.
+func _np_front() -> void:
+	var g := _g
+	var c := NP_C
+	var wd := NP_W
+	var trim := NP_TRIM
 	# --- the front, lower storey: the two piers either side of the door bay, the upper wall
 	_kbox(0.0, 3.35, -0.75, 0.0, g - 0.4, g + 6.1, NP_WALL)
 	_kbox(5.65, wd, -0.75, 0.0, g - 0.4, g + 6.1, NP_WALL)
@@ -878,7 +891,15 @@ func _build_niepokalanego(site: Dictionary) -> void:
 		_kbox(float(t[0]) - 0.08, float(t[1]) + 0.08, -1.0, 0.08, g + float(t[3]) - 0.1, g + float(t[3]), trim)
 	_kbox(c - 0.3, c + 0.3, -0.75, -0.15, g + 14.75, g + 15.1, trim)
 	_kap_cross(c, -0.45, g + 15.1, 1.7)
-	_collide(outline)
+
+
+## The church's twin at the other end of Res Sacra Miser (krakowskie_rows.gd draws the house behind it).
+func _build_np_twin() -> void:
+	kit_front(NP_TWIN_O, NP_TWIN_O + (NP_TWIN_TO - NP_TWIN_O).normalized() * NP_W)
+	var at := _w(NP_C, 1.0)
+	_g = map.terrain_height(at.x, at.y)
+	_mode = M_STONE
+	_np_front()
 
 
 ## The Pentecostal church (Kościół Zielonoświątkowy, Sienna), a modernist hall of the 1950s on a
