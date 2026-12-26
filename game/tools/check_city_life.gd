@@ -150,7 +150,7 @@ func _check_rules() -> void:
 	# F, 2026-11-01: the Vistula boulevards: twice the riders, capped, still 06-22 only.
 	_expect(CityLife.rider_count(12.0, 1.0, true) == 8 and CityLife.rider_count(8.0, 1.0, true) == CityLife.BLVD_RIDERS_MAX
 			and CityLife.rider_count(5.5, 1.0, true) == 0, "boulevard riders: 8 midday, %d at rush, none before 06" % CityLife.BLVD_RIDERS_MAX)
-	_expect(CityLife.rider_count(8.0, 2.0, true) + 6 <= CityLife.BIKE_CAP * 2 and CityLife.BLVD_V.x > 8.0 and CityLife.BLVD_FAST < 1.0,
+	_expect(CityLife.rider_count(8.0, 2.0, true) + 6 <= CityLife.BIKE_CAP * 2 and CityLife.BLVD_V.x > 6.0 and CityLife.BLVD_FAST < 1.0,
 			"boulevard riders: fast ones are a share, not all")
 	var kinds := [0, 0, 0, 0]
 	for i in 100:

@@ -45,6 +45,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
+const RiderGlide := preload("res://scripts/rider_glide.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -62,10 +63,8 @@ const Sfx := preload("res://scripts/sfx.gd")
 ## Seconds between two ticks of the logic, and between two moves of the movers.
 const TICK := 0.5
 const MOVE_TICK := 1.0 / 15.0
-## Walkers and runners, and riders further than this from the view, step at half the rate
-## unless within FAR_CAR of the car (15 m: at 50 km/h the car is 8 steps away; the steps
-## between keep clear of where it will be).
-const FAR_MOVE := 60.0
+## Walkers and runners step at half the rate unless within FAR_CAR of the car (15 m: at 50 km/h
+## the car is 8 steps away; the steps between keep clear of where it will be); riders in sight every time.
 const FAR_CAR := 15.0
 ## A mover off screen at the last tick steps every OFF_EVERY-th step (3.75 Hz), the time saved
 ## up; within FAR_CAR of the car it steps every time.
@@ -93,9 +92,10 @@ const SC_PHONE := 3
 const KUK_CAP := 14
 ## Riders near the view by the hour: [from, to, count] (after school and the evening the most).
 const SCOOT_HOURS := [[0.0, 2.5, 2], [7.0, 14.0, 1], [14.0, 22.0, 4], [22.0, 24.0, 3]]
-## 36-54 km/h on a path or a kerb; an overtake goes up to SCOOT_TOP (100 km/h, the viral clip).
-const SCOOT_V := Vector2(10.0, 15.0)
-const SCOOT_TOP := 27.8
+## 20-29 km/h on a path or a kerb, a little over a cyclist; an overtake goes up to SCOOT_TOP (50 km/h). F
+## 2026-12-26: at the 36-54 and 100 km/h of the first version they "fly about too sharply".
+const SCOOT_V := Vector2(5.5, 8.0)
+const SCOOT_TOP := 14.0
 ## Where a new one rides: the kerb edge of a road, else a footway (the rest on the cycle paths).
 const SCOOT_KERB := 0.35
 const SCOOT_FOOT := 0.25
@@ -113,10 +113,10 @@ const LEAP_AHEAD := 3.0
 const SHOUT_GAP := 18.0
 ## The overtake: a kerb rider within OVERTAKE_R m behind the car going its way at OVERTAKE_KMH or
 ## more speeds up to the car's speed + OVERTAKE_PLUS m/s, passes, says his line; past OVERTAKE_DROP m
-## (or the car slow) he is back to his own speed.
+## (or the car slow) he is back to his own speed. A car too fast to pass at SCOOT_TOP he leaves alone.
 const OVERTAKE_R := 16.0
-const OVERTAKE_KMH := 25.0
-const OVERTAKE_PLUS := 4.0
+const OVERTAKE_KMH := 20.0
+const OVERTAKE_PLUS := 3.0
 const OVERTAKE_DROP := 40.0
 ## The encounters (one at a time, every ENC_GAP s): a rider ENC_NEAR m from the view wipes out
 ## (GLEBA_T s on the ground) or stops for a call (MAMA_T s). They and the mob are small moments of
@@ -192,6 +192,8 @@ const CLEAR := 3.0
 const CAR_HALF := Vector2(0.9, 2.0)
 ## The player's own half size now (car.gd `refitted`: the sightseeing bus is longer than a car).
 var _car_half := CAR_HALF
+## clear_of_car's `reach` for the vehicle driven now, as it points now.
+var _car_long := Vector2.ZERO
 const BODY_R := 0.3
 
 ## Dogs (vision 3.7): the pool, the walkers by the view, twice in the zones.
@@ -250,14 +252,14 @@ const KERB_LW := 2.9
 const CYCLE_BESIDE := 14.0
 ## The dodge (parodies.md 4.2): a Pędzik rider whose closest approach to the car over the next
 ## DODGE_T s is within PEDZIK_MISS swerves SWERVE_OUT m past the kerb onto the footway (SWERVE_RATE
-## m/s sideways), or hops (a HOP_T s cartoon jump, HOP_H m up) where there is no room; back to his
-## line CALM_T s after the car is clear.
-const DODGE_T := 1.0
+## m/s sideways), or hops (HOP_T s, HOP_H m up: a bunny hop) where there is no room; back to his
+## line CALM_T s after the car is clear. He looks far enough ahead to move over gently (F 2026-12-26).
+const DODGE_T := 1.6
 const SWERVE_OUT := 1.4
-const SWERVE_RATE := 3.0
+const SWERVE_RATE := 1.4
 const CALM_T := 1.0
-const HOP_T := 0.3
-const HOP_H := 0.55
+const HOP_T := 0.45
+const HOP_H := 0.2
 const DODGE_NONE := 0
 const DODGE_SWERVE := 1
 const DODGE_HOP := 2
@@ -269,10 +271,30 @@ const WAIT_SPOTS := [Vector2(2.75, -0.35), Vector2(-2.75, -0.35), Vector2(3.9, -
 const RIDER_BASE := 4
 ## F's ask (2026-11-01): the Vistula boulevards (Crowds.BULWARY) full of fast cyclists: with the view
 ## within Crowds.BULWARY_R of a spot there, twice the riders (at most BLVD_RIDERS_MAX), and
-## BLVD_FAST of them ride the boulevard hard (BLVD_V m/s, 30-41 km/h; the others 4-6 as ever).
+## BLVD_FAST of them ride the boulevard hard (BLVD_V m/s, 23-31 km/h; the others 4-6 as ever).
 const BLVD_RIDERS_MAX := 16
 const BLVD_FAST := 0.45
-const BLVD_V := Vector2(8.5, 11.5)
+const BLVD_V := Vector2(6.5, 8.5)
+## How every rider moves (F 2026-12-26: cyclists and scooters turned on the spot at full speed). He speeds up
+## by RIDE_ACC and brakes by RIDE_BRAKE m/s2, looks RIDE_LOOK m ahead, and takes a corner of CORNER.x rad or
+## more slower: from CORNER_V.x m/s down to CORNER_V.y at CORNER.y rad. A way on that bends back more than
+## TURN_MOST rad is none: he turns round, at UTURN_V m/s on a half circle of UTURN_R m.
+const RIDE_ACC := 2.0
+const RIDE_BRAKE := 3.0
+const RIDE_LOOK := 14.0
+const CORNER := Vector2(0.35, 1.6)
+const CORNER_V := Vector2(6.5, 2.6)
+const TURN_MOST := 2.1
+const UTURN_V := 2.2
+const UTURN_R := 1.1
+## The bike follows its point on the path like a trailer on a TRAIL m bar, so a kink in the path is a curve in
+## the ride; it turns TRAIL_TURN rad/s at most and catches up at its speed + TRAIL_GAIN m/s after a shove.
+const TRAIL := 1.0
+const TRAIL_TURN := 3.6
+const TRAIL_GAIN := 2.5
+## The next way on at a path's end: not looked at yet, none.
+const NEXT_UNSET := -2
+const NEXT_NONE := -1
 ## A foot path this wide (m) on the Vistula boulevards (on_boulevard) is a shared promenade: build_index
 ## puts it in the riders' set too.
 const BLVD_SHARED_W := 4.5
@@ -508,6 +530,28 @@ class Mover:
 	var roll_side := 1.0
 	var bump_said := false
 	var stop_exposure := ""
+	## A rider's speed now (`v` is what he likes; -1: not started), the most each corner of his path allows
+	## (m/s), the way on he has picked at its end (NEXT_*, else a path code or an edge) and its speed.
+	var go := -1.0
+	var caps := PackedFloat32Array()
+	var next := NEXT_UNSET
+	var next_v := INF
+	## Metres he can still ride before he has to look for a corner again (_pace).
+	var clear_m := 0.0
+	## Turning round: the radians left (0: riding), the half circle's middle and its first arm.
+	var turn := 0.0
+	var turn_at := Vector2.ZERO
+	var turn_arm := Vector2.ZERO
+	## Where the bike itself is drawn, following p2 (_trail); false until the first placing.
+	var trailed := false
+	var b2 := Vector2.ZERO
+	var b3 := Vector3.ZERO
+	var byaw := 0.0
+
+
+	## A rider's speed now (m/s): before his first step the one he likes.
+	func pace() -> float:
+		return go if go >= 0.0 else v
 
 
 var map: Node3D
@@ -629,6 +673,7 @@ var _foot_ends := {}
 var _cyc_ends := {}
 var _cum := {}
 var _heights := {}
+var _caps := {}
 ## Tree stops by path (key as _cum).
 var _stops := {}
 var _dogs: Array[Mover] = []
@@ -740,6 +785,9 @@ var _dog_mmi: MultiMeshInstance3D
 var _dog_buf := PackedFloat32Array()
 var _bike_mm: MultiMesh
 var _bike_mmi: MultiMeshInstance3D
+## The riders' MultiMeshes drawn between the steps (rider_glide.gd), and the last step's length (s).
+var _glides := {}
+var _step_t := MOVE_TICK
 var _ped_mm: MultiMesh
 var _ped_mmi: MultiMeshInstance3D
 var _ped_buf := PackedFloat32Array()
@@ -1115,8 +1163,11 @@ static func overlaps_car(p: Vector2, car_at: Vector2, yaw: float, half := CAR_HA
 
 ## Where a body at `p` goes to keep CLEAR of the car at `car_at` and of where it will be `ahead`
 ## of that before the next step (the movers step at 15 Hz, the car every frame): itself if clear.
-static func clear_of_car(p: Vector2, car_at: Vector2, ahead := Vector2.ZERO) -> Vector2:
-	var c := Geometry2D.get_closest_point_to_segment(p, car_at, car_at + ahead) if ahead != Vector2.ZERO else car_at
+## `reach` is the way from a long vehicle's middle to its nose less a car's (the bus): the same room all along it.
+static func clear_of_car(p: Vector2, car_at: Vector2, ahead := Vector2.ZERO, reach := Vector2.ZERO) -> Vector2:
+	var c := car_at
+	if ahead != Vector2.ZERO or reach != Vector2.ZERO:
+		c = Geometry2D.get_closest_point_to_segment(p, car_at - reach, car_at + ahead + reach)
 	var d := p.distance_to(c)
 	if d >= CLEAR:
 		return p
@@ -2093,6 +2144,9 @@ func _process(dt: float) -> void:
 			var mstep := _move_t
 			_move_t = 0.0
 			_move(mstep)
+		else:
+			for mm: MultiMesh in _glides:
+				_glides[mm].frame(dt)
 	if walkers != null:
 		_dive_t += dt
 		if _dive_t >= MOVE_TICK:
@@ -2421,6 +2475,7 @@ func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Ve
 			if car2 != Vector2.INF:
 				_reach2 = maxf(_reach2, 10.5 * 10.5)
 				_clear_mover(m, m.kd, car2, Vector2.ZERO, false)
+				_trail(m, 0.0, car2)
 			list.append(m)
 			changed = true
 			_full = true
@@ -2512,6 +2567,7 @@ func _spawn(kind: String, eye: Vector2) -> Mover:
 			if _on_blvd and _rng.randf() < BLVD_FAST:
 				m.v = _rng.randf_range(BLVD_V.x, BLVD_V.y)
 			m.off = _rng.randf_range(-0.3, 0.3)
+			m.want_off = m.off
 			m.shape = rider_kind(_rng.randf())
 			m.shirt = Color(SHIRTS[_rng.randi() % SHIRTS.size()])
 		"pedzik":
@@ -2528,6 +2584,7 @@ func _spawn(kind: String, eye: Vector2) -> Mover:
 			m.shirt = Color(KOLKA_TOPS[_rng.randi() % KOLKA_TOPS.size()] if _rng.randf() < 0.3 else SHIRTS[_rng.randi() % SHIRTS.size()])
 			m.tr = _rng.randf() * 0.99
 	_place_mover(m)
+	_trail(m, 0.0)
 	return m
 
 
@@ -2554,6 +2611,7 @@ func _spawn_kerb(eye: Vector2, kind := "kerb", reach := Vector2.ZERO) -> Mover:
 	_kerb_path(m, e, Vector2.INF, 0.0)
 	m.s = _rng.randf_range(0.0, m.length)
 	_place_mover(m)
+	_trail(m, 0.0)
 	return m
 
 
@@ -2642,15 +2700,18 @@ func _kerb_path(m: Mover, e: int, from: Vector2, from_h: float) -> void:
 	m.length = maxf(run, 0.01)
 	m.cached = true
 	m.dir = 1.0
+	m.caps = corner_caps(pts)
+	m.next = NEXT_UNSET
+	m.clear_m = 0.0
 
 
 func _kerb_h(e: int, s: float) -> float:
 	return graph.height(e, s) if map != null else 0.0
 
 
-## Loop couriers: a kerb rider at his edge's end takes a road on from its end node (straight on or
-## right before a left turn, the U-turn last); none: he stops (and _keep drops him).
-func _next_kerb(m: Mover, over: float) -> void:
+## Loop couriers: the road a kerb rider takes from his edge's end node (straight on or right before a left
+## turn, the U-turn last), or NEXT_NONE.
+func _pick_kerb(m: Mover) -> int:
 	var g := graph
 	var e := m.ke
 	var ahead := g.direction(e, g.e_s1[e])
@@ -2665,16 +2726,170 @@ func _next_kerb(m: Mover, over: float) -> void:
 			rest.append(f)
 	var picks := best if not best.is_empty() else rest
 	if picks.is_empty():
-		m.v = 0.0
-		m.s = m.length
-		return
+		return NEXT_NONE
 	var f: int = picks[_rng.randi() % picks.size()]
 	if m.mob:
 		# The Kukuryźnik Mob keeps together: each takes the way the first one took here.
 		f = int(_mob_next.get(e, f))
 		_mob_next[e] = f
+	return f
+
+
+## Loop couriers: a kerb rider past his edge's end by `over` m, onto the road he picked; none: he stops (and
+## _keep drops him).
+func _next_kerb(m: Mover, over: float) -> void:
+	var f := m.next if m.next != NEXT_UNSET else _pick_kerb(m)
+	if f == NEXT_NONE:
+		m.v = 0.0
+		m.s = m.length
+		return
 	_kerb_path(m, f, m.pts[m.pts.size() - 1], m.h[m.h.size() - 1])
 	m.s = clampf(over, 0.0, m.length)
+
+
+# --- how a rider rides (F 2026-12-26) ---------------------------------------------------------
+
+## The speed (m/s) for a corner of `angle` rad: INF for a bend that needs no braking.
+static func corner_speed(angle: float) -> float:
+	if angle < CORNER.x:
+		return INF
+	return clampf(remap(angle, CORNER.x, CORNER.y, CORNER_V.x, CORNER_V.y), CORNER_V.y, CORNER_V.x)
+
+
+## corner_speed at each point of a path (its two ends INF: what comes there is the next way's).
+static func corner_caps(pts: PackedVector2Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(pts.size())
+	out.fill(INF)
+	for k in range(1, pts.size() - 1):
+		out[k] = corner_speed(absf((pts[k] - pts[k - 1]).angle_to(pts[k + 1] - pts[k])))
+	return out
+
+
+func _caps_of(pset: String, i: int) -> PackedFloat32Array:
+	var key := i * 2 + int(pset == "cyc")
+	if not _caps.has(key):
+		_caps[key] = corner_caps((_foot if pset == "foot" else _cyc)[i])
+	return _caps[key]
+
+
+## The way on from the end rider `m` is heading for, picked while there is still room to brake: any path
+## joining there that doesn't bend back on his own (TURN_MOST), and the speed for its corner.
+func _pick_next(m: Mover) -> void:
+	var last := m.pts.size() - 1
+	if m.ke >= 0:
+		m.next = _pick_kerb(m)
+		m.next_v = UTURN_V
+		if m.next != NEXT_NONE:
+			var g := graph
+			var e := m.next
+			var to := g.point_at(e, g.e_s0[e], g.lane_offset(e, g.e_lanes[e] - 1) + g.e_lw[e] * 0.5 - KERB_IN)
+			var way := to - m.pts[last]
+			if way.length() < 0.5:
+				way = g.direction(e, g.e_s0[e])
+			m.next_v = corner_speed(absf((m.pts[last] - m.pts[last - 1]).angle_to(way)))
+		return
+	var end := last if m.dir > 0.0 else 0
+	var q := m.pts[end]
+	var heading := q - m.pts[last - 1 if end == last else 1]
+	var list: Array[PackedVector2Array] = _foot if m.pset == "foot" else _cyc
+	var ends: Dictionary = _foot_ends if m.pset == "foot" else _cyc_ends
+	var codes := PackedInt32Array()
+	var turns := PackedFloat32Array()
+	for code: int in ends.get(Vector2i(roundi(q.x), roundi(q.y)), PackedInt32Array()):
+		if code / 2 == m.i:
+			continue
+		var o := list[code / 2]
+		var way := o[1] - o[0] if code % 2 == 0 else o[o.size() - 2] - o[o.size() - 1]
+		var angle := absf(heading.angle_to(way))
+		if angle <= TURN_MOST:
+			codes.append(code)
+			turns.append(angle)
+	m.next = NEXT_NONE
+	m.next_v = UTURN_V
+	if not codes.is_empty():
+		var k := _rng.randi() % codes.size()
+		m.next = codes[k]
+		m.next_v = corner_speed(turns[k])
+
+
+## Rider `m`'s speed after `dt` s: towards the one he likes, but slow enough to brake for every corner within
+## RIDE_LOOK m and for his path's end.
+func _pace(m: Mover, dt: float) -> void:
+	if m.go < 0.0:
+		m.go = m.v
+	if m.v <= 0.0:
+		m.go = 0.0
+		return
+	m.clear_m -= m.go * dt
+	if m.clear_m > 0.0 and m.turn <= 0.0 and m.next == NEXT_UNSET:
+		m.go = minf(m.go + RIDE_ACC * dt, m.v) if m.go < m.v else maxf(m.go - RIDE_BRAKE * 1.5 * dt, m.v)
+		return
+	if not m.cached:
+		_place_mover(m)
+	if m.caps.size() != m.pts.size():
+		m.caps = _caps_of(m.pset, m.i)
+	var most := m.v
+	if m.turn > 0.0:
+		most = minf(most, UTURN_V)
+	else:
+		var up := m.dir > 0.0
+		var k := m.k + 1 if up else m.k
+		var last := m.pts.size() - 1
+		while true:
+			var far := maxf((m.cum[k] - m.s) * m.dir, 0.0)
+			if far > RIDE_LOOK:
+				# Nothing to brake for in sight: he looks again when the next thing could matter.
+				if most >= m.v:
+					m.clear_m = far - m.v * m.v / (2.0 * RIDE_BRAKE) - 1.0
+				break
+			var cap := m.caps[k]
+			var end := k == last if up else k == 0
+			if end:
+				if m.next == NEXT_UNSET:
+					_pick_next(m)
+				cap = m.next_v
+			if cap < most:
+				most = minf(most, sqrt(cap * cap + 2.0 * RIDE_BRAKE * far))
+			if end:
+				break
+			k += 1 if up else -1
+	# He brakes a little harder than planned when a step was long, never past what the corner needs.
+	m.go = minf(m.go + RIDE_ACC * dt, most) if m.go < most else maxf(m.go - RIDE_BRAKE * 1.5 * dt, most)
+
+
+## Rider `m` round his half circle at a path's end by `dist` m; round, he is on his way back beside the line
+## he came on and drifts over to his own.
+func _turn_step(m: Mover, dist: float) -> void:
+	m.turn = maxf(m.turn - dist / UTURN_R, 0.0)
+	m.p2 = m.turn_at + m.turn_arm.rotated(m.turn - PI)
+	m.p3 = Vector3(m.p2.x, m.p3.y, m.p2.y)
+	if m.turn <= 0.0:
+		m.dir = -m.dir
+		m.off = 2.0 * UTURN_R - m.off
+		m.next = NEXT_UNSET
+		m.clear_m = 0.0
+		_place_mover(m)
+
+
+## The bike after rider `m`'s point on the path: on its bar's end, its nose at the point (put there when
+## it is new). Clear of the car at `car2` like the point is.
+func _trail(m: Mover, dt: float, car2 := Vector2.INF, ahead := Vector2.ZERO) -> void:
+	var to := m.p2 - m.b2
+	var d := to.length()
+	if not m.trailed or d > 8.0:
+		var fwd := m.udir * m.dir
+		m.trailed = true
+		m.b2 = m.p2 - fwd * TRAIL
+		m.byaw = atan2(-fwd.x, -fwd.y)
+	else:
+		if d > TRAIL:
+			m.b2 += (to / d) * minf(d - TRAIL, (m.pace() + TRAIL_GAIN) * dt)
+		if d > 0.3:
+			m.byaw = rotate_toward(m.byaw, atan2(-to.x, -to.y), TRAIL_TURN * dt)
+	if car2 != Vector2.INF:
+		m.b2 = clear_of_car(m.b2, car2, ahead, _car_long)
+	m.b3 = Vector3(m.b2.x, m.p3.y, m.b2.y)
 
 
 ## The path's running lengths (cached).
@@ -2808,8 +3023,10 @@ func _advance(m: Mover, dt: float) -> void:
 		var j := m.stops.bsearch(lo, false)
 		if j < m.stops.size() and m.stops[j] > lo and m.stops[j] < maxf(s0, s1):
 			m.wait = _rng.randf_range(TREE_WAIT.x, TREE_WAIT.y)
+	var rides := m.kd == RIDER_K or m.kd == PEDZIK_K or m.kd == SCOOT_K
+	var v := m.pace() if rides else m.v
 	if m.ke >= 0:
-		var ks := m.s + m.v * dt
+		var ks := m.s + v * dt
 		if ks > m.length:
 			_next_kerb(m, ks - m.length)
 		else:
@@ -2817,8 +3034,32 @@ func _advance(m: Mover, dt: float) -> void:
 		return
 	var cum := m.cum if m.cached else _cum_of(m.pset, m.i)
 	var length := cum[cum.size() - 1]
-	var s := m.s + m.v * dt * m.dir
-	if s < 0.0 or s > length:
+	var s := m.s + v * dt * m.dir
+	if rides and (s < 0.0 or s > length):
+		if m.next == NEXT_UNSET:
+			_pick_next(m)
+		if m.next == NEXT_NONE:
+			# Round on the spot he has room for, to his left.
+			s = clampf(s, 0.0, length)
+			m.s = s
+			_place_mover(m)
+			var fwd := m.udir * m.dir
+			m.turn = PI
+			m.turn_arm = Vector2(-fwd.y, fwd.x) * UTURN_R
+			m.turn_at = m.p2 - m.turn_arm
+			return
+		var over := maxf(-s, s - length)
+		var code := m.next
+		m.next = NEXT_UNSET
+		m.clear_m = 0.0
+		m.i = code / 2
+		m.cached = false
+		m.caps = _caps_of(m.pset, m.i)
+		var c := _cum_of(m.pset, m.i)
+		var end := c[c.size() - 1]
+		m.dir = 1.0 if code % 2 == 0 else -1.0
+		s = minf(over, end) if code % 2 == 0 else maxf(end - over, 0.0)
+	elif s < 0.0 or s > length:
 		var end := 0 if s < 0.0 else 1
 		var pts: PackedVector2Array = (_foot if m.pset == "foot" else _cyc)[m.i]
 		var q := pts[0] if end == 0 else pts[pts.size() - 1]
@@ -2870,7 +3111,7 @@ func _publish_riders() -> void:
 	var i := 0
 	for riders: Array[Mover] in [_riders, _pedziks, _kerbers]:
 		for m in riders:
-			var move := m.udir * m.dir * m.v if m.wait <= 0.0 and m.stun <= 0.0 else Vector2.ZERO
+			var move := m.udir * m.dir * m.pace() if m.wait <= 0.0 and m.stun <= 0.0 else Vector2.ZERO
 			var velocity := Vector3(move.x, 0.0, move.y)
 			# Allow room for the longer cargo bike and the rider's elbows.
 			var size := Vector2(2.4, 0.8)
@@ -2906,6 +3147,11 @@ func _move(dt: float) -> void:
 		ahead = Vector2(v.x, v.z) * MOVE_TICK * 2.0
 		_car_v = Vector2(v.x, v.z)
 	_car_kmh = float(veh[1]) if veh.size() > 1 else 0.0
+	_car_long = Vector2.ZERO
+	if _car_half.y > CAR_HALF.y and veh.size() > 3:
+		var car_yaw := float(veh[3])
+		_car_long = Vector2(-sin(car_yaw), -cos(car_yaw)) * (_car_half.y - CAR_HALF.y)
+	_step_t = dt
 	var eye3: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye := Vector2(eye3.x, eye3.z)
 	_move_n += 1
@@ -2914,7 +3160,7 @@ func _move(dt: float) -> void:
 	var full := _full or _shown_now != _shown
 	# Clearing matters within CLEAR of the car's way ahead (for a dog its lead and shove more);
 	# the met counts within 10 m.
-	var reach := maxf(2.0 * CLEAR + ahead.length() + LEAD + 1.0, 10.5)
+	var reach := maxf(2.0 * CLEAR + ahead.length() + LEAD + 1.0 + _car_long.length(), 10.5)
 	_reach2 = reach * reach
 	_step_dogs(dt, eye, car2, ahead, full)
 	_step_list(_riders, RIDER_K, dt, eye, car2, ahead, full)
@@ -3014,10 +3260,10 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 	var moved := false
 	var has_car := car2 != Vector2.INF
 	var car_r2 := FAR_CAR * FAR_CAR
-	var far2 := FAR_MOVE * FAR_MOVE
 	# Loop couriers: the car's path matters to a Pędzik within this (his and its way in DODGE_T s).
 	var dodge_r := PEDZIK_MISS + (_car_v.length() + (SCOOT_TOP if scoot else PEDZIK_V.y)) * DODGE_T
 	var dodge_r2 := dodge_r * dodge_r
+	var stop_r2 := pow(6.0 + _car_long.length(), 2.0)
 	for idx in list.size():
 		var m: Mover = list[idx]
 		# _due inline.
@@ -3025,7 +3271,8 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 		if not (has_car and p0.distance_squared_to(car2) <= car_r2):
 			var every := OFF_EVERY
 			if m.vis:
-				every = 1 if rider and p0.distance_squared_to(eye) <= far2 else 2
+				# A rider in sight steps every time (rider_glide.gd draws him on in between).
+				every = 1 if rider else 2
 			if every > 1 and (_move_n + idx) % every != 0:
 				m.acc += dt
 				continue
@@ -3039,18 +3286,20 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 			if not full and slot0 + idx < (KUK_CAP if scoot else PEDZIK_CAP):
 				_put_rider(_sc_buf if scoot else _ped_buf, slot0 + idx, m, scoot)
 				if scoot:
-					_sc_box = _sc_box.expand(m.p3)
+					_sc_box = _sc_box.expand(m.b3)
 				else:
-					_ped_box = _ped_box.expand(m.p3)
+					_ped_box = _ped_box.expand(m.b3)
 				moved = true
 			continue
 		if scoot and m.stun > 0.0:
 			# A Kukuryźnik on the ground or on the phone: still, until the time is up or the car
 			# comes close (then he is up and off).
-			_step_scoot_stop(m, mdt, has_car and p0.distance_squared_to(car2) < 36.0)
+			_step_scoot_stop(m, mdt, has_car and p0.distance_squared_to(car2) < stop_r2)
 			continue
+		if rider:
+			_pace(m, mdt)
 		var s0 := m.s
-		var s1 := s0 + m.v * mdt * m.dir
+		var s1 := s0 + (m.go if rider else m.v) * mdt * m.dir
 		var near := has_car and p0.distance_squared_to(car2) < _reach2
 		var fade := not near and m.shove != Vector2.ZERO
 		# Loop couriers: a Pędzik's dodge (his side offset steering to its target, the hop's clock).
@@ -3062,13 +3311,16 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				_dodge_step(m, car2)
 			elif m.dodge != DODGE_NONE:
 				m.dodge = DODGE_NONE
-				m.want_off = m.off if m.ke < 0 else 0.0
+				if m.ke >= 0:
+					m.want_off = 0.0
 			if m.hop > 0.0:
 				m.hop = maxf(0.0, m.hop - mdt)
-			if m.off != m.want_off:
-				m.off = move_toward(m.off, m.want_off, SWERVE_RATE * mdt)
-				steer = true
-		if m.fast and s1 >= m.ca and s1 <= m.cb and not fade and not steer:
+		if rider and m.off != m.want_off and m.turn <= 0.0:
+			m.off = move_toward(m.off, m.want_off, SWERVE_RATE * mdt)
+			steer = true
+		if m.turn > 0.0:
+			_turn_step(m, m.go * mdt)
+		elif m.fast and s1 >= m.ca and s1 <= m.cb and not fade and not steer:
 			# Still on the same segment: slide along it (what _place_mover would give).
 			m.s = s1
 			var ds := s1 - s0
@@ -3085,6 +3337,8 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 			_place_mover(m)
 		if near:
 			_clear_mover(m, kd, car2, ahead)
+		if rider:
+			_trail(m, mdt, car2 if near else Vector2.INF, ahead)
 		if not full:
 			if scoot:
 				if slot0 + idx < KUK_CAP:
@@ -3093,8 +3347,8 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				if slot0 + idx < PEDZIK_CAP:
 					_ped_box = _ped_box.expand(_put_rider(_ped_buf, slot0 + idx, m, false))
 			elif rider:
-				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, _bike_alpha(m))
-				_bbox = _bbox.expand(m.p3)
+				put(_bike_buf, slot0 + idx, m.b3, m.byaw, Vector3.ONE, m.shirt, _bike_alpha(m))
+				_bbox = _bbox.expand(m.b3)
 			else:
 				put(_gbuf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.tr)
 			moved = true
@@ -3114,7 +3368,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 ## it already and steps aside with the shove) or, with no room there, hops; a near miss may say a line.
 ## The car clear for CALM_T s: back to his line. _clear_mover stays the backstop (CLEAR of the car).
 func _dodge_step(m: Mover, car2: Vector2) -> void:
-	var gap := closest_approach(m.p2, m.udir * m.dir * m.v, car2, _car_v, DODGE_T)
+	var gap := closest_approach(m.p2, m.udir * m.dir * m.pace(), car2, _car_v, DODGE_T)
 	if gap > PEDZIK_MISS:
 		if m.dodge != DODGE_NONE:
 			m.calm += MOVE_TICK
@@ -3189,7 +3443,7 @@ func _clear_mover(m: Mover, kd: int, car2: Vector2, ahead: Vector2, count := tru
 		# The walker's shove moves the dog too: twice round settles both.
 		for k in 3:
 			var q := m.p2
-			var cleared := clear_of_car(q, car2, ahead)
+			var cleared := clear_of_car(q, car2, ahead, _car_long)
 			var moved := cleared != q
 			if moved:
 				var dq := cleared - q
@@ -3201,7 +3455,7 @@ func _clear_mover(m: Mover, kd: int, car2: Vector2, ahead: Vector2, count := tru
 					m.d3 += Vector3(dq.x, 0.0, dq.y)
 			if kd == DOG_K:
 				var dp := m.d2
-				var dc := clear_of_car(dp, car2, ahead)
+				var dc := clear_of_car(dp, car2, ahead, _car_long)
 				if dc != dp:
 					var dd := dc - dp
 					m.dshove += dd
@@ -3262,15 +3516,15 @@ func _write_moved(car2: Vector2) -> void:
 		_dog_mm.custom_aabb = _dog_aabb()
 	if _bikes_moved:
 		_bikes_moved = false
-		InstanceBuffers.send(_bike_mm.get_rid(), _bike_buf)
+		_glide(_bike_mm, _bike_buf)
 		_bike_mm.custom_aabb = _bbox.grow(1.5).expand(_bbox.end + Vector3(0, 2.0, 0))
 	if _peds_moved:
 		_peds_moved = false
-		InstanceBuffers.send(_ped_mm.get_rid(), _ped_buf)
+		_glide(_ped_mm, _ped_buf)
 		_ped_mm.custom_aabb = _ped_box.grow(1.5).expand(_ped_box.end + Vector3(0, 2.2, 0))
 	if _sc_moved:
 		_sc_moved = false
-		InstanceBuffers.send(_sc_mm.get_rid(), _sc_buf)
+		_glide(_sc_mm, _sc_buf)
 		_sc_mm.custom_aabb = _sc_box.grow(1.5).expand(_sc_box.end + Vector3(0, 2.4, 0))
 	if _kolka_slot >= 0:
 		_kolka_step(car2)
@@ -3356,8 +3610,10 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		n = _dock_n
 		bbox = _dock_box
 		for r in _riders:
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
-			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
+			if not r.trailed:
+				_trail(r, 0.0)
+			put(_bike_buf, n, r.b3, r.byaw, Vector3.ONE, r.shirt, _bike_alpha(r))
+			bbox = AABB(r.b3, Vector3.ZERO) if n == 0 else bbox.expand(r.b3)
 			n += 1
 	else:
 		# Over the cap: the riders first, as many of the docks' bikes as fit; every step writes all.
@@ -3366,8 +3622,10 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		for r in _riders:
 			if n >= BIKE_CAP:
 				break
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
-			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
+			if not r.trailed:
+				_trail(r, 0.0)
+			put(_bike_buf, n, r.b3, r.byaw, Vector3.ONE, r.shirt, _bike_alpha(r))
+			bbox = AABB(r.b3, Vector3.ZERO) if n == 0 else bbox.expand(r.b3)
 			n += 1
 		var first := n
 		n = _put_docks(n, docks_in)
@@ -3376,7 +3634,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 	_bbox = bbox
 	_bike_mm.visible_instance_count = n
 	if n > 0:
-		InstanceBuffers.send(_bike_mm.get_rid(), _bike_buf)
+		_glide(_bike_mm, _bike_buf)
 		_bike_mm.custom_aabb = bbox.grow(1.5).expand(bbox.end + Vector3(0, 2.0, 0))
 	_bike_mmi.visible = n > 0
 	# Loop MW-2: the Pędzik couriers, their own MultiMesh; loop couriers: the kerb riders after the
@@ -3399,7 +3657,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 	_ped_box = pbox
 	_ped_mm.visible_instance_count = pn
 	if pn > 0:
-		InstanceBuffers.send(_ped_mm.get_rid(), _ped_buf)
+		_glide(_ped_mm, _ped_buf)
 		_ped_mm.custom_aabb = pbox.grow(1.5).expand(pbox.end + Vector3(0, 2.2, 0))
 	_ped_mmi.visible = pn > 0
 	_write_scoots()
@@ -3637,6 +3895,13 @@ func _blvd_people() -> void:
 			_fig(Vector3(q.x, _life_y(q), q.y), float(f[1]), f[2] as Color, float(f[3]), f[4] as Vector3)
 
 
+## A riders' MultiMesh written after a step: it slides there by the next one (rider_glide.gd).
+func _glide(mm: MultiMesh, buf: PackedFloat32Array) -> void:
+	if not _glides.has(mm):
+		_glides[mm] = RiderGlide.new(mm)
+	_glides[mm].to(buf, mm.visible_instance_count, _step_t)
+
+
 ## Between full writes: the steps' people, dog and scooters at their poses now (people and the dog
 ## at every other step, 7.5 Hz; the scooters at 15 Hz: they move 5-6 m/s).
 func _blvd_step() -> void:
@@ -3682,7 +3947,7 @@ func _write_scooters() -> void:
 		box = AABB(at, Vector3.ZERO) if i == 0 else box.expand(at)
 	_scoot_mm.visible_instance_count = n
 	if n > 0:
-		InstanceBuffers.send(_scoot_mm.get_rid(), _scoot_buf)
+		_glide(_scoot_mm, _scoot_buf)
 		_scoot_mm.custom_aabb = box.grow(1.5).expand(box.end + Vector3(0, 2.0, 0))
 	_scoot_mmi.visible = n > 0
 
@@ -4262,10 +4527,10 @@ static func mob_due(now: float, last: float, hour: float) -> bool:
 	return in_hours(MOB_HOURS, hour) and now - last >= MOB_EVERY
 
 
-## A kerb rider goes for the overtake: the car at OVERTAKE_KMH or more, going his way (`along`, the
+## A kerb rider goes for the overtake: the car at OVERTAKE_KMH or more but not too fast to pass, going his way (`along`, the
 ## dot of the two headings, over 0.85), him behind it (`behind`) within OVERTAKE_R m.
 static func wants_overtake(kmh: float, along: float, behind: bool, dist: float) -> bool:
-	return kmh >= OVERTAKE_KMH and along > 0.85 and behind and dist <= OVERTAKE_R
+	return kmh >= OVERTAKE_KMH and kmh / 3.6 + OVERTAKE_PLUS <= SCOOT_TOP and along > 0.85 and behind and dist <= OVERTAKE_R
 
 
 ## A new rider's look and speed: the hoodie, alone or two of them, a wheelie now and then.
@@ -4325,6 +4590,8 @@ func _start_mob(eye: Vector2) -> void:
 		m.v = v
 		m.mob = true
 		_place_mover(m)
+		m.trailed = false
+		_trail(m, 0.0)
 		_mob.append(m)
 	_full = true
 	scoot_mobs += 1
@@ -4503,6 +4770,7 @@ func _encounter(eye: Vector2, car2: Vector2, player_y := NAN, cv := Vector2.ZERO
 	pick.shape = SC_GLEBA if gleba else SC_PHONE
 	pick.wheelie = false
 	pick.hop = 0.0
+	pick.go = 0.0
 	_full = true
 	if gleba:
 		scoot_glebas += 1
@@ -4652,7 +4920,7 @@ func _write_scoots() -> void:
 	_sc_box = box
 	_sc_mm.visible_instance_count = n
 	if n > 0:
-		InstanceBuffers.send(_sc_mm.get_rid(), _sc_buf)
+		_glide(_sc_mm, _sc_buf)
 		_sc_mm.custom_aabb = box.grow(1.5).expand(box.end + Vector3(0, 2.4, 0))
 	_sc_mmi.visible = n > 0
 
@@ -4728,14 +4996,15 @@ func _bump_step(m: Mover, mdt: float, kd: int, car2: Vector2, ahead: Vector2, ha
 	m.bump = maxf(0.0, m.bump - mdt)
 	var e := m.bump_all - m.bump
 	var moved := carry(e, m.bump_v) - carry(e - mdt, m.bump_v)
-	if moved > 0.0 and m.ke < 0:
-		var keep := m.v
-		m.v = moved
+	if moved > 0.0 and m.ke < 0 and m.turn <= 0.0:
+		m.go = moved
 		_advance(m, 1.0)
-		m.v = keep
 		_place_mover(m)
+	# On his feet again he sets off from standing.
+	m.go = 0.0
 	if has_car and m.p2.distance_squared_to(car2) < _reach2:
 		_clear_mover(m, kd, car2, ahead)
+	_trail(m, mdt, car2 if has_car else Vector2.INF, ahead)
 	if not m.bump_said and e >= bump_say_at(m.kd == SCOOT_K, m.shape == SC_DUO):
 		m.bump_said = true
 		_bump_say(m)
@@ -4795,24 +5064,26 @@ func _bump_say(m: Mover) -> void:
 ## his roll (a Kukuryźnik down lies in the wipeout shape, a duo only wobbles and hops, a Pędzik steps
 ## down and checks his bag in his own poses). Returns where he was put.
 func _put_rider(buf: PackedFloat32Array, i: int, m: Mover, scoot: bool) -> Vector3:
-	var at := m.p3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.p3
+	if not m.trailed:
+		_trail(m, 0.0)
+	var at := m.b3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.b3
 	var e := m.bump_all - m.bump if m.bump > 0.0 else -1.0
 	var down := bump_down(e)
 	var duo := scoot and m.shape == SC_DUO
 	var roll := 0.0
 	if duo:
 		at.y += duo_hop(e)
-		put_scoot(buf, i, at, m.yaw, m.shirt, SC_DUO, m.wheelie)
+		put_scoot(buf, i, at, m.byaw, m.shirt, SC_DUO, m.wheelie)
 		roll = duo_roll(e) * m.roll_side
 	elif scoot:
-		put_scoot(buf, i, at, m.yaw, m.shirt, SC_GLEBA if down else m.shape, m.wheelie)
+		put_scoot(buf, i, at, m.byaw, m.shirt, SC_GLEBA if down else m.shape, m.wheelie)
 		roll = 0.0 if down else bump_roll(e) * m.roll_side
 	else:
 		var pose := pedzik_bump_pose(e) if e >= 0.0 else 0.0
-		put(buf, i, at, m.yaw, Vector3.ONE, Color.WHITE, pose)
+		put(buf, i, at, m.byaw, Vector3.ONE, Color.WHITE, pose)
 		roll = bump_roll(e) * m.roll_side if pose == 0.0 else 0.0
 	if roll != 0.0:
-		var bas := Basis(Vector3.UP, m.yaw) * Basis(Vector3.BACK, roll)
+		var bas := Basis(Vector3.UP, m.byaw) * Basis(Vector3.BACK, roll)
 		var b := i * 16
 		for r in 3:
 			buf[b + r * 4] = bas.x[r]
