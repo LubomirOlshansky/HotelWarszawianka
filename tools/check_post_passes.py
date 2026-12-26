@@ -99,7 +99,7 @@ def passes(map_dir):
         ("krasinskich_ground", lambda d: krasinskich_ground.apply(d)),
         # The ground round Stadion Leguminy and Torwar (2026-12-24), stamped, replaces its own tag
         ("legia_ground", lambda d: legia_ground.apply(d)),
-        # The streets behind Aleje (2026-12-26), stamped, replaces its own cars
+        # The yards and streets behind Aleje (2026-12-26), stamped, replaces its own surfaces and parking
         ("aleje_ground", lambda d: aleje_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),

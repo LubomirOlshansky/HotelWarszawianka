@@ -568,6 +568,16 @@ void fragment() {
 				base = mix(base, srgb_to_linear(id == 2 ? START_PLAZA : START_PAVING), grey);
 			}
 		}
+	} else if (id == 26) {
+		// Road setts in staggered rows. Fade the joints to a broader patchwork at driving zoom.
+		vec2 q = vec2(dot(wp, vec2(0.949, -0.316)), dot(wp, vec2(0.316, 0.949))) / vec2(0.18, 0.15);
+		float fine = 1.0 - smoothstep(0.38, 0.95, max(fwidth(q.x), fwidth(q.y)));
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 f = abs(fract(q) - 0.5);
+		float joint = smoothstep(0.39, 0.48, max(f.x, f.y));
+		float patch = value_noise(q * 0.18);
+		float stone = hash12(floor(q));
+		shade = mix(0.87 + 0.25 * patch, 0.89 + 0.24 * stone - 0.26 * joint, fine);
 	} else if (any(bvec2(id == 6, all(bvec2(id == 7, wz.z > 0.0))))) {
 		// (A lane or edge line painted on the W-Z's slip roads takes the setts too: the real
 		// cobbles carry no paint.)

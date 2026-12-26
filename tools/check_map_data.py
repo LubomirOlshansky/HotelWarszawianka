@@ -213,8 +213,10 @@ from check_furniture import verify_map as verify_furniture_map
 # sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
 # Behind Aleje from Centralna to Marszałkowska (2026-12-26, tools/aleje_ground.py): 281 parked cars.
 # parked 26004 -> 27128.
-EXPECTED = {"trees3d": 317478, "pois": 7552, "trees3d_crown": 52913, "parked": 27128,
-            "surfaces": 1745, "markings": 19044, "symbols": 3840, "lamps": 11596,
+# Aleje yards v2: 145 yard cars, 9 trees, 38 more surfaces, 184 more markings net.
+# parked 27128 -> 27708, trees3d 317478 -> 317532, crowns 52913 -> 52922, surfaces 1745 -> 1783, markings 19044 -> 19228.
+EXPECTED = {"trees3d": 317532, "pois": 7552, "trees3d_crown": 52922, "parked": 27708,
+            "surfaces": 1783, "markings": 19228, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -721,11 +723,11 @@ def legia_check(data, report):
 
 
 def aleje_check(data, report):
-    """The streets behind Aleje (tools/aleje_ground.py): applied once, its cars stand free."""
+    """The streets and yards behind Aleje (tools/aleje_ground.py), with the cars standing clear."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import aleje_ground
     problem = aleje_ground.check(data)
-    report("FAIL" if problem else "OK", "aleje ground", problem or "parked cars and limes in place")
+    report("FAIL" if problem else "OK", "aleje ground", problem or "yards, street finishes, parked cars and trees in place")
 
 
 def zbawiciela_check(data, report):
