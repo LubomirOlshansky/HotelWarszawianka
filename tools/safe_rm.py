@@ -15,14 +15,19 @@ safe_rmtree(path, allowed_root) refuses, before touching anything, a path that:
   - is the repository (or the Claude project folder) or a folder above it, or holds the current
     working directory.
 An allowed_root that is `/`, $HOME or above it, a Developer folder or a folder above the
-repository is refused too, so a root can't quietly widen what may go.
+repository is refused too, so a root can't quietly widen what may go. So is a root in another
+project of a Developer folder, but for that project's build/ and shots/ (our tools' --out): on
+2026-12-26 an old copy was named as its own root and emptied child by child. For the same reason
+paths that together leave a project, or this checkout, with nothing but hidden files are refused.
+A refusal is final: a person decides, no other root or order of paths is tried.
+Apple's ~/Library/Developer holds caches, not projects.
 A symlink is unlinked, never followed. A path that does not exist is fine (nothing to do).
 
 Usage:
   python3 -I tools/safe_rm.py --root DIR [--root DIR2 ...] [--mkdir] PATH [PATH ...]
       deletes each PATH (folder or file) if it is inside one of the roots; --mkdir makes it
-      again, empty (the old `rm -rf $d; mkdir -p $d`). Exit 0 done, 3 refused (nothing deleted
-      for that path or any later one), 2 usage.
+      again, empty (the old `rm -rf $d; mkdir -p $d`). Exit 0 done, 3 refused (every path is
+      checked first, so nothing at all was deleted), 2 usage.
   python3 -I tools/safe_rm.py --why --root DIR PATH
       prints why PATH would be refused, or `ok`; deletes nothing.
 
@@ -42,6 +47,7 @@ from pathlib import Path
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
 HOME_PARENTS = ("/Users", "/home", "/private/var/home")
+OUTPUT_DIRS = ("build", "shots")  # what a tool may clear in another checkout
 CASE_BLIND = sys.platform == "darwin"  # APFS is case-insensitive by default
 
 
@@ -81,6 +87,35 @@ def _anchors(repo: str | None, cwd: str | None) -> list[str]:
     if project:
         out.append(os.path.realpath(project))
     return out
+
+
+def project_of(real: str) -> str:
+    """The project folder (a direct child of a Developer folder) that `real` is or lies in, or ''."""
+    parts = real.split("/")
+    for i in range(1, len(parts) - 1):
+        if parts[i].casefold() == "developer" and parts[i - 1].casefold() != "library":
+            return "/".join(parts[:i + 2])
+    return ""
+
+
+def emptied(paths, *, repo: str | None = None) -> str:
+    """Why deleting all of `paths` would empty a project or this checkout, or ''. Hidden files don't
+    count as something left: a shell's `*` skips them."""
+    gone: dict[str, set[str]] = {}
+    for p in paths:
+        folder, name = os.path.split(_location(os.fspath(p)))
+        gone.setdefault(_key(folder), set()).add(_key(name))
+    rep = _key(os.path.realpath(repo or REPO))
+    for folder, names in gone.items():
+        if folder != rep and folder != _key(project_of(folder)):
+            continue
+        try:
+            there = {_key(n) for n in os.listdir(folder)}
+        except OSError:
+            continue
+        if there & names and not any(not n.startswith(".") for n in there - names):
+            return f"that would empty the project {folder}: a person decides"
+    return ""
 
 
 def protected(real: str, *, home: str | None = None, repo: str | None = None, cwd: str | None = None) -> str:
@@ -124,6 +159,10 @@ def root_problem(root: str, *, home: str | None = None, repo: str | None = None)
     rep = os.path.realpath(repo or REPO)
     if _within(rep, real) and _key(rep) != _key(real):
         return f"the allowed root {real} holds the repository"
+    project = project_of(real)
+    if project and not _within(rep, project) and not any(
+            _within(real, os.path.join(project, d)) for d in OUTPUT_DIRS):
+        return f"the allowed root {real} is in another project, {project}: a person decides"
     return ""
 
 
@@ -150,7 +189,7 @@ def refusal(path, allowed_root, *, home: str | None = None, repo: str | None = N
     real_roots = [os.path.realpath(os.path.expanduser(os.fspath(r))) for r in roots]
     if not any(_within(real, r) and _key(real) != _key(r) for r in real_roots):
         return f"{real} is not inside {' or '.join(real_roots)}"
-    return ""
+    return emptied([raw], repo=repo)
 
 
 def safe_rmtree(path, allowed_root, *, ignore_errors: bool = False, home: str | None = None,
@@ -196,14 +235,17 @@ def main(argv: list[str]) -> int:
     if not a.root or not a.paths:
         print("usage: tools/safe_rm.py --root DIR [--mkdir] PATH...", file=sys.stderr)
         return 2
+    together = emptied([p for p in a.paths if p.strip()])
     for p in a.paths:
-        why = refusal(p, a.root)
+        why = refusal(p, a.root) or together
         if a.why:
             print(f"{p}: {why or 'ok'}")
-            continue
-        if why:
+        elif why:
             print(f"safe_rm: refused {p!r}: {why} (nothing deleted)", file=sys.stderr)
             return 3
+    if a.why:
+        return 0
+    for p in a.paths:
         safe_rmtree(p, a.root)
         if a.mkdir:
             Path(_location(p)).mkdir(parents=True, exist_ok=True)
