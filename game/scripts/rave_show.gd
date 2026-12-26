@@ -24,7 +24,7 @@ const OldTram := preload("res://scripts/old_tram.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 
-const NAME := "MOST WANTED"  # "most" is a bridge
+const NAME := "LEKKO TECHNO"  # F, 2026-12-26
 
 const BLACK := Color("#17171a")
 const CABINET := Color("#1c1c20")
@@ -40,8 +40,8 @@ const SKIN := Color("#a68f82")  # pale and tired, not tanned
 const STEPS := 52  # thirteen pictures a beat
 const BEATS := 4.0
 enum Move { MARCH, STOMP, PUMP, SLICE, SWING, KICK, FIST, HEAD, NOD, UP, FAN, PHONE, STILL, DJ, CARRY, SIT, REST, POINT,
-		GROOVE, SWEEP, TURN, COP_NOD, COP_DANCE }
-const MOVES := Move.COP_DANCE + 1
+		GROOVE, SWEEP, TURN, COP_NOD, COP_DANCE, COP_LOOK }
+const MOVES := Move.COP_DANCE + 1  # COP_LOOK is the officers' alone: its pictures are where the head looks, not when
 ## What a dancer wears, a bit each (the figure's own meaning for actor.gdshader's looks).
 const LOOK_TEE := 0
 const LOOK_CARGO := 1
@@ -70,7 +70,9 @@ const SHARE: Array[int] = [
 ## A figure made for one shot (dancer()'s third argument): the river police, and the pair that dances close to the lens.
 enum Kit { NONE, POLICE, GIRL, BOY,
 		ANGLER, GRANNY, COURIER, CLERK, UNCLE, FLAMINGO, BRIDE, TRACKSUIT }  # from ANGLER on: the odd ones, each with a body of their own
-const COP_MOVES: Array[int] = [Move.STILL, Move.COP_NOD, Move.COP_DANCE, Move.PUMP]
+const COP_MOVES: Array[int] = [Move.COP_LOOK, Move.COP_NOD, Move.COP_DANCE, Move.PUMP]
+const LOOK_WIDE := 1.35  ## radians: how far an officer's head turns to either side
+const PEEK := 1.2  ## the second officer's look at the first
 ## Where the two officers stand on the boat's deck.
 const DECK: Array[Vector3] = [Vector3(-0.3, 1.02, 1.95), Vector3(-0.3, 1.02, 3.25)]
 ## The river's level under this bridge.
@@ -102,6 +104,8 @@ var _front: OmniLight3D
 var _boat: Node3D
 var _beacon: Array[MeshInstance3D] = []
 var _boar: MultiMesh
+var _piglet: MultiMesh
+var _piglet_at := Transform3D.IDENTITY
 var _collar: MeshInstance3D
 var _kits := {}  # Vector2i(kit, move) -> its pictures
 var _key: SpotLight3D
@@ -115,7 +119,6 @@ var _sky: ShaderMaterial
 var _far := false
 var _tubes: MultiMesh
 var _fence: MeshInstance3D
-var _bank_row: MeshInstance3D  ## Praga's lit houses beyond the water, behind the boat
 var _pier: MeshInstance3D  ## the dark pier over the inlet, only for lenses that look away from the stage
 var _clods: MultiMesh
 ## Crates by the bank: x, the way they face, z.
@@ -139,7 +142,6 @@ func setup(d: Dictionary, map: Node) -> void:
 	_build_lamps()
 	_build_people()
 	_build_boat()
-	_build_bank_row()
 	pose(0.0)
 	if OS.has_environment("AW_LENS_MAP"):
 		survey()
@@ -225,14 +227,7 @@ func _build_stage() -> void:
 	for i in 3:
 		b.block(Transform3D(Basis(Vector3.UP, 0.3 * i), Vector3(gx - 0.4 + 0.75 * i, _ground(gx, 4.4), 4.4 + 0.2 * i)), Vector3(0, 0.2, 0), Vector3(0.6, 0.4, 0.42), Models.fin(Color("#33405a") if i != 1 else Color("#6b2c2c")))
 	_add(b.s)
-	# The name, painted on a bed sheet and tied under the lamps' bar.
-	b = Body.new()
-	var sheet := Transform3D(Basis(Vector3.BACK, -0.015) * Basis(Vector3.RIGHT, 0.04), Vector3(0.0, g0 + 5.05, 1.24))
-	b.block(sheet, Vector3.ZERO, Vector3(4.6, 0.86, 0.02), Models.fin(Color("#8f897c")))
-	_letters(b, sheet * Transform3D(Basis.IDENTITY, Vector3(0, 0.27, 0.02)), NAME, 4.1, Color("#141212"), 0.02)
-	for x: float in [-2.25, -0.8, 0.8, 2.25]:
-		b.tube(sheet * Vector3(x, 0.42, 0), Vector3(x, g0 + 5.62, 1.2), 0.012, Models.fin(Color("#b9b3a4")))
-	_add(b.s)
+	_build_cloth(g0)
 	_build_sand()
 	_build_dirt()
 	# The loudspeakers' cones move with the kick.
@@ -247,6 +242,97 @@ func _build_stage() -> void:
 
 
 ## The bank here is trodden sand (the game has grass and a paved path): a sheet over the floor, its edge uneven.
+## The name over the stage: a black cloth tied to the lamps' bar by hand, creased and sagging, the words on it in white
+## spray paint (F, 2026-12-26). It hangs before the bar and the wires, so nothing crosses the letters.
+func _build_cloth(g0: float) -> void:
+	var wide := 6.6
+	var high := 1.7
+	var nx := 66
+	var ny := 16
+	var at := func(i: int, j: int) -> Vector3:
+		var u := i / float(nx)
+		var v := j / float(ny)
+		var tie := absf(sin(u * PI * 5.0))  # held at six places, hanging through between them
+		var y := g0 + 5.78 - v * high - 0.13 * tie * (1.0 - 0.6 * v) - 0.05 * sin(u * 4.0) * v
+		var fold := 0.05 * sin(u * 31.0 + v * 2.2) * (0.35 + 0.65 * v) + 0.035 * sin(u * 13.0 - v * 5.0) + 0.03 * sin(v * 9.0 + u * 7.0)
+		return Vector3((u - 0.5) * wide * (1.0 - 0.02 * v), y, 1.72 + fold)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in nx:
+		for j in ny:
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				st.set_uv(Vector2((i + q.x) / float(nx), (j + q.y) / float(ny)))
+				st.add_vertex(at.call(i + q.x, j + q.y))
+	st.index()
+	st.generate_normals()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(_spray(NAME))
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.emission_enabled = true  # enough to be read when the lamps are off
+	mat.emission_texture = mat.albedo_texture
+	mat.emission_energy_multiplier = 0.3
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+	var b := Body.new()
+	var rope := Models.fin(Color("#b9b3a4"))
+	for k in 6:
+		var top: Vector3 = at.call(roundi(k * nx / 5.0), 0)
+		b.tube(top + Vector3(0, -0.04, 0), Vector3(top.x + 0.05 * sin(k * 2.0), g0 + 6.0, 1.22), 0.014, rope)
+		b.block(Transform3D(Basis(Vector3.BACK, 0.5 * sin(k * 3.1)), top + Vector3(0.0, 0.0, 0.03)), Vector3.ZERO, Vector3(0.07, 0.09, 0.05), rope)
+	_add(b.s)
+
+
+## Words sprayed by one unsteady hand: soft round dabs along each letter's strokes, a mist beside them, some paint that ran.
+static func _spray(text: String) -> Image:
+	var size := Vector2i(1320, 340)
+	var img := Image.create(size.x, size.y, true, Image.FORMAT_RGB8)
+	img.fill(Color("#0b0b0d"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 138
+	var strokes := {
+		"L": [[0, 0, 0, 1, 0.62, 0.98]], "E": [[0.62, 0.02, 0, 0, 0, 1, 0.64, 0.98], [0, 0.5, 0.5, 0.47]],
+		"K": [[0, 0, 0.02, 1], [0.62, 0, 0.03, 0.56, 0.66, 1]], "T": [[-0.04, 0.03, 0.7, 0], [0.33, 0, 0.35, 1]],
+		"H": [[0, 0, 0, 1], [0.62, 0, 0.64, 1], [0, 0.52, 0.62, 0.48]], "N": [[0, 1, 0.02, 0, 0.6, 1, 0.62, 0]],
+		"O": [[0.33, 0, 0.1, 0.12, 0, 0.5, 0.1, 0.88, 0.33, 1, 0.56, 0.88, 0.66, 0.5, 0.56, 0.12, 0.3, 0.01]],
+		"C": [[0.62, 0.14, 0.36, 0, 0.1, 0.12, 0, 0.5, 0.1, 0.88, 0.36, 1, 0.64, 0.84]]}
+	var dab := func(c: Vector2, r: float, strength: float) -> void:
+		for y in range(maxi(0, int(c.y - r)), mini(size.y, int(c.y + r) + 1)):
+			for x in range(maxi(0, int(c.x - r)), mini(size.x, int(c.x + r) + 1)):
+				var a := smoothstep(1.0, 0.72, Vector2(x, y).distance_to(c) / r) * strength
+				if a > 0.0:
+					img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color("#eceae2"), a))
+	var x := 62.0
+	for ch in text:
+		if ch == " ":
+			x += 58.0
+			continue
+		var h := 218.0 + rng.randf_range(-12.0, 12.0)
+		var o := Vector2(x, 58.0 + rng.randf_range(-10.0, 10.0))
+		var tilt := rng.randf_range(-0.05, 0.05)
+		for line: Array in strokes[ch]:
+			var last := Vector2.ZERO
+			for k in range(0, line.size(), 2):
+				var p := (Vector2(float(line[k]) * 124.0, float(line[k + 1]) * h) + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-4.0, 4.0))).rotated(tilt) + o
+				if k > 0:
+					var n := int(last.distance_to(p) / 5.0) + 1
+					for i in n:
+						var c := last.lerp(p, i / float(n))
+						dab.call(c, 14.5 + rng.randf_range(-1.0, 1.0), 0.85)
+						if rng.randf() < 0.5:  # the mist
+							dab.call(c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(14.0, 30.0), rng.randf_range(1.2, 2.6), 0.55)
+				last = p
+			if rng.randf() < 0.6:  # it ran
+				var long := rng.randf_range(16.0, 46.0)
+				for i in int(long / 3.0):
+					dab.call(last + Vector2(0, 8.0 + i * 3.0), 3.6 - 1.4 * i * 3.0 / long, 0.9)
+		x += 124.0 * 0.66 + 27.0
+	img.generate_mipmaps()
+	return img
+
+
 func _build_sand() -> void:
 	var s := Models.Shape.new()
 	var step := 0.75
@@ -268,7 +354,8 @@ func _build_sand() -> void:
 			var f := Models.fin(Color("#322f2b").lerp(Color("#4a463f"), tone).lerp(Color("#3c5232"), 0.75 * smoothstep(0.6, 1.05, edge)))
 			s.tri(p[0], p[1], p[2], f, Vector3.UP)
 			s.tri(p[0], p[2], p[3], f, Vector3.UP)
-	# The drawn roads are pulled towards the camera (ground.gdshader): so is the sand that covers one.
+	# Not pulled towards the camera like the city's ground: that hid everybody's feet and shins (F, 2026-12-26). The city's
+	# own ground is left out under it instead (_clear_ground).
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
 varying vec3 at;
@@ -294,9 +381,6 @@ void vertex() {
 	at = VERTEX;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * view;
-	view.z += min(1.0, -view.z * 0.25);
-	vec4 near = PROJECTION_MATRIX * view;  // its depth only: a lens would move the sheet itself
-	POSITION.z = near.z / near.w * POSITION.w;
 }
 void fragment() {
 	// Trodden sand: lumps and boot prints, only damp where it lies low, so it never shines in the lamps' colour.
@@ -412,12 +496,13 @@ func _build_bank(mat: ShaderMaterial) -> void:
 render_mode unshaded;
 uniform vec3 glow = vec3(0.0);
 uniform vec3 blue = vec3(0.0);
+uniform vec2 boat = vec2(6.0, 46.5);
 varying vec3 at;
 void vertex() {
 	at = VERTEX;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * view;
-	view.z += min(mix(0.6, 2.4, smoothstep(5.0, 9.0, length(VERTEX.xz - vec2(6.0, 46.5)))), -view.z * 0.2);
+	view.z += min(mix(0.6, 2.4, smoothstep(5.0, 9.0, length(VERTEX.xz - boat))), -view.z * 0.2);
 	vec4 near = PROJECTION_MATRIX * view;
 	POSITION.z = near.z / near.w * POSITION.w;
 }
@@ -428,7 +513,7 @@ void fragment() {
 	float bank = smoothstep(62.0, 39.0, at.z);  // the rave's red lies on the water in broken strips
 	float gusts = 0.5 + 0.5 * sin(p.x * 0.31 + 2.0 * sin(p.y * 0.17)) * sin(p.y * 0.43 + p.x * 0.12 + TIME * 0.15);  // calm water between them
 	float tide = 0.5 + 0.5 * sin(p.x * 0.23 - p.y * 0.4 + TIME * 0.3);
-	ALBEDO = vec3(0.0016, 0.0032, 0.006) * (1.0 + tide) + crest * gusts * gusts * (vec3(0.004, 0.008, 0.014) + glow * bank * smoothstep(20.0, 4.0, abs(p.x)) * 0.45 + blue * 0.6 * smoothstep(18.0, 3.0, length(p - vec2(6.0, 46.5))));
+	ALBEDO = vec3(0.0016, 0.0032, 0.006) * (1.0 + tide) + crest * gusts * gusts * (vec3(0.004, 0.008, 0.014) + glow * bank * smoothstep(20.0, 4.0, abs(p.x)) * 0.45 + blue * 0.6 * smoothstep(18.0, 3.0, length(p - boat)));
 }"""
 	_river = ShaderMaterial.new()
 	_river.shader = sh
@@ -698,7 +783,7 @@ func _pose_lamps(beats: float) -> void:
 		_haze.set_instance_transform(9 + i, Transform3D(Basis.from_scale(size * lerpf(0.25, 1.0, near)), lamp + Vector3(0, [0.0, 0.6, -6.5][i], 0)))
 		var c: Color = [Color("#eaf2ff"), Color("#2f63ff"), Color("#2f63ff")][i]
 		var a: float = [2.2 if broken else 0.5, 1.7 if blue else 0.15, 0.7 if blue else 0.05][i]
-		_haze.set_instance_color(9 + i, Color(c, a * lerpf(0.3 if i == 0 else 0.05, 1.0, near) if _boat != null and _boat.visible else 0.0))
+		_haze.set_instance_color(9 + i, Color(c, a * lerpf(0.3 if i == 0 else 0.05, 1.0, near) if _boat != null and _boat.visible and into >= 0.0 else 0.0))
 	_pose_dirt(beats, kick, broken, dropped, into)
 	for i in 9:
 		var z := 3.0 + 3.6 * i
@@ -822,6 +907,8 @@ func _build_dirt() -> void:
 				x = float(l[1]) + rng.randf_range(-1.3, 1.3)
 				z = float(l[3]) - rng.randf_range(0.9, 4.0)
 		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.BACK, PI * 0.5), Vector3(x, _ground(x, z) + SAND + 0.05, z))
+		if (spec.get("lens", []) as Array).any(func(l: Array) -> bool: return float(l[2]) < 8.0 and Vector2(l[1], l[3]).distance_to(Vector2(x, z)) < 2.2):
+			continue  # a can at the lens is a white lump
 		match i % 5:
 			0, 1:
 				b.turned(at, [[-0.07, 0.0, 0.0], [-0.07, 0.036, 0.036], [0.07, 0.036, 0.036], [0.07, 0.0, 0.0]], 6, Models.fin([Color("#b9bcc4"), Color("#a3262a"), Color("#c79a2b"), Color("#2f6a3c")][rng.randi() % 4]))
@@ -924,7 +1011,7 @@ func _build_puddles(rng: RandomNumberGenerator) -> void:
 void vertex() {
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * view;
-	view.z += min(1.03, -view.z * 0.27);  // as the mud under it
+	view.z += min(0.02, -view.z * 0.01);  // just over the sand
 	vec4 near = PROJECTION_MATRIX * view;
 	POSITION.z = near.z / near.w * POSITION.w;
 }
@@ -966,7 +1053,7 @@ func _pose_dirt(beats: float, kick: float, broken: bool, dropped: bool, into: fl
 		_haze.set_instance_transform(HAZE_JET + i, Transform3D(Basis.from_scale(Vector3.ONE * (1.2 + 4.5 * h)), Vector3(side * (8.0 + 0.8 * h), 1.2 + (2.0 + 0.9 * (i / 2)) * sqrt(h) * 1.5, 5.2)))
 		_haze.set_instance_color(HAZE_JET + i, Color(Color("#e8e4e0"), 0.2 * (1.0 - h) if age > 0.0 else 0.0))
 	_river.set_shader_parameter(&"glow", Vector3(1.0, 0.3, 0.2) * (0.01 if broken else 0.05 + 0.07 * kick))
-	_river.set_shader_parameter(&"blue", Vector3(0.1, 0.25, 1.0) * (0.9 if _boat != null and _boat.visible and int(beats * 2.0) % 2 == 0 else 0.0))
+	_river.set_shader_parameter(&"blue", Vector3(0.1, 0.25, 1.0) * (0.9 if _boat != null and _boat.visible and beats / 4.0 >= float(spec.get("break", 4)) and int(beats * 2.0) % 2 == 0 else 0.0))
 
 
 # --- people -------------------------------------------------------------------------------------
@@ -1008,6 +1095,7 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 	var local_arms := false
 	var long := true
 	var phone := false
+	var look_yaw := 0.0
 	var up := maxf(half, 0.0)
 	var other := maxf(-half, 0.0)
 	match move:
@@ -1156,6 +1244,14 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 			nod = -10.0 * down
 			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
 			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
+		Move.COP_LOOK:  # like a post, only the head goes round: + to his left
+			hips = Vector3(0, 0.975, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
+			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
+			look_yaw = lerpf(-LOOK_WIDE, LOOK_WIDE, k / float(STEPS - 1))
 		Move.HEAD:  # hands behind the head, the hips go round
 			hips = Vector3(0.11 * sin(PI * u * 0.5), 0.93 - 0.05 * down, 0.05 * cos(PI * u * 0.5))
 			feet = [Vector3(0.19, 0.105, 0.0), Vector3(-0.19, 0.105, 0.0)]
@@ -1277,7 +1373,7 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 		b.block(Transform3D(Basis(Vector3.RIGHT, -float(pitch[i])), feet[i]), Vector3(0, -0.095, -0.065), Vector3(0.135, 0.035, 0.31), sole)
 	RiderModels._pelvis(b, pelvis, black)
 	var chest := Transform3D(Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
-	var neck := Transform3D(Basis.from_euler(turn * 0.3) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3 + nod)), chest * Vector3(0, 0.52, 0))
+	var neck := Transform3D(Basis.from_euler(turn * 0.3) * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3 + nod)), chest * Vector3(0, 0.52, 0))
 	var top := RiderModels.skull(neck) if officer else neck
 	var fitted := Models.fin(Color.WHITE, Models.PAINT, Models.NOT_LOOK + LOOK_BARE)
 	var tee := Models.fin(Color.WHITE, Models.PAINT, 0.0 if close else Models.LOOK + LOOK_TEE)
@@ -2552,6 +2648,9 @@ func _build_people() -> void:
 	for q: Array in spec.get("odd", []):
 		var at := Vector3(q[0], _ground(q[0], q[1]) + SAND + 0.06, q[1])
 		var yaw := atan2(float(q[0]), float(q[1])) + deg_to_rad(q[2])
+		if String(q[4]) == "PIGLET":
+			_build_piglet(q)
+			continue
 		if String(q[4]) == "BOAR":
 			_build_boar(Transform3D(Basis(Vector3.UP, yaw), at))
 			continue
@@ -2585,11 +2684,32 @@ func _build_boar(at: Transform3D) -> void:
 	_collar.transform = at
 
 
+## A striped young one on a pile of crates in the crowd, who dances on every beat (F, 2026-12-26: "one more small boar
+## somewhere in the background, dancing too").
+func _build_piglet(q: Array) -> void:
+	var g := _ground(q[0], q[1]) + SAND
+	var b := Body.new()
+	for i in 3:
+		var crate := Transform3D(Basis(Vector3.UP, 0.12 * (i - 1) + deg_to_rad(q[2])), Vector3(q[0], g + 0.31 * i, q[1]))
+		var red := Models.fin([Color("#8c2320"), Color("#25405e"), Color("#8c2320")][i])
+		b.block(crate, Vector3(0, 0.155, 0), Vector3(0.62, 0.3, 0.46), red)
+		b.block(crate, Vector3(0, 0.2, 0), Vector3(0.64, 0.07, 0.48), Models.fin(Color("#111114")))
+	_add(b.s)
+	_piglet = _multi(BoarModels.mesh(), BoarModels.material(), 1, false, true)
+	_piglet_at = Transform3D(Basis(Vector3.UP, atan2(float(q[0]), float(q[1])) + deg_to_rad(q[2])), Vector3(q[0], g + 0.93, q[1]))
+
+
 func _pose_boar(beats: float) -> void:
 	if _boar == null:
 		return
 	var down := pow(0.5 + 0.5 * cos(TAU * beats), 1.5)
 	var still := _in_break(beats)
+	if _piglet != null:  # hops on the beat and swings its behind, first one way, then the other
+		var f := fposmod(beats, 1.0)
+		var hop := 0.0 if still else 0.13 * sin(PI * f)
+		var way := 0.0 if still else 0.42 * sin(PI * beats)
+		_piglet.set_instance_transform(0, _piglet_at * Transform3D(Basis(Vector3.UP, way) * Basis(Vector3.RIGHT, 0.0 if still else 0.2 * cos(TAU * f)) * Basis.from_scale(Vector3.ONE * 0.9), Vector3(0, hop, 0)))
+		_piglet.set_instance_custom_data(0, BoarModels.custom(BoarModels.PIGLET, fposmod(beats / 2.0, 1.0), 0.0 if still else 0.5, 0.0, true, 0.6))
 	_boar.set_instance_custom_data(0, BoarModels.custom(BoarModels.SOW, fposmod(beats / 4.0, 1.0), 0.0, 0.0 if still else 0.42 * down, true, 0.5))
 
 
@@ -2666,40 +2786,6 @@ func _pose_people(beats: float) -> void:
 
 # --- the river ----------------------------------------------------------------------------------
 
-## What stands behind the river police: a row of Praga tenements with some windows lit, and the lamps of the path along the water.
-func _build_bank_row() -> void:
-	var b := Body.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 87
-	var roof := Models.fin(Color("#10131d"), Models.LIT_SIGN)
-	var x := -78.0
-	while x < 78.0:
-		var wide := rng.randf_range(11.0, 19.0)
-		var floors := rng.randi_range(4, 6)
-		var high := floors * 3.3 + 1.0
-		var wall := Models.fin([Color("#1b2030"), Color("#211f2c"), Color("#191d2a"), Color("#26222c")][rng.randi() % 4], Models.LIT_SIGN)
-		var at := Transform3D(Basis.IDENTITY, Vector3(x + wide * 0.5, -2.0, 150.0 + rng.randf_range(-5.0, 5.0)))
-		b.block(at, Vector3(0, high * 0.5, 5.0), Vector3(wide, high, 10.0), wall)
-		b.prism(at.translated_local(Vector3(0, high, 5.0)), [[0.0, wide * 0.5 + 0.3, 5.3], [2.6, wide * 0.5 - 1.5, 1.2], [2.6, 0.0, 0.0]], roof)
-		if rng.randf() < 0.7:
-			b.block(at, Vector3(rng.randf_range(-0.3, 0.3) * wide, high + 2.6, 4.0), Vector3(1.0, 2.4, 0.9), roof)
-		var n := int((wide - 1.6) / 2.4)
-		for f in floors:
-			for i in n:
-				var glow := Color("#0c0f18")
-				if rng.randf() < 0.36:
-					glow = [Color("#c98f4a"), Color("#d9a860"), Color("#b9783c"), Color("#8fa3b8")][rng.randi() % 4]
-					glow = glow.darkened(rng.randf() * 0.45)
-				b.block(at, Vector3((i - (n - 1) * 0.5) * 2.4, 2.4 + f * 3.3, -0.06), Vector3(1.05, 1.7, 0.1), Models.fin(glow, Models.LIT_SIGN))
-		x += wide + (rng.randf_range(3.0, 8.0) if rng.randf() < 0.3 else 0.0)
-	for i in 11:
-		var o := Vector3(-62.0 + i * 12.4, -1.5, 118.0 + 3.0 * sin(i * 1.7))
-		b.tube(o, o + Vector3(0, 4.6, 0), 0.09, roof, 4)
-		b.ball(Transform3D(Basis.IDENTITY, o + Vector3(0, 4.7, 0)), Vector3(0.26, 0.26, 0.26), 6, Models.fin(Color("#ffcf8a"), Models.LIT_SIGN))
-	_bank_row = _add(b.s)
-	_bank_row.visible = false
-
-
 func _build_boat() -> void:
 	_search = SpotLight3D.new()
 	_search.spot_range = 130.0
@@ -2749,7 +2835,7 @@ static func _police_boat() -> Models.Shape:
 	var b := Body.new()
 	var navy := Models.fin(Color("#17336b"))
 	var white := Models.fin(Color("#e6e9ea"))
-	var grey := Models.fin(Color("#9aa1a8"))
+	var grey := Models.fin(Color("#4a5057"))
 	var rail := Models.fin(Color("#c3c8cd"))
 	# Stations from the bow: z, half the deck's width, half the keel's, the deck's height.
 	var st := [[-5.2, 0.03, 0.02, 1.62], [-4.4, 0.62, 0.3, 1.5], [-3.2, 1.12, 0.7, 1.34], [-1.4, 1.42, 1.1, 1.18], [1.0, 1.5, 1.25, 1.08], [4.2, 1.45, 1.25, 1.05]]
@@ -2768,6 +2854,29 @@ static func _police_boat() -> Models.Shape:
 	b.block(Transform3D.IDENTITY, Vector3(0, 1.36, 4.42), Vector3(0.7, 0.3, 0.62), Models.fin(Color("#23262c")))
 	for s: float in [-1.0, 1.0]:
 		_letters(b, Transform3D(Basis(Vector3.UP, s * PI * 0.5) * Basis(Vector3.RIGHT, 0.12), Vector3(s * 1.47, 0.62, 1.7)), "POLICJA", 3.4, Color("#f4f6f7"))
+	# The working deck: tread plates with worn edges, a hatch, a box, a coiled rope, cleats, wet boot prints.
+	var tread := Models.fin(Color("#5b626a"))
+	var worn := Models.fin(Color("#6f767e"))
+	for i in 5:
+		for s: float in [-1.0, 1.0]:
+			var c := Vector3(s * 0.64, 1.055, 1.42 + i * 0.6)
+			b.block(Transform3D.IDENTITY, c, Vector3(1.24, 0.02, 0.57), tread)
+			for k in 7:  # the raised ribs, one way and the other in turn
+				b.block(Transform3D(Basis(Vector3.UP, 0.7 if (k + i) % 2 else -0.7), c + Vector3(-0.51 + 0.17 * k, 0.012, 0.0)), Vector3.ZERO, Vector3(0.03, 0.012, 0.36), worn)
+	b.block(Transform3D.IDENTITY, Vector3(0.62, 1.08, 2.6), Vector3(0.7, 0.03, 0.7), Models.fin(Color("#30353b")))
+	b.block(Transform3D.IDENTITY, Vector3(0.62, 1.1, 2.86), Vector3(0.2, 0.03, 0.05), rail)
+	b.block(Transform3D.IDENTITY, Vector3(1.08, 1.27, 1.62), Vector3(0.42, 0.42, 0.8), Models.fin(Color("#d3601f")))  # life jackets
+	b.block(Transform3D.IDENTITY, Vector3(1.08, 1.5, 1.62), Vector3(0.46, 0.05, 0.84), Models.fin(Color("#e9e4d8")))
+	b.block(Transform3D.IDENTITY, Vector3(1.1, 1.2, 2.32), Vector3(0.4, 0.28, 0.4), Models.fin(Color("#23262c")))
+	for ring in 3:
+		var turns: Array = []
+		for k in 13:
+			turns.append(Vector3(0.98, 1.1 + 0.045 * ring, 3.72) + Vector3(cos(TAU * k / 12.0), 0, sin(TAU * k / 12.0)) * (0.27 - 0.03 * ring))
+		b.pipe(turns, 0.026, Models.fin(Color("#c9b98f")))
+	for s: float in [-1.0, 1.0]:
+		for z: float in [1.35, 3.9]:
+			b.block(Transform3D.IDENTITY, Vector3(s * 1.33, 1.1, z), Vector3(0.07, 0.09, 0.07), rail)
+			b.block(Transform3D.IDENTITY, Vector3(s * 1.33, 1.16, z), Vector3(0.06, 0.04, 0.3), rail)
 	# The wheelhouse: posts, warm light inside, the wheel's console and one more at it.
 	var g := -1.7
 	var e := 1.05
@@ -2809,7 +2918,9 @@ static func _police_boat() -> Models.Shape:
 
 
 ## The way an officer faces: from where the boat stops, at the middle of the crowd.
-func _watch(i: int) -> float:
+func _watch(i: int, at := Vector3.ZERO, l := PackedFloat32Array()) -> float:
+	if l.size() > 11:  # in their own shot: straight into the lens
+		return atan2(at.x - l[1], at.z - l[3])
 	var w: Array = spec["boat"]
 	return atan2(float(w[1]), float(w[2]) - 18.0) + 0.1 * (0.5 - i)
 
@@ -2825,25 +2936,36 @@ func _pose_boat(beats: float) -> void:
 	u = 1.0 - (1.0 - u) * (1.0 - u)
 	var y := RIVER - position.y + 0.02 * sin(_t * 1.7)
 	_boat.visible = bar > at - 1.6
-	_boat.transform = Transform3D(Basis(Vector3.UP, atan2(float(w[0]) - float(w[1]), 0.0)) * Basis(Vector3.BACK, 0.012 * sin(_t * 1.3)), Vector3(lerpf(w[0], w[1], u), y, w[2]))
+	var l := _lens(bar)
+	var off := Vector3(l[10], 0, l[11]) if l.size() > 11 else Vector3.ZERO  # a close shot may take the boat to where the bridge stands behind it
+	_boat.transform = Transform3D(Basis(Vector3.UP, atan2(float(w[0]) - float(w[1]), 0.0)) * Basis(Vector3.BACK, 0.012 * sin(_t * 1.3)), Vector3(lerpf(w[0], w[1], u), y, w[2]) + off)
+	_blue.position = _boat.position + Vector3(0, 0, -4.5) + Vector3.UP * (2.2 - _boat.position.y)
+	_river.set_shader_parameter(&"boat", Vector2(_boat.position.x, _boat.position.z))
+	var lit := bar >= at  # it comes in dark; the lamps snap on with the beat the music stops at
 	var blue := int(beats * 2.0) % 2
 	for i in 2:
-		_beacon[i].visible = blue == i
+		_beacon[i].visible = lit and blue == i
 	if not _boat.visible:
 		return
-	# Straight faces all through: they look, the first one's head starts to nod over the rail, on the drop his knees go
-	# up, and his colleague holds out for one beat more.
+	# Straight faces all through. They look the wrong way, on one beat both heads snap round to the crowd, they stare; the
+	# first one starts to nod, his colleague looks at him, then nods too, and on the drop both dance.
+	var b := beats - at * 4.0
 	for i in DECK.size():
 		var o := _boat.transform * DECK[i]
-		var move := Move.STILL
-		if bar >= at + 1.6 + 0.5 * i:
-			move = Move.PUMP  # and in the end the arms too
-		elif bar >= at + 1.0 + 0.25 * i:
-			move = Move.COP_DANCE
-		elif bar >= at + 0.5 + 0.35 * i:
-			move = Move.COP_NOD
+		var move := Move.COP_LOOK
 		var step := posmod(int(floor(beats / BEATS * STEPS + 0.001)) + i * STEPS / 4, STEPS)
-		_pose_kit(Kit.POLICE, move, step, i, Transform3D(Basis(Vector3.UP, _watch(i)), o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
+		if b >= 6.4 + 0.6 * i:
+			move = Move.PUMP  # and in the end the arms too
+		elif b >= 4.0:
+			move = Move.COP_DANCE
+		elif b >= 2.5 + 1.0 * i:
+			move = Move.COP_NOD
+		else:
+			var head := lerpf(1.15 if i == 0 else 0.9, 0.0, smoothstep(1.0, 1.16, b))
+			if i == 1:
+				head = lerpf(head, PEEK, smoothstep(2.72, 2.88, b) * (1.0 - smoothstep(3.32, 3.46, b)))
+			step = roundi((head / LOOK_WIDE * 0.5 + 0.5) * (STEPS - 1))
+		_pose_kit(Kit.POLICE, move, step, i, Transform3D(Basis(Vector3.UP, _watch(i, o, l)), o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
 
 
 # --- the clock ----------------------------------------------------------------------------------
@@ -3007,11 +3129,8 @@ func _process(_dt: float) -> void:
 		if bar >= _lenses[i][0]:
 			l = _lenses[i]
 			until = _lenses[i + 1][0] if i + 1 < _lenses.size() else float(spec.get("bars", 8))
-	_pier.visible = absf(l[4]) > 90.0
+	_pier.visible = false
 	_fence.visible = absf(l[4]) > 90.0 and not (l.size() > 8 and l[8] > 0.0)  # a ninth number: the river stands open
-	_bank_row.visible = _pier.visible and not _fence.visible and l.size() > 9
-	if _bank_row.visible:  # drawn small and near about the eye, so that the dark trees on that bank do not hide it
-		_bank_row.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.1), Vector3(l[1], l[2], l[3]) * 0.9)
 	var u := clampf((bar - l[0]) / maxf(until - l[0], 0.01), 0.0, 1.0)
 	var yaw := deg_to_rad(l[4])
 	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, deg_to_rad(l[5]))

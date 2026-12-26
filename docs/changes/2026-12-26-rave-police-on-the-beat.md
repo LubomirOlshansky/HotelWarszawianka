@@ -1,0 +1,3 @@
+## Backlog
+- changed: the techno rave reel (`--reel=still,rave_most`; F 2026-12-26: a real view behind the police, a funnier start on the beat, LEKKO TECHNO over the stage, one more small boar): the officers' own shot stands beside the bridge, with its pier, deck and street lamps behind them; the boat comes in dark and its lamps snap on with the beat, heads turn, a stare, one nods, the other joins; a creased black cloth with sprayed letters; a detailed working deck; a striped piglet on beer crates. Videos only
+- fixed: people in the rave reel looked sunk to the shins: the sand sheet was pulled towards the camera in depth, so it was drawn over their feet. The city's ground is already left out under the rig, so the pull is gone
