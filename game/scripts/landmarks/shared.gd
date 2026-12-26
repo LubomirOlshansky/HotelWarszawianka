@@ -1955,6 +1955,28 @@ const POWISLE_SYRENKA_FWD := Vector2(0.755, -0.656)
 const POWISLE_SYRENKA_YAW := -0.855  # atan2(-fwd.x, -fwd.y), as eggs.gd turns her node
 
 
+## Where the figure stands in her basin (a touch north-west of the middle: the 3D view and a street photo from
+## the river side; the aerial leans). Here and not in river.gd, as eggs.gd reads it.
+const POWISLE_FIGURE_U := -0.5
+const POWISLE_FIGURE_V := -0.3
+
+
+## The stations whose open wells are SUNKEN entries of their own site (Metro Centrum's north exits
+## on Marszałkowska, Rondo ONZ, Rondo Daszyńskiego, Ratusz Arsenał, Nowy Świat-Uniwersytet,
+## Politechnika, Centrum Nauki Kopernik): each site's box round its wells. Here and
+## not in centre.gd, as storefronts.gd reads it.
+const METRO_WELLS_BOXES := {
+	"mw_cen": [Vector2(-968.3, 165.2), Vector2(-909.2, 219.1)],
+	"mw_onz": [Vector2(-1829.3, 25.4), Vector2(-1681.3, 177.7)],
+	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2737.0, 489.7)],
+	"mw_ratusz": [Vector2(-1597.8, -1258.1), Vector2(-1499.8, -1115.0)],
+	"mw_nsu": [Vector2(-551.9, -310.7), Vector2(-498.8, -274.4)],
+	"mw_poli": [Vector2(-601.1, 1576.3), Vector2(-550.9, 1629.8)],
+	"mw_cnk": [Vector2(427.7, -649.6), Vector2(486.0, -614.0)],
+	"mw_varso": [Vector2(-1601.0, 585.0), Vector2(-1545.0, 694.0)],
+}
+
+
 const BARGE_FREEBOARD := 1.0   # the deck over the water
 
 

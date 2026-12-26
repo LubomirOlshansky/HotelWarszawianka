@@ -593,11 +593,8 @@ func _opening_drive_frame(dt: float) -> void:
 					or not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
 				_opening_fail("payment, first win, or pending invitation missing from receipt")
 				return
-			if not m.hud._card_actionable():
-				return
-			m.hud.press_card(0)
-			if _opening_receipt_at == INF:
-				_opening_fail("receipt close did not reach the job signal")
+			if m.jobs._opening.is_empty():
+				_opening_fail("the first receipt does not offer Kebabulo's job")
 				return
 			if not _opening_road_track():
 				_opening_fail("no road route out of the delivery")
@@ -607,7 +604,7 @@ func _opening_drive_frame(dt: float) -> void:
 			_opening_road_frame(dt)
 
 
-## The receipt-close signal is the player's first chance to receive the invitation.
+## A receipt left unanswered closes with this signal, and Kebabulo's call is due from then on.
 func _opening_receipt_changed(open: bool) -> void:
 	if not open:
 		_opening_receipt_at = m.first10.t
@@ -647,7 +644,7 @@ func _opening_road_track() -> bool:
 		points[i] = m.graph.point_at(e, m.graph.project(e, points[i]), m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
 	_opening_track.set_route(points, edges)
 	_opening_distance = 0.0
-	return _opening_track.total() > OPENING_ROAD_SPEED * OPENING_RING_LIMIT
+	return _opening_track.total() > OPENING_ROAD_SPEED * OPENING_RING_LIMIT + Jobs.RESULT_OFF
 
 
 func _opening_follow(dt: float, speed: float) -> void:
@@ -667,19 +664,23 @@ func _opening_place(at: Vector2, dir: Vector2, speed: float, height: float) -> v
 	m.car.reset_physics_interpolation()
 
 
-## Use a short low-speed leg so the tip reaches the director, then measure the ring at road speed.
+## The player who drives off without answering the receipt: it closes behind the car, no map tip gets
+## in before Kebabulo, and he rings at road speed. The receipt's own two buttons are check_tajny's.
 func _opening_road_frame(dt: float) -> void:
+	if _opening_receipt_at == INF:
+		_opening_follow(dt, OPENING_ROAD_SPEED)
+		return
 	var elapsed := m.first10.t - _opening_receipt_at
 	if elapsed > OPENING_RING_LIMIT:
 		_opening_fail("no visible owned Kebabulo ring with saved presentation within 15 s of receipt close")
 		return
-	if elapsed >= 2.0 and not _opening_tip_admitted:
-		_opening_fail("the post-delivery map tip did not reach the message director at low speed")
+	if _opening_tip_admitted:
+		_opening_fail("the map tip came before Kebabulo's call")
 		return
 	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
 			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
-		if m.hud._kmh < 50 or not _opening_tip_admitted:
-			_opening_fail("ring presented without a tip submission and HUD speed of at least 50 km/h")
+		if m.hud._kmh < 50:
+			_opening_fail("ring presented below a HUD speed of 50 km/h")
 			return
 		m.hud.press_card(0)
 		if m.tajny.phase != Activity.Phase.OFFER:
@@ -689,7 +690,7 @@ func _opening_road_frame(dt: float) -> void:
 		print("opening-drive: OK ring %.1f s after receipt" % elapsed)
 		m.get_tree().quit()
 		return
-	_opening_follow(dt, 2.0 if elapsed < 2.0 else OPENING_ROAD_SPEED)
+	_opening_follow(dt, OPENING_ROAD_SPEED)
 
 
 func _opening_fail(reason: String) -> void:
@@ -1922,6 +1923,12 @@ func _hud_load_frame() -> void:
 	_hud_load_frames["two bubbles"] += int(m.bubbles.count() >= 2)
 
 
+## A node's name for the census, its script's when it was never named.
+func _owner_name(n: Node) -> String:
+	var script := n.get_script() as Script
+	return script.resource_path.get_file().get_basename() if String(n.name).begins_with("@") and script != null else String(n.name)
+
+
 ## Loop 2b, --probe: what stands in the camera's view: nodes and instances, shadow casters,
 ## distinct materials and shaders (each shader brings its own pipelines).
 func _view_census() -> String:
@@ -1933,6 +1940,7 @@ func _view_census() -> String:
 	var casters := 0
 	var caster_instances := 0
 	var kinds := {}
+	var kind_tris := {}
 	var proxy_n := 0
 	var proxy_tris := 0
 	var tower_only := 0
@@ -1990,10 +1998,13 @@ func _view_census() -> String:
 		elif g.material_override != null:
 			mat_name = g.material_override.get_class()
 		var kind := "%s %s %s %d" % ["MMI" if g is MultiMeshInstance3D else g.get_class(), mat_name,
-				g.get_parent().name.left(12), mesh.get_surface_count() if mesh != null else 0]
+				_owner_name(g.get_parent()).left(16), mesh.get_surface_count() if mesh != null else 0]
 		if mesh is ArrayMesh and mesh.get_surface_count() > 0 and g is MultiMeshInstance3D:
 			kind += " v%d" % mesh.surface_get_array_len(0)
 		kinds[kind] = kinds.get(kind, 0) + 1
+		if mesh is ArrayMesh:
+			for k in mesh.get_surface_count():
+				kind_tris[kind] = int(kind_tris.get(kind, 0)) + count * maxi(mesh.surface_get_array_index_len(k), 0 if mesh.surface_get_array_index_len(k) > 0 else mesh.surface_get_array_len(k)) / 3
 		instances += count
 		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			casters += 1
@@ -2012,7 +2023,7 @@ func _view_census() -> String:
 			shaders[(m as ShaderMaterial).shader.resource_path.get_file() if m is ShaderMaterial else m.get_class()] = true
 	var parts := PackedStringArray()
 	for k in kinds:
-		parts.append("%s ×%d" % [k, kinds[k]])
+		parts.append("%s ×%d %.1fk tris" % [k, kinds[k], int(kind_tris.get(k, 0)) / 1000.0])
 	var far := ""
 	if m.streamer != null:
 		far = "\nprobe far level: %d proxies in view, %d triangles; %d sectors in full detail; %d nodes in view from %d sectors whose ground and low buildings are out of it" % [proxy_n, proxy_tris,

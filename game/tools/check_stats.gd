@@ -9,7 +9,7 @@ extends SceneTree
 ##   key       the token file: none, a broken one or one without a "phc_" token is no token
 ##   log       a LOG run: `begin` says session_start, a setting change on the list is counted (one
 ##             off the list, a slider's step, is not), `pause` says session_end once, off says
-##             stats_off and then nothing more is tracked
+##             nothing more: the queue is dropped at once
 ##   signals   the director passes each run's start and end on (activities.gd run_started,
 ##             run_ended) and an activity keeps how its run ended (activity.gd end_how); the
 ##             story funnel: `call` answers, `chapter_start`, `chapter_done` with silver or gold
@@ -195,13 +195,13 @@ func _consent() -> void:
 		s._sdk.opt_in()
 		s._setting_on = true
 		s.mode = PlayStats.Mode.SEND
-		s.set_enabled(false, settings.last_save_ok)
+		s.set_enabled(false)
 		var stale := Settings.new()
 		stale.path = settings.path
 		stale.load_file()
 		var persisted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(state))
 		_expect(stale.stats and s.mode == PlayStats.Mode.OFF and persisted["data"]["opted_out"],
-				"a failed settings write persists the SDK opt-out before the flush grace period")
+				"a failed settings write persists the SDK opt-out at once")
 		DirAccess.remove_absolute(tmp)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
 	s.free()
@@ -347,9 +347,8 @@ func _log() -> void:
 	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
 	_expect(changes.size() == 4 and changes[3]["props"]["from"] == "low" and changes[3]["props"]["to"] == "medium",
 			"a level taken on the resume is a quality_change (%s)" % [changes.back() if not changes.is_empty() else {}])
-	s.set_enabled(false)
-	_expect(_names(s).back() == "stats_off", "turning off did not say stats_off")
 	var n := s.tracked.size()
+	s.set_enabled(false)
 	s.track("radio", {"station": "nocna_fm"})
 	s.pause()
 	_expect(s.tracked.size() == n and s.mode == PlayStats.Mode.OFF, "events tracked after the setting went off")

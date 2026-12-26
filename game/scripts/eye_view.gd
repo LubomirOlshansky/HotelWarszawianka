@@ -68,6 +68,7 @@ var _asked := 0
 var _cleared := false
 var _dressed := false
 var _own := {}  ## material -> its shader for the view from above
+var _lean := false  ## this view's own shaders are compiled (`prepare`)
 var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
@@ -75,6 +76,7 @@ var _far_shadow := 900.0
 var _cabin: Cabin
 var _inside: Node3D
 var _car: Node3D
+var _lit: Node3D  ## the car whose light on the road is laid higher for this view
 var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
 
@@ -146,6 +148,8 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
 	_dress(map)
+	if not on or _mode == FollowCamera.VIEW_CABIN:
+		_light(null)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
 	if not clear and not _cleared:
 		return
@@ -161,16 +165,49 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
 
 
-## The ground and the houses take their shaders for this view, and give them back with the lens.
+## This view's shaders for the ground and the houses, compiled behind the loading bar: main.gd at the end of
+## the city's build. Compiled at the switch they stopped the Galaxy A56 for 7.7 s, once per install, and in the
+## background they still hold every worker thread, which the engine's culling waits for in each frame. They cost
+## that phone 5.6 s of loading on a later launch too, so only a launch that starts in a street-level view
+## (`starts_low`: the saved one) waits for them; a switch in any other session, a race's too, draws with the
+## shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A run with
+## no title draws nothing here: they compile when the view first shows.
+func prepare(map: Object, starts_low: bool) -> void:
+	if _plain() == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
+		return
+	if LoadYield.warm_view != null:
+		var t0 := Time.get_ticks_msec()
+		for m: ShaderMaterial in _paints(map):
+			var own := m.shader
+			m.shader = _street(own)
+			await LoadYield.step("the view from behind")
+			m.shader = own
+		print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
+	_lean = true
+
+
+## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
 func _dress(map: Object) -> void:
 	if on == _dressed:
 		return
 	_dressed = on
-	for m: ShaderMaterial in [map.building_material, map.flat_material]:
+	for m in _paints(map):
 		if on:
 			_own[m] = m.shader
-		var plain := int(Tiers.value(Tiers.level, "lens_plain", 1))
-		m.shader = GpuQuirks.street_shader(_own[m], plain > 1) if on and plain > 0 else _own[m]
+		m.shader = _street(_own[m]) if on and _lean and _plain() > 0 else _own[m]
+
+
+func _paints(map: Object) -> Array[ShaderMaterial]:
+	return [map.building_material, map.flat_material]
+
+
+## `--gfx=lens_plain=`: 0 the shaders from above, 1 this view's own, 2 (a test) with no openings in landmarks either.
+func _plain() -> int:
+	return int(Tiers.value(Tiers.level, "lens_plain", 1))
+
+
+func _street(own: Shader) -> Shader:
+	return GpuQuirks.street_shader(own, _plain() > 1)
 
 
 ## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is
@@ -189,7 +226,20 @@ func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 	return false
 
 
+## The light on the road lies higher for `car` alone (null: for none). Each change builds the car's light mesh anew, so
+## `release`, which every frame starts with, leaves it: the end of the frame (`clear_trees`) knows whether the lens stayed on.
+func _light(car: Node3D) -> void:
+	if car == _lit:
+		return
+	if _lit != null and is_instance_valid(_lit):
+		_lit.lift_beams(false)
+	_lit = car if car != null and car.has_method("lift_beams") else null
+	if _lit != null:
+		_lit.lift_beams(true)
+
+
 func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
+	_light(car)
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y

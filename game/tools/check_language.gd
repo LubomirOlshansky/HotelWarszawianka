@@ -470,6 +470,10 @@ func _check_title(code: String) -> void:
 			"TAP TO DRIVE" if code == Lang.PL else "DOTKNIJ, BY JECHAĆ", code)
 	if not text.contains("POLSKI") or not text.contains("ENGLISH"):
 		_fail("[%s] the title has no POLSKI / ENGLISH buttons" % code)
+	title.choose_language(code)
+	if picked != [code] or Lang.code != code:
+		_fail("[%s] a tap on the language already shown is a pick too, and must be told so it is saved (%s)" % [code, picked])
+	picked.clear()
 	var other: String = Lang.EN if code == Lang.PL else Lang.PL
 	title.choose_language(other)
 	await process_frame

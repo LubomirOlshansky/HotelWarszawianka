@@ -319,6 +319,10 @@ var tapczan_flag := ""
 ## --cow=roof (over the roof of the video), --cow=film (its pixel scenes), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
+## Loudspeakers for the rave (speaker_lift.gd): --speakers=call (Mati rings), =fly (taken, near the stack), =carry (hooked
+## on), =check (before Plac Teatralny), =drop (over the ring), =scene (the police scene), =0 (none); --speakers-log.
+var speakers_flag := ""
+var speakers_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
 ## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=gate (over the police at the entrance), --striker=film (its pixel scenes), --striker=0 (none); --striker-log.
 var striker_flag := ""
@@ -328,12 +332,12 @@ var striker_log := false
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
 var vipkac_flag := ""
 var vipkac_log := false
-## Bokiem na Narodowym, the grey box (drift_stadium.gd): --drift=osemka (straight in),
-## --drift=osemka:bot (the decent bot drives), --drift=osemka:pose:H:B (posed for the wedge's shots),
-## a last `:top` (WIDOK Z GÓRY) or `:wide` (the whole stadium, PR 2), --drift=0 (none). Any of them logs the run ("drift: ...").
-## PR 3, the side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
+## Bokiem na Narodowym (drift_stadium.gd): --drift=free (straight into the practice, as the DEV page's BOKIEM),
+## --drift=free:<track> (patelnia, osemka, agrafka, wisla: onto that track, no chooser), --drift=free:bot (the test
+## driver drives it; with a track, that one), --drift=0 (none). Any of them logs the run ("drift: ...").
+## The side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
 ## --drift=quest:bot (the whole quest plays itself: the call, the car put at the gate, the warm-up, the
-## qualifying and the final with the decent bot, every card pressed; "drift: quest over: ..."),
+## qualifying and the final with the test driver, every card pressed; "drift: quest over: ..."),
 ## --drift=final:bot (the same as a rematch: straight to the final).
 var drift_flag := ""
 var tapczan_log := false
@@ -478,6 +482,8 @@ var mlask_kebab := false
 ## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
 ## the race back to Kemal's on; =0: off, even with the setting on.
 var tajny_flag := ""
+## --tasting2: the test version of the tasting at the Palm, whatever DEV → "Degustacja 2.0" says.
+var tasting2 := false
 var start_kebab := -1
 ## Loop jobs-2: --courier-race[=N] (kebab order N, default 0, with the courier's challenge forced).
 var courier_race := false
@@ -549,6 +555,8 @@ var wet_hold := Vector2.INF
 var film_rain := "-"
 ## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
 var film_splash := "-"
+## --film-street=NAME[,shoot:CAMS.json:OUT]: data/film_street/NAME.json drawn at street level (film_street.gd) for reel takes; "" = off.
+var film_street := ""
 ## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
 var film_riders := false
 ## --film-cast: police, a taxi driver and a night crowd placed for reel takes (film_cast.gd, data/film_cast.json).
@@ -594,9 +602,8 @@ var _flag_controls := -1
 var _flag_pads := -1
 ## --handling=cruise|sport|grounded (or 0..2): the run drives that profile whatever the settings say.
 var _flag_handling := -1
-## The city objects plan, step 6: --collide=v1|soft|mid|firm, the car's collision answer
-## (collide_rules.gd; the car and traffic get it) for the run, over Settings → Świat → Zderzenia
-## (settings.gd `collide`, v1 by default); &"" when not given.
+## --collide=v1|soft|mid|firm|mid2 picks the collision answer for the run. The saved default
+## is Medium (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
 var _flag_collide := &""
 ## Beta values: --lane-assist=on|off overrides Settings → Jazda → Asysta pasa for the run; the
 ## lane's direction is looked up every LANE_EVERY s (lane_assist.gd).
@@ -1183,6 +1190,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
+		elif arg.begins_with("--film-street="):
+			film_street = arg.trim_prefix("--film-street=")
 		elif arg == "--film-riders":
 			film_riders = true
 		elif arg == "--film-cast":
@@ -1336,6 +1345,10 @@ func parse_with(args: PackedStringArray) -> void:
 			cow_flag = arg.trim_prefix("--cow=")
 		elif arg == "--cow-log":
 			cow_log = true
+		elif arg.begins_with("--speakers="):
+			speakers_flag = arg.trim_prefix("--speakers=")
+		elif arg == "--speakers-log":
+			speakers_log = true
 		elif arg.begins_with("--striker="):
 			striker_flag = arg.trim_prefix("--striker=")
 		elif arg == "--striker-log":
@@ -1577,6 +1590,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--mlask-kebab":
 			mlask_kebab = true
 			trend_log = true
+		elif arg == "--tasting2":
+			tasting2 = true
 		elif arg == "--tajny" or arg.begins_with("--tajny="):
 			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"
 		elif arg == "--zajac":

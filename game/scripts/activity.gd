@@ -426,6 +426,12 @@ func clear_target() -> void:
 		_mark.visible = false
 
 
+## The [pl, en] name of the run for QUESTS' NOW row, for an activity main.gd's `_quest_now` has no line of
+## its own for; [] = it has one, or nothing runs.
+func quest_name() -> Array:
+	return []
+
+
 func has_target() -> bool:
 	return _target != Vector3.INF
 
@@ -510,7 +516,8 @@ func offer_step(at: String, decision: String, source: String) -> void:
 		if at not in ["phone", "pin", "meet"] and (hud == null or not hud.card_is(self)):
 			return
 		_offered_phase = at
-		if at == "ring" and story_ring_shown.is_valid():
+		# START on the map opens the offer with no ring before it: it counts as one, so left unanswered he still calls back.
+		if (at == "ring" or (at == "offer" and source == "play_now")) and story_ring_shown.is_valid():
 			story_ring_shown.call(self)
 		elif at == "ring" or at == "offer":
 			QuestBook.StoryArc.present(wallet, invitation_id())

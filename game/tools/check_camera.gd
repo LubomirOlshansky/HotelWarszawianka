@@ -288,7 +288,20 @@ func _classic_sight() -> void:
 	_expect(FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top >= 0.7, "the closest zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top))
 
 
+## The sightseeing bus frames a sight wider than the player's zoom: worked out and drawn from one size, so the view is
+## as tall as it asked for at every step and the bus stays in it.
+func _shared_shot() -> void:
+	var cam := FollowCamera.new()
+	for v: float in FollowCamera.VIEWS:
+		var share := 66.0 / cam.start_from(v, true, false)
+		if share > 1.0:
+			var tall := cam.start_from(v, FollowCamera.is_shared(false, share), false) * share
+			_expect(absf(tall - 66.0) < 0.1, "a 66 m picture asked for at the %.0f m zoom is %.0f m tall" % [v, tall])
+	_expect(not FollowCamera.is_shared(false, 1.0) and FollowCamera.is_shared(true, 1.0), "the plain drive keeps the player's zoom, the bike doesn't")
+
+
 func _finish(size: float) -> void:
+	_shared_shot()
 	await _cancel_look()
 	await _street_views()
 	if _problems == 0:
@@ -429,6 +442,7 @@ func _street_views() -> void:
 	var open := cam.global_position.distance_to(car.global_position)
 	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
 	_expect(right.x > size.x, "a target behind on the right points off the right edge (%s)" % right)
+	_same_lamps(cam, sun, car)
 	eyes.release(cam, sun)
 	_expect(not eyes.on and cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.near, 1.0)
 			and is_equal_approx(sun.directional_shadow_max_distance, 900.0), "the orthographic camera comes back whole")
@@ -467,14 +481,40 @@ func _street_views() -> void:
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
-	_street_shaders(eyes, cam, sun, car)
+	await _street_shaders(eyes, cam, sun, car)
+	await _no_stop(cam, sun, car)
 	world.free()
+
+
+## The mesh of the car's light on the road is built when the view changes, not in every frame of it.
+func _same_lamps(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var eyes := EyeView.new()
+	var town := Paints.new()
+	town.building_material.shader = load(GpuQuirks.BUILDING)
+	town.flat_material.shader = load(GpuQuirks.GROUND)
+	car.lift_beams(false)
+	var from_above := car._night_beams.mesh
+	var low: Mesh = null
+	for i in 4:
+		eyes.release(cam, sun)
+		eyes.yaw_now(FollowCamera.VIEW_HIGH, 0.0, 0.0)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		if i == 0:
+			low = car._night_beams.mesh
+		_expect(car._low_lens and car._night_beams.mesh == low, "behind the car the light on the road is built anew in frame %d" % i)
+	for i in 2:
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		_expect(not car._low_lens, "from above the light on the road keeps the low view's shape")
+	_expect(low != from_above, "the low view's light on the road is the one from above")
 
 
 ## Behind the car the ground and the houses draw with the see-through tests left out (GpuQuirks.street_shader:
 ## the ghost, the deck ghost and the tunnel cut never open there, but every pixel paid for them), for today's GPUs and the
 ## old Adreno's copies; with the lens off they have their own shaders back, holes and all.
 func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	await eyes.prepare(Paints.new(), true)
 	for pair: Array in [[GpuQuirks.BUILDING, GpuQuirks.GROUND], [GpuQuirks.OLD_BUILDING, GpuQuirks.OLD_GROUND]]:
 		var town := Paints.new()
 		town.building_material.shader = load(pair[0])
@@ -489,6 +529,41 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 		eyes.release(cam, sun)
 		eyes.clear_trees(town, Vector3.ZERO)
 		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+
+
+## The switch to the view from behind never compiles its shaders on the spot (it stopped the Galaxy A56 for
+## 7.7 s, 2026-12-25): a launch that starts in the view from above does nothing for them and a switch keeps the
+## shaders from above; one that starts behind the car draws each once at the loading bar, and the view takes them.
+func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var town := Paints.new()
+	town.building_material.shader = load(GpuQuirks.BUILDING)
+	town.flat_material.shader = load(GpuQuirks.GROUND)
+	var drawn: Array[String] = []
+	for m: ShaderMaterial in [town.building_material, town.flat_material]:
+		m.changed.connect(_note_shader.bind(weakref(m), drawn))
+	var hidden := SubViewport.new()
+	hidden.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(hidden)
+	LoadYield.warm_view = hidden
+	for low: bool in [false, true]:
+		var eyes := EyeView.new()
+		await eyes.prepare(town, low)
+		_expect(drawn == ([] as Array[String]) if not low else drawn == (["lean", "own", "lean", "own"] as Array[String]),
+				"the launch %s the shaders of the view from behind (%s)" % ["gets ready" if low else "leaves alone", drawn])
+		_expect((hidden.render_target_update_mode == SubViewport.UPDATE_ONCE) == low, "the hidden city is drawn in them: %s" % low)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		for m: ShaderMaterial in [town.building_material, town.flat_material]:
+			_expect(m.shader.code.contains("#define STREET_LENS") == low, "the switch draws with shaders that are ready (started in the view: %s)" % low)
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		drawn.clear()
+	LoadYield.warm_view = null
+	hidden.free()
+
+
+func _note_shader(material: WeakRef, drawn: Array[String]) -> void:
+	drawn.append("lean" if (material.get_ref() as ShaderMaterial).shader.code.contains("#define STREET_LENS") else "own")
 
 
 ## A shader's code as a pass with STREET_LENS defined reads it.

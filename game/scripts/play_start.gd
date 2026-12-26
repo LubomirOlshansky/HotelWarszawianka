@@ -5,6 +5,7 @@ extends RefCounted
 ## Statics over main.gd (`m`), which owns the car, the helicopter and the jump (`_lane_spot`, `_free_car_spot`).
 
 const StoryQuests := preload("res://scripts/story_quests.gd")
+const Messages := preload("res://scripts/messages.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 
 ## How far from the start (m) a lane may be to stop the car on it: a ring job's order begins only in its ring
@@ -22,17 +23,34 @@ static func wire(m: Node) -> void:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
 
 
-## Offer `o` starts: a request by its own call or card (a car mission asked for from the air gets the car back
+## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the
+## full map with the posters and one line that says what to do. False when the map can't open now.
+static func first_choice(m: Node) -> bool:
+	m._open_full_map()
+	if not m.hud.full_map_open():
+		return false
+	var map: Control = m.hud.full_map
+	map.closed.connect(func() -> void: m.tajny.map_closed.call_deferred(), CONNECT_ONE_SHOT)  # after START has begun its mission
+	map.first_choice()
+	return true
+
+
+## Offer `o` starts: a friend's by their offer card, with no phone to answer first (START was the yes), another request
+## by its own (a car mission asked for from the air gets the car back
 ## first), one with a place at that place. The pin is set either way, so when the mission can't begin at once its
 ## place still shows; it goes by itself once the car is there (quest_lines.gd PIN_REACH).
 static func go(m: Node, o: Dictionary) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
 	var e: Dictionary = o["place"]
 	if e.is_empty():
 		if m.flying and str(o["kind"]) != "heli" and not put(m, Vector2(m.heli.global_position.x, m.heli.global_position.z), ANY_LANE):
 			_no_room(m)
 			return
 		print("play now: %s asked for" % o["id"])
-		if str(o["key"]) == "race":
+		if str(o["ask"].get("action", "")) == "story":
+			story(m, str(o["ask"]["story"]), func(id: String) -> bool: return m.stories.play_now(id, int(o["stage"]) > 0))
+		elif str(o["key"]) == "race":
 			m._call_rival_out(int(o["ask"].get("rung", -1)))
 		else:
 			m._on_quest_picked(o["ask"])
@@ -45,12 +63,26 @@ static func go(m: Node, o: Dictionary) -> void:
 		return
 	var ok := true
 	if group == "story":
+		m.missions.put_off()  # a rescue call still ringing would take the friend's card down with its own
 		ok = m.stories.greet_now(QuestBook.line_id(str(o["id"])))
 	elif group in ["trend", "mlask", "drop"]:
 		ok = m.trend_job.offer_at(group, at)
+	elif group == "crawl" and m.tapczan != null:
+		ok = m.tapczan.go_in()
 	elif m.jobs != null:
 		m.jobs.warm(at)
 	print("play now: %s at %.0f, %.0f%s" % [o["id"], at.x, at.y, "" if ok else " (waits)"])
+
+
+## Questline `id` begins by `how` (stories.start: QUESTS' CALL; stories.play_now: START), or a toast says why not.
+static func story(m: Node, id: String, how: Callable) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
+	var replaying: bool = m.stories.admitted(id, true)
+	if not bool(how.call(id)):
+		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
+	elif not replaying:
+		m.quest_pin = {}
 
 
 static func _no_room(m: Node) -> void:

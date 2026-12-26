@@ -52,6 +52,7 @@ signal opening_skipped
 ## The player put his call off with a button (first10.gd then offers two things to do close by).
 signal put_off
 
+const CollideRules := preload("res://scripts/collide_rules.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
@@ -69,8 +70,11 @@ const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
-const PalmTastingUi := preload("res://scripts/palm_tasting_ui.gd")
-const KemalWindowUi := preload("res://scripts/kemal_window_ui.gd")
+## The two pixel scenes, each loaded as it first opens, not with the game: check_load_memory.gd.
+const PALM_UI := "res://scripts/palm_tasting_ui.gd"
+## The test version (DEV → "Degustacja 2.0", settings.gd `tasting2`), loaded only when it is on.
+const PALM_UI2 := "res://scripts/palm_tasting2_ui.gd"
+const WINDOW_UI := "res://scripts/kemal_window_ui.gd"
 const Wallet := preload("res://scripts/wallet.gd")
 
 const SITE := Crowds.KEMAL_ID
@@ -225,6 +229,10 @@ var _win_queued_at := 0.0
 const WIN_HOLD_MAX := 90.0
 var _win_free := 0.0
 var _receipt_open := false
+## Opens the map on its three missions, false when it can't (play_start.gd `first_choice`, set by main.gd).
+var choose_on_map := Callable()
+## Another mission or none was picked on that map: his next call is the first the player hears of him, no "me again" (this session only).
+var _unheard := false
 ## Kebabulo's minimap dot is up (`_porsza_dot`).
 var _dot_on := false
 ## On for this run (the DEV setting or --tajny); `active`: and the save has the mission ahead.
@@ -312,8 +320,12 @@ var _fly_said := 0
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
 var _stand_ui: KebabStandUi
-var _palm_ui: PalmTastingUi
-var _window_ui: KemalWindowUi
+var _palm_ui: Node  ## palm_tasting_ui.gd, or the test version
+## () -> bool: settings.gd `tasting2`.
+var tasting2 := Callable()
+## DEV's GRAJ is playing the test version on its own: nothing of the story moves.
+var _trying := false
+var _window_ui: Node  ## kemal_window_ui.gd
 var _city_drawn: Callable
 var _hud_was := true
 var _banner_t := 0.0
@@ -628,6 +640,49 @@ func first_receipt_closed() -> void:
 		_win_ring_at = _played + AFTER_WIN
 
 
+## What the first receipt leads to (jobs.gd `opening_offer`; F 2026-12-26: on build 23 nobody who missed his call
+## reached minute ten): the map with three missions, his the big poster. {"quote", "line": [pl, en], "buttons",
+## "life"}, or {} when his call isn't owed or the chapter can't start now, and then the receipt stays plain and he rings.
+## `closing`: the job whose receipt it is. The pay and the owed call are saved before this is asked.
+func receipt_offer(closing: Object) -> Dictionary:
+	if not active or not idle() or saved != Saved.NONE or _win_ring_at == INF or calls_stopped(wallet.intro) \
+			or not choose_on_map.is_valid() or not handoff_ready.is_valid() or not bool(handoff_ready.call(StoryArc.TAJNY_KEY, closing)):
+		return {}
+	_beat("receipt", "shown")
+	return {"quote": w("receipt_saved"), "line": w("receipt_map"), "life": RING_LIFE, "buttons": PackedStringArray([_b("btn_choose")])}
+
+
+## The receipt's end, once its job is over: its button, or a player who just stood there, opens the map
+## (`choose_on_map`). One who drove off has chosen the road: he rings ten seconds later, as he always did.
+func receipt_answer(index: int) -> void:
+	if index < 0 and car != null and car.vel.length() * 3.6 > MOVING_KMH:
+		_beat("receipt", "expired")
+	else:
+		_beat("receipt", "map" if bool(choose_on_map.call()) else "blocked")
+
+
+## That map is closed. His START has his offer up by now and used the owed call; another mission, or the map closed for
+## a free drive, is the "later" of his call: he rings once more after a while.
+func map_closed() -> void:
+	if not idle() or _win_ring_at == INF:
+		return
+	_beat("receipt", "later")
+	wallet.hold_save()
+	_unheard = true
+	_present_like_ring()
+	_due = INF
+	_clear_win_call()
+	wallet.release_save()
+
+
+## What the ring's showing writes (story_quests.gd `_ring_shown`): presented, and his call back is armed.
+func _present_like_ring() -> void:
+	if story_ring_shown.is_valid():
+		story_ring_shown.call(self)
+	else:
+		StoryArc.present(wallet, StoryArc.TAJNY_KEY)
+
+
 ## While the first win or its follow-up holds the clock, no other clock counts.
 func win_call_tick() -> bool:
 	if wait_first.is_valid() and bool(wait_first.call()):
@@ -717,6 +772,15 @@ func call_now() -> bool:
 	return ring()
 
 
+## CONTINUE on his poster (story_quests.gd `play_now`): the job left in the middle, by QUIT or a closed app, goes on from
+## its saved stage as it does by itself after a launch; FLY or DRIVE is asked again while the way to Kemal's is ahead.
+func go_on() -> bool:
+	if not active or saved == Saved.NONE or phase != Phase.IDLE:
+		return false
+	resume_due = true
+	return call_now()
+
+
 ## Replay setup stays in memory. A restart returns to STORY with spent and earned money intact.
 func replay_call() -> bool:
 	return ring()
@@ -758,7 +822,7 @@ func _opening_resume(asked := false) -> void:
 	_free_t += 0.5
 	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
 		return
-	if _lends():
+	if lends_heli():
 		# The order is taken but the way to Kemal's is still ahead: the same two buttons again, not a silent start.
 		if asked or hud.offer_ok():
 			resume_due = false
@@ -802,7 +866,10 @@ func _ring_hook(chapter: String) -> Array:
 	if call_origin == CallOrigin.RETRY and chapter == StoryArc.TAJNY_KEY:
 		# He rings again after LATER: other words each time (story_quests.gd counts the calls).
 		var state: Variant = wallet.keep.get(StoryArc.RERING_KEY + chapter)
-		hook = w("ring_last" if state is Dictionary and int(state.get("n", 0)) > 0 else "ring_again")
+		if state is Dictionary and int(state.get("n", 0)) > 0:
+			hook = w("ring_last")
+		elif not _unheard:
+			hook = w("ring_again")
 	return StoryArc.prepend(hook, w("ring_heli")) if _earns_flight() else hook
 
 
@@ -813,13 +880,18 @@ func _earns_flight() -> bool:
 
 ## Kebabulo lends the helicopter for the way to Kemal's: the first run of chapter 1, by a player who can't
 ## fly yet, with the kebab still to buy. The unlock is untouched: it comes with the chapter.
-func _lends() -> bool:
+func lends_heli() -> bool:
 	return _earns_flight() and saved <= Saved.TAKEN and heli is FirstFlight.Heli and take_off.is_valid()
+
+
+## What START on his poster does (play_now.gd): lends the helicopter, or goes on from a saved stage (0: not begun).
+func poster_facts() -> Dictionary:
+	return {"loan": active and lends_heli(), "stage": int(saved) if active and saved < Saved.DONE else 0}
 
 
 ## GRAJ in STORY takes the offer unseen (activity.gd `answer_now`); the loan is a choice, so its card shows.
 func answer_now(before_start := Callable()) -> bool:
-	if phase != Phase.RING or not _lends():
+	if phase != Phase.RING or not lends_heli():
 		return super.answer_now(before_start)
 	if before_start.is_valid():
 		before_accept = before_start
@@ -828,7 +900,7 @@ func answer_now(before_start := Callable()) -> bool:
 
 func _offer() -> void:
 	super._offer()
-	_loan_card = phase == Phase.OFFER and _lends()
+	_loan_card = phase == Phase.OFFER and lends_heli()
 	if _loan_card:
 		hud.set_card_ticket({"gold": true})
 
@@ -845,7 +917,7 @@ func card_pressed(index: int) -> void:
 
 
 func _offer_card() -> Dictionary:
-	if _lends():
+	if lends_heli():
 		return {"title": _chapter_words("offer_title"), "body": w("offer_loan" if saved == Saved.NONE else "offer_loan_taken"),
 				"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_loan_fly"), _b("btn_loan_drive")])}
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
@@ -1011,7 +1083,7 @@ static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
 ## (heli_visitor.gd), and goes when the car has left it behind. Four times a second.
 func _visit() -> void:
 	if _visitor == null:
-		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and _lends():
+		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and lends_heli():
 			_visitor = HeliVisitor.new()
 			_visitor.name = "HeliVisitor"
 			_world.add_child(_visitor)
@@ -1521,6 +1593,7 @@ func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
 	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
+			and car.last_hit_own > CollideRules.IMPACT_SPEED \
 			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:
 		_race_say("race_bump")
 
@@ -1572,8 +1645,19 @@ func _taste() -> void:
 	grade = grade_of(dish, _bag_t / WARM, bumps, cam, pour)
 	_beat("palm", "%.1f" % grade)
 	step = "taste"
+	_open_palm(tasting_spec())
+	_beat("tasting")
+
+
+## The livestream on screen with `spec`: the game's, or the test version when DEV's switch is on
+## (`test`: always the test version). The city's 3D off, the car held.
+func _open_palm(spec: Dictionary, test := false) -> void:
+	var path := PALM_UI2 if test or (tasting2.is_valid() and bool(tasting2.call())) else PALM_UI
+	if _palm_ui != null and (_palm_ui.get_script() as GDScript).resource_path != path:
+		_palm_ui.queue_free()
+		_palm_ui = null
 	if _palm_ui == null:
-		_palm_ui = PalmTastingUi.new()
+		_palm_ui = (load(path) as GDScript).new()
 		_palm_ui.name = "PalmTasting"
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_palm_ui)
@@ -1583,9 +1667,20 @@ func _taste() -> void:
 	_palm_ui.cue = func(n: String) -> void:
 		if hud != null:
 			hud.cue(n)
+	_trying = test
 	_hold_world(true)
-	_palm_ui.open(tasting_spec())
-	_beat("tasting")
+	_palm_ui.open(spec)
+
+
+## DEV → "Degustacja 2.0 · GRAJ": the test version at once, with a made-up good run; the story, the
+## save and the statistics are not touched. Not during a mission's run.
+func try_tasting() -> void:
+	if phase == Phase.RUN or (_palm_ui != null and _palm_ui.inside):
+		return
+	var spec := tasting_spec()
+	spec.merge({"grade": 9.4, "grade_label": grade_text(9.4), "roast": w("roast_fine"), "keys": true,
+			"bumps": 1, "cool": 0.2, "pour": "good", "cam": true}, true)
+	_open_palm(spec, true)
 
 
 ## What the livestream shows, from this run: his lines, the grade and its roast, the order, the
@@ -1605,9 +1700,16 @@ func tasting_spec() -> Dictionary:
 		"badge": b[0] if not b.is_empty() else [],
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
-		"light": PalmTastingUi.light_of(clock_node),
+		"light": load(PALM_UI).light_of(clock_node),
 		"go": w("race_card"),
 		"go_btn": w("btn_race"),
+		# the test version's facts (palm_tasting2_ui.gd)
+		"bumps": bumps,
+		"cool": _bag_t / WARM,
+		"pour": pour,
+		"bribe_line": w("dzemini_roast") if bribe == 2 else (w("quiet") if bribe == 1 else []),
+		"keys": flight_opens(false, wallet.intro if wallet != null and "intro" in wallet else {},
+				wallet.jobs if wallet != null and "jobs" in wallet else {}),
 	}
 
 
@@ -1623,6 +1725,9 @@ func _close_palm() -> void:
 ## never showed that card long enough to read, so Kebabulo's short briefing card comes first.
 func _palm_done(r: Dictionary) -> void:
 	_hold_world(false)
+	if _trying:
+		_trying = false
+		return
 	if phase != Phase.RUN or stage != Stage.TASTE:
 		return
 	var roast := roast_of(_bag_t / WARM, bumps, cam, grade, pour)
@@ -2082,7 +2187,7 @@ func _payoff(player_first: bool) -> void:
 func _open_window() -> void:
 	step = "slap"
 	if _window_ui == null:
-		_window_ui = KemalWindowUi.new()
+		_window_ui = (load(WINDOW_UI) as GDScript).new()
 		_window_ui.name = "KemalWindow"
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_window_ui)
@@ -2113,7 +2218,7 @@ func window_spec() -> Dictionary:
 		"respect": RESPECT if first_finish else 0,
 		"badges": badges(),
 		"leak": w("leak") if bribe == 1 else [],
-		"light": PalmTastingUi.light_of(clock_node),
+		"light": load(PALM_UI).light_of(clock_node),
 	}
 
 
@@ -2177,7 +2282,9 @@ func _window_done(r: Dictionary) -> void:
 	_beat("paragon")
 	var intro: Dictionary = wallet.intro if wallet != null and "intro" in wallet else {}
 	var jobs: Dictionary = wallet.jobs if wallet != null and "jobs" in wallet else {}
-	var body := next_body(w("next_body"), w("next_free"), intro, jobs)
+	# The clear that opens the helicopter says it is free flight from here: the flight to Kemal's flew itself.
+	var body := next_body(w("heli_next_body" if opens_flight else "next_body"),
+			w("heli_next_free" if opens_flight else "next_free"), intro, jobs)
 	if _next_id != "" and (not handoff_ready.is_valid() or not handoff_ready.call(_next_id, self)):
 		handoff_step(_next_id, "blocked")
 		body = handoff_unavailable(_next_id)

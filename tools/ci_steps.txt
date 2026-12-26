@@ -72,6 +72,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+collisionbench       quick
 cornerrules          quick
 cost                 smoke
 couriers             quick
@@ -98,8 +99,11 @@ districts            quick
 drape                ground
 drift                quick
 drift-event          quick
+drift-free           quick
+drift-free-run       smoke     slow
 drift-quest          smokelong slow
-drift-run            runs      slow
+drift-tracks-a       quick
+drift-tracks-b       quick
 drive                roads
 drive-prebuilt       smoke     slow
 drivelog             smoke     slow
@@ -114,6 +118,7 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
+filmstreet quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
@@ -216,7 +221,8 @@ packs                quick
 padel                quick
 padel3dathletes      quick
 padel3dbalance       quick
-padel3dbalancefull   local     slow
+padel3dbalance-quickfull   local     slow
+padel3dbalance-storyfull   local     slow
 padel3dbudget        quick
 padel3dcamera        quick
 padel3dcontrols      quick
@@ -278,6 +284,7 @@ ram                  runs
 ratuszhub            quick
 rave                 quick
 realcarbench         quick
+reelcheck            quick
 reeltraffic          quick
 refs-store           quick
 rescueplay           quick
@@ -316,6 +323,7 @@ smooth               quick
 softthings           smoke
 solids               smoke
 sounds               quick
+speakerlift          quick
 spec                 quick
 spiremotion          quick
 splash               local     slow

@@ -210,6 +210,7 @@ func _run() -> void:
 			break
 	_landing_spot(traffic)
 	_ghosted_body_reuse(traffic)
+	await _check_mid2_aftermath(traffic, g)
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
@@ -732,10 +733,27 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 			problems.append("spawn paint digest differs from the parent " + digests[1])
 		if repeat == 0:
 			first = digests[1]
+			_check_unseen_parked(traffic)
 		elif digests[1] != first:
 			problems.append("same-seed traffic looks diverged after pool reuse")
 		traffic.free()
 	print("traffic spawn digest %s; same-seed paint digest %s" % [PARENT_SPAWN_DIGEST, first])
+
+
+## A lane held by an unseen parked car (ev_tow.gd `_hold_lane`) gives its driver back: each one kept made the
+## pool smaller until the street had no cars.
+func _check_unseen_parked(traffic: Traffic) -> void:
+	var free := traffic._free.size()
+	for i in 5:
+		var d := traffic.add_parked_car(0, traffic.graph.e_len[0] * 0.5, Vector3.ZERO, 0.0, 0, 1, Color.GRAY)
+		if d == null:
+			problems.append("no parked car to hold a lane with")
+			return
+		d.ghost = true
+		d.visible = false
+		traffic.drop_parked(d)
+	if traffic._free.size() != free:
+		problems.append("five unseen parked cars took %d drivers out of the pool" % (free - traffic._free.size()))
 
 
 func _spawn_digests(traffic: Traffic) -> PackedStringArray:
@@ -2415,6 +2433,7 @@ func _ghosted_body_reuse(traffic: Traffic) -> void:
 	traffic.body_released.connect(car.release_traffic_body)
 	var old := Traffic.Driver.new()
 	old.pos = traffic.player_pos
+	old.v = 12.0
 	traffic.player_on_road = true
 	traffic.drivers().assign([old])
 	traffic._bodies_step(0.0)
@@ -2431,16 +2450,132 @@ func _ghosted_body_reuse(traffic: Traffic) -> void:
 			problems.append("C02 a driver keeping its collider lost its ghost exception")
 		var next := Traffic.Driver.new()
 		next.pos = old.pos + Vector3.RIGHT
+		next.yaw = PI / 2.0
+		next.back_v = 3.0
 		old.pos.x += Traffic.BODY_RANGE * 2.0
 		traffic.drivers().append(next)
 		traffic._bodies_step(0.0)
 		if traffic._body_driver[slot] != next or car.get_collision_exceptions().has(body) \
 				or car._ghosted.has(body) or car._bump_episodes.has(body.get_instance_id()):
 			problems.append("C02 recycled traffic body kept the previous driver's contact state")
+		if not body.contact_velocity.is_equal_approx(Vector3.RIGHT * next.back_v):
+			problems.append("C01 recycled traffic body did not publish the new driver's backing velocity")
+		# H04 (hunt 26 Dec): a car still parked but steered out of its driveway moves; its body says so.
+		next.back_v = 0.0
+		next.parked = true
+		next.v = 4.2
+		traffic._bodies_step(0.0)
+		if not body.contact_velocity.is_equal_approx(Vector3(-sin(next.yaw), 0.0, -cos(next.yaw)) * 4.2):
+			problems.append("H04 a parked car pulling out published no velocity (a light touch read as a crash)")
+		next.v = 0.0
+		traffic._bodies_step(0.0)
+		if not body.contact_velocity.is_zero_approx():
+			problems.append("H04 a parked car at rest published a velocity")
 	traffic.player_on_road = false
 	traffic._bodies_step(0.0)
 	traffic.drivers().clear()
 	car.free()
+
+
+## A side hit uses the contact's incoming speed even with a zero render sample. Exercise the
+## pooled collider, the draw buffer and recovery in the same physics pose, then try a bus.
+func _check_mid2_aftermath(traffic: Traffic, g: LaneGraph) -> void:
+	const DT := 1.0 / 60.0
+	var d := Traffic.Driver.new()
+	for e in g.e_len.size():
+		if g.e_len[e] > 80.0 and g.e_lanes[e] > 1 and g.e_bridge[e] == 0 and g.e_cf[e] == 0:
+			d.edge = e
+			break
+	if d.edge < 0:
+		problems.append("Mid2 no open two-lane test edge")
+		return
+	d.s = g.e_len[d.edge] * 0.5
+	var p := g.point_at(d.edge, d.s, g.lane_offset(d.edge, 0))
+	d.pos = Vector3(p.x, g.height(d.edge, d.s), p.y)
+	var dir := g.direction(d.edge, d.s)
+	d.yaw = atan2(-dir.x, -dir.y)
+	d.slot = 0
+	traffic.player_pos = d.pos
+	traffic.player_vel = Vector3.ZERO
+	traffic.player_on_road = true
+	traffic.collide = Traffic.CollideRules.MID2
+	traffic.drivers().assign([d])
+	traffic._bodies_step(0.0)
+	var slot := traffic._body_driver.find(d)
+	var body := traffic._bodies[slot]
+	var basis := body.global_basis
+	var point := body.global_position - basis.x - basis.z
+	traffic._on_mover_contact(body, 12.0, basis.x * 12.0, -basis.x, point)
+	if d.hit_slide <= 0.0 or d.hit_flash <= 0.0:
+		problems.append("Mid2 ignored the pre-move contact velocity")
+	var peak_yaw := 0.0
+	var peak_shift := 0.0
+	var return_speed := 0.0
+	var done := 0.0
+	for tick in 180:
+		traffic._bodies_step(DT)
+		peak_yaw = maxf(peak_yaw, absf(d.hit_yaw))
+		peak_shift = maxf(peak_shift, absf(d.hit_offset))
+		if d.hit_flash == 0.0:
+			return_speed = maxf(return_speed, d.hit_velocity.length())
+		if tick == 15:
+			traffic._write()
+			var buf := traffic._buf[Traffic.Kind.CAR]
+			if not body.global_basis.z.is_equal_approx(Vector3(buf[2], buf[6], buf[10])):
+				problems.append("Mid2 drawn and collidable hit yaw differ")
+		if traffic._hit_drivers.is_empty():
+			done = (tick + 1) * DT
+			break
+	if peak_yaw <= 0.0 or peak_yaw > PI / 6.0 or peak_shift <= 0.0 or peak_shift > 2.0 \
+			or return_speed > 2.501 or done <= 0.0 or done > 2.5:
+		problems.append("Mid2 hit pose did not stay within its yaw, offset or recovery limits")
+	d.v = 10.0
+	traffic._on_mover_contact(body, 0.5, -basis.z * 10.5, basis.z, point, false)
+	if not is_equal_approx(d.v, 10.2) or not traffic._hit_drivers.is_empty() or d.hit_flash != 0.0:
+		problems.append("Mid2 light rear pressure must transfer speed without starting another reaction")
+	# Hunt 26 Dec (guided race seed 1, a 1.1 s stall): a car rammed square from behind swerves
+	# out of the player's way in Mid2 as in Medium, on the first hit and while it is pushed, and
+	# is not pushed down the road into the queue ahead.
+	for began: bool in [true, false]:
+		d.slide = 0.0
+		traffic._clear_hit(d)
+		traffic.player_pos = body.global_position + basis.z * 4.4
+		traffic.player_vel = -basis.z * 18.0
+		traffic._on_mover_contact(body, 8.0, -basis.z * 18.0, basis.z, body.global_position + basis.z * 2.2, began)
+		if d.slide == 0.0 or absf(d.slide) > Traffic.SHOVE_SLIDE:
+			problems.append("Mid2 square rear %s did not swerve the car aside (slide %.2f m/s)" % ["hit" if began else "push", d.slide])
+	d.slide = 0.0
+	traffic._clear_hit(d)
+	traffic.player_pos = d.pos
+	traffic.player_vel = Vector3.ZERO
+	var obstacle := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 2.0, 8.0)
+	shape.shape = box
+	obstacle.add_child(shape)
+	root.add_child(obstacle)
+	obstacle.global_transform = Transform3D(basis, body.global_position + basis.x * (d.size.x * 0.5 + 0.6))
+	await physics_frame
+	traffic._on_mover_contact(body, 12.0, basis.x * 12.0, -basis.x, body.global_position - basis.x)
+	for tick in 12:
+		traffic._bodies_step(DT)
+	if d.hit_offset <= 0.0 or d.hit_offset > 0.16:
+		problems.append("Mid2 world probe must allow the free part of a shove and stop at the obstacle (offset %.3f m)" % d.hit_offset)
+	obstacle.free()
+	traffic._clear_hit(d)
+	d.kind = Traffic.Kind.BUS
+	d.v = 10.0
+	traffic._bodies_step(0.0)
+	traffic._on_mover_contact(body, 20.0, -basis.z * 30.0, basis.z, point)
+	if not body.get_meta(&"heavy") or d.v != 10.0 or d.hit_flash != 0.0 or not traffic._hit_drivers.is_empty():
+		problems.append("Mid2 shoved a heavy bus")
+	traffic.collide = Traffic.CollideRules.V1
+	traffic.player_on_road = false
+	traffic._bodies_step(0.0)
+	traffic.drivers().clear()
+	print("traffic bodies: Mid2 peak %.2f m / %.1f°, recovered in %.2f s (%.2f m/s return), bus stays put" % [
+		peak_shift, rad_to_deg(peak_yaw), done, return_speed])
 
 
 ## Spokojna has a progress-neutral portal, and a shorter portal which would award progress.
@@ -4965,18 +5100,18 @@ func _check_bump_recovery(traffic: Traffic) -> void:
 	traffic.bumped_driver.connect(reaction)
 	var body := traffic._bodies[body_id]
 	var bump_clock := traffic.graph.clock
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
-	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.FULL_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT, Traffic.FULL_HIT)
 	var recover := d.nervous_stop_until
 	if d.move_state != Manners.Move.DISPLACED or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
 		problems.append("bump: a shove did not interrupt a committed move and retain the physical occupancy")
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.BRUSH_HIT)
-	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
-	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.BRUSH_HIT)
+	traffic.on_player_bump(body, Traffic.BRUSH_HIT, Traffic.BRUSH_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.FULL_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT, Traffic.FULL_HIT)
 	var b := d.slot * 16
 	traffic._write()
 	if not (int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK) \
@@ -5170,6 +5305,18 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 		stops[off] = tram.v
 	if float(stops[2.8]) > 0.01 or float(stops[4.5]) < 0.5:
 		problems.append("review 13 Dec: tram vs a player across the rails (2.8 m off: v %.2f, 4.5 m off: v %.2f)" % [stops[2.8], stops[4.5]])
+	# The sightseeing bus is 8 m long: at 4.5 m its nose is on the rails.
+	var car_size := trams.player_size
+	trams.player_size = Vector2(2.3, 8.0)
+	tram.s = 998.2
+	tram.v = 8.0
+	tram.sweep.clear()
+	trams._pose(tram)
+	trams.player_pos = Vector3(194.25 + 4.5, 0.0, 1.6)
+	trams._move(tram, 1.0 / 60.0)
+	if tram.v > 0.01:
+		problems.append("a tram drives into the sightseeing bus's nose (v %.2f)" % tram.v)
+	trams.player_size = car_size
 	# A distant player leaves the sweep empty (no box test far from the tram).
 	tram.s = 998.2
 	tram.v = 8.0

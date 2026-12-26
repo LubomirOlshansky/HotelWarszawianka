@@ -60,6 +60,23 @@ can be mended (the camera looks across the ring and stops following the nose). *
 offer and on the result, with its own best time, because the barrel is easier there. This is a judgement from the street's shape and
 other games; what F prefers after driving both decides.
 
+## Round 2: how others keep a slide friendly
+
+Asked for by F on 26 December: interesting in moderation, not hardcore, clear rules. Read and watched for the second version.
+
+- *#DRIVE Rally*: slides are easy to start and to catch, and that is what players like; what they miss is something at stake [5].
+  So our slide stays kind, and the medals got harder instead: gold 1:14, silver 1:35, bronze 2:00.
+- *Rush Rally Origins*: bends are shown by signs, a tap of the brake steps the tail out, a mistake costs seconds and not the run [9].
+  So a touched barrel costs time, a missed one shows the way back, and the sign says BRAKE while there is still room for it.
+- *Drift King*'s maker: a slide feels right when the car keeps turning with the wheel but its way lags behind, with grip coming
+  back smoothly rather than at once [10]. This is what `rally_drive.gd` does; its numbers did not change.
+- *Need for Speed Heat*'s makers: entering, holding and leaving a slide are three separate things to tune, and leaving it must not
+  throw the car the other way [11].
+- Clips of the real Karowa: concrete blocks with a few cloths, steel rails before the people, plain striped drums, marshals in
+  orange, hardly any flags, thick white smoke at the barrel. The dressing follows them.
+
+The computer driver, at four levels of grip, needed 1:10 to 1:24; that is where the medal times come from.
+
 ## Sources
 
 1. jalopnik.com/how-a-small-change-in-camera-angle-completely-transform-1849152549 (press, 2022).
@@ -70,3 +87,6 @@ other games; what F prefers after driving both decides.
 6. news.softpedia.com, DiRT 3 gymkhana diary (one player).
 7. creativebloq.com, the making of Sega Rally (interview with its makers).
 8. barborka.pl/program-rajdu (organiser), v10.pl and radio-dtr.live (reports).
+9. nintendolife.com/reviews/switch-eshop/rush_rally_origins (press).
+10. mellowarpeggiation.itch.io/drift-king/devlog/576431/drift-mechanics-deep-dive (its maker).
+11. ea.com/games/need-for-speed/need-for-speed-heat/news/under-the-hood-the-handling-model (its makers).

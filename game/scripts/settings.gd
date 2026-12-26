@@ -39,7 +39,7 @@ const TRAFFIC_NAMES := ["Almost empty", "Low", "Normal", "Busy"]
 const TRAFFIC_KEYS := ["empty", "low", "normal", "busy"]
 ## The default for a fresh save: Low (F, 2026-11-01: the default was too heavy). Saves keep their choice.
 const DEFAULT_TRAFFIC := 1
-## How many collision presets the `collide` row has (collide_rules.gd PRESETS: v1, soft, mid, firm;
+## How many collision presets can be saved (collide_rules.gd PRESETS: v1, soft, mid, firm;
 ## not preloaded here: settings.gd is loaded before the title shows, check_boot.gd).
 const COLLIDE_PRESETS := 4
 
@@ -66,6 +66,7 @@ const AUTO := -1
 const HIGH := 2
 const ULTRA := 3
 const EXPERIMENTAL := 4
+const BLOCKS := 5            ## tiers.gd BLOCKS
 var quality := AUTO
 ## Perf thread (2026-11-19): Experimental is saved like any level. quality_keep.gd sets this before a
 ## launch at Experimental and clears it after 10 s of frames; a launch that finds it still set (the
@@ -78,6 +79,10 @@ var image_full := false
 ## Perf thread (2026-11-23): Auto's level steps down by this many after sessions that struggled, and
 ## back up one after DROP_CALM calm sessions (quality_keep.gd); `auto_calm` counts those.
 var auto_drop := 0
+## Auto and the Blocks level (quality_keep.gd `_auto_verdict`): 1 after a session that struggled at Low (Auto draws
+## blocks, tiers.gd `wants_blocks`), -1 once calm sessions on blocks earned Low another try, 2 when that struggled
+## too: blocks until the next build.
+var auto_blocks := 0
 ## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
 ## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
 var load_bar: Dictionary = {}
@@ -121,7 +126,7 @@ var ghost_scale := 1.0
 ## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
 ## race alone and load no 3D asset.
 var chairs_3d := true
-## The street races' starts on the map and in the street (closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
+## The closed street races' starts on the map and in the street (not the rally's, which is every player's, rally.gd FOR_ALL; closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
 ## Races on the map", key "race_spots". Off: only we test them, no player meets one (F, 2026-12-24).
 var race_spots := false
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
@@ -144,6 +149,9 @@ var test_device := false
 ## story PR 2 (F: "Tajny klient ON for everyone"), saved under "tajny_on" so an older file's "tajny"
 ## off (the old default) does not keep it off.
 var tajny := true
+## F 2026-12-26: DEV → "Degustacja 2.0": the tasting at the Palm in its test version
+## (palm_tasting2_ui.gd) instead of palm_tasting_ui.gd. Off by default, key "tasting2".
+var tasting2 := false
 ## The 3D padel court beside the pixel one (padel_door.gd offers_3d), DEV → "Padel 3D": AUTO (-1, on
 ## where the graphics run at High or better, the pixel match alone on weaker phones), 0 off, 1 on.
 ## Saved as "padel_3d_mode" so the old on/off key (off by default) does not hold it off.
@@ -283,9 +291,12 @@ func load_file() -> void:
 		classic_follow = false
 	traffic = clampi(int(cfg.get_value("world", "traffic", traffic)), 0, TRAFFIC.size() - 1)
 	quality = clampi(int(cfg.get_value("world", "quality", quality)), AUTO, EXPERIMENTAL)
+	if quality == 0 and bool(cfg.get_value("world", "blocks", false)):
+		quality = BLOCKS
 	quality_pending = bool(cfg.get_value("world", "quality_pending", false))
 	image_full = bool(cfg.get_value("display", "image_full", false))
 	auto_drop = clampi(int(cfg.get_value("world", "auto_drop", 0)), 0, 3)
+	auto_blocks = clampi(int(cfg.get_value("world", "auto_blocks", 0)), -1, 2)
 	auto_calm = maxi(int(cfg.get_value("world", "auto_calm", 0)), 0)
 	auto_rise = clampi(int(cfg.get_value("world", "auto_rise", 0)), 0, 1)
 	auto_smooth = maxi(int(cfg.get_value("world", "auto_smooth", 0)), 0)
@@ -313,6 +324,7 @@ func load_file() -> void:
 		quality_pending = false
 		image_full = false
 		auto_drop = 0
+		auto_blocks = 0
 		auto_calm = 0
 		auto_base = -1  # quality_keep.gd then forgets the rest too
 		load_bar = {}
@@ -342,6 +354,7 @@ func load_file() -> void:
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
+	tasting2 = bool(cfg.get_value("debug", "tasting2", tasting2))
 	padel_3d = clampi(int(cfg.get_value("debug", "padel_3d_mode", 1 if bool(cfg.get_value("debug", "padel_3d", false)) else AUTO)), AUTO, 1)
 	promo_shots = PackedStringArray(cfg.get_value("debug", "promo_shots", promo_shots))
 	zone_cap = bool(cfg.get_value("game", "zone_cap", zone_cap))
@@ -400,7 +413,10 @@ func save() -> void:
 	cfg.set_value("controls", "pads_default", 1)
 	cfg.set_value("controls", "classic_default", 1)
 	cfg.set_value("world", "traffic", traffic)
-	cfg.set_value("world", "quality", quality)
+	# Blocks is kept as Low and a key of its own: a build without it would take 5 for Max, on the weakest phones.
+	cfg.set_value("world", "quality", 0 if quality == BLOCKS else quality)
+	cfg.set_value("world", "blocks", quality == BLOCKS)
+	cfg.set_value("world", "auto_blocks", auto_blocks)
 	cfg.set_value("world", "quality_pending", quality_pending)
 	cfg.set_value("display", "image_full", image_full)
 	cfg.set_value("world", "auto_drop", auto_drop)
@@ -434,6 +450,7 @@ func save() -> void:
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
+	cfg.set_value("debug", "tasting2", tasting2)
 	cfg.set_value("debug", "padel_3d_mode", padel_3d)
 	cfg.set_value("debug", "promo_shots", promo_shots)
 	cfg.set_value("game", "zone_cap", zone_cap)

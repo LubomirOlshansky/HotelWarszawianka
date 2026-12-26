@@ -114,9 +114,10 @@ const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
-## phone; this session only, never saved).
+## phone; this session only, never saved). F 2026-12-25: Klocki, the city as blocks for the weakest phones, last
+## because it is another look, not a step above Max (tiers.gd BLOCKS).
 const QUALITY := [["Auto", "auto"], ["Niska", "Low"], ["Średnia", "Medium"], ["Wysoka", "High"], ["Ultra", "Ultra"],
-		["Maks", "Max"]]
+		["Maks", "Max"], ["Klocki", "Blocks"]]
 ## Perf thread (F 2026-11-20): the 3D image, the pixel look's own (x2 on a phone) or the screen's own
 ## pixels (settings.gd image_full, tiers.gd full_image).
 const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
@@ -152,7 +153,7 @@ const HANDLING := [["Zwykle", "Arcade"], ["Realnie", "Grounded"]]
 const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
-const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"], ["Mid2", "Mid2"]]
 ## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
 ## at the target, none (the third option is ON_OFF's "Wył." / "Off", added where the row is built, so
 ## the Polish words stay inside the architecture check's band).
@@ -924,8 +925,7 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("bench", 1))
 	perf_row.add_child(bench)
-	# Bokiem na Narodowym's grey box (drift_stadium.gd, critique-drift.md 4): the drift practice on
-	# the stadium floor, so F can hold it on the phone before the quest exists.
+	# Bokiem na Narodowym's practice (drift_stadium.gd) without the quest, to try the car on a phone.
 	var drift := _word_button("BOKIEM", "DRIFT")
 	drift.name = "drift"
 	drift.pressed.connect(func():
@@ -987,7 +987,20 @@ func _dev_page(body: Control) -> Control:
 	_segments(tests[3], "tajny", ON_OFF)
 	_heading(tests[4], "Padel 3D", "3D padel")
 	_segments(tests[4], "padel_3d", AUTO_OFF_ON)
-	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "padel_3d"]:
+	# F 2026-12-26: the test version of the tasting at the Palm (palm_tasting2_ui.gd): the switch for the
+	# mission, GRAJ plays it at once.
+	_heading(tests[4], "Degustacja 2.0 (test)", "Tasting 2.0 (test)")
+	var tasting_row := HBoxContainer.new()
+	tasting_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	tests[4].add_child(tasting_row)
+	_segments(tasting_row, "tasting2", ON_OFF)
+	var taste := _word_button("GRAJ", "PLAY")
+	taste.name = "tasting2_play"
+	taste.pressed.connect(func():
+		close()
+		changed.emit("tasting2_play", 1))
+	tasting_row.add_child(taste)
+	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "tasting2", "padel_3d"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
 	show_dev_group(dev_group)

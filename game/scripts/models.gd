@@ -19,6 +19,7 @@ extends RefCounted
 ## hatch, a saloon, an estate and an SUV share one draw call. A part one shape doesn't
 ## have shrinks to a point in that shape (Shape.hide()).
 
+const Tiers := preload("res://scripts/tiers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Ogorek := preload("res://scripts/ogorek.gd")  # the sightseeing bus
@@ -625,9 +626,10 @@ static func glow_material() -> ShaderMaterial:
 ## two near lobes that merge into one beam and the tail streaks start under the rear lamps.
 ## With `twin` (traffic), the same two lobes and two tail streaks from the rear corners
 ## (F, 2026-12-10: other cars had a round red blob, ours two streaks).
+## Without `lobes` it is one fan that swells slowly, for a lens behind the car.
 ## The shader lifts the mesh over the road layers.
 static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true,
-		peak := 0.42, player_lamps: Mesh = null, twin := false) -> ArrayMesh:
+		peak := 0.42, player_lamps: Mesh = null, twin := false, lobes := true) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if player_lamps != null or twin:
@@ -642,8 +644,8 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 		var distance := t * reach
 		var row := []
 		var half_w := spread + 0.35 + distance * 0.3
-		var along := smoothstep(0.0, 0.18, t) * pow(1.0 - t, 1.6)
-		var near := 1.0 - smoothstep(3.0, 6.5, distance) if player_lamps != null or twin else 0.0
+		var along := smoothstep(0.0, 0.18 if lobes else 0.5, t) * pow(1.0 - t, 1.6 if lobes else 1.1)
+		var near := 1.0 - smoothstep(3.0, 6.5, distance) if lobes and (player_lamps != null or twin) else 0.0
 		for j in cols + 1:
 			var u := float(j) / cols * 2.0 - 1.0
 			var p := Vector3(u * half_w, y, -half_length - 0.2 - distance)
@@ -1188,6 +1190,28 @@ static func _traffic_vehicle(s: Shape, p: Dictionary, paint: Array, size: Vector
 ## Loop 2c: traffic.gd's mesh for a kind (0 cars, 1 taxis, 2 vans, 3 the bus): a family of the
 ## shapes in TRAFFIC[kind], in that order.
 static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
+	var mesh := _traffic_mesh(kind, rich)
+	return blocky(mesh, 4, BLOCK_VAN) if kind == 2 else blocky(mesh)
+
+
+static var _blocky: Dictionary[ArrayMesh, ArrayMesh] = {}
+const BLOCK_CAR := Vector3(0.36, 0.34, 0.40)
+const BLOCK_VAN := Vector3(0.5, 0.5, 0.5)
+const BLOCK_PLAYER := Vector3(0.3, 0.3, 0.32)
+
+
+## A vehicle as the Blocks level (tiers.gd) draws it, made once a mesh; the mesh itself on every other level.
+## `shapes`: how many of a family's outlines matter there (block_city.gd vehicle()).
+static func blocky(mesh: ArrayMesh, shapes := 1, cell := BLOCK_CAR) -> ArrayMesh:
+	if not Tiers.blocks:
+		return mesh
+	if not _blocky.has(mesh):
+		# loaded here: block_city.gd preloads this script
+		_blocky[mesh] = load("res://scripts/block_city.gd").vehicle(mesh, cell, shapes)
+	return _blocky[mesh]
+
+
+static func _traffic_mesh(kind: int, rich: bool) -> ArrayMesh:
 	match kind:
 		0:
 			if _car_bodies.has(rich):
@@ -1812,7 +1836,7 @@ static func bus_mesh(rich: bool = rich_road) -> ArrayMesh:
 	if not _bus_bodies.has(rich):
 		_bus_bodies[rich] = family([bus_shape(BUS_ARTIC, rich), bus_shape(BUS_SOLO, rich), bus_shape(BUS_FIRE, rich),
 				bus_shape(BUS_LORRY, rich)])
-	return _bus_bodies[rich]
+	return blocky(_bus_bodies[rich], 3, BLOCK_VAN)   # no lorry there (lorries.gd wants)
 
 
 ## The BUS family's shapes: the articulated bus, the solo bus and (road life stage 3) the fire
@@ -2017,7 +2041,7 @@ static func _fire_engine(s: Shape, rich: bool) -> void:
 static func police_mesh(rich: bool = rich_road) -> ArrayMesh:
 	if not _police_bodies.has(rich):
 		_police_bodies[rich] = family([_police(0, rich), _police(1, rich), _police(2, rich), _police(3, rich)])
-	return _police_bodies[rich]
+	return blocky(_police_bodies[rich], 4)
 
 
 ## Shape `which` of the police family: 0 the patrol estate, 1 the guards' car, 2 the ambulance,
@@ -2272,7 +2296,7 @@ static func parked_mesh() -> ArrayMesh:
 	var mesh := family(shapes, 0.0)
 	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
 	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
-	return mesh
+	return blocky(mesh)
 
 
 ## One parked outline (PARKED_OUTLINES) in its plain vertex colours, for a place that dresses a car up
@@ -2353,6 +2377,10 @@ static func has_rich_body(kind: String) -> bool:
 static func player_meshes(paint: Array, stripes: Array, kind := "player", wing := false,
 		rich: bool = rich_road, roof := "") -> Array[ArrayMesh]:
 	var bare := _player_bodies(paint, stripes, kind, wing, rich)
+	if Tiers.blocks and kind != "player_bike":   # a bicycle is too thin for blocks
+		var blocks: GDScript = load("res://scripts/block_city.gd")
+		bare = [blocks.vehicle(bare[0], BLOCK_PLAYER, 1, stripes[0]), blocks.lamps(bare[1], BLOCK_PLAYER),
+				blocks.lamps(bare[2], BLOCK_PLAYER)] as Array[ArrayMesh]
 	if roof == "" or not RoofLoads.fits(kind):
 		return bare
 	var load_shape := Shape.new()
@@ -2636,7 +2664,7 @@ static func rival_mesh(style: int, rich: bool = rich_road) -> ArrayMesh:
 	var key := style * 2 + int(rich)
 	if not _rival_meshes.has(key):
 		_rival_meshes[key] = _build_rival(style, rich)
-	return _rival_meshes[key]
+	return blocky(_rival_meshes[key])
 
 
 const SPORT_SIDE_RECESS := 0.034

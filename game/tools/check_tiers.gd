@@ -31,6 +31,8 @@ extends SceneTree
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
 const Main := preload("res://scripts/main.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -152,6 +154,8 @@ func _initialize() -> void:
 	_check_road_detail()
 	_check_glass_mode()
 	_check_boars()
+	_check_blocks()
+	_check_block_houses()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -645,15 +649,241 @@ func _check_render_extras() -> void:
 	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
 	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
 	var light := build.find("tod.warm(quality, flags)")
-	var hand := build.find("LoadYield.warm_view = sv")
+	var hand := build.find("LoadYield.warm_start(sv)")
 	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
 		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	_check_first_launch()
+	if not main_src.contains('LoadYield.step("build%d" % (i + 1))') or LoadYield.LOOK_AFTER != "build%d" % (Main.LOAD_MARKS.size() - 1):
+		problems.append("loading bar: the city is not drawn for real from the build's last but one step on (%s)" % LoadYield.LOOK_AFTER)
 	for ms: int in [0, 5, 17, 40, 200, 5000]:
 		var gap := LoadYield.gap_after(ms)
 		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
 			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
 	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
 			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+## The empty warm-up view (load_yield.gd `_away`, 2026-12-23) is for a launch with no saved pipelines
+## only: with them kept it cost the Samsung A56 5.5 s a launch. It is gone once the city is looked at.
+func _check_first_launch() -> void:
+	if not LoadYield.first_launch("vulkan", false) or LoadYield.first_launch("vulkan", true) or LoadYield.first_launch("metal", false):
+		problems.append("loading bar: the empty warm-up view is not for a launch without saved Vulkan pipelines alone")
+	for first: bool in [true, false]:
+		var hidden := SubViewport.new()
+		LoadYield._first = first
+		LoadYield.warm_start(hidden)
+		if hidden.get_child_count() != (1 if first else 0) or LoadYield.warm_view != hidden:
+			problems.append("loading bar: %s launch's warm-up has %d empty cameras" % ["the first" if first else "a later", hidden.get_child_count()])
+		LoadYield.warm_look()
+		if LoadYield._away != null:
+			problems.append("loading bar: the warm-up still looks at nothing after warm_look")
+		LoadYield.warm_view = null
+		hidden.free()
+	LoadYield._first = false
+	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
+	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
+	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
+	# there exactly while the file is one the engine takes.
+	var dir := "user://check_tiers_pipes"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("pipelines.cache")
+	var good := path + LoadYield.GOOD_COPY
+	# [mark, length told, bytes more or less than told, driver, whole save kept before (0 none), counted before, after]
+	for row: Array in [[869, 100, 0, 1, 0, 148, 148], [869, 100, 37, 1, 0, 0, 148], [869, 100, 900, 1, 0, 0, 0],
+			[869, 100, 900, 1, 700, 0, 748], [869, 100, 37, 1, 50, 0, 148], [869, 100, 900, 2, 700, 0, 0],
+			[869, 100, -60, 1, 0, 0, 0], [7, 100, 37, 1, 0, 185, 185]]:
+		DirAccess.remove_absolute(good)
+		if row[4] > 0:
+			_save_pipes(path, 869, row[4], 0, 1)
+			LoadYield.look_over(dir)
+			if FileAccess.get_size(good) != LoadYield.PIPES_HEADER + int(row[4]):
+				problems.append("loading bar: a whole save of the pipelines is not copied")
+		_save_pipes(path, row[0], row[1], row[2], row[3])
+		var before := LoadYield.kept_bytes(dir)
+		LoadYield.look_over(dir)
+		var after := LoadYield.kept_bytes(dir)
+		if before != row[5] or after != row[6]:
+			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
+		if LoadYield.noted(dir) != (after > 0):
+			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
+	# A save cut short by a kill: too short for its header long after, so the whole one comes back. The copy
+	# of a file that is not whole is refused, and leaves the good one as it was.
+	_save_pipes(path, 869, 700, 0, 1)
+	LoadYield.look_over(dir)
+	_save_pipes(path, 869, 700, -300, 1)
+	if LoadYield._copy(path, good) == OK or FileAccess.get_size(good) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: half a pipelines file replaces the whole copy")
+	OS.delay_msec((LoadYield.SETTLED_S + 1) * 1000)
+	LoadYield.look_over(dir)
+	if LoadYield.kept_bytes(dir) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: a pipelines file never finished is not put right")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(good)
+	LoadYield.look_over(dir)
+	if LoadYield.noted(dir):
+		problems.append("loading bar: the note outlives the saved pipelines")
+	for f: String in DirAccess.get_files_at(dir):
+		problems.append("loading bar: the look at the saved pipelines leaves %s behind" % f)
+	DirAccess.remove_absolute(dir)
+	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
+		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
+	if not LoadYield._save_owed:
+		problems.append("loading bar: a short save of the pipelines owes no whole one")
+	LoadYield._save_owed = false
+	if not LoadYield.save_now(true, LoadYield.QUIET_LOOKS, 0) or LoadYield.save_now(false, 99, 0) \
+			or LoadYield.save_now(true, LoadYield.QUIET_LOOKS - 1, 0) or LoadYield.save_now(true, 99, LoadYield.SAVES_MAX):
+		problems.append("loading bar: the engine is asked to save its pipelines at the wrong time")
+	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
+		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
+	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
+		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
+	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
+		problems.append("loading bar: the save's shader is freed off the render thread, which the engine refuses")
+	if src.count("get_setting(SAVE_SIZE)") != 1 or src.find("get_setting(SAVE_SIZE)") < src.find("static func begin()"):
+		problems.append("loading bar: the size the engine saves its pipelines at is read during a save, so two at once can leave it at nothing")
+	if src.find("if save_now(") > src.find("elif _changed(PIPES_DIR)") or not src.contains("add_child.call_deferred(Watch.new())"):
+		problems.append("loading bar: a player who leaves soon after the first launch loses its last shaders")
+	if not src.contains("first_launch(driver, noted() and not away)"):
+		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
+
+
+func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_32(mark)
+	file.store_32(told)
+	file.store_64(0)
+	file.store_32(driver)
+	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
+	file.close()
+
+
+func _zeros(n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n)
+	return out
+
+
+## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
+## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
+func _check_blocks() -> void:
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	for gpu: String in weak + strong:
+		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
+			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])
+		if Tiers.wants_blocks(Tiers.LOW, Tiers.LOW, gpu, true):
+			problems.append("blocks: Low picked by hand on '%s' draws blocks" % gpu)
+		if not Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, gpu, false):
+			problems.append("blocks: picked by hand on '%s', not drawn" % gpu)
+	if not Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, strong[1], true) or Tiers.wants_blocks(Tiers.AUTO, Tiers.MEDIUM, strong[1], true):
+		problems.append("blocks: a phone that struggled at Low gets them at Low only")
+	if Tiers.parse("blocks") != Tiers.BLOCKS or Tiers.parse("5") == Tiers.BLOCKS:
+		problems.append("blocks: --quality= takes them by name only")
+	var low := {}
+	for k: String in Tiers.BLOCKS_ROW:
+		low[k] = Tiers.value(Tiers.LOW, k)
+	var people := Tiers.people(Tiers.LOW)
+	Tiers.blocks = true
+	for k: String in low:
+		if low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
+			problems.append("blocks: %s is %s, Low has %s" % [k, Tiers.value(Tiers.LOW, k), low[k]])
+	if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW or Tiers.people(Tiers.LOW) >= people or Tiers.name_of(Tiers.LOW) != "Blocks":
+		problems.append("blocks: not Low with less on it")
+	Tiers.blocks = false
+	var buf := PackedFloat32Array()
+	buf.resize(16 * 8)
+	var order := PackedInt32Array()
+	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], [0, 1, 6, 7], [1], []]:
+		for row in 8:
+			for i in 16:
+				buf[row * 16 + i] = row * 100.0 + i + 1.0 if row in alive else 0.0
+		var before := order.duplicate()
+		var sent := InstanceBuffers.living(buf, order)
+		if sent.size() != buf.size() or order.size() - order.count(-1) != alive.size() or (not order.is_empty() and order[-1] < 0):
+			problems.append("living rows: %d drawn of %d" % [order.size(), alive.size()])
+		for at in order.size():
+			var row := order[at]
+			if row < 0:
+				if sent.slice(at * 16, at * 16 + 16).count(0.0) != 16:
+					problems.append("living rows: the hole at %d draws something" % at)
+			elif row not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(row * 16, row * 16 + 16):
+				problems.append("living rows: place %d holds the wrong row" % at)
+			if at < before.size() and before[at] in alive and before[at] != order[at]:
+				problems.append("living rows: row %d lost its place while it lived" % before[at])
+		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
+			problems.append("living rows: a new row did not fill the hole (%s)" % order)
+	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
+
+
+## What makes a house of blocks look built (F's critique, 2026-12-25): a house along the centre's streets keeps flat walls,
+## one colour a wall kind though its mesh has several shades, and no windows on the steps of a pitched
+## roof; the shaders' grid is the converter's; the saved form gives the same mesh.
+func _check_block_houses() -> void:
+	var inc := FileAccess.get_file_as_string("res://shaders/blocks/blocks.gdshaderinc")
+	var at := inc.find("const vec2 GRID = vec2(")
+	var pair := inc.substr(at + 23, inc.find(")", at) - at - 23).split(",")
+	if at < 0 or pair.size() != 2 or not Vector2(float(pair[0]), float(pair[1])).is_equal_approx(Vector2(cos(BlockCity.TURN), sin(BlockCity.TURN))):
+		problems.append("blocks: blocks.gdshaderinc GRID is not block_city.gd TURN")
+	# 24 x 12 m, eaves at 10 m, ridge at 16 m, set along the grid, its walls in four near shades
+	var c: Array[Vector3] = [Vector3(0, 0, 0), Vector3(24, 0, 0), Vector3(24, 0, 12), Vector3(0, 0, 12)]
+	var tris: Array[Array] = []
+	for i in 4:
+		var a := c[i]
+		var b := c[(i + 1) % 4]
+		var shade := Color(0.60 + 0.02 * i, 0.50, 0.40)
+		tris.append([a, b, b + Vector3(0, 10, 0), shade])
+		tris.append([a, b + Vector3(0, 10, 0), a + Vector3(0, 10, 0), shade])
+	var ridge: Array[Vector3] = [Vector3(0, 16, 6), Vector3(24, 16, 6)]
+	var up := Vector3(0, 10, 0)
+	for t: Array in [[c[0] + up, c[1] + up, ridge[1]], [c[0] + up, ridge[1], ridge[0]], [c[3] + up, c[2] + up, ridge[1]], [c[3] + up, ridge[1], ridge[0]]]:
+		tris.append(t + [Color(0.7, 0.2, 0.1)])
+	var pos := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	for t in tris:
+		for e in 3:
+			pos.append(BlockCity.grid().inverse() * (t[e] as Vector3))
+			col.append(t[3])
+			uv.append(Vector2.ZERO)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var built := BlockCity.build(mesh)
+	if built == null:
+		problems.append("blocks: a plain house makes none")
+		return
+	var out := built.surface_get_arrays(0)
+	var o_pos: PackedVector3Array = Transform3D(BlockCity.grid(), Vector3.ZERO) * (out[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var o_nrm: PackedVector3Array = out[Mesh.ARRAY_NORMAL]
+	var o_uv: PackedVector2Array = out[Mesh.ARRAY_TEX_UV]
+	var o_col: PackedColorArray = out[Mesh.ARRAY_COLOR]
+	var colours := {}
+	var fronts := {}
+	for i in o_pos.size():
+		if absf(o_nrm[i].y) > 0.5:
+			continue
+		var kind := roundi(BlockCity.TAG - o_uv[i].x)
+		if kind == BlockCity.KIND_BLANK:
+			continue
+		if o_uv[i].y > 9.0:
+			problems.append("blocks: windows on a step of the roof, %.0f m up" % o_uv[i].y)
+			break
+		colours[Color(o_col[i], 1.0).to_html()] = true
+		var n := BlockCity.grid() * o_nrm[i]
+		if absf(n.z) > 0.5:
+			fronts[snappedf(o_pos[i].z, 0.1)] = true
+	if colours.size() != 1:
+		problems.append("blocks: one house's walls in %d colours" % colours.size())
+	if fronts.size() != 2:
+		problems.append("blocks: a house along the grid has its two long walls on %d lines" % fronts.size())
+	if BlockCity.unpack(BlockCity.pack(mesh)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != out[Mesh.ARRAY_VERTEX]:
+		problems.append("blocks: the saved form is another mesh")
+	print("blocks: a pitched house on the grid, %d vertices, walls flat and of one colour" % o_pos.size())
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:

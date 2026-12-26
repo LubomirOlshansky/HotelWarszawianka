@@ -1,20 +1,15 @@
 extends SceneTree
-## Bokiem na Narodowym, PR 3: the side quest (drift_event.gd) and the final's tandem (drift_tandem.gd),
-## docs/design/drift-narodowy.md 0b.7 E1-E7 with critique-drift.md changes 7, 8 and 11. No city: the pure
-## tandem at 60 Hz, and the event with the stand-ins of fakes.gd (the HUD, the wallet; the real dialogue.gd
-## for the words) entering the real stadium. Checks that:
-## - T (the tandem): T1 the gap is the centres less a car, BLISKO 0.5-4 m; T2 the box test (end to end
-##   and side by side at their edges, and turned); T3 a touch pushes the chaser back to 0.5 m under the
-##   leader's speed, the first KONTAKT costs two chain steps, a held touch no second, the next after the cars
-##   were apart half the pile, and a touch after the leader's hard braking or in his over-hold none; T4 in run 2 he is no faster than his
-##   solo pace × 1.03 and stops at least 2 m behind a stopped player (R2); T4b a parked leader loses run 2; T5 your spin gives him 500
-##   (PREZENT!); T6 run 2: a shallow fast player (needle SHALLOW°) pulls away (UCIEKASZ!, his BLISKO under
-##   SHALLOW_CLOSE of the run) and a deep slow one (DEEP°) is caught (his BLISKO over DEEP_CLOSE, the mean
-##   gap under 4 m); T7 run 1: a shallow chaser sits closer than a deep one; T8 the finals by skill over
-##   SEEDS seeds (two runs each, Hrabia live, no chase help): the decent player wins in DECENT_WINS, the
-##   clumsy and the shallow ones in at most CLUMSY_WINS, the deep one at least DEEP_WINS; T9 Hrabia is seeded (the same seed twice is the same run), never spins in the first
-##   final and has his over-hold only in a fourth try; T10 the cut (drift_tracks.json "event" q_line) is
-##   within Q_TOL of 55 % of the follower's median over Q_SEEDS seeds;
+## Bokiem na Narodowym, the side quest (drift_event.gd) and the final's tandem (drift_tandem.gd), on the steered car
+## (docs/plans/2026-12-26-drift-rebuild.md; docs/design/drift-narodowy.md 0b.5 for the story). No city: the pure tandem at
+## 60 Hz with the test driver of drift_pilot.gd, and the event with the stand-ins of fakes.gd (the HUD, the wallet; the
+## real dialogue.gd for the words) entering the real stadium. Checks that:
+## - T (the tandem): T1 Hrabia's laps go from the grid to the line, on the track, with no jump, no wall and no spin; T2 in
+##   run 1 he waits for a player who falls behind and stays ahead of a good one; T3 in run 2 he never drives into a player who slows down or stops, and
+##   goes round one who stays parked; T4 a touch from behind him costs half the pile once, however long it is held, a
+##   touch by him nothing; T5 a spin gives him GIFT; T6 close behind him a metre pays BOOST; T7 whole finals: a good
+##   driver wins most, a clumsy one loses most at first and wins some once the losses ease him; T8 the same finals twice
+##   are the same; T9 after the player's finish he rolls out and stops, his points fixed;
+## - Q (the cut): a late driver's median is over q_line, a clumsy one passes it in some runs and not in all;
 ## - E (the event): E1 locked until the first night meet's chapter is done, a call within FIRST_CALL after it;
 ##   E2 WCHODZĘ sets the gate's target, stopping in its ring calls the stadium's hook once; E3 short
 ##   qualifying runs and WYJDŹ pay 100 zł (once ever) and keep the quest open; a run over the cut goes to the final;
@@ -24,15 +19,18 @@ extends SceneTree
 ##   wallet is "Bokiem: trening" with the practice's hello, after a lost final the rematch's; E5 ✕ inside,
 ##   on run 2's card, on the podium (the win kept) and on the drive (Darek rings again later); E6 the rescue calls are HOLD; no way in during a chase; E7 every line the event says comes from
 ##   dialogue.json "bokiem" with both languages and a speaker; the stadium's words have both;
-##   W the warm-up ends early after a held 3 s drift and one flick, with Lena's tips by state.
+## - W the warm-up ends early after a held slide and one swing, with Lena's tips by what the car does, and has no points; its
+##   run over the line ends it too.
 ## Prints `check_drift_event: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_event.gd
 
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
-const DriftModel := preload("res://scripts/drift_model.gd")
-const DriftScore := preload("res://scripts/drift_score.gd")
-const DriftBot := preload("res://scripts/drift_bot.gd")
+const Body := preload("res://scripts/drift_body.gd")
+const Points := preload("res://scripts/drift_points.gd")
+const Pilot := preload("res://scripts/drift_pilot.gd")
+const Yard := preload("res://scripts/drift_yard.gd")
 const T := preload("res://scripts/drift_tandem.gd")
 const DriftEvent := preload("res://scripts/drift_event.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -42,38 +40,28 @@ const StoryQuests := preload("res://scripts/story_quests.gd")
 const Garage := preload("res://scripts/garage.gd")
 
 const DT := 1.0 / 60.0
-const SEEDS := 8
-const SHALLOW := 30.0
-const DEEP := 52.0
-const SHALLOW_CLOSE := 0.25
-const DEEP_CLOSE := 0.6
-const DECENT_WINS := Vector2i(2, 6)
-const CLUMSY_WINS := 2
-const DEEP_WINS := 3
-## Finals the clumsy player wins of SEEDS once losses eased Hrabia to his floor.
-const EASED_WINS := 2
-const Q_SEEDS := 32
-const Q_TOL := 0.03
+## The drivers, as [the angle they want, how late (s), how shaky].
+const GOOD := [42.0, 0.1, 0.0]
+const LATE := [38.0, 0.28, 0.25]
+const CLUMSY := [25.0, 0.25, 0.4]
+const FINALS := 3
+const CUTS := 5
+
 ## The tags drift_event.gd asks dialogue.json "bokiem" for.
-const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "bank", "transition", "zone", "spin",
-		"warm_kick", "warm_shallow", "warm_deep", "warm_flick", "warm_done", "quali_pass", "chase", "draw", "podium", "bjorn", "kaska",
+const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "retry_rough", "bank", "transition", "zone", "spin",
+		"warm_kick", "warm_shallow", "warm_deep", "warm_flick", "warm_hand", "warm_wall", "warm_done", "quali_pass", "chase", "draw", "podium", "bjorn", "kaska",
 		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won"]
 ## The 13 lines of 0b.5 (the second tip as critique change 11 has it; its retry line about the wall dropped).
 const OB_TAGS := ["call", "car", "gate", "tip", "bank", "transition", "zone", "spin", "bjorn", "hrabia_lost", "out", "retry"]
 const WORDS := ["warmup", "quali", "final", "start", "to_final", "rematch", "again", "next", "take", "q_line", "you", "hrabia",
-		"close", "contact", "away", "gift", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
-		"quest_name", "in", "not_today", "tail", "blurb"]
+		"close", "contact", "gap", "off_track", "gift", "parked", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
+		"quest_name", "tail", "blurb", "tracks", "no_finish", "new_star", "new_stars", "all_stars", "goal_zones", "goal_swings", "goal_slide", "goal_yanks",
+		"live_swings", "live_slide", "live_yanks"]
 
 
 ## The wallet with what the event reads beyond fakes.gd's (which has the jobs and the intro): the paints.
 class EventWallet extends Fakes.Wallet:
 	var paints := {}
-
-
-## A thumb that never touches the screen (the parking test, T4b).
-class Idle extends RefCounted:
-	func tick(_t: float, _st: RefCounted, _line: RefCounted, _inp: RefCounted) -> void:
-		pass
 
 
 class Police extends Node:
@@ -85,7 +73,7 @@ class Police extends Node:
 
 var fails: Array[String] = []
 var line: RefCounted
-var p: Dictionary = DriftModel.params()
+var ground: Body.Ground
 var world: Node3D
 var dlg: Node
 var _file_lines := {}
@@ -99,9 +87,11 @@ func _initialize() -> void:
 
 func _go() -> void:
 	line = DriftLine.load_track("osemka")
-	p = DriftModel.params()
+	ground = Yard.ground(line)
+	_laps()
 	_tandem_rules()
-	_tandem_bots()
+	_finals()
+	_cut()
 	world = Node3D.new()
 	root.add_child(world)
 	dlg = Dialogue.new()
@@ -113,6 +103,7 @@ func _go() -> void:
 	_e4_final()
 	_e5_quit()
 	_e6_holds()
+	_e8_tracks()
 	_warmup()
 	_e7_lines()
 	if fails.is_empty():
@@ -136,189 +127,196 @@ func _expect(ok: bool, what: String) -> void:
 
 # --- T: the tandem ---------------------------------------------------------------------------------
 
+func _laps() -> void:
+	var laps := T.laps()
+	_expect(laps.size() >= 3, "T1: %d laps recorded" % laps.size())
+	for k in laps.size():
+		var lap: T.Lap = laps[k]
+		var worst := 0.0
+		var off := 0.0
+		var deepest := 0.0
+		var walls := 0
+		var was := lap.place(0.0)
+		for i in int(lap.seconds() * 60.0):
+			var at := lap.place(i * DT)
+			worst = maxf(worst, at.distance_to(was) * 60.0)
+			if lap.value(lap.s, i * DT) < line.length - 2.0:  # past it he rolls out
+				off = maxf(off, absf((line.project(at) as Vector2).y))
+			var way := lap.place(i * DT + 0.05) - lap.place(i * DT - 0.05)
+			if way.length() > 0.2:
+				deepest = maxf(deepest, absf(rad_to_deg(way.angle_to(DriftLine.dir(lap.facing(i * DT))))))
+			walls += int(ground.contact(at, 0.9).z > 0.0)
+			was = at
+		print("check_drift_event: T1 lap %d: %.1f s, %.0f points, up to %.0f km/h, %.0f°, %.1f m off the line" % [k, lap.seconds(), lap.total(), worst * 3.6, deepest, off])
+		_expect(absf(lap.s[0] - T.CHASE_AT) < 1.5 and lap.s[lap.s.size() - 1] > line.length - 2.0, "T1: lap %d goes from %.0f to %.0f m" % [k, lap.s[0], lap.s[lap.s.size() - 1]])
+		_expect(worst < 35.0 and off < 7.5 and walls == 0 and deepest < 100.0, "T1: lap %d: %.0f m/s, %.1f m off, %d frames in a wall, %.0f°" % [k, worst, off, walls, deepest])
+		_expect(lap.total() > 2500.0, "T1: lap %d pays only %.0f" % [k, lap.total()])
+
+
+## A run of the final with `how` (Callable(body, points, t, tandem)) at the player's controls.
+func _drive(run: int, lap: int, how: Callable, seconds := 60.0, best := 3000.0, losses := 0) -> Dictionary:
+	var d: T = T.make(run, lap, best, losses)
+	d.ground = ground
+	var b := Body.new()
+	b.place(line.at(d.your_start()), line.yaw_at(d.your_start()))
+	var p := Points.new()
+	p.start_at(d.your_start())
+	var out := {"front": INF, "d": d, "b": b, "p": p, "near": INF, "rate": 1.0, "said": PackedStringArray()}
+	var t := 0.0
+	while t < seconds and not p.finished:
+		how.call(b, p, t, d)
+		b.step(DT, ground)
+		p.tick(b, line, DT)
+		d.step(DT, b, p)
+		t += DT
+		out["near"] = minf(out["near"], d.apart)
+		if t > 3.0 and not d.done:
+			out["front"] = minf(out["front"], d.ahead)
+			out["rate"] = minf(out["rate"], d.rate)
+		(out["said"] as PackedStringArray).append_array(d.said)
+	p.bank()
+	out["you"] = p.total
+	return out
+
+
+func _pilot(kind: Array, sd: int) -> Pilot:
+	var d := Pilot.new()
+	d.want = kind[0]
+	d.late = kind[1]
+	d.shake = kind[2]
+	d.rng.seed = sd
+	return d
+
+
+func _driver(kind: Array, sd: int) -> Callable:
+	var d := _pilot(kind, sd)
+	return func(b: Body, p: Points, _t: float, t: T) -> void:
+		d.rival = t.him if t != null else null
+		d.drive(b, line, ground, p.s, DT)
+
+
 func _tandem_rules() -> void:
-	# T1
-	_expect(is_equal_approx(T.gap(20.0, 10.0), 6.0), "T1: gap of centres 10 m apart is %.2f (want 6)" % T.gap(20.0, 10.0))
-	_expect(not T.is_close(0.4) and T.is_close(0.5) and T.is_close(4.0) and not T.is_close(4.1), "T1: BLISKO is 0.5-4 m")
-	# T2
-	var y := 0.7
-	var f := DriftLine.dir(y)
-	var side := DriftLine.left(y)
-	_expect(T.boxes_overlap(Vector2.ZERO, y, f * 3.9, y) and not T.boxes_overlap(Vector2.ZERO, y, f * 4.1, y), "T2: end to end at 4 m")
-	_expect(T.boxes_overlap(Vector2.ZERO, y, side * 1.7, y) and not T.boxes_overlap(Vector2.ZERO, y, side * 1.9, y), "T2: side by side at 1.8 m")
-	# Turned 40°, its half length along the other's line is 2 cos 40° + 0.9 sin 40° = 2.11 m: they touch under 4.11 m.
-	_expect(T.boxes_overlap(Vector2.ZERO, y, f * 4.05, y + deg_to_rad(40.0)) and not T.boxes_overlap(Vector2.ZERO, y, f * 4.2, y + deg_to_rad(40.0)),
-			"T2: a car turned 40° behind another touches it under 4.11 m, not at 4.2 m")
-	# T3: run 1, you driven into his bumper.
-	var you := DriftModel.State.new()
-	var sc := DriftScore.Score.new()
-	var d := T.make(1, 1, false, line, p, you)
-	d.him.s = 60.0
-	d.him.v = 12.0
-	you.s = 57.0
-	you.v = 15.0
-	sc.chain = 4
-	sc.pile = 1000.0
-	T.couple(d, you, sc, line, DT)
-	_expect("contact" in d.said and sc.chain == 2 and absf(you.v - 10.0) < 0.01 and sc.pile == 1000.0,
-			"T3: the first KONTAKT: said %s, chain %d (want 2), v %.1f (want 10: his 12 less 2), pile %.0f kept" % [d.said, sc.chain, you.v, sc.pile])
-	_expect(you.s <= d.him.s - T.CAR_LEN - T.CLOSE.x + 0.001, "T3: the chaser pushed back to BLISKO's edge (s %.2f, his %.2f)" % [you.s, d.him.s])
-	# Held against him (a thumb that keeps the gas): no second KONTAKT while the cars never came apart.
-	for k in int(2.0 / DT):
-		you.s = d.him.s - T.CAR_LEN + 0.2
-		you.v = d.him.v + 1.0
-		T.couple(d, you, sc, line, DT)
-	_expect(d.contacts == 1 and sc.pile == 1000.0, "T3: held against him 2 s, still one KONTAKT (%d, pile %.0f)" % [d.contacts, sc.pile])
-	# Apart, then in again: the second costs half the pile, not all of it.
-	you.s = d.him.s - T.CAR_LEN - 2.0
-	T.couple(d, you, sc, line, DT)
-	sc.chain = 4
-	you.s = d.him.s - T.CAR_LEN + 0.2
-	T.couple(d, you, sc, line, DT)
-	_expect(d.contacts == 2 and absf(sc.pile - 500.0) < 0.01 and sc.chain == 2 and sc.losses == 0,
-			"T3: the second KONTAKT costs half the pile and two steps (%d contacts, pile %.0f, chain %d, %d losses)" % [d.contacts, sc.pile, sc.chain, sc.losses])
-	# The leader brakes hard (a brake check, his over-hold): the touch is his, no KONTAKT.
-	you = DriftModel.State.new()
-	sc = DriftScore.Score.new()
-	sc.pile = 800.0
-	d = T.make(1, 1, false, line, p, you)
-	d.him.s = 60.0
-	d.him.v = 14.0
-	you.s = 50.0
-	you.v = 14.0
-	T.couple(d, you, sc, line, DT)
-	d.him.v = 10.0  # 4 m/s in one frame: 240 m/s²
-	you.s = d.him.s - T.CAR_LEN + 0.2
-	T.couple(d, you, sc, line, DT)
-	_expect(d.contacts == 0 and d.excused == 1 and sc.pile == 800.0, "T3: a touch after his hard braking is excused (%d contacts, %d excused)" % [d.contacts, d.excused])
-	_expect(DriftBot.hrabia(41, true).wobbling(DriftBot.hrabia(41, true).wobble_t + 0.3) and not DriftBot.hrabia(11, false).wobbling(10.0),
-			"T3: his over-hold window excuses a touch")
-	# T4: run 2, his pace cap and his stop behind a stopped player.
-	you = DriftModel.State.new()
-	sc = DriftScore.Score.new()
-	d = T.make(2, 3, false, line, p, you)
-	d.him.s = 100.0
-	d.him.v = 40.0
-	you.s = 140.0
-	you.v = 20.0
-	T.couple(d, you, sc, line, DT)
-	var cap := T.pace_cap(d, 100.0)
-	_expect(d.him.v <= cap + 0.001 and cap < 25.0, "T4: his speed %.1f m/s under his cap %.1f (his solo × %.2f)" % [d.him.v, cap, T.CHASE_PACE])
-	you.s = 120.0
-	you.v = 0.0
-	d.him.s = 100.0
-	d.him.v = 14.0
-	var min_gap := INF
-	for k in 600:
-		d.him.s += d.him.v * DT
-		T.couple(d, you, sc, line, DT)
-		min_gap = minf(min_gap, d.gap)
-	_expect(d.him.v < 0.05 and min_gap >= T.KEEP_BACK - 0.05, "T4: behind a stopped player he stops %.2f m back (min %.2f, v %.2f; want ≥ 2)" % [d.gap, min_gap, d.him.v])
-	# T4b: a parked leader loses run 2: past PARK_S s at a crawl he drives his solo lap.
-	var parked := T.run(2, Idle.new(), 12, false, line, p)
-	var solo := T.run(2, Idle.new(), 12, false, line, p)
-	print("check_drift_event: T4b run 2 with you parked: you %.0f, Hrabia %.0f (solo after the park: %s)" % [parked["you"], parked["him"], parked["solo"]])
-	_expect(bool(parked["solo"]) and float(parked["him"]) > 5000.0 and float(parked["you"]) < float(parked["him"]),
-			"T4b: parked leader loses run 2 (you %.0f, Hrabia %.0f, solo %s)" % [parked["you"], parked["him"], parked["solo"]])
-	_expect(is_equal_approx(float(solo["him"]), float(parked["him"])), "T4b: the parked run is seeded")
+	# T2: run 1, a player who idles along at a walk.
+	var slow := _drive(1, 1, func(b: Body, _p: Points, _t: float, _d: T) -> void: b.gas = 1.0 if b.speed() < 4.0 else 0.0, 12.0)
+	_expect(slow["rate"] < T.WAIT_RATE + 0.02, "T2: he waits for a slow player (his pace %.2f)" % slow["rate"])
+	# ... and a good driver keeps him in front: he hurries, or run 1 is no chase (a fast player was past him in 5 s).
+	var fast := _drive(1, 1, _driver(GOOD, 1))
+	_expect(fast["front"] > 1.0 and (fast["d"] as T).close_s > 0.5, "T2: a good driver gets past him in run 1 (%.1f m, close %.1f s)" % [fast["front"], (fast["d"] as T).close_s])
+	# T3: run 2, a player who drives off and then stops dead on the line for good.
+	var stop := func(b: Body, p: Points, t: float, _d: T) -> void:
+		b.gas = 1.0 if t < 3.5 else 0.0
+		b.brake = 1.0 if t >= 3.5 and b.u > 0.3 else 0.0
+		b.steer = clampf(float(line.yaw_at(p.s + 6.0)) - b.yaw, -1.0, 1.0)
+	var held := _drive(2, 1, stop, 6.5)
+	_expect(held["near"] > 4.2 and (held["d"] as T).contacts == 0, "T3: behind a braking player he comes to %.1f m, %d contacts" % [held["near"], (held["d"] as T).contacts])
+	var parked := _drive(2, 1, stop, 45.0)
+	var pd: T = parked["d"]
+	_expect(pd.parked and pd.done and pd.contacts == 0 and parked["near"] > 1.7, "T3: parked %s, he finished %s, %d contacts, passed at %.1f m" % [pd.parked, pd.done, pd.contacts, parked["near"]])
+	_expect(float(parked["you"]) < pd.his, "T3: parking loses the run (%.0f to %.0f)" % [parked["you"], pd.his])
+	# T4: run 1, a car pushed into his tail and kept there.
+	var d: T = T.make(1, 1, 3000.0)
+	var b := Body.new()
+	var p := Points.new()
+	p.start_at(4.0)
+	p.pile = 400.0
+	p.mult = 3.0
+	for i in 60:
+		b.place(d.him.pos - d.him.ahead() * 3.0, d.him.yaw, d.him.speed() + 6.0)
+		d.step(DT, b, p)
+	_expect(d.contacts == 1 and absf(p.pile - 200.0) < 1.0 and p.mult < 3.0, "T4: a held touch: %d contacts, the pile %.0f of 400" % [d.contacts, p.pile])
+	d = T.make(2, 1, 3000.0)
+	p = Points.new()
+	p.start_at(T.LEAD_AT)
+	p.pile = 400.0
+	b.place(d.him.pos + d.him.ahead() * 3.2, d.him.yaw, -3.0)
+	d.step(DT, b, p)
+	_expect(d.contacts == 1 and p.pile == 400.0, "T4: with him behind a touch costs you nothing (%d, %.0f)" % [d.contacts, p.pile])
 	# T5
-	you = DriftModel.State.new()
-	sc = DriftScore.Score.new()
-	d = T.make(1, 5, false, line, p, you)
-	you.events.append("spin")
-	var before := d.him_sc.total
-	T.couple(d, you, sc, line, DT)
-	_expect("gift" in d.said and is_equal_approx(d.him_sc.total - before, T.GIFT), "T5: your spin gives him %.0f (want %.0f)" % [d.him_sc.total - before, T.GIFT])
+	var before := d.his
+	p.spins += 1
+	b.place(d.him.pos + d.him.ahead() * 30.0, d.him.yaw)
+	d.step(DT, b, p)
+	_expect("gift" in d.said and d.his - before >= T.GIFT * d.share, "T5: your spin gives him %.0f" % (d.his - before))
+	# T6
+	d = T.make(1, 1, 3000.0)
+	p = Points.new()
+	b.place(d.him.pos - d.him.ahead() * (T.CLOSE - 1.0), d.him.yaw, 12.0)
+	d.step(DT, b, p)
+	_expect(d.close and p.boost == T.BOOST and "close" in d.said, "T6: close behind him pays ×%.1f" % p.boost)
+	b.place(d.him.pos - d.him.ahead() * (T.CLOSE + 4.0), d.him.yaw, 12.0)
+	d.step(DT, b, p)
+	_expect(not d.close and p.boost == 1.0, "T6: further back pays ×%.1f" % p.boost)
+	# T9: the run ends, he is still on his way.
+	var end := _drive(1, 1, _driver(GOOD, 1), 10.0)
+	d = end["d"]
+	d.finish()
+	var fixed := d.his
+	_expect(absf(fixed - d.lap.total() * d.share) < 400.0, "T9: he gets his whole lap (%.0f of %.0f)" % [fixed, d.lap.total() * d.share])
+	for i in 60 * 40:
+		(end["b"] as Body).gas = 0.0
+		d.step(DT, end["b"], end["p"])
+	_expect(d.his == fixed and d.him.speed() < 0.5 and ground.contact(d.him.pos, 0.6).z <= 0.0, "T9: he stops past the line (%.1f m/s), his points %.0f then %.0f" % [d.him.speed(), fixed, d.his])
 
 
-func _tandem_bots() -> void:
-	# T6: run 2, shallow against deep.
-	var sh := _runs(2, "decent", SHALLOW, 300)
-	var dp := _runs(2, "decent", DEEP, 400)
-	print("check_drift_event: T6 run 2, you lead: shallow %.0f° his BLISKO %.0f %% of the run, mean gap %.1f m, UCIEKASZ %.1f a run; deep %.0f° his BLISKO %.0f %%, mean gap %.1f m" % [
-			SHALLOW, sh["close"] * 100.0, sh["gap"], sh["away"], DEEP, dp["close"] * 100.0, dp["gap"]])
-	_expect(sh["close"] < SHALLOW_CLOSE and sh["away"] >= 0.5, "T6: the shallow fast leader pulls away (his BLISKO %.0f %%, UCIEKASZ %.1f)" % [sh["close"] * 100.0, sh["away"]])
-	_expect(dp["close"] > DEEP_CLOSE and dp["gap"] < T.CLOSE.y, "T6: the deep slow leader is caught (his BLISKO %.0f %%, gap %.1f m)" % [dp["close"] * 100.0, dp["gap"]])
-	# T7: run 1, the chaser.
-	var c_sh := _runs(1, "decent", SHALLOW, 500)
-	var c_dp := _runs(1, "decent", DEEP, 600)
-	print("check_drift_event: T7 run 1, you chase: shallow mean gap %.1f m, BLISKO %.0f %%, %.1f contacts; deep mean gap %.1f m, BLISKO %.0f %%" % [
-			c_sh["gap"], c_sh["close"] * 100.0, c_sh["contacts"], c_dp["gap"], c_dp["close"] * 100.0])
-	_expect(c_sh["gap"] < c_dp["gap"], "T7: a shallow chaser sits closer (%.1f m) than a deep one (%.1f m)" % [c_sh["gap"], c_dp["gap"]])
-	# T8: whole finals by skill, the player's bot with no chase help (a thumb has none; Fable's review).
-	var rows := PackedStringArray()
+## Whole finals by a kind of driver: [won, drawn, lost].
+func _final(kind: Array, sd: int, losses: int, best: float) -> Array:
+	var you := 0.0
+	var him := 0.0
+	for run in [1, 2]:
+		var r := _drive(run, sd + run, _driver(kind, sd * 2 + run), 60.0, best, losses)
+		var d: T = r["d"]
+		d.finish()
+		you += float(r["you"])
+		him += d.his
+	return [roundi(you), roundi(him)]
+
+
+func _finals() -> void:
 	var wins := {}
-	for kind: Array in [["decent", DriftBot.NEEDLE], ["clumsy", DriftBot.NEEDLE], ["shallow", SHALLOW], ["deep", DEEP]]:
-		var w := 0
-		var draws := 0
-		var you_sum := 0.0
-		var him_sum := 0.0
-		for sd in range(1, SEEDS + 1):
-			var bot_kind := "clumsy" if kind[0] == "clumsy" else "decent"
-			var a := T.run(1, DriftBot.make(bot_kind, 100 + sd, 1.0, 0.4, 0.0, float(kind[1])), sd * 10 + 1, false, line, p)
-			var b := T.run(2, DriftBot.make(bot_kind, 200 + sd, 1.0, 0.4, 0.0, float(kind[1])), sd * 10 + 2, false, line, p)
-			var y_t := float(a["you"]) + float(b["you"])
-			var h_t := float(a["him"]) + float(b["him"])
-			you_sum += y_t
-			him_sum += h_t
-			var r := DriftEvent.final_outcome(roundi(y_t), roundi(h_t))
-			if r == "won":
-				w += 1
-			elif r == "draw":
-				draws += 1
-		wins[kind[0]] = w
-		rows.append("%s %d-%d-%d (you %.0f, Hrabia %.0f)" % [kind[0], w, draws, SEEDS - w - draws, you_sum / SEEDS, him_sum / SEEDS])
-	print("check_drift_event: T8 finals by skill over %d seeds, won-draw-lost: %s" % [SEEDS, ", ".join(rows)])
-	_expect(int(wins["decent"]) >= DECENT_WINS.x and int(wins["decent"]) <= DECENT_WINS.y, "T8: the decent player wins %d of %d (want %d-%d)" % [wins["decent"], SEEDS, DECENT_WINS.x, DECENT_WINS.y])
-	_expect(int(wins["clumsy"]) <= CLUMSY_WINS, "T8: the clumsy player wins %d of %d (want ≤ %d)" % [wins["clumsy"], SEEDS, CLUMSY_WINS])
-	_expect(int(wins["shallow"]) <= CLUMSY_WINS, "T8: the shallow (fast, close, touching) player wins %d of %d (want ≤ %d)" % [wins["shallow"], SEEDS, CLUMSY_WINS])
-	_expect(int(wins["deep"]) >= DEEP_WINS, "T8: the deep (slow, safe) player wins %d of %d (want ≥ %d)" % [wins["deep"], SEEDS, DEEP_WINS])
-	# T8b: the rematch. Each final lost in a row eases his needle down to the floor, and a clumsy player
-	# who loses at first gets a real chance there.
-	_expect(is_equal_approx(DriftBot.hrabia(1, false).needle, DriftBot.HRABIA_NEEDLE) and is_equal_approx(DriftBot.hrabia(1, false, 1).needle, DriftBot.HRABIA_NEEDLE - DriftBot.EASE_NEEDLE)
-			and is_equal_approx(DriftBot.hrabia(1, false, 99).needle, DriftBot.EASE_FLOOR), "T8b: his needle after 0, 1 and 99 lost finals")
-	var eased := 0
-	for sd in range(1, SEEDS + 1):
-		var a := T.run(1, DriftBot.make("clumsy", 100 + sd), sd * 10 + 1, false, line, p, false, 99)
-		var b := T.run(2, DriftBot.make("clumsy", 200 + sd), sd * 10 + 2, false, line, p, false, 99)
-		if DriftEvent.final_outcome(roundi(float(a["you"]) + float(b["you"])), roundi(float(a["him"]) + float(b["him"]))) == "won":
-			eased += 1
-	print("check_drift_event: T8b the clumsy player wins %d of %d at the kindest rematch, %d at first" % [eased, SEEDS, wins["clumsy"]])
-	_expect(eased >= EASED_WINS and eased > int(wins["clumsy"]), "T8b: the clumsy player wins %d of %d after losses (want ≥ %d, and more than %d)" % [eased, SEEDS, EASED_WINS, wins["clumsy"]])
-	# T9: Hrabia seeded, no spin in the first final, his wobble only in a fourth try.
-	var r1 := T.run(1, DriftBot.make("decent", 7), 11, false, line, p)
-	var r1b := T.run(1, DriftBot.make("decent", 7), 11, false, line, p)
-	_expect(is_equal_approx(float(r1["him"]), float(r1b["him"])) and is_equal_approx(float(r1["you"]), float(r1b["you"])), "T9: the same seeds twice, the same run")
-	var spins := 0
-	for run_no in [1, 2]:
-		spins += int(T.run(run_no, DriftBot.make("decent", 50 + run_no), 10 + run_no, false, line, p)["him_spins"])
-	_expect(spins == 0, "T9: Hrabia spins %d times in the first final (want none)" % spins)
-	_expect(DriftBot.hrabia(41, true).wobble_t != INF and DriftBot.hrabia(11, false).wobble_t == INF, "T9: his over-hold only when asked (a fourth try)")
-	# T10: the cut from the follower.
-	var totals: Array[float] = []
-	for sd in range(1, Q_SEEDS + 1):
-		totals.append(float(DriftBot.run("decent", sd, line, p)["total"]))
-	totals.sort()
-	var med := (totals[Q_SEEDS / 2 - 1] + totals[Q_SEEDS / 2]) * 0.5
+	for row: Array in [["good", GOOD, 4000.0], ["clumsy", CLUMSY, 1700.0]]:
+		var n := 0
+		var eased := 0
+		var all := PackedStringArray()
+		for sd in FINALS:
+			var r := _final(row[1], sd, 0, row[2])
+			n += int(DriftEvent.final_outcome(r[0], r[1]) == "won")
+			# All his points go by his share, so the kindest rematch of the same driving is this one's, eased.
+			eased += int(DriftEvent.final_outcome(r[0], roundi(r[1] * float(T.EASE[2]))) == "won")
+			all.append("%d:%d" % r)
+		wins[row[0]] = [n, eased]
+		print("check_drift_event: T7 finals, %s: %d of %d won, %d when eased (%s)" % [row[0], n, FINALS, eased, ", ".join(all)])
+	_expect(int(wins["good"][0]) >= FINALS - 1, "T7: a good driver wins %d of %d" % [wins["good"][0], FINALS])
+	_expect(int(wins["clumsy"][0]) < FINALS, "T7: a clumsy driver wins every first final")
+	_expect(int(wins["clumsy"][1]) >= 1, "T7: a clumsy driver wins none of %d once eased" % FINALS)
+	_expect(is_equal_approx(T.share_of(1700.0, 4000.0, 2), T.share_of(1700.0, 4000.0, 0) * float(T.EASE[2])) and T.share_of(9e9, 4000.0, 0) == T.SHARE.y, "T7: two losses ease him, a great best run does not lift him over his lap")
+	var again := _drive(1, 1, _driver(GOOD, 1), 60.0, 4000.0)
+	var twice := _drive(1, 1, _driver(GOOD, 1), 60.0, 4000.0)
+	_expect(again["you"] == twice["you"] and (again["d"] as T).his == (twice["d"] as T).his, "T8: the same run twice differs")
+
+
+func _cut() -> void:
 	var q := int(DriftLine.data().get("event", {}).get("q_line", 0))
-	print("check_drift_event: T10 the cut %d, 55 %% of the follower's median %.0f is %.0f" % [q, med, 0.55 * med])
-	_expect(absf(float(q) - 0.55 * med) <= Q_TOL * 0.55 * med, "T10: the cut %d is off 55 %% of the follower's median (%.0f) by more than %.0f %%" % [q, 0.55 * med, Q_TOL * 100.0])
-
-
-## SEEDS runs of the tandem's `run_no` with the player's bot at `needle`: the means of his (run 2) or
-## your (run 1) BLISKO share, the gap, the UCIEKASZ and the contacts.
-func _runs(run_no: int, kind: String, needle: float, seed0: int) -> Dictionary:
-	var close := 0.0
-	var gap := 0.0
-	var away := 0.0
-	var contacts := 0.0
-	for sd in range(1, SEEDS + 1):
-		var r := T.run(run_no, DriftBot.make(kind, seed0 + sd, 1.0, 0.4, 0.0, needle), sd * 10 + run_no, false, line, p)
-		close += float(r["close_s"]) / maxf(float(r["time"]), 1.0)
-		gap += float(r["gap"])
-		away += float(r["away"])
-		contacts += float(r["contacts"])
-	return {"close": close / SEEDS, "gap": gap / SEEDS, "away": away / SEEDS, "contacts": contacts / SEEDS}
+	var got := {}
+	for row: Array in [["late", LATE], ["clumsy", CLUMSY]]:
+		var all: Array[int] = []
+		for sd in CUTS:
+			var how := _driver(row[1], sd)
+			var b := Body.new()
+			var p := Points.new()
+			b.place(line.at(0.0), line.yaw_at(0.0))
+			var t := 0.0
+			while t < 60.0 and not p.finished:
+				how.call(b, p, t, null)
+				b.step(DT, ground)
+				p.tick(b, line, DT)
+				t += DT
+			p.bank()
+			all.append(roundi(p.total))
+		all.sort()
+		got[row[0]] = all
+		print("check_drift_event: Q the cut %d, a %s driver's runs %s" % [q, row[0], all])
+	_expect(int(got["late"][CUTS / 2]) > q, "Q: a late driver's median is under the cut")
+	_expect(int(got["clumsy"][CUTS - 1]) > q and int(got["clumsy"][0]) < q, "Q: the cut is not between a clumsy driver's worst and best")
 
 
 # --- E: the event ----------------------------------------------------------------------------------
@@ -468,29 +466,32 @@ func _e3_qualifying() -> void:
 	ev._warm_over()
 	_expect(ev.stage == DriftEvent.Stage.QUALI and "start" in ev._ui.card_ids(), "E3: qualifying's card with START")
 	ev._card_button("start")
-	ev._run_card(1000)
+	ev.run_over(1000, true)
 	_expect("retry" in ev._ui.card_ids() and "leave" in ev._ui.card_ids(), "E3: a short run offers PONÓW and WYJDŹ (%s)" % ev._ui.card_ids())
 	ev._retry()
-	ev._run_card(2000)
+	ev.run_over(ev.q_line + 500, false)
+	_expect(not "to_final" in ev._ui.card_ids() and ev.quali_best == 1000, "E3: a run without the finish passes the cut (%s, best %d)" % [ev._ui.card_ids(), ev.quali_best])
+	ev._retry()
+	ev.run_over(1200, true)
 	ev._leave()
 	var w := ev.wallet as EventWallet
 	_expect(ev.outcome == "out" and w.money == DriftEvent.OUT_ZL and not ev.won() and ev.phase == Activity.Phase.IDLE,
 			"E3: two short runs and WYJDŹ: %s, %d zł (want out, %d), quest open %s" % [ev.outcome, w.money, DriftEvent.OUT_ZL, not ev.won()])
-	_expect(int(w.keep.get(DriftEvent.BEST_KEY, 0)) == 2000, "E3: the best run is kept (%s)" % w.keep)
+	_expect(int(w.keep.get(DriftEvent.QUALI_KEY, 0)) == 1200 and int(w.keep.get(DriftStars.run_key("osemka"), 0)) == 1200, "E3: the best run is kept (%s)" % w.keep)
 	_free(ev)
 	# The 100 zł is paid once ever: out again on a wallet that had it pays nothing.
 	ev = _inside()
 	ev.wallet.keep[DriftEvent.OUT_PAID_KEY] = 1
 	ev._warm_over()
 	ev._card_button("start")
-	ev._run_card(1000)
+	ev.run_over(1000, true)
 	ev._leave()
 	_expect(ev.outcome == "out" and (ev.wallet as EventWallet).money == 0, "E3: a second out pays %d zł (want 0: once ever)" % (ev.wallet as EventWallet).money)
 	_free(ev)
 	ev = _inside()
 	ev._warm_over()
 	ev._card_button("start")
-	ev._run_card(ev.q_line + 10)
+	ev.run_over(ev.q_line + 10, true)
 	_expect("to_final" in ev._ui.card_ids(), "E3: a run over the cut offers DO FINAŁU (%s)" % ev._ui.card_ids())
 	ev._card_button("to_final")
 	_expect(ev.stage == DriftEvent.Stage.FINAL and int(ev.wallet.keep.get(DriftEvent.FINAL_KEY, 0)) == 1, "E3: DO FINAŁU opens the final and remembers it")
@@ -502,9 +503,16 @@ func _e4_final() -> void:
 	var ev := _inside()
 	ev._open_final()
 	ev._card_button("start")
-	_expect(ev.duel != null and ev.duel.run == 1 and ev._him_car != null and ev._him_car.visible, "E4: the final's run 1 with Hrabia's car")
-	ev._frame_visuals(DT)
-	_expect(ev._ui.bar_on and not ev._ui.show_total, "PT-105: the final uses the battle totals instead of the qualifying score")
+	_expect(ev.drive.duel != null and ev.drive.duel.run == 1 and ev.drive.rival != null and ev.drive.rival.visible, "E4: the final's run 1 with Hrabia's car")
+	var looks: Array = []
+	for c: Node3D in [ev.drive.car, ev.drive.rival]:
+		looks.append((((c.get("_body_mesh") as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray))
+	var same := 0
+	for i in (looks[0] as PackedColorArray).size():
+		same += int(looks[0][i] == looks[1][i] and looks[0][i].v > 0.4 and looks[0][i].v < 0.9 and looks[0][i].s > 0.5 and looks[0][i].h > 0.5 and looks[0][i].h < 0.7)
+	_expect(looks[0] != looks[1] and same == 0, "E4: Hrabia's car wears the player's blue (%d points)" % same)
+	ev._bar_frame()
+	_expect(ev._ui.bar_on and not ev._ui.retry_on, "PT-105: the final shows the battle's totals, and no PONÓW")
 	var saves := (ev.wallet as EventWallet).saves
 	ev.wallet.keep[DriftEvent.FINAL_LOST_KEY] = 3
 	ev.final_result(30000, 20000)
@@ -536,7 +544,7 @@ func _e4_final() -> void:
 	ev._card_button("rematch")
 	_expect(ev.finals_lost() == 1, "E4: a lost final counts once for the easier rematch (%d)" % ev.finals_lost())
 	ev._card_button("start")
-	_expect(is_equal_approx(ev.duel.bot.needle, DriftBot.hrabia_needle(1)), "E4: the rematch's Hrabia is eased (needle %.1f)" % ev.duel.bot.needle)
+	_expect(ev.drive.duel.share < T.share_of(0.0, ev.drive.duel.lap.total(), 0) and is_equal_approx(ev.drive.duel.share, T.share_of(0.0, ev.drive.duel.lap.total(), 1)), "E4: the rematch's Hrabia is eased (%.2f of his lap)" % ev.drive.duel.share)
 	_expect(ev.stage == DriftEvent.Stage.FINAL and ev.final_try == 2, "E4: REWANŻ starts the final again (try %d)" % ev.final_try)
 	ev.final_result(20000, 20020)
 	_expect("again" in ev._ui.card_ids(), "E4: a draw offers JESZCZE RAZ (%s)" % ev._ui.card_ids())
@@ -661,22 +669,123 @@ func _e6_holds() -> void:
 	_free(ev)
 
 
-## W: the warm-up played by the decent bot in the real stadium, the frames stepped by hand.
+## E8: the tracks from the quest and back: a failed qualifying and a lost final go there to practise.
+func _e8_tracks() -> void:
+	var ev := _inside()
+	var w := ev.wallet as EventWallet
+	ev._warm_over()
+	ev._card_button("start")
+	ev.run_over(1000, true)
+	ev._ui.press_card("tracks")
+	_expect(ev.touring and ev._ui.card_ids() == PackedStringArray(["start", "quali"]), "E8: TORY after a short run: %s" % ev._ui.card_ids())
+	ev._ui.sheet.choose("wisla")
+	ev._ui.press_card("start")
+	_expect(ev.line.key == "wisla" and ev.stage == DriftEvent.Stage.NONE, "E8: onto Wisła (%s)" % ev.line.key)
+	ev.drive.points.finished = true
+	ev.drive.points.total = 9000.0
+	ev.drive.points.swings = 9
+	ev.drive.finish()
+	_expect(w.money == 2 * DriftStars.STAR_ZL and DriftStars.kept(w.keep, "wisla") == 5 and int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 9000,
+			"E8: two stars on Wisła pay %d zł (%s)" % [w.money, w.keep])
+	ev._ui.press_card("retry")
+	ev.drive.points.total = 9900.0
+	ev.run_over(9900, false)
+	_expect(int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 9000 and w.money == 2 * DriftStars.STAR_ZL, "E8: a run without the finish is a best run or pays (%s)" % w.keep)
+	_expect(int(w.keep.get(DriftEvent.QUALI_KEY, 0)) == 1000 and ev.quali_best == 1000, "E8: practising changes the qualifying's best, so Hrabia (%s)" % w.keep)
+	ev._ui.press_card("tracks")
+	ev._ui.press_card("quali")
+	_expect(not ev.touring and ev.stage == DriftEvent.Stage.QUALI and ev.line.key == "osemka" and "start" in ev._ui.card_ids(), "E8: back to the qualifying on Ósemka (%s, stage %d)" % [ev.line.key, ev.stage])
+	ev._card_button("start")
+	ev.run_over(ev.q_line + 10, true)
+	ev._card_button("to_final")
+	ev.final_result(1000, 20000)
+	ev._ui.press_card("tracks")
+	_expect(ev._ui.card_ids() == PackedStringArray(["start", "rematch"]), "E8: TORY after a lost final: %s" % ev._ui.card_ids())
+	ev._ui.sheet.choose("agrafka")
+	ev._ui.press_card("start")
+	ev._ui.show_card("x", [["tracks", "tracks"]])
+	ev._ui.press_card("tracks")
+	ev._ui.press_card("rematch")
+	ev._card_button("start")
+	_expect(ev.stage == DriftEvent.Stage.FINAL and ev.line.key == "osemka" and ev.drive.duel != null and ev.finals_lost() == 1, "E8: REWANŻ from the tracks is the final on Ósemka (%s, %d lost)" % [ev.line.key, ev.finals_lost()])
+	_expect(not ev.won(), "E8: practising closes the quest")
+	_free(ev)
+	# ✕ on a track after a short qualifying is out, as from its card.
+	ev = _inside()
+	ev._warm_over()
+	ev._card_button("start")
+	ev.run_over(1000, true)
+	ev._ui.press_card("tracks")
+	ev._leave()
+	_expect(ev.outcome == "out" and (ev.wallet as EventWallet).money == DriftEvent.OUT_ZL and not ev.won(), "E8: ✕ on the tracks: %s, %d zł" % [ev.outcome, (ev.wallet as EventWallet).money])
+	_free(ev)
+
+
+## W: the warm-up in the real stadium, the frames stepped by hand: by the test driver, whose slide
+## two thumbs then swing over; by him alone to the line, by nobody but the gas.
 func _warmup() -> void:
 	var ev := _inside()
-	ev._bot = DriftBot.make("decent", 3)
+	ev.drive.pad.arrows = true
+	ev.drive.bot = _pilot(GOOD, 1)
 	var frames := 0
-	var tips := {}
+	var over_to := ""
 	while ev.stage == DriftEvent.Stage.WARMUP and frames < 60 * 45:
-		ev._physics_process(DT)
+		if over_to == "" and ev._warm_t >= DriftEvent.WARM_HOLD:
+			over_to = "right" if ev.drive.body.angle() > 0.0 else "left"
+			ev.drive.bot = null
+			ev.drive.pad.driven = false
+		ev.drive.pad._fingers = {0: "gas", 1: over_to}
+		_step(ev)
 		frames += 1
-	for l: Array in ev.said_lines:
-		tips[str(l[0])] = true
-	print("check_drift_event: W the warm-up ended at %.1f s with %d flicks; Lena said %s" % [ev._clock, ev.score.flicks, tips.keys()])
-	_expect(ev.stage == DriftEvent.Stage.QUALI and ev._clock < 40.0, "W: the warm-up ends early after a 3 s drift and a flick (%.1f s, stage %d)" % [ev._clock, ev.stage])
-	_expect(tips.has("tip") and tips.has("warm_done") and tips.size() >= 4, "W: Lena's tips by state (%s)" % [tips.keys()])
-	_expect(ev.score.total == 0.0 or not ev._ui.scored, "W: the warm-up is not scored")
+	print("check_drift_event: W a slide and a swing end the warm-up at %.1f s; Lena said %s" % [ev.drive.clock, _tags(ev)])
+	_expect(ev.stage == DriftEvent.Stage.QUALI and ev.drive.clock < 15.0 and ev.drive.points.swings > 0, "W: the warm-up ends early after a slide and a swing (%.1f s, stage %d)" % [ev.drive.clock, ev.stage])
+	_expect(_tags(ev).has("tip") and _tags(ev).has("warm_done"), "W: Lena's lines (%s)" % [_tags(ev)])
 	_free(ev)
+	ev = _inside()
+	ev.drive.bot = _pilot(GOOD, 1)
+	frames = 0
+	while ev.stage == DriftEvent.Stage.WARMUP and frames < 60 * 45:
+		_step(ev)
+		frames += 1
+	print("check_drift_event: W a whole lap ends it at %.1f s; Lena said %s" % [ev.drive.clock, _tags(ev)])
+	_expect(ev.stage == DriftEvent.Stage.QUALI and ev.drive.clock < 40.0 and _tags(ev).has("warm_flick"), "W: the line ends the warm-up (%.1f s, stage %d, %s)" % [ev.drive.clock, ev.stage, _tags(ev)])
+	_expect(ev.best == 0 and not ev.wallet.keep.has(DriftEvent.QUALI_KEY), "W: the warm-up is not a best run")
+	_free(ev)
+	# A spin while Lena is speaking: she says so next (it was lost, and a car spinning on its spot heard nothing).
+	ev = _inside()
+	for i in 30:
+		_step(ev)
+	var spun: Array[String] = ["spin"]
+	var speaking := ev._ui.saying()
+	ev._tick_more(DT, spun)
+	for i in 60 * 6:
+		_step(ev)
+	_expect(speaking and _tags(ev).has("spin"), "W: who spins hears about it (%s)" % [_tags(ev)])
+	_free(ev)
+	# A player who never slides hears about the handbrake; one who hits the wall, about the wall. It ends by itself.
+	ev = _inside()
+	frames = 0
+	while ev.stage == DriftEvent.Stage.WARMUP and frames < 60 * 80:
+		ev.drive.pad._fingers = {0: "gas"}
+		_step(ev)
+		frames += 1
+	_expect(ev.stage == DriftEvent.Stage.QUALI and absf(ev.drive.clock - DriftEvent.WARM_LIMIT) < 1.0, "W: the gas alone: over after %.0f s (stage %d)" % [ev.drive.clock, ev.stage])
+	_expect(_tags(ev).has("warm_kick") and _tags(ev).has("warm_wall"), "W: the gas alone hears %s" % [_tags(ev)])
+	_free(ev)
+
+
+func _step(ev: DriftEvent) -> void:
+	ev._physics_process(DT)
+	ev._ui._process(DT)
+	ev._process(DT)
+
+
+## The tags of what was said so far.
+func _tags(ev: DriftEvent) -> Array:
+	var out := {}
+	for l: Array in ev.said_lines:
+		out[str(l[0])] = true
+	return out.keys()
 
 
 func _words() -> void:

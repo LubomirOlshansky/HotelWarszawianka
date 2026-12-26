@@ -93,8 +93,6 @@ const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
-## The opposing carriageway runs close to the pavilion's westbound kerb.
-const FIRST_DOOR_REACH := 4.0
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -142,7 +140,9 @@ const COME_STRAIGHT := 0.8
 ## Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand right in front of the player"):
 ## the run starts ~40 m before the first stand (first10.gd START), so a new player still speeding up
 ## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
-const FIRST_PULL_IN := 11.0
+## F 2026-12-26: "bigger circles, easier to hit": as wide as a door's ring, and drawn that wide (`_ring_size`);
+## it caught at 11 m but showed the ordinary 6 m circle.
+const FIRST_PULL_IN := StopAssist.RING
 const FIRST_PULL_IN_SPEED := 12.0
 ## Onboarding phase 2 (13 Dec): the first ticket asks (BIORĘ / NIE TERAZ, no silent start); left
 ## unanswered it closes to free driving after FIRST_ORDER_WAIT s, NIE TERAZ counting the last
@@ -269,7 +269,12 @@ const BOAT_COLOUR := Color("#1f4fa8")
 var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
-var pinned := -1
+var pinned := -1:
+	set(i):
+		var was := pinned
+		pinned = i
+		for k: int in [was, i]:
+			_ring_size(k)
 ## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
 ## From GO to pickup, only the pinned stand takes the car.
@@ -278,6 +283,12 @@ var first_only := false
 ## wired by first10.gd `link_tajny`): no stand or station starts an ordinary order meanwhile, so a
 ## long pick-a-job delivery never comes before his call (F 21 Dec, build 21).
 var call_first := Callable()
+## Kebabulo's job on the first receipt (tajny_klient.gd `receipt_offer`, wired by first10.gd `link_tajny`): asked once
+## the pay is saved, {} for the plain receipt. `opening_answer(index)` hears the button, or -1 when the receipt went
+## by itself, after this run has ended.
+var opening_offer := Callable()
+var opening_answer := Callable()
+var _opening := {}
 ## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
@@ -800,7 +811,7 @@ func _add_first_customer(p: Dictionary) -> void:
 	var ring := graph.point_at(edge, s, kerb_lane + 0.75)
 	_first_customer = {"id": FIRST_DOOR_ID, "name": FIRST_DOOR_NAME, "door": at, "d": "", "office": false,
 			"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "edge": edge, "s": s, "reached": true,
-			"finish": graph.e_b[edge], "stop_reach": FIRST_DOOR_REACH}
+			"finish": graph.e_b[edge]}
 
 
 func _add_station(p: Dictionary, world: Node3D) -> void:
@@ -846,6 +857,16 @@ func _marker(tint: Color, radius: float) -> Node3D:
 	var circle := Beacon.Circle.new()
 	circle.draw(tint, radius, Beacon.Pattern.DASHED)
 	return circle
+
+
+## Stand `i`'s circle as wide as its pull-in: the guided first order's (`pinned`) is wider than the rest.
+func _ring_size(i: int) -> void:
+	if i < 0 or i >= _stands.size():
+		return
+	var circle := _stands[i].get("marker") as Beacon.Circle
+	var wide := (FIRST_PULL_IN if i == pinned else PULL_IN) - 1.0
+	if circle != null and circle.radius != wide:
+		circle.draw(KEBAB_COLOUR, wide, Beacon.Pattern.DASHED)
 
 
 ## The road surface at a point beside lane graph edge e: its own deck (loop 3a, R8: never
@@ -975,29 +996,36 @@ func stop_spot() -> Vector3:
 
 
 func stop_reach() -> float:
-	return float(_order.get("stop_reach", ARRIVE)) if stage == Stage.DELIVER else ARRIVE
+	return ARRIVE
 
 
 func target_colour() -> Color:
 	return KEBAB_COLOUR if job == Job.KEBAB or _pointing() else SLOIK_COLOUR
 
 
+## Only a card on the screen (a ring, a request) kept the last `_free` from being true: no pickup under it, but
+## the way to the stand stays for when it goes.
+var _card_only := false
+
+
 ## Nothing else on: no rescue call's card or rescue run (the director's `rescue_busy`; TD-3, F
 ## 2026-11-15: its card holds the deliveries as its run does), no race, not flying.
 func _free() -> bool:
+	_card_only = false
 	if flying or bool(rescue_busy.call()):
 		return false
 	if others_busy.is_valid() and idle() and bool(others_busy.call()):
 		return false  # story_quests.gd: a questline (boat race, rave...) is on
 	if rides != null and rides.busy():
 		return false  # loop 2d-1: one activity at a time
-	if idle() and hud != null and hud.cards_up():
-		return false  # no offer over a result or win card (2026-11-08)
 	if trend != null and trend.busy():
 		return false  # loop MW-4
 	if round_busy():
 		return false  # loop jobs-2
-	return rivals == null or not rivals.busy()
+	if rivals != null and rivals.busy():
+		return false
+	_card_only = idle() and hud != null and hud.cards_up()
+	return not _card_only  # no offer over a result or win card (2026-11-08)
 
 
 func _process(dt: float) -> void:
@@ -1029,8 +1057,9 @@ func _run_tick(dt: float) -> void:
 			_deliver_tick(dt)
 			_route_tick(dt)
 		Stage.RESULT:
-			if _t > RESULT_LIFE or _flat(car.global_position, _result_at) > RESULT_OFF:
-				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > RESULT_LIFE else "drove off"))
+			var life := float(_opening.get("life", RESULT_LIFE))
+			if _t > life or _flat(car.global_position, _result_at) > RESULT_OFF:
+				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > life else "drove off"))
 				_close_result()
 
 
@@ -1039,7 +1068,7 @@ func _look_for_work() -> void:
 	var free := _free()
 	_show_places(free)
 	if not free:
-		if next_stand >= 0:
+		if next_stand >= 0 and not _card_only:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
 			# other activity has drawn its own since: hud.gd's owner rule).
 			print("jobs: the pointer to stand %d went (another activity)" % next_stand)
@@ -1207,6 +1236,7 @@ func _ended() -> void:
 		_first_receipt_open = false
 		first_receipt_changed.emit(false)
 	_next_offer = {}
+	_opening = {}
 	_cool_places_near_car()
 	stage = Stage.NONE
 	job = Job.NONE
@@ -1979,7 +2009,6 @@ func _come_closer() -> bool:
 		if car.vel.length() >= ARRIVE_SPEED:
 			return false
 		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
-		_order.erase("stop_reach")
 		_comes += 1
 		_help_n += 1
 		first_helped.emit("closer")
@@ -1998,7 +2027,6 @@ func _come_closer() -> bool:
 			"reached": true, "finish": graph.e_b[edge]}, true)
 	if street != "":
 		_order["name"] = street
-	_order.erase("stop_reach")  # any stop in the ordinary ring will do now
 	_comes += 1
 	_helped = false
 	_first_near = INF
@@ -2178,8 +2206,9 @@ func _kebab_result() -> void:
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
 	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
+	_opening = opening_offer.call(self) if first and opening_offer.is_valid() else {}
 	if first and first_guided:
-		var hook := StoryArc.words("first_done")
+		var hook: Array = _opening.get("quote", StoryArc.words("first_done"))
 		quote += "„%s”\n" % hook[0]
 		quote_en += "%s\n" % hook[1]
 	var money := "Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [fare, tip,
@@ -2196,6 +2225,10 @@ func _kebab_result() -> void:
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
 			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(0, was_locked),
 			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(1, was_locked)]
+	if not _opening.is_empty():
+		# His job stands right under the customer's words, in view without a scroll; the sum is the ticket's.
+		var ask: Array = _opening["line"]
+		body = [quote + str(ask[0]) + _unlock_line(0, was_locked), quote_en + str(ask[1]) + _unlock_line(1, was_locked)]
 	var next_line: Array = []
 	if not first:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
@@ -2219,7 +2252,7 @@ func _kebab_result() -> void:
 		for lang in 2:
 			var tail := str(next_line[lang]) if lang < next_line.size() else ""
 			body[lang] = (str(quote_line[lang]) + str(race_line[lang]) + ("\n" + tail if tail != "" else "")).strip_edges()
-	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
+	show_card(head, body, _opening.get("buttons", result_buttons(first, not _next_offer.is_empty())), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
 
@@ -2252,7 +2285,8 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 
 ## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
 func _unlock_line(lang: int, was_locked: bool) -> String:
-	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
+	# First minute v3: the receipt's last word, unless Kebabulo's job is on it: one thing to do at a time.
+	var city := "\n" + str(FirstSteps.words("fm_city")[lang]) if _opening.is_empty() else ""
 	if not was_locked:
 		return city
 	unlock_told = true
@@ -2279,8 +2313,9 @@ static func result_title(first: bool, heat: float) -> Array:
 
 
 ## The delivered kebab card offers ROUTE only for an available stand. On the guided first
-## order OK alone. B20-5 (F 2026-12-08): after the first delivery congratulations and the money, then
-## stop; no "take the next kebab": Kebabulo's call comes next (tajny_klient.gd AFTER_WIN).
+## order OK alone, unless the receipt offers Kebabulo's job (`_opening`). B20-5 (F 2026-12-08): after the
+## first delivery congratulations and the money, no "take the next kebab". Since F's yes of 2026-12-26 Kebabulo's job stands on it; his call
+## (tajny_klient.gd AFTER_WIN) comes only when nobody answers.
 static func result_buttons(first: bool, available := true) -> PackedStringArray:
 	if first:
 		var ok := FirstSteps.words("first_delivered_ok")
@@ -2489,15 +2524,19 @@ func _card_pressed(index: int) -> void:
 				courier.cancel()
 				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			_close_result(index == 1, "later")
+			_close_result(index == 1, "later", index)
 
 
 ## Both dismissals use the outcome that opened the card. A delivered kebab can point to the next stand.
-func _close_result(next := false, dismissal := "expired") -> void:
+## `button`: the one pressed, -1 when the card went by itself.
+func _close_result(next := false, dismissal := "expired", button := -1) -> void:
 	var offer := _next_offer
+	var opening := _opening
 	if not offer.is_empty():
 		handoff_step("kebab", "play" if next else dismissal)
 	finish(end_how)
+	if not opening.is_empty():
+		opening_answer.call(button)
 	if next and not offer.is_empty():
 		var ok := point_next_stand(offer) >= 0
 		offer_step("pin", "accepted" if ok else "blocked", "handoff")
@@ -2522,7 +2561,7 @@ func primary() -> bool:
 
 
 func secondary() -> bool:
-	if stage == Stage.ORDER or (stage == Stage.RESULT and not _next_offer.is_empty() and hud.card_is(self)):
+	if stage == Stage.ORDER or (stage == Stage.RESULT and not (_next_offer.is_empty() and _opening.is_empty()) and hud.card_is(self)):
 		_key(1)
 		return true
 	return false

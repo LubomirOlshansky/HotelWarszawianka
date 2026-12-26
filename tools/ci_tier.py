@@ -173,15 +173,15 @@ STEP_LIMIT = 900
 STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
-    "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "closedrace": 75, "rally": 30, "wedding": 60, "devflags": 30,
-    "drift": 62, "drift-event": 25, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
+    "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "closedrace": 75, "filmstreet": 10, "rally": 30, "wedding": 60, "devflags": 30,
+    "drift": 20, "drift-event": 90, "drift-tracks-a": 100, "drift-tracks-b": 150, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
     "opening-drive": 40, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
     "raceplanner": 57, "rivals": 42, "sites": 110, "tapczan": 20, "turntable": 45,
     # the map groups split in parts
     "finite": 192, "lanedrive": 444, "drift-quest": 268,
     "landmarks": 858, "aviation": 418,
     "drive": 1056, "stuckspots": 609, "courts": 53, "lod2": 40, "roads": 18, "centralnataxis": 8,
-    "chairs-run": 454, "drift-run": 426, "ram": 457, "teleport": 402, "plain": 452, "firstlife": 420,
+    "chairs-run": 454, "ram": 457, "teleport": 402, "plain": 452, "firstlife": 420,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 764, "drape": 872, "ground": 1025, "barrierpaths": 198, "colliders": 496, "drivelog": 146,
     "panelstates": 230, "softthings": 254, "solids": 320, "water-prebuilt": 103,
@@ -499,7 +499,7 @@ NIGHTLY_DEFAULT_MINUTES = 15
 # Measured on the first nightly (PR #1246's proof run, 2026-11-30, ubuntu-latest, one step's row time).
 NIGHTLY_MINUTES: dict[str, float] = {
     "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "dawn-run": 6, "first10-run": 13,
-    "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
+    "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalance-quickfull": 15, "padel3dbalance-storyfull": 13, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 25, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
 }

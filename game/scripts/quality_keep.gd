@@ -33,8 +33,12 @@ var _heavy_said := false
 const AUTO_TALLY := 180.0
 const STRUGGLE_SHARE := 0.25
 const DROP_CALM := 3
+## Auto's blocks are for phones that can't play Low at all (F 2026-12-25): the session must also have spent
+## STRUGGLE_SHARE of its counted seconds under this many fps at Low. At 15 to 30 fps the usual city stays.
+const BLOCKS_FLOOR := 15.0
 var _auto_s := 0.0
 var _auto_heavy := 0.0
+var _auto_floor := 0.0  # seconds under BLOCKS_FLOOR, drawn at Low
 ## Graphics settings review (2026-12-24, build 21's stats). Three things kept phones under what they can hold:
 ## - Medium steps down to Low only when it runs under MEDIUM_FLOOR fps: Low is capped at 30, so a phone
 ##   at 40-56 fps on Medium lost the shadows, the glow and the frames (a Pixel 9, a Galaxy S24+). The
@@ -169,9 +173,11 @@ func _forget_old(s: Object, base: int) -> void:
 			print("quality: Auto forgets %d step%s down, measured on another level" % [s.auto_drop, "" if s.auto_drop == 1 else "s"])
 		s.auto_drop = 0
 		s.auto_calm = 0
+		s.auto_blocks = 0
 		_forget_rise(s)
 	elif str(s.auto_build) != build:
 		s.auto_calm = maxi(int(s.auto_calm), DROP_CALM - 1)
+		s.auto_blocks = 1 if int(s.auto_blocks) > 0 else 0  # one calm session on the new build, then Low once more
 		_forget_rise(s)
 	elif bool(s.auto_rise_pending):
 		print("quality: the last session at the level above died, back to the phone's own")
@@ -190,7 +196,7 @@ func _forget_rise(s: Object) -> void:
 
 ## Counts a session towards the level above, or starts the count again.
 func _count_smooth(s: Object, smooth: bool) -> void:
-	if not smooth or int(s.auto_drop) > 0 or live_steps > 0 or bool(s.auto_rise_no) or not can_rise(_base):
+	if Tiers.blocks or not smooth or int(s.auto_drop) > 0 or live_steps > 0 or bool(s.auto_rise_no) or not can_rise(_base):
 		s.auto_smooth = 0
 		return
 	s.auto_smooth = int(s.auto_smooth) + 1
@@ -259,6 +265,11 @@ static func struggle_late(level: int, interval_ms: float) -> float:
 	return maxf(HEAVY_SHARE, 1.0 - MEDIUM_FLOOR * interval_ms / 1000.0) if level == Tiers.MEDIUM else HEAVY_SHARE
 
 
+## The share of missed refreshes that means under BLOCKS_FLOOR fps.
+static func floor_late(interval_ms: float) -> float:
+	return maxf(HEAVY_SHARE, 1.0 - BLOCKS_FLOOR * interval_ms / 1000.0)
+
+
 ## The session's verdict on Auto's level, once AUTO_TALLY cool seconds are counted.
 func _auto_verdict(m: Object) -> void:
 	_auto_done = true
@@ -272,9 +283,22 @@ func _auto_verdict(m: Object) -> void:
 			# Code review 13 Dec: the cool steps taken live count too (High to Low is two, not one), so the next
 			# launch starts where this session ended; a hot drop earns nothing.
 			s.auto_drop = mini(int(s.auto_drop) + maxi(1, _cool_steps), 3)
+		elif not Tiers.blocks and not Tiers.mac and _auto_floor > _auto_s * STRUGGLE_SHARE:
+			# Nothing lower but the blocks: from the next launch (tiers.gd wants_blocks). A second time on one build
+			# keeps them until the next build: the city must not change its look every few launches.
+			s.auto_blocks = 2 if int(s.auto_blocks) < 0 else 1
+			print("quality: Auto under %.0f fps at Low, the next launch draws blocks" % BLOCKS_FLOOR)
 		s.auto_calm = 0
 	elif _auto_slow > _auto_s * STRUGGLE_SHARE:
 		s.auto_calm = 0  # Medium between its floor and smooth: kept, and no reason to go up
+	elif Tiers.blocks:
+		# Smooth on blocks says nothing about Medium: the way up is blocks, Low, and only then a saved step.
+		if int(s.auto_blocks) == 1:
+			s.auto_calm = int(s.auto_calm) + 1
+			if int(s.auto_calm) >= DROP_CALM:
+				s.auto_calm = 0
+				s.auto_blocks = -1
+				print("quality: calm on blocks, the next launch tries Low again")
 	else:
 		s.auto_calm = int(s.auto_calm) + 1
 		if int(s.auto_calm) >= DROP_CALM and int(s.auto_drop) > 0:
@@ -394,6 +418,8 @@ func frame(m: Object, dt: float) -> void:
 			var late := float(m.governor.late_share)
 			if late > struggle_late(int(m.quality), float(m.governor.get("interval_ms"))):
 				_auto_heavy += dt
+			if int(m.quality) == Tiers.LOW and late > floor_late(float(m.governor.get("interval_ms"))):
+				_auto_floor += dt
 			if late > HEAVY_SHARE:
 				_auto_slow += dt
 			if late <= SMOOTH_LATE and int(m.governor.get("gpu")) >= Governor.TOP:
@@ -516,6 +542,7 @@ func _auto_reset(level: int) -> void:
 	_struggled = false
 	_auto_s = 0.0
 	_auto_heavy = 0.0
+	_auto_floor = 0.0
 	_auto_slow = 0.0
 	_auto_smooth = 0.0
 	_auto_done = false

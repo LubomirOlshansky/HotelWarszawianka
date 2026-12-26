@@ -95,6 +95,8 @@ const DUCKS := {
 	# Smolna's own loops (club.gd) and the padel court's music (padel_match.gd): the radio is off.
 	"club": ["radio", -60.0, 0.0, 0.0],
 	"padel": ["radio", -60.0, 0.0, 0.0],
+	# Mati's loudspeakers under the helicopter (speaker_lift.gd): his track instead of the radio.
+	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
@@ -307,6 +309,9 @@ const UI := {
 	"win": ["res://audio/ui/win.wav", -5.5],
 	"fail": ["res://audio/ui/fail.wav", -10.5],
 	"tick": ["res://audio/ui/tick.wav", -9.0],
+	# The rave's police scene (rave_scene.gd, 2026-12-26) plays while the city's own sounds stand still.
+	"police_lamp": ["res://audio/rave/police_lamp.wav", -5.0],
+	"scene_cheer": ["res://audio/sfx/rally_cheer_2.wav", -6.0],
 	"step": ["res://audio/ui/step.wav", -10.5],
 	"offer": ["res://audio/ui/offer.wav", -11.5],
 	"ping": ["res://audio/ui/ping.wav", -12.0],
@@ -367,13 +372,13 @@ var _steady := 0.0
 var _rotor := 0.0
 var _lift_on := false
 var _pub_on := false
-var _hit_wait := 0.0
 var _horn_ready_at := 0.0
 var _last_npc_horn := -INF
 var _previous_npc_horn := -INF
 const TRAFFIC_BRAKE_GAP := 3.0
 var _traffic_brake_ready := 0.0
 ## Optional debug observer of each request and its admission/playback results.
+var _impact_voice := -1
 var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
 var _tram_bell_wait := 0.0
@@ -775,7 +780,6 @@ func _process(dt: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_t += dt
-	_hit_wait -= dt
 	_tram_bell_wait -= dt
 	_jar_wait -= dt
 	_soft_t = maxf(0.0, _soft_t - dt)
@@ -1035,31 +1039,19 @@ func engine_softened() -> bool:
 	return _soft_t > 0.0
 
 
-## The player's car hit something at `speed` m/s (car.gd, where the haptics are).
-func impact(collider: Object, speed: float) -> void:
-	if _hit_wait > 0.0:
+## Play the tick's chosen impact in the shared pool: `row` is its tier's collide_rules.gd FEEDBACK row
+## (passed by main.gd; title.gd loads this script before the first frame, so it must not reach
+## collide_rules.gd: check_boot). A fresh episode replaces the previous impact tail.
+func impact(row: Dictionary) -> void:
+	if row.get("sound", "") == "":
 		return
-	_hit_wait = 0.3
-	var gain := linear_to_db(clampf(speed / 12.0, 0.35, 1.0))
-	if not collider is AnimatableBody3D and _near_rail(car.global_position):
-		play("clang", gain)
-		if speed > 6.0:
-			play("thump_soft", gain - 4.0)
-		return
-	if speed < 5.0:
-		play("thump_soft", gain)
-	elif speed < 10.5:
-		play("thump_hard", gain)
-	else:
-		play("crash", gain)
+	if _impact_voice >= 0:
+		_pool2[_impact_voice].stop()
+	_impact_voice = play(row["sound"], row["db"], row["pitch"])
 
 
-## v1.0 juice: true near a guard rail (crash_fx.gd's sparks: metal throws more of them).
+## Identify guard rails for collision bodies without surface metadata.
 func near_rail(p: Vector3) -> bool:
-	return _near_rail(p)
-
-
-func _near_rail(p: Vector3) -> bool:
 	var c := Vector2i(floori(p.x / 4.0), floori(p.z / 4.0))
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
@@ -1236,16 +1228,18 @@ func _loudness(n: String) -> float:
 
 
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
-## pitch, bus. The door every such sound goes through (pick_voice).
-func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
+## pitch, bus. Returns the selected pool slot, or -1 when skipped.
+func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
 	if not _known(n) or _silent:
-		return
+		return -1
 	for i in _pool2.size():
 		if not _pool2[i].playing:
 			_voice2[i] = ""
 	var i := pick_voice(_voice2, _started2, n)
 	if i < 0:
-		return
+		return -1
+	if i == _impact_voice:
+		_impact_voice = -1
 	var p := _pool2[i]
 	p.stream = _take(n)
 	p.bus = bus
@@ -1254,6 +1248,7 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 	p.play()
 	_voice2[i] = n
 	_started2[i] = _t
+	return i
 
 
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy

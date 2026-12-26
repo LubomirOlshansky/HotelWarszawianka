@@ -97,6 +97,10 @@ func _run() -> void:
 		_fail("boot", "the game did not start in %d frames" % START_FRAMES)
 		quit(1)
 		return
+	# A prebuilt city brings its own ground material: paint a race or the night meet lays with another one stays under the road
+	# when the view goes behind the car.
+	if g._ctx.ground_mat == null or g._ctx.ground_mat != g.map.flat_material:
+		_fail("boot", "the activities' ground material is not the city's (main.gd _ctx.ground_mat)")
 	hud = g.hud
 	acts = g.activities
 	home = g.car.global_transform
@@ -260,6 +264,7 @@ func _clear() -> void:
 		g.stories._withdraw("the check")
 	g.stories._greeted.clear()
 	g.quest_pin = {}
+	g.rivals.first_decline(true)
 	if g.flying:
 		g._set_flying(false)
 	_put(home)
@@ -519,6 +524,7 @@ func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
 func _play_now() -> void:
 	var done := {}
 	var flown := false
+	var held := {}
 	for next: String in [""] + Array(StoryArc.ids()):
 		_career(next)
 		var ids := _pool().map(func(o: Dictionary) -> String: return str(o["id"]))
@@ -530,6 +536,10 @@ func _play_now() -> void:
 				continue
 			done[key] = true
 			await _play_start(id, next, false)
+			var kind := id.get_slice("_", 0)
+			if not held.has(kind):  # one of each kind over Janusz, who drives up after the first order
+				held[kind] = true
+				await _play_start(id, next, false, true)
 			if not flown and id.begins_with("story_"):
 				flown = true
 				await _play_start(id, next, true)
@@ -571,13 +581,15 @@ func _pool() -> Array[Dictionary]:
 	return out
 
 
-func _play_start(id: String, next: String, from_air: bool) -> void:
+func _play_start(id: String, next: String, from_air: bool, janusz := false) -> void:
 	cells += 1
 	_career(next)
 	_pacing_shut()  # what the player presses waits for no timer
 	if from_air:
 		g._take_off(30.0)
-	var where := "PLAY NOW %s%s" % [id, " from the air" if from_air else ""]
+	var where := "PLAY NOW %s%s%s" % [id, " from the air" if from_air else "", " while Janusz drives up" if janusz else ""]
+	if janusz and not g.rivals.call_first("Janusz z Paszatem", false):
+		_fail(where, "he could not be sent (%s)" % _why())
 	var o := {}
 	for x: Dictionary in _pool():
 		if str(x["id"]) == id:
@@ -597,8 +609,12 @@ func _play_start(id: String, next: String, from_air: bool) -> void:
 	var now := _on()
 	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
 		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
+	elif not now.is_empty() and now[0].ends_with(" rings") and str(o["ask"].get("action", "")) == "story":
+		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
+	elif g.rivals.first_waiting():
+		_fail(where, "Janusz still holds the road")
 	elif log_on:
 		print("  %s: %s after %d frames, %.0f m from its start" % [where, now, n,
 				_flat(g.car.global_position).distance_to(o["at"]) if o["at"] != Vector2.INF else 0.0])

@@ -58,7 +58,7 @@ const RACE_LINES := ["meet", "boat", "bokiem"]
 ## The friends' questlines flown with something on the rope: their rows stand under HELIKOPTER, not ZNAJOMI
 ## (`_heli_lines`), so the tab comes with the first of them open. A new one joins with its id here (F 2026-12-23:
 ## every new mission has its category and its place in the menu).
-const HELI_LINES := ["striker", "cow"]
+const HELI_LINES := ["speakers", "striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order among equals (quest_appeal.gd stars go first), and the wallet.gd `jobs` key that counts each ("" none).
@@ -71,7 +71,7 @@ const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "slo
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift", "wedding": "wedding"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "speakers": "speaker_lift", "striker": "striker_lift", "wedding": "wedding"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -94,7 +94,7 @@ const RESUMING := ["wedding"]
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair", "closed_race": "rivals", "rally": "rivals", "bus_tour": "bus",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "wedding": "wedding", "kawa": "coffee", "padel": "padel", "palety": "padel",
-		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
+		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "speakers": "rave", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 const GOLD := Color("#ffd23f")
@@ -102,7 +102,7 @@ const GOLD := Color("#ffd23f")
 ## mini-games"): the small mark on its QUESTS icon and on its pin on the full map (MapIcons MODE_*).
 ## By questline id or job row id. Driven ones carry no mark (F's pick 2026-12-23), so anything not
 ## here has none. A new helicopter mission, boat or mini-game adds its id here.
-const MODES := {"cow": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
+const MODES := {"cow": "heli", "speakers": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
 		"job_cassette": "heli", "boat": "boat", "chairs": "game", "job_chairs": "game", "padel": "game", "palety": "game"}
 ## Tabs whose rows are not missions, so they carry no mark.
 const UNMARKED_TABS := ["collection", "steps"]
@@ -289,7 +289,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				if arc.is_empty():
 					continue
 				var stories_items := _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
-				t["items"] = _story(arc, stories_items)
+				t["items"] = _story(arc, stories_items, f.get("opening", {}))
 				var n := 0
 				for r: Dictionary in arc:
 					n += 1 if bool(r.get("done", false)) else 0
@@ -624,8 +624,9 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 ## The story's chapters in order (`arc`: story_arc.gd `rows`): the title with its number, the friend
 ## and the hour, the result once done (gold or silver), "next" on the first one not done. A chapter
 ## takes its questline's face, words and buttons from QUESTLINES' item (`stories_items`); one with
-## no questline here (the opening, before it is on) has none.
-static func _story(arc: Array, stories_items: Array) -> Array:
+## no questline here (the opening, before it is on) has none. `opening`: what chapter 1 is to its poster
+## (play_now.gd), {"loan": Kebabulo lends his helicopter now, "stage": how far a run left in the middle got}.
+static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	var by_id := {}
 	for it: Dictionary in stories_items:
 		by_id[str(it["id"]).trim_prefix("story_")] = it
@@ -666,6 +667,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
 			call["story"] = id
 			it["who"] = str(friend[1])
+			it["opening"] = opening
 			it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
 					"entry": call, "gold": true}]
 		var nap: Array = r.get("napkin", ["", ""])

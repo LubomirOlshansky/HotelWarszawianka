@@ -116,6 +116,22 @@ func _pad() -> void:
 		view.notification(what)
 		if view._keys != Vector2.ZERO or view._stick_on or not view._touches.is_empty() or view._pad_stick != Vector2.ZERO:
 			_fail("MAC-5: Padel kept a held control after notification %d" % what)
+		# Hunt 24 D02: under a call or the notification shade the ball flew on and the rivals took the points.
+		var before: float = view._t
+		var clock: float = view.sim.time
+		for k in 30:
+			view._process(STEP)
+		view.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		view._process(STEP)
+		if view._t != before or view.sim.time != clock or (view._music != null and not view._music.stream_paused):
+			_fail("D02: the match played on without the player after notification %d" % what)
+		view._hit_press = 0.0
+		view._input(a)  # the tap that wakes it swings at nothing
+		if view._hit_press > 0.0:
+			_fail("D02: the tap that brings the match back also swung")
+		view._process(STEP)
+		if view._t == before or (view._music != null and view._music.stream_paused):
+			_fail("D02: a tap did not bring the match back after notification %d" % what)
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true

@@ -20,11 +20,16 @@ const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
 const Place := preload("res://scripts/place.gd")
 const Weather := preload("res://scripts/weather.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 ## The merge cell: a quarter of a map sector (2026-12-22, graphics.md "Tiles"; a whole one before
 ## sent some 40,000 triangles off the screen in the main pass and again in the shadows). Both city paths use
 ## the same cells, so the merged meshes are the same on the runtime build and the prebuilt sectors.
 const CELL := MapBuilderRef.INSTANCE_CELL
+
+## At the Blocks level (tiers.gd) a triangle with no side longer than this, metres, is left out of the merged
+## dressing: a pixel of its picture is about 0.2 m of street.
+const SPECK := 0.35
 
 ## One row per place, in the order the places were built by hand (Tamka last):
 ##   key    short id (the log line, the check's facts)
@@ -60,7 +65,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "park_details", "script": preload("res://scripts/park_details.gd"), "node": "ParkDetails", "tris": 142000, "own": 0},
 	{"key": "light_garden", "script": preload("res://scripts/light_garden.gd"), "node": "LightGarden", "tris": 25000, "own": 1},
 	{"key": "pkin_hoardings", "script": preload("res://scripts/pkin_hoardings.gd"), "node": "PkinHoardings", "tris": 6000, "own": 0},
-	{"key": "tamka", "script": preload("res://scripts/tamka.gd"), "node": "Tamka", "tris": 138300, "own": 1},
+	{"key": "tamka", "script": preload("res://scripts/tamka.gd"), "node": "Tamka", "tris": 138300, "own": 2},
 	{"key": "bulwar_food", "script": preload("res://scripts/bulwar_food.gd"), "node": "BulwarFood", "tris": 2950, "own": 0},
 	{"key": "jarmark_rides", "script": preload("res://scripts/jarmark_rides.gd"), "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
@@ -290,6 +295,11 @@ func _concat(surfaces: Array) -> ArrayMesh:
 					idx.append(base + i)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
+	if Tiers.blocks:
+		if not has_i:
+			idx = PackedInt32Array(range(pos.size()))
+			has_i = true
+		idx = _without_specks(pos, idx)
 	arrays[Mesh.ARRAY_VERTEX] = pos
 	if has_n:
 		arrays[Mesh.ARRAY_NORMAL] = nor
@@ -304,6 +314,18 @@ func _concat(surfaces: Array) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return out
+
+
+## `idx` less the triangles smaller than SPECK (all of it when nothing would be left).
+static func _without_specks(pos: PackedVector3Array, idx: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for t in range(0, idx.size() - 2, 3):
+		var a := pos[idx[t]]
+		var b := pos[idx[t + 1]]
+		var c := pos[idx[t + 2]]
+		if maxf(a.distance_squared_to(b), maxf(b.distance_squared_to(c), c.distance_squared_to(a))) > SPECK * SPECK:
+			out.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	return out if not out.is_empty() else idx
 
 
 func _fill3(n: int, v: Vector3) -> PackedVector3Array:
