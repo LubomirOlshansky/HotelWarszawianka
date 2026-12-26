@@ -1715,6 +1715,7 @@ func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, 
 		else:
 			_kit_fluted_corinthian(u, v, y0, y1, col, r, capital)
 		_mode = old_mode
+		return
 	if order == Order.ROUND:
 		_prism(_circle(_w(u, v), r, 8), y0, y1, col, Color.TRANSPARENT, M_STONE)
 		return
@@ -2388,7 +2389,6 @@ func kit_hooded_pane(u: float, y: float, h: float, hw: float, frame: Color, glas
 	_kquad(u - hw, u + hw, y, y + h, _face + 0.07, glass, _lit_flat(u, y))
 	if hood.a > 0.0:
 		_kquad(u - hw - 0.2, u + hw + 0.2, y + h + 0.12, y + h + 0.26, _face + 0.105, hood)
-		_kquad(u - hw - 0.2, u + hw + 0.2, y + h + 0.07, y + h + 0.12, _face + 0.105, hood.darkened(0.26))
 	if mullion:
 		_kquad(u - 0.035, u + 0.035, y, y + h, _face + 0.105, frame)
 
@@ -3773,7 +3773,7 @@ func kit_fin_curtain(width: float, run: float, y0: float, y1: float, floors: int
 			var left := (tip - a).normalized()
 			var right := (b - tip).normalized()
 			_wall(a, tip, bottom - 0.055, top, Vector2(-left.y, left.x), granite)
-			_wall(tip, b, bottom - 0.055, top, Vector2(-right.y, right.x), granite.lightened(0.07))
+			_wall(tip, b, bottom - 0.055, top, Vector2(-right.y, right.x), granite.lightened(0.26))
 			if exposed:
 				_tri(Vector3(a.x, top, a.y), Vector3(tip.x, top, tip.y), Vector3(b.x, top, b.y),
 						Vector3.UP, granite.lightened(0.10), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)

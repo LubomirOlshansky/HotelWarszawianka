@@ -13,7 +13,7 @@ const MOL_SHOP := Color("#e8ac68")
 const MOL_GLASS := Color("#41484a")
 const MOL_SKYLIGHT := Color("#92adbb")
 const MOL_WHITE := Color("#eee9da")
-const TRE_WALL := Color("#e8d6a6")
+const TRE_WALL := Color("#ebdfbf")
 const TRE_BASE := Color("#cfae7f")
 const TRE_TRIM := Color("#f0e6cf")
 const TRE_ZINC := Color("#a9b6c2")
@@ -22,9 +22,10 @@ const KOZ_OCHRE := Color("#e3c98f")
 const KOZ_PINK := Color("#dfb7a0")
 const KOZ_TILE := Color("#b5533a")
 const KOZ_BROWN := Color("#5d4038")
-const BIO_WALL := Color("#cfcabd")
+const BIO_WALL := Color("#e9dfc9")
 const BIO_FRAME := Color("#6a6a66")
-const BIO_ROOF := Color("#5a5c5e")
+const BIO_PANEL := Color("#8a6650")
+const BIO_ROOF := Color("#7b7e80")
 
 const MOL_O := Vector2(-802.3, -1032.0)
 const MOL_A := Vector2(-850.0, -1147.3)
@@ -455,33 +456,35 @@ func _mol_office() -> void:
 	kit_front(BIO_O, BIO_A)
 	var foot := _g - 0.80
 	var sill := _g + 3.6
-	var rim := _g + 19.25
-	var roof := _g + 21.78
+	var roof := _g + 21.4
 	var base := _lpoly([[0.0, 0], [44.1, 0], [44.1, 12.3], [37.6, 12.3],
 			[37.6, 15.9], [30.2, 15.9], [29.8, 11.3], [0.15, 11.3]])
 	var core := _rect(22.05, 5.95, 22.05, 4.35)
 	_prism(core, foot, sill, BIO_FRAME, Color.TRANSPARENT)
-	_prism(base, sill, rim, BIO_WALL, BIO_ROOF)
+	_prism(base, sill, roof, BIO_WALL, BIO_ROOF)
 	_soffit(base, sill, BIO_WALL.darkened(0.18))
-	kit_ledge_ring(base, rim - 0.19, 0.25, MOL_WHITE, 0.13)
-	var setback := _lpoly([[1.5, 1.34], [39.2, 1.34], [39.2, 3.65], [43.2, 3.65],
-			[43.2, 10.75], [1.5, 10.53]])
-	_prism(setback, rim, roof, BIO_WALL, BIO_ROOF)
+	kit_ledge_ring(base, roof - 0.06, 0.25, MOL_WHITE, 0.13)
+	# The open terrace cut into the Trębacka corner of the top storey.
+	_lbox(3.6, 2.9, 2.9, 2.3, roof, roof + 0.35, MOL_WHITE, M_STONE, BIO_FRAME)
 	_lbox(15.6, 6.0, 1.05, 4.3, roof, roof + 0.76, MOL_WHITE)
 	for u in [25.0, 34.6]:
 		_lbox(u, 6.03, 0.09, 4.3, roof, roof + 0.22, MOL_WHITE)
 	_collide(core)
 	var rows: Array = []
-	for i in 6:
-		rows.append(sill + 0.34 + i * 2.55)
+	for i in 5:
+		rows.append(sill + 0.75 + i * 2.95)
 	var w := _mol_front(BIO_O, BIO_A, Vector2(44.1, 0), Vector2.ZERO)
 	kit_use(Use.OFFICE)
 	kit_flat(0.0) # Profile: office_rows
 	kit_night("office_rows", 21.78)
-	kit_casements(_spread(1.22, w - 1.08, 22), rows, 1.22, 0.59,
-			BIO_FRAME, MOL_GLASS, Bars.NONE, false)
+	# Close narrow windows in five long rows, a strip of slits under the roof, brown infill panels.
+	kit_panes(_spread(1.1, w - 1.1, 33), rows, 0.86, 1.5, MOL_GLASS)
+	kit_panes(_spread(w * 0.36, w * 0.74, 18), [roof - 1.75], 0.55, 0.85, MOL_GLASS)
 	for y: float in rows:
-		kit_shade(0.14, w - 0.14, y + 1.79, 0.08, BIO_WALL, 0.037)
+		kit_shade(0.14, w - 0.14, y - 0.12, 0.10, BIO_WALL, 0.05)
+	kit_face(0.03)
+	for at: Vector2i in [Vector2i(5, 4), Vector2i(4, 3), Vector2i(9, 2), Vector2i(26, 3), Vector2i(29, 1), Vector2i(17, 1)]:
+		kit_panes([1.1 + (w - 2.2) * (32 - at.x) / 32.0], [float(rows[at.y])], 2.0, 1.5, BIO_PANEL, 0.05, false)
 	kit_face(-1.60)
 	kit_use(Use.LOBBY)
 	kit_lobby(1.1, 7.8, 2.82, MOL_SHOP, true)
@@ -501,7 +504,7 @@ func _mol_office() -> void:
 		kit_use(Use.OFFICE)
 		kit_flat(0.0) # Profile: office_rows
 		kit_night("office_rows", 21.78)
-		kit_panes(_spread(0.9, w - 0.9, e[2]), rows, 1.18, 1.22, MOL_GLASS)
+		kit_panes(_spread(0.9, w - 0.9, roundi(e[2] * 1.45)), rows, 0.86, 1.5, MOL_GLASS)
 	for e in [
 		[Vector2(0, 0), Vector2(0.15, 11.3)],
 		[Vector2(44.1, 12.3), Vector2(44.1, 0)],
@@ -510,12 +513,3 @@ func _mol_office() -> void:
 		kit_flat(0.0) # Profile: office_rows
 		kit_night("office_rows", 21.78)
 		kit_casements([w * 0.38], rows, 0.92, 0.48, BIO_FRAME, MOL_GLASS, Bars.NONE, false)
-	for e in [
-		[Vector2(39.2, 1.34), Vector2(1.5, 1.34), 19],
-		[Vector2(1.5, 10.53), Vector2(43.2, 10.75), 20],
-		[Vector2(43.2, 10.75), Vector2(43.2, 3.65), 2],
-	]:
-		w = _mol_front(BIO_O, BIO_A, e[0], e[1])
-		kit_flat(0.0) # Profile: office_rows
-		kit_night("office_rows", 21.78)
-		kit_panes(_spread(0.85, w - 0.85, e[2]), [rim + 0.55], 1.21, 1.1, MOL_GLASS)

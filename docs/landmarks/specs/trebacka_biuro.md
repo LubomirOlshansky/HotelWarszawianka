@@ -12,7 +12,7 @@ Map roof heights are LoD2 bands above the lowest sampled ground per footprint. T
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| office slab | 44 × 16 m outline, 20.9 and 21.5 m roof bands | Recessed base, six grid rows and a recessed upper row | fixed: set-back storey and roof loggia |
+| office slab | 44 × 16 m outline, 20.9 and 21.5 m roof bands | Recessed base, five rows of narrow windows between brown panels, a slit strip under the eaves | fixed: full slab, corner terrace |
 
 ## 3. Facade
 
@@ -25,11 +25,11 @@ Map roof heights are LoD2 bands above the lowest sampled ground per footprint. T
 
 ## 4. Roof
 
-Dark flat roof on a narrower upper storey. Open north-west corner terrace, a transverse white hut at one third, and two pale raised roof divisions.
+Grey flat roof over the full slab, no set-back storey. Open corner terrace, a white hut at one third and two pale raised roof divisions.
 
 ## 5. Colour and material
 
-Grey-beige slabs #cfcabd, frames #6a6a66, roof #5a5c5e and pale coping. All faces use the shared building mesh and material codes.
+Cream slabs #e9dfc9, brown panels #8a6650 between narrow windows, frames #6a6a66, roof #7b7e80 and pale coping. All faces use the shared building mesh and material codes.
 
 ## 6. Ground
 
@@ -58,4 +58,4 @@ L2, triangle budget 1500. Street and roof features carry the detail.
 | --- | --- | --- | --- | --- | --- |
 | grids | small casements and rear panes | 22 bays each side | long walls | M_PANE | six repeat rows |
 | ground | recess and square piers | one storey | west frontage | M_STONE and M_PAVILION | entrance |
-| cap | set-back penthouse and divisions | one row | roof | M_STONE | seventh row and roof loggia |
+| cap | slit strip and divisions | one row | roof | M_STONE | slit strip and corner terrace |

@@ -43,11 +43,13 @@ shows south-east, and the model follows the outline.)
   LoD2 ridge 25.5-26 m). The diagonal rear shoulders: 3.4 m skirts.
 - Central risalit: 1.0 m forward, pediment 3.0 m over the cornice.
 - Clock tower: square about 7 x 7 m, from the roof to 34 m (body), balustrade, then cupola and lantern
-  to about 42 m with a 3 m spire. Place it at the front's west end (toward Teatr Wielki), just behind
-  the pavilion.
+  to about 42 m with a 3 m spire. It stands on the street line in the gap between the
+  west pavilion and the office house, its middle at about (-1012, -1146) (top view 2026-12-26; until then it stood
+  11 m too far east, on the pavilion).
 - Courtyard block behind the front (refit 2026-11-29): five storeys of white-grey render (#e2e0d9)
   to 15.0 m, a grey-green sheet roof (#6d7975) sloping 2.4 m in up to 18.0 m on the outer faces,
-  round an open light well whose floor is a low roof at 3.0 m (#4b4f4e) with three plant boxes. The
+  round an open light well whose floor is a low roof at 3.0 m (#4b4f4e) with a narrow
+  glass roof through it, the hall's white gable with a half-round window behind, and plant (3D view, 2026-12-26). The
   front wing's mansard closes the well on the Senatorska side. The 2026-11-28 build had flat 21 m
   grey-beige blocks under a pitched glass atrium: that glass vault belongs to the neighbouring
   office block west of the tower (part at -1041, -1160), not to this palace.
@@ -76,8 +78,8 @@ with sill ledges.
 Tall mansards in dark grey #5f6468: the pavilions to 25.0 m, the middle wings to 25.5 m (LoD2,
 2026-11-29), with dormers; tower cupola dark grey #5f6468 with a white lantern and a dark spire;
 the courtyard block under a grey-green sheet roof #6d7975 from 15 m to 18 m round an open light
-well, whose low roof at 3 m is dark felt #4b4f4e with plant boxes. No glass atrium (that vault is
-the neighbouring block's).
+well, whose low roof at 3 m is dark felt #4b4f4e. A narrow glass roof 6.2 m wide runs through the well up to 13.4 m
+to the hall's gable (19.4 m, half-round window), with plant beside it; the big vault is the neighbouring block's.
 
 ## Colour and material
 

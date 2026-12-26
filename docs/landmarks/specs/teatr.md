@@ -45,11 +45,11 @@ The main Moliera and Wierzbowa walls each have 17 axes in both upper rows. Four 
 
 ## 4. Roof
 
-Grey flat roofs at Focha, the inner links, back block and stage tower. Grey-green copper on the hall gable, the four pitches of the lantern pyramid and the street wings. The Moliera wing is lighter. The dome has a shallow ring profile and a dark green-grey finish. Small dormers, chimneys and roof huts break the long planes.
+Grey flat roofs at Focha, the inner links, back block and stage tower. Grey-green copper on the hall gable, the four pitches of the lantern pyramid and the street wings. The Moliera wing is lighter. The dome is flat and ringed, grey-green, on a white drum that stands free in its own open well. Round it the decks step at several heights with white parapets, open courts, skylights, a field of fans, a strip of teal glass and cable trays (read from the 3D view's top, 2026-12-26). Small dormers, chimneys and roof huts break the long planes.
 
 ## 5. Colour
 
-Warm limestone `#ebe7dc` on the streets, whiter stone `#efece4` on the upper blocks. Brown-red joinery `#6b3a2c` on all four streets, with limestone surrounds `#c8bdab` and pale hoods. Flat roof `#6a6e72`, copper `#6f8a78`, Moliera copper `#8db79c`, dome `#4d5a52`. Bronze `#3b4640` and carved capitals `#5d5a50`. All use the shared building material.
+Warm limestone `#ebe7dc` on the streets, whiter stone `#efece4` on the upper blocks. Brown-red joinery `#6b3a2c` on all four streets, with limestone surrounds `#c8bdab` and pale hoods. Flat roof `#6a6e72`, copper `#6f8a78`, Moliera copper `#8db79c`, dome `#69746a`. Bronze `#3b4640` and carved capitals `#5d5a50`. All use the shared building material.
 
 ## 6. Ground
 
@@ -77,7 +77,7 @@ By day and in rain: low sun catches the limestone and carved order on the square
 
 ## 8. Detail level and budget
 
-L3, triangle budget 10000, measured 9991. This exception to the usual 8000 allows for the 187 × 184 m complex and its four street fronts, each seen at driving distance. Use one merged mesh and the existing building shader. Turntable top and night, four-side closeups and city shots are the visual acceptance gates.
+L3, triangle budget 10000, measured 9968. This exception to the usual 8000 allows for the 187 × 184 m complex and its four street fronts, each seen at driving distance. Use one merged mesh and the existing building shader. Turntable top and night, four-side closeups and city shots are the visual acceptance gates.
 
 ## 9. Parts table
 

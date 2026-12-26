@@ -761,6 +761,7 @@ const GROB_PLANTERS := [
 const GROB_SHRUB := Color("#3f5a34")
 const GROB_ROW := 2.98            # each row of piers this far from the axis
 const GROB_STONE := Color("#ddd3bf")
+const GROB_COPPER := Color("#6d9a9c")
 const GROB_GRANITE := Color("#7f7c78")
 const GROB_BRONZE := Color("#4f4a40")
 const GROB_FLAME := Color("#ffb04a")
@@ -1312,17 +1313,23 @@ func _build_grob(_site: Dictionary) -> void:
 	_g = map.terrain_height(GROB.x, GROB.y)
 	var g := _g
 	var light := GROB_STONE.lightened(0.06)
+	# The arcade is floodlit all night (the night photo in the spec).
+	kit_flood(FLOOD_WARM)
 	_lbox(0.0, 0.0, 7.6, 4.4, g - 0.5, g + 0.3, GROB_GRANITE, M_STONE, GROB_GRANITE)
 	for v: float in [-GROB_ROW, GROB_ROW]:
 		for u: float in GROB_PIERS:
-			_lbox(u, v, 0.65, 0.65, g + 0.3, g + 5.0, GROB_STONE, M_STONE, GROB_STONE)
-			_lbox(u, v, 0.8, 0.8, g + 5.0, g + 5.35, light, M_STONE, light)
+			_prism(_rect(u, v, 0.65, 0.65), g + 0.3, g + 5.0, GROB_STONE, Color.TRANSPARENT, M_STONE)
+			_prism(_rect(u, v, 0.8, 0.8), g + 5.0, g + 5.35, light, Color.TRANSPARENT, M_STONE)
 		# The arches between the piers, on the row's outer face.
 		var face := v + signf(v) * 0.65
 		for k in GROB_PIERS.size() - 1:
 			_arch(float(GROB_PIERS[k]) + 0.65, float(GROB_PIERS[k + 1]) - 0.65, face, g + 3.6, g + 5.35, GROB_STONE)
 	_lbox(0.0, 0.0, 6.3, 3.75, g + 5.35, g + 7.3, GROB_STONE, M_STONE, GROB_STONE.darkened(0.08))
-	_lbox(0.0, 0.0, 6.55, 4.0, g + 7.3, g + 7.65, light, M_STONE, light.darkened(0.1))
+	# The blue-green sheet roof lies behind the broken top of the old colonnade.
+	_lbox(0.0, 0.0, 5.7, 3.1, g + 7.3, g + 7.46, light, M_STONE, GROB_COPPER)
+	for piece: Array in [[-5.4, -3.4, 0.9, 1.15], [1.9, -3.4, 1.6, 0.7], [5.5, 3.4, 0.8, 1.2], [1.2, 3.4, 0.9, 0.6], [-4.6, 3.4, 1.7, 0.9]]:
+		_lbox(piece[0], piece[1], piece[2], 0.34, g + 7.28, g + 7.3 + piece[3], GROB_STONE, M_STONE, light)
+	_flood = false
 	_grob_memorial()
 	_collide(_rect(0.0, 0.0, 6.3, 3.7))
 	_grob_planters()
@@ -1694,16 +1701,18 @@ const METRO_GATE_H := 6.6
 const METRO_GATE_W := 6.0
 const METRO_FIN_STEP := 2.4
 const METRO_POST_STEP := 6.5
-const METRO_GRANITE := Color("#5f6163")
-const METRO_GLASS := Color("#3d4f5c")
-const METRO_SKY_GLASS := Color("#6f8796")
+const METRO_GRANITE := Color("#777c80")
+const METRO_GLASS := Color("#4a6b76")
+const METRO_SKY_GLASS := Color("#93b4bb")
 const METRO_SLAB := Color("#3f4347")
 const METRO_SOFFIT := Color("#30353a")
 const METRO_SLOT := Color("#cfd9dc")
 const METRO_STONE := Color("#cdc6b8")
 const METRO_SILVER := Color("#b9c0c3")
 const METRO_ROOF := Color("#5e6163")
-const METRO_UPPER_GLASS := Color("#42535d")
+## The white floor edges between the court's glass ribbons.
+const METRO_COURT_BAND := Color("#dfe5e6")
+const METRO_UPPER_GLASS := Color("#56747f")
 const METRO_EAVE := Color("#e6eaec")
 const METRO_PLANT_WALL := Color("#dfe3e6")
 const METRO_PLANT_ROOF := Color("#b4babd")
@@ -1945,8 +1954,8 @@ func _metro_court(court: PackedVector2Array) -> void:
 	var storey := (METRO_H - METRO_BASE_H) / 5.0
 	_inside_wall(court, _g + METRO_BASE_H - 0.17, _g + METRO_BASE_H,
 			METRO_SILVER.darkened(0.28), M_STONE)
-	_inside_wall(court, _g + METRO_BASE_H, _g + METRO_H, METRO_GLASS,
-			skin_use(S_MIRROR, Use.OFFICE), 3.8 / storey)
+	_inside_wall(court, _g + METRO_BASE_H, _g + METRO_H, METRO_COURT_BAND,
+			skin_use(S_RIBBON, Use.OFFICE), 3.8 / storey)
 	var gc: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
 	var water := _circle(METRO_COURT, 6.9, court.size())
 	var middle := _circle(METRO_COURT, 16.0, court.size())

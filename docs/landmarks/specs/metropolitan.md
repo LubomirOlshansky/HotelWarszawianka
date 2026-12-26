@@ -62,12 +62,13 @@ Bright half-metre-wide rings cap the screen and its foot.
 
 | part | colour |
 | --- | --- |
-| Granite | `#5f6163` to `#6d6e6c` |
+| Granite | `#777c80` |
 | Slab and joinery | `#3f4347` |
-| Office glass | `#3d4f5c` with lighter `#6f8796` panes |
+| Office glass | `#4a6b76` with lighter `#93b4bb` panes |
 | Passage slot glass | `#cfd9dc` |
 | Round posts | `#cdc6b8` |
-| Upper glass, deck and eave | `#42535d`, `#5e6163`, `#e6eaec` |
+| Upper glass, deck and eave | `#56747f`, `#5e6163`, `#e6eaec` |
+| Court floor edges between the glass ribbons | `#dfe5e6` |
 | Plant walls, roof and louvres | `#dfe3e6`, `#b4babd`, `#6d7276` |
 | Crown exterior and interior | `#d9dde2`, `#c3c9d0` |
 | Crown posts and rings | `#7b8288`, `#eceff1` |
@@ -100,7 +101,7 @@ glass stays deeper blue-grey. The cool arcade strip reads at dusk and in reflect
 
 ## 8. Detail level and budget
 
-L3, 7981 measured triangles against a budget of 8000, one mesh in the shared building material.
+L3, 7999 measured triangles against a budget of 8000, one mesh in the shared building material.
 
 ## 9. Parts table
 

@@ -7,7 +7,7 @@ const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
 const Street := preload("res://scripts/street_parts.gd")
 
-const WEST_BUS := Vector2(-761, -1012)
+const WEST_BUS := Vector2(-759.1, -1008.5)
 const WEST_NORTH := Vector2(-0.479, -0.878)
 const EAST_NORTH := Vector2(-0.236, -0.972)
 const TERRACE_START := Vector2(-848, -991)

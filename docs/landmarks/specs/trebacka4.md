@@ -40,7 +40,7 @@ Standing-seam silver-blue hips over the five principal volumes. Middle hip is sl
 
 ## 5. Colour and material
 
-Cream plaster #e8d6a6, sandstone #cfae7f, trim #f0e6cf, zinc #a9b6c2 and dark-red shutters. All faces use the shared building mesh and material codes.
+Cream plaster #ebdfbf, sandstone #cfae7f, trim #f0e6cf, zinc #a9b6c2 and dark-red shutters. All faces use the shared building mesh and material codes.
 
 ## 6. Ground
 

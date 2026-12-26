@@ -17,7 +17,10 @@ const OPERA_IRON := Color("#3e413e")
 const OPERA_FLAT := Color("#6a6e72")
 const OPERA_COPPER := Color("#6f8a78")
 const OPERA_NE_COPPER := Color("#8db79c")
-const OPERA_DOME := Color("#4d5a52")
+const OPERA_DOME := Color("#69746a")
+const OPERA_DECK_PALE := Color("#8b8d8c")
+const OPERA_DECK_WARM := Color("#6b6460")
+const OPERA_DECK_DARK := Color("#3f4347")
 const OPERA_BRONZE := Color("#3b4640")
 const OPERA_CAPITAL := Color("#5d5a50")
 const OPERA_LAMP := Color("#e7b679")
@@ -81,6 +84,12 @@ const OPERA_BACK := [
 	Vector2(7.3, -62.8),
 ]
 const OPERA_TOWER := [Vector2(27.7, -31.6), Vector2(68.3, -31.1), Vector2(68.5, -63.9), Vector2(27.9, -64.4)]
+## Light wells sunk 4 to 6 m into the decks, (u, v, width, depth), read from the 3D view's top.
+const OPERA_DECK_WELLS := [
+	Rect2(1.6, -89.8, 10.6, 13.6), Rect2(14.4, -89.8, 5.6, 15.6), Rect2(45.3, -6.4, 7.4, 3.5),
+]
+const OPERA_BACK_WELLS := [Rect2(73.0, -58.8, 13.0, 33.2), Rect2(21.6, -17.4, 8.6, 4.6)]
+const OPERA_DOME_WELL := [Rect2(28.6, -98.2, 40.2, 34.0)]
 const OPERA_COURT := [Vector2(92.5, -78.9), Vector2(114.5, -78.7), Vector2(122.9, -109.7), Vector2(93.1, -111.6)]
 
 
@@ -131,10 +140,15 @@ func _build_teatr(_site: Dictionary) -> void:
 	_mode = M_STONE
 	_flood = false
 	kit_night("public_dark")
+	var courts := _holes
+	_opera_open(OPERA_DECK_WELLS)
 	_opera_mass(_opera_ring(OPERA_MAIN), 23.8)
+	_holes = courts
+	_opera_wells(OPERA_DECK_WELLS, 23.8, 18.6, OPERA_DECK_DARK)
 	_opera_focha()
 	_opera_stage()
 	_opera_sides()
+	_opera_decks()
 	_opera_court()
 	kit_flood(FLOOD_WARM)
 	_opera_portico()
@@ -195,7 +209,7 @@ func _opera_focha() -> void:
 				kit_use(Use.LOBBY)
 			kit_lesenes(x, x, g + 8.96, g + 14.7, 1, OPERA_BASE, 1.86)
 			kit_face(-1.62)
-			kit_hooded_pane(x, g + 9.25, 5.3, 0.67, OPERA_RED, OPERA_GLASS, OPERA_TRIM, true)
+			kit_hooded_pane(x, g + 9.25, 5.3, 0.67, OPERA_RED, OPERA_GLASS, OPERA_TRIM)
 			kit_face(-1.65)
 			kit_night("public_dark")
 			kit_hooded_pane(x, g + 16.1, 1.55, 0.64, OPERA_RED, OPERA_GLASS)
@@ -211,7 +225,11 @@ func _opera_focha() -> void:
 func _opera_stage() -> void:
 	var g := _g
 	var back := _opera_ring(OPERA_BACK)
+	var courts := _holes
+	_opera_open(OPERA_BACK_WELLS)
 	_prism(back, g + 23.74, g + 33.14, OPERA_WHITE, OPERA_FLAT, M_STONE, M_STONE)
+	_holes = courts
+	_opera_wells(OPERA_BACK_WELLS, 33.14, 27.4, OPERA_DECK_PALE)
 	for i in OPERA_BACK.size():
 		var width := kit_front_out(back[i], back[(i + 1) % back.size()], _out(back, back[i], back[(i + 1) % back.size()]))
 		kit_shade(0.035, width - 0.035, g + 28.0, 0.19, OPERA_WHITE, 0.055)
@@ -231,23 +249,29 @@ func _opera_stage() -> void:
 			kit_lesenes(gap + 8.25, span - 1.1, g + 34.4, g + 47.65, 4, OPERA_WHITE.darkened(0.10), 0.63)
 		else:
 			kit_lesenes(1.0, span - 1.0, g + 34.4, g + 47.65, 9, OPERA_WHITE.darkened(0.12), 0.59)
-	for r: Rect2 in [Rect2(34, -56, 8, 5), Rect2(52, -56, 5, 4), Rect2(61, -46, 4, 7)]:
-		_prism(_opera_rect(r.position.x, r.end.x, r.position.y, r.end.y), g + 48.6, g + 49.9,
-				OPERA_FLAT.lightened(0.22), OPERA_FLAT.darkened(0.12), M_STONE, M_STONE)
 	var drum := _opera_ring([Vector2(22.4, -62.5), Vector2(74, -61.9), Vector2(74.5, -98.7),
 			Vector2(22.9, -99.9)])
+	courts = _holes
+	_opera_open(OPERA_DOME_WELL)
 	_prism(drum, g + 23.74, g + 28.8, OPERA_WHITE, OPERA_FLAT, M_STONE, M_STONE)
-	var profile := [Vector2(1, 28.77), Vector2(0.99, 30.5), Vector2(0.86, 33.9), Vector2(0.59, 36.1), Vector2(0.24, 36.85)]
+	_holes = courts
+	# The dome stands free in its well on a low white drum, as the 3D view shows.
+	_opera_wells(OPERA_DOME_WELL, 28.8, 23.8, Color.TRANSPARENT)
+	var side := _opera_front(Vector2(74.0, -61.9), Vector2(74.5, -98.7))
+	kit_panes(_spread(4.0, side - 2.0, 11), [g + 25.4], 1.3, 1.5, OPERA_GLASS, 0.05, false)
+	var profile := [Vector2(1.0, 23.8), Vector2(1.0, 29.7), Vector2(1.03, 29.75), Vector2(0.95, 31.4),
+			Vector2(0.77, 33.5), Vector2(0.5, 35.1), Vector2(0.2, 35.9)]
 	var last := PackedVector2Array()
 	for j in profile.size():
 		var ring := PackedVector2Array()
-		for i in 16:
-			var angle := TAU * i / 16.0
-			ring.append(_opera_at(Vector2(48.5, -81.5) + Vector2(cos(angle) * 17.0, sin(angle) * 17.1) * profile[j].x))
-		if j > 0:
-			_frustum(last, g + profile[j - 1].y, ring, g + profile[j].y, OPERA_DOME)
+		for i in 20:
+			var angle := TAU * i / 20.0
+			ring.append(_opera_at(Vector2(48.5, -81.4) + Vector2(cos(angle), sin(angle)) * 16.5 * profile[j].x))
+		if j > 0 and j != 2:
+			_frustum(last, g + profile[j - 1].y, ring, g + profile[j].y,
+					OPERA_WHITE if j == 1 else OPERA_DOME.lightened(0.05 * (j % 2)))
 		last = ring
-	_pyramid(last, g + 36.85, g + 37.06, OPERA_DOME)
+	_pyramid(last, g + 35.9, g + 36.15, OPERA_DOME)
 	var lower := [Vector2(34, -115.12), Vector2(63.15, -114.65), Vector2(62.89, -99), Vector2(33.7, -99.62)]
 	var upper := [Vector2(43.1, -109.4), Vector2(54.1, -109.1), Vector2(54, -105.2), Vector2(42.9, -105.4)]
 	_prism(_opera_ring(lower), g + 23.76, g + 30.9, OPERA_WHITE, Color.TRANSPARENT, M_STONE)
@@ -257,6 +281,70 @@ func _opera_stage() -> void:
 		kit_seamed_pitch(Vector3(lower[i].x, g + 30.9, lower[i].y), Vector3(lower[j].x, g + 30.9, lower[j].y),
 				Vector3(upper[i].x, g + 34.8, upper[i].y), Vector3(upper[j].x, g + 34.8, upper[j].y), OPERA_COPPER, 12.5)
 	_prism(_opera_ring(upper), g + 34.8, g + 36, OPERA_WHITE, OPERA_FLAT, M_STONE, M_STONE)
+
+
+## Marks the wells of the next deck, so its cap leaves them open.
+func _opera_open(wells: Array) -> void:
+	_holes = []
+	for r: Rect2 in wells:
+		_holes.append(_opera_rect(r.position.x, r.end.x, r.position.y, r.end.y))
+
+
+## White walls down to a floor inside every well.
+func _opera_wells(wells: Array, deck: float, floor_y: float, floor_col: Color) -> void:
+	for r: Rect2 in wells:
+		var ring := _opera_rect(r.position.x, r.end.x, r.position.y, r.end.y)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			_wall(a, b, _g + floor_y, _g + deck, -_out(ring, a, b), OPERA_WHITE)
+		if floor_col.a > 0.0:
+			_cap(ring, _g + floor_y, floor_col)
+
+
+## The roofscape read from the 3D view's top: stepped decks behind white parapets, skylights, the
+## fan field beside the hall and the teal glass over the back block. From the driving camera the
+## roofs are the largest face of the house.
+func _opera_decks() -> void:
+	var g := _g
+	_opera_front(Vector2.ZERO, Vector2.RIGHT)
+	# The three decks between the Wierzbowa wing and the dome.
+	for deck: Array in [
+		[[Vector2(-26.2, -111.4), Vector2(-0.7, -112.0), Vector2(-0.7, -91.6), Vector2(-21.4, -91.6)], 25.5, OPERA_FLAT],
+		[[Vector2(-21.0, -90.8), Vector2(-0.7, -90.8), Vector2(-0.7, -81.6), Vector2(-18.8, -81.6)], 24.5, OPERA_DECK_PALE.darkened(0.2)],
+		[[Vector2(-18.5, -81.0), Vector2(-0.7, -81.0), Vector2(-0.7, -67.8), Vector2(-15.2, -67.8)], 25.0, OPERA_FLAT.darkened(0.12)],
+	]:
+		_prism(_opera_ring(deck[0]), g + 23.74, g + deck[1], OPERA_WHITE, deck[2], M_STONE, M_STONE)
+	kit_roof_parapet(Rect2(0.8, -112.8, 21.4, 21.8), g + 27.0, g + 27.09, g + 27.95, OPERA_WHITE, OPERA_TRIM, 0.5)
+	_prism(_opera_rect(1.3, 21.7, -112.3, -91.5), g + 27.0, g + 27.12, OPERA_WHITE, OPERA_DECK_WARM, M_STONE, M_STONE)
+	# The long deck over the scene store, the pale gutter beside the tower and the raised south deck.
+	_prism(_opera_rect(8.0, 20.8, -61.6, -18.6), g + 33.1, g + 34.1, OPERA_WHITE, OPERA_FLAT.darkened(0.08), M_STONE, M_STONE)
+	_prism(_opera_rect(21.6, 26.4, -61.6, -31.0), g + 33.1, g + 33.22, OPERA_WHITE, Color("#a8a190"), M_STONE, M_STONE)
+	_prism(_opera_rect(28.4, 68.0, -30.6, -15.0), g + 33.1, g + 33.9, OPERA_WHITE, OPERA_DECK_PALE.darkened(0.14), M_STONE, M_STONE)
+	_prism(_opera_rect(73.6, 85.4, -41.8, -26.2), g + 27.3, g + 29.4, OPERA_WHITE, Color("#b9b4a6"), M_STONE, M_STONE)
+	# Shallow trays along both side decks.
+	for tray: Rect2 in [Rect2(-1.0, -49.6, 5.4, 4.6), Rect2(-1.0, -25.6, 5.4, 4.6), Rect2(92.0, -58.0, 5.4, 6.4),
+			Rect2(92.0, -36.6, 5.4, 4.6)]:
+		_prism(_opera_rect(tray.position.x, tray.end.x, tray.position.y, tray.end.y), g + 23.74, g + 24.3,
+				OPERA_WHITE, OPERA_DECK_PALE, M_STONE, M_STONE)
+	# White skylights, dark hatches of the tower, huts and vents: (u, v, half u, half v, foot, top, colour).
+	for box: Array in [
+		[10.8, -102.5, 2.3, 2.1, 27.1, 28.4, OPERA_WHITE], [-14.2, -99.5, 1.1, 1.9, 25.4, 26.5, OPERA_WHITE],
+		[-3.4, -99.6, 1.4, 1.2, 25.4, 26.3, OPERA_WHITE], [-13.0, -86.0, 1.2, 1.0, 24.4, 25.6, OPERA_DECK_PALE],
+		[-6.0, -74.0, 1.6, 1.2, 24.9, 26.2, OPERA_DECK_PALE], [-12.5, -69.8, 1.7, 0.9, 24.9, 25.9, OPERA_DECK_PALE],
+		[6.4, -79.6, 3.4, 3.4, 18.6, 25.3, OPERA_WHITE], [77.2, -110.2, 2.5, 1.7, 23.7, 26.4, OPERA_WHITE],
+		[49.4, -57.0, 4.1, 3.0, 48.6, 49.5, OPERA_DECK_DARK], [49.4, -36.0, 4.1, 3.2, 48.6, 49.5, OPERA_DECK_DARK],
+		[37.0, -50.0, 0.8, 0.7, 48.6, 49.5, OPERA_WHITE], [61.5, -50.0, 0.8, 0.7, 48.6, 49.5, OPERA_WHITE],
+		[79.5, -14.0, 6.2, 2.7, 33.1, 33.8, Color("#2f9482")], [81.5, -8.6, 2.2, 1.2, 33.1, 34.5, OPERA_DECK_PALE],
+		[6.0, -4.2, 4.4, 0.6, 23.7, 24.2, OPERA_WHITE], [22.6, -4.8, 3.4, 1.5, 23.7, 24.1, OPERA_DECK_PALE],
+		[83.0, -4.0, 6.6, 0.6, 23.7, 24.2, OPERA_WHITE], [2.0, -58.6, 1.9, 1.6, 23.7, 25.6, OPERA_WHITE],
+	]:
+		_lbox(box[0], box[1], box[2], box[3], g + box[4], g + box[5], box[6], M_STONE, (box[6] as Color).lightened(0.06))
+	for u: float in [68.9, 72.4]:
+		for v: float in [-111.0, -107.6, -104.2, -101.4]:
+			_lbox(u, v, 1.2, 1.2, g + 23.7, g + 24.7, OPERA_DECK_DARK, M_STONE, OPERA_DECK_DARK.darkened(0.3))
+	for at: Vector2 in [Vector2(86, -78), Vector2(89.5, -81.5), Vector2(85, -84.5)]:
+		_lbox(at.x, at.y, 0.6, 0.6, g + 21.85, g + 22.9, OPERA_WHITE, M_STONE)
 
 
 func _opera_sides() -> void:
@@ -331,7 +419,7 @@ func _opera_street_rows(span: float, part: Street, moliera: bool, start := 0.0) 
 		# clear of both this surround and the ground-storey joints at 3 cm.
 		kit_lesenes(u, u, g + 8.77, g + 13.4, 1, OPERA_BASE, 1.8)
 		kit_face(0.03)
-		kit_hooded_pane(u, g + 9.04, 4.23, 0.64, OPERA_RED, OPERA_GLASS, OPERA_TRIM, true)
+		kit_hooded_pane(u, g + 9.04, 4.23, 0.64, OPERA_RED, OPERA_GLASS, OPERA_TRIM)
 		kit_night("public_dark")
 		kit_hooded_pane(u, g + eave - 3.38, 1.62, 0.63, OPERA_RED, OPERA_GLASS)
 		if main and i % 2 == 1:
@@ -671,7 +759,7 @@ func _opera_wing(east: bool) -> void:
 			kit_use(Use.LOBBY)
 		kit_lesenes(x, x, g + 8.86, g + 13.88, 1, OPERA_BASE, 1.86)
 		kit_face(0.03)
-		kit_hooded_pane(x, g + 9.12, 4.64, 0.67, OPERA_RED, OPERA_GLASS, OPERA_TRIM, true)
+		kit_hooded_pane(x, g + 9.12, 4.64, 0.67, OPERA_RED, OPERA_GLASS, OPERA_TRIM)
 		kit_face(0.0)
 		kit_night("public_dark")
 		kit_hooded_pane(x, g + 15.07, 1.62, 0.65, OPERA_RED, OPERA_GLASS)

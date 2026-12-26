@@ -430,7 +430,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 		"v_tower": [Color("#253b58").darkened(0.16)],
 		"lim": [Color("#1b1d20")],
 		"forest": [Color("#2b2d2f")],
-		"metropolitan": [Color("#42535d"), Color("#dfe3e6"), Color("#d9dde2")],
+		"metropolitan": [Color("#56747f"), Color("#dfe3e6"), Color("#d9dde2")],
 	}
 	var sites := {}
 	for key: String in offices + seeded + service.keys():

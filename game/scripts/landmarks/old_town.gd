@@ -8488,15 +8488,12 @@ func _pj_pavilion(m: Dictionary, side: float, g: float) -> void:
 ## cupola, white octagonal kit_lantern, and slender dark spire to ~45.4 m.
 func _pj_tower(m: Dictionary, g: float) -> void:
 	_pj_set_frame(m)
-	var wp_u0: float = m["wp_u0"]
-	var wp_u1: float = m["wp_u1"]
-	var wp_v0: float = m["wp_v0"]
-	var tu := (wp_u0 + wp_u1) * 0.5 - 0.9
-	var tv := wp_v0 + 4.1
+	# It stands beside the west pavilion, in the gap to the office house, its face on the street line.
+	var tu := float(m["wp_u0"]) - 4.1
+	var tv := 9.3
 	var h := 3.5
 	var ring := kit_ccw(_rect(tu, tv, h, h))
-	# Square shaft rooted inside the west pavilion up to 34.0 m.
-	_prism(ring, g + 13.0, g + PJ_TOWER_TOP, PJ_WALL, PJ_ROOF.darkened(0.20), M_STONE, M_STONE)
+	_prism(ring, g - 0.4, g + PJ_TOWER_TOP, PJ_WALL, PJ_ROOF.darkened(0.20), M_STONE, M_STONE)
 	# Four corner pilasters and horizontal stage string courses.
 	for su: float in [-1.0, 1.0]:
 		for sv: float in [-1.0, 1.0]:
@@ -8517,6 +8514,9 @@ func _pj_tower(m: Dictionary, g: float) -> void:
 		var along: Vector2 = f[2]
 		var fc := _w(tu + fv.x * h, tv + fv.y * h)
 		kit_round_window(fc, along, out_n, g + 23.6, g + 25.5, 0.72, PJ_TRIM, PJ_GLASS)
+		if fv.y > 0.0:
+			for y: float in [4.6, 11.2, 17.6]:
+				kit_round_window(fc, along, out_n, g + y - 2.4, g + y, 0.95, PJ_TRIM, PJ_GLASS)
 		_pj_clock_face(fc, g + 30.6, out_n, 1.58)
 	# Balustraded gallery around the 34.0 m tower top (kit_attic on all four sides + corner piers).
 	var gal_h := 3.72
@@ -8617,12 +8617,7 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 	# The light well: a low roof at 3 m and its plant boxes.
 	_cap(kit_ccw(_lpoly([[ct_u0, ct_v0], [ct_u1, ct_v0], [ct_u1, rv_f], [ct_u0, rv_f]])), g + PJ_WELL_H,
 			PJ_WELL_FLOOR)
-	var p_top := PJ_PLANT.lightened(0.08)
-	var cu := (ct_u0 + ct_u1) * 0.5
-	for pl: Array in [[cu - 3.0, ct_v0 + 2.4, 1.6, 1.0, 1.4], [cu + 2.8, ct_v0 + 2.6, 1.3, 1.0, 1.2],
-			[cu, (ct_v0 + rv_f) * 0.5 + 1.0, 2.0, 1.2, 1.6]]:
-		_lbox(float(pl[0]), float(pl[1]), float(pl[2]), float(pl[3]),
-				g + PJ_WELL_H, g + PJ_WELL_H + float(pl[4]), PJ_PLANT, M_STONE, p_top)
+	_pj_atrium(ct_u0, ct_u1, ct_v0, rv_f, g)
 	# Five storeys of windows. The long outer faces take framed casements on the two street-level
 	# storeys (lean kit) and panes above; the short steps and the well's faces take panes only.
 	var rows: Array = [g + 1.15, g + 4.05, g + 6.95, g + 9.85, g + 12.75]
@@ -8652,6 +8647,14 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 		kit_ledge(0.04, wf - 0.04, g - 0.4, 1.25, PJ_REAR_PLINTH, 0.08)
 		kit_ledge(0.04, wf - 0.04, g + 3.70, 0.22, PJ_REAR_TRIM, 0.09)
 		kit_ledge(0.04, wf - 0.04, eave - 0.38, 0.38, PJ_REAR_TRIM, 0.24)
+		if fc == faces[2]:
+			# The garden front: nine bays between plain piers, the two upper storeys as one tall window.
+			kit_panes(cols, [rows[0], rows[1]], 1.9, win_h + 0.35, PJ_GLASS, 0.06)
+			kit_panes(cols, [g + 7.2], 1.9, 6.4, PJ_GLASS, 0.06)
+			for y: float in [9.2, 11.4]:
+				kit_shade(0.6, wf - 0.6, g + y, 0.14, PJ_REAR_TRIM, 0.09)
+			_pj_set_frame(m)
+			continue
 		if kind == 0:
 			kit_ledge(0.04, wf - 0.04, g + 9.55, 0.18, PJ_REAR_TRIM, 0.08)
 			for r in 2:
@@ -8662,6 +8665,31 @@ func _pj_rear_wings(m: Dictionary, g: float) -> void:
 		else:
 			kit_panes(cols, rows, 1.48, win_h, PJ_GLASS, 0.06)
 		_pj_set_frame(m)
+
+
+## The light well as the 3D view shows it: the hall's white gable with a half-round window over the
+## front wing's rear eaves, a glass roof running from it through the well, and roof plant beside it.
+func _pj_atrium(u0: float, u1: float, v0: float, v1: float, g: float) -> void:
+	var cu := (u0 + u1) * 0.5
+	var hw := minf(6.6, (u1 - u0) * 0.5 - 0.4)
+	var face := v1 - 2.4
+	var gable := kit_ccw(_lpoly([[cu - hw, face], [cu + hw, face], [cu + hw, v1 + 3.4], [cu - hw, v1 + 3.4]]))
+	_prism(gable, g + PJ_WELL_H, g + 19.4, PJ_WALL, PJ_ROOF, M_STONE, M_STONE)
+	_lbox(cu, v1 + 0.6, hw * 0.5, 1.5, g + 19.4, g + 20.5, PJ_PLANT, M_STONE, PJ_PLANT.darkened(0.2))
+	var glass := kit_ccw(_lpoly([[cu - 3.1, v0], [cu + 3.1, v0], [cu + 3.1, face], [cu - 3.1, face]]))
+	_prism(glass, g + PJ_WELL_H, g + 13.4, PJ_GLASS.lightened(0.2), PJ_GLASS.lightened(0.32), M_STONE, M_STONE)
+	for k in 5:
+		var v := lerpf(v0 + 0.6, face - 0.6, k / 4.0)
+		_lbox(cu, v, 3.1, 0.09, g + 13.38, g + 13.5, PJ_TRIM)
+	for at: Vector2 in [Vector2(-1.0, 0.25), Vector2(1.0, 0.25), Vector2(-1.0, 0.78), Vector2(1.0, 0.78)]:
+		_lbox(cu + at.x * (hw - 1.3), lerpf(v0, face, at.y), 1.2, 1.5, g + PJ_WELL_H, g + 11.5, PJ_REAR, M_STONE, PJ_PLANT)
+	var keep := [_o, _a, _b, _face]
+	var span := kit_front_out(_w(cu - hw, face), _w(cu + hw, face), -_b)
+	kit_blind_lunette(span * 0.5, g + 15.6, 2.3, PJ_TRIM, PJ_GLASS)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_face = keep[3]
 
 
 ## The roof over one courtyard-block wall volume, from its eaves `y0` to `y1`. `loc` is the volume's
@@ -8705,14 +8733,14 @@ func _pj_hip_top(loc: Array, insets: Array, y0: float, y1: float) -> void:
 		var nrm := (p1 - p0).cross(p3 - p0).normalized()
 		if Vector2(nrm.x, nrm.z).dot(out_w) < 0.0:
 			nrm = -nrm
-		var col := PJ_REAR_ROOF if float(insets[i]) > 0.0 else PJ_REAR
+		var col := PJ_ROOF.darkened(0.12) if float(insets[i]) > 0.0 else PJ_REAR
 		var l := w0.distance_to(w1)
 		_quad(p0, p1, p2, p3, nrm, col, Vector2(0, y0 - _g), Vector2(l, y0 - _g), Vector2(l, y1 - _g),
 				Vector2(0, y1 - _g), y1 - _g if float(insets[i]) > 0.0 else -1.0)
 	var top_w := PackedVector2Array()
 	for t in top:
 		top_w.append(_w(t.x, t.y))
-	_cap(kit_ccw(top_w), y1, PJ_REAR_ROOF.darkened(0.05))
+	_cap(kit_ccw(top_w), y1, PJ_REAR_ROOF.lightened(0.08))
 
 
 # --- Pałac Biskupów Krakowskich (Miodowa 5, corner of Senatorska; docs/landmarks/specs/palac_biskupow_krakowskich.md) ---

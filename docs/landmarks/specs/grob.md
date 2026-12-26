@@ -30,7 +30,8 @@ tops a dark clipped green (`GROB_SHRUB` #3f5a34), lighter on top.
 
 ## Roof
 
-The attic's flat top over the middle; the planters are open beds.
+A blue-green sheet roof `GROB_COPPER` #6d9a9c lies sunk behind the attic, and five broken pieces of the old
+colonnade stand over the parapet (3D view, 2026-12-26); the planters are open beds.
 
 ## Colour and material
 
@@ -52,6 +53,7 @@ Profile: public_dark
 
 | Element | Where | Colour | Hours | Kit call |
 | --- | --- | --- | --- | --- |
+| flood | the whole arcade, inside and out | warm white | all night | `kit_flood(FLOOD_WARM)` |
 | flood | the eternal flame's bowl before the slab | warm orange | all night | `M_LAMP` pyramid |
 
 By day and in rain: the planters stay unlit; their frames read as dark stone, the shrubs as a dark
@@ -59,7 +61,7 @@ mass beside the pale arcade.
 
 ## Detail level and budget
 
-L2. Budget 340 triangles (`check_mesh_quality.gd` BUDGET `grob`): built 322, of which the two
+L2. Budget 340 triangles (`check_mesh_quality.gd` BUDGET `grob`): built 340, of which the two
 planters take 40.
 
 ## Parts table
