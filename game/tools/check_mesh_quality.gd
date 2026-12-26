@@ -1092,7 +1092,9 @@ func _check_stadium_heads(marks: RefCounted) -> void:
 		problems.append("stadium: expected 72 registered mast tips, got %d" % heads.size())
 	for tip in heads:
 		var colour: Color = marks.aviation_colours.get(tip, Color.TRANSPARENT)
-		if minf(colour.r, minf(colour.g, colour.b)) < 0.9:
+		# White, at any strength: the halos are dimmed on purpose so 72 of them stay points.
+		var high := maxf(colour.r, maxf(colour.g, colour.b))
+		if high < 0.2 or minf(colour.r, minf(colour.g, colour.b)) < 0.8 * high:
 			problems.append("stadium: expected a white mast light at %s" % tip)
 
 

@@ -131,6 +131,14 @@ const PROM_FROM := 0.955
 const STADIUM_OPEN := Vector2(62.0, 46.0)
 const STADIUM_BAND := 5.0
 const STADIUM_TIP := Color(0.96, 0.97, 1.0)
+## The halo round a mast tip: a third of the tip's own light. At full strength the 72 halos ran
+## together into a string of beads over the bowl (F, 2026-12-26); the night photos show small points.
+const STADIUM_TIP_HALO := Color(0.30, 0.32, 0.36)
+## Night-only gold lines on the stairs and the promenade's edge (F's drone photo), hidden by day.
+const STADIUM_GOLD := Color("#b5641f")
+const M_GOLD_LINE := M_LAMP + 0.125
+## Floodlit seats and grass: plain by day, lit in their own colour at night.
+const M_BOWL_LIT := M_MEMBRANE + 0.5
 ## The roof and pale concrete from the open ortho and h092. The red gate heads,
 ## blue lettering, grey compression struts and dark glazing are clearest in 3.jpg.
 const STADIUM_CLOTH := Color("#eef3fa")
@@ -312,8 +320,8 @@ func _build_stadium(site: Dictionary) -> void:
 		if alignment > best:
 			best = alignment
 			arka_bay = k
-	## Run the warm lower gallery continuously behind the steel. Keep the
-	## upper panes dark so the diagonal stair flights still read in silhouette.
+	## The lower gallery behind the steel: warm light at the gates, dark glass between
+	## them, so the red and white basket floats over a dark gap as it does at night.
 	var glass: PackedVector2Array = scaled.call(0.935)
 	kit_night("glass_lantern")
 	for k in n:
@@ -324,7 +332,8 @@ func _build_stadium(site: Dictionary) -> void:
 		var low := minf(foot[k], foot[k1]) - 7.5
 		var high := maxf(foot[k], foot[k1]) + 0.5
 		var gate_y := (deck[k] + deck[k1]) * 0.5 + 2.85
-		_kquad(0.0, span, low, gate_y, 0.0, STADIUM_GLASS, M_PAVILION + 0.75)
+		# The arcade is dark in the night photos; only the gates are lit.
+		_kquad(0.0, span, low, gate_y, 0.0, STADIUM_GLASS, M_PAVILION + (0.75 if bay % 4 == 1 else 0.96875))
 		_kquad(0.0, span, gate_y, high, 0.0, STADIUM_GLASS, M_PAVILION + 0.96875)
 		var vi: Vector2 = inner[k]
 		_beam(Vector3(vi.x, deck[k] - 0.25, vi.y), Vector3(base[k].x, foot[k], base[k].y),
@@ -364,6 +373,10 @@ func _build_stadium(site: Dictionary) -> void:
 		var ib: Vector2 = c + ((inner[k1] as Vector2) - c) * (PROM_TO - 0.006)
 		_quad(Vector3(ia.x, deck[k] + 0.05, ia.y), Vector3(ib.x, deck[k1] + 0.05, ib.y),
 				Vector3(eb.x, deck[k1] + 0.05, eb.y), Vector3(ea.x, deck[k] + 0.05, ea.y), Vector3.UP, STADIUM_STAIR)
+		_mode = M_GOLD_LINE
+		_quad(Vector3(ia.x, deck[k] + 0.09, ia.y), Vector3(ib.x, deck[k1] + 0.09, ib.y),
+				Vector3(eb.x, deck[k1] + 0.09, eb.y), Vector3(ea.x, deck[k] + 0.09, ea.y), Vector3.UP, STADIUM_GOLD)
+		_mode = M_STONE_LIT
 	for st: Dictionary in data.get("steps", []):
 		var sp: Array = st["p"]
 		var w := float(st.get("w", 0.0))
@@ -384,7 +397,12 @@ func _build_stadium(site: Dictionary) -> void:
 		# F's drone photo (2026-11-21): every step's nosing glows, so a flight reads as a
 		# block of gold lines from the air; a lit strip runs down both of its edges.
 		var t := 0.3
+		var gold := false
 		while t < run_len - 0.2:
+			# Every other nosing is a gold line that only shows at night; the pale ones stay by day.
+			_mode = M_GOLD_LINE if gold else M_STONE_LIT
+			var tone := STADIUM_GOLD if gold else STADIUM_STAIR
+			gold = not gold
 			var m0 := s0 + e * t
 			var m1 := m0 + e * 0.2
 			var y0: float = _stair_top(m0, side * w * 0.5) + STAIR_LIFT
@@ -396,11 +414,12 @@ func _build_stadium(site: Dictionary) -> void:
 					var g0: Vector2 = gap * sg
 					var g1: Vector2 = half * sg
 					_quad(Vector3(m0.x + g0.x, y0, m0.y + g0.y), Vector3(m0.x + g1.x, y0, m0.y + g1.y),
-							Vector3(m1.x + g1.x, y1, m1.y + g1.y), Vector3(m1.x + g0.x, y1, m1.y + g0.y), Vector3.UP, STADIUM_STAIR)
+							Vector3(m1.x + g1.x, y1, m1.y + g1.y), Vector3(m1.x + g0.x, y1, m1.y + g0.y), Vector3.UP, tone)
 			else:
 				_quad(Vector3(m0.x - half.x, y0, m0.y - half.y), Vector3(m0.x + half.x, y0, m0.y + half.y),
-						Vector3(m1.x + half.x, y1, m1.y + half.y), Vector3(m1.x - half.x, y1, m1.y - half.y), Vector3.UP, STADIUM_STAIR)
+						Vector3(m1.x + half.x, y1, m1.y + half.y), Vector3(m1.x - half.x, y1, m1.y - half.y), Vector3.UP, tone)
 			t += STAIR_STEP
+		_mode = M_STONE_LIT
 		for sgn in [-1.0, 1.0]:
 			var o0: Vector2 = side * (w * 0.5 - 0.15) * sgn
 			var o1: Vector2 = side * (w * 0.5 - 0.5) * sgn
@@ -419,6 +438,11 @@ func _build_stadium(site: Dictionary) -> void:
 				_quad(Vector3(q0.x + o1.x, h0, q0.y + o1.y), Vector3(q1.x + o1.x, h1, q1.y + o1.y),
 						Vector3(q1.x + o1.x, h1 + STAIR_RAIL, q1.y + o1.y), Vector3(q0.x + o1.x, h0 + STAIR_RAIL, q0.y + o1.y),
 						Vector3(-side.x * sgn, 0.0, -side.y * sgn), STADIUM_RAIL)
+				_mode = M_GOLD_LINE
+				var lit := STAIR_RAIL + 0.04
+				_quad(Vector3(q0.x + o0.x, h0 + lit, q0.y + o0.y), Vector3(q0.x + o1.x, h0 + lit, q0.y + o1.y),
+						Vector3(q1.x + o1.x, h1 + lit, q1.y + o1.y), Vector3(q1.x + o0.x, h1 + lit, q1.y + o0.y), Vector3.UP, STADIUM_GOLD)
+				_mode = M_STONE_LIT
 				k = k2
 		if w >= PORTAL_STAIR_W and run_len >= PORTAL_MIN_RUN:
 			_stadium_portal(s0, s1, w)
@@ -463,7 +487,9 @@ func _build_stadium(site: Dictionary) -> void:
 		kit_stay(tip, tips[k1], facing, 0.11, STADIUM_WIRE)
 		kit_stay(tip, b, facing, 0.13, STADIUM_WIRE)
 		kit_stay(tips[k1], a, facing, 0.13, STADIUM_WIRE)
-		kit_aviation([tip + Vector3.UP * 0.24], 0.68, STADIUM_TIP)
+		var lamp := tip + Vector3.UP * 0.24
+		kit_aviation([lamp], 0.68, STADIUM_TIP)
+		aviation_colours[lamp] = STADIUM_TIP_HALO
 	## Two narrow carriers span four masts. Place the letters on the outward
 	## side of the curve so the intermediate columns never cut through a glyph.
 	for index: int in [arka_bay, (arka_bay + n / 2) % n]:
@@ -492,7 +518,7 @@ func _build_stadium(site: Dictionary) -> void:
 	# The bowl, from the pitch out: advertising boards, the lower tier of red seats, a grey
 	# gangway, the dark glass of the boxes, then the upper tier up under the roof. Every
 	# second seam has a narrow concrete aisle.
-	_mode = M_STONE
+	_mode = M_BOWL_LIT  # the stands and the pitch are floodlit after dusk
 	var seat := Color("#c42a31")
 	var bowl := [
 		[oblong.call(61.0, 42.0, 8.0), pitch + 0.4, Color("#2d3138")],
@@ -561,6 +587,7 @@ func _build_stadium(site: Dictionary) -> void:
 		# Neighbouring arcs overlap at their joints: every other one 3 cm higher.
 		flat.call(at.call(cos(a0) * 9.15, sin(a0) * 9.15), at.call(cos(a1) * 9.15, sin(a1) * 9.15), 0.6,
 				y_box + (k % 2) * 0.03, line)
+	_mode = M_STONE
 	## The stored roof gathers into the spindle above the suspended hub.
 	var steel := Color("#f1f1ee")
 	var spindle := func(radius: float) -> PackedVector2Array:
@@ -597,9 +624,10 @@ func _build_stadium(site: Dictionary) -> void:
 	var hub := Vector3(c.x, street + 40.0, c.y)
 	var keep_id := _id
 	_id = 0
+	# The cables catch the floodlight too: unlit they broke up into dark dots over the bright pitch.
 	for k in n:
 		var anchor := Vector3(hole[k].x, hole_y, hole[k].y)
-		kit_stay(hub.move_toward(anchor, 7.3), anchor, Vector3.UP, 0.16, STADIUM_WIRE)
+		kit_stay(hub.move_toward(anchor, 7.3), anchor, Vector3.UP, 0.16, STADIUM_WIRE, M_BOWL_LIT)
 	_id = keep_id
 
 

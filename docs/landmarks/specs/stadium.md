@@ -128,6 +128,10 @@ of night is a game choice. All use the existing city light fade. The broad wall
 is internally lit mesh. The granite at the entrance stays dark, so this site has
 no whole-building stone wash.
 
+F did not like the bowl at night (2026-12-26). The roof was one flat blue slab, the mast
+halos a string of beads and the gallery a yellow ring. The lit bowl is an event-night look
+held every night, a game choice; the two photos do not show the inside.
+
 | Element | Where | Colour | Hours | Kit |
 | --- | --- | --- | --- | --- |
 | crown | Each of the 72 mast points | Cool white | Dusk to dawn | kit_aviation with white head and matching existing halo |
@@ -135,9 +139,10 @@ no whole-building stone wash.
 | letters | Arka and opposite, above rail | White over navy | Dusk to dawn | Heavy kit_letters, M_NIGHT_LAMP over M_STONE |
 | screen | Whole staggered basket | Coral red and cool white in four brightness steps | Dusk to dawn | M_WEAVE |
 | flood | Quilted fabric only | Near-black navy, about 35% of standard membrane emission luminance | Dusk to dawn | kit_tensile_bay, M_MEMBRANE + 0.125 |
-| lobby | Continuous band behind all 72 lower bays, portal doors and Arka fanlight | Warm white | Dusk to dawn | M_PAVILION + 0.75 on the band, M_PAVILION at entrances |
+| lobby | Every fourth lower bay (the gates), portal doors and Arka fanlight; dark glass between | Warm white | Dusk to dawn | M_PAVILION + 0.75 at the gates, M_PAVILION + 0.96875 between |
+| flood | Stands, pitch and roof cables floodlit, the roof glowing round the opening and fading to blue at the masts | Neutral white | Dusk to dawn | M_MEMBRANE + 0.5; the cloth's own glow in building.gdshader |
 | edges | Promenade posts, Arka corners and portal header strips | Warm ivory | Dusk to dawn | M_LAMP |
-| stairwells | Bank stair nosings, handrails and promenade edge | Warm concrete | Dusk to dawn | M_STONE_LIT |
+| stairwells | Bank stair nosings (every second), handrails and promenade edge | Gold over pale stone | Dusk to dawn | M_LAMP + 0.125 over M_STONE_LIT |
 
 By day and in rain: Low sun picks out the raised ribs and the beige upper mesh.
 Blue glass catches the sky under the red canopies. Check for warm stair and gate
@@ -145,8 +150,8 @@ reflections on wet paving without a bright continuous roof stripe.
 
 ## 8. Detail level and budget
 
-L3 exception, triangle budget 19480 in `check_mesh_quality.gd`. Measured 16234 on
-2026-12-26, up 238 from the 15996 review build. The budget adds 20% rounded down. The membrane and glazed
+L3 exception, triangle budget 19480 in `check_mesh_quality.gd`. Measured 17014 on
+2026-12-26 with the night lines, up from 16234. The budget adds 20% rounded down. The membrane and glazed
 edge account for 3744 triangles. Nine 34-riser flights and their stringers use 1368.
 All geometry joins the building surface. Mast colours reuse the existing halo batch.
 

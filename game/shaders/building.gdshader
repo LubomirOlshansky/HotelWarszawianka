@@ -1795,7 +1795,7 @@ vec3 weave(vec2 encoded, out vec3 glow) {
 	// Four levels of transmitted light, independent of the colour sequence.
 	float seed = panel + row * 17.0;
 	float level = floor(4.0 * fract(seed * seed * 0.01373));
-	glow = mix(vec3(0.61, 0.095, 0.072), vec3(0.61, 0.64, 0.69), silver) * ((0.55 + 0.15 * level) * joint);
+	glow = mix(vec3(0.58, 0.040, 0.034), vec3(0.64, 0.70, 0.74), silver) * ((0.55 + 0.15 * level) * joint);
 	return mix(vec3(0.52, 0.015, 0.024), vec3(0.65, 0.63, 0.57), silver) * joint;
 }
 
@@ -2182,7 +2182,9 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			// Only the stadium textile (0.125) sees the dark blue sky in the
 			// drone view. The normal membrane light made it the brightest thing in the frame.
 			float canopy = 1.0 - step(0.01, abs(param - 0.125));
-			glow = mix(glow, col * vec3(0.022, 0.034, 0.056), canopy);
+			// The floodlit bowl shines up through the cloth: warm by the opening, sky blue at the masts.
+			float inner = exp(-max(distance(wp.xz, vec2(1482.0, -609.0)) - 55.0, 0.0) * 0.045);
+			glow = mix(glow, col * (vec3(0.014, 0.024, 0.044) + vec3(0.50, 0.48, 0.41) * inner), canopy);
 			col *= mix(vec3(1.0), vec3(0.11, 0.15, 0.24), canopy * lights_on);
 			// Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
 			float t = clamp(-uv.y - 1.0, 0.0, 1.0);

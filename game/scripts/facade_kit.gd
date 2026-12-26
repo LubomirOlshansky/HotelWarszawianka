@@ -1214,13 +1214,13 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 
 ## A fine tension wire reads as one two-sided ribbon at driving zoom. Keep it out of
 ## the roof grid so a car or camera under the wire still sees the actual roof.
-func kit_stay(a: Vector3, b: Vector3, facing: Vector3, width: float, metal: Color) -> void:
+func kit_stay(a: Vector3, b: Vector3, facing: Vector3, width: float, metal: Color, finish := M_STONE) -> void:
 	var axis := (b - a).normalized()
 	var side := axis.cross(facing).normalized() * width * 0.5
 	var normal := side.cross(axis).normalized()
 	var uv := Vector2(-1, -1)
 	var keep := _mode
-	_mode = M_STONE
+	_mode = finish
 	_tri(a - side, a + side, b + side, normal, metal, uv, uv, uv, -1.0, false)
 	_tri(a - side, b + side, b - side, normal, metal, uv, uv, uv, -1.0, false)
 	_mode = keep
