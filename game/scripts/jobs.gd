@@ -1720,15 +1720,23 @@ func _begin_kebab(i: int, n: int) -> void:
 			_go("courier"), i)
 
 
+## What an order of `road` metres pays when it arrives hot (a Zagłębie shop's tag, or "" for a plain stand).
+func _hot_pay(road: float, zag := "") -> int:
+	var hot := 12.0 + road * 0.015 + (10.0 + road * 0.02) * Zaglebie.tip(zag)
+	return roundi(hot * (NIGHT_BONUS if _night() else 1.0) * Zaglebie.pay(zag, _night(), false))
+
+
+## The least and the most a hot kebab brings now: the address is only known at the stand.
+func hot_pay_range() -> Array[int]:
+	return [_hot_pay(ORDER_MIN), _hot_pay(ORDER_MAX)]
+
+
 ## Screens v3 (mock 5-zamowienie): the order ticket's parts: the kebab, who and where, the pay if it
 ## arrives hot, and the distance, the time and what else rides on it as chips.
 func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 	var road: float = o["road"]
 	var z := String(zag.get("tag", ""))
-	var fare := 12.0 + road * 0.015
-	var tip := (10.0 + road * 0.02) * Zaglebie.tip(z)
-	var bonus := NIGHT_BONUS if _night() else 1.0
-	var pay := roundi((fare + tip) * bonus * Zaglebie.pay(z, _night(), false))
+	var pay := _hot_pay(road, z)
 	var km := ("%d m" % (roundi(road / 10.0) * 10)) if road < 950.0 else ("%.1f km" % (road / 1000.0))
 	var chips: Array = [[km.replace(".", ","), km], QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
 	if bool(o.get("near_place", false)):

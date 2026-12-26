@@ -306,6 +306,7 @@ const GAME_STEP_LABEL := 18.0
 const MARKS := {
 	"pause": '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
 	"phone": '<rect x="5.5" y="2.5" width="13" height="19" rx="3" fill="none" stroke="white" stroke-width="2"/><rect x="10" y="17" width="4" height="1.8" rx=".9"/>',
+	"call": '<path d="M6.6 6.4c.2 6 5 10.8 11 11" fill="none" stroke="white" stroke-width="3.2"/><rect x="3.6" y="3.4" width="6" height="5" rx="1.6" transform="rotate(-8 6.6 5.9)"/><rect x="15.2" y="14.6" width="5.4" height="6" rx="1.6" transform="rotate(8 17.9 17.6)"/>',
 	"radio": '<path d="M8.5 5.2v9.6a3.3 3.3 0 1 0 2 3V9.1l7.5-1.7v5.4a3.3 3.3 0 1 0 2 3V2.6Z"/>',
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',

@@ -473,9 +473,10 @@ func _tap(b: Dictionary) -> Callable:
 	var model: Dictionary = Rules.model(g.phone._suggestion)
 	match b["phone"]:
 		"luber", "glodno":
-			for app: Dictionary in model["apps"]:
-				if app["key"] == b["phone"] and app["enabled"]:
-					return _take.bind(b["phone"])
+			g.phone._app("work")
+			var card := hud.phone_hub.find_child("take_" + str(b["phone"]), true, false) as Button
+			if card != null and not card.disabled:
+				return _take.bind(b["phone"])
 		"story":
 			var story: Dictionary = model["story"]
 			if str(story.get("action", "")) in ["call", "callback", "retry", "resume"]:
@@ -625,13 +626,12 @@ func _tour() -> Activity:
 	return g.dekalog_tour if acts.current() != g.dekalog_tour else g.kino_tour
 
 
-## The app's search is over at once, and its offer is taken.
+## WORK's card `key` is tapped.
 func _take(key: String) -> void:
-	g.phone._app(key)
 	for i in SEARCHES:  # nobody near is an answer too: the player looks again
-		g.phone._searched(key)
-		if not g.phone._ride.is_empty() or not g.phone._food.is_empty():
+		if g.phone._offers.has(key):
 			break
+		g.phone._app("work")
 	g.phone._taken(key)
 
 

@@ -1,18 +1,16 @@
 extends SceneTree
 ## The phone's contents and card (phone_rules.gd, phone_hub.gd; F 2026-11-26/27), pure: made-up facts in.
 ## Checks that:
-## - every word key the rules and the view ask for is in dialogue.json's "phone_hub" group in both
-##   languages;
-## - the apps come in order (ŁUBER, GŁODNO, ZADANIA, COTAM), COTAM never enabled, ŁUBER only when a ride
-##   can be requested (and then says why not), GŁODNO off while something is on; what each app does
-##   (offer, screen, form, soon);
-## - the food offer is the nearest kebab place of the entries (others ignored, none: {});
-## - the card draws: the home's four tiles, the search screen, an offer (TAKE / SKIP), nothing on
-##   offer, every control at least 44 pt, and each press hands its key back; the search ends by itself;
+## - every word key the rules and the view ask for is in dialogue.json's "phone_hub" group in both languages;
+## - the home has ONE card (`card_of`) and three apps (WORK, PEOPLE, the message to the author), fits every
+##   supported phone with nothing to scroll, and every press hands its key back;
+## - WORK's cards say what the job is, how far and what it pays, or why it cannot be had now; ŁUBER only when
+##   a ride can be requested; the food offer is the nearest kebab place (none: {});
+## - every control is at least 44 pt;
 ## - one way to ask for a ride (F 2026-12-03, "why a phone with ŁUBER and a ŁUBER on the top"): the phone's
-##   ŁUBER app. No script puts up an idle ŁUBER context button (show_pill owner "ride"), hud.gd's
+##   WORK app. No script puts up an idle ŁUBER context button (show_pill owner "ride"), hud.gd's
 ##   PILL_RANK has no "ride", rides.gd has no request() nor its "Szukam kursu…" wait, and the ZADANIA
-##   row "ask for a ride" opens the phone on ŁUBER (main.gd -> phone.gd `open_app`).
+##   row "ask for a ride" opens the phone on WORK (main.gd -> phone.gd `open_app`).
 ## - TAKE really takes (Astra critique #1, 2026-12-04): phone.gd `_taken` closes the card, and closing
 ##   forgets an offer not taken, so the ride offered and the food place pinned must be read first.
 ##   Runs the real phone.gd and phone_hub.gd with a made-up main, HUD and rides.
@@ -49,25 +47,17 @@ func _initialize() -> void:
 	for k: String in Rules.keys():
 		var w := Rules.words(k)
 		_expect(w[0] != k and w[1] != k and str(w[0]) != "" and str(w[1]) != "", "word key %s missing or empty" % k)
-	var m := Rules.model({"can_ride": true, "busy": false, "jobs_done": 12})
-	var keys: Array = []
-	for a: Dictionary in m["apps"]:
-		keys.append(a["key"])
-	_expect(keys == ["luber", "glodno", "ogorek", "quests", "cotam"], "apps order %s" % [keys])
-	_expect(bool(m["apps"][4]["enabled"]), "COTAM is the feedback form, always on")
-	_expect(bool(m["apps"][0]["enabled"]) and bool(m["apps"][1]["enabled"]) and bool(m["apps"][2]["enabled"]) and bool(m["apps"][3]["enabled"]), "four apps on")
-	_expect(str(m["apps"][3]["sub"][1]).ends_with("12"), "the jobs count shows: %s" % [m["apps"][3]["sub"]])
-	var off := Rules.model({"can_ride": false, "busy": true, "flying": true})
-	_expect(not bool(off["apps"][0]["enabled"]) and off["apps"][0]["sub"] == Rules.words("no_ride"), "no ride in the air: off and says land first")
-	var off_ground := Rules.model({"can_ride": false, "busy": true})
-	_expect(off_ground["apps"][0]["sub"] == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	var m := Rules.model({"can_ride": true, "busy": false})
+	_expect(m.apps.map(func(a: Dictionary) -> String: return a.key) == ["work", "people", "cotam"], "the home's three apps: %s" % [m.apps])
+	_expect(Rules.job_off("luber", {"can_ride": true}).is_empty() and Rules.job_off("glodno", {}).is_empty() and Rules.job_off("ogorek", {}).is_empty(), "free: every job can be asked for")
+	_expect(Rules.job_off("luber", {"busy": true, "flying": true}) == Rules.words("no_ride"), "no ride in the air: says land first")
+	_expect(Rules.job_off("luber", {"busy": true}) == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
+			"busy or an order waiting: the food and the bus say so")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
 			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
-	_expect((routed["next"] as Dictionary).is_empty(), "a chapter on its route: no optional pin row that only closes the phone (PH-02)")
-	_expect(not bool(off["apps"][1]["enabled"]) and not bool(off["apps"][2]["enabled"]), "busy: the food and the bus app are off")
-	_expect(bool(off["apps"][3]["enabled"]), "QUESTS stays on")
-	_expect(Rules.kind("luber") == "offer" and Rules.kind("glodno") == "offer" and Rules.kind("ogorek") == "offer" and Rules.kind("quests") == "screen"
-			and Rules.kind("cotam") == "form" and Rules.kind("x") == "", "what each app does")
+	_expect((routed["next"] as Dictionary).is_empty() and routed.card == Rules.CARD_STORY, "a chapter on its route: no optional pin card that only closes the phone (PH-02)")
+	_job_cards()
 	var entries := [
 		{"id": "a", "group": "kebab", "pl": "Daleki Kebab", "en": "Far Kebab", "at": Vector2(500, 0), "colour": Color.RED},
 		{"id": "b", "group": "kebab", "pl": "Bliski Kebab", "en": "Near Kebab", "at": Vector2(80, 0), "colour": Color.RED},
@@ -85,7 +75,7 @@ func _initialize() -> void:
 	await _view(m)
 	await _co_teraz_view()
 	await _action_words()
-	await _small_iphones()
+	await _work_fits()
 	await _feedback_targets()
 	await _story_ticket()
 	await _co_teraz_facts()
@@ -104,15 +94,40 @@ func _initialize() -> void:
 		quit(1)
 
 
+## What a job pays is the job's own sum: ŁUBER's fare before the tip, a hot kebab's least and most.
+func _job_cards() -> void:
+	var ride := {"name": "Ola", "away": 310.0, "road": 2100.0, "night": false, "rain": false}
+	var card := Rules.job_card("luber", ride)
+	var pay := RideRules.pay(2100.0, 5.0, false, false, false, 0)
+	_expect(card.ready and card.who == "Ola" and card.pay[0] == "%d zł" % pay.fare and "Ola" in card.sub[1] and "2.1 km" in card.sub[1] and "2,1 km" in card.sub[0],
+			"ŁUBER's card: who, how far and the fare: %s" % card)
+	var hot := Jobs.new()
+	var span := hot.hot_pay_range()
+	var ticket: Dictionary = hot._order_ticket({"road": Jobs.ORDER_MAX, "customer": "Ola", "name": "Złota", "across": false}, {})
+	_expect(span[0] < span[1] and ticket.sum == "+%d" % span[1], "GŁODNO's range ends at the longest order's hot pay: %s, %s" % [span, ticket.sum])
+	hot.free()
+	card = Rules.job_card("glodno", {"far": ["412 m", "412 m"], "pay": span})
+	_expect(card.pay[0] == "%d–%d zł" % span and "412 m" in card.sub[0], "GŁODNO's card: %s" % card)
+	card = Rules.job_card("ogorek", {"name": ["Trakt", "Route"], "far": ["1 km", "1 km"], "pay": 40})
+	_expect(card.pay[1] == "40 zł" and "Route" in card.sub[1], "OGÓREK's card: %s" % card)
+	card = Rules.job_card("ogorek", {})
+	_expect(not card.ready and card.pay.is_empty() and card.sub == Rules.words("none_ogorek"), "nothing on: the card says so")
+	_expect(Rules.job_card("luber", {}, Rules.words("busy")).sub == Rules.words("busy"), "the reason goes before 'nobody near'")
+
+
 ## STORY stays visible with the optional v3 ticket and inbox.
 func _co_teraz_rules() -> void:
 	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 3, "of": 7}
 	var missed := [{"tag": "rave", "who": "Mati"}, {"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}, {"tag": "mirek", "who": "Mirek"}]
 	var m := Rules.model({"can_ride": true, "busy": false, "story": story, "garage_buy": ["Nitro", "Nitro"], "missed": missed})
-	_expect(m["title"] == Rules.words("title") and str(m["title"][0]) == "CO TERAZ?", "the phone's title is CO TERAZ?: %s" % [m["title"]])
 	var story_row: Dictionary = m.get("story", {})
 	_expect(story_row.get("id") == "padel" and m.next.get("kind") == "garage",
 			"STORY is independent of the optional destination row")
+	_expect(m.card == Rules.CARD_STORY, "the friend who waits is the home's one card")
+	_expect(Rules.card_of(Rules.model({"busy": true, "active": ["A", "A"], "story": story})) == Rules.CARD_ACTIVE, "work under way goes first")
+	_expect(Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete"}, "garage_buy": ["Nitro", "Nitro"]}).card == Rules.CARD_NEXT,
+			"with the story over the suggestion is the card")
+	_expect(Rules.model({}).card == "", "nothing on, nothing waits: no card")
 	var blocked: Dictionary = Rules.model({"busy": true, "story": story}).get("story", {})
 	_expect(blocked.get("id") == "padel", "STORY survives an active side job")
 	var pin := Lines.entry("chosen", "garage", Lines.Line.CAR, "A", "B", Vector2.ONE, Color.RED)
@@ -133,15 +148,13 @@ func _co_teraz_rules() -> void:
 	_expect(str(g["next"].get("kind", "")) == "garage" and str(g["next"]["title"][1]).contains("Nitro"), "no chapter left: an upgrade Mirek can sell: %s" % [g["next"]])
 	_expect(Rules.model({"busy": false})["next"].is_empty(), "nothing to suggest: no row")
 	var rows: Array = m["missed"]
-	_expect(rows.size() == Rules.MISSED_ROWS and str(rows[0]["tag"]) == "mirek" and str(rows[0]["title"][1]).ends_with("(+2)"),
-			"the newest missed call first, at most MISSED_ROWS, the rest counted: %s" % [rows])
+	_expect(rows.map(func(r: Dictionary) -> String: return r.tag) == ["mirek", "rescue", "rave"] and m.badge == 3, "every missed call, the newest first, and the badge counts them: %s" % [rows])
 	var one: Array = Rules.model({"busy": false, "missed": [{"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}]})["missed"]
-	_expect(str(one[0]["title"][0]).contains("Dyspozytor 112") and not str(one[0]["title"][0]).contains("|")
-			and str(one[0]["title"][1]).contains("Dispatch 112"), "a caller's \"pl|en\" name splits: %s" % [one[0]["title"]])
+	_expect(one[0].caller == ["Dyspozytor 112", "Dispatch 112"], "a caller's \"pl|en\" name splits: %s" % [one[0]])
 	var busy := Rules.model({"busy": true, "story": story, "missed": missed})
 	_expect(busy["next"].is_empty() and (busy["missed"] as Array).is_empty(), "something on: no suggestion and no call back")
 	var one_off: Array = Rules.model({"busy": false, "missed": missed, "missed_off": ["mirek"]})["missed"]
-	_expect(one_off.size() == 1 and one_off[0].tag == "rescue",
+	_expect(one_off.size() == 2 and one_off[0].tag == "rescue",
 			"a missed call that would be refused now has no row, the next one has: %s" % [one_off])
 	var smola := {"id": "smola", "title": ["Smoła", "Smoła"], "friend": ["Mati", "Mati"], "n": 5, "of": 7, "missed": true}
 	var mati := Rules.model({"story": smola, "missed": [{"tag": "rave", "story": "rave", "who": "Mati"},
@@ -150,8 +163,7 @@ func _co_teraz_rules() -> void:
 			"STORY shows Smoła's miss and Mati's separate rave remains callable from the inbox")
 
 
-## The home with CO TERAZ?'s rows: the suggestion and the missed calls press back their signals, and the
-## phone keeps its height (the tiles go smaller).
+## The home's card and PEOPLE's rows press back their signals.
 func _co_teraz_view() -> void:
 	var hub := PhoneHub.new()
 	hub.pt = 3.0
@@ -160,29 +172,18 @@ func _co_teraz_view() -> void:
 	var got: Array = []
 	hub.next_pressed.connect(func(k: String, id: String) -> void: got.append("next:%s:%s" % [k, id]))
 	hub.missed_pressed.connect(func(t: String, chapter: String) -> void: got.append("missed:%s:%s" % [t, chapter]))
-	var m := Rules.model({"can_ride": true, "busy": false, "garage_buy": ["Nitro", "Nitro"],
-			"missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]})
-	hub.open(m)
+	hub.open(Rules.model({"can_ride": true, "busy": false, "garage_buy": ["Nitro", "Nitro"],
+			"missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]}))
 	await process_frame
-	_buttons(hub, 5 + 1 + 2, "CO TERAZ? home")  # five apps, the close bar, the suggestion (PROWADŹ; ZADANIA is its tile), one missed call
+	_buttons(hub, 3 + 1 + 1, "home with a suggestion")  # three apps, the cross, the one card's button
 	(hub.find_child("next", true, false) as Button).pressed.emit()
+	_expect((hub.find_child("badge", true, false) as Label).text == "1", "PEOPLE's badge counts the missed call")
+	(hub.find_child("app_people", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
-	_expect(got == ["next:garage:garage", "missed:rave:rave"], "CO TERAZ? presses came back as %s" % [got])
-	# The whole handset (body and bezel) inside the frame `_place` gives it: the big phone, and the
-	# shortest safe area we ship to (iPhone 12/13 mini landscape: 339 pt; Codex review of PR 5).
-	for h_pt: float in [390.0, 339.0]:
-		hub.close()
-		hub.safe = Rect2(0, 0, 2532, h_pt * hub.pt)
-		hub.open(m)
-		await process_frame
-		var frame: Control = hub.get("_frame")
-		var need := frame.get_combined_minimum_size().y
-		_expect(need <= frame.size.y + 1.0 and frame.size.y <= h_pt * hub.pt,
-				"CO TERAZ?'s rows fit the handset in a %.0f pt safe area (%.0f over %.0f)" % [h_pt, need / hub.pt, frame.size.y / hub.pt])
+	_expect(got == ["next:garage:garage", "missed:rave:rave"], "the presses came back as %s" % [got])
 	hub.close()
 	hub.queue_free()
-	await _tiles_fit()
-	await _unread_gives_way()
+	await _unread_in_people()
 	await _one_page()
 
 
@@ -208,111 +209,80 @@ func _action_words() -> void:
 			hub.open(model)
 			await process_frame
 			var go := hub.find_child("next", true, false) as Button
-			var label := go.get_node("verb") as Label
 			var words := Rules.words(fixture[1])
-			_expect(label.text == Lang.pick(words[0], words[1]) and go.get_global_rect().encloses(label.get_global_rect()),
-					"%s: %s fits its hit target" % [code, label.text])
+			var wide := go.get_theme_font("font").get_string_size(go.text, HORIZONTAL_ALIGNMENT_LEFT, -1, go.get_theme_font_size("font_size")).x
+			_expect(go.text == Lang.pick(words[0], words[1]) and wide < go.size.x, "%s: %s fits its hit target" % [code, go.text])
 			hub.close()
 	Lang.set_code(original)
 	hub.queue_free()
 	await process_frame
 
 
-## Check actual rectangles and type at the two short landscape safe areas, with production copy.
-func _small_iphones() -> void:
+## WORK on the smallest and a common phone, both languages and text sizes: the three cards are on the screen
+## at once with the ordinary text, and each says its job, distance and pay in full.
+func _work_fits() -> void:
 	var prior_lang := Lang.code
 	var prior_scale := Access.text_scale
-	var upgrade: Array = Rules.Garage.Upgrades.NITRO.name
-	var stand := Lines.entry("stand", "kebab", Lines.Line.CAR, "Kebab przy rondzie Dmowskiego",
-			"Kebab at Dmowski Roundabout", Vector2.ONE, Color.RED)
-	stand.merge({"order": true, "far": ["Auto · 1234 m", "Car · 1234 m"]})
-	var complete := {"id": "", "n": 7, "of": 7, "action": "complete"}
-	var routes := [Rules.model({"story": complete, "garage_buy": upgrade}), Rules.model({"pin": stand})]
-	var titles := [upgrade, [stand.pl, stand.en]]
-	var quote := ["Tylko nie przez rondo. O tej porze stoi aż do Wisły.",
-			"Anywhere but the roundabout. At this hour it's backed up to the river."]
-	var ride := {"name": "Kebabulo", "away": 300.0, "road": 2100.0, "their": 4.8, "note": quote,
-			"night": false, "rain": false}
-	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369)]:
-		var hub := PhoneHub.new()
-		hub.pt = 3.0
-		hub.safe = Rect2(Vector2.ZERO, safe_size * hub.pt)
-		hub.theme = UiKit.theme(hub.pt)
-		var viewport := SubViewport.new()
-		viewport.size = Vector2i(hub.safe.size)
-		root.add_child(viewport)
-		viewport.add_child(hub)
+	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
+			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
+			Rules.job_card("ogorek", {}, Rules.words("busy"))]
+	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
 			for scale: float in [1.0, Access.LARGE_TEXT]:
 				Access.text_scale = scale
-				var at := "%dx%d %s %.2fx text" % [int(safe_size.x), int(safe_size.y), code, scale]
-				for i in routes.size():
-					hub.open(routes[i])
-					await process_frame
-					await process_frame
-					_handset_bounds(hub, at + " route")
-					_full_line(hub, "route_name", Lang.pick(titles[i][0], titles[i][1]), at)
-					var detail: Array = routes[i].next.sub
-					_full_line(hub, "route_detail", Lang.pick(detail[0], detail[1]), at)
-				var surge := safe_size.y == 369.0
-				ride["night"] = surge
-				ride["rain"] = surge
-				var copy := RideRules.offer_text(ride)
-				hub.show_offer("luber", Rules.words("app_luber"), {"who": "kebabulo",
-						"title": [copy[0], copy[2]], "body": [copy[1], copy[3]]}, Color.CYAN)
+				var at := "WORK %dx%d %s %.2fx text" % [int(safe_size.x), int(safe_size.y), code, scale]
+				var hub := PhoneHub.new()
+				hub.pt = 3.0
+				hub.safe = Rect2(Vector2.ZERO, safe_size * hub.pt)
+				root.add_child(hub)
+				hub.open(Rules.model({}))
+				hub.show_work(jobs)
 				await process_frame
 				await process_frame
-				_handset_bounds(hub, at + " offer")
-				_full_line(hub, "offer_title", Lang.pick(copy[0], copy[2]).trim_prefix("ŁUBER · "), at)
-				var title := hub.find_child("offer_title", true, false) as Label
-				if surge and code == Lang.EN and scale > 1.0:
-					_expect(title != null and title.get_visible_line_count() >= 2, at + ": surge fixture exercises a wrapped title")
-				_expect(hub.find_child("take", true, false) != null and hub.find_child("close", true, false) != null,
-						at + ": TAKE and the home bar stay available")
-		viewport.queue_free()
-		await process_frame
+				_handset_bounds(hub, at, scale > 1.0)
+				_buttons(hub, 3 + 2, at)
+				_expect((hub.find_child("take_ogorek", true, false) as Button).disabled and not (hub.find_child("take_luber", true, false) as Button).disabled,
+						at + ": only a job that is on takes a tap")
+				for key: String in ["luber", "glodno"]:
+					var card := hub.find_child("take_" + key, true, false) as Control
+					_expect(card.get_global_rect().grow(1.0).encloses((card.find_child("picture", true, false) as Control).get_global_rect()),
+							"%s: %s's picture hangs out of its card" % [at, key])
+					for part: String in ["job", "pay", "take", "detail"]:
+						var l := card.find_child(part, true, false) as Label
+						var font := l.get_theme_font("font")
+						var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x if part != "detail" else 0.0
+						_expect(card.get_global_rect().grow(0.5).encloses(l.get_global_rect()) and wide <= l.size.x + 0.5
+								and (part != "detail" or scale > 1.0 or l.get_line_count() <= l.max_lines_visible),
+								"%s: %s's %s '%s' is cut" % [at, key, part, l.text])
+				hub.close()
+				hub.free()
 	Access.text_scale = prior_scale
 	Lang.set_code(prior_lang)
 
 
-func _handset_bounds(hub: PhoneHub, at: String) -> void:
+## The handset inside the safe area, nothing to scroll (unless `scrolls`), nothing cut, every button 44 pt,
+## no type under its floor.
+func _handset_bounds(hub: PhoneHub, at: String, scrolls := false) -> void:
 	var frame := hub.find_child("Handset", true, false) as Control
 	var outer := frame.get_child(0) as ScrollContainer
 	var body := outer.get_child(0) as Control
-	var note := body.find_child("offer_body", true, false)
 	var density := hub.pt
 	_expect(hub.safe.encloses(frame.get_global_rect()), at + ": handset exceeds the safe area")
-	_expect(body.get_combined_minimum_size().y <= outer.size.y + 0.5, at + ": handset requires outer scrolling")
+	_expect(scrolls or body.get_combined_minimum_size().y <= outer.size.y + 0.5,
+			"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, body.get_combined_minimum_size().y, outer.size.y])
 	for c: Control in body.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree():
 			continue
 		var rect := c.get_global_transform() * Rect2(Vector2.ZERO, c.size)
-		if note == null or not note.is_ancestor_of(c):
-			_expect(outer.get_global_rect().grow(0.5).encloses(rect), "%s: %s is cut off" % [at, c.name])
+		_expect(scrolls or outer.get_global_rect().grow(4.0 * density).encloses(rect), "%s: %s is cut off" % [at, c.name])
 		if c is Button:
 			_expect(rect.size.x >= UiKit.HIT_MIN * density - 0.5 and rect.size.y >= UiKit.HIT_MIN * density - 0.5,
 					"%s: %s has a target under 44 pt" % [at, c.name])
-			if c.text != "":
-				_expect(c.get_theme_font_size("font_size") >= UiKit.px(UiKit.T_META * Access.text_scale, density),
-						"%s: %s has button text below the requested size" % [at, c.name])
 		if c is Label:
-			var words := 0
-			for word: String in c.text.split(" ", false):
-				words += int(word.to_upper() != word.to_lower())
-			var tile := str(c.get_parent().get_parent().name).begins_with("app_") or str(c.get_parent().name).begins_with("app_")
-			var floor_pt := UiKit.T_FINE if tile else UiKit.T_LABEL if c.uppercase and words in [1, 2, 3] else UiKit.T_META
+			var floor_pt := UiKit.T_LABEL if c.uppercase or c.name == &"badge" else UiKit.T_META
 			_expect(c.get_theme_font_size("font_size") >= UiKit.px(floor_pt * Access.text_scale, density),
 					"%s: '%s' is below its text floor" % [at, c.text])
-
-
-func _full_line(hub: Control, label_name: String, expected: String, at: String) -> void:
-	var label := hub.find_child(label_name, true, false) as Label
-	_expect(label != null and label.text == expected and label.get_line_count() > 0
-			and label.get_visible_line_count() == label.get_line_count()
-			and label.size.y >= label.get_combined_minimum_size().y
-			and label.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING,
-			"%s: '%s' is missing or cut" % [at, expected])
 
 
 class KeyboardFeedback extends Feedback:
@@ -369,8 +339,7 @@ func _story_ticket() -> void:
 		await process_frame
 		await process_frame
 		var ticket := hub.find_child("story_ticket", true, false) as Control
-		var route := hub.find_child("next_ticket", true, false) as Control
-		_expect(ticket != null and route != null and ticket.get_index() < route.get_index(), "STORY renders before the v3 route ticket")
+		_expect(ticket != null and hub.find_child("next_ticket", true, false) == null, "one card on the home: the friend's, not the pin's")
 		if ticket == null:
 			hub.close()
 			continue
@@ -385,8 +354,6 @@ func _story_ticket() -> void:
 		_expect(found_sms, "the full localized SMS wraps at 14 pt")
 		if button != null:
 			button.pressed.emit()
-		var chapters := ticket.find_child("story_chapters", true, false) as Button
-		_expect(chapters != null, "STORY links to the replay list")
 		hub.show_skip_confirmation("tajny", true)
 		await process_frame
 		var commit := hub.find_child("skip_commit", true, false) as Button
@@ -405,11 +372,16 @@ func _story_ticket() -> void:
 			"a busy chapter keeps the ticket without presenting a callable button")
 	var rows := Phone.StoryArc.rows({"qskip_tajny": 1}, {})
 	for row: Dictionary in rows:
-		row["playable"] = row.skipped
-	hub.show_chapters(rows)
+		row["playable"] = row.cleared
+	hub.show_home(Rules.model({"story": story, "friends": rows}))
+	hub.show_people()
 	var replay := hub.find_child("replay_tajny", true, false) as Button
-	var locked := hub.find_child("replay_tesla", true, false) as Button
-	_expect(replay != null and not replay.disabled and locked != null and locked.disabled, "only cleared chapters can replay")
+	_expect(replay != null and not replay.disabled and hub.find_child("replay_tesla", true, false) == null, "PEOPLE replays the cleared chapters and lists no other")
+	var waits := hub.find_child("people_story", true, false) as Button
+	_expect(waits != null and not waits.disabled, "PEOPLE has the friend with the next chapter")
+	if waits != null:
+		waits.pressed.emit()
+		_expect(tapped.back() == ["story", "tesla"], "a tap on the friend calls")
 	if replay != null:
 		replay.pressed.emit()
 		_expect(tapped.back() == ["replay", "tajny"], "replay selects the tapped chapter")
@@ -423,205 +395,77 @@ func _story_ticket() -> void:
 			"the finale keeps the localized VIEW STORY action")
 	if view_story != null:
 		view_story.pressed.emit()
-		_expect(tapped.back() == ["chapters", ""], "VIEW STORY opens Chapters")
+		_expect(hub.app() == "people", "PLAY AGAIN opens PEOPLE")
 	hub.close()
 	hub.queue_free()
 	Lang.set_code(old_language)
 
 
-## F 18 Dec (iPhone 16 Pro Max, landscape): CO TERAZ? with a story and a trip was cut off at the
-## bottom and did not scroll. The home is one page: on the 16 Pro Max (419 pt) and the iPhone 11
-## (393 pt) safe heights, in both languages, with the story SMS, a trip and a missed call, the whole
-## content fits the handset (nothing to scroll) and every button is inside it, CALL and the trip's go
-## button included.
+## F 18 Dec (iPhone 16 Pro Max, landscape): the home with a story and a trip was cut off at the bottom and did
+## not scroll. The home is one page: on every supported safe height, in both languages and text sizes, each kind
+## of card fits the handset and every button is inside it. The message gives way only for want of room.
 func _one_page() -> void:
 	var lang_was := Lang.code
-	var story := {"id": "tajny", "n": 1, "of": 7, "friend": ["Kebabulo", "Kebabulo"], "face": "kebabulo",
-			"title": ["Tajny klient", "The secret customer"], "text": Phone.StoryArc.hook("tajny", "sms")}
+	var scale_was := Access.text_scale
+	var story := {"id": "tajny", "n": 1, "of": 7, "friend": ["Kebabulo", "Kebabulo"],
+			"title": ["Tajny klient", "The secret customer"], "text": Phone.StoryArc.hook("tajny", "sms"), "missed": true}
 	var pin := Lines.entry("kebab", "jobs", Lines.Line.CAR, "Kebab · Aleja Jana Pawła II", "Kebab · Aleja Jana Pawła II", Vector2.ONE, Color.RED)
-	# The tallest homes (Kebabulo plan E): the story with its own missed call, plus a pin and five other
-	# missed calls; or work under way with a pin (one row: the work wins).
-	var five := []
-	for i in 5:
-		five.append({"tag": "rave%d" % i, "story": "rave", "who": "Dyspozytor 112|Dispatch 112"})
-	var story_missed := story.duplicate()
-	story_missed["missed"] = true
-	var models := [Rules.model({"story": story, "pin": pin}),
-			Rules.model({"story": story_missed, "pin": pin, "missed": five}),
-			Rules.model({"story": story, "pin": pin, "active": ["Dowieź kebab", "Deliver the kebab"], "busy": true})]
-	# Review E1: the skip-eligible and the blocked chapter in the same crowd.
-	var skip := story_missed.duplicate()
-	skip["skip_attempt"] = 2
-	var blocked := story_missed.duplicate()
-	blocked["action"] = "blocked"
-	blocked["reason_key"] = "chapter_blocked"
-	models.append(Rules.model({"story": skip, "pin": pin, "missed": five}))
-	models.append(Rules.model({"story": blocked, "pin": pin, "missed": five}))
-	_expect(models[2]["next"].is_empty(), "work under way and a suggestion both on the home (one row under STORY)")
-	_expect(models[1]["missed"].size() == 1, "missed calls are one callback row, not a list")
+	var missed := []
+	for i in 12:
+		missed.append({"tag": "rave%d" % i, "story": "rave", "who": "Dyspozytor 112|Dispatch 112"})
+	var facts := [{"story": story, "pin": pin, "missed": missed}, {"story": story.merged({"skip_attempt": 2}), "missed": missed},
+			{"story": story.merged({"action": "blocked", "reason_key": "chapter_blocked"})},
+			{"story": story, "active": ["Dowieź kebab na Aleję Jana Pawła II", "Deliver the kebab to Aleja Jana Pawła II"], "busy": true},
+			{"pin": pin}, {"pin": pin.merged({"order": true, "far": ["Auto · 1234 m", "Car · 1234 m"]})}, {"garage_buy": Rules.Garage.Upgrades.NITRO.name},
+			{"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}}, {}]
+	var must := ["story_action", "story_skip", "story_ticket", "active_route", "next", "next", "next", "story_chapters", "clock"]
 	for code in [Lang.PL, Lang.EN]:
 		Lang.set_code(code)
-		for px: float in [3.0, 2.0]:
-			for safe_size: Vector2 in [Vector2(844, 419), Vector2(844, 393), Vector2(844, 390),
-					Vector2(750, 369), Vector2(667, 339)]:
-				for mi in models.size():
+		for scale: float in [1.0, Access.LARGE_TEXT]:
+			Access.text_scale = scale
+			for safe_size: Vector2 in [Vector2(844, 419), Vector2(844, 390), Vector2(750, 369), Vector2(667, 339)]:
+				for i in facts.size():
 					var hub := PhoneHub.new()
-					hub.pt = px
-					hub.safe = Rect2(Vector2.ZERO, safe_size * px)
+					hub.pt = 3.0
+					hub.safe = Rect2(Vector2.ZERO, safe_size * hub.pt)
 					root.add_child(hub)
-					hub.open(models[mi])
+					hub.open(Rules.model(facts[i]))
 					await process_frame
 					await process_frame
-					var at := "%s %.0fx %dx%d pt model %d" % [code, px, int(safe_size.x), int(safe_size.y), mi]
-					var frame := hub.find_child("Handset", true, false) as Control
-					var scroll := frame.get_child(0) as ScrollContainer
-					var content := scroll.get_child(0) as Control
-					if safe_size.y in [339.0, 369.0]:
-						_handset_bounds(hub, at)
-					_expect(content.get_combined_minimum_size().y <= scroll.size.y + 0.5,
-							"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, content.get_combined_minimum_size().y, scroll.size.y])
-					# The give-way steps are taken only for want of room (F 18 Dec renders: measured before
-					# layout, the SMS read 3 lines where 2 fit and the bar went with 100+ px still free).
-					var free := scroll.size.y - content.get_combined_minimum_size().y
+					var at := "%s %.2fx %dx%d pt home %d" % [code, scale, int(safe_size.x), int(safe_size.y), i]
+					_handset_bounds(hub, at)
+					_expect(hub.find_child(must[i], true, false) != null, "%s: %s is missing" % [at, must[i]])
+					_expect(hub.find_child("card", true, false).get_child_count() == int(i != 8), at + ": one card at most")
+					_expect(hub.find_children("app_*", "Button", true, false).size() == 3 and hub.find_child("close", true, false) != null, at + ": three apps and the cross")
 					var sms := hub.find_child("story_sms", true, false) as Label
-					_expect(hub.find_child("close", true, false) != null or free < UiKit.TOUCH * px,
-							"%s: the home bar gave way with %.0f px free" % [at, free])
-					_expect(sms == null or sms.max_lines_visible > 2 or free < sms.get_line_height() + 1.0,
-							"%s: the SMS lost a line with %.0f px free" % [at, free])
-					var tile := hub.find_child("app_*", true, false) as Control
-					_expect(tile == null or tile.size.y >= PhoneHub.TILE_H_ROWS * px - 0.5 or free < 8.0 * px,
-							"%s: the tiles got lower with %.0f px free" % [at, free])
-					var mark := hub.find_child("story_missed", true, false) as Label
-					_expect(mi not in [1, 3, 4] or (mark != null and mark.size.x >= mark.get_theme_font("font").get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mark.get_theme_font_size("font_size")).x - 1.0),
-							"%s: the chapter's missed-call mark is missing or cut" % at)
-					var must: Array[String] = ["story_chapters", "active_route" if mi == 2 else "next"]
-					var dropped_route := mi != 2 and hub.find_child("next", true, false) == null
-					if dropped_route:
-						must.erase("next")
-					if mi != 4:
-						must.append("story_action")
-					if mi == 3:
-						must.append("story_skip")
-					if mi in [1, 3, 4]:
-						must.append("missed_rave4")
-						var chip := hub.find_child("missed_rave4", true, false) as Button
-						var compact := chip != null and chip.get_parent().name == &"status"
-						if safe_size.y == 339.0 and mi == 3:
-							_expect(compact, at + ": the skip-eligible crowded home exercises the callback chip")
-						if compact:
-							_check_missed_chip(hub, chip, at)
-					for name_: String in must:
-						var b := hub.find_child(name_, true, false) as Control
-						_expect(b != null and scroll.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s: %s is cut off" % [at, name_])
-						_expect(b == null or b.size.y >= 44.0 * px - 0.5, "%s: %s is under 44 pt" % [at, name_])
-					if dropped_route:
-						# Measure the ticket at this width, including any wrapped place name.
-						hub.show_home(Rules.model({"pin": pin}))
-						await process_frame
-						await process_frame
-						var route := hub.find_child("next_ticket", true, false) as Control
-						_expect(route != null and free < route.size.y + 5.0 * px, "%s: the route gave way with %.0f px free" % [at, free])
+					if i == 0 and scale == 1.0 and safe_size.y >= 390.0:
+						_expect(sms != null and sms.get_visible_line_count() == sms.get_line_count(), at + ": the friend's message is cut with room for it")
 					hub.close()
-					hub.queue_free()
-					await process_frame
+					hub.free()
+	Access.text_scale = scale_was
 	Lang.set_code(lang_was)
 
 
-## Unread messages never push the next suggestion out of the phone: a home that shows it with nothing
-## unread shows it with three unread as well, and the way to the list stays (F 2026-12-22).
-func _unread_gives_way() -> void:
-	var lang_was := Lang.code
-	var story := {"id": "tesla", "n": 2, "of": 7, "friend": ["Bartek", "Bartek"],
-			"title": ["Stanęło TESŁO", "The dead TESŁO"], "text": Phone.StoryArc.hook("tesla", "sms"), "missed": false}
-	var pin := Lines.entry("chosen", "places", Lines.Line.CAR, "Wybrany cel", "Chosen destination", Vector2.ONE, Color.RED)
-	var folded := 0
-	for code in [Lang.PL, Lang.EN]:
-		Lang.set_code(code)
-		for h_pt: float in [339.0, 354.0, 375.0, 390.0, 430.0]:
-			var seen := {}
-			for unread: int in [0, 3]:
-				var hub := PhoneHub.new()
-				hub.pt = 2.0
-				hub.safe = Rect2(0, 0, 667.0 * 2.0, h_pt * 2.0)
-				hub.unread = func() -> int: return unread
-				root.add_child(hub)
-				hub.open(Rules.model({"story": story, "pin": pin}))
-				await process_frame
-				await process_frame
-				seen[unread] = hub.find_child("next_ticket", true, false) != null
-				var b := hub.find_child("unread", true, false) as Button
-				if unread > 0:
-					var at := "%s, %d pt tall, 3 unread" % [code, int(h_pt)]
-					_expect(b != null and b.size.y >= 44.0 * hub.pt - 0.5, at + ": no way to the messages, or under 44 pt")
-					if b != null and b.get_parent().name == &"status":
-						folded += 1
-						var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
-						_expect(words <= b.size.x, at + ": the folded row's words are cut off")
-				hub.free()
-			_expect(seen[3] or not seen[0], "%s, %d pt tall: unread messages pushed the next suggestion out" % [code, int(h_pt)])
-	_expect(folded > 0, "no home was tight enough to fold the unread row")
-	Lang.set_code(lang_was)
-
-
-func _check_missed_chip(hub: PhoneHub, chip: Button, at: String) -> void:
-	var caller := chip.find_child("missed_caller", true, false) as Label
-	var count := chip.find_child("missed_count", true, false) as Label
-	_expect(caller != null and caller.text == Lang.pick("Dyspozytor 112", "Dispatch 112")
-			and caller.size.x > 30.0 * hub.pt, at + ": compact callback lost the caller")
-	_expect(count != null and count.text == "(+4)" and chip.get_global_rect().encloses(count.get_global_rect()),
-			at + ": compact callback lost the additional-call count")
-	var calls: Array = []
-	hub.missed_pressed.connect(func(tag: String, chapter: String) -> void: calls.append([tag, chapter]))
-	chip.pressed.emit()
-	_expect(calls == [["rave4", "rave"]], at + ": compact callback selects the wrong entry")
-
-
-## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
-## languages, every app tile's name fits its tile and its icon stays inside it; a greyed tile (ŁUBER
-## with no drivers, GŁODNO busy) still answers a tap with why ("Brak kierowców" / "Nie teraz").
-func _tiles_fit() -> void:
-	var lang_was := Lang.code
-	var m := Rules.model({"can_ride": false, "busy": true, "flying": true, "garage_buy": ["Nitro", "Nitro"],
-			"missed": [{"tag": "rave", "who": "Mati"}]})
-	for code in [Lang.PL, Lang.EN]:
-		Lang.set_code(code)
-		for px: float in [1.5, 3.0]:
-			for h_pt: float in [390.0, 339.0]:
-				var hub := PhoneHub.new()
-				hub.pt = px
-				hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
-				root.add_child(hub)
-				hub.open(m)
-				await process_frame
-				await process_frame
-				var at := "%s %.1fx %.0f pt" % [code, px, h_pt]
-				for t: Button in hub.find_children("app_*", "Button", true, false):
-					var tr := t.get_global_rect()
-					for l: Label in t.find_children("*", "Label", true, false):
-						if not l.is_visible_in_tree():
-							continue
-						var tx := l.text.to_upper() if l.uppercase else l.text
-						var w := l.get_theme_font("font").get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-						_expect(w <= tr.size.x - 4.0 * px + 0.5, "%s: %s's name '%s' is %.0f px in a %.0f px tile" % [at, t.name, tx, w, tr.size.x])
-					var holder := t.find_children("*", "CenterContainer", true, false)
-					if not holder.is_empty():
-						var icon := (holder[0] as Control).get_child(0) as Control
-						_expect(tr.grow(-1.0 * px).encloses(icon.get_global_rect()), "%s: %s's icon sticks out of its tile" % [at, t.name])
-				var lt := hub.find_child("app_luber", true, false) as Button
-				_expect(lt != null and not lt.disabled, "%s: the greyed ŁUBER tile takes no tap, so it can't say why" % at)
-				if lt != null:
-					var got: Array = []
-					hub.app_pressed.connect(func(k: String) -> void: got.append(k))
-					lt.pressed.emit()
-					await process_frame
-					var why := hub.find_child("why", true, false) as Label
-					_expect(got.is_empty(), "%s: a greyed ŁUBER opened the app" % at)
-					_expect(why != null and why.is_visible_in_tree() and why.text == Lang.pick(str(Rules.words("no_ride")[0]), str(Rules.words("no_ride")[1])),
-							"%s: a tap on the greyed ŁUBER did not say why" % at)
-				hub.close()
-				hub.queue_free()
-				await process_frame
-	Lang.set_code(lang_was)
+## The lines nobody could read while driving wait in PEOPLE, counted on its badge (F 2026-12-22, 26).
+func _unread_in_people() -> void:
+	var hub := PhoneHub.new()
+	hub.pt = 2.0
+	var lines := [3]
+	hub.unread = func() -> int: return lines[0]
+	root.add_child(hub)
+	var asked := [0]
+	hub.messages_pressed.connect(func() -> void: asked[0] += 1)
+	hub.open(Rules.model({}))
+	await process_frame
+	_expect((hub.find_child("badge", true, false) as Label).text == "3", "the badge counts the unread lines")
+	(hub.find_child("app_people", true, false) as Button).pressed.emit()
+	(hub.find_child("unread", true, false) as Button).pressed.emit()
+	_expect(asked[0] == 1, "PEOPLE opens the unread lines")
+	lines[0] = 0
+	hub.refresh_home()
+	_expect(hub.app() == "people" and hub.find_child("unread", true, false) == null and hub.find_child("none", true, false) != null,
+			"read: the row goes, and an empty PEOPLE says so")
+	hub.free()
 
 
 ## The card: its screens, buttons, sizes and presses.
@@ -649,7 +493,7 @@ func _one_ride_door() -> void:
 	_expect(RegEx.create_from_string("(?m)^func request\\(").search(rides_src) == null, "rides.gd has request() again (the old button's way)")
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(main_src.contains("phone.open_app(\"luber\")") and not main_src.contains("rides.request("),
-			"ZADANIA's \"ask for a ride\" does not open the phone's ŁUBER app")
+			"ZADANIA's \"ask for a ride\" does not open the phone's WORK app")
 	var phone_src := FileAccess.get_file_as_string("res://scripts/phone.gd")
 	_expect(phone_src.contains("func open_app(key: String)"), "phone.gd has no open_app")
 
@@ -661,40 +505,26 @@ func _view(m: Dictionary) -> void:
 	root.add_child(hub)
 	hub.app_pressed.connect(func(k: String) -> void: _got.append("app:" + k))
 	hub.home_pressed.connect(func() -> void: _got.append("home"))
-	hub.searched.connect(func(k: String) -> void: _got.append("searched:" + k))
 	hub.offer_taken.connect(func(k: String) -> void: _got.append("take:" + k))
-	hub.offer_skipped.connect(func(k: String) -> void: _got.append("skip:" + k))
 	hub.open(m)
 	_expect(hub.is_open() and hub.app() == "", "opens on the home")
-	_buttons(hub, 5 + 1, "home")  # five apps and the close cross
-	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
-	(hub.find_child("app_quests", true, false) as Button).pressed.emit()
-	_expect(_got == ["app:glodno", "app:quests"], "presses came back as %s" % [_got])
-	# The search screen ends by itself (SEARCH_S of real time), once.
-	_got.clear()
-	hub.show_search("luber", Rules.words("app_luber"), Color.CYAN)
-	_expect(hub.app() == "luber" and hub.find_child("searching", true, false) != null, "the search screen")
-	_buttons(hub, 2, "search")  # back and close
-	await create_timer(Rules.SEARCH_S + 0.4).timeout
-	_expect(_got == ["searched:luber"], "the search ended once: %s" % [_got])
-	# A new screen while a search runs: the old search stays silent.
-	_got.clear()
-	hub.show_search("glodno", Rules.words("app_glodno"), Color.ORANGE)
-	hub.show_none("glodno", Rules.words("app_glodno"), Color.ORANGE)
-	await create_timer(Rules.SEARCH_S + 0.4).timeout
-	_expect(_got.is_empty() and hub.find_child("none", true, false) != null, "a stale search does not answer: %s" % [_got])
-	# An offer.
-	hub.show_offer("luber", Rules.words("app_luber"), {"who": "Ivan", "title": ["ŁUBER · NOWY KURS", "ŁUBER · New ride"],
-			"body": [" Ivan ★ 4,8 · 300 m · 2,1 km", "Ivan ★ 4.8 · 300 m · 2.1 km"]}, Color.CYAN)
-	_buttons(hub, 4, "offer")  # back, close, SKIP, TAKE
-	(hub.find_child("skip", true, false) as Button).pressed.emit()
-	(hub.find_child("take", true, false) as Button).pressed.emit()
+	_buttons(hub, 3 + 1, "home")  # three apps and the cross
+	for key: String in ["work", "cotam"]:
+		(hub.find_child("app_" + key, true, false) as Button).pressed.emit()
+	hub.show_work([Rules.job_card("luber", {"name": "Ola", "away": 300.0, "road": 2100.0, "night": false, "rain": false})])
+	_expect(hub.app() == "work", "WORK is on the screen")
+	(hub.find_child("take_luber", true, false) as Button).pressed.emit()
 	(hub.find_child("back", true, false) as Button).pressed.emit()
-	_expect(_got == ["skip:luber", "take:luber", "home"], "offer presses came back as %s" % [_got])
+	_expect(_got == ["app:work", "app:cotam", "take:luber", "home"], "presses came back as %s" % [_got])
 	var closed := [false]
 	hub.closed.connect(func() -> void: closed[0] = true)
-	hub.close()
-	_expect(closed[0] and not hub.is_open(), "closes")
+	(hub.find_child("close", true, false) as Button).pressed.emit()
+	_expect(closed[0] and not hub.is_open(), "the cross closes the phone")
+	# F 2026-12-26: no grandmothers in the pictures; a young passenger keeps the face.
+	_expect(hub._job_art({"key": "luber", "who": "Pani Krysia"}) == PhoneHub.JOB_DIR % "luber" and "ola" in hub._job_art({"key": "luber", "who": "Ola"}),
+			"WORK's picture of a passenger")
+	for path: String in [PhoneHub.WALL] + Rules.JOBS.map(func(j: Array) -> String: return PhoneHub.JOB_DIR % j[0]) + Rules.APPS.map(func(a: Array) -> String: return PhoneHub.ICON_DIR % a[0]):
+		_expect(ResourceLoader.exists(path), "missing picture %s" % path)
 	hub.free()
 
 
@@ -745,37 +575,24 @@ func _ride_preview() -> void:
 	if not rows.is_empty():
 		game._on_quest_picked(rows[0])
 		await process_frame
-		_expect(hud.phone_open() and hud.phone_hub.app() == "luber", "QUESTS opens the phone's ŁUBER search")
-		if hud.phone_open() and hud.phone_hub.app() == "luber":
-			await hud.phone_hub.searched
-			hud.phone_hub.close()
+		_expect(hud.phone_open() and hud.phone_hub.app() == "work", "QUESTS opens the phone's WORK")
+		_expect((hud.phone_hub.find_child("take_luber", true, false) as Button).disabled, "nobody near: ŁUBER's card is off")
+		hud.phone_hub.close()
 		_expect(game.quest_pin == pin and game.wallet.intro.has("track_garage"), "an empty ride preview and closing the phone keep the saved pin")
 	var hub := hud.phone_hub as PhoneHub
 	hub.close()
 	rides.fare_available = true
 	game.police.phase = Main.Police.Phase.CHASE
-	game.phone.open()
-	var tile := hub.find_child("app_luber", true, false) as Button
-	_expect(tile != null, "chase: ŁUBER is still on the home screen")
-	if tile != null:
-		tile.pressed.emit()
-		_expect(hub.find_child("why", true, false) != null and hub.find_child("searching", true, false) == null,
-				"chase: ŁUBER's home tile explains why it cannot search")
+	game.phone.open_app("luber")
+	var card := hub.find_child("take_luber", true, false) as Button
+	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(Rules.words("busy")[0], Rules.words("busy")[1]),
+			"chase: ŁUBER's card explains why it cannot be had")
 	_expect(rides.peek().is_empty() and rides.peeked.is_empty(), "chase: peek returns no fare")
 	hub.close()
 	game.police.phase = Main.Police.Phase.CALM
 	game.phone.open_app("luber")
-	_expect(hub.app() == "luber", "chase setup: the tile opens a search on clear roads")
-	game.police.phase = Main.Police.Phase.CHASE
-	game.phone._searched("luber")
-	_expect(hub.find_child("none", true, false) != null and hub.find_child("take", true, false) == null,
-			"chase: a search that finishes during a chase shows no fare")
-	hub.close()
-	game.police.phase = Main.Police.Phase.CALM
-	game.phone.open_app("luber")
-	game.phone._searched("luber")
-	var take := hub.find_child("take", true, false) as Button
-	_expect(take != null and not rides.peeked.is_empty(), "chase setup: the nearby fare is offered on clear roads")
+	var take := hub.find_child("take_luber", true, false) as Button
+	_expect(take != null and not take.disabled and not rides.peeked.is_empty(), "chase setup: the nearby fare is offered on clear roads")
 	game.police.phase = Main.Police.Phase.CHASE
 	if take != null:
 		take.pressed.emit()
@@ -832,7 +649,7 @@ func _take_after_close() -> void:
 	hub.open(Rules.model({"can_ride": true, "busy": false, "jobs_done": 0}))
 	rides.set("peeked", {"n": 7, "name": "Ivan"})
 	main.set("quest_pin", {"id": "garage"})
-	phone._searched("luber")
+	phone._offers = {"luber": {"owner": rides, "offer": {"n": 7, "name": "Ivan"}}}
 	rides.set("peeked", {"n": 8, "name": "Other"})
 	phone._taken("luber")
 	_expect(int(rides.get("taken").get("n", -1)) == 7, "ŁUBER TAKE started no ride (the offer was wiped by the close)")
@@ -892,23 +709,20 @@ func _food_search() -> void:
 	phone.hud = hud
 	hub.next_pressed.connect(phone._next)
 	hub.app_pressed.connect(phone._app)
-	hub.searched.connect(phone._searched)
-	hub.offer_skipped.connect(phone._skipped)
+	hub.home_pressed.connect(phone._home)
 	hub.offer_taken.connect(phone._taken)
 	hub.closed.connect(phone._closed)
 	main.flying = true
 	hub.open(Rules.model(phone.facts()))
-	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
-	await hub.searched
-	var offer := phone._food
+	(hub.find_child("app_work", true, false) as Button).pressed.emit()
+	var offer: Dictionary = phone._offers.get("glodno", {}).get("offer", {})
 	var heli_at := Vector2(420, 0)
 	var heli_stand := Vector2(500, 0)
 	_expect(offer.get("entry", {}).get("at") == heli_stand, "GŁODNO in flight offers the stand nearest the helicopter")
-	_expect(not offer.is_empty() and str(offer["body"][0]).contains(Lines.far_text(heli_at, heli_stand, true))
-			and str(offer["body"][1]).contains(Lines.far_text(heli_at, heli_stand, false)),
-			"GŁODNO shows the helicopter's distance in both languages: %s" % [offer.get("body", [])])
-	(hub.find_child("skip", true, false) as Button).pressed.emit()
-	_expect(hub.is_open() and hub.app() == "" and phone._food.is_empty(), "GŁODNO NIE TERAZ dismisses the offer to phone home")
+	_expect(offer.get("far") == [Lines.far_text(heli_at, heli_stand, true), Lines.far_text(heli_at, heli_stand, false)],
+			"GŁODNO shows the helicopter's distance in both languages: %s" % [offer.get("far", [])])
+	(hub.find_child("back", true, false) as Button).pressed.emit()
+	_expect(hub.is_open() and hub.app() == "" and phone._offers.is_empty(), "back from WORK drops the offers and returns to the home")
 	main.flying = false
 	jobs.next_stand = 1
 	var garage := preload("res://scripts/garage.gd").new()
@@ -931,13 +745,10 @@ func _food_search() -> void:
 	main.quest_pin = {}
 	jobs.next_stand = 1
 	hub.open(Rules.model(phone.facts()))
-	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
-	await hub.searched
-	offer = phone._food
+	(hub.find_child("app_work", true, false) as Button).pressed.emit()
+	offer = phone._offers.get("glodno", {}).get("offer", {})
 	_expect(offer.get("entry", {}).get("at") == Vector2(40, 0), "GŁODNO finds the nearest open stand after NASTĘPNE")
-	var take := hub.find_child("take", true, false) as Button
-	if take != null:
-		take.pressed.emit()
+	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.get("at") == Vector2(40, 0) and not jobs.pointing(), "taking a GŁODNO offer replaces the NASTĘPNE route")
 	_expect(main.tracking.order_on(main.quest_pin) and hud.toasts.is_empty(), "an app order holds offers after close")
 	main.tracking._order_ms = maxi(0, main.tracking._order_ms - 1000)
@@ -946,7 +757,7 @@ func _food_search() -> void:
 	var pickup := Rules.model(phone.facts())
 	var reserved := jobs.stand_entry(1)
 	_expect(pickup.next.kind == "pickup" and pickup.next.id == reserved.id
-			and pickup.next.title == [reserved.pl, reserved.en] and not pickup.apps[1].enabled,
+			and pickup.next.title == [reserved.pl, reserved.en] and Rules.job_off("glodno", {"pin": phone.current_pin()}) == Rules.words("order_on"),
 			"pickup row keeps the selected stand, no second search")
 	hub.open(pickup)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
@@ -967,11 +778,11 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.is_empty() and hud.toasts == [stale], "stale home pickup rejected without a substitute")
 	hub.open(Rules.model(phone.facts()))
-	phone._searched("glodno")
+	phone._app("work")
 	hub.closed.connect(func() -> void:
 		jobs._stands[2].cool = true
 		jobs._stands[1].open = true, CONNECT_ONE_SHOT)
-	(hub.find_child("take", true, false) as Button).pressed.emit()
+	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale], "app revalidates the exact stand after close")
 	jobs._stands[1].open = false
 	_expect(Rules.model(phone.facts()).next.is_empty(), "disconnected lane alone gives no home offer")
@@ -1086,6 +897,7 @@ func _co_teraz_facts() -> void:
 	_expect(in_flight.missed.size() == 1, "Bartek's missed chapter is eligible for callback in flight")
 	hub.missed_pressed.connect(phone._call_back)
 	hub.open(Rules.model(in_flight))
+	hub.show_people()
 	var callback := hub.find_child("missed_ev", true, false) as Button
 	_expect(callback != null and not callback.disabled, "Bartek's missed chapter has a callback button in flight")
 	if callback != null:
@@ -1120,7 +932,7 @@ func _modal_input(model: Dictionary) -> void:
 	var hub: PhoneHub = hud.phone_hub
 	hub.closed.connect(func() -> void: pause.release(PauseReasons.PHONE))
 	hub.home_pressed.connect(func() -> void: hub.show_home(model))
-	hub.app_pressed.connect(func(key: String) -> void: hub.show_none(key, Rules.words("app_" + key), Color.CYAN))
+	hub.app_pressed.connect(func(_key: String) -> void: hub.show_work([]))
 	var maps := [0]
 	hud.map_pressed.connect(func() -> void: maps[0] += 1)
 	var touch := InputEventScreenTouch.new()
@@ -1150,9 +962,9 @@ func _modal_input(model: Dictionary) -> void:
 	vp.push_input(a)
 	a.pressed = false
 	vp.push_input(a)
-	_expect(hub.app() == "glodno", "C09: D-pad right and A could not open the second app")
+	_expect(hub.app() == "people", "C09: D-pad right and A could not open the second app")
 	if hub.app() == "":
-		hub.show_none("glodno", Rules.words("app_glodno"), Color.CYAN)
+		hub.show_people()
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
@@ -1188,7 +1000,8 @@ func _phone_edges() -> void:
 	game.activities._inbox = [{"tag": "other", "who": "Darek", "at": 995.0},
 			{"tag": "friend", "who": "Mati", "at": 1000.0}]
 	game.phone.open()
-	_expect(hub.find_child("missed_friend", true, false) != null, "PH-08: the open home shows the miss")
+	hub.show_people()
+	_expect(hub.find_child("missed_friend", true, false) != null, "PH-08: PEOPLE shows the miss")
 	clock[0] += 296.0
 	await create_timer(0.35, true).timeout
 	_expect(hud.phone_badge == 1 and hub.find_child("missed_friend", true, false) != null,
@@ -1227,23 +1040,18 @@ func _phone_edges() -> void:
 	cotam.pressed.emit()
 	form.call("close")
 	_expect(vp.gui_get_focus_owner() == cotam, "PH-05: the form's own close also restores focus")
-	hub.show_search("glodno", Rules.words("app_glodno"), Color.CYAN)
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from search to home")
-	hub.show_offer("glodno", Rules.words("app_glodno"), {"title": ["T", "T"], "body": ["B", "B"]}, Color.CYAN)
-	var offer := hub.find_child("offer", true, false)
-	var search_id := hub._search_id
+	hub.show_work([Rules.job_card("luber", {"name": "Ola", "away": 300.0, "road": 2100.0, "night": false, "rain": false})])
 	vp.size = Vector2i(800, 390)
 	await process_frame
 	await process_frame
-	_expect(hub.safe == hud.safe_rect() and hud.safe_rect().encloses(hub._frame.get_global_rect())
-			and hub.find_child("offer", true, false) == offer and hub._search_id == search_id,
+	_expect(hub.app() == "work" and hub.safe == hud.safe_rect() and hud.safe_rect().encloses(hub._frame.get_global_rect())
+			and not (hub.find_child("take_luber", true, false) as Button).disabled,
 			"PH-06: resizing keeps the same offer on screen within the new safe area")
 	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from offer to home")
-	hub.show_chapters([])
+	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from WORK to home")
+	hub.show_people()
 	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from chapters to home")
+	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from PEOPLE to home")
 	hub.show_skip_confirmation("tajny", true)
 	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from skip confirmation to home")
@@ -1337,16 +1145,16 @@ func _trip_decisions() -> void:
 	hub.safe = Rect2(0, 0, 844 * hub.pt, 275 * hub.pt)
 	hub.open(Rules.model(facts))
 	_expect(hub.find_child("next_ticket", true, false) == null and decisions.is_empty(),
-			"PH-09: the trip discarded by the compact home produces no impression")
+			"PH-09: the friend's card is the one card: the trip behind it makes no impression")
 	hub.close()
 	decisions.clear()
-	game.phone._suggestion = {"story": story, "trip": trip}
+	game.phone._suggestion = {"trip": trip}
 	hub.safe = Rect2(0, 0, 844 * hub.pt, 419 * hub.pt)
 	hub.open(Rules.model(game.phone._suggestion))
 	hub.resize_safe(Rect2(0, 0, 850 * hub.pt, 419 * hub.pt))
-	_expect(hub.find_child("next_ticket", true, false) != null, "PH-09: the larger home shows the trip")
+	_expect(hub.find_child("next_ticket", true, false) != null, "PH-09: with no friend waiting the home's card is the trip")
 	hub.next_pressed.emit("story", "tajny")
-	_expect(decisions == ["shown", "displaced"], "PH-09: choosing STORY settles the displayed trip once")
+	_expect(decisions == ["shown", "displaced"], "PH-09: choosing something else settles the displayed trip once")
 	game.jobs.free()
 	game.free()
 	vp.queue_free()

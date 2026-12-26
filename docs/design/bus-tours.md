@@ -35,9 +35,9 @@ your car round, so it stands at the end and you drive on from there. The same wh
 
 ## The mechanics
 
-**Start.** Three stops on the map (one mark each, `MapMarkers` service layer), a row in QUESTS under SIDE JOBS, and the app
-OGÓREK on the phone between GŁODNO and ZADANIA. They appear once the story's opening is over. The app offers the nearest tour not driven
-yet, then the nearest; TAKE pins its stop, as GŁODNO pins a stand. At the stop: the parked bus, a circle, the guide. Stand in the circle:
+**Start.** Three stops on the map (one mark each, `MapMarkers` service layer), a row in QUESTS under SIDE JOBS, and the
+OGÓREK card in the phone's WORK app, under ŁUBER and GŁODNO. They appear once the story's opening is over. The card offers the nearest tour not driven
+yet, then the nearest, with its pay; a tap pins its stop, as GŁODNO pins a stand. At the stop: the parked bus, a circle, the guide. Stand in the circle:
 TAKE THE WHEEL, then the offer card with the way drawn on it (the kit's own TAKE and NOT NOW). A yes swaps you into the bus. It never calls you: no phone nagging.
 
 **The way.** The route is authored, not planned: a tour that takes the shortest way is no tour. `tools/bake_bus_routes.py` lays it on the
@@ -118,7 +118,7 @@ are in `check_bus_tours.gd` (a line 100 letters, a claim 95, a story 110). The t
 | Line on the road and the house's glow | `road_ribbon.gd`: one mesh each with the circles' own material (beacon.gd), the line rebuilt ten times a second |
 | Bus body | `ogorek.gd` through `models.gd` `player_meshes`, `car.gd` `set_model("ogorek")`; not in the garage |
 | Words | `bus_tours.json` for the tour, `dialogue.json` for the guide's small talk and the phone |
-| Map, QUESTS, phone | `map_markers.gd`, `quest_book.gd` JOB_KINDS, `phone_rules.gd` APPS |
+| Map, QUESTS, phone | `map_markers.gd`, `quest_book.gd` JOB_KINDS, `phone_rules.gd` JOBS |
 | Saved stamps | `wallet.gd` `keep_set`; no change of the save's format |
 | Check | `check_bus_tours.gd`: words, order on the way, three whole tours twice, a careless one, a lost one, one given up at every stage |
 | The offer's drawing | `way_sketch.gd`, put in with `hud.gd` `set_card_art` |
