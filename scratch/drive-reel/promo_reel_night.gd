@@ -84,10 +84,10 @@ func _build() -> void:
 		lamp.material_override = mat
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_car.add_child(lamp)
-	if Models.film_body:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
+	if Models.film_body or Models.film_muscle:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
 		for c: Node3D in _car.get_children():
 			c.visible = false
-		_car.add_child((load("res://scripts/film_car.gd") as GDScript).make(Color("#b0201c"), 1.0))
+		_car.add_child((load("res://scripts/film_muscle.gd" if Models.film_muscle else "res://scripts/film_car.gd") as GDScript).make(Color("#8e9baa"), 1.0))
 	# The night fan ahead and the twin tail streaks, as the game's car draws them (car.gd).
 	_beams = MeshInstance3D.new()
 	_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, meshes[2])
@@ -313,23 +313,25 @@ var _man: Node3D = null
 func _stand_man() -> void:
 	if not _take.has("man"):
 		return
-	var m: Array = _take["man"]
+	# "man": {"get": [s the driver starts to get in, s it takes]}; he stands at the coupe's door.
+	var script := load("res://scripts/film_driver.gd") as GDScript
 	if _man == null:
-		_man = (load("res://scripts/film_drive_set.gd") as GDScript).call("make_standing")
-		add_child(_man)
-		_man.scale = Vector3(1.4, 1.16, 1.4)
+		_man = script.call("make")
+		_car.add_child(_man)
+		_man.position = script.get_script_constant_map()["STAND_AT"]
 		var key := OmniLight3D.new()
-		key.light_color = Color("#ffd9d0")
-		key.light_energy = 6.0
-		key.omni_range = 6.0
-		key.position = Vector3(0.4, 1.9, -1.6)
+		key.light_color = Color("#ffc9d8")
+		key.light_energy = 2.4
+		key.omni_range = 4.5
+		key.position = Vector3(-0.6, 2.1, 1.7)
 		_man.add_child(key)
-	var yaw := deg_to_rad(float((_take["cam"] as Dictionary).get("yaw", 0.0)))
-	var flat := Vector3(sin(yaw), 0.0, cos(yaw))
-	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-	_man.position = _car.position + flat * float(m[0]) + right * float(m[1])
-	_man.rotation = Vector3(0.0, yaw + deg_to_rad(float(m[2])), 0.0)
-	(_man.get_child(_man.get_child_count() - 1) as OmniLight3D).global_position = _man.position + flat * 1.4 + right * -0.6 + Vector3.UP * 1.9
+	var m: Dictionary = _take["man"]
+	var tl := t - LEAD_IN
+	var g: Array = m.get("get", [99.0, 2.0])
+	if tl > float(g[0]):
+		_man.call("pose", "get_in", clampf((tl - float(g[0])) / float(g[1]), 0.0, 1.0))
+	else:
+		_man.call("pose", "stand", maxf(tl, 0.0))
 
 
 var _lens_node: Node = null

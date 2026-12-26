@@ -1605,6 +1605,8 @@ func parse_with(args: PackedStringArray) -> void:
 			garage_log = true
 		elif arg == "--film-car":
 			preload("res://scripts/models.gd").film_body = true  # videos only: film_car.gd's Bolonez
+		elif arg == "--film-muscle":
+			preload("res://scripts/models.gd").film_muscle = true
 		elif arg.begins_with("--upgrades="):
 			upgrades_flag = arg.trim_prefix("--upgrades=")  # G13: all | tt | nitro, for this run
 		elif arg.begins_with("--egg="):

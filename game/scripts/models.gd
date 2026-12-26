@@ -2337,6 +2337,8 @@ static var rich_road := true
 ## --film-car (dev_flags.gd): the Bolonez wears film_car.gd's close-up body, for videos only. Nothing
 ## in the game sets it.
 static var film_body := false
+## --film-muscle (dev_flags.gd): the film coupe replaces the player's owned car for a take.
+static var film_muscle := false
 ## Rich bodies already built (see player_meshes); a few paints and looks, cleared when full.
 static var _rich_cache: Dictionary = {}
 const RICH_CACHE_MAX := 8

@@ -42,6 +42,8 @@ const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
+const FILM_CAR := "res://scripts/film_car.gd"
+const FILM_MUSCLE := "res://scripts/film_muscle.gd"
 
 ## The first qualifying hit in a contact episode with this collider (e.g. a police strike or jars).
 signal bumped(collider: Object, speed: float)
@@ -632,6 +634,7 @@ func _ready() -> void:
 	_body.add_child(_spot)
 	_apply_lights()
 	_apply_headlight_level()
+	_fit_film()
 
 
 ## The tails and road-light mesh keep their existing night visibility.
@@ -670,7 +673,9 @@ func _apply_brake_lights() -> void:
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
 func _fit_night_beams(lamps: Mesh) -> void:
-	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.52, lamps)
+	var muscle: bool = _film != null and _film.get_script().resource_path == FILM_MUSCLE
+	var length := 2.65 if muscle else half.y + 0.05
+	_night_beams.mesh = Models.headlight_pools(length, 0.58, 17.0, not muscle, 0.52, lamps)
 
 
 ## Two quick flashes of the headlights (none with the Calm setting, access.gd).
@@ -683,9 +688,10 @@ func _process(dt: float) -> void:
 		detail_pending = false
 		set_model(model)
 	# G13b: the nitro's flame flickers while it burns (one small unshaded mesh, hidden otherwise).
-	if nitro_on != _flame.visible:
-		_flame.visible = nitro_on
-	if nitro_on:
+	var flame_on: bool = nitro_on and (_film == null or _film.get_script().resource_path != FILM_MUSCLE)
+	if flame_on != _flame.visible:
+		_flame.visible = flame_on
+	if flame_on:
 		_flame.scale = Vector3(1.0, 1.0, 0.8 + 0.5 * absf(sin(Time.get_ticks_msec() * 0.045)) + 0.2 * randf())
 	if _spoiler != null:
 		var fs := absf(forward_speed)
@@ -2028,23 +2034,40 @@ func set_model(id: String) -> void:
 		_neon_pad.visible = neon and not borrowed()  # no underglow under the ROWERILO bike
 
 
-## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
-## hidden under it and keeps lending the beams and lamps their shapes.
+## Videos only. --film-muscle takes precedence on owned cars, and --film-car fits the Bolonez.
+## The scripts are loaded by path because the export presets omit them.
 func _fit_film() -> void:
-	if not Models.film_body and _film == null:
+	if not Models.film_body and not Models.film_muscle and _film == null:
 		return
-	# An exported game leaves film_car.gd out (export_presets.cfg): it films from the project only.
-	var want := Models.film_body and model == "bolonez" and ResourceLoader.exists("res://scripts/film_car.gd")
-	if want and _film == null:
-		_film = (load("res://scripts/film_car.gd") as GDScript).make(paint, paint_glow)
-		_body.add_child(_film)
-	elif not want and _film != null:
-		_film.queue_free()
-		_film = null
-	elif want:
+	var script_path := ""
+	if Models.film_muscle and not borrowed() and ResourceLoader.exists(FILM_MUSCLE):
+		script_path = FILM_MUSCLE
+	elif Models.film_body and model == "bolonez" and ResourceLoader.exists(FILM_CAR):
+		script_path = FILM_CAR
+	var fitted: String = _film.get_script().resource_path if _film != null else ""
+	if script_path != fitted:
+		if _film != null:
+			_body.remove_child(_film)
+			_film.queue_free()
+			_film = null
+		if not script_path.is_empty():
+			var film_script := load(script_path) as GDScript
+			var film_paint: Color = film_script.PAINT if script_path == FILM_MUSCLE else paint
+			_film = film_script.make(film_paint, paint_glow)
+			_body.add_child(_film)
+		_night_beams.material_override = Models.glow_material()
+		_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
+		_apply_brake_lights()
+	elif script_path == FILM_CAR:
 		_film.set_paint(paint, paint_glow)
+	if script_path == FILM_MUSCLE:
+		_spot.position = Vector3(0.0, 0.67, -2.66)
+	elif fitted == FILM_MUSCLE:
+		_spot.position = Vector3(0.0, 1.0, -half.y - 0.2)
 	for i in 3:
-		(_body.get_child(i) as MeshInstance3D).visible = not want
+		(_body.get_child(i) as MeshInstance3D).visible = _film == null
+	if _spoiler != null:
+		_spoiler.visible = script_path != FILM_MUSCLE
 
 
 ## What is driven now is lent for a job (BORROWED), not the player's own.
