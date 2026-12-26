@@ -117,7 +117,10 @@ class Item:
 
 
 def run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="replace", check=False)
+    """Without the caller's GIT_* variables: in a git hook GIT_DIR points at the caller's repository,
+    and `git -C` doesn't override it."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, errors="replace", check=False)
 
 
 def git(tree: Path, *args: str) -> subprocess.CompletedProcess:
@@ -394,7 +397,38 @@ def uninstall(places: Places) -> int:
 
 
 def selftest() -> int:
-    """Builds a small Mac in a temp folder and checks who goes, who stays, and that nothing else moved."""
+    """The rules, run as from a git hook: GIT_DIR names a bystander repository that must not change."""
+    before = os.environ.get("GIT_DIR")
+    with tempfile.TemporaryDirectory() as t:
+        run(["git", "init", "-q", t])
+        run(["git", "-C", t, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+             "commit", "-q", "--allow-empty", "-m", "bystander"])
+
+        def state() -> tuple:
+            return tuple(git(Path(t), *a).stdout for a in (
+                ("rev-parse", "HEAD"), ("for-each-ref",), ("worktree", "list"), ("config", "--local", "--list")))
+
+        was = state()
+        os.environ["GIT_DIR"] = str(Path(t) / ".git")
+        try:
+            bad = selftest_rules()
+        except RuntimeError as err:
+            bad = [str(err)]
+        finally:
+            del os.environ["GIT_DIR"]
+            if before is not None:
+                os.environ["GIT_DIR"] = before
+        if not was[0].strip() or state() != was:
+            bad.append("the repository in GIT_DIR stays as it was")
+    for name in bad:
+        print(f"mac_cleanup selftest: FAIL {name}")
+    if not bad:
+        print("mac_cleanup selftest: OK")
+    return 1 if bad else 0
+
+
+def selftest_rules() -> list:
+    """What failed. Builds a small Mac in a temp folder and checks who goes, who stays, and that nothing else moved."""
     bad = []
 
     def expect(name: str, ok: bool) -> None:
@@ -500,11 +534,7 @@ def selftest() -> int:
             expect(f"busy: {command}", bool(BUSY.search(command)))
         for command in ("adb -L tcp:5037 fork-server server --reply-fd 4", "/bin/zsh -l", "node claude"):
             expect(f"not busy: {command}", not BUSY.search(command))
-    for name in bad:
-        print(f"mac_cleanup selftest: FAIL {name}")
-    if not bad:
-        print("mac_cleanup selftest: OK")
-    return 1 if bad else 0
+    return bad
 
 
 def main(argv: list) -> int:
