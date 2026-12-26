@@ -72,6 +72,8 @@ const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 ## The two pixel scenes, each loaded as it first opens, not with the game: check_load_memory.gd.
 const PALM_UI := "res://scripts/palm_tasting_ui.gd"
+## The test version (DEV → "Degustacja 2.0", settings.gd `tasting2`), loaded only when it is on.
+const PALM_UI2 := "res://scripts/palm_tasting2_ui.gd"
 const WINDOW_UI := "res://scripts/kemal_window_ui.gd"
 const Wallet := preload("res://scripts/wallet.gd")
 
@@ -318,7 +320,11 @@ var _fly_said := 0
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
 var _stand_ui: KebabStandUi
-var _palm_ui: Node  ## palm_tasting_ui.gd
+var _palm_ui: Node  ## palm_tasting_ui.gd, or the test version
+## () -> bool: settings.gd `tasting2`.
+var tasting2 := Callable()
+## DEV's GRAJ is playing the test version on its own: nothing of the story moves.
+var _trying := false
 var _window_ui: Node  ## kemal_window_ui.gd
 var _city_drawn: Callable
 var _hud_was := true
@@ -1643,8 +1649,19 @@ func _taste() -> void:
 	grade = grade_of(dish, _bag_t / WARM, bumps, cam, pour)
 	_beat("palm", "%.1f" % grade)
 	step = "taste"
+	_open_palm(tasting_spec())
+	_beat("tasting")
+
+
+## The livestream on screen with `spec`: the game's, or the test version when DEV's switch is on
+## (`test`: always the test version). The city's 3D off, the car held.
+func _open_palm(spec: Dictionary, test := false) -> void:
+	var path := PALM_UI2 if test or (tasting2.is_valid() and bool(tasting2.call())) else PALM_UI
+	if _palm_ui != null and (_palm_ui.get_script() as GDScript).resource_path != path:
+		_palm_ui.queue_free()
+		_palm_ui = null
 	if _palm_ui == null:
-		_palm_ui = (load(PALM_UI) as GDScript).new()
+		_palm_ui = (load(path) as GDScript).new()
 		_palm_ui.name = "PalmTasting"
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_palm_ui)
@@ -1655,8 +1672,19 @@ func _taste() -> void:
 		if hud != null:
 			hud.cue(n)
 	_hold_world(true)
-	_palm_ui.open(tasting_spec())
-	_beat("tasting")
+	_palm_ui.open(spec)
+
+
+## DEV → "Degustacja 2.0 · GRAJ": the test version at once, with a made-up good run; the story, the
+## save and the statistics are not touched. Not during a mission's run.
+func try_tasting() -> void:
+	if phase == Phase.RUN or (_palm_ui != null and _palm_ui.inside):
+		return
+	_trying = true
+	var spec := tasting_spec()
+	spec.merge({"grade": 9.4, "grade_label": grade_text(9.4), "roast": w("roast_fine"), "keys": true,
+			"bumps": 1, "cool": 0.2, "pour": "good", "cam": true}, true)
+	_open_palm(spec, true)
 
 
 ## What the livestream shows, from this run: his lines, the grade and its roast, the order, the
@@ -1679,6 +1707,13 @@ func tasting_spec() -> Dictionary:
 		"light": load(PALM_UI).light_of(clock_node),
 		"go": w("race_card"),
 		"go_btn": w("btn_race"),
+		# the test version's facts (palm_tasting2_ui.gd)
+		"bumps": bumps,
+		"cool": _bag_t / WARM,
+		"pour": pour,
+		"bribe_line": w("dzemini_roast") if bribe == 2 else (w("quiet") if bribe == 1 else []),
+		"keys": flight_opens(false, wallet.intro if wallet != null and "intro" in wallet else {},
+				wallet.jobs if wallet != null and "jobs" in wallet else {}),
 	}
 
 
@@ -1694,6 +1729,9 @@ func _close_palm() -> void:
 ## never showed that card long enough to read, so Kebabulo's short briefing card comes first.
 func _palm_done(r: Dictionary) -> void:
 	_hold_world(false)
+	if _trying:
+		_trying = false
+		return
 	if phase != Phase.RUN or stage != Stage.TASTE:
 		return
 	var roast := roast_of(_bag_t / WARM, bumps, cam, grade, pour)
