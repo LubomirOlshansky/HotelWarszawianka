@@ -10920,6 +10920,8 @@ const STAIR_RISER := 0.16
 ## Treads at least this deep (a short steep flight gets taller risers, not paper-thin treads).
 const STAIR_MIN_TREAD := 0.26
 const STAIR_SAMPLE := 0.25
+const STAIR_WIDE := 5.0   ## half-width from which a flight is a monumental one: striped treads, end blocks
+const STAIR_WIDE_DROP := 0.25   ## and it shows from a lower drop: the ground's highest point across it hides some
 const STAIR_CHEEK_W := 0.28
 const STAIR_CHEEK_UP := 0.16
 const STAIR_TONE := {"stone": "#c6c0b4", "concrete": "#b7b3aa", "sett": "#a29b91", "metal": "#767b81",
@@ -11073,13 +11075,17 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 		var side := Vector2(-dir.y, dir.x) * hw
 		var g := maxf(terrain_height(p.x, p.y), maxf(terrain_height(p.x + side.x, p.y + side.y),
 				terrain_height(p.x - side.x, p.y - side.y)))
+		if hw >= STAIR_WIDE:   # the ground between the middle and an edge can stand over all three
+			for m in range(ceili(-hw), ceili(hw)):
+				var q := p + side * (float(m) / hw)
+				g = maxf(g, terrain_height(q.x, q.y))
 		var t := d / total
 		at.append(p)
 		dirs.append(dir)
 		prof.append(g + lift0 * (1.0 - t) + lift1 * t)
 	var low_first := prof[0] <= prof[n_samp - 1]
 	var drop := absf(prof[n_samp - 1] - prof[0])
-	if drop < STAIR_MIN_DROP:
+	if drop < (STAIR_MIN_DROP if hw < STAIR_WIDE else STAIR_WIDE_DROP):
 		return false
 	# Monotone from the foot up (a hump in the ground is the flight's own climb), then cut into
 	# risers of drop / n: each sample's tread is the level at or over its ground.
@@ -11110,10 +11116,18 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 		var a := at[run0]
 		var b := at[k + 1]
 		var side := Vector2(-dirs[k].y, dirs[k].x) * hw
-		# A flight wider than a street's reads as a plain slab from above without a stronger line per tread.
-		var shade := tone if (lv % 2 == 0) else tone.darkened(0.035 if hw < 5.0 else 0.12)
-		_quad(st, Vector3(a.x + side.x, y, a.y + side.y), Vector3(b.x + side.x, y, b.y + side.y),
-				Vector3(b.x - side.x, y, b.y - side.y), Vector3(a.x - side.x, y, a.y - side.y), Vector3.UP, shade)
+		var shade := tone if (lv % 2 == 0) else tone.darkened(0.035)
+		# A flight wider than a street's reads as a plain slab from above: its treads carry the lines of the real
+		# steps, which the coarse ones stand for, in two runs with a landing between.
+		var cuts := 1 if hw < STAIR_WIDE else maxi(1, roundi(a.distance_to(b) / 0.42))
+		for c in cuts:
+			var a1 := a.lerp(b, float(c) / cuts)
+			var b1 := a.lerp(b, float(c + 1) / cuts)
+			if hw >= STAIR_WIDE:
+				var along := at[0].distance_to((a1 + b1) * 0.5) / total
+				shade = tone if absf(along - 0.5) < 0.09 or roundi(along * total / 0.42) % 2 == 0 else riser_col
+			_quad(st, Vector3(a1.x + side.x, y, a1.y + side.y), Vector3(b1.x + side.x, y, b1.y + side.y),
+					Vector3(b1.x - side.x, y, b1.y - side.y), Vector3(a1.x - side.x, y, a1.y - side.y), Vector3.UP, shade)
 		run0 = k + 1
 		if not last and lv2 != lv:
 			var y2 := foot + rise * float(lv2)
@@ -11136,6 +11150,9 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 	var line := _stair_simplify(nosing, 0.1)
 	for sgn in [1.0, -1.0]:
 		_stair_cheek(st, line, hw * sgn, sgn)
+		if hw >= STAIR_WIDE:
+			_stair_block(st, at[0], dirs[0], (hw + 0.45) * sgn, line[0].y)
+			_stair_block(st, at[n_samp - 1], dirs[n_samp - 2], (hw + 0.45) * sgn, line[line.size() - 1].y)
 	var hr := int(s.get("hr", 0))
 	if hr & 1:
 		_stair_rail(st, line, hw - 0.12)
@@ -11185,6 +11202,25 @@ static func _stair_off(line: PackedVector3Array, i: int, off: float) -> Vector3:
 	var b := line[mini(i + 1, line.size() - 1)]
 	var dir := Vector2(b.x - a.x, b.z - a.z).normalized()
 	return Vector3(-dir.y * off, 0.0, dir.x * off)
+
+
+## The pale stone block that ends each side of a wide flight, `off` metres beside point `p` of its line.
+func _stair_block(st, p: Vector2, dir: Vector2, off: float, top: float) -> void:
+	var u := dir * 0.6
+	var v := Vector2(-dir.y, dir.x)
+	var c := p + v * off
+	v *= 0.6
+	var foot := terrain_height(c.x, c.y) - 0.4
+	var y := maxf(top, foot + 0.4) + 0.6
+	var ring: Array[Vector2] = [c - u - v, c + u - v, c + u + v, c - u + v]
+	_quad(st, Vector3(ring[0].x, y, ring[0].y), Vector3(ring[1].x, y, ring[1].y),
+			Vector3(ring[2].x, y, ring[2].y), Vector3(ring[3].x, y, ring[3].y), Vector3.UP, STAIR_CHEEK.lightened(0.1))
+	for i in 4:
+		var a := ring[i]
+		var b := ring[(i + 1) % 4]
+		var out := ((a + b) * 0.5 - c).normalized()
+		_quad(st, Vector3(a.x, foot, a.y), Vector3(b.x, foot, b.y), Vector3(b.x, y, b.y), Vector3(a.x, y, a.y),
+				Vector3(out.x, 0.0, out.y), STAIR_CHEEK)
 
 
 func _stair_cheek(st, line: PackedVector3Array, off: float, sgn: float) -> void:

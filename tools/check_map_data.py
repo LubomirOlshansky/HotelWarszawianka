@@ -212,9 +212,9 @@ from check_furniture import verify_map as verify_furniture_map
 # Round the Palace of Culture (2026-12-25, tools/pkin_ground.py): 126 parked cars, 22 garden trees; three building
 # sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
 # The fountains round the Palace (2026-12-26, tools/pkin_ground.py v2): five paved plazas and a brick band in two halves in,
-# three fountains that aren't there out: surfaces 1745 -> 1749.
+# three fountains that aren't there out: surfaces 1745 -> 1752.
 EXPECTED = {"trees3d": 317478, "pois": 7552, "trees3d_crown": 52913, "parked": 26004,
-            "surfaces": 1749, "markings": 19044, "symbols": 3840, "lamps": 11596,
+            "surfaces": 1752, "markings": 19044, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

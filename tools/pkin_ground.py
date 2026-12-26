@@ -16,8 +16,8 @@ What this does on the finished map data:
   - hides the 14 m block that the outline of the round timber pergola had become ("br", as the bridges the game skips;
     the building stays in the list, because lod2.json counts on the order): music_garden.gd builds the pergola;
   - round the fountains (F, 2026-12-26; palace_fountains.gd builds them): lays the paved PLAZAS that lay open as lawn or
-    bare earth, with the brick RING round the park basin, cuts the walks that cross them and hides the pieces on the paving, widens the park's three
-    FLIGHTS to their real width, turns the walled pool by the museum into the flat film of water it is (POND), and drops
+    bare earth, with the brick RING round the park basin, cuts the walks that cross them and hides the pieces on the paving, widens the four
+    FLIGHTS by them to their real width, turns the walled pool by the museum into the flat film of water it is (POND), and drops
     the GHOSTS, fountains on the map that no dated photo shows;
   - adds the TREES of the new gardens and the rows of parked CARS that the photos and the 3D view show and the bake
     had left out. Both keep a list (TREES_KEY, CARS_KEY), so a second run takes its own out first.
@@ -31,7 +31,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "pkin_ground"
-VERSION = 2
+VERSION = 3
 CARS_KEY = "pkin_cars"
 TREES_KEY = "pkin_trees"
 PLACE = (-1400.0, -780.0, -200.0, 620.0)   # x0, x1, z0, z1
@@ -60,18 +60,21 @@ PLAZAS = [
         (-1326.5, -23.0), (-1321.4, -8.7), (-1320.0, -1.9), (-1315.8, 9.3), (-1321.5, 21.5), (-1319.5, 27.8), (-1317.0, 35.1),
         (-1315.0, 41.0), (-1301.2, 46.7), (-1290.6, 42.9), (-1281.4, 39.5), (-1275.9, 26.9), (-1283.1, 7.3), (-1296.1, 1.8),
         (-1300.1, -8.2), (-1302.5, -14.4), (-1306.9, -23.4), (-1309.3, -28.7), (-1311.6, -27.9)]),
-    ("north-east court", "#adabaa", [
+    ("north-east court", "#9f9d9a", [
         (-1215.8, 77.5), (-1217.6, 76.2), (-1220.9, 67.1), (-1220.8, 63.9), (-1222.4, 59.4), (-1205.0, 53.1), (-1203.4, 57.5),
-        (-1200.2, 70.0), (-1199.6, 71.6), (-1198.0, 76.0), (-1214.2, 81.9)]),
-    ("north-west court", "#adabaa", [
+        (-1200.2, 70.0), (-1199.6, 71.6), (-1198.9, 73.5), (-1215.1, 79.4)]),
+    ("north-west court", "#9f9d9a", [
         (-1345.3, 112.5), (-1346.3, 109.8), (-1347.9, 105.4), (-1331.9, 99.6), (-1330.3, 104.0), (-1328.0, 106.2),
-        (-1324.7, 115.2), (-1325.4, 117.4), (-1323.8, 121.8), (-1339.7, 127.7), (-1341.3, 123.3), (-1343.3, 122.0)]),
+        (-1324.7, 115.2), (-1325.4, 117.4), (-1324.7, 119.4), (-1340.6, 125.3), (-1341.3, 123.3), (-1343.3, 122.0)]),
     ("south-east court", WALK_TONE, [
-        (-1106.2, 378.3), (-1105.4, 376.4), (-1107.0, 372.0), (-1090.9, 366.0), (-1089.3, 370.4), (-1087.5, 371.4),
+        (-1106.2, 378.3), (-1105.4, 376.4), (-1106.1, 374.5), (-1090.0, 368.5), (-1089.3, 370.4), (-1087.5, 371.4),
         (-1084.1, 380.6), (-1084.1, 383.6), (-1082.5, 388.0), (-1098.9, 394.1), (-1100.5, 389.7), (-1102.8, 387.6)]),
     ("south-west court", WALK_TONE, [
-        (-1231.8, 424.3), (-1231.4, 422.3), (-1233.0, 417.9), (-1215.4, 411.5), (-1213.8, 415.9), (-1209.9, 426.6),
+        (-1231.8, 424.3), (-1231.4, 422.3), (-1232.0, 420.7), (-1214.4, 414.3), (-1213.8, 415.9), (-1209.9, 426.6),
         (-1210.2, 429.7), (-1208.6, 434.1), (-1224.6, 440.2), (-1226.2, 435.8), (-1228.6, 433.4)]),
+    # From the top of each corner flight a paved avenue as wide as the flight runs on to the park's cross walk.
+    ("north-east avenue", "#cdc8be", [(-1220.0, 54.7), (-1209.6, 50.9), (-1215.9, 34.0), (-1226.2, 37.8)]),
+    ("north-west avenue", "#cdc8be", [(-1346.0, 100.6), (-1335.6, 96.8), (-1342.0, 78.9), (-1352.5, 82.7)]),
 ]
 # The dusky brick band round the park basin: middle, radii, tone.
 RING = ((-1298.8, 24.0), 12.3, 14.4, "#8d7a72")
@@ -85,9 +88,11 @@ GHOSTS = [(-1298.8, 24.0), (-1170.9, 205.4), (-1154.5, 250.7)]
 GHOST_REACH = 4.0   # and no wider than this: the basin round the first one is an `areas` water, not a surface
 # The shallow rainwater pond of June 2025, flush with its slabs.
 POND = (-1070.0, 156.0)
-POND_TONE = "#7eb0bf"
-# Flights between the park and the Palace's north road, as wide as the 3D view shows: (an end of the flight, metres).
-FLIGHTS = [((-1277.9, 76.8), 14.0), ((-1213.4, 56.6), 11.0), ((-1339.4, 102.6), 11.0)]
+POND_TONE = "#8fabac"
+# Its slabs: a border of about a metre round the water's ragged outline.
+POND_EDGE = ("#a9a59b", [(-1087.6, 153.9), (-1058.6, 143.2), (-1052.9, 158.5), (-1081.9, 169.2)])
+# Flights by the fountains, as wide as the 3D view shows: (an end of the flight, metres).
+FLIGHTS = [((-1277.9, 76.8), 30.0), ((-1213.4, 56.6), 11.0), ((-1339.4, 102.6), 11.0), ((-1215.4, 440.2), 11.0)]
 
 # (x, z, height, crown radius per metre of height)
 TREES = [
@@ -196,6 +201,7 @@ def _centre(flat):
 def _paving():
     """The surfaces this pass adds: the plazas, then the brick band in two halves (a fill has no holes)."""
     rows = [{"k": "paving", "tone": tone, "made": MADE, "p": [v for q in ring for v in q]} for _, tone, ring in PLAZAS]
+    rows.append({"k": "paving", "tone": POND_EDGE[0], "made": MADE, "p": [v for q in POND_EDGE[1] for v in q]})
     (cx, cz), r0, r1, tone = RING
     for half in (0, 1):
         turn = [math.pi * (half + i / (RING_SIDES // 2)) for i in range(RING_SIDES // 2 + 1)]
@@ -407,7 +413,7 @@ def check(out):
     if _cream(out) is not None:
         return "a walk is drawn over the fountains' paving"
     if any(s.get("w") != wide for s, wide in _flights(out)):
-        return "a flight between the park and the Palace is narrow again"
+        return "a flight by the fountains is narrow again"
     block = _pergola(out)
     if block is not None and not block.get("br"):
         return "the pergola is still a 14 m block"

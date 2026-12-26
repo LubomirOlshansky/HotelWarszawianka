@@ -16,10 +16,11 @@ const JOINT := Color("#8b867d")
 const FROG := Color("#9c9081")
 const IRON := Color("#2b2f33")
 const IRON_LIGHT := Color("#47505a")
-const BOWL_WATER := Color("#86bfe0")
+const BOWL_WATER := Color("#4f7472")
 const FROG_SIZE := 1.35
 const IRON_SIDES := 20
 const PARK_SIDES := 48
+const FALLS := 26   ## strands of the fringe round each iron bowl
 const FROG_ANGLES := [-75.9, -56.4, 13.7, 32.7, 104.7, 123.5, 194.7, 214.0]
 
 
@@ -132,8 +133,8 @@ func _iron(st: SurfaceTool, water: SurfaceTool, o: Vector3, basin: Dictionary, r
 	var bottom := _buried(o, [5.4, inner, float(basin["core"])], IRON_SIDES)
 	# The apron meets the foot mould along a shared edge.
 	_ring(st, o, [[5.4, bottom], [5.4, 0.085], [5.35, 0.12], [4.5, 0.12]], IRON_SIDES, GRANITE.darkened(0.08))
-	_ring(st, o, [[4.5, 0.12], [r, 0.19], [r - 0.10, 0.24], [r - 0.22, 0.26], [r - 0.22, rim - 0.25],
-		[r - 0.07, rim - 0.20], [r, rim - 0.12], [r - 0.04, rim - 0.05], [r - 0.15, rim],
+	_ring(st, o, [[4.5, 0.12], [r - 0.20, 0.20], [r - 0.20, rim - 0.26],
+		[r, rim - 0.16], [r - 0.04, rim - 0.05], [r - 0.15, rim],
 		[inner + 0.18, rim], [inner + 0.06, rim - 0.06], [inner, rim - 0.17], [inner, bottom]], IRON_SIDES, GRANITE)
 	_ring(st, o, [[0.95, bottom], [0.95, 0.60], [0.87, 0.75], [0.75, 0.80], [0.75, 1.15],
 		[0.67, 1.35], [0.0, 1.35]], IRON_SIDES, GRANITE)
@@ -167,30 +168,27 @@ func _dolphin(st: SurfaceTool, o: Vector3, out: Vector3) -> Vector3:
 
 
 func _bowl(st: SurfaceTool, water: SurfaceTool, o: Vector3, level: float) -> void:
-	_ring(st, o, [[0.27, 2.84], [0.56, 2.93], [0.91, 3.02], [1.23, 3.13], [1.33, 3.19],
-		[1.35, 3.26], [1.29, 3.33], [1.22, 3.35], [1.12, 3.28]], IRON_SIDES, IRON,
+	_ring(st, o, [[0.27, 2.84], [0.60, 2.93], [1.00, 3.02], [1.37, 3.13], [1.48, 3.19],
+		[1.50, 3.26], [1.44, 3.33], [1.36, 3.35], [1.25, 3.28]], IRON_SIDES, IRON,
 		[0.0, -0.045, -0.068, -0.055, 0.0, -0.032, -0.027, 0.0, 0.0])
-	_ring(st, o, [[1.12, 3.28], [0.0, 3.28]], IRON_SIDES, BOWL_WATER)
-	_ring(st, o, [[0.32, 3.19], [0.32, 3.43], [0.19, 3.52], [0.14, 3.71], [0.29, 3.99],
-		[0.34, 4.22], [0.19, 4.45], [0.25, 4.53], [0.14, 4.60], [0.0, 5.10]], IRON_SIDES, IRON)
+	_ring(st, o, [[1.25, 3.28], [0.0, 3.28]], IRON_SIDES, BOWL_WATER)
+	_ring(st, o, [[0.30, 3.19], [0.30, 3.43], [0.15, 3.52], [0.10, 3.71], [0.17, 3.99],
+		[0.20, 4.22], [0.10, 4.45], [0.14, 4.53], [0.08, 4.60], [0.0, 4.95]], IRON_SIDES, IRON)
 	# Raised leaves on the vase fan out below the central spear.
 	for i in 5:
 		var out := _radial(TAU * i / 5.0)
 		var side := Vector3.UP.cross(out)
-		_tube(st, [o + out * 0.09 + Vector3.UP * 4.41, o + out * 0.26 + Vector3.UP * 4.66,
-			o + out * 0.39 + Vector3.UP * 4.82, o + out * 0.43 + Vector3.UP * 4.93],
-			[0.07, 0.11, 0.072, 0.0], side, 4, IRON, 0.48)
+		_tube(st, [o + out * 0.05 + Vector3.UP * 4.41, o + out * 0.15 + Vector3.UP * 4.66,
+			o + out * 0.26 + Vector3.UP * 4.74, o + out * 0.33 + Vector3.UP * 4.63],
+			[0.05, 0.08, 0.06, 0.0], side, 4, IRON, 0.48)
 	for i in 8:
-		_jet(water, o + _radial(TAU * i / 8.0) * 0.76 + Vector3.UP * 3.27, 0.6, 0.055, i * 1.6)
-	for i in IRON_SIDES:
-		if i % 4 == 3:
-			continue
-		var out := _radial(TAU * (i + 0.35) / IRON_SIDES)
-		var lip := o + out * 1.27 + Vector3.UP * 3.325
-		var landing := o + out * (1.52 + 0.055 * sin(i * 2.4))
+		_jet(water, o + _radial(TAU * i / 8.0) * 0.85 + Vector3.UP * 3.27, 0.6, 0.055, i * 1.6)
+	for i in FALLS:
+		var out := _radial(TAU * (i + 0.35) / FALLS)
+		var lip := o + out * 1.42 + Vector3.UP * 3.325
+		var landing := o + out * (1.67 + 0.055 * sin(i * 2.4))
 		landing.y = level
 		_fall(water, lip, landing, Vector3.UP.cross(out), i * 1.9)
-		_foam(water, landing, 0.17, 6)
 
 
 func _park(st: SurfaceTool, water: SurfaceTool, o: Vector3, basin: Dictionary, rim: float, level: float) -> void:
@@ -212,14 +210,14 @@ func _park(st: SurfaceTool, water: SurfaceTool, o: Vector3, basin: Dictionary, r
 		var landing := mouth - out * 5.0
 		landing.y = level
 		_arc(water, mouth, landing, level + 2.2, 0.1, i * 1.6, 10)
-		_foam(water, landing, 0.55, 10)
+		_foam(water, landing, 0.42, 10)
 	var centre := Vector3(o.x, level, o.z)
 	var nozzle := [[0.23, bottom + o.y - level], [0.23, 0.035], [0.16, 0.12], [0.0, 0.12]]
 	_ring(st, centre, nozzle, 12, STONE)
 	_jet(water, centre + Vector3.UP * 0.12, 5.5, 0.17, 0.0)
 	_foam(water, centre, 1.0, 12)
 	for i in 4:
-		var foot := centre + _radial(PI * 0.5 * i + PI * 0.25) * float(basin["core"]) * 0.74
+		var foot := centre + _radial(PI * 0.5 * i + PI * 0.25) * 1.3
 		_jet(water, foot, 2.5, 0.11, i * 1.6 + 0.7)
 		_foam(water, foot, 0.3, 8)
 
@@ -227,10 +225,10 @@ func _park(st: SurfaceTool, water: SurfaceTool, o: Vector3, basin: Dictionary, r
 func _frog(st: SurfaceTool, o: Vector3, forward: Vector3) -> Vector3:
 	var side := Vector3.UP.cross(forward)
 	var frame := Transform3D(Basis(forward, Vector3.UP, -side).scaled(Vector3.ONE * FROG_SIZE), o)
-	_lump(st, frame * Vector3(-0.10, 0.205, 0), forward, Vector3(0.36, 0.23, 0.29), FROG)
-	_lump(st, frame * Vector3(0.205, 0.33, 0), forward, Vector3(0.243, 0.178, 0.225), FROG.lightened(0.06))
+	_lump(st, frame * Vector3(-0.10, 0.205, 0), forward, Vector3(0.38, 0.205, 0.34), FROG)
+	_lump(st, frame * Vector3(0.205, 0.33, 0), forward, Vector3(0.243, 0.165, 0.255), FROG.lightened(0.06))
 	for s: float in [-1.0, 1.0]:
-		_lump(st, frame * Vector3(0.245, 0.48, s * 0.143), forward, Vector3(0.115, 0.12, 0.104), FROG.lightened(0.16))
+		_lump(st, frame * Vector3(0.265, 0.435, s * 0.135), forward, Vector3(0.078, 0.085, 0.072), FROG.lightened(0.16))
 		_lump(st, frame * Vector3(-0.23, 0.155, s * 0.245), forward, Vector3(0.215, 0.174, 0.14), FROG.darkened(0.07))
 		_tube(st, [frame * Vector3(-0.31, 0.16, s * 0.30), frame * Vector3(-0.34, 0.07, s * 0.32),
 			frame * Vector3(-0.04, 0.056, s * 0.35)], [0.116, 0.1, 0.0], side, 5, FROG)
@@ -279,7 +277,7 @@ func _fall(st: SurfaceTool, lip: Vector3, landing: Vector3, side: Vector3, phase
 	# The shader scales down from the lip. Extend the strand to the water at the lowest scale.
 	var end := Vector3(landing.x, lip.y - (drop + 0.035) / 0.68, landing.z)
 	var foot := Vector2(lip.y, phase)
-	var w := 0.042 + 0.01 * sin(phase)
+	var w := 0.031 + 0.007 * sin(phase)
 	_tube(st, [lip, shoulder, vertical, end], [w, w, w * 0.82, w * 0.63], side, 3,
 		Color(Jets.CHANNEL / 4.0, 0, 0, drop / 16.0), 1.0, PackedVector2Array([foot, foot, foot, foot]))
 
@@ -291,7 +289,9 @@ func _foam(st: SurfaceTool, at: Vector3, radius: float, sides: int) -> void:
 	st.set_uv(Vector2.ZERO)
 	st.set_uv2(Vector2(at.y, 0))
 	for i in sides:
+		if i % 3 == 2:
+			continue   # a broken ring reads as a splash, a whole one as a mark on the water
 		var a := _radial(TAU * i / sides) * radius
 		var b := _radial(TAU * ((i + 1) % sides) / sides) * radius
-		for p: Vector3 in [a, b, b * 0.73, a, b * 0.73, a * 0.73]:
+		for p: Vector3 in [a, b, b * 0.35, a, b * 0.35, a * 0.35]:
 			st.add_vertex(at + p)

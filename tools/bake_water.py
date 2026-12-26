@@ -38,6 +38,10 @@ import sys
 
 PX = 2.0
 RIVER_AREA = 20000.0
+# Wide basins with a shallow pale floor: (x, z, radius), and the farthest "shore" their water may show in metres, or
+# their middle would turn as dark as a lake's. The park fountain by the Palace (game/scripts/palace_basins.gd).
+SHALLOW = [(-1298.8, 24.0, 12.5)]
+SHALLOW_REACH = 3.0
 NONE, PAVING, ROAD, STILL, RIVER = 0, 64, 128, 192, 255
 # Fountains that are a water mirror on flush granite (a point inside each ring): they reflect like
 # still water but are no water to drive into. The same list as map_builder.gd's DRY_FOUNTAINS.
@@ -312,6 +316,10 @@ def main(map_dir):
             g.strip(kind, pts, half, ROAD if piece["k"] == "road" else PAVING, shift)
 
     dist = distance(water, w, h)
+    for x, z, r in SHALLOW:
+        for j in range(max(0, int((z - r - z0) / PX)), min(h, int((z + r - z0) / PX) + 1)):
+            for i in range(max(0, int((x - r - x0) / PX)), min(w, int((x + r - x0) / PX) + 1)):
+                dist[j * w + i] = min(dist[j * w + i], SHALLOW_REACH)
     shore = bytearray(min(255, int(round(dist[k] * 4.0))) if water[k] else 0 for k in range(w * h))
 
     # The river's direction: the middle of the river in each row, smoothed along z.
