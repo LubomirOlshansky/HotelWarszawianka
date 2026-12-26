@@ -1,14 +1,17 @@
 extends RefCounted
 ## What the free drift car can touch on the stadium's floor (docs/plans/2026-12-26-drift-rebuild.md), read from the
 ## same builders that draw it (drift_venue.gd, drift_paddock.gd), so nothing solid is unseen:
-##   - solid: the track wall with its tyre stacks, the two stages, the Turbo Tur can, the flame posts, the arch;
+##   - solid: the track wall with its tyre stacks, the two stages, the Turbo Tur can, the flame posts, the arch,
+##     and the track's own things (drift_dress.gd);
 ##   - slow: the grass islands (less grip, more drag);
 ##   - knocked over: the zones' red and white boards and the cones (`Props`: they fly, land and stand again on the
 ##     next run). They stand next to the line on purpose: touching one costs nothing.
 
 const Body := preload("res://scripts/drift_body.gd")
 const DriftVenue := preload("res://scripts/drift_venue.gd")
+const DriftDress := preload("res://scripts/drift_dress.gd")
 const DriftPaddock := preload("res://scripts/drift_paddock.gd")
+const DriftLine := preload("res://scripts/drift_line.gd")
 const Models := preload("res://scripts/models.gd")
 
 ## How deep the tyre stacks stand inside the wall (drift_venue.gd `dress`).
@@ -21,21 +24,15 @@ const CONE := Color("#ff8a2a")
 ## The solid things and the grass of a track.
 static func ground(line: RefCounted) -> Body.Ground:
 	var g := Body.Ground.new()
-	var lp := DriftVenue.loops(line)
-	var stacks := func(p: Vector2) -> float:
-		for i in lp.size():
-			var c: Vector2 = lp[i][0]
-			var away: Vector2 = c - (lp[1 - i][0] as Vector2)
-			if lp.size() == 2 and p.distance_to(c) > float(lp[i][1]) + DriftVenue.WALL_OFF - 0.3 and absf((p - c).angle_to(away)) < DriftVenue.TYRE_ARC + 0.02:
-				return TYRES
-		return 0.0
-	g.fence(DriftVenue.wall_path(line), stacks)
+	g.fence(DriftVenue.wall_path(line), func(inward: Vector2) -> float: return TYRES if DriftVenue.tyres_at(inward) else 0.0)
 	var yaw := DriftVenue._stage_yaw()
 	var first := true
 	for isl: Array in line.islands:
 		var c := Vector2(float(isl[0]), float(isl[1]))
 		var half := Vector2(float(isl[2]), float(isl[3]))
 		g.grass.append([c, half])
+		if not DriftLine.staged(isl):
+			continue
 		var back := Basis(Vector3.UP, yaw) * Vector3(0, 0, -1.0)
 		g.boxes.append([c + Vector2(back.x, back.z), Vector2(4.5, 3.0), yaw])
 		for p: Vector3 in DriftVenue.flame_spots_for(isl):
@@ -45,6 +42,8 @@ static func ground(line: RefCounted) -> Body.Ground:
 			g.posts.append([c + Vector2(-half.x * 0.45, half.y * 0.35), 1.6])
 	for p: Vector2 in DriftPaddock.arch_feet(line):
 		g.posts.append([p, DriftPaddock.ARCH_R])
+	g.posts.append_array(DriftDress.posts(line))
+	g.boxes.append_array(DriftDress.boxes(line))
 	return g
 
 
@@ -59,8 +58,14 @@ class Props:
 	var _flying: Array[int] = []
 	var knocked := 0
 
+	## The boards and cones of this track; those of the last one go.
 	func build(line: RefCounted) -> void:
 		name = "Props"
+		for mi in _sets:
+			mi.free()
+		_sets.clear()
+		_things.clear()
+		_flying.clear()
 		var boards: Array[Transform3D] = []
 		var cones: Array[Transform3D] = []
 		for z: Dictionary in line.zones:
@@ -142,8 +147,10 @@ class Props:
 			any = true
 			knocked += 1
 			t[3] = 0.0
-			var way := body.velocity() * 0.75 + (p - body.pos).normalized() * 3.0
-			t[4] = Vector3(way.x, 2.0 + body.speed() * 0.22, way.y)
+			# Aside more than ahead, each its own way: at the car's own speed they hung over its roof in a row.
+			var r := fposmod(i * 0.618, 1.0)
+			var way := body.velocity() * (0.3 + 0.25 * r) + (p - body.pos).normalized() * (5.0 + 3.0 * r)
+			t[4] = Vector3(way.x, 1.6 + body.speed() * (0.12 + 0.12 * fposmod(i * 0.38, 1.0)), way.y)
 			t[5] = Vector3(way.y, 0.4, -way.x).normalized()
 			_flying.append(i)
 		return any
@@ -157,7 +164,7 @@ class Props:
 			var vel: Vector3 = t[4]
 			var at := home.origin + Vector3(vel.x, 0.0, vel.z) * age * (1.0 - 0.35 * age / FLY)
 			at.y = maxf(0.12, vel.y * age - 9.81 * 0.5 * age * age + 0.12)
-			var lie := Basis(t[5], minf(age * 9.0, PI * 2.5)) if age < FLY else Basis(t[5], PI * 0.5)
+			var lie := Basis(t[5], minf(age * (6.0 + fposmod(_flying[k] * 2.7, 6.0)), PI * 2.5)) if age < FLY else Basis(t[5], PI * 0.5)
 			_sets[t[0]].multimesh.set_instance_transform(t[1], Transform3D(lie * home.basis, at))
 			if age >= FLY:
 				_flying.remove_at(k)

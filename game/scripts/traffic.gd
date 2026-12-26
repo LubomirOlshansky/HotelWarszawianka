@@ -1972,7 +1972,8 @@ func _on_mover_contact(collider: Object, closing: float, incoming: Vector3, norm
 	if not began and not can_move:
 		return
 	var pose: Transform3D = (collider as PooledBody).global_transform
-	var along := normal.dot(pose.basis.z) if not began else 0.0
+	var rear := normal.dot(pose.basis.z)
+	var along := rear if not began else 0.0
 	if not began and not along > 0.0:
 		return
 	var vehicle := CollideRules.Vehicle.CAR
@@ -1982,6 +1983,12 @@ func _on_mover_contact(collider: Object, closing: float, incoming: Vector3, norm
 		vehicle = CollideRules.Vehicle.RACER
 	elif d.kind == Kind.VAN:
 		vehicle = CollideRules.Vehicle.VAN
+	# Mid2 rear contact (hunt 26 Dec, guided race seed 1 stalled 1.1 s): a square rear hit has no
+	# side slide of its own, so without Medium's swerve the player pushed the car down the road
+	# into the queue ahead. A lorry doesn't budge; a car in a junction keeps its curve.
+	if not d.lorry and rear > 0.0:
+		_lane_moves.interrupt(self, d, true)
+		_swerve_away(d, Vector2(player_vel.x, player_vel.z), closing, 0.0)
 	if not began:
 		d.v += CollideRules.hit_forward(closing, along, vehicle)
 		return
@@ -2185,20 +2192,27 @@ func _shove(d: Driver) -> void:
 		return  # forty tonnes: it brakes, and doesn't budge
 	if along > d.v:
 		d.v += closing * SHOVE_ALONG
+	# Step 6, v2: the side slide grows with the closing angle (a T-boned car is knocked out of its lane).
+	var side_k := SHOVE_SIDE
+	if CollideRules.is_v2(collide):
+		side_k = CollideRules.shove_side(collide, CollideRules.cross_angle(player_vel, Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))))
+	_swerve_away(d, pv, closing, side_k)
+
+
+## The lane slide of a car the player runs into: `side_k` of the player's speed across the lane
+## and, rammed from behind, a swerve away from the player's side at SHOVE_SWERVE of the closing
+## speed (a square hit: to the right), so the player gets past instead of pushing it down the
+## road. Medium's `_shove` and Mid2's `_on_mover_contact` (side_k 0: its own `hit_slide` takes the
+## side push) both use it.
+func _swerve_away(d: Driver, pv: Vector2, closing: float, side_k: float) -> void:
 	if d.in_conn:
 		return
 	var e := d.edge
 	var s := minf(d.s, graph.e_len[e])
 	var seg := graph.seek(e, s, d.seg)
 	var across := graph.point(e, s, 1.0, seg) - graph.point(e, s, 0.0, seg)
-	# Rammed from behind it also swerves away from the player's side (a square hit: to the
-	# right), so the player gets past instead of pushing it down the road.
 	var lat := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).dot(across)
 	var away := -1.0 if lat > 0.0 else 1.0
-	# Step 6, v2: the side slide grows with the closing angle (a T-boned car is knocked out of its lane).
-	var side_k := SHOVE_SIDE
-	if CollideRules.is_v2(collide):
-		side_k = CollideRules.shove_side(collide, CollideRules.cross_angle(player_vel, Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))))
 	var push := clampf(pv.dot(across) * side_k + away * closing * SHOVE_SWERVE, -SHOVE_SLIDE, SHOVE_SLIDE)
 	if absf(push) > absf(d.slide):
 		d.slide = push

@@ -1119,6 +1119,7 @@ func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Pol
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
+	a.settings = ClosedRace.Settings.new()
 	a._course_id = "koszyki_loop"
 	a.start()
 	for above: bool in [false, true, false]:
@@ -1305,7 +1306,7 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 			_expect(a.attempt_name() == "closed_race_%s" % id, "C7 %s: the stats' name %s" % [id, a.attempt_name()])
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
-			_expect(views == [c.view, -1] and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
+			_expect(views == [c.view, a._race_view()] and a._race_view() < ClosedRace.FollowCamera.VIEW_CHASE and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
 			a._result(false)
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)

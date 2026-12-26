@@ -13,6 +13,8 @@ const RallyProps := preload("res://scripts/rally_props.gd")
 const TyreSmoke := preload("res://scripts/tyre_smoke.gd")
 const RallyStage := preload("res://scripts/rally_stage.gd")
 const ShowCars := preload("res://scripts/show_cars.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 const LOT := 70.0
 ## The blocks stand this far past the road's edge (m), round the city's own kerb posts, and are this high; their solid is the parent's.
@@ -463,7 +465,8 @@ func _find_guards() -> void:
 	for m in range(0, int(stage.length), 10):
 		box = box.expand(stage.point(m))
 	box = box.grow(20.0)
-	for g: Dictionary in _map.data.get("guards", []):
+	var whole: Dictionary = _map.index_data if not _map.index_data.is_empty() else _map.data  # `data` is a streamed sector's while one is built
+	for g: Dictionary in whole.get("guards", []):
 		var p: Array = g["p"]
 		if int(g.get("dk", -1)) >= 0 and _map._on_markiewicz(_map._pts(p)):
 			continue  # on the viaduct they are its kerbs, with no rail (city_barriers.gd)
@@ -921,6 +924,9 @@ func _draw_parked() -> void:
 		_bay_solids.append(_body.get_child(-1))
 	for c: Vector2i in lots:
 		var n := _piece(self, lots[c], _static_material, "Parked")
+		n.add_to_group(MapBuilder.SMALL_CASTERS)  # shadows where the city's own parked cars have them
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.visibility_range_end = 0.0 if _above else PARKED_SEEN
 		_parked.append(n)
 

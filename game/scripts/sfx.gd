@@ -95,6 +95,8 @@ const DUCKS := {
 	# Smolna's own loops (club.gd) and the padel court's music (padel_match.gd): the radio is off.
 	"club": ["radio", -60.0, 0.0, 0.0],
 	"padel": ["radio", -60.0, 0.0, 0.0],
+	# Mati's loudspeakers under the helicopter (speaker_lift.gd): his track instead of the radio.
+	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
@@ -190,6 +192,8 @@ const SHOTS := {
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
 	# The night-buses loop (buses.gd, tools/make_sfx.py): the player's own horn.
 	"horn_player": -12.0,
+	# The zoo's truck (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
+	"truck_horn": -9.0,
 	# v1.0 juice: the ting of a payment (money_pop.gd).
 	"coin": -11.0,
 	# Senatorek's arrival (lounge.gd): the revolving door and the lift's ding.
@@ -260,7 +264,7 @@ const SHOT_RULES := {
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
 	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04],
-	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "nitro_whoosh": [NORMAL, 1, 0.04],
+	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "nitro_whoosh": [NORMAL, 1, 0.04],
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
 	"horn": [NORMAL, 2, 0.05], "horn_double": [NORMAL, 2, 0.05], "pigeons": [NORMAL, 1, 0.06],
@@ -307,6 +311,9 @@ const UI := {
 	"win": ["res://audio/ui/win.wav", -5.5],
 	"fail": ["res://audio/ui/fail.wav", -10.5],
 	"tick": ["res://audio/ui/tick.wav", -9.0],
+	# The rave's police scene (rave_scene.gd, 2026-12-26) plays while the city's own sounds stand still.
+	"police_lamp": ["res://audio/rave/police_lamp.wav", -5.0],
+	"scene_cheer": ["res://audio/sfx/rally_cheer_2.wav", -6.0],
 	"step": ["res://audio/ui/step.wav", -10.5],
 	"offer": ["res://audio/ui/offer.wav", -11.5],
 	"ping": ["res://audio/ui/ping.wav", -12.0],
