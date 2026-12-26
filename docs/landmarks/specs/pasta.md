@@ -1,69 +1,73 @@
-# PAST-a (Zielna 37/39): spec
-
-Site key `pasta` in `game/scripts/landmarks.gd` (`_find_pasta`, `_build_pasta`). Written 2026-11-03
-in a cloud thread from the Mac photo report `docs/landmarks/photo-reports/pasta.md` (photo 1 the
-1910s tower, 2 today from the south-west, 3 the Uprising plaque, the GUGiK ortho; photos stay on
-F's Mac in `refs/pasta/`). OSM maps the tower as one 54 m block ("PAST-a"); LoD2 has no model of it.
+# Zielna 37/39, PAST-a (−1206, −255), west side facing east — refs/pasta/2.jpg and 3.jpg
 
 ## 1. Identity
 
-1. **A square tower ~51 m high** over Zielna, grey-brown render, vertical pilaster strips.
-2. **The top storey: an open loggia of tall round arches**, five on the long faces, under a
-   **crenellated parapet** like a castle's.
-3. **A gilt anchor sign on the roof**; long white-and-red banners down the Zielna face.
-4. **The plaque** on the grey base (20 August 1944, the Kiliński Battalion): a quiet card, no gags.
+Site `pasta` in srodmiescie.gd, plan E7, 107. Weathered brown exchange tower, four
+deep bays, white and red banners, pale arcade between projecting corners and gilt Kotwica.
+Two light stones mark the memorial beside the portal.
 
 ## 2. Massing
 
-OSM's outline `_simplify`d (0.8 m), 21 x 26 m with a notch at the south-west, as the tower: a base
-to 4.2 m (0.3 m out), the body to 43 m, a 0.6 m ledge, the loggia storey to 49.5 m, merlons 2 m.
-The lower wings north and south stay LoD2's. Frame on the Zielna face: u south from
-(-1201.5, -267.9), +v east to the street.
+3D check: refs/pasta/ortho.jpg 2026-12-26 (no 3D view overhead, grzybowski_top.png is blank). Compared with grzybowski h090, h135, h180, h225 and h270.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Exchange | 426 m², 26 × 21 m, 54 m tag, no laser roof | four main bays below a pale crown | fixed to 21.2 × 17.6 m, terrace at 49.5 m |
+| Stair | NW return | slim glazed stack | fixed to 6.94 × 8.05 m, 53 m |
+| Roof room | within tag height | glazed rectangle with anchor near east edge | fixed to 15.08 × 11.86 m and 52.66 m top |
+| Mała PAST-a and corner building | separate outlines | lower wings against party walls | not ours, separate neighbouring outline |
 
 ## 3. Facade
 
-Pilaster strips and windows from M_MONUMENT on the body; the loggia: 1-5 arches per face by length
-(a dark opening r up to 1.25 in a pale surround, 44.2-48.3 m). Zielna face: the door at u 10.6
-(dark, in a pale frame), the plaque at u 14.6 (1.5 x 1 m), banners at u 4.5 and 16.7 from 12 to
-36 m, white on the viewer's left as a flag hung down.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| east | Zielna | 90 | refs/pasta/2.jpg, refs/h184_zielna_prozna_corner/street/map_899649117556692.jpg, refs/pasta/3.jpg | yes | four bays, portal on second axis from north, memorial and banners |
+| north | adjoining roof | 180 | refs/pasta/2.jpg | yes | three sparse stacks of small pale squares and dark recess |
+| west | block interior | 270 | none (no street access to upper rear face) | no | h090 and h135 show three exposed axes beside the glazed stair |
+| south | Mała PAST-a | 0 | none (party wall screened by neighbouring exchange) | no | h270 shows three tall and three small windows over the neighbouring roof |
+
+East centres [3.4, 8.15, 12.9, 17.65] m south of the corner. Two base levels, a pair
+of rectangular rows in blind recesses and two further pairs with tall round heads
+lead to five arches between two blind ones. Banners cover the outer axes above the 21 m
+ledge. Heights, stair divisions and rear sills are proportional estimates.
 
 ## 4. Roof
 
-Flat, dark #5d5955, inside the merlons (`_attic`, 2 m). In its middle a low plinth and the gilt
-anchor (~4.2 m of gold strokes), facing Zielna.
+The modern photograph and h225 show a low stepped rim around the flat terrace.
+The deep battlements in 1.jpg are reduced to short breaks in the coping.
+The stair head has a hatch. The anchor stands on braces near the eastern edge. Two white and red flags stand at the south corner as in 2.jpg.
 
 ## 5. Colour and material
 
-Render #9c8574 (the report's #8C7F72 warmed, so it does not read as plain grey), base #6e655d,
-trim #b5a99b, openings #2b2826, plaque and banner white #ece7dc, banner red #c8303a, anchor KP_GOLD.
+Grey-brown #877667, darker base #5b534c, sand #c6b69f, ivory frames #e3dfce and blue-grey panes #39424a.
 
-## 6. Ground and night
+## 6. Ground
 
-The base stands on the pavement; car walls round the outline. At night the windows light as the
-shader does; the loggia stays dark.
+Keep the outline collider. The red stone portal and small white memorial are unlettered.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2, triangle budget 580 (476 measured plus 20 %, in `check_mesh_quality.gd`). Shots in project
-files `poczta-pasta/`.
+Night check: [IPN photograph](https://ipn.gov.pl/dokumenty/zalaczniki/1/1-1223878.jpg) 2026-12-26, image search description only. The original was inaccessible. No event projection.
+Family: office tower, edge and crown
+Profile: office_rows
 
-## 8. Parts table
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| crown | Kotwica above Zielna | gold | all night | M_LAMP |
+| lobby | door transom | warm | evenings | M_PAVILION |
+
+By day and in rain: The light bars and pale crown stand clear of wet brown masonry. The anchor stays gold.
+
+## 8. Detail level and budget
+
+L3, triangle budget 6600. All parts merge into the shared building surface.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| base | outline prism, 0.3 m out | 4.8 m | the outline | M_STONE grey | plinth |
-| body | outline prism | 4.2-43 m | the outline | M_MONUMENT render | tower |
-| ledge | outline prism, 0.35 m out | 0.6 m | 43 m | M_STONE trim | cornice |
-| loggia | outline prism and arch panels | 43.6-49.5 m | the outline | M_STONE | arcade |
-| merlons | crenellated parapet | 2 m | 49.5 m | M_ATTIC | castle top |
-| anchor | gold beams on a plinth | 2.9 x 4.2 m | roof middle | M_STONE gold | Kotwica |
-| door | two boxes | 3.6 x 4.2 m | u 10.6 | M_STONE | entrance |
-| plaque | box | 1.5 x 1.0 m | u 14.6, 1.4 m up | M_STONE white | Uprising plaque |
-| banners | two boxes each | 1.8 x 24 m | u 4.5, 16.7 | M_STONE white, red | banners |
-
-## 9. Open (photo check)
-
-The footprint (the ortho puts the roof ~8 m west of OSM's outline); the colour on the phone; the
-flags on poles are not drawn.
-
-F's look check (2026-11-03): darker weathered grey-brown (render #877667, base #5b534c, trim #9c9083); OSM footprint kept.
+| base | prism and portal | 10.1 m | pavement | dark stone | plaque |
+| bays | recessed panels | four axes | street | framed panes | banners |
+| crown | arches and turret drums | 43 to 50.56 m | perimeter | pale stone | battlements |
+| stair | glazed prism | 53 m | rear return | stone and glass | setback |
+| sign | gold strokes | 4.8 m | upper roof | day gold, night lamp | anchor |

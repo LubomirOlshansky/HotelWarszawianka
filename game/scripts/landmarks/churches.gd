@@ -18,18 +18,14 @@ extends "res://scripts/landmarks/shared.gd"
 ## rebuilt 2026-11-14 from street photos (Mapillary: the north-west portico and the drum close up,
 ## the dome and lantern from Plac Piłsudskiego) and LoD2 (spec trojca.md): a white rotunda on a
 ## Greek cross. The lower drum is rusticated (horizontal courses) with tall round-arched windows,
-## two in each quarter; a dentilled band; the upper drum banded too, with eight framed oculi
-## (over each portico and on the diagonals) between small round paterae; the entablature and a
-## cornice. On each arm a portico of four fluted Doric columns, a triglyph frieze and a pediment
-## with a lunette, a door under a gilt glory in an arched niche behind. A low copper dome with
-## small dormers, a glazed lantern of piers on a collar, an overhanging cornice, a ribbed cap, a
-## knob and a cross (58 m). The drum's rings turn with the arms, so a flat facet faces each
-## window. The drum's centre and radius are a circle fitted to its mapped outline; the arms'
-## faces are the outline's.
+## two in each quarter; a dentilled band; the upper drum banded too, with twelve oculi.
+## A closed south arm, a low seamed copper dome and a tall glazed lantern with a stepped lid.
+## The drum's centre and radius are a circle fitted to its mapped outline. Each arm keeps
+## the footprint depth of its own projection.
 const TROJCA := Vector2(-854.6, -508.6)
 const TROJCA_TURN := -24.6      # degrees: the arm towards the square (ENE)
 const TROJCA_R := 16.7
-## Each arm: its turn from TROJCA_TURN and how far its portico's front stands from the centre.
+## Each arm's turn from TROJCA_TURN and the distance of its front from the centre.
 const TROJCA_ARMS := [[0.0, 21.8], [90.0, 24.1], [180.0, 21.7], [270.0, 21.3]]
 ## The dome's profile over the drum's cornice: [radius, height above ground] (LoD2: 29.4 m at
 ## r 15, 34.1 m at r 11, 36.9 m at r 8, the lantern's foot 37.9 m).
@@ -37,8 +33,8 @@ const TROJCA_DOME := [[16.6, 26.6], [15.6, 29.0], [14.0, 31.6], [11.5, 34.0], [8
 const TROJCA_WHITE := Color("#e9e7e1")
 const TROJCA_GROOVE := Color("#bdb9af")
 const TROJCA_PLINTH := Color("#a9a59d")
-const TROJCA_COPPER := Color("#79a796")
-const TROJCA_COPPER_DARK := Color("#557f72")
+const TROJCA_COPPER := Color("#886a60")
+const TROJCA_COPPER_DARK := Color("#5a4841")
 const TROJCA_ROOF := Color("#6d7377")
 const TROJCA_GLASS := Color("#3c4a52")
 const TROJCA_DOOR := Color("#4a3a2e")
@@ -50,7 +46,7 @@ func _find_trojca() -> void:
 
 
 ## A ring round the drum's centre turned with the arms: with n = 32 a flat facet faces each arm,
-## each diagonal and every 11.25 degrees between.
+## each diagonal and every 10 degrees between.
 func _trojca_ring(r: float, n: int) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var t := deg_to_rad(TROJCA_TURN)
@@ -60,29 +56,32 @@ func _trojca_ring(r: float, n: int) -> PackedVector2Array:
 
 
 func _build_trojca(_site: Dictionary) -> void:
+	kit_night("public_dark")
+	kit_flood(FLOOD_SOFT)
+	kit_flood_wall(26.6)
 	var c := TROJCA
 	var r := TROJCA_R
 	_g = _ground_under(_circle(c, r, 8))
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var light := TROJCA_WHITE.lightened(0.06)
-	var apo := r * cos(PI / 32.0)   # the facets' distance from the centre
+	var apo := r * cos(PI / 36.0)   # the facets' distance from the centre
 	# plinth, the rusticated lower drum, the dentilled band, the upper drum, the entablature
-	_prism(_trojca_ring(r + 0.3, 32), g - 0.5, g + 1.0, TROJCA_PLINTH, TROJCA_PLINTH, M_STONE, M_STONE)
-	_prism(_trojca_ring(r, 32), g + 1.0, g + 13.0, TROJCA_WHITE, none, M_STONE)
-	_prism(_trojca_ring(r + 0.18, 32), g + 12.75, g + 13.0, TROJCA_GROOVE, none, M_STONE)
-	_prism(_trojca_ring(r + 0.32, 32), g + 13.0, g + 13.9, light, light, M_STONE, M_STONE)
-	_prism(_trojca_ring(r, 32), g + 13.9, g + 24.4, TROJCA_WHITE, none, M_STONE)
-	_prism(_trojca_ring(r + 0.15, 32), g + 24.4, g + 25.0, light, none, M_STONE)
-	_prism(_trojca_ring(r + 0.1, 32), g + 25.0, g + 25.8, TROJCA_WHITE, none, M_STONE)
-	_prism(_trojca_ring(r + 0.6, 32), g + 25.8, g + 26.6, light, TROJCA_COPPER_DARK, M_STONE, M_STONE)
+	_prism(_trojca_ring(r + 0.3, 36), g - 0.5, g + 1.0, TROJCA_PLINTH, TROJCA_PLINTH, M_STONE, M_STONE)
+	_prism(_trojca_ring(r, 36), g + 1.0, g + 13.0, TROJCA_WHITE, none, M_STONE)
+	_prism(_trojca_ring(r + 0.18, 36), g + 12.75, g + 13.0, TROJCA_GROOVE, none, M_STONE)
+	_prism(_trojca_ring(r + 0.32, 36), g + 13.0, g + 13.9, light, light, M_STONE, M_STONE)
+	_prism(_trojca_ring(r, 36), g + 13.9, g + 24.4, TROJCA_WHITE, none, M_STONE)
+	_prism(_trojca_ring(r + 0.15, 36), g + 24.4, g + 25.0, light, none, M_STONE)
+	_prism(_trojca_ring(r + 0.1, 36), g + 25.0, g + 25.8, TROJCA_WHITE, none, M_STONE)
+	_prism(_trojca_ring(r + 0.6, 36), g + 25.8, g + 26.6, light, TROJCA_COPPER_DARK, M_STONE, M_STONE)
 	# the courses: a shadow line every 2.4 m below, every 1.5 m above (the oculi's frames cover them)
 	for y: float in [3.4, 5.8, 8.2, 10.6, 16.4, 17.9, 21.4, 22.9]:
-		_prism(_trojca_ring(r + 0.02, 32), g + y, g + y + 0.16, TROJCA_GROOVE, none, M_STONE)
+		_prism(_trojca_ring(r + 0.02, 36), g + y, g + y + 0.16, TROJCA_GROOVE, none, M_STONE)
 	var t0 := deg_to_rad(TROJCA_TURN)
-	# two arched windows in each quarter, 11.25 degrees either side of the diagonal
+	# two arched windows in each quarter, 10 degrees either side of the diagonal
 	for q in 4:
-		for off: float in [33.75, 56.25]:
+		for off: float in [35.0, 55.0]:
 			var d := Vector2.from_angle(t0 + deg_to_rad(90.0 * q + off))
 			var along := Vector2(-d.y, d.x)
 			var p := c + d * apo
@@ -91,20 +90,19 @@ func _build_trojca(_site: Dictionary) -> void:
 			var kp := p + d * 0.1
 			_prism(PackedVector2Array([kp - along * 0.3, kp + along * 0.3, kp + along * 0.3 + d * 0.25,
 					kp - along * 0.3 + d * 0.25]), g + 10.6, g + 11.6, light, light, M_STONE, M_STONE)
-	# eight oculi, over each portico and on the diagonals: a framed round window, a patera above
-	# and below, on a raised panel
-	for k in 8:
-		var d := Vector2.from_angle(t0 + deg_to_rad(45.0 * k))
+	# Three oculi in each quadrant, one aligned with the arm.
+	for k in 12:
+		var d := Vector2.from_angle(t0 + deg_to_rad(30.0 * k))
 		var along := Vector2(-d.y, d.x)
 		var p := c + d * apo
 		_prism(PackedVector2Array([p - along * 2.0, p + along * 2.0, p + along * 2.0 + d * 0.14,
 				p - along * 2.0 + d * 0.14]), g + 15.2, g + 24.3, light, none, M_STONE)
 		var o := Vector3(d.x, 0.0, d.y)
 		var at := Vector3(p.x, g + 19.6, p.y)
-		_disc(at + o * 0.16, o, 2.05, 12, TROJCA_GROOVE)
-		_disc(at + o * 0.2, o, 1.8, 12, light)
-		_mode = _lit(45.0 * k, 19.6)
-		_disc(at + o * 0.24, o, 1.45, 12, TROJCA_GLASS)
+		_disc(at + o * 0.18, o, 2.05, 12, TROJCA_GROOVE)
+		_disc(at + o * 0.22, o, 1.8, 12, light)
+		_mode = _lit(30.0 * k, g + 19.6)
+		_disc(at + o * 0.26, o, 1.45, 12, TROJCA_GLASS)
 		_mode = M_STONE
 		for dy: float in [-2.75, 2.75]:
 			_disc(at + o * 0.2 + Vector3.UP * dy, o, 0.42, 6, TROJCA_GROOVE)
@@ -114,31 +112,46 @@ func _build_trojca(_site: Dictionary) -> void:
 		var a: Array = TROJCA_DOME[k]
 		var b: Array = TROJCA_DOME[k + 1]
 		var col := TROJCA_COPPER.lerp(TROJCA_COPPER.lightened(0.1), float(k) / TROJCA_DOME.size())
-		_frustum(_trojca_ring(a[0], 32), g + float(a[1]), _trojca_ring(b[0], 32), g + float(b[1]), col)
+		var lower := _trojca_ring(a[0], 36)
+		var upper := _trojca_ring(b[0], 36)
+		_frustum(lower, g + float(a[1]), upper, g + float(b[1]), col)
+		for i in 36:
+			var p := Vector3(lower[i].x, g + float(a[1]), lower[i].y)
+			var q := Vector3(upper[i].x, g + float(b[1]), upper[i].y)
+			var side := Vector3.UP.cross(q - p).normalized() * 0.052
+			var out := side.cross(q - p).normalized()
+			if out.y < 0:
+				out = -out
+			var lift := out * 0.048
+			_quad(p - side + lift, p + side + lift, q + side + lift, q - side + lift, out, TROJCA_COPPER_DARK)
 	for k in 8:
 		_o = c
 		_a = Vector2.from_angle(t0 + deg_to_rad(22.5 + 45.0 * k))
 		_b = Vector2(-_a.y, _a.x)
-		_lbox(15.0, 0.0, 0.5, 0.5, g + 29.0, g + 30.6, TROJCA_COPPER_DARK, M_STONE, none)
-		_mode = _lit(float(k), 29.5)
-		_wall(_w(15.52, -0.3), _w(15.52, 0.3), g + 29.5, g + 30.3, _a, TROJCA_GLASS)
-		_mode = M_STONE
-		_gable(15.5, 14.3, 0.0, 0.55, g + 30.6, 0.5, TROJCA_COPPER_DARK, TROJCA_COPPER_DARK, false)
-	# lantern: a collar, the glazed drum between eight piers, an overhanging cornice, the ribbed
-	# cap, a knob and the cross
-	_prism(_trojca_ring(5.0, 16), g + 37.3, g + 39.6, TROJCA_COPPER_DARK, TROJCA_COPPER_DARK, M_STONE, M_STONE)
-	_prism(_trojca_ring(5.15, 16), g + 39.6, g + 39.9, TROJCA_COPPER_DARK.darkened(0.2), none, M_STONE)
-	_prism(_trojca_ring(4.4, 16), g + 39.6, g + 47.6, TROJCA_COPPER, none, M_MONUMENT)
-	for k in 8:
-		_o = c
-		_a = Vector2.from_angle(t0 + deg_to_rad(45.0 * k))
-		_b = Vector2(-_a.y, _a.x)
-		_lbox(4.45, 0.0, 0.3, 0.32, g + 39.9, g + 47.6, TROJCA_COPPER_DARK, M_STONE, none)
+		_lbox(14.83, 0, 0.43, 0.34, g + 29.1, g + 30.2, TROJCA_COPPER_DARK)
+		_gable(15.26, 14.2, 0, 0.38, g + 30.2, 0.42, TROJCA_COPPER_DARK, TROJCA_COPPER, false)
+	# The collar closes the shallow annulus between the dome and the glass.
+	_prism(_trojca_ring(5.62, 36), g + 37.48, g + 37.93, TROJCA_COPPER_DARK, TROJCA_COPPER_DARK, M_STONE, M_STONE)
+	_prism(_trojca_ring(5.0, 24), g + 37.93, g + 38.57, TROJCA_WHITE, TROJCA_GROOVE, M_STONE, M_STONE)
+	var lantern := _trojca_ring(4.43, 12)
+	_prism(lantern, g + 38.57, g + 47.6, TROJCA_COPPER_DARK, none, M_STONE)
+	for i in lantern.size():
+		var p := lantern[i]
+		var q := lantern[(i + 1) % 12]
+		var mid := kit_front_out(p, q, _out(lantern, p, q)) * 0.5
+		kit_casement(mid, g + 38.89, 8.28, 0.75, TROJCA_COPPER, Color("#73818a"), Bars.MULLION, false)
+		for y: float in [41.4, 44.5]:
+			_kquad(mid - 0.75, mid + 0.75, g + y, g + y + 0.11, 0.17, TROJCA_COPPER_DARK)
+		_prism(_circle(p, 0.33, 6), g + 38.57, g + 47.6, TROJCA_COPPER_DARK, none, M_STONE)
 	_prism(_trojca_ring(5.3, 16), g + 47.6, g + 48.4, TROJCA_COPPER_DARK, none, M_STONE)
 	_mode = M_STONE
-	_frustum(_trojca_ring(5.3, 16), g + 48.4, _trojca_ring(3.7, 16), g + 49.7, TROJCA_COPPER)
-	_frustum(_trojca_ring(3.7, 16), g + 49.7, _trojca_ring(1.7, 16), g + 50.9, TROJCA_COPPER.lightened(0.05))
-	_frustum(_trojca_ring(1.7, 16), g + 50.9, _trojca_ring(0.35, 16), g + 51.7, TROJCA_COPPER.lightened(0.1), TROJCA_COPPER)
+	# The lantern cap has six concentric steps, clearest against the wall behind it in h225.
+	for k in 6:
+		var radius := 5.3 - k * 0.825
+		var h := g + 48.4 + k * 0.55
+		var lip := _trojca_ring(radius - 0.825, 16)
+		_frustum(_trojca_ring(radius, 16), h, lip, h + 0.32, TROJCA_COPPER)
+		_prism(lip, h + 0.32, h + 0.55, TROJCA_COPPER_DARK, TROJCA_COPPER if k == 5 else none, M_STONE, M_STONE)
 	_prism(_circle(c, 0.45, 6), g + 51.7, g + 52.6, TROJCA_GOLD, TROJCA_GOLD, M_STONE, M_STONE)
 	_o = c
 	_a = Vector2.from_angle(t0)
@@ -147,12 +160,16 @@ func _build_trojca(_site: Dictionary) -> void:
 	_lbox(0.0, 0.0, 0.11, 0.8, g + 55.4, g + 55.64, TROJCA_GOLD, M_STONE, TROJCA_GOLD)
 	# arms: the vestibule with its door under a gilt glory, the stylobate, four fluted Doric
 	# columns, the entablature with triglyphs, the pediment with a lunette under a grey roof
-	var ring := _circle(c, r + 0.3, 32)
+	var ring := _circle(c, r + 0.3, 36)
 	for arm: Array in TROJCA_ARMS:
 		_o = c
 		_a = Vector2.from_angle(t0 + deg_to_rad(float(arm[0])))
 		_b = Vector2(-_a.y, _a.x)
 		var face: float = arm[1]
+		if arm[0] != 270.0:
+			_trojca_wing(face, arm[0])
+			ring = _largest(Geometry2D.merge_polygons(ring, _rect((r + face - 2) * 0.5, 0, (face - r + 2) * 0.5, 6.4)))
+			continue
 		var back := face - 4.2
 		_lbox((r - 2.0 + back) * 0.5, 0.0, (back - r + 2.0) * 0.5, 6.0, g - 0.5, g + 15.0, TROJCA_WHITE, M_STONE, TROJCA_ROOF)
 		_mode = M_STONE
@@ -182,6 +199,41 @@ func _build_trojca(_site: Dictionary) -> void:
 		if not merged.is_empty():
 			ring = _largest(merged)
 	_collide(ring)
+
+
+## The north portico faces the gallery. The other three arms have enclosed gabled ends.
+func _trojca_wing(face: float, turn: float) -> void:
+	_kbox(14.5, face, -6.2, 6.2, _g - 0.6, _g + 14.6, TROJCA_WHITE)
+	_kbox(14.4, face + 0.31, -6.6, 6.6, _g + 14.6, _g + 15, TROJCA_GROOVE)
+	_gable(face + 0.31, 14.5, 0, 6.6, _g + 15, 3, TROJCA_WHITE, TROJCA_ROOF, false)
+	if turn == 90:
+		_kbox(16.42, 18.74, -1.53, 1.53, _g + 16.8, _g + 18.27, Color("#b67155"))
+		_gable(18.74, 16.42, 0, 1.53, _g + 18.27, 0.6, TROJCA_GROOVE, Color("#c47959"))
+	var across := _b
+	var out := _a
+	_a = across
+	_b = out
+	kit_face(face)
+	if turn == 0:
+		# Square side in h225. A door, two low windows and a tall row of three above.
+		for k in 12:
+			var h := _g + 1.46 + k * 1.09
+			_kquad(-6.2, 6.2, h, h + 0.12, face + 0.025, TROJCA_GROOVE)
+		_kquad(-1.19, 1.19, _g + 0.45, _g + 5.22, face + 0.08, TROJCA_DOOR)
+		kit_ledge(-1.55, 1.55, _g + 5.22, 0.27, TROJCA_PLINTH, 0.46)
+		kit_ledge(-1.65, 1.65, _g - 0.25, 0.7, TROJCA_PLINTH, 0.82)
+		kit_casements([-3.36, 3.36], [_g + 1.8], 3.43, 0.75, TROJCA_GROOVE, TROJCA_GLASS, Bars.CROSS)
+		kit_casements([-3.36, 0, 3.36], [_g + 7.43], 4.43, 0.81, TROJCA_GROOVE, TROJCA_GLASS, Bars.CROSS)
+		kit_ledge(-1.64, 1.64, _g + 7.06, 0.27, TROJCA_PLINTH, 0.5)
+	else:
+		kit_casements([-3.36, 0, 3.36], [_g + 2.3, _g + 8.2], 3.43, 0.75, TROJCA_GROOVE, TROJCA_GLASS, Bars.CROSS)
+		if turn == 90:
+			kit_casement(0, _g + 12.6, 1.2, 0.62, TROJCA_GROOVE, TROJCA_GLASS, Bars.NONE)
+	kit_face(face + 0.31)
+	kit_casement(0, _g + 15.38, 0.86, 0.97, TROJCA_GROOVE, TROJCA_GLASS, Bars.MULLION)
+	kit_face(0)
+	_a = out
+	_b = across
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------
@@ -7149,8 +7201,8 @@ func _build_zbawiciela(site: Dictionary) -> void:
 # --- Centrum Nauki Kopernik ---------------------------------------------------------------------
 
 ## All Saints (Kościół Wszystkich Świętych; Marconi and Dziekoński, 1861–1892) on Plac Grzybowski.
-## Rebuilt 2026-11-26 as one model replacing LoD2: the two-storey portal screen, twin bell-capped
-## towers, open arcades and the full Latin-cross church under copper roofs and a crossing dome.
+## Rebuilt 2026-11-26 as one model replacing LoD2: the two-storey portal screen, twin square
+## towers, open arcades and the full Latin-cross church under copper roofs and a crossing lantern.
 ## Sources: Google Photorealistic 3D Tiles, Street View, the 2026-11-06 photo report and LoD2
 ## heights, as gathered in docs/landmarks/specs/wszystkich.md.
 ## The frame starts at the front middle: u runs west-south-west and +v runs into the church.
@@ -7160,10 +7212,11 @@ const WSZ_V := Vector2(0.3829, 0.9238)
 const WSZ_FACE := -0.001  ## The front plane faces -v in the shared spandrel helper.
 const WSZ_PORTALS := [Vector3(-6.6, 1.3, 5.5), Vector3(0.0, 2.4, 7.2), Vector3(6.6, 1.3, 5.5)]  ## Axis, half-width, spring.
 const WSZ_PORTAL_BACK := 0.61
-const WSZ_WALL := Color("#c6b186")
-const WSZ_TRIM := Color("#d6c9a6")
+const WSZ_WALL := Color("#cbbfa3")  ## pale stone (3D Tiles frame view; the ochre read too yellow beside it)
+const WSZ_TRIM := Color("#dbd2ba")
 const WSZ_BASE := Color("#b5aa8e")
-const WSZ_COPPER := Color("#96b8a4")  ## pale copper (3D Tiles; the game light reads it darker)
+const WSZ_COPPER := Color("#9cbfa9")  ## pale copper (3D Tiles; the game light reads it darker)
+const WSZ_ROOF := Color("#93b2a0")  ## Weathered copper of the nave and towers in h045 and h270.
 const WSZ_DARK := Color("#3a3d40")
 const WSZ_GOLD := Color("#c9a24a")
 const WSZ_RELIEF := Color("#8f8466")
@@ -7176,11 +7229,13 @@ func _build_wszystkich(site: Dictionary) -> void:
 	_wsz_body_frame()
 	_g = map.terrain_height(WSZ.x, WSZ.y)
 	_mode = M_STONE
+	kit_night("public_dark")
+	kit_flood(FLOOD_WARM)
+	kit_flood_wall(26.5)
 	_wsz_nave()
 	_wsz_transept()
 	_wsz_drum()
 	_wsz_chancel()
-	_wsz_sanctuary()
 	_wsz_screen()
 	_wsz_steps()
 	for side: float in [-1.0, 1.0]:
@@ -7221,7 +7276,7 @@ func _wsz_arch_reveal(u: float, hw: float, y0: float, spring: float, back: float
 
 ## Build the facade's two orders, with pairs of pilasters on the same four axes in each storey.
 func _wsz_screen() -> void:
-	kit_front(WSZ, WSZ + WSZ_U * 20.0)
+	kit_front(WSZ, WSZ + WSZ_U * 25.5)
 	kit_face(-0.60)
 	for opening: Vector3 in WSZ_PORTALS:
 		# Emit the glass first so wall clipping keeps it in front of the kit door.
@@ -7236,23 +7291,25 @@ func _wsz_screen() -> void:
 	kit_ledge(-10.9, 10.9, _g + 10.5, 0.68, WSZ_TRIM, 2.04)
 	# The projecting slab meets the tower bands.
 	kit_ledge(-10.45, 10.45, _g + 11.18, 0.32, WSZ_TRIM, 2.36)
-	kit_ledge(-10.9, 10.9, _g + 20.2, 0.48, WSZ_TRIM, 2.07)
-	kit_ledge(-10.9, 10.9, _g + 20.68, 0.32, WSZ_TRIM, 2.28)
+	kit_ledge(-10.9, 10.9, _g + 25.7, 0.48, WSZ_TRIM, 2.07)
+	kit_ledge(-10.9, 10.9, _g + 26.18, 0.32, WSZ_TRIM, 2.28)
 	kit_face(-WSZ_FACE)
+	kit_shade(-10.9, 10.9, _g + 10.5, 0.38, WSZ_WALL)
+	kit_shade(-10.9, 10.9, _g + 25.7, 0.44, WSZ_WALL)
 	for u: float in [-8.8, -4.4, 4.4, 8.8]:
 		for offset: float in [-0.37, 0.37]:
 			var axis := u + offset
 			kit_ledge(axis - 0.3, axis + 0.3, _g + 1.23, 8.91, WSZ_TRIM, 0.35)
 			kit_ledge(axis - 0.35, axis + 0.35, _g + 10.14, 0.33, WSZ_TRIM, 0.41)
-			kit_pilaster(axis, _g + 11.53, _g + 20.17, WSZ_TRIM, 0.6, 0.35)
-	_arch_panel(_w(0.0, _face), _a, _b, 1.8, _g + 13.0, _g + 17.4, WSZ_DARK, 0.085, M_GLASS)
+			kit_pilaster(axis, _g + 11.53, _g + 25.67, WSZ_TRIM, 0.6, 0.35)
+	_arch_panel(_w(0.0, _face), _a, _b, 1.8, _g + 15.7, _g + 22.9, WSZ_DARK, 0.085, M_GLASS)
 	for u: float in [-2.3, 2.3]:
-		kit_column(u, 0.22, _g + 12.76, _g + 19.2, WSZ_TRIM, 0.26)
-	kit_ledge(-2.66, 2.66, _g + 12.55, 0.21, WSZ_TRIM, 0.48)
-	kit_pediment(0.0, 2.65, _g + 19.2, 0.82, WSZ_TRIM, WSZ_TRIM, 0.59)
+		kit_column(u, 0.22, _g + 15.35, _g + 24.7, WSZ_TRIM, 0.26)
+	kit_ledge(-2.66, 2.66, _g + 15.14, 0.21, WSZ_TRIM, 0.48)
+	kit_pediment(0.0, 2.65, _g + 24.7, 0.82, WSZ_TRIM, WSZ_TRIM, 0.59)
 	for u: float in [-6.6, 6.6]:
-		kit_window(u, _g + 13.8, 3.6, Win.FRAMED, WSZ_TRIM, WSZ_DARK, 0.8)
-		kit_pediment(u, 1.2, _g + 17.62, 0.55, WSZ_TRIM, WSZ_TRIM, 0.32)
+		kit_window(u, _g + 16.4, 6.5, Win.FRAMED, WSZ_TRIM, WSZ_DARK, 0.8)
+		kit_pediment(u, 1.2, _g + 23.12, 0.55, WSZ_TRIM, WSZ_TRIM, 0.32)
 	for side: float in [-1.0, 1.0]:
 		for tier in 3:
 			var u := side * (10.35 - 0.24 * tier)
@@ -7260,16 +7317,16 @@ func _wsz_screen() -> void:
 			kit_ledge(u - hw, u + hw, _g + 11.5 + 0.55 * tier, 0.55, WSZ_TRIM, 0.54)
 	# A second, inset gable leaves the sloped stone trim visible around the field.
 	kit_face(-1.8)
-	kit_pediment(0.0, 10.9, _g + 20.68, 3.82, WSZ_TRIM, WSZ_COPPER, 2.21)
+	kit_pediment(0.0, 10.9, _g + 26.18, 3.82, WSZ_TRIM, WSZ_ROOF, 2.21)
 	kit_face(0.40)
-	kit_pediment(0.0, 9.94, _g + 21.0, 3.17, WSZ_WALL, WSZ_WALL, 0.045)
-	_disc(_wsz_point(0.0, 0.49, 22.47), Vector3(_b.x, 0.0, _b.y), 0.91, 16, WSZ_RELIEF)
+	kit_pediment(0.0, 9.94, _g + 26.5, 3.17, WSZ_WALL, WSZ_WALL, 0.045)
+	_disc(_wsz_point(0.0, 0.49, 27.97), Vector3(_b.x, 0.0, _b.y), 0.91, 16, WSZ_RELIEF)
 	_wsz_body_frame()
 	_ubox(-10.9, 10.9, 0.0, 1.8, _g - 1.2, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
 	_ubox(-10.9, 10.9, WSZ_PORTAL_BACK, 1.8, _g + 1.18, _g + 10.52, WSZ_WALL)
 	_wsz_portals()
-	_ubox(-10.9, 10.9, WSZ_FACE, 1.8, _g + 11.5, _g + 20.2, WSZ_WALL)
-	_wsz_cross(0.0, 0.32, 24.5, 27.0, 0.09, 0.65)
+	_ubox(-10.9, 10.9, WSZ_FACE, 1.8, _g + 11.5, _g + 25.7, WSZ_WALL)
+	_wsz_cross(0.0, 0.32, 30.0, 32.5, 0.09, 0.65)
 
 
 ## Build the three cutouts and the half-metre reveals in front of the door leaves.
@@ -7279,8 +7336,14 @@ func _wsz_portals() -> void:
 		var left := opening.x - opening.y
 		var right := opening.x + opening.y
 		_wall(_w(last, WSZ_FACE), _w(left, WSZ_FACE), _g + 1.2, _g + 10.5, -_b, WSZ_WALL)
-		_arch(left, right, WSZ_FACE, _g + opening.z, _g + 10.5, WSZ_WALL)
-		_wsz_arch_reveal(opening.x, opening.y, 1.2, opening.z, WSZ_PORTAL_BACK)
+		# Follow the curve with the soffit. A fan of chords cuts across the open door.
+		_wall(_w(left, WSZ_FACE), _w(left, WSZ_PORTAL_BACK), _g + 1.2, _g + opening.z, _a, WSZ_TRIM)
+		_wall(_w(right, WSZ_FACE), _w(right, WSZ_PORTAL_BACK), _g + 1.2, _g + opening.z, -_a, WSZ_TRIM)
+		kit_front(WSZ, WSZ + WSZ_U * 20.0)
+		kit_face(-WSZ_FACE)
+		kit_arch_wall([opening.x], left, right, _g + opening.z, _g + 10.5, opening.y,
+				WSZ_PORTAL_BACK - WSZ_FACE, WSZ_WALL, WSZ_TRIM, 6)
+		_wsz_body_frame()
 		last = right
 	_wall(_w(last, WSZ_FACE), _w(10.9, WSZ_FACE), _g + 1.2, _g + 10.5, -_b, WSZ_WALL)
 
@@ -7300,44 +7363,48 @@ func _wsz_tower(u: float) -> void:
 	var street := -_b
 	var flank := _a
 	kit_front(centre, centre + flank * 8.0)
-	for course: Vector3 in [Vector3(4.35, 11.18, 11.5), Vector3(4.1, 19.5, 20.0),
-			Vector3(3.98, 27.0, 27.5), Vector3(4.03, 35.2, 35.65), Vector3(4.2, 35.65, 36.0)]:
+	for course: Vector3 in [Vector3(4.35, 11.18, 11.5), Vector3(4.1, 25.0, 25.5),
+			Vector3(3.98, 32.5, 33.0), Vector3(4.03, 40.7, 41.15), Vector3(4.2, 41.15, 41.5)]:
 		kit_face(0.04 - course.x)
 		kit_ledge(-course.x, course.x, _g + course.y, course.z - course.y, WSZ_TRIM, 2.0 * course.x - 0.04)
 	for out: Vector2 in [street, flank, -street, -flank]:
 		kit_front(centre, centre + Vector2(out.y, -out.x) * 8.0)
 		kit_face(3.9)
+		kit_shade(-3.9, 3.9, _g + 11.18, 0.37, WSZ_WALL)
+		kit_shade(-3.9, 3.9, _g + 25, 0.42, WSZ_WALL)
 		# The screen and nave cover both lower courses on the inward face.
 		if out.dot(flank) * signf(u) > -0.9:
 			for offset: float in [-3.4, 3.4]:
 				var behind_nave := out.dot(street) < -0.9 and offset * u > 0.0
 				if not behind_nave:
 					kit_ledge(offset - 0.27, offset + 0.27, _g + 1.22, 9.93, WSZ_TRIM, 0.19)
-				kit_ledge(offset - 0.27, offset + 0.27, _g + 11.5, 7.98, WSZ_TRIM, 0.19)
+				kit_ledge(offset - 0.27, offset + 0.27, _g + 11.5, 13.48, WSZ_TRIM, 0.19)
 		if out.dot(street) > 0.9 or out.dot(flank) * signf(u) > 0.9:
 			var normal := Vector3(_b.x, 0.0, _b.y)
-			_disc(_wsz_point(0.0, _face + 0.045, 15.0), normal, 1.16, 12, WSZ_TRIM)
+			_disc(_wsz_point(0.0, _face + 0.045, 18.5), normal, 1.16, 12, WSZ_TRIM)
 			_mode = M_GLASS
-			_disc(_wsz_point(0.0, _face + 0.085, 15.0), normal, 1.0, 12, WSZ_DARK)
+			_disc(_wsz_point(0.0, _face + 0.085, 18.5), normal, 1.0, 12, WSZ_DARK)
 			_mode = M_STONE
 		kit_face(3.7)
+		kit_shade(-3.7, 3.7, _g + 32.5, 0.39, WSZ_WALL)
 		for offset: float in [-3.18, 3.18]:
-			kit_ledge(offset - 0.26, offset + 0.26, _g + 20.03, 6.95, WSZ_TRIM, 0.19)
+			kit_ledge(offset - 0.26, offset + 0.26, _g + 25.53, 6.95, WSZ_TRIM, 0.19)
 		kit_face(3.735)
-		kit_window(0.0, _g + 21.8, 3.7, Win.PLAIN, WSZ_TRIM, WSZ_DARK, 0.8)
-		_mode = _lit(0.0, _g + 21.8)
-		_arch_cap(_wsz_point(0.0, _face + 0.05, 25.5), Vector3(_b.x, 0.0, _b.y), 0.8, 4, WSZ_DARK)
+		kit_window(0.0, _g + 27.3, 3.7, Win.PLAIN, WSZ_TRIM, WSZ_DARK, 0.8)
+		_mode = _lit(0.0, _g + 27.3)
+		_arch_cap(_wsz_point(0.0, _face + 0.05, 31.0), Vector3(_b.x, 0.0, _b.y), 0.8, 4, WSZ_DARK)
 		_mode = M_STONE
 		kit_face(3.55)
+		kit_shade(-3.55, 3.55, _g + 40.7, 0.45, WSZ_WALL)
 		for offset: float in [-3.15, -2.44, 2.44, 3.15]:
-			kit_ledge(offset - 0.25, offset + 0.25, _g + 27.53, 7.65, WSZ_TRIM, 0.23)
+			kit_ledge(offset - 0.25, offset + 0.25, _g + 33.03, 7.65, WSZ_TRIM, 0.23)
 		kit_face(3.565)
-		kit_door(0.0, _g + 29.0, 5.5, 1.3, WSZ_TRIM, WSZ_DARK, true)
+		kit_door(0.0, _g + 34.5, 5.5, 1.3, WSZ_TRIM, WSZ_DARK, true)
 	_wsz_body_frame()
 	_lbox(u, c.y, 4.03, 4.03, _g - 1.2, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
-	_prism(_rect(u, c.y, 3.9, 3.9), _g + 1.2, _g + 20.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
-	_prism(_rect(u, c.y, 3.7, 3.7), _g + 20.0, _g + 27.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
-	_prism(_rect(u, c.y, 3.55, 3.55), _g + 27.5, _g + 36.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_prism(_rect(u, c.y, 3.9, 3.9), _g + 1.2, _g + 25.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_prism(_rect(u, c.y, 3.7, 3.7), _g + 25.5, _g + 33.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	_prism(_rect(u, c.y, 3.55, 3.55), _g + 33.0, _g + 41.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
 	_wsz_tower_urns(c)
 	_wsz_tower_lantern(c)
 	_wsz_tower_cap(c)
@@ -7348,65 +7415,56 @@ func _wsz_tower(u: float) -> void:
 func _wsz_tower_urns(c: Vector2) -> void:
 	for du: float in [-3.52, 3.52]:
 		for dv: float in [-3.52, 3.52]:
-			_lbox(c.x + du, c.y + dv, 0.35, 0.35, _g + 36.0, _g + 36.28, WSZ_TRIM)
-			_lbox(c.x + du, c.y + dv, 0.25, 0.25, _g + 36.28, _g + 37.16, WSZ_TRIM)
-			_lbox(c.x + du, c.y + dv, 0.29, 0.29, _g + 37.16, _g + 37.5, WSZ_TRIM)
+			_lbox(c.x + du, c.y + dv, 0.35, 0.35, _g + 41.5, _g + 41.78, WSZ_TRIM)
+			_lbox(c.x + du, c.y + dv, 0.25, 0.25, _g + 41.78, _g + 42.66, WSZ_TRIM)
+			_lbox(c.x + du, c.y + dv, 0.29, 0.29, _g + 42.66, _g + 43.0, WSZ_TRIM)
 
 
-## Alternate stone piers and eight tall dark arches on the sixteen-sided lantern.
+## One open arch per face, on a square plan. The four corner posts carry the cornice.
 func _wsz_tower_lantern(c: Vector2) -> void:
-	var centre := _wl(c)
-	var ring := _circle(centre, 2.9, 16)
-	_prism(ring, _g + 36.0, _g + 43.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
-	kit_ledge_ring(ring, _g + 36.0, 0.45, WSZ_TRIM, 0.12)
-	_wsz_lantern_panels(ring, 2, 0.47, 36.65, 41.75, M_STONE, 0.26)
-	kit_ledge_ring(ring, _g + 43.0, 0.5, WSZ_TRIM, 0.23)
-
-
-## Put arches on the facets themselves, leaving every group of facets divided by a stone pilaster.
-func _wsz_lantern_panels(ring: PackedVector2Array, group: int, hw: float, sill: float, spring: float,
-		mode: float, pilaster: float) -> void:
-	for k in ring.size():
-		var p := ring[k]
-		var q := ring[(k + 1) % ring.size()]
-		var at := (p + q) * 0.5
-		var along := (q - p).normalized()
-		var out := _out(ring, p, q)
-		if k % group == 0:
-			kit_front(q, p)
-			var mid := p.distance_to(q) * 0.5
-			kit_ledge(mid - pilaster, mid + pilaster, _g + sill - 0.34, spring + hw - sill + 0.61, WSZ_TRIM, 0.21)
-		else:
-			_arch_panel(at, along, out, hw, _g + sill, _g + spring, WSZ_DARK, 0.045, mode)
+	var ring := _rect(c.x, c.y, 2.63, 2.63)
+	_prism(ring, _g + 41.5, _g + 42.25, WSZ_TRIM, WSZ_TRIM, M_STONE)
+	for pt in ring:
+		var q := _local(pt)
+		_lbox(q.x, q.y, 0.34, 0.34, _g + 41.5, _g + 48.36, WSZ_WALL)
+	for i in 4:
+		var a := ring[i]
+		var b := ring[(i + 1) % 4]
+		var mid := kit_front_out(a, b, _out(ring, a, b)) * 0.5
+		for u: float in [0.82, 4.44]:
+			_lbox(u, -0.21, 0.53, 0.37, _g + 42.25, _g + 46.05, WSZ_TRIM)
+		kit_face(0.16)
+		kit_arch_wall([mid], 0.34, 4.92, _g + 46.05, _g + 48.35, 1.28, 0.74, WSZ_TRIM, WSZ_WALL, 6, true)
 	_wsz_body_frame()
+	_lbox(c.x, c.y, 3.09, 3.09, _g + 48.35, _g + 49, WSZ_TRIM, M_STONE, WSZ_ROOF)
 
 
-## Join a curved copper profile with open frustums so the stacked rings share their edges.
+## Close the last ring where a narrower or differently faceted lantern or finial lands.
 func _wsz_ring_stack(centre: Vector2, sides: int, profile: Array[Vector2], col: Color) -> void:
+	_flood = false  # the floodlight is for walls: a copper helm in it glows like a lamp
 	var ring := _circle(centre, profile[0].x, sides)
 	for k in range(1, profile.size()):
 		var next := _circle(centre, profile[k].x, sides)
 		_frustum(ring, _g + profile[k - 1].y, next, _g + profile[k].y, col)
 		ring = next
+	_cap(ring, _g + profile[-1].y, col)
+	_flood = true
 
 
-## Shape the copper bell with a flared lower lip and an ogee shoulder under the finial lantern.
+## A shallow square cap and four corner finials below a slender central spire (photo 2).
 func _wsz_tower_cap(c: Vector2) -> void:
-	_wsz_ring_stack(_wl(c), 16, [Vector2(3.1, 43.5), Vector2(2.93, 44.05), Vector2(2.53, 44.85),
-			Vector2(1.77, 46.2), Vector2(1.1, 47.52), Vector2(0.9, 48.5)], WSZ_COPPER)
+	_flood = false
+	_frustum(_rect(c.x, c.y, 3.08, 3.08), _g + 49, _rect(c.x, c.y, 0.66, 0.66), _g + 50.6, WSZ_ROOF, WSZ_ROOF)
+	for p in _rect(c.x, c.y, 2.38, 2.38):
+		_pyramid(_circle(p, 0.27, 6), _g + 49.13, _g + 51.26, WSZ_ROOF)
+	_flood = true
 
 
-## Finish the tower with its four-opening lantern, copper cap, gilt ball and cross.
 func _wsz_tower_top(c: Vector2) -> void:
-	var centre := _wl(c)
-	var ring := _circle(centre, 0.8, 8)
-	_prism(_circle(centre, 0.92, 16), _g + 48.5, _g + 48.7, WSZ_TRIM, WSZ_TRIM, M_STONE)
-	_prism(ring, _g + 48.7, _g + 51.5, WSZ_TRIM, WSZ_NO_CAP, M_STONE)
-	_wsz_lantern_panels(ring, 2, 0.23, 49.08, 50.53, M_STONE, 0.12)
-	_wsz_ring_stack(centre, 8, [Vector2(0.95, 51.5), Vector2(0.59, 51.97), Vector2(0.19, 52.25)], WSZ_COPPER)
-	_wsz_ring_stack(centre, 8, [Vector2(0.18, 52.25), Vector2(0.32, 52.51),
-			Vector2(0.28, 52.74), Vector2(0.08, 52.88)], WSZ_GOLD)
-	_wsz_cross(c.x, c.y, 52.88, 55.0, 0.07, 0.55)
+	_wsz_ring_stack(_wl(c), 8, [Vector2(0.7, 50.52), Vector2(0.47, 51.59), Vector2(0.59, 52.16),
+			Vector2(0.32, 52.8), Vector2(0.15, 54.08)], WSZ_ROOF)
+	_wsz_ring_stack(_wl(c), 8, [Vector2(0.16, 54.08), Vector2(0.35, 54.44), Vector2(0.1, 54.85)], WSZ_GOLD)
+	_wsz_cross(c.x, c.y, 54.85, 57.6, 0.085, 0.75)
 
 
 ## Make the cross arms butt against the staff so their front faces share an edge.
@@ -7435,8 +7493,8 @@ func _wsz_body(u0: float, u1: float, v0: float, v1: float, eave: float) -> void:
 
 ## Build the long nave and pilaster bays between the front towers and the crossing transept.
 func _wsz_nave() -> void:
-	_wsz_body(-15.5, 15.5, 1.8, 48.3, 17.0)
-	_wsz_side_bays(17.0, [8.0, 16.0, 24.0, 32.0, 40.0, 48.0], [12.0, 20.0, 28.0, 36.0, 44.0])
+	_wsz_body(-15.5, 15.5, 1.8, 48.3, 25.5)
+	_wsz_side_bays(25.5, [8.0, 16.0, 24.0, 32.0, 40.0, 48.0], [12.0, 20.0, 28.0, 36.0, 44.0])
 	_wsz_nave_roof()
 
 
@@ -7445,15 +7503,17 @@ func _wsz_side_bays(eave: float, piers: Array[float], windows: Array[float]) -> 
 	for side: float in [-1.0, 1.0]:
 		var start := _w(15.5 * side, 0.0)
 		kit_front(start, start + _b * side * 40.0)
+		kit_shade(minf(8 * side, 48 * side), maxf(8 * side, 48 * side), _g + 24.5, 0.55, WSZ_WALL)
+		kit_ledge(minf(8 * side, 48 * side), maxf(8 * side, 48 * side), _g + 11.15, 0.35, WSZ_TRIM, 0.31)
 		for v in piers:
 			var u := v * side
 			kit_ledge(u - 0.33, u + 0.33, _g + 1.23, eave - 2.59, WSZ_TRIM, 0.19)
 			kit_ledge(u - 0.38, u + 0.38, _g + eave - 1.36, 0.33, WSZ_TRIM, 0.26)
 		for v in windows:
 			var u := v * side
-			_arch_panel(_w(u, 0.0), _a, _b, 1.1, _g + 8.0, _g + 12.9, WSZ_DARK, 0.085, M_GLASS)
-			kit_ledge(u - 1.31, u + 1.31, _g + 7.63, 0.19, WSZ_TRIM, 0.25)
-			kit_pediment(u, 1.38, _g + 14.13, 0.39, WSZ_TRIM, WSZ_TRIM, 0.12)
+			_arch_panel(_w(u, 0.0), _a, _b, 1.1, _g + 13.1, _g + 20.45, WSZ_DARK, 0.085, _lit(u, _g + 13.1))
+			kit_ledge(u - 1.31, u + 1.31, _g + 12.73, 0.19, WSZ_TRIM, 0.25)
+			kit_pediment(u, 1.38, _g + 21.68, 0.39, WSZ_TRIM, WSZ_TRIM, 0.12)
 		_wsz_body_frame()
 
 
@@ -7464,142 +7524,127 @@ func _wsz_roof_face(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 		normal = -normal
 	if c == d:
 		var uv := Vector2(-1.0, -1.0)
-		_tri(a, b, c, normal, WSZ_COPPER, uv, uv, uv, -1.0)
+		_tri(a, b, c, normal, WSZ_ROOF, uv, uv, uv, -1.0)
 	else:
-		_quad(a, b, c, d, normal, WSZ_COPPER)
+		_quad(a, b, c, d, normal, WSZ_ROOF)
 
 
 ## Pitch the copper nave up from its front hip to the ridge and into the transept's north valley.
 func _wsz_nave_roof() -> void:
 	var hip_foot := 1.8
 	var hip_peak := 10.0
-	var ridge_front := _wsz_point(0.0, hip_peak, 26.0)
-	var ridge_crossing := _wsz_point(0.0, 55.95, 26.0)
-	var cheek_end := lerpf(48.3, 55.95, 0.1)
-	var shoulder := lerpf(hip_foot, hip_peak, (21.0 - 17.0) / 9.0)
-	var crest := lerpf(hip_foot, hip_peak, (24.5 - 17.0) / 9.0)
-	var front_left := _wsz_point(-15.5, hip_foot, 17.0)
-	var front_right := _wsz_point(15.5, hip_foot, 17.0)
+	var ridge_front := _wsz_point(0.0, hip_peak, 33.9)
+	var cheek_end := lerpf(48.3, 55.95, 0.3 / 4.8)
+	var shoulder := lerpf(hip_foot, hip_peak, (26.5 - 25.5) / 8.4)
+	var crest := lerpf(hip_foot, hip_peak, (30.0 - 25.5) / 8.4)
+	var front_left := _wsz_point(-15.5, hip_foot, 25.5)
+	var front_right := _wsz_point(15.5, hip_foot, 25.5)
 	_wsz_roof_face(front_left, front_right, ridge_front, ridge_front)
 	for side: float in [-1.0, 1.0]:
 		var u := 15.5 * side
-		_wsz_roof_face(_wsz_point(u, hip_foot, 17.0), _wsz_point(u, cheek_end, 17.0), ridge_crossing, ridge_front)
+		# Split at the transept ridge. The last strip rises behind the octagon.
+		var cut := u * (3.9 / 8.4)
+		var join := Vector3(cut, _g + 30, 55.95)
+		var front := Vector3(cut, _g + 30, lerpf(hip_foot, hip_peak, 4.5 / 8.4))
+		kit_seamed_pitch(Vector3(u, _g + 25.5, hip_foot), Vector3(u, _g + 25.5, cheek_end),
+				front, join, WSZ_ROOF, 1.18)
+		kit_seamed_pitch(front, join, Vector3(0, _g + 33.9, hip_peak), Vector3(0, _g + 33.9, 55.95),
+				WSZ_ROOF, 1.18)
+		_ktri(cut, _g + 30, 0, _g + 30, 0, _g + 33.9, 55.95, WSZ_ROOF)
 		# The smaller copper roof behind the pediment ends where it meets the nave hip.
-		var edge := _wsz_point(10.9 * side, hip_foot, 21.0)
-		var valley := _wsz_point(10.9 * side, shoulder, 21.0)
-		_wsz_roof_face(edge, valley, _wsz_point(0.0, crest, 24.5), _wsz_point(0.0, hip_foot, 24.5))
+		var edge := _wsz_point(10.9 * side, hip_foot, 26.5)
+		var valley := _wsz_point(10.9 * side, shoulder, 26.5)
+		_wsz_roof_face(edge, valley, _wsz_point(0.0, crest, 30.0), _wsz_point(0.0, hip_foot, 30.0))
 		var uv := Vector2(-1.0, -1.0)
 		var normal := Vector3(_a.x * side, 0.0, _a.y * side)
-		_tri(_wsz_point(10.9 * side, hip_foot, 17.0), edge, valley, normal, WSZ_WALL, uv, uv, uv, -1.0)
-		var low := _wsz_point(u, 48.3, 16.0)
-		var high := _wsz_point(u, 48.3, 17.0)
-		var end := _wsz_point(u, cheek_end, 17.0)
+		_tri(_wsz_point(10.9 * side, hip_foot, 25.5), edge, valley, normal, WSZ_WALL, uv, uv, uv, -1.0)
+		var low := _wsz_point(u, 48.3, 25.2)
+		var high := _wsz_point(u, 48.3, 25.5)
+		var end := _wsz_point(u, cheek_end, 25.5)
 		_tri(low, high, end, normal, WSZ_WALL, uv, uv, uv, -1.0)
 
 
 ## Cross the nave ridge with the gabled transept, dressing the two ends in a two-tier order.
 func _wsz_transept() -> void:
-	_wsz_body(-20.8, 20.8, 48.3, 63.6, 16.0)
-	_gable(-20.8, 20.8, 55.95, 7.65, _g + 16.0, 10.0, WSZ_WALL, WSZ_COPPER)
+	_wsz_body(-20.8, 20.8, 48.3, 63.6, 25.2)
+	_gable(-20.8, 20.8, 55.95, 7.65, _g + 25.2, 4.8, WSZ_WALL, WSZ_ROOF)
 	for side: float in [-1.0, 1.0]:
 		var centre := _w(20.8 * side, 55.95)
 		kit_front(centre, centre + _b * side * 15.3)
-		kit_ledge(-7.66, 7.66, _g + 5.08, 0.44, WSZ_TRIM, 0.24)
+		kit_ledge(-7.66, 7.66, _g + 11.08, 0.44, WSZ_TRIM, 0.24)
 		for v: float in [49.1, 52.1, 59.8, 62.8]:
 			var u := (v - 55.95) * side
-			kit_ledge(u - 0.32, u + 0.32, _g + 1.23, 3.85, WSZ_TRIM, 0.26)
-			kit_ledge(u - 0.4, u + 0.4, _g + 5.55, 9.02, WSZ_TRIM, 0.31)
-			kit_ledge(u - 0.47, u + 0.47, _g + 14.57, 0.43, WSZ_TRIM, 0.37)
-		_arch_panel(_w(0.0, 0.0), _a, _b, 1.5, _g + 6.0, _g + 11.5, WSZ_DARK, 0.085, M_GLASS)
+			kit_ledge(u - 0.32, u + 0.32, _g + 1.23, 9.85, WSZ_TRIM, 0.26)
+			kit_ledge(u - 0.4, u + 0.4, _g + 11.55, 12.22, WSZ_TRIM, 0.31)
+			kit_ledge(u - 0.47, u + 0.47, _g + 23.77, 0.43, WSZ_TRIM, 0.37)
+		kit_window(0, _g + 13.8, 6.6, Win.FRAMED, WSZ_TRIM, WSZ_DARK, 1.45)
+		kit_pediment(0, 2.26, _g + 20.84, 1.05, WSZ_TRIM, WSZ_TRIM, 0.53, WSZ_RELIEF, 0.25)
 		kit_face(-0.05)
-		kit_pediment(0.0, 7.65, _g + 15.62, 10.35, WSZ_TRIM, WSZ_TRIM, 0.28)
+		kit_pediment(0.0, 7.65, _g + 24.82, 5.15, WSZ_TRIM, WSZ_TRIM, 0.28)
 		kit_face(0.22)
-		kit_pediment(0.0, 7.31, _g + 16.0, 9.56, WSZ_WALL, WSZ_WALL, 0.045)
+		kit_pediment(0.0, 7.31, _g + 25.2, 4.36, WSZ_WALL, WSZ_WALL, 0.045)
+		for u: float in [-1.46, 1.46]:
+			_kquad(u - 0.33, u + 0.33, _g + 25.55, _g + 26.91, 0.32, WSZ_DARK)
 		_wsz_body_frame()
 
 
-## Sit the windowed crossing drum on a copper skirt through the intersecting roof slopes.
+## The crossing is a solid octagon. Only the smaller lantern above its copper skirt has lights.
 func _wsz_drum() -> void:
-	var centre := _w(0.0, 56.0)
-	var ring := _circle(centre, 5.6, 24)
-	_prism(ring, _g + 18.0, _g + 24.0, WSZ_COPPER, WSZ_NO_CAP, M_STONE)
-	_prism(ring, _g + 24.0, _g + 33.0, WSZ_WALL, WSZ_NO_CAP, M_STONE)
-	kit_ledge_ring(ring, _g + 24.0, 0.32, WSZ_TRIM, 0.12)
-	_wsz_lantern_panels(ring, 3, 0.5, 27.0, 29.9, M_GLASS, 0.28)
-	kit_ledge_ring(ring, _g + 33.0, 0.5, WSZ_TRIM, 0.31)
-	_wsz_dome(centre)
-	_wsz_dome_lantern(centre)
+	var centre := _w(0, 56)
+	var ring := _circle(centre, 6.3, 8)
+	_prism(ring, _g + 24.0, _g + 37.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	for pt in ring:
+		_prism(_circle(pt, 0.32, 6), _g + 28, _g + 37.5, WSZ_TRIM, WSZ_NO_CAP, M_STONE)
+	kit_ledge_ring(ring, _g + 37.12, 0.38, WSZ_TRIM, 0.35)
+	_wsz_ring_stack(centre, 16, [Vector2(6.74, 37.5), Vector2(3.55, 39.0)], WSZ_ROOF)
+	var lantern := _circle(centre, 3.55, 8)
+	_prism(lantern, _g + 38.7, _g + 45.3, WSZ_TRIM, WSZ_TRIM, M_STONE, M_STONE)
+	for i in 8:
+		var a := lantern[i]
+		var b := lantern[(i + 1) % 8]
+		var out := _out(lantern, a, b)
+		_arch_panel((a + b) * 0.5, (b - a).normalized(), out, 0.83, _g + 39.48, _g + 43.58,
+				WSZ_DARK, 0.06, _lit(i, _g + 39.48))
+		_prism(_circle(a, 0.36, 6), _g + 38.65, _g + 44.92, WSZ_WALL, WSZ_NO_CAP, M_STONE)
+	kit_ledge_ring(lantern, _g + 44.92, 0.38, WSZ_TRIM, 0.4)
+	_wsz_ring_stack(centre, 16, [Vector2(3.63, 45.3), Vector2(2.92, 46.42), Vector2(2.61, 46.6),
+			Vector2(2.48, 47.53), Vector2(1.8, 48.5), Vector2(0.22, 49.23)], WSZ_ROOF)
+	_wsz_cross(0, 56, 49.23, 51.0, 0.085, 0.55)
 
 
-## Form the dome from sixteen-sided rings and follow every second seam with a raised rib.
-func _wsz_dome(centre: Vector2) -> void:
-	var profile: Array[Vector2] = [Vector2(5.8, 33.5), Vector2(5.54, 34.62),
-			Vector2(4.65, 36.32), Vector2(3.2, 37.73), Vector2(1.4, 38.5)]
-	_wsz_ring_stack(centre, 16, profile, WSZ_COPPER)
-	var ring := _circle(centre, profile[0].x, 16)
-	for k in range(1, profile.size()):
-		var next := _circle(centre, profile[k].x, 16)
-		for rib in range(0, 16, 2):
-			var p := ring[rib]
-			var q := next[rib]
-			var foot := Vector3(p.x, _g + profile[k - 1].y, p.y)
-			var head := Vector3(q.x, _g + profile[k].y, q.y)
-			var side := Vector3.UP.cross(head - foot).normalized() * 0.06
-			var crest0 := foot + Vector3.UP * 0.06
-			var crest1 := head + Vector3.UP * 0.06
-			# The raised copper fold shares its underside with the dome skin.
-			for edge: Vector3 in [side, -side]:
-				var normal := ((head - foot).cross(crest0 - foot - edge)).normalized()
-				_quad(foot + edge, head + edge, crest1, crest0, normal * signf(normal.y),
-						WSZ_COPPER.lightened(0.11))
-		ring = next
-
-
-## Crown the dome with its octagonal lantern, arched windows, small copper cap and gilt cross.
-func _wsz_dome_lantern(centre: Vector2) -> void:
-	var ring := _circle(centre, 1.4, 8)
-	_prism(_circle(centre, 1.53, 16), _g + 38.5, _g + 38.72, WSZ_TRIM, WSZ_TRIM, M_STONE)
-	_prism(ring, _g + 38.72, _g + 41.5, WSZ_WALL, WSZ_NO_CAP, M_STONE)
-	for k in ring.size():
-		var p := ring[k]
-		var q := ring[(k + 1) % ring.size()]
-		var mid := kit_front(q, p) * 0.5
-		kit_face(0.035)
-		kit_window(mid, _g + 39.05, 1.48, Win.PLAIN, WSZ_TRIM, WSZ_DARK, 0.29)
-		_mode = _lit(mid, _g + 39.05)
-		_arch_cap(_wsz_point(mid, 0.085, 40.53), Vector3(_b.x, 0.0, _b.y), 0.29, 4, WSZ_DARK)
-		_mode = M_STONE
-	_wsz_body_frame()
-	kit_ledge_ring(ring, _g + 41.27, 0.23, WSZ_TRIM, 0.14)
-	_wsz_ring_stack(centre, 8, [Vector2(1.52, 41.5), Vector2(1.15, 42.04), Vector2(0.11, 42.42)], WSZ_COPPER)
-	_wsz_cross(0.0, 56.0, 42.42, 44.0, 0.065, 0.42)
-
-
-## Finish the body after the transept with a lower pitched ridge and a hip over the rear wall.
+## The narrow gable continues beyond two low sacristies with separate grey decks.
 func _wsz_chancel() -> void:
-	_wsz_body(-15.5, 15.5, 63.6, 77.3, 15.0)
-	_wsz_side_bays(15.0, [64.1, 70.45, 76.8], [67.28, 73.62])
-	var ridge_join := _wsz_point(0.0, lerpf(55.95, 63.6, 0.2), 24.0)
-	var ridge_back := _wsz_point(0.0, 71.0, 24.0)
-	for side: float in [-1.0, 1.0]:
-		var u := 15.5 * side
-		_wsz_roof_face(_wsz_point(u, 63.6, 15.0), _wsz_point(u, 77.3, 15.0), ridge_back, ridge_join)
-	_wsz_roof_face(_wsz_point(-15.5, 77.3, 15.0), _wsz_point(15.5, 77.3, 15.0), ridge_back, ridge_back)
-
-
-## Close the sanctuary's low rear projection with stone walls and a small copper hip.
-func _wsz_sanctuary() -> void:
-	# Flat UVs keep the large rear slab in the monument palette without patterned windows.
-	_mode = M_MONUMENT
-	_quad(_wsz_point(-7.1, 80.4, -1.2), _wsz_point(6.6, 80.4, -1.2),
-			_wsz_point(6.6, 80.4, 10.0), _wsz_point(-7.1, 80.4, 10.0),
-			Vector3(_b.x, 0.0, _b.y), WSZ_WALL)
-	_mode = M_STONE
-	for u: float in [-7.1, 6.6]:
-		_wall(_w(u, 77.3), _w(u, 80.4), _g - 1.2, _g + 10.0, _a * signf(u), WSZ_WALL)
-	_ubox(-7.25, 6.75, 77.35, 80.55, _g - 1.21, _g + 1.2, WSZ_BASE, M_STONE, WSZ_BASE)
-	kit_ledge_ring(_urect(-7.1, 6.6, 77.51, 80.4), _g + 9.62, 0.38, WSZ_TRIM, 0.16)
-	_hip(-0.25, 78.85, 7.01, 1.71, _g + 10.0, 2.0, WSZ_COPPER)
+	_wsz_body(-7.1, 7.1, 63.6, 80.4, 25.15)
+	var u_axis := _a
+	_a = _b
+	_b = -u_axis
+	_gable(80.4, 56.0, 0, 7.1, _g + 25.15, 4.85, WSZ_WALL, WSZ_ROOF, false)
+	_wsz_body_frame()
+	kit_face(80.4)
+	for u: float in [-1.46, 1.46]:
+		_kquad(u - 0.36, u + 0.36, _g + 25.58, _g + 26.91, 80.49, WSZ_DARK)
+	kit_pediment(0, 4.15, _g + 19.1, 1.45, WSZ_TRIM, WSZ_WALL, 0.3)
+	kit_face(0)
+	for side: float in [-1, 1]:
+		var roof := _rect(side * 11.3, 70.45, 4.2, 6.85)
+		_prism(roof, _g - 1.2, _g + 16.45, WSZ_WALL, Color("#87857c"), M_STONE, M_STONE)
+		kit_ledge_ring(roof, _g + 16.16, 0.29, WSZ_TRIM, 0.22)
+		_lbox(11.3 * side, 69, 1.05, 1.34, _g + 16.45, _g + 16.76, WSZ_TRIM, M_STONE, WSZ_DARK)
+		var pt := _w(7.1 * side, 70.45)
+		var out := _a * side
+		_mode = _lit(side, _g + 16.5)
+		_arch_cap(Vector3(pt.x, _g + 16.5, pt.y) + Vector3(out.x, 0, out.y) * 0.09,
+				Vector3(out.x, 0, out.y), 2.52, 10, WSZ_DARK)
+		_mode = M_STONE
+		# The eastern sacristy has two smaller openings flanking the tall centre (h270).
+		kit_front_out(_w(15.5 * side, 63.6), _w(15.5 * side, 77.3), out)
+		kit_ledge(0, 13.7, _g + 5.4, 0.39, WSZ_TRIM, 0.28)
+		kit_window(6.85, _g + 6.4, 5.32, Win.FRAMED, WSZ_TRIM, WSZ_DARK, 1.02)
+		for u: float in [1.95, 11.75]:
+			kit_window(u, _g + 6.57, 2.31, Win.PLAIN, WSZ_TRIM, WSZ_DARK, 0.58)
+		if side < 0:
+			kit_pediment(6.85, 1.77, _g + 12.3, 0.84, WSZ_TRIM, WSZ_TRIM, 0.34)
+		_wsz_body_frame()
 
 
 ## Run five open arches out from a tower, with a paved gallery behind the rusticated piers.
@@ -7619,6 +7664,9 @@ func _wsz_arcade(side: float) -> void:
 		var left := maxf(u - 0.55, u0)
 		var right := minf(u + 0.55, u1)
 		_ubox(left, right, WSZ_FACE, 0.82, _g + 0.03, _g + 7.18, WSZ_WALL)
+	# The arches show on the church's side too, over the parked cars (3D Tiles from the south).
+	for bay in 5:
+		_arch_panel(_w(u0 + 2.0 + 4.0 * bay, 4.5), _a, _b, 1.35, _g + 0.35, _g + 6.2, WSZ_DARK, 0.05, M_STONE)
 	var canopy := _urect(u0 - 0.08, u1 + 0.08, -0.18, 4.61)
 	_soffit(canopy, _g + 7.2, WSZ_WALL)
 	kit_front(WSZ, WSZ + WSZ_U * 20.0)
@@ -7635,7 +7683,9 @@ func _wsz_arcade(side: float) -> void:
 			var y := 0.26 + 1.14 * band
 			kit_ledge(left + 0.035, right - 0.035, _g + y, 0.95, WSZ_TRIM, 0.094)
 	_wsz_body_frame()
+	_flood = false
 	_hip((u0 + u1) * 0.5, 2.23, 10.17, 2.47, _g + 8.0, 1.5, WSZ_COPPER)
+	_flood = true
 	_collide(_urect(u0, u1, 0.0, 4.5))
 
 

@@ -208,7 +208,7 @@ try {
 		const res = await page.evaluate(([la, lo, h, hd, p, r, l, t, f]) => window.shoot(la, lo, h, hd, p, r, l, t, f),
 			[lat, lon, v.aim ?? aim, v.heading, v.pitch, v.range, label, timeoutMs, v.far ?? 0]);
 		const file = join(out, `${slug}_${v.name}.png`);
-		await page.screenshot({ path: file });
+		await page.screenshot({ path: file, timeout: 180000 });
 		appendFileSync(join(out, "SOURCES.md"), `- ${day} ${slug}_${v.name}.png: Google Photorealistic 3D Tiles (Map Tiles API), live render, `
 			+ `target ${lat.toFixed(6)},${lon.toFixed(6)} ground ${ground.toFixed(1)} m, heading ${v.heading.toFixed(0)}, pitch ${v.pitch}, range ${v.range.toFixed(0)} m`
 			+ `${res.settled ? "" : ", TIMED OUT (partly loaded)"}. Reference only: not committed, shipped, traced or textured.\n`);
