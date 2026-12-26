@@ -10,7 +10,7 @@ extends SceneTree
 ## - R4 a circle counts: only to the left, only all the way, and never by driving straight past again and again; a barrel touched costs once; the way back stays on the circle;
 ## - R5 off is off: left in every way there is, the player has their own car with its own handling at the start, the parked cars,
 ##   the city's scenes, the streets, the camera and the save are as before; the best time is kept once, for its view;
-## - R6 beside the closed races: each its own flag, button, row and words; the rally is every player's after the opening, the closed races only DEV's.
+## - R6 beside the closed races: each its own flag, button, row and words; the rally is every player's after the opening (rally.gd FOR_ALL), the closed races only DEV's.
 ##   godot --headless --path game --script res://tools/check_rally.gd
 ## Prints "check_rally: OK (...)" or the problems (exit 1). `-- --grips=0.3,0.5,0.8`: only the stage driven by drivers who use so much
 ## of the tyres in the bends, a row each (how the medals' times were set).
@@ -494,7 +494,7 @@ func _street(row: Dictionary) -> void:
 	for x: Node in [a, b]:
 		x.opening_settled = func() -> bool: return true
 		x._idle_tick(1.0)
-	_expect(a.quest_entries().size() == 1 and b.quest_entries().is_empty(), "R6 %s: without DEV's switch a player has the rally and no closed race" % id)
+	_expect(a.quest_entries().size() == int(Rally.FOR_ALL) and b.quest_entries().is_empty(), "R6 %s: without DEV's switch a player has the rally only if it is FOR_ALL, and no closed race" % id)
 	a.settings.race_spots = true
 	b.settings = a.settings
 	for x: Node in [a, b, a, b]:

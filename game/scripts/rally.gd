@@ -21,6 +21,9 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 
 const CAR := "rajdowka"
 const KEEP := "rally"
+## The rally is every player's (F 2026-12-26, after a phone speed test). False: only with DEV's "Races on the map", as the
+## closed races.
+const FOR_ALL := true
 ## A barrel touched costs this, a clean slide gives this (s); so many bends count between
 ## two barrels (so the way down has its own to win), and one slide round each barrel.
 const HIT_COST := 3.0
@@ -131,9 +134,8 @@ func _name_it() -> void:
 	tag = "rally"
 
 
-## The rally is every player's (F 2026-12-26), the closed races are still DEV's ("Races on the map").
 func _spots_on() -> bool:
-	return bool(opening_settled.call())
+	return bool(opening_settled.call()) if FOR_ALL else super()
 
 
 func _table() -> Array:
