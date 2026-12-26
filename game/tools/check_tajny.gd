@@ -90,6 +90,7 @@ const READ_PATH := [
 	["tajny_klient", "via_done"], ["tajny_klient", "st_race"], ["tajny_klient", "race_passed"], ["tajny_klient", "race_near"],
 	["tajny_klient", "race_won"], ["tajny_klient", "kemal_cry"], ["tajny_klient", "result_title"], ["tajny_klient", "badge_gold"],
 	["tajny_klient", "radio"], ["tajny_klient", "next_title"], ["tajny_klient", "next_body"], ["tajny_klient", "btn_play"],
+	["tajny_klient", "heli_next_body"], ["tajny_klient", "heli_next_free"],
 	["tajny_klient", "btn_drive"],
 ]
 
@@ -1590,6 +1591,8 @@ func _helicopter_promise() -> void:
 		_expect(hud.button_words == PackedStringArray(["LECĘ!|FLY NOW", "GRAJ 2/7|PLAY 2/7", "WSZYSTKIE ZADANIA|ALL QUESTS"])
 				and bool(hud.card_ticket.get("gold", false)) and hud.card_close() == 3,
 				"the card that opens the helicopter flies first: %s, ✕ %d" % [hud.button_words, hud.card_close()])
+		_expect(hud.body_en.contains("Free flight") and hud.body.contains("wolny lot"),
+				"the card that opens the helicopter says it is free flight: %s" % hud.body_en)
 		if answer == 3:
 			hud.press_card_close()
 		else:

@@ -9146,6 +9146,8 @@
     ["Miasto już gada.\nRozdział %d/%d: %s.\n%s czeka pod HISTORIĄ.", "The city's talking.\nChapter %d/%d: %s.\nFind %s in STORY.", {"only": "next_body"}],
     ["Miasto już gada. Jeździj, Warszawa sama cię znajdzie.", "The city's talking. Just drive, Warsaw will find you.", {"only": "next_free"}],
     ["HELI ODBLOKOWANY", "HELICOPTER UNLOCKED", {"only": "heli_open"}],
+    ["Teraz wolny lot: leć, gdzie chcesz.\nRozdział %d/%d: %s.\n%s czeka pod HISTORIĄ.", "Free flight now: go where you like.\nChapter %d/%d: %s.\nFind %s in STORY.", {"only": "heli_next_body"}],
+    ["Teraz wolny lot: leć, gdzie chcesz. Warszawa sama cię znajdzie.", "Free flight now: go where you like. Warsaw will find you.", {"only": "heli_next_free"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "btn_play"}],
     ["LECĘ!", "FLY NOW", {"only": "btn_fly"}],
