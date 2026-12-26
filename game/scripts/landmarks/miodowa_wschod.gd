@@ -7,7 +7,10 @@ const MW_GLASS := Color("#454951")
 const MW_CREAM := Color("#f1e9da")
 const MW_COPPER := Color("#7fa58f")
 const MW_DORMER := Color("#83928a")
-const MW_BR_PINK := Color("#e3b3a5")
+const MW_BR_WALL := Color("#f0e3bd")
+const MW_BR_PINK := Color("#d99c8d")
+const MW_BR_STONE := Color("#aaa598")
+const MW_BR_LEAD := Color("#565c5a")
 const MW_BR_YARD := Color("#d9b98a")
 const MW_BR_TILE := Color("#a8513f")
 const MW_SZ_WHITE := Color("#f2efe6")
@@ -337,7 +340,7 @@ func _mw_trapezoid(a: Vector2, b: Vector2, out: Vector2, low: Vector2, high: Vec
 func _mw_wall_colour(key: String, p: Vector2, out: Vector2) -> Color:
 	match key:
 		"branickich":
-			return MW_BR_PINK if _mw_bran_street(p, out) else MW_BR_YARD
+			return MW_BR_WALL if _mw_bran_street(p, out) else MW_BR_YARD
 		"szaniawski":
 			return MW_SZ_WHITE
 		"mlodziejowski":
@@ -562,8 +565,8 @@ func _mw_rooflight(patches: Array, p: Vector2, size: Vector2, frame: Color, glas
 # Pałac Branickich. The street range and two hipped returns share valleys. The south
 # pavilion has its own lower eave. The shallow central break is the courtyard portico.
 func _mw_bran_street(p: Vector2, out: Vector2) -> bool:
-	return (p.y < 1.0 and out.y < -0.6) or p.y > 57.4 or (p.x > 48.0 and out.x > 0.6) \
-			or (p.x < 0.3 and out.x < -0.6)
+	return (p.y < 1.0 and out.y < -0.6) or p.y > 57.4 or (p.y < 17.0 and (p.x > 48.0 and out.x > 0.6 \
+			or p.x < 0.3 and out.x < -0.6))
 
 
 func _mw_branickich(raw: PackedVector2Array) -> void:
@@ -589,9 +592,9 @@ func _mw_branickich(raw: PackedVector2Array) -> void:
 		var width := _mw_front(world, i)
 		if width < 1.45:
 			continue
-		var trim := MW_CREAM if street else Color("#b4aca0")
+		var trim := MW_BR_PINK if street else Color("#b4aca0")
 		var eave := 10.8 if p.x < 50.3 else 10.15
-		_mw_cornice(width, eave, trim, i == 0)
+		_mw_cornice(width, eave, MW_CREAM, i == 0)
 		kit_ledge(0.15, width - 0.15, _g + 1.0, 0.36, trim.darkened(0.18), 0.075)
 		if i == 0:
 			_mw_bran_miodowa(width)
@@ -610,28 +613,51 @@ func _mw_branickich(raw: PackedVector2Array) -> void:
 			_mw_vase(width - 0.70, 0.02, _g + eave - 0.16, trim)
 	_mw_frame(raw[12])
 	for u: float in [7.2, 18.4, 29.9, 41.6, 53.0]:
-		_mw_dormer(roof, Vector2(u, 1.85), Vector2.UP, Vector3(1.58, 1.65, 2.55),
-				MW_CREAM, MW_BR_TILE, MWDormer.SCROLL)
+		_mw_dormer(roof, Vector2(u, 1.85), Vector2.UP, Vector3(1.7, 2.0, 2.7),
+				MW_BR_STONE, MW_BR_LEAD, MWDormer.SCROLL)
 	for u: float in [-0.9, 2.9, 6.6, 40.1, 44.2, 48.4]:
 		_mw_dormer(roof, Vector2(u, 56.50), Vector2.DOWN, Vector3(1.32, 1.41, 2.30),
 				MW_CREAM, MW_BR_TILE, MWDormer.GABLE)
 
 
+## The street front: cream plaster, pink pilasters and frames only in the end and middle bays,
+## a stone balustrade with groups of figures over a strip of tiles (photo of 2017, 3D view).
 func _mw_bran_miodowa(width: float) -> void:
 	var cols := _mw_cols(width, 21, 0.56, 0.23)
 	for i in cols.size():
 		var u: float = cols[i]
+		var rich := i < 3 or i > 17 or (i > 7 and i < 13)
 		if i == 10:
-			kit_door(u, _g + 1.85, 3.7, 1.15, MW_CREAM, Color("#522b24"), true)
-			kit_balcony(u, _g + 6.18, 1.62, Balcony.IRON, Color("#4f4945"), MW_CREAM, 0.67)
+			kit_door(u, _g + 1.85, 3.7, 1.15, MW_BR_STONE, Color("#3a2c2a"), true)
 		else:
-			kit_casement(u, _g + 2.77, 1.68, 0.49, MW_CREAM, MW_GLASS, Bars.MULLION)
-		kit_casement(u, _g + 6.16, 2.25, 0.54, MW_CREAM, MW_GLASS, Bars.TEE, true, MW_CREAM.darkened(0.06))
-		if i < cols.size() - 1:
-			kit_pilaster((u + float(cols[i + 1])) * 0.5, _g + 1.38, _g + 10.22, MW_CREAM, 0.39)
+			kit_casement(u, _g + 2.3, 2.75, 0.54, MW_BR_PINK, MW_GLASS, Bars.GRID)
+		kit_casement(u, _g + 6.5, 2.1, 0.5, MW_CREAM, MW_GLASS, Bars.TEE, true, MW_BR_PINK)
+		if i in [1, 8, 10, 12, 19]:
+			kit_balcony(u, _g + 6.18, 0.95, Balcony.IRON, Color("#3d3b3a"), MW_BR_STONE, 0.62)
+		if i < cols.size() - 1 and rich:
+			kit_pilaster((u + float(cols[i + 1])) * 0.5, _g + 1.38, _g + 10.22, MW_BR_PINK, 0.62)
 	kit_ledge(0.36, width - 0.36, _g + 10.86, 0.115, MW_BR_TILE, 0.31)
-	for u: float in _mw_cols(width, 11, 0.38):
-		_mw_vase(u, 0.12, _g + 10.99, MW_CREAM)
+	# The balustrade: a base, dark gaps behind square posts, a rail.
+	_kbox(0.3, width - 0.3, -0.1, 0.16, _g + 11.0, _g + 11.25, MW_BR_STONE)
+	_kbox(0.3, width - 0.3, -0.02, 0.08, _g + 11.25, _g + 11.85, MW_BR_STONE.darkened(0.42))
+	_kbox(0.3, width - 0.3, -0.1, 0.16, _g + 11.85, _g + 12.02, MW_BR_STONE.lightened(0.08))
+	for k in 60:
+		_kquad(0.72 + (width - 1.5) * k / 59.0 - 0.2, 0.72 + (width - 1.5) * k / 59.0 + 0.2,
+				_g + 11.25, _g + 11.85, 0.115, MW_BR_STONE)
+	for u: float in [3.4, 12.9, 24.2, 26.6, 33.2, 35.6, 47.0, 56.6]:
+		_mw_figure(u, u in [24.2, 35.6])
+
+
+## A stone figure on the balustrade's post; `group` adds a second one, sitting.
+func _mw_figure(u: float, group: bool) -> void:
+	_lbox(u, 0.03, 0.42, 0.34, _g + 11.0, _g + 12.2, MW_BR_STONE)
+	for one: Vector3 in ([Vector3(-0.18, 1.0, 1.0), Vector3(0.36, 0.62, 0.86)] if group else [Vector3(0, 1.0, 1.0)]):
+		var at := _w(u + one.x, 0.03)
+		var y := _g + 12.2
+		var col := MW_BR_STONE.darkened(0.12)
+		_frustum(_circle(at, 0.34 * one.z, 6), y, _circle(at, 0.2 * one.z, 6), y + 1.05 * one.y, col)
+		_frustum(_circle(at, 0.3 * one.z, 6), y + 1.05 * one.y, _circle(at, 0.12, 6), y + 1.5 * one.y, col.lightened(0.05))
+		_pyramid(_circle(at, 0.17, 6), y + 1.5 * one.y, y + 1.5 * one.y + 0.34, col)
 
 
 func _mw_bran_portico(width: float) -> void:
@@ -763,7 +789,7 @@ func _mw_mlodziejowski(raw: PackedVector2Array) -> void:
 func _mw_ml_street_head(width: float) -> void:
 	_mw_plain(width, 3, [2.75, 6.27], 1.14, 2.0, MW_CREAM.lightened(0.11))
 	kit_face(0.18)
-	_mw_segment(width * 0.5, width * 0.40, _g + 11.00, 1.75, MW_ML_CREAM, MW_COPPER)
+	_mw_segment(width * 0.5, width * 0.40, _g + 11.00, 1.75, MW_ML_CREAM, MW_CREAM.darkened(0.06))
 	kit_face(0.0)
 
 
