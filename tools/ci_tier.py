@@ -174,7 +174,7 @@ STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
     "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "closedrace": 75, "filmstreet": 10, "rally": 30, "wedding": 60, "devflags": 30,
-    "drift": 20, "drift-event": 90, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
+    "drift": 20, "drift-event": 90, "drift-tracks-a": 100, "drift-tracks-b": 150, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
     "opening-drive": 40, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
     "raceplanner": 57, "rivals": 42, "sites": 110, "tapczan": 20, "turntable": 45,
     # the map groups split in parts

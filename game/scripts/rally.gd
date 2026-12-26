@@ -23,7 +23,7 @@ const CAR := "rajdowka"
 const KEEP := "rally"
 ## True: the rally is every player's once the opening is done (F 2026-12-26: after a phone speed test). False: only with DEV's
 ## "Races on the map", as the closed races.
-const FOR_ALL := false
+const FOR_ALL := true
 ## A barrel touched costs this, a clean slide gives this (s); so many bends count between
 ## two barrels (so the way down has its own to win), and one slide round each barrel.
 const HIT_COST := 3.0
@@ -224,7 +224,7 @@ func _set_grid() -> bool:
 	_close_town()
 	_scene.seen_from(_from_above)
 	_scene.visible = _dressed
-	_lend(_own_view())
+	_lend(_race_view())
 	_race_hud(true)
 	_give_car()
 	stars = 0

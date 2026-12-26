@@ -1137,6 +1137,9 @@ func _step(dt: float) -> void:
 				# A small push back off the wall (out of corners too).
 				vel += n * minf(lost * WALL_PUSH, 1.2)
 		_contact = 0.25
+		# Let go of this tick's collision objects, so get_slide_collision may reuse its own next
+		# tick instead of making new ones (audit note on #2147).
+		_slide_hits.fill(null)
 	else:
 		vel = velocity
 		_impact_cooldown = 0.0

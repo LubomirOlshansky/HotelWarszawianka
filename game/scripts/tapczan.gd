@@ -179,6 +179,14 @@ func quest_entry() -> Dictionary:
 	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), door(), AMBER)
 
 
+## START on the map (play_start.gd): straight in, the pill is for a player who drove here. False when a run is on.
+func go_in() -> bool:
+	if phase != Phase.IDLE:
+		return false
+	start()
+	return true
+
+
 # --- idle: the ring and the pill -----------------------------------------------------------------
 
 func _idle_tick(dt: float) -> void:
