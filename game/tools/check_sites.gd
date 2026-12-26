@@ -2149,17 +2149,20 @@ func _check_zones(marks, data: Dictionary) -> void:
 		"astoria": [Vector2(-729, 98), Vector2(-693, 75), Vector2(-659, 70), Vector2(-746, 96)],
 		"centrum_jasna": [Vector2(-857.14, -141.89), Vector2(-864, -159), Vector2(-871, -148)],
 		"hotel_mazowiecki": [Vector2(-720.79, -381.52), Vector2(-728, -382), Vector2(-715, -383)],
+		# The hotel's two neighbours in the row have models of their own.
+		"mazowiecka_12": [Vector2(-734.66, -419.75)],
+		"mazowiecka_6_8": [Vector2(-727, -352)],
 	}
 	var row207_neighbours := {
 		"astoria": [Vector2(-724.83, 56.71), Vector2(-678.08, 122.88), Vector2(-653.17, 114.66)],
 		"centrum_jasna": [Vector2(-882.25, -111.92)],
-		"hotel_mazowiecki": [Vector2(-734.66, -419.75), Vector2(-687.13, -394.98), Vector2(-727, -352)],
+		"hotel_mazowiecki": [Vector2(-687.13, -394.98)],
 	}
 	for key: String in row207_replacements:
 		for at: Vector2 in row207_replacements[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the run or outline at %s is not fully replaced by its model" % [key, at])
-		for at: Vector2 in row207_neighbours[key]:
+		for at: Vector2 in row207_neighbours.get(key, []):
 			if marks.replaces(at) or _host_at(marks, at, {}).get("key") == key:
 				problems.append("%s: the neighbouring run at %s would be dropped" % [key, at])
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_306124863", "pf_b11867"]):
