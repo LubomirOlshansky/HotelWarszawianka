@@ -586,14 +586,12 @@ func _build_ui(host: Node) -> void:
 	_button.add_theme_font_override("font", UiKit.font_for(700))
 	_button.add_theme_font_size_override("font_size", roundi(34 * pt))
 	for state: String in ["normal", "hover", "pressed"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("#ff2f4f") if state != "pressed" else Color("#c81f3a")
-		box.set_corner_radius_all(roundi(18 * pt))
-		box.set_content_margin_all(18 * pt)
+		var red := UiKit.ALERT if state != "pressed" else UiKit.ALERT.darkened(0.2)
+		var box := UiKit.box(red, red, pt, 18.0, 1.0, 18.0)
 		box.content_margin_left = 44 * pt
 		box.content_margin_right = 44 * pt
 		_button.add_theme_stylebox_override(state, box)
-	_button.add_theme_color_override("font_color", Color.WHITE)
+	_button.add_theme_color_override("font_color", UiKit.ON_ALERT)
 	_ui.add_child(_button)
 	_button.reset_size()
 	_button.position = Vector2((screen.x - _button.size.x) * 0.5, screen.y - _button.size.y - 34 * pt)
@@ -602,7 +600,7 @@ func _build_ui(host: Node) -> void:
 	_skip.text = words["skip"]
 	_skip.add_theme_font_override("font", UiKit.font_for(500))
 	_skip.add_theme_font_size_override("font_size", roundi(14 * pt))
-	_skip.add_theme_color_override("font_outline_color", Color("#1b1822"))
+	_skip.add_theme_color_override("font_outline_color", UiKit.ON_ALERT)
 	_skip.add_theme_constant_override("outline_size", roundi(5 * pt))
 	_skip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_skip)

@@ -6,6 +6,7 @@ extends SceneTree
 ## Run after a change of the rig's figures or of the set below:
 ##   godot --headless --path game --script res://tools/bake_rave_party.gd
 
+const Fakes := preload("res://tools/fakes.gd")
 const OUT := "res://art/rave/party.res"
 const Models := preload("res://scripts/models.gd")
 
@@ -25,14 +26,6 @@ const RIVER := -1.7
 
 var rig: GDScript
 var rng := RandomNumberGenerator.new()
-
-
-## A flat bank for the rig's builders: they ask the map for the ground's height.
-class Bank:
-	extends Node
-
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
 
 
 func _init() -> void:
@@ -167,7 +160,7 @@ func _packed(m: ArrayMesh) -> ArrayMesh:
 
 func _stage(art: RavePartyArt) -> void:
 	var show: Node3D = rig.new()
-	var bank := Bank.new()
+	var bank := Fakes.FlatMap.new()  # the rig asks it for the ground's height
 	show.set("spec", {"at": [0, 0]})
 	show.set("_map", bank)
 	show.call("_build_stage")
