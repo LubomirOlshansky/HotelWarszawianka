@@ -690,6 +690,26 @@ func kit_seamed_pitch(eave_a: Vector3, eave_b: Vector3, ridge_a: Vector3, ridge_
 	_mode = keep
 
 
+## A roof face bounded by eave, ridge and valley vertices in the local plan, with absolute heights.
+func kit_pitch_polygon(points: PackedVector3Array, copper: Color) -> void:
+	var plan := PackedVector2Array()
+	for p in points:
+		plan.append(Vector2(p.x, p.z))
+	var indices := Geometry2D.triangulate_polygon(plan)
+	var keep := _mode
+	_mode = M_STONE
+	var uv := Vector2(-1.0, -1.0)
+	for i in range(0, indices.size(), 3):
+		var corners := PackedVector3Array()
+		for j in 3:
+			var p := points[indices[i + j]]
+			var at := _w(p.x, p.z)
+			corners.append(Vector3(at.x, p.y, at.y))
+		var n := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
+		_tri(corners[0], corners[1], corners[2], n if n.y > 0.0 else -n, copper, uv, uv, uv, -1.0)
+	_mode = keep
+
+
 ## A low framed skylight follows a roof pitch in local plan. The centre stores the roof
 ## height at its centre, and the gradient gives the vertical rise per metre in u and v.
 func kit_pitch_rooflight(centre: Vector3, size: Vector2, gradient: Vector2,
@@ -920,6 +940,35 @@ func kit_scalloped_line(u0: float, u1: float, y: float, count: int, colour: Colo
 			var b := Vector2(start + span * t, y - span * 0.24 * sin(PI * t))
 			kit_edge_line(a, b, colour, 0.078, M_NIGHT_LAMP)
 			a = b
+
+
+## A thin paved patch. Clip each tile to the local plan so a court can follow the terrain
+## without a level slab above it. The tile colour varies slightly between groups of setts.
+func kit_terrain_paving(plan: PackedVector2Array, colour: Color) -> void:
+	const SIZE := 3.0
+	var bounds := Rect2(plan[0], Vector2.ZERO)
+	for p in plan:
+		bounds = bounds.expand(p)
+	var keep := _mode
+	_mode = M_STONE
+	var uv := Vector2(-1.0, -1.0)
+	for j in range(floori(bounds.position.y / SIZE), ceili(bounds.end.y / SIZE)):
+		for i in range(floori(bounds.position.x / SIZE), ceili(bounds.end.x / SIZE)):
+			var a := Vector2(i, j) * SIZE
+			var tile := PackedVector2Array([a, a + Vector2(SIZE, 0), a + Vector2(SIZE, SIZE), a + Vector2(0, SIZE)])
+			var tint := colour.darkened(0.035 * _hash01(i, j))
+			for piece in Geometry2D.intersect_polygons(plan, tile):
+				var idx := Geometry2D.triangulate_polygon(piece)
+				var vertices := PackedVector3Array()
+				for p in piece:
+					var at := _wl(p)
+					vertices.append(Vector3(at.x, map.terrain_height(at.x, at.y) + 0.08, at.y))
+				for k in range(0, idx.size(), 3):
+					var p := vertices[idx[k]]
+					var q := vertices[idx[k + 1]]
+					var r := vertices[idx[k + 2]]
+					_tri(p, q, r, Vector3.UP, tint, uv, uv, uv, -1.0, false)
+	_mode = keep
 
 
 ## A feathered night wash on existing paving. Each section follows the terrain at its corners.
@@ -1401,6 +1450,29 @@ func kit_wall(u0: float, u1: float, y0: float, y1: float, col: Color) -> void:
 	_kbox(u0, u1, _face - 0.4, _face, y0, y1, col)
 
 
+## A single wall face that closes a raked eave or height step. Heights at each end are absolute.
+func kit_wall_profile(u0: float, u1: float, low: Vector2, high: Vector2, col: Color) -> void:
+	var a := _w(u0, _face)
+	var b := _w(u1, _face)
+	var al := Vector3(a.x, low.x, a.y)
+	var ah := Vector3(a.x, high.x, a.y)
+	var bl := Vector3(b.x, low.y, b.y)
+	var bh := Vector3(b.x, high.y, b.y)
+	var n := Vector3(_b.x, 0.0, _b.y)
+	var ua := Vector2(u0, low.x - _g)
+	var ub := Vector2(u1, low.y - _g)
+	var uc := Vector2(u1, high.y - _g)
+	var ud := Vector2(u0, high.x - _g)
+	var top := maxf(high.x, high.y) - _g
+	var keep := _mode
+	_mode = M_STONE
+	if high.y - low.y > 0.001:
+		_tri(al, bl, bh, n, col, ua, ub, uc, top)
+	if high.x - low.x > 0.001:
+		_tri(al, bh, ah, n, col, ua, uc, ud, top)
+	_mode = keep
+
+
 ## Rustication: a groove line (3 cm proud, 9 cm tall, in `col` darkened) every `step` metres of
 ## height between y0 and y1 (absolute), from u0 to u1.
 func kit_bands(u0: float, u1: float, y0: float, y1: float, step: float, col: Color) -> void:
@@ -1880,7 +1952,8 @@ func kit_shop_pane(u: float, y0: float, y1: float, hw: float, joinery: Color, gl
 
 ## A door leaf at u, foot at y (absolute), `h` tall and 2 * `hw` wide in `leaf`, in a surround of
 ## `trim`: a flat head, or when `arched` a round head with a keystone (`h` then counts the arch).
-func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color, arched := false) -> void:
+func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color, arched := false,
+		fanlight := Color.TRANSPARENT) -> void:
 	var f := _face
 	if not arched:
 		_kbox(u - hw, u + hw, f - 0.01, f + 0.05, y, y + h, leaf)
@@ -1891,6 +1964,8 @@ func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color,
 	_arch_panel(at, _a, _b, hw + 0.15, y, spring, trim, 0.03, M_STONE)
 	_arch_panel(at, _a, _b, hw, y, spring, leaf, 0.07, M_STONE)
 	_kbox(u - 0.18, u + 0.18, f - 0.02, f + 0.12, y + h + 0.02, y + h + 0.32, trim)
+	if fanlight.a > 0.0:
+		_arch_panel(at, _a, _b, hw - 0.10, spring + 0.035, spring + 0.035, fanlight, 0.11, M_PAVILION)
 
 
 ## A balcony at u on the storey whose sill is at y (absolute), 2 * `hw` wide and `depth` out of
@@ -4190,6 +4265,63 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color) -> void:
 	_kbox(u - hw, u + hw, _face + 0.01, _face + depth, y, y + 0.18, col)
 	kit_shade(u - hw, u + hw, y, 0.5, wall)
+
+
+## A run of tapering brackets beneath a projecting cornice or canopy. Centres are in the current
+## front. The bracket's upper arm reaches out from the face, with a tall foot against the wall.
+func kit_corbel_run(cols: Array, y: float, depth: float, col: Color) -> void:
+	var hw := 0.11
+	var drop := minf(0.82, depth * 0.62)
+	var keep := _mode
+	_mode = M_STONE
+	for u: float in cols:
+		var a := _w(u - hw, _face + 0.01)
+		var b := _w(u + hw, _face + 0.01)
+		var c := _w(u - hw, _face + depth)
+		var d := _w(u + hw, _face + depth)
+		var heel_l := Vector3(a.x, y - drop, a.y)
+		var heel_r := Vector3(b.x, y - drop, b.y)
+		var tip_l := Vector3(c.x, y, c.y)
+		var tip_r := Vector3(d.x, y, d.y)
+		var along := Vector3(_a.x, 0.0, _a.y)
+		var uv := Vector2(-1.0, -1.0)
+		_tri(heel_l, tip_l, Vector3(a.x, y, a.y), -along, col, uv, uv, uv, -1.0)
+		_tri(heel_r, tip_r, Vector3(b.x, y, b.y), along, col, uv, uv, uv, -1.0)
+		_quad(heel_l, heel_r, tip_r, tip_l, (heel_r - heel_l).cross(tip_l - heel_l).normalized(), col)
+	_mode = keep
+
+
+## A shallow metal entrance canopy raked down from the wall, with fascia, soffit and shade.
+func kit_sloped_canopy(u0: float, u1: float, y: float, depth: float, col: Color, wall: Color,
+		fascia := Color.TRANSPARENT) -> void:
+	var v := _face + depth
+	var a := _w(u0, _face + 0.01)
+	var b := _w(u1, _face + 0.01)
+	var c := _w(u1, v)
+	var d := _w(u0, v)
+	var rise := depth * 0.21
+	var thick := Vector3.UP * 0.16
+	var p := Vector3(a.x, y + rise, a.y)
+	var q := Vector3(b.x, y + rise, b.y)
+	var r := Vector3(c.x, y, c.y)
+	var s := Vector3(d.x, y, d.y)
+	var n := (q - p).cross(s - p).normalized()
+	var keep := _mode
+	_mode = M_STONE
+	_quad(p + thick, q + thick, r + thick, s + thick, -n, col)
+	_quad(p, q, r, s, n, col.darkened(0.20))
+	var out := Vector3(_b.x, 0.0, _b.y)
+	if fascia.a > 0.0:
+		var line := thick * 0.67
+		_quad(s, r, r + line, s + line, out, fascia)
+		_quad(s + line, r + line, r + thick, s + thick, out, PAL_WHITE_STONE)
+	else:
+		_quad(s, r, r + thick, s + thick, out, col)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	_quad(p, s, s + thick, p + thick, -along, col)
+	_quad(q, r, r + thick, q + thick, along, col)
+	kit_shade(u0, u1, y + rise, 0.46, wall)
+	_mode = keep
 
 
 ## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.

@@ -1702,3 +1702,4 @@ bracka16
 aleje30_32
 aleje21_33
 aleje11_19
+urzad_miar

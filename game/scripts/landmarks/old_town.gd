@@ -2705,12 +2705,8 @@ const BANK_COLUMN := Color("#f1ede3")     # crisp ivory-white columns and trim (
 const BANK_TRIM := Color("#eee6d2")       # pale limestone cornices, surrounds and balustrades
 const BANK_BASE := Color("#d5c7a7")       # warm sandstone plinths, archivolts and rusticated base
 const BANK_RUSTIC := Color("#dfd7c6")     # pale warm grey-cream ashlar piers (Giełda Street View)
-const BANK_ROOF := Color("#74a08d")       # patinated green copper roofs and dome (3D Tiles)
 const BANK_ROOF_WOJ := Color("#565c62")   # dark grey low-slope sheet roof on Wojewodzki (3D Tiles)
-const BANK_BROWN := Color("#4e3629")      # dark oak-brown wooden window frames (Giełda & Wojewodzki)
-const BANK_DARK := Color("#28323c")       # dark glass and shadowed recesses
 const BANK_LEAD := Color("#9ea4a4")       # roof flashing and cornice tops
-const BANK_WARM := Color("#e4c48a")       # warm amber night illumination inside arcade vaults
 ## Columns closer than this (m) carry one entablature (the colonnades' ~2.7 m, the porches' ~3.3 m).
 const BANK_SPAN := 3.45
 ## Ratusz orthogonal plan frame: u runs NNW->SSE along the west block, v runs WSW->ENE toward the square.

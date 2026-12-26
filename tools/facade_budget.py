@@ -49,6 +49,8 @@ COST = {
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
+    "sloped_canopy": (12, 2, "coloured fascias"),
+    "corbel_run": (0, 4, "brackets"),
     "raked_lattice_canopy": (116, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
