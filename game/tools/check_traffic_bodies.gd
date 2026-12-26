@@ -2415,6 +2415,7 @@ func _ghosted_body_reuse(traffic: Traffic) -> void:
 	traffic.body_released.connect(car.release_traffic_body)
 	var old := Traffic.Driver.new()
 	old.pos = traffic.player_pos
+	old.v = 12.0
 	traffic.player_on_road = true
 	traffic.drivers().assign([old])
 	traffic._bodies_step(0.0)
@@ -2431,12 +2432,27 @@ func _ghosted_body_reuse(traffic: Traffic) -> void:
 			problems.append("C02 a driver keeping its collider lost its ghost exception")
 		var next := Traffic.Driver.new()
 		next.pos = old.pos + Vector3.RIGHT
+		next.yaw = PI / 2.0
+		next.back_v = 3.0
 		old.pos.x += Traffic.BODY_RANGE * 2.0
 		traffic.drivers().append(next)
 		traffic._bodies_step(0.0)
 		if traffic._body_driver[slot] != next or car.get_collision_exceptions().has(body) \
 				or car._ghosted.has(body) or car._bump_episodes.has(body.get_instance_id()):
 			problems.append("C02 recycled traffic body kept the previous driver's contact state")
+		if not body.contact_velocity.is_equal_approx(Vector3.RIGHT * next.back_v):
+			problems.append("C01 recycled traffic body did not publish the new driver's backing velocity")
+		# H04 (hunt 26 Dec): a car still parked but steered out of its driveway moves; its body says so.
+		next.back_v = 0.0
+		next.parked = true
+		next.v = 4.2
+		traffic._bodies_step(0.0)
+		if not body.contact_velocity.is_equal_approx(Vector3(-sin(next.yaw), 0.0, -cos(next.yaw)) * 4.2):
+			problems.append("H04 a parked car pulling out published no velocity (a light touch read as a crash)")
+		next.v = 0.0
+		traffic._bodies_step(0.0)
+		if not body.contact_velocity.is_zero_approx():
+			problems.append("H04 a parked car at rest published a velocity")
 	traffic.player_on_road = false
 	traffic._bodies_step(0.0)
 	traffic.drivers().clear()
@@ -4965,18 +4981,18 @@ func _check_bump_recovery(traffic: Traffic) -> void:
 	traffic.bumped_driver.connect(reaction)
 	var body := traffic._bodies[body_id]
 	var bump_clock := traffic.graph.clock
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
-	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.FULL_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT, Traffic.FULL_HIT)
 	var recover := d.nervous_stop_until
 	if d.move_state != Manners.Move.DISPLACED or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
 		problems.append("bump: a shove did not interrupt a committed move and retain the physical occupancy")
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.BRUSH_HIT)
-	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
-	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.BRUSH_HIT)
+	traffic.on_player_bump(body, Traffic.BRUSH_HIT, Traffic.BRUSH_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.FULL_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT, Traffic.FULL_HIT)
 	var b := d.slot * 16
 	traffic._write()
 	if not (int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK) \

@@ -118,7 +118,7 @@ const SHOVE_ACROSS := 2.0
 const DAZE := 2.5
 const DAZE_POLICE := 1.5
 const DAZE_DECEL := 4.0
-## The traffic loop (2026-10-30): a brush is not a crash. A hit at BRUSH_HIT m/s closing speed or
+## The traffic loop (2026-10-30): a brush is not a crash. A hit at BRUSH_HIT m/s response speed or
 ## less (the car's own bump threshold is 2) dazes the car for DAZE_BRUSH s; a hit at FULL_HIT m/s
 ## or more for the whole DAZE (it stopped dead for 2.5 s whatever the knock).
 const DAZE_BRUSH := 0.4
@@ -1120,11 +1120,11 @@ var _cut_phase_seed := 0
 signal blocked_by_player(d: Driver)
 ## A town driver requests a horn at a parked or stalled leader.
 signal obstruction_horn(d: Driver)
-## Loop 3g-1: the player's car hit a police car at `speed` m/s (police.gd: a warning or a ram).
+## A patrol or other emergency vehicle was hit. Read last_bump_own for offences.
 signal bumped_police(d: Driver, speed: float)
-## Road life stage 3: the player's car hit a car of another pool with its lights on (the fire
-## engine), at `speed` m/s lost.
 signal bumped_siren(d: Driver, speed: float)
+## The player's approach share in m/s, set for synchronous traffic bump listeners.
+var last_bump_own := 0.0
 ## Loop 3g-1: a police car came into the band (a patrol) or left it (any police car).
 signal police_spawned(d: Driver)
 signal police_released(d: Driver)
@@ -1217,7 +1217,12 @@ var _counts := PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Loop 2c: instances each MultiMesh draws (its highest slot in use + 1), and this frame's.
 var _drawn := PackedInt32Array([0, 0, 0, 0, 0, 0])
 var _top := PackedInt32Array([0, 0, 0, 0, 0, 0])
-var _bodies: Array[AnimatableBody3D] = []
+## A collider keeps its slot and shape as the pool lends it to different drivers.
+class PooledBody extends CollideRules.ContactBody:
+	var slot := 0
+	var box := BoxShape3D.new()
+
+var _bodies: Array[PooledBody] = []
 var _body_driver: Array = []
 ## PT-55 (2026-11-16): the cars within BODY_RANGE of the player this physics frame and their
 ## squared distances, kept between frames so the pick allocates nothing.
@@ -1524,12 +1529,13 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		_beam_mm.append(beam)
 		_beam_mmi.append(bmi)
 	for i in BODIES:
-		var body := AnimatableBody3D.new()
+		var body := PooledBody.new()
+		body.slot = i
 		body.sync_to_physics = false
 		body.collision_layer = 0
 		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
+		shape.shape = body.box
 		body.add_child(shape)
 		# A lorry's cab (its trailer has the first box); off for every other car.
 		var cab := CollisionShape3D.new()
@@ -1812,19 +1818,27 @@ func _bodies_step(_dt: float) -> void:
 		var had: Driver = _body_driver[k]
 		if had != null and not _body_near.has(had):
 			_release_body(k)
+	var v2 := CollideRules.is_v2(collide)
 	for d in _body_near:
 		var k := _body_driver.find(d)
 		if k < 0:
 			k = _body_driver.find(null)
-		_body_driver[k] = d
+			_body_driver[k] = d
 		var body := _bodies[k]
-		var box: BoxShape3D = (body.get_child(0) as CollisionShape3D).shape
+		var box := body.box
 		var cab: CollisionShape3D = body.get_child(1)
 		if cab.disabled == d.lorry:
 			cab.disabled = not d.lorry
+		# Refresh the layer before posing, even when the same driver keeps the body.
+		# Skipping the refresh changes overlapping contacts in the Mike novice draw.
 		body.collision_layer = 1
-		if CollideRules.is_v2(collide):
+		if v2:
 			body.set_meta(&"heavy", d.kind == Kind.BUS)
+		var heading := Basis(Vector3.UP, d.yaw)
+		# A parked car's own speed (zero at its bay; a car pulling out of a driveway is steered
+		# while still parked, so it must not read as standing still: hunt 26 Dec H04).
+		var speed := d.v if d.parked else (-d.back_v if d.back_v > 0.0 else d.v)
+		body.contact_velocity = -heading.z * speed
 		if d.lorry:
 			var boxes := Lorries.boxes(d)
 			body.global_transform = boxes[0]
@@ -1834,7 +1848,7 @@ func _bodies_step(_dt: float) -> void:
 			continue
 		if box.size != d.size:
 			box.size = d.size
-		body.global_transform = Transform3D(Basis(Vector3.UP, d.yaw), d.pos + Vector3(0, d.size.y * 0.5 + 0.1, 0))
+		body.global_transform = Transform3D(heading, d.pos + Vector3(0, d.size.y * 0.5 + 0.1, 0))
 	for k in BODIES:
 		if _body_driver[k] == null and _bodies[k].collision_layer != 0:
 			_bodies[k].collision_layer = 0
@@ -1844,6 +1858,7 @@ func _bodies_step(_dt: float) -> void:
 ## Also called before a Driver object can be recycled by the driver's pool.
 func _release_body(k: int) -> void:
 	_body_driver[k] = null
+	_bodies[k].contact_velocity = Vector3.ZERO
 	body_released.emit(_bodies[k])
 
 
@@ -1863,25 +1878,24 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 	return false
 
 
-## Wire the player's car: one event per hit, the shove per contact tick, and recycled bodies.
+## Wire the contact signals for the playable car and the real-car checks.
 func bind_player_contacts(car: CharacterBody3D) -> void:
-	car.bumped.connect(on_player_bump)
-	car.bump_pressure.connect(on_player_bump_pressure)
+	car.bumped.connect(func(collider: Object, speed: float) -> void:
+		on_player_bump(collider, speed, car.last_hit_own))
+	car.traffic_contact.connect(_on_player_contact)
 	body_released.connect(car.release_traffic_body)
 
 
 ## Which live driver owns the pooled collider.
 func _bumped_driver(collider: Object) -> Driver:
-	# Walls, kiosks and statues are static bodies: not one of ours (and a typed
-	# array's find() refuses another type).
-	if not _ready_done or not collider is AnimatableBody3D:
+	if not _ready_done or not collider is PooledBody:
 		return null
-	var k := _bodies.find(collider)
-	return _body_driver[k] if k >= 0 else null
+	var slot: int = collider.slot
+	return _body_driver[slot] if slot < _bodies.size() and _bodies[slot] == collider else null
 
 
-## Keep the shove and driving response on each qualifying physics tick.
-func on_player_bump_pressure(collider: Object, speed: float) -> void:
+## Keep the driving response on the first slide's legacy speed and threshold until PR 3.
+func _on_player_contact(collider: Object, speed: float) -> void:
 	var d := _bumped_driver(collider)
 	if d == null:
 		return
@@ -1894,10 +1908,11 @@ func on_player_bump_pressure(collider: Object, speed: float) -> void:
 
 
 ## Notify listeners once per hit. Police decides between a warning and a ram.
-func on_player_bump(collider: Object, speed: float) -> void:
+func on_player_bump(collider: Object, speed: float, own: float) -> void:
 	var d := _bumped_driver(collider)
 	if d == null:
 		return
+	last_bump_own = own
 	if d.kind == Kind.POLICE:
 		bumped_police.emit(d, speed)
 	else:
@@ -1909,7 +1924,7 @@ func on_player_bump(collider: Object, speed: float) -> void:
 		bumped_driver.emit(d)
 
 
-## The driving-feel loop: the player's car (going `player_vel`, the speed before the hit) pushes
+## The driving-feel loop: the player's car (going `player_vel`, the last traffic sample) pushes
 ## the car it hit: along its lane up to SHOVE_ALONG of the speed it lacks, across it off its
 ## line (not on a junction's curve, which has no line to leave). A parked police car stays put.
 func _shove(d: Driver) -> void:

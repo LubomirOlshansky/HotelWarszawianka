@@ -1085,8 +1085,9 @@ func _ram_in_chase() -> void:
 		_rise_wait = RAM_GAP
 
 
-func _on_bumped(d, speed: float) -> void:
-	if flying or speed < BUMP:
+func _on_bumped(d, _closing: float) -> void:
+	var own: float = traffic.last_bump_own
+	if flying or own < BUMP:
 		return
 	var u = _unit_of.get(d)
 	if u != null and u.role() in ["ambulance", "pursuit"]:
@@ -1095,7 +1096,7 @@ func _on_bumped(d, speed: float) -> void:
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
 		u = null
-	_offence("ram" if speed > RAM else "bump", u)
+	_offence("ram" if own > RAM else "bump", u)
 
 
 ## Start only with a unit that can actually pursue, so a scene car cannot award an escape.
