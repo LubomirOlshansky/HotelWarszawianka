@@ -74,7 +74,7 @@ const BUDGET := {
 	"swedecenter": 2300, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
-	"wk_blocks_a": 15200, "wk_blocks_b": 15300, "bulwar_plac": 8500, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
+	"wk_blocks_a": 15200, "wk_blocks_b": 15300, "bulwar_plac": 8500, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 1500, "wk_back_d": 780, "wk_back_e": 2900,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
@@ -228,10 +228,10 @@ const BUDGET := {
 	"nepomuk": 1100,
 	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
-	"piano_house": 180,
-	"cube_house": 390,
-	"hortus": 590,
-	"moderna": 90,
+	"piano_house": 1860,  # 2026-12-26 rebuilt from the view from the air: loggias, planted roof, plant
+	"cube_house": 550,  # 2026-12-26 dark balcony stacks, brick-red roof head
+	"hortus": 2600,  # 2026-12-26 stone grid, roof terraces and plant from the view from the air
+	"moderna": 230,  # 2026-12-26 the frame half, loggias and penthouse
 	"pomnik_powstania": 4600,  # 2026-12-23 rebuilt from the 3D view: terrace, slabs, ten fighters, wreaths, the planted bed
 	"dluga_19": 3700,  # 2026-12-23 (docs/landmarks/specs/dluga_19.md)
 	"dluga_22": 2700,  # 2026-12-23 (docs/landmarks/specs/dluga_22.md)

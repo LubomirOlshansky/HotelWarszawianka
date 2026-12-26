@@ -152,6 +152,7 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 		left = span.y
 	_wall(_w(left, v), _w(width, v), y, y + h, _b, wall)
 	if v > 0.0:
+		_mf_low_rail(0.0, width, y, y + h, v)
 		_wall(_w(0, 0), _w(0, v), y, y + h, -_a, wall)
 		_wall(_w(width, v), _w(width, 0), y, y + h, _a, wall)
 		if floor_i == 0:
@@ -189,7 +190,7 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 		var col := Color(stack.get("color", look["accent"]))
 		var slab := Color(stack.get("slab", wall.darkened(0.12)))
 		kit_balcony_run(span.x, span.y, y + 0.15, look["rail"], col, slab, depth)
-		_mf_low_rail(span.x, span.y, y + 0.15, _g, depth)
+		_mf_low_rail(span.x, span.y, y - 0.03, y + 1.15, depth)
 	kit_face(0.0)
 
 
@@ -306,6 +307,7 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 			_kquad(mid - 0.045, mid + 0.045, sill + 0.12, head - 0.12, reveal + 0.105, look["frame"])
 		if spec.has("awning") and k % 3 != 2:
 			_kbox(u + 0.14, next - 0.12, -0.04, 0.96, head - 0.05, head + 0.17, Color(spec["awning"]))
+			_mf_low_rail(u + 0.14, next - 0.12, head - 0.05, head + 0.17, 0.96)
 		elif not arched:
 			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, dark.lightened(0.25 + 0.07 * (k % 3)))
 		u = next
@@ -327,8 +329,8 @@ func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, 
 	_wall(_w(span.x, 0), _w(span.x, depth), low, high, -_a, wall)
 	_wall(_w(span.x, depth), _w(span.y, depth), low, high, _b, wall)
 	_wall(_w(span.y, depth), _w(span.y, 0), low, high, _a, wall)
+	_mf_low_rail(span.x, span.y, low, high, depth)
 	if base:
-		_mf_low_rail(span.x, span.y, _g, _g, depth)
 		kit_face(depth)
 		kit_shop_band(span.x + 0.35, span.y - 0.35, _g + 0.6, y - 0.65, 4.25, PAL_GLASS_STEEL)
 		kit_face(0.0)

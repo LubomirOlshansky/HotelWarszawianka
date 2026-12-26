@@ -322,7 +322,10 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-26 lower Powiśle's houses (street sets powisle_*, #2190), in (0, 0) and (1, -1): they stand on their own clean
+## rings in place of LoD2 walls, and what they draw at bumper height is solid: 42132 → 41582 (-550), `--record`;
+## CI's fresh bake compares the paths (TOTAL not measured again).
+const TOTAL_TYPED := 41582
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

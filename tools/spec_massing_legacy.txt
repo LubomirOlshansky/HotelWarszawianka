@@ -27,7 +27,6 @@ cedet.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
-cube_house.md
 czapski.md
 czestochowska.md
 dekalog_estate.md
@@ -48,7 +47,6 @@ forest.md
 franciszkanki_piwna.md
 generation_park_xz.md
 harczyk.md
-hortus.md
 jablkowscy.md
 jacek.md
 jarmark.md
@@ -83,7 +81,6 @@ miodowa.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-moderna.md
 mpw.md
 msn.md
 narodzenia.md
@@ -103,7 +100,6 @@ pallotyni_dom.md
 pasta.md
 patelnia.md
 pawilony.md
-piano_house.md
 piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md
