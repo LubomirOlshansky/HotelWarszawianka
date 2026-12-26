@@ -104,6 +104,9 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
 	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
 	kit_flat(float(look["unit_w"]) * 0.67)
+	var prior_night := [_night, _night_top, _night_use]
+	if profile.has("night"):
+		kit_night(str(profile["night"]), top - g)
 	var panel_stacks: Array = profile.get("panel_loggias", [])
 	var stair: Array = profile.get("stair", [])
 	if floors > 0 and (not panel_stacks.is_empty() or not stair.is_empty()):
@@ -120,6 +123,16 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_fp_glaze_bay(width * 0.5, g, ground, width * 0.5 - 0.15, 0, 1, look, {})
 	for k in floors:
 		_fp_storey(width, first + k * floor_h, floor_h, top, k, floors, cols, look, profile)
+	if profile.has("stairs") and floors > 0:
+		kit_face(float(profile.get("relief", 0.0)) + 0.03)
+		for stair: Array in profile["stairs"]:
+			kit_stair_strip(width * float(stair[0]), first + 0.3, first + floors * floor_h - 0.28,
+					float(stair[1]) * 0.5, look["accent"], PAL_GLASS_STEEL, floor_h, true)
+		kit_face(0.0)
+	if profile.has("night"):
+		_night = prior_night[0]
+		_night_top = prior_night[1]
+		_night_use = prior_night[2]
 	_wall(_o, end, minf(first + floors * floor_h, top), top, _b, wall)
 	if profile.has("folds"):
 		_fp_folds(width, first, floor_h, floors, profile["folds"])
@@ -204,6 +217,13 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 				space = minf(space, absf(u - float(cols[neighbor])) * 0.5)
 		_fp_glaze_bay(u, y, h, space, floor_i, floors, look, profile)
 	kit_face(v)
+	if profile.has("ribbon"):
+		var ribbon: Array = profile["ribbon"]
+		var window: Array = look["win"]
+		kit_face(v + 0.03)
+		kit_ribbon(width * float(ribbon[0]), width * float(ribbon[1]), y + float(window[2]),
+				float(window[1]), float(ribbon[2]), look["frame"])
+		kit_face(v)
 	for bay: Dictionary in profile.get("bays", []):
 		_fp_bay(width, y, h, top, floor_i, floors, bay, wall, look)
 	for stack: Dictionary in profile.get("stacks", []):
@@ -349,6 +369,7 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
 	var signs_by_bay: Array = spec.get("signs", [])
+	var mesh_signs: bool = spec.get("mesh_signs", false)
 	_wall(_o, _w(width, 0), bottom, sill, _b, base)
 	_wall(_o, _w(width, 0), head, top, _b, base)
 	_wall(_o, _w(0.3, 0), sill, head, _b, base)
@@ -375,6 +396,16 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 		if k < signs_by_bay.size() and not str(signs_by_bay[k]).is_empty():
 			var tube := Color(spec.get("lettering", "#f2d8b4"))
 			var on_awning: bool = spec.has("awning") and k % 3 != 2
+			if mesh_signs and (on_awning or not arched):
+				var word := str(signs_by_bay[k])
+				var letter_h := minf(0.32, (next - u - 0.48) * 7.0 / float(PixelFont.width(word)))
+				if on_awning:
+					_kbox(u + 0.18, next - 0.16, 0.92, 0.99, head - 0.07, head + 0.36, Color(spec["awning"]))
+				kit_face(1.00 if on_awning else 0.35)
+				kit_letters(word, mid, head + (0.0 if on_awning else 0.16), letter_h, tube, M_LAMP)
+				kit_face(0.0)
+				u = next
+				continue
 			if on_awning:
 				_usign(str(signs_by_bay[k]), mid, 0.575, head - 0.035, _b, next - u - 0.48, 0.19, tube)
 			elif not arched:

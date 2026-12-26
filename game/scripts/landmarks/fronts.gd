@@ -1504,6 +1504,11 @@ func _find_street_fronts() -> void:
 			zone.append_array(probes)
 			_add_site(key, zone)
 			if not sites.is_empty() and sites[-1]["key"] == key:
+				if house.get("open_plot", false):
+					# An obsolete map outline on an open parcel still needs its replacement zone.
+					sites[-1]["quiet"] = true
+					sites[-1]["gone"] = true
+					continue
 				sites[-1]["parts"] = parts
 				sites[-1]["look"] = _sf_look(house["look"])
 				sites[-1]["quiet"] = true

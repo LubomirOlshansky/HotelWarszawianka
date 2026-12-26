@@ -29,6 +29,8 @@ lines). Each house: `id` (`SET_<centrum building index>`), `rank` (front_needs.p
 `read`, `walls` (the street walls front_needs.py found, with the outward direction), `parts`
 (outline `p`, height `h`, foot `mh`, copied from the map so both city paths find them), `look`,
 `budget` (triangles), `note` (what the photos showed). Site key `sf_<id>`, quiet (no card).
+When a dated 3D view shows an open plot where the map still supplies a building, `open_plot: true`
+keeps the replacement outline quiet and emits no building mesh or collider. Name the evidence in `shape`.
 
 The look's keys are `_mf_site`'s, listed in its doc comment in common.gd. The street-front keys
 added on 2026-12-05: `win` (window size), `balc`/`balc_from`/`balc_to`/`balc_d` (balconies on
