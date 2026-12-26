@@ -844,6 +844,8 @@ norway_house
 nowa_dziekanka
 nowa_kreslarnia
 nowogrodzka31
+nowogrodzka_palac
+nowogrodzka_urzad
 nowolipie17b
 nowowiejska
 nowy_swiat15
@@ -1344,6 +1346,7 @@ rez_symfonia
 rezydencja_orlowicza
 rezydencja_warecka
 rodziny_maryi_pawilon
+roma_office
 rondo
 rondo1
 rondo_wells

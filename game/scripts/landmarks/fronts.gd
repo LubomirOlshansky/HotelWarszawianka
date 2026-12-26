@@ -210,6 +210,9 @@ const OFFICE_BLOCKS := ["238772839", "105154470", "947207791", "947207792"]
 ## Built whole by jerozolimskie.gd: Aleje Jerozolimskie 57, 53 and 49.
 const JZ_BLOCKS := ["44190665", "28513067", "1630491"]
 
+## Whole buildings modelled in nowogrodzka_offices.gd.
+const NOWOGRODZKA_BLOCKS := ["32132419", "118252374", "28823435"]
+
 
 func _find_blocks(tower_uses: Dictionary) -> void:
 	if not FileAccess.file_exists(BLOCKS_DIR + "/index.json"):
@@ -223,7 +226,7 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
 				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] \
-				or str(d["id"]) in JZ_BLOCKS:
+				or str(d["id"]) in JZ_BLOCKS or str(d["id"]) in NOWOGRODZKA_BLOCKS:
 			continue
 		var key := "blk_" + str(d["id"])
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]

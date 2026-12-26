@@ -1,6 +1,9 @@
 {
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
+  "blk_32132419": "replaced by roma_office: the office and its roof terraces are built whole from photos (2026-12-26)",
+  "blk_118252374": "replaced by nowogrodzka_urzad: the former bank and its hipped roofs are built whole from photos (2026-12-26)",
+  "blk_28823435": "replaced by nowogrodzka_palac: the district office and its closed court are built whole from photos (2026-12-26)",
   "blk_34627283": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
   "blk_34627284": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
   "blk_34627285": "replaced by sf_mirowska_786: Plac Mirowski 10 is built whole in the market's street set (2026-12-24)",

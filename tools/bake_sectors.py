@@ -142,6 +142,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Urząd Dzielnicy Śródmieście",  # nowogrodzka_palac and its court parts
               "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
               "Polska Grupa Energetyczna", "Centrum Giełdowe",
               "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
@@ -168,6 +169,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-1065.4, 715.4, -1063.3, 717.5),  # roma_office (landmarks/nowogrodzka_offices.gd)
+    (-1135.0, 670.3, -1132.9, 672.4),  # nowogrodzka_urzad (former Bank Rolny)
     (-830.0, 645.0, -797.0, 672.0),  # wolf_marszalkowska podium, plant and east frontage
     (-842.0, 606.0, -810.0, 640.0),  # pko_marszalkowska shaft, podium and service court
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83

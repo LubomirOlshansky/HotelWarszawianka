@@ -24,6 +24,7 @@ extends SceneTree
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const AlejeOffices := preload("res://scripts/landmarks/aleje_offices.gd")
+const NowogrodzkaOffices := preload("res://scripts/landmarks/nowogrodzka_offices.gd")
 const Mdm := preload("res://scripts/landmarks/mdm.gd")
 const Florianska := preload("res://scripts/landmarks/florianska.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -37,6 +38,12 @@ const MIN_BASELINE_KEYS := 1000
 const ALEJE_OFFICES := {
 	"wolf_marszalkowska": [8041, 8048, 8040, 8049, 8047, 8046],
 	"pko_marszalkowska": [8050, 8052, 8042, 8043, 8054, 8055, 8051, 8053, 8056],
+}
+## Each row pairs the measured LoD2 run centre with the map footprints it replaces.
+const NOWOGRODZKA_OFFICES := {
+	"roma_office": [Vector2(-1066.65, 720.36), 750],
+	"nowogrodzka_urzad": [Vector2(-1126.47, 670.57), 1517],
+	"nowogrodzka_palac": [Vector2(-893.72, 679.42), 12787, 8044, 8045],
 }
 ## The mapped parts surveyed for the western Nowogrodzka street set, including its court wings.
 const WESTERN_FRONT_PARTS := [
@@ -213,6 +220,7 @@ const BUDGET := {
 		"rezydencja_orlowicza": 2700,
 		"urzad_telekom": 2800,
 		"cst": 1800,
+		"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
 		"dom_katolicki_roma": 2650,
 		"pasaz_saski": 2650,
 		"saski_park": 2700,
@@ -330,6 +338,7 @@ func _initialize() -> void:
 		streamed = Landmarks.new(map, parts)
 	_check_zones(marks, data)
 	_check_aleje_offices(marks, map, data)
+	_check_nowogrodzka_offices(marks, map, data, streamed)
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
@@ -1434,14 +1443,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-1006.23, 744.79), Vector2(-991, 727)]:
 		if marks.replaces(at):
 			problems.append("Nowogrodzka 45/47: the neighbour at %s would be dropped" % at)
-	# The west neighbour has its own street-block model. Its displaced LoD2 centre stays its own.
-	var west_at := Vector2(-1066.65, 720.36)
-	if not marks.sites.any(func(s: Dictionary) -> bool:
-			return s["key"] == "blk_32132419" and (s["zone"] as Array).any(
-					func(z: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(west_at, z))):
-		problems.append("cst: the west neighbour lost its street block")
-	if not _host_at(marks, west_at, {}).is_empty():
-		problems.append("cst: a landmark claims the west neighbour's LoD2 centre")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_lod5633", "blk_32131003"]):
 		problems.append("urzad_telekom: the old photo front or street block is still registered")
 	# Row 63: the two Grzybowska runs go. Saski Park takes its shell and cuts only its
@@ -3058,6 +3059,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"nowa_dziekanka", "dziekanka", "departament_mecenatu", \
 				"bialy_palacyk", "rezydencja_orlowicza":
 			marks.build(rec, Rect2(), key)
+		"roma_office", "nowogrodzka_urzad", "nowogrodzka_palac":
+			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia", \
 				"pw_mechaniki", "pw_lotniczy", "pw_nowy_lotniczy", "pw_aerodynamiki":
@@ -3219,6 +3222,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
+	if key in NOWOGRODZKA_OFFICES:
+		if cells != 0 or wrong_id:
+			problems.append("%s: the quiet office has tap cells" % key)
+		return
 	if cells < 4:
 		problems.append("%s: only %d tap cells" % [key, cells])
 	if key == "desa_unicum" and s.has("quiet"):
@@ -3391,6 +3398,29 @@ func _check_aleje_offices(marks: Landmarks, map: Fakes.BuilderMap, data: Diction
 			for ring: PackedVector2Array in site.get("zone", []):
 				_expect_ok(not Geometry2D.is_point_in_polygon(neighbour, ring), "%s leaves the courtyard neighbour" % key)
 	print("check_sites: Aleje offices replace their map parts and LoD2 runs with or without building outlines")
+
+
+## The three replacements cover both the mapped parts and measured LoD2 run centres
+## in the full map, the split index and the empty-building prebuilt path.
+func _check_nowogrodzka_offices(marks: Landmarks, map: Fakes.BuilderMap, data: Dictionary, streamed: Variant) -> void:
+	var prebuilt := NowogrodzkaOffices.new()
+	prebuilt.map = map
+	prebuilt.data = {"buildings": []}
+	prebuilt._find_nowogrodzka_offices()
+	var cities: Array = [marks, prebuilt]
+	if streamed != null:
+		cities.append(streamed)
+	for city: Variant in cities:
+		for key: String in NOWOGRODZKA_OFFICES:
+			var run: Vector2 = NOWOGRODZKA_OFFICES[key][0]
+			_expect_ok(_host_at(city, run, {}).get("key") == key, "%s replaces its LoD2 run" % key)
+			for id: int in NOWOGRODZKA_OFFICES[key].slice(1):
+				var at := _centre(data["buildings"][id]["p"])
+				_expect_ok(_host_at(city, at, {}).get("key") == key, "%s replaces part %d" % [key, id])
+		_expect_ok(not city.sites.any(func(s: Dictionary) -> bool:
+			return s["key"] in ["blk_32132419", "blk_118252374", "blk_28823435"]),
+			"Nowogrodzka office blocks are retired")
+	print("check_sites: Nowogrodzka offices checked against mapped parts and LoD2 runs")
 
 
 ## Two mapped houses that start at one point (Kłopotowskiego 36 and 38, at their shared wall): a site that

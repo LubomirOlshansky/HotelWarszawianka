@@ -2415,6 +2415,7 @@ const PARTS: Array[String] = [
 	"works",
 	"first_route",
 	"aleje_offices",
+	"nowogrodzka_offices",
 	"powstancow",
 	"kladka_west",
 ]
@@ -3465,6 +3466,7 @@ func _find_sites() -> void:
 	_run(&"_find_mdm_houses", [])
 	_run(&"_find_zbawiciela_houses", [])
 	_run(&"_find_jerozolimskie", [])
+	_run(&"_find_nowogrodzka_offices", [])
 	# Quiet houses that replace photo fronts: before the fronts they replace.
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
@@ -4660,6 +4662,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"marsz136":
 				_id = 0  # not tappable
 				_run(&"_build_marsz136", [s])
+			"roma_office", "nowogrodzka_urzad", "nowogrodzka_palac":
+				_id = 0  # quiet buildings
+				_run(StringName("_build_" + key), [s])
 			"wolf_marszalkowska":
 				_run(&"_build_wolf_marszalkowska", [s])
 			"pko_marszalkowska":
