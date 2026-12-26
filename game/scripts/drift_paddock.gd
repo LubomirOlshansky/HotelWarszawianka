@@ -14,10 +14,9 @@ extends RefCounted
 ##     stands (a loop) and the confetti over the floor (a burst on a zone and at a run's end: `burst_age`).
 ##   - `beams`: the roof ring's searchlights sweeping the floor at night (drift_beams.gdshader, +1 draw call,
 ##     hidden by day: drift_stadium.gd shows them with the floodlight).
-##   - `items`: every solid thing's footprint, for check_drift V9 (none on the track, none tall on the camera's
-##     side of the bowl, all on the floor).
-## Sizes in metres, in the stadium's own coordinates (drift_stadium.gd PLACE is 0, 0, 0). The iso camera looks
-## from CAM (+x, +z), so everything tall stands on the far side (-z) or the far end (-x).
+##   - `items`: every solid thing's footprint, for check_drift V9 (none on the track, all on the floor).
+## Sizes in metres, in the stadium's own coordinates (drift_stadium.gd PLACE is 0, 0, 0). Everything tall
+## stands outside the track wall, on the far side (-z) or the far end (-x).
 
 const DriftVenue := preload("res://scripts/drift_venue.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
@@ -38,19 +37,18 @@ const MARK_TRACK := 1.5
 const MARK_W := 0.3
 const MARK_STEP := 1.2
 const MARK_KAPPA := 0.02
-## Above the kick boxes' tint (0.006), under the ideal line (0.012): lower, the depth buffer fought the floor.
+## Under the ideal line (0.012): lower, the depth buffer fought the floor.
 const MARK_Y := 0.009
 ## The META arch over the finish: the pillars' distance from the line, their radius and height.
 const ARCH_OFF := 7.4
 const ARCH_R := 0.75
 const ARCH_H := 6.2
 const ARCH_BEAM := Vector2(1.6, 0.9)
-## A painted logo's texel (m): big letters on the floor, well under V7's density.
+## A painted logo's texel (m): big letters on the floor.
 const DECAL_TEXEL := 0.5
 ## The arch banner's texel (m).
 const BANNER_TEXEL := 0.13
-## V9: nothing taller than this on the camera's side of the bowl; nothing closer than CLEAR to the line.
-const LOW_H := 2.2
+## V9: nothing closer than this to the line.
 const CLEAR := 4.4
 ## fx: the flare smoke's puffs (two flares, FLARE_PUFFS each) and the confetti's pieces.
 const FLARE_PUFFS := 14
@@ -467,14 +465,9 @@ static func beams() -> MultiMesh:
 	mm.use_custom_data = true
 	mm.mesh = q
 	mm.instance_count = BEAMS
-	# Only where the roof stands: the near quadrant is cut to its lower tier (drift_venue.gd `near`).
 	var rg := DriftVenue.ring()
-	var far: Array[Vector4] = []
-	for k in rg.size():
-		if not DriftVenue.near(rg[k], rg[(k + 1) % rg.size()]):
-			far.append(rg[k])
 	for i in BEAMS:
-		var r: Vector4 = far[(i * far.size()) / BEAMS]
+		var r: Vector4 = rg[(i * rg.size()) / BEAMS]
 		var p := DriftVenue._at(r, DriftVenue.ROOF_IN)
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(p.x, DriftVenue.ROOF_Y0, p.y)))
 		mm.set_instance_custom_data(i, Color(float(i) / BEAMS, 0, 0, 0))

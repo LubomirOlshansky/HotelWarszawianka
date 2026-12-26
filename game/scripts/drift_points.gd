@@ -2,11 +2,12 @@ extends RefCounted
 ## The points of a free drift run at the stadium (docs/plans/2026-12-26-drift-rebuild.md), pure. The run is the
 ## painted line once, start to finish, and every metre of it pays ONE time, while the car is sideways: a metre pays
 ## by the angle, the speed and the multiplier. So circles on one spot, driving back and cutting over the grass pay
-## nothing, with no rule the player has to learn.
+## nothing, with no rule the player has to learn. Nor does a slide on the grass.
 ##   - `pile` waits until the car is straight for BANK_S s, then goes to `total`. A swing to the other side in
 ##     between keeps it alive. A spin loses it; a wall costs half of it.
 ##   - `mult` grows with the metres slid (MULT_M each +0.1), a swing adds SWING, a wall takes WALL off it.
 ##   - The zones (the red and white boards, the cones) pay double while the tail or the nose is close to them.
+##   - In the final (drift_tandem.gd) `boost` multiplies what a metre pays, and `bump` is a KONTAKT: a wall's price.
 ## What happened this frame is in `said`: "bank:N", "lost:N", "hit:N", "swing", "zona", "klip", "spin", "away".
 
 const DriftLine := preload("res://scripts/drift_line.gd")
@@ -38,6 +39,8 @@ const ZONE_NEAR := 2.0
 const NOSE := 2.0
 const TAIL := 2.1
 
+## The final's BLISKO: what a metre pays times this.
+var boost := 1.0
 var s := 0.0
 ## The furthest metre reached: only new ones pay.
 var far := 0.0
@@ -77,10 +80,10 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 	var side := int(signf(body.angle()))
 	_side_t += dt
 	if body.hit > WALL_V:
-		_touch(body.hit)
+		_touch()
 	if deg > SPIN and v > 1.0 and not _lost:
 		_drop("spin")
-	var sliding := deg >= FROM and deg <= SPIN and v >= SLOW and not _lost
+	var sliding: bool = deg >= FROM and deg <= SPIN and v >= SLOW and not _lost and not body.grassy
 	if sliding:
 		_straight = 0.0
 		if deg >= SWING_DEG and side != _side:
@@ -97,7 +100,7 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 		longest = maxf(longest, _run)
 		if metres > 0.0:
 			var pay := metres * PER_M * angle_share(deg) * clampf(v / REF_V, 0.3, 1.4)
-			pile += pay * _zones(body, line, metres) * mult
+			pile += pay * _zones(body, line, metres) * mult * boost
 			mult = minf(MULT_MAX, mult + metres / MULT_M * 0.1)
 	else:
 		_straight += dt
@@ -127,12 +130,27 @@ func bank() -> void:
 	mult = 1.0
 
 
-func _touch(hard: float) -> void:
+func _touch() -> void:
 	hits += 1
+	said.append("hit:%d" % _half())
+
+
+## The rival's car touched by the player's fault.
+func bump() -> void:
+	said.append("contact:%d" % _half())
+
+
+func _half() -> int:
 	var cost := roundi(pile * 0.5)
 	pile -= cost
 	mult = maxf(1.0, mult - WALL)
-	said.append("hit:%d" % cost)
+	return cost
+
+
+## A run that starts `metres` along the line (the final's leader).
+func start_at(metres: float) -> void:
+	s = metres
+	far = metres
 
 
 func _drop(why: String) -> void:

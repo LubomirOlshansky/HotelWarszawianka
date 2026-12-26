@@ -198,7 +198,7 @@ RATCHETS = {
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
     # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
     # 99 on 2026-12-24 (Za deckami gone; its follower in Smoła keeps two values, not five).
-    "wallet writes outside wallet.gd": (99, "exact"),
+    "wallet writes outside wallet.gd": (98, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 

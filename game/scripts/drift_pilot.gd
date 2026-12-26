@@ -2,7 +2,7 @@ extends RefCounted
 ## A driver for the stadium's free car (drift_body.gd), for the checks and the videos: it has a player's thumb, gas
 ## and brake, nothing more. THINK times a second it tries a few ways to steer on a copy of the car, AHEAD s into the
 ## future, and takes the one that stays near the painted line, off the walls and about `want` degrees sideways in
-## the bends. `late` s of delay and `shake` of noise make it a person. Too slow for a phone's every frame: a rival
+## the bends, and off the car in `rival` (the final's). `late` s of delay and `shake` of noise make it a person. Too slow for a phone's every frame: a rival
 ## is recorded with it, not driven by it.
 
 const Body := preload("res://scripts/drift_body.gd")
@@ -18,6 +18,7 @@ const THEN := [-0.7, 0.0, 0.7]
 var want := 38.0
 var late := 0.0
 var shake := 0.0
+var rival: Body
 var rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _next := [0.0, 1.0]
@@ -85,6 +86,9 @@ func _cost(body: Body, line: RefCounted, ground: Body.Ground, s: float, a: float
 		cost += near.y * near.y * 0.25 + (60.0 if near.y > 5.5 else 0.0)
 		if ground.contact(_ghost.pos, 2.4).z > 0.0:
 			cost += 150.0
+		if rival != null:
+			var gap := _ghost.pos.distance_to(rival.pos + rival.velocity() * (i * DT))
+			cost += maxf(0.0, 5.5 - gap) * 25.0
 		var lean: int = line.bend_ahead(at, maxf(4.0, _ghost.speed() * 0.5))
 		var deg := rad_to_deg(_ghost.angle())
 		cost += pow((deg - want * lean) / 10.0, 2.0) * (1.0 if lean != 0 else 0.5)

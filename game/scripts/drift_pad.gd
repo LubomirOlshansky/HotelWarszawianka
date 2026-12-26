@@ -1,5 +1,5 @@
 extends "res://scripts/drift_ui.gd"
-## The free drift game's screen and controls (docs/plans/2026-12-26-drift-rebuild.md): drift_ui.gd's top strip, card,
+## The stadium's screen and controls (docs/plans/2026-12-26-drift-rebuild.md): drift_ui.gd's top strip, card,
 ## flashes and tips, with the big numbers a drifter watches and a thumb for each hand.
 ##   - One hand steers: a finger put down anywhere on its side is the middle, sliding it left or right turns the
 ##     wheels (the middle follows a finger that goes further, so turning back is quick). With Settings' arrows
@@ -7,10 +7,12 @@ extends "res://scripts/drift_ui.gd"
 ##   - The other hand: GAZ (anywhere on its side), RĘCZNY above it, the brake next to it (it reverses from a stop).
 ##   - Settings' left-handed layout swaps the sides. A keyboard: WASD or the arrows, Space the handbrake, R again,
 ##     Esc out. A gamepad: the stick, the triggers, LB / RB the handbrake, A presses the card, B out.
-##   - Numbers: the points and what waits with its multiplier at the top, the angle on its dial and the speed below.
+##   - Numbers: the points and what waits with its multiplier at the top (in the final its bar has the totals, and the
+##     multiplier says when you are close enough to Hrabia for more), the angle on its dial and the speed below.
 ## The game (drift_drive.gd) reads `steer`, `gas`, `brake`, `hand` each frame and writes the numbers.
 
 const Gamepad := preload("res://scripts/gamepad.gd")
+const Tandem := preload("res://scripts/drift_tandem.gd")
 
 ## The thumb's way from the middle to full steering (pt) and its curve's start (drive_controls.gd STRIP_CURVE's idea).
 const THROW := 58.0
@@ -29,7 +31,9 @@ var kmh := 0.0
 var mult := 1.0
 var waiting := 0
 var points := 0
-## The gate's bot drives: the thumbs do nothing.
+## Close behind Hrabia: a metre pays more (drift_tandem.gd BOOST).
+var near_him := false
+## The test driver drives: the thumbs do nothing.
 var driven := false
 
 var _fingers := {}
@@ -44,7 +48,6 @@ var _speed: Label
 
 func build(points_: float) -> void:
 	super(points_)
-	_top.visible = false
 	_big = _number(UiKit.T_BANNER * 1.1)
 	_wait = _number(UiKit.T_SCREEN)
 	_wait.add_theme_color_override("font_color", UiKit.GOLD)
@@ -141,6 +144,17 @@ func arrow_at(side: int) -> Vector2:
 	return Vector2(x, a.end.y - float(UiKit.px(62.0, pt)))
 
 
+## For tools/play_as_player.gd: where a pedal is ("gas", "hand", "brake"), and where a steering thumb comes down.
+func pedal_rect(what: String) -> Rect2:
+	var at: Variant = {"gas": gas_at(), "hand": hand_at(), "brake": brake_at()}.get(what)
+	return Rect2((at as Vector2) - Vector2.ONE, Vector2.ONE * 2.0) if at is Vector2 else Rect2()
+
+
+func steer_home() -> Vector2:
+	var a := _area()
+	return Vector2(a.position.x + a.size.x * (0.78 if left_handed else 0.22), a.end.y - float(UiKit.px(110.0, pt)))
+
+
 ## What a finger put down here is.
 func role(at: Vector2) -> String:
 	var pedals := at.x < size.x * 0.45 if left_handed else at.x > size.x * 0.55
@@ -211,27 +225,37 @@ func _first() -> void:
 
 
 func _process(dt: float) -> void:
-	pile = 0
-	total = 0
 	super(dt)
-	_total.text = "%s %.0f" % [w("time"), clock]
-	_clock.text = "%s %s" % [w("best"), num(best)] if best > 0 else ""
 	if _card.visible:
 		let_go()
 	_shown_deg = lerpf(_shown_deg, deg, 1.0 - exp(-14.0 * dt))
 	var live := not _card.visible
-	_put(_big, num(points + waiting), size.x * 0.5, _strip.position.y - UiKit.px(6.0, pt), live)
+	_put(_big, num(points + waiting), size.x * 0.5, _strip.position.y - UiKit.px(6.0, pt), live and scored and not bar_on)
 	# White: banked. Gold: a slide is still open and a spin would lose it.
 	_big.add_theme_color_override("font_color", UiKit.GOLD if waiting > 0 else UiKit.INK)
-	_put(_wait, "×%.1f" % mult if waiting > 0 else "", size.x * 0.5, _big.position.y + _big.size.y - UiKit.px(10.0, pt), live)
+	var wait := "×%.1f" % mult if waiting > 0 else ""
+	if bar_on and waiting > 0:
+		wait = "+%s  %s" % [num(waiting), wait]
+	if near_him:
+		wait += ("  " if wait != "" else "") + w("close") + " ×%.1f" % Tandem.BOOST
+	_wait.add_theme_color_override("font_color", UiKit.GO if near_him else UiKit.GOLD)
+	var under := _bar.position.y + _bar.size.y if bar_on else _big.position.y + _big.size.y - UiKit.px(10.0, pt)
+	_put(_wait, wait, size.x * 0.5, under, live and scored)
 	var foot := _area().end.y
 	_put(_angle, "%d°" % roundi(_shown_deg), size.x * 0.5, foot - UiKit.px(92.0, pt), live)
 	_angle.add_theme_color_override("font_color", colour_of(_shown_deg))
 	_put(_speed, "%d km/h" % roundi(kmh), size.x * 0.5, foot - UiKit.px(38.0, pt), live)
-	if _tip.visible:  # over the car, clear of the numbers at the foot
-		_tip.position.y = size.y * 0.3
-	if _flash.visible and live:
+	if _flash.visible and live and _wait.visible:
 		_flash.position.y = maxf(_flash.position.y, _wait.position.y + _wait.size.y + UiKit.px(6.0, pt))
+
+
+## For tools/check_hud.gd: the rects of the numbers at the top.
+func number_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for c: Label in [_big, _wait]:
+		if c.visible:
+			out.append(c.get_global_rect())
+	return out
 
 
 func _put(l: Label, text: String, mid: float, y: float, show_it: bool) -> void:

@@ -9,11 +9,12 @@ extends SceneTree
 ##   the wall backs off it with the brake; W4 the grass slows; W5 a wall bounces the car, it does not stop it dead;
 ## - P (the points): P1 the test driver laps in time and in points with a person's delay, without a spin; P2 circles
 ##   on one spot, P3 a thumb held still with the gas, and P4 the gas alone pay next to nothing; P5 the crossing
-##   never moves the place to the other road; P6 a spin loses the pile, a wall costs half;
+##   never moves the place to the other road; P6 a spin loses the pile, a wall costs half; P7 the
+##   grass pays nothing;
 ## - S (the screen): S1 the fingers' roles in both layouts, S2 the thumb's throw and its following middle;
-## - V (the visit, on stand-ins): V1 a free visit drives the new car, V2 on the way out the camera, the sun's
-##   shadows and the sound's car are as they were, V3 its best is kept under its own key, V4 the quest's own visit
-##   is still the rail's, with the cut-open bowl.
+## - V (the visit, on stand-ins): V1 a test drive from the DEV page is the practice, V2 on the way out the camera, the sun's
+##   shadows and the sound's car are as they were, V3 its best is kept, and never opens the quest's gate, V4 the
+##   quest's own visit drives the same car.
 ## Prints `check_drift_free: OK` (exit 0) or the problems (exit 1), ~25 s.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_free.gd
 
@@ -293,6 +294,17 @@ func _points() -> void:
 	b.v = 5.0
 	p.tick(b, line, DT)
 	_ok(p.pile == 0.0 and p.total == 0.0 and p.spins == 1, "P6 a spin loses the pile: %.0f, %s" % [p.pile, p.said])
+	var lawn: Array = line.islands[0]
+	b = Body.new()
+	b.place(Vector2(float(lawn[0]), float(lawn[1]) + float(lawn[3]) - 0.5), line.yaw_at(line.length), 15.0)
+	b.v = 12.0
+	p = Points.new()
+	for i in 20:
+		b.step(DT, ground)
+		p.s = 60.0 + i
+		p.far = 59.0 + i
+		p.tick(b, line, DT)
+	_ok(b.grassy and p.pile == 0.0 and p.slid == 0.0, "P7 a slide on the grass (%s) pays %.1f" % [b.grassy, p.pile])
 
 
 # --- S ---------------------------------------------------------------------------------------------
@@ -392,10 +404,10 @@ func _visit() -> void:
 	ev._ask_in()
 	_ok(clock.jumps == 0 and ev.run_hours == DriftEvent.HOURS, "V1 a test drive leaves the city's clock alone")
 	ev.clock_node = null
-	_ok(ev.inside() and ev.free and ev.drive != null and ev.drive.visible, "V1 the DEV page's way in is the free game")
+	_ok(ev.inside() and ev.practice and ev.drive != null and ev.drive.visible, "V1 the DEV page's way in is the practice")
 	if ev.drive == null:
 		return
-	_ok(ev._bowl_closed and not ev._floor.visible and not ev._ui.visible and ev.drive.pad.visible, "V1 the whole bowl, the free floor and screen")
+	_ok(ev._ui == ev.drive.pad and ev.drive.pad.visible, "V1 its screen")
 	for i in 5:
 		await process_frame
 		ev.view(cam, 0.0, DT)
@@ -426,8 +438,8 @@ func _visit() -> void:
 	ev.drive.points.finished = true
 	ev.drive.points.pile = 0.0
 	ev.drive.points.total = 1234.0
-	ev.drive._finish()
-	_ok(int(wallet.keep.get(DriftEvent.FREE_BEST_KEY, 0)) == 1234 and not wallet.keep.has(DriftEvent.BEST_KEY), "V3 the best under its own key: %s" % wallet.keep)
+	ev.drive.finish()
+	_ok(int(wallet.keep.get(DriftEvent.RUN_BEST_KEY, 0)) == 1234 and not ev.gate_open(), "V3 the best is kept and the gate stays shut: %s" % wallet.keep)
 	_ok(ev.drive.pad.card_ids() == PackedStringArray(["retry", "leave"]), "V3 the run's card")
 	ev._leave()
 	_ok(not ev.inside() and not ev.drive.visible, "V2 out")
@@ -436,5 +448,6 @@ func _visit() -> void:
 	_ok(sfx.car == car and car.process_mode == Node.PROCESS_MODE_INHERIT, "V2 the player's car and its sound are back")
 	ev.gate = Vector2.INF
 	ev.start()
-	_ok(ev.inside() and not ev.free and not ev._bowl_closed and ev._floor.visible and ev._ui.visible and not ev.drive.pad.visible and not ev.practice, "V4 the quest's visit is the rail's")
+	_ok(ev.inside() and not ev.practice and ev.stage == DriftEvent.Stage.WARMUP and not ev.drive.over and sfx.car == ev.drive.car, "V4 the quest's visit drives the same car")
 	ev._leave()
+	_ok(cam.projection == Camera3D.PROJECTION_ORTHOGONAL or not ev.drive.lens, "V4 out again")

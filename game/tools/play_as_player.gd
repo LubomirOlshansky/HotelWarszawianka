@@ -339,13 +339,14 @@ func _steer(side: float) -> void:
 ## The left thumb on the strip (the car) or the stick (the helicopter), `v` of its reach.
 func _stick(v: Vector2) -> void:
 	var hud := _hud()
+	var pad := _drift_pad()
 	if hud == null:
 		return
-	var home: Vector2 = hud._strip_hint_centre()
+	var home: Vector2 = pad.steer_home() if pad != null else hud._strip_hint_centre()
 	if not _held.has("steer"):
 		_touch(STEER_FINGER, home, true)
 		_held["steer"] = home
-	var to: Vector2 = home + v.limit_length(1.0) * STEER_REACH * float(hud.pt)
+	var to: Vector2 = home + v.limit_length(1.0) * (float(pad.THROW) if pad != null else STEER_REACH) * float(hud.pt)
 	if to.distance_to(_held["steer"]) > 0.5:
 		_slide(STEER_FINGER, _held["steer"], to)
 		_held["steer"] = to
@@ -378,7 +379,7 @@ func _press_control(which: String, down: bool) -> bool:
 		"left", "right":
 			_steer((-1.0 if which == "left" else 1.0) if down else 0.0)
 			return true
-		"gas", "brake", "climb", "sink":
+		"gas", "brake", "hand", "climb", "sink":
 			_control(which, down)
 			return _held.get("pedal", "") == which
 	return false
@@ -398,7 +399,17 @@ func _hud() -> Node:
 	return m.get("hud") if m != null else null
 
 
+## The stadium's own screen (drift_pad.gd), when the car is driven there: the city's controls are hidden then.
+func _drift_pad() -> Control:
+	var m := _main()
+	var at: Variant = m.get("drift") if m != null else null
+	return at.drive.pad if at != null and at.inside() and at.drive != null else null
+
+
 func _named(what: String) -> Rect2:
+	var pad := _drift_pad()
+	if pad != null:
+		return pad.pedal_rect(what)
 	var hud := _hud()
 	if hud == null or not hud.is_visible():
 		return Rect2()

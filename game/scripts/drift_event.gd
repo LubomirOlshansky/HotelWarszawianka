@@ -1,6 +1,6 @@
 extends "res://scripts/drift_stadium.gd"
-## Bokiem na Narodowym, PR 3: the side quest itself (F 2026-11-26: a side quest under ZADANIA / QUESTS,
-## not a story chapter; docs/design/drift-narodowy.md 0b.5 with critique-drift.md changes 7, 8 and 11).
+## Bokiem na Narodowym, the side quest itself (F 2026-11-26: a side quest under ZADANIA / QUESTS, not a story
+## chapter; docs/design/drift-narodowy.md 0b.5; on the steered car since 2026-12-26, docs/plans/2026-12-26-drift-rebuild.md).
 ## An activity of the kit by way of the stadium (drift_stadium.gd, the venue: its floor, cars, camera and
 ## practice), so one activity joins the director and the venue owner (venues.gd) with one line of main.gd.
 ##   - The gate: Darek „Bawarka" calls only once the first night meet is done (quest_book.gd's completion
@@ -11,25 +11,26 @@ extends "res://scripts/drift_stadium.gd"
 ##   - The call (WCHODZĘ / NIE DZIŚ) sends the player to the night meet's car park "Parking pod Narodowym"
 ##     (street_meet.gd MEETS `narodowy`); stopping in its ring opens the stadium (never in a chase: „Najpierw
 ##     zgub ogon”). Darek also waits there in person (story_quests.gd's start), and QUESTS phones him.
-##   - Inside: ROZGRZEWKA (one unscored lap, Lena's tips by the car's state, over early after a 3 s drift
-##     and one flick), KWALIFIKACJE (a run's total against Q_LINE, best kept, PONÓW without limit; WYJDŹ
-##     after a run short of it: out, 100 zł), FINAŁ (two tandem runs against Hrabia, drift_tandem.gd: run 1
-##     he leads, run 2 you lead; the live bar TY vs HRABIA; a draw is one more pair), the result card.
+##   - Inside: ROZGRZEWKA (a run without points, Lena's tips by what the car does, over early after a WARM_HOLD s
+##     slide and one swing), KWALIFIKACJE (a run's total against q_line, best kept, PONÓW without limit; WYJDŹ after a
+##     run short of it: out, 100 zł), FINAŁ (two runs against Hrabia, drift_tandem.gd: run 1 he leads, run 2 you
+##     lead; the live bar TY vs HRABIA; a draw is one more pair), the result card.
 ##   - Pay (wallet.gd): a win 800 zł, 150 respect and the "Bokiem" paint (garage.gd PAINTS `bokiem`) and
 ##     the quest done, on the result card; a lost final 250 zł and out in qualifying 100 zł, each once
 ##     ever (`keep` LOST_PAID_KEY, OUT_PAID_KEY); the rematch starts at the final (`keep` FINAL_KEY); a draw
 ##     is within DRAW_SHARE of the larger total; ✕ inside: back at the gate, nothing paid.
-##   - After the win the questline is "Bokiem: trening" in QUESTS: the stadium's free practice, its best
-##     kept in `keep` BEST_KEY (nothing saved under --nosave: wallet.gd's `persistent`).
+##   - After the win the questline is "Bokiem: trening" in QUESTS: the same car on the same track, for the best run
+##     (`keep` RUN_BEST_KEY, the qualifying's and the practice's alike; nothing saved under --nosave).
 ## Words: dialogue.json "bokiem" (each line's `who`), the stadium's words in drift_tracks.json.
 ## Add-ons: Dialogue Manager not used (a two-button call and the stadium's cards; no branching scene);
-## Beehave not used (Hrabia is the drift bot on the line: a needle and a thumb, no behaviours to pick).
+## Beehave not used (Hrabia drives a recorded lap, drift_tandem.gd).
 ## Flags (dev_flags.gd): --drift=quest (the gate forced open, Darek calls at once), --drift=quest:bot (the
-## whole quest played by itself: the call answered, the car put at the gate, the decent bot drives, every
-## card pressed; it logs "drift: quest over: ..."), --drift=final:bot (the same, straight to the final as a
+## whole quest played by itself: the call answered, the car put at the gate, the test driver of drift_pilot.gd
+## drives, every card pressed; it logs "drift: quest over: ..."), --drift=final:bot (the same, straight to the final as a
 ## rematch).
 
 const DriftTandem := preload("res://scripts/drift_tandem.gd")
+const DriftPoints := preload("res://scripts/drift_points.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const GameTimeX := preload("res://scripts/game_time.gd")
@@ -44,21 +45,26 @@ const PRIZE_RESPECT := 150
 const LOST_ZL := 250
 const OUT_ZL := 100
 const PAINT_ID := "bokiem"
-## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
+## wallet.gd `keep`: the best run, and "qualified once" (a rematch starts at the final). BEST_KEY is an old save's: the
+## first game's points, only a sign that the stadium was open already.
+const RUN_BEST_KEY := "bokiem_best_free"
 const BEST_KEY := "bokiem_best_osemka"
 const NO_HOURS := Vector2(-1.0, -1.0)
-## The free game's best run (another car, other points).
-const FREE_BEST_KEY := "bokiem_best_free"
 const FINAL_KEY := "bokiem_final"
-## wallet.gd `keep`: the finals lost in a row, for the easier rematch (drift_bot.gd `hrabia_needle`).
+## wallet.gd `keep`: the finals lost in a row, for the easier rematch (drift_tandem.gd EASE).
 const FINAL_LOST_KEY := "bokiem_final_lost"
-## The warm-up ends early after a drift held this long (s) and one flick.
-const WARM_HOLD := 3.0
+## The warm-up ends early after a slide held this long (s) and one swing, and by itself after WARM_LIMIT.
+const WARM_HOLD := 1.6
+const WARM_LIMIT := 60.0
 ## Lena's tips come at most this often (s) and show this long.
-const TIP_GAP := 4.0
-const TIP_S := 3.6
-## Final totals within this share of the larger one are a draw: one more pair (Fable's review: 1 %, about
-## 300 points; 50 was under a single zone's worth).
+const TIP_GAP := 5.0
+const TIP_S := 4.4
+## Her tips' limits: too shallow (°) for SHALLOW_S s, too deep (°), no slide at all after NO_SLIDE s.
+const SHALLOW := 26.0
+const SHALLOW_S := 0.9
+const TOO_DEEP := 72.0
+const NO_SLIDE := 12.0
+## Final totals within this share of the larger one are a draw: one more pair.
 const DRAW_SHARE := 0.01
 ## wallet.gd `keep`: the consolation money is paid once ever (a lost final's, a short qualifying's).
 const LOST_PAID_KEY := "bokiem_lost_paid"
@@ -85,10 +91,10 @@ var story: Dictionary = {}
 ## The car park's ring (map x, z); INF without the map's origin.
 var gate := Vector2.INF
 var stage := Stage.NONE
-## This visit is the free practice (the DEV page, --drift=osemka, or the questline once won).
+## This visit is the practice (the DEV page, --drift=free, or the questline once won).
 var practice := false
 ## The qualifying cut (drift_tracks.json "event") and the board's other names.
-var q_line := 7700
+var q_line := 1500
 var board: Array = []
 ## What the stadium calls on arrival (the check counts it).
 var enter_hook: Callable
@@ -96,13 +102,12 @@ var enter_hook: Callable
 var outcome := ""
 var quali_runs := 0
 var quali_best := 0
-## The final: its attempt (seeds Hrabia), the run of the pair (1, 2), the tiebreak pairs, the totals.
+## The final: its attempt (picks Hrabia's laps), the run of the pair (1, 2), the tiebreak pairs, the totals.
 var final_try := 0
 var final_run := 1
 var pair := 0
 var you_runs: Array[int] = []
 var him_runs: Array[int] = []
-var duel: DriftTandem.Duel
 ## Every [tag, pl, en, who] said this session (check_drift_event E7).
 var said_lines: Array = []
 ## The questline's gate opened by itself (check and the --drift=quest flags).
@@ -115,9 +120,12 @@ var _call_in := INF
 var _gate_was := false
 var _dev_in := false
 var _rng := RandomNumberGenerator.new()
-var _him_car: DriftCar
+## The warm-up's longest slide and the one it is in (s).
 var _warm_t := 0.0
+var _slide_t := 0.0
 var _warm_said := {}
+## A spin or a wall came while Lena spoke: she says that next.
+var _owed := ""
 var _tip_t := 0.0
 var _shallow_t := 0.0
 var _says: Array = []
@@ -178,8 +186,7 @@ func joined(ctx: GameCtx) -> void:
 	force_gate = true
 	quest_bot = parts.has("bot")
 	autopilot = autopilot or quest_bot
-	if quest_bot:
-		_bot = DriftBot.make("decent", 1)
+	_bot = _bot or quest_bot
 	if parts[0] == "final" and wallet != null:
 		wallet.keep[FINAL_KEY] = 1
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
@@ -293,7 +300,7 @@ func _rematch() -> bool:
 
 # --- the run -------------------------------------------------------------------------------------
 
-## The DEV page's BOKIEM is the free practice (the stadium's own), never the quest.
+## The DEV page's BOKIEM is the practice (the stadium's own), never the quest.
 func _ask_in() -> void:
 	_dev_in = true
 	run_hours = NO_HOURS  # a test drive leaves the city's clock alone; the quest is an evening
@@ -304,8 +311,7 @@ func _ask_in() -> void:
 
 
 func _begin() -> void:
-	free = _dev_in or _flag.begins_with(FREE)
-	practice = free or _pose != Vector2.INF or _flag.begins_with(TRACK) or won()
+	practice = _dev_in or _flag.begins_with(FREE) or won()
 	outcome = ""
 	_paid = 0
 	_lost_paid = false
@@ -322,6 +328,9 @@ func _begin() -> void:
 
 func _to_gate() -> void:
 	stage = Stage.DRIVE
+	if not practice and not _rematch():
+		var w := _words("gate")
+		hud.toast(w[0], w[1])
 	if gate == Vector2.INF:
 		_arrive()
 		return
@@ -379,14 +388,13 @@ func _can_abort() -> bool:
 
 ## Into the stadium at the gate: the practice, the warm-up, or (a rematch) the final.
 func _entered() -> void:
-	best = int(wallet.keep.get(BEST_KEY, 0)) if wallet != null else 0
 	_ui.stage = ""
+	_ui.retry_on = true
 	_ui.scored = true
 	_ui.bar_on = false
 	if practice:
 		super._entered()
 		return
-	_queue_say("gate")
 	if _rematch():
 		_open_final()
 	else:
@@ -397,6 +405,7 @@ func _start_warmup() -> void:
 	stage = Stage.WARMUP
 	_warm_t = 0.0
 	_warm_said = {}
+	_owed = ""
 	_ui.stage = _w("warmup")
 	_ui.scored = false
 	_queue_say("tip")
@@ -405,113 +414,97 @@ func _start_warmup() -> void:
 
 
 func _new_run() -> void:
-	super._new_run()
 	_shallow_t = 0.0
+	_warm_t = 0.0
+	_slide_t = 0.0
 	_bot_t = 0.0
-	if _him_car != null:
-		_him_car.visible = stage == Stage.FINAL
-	if stage == Stage.FINAL:
-		var him_seed := final_try * 10 + pair * 2 + final_run
-		duel = DriftTandem.make(final_run, him_seed, final_try % 4 == 0, line, params, st, finals_lost())
-		_make_him_car()
-		_him_car.state = duel.him
-		_him_car.visible = true
-		_him_car.reset_physics_interpolation()
-		_ui.bar_on = true
-		_log("final: run %d (pair %d, try %d, Hrabia's seed %d%s)" % [final_run, pair, final_try, him_seed, ", his wobble" if final_try % 4 == 0 else ""])
+	if stage == Stage.WARMUP:
+		super._new_run()
+		drive.limit = WARM_LIMIT
+	elif stage == Stage.FINAL:
+		if drive.make_rival():
+			_cars.append(drive.rival)
+			_flood_lit(drive.rival)
+		var lap := final_try + pair * 2 + final_run
+		_clock = 0.0
+		drive.start(DriftTandem.make(final_run, lap, maxi(quali_best, _best_run()), finals_lost()))
+		_apply_tiers()
+		hud.cue("go")
+		_log("final: run %d (pair %d, try %d, his lap %d at %.0f %%)" % [final_run, pair, final_try, lap % DriftTandem.laps().size(), drive.duel.share * 100.0])
 	else:
-		duel = null
-
-
-## Hrabia's car, made on the first final (the stadium's second DriftCar: black with gold stripes).
-func _make_him_car() -> void:
-	if _him_car != null:
-		return
-	_him_car = DriftCar.new()
-	_him_car.name = "HrabiaCar"
-	_him_car.line = line
-	_him_car.origin = PLACE
-	_him_car.floor_y = PLACE.y
-	_root.add_child(_him_car)
-	_him_car.set_paint(Color("#15151a"), Color("#d6a630"))
-	_cars.append(_him_car)
-	_flood_lit(_him_car)
+		super._new_run()
 
 
 # --- the frame ------------------------------------------------------------------------------------
 
-## --drift=quest:bot: the bot chaser keeps the sim's rule (drift_tandem.gd chase_hold), or it drives into him.
-func _bot_more() -> void:
-	if stage == Stage.FINAL and duel != null and quest_bot:
-		DriftTandem.chase_hold(duel, st, thumb, _clock)
+func _tick_more(dt: float, said: Array[String]) -> void:
+	if stage == Stage.WARMUP:
+		_warm_frame(dt, said)
+	elif stage == Stage.QUALI:
+		# Lena's first bank and first zone of a qualifying visit.
+		for what in said:
+			var tag_ := "zone" if what == "zona" else "bank"
+			if (what == "zona" or what.begins_with("bank")) and not _warm_said.has(tag_):
+				_warm_said[tag_] = true
+				_queue_say(tag_)
 
 
-func _tick_more(dt: float) -> void:
-	match stage:
-		Stage.WARMUP:
-			_warm_frame(dt)
-		Stage.FINAL:
-			if duel == null:
-				return
-			DriftTandem.step_him(duel, line, params, dt)
-			DriftScore.tick(duel.him_sc, duel.him, line, dt)
-			DriftTandem.couple(duel, st, score, line, dt)
-			for w in duel.said:
-				match w:
-					"contact", "gift":
-						_ui.flash(w, "", UiKit.ALERT)
-						Access.buzz(40, 0.8)
-					"close", "away":
-						_ui.flash(w, "", UiKit.GO)
-				_log("tandem: %s (gap %.1f m)" % [w, duel.gap])
+## The practice's bot goes again by itself; the quest's presses the cards.
+func bot_again() -> bool:
+	return stage == Stage.NONE
 
 
-## Lena's tips by the car's state, and the warm-up's early end (critique change 11).
-func _warm_frame(dt: float) -> void:
+## Lena's tips by what the car does, one at a time, and the warm-up's early end.
+func _warm_frame(dt: float, said: Array[String]) -> void:
 	_tip_t -= dt
-	if st.mode in [DriftModel.Mode.DRIFT, DriftModel.Mode.FLIP]:
-		_warm_t += dt
-	else:
-		_warm_t = 0.0
-	_shallow_t = _shallow_t + dt if st.mode == DriftModel.Mode.DRIFT and absf(st.beta) < 25.0 else 0.0
-	if _warm_t >= WARM_HOLD and score.flicks >= 1:
+	var deg := absf(rad_to_deg(drive.body.angle()))
+	var v: float = drive.body.speed()
+	var sliding := deg > DriftPoints.FROM and v > DriftPoints.SLOW
+	_slide_t = _slide_t + dt if sliding else 0.0
+	_warm_t = maxf(_warm_t, _slide_t)
+	_shallow_t = _shallow_t + dt if sliding and deg < SHALLOW else 0.0
+	var swung: bool = drive.points.swings > 0
+	if _warm_t >= WARM_HOLD and swung:
 		_queue_say("warm_done")
 		_warm_over()
 		return
+	if said.any(func(w: String) -> bool: return w == "spin" or w.begins_with("lost")):
+		_owed = "spin"
+	elif _owed == "" and not _warm_said.has("warm_wall") and said.any(func(w: String) -> bool: return w.begins_with("hit")):
+		_owed = "warm_wall"
 	var tip := ""
-	if "spin" in score.said:
-		tip = "spin"
-	elif score.flicks >= 1 and not _warm_said.has("transition"):
-		tip = "transition"
-	elif st.mode == DriftModel.Mode.GRIP and st.v * 3.6 > DriftModel.KICK_KMH and line.bend_ahead(st.s) != 0:
-		tip = "warm_kick"
-	elif st.mode == DriftModel.Mode.DRIFT and absf(st.beta) > 58.0:
+	if _owed != "":
+		tip = _owed
+	elif deg > TOO_DEEP and v > DriftPoints.SLOW:
 		tip = "warm_deep"
-	elif _shallow_t > 0.8:
-		tip = "warm_shallow"
-	elif st.mode == DriftModel.Mode.DRIFT and float(line.flip_dt(st.s, st.v)) > -1.3 and float(line.flip_dt(st.s, st.v)) < -0.4:
+	elif swung:
+		tip = "transition"
+	elif _warm_t >= WARM_HOLD:
 		tip = "warm_flick"
-	if tip == "" or _tip_t > 0.0 or (_warm_said.has(tip) and tip != "spin"):
+	elif _shallow_t > SHALLOW_S:
+		tip = "warm_shallow"
+	elif drive.clock > NO_SLIDE and _warm_t < 0.3:
+		tip = "warm_hand"
+	elif not sliding and v > 9.0 and line.bend_ahead(drive.points.s, 14.0) != 0:
+		tip = "warm_kick"
+	if tip == "" or _tip_t > 0.0 or _ui.saying() or not _says.is_empty() or (_warm_said.has(tip) and tip != "spin"):
 		return
 	_warm_said[tip] = true
+	_owed = ""
 	_tip_t = TIP_GAP
 	var l := _words(tip)
 	_ui.say(str(l[2]), Lang.pick(str(l[0]), str(l[1])), TIP_S)
 
 
 func _warm_over() -> void:
-	_over = true
-	st.v = 0.0
-	st.beta = 0.0
-	st.gas = 0.0
-	st.mode = DriftModel.Mode.GRIP
+	drive.over = true
 	stage = Stage.QUALI
 	_ui.stage = _w("quali")
 	_ui.scored = true
 	_ui.show_card(_quali_board(), [["start", "start"]])
 	_queue_say("bjorn")
 	_queue_say("kaska")  # the board's two names, each with a line
-	_log("quest: warm-up over (%.1f s, %d flicks), qualifying" % [_clock, score.flicks])
+	_log("quest: warm-up over (%.1f s, %d swings), qualifying" % [drive.clock, drive.points.swings])
 
 
 ## The qualifying card's board: the cut and the other two names with their scores.
@@ -524,31 +517,22 @@ func _quali_board() -> String:
 	return "\n".join(lines)
 
 
-func _frame_visuals(dt: float) -> void:
-	super._frame_visuals(dt)
-	if _him_car != null and _him_car.visible and duel != null and not _over:
-		var h := duel.him
-		if h.mode in [DriftModel.Mode.DRIFT, DriftModel.Mode.FLIP, DriftModel.Mode.SPIN] and absf(h.beta) > 12.0 and _rng.randf() < h.v * dt / PUFF_EVERY:
-			var side := signf(h.beta) if h.beta != 0.0 else 1.0
-			_puff(_him_car.global_transform * Vector3(0.78 * side, 0.4, 1.3))
-	var final := stage in [Stage.FINAL, Stage.PODIUM]
-	_ui.retry_on = not final  # no PONÓW in the final (Fable's review)
-	_ui.show_total = not final
-	if stage == Stage.FINAL and not _ui.result_up():
-		_ui.bar_on = true
-		# Live: the banked runs, this run's bank and the pile still at stake (a KONTAKT or a spin drops it).
-		var mine := _sum(you_runs) + (roundi(score.total + score.pile) if not _over else 0)  # over: in you_runs
-		var his := _sum(him_runs) + (roundi(duel.him_sc.total + duel.him_sc.pile) if duel != null and not _over else 0)
-		_ui.bar_you = mine
-		_ui.bar_him = his
-	else:
-		_ui.bar_on = false
+## The final's live bar: the runs so far, this one's bank and the pile still at stake (a KONTAKT or a spin drops it).
+func _bar_frame() -> void:
+	_ui.retry_on = not stage in [Stage.FINAL, Stage.PODIUM]
+	_ui.bar_on = stage == Stage.FINAL and not _ui.result_up()
+	if not _ui.bar_on:
+		return
+	var live: bool = not drive.over and drive.duel != null
+	_ui.bar_you = _sum(you_runs) + (roundi(drive.points.total + drive.points.pile) if live else 0)
+	_ui.bar_him = _sum(him_runs) + (roundi(drive.duel.his) if live else 0)
 
 
 func _process(dt: float) -> void:
 	super(dt)
 	if not inside() or _ui == null:
 		return
+	_bar_frame()
 	if not _says.is_empty() and not _ui.saying():
 		var l: Array = _says.pop_front()
 		_ui.say(str(l[2]), Lang.pick(str(l[0]), str(l[1])), TIP_S)
@@ -561,10 +545,7 @@ func _process(dt: float) -> void:
 		_bot_t = 0.0
 
 
-## The button the test bot presses: the way on (START, DO FINAŁU, DALEJ, JESZCZE RAZ, ODBIERZ), PONÓW
-## for a short qualifying run up to twice, else WYJDŹ (a lost final ends the test run).
-## The bot's press: forward always, PONÓW up to three qualifying runs, REWANŻ up to BOT_TRIES finals
-## (each a new seed for Hrabia, the fourth his over-hold), as a player who wants the cup.
+## The test bot's press: the way on, PONÓW up to three qualifying runs, REWANŻ up to BOT_TRIES finals, else WYJDŹ.
 static func bot_button(ids: PackedStringArray, runs_done: int, tries := 0) -> String:
 	for id in ["take", "start", "to_final", "next", "again"]:
 		if id in ids:
@@ -578,17 +559,17 @@ static func bot_button(ids: PackedStringArray, runs_done: int, tries := 0) -> St
 
 # --- the cards inside ------------------------------------------------------------------------------
 
-func _run_card(total: int) -> void:
+func _run_card(total: int, fresh: bool) -> void:
 	match stage:
 		Stage.NONE:
-			super._run_card(total)
-			_keep_best(total)
+			super._run_card(total, fresh)
+			_keep_best()
 		Stage.WARMUP:
 			_warm_over()
 		Stage.QUALI:
 			quali_runs += 1
 			quali_best = maxi(quali_best, total)
-			_keep_best(total)
+			_keep_best()
 			if total >= q_line:
 				_ui.show_card("%s\n%s · %s\n%s %s" % [_w("passed"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line)], [["to_final", "to_final"]])
 				_queue_say("quali_pass")
@@ -600,10 +581,10 @@ func _run_card(total: int) -> void:
 				hud.cue("fail")
 			_log("qualifying: run %d, %d (cut %d, best %d)" % [quali_runs, total, q_line, quali_best])
 		Stage.FINAL:
-			DriftScore.bank(duel.him_sc)
+			var duel: DriftTandem = drive.duel
 			you_runs.append(total)
-			him_runs.append(roundi(duel.him_sc.total))
-			_log("final: run %d over: you %d, Hrabia %d (%d contacts, %d gifts, close %.1f s)" % [final_run, total, roundi(duel.him_sc.total),
+			him_runs.append(roundi(duel.his))
+			_log("final: run %d over: you %d, Hrabia %d (%d contacts, %d gifts, close %.1f s)" % [final_run, total, roundi(duel.his),
 					duel.contacts, duel.gifts, duel.close_s])
 			if final_run == 1:
 				final_run = 2
@@ -713,7 +694,7 @@ func _open_final() -> void:
 	if wallet != null and int(wallet.keep.get(FINAL_KEY, 0)) == 0:
 		wallet.keep[FINAL_KEY] = 1
 		wallet.save()
-	_over = true
+	drive.over = true
 	_ui.stage = _w("final")
 	_ui.scored = true
 	_ui.show_card(_w("run1"), [["start", "start"]])
@@ -736,8 +717,6 @@ func _leave() -> void:
 	if phase != Phase.RUN:
 		return
 	if stage == Stage.NONE:
-		if not free:
-			_keep_best(best)
 		_close("practice")
 		return
 	var card := _ui.result_up()
@@ -789,43 +768,22 @@ func _ended() -> void:
 		_call_in = _rng.randf_range(NEXT_CALL.x, NEXT_CALL.y)  # ✕ on the drive must not silence Darek for good
 	stage = Stage.NONE
 	_dev_in = false
-	duel = null
 	_says.clear()
-	if _him_car != null:
-		_him_car.visible = false
 
 
-## The final's finish banks the run's pile under the result card: no BANKED flash there.
-func _on_said(said: String) -> void:
-	if stage in [Stage.FINAL, Stage.PODIUM] and st != null and st.finished and said.begins_with("bank"):
-		_log(said)
-		return
-	super(said)
-	# Lena's first bank and first zone of a qualifying visit (dialogue.json "bokiem" bank, zone).
-	var what := said.get_slice(":", 0)
-	if stage == Stage.QUALI and what in ["bank", "zona"]:
-		var tag_ := "bank" if what == "bank" else "zone"
-		if not _warm_said.has(tag_):
-			_warm_said[tag_] = true
-			_queue_say(tag_)
+## The warm-up has no points, and the final's are paid by its own rules.
+func _counts() -> bool:
+	return stage in [Stage.NONE, Stage.QUALI]
 
 
-func _free_best() -> int:
-	return int(wallet.keep.get(FREE_BEST_KEY, 0)) if wallet != null else 0
+func _best_run() -> int:
+	return int(wallet.keep.get(RUN_BEST_KEY, 0)) if wallet != null else best
 
 
 ## A run the clock ended counts too: every metre pays once, so it can't be farmed.
-func free_done(total: int, finished: bool) -> void:
-	super(total, finished)
-	if wallet != null and total > _free_best():
-		wallet.keep_set(FREE_BEST_KEY, total)
-
-
-func _keep_best(total: int) -> void:
-	if wallet == null or total <= int(wallet.keep.get(BEST_KEY, 0)):
-		return
-	wallet.keep[BEST_KEY] = total
-	wallet.save()
+func _keep_best() -> void:
+	if wallet != null and best > _best_run():
+		wallet.keep_set(RUN_BEST_KEY, best)
 
 
 # --- words ---------------------------------------------------------------------------------------
