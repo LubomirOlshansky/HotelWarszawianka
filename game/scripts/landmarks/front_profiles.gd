@@ -140,7 +140,10 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 			else:
 				_kquad(0.04, width - 0.04, y, y + 0.045, 0.034, color)
 	if profile.has("pilasters"):
-		_fp_pilasters(width, g, top, profile["pilasters"])
+		var piers: Dictionary = profile["pilasters"]
+		for at: float in piers["at"]:
+			kit_pilaster(width * at, g + float(piers["base"]) - 0.12, minf(top - 0.12, g + float(piers["top"]) + 0.08),
+					Color(piers["color"]), piers["width"], piers["depth"])
 	if profile.has("gable"):
 		_fp_gable(width, top, profile["gable"], look)
 	if profile.has("duct"):
@@ -167,19 +170,6 @@ func _fp_panels(panels: Array, width: float, foot: float, top: float) -> void:
 				var b := PI * float(i + 1) / 4.0
 				_ktri(u, spring, u + cos(a) * half, spring + sin(a) * arch,
 						u + cos(b) * half, spring + sin(b) * arch, 0.045, color)
-
-
-func _fp_pilasters(width: float, g: float, top: float, spec: Dictionary) -> void:
-	var half := float(spec["width"]) * 0.5
-	var low := g + float(spec["base"])
-	var high := minf(top - 0.2, g + float(spec["top"]))
-	var depth := float(spec["depth"])
-	var color := Color(spec["color"])
-	for at: float in spec["at"]:
-		var u := width * at
-		_kbox(u - half, u + half, -0.06, depth, low + 0.23, high - 0.28, color)
-		_kbox(u - half - 0.1, u + half + 0.1, -0.06, depth + 0.1, low - 0.12, low + 0.23, color)
-		_kbox(u - half - 0.13, u + half + 0.13, -0.06, depth + 0.13, high - 0.28, high + 0.08, color.lightened(0.08))
 
 
 func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary) -> void:

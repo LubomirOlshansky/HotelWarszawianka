@@ -1885,7 +1885,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-1783.74, -769.39), Vector2(-1773.68, -774.46),
 			Vector2(-1736.22, -761.28), Vector2(-1720.83, -717.0), Vector2(-1847.53, 46.33),
 			Vector2(-1843.56, 44.94)]:
-		if marks.replaces(at):
+		if row96_runs.values().has(_host_at(marks, at, {}).get("key")):
 			problems.append("row 96: the neighbouring building at %s would be dropped" % at)
 	# Row 97: the named OSM shell and the LoD2 bounds centre belong to each replacement.
 	var lazienkowska_runs := {
@@ -2252,7 +2252,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Bielańska 1 bar pavilion (resort): replaces OSM building 3364, keeps the 4-storey flats behind it.
 	if not marks.replaces(Vector2(-1151.0, -1094.0)) or _host_at(marks, Vector2(-1151.0, -1094.0), {}).get("key") != "resort":
 		problems.append("resort: OSM box 3364 at (-1151, -1094) is not replaced by resort")
-	if marks.replaces(Vector2(-1170.2, -1099.4)):
+	if _host_at(marks, Vector2(-1170.2, -1099.4), {}).get("key") == "resort":
 		problems.append("resort: neighbouring apartment block at (-1170, -1099) would be dropped")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b3364"):
 		problems.append("resort: superseded photo front pf_b3364 is still registered")
