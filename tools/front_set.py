@@ -66,6 +66,7 @@ M_LON = 111320.0 * math.cos(math.radians(LAT0))
 SHOT_EVERY = 25.0   # m of wall a photo
 STAND_OFF = 14.0    # m out from the wall, where the photo is asked for
 STAMP = __import__("datetime").date.today().isoformat()
+PROBE_HALF = 0.65 * math.sqrt(0.5)  # fronts.gd uses four points at the corners of an axis-aligned square
 POSTWAR = {"muranow", "mirow", "za_zelazna_brama", "stawki", "sciana_wschodnia", "mdm"}
 
 
@@ -236,7 +237,7 @@ def cmd_brief(args: dict) -> int:
 LOOK_KEYS = {"wall", "frame", "accent", "roof", "rail", "bars", "floor", "ground", "unit", "unit_w", "bands",
              "fronts", "skin_over", "skin_under", "panel", "cuts", "rest", "win", "balc", "balc_from", "balc_to",
              "balc_d", "roof_shape", "roof_rise", "roof_in", "gate", "plant", "skylight",
-             "course", "vents", "huts"}
+             "course", "vents", "huts", "curtain"}
 
 
 def cmd_read(args: dict) -> int:
@@ -387,7 +388,7 @@ def cmd_roofs(args: dict) -> int:
 
 
 def lod2_houses() -> list:
-    """Every LoD2 house of the split map: [box centre, its triangles' middles (x, z)]."""
+    """Every LoD2 house of the split map: box centre and each triangle's midpoint and plan area."""
     ranges = set()
     for path in sorted((ROOT / "game" / "map" / "sectors").glob("*_*.json")):
         runs = json.loads(path.read_text()).get("lod2_runs", [])
@@ -398,8 +399,16 @@ def lod2_houses() -> list:
             file.seek(4 + first * 12)
             v = array.array("f", file.read((end - first) * 12))
             xs, zs = v[0::3], v[2::3]
-            out.append((((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2),
-                        [(sum(xs[k:k + 3]) / 3, sum(zs[k:k + 3]) / 3) for k in range(0, len(xs), 3)]))
+            triangles = []
+            for k in range(0, len(xs), 3):
+                ax, az = xs[k + 1] - xs[k], zs[k + 1] - zs[k]
+                bx, bz = xs[k + 2] - xs[k], zs[k + 2] - zs[k]
+                area = abs(ax * bz - az * bx) * 0.5
+                triangles.append((sum(xs[k:k + 3]) / 3, sum(zs[k:k + 3]) / 3, area if area > 0.002 else 0.0))
+            total_area = sum(area for _, _, area in triangles)
+            if total_area > 0:
+                centre = ((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2)
+                out.append((centre, triangles, total_area))
     return out
 
 
@@ -410,15 +419,19 @@ def cmd_old(args: dict) -> int:
     for path in paths:
         doc = json.loads(path.read_text())
         rings = [(h, list(zip(q["p"][0::2], q["p"][1::2]))) for h in doc["houses"] for q in h["parts"]]
-        for centre, middles in old:
-            # The probe the site makes is a diamond of 0.65 m (fronts.gd `_circle`): 0.4 m is surely in it.
+        for centre, triangles, total_area in old:
             if any(inside(ring, *centre) for _, ring in rings) or any(
-                    math.dist(centre, at) < 0.4 for h, _ in rings for at in h.get("probes", [])):
+                    max(abs(centre[0] - at[0]), abs(centre[1] - at[1])) < PROBE_HALF
+                    for h, _ in rings for at in h.get("probes", [])):
                 continue
             for h, ring in rings:
                 if abs(ring[0][0] - centre[0]) > 80 or abs(ring[0][1] - centre[1]) > 80:
                     continue
-                share = sum(inside(ring, *m) for m in middles) / len(middles)
+                areas = [area for x, z, area in triangles if inside(ring, x, z)]
+                if len(areas) < 0.4 * len(triangles):
+                    continue
+                # Small wall triangles can outnumber a neighboring garage's entire roof.
+                share = sum(areas) / total_area
                 if share < 0.4:
                     continue
                 left += 1
