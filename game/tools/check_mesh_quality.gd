@@ -801,6 +801,7 @@ const BUDGET := {
 	"radoslawa_osiedle": 28500,  # 2026-12-23 (specs/radoslawa_osiedle.md): an exception, four mapped buildings, 17 stepped blocks and eight towers (28036 tris)
 	"slominskiego17": 5746,  # 4788 measured +20%, rounded up
 	"slominskiego19": 5043,  # 4202 measured +20%, rounded up
+	"central_garden": 11717,  # 9764 measured across the two shells and plot, rounded up with 20 % headroom.
 	"burakowska_16": 25000,  # 2026-12-23 (specs/burakowska_16.md): an exception, four blocks of 9 to 16 storeys with a balcony run on each floor (24778 tris)
 	"klopot_hotel": 3000,  # 2026-12-23 (specs/klopot_hotel.md)
 	"burakowska_yard": 1700,  # 2026-12-23 (specs/burakowska_yard.md)

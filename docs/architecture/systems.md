@@ -143,6 +143,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/arkadia.gd` | Arkadka mall, service deck, glass roofs, plaza fixtures, tower and street collision. The moving screen stays in `arkadia_screen.gd`. |
 | `landmarks/radoslawa.gd` | The houses round rondo Radosława: the red-towered estate at Dzika 6, the flats at Burakowska 16, Hotel Kłopot and the red-roofed house with its ruin. Owns each house's model, roof, windows and collision. |
 | `landmarks/slominskiego.gd` | Słomińskiego 17 and 19. Owns their mapped replacements, collision and the models of the long block and the terraced tower. |
+| `landmarks/central_garden.gd` | The two unfinished apartment shells east of Arkadia. Owns the slab stacks, recessed walls, roofs, yards and collidable hoarding. |
 | `landmarks/aleje_mid.gd` | Quiet sites of Aleje Jerozolimskie between the Rotunda and the Palm, both sides (nos. 42, 30-32, 21-33, 11/19, Krucza 51, Bracka 16), with their map outlines and the row's shared roof, yard and shop helpers. |
 | `landmarks/frascati.gd` | Whole-building landmarks on Frascati and its approach from Wiejska, with the Nullo and Konopnickiej returns and Willa Pniewskiego. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `shared.gd`, `common.gd` and the kit. |

@@ -586,6 +586,9 @@ const INFO := {
 	"burakowska_yard": ["Podwórko na Burakowskiej",
 			"Stary dom z czerwonym dachem. Sąsiadów zburzono, on został.",
 			"An old house under a red roof. They pulled its neighbours down; it stayed."],
+	"central_garden": ["Osiedle Jeszcze Chwilka",
+			"Dwa bloki w stanie surowym. Termin oddania? Jeszcze chwilka.",
+			"Two bare apartment shells. When will they be ready? Any minute now."],
 	"pepeo_tower": ["Wieża PEPEO ŻUBR", "Beżowy kamień nad zielonym szkłem, na Grzybowskiej.", "Beige stone over green glass, on Grzybowska."],
 	"lucka": ["Łucka City", "Biały wieżowiec mieszkalny przy Łuckiej 15, 100 m, schodkami w dół do Łuckiej i do Prostej. Na dachu INTERBRUK.",
 			"A white residential tower at Łucka 15, 100 m, stepping down to Łucka and to Prosta. INTERBRUK on the roof."],
@@ -2387,6 +2390,7 @@ const PARTS: Array[String] = [
 	"radoslawa",
 	"arkadia",
 	"slominskiego",
+	"central_garden",
 	"railway",
 	"river",
 	"rynek_houses",
@@ -3476,6 +3480,7 @@ func _find_sites() -> void:
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
 	_run(&"_find_slominskiego", [])
+	_run(&"_find_central_garden", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -5183,6 +5188,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_klopot_hotel", [s])
 			"burakowska_yard":
 				_run(&"_build_burakowska_yard", [s])
+			"central_garden":
+				_run(&"_build_central_garden", [s])
 			"pepeo_tower":
 				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":
