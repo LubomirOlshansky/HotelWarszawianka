@@ -1035,6 +1035,14 @@ func show_span(metres: float) -> void:
 	_place()
 
 
+## Opened by the first receipt: the posters alone teach here, under one line that stays (no coach mark).
+func first_choice() -> void:
+	hints = null
+	_play.fold(false)
+	_say(QuestBook.words("play_first"))
+	_note_t = INF
+
+
 func close() -> void:
 	if not visible:
 		return
