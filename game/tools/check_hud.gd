@@ -2111,6 +2111,8 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.set_card_lead(0)
 					hud.set_card_close(2)
 					hud.set_next_line(["DALEJ · Kebabulo: teraz nie zadzwonisz", "NEXT · Kebabulo: Unavailable to call right now"])
+					# The car is never drawn exactly in the middle: the card waited unseen for two pixels of room.
+					hud.set_nav_car_screen(hud.car_zone().get_center() + Vector2.RIGHT * 12.0 * pt)
 				"quest offer":
 					hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
 							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
