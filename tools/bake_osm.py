@@ -668,9 +668,6 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # their own trees and cars behind (varso_lot, deska_ground), and barrier_gates, which reads the fences.
     import radoslawa_ground
     print(radoslawa_ground.apply(out))
-    # Surveyed yards and streets around Plac Bankowy, before the Varso cars and DESKA trees.
-    import plac_bankowy_ground
-    print(plac_bankowy_ground.apply(out))
     # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
     # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
     # code runs on a baked map).
