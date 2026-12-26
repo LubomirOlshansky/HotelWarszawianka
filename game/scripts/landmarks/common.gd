@@ -1102,16 +1102,21 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
 ##       bays: [{at: fraction, width, from, to, depth, balcony, bowed}]: projecting window bays,
 ##       flat by default or bowed with three casements per storey
-##       gable: {at, width, rise, run, windows, depth, color, rim}; arched and pediments index floors (-1 is top)
+##       gable: one crown or an array of crowns {at, width, rise, run, windows, depth, color, rim, scrolled}.
+##       arched and pediments index floors (-1 is top).
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
-##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
+##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor.
+##       stone: true selects the bracketed stone balcony.
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
 ##       shops: {widths: [relative widths], color, awning, arches}: deep shop bays with projecting signs
-##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
+##       firewall: {color, stripes, above, patches}: blind wall with pale flues and render repairs
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       yard: [start fraction, end fraction, bare panes?] for upright windows; [] for a blank wall
-##       rustication: [course spacing, height], capped at the ground-floor head.
+##       rustication: [course spacing, height, upper?]. Set upper to continue above the ground floor.
+##       gate: [half width, spring height] frames a gateway on this face.
+##       cornice_brackets: pitch in metres under the cornice. parapet: height above the eave.
+##       roof_panels: [[start, end, near, far, color]] in fractions of the eave and pitch.
 ##       stair: [face fraction, half width]. Stacks may set curved: true for shallow curved
 ##       iron balconies. A chamfer is a face and takes its own profile.
 ##   night: kit lighting profile for the house; a facade can override it with its own night key.
@@ -1122,6 +1127,7 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##       skip lists zero-based dormer positions to leave free for larger gables.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
