@@ -200,9 +200,7 @@ func _lay_out_notes(screen: Vector2, safe: Rect2, pt: float) -> void:
 		panel.add_theme_stylebox_override("panel", box)
 		n["name"].add_theme_font_size_override("font_size", roundi(UiKit.T_SUB * pt))
 		n["face"].custom_minimum_size = Vector2.ONE * 24.0 * pt
-		var dot := StyleBoxFlat.new()
-		dot.bg_color = TINTS.get(n["who"], UiKit.GOLD)
-		dot.set_corner_radius_all(roundi(12.0 * pt))
+		var dot := UiKit.box(TINTS.get(n["who"], UiKit.GOLD), Color(0, 0, 0, 0), pt, 12.0, 0.0, 0.0)
 		n["face"].add_theme_stylebox_override("panel", dot)
 		panel.get_child(0).add_theme_constant_override("separation", roundi(8.0 * pt))
 	_comments.add_theme_constant_override("separation", roundi(5.0 * pt))
