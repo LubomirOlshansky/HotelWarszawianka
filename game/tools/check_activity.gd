@@ -1934,12 +1934,18 @@ func _tap(hud: CanvasLayer, index: int) -> bool:
 	return true
 
 
+## Kebabulo's chapter in a fixture without streets: the drive to Kemal's needs no kerb there.
+class TajnyNoCity extends "res://scripts/tajny_klient.gd":
+	func _to_shop() -> void:
+		stage = Stage.TO_SHOP
+
+
 ## A competing ring closes Kebabulo's offer and leaves his chapter available in STORY.
 func _displaced_offer() -> void:
 	var hud := _hud()
 	var d := Activities.new()
 	var other := _probe(hud, "other")
-	var tajny := Tajny.new()
+	var tajny := TajnyNoCity.new()
 	tajny.hud = hud
 	tajny.dialogue_node = Dialogue.new()
 	root.add_child(tajny.dialogue_node)
@@ -1976,7 +1982,7 @@ func _displaced_offer() -> void:
 	_expect(ringing, "slot: calling from STORY shows Kebabulo's ring card")
 	if ringing:
 		hud.press(0)
-	_expect(ringing and tajny.wallet.zl == Tajny.ADVANCE and not hud.card_is(tajny), "slot: one press on his invite takes the chapter, no second card")
+	_expect(ringing and tajny.phase == Activity.Phase.RUN and tajny.wallet.zl == Tajny.ADVANCE and not hud.card_is(tajny), "slot: one press on his invite takes the chapter, no second card")
 	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()
