@@ -589,6 +589,18 @@ const INFO := {
 	"central_garden": ["Osiedle Jeszcze Chwilka",
 			"Dwa bloki w stanie surowym. Termin oddania? Jeszcze chwilka.",
 			"Two bare apartment shells. When will they be ready? Any minute now."],
+	"inflancka_estate": ["Osiedle przy Inflanckiej", "Białe domy dookoła ogrodu, a ogród stoi na dachu garażu. Marchewki sąsiadów mają widok na korki.",
+			"White houses round a garden, and the garden sits on the roof of the garage."],
+	"stawki_triangle": ["Trójkąt przy Stawki", "Beżowa wieża na działce w kształcie kawałka pizzy.",
+			"A beige tower on a plot shaped like a slice of pizza."],
+	"carwash_slominskiego": ["Myjnia MOKRA FURA", "Zielona myjnia przy Słomińskiego. Szczotki kręcą, fura błyszczy, a po wyjeździe i tak zaczyna padać.",
+			"The green car wash on Słomińskiego. The brushes spin, the car shines, and then it rains."],
+	"gdanska_huts": ["Ceglane budki przy wiadukcie", "Dwie budki techniczne przy Dworcu Gdańskim. Co jest w środku? Nikt nie pyta.",
+			"Two service huts by Gdańska station. What is inside? Nobody asks."],
+	"gdanska_sheds": ["Barak pod czerwonym dachem", "Czerwony dach między parkingiem a torami, obok szara stróżówka.",
+			"A red roof between the car park and the tracks, with a grey watchman's hut beside it."],
+	"inflancka_small": ["Pawilony przy basenach", "Szatnie, kasa i trybunka pod białym dachem przy Inflanckiej.",
+			"Changing rooms, a ticket office and a small stand under a white roof, on Inflancka."],
 	"pepeo_tower": ["Wieża PEPEO ŻUBR", "Beżowy kamień nad zielonym szkłem, na Grzybowskiej.", "Beige stone over green glass, on Grzybowska."],
 	"lucka": ["Łucka City", "Biały wieżowiec mieszkalny przy Łuckiej 15, 100 m, schodkami w dół do Łuckiej i do Prostej. Na dachu INTERBRUK.",
 			"A white residential tower at Łucka 15, 100 m, stepping down to Łucka and to Prosta. INTERBRUK on the roof."],
@@ -2399,6 +2411,8 @@ const PARTS: Array[String] = [
 	"central_garden",
 	"gdanska",
 	"inflancka",
+	"gdanska_small",
+	"inflancka_estate",
 	"railway",
 	"river",
 	"rynek_houses",
@@ -3485,6 +3499,8 @@ func _find_sites() -> void:
 	_run(&"_find_slominskiego", [])
 	_run(&"_find_central_garden", [])
 	_run(&"_find_inflancka", [])
+	_run(&"_find_gdanska_small", [])
+	_run(&"_find_inflancka_estate", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -5192,6 +5208,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_burakowska_yard", [s])
 			"central_garden":
 				_run(&"_build_central_garden", [s])
+			"inflancka_estate":
+				_run(&"_build_inflancka_estate", [s])
+			"stawki_triangle":
+				_run(&"_build_stawki_triangle", [s])
+			"carwash_slominskiego":
+				_run(&"_build_carwash_slominskiego", [s])
+			"gdanska_huts":
+				_run(&"_build_gdanska_huts", [s])
+			"gdanska_sheds":
+				_run(&"_build_gdanska_sheds", [s])
+			"inflancka_small":
+				_run(&"_build_inflancka_small", [s])
 			"pepeo_tower":
 				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":

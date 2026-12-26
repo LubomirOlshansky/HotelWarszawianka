@@ -12,10 +12,14 @@ const ARKADIA_SIGN := Vector2(-2797.0, -2361.0)       # the big letters on the l
 const ARKADIA_STONE := Color("#cbb38e")
 const ARKADIA_BRICK := Color("#bd806b")
 const ARKADIA_RENDER := Color("#e2cfaa")
+const ARKADIA_STEEL := Color("#2b3035")
+const ARKADIA_BED := Color("#a3a198")
+const ARKADIA_DUCT := Color("#b9bcbc")
 const ARKADIA_DARK := Color("#2d3a44")
 const ARKADIA_YELLOW := Color("#f2c230")
 # Broad planted fields and zinc decks in the overhead view.
-const SEDUM := Color("#776c50")
+const SEDUM := Color("#6c6759")
+const SEDUM_PATCHES: Array[Color] = [Color("#696d56"), Color("#74665a"), Color("#737059")]
 const ZINC := Color("#bbbcb9")
 const GLASS := Color("#3d586f")
 const FAN := 28.6
@@ -146,6 +150,7 @@ func _arkadia_north(g: float) -> void:
 				var u := x + 5.0 + 10 * col
 				var v := -2642.0 + 13 * row
 				_lbox(u, v, 0.64, 0.64, g + 20.82, g + 21.65, PAL_DARK_STEEL, M_STONE, PAL_ALUMINIUM)
+	_arkadia_patches(g + 20.88)
 	_arkadia_slab(-2733, -2629, -2723, -2616, g + MAIN, g + 25, ZINC, pale)
 	_arkadia_slab(-2584, -2629, -2571, -2618, g + MAIN, g + 25.2, ZINC, pale)
 	_arkadia_slab(-2755, -2634, -2707, -2627, g + MAIN, g + 23.7, ZINC, PAL_PALE_CONCRETE)
@@ -153,18 +158,25 @@ func _arkadia_north(g: float) -> void:
 	_arkadia_slab(-2755, -2627, -2748, -2579, g + MAIN, g + 23.8, ZINC, PAL_PALE_CONCRETE)
 
 
-## A group of parallel air handlers on a common dark bed with a manifold and
-## short silver feeds. Runs follow the local axes of the roof under them.
+## A group of air handlers on a pale bed with a manifold and short silver feeds, no two groups
+## alike: about a third of the places hold a duct run instead of a unit, sizes vary by a third.
 func _arkadia_plant(u: float, v: float, y: float, count: int, pitch: float, size: float) -> void:
 	var span := pitch * (count - 1)
-	_lbox(u + span * 0.5, v, span * 0.5 + 1.8, size + 0.6, y, y + 0.22, PAL_ROOF_DARK)
+	_lbox(u + span * 0.5, v, span * 0.5 + 1.8, size + 0.6, y, y + 0.22, ARKADIA_BED)
 	_lbox(u + span * 0.5, v - size + 0.2, span * 0.5 + 1, 0.32, y + 0.22, y + 1, PAL_ALUMINIUM)
 	for i in count:
 		var x := u + i * pitch
-		var h := y + 1.7 + 0.38 * (i % 3)
-		_lbox(x, v + 0.8, 1.4, size - 1.0, y + 0.22, h, PAL_ROOF_PALE, M_STONE, PAL_ALUMINIUM)
+		var luck := _hash01(x, v)
+		if luck < 0.34 and count > 2:
+			_lbox(x, v + 0.4, 0.4, size - 0.8, y + 0.22, y + 1.0, ARKADIA_DUCT)
+			_lbox(x + pitch * 0.3, v + size * (0.4 + luck), pitch * 0.32, 0.36, y + 0.3, y + 1.09, ARKADIA_DUCT)
+			continue
+		var h := y + 1.45 + 1.0 * _hash01(v, x)
+		var wide := 1.05 + 0.7 * luck
+		var deep := (size - 1.0) * (0.68 + 0.32 * _hash01(x, x))
+		_lbox(x, v + 0.8, wide, deep, y + 0.22, h, PAL_ROOF_PALE if i % 3 else ARKADIA_DUCT, M_STONE, PAL_ALUMINIUM)
 		_lbox(x, v - size + 1.1, 0.42, 0.7, y + 0.22, y + 1.18, ZINC)
-		_lbox(x, v + 1.3, 0.95, 1.1, h, h + 0.15, PAL_DARK_STEEL)
+		_lbox(x, v + 1.3, wide * 0.6, minf(1.1, deep * 0.6), h, h + 0.15, PAL_ROOF_GREY)
 
 
 func _arkadia_centre(g: float) -> void:
@@ -496,7 +508,7 @@ func _arkadia_entrance(g: float, plaza: float) -> void:
 	signs.append(["ARKADKA", Vector3(at.x, plaza + 11.0, at.y), Vector3(-mid.x, 0.0, -mid.y), 0.42, ARKADIA_WHITE])
 
 
-## The sign tower (photos 2, 4, 10): a pale rendered base with the big screen, a shaft of grey
+## The sign tower (photos 2, 4, 10; street photos of 2026): a charcoal base with the big screen, a shaft of dark
 ## corner piers round dark louvres carrying the shops' logo panels, and the sign box on top with
 ## ZACHODNIE POLE over ARKADKA on all four faces, 49 m up. Square to the office wing.
 func _arkadia_tower(g: float) -> void:
@@ -504,15 +516,15 @@ func _arkadia_tower(g: float) -> void:
 	_o = t
 	_a = Vector2.RIGHT
 	_b = Vector2.DOWN
-	_lbox(0.0, 0.0, 6.0, 6.0, g - 0.5, g + 14.0, Color("#c8c9c6"), M_STONE, Color("#a9aba8"))
+	_lbox(0.0, 0.0, 6.0, 6.0, g - 0.5, g + 14.0, Color("#4b5056"), M_STONE, Color("#5c6166"))
 	_lbox(0.0, 0.0, 5.3, 5.3, g + 14.0, g + 41.0, Color("#30353a"), M_SKIN + S_FINS / 16.0, Color("#555a5e"))
 	for cu: float in [-5.3, 5.3]:
 		for cv: float in [-5.3, 5.3]:
-			_lbox(cu, cv, 0.75, 0.75, g + 14.0, g + 41.0, Color("#9a9da0"), M_STONE, Color("#8a8d90"))
+			_lbox(cu, cv, 0.75, 0.75, g + 14.0, g + 41.0, Color("#5c6166"), M_STONE, Color("#6a6f74"))
 	for cu: float in [-5.0, 5.0]:
 		for cv: float in [-5.0, 5.0]:
 			_lbox(cu, cv, 0.25, 0.25, g + 41.0, g + 42.6, Color("#6d7174"), M_STONE)
-	_lbox(0.0, 0.0, 7.6, 7.6, g + 42.6, g + 49.4, Color("#d7d8d6"), M_STONE, Color("#bfc1c0"))
+	_lbox(0.0, 0.0, 7.6, 7.6, g + 42.6, g + 49.4, Color("#2f3338"), M_STONE, Color("#4a4f54"))
 	for d: Vector2 in [Vector2(0.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0), Vector2(-1.0, 0.0)]:
 		var at := t + d * 7.7
 		var n3 := Vector3(d.x, 0.0, d.y)
@@ -527,7 +539,7 @@ func _arkadia_tower(g: float) -> void:
 		var side := Vector2(-d.y, d.x)
 		var at := t + d * 5.6
 		var pan := PackedVector2Array([at - side * 4.4, at + side * 4.4, at + side * 4.4 + d * 0.3, at - side * 4.4 + d * 0.3])
-		_prism(pan, g + 33.0, g + 37.6, Color("#f4f4f2"), Color("#f4f4f2"), M_STONE, M_STONE)
+		_prism(pan, g + 33.0, g + 37.6, Color("#3a3f44"), Color("#3a3f44"), M_STONE, M_STONE)
 		var lo := at + d * 0.38
 		signs.append(["KARFUREK", Vector3(lo.x, g + 34.6, lo.y), n3, 0.55, Color(0.15, 0.35, 1.0)])
 		_arkadia_geobent(at + d * 0.35, side, n3, g + 29.2)
@@ -618,6 +630,10 @@ func _arkadia_fronts(g: float, plaza: float) -> void:
 	kit_curtain(0, width, plaza, g + 20, width / 17, floor_h, ARKADIA_DARK, PAL_IRON, PAL_DARK_STEEL)
 	for j in 4:
 		kit_ledge(0, width, plaza + floor_h * (j + 1) - 0.3, 0.33, PAL_ALUMINIUM, 0.46)
+	# A black steel frame closes the front: no brick shows at its ends or top.
+	for edge: Array in [[-1.2, 0.35, g - 0.5, g + 21.2], [width - 0.35, width + 1.2, g - 0.5, g + 21.2],
+			[0.35, width - 0.35, g + 20.0, g + 21.2]]:
+		_kbox(edge[0], edge[1], 0.0, 0.5, edge[2], edge[3], ARKADIA_STEEL)
 	kit_pier_slots(kit_rhythm(0, width, [1, 1, 1, 1, 1, 1]), g, g + 19.6, 0.36, 0.5, PAL_DARK_STEEL)
 	# Western return over the service lane. The short, raised sign bay divides the two runs.
 	kit_night("retail")
@@ -779,3 +795,19 @@ func _arkadia_returns(g: float, plaza: float) -> void:
 		var n := ceili(w / 4)
 		for j in n:
 			_lbox(w * (j + 0.5) / n, 0, 0.07, 0.07, g + 9.68, g + 10, PAL_DARK_STEEL)
+
+
+## Moss, rust-red stonecrop and bare soil have grown unevenly over the planted band.
+func _arkadia_patches(y: float) -> void:
+	_o = Vector2.ZERO
+	_mode = M_STONE
+	for i in 30:
+		var middle := Vector2(-2702.0 + 5.4 * i, -2645.0 + 34.0 * _hash01(i, 1.7))
+		var size := Vector2(3.2 + 4.6 * _hash01(i, 3.1), 1.8 + 3.0 * _hash01(i, 5.3))
+		var blob := PackedVector2Array()
+		for k in 7:
+			var turn := TAU * k / 7.0
+			var reach := 0.7 + 0.5 * _hash01(i + k * 0.37, 7.9)
+			var at := middle + Vector2(cos(turn) * size.x, sin(turn) * size.y) * reach
+			blob.append(at.clamp(Vector2(-2703.6, -2647.6), Vector2(-2544.9, -2608.4)))
+		_cap(blob, y + 0.03 * (i % 2), SEDUM_PATCHES[i % 3])

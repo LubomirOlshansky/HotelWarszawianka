@@ -15,13 +15,14 @@ extends "res://scripts/landmarks/shared.gd"
 ## view shows; the mapped parts still give the zone and the car collision.
 const GBC_MAP := [Vector2(-2017.1, -2487.4), Vector2(-1996.5, -2428.6),
 	Vector2(-2081.0, -2384.1), Vector2(-2104.7, -2428.4)]
-const GBC_BLOCK := Color("#3f575c")    # the bars' glass
+const GBC_BLOCK := Color("#33494d")    # the bars' glass
 const GBC_FRAME := Color("#e2e4e0")    # the bars' pale slab bands and uprights
 const GBC_STONE := Color("#dbc39d")    # the stone house
 const GBC_WINDOW := Color("#3a4046")   # its tall dark windows
 const GBC_TERRACE := Color("#9a6a58")  # terracotta roof terraces
+const GBC_LEDGE := Color("#a79a8c")    # the bars' grey-beige ledge under the dark top stage
 const GBC_FLOOR := 3.7
-const GBC_BAY := 6.0
+const GBC_BAY := 3.9
 const GBC_DARK := Color("#3a3d44")
 const GBC_ROOF := Color("#b1b1ac")
 const GBC_TOWER_TALL: Array[Vector2] = [Vector2(-2026.9, -2478.2), Vector2(-2039.1, -2499.5), Vector2(-2020.4, -2510.0),
@@ -117,7 +118,7 @@ func _build_gbc(site: Dictionary) -> void:
 		_prism(ring, g - 0.4, g + 5.0, GBC_DARK, none, M_STONE)
 		_gbc_base(ring, g, 5.0, GBC_GLASS, false, [low if ring == tall else tall])
 		var crown := 4.1 if ring == tall else 1.2
-		_prism(ring, g + 5.0, top - crown, GBC_GLASS, none, skin_use(S_GRID, Use.OFFICE))
+		_prism(ring, g + 5.0, top - crown, GBC_GLASS, none, skin_use(S_FINS, Use.OFFICE))
 		if ring == tall:
 			_prism(ring, top - crown, top - 0.8, GBC_DARK, GBC_ROOF, M_STONE, M_STONE)
 			_parapet(ring, top - 0.8, 0.8, GBC_DARK)
@@ -176,7 +177,7 @@ func _build_gbc(site: Dictionary) -> void:
 			if other[0] != vol[0]:
 				neighbours.append(other[0])
 		_gbc_base(ring, g, 5.0, GBC_BLOCK, false, neighbours)
-		_prism(ring, g + 5.0, glass_top, GBC_FRAME, GBC_TERRACE, M_STONE, M_STONE)
+		_prism(ring, g + 5.0, glass_top, GBC_FRAME, GBC_LEDGE if crowned else GBC_TERRACE, M_STONE, M_STONE)
 		var even: Array = []
 		var odd: Array = []
 		for k in floori((glass_top - g - 5.2) / GBC_FLOOR):
@@ -193,16 +194,24 @@ func _build_gbc(site: Dictionary) -> void:
 			if hidden:
 				continue
 			var width := kit_front_out(a, b, out)
-			# The uprights do not line up floor to floor: 6 m bays on even floors, 4 m on odd.
-			for pair: Array in [[even, GBC_BAY], [odd, 4.0]]:
-				var bays := floori((width - 0.6) / float(pair[1]))
-				if bays < 1:
-					continue
-				var step := (width - 0.6) / bays
-				var cols: Array = []
+			# Ribbons of glass between white floor bands: a white upright only at every third bay,
+			# one bay further along on the odd floors; hairlines between the other panes.
+			var bays := floori((width - 0.6) / GBC_BAY)
+			if bays < 1:
+				continue
+			var step := (width - 0.6) / bays
+			for turn in 2:
+				var rows: Array = [even, odd][turn]
+				var plain: Array = []
+				var post: Array = []
 				for k in bays:
-					cols.append(0.3 + step * (k + 0.5))
-				kit_panes(cols, pair[0], step - 0.4, GBC_FLOOR - 0.75, GBC_BLOCK)
+					var u := 0.3 + step * (k + 0.5)
+					if (k + turn) % 3 == 2 and k < bays - 1:
+						post.append(u - 0.16)
+					else:
+						plain.append(u)
+				kit_panes(plain, rows, step - 0.08, GBC_FLOOR - 0.75, GBC_BLOCK)
+				kit_panes(post, rows, step - 0.4, GBC_FLOOR - 0.75, GBC_BLOCK)
 		_mode = M_STONE
 		if crowned:
 			for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -2.0):
@@ -279,6 +288,13 @@ func _gbc_tower_plant(ring: PackedVector2Array, top: float) -> void:
 		for u: float in [width * 0.33, width * 0.69]:
 			if _inflancka_rect_in_ring(Rect2(u - 2.7, v - 0.86, 5.4, 1.72), ring):
 				kit_cooling_row(u, v, top, 3, 1.65, Vector2(1.35, 1.25), PAL_ALUMINIUM)
+	# Loose fans, ducts and hatches on the rest of the deck.
+	for i in 14:
+		var u := width * (0.12 + 0.76 * fposmod(i * 0.618, 1.0))
+		var v := -12.0 - 2.6 * (i % 7)
+		var half := Vector2(0.55 + 0.35 * (i % 3), 0.5 + 0.25 * (i % 2))
+		if _inflancka_rect_in_ring(Rect2(u - half.x, v - half.y, half.x * 2.0, half.y * 2.0), ring):
+			_lbox(u, v, half.x, half.y, top, top + 0.55 + 0.3 * (i % 3), PAL_ALUMINIUM if i % 3 else PAL_ROOF_DARK)
 
 
 func _inflancka_rect_in_ring(rect: Rect2, ring: PackedVector2Array) -> bool:
@@ -372,6 +388,7 @@ const S7_WALL := Color("#d7d8d5")  # Pale fields between the loggias in the west
 const S5_GARAGE_PANEL := Color("#8a939e")  # The exposed return in map_481765353095643.
 const S5_BLUE := Color("#536e8b")  # Blue-grey glass on the Słomińskiego frontage.
 const SLOM_FRAME := Color("#a6adb1")
+const S7_SCREEN := Color("#d5d9da")
 const SLOM_DECK := Color("#69784d")
 const SLOM_ROOF := Color("#777d82")
 const SLOM_GREEN := Color("#526742")
@@ -497,7 +514,14 @@ func _slom_roof(ring: PackedVector2Array, top: float, foot: float, five: bool) -
 		return
 	if width < 7.5:
 		return
-	var count := clampi(roundi(width / 5.4), 2, 6)
+	if five:   # the white rim every roof of No. 5 has in the view from above
+		for i in ring.size():
+			if ring[i].distance_to(ring[(i + 1) % ring.size()]) > 4.0:
+				var a := ring[i]
+				var b := ring[(i + 1) % ring.size()]
+				_kbox(0.6, kit_front_out(a, b, _out(ring, a, b)) - 0.6, -0.5, -0.06, top + 0.6, top + 1.15, Color("#eeeeea"))
+		kit_front_out(edge[0], edge[1], _out(ring, edge[0], edge[1]))
+	var count := clampi(roundi(width / (3.0 if five else 5.4)), 2, 11)
 	for k in count:
 		var u := width * (k + 0.72) / (count + 0.45)
 		var v := -2.5 - 1.4 * _hash01(u, top)
@@ -517,17 +541,20 @@ func _slom_roof(ring: PackedVector2Array, top: float, foot: float, five: bool) -
 		kit_cooling_row(row.get_center().x, row.get_center().y, top, 3, 1.57, Vector2(1.14, 1.14), PAL_ROOF_PALE)
 
 
-## Both tower roofs have a tall silver screen facing the street and the garden.
+## The street towers wear a tall silver screen of slats on all four sides (photos from Słomińskiego).
 func _slom_tower_screen(ring: PackedVector2Array, top: float) -> void:
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		var out := _out(ring, a, b)
-		var width := kit_front_out(a, b, out)
-		if width > 8.0 and absf(out.dot(SLOM_STREET)) > 0.75:
-			kit_face(-0.35)
-			kit_railing(0.4, width - 0.4, top + 0.64, top + 2.56, PAL_ALUMINIUM, 0.91, 0.17)
-			kit_face(0.0)
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		if width < 3.0:
+			continue
+		for k in 4:
+			_kbox(0.0, width, -0.32, -0.1, top + 0.3 + k * 0.95, top + 0.95 + k * 0.95, S7_SCREEN)
+		var posts := maxi(1, roundi(width / 4.5))
+		for k in posts + 1:
+			var u := clampf(width * k / posts, 0.12, width - 0.12)
+			_kbox(u - 0.1, u + 0.1, -0.42, -0.32, top - 0.05, top + 3.8, SLOM_FRAME)
 
 
 ## Glazed foot and crown on No. 5's street-facing tower. Shops and lobbies occupy
@@ -664,18 +691,18 @@ const IP_DOME_WALL := 1.1
 const IP_DECK_H := 0.35                # the decks stand this far over the ground
 const IP_LEISURE := [Vector2(-2325.9, -2413.8), Vector2(-2304.5, -2427.4), Vector2(-2289.8, -2400.6), Vector2(-2311.3, -2389.3)]
 ## The round pools: centre, radius, water colour.
-const IP_ROUND := [[Vector2(-2310.3, -2415.2), 4.2, Color("#8fd0e2")], [Vector2(-2309.2, -2405.0), 6.4, Color("#b4806c")],
-		[Vector2(-2299.3, -2406.1), 6.2, Color("#2f5e98")]]
+const IP_ROUND := [[Vector2(-2310.3, -2415.2), 4.2, Color("#8fd0e2")], [Vector2(-2309.2, -2405.0), 6.4, Color("#8fd0e2")],
+		[Vector2(-2299.3, -2406.1), 6.2, Color("#7fcbe4")]]
 const IP_LAP := [Vector2(-2294.6, -2381.9), Vector2(-2271.4, -2393.5), Vector2(-2265.5, -2381.8), Vector2(-2288.7, -2370.2)]
 const IP_SPIRAL := Vector2(-2255.8, -2385.8)
 const IP_CHUTE_END := Vector2(-2258.0, -2377.6)
 const IP_SAND := Vector2(-2220.5, -2374.5)
 const IP_DOME := Color("#eef0ec")
 const IP_DOME_BASE := Color("#c9c7c0")
-const IP_DECK := Color("#e1c35c")
-const IP_LAP_DECK := Color("#d9b85a")
+const IP_DECK := Color("#d39a62")
+const IP_LAP_DECK := Color("#cf9660")
 const IP_RIM := Color("#e8eeee")
-const IP_RING := Color("#3d8fb5")
+const IP_RING := Color("#2f86c8")
 const IP_WATER := Color("#41c3e6")
 const IP_LANE := Color("#1d5fa8")
 const IP_RED := Color("#d8343a")
@@ -758,13 +785,16 @@ func _build_inflancka_pools(site: Dictionary) -> void:
 			IP_SAND - cu * 9.0 + cv * 4.5])
 	if Geometry2D.is_polygon_clockwise(court):
 		court.reverse()
-	_prism(court, g - 0.3, g + 0.2, IP_SANDC.darkened(0.2), IP_SANDC, M_STONE, M_STONE)
+	# The court lies higher than the pools: its own ground, or the lawn covers it.
+	g = _mean_ground(court) + 0.15
+	_prism(court, g - 0.6, g + 0.2, IP_SANDC.darkened(0.2), IP_SANDC, M_STONE, M_STONE)
 	for sgn: float in [-1.0, 1.0]:
 		var post := IP_SAND + cv * 4.8 * sgn
 		_beam(Vector3(post.x, g, post.y), Vector3(post.x, g + 2.5, post.y), 0.1, IP_STEEL)
 	var n0 := IP_SAND - cv * 4.8
 	var n1 := IP_SAND + cv * 4.8
 	_beam(Vector3(n0.x, g + 2.35, n0.y), Vector3(n1.x, g + 2.35, n1.y), 0.06, Color("#f4f4f0"), false)
+	g = _g
 	_ip_deck_edges(leisure, _ip_lap_deck(), top)
 	_ip_slide(g)
 	_ip_dome(site.get("dome", PackedVector2Array()))

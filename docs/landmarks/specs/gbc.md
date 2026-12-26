@@ -6,11 +6,11 @@ Inflancka 4, south of Słomińskiego and west of the viaduct. Tower footprint ce
 
 - A dark blue-green tower with a flat L crown above an orange terrace on the lower wing.
 - Two honey-beige pier-framed masses with a low joint, linked visually by the terrace colour.
-- Four dark glass bars with near-white staggered floor lines, charcoal setbacks and pale roofs.
+- Four dark glass bars with near-white floor bands, an upright only at every third bay, charcoal setbacks and pale roofs.
 
 ## 2. Massing
 
-3D check: refs/gbc/3dtiles/gbc_h000.png 2026-12-26, with the orbit views in the same folder.
+3D check: refs/gbc/3dtiles/gbc_h000.png and refs/gbc/3dtiles/gbc_top.png 2026-12-26, with the orbit views in the same folder.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -26,9 +26,9 @@ Inflancka 4, south of Słomińskiego and west of the viaduct. Tower footprint ce
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South and southwest glass bars | Inflancka | 0 | refs/gbc/street/map_112208870945262.jpg refs/gbc/street/map_209296284350181.jpg | yes | Pale slab bands and staggered bays above separate door and shop glazing, dark fascia, entry canopy and the C marker. The old continuous base glass hid those divisions. |
+| South and southwest glass bars | Inflancka | 0 | refs/gbc/street/map_112208870945262.jpg refs/gbc/street/map_209296284350181.jpg | yes | Pale slab bands with ribbons of glass, an upright every few bays, above separate door and shop glazing, dark fascia, entry canopy and the C marker. The old continuous base glass hid those divisions. |
 | South and southeast stone wings | the plaza and estate street | 45 | refs/gbc/street/map_189154983081792.jpg refs/gbc/street/map_168418171790289.jpg | yes | Warm stone piers break up the recessed double-height foot. The model gives the central entrance a transom and divides the glass between proud piers. |
-| East tower | the viaduct | 90 | refs/gbc/street/map_735260006257351.jpg | yes | Blue-black reflective grid with a flat dark crown. The foot follows the plaza-side glass rhythm as a guess. |
+| East tower | the viaduct | 90 | refs/gbc/street/map_735260006257351.jpg | yes | Blue-black reflective glass with fine dark fins with a flat dark crown. The foot follows the plaza-side glass rhythm as a guess. |
 | North | rail cutting and access lane | 180 | none (the local street pack looks across the viaduct or into Inflancka) | no | Guess below the upper facade. Dark openings continue the adjacent bay rhythm. The orbit shows white crown lettering and the equipment behind it. |
 | West and courtyard | service lane and internal court | 270 | refs/gbc/street/map_765999103973026.jpg | no | Pale slab edge behind raised planting. Guess deeper in the court, extending the photo's white band and teal glass rhythm. |
 
@@ -38,7 +38,7 @@ The tower's exposed gravel deck has paired cooling banks, a lift head and silver
 
 ## 5. Colour and material
 
-The pale frame #e2e4e0 and blue-green glass #3f575c follow the unobstructed faces in the C corner photo. The sunlit, unshaded stone in the square-on entrance photo sets the #dbc39d wall against #3a4046 glass. The tower uses #2c4a4d, terrace #9a6a58 and roof #b1b1ac. The site uses the existing building material and UV codes.
+The pale frame #e2e4e0 and blue-green glass #33494d follow the unobstructed faces in the C corner photo. The sunlit, unshaded stone in the square-on entrance photo sets the #dbc39d wall against #3a4046 glass. The tower uses #2c4a4d, terrace #9a6a58 and roof #b1b1ac. The site uses the existing building material and UV codes.
 
 ## 6. Ground
 
@@ -46,7 +46,7 @@ The mapped outlines own street-level collision. South and plaza fronts get frame
 
 ## 7. Night and hours
 
-Night check: no night photo (the local street and orbit sets show daylight), family default
+Night check: refs/dworzec_gdanski/street/map_1473538791578102.jpg (Saturday 2026-11-28, 16:44, from the viaduct): the tower stands dark, with a scatter of single lit rooms and no lit crown
 
 Family: office tower, edge and crown
 

@@ -10,7 +10,7 @@ On the south side of Słomińskiego at the station. The bent block is centred at
 
 ## 2. Massing
 
-3D check: refs/slominskiego57/3dtiles/slominskiego57_h000.png 2026-12-26, also the west oblique in h045 and the north crown visible in refs/gbc/3dtiles/gbc_h180.png.
+3D check: refs/slominskiego57/3dtiles/slominskiego57_h000.png and refs/slominskiego57/3dtiles/slominskiego57_top.png 2026-12-26, also the west oblique in h045 and the north crown visible in refs/gbc/3dtiles/gbc_h180.png.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ North bay divisions follow the shop and garage stills. The upper link spans the 
 
 ## 7. Night and hours
 
-Night check: no night photo (the local street set contains daylight photos), family default
+Night check: refs/dworzec_gdanski/street/map_1473538791578102.jpg (2026-11-28, 16:44, right edge of the frame): a few warm single windows, no lit crown
 
 Family: residential grid, screens and shop glass
 

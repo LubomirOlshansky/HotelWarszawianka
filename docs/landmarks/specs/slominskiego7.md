@@ -10,7 +10,7 @@ On the south side of Słomińskiego between the station and the west service lan
 
 ## 2. Massing
 
-3D check: refs/slominskiego57/3dtiles/slominskiego57_h000.png 2026-12-26, with the dedicated west oblique h045.
+3D check: refs/slominskiego57/3dtiles/slominskiego57_h000.png and refs/slominskiego57/3dtiles/slominskiego57_top.png 2026-12-26, with the dedicated west oblique h045.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ By day and in rain: the sun lights the roof screens and pale loggia rims. Low su
 
 ## 8. Detail level and budget
 
-L3. 6171 triangles measured, budget 7406, within the 9000 site cap for the twin towers, garden wings and garage.
+L2, triangle budget 7406 (exception: two towers, their wings and a garage on one site). 6171 triangles measured for the twin towers, garden wings and garage.
 
 ## 9. Parts
 

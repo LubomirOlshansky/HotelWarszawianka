@@ -10,7 +10,7 @@ The municipal sports complex north of Inflancka, west of the offices and south o
 
 ## 2. Massing
 
-3D check: refs/gbc/3dtiles/gbc_h225.png 2026-12-26, oblique view of the open pools beyond the office bars. The dedicated top view is pending.
+3D check: refs/inflancka_pools/3dtiles/inflancka_pools_top.png and refs/inflancka_pools/3dtiles/inflancka_pools_h000.png 2026-12-26. They show the summer: the dome is down and the open pool lies under it.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -23,7 +23,8 @@ The municipal sports complex north of Inflancka, west of the offices and south o
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South | Inflancka entrance | 0 | none (no street images in the pools pack) | yes | Guess. Low door volume and entry light against the pale dome kerb. |
+| Outdoor pools | the children's pool looking south to the lap pool | 180 | refs/inflancka_pools/photos/tvn24_basen_inflancka.jpg | yes | June 2026: orange decks, pale blue basins with a darker rim, black bar fences, the red slide and the green tube beside the lap pool, lawns and tall trees behind |
+| South | Inflancka entrance | 0 | none (no street images in the pools pack) | no | Guess. Low door volume and entry light against the pale dome kerb. |
 | East | pool deck and GBC | 90 | none (no street images in the pools pack) | no | Guess. Continue the low kerb and use a restrained visible air plant beside the dome. |
 | West | sports grounds | 270 | none (no street images in the pools pack) | no | Guess. Pale fabric shoulder and neutral kerb follow the entrance side. |
 | North | trees and rail cutting | 180 | none (no street images in the pools pack) | no | Guess. Fabric rises unbroken above the kerb. The outdoor equipment stays low. |

@@ -41,7 +41,7 @@ in level. Where the laser merges equipment with its deck, the top and obliques s
 | Southeast | 21 m deck cut by 23–25 m strips | Four white-framed vaults and branching service corridors | fixed on the two avenue bearings |
 | Turrets | (-2693,-2405), (-2653,-2428), (-2607,-2455), (-2556,-2499) | Four projecting cap roofs | fixed at 24.6, 25, 26.8 and 26.5 m |
 | Café | Rounded OSM return at (-2720,-2429) | Brown striped drum with thin silver rim | fixed with r 9.2 m and roof at 20.9 m |
-| Sign tower | Tall isolated return by plaza | Louvred shaft and name box on posts | match existing (-2779,-2466), 49.4 m, to keep moving screen aligned |
+| Sign tower | Tall isolated return by plaza | Louvred shaft and name box on posts | fixed to charcoal at the existing place (-2779,-2466), 49.4 m, to keep moving screen aligned |
 | Lawn sign | Beyond main footprint | Low plinth on walk to rondo | match (-2797,-2361) and expanded site box |
 | South of road | Separate high roof near (-2545,-2400) | Flats across the avenue | not ours, outside the mall outline |
 
