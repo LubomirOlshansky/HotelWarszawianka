@@ -323,9 +323,9 @@ func _pose_smoke(t: float) -> void:
 			var u := (t - start) / PUFF_LIFE - float(k) / PUFFS
 			var age := fposmod(u, 1.0) if u > 0.0 else 0.0
 			var size := (4.0 + 15.0 * age) * smoothstep(0.0, 0.1, age) if u > 0.0 else 0.0
-			var at := root + Vector3(-6.0 * age + sin(k * 2.3 + p) * (1.0 + 3.0 * age), 34.0 * age, -9.0 * age + cos(k * 1.9 + p) * 2.0)
+			var at := root + Vector3(-20.0 * age * age + sin(k * 2.3 + p) * (1.0 + 3.0 * age), 34.0 * age, -9.0 * age + cos(k * 1.9 + p) * 2.0)
 			_puffs.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(k, k * 2.0 + age, p)).scaled(Vector3.ONE * maxf(size, 0.001)), at))
-			var ink := fire.lerp(Color("#aaa5a6"), smoothstep(0.0, 0.45, age))
+			var ink := fire.lerp(Color("#aaa5a6"), smoothstep(0.1, 0.95, age))  # it keeps the fire's colour up over the roof
 			ink.a = 0.8 * (1.0 - smoothstep(0.35, 1.0, age))
 			_puffs.set_instance_color(i, ink)
 
