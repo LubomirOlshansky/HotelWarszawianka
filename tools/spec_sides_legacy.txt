@@ -26,14 +26,12 @@ augustyn.md
 babka.md
 bagienski.md
 baptysci.md
-barbakan.md
 barbara.md
 barki.md
 barki_bary.md
 batalion_kilinski.md
 bazar.md
 bazar_polna.md
-bazylianie.md
 bazylika_nsj.md
 bbn.md
 benona.md
@@ -76,7 +74,6 @@ centralna_north.md
 centrum_gieldowe.md
 centrum_informatyczne_uw.md
 centrum_jasna.md
-cerkiew.md
 chrystusa_krola.md
 churches.md
 city_gate.md
@@ -184,8 +181,6 @@ kancelaria_wum.md
 kaplica_florianska.md
 kaplica_hoza.md
 kaplica_lucka.md
-kapucyni.md
-kapucyni_klasztor.md
 karol.md
 kaskada.md
 katakumby.md
@@ -284,7 +279,6 @@ min_cyfryzacji.md
 min_funduszy.md
 min_nauki.md
 ministerstwo_rozwoju.md
-miodowa.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
@@ -323,7 +317,6 @@ opera_kameralna.md
 orly.md
 ostrogski.md
 oxygen.md
-palac_biskupow_krakowskich.md
 palac_blanka.md
 palac_bruhla.md
 palac_jablonowskich.md

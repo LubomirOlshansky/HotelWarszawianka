@@ -1060,171 +1060,10 @@ func _build_katedra_polowa(site: Dictionary) -> void:
 	_collide(outline)
 
 
-## The Capuchin church (Kościół Przemienienia Pańskiego, ul. Miodowa 13, Kapucyni, 1683-1692 by
-## Tylman van Gameren, front 1750s by Jakub Fontana, rebuilt after 1944): the whole church as a model
-## that replaces the old kit church (`church_kapucyni`, built by `_build_church` until 2026-11-14)
-## and the LoD2 mass inside the outline. From F's Commons photo of the front and the long wall
-## (top-50 set, 100-kosciol-kapucynow-exterior-2), Mapillary 360 views of the front and the OSM
-## outline (29 points, 21.7 m wide, 31 m deep). Spec docs/landmarks/specs/kapucyni.md.
-## Warm cream plaster, a salmon-pink front pavilion, green copper:
-## - the front: a narrow pavilion in salmon with two pairs of cream pilasters, an arched window
-##   with a stone balcony over the portal, an inscription band, an entablature and a triangular
-##   pediment with a pedestal and a cross, urn finials on its feet; a landing with steps and
-##   balustrades in front;
-## - two low cream wings either side with a cornice and a scroll up to the pavilion, a statue on
-##   a pedestal on the right one;
-## - the nave behind: cream walls with tall arched windows over a lower aisle, a hipped green
-##   copper roof with an iron cross; aisles and the sacristy as one low mass with a cornice.
-## Frame: origin at the front's east end, u across (+u to the viewer's right), +v out to Miodowa;
-## the main wall stands at v = 0.8 and the pilasters 1.0 m out of it.
-const KAP_O := Vector2(-958.7, -1428.0)
-const KAP_A := Vector2(-0.7275, -0.6861)
-const KAP_C := 10.85                   ## the front's mirror axis (u)
-const KAP_WALL := Color("#ecdfb4")     ## the warm cream plaster of the body
-const KAP_TRIM := Color("#e8d6aa")     ## pilasters, cornices, surrounds
-const KAP_PINK := Color("#d8806a")     ## the salmon front
-const KAP_INSCR := Color("#e4c3a6")    ## the inscription band on the frieze
-const KAP_BASE := Color("#b9b2a2")     ## steps, plinth, balustrades
-const KAP_ROOF := Color("#76a592")     ## the pale green copper of the roofs
-
-
 ## An iron cross (staff and arm) standing on y.
 func _kap_cross(u: float, v: float, y: float, h: float) -> void:
 	_lbox(u, v, 0.07, 0.07, y, y + h, PAL_IRON, M_STONE, PAL_IRON)
 	_lbox(u, v, 0.45, 0.07, y + h * 0.62, y + h * 0.62 + 0.12, PAL_IRON, M_STONE, PAL_IRON)
-
-
-## A gable roof whose ridge runs along v (the pavilion's): `_gable` in the swapped frame.
-func _kap_gable(vf: float, vb: float, cu: float, hu: float, y: float, h: float, face: Color) -> void:
-	var ka := _a
-	var kb := _b
-	_a = kb
-	_b = ka
-	_gable(vf, vb, cu, hu, y, h, face, KAP_ROOF, false)
-	_a = ka
-	_b = kb
-
-
-func _build_kapucyni(site: Dictionary) -> void:
-	var outline: PackedVector2Array = site["outline"]
-	_g = _ground_under(outline)
-	var g := _g
-	var c := KAP_C
-	var f := 0.8
-	var none := Color(0, 0, 0, 0)
-	_mode = M_STONE
-	kit_front(KAP_O, KAP_O + KAP_A * 10.0)
-	# --- the low mass: the whole footprint (aisles, wings, sacristy, apse) with a straight front
-	var low := PackedVector2Array()
-	for p: Vector2 in outline:
-		var l := _local(p)
-		if l.y > -0.5:
-			l.y = 0.0
-		var w := _w(l.x, l.y)
-		if low.is_empty() or low[low.size() - 1].distance_to(w) > 0.05:
-			low.append(w)
-	var plinth := _largest(Geometry2D.offset_polygon(low, 0.25, Geometry2D.JOIN_MITER))
-	_prism(plinth, g - 0.6, g + 1.0, KAP_BASE, none, M_STONE, M_STONE)
-	_prism(low, g + 0.9, g + 7.4, KAP_WALL, KAP_ROOF, M_STONE, M_STONE)
-	_prism(_largest(Geometry2D.offset_polygon(low, 0.35, Geometry2D.JOIN_MITER)), g + 7.0, g + 7.5, KAP_TRIM, KAP_ROOF, M_STONE, M_STONE)
-	# --- the nave: cream walls to the eaves, the hipped copper roof, the cornice
-	_lbox(c, -16.0, 9.35, 13.5, g + 7.4, g + 12.5, KAP_WALL, M_STONE, KAP_WALL)
-	_prism(_rect(c, -16.0, 9.75, 13.9), g + 12.4, g + 12.9, KAP_TRIM, none, M_STONE, M_STONE)
-	_hip(c, -16.0, 9.85, 14.0, g + 12.9, 5.0, KAP_ROOF)
-	_kap_cross(c, -19.5, g + 17.8, 2.4)
-	# --- the two wings and the pavilion block
-	for sg: float in [-1.0, 1.0]:
-		var wu := c + sg * 7.9
-		_lbox(wu, -2.0, 4.95, 2.2, g + 7.4, g + 8.4, KAP_WALL, M_STONE, KAP_ROOF)
-	_lbox(c, -3.0, 4.85, 3.9, g + 7.4, g + 11.7, KAP_WALL, M_STONE, none)
-	_kap_gable(f - 0.05, -9.0, c, 4.95, g + 11.6, 3.3, KAP_PINK)
-	# --- the front: landing, steps, balustrades
-	kit_face(f)
-	kit_ledge(c - 6.1, c + 6.1, g - 0.2, 1.3, KAP_BASE, 2.2)
-	kit_cornice(c - 6.1, c + 6.1, g + 1.1, KAP_BASE.lightened(0.05), 0.25, 2.45)
-	for k in 4:
-		kit_ledge(c - 3.4 - 0.1 * k, c + 3.4 + 0.1 * k, g - 0.2, 0.3 + 0.3 * float(3 - k), KAP_BASE, 2.2 + 0.55 * float(k + 1))
-	for sg1: float in [-1.0, 1.0]:
-		var ub := c + sg1 * 5.3
-		_kbox(ub - 0.18, ub + 0.18, f + 0.2, f + 2.35, g + 1.35, g + 2.3, KAP_BASE.lightened(0.04))
-		var uc := c + sg1 * 3.75
-		_kbox(uc - 0.12, uc + 0.12, f + 2.2, f + 3.65, g + 0.6, g + 1.5, KAP_BASE)
-		for pu: float in [3.9, 4.4, 4.9]:
-			_kbox(c + sg1 * pu - 0.05, c + sg1 * pu + 0.05, f + 2.2, f + 2.3, g + 1.35, g + 2.2, KAP_BASE.lightened(0.1))
-	# --- the pavilion's front: pink fields, two pairs of pilasters, portal, window, entablature
-	_kbox(c - 4.85, c + 4.85, f - 0.05, f + 0.05, g + 1.1, g + 10.0, KAP_PINK)
-	for sg2: float in [-1.0, 1.0]:
-		for pu2: float in [2.3, 4.15]:
-			var u := c + sg2 * pu2
-			_kbox(u - 0.55, u + 0.55, f - 0.04, f + 0.55, g + 1.1, g + 2.4, KAP_TRIM.darkened(0.04))
-			kit_pilaster(u, g + 2.4, g + 10.0, KAP_TRIM, 0.85, 0.5)
-		_kbox(c + sg2 * 3.2 - 0.3, c + sg2 * 3.2 + 0.3, f - 0.04, f + 0.12, g + 3.0, g + 8.2, KAP_PINK.darkened(0.08))
-	kit_ledge(c - 4.9, c + 4.9, g + 10.0, 0.65, KAP_TRIM, 0.7)
-	_kbox(c - 4.0, c + 4.0, f + 0.3, f + 0.38, g + 10.65, g + 11.35, KAP_INSCR)
-	kit_cornice(c - 4.85, c + 4.85, g + 11.9, KAP_TRIM, 0.45, 1.1)
-	kit_door(c, g + 1.1, 3.4, 1.0, KAP_TRIM, PAL_OAK, false)
-	kit_window(c, g + 5.7, 3.9, Win.ARCHED, KAP_TRIM, PAL_GLASS_DARK, 0.95)
-	kit_balcony(c, g + 5.7, 1.2, Balcony.STONE, KAP_TRIM, KAP_TRIM, 0.7)
-	# the pediment: salmon field, stone raking cornice, a cartouche, urns on its feet, the cross
-	kit_pediment(c, 4.6, g + 12.35, 3.1, KAP_PINK, KAP_TRIM.darkened(0.05), 0.75, KAP_PINK.darkened(0.1))
-	var cart := _w(c, f + 0.8)
-	_disc(Vector3(cart.x, g + 13.9, cart.y), Vector3(_b.x, 0.0, _b.y), 0.5, 8, KAP_TRIM)
-	_kbox(c - 0.55, c + 0.55, f - 0.5, f + 0.2, g + 15.25, g + 16.1, KAP_TRIM)
-	_kbox(c - 0.35, c + 0.35, f - 0.35, f + 0.05, g + 16.1, g + 17.0, KAP_TRIM)
-	_kap_cross(c, f - 0.15, g + 17.0, 2.1)
-	for sg3: float in [-1.0, 1.0]:
-		var ur := _w(c + sg3 * 4.9, f + 0.4)
-		_lbox(c + sg3 * 4.9, f + 0.4, 0.35, 0.35, g + 12.4, g + 13.3, KAP_TRIM)
-		_frustum(_circle(ur, 0.2, 6), g + 13.3, _circle(ur, 0.45, 6), g + 14.2, KAP_TRIM)
-		_prism(_circle(ur, 0.12, 6), g + 14.2, g + 14.7, KAP_TRIM, KAP_TRIM, M_STONE, M_STONE)
-	# --- the wings: cream plinth line, door or niche, cornice, the scroll up to the pavilion
-	kit_face(0.0)
-	for sg4: float in [-1.0, 1.0]:
-		var lo := minf(c + sg4 * 4.85, c + sg4 * 10.85)
-		var hi := maxf(c + sg4 * 4.85, c + sg4 * 10.85)
-		var uw := c + sg4 * 8.1
-		kit_cornice(lo, hi, g + 8.4, KAP_TRIM, 0.4, 0.8)
-		kit_window(uw, g + 3.4, 2.4, Win.ARCHED, KAP_TRIM, PAL_GLASS_DARK, 0.7)
-		for sv: Array in [[4.85, 5.7, 11.3], [5.7, 6.6, 10.3], [6.6, 7.5, 9.5]]:
-			var va := c + sg4 * float(sv[0])
-			var vb := c + sg4 * float(sv[1])
-			_kbox(minf(va, vb), maxf(va, vb), -0.3, 1.0, g + 8.8, g + float(sv[2]), KAP_TRIM)
-	# the statue on its pedestal on the wing to the right of the pavilion
-	var sp := _w(c + 7.0, 0.1)
-	_lbox(c + 7.0, 0.1, 0.5, 0.5, g + 8.5, g + 10.0, KAP_TRIM)
-	_frustum(_circle(sp, 0.42, 6), g + 10.0, _circle(sp, 0.25, 6), g + 12.0, PAL_GREY_STONE)
-	_prism(_circle(sp, 0.2, 6), g + 12.0, g + 12.5, PAL_GREY_STONE, PAL_GREY_STONE, M_STONE, M_STONE)
-	# --- the long walls: aisle windows and the nave's tall arched windows, east and west
-	var e0 := _w(c - 9.35, -29.5)  # the nave's wall ends, read before the frame moves
-	var e1 := _w(c - 9.35, -2.5)
-	var w0 := _w(c + 9.35, -2.5)
-	var w1 := _w(c + 9.35, -29.5)
-	var b0 := _w(c + 9.35, -29.5)
-	var b1 := _w(c - 9.35, -29.5)
-	var side := func(from: Vector2, to: Vector2) -> void:
-		var wl := kit_front(from, to)
-		kit_face(0.0)
-		for k in 4:
-			var vu := wl * (0.14 + 0.24 * float(k))
-			kit_window(vu, g + 8.4, 3.3, Win.ARCHED, KAP_TRIM, PAL_GLASS_DARK, 0.8)
-		for k2 in 5:
-			kit_pilaster(wl * (0.04 + 0.23 * float(k2)), g + 8.0, g + 12.0, KAP_TRIM, 0.7, 0.2)
-	side.call(e0, e1)
-	side.call(w0, w1)
-	# the aisle walls: low windows round the footprint's long straight stretches
-	var aisle := func(from: Vector2, to: Vector2) -> void:
-		var wl := kit_front(from, to)
-		kit_face(0.0)
-		var n := int(wl / 6.2)
-		for k in n:
-			kit_window(wl * (float(k) + 0.5) / float(n), g + 2.2, 3.2, Win.ARCHED, KAP_TRIM, PAL_GLASS_DARK, 0.7)
-		kit_ledge(0.0, wl, g + 1.0, 0.3, KAP_BASE, 0.15)
-	aisle.call(outline[13], outline[12])
-	# --- the back wall of the nave: two arched windows under the cornice
-	var back := kit_front(b0, b1)
-	kit_face(0.0)
-	kit_window(back * 0.5, g + 8.6, 3.4, Win.ARCHED, KAP_TRIM, PAL_GLASS_DARK, 1.0)
-	_collide(outline)
 
 
 ## The Church of the Immaculate Conception (Kościół Niepokalanego Poczęcia NMP, "Res Sacra Miser",
@@ -2493,75 +2332,6 @@ func _build_narodzenia(site: Dictionary) -> void:
 	_collide(outline)
 
 
-## The Basilians' Greek Catholic church of the Dormition (Cerkiew Zaśnięcia Matki Bożej, Miodowa
-## 16), the classicist church hall behind the Basilian monastery's street wing; its front shows on
-## Miodowa as the wing's middle under a pediment with a cross (part of the monastery's building,
-## not of this model). The hall as a model that replaces the old kit church (`church_cerkiew`,
-## built by `_build_church` until 2026-11-14 with an onion dome the church never had). From the
-## Mapillary 360s of 2026 along Miodowa (refs/cerkiew, never shipped: they show the street
-## front; the hall stands in the courtyards and is unphotographed), the OSM outline and GUGiK's
-## LoD2 (over the ground: the eaves 21, the ridge 26.4, the polygonal east end 20 to 23.5).
-## Spec docs/landmarks/specs/cerkiew.md.
-## - a plain white hall under a grey gable roof, pilasters and tall round-headed windows a side;
-## - its west gable over the street wing's roof with an oculus and a cross;
-## - the polygonal east end under a low roof.
-## Frame: origin at the hall's west corner by the street wing, u along the hall away from Miodowa,
-## v across.
-const BZ_O := Vector2(-1034.4, -1518.1)
-const BZ_A := Vector2(0.569, -0.822)
-const BZ_C := 7.9                      ## the hall's axis (v)
-const BZ_WALL := Color("#ebe5d7")      ## the white-cream plaster (the street front's)
-const BZ_TRIM := Color("#f5f1e8")      ## pilasters, frames
-const BZ_ROOF := Color("#5d6268")      ## the grey sheet roof
-
-
-func _build_cerkiew(site: Dictionary) -> void:
-	var outline: PackedVector2Array = site["outline"]
-	kit_front(BZ_O, BZ_O + BZ_A)
-	_g = _ground_under(outline)
-	var g := _g
-	var c := BZ_C
-	var none := Color(0, 0, 0, 0)
-	var b := Vector2(-BZ_A.y, BZ_A.x)
-	_mode = M_STONE
-	# --- the hall: walls to 16.5, one gable roof, a plinth
-	var hall := _lpoly([[0.0, 0.0], [18.0, 0.0], [18.0, 15.8], [0.0, 15.8]])
-	_prism(hall, g - 1.0, g + 21.0, BZ_WALL, none, M_STONE)
-	kit_ledge_ring(hall, g + 20.5, 0.5, BZ_TRIM, 0.18)
-	kit_ledge_ring(hall, g - 1.0, 1.6, BZ_WALL.darkened(0.12), 0.06)
-	_gable(0.0, 18.0, c, 8.1, g + 21.0, 5.4, BZ_WALL, BZ_ROOF, true)
-	# --- the polygonal east end: walls to 16, a low roof to 20
-	var east := _lpoly([[18.0, 0.0], [21.2, 0.0], [24.3, 3.5], [24.4, 11.8], [21.4, 15.4], [18.0, 15.5]])
-	_prism(east, g - 1.0, g + 19.9, BZ_WALL, none, M_STONE)
-	kit_ledge_ring(east, g + 19.4, 0.45, BZ_TRIM, 0.16)
-	var ec := _w(19.5, c)
-	# the frustum wants the ring the other way round from the outline's
-	var ring := PackedVector2Array()
-	var tip := PackedVector2Array()
-	for k in range(east.size() - 1, -1, -1):
-		ring.append(east[k])
-		tip.append(ec + (east[k] - ec) * 0.25)
-	_frustum(ring, g + 19.9, tip, g + 23.5, BZ_ROOF, BZ_ROOF)
-	# --- the sides: pilasters, tall round-headed windows
-	for s: float in [-1.0, 1.0]:
-		var vf := c + s * 7.9
-		var out := b * s
-		for pu: float in [0.6, 6.0, 12.0, 17.4]:
-			_kbox(pu - 0.35, pu + 0.35, minf(vf, vf + s * 0.14), maxf(vf, vf + s * 0.14), g + 0.6, g + 20.5, BZ_TRIM)
-		for wu: float in [3.3, 9.0, 14.7]:
-			var at := _w(wu, vf)
-			_arch_panel(at, BZ_A, out, 1.0, g + 9.3, g + 15.6, BZ_TRIM, 0.03, M_STONE)
-			_arch_panel(at, BZ_A, out, 0.8, g + 9.5, g + 15.6, PAL_GLASS_DARK, 0.07, _lit(wu + vf, g + 9.5))
-	# --- the west gable over the street wing: an oculus, the cross
-	var wo := -BZ_A
-	var oc := _w(-0.05, c)
-	_disc(Vector3(oc.x, g + 23.4, oc.y), Vector3(wo.x, 0.0, wo.y), 1.2, 10, BZ_TRIM)
-	var oc2 := _w(-0.1, c)
-	_disc(Vector3(oc2.x, g + 23.4, oc2.y), Vector3(wo.x, 0.0, wo.y), 0.9, 10, PAL_GLASS_DARK)
-	_kap_cross(0.3, c, g + 26.4, 1.6)
-	_collide(outline)
-
-
 ## The parish church of Our Lady of Częstochowa (Kościół Matki Bożej Częstochowskiej, ul. Zagórna
 ## 5, Powiśle), a 1960s modernist church: a steep green copper A-frame roof that comes down almost
 ## to the ground at the front, a glazed triangular front with the doors under a canopy, and the
@@ -3087,113 +2857,6 @@ func _build_augustyn(site: Dictionary) -> void:
 	for p2: Vector2 in oct:
 		otip.append(st + (p2 - st) * 0.1)
 	_frustum(oct, g + 34.0, otip, g + 40.0, AU_SPIRE, AU_SPIRE)
-	_collide(outline)
-
-
-## The Basilian monastery's street wing (Klasztor Bazylianów, Miodowa 16), the classicist front
-## of the monastery whose middle is the front of the Basilians' church (`church_cerkiew`, the
-## hall in the courtyard behind it): a white four-storey wing along Miodowa under a grey hipped
-## roof, a rusticated ground floor, the middle risalit with four giant pilasters, three arched
-## doors and a low pediment with a cross, and the two back wings round the church's hall. A model
-## that replaces the plain OpenStreetMap block (building 1825; no landmark until 2026-11-14). From
-## the Mapillary 360s of 2026 along Miodowa (refs/cerkiew, never shipped), the OSM outline and
-## GUGiK's LoD2 (over the ground: the wing's eaves 17.4 and ridge 20; the pediment 19.4; the back
-## wings 16 to 21; the low annex 4.4). Spec docs/landmarks/specs/bazylianie.md.
-## Frame: origin at the street front's east corner, u along Miodowa west, v out of the front (the
-## kit's way round: the building is at v < 0).
-const BM_O := Vector2(-1047.48, -1518.78)
-const BM_A := Vector2(0.822, 0.568)
-const BM_WALL := Color("#ebe5d7")      ## the white-cream plaster (the church's front, the same)
-const BM_TRIM := Color("#f5f1e8")      ## pilasters, cornices, frames
-const BM_RUST := Color("#ddd5c4")      ## the rusticated ground floor
-const BM_ROOF := Color("#5d6268")      ## the grey sheet roofs
-const BM_DOOR := Color("#4b3c31")      ## the dark wood doors
-
-
-func _build_bazylianie(site: Dictionary) -> void:
-	var outline: PackedVector2Array = site["outline"]
-	kit_front(BM_O, BM_O + BM_A)
-	_g = _ground_under(outline)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	_mode = M_STONE
-	# --- the street wing: walls to 17.4, a cornice under the eaves, the hipped roof to 20
-	var wing := _lpoly([[0.0, -6.87], [39.39, -6.87], [39.39, 0.0], [0.0, 0.0]])
-	_prism(wing, g - 1.0, g + 17.4, BM_WALL, none, M_STONE)
-	kit_ledge_ring(wing, g + 16.85, 0.45, BM_TRIM, 0.25)
-	_hip(19.695, -3.435, 19.695, 3.435, g + 17.4, 2.6, BM_ROOF)
-	# --- the back wings round the church's hall, their hipped roofs; the low annex
-	_kbox(35.69, 39.28, -9.65, -6.9, g - 1.0, g + 16.8, BM_WALL)
-	_kbox(0.59, 3.39, -9.6, -6.9, g - 1.0, g + 16.8, BM_WALL)
-	_prism(_lpoly([[27.14, -20.0], [35.79, -20.0], [35.79, -6.9], [27.14, -6.9]]), g - 1.0, g + 16.8, BM_WALL, none, M_STONE)
-	_hip(31.465, -13.45, 4.325, 6.55, g + 16.8, 3.0, BM_ROOF)
-	_prism(_lpoly([[3.29, -22.0], [11.04, -22.0], [11.04, -6.9], [3.29, -6.9]]), g - 1.0, g + 16.8, BM_WALL, none, M_STONE)
-	_hip(7.165, -14.45, 3.875, 7.55, g + 16.8, 3.0, BM_ROOF)
-	_kbox(27.1, 34.99, -24.8, -20.05, g - 1.0, g + 4.4, BM_WALL.darkened(0.05))
-	# --- the street front: the rusticated ground floor, string courses, panes in every bay
-	# (each side's bands run on into the risalit and a few centimetres past the corner, so no end
-	# of them lies in a wall's plane)
-	var sides: Array = [[-0.06, 11.3, [1.5, 4.2, 6.9, 9.6]], [26.88, 39.45, [28.6, 31.6, 34.6, 37.6]]]
-	for sd: Array in sides:
-		var u0: float = sd[0]
-		var u1: float = sd[1]
-		_kbox(u0, u1, -0.02, 0.06, g - 1.0, g + 4.3, BM_RUST)
-		kit_face(0.06)
-		kit_bands(u0, u1, g - 1.0, g + 4.3, 0.75, BM_RUST)
-		kit_face(0.0)
-		kit_panes(sd[2], [g + 1.0], 1.3, 2.3, PAL_GLASS_DARK, 0.11)
-		kit_panes(sd[2], [g + 5.6, g + 9.8], 1.3, 2.5, PAL_GLASS_DARK, 0.05)
-		kit_panes(sd[2], [g + 13.7], 1.3, 1.9, PAL_GLASS_DARK, 0.05)
-		for sy: float in [5.45, 9.65, 13.55]:
-			kit_ledge(u0, u1, g + sy, 0.15, BM_TRIM, 0.12)
-		kit_ledge(u0, u1, g + 4.3, 0.3, BM_TRIM, 0.16)
-	# --- the risalit: stands 0.35 out, giant pilasters on a rusticated base, three arched doors,
-	# its own cornice and the low pediment with the cross
-	var r0 := 11.19
-	var r1 := 26.99
-	_kbox(r0, r1, -0.02, 0.35, g - 1.0, g + 17.4, BM_WALL)
-	_kbox(r0 - 0.15, r1 + 0.15, -0.6, 0.6, g + 17.4, g + 17.75, BM_TRIM)
-	kit_face(0.35)
-	kit_bands(r0, r1, g - 1.0, g + 4.3, 0.75, BM_WALL)
-	kit_ledge(r0, r1, g + 4.3, 0.3, BM_TRIM, 0.16)
-	for pu: float in [11.7, 16.6, 21.6, 26.5]:
-		_kbox(pu - 0.45, pu + 0.45, 0.33, 0.52, g + 4.6, g + 16.9, BM_TRIM)
-		_kbox(pu - 0.55, pu + 0.55, 0.33, 0.6, g + 16.9, g + 17.4, BM_TRIM)
-	for bu: float in [14.15, 19.1, 24.05]:
-		kit_face(0.4)
-		kit_door(bu, g, 3.6, 0.95 if bu == 19.1 else 0.8, BM_TRIM, BM_DOOR, true)
-		kit_face(0.35)
-		for wy: Array in [[5.6, 2.6], [9.8, 2.4], [13.7, 1.9]]:
-			var sy: float = wy[0]
-			var hh: float = wy[1]
-			kit_panes([bu], [g + sy], 1.4, hh, PAL_GLASS_DARK, 0.05)
-			_kbox(bu - 0.95, bu + 0.95, 0.3, 0.5, g + sy + hh + 0.1, g + sy + hh + 0.35, BM_TRIM)
-	kit_face(0.0)
-	# the pediment's slopes run back 3 m into the hipped roof, under its ridge
-	kit_face(-3.0)
-	kit_pediment(19.09, 8.05, g + 17.75, 1.8, BM_TRIM, BM_ROOF, 3.6)
-	kit_face(0.0)
-	_kap_cross(19.09, 0.3, g + 19.55, 1.6)
-	# --- the ends and the back wings' outer walls: panes, so no side is a blank box
-	# (each wall from p to q with its outside on the left, three rows of panes at the fractions)
-	var rows: Array = [g + 5.6, g + 9.8, g + 13.7]
-	var walls: Array = [
-		[Vector2(39.39, 0.0), Vector2(39.39, -6.87), [0.5]],
-		[Vector2(0.0, -6.87), Vector2(0.0, 0.0), [0.5]],
-		[Vector2(35.79, -6.9), Vector2(35.79, -20.0), [0.35, 0.6, 0.85]],
-		[Vector2(3.29, -22.0), Vector2(3.29, -6.9), [0.2, 0.47, 0.73]],
-		[Vector2(35.79, -20.0), Vector2(27.14, -20.0), [0.3, 0.7]],
-		[Vector2(11.04, -22.0), Vector2(3.29, -22.0), [0.3, 0.7]],
-	]
-	for wl: Array in walls:
-		var p: Vector2 = wl[0]
-		var q: Vector2 = wl[1]
-		var n := kit_front(_w(p.x, p.y), _w(q.x, q.y))
-		var cols: Array = []
-		for f: float in wl[2]:
-			cols.append(f * n)
-		kit_panes(cols, rows, 1.2, 2.2, PAL_GLASS_DARK, 0.05)
-		kit_front(BM_O, BM_O + BM_A)
 	_collide(outline)
 
 
@@ -4453,63 +4116,6 @@ func _build_misjonarze_radna(site: Dictionary) -> void:
 	var lc := kit_front(_w(0.29, 25.15), _w(23.9, 25.15))
 	kit_panes([lc * 0.2, lc * 0.4, lc * 0.6, lc * 0.8], [g + 1.6], 1.6, 3.8, Color("#2f3b3a"), 0.05)
 	kit_front(MR_O, MR_O + MR_A)
-	_collide(outline)
-
-
-## The Capuchin monastery (Klasztor Ojców Kapucynów, Miodowa 13 / Kapucyńska, beside the church of
-## the Transfiguration; 1680s-1690s, rebuilt after 1944): three-storey ranges in pale yellow plaster
-## round a courtyard under hipped green copper roofs, plain rows of windows, a white cornice. A
-## model that replaces the plain OpenStreetMap block (building 821; no landmark until 2026-11-14).
-## From 12 Commons photos (refs/churches/capuchins_miodowa; 06-09 and 11 show the monastery from
-## Kapucyńska and the W-Z route, reference only, never shipped), the OSM outline and GUGiK's LoD2.
-## Spec docs/landmarks/specs/kapucyni_klasztor.md.
-## The ranges stand at three angles, so each roof has its own frame: KK_O1/KK_A1 along the north
-## range's outer wall (origin at its west corner, +v into the building), KK_O2/KK_A2 along the east
-## range (origin at its south corner, -v inward), KK_O3/KK_A3 along the south range (origin at its
-## west corner, -v inward).
-const KK_O1 := Vector2(-1025.7, -1410.4)
-const KK_A1 := Vector2(0.8453, -0.5343)
-const KK_O2 := Vector2(-990.3, -1383.3)
-const KK_A2 := Vector2(0.6097, -0.7926)
-const KK_O3 := Vector2(-1018.4, -1397.6)
-const KK_A3 := Vector2(0.8912, 0.4535)
-const KK_WALL := Color("#ecdcae")      ## the pale yellow plaster (photos)
-const KK_WHITE := Color("#f1ece0")     ## cornice, plinth band
-const KK_ROOF := Color("#86a993")      ## green copper
-
-
-func _build_kapucyni_klasztor(site: Dictionary) -> void:
-	var outline: PackedVector2Array = site["outline"]
-	kit_front(KK_O1, KK_O1 + KK_A1)
-	_g = _ground_under(outline)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	_mode = M_STONE
-	var eave := g + 11.5
-	_prism(outline, g - 1.0, eave, KK_WALL, KK_ROOF.darkened(0.1), M_STONE, M_STONE)
-	kit_cornice_ring(outline, eave - 0.35, KK_WHITE, 0.35, 0.35)
-	kit_ledge_ring(outline, g - 1.0, 1.6, KK_WHITE, 0.06)
-	# --- the hipped roofs, one per range
-	_hip(17.75, 4.5, 17.95, 4.7, eave, 4.2, KK_ROOF)          # north range
-	_hip(-5.1, 2.05, 5.3, 7.1, eave, 4.6, KK_ROOF)           # the west block
-	kit_front(KK_O2, KK_O2 + KK_A2)
-	_hip(12.95, -5.5, 13.1, 5.6, eave, 4.2, KK_ROOF)         # east range
-	kit_front(KK_O3, KK_O3 + KK_A3)
-	_hip(15.75, -5.1, 15.9, 5.5, eave, 4.2, KK_ROOF)         # south range
-	# --- windows on three floors round every wall long enough for one
-	var n := outline.size()
-	for k in n:
-		var a := outline[(k + 1) % n]
-		var b := outline[k]
-		var ln := kit_front(a, b)
-		if ln < 3.0:
-			continue
-		var m := maxi(1, floori(ln / 3.0))
-		var cols: Array = []
-		for i in m:
-			cols.append((float(i) + 0.5) * ln / float(m))
-		kit_panes(cols, [g + 1.2, g + 4.8, g + 8.3], 1.1, 1.8, PAL_GLASS_DARK, 0.05)
-	kit_front(KK_O1, KK_O1 + KK_A1)
 	_collide(outline)
 
 
@@ -9534,9 +9140,6 @@ func _build_church(site: Dictionary) -> void:
 	if site["key"] == "church_katedra_polowa":
 		_build_katedra_polowa(site)  # the whole cathedral from photos, not the kit church
 		return
-	if site["key"] == "church_kapucyni":
-		_build_kapucyni(site)  # the whole Capuchin church from photos, not the kit church
-		return
 	if site["key"] == "church_jacek":
 		_build_jacek(site)  # the whole St Hyacinth's church from photos, not the kit church
 		return
@@ -9615,9 +9218,6 @@ func _build_church(site: Dictionary) -> void:
 	if site["key"] == "church_franciszkanki_piwna":
 		_build_franciszkanki_piwna(site)  # the Franciscan Sisters' house on Piwna, from photos and LoD2
 		return
-	if site["key"] == "church_kapucyni_klasztor":
-		_build_kapucyni_klasztor(site)  # the Capuchin monastery on Miodowa, from photos and LoD2
-		return
 	if site["key"] == "church_misjonarze_radna":
 		_build_misjonarze_radna(site)  # the Missionaries' house on Radna, from photos and LoD2
 		return
@@ -9641,12 +9241,6 @@ func _build_church(site: Dictionary) -> void:
 		return
 	if site["key"] == "church_dominikanie":
 		_build_dominikanie(site)  # the Dominican priory's wings round the cloister
-		return
-	if site["key"] == "church_bazylianie":
-		_build_bazylianie(site)  # the Basilian monastery's street wing with the church's front
-		return
-	if site["key"] == "church_cerkiew":
-		_build_cerkiew(site)  # the Basilians' church hall without the kit's onion dome
 		return
 	if site["key"] == "church_narodzenia":
 		_build_narodzenia(site)  # the whole Baroque church and its clock turret, from photos
