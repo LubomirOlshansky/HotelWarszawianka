@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-04
-- PRs: #1340
+- PRs: #1340, #2161
 - Area: tools
 - Owner: tools/safe_rm.py, tools/hooks/guard_delete.py
 - Guards: verify step `safedelete` (tools/check_safe_delete.py: no bare `rmtree` or `rm -r` in tools/, the hook wired, the refusals tested on a throwaway tree)
