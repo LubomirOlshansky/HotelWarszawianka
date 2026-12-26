@@ -310,6 +310,12 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
+	"bulwar_stone_a": ["Nabrzeże pod mostem",
+			"Pod mostem schodzą ku rzece dwa poziomy kamiennych nabrzeży.",
+			"Two stone quays step down to the river under the bridge."],
+	"bulwar_stone_b": ["Bulwary przy kładce",
+			"Zielone schody i kamienny łuk nad przejściem pod jezdnią.",
+			"Planted steps and a stone arch over the passage under the road."],
 	"bulwar_plac": ["Wodny plac zabaw na bulwarach",
 			"Kamienny sum i fontanny z chodnika. Ławica obok pływa w piasku.",
 			"A stone catfish and pavement jets. The shoal next door swims in sand."],
@@ -2335,6 +2341,7 @@ var info: Array[Dictionary] = []
 ## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
 ## all three).
 const PARTS: Array[String] = [
+	"bulwar_stone",
 	"bulwar_plac",
 	"centre",
 	"churches",
@@ -3145,6 +3152,7 @@ func _find_sites() -> void:
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
+	_run(&"_find_bulwar_stone", [])
 	_run(&"_find_bulwar_plac", [])
 	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
@@ -4771,6 +4779,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ostrogski", [s])
 			"motel_one":
 				_run(&"_build_motel_one", [s])
+			"bulwar_stone_a", "bulwar_stone_b":
+				_run(&"_build_bulwar_stone", [s])
 			"bulwar_plac":
 				_run(&"_build_bulwar_plac", [s])
 			"wk_blocks_a":

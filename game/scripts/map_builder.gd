@@ -3806,6 +3806,163 @@ const SUNKEN := [
 	{"key": "quay_water_bs_4", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
 		"a": Vector2(638.41, -671.39), "b": Vector2(638.41, -671.39),
 		"ring": [Vector2(624.75, -677.00), Vector2(641.50, -656.60), Vector2(652.06, -665.79), Vector2(635.31, -686.19)]},
+	# Stone boulevard (bulwar_stone.gd). Each slab starts along its river face, in upstream order.
+	# The promenade crosses the grid in both directions. Raise the blurred shore and cut the inland
+	# rise too (cut requests fine cells under a raised slab). The low walk splits again under the bridge.
+	# The staircase rings start along a side of the flight. Their ride planes and the green seat bands
+	# run from a to b, with the same row count as the visible treads and the crowd plan.
+	{"key": "stone_a_walk", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -20.3, "raise": true,
+		"a": Vector2(-353.50, -1659.60), "b": Vector2(-353.50, -1659.60),
+		"ring": [Vector2(-353.50, -1659.60), Vector2(-342.40, -1643.40), Vector2(-326.80, -1621.00), Vector2(-305.50, -1590.90),
+			Vector2(-304.48, -1585.54), Vector2(-293.49, -1571.00), Vector2(-274.55, -1546.20), Vector2(-255.15, -1522.95),
+			Vector2(-258.03, -1520.17), Vector2(-284.00, -1551.67), Vector2(-294.65, -1565.71), Vector2(-307.36, -1583.05),
+			Vector2(-332.96, -1619.49), Vector2(-351.94, -1646.62), Vector2(-356.50, -1656.68)]},
+	{"key": "stone_a_quay", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -21.9, "raise": true,
+		"a": Vector2(-300.00, -1583.50), "b": Vector2(-300.00, -1583.50),
+		"ring": [Vector2(-300.00, -1583.50), Vector2(-287.00, -1566.70), Vector2(-272.00, -1547.70), Vector2(-253.30, -1524.70),
+			Vector2(-255.15, -1522.95), Vector2(-274.55, -1546.20), Vector2(-293.49, -1571.00), Vector2(-304.48, -1585.54),
+			Vector2(-305.50, -1590.90)]},
+	{"key": "stone_a_463", "site": "bulwar_stone_a", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(-245.31, -1511.18), "b": Vector2(-255.94, -1522.18),
+		"ring": [Vector2(-253.30, -1524.70), Vector2(-243.49, -1512.93), Vector2(-247.22, -1509.34), Vector2(-258.03, -1520.17)]},
+	{"key": "stone_a_landing", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -17.05, "raise": true,
+		"a": Vector2(-243.49, -1512.93), "b": Vector2(-243.49, -1512.93),
+		"ring": [Vector2(-243.49, -1512.93), Vector2(-241.00, -1509.90), Vector2(-231.35, -1498.11), Vector2(-233.27, -1496.26),
+			Vector2(-247.22, -1509.34)]},
+	{"key": "stone_a_2004", "site": "bulwar_stone_a", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(-232.40, -1497.09), "b": Vector2(-228.23, -1492.78),
+		"ring": [Vector2(-231.35, -1498.11), Vector2(-227.41, -1493.57), Vector2(-229.31, -1491.73), Vector2(-233.27, -1496.26)]},
+	{"key": "stone_a_pier", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -20.3, "raise": true,
+		"a": Vector2(-227.41, -1493.57), "b": Vector2(-227.41, -1493.57),
+		"ring": [Vector2(-227.41, -1493.57), Vector2(-220.50, -1485.80), Vector2(-222.30, -1484.20), Vector2(-229.31, -1491.73)]},
+	{"key": "stone_a_top", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -17.05, "raise": true, "cut": true,
+		"a": Vector2(-356.50, -1656.68), "b": Vector2(-356.50, -1656.68),
+		"ring": [Vector2(-356.50, -1656.68), Vector2(-351.94, -1646.62), Vector2(-332.96, -1619.49), Vector2(-307.36, -1583.05),
+			Vector2(-294.65, -1565.71), Vector2(-284.00, -1551.67), Vector2(-258.03, -1520.17), Vector2(-247.22, -1509.34),
+			Vector2(-233.27, -1496.26), Vector2(-229.31, -1491.73), Vector2(-222.30, -1484.20), Vector2(-215.95, -1477.53),
+			Vector2(-199.59, -1459.27), Vector2(-154.70, -1407.80), Vector2(-172.23, -1390.88), Vector2(-252.21, -1476.57),
+			Vector2(-247.17, -1481.44), Vector2(-276.35, -1511.65), Vector2(-277.79, -1510.26), Vector2(-297.89, -1533.94),
+			Vector2(-305.40, -1548.93), Vector2(-309.26, -1559.11), Vector2(-324.18, -1579.45), Vector2(-339.30, -1588.48),
+			Vector2(-366.68, -1628.49), Vector2(-369.52, -1644.10)]},
+	{"key": "stone_a_garden", "site": "bulwar_stone_a", "style": "seats", "sub": 5, "hb": -17.05, "raise": true, "cut": true, "ha": -14.3, "rows": 5, "ride": true,
+		"a": Vector2(-274.44, -1499.59), "b": Vector2(-269.40, -1504.45),
+		"ring": [Vector2(-276.35, -1511.65), Vector2(-262.11, -1496.90), Vector2(-264.16, -1488.94), Vector2(-281.38, -1506.78)]},
+	{"key": "stone_a_garden_e", "site": "bulwar_stone_a", "style": "seats", "sub": 5, "hb": -17.05, "raise": true, "cut": true, "ha": -14.3, "rows": 5, "ride": true,
+		"a": Vector2(-257.07, -1481.61), "b": Vector2(-252.04, -1486.47),
+		"ring": [Vector2(-258.63, -1493.30), Vector2(-247.17, -1481.44), Vector2(-252.21, -1476.57), Vector2(-260.68, -1485.35)]},
+	{"key": "stone_a_474", "site": "bulwar_stone_a", "style": "stair", "sub": 5, "hb": -17.05, "raise": true, "ha": -14.3, "rows": 16, "ride": true,
+		"a": Vector2(-264.02, -1488.80), "b": Vector2(-258.98, -1493.66),
+		"ring": [Vector2(-258.63, -1493.30), Vector2(-260.68, -1485.35), Vector2(-264.16, -1488.94), Vector2(-262.11, -1496.90)]},
+	{"key": "stone_a_bridge", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
+		"a": Vector2(-366.68, -1628.49), "b": Vector2(-366.68, -1628.49),
+		"ring": [Vector2(-366.68, -1628.49), Vector2(-339.30, -1588.48), Vector2(-341.53, -1586.33), Vector2(-368.98, -1626.27)]},
+	{"key": "stone_a_crest", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
+		"a": Vector2(-305.40, -1548.93), "b": Vector2(-305.40, -1548.93),
+		"ring": [Vector2(-305.40, -1548.93), Vector2(-297.89, -1533.94), Vector2(-277.79, -1510.26), Vector2(-281.38, -1506.78),
+			Vector2(-252.21, -1476.57), Vector2(-172.23, -1390.88), Vector2(-175.10, -1388.10), Vector2(-255.08, -1473.79),
+			Vector2(-284.26, -1504.00), Vector2(-303.64, -1528.39), Vector2(-313.75, -1540.87)]},
+	# The second plaza. Two flights flank the recessed landing. Beyond it 687 leads down to the
+	# narrow quay under the pavilions. The landward ramp climbs behind the cycle path.
+	{"key": "stone_b_tip", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -17.05, "raise": true,
+		"a": Vector2(-154.70, -1407.80), "b": Vector2(-154.70, -1407.80),
+		"ring": [Vector2(-154.70, -1407.80), Vector2(-152.45, -1409.64), Vector2(-140.15, -1395.64), Vector2(-139.42, -1395.04),
+			Vector2(-141.28, -1393.24)]},
+	{"key": "stone_b_693", "site": "bulwar_stone_b", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(-139.77, -1394.70), "b": Vector2(-128.38, -1382.91),
+		"ring": [Vector2(-139.42, -1395.04), Vector2(-126.46, -1384.76), Vector2(-129.35, -1381.97), Vector2(-141.28, -1393.24)]},
+	{"key": "stone_b_landing", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -20.3, "raise": true,
+		"a": Vector2(-126.46, -1384.76), "b": Vector2(-126.46, -1384.76),
+		"ring": [Vector2(-126.46, -1384.76), Vector2(-120.45, -1379.99), Vector2(-123.42, -1377.13), Vector2(-129.35, -1381.97)]},
+	{"key": "stone_b_692", "site": "bulwar_stone_b", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(-117.70, -1374.73), "b": Vector2(-121.66, -1378.83),
+		"ring": [Vector2(-120.45, -1379.99), Vector2(-115.90, -1376.57), Vector2(-119.10, -1373.37), Vector2(-123.42, -1377.13)]},
+	{"key": "stone_b_point", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -17.05, "raise": true,
+		"a": Vector2(-115.90, -1376.57), "b": Vector2(-115.90, -1376.57),
+		"ring": [Vector2(-115.90, -1376.57), Vector2(-114.13, -1377.58), Vector2(-107.05, -1364.44), Vector2(-96.10, -1354.16),
+			Vector2(-99.87, -1350.51), Vector2(-119.10, -1373.37)]},
+	{"key": "stone_b_687", "site": "bulwar_stone_b", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(-97.72, -1352.60), "b": Vector2(-89.80, -1344.40),
+		"ring": [Vector2(-96.10, -1354.16), Vector2(-87.78, -1346.35), Vector2(-91.56, -1342.70), Vector2(-99.87, -1350.51)]},
+	{"key": "stone_b_walk", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -20.3, "raise": true,
+		"a": Vector2(-87.78, -1346.35), "b": Vector2(-87.78, -1346.35),
+		"ring": [Vector2(-87.78, -1346.35), Vector2(-41.30, -1302.60), Vector2(-44.83, -1299.13), Vector2(-55.20, -1308.72),
+			Vector2(-53.32, -1310.81), Vector2(-80.39, -1336.10), Vector2(-82.41, -1334.16), Vector2(-91.56, -1342.70)]},
+	{"key": "stone_b_top", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -17.05, "raise": true, "cut": true,
+		"a": Vector2(-154.70, -1407.80), "b": Vector2(-154.70, -1407.80),
+		"ring": [Vector2(-154.70, -1407.80), Vector2(-141.28, -1393.24), Vector2(-129.35, -1381.97), Vector2(-123.42, -1377.13),
+			Vector2(-119.10, -1373.37), Vector2(-99.87, -1350.51), Vector2(-91.56, -1342.70), Vector2(-82.41, -1334.16),
+			Vector2(-80.39, -1336.10), Vector2(-53.32, -1310.81), Vector2(-55.20, -1308.72), Vector2(-44.83, -1299.13),
+			Vector2(-41.30, -1302.60), Vector2(-19.03, -1283.17), Vector2(-35.84, -1266.94), Vector2(-61.16, -1278.77),
+			Vector2(-120.91, -1340.63), Vector2(-123.79, -1337.85), Vector2(-138.38, -1352.95), Vector2(-134.49, -1356.70),
+			Vector2(-141.58, -1364.04), Vector2(-143.66, -1362.03), Vector2(-146.44, -1364.90), Vector2(-148.24, -1363.17),
+			Vector2(-152.96, -1368.06), Vector2(-149.08, -1371.81), Vector2(-162.28, -1385.48), Vector2(-165.44, -1382.42),
+			Vector2(-172.23, -1390.88)]},
+	{"key": "stone_b_garden", "site": "bulwar_stone_b", "style": "seats", "sub": 5, "hb": -17.05, "raise": true, "cut": true, "ha": -14.3, "rows": 5, "ride": true,
+		"a": Vector2(-159.91, -1375.25), "b": Vector2(-156.03, -1379.00),
+		"ring": [Vector2(-162.28, -1385.48), Vector2(-149.08, -1371.81), Vector2(-152.96, -1368.06), Vector2(-166.16, -1381.72)]},
+	{"key": "stone_b_garden_e", "site": "bulwar_stone_b", "style": "seats", "sub": 5, "hb": -17.05, "raise": true, "cut": true, "ha": -14.3, "rows": 5, "ride": true,
+		"a": Vector2(-139.76, -1354.39), "b": Vector2(-135.88, -1358.14),
+		"ring": [Vector2(-137.41, -1359.72), Vector2(-134.49, -1356.70), Vector2(-138.38, -1352.95), Vector2(-141.29, -1355.97)]},
+	{"key": "stone_b_473", "site": "bulwar_stone_b", "style": "stair", "sub": 5, "hb": -17.05, "raise": true, "ha": -14.3, "rows": 15, "ride": true,
+		"a": Vector2(-143.24, -1357.99), "b": Vector2(-139.35, -1361.74),
+		"ring": [Vector2(-137.41, -1359.72), Vector2(-141.29, -1355.97), Vector2(-145.46, -1360.29), Vector2(-141.58, -1364.04)]},
+	{"key": "stone_b_1420", "site": "bulwar_stone_b", "style": "stair", "sub": 5, "hb": -17.05, "raise": true, "ha": -15.1, "rows": 11, "ride": true,
+		"a": Vector2(-144.74, -1360.98), "b": Vector2(-147.52, -1363.86),
+		"ring": [Vector2(-146.44, -1364.90), Vector2(-143.66, -1362.03), Vector2(-145.46, -1360.29), Vector2(-148.24, -1363.17)]},
+	{"key": "stone_b_ramp", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -17.05, "raise": true, "ha": -14.3,
+		"a": Vector2(-62.60, -1277.38), "b": Vector2(-122.35, -1339.24),
+		"ring": [Vector2(-120.91, -1340.63), Vector2(-61.16, -1278.77), Vector2(-64.04, -1275.99), Vector2(-123.79, -1337.85)]},
+	{"key": "stone_b_crest", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
+		"a": Vector2(-172.23, -1390.88), "b": Vector2(-172.23, -1390.88),
+		"ring": [Vector2(-172.23, -1390.88), Vector2(-165.44, -1382.42), Vector2(-166.16, -1381.72), Vector2(-64.04, -1275.99),
+			Vector2(-66.27, -1273.83), Vector2(-168.39, -1379.57), Vector2(-175.10, -1388.10)]},
+	# By the footbridge only the upper bank changes. The two deck heads and the mapped stair
+	# interrupt the parapet. Beyond the cycle ramp the wall steps back behind the line of trees.
+	{"key": "stone_b_head", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
+		"a": Vector2(-61.16, -1278.77), "b": Vector2(-61.16, -1278.77),
+		"ring": [Vector2(-61.16, -1278.77), Vector2(-35.84, -1266.94), Vector2(-30.75, -1259.47), Vector2(-36.53, -1252.58),
+			Vector2(-64.04, -1275.99)]},
+	{"key": "stone_b_field", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
+		"a": Vector2(-17.38, -1238.07), "b": Vector2(-17.38, -1238.07),
+		"ring": [Vector2(-17.38, -1238.07), Vector2(29.35, -1198.86), Vector2(37.69, -1187.03), Vector2(55.31, -1172.24),
+			Vector2(53.58, -1170.17), Vector2(35.96, -1184.96), Vector2(26.65, -1195.64), Vector2(-20.08, -1234.85)]},
+	{"key": "stone_b_field_e", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
+		"a": Vector2(59.14, -1169.03), "b": Vector2(59.14, -1169.03),
+		"ring": [Vector2(59.14, -1169.03), Vector2(130.38, -1109.25), Vector2(127.81, -1106.18), Vector2(57.41, -1166.96)]},
+	{"key": "stone_b_fork", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -13.4, "raise": true,
+		"a": Vector2(-29.49, -1253.19), "b": Vector2(-29.49, -1253.19),
+		"ring": [Vector2(-29.49, -1253.19), Vector2(-18.76, -1244.19), Vector2(-21.98, -1240.36), Vector2(-32.70, -1249.36)]},
+	# Water strips along the actual water polygon, extending 17 m into the channel so the
+	# grid slope ends under water. Local wet grid medians are -23.34..-23.21 m. Share vertices across turns and with the slab edges above.
+	{"key": "quay_water_stone_a0", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -23.33, "water": true,
+		"a": Vector2(-353.50, -1659.60), "b": Vector2(-353.50, -1659.60),
+		"ring": [Vector2(-353.50, -1659.60), Vector2(-342.40, -1643.40), Vector2(-326.80, -1621.00), Vector2(-305.50, -1590.90),
+			Vector2(-293.27, -1602.71), Vector2(-341.27, -1671.41)]},
+	{"key": "quay_water_stone_a1", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -23.33, "water": true,
+		"a": Vector2(-305.50, -1590.90), "b": Vector2(-305.50, -1590.90),
+		"ring": [Vector2(-305.50, -1590.90), Vector2(-300.00, -1583.50), Vector2(-287.00, -1566.70), Vector2(-272.00, -1547.70),
+			Vector2(-253.30, -1524.70), Vector2(-241.07, -1536.51), Vector2(-293.27, -1602.71)]},
+	{"key": "quay_water_stone_a2", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -23.33, "water": true,
+		"a": Vector2(-253.30, -1524.70), "b": Vector2(-253.30, -1524.70),
+		"ring": [Vector2(-253.30, -1524.70), Vector2(-241.00, -1509.90), Vector2(-230.20, -1496.70), Vector2(-220.50, -1485.80),
+			Vector2(-222.30, -1484.20), Vector2(-210.07, -1496.01), Vector2(-241.07, -1536.51)]},
+	{"key": "quay_water_stone_a3", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -23.33, "water": true,
+		"a": Vector2(-222.30, -1484.20), "b": Vector2(-222.30, -1484.20),
+		"ring": [Vector2(-222.30, -1484.20), Vector2(-215.95, -1477.53), Vector2(-199.59, -1459.27), Vector2(-154.70, -1407.80),
+			Vector2(-142.47, -1419.61), Vector2(-210.07, -1496.01)]},
+	{"key": "quay_water_stone_b0", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -23.26, "water": true,
+		"a": Vector2(-154.70, -1407.80), "b": Vector2(-154.70, -1407.80),
+		"ring": [Vector2(-154.70, -1407.80), Vector2(-152.45, -1409.64), Vector2(-140.15, -1395.64), Vector2(-115.90, -1376.57),
+			Vector2(-114.13, -1377.58), Vector2(-101.90, -1389.39), Vector2(-142.47, -1419.61)]},
+	{"key": "quay_water_stone_b1", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -23.26, "water": true,
+		"a": Vector2(-114.13, -1377.58), "b": Vector2(-114.13, -1377.58),
+		"ring": [Vector2(-114.13, -1377.58), Vector2(-107.05, -1364.44), Vector2(-94.82, -1376.25), Vector2(-101.90, -1389.39)]},
+	{"key": "quay_water_stone_b2", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -23.26, "water": true,
+		"a": Vector2(-107.05, -1364.44), "b": Vector2(-107.05, -1364.44),
+		"ring": [Vector2(-107.05, -1364.44), Vector2(-41.30, -1302.60), Vector2(-29.07, -1314.41), Vector2(-94.82, -1376.25)]},
+	{"key": "quay_water_stone_b3", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -23.26, "water": true,
+		"a": Vector2(-41.30, -1302.60), "b": Vector2(-41.30, -1302.60),
+		"ring": [Vector2(-41.30, -1302.60), Vector2(-19.03, -1283.17), Vector2(-6.80, -1294.98), Vector2(-29.07, -1314.41)]},
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
 		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
 		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
@@ -3922,6 +4079,9 @@ const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 ## at 12.2-12.5 m (held at 12.6 m it bulged under the traffic, check_walk SAG); the third is the pit's edge
 ## by Prosta, where the street is lower too. Nodes a street stands on must keep the street's own level.
 const GRID_HOLD_RINGS: Array = [
+	# Stone boulevard street lip (the lower paths are cut back down inside their own rings).
+	[[Vector2(-299.32, -1532.56), Vector2(-250.05, -1478.66), Vector2(-170.21, -1393.11), Vector2(-61.88, -1278.07),
+			Vector2(-68.36, -1271.82), Vector2(-177.40, -1386.16), Vector2(-257.96, -1471.02), Vector2(-305.08, -1527.00)], -14.3, -14.1],
 	[[Vector2(-2608.3, 469.3), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2533.4, 691.0)], 12.6, 13.4],
 	[[Vector2(-2621.6, 473.7), Vector2(-2608.3, 469.3), Vector2(-2533.4, 691.0), Vector2(-2546.7, 695.4)], 12.25, 13.4],
 	[[Vector2(-2585.6, 445.8), Vector2(-2527.8, 426.2), Vector2(-2523.0, 440.5), Vector2(-2580.8, 460.0)], 12.2, 13.4],
@@ -3997,7 +4157,7 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
 			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
-			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false)), "ride": bool(e.get("ride", false))}
+			"cut": bool(e.get("cut", false)), "coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false)), "ride": bool(e.get("ride", false))}
 
 
 ## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
@@ -4322,6 +4482,9 @@ func _build_walls(st) -> void:
 	var towers: Array = data.get("towers", index_data.get("towers", []))
 	for w: Dictionary in data["walls"]:
 		var pts := _pts(w["p"])
+		# Stone boulevard replaces the retaining faces under the road parapets and the bridge walk.
+		if str(w.get("rp", "")) in ["wislostrada_bednarska_w", "wislostrada_bednarska_n"] or pts[0].distance_to(Vector2(-320.67, -1599.29)) < 0.1:
+			continue
 		if _on_markiewicz(pts):
 			continue  # Wiadukt Markiewicza's faces and passages (landmarks/karowa.gd) and their colliders
 		if Landmarks.mk_approach(pts):
@@ -9129,9 +9292,9 @@ func _fine_index() -> void:
 		if c.x >= 0 and c.y >= 0 and c.x <= nx - 2 and c.y <= nz - 2:
 			_fine_cells[c] = maxi(int(_fine_cells.get(c, 0)), int(cut_cells[c]))
 	# Sunken places: every cell their grown ring reaches, in their own sub-cells. Not a raised floor: the
-	# drawn ground stays the grid's under it (`_drawn_corner_raw` takes the lower), hidden by its site's slab.
+	# grid stays under it. A slab cutting into the hill on its other side also needs fine cells (cut).
 	for sk: Dictionary in _sunk:
-		if sk.get("raise", false):
+		if sk.get("raise", false) and not sk.get("cut", false):
 			continue
 		var r: Rect2 = (sk["box"] as Rect2).grow(SINK_MARGIN)
 		for j in range(clampi(floori((r.position.y - gz) / step), 0, nz - 2), clampi(floori((r.end.y - gz) / step), 0, nz - 2) + 1):
@@ -10909,6 +11072,18 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
+	# Stone boulevard. Include the surveyed ends as well as the widened and squared-off treads.
+	"bulwar_stone_a": [
+		[Vector2(-253.3, -1524.7), Vector2(-243.49, -1512.93), Vector2(-247.22, -1509.34), Vector2(-258.03, -1520.17)],
+		[Vector2(-231.35, -1498.11), Vector2(-227.41, -1493.57), Vector2(-229.31, -1491.73), Vector2(-233.27, -1496.26)],
+		[Vector2(-259.0, -1495.4), Vector2(-260.7, -1486.4), Vector2(-264.6, -1487.0), Vector2(-263.0, -1495.8)],
+	],
+	"bulwar_stone_b": [
+		[Vector2(-140.3, -1395.5), Vector2(-126.0, -1384.5), Vector2(-129.1, -1381.3), Vector2(-143.0, -1393.0)],
+		[Vector2(-120.8, -1380.3), Vector2(-115.5, -1376.0), Vector2(-119.1, -1372.3), Vector2(-124.5, -1376.5)],
+		[Vector2(-98.7, -1354.7), Vector2(-88.1, -1344.6), Vector2(-91.6, -1341.8), Vector2(-101.7, -1351.7)],
+		[Vector2(-147.0, -1366.0), Vector2(-137.8, -1362.1), Vector2(-142.2, -1357.0), Vector2(-149.0, -1363.4)],
+	],
 	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
 	"mlotek": [
 		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],
