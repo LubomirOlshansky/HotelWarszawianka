@@ -13,6 +13,8 @@ const BoarModels := preload("res://scripts/boar_models.gd")
 enum State { ACT, COME, LEAP, ABOARD }
 
 signal landed(count: int, kind: int)
+## The truck went through a stall or the DJ's booth.
+signal smashed(at: Vector3)
 
 const LEAP_S := 0.4
 const LEAP_H := 1.5
@@ -33,6 +35,15 @@ const DOG := -0.5          # yoga's two poses: nose down, and stood up (radians)
 const TREE := 1.4
 const YOGA_S := 4.6        # one round of them
 const TURN := 14.0
+## A group that is gone comes back to its place after so long (s), unseen: with the truck this far off (m).
+const BACK_S := 7.0
+const BACK_M := 58.0
+## The pile leans against the truck's push: a spring (1/s², 1/s), the most (m at the second layer), and so much more a layer.
+const SWAY_K := 60.0
+const SWAY_D := 6.0
+const SWAY_MOST := 0.26
+## The queue: the piglet strolls past everybody, waits at the front and goes back (s).
+const QUEUE_S := 6.0
 
 const RED := Color("#e2574c")
 const INK := Color("#1b1e23")
@@ -40,6 +51,9 @@ const GREY := Color("#5a616b")
 const RIM := Color("#c9ccd0")
 const WOOD := Color("#c9955c")
 const PAPER := Color("#f7f2e6")
+const PINK := Color("#f08cb0")
+const GLAZE := Color("#c47a35")
+const MINT := Color("#3ecf8e")
 const COFFEE := Color("#7a4a2a")
 const BANDS: Array[Color] = [Color("#ff5f8f"), Color("#3ec6d6"), Color("#ffd23f")]
 const MATS: Array[Color] = [Color("#c86fa0"), Color("#4f8fb8"), Color("#e0a13c")]
@@ -61,6 +75,9 @@ class Boar:
 	var t := 0.0
 	## Called: how long it takes to get going, and its speed against the others'.
 	var wait := HEAR_S
+	## Round a ring ("run", "ride"): its middle, how wide, how fast (m/s) and how far behind the first (m).
+	var ring := Vector3.ZERO
+	var lag := 0.0
 	var haste := 1.0
 	var seat := -1
 	## Where its leap (or its answer to the horn) began, and this frame's pose.
@@ -83,6 +100,9 @@ class Thing:
 	var what := ""
 	var vel := Vector3.ZERO
 	var floor_y := 0.0
+	## "scooter": the boar it carries. `breaks`: the truck sends it flying.
+	var rider := -1
+	var breaks := false
 
 
 var boars: Array[Boar] = []
@@ -100,6 +120,10 @@ var _colours: PackedColorArray = []
 var _boxes: MultiMesh
 ## The middle of the DJ's table: who runs into it jumps over.
 var _table := Vector3.INF
+var _gone: Array[float] = []
+var _sway := Vector2.ZERO
+var _sway_v := Vector2.ZERO
+var _vel := Vector3.ZERO
 
 
 func setup(groups: Array, places: Array[Dictionary], first: Callable, near: Callable) -> void:
@@ -140,33 +164,74 @@ func reset() -> void:
 	_taken.resize(seats.size())
 	_taken.fill(false)
 	_clock = 0.0
+	_sway = Vector2.ZERO
+	_sway_v = Vector2.ZERO
+	_vel = Vector3.ZERO
+	_gone.clear()
+	_gone.resize(_groups.size())
+	_gone.fill(0.0)
 	for g in _groups.size():
-		var group: Dictionary = _groups[g]
-		var at := Vector2(group["at"][0], group["at"][1])
-		var look := (Vector2(group["toward"][0], group["toward"][1]) - at).normalized()
-		var right := Vector2(-look.y, look.x)
-		for d: Dictionary in group["boars"]:
-			var b := Boar.new()
-			b.kind = BoarModels.PIGLET if str(d["kind"]) == "piglet" else BoarModels.SOW
-			b.trick = str(d["trick"])
-			b.group = g
-			b.size = SCALE[b.kind]
-			b.phase = fposmod(boars.size() * 0.37, 1.0)
-			b.tone = fposmod(0.3 + boars.size() * 0.41, 1.0)
-			var p := at + right * float(d["spot"][0]) + look * float(d["spot"][1])
-			b.home = Vector3(p.x, ground.call(p.x, p.y), p.y)
-			b.home_yaw = atan2(-look.x, -look.y)
-			b.at = b.home
-			b.yaw = b.home_yaw
-			_dress(b, boars.size())
-			boars.append(b)
+		_fill(g, true)
+	_fit()
+	tick(0.0, Transform3D.IDENTITY, Vector3.ZERO)
+
+
+## Group `g` at its place; `first`: with the things that stand there.
+func _fill(g: int, first: bool) -> void:
+	var group: Dictionary = _groups[g]
+	var at := Vector2(group["at"][0], group["at"][1])
+	var look := (Vector2(group["toward"][0], group["toward"][1]) - at).normalized()
+	var right := Vector2(-look.y, look.x)
+	for d: Dictionary in group["boars"]:
+		var b := Boar.new()
+		b.kind = BoarModels.PIGLET if str(d["kind"]) == "piglet" else BoarModels.SOW
+		b.trick = str(d["trick"])
+		b.group = g
+		b.size = SCALE[b.kind]
+		b.phase = fposmod(boars.size() * 0.37, 1.0)
+		b.tone = fposmod(0.3 + boars.size() * 0.41, 1.0)
+		var spot := Vector2(d["spot"][0], d["spot"][1])
+		var p := at + right * spot.x + look * spot.y
+		if group.has("ring"):
+			b.ring = Vector3(at.x, float(group["ring"][0]) + spot.x, at.y)
+			b.haste = float(group["ring"][1])
+			b.lag = -spot.y
+			p = at + Vector2(b.ring.y, 0.0)
+		b.home = Vector3(p.x, ground.call(p.x, p.y), p.y)
+		b.home_yaw = atan2(-look.x, -look.y)
+		b.at = b.home
+		b.yaw = b.home_yaw
+		_dress(b, boars.size(), first)
+		boars.append(b)
+
+
+## As many instances as there are boars and boxes.
+func _fit() -> void:
 	if _mm.instance_count != boars.size():
 		_mm.instance_count = boars.size()
 	if _boxes.instance_count != _things.size():
 		_boxes.instance_count = _things.size()
 	for i in _things.size():
 		_boxes.set_instance_color(i, _colours[i])
-	tick(0.0, Transform3D.IDENTITY, Vector3.ZERO)
+
+
+## Groups caught whole come back to their places, out of the player's sight. How many boars came.
+func refill(dt: float, truck: Vector3) -> int:
+	var here: Array[bool] = []
+	here.resize(_groups.size())
+	here.fill(false)
+	for b in boars:
+		here[b.group] = here[b.group] or b.loose()
+	var had := boars.size()
+	for g in _groups.size():
+		_gone[g] = 0.0 if here[g] else _gone[g] + dt
+		var at: Array = _groups[g]["at"]
+		if _gone[g] > BACK_S and Vector2(truck.x - at[0], truck.z - at[1]).length() > BACK_M:
+			_gone[g] = 0.0
+			_fill(g, false)
+	if boars.size() > had:
+		_fit()
+	return boars.size() - had
 
 
 # --- what the owner asks and says ------------------------------------------------------------------
@@ -223,15 +288,22 @@ func take(i: int) -> bool:
 	if not b.loose():
 		return false
 	var seat := -1
-	for own: bool in [true, false]:
-		for s in seats.size():
-			if seat < 0 and not _taken[s] and (not own or bool(seats[s]["young"]) == (b.kind == BoarModels.PIGLET)):
-				seat = s
+	# The lowest layer with room, there a place made for its size, else any.
+	var low := 99
+	for s in seats.size():
+		var layer := int(seats[s].get("layer", 0))
+		if _taken[s] or layer > low:
+			continue
+		var own := bool(seats[s]["young"]) == (b.kind == BoarModels.PIGLET)
+		if layer < low or own and bool(seats[seat]["young"]) != (b.kind == BoarModels.PIGLET):
+			seat = s
+			low = layer
 	if seat < 0:
 		return false
 	_taken[seat] = true
 	b.seat = seat
 	b.state = State.LEAP
+	b.haste = 1.0
 	b.t = 0.0
 	b.from = b.xf
 	_drop_cup(i)
@@ -261,6 +333,7 @@ func _near(b: Boar, at: Vector3, r: float) -> bool:
 
 func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 	_clock += dt
+	_lean(dt, truck, vel)
 	for i in boars.size():
 		var b := boars[i]
 		b.t += dt
@@ -284,6 +357,30 @@ func _up(b: Boar, a: float, yaw: float, roll := 0.0, lift := 0.0) -> Transform3D
 	return Transform3D(turn.scaled(Vector3.ONE * b.size), b.at + Vector3(0, h + lift, 0))
 
 
+## The pile swings against the truck's push, like a tower on a spring.
+func _lean(dt: float, truck: Transform3D, vel: Vector3) -> void:
+	if dt <= 0.0:
+		return
+	var push := (vel - _vel).limit_length(20.0 * dt) / dt
+	_vel = vel
+	var side := truck.basis.orthonormalized().inverse() * push
+	for step in 2:
+		var h := minf(dt * 0.5, 0.03)
+		_sway_v += (-Vector2(side.x, side.z) * 1.1 - _sway * SWAY_K - _sway_v * SWAY_D) * h
+		_sway = (_sway + _sway_v * h).limit_length(SWAY_MOST)
+
+
+## Where it is on its ring now, looking along it.
+func _round(b: Boar, dt: float) -> void:
+	var a := (_clock * b.haste - b.lag) / b.ring.y
+	var p := Vector2(b.ring.x + cos(a) * b.ring.y, b.ring.z + sin(a) * b.ring.y)
+	b.at = Vector3(p.x, ground_near.call(p.x, p.y, b.at.y), p.y)
+	b.yaw = atan2(sin(a), -cos(a))
+	if b.trick == "run":
+		b.phase = BoarModels.step(b.phase, b.haste * dt, b.haste, b.size, b.kind)
+		b.gait = BoarModels.gait(b.haste, b.size, b.kind)
+
+
 func _act(b: Boar, i: int, dt: float) -> void:
 	b.gait = 0.0
 	b.graze = 0.0
@@ -301,9 +398,38 @@ func _act(b: Boar, i: int, dt: float) -> void:
 			_yoga(b, i, false)
 		"fall":
 			_yoga(b, i, true)
+		"run":
+			_round(b, dt)
+			var hop := absf(sin(_clock * 9.5 + i * 0.35)) * 0.2
+			b.xf = _up(b, sin(_clock * 19.0 + i) * 0.05, b.yaw + (sin(_clock * 7.0) * 0.2 if young else 0.0), 0.0, hop)
+		"ride":
+			_round(b, dt)
+			var sway := sin(_clock * 3.4)
+			b.xf = _up(b, 1.05 + sin(_clock * 6.0 + i) * 0.05, b.yaw + sway * 0.12, sway * 0.14 + 0.12, 0.42)
+		"queue", "first":
+			# In line, politely; the first one shakes its head once somebody has pushed in.
+			var cut := fposmod(_clock, QUEUE_S)
+			var cross := smoothstep(2.4, 2.6, cut) * (1.0 - smoothstep(3.8, 4.0, cut)) if b.trick == "first" else 0.0
+			b.xf = _up(b, absf(sin(_clock * 16.0)) * 0.14 * cross, b.home_yaw + sin(_clock * 3.0 + i * 1.7) * 0.12 - 0.9 * cross,
+					0.0, absf(sin(_clock * 6.0 + i)) * 0.12)
+		"cut":
+			_cut_in(b, dt)
 		_:
 			b.graze = 0.5 + 0.5 * sin(b.t * 1.3)
 			b.xf = _up(b, 0.0, b.yaw)
+
+
+## Past the whole queue to the counter, as if nobody stood there, and back for the next one.
+func _cut_in(b: Boar, dt: float) -> void:
+	var t := fposmod(_clock, QUEUE_S)
+	var k := smoothstep(0.0, 2.3, t) - smoothstep(4.0, QUEUE_S, t)
+	var walks := t < 2.3 or t > 4.0
+	var ahead := Basis(Vector3.UP, b.home_yaw) * Vector3(0, 0, -7.0)
+	b.at = Vector3(b.home.x + ahead.x * k, b.home.y, b.home.z + ahead.z * k)
+	if walks:
+		b.phase = BoarModels.step(b.phase, 3.2 * dt, 3.2, b.size, b.kind)
+		b.gait = BoarModels.gait(3.2, b.size, b.kind)
+	b.xf = _up(b, 0.0, b.home_yaw + (PI if t > 4.0 else 0.0), 0.0, absf(sin(_clock * 12.0)) * 0.14 if walks else 0.0)
 
 
 ## Nose down, up into the tree and back; the smallest loses it, lies there and thinks.
@@ -351,8 +477,11 @@ func _come(b: Boar, dt: float, truck: Transform3D, vel: Vector3) -> void:
 ## Its place in the back now.
 func _seat(b: Boar, truck: Transform3D) -> Transform3D:
 	var s := seats[b.seat]
-	var k := float(s["scale"])
-	return truck * Transform3D(Basis(Vector3.UP, float(s["yaw"])).scaled(Vector3.ONE * k), s["at"])
+	# A young one on the pile is as large as those on the wheel boxes.
+	var k := maxf(float(s["scale"]), 1.45 if b.kind == BoarModels.PIGLET else 0.0)
+	var high := pow(float(s.get("layer", 0)), 1.35)
+	var lean := Basis(Vector3.BACK, -_sway.x * high * 0.28) * Basis(Vector3.RIGHT, _sway.y * high * 0.28)
+	return truck * Transform3D(lean * Basis(Vector3.UP, float(s["yaw"])).scaled(Vector3.ONE * k), (s["at"] as Vector3) + Vector3(_sway.x, 0, _sway.y) * high)
 
 
 func _leap(b: Boar, truck: Transform3D) -> void:
@@ -399,6 +528,16 @@ func _draw(dt: float) -> void:
 			xf = boars[th.on].xf * xf
 		elif th.what == "cone":
 			xf = Transform3D(xf.basis.scaled_local(Vector3(beat, beat, 1.0)), xf.origin)
+		elif th.what == "scooter":
+			var rider := boars[th.rider]
+			if rider.state == State.ACT:
+				var way := Basis(Vector3.UP, rider.yaw + sin(_clock * 3.4) * 0.12) * Basis(Vector3.BACK, sin(_clock * 3.4) * 0.12 + 0.12)
+				xf = Transform3D(way, rider.at) * xf
+			else:
+				# Left where they jumped off, on its side: as everywhere in Warsaw.
+				th.what = ""
+				th.xf = Transform3D(Basis(Vector3.UP, rider.yaw) * Basis(Vector3.BACK, 1.45), rider.from.origin * Vector3(1, 0, 1) + Vector3(0, rider.at.y + 0.12, 0)) * xf
+				xf = th.xf
 		elif th.what == "cup" and (th.vel.y > 0.0 or xf.origin.y > th.floor_y):
 			th.vel.y -= 14.0 * dt
 			th.xf = Transform3D(Basis(Vector3.RIGHT, 7.0 * dt) * xf.basis, xf.origin + th.vel * dt)
@@ -411,16 +550,17 @@ func _draw(dt: float) -> void:
 
 # --- what they wear and use --------------------------------------------------------------------------
 
-func _put(on: int, frame: Transform3D, at: Vector3, size: Vector3, colour: Color, what := "", tilt := Basis.IDENTITY) -> void:
+func _put(on: int, frame: Transform3D, at: Vector3, size: Vector3, colour: Color, what := "", tilt := Basis.IDENTITY) -> Thing:
 	var th := Thing.new()
 	th.on = on
 	th.what = what
 	th.xf = frame * Transform3D(tilt * Basis.from_scale(size), at)
 	_things.append(th)
 	_colours.append(colour)
+	return th
 
 
-func _dress(b: Boar, i: int) -> void:
+func _dress(b: Boar, i: int, first: bool) -> void:
 	var k := b.share()
 	var worn := Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO)
 	var place := Transform3D(Basis(Vector3.UP, b.home_yaw), b.home)
@@ -431,13 +571,14 @@ func _dress(b: Boar, i: int) -> void:
 				_put(i, worn, Vector3(0.38 * s, 1.0, -0.32), Vector3(0.08, 0.36, 0.13), RED)
 				_put(i, worn, Vector3(0.4 * s, 0.86, -0.34), Vector3(0.16, 0.34, 0.32), INK)
 				_put(i, worn, Vector3(0.49 * s, 0.86, -0.34), Vector3(0.04, 0.22, 0.2), RED)
-			_booth(place)
+			if first:
+				_booth(place)
 		"rave", "spin":
 			var big := 1.0 / sqrt(k)
 			_put(i, worn, Vector3(0, 0.66, -1.2), Vector3(0.3, 0.46, 0.3) * big, PAPER, "cup")
 			_put(i, worn, Vector3(0, 0.66, -1.2), Vector3(0.33, 0.17, 0.33) * big, COFFEE, "cup")
 			_put(i, worn, Vector3(0, 0.66 + 0.26 * big, -1.2), Vector3(0.36, 0.08, 0.36) * big, PAPER, "cup")
-		"yoga", "fall":
+		"yoga", "fall", "run":
 			var c := BANDS[i % BANDS.size()]
 			# A sweatband that follows the head's cut corners, its knot and two ends behind the ear.
 			var brow := worn if b.kind == BoarModels.SOW else Transform3D(Basis.from_scale(Vector3.ONE * 0.58), Vector3(0, -0.058, 0.024))
@@ -447,15 +588,76 @@ func _dress(b: Boar, i: int) -> void:
 				_put(i, brow, Vector3(0.32 * s, 0.8, -0.49), Vector3(0.05, 0.2, 0.15), c)
 			_put(i, brow, Vector3(0.36, 0.86, -0.36), Vector3(0.1, 0.1, 0.12), c)
 			_put(i, brow, Vector3(0.39, 0.74, -0.27), Vector3(0.05, 0.26, 0.1), c, "", Basis(Vector3.RIGHT, 0.6))
+			if not first or b.trick == "run":
+				return
 			var grown := b.kind == BoarModels.SOW
 			var size := Vector3(1.7, 0.05, 3.3) if grown else Vector3(1.5, 0.05, 2.7)
 			_put(-1, place, Vector3(0, 0.04, 0), size, MATS[(i + 1) % MATS.size()])
 			_put(-1, place, Vector3(0, 0.045, 0), Vector3(size.x - 0.3, 0.05, size.z - 0.3), MATS[(i + 1) % MATS.size()].lightened(0.18))
 
 
+		"ride":
+			if b.kind == BoarModels.SOW:
+				_scooter(i)
+		"first":
+			if first:
+				_stall(place)
+
+
+## A hired electric scooter, two up.
+func _scooter(rider: int) -> void:
+	for q: Array in [[Vector3(0, 0.26, 0.2), Vector3(0.42, 0.12, 2.6), INK], [Vector3(0, 0.33, 0.2), Vector3(0.34, 0.04, 2.3), MINT],
+			[Vector3(0, 1.05, -1.1), Vector3(0.12, 1.6, 0.12), MINT], [Vector3(0, 1.85, -1.1), Vector3(1.1, 0.12, 0.12), INK],
+			[Vector3(0, 0.22, -1.15), Vector3(0.14, 0.44, 0.44), INK], [Vector3(0, 0.22, 1.5), Vector3(0.14, 0.44, 0.44), INK]]:
+		_put(-1, Transform3D.IDENTITY, q[0], q[1], q[2], "scooter").rider = rider
+
+
+## The doughnut stall the queue stands for, with one doughnut nobody can miss from above.
+func _stall(at: Transform3D) -> void:
+	var from := _things.size()
+	_put(-1, at, Vector3(0, 0.6, -3.4), Vector3(4.0, 1.2, 1.3), PAPER)
+	_put(-1, at, Vector3(0, 1.25, -3.3), Vector3(4.2, 0.1, 1.6), WOOD)
+	for s: float in [-1.0, 1.0]:
+		_put(-1, at, Vector3(1.9 * s, 1.9, -3.9), Vector3(0.12, 1.3, 0.12), GREY)
+	for k in 6:
+		_put(-1, at, Vector3(-1.75 + k * 0.7, 2.6, -3.7), Vector3(0.7, 0.1, 1.5), PINK if k % 2 == 0 else PAPER, "", Basis(Vector3.RIGHT, 0.3))
+		_put(-1, at, Vector3(-1.5 + k * 0.6, 1.38, -2.95), Vector3(0.4, 0.16, 0.4), GLAZE if k % 2 == 0 else PINK)
+	for k in 8:
+		var a := TAU * k / 8.0
+		_put(-1, at, Vector3(cos(a) * 0.75, 3.75 + sin(a) * 0.75, -3.9), Vector3(0.66, 0.5, 0.5), PINK if k in [1, 2, 3] else GLAZE, "", Basis(Vector3.BACK, a + PI * 0.5))
+	_brittle(from, at.origin.y)
+
+
+## The boxes made since `from` fly when the truck comes through; they land on `floor_y`.
+func _brittle(from: int, floor_y: float) -> void:
+	for i in range(from, _things.size()):
+		_things[i].breaks = true
+		_things[i].floor_y = floor_y + 0.15
+
+
+## The truck at `at`, `v` fast: what stands in its way flies off.
+func crash(at: Vector3, v: Vector3) -> void:
+	if Vector2(v.x, v.z).length() < 3.0:
+		return
+	var hit := false
+	for i in _things.size():
+		var th := _things[i]
+		var off := Vector2(th.xf.origin.x - at.x, th.xf.origin.z - at.z)
+		if not th.breaks or off.length() > 2.6 or absf(th.floor_y - at.y) > 2.5:
+			continue
+		th.breaks = false
+		th.what = "cup"
+		var out := off.normalized() * 2.5
+		th.vel = Vector3(v.x * 0.7 + out.x, 4.0 + fposmod(i * 1.7, 3.0), v.z * 0.7 + out.y)
+		hit = true
+	if hit:
+		smashed.emit(at)
+
+
 ## The DJ's table (in front of it), two decks, two loudspeakers, coffee to take away.
 func _booth(at: Transform3D) -> void:
 	_table = at * Vector3(0, 0, -1.5)
+	var from := _things.size()
 	_put(-1, at, Vector3(0, 0.55, -1.5), Vector3(3.3, 1.1, 0.95), Color("#2b2f36"))
 	_put(-1, at, Vector3(0, 1.14, -1.5), Vector3(3.5, 0.09, 1.1), WOOD)
 	# The coffee, big enough for the view from above.
@@ -472,6 +674,7 @@ func _booth(at: Transform3D) -> void:
 		_put(-1, at, Vector3(2.55 * s, 1.9, -2.01), Vector3(0.54, 0.54, 0.06), RIM, "cone")
 		_put(-1, at, Vector3(2.55 * s, 1.9, -2.05), Vector3(0.28, 0.28, 0.06), INK, "cone")
 		_put(-1, at, Vector3(0.18 * s, 1.32, -1.75), Vector3(0.18, 0.3, 0.18), PAPER)
+	_brittle(from, at.origin.y)
 
 
 ## Called or caught: the coffee flies out of its mouth and lies where it falls.

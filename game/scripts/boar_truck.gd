@@ -3,7 +3,7 @@ extends RefCounted
 ## snub-nosed flatbed in faded blue, "ZOO" on its cab's roof for the view from above, no badge. car.gd lends it as the
 ## model "boar_truck" (its size, speed and turn are the row in `BORROWED`); models.gd builds it through `lent_bodies`.
 ##
-## `SEATS` are the eight places in the back, in the car's own frame (front -Z): the grown ones stand crossways with
+## `SEATS` are the eight places in the back (`seats` adds the pile on top of them), in the car's own frame (front -Z): the grown ones stand crossways with
 ## their heads over the boards, so each is seen from above; the young ones stand on the wheel boxes beside their rumps and look out over the boards, the last of them on the cab.
 
 const Models := preload("res://scripts/models.gd")
@@ -40,6 +40,24 @@ const SEATS: Array[Dictionary] = [
 	{"at": Vector3(-0.45, FLOOR + 0.35, 1.95), "yaw": PI * 0.5, "young": true, "scale": 1.45},
 	{"at": Vector3(0.0, CAB_TOP, -1.75), "yaw": 0.0, "young": true, "scale": 1.45},
 ]
+
+## Over the first eight they stand on one another's backs, four to a layer: the pile sways, but nobody falls off.
+const LAYERS := 4
+const LAYER_H := 0.86
+
+
+## Every place: the eight in the back, then the pile. "layer" 0 is the back itself.
+static func seats() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in SEATS:
+		out.append(s.merged({"layer": 0}))
+	for l in range(1, LAYERS + 1):
+		for i in 4:
+			var side := 1.0 if (i + l) % 2 == 0 else -1.0
+			out.append({"at": Vector3(0.12 * side, FLOOR + 0.16 + LAYER_H * l, 0.75 + (i - 1.5) * (0.76 - 0.05 * l)), "yaw": PI * 0.5 * side,
+					"young": false, "scale": 1.12, "layer": l})
+	return out
+
 
 static var _parts: Array[ArrayMesh] = []
 
