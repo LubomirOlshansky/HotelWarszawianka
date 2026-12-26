@@ -649,6 +649,11 @@ const BUDGET := {
 	"orly": 1600,
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
+	# wola_przyokopowa.gd: measured triangles plus 20%, rounded up.
+	"wp_2756": 195, "wp_6161": 260, "wp_6162": 388,
+	"wp_2747": 46, "wp_2749": 46, "wp_2753": 46, "wp_3120": 3082,
+	"wp_4380_4381": 2808, "wp_3139_3140": 454, "wp_3118": 90,
+	"wp_12045": 78, "wp_9679": 12, "wp_4377": 178,
 	"cedet": 2300,
 	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)

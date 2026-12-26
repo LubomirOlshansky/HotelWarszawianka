@@ -1709,3 +1709,17 @@ wo_chlodna64
 wo_grzybowska
 wo_ogrodowa
 wo_unia
+# wola_przyokopowa.gd
+wp_2756
+wp_6161
+wp_6162
+wp_2747
+wp_2749
+wp_2753
+wp_3120
+wp_4380_4381
+wp_3139_3140
+wp_3118
+wp_12045
+wp_9679
+wp_4377

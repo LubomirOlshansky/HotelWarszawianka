@@ -20,8 +20,7 @@ Ground). A spec passes when:
   S5 the shape was checked against the 3D view, volume by volume (F, 2026-11-28: Gdański Business
      Center kept an old simplified tower and dressed a neighbour's house as its own). The Massing
      section holds a line `3D check: FILE YYYY-MM-DD` naming the top view that was read
-     (refs/SLUG/3dtiles/SLUG_top.png, refs/SLUG/3dtiles/ (top view), or ortho.jpg with
-     the words "no 3D view" and why), and a
+     (refs/SLUG/3dtiles/SLUG_top.png, or ortho.jpg with the words "no 3D view" and why), and a
      volumes table with the columns volume, map, 3D view, verdict: one row for every mapped part
      and every volume the 3D view shows in the site's zone (tools/massing_parts.py prints the map
      side), each verdict starting with match, fixed, differs (with the reason) or not ours (a
@@ -47,8 +46,7 @@ Ground). A spec passes when:
      Tiles blur the giant columns into a flat wall, so nothing caught it). The Facade section holds
      a sides table with the columns side, faces, view, photo, hero, shows: one row for every side
      a street, square or park sees; view is the turntable/closeups yaw that looks at it (a multiple
-     of 45); photo names street-level photos as files, a refs street pack plus a Mapillary ID,
-     or a link to a published photo file (a 3D Tiles render does not qualify),
+     of 45); photo names one or more street-level photo files under refs/ (not a 3D Tiles render),
      or `none (WHY)` for a side that is not a hero; hero is yes or no and at least one side is a
      hero (the sides the reel camera or a busy road sees, which take the detail budget); shows is
      what the photo shows on that side (orders, column groups, bays, openings). Specs written
@@ -109,8 +107,6 @@ SIDE_COLUMNS = [
 	("shows", r"shows|seen"),
 ]
 PHOTO = re.compile(r"refs/[^\s|]+\.(?:jpe?g|png|webp)\b", re.I)
-MAPILLARY_PHOTO = re.compile(r"(refs/[\w/-]+/street/)\s+\(Mapillary (\d+)\)")
-PUBLISHED_PHOTO = re.compile(r"\[street photo[^\]]*\]\(https://[^\s)]+\.(?:jpe?g|png|webp)(?:\?[^\s)]*)?\)", re.I)
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
@@ -195,9 +191,8 @@ def check_massing(body):
 		txt = line.group(1)
 		if not re.search(r"20\d\d-\d\d-\d\d", txt):
 			errs.append("S5 the 3D check line has no date (YYYY-MM-DD)")
-		if not (re.search(r"_top\.png|refs/[\w/-]+/3dtiles/\s+\(top view\)", txt)
-				or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
-			errs.append("S5 the 3D check line names no top view (a Tiles top view or an orthophoto with a reason)")
+		if not (re.search(r"_top\.png", txt) or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
+			errs.append("S5 the 3D check line names no top view (SLUG_top.png, or ortho.jpg with \"no 3D view\" and why)")
 	found = None
 	for rows in tables(body):
 		hdr = [c.lower() for c in rows[0]] if rows else []
@@ -315,11 +310,6 @@ def check_night(body, level, invented=False):
 	return errs
 
 
-def local_photos(text):
-	"""Resolve literal photo paths and Mapillary IDs in a street pack."""
-	return PHOTO.findall(text) + [f"{folder}map_{image_id}.jpg" for folder, image_id in MAPILLARY_PHOTO.findall(text)]
-
-
 def check_sides(body, invented=False):
 	"""S7: the sides table of the Facade section."""
 	errs = []
@@ -349,10 +339,10 @@ def check_sides(body, invented=False):
 			elif not re.search(r"\(.{4,}\)", photo):
 				errs.append(f"S7 side '{name}' `none` needs its reason in brackets")
 		else:
-			files = local_photos(photo)
-			if not files and not PUBLISHED_PHOTO.search(photo):
+			files = PHOTO.findall(photo)
+			if not files:
 				errs.append(f"S7 side '{name}' photo names no file under refs/ (.jpg, .png, .webp)")
-			elif files and all("3dtiles" in f for f in files):
+			elif all("3dtiles" in f for f in files):
 				errs.append(f"S7 side '{name}' photo is a 3D Tiles render: it blurs columns and bays, use a street-level photo")
 		if not is_open(cell["shows"]) and len(cell["shows"]) < 12:
 			errs.append(f"S7 side '{name}' shows is too short: say what the photo shows on that side")
@@ -528,13 +518,6 @@ def selftest():
 		got = check(txt)
 		assert any(want in e for e in got), (want, got)
 	assert check(GOOD.replace("6000", "9000 (exception: the Palace)")) == []
-	folder_top = GOOD.replace("refs/palace/3dtiles/palace_top.png", "refs/palace/3dtiles/ (top view)")
-	folder_sides = folder_top.replace("refs/palace/photos/south_1.jpg", "refs/palace/street/ (Mapillary 1234)")
-	assert check(folder_sides) == [], check(folder_sides)
-	assert local_photos("refs/palace/street/ (Mapillary 1234)") == ["refs/palace/street/map_1234.jpg"]
-	published_side = folder_top.replace("refs/palace/photos/south_1.jpg",
-		"[Street photo of south face](https://example.com/south.jpg)")
-	assert check(published_side) == [], check(published_side)
 	# an L2 site may take the family default, and a dark building one `none` row
 	l2 = GOOD.replace("L3, triangle budget 6000", "L2, triangle budget 2500").replace(
 		"refs/palace/night/palace_night_1.jpg 2026-11-29, from the east at about 21:00.",

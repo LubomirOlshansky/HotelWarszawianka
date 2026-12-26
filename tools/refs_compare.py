@@ -83,9 +83,7 @@ def side_pairs(key, spec, shots):
     out = []
     for r in rows:
         cell = {k: (r[j].strip() if j < len(r) else "") for k, j in idx.items()}
-        photos = [f for f in check_spec.local_photos(cell["photo"]) if "3dtiles" not in f]
-        if not photos and check_spec.PUBLISHED_PHOTO.search(cell["photo"]):
-            print(f"refs_compare: side {cell['side']}: published photo needs a local copy for this sheet")
+        photos = [f for f in check_spec.PHOTO.findall(cell["photo"]) if "3dtiles" not in f]
         if not photos or not cell["view"].isdigit():
             continue
         photo = os.path.join(ROOT, photos[0])
