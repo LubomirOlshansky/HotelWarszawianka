@@ -314,6 +314,7 @@ static func _save_whole(why: String, tries: int) -> void:
 		look_over(PIPES_DIR)
 		if not _save_owed and kept_bytes() > had:
 			return
+	_save_owed = true  # none came: the looks try again once the app is back
 
 
 ## Size and time of the engine's files, to see a new save by.
@@ -351,6 +352,9 @@ class Watch extends Node:
 ## for at nothing. On a worker thread, as the driver's compiler would show in a frame: only the freeing has
 ## to be on the render thread.
 const SAVE_SIZE := "rendering/rendering_device/pipeline_cache/save_chunk_size_mb"
+## The project's own size, read once before any save starts: two saves can overlap (a quiet one and the one
+## on leaving), and one that read it in between would put the other's nothing back for good.
+static var _save_size := 0.25
 static func _save_pipelines(why: String) -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null:
@@ -360,10 +364,9 @@ static func _save_pipelines(why: String) -> void:
 	var shader := rd.shader_create_from_spirv(rd.shader_compile_spirv_from_source(source))
 	if not shader.is_valid():
 		return
-	var usual: float = ProjectSettings.get_setting(SAVE_SIZE)
 	ProjectSettings.set_setting(SAVE_SIZE, 0.0)
 	var pipe := rd.compute_pipeline_create(shader)
-	ProjectSettings.set_setting(SAVE_SIZE, usual)
+	ProjectSettings.set_setting(SAVE_SIZE, _save_size)
 	print("pipelines: %s, the engine asked to save them" % why)
 	for rid: RID in [pipe, shader]:
 		if rid.is_valid():
@@ -388,6 +391,7 @@ static func begin() -> void:
 	_save_owed = _save_owed or _first
 	if driver == "vulkan" and not _looking:
 		_looking = true
+		_save_size = ProjectSettings.get_setting(SAVE_SIZE)
 		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(Watch.new())
 		_keep_looking()
 	frames = 0
