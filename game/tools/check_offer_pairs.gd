@@ -852,6 +852,11 @@ func _enter(name: String) -> Activity:
 		await process_frame
 		var a: Activity = acts.current()
 		if a != null and a.phase == Activity.Phase.RUN:
+			# A run that begins with a film is tried once the player has tapped it away: under the film the
+			# game stands still and the HUD, with every button, is hidden (the cow's, 2026-12-26).
+			if a.pixel_scenes != null and not a.pixel_scenes is PixelTalk:
+				a.pixel_scenes._age = PixelScene.GRACE
+				a.pixel_scenes.skip()
 			return a
 		if hud.card_showing():
 			hud.press_card(0)
