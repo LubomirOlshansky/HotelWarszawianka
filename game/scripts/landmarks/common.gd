@@ -46,6 +46,8 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
+var prop_free: Array = []
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
