@@ -42,15 +42,67 @@ func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_collide_rules")
 	_measure()
 	_table()
+	_mid2()
 	_numbers()
 	for mover: Script in [preload("res://scripts/trams.gd"), preload("res://scripts/trains.gd")]:
 		if mover.get_script_constant_map().get("CONTACT_VELOCITY") != CollideRules.CONTACT_VELOCITY:
 			_problems.append("%s: its CONTACT_VELOCITY meta name is not collide_rules.gd's" % mover.resource_path)
-	for preset: StringName in [CollideRules.V1, CollideRules.MID]:
+	for preset: StringName in [CollideRules.V1, CollideRules.MID, CollideRules.MID2]:
 		for a in ANGLES:
 			for s in SPEEDS:
 				_cases.append({"preset": preset, "angle": a, "speed": s})
 	_check_multiple_contacts()
+
+
+## Mid2 cases for player velocity, class limits and the yaw envelope.
+func _mid2() -> void:
+	var rules := CollideRules
+	var axis := Vector3.FORWARD
+	var n := Vector3.BACK
+	var player := axis * 20.0
+	var follow := rules.mover_velocity(player, axis * 19.0, n, axis, 1.2)
+	var stopped := rules.mover_velocity(player, Vector3.ZERO, n, axis, rules.stopped_mover_push(true, 20.0))
+	var mid := 20.0 * rules.car_keep(rules.MID, 90.0, 0.0) - 1.2
+	if not follow.is_equal_approx(axis * 19.75) or not stopped.is_equal_approx(axis * mid):
+		_problems.append("Mid2 follow %s or stopped %s differs from 19.75 / %.2f m/s" % [follow, stopped, mid])
+	var cap := rules.mover_velocity(axis * 12.0, -axis * 100.0, n, axis, 0.0)
+	var shove := rules.mover_velocity(axis, -axis * 100.0, n, axis, 0.0)
+	var swipe := rules.mover_velocity(Vector3(3.0, 0.0, -20.0), axis * 19.0, Vector3.LEFT, axis, 0.0)
+	if not cap.is_equal_approx(-axis * 2.0) or not shove.is_equal_approx(-axis) or not is_equal_approx(swipe.z, -20.0):
+		_problems.append("Mid2 reversal, total speed or tangent cap failed")
+	var size := Vector3(1.8, 1.5, 4.2)
+	var side := Vector3.RIGHT * 20.0
+	var off_centre := Vector3.FORWARD
+	var hit := rules.traffic_hit(20.0, rules.Vehicle.CAR, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	var heavy := rules.traffic_hit(20.0, rules.Vehicle.HEAVY, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	var centre := rules.traffic_hit(20.0, rules.Vehicle.CAR, side, Vector3.LEFT, Vector3.ZERO, Basis.IDENTITY, size)
+	var mirror := rules.traffic_hit(20.0, rules.Vehicle.CAR, side, Vector3.LEFT, -off_centre, Basis.IDENTITY, size)
+	if heavy != Vector4.ZERO or centre.z != 0.0 or hit.z == 0.0 or hit.z != -mirror.z or absf(hit.y) != 4.0:
+		_problems.append("Mid2 heavy, centred hit, signed lever or 4 m/s shove limit failed")
+	for trial: Vector2 in [Vector2(1.99, 0.0), Vector2(2.0, 0.20), Vector2(5.0, 0.45),
+			Vector2(10.5, 0.85), Vector2(18.0, 1.4), Vector2(40.0, 2.0)]:
+		var got := rules.traffic_hit(trial.x, rules.Vehicle.CAR, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+		if not is_equal_approx(got.w, trial.y):
+			_problems.append("Mid2 daze at %.2f m/s: %.2f s, expected %.2f s" % [trial.x, got.w, trial.y])
+	var police := rules.traffic_hit(40.0, rules.Vehicle.POLICE, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	var racer := rules.traffic_hit(40.0, rules.Vehicle.RACER, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	if not is_equal_approx(police.w, 1.0) or not is_equal_approx(racer.w, 0.9) \
+			or not is_equal_approx(rules.hit_offset_cap(40.0, rules.Vehicle.VAN), 1.4) \
+			or not is_equal_approx(rules.hit_offset_cap(40.0, rules.Vehicle.POLICE), 1.3) \
+			or not is_equal_approx(rules.hit_offset_cap(40.0, rules.Vehicle.RACER), 1.6):
+		_problems.append("Mid2 police/racer daze caps or class displacement limits failed")
+	var yaw := Vector2.ZERO
+	for tick in 180:
+		if tick < 60:
+			yaw.y = rules.HIT_YAW_SPEED
+		yaw = rules.hit_yaw_step(yaw.x, yaw.y, 1.0 / 60.0, tick < 60)
+		if absf(yaw.x) > deg_to_rad(30.001):
+			_problems.append("Mid2 yaw exceeded 30 degrees")
+			break
+	if absf(yaw.x) > rules.HIT_SETTLED:
+		_problems.append("Mid2 yaw failed to settle")
+	print("  Mid2 table: follow %.2f m/s, stopped %.2f m/s, head-on %.2f m/s reverse" % [
+		follow.length(), stopped.length(), cap.length()])
 
 
 ## Relative closing, own approach and incidence, including a strong hit with no player fault.
@@ -323,7 +375,7 @@ func _judge(dt: float) -> void:
 	var want_off := s * float(ans["bounce"])
 	var ok := absf(absf(along) - want_along) <= TOL and absf(off - want_off) <= TOL and out.length() <= s + TOL
 	var note := ""
-	if preset == CollideRules.MID and float(ans["kick_deg"]) > 0.0:
+	if CollideRules.is_v2(preset) and float(ans["kick_deg"]) > 0.0:
 		var turned := rad_to_deg(absf(angle_difference(_yaw0, _car.rotation.y)))
 		note = ", the nose turned %.0f deg" % turned
 		ok = ok and turned >= float(ans["kick_deg"]) - 0.5
@@ -339,7 +391,7 @@ func _finish() -> bool:
 		_world.free()
 		_world = null
 	if _problems.is_empty():
-		print("check_collide_rules: OK (%d wall cases, v1 and mid)" % _cases.size())
+		print("check_collide_rules: OK (%d wall cases, v1, mid and mid2)" % _cases.size())
 		quit(0)
 	else:
 		for p in _problems:

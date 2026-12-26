@@ -5,6 +5,7 @@ extends RefCounted
 ## Statics over main.gd (`m`), which owns the car, the helicopter and the jump (`_lane_spot`, `_free_car_spot`).
 
 const StoryQuests := preload("res://scripts/story_quests.gd")
+const Messages := preload("res://scripts/messages.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 
 ## How far from the start (m) a lane may be to stop the car on it: a ring job's order begins only in its ring
@@ -50,6 +51,7 @@ static func go(m: Node, o: Dictionary) -> void:
 		return
 	var ok := true
 	if group == "story":
+		m.missions.put_off()  # a rescue call still ringing would take the friend's card down with its own
 		ok = m.stories.greet_now(QuestBook.line_id(str(o["id"])))
 	elif group in ["trend", "mlask", "drop"]:
 		ok = m.trend_job.offer_at(group, at)
@@ -64,7 +66,7 @@ static func story(m: Node, id: String, how: Callable) -> void:
 		m.first10.yield_road()
 	var replaying: bool = m.stories.admitted(id, true)
 	if not bool(how.call(id)):
-		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
+		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
 	elif not replaying:
 		m.quest_pin = {}
 

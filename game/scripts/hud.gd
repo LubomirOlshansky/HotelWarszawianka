@@ -162,6 +162,8 @@ const NITRO_CLEAR := 14.0
 const CAR_ZONE := Vector2(110.0, 84.0)
 ## Panel widths.
 const CARD_W := 440.0
+## How far (points) the drawn car may stray from the screen's centre before an optional side card has no room.
+const CAR_DRIFT := 16.0
 ## F 2026-11-10: the phone view of an incoming call (show_call): its width, the caller's face,
 ## the round answer and decline buttons, and the face on a quest card's head.
 const CALL_W := 300.0
@@ -5496,7 +5498,9 @@ func show_side_card(title: String, body: String, buttons: PackedStringArray, acc
 	var width := side_card_width()
 	# A side ticket must fit the actual column on a 4:3 display. Let its words wrap when needed.
 	if optional:
-		width = minf(width, (_safe.end.x - car_zone().end.x) / pt - 2.0 * EDGE)
+		# The car stands a few points off the centre after a turn, and this card never covers it: at the full
+		# width it then waited for room until its time was up (hunt 24: LATER on the first receipt, no card).
+		width = minf(width, (_safe.end.x - maxf(car_zone().end.x, _cue_car_zone().end.x)) / pt - 2.0 * EDGE - CAR_DRIFT)
 	_set_card_width(width)
 	_side_call = true
 	show_card(title, body, buttons, accent, false, title_en, body_en, stacked)

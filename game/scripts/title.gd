@@ -818,6 +818,7 @@ func _lang_at(at: Vector2, key: Key) -> String:
 ## Shows the title in `code` (the player's pick; check_language.gd calls it too) and tells main.gd.
 func choose_language(code: String) -> void:
 	if code == Lang.code:
+		language_chosen.emit(code)  # picked by hand, so it is kept: the phone's own language may change
 		return
 	Lang.set_code(code)
 	language_chosen.emit(code)  # main.gd saves it and renews the save line

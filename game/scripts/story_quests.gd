@@ -445,6 +445,12 @@ func _withdraw(why: String) -> void:
 	greeting = -1
 
 
+## A friend standing at the car goes when a police chase starts, as a ringing call does (activities.gd
+## `chase_started`): a yes would start a chapter under the chase.
+func withdraw_friend(why: String) -> void:
+	_withdraw(why)
+
+
 ## In the air at the last `owed_tick`: the owed friend can't ring there.
 var _owed_in_air := false
 

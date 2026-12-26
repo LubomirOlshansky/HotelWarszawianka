@@ -20,7 +20,7 @@ const PARKED_SEARCH_TOLERANCE := 0.02
 ## it (`_wall_answer`) and `traffic.gd` asks it how hard a hit car is shoved; nothing here knows the
 ## map, an object or a node.
 ##
-## Four presets (`--collide=`, main.gd; mid for players since F 2026-11-16, V1 for `--nosave` runs):
+## Presets (`--collide=`, main.gd; mid for players, V1 for `--nosave` runs):
 ##   v1    today's answer, written down: the car keeps what slides along the wall (the projection),
 ##         less the scrape; a glancing nose turns along it at Car.WALL_TURN; the first frame pushes
 ##         back WALL_PUSH of the speed lost (at most 1.2 m/s); traffic keeps Car.CAR_KEEP of what
@@ -31,6 +31,7 @@ const PARKED_SEARCH_TOLERANCE := 0.02
 ##         `bounce` of it off the wall, the nose turning toward the new way at `yaw_rate`; head-on
 ##         (over HEADON_DEG and HEADON_SPEED) the nose is kicked `kick_deg` toward the freer side once
 ##         per contact episode. Traffic keeps a share by how it was hit (`car_keep`).
+##   mid2  DEV trial. Uses Medium's wall table and a relative response to other vehicles.
 ## Classes (`solidity.gd`) reach `answer` so step 7 can add Smash; today every hard class answers
 ## the same, and anything not hard is not in the car's collider at all.
 
@@ -38,8 +39,9 @@ const V1 := &"v1"
 const SOFT := &"soft"
 const MID := &"mid"
 const FIRM := &"firm"
-## The presets in order, softest last but v1 first (the parse order of `--collide=`).
-const PRESETS: Array[StringName] = [V1, SOFT, MID, FIRM]
+const MID2 := &"mid2"
+## Keep the four saved chooser indices stable. The last choice is session-only.
+const PRESETS: Array[StringName] = [V1, SOFT, MID, FIRM, MID2]
 ## car.gd's Handling enum (CRUISE, SPORT, GROUNDED); check_collide_rules.gd holds them equal.
 const CRUISE := 0
 const SPORT := 1
@@ -113,6 +115,38 @@ const BIKE_KEEP_LEAST := 0.88
 const BIKE_HARD := 15.0
 const BIKE_NUDGE := 0.8
 
+## DEV mover trial. Speeds are m/s, angles radians, times seconds.
+const MOVER_REVERSE_CAP := 2.0
+const HIT_SLIDE_SPEED := 4.0
+const HIT_SLIDE_DECEL := 6.0
+const HIT_OFFSET_CAP := 2.0
+const HIT_RETURN_SPEED := 2.5
+const HIT_YAW_RATE := 0.09
+const HIT_YAW_SPEED := 1.6
+const HIT_YAW_DECAY := 4.0
+const HIT_YAW_CAP := PI / 6.0
+const HIT_SETTLED := 0.005
+const HIT_BOX_INSET := Vector3(0.10, 0.25, 0.10)
+const HIT_SWEEP_STEP := 0.12
+## Let a blocking vehicle move a little before checking the same occupied space again.
+const HIT_ROOM_RETRY := 0.05
+const HIT_LONG_SHARE := 0.4
+enum Vehicle { CAR, VAN, RACER, POLICE, HEAVY }
+## Mass, lateral displacement multiplier, daze cap.
+const HIT_CLASS := {
+	Vehicle.CAR: Vector3(1.0, 1.0, 2.0),
+	Vehicle.VAN: Vector3(1.4, 0.7, 2.0),
+	Vehicle.RACER: Vector3(1.3, 0.8, 0.9),
+	Vehicle.POLICE: Vector3(1.5, 0.65, 1.0),
+}
+## Upper closing speed, daze range, lateral displacement cap.
+const HIT_TIERS: Array[Vector4] = [
+	Vector4(5.0, 0.20, 0.40, 0.45),
+	Vector4(10.5, 0.45, 0.85, 1.2),
+	Vector4(18.0, 0.85, 1.40, HIT_OFFSET_CAP),
+	Vector4(26.0, 1.40, 2.00, HIT_OFFSET_CAP),
+]
+
 
 ## Returns (closing, own, angle): XZ speeds in m/s and incidence in radians from the tangent.
 ## The normal points from the other body toward the player.
@@ -167,7 +201,7 @@ static func answer(preset: StringName, profile: int, speed: float, angle_deg: fl
 				"yaw_rate": V1_WALL_TURN if into > 0.05 and into < 0.9 else 0.0, "kick_deg": 0.0,
 				"scrape": V1_SCRAPE * clampf(speed * into / V1_SCRAPE_PRESS, V1_SCRAPE_MIN, 1.0)}
 	var keep := keep_along(preset, a, cls)
-	var b := minf(float(BOUNCE[preset]) * into, BOUNCE_MOST / maxf(speed, 0.001))
+	var b := minf(float(BOUNCE[MID if preset == MID2 else preset]) * into, BOUNCE_MOST / maxf(speed, 0.001))
 	# Never more speed out than in.
 	b = minf(b, sqrt(maxf(1.0 - keep * keep, 0.0)))
 	var kick := 0.0
@@ -182,7 +216,7 @@ static func answer(preset: StringName, profile: int, speed: float, angle_deg: fl
 static func keep_along(preset: StringName, angle_deg: float, _cls: StringName = &"") -> float:
 	if not is_v2(preset):
 		return cos(deg_to_rad(clampf(angle_deg, 0.0, 90.0)))
-	var pts: Array = KEEP[preset]
+	var pts: Array = KEEP[MID if preset == MID2 else preset]
 	var a := clampf(angle_deg, 0.0, 90.0)
 	for i in range(1, KEEP_AT.size()):
 		if a <= KEEP_AT[i]:
@@ -210,6 +244,83 @@ static func shove_side(preset: StringName, cross_deg: float) -> float:
 	if not is_v2(preset):
 		return V1_SHOVE_SIDE
 	return lerpf(V1_SHOVE_SIDE, SHOVE_TBONE, clampf((cross_deg - INLINE_DEG) / (90.0 - INLINE_DEG), 0.0, 1.0))
+
+
+## Keep the tangent and apply Medium's share along the inward normal, relative to the mover.
+## A stopped car retains Medium's first-contact pushback as well as its keep share.
+static func mover_velocity(player: Vector3, other: Vector3, normal: Vector3, axis: Vector3, stopped_push: float) -> Vector3:
+	var n := Vector3(normal.x, 0.0, normal.z).normalized()
+	var v := Vector3(player.x, 0.0, player.z)
+	var own := -v.dot(n)
+	var ahead := -other.dot(n)
+	var closing := own - ahead
+	if closing <= 0.0:
+		return v
+	var angle := rad_to_deg(atan2(maxf(own, 0.0), (v + own * n).length()))
+	var keep := car_keep(MID, angle, cross_angle(v, axis))
+	var inward := ahead + keep * closing
+	if other.is_zero_approx():
+		inward -= stopped_push
+	# If already travelling out along the normal, a faster mover must not speed the player up.
+	var reverse_cap := minf(own, MOVER_REVERSE_CAP) if own >= 0.0 else -own
+	return v + (own - clampf(inward, -reverse_cap, absf(own))) * n
+
+
+static func stopped_mover_push(first: bool, lost: float) -> float:
+	return minf(lost * V1_WALL_PUSH, V1_PUSH_MOST) if first and lost > 1.0 else 0.0
+
+
+## Forward momentum transfer is also the constraint during a sustained rear contact.
+static func hit_forward(closing: float, along: float, vehicle: Vehicle) -> float:
+	var limits: Vector3 = HIT_CLASS[vehicle]
+	return closing * along * HIT_LONG_SHARE / limits.x
+
+
+## Mid2's struck-car response. X is forward delta-v, Y sideways slide, Z yaw speed, W daze.
+static func traffic_hit(closing: float, vehicle: Vehicle, incoming: Vector3, normal: Vector3,
+		arm: Vector3, heading: Basis, size: Vector3) -> Vector4:
+	if closing < BUMP_SPEED or vehicle == Vehicle.HEAVY:
+		return Vector4.ZERO
+	var limits: Vector3 = HIT_CLASS[vehicle]
+	var n := Vector3(normal.x, 0.0, normal.z).normalized()
+	var cross := n.dot(heading.x)
+	var along := n.dot(heading.z)
+	var reach := (absf(cross) * size.z + absf(along) * size.x) * 0.5
+	var lever := clampf(arm.cross(-n).y / reach, -1.0, 1.0) if reach > 0.0 else 0.0
+	var yaw := clampf(HIT_YAW_RATE * closing * lever, -HIT_YAW_SPEED, HIT_YAW_SPEED)
+	var side_share := shove_side(MID2, cross_angle(incoming, -heading.z))
+	var side := -cross * minf(absf(incoming.dot(heading.x)), closing) * side_share / limits.x
+	return Vector4(hit_forward(closing, along, vehicle),
+		clampf(side, -HIT_SLIDE_SPEED, HIT_SLIDE_SPEED), yaw, minf(_hit_tier(closing).x, limits.z))
+
+
+## Daze in X and available lateral displacement in Y for the measured closing speed.
+static func _hit_tier(closing: float) -> Vector2:
+	var lower := BUMP_SPEED
+	for tier: Vector4 in HIT_TIERS:
+		if closing < tier.x or tier == HIT_TIERS.back():
+			return Vector2(lerpf(tier.y, tier.z, clampf(inverse_lerp(lower, tier.x, closing), 0.0, 1.0)), tier.w)
+		lower = tier.x
+	return Vector2.ZERO
+
+
+static func hit_offset_cap(closing: float, vehicle: Vehicle) -> float:
+	return _hit_tier(closing).y * HIT_CLASS[vehicle].y if closing >= BUMP_SPEED and vehicle != Vehicle.HEAVY else 0.0
+
+
+## Integrate exponentially damped yaw, then bring the car straight once the daze ends.
+static func hit_yaw_step(yaw: float, rate: float, dt: float, dazed: bool) -> Vector2:
+	var decay := exp(-HIT_YAW_DECAY * dt)
+	var next := clampf(yaw + rate * (1.0 - decay) / HIT_YAW_DECAY, -HIT_YAW_CAP, HIT_YAW_CAP)
+	if not dazed:
+		next *= exp(-HIT_YAW_DECAY * dt)
+	return Vector2(next, rate * decay)
+
+
+## Braking-distance-limited acceleration gives a smooth, bounded return to the lane.
+static func hit_return_speed(offset: float, slide: float, dt: float) -> float:
+	var speed := minf(HIT_RETURN_SPEED, sqrt(2.0 * HIT_SLIDE_DECEL * absf(offset)))
+	return move_toward(slide, -signf(offset) * speed, HIT_SLIDE_DECEL * dt)
 
 
 ## G17: how long the car is held against traffic before it ghosts through (s).

@@ -30,7 +30,7 @@ doc: https://claude.ai/artifact/429FNJDfrpt6PRypbTaor3 (Ukrainian). F moved it i
 | Release build (TestFlight, Play), setting on, a save, token file present | yes |
 | Any debug build (editor, CI, `tools/verify.sh`, benches, Autopilot) | no |
 | `--nosave` (every test run) | no |
-| Settings → Dźwięk → "Anonimowa statystyka · Anonymous stats" off | no; the queue is dropped |
+| Settings → Ogólne (General) → "Anonimowa statystyka · Anonymous stats" off | no; the queue is dropped |
 | `--stats=log` | prints `play_stats: <event> <json>`, sends nothing (check `stats`) |
 | `--stats=send` | sends from a debug build with the token and stats enabled (a device test). Neither debug flag overrides an opt-out |
 | `--stats=off` | no |
@@ -86,7 +86,6 @@ of git (CLAUDE.md: no keys in tracked files).
 | `radio` | station | the radio |
 | `setting` | key, value | which settings people change (choices only, no sliders) |
 | `save_problem` | kind | damaged or failed saves |
-| `stats_off` | | how many turn it off |
 
 PlayStats adds `schema` (2), `launch` (one-based eligible process launch in the install's
 `play_stats_state.json`, shared across New Game reloads), `stretch` (0 before the first session,

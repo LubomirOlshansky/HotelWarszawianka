@@ -426,6 +426,12 @@ func clear_target() -> void:
 		_mark.visible = false
 
 
+## The [pl, en] name of the run for QUESTS' NOW row, for an activity main.gd's `_quest_now` has no line of
+## its own for; [] = it has one, or nothing runs.
+func quest_name() -> Array:
+	return []
+
+
 func has_target() -> bool:
 	return _target != Vector3.INF
 

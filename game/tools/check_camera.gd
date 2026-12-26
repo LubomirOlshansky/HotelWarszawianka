@@ -288,7 +288,20 @@ func _classic_sight() -> void:
 	_expect(FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top >= 0.7, "the closest zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top))
 
 
+## The sightseeing bus frames a sight wider than the player's zoom: worked out and drawn from one size, so the view is
+## as tall as it asked for at every step and the bus stays in it.
+func _shared_shot() -> void:
+	var cam := FollowCamera.new()
+	for v: float in FollowCamera.VIEWS:
+		var share := 66.0 / cam.start_from(v, true, false)
+		if share > 1.0:
+			var tall := cam.start_from(v, FollowCamera.is_shared(false, share), false) * share
+			_expect(absf(tall - 66.0) < 0.1, "a 66 m picture asked for at the %.0f m zoom is %.0f m tall" % [v, tall])
+	_expect(not FollowCamera.is_shared(false, 1.0) and FollowCamera.is_shared(true, 1.0), "the plain drive keeps the player's zoom, the bike doesn't")
+
+
 func _finish(size: float) -> void:
+	_shared_shot()
 	await _cancel_look()
 	await _street_views()
 	if _problems == 0:
