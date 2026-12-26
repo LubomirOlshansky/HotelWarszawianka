@@ -97,6 +97,11 @@ const COUNT_FROM := 3
 const COUNT_STEP := 0.9
 const GO_SHOWN := 0.8
 const TICK := 0.1
+## Nearer than this (s) two cars are side by side, not one ahead of the other.
+const LEVEL_S := 0.15
+## ... and until they are so far apart again. The hint line keeps one rival at least HINT_HOLD s, or three names flash by at the start.
+const LEVEL_OUT := 0.35
+const HINT_HOLD := 1.2
 ## RESET: offered after STUCK s under STUCK_V m/s; made by itself after LOST_T s further than LOST_M m
 ## off the course. The car comes back where it was last on it, standing.
 const STUCK := 2.5
@@ -167,6 +172,9 @@ var _stage_t := 0.0
 var _tick_t := 0.0
 var _count := -1
 var _place := 1
+## What the hint line says of whom, and since when.
+var _told := ["", null]
+var _told_at := -INF
 var _lamps: Array[Node3D] = []
 var _ghost: Traffic.Driver
 var _ghost_racer: Session.Racer
@@ -1126,17 +1134,42 @@ func _show_status() -> void:
 	var list := session.order()
 	var i := list.find(me)
 	var v := maxf(float(car.forward_speed) if "forward_speed" in car else 0.0, 12.0)
-	var hint := _say("alone")
 	var gap := ""
+	var now := ["alone", null]
 	if i > 0:
-		hint = _gap_words("ahead", list[i - 1], session.gap(me, list[i - 1], v))
+		now = ["ahead", list[i - 1]]
 		gap = _gap_box(session.gap(me, list[i - 1], v), "+")
 	elif list.size() > 1:
-		hint = _gap_words("behind", list[1], -session.gap(me, list[1], v))
+		now = ["behind", list[1]]
 		gap = _gap_box(session.gap(me, list[1], v), "−")
+	# Door to door nobody is ahead or behind, and 0.1 s says nothing.
+	for o: int in [i - 1, i + 1]:
+		if o >= 0 and o < list.size() and absf(session.gap(me, list[o], v)) < (LEVEL_OUT if _told == ["level", list[o]] else LEVEL_S):
+			now = ["level", list[o]]
+			break
+	var hint := _hint_line(now, i, list, v)
 	status("%s · %d/%d" % [Lang.pick(str(course.name[0]), str(course.name[1])).to_upper(), mini(me.laps.size() + 1, course.laps), course.laps],
 			clock_words(race_t), gap,
 			hint, 0.0, GOLD, Lang.place_badge(_place, list.size()), {}, true)
+
+
+## The words for `now` ([word, rival]), or still those for the last one while they are true and not yet read.
+func _hint_line(now: Array, i: int, list: Array, v: float) -> Array:
+	var o: Session.Entrant = _told[1]
+	var at := list.find(o)
+	var true_yet: bool = at >= 0 and (at < i if _told[0] == "ahead" else at > i if _told[0] == "behind" else absf(session.gap(me, o, v)) < 1.0)
+	if now != _told and (not true_yet or race_t - _told_at > HINT_HOLD or race_t < _told_at):
+		_told = now
+		_told_at = race_t
+		o = now[1]
+	match str(_told[0]):
+		"alone":
+			return _say("alone")
+		"level":
+			var w := _say("level")
+			var who := racer_name(o)
+			return [str(w[0]) % who[0], str(w[1]) % who[1]]
+	return _gap_words(str(_told[0]), o, session.gap(me, o, v))
 
 
 ## The gap for the status box, which stays when the hint line has gone: "+1.3 s" to the car ahead, "−0.8 s" for the
@@ -1263,6 +1296,11 @@ func grounded() -> Array:
 ## No look at each new gate from above, as for the other races (main.gd `_new_target`).
 func target_source() -> String:
 	return "race"
+
+
+## The gate ahead is driven through and the line crossed at speed: no help with braking there (StopAssist).
+func stop_spot() -> Vector3:
+	return Vector3.INF
 
 
 ## The pause menu's tow truck: back on the course, not onto the nearest lane.

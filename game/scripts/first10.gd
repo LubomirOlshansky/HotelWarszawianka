@@ -348,6 +348,8 @@ var cassettes: Node
 var flying: Callable
 ## --first10: the replay's scripted triggers (with --autopilot), its lines, the check and the quit.
 var scripted := false
+## The replay's longest ride (m by road): one of 4.4 km made Powiśle 30 s late, with this bound it has about 100 s to spare.
+const REPLAY_RIDE_M := 2500.0
 ## The guide runs on this save (`guide_due` at `begin`).
 var guide := false
 ## This launch is the guide's first (`first_launch`): the opening flyover and the Palace start.
@@ -716,6 +718,8 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	automatic_offers_held = director.automatic_offers_held
 	_foreground_tick = director.foreground_tick
 	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	if scripted and jobs != null and jobs.get("rides") != null:
+		jobs.rides.road_max = REPLAY_RIDE_M
 	_held_cue = int(Hints.STEER_CUES.get(ctx.flags.hint_flag, 0))
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
@@ -2281,6 +2285,20 @@ func _pick_later(index: int, why: String) -> void:
 	_trigger("race", "fired" if id == "race" and started else "skipped")
 	if why == "pressed" and wallet != null:
 		_keep("choice_pick", 1 if id == "race" else CHOICE_PICKS.size())
+
+
+## The player starts something by name (START on the map, CALL in QUESTS): Janusz, still driving up or waiting for
+## this card's answer, leaves without a word. Else he holds the road and their own pick is refused.
+## With something to do, they don't need the card after LATER either: it would come up over what they started.
+func yield_road() -> void:
+	_later_due = false
+	if rivals != null and rivals.first_waiting():
+		rivals.first_decline(true, true)
+	if _choice_pending or _choice_up:
+		if _choice_pending:
+			_save_beat("choice")
+		_choice_pending = false
+		_pick(CHOICE_CLOSE, "displaced")
 
 
 ## That card's words, as `choice_words`: the race's and the stand's road in metres (`race_m` below 0: no race).
