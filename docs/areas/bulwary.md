@@ -24,8 +24,23 @@ sides of a plain grey cycle path; the lane is grey too, not red (panoramas of 20
 **(e) Furniture.** Rust masts with white sails, slanting white poles, boulders, backless timber benches, bike racks,
 orange lifebuoys, containers behind the bars.
 **(f) Life.** Umbrellas and tables at the bars, people on the steps, anglers on the southern platforms.
-**(g) Night.** Bulbs over the terraces, lit bar fronts, glowing sails.
+**(g) Night.** Bulbs over the terraces, lit bar fronts, glowing sails, small lamps along the promenade and the seat rows.
 
 ## Build
-`tools/bulwary_ground.py` (a post-pass, joined in the map batch), sites `bulwar_stone_a/b`, `bulwar_solec`,
-`barki_solec`, the refit `bulwary_pawilony` and `bulwary_bary`, the place script `bulwary_life.gd`.
+Sites `bulwar_stone_a/b`, `bulwar_kopernik`, `statki_powisle`, `bulwar_solec`, `barki_solec`, the refit `bulwary_pawilony` and
+`bulwary_bary`, the place script `bulwary_life.gd`; levels in map_builder.gd's SUNKEN (`stone_*`, `bk_*`, `solec_*`). The ground
+pass `tools/bulwary_ground.py` and 122 lamp pools (`garden_lights.json`) come with the map batch, not with the code.
+
+Moored hulls: frame C is x = 265 + 0.7133 u - 0.7009 v, z = -1041 + 0.7009 u + 0.7133 v. The paddle ship 38 x 7 m at u 0, v -9; the
+night barge 36 x 8 m at u 57.5, v -12.
+
+## Traps
+- Every mapped area or path that crosses the edge of a sunken ring hangs down its wall: pull the ring back, or hide the way where
+  a model draws it.
+- The ground between two levels is drawn as a slope up to a metre wide, on the low side. A plain wall on the edge disappears
+  behind it: set the wall forward and close the top (`_st_sill`), or cover the slope (setts, ivy).
+- A site's flat slab counts as a roof and never takes the lamps' light, unless its uv is facade_kit's `LAMPLIT`.
+
+## Left open
+The red cycle path that ends by the big tree on Solec, and the kinked kerbs where the river road splits by Poniatowski (both in
+the map's roads).

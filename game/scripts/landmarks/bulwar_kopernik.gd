@@ -234,8 +234,9 @@ func _bkop_museum(crest: PackedVector2Array, ramp: PackedVector2Array, head: Pac
 	_bkop_rail(_bkop_pt(head[0], BK_HIGH + 0.03), _bkop_pt(head[1], BK_HIGH + 0.03))
 	_bkop_stop(_bkop_pt(p, -15.6), _bkop_pt(q, BK_HIGH + 1), BK_TOP - 0.3)
 	_bkop_stop(_bkop_pt(head[0], BK_HIGH + 1), _bkop_pt(head[1], BK_HIGH + 1), BK_TOP - 0.3)
-	_bkop_panel(_bkop_pt(head[0], BK_TOP - 0.4), _bkop_pt(head[1], BK_TOP - 0.4),
-			_bkop_pt(head[1], BK_HIGH + 0.03), _bkop_pt(head[0], BK_HIGH + 0.03), BK_FACE)
+	# The setts go on to the flight. A plain wall here let the ground's slope show before it.
+	_bkop_setts(_bkop_pt(foot_q, _bkop_foot(foot_q)), _bkop_pt(head[1] - inland * 4.6, _bkop_foot(head[1] - inland * 4.6)),
+			_bkop_pt(head[1], BK_HIGH + 0.05), _bkop_pt(head[0], BK_HIGH + 0.05), 5)
 
 
 ## The lane's own level at the foot of a bank. The blurred grid climbs towards the terrace, so

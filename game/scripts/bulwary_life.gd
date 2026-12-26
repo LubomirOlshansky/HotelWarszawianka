@@ -100,6 +100,17 @@ const PERMANENT := [
 	["A", 253.0, 20.8, 13.0, &"planter"],
 	["A", 321.5, 20.1, -5.0, &"planter"],
 	["A", 358.4, 21.8, -9.0, &"planter"],
+	["A", -84.0, 5.86, 9.7, &"hedge"],
+	["A", -79.7, 6.59, 9.7, &"hedge"],
+	["A", -75.4, 7.33, 9.7, &"hedge"],
+	["A", -71.1, 8.06, 9.7, &"hedge"],
+	["A", -66.8, 8.80, 9.7, &"hedge"],
+	["A", -62.5, 9.53, 9.7, &"hedge"],
+	["A", -58.2, 10.27, 9.7, &"hedge"],
+	["A", -53.9, 11.00, 9.7, &"hedge"],
+	["A", -49.6, 11.74, 9.7, &"hedge"],
+	["A", -45.3, 12.47, 9.7, &"hedge"],
+	["A", -41.0, 13.21, 9.7, &"hedge"],
 	["A", 29.0, 22.9, 9.0, &"hedge"],
 	["A", 39.0, 22.8, 8.0, &"hedge"],
 	["A", 49.0, 24.0, 8.0, &"hedge"],
@@ -192,6 +203,18 @@ const PERMANENT := [
 	["B", 264.0, 20.8, 3.0, &"planter"],
 	["B", 280.0, 21.7, 5.0, &"planter"],
 	["B", 341.3, 22.9, 5.0, &"planter"],
+	["B", 8.0, 20.92, 1.0, &"hedge"],
+	["B", 12.3, 20.94, 1.0, &"hedge"],
+	["B", 16.6, 20.96, 1.0, &"hedge"],
+	["B", 20.9, 20.98, 1.0, &"hedge"],
+	["B", 29.5, 21.01, 1.0, &"hedge"],
+	["B", 33.8, 21.03, 1.0, &"hedge"],
+	["B", 38.1, 21.05, 1.0, &"hedge"],
+	["B", 42.4, 21.07, 1.0, &"hedge"],
+	["B", 51.0, 21.11, 1.0, &"hedge"],
+	["B", 55.3, 21.13, 1.0, &"hedge"],
+	["B", 59.6, 21.15, 1.0, &"hedge"],
+	["B", 63.9, 21.17, 1.0, &"hedge"],
 	["B", 26.3, 21.0, 1.0, &"hedge"],
 	["B", 47.5, 21.0, 1.0, &"hedge"],
 	["B", 70.4, 21.2, 1.0, &"hedge"],
@@ -808,16 +831,16 @@ func _string() -> void:
 	for p: Vector3 in [a, b]:
 		Props.beam(_st, p - Vector3.UP * 3.2, p, 0.085, 0.085, METAL)
 	var prev := a
-	var right := _pose.basis.x * 0.073
-	var across := _pose.basis.z * 0.073
-	var up := Vector3.UP * 0.073
+	var right := _pose.basis.x * 0.17
+	var across := _pose.basis.z * 0.17
+	var up := Vector3.UP * 0.17
 	for k in range(1, 10):
 		var t := k / 9.0
 		var at := a.lerp(b, t) - Vector3.UP * (t * (1.0 - t) * 1.18)
-		_quad(prev - across * 0.42, at - across * 0.42, at + across * 0.42, prev + across * 0.42, METAL)
-		_quad(prev - up * 0.42, prev + up * 0.42, at + up * 0.42, at - up * 0.42, METAL)
+		_quad(prev - across * 0.18, at - across * 0.18, at + across * 0.18, prev + across * 0.18, METAL)
+		_quad(prev - up * 0.18, prev + up * 0.18, at + up * 0.18, at - up * 0.18, METAL)
 		if k < 9:
-			var c := at - Vector3.UP * 0.064
+			var c := at - Vector3.UP * 0.15
 			var warm := Color("#ffd189") if k % 3 == 0 else Color("#ffe0a5")
 			_quad(c - right - across, c + right - across, c + right + across, c - right + across, warm, Models.LIT_SIGN)
 			_quad(c - right - up, c - right + up, c + right + up, c + right - up, warm, Models.LIT_SIGN)

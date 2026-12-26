@@ -8,12 +8,16 @@ const ST_TOP := -17.05
 const ST_WALK := -20.3
 const ST_STREET := -14.3
 const ST_BED := -23.6
+## The retaining wall by the tunnel stands this far inland (plan A). The street's edge is at 38; the
+## ground between two levels is drawn as a slope up to a metre wide, and the wall has to hide it.
+const ST_WALL := 36.8
 const ST_SLAB := Color("#c6c3bb")
 const ST_BAND := Color("#a2a4a6")
 const ST_FACE := Color("#b4b1aa")
 const ST_COBBLE := Color("#5f5a57")
 const ST_FIELD := Color("#b79f90")
 const ST_IRON := Color("#282e34")
+const ST_QUAY_IRON := Color("#6d7579")  # the slim rails over the water barely show in the photos
 const ST_CAP := Color("#dbd7cb")
 const ST_LEAVES := [Color("#4b663f"), Color("#5e7947"), Color("#647e52"), Color("#415f42")]
 
@@ -193,8 +197,12 @@ func _stone_east(r: Dictionary) -> void:
 	_st_stop(r.b_top[13], _w(405.1, 4.5), ST_BED, ST_TOP + 0.65, ST_TOP + 0.65)
 	_st_bank(_w(221.2, 36), _w(232, 37), 4.0)
 	_st_tunnel()
+	_st_slabs(_w(293, ST_WALL), _w(379, ST_WALL))
 	_st_slabs(_w(257.8, 38), _w(261.8, 38))
-	_st_slabs(_w(272, 38), _w(379, 38))
+	_st_sill(251, 257.8)
+	_st_sill(293, 379)
+	# Ivy covers the slope between the terrace and the ramp's head (panorama of June 2026).
+	_st_ivy(_w(272, 38), _w(293, 38), 4.6)
 	var ramp: PackedVector2Array = r.b_ramp
 	_st_face(ramp[0], ramp[1], ST_TOP - 0.4, ST_TOP + 0.04, ST_STREET + 0.04, ST_FACE)
 	_st_rail(ramp[0], ramp[1], ST_TOP, ST_STREET, StoneRail.CAST)
@@ -268,7 +276,7 @@ func _st_finish_rail(p: Vector2, q: Vector2, y: float, h: float, kind: StoneRail
 		var off := 0.0
 		if kind == StoneRail.WATER:
 			off = 0.32 if rise > 1 else rise * 0.16
-		_beam(_st_pt(a + l * off, y + rise), _st_pt(b + r * off, h + rise), 0.08, ST_IRON, false)
+		_beam(_st_pt(a + l * off, y + rise), _st_pt(b + r * off, h + rise), 0.08, ST_QUAY_IRON if kind == StoneRail.WATER else ST_IRON, false)
 	var flight := kind == StoneRail.WATER and y != h
 	var lip := 0.25 if flight else 0.11
 	var shift := 0.07 if flight else 0.0
@@ -388,6 +396,38 @@ func _st_bank(p: Vector2, q: Vector2, width: float) -> void:
 	_st_stop(p - _b * width, q - _b * width, ST_TOP - 0.3, ST_TOP + 0.9, ST_TOP + 0.9)
 
 
+## The top of the wall at ST_WALL: slabs from its face back to the street's edge.
+func _st_sill(from: float, to: float) -> void:
+	var y := ST_STREET + 0.045
+	_st_strip(_w(from, ST_WALL), _w(to, ST_WALL), _w(to, 38.3), _w(from, 38.3), y, y, ST_SLAB)
+
+
+## An ivy slope from the crest `p`-`q` down to the promenade, `width` deep: four rows of lumps that
+## overlap downwards, so the cover has no holes for the ground to show through.
+func _st_ivy(p: Vector2, q: Vector2, width: float) -> void:
+	var n := maxi(1, roundi(p.distance_to(q) / 2.1))
+	var rows := 4
+	for j in rows:
+		for i in n:
+			var pts: Array[Vector3] = []
+			for c: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]:
+				var t := float(c.y) / rows
+				var at := p.lerp(q, float(c.x) / n) - _b * (width * t)
+				var lump := 0.45 * _hash01(c.x, c.y + 7) if c.y > 0 and c.y < rows else 0.1
+				# Bulge over the straight line between the levels.
+				pts.append(_st_pt(at, lerpf(ST_STREET, ST_TOP, t * t * 0.5 + t * 0.5) + lump))
+			var col: Color = ST_LEAVES[(i * 3 + j * 2) % 4].lerp(ST_LEAVES[1], 0.6)
+			for tri: Array in [[0, 1, 2], [0, 2, 3]]:
+				var a: Vector3 = pts[tri[0]]
+				var b: Vector3 = pts[tri[1]]
+				var c: Vector3 = pts[tri[2]]
+				var normal := (b - a).cross(c - a).normalized()
+				_tri(a, b, c, normal if normal.y > 0.0 else -normal, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_st_rail(p, q, ST_STREET, ST_STREET, StoneRail.CAST)
+	_st_stop(p, q, ST_TOP - 0.3, ST_STREET + 1.1, ST_STREET + 1.1)
+	_st_stop(p - _b * width, q - _b * width, ST_TOP - 0.3, ST_TOP + 0.9, ST_TOP + 0.9)
+
+
 ## Three courses of pale ashlar beside the sloping foot ramp.
 func _st_slabs(p: Vector2, q: Vector2) -> void:
 	var n := maxi(1, roundi(p.distance_to(q) / 2.6))
@@ -405,12 +445,12 @@ func _st_slabs(p: Vector2, q: Vector2) -> void:
 ## Shallow segmental arch with individual voussoirs, recessed dark reveal and stone jambs.
 ## The tunnel beyond the mouth is scenery. Its back stays solid.
 func _st_tunnel() -> void:
-	var p := _w(251, 38)
-	var q := _w(257.8, 38)
+	var p := _w(251, ST_WALL)
+	var q := _w(257.8, ST_WALL)
 	var inset := _b * 0.55
 	_st_face(p + inset, q + inset, ST_TOP - 0.1, ST_STREET, ST_STREET, Color("#242328"))
 	for side: float in [-1.0, 1.0]:
-		var end := _w(254.4 + side * 3.4, 38)
+		var end := _w(254.4 + side * 3.4, ST_WALL)
 		var inner := end - _a * (0.48 * side)
 		_st_face(end if side < 0 else inner, inner if side < 0 else end, ST_TOP, ST_TOP + 1.53, ST_TOP + 1.53, ST_FACE)
 		_st_face(inner if side > 0 else inner + inset, inner + inset if side > 0 else inner, ST_TOP, ST_TOP + 1.53, ST_TOP + 1.53, ST_COBBLE)
@@ -420,7 +460,7 @@ func _st_tunnel() -> void:
 		for k in [i, i + 1]:
 			var angle := PI * float(k) / 12.0
 			for v: Vector2 in [Vector2(2.92, 0.78), Vector2(3.4, 1.13)]:
-				pts.append(_st_pt(_w(254.4 - cos(angle) * v.x, 38), ST_TOP + 1.53 + sin(angle) * v.y))
+				pts.append(_st_pt(_w(254.4 - cos(angle) * v.x, ST_WALL), ST_TOP + 1.53 + sin(angle) * v.y))
 		var up := _st_pt(inset, 0)
 		_quad(pts[0], pts[2], pts[3], pts[1], normal, ST_CAP if i % 2 else ST_FACE)
 		_quad(pts[1], pts[3], _st_pt(Vector2(pts[3].x, pts[3].z), ST_STREET + 0.04), _st_pt(Vector2(pts[1].x, pts[1].z), ST_STREET + 0.04), normal, ST_BAND)
