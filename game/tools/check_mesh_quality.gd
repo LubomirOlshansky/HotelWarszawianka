@@ -56,6 +56,13 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	# wola_karolkowa.gd
+	"wk_grzybowska85": 6500,
+	"wk_grzybowska85a": 2200,
+	"wk_przyokopowa35": 2200,
+	"wk_hrubieszowska6a": 1500,
+	"wk_hrubieszowska7": 2400,
+	"wk_hrubieszowska9": 1500,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
@@ -837,7 +844,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6650,  # 6585 measured with The Nest, Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
+	"kit_sampler": 6680,  # Adds the boarded and glazed segmental opening samples.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

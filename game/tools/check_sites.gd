@@ -331,10 +331,15 @@ func _check_baseline(marks) -> void:
 	for s: Dictionary in marks.sites:
 		now[s["key"]] = true
 	var path := "res://data/site_keys.txt"
+	var baseline_text := FileAccess.get_file_as_string(path)
 	var listed: PackedStringArray = []
-	for line in FileAccess.get_file_as_string(path).split("\n", false):
-		if not line.strip_edges().is_empty():
-			listed.append(line.strip_edges())
+	var has_comments := false
+	for line in baseline_text.split("\n", false):
+		var entry := line.strip_edges()
+		if entry.begins_with("#"):
+			has_comments = true
+		elif not entry.is_empty():
+			listed.append(entry)
 	var retired: Dictionary = {}
 	var rj: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/site_retired.json"))
 	if rj is Dictionary:
@@ -356,11 +361,14 @@ func _check_baseline(marks) -> void:
 			fresh.append(k)
 	fresh.sort()
 	if "--baseline-add" in OS.get_cmdline_user_args() and not fresh.is_empty():
-		var all: PackedStringArray = listed.duplicate()
-		all.append_array(fresh)
-		all.sort()
 		var f := FileAccess.open(path, FileAccess.WRITE)
-		f.store_string("\n".join(all) + "\n")
+		if has_comments:
+			f.store_string(baseline_text.strip_edges() + "\n\n" + "\n".join(fresh) + "\n")
+		else:
+			var all: PackedStringArray = listed.duplicate()
+			all.append_array(fresh)
+			all.sort()
+			f.store_string("\n".join(all) + "\n")
 		f.close()
 		print("check_sites: baseline-add wrote %d new keys" % fresh.size())
 	elif not fresh.is_empty():

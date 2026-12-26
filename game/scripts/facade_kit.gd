@@ -2931,6 +2931,26 @@ func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color, gla
 	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass)
 
 
+## A flat segmental opening with a shallow masonry surround and an unlit infill.
+## Use for industrial glazing, boards or blocked doors. 12 triangles plus two per mullion.
+func kit_segmental_panel(u: float, y: float, spring: float, hw: float, rise: float,
+		surround: Color, infill: Color, mullions := 0) -> void:
+	for layer in 2:
+		var half := hw + (0.13 if layer == 0 else 0.0)
+		var arch := rise + (0.12 if layer == 0 else 0.0)
+		var v := _face + 0.035 + layer * 0.04
+		var colour := surround if layer == 0 else infill
+		_kquad(u - half, u + half, y, spring, v, colour)
+		for k in 4:
+			var a := PI * k / 4.0
+			var b := PI * (k + 1) / 4.0
+			_ktri(u, spring, u + half * cos(a), spring + arch * sin(a),
+					u + half * cos(b), spring + arch * sin(b), v, colour)
+	for k in range(1, mullions + 1):
+		var mid := u - hw + 2.0 * hw * k / (mullions + 1)
+		_kquad(mid - 0.022, mid + 0.022, y, spring + rise * 0.55, _face + 0.115, surround.darkened(0.55))
+
+
 ## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
 ## from every side at the driving zoom. 25 triangles.
 func kit_finial_ball(u: float, v: float, y: float, r: float, col: Color) -> void:
@@ -4616,6 +4636,8 @@ func kit_sampler() -> void:
 	# The west side: flat lit panes.
 	kit_front(Vector2(x0 + 38.0, z0 - 8.0), Vector2(x0 + 38.0, z0))
 	kit_panes([1.5, 3.2, 4.8, 6.5], [g + 1.2, g + 5.1], 1.0, 1.6, glass)
+	kit_segmental_panel(2.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, glass, 2)
+	kit_segmental_panel(6.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, PAL_OAK)
 	# The east side: a Corinthian colonnade under a beam.
 	kit_front(Vector2(x0 + 48.0, z0), Vector2(x0 + 48.0, z0 - 8.0))
 	kit_colonnade(1.2, 6.8, 4, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)
@@ -4643,7 +4665,7 @@ func kit_sampler() -> void:
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
 	kit_loggia(cols[7], g + 9.4, 2.5, 1.5, Rail.SOLID, PAL_SIGNAL_RED, plaster, glass)
 	kit_framed_loggia(cols[3], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_OAK, PAL_GLASS_PALE, glass, 2)
-	kit_deep_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
+	kit_lattice_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)

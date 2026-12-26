@@ -1,0 +1,1 @@
+- Added the stepped apartment blocks on Grzybowska and the historic roofs and street fronts around Hrubieszowska.
