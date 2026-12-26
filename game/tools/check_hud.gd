@@ -424,6 +424,69 @@ func _check_first_receipt(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 	hud.set_vehicle_shown(vehicle_was_shown)
 
 
+## F 2026-12-26: Kebabulo's job on the first receipt. What TAKE THE JOB takes is read without a scroll, and both
+## buttons are whole, also with large text on the shortest phone.
+func _check_receipt_offer(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
+	var old_lang := Lang.code
+	var vehicle_was_shown: bool = hud.vehicle_shown
+	var words := Dialogue.new()
+	words._ready()
+	for scale: float in [1.0, Access.LARGE_TEXT]:
+		Access.text_scale = scale
+		hud.apply_text_scale()
+		for language: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(language)
+			hud.clear_all()
+			hud.set_speed(0)
+			hud.set_vehicle_shown(false)
+			var said := func(id: String) -> Array: return words.line("tajny_klient", id, true)
+			var wallet := Wallet.new()
+			wallet.persistent = false
+			wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
+			var jobs := Jobs.new()
+			jobs.wallet = wallet
+			jobs.hud = hud
+			jobs.courier = Jobs.CourierRace.new()
+			jobs.cards_low = true
+			jobs.first_guided = true
+			jobs.opening_offer = func(_closing: Object) -> Dictionary:
+				return {"quote": said.call("receipt_saved"), "line": said.call("receipt_loan"), "life": 20.0,
+						"buttons": PackedStringArray(["%s|%s" % [said.call("btn_take_job")[0], said.call("btn_take_job")[1]], "%s|%s" % [said.call("btn_later")[0], said.call("btn_later")[1]]])}
+			jobs._heat = 0.9
+			jobs._order = {"first": true, "stand": 0, "name": "Saska Kępa", "customer": "Ania", "road": 1800.0}
+			jobs._kebab_result()
+			for i in 3:
+				await process_frame
+			var where := "%s receipt with Kebabulo's job %s (x%.2f)" % [tag, language, scale]
+			var card := (hud._card as Control).get_global_rect().grow(1.0)
+			var last := Rect2()
+			for i in 2:
+				var b := hud._card_buttons.get_node("button%d" % i) as Button
+				var word: Array = said.call(["btn_take_job", "btn_later"][i])
+				if not b.is_visible_in_tree() or not card.encloses(b.get_global_rect()) or hud.card_button_text(i).to_upper() != Lang.pick(word[0], word[1]) \
+						or b.get_global_rect().intersects(last):
+					problems.append("%s: button %d must be whole and read %s" % [where, i, word])
+				last = b.get_global_rect()
+			var body: Label = hud._card_body
+			var ask: Array = said.call("receipt_loan")
+			var line := Lang.pick(ask[0], ask[1])
+			var from := body.text.find(line)
+			var clip: Rect2 = hud._card_scroll.get_global_rect().grow(1.0)
+			var end := body.get_character_bounds(from + line.length() - 1) if from >= 0 else Rect2()
+			end.position += body.global_position
+			if not safe.grow(1.0).encloses(card.grow(-1.0)) or from < 0 or not clip.encloses(end):
+				problems.append("%s: the job must be read without a scroll (card %s, words end %s, box %s)" % [where, card, end, clip])
+			jobs.courier.free()
+			jobs.free()
+			wallet.free()
+	words.free()
+	Lang.set_code(old_lang)
+	Access.text_scale = 1.0
+	hud.apply_text_scale()
+	hud.clear_all()
+	hud.set_vehicle_shown(vehicle_was_shown)
+
+
 ## PT-102 (Autopilot 14 Dec, 1266x585): in the shisha lounge every step's taps (the jars, the
 ## answers, the action, SMOKE / TERRACE / LEAVE) are whole on screen and none lies over another, in
 ## both languages, and the talk line covers none of them.
@@ -2114,6 +2177,7 @@ func _check_screen(screen: Vector2i) -> int:
 	await _check_order_take(hud, pt, tag)
 	if screen in [Vector2i(1266, 585), Vector2i(1280, 720)]:
 		await _check_first_receipt(hud, safe, tag)
+		await _check_receipt_offer(hud, safe, tag)
 	await _check_lounge(hud, safe, pt, tag)
 	await _check_drift_pile(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.

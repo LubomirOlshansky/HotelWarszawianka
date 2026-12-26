@@ -1647,6 +1647,9 @@ func link_tajny(tajny: Node) -> void:
 	tajny.wait_first = first_win_waits
 	if jobs != null and "call_first" in jobs and tajny.has_method("win_call_pending"):
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
+	if jobs != null and "opening_offer" in jobs and tajny.has_method("receipt_offer"):
+		jobs.opening_offer = tajny.receipt_offer
+		jobs.opening_answer = tajny.receipt_answer
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
 	if tajny.has_signal("put_off") and not tajny.put_off.is_connected(later_choice):
@@ -1726,6 +1729,12 @@ func later_choice() -> void:
 		return
 	_later_due = true
 	_later_at = t + LATER_DELAY
+
+
+## Kebabulo's invitation, or what LATER to it leads to, is still open: the map's hint waits (hints.gd).
+func invites() -> bool:
+	return _first_receipt or _later_due or _choice_pending or _choice_up \
+			or (_tajny != null and _tajny.has_method("win_call_pending") and bool(_tajny.win_call_pending()))
 
 
 ## The player rang Kebabulo back meanwhile: there is no gap to fill, now or after the chapter.
