@@ -358,12 +358,12 @@ func _cancel_look() -> void:
 	game._new_target("job", target)
 	_expect(game._look_queued.is_empty() and not game.streamer.expected_keys().has(key),
 			"S3-51 held pad gas prevents scheduling the look and its sector requests")
-	game.moments.opening(Vector3.ZERO, 0.0, -30.0)
+	game.moments.opening(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
 	for frame in 3:
 		game.moments.frame(Transform3D.IDENTITY, 100.0, 0.1)
 	game._look_frame()
 	_expect(game.moments.moment == "opening" and not game.moments._skipped,
-			"held pad gas leaves the opening flyover playing past the skip grace")
+			"held pad gas leaves the first landing playing past the skip grace")
 	game.moments.stop()
 	game.moments.fly_in(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
 	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)

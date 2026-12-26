@@ -2760,7 +2760,7 @@ func _guide_start() -> void:
 
 ## A clear start (F 2026-12-14, build 21): the guided start goes onto the kerb lane of its road
 ## (lane_graph.gd kerb_spot) as soon as the lane graph is built in _build_world, before the traffic,
-## the flyover and the first frame shown; never between two lanes where the cars behind can't go round.
+## the opening and the first frame shown; never between two lanes where the cars behind can't go round.
 var _guided_start := false
 
 
