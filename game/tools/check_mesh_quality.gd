@@ -343,6 +343,12 @@ const BUDGET := {
 	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
+	"mariensztat_rynek": 10450,  # 12 rows, measured 9918
+	"mariensztat_ulica": 13400,  # 19 rows, measured 12720
+	"mariensztat_dobra": 6525,  # 8 rows, measured 6210
+	"bednarska_gora": 9800,  # 10 rows, measured 9266
+	"bednarska_dol": 9350,  # 15 rows, measured 8906
+	"furmanska": 6600,  # 8 rows, measured 6262
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
 	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
@@ -876,7 +882,7 @@ const BUDGET := {
 ## shader's windows on purpose (UV2.x a seed 0..1 or the typed tenement 1.x), the way a street
 ## block's `facade` walls do (fronts.gd _build_block): they go into the same building surface, so no
 ## draw call of their own; any plain triangle more than that number still fails.
-## The measured Old Town rows "plain": their roof planes use the building shader's tile and sheet
+## Rynek, Plac Zamkowy, Old Town lanes and Mariensztat rows "plain": the roof planes take the building shader's tile and sheet
 ## surfaces (UV2.x 0.3, as the city's roofs do), in the same building surface.
 ## dom_chlopa "plain": the one wall quad (works.gd _dch_fill_front) over its south-west front, the same way.
 const KNOWN := {
@@ -892,6 +898,8 @@ const KNOWN := {
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
+	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 360}, "mariensztat_dobra": {"plain": 200},
+	"bednarska_gora": {"plain": 154}, "bednarska_dol": {"plain": 310}, "furmanska": {"plain": 170},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
 	"piwna_zapiecek": {"plain": 183}, "piwna_dunaj": {"plain": 155}, "piwna_kosciol": {"plain": 289},

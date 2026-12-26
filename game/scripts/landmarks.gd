@@ -1545,6 +1545,24 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"mariensztat_rynek": ["Pierzeje Rynku Mariensztackiego",
+			"Podcienia, pastelowe elewacje i białe kominy nad rynkiem.",
+			"Arcades, pastel fronts and white chimneys around the square."],
+	"mariensztat_ulica": ["Kamienice przy Mariensztacie",
+			"Rzędy powojennych domów wzdłuż ulicy Mariensztat.",
+			"Rows of post-war houses along Mariensztat Street."],
+	"mariensztat_dobra": ["Kamienice przy Dobrej",
+			"Różowe kamienice od Dobrej do Bednarskiej.",
+			"Pink houses from Dobra to Bednarska."],
+	"bednarska_gora": ["Górna Bednarska",
+			"Kamienice na skarpie i dawna łaźnia przy Bednarskiej.",
+			"Hillside houses and the former bathhouse on Bednarska."],
+	"bednarska_dol": ["Dolna Bednarska i Sowia",
+			"Schodkowe dachy, arkady i brama przejazdowa.",
+			"Stepped rooflines, arcades and a carriage passage."],
+	"furmanska": ["Domy przy Furmańskiej",
+			"Willa i długi dom z otwartymi galeriami.",
+			"A villa and a long house with open galleries."],
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
@@ -3670,7 +3688,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
 			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
-			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici":
+			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
+			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
 				_run(&"_build_rynek_houses", [s])
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
