@@ -999,6 +999,17 @@ func start(id: String) -> bool:
 	return callback(id, "quests") if StoryArc.number(id) > 0 else _dispatch(id, false)
 
 
+## PLAY NOW's START on a friend with no place to meet (play_start.gd): their offer card at once, no ringing phone
+## (Kebabulo's: FLY or DRIVE). `resume`: a chapter left in the middle goes on where it stopped (`go_on`).
+func play_now(id: String, resume := false) -> bool:
+	if admitted(id, true):
+		return start(id)
+	var act := _chapter_activity(id)
+	if resume and act != null and act.has_method("go_on"):
+		return _resolve(id, true).is_valid() and bool(act.call("go_on"))
+	return _dispatch(id, false, "play_now", true)
+
+
 ## CALL shows the shared ring card. RETRY and RESUME retain their direct-offer path.
 func callback(id: String, source := "phone") -> bool:
 	var resume: bool = wallet != null and (wallet.intro.has(StoryArc.STARTED_KEY + id) \

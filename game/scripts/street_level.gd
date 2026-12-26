@@ -21,6 +21,9 @@ const DIR := "res://data/street_level/"
 const THICK := 0.5
 const PANE := 0.14
 const BASE_OUT := 0.07
+## A parked car's wheels off its middle (m), and how far it stands over the ground's height: the road is drawn that much higher.
+const WHEELS := Vector2(0.75, 1.3)
+const PARKED_UP := 0.05
 const WARM := Color("#e6cf9c")
 const GLASS := Color("#3f5263")
 const DARK := Color("#17181c")
@@ -34,7 +37,7 @@ static func read(id: String) -> Dictionary:
 	var got := _file(id)
 	for part: String in got.get("include", []):
 		var more := _file(part)
-		for key: String in ["houses", "stands", "loose", "overhangs", "open"]:
+		for key: String in ["houses", "stands", "loose", "overhangs", "open", "parked"]:
 			if more.has(key):
 				got[key] = (got.get(key, []) as Array) + (more[key] as Array)
 	return got
@@ -472,6 +475,23 @@ static func rail_at(course: RefCounted, m: float, side: float) -> Array:
 			least = at.distance_squared_to(hit)
 			best = hit
 	return [best, out, pose.origin.y]
+
+
+## Where a parked car stands: `row` is [car (show_cars.gd), metres round the lap, side, metres from the rail to its middle, degrees
+## off the way driven, paint]. All four wheels on the ground: it leans as the ground under them does.
+static func parked_at(row: Array, course: RefCounted, ground: Callable) -> Transform3D:
+	var r := rail_at(course, float(row[1]), float(row[2]))
+	var out: Vector2 = r[1]
+	var at: Vector2 = r[0] + out * float(row[3])
+	var ahead := (Vector2(out.y, -out.x) * float(row[2])).rotated(deg_to_rad(float(row[4])))
+	var right := Vector2(-ahead.y, ahead.x)
+	var h: Array[float] = []
+	for q: Vector2 in [ahead * WHEELS.y, ahead * -WHEELS.y, right * WHEELS.x, right * -WHEELS.x]:
+		h.append(float(ground.call(at.x + q.x, at.y + q.y)))
+	var back := Vector3(-ahead.x * WHEELS.y * 2.0, h[1] - h[0], -ahead.y * WHEELS.y * 2.0).normalized()
+	var x := Vector3(right.x * WHEELS.x * 2.0, h[2] - h[3], right.y * WHEELS.x * 2.0).normalized()
+	var up := back.cross(x).normalized()
+	return Transform3D(Basis(up.cross(back), up, back), Vector3(at.x, (h[0] + h[1] + h[2] + h[3]) * 0.25 + PARKED_UP, at.y))
 
 
 ## What really stands on the pavement: `row` is [kind, metres round the lap, side, metres past the rail, how long,

@@ -328,6 +328,7 @@ static func wall_path(ln: RefCounted) -> PackedVector2Array:
 	# The far side of loop 2, the tangent back to loop 1, round loop 1's far side, the tangent to loop 2.
 	_arc(out, c2, r2, a0 - th, a0 + th)
 	_arc(out, c1, r1, a0 + th, a0 + TAU - th)
+	out.append(out[0])  # the far tangent: without it the wall had a 70 m hole by the paddock (seen from the car)
 	return out
 
 
@@ -444,7 +445,8 @@ static func _out_normal(wp: PackedVector2Array, i: int) -> Vector2:
 # --- the bowl (the venue's material) ----------------------------------------------------------------
 
 ## `extra` (the glow-up's prints, drift_paddock.gd `prints`) adds faces to the same mesh before it is committed.
-static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
+## `whole`: the near stand is built too and the roof has its underside, for the camera inside the bowl (drift_drive.gd).
+static func bowl_mesh(ln: RefCounted, extra := Callable(), whole := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rg := ring()
@@ -454,7 +456,7 @@ static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
 	for i in n_rg:
 		var ra := rg[i]
 		var rb := rg[(i + 1) % n_rg]
-		var cut := near(ra, rb)
+		var cut := near(ra, rb) and not whole
 		var nmid := ((_n(ra) + _n(rb)) * 0.5).normalized()
 		# The lower tier: the pitch-side wall with its LED ring, then the rows.
 		for k in low.size() - 1:
@@ -514,11 +516,15 @@ static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
 			var y0 := lerpf(ROOF_Y0, ROOF_Y1, (t0 - ROOF_IN) / (ROOF_OUT - ROOF_IN))
 			var y1 := lerpf(ROOF_Y0, ROOF_Y1, (t1 - ROOF_IN) / (ROOF_OUT - ROOF_IN))
 			_face(st, [_pt(ra, Vector2(t0, y0)), _pt(rb, Vector2(t0, y0)), _pt(rb, Vector2(t1, y1)), _pt(ra, Vector2(t1, y1))], Vector3.UP, band[2], band[3])
+			if whole:
+				_face(st, [_pt(ra, Vector2(t0, y0 - 0.3)), _pt(rb, Vector2(t0, y0 - 0.3)), _pt(rb, Vector2(t1, y1 - 0.3)), _pt(ra, Vector2(t1, y1 - 0.3))], Vector3.DOWN, band[2], band[3])
 		# The roof's inner fringe, seen from the floor side.
 		_face(st, [_pt(ra, Vector2(ROOF_IN, ROOF_Y0 - 1.5)), _pt(rb, Vector2(ROOF_IN, ROOF_Y0 - 1.5)), _pt(rb, Vector2(ROOF_IN, ROOF_Y0)), _pt(ra, Vector2(ROOF_IN, ROOF_Y0))],
 				Vector3(-nmid.x, 0, -nmid.y), STEEL)
 	# Caps where a far section meets a cut one: the stand's section in concrete.
 	for i in n_rg:
+		if whole:
+			break
 		var prev := near(rg[(i - 1 + n_rg) % n_rg], rg[i])
 		var nxt := near(rg[i], rg[(i + 1) % n_rg])
 		if prev == nxt:
@@ -543,7 +549,7 @@ static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
 		ring_up.append(_at(rg[i % n_rg], WALK_T))
 	for i in n_rg:
 		all_on.append(true)
-		far_on.append(not near(rg[i], rg[(i + 1) % n_rg]))
+		far_on.append(whole or not near(rg[i], rg[(i + 1) % n_rg]))
 		inward.append(-((_n(rg[i]) + _n(rg[(i + 1) % n_rg])) * 0.5).normalized())
 	_boards_along(st, ring0, inward, all_on, PITCH_LED_Y, true)
 	_boards_along(st, ring_up, inward, far_on, LOW_Y + 0.05, true)
@@ -794,7 +800,7 @@ static func figure_mesh() -> ArrayMesh:
 
 ## The crowd: `count` figures on the treads, in order of who comes first (the front rows weigh more), so a
 ## tier's cap is the first N (MultiMesh.visible_instance_count). Seeded: the same seats every build.
-static func crowd(count: int) -> MultiMesh:
+static func crowd(count: int, whole := false) -> MultiMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 87_3
 	var rg := ring()
@@ -816,7 +822,7 @@ static func crowd(count: int) -> MultiMesh:
 			for i in rg.size():
 				var ra := rg[i]
 				var rb := rg[(i + 1) % rg.size()]
-				if tier == 1 and near(ra, rb):
+				if tier == 1 and near(ra, rb) and not whole:
 					continue
 				var a := _at(ra, t)
 				var b := _at(rb, t)

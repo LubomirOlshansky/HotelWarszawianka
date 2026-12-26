@@ -289,7 +289,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				if arc.is_empty():
 					continue
 				var stories_items := _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
-				t["items"] = _story(arc, stories_items)
+				t["items"] = _story(arc, stories_items, f.get("opening", {}))
 				var n := 0
 				for r: Dictionary in arc:
 					n += 1 if bool(r.get("done", false)) else 0
@@ -624,8 +624,9 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 ## The story's chapters in order (`arc`: story_arc.gd `rows`): the title with its number, the friend
 ## and the hour, the result once done (gold or silver), "next" on the first one not done. A chapter
 ## takes its questline's face, words and buttons from QUESTLINES' item (`stories_items`); one with
-## no questline here (the opening, before it is on) has none.
-static func _story(arc: Array, stories_items: Array) -> Array:
+## no questline here (the opening, before it is on) has none. `opening`: what chapter 1 is to its poster
+## (play_now.gd), {"loan": Kebabulo lends his helicopter now, "stage": how far a run left in the middle got}.
+static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	var by_id := {}
 	for it: Dictionary in stories_items:
 		by_id[str(it["id"]).trim_prefix("story_")] = it
@@ -666,6 +667,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
 			call["story"] = id
 			it["who"] = str(friend[1])
+			it["opening"] = opening
 			it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
 					"entry": call, "gold": true}]
 		var nap: Array = r.get("napkin", ["", ""])

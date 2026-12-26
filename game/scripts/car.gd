@@ -589,6 +589,8 @@ var _beams: Node3D
 var _flame: Node3D
 var _night_beams: MeshInstance3D
 var _spot: SpotLight3D
+const BEAMS_UP := 0.2
+var _low_lens := false
 ## Last applied headlight level, so small clock steps accumulate before changing the lights.
 var _headlight_level := 0.0
 var _flash := 0.0
@@ -650,6 +652,16 @@ func _ready() -> void:
 	_apply_headlight_level()
 
 
+## Through a street-level lens the ground is drawn nearer than it lies (ground.gdshader LENS_LIFT) and would cover all of the
+## headlights' light on the road but its first metres, and the two bright lobes by the lamps stand over the roof like smoke: `on`
+## lays the light higher and makes it one soft fan that starts further out.
+func lift_beams(on: bool) -> void:
+	_night_beams.position.y = BEAMS_UP if on else 0.0
+	if on != _low_lens:
+		_low_lens = on
+		_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
+
+
 ## The tails and road-light mesh keep their existing night visibility.
 func _apply_lights() -> void:
 	_apply_brake_lights()
@@ -686,7 +698,7 @@ func _apply_brake_lights() -> void:
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
 func _fit_night_beams(lamps: Mesh) -> void:
-	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.52, lamps)
+	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.4 if _low_lens else 0.52, lamps, false, not _low_lens)
 
 
 ## Two quick flashes of the headlights (none with the Calm setting, access.gd).
