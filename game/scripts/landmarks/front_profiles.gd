@@ -113,6 +113,8 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		kit_gateway(width * 0.5, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
 	if profile.has("gable"):
 		_fp_gable(width, top, profile["gable"], look)
+	for gable: Dictionary in profile.get("gables", []):
+		_fp_gable(width, top, gable, look)
 	if profile.has("columns"):
 		_fp_columns(width, first, top, profile["columns"], look)
 	if profile.has("pediment"):
@@ -230,6 +232,9 @@ func _fp_glaze_bay(u: float, y: float, h: float, space: float, k: int, floors: i
 		var x := u + (j - (count - 1) * 0.5) * (2.0 * half + gap)
 		if arched:
 			kit_tenement_window(x, y + sill, tall - half, half, look["frame"], trim, Head.ARCH_HOOD, PAL_GLASS_DARK, look["bars"])
+		elif p.get("plain", false):
+			_kquad(x - half - 0.08, x + half + 0.08, y + sill - 0.08, y + sill + tall + 0.08, _face + 0.035, look["frame"])
+			_kquad(x - half, x + half, y + sill, y + sill + tall, _face + 0.07, PAL_GLASS_DARK, M_GLASS)
 		elif p.has("dress"):
 			var foot := y + sill
 			var head := foot + tall
@@ -313,10 +318,12 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 	var head := top - 0.78
 	var arched: bool = spec.get("arches", false)
 	var portals: Dictionary = spec.get("portals", {})
+	var masonry := float(spec.get("masonry", 0.0))
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
 	_wall(_o, _w(width, 0), bottom, sill, _b, base)
-	_wall(_o, _w(width, 0), head, top, _b, base)
+	var frieze := Color(spec.get("frieze", base))
+	_wall(_o, _w(width, 0), head, top, _b, frieze)
 	_wall(_o, _w(0.3, 0), sill, head, _b, base)
 	for k in units.size():
 		var next := u + (width - 0.6) * float(units[k]) / total
@@ -336,14 +343,24 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 				kit_ledge(mid - hw - 0.34, mid + hw + 0.34, spring, 0.25, base.lightened(0.12), 0.34)
 			u = next
 			continue
+		if spec.get("blind", []).has(float(k)):
+			_wall(_w(u, 0), _w(next, 0), sill, head, _b, base)
+			u = next
+			continue
 		_wall(_w(u, reveal), _w(next, reveal), sill, head, _b, dark)
-		_kbox(u, u + 0.18, reveal - 0.04, 0.15, sill - 0.025, head + 0.025, base)
-		_kbox(next - 0.16, next - 0.04, reveal - 0.035, 0.11, sill - 0.018, head + 0.018, base)
+		var pier := clampf(half * 0.32, 0.18, 0.6) if masonry > 0.0 else 0.18
+		_kbox(u, u + pier, reveal - 0.04, 0.15, sill - 0.025, head + 0.025, base)
+		_kbox(next - (pier - 0.02), next - 0.04, reveal - 0.035, 0.11, sill - 0.018, head + 0.018, base)
+		if masonry > 0.0:
+			for joint in int((head - sill) / masonry):
+				var line_y := sill + (joint + 0.7) * masonry
+				_kquad(u, u + pier, line_y, line_y + 0.055, 0.18, base.darkened(0.15))
+				_kquad(next - pier + 0.02, next - 0.04, line_y, line_y + 0.055, 0.14, base.darkened(0.15))
 		if arched:
 			kit_face(reveal + 0.04)
-			var arch := minf(0.94, half - 0.22)
+			var arch := minf(0.94, half - pier - 0.04)
 			kit_tenement_window(mid, sill + 0.27, head - sill - arch - 0.42, arch, look["frame"],
-					base.lightened(0.12), Head.ARCH_HOOD, PAL_GLASS_STEEL, Bars.MULLION)
+					base.lightened(0.12), Head.ARCH_HOOD, PAL_GLASS_STEEL, Bars.GRID if spec.get("grilles", false) else Bars.MULLION)
 			kit_face(0.0)
 		else:
 			_kquad(u + 0.22, next - 0.2, sill + 0.12, head - 0.12, reveal + 0.08, PAL_GLASS_STEEL, M_PAVILION)
@@ -356,13 +373,25 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 	_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
 	_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
 	_fp_deck(0.3, width - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
+	var posts: Array = spec.get("posts", []) # [radius, colour, face fractions, optional "square"]
+	if not posts.is_empty():
+		var radius := float(posts[0])
+		var paint := Color(posts[1])
+		for at: float in posts[2]:
+			var post_x := width * at
+			if posts.size() > 3 and posts[3] == "square":
+				_kbox(post_x - radius, post_x + radius, -0.10, 0.64, g, head + 0.28, paint)
+			else:
+				kit_column(post_x, 0.56, g, head + 0.28, paint, radius)
+		kit_ledge(0.0, width, head + 0.26, top - head - 0.22, frieze, 1.05)
 
 
 func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, row: Dictionary,
-		wall: Color, look: Dictionary) -> void:
+		stone: Color, look: Dictionary) -> void:
 	if not _fp_interval(row, k, floors):
 		return
 	var span := _fp_span(width, row)
+	var wall := Color(row.get("color", stone))
 	var depth := float(row["depth"])
 	var last := not _fp_interval(row, k + 1, floors) or k == floors - 1
 	var high := top if k == floors - 1 else y + h
@@ -434,12 +463,13 @@ func _fp_gable(width: float, top: float, spec: Dictionary, look: Dictionary) -> 
 	var wall := Color(spec.get("color", look["wall"]))
 	var rim := Color(spec.get("rim", look["roof"]))
 	var face := float(spec.get("depth", 0.08))
+	var glass: bool = spec.get("glass", false)
 	var pts: Array[Vector2] = []
 	for i in 13:
 		var angle := PI * float(i) / 12.0
 		pts.append(Vector2(mid - half * cos(angle), top + rise * (0.13 + 0.87 * sin(angle))))
 	kit_face(face)
-	kit_silhouette(pts, top, float(spec.get("run", 3.0)) + face, wall, rim)
+	kit_silhouette(pts, top, float(spec.get("run", 3.0)) + face, PAL_GLASS_STEEL if glass else wall, rim)
 	if spec.has("rim"):
 		for j in pts.size() - 1:
 			var a := pts[j]
@@ -693,6 +723,8 @@ func _fp_roof_finish(a: Vector2, b: Vector2, c: Vector2, d: Vector2, top: float,
 				pts.append(Vector3(p.x, top + rise * uv.y, p.y) + normal * 0.030)
 			var fade := 0.035 if finish == "tile" else 0.15
 			var tint := color.darkened(0.15) if finish == "zinc" else color.lightened((tone - 8) * fade / 9.0)
+			if attic.has("rust") and tone < 5:
+				tint = color.lerp(Color(attic["rust"]), 0.22 + tone * 0.08)
 			_quad(pts[0], pts[1], pts[2], pts[3], normal, tint)
 
 func _fp_rooflights(row: Dictionary, width: float, top: float, rise: float, run: float, over_finish := false) -> void:
@@ -792,6 +824,14 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
 	match kind:
+		"dome":
+			var foot := _circle(_o, minf(hw, hd) * 0.96, 12)
+			var shoulder := _circle(_o, minf(hw, hd) * 0.82, 12)
+			var crest := _circle(_o, minf(hw, hd) * 0.28, 12)
+			var spring := y + h
+			_frustum(foot, spring, shoulder, spring + h * 0.55, color)
+			_frustum(shoulder, spring + h * 0.55, crest, spring + h * 0.85, color.lightened(0.07))
+			_cap(crest, spring + h * 0.85, color.lightened(0.12))
 		"party_stack":
 			_lbox(0.0, 0.0, hw + 0.08, hd + 0.08, y + h, y + h + 0.14, color.darkened(0.17))
 		"glass":
