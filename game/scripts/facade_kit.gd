@@ -2648,7 +2648,7 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 ## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
 ## recessed round arch with continuous glass, shaded reveal and shadowed sill; a projecting
 ## square hood on two stone brackets; a plain projecting hood under sheet metal, in the colour `cap`.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL, METAL_HOOD }
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL, METAL_HOOD, LEAN_BRACKET_HOOD }
 
 
 ## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
@@ -2862,11 +2862,12 @@ func kit_moulded_cornice_ring(ring: PackedVector2Array, y0: float, h: float, pro
 
 
 ## A small square-headed window in a thick wall (a stair, a tower): a flat stone surround, a sill
-## strip and dark glass, always dark; the light, if any, is a `kit_night_pane` 0.1 m out. 6 triangles.
-func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color, glass := PAL_GLASS_DARK) -> void:
+## strip and dark glass. Set `lights` to light the pane on the current profile. 6 triangles.
+func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color,
+		glass := PAL_GLASS_DARK, lights := false) -> void:
 	_kquad(u - hw - 0.14, u + hw + 0.14, y0 - 0.12, y1 + 0.16, _face + 0.04, trim)
 	_kquad(u - hw - 0.2, u + hw + 0.2, y0 - 0.24, y0 - 0.1, _face + 0.08, trim)
-	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass)
+	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass, _lit_flat(u, y0) if lights else M_STONE)
 
 
 ## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
@@ -2947,6 +2948,14 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 				_kdiag(u - hw, ym, u + hw * 0.70, y_arch, dt, vb, frame)
 				_kdiag(u + hw, ym, u - hw * 0.70, y_arch, dt, vb, frame)
 		_kquad(u - sw - 0.04, u + sw + 0.04, y - 0.16, y - 0.01, f + 0.13, trim.lightened(0.08))
+		return
+	if head == Head.LEAN_BRACKET_HOOD:
+		# Studio rows of the Academy: a thin sill and surround under a projecting hood on two short brackets.
+		kit_slot_window(u, y, top, hw, frame, glass)
+		kit_proud_block(u - hw - 0.25, u + hw + 0.25, 0.27, top + 0.20, top + 0.36, trim, 1)
+		for side: float in [-1.0, 1.0]:
+			var bracket := u + side * (hw + 0.13)
+			_kquad(bracket - 0.09, bracket + 0.09, top - 0.12, top + 0.20, f + 0.10, trim.darkened(0.15))
 		return
 	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
 	if head == Head.NONE:
@@ -4619,7 +4628,8 @@ func kit_sampler() -> void:
 			elif c == 3 and r == 3:
 				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, Head.ARCH_HOOD, glass, Bars.DIAMOND)
 			else:
-				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, heads[r], glass, Bars.TEE)
+				var head: Head = Head.LEAN_BRACKET_HOOD if c == 3 and r == 1 else heads[r]
+				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, head, glass, Bars.TEE)
 	kit_oriel(5.3, g + 4.5, g + 13.2, 1.3, PAL_CREAM_STONE, PAL_OAK, glass, 2.9)
 	for cu: float in [1.6, 7.0, 12.4]:
 		kit_chimney(cu, -2.6, wtop, 1.7, PAL_SIGNAL_RED.darkened(0.35))

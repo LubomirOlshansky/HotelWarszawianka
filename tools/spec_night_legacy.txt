@@ -35,7 +35,6 @@ crown_point.md
 crown_square.md
 crown_tower.md
 cube_house.md
-czapski.md
 czestochowska.md
 dekalog_estate.md
 dobra_tamka.md

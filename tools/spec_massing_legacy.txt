@@ -28,7 +28,6 @@ cerkiew.md
 chrystusa_krola.md
 churches.md
 cube_house.md
-czapski.md
 czestochowska.md
 dekalog_estate.md
 dobra_tamka.md
