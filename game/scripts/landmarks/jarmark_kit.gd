@@ -595,8 +595,8 @@ static func container(b, at: Vector2, yaw := 0.0, g := NAN, kind := Cont.WINE) -
 	var col := [CONT_WINE, CONT_BAR, CONT_K2][kind] as Color
 	var dark := col.darkened(0.3)
 	c.box(-3.0, 3.0, -1.2, 1.2, 0.0, 2.6, col, col.darkened(0.12))
-	for k in 10:
-		var cu := -2.7 + 0.6 * float(k)
+	for k in 4:
+		var cu := -2.25 + 1.5 * float(k)
 		c.pbox(cu, 1.2, 0.0, 0.05, 0.03, 0.15, 2.45, dark)
 	for sd: float in [-1.0, 1.0]:
 		c.pbox(sd * 2.99, 0.0, 0.0, 0.02, 1.2, 0.05, 2.55, dark.darkened(0.2))
@@ -612,13 +612,13 @@ static func container(b, at: Vector2, yaw := 0.0, g := NAN, kind := Cont.WINE) -
 	# The bulbs round the roof edge.
 	c.noroof(true)
 	var n := 0
-	for k in 7:
-		for sd: float in [-1.0, 1.0]:
-			c.lbulb(-3.0 + float(k), sd * 1.2, 2.66, 0.07, MULTI[n % 4])
-			n += 1
 	for k in 4:
 		for sd: float in [-1.0, 1.0]:
-			c.lbulb(sd * 3.0, -0.9 + 0.6 * float(k), 2.66, 0.07, MULTI[n % 4])
+			c.lbulb(-3.0 + 2.0 * float(k), sd * 1.2, 2.66, 0.07, MULTI[n % 4])
+			n += 1
+	for k in 2:
+		for sd: float in [-1.0, 1.0]:
+			c.lbulb(sd * 3.0, -0.4 + 0.8 * float(k), 2.66, 0.07, MULTI[n % 4])
 			n += 1
 	c.noroof(false)
 	c.done()
