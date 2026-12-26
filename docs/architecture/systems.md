@@ -86,6 +86,8 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/skyline.gd` | Landmark area: the skyline's towers (TOWERS, Varso, Varso Place, the Rondo Daszyńskiego towers, Centrum LIM), Wola's office blocks, Arkadia and the north. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/wola.gd` | Landmark area: Wola: 19. Dzielnica, Asbud's towers, Stacja Muzeum and Nocny Targ, Kolejowa, the Rising Museum, Osiedle Za Żelazną Bramą. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/wola_d19_east.gd` | Builds the four eastern houses of 19. Dzielnica from Wola's site parts with the shared facade kit. <!-- wola_d19_east --> |
+| `landmarks/wola_d19_west.gd` | Builds the five western houses of 19. Dzielnica, the Towarowa Towers' quarter (site `asbud`) and the walled-up tenement, each in its own look, from the parts wola.gd finds. |
+| `landmarks/wola_noho_strip.gd` | The three stepped houses between 19. Dzielnica and NOHO ONE's building site, which the map data lacks, and the works' old office. |
 | `landmarks/mirowska.gd` | Landmark area: Plac Mirowski: Hala Mirowska, Hala Gwardii, the market and its tarps, two slabs of Osiedle Za Żelazną Bramą, the corner tower Jana Pawła II 32. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/works.gd` | Landmark area: the brick works: Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/railway.gd` | Landmark area: the railway: Warszawa Centralna, Ochota, Powiśle, Stadion, Wschodnia, Śródmieście and the WKD stops. Uses only itself, `shared.gd`, `common.gd` and the kit. |

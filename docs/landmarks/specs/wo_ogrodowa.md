@@ -6,7 +6,7 @@ Ogrodowa 65 (−2857, −315) and 67 (−2880, −306) stand on the south side o
 
 ## 2. Massing
 
-3D check: refs/wola_north/3dtiles/ (top view) 2026-12-26
+3D check: refs/wola_north/3dtiles/wola_north_top.png (top view) 2026-12-26
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -21,9 +21,9 @@ Ogrodowa 65 (−2857, −315) and 67 (−2880, −306) stand on the south side o
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| No. 65 north | Ogrodowa | 180 | refs/wola_nord/street/ (Mapillary 1041336826675086), refs/wola_nord/street/ (Mapillary 398586581778907) | yes | Four close-set bands over dark clinker shop bays, with an additional recessed roof floor |
-| No. 65 east | Factory court | 270 | refs/wola_nord/street/ (Mapillary 824215251570347) | no | Nearly blind white end with the Cykliści mural above the low works |
-| No. 67 north | Ogrodowa | 180 | refs/wola_nord/street/ (Mapillary 960454391473653), refs/wola_nord/street/ (Mapillary 106650491642777) | yes | Olive and ochre, four housing rows, two recessed stacks and divided ground shops |
+| No. 65 north | Ogrodowa | 180 | refs/wola_nord/street/map_1041336826675086.jpg, refs/wola_nord/street/map_398586581778907.jpg | yes | Four close-set bands over dark clinker shop bays, with an additional recessed roof floor |
+| No. 65 east | Factory court | 270 | refs/wola_nord/street/map_824215251570347.jpg | no | Nearly blind white end with the Cykliści mural above the low works |
+| No. 67 north | Ogrodowa | 180 | refs/wola_nord/street/map_960454391473653.jpg, refs/wola_nord/street/map_106650491642777.jpg | yes | Olive and ochre, four housing rows, two recessed stacks and divided ground shops |
 | No. 67 west | Park toward Towarowa | 90 | none (street sequence approaches from the east) | no | Plain end silhouette in the orbit with pitched roof behind it |
 | Rear wings and annexes | Open and service courts | 0 | none (street photos end at the front ranges) | no | The orbit shows two hooks, shallow roof lines and the annex volumes |
 

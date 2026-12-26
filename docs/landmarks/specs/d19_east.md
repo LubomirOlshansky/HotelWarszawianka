@@ -11,7 +11,7 @@ The house numbers on H04 and H08 are unconfirmed.
 
 ## 2. Massing
 
-3D check: refs/wola_d19n/3dtiles/ and refs/wola_d19s/3dtiles/ (top and eight orbit headings), 2026-12-26. The missing 3D tile east of the lawn clips part of H03 in several views. The north and south packs overlap along H08.
+3D check: refs/wola_d19n/3dtiles/wola_d19n_top.png and refs/wola_d19s/3dtiles/ (top and eight orbit headings), 2026-12-26. The missing 3D tile east of the lawn clips part of H03 in several views. The north and south packs overlap along H08.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -27,16 +27,16 @@ The house numbers on H04 and H08 are unconfirmed.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| H03 lawn | south-east, lawn | 0 | refs/wola_d19/street/ at (-2751.1, 812.9) | yes | Two roughly ten-module frontage groups, six and nine upper rows above a commercial base. Square and narrow openings, singles and merged loggias staggered inside a white stone lattice. |
-| H03 tower lane | north-east, Przyokopowa | 90 | refs/wola_asbud/street/ at (-2714.6, 699.7) | yes | Three visible opening groups at a time, with paired and staggered recesses and warm reveals. Perspective crops the parapet and far end. |
-| H03 west return | south-west, estate lane | 270 | refs/wola_d19b_b/street/ at (-2761.5, 783.8) | no | Oblique view of punched window rows under the low return. The south corner and a portion of the return read clearly. |
+| H03 lawn | south-east, lawn | 0 | refs/wola_d19/street/map_1532005521912643.jpg (2026-05-21) | yes | Two roughly ten-module frontage groups, six and nine upper rows above a commercial base. Square and narrow openings, singles and merged loggias staggered inside a white stone lattice. |
+| H03 tower lane | north-east, Przyokopowa | 90 | refs/wola_asbud/street/map_4208741039436967.jpg (2026-05-21) | yes | Three visible opening groups at a time, with paired and staggered recesses and warm reveals. Perspective crops the parapet and far end. |
+| H03 west return | south-west, estate lane | 270 | refs/wola_d19b_b/street/map_988249840520071.jpg (2026-05-21) | no | Oblique view of punched window rows under the low return. The south corner and a portion of the return read clearly. |
 | H03 back and court | north-west and inward | 180 | none (the street pack does not see into the court or along the north wall) | no | Massing and court finish only. |
-| H04 head and lawn side | north-east and south-east | 90 | refs/wola_d19b_b/street/ at (-2761.5, 783.8) | yes | Distant grey head with three visible opening groups, a pale edge and a stepped roof. Only the rhythm near the head resolves on the oblique slab. |
+| H04 head and lawn side | north-east and south-east | 90 | refs/wola_d19b_b/street/map_988249840520071.jpg (2026-05-21) | yes | Distant grey head with three visible opening groups, a pale edge and a stepped roof. Only the rhythm near the head resolves on the oblique slab. |
 | H04 back and west end | north-west and south-west | 270 | none (lawn frames face the opposite end) | no | Massing and mapped canopies only. |
-| H08 lawn | north-east, plaza path | 90 | refs/wola_d19/street/ at (-2751.1, 812.9) | yes | Blue-green balcony glass, horizontal floor edges, staggered darker dividers and a pale blank gable above the low terrace link. |
-| H08 south return | south-east, plaza | 0 | refs/wola_d19/street/ at (-2743.2, 834.7) | yes | Four glazed upper levels above a dark glazed base. Broad rail groups with staggered joints, a wrap at the corner and a shallow setback above. |
+| H08 lawn | north-east, plaza path | 90 | refs/wola_d19/street/map_1532005521912643.jpg (2026-05-21) | yes | Blue-green balcony glass, horizontal floor edges, staggered darker dividers and a pale blank gable above the low terrace link. |
+| H08 south return | south-east, plaza | 0 | refs/wola_d19/street/map_1281837884126907.jpg (2026-05-21) | yes | Four glazed upper levels above a dark glazed base. Broad rail groups with staggered joints, a wrap at the corner and a shallow setback above. |
 | H08 north, west and court | estate lanes and inward | 180 | none (plaza frames look along the other two sides) | no | Massing, pale terrace gables and garden finish only. |
-| H12 plaza stack | north-east, plaza | 90 | refs/wola_d19/street/ at (-2744.4, 831.6) | yes | The near tall dark stack is cropped, with pale slab lines and closer aligned vertical dividers than H08. The full elevation and podium openings are obscured. |
+| H12 plaza stack | north-east, plaza | 90 | refs/wola_d19/street/map_1504202344776933.jpg (2026-05-21) | yes | The near tall dark stack is cropped, with pale slab lines and closer aligned vertical dividers than H08. The full elevation and podium openings are obscured. |
 | H12 remaining sides | north lane beyond the corner, Kolejowa, west and inward | 0 | none (the supplied southward street set looks away towards the other houses) | no | Three wings, roof setbacks and green court. The Kolejowa bay count and entrances are unconfirmed. |
 
 ## 4. Roof

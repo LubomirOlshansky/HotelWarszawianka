@@ -6,7 +6,7 @@ Chłodna 64 (−2862, −228), on the north side of Chłodna opposite Warsaw Tra
 
 ## 2. Massing
 
-3D check: refs/wola_north/3dtiles/ (top view) 2026-12-26
+3D check: refs/wola_north/3dtiles/wola_north_top.png (top view) 2026-12-26
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -18,9 +18,9 @@ Chłodna 64 (−2862, −228), on the north side of Chłodna opposite Warsaw Tra
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South | Chłodna | 0 | refs/wola_nord/street/ (Mapillary 377115823640983), refs/wola_nord/street/ (Mapillary 319252666449580) | yes | Four upper rows of small square punched windows in two runs, with a bronze ground band under the off-white overhang |
-| Southwest chamfer | Chłodna entrance | 45 | refs/wola_nord/street/ (Mapillary 958151858318335) | yes | Tall bronze stair glazing in four vertical fields, a recessed entry and pale supports |
-| West | Park toward Towarowa | 90 | refs/wola_nord/street/ (Mapillary 760003041341570) | no | Corner and west foot appear through trees. Use the orbit for the upper fields and their blank break |
+| South | Chłodna | 0 | refs/wola_nord/street/map_377115823640983.jpg, refs/wola_nord/street/map_319252666449580.jpg | yes | Four upper rows of small square punched windows in two runs, with a bronze ground band under the off-white overhang |
+| Southwest chamfer | Chłodna entrance | 45 | refs/wola_nord/street/map_958151858318335.jpg | yes | Tall bronze stair glazing in four vertical fields, a recessed entry and pale supports |
+| West | Park toward Towarowa | 90 | refs/wola_nord/street/map_760003041341570.jpg | no | Corner and west foot appear through trees. Use the orbit for the upper fields and their blank break |
 | East end | Inner approach from Chłodna | 270 | none (street camera looks along the front) | no | Short return under the continuous flat roof in the orbit |
 | Yard and north end | Interior court | 180 | none (yard closed to the street pack) | no | The orbit shows a dark stair break at the long wing and two straight returns |
 

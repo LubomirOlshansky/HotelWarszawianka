@@ -847,7 +847,7 @@ const BUDGET := {
 	"noho": 6600,
 	"noho_strip": 8200,
 	"noho_office": 520,
-	"d19": 33000,
+	"d19": 36700,
 	# wola_d19_east
 	"d19_east": 17748,
 	"kolejowa43": 2950,

@@ -6,7 +6,7 @@ Chłodna 56/60 (−2784, −236 and −2804, −285) runs north from the front d
 
 ## 2. Massing
 
-3D check: refs/wola_north/3dtiles/ (top view) 2026-12-26
+3D check: refs/wola_north/3dtiles/wola_north_top.png (top view) 2026-12-26
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -18,8 +18,8 @@ Chłodna 56/60 (−2784, −236 and −2804, −285) runs north from the front d
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South | Chłodna | 0 | refs/wola_nord/street/ (Mapillary 328116465555218), refs/wola_nord/street/ (Mapillary 942479843152955) | yes | White lower panels, long upper bands, a wide central glazed stair break and narrow red accents |
-| East end | Access lane | 270 | refs/wola_nord/street/ (Mapillary 506609433952132) | yes | Three red square supports beneath a blank grey overhang with a recessed white wall behind |
+| South | Chłodna | 0 | refs/wola_nord/street/map_328116465555218.jpg, refs/wola_nord/street/map_942479843152955.jpg | yes | White lower panels, long upper bands, a wide central glazed stair break and narrow red accents |
+| East end | Access lane | 270 | refs/wola_nord/street/map_506609433952132.jpg | yes | Three red square supports beneath a blank grey overhang with a recessed white wall behind |
 | West end | Chłodna yard | 90 | none (oblique street views leave the end behind the wing) | no | The orbit shows a short return and the flat roof beyond it |
 | Hall's long elevations and north end | Service yards and Ogrodowa | 180 | none (street photos show the front wing only) | no | A 2024 elevated photograph resolves the glazed stair on the south spur and the long grey roof strip. Other openings remain unresolved |
 

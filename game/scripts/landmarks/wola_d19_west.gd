@@ -261,7 +261,7 @@ func _h06_face(u0: float, u1: float, y: float, floors: int, _wall: Color) -> voi
 			var u := u0 + 0.4 + bay * (k + 0.5)
 			var door := n > 1 and (k + row) % 3 == 0
 			var half := bay * (0.36 if door else 0.27)
-			kit_casement(u, at + (0.25 if door else 0.85), at + 2.75 - (at + (0.25 if door else 0.85)), half, H06_WHITE, DW_GLASS, Bars.NONE, false)
+			kit_casement(u, at + (0.25 if door else 0.85), 2.5 if door else 1.9, half, H06_WHITE, DW_GLASS, Bars.NONE, false)
 			if door:
 				kit_balcony_run(u - bay * 0.5, u + bay * 0.5, at + 0.16, Rail.SOLID, H06_WHITE, H06_WHITE, 1.05)
 

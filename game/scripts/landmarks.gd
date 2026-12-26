@@ -2408,7 +2408,6 @@ const PARTS: Array[String] = [
 	"wola_przyokopowa",
 	"wola_karolkowa",
 	"wola_okopowa",
-	"wola_towarowa",
 	"wola_d19_west",
 	"wola_noho_strip",
 	"wola_d19_east",
@@ -2833,7 +2832,6 @@ func _find_sites() -> void:
 	_run(&"_find_wola_przyokopowa", [])
 	_run(&"_find_wola_karolkowa", [])
 	_run(&"_find_wola_okopowa", [])
-	_run(&"_find_wola_towarowa", [])
 	_run(&"_find_wola_d19_west", [])
 	_run(&"_find_wola_noho_strip", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.

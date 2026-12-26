@@ -6,7 +6,7 @@ Grzybowska 71 (−2714, 68) and 73 (−2737, 69) stand on the south side of Grzy
 
 ## 2. Massing
 
-3D check: refs/wola_mpw/3dtiles/ (top view) 2026-12-26
+3D check: refs/wola_mpw/3dtiles/wola_mpw_top.png (top view) 2026-12-26
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
