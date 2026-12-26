@@ -789,9 +789,9 @@ func _set_grid() -> bool:
 		d.held = true
 		session.enter_racer(d, str(int(RaceCast.table()[who[k]]["club"])), RaceCast.skill(who[k], level), Ladder.CLUB_PACE,
 				{"top": Ladder.class_top(0, pc), "dice": hash("closed/%s/%d" % [who[k], randi()]), "from": at[0], "craft": RaceCast.craft(who[k])})
-		var lamps := RaceSignals.build(d.size)
+		var lamps := RaceSignals.build(d.size, RaceBody.lamps(d.size), RaceBody.LAMP_SCALE, false)
 		lamps.visible = false
-		node.add_child(lamps)
+		node.get_node("body").add_child(lamps)
 		_lamps.append(lamps)
 		_bodies.append(RaceBody.new())
 	me = session.enter("")

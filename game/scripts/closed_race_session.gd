@@ -23,7 +23,7 @@ const CATCH_GAP := Vector2(2.0, 5.0)
 const LINE_NEAR := 5.0
 ## A rival that is home drives on round the course at this top (m/s). One that stopped at the line
 ## held up everybody behind it 10 m short of the finish (5 of 7 home in the first runs).
-const COOL_TOP := 11.0
+const COOL_TOP := 16.0
 
 
 ## One car's race: the leg it drives, its times. `racer` is null for a car the session does not drive.

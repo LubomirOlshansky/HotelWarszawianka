@@ -51,6 +51,9 @@ down to walking pace with it: found by the tester); headlights and all indicator
 **F. Behind a standing car** a rival that somebody keeps from steering out waits while it still has the metres for it, and never stops dead for the distance it likes to keep.
 **G. Into a standing town car** it creeps on out of it: each waited for the other for good.
 
+**H. Lamps seen.** Brake lights, indicators and the flash draw after the post pass (they never showed); a struck rival blinks all
+round. Smaller, on the body and without the road glow in a closed race.
+
 Cut in the review: a grudge after a hit (nobody has measured that players miss it).
 
 ## 5. Guards (`check_closed_race.gd`)

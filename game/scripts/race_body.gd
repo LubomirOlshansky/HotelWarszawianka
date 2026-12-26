@@ -1,7 +1,7 @@
 extends RefCounted
 ## How a racer's body moves on its wheels in a closed race (F 2026-12-26): it rolls out of a bend, dives on the brakes, squats on the
 ## gas and points its nose a little into the bend. The traffic slides its cars along a line like beads; from
-## behind, that is what one looks at. Only the drawn body moves: the lamps, the collider and the drive don't know.
+## behind, that is what one looks at. Only the drawn body moves, its signal lamps with it: the collider and the drive don't know.
 ## closed_race.gd steps one for each rival it draws.
 
 ## Roll (rad) a m/s2 sideways, at most; dive and squat a m/s2 along, at most; the nose into the bend.
@@ -14,10 +14,18 @@ const NOSE_MOST := 0.11
 ## What it feels of a touch or a step in the line (m/s2), and how fast it follows (1/s).
 const FEEL := 20.0
 const FOLLOW := 7.0
+## Its signal lamps (race_signals.gd) are this big: seen from right behind too, where the usual ones stand off the body as blocks.
+const LAMP_SCALE := 0.85
 
 var _yaw := NAN
 var _side := 0.0
 var _along := 0.0
+
+
+## Where the indicators of a car `size` sit: inside its corners, the rear ones above its tail lamps.
+static func lamps(size: Vector3) -> Dictionary:
+	var at := Vector3(size.x * 0.5 - 0.17, minf(size.y * 0.42, 0.8), size.z * 0.5)
+	return {"front_turn": Vector3(at.x, at.y, -at.z), "rear_turn": Vector3(at.x, at.y + 0.22, at.z), "side_turn": Vector3(size.x * 0.5 - 0.01, at.y + 0.12, -at.z * 0.35)}
 
 
 ## The body of Driver `d`, its half width `half` m, `wobble` its yaw from a mistake (race_signals.gd), after `dt` s.
