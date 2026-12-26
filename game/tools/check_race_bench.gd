@@ -595,7 +595,7 @@ func _guard_real(rows: Array[Dictionary], preset: StringName) -> void:
 		_problems.append("Mike's phone event did not fire")
 	if preset == RealCarBench.Car.CollideRules.MID2:
 		# Medium's guided finishes in physics ticks, in the order of the three guard draws.
-		var medium_ticks: Array[int] = [2647, 3384, 2647]
+		var medium_ticks: Array[int] = [2454, 3533, 2454]
 		for k in medium_ticks.size():
 			var player: Variant = rows[k]["player_s"]
 			if player != null and roundi(float(player) * 60.0) > medium_ticks[k] + 60:

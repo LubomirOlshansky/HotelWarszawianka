@@ -5294,9 +5294,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.handling = clampi(int(value), 0, 1)
 			car.set_character(settings.character, settings.handling == 1)
 		"collide":
-			var trial := int(value) == Settings.COLLIDE_PRESETS
-			if not trial:
-				settings.collide = clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
+			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only Mid2 trial row, never saved
+			settings.collide = settings.collide if trial else clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
 			_apply_collide(Car.CollideRules.MID2 if trial else Car.CollideRules.PRESETS[settings.collide])
 		"soft_fences":
 			settings.soft_fences = int(value) == 1

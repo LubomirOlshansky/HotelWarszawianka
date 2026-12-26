@@ -88,6 +88,17 @@ four default marks matched PR 2 to the tick.
 | Guided pro, catch off, seed 1 | 41.88 / 64.95 | 55.10 / 66.48 | 39.05 / 67.12 |
 | Mike novice, catch on, seed 0 | 143.72 / 82.73 | 141.45 / 82.73 | 149.13 / 82.73 |
 
+Re-measured on main of 26 Dec (after the racer, bike-rider and lorry changes), both presets on this branch:
+
+| Draw | Medium player / rival (s) | Mid2 player / rival (s) |
+| --- | ---: | ---: |
+| Guided pro, catch on, seed 1 | 40.90 / 56.22 | 42.60 / 56.73 |
+| Guided pro, catch on, seed 2 | 58.88 / 68.30 | 46.95 / 62.98 |
+| Guided pro, catch off, seed 1 | 40.90 / 65.82 | 42.60 / 65.27 |
+| Mike novice, catch on, seed 0 | 132.90 / 81.97 | 133.85 / 81.97 |
+
+The guard's Medium marks are now 2454 / 3533 / 2454 ticks. Mid2 is 1.7 s behind Medium on guided seed 1, so the Mid2 guard (`--real-car --guard --collide=mid2`, not a CI step) fails on two draws. It's open before PR 5, together with the hit-frame p99. Mid2 stays DEV-only until then.
+
 ### Junction benchmark
 
 `check_collision_bench` ran five sequential pairs on Godot 4.7.2 headless Linux, pinned to CPU 2,
