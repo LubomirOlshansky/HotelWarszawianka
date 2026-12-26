@@ -39,6 +39,7 @@ const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceCast := preload("res://scripts/race_cast.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
+const RaceBody := preload("res://scripts/race_body.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -177,6 +178,7 @@ var _place := 1
 var _told := ["", null]
 var _told_at := -INF
 var _lamps: Array[Node3D] = []
+var _bodies: Array[RaceBody] = []
 var _ghost: Traffic.Driver
 var _ghost_racer: Session.Racer
 var _closed := false
@@ -768,7 +770,7 @@ func _set_grid() -> bool:
 	_scene.seen_from(_from_above or course.view < 0)
 	_lend(_race_view())
 	session = Session.new()
-	session.lay(course, traffic, _planner, _cuts)
+	session.lay(course, traffic, _planner, _cuts, Ladder.level_of(settings))
 	resets = 0
 	race_t = 0.0
 	_last_home_t = INF
@@ -787,10 +789,11 @@ func _set_grid() -> bool:
 		d.held = true
 		session.enter_racer(d, str(int(RaceCast.table()[who[k]]["club"])), RaceCast.skill(who[k], level), Ladder.CLUB_PACE,
 				{"top": Ladder.class_top(0, pc), "dice": hash("closed/%s/%d" % [who[k], randi()]), "from": at[0], "craft": RaceCast.craft(who[k])})
-		var lamps := RaceSignals.build(d.size)
+		var lamps := RaceSignals.build(d.size, RaceBody.lamps(d.size), RaceBody.LAMP_SCALE, false)
 		lamps.visible = false
-		node.add_child(lamps)
+		node.get_node("body").add_child(lamps)
 		_lamps.append(lamps)
+		_bodies.append(RaceBody.new())
 	me = session.enter("")
 	var pose := course.pose(mine)
 	_put_car(pose)
@@ -892,6 +895,7 @@ func _close_town() -> void:
 	_send_off(true)
 	traffic.turned_back.connect(_on_turned_back)
 	traffic.hop_refused.connect(_on_hop_refused)
+	traffic.bumped_driver.connect(_on_bumped)
 
 
 ## The street racers who cruise the town are nobody's to clear (`persistent`): one on a shut street would drive round the
@@ -950,6 +954,7 @@ func _open_town() -> void:
 	traffic.refill()
 	traffic.turned_back.disconnect(_on_turned_back)
 	traffic.hop_refused.disconnect(_on_hop_refused)
+	traffic.bumped_driver.disconnect(_on_bumped)
 
 
 func _on_turned_back(d) -> void:
@@ -960,6 +965,15 @@ func _on_turned_back(d) -> void:
 func _on_hop_refused(d) -> void:
 	if session != null:
 		session.hop_refused(d)
+
+
+## The player ran into rival `d`: it says so (its horn is traffic_manners.gd's).
+func _on_bumped(d) -> void:
+	if session == null:
+		return
+	for r in session.racers:
+		if r.d == d and not r.home:
+			r.sig.struck()
 
 
 ## The field off the road: the cars back to the pool.
@@ -975,6 +989,7 @@ func _drop_field() -> void:
 			r.d.node.queue_free()
 			r.d.node = null
 	_lamps.clear()
+	_bodies.clear()
 	if _ghost != null:
 		car.collision_mask = _was.get("mask", car.collision_mask)
 	_ghost = null
@@ -1047,7 +1062,7 @@ func _race_frame(dt: float) -> void:
 		_lamps[k].visible = lit
 		if lit:
 			RaceSignals.show(_lamps[k], r.sig)
-			(r.d.node.get_node("body") as Node3D).rotation.y = r.sig.yaw  # a mistake's wobble
+			(r.d.node.get_node("body") as Node3D).transform = _bodies[k].pose(r.d, r.d.size.x * 0.5, r.sig.yaw, dt)
 	_care(dt)
 	_tick_t -= dt
 	if _tick_t > 0.0:

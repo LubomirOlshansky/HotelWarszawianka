@@ -104,6 +104,8 @@ func _brakes() -> void:
 	var traits := {"indicate": 2.0, "flash": 0.0}
 	_run(st, d, traits, 0.5)
 	_expect(not st.brake, "brake lights on a car that holds its speed")
+	# The post-process quad redraws the screen over every transparent thing of priority 0.
+	_expect(RaceSignals.material().render_priority > 0, "the lamps are painted over by the post-process quad")
 	d.accel_now = -1.0
 	_run(st, d, traits, 0.5)
 	_expect(not st.brake, "brake lights for lifting off (-1 m/s²)")
