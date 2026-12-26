@@ -17,7 +17,11 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		return
 	var equipment: Array = look.get("rooftop", [])
 	var planters := equipment.filter(func(r): return r[0] == "planter")
-	super._mf_part(poly, g, y0, g + float(tiers[0][1]), look.merged({"roof_shape": "flat", "chimneys": [], "rooftop": _fp_terrace_planters(planters, tiers[0][0])}, true))
+	var upper_attic: bool = (look.get("attic", {}) as Dictionary).get("on_setback", false)
+	var base_look := look.merged({"roof_shape": "flat", "chimneys": [], "rooftop": _fp_terrace_planters(planters, tiers[0][0])}, true)
+	if upper_attic:
+		base_look["attic"] = {}
+	super._mf_part(poly, g, y0, g + float(tiers[0][1]), base_look)
 	for i in tiers.size():
 		var tier: Array = tiers[i]
 		var ring: PackedVector2Array = tier[0]
@@ -30,10 +34,15 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			var a := ring[j]
 			var b := ring[(j + 1) % ring.size()]
 			var w := kit_front_out(a, b, _out(ring, a, b))
-			_fp_upper(w, low, high, look, glass)
+			_fp_upper(w, low, high, look, glass, tier[3] == "arched")
 		if i + 1 < tiers.size():
 			kit_terrace_rail(ring, high, 0.85, look["accent"], look["frame"])
 			_fp_rooftop(ring, ring, high, 0.0, {"rooftop": _fp_terrace_planters(planters, tiers[i + 1][0])})
+		elif upper_attic:
+			var sloped: Array[bool] = []
+			sloped.resize(ring.size())
+			sloped.fill(false)
+			_mf_part_top(ring, sloped, g, low, high, look, {}, false)
 		else:
 			_fp_rooftop(ring, ring, high, 0.0, look.merged({"rooftop": equipment.filter(func(r): return r[0] != "planter")}, true))
 
@@ -275,7 +284,7 @@ func _fp_glaze_bay(u: float, y: float, h: float, space: float, k: int, floors: i
 			kit_tenement_window(x, y + sill, tall - half, half, look["frame"], trim, Head.ARCH_HOOD, PAL_GLASS_DARK, look["bars"])
 		elif p.get("plain", false):
 			_kquad(x - half - 0.08, x + half + 0.08, y + sill - 0.08, y + sill + tall + 0.08, _face + 0.035, look["frame"])
-			_kquad(x - half, x + half, y + sill, y + sill + tall, _face + 0.07, PAL_GLASS_DARK, M_GLASS)
+			_kquad(x - half, x + half, y + sill, y + sill + tall, _face + 0.07, Color(p.get("glass", PAL_GLASS_DARK)), M_GLASS)
 		elif p.has("dress"):
 			var foot := y + sill
 			var head := foot + tall
@@ -554,7 +563,7 @@ func _fp_firewall(width: float, bottom: float, top: float, spec: Dictionary) -> 
 		_kbox(mid - 0.44, mid + 0.44, -0.37, 0.29, high + 0.35, high + 0.48, color.darkened(0.18))
 
 
-func _fp_upper(width: float, low: float, high: float, look: Dictionary, glass: bool) -> void:
+func _fp_upper(width: float, low: float, high: float, look: Dictionary, glass: bool, arched := false) -> void:
 	var count := roundi(width / (1.35 if glass else 2.95))
 	for k in count:
 		var pitch := width / count
@@ -562,6 +571,9 @@ func _fp_upper(width: float, low: float, high: float, look: Dictionary, glass: b
 		if glass:
 			_kquad(u - pitch * 0.43, u + pitch * 0.43, low + 0.32, high - 0.42, 0.085, Color("#283743"), M_GLASS)
 			_kquad(u + pitch * 0.42, u + pitch * 0.49, low + 0.16, high - 0.22, 0.145, Color("#56626a"))
+		elif arched:
+			kit_tenement_window(u, low + 0.47, (high - low) * 0.43, pitch * 0.23,
+					look["frame"], look["wall"], Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.NONE)
 		else:
 			for offset in [-0.215, 0.215]:
 				kit_casement(u + offset * pitch, low + 0.48, high - low - 1.05, pitch * 0.16, look["frame"], PAL_GLASS_DARK, Bars.NONE, false)
@@ -784,7 +796,12 @@ func _fp_dormer(u: float, half: float, depth: float, y: float, h: float, style: 
 		var windows := int(attic.get("window_count", 1))
 		for k in windows:
 			var center := u + half * (2.0 * (k + 0.5) / windows - 1.0)
-			kit_casement(center, y + 0.15, h * 0.66, half * 0.67 / windows, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
+			var sash := half * 0.67 / windows
+			if attic.get("plain", false):
+				_kquad(center - sash - 0.07, center + sash + 0.07, y + 0.10, y + h * 0.75, front + 0.04, look["frame"])
+				_kquad(center - sash, center + sash, y + 0.15, y + h * 0.68, front + 0.075, PAL_GLASS_DARK, M_GLASS)
+			else:
+				kit_casement(center, y + 0.15, h * 0.66, sash, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
 		if style == "gable":
 			pts = [Vector2(u - half, y + h + 0.048), Vector2(u, y + h + half * 0.61), Vector2(u + half, y + h + 0.048)]
 	if not pts.is_empty():
@@ -863,7 +880,7 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 	var sag := float((look.get("attic", {}) as Dictionary).get("sag", 0.0)) if rise > 0.0 else 0.0
 	var equipment: Array = look.get("rooftop", [])
 	for row: Array in equipment:
-		# deck: [kind, flat x/z outline, height, wall, roof, glazed?]
+		# deck: [kind, flat x/z outline, height, wall, roof, true for glass or "stone" for sashes]
 		if row[0] == "deck":
 			var deck := kit_ccw(_pts(row[1]))
 			if rise == 0.0 and deck.size() >= 3 and Array(deck).all(
@@ -874,7 +891,8 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 					for i in deck.size():
 						var a := deck[i]
 						var b := deck[(i + 1) % deck.size()]
-						_fp_upper(kit_front_out(a, b, _out(deck, a, b)), top, high_y, {}, true)
+						_fp_upper(kit_front_out(a, b, _out(deck, a, b)), top, high_y,
+								{"frame": Color(row[3])}, row[5] != "stone")
 			continue
 		# A ridge stack runs with the longest edge, across the ridge on a perpendicular wing.
 		_a = across if row[0] == "party_stack" else along
@@ -953,6 +971,16 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			_beam(a, b, 0.077, color)
 			_beam(b, Vector3(_o.x, y + h + 0.045, _o.y), 0.077, color)
 		return true
+	if kind == "pergola":
+		for u: float in [-hw + 0.18, 0.0, hw - 0.18]:
+			for v: float in [-hd + 0.18, hd - 0.18]:
+				_lbox(u, v, 0.11, 0.11, base - 0.08, y + h, color)
+			_lbox(u, 0.0, 0.10, hd, y + h - 0.04, y + h + 0.12, color)
+		for v: float in [-hd, 0.0, hd]:
+			_lbox(0.0, v, hw - 0.17, 0.09, y + h + 0.02, y + h + 0.18, color)
+		var glass := Color("#81939d")
+		_prism(_rect(0.0, 0.0, hw - 0.12, hd - 0.10), y + h - 0.025, y + h + 0.045, glass, glass, M_GLASS, M_GLASS)
+		return true
 	# An open rooftop frame, with an optional minimum roof height above ground in entry 8.
 	if kind == "lattice":
 		if y - _g < float(row[7] if row.size() > 7 else 0.0):
@@ -992,6 +1020,15 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			_cap(crest, spring + h * 0.85, color.lightened(0.12))
 		"party_stack", "ridge_stack":
 			_lbox(0.0, 0.0, hw + 0.08, hd + 0.08, y + h, y + h + 0.14, color.darkened(0.17))
+			# An optional count turns the capped stack into a shared plinth with individual flues.
+			if row.size() > 7 and int(row[7]) > 0:
+				var count := int(row[7])
+				var pitch := 2.0 * hw / count
+				for i in count:
+					var u := -hw + (i + 0.5) * pitch
+					var crown := y + h + 0.49 + 0.09 * (i % 3)
+					_lbox(u, 0.0, pitch * 0.29, hd * 0.70, y + h + 0.08, crown, color)
+					_lbox(u, 0.0, pitch * 0.37, hd * 0.84, crown - 0.035, crown + 0.075, color.lightened(0.13))
 		"glass":
 			var room := _rect(0, 0, hw, hd)
 			for i in room.size():
