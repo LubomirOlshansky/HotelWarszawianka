@@ -22,11 +22,12 @@ const PCam := preload("res://addons/phantom_camera/scripts/phantom_camera/phanto
 const PCamTween := preload("res://addons/phantom_camera/scripts/resources/tween_resource.gd")
 const PCamCamera := preload("res://addons/phantom_camera/scripts/resources/camera_3d_resource.gd")
 
-## The fly-in: from FLY_SIZE m tall, its centre FLY_AHEAD m along the car's way (looking down
-## the street), down to the follow view in FLY_TIME s (eased in and out).
+## The fly-in, on every launch: from FLY_SIZE m tall, its centre FLY_AHEAD m along the car's way (looking down
+## the street), down to the follow view in FLY_TIME s (eased in and out). F 2026-12-26: a light move in that says where the
+## player is, not a flight; 200 m drew twice as much as the start does, 100 m about a third more.
 const FLY_TIME := 2.6
-const FLY_SIZE := 200.0
-const FLY_AHEAD := 90.0
+const FLY_SIZE := 100.0
+const FLY_AHEAD := 32.0
 ## The look at a target: OUT_TIME s there (split over MID when it is far), HOLD_TIME s on it,
 ## BACK_TIME s back; the target's view is TARGET_SIZE m tall (or as tall as framing the car and
 ## the target together needs, when they fit within MAX_SIZE); MID is at most MAX_SIZE.
@@ -42,28 +43,13 @@ const MARGIN := 18.0
 ## dismissed the title screen comes again as the click Godot makes from it.
 const SKIP_TIME := 0.3
 const SKIP_GRACE := 0.25
-## The opening flyover (first launch only, docs/design/opening-flyover.md): OPEN_TIME s from a
-## wide view of the Palace of Culture, round it and the museum, down to the car's follow view,
-## one eased curve through OPEN_KEYS (a ground point x/z, its height above the car's ground, the
-## view's size in m, the turn from the follow camera's in degrees, the pitch). The last key is the
-## follow camera itself, so the hand-off has no cut. The caption (WARSZAWA, the place) is up from
-## CAPTION_IN to CAPTION_OUT s.
-## The morning (F, 2026-11-16): the flight is as long as the host's opening line (opening_audio.gd,
-## 13.4 s; her last sentence ends after the landing), and the city goes from night to day on the
-## way (time_of_day.gd `wake`). The first key is higher and wider than the Palace's, so the
-## sleeping city is seen whole before the camera turns round the Palace; the caption comes with
-## the sunrise.
-## The first key is lower and narrower again (F, 2026-11-19: the models popped in at the start of the
-## flight, it was smoother before the morning): 100 m up, a 400 m view, as the old flight began.
-const OPEN_TIME := 12.0
-const OPEN_KEYS: Array[Dictionary] = [
-	{"at": Vector2(-1214.0, 247.0), "up": 100.0, "size": 400.0, "turn": 135.0, "pitch": -39.0},
-	{"at": Vector2(-1214.0, 247.0), "up": 95.0, "size": 360.0, "turn": 115.0, "pitch": -38.0},
-	{"at": Vector2(-1095.0, 165.0), "up": 30.0, "size": 230.0, "turn": 40.0, "pitch": -33.0},
-]
-const CAPTION_IN := 5.4
-const CAPTION_OUT := 9.6
-const CAPTION_FADE := 0.6
+## The first launch's landing (F 2026-12-26, docs/design/first-scene.md): the same fly-in a little slower, with the place in
+## words from CAPTION_IN to CAPTION_OUT s and the host's last line (opening_audio.gd). The news over the loading
+## (morning_news.gd) shows the city; the 12 s flight over the Palace that did it before drew the heaviest view in the game.
+const OPEN_TIME := 3.2
+const CAPTION_IN := 0.2
+const CAPTION_OUT := 2.9
+const CAPTION_FADE := 0.35
 
 ## The 11 listopada video (--cinematic=event, docs/design/event-11-listopad-15s.md): one take of
 ## EVENT_TIME s, no cuts, through EVENT_KEYS. Each key: t (s), a ground point x/z, its height above
@@ -87,7 +73,7 @@ const EVENT_KEYS: Array[Dictionary] = [
 	{"t": 15.0, "at": Vector2(-1000.0, 250.0), "up": 120.0, "size": 640.0, "yaw": 105.0, "pitch": -20.0},
 ]
 
-enum { IDLE, FLY, OUT_MID, OUT, HOLD, BACK_MID, HOME, OPEN, EVENT }
+enum { IDLE, FLY, OUT_MID, OUT, HOLD, BACK_MID, HOME, EVENT }
 
 ## A moment ended (done, skipped or stopped): its name ("fly-in", "look", "opening").
 signal ended(what: String)
@@ -160,43 +146,40 @@ func playing() -> bool:
 ## The fly-in, from over the city down to the follow view. `focus` is the car, `ahead` the way it
 ## faces (on the ground), `yaw` / `pitch` the follow camera's (degrees), `size` its view.
 func fly_in(focus: Vector3, ahead: Vector3, yaw: float, pitch: float, size: float) -> void:
-	_age = 0.0
-	_pending = func() -> void:
-		_yaw = yaw
-		_pitch = pitch
-		moment = "fly-in"
-		_follow_size = size
-		# The camera starts up there (the title screen still covers it), then tweens home.
-		var cam: Camera3D = host.get_parent()
-		_place(shot_pcam, focus + Vector3(ahead.x, 0.0, ahead.z).normalized() * FLY_AHEAD, FLY_SIZE)
-		cam.global_transform = shot_pcam.global_transform
-		cam.size = FLY_SIZE
-		_jump_to_shot()
-		_go_home(FLY_TIME, PCamTween.TransitionType.CUBIC, PCamTween.EaseType.EASE_IN_OUT)
-		state = FLY
-		print("camera: fly-in, %.0f m → %.0f m in %.1f s" % [FLY_SIZE, size, FLY_TIME])
+	_down(focus, ahead, yaw, pitch, size, FLY_TIME, "fly-in")
 
 
-## The opening flyover: the keys above, then the follow view of the car at `car`. `yaw` and
-## `pitch` are the follow camera's (degrees). The camera starts on the first key at once (the
-## title screen, if any, still covers it). `caption` (PL, EN) is shown on the way.
-func opening(car: Vector3, yaw: float, pitch: float, caption: PackedStringArray = PackedStringArray()) -> void:
+## The first launch's landing: the fly-in over OPEN_TIME s with `caption` (the place in PL and EN).
+func opening(focus: Vector3, ahead: Vector3, yaw: float, pitch: float, size: float, caption: PackedStringArray = PackedStringArray()) -> void:
+	_down(focus, ahead, yaw, pitch, size, OPEN_TIME, "opening", caption)
+
+
+func _down(focus: Vector3, ahead: Vector3, yaw: float, pitch: float, size: float, seconds: float, what: String,
+		caption: PackedStringArray = PackedStringArray()) -> void:
 	_age = 0.0
-	_car = car
 	_yaw = yaw
 	_pitch = pitch
 	_pending = func() -> void:
-		moment = "opening"
-		state = OPEN
-		_leg = 0.0
-		_leg_time = OPEN_TIME
+		_yaw = yaw
+		_pitch = pitch
+		moment = what
+		_follow_size = size
+		# The camera starts up there (the title screen still covers it), then tweens home.
 		var cam: Camera3D = host.get_parent()
-		var v := open_view(0.0, _car.y, _yaw, follow_pcam.global_transform, _follow_size)
-		cam.global_transform = v["xf"]
-		cam.size = v["size"]
-		if caption.size() >= 1:
+		_place(shot_pcam, high_point(focus, ahead), FLY_SIZE)
+		cam.global_transform = shot_pcam.global_transform
+		cam.size = FLY_SIZE
+		_jump_to_shot()
+		_go_home(seconds, PCamTween.TransitionType.CUBIC, PCamTween.EaseType.EASE_IN_OUT)
+		state = FLY
+		if not caption.is_empty():
 			_make_caption(caption)
-		print("camera: opening, %.0f m over the Palace → the car in %.1f s" % [v["size"], OPEN_TIME])
+		print("camera: %s, %.0f m → %.0f m in %.1f s" % [what, FLY_SIZE, size, seconds])
+
+
+## The middle of the fly-in's first view: FLY_AHEAD m down the street from the car at `focus`.
+static func high_point(focus: Vector3, ahead: Vector3) -> Vector3:
+	return focus + Vector3(ahead.x, 0.0, ahead.z).normalized() * FLY_AHEAD
 
 
 ## The 11 listopada video: the take from t = 0 (or frozen at `freeze` s for a still). The HUD
@@ -323,14 +306,12 @@ func frame(follow_xf: Transform3D, follow_size: float, dt: float) -> bool:
 	_follow_size = follow_size
 	follow_pcam.global_transform = follow_xf
 	follow_pcam.set_size(follow_size)
-	if state == OPEN:
-		_open_frame(follow_xf, follow_size, dt)
-		return true
 	if state == EVENT:
 		_event_frame(dt)
 		return true
 	host.process(dt)
 	_leg += dt
+	_caption_frame()
 	if _leg >= _leg_time:
 		_next()
 	return true
@@ -430,66 +411,17 @@ static func _distance(size: float) -> float:
 	return maxf(500.0, size * 1.6)
 
 
-# --- the opening flyover -----------------------------------------------------------------------
+# --- the first launch's landing -----------------------------------------------------------------------
 
-## The flyover's view at `e` (0..1 of OPEN_TIME) for a car on ground height `ground`, the follow
-## camera's `yaw` at the start, and the follow view now (`follow_xf`, `follow_size`): one eased
-## parameter over the whole flight, a Catmull-Rom curve through the keys and the follow view (so it
-## never stops halfway), the size eased in log space (a zoom that feels even). At e = 1 it is the
-## follow view itself. Static and pure: check_opening.gd samples it without a scene.
-static func open_view(e: float, ground: float, yaw: float, follow_xf: Transform3D, follow_size: float) -> Dictionary:
-	e = clampf(e, 0.0, 1.0)
-	# Still only at the end (F, 2026-11-20: a still camera under the Palace at the start): half
-	# smootherstep, half a sine that moves from the first frame.
-	var u := 0.5 * (e * e * e * (e * (e * 6.0 - 15.0) + 10.0)) + 0.5 * sin(e * PI * 0.5)
-	var keys: Array[Dictionary] = []
-	for k: Dictionary in OPEN_KEYS:
-		var at: Vector2 = k["at"]
-		keys.append({"focus": Vector3(at.x, ground + float(k["up"]), at.y), "size": float(k["size"]),
-				"yaw": yaw + float(k["turn"]), "pitch": float(k["pitch"])})
-	var euler := follow_xf.basis.get_euler()
-	keys.append({"focus": follow_xf.origin - follow_xf.basis.z * _distance(follow_size),
-			"size": follow_size, "yaw": _near_angle(rad_to_deg(euler.y), yaw), "pitch": rad_to_deg(euler.x)})
-	var n := keys.size() - 1
-	var f := u * n
-	var seg := mini(int(f), n - 1)
-	var t := f - seg
-	var k0: Dictionary = keys[maxi(seg - 1, 0)]
-	var k1: Dictionary = keys[seg]
-	var k2: Dictionary = keys[seg + 1]
-	var k3: Dictionary = keys[mini(seg + 2, n)]
-	var focus := _cr3(k0["focus"], k1["focus"], k2["focus"], k3["focus"], t)
-	var size := exp(_cr(log(k0["size"]), log(k1["size"]), log(k2["size"]), log(k3["size"]), t))
-	var turn := _cr(k0["yaw"], k1["yaw"], k2["yaw"], k3["yaw"], t)
-	var pitch := _cr(k0["pitch"], k1["pitch"], k2["pitch"], k3["pitch"], t)
-	return {"xf": _view(focus, size, turn, pitch), "size": size, "focus": focus, "yaw": turn, "pitch": pitch}
-
-
-## The flyover's views, `n` + 1 of them along the flight: [focus, size, yaw, pitch] each, for the
-## streamer to load before the flight starts (main.gd `_preload_opening`).
-static func open_samples(ground: float, yaw: float, follow_xf: Transform3D, follow_size: float, n: int) -> Array:
-	var out: Array = []
-	for i in n + 1:
-		var v := open_view(float(i) / float(n), ground, yaw, follow_xf, follow_size)
-		out.append([v["focus"], v["size"], v["yaw"], v["pitch"]])
-	return out
-
-
-## The opening's models (F, 2026-11-19: "I see the models not loaded" at the flight's start): when
-## the opening is `due`, the streamer is asked for every sector the flight's views show, so the
-## title (which waits for the streamer) offers "tap to drive" with no proxies in the first frame.
-## The sectors stay wanted for the title's wait (8 s) and the flight. Returns the sectors still to
-## come (the loading bar's count), 0 without a streamer. The requests are kept (`opening_requests`)
-## so the flight's end lets them go (`drop_opening`; hunt B-22, build 20 T5: a skip left them wanted
-## for up to 8 + OPEN_TIME + 3 s, loading sectors the player had driven away from in the first
-## seconds of steering).
-static func preload_opening(streamer: SectorStreamer, due: bool, screen: Vector2, ground: float, yaw: float, follow_xf: Transform3D, follow_size: float) -> int:
+## The landing's models: when the opening is `due`, the streamer is asked for every sector its first (widest) view shows, so
+## the title, which waits for the streamer, offers "tap to drive" with no stand-ins in the first frame (F 2026-11-19). They stay
+## wanted for the title's wait (8 s) and the landing, or until `drop_opening` (hunt B-22). Returns the sectors still to
+## come (the loading bar's count), 0 without a streamer. `car` and `ahead` as fly_in's; `yaw` and `pitch` the follow camera's.
+static func preload_opening(streamer: SectorStreamer, due: bool, screen: Vector2, car: Vector3, ahead: Vector3, yaw: float, pitch: float) -> int:
 	if streamer == null:
 		return 0
 	if due:
-		var aspect := screen.x / maxf(screen.y, 1.0)
-		for v: Array in open_samples(ground, yaw, follow_xf, follow_size, 10):
-			opening_requests.append(streamer.expect_shot([[v[0], v[1]]], v[2], v[3], aspect, 8.0 + OPEN_TIME + 3.0))
+		opening_requests.append(streamer.expect_shot([[high_point(car, ahead), FLY_SIZE]], yaw, pitch, screen.x / maxf(screen.y, 1.0), 8.0 + OPEN_TIME + 3.0))
 	return streamer.pending()
 
 
@@ -504,44 +436,15 @@ static func drop_opening(streamer: SectorStreamer) -> void:
 	opening_requests.clear()
 
 
-## One frame of the flyover (the camera is placed here, not by the host).
-func _open_frame(follow_xf: Transform3D, follow_size: float, dt: float) -> void:
-	_leg += dt
-	var v := open_view(_leg / OPEN_TIME, _car.y, _yaw, follow_xf, follow_size)
-	var cam: Camera3D = host.get_parent()
-	cam.size = v["size"]
-	cam.global_transform = v["xf"]
-	_caption_frame()
-	if _leg >= OPEN_TIME:
-		# Home: the follow view itself; FOLLOW is the host's view already (nothing else raised).
-		cam.global_transform = follow_xf
-		cam.size = follow_size
-		state = IDLE
-		print("camera: opening done")
-		_caption_free()
-		moment = ""
-		_skipped = false
-		ended.emit("opening")
-
-
 ## A view centred on `focus`, `size` m tall, turned `yaw` and tipped `pitch` (degrees).
 static func _view(focus: Vector3, size: float, yaw: float, pitch: float) -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 	return Transform3D(b, focus + b.z * _distance(size))
 
 
-## `a` (degrees) moved by whole turns to within 180° of `near`.
-static func _near_angle(a: float, near: float) -> float:
-	return near + wrapf(a - near, -180.0, 180.0)
-
-
 static func _cr(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
 	return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
 			+ (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
-
-
-static func _cr3(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
-	return Vector3(_cr(p0.x, p1.x, p2.x, p3.x, t), _cr(p0.y, p1.y, p2.y, p3.y, t), _cr(p0.z, p1.z, p2.z, p3.z, t))
 
 
 # --- the 11 listopada take -------------------------------------------------------------------

@@ -459,9 +459,10 @@
 # passes on `first10: OK`. The first-10
 # polish: `cassettes` runs game/tools/check_cassettes.gd: the mixtapes on roofs (cassettes.json), the
 # helicopter's pickup rule, a pickup's card, respect and PÓŁNOC FM track, the save; no map (CI too).
-# The opening flyover: `opening` runs game/tools/check_opening.gd: the first launch's camera flight
-# (camera_shots.gd `open_view`) is short, starts on the Palace, ends exactly on the follow view and
-# moves smoothly frame to frame; no map (CI too).
+# The first launch: `opening` runs game/tools/check_opening.gd: the camera's move to the car (camera_shots.gd
+# `opening`, `fly_in`) is short and never a wide view, ends exactly on the follow view, its words and last line fit.
+# `news` runs game/tools/check_news.gd: the morning news over the first loading (morning_news.gd, title.gd): pictures
+# and voices in both languages, the taps, SKIP, the report; no map (CI too).
 # Smooth roads (2026-11-05): `smooth` runs tools/road_smooth.py --check (the map is smoothed: the
 # width steps at the joins tapered, the lane lines stitched; its steps and jogs never grow).
 # Lane drops (2026-11-14): `tapers` runs tools/lane_tapers.py --check (two lanes become one along a
@@ -2483,6 +2484,7 @@ for s in $want; do
 		# First hour step 6: the hints in play, the loading tips, the spotlight (no map).
 		hints) check hints '^check_hints:' --script res://tools/check_hints.gd ;;
 		opening) check opening '^opening:' --script res://tools/check_opening.gd ;;
+		news) check news '^news:' --script res://tools/check_news.gd ;;
 		life-soak) life_soak ;;
 		calls-soak) calls_soak ;;
 		# Loop 2d-1: Łuber's star and pay tables, the streak and the cancel rules, its lines.

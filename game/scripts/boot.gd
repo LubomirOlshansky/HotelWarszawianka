@@ -82,6 +82,10 @@ func _ready() -> void:
 	title.process_mode = Node.PROCESS_MODE_ALWAYS  # main.gd pauses the tree while the city builds
 	# The loading bar's first phase (title.gd `phase`): its share is the time the scripts took last launch.
 	title.plan_settings = _settings  # not persistent under --nosave: nothing written
+	# The first launch on this phone (no loading times kept: they are at the first city that is ready, so a player who
+	# left in the middle gets it again): the morning news over the loading.
+	if _settings.load_bar.is_empty() and not "--news=0" in args:
+		title.expect_news()
 	title.phase("scripts")
 	title.language_chosen.connect(_on_language_chosen)
 	# Under the root, not under this scene: the title stays when this scene goes.

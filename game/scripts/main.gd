@@ -885,7 +885,8 @@ func _ready() -> void:
 		_new_game_pending = false
 		# The loading fix: "tap to drive" once the sectors round the start are in (_title_frame).
 		_title_wait_t = Time.get_ticks_msec()
-		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
+		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size,
+				car.global_position, -car.global_transform.basis.z, cam_yaw, camera_pitch)
 	else:
 		radio.now_playing()
 		if first10 != null and not _opening_on: first10.begin()
@@ -1344,7 +1345,9 @@ func _on_title_dismissed() -> void:
 	_pause.release(PauseReasons.TITLE)
 	hud.visible = not flags.hide_hud
 	dialogue.host_on = true
+	_news_report = title.news_report
 	title = null
+	play_stats.news(_news_report)
 	radio.now_playing()
 	_radio_greeting()
 	_save_note()
@@ -1355,11 +1358,13 @@ func _on_title_dismissed() -> void:
 	play_stats.begin(false, _opening_on)
 
 
-## The opening flyover (docs/design/opening-flyover.md): the first launch's camera flight over
-## Plac Defilad down to the car, in place of the short fly-in. Due when the guide runs in a normal
-## launch (a fresh save), or forced by --cinematic=opening. While it plays the HUD is hidden and
-## the guide's clock waits; both start when it ends (done or skipped by a tap).
+## The first launch's landing (docs/design/first-scene.md): the short move down to the car with the place in words and the
+## news' last line, in place of the plain fly-in. Due when the guide runs in a normal launch (a fresh save), or forced by
+## --cinematic=opening. While it plays the HUD is hidden and the guide's clock waits; both start when it ends (done or
+## skipped by a tap).
 var _opening_on := false
+## What the player did with the news over the loading (morning_news.gd `report`): the last line answers one of its items.
+var _news_report: Array = []
 var _opening_audio: Node
 
 func _opening_due() -> bool:
@@ -1368,13 +1373,13 @@ func _opening_due() -> bool:
 	return flags.cinematic_flyin and not flying and flags._flag_cinematic == "" and first10 != null and first10.opening
 
 
-## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening
-## flyover on a first launch.
+## Camera loop: the fly-in down the street to the car (camera_shots.gd), a first launch's with its words and voice.
 func _fly_in() -> void:
 	if flags._flag_cinematic == "event":
 		_event_take()
 		return
 	var vehicle: Node3D = heli if flying else car
+	var ahead := -vehicle.global_transform.basis.z
 	# First scene items 6-7: the start's trams where the first frame wants them when the camera lands.
 	_first_scene_trams(CameraShots.OPEN_TIME if _opening_due() else CameraShots.FLY_TIME)
 	if _opening_due():
@@ -1382,18 +1387,11 @@ func _fly_in() -> void:
 		hud.visible = false
 		moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
 		_opening_audio = OpeningAudio.new()
-		_opening_audio.sounds = sfx
 		add_child(_opening_audio)
-		_opening_audio.start(radio)
-		# The morning (F, 2026-11-16): the city wakes up while the camera flies in. It loaded in the
-		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
-		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
-		tod.wake(CameraShots.OPEN_TIME)
-		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
-		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
-				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
+		_opening_audio.start(_news_report)
+		moments.opening(vehicle.global_position, ahead, cam_yaw, camera_pitch, _view_size,
+				PackedStringArray(OpeningAudio.landing()["place"]))
 		return
-	var ahead := -vehicle.global_transform.basis.z
 	moments.fly_in(vehicle.global_position, ahead, cam_yaw, camera_pitch, _view_size)
 
 
@@ -1421,10 +1419,9 @@ func _event_take() -> void:
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
 	print("opening: ended (%s)" % _what)
-	CameraShots.drop_opening(streamer)  # hunt B-22: a skip no longer keeps the flight's sectors wanted
-	tod.end_wake()  # a skip: the day comes in over a second
+	CameraShots.drop_opening(streamer)  # hunt B-22: a skip no longer keeps its sectors wanted
 	if _opening_audio != null:
-		_opening_audio.flight_ended()
+		_opening_audio.landed()
 	hud.visible = not flags.hide_hud
 	if first10 != null: first10.begin()
 	play_stats.opening_ended()
@@ -2763,7 +2760,7 @@ func _guide_start() -> void:
 
 ## A clear start (F 2026-12-14, build 21): the guided start goes onto the kerb lane of its road
 ## (lane_graph.gd kerb_spot) as soon as the lane graph is built in _build_world, before the traffic,
-## the flyover and the first frame shown; never between two lanes where the cars behind can't go round.
+## the opening and the first frame shown; never between two lanes where the cars behind can't go round.
 var _guided_start := false
 
 
