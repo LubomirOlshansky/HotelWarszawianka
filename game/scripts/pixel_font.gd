@@ -192,7 +192,7 @@ static func draw(img: Image, text: String, x: int, y: int, colour: Color) -> voi
 static func add_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vector3, down: Vector3,
 		px: float, colour: Color, part: float) -> void:
 	var n := down.cross(right).normalized()
-	if px < FineParts.THIN and FineParts.tools.has(st):
+	if px < FineParts.THIN and FineParts.splits(st):
 		st = FineParts.cell(origin)
 	each_pixel(text, 0, func(x: int, row: int) -> void:
 		var a := origin + right * (x * px) + down * (row * px)

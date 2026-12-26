@@ -41,7 +41,7 @@ static func obox(st: SurfaceTool, centre: Vector3, basis: Basis, size: Vector3, 
 	st.set_color(colour)
 	st.set_uv(Vector2(part, 0.0))
 	var fine: SurfaceTool = null  # a race set's thin faces (fine_parts.gd)
-	if not FineParts.tools.is_empty() and FineParts.tools.has(st) and size[size.min_axis_index()] < FineParts.THIN:
+	if size[size.min_axis_index()] < FineParts.THIN and FineParts.splits(st):
 		fine = FineParts.cell(centre)
 		fine.set_color(colour)
 		fine.set_uv(Vector2(part, 0.0))

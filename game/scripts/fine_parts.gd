@@ -14,12 +14,19 @@ const THIN := 0.14
 ## The squares' side (m): small enough that a cell's middle says how far it is, few enough to draw.
 const CELL := 48.0
 
-## The tools whose thin faces go into the cells. Empty outside a build, which is all the builders ask at a launch.
+## The tools whose thin faces go into the cells. Written and read on the main thread only (`splits`).
 static var tools: Dictionary[SurfaceTool, bool] = {}
+## A set is being built: outside of that this is all the builders ask.
+static var _open := false
 static var _cells: Dictionary[Vector2i, SurfaceTool] = {}
 
 
 static func begin() -> void:
+	_open = true
+	_clear()
+
+
+static func _clear() -> void:
 	tools.clear()
 	_cells.clear()
 
@@ -28,6 +35,12 @@ static func begin() -> void:
 static func split(st: SurfaceTool) -> SurfaceTool:
 	tools[st] = true
 	return st
+
+
+## Whether `st`'s thin faces go into the cells. The builders that ask also run on the thread that streams the city's sectors
+## (sector_streamer.gd), and that one must not look into `tools` while a set is adding to it; its tools are never named here.
+static func splits(st: SurfaceTool) -> bool:
+	return _open and OS.get_thread_caller_id() == OS.get_main_thread_id() and tools.has(st)
 
 
 ## The tool for a thin face at `at`.
@@ -44,7 +57,8 @@ static func cell(at: Vector3) -> SurfaceTool:
 static func end() -> Array[SurfaceTool]:
 	var out: Array[SurfaceTool] = []
 	out.assign(_cells.values())
-	begin()
+	_open = false
+	_clear()
 	return out
 
 
