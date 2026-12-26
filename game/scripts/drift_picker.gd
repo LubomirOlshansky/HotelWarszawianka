@@ -175,19 +175,20 @@ func ids() -> PackedStringArray:
 	return PackedStringArray(["start"]) if _back_id == "" else PackedStringArray(["start", _back_id])
 
 
-## A track's three goals in words, a star before each that is earned; with a run's points, how far it got.
+## A track's three goals in words, a star before each that is earned; with a run's points, how far it got towards those
+## still missing (an old star beside this run's lower number reads as a mistake).
 static func goals_text(ln: RefCounted, mask: int, sep := "     ", run: RefCounted = null) -> String:
 	var out := PackedStringArray()
 	for i in ln.goals.size():
-		out.append("%s %s" % ["★" if mask & (1 << i) else "☆", goal_text(ln, i, run)])
+		out.append("%s %s" % ["★" if mask & (1 << i) else "☆", goal_text(ln, i, null if mask & (1 << i) else run)])
 	return sep.join(out)
 
 
 static func goal_text(ln: RefCounted, i: int, run: RefCounted = null) -> String:
 	var goal: Array = ln.goals[i]
 	if str(goal[0]) == "points":
-		return "%s: %s" % [DriftUi.pick(ln.rival), DriftUi.num(int(goal[1]))]
-	return DriftUi.w("goal_" + str(goal[0])) % (str(int(goal[1])) if run == null else "%d / %d" % [DriftStars.has(goal, run), int(goal[1])])
+		return "%s: %s%s" % [DriftUi.pick(ln.rival), "" if run == null else DriftUi.num(DriftStars.has(goal, run)) + " / ", DriftUi.num(int(goal[1]))]
+	return DriftUi.w("goal_" + str(goal[0])) % (DriftUi.num(int(goal[1])) if run == null else "%s / %s" % [DriftUi.num(DriftStars.has(goal, run)), DriftUi.num(int(goal[1]))])
 
 
 func _process(_dt: float) -> void:

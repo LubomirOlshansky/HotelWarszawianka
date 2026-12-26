@@ -2,8 +2,9 @@ extends RefCounted
 ## The stadium's tracks as something to come back to (docs/plans/2026-12-26-drift-tracks.md), pure: each track of
 ## `game/data/drift_tracks.json` has three stars (its `goals`), each earned once, in any run that reached the finish.
 ## drift_event.gd asks here what a run earned and pays it, drift_picker.gd shows it.
-## A goal is [kind, how many]: "points", "zones" (ZONA and KLIP), "swings" (przekładki), "slide" (metres in one slide),
-## "yanks" (bends taken with the handbrake).
+## A goal is [kind, how many]: "reach" (points), "points" (the track's rival's), "swings" (the track's changes of sides
+## swung through), "chain" (those in one unbroken go), "slide" (metres in one slide), "yanks" (bends taken with the
+## handbrake). Easiest first: one most finished runs earn, the track's own trick, the rival.
 ## In the save (wallet.gd `keep`): the best run and the stars (a bit each) of a track, and "all of them, paid".
 
 const DriftLine := preload("res://scripts/drift_line.gd")
@@ -13,6 +14,9 @@ const ALL_ZL := 600
 const ALL_RESPECT := 100
 const ALL_KEY := "bokiem_all"
 const EACH := 3
+## Which of the goals is the trick (it counts live on the screen) and which the rival's.
+const TRICK := 1
+const RIVAL := 2
 
 
 static func run_key(track: String) -> String:
@@ -26,9 +30,9 @@ static func stars_key(track: String) -> String:
 ## How much of a goal this run has: a number to hold against the goal's.
 static func has(goal: Array, points: RefCounted) -> int:
 	match str(goal[0]):
-		"points": return roundi(points.total + points.pile)
-		"zones": return points.zones_hit.size()
-		"swings": return points.swings
+		"points", "reach": return roundi(points.total + points.pile)
+		"swings": return points.crossed.size()
+		"chain": return points.chain_best
 		"slide": return int(points.longest)
 		"yanks": return points.yanked.size()
 	return 0
