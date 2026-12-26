@@ -85,7 +85,6 @@ misjonarze_radna.md
 misjonarze_tyl.md
 moderna.md
 mpw.md
-msn.md
 narodzenia.md
 niecala7.md
 niepokalanego.md

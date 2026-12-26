@@ -407,7 +407,7 @@ const BUDGET := {
 	"pw_aerodynamiki": 1300,
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
-	"msn": 900,
+	"msn": 956,  # 796 measured + 20% for the framed openings, separate skylight banks and roof plant
 	# 2026-12-23 the whole works from F's photos, the 3D view and LoD2 heights (measured 19779): the two
 	# office blocks (finned floors, copper strips, terraces and crowns, ~12400), the row of old lane
 	# houses with their own roofs, the machine hall's lantern, the rolling hall, the food hall, the
@@ -795,7 +795,7 @@ const BUDGET := {
 	"branickich": 1500,
 	"archikatedra": 1200,  # 2026-12-24: the bell tower, the chapel and the roof vents
 	"sw_anna": 7800,  # 2026-11-26: the whole church (nave, presbytery, chapels, Loreto, monastery wing) and the bell tower rebuilt from photos and the 3D views (measured 7403)
-	"widok": 820,  # 2026-11-22 rebuilt from F's photos: two slabs, the core, soffit, roof plant (682 tris)
+	"widok": 1074,  # 895 measured + 20% for the framed podium, shaped copings and roof plant
 	"pzu": 900,
 	"jm": 1350,
 	"babka": 9000,  # 2026-12-23 (8971 tris) the balcony row on the avenue and the roof plant, an exception: five buildings in one site; v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts

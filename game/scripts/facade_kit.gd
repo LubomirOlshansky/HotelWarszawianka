@@ -1152,8 +1152,12 @@ func _parapet(ring: PackedVector2Array, y: float, height: float, col: Color) -> 
 ## at the cornice (base_y), the shaded inner face at the deck. 24 triangles.
 func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
 		stone: Color, coping: Color, thickness := 0.55) -> void:
-	var outer := _lrect(rect)
-	var inner := _lrect(rect, -thickness)
+	kit_roof_parapet_ring(_lrect(rect), _lrect(rect, -thickness), base_y, deck_y, top_y, stone, coping, true)
+
+
+## Coping along a shaped roof. A rectangular pair can use a single strip of matched corners.
+func kit_roof_parapet_ring(outer: PackedVector2Array, inner: PackedVector2Array,
+		base_y: float, deck_y: float, top_y: float, stone: Color, coping: Color, matched := false) -> void:
 	var keep := _mode
 	_mode = M_STONE
 	_prism(outer, base_y, top_y, stone, Color.TRANSPARENT)
@@ -1161,7 +1165,34 @@ func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
 		var a := inner[i]
 		var b := inner[(i + 1) % inner.size()]
 		_wall(a, b, deck_y, top_y, -_out(inner, a, b), stone.darkened(0.28))
-	_strip(inner, outer, top_y, coping)
+	if matched:
+		_strip(inner, outer, top_y, coping)
+	else:
+		_cap_holes(outer, [inner], top_y, coping)
+	_mode = keep
+
+
+## Silver grid skin with a measured bay count and a taller top storey. Map the physical
+## rows onto the existing S_GRID module (1.6 x 3.8 m) for office hours and sky reflections.
+func kit_grid_skin(u0: float, u1: float, y0: float, y1: float, bays: int, rows: int,
+		crown: float, glass: Color, top: float) -> void:
+	var keep := _mode
+	_mode = skin_use(S_GRID, Use.OFFICE)
+	var a := _w(u0, _face)
+	var b := _w(u1, _face)
+	var n := Vector3(_b.x, 0.0, _b.y)
+	var span := bays * 1.6
+	var bottom := Vector3(a.x, y0, a.y)
+	var bottom_end := Vector3(b.x, y0, b.y)
+	var head := Vector3(a.x, y1 - crown, a.y)
+	var head_end := Vector3(b.x, y1 - crown, b.y)
+	var course := rows * 3.8
+	_quad(bottom, bottom_end, head_end, head, n, glass, Vector2.ZERO, Vector2(span, 0.0),
+			Vector2(span, course), Vector2(0.0, course), top)
+	if crown > 0.0:
+		_quad(head, head_end, Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, glass,
+				Vector2(0.0, course), Vector2(span, course), Vector2(span, course + 3.8),
+				Vector2(0.0, course + 3.8), top)
 	_mode = keep
 
 
@@ -3677,12 +3708,13 @@ func kit_solar_rack(u0: float, u1: float, v0: float, v1: float, y: float, rows: 
 ## one backing plane, revealed between the panes. Selected cells can take lit glass.
 func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color, frame: Color,
 		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11,
-		all_lit := false, closed_mode := M_PAVILION + 0.96875) -> void:
+		all_lit := false, closed_mode := M_PAVILION + 0.96875, pane_gap := 0.025) -> void:
 	_kquad(u0, u1, cuts.front(), cuts.back(), _face + 0.03, frame)
 	var bay := (u1 - u0) / bays
 	var half_mullion := clampf(mullion * 0.5, 0.0, bay * 0.45)
 	var previous_mode := _mode
 	var normal := Vector3(_b.x, 0.0, _b.y)
+	var pane_face := _face + 0.03 + pane_gap
 	# Sample within the vision glass of both pavilion modes. The backing plane
 	# already draws the frame, so no shader mullion should divide a real pane.
 	for row in cuts.size() - 1:
@@ -3693,8 +3725,8 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 		var y1 := top - half_transom
 		for column in bays:
 			var x := u0 + bay * column
-			var a := _w(x + half_mullion, _face + 0.055)
-			var b := _w(x + bay - half_mullion, _face + 0.055)
+			var a := _w(x + half_mullion, pane_face)
+			var b := _w(x + bay - half_mullion, pane_face)
 			_mode = _reel_pane(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(a.x, y1, a.y),
 					lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode)
 			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),

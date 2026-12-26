@@ -8549,23 +8549,21 @@ func _poly_union_box(a: PackedVector2Array, b: PackedVector2Array) -> PackedVect
 	return u[0] if u.size() >= 1 else a
 
 
-## Widok Towers (Al. Jerozolimskie 44, 2021, 95 m), rebuilt from F's photos and night refs
-## (2026-11-22, refs/widok): not one box but two slabs of dark reflective glass in a white
-## aluminium grid, turned a little to each other, the north-west one to 95 m and the south-east
-## one lower (~84 m), with the circulation core between them as a recessed silver slot a storey
-## over the lower slab. The upper floors overhang a dark glass ground floor lit warm at night;
-## both roofs carry a white parapet and grey plant, red aviation lights on the high one; the
-## low podium wings keep their mapped shapes with a green roof on the Jerozolimskie corner.
+## Widok Towers, Al. Jerozolimskie 44. The finished west elevation shows a nearly continuous
+## roofline over the two angled slabs, with one taller glazing row and a recessed central slot.
+## The plant sits low behind thin silver copings. See docs/landmarks/specs/widok.md.
 const WIDOK_HIGH := 95.0
-const WIDOK_LOW := 84.0
-const WIDOK_CORE := 87.0
-const WIDOK_LIFT := 7.0                    ## the overhang's underside
-const WIDOK_GLASS := Color("#4f6878")      ## dark reflective glass (the article: black panes)
-const WIDOK_CORE_GLASS := Color("#93a1aa") ## the core's slot, silver
-const WIDOK_ROOF := Color("#c9ccce")
-const WIDOK_BASE := Color("#2e3a42")
+const WIDOK_LOW := 94.5
+const WIDOK_CORE := 94.0
+const WIDOK_LIFT := 7.0
+const WIDOK_COPING := 0.55
+const WIDOK_GLASS := Color("#365461")
+const WIDOK_CORE_GLASS := Color("#617883")
+const WIDOK_ROOF := Color("#bbb8b0")
+const WIDOK_BASE := Color("#596d72")
 const WIDOK_PODIUM := Color("#56656e")
 const WIDOK_GREEN := Color("#5d7247")
+const WIDOK_TERRACE := Color("#81785a")
 ## The slot's two edges on the map (the outline's notches, east and west).
 const WIDOK_SLOT_N := [Vector2(-750.2, 372.4), Vector2(-768.9, 378.5)]
 const WIDOK_SLOT_S := [Vector2(-749.4, 378.5), Vector2(-767.0, 383.3)]
@@ -8575,11 +8573,11 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var grid := skin_use(S_GRID, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var body := PackedVector2Array()
 	var base := PackedVector2Array()
+	var east_bay := PackedVector2Array()
+	var east_top := 0.0
 	for b in parts:
 		var poly := _pts(b["p"])
 		var h := float(b["h"])
@@ -8589,7 +8587,9 @@ func _build_widok(zone: PackedVector2Array) -> void:
 			body = poly if body.is_empty() else _widok_merge(body, poly)
 			continue
 		if h > 20.0:
-			continue  # a sliver of the core, built whole below
+			east_bay = poly
+			east_top = h
+			continue
 		if _box_of([poly]).size.length() < 3.0:
 			# the canopy's slim posts along the front
 			_prism(_circle(_centre(poly), 0.25, 8), g - 0.4, g + h, WIDOK_ROOF, WIDOK_ROOF, M_STONE, M_STONE)
@@ -8601,33 +8601,95 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	if body.size() < 3:
 		push_warning("landmarks: Widok Towers' mapped tower is missing")
 		return
-	# The ground floor under the overhang: dark glass a metre in, lit warm at night.
+	# The lit, framed shopfront runs are a metre back under the overhang.
 	if base.size() >= 3:
 		var lobby := Geometry2D.offset_polygon(base, -1.0)
-		_prism(lobby[0] if lobby.size() == 1 else base, g - 0.4, g + WIDOK_LIFT, WIDOK_BASE, none, M_PAVILION, M_STONE)
+		var ring := lobby[0] if lobby.size() == 1 else base
+		_prism(ring, g - 0.4, g + WIDOK_LIFT, WIDOK_BASE, Color.TRANSPARENT, M_PAVILION)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			if a.distance_to(b) < 4.0:
+				continue
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_face(0.03)
+			kit_curtain_grid(0.0, width, [g + 0.1, g + 3.7, g + WIDOK_LIFT], roundi(width / 2.8),
+					WIDOK_BASE, PAL_ALUMINIUM, [], M_PAVILION, 0.28, 0.3, true, M_PAVILION, 0.03)
 		_collide(base)
 	var n_side := _widok_half(WIDOK_SLOT_N[0], WIDOK_SLOT_N[1], true)
 	var s_side := _widok_half(WIDOK_SLOT_S[0], WIDOK_SLOT_S[1], false)
-	var high := _widok_cut(body, n_side)
-	var low := _widok_cut(body, s_side)
+	var high := _simplify(_widok_cut(body, n_side), 0.25)
+	var low := _simplify(_widok_cut(body, s_side), 0.25)
 	var core := _widok_cut(_widok_cut(body, _widok_half(WIDOK_SLOT_N[0], WIDOK_SLOT_N[1], false)),
 			_widok_half(WIDOK_SLOT_S[0], WIDOK_SLOT_S[1], true))
-	_soffit(body, g + WIDOK_LIFT, WIDOK_ROOF.darkened(0.3))
-	for slab: Array in [[high, WIDOK_HIGH, Vector2(16.0, 9.0)], [low, WIDOK_LOW, Vector2(11.0, 7.0)]]:
-		var poly: PackedVector2Array = slab[0]
-		if poly.size() < 3:
-			continue
-		var top := g + float(slab[1])
-		_prism(poly, g + WIDOK_LIFT, top, WIDOK_GLASS, WIDOK_ROOF, grid, M_STONE)
-		_tower_roof(poly, top, WIDOK_ROOF, slab[2])
+	_soffit(body, g + WIDOK_LIFT, PAL_ALUMINIUM.darkened(0.28))
+	_widok_shaft(high, WIDOK_HIGH, true)
+	_widok_shaft(low, WIDOK_LOW, false)
 	if core.size() >= 3:
-		var inset := Geometry2D.offset_polygon(core, -1.2, Geometry2D.JOIN_MITER)
-		var c: PackedVector2Array = inset[0] if inset.size() == 1 else core
+		# Inset the two exposed ends of the slot and keep it joined to both slabs.
+		var inset := Geometry2D.offset_polygon(body, -1.2, Geometry2D.JOIN_MITER)
+		var c := _widok_cut(core, inset[0]) if inset.size() == 1 else core
 		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
+	if east_bay.size() >= 3:
+		_prism(east_bay, g + 14.5, g + east_top - 0.4, WIDOK_GLASS, Color.TRANSPARENT, skin_use(S_GRID, Use.OFFICE))
+		_prism(east_bay, g + east_top - 0.4, g + east_top, PAL_ALUMINIUM, WIDOK_ROOF, M_STONE, M_STONE)
 	_collide(body)
 	if high.size() >= 3:
-		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH + 1.5
+		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH - WIDOK_COPING
 		_aviation(high, roof_y)
+
+
+## The measured broad fronts have separate bay counts. The short stepped returns each carry
+## one or two panes, and the internal faces of the slot continue the taller crown course.
+func _widok_shaft(poly: PackedVector2Array, height: float, north: bool) -> void:
+	if poly.size() < 3:
+		return
+	var deck := _g + height - WIDOK_COPING
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var out := _out(poly, a, b)
+		var width := kit_front_out(a, b, out)
+		var bays := 1 if width < 2.8 else 2
+		if width > 10.0:
+			if absf(out.x) > 0.72:
+				bays = (12 if north else 14) if out.x < 0.0 else (13 if north else 14)
+			else:
+				bays = (16 if north else 13) if (out.y < 0.0) == north else 12
+		kit_grid_skin(0.0, width, _g + WIDOK_LIFT, deck, bays, 24, 5.4, WIDOK_GLASS, 95.0)
+		if width > 10.0 and absf(out.x) <= 0.72 and (out.y < 0.0) == north:
+			var bay := width / bays
+			var middle := floorf(bays * 0.5)
+			var y := _g + WIDOK_LIFT + (deck - _g - WIDOK_LIFT - 5.4) * (16.0 / 24.0)
+			kit_shade(bay * (middle - 1.0), bay * (middle + 1.0), y, 4.6, PAL_DARK_STEEL, 0.06)
+	_cap(poly, deck, WIDOK_ROOF)
+	var inner := _largest(Geometry2D.offset_polygon(poly, -0.3, Geometry2D.JOIN_MITER))
+	if inner.size() >= 3:
+		kit_roof_parapet_ring(poly, inner, deck, deck, _g + height,
+				PAL_ALUMINIUM, PAL_ALUMINIUM.lightened(0.12))
+	_widok_plant(north, deck)
+
+
+## Low gravel-topped housings, rectangular duct runs and dark fan rows in the orthophoto.
+func _widok_plant(north: bool, deck: float) -> void:
+	var centre := Vector2(-764.2, 363.5) if north else Vector2(-756.8, 390.7)
+	var axis := Vector2(0.37, 0.93) if north else Vector2(0.24, 0.97)
+	kit_front(centre, centre + axis)
+	if north:
+		_lbox(-0.6, -2.1, 4.5, 2.6, deck, deck + 1.55, PAL_ALUMINIUM, M_STONE, WIDOK_ROOF.lightened(0.08))
+		_lbox(0.2, 3.6, 5.5, 1.3, deck, deck + 0.95, PAL_ROOF_PALE)
+		_lbox(-1.1, -5.4, 3.4, 0.85, deck, deck + 1.0, Color("#477884"))
+		for u: float in [-6.7, 5.4]:
+			_lbox(u, -1.8, 0.85, 3.5, deck, deck + 0.65, PAL_ROOF_PALE)
+			for v: float in [-4.2, -2.6, -1.0, 0.6]:
+				_cap(_circle(_w(u, v), 0.57, 8), deck + 0.71, PAL_DARK_STEEL)
+	else:
+		_lbox(-0.8, 0.0, 3.7, 3.3, deck, deck + 1.5, PAL_ALUMINIUM, M_STONE, WIDOK_ROOF.lightened(0.10))
+		_lbox(-5.3, 0.3, 0.6, 3.7, deck, deck + 0.8, PAL_ROOF_PALE)
+		_lbox(0.1, 4.2, 4.0, 0.6, deck, deck + 0.8, PAL_ROOF_PALE)
+		_cap(_rect(5.5, 0.0, 2.0, 5.8), deck + 0.06, WIDOK_TERRACE)
+		for u: float in [-2.6, -1.0, 0.6, 2.2]:
+			_cap(_circle(_w(u, -4.2), 0.60, 8), deck + 0.06, PAL_DARK_STEEL)
 
 
 ## The two outlines joined (the tower's mapped part and its overhanging strips).
