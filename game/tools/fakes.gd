@@ -871,6 +871,9 @@ class Wallet extends Node:
 ## play something else. A check that needs a slope, a shore or its own roofs writes a class that extends
 ## this one with those functions only; they must take the game's arguments (check_fakes.gd A and B).
 class FlatMap extends Node3D:
+	## The ground's material, which main.gd hands to what paints on it.
+	var flat_material: ShaderMaterial
+
 	## What `roof_height` answers: far under everything, so no point is under a roof (-INF for a check whose
 	## map said so).
 	var roof_level := -1000.0

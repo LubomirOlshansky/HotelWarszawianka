@@ -2,12 +2,15 @@ extends SceneTree
 ## A sector is the same whatever was built before it (docs/DEMO.md 2.4; the streamer builds them in
 ## whatever order the car drives, bake_city.gd in index order).
 ##
-## Builds every sector from its file twice, with two fresh builders: in index order and in reverse
-## order, and compares each sector's meshes, MultiMeshes and collider faces (the same hashes as
+## Builds every sector from its file three times: in index order, in reverse order, and with the builder
+## put back to its state before the first sector each time (`clean`), and compares each sector's meshes, MultiMeshes and collider faces (the same hashes as
 ## check_streaming.gd's identity part, but per sector, so a difference names the sector that
 ## changed). A difference means `build_sector` reads state an earlier sector left behind.
-## The reverse order is built by a second copy of this script beside the first (`--reverse-to=FILE`, started
-## here): one after the other the two took 24 to 40 min on a CI runner and grew with every new place
+## The clean build is there because the two orders alone agree on whatever the first sector spoils for all
+## the others: only a corner of the map was ever built by a fresh builder, so the houses of Dobra, Tamka and
+## Nowy Świat stood without their fronts in both orders, and in the baked city, and this said OK (2026-12-26).
+## The reverse and the clean builds are made by two more copies of this script beside the first
+## (`--reverse-to=FILE`, `--clean-to=FILE`, started here): one after the other two orders took 24 to 40 min on a CI runner and grew with every new place
 ## (2026-12-25, stopped at the nightly's 2400 s limit).
 ## `--dump=FILE` also writes every sector's hashes (index order) as JSON, to diff two builds of the code.
 ## Needs a renderer and the sector split (tools/bake_sectors.py): a window opens.
@@ -39,13 +42,12 @@ func _run() -> void:
 			_save(a.trim_prefix("--reverse-to="), _build_all(index, rev_keys))
 			quit(0)
 			return
-	var rev_file := OS.get_user_data_dir().path_join("sector_order_reverse_%d.bin" % OS.get_process_id())
-	var args := PackedStringArray(["--path", ProjectSettings.globalize_path("res://"), "--resolution", "320x180", "--audio-driver", "Dummy",
-			"--script", "res://tools/check_sector_order.gd", "--", "--reverse-to=" + rev_file])
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--sectors="):
-			args.append(a)
-	var twin_pid := OS.create_process(OS.get_executable_path(), args)
+		if a.begins_with("--clean-to="):
+			_save(a.trim_prefix("--clean-to="), _build_all(index, keys, true))
+			quit(0)
+			return
+	var rev_twin := _start_twin("reverse")
+	var clean_twin := _start_twin("clean")
 	var fwd := _build_all(index, keys)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dump="):
@@ -53,18 +55,30 @@ func _run() -> void:
 			var f := FileAccess.open(a.trim_prefix("--dump="), FileAccess.WRITE)
 			f.store_string(JSON.stringify(fwd, "", true))
 			f.close()
-	while twin_pid > 0 and OS.is_process_running(twin_pid):
-		OS.delay_msec(200)
-	var rev := _load(rev_file)
-	var bad := 0
-	var order_only := 0
-	if keys.is_empty() or fwd.size() != keys.size() or rev.size() != keys.size():
-		print("check_sector_order: FAIL (built %d and %d of %d sectors)" % [fwd.size(), rev.size(), keys.size()])
+	var rev := _finish_twin(rev_twin)
+	var clean := _finish_twin(clean_twin)
+	if keys.is_empty() or fwd.size() != keys.size() or rev.size() != keys.size() or clean.size() != keys.size():
+		print("check_sector_order: FAIL (built %d, %d and %d of %d sectors)" % [fwd.size(), rev.size(), clean.size(), keys.size()])
 		quit(1)
 		return
+	var bad := {}
+	var order_only := _compare(fwd, rev, "in reverse order", verbose, bad)
+	order_only += _compare(fwd, clean, "by a clean builder", verbose, bad)
+	if bad.is_empty():
+		print("check_sector_order: OK (%d sectors, index order, reverse order and a clean builder give the same geometry; %d meshes differ in triangle order only)" % [keys.size(), order_only])
+		quit(0)
+	else:
+		print("check_sector_order: FAIL (%d of %d sectors depend on what was built before them)" % [bad.size(), keys.size()])
+		quit(1)
+
+
+## Compares two builds' hashes, prints the sectors that differ and adds them to `bad`; the number of meshes
+## that differ in triangle order only.
+func _compare(fwd: Dictionary, other: Dictionary, how: String, verbose: bool, bad: Dictionary) -> int:
+	var order_only := 0
 	for k in fwd:
 		var a: Dictionary = fwd[k]
-		var b: Dictionary = rev.get(k, {})
+		var b: Dictionary = other.get(k, {})
 		var diff := 0
 		for item: String in a:
 			if b.has(item) and a[item] == b[item]:
@@ -81,19 +95,32 @@ func _run() -> void:
 					continue
 			diff += 1
 			if verbose:
-				print("  sector %s: %s differs: %s vs %s" % [k, item, a[item], b.get(item)])
+				print("  sector %s: %s differs: %s vs %s %s" % [k, item, a[item], b.get(item), how])
 		for item in b:
 			if not a.has(item):
 				diff += 1
 		if diff > 0:
-			bad += 1
-			print("  sector %s: %d meshes, MultiMeshes or collider sets differ by build order" % [k, diff])
-	if bad == 0:
-		print("check_sector_order: OK (%d sectors, forward and reverse order give the same geometry; %d meshes differ in triangle order only)" % [keys.size(), order_only])
-		quit(0)
-	else:
-		print("check_sector_order: FAIL (%d of %d sectors depend on the build order)" % [bad, keys.size()])
-		quit(1)
+			bad[k] = true
+			print("  sector %s: %d meshes, MultiMeshes or collider sets differ when built %s" % [k, diff, how])
+	return order_only
+
+
+## Starts a copy of this script that makes the build `kind` ("reverse" or "clean"): [pid, its file].
+func _start_twin(kind: String) -> Array:
+	var file := OS.get_user_data_dir().path_join("sector_order_%s_%d.bin" % [kind, OS.get_process_id()])
+	var args := PackedStringArray(["--path", ProjectSettings.globalize_path("res://"), "--resolution", "320x180", "--audio-driver", "Dummy",
+			"--script", "res://tools/check_sector_order.gd", "--", "--%s-to=%s" % [kind, file]])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sectors="):
+			args.append(a)
+	return [OS.create_process(OS.get_executable_path(), args), file]
+
+
+## Waits for a copy and reads what it built.
+func _finish_twin(twin: Array) -> Dictionary:
+	while int(twin[0]) > 0 and OS.is_process_running(twin[0]):
+		OS.delay_msec(200)
+	return _load(twin[1])
 
 
 ## Written whole and renamed, so a copy that died half way leaves no file and the check fails.
@@ -104,7 +131,7 @@ func _save(path: String, built: Dictionary) -> void:
 	DirAccess.rename_absolute(path + ".part", path)
 
 
-## What the reverse build saved, empty when it saved nothing.
+## What a copy saved, empty when it saved nothing.
 func _load(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
@@ -115,18 +142,58 @@ func _load(path: String) -> Dictionary:
 	return built
 
 
-## sector key -> {item: [count, hash]}; a fresh builder, the sectors built in `order`.
-func _build_all(index: Dictionary, order: Array) -> Dictionary:
+## sector key -> {item: [count, hash]}; a fresh builder, the sectors built in `order`. With `clean` the
+## builder is put back to its state before the first sector ahead of each one (a fresh builder per sector
+## would cost its whole set-up, over ten seconds, 120 times).
+func _build_all(index: Dictionary, order: Array, clean := false) -> Dictionary:
 	var parts: Node3D = MapBuilder.new()
 	root.add_child(parts)
 	parts.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
+	var state: Array = _snapshot(parts) if clean else []
 	var out := {}
 	for k: Array in order:
+		_restore(state)
 		var sector: Node3D = parts.build_sector(Vector2i(int(k[0]), int(k[1])))
 		parts.add_child(sector)
 		out["%d_%d" % [int(k[0]), int(k[1])]] = _collect(sector, parts)
+		sector.free()  # three copies of the whole city at once ran a 16 GB machine out of memory
 	parts.free()
 	return out
+
+
+## The script variables of the builder and of the scripted helpers it holds, as they are now:
+## [[object, name, value, hash]]. An object a variable points to is not copied, its own variables are.
+## Static variables are not in it; the reverse order covers those.
+func _snapshot(builder: Object) -> Array:
+	var state := []
+	var seen := {}
+	var queue: Array[Object] = [builder]
+	while not queue.is_empty():
+		var o: Object = queue.pop_back()
+		if seen.has(o.get_instance_id()):
+			continue
+		seen[o.get_instance_id()] = true
+		for p in o.get_property_list():
+			if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+				continue
+			var v: Variant = o.get(p["name"])
+			if v is RefCounted and not v is Resource and (v as RefCounted).get_script() != null:
+				queue.append(v)
+			var copy: Variant = v
+			if v is Array or v is Dictionary:
+				copy = v.duplicate(true)
+			state.append([o, p["name"], copy, hash(v)])
+	return state
+
+
+## Puts back every variable that is no longer what `_snapshot` saw.
+func _restore(state: Array) -> void:
+	for s: Array in state:
+		var o: Object = s[0]
+		if hash(o.get(s[1])) == s[3]:
+			continue
+		var v: Variant = s[2]
+		o.set(s[1], v.duplicate(true) if v is Array or v is Dictionary else v)
 
 
 func _collect(node: Node, builder: Node3D) -> Dictionary:

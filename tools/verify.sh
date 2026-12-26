@@ -1419,6 +1419,16 @@ for s in $want; do
 				0) row PASS "reel traffic" $secs "reel_traffic: OK" ;;
 				*) row FAIL "reel traffic" $secs "$(grep -m1 -vE 'selftest OK' $logs/reeltraffic.log) ($logs/reeltraffic.log)" ;;
 			esac ;;
+		# The gate before F sees a reel (2026-12-26): its own test, with a car that is taken away in the picture.
+		reelcheck)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/reel_check.py --selftest > $logs/reelcheck.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "reel check" $secs "reel_check: OK" ;;
+				*) row FAIL "reel check" $secs "$(tail -1 $logs/reelcheck.log) ($logs/reelcheck.log)" ;;
+			esac ;;
 		# Map north (2026-10-31): nothing of the map where the map isn't (its bounds without the
 		# corner left `outside`), every sector on the map (tools/check_outline.py O1-O5; O6, dead
 		# ends on the extension's edge, reported).
@@ -2508,7 +2518,7 @@ for s in $want; do
 		# Loop 10a: where a car can get into the water (whole map), and the game's tow decisions.
 		water) check water '^check_water:' --script res://tools/check_water.gd ;;
 		water-prebuilt) skip_prebuilt water-prebuilt || check water-prebuilt '^check_water:' --script res://tools/check_water.gd -- --prebuilt ;;
-		# 2026-11-14: a sector is the same whatever was built before it (forward and reverse order, ~10 min with a window).
+		# 2026-11-14: a sector is the same whatever was built before it (forward order, reverse order and a clean builder, three runs side by side).
 		sectororder) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown sectororder '^check_sector_order:' --script res://tools/check_sector_order.gd ;;
 		# Loop 3c: the sectors are the whole city (meshes, pixels at 10 spots), streaming misses nothing.
 		# The loading fix (2026-10-31): seven passes now, ~13 min: at least 25 min before it's stopped.

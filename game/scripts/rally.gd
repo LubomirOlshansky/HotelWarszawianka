@@ -7,7 +7,7 @@ extends "res://scripts/closed_race.gd"
 ## barrel puts on.
 ##
 ## Nothing is paid. Saved: `wallet.keep.rally`, {stage: {"v": version, "behind": s, "above": s}}, written once at the finish.
-## In the street only with DEV's "Races on the map", as the closed races.
+## In the street for whom FOR_ALL says.
 ##
 ## However it ends (`_ended`) the player has their own car back, standing at the start.
 ##
@@ -21,20 +21,32 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 
 const CAR := "rajdowka"
 const KEEP := "rally"
-## A barrel touched costs this, a clean slide gives this (s); so many bends count, and one slide round each barrel.
+## True: the rally is every player's once the opening is done (F 2026-12-26: after a phone speed test). False: only with DEV's
+## "Races on the map", as the closed races.
+const FOR_ALL := false
+## A barrel touched costs this, a clean slide gives this (s); so many bends count between
+## two barrels (so the way down has its own to win), and one slide round each barrel.
 const HIT_COST := 3.0
 const STAR_GAIN := 1.0
-const BEND_STARS := 4
+const BEND_STARS := 3
 ## A slide counts after this long over the angle of a slide (s); round a barrel for this share of the circle.
 const STAR_S := 0.8
+## ... and only on the way: turning on the spot wins nothing (m).
+const STAR_M := 7.0
 const ROUND_SHARE := 0.55
 ## The car and the barrel: half its sides and the drum with its tyres (m).
 const TOUCH := Vector2(1.3, 2.35)
+## Between two frames it is looked for every TOUCH_STEP m; further than TOUCH_JUMP m apart the car was put there.
+const TOUCH_STEP := 0.4
+const TOUCH_JUMP := 6.0
 ## A bend's sign comes this long before it (s), at least and at most so many metres; it goes once the car is this far in.
 const SIGN_S := 2.3
 const SIGN_M := Vector2(18.0, 55.0)
 const SIGN_PAST := 7.0
 const BARREL_M := 60.0
+## The speed a circle is entered at (m/s); faster, the sign says BRAKE this long (s) before the brake has to be on.
+const ROUND_V := 11.5
+const BRAKE_S := 0.7
 ## Round a barrel the camera looks along the circle and this much into it (degrees), and so on for this long after (s).
 const ROUND_IN := 16.0
 const ROUND_AFTER := 0.45
@@ -49,8 +61,10 @@ const SCRAPE_V := 6.0
 const MISS_T := 0.9
 const ASTRAY_M := 7.0
 const ASTRAY_T := 1.2
-## Parked cars this near the way, or the ring's fence and its people, are away for the run (m).
+## Parked cars this near the way, or the ring's fence and its people, are away for the run (m); those up to BAY_SEEN off it
+## stand there as they look from the road (rally_scene.gd `park`): the town's own are made for the view from above.
 const BAY_ROOM := 3.4
+const BAY_SEEN := 55.0
 const RING_ROOM := 9.5
 const OTHER_SCENES: Array[StringName] = [&"karowa_wedding", &"karowa_piano"]
 
@@ -66,6 +80,8 @@ var _sign: RallySign
 var _hit_now := false
 var _slide_t := 0.0
 var _slide_paid := false
+## Where the slide being judged began (m of the stage).
+var _slide_from := 0.0
 var _round_slid := 0.0
 var _round_hit := false
 var _after := 0.0
@@ -75,7 +91,8 @@ var _word_t := 0.0
 var _miss_t := 0.0
 var _astray_t := 0.0
 var _hint := ["", ""]
-var _drawn: Array[Array] = [[], []]
+var _drawn: Array[Array] = [[], [], [], []]
+var _braked := false
 
 
 func install(ctx: GameCtx) -> bool:
@@ -117,6 +134,10 @@ func _name_it() -> void:
 	tag = "rally"
 
 
+func _spots_on() -> bool:
+	return bool(opening_settled.call()) if FOR_ALL else super()
+
+
 func _table() -> Array:
 	return RallyStage.stage_table()
 
@@ -151,6 +172,10 @@ func _offer_card() -> Dictionary:
 		for i in 2:
 			body[i] += "\n" + str(w[i]) % clock_words(had)
 	return {"title": [str(head[0]) % str(name[0]).to_upper(), str(head[1]) % str(name[1]).to_upper()], "body": body}
+
+
+func _sketch_spots(lap: ClosedCourse) -> Array:
+	return (lap as RallyStage).donuts.map(func(d: RallyStage.Donut) -> Array: return [d.at, d.colour])
 
 
 ## The kept best time on this stage as it is laid now (s), INF: none.
@@ -208,6 +233,7 @@ func _set_grid() -> bool:
 	resets = 0
 	race_t = 0.0
 	_hit_now = false
+	_touch_from = Vector2.INF
 	_slide_t = 0.0
 	_slide_paid = false
 	_round_slid = 0.0
@@ -247,7 +273,13 @@ func _close_town() -> void:
 		return
 	super()
 	if _soft != null:
-		_soft.keep_clear(_in_the_way)
+		_scene.unpark()
+		_way_box = Rect2(way.way[0], Vector2.ZERO)
+		for p in way.way:
+			_way_box = _way_box.expand(p)
+		_soft.keep_clear(func(p: Vector2) -> bool: return _way_off(p) < BAY_SEEN, func(bay: Transform3D) -> void:
+			if not _in_the_way(Vector2(bay.origin.x, bay.origin.z)):
+				_scene.park(bay))
 	_hold_scenes(true)
 
 
@@ -264,6 +296,18 @@ func _hold_scenes(on: bool) -> void:
 	if is_inside_tree():
 		for id in OTHER_SCENES:
 			get_tree().call_group("place_scenes", "hold", id, on)
+
+
+var _way_box := Rect2()
+
+## How far `p` is off the middle of the way (m); INF: far.
+func _way_off(p: Vector2) -> float:
+	if not _way_box.grow(BAY_SEEN).has_point(p):
+		return INF
+	var least := INF
+	for i in range(0, way.way.size(), 4):
+		least = minf(least, p.distance_squared_to(way.way[i]))
+	return sqrt(least)
 
 
 ## A parked car at `p` stands on the stage.
@@ -316,7 +360,10 @@ func _race_frame(dt: float) -> void:
 	_touch_barrels(circle)
 	_judge(dt, circle, said == "round", v)
 	if said == "round":
-		_round_done()
+		_round_done(circle)
+	if _count == COUNT_FROM:
+		_count = COUNT_FROM + 1
+		_scene.blow()
 	if _count >= 0 and _stage_t > GO_SHOWN:
 		_count = -1
 		hud.hide_banner()
@@ -346,13 +393,14 @@ func _care(dt: float) -> void:
 		return
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var gone := way.missed(way.donut_now(), p)
+	var word := "missed_more" if gone and way.donut_now().wound > TAU * 0.5 else "missed"
 	if gone and _miss_t == 0.0:
-		_tell("missed")
+		_tell(word)
 	_miss_t = _miss_t + dt if gone else 0.0
 	_astray_t = _astray_t + dt if not gone and way.from_loop(p) > ASTRAY_M else 0.0
 	if _miss_t > MISS_T or _astray_t > ASTRAY_T:
 		_reset()
-		_tell("missed" if gone else "astray")
+		_tell(word if gone else "astray")
 	elif not gone:
 		super(dt)
 
@@ -360,14 +408,13 @@ func _care(dt: float) -> void:
 ## A barrel touched: it falls over, and it costs, once a visit.
 func _touch_barrels(circle: RallyStage.Donut) -> void:
 	var on := false
+	var here := Vector2(car.global_position.x, car.global_position.z)
 	for i in way.donuts.size():
 		var d := way.donuts[i]
 		var y := way.ys[way._i(d.from + 1.0)]
 		if absf(car.global_position.y - y) > 2.5:
 			continue
-		var off := Vector2(car.global_position.x, car.global_position.z) - d.at
-		var nose := RallyDrive.ahead(car.rotation.y)
-		if absf(off.dot(nose)) > TOUCH.y or absf(off.dot(Vector2(-nose.y, nose.x))) > TOUCH.x:
+		if not _touched(d.at, here):
 			continue
 		on = true
 		if _hit_now:
@@ -381,11 +428,26 @@ func _touch_barrels(circle: RallyStage.Donut) -> void:
 			hits += 1
 			_tell("hit")
 	_hit_now = on
+	_touch_from = here
+
+
+## The car's outline came over `p` somewhere between the last frame's place and `here`: a slow phone's frames lie far apart.
+func _touched(p: Vector2, here: Vector2) -> bool:
+	var from := _touch_from if _touch_from != Vector2.INF and _touch_from.distance_to(here) < TOUCH_JUMP else here
+	var nose := RallyDrive.ahead(car.rotation.y)
+	var n := maxi(ceili(from.distance_to(here) / TOUCH_STEP), 1)
+	for k in n:
+		var off := here.lerp(from, float(k) / n) - p
+		if absf(off.dot(nose)) < TOUCH.y and absf(off.dot(Vector2(-nose.y, nose.x))) < TOUCH.x:
+			return true
+	return false
 
 
 ## The slides: a clean one through a bend, and the circle driven sideways.
 func _judge(dt: float, circle: RallyStage.Donut, round_done: bool, v: float) -> void:
 	var sliding: bool = v > 5.0 and absf(_drive.slip) > RallyDrive.SLIDING
+	if sliding:
+		_scene.smoke.slide(car.global_transform, v, dt)
 	_cheer_in -= dt
 	if sliding and _cheer_in <= 0.0 and _fans_near():
 		_cheer_in = CHEER_GAP
@@ -401,27 +463,35 @@ func _judge(dt: float, circle: RallyStage.Donut, round_done: bool, v: float) -> 
 				_tell("round")
 			_round_slid = 0.0
 			_round_hit = false
-		_slide_t = 0.0
+		_no_slide()
 		return
 	if sliding and car._contact <= 0.0:
+		if _slide_t == 0.0:
+			_slide_from = way.at
 		_slide_t += dt
-		if _slide_t > STAR_S and not _slide_paid and slides < BEND_STARS:
+		if _slide_t > STAR_S and way.at - _slide_from > STAR_M and not _slide_paid and slides < BEND_STARS:
 			_slide_paid = true
 			slides += 1
 			stars += 1
 			_tell("star")
 	elif not sliding and _slide_t > 0.0 or car._contact > 0.0:
-		_slide_t = 0.0
-		_slide_paid = false
+		_no_slide()
+
+
+## The next slide counts from nothing.
+func _no_slide() -> void:
+	_slide_t = 0.0
+	_slide_paid = false
 
 
 func _fans_near() -> bool:
 	return _scene.fans_near(car.global_position, FANS_NEAR)
 
 
-func _round_done() -> void:
+func _round_done(d: RallyStage.Donut) -> void:
 	_after = ROUND_AFTER
-	_after_look = _look()
+	_after_look = _look_round(d)
+	slides = 0
 	hud.cue("checkpoint")
 
 
@@ -437,8 +507,11 @@ func _tell(key: String) -> void:
 func _point(v: float) -> void:
 	var d := way.donut_now()
 	_sign.pt = float(hud.pt) if "pt" in hud else 1.0  # (the phone's size is known only once the HUD is laid out)
+	if hud.pill_shown(pill):
+		_sign.hide_sign()  # BACK ON ROAD stands in its place
+		return
 	if d != null:
-		_sign.circle(absf(d.wound) / (d.angle - RallyStage.WIND_SPARE)) if d.last != Vector2.INF and absf(d.wound) > 0.2 and _miss_t == 0.0 else _sign.barrel(Lang.pick(_say("barrel")[0], _say("barrel")[1]))
+		_sign.circle(d.wound / (d.angle - RallyStage.WIND_SPARE)) if d.last != Vector2.INF and d.wound > 0.2 and _miss_t == 0.0 else _barrel_next(d, v)
 		return
 	if _after > 0.0:
 		_sign.leave()
@@ -450,7 +523,7 @@ func _point(v: float) -> void:
 	for o in way.donuts:
 		if not o.done:
 			if o.from - way.at < minf(far * 1.3, BARREL_M) and not way.notes.any(func(n: Dictionary) -> bool: return n["at"] > way.at - SIGN_PAST and n["at"] < o.from):
-				_sign.barrel(Lang.pick(_say("barrel")[0], _say("barrel")[1]))
+				_barrel_next(o, v)
 				return
 			break
 	for n in way.notes:
@@ -463,12 +536,40 @@ func _point(v: float) -> void:
 	_sign.hide_sign()
 
 
+## Barrel `d` is next: how many times round, or, while the car comes too fast for the circle, BRAKE.
+func _barrel_next(d: RallyStage.Donut, v: float) -> void:
+	var brake := v > ROUND_V + 1.5 and d.from - way.at < (v * v - ROUND_V * ROUND_V) / (2.0 * RallyDrive.BRAKE) + v * BRAKE_S
+	if brake and not _braked:
+		hud.cue("count")
+	_braked = brake
+	var w := _say("brake")
+	_sign.barrel(Lang.pick(str(w[0]), str(w[1])) if brake else _barrel_words(d), brake)
+
+
+## What the sign before a barrel says: how many times round.
+func _barrel_words(d: RallyStage.Donut) -> String:
+	var w := _say("barrel_more" if d.angle > TAU * 1.25 else "barrel")
+	return Lang.pick(str(w[0]), str(w[1]))
+
+
 func _show_status() -> void:
 	if _word_t <= 0.0:
 		_hint = ["", ""]
 	var off := hits * HIT_COST - stars * STAR_GAIN
 	var extra := "" if off == 0.0 else ("%s%d s" % ["+" if off > 0.0 else "−", absi(roundi(off))])
-	status(Lang.pick(str(way.name[0]), str(way.name[1])).to_upper(), clock_words(race_t), extra, _hint, clampf(way.at / way.finish_at, 0.0, 1.0), GOLD, "", {}, true)
+	var now := maxf(race_t + off, 0.0)
+	status(_goal(now), clock_words(now), extra, _hint, clampf(way.at / way.finish_at, 0.0, 1.0), GOLD, "", {}, true)
+
+
+## The panel's head: the best medal still within reach and its time, against the clock beside it (which already holds the
+## seconds won and lost), so the one rule stands on the screen; past all three, the street's name.
+func _goal(now: float) -> String:
+	var medal := medal_of(now)
+	if medal == 0:
+		return Lang.pick(str(way.name[0]), str(way.name[1])).to_upper()
+	var word := _say("medal_%d" % medal)
+	var secs := roundi(float(way.medals[1 if _from_above else 0][medal - 1]))
+	return "%s %d:%02d" % [Lang.pick(str(word[0]), str(word[1])), secs / 60, secs % 60]
 
 
 func _look() -> float:
@@ -478,11 +579,16 @@ func _look() -> float:
 	if _miss_t > 0.0:
 		return rad_to_deg(car.rotation.y)
 	if d != null and d.last != Vector2.INF:
-		var t := _round_way(d)
-		return rad_to_deg(atan2(-t.x, -t.y)) + ROUND_IN
+		return _look_round(d)
 	if _after > 0.0:
 		return _after_look
 	return super()
+
+
+## Along the circle and a little into it.
+func _look_round(d: RallyStage.Donut) -> float:
+	var t := _round_way(d)
+	return rad_to_deg(atan2(-t.x, -t.y)) + ROUND_IN
 
 
 func _way(along: float) -> float:
@@ -498,6 +604,8 @@ func _reset() -> void:
 	_wrong_t = 0.0
 	_miss_t = 0.0
 	_astray_t = 0.0
+	_no_slide()
+	_touch_from = Vector2.INF
 	_veil.modulate.a = 1.0
 	_veil_on(0.0)
 	var d := way.donut_now()
@@ -505,25 +613,29 @@ func _reset() -> void:
 		way.unwind(d)
 		_good_at = way.at
 		_round_slid = 0.0
+		_round_hit = false  # a new visit: a barrel touched costs again, a clean circle pays again
 	_put_car(way.pose(way.spot(_good_at)))
 	_log("reset %d at %.0f m" % [resets, _good_at])
 
 
-## A test run's log: what a frame draws along the stage, printed at the finish (`:look:0`: the same without the stage's look).
-func _measure(_dt: float) -> void:
+## A test run's log: what a frame draws and takes along the stage (the GPU's time only with --probe or --bench), printed at the finish (`:look:0`: the same without the stage's look).
+func _measure(dt: float) -> void:
 	if Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) == 0:
 		return  # a frame the play-test tool did not draw
 	_drawn[0].append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_drawn[1].append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)
+	_drawn[2].append(dt * 1000.0)
+	_drawn[3].append(RenderingServer.viewport_get_measured_render_time_gpu(car.get_viewport().get_viewport_rid()))
 
 
 func _measured() -> void:
 	var n: int = _drawn[0].size()
 	if n > 10:
-		_drawn[0].sort()
-		_drawn[1].sort()
+		for list: Array in _drawn:
+			list.sort()
 		_log("drawn%s: %d calls (most %d), %dk triangles (most %dk)" % ["" if _dressed else ", bare", _drawn[0][n / 2], _drawn[0][n - 1], _drawn[1][n / 2], _drawn[1][n - 1]])
-	_drawn = [[], []]
+		_log("cost: %d frames, %.1f ms middle, %.1f ms slowest in a hundred, %.1f ms the slowest, GPU %.2f ms" % [n, _drawn[2][n / 2], _drawn[2][n * 99 / 100], _drawn[2][n - 1], _drawn[3][n / 2]])
+	_drawn = [[], [], [], []]
 
 
 ## The test's driver holds the wheel after main.gd has set the car's inputs.
@@ -544,6 +656,9 @@ func total() -> float:
 
 
 var race_t_home := 0.0
+## The best before this run.
+var _had := INF
+var _touch_from := Vector2.INF
 
 
 ## 1 gold, 2 silver, 3 bronze, 0 none.
@@ -557,6 +672,9 @@ func medal_of(t: float) -> int:
 
 func _over_line() -> void:
 	race_t_home = race_t
+	_had = best(_from_above)
+	if total() < _had:
+		_keep_best(total())  # at the line: the game can be closed before the card
 	_measured()
 	_go_to(Stage.HOME)
 	_clear_race()
@@ -575,10 +693,8 @@ func _result(_late: bool) -> void:
 	_clear_race()
 	var t := total()
 	var medal := medal_of(t)
-	var had := best(_from_above)
+	var had := _had
 	var record := t < had
-	if record:
-		_keep_best(t)
 	var head := _say("medal_%d" % medal)
 	var body: Array[String] = ["", ""]
 	for i in 2:

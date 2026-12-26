@@ -382,20 +382,24 @@ func set_soft(on: bool) -> int:
 ## `hits` ((Vector2) -> bool) says yes is drawn or hit, also in a sector that comes in later and after the fences' setting is
 ## turned over. With the fences hard a sector's parked cars are one solid, so all of that sector's let a car through
 ## meanwhile. One at a time; `keep_clear(Callable())` puts every car back in its bay.
-func keep_clear(hits: Callable) -> void:
+## `gone` ((Transform3D) -> void, optional) is told the bay of each, so that something else can stand there.
+func keep_clear(hits: Callable, gone := Callable()) -> void:
 	for slot: Array in _cleared.get("slots", []):
 		if is_instance_valid(slot[0]):
 			_set_parked_slot_transform(slot[0], slot[1], slot[2])
 	for p: Parked in _cleared.get("cars", []):
 		p.hidden = p.state == TOWED
 		_show(p)
+	for guard: Array in _cleared.get("guards", []):
+		if is_instance_valid(guard[0]):
+			(guard[0] as CollisionObject3D).collision_layer = guard[1]
 	_cleared = {}
 	for root: Node3D in _roots.values():
 		if is_instance_valid(root) and no_soft:
 			cars_hard(root, true, Rect2())
 	if not hits.is_valid():
 		return
-	_cleared = {"hits": hits, "slots": [], "cars": []}
+	_cleared = {"hits": hits, "gone": gone, "slots": [], "cars": [], "guards": []}
 	for root: Node3D in _roots.values():
 		if is_instance_valid(root):
 			_clear_root(root)
@@ -403,12 +407,27 @@ func keep_clear(hits: Callable) -> void:
 
 ## `keep_clear` on one sector.
 func _clear_root(root: Node3D) -> void:
-	var list: PackedFloat64Array = (root.get_meta(&"soft_cars", {}) as Dictionary).get("cars", PackedFloat64Array())
+	var lists: Dictionary = root.get_meta(&"soft_cars", {})
+	var found := _clear_list(root, lists.get("cars", PackedFloat64Array()))
+	var guarded := _clear_list(root, lists.get("guard", PackedFloat64Array()))
+	if found and no_soft or guarded and no_soft:
+		cars_hard(root, false, Rect2())
+	if guarded:  # those by a landmark are one hard body in either setting
+		var guard := root.get_node_or_null(^"SoftHard_parked") as CollisionObject3D
+		if guard != null and guard.collision_layer != 0:
+			(_cleared["guards"] as Array).append([guard, guard.collision_layer])
+			guard.collision_layer = 0
+
+
+## `_clear_root` on one of its lists; whether any of its cars is away.
+func _clear_list(root: Node3D, list: PackedFloat64Array) -> bool:
 	var found := false
 	for o in range(0, list.size(), MapBuilder.CAR_STRIDE):
 		if list[o + 4] < 0.5 or not bool((_cleared["hits"] as Callable).call(Vector2(list[o], list[o + 1]))):
 			continue
 		found = true
+		if (_cleared["gone"] as Callable).is_valid():
+			(_cleared["gone"] as Callable).call(bay_of(list, o))
 		var p: Parked = _car_of.get(car_id(list[o], list[o + 1]))
 		if p != null:
 			p.hidden = true
@@ -424,8 +443,7 @@ func _clear_root(root: Node3D) -> void:
 		if mm != null and slot >= 0 and slot < mm.instance_count:
 			(_cleared["slots"] as Array).append([mm, slot, bay_of(list, o)])
 			_set_parked_slot_transform(mm, slot, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), bay_of(list, o).origin - Vector3(0, 20.0, 0)))
-	if found and no_soft:
-		cars_hard(root, false, Rect2())
+	return found
 
 
 ## Index a root's soft segments and damage materials for sweeping, and switch off its hard bodies.
