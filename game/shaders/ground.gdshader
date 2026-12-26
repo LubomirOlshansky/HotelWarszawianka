@@ -611,14 +611,14 @@ void fragment() {
 		} else if (any(bvec2(kp_setts_at(wp) > 0.5, pz_dist(wp) < PZ_HALF + 0.35))) {
 			// Granite setts, 0.12 x 0.1 m in rows broken like bricks; each stone its own grey
 			// or warm pink; dark joints. Krakowskie's roadway is the plain blue-grey one
-			// (street photos of 2021 and 2026), Plac Zamkowy's the warm one.
+			// (street photos of 2021 and 2026), Próżna's (west of KP_BOX) the warm one.
 			vec2 q = wp / vec2(0.12, 0.1);
 			q.x += 0.5 * mod(floor(q.y), 2.0);
 			vec2 f = abs(fract(q) - 0.5);
 			float joint = step(0.42, f.x) + step(0.4, f.y);
 			float pick = hash12(floor(q));
-			vec3 stone = kp_setts_at(wp) > 0.5 ? mix(vec3(0.6, 0.61, 0.62), vec3(0.67, 0.67, 0.67), step(0.7, pick))
-					: mix(vec3(0.6, 0.59, 0.57), vec3(0.7, 0.62, 0.58), step(0.7, pick));
+			vec3 stone = mix(vec3(0.6, 0.59, 0.57), vec3(0.7, 0.62, 0.58), step(0.7, pick));
+			stone = mix(stone, vec3(0.6 + 0.07 * step(0.7, pick)), step(KP_BOX.x, wp.x));
 			base = srgb_to_linear(stone);
 			shade = 0.9 + 0.2 * hash12(floor(q) + 7.3) - 0.22 * min(joint, 1.0);
 		}
