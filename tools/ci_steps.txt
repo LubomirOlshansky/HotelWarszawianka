@@ -98,6 +98,8 @@ districts            quick
 drape                ground
 drift                quick
 drift-event          quick
+drift-free           quick
+drift-free-run       smoke     slow
 drift-quest          smokelong slow
 drift-run            runs      slow
 drive                roads

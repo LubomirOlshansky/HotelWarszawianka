@@ -46,6 +46,8 @@ const OUT_ZL := 100
 const PAINT_ID := "bokiem"
 ## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
 const BEST_KEY := "bokiem_best_osemka"
+## The free game's best run (another car, other points).
+const FREE_BEST_KEY := "bokiem_best_free"
 const FINAL_KEY := "bokiem_final"
 ## wallet.gd `keep`: the finals lost in a row, for the easier rematch (drift_bot.gd `hrabia_needle`).
 const FINAL_LOST_KEY := "bokiem_final_lost"
@@ -299,7 +301,8 @@ func _ask_in() -> void:
 
 
 func _begin() -> void:
-	practice = _dev_in or _pose != Vector2.INF or _flag.begins_with(TRACK) or won()
+	free = _dev_in or _flag.begins_with(FREE)
+	practice = free or _pose != Vector2.INF or _flag.begins_with(TRACK) or won()
 	outcome = ""
 	_paid = 0
 	_lost_paid = false
@@ -730,7 +733,8 @@ func _leave() -> void:
 	if phase != Phase.RUN:
 		return
 	if stage == Stage.NONE:
-		_keep_best(best)
+		if not free:
+			_keep_best(best)
 		_close("practice")
 		return
 	var card := _ui.result_up()
@@ -801,6 +805,17 @@ func _on_said(said: String) -> void:
 		if not _warm_said.has(tag_):
 			_warm_said[tag_] = true
 			_queue_say(tag_)
+
+
+func _free_best() -> int:
+	return int(wallet.keep.get(FREE_BEST_KEY, 0)) if wallet != null else 0
+
+
+func free_done(total: int, finished: bool) -> void:
+	super(total, finished)
+	if finished and wallet != null and total > _free_best():
+		wallet.keep[FREE_BEST_KEY] = total
+		wallet.save()
 
 
 func _keep_best(total: int) -> void:
