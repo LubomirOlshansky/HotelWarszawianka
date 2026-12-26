@@ -719,6 +719,7 @@ const BUDGET := {
 	"ratusz": 7000,
 	"wojewodzki": 5000,
 	"gielda": 5500,
+	"urzad_miar": 8000,
 	"bankowy_east": 4500,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450
 	"teatr_polski": 760,

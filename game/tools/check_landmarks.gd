@@ -55,6 +55,8 @@ const PRAGA_APPROACH := {
 ## Rows 230–237: take off from the street or yard and aim just inside the model's roof.
 ## Nearby roofs can intercept the longer approach. A taller neighbour shares cells at Prosta.
 const MODEL_APPROACH := {
+	# Approach over Elektoralna, with both courts behind the target.
+	"urzad_miar": [Vector2(-1563.7, -833.9), Vector2(-1552.7, -814.8), 11.5],
 	"branicki_ns": [Vector2(-218.0, 176.0), Vector2(-208.3, 202.8), 8.0],
 	# The relocated hall and No. 6 both face a clear approach from Aleje.
 	"sowa": [Vector2(-62.6, 155.8), Vector2(-59.0, 174.0), 4.5],

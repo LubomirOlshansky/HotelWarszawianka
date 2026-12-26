@@ -798,6 +798,9 @@ const INFO := {
 	"gielda": ["Giełda i Bank Polski",
 			"Klasycystyczny gmach Corazziego z rotundą, kiedyś giełda, dziś siedziba spółek.",
 			"Corazzi's classical bourse and bank with its rotunda, now offices."],
+	"urzad_miar": ["Główny Urząd Miar",
+			"Tu Polska przechowuje wzorce kilograma i metra.",
+			"Poland keeps its kilogram and metre standards here."],
 	"bankowy_east": ["Plac Bankowy 4",
 			"Długi modernistyczny galeriowiec wzdłuż torów tramwajowych z pasażem sklepów i Kerfik Express w parterze.",
 			"Long 1960s modernist gallery slab along the tram tracks with ground-floor shops and Kerfik Express."],
@@ -2409,6 +2412,7 @@ const PARTS: Array[String] = [
 	"works",
 	"first_route",
 	"powstancow",
+	"elektoralna",
 	"kladka_west",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -3498,6 +3502,7 @@ func _find_sites() -> void:
 	_run(&"_find_karowa_corner_pavilions", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
+	_run(&"_find_urzad_miar", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -4351,6 +4356,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"gielda":
 				_mark_zone(s)
 				_run(&"_build_gielda", [s])
+			"urzad_miar":
+				_run(&"_build_urzad_miar", [s])
 			"bankowy_east":
 				_run(&"_build_bankowy_east", [s])
 			"filharmonia":

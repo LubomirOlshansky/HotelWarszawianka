@@ -56,6 +56,7 @@ the spec.
 | Part | What it builds | Triangles |
 | --- | --- | --- |
 | `kit_wall(u0, u1, y0, y1, col)` | the wall slab of a front, 0.4 m thick, its front on the face | 10 |
+| `kit_wall_profile(u0, u1, low, high, col)` | a wall face with a raked top or bottom, with absolute heights at the two ends in each Vector2 | 1 to 2 |
 | `kit_bands(u0, u1, y0, y1, step, col)` | rustication: a 3 cm groove line every `step` m between y0 and y1 | 10 each |
 | `kit_ledge(u0, u1, y, h, col, proud := 0.08, flash := none)` | a string course or sill band: a box `proud` out of the face, h tall, its foot at y; `flash` lays a dark metal flashing 7 cm thick on its top (renovated plaster cornices) | 10, 20 with `flash` |
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
@@ -238,6 +239,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 - `kit_raked_lattice_canopy` frames an open entrance canopy with five steel longitudinals and
   six arched, blue-white luminous ribs. Its outer edge rises by half the projection.
 - `kit_scalloped_line` draws a row of shallow neon loops under an eave.
+- `kit_terrain_paving` covers a court with thin stone paving, in patches clipped to the local plan and draped over the terrain.
 - `kit_paving_spill` follows the terrain with a feathered, night-only pool on paving beneath an entrance.
 - `kit_paving_trace` lays night-only projected strokes over terrain with mitred joins between segments.
 - `kit_bent_duct` draws a round silver wall duct with a quarter bend from upright to horizontal.
@@ -249,6 +251,9 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_lantern(u, v, y, h, r, wall, roof, glass := PAL_GLASS_DARK, sides := 8)` | a roof lantern: a `sides`-sided drum with a pane in each face, a ledge, a pointed cap and a finial | about 12 a side |
 | `kit_rooflight(path, y, half_width, rise, rib_pitch, glass, metal)` | a glazed ridge over a straight or bent plan path, with hip ends, mitred bends, and metal ribs on both slopes. The glass takes the dark gallery roof mode | 28 per run + 4 per rib pair + 50 for the two hips |
 | `kit_stair_flight(foot, top, y0, y1, width, risers, stone, left, right, parapet_h, parapet_col, base, rails, rail_h, cheek_w, channel, land)` | a straight stone flight in world plan from `foot` to `top`, ground `y0` to landing `y1` in equal risers: one quad per tread and per riser (no boxes to the ground), sides `StairSide` NONE, CLOSED (stone face from `base` to each tread) or PARAPET (a solid wall outside the treads, its top `parapet_h` over the nosing line, level along the landing strip), optional tube rails on posts that stand on the treads (`rails` bits 1 left, 2 right, 4 middle), a pram ramp's channel. Returns its record (treads, nosings, parapet and rail heights, posts, plan) and keeps it in the kit's list of flights (kit_flights) for the checks (check_mesh_quality `_judge_flights`, check_site_ground). Kino Muranów, 2026-12-20; map_builder's OSM flights still use their own (tech-debt) | 4 a riser + 10 a parapet + 2 a closed side a riser + 12 a post |
+| `kit_pitch_polygon(points, copper)` | A sloping roof face bounded by explicit eave, ridge and valley points in the local plan, at absolute heights. | vertices minus 2 |
+| `kit_corbel_run(cols, y, depth, col)` | Tapering brackets below a projecting cornice or canopy. | 4 a bracket |
+| `kit_sloped_canopy(u0, u1, y, depth, col, wall, fascia := none)` | Shallow raked entrance canopy with a fascia, soffit, cheeks and a shade line. An opaque fascia colour adds a pale cap band. | 12 to 14 |
 | `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
 | `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
 | `kit_moulded_cornice_ring(ring, y0, h, proud, bed, fascia, top, inset := 0.05)` | a moulded cornice round a whole plan: sloping bed, fascia, weathered top running back under the next stage | 6 a corner |
