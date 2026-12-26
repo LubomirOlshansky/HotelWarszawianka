@@ -17,7 +17,7 @@ const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Gags := preload("res://scripts/boar_gags.gd")
 
-enum State { ACT, COME, LEAP, ABOARD, FALL, CHASE }
+enum State { ACT, COME, LEAP, ABOARD, FALL, CHASE, DRIFT, OUT }
 
 signal landed(count: int, kind: int)
 ## The truck went through a stall or the DJ's booth.
@@ -65,6 +65,14 @@ const SWAY_D := 6.0
 const SWAY_MOST := 0.26
 ## The queue: the piglet strolls past everybody, waits at the front and goes back (s).
 const QUEUE_S := 6.0
+
+## Under an umbrella it sinks this fast (m/s). Out of the trailer: a jump so long (s), then to its place at this speed (m/s).
+const SINK := 7.0
+const OUT_S := 0.75
+const STROLL := 8.0
+## Where they settle round the trailer: the runners' ring (m), the others' distance from the middle (m).
+const LAWN_RING := 8.0
+const LAWN_FAR := 12.5
 
 const RED := Color("#e2574c")
 const INK := Color("#1b1e23")
@@ -153,6 +161,8 @@ var _mm: MultiMesh
 var _things: Array[Thing] = []
 var _colours: PackedColorArray = []
 var _boxes: MultiMesh
+var _scared := 0.0
+var _roof: Callable
 ## The middle of the DJ's table: who runs into it jumps over.
 var _table := Vector3.INF
 var _gone: Array[float] = []
@@ -383,6 +393,74 @@ func spill(way: float, vel: Vector3) -> bool:
 	return true
 
 
+## In the air: for so long (s) everybody aboard runs, and gets nowhere.
+func scare(s: float) -> void:
+	_scared = maxf(_scared, s)
+
+
+## The topmost one leaves by umbrella, over whatever `top` ((x, z, r) -> y) says is under it. False: nobody is aboard.
+func bail(vel: Vector3, top: Callable) -> bool:
+	var who := -1
+	var most := -INF
+	for i in boars.size():
+		if boars[i].state == State.ABOARD:
+			var s := seats[boars[i].seat]
+			var high := float(s.get("layer", 0)) * 10.0 + (s["at"] as Vector3).z
+			if high > most:
+				most = high
+				who = i
+	if who < 0:
+		return false
+	var b := boars[who]
+	_taken[b.seat] = false
+	b.seat = -1
+	b.state = State.DRIFT
+	b.t = 0.0
+	b.from = b.xf
+	b.at = b.xf.origin
+	b.yaw = _at.basis.get_euler().y
+	b.vel = Vector3(vel.x * 0.6, 5.0, vel.z * 0.6)
+	_roof = top
+	# Its umbrella, in the boar's own frame: a stick and a stepped canopy in two colours.
+	var h := 1.0 if b.kind == BoarModels.SOW else 0.75
+	_put(who, Transform3D.IDENTITY, Vector3(0, h + 0.55, 0), Vector3(0.05, 1.3, 0.05), INK, "umbrella")
+	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.3, 0), Vector3(0.7, 0.1, 0.7), PAPER, "umbrella")
+	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.2, 0), Vector3(1.25, 0.1, 1.25), RED, "umbrella")
+	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.1, 0), Vector3(1.7, 0.1, 1.7), PAPER, "umbrella")
+	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.0, 0), Vector3(2.0, 0.1, 2.0), RED, "umbrella")
+	_fit()
+	return true
+
+
+## Down on the lawn round `mid`: one after the other they jump out and take the garden: a running club, yoga, a rave.
+func settle(mid: Vector3) -> void:
+	var n := 0
+	for b in boars:
+		if b.state != State.ABOARD:
+			continue
+		var a := 0.0
+		var far := LAWN_FAR
+		if n % 3 == 0:
+			b.trick = "yoga" if b.kind == BoarModels.SOW else "fall"
+			a = 0.5 + (n / 3) * 0.34
+		elif n % 3 == 1:
+			b.trick = "run"
+			far = LAWN_RING
+			a = PI + (n / 3) * 0.42
+			b.ring = Vector3(mid.x, LAWN_RING, mid.z)
+			b.haste = 5.0
+		else:
+			b.trick = "rave"
+			a = PI + 0.5 + (n / 3) * 0.34
+		b.home = Vector3(mid.x + cos(a) * far, mid.y, mid.z + sin(a) * far)
+		b.home.y = ground_near.call(b.home.x, b.home.z, mid.y)
+		b.home_yaw = atan2(-cos(a), -sin(a)) + PI
+		b.t = -0.11 * n
+		b.state = State.OUT
+		b.from = b.xf
+		n += 1
+
+
 ## Which groups have somebody at their trick.
 func performing() -> Array[bool]:
 	var out: Array[bool] = []
@@ -441,6 +519,11 @@ func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 				_fall(b, dt)
 			State.CHASE:
 				_chase(b, dt)
+			State.DRIFT:
+				_drift(b, i, dt)
+			State.OUT:
+				_get_out(b, i, dt, truck)
+	_scared = maxf(_scared - dt, 0.0)
 	_draw(dt)
 
 
@@ -642,6 +725,67 @@ func _chase(b: Boar, dt: float) -> void:
 		b.t = 0.0
 
 
+## Down under its umbrella, swinging, legs running; on its feet it folds it and looks about.
+func _drift(b: Boar, i: int, dt: float) -> void:
+	b.vel = Vector3(b.vel.x * exp(-0.9 * dt), maxf(b.vel.y - 16.0 * dt, -SINK), b.vel.z * exp(-0.9 * dt))
+	b.at += b.vel * dt
+	b.gait = 1.2
+	b.phase = fposmod(b.phase + 1.4 * dt, 1.0)
+	var swing := sin(b.t * 2.6) * 0.3 * exp(-b.t * 0.15)
+	var turn := Basis(Vector3.UP, b.yaw + b.t * 0.5) * Basis(Vector3.BACK, swing)
+	var k := smoothstep(0.0, 0.3, b.t)
+	b.xf = Transform3D(turn.scaled(Vector3.ONE * lerpf(b.from.basis.get_scale().x, b.size, k)), b.at)
+	var floor_y := float(_roof.call(b.at.x, b.at.z, 0.5))
+	if b.at.y <= floor_y:
+		b.at.y = floor_y
+		b.state = State.ACT
+		b.trick = "stand"
+		b.yaw += b.t * 0.5
+		b.t = 0.0
+		for th in _things:
+			if th.on == i and th.what == "umbrella":
+				th.xf = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO)
+
+
+## Its turn: over the boards in a jump, then off to its own place on the lawn.
+func _get_out(b: Boar, i: int, dt: float, truck: Transform3D) -> void:
+	if b.t < 0.0:
+		_ride(b, 0.0, truck)
+		b.from = b.xf
+		return
+	var way := (b.home - truck.origin) * Vector3(1, 0, 1)
+	b.graze = 0.0
+	if b.t < OUT_S:
+		var k := b.t / OUT_S
+		var to := truck.origin + way.limit_length(4.2)
+		to.y = b.home.y
+		b.yaw = atan2(-way.x, -way.z)
+		var turn := b.from.basis.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, b.yaw), smoothstep(0.0, 0.8, k))
+		var nose := Quaternion(Vector3.RIGHT, 0.7 * cos(k * PI))
+		b.at = b.from.origin.lerp(to, k)
+		b.gait = 2.5
+		b.phase = fposmod(b.phase + 2.0 * dt, 1.0)
+		b.xf = Transform3D(Basis(turn * nose).scaled(Vector3.ONE * lerpf(b.from.basis.get_scale().x, b.size, k)), b.at + Vector3(0, sin(k * PI) * 1.6, 0))
+		if b.seat >= 0:
+			_taken[b.seat] = false
+			b.seat = -1
+		return
+	var left := (b.home - b.at) * Vector3(1, 0, 1)
+	var move := minf(STROLL * dt, left.length())
+	if left.length() > 0.1:
+		b.yaw = rotate_toward(b.yaw, atan2(-left.x, -left.z), TURN * dt)
+	b.at += left.normalized() * move
+	b.at.y = ground_near.call(b.at.x, b.at.z, b.home.y)
+	b.phase = BoarModels.step(b.phase, move, STROLL, b.size, b.kind)
+	b.gait = BoarModels.gait(STROLL, b.size, b.kind)
+	b.xf = _up(b, 0.0, b.yaw, 0.0, absf(sin(b.t * 11.0 + i)) * 0.3)
+	if left.length() - move < 0.15:
+		b.state = State.ACT
+		if b.trick == "run":
+			# It joins the ring where it stands.
+			b.lag = _clock * b.haste - atan2(b.at.z - b.ring.z, b.at.x - b.ring.x) * b.ring.y
+
+
 ## Its place in the back now.
 func _seat(b: Boar, truck: Transform3D) -> Transform3D:
 	var s := seats[b.seat]
@@ -678,6 +822,9 @@ func _ride(b: Boar, dt: float, truck: Transform3D) -> void:
 	var squash := exp(-b.t * 6.0) * cos(b.t * 22.0) * 0.3
 	b.graze = (1.0 - nod) * 0.25
 	var own := Basis(Vector3.RIGHT, 0.07 - 0.16 * (1.0 - nod)).scaled(Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
+	if _scared > 0.0:
+		b.gait = 2.5
+		b.phase = fposmod(b.phase + 2.4 * dt, 1.0)
 	b.xf = _seat(b, truck) * Transform3D(own, Vector3(0, nod * (0.2 if b.kind == BoarModels.PIGLET else 0.05), 0))
 	b.at = b.xf.origin
 

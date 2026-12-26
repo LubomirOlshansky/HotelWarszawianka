@@ -3627,7 +3627,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.hour = func() -> float: return float(tod.local_clock()["hour"])
 	_ctx.life_hour = func() -> float: return life.hour_now() if life != null else 12.0
 	_ctx.seen = func(p: Vector3) -> bool: return cam.is_position_in_frustum(p)
-	_ctx.take_off = func() -> void: _take_off(Heli.CRUISE)
+	_ctx.step_down = _set_flying.bind(false); _ctx.take_off = func() -> void: _take_off(Heli.CRUISE)
 	_ctx.focus = func() -> Vector3: return cam_focus
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)

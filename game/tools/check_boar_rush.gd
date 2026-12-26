@@ -20,6 +20,9 @@ extends SceneTree
 ##  R11 a hard turn throws off a few, the topmost first, and frees their seats; a soft one and a short jerk nobody; they run
 ##     after the trailer on its own way and are aboard again once it is slow; who can't keep up sulks, is not on the map, and
 ##     still hears the horn; none falls where a wall is.
+##  R12 the flight to the park (boar_lift.gd): it begins by itself with somebody aboard, the helicopter may not land with the load, a
+##     calm flight loses nobody and a hard turn a few, by umbrella; on the lawn each boar has its own place; the card counts who
+##     was caught; however it ends, at any leg, the player is back in the car and the helicopter has no load.
 ##   godot --headless --path game --script res://tools/check_boar_rush.gd -- --nosave
 const RealCar := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -31,6 +34,8 @@ const BoarRush := preload("res://scripts/boar_rush.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
 const Gags := preload("res://scripts/boar_gags.gd")
 const Trailer := preload("res://scripts/boar_trailer.gd")
+const Lift := preload("res://scripts/boar_lift.gd")
+const Heli := preload("res://scripts/heli.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
 
 const Lang := preload("res://scripts/lang.gd")
@@ -102,6 +107,7 @@ func _run() -> void:
 	_street()
 	_jokes()
 	_overboard()
+	_flight()
 	_towing()
 	await _round_a_lamp()
 	_world.free()
@@ -697,3 +703,79 @@ func _round_a_lamp() -> void:
 	_ok(_hang(t, car).y < 0.05, "R9 it does not come straight after the lamp")
 	for n: Node3D in [car, t, post]:
 		n.free()
+
+
+## R12. The real helicopter over a flat town, flown by a hand on the stick; `hard`: a full turn on the way.
+func _flight() -> void:
+	var heli := Heli.new()
+	_world.add_child(heli)
+	heli.set_physics_process(false)
+	heli.bounds = Rect2(-4000, -4000, 8000, 8000)
+	var up := [false]
+	_q._heli = heli
+	_q._take_off = func() -> void: up[0] = true
+	_q._step_down = func() -> void: up[0] = false
+	for hard: bool in [false, true]:
+		var had := _load_up()
+		_ok(_until(heli, func() -> bool: return _q._lift.leg == Lift.Leg.FLY, false, 6.0) and up[0], "R12 the helicopter does not take the trailer")
+		_ok(not _q.load_words().is_empty() and _q.flies_to_target() and _q.has_target(), "R12 on the way it may land, or no arrow leads to the park")
+		_ok(_until(heli, func() -> bool: return _q.stage == BoarRush.Stage.LAWN, hard, 90.0), "R12 it does not arrive (hard %s)" % hard)
+		var gone: int = _q._lift.gone
+		_ok(gone == 0 if not hard else gone >= 1 and gone <= Lift.MOST, "R12 %d left on the way (hard %s)" % [gone, hard])
+		_ok(_in(Herd.State.OUT) + _in(Herd.State.ACT) >= had, "R12 a boar is lost")
+		_ok(_until(heli, func() -> bool: return _q.stage == BoarRush.Stage.RESULT, false, 12.0), "R12 no card after the lawn")
+		var at := {}
+		for b in _q.herd.boars:
+			if b.trick != "run" and Vector2(b.at.x - _q._lift.ring.x, b.at.z - _q._lift.ring.z).length() < 20.0:
+				_ok(b.state == Herd.State.ACT, "R12 one is still on its way under the card")
+				at[Vector2i(roundi(b.at.x * 2.0), roundi(b.at.z * 2.0))] = true
+		_ok(at.size() > 2, "R12 they stand on one another on the lawn")
+		_ok(_q._caught == had, "R12 the card counts %d of %d caught" % [_q._caught, had])
+		_q._card_pressed(0 if hard else 1)
+		_ok(not up[0] and heli.sling == 0.0 and not heli.guide.is_valid() and _q._lift.leg == Lift.Leg.OFF, "R12 the flight goes on after the card")
+		_ok(_q.phase == (Activity.Phase.RUN if hard else Activity.Phase.IDLE), "R12 AGAIN or OK does the other's thing")
+		if hard:
+			_q.finish("done")
+	for leg in [Lift.Leg.COME, Lift.Leg.FLY, Lift.Leg.DOWN]:
+		_load_up()
+		_until(heli, func() -> bool: return _q._lift.leg == leg, false, 90.0)
+		_q.finish("abort")
+		_ok(not up[0] and heli.sling == 0.0 and not heli.guide.is_valid() and not _q._trailer.visible and not _q._lift.sling.visible, "R12 dropped at leg %d the player stays in the air" % leg)
+	_q._take_off = Callable()
+	heli.queue_free()
+
+
+## A try with the first groups aboard and the time up. How many.
+func _load_up() -> int:
+	_start()
+	_go()
+	for i in 14:
+		_q.herd.take(i)
+	_tick(1.0)
+	_q.left = 0.01
+	_tick(1.6)
+	for i in 90:
+		if _q.stage == BoarRush.Stage.FLY:
+			break
+		_tick()
+	_ok(_q.stage == BoarRush.Stage.FLY, "R12 the time is up and nobody flies")
+	return _q._caught
+
+
+func _until(heli: Heli, done: Callable, hard: bool, most: float) -> bool:
+	var t := 0.0
+	while t < most:
+		if bool(done.call()):
+			return true
+		t += DT
+		if _q._lift.leg == Lift.Leg.FLY:
+			var to := Vector2(_q._lift.ring.x - heli.global_position.x, _q._lift.ring.z - heli.global_position.z)
+			var err := Vector2(-sin(heli.rotation.y), -cos(heli.rotation.y)).angle_to(to)
+			var near := to.length() < 3.0
+			var on := 0.0 if near else clampf(to.length() / 45.0, 0.0, 1.0) * maxf(0.0, cos(err))
+			var turn := hard and t > 14.0 and t < 16.5
+			heli.steer(Vector2(1.0 if turn else (0.0 if near else clampf(err * 1.2, -1.0, 1.0)), -on))
+		for i in 2:
+			heli._physics_process(DT * 0.5)
+		_tick()
+	return false

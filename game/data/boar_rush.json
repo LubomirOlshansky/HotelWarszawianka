@@ -2,6 +2,7 @@
 	"_note": "The timed boar round-up north of the Palace (boar_rush.gd; docs/plans/2026-12-26-boar-roundup.md, data for the mission). Places are map x, z. A group stands `at` a point and looks `toward` another; a boar's `spot` is metres to the right of that point and in front of it. When one of a group hears the horn, all come. `ring` [radius, m/s]: they go round `at`, a boar's `spot` is then [metres further out, minus metres behind]. `gag`: a joke between the groups with people in it (boar_gags.gd), not marked on the map. `gold`: the best group, gold on the map. `bot`: the test driver's way, [x, z, km/h], a fourth value: the horn there.",
 	"start": [-1190.0, 79.0],
 	"toward": [-1238.0, 96.5],
+	"park": [-1155.0, -690.0],
 	"seconds": 60,
 	"pay": {"boar": 3, "first": 60, "best": 25, "respect": 2},
 	"bot": [[-1202.0, 83.5, 40], [-1238.0, 96.6, 62], [-1258.0, 102.0, 40], [-1268.0, 97.0, 28, 1], [-1274.0, 87.0, 30], [-1280.0, 74.0, 40, 1], [-1285.0, 60.0, 44], [-1290.0, 48.0, 36], [-1301.0, 41.0, 26], [-1311.0, 38.5, 18, 1],

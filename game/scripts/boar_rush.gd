@@ -22,6 +22,7 @@ const Models := preload("res://scripts/models.gd")
 const Gags := preload("res://scripts/boar_gags.gd")
 const Trailer := preload("res://scripts/boar_trailer.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
+const Lift := preload("res://scripts/boar_lift.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -89,8 +90,13 @@ const MUSIC_M := 60.0
 const VIEW_READY := 0.62
 const VIEW_GO := 0.76
 const VIEW_RESULT := 0.62
+## In the air, a share of the helicopter's own: as it comes for them, on the way, and on the lawn, which is watched so long (s).
+const VIEW_HOOK := 0.42
+const VIEW_FLY := 0.68
+const VIEW_LAWN := 0.4
+const LAWN_S := 5.5
 
-enum Stage { NONE, READY, GO, LAST, RESULT }
+enum Stage { NONE, READY, GO, LAST, FLY, LAWN, RESULT }
 
 var stage := Stage.NONE
 var herd: Herd
@@ -108,6 +114,13 @@ var _traffic: Node3D
 var _police: Node
 var _place_car: Callable
 var _trailer: Trailer
+var _heli: Node3D
+var _take_off: Callable
+var _step_down: Callable
+var _walkers: Node3D
+var _lift: Lift
+var _caught := 0
+var _lawn_t := 0.0
 var _gags: Gags
 ## Seconds until OLÉ! may stand on the screen again.
 var _ole := 0.0
@@ -155,6 +168,10 @@ func install(ctx: GameCtx) -> bool:
 	_traffic = ctx.traffic
 	_police = ctx.police
 	_place_car = ctx.place_car
+	_heli = ctx.heli
+	_take_off = ctx.take_off
+	_step_down = ctx.step_down
+	_walkers = ctx.walkers
 	log_on = _flag != ""
 	bot = _flag == "bot"
 	_place = JSON.parse_string(FileAccess.get_file_as_string(PLACE))
@@ -181,7 +198,7 @@ func setup(world: Node3D) -> void:
 
 func joined(_ctx: GameCtx) -> void:
 	_show_mark(_open())
-	if _flag in ["go", "bot"]:
+	if _flag in ["go", "bot", "lift"]:
 		get_tree().create_timer(1.5).timeout.connect(ask_in)
 	elif _flag == "spot":
 		get_tree().create_timer(1.5).timeout.connect(_put_car)
@@ -345,11 +362,18 @@ func _begin() -> void:
 	hud.capture_nitro_taps = true
 	_set_up()
 	_trailer.join(car)
+	if _flag == "lift":
+		for i in herd.boars.size():
+			herd.take(i)
+		stage = Stage.GO
+		left = 1.5
 
 
 ## A try from its beginning: the trailer empty at the start, everybody at their thing, the clock full and waiting.
 func _set_up() -> void:
+	_back_to_car()
 	stage = Stage.READY
+	_caught = 0
 	left = seconds
 	_horn = 0.0
 	_landed.clear()
@@ -393,8 +417,12 @@ func _on_joined() -> void:
 func _tick(dt: float) -> void:
 	if stage == Stage.NONE:
 		return
-	_trailer.tick(dt, car, car.vel, map.drive_height)
-	herd.tick(dt, _trailer.global_transform, car.vel)
+	var aloft := _lift != null and _lift.leg != Lift.Leg.OFF
+	if aloft:
+		_lift.tick(dt)
+	else:
+		_trailer.tick(dt, car, car.vel, map.drive_height)
+	herd.tick(dt, _trailer.global_transform, _lift.sling.v if aloft else car.vel)
 	_ole -= dt
 	_gags.tick(dt, herd.clock(), herd.performing(), [car.global_position, _trailer.global_position], car.vel)
 	_music(dt)
@@ -437,7 +465,81 @@ func _run_tick(dt: float) -> void:
 			_turned = minf(_turned + dt / LAST_S, 1.0)
 			_last_t = 0.0 if herd.leaping() else _last_t + dt
 			if _last_t >= LAST_S:
+				_caught = herd.aboard()
+				if _caught > 0 and _take_off.is_valid():
+					_fly()
+				else:
+					_result()
+		Stage.FLY:
+			_fly_status()
+		Stage.LAWN:
+			_lawn_t += dt
+			if _lawn_t >= LAWN_S:
 				_result()
+
+
+## The zoo's helicopter comes for the trailer; the player has it as soon as it hangs.
+func _fly() -> void:
+	stage = Stage.FLY
+	hud.hide_banner()
+	if _lift == null:
+		_lift = Lift.new()
+		_beacon.get_parent().add_child(_lift)
+		_lift.hooked.connect(func() -> void:
+			_shout(_pick("fly"))
+			_banner_t = 1.8
+			if _sfx != null:
+				_sfx.play("boar_squeal")
+			var to := _lift.ring
+			set_target(Vector2(to.x, to.z), false, to, Lift.RING_R))
+		_lift.left.connect(func(_at: Vector3) -> void:
+			_shout(_pick("bail"))
+			_banner_t = 1.2
+			if _sfx != null:
+				_sfx.play("boar_squeal"))
+		_lift.down.connect(_on_lawn)
+	var p := Vector2(_place["park"][0], _place["park"][1])
+	_take_off.call()
+	_lift.start(_heli, _trailer, herd, map, Vector3(p.x, _ground(p), p.y))
+	_log("the helicopter comes for %d" % _caught)
+
+
+func _fly_status() -> void:
+	var far := _lift.metres()
+	var key := "hint_wild" if _lift.sling.swing == Lift.Sling.Swing.WILD else ("hint_ring" if far < 90.0 else "hint_fly")
+	status("%s %d" % [_pick("title"), herd.aboard()], "", "%d m" % roundi(far), _say(key), -1.0, BOAR)
+
+
+## On the grass: whoever strolls there makes room.
+func _on_lawn() -> void:
+	stage = Stage.LAWN
+	_lawn_t = 0.0
+	clear_target()
+	hide_status()
+	_shout(_pick("garden"))
+	_banner_t = 2.6
+	Access.buzz(60, 0.6)
+	if _sfx != null:
+		_sfx.play_at("thump_soft", _trailer.global_position, 3.0)
+	if _walkers != null and _walkers.has_method("startle"):
+		_walkers.startle(Vector2(_lift.ring.x, _lift.ring.z), 25.0)
+	_log("on the lawn: %d of %d, churn %.1f, %.0f s" % [herd.boars.filter(func(b: Herd.Boar) -> bool: return b.state == Herd.State.OUT).size(), _caught, _lift.sling.churn, _lift.sling.secs])
+
+
+## The helicopter goes home, the player is in the car again.
+func _back_to_car() -> void:
+	if _lift != null and _lift.leg != Lift.Leg.OFF:
+		_lift.stop()
+		_step_down.call()
+
+
+## In the air the arrow and the ring lead to the garden.
+func flies_to_target() -> bool:
+	return stage == Stage.FLY
+
+
+func load_words() -> Array:
+	return _say("no_landing") if phase == Phase.RUN and stage in [Stage.FLY, Stage.LAWN, Stage.RESULT] and _lift != null and _lift.leg != Lift.Leg.OFF else []
 
 
 ## The player's first gas, brake or wheel (or horn).
@@ -628,7 +730,7 @@ func _result() -> void:
 	stage = Stage.RESULT
 	hud.hide_banner()
 	_banner_t = 0.0
-	var n := herd.aboard()
+	var n := _caught
 	var all := n == herd.seats.size()
 	var had := record()
 	var took := seconds - left
@@ -637,9 +739,11 @@ func _result() -> void:
 	var title := boars_words(n)
 	# One line each for the head and the words: a taller card would stand over the tower, not beside it.
 	var body := _say("all" if all else ("none" if n == 0 else ("some" if n < 12 else "many"))).duplicate()
+	if n > 0 and _lift != null and _lift.leg != Lift.Leg.OFF:
+		body = _say("home_some" if _lift.gone > 0 else "home").duplicate()
 	var head := _say("new_best" if better and not first else "name").duplicate()
 	for i in 2:
-		if all:
+		if all and "%s" in str(body[i]):
 			body[i] = str(body[i]) % _tenths(took, i)
 		if not first and not better:
 			head[i] = str(_say("best_time")[i]) % _tenths(had["s"], i) if had["s"] > 0.0 else str(_say("best")[i]) % had["n"]
@@ -678,6 +782,7 @@ func _auto_button() -> int:
 func _ended() -> void:
 	if stage == Stage.NONE:
 		return
+	_back_to_car()
 	stage = Stage.NONE
 	remove_from_group(GROUP)
 	herd.visible = false
@@ -703,7 +808,7 @@ func _ended() -> void:
 func hold_car(c: Node) -> void:
 	if c == null or phase != Phase.RUN:
 		return
-	if stage in [Stage.LAST, Stage.RESULT]:
+	if stage in [Stage.LAST, Stage.FLY, Stage.LAWN, Stage.RESULT]:
 		c.target_dir = Vector3.ZERO
 		c.steer = 0.0
 		c.throttle = 0.0
@@ -718,14 +823,30 @@ func hold_car(c: Node) -> void:
 func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
+	if _lift != null and _lift.leg != Lift.Leg.OFF:
+		return _air_shot(focus)
 	if stage in [Stage.LAST, Stage.RESULT]:
 		focus = focus.lerp(_trailer.global_position, smoothstep(0.0, 1.0, _turned))
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
 
 
+## In the air: on the tower while the rope comes, then on it and the helicopter, then on the lawn. main.gd aims half the
+## helicopter's height lower than what it is given, so that comes back on.
+func _air_shot(focus: Vector3) -> Vector4:
+	var up: float = _heli.above_ground * 0.5
+	var at := _trailer.global_position
+	match _lift.leg:
+		Lift.Leg.COME:
+			return Vector4(at.x, at.y + 7.0 + up, at.z, VIEW_HOOK)
+		Lift.Leg.DOWN:
+			return Vector4(at.x, at.y + 3.0 + up, at.z, VIEW_LAWN)
+	var low := smoothstep(0.0, 1.0, 1.0 - clampf(_lift.metres() / 60.0, 0.0, 1.0))
+	return Vector4(focus.x, lerpf(focus.y - 9.0, at.y + 8.0, low) + up, focus.z, lerpf(VIEW_FLY, 0.55, low))
+
+
 ## Over the load the view turns to the tower's side, where it is tallest; seen from above it stays.
 func turn_view(yaw: float, from_above := false) -> float:
-	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above:
+	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above or _lift != null and _lift.leg != Lift.Leg.OFF:
 		_yaw = yaw
 		return yaw
 	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), _side, smoothstep(0.0, 1.0, _turned)))
