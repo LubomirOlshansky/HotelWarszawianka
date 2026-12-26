@@ -1944,7 +1944,7 @@ func _rh_arcade_base(arcade: Array, w: float, foot: float, top: float, col: Colo
 	_rh_base_panel(0.0, u0, foot, top, base)
 	_rh_base_panel(u1, w, foot, top, base)
 	if not form.is_empty():
-		_mz_parts._mz_arcade(self, arcade, w, foot, top, base, form)
+		_mz_parts._mrz_arcade(self, arcade, w, foot, top, base, form)
 		for edge: Vector2 in [Vector2(0.0, u0), Vector2(u1, w)]:
 			if edge.y - edge.x > 0.02:
 				_collide(PackedVector2Array([_w(edge.x, 0.0), _w(edge.y, 0.0)]), false)

@@ -23,7 +23,7 @@ func _mz_weathered_tile(col: Color, centre: Vector3) -> Color:
 
 ## The low arcades on Garbarska have a shallow segment, white jambs and a keystone.
 ## The corner passage piers are wider at the foot, and the Sowia base has ashlar courses.
-func _mz_arcade(builder: Builder, arcade: Array, w: float, foot: float, top: float, wall: Color, form: String) -> void:
+func _mrz_arcade(builder: Builder, arcade: Array, w: float, foot: float, top: float, wall: Color, form: String) -> void:
 	var n := int(arcade[0])
 	var depth := float(arcade[1])
 	var u0 := w * float(arcade[2]) if arcade.size() > 2 else 0.0

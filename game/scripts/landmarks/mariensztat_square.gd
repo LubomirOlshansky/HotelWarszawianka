@@ -35,7 +35,7 @@ func _mz_profile(p: Vector2, y: float, profile: Array, n: int, col: Color, cap :
 		var a: Vector2 = profile[i - 1]
 		var b: Vector2 = profile[i]
 		if a.x == b.x:
-			_mz_course(ring, next, y + a.x, col)
+			_mrz_course(ring, next, y + a.x, col)
 		elif b.x < a.x:
 			# Inward-facing sides of the hollow rims.
 			for k in n:
@@ -51,7 +51,7 @@ func _mz_profile(p: Vector2, y: float, profile: Array, n: int, col: Color, cap :
 		_cap(ring, y + profile[-1].x, col)
 
 
-func _mz_course(outer: PackedVector2Array, inner: PackedVector2Array, y: float, col: Color) -> void:
+func _mrz_course(outer: PackedVector2Array, inner: PackedVector2Array, y: float, col: Color) -> void:
 	for i in outer.size():
 		var j := (i + 1) % outer.size()
 		_quad(Vector3(outer[i].x, y, outer[i].y), Vector3(outer[j].x, y, outer[j].y),
@@ -68,7 +68,7 @@ func _mz_fountain() -> void:
 	_mz_profile(c, _g, [Vector2(0.31, 3.88), Vector2(0.96, 3.88), Vector2(1.11, 3.94),
 			Vector2(1.11, 3.42), Vector2(0.56, 3.42)], 32, MZ_STONE)
 	_cap(_circle(c, 3.27, 32), _g + 0.65, MZ_WATER)
-	_mz_course(_circle(c, 3.43, 32), _circle(c, 3.27, 32), _g + 0.65, Color("#62938c"))
+	_mrz_course(_circle(c, 3.43, 32), _circle(c, 3.27, 32), _g + 0.65, Color("#62938c"))
 
 	# No bowl in the middle: a flat pool, and two crouching stone boys astride the rim, as in the photos.
 	var across := Vector2(0.41, 0.91)
