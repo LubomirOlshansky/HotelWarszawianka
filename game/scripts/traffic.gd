@@ -2481,7 +2481,7 @@ func _try_spawn(anywhere: bool) -> bool:
 		if Vector2(o.pos.x, o.pos.z).distance_squared_to(q) < 100.0 + o.length * o.length:
 			return false
 	# Check the candidate against the current tram positions before committing the spawn.
-	if trams != null and _tram_at_spawn(q, y):
+	if _free.is_empty() or (trams != null and _tram_at_spawn(q, y)):
 		return false
 	var d: Driver = _free.pop_back()
 	_clear_racer(d)
@@ -3347,6 +3347,7 @@ func drop_parked(d: Driver) -> void:
 		return
 	d.persistent = false
 	d.parked = false
+	d.ghost = false  # an unseen one (ev_tow.gd's held lane) goes back to the pool too
 	_release(d)
 
 

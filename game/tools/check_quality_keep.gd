@@ -94,6 +94,9 @@ class SwapMain:
 	var auto_quality := Tiers.LOW
 	var flying := false
 	var on_quest := false
+	var held := false
+	var short := false
+	var jobs: Object = self
 	var car := Node3D.new()
 	var hud := Fakes.Hud.new()
 	var map := Fakes.FlatMap.new()
@@ -107,6 +110,12 @@ class SwapMain:
 
 	func focus(running: bool, _missions: Object) -> bool:
 		return running
+
+	func automatic_offers_held() -> bool:
+		return held
+
+	func short_on() -> bool:
+		return short
 
 	func _remember_frame(_dt: float, _now: bool) -> void:
 		wallet.remember_spot(car.global_position, car.rotation.y, false, 1000, 1.0)
@@ -967,6 +976,16 @@ func _block_switch() -> void:
 	m.flying = true
 	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 3, "and in the air")
 	m.flying = false
+	m.activities.held = true
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 4, "and with an order taken on its way to the stand")
+	m.activities.held = false
+	m.jobs.short = true
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 5, "a short one too")
+	m.jobs.short = false
+	var file: String = m.wallet.path
+	m.wallet.path = "user://no_such_folder/wallet.cfg"
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 6 and int(m.settings.quality) != Tiers.BLOCKS, "and when the career can't be written")
+	m.wallet.path = file
 	m.car.position = Vector3(-882.0, 1.0, 363.0)
 	m.car.rotation.y = 1.25
 	for to: int in [Tiers.BLOCKS, Tiers.LOW, Tiers.AUTO]:

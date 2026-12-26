@@ -169,10 +169,9 @@ func _play_pixel(open := {}) -> void:
 	var story := bool(_info.get("story", false))
 	var info := _info.duplicate()
 	var games: Array = open.get("games", _info.get("games", [0, 0]))
+	# A 3D match left open stays kept behind the start screen: only a match that starts replaces it (`_on_began`).
 	_resuming = not open.is_empty()
-	if not _resuming:
-		_save(_open_key(), null)
-	info.merge({"games": games, "menu": not story and not auto_play and int(games[0]) + int(games[1]) == 0, "cup": _saved().get("cup", {}),
+	info.merge({"games": games, "menu": not story and not auto_play, "cup": _saved().get("cup", {}),
 		"mode": str(open.get("mode", "story" if story else "match")), "pair": int(open.get("pair", Pairs.FINAL)), "on_game": _on_pixel_game}, true)
 	if _info.get("reward") is Callable:
 		info["reward"] = _reward
@@ -192,7 +191,8 @@ func _on_pixel_game(games: Array) -> void:
 
 
 func _leave_pixel(us: int, them: int, stats: Dictionary) -> void:
-	_save(_open_key(), null)
+	if _begun:
+		_save(_open_key(), null)
 	if not _booked.is_empty():
 		_end(int(_booked[0]), int(_booked[1]), _booked[2])
 		return

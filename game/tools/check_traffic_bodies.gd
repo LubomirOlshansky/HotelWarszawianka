@@ -733,10 +733,27 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 			problems.append("spawn paint digest differs from the parent " + digests[1])
 		if repeat == 0:
 			first = digests[1]
+			_check_unseen_parked(traffic)
 		elif digests[1] != first:
 			problems.append("same-seed traffic looks diverged after pool reuse")
 		traffic.free()
 	print("traffic spawn digest %s; same-seed paint digest %s" % [PARENT_SPAWN_DIGEST, first])
+
+
+## A lane held by an unseen parked car (ev_tow.gd `_hold_lane`) gives its driver back: each one kept made the
+## pool smaller until the street had no cars.
+func _check_unseen_parked(traffic: Traffic) -> void:
+	var free := traffic._free.size()
+	for i in 5:
+		var d := traffic.add_parked_car(0, traffic.graph.e_len[0] * 0.5, Vector3.ZERO, 0.0, 0, 1, Color.GRAY)
+		if d == null:
+			problems.append("no parked car to hold a lane with")
+			return
+		d.ghost = true
+		d.visible = false
+		traffic.drop_parked(d)
+	if traffic._free.size() != free:
+		problems.append("five unseen parked cars took %d drivers out of the pool" % (free - traffic._free.size()))
 
 
 func _spawn_digests(traffic: Traffic) -> PackedStringArray:
@@ -5273,6 +5290,18 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 		stops[off] = tram.v
 	if float(stops[2.8]) > 0.01 or float(stops[4.5]) < 0.5:
 		problems.append("review 13 Dec: tram vs a player across the rails (2.8 m off: v %.2f, 4.5 m off: v %.2f)" % [stops[2.8], stops[4.5]])
+	# The sightseeing bus is 8 m long: at 4.5 m its nose is on the rails.
+	var car_size := trams.player_size
+	trams.player_size = Vector2(2.3, 8.0)
+	tram.s = 998.2
+	tram.v = 8.0
+	tram.sweep.clear()
+	trams._pose(tram)
+	trams.player_pos = Vector3(194.25 + 4.5, 0.0, 1.6)
+	trams._move(tram, 1.0 / 60.0)
+	if tram.v > 0.01:
+		problems.append("a tram drives into the sightseeing bus's nose (v %.2f)" % tram.v)
+	trams.player_size = car_size
 	# A distant player leaves the sweep empty (no box test far from the tram).
 	tram.s = 998.2
 	tram.v = 8.0
