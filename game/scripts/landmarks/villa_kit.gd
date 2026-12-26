@@ -55,6 +55,10 @@ func _villa_part(ring: PackedVector2Array, g: float, foot: float, top: float, lo
 	var upper_frame: Color = Color(roof.get("upper_frame", look["frame"]))
 	_cap(ring, eave, look["roof"])
 	_villa_terrace(ring, eave, roof, look)
+	var parapet_edges: Array = roof.get("parapet_edges", [])
+	if not parapet_edges.is_empty():
+		_villa_parapet(ring, eave, parapet_edges, look["frame"])
+	var setback_edges: Array = roof.get("setback_edges", [])
 	for tier: Array in tiers:
 		var upper_ring: PackedVector2Array = tier[0]
 		var low := g + float(tier[1])
@@ -74,6 +78,8 @@ func _villa_part(ring: PackedVector2Array, g: float, foot: float, top: float, lo
 			_villa_roof(upper_ring, high, look, roof, {}, false)
 		else:
 			_cap(upper_ring, high, look["roof"])
+			if not setback_edges.is_empty():
+				_villa_parapet(upper_ring, high, setback_edges, look["frame"])
 
 
 func _villa_face(width: float, foot: float, first: float, top: float, look: Dictionary, profile: Dictionary) -> void:
@@ -157,6 +163,7 @@ func _villa_storey(width: float, y: float, high: float, level: int, look: Dictio
 		for i in count:
 			cols.append((i + 0.5) / count)
 	var win: Array = profile.get("win", look.get("win", [0.73, 1.54, 0.86]))
+	var sills: bool = look["villa"].get("sills", true)
 	var ground: Dictionary = profile.get("ground", {})
 	var door: Array = ground.get("door", [])
 	if level == 0 and not door.is_empty() and y + float(win[2]) < _g + float(door[2]) + 2.57:
@@ -172,7 +179,7 @@ func _villa_storey(width: float, y: float, high: float, level: int, look: Dictio
 			continue
 		if reserved.any(func(r: Vector2) -> bool: return u + half + 0.15 > r.x and u - half - 0.15 < r.y):
 			continue
-		kit_casement(u, sill, h, half, frame, PAL_GLASS_DARK, look["bars"])
+		kit_casement(u, sill, h, half, frame, PAL_GLASS_DARK, look["bars"], sills)
 
 
 func _villa_level(level: int, row: Dictionary) -> bool:
@@ -237,6 +244,12 @@ func _villa_loggia(span: Vector2, y: float, high: float, row: Dictionary, look: 
 	_villa_deck(span, -depth, 0.0, head, wall.darkened(0.33), true)
 	kit_deep_loggia(span.x, span.y, low, head, 0.0, -depth, wall.darkened(0.4),
 			look["frame"], PAL_GLASS_DARK, _lit_flat((span.x + span.y) * 0.5, low))
+	var pane := float(row.get("pane", 0.0))
+	if pane > 0.0:
+		var count := maxi(1, roundi((span.y - span.x - 0.95) / pane))
+		for i in range(1, count):
+			var u := lerpf(span.x + 0.85, span.y - 0.15, float(i) / count)
+			_kquad(u - 0.055, u + 0.055, low + 0.14, head - 0.10, 0.125 - depth, look["frame"])
 	_kbox(span.x, span.y, -depth, front, y, low, wall)
 	var path := PackedVector2Array([_w(span.y - 0.07, 0), _w(span.y - 0.07, front - 0.07),
 			_w(span.x + 0.07, front - 0.07), _w(span.x + 0.07, 0)])
@@ -421,7 +434,7 @@ func _villa_roof(ring: PackedVector2Array, y: float, look: Dictionary, spec: Dic
 	var thick := float(spec.get("thickness", 0.22))
 	var col: Color = look["roof"]
 	var outline := _ring_out(ring, over)
-	_prism(outline, y, y + thick, col.darkened(0.13), Color.TRANSPARENT)
+	_prism(outline, y, y + thick, Color(spec.get("fascia", col.darkened(0.13))), Color.TRANSPARENT)
 	_soffit(outline, y, col.darkened(0.17))
 	var top := y + thick
 	var hip := float(spec.get("hip", 0.0))
@@ -429,9 +442,18 @@ func _villa_roof(ring: PackedVector2Array, y: float, look: Dictionary, spec: Dic
 	for i in ring.size():
 		slopes.append(hip > 0.0 or _mf_open(ring[i], ring[(i + 1) % ring.size()], mapped.get("open", [])))
 	var rise := hip if hip > 0.0 else float(mapped.get("rise", 0.0))
-	if rise <= 0.0 or not _mf_slopes(outline, slopes, top, rise, rise * 1.43, look):
+	var ridge := _mf_slope_ring(outline, slopes, float(spec.get("inset", rise * 1.43))) if rise > 0.0 else PackedVector2Array()
+	if ridge.is_empty():
 		_cap(outline, top, col)
+		ridge = outline
 		rise = 0.0
+		var seam_pitch := float(spec.get("seams", 0.0))
+		if seam_pitch > 0.0:
+			_villa_roof_seams(outline, top, seam_pitch, col.darkened(0.15))
+	else:
+		_mf_roof_faces(outline, ridge, slopes, top, top + rise, look)
+	for row: Array in spec.get("fixtures", []):
+		_villa_roof_fixture(ring, outline, ridge, top, rise, row)
 	if terrace and rise == 0.0:
 		_villa_terrace(ring, top, spec, look)
 	if spec.has("drum"):
@@ -472,16 +494,73 @@ func _villa_terrace(ring: PackedVector2Array, y: float, spec: Dictionary, look: 
 					_villa_v(plan[3].lerp(plan[2], t), y + h + 0.04), 0.105, col, false)
 
 
-func _villa_roof_frame(ring: PackedVector2Array, row: Array) -> PackedVector2Array:
-	var centre := Vector2(row[0], row[1])
+## Solid terrace edges can be anchored near successive setback rings.
+func _villa_parapet(ring: PackedVector2Array, y: float, edges: Array, col: Color) -> void:
+	var inset := _ring_out(ring, -0.12)
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		if _mf_edge_at(ring[i], ring[j], edges):
+			_villa_guard(PackedVector2Array([inset[i], inset[j]]), y, 1.0, 0, col)
+
+
+func _villa_roof_axis(ring: PackedVector2Array) -> Vector2:
 	var axis := Vector2.ZERO
 	for i in ring.size():
 		var edge := ring[(i + 1) % ring.size()] - ring[i]
 		if edge.length_squared() > axis.length_squared():
 			axis = edge
-	axis = (Vector2.from_angle(deg_to_rad(float(row[7]))) if row.size() > 7 else axis.normalized()) * float(row[2])
+	return axis.normalized()
+
+
+func _villa_roof_frame(ring: PackedVector2Array, row: Array) -> PackedVector2Array:
+	var centre := Vector2(row[0], row[1])
+	var axis := Vector2.from_angle(deg_to_rad(float(row[7]))) if row.size() > 7 else _villa_roof_axis(ring)
+	axis *= float(row[2])
 	var side := Vector2(-axis.y, axis.x).normalized() * float(row[3])
 	return PackedVector2Array([centre - axis - side, centre + axis - side, centre + axis + side, centre - axis + side])
+
+
+func _villa_roof_fixture(plan: PackedVector2Array, outline: PackedVector2Array, ridge: PackedVector2Array,
+		y: float, rise: float, row: Array) -> void:
+	var box := _villa_roof_frame(plan, row)
+	if not Array(box).all(func(p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, plan)):
+		return
+	var col := Color(row[5])
+	var low := INF
+	var high := -INF
+	for p in box:
+		var surface := _mf_roof_y(p, outline, ridge, y, rise)
+		low = minf(low, surface)
+		high = maxf(high, surface)
+	var head := high + float(row[4])
+	_prism(box, low - 0.08, head, col, col.darkened(0.17))
+	if row.size() > 6 and row[6] == "skylight":
+		var glazing := _ring_out(box, -0.095)
+		_mode = M_GLASS
+		_cap(glazing, head + 0.042, Color("#566b7a"))
+		_mode = M_STONE
+
+
+func _villa_roof_seams(ring: PackedVector2Array, y: float, pitch: float, col: Color) -> void:
+	var axis := _villa_roof_axis(ring)
+	var side := Vector2(-axis.y, axis.x)
+	var origin := ring[0]
+	var bounds := Rect2()
+	for p in ring:
+		var d := p - origin
+		bounds = bounds.expand(Vector2(d.dot(axis), d.dot(side)))
+	var inset := _ring_out(ring, -0.14)
+	var spacing := maxf(0.6, pitch)
+	for i in range(1, ceili(bounds.size.x / spacing)):
+		var p := origin + axis * (bounds.position.x + i * spacing)
+		var start := p + side * (bounds.position.y - 0.1)
+		var end := p + side * (bounds.end.y + 0.1)
+		for strip: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([start, end]), inset):
+			if strip.size() != 2 or strip[0].distance_to(strip[1]) < 0.1:
+				continue
+			var lip := axis * 0.027
+			_quad(_villa_v(strip[0] - lip, y + 0.022), _villa_v(strip[1] - lip, y + 0.022),
+					_villa_v(strip[1] + lip, y + 0.022), _villa_v(strip[0] + lip, y + 0.022), Vector3.UP, col)
 
 
 func _villa_drum(ring: PackedVector2Array, y: float, col: Color, row: Array) -> void:
@@ -548,4 +627,5 @@ func _villa_pavilion(ring: PackedVector2Array, g: float, top: float, look: Dicti
 			var u := (k + 0.5) * pitch
 			kit_shop_pane(u, base, head, pitch * 0.5 - 0.018, frame, glass, Color("#ad8360"))
 		kit_ledge(0.01, width - 0.01, base - 0.09, 0.09, frame, 0.085)
-	_villa_roof(ring, top, look, {"eaves": spec.get("eaves", 0.22), "thickness": 0.26}, {})
+	var roof := {"eaves": spec.get("eaves", 0.22), "thickness": 0.26}
+	_villa_roof(ring, top, look, roof.merged(look["villa"].get("roof", {}), true), {})

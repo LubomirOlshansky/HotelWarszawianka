@@ -1118,7 +1118,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
-##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
+##   rooftop: [[kind, x, z, half length, half depth, height, color?, heading?]].
+##       Heading is in degrees from +x toward +z and defaults to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
 ##   Rondo Waszyngtona parts can supply `rondo` for the five landmarks' bands, boards and masts.
 ##   villa (optional): photo-built villas and one-storey cafés (docs/design/villa-kit.md).
@@ -1126,16 +1127,20 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##           stair: {u, width, from, to, style, proud, above, color}, style ladder, block or strip.
 ##           ribbon, porthole: [{span or u, width, from, to, sill, height}]; corner windows use joined
 ##           ribbons with span reaching 0 or 1 on both sides. A stair or special window reserves its bay.
-##           loggia: [{span, from, to, depth, projection, slab, parapet, color, pipes, top_pipe, cheeks}].
+##           loggia: [{span, from, to, depth, projection, slab, parapet, color, pipes, top_pipe, cheeks, pane}].
 ##           ground: {shops, canopy, awnings, door}; plinth: [height, color, basement centre fractions].
 ##           ivy: [start fraction, end fraction, lower m, upper m, color].
+##       sills: false omits the projecting sill strips on the ordinary casements.
 ##       balconies: [{at: [x,z], u, arc, radius, depth, segments, from, to, slab, pipes, color}].
 ##           Half-round uses u on a face; quarter and three-quarter use a corner anchor.
 ##       curves: [[x,z,reach]] dresses the short chords of existing corners or a mapped curve.
-##       roof: {hip, eaves, thickness, rails, hut, pergola, drum, upper, upper_frame, metal, upper_band}.
+##       roof: {hip, inset, eaves, thickness, fascia, rails, hut, pergola, drum, upper, upper_frame, metal, upper_band}.
 ##           rails: true or edge anchors; hut/pergola: [x,z,half length,half depth,height].
+##           parapet_edges and setback_edges anchor solid guards on the first and intermediate terraces.
 ##           drum: [x,z,half length,half depth,rise,shoulder,kind?,heading?]; kind is half-drum or barrel.
 ##           upper: wall colour of the setback storey; metal adds seams, upper_band sets ribbon height.
+##           seams: flat roof seam spacing; fixtures: [[x,z,half length,half depth,height,color,kind?,heading?]].
+##           Use kind "skylight" for a glazed top.
 ##       pavilion: {base, eaves, pane, color}; the mapped ring (including any corners) is glazed.
 ##       Villa floor 0 starts look.ground metres above grade, or 0.6 m up for flats at grade.
 ##       Floor ranges are inclusive; every and phase optionally stagger balcony rows.
@@ -1288,7 +1293,7 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 
 
 ## Rondo's five landmark parts can anchor a billboard or continuous facade treatment to a
-## mapped edge. The two arc blocks use the same two glazing heights on every long edge.
+## mapped edge. The arc blocks have shops on the inner curve and flats on the outer curve.
 func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, details: Dictionary) -> bool:
 	var end := _w(width, 0.0)
 	var wall: Color = look["wall"]
@@ -1316,13 +1321,16 @@ func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, detail
 	if not details.has("arc"):
 		return false
 	var arc: Dictionary = details["arc"]
-	var pitch := float(look["floor"])
-	var ground := top - 2.0 * pitch - 0.45
+	var street: Array = arc["street"]
+	if _b.dot(Vector2(street[0], street[1])) < 0.0:
+		_mf_rondo_arc_flats(width, g, top, look, arc)
+		return true
+	var ground := g + float(look["ground"])
+	var pitch := (top - ground - 0.45) * 0.5
 	var base := Color(arc["base"])
 	_wall(_o, end, g - 0.4, ground, _b, base)
 	if width > 0.6:
 		kit_shop_band(0.1, width - 0.1, g + 0.46, ground - 0.68, 3.6, PAL_GLASS_STEEL)
-		var street: Array = arc["street"]
 		if width > 2.2 and _b.dot(Vector2(street[0], street[1])) > 0.25:
 			var awning := Color(arc["awning"]).lightened(fposmod(_o.x * 0.73, 0.14))
 			kit_ledge(0.23, width - 0.23, ground - 0.6, 0.19, awning, 0.76)
@@ -1341,6 +1349,50 @@ func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, detail
 		foot = head
 	_wall(_o, end, foot, top, _b, wall)
 	return true
+
+
+## The outer crescent's thin white piers and slab edges form a grid around the flats.
+func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, arc: Dictionary) -> void:
+	var frame := Color(arc["grid"])
+	var panels: Array = arc["panels"]
+	var first := g + 2.66
+	var pitch := (top - first - 0.24) / 3.0
+	_wall(_o, _w(width, 0.0), g - 0.4, first, _b, Color(arc["back_base"]))
+	_wall(_o, _w(width, 0.0), first, top, _b, frame)
+	if width < 0.86:
+		return
+	kit_flat(5.5)
+	var bays := maxi(1, roundi(width / 3.45))
+	var step := width / bays
+	var seed := absi(roundi(_o.x * 2.0 + _o.y * 3.0))
+	for bay in bays:
+		var u := step * (bay + 0.5)
+		var half := step * 0.5 - 0.12
+		var pattern := (seed + bay) % 5
+		if pattern < 3 and step > 1.45:
+			var garage := pattern == 0 and step > 2.6
+			var door := minf(half - 0.08, 1.13 if garage else 0.49)
+			var door_top := g + (2.13 if garage else 2.24)
+			_kquad(u - door - 0.08, u + door + 0.08, g + 0.07, door_top + 0.1, 0.033, frame.darkened(0.15))
+			_kquad(u - door, u + door, g + 0.08, door_top, 0.067, Color(arc["doors"]))
+		var reach := (0.74 if pattern < 3 else 0.42) if step > 1.7 else 0.0
+		for level in 3:
+			var y := first + level * pitch
+			var sill := y + 0.59
+			var head := y + pitch - 0.22
+			_kquad(u - half, u + half, y + 0.17, head, 0.027, frame.darkened(0.37))
+			if step > 2.65:
+				kit_casement(u, sill, head - sill - 0.08, minf(half - 0.13, 1.06), frame,
+						PAL_GLASS_DARK, Bars.MULLION, false)
+			else:
+				_kquad(u - half + 0.07, u + half - 0.07, sill, head, 0.065, PAL_GLASS_DARK, _lit_flat(u, sill))
+			var color := Color(panels[(seed + bay + (1 if level == 2 else 0)) % panels.size()])
+			if reach > 0.0:
+				kit_ledge(u - half, u + half, y + 0.18, 0.18, frame, reach)
+				_kbox(u - half + 0.04, u + half - 0.04, reach - 0.11, reach - 0.015,
+						y + 0.18, y + 1.03, color)
+			else:
+				_kquad(u - half, u + half, y + 0.16, y + 0.56, 0.071, color)
 
 
 ## Printed abstract art on a shallow billboard so the end still reads as a blank concrete wall.
@@ -1708,14 +1760,35 @@ func _mf_skylight(poly: PackedVector2Array, at: Vector2, half: float, top: float
 ## gap. Where the top ring would fold over itself (a narrow part) the inset is tried smaller twice
 ## (a steeper roof); then false, nothing drawn, and the caller roofs it flat.
 func _mf_slopes(poly: PackedVector2Array, slope: Array[bool], top: float, rise: float, inset: float, look: Dictionary) -> bool:
-	if not slope.has(true):
+	var ring := _mf_slope_ring(poly, slope, inset)
+	if ring.is_empty():
 		return false
+	_mf_roof_faces(poly, ring, slope, top, top + rise, look)
+	return true
+
+
+func _mf_slope_ring(poly: PackedVector2Array, slope: Array[bool], inset: float) -> PackedVector2Array:
+	if not slope.has(true):
+		return PackedVector2Array()
 	for k in 3:
 		var ring := _mf_top_ring(poly, slope, inset * pow(0.6, k))
 		if not ring.is_empty():
-			_mf_roof_faces(poly, ring, slope, top, top + rise, look)
-			return true
-	return false
+			return ring
+	return PackedVector2Array()
+
+
+## Height of the closed roof at a point inside its outline, including its inclined faces.
+func _mf_roof_y(p: Vector2, poly: PackedVector2Array, ring: PackedVector2Array, top: float, rise: float) -> float:
+	if rise == 0.0 or Geometry2D.is_point_in_polygon(p, ring):
+		return top + rise
+	for i in poly.size():
+		var j := (i + 1) % poly.size()
+		var a := poly[i]
+		var out := _out(poly, a, poly[j])
+		var d := (a - ring[i]).dot(out)
+		if d > 0.04 and Geometry2D.is_point_in_polygon(p, PackedVector2Array([a, poly[j], ring[j], ring[i]])):
+			return top + rise * clampf((a - p).dot(out) / d, 0.0, 1.0)
+	return top
 
 
 ## True when the edge a-b lies along one of `open` ([x0, z0, x1, z1] segments, within 0.8 m).
