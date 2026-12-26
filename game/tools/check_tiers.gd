@@ -740,6 +740,8 @@ func _check_first_launch() -> void:
 		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
 	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
 		problems.append("loading bar: the save's shader is freed off the render thread, which the engine refuses")
+	if src.find("if save_now(") > src.find("elif _changed(PIPES_DIR)") or not src.contains("add_child.call_deferred(Watch.new())"):
+		problems.append("loading bar: a player who leaves soon after the first launch loses its last shaders")
 	if not src.contains("first_launch(driver, noted() and not away)"):
 		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
 
