@@ -3567,7 +3567,8 @@ const BULWAR_DECKS := [
 	[-457.4, -1814.1, -0.532, -0.847], [-427.2, -1766.0, -0.532, -0.847], [-349.3, -1645.1, -0.552, -0.834],
 	[-315.1, -1596.7, -0.579, -0.815], [28.2, -1237.2, -0.772, -0.635],
 	[84.1, -1191.1, -0.762, -0.647], [127.1, -1154.6, -0.762, -0.647], [206.9, -1086.5, -0.749, -0.662],
-	[283.7, -1018.6, -0.742, -0.671], [339.4, -968.2, -0.742, -0.671], [388.0, -921.8, -0.680, -0.733],
+	# The two strips on either side of flight 679 would now straddle the new lower rows and stone slope.
+	[388.0, -921.8, -0.680, -0.733],
 	# The banks by the Syrenka and on Solec have their own rows and landings.
 ]
 const BULWAR_DECK_HU := 5.0    # a strip's half length along the shore

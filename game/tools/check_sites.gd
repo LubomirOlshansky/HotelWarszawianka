@@ -33,6 +33,7 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 const MIN_BASELINE_KEYS := 1000
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"bulwar_kopernik": 7000, "statki_powisle": 7000,
 		"bulwar_stone_a": 9000, "bulwar_stone_b": 9000,
 		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
@@ -3122,6 +3123,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_muzeum_etnograficzne", [s])
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
 			marks._run(&"_build_hotel", [s])
+		"bulwar_kopernik", "statki_powisle":
+			marks.build(rec, Rect2(), key)
 		"bulwar_stone_a", "bulwar_stone_b":
 			marks._run(&"_build_bulwar_stone", [s])
 		"bulwar_plac":

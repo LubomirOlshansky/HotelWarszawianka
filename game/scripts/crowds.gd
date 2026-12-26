@@ -97,6 +97,7 @@ const STEPS_MAX := 180
 ## share the band's sitters.
 const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low",
 		"bs_w_rows", "bs_m_rows", "bs_s_rows", "stone_a_garden", "stone_a_garden_e", "stone_b_garden", "stone_b_garden_e",
+		"bk_low_w", "bk_low", "bk_low_e", "bk_rows", "bk_rows_e",
 		"solec_rows_0", "solec_rows_1", "solec_rows_2", "solec_rows_3"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga

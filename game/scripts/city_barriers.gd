@@ -87,6 +87,9 @@ const OLD_TOWN_HEART := Vector2(-805.0, -1745.0)
 ## steel rail round it, not walls. The stairs up to the cinema's roof at both ends of the pavilion:
 ## their parapets are the site's own (2026-12-20, muranow.gd `_km_stairs`; map_builder SITE_FLIGHTS).
 const SITE_WALLS := [
+	# Kopernik. The quay wall and the museum ramp carry their own handrails.
+	[Vector2(263.6, -1024.0), ""],  # 1488
+	[Vector2(237.3, -1010.9), ""],  # 1489
 	# Stone boulevard. 1772 shares its start with 1504, 8110 with 76.
 	[Vector2(-366.9, -1641.8), ""],  # 76
 	[Vector2(-315.2, -1542.0), ""],  # 74
@@ -1848,6 +1851,9 @@ func build_barriers(st) -> void:
 			elif start.distance_to(Vector2(-120.1, -1331.1)) < 0.1:  # 6082
 				l = l.duplicate()
 				l["p"] = [-65.6, -1274.5] + flat.slice(6)
+			elif start.distance_to(Vector2(-2.9, -1220.4)) < 0.1:  # 1490, keep up to the museum
+				l = l.duplicate()
+				l["p"] = flat.slice(0, 2) + [128.3, -1106.9]
 			elif start.distance_to(Vector2(-366.7, -1628.5)) < 0.1:  # 1512
 				l = l.duplicate()
 				l["p"] = [-339.5, -1588.4] + flat.slice(2)

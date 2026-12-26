@@ -310,6 +310,12 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
+	"bulwar_kopernik": ["Bulwar przy Koperniku",
+			"Kamienny stok przy muzeum i dwa zejścia nad Wisłę.",
+			"A stone bank by the museum and two levels of riverside steps."],
+	"statki_powisle": ["Statki na Powiślu",
+			"Za czerwonym statkiem nocą błękitna linia okala pokład barki.",
+			"Beyond the red ship, a blue line circles the barge at night."],
 	"bulwar_stone_a": ["Nabrzeże pod mostem",
 			"Pod mostem schodzą ku rzece dwa poziomy kamiennych nabrzeży.",
 			"Two stone quays step down to the river under the bridge."],
@@ -2348,6 +2354,7 @@ var info: Array[Dictionary] = []
 ## all three).
 const PARTS: Array[String] = [
 	"bulwar_stone",
+	"bulwar_kopernik",
 	"bulwar_plac",
 	"bulwar_solec",
 	"centre",
@@ -3161,6 +3168,7 @@ func _find_sites() -> void:
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
 	_run(&"_find_bulwar_stone", [])
+	_run(&"_find_bulwar_kopernik", [])
 	_run(&"_find_bulwar_plac", [])
 	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
@@ -4793,6 +4801,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_motel_one", [s])
 			"bulwar_stone_a", "bulwar_stone_b":
 				_run(&"_build_bulwar_stone", [s])
+			"bulwar_kopernik":
+				_run(&"_build_bulwar_kopernik", [s])
+			"statki_powisle":
+				_run(&"_build_statki_powisle", [s])
 			"bulwar_plac":
 				_run(&"_build_bulwar_plac", [s])
 			"wk_blocks_a":

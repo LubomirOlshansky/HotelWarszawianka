@@ -679,6 +679,7 @@ const BUDGET := {
 	"bulwary_bary": 3516,  # 2930 measured + 20%
 	"bulwary_pomosty": 1450,
 	"bulwary_basen": 700,
+	"bulwar_kopernik": 7000, "statki_powisle": 7000,
 	"bulwar_stone_a": 9000, "bulwar_stone_b": 9000,  # Stone boulevard, two quays and planted seats
 	"bulwar_solec": 8000, "barki_solec": 6000,
 	"bulwar_syrenka": 5600,  # 2026-12-23 (spec bulwar_syrenka.md): 400 m of seat rows, river wall and railing, plaza, tent barge

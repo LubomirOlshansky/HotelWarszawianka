@@ -3970,6 +3970,96 @@ const SUNKEN := [
 	{"key": "solec_join_high", "site": "bulwar_solec", "style": "floor", "sub": 10, "raise": true, "ha": -17.12, "hb": -17.4,
 		"a": Vector2(779.6576, -442.7468), "b": Vector2(782.7555, -438.1542),
 		"ring": [Vector2(780.5695, -443.3620), Vector2(783.7752, -438.8420), Vector2(781.9514, -437.6118), Vector2(778.7457, -442.1317)]},
+	# Plan C. Follow the water polygon through the break between shore runs 208 and 207.
+	# The short first floor closes the corner between quay_water_0 and the restaurant berth.
+	{"key": "quay_water_bk_0", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(264.58, -1040.93), "b": Vector2(264.58, -1040.93),
+		"ring": [Vector2(264.58, -1040.93), Vector2(283.60, -1024.70), Vector2(298.03, -1039.39), Vector2(277.83, -1055.91)]},
+	{"key": "quay_water_bk_1", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(283.60, -1024.70), "b": Vector2(283.60, -1024.70),
+		"ring": [Vector2(283.60, -1024.70), Vector2(315.02, -996.30), Vector2(328.91, -1010.45), Vector2(298.03, -1039.39)]},
+	{"key": "quay_water_bk_2", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(315.02, -996.30), "b": Vector2(315.02, -996.30),
+		"ring": [Vector2(315.02, -996.30), Vector2(347.00, -967.40), Vector2(361.04, -981.68), Vector2(328.91, -1010.45)]},
+	{"key": "quay_water_bk_3", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(347.00, -967.40), "b": Vector2(347.00, -967.40),
+		"ring": [Vector2(347.00, -967.40), Vector2(382.60, -933.70), Vector2(396.70, -948.04), Vector2(361.04, -981.68)]},
+	# Along paths 6103 and 6098. Each bay starts along its river edge. The walk continues
+	# through both landings. Narrow flights take their own rings so the crowd keeps clear.
+	{"key": "bk_quay", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -21.9, "raise": true, "cut": true,
+		"a": Vector2(264.58, -1040.93), "b": Vector2(264.58, -1040.93),
+		"ring": [Vector2(264.58, -1040.93), Vector2(283.60, -1024.70), Vector2(347.00, -967.40), Vector2(382.60, -933.70),
+			Vector2(381.04, -932.30), Vector2(365.46, -946.91), Vector2(363.72, -948.56), Vector2(343.15, -967.86),
+			Vector2(326.90, -982.28), Vector2(325.11, -983.89), Vector2(274.98, -1029.18), Vector2(273.19, -1030.79),
+			Vector2(263.21, -1039.42)]},
+	{"key": "bk_walk", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -20.3, "raise": true, "cut": true,
+		"a": Vector2(261.09, -1037.08), "b": Vector2(261.09, -1037.08),
+		"ring": [Vector2(261.09, -1037.08), Vector2(270.05, -1029.16), Vector2(271.84, -1027.55), Vector2(321.80, -982.38),
+			Vector2(323.59, -980.77), Vector2(341.46, -966.15), Vector2(362.64, -945.90), Vector2(364.38, -944.24),
+			Vector2(378.91, -930.39), Vector2(376.79, -928.49), Vector2(363.03, -942.01), Vector2(361.32, -943.69),
+			Vector2(339.99, -964.65), Vector2(336.42, -961.01), Vector2(328.83, -970.84), Vector2(330.52, -972.56),
+			Vector2(316.40, -976.80), Vector2(318.84, -982.07), Vector2(269.23, -1026.75), Vector2(267.44, -1028.36),
+			Vector2(262.10, -1026.06), Vector2(256.10, -1031.50), Vector2(259.74, -1035.59)]},
+	{"key": "bk_apron", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -17.05, "raise": true, "cut": true,
+		"a": Vector2(269.23, -1026.75), "b": Vector2(269.23, -1026.75),
+		"ring": [Vector2(269.23, -1026.75), Vector2(318.84, -982.07), Vector2(316.40, -976.80), Vector2(263.88, -1024.45)]},
+	{"key": "bk_top", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -17.05, "raise": true, "cut": true,
+		"a": Vector2(314.72, -975.08), "b": Vector2(314.72, -975.08),
+		"ring": [Vector2(314.72, -975.08), Vector2(328.83, -970.84), Vector2(336.42, -961.01), Vector2(359.10, -938.72),
+			Vector2(360.81, -937.04), Vector2(373.00, -925.10), Vector2(368.78, -920.80), Vector2(332.21, -956.73),
+			Vector2(312.73, -973.07)]},
+	{"key": "bk_stone_w", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "cut": true,
+		"a": Vector2(265.57, -1033.12), "b": Vector2(267.69, -1035.55),
+		"ring": [Vector2(263.21, -1039.42), Vector2(273.19, -1030.79), Vector2(270.05, -1029.16), Vector2(261.09, -1037.08)]},
+	{"key": "bk_676_low", "site": "bulwar_kopernik", "style": "stair", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "rows": 9, "ride": true,
+		"a": Vector2(270.94, -1028.36), "b": Vector2(273.17, -1030.82),
+		"ring": [Vector2(273.19, -1030.79), Vector2(274.98, -1029.18), Vector2(271.84, -1027.55), Vector2(270.05, -1029.16)]},
+	{"key": "bk_stone", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "cut": true,
+		"a": Vector2(296.82, -1004.97), "b": Vector2(299.05, -1007.44),
+		"ring": [Vector2(274.98, -1029.18), Vector2(325.11, -983.89), Vector2(321.80, -982.38), Vector2(271.84, -1027.55)]},
+	{"key": "bk_679", "site": "bulwar_kopernik", "style": "stair", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "rows": 9, "ride": true,
+		"a": Vector2(322.69, -981.57), "b": Vector2(324.94, -984.05),
+		"ring": [Vector2(325.11, -983.89), Vector2(326.90, -982.28), Vector2(323.59, -980.77), Vector2(321.80, -982.38)]},
+	{"key": "bk_low_w", "site": "bulwar_kopernik", "style": "seats", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "rows": 3, "ride": true,
+		"a": Vector2(332.52, -973.46), "b": Vector2(334.37, -975.63),
+		"ring": [Vector2(326.90, -982.28), Vector2(343.15, -967.86), Vector2(341.46, -966.15), Vector2(323.59, -980.77)]},
+	{"key": "bk_low", "site": "bulwar_kopernik", "style": "seats", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "rows": 3, "ride": true,
+		"a": Vector2(352.05, -956.02), "b": Vector2(353.80, -957.86),
+		"ring": [Vector2(343.15, -967.86), Vector2(363.72, -948.56), Vector2(362.64, -945.90), Vector2(341.46, -966.15)]},
+	{"key": "bk_678_low", "site": "bulwar_kopernik", "style": "stair", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "rows": 9, "ride": true,
+		"a": Vector2(363.51, -945.07), "b": Vector2(365.35, -947.01),
+		"ring": [Vector2(363.72, -948.56), Vector2(365.46, -946.91), Vector2(364.38, -944.24), Vector2(362.64, -945.90)]},
+	{"key": "bk_low_e", "site": "bulwar_kopernik", "style": "seats", "sub": 5, "hb": -21.9, "raise": true, "ha": -20.3, "rows": 3, "ride": true,
+		"a": Vector2(371.64, -937.32), "b": Vector2(373.55, -939.33),
+		"ring": [Vector2(365.46, -946.91), Vector2(381.04, -932.30), Vector2(378.91, -930.39), Vector2(364.38, -944.24)]},
+	{"key": "bk_676", "site": "bulwar_kopernik", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(262.99, -1025.25), "b": Vector2(266.54, -1029.18),
+		"ring": [Vector2(267.44, -1028.36), Vector2(269.23, -1026.75), Vector2(263.88, -1024.45), Vector2(262.10, -1026.06)]},
+	{"key": "bk_675", "site": "bulwar_kopernik", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(315.56, -975.94), "b": Vector2(329.68, -971.70),
+		"ring": [Vector2(316.40, -976.80), Vector2(330.52, -972.56), Vector2(328.83, -970.84), Vector2(314.72, -975.08)]},
+	{"key": "bk_rows", "site": "bulwar_kopernik", "style": "seats", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 6, "ride": true,
+		"a": Vector2(347.76, -949.87), "b": Vector2(351.33, -953.50),
+		"ring": [Vector2(339.99, -964.65), Vector2(361.32, -943.69), Vector2(359.10, -938.72), Vector2(336.42, -961.01)]},
+	{"key": "bk_678", "site": "bulwar_kopernik", "style": "stair", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 18, "ride": true,
+		"a": Vector2(359.96, -937.88), "b": Vector2(363.53, -941.52),
+		"ring": [Vector2(361.32, -943.69), Vector2(363.03, -942.01), Vector2(360.81, -937.04), Vector2(359.10, -938.72)]},
+	{"key": "bk_rows_e", "site": "bulwar_kopernik", "style": "seats", "sub": 5, "hb": -20.3, "raise": true, "ha": -17.05, "rows": 6, "ride": true,
+		"a": Vector2(366.91, -931.07), "b": Vector2(370.47, -934.70),
+		"ring": [Vector2(363.03, -942.01), Vector2(376.79, -928.49), Vector2(373.00, -925.10), Vector2(360.81, -937.04)]},
+	# Plan B. The crest starts at stone_b_field_e. Path 323 climbs between the field
+	# stones and the grey setts, meeting the upper walk just before pw_steps.
+	{"key": "bk_crest", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -14.3, "raise": true, "cut": true,
+		"a": Vector2(130.38, -1109.25), "b": Vector2(130.38, -1109.25),
+		"ring": [Vector2(130.38, -1109.25), Vector2(131.51, -1101.25), Vector2(169.21, -1067.78), Vector2(185.18, -1053.21),
+			Vector2(225.51, -1017.27), Vector2(223.46, -1014.82), Vector2(183.06, -1050.68), Vector2(128.93, -1098.19),
+			Vector2(127.81, -1106.18)]},
+	{"key": "bk_ramp", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -14.3, "raise": true, "ha": -16.65, "cut": true,
+		"a": Vector2(188.01, -1056.58), "b": Vector2(229.37, -1021.87),
+		"ring": [Vector2(188.59, -1057.27), Vector2(229.53, -1022.06), Vector2(225.51, -1017.27), Vector2(187.43, -1055.89)]},
+	{"key": "bk_head", "site": "bulwar_kopernik", "style": "floor", "sub": 5, "hb": -14.3, "raise": true, "cut": true,
+		"a": Vector2(229.53, -1022.06), "b": Vector2(229.53, -1022.06),
+		"ring": [Vector2(229.53, -1022.06), Vector2(239.50, -1013.30), Vector2(235.60, -1008.68), Vector2(225.51, -1017.27)]},
 	# Solec (plan E, bulwar_solec.gd). Each straight length starts at the shore, runs upstream,
 	# then returns along the inland edge of path 3774. The six rows start 2.2 m from that edge.
 	# Hold both walks even where the grid sags. The drawn slope stays under the seats.
@@ -4037,6 +4127,10 @@ const GRID_HOLD := [
 	[Vector2(263.9, -999.6), -13.97], [Vector2(263.9, -989.6), -13.97], [Vector2(273.9, -989.6), -14.19],
 	[Vector2(283.9, -989.6), -14.32], [Vector2(283.9, -979.6), -14.25], [Vector2(293.9, -979.6), -14.4],
 	[Vector2(293.9, -969.6), -14.35],
+	# Hold the nodes under the promenade's inland edge. bk_top cuts the river side back
+	# down to the rows and the last held cell meets schodki_wisla_w at its own top.
+	[Vector2(313.9, -979.6), -17.05], [Vector2(323.9, -969.6), -17.05], [Vector2(333.9, -959.6), -17.05],
+	[Vector2(343.9, -949.6), -17.05], [Vector2(353.9, -939.6), -17.05], [Vector2(363.9, -929.6), -17.05],
 	# The Patton quay steps (SUNKEN `pw_quay_steps`): two nodes just past the top edge (-17.42, -17.61)
 	# sagged the kiosk promenade by up to 0.4 m towards the rows from u -95 to -70; held at the level of
 	# the top-edge nodes beside them (-17.12..-17.15), the rings cut the rest down.
@@ -11118,6 +11212,14 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
+	# Along the new quay, including both halves of 676 and 678. Flight 672 already
+	# belongs to schodki_wisla_w and stays in that band's SCHODKI_FLIGHTS.
+	"bulwar_kopernik": [
+		[Vector2(261, -1025), Vector2(275, -1033), Vector2(277, -1029), Vector2(263, -1022)],
+		[Vector2(312, -977), Vector2(314, -980), Vector2(333, -974), Vector2(331, -969)],
+		[Vector2(320, -982), Vector2(328, -986), Vector2(329, -982), Vector2(322, -979)],
+		[Vector2(358, -939), Vector2(364, -951), Vector2(367, -948), Vector2(361, -936)],
+	],
 	# Stone boulevard. Include the surveyed ends as well as the widened and squared-off treads.
 	"bulwar_stone_a": [
 		[Vector2(-253.3, -1524.7), Vector2(-243.49, -1512.93), Vector2(-247.22, -1509.34), Vector2(-258.03, -1520.17)],
@@ -12349,11 +12451,12 @@ func _shore_edge(st, poly: PackedVector2Array, side: float) -> float:
 		length += seg
 		var dir := (b - a) / seg
 		var land := Vector2(-dir.y, dir.x) * -side
-		# A raised quay already has a vertical face and coping. Keep the bridge-end
-		# segments of the same shore run where its water floor stops.
+		# A raised quay (SUNKEN `raise` with a river floor at its foot) draws its own vertical face and coping.
+		# The edge stone would hang down that face, one side on the slab and the other in the water: a ragged
+		# pale fringe along the whole wall.
 		var wet := (a + b) * 0.5 - land * SHORE_W
 		var dry := wet + land * (2.0 * SHORE_W)
-		if wet.x >= 807.0 and wet.x <= 969.0 and in_quay_water(wet.x, wet.y) and sunk_raised(dry.x, dry.y):
+		if in_quay_water(wet.x, wet.y) and sunk_raised(dry.x, dry.y):
 			continue
 		# One piece per segment: the drape lays it on the ground in pieces of the terrain grid.
 		var qa := a + off[i]

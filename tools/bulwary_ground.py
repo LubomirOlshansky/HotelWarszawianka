@@ -46,12 +46,11 @@ BASES = [
     # The bar pavilion's terrace, the kiosks' row and the white pavilion's foot.
     ("B", STONES, [(199.8, 17.5), (282.0, 18.4), (357.0, 20.6), (352.0, 28.4), (277.0, 31.8), (256.0, 32.8), (199.8, 31.2)]),
     ("B", PALE, [(199.8, 12.4), (282.0, 13.2), (283.5, 15.7), (354.5, 15.9), (356.5, 16.0), (354.0, 22.6), (282.0, 20.6), (199.8, 20.4)]),
-    # By the science centre and along the long steps: setts and slabs between the walk and the lane.
-    ("C", SETTS, [(80.0, 8.0), (92.0, 9.4), (107.0, 7.0), (141.0, 7.2), (243.0, 8.4), (300.0, 9.0), (346.0, 10.4), (331.5, 23.4), (164.0, 23.0),
-                  (114.0, 22.4), (74.4, 22.6), (78.0, 14.0)]),
-    # The low walk under the science centre: the same slabs from the water up to the promenade.
-    ("C", PALE, [(-20.0, 1.2), (60.0, -2.6), (107.0, -4.2), (163.0, -4.8), (200.0, -3.4), (218.0, -6.8), (262.0, -6.0), (345.0, -4.8),
-                 (345.0, 10.4), (300.0, 9.0), (243.0, 8.4), (107.0, 7.0), (80.0, 10.0), (-20.0, 14.6)]),
+    # By the science centre and along the long steps: setts between the promenade and the lane. The promenade, the low
+    # walk and the quay are the sites' own slabs (`bulwar_kopernik`, `schodki_wisla`): a base here would hang down
+    # their walls.
+    ("C", SETTS, [(81.7, 15.0), (107.0, 13.0), (158.3, 13.0), (158.3, 7.2), (243.0, 8.4), (300.0, 9.0), (346.0, 10.4), (331.5, 23.4), (164.0, 23.0),
+                  (114.0, 22.4), (74.4, 22.6), (76.0, 15.4)]),
     # The yard by Most Poniatowskiego, between the lane and the green slope.
     ("E", YARD, [(188.0, 25.0), (209.0, 22.0), (240.5, 21.0), (258.0, 26.0), (290.0, 24.0), (322.0, 22.4), (322.0, 27.4), (281.0, 25.4),
                  (262.0, 34.6), (244.0, 34.2), (196.0, 32.4)]),
@@ -80,7 +79,10 @@ GREY_PATHS = [("A", (155.2, 27.3), (360.9, 27.5), 3.6), ("B", (6.6, 23.8), (69.6
 # Walks that only cross slabs: kept, not drawn. [frame, a point it passes, another].
 HIDDEN = [("A", (15.1, 7.9), (240.6, 15.2)), ("A", (266.4, 30.2), (269.9, 8.3)), ("A", (256.6, 15.1), (255.0, 36.8)), ("A", (84.9, 22.5), (83.9, 6.2)),
           ("A", (76.6, 11.3), (68.4, 6.2)), ("A", (-18.8, 2.9), (15.1, 7.9)), ("A", (68.4, 6.2), (-6.6, -1.5)), ("A", (257.4, 9.2), (267.0, 7.9)),
-          ("B", (-16.5, 20.1), (-14.3, 11.2))]
+          ("B", (-16.5, 20.1), (-14.3, 11.2)), ("C", (82.4, 3.1), (12.1, 6.0))]
+# Corners of a mapped plaza pulled back from a wall's edge, where the site's own slab lies on top of it: at the edge
+# the plaza hung down the wall. [frame, mapped corner, corner as laid].
+PULLED = [("C", (12.9, 7.0), (11.4, 11.2)), ("C", (81.1, 4.2), (79.4, 8.6))]
 NEAR = 1.2
 
 
@@ -131,6 +133,17 @@ def bands():
     return out
 
 
+def _corners(out):
+    """[(area, index of its corner, corner as laid)]; a corner already pulled back is found as well."""
+    found = []
+    for name, old, new in PULLED:
+        ends = (world(name, *old), world(name, *new))
+        rows = [(r, i) for r in out["areas"] if r.get("k") == "plaza" and not r.get(TAG)
+                for i, q in enumerate(_pairs(r["p"])) if any(math.dist(q, e) < 0.3 for e in ends)]
+        found.append((rows, ends[1]))
+    return found
+
+
 def _present(out):
     return bool(_way(out.get("paths", []), *GREY_PATHS[0][:3]))
 
@@ -163,6 +176,11 @@ def apply(out):
             rows[0]["w"] = w
     for _, _, rows in _hidden(out):
         rows[0]["hide"] = 1
+    for rows, new in _corners(out):
+        if len(rows) != 1:
+            raise ValueError(f"bulwary_ground: {len(rows)} plaza corners at {new}, one expected")
+        area, i = rows[0]
+        area["p"][2 * i:2 * i + 2] = new
     out[STAMP] = VERSION
     return f"bulwary_ground: {len(BASES)} slab and stone grounds, {len(bands())} stone strips and plaza bands, {len(GREY_PATHS)} grey cycle paths, {len(HIDDEN)} walks not drawn"
 
@@ -180,6 +198,8 @@ def check(out):
         return "a cycle path lost its grey asphalt"
     if any(len(rows) != 1 or rows[0].get("hide") != 1 for _, _, rows in _hidden(out)):
         return "a walk is drawn over a plaza's slabs"
+    if any(len(rows) != 1 or math.dist(_pairs(rows[0][0]["p"])[rows[0][1]], new) > 0.02 for rows, new in _corners(out)):
+        return "the science centre's plaza hangs over its wall"
     return None
 
 

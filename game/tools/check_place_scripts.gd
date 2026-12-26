@@ -59,6 +59,8 @@ const KNOWN := {
 	"zbawiciela_square": {"zfight": 48},  # 2026-12-24: its three cafe sets, the same
 	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
 	"ujazdowski_park": {"zfight": 63},  # 2026-12-24: its cafe sets, the same coplanar faces as first_scene's, and white pitch lines where two meet
+	# 2026-12-26: seated guests whose limbs meet their seat, cafe sets as first_scene's; anglers stand on the river landmark's decks.
+	"bulwary_life": {"zfight": 451, "float": 19},
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.

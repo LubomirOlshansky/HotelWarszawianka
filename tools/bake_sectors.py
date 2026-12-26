@@ -166,6 +166,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (126, -1112, 244, -1003), (254, -1043, 385, -918),  # bulwar_kopernik
+    (253, -1067, 333, -990),  # statki_powisle, including the suppressed boat outline
     (781.0, -448.0, 884.0, -289.0), (869.0, -309.0, 972.0, -172.0),  # bulwar_solec
     (846.0, -378.0, 949.0, -228.0),  # barki_solec
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
