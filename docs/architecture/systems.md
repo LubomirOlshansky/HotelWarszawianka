@@ -69,6 +69,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/smolna_north.gd` | Smolna’s north-side parcels, from the tenements east of No. 38 to the eastern courtyard. Owns the model, roof and collision for each address in the row. |
 | `landmarks/kp_mf.gd` | Landmark area for Ministerstwo Finansów, its comb roof and the façades around the three courts. The mapped outline supplies the site boundary. |
 | `landmarks/kp_staszic.gd` | Pałac Staszica at Krakowskie Przedmieście 72. Builds the palace, copper roofs, court and the Copernicus monument as one landmark. |
+| `landmarks/kp_asp.gd` | Landmark area: Pałac Czapskich, the Academy’s two street wings and the Missionaries’ house by Holy Cross. Uses the shared facade kit. |
 | `landmarks/powstancow.gd` | Landmark area: Plac Powstańców Warszawy: Hotel Warszawa (the Prudential), the hotel wing at Warecka and the pergola with its pavilions over the car park. |
 | `landmarks/kp_obozna.gd` | Landmark area for the corner house at Oboźna, the eight-storey block off Sewerynów and the apartments at Kopernika 11. |
 | `landmarks/kp_zamoyski.gd` | The west side of Nowy Świat between Holy Cross and Świętokrzyska. Builds Pałac Zamoyskich, its flat-roofed south range and the dormered Filologii Klasycznej house with their roofs, facades and colliders. |

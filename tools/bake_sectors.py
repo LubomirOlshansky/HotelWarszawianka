@@ -637,7 +637,9 @@ SITE_AREAS = [
     (1695, -1705, 1760, -1645),   # church_chrystusa_krola
     (-2275, -380, -2235, -335),   # church_baptysci
     (-1115, 858, -1086, 892),   # church_barbara
-    (-545, -600, -460, -535),   # church_misjonarze
+    (-541, -590, -466, -545),   # kp_misjonarze_dom (7141)
+    (-543, -639, -497, -630),   # asp_north (474 and 7087)
+    (-523, -620, -490, -596),   # asp_south (475 and 6663)
     (-95, -780, -45, -725),   # church_misjonarze_radna
     (-1040, -1432, -974, -1380),   # church_kapucyni_klasztor
     (-810, -1590, -752, -1533),   # church_franciszkanki_piwna

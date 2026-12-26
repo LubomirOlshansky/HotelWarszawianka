@@ -756,6 +756,10 @@ const INFO := {
 	"karmelici": ["Kościół Karmelitów",
 			"Rokokowo-klasycystyczna fasada z końca XVIII wieku, ze złotym globem na szczycie.",
 			"A late-18th-century front with a gilt globe on top."],
+	"asp_south": ["Akademia Sztuk Pięknych – skrzydło południowe",
+			"Pracownie Akademii od strony ulicy Traugutta.", "The Academy's studios along Traugutta Street."],
+	"asp_north": ["Akademia Sztuk Pięknych – skrzydło północne",
+			"Północne skrzydło przy dziedzińcu pałacu.", "The north wing of the palace forecourt."],
 	"czapski": ["Pałac Czapskich",
 			"Barokowy pałac Krasińskich-Czapskich, dziś Akademia Sztuk Pięknych.",
 			"The baroque Krasiński-Czapski palace, now the Academy of Fine Arts."],
@@ -2304,7 +2308,7 @@ const INFO := {
 	"church_franciszkanki_piwna": ["Siostry na Piwnej", "Dom sióstr franciszkanek przy kościele św. Marcina.", "The Franciscan sisters' house by St Martin's."],
 	"church_kapucyni_klasztor": ["Klasztor Kapucynów", "Klasztor ojców kapucynów przy Miodowej.", "The Capuchin friars' monastery on Miodowa."],
 	"church_misjonarze_radna": ["Misjonarze na Radnej", "Dom misjonarzy z kaplicą Cudownego Medalika.", "The Missionaries' house with the Miraculous Medal chapel."],
-	"church_misjonarze": ["Dom Księży Misjonarzy", "Dom misjonarzy przy kościele Świętego Krzyża.", "The Missionaries' house by the Holy Cross church."],
+	"kp_misjonarze_dom": ["Dom Księży Misjonarzy", "Dom misjonarzy przy kościele Świętego Krzyża.", "The Missionaries' house by the Holy Cross church."],
 	"church_barbara": ["Kaplica św. Barbary", "Ceglana kaplica na Koszykach.", "The brick chapel on Koszyki."],
 	"church_baptysci": ["Kościół Baptystów", "Zbór baptystów przy Walicowie.", "The Baptist church on Waliców."],
 	"church_chrystusa_krola": ["Kościół Chrystusa Króla Pokoju", "Kościół pallotynów i kaplica MB Częstochowskiej.", "The Pallottines' church and the Częstochowa chapel."],
@@ -2341,6 +2345,7 @@ const PARTS: Array[String] = [
 	"kaw",
 	"kladka",
 	"kp_mf",
+	"kp_asp",
 	"leszczynska",
 	"krzyzy_houses",
 	"kladka_houses",
@@ -3077,6 +3082,7 @@ func _find_sites() -> void:
 	# The Copernicus Science Centre and its planetarium (2026-11-01): a model instead of a skin.
 	_run(&"_find_kopernik", [])
 	_run(&"_find_krakowskie", [])
+	_run(&"_find_kp_asp", [])
 	_run(&"_find_mariensztat", [])
 	# F's ask (2026-11-01): the Old Town hotels, as fronts on the tenements.
 	_run(&"_find_hotels", [])
@@ -4438,6 +4444,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_uw_kampus", [s])
 			"czapski":
 				_run(&"_build_czapski", [s])
+			"asp_south", "asp_north":
+				_run(&"_build_asp_wing", [s])
+			"kp_misjonarze_dom":
+				_run(&"_build_kp_misjonarze_dom", [s])
 			"mariensztat":
 				_run(&"_build_mariensztat", [s])
 			"hotel_kasztel", "hotel_canaletto", "hotel_starowka":

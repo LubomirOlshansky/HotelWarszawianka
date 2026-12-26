@@ -201,7 +201,6 @@ const BUDGET := {
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
 	"church_kapucyni_klasztor": 900,  # 2026-11-14: the Capuchin monastery on Miodowa (measured 797)
 	"church_misjonarze_radna": 600,  # 2026-11-14: the Missionaries' house on Radna (measured 514)
-	"church_misjonarze": 1150,  # 2026-11-14: the Missionaries' house on Krakowskie Przedmieście (measured 1053)
 	"church_barbara": 220,  # 2026-11-14: St Barbara's brick chapel (measured 162)
 	"church_baptysci": 200,  # 2026-11-14: the Baptists' box on Waliców (measured 146)
 	"church_chrystusa_krola": 880,  # 2026-11-14: Christ the King and its chapel (measured 768)
@@ -660,7 +659,10 @@ const BUDGET := {
 	"cedet": 2300,
 	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
-	"czapski": 860,
+	"czapski": 4500,  # 2026-12-26: four metal helms, dormers and dressed court and garden fronts
+	"asp_south": 3000,  # 2026-12-26: Traugutta and court facades, skylights and low entrance link
+	"asp_north": 3000,  # 2026-12-26: court facades, studio roof and low entrance link
+	"kp_misjonarze_dom": 3500,  # 2026-12-26: joined sheet hips, street arcade and court window rows
 	"kazimierzowski": 2200,  # 2026-11-15: + the garden front, its gable and the howitzer (F's photos)
 	"smolensk": 120,
 	"pilsudski": 160,

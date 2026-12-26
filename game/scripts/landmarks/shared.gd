@@ -546,7 +546,7 @@ const SLD_ROOF := Color("#63696e")
 
 ## Dom zakonny Księży Misjonarzy (the back wing of the Missionaries' house, Krakowskie Przedmieście): OSM building 5803,
 ## `monastery`, behind the Missionaries' house by Holy Cross, Krakowskie Przedmieście. Its mass stays the map's block in a skin in the colours of
-## the Missionaries' house on Krakowskie Przedmieście (`church_misjonarze`, MS_*): no open photo reaches the yard behind the street wing, so it is provisional.
+## the Missionaries' house (`kp_misjonarze_dom`). The aerial view shows green-grey sheet metal on this separate range.
 ## Spec docs/landmarks/specs/misjonarze_tyl.md.
 const MST_AT := Vector2(-519.4, -546.9)
 
@@ -554,7 +554,7 @@ const MST_AT := Vector2(-519.4, -546.9)
 const MST_WALL := Color("#d7c08a")
 
 
-const MST_ROOF := Color("#5b5d60")
+const MST_ROOF := Color("#77847a")
 
 
 ## Plebania parafii Narodzenia NMP (the presbytery of the Nativity church on Leszno, Wola): OSM building 10100,

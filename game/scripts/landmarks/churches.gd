@@ -4292,94 +4292,6 @@ func _build_barbara(site: Dictionary) -> void:
 	_collide(outline)
 
 
-## The Missionaries' house on Krakowskie Przedmieście (Dom Księży Misjonarzy, Krakowskie
-## Przedmieście 1/3, by the Holy Cross church; 18th century, rebuilt after 1944; the University's
-## Faculty of Philosophy uses the street wing): a long three-storey ochre front of 17 bays over a
-## white rusticated ground floor with arched gates and shop doors, capped windows on the first
-## floor, a white cornice and a grey roof with a row of white gabled dormers; a wing runs down
-## Karowa. A model that replaces the plain OpenStreetMap block (building 7141; no landmark until
-## 2026-11-14). From 8 Commons photos (refs/churches/missionaries_krakowskie_przedmiescie_1,
-## reference only, never shipped), the OSM outline and GUGiK's LoD2 (over the ground: the eaves
-## about 12.5, the ridge about 16). The back wing (building 5803) stays the plain block.
-## Spec docs/landmarks/specs/misjonarze.md.
-## Frame: origin at the house's inner corner, u toward the church, v to the north-west; the front
-## on Krakowskie Przedmieście faces -v. The street wing's front is skewed 3.5 degrees from that,
-## so it gets its own frame from its two front corners (MS_F0 by the church, MS_F1 at Karowa).
-const MS_O := Vector2(-515.5, -564.0)
-const MS_A := Vector2(0.288, 0.958)
-const MS_F0 := Vector2(-469.18, -549.9)
-const MS_F1 := Vector2(-483.29, -588.21)
-const MS_WALL := Color("#d7c08a")      ## the ochre plaster (photos)
-const MS_WHITE := Color("#e9e4d6")     ## the ground floor, cornice, window caps, dormers
-const MS_ROOF := Color("#5b5d60")      ## the grey roof
-const MS_DOOR := Color("#4b3a2e")      ## the gates' leaves
-
-
-func _build_misjonarze(site: Dictionary) -> void:
-	var outline: PackedVector2Array = site["outline"]
-	kit_front(MS_O, MS_O + MS_A)
-	_g = _ground_under(outline)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	_mode = M_STONE
-	_prism(outline, g - 1.0, g + 12.5, MS_WALL, none, M_STONE)
-	# --- the Karowa wing's hipped roof, its foot under the street wing's roof
-	_hip(-7.1, -4.0, 7.25, 22.0, g + 12.5, 3.3, MS_ROOF)
-	# --- the street wing in its own frame: v out to the street, the wing from v 0 back to -14.4
-	var ln := kit_front(MS_F0, MS_F1)
-	_gable(-0.3, ln + 0.3, -7.2, 7.45, g + 12.5, 3.5, MS_WALL, MS_ROOF, true)
-	kit_face(0.0)
-	_kbox(0.0, ln, -0.05, 0.1, g - 1.0, g + 4.2, MS_WHITE)
-	kit_face(0.1)
-	kit_bands(0.0, ln, g, g + 4.0, 0.7, MS_WHITE)
-	kit_ledge(-0.1, ln + 0.1, g + 4.0, 0.3, MS_WHITE, 0.2)
-	kit_ledge(0.0, ln, g + 7.9, 0.15, MS_WHITE, 0.1)
-	kit_face(0.0)
-	kit_cornice(0.0, ln, g + 12.1, MS_WHITE, 0.4, 0.55)
-	var bay := ln / 17.0
-	var cols: Array = []
-	for i in 17:
-		cols.append((float(i) + 0.5) * bay)
-	kit_panes(cols, [g + 5.0], 1.15, 2.3, PAL_GLASS_DARK, 0.05)
-	kit_panes(cols, [g + 9.0], 1.1, 1.9, PAL_GLASS_DARK, 0.05)
-	for c: float in cols:
-		_kbox(c - 0.85, c + 0.85, 0.0, 0.22, g + 7.45, g + 7.65, MS_WHITE)
-	kit_face(0.1)
-	var shop: Array = []
-	for i in 17:
-		if i in [1, 4, 8, 12, 15]:
-			kit_door(cols[i], g, 3.4 if i == 8 else 2.9, 1.3 if i == 8 else 0.85, MS_WHITE, MS_DOOR, true)
-		else:
-			shop.append(cols[i])
-	kit_panes(shop, [g + 0.9], 1.1, 2.1, PAL_GLASS_DARK, 0.05)
-	kit_face(0.0)
-	# --- eleven white dormers on the street roof, each a box with a small gable over its window
-	for k in 11:
-		var du := (float(k) + 0.5) * ln / 11.0
-		_kbox(du - 0.8, du + 0.8, -4.2, -1.6, g + 12.8, g + 14.5, MS_WHITE)
-		kit_face(-1.6)
-		kit_panes([du], [g + 13.0], 0.8, 1.15, PAL_GLASS_DARK, 0.04)
-		var p0 := _w(du, -4.2)
-		var p1 := _w(du, -1.45)
-		kit_front(p0, p1)
-		_gable(2.75, 0.0, 0.0, 0.9, g + 14.5, 0.75, MS_WHITE, MS_ROOF, false)
-		kit_front(MS_F0, MS_F1)
-	# --- windows on the other walls: the Karowa side, the courtyard sides, the north end
-	for e: Array in [[Vector2(-13.95, -36.25), Vector2(-14.27, 17.95)], [Vector2(0.29, -24.24), Vector2(27.61, -25.85)],
-			[Vector2(0.0, -2.0), Vector2(0.29, -24.24)], [Vector2(-14.27, 17.95), Vector2(-0.13, 17.82)]]:
-		var p0: Vector2 = e[0]
-		var p1: Vector2 = e[1]
-		kit_front(MS_O, MS_O + MS_A)
-		var le := kit_front(_w(p0.x, p0.y), _w(p1.x, p1.y))
-		var n := maxi(1, floori(le / 2.6))
-		var cs: Array = []
-		for i in n:
-			cs.append((float(i) + 0.5) * le / float(n))
-		kit_panes(cs, [g + 1.0, g + 5.0, g + 9.0], 1.1, 2.0, PAL_GLASS_DARK, 0.05)
-	kit_front(MS_O, MS_O + MS_A)
-	_collide(outline)
-
-
 ## The Missionaries' house on Radna (Dom Księży Misjonarzy św. Wincentego a Paulo, Radna 14,
 ## Powiśle; with the Miraculous Medal chapel): a five-storey cream front of nine bays on Radna
 ## over a rusticated ground floor with round-headed windows, the portal in the middle under a blue
@@ -9480,8 +9392,6 @@ const CHURCHES := [
 			"fill": 0.9, "style": "baroque", "wall": "#ecdcae", "roof": "#86a993", "towers": 0, "cap": "none"},
 	{"key": "church_misjonarze_radna", "at": Vector2(-66.4, -747.0), "o": Vector2(-63.9, -741.6), "out": Vector2(0.459, 0.888), "L": 24.6, "W": 25.2,
 			"fill": 0.9, "style": "neoclassical", "wall": "#e8dcb8", "roof": "#6a6460", "towers": 0, "cap": "none"},
-	{"key": "church_misjonarze", "at": Vector2(-517.5, -570.7), "o": Vector2(-476.1, -569.1), "out": Vector2(0.958, -0.288), "L": 41.0, "W": 14.4,
-			"fill": 0.9, "style": "baroque", "wall": "#d7c08a", "roof": "#5b5d60", "towers": 0, "cap": "none"},
 	{"key": "church_barbara", "at": Vector2(-1102.0, 874.5), "o": Vector2(-1100.2, 865.8), "out": Vector2(0.940, -0.342), "L": 15.3, "W": 9.0,
 			"fill": 0.9, "style": "neogothic", "wall": "#a4553f", "roof": "#4b4d50", "towers": 0, "cap": "none"},
 	{"key": "church_baptysci", "at": Vector2(-2254.2, -355.1), "o": Vector2(-2251.1, -369.6), "out": Vector2(0.964, -0.265), "L": 24.0, "W": 20.0,
@@ -9638,9 +9548,6 @@ func _build_church(site: Dictionary) -> void:
 		return
 	if site["key"] == "church_misjonarze_radna":
 		_build_misjonarze_radna(site)  # the Missionaries' house on Radna, from photos and LoD2
-		return
-	if site["key"] == "church_misjonarze":
-		_build_misjonarze(site)  # the Missionaries' house on Krakowskie Przedmieście, from photos and LoD2
 		return
 	if site["key"] == "church_barbara":
 		_build_barbara(site)  # St Barbara's brick chapel on Koszyki, from photos and LoD2

@@ -3942,9 +3942,9 @@ func _build_teatr_polski(_site: Dictionary) -> void:
 ## the first pass (2026-11-01) had only the OpenStreetMap outlines: the Carmelite church's front
 ## (`karmelici`, a kept skin), Mickiewicz's monument (`mickiewicz`), the University's main gate
 ## (`brama_uw`) and the portico of Pałac Kazimierzowski behind it (`kazimierzowski`, a kept skin),
-## Pałac Czapskich (`czapski`), Pałac Potockich and its gates (`potocki`), the separate gallery
+## Pałac Potockich and its gates (`potocki`), the separate gallery
 ## (`kordegarda`), and Hotel Bristol's corner belvedere (`bristol`, a kept skin). Specs in
-## docs/landmarks/specs/: karmelici.md, mickiewicz.md, brama_uw.md, kazimierzowski.md, czapski.md,
+## docs/landmarks/specs/: karmelici.md, mickiewicz.md, brama_uw.md, kazimierzowski.md,
 ## potocki.md, kordegarda.md, bristol.md. Where the report's ortho reading and the mapped outline
 ## disagree by more than its ±3 m (Bristol's rotunda, the Potocki front), the outline wins, since
 ## the model must sit on the building the game draws.
@@ -3959,8 +3959,6 @@ const BRAMA_PIER := 9.8
 
 const KAZIM := Vector2(-268.0, -730.0)  # in front of the centre risalit, facing WSW down the avenue
 const KAZIM_OUT := Vector2(-0.909, 0.416)
-const CZAP := Vector2(-599.3, -600.5)  # the centre risalit's face, facing east over the forecourt
-const CZAP_OUT := Vector2(0.964, -0.266)
 const POTOCKI := Vector2(-683.3, -919.0)
 const POTOCKI_AXIS := Vector2(-0.2, -0.98)
 ## The mapped palace breaks in metres along the court front (u) and east toward the street (v).
@@ -4038,10 +4036,6 @@ const MICK_FLAME := Color("#c9a13a")
 const BRAMA_WHITE := Color("#f2f0ea")
 const BRAMA_TRIM := Color("#dcd6c8")
 const KAZIM_ROOF := Color("#b5503a")
-const CZAP_WALL := Color("#d3644e")
-const CZAP_SHADE := Color("#b5503f")
-const CZAP_WHITE := Color("#f2efe8")
-const CZAP_ROOF := Color("#a8503c")
 ## Palace and gallery colours from the v2 spec, with a darker hedge and plinth for depth.
 const POTOCKI_WALL := Color("#ede8dc")
 const POTOCKI_ROOF := Color("#d0643a")  # orange terracotta, as the 3D Tiles views read it (was #c5502f, deep red)
@@ -4092,11 +4086,6 @@ func _find_krakowskie() -> void:
 		_add_site("kordegarda", [guard])
 		if not sites.is_empty() and sites[-1]["key"] == "kordegarda":
 			sites[-1]["ring"] = guard
-	var czap := _landmark("Pałac Czapskich")
-	if czap.size() >= 3:
-		_add_site("czapski", [_largest(Geometry2D.offset_polygon(czap, 0.6, Geometry2D.JOIN_MITER))])
-		if not sites.is_empty() and sites[-1]["key"] == "czapski":
-			sites[-1]["ring"] = _simplify(czap, 0.5)
 
 
 ## A gilt candelabrum on a post (Mickiewicz's terrace): a bronze stem, three arms with globes and
@@ -5351,65 +5340,6 @@ func _build_uw_kampus(_site: Dictionary) -> void:
 		_quad(Vector3(p1.x, gy + 10.5, p1.y), Vector3(p.x, gy + 10.7, p.y), Vector3(p.x, gy + 10.1, p.y), Vector3(p1.x, gy + 9.9, p1.y), -n3, f[0])
 		_quad(Vector3(p.x, gy + 10.1, p.y), Vector3(p1.x, gy + 9.9, p1.y), Vector3(p1.x, gy + 9.3, p1.y), Vector3(p.x, gy + 9.5, p.y), n3, f[1])
 		_quad(Vector3(p1.x, gy + 9.9, p1.y), Vector3(p.x, gy + 10.1, p.y), Vector3(p.x, gy + 9.5, p.y), Vector3(p1.x, gy + 9.3, p1.y), -n3, f[1])
-
-
-## Pałac Czapskich (Krasiński-Czapski palace, the Academy of Fine Arts), photos 18-19: built whole
-## (the first pass kept a skin and its front's direction was unknown). It stands 90 m back from
-## the street, facing east over its forecourt: three storeys in brick-red plaster with white
-## pilasters, quoins and cornice, the corner pavilions stepping forward, a centre risalit under a
-## white pediment with a cartouche and a balcony over the door, a red tile hipped roof with a
-## row of white chimneys. Frame: origin on the risalit's face, u north along the front, +v east.
-func _build_czapski(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_o = CZAP
-	_b = CZAP_OUT.normalized()
-	_a = Vector2(_b.y, -_b.x)
-	_g = _ground_under(ring)
-	var g := _g
-	var h := 15.0  # the main cornice (LoD2: eaves ~17 m over the yard, ridge ~23 m)
-	var none := Color(0, 0, 0, 0)
-	_mode = M_STONE
-	_prism(ring, g - 0.5, g + 1.2, CZAP_SHADE, none, M_STONE)
-	_prism(ring, g + 1.2, g + h, CZAP_WALL, none, M_MONUMENT)
-	var band := _largest(Geometry2D.offset_polygon(ring, 0.15, Geometry2D.JOIN_MITER))
-	_prism(band, g + 5.2, g + 5.6, CZAP_WHITE, CZAP_WHITE, M_STONE, M_STONE)
-	var eave := _largest(Geometry2D.offset_polygon(ring, 0.45, Geometry2D.JOIN_MITER))
-	_prism(eave, g + h, g + h + 0.7, CZAP_WHITE, CZAP_WHITE, M_STONE, M_STONE)
-	# white quoins on every outer corner of the outline
-	for i in ring.size():
-		var p := ring[i]
-		var d0 := (p - ring[(i + ring.size() - 1) % ring.size()]).normalized()
-		var d1 := (ring[(i + 1) % ring.size()] - p).normalized()
-		if absf(d0.cross(d1)) < 0.5:
-			continue
-		var lp := _local(p)
-		_lbox(lp.x, lp.y, 0.45, 0.45, g + 1.2, g + h, CZAP_WHITE, M_STONE, CZAP_WHITE)
-	# the front: pilasters between the bays, the risalit with its door, balcony and pediment
-	for u: float in [-14.0, -10.0, 10.0, 14.6]:
-		_lbox(u, 0.15, 0.35, 0.2, g + 1.2, g + h, CZAP_WHITE, M_STONE, CZAP_WHITE)
-	for u: float in [-5.1, -1.8, 1.8, 5.5]:
-		_lbox(u, 0.55, 0.35, 0.2, g + 1.2, g + h, CZAP_WHITE, M_STONE, CZAP_WHITE)
-	_kp_arch_open(0.2, 0.76, g + 0.0, g + 3.6, 1.1, KP_WOOD)
-	_lbox(0.2, 1.2, 1.8, 0.5, g + 5.6, g + 5.8, CZAP_WHITE, M_STONE, CZAP_WHITE)  # the balcony
-	_lbox(0.2, 1.68, 1.8, 0.03, g + 5.8, g + 6.8, KP_IRON, M_STONE, KP_IRON)
-	var ka := _a
-	var kb := _b
-	_a = kb
-	_b = ka
-	_gable(1.0, -1.0, 0.2, 5.8, g + h + 0.7, 2.6, CZAP_WHITE, CZAP_ROOF)
-	_a = ka
-	_b = kb
-	var cart := _w(0.2, 1.02)
-	_disc(Vector3(cart.x, g + h + 1.6, cart.y), Vector3(_b.x, 0.0, _b.y), 0.6, 8, CZAP_WHITE.darkened(0.12))
-	_kp_figure(0.2, 0.6, g + h + 3.3, 1.6, CZAP_WHITE)
-	# the roofs: the main body and the two corner wings, red tile hips; the chimney row
-	var y := g + h + 0.7
-	_hip(0.3, -10.0, 14.6, 9.4, y, 6.0, CZAP_ROOF)
-	_hip(-19.7, -11.6, 5.5, 16.4, y, 5.0, CZAP_ROOF)
-	_hip(20.4, -11.4, 5.4, 16.4, y, 5.0, CZAP_ROOF)
-	for u: float in [-10.0, -4.0, 4.0, 10.0]:
-		_lbox(u, -10.0, 0.5, 0.8, y + 2.0, y + 7.4, CZAP_WHITE, M_STONE, CZAP_WHITE.darkened(0.2))
-	_collide(ring)
 
 
 ## The whole palace follows the mapped U, with the gallery as a separate site in its open end.
