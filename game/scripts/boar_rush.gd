@@ -103,6 +103,8 @@ const VIEW_LAWN := 0.24
 const WATCH_FROM := 170.0
 ## How far the lawn moves aside for the card (m).
 const CARD_M := 13.0
+## Nobody strolls so near the ring (m): that lawn is for those who run from the boars.
+const LAWN_FREE := 17.0
 const LAWN_S := 8.6
 const BAIL_S := 2.2
 ## No flight for fewer than this.
@@ -533,6 +535,8 @@ func _fly() -> void:
 				_sfx.play("boar_squeal"))
 		_lift.down.connect(_on_lawn)
 	var p := Vector2(_place["park"][0], _place["park"][1])
+	if _walkers != null and _walkers.has_method("reserve"):
+		_walkers.reserve(KEEP, p, LAWN_FREE)
 	_take_off.call()
 	_lift.start(_heli, _trailer, herd, map, Vector3(p.x, _ground(p), p.y))
 	_log("the helicopter comes for %d" % _caught)
@@ -561,7 +565,7 @@ func _on_lawn() -> void:
 	if _sfx != null:
 		_sfx.play_at("thump_soft", _trailer.global_position, 3.0)
 	if _walkers != null and _walkers.has_method("startle"):
-		_walkers.startle(Vector2(_lift.ring.x, _lift.ring.z), 25.0)
+		_walkers.startle(Vector2(_lift.ring.x, _lift.ring.z), 60.0, 5.0)
 	if not _watched:
 		_gags.watch(_lift.ring, map.ground_height)
 	_gags.flee()
@@ -572,6 +576,8 @@ func _on_lawn() -> void:
 func _back_to_car() -> void:
 	if _lift != null and _lift.leg != Lift.Leg.OFF:
 		_know_flight()
+		if _walkers != null and _walkers.has_method("release"):
+			_walkers.release(KEEP)
 		_lift.stop()
 		_step_down.call()
 
@@ -786,7 +792,7 @@ func _bank() -> void:
 	var all := n == herd.seats.size()
 	var had := record()
 	var took := seconds - left
-	var first: bool = had["runs"] == 0
+	var first: bool = had["n"] == 0
 	var better: bool = n > had["n"] or all and (had["s"] == 0.0 or took < had["s"])
 	# One line each for the head and the words: a taller card would stand over the tower, not beside it.
 	var body := _say("all" if all else ("none" if n == 0 else ("some" if n < 12 else "many"))).duplicate()

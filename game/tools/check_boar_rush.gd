@@ -446,11 +446,10 @@ func _money() -> void:
 	var pay: Dictionary = _q._place["pay"]
 	_wallet.keep.clear()
 	_ok(_try_with("") == 0 and int(_q.record()["runs"]) == 1, "R7 a try with nobody pays")
-	_wallet.keep.clear()
 	_ok(_try_with("first") == int(pay["boar"]) + int(pay["first"]), "R7 the first try's pay")
 	_ok(_try_with("rave") == 4 * int(pay["boar"]) + int(pay["best"]), "R7 a better try's pay")
 	_ok(_try_with("first") == int(pay["boar"]), "R7 a worse try's pay")
-	_ok(int(_q.record()["n"]) == 4 and int(_q.record()["runs"]) == 3, "R7 the record after 1, 4 and 1 is %s" % _q.record())
+	_ok(int(_q.record()["n"]) == 4 and int(_q.record()["runs"]) == 4, "R7 the record after none, 1, 4 and 1 is %s" % _q.record())
 
 
 func _street() -> void:
