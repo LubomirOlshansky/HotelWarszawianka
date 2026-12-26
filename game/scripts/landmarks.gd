@@ -1545,9 +1545,45 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"mariensztat_rynek": ["Pierzeje Rynku Mariensztackiego",
+			"Podcienia, pastelowe elewacje i białe kominy nad rynkiem.",
+			"Arcades, pastel fronts and white chimneys around the square."],
+	"mariensztat_ulica": ["Kamienice przy Mariensztacie",
+			"Rzędy powojennych domów wzdłuż ulicy Mariensztat.",
+			"Rows of post-war houses along Mariensztat Street."],
+	"mariensztat_dobra": ["Kamienice przy Dobrej",
+			"Różowe kamienice od Dobrej do Bednarskiej.",
+			"Pink houses from Dobra to Bednarska."],
+	"bednarska_gora": ["Górna Bednarska",
+			"Kamienice na skarpie i dawna łaźnia przy Bednarskiej.",
+			"Hillside houses and the former bathhouse on Bednarska."],
+	"bednarska_dol": ["Dolna Bednarska i Sowia",
+			"Schodkowe dachy, arkady i brama przejazdowa.",
+			"Stepped rooflines, arcades and a carriage passage."],
+	"furmanska": ["Domy przy Furmańskiej",
+			"Willa i długi dom z otwartymi galeriami.",
+			"A villa and a long house with open galleries."],
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"piwna_zapiecek": ["Kamienice Piwnej i Piekarskiej",
+			"Od Zapiecka po zakręt Piekarskiej.",
+			"From Zapiecek to the bend in Piekarska."],
+	"piwna_dunaj": ["Kamienice Piwnej przy Wąskim Dunaju",
+			"Kamienne portale i malowane tynki przy Wąskim Dunaju.",
+			"Stone portals and painted plaster by Wąski Dunaj."],
+	"piwna_kosciol": ["Kamienice Piwnej przy kościele św. Marcina",
+			"Kamienice przy kościele i wzdłuż Piekarskiej.",
+			"Houses by St Martin’s and along Piekarska."],
+	"swietojanska_zachod": ["Kamienice Świętojańskiej od Zapiecka",
+			"Pierzeja od strony Zapiecka.",
+			"The row of houses on the Zapiecek side."],
+	"swietojanska_zaulek": ["Kamienice Piwnej i Świętojańskiej",
+			"Malowane fasady kamienic w zaułkach obu ulic.",
+			"Painted tenement fronts in the lanes off both streets."],
+	"swietojanska_jezuici": ["Kamienice obok kościoła Jezuitów",
+			"Trzy fasady pod rzędem lukarn.",
+			"Three façades below a row of dormers."],
 	"krakowskie_57_67": ["Krakowskie Przedmieście 57-67",
 			"Od frontu lody, od Koziej cisza. Dachy wszystkie na czerwono.",
 			"Ice cream at the front, quiet on Kozia. Red roofs all the way."],
@@ -3650,8 +3686,11 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"syrenka":
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
-			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury":
-				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
+			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
+			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
+			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
+			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
+				_run(&"_build_rynek_houses", [s])
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":

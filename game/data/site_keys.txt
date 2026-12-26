@@ -44,6 +44,8 @@ batalion_kilinski
 bazar
 bazar_polna
 bbn
+bednarska_dol
+bednarska_gora
 bella_italia
 benona
 bez_kantow
@@ -537,6 +539,7 @@ frascati_8_10a
 frascati_gate_north
 frascati_gate_south
 fuel_solidarnosci100
+furmanska
 galeria_wilenska
 gaulle
 gbc
@@ -747,6 +750,9 @@ maly_powstaniec
 mansjonaria
 manufaktura_praska
 mariensztat
+mariensztat_dobra
+mariensztat_rynek
+mariensztat_ulica
 marina
 marszalkowska94
 marszalkowska99
@@ -1236,6 +1242,9 @@ piekna_44
 piekna_46
 pijana
 pilsudski
+piwna_dunaj
+piwna_kosciol
+piwna_zapiecek
 pko_branch
 pko_marszalkowska
 plac3krzyzy_16
@@ -1524,6 +1533,9 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietojanska_jezuici
+swietojanska_zachod
+swietojanska_zaulek
 swietojerska_9
 swietokrzyska14
 sww

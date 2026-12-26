@@ -1832,15 +1832,16 @@ func _check_zones(marks, data: Dictionary) -> void:
 		"artes_liberales": [Vector2(-60.39, -1090.31), Vector2(-62.51, -1089.74),
 			Vector2(-44.82, -1091.67), Vector2(-38.83, -1097.77), Vector2(-56.18, -1092.33),
 			Vector2(-55.38, -1080.69), Vector2(-77.63, -1091.77), Vector2(-67.70, -1073.19)],
+		# The Dobra neighbours now have their own surveyed rows (2894 and 2874).
+		"mariensztat_dobra": [Vector2(-299.57, -1295.51), Vector2(-314.62, -1322.79)],
 	}
 	for key: String in powisle_replacements:
 		for at: Vector2 in powisle_replacements[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: shell or LoD2 run at %s would survive its model" % [key, at])
-	# Dobra beside the baths, then Dom Ogrodnika and two Dobra 72 neighbours.
-	for at: Vector2 in [Vector2(-299.57, -1295.51), Vector2(-314.62, -1322.79),
-			Vector2(-19.36, -1133.55), Vector2(-106.10, -1072.15)]:
+	# The remaining mapped neighbours by Dom Ogrodnika and Dobra 72.
+	for at: Vector2 in [Vector2(-19.36, -1133.55), Vector2(-106.10, -1072.15)]:
 		if marks.replaces(at):
 			problems.append("UW Powiśle: the neighbouring shell at %s would be dropped" % at)
 	# The annex at (-106, -1134) has its own model since 2026-12-24 (kladka_west.gd).
