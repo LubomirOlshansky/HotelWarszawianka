@@ -710,6 +710,29 @@ func kit_pitch_rooflight(centre: Vector3, size: Vector2, gradient: Vector2,
 	_mode = keep
 
 
+## A rooflight field of staggered raised and low panes on a shared metal curb.
+func kit_rooflight_grid(rect: Rect2, y: float, cells: Vector2i, frame: Color, glass: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var pitch := rect.size / (Vector2(cells) + Vector2.ONE * 0.7)
+	var mid := rect.get_center()
+	_lbox(mid.x, mid.y, rect.size.x * 0.5, rect.size.y * 0.5, y, y + 0.35,
+			frame.darkened(0.22), M_STONE, frame)
+	for row in cells.y:
+		for col in cells.x:
+			var at := rect.position + Vector2(col + 0.85, row + 0.85) * pitch
+			var half := pitch * 0.5 - Vector2.ONE * 0.125
+			var raised := (row + col) % 2 == 0
+			var top := y + 0.35
+			if raised:
+				top = y + 0.92
+				_lbox(at.x, at.y, half.x, half.y, y + 0.32, top,
+						frame.darkened(0.28), M_STONE, frame)
+			_cap_piece(_rect(at.x, at.y, half.x - 0.12, half.y - 0.12),
+					top + 0.06, glass.lightened(0.32) if raised else glass)
+	_mode = keep
+
+
 ## A hipped roof over a local rectangle: from the eaves at y up `rise` to a ridge along the
 ## longer side.
 func _hip(cu: float, cv: float, hu: float, hv: float, y: float, rise: float, col: Color) -> void:
@@ -4607,6 +4630,7 @@ func kit_sampler() -> void:
 			Vector3(3.0, wtop + 1.2, -3.7), Vector3(7.0, wtop + 1.2, -3.7), PAL_ROOF_GREY)
 	kit_pitch_rooflight(Vector3(5.0, wtop + 0.62, -2.25), Vector2(1.1, 1.0),
 			Vector2(0.0, -0.4), PAL_GREY_STONE, glass)
+	kit_rooflight_grid(Rect2(9.0, -4.2, 4.0, 3.0), wtop, Vector2i(2, 2), PAL_PATINA_COPPER, glass)
 	var heads: Array = [Head.GABLE, Head.HOOD, Head.LINTEL, Head.ARCH]
 	var tcols: Array = [2.0, 5.3, 8.7, 12.0]
 	for r in 4:

@@ -97,7 +97,6 @@ offices.md
 orly.md
 ostrogski.md
 palac_prymasowski.md
-palace.md
 pallotyni.md
 pallotyni_dom.md
 pasta.md

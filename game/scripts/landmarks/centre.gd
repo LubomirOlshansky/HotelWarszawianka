@@ -6,8 +6,14 @@ extends "res://scripts/landmarks/shared.gd"
 ## every file of game/scripts/landmarks/ is one link of its base chain (facade_kit.gd, common.gd,
 ## then the areas in the order of landmarks.gd's `extends` chain), so code here may use this file,
 ## common.gd and the facade kit, never another area: a helper two areas need goes to common.gd.
-const SANDSTONE := Color("#d8c49c")   # the Palace (bake_gugik.py LANDMARKS)
-const SANDSTONE_LIGHT := Color("#e6d6b2")
+const SANDSTONE := Color("#d2c5ad")
+const SANDSTONE_LIGHT := Color("#e0d7c5")
+const P_COLUMN_STONE := Color("#ebe4d8")
+const P_LINK_ROOF := Color("#5c5b59")
+const P_HALL_MOSS := Color("#6a6f5d")  ## the Congress Hall's outer ring: felt green with moss
+const P_FELT := Color("#7b736a")
+const P_COPPER_ROOF := Color("#8b8071")
+const P_RECESS := Color("#514b45")
 const PATINA := Color("#9fbcae")
 
 const SPIRE_GOLD := Color("#d4a640")    # the Palace's spire (Mac photo check 2026-11-01)
@@ -336,14 +342,29 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 	for surf: Dictionary in surfaces:
 		var parts := str(surf["mat"]).trim_prefix("M").split("_")
 		var mode := float(parts[0])
-		var col := Color("#" + parts[1])
+		var pigment := String(parts[1])
+		var base_colour := Color("#" + pigment)
 		var vs: PackedVector3Array = surf["vs"]
 		var ns: PackedVector3Array = surf["ns"]
 		var uv: PackedVector2Array = surf["uv"]
 		var uv2: PackedVector2Array = surf["uv2"]
 		var idx: PackedInt32Array = surf["idx"]
-		_mode = mode
 		for t in range(0, idx.size(), 3):
+			var a := vs[idx[t]]
+			var b := vs[idx[t + 1]]
+			var c := vs[idx[t + 2]]
+			var lo := Vector3(minf(a.x, minf(b.x, c.x)), minf(a.y, minf(b.y, c.y)), minf(a.z, minf(b.z, c.z)))
+			var hi := Vector3(maxf(a.x, maxf(b.x, c.x)), maxf(a.y, maxf(b.y, c.y)), maxf(a.z, maxf(b.z, c.z)))
+			if _in_south_porch(a, b, c) or _palace_replaced(pigment, mode, lo, hi):
+				continue
+			_mode = mode
+			if mode == M_MONUMENT:
+				var dressed := absf(lo.y - 1.6) < 0.02 and _palace_dressed_face(a, b, c)
+				var roof_attic := absf(lo.y - 17.0) < 0.02 and absf(hi.y - 21.6) < 0.02 \
+						and (lo.x > 27.9 or hi.x < -52.9) and (lo.z > 68.2 or hi.z < -69.7)
+				if dressed or roof_attic:
+					_mode = M_STONE
+			var col := _palace_pigment(pigment, base_colour, lo.y, hi.y, (a + b + c) / 3.0)
 			var p: Array[Vector3] = []
 			var n: Array[Vector3] = []
 			var u: Array[Vector2] = []
@@ -365,8 +386,6 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 			var fn := (p[1] - p[0]).cross(p[2] - p[0])
 			if fn.length_squared() < 1e-10:
 				continue
-			if _in_south_porch(vs[idx[t]], vs[idx[t + 1]], vs[idx[t + 2]]):
-				continue
 			fn = fn.normalized()
 			# The glb's winding is outward: keep the face normal on the side the corners face.
 			if fn.dot(n[0] + n[1] + n[2]) < 0.0:
@@ -384,9 +403,277 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 		_palace_gate(float(gate[0]), float(gate[1]), float(gate[2]), float(gate[3]), g, SANDSTONE_LIGHT)
 	for porch: Array in P_PORCHES:
 		_palace_south_porch(porch, g)
+	_palace_roofscape(g)
+	_palace_refit_fronts(g)
 	_palace_name(54.05, g)
 	_palace_venues(g)
 	return true
+
+
+## Ends of the long walls between the little porches and the links into the four wings.
+## The exact GLB edges let the pour drop the procedural slits on these faces alone.
+const P_BAY_FRONTS := [
+	[Vector2(-86.950, -110.191), Vector2(-86.836, -78.051), Vector2.LEFT, 4],
+	[Vector2(-85.565, 78.336), Vector2(-85.421, 111.870), Vector2.LEFT, 4],
+	[Vector2(83.946, -111.019), Vector2(84.067, -79.195), Vector2.RIGHT, 4],
+	[Vector2(85.380, 76.782), Vector2(85.629, 108.546), Vector2.RIGHT, 4],
+	[Vector2(-48.575, 73.911), Vector2(-48.493, 109.973), Vector2.RIGHT, 4],
+	[Vector2(49.687, 74.659), Vector2(49.766, 109.551), Vector2.LEFT, 4],
+	[Vector2(-48.575, 73.911), Vector2(-17.545, 73.935), Vector2.DOWN, 3],
+	[Vector2(17.486, 74.644), Vector2(49.687, 74.659), Vector2.DOWN, 3],
+	[Vector2(-49.434, -110.176), Vector2(-49.306, -76.010), Vector2.RIGHT, 4],
+	[Vector2(47.929, -110.177), Vector2(47.996, -76.139), Vector2.LEFT, 4],
+	[Vector2(-49.306, -76.010), Vector2(-17.738, -76.011), Vector2.UP, 3],
+	[Vector2(16.428, -76.139), Vector2(47.996, -76.139), Vector2.UP, 3],
+]
+
+## Four missing porches: centre south/north and the two northern wing ends.
+## Each gives the opening's u limits, inner v and column-line v (whose sign faces out).
+const P_OPEN_PORCHES := [
+	Vector4(-7.74, 7.99, 64.58, 68.30), Vector4(-8.44, 7.42, -68.0, -71.23),
+	Vector4(-75.78, -61.06, -130.20, -131.93), Vector4(59.30, 73.12, -130.76, -132.62),
+]
+
+
+static func _palace_dressed_face(a: Vector3, b: Vector3, c: Vector3) -> bool:
+	var pa := Vector2(a.x, a.z)
+	var pb := Vector2(b.x, b.z)
+	var pc := Vector2(c.x, c.z)
+	for front: Array in P_BAY_FRONTS:
+		var start: Vector2 = front[0]
+		var end: Vector2 = front[1]
+		if Geometry2D.get_closest_point_to_segment(pa, start, end).distance_squared_to(pa) < 0.0144 \
+				and Geometry2D.get_closest_point_to_segment(pb, start, end).distance_squared_to(pb) < 0.0144 \
+				and Geometry2D.get_closest_point_to_segment(pc, start, end).distance_squared_to(pc) < 0.0144:
+			return true
+	return false
+
+
+static func _palace_replaced(pigment: String, mode: float, lo: Vector3, hi: Vector3) -> bool:
+	if hi.y < 16.82:
+		for porch: Vector4 in P_OPEN_PORCHES:
+			var south := porch.w > 0.0
+			var past_back := lo.z > porch.z if south else hi.z < porch.z
+			if lo.x > porch.x and hi.x < porch.y and past_back:
+				return true
+	if pigment == "71767a" and lo.y >= 25.99 and hi.x < -82.0:
+		return true  # the drum's vent box gives way to a lantern
+	if mode > M_ATTIC and absf(lo.y - 30.0) < 0.02 and absf(hi.y - 31.4) < 0.02:
+		return true  # north and south entrance crowns have a real inner wall
+	if lo.y >= 66.99 and hi.y > 67.04 and hi.y < 82.05:
+		for corner: Array in P_CORNERS:
+			var u: float = (corner[0] + corner[2]) * 0.5
+			var v: float = (corner[1] + corner[3]) * 0.5
+			if lo.x > u - 4.55 and hi.x < u + 4.55 and lo.z > v - 4.55 and hi.z < v + 4.55:
+				return true
+	return pigment == "3a3640" and lo.y >= 126.99 and hi.y < 135.05
+
+
+static func _palace_pigment(pigment: String, col: Color, y0: float, y1: float, at: Vector3) -> Color:
+	match pigment:
+		"8f877a":
+			if absf(y1 - 22.5) < 0.02:
+				return P_FELT
+			return P_LINK_ROOF
+		"8d9398":
+			return Color("#5f5e5b")  # the raised block round the Congress Hall's drum: dark felt
+		"7c8186":
+			return Color("#a59e90") if y1 < 25.0 else Color("#bab4a8")
+		"959ca1":
+			return Color("#bfbab0") if y1 < 25.0 else Color("#555457")
+		"c7b490":
+			return SANDSTONE.darkened(0.08)
+		"d8c49c":
+			if y0 < 16.9:
+				return SANDSTONE
+			return SANDSTONE.darkened(0.06 if y0 < 66.0 else 0.10)
+	# The Blender stone variants carry their own step and cornice shading. Move them together.
+	if y1 < 198.0 and col.r > 0.67 and col.r > col.g and col.g > col.b and col.r - col.b > 0.14:
+		col = Color(col.r - 0.025, col.g + 0.004, col.b + 0.069)
+		if y0 >= 49.0:
+			col = col.darkened(0.035)
+		if y1 < 15.0 and (absf(at.z) > 64.0 or at.x > 52.0) and y1 - y0 > 3.0:
+			col = col.lerp(P_COLUMN_STONE, 0.38)
+	return col
+
+
+## The low volumes read from the orbit first: felt terraces, the hall's drum and the west rooflight.
+func _palace_roofscape(g: float) -> void:
+	for i in 4:
+		var wing: Array = P_WINGS[i]
+		var u: float = (wing[0] + wing[2]) * 0.5
+		var v: float = (wing[1] + wing[3]) * 0.5
+		var hu: float = (wing[2] - wing[0]) * 0.5
+		var hv: float = (wing[3] - wing[1]) * 0.5
+		var deck := g + 22.5
+		_strip(_rect(u, v, hu - 0.86, hv - 0.86), _rect(u, v, hu - 0.48, hv - 0.48),
+				deck + 0.06, SANDSTONE_LIGHT)
+		var bank: float = [-1.0, 1.0, -1.0, 1.0][i]
+		for dv: float in [-15.0, -3.0, 11.0, 18.0]:
+			_lbox(u - 7.7 * bank, v + dv, 0.65, 0.58, deck - 0.04, deck + 0.48,
+					P_RECESS, M_STONE, P_FELT.darkened(0.16))
+		for dv: float in [-17.0, 4.0, 14.0]:
+			_lbox(u + 7.0 * bank, v + dv + bank, 0.54, 0.64, deck - 0.04, deck + 0.65,
+					P_RECESS, M_STONE, P_FELT.lightened(0.12))
+		if i >= 2:
+			_lbox(u + bank * 2.0, v + 5.0 * bank, 2.45, 1.8, deck - 0.04, deck + 1.1,
+					P_FELT.darkened(0.18), M_STONE, Color("#a4a19a"))
+			kit_pitch_rooflight(Vector3(u - bank * 2.0, deck + 0.16, v - 9.0 * bank),
+					Vector2(3.0, 2.0), Vector2.ZERO, P_FELT.lightened(0.20), PAL_GLASS_STEEL)
+		else:
+			_lbox(u + bank * 2.8, v - 7.0, 1.1, 0.84, deck - 0.04, deck + 0.38,
+					P_RECESS, M_STONE, P_FELT.lightened(0.24))
+	var hall := _w(-86.0, 0.0)
+	_strip(_circle(hall, 20.44, 24), _circle(hall, 20.96, 24), g + 26.06, Color("#c8c6bf"))
+	# The hall's half-round outer roof is green with moss, between the drum and the parapet.
+	var inner := PackedVector2Array()
+	var outer := PackedVector2Array()
+	for k in 17:
+		var t := lerpf(PI * 0.5, PI * 1.5, k / 16.0)
+		inner.append(_w(-86.0 + cos(t) * 27.4, -0.7 + sin(t) * 27.0))
+		outer.append(_w(-86.0 + cos(t) * 37.0, -0.7 + sin(t) * 36.4))
+	for k in 16:
+		_cap_piece(PackedVector2Array([inner[k], outer[k], outer[k + 1], inner[k + 1]]), g + 18.06, P_HALL_MOSS)
+	kit_lantern(-86.0, 0.0, g + 26.0, 1.7, 1.17, SANDSTONE_LIGHT, P_COLUMN_STONE, PAL_GLASS_STEEL, 6)
+	kit_rooflight_grid(Rect2(-50.7, -17.5, 14.8, 35.0), g + 18.0, Vector2i(6, 11),
+			Color("#54856b"), Color("#244b43"))
+	for u: float in [-25.5, 25.0]:
+		var deck := g + 18.32
+		_lbox(u, 54.0, 6.1, 16.8, g + 17.93, deck, P_COPPER_ROOF.darkened(0.17), M_STONE, P_COPPER_ROOF)
+		for k in 5:
+			var v := 40.8 + 6.6 * k
+			_cap_piece(_rect(u, v, 5.83, 3.15), deck + 0.04, P_COPPER_ROOF.lightened(0.04 * (k % 3)))
+		for v: float in [46.3, 61.7]:
+			kit_pitch_rooflight(Vector3(u + 1.5, deck + 0.23, v), Vector2(2.6, 1.55),
+					Vector2.ZERO, SANDSTONE_LIGHT.darkened(0.18), PAL_GLASS_STEEL)
+	for v: float in [52.4, -56.0]:
+		kit_roof_parapet(Rect2(-10.8, v - 7.2, 21.6, 14.4), g + 29.94, g + 30.08,
+				g + 33.15, SANDSTONE_LIGHT, P_COLUMN_STONE, 0.82)
+		_cap_piece(_rect(0.0, v, 10.0, 6.4), g + 30.08, P_RECESS)
+		_lbox(0.0, v, 2.0, 1.2, g + 30.03, g + 30.76, P_RECESS, M_STONE, P_FELT)
+	for corner: Array in P_CORNERS:
+		var u: float = (corner[0] + corner[2]) * 0.5
+		var v: float = (corner[1] + corner[3]) * 0.5
+		kit_roof_parapet(Rect2(u - 5.5, v - 5.5, 11.0, 11.0), g + 66.94, g + 67.11,
+				g + 70.25, SANDSTONE_LIGHT, P_COLUMN_STONE, 0.72)
+		_cap_piece(_rect(u, v, 4.84, 4.84), g + 67.11, P_RECESS)
+		_lbox(u, v, 1.14, 1.35, g + 67.05, g + 68.0, P_FELT, M_STONE, SANDSTONE_LIGHT.darkened(0.24))
+	kit_roof_parapet(Rect2(-16.7, -16.7, 33.4, 33.4), g + 138.94, g + 139.06,
+			g + 140.45, SANDSTONE_LIGHT, P_COLUMN_STONE, 0.62)
+
+
+## All street work is drawn in kit fronts and then returns the caller to the Palace frame.
+func _palace_refit_fronts(g: float) -> void:
+	var origin := _o
+	var east := _a
+	var south := _b
+	var night := _night
+	var night_top := _night_top
+	var night_use := _night_use
+	for porch: Vector4 in P_OPEN_PORCHES:
+		var out := signf(porch.w)
+		var back := origin + south * porch.z
+		var width := kit_front_out(back + east * porch.x, back + east * porch.y, south * out)
+		_palace_open_porch(width, absf(porch.w - porch.z), g)
+	for front: Array in P_BAY_FRONTS:
+		var a: Vector2 = front[0]
+		var b: Vector2 = front[1]
+		var out: Vector2 = front[2]
+		var width := kit_front_out(origin + east * a.x + south * a.y, origin + east * b.x + south * b.y,
+				east * out.x + south * out.y)
+		var rhythm: Array = [-0.58, 1.0, 1.0, 1.0, -0.58]
+		if front[3] == 4:
+			rhythm.insert(3, 1.0)
+		kit_face(0.06)
+		kit_night("public_dark", 16.8)
+		for u: float in kit_rhythm(0.0, width, rhythm):
+			kit_casement(u, g + 3.3, 9.5, 1.02, Color("#716b61"), PAL_GLASS_DARK,
+					Bars.CROSS, false, SANDSTONE_LIGHT)
+			kit_casement(u, g + 14.6, 1.25, 0.68, Color("#756d61"), PAL_GLASS_DARK,
+					Bars.NONE, false, Color.TRANSPARENT, false)
+	for side in 4:
+		_o = origin
+		_a = east
+		_b = south
+		_palace_shaft_front(side, g)
+	_o = origin
+	_a = east
+	_b = south
+	kit_face(0.0)
+	_night = night
+	_night_top = night_top
+	_night_use = night_use
+
+
+func _palace_open_porch(width: float, depth: float, g: float) -> void:
+	var architrave := g + 13.7
+	var landing := g + 0.92
+	var mid := width * 0.5
+	var reach := depth + 0.85
+	kit_wall(0.0, width, g - 0.3, g + 16.75, Color(P_PORCH_SHADE, 0.75))
+	kit_face(0.06)
+	for i in 3:
+		var u := mid + (i - 1) * (width - 2.8) * 0.25
+		kit_shop_pane(u, landing, g + 7.8, 1.22, P_PORCH_DOOR, PAL_GLASS_DARK)
+		kit_night_pane(u, g + 1.35, g + 5.65, 0.73, 0.16, Color("#94704a"), false)
+		kit_casement(u, g + 9.3, 1.2, 0.67, SANDSTONE_LIGHT, PAL_GLASS_DARK, Bars.NONE, false)
+	_lbox(mid, reach * 0.5, mid - 0.08, reach * 0.5, g - 0.25, landing,
+			SANDSTONE, M_STONE, SANDSTONE_LIGHT)
+	for i in 3:
+		_lbox(mid, reach + 0.35 + i * 0.7, mid - 0.25, 0.35, g - 0.25, g + (3 - i) * 0.23,
+				SANDSTONE, M_STONE, SANDSTONE_LIGHT)
+	_lbox(mid, reach * 0.5, mid - 0.2, reach * 0.5, architrave, g + 16.72,
+			Color(SANDSTONE_LIGHT, 0.75), M_STONE, SANDSTONE_LIGHT)
+	_soffit(_rect(mid, reach * 0.5, mid - 0.2, reach * 0.5), architrave, P_PORCH_SHADE)
+	kit_colonnade(1.25, width - 1.25, 4, depth, landing - 0.03, architrave + 0.13,
+			Color(P_COLUMN_STONE, 0.75), 0.68, Order.CORINTHIAN)
+	_collide(_rect(mid, (reach + 2.1) * 0.5, mid - 0.08, (reach + 2.1) * 0.5))
+
+
+## Five tall rectangular slots in the middle, with an arched opening in each corner pier.
+func _palace_shaft_front(side: int, g: float) -> void:
+	var bay: Array = P_BAYS[side]
+	var at := _w(bay[0], bay[1])
+	var out := _a * float(bay[2]) + _b * float(bay[3])
+	var along := Vector2(out.y, -out.x)
+	var half := float(bay[4])
+	var shaft := _lpoly(P_SHAFT)
+	for sign_u: float in [-1.0, 1.0]:
+		var corner := at + along * sign_u * (half + 5.4)
+		for i in shaft.size():
+			var a := shaft[i]
+			var b := shaft[(i + 1) % shaft.size()]
+			var hit: Variant = Geometry2D.segment_intersects_segment(corner - out, corner + out * 3.0, a, b)
+			if hit == null:
+				continue
+			var normal := _out(shaft, a, b)
+			kit_round_window(Vector2(hit) + normal * 0.06, (b - a).normalized(), normal, g + 126.3, g + 132.1,
+					1.3, SANDSTONE_LIGHT.darkened(0.07), P_RECESS.darkened(0.28), 0.32, M_STONE)
+			break
+	half -= 0.22
+	var span := kit_front_out(at - along * half, at + along * half, out)
+	# The back wall clears the imported ribs. Stone piers in front leave a real shaded reveal.
+	kit_face(0.97)
+	kit_wall(0.0, span, g + 124.7, g + 137.48, SANDSTONE.darkened(0.11))
+	var axes: Array = []
+	for i in 5:
+		var u := (i + 0.5) * span / 5.0
+		kit_casement(u, g + 126.3, 7.05, 1.18, P_RECESS, PAL_GLASS_DARK,
+				Bars.NONE, false, Color.TRANSPARENT, false)
+		kit_casement(u, g + 134.55, 1.5, 1.03, P_RECESS, PAL_GLASS_DARK,
+				Bars.NONE, false, Color.TRANSPARENT, false)
+		if i % 2 == 0:
+			kit_night_pane(u, g + 127.0, g + 132.9, 0.98, 0.17, Color("#a58860"), false)
+		if i < 4:
+			axes.append((i + 1.0) * span / 5.0)
+	kit_pier_slots(axes, g + 125.5, g + 136.7, 0.9, 0.72, SANDSTONE_LIGHT.darkened(0.06))
+	kit_ledge(0.0, span, g + 125.55, 0.33, SANDSTONE_LIGHT.darkened(0.08), 0.66)
+	# The upper cornice is 1.10 m proud of the shaft. Stand the strip 5 cm ahead of it.
+	var edge: int = [12, 2, 17, 7][side]
+	span = kit_front_out(shaft[edge], shaft[edge + 1], out)
+	kit_face(1.02)
+	kit_edge_line(Vector2(0.35, g + 138.75), Vector2(span - 0.35, g + 138.75),
+			Color("#bfa276"), 0.25, M_NIGHT_LAMP)
 
 
 ## The two tall porches on the south ends of the front wings (F's route pass, 2026-12-25; the 3D view and street
@@ -399,7 +686,7 @@ const P_PORCHES := [
 ]
 const P_PORCH_TOP := 13.6     # the columns' top; the stone over them runs up to the cornice (16.8 m)
 const P_PORCH_FLOOR := 1.0
-const P_PORCH_SHADE := Color("#b59f78")
+const P_PORCH_SHADE := Color("#a89d88")
 const P_PORCH_DOOR := Color("#33302c")
 
 

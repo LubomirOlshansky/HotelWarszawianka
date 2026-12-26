@@ -332,7 +332,6 @@ palac_pod_blacha.md
 palac_prymasowski.md
 palac_sapiehow.md
 palac_saski.md
-palace.md
 pallotyni.md
 pallotyni_dom.md
 park_avenue.md
