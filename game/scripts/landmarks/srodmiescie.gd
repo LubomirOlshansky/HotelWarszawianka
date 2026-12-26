@@ -15424,7 +15424,7 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 		if i < 2:
 			# The panel face: an ochre band under each row of windows, pale mullions from top to bottom.
 			var cols := kit_rhythm(0.9, w - 0.9, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-			for y: float in rows:
+			for y: float in rows.slice(1):
 				kit_shade(0.9, w - 0.9, y - 0.12, 1.02, CST_SPANDREL.lightened(0.5))
 			kit_panes(cols, rows, (w - 1.8) / 10.0 - 0.72, 1.98, CST_GLASS.darkened(0.32), 0.06)
 			kit_face(0.08)
