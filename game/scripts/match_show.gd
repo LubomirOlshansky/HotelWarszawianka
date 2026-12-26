@@ -213,7 +213,9 @@ static func _on_flag(at: Vector3) -> Vector2:
 	return Vector2(p.dot(FLAG_ALONG), p.dot(FLAG_UP))
 
 
-static func _hidden(at: Vector3) -> bool:
+func _hidden(at: Vector3) -> bool:
+	if not _flag.visible:
+		return false
 	var p := _on_flag(at).abs()
 	return p.x < FLAG_HALF.x and p.y < FLAG_HALF.y
 

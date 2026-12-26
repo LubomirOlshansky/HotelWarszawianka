@@ -233,6 +233,30 @@ static func bare_trees(map: Node) -> void:
 		crown.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 
 
+## Snow on the land past the map's edge (map_edge.gd), which keeps its summer green in the game's winter: its flat faces
+## turn white and its fir-like trees are dusted. The river (the only blue-green flat face) stays.
+static func snowy_edge(map: Node) -> void:
+	var edge := map.find_child("MapEdge", true, false) if map != null else null
+	if edge == null:
+		return
+	for piece: MeshInstance3D in edge.get_children():
+		var arrays := piece.mesh.surface_get_arrays(0)
+		var inks: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in inks.size():
+			var ink := inks[i]
+			if ink.b > ink.r + 0.08:
+				continue
+			if normals[i].y > 0.75:
+				inks[i] = Color("#e6eaf0")
+			elif ink.g > ink.r and ink.g > ink.b:
+				inks[i] = Color("#59655c").lerp(Color("#e6eaf0"), 0.55 * clampf(normals[i].y + 0.35, 0.0, 1.0))
+		arrays[Mesh.ARRAY_COLOR] = inks
+		var white := ArrayMesh.new()
+		white.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		piece.mesh = white
+
+
 static func _bare_crown(map: Node) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
