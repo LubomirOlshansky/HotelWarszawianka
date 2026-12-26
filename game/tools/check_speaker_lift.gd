@@ -127,6 +127,10 @@ func _over_shore(a: Vector2, b: Vector2, data: Dictionary) -> bool:
 	return false
 
 
+## The view from the helicopter looks down by about 35 degrees: a house hides what is behind it less than its height / this.
+const SEEN_FROM := 0.7
+
+
 func _places(data: Dictionary) -> void:
 	var trees: Array = data["trees3d"]
 	for place: Array in [["Mati's yard", SpeakerLift.HOME, Sling.HOOK_R], ["the ring", SpeakerLift.DROP, SpeakerLift.DROP_R]]:
@@ -137,6 +141,15 @@ func _places(data: Dictionary) -> void:
 			_ok(not _over_shore(at, p, data), "%s is over water at %s" % [place[0], p])
 		for i in range(0, trees.size(), 6):
 			_ok(at.distance_to(Vector2(trees[i], trees[i + 1])) > float(place[2]) + float(trees[i + 3]) - 0.5, "a tree stands over %s" % place[0])
+		# Seen from the air: from any side, no house tall enough stands between the view and what hangs there (the first
+		# yard lay among towers, and the pickup was hidden behind one).
+		for b: Dictionary in data["buildings"]:
+			var p: Array = b["p"]
+			var near := INF
+			for j in range(0, p.size(), 2):
+				var k := (j + 2) % p.size()
+				near = minf(near, at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(p[j], p[j + 1]), Vector2(p[k], p[k + 1]))))
+			_ok(float(b["h"]) < SpeakerLift.TALL + near * SEEN_FROM, "a house %.0f m tall, %.0f m away, can hide %s" % [b["h"], near, place[0]])
 	var spots := SpeakerLift.crowd_spots()
 	_ok(spots.size() >= 18, "only %d people wait for the loudspeakers" % spots.size())
 	for s in spots:
@@ -312,7 +325,15 @@ func _scene_again() -> void:
 			s._pressed(false)
 			_ok(s.part == RaveScene.Part.SILENCE and s.in_time, "the tap does not stop the music")
 			_ok(_lift._music.stream_paused, "CISZA! and the music plays on")
+			# A phone's touch comes twice, the second time as a mouse press; and people tap twice.
+			s._pressed(false)
+			_ok(is_instance_valid(_lift.scene) and s.part == RaveScene.Part.SILENCE, "a second tap on CISZA! skips the officers")
+			var twin := InputEventMouseButton.new()
+			twin.pressed = true
+			twin.device = InputEvent.DEVICE_ID_EMULATION
 			s.step(1.0)
+			s._ui._input(twin)
+			_ok(is_instance_valid(_lift.scene) and s.part == RaveScene.Part.SILENCE, "the touch's own mouse press skips the officers")
 			s._pressed(true)
 		else:
 			s.step(1.0)

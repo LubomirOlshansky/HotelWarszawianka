@@ -10,7 +10,7 @@ extends Node3D
 ## is in its picture; the meshes come from art/rave/party.res (tools/bake_rave_party.gd). The game stands still under it
 ## (GameCtx.live_up); it runs on, moves the game's camera and gives it back as it was. speaker_lift.gd loads this script only
 ## on a run (launch memory, TD-55).
-## Cost: about 45 draw calls, no city; three lights without shadows.
+## Cost: 15 to 30 draw calls, no city; three lights without shadows.
 
 signal finished
 
@@ -43,7 +43,7 @@ const SHOTS: Array[Array] = [
 	[Part.WIDE, 0.0, Vector3(43, 16, 84), Vector3(-7, 11, -10), 42.0, Vector3(-1.2, -1.6, -3.4)],
 	[Part.PARTY, 0.0, Vector3(1.0, 2.5, 21.0), Vector3(-1.4, 2.5, 0), 48.0, Vector3(-0.1, 0, -0.7)],
 	[Part.PARTY, 1.6, Vector3(0.5, 1.25, 9.6), Vector3(0.2, 1.25, 16), 52.0, Vector3(0.25, 0, 0)],
-	[Part.LIGHT, 0.0, Vector3(3.0, 2.1, 27.5), Vector3(4.6, 1.6, 46), 46.0, Vector3(0, 0, 0.7)],
+	[Part.LIGHT, 0.0, Vector3(3.4, 2.0, 30.5), Vector3(5.0, 1.2, 46), 44.0, Vector3(0, 0, 0.7)],
 	[Part.SILENCE, 0.0, Vector3(0.7, 1.35, 9.4), Vector3(0.3, 1.25, 16), 52.0, Vector3(0, 0, 0.12)],
 	[Part.SILENCE, TO_COPS, Vector3(3.1, 0.75, 41.3), Vector3(3.0, 0.55, 46), 38.0, Vector3(0, 0, 0.13)],
 	[Part.DROP, 0.0, Vector3(3.1, 0.75, 41.8), Vector3(3.0, 0.55, 46), 38.0, Vector3(0, 0, 0)],
@@ -58,6 +58,10 @@ const STACK_AT := Vector3(-6.3, 0.06, 4.6)
 const MATI_AT := Vector3(-6.3, 2.39, 4.6)
 ## The boat: where it comes from and stops (x), and how far out; the officers on its deck, in its own measures.
 const BOAT := Vector3(-34.0, 6.0, 46.5)
+## Over the officers' shoulders the far city stands this much further round, so the Palace clears the pier.
+const CITY_TURN := 0.14
+## The second officer is a little shorter than the first.
+const SHORTER := 0.93
 const DECK: Array[Vector3] = [Vector3(-0.3, 1.02, 1.95), Vector3(-0.3, 1.02, 3.25)]
 const LAMP := Vector3(-0.75, 3.35, -0.9)
 const CLOTHS: Array[Color] = [Color("#17171a"), Color("#1c1c20"), Color("#141416"), Color("#232327"), Color("#26262b"), Color("#0c0c0e"), Color("#303035")]
@@ -89,6 +93,7 @@ var _pools := {}       # "CROWD_MARCH" -> [MultiMesh of each picture]
 var _people: Array[Dictionary] = []
 var _singles := {}     # a guest's or an officer's one mesh
 var _boat: Node3D
+var _city: Node3D
 var _tram: Node3D
 var _beacons: Array[MeshInstance3D] = []
 var _beam: MeshInstance3D
@@ -98,6 +103,7 @@ var _eye := Vector3.ZERO
 var _stage_light: OmniLight3D
 var _face_light: OmniLight3D
 var _boar: MultiMesh
+var _sky: ShaderMaterial    ## the game's post pass, which paints the sky; null on a check
 var _ui: Taps
 var _button: Button
 var _skip: Label
@@ -112,8 +118,13 @@ func setup(art: RavePartyArt, cam: Camera3D) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_art = art
 	_cam = cam
-	for id: String in ["ground", "water", "bridge", "city", "stage"]:
+	for n in cam.get_children():  # main.gd hangs the post pass's quad on it
+		var m := (n as MeshInstance3D).material_override as ShaderMaterial if n is MeshInstance3D else null
+		if m != null and m.shader != null and m.shader.resource_path.ends_with("/post.gdshader"):
+			_sky = m
+	for id: String in ["ground", "water", "bridge", "stage"]:
 		_thing(id, self)
+	_city = _thing("city", self)
 	_thing("stack", self).transform = Transform3D(Basis(Vector3.UP, 0.5), STACK_AT)
 	var cloth := _thing("cloth", self)
 	var paint := StandardMaterial3D.new()
@@ -214,11 +225,13 @@ func _free(at: Vector2, gap: float) -> bool:
 			return false
 	for s: Array in SHOTS:
 		var eye: Vector3 = s[2]
-		if eye.y < 4.0 and Vector2(eye.x, eye.z).distance_to(at) < 1.9:
+		if eye.y < 4.0 and Vector2(eye.x, eye.z).distance_to(at) < 2.5:
 			return false
+	if absf(at.x) < 1.9 and at.y < 9.0:  # the DJ's banner is read between them
+		return false
 	if Vector2(STACK_AT.x, STACK_AT.z).distance_to(at) < 2.4:
 		return false
-	return Vector2(BOAR_AT.x, BOAR_AT.z).distance_to(at) > 1.4 and Vector2(14.6, 8.5).distance_to(at) > 3.4
+	return Vector2(BOAR_AT.x, BOAR_AT.z).distance_to(at) > 1.9 and Vector2(14.6, 8.5).distance_to(at) > 3.4
 
 
 func _pose_people() -> void:
@@ -303,7 +316,7 @@ func _pose_boat() -> void:
 	for i in DECK.size():
 		var cop: MeshInstance3D = _singles["COP%d" % i]
 		# Whichever way the boat lies they stand with their faces to the crowd, and in their own shot to the lens.
-		cop.transform = Transform3D(_boat.basis.inverse() * Basis(Vector3.UP, 0.12 * (0.5 - i)), DECK[i])
+		cop.transform = Transform3D(_boat.basis.inverse() * Basis(Vector3.UP, 0.12 * (0.5 - i)).scaled(Vector3.ONE * (SHORTER if i == 1 else 1.0)), DECK[i])
 		_pose_cop(i)
 
 
@@ -344,7 +357,7 @@ func _build_lights() -> void:
 		l.shadow_enabled = false
 		add_child(l)
 	_beam = MeshInstance3D.new()
-	_beam.mesh = _shaft(0.08, 0.34)
+	_beam.mesh = _shaft(0.08, 0.17)
 	_beam.material_override = Models.glow_material()
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_beam)
@@ -386,8 +399,9 @@ func _pose_lights() -> void:
 	var shot := _shot()
 	var eye: Vector3 = shot[2]
 	_face_light.position = eye + Vector3(-1.6, 1.9, 0)
-	_face_light.light_color = Color("#cfdcff") if cold else Color("#ffe2c8")
-	_face_light.light_energy = 2.6 if eye.y < 4.0 else 0.0
+	var red := part == Part.DROP and eye.z > 40.0  # the stage's light reaches the officers with the bass
+	_face_light.light_color = Color("#cfdcff") if cold else Color("#ff7a5c") if red else Color("#ffe2c8")
+	_face_light.light_energy = (2.6 if not red else 2.4 + 5.0 * kick) if eye.y < 4.0 else 0.0
 	# The lamps over the stage: fans of red and white that swing on the beat, dark while everybody stands still.
 	for i in 8:
 		var x := (i - 3.5) * 0.85
@@ -421,6 +435,7 @@ func begin(host: Node = null) -> void:
 	in_time = false
 	_was = {"projection": _cam.projection, "at": _cam.global_transform, "near": _cam.near, "far": _cam.far, "size": _cam.size, "fov": _cam.fov, "env": _cam.environment}
 	_cam.environment = _night()
+	_was["stars"] = _sky.get_shader_parameter(&"stars") if _sky != null else null
 	if host != null:
 		_build_ui(host)
 	step(0.0)
@@ -441,6 +456,8 @@ func step(dt: float) -> void:
 		_next()
 	if part == Part.OVER:
 		return
+	if _sky != null:
+		_sky.set_shader_parameter(&"stars", 0.0)  # Warsaw's sky has none to see (F, 2026-12-23)
 	_look()
 	_pose_boat()
 	_pose_people()
@@ -513,6 +530,8 @@ func give_back() -> void:
 	_cam.fov = _was["fov"]
 	_cam.environment = _was["env"]
 	_cam.global_transform = _was["at"]
+	if _sky != null:
+		_sky.set_shader_parameter(&"stars", _was["stars"])
 	_was = {}
 	if _ui != null:
 		_ui.queue_free()
@@ -541,6 +560,7 @@ func _look() -> void:
 		var hit := 0.0 if part == Part.SILENCE else pow(1.0 - fposmod(_beats, 1.0), 3.0)
 		eye += Vector3(sin(_age * 2.3), sin(_age * 3.1 + 1.0) - 0.9 * hit, 0.0) * 0.03 * alive
 	_eye = eye
+	_city.rotation.y = CITY_TURN if part == Part.DROP and eye.z > 47.0 else 0.0
 	_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_cam.fov = s[4]
 	_cam.near = 0.2

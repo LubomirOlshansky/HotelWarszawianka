@@ -8,10 +8,10 @@ critique by Astra before the build; what it changed is marked (A).
 
 1. Mati phones once the helicopter is open (from 17:00), or the player picks "Kolumny na rave" in QUESTS under HELIKOPTER.
    A yes by day waits for 22:00.
-2. The yard at Twarda (-1634, -184): hover over the stack. The rope tightens and the music starts with its first kick; the
+2. The grass at Zielna (-1228, -400), with no tower near that could hide it: hover over the stack. The rope tightens and the music starts with its first kick; the
    view comes in for a moment. Mati rides on top of his loudspeakers. A green ring leaves them on every beat.
-3. 2.2 km to Praga. A wild swing takes the bass away until the rope calms down. The city guards' radio: two short exchanges.
-   200 m off the straight way, Plac Teatralny: the sound check, a pass and no hover (A), for the third star.
+3. 1.8 km to Praga. A wild swing takes the bass away until the rope calms down. The city guards' radio: two short exchanges.
+   280 m off the straight way, Plac Teatralny: the sound check, a pass and no hover (A), for the third star.
 4. The ring beside Most Śląsko-Dąbrowski (-54, -1786). The people stand there in silence; the rope lets the stack down.
 5. Paid at the touchdown, before the scene (A): 220 zł, 50 more for each further star, 30 respect. Stars: delivered, a calm
    flight (Sling.CAREFUL), the sound check. No deadline (A) and nothing that fails.
@@ -33,7 +33,7 @@ critique by Astra before the build; what it changed is marked (A).
 - It stands on its own set at (9000, 0, -9000), so it costs the same on every phone and doesn't depend on the city's
   streaming: 15 to 30 draw calls, up to 0.2 M triangles, three lights without shadows, no new shader.
 - The meshes: `godot --headless --path game --script res://tools/bake_rave_party.gd` after a change of the reel's rig
-  (`rave_show.gd`; it needs the rig with the officers' take, pull request 2146) or of the set in that tool.
+  (`rave_show.gd`) or of the set in that tool.
 
 ## 3. Owners used
 

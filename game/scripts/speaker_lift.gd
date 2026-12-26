@@ -39,8 +39,9 @@ static var HOURS: Vector2 = Pacer.span("speaker_lift", "hours")
 static var FIRST_CALL: Vector2 = Pacer.span("speaker_lift", "first_call")
 static var CALL_COOL: float = Pacer.num("speaker_lift", "call_cool")
 
-## The yard behind Mati's block at Twarda: no house, tree or lane within 20 m.
-const HOME := Vector2(-1634.0, -184.0)
+## The grass behind Mati's block at Zielna: nothing near is tall enough to stand between the helicopter's view and the
+## loudspeakers, whichever way it looks (the first yard, at Twarda, lay among towers; check_speaker_lift.gd measures it).
+const HOME := Vector2(-1228.0, -400.0)
 const HOME_YAW := 0.6
 ## The grass between the river and the inlet, 30 m north of the bridge.
 const DROP := Vector2(-54.0, -1786.0)
@@ -66,7 +67,7 @@ const LOOK_NEAR := 60.0
 const FIRST_KICK := 2.2
 const KICK_NEAR := 0.6
 ## With the loudspeakers down the view is on the party, under the card.
-const CARD_UP := 16.0
+const CARD_UP := 5.0
 const CARD_NEAR := 0.45
 ## The people get this long with their loudspeakers before the picture goes to the scene.
 const CHEER := 1.6
@@ -87,7 +88,7 @@ const WAVES := 3
 const WAVE_R := 17.0
 ## What is said once, over a place: [middle, radius, [who, tag], [who answers, tag]].
 const SIGHTS: Array[Array] = [
-	[Vector2(-1330.0, -500.0), 230.0, [PATROL, "top_floor"], [PATROL, "over_head"]],
+	[Vector2(-1080.0, -720.0), 170.0, [PATROL, "top_floor"], [PATROL, "over_head"]],
 	[Vector2(-520.0, -1310.0), 230.0, [PATROL, "left_bank"], [PATROL, "right_bank"]],
 ]
 
@@ -267,7 +268,8 @@ func close_shot(focus: Vector3) -> Vector4:
 	if stage == Stage.CARRY and _kick_t > 0.0:
 		return Vector4(_at.x, _at.y + TALL * 0.6, _at.z, KICK_NEAR)
 	if stage in [Stage.SCENE, Stage.RESULT]:
-		return Vector4(drop_at.x, drop_at.y + CARD_UP, drop_at.z, CARD_NEAR)
+		# main.gd aims up to half the flying height under the point it is given: that comes back here.
+		return Vector4(drop_at.x, drop_at.y + CARD_UP + (focus.y - drop_at.y) * 0.5, drop_at.z, CARD_NEAR)
 	var ring := _at if stage == Stage.FLY else drop_at
 	return Vector4(focus.x, focus.y - (LOOK_DOWN if _flat(focus, ring) < LOOK_NEAR else 0.0), focus.z, 1.0)
 

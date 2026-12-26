@@ -9360,7 +9360,7 @@
     ["📞 MATI", "Mati", {"only": "offer_title"}],
     ["„Zabierzesz mnie i kolumny na rave na Pradze? Blok już zna cały set.”", "\"Fly me and my speakers to a rave in Praga? My block knows the whole set.\"", {"only": "offer_body"}],
     ["Zawieź kolumny na rave. Grają po drodze.", "Fly speakers to a rave. They play all the way.", {"only": "blurb"}],
-    ["Leć po Matiego na Twardą", "Fly to Mati at Twarda", {"only": "hint_home"}],
+    ["Leć po Matiego na Zielną", "Fly to Mati at Zielna", {"only": "hint_home"}],
     ["Zniż się nad kolumny (▼)", "Come down over the speakers (▼)", {"only": "hint_down"}],
     ["Weź helikopter", "Take the helicopter", {"only": "hint_heli"}],
     ["BAS W LOCIE", "BASS IN THE AIR", {"only": "flight"}],
