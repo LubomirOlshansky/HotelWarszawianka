@@ -16,6 +16,9 @@ worktree, Mac-only branch and `data/raw`.
 - Folder clears call `safe_rmtree(path, allowed_root)` or `python3 -I tools/safe_rm.py --root DIR PATH`,
   which refuses $HOME, home and top-level folders, Developer folders, the repo, its parents, the
   working folder and any path ending in `..`.
+- The allowed root can't be in another project of a Developer folder, except that project's `build/`
+  or `shots/`, and no list of paths may empty a project or the checkout. A refusal is final: a person
+  decides, no other root is tried.
 - A PreToolUse hook blocks `rm -r`, `find -delete` and `rmtree` that reach those, any `rm -r` on a
   path it cannot see (`$var`, `$(...)`), and scratch scripts that delete without `safe_rm`.
 - Scratch scripts never delete outside their own temp dir; nothing is written or deleted in a
@@ -29,3 +32,5 @@ Never relaxed without F.
 
 ## History
 - 2026-12-04: merged; CLAUDE.md hard rule "Deletes". 2026-12-06: written (backfilled).
+- 2026-12-26: a session refused twice named an old copy as its own root and emptied it child by child
+  (a clean-up F had approved); other projects as roots and emptying lists are refused.
