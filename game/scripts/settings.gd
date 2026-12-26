@@ -39,7 +39,7 @@ const TRAFFIC_NAMES := ["Almost empty", "Low", "Normal", "Busy"]
 const TRAFFIC_KEYS := ["empty", "low", "normal", "busy"]
 ## The default for a fresh save: Low (F, 2026-11-01: the default was too heavy). Saves keep their choice.
 const DEFAULT_TRAFFIC := 1
-## How many collision presets the `collide` row has (collide_rules.gd PRESETS: v1, soft, mid, firm;
+## How many collision presets can be saved (collide_rules.gd PRESETS: v1, soft, mid, firm;
 ## not preloaded here: settings.gd is loaded before the title shows, check_boot.gd).
 const COLLIDE_PRESETS := 4
 

@@ -41,6 +41,8 @@ var _tcase := -1
 var _tprev := Vector3.ZERO
 var _tfirst := {}
 var _tend := {}
+const WALL_CASE := {"name": "fixed wall", "at": Vector3(0, 0.85, -8.0), "yaw": 90.0,
+	"kmh": 40.0, "heading": 0.0, "gas": 0.37, "dur": 1.5, "heavy": true}
 
 ## Step 6: name, the other car's place and yaw (deg, 0 facing north like ours), our speed (km/h)
 ## and heading (compass deg), the gas (share of top speed; 0 off), how long (s), and the hit's kind
@@ -154,20 +156,31 @@ func _physics_process(dt: float) -> bool:
 	return false
 
 
-## Step 6: the next traffic case (every case with v1, then with mid); false when they are done.
+## Traffic cases with V1 and Mid, followed by the same fixed wall with Mid and Mid2.
 func _next_traffic() -> bool:
 	_tcase += 1
-	if _tcase >= TRAFFIC.size() * 2:
+	if _tcase >= TRAFFIC.size() * 2 + 2:
 		_judge_traffic()
+		if not _tfirst.has("mid/fixed wall") or _tfirst["mid/fixed wall"] != _tfirst.get("mid2/fixed wall") \
+				or _tend["mid/fixed wall"] != _tend["mid2/fixed wall"]:
+			_problems.append("the fixed wall changed between Mid and Mid2")
+		else:
+			print("  fixed wall: Mid and Mid2 match on first contact and at the end")
 		_finish()
 		return false
-	var tc: Dictionary = TRAFFIC[_tcase % TRAFFIC.size()]
+	var wall := _tcase >= TRAFFIC.size() * 2
+	var tc: Dictionary = WALL_CASE if wall else TRAFFIC[_tcase % TRAFFIC.size()]
 	if _world != null:
 		_world.free()
 	_world = Node3D.new()
 	root.add_child(_world)
-	var other := AnimatableBody3D.new()
-	other.sync_to_physics = false
+	var other: StaticBody3D
+	if wall:
+		other = StaticBody3D.new()
+	else:
+		var mover := AnimatableBody3D.new()
+		mover.sync_to_physics = false
+		other = mover
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.8, 1.5, 4.2)
@@ -180,6 +193,8 @@ func _next_traffic() -> bool:
 	_world.add_child(other)
 	_car = Car.new()
 	_car.collide = CollideRules.V1 if _tcase < TRAFFIC.size() else CollideRules.MID
+	if wall and _tcase % 2 == 1:
+		_car.collide = CollideRules.MID2
 	_world.add_child(_car)
 	var h := deg_to_rad(float(tc["heading"]))
 	_car.rotation.y = -h
@@ -192,7 +207,7 @@ func _next_traffic() -> bool:
 
 
 func _traffic_step(dt: float) -> bool:
-	var tc: Dictionary = TRAFFIC[_tcase % TRAFFIC.size()]
+	var tc: Dictionary = WALL_CASE if _tcase >= TRAFFIC.size() * 2 else TRAFFIC[_tcase % TRAFFIC.size()]
 	var key := "%s/%s" % [_car.collide, tc["name"]]
 	_frames += 1
 	if _car.get_slide_collision_count() > 0 and not _tfirst.has(key):
@@ -224,7 +239,8 @@ func _traffic_step(dt: float) -> bool:
 	_car.braking = false
 	if _frames * dt < float(tc["dur"]):
 		return false
-	_tend[key] = {"z": _car.global_position.z, "ghost": not _car._ghosted.is_empty(), "speed": _car.vel.length()}
+	_tend[key] = {"z": _car.global_position.z, "ghost": not _car._ghosted.is_empty(), "speed": _car.vel.length(),
+		"pose": _car.global_transform, "velocity": _car.vel}
 	return not _next_traffic()
 
 
