@@ -112,7 +112,7 @@ func _run() -> void:
 	if g._ctx.walkers == null:
 		_fail("the activities' ctx", "`walkers` is not set")
 	g.wallet.intro[Napkin.DAWN_KEY] = 1  # the story's end card came long ago
-	g.wallet.zl = 100000  # Mirek calls once something can be bought
+	g.wallet.zl = 100000
 	await _clear()
 	await _frames(30)
 	await _control()
@@ -330,7 +330,10 @@ func _due(a: Activity) -> void:
 		a._call_rest = 0.0
 		a._played = maxf(a._played, 1000.0)
 	if a.tag == "mirek":
-		g.wallet.keep.erase("mirek_called")
+		g.wallet.keep.erase(g.garage.INVITE)
+		g.wallet.keep.erase(g.garage.GIFT)
+		g.wallet.tune.clear()
+		g.garage.earn_gift()
 	if a == g.tajny:
 		a._due = 0.0
 

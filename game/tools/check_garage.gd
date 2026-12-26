@@ -39,7 +39,8 @@ const RoofLoads := preload("res://scripts/roof_loads.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "invite", "invite_yes", "invite_later", "gift", "take_free", "drive_off", "buy_for", "free", "on_car", "yours",
+		"roof_shelf", "whole_shop", "not_saved", "my_car_gift", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
 		"save_on", "save_off", "save_short", "save", "unsave", "save_reached", "put_on", "take_off", "bare",
 		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy"]
 const GarageCard := preload("res://scripts/garage_card.gd")
@@ -71,12 +72,14 @@ class TurnCar extends CharacterBody3D:
 		global_transform = to
 
 
-## A fixed wall clock lets a fresh session load a missed call on either side of its deadline.
-class TimedMirek extends "res://scripts/mirek_call.gd":
-	var wall_time := 1800000000.0
+## Another activity whose run just ended, as mirek_call.gd reads it.
+class Ended extends Node:
+	var tag := ""
+	var ended_story := ""
+	var end_how := "done"
+	var is_job := false
+	var replay_run := false
 
-	func _wall_time() -> float:
-		return wall_time
 
 var problems: Array[String] = []
 
@@ -90,10 +93,12 @@ func _run() -> void:
 	_check_paints()
 	_check_rules()
 	_check_place()
-	_check_call()
+	_check_marks_and_ad()
 	_check_forecourt_during_opening()
-	_check_missed_call()
-	await _check_discovery()
+	_check_earning()
+	_check_invite()
+	_check_gift()
+	await _check_roof_screen()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -253,76 +258,21 @@ func _check_place() -> void:
 				problems.append("map: the garage should show on both maps, free and in the air")
 
 
-## Mirek's one call (mirek_call.gd, F 2026-12-10: "how do we tell the player about Mirek's garage?"):
-## due only once something is earned and the car is not already by the forecourt; it rings once per
-## save; ODBIERZ sends the player to SPOT with the kit's arrow, no second
-## card; the run ends at the forecourt; the first-earnings toast gives way to the call.
-func _check_call() -> void:
-	var hud: CanvasLayer = Fakes.Hud.new()
-	root.add_child(hud)
+## The garage on the map, in CO TERAZ? and in the radio's ad.
+func _check_marks_and_ad() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var w := _wallet(0)
 	var g := _garage(w)
-	g.hud = hud
-	var at := [Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)]
-	var m: Node = MirekCall.new(g)
-	m.hud = hud
-	m.wallet = w
-	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
-	root.add_child(m)
-	m.setup(world)
-	m.set_process(false)
-	_expect("call: not due with nothing earned", m.due(), false)
-	g.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
-	for cash in [0, 100, 120, 299, 300]:
-		w.zl = cash
-		_expect("shop promotion at %d" % cash, m.due(), cash >= 300)
-	g.story_pending = func() -> bool: return true
-	_expect("story before workshop", m.due(), false)
-	g.story_pending = Callable()
-	w.cars["bolonez"] = 1
-	w.tune = {"tyres": 3, "engine": 3}
-	_expect("owned, locked and cosmetic items cannot trigger a call", m.due(), false)
-	w.tune.clear()
-	_expect("a part still qualifies", m.due(), true)
-	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
-	_expect("call: not due by the forecourt (found it already)", m.due(), false)
-	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
-	g.call_tells = true
-	var toasts: int = hud.toasts.size()
-	g._refresh()
-	_expect("call: no first-earnings toast when the call tells", hud.toasts.size(), toasts)
-	var director := Activities.new()
-	director.add(m)
-	_expect("call: rings", m.ring(), true)
-	m._process(m.card_life + 0.1)
-	_expect("call: a real timeout puts Mirek in the inbox", director.inbox().size(), 1)
-	_expect("call: still affordable, the callback rings", director.take_from_inbox(m.tag), true)
-	hud.press(0)
-	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
-	_expect("call: answering settles the introduction", bool(w.keep.get("mirek_called", false)), true)
-	_expect("call: due no more", m.due(), false)
-	_expect("call: the arrow leads to the forecourt", Vector2(m.target_position().x, m.target_position().z).distance_to(Garage.SPOT) < 0.5, true)
-	at[0] = Vector3(Garage.SPOT.x + Garage.RING + 1.0, 0.0, Garage.SPOT.y)
-	m._run_tick(0.1)
-	_expect("call: the drive goes on outside the garage's own ring (where WJEŻDŻAM asks)", m.has_target(), true)
-	at[0] = Vector3(Garage.SPOT.x + Garage.RING - 1.0, 0.0, Garage.SPOT.y)
-	m.vehicle = func() -> Array: return [at[0], 0.0, true, 0.0]
-	m._run_tick(0.1)
-	_expect("call: flying over the forecourt does not end the drive", m.has_target(), true)
-	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
-	m._run_tick(0.1)
-	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
-	# The game joins the introduction and draws the spanner.
 	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("_join(MirekCall.new(garage), world)"):
-		problems.append("call: main.gd no longer joins Mirek's call")
+		problems.append("invite: main.gd no longer joins Mirek's invitation")
 	if not FileAccess.get_file_as_string("res://scripts/hud.gd").contains("MapIcons.POI_WRENCH:"):
 		problems.append("map: hud.gd `poi_mark` has no spanner drawing (it falls back to a square)")
 	# CO TERAZ?'s garage suggestion (garage.gd `best_buy`): something the wallet pays for now, none when broke.
 	w.zl = 0
 	_expect("best buy: nothing with 0 zł", g.best_buy().is_empty(), true)
 	w.zl = 5000
+	g._refresh()
 	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
 	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand;
 	# the radio host's ad for Mirek's (dialogue.gd `garage_ad`) is wired by the same setup and follows best_buy.
@@ -337,11 +287,9 @@ func _check_call() -> void:
 	w.zl = 0
 	_expect("radio ad: off when broke", d.garage_ad.is_valid() and bool(d.garage_ad.call()), false)
 	d.free()
-	m.free()
 	g.free()
 	w.free()
 	world.free()
-	hud.free()
 
 
 ## Mirek waits for the opening to finish even if the car stops on the forecourt.
@@ -350,7 +298,6 @@ func _check_forecourt_during_opening() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	game.wallet = _wallet(40) as Wallet
-	game.wallet.keep["mirek_called"] = true
 	game.dialogue = Dialogue.new()
 	world.add_child(game.dialogue)
 	game.hud = Hud.new()
@@ -392,92 +339,220 @@ func _check_forecourt_during_opening() -> void:
 	game.free()
 
 
-## Reload the missed call with a fresh wallet and activity director, using the original deadline.
-func _check_missed_call() -> void:
-	const PATH := "user://check_garage_missed.cfg"
-	var world := Node3D.new()
-	root.add_child(world)
-	var hud := Fakes.Hud.new()
-	root.add_child(hud)
+## A wallet read back from the disk, as after the app was closed.
+func _reopened(w: Node) -> Node:
+	var again := Wallet.new()
+	again.path = w.path
+	again.load_save()
+	return again
+
+
+func _saved_wallet(path: String, zl := 0) -> Node:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var w := Wallet.new()
+	w.path = path
+	w.zl = zl
+	w.save()
+	return w
+
+
+## Mirek's card over a fake HUD, `free[0]` saying what start_blocker says.
+func _mirek(w: Node, hud: CanvasLayer, blocked: Array) -> Node:
 	var ctx := GameCtx.new()
 	ctx.flags = {"autopilot": false}
 	ctx.hud = hud
-	ctx.world = world
-	var w := Wallet.new()
-	w.path = PATH
-	w.zl = 300
-	w.save()
 	ctx.wallet = w
-	var shop := _garage(w) as Garage
-	shop.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
-	world.add_child(shop)
-	var m := TimedMirek.new(shop)
-	var director := Activities.new()
-	_expect("missed call: an earned introduction installs", m.install(ctx), true)
-	world.add_child(m)
-	m.setup_in(ctx)
-	director.add(m)
-	_expect("missed call: the purchase qualifies", m.due(), true)
-	m.ring()
-	m._process(m.card_life + 0.1)
-	_expect("missed call: it starts in the inbox", director.inbox().size(), 1)
-	_expect("missed call: it doesn't also ring by itself", m.due(), false)
-	w.zl = 299
-	_expect("missed call: spending before callback blocks the route", director.take_from_inbox(m.tag), false)
-	_expect("missed call: stale entry removed without ringing", m.idle() and director.inbox().is_empty(), true)
-	m.free()
-	w.free()
+	var g := _garage(w)
+	g.hud = hud
+	var m := MirekCall.new(g)
+	_expect("invite: it installs", m.install(ctx), true)
+	m.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, blocked.size() > 1, 0.0]
+	m.start_blocker = func() -> String: return str(blocked[0])
+	m.setup(root.get_node("mirek_world"))
+	return m
 
-	var reloaded := Wallet.new()
-	reloaded.path = PATH
-	reloaded.load_save()
-	ctx.wallet = reloaded
-	shop.wallet = reloaded
-	var resumed := TimedMirek.new(shop)
-	resumed.wall_time += OfferSlot.INBOX_LIFE - 10.0
-	var fresh := Activities.new()
-	var uptime := [0.0]
-	fresh.now = func() -> float: return uptime[0]
-	var installed := resumed.install(ctx)
-	_expect("missed call: install after restart before the deadline", installed, true)
-	if installed:
-		world.add_child(resumed)
-		resumed.setup_in(ctx)
-		shop.story_pending = func() -> bool: return true
-		_expect("missed call: a waiting chapter blocks restoration", resumed.missed_call_age(), -1.0)
-		shop.story_pending = Callable()
-		reloaded.zl = 299
-		_expect("missed call: an unaffordable shop blocks restoration", resumed.missed_call_age(), -1.0)
-		reloaded.zl = 300
-		fresh.add(resumed)
-		_expect("missed call: restored to the fresh director's inbox", fresh.inbox().size(), 1)
-		uptime[0] = 10.1
-		_expect("missed call: restart does not extend the window", fresh.inbox().size(), 0)
-	resumed.free()
-	reloaded.free()
 
-	var expired := Wallet.new()
-	expired.path = PATH
-	expired.load_save()
-	ctx.wallet = expired
-	var late := TimedMirek.new()
-	late.wall_time += OfferSlot.INBOX_LIFE + 1.0
-	var late_director := Activities.new()
-	var late_installed := late.install(ctx)
-	if late_installed:
-		late_director.add(late)
-	_expect("missed call: restart after the deadline keeps Mirek quiet", late_installed or not late_director.inbox().is_empty(), false)
-	late.free()
-	expired.free()
-	world.free()
+## What earns the free roof load (plan of 26 Dec 2026, part 1): the first settled chapter, friend's quest
+## or race, a lost one too; not a delivery, a withdrawal, a replay or the pub.
+func _check_earning() -> void:
+	var world := Node3D.new()
+	world.name = "mirek_world"
+	root.add_child(world)
+	var hud: CanvasLayer = Fakes.Hud.new()
+	root.add_child(hud)
+	for row: Array in [
+			["a race won", {"tag": "rival race", "end_how": "won"}, true],
+			["a race lost", {"tag": "rival race", "end_how": "lost"}, true],
+			["a race failed", {"tag": "rally", "end_how": "failed"}, true],
+			["a friend's quest", {"tag": "wedding"}, true],
+			["a quest failed", {"tag": "wedding", "end_how": "failed"}, false],
+			["a withdrawal", {"tag": "rival race", "end_how": "quit"}, false],
+			["a timeout", {"tag": "wedding", "end_how": "timeout"}, false],
+			["a delivery", {"tag": "jobs", "is_job": true}, false],
+			["a replay", {"tag": "wedding", "replay_run": true}, false],
+			["the pub", {"tag": "tapczan"}, false],
+			["a chapter not in the save yet", {"tag": "tajny", "ended_story": MirekCall.StoryArc.TAJNY_KEY}, false]]:
+		var w := _wallet(0)
+		var m := _mirek(w, hud, [""])
+		var a := Ended.new()
+		for k: String in row[1]:
+			a.set(k, row[1][k])
+		m.other_ended(a)
+		_expect("earning: %s" % row[0], m.garage.gift_waiting(), row[2])
+		_expect("earning: %s, the invitation" % row[0], m.pending(), row[2])
+		a.free()
+		_free_mirek(m)
+		w.free()
+	# A chapter whose app was closed on the result card is earned at the next start.
+	var paid := _wallet(0)
+	paid.intro[MirekCall.StoryArc.DONE_KEY + MirekCall.StoryArc.TAJNY_KEY] = 1
+	_expect("earning: the chapter counts as done", MirekCall.StoryArc.done_count(paid.intro, paid.jobs), 1)
+	var next := _mirek(paid, hud, [""])
+	_expect("earning: a chapter paid before the app closed", next.pending(), true)
+	_free_mirek(next)
+	paid.free()
+	# Saves from before the gift.
+	for row: Array in [
+			["owns both starters", {"roof_tree": 1, "roof_taxi": 1}, {}, false, false],
+			["owns the tree", {"roof_tree": 1}, {}, true, true],
+			["owns the kebab", {"roof_kebab": 1}, {}, true, true],
+			["answered his old call", {}, {"mirek_called": true}, true, false],
+			["missed his old call", {}, {"mirek_missed_until": 5.0}, true, false]]:
+		var w := _wallet(0)
+		w.intro[MirekCall.StoryArc.DONE_KEY + MirekCall.StoryArc.TAJNY_KEY] = 1
+		w.tune = (row[1] as Dictionary).duplicate()
+		w.keep.merge(row[2])
+		var m := _mirek(w, hud, [""])
+		_expect("old save, %s: the gift" % row[0], m.garage.gift_waiting(), row[3])
+		_expect("old save, %s: his card" % row[0], m.pending(), row[4])
+		_free_mirek(m)
+		w.free()
 	hud.free()
+	world.free()
+
+
+func _free_mirek(m: Node) -> void:
+	m.garage.free()
+	m.free()
+
+
+## `s` seconds of the game's frames.
+func _pass_time(m: Node, s: float) -> void:
+	for i in ceili(s / 0.1):
+		m._process(0.1)
+
+
+## One invitation: at a free moment on the ground, LATER is for good, a card taken away or an app closed
+## over it asks again, one nobody read comes once more.
+func _check_invite() -> void:
+	const PATH := "user://check_garage_invite.cfg"
+	var world := Node3D.new()
+	world.name = "mirek_world"
+	root.add_child(world)
+	var hud: CanvasLayer = Fakes.Hud.new()
+	root.add_child(hud)
+	var w := _saved_wallet(PATH)
+	var why := ["the result card"]
+	var m := _mirek(w, hud, why)
+	_pass_time(m, 10.0)
+	_expect("invite: nothing earned, nothing shown", hud.card, "")
+	m.garage.earn_gift()
+	_pass_time(m, 10.0)
+	_expect("invite: it waits while something is on", m.idle() and hud.card == "", true)
+	why[0] = ""
+	why.append("in the air")
+	_pass_time(m, 10.0)
+	_expect("invite: it waits in the air", m.idle(), true)
+	why.resize(1)
+	_pass_time(m, MirekCall.SETTLE - 0.5)
+	_expect("invite: not in the very first moment", m.idle(), true)
+	_pass_time(m, 1.0)
+	_expect("invite: his card comes with two answers", hud.card == "MIREK" and hud.buttons == 2, true)
+	# The app closed over the card: asked again.
+	var w2 := _reopened(w)
+	_expect("invite: a closed app over his card keeps the question", str(w2.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
+	w2.free()
+	# Another card takes the place: it comes back at the next free moment, and no answer was given.
+	hud.show_card("KEBABULO", "", PackedStringArray(["OK|OK"]), Color.GOLD)
+	_pass_time(m, 0.2)
+	_expect("invite: a call takes the card's place", m.idle() and m.pending(), true)
+	hud.hide_card()
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	_expect("invite: then he asks again", int(m.phase), int(m.Phase.OFFER))
+	# Unread: once more after call_cool, then never.
+	_pass_time(m, m.card_life + 0.5)
+	_expect("invite: unread, it is not an answer", m.idle() and m.pending(), true)
+	_pass_time(m, m.call_cool * 0.5)
+	_expect("invite: unread, not at once again", m.idle(), true)
+	_pass_time(m, m.call_cool * 0.5 + MirekCall.SETTLE + 1.0)
+	_expect("invite: unread, once more", int(m.phase), int(m.Phase.OFFER))
+	_pass_time(m, m.card_life + 0.5)
+	_expect("invite: unread twice is the end, the gift stays", not m.pending() and m.garage.gift_waiting(), true)
+	_free_mirek(m)
+	w.free()
+	# LATER: for good, also after a restart and after more missions.
+	w = _saved_wallet(PATH)
+	m = _mirek(w, hud, [""])
+	m.garage.earn_gift()
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	hud.press(1)
+	_expect("invite: LATER answers", not m.pending() and m.idle() and m.garage.gift_waiting(), true)
+	_free_mirek(m)
+	w2 = _reopened(w)
+	w.free()
+	m = _mirek(w2, hud, [""])
+	m.garage.earn_gift()
+	_pass_time(m, 400.0)
+	_expect("invite: never again after LATER", m.idle() and hud.card == "", true)
+	_expect("invite: the gift still waits after a restart", m.garage.gift_waiting(), true)
+	_free_mirek(m)
+	w2.free()
+	hud.free()
+	world.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
-## The workshop is discovered while the tree is paused. Opening MOJE AUTO does not discover it.
-func _check_discovery() -> void:
-	# A call only rings out once its card is really laid out (hidden rings retry), so the HUD gets a
-	# sized viewport (the phone's, like check_call_cards).
+## One free load: whichever starter, whatever the money, in one write, once.
+func _check_gift() -> void:
+	const PATH := "user://check_garage_gift.cfg"
+	_expect("gift rule: a starter", Upgrades.rule("roof_tree", 0, {"gift": true, "tune": {}}), "gift")
+	_expect("gift rule: the kebab is never free", Upgrades.rule("roof_kebab", 0, {"gift": true, "tune": {}}), "short")
+	_expect("gift rule: no gift, no free tree", Upgrades.rule("roof_tree", 0, {"gift": false, "tune": {}}), "short")
+	var w := _saved_wallet(PATH, 7)
+	var g := _garage(w)
+	_expect("gift: not before it is earned", g.choose_item("roof_tree"), "short")
+	g.earn_gift()
+	var before := _reopened(w)
+	_expect("gift: earned survives a closed app", str(before.keep.get(Garage.GIFT, "")) + "/" + str(before.keep.get(Garage.INVITE, "")), "waiting/pending")
+	before.free()
+	# A write that fails gives nothing and takes nothing.
+	w.path = "user://no_such_folder/save.cfg"
+	_expect("gift: a failed write says so", g.choose_item("roof_tree"), "failed")
+	_expect("gift: a failed write gives nothing", w.tune.has("roof_tree") or Upgrades.roof_worn(w.keep, w.tune) != "", false)
+	_expect("gift: a failed write keeps the gift", g.gift_waiting(), true)
+	w.path = PATH
+	var said: Array = []
+	g.shop_action.connect(func(action: String, id: String, price: int) -> void: said.append([action, id, price]))
+	_expect("gift: the taxi sign", g.choose_item("roof_taxi"), "gift")
+	_expect("gift: costs nothing", int(w.zl), 7)
+	_expect("gift: one line in the statistics", said, [["gift", "roof_taxi", 0]])
+	_expect("gift: on the roof", Upgrades.roof_worn(w.keep, w.tune), "roof_taxi")
+	_expect("gift: the other starter has its price again", g.choose_item("roof_tree"), "short")
+	_expect("gift: the shelf counts one", g.roof_count().x, 1)
+	g.earn_gift()
+	_expect("gift: once per save", g.gift_waiting(), false)
+	var after := _reopened(w)
+	_expect("gift: owned, worn and used up on the disk", [int(after.tune.get("roof_taxi", 0)), Upgrades.roof_worn(after.keep, after.tune),
+			str(after.keep.get(Garage.GIFT, "")), str(after.keep.get(Garage.INVITE, ""))], [1, "roof_taxi", Garage.GIFT_TAKEN, Garage.INVITE_DONE])
+	after.free()
+	g.free()
+	w.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## The roof screen from the street and at the workshop, on the real HUD.
+func _check_roof_screen() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1266, 585)
 	vp.disable_3d = true
@@ -489,37 +564,54 @@ func _check_discovery() -> void:
 	g.at = Vector3.ZERO
 	g.wallet = w
 	g.hud = hud
+	g.dialogue = Dialogue.new()
 	g.opened.connect(func() -> void: paused = true)
 	g.closed.connect(func() -> void: paused = false)
-	var ctx := GameCtx.new()
-	ctx.flags = {"autopilot": false}
-	ctx.wallet = w
-	ctx.hud = hud
-	var m := MirekCall.new(g)
-	_expect("discovery: the introduction installs", m.install(ctx), true)
+	root.add_child(g)
+	g.open_my_car()
+	_expect("my car: the player's own things without a gift", g.mode, "mine")
+	g.close_card()
+	g.earn_gift()
 	g.open_card("parts", "mine")
 	g.close_card()
-	_expect("discovery: MOJE AUTO leaves the introduction due", m.due(), true)
-	var director := Activities.new()
-	m._beacon = Node3D.new()
-	m.add_child(m._beacon)
-	director.add(m)
-	m.ring()
+	_expect("my car: looking at the own car is no answer to Mirek", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
+	g.open_my_car()
+	_expect("my car: the roof screen while the gift waits", g.mode, "remote")
+	var roof: Node = g.card._roof
+	_expect("roof screen: the tree is on first", roof.item, "roof_tree")
+	for id: String in ["roof_kebab", "roof_sofa", "roof_taxi"]:
+		roof.picked.emit(id)
+		_expect("roof screen: %s is only tried on" % id, w.tune.is_empty() and int(w.zl) == 300 and g.gift_waiting(), true)
+	_expect("roof screen: closing the app here asks again", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_PENDING)
 	for i in 3:
 		await process_frame
-	m._process(m.card_life + 0.1)
-	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
+	var action: Button = roof.action_button()
+	action.pressed.emit()
+	_expect("roof screen: the gift is taken", g.gift_waiting() or not w.tune.has("roof_taxi"), false)
+	action.pressed.emit()
+	_expect("roof screen: a double tap stays on the screen", g.is_open(), true)
+	roof._process(1.0)
+	action.pressed.emit()
+	_expect("roof screen: DRIVE OFF leaves", g.is_open(), false)
+	_expect("roof screen: one load, no money", w.tune.size() == 1 and int(w.zl) == 300, true)
+	# At the workshop the waiting gift comes first; leaving without it settles his question, not the gift.
+	w.tune.clear()
+	w.keep.clear()
+	g.earn_gift()
 	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
 	var reward := func() -> void: w.pay(50)
 	g.opened.connect(reward)
 	g.open_card()
 	g.opened.disconnect(reward)
-	_expect("PT-91: the garage header shows money paid on opening", g.card._money.text, w.money(350))
-	_expect("discovery: the forecourt open is recorded synchronously", paused and bool(w.keep.get("mirek_called", false)), true)
-	_expect("discovery: visiting retires the missed invitation", director.inbox().is_empty() and not w.keep.has(MirekCall.MISSED_UNTIL), true)
+	_expect("workshop: the gift first", bool(roof.is_visible_in_tree()), true)
+	_expect("PT-91: the roof screen shows money paid on opening", roof._money.text, w.money(350))
+	roof.shop.emit()
+	_expect("workshop: a button leads on to the shop", roof.is_visible_in_tree(), false)
+	_expect("PT-91: the garage header shows it too", g.card._money.text, w.money(350))
 	g.close_card()
-	_expect("discovery: the introduction stays quiet after driving away", m.due(), false)
-	m.free()
+	_expect("workshop: a visit answers his invitation", str(w.keep.get(Garage.INVITE, "")), Garage.INVITE_DONE)
+	_expect("workshop: the gift waits on", g.gift_waiting(), true)
+	g.dialogue.free()
 	g.free()
 	w.free()
 	vp.queue_free()

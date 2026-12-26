@@ -197,7 +197,7 @@ const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
-## Mirek's one call after the first earnings, to the garage's forecourt (mirek_call.gd, an activity of the kit).
+## Mirek's one invitation after the first mission: a free roof load (mirek_call.gd, an activity of the kit).
 const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
@@ -4839,6 +4839,7 @@ func _wire_full_map() -> void:
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
 	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet) else []
+	hud.full_map.my_car_gift = func() -> Array: return garage.line("my_car_gift") if garage != null and garage.gift_waiting() else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
@@ -4851,7 +4852,7 @@ func _wire_full_map() -> void:
 func _open_my_car() -> void:
 	if Garage.car_races(car, meet):
 		return  # the map already said why (`my_car_block`)
-	garage.open_card("parts", "mine")
+	garage.open_my_car()
 
 
 ## Available places and calls for ZADANIA. A run under way takes over with its Teraz row.
