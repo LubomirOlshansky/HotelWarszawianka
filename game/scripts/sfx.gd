@@ -95,6 +95,8 @@ const DUCKS := {
 	# Smolna's own loops (club.gd) and the padel court's music (padel_match.gd): the radio is off.
 	"club": ["radio", -60.0, 0.0, 0.0],
 	"padel": ["radio", -60.0, 0.0, 0.0],
+	# Mati's loudspeakers under the helicopter (speaker_lift.gd): his track instead of the radio.
+	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
@@ -307,6 +309,9 @@ const UI := {
 	"win": ["res://audio/ui/win.wav", -5.5],
 	"fail": ["res://audio/ui/fail.wav", -10.5],
 	"tick": ["res://audio/ui/tick.wav", -9.0],
+	# The rave's police scene (rave_scene.gd, 2026-12-26) plays while the city's own sounds stand still.
+	"police_lamp": ["res://audio/rave/police_lamp.wav", -5.0],
+	"scene_cheer": ["res://audio/sfx/rally_cheer_2.wav", -6.0],
 	"step": ["res://audio/ui/step.wav", -10.5],
 	"offer": ["res://audio/ui/offer.wav", -11.5],
 	"ping": ["res://audio/ui/ping.wav", -12.0],

@@ -2779,7 +2779,7 @@ func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
 ## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
-## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it and the pill brings it back; START
+## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it to strips with a gold arrow, and either brings it back; START
 ## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
 func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " PLAY NOW"
@@ -2853,11 +2853,28 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if rs.has("play_sheet") or not rs.has("play_open") or not rs.has("chips") or not rs.has("my_car"):
 		problems.append("%s: folded, the map's own row is not back (%s)" % [where, rs.keys()])
 	else:
-		_check_touch(where + " pill", rs["play_open"], pt, safe)
-		for k: String in rs:
-			if k != "play_open" and (rs[k] as Rect2).intersects(rs["play_open"]):
-				problems.append("%s: the pill and %s overlap" % [where, k])
-	fm._play._pill.pressed.emit()
+		# F, 2026-12-26: folded, the missions stay in sight at the edge, and each opens on itself.
+		for own: String in ["play_open", "play_card_0", "play_card_1", "play_card_2"]:
+			if not rs.has(own):
+				problems.append("%s: folded, no %s" % [where, own])
+				continue
+			_check_touch(where + " folded " + own, rs[own], pt, safe)
+			for k: String in rs:
+				if k != own and (rs[k] as Rect2).intersects(rs[own]):
+					problems.append("%s: folded, %s and %s overlap" % [where, own, k])
+		if fm.edge_rect().end.x > fm._play.ground().position.x:
+			problems.append("%s: folded, the main mission's mark waits under the strips" % where)
+		_check_fonts(fm, where + " folded", pt)
+		var on_map: Vector2 = (fm._play._face_box(at, fm.to_screen) as Rect2).get_center()
+		if fm._play.face_at(on_map, fm.to_screen) != at:
+			problems.append("%s: folded, the mission's face left the map" % where)
+		fm._play._cards[0].pressed.emit()
+		if not fm._play.open_up() or fm._play.pick != 0:
+			problems.append("%s: a folded strip did not open its mission" % where)
+		_check_poster_lines(fm, where + " unfolded by a strip", pt)
+		fm._play._cards[at].pressed.emit()
+		fm._play._fold.pressed.emit()
+	fm._play._open.pressed.emit()
 	_expect_play(fm, where + " unfolded", true)
 	var again: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
 	if again.distance_to(spot) > 2.0:
@@ -2866,7 +2883,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm._play._fold.pressed.emit()
 	fm.centre = fm.car
 	fm._place()
-	fm._play._pill.pressed.emit()
+	fm._play._open.pressed.emit()
 	if fm.to_screen(fm.car).x > (fm.rects()["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: unfolded, the car is under the posters" % where)
 	# No face stands on the car or under the posters, wherever its mission is.
