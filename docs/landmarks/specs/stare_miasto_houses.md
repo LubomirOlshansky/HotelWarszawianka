@@ -1,6 +1,6 @@
 # The Old Town's streets, Podwale and Mariensztat: ordinary houses
 
-28 sites, 207 houses in 231 roof sections, in `game/scripts/starowka_rows.gd` (Piwna, Piekarska, Świętojańska), `dunaj_rows.gd`
+28 sites, 208 houses in 234 roof sections, in `game/scripts/starowka_rows.gd` (Piwna, Piekarska, Świętojańska), `dunaj_rows.gd`
 (Wąski and Szeroki Dunaj, Nowomiejska, Krzywe Koło, Rycerska), `kanonia_rows.gd` (Kanonia, Jezuicka,
 Brzozowa), `podwale_rows.gd` (Podwale, Kapitulna, Senatorska's corner) and `mariensztat_rows.gd`
 (Mariensztat, Bednarska, Furmańska), drawn by `rynek_houses.gd`. The market square and the castle square have
@@ -222,6 +222,9 @@ Narrow houses rebuilt after the war on the old plots, two to six windows wide, n
 | podwale_dziedziniec: 1831 green-sheet north cap | map block or painted block, even roof | eave 12.4 m, highest 17.8 m | fixed: plot width, roof section and height |
 | podwale_dziedziniec: 1831 long middle wing | map block or painted block, even roof | eave 15.2 m, highest 19.9 m | fixed: plot width, roof section and height |
 | podwale_dziedziniec: 1831 long rear wing | map block or painted block, even roof | eave 15.3 m, highest 19.1 m | fixed: plot width, roof section and height |
+| kapitulna: 6148 Miodowa 12, the corner house | map block or painted block, even roof | eave 17.6 m, highest 22.1 m | fixed: plot width, roof section and height |
+| kapitulna: 6148 Miodowa 12, five bays with the gate | map block or painted block, even roof | eave 17.6 m, highest 22.1 m | fixed: plot width, roof section and height |
+| kapitulna: 6148 the wing on Kapitulna | map block or painted block, even roof | eave 18.6 m, highest 22.4 m | fixed: plot width, roof section and height |
 | kapitulna: 5732 paired round dormers | map block or painted block, even roof | eave 18.5 m, highest 21.8 m | fixed: plot width, roof section and height |
 | kapitulna: 5733 one raised white street dormer | map block or painted block, even roof | eave 16.2 m, highest 20.7 m | fixed: plot width, roof section and height |
 | kapitulna: 5734 four street dormers and six yard dormers | map block or painted block, even roof | eave 16.2 m, highest 21.7 m | fixed: plot width, roof section and height |
@@ -302,7 +305,7 @@ above, else from the 3D view with its haze taken off:
 - podwale_polnoc: 5254 #e3cda5, 5254 #ecc487, 6684 #b08d80, 1860 #a8887a, 1860 #d9d8d1, 1860 #e4e3dc, 6682 #cfd0cf.
 - podwale_srodek: 3124 #c8a08a, 3123 #cfc8cc, 1863 #e4e3df, 1862 #b5a4a0, 1862 #b5a4a0, 1862 #b5a4a0, 1855 #d8ccb8, 1855 #d8ccb8, 1855 #d8ccb8, 1855 #d8ccb8, 1855 #d8ccb8, 1855 #cf9470.
 - podwale_dziedziniec: 1836 #c4604f, 1840 #ece7dc, 3191 #e2dcc8, 3191 #e2dcc8, 1831 #dedad0, 1831 #dedad0, 1831 #dedad0.
-- kapitulna: 5732 #d3a765, 5733 #d3a765, 5734 #d3a765, 1852 #dcd3c4, 1680 #dba058, 1680 #dba058.
+- kapitulna: 6148 #efd98f, 6148 #efd98f, 6148 #e6cd8b, 5732 #d3a765, 5733 #d3a765, 5734 #d3a765, 1852 #dcd3c4, 1680 #dba058, 1680 #dba058.
 - senatorska_rog: 1838 #cbb08a, 1846 #edeae2, 468 #c3b8a6, 824 #dcd8ce, 824 #dcd8ce, 824 #dcd8ce, 5000 #bdb7ac.
 - mariensztat_rynek: .
 - mariensztat_ulica: 12354, #f0c0b0, 12354, #f0c0b0.
@@ -335,7 +338,7 @@ By day and in rain: low sun reaches only the upper floors of the narrow lanes an
 ## 8. Detail level and budget
 
 L2, 28 sites. Exception to the L2 cap: each site is four to twenty separate houses, about 700 triangles a house.
-Budgets in triangles: piwna_zapiecek 8780, piwna_dunaj 9490, piwna_kosciol 6700, swietojanska_zachod 6500, swietojanska_zaulek 8540, swietojanska_jezuici 1300, dunaj_waski 4860, dunaj_szeroki 6870, nowomiejska_zachod 5340, nowomiejska_wschod 4380, krzywe_kolo 8850, rycerska 5740, kanonia_polnoc 3230, kanonia_wschod 3150, jezuicka 6170, brzozowa_skarpa 5130, brzozowa_ogrody 5740, podwale_polnoc 4060, podwale_srodek 5170, podwale_dziedziniec 5370, kapitulna 3790, senatorska_rog 5540, mariensztat_rynek 10450, mariensztat_ulica 13400, mariensztat_dobra 6525, bednarska_gora 9800, bednarska_dol 9350, furmanska 6600.
+Budgets in triangles: piwna_zapiecek 8780, piwna_dunaj 9490, piwna_kosciol 6700, swietojanska_zachod 6500, swietojanska_zaulek 8540, swietojanska_jezuici 1300, dunaj_waski 4860, dunaj_szeroki 6870, nowomiejska_zachod 5340, nowomiejska_wschod 4380, krzywe_kolo 8850, rycerska 5740, kanonia_polnoc 3230, kanonia_wschod 3150, jezuicka 6170, brzozowa_skarpa 5130, brzozowa_ogrody 5740, podwale_polnoc 4060, podwale_srodek 5170, podwale_dziedziniec 5370, kapitulna 5540, senatorska_rog 5540, mariensztat_rynek 10450, mariensztat_ulica 13400, mariensztat_dobra 6525, bednarska_gora 9800, bednarska_dol 9350, furmanska 6600.
 
 ## 9. Parts
 

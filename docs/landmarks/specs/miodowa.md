@@ -15,7 +15,7 @@ A curved street of palaces, green copper on the west side and red tiles on the e
 2. Szaniawskich and Młodziejowskiego: white and cream wings with round-topped gables at the street, a court with a pediment between them.
 3. Bishops of Kraków: the tall corner house under a copper mansard, with a coat of arms over Miodowa.
 4. Paca: a round gate court under mint copper, two low wings to the street, vines on the yard walls.
-5. Kapucyni: a pink-red church front under one gable, a long green roof, low aisles and a cloister behind.
+5. Kapucyni: a salmon church front under one gable, a long green roof, low aisles and a cloister behind.
 6. The grey-metal office on Senatorska with two steep heads.
 
 ## 2. Massing
@@ -52,7 +52,7 @@ A curved street of palaces, green copper on the west side and red tiles on the e
 | Szaniawskich and Młodziejowskiego street | Miodowa, south-west | 225 | refs/ot_miodowa/street/map_1056573032837531.jpg; refs/ot_miodowa/street/map_1039185791175316.jpg; refs/ot_miodowa/street/map_26481026058178851.jpg | yes | white and cream wings, round-topped gables, balconies, dormers, the court between |
 | Bishops' corner | Miodowa and Senatorska | 180 | refs/ot_miodowa/street/map_1692763105392683.jpg | yes | three tall floors, coat of arms, stone frames |
 | Paca and Chodkiewiczów street | Miodowa, north-east | 45 | refs/ot_miodowa/street/map_1242459897836946.jpg; refs/ot_miodowa/street/map_1350101720415398.jpg | yes | cream walls, round gate, copper roofs |
-| Kapucyni front | Miodowa, north-east | 45 | refs/ot_miodowa/street/map_1228102218365987.jpg | yes | red-pink field, cream pilasters, one gable, statues in niches |
+| Kapucyni front | Miodowa, north-east | 45 | refs/ot_miodowa/street/map_1228102218365987.jpg | yes | salmon-pink field, cream pilasters, one gable, statues in niches |
 | Office on Senatorska | Senatorska, south-east | 135 | refs/ot_senatorska/street/map_1067244138107479.jpg; refs/ot_senatorska/street/map_1270674337428696.jpg | yes | pale stone grid, dark tall windows, metal roof |
 | Bazylianie and the church | Miodowa, north-east | 45 | refs/ot_miodowa/street/map_1055119626139099.jpg | no | pale plaster wing, plain bays |
 | Yards and Podwale side | courts, north-east | 45 | none (closed courts; read from the 3D view) | no | sand plaster, rows of plain windows, vines at Paca |
@@ -72,7 +72,7 @@ hipped wings, lead dormers with scrolls on Branickich; copper on the bishops' co
 | Office | #e9e7e1, #aeb9c1, #202931 | stone, metal, glass |
 | Paca, Chodkiewiczów | #ece8dc, #efece2 | plaster |
 | Copper | #a9d5cf, #8ccbb0, #93b98a, #7fa58f | metal |
-| Kapucyni front | #b23a45 | plaster |
+| Kapucyni front | #cc7362 | plaster |
 
 No new material or draw call.
 
