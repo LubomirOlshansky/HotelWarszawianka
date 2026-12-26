@@ -96,7 +96,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
-	"24881929", "24881932", "24881933", "24881936", "23555922", "422341753",  # University houses round the yard: built whole (krakowskie_rows.gd).
+	"24881929", "24881931", "24881932", "24881933", "24881936", "23555922", "422341753",  # University houses round the yard: built whole (krakowskie_rows.gd).
 	"137087743",  # Bednarska 2: built whole (krakowskie_rows.gd).
 	"50228695",  # Czackiego 3/5, Dom Technika NOT: built whole (czackiego_rows.gd).
 	"30621661",  # Kaskada: glass, stone screens and turret are built whole in daszynski.gd
