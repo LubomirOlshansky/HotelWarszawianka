@@ -229,7 +229,7 @@ from check_furniture import verify_map as verify_furniture_map
 # - Marszałkowska, Złota and Emilii Plater (tools/marszalkowska_ground.py), markings +24: trees3d +510, crowns +85, parked +1120, surfaces +114;
 # - western Wola (tools/wola_west_ground.py), lamps +100: trees3d +1212, crowns +202, parked +2444, surfaces +11;
 # - Nowy Świat, Chmielna and Krucza (tools/nowy_swiat_ground.py), markings +40: trees3d +1602, crowns +267, parked +2156, surfaces +208.
-EXPECTED = {"trees3d": 339252, "pois": 7552, "trees3d_crown": 56542, "parked": 44128,
+EXPECTED = {"trees3d": 339252, "pois": 7552, "trees3d_crown": 56542, "parked": 44100,
             "surfaces": 3469, "markings": 19248, "symbols": 3840, "lamps": 11698,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,

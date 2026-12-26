@@ -11,3 +11,7 @@
 - Marszałkowska, Złota and Emilii Plater have trees, flower beds and parked cars.
 - Arkadia and Dworzec Gdański stand among trees, with the station's forecourt laid out.
 - Western Wola by the Uprising Museum has full streets, lamps and young trees.
+
+## Backlog
+- fixed: a car parked before a chain shop took its sign's wall ray, and the shop lost its front (storefronts.gd skips parked cars)
+- fixed: the building site on Topiel was a drawn 1 m slab the car drove through

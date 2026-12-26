@@ -264,6 +264,8 @@ def _others(out):
 
 # on a car park with every painted bay near them taken: the lot bake (bake_lots.py) would drop them
 NO_BAY = {(-2781.18, -94.37), (-2994.5, -24.6)}
+# A lying e-scooter or a parcel locker of the street pois stands here (check_pois.py Q4): the place stays empty.
+POI_HERE = {(-2865.07, -168.67), (-2864.3, -165.0)}
 
 
 def car_rows(out):
@@ -307,7 +309,7 @@ def car_rows(out):
                 if stands(x, z, yaw, how):
                     cars.append([x, z, yaw, (number * 7) % 10])
                     break
-    return _unpinched(out, others, [c for c in cars if (c[0], c[1]) not in NO_BAY])
+    return _unpinched(out, others, [c for c in cars if (c[0], c[1]) not in NO_BAY | POI_HERE])
 
 
 def _in_lane(lanes, car):

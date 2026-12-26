@@ -258,6 +258,8 @@ LINES = [
 ]
 
 # The plot on Topiel and Leszczyńska is dug up: the map's block there has no walls, but it threw a shadow.
+# "none" (small_buildings.json's word for nothing there) leaves it out of the drawing: a slab 1 m high with
+# no collider was a wall the car drove through (check_colliders.gd, kind T).
 PLOT, PLOT_H, PLOT_KEY = (-8.9, -637.1), 1.0, "powisle_squares_plot"
 
 WIDER, WIDER_FROM, WIDEST = 1.25, 2.0, 4.4
@@ -409,6 +411,10 @@ def _others(out):
     return [tuple(p[i:i + 3]) for i in range(0, len(p) - 3, 4) if _here(p[i], p[i + 1]) and (p[i], p[i + 1]) not in own]
 
 
+# A lying e-scooter or a parcel locker of the street pois stands here (check_pois.py Q4): the place stays empty.
+POI_HERE = {(-140.01, -524.46), (386.5, -373.9), (487.5, -405.3)}
+
+
 def car_rows(out):
     """[[x, z, yaw, paint], ...] of every row; a place in a lane, a house, a zebra or another car stays empty."""
     from florian_ground import yaw_along
@@ -457,7 +463,7 @@ def car_rows(out):
         drop = parked_thin.plan(dict(out, parked=parked + [v for c in cars for v in c]))[0]
         keep = [c for i, c in enumerate(cars) if first + i not in drop]
         if len(keep) == len(cars):
-            return cars
+            return [c for c in cars if (c[0], c[1]) not in POI_HERE]
         cars = keep
 
 
@@ -475,6 +481,7 @@ def _undo(out):
     plot = _plot(out)
     if plot and PLOT_KEY in out:
         plot["h"] = out.pop(PLOT_KEY)
+        plot.pop("u", None)
     out["parked"], _gone = _take_out(out.get("parked", []), 4, out.pop(CARS_KEY, []))
 
 
@@ -501,7 +508,7 @@ def apply(out):
     out[GROWN_KEY] = grown
     plot = _plot(out)
     if plot:
-        out[PLOT_KEY], plot["h"] = plot["h"], PLOT_H
+        out[PLOT_KEY], plot["h"], plot["u"] = plot["h"], PLOT_H, "none"
     _plant(out)
     cars = car_rows(out)
     parked = out["parked"]
@@ -524,7 +531,7 @@ def check(out):
     if [s for s in out["surfaces"] if s.get(TAG)] != surfaces():
         return "a garden yard is missing, doubled or changed"
     plot = _plot(out)
-    if plot is None or plot["h"] != PLOT_H:
+    if plot is None or plot["h"] != PLOT_H or plot.get("u") != "none":
         return "the dug-up plot on Topiel is a tower again"
     trees = out["trees3d"]
     if len(out["trees3d_crown"]) * 6 != len(trees):

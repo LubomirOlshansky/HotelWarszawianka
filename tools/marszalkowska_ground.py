@@ -522,6 +522,18 @@ def parking_bank(site, row, a, b, cap, angle, pitch, offsets):
     return best
 
 
+def on_open_terrace(x, z):
+    """Whether (x, z) is on a café row of FURNITURE (its line, and the 1.6 m a set may step aside)."""
+    for _row, kind, a, b, _n, _pitch in FURNITURE:
+        if kind != "cafe":
+            continue
+        ux, uz, length = frame(a, b)
+        along, aside = (x - a[0]) * ux + (z - a[1]) * uz, (z - a[1]) * ux - (x - a[0]) * uz
+        if -0.2 <= along <= length + 0.2 and abs(aside) <= 1.8:
+            return True
+    return False
+
+
 def add_street_details(placer, sector_limit):
     """Add the photographed small props to the city's existing furniture list."""
     if placer.data.get(STAMP) != VERSION:

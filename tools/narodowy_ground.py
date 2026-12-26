@@ -155,7 +155,7 @@ CAR_COLOURS = 12
 # The podium's edge: OpenStreetMap has it as sixteen 6.2 m fences, which the bake read as ball-stop nets.
 # Street View 2026 shows a low pale kerb wall.
 EDGE_REACH = 200.0
-EDGE_H = 0.9
+EDGE_H = 0.8   # the most a low_wall may be (object_palette.json low_max)
 
 # The promenade round the bowl is grey asphalt; its stairs and the gates' forecourts stay pale stone.
 RING_TONE = "#97989b"
@@ -257,7 +257,7 @@ def _ring(out):
 def _edge(out):
     for line in out.get("lines", []):
         if line.get("k") == "fence" and math.dist(line["p"][:2], STADIUM) < EDGE_REACH \
-                and (line.get(TAG) == 1 or (line.get("h") == 6.2 and line.get("ty") == "ball_net")):
+                and (line.get(TAG) == 1 or (line.get("h") == 6.2 and line.get("ty") in ("ball_net", "low_wall"))):
             yield line
 
 
@@ -342,6 +342,10 @@ def _planted(out, scan):
     return rows
 
 
+# A parcel locker or a lying e-scooter of the street pois stands here (check_pois.py Q4): the place stays empty.
+POI_HERE = {(1785.87, -332.75)}
+
+
 def _car_rows(out, parked):
     """[x, z, yaw, colour] of the cars along CAR_STREETS, a place kept only where parked_thin.py would keep it."""
     import parked_thin as pt
@@ -383,6 +387,8 @@ def _car_rows(out, parked):
                         if tight and any(math.dist(car[:2], c[:2]) < 7.6 for c in taken):
                             continue
                         if any(math.dist(car[:2], c[:2]) < 8.0 and _boxes_meet(car, c) for c in taken):
+                            continue
+                        if car[:2] in POI_HERE:
                             continue
                         taken.append(car)
                         rows.append([x, z, yaw, int(_rand(*seed, 8) * CAR_COLOURS)])
