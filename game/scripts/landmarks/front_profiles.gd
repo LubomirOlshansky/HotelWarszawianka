@@ -285,6 +285,7 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 	var arched: bool = spec.get("arches", false)
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
+	var signs: Array = spec.get("signs", [])
 	_wall(_o, _w(width, 0), bottom, sill, _b, base)
 	_wall(_o, _w(width, 0), head, top, _b, base)
 	_wall(_o, _w(0.3, 0), sill, head, _b, base)
@@ -307,7 +308,10 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 		if spec.has("awning") and k % 3 != 2:
 			_kbox(u + 0.14, next - 0.12, -0.04, 0.96, head - 0.05, head + 0.17, Color(spec["awning"]))
 		elif not arched:
-			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, dark.lightened(0.25 + 0.07 * (k % 3)))
+			var fascia := dark.lightened(0.25 + 0.07 * (k % 3))
+			if k < signs.size() and signs[k] != null:
+				fascia = Color(signs[k])
+			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, fascia)
 		u = next
 	_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
 	_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
@@ -397,6 +401,10 @@ func _fp_upper(width: float, low: float, high: float, look: Dictionary, glass: b
 
 func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: float, top: float,
 		look: Dictionary, roof: Dictionary, bridged: bool) -> void:
+	if not roof.is_empty() and look.has("roof_step") and _fp_stepped_roof(poly, top, float(roof["rise"]), look):
+		if bridged:
+			_soffit(poly, y0, (look["wall"] as Color).darkened(0.3))
+		return
 	var wall: Color = look["wall"]
 	var attic: Dictionary = look.get("attic", {})
 	var slope := street.duplicate()
@@ -444,6 +452,48 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 		_fp_corner_rail(poly, g, top, look)
 	_fp_roof_rows(poly, ring, street, top, rise, look, attic)
 	_fp_rooftop(poly, ring, top + (0.2 if ring == poly and look.has("eaves") else 0.0), rise, look)
+
+
+func _fp_stepped_roof(poly: PackedVector2Array, top: float, rise: float, look: Dictionary) -> bool:
+	var step: Array = look["roof_step"]
+	var out := Vector2(step[0][0], step[0][1]).normalized()
+	var along := Vector2(-out.y, out.x)
+	var centre := _centre(poly)
+	var reach := 1.0
+	var eave := -INF
+	for p in poly:
+		reach = maxf(reach, centre.distance_to(p) + 1.0)
+		eave = maxf(eave, (p - centre).dot(out))
+	var depth := float(step[1])
+	var split := centre + out * (eave - depth)
+	var side_a := split - along * reach
+	var side_b := split + along * reach
+	var strip := PackedVector2Array([side_a, side_a + out * reach * 2.0, side_b + out * reach * 2.0, side_b])
+	var upper := Geometry2D.clip_polygons(poly, strip)
+	var lower := Geometry2D.intersect_polygons(poly, strip)
+	if upper.size() != 1 or lower.size() != 1 or _area(upper[0]) < 4.0 or _area(lower[0]) < 4.0:
+		return false
+	_prism(upper[0], top, top + rise, look["wall"], look["roof"])
+	var low: PackedVector2Array = lower[0]
+	var sheet := Color(step[3])
+	var pitch := clampf(float(step[2]), 0.0, rise - 0.12) / depth
+	var lifted := func(p: Vector2) -> Vector3:
+		return Vector3(p.x, top + 0.06 + pitch * clampf(eave - (p - centre).dot(out), 0.0, depth), p.y)
+	var normal := Vector3(out.x * pitch, 1.0, out.y * pitch).normalized()
+	var indices := Geometry2D.triangulate_polygon(low)
+	for i in range(0, indices.size(), 3):
+		_tri(lifted.call(low[indices[i]]), lifted.call(low[indices[i + 1]]), lifted.call(low[indices[i + 2]]),
+				normal, sheet, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	for i in low.size():
+		var a := low[i]
+		var b := low[(i + 1) % low.size()]
+		if a.distance_to(b) < 0.05 or absf(((a + b) * 0.5 - split).dot(out)) < 0.015:
+			continue
+		var edge_out := _out(low, a, b)
+		_quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), lifted.call(b), lifted.call(a),
+				Vector3(edge_out.x, 0.0, edge_out.y), sheet)
+	_fp_rooftop(upper[0], upper[0], top + rise, 0.0, look)
+	return true
 
 
 func _fp_corner_rail(poly: PackedVector2Array, g: float, top: float, look: Dictionary) -> void:
@@ -665,7 +715,8 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 		if not Geometry2D.is_point_in_polygon(p, poly):
 			return false
 		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
-	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
+	var cap := Color(row[7]) if row.size() > 7 else Color.TRANSPARENT
+	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color, M_STONE, cap)
 	match kind:
 		"glass":
 			var room := _rect(0, 0, hw, hd)
