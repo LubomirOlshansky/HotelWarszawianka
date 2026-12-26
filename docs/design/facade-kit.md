@@ -62,6 +62,7 @@ the spec.
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
 | `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` | rectangular upstand with a shaded inner face and a horizontal coping above the caller's recessed deck | 24 |
+| `kit_roof_parapet_ring(ring, y, height, width, stone)` | solid upstand following an irregular flat roof, with an inset inside face in shade and a pale coping | about 6 per edge |
 
 ### Verticals
 
@@ -139,6 +140,7 @@ hood, an arched head).
 | `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass, recess_shade := 0.42)` | a shaded opening with a glazed door lit by chance and a 1 m parapet across the front. Set `recess_shade` to deepen the shadow behind the parapet | 10 |
 | `kit_deep_loggia(u0, u1, y0, y1, front, back, recess, frame, glass, pane)` | a real hole: the cheeks, back wall and a glazed door-window of a recess whose opening, floor and ceiling the caller draws; only where the dark gaps are the building's look from above (Karowa 18a) | 10 |
+| `kit_panel_loggias(width, base, floors, storey, bays, wall, rail, glass, side_windows)` | a panel slab front with 0.95 m recesses, full-height plaster piers and cheeks, solid coloured parapets, and panes lit by flat. `side_windows` adds an adjacent pane on alternating stacks | 4 + 6 per stack + 4 per floor band + 4 per cell (6 with a side window) |
 | `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, closed_mode := M_PAVILION + 0.96875)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The list of absolute Y cuts fixes each transom height. Use `closed_mode` to choose the existing material code for cells outside the lit selection | 2 for the backing, 2 per pane |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
@@ -336,9 +338,8 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 ## 6. The sampler
 
 `kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
-(the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
-socialist realism, panel block, a curtain wall on its side) that use every part and style once
-(4585 triangles, budget 5600). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+and a row of sample fronts, including the panel loggias and flat-roof parapet
+(6689 triangles, budget 6755). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```

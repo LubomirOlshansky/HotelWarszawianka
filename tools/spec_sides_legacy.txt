@@ -341,7 +341,6 @@ pasaz_saski.md
 pasta.md
 patelnia.md
 pauza_ochota.md
-pavilions.md
 pawilony.md
 pereca.md
 petyskus.md
@@ -450,7 +449,6 @@ sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
-slabs.md
 slominskiego5.md
 slominskiego7.md
 sluzki_dom_generalny.md
@@ -516,7 +514,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiecha.md
 wiecha_swieta.md
 wiejska_row.md
 wiktoria.md
