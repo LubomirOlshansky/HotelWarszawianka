@@ -2351,6 +2351,11 @@ const PARTS: Array[String] = [
 	"mdm",
 	"lazienkowska",
 	"mdm_houses",
+	"mazowiecka_houses",
+	"malachowskiego_houses",
+	"kredytowa_houses",
+	"prozna_houses",
+	"twarda_houses",
 	"zbawiciela_houses",
 	"jerozolimskie",
 	"mirek",
@@ -3466,6 +3471,12 @@ func _find_sites() -> void:
 	_run(&"_find_aleje11_19", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
+	# The plain houses of Zachęta and Plac Grzybowski (squares F6 and E7, 2026-12-26).
+	_run(&"_find_mazowiecka_houses", [])
+	_run(&"_find_malachowskiego_houses", [])
+	_run(&"_find_kredytowa_houses", [])
+	_run(&"_find_prozna_houses", [])
+	_run(&"_find_twarda_houses", [])
 	_run(&"_find_radoslawa", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
@@ -5181,6 +5192,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			_:
 				if key.begins_with("church_"):
 					_run(&"_build_church", [s])
+				elif s.has("make"):
+					_id = 0  # a quiet house of its own part: no card
+					_run(s["make"], [s])
 				elif s.has("block"):
 					_id = 0  # not tappable
 					_run(&"_build_block", [s])

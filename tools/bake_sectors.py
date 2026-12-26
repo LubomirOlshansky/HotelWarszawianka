@@ -256,6 +256,11 @@ SITE_AREAS = [
     (-84.0, 433.0, -82.0, 435.0),  # ksiazeca_6 (landmarks/krzyzy_houses.gd)
     (-109.0, 436.0, -107.0, 438.0),  # nowy_swiat_2 (landmarks/krzyzy_houses.gd)
     (-91.0, 408.0, -89.0, 410.0),  # nowy_swiat_4 (landmarks/krzyzy_houses.gd)
+    # --- mazowiecka_houses ---
+    # --- malachowskiego_houses ---
+    # --- kredytowa_houses ---
+    # --- prozna_houses ---
+    # --- twarda_houses ---
     (-128.0, 686.0, -126.0, 688.0),  # hoza_1 (landmarks/krzyzy_houses.gd)
     (-126.0, 702.0, -124.0, 704.0),  # mokotowska_73 (landmarks/krzyzy_houses.gd)
     (-131.0, 721.0, -129.0, 723.0),  # mokotowska_71 (landmarks/krzyzy_houses.gd)
