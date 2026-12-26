@@ -31,12 +31,12 @@ marked deck or pitch. The plan uses x east, z south.
 | Terrace | Large 14 m base and 13 edge blocks at 14 m | Flat paved ring, grass banks cut by radial stairs | Differs because terrain, mapped stairs, the promenade and cut already form the plinth |
 | Lower gallery | 89 parts at 10 m and 37 at 15 m, including the main ring | In shadow beneath the overhang, resolved in h092 and 3.jpg | Fixed with an open arcade and recessed glazing at 0.935 of the inner radii |
 | Skin | Ten 2.2 m courses ending at 24.2 through 44 m | Basket flares nearly to the rail, continuous over the entrances | Match ten courses from the existing foot to 43.55 m. Keep the bend at 45% of the rise |
-| Rim and canopy | 46.2 m rim and 44.5 m roof, support parts at 35–38.5 m | Scallops, radial troughs and concentric bows with a light edge | Fixed with eight rows between 72 valleys, eave at 44 m, rail at 45.85 m |
+| Rim and canopy | 46.2 m rim and 44.5 m roof, support parts at 35–38.5 m | Scallops, radial troughs and concentric bows with a light edge | Fixed with eight rows of 1.1 m pillows between 72 valleys, eave at 44 m, rail at 45.85 m |
 | Centre | 44.6 m infill, roughly 139 × 106 m in the survey box | Closed pale centre inside a dark rounded rectangle | Differs by roof state. Keep the open ortho view, 124 × 92 m power-four opening at 40.5 m and 5 m glazed border |
-| Stands | Repeating sectors at 11.7, 13.4, 16.7, 17.9, 18.4, 20, 21.7, 22.9, 23.4 and 25 m, intermediate rings and upper structure to 38.5 m | Hidden by closed roof, two tiers and boxes visible in h360 | Match the existing bowl, lower seats at pitch +1.4 to +13, boxes to +19, upper seats to street +38.5 |
+| Stands | Repeating sectors at 11.7, 13.4, 16.7, 17.9, 18.4, 20, 21.7, 22.9, 23.4 and 25 m, intermediate rings and upper structure to 38.5 m | Hidden by closed roof, two tiers and boxes visible in h360 | Match the existing bowl, lower seats at pitch +1.4 to +13, boxes to +19, upper seats to street +38.5 and 36 narrow aisles per tier |
 | Pitch | Centre terrain and principal axis | Exposed in ortho, green rectangle with run-off | Match 105 × 68 m at pitch +0.4 m within 122 × 84 m |
 | Hub and needle | Hub to 43 m, 21 m folded roof to 63 m and needle to 100 m | Circular bundle below the mast, flag visible in 1.jpg | Fixed with pleated neck and cap at 51.5–63.5 m over the suspended 37–43 m hub, tip to 100.5 m |
-| Arka | Small parts in second zone, service road down the cut | h225 and h270 show two stair banks around the cut | Match the existing sunken approach, cheek walls and single recessed arch, verified in h241 |
+| Arka | Small parts in second zone, service road down the cut | h225 and h270 show two stair banks around the cut | Match the existing sunken approach, cheek walls and single low 13 m arch, verified in h241 and the Arka front |
 | Other small parts | 4–8 m slivers, huts and kiosks outside the two zones | Kart circuit to NW, coach parking to east, separate station and neighbouring buildings | Not ours. The city retains them outside the mast ring × 1.08 and the Arka zone |
 
 ## 3. Facade
@@ -58,21 +58,24 @@ The three other exterior panoramas are from 2026.
 the lower edge and the separate railing, consistent with the ten mapped rings. The
 brief estimated 14–15. Use ten, with the height following the existing foot, about
 2.3 m per row on the regular crest. The 3.2 × 1.6 m weave in the old spec was too fine.
-One bay is two panels, staggered by half a panel on alternate rows. The silver share
-runs from 4% to 96%. The frozen Adreno shader gets the same ten rows in its
-original UV units and retains its older paired colour selection. Keep only the
+One bay is two panels, staggered by half a panel on alternate rows. The silver count
+per course from the foot up is 3, 14, 25, 51, 62, 73, 84, 95, 128 and 139 out of
+144. Courses 4–8 have runs of at most two of either colour, including across the
+closing seam. Joints retain 84% of the adjacent panel tone. The frozen Adreno
+shader keeps the same ten rows in its original UV units, its older paired colour
+selection and the original membrane glow. Keep only the
 requested word from the photographed signs.
 
 The inner foot remains at 0.965 of the inner radius. The belly and upper edge sit
 13% and 52% of the way from the inner to the outer mast. Under the mesh the
-photographed repeated red heads are grouped every four bays. Nine diagonal flights
+thin red canopies project 2.35 m over every fourth gate bay. Nine diagonal flights
 with real treads and sloping steel supports serve the visible approaches. Each sign
 uses `kit_rhythm(0, span, [1, 1, 1, 1, 1, 1, 1, 1])` across three mast bays.
 
 ## 4. Roof
 
 The outer bow rises 1.05 m and projects 0.65 m past the valley chord. Each fabric
-cell rises another 0.56 m between bows. The white faces have geometric normals.
+cell rises another 1.1 m between bows. The white faces have geometric normals.
 At the throat, the outer seam of the dark glazing bows back 0.75 m. Its inner lip
 rises 0.32 m at midspan without altering the opening in plan. The radial cables
 meet the hub wall. Twelve alternating folds gather into the spindle under a shallow
@@ -82,10 +85,10 @@ round cap. Five red and white shaft sections lead to the flag and red tip.
 
 | Part | Day colour from reference | Shared mode |
 | --- | --- | --- |
-| Basket | Deep red and warm silver with charcoal seams, 3.jpg | M_WEAVE, linear RGB in weave() |
-| Roof and border | Ivory #f5f4ef and blue-grey #46525c, ortho and top | M_MEMBRANE |
+| Basket | Deep red and warm silver with tonal joints, 3.jpg | M_WEAVE, linear RGB in weave() |
+| Roof and border | Cool white #eef3fa and blue-grey #46525c, ortho and top | M_MEMBRANE |
 | Steel | Pale posts #e4e6ea, grey braces #a7afb9 and darker wires #697481, 3.jpg | M_STONE |
-| Glass and gate heads | Blue-black #293644, red #ac242d, h092 and Arka day | M_PAVILION and M_STONE |
+| Glass and gate heads | Blue-black #293644, red #e7343a, h092 and Arka day | M_PAVILION and M_STONE |
 | Sign | Navy #233960, 3.jpg | M_STONE with M_NIGHT_LAMP face |
 | Steps and rails | Pale concrete #c5bfb2 and #ded6c4, h092 | M_STONE_LIT |
 
@@ -95,8 +98,22 @@ Keep the two zones, the skin-foot collider, the terrain and the grass bands from
 `_find_embankment`. The promenade runs from 0.955 to 1.04 of the inner mast radius,
 with a kerb down to the ground. Its edge trace and the stair nosings and rails take
 a warm wash at night. The Arka keeps the road down the cut, the stair flanks,
-granite cheeks and white stone surround. Perimeter fences and gates remain under
+granite cheeks and white stone surround. The mapped road and plaza meet directly
+without a second asphalt strip. Perimeter fences and gates remain under
 [stadium grounds](../stadium-grounds.md).
+
+The two courts on each approach appear as dark bars in arka_0060 and st_s_0060.
+Each bar consists of two mapped building parts of kind `steps` with 5 m undersides
+and 6 m tops. Their centres fall outside the replacement zone. There is no
+corresponding `lines` entry. The stadium omits its light strips on these short
+links and leaves the mapped geometry intact. Indices in centrum.json start at zero.
+
+| Approach | buildings | steps |
+| --- | --- | --- |
+| Arka, north | 5244, 5260 | 229, 249 |
+| Arka, south | 5248, 5261 | 250, 221 |
+| River, north | 5265, 5269 | 241, 225 |
+| River, south | 5249, 5256 | 242, 238 |
 
 ## 7. Night and hours
 
@@ -115,10 +132,10 @@ no whole-building stone wash.
 | --- | --- | --- | --- | --- |
 | crown | Each of the 72 mast points | Cool white | Dusk to dawn | kit_aviation with white head and matching existing halo |
 | aviation | Central needle only | Red | Dusk to dawn | M_LAMP cap |
-| letters | Arka and opposite, above rail | White over navy | Dusk to dawn | kit_letters, M_NIGHT_LAMP over M_STONE |
-| screen | Whole staggered basket | Deep red and cool white | Dusk to dawn | M_WEAVE |
-| flood | Quilted canopy | Faint warm white | Dusk to dawn | kit_tensile_bay, M_MEMBRANE |
-| lobby | Recessed doors under gate canopies, portals and Arka fanlight | Warm white | Dusk to dawn | M_PAVILION with continuous glass coordinates |
+| letters | Arka and opposite, above rail | White over navy | Dusk to dawn | Heavy kit_letters, M_NIGHT_LAMP over M_STONE |
+| screen | Whole staggered basket | Coral red and cool white in four brightness steps | Dusk to dawn | M_WEAVE |
+| flood | Quilted fabric only | Near-black navy, about 35% of standard membrane emission luminance | Dusk to dawn | kit_tensile_bay, M_MEMBRANE + 0.125 |
+| lobby | Continuous band behind all 72 lower bays, portal doors and Arka fanlight | Warm white | Dusk to dawn | M_PAVILION + 0.75 on the band, M_PAVILION at entrances |
 | edges | Promenade posts, Arka corners and portal header strips | Warm ivory | Dusk to dawn | M_LAMP |
 | stairwells | Bank stair nosings, handrails and promenade edge | Warm concrete | Dusk to dawn | M_STONE_LIT |
 
@@ -128,9 +145,8 @@ reflections on wet paving without a bright continuous roof stripe.
 
 ## 8. Detail level and budget
 
-
-L3 exception, triangle budget 19195 in `check_mesh_quality.gd`. Measured 15996 on
-2026-12-26, up from 9052, plus 20% headroom rounded down. The membrane and glazed
+L3 exception, triangle budget 19480 in `check_mesh_quality.gd`. Measured 16234 on
+2026-12-26, up 238 from the 15996 review build. The budget adds 20% rounded down. The membrane and glazed
 edge account for 3744 triangles. Nine 34-riser flights and their stringers use 1368.
 All geometry joins the building surface. Mast colours reuse the existing halo batch.
 
@@ -139,19 +155,19 @@ All geometry joins the building surface. Mast colours reuse the existing halo ba
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | skin | Two bands of 72 quads | 144 panels × 10 courses | Crest +6 m to 43.55 m above street | M_WEAVE | Flag basket |
-| gallery | Recessed glass, leaning beams and kit_canopy | 72 intervals and 18 gate heads | Behind the mast feet | M_PAVILION and M_STONE | Open base |
+| gallery | Recessed glass, leaning beams and kit_canopy | 72 intervals, 2.85 m light band and 18 gate heads 0.10 m thick | Behind the mast feet | M_PAVILION and M_STONE | Open base |
 | crossings | kit_stair_flight and stringers | 9 runs, 2.4 m wide | Across the glass | M_STONE | Diagonal stair rhythm |
 | promenade | Deck, kerb, post lamps and edge trace | 72 spans and 36 posts | Embankment crest | M_STONE, M_LAMP and M_STONE_LIT | Luminous approach |
-| bank | Existing mapped flights with nosing and rail strips | 0.6 m pitch, 0.95 m rails | Broad stairs within 270 m | M_STONE_LIT | Warm approach |
-| arka | Granite recess and arch with glazed doors | 10 m opening, 14 arch segments | NE cut | M_STONE and M_PAVILION | Arka |
+| bank | Existing mapped flights with nosing and rail strips | 0.6 m pitch, 0.95 m rails | Broad stairs within 270 m with runs of at least 3 m | M_STONE_LIT | Warm approach |
+| arka | Granite recess and arch with glazed doors | 13 m opening, 3.3 m spring line, 2.7 m rise, 14 segments | NE cut | M_STONE and M_PAVILION | Arka |
 | masts | Through columns and tapered _beam props | 72 pairs, 0.46 m column, 1.22 to 0.26 m prop | Deck and valley to 60 m | M_STONE | A-shaped crown |
 | ties | kit_stay | 72 head links and 144 crossed ties | Mast tips to neighbouring rim nodes | M_STONE | Cable network |
 | heads | kit_aviation | 72 × 0.68 m | Spike tips | M_LAMP | White points |
 | railing | kit_railing continuous wire and scalloped soffit | Three posts a bay | Above skin | M_STONE | Fine rim |
-| signs | kit_letters on two carriers | Two sets of eight letters 3.1 m high | 48 m over street, on Arka axis and opposite | M_STONE and M_NIGHT_LAMP | Name |
+| signs | Heavy kit_letters on two carriers | Two sets of eight letters 4.2 m high | 49 m over street, on Arka axis and opposite | M_STONE and M_NIGHT_LAMP | Name |
 | canopy | kit_tensile_bay | 72 × 8 fabric cells, 5 m glazed band | Rim to opening | M_MEMBRANE | Quilt |
-| bowl | Five rings of 72 quads | 122 × 84 m to 0.86 inner radius | Below opening | M_STONE | Two tiers |
+| bowl | Five rings of 72 sectors, 36 pale 1.2 m aisles in each seating tier | 122 × 84 m to 0.86 inner radius | Below opening | M_STONE | Two tiers |
 | pitch | Grass cap, stripes and line quads | 105 × 68 m playing area | Along principal axis | M_STONE | Open centre |
-| hub | Dark decagon and radial kit_stay cables | 15.6 m across, 72 spokes | Centre at 37–43 m | M_STONE | Suspended hub |
+| hub | Dark decagon and radial kit_stay cables | 15.6 m across, 72 grey spokes 0.16 m wide | Centre at 37–43 m | M_STONE | Suspended hub |
 | folds | Five pleated frustums | 12 folds, 21 m maximum diameter | 51.5–63.5 m | M_STONE | Stored roof |
 | needle | Tapered spindle, kit_bicolour_flag and tip | 30–100.5 m, flag approximately 8 × 4.5 m | Through hub | M_STONE and M_LAMP | Striped skyline |

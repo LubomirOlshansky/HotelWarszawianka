@@ -194,7 +194,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_shopfront(u, y0, y1, hw, frame, glass, fascia, awning := none)` | one shop: frame, window and door leaf lit together, a fascia band for the sign, a sloped awning when `awning` is opaque | 8 (10 with the awning) |
 | `kit_u_window(u, y0, y1, hw, frame, glass, motif := true)` | a tall dark ground-floor window with two thin upright bars and a transom; with `motif`, a U of two strips joined by a half round (Karowa 18) | 10, 22 with the U |
 | `kit_letters(text, u, y, h, colour, mode := M_STONE, heavy := false)` | Centred sign lettering in the shared pixel font. Heavy strokes are 50% wider. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
-| `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
+| `kit_canopy(u, y, hw, depth, col, wall, thin := false)` | An entrance slab and shade. Use `thin` for a 0.10 m metal hood with a shorter shade. | 14 |
 | `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
 | `kit_balcony_flush(u0, u1, y, depth, rail, slab, under)` | one storey of a stack whose outer edge is the front and whose rooms stand `depth` behind it (Młotek's ends): slab edge, floor, underside and a low solid rail for a `kit_trough` | 8 |
 | `kit_trough(u0, u1, y, h, col)` | a flower trough along a balcony's rail, 0.2 out from the face | 6 |
@@ -244,7 +244,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
-| `kit_tensile_bay(a, b, inner_a, inner_b, rows, band, cloth, glazing)` | Two world-space valley cables from outer to inner endpoints, with raised cross-bows, billowing fabric and a scalloped glazed strip. Returns the outer bow crest for the soffit. | 6 a row + 4 |
+| `kit_tensile_bay(a, b, inner_a, inner_b, rows, band, cloth, glazing)` | Two world-space valley cables from outer to inner endpoints, with raised cross-bows, 1.1 m pillows and a scalloped glazed strip. Only the fabric takes the dim navy night wash. Returns the outer bow crest for the soffit. | 6 a row + 4 |
 | `kit_stay(a, b, facing, width, metal)` | Two-sided tension ribbon between world points, facing the given direction projected perpendicular to the wire. Excluded from the roof grid. For a solid prop use `_beam` with optional final width `end_w` for taper. | 2, solid prop 8 |
 | `kit_bicolour_flag(hoist, fly, height, upper, lower)` | A folded horizontal bicolour from the top of the pole in the plan direction and length of `fly`. | 12 |
 | `kit_pediment(u, hw, y, h, col, roof, depth := 0.45, relief := none, frame := 0)` | a triangular gable standing `depth` out of the face over u ± hw, its two roof slopes running back into the wall; a darker relief triangle inside when `relief` is opaque; with `frame` (m) that triangle is the tympanum inside a cornice band of that width along the foot and both rakes | 6 to 7 |
@@ -260,7 +260,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_arch_jambs(u, hw, y0, y1, depth, col)` | two reveal cheeks below a cut arch | 4 |
 | `kit_arch_glass(u, y0, spring, hw, proud, col, mode := M_STONE)` | an arched pane in a prepared opening; use a negative projection for glazing behind the lattice | 6 |
 | `kit_oculus(u, y, r, trim, glass)` | small hexagonal oculus with separate stone surround and glass | 12 |
-| `kit_bracket_lantern(at, out, y, glass)` | iron wall ties, wrought arm and scrolls, with a hood over warm hanging lamp glass; leaves its frame at the bracket for callers to register the light | 111 |
+| `kit_bracket_lantern(at, out, y, glass, glass_base := 0.60)` | iron wall ties, wrought arm and scrolls, with a hood over warm hanging lamp glass. An optional glass base lets a deeper head meet the same hood. Leaves the bracket frame for light registration | 111 |
 | `kit_arch_wall(centres, u0, u1, spring, top, rad, depth, col, soffit, segs := 4, back := false)` | the wall over a row of really cut round arches, with their soffits; `back` draws the rear face too (an open gallery). Piers and columns are the caller's | 24 an arch (40 with `back`) |
 | `kit_arch_lattice(u, y0, spring, hw, step, rise, bar, proud, col)` | iron or leaded lozenges filling a round-headed opening | 2 a bar |
 | `kit_night_pane(u, y0, spring, hw, proud, col, arched := true)` | a pane of light that exists only at night, over the dark glass of an opening (M_NIGHT_LAMP multiplies the colour by 2.4: give a dim one) | 6 (2 square) |

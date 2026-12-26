@@ -7027,6 +7027,7 @@ const PN_SIDE := 12.0       ## the pier's straight sides end here; the cutwaters
 const PN_EDGE := Vector2(-14.7, 14.45)
 const PN_RAIL_STEP := 2.4
 const PN_PEDESTAL_HALF := 1.53
+const PN_ARMORIAL: Array[int] = [0, 1, 5, 6]
 const PN_HALF := 4.5        ## half a pier's thickness along the bridge (photo 29: ~9 m)
 const PN_SLAB := 1.3        ## the deck's road surface over the girders' top chord
 const PN_DEPTH_END := 7.5   ## girder depth at a pier (the arch's springing)
@@ -7091,6 +7092,7 @@ func _build_poniatowski(st) -> void:
 	for k in range(0, stops.size(), 2):
 		var s0: float = stops[k]
 		var s1: float = stops[k + 1]
+		var plate := k >= 4 and k <= 10  # spans 3 through 6
 		for t: float in PN_GIRDERS:
 			var tops: Array[Vector3] = []
 			var bots: Array[Vector3] = []
@@ -7102,9 +7104,14 @@ func _build_poniatowski(st) -> void:
 				tops.append(Vector3(p.x, yt, p.y))
 				bots.append(Vector3(p.x, yt - depth, p.y))
 			for i in PN_PANELS:
-				var m := (tops[i] + bots[i + 1]) * 0.5
-				if _in_sector and not _sector_rect.has_point(Vector2(m.x, m.z)):
-					continue  # the sector holding the panel's middle draws it
+				if not _pn_reaches(bots[i], bots[i + 1], 0.7):
+					continue
+				_pn_strut(st, tops[i] + Vector3.DOWN * 0.35, tops[i + 1] + Vector3.DOWN * 0.35, 0.6, 0.7, n3)
+				if plate:
+					_pn_plate_rib(st, bots[i], bots[i + 1], n3)
+					if i > 0:
+						_pn_strut(st, bots[i] + Vector3.UP * 0.95, tops[i], 0.23, 0.24, n3)
+					continue
 				# The wider upper flange puts the new steel above the original clearance line.
 				_pn_strut(st, bots[i], bots[i + 1], 0.8, 1.1, n3)
 				var lip := Vector3.UP * 0.42
@@ -7113,15 +7120,14 @@ func _build_poniatowski(st) -> void:
 					var edge := n3 * side * 0.51 + Vector3.UP * 0.54
 					_quad(st, bots[i] + inner, bots[i + 1] + inner, bots[i + 1] + edge,
 							bots[i] + edge, (Vector3.UP * 0.17 - n3 * side * 0.12).normalized(), PN_STEEL.lightened(0.11))
-				_pn_strut(st, tops[i] + Vector3.DOWN * 0.35, tops[i + 1] + Vector3.DOWN * 0.35, 0.6, 0.7, n3)
 				if i > 0:
 					_pn_strut(st, bots[i], tops[i], 0.4, 0.4, n3)
 				# Each lattice panel has the same N between its verticals.
 				_pn_strut(st, bots[i], tops[i + 1], 0.3, 0.3, n3)
 			for i in [0, PN_PANELS]:
 				var e: Vector3 = bots[i]
-				if not _in_sector or _sector_rect.has_point(Vector2(e.x, e.z)):
-					_pn_strut(st, bots[i] + Vector3.DOWN * 0.45, tops[i], 0.8, 0.8, n3)
+				if _pn_reaches(e, e, 0.5):
+					_pn_strut(st, bots[i] + Vector3.DOWN * 0.45, tops[i], 0.48 if plate else 0.8, 0.8, n3)
 		# Cross bracing between neighbouring girders at the arch rib, every other panel point.
 		for j in PN_GIRDERS.size() - 1:
 			for i in range(1, PN_PANELS, 2):
@@ -7130,13 +7136,36 @@ func _build_poniatowski(st) -> void:
 				var p0 := o + u * s + n * PN_GIRDERS[j]
 				var p1 := o + u * s + n * PN_GIRDERS[j + 1]
 				var pm := (p0 + p1) * 0.5
-				if _in_sector and not _sector_rect.has_point(pm):
+				if not _pn_reaches(Vector3(p0.x, 0.0, p0.y), Vector3(p1.x, 0.0, p1.y), 0.3):
 					continue
 				var depth := PN_DEPTH_MID + (PN_DEPTH_END - PN_DEPTH_MID) * pow(2.0 * a - 1.0, 2.0)
 				var y := deck_height(g, pm.x, pm.y) - PN_SLAB - depth
 				_pn_strut(st, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), 0.35, 0.45, u3)
 	_pn_edges(st, o, u, n, g, caps)
 	_uv2 = Vector2.ZERO
+
+
+## Chunked assigns each triangle by its own centroid. Emit whole pieces in both touching sectors
+## so the panel at a sector seam cannot lose one of its triangles.
+func _pn_reaches(a: Vector3, b: Vector3, margin: float) -> bool:
+	if not _in_sector:
+		return true
+	var p := Vector2(a.x, a.z)
+	var q := Vector2(b.x, b.z)
+	return Rect2(p.min(q), (p - q).abs()).grow(margin).intersects(_sector_rect)
+
+
+## Deep plates share cross-sections at each panel seam. The extra depth rises into the spandrel,
+## leaving the original clearance below the arch.
+func _pn_plate_rib(st, a: Vector3, b: Vector3, across: Vector3) -> void:
+	var lo := Vector3.DOWN * 0.40
+	var hi := Vector3.UP * 1.05
+	var edge := across * 0.44
+	for side: float in [-1.0, 1.0]:
+		var offset := edge * side
+		_quad(st, a + lo + offset, b + lo + offset, b + hi + offset, a + hi + offset, across * side, PN_STEEL)
+	_quad(st, a + hi - edge, b + hi - edge, b + hi + edge, a + hi + edge, Vector3.UP, PN_STEEL.lightened(0.13))
+	_quad(st, a + lo - edge, b + lo - edge, b + lo + edge, a + lo + edge, Vector3.DOWN, PN_STEEL.darkened(0.12))
 
 
 ## The fascia follows the original walk. Split the ornamental panels at each stone pedestal
@@ -7148,16 +7177,16 @@ func _pn_edges(st, o: Vector2, u: Vector2, n: Vector2, g: int, caps: Array[float
 		var out := n * signf(e)
 		var out3 := Vector3(out.x, 0.0, out.y)
 		var ends: Array[float] = [PN_ENDS.x]
-		for ps: float in PN_PIERS:
-			ends.append(ps - PN_PEDESTAL_HALF)
-			ends.append(ps + PN_PEDESTAL_HALF)
+		for i: int in PN_ARMORIAL:
+			ends.append(PN_PIERS[i] - PN_PEDESTAL_HALF)
+			ends.append(PN_PIERS[i] + PN_PEDESTAL_HALF)
 		ends.append(PN_ENDS.y)
 		for i in ends.size() - 1:
 			var count := ceili((ends[i + 1] - ends[i]) / PN_RAIL_STEP)
 			for j in count:
 				var p0 := o + u * lerpf(ends[i], ends[i + 1], float(j) / count) + n * e
 				var p1 := o + u * lerpf(ends[i], ends[i + 1], float(j + 1) / count) + n * e
-				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
+				if not _pn_reaches(Vector3(p0.x, 0.0, p0.y), Vector3(p1.x, 0.0, p1.y), 0.25):
 					continue
 				var a := Vector3(p0.x, deck_height(g, p0.x, p0.y), p0.y)
 				var b := Vector3(p1.x, deck_height(g, p1.x, p1.y), p1.y)
@@ -7166,9 +7195,10 @@ func _pn_edges(st, o: Vector2, u: Vector2, n: Vector2, g: int, caps: Array[float
 				_quad(st, af - up * 1.35, bf - up * 1.35, bf + up * 0.50, af + up * 0.50, out3, PN_FASCIA)
 				if i % 2 == 0:
 					_pn_panel(st, a - out3 * 0.15, b - out3 * 0.15, out3, j == count - 1)
-		for i in PN_PIERS.size():
+		for i: int in PN_ARMORIAL:
 			var c := o + u * PN_PIERS[i] + n * e + out * 0.15
-			if _in_sector and not _sector_rect.has_point(c):
+			var p := Vector3(c.x, 0.0, c.y)
+			if not _pn_reaches(p, p, 2.5):
 				continue
 			var y := deck_height(g, c.x, c.y)
 			_pn_pedestal(st, Vector3(c.x, y, c.y), u3, out3, caps[i])
@@ -7208,7 +7238,7 @@ func _pn_trim(st, a: Vector3, b: Vector3, out: Vector3, width: float, col: Color
 		_quad(st, b - edge - offset, a - edge - offset, a + edge - offset, b + edge - offset, -out, col)
 
 
-## Under the parapet a narrow pilaster carries the flaring corbels. Above it the scroll shoulders
+## Under the parapet a bell-footed pilaster carries the flaring corbels. Above it the scroll shoulders
 ## frame a carved shield, a turret cap and one ball, as in the close view of the Kalisz cartouche.
 func _pn_pedestal(st, c: Vector3, along: Vector3, out: Vector3, pier_top: float) -> void:
 	var up := Vector3.UP
@@ -7216,11 +7246,26 @@ func _pn_pedestal(st, c: Vector3, along: Vector3, out: Vector3, pier_top: float)
 	var stone := PN_STONE.lightened(0.13)
 	var plinth := PN_STONE.darkened(0.09)
 	var footing := pier_top - c.y - 0.06
-	_box_oriented(st, c + up * ((footing - 1.58) * 0.5) - out * 0.39, basis,
-			Vector3(1.66, -1.58 - footing, 1.58), stone)
-	for tier: Vector3 in [Vector3(-1.50, 1.72, 1.88), Vector3(-1.19, 1.97, 2.32), Vector3(-0.88, 2.29, 2.83)]:
+	var seat := c - out * 0.40
+	var levels: Array[Vector3] = [Vector3(footing, 2.25, 1.10), Vector3(footing + 0.20, 2.25, 1.10),
+			Vector3(footing + 0.58, 1.96, 0.98), Vector3(footing + 1.20, 1.58, 0.85),
+			Vector3(-1.58, 1.58, 0.85)]
+	for i in levels.size() - 1:
+		var lower := levels[i]
+		var upper := levels[i + 1]
+		for k in 8:
+			var t0 := TAU * k / 8.0
+			var t1 := TAU * (k + 1) / 8.0
+			var a := seat + up * lower.x + along * (cos(t0) * lower.y) + out * (sin(t0) * lower.z)
+			var b := seat + up * lower.x + along * (cos(t1) * lower.y) + out * (sin(t1) * lower.z)
+			var p := seat + up * upper.x + along * (cos(t0) * upper.y) + out * (sin(t0) * upper.z)
+			var q := seat + up * upper.x + along * (cos(t1) * upper.y) + out * (sin(t1) * upper.z)
+			var normal := (b - a).cross(p - a).normalized()
+			var radial := along * cos((t0 + t1) * 0.5) + out * sin((t0 + t1) * 0.5)
+			_quad(st, a, b, q, p, normal if normal.dot(radial) > 0.0 else -normal, stone)
+	for tier: Vector3 in [Vector3(-1.50, 1.78, 3.22), Vector3(-1.19, 1.97, 3.44), Vector3(-0.88, 2.29, 3.66)]:
 		_box_oriented(st, c + up * tier.x - out * 0.20, basis, Vector3(tier.y, 0.34, tier.z), plinth.lerp(stone, tier.z * 0.26))
-	_box_oriented(st, c - up * 0.54 - out * 0.18, basis, Vector3(2.35, 0.36, 3.12), stone)
+	_box_oriented(st, c - up * 0.54 - out * 0.18, basis, Vector3(2.35, 0.36, 3.79), stone)
 	_box_oriented(st, c + up * 0.065, basis, Vector3(1.33, 0.87, 2.0 * PN_PEDESTAL_HALF), stone)
 	var face := c + out * 0.665
 	var points: Array[Vector2] = [Vector2(-PN_PEDESTAL_HALF, 0.83), Vector2(-1.23, 0.99),

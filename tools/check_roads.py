@@ -93,7 +93,8 @@ COLOURS = {"C1": (255, 60, 60), "C2": (255, 140, 0), "C3": (255, 230, 0), "C4": 
 PT_SHAFT, PT_SHAFT_U, PT_SHAFT_V = 3.5, 0.5, 3.5
 PT_STAIR_W = (3.10, 8.03, 3.04)
 PT_STAIR_E = (4.75, 8.88, 2.98)
-PT_RAMP_BOX = (-0.6, 6.6, 11.8)   # the north groups' stair (landmarks.gd PT_RAMP_BOX: u0, u1, v1; v0 = hv)
+PT_STAIR_WN = (2.80, 7.85, 2.95)
+PT_STAIR_EN = (4.63, 7.86, 2.98)
 
 def pairs(f):
     return list(zip(f[0::2], f[1::2]))
@@ -565,8 +566,8 @@ class Landmarks:
         # tools/bake_structures.py), as landmarks.gd builds them: the plinth (0.6 m round the
         # shaft) is the collider, the zone is the one the bake wrote.
         # Since the photo build (landmarks.gd `_pt_group`) each group is also its shaft at the
-        # land end (PT_SHAFT*) and, on the south groups, a rounded enclosure (PT_STAIR_W/E), on the north
-        # ones the switchback stair (PT_RAMP_BOX), all solid.
+        # land end (PT_SHAFT*) and, on the south groups, a rounded enclosure. The north and south noses use separate
+        # surveyed positions in the fixed seat frames.
         seats = d.get("towers", [])
         if len(seats) == 4:
             self.towers = []
@@ -594,17 +595,15 @@ class Landmarks:
                 self.colliders.append(("poniatowski tower", [at(su + u, sv + v) for u, v in ((-r, -r), (r, -r), (r, r), (-r, r))]))
                 if cz > pz:
                     tu, tv, tr = PT_STAIR_W if cx < mx else PT_STAIR_E
-                    back = t["hv"] + 0.075
-                    drum = [at(tu + tr, back)]
-                    for k in range(8):
-                        angle = math.pi * k / 7
-                        drum.append(at(tu + math.cos(angle) * tr, tv + math.sin(angle) * tr))
-                    drum.append(at(tu - tr, back))
-                    self.colliders.append(("poniatowski tower", drum))
                 else:
-                    u0, u1, v1 = PT_RAMP_BOX
-                    v0 = t["hv"]
-                    self.colliders.append(("poniatowski tower", [at(u, v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]))
+                    tu, tv, tr = PT_STAIR_WN if cx < mx else PT_STAIR_EN
+                back = t["hv"] + 0.075
+                drum = [at(tu + tr, back)]
+                for k in range(8):
+                    angle = math.pi * k / 7
+                    drum.append(at(tu + math.cos(angle) * tr, tv + math.sin(angle) * tr))
+                drum.append(at(tu - tr, back))
+                self.colliders.append(("poniatowski tower", drum))
                 zone.append(pairs(t["zone"]))
             self.zones.append(("poniatowski", zone, []))
             return

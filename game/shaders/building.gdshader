@@ -1780,23 +1780,23 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 	return mix(c, c * 0.6 + srgb_to_linear(vec3(0.75, 0.77, 0.8)) * 0.25 * daylight, float(frame));
 }
 
-// Stadion Narodowy. Convert the frozen shader's UV units to panels per mast bay.
-// The Arka front has ten courses. Stagger by half a panel and use one sample per
-// panel for both the colour choice and the variation in transmitted light.
+// Stadion Narodowy. Work in panels, stagger alternate courses and wrap at 72 bays.
+// Count a silver panel each time the accumulator wraps. On courses 4–8 the
+// stride is 51–95 of 144, so every three panels contain both colours, even
+// across the last mast. The outer rows have a much stronger colour bias.
 vec3 weave(vec2 encoded, out vec3 glow) {
 	vec2 uv = encoded * vec2(0.3125, 0.625);
-	float row = floor(uv.y);
-	vec2 staggered = uv + vec2(fract(row * 0.5), 0.0);
-	vec2 cell = floor(staggered);
-	vec2 f = fract(staggered);
-	cell.x -= 144.0 * step(144.0, cell.x); // wrap the half-panel at the closing mast
-	float sample_id = hash12(cell + 0.37);
-	float silver = step(sample_id, clamp(row * 0.14 - 0.13, 0.04, 0.96));
-	float mesh = step(0.023, f.x) * step(0.045, f.y);
-	vec3 panel = mix(vec3(0.545, 0.012, 0.024), vec3(0.69, 0.665, 0.593), silver);
-	panel *= (0.84 + 0.18 * sample_id) * (0.88 + 0.12 * f.y);
-	glow = panel * mix(vec3(1.52, 1.0, 1.0), vec3(0.94, 1.0, 1.16), silver) * mesh;
-	return mix(vec3(0.027, 0.023, 0.026), panel, mesh);
+	float row = min(floor(uv.y), 9.0);
+	float x = uv.x + fract(row * 0.5);
+	float panel = mod(floor(x), 144.0);
+	float stride = 11.0 * row + 18.0 - 15.0 * step(row, 2.0) + 22.0 * step(8.0, row);
+	float silver = step(144.0 - stride, mod(panel * stride + row * 37.0, 144.0));
+	float joint = mix(0.84, 1.0, step(0.023, fract(x)) * step(0.045, fract(uv.y)));
+	// Four levels of transmitted light, independent of the colour sequence.
+	float seed = panel + row * 17.0;
+	float level = floor(4.0 * fract(seed * seed * 0.01373));
+	glow = mix(vec3(0.61, 0.095, 0.072), vec3(0.61, 0.64, 0.69), silver) * ((0.55 + 0.15 * level) * joint);
+	return mix(vec3(0.52, 0.015, 0.024), vec3(0.65, 0.63, 0.57), silver) * joint;
 }
 
 // Glass roofs: param 0, a lattice of diamonds in plan over the glass, the sky in it by day, the
@@ -2179,6 +2179,11 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		if (lights_on > 0.001) {
 			// param 0.5: a floodlit painted wall (the Novotel car park's mural), lit well up the facade.
 			glow = col * vec3(1.0, 0.95, 0.9) * mix(0.18, 0.7, float(param > 0.25));
+			// Only the stadium textile (0.125) sees the dark blue sky in the
+			// drone view. The normal membrane light made it the brightest thing in the frame.
+			float canopy = 1.0 - step(0.01, abs(param - 0.125));
+			glow = mix(glow, col * vec3(0.022, 0.034, 0.056), canopy);
+			col *= mix(vec3(1.0), vec3(0.11, 0.15, 0.24), canopy * lights_on);
 			// Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
 			float t = clamp(-uv.y - 1.0, 0.0, 1.0);
 			float gain = 0.105 + 0.105 * (1.0 - smoothstep(0.0, 0.95, t))

@@ -42,7 +42,15 @@ func _find_stadium() -> void:
 	# The Arka's cut (F's photos, 2026-11-21): OSM's slivers of "building" along its cheek walls, the
 	# headwall's strip and the flights' outlines stood as boxes in the cut; the site draws them.
 	var arka_zone := PackedVector2Array([Vector2(1636.6, -728.1), Vector2(1665.1, -679.9), Vector2(1638.9, -664.4), Vector2(1610.3, -712.5)])
-	_add_site("stadium", [zone, arka_zone])
+	# OpenStreetMap's metre-high parapets of the four sunken courts (a `steps` part from 5 to 6 m over a
+	# podium the map draws flat) lay across the promenade as dark bars: the site takes their place.
+	var zones: Array[PackedVector2Array] = [zone, arka_zone]
+	for b: Dictionary in data["buildings"]:
+		if str(b.get("kind", "")) == "steps" and absf(float(b["h"]) - 6.0) < 0.1 and absf(float(b["mh"]) - 5.0) < 0.1:
+			var bar := _pts(b["p"])
+			if bar[0].distance_to(centre) < 200.0:
+				zones.append(Geometry2D.convex_hull(bar))
+	_add_site("stadium", zones)
 	sites[-1]["inner"] = inner
 	sites[-1]["outer"] = outer
 	sites[-1]["centre"] = centre
@@ -125,9 +133,9 @@ const STADIUM_BAND := 5.0
 const STADIUM_TIP := Color(0.96, 0.97, 1.0)
 ## The roof and pale concrete from the open ortho and h092. The red gate heads,
 ## blue lettering, grey compression struts and dark glazing are clearest in 3.jpg.
-const STADIUM_CLOTH := Color("#f5f4ef")
+const STADIUM_CLOTH := Color("#eef3fa")
 const STADIUM_GLAZE := Color("#46525c")
-const STADIUM_GATE := Color("#ac242d")
+const STADIUM_GATE := Color("#e7343a")
 const STADIUM_SIGN := Color("#233960")
 const STADIUM_PROP := Color("#a7afb9")
 const STADIUM_GLASS := Color("#293644")
@@ -156,20 +164,20 @@ const PORTAL_W := 9.0
 const PORTAL_MIN_RUN := 10.0
 const PORTAL_CONCRETE := Color("#b9b6ae")
 const PORTAL_GLOW := Color("#ffd89a")
-## The Arka (F's photos, 2026-11-21): the road tunnel under the stadium's east plaza, between its
-## two stair blocks (OSM service road 2156). The mouth's centre, the way out (east), the front
+## The Arka (F's photos, 2026-11-21): the entrance under the stadium's east plaza, between its
+## two stair blocks (service road 2082). The mouth's centre, the way out (east), the front
 ## wall's half width and top, the opening's half width and the springing of its arch.
 const ARKA_AT := Vector2(1650.0, -703.5)
 const ARKA_OUT := Vector2(0.86, -0.51)
 const ARKA_HALF := 9.0
 const ARKA_TOP := 10.5
-const ARKA_OPEN := 5.0
+const ARKA_OPEN := 6.5
 const ARKA_RIM := 0.9
 const ARKA_DEPTH := 1.5
 ## Where the headwall stands: this far back along the cut from ARKA_AT (the terrain rises there).
 const ARKA_BACK := 25.5
-const ARKA_SPRING := 4.0
-const ARKA_RISE := 3.5
+const ARKA_SPRING := 3.3
+const ARKA_RISE := 2.7
 const ARKA_GRANITE := Color("#6e655a")
 const ARKA_WHITE := Color("#e9e6df")
 const PROM_TO := 1.04
@@ -298,8 +306,8 @@ func _build_stadium(site: Dictionary) -> void:
 		if alignment > best:
 			best = alignment
 			arka_bay = k
-	## The open storey in h092 and 3.jpg. The rear wall reflects the sky between
-	## sheltered doorways. Only the lower glass under red gate heads stays warm.
+	## Run the warm lower gallery continuously behind the steel. Keep the
+	## upper panes dark so the diagonal stair flights still read in silhouette.
 	var glass: PackedVector2Array = scaled.call(0.935)
 	kit_night("glass_lantern")
 	for k in n:
@@ -309,15 +317,14 @@ func _build_stadium(site: Dictionary) -> void:
 		kit_flat(0.0)  # Profile: glass_lantern
 		var low := minf(foot[k], foot[k1]) - 7.5
 		var high := maxf(foot[k], foot[k1]) + 0.5
-		_kquad(0.0, span, low, high, 0.0, STADIUM_GLASS, M_PAVILION + 0.96875)
+		var gate_y := (deck[k] + deck[k1]) * 0.5 + 2.85
+		_kquad(0.0, span, low, gate_y, 0.0, STADIUM_GLASS, M_PAVILION + 0.75)
+		_kquad(0.0, span, gate_y, high, 0.0, STADIUM_GLASS, M_PAVILION + 0.96875)
 		var vi: Vector2 = inner[k]
 		_beam(Vector3(vi.x, deck[k] - 0.25, vi.y), Vector3(base[k].x, foot[k], base[k].y),
 				0.68, STADIUM_PROP)
 		if bay % 4 == 1:
-			var gate_y := (deck[k] + deck[k1]) * 0.5 + 2.85
-			_kquad(0.14 * span, 0.86 * span, low, gate_y, 0.06, STADIUM_GLASS, M_PAVILION)
-			kit_face(0.06)
-			kit_canopy(span * 0.5, gate_y, span * 0.41, 4.5, STADIUM_GATE, STADIUM_GLASS)
+			kit_canopy(span * 0.5, gate_y, span * 0.41, 2.35, STADIUM_GATE, STADIUM_GLASS, true)
 		## The cross flights are visible through the open arcade on the two signed
 		## fronts and at the southern gate. Their upper ends enter the basket.
 		if bay in [0, 4, 8, n / 2 - 4] or k == (arka_bay + 13) % n:
@@ -358,7 +365,11 @@ func _build_stadium(site: Dictionary) -> void:
 		if (s0 + s1).distance_to(c * 2.0) > STAIR_REACH * 2.0:
 			continue
 		var run_len := s0.distance_to(s1)
-		var e := (s1 - s0) / maxf(run_len, 0.01)
+		## The paired courts have short mapped links (1.9–2.6 m). They
+		## cross the paving and do not carry the bank flights' lit rails.
+		if run_len < 3.0:
+			continue
+		var e := (s1 - s0) / run_len
 		var side := Vector2(-e.y, e.x)
 		var half := side * w * 0.47
 		# F's drone photo (2026-11-21): every step's nosing glows, so a flight reads as a
@@ -450,8 +461,8 @@ func _build_stadium(site: Dictionary) -> void:
 		var left := posmod(index - 1, n)
 		var right := (index + 2) % n
 		var span := kit_front_out(outer[left], outer[right], dirs[index])
-		var y := street + 48.0
-		var h := 3.1
+		var y := street + 49.0
+		var h := 4.2
 		var word := "NARODOWY"
 		var centres := kit_rhythm(0, span, [1, 1, 1, 1, 1, 1, 1, 1])
 		for level: float in [y + 0.16, y + h - 0.16]:
@@ -466,12 +477,12 @@ func _build_stadium(site: Dictionary) -> void:
 				_beam(mount, Vector3(point.x, level, point.y), 0.15, STADIUM_PROP)
 		for j in word.length():
 			kit_face(0.44)
-			kit_letters(word[j], centres[j], y, h, STADIUM_SIGN)
+			kit_letters(word[j], centres[j], y, h, STADIUM_SIGN, M_STONE, true)
 			kit_face(0.50)
-			kit_letters(word[j], centres[j], y, h, STADIUM_TIP, M_NIGHT_LAMP)
+			kit_letters(word[j], centres[j], y, h, STADIUM_TIP, M_NIGHT_LAMP, true)
 	# The bowl, from the pitch out: advertising boards, the lower tier of red seats, a grey
 	# gangway, the dark glass of the boxes, then the upper tier up under the roof. Every
-	# sixth wedge is a lighter aisle.
+	# second seam has a narrow concrete aisle.
 	_mode = M_STONE
 	var seat := Color("#c42a31")
 	var bowl := [
@@ -501,8 +512,15 @@ func _build_stadium(site: Dictionary) -> void:
 					nr = -nr
 			elif nr.y < 0.0:
 				nr = -nr
-			var aisle := k % 6 == 0 and col == seat
-			_quad(p0, p1, p2, p3, nr, col.lightened(0.25) if aisle else col)
+			## Split the tier itself, measuring the same width on both edges.
+			## A whole light wedge used to widen to several metres at the back.
+			if k % 2 == 0 and col == seat:
+				var front := p0.move_toward(p1, 1.2)
+				var back := p3.move_toward(p2, 1.2)
+				_quad(p0, front, back, p3, nr, PORTAL_CONCRETE)
+				p0 = front
+				p3 = back
+			_quad(p0, p1, p2, p3, nr, col)
 	# The pitch: grass out to the boards, mown in stripes across it, and its white lines.
 	var rim0: PackedVector2Array = bowl[0][0]
 	_cap(rim0, pitch + 0.4, Color("#4f8a3a"))
@@ -572,7 +590,7 @@ func _build_stadium(site: Dictionary) -> void:
 	_id = 0
 	for k in n:
 		var anchor := Vector3(hole[k].x, hole_y, hole[k].y)
-		kit_stay(hub.move_toward(anchor, 7.3), anchor, Vector3.UP, 0.14, Color("#c8cbd0"))
+		kit_stay(hub.move_toward(anchor, 7.3), anchor, Vector3.UP, 0.16, STADIUM_WIRE)
 	_id = keep_id
 
 
@@ -1803,8 +1821,8 @@ func _stadium_portal(s0: Vector2, s1: Vector2, w: float) -> void:
 
 
 ## The Arka (F's photos, 2026-11-21): the stadium's east pedestrian entrance, a granite headwall at the
-## foot of the embankment, at the end of the sunken service road (OSM 2156) that runs down the cut,
-## with a tall white-rimmed arch and lit glass doors, the stair flights running up on both sides.
+## foot of the embankment, at the end of the sunken service road that runs down the cut,
+## with a shallow white-rimmed arch and lit glass doors, the stair flights running up on both sides.
 ## The wall closes the cut: its top is level with the terrace the flights climb to.
 func _stadium_arka() -> void:
 	var e := ARKA_OUT.normalized()
@@ -1878,26 +1896,9 @@ func _stadium_arka() -> void:
 		if i > 0:
 			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), at.call(j0.x, j0.y, 1.2), n3, STADIUM_GLASS,
 					Vector2(uv0.x, ARKA_SPRING), uv1, uv0, rise)
-	# F (2026-11-21): the road to the Arka. A dark asphalt road, 8 m
-	# wide, straight, as F's aerial photo shows: it runs down the middle of the cut square into the doorway.
+	## Let the mapped service road and plaza meet. A second 10 m asphalt strip
+	## left two dark shoulders beside the narrower carriageway in the cut.
 	_mode = M_STONE
-	var road_len := ARKA_BACK - 1.3  # to the cut's mouth: the plaza's own road goes on from there
-	var rd0 := 0.0
-	while rd0 < road_len:
-		var rd1 := minf(rd0 + 1.5, road_len)
-		var rp := []
-		for rt: float in [rd0, rd1]:
-			var k := rt / road_len
-			var off := 0.0
-			var c0 := a + e * (1.3 + rt) + side * off
-			rp.append(c0)
-		var r0: Vector2 = rp[0]
-		var r1: Vector2 = rp[1]
-		var ry0: float = map.ground_height(r0.x, r0.y) + 0.07
-		var ry1: float = map.ground_height(r1.x, r1.y) + 0.07
-		_quad(Vector3(r0.x - side.x * 5.0, ry0, r0.y - side.y * 5.0), Vector3(r0.x + side.x * 5.0, ry0, r0.y + side.y * 5.0),
-				Vector3(r1.x + side.x * 5.0, ry1, r1.y + side.y * 5.0), Vector3(r1.x - side.x * 5.0, ry1, r1.y - side.y * 5.0), Vector3.UP, Color("#2a2c31"))
-		rd0 = rd1
 	# The cut's cheek walls and their granite parapets (map_builder SUNKEN `arka_cut`: its floor is level).
 	_no_roof = true
 	for sk: Dictionary in map._sunk:

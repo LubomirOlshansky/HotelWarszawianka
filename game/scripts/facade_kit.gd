@@ -1239,7 +1239,9 @@ func _kit_fabric_face(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 func kit_tensile_bay(a: Vector3, b: Vector3, inner_a: Vector3, inner_b: Vector3,
 		rows: int, band: float, cloth: Color, glazing: Color) -> Vector3:
 	var keep := _mode
-	_mode = M_MEMBRANE
+	## The stadium fabric catches only sky light after dusk. Leave the
+	## ordinary membrane mode on the glazed strip and other buildings.
+	_mode = M_MEMBRANE + 0.125
 	var ga := inner_a.move_toward(a, band)
 	var gb := inner_b.move_toward(b, band)
 	var out := ((a + b) - (ga + gb)).normalized()
@@ -1254,7 +1256,7 @@ func kit_tensile_bay(a: Vector3, b: Vector3, inner_a: Vector3, inner_b: Vector3,
 		var arch := (ln + rn) * 0.5 + Vector3.UP * minf(1.12, ln.distance_to(rn) * 0.12)
 		if i == rows:
 			arch += out * 0.75
-		var peak := (bow + arch) * 0.5 + Vector3.UP * 0.56
+		var peak := (bow + arch) * 0.5 + Vector3.UP * 1.1
 		_kit_fabric_face(l, bow, peak, cloth)
 		_kit_fabric_face(bow, r, peak, cloth)
 		_kit_fabric_face(r, rn, peak, cloth)
@@ -1265,6 +1267,7 @@ func kit_tensile_bay(a: Vector3, b: Vector3, inner_a: Vector3, inner_b: Vector3,
 		r = rn
 		bow = arch
 	## Keep the opening's plan unchanged. The scallop is in the height and outer seam.
+	_mode = M_MEMBRANE
 	var lip := (inner_a + inner_b) * 0.5 + Vector3.UP * 0.32
 	_kit_fabric_face(ga, bow, lip, glazing)
 	_kit_fabric_face(ga, lip, inner_a, glazing)
@@ -2808,7 +2811,7 @@ func kit_arch_jambs(u: float, hw: float, y0: float, y1: float, depth: float, col
 
 
 ## A wrought-iron bracket and hooded lamp. The ties reach back into the stone at `at`.
-func kit_bracket_lantern(at: Vector2, out: Vector2, y: float, glass: Color) -> void:
+func kit_bracket_lantern(at: Vector2, out: Vector2, y: float, glass: Color, glass_base := 0.60) -> void:
 	kit_front(at + out * 0.02, at + out * 2.0)
 	var p := func(u: float, h: float) -> Vector3:
 		var q := _w(u, 0.0)
@@ -2831,8 +2834,8 @@ func kit_bracket_lantern(at: Vector2, out: Vector2, y: float, glass: Color) -> v
 	_frustum(_circle(lamp, 0.27, 5), y + 0.86, _circle(lamp, 0.07, 5), y + 1.14, PAL_IRON)
 	var keep := _mode
 	_mode = M_STONE if lights_out else M_LAMP
-	_frustum(_circle(lamp, 0.1, 5), y + 0.6, _circle(lamp, 0.19, 5), y + 0.86, glass, Color(0, 0, 0, 0))
-	_soffit(_circle(lamp, 0.1, 5), y + 0.6, glass)
+	_frustum(_circle(lamp, 0.1, 5), y + glass_base, _circle(lamp, 0.19, 5), y + 0.86, glass, Color(0, 0, 0, 0))
+	_soffit(_circle(lamp, 0.1, 5), y + glass_base, glass)
 	_mode = keep
 
 
@@ -4359,9 +4362,11 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 
 ## A canopy over an entrance at u, its underside at y (absolute), 2 * `hw` wide and `depth` out:
 ## one slab 0.18 thick in `col` and the shade it throws on `wall` under it. 14 triangles.
-func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color) -> void:
-	_kbox(u - hw, u + hw, _face + 0.01, _face + depth, y, y + 0.18, col)
-	kit_shade(u - hw, u + hw, y, 0.5, wall)
+## Seat the thin metal gate hood in the glazing so it meets the facade.
+func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color, thin := false) -> void:
+	var back := _face - 0.04 if thin else _face + 0.01
+	_kbox(u - hw, u + hw, back, _face + depth, y, y + (0.10 if thin else 0.18), col)
+	kit_shade(u - hw, u + hw, y, 0.24 if thin else 0.5, wall)
 
 
 ## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.

@@ -593,7 +593,7 @@ const BUDGET := {
 	"plater49": 140,
 	"platinum_a": 1800,
 	"platinum_b": 1800,
-	"poniatowski": 13078,  # Four river groups, including their stairs. Measured triangles plus 20%, rounded up.
+	"poniatowski": 12790,  # Four river groups, including their stairs. Measured triangles plus 20%, rounded up.
 	"prezydencki": 10000,  # 2026-12-22 court slabs, dome pavilion, links, garden gallery (same material, +0 draw calls)
 	"q22": 720,  # 2026-11-08 photo rebuild (top-50 T02): 607 tris
 	"rondo1": 2200,  # 2026-12-24: the roof's plant and the west block's louvres, 1956 measured; 2026-11-08 photo rebuild (top-50 T03)
@@ -707,7 +707,7 @@ const BUDGET := {
 	"lussi": 135,
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
-	"stadium": 19195,  # 15996 + 20% for the quilted roof, stays, concourse flights and two signs (2026-12-26)
+	"stadium": 19480,  # 16234 + 20% for the quilted roof, aisles, concourse and heavy signs (2026-12-26)
 	"swieto": 1050,  # 2026-12-22 the real pylon astride the road and 48 stays in two planes, two footway shelters (measured 912)
 	"ateneum": 5200,  # 2026-11-21 the whole Ateneum block from F's photos: L of two wings, rounded colonnaded corner, bays, attic, ATENEUM sign (measured 4973: up from 800 for the first single-wing version on purpose, the whole block is two wings and a corner)
 	"lipowa1a": 900,  # 2026-11-21 copper storeys, loggias on Lipowa, solid copper end, roof terrace (from the BUW thread's version, F: "i like")

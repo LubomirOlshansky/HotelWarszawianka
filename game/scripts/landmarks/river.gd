@@ -666,22 +666,14 @@ var _pt_id := ""
 const PT_SHAFT := 3.5
 const PT_SHAFT_U := 0.5
 const PT_SHAFT_V := 3.5
-## South stair nose centres and radii in the fixed seat frames, measured on the GUGiK orthos.
+## Stair nose centres and radii in the fixed seat frames, measured on the GUGiK orthos.
 ## The straight sides run back to the pavilion. Check_roads.py C10 uses the same outline.
 const PT_STAIR_W := Vector3(3.10, 8.03, 3.04)
 const PT_STAIR_E := Vector3(4.75, 8.88, 2.98)
-## The north groups' switchback stair down to the boulevard (OpenStreetMap maps it on both:
-## the steps out from the walk, the walls round the stair with their rounded end at v ~11.5,
-## the steps back to the shaft's foot; the report's "curved ramp/stair"): a straight flight from
-## the pavilion's outer face out to PT_RAMP_C.y, a ramp turning round a half circle (centre
-## PT_RAMP_C, radii PT_RAMP_R, the flights as wide as the ring) and a short flight back to
-## v = PT_RAMP_END by the shaft, inside parapets PT_RAMP_WALL thick that take in the mapped
-## walls. check_roads.py C10 mirrors its collider (PT_RAMP_BOX: u0, u1, v1; v0 = hv).
-const PT_RAMP_C := Vector2(3.0, 8.2)
-const PT_RAMP_R := Vector2(0.3, 2.95)
-const PT_RAMP_WALL := 0.6
-const PT_RAMP_END := 5.6
-const PT_RAMP_BOX := Vector3(-0.6, 6.6, 11.8)
+const PT_STAIR_WN := Vector3(2.80, 7.85, 2.95)
+const PT_STAIR_EN := Vector3(4.63, 7.86, 2.98)
+const PT_LAMP_BASE := 0.34
+const PT_VAULT := Color("#555049")
 
 
 func _build_towers(site: Dictionary) -> void:
@@ -778,14 +770,14 @@ func _pt_group(hu: float, hv: float, g: float, d: float, south: bool, west: bool
 	_face = 0.0
 	_flood = false
 	kit_flood_wall(0.0)
-	if south:
-		var drum := _pt_drum(hu, hv, g, d, PT_STAIR_W if west else PT_STAIR_E)
-		_o = origin
-		_a = land
-		_b = outer
-		_collide_span(drum, g - 1.0, d + 3.0)
-	else:
-		_pt_ramp(hv, g, d)
+	var nose := PT_STAIR_W if west else PT_STAIR_E
+	if not south:
+		nose = PT_STAIR_WN if west else PT_STAIR_EN
+	var drum := _pt_drum(hu, hv, g, d, nose, south or not west, not south)
+	_o = origin
+	_a = land
+	_b = outer
+	_collide_span(drum, g - 1.0, d + (3.0 if south else 1.2))
 	_collide_span(_rect(0.0, 0.0, hu + 0.6, hv + 0.6), g - 1.0, d + 6.0)
 	_collide_span(foot, g - 1.0, d + 6.0)
 
@@ -810,12 +802,12 @@ func _pt_plinth(ring: PackedVector2Array, centre: Vector2, g: float, top: float,
 ## Photo rhythm from the river end: blind corner bay, then three arches. The walk and outer
 ## openings have different sills and backs, leaving the walk-side arcade open into the hall.
 func _pt_pavilion(ring: PackedVector2Array, land: Vector2, outer: Vector2, d: float) -> void:
-	kit_flood(FLOOD_SOFT)
-	kit_flood_wall(d + 5.75 - _g)
+	kit_flood(FLOOD_CREAM)
+	kit_flood_wall(d + 6.65 - _g)
 	kit_moulded_cornice_ring(ring, d + 5.25, 0.5, 0.24, PT_SHADE, PT_CREAM, PT_ROOF)
 	_mode = M_STONE
 	_cap(_ring_out(ring, -0.05), d + 5.75, PT_ROOF)
-	_soffit(ring, d + 5.25, PT_SHADE)
+	_soffit(ring, d + 5.25, PT_VAULT)
 	for f in ring.size():
 		var a := ring[f]
 		var b := ring[(f + 1) % ring.size()]
@@ -870,6 +862,11 @@ func _pt_arcade(w: float, d: float, glazed: bool, river_first: bool) -> void:
 		left = c + rad
 	_kquad(left, w, sill, spring, 0.0, PT_CREAM)
 	if glazed:
+		# The back of the outer wall encloses the hall. Its shaded side faces the walk
+		# across the full depth of the wing, behind the cut arcade and the leaded glass.
+		_flood = false
+		_ktrap(0.03, d - 0.04, d + 5.24, w - 0.03, d - 0.04, d + 5.24, -0.43, PT_VAULT, false)
+		kit_flood(FLOOD_CREAM)
 		kit_ledge(0.08, w - 0.08, d + 0.38, 0.21, PT_SHADE, 0.17)
 		kit_ledge(0.12, w - 0.12, sill - 0.19, 0.16, PT_SHADE, 0.20)
 		for i in 2:
@@ -890,7 +887,7 @@ func _pt_shaft(c: Vector2, land: Vector2, outer: Vector2, d: float, portal: bool
 	var plan := kit_ccw(_rect(0.0, 0.0, r, r))
 	var bell := kit_ccw(_rect(0.0, 0.0, rb, rb))
 	kit_flood(FLOOD_WARM)
-	kit_flood_wall(head - _g)
+	kit_flood_wall(roof - _g)
 	kit_moulded_cornice_ring(plan, d + 14.87, 0.86, 0.42, PT_SHADE, PT_CREAM, PT_ROOF, 0.36)
 	var faces: Array = [[land, "land"], [-land, "river"], [outer, "out"], [-outer, "walk"]]
 	for face: Array in faces:
@@ -912,18 +909,20 @@ func _pt_shaft(c: Vector2, land: Vector2, outer: Vector2, d: float, portal: bool
 			kit_archivolt(r, d, spring, hw + 0.02, 0.18, 0.06, PT_SHADE)
 		else:
 			_kquad(0.0, w, d - 0.04, d + 14.87, 0.0, PT_CREAM)
-		# The shaft meets the pavilion here. Street views only resolve its upper part.
-		if side != "river":
+		kit_oculus(r, d + 12.9, 0.23, PT_SHADE, PT_GLASS)
+		if side == "river":
+			# Above the wing, the riverward face shows a square-headed opening below the oculus.
+			kit_slot_window(r, d + 7.55, d + 9.15, 0.45, PT_SHADE, PT_GLASS)
+		else:
 			var sill := d + 7.9
 			var spring := d + 8.92
 			kit_round_window(at, _a, _b, sill, spring, 0.26, PT_SHADE, PT_GLASS, 0.09, M_STONE)
 			_pt_glow("stairwell", side, r, sill + 0.025, spring, 0.235, 0.127, PT_STAIR)
-			kit_oculus(r, d + 12.9, 0.23, PT_SHADE, PT_GLASS)
 			if low_slit and side in ["out", "land"]:
 				kit_round_window(at, _a, _b, d + 3.5, d + 4.45, 0.20, PT_SHADE, PT_GLASS, 0.08, M_STONE)
-	kit_flood(FLOOD_SOFT)
-	kit_flood_wall(roof - _g)
-	kit_moulded_cornice_ring(bell, d + 18.02, 0.43, 0.20, PT_SHADE, PT_CREAM, PT_ROOF)
+	# Carry the cream wash up the bell stage without an abrupt reduction at the belt.
+	kit_flood(FLOOD_CREAM)
+	kit_moulded_cornice_ring(bell, d + 18.02, 0.43, 0.52, PT_SHADE, PT_CREAM, PT_ROOF)
 	_mode = M_STONE
 	_cap(_ring_out(bell, -0.05), roof, PT_ROOF)
 	for face: Array in faces:
@@ -957,10 +956,10 @@ func _pt_shaft(c: Vector2, land: Vector2, outer: Vector2, d: float, portal: bool
 	_flood = false
 	var y := d + 10.2
 	var bracket := c - outer * r + land * (r - 0.33)
-	kit_bracket_lantern(bracket, -outer, y, PT_LAMP)
+	kit_bracket_lantern(bracket, -outer, y, PT_LAMP, PT_LAMP_BASE)
 	var lamp := _w(1.45, 0.0)
 	kit_front_out(lamp - land, lamp + land, -outer)
-	kit_light("poniatowski/%s/lantern/walk" % _pt_id, 1.0, y + 0.6, y + 0.86, 0.19, 0.0)
+	kit_light("poniatowski/%s/lantern/walk" % _pt_id, 1.0, y + PT_LAMP_BASE, y + 0.86, 0.19, 0.0)
 
 
 ## The warm apertures sit ahead of their dark daytime backing but behind the stone surround.
@@ -972,7 +971,7 @@ func _pt_glow(kind: String, side: String, u: float, sill: float, spring: float, 
 
 ## A round-ended stair enclosure, with the flight and the side terrace visible from above.
 ## The two orthos show the flight on the riverward half and a deep shadow behind the curved coping.
-func _pt_drum(hu: float, hv: float, g: float, d: float, nose: Vector3) -> PackedVector2Array:
+func _pt_drum(hu: float, hv: float, g: float, d: float, nose: Vector3, door: bool, lamps: bool) -> PackedVector2Array:
 	var r := nose.z
 	var back := hv + 0.075
 	var top := d - 1.23
@@ -1009,70 +1008,22 @@ func _pt_drum(hu: float, hv: float, g: float, d: float, nose: Vector3) -> Packed
 			landing, upper, PT_SHADE, PT_ROOF, M_STONE, M_STONE)
 	kit_stair_flight(foot, head, landing, upper, width, 16, PT_BASE,
 			StairSide.CLOSED, StairSide.CLOSED, 0.9, PT_SHADE, landing - 0.08)
+	if lamps:
+		# The north approach lamps stand on the coping and the high side terrace.
+		for at: Vector3 in [Vector3(nose.x - r * 0.71, nose.y + r * 0.66, top),
+				Vector3(nose.x + r * 0.65, apron + 0.35, upper)]:
+			var lamp := _w(at.x, at.y)
+			_prism(_circle(lamp, 0.08, 4), at.z, at.z + 1.6, PAL_IRON, PAL_IRON, M_STONE, M_STONE)
+			_prism(_circle(lamp, 0.20, 4), at.z + 1.6, at.z + 2.1, PT_LAMP, PAL_IRON,
+					M_STONE if lights_out else M_LAMP, M_STONE)
+			kit_face(at.y)
+			kit_light("poniatowski/%s/lantern/stair" % _pt_id, at.x, at.z + 1.6, at.z + 2.1, 0.20, 0.0)
+		kit_face(0.0)
 	var w := kit_front_out(ring[4], ring[5], _b)
-	kit_door(w * 0.5, g, 2.85, 0.49, PT_SHADE, PT_DOOR, true)
+	if door:
+		kit_door(w * 0.5, g, 2.85, 0.49, PT_SHADE, PT_DOOR, true)
 	kit_finial_ball(w * 0.5, 0.00, top, 0.23, PT_CREAM)
 	return ring
-
-
-## A north group's switchback stair (PT_RAMP_*), in the frame _pt_group's caller set: grey stone
-## treads stepping down from the walk (d) to the boulevard (g) evenly along the way, cream
-## parapets a metre over them on the outer sides and a cream wall between the two flights, solid.
-func _pt_ramp(hv: float, g: float, d: float) -> void:
-	var c := PT_RAMP_C
-	var r0 := PT_RAMP_R.x
-	var r1 := PT_RAMP_R.y
-	var pw := PT_RAMP_WALL * 0.5
-	var w := (r1 - r0) * 0.5
-	var first := c.y - hv
-	var turn := PI * (r0 + r1) * 0.5
-	var last := c.y - PT_RAMP_END
-	var total := first + turn + last
-	var drop := d - g
-	# The first flight, out from the walk.
-	var n1 := 8
-	for k in n1:
-		var v0 := hv + first * k / n1
-		var v1 := hv + first * (k + 1) / n1
-		var top := d - drop * (first * (k + 0.5) / n1) / total
-		_prism(_rect(c.x - r0 - w, (v0 + v1) * 0.5, w, (v1 - v0) * 0.5), g - 0.5, top, PT_BASE, PT_SHADE, M_STONE, M_STONE)
-		_prism(_rect(c.x - r1 - pw, (v0 + v1) * 0.5, pw, (v1 - v0) * 0.5), g - 0.5, top + 1.0, PT_CREAM, PT_SHADE, M_STONE, M_STONE)
-	# The turn: a ramp round the half circle, its outer parapet following it.
-	var n2 := 10
-	for k in n2:
-		var a0 := PI * (1.0 - float(k) / n2)
-		var a1 := PI * (1.0 - float(k + 1) / n2)
-		var top := d - drop * (first + turn * (k + 0.5) / n2) / total
-		for ring in [[r0, r1, top, PT_BASE], [r1, r1 + PT_RAMP_WALL, top + 1.0, PT_CREAM]]:
-			var ri: float = ring[0]
-			var ro: float = ring[1]
-			_prism(PackedVector2Array([_w(c.x + cos(a0) * ri, c.y + sin(a0) * ri), _w(c.x + cos(a0) * ro, c.y + sin(a0) * ro),
-					_w(c.x + cos(a1) * ro, c.y + sin(a1) * ro), _w(c.x + cos(a1) * ri, c.y + sin(a1) * ri)]),
-					g - 0.5, ring[2], ring[3], PT_SHADE, M_STONE, M_STONE)
-	# The last flight, back towards the shaft's foot.
-	var n3 := 4
-	for k in n3:
-		var v0 := c.y - last * k / n3
-		var v1 := c.y - last * (k + 1) / n3
-		var top := d - drop * (first + turn + last * (k + 0.5) / n3) / total
-		_prism(_rect(c.x + r0 + w, (v0 + v1) * 0.5, w, (v0 - v1) * 0.5), g - 0.5, top, PT_BASE, PT_SHADE, M_STONE, M_STONE)
-		_prism(_rect(c.x + r1 + pw, (v0 + v1) * 0.5, pw, (v0 - v1) * 0.5), g - 0.5, top + 1.0, PT_CREAM, PT_SHADE, M_STONE, M_STONE)
-	# The wall between the flights, from the walk's height down to the turn.
-	_prism(_rect(c.x, (hv + c.y) * 0.5, r0, (c.y - hv) * 0.5), g - 0.5, d - drop * first / total + 1.0, PT_CREAM, PT_SHADE, M_STONE, M_STONE)
-	# Two iron lanterns light the way down (photos 14, 25: black bracket lamps on the stonework):
-	# on posts on the parapet at the turn's outermost point and at the foot of the last flight.
-	var apex := d - drop * (first + turn * 0.5) / total + 1.0
-	var foot := d - drop * (first + turn + last) / total + 1.0
-	for at in [Vector3(c.x, c.y + r1 + pw, apex), Vector3(c.x + r1 + pw, PT_RAMP_END + 0.3, foot)]:
-		var lp := _w(at.x, at.y)
-		_prism(_circle(lp, 0.08, 4), at.z, at.z + 1.6, Color("#1e1e22"), Color("#1e1e22"), M_STONE, M_STONE)
-		_prism(_circle(lp, 0.2, 4), at.z + 1.6, at.z + 2.1, PT_LAMP, PAL_IRON,
-				M_STONE if lights_out else M_LAMP, M_STONE)
-		kit_face(at.y)
-		kit_light("poniatowski/%s/lantern/stair" % _pt_id, at.x, at.z + 1.6, at.z + 2.1, 0.20, 0.0)
-	kit_face(0.0)
-	_collide_span(_rect((PT_RAMP_BOX.x + PT_RAMP_BOX.y) * 0.5, (hv + PT_RAMP_BOX.z) * 0.5,
-			(PT_RAMP_BOX.y - PT_RAMP_BOX.x) * 0.5, (PT_RAMP_BOX.z - hv) * 0.5), g - 1.0, d + 1.2)
 
 
 # --- Most Poniatowskiego's towers over the railway at Warszawa Powiśle -------------------------
