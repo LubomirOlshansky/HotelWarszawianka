@@ -42,6 +42,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 ## Pasaż Wiecha's white Y masts stand in place of the map's lamps there (first_scene.gd PASAZ).
 const FirstScene := preload("res://scripts/first_scene.gd")
+const PalaceBasins := preload("res://scripts/palace_basins.gd")
 ## A chain front stands on the pavement this far out from its wall (m).
 const CHAIN_FOOT := 1.5
 
@@ -9792,6 +9793,8 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			var poly := _pts(a["p"])
+			if group == "water" and _basin_water(st, poly):
+				continue
 			# A place's own green (tools/deska_ground.py: a club lawn's mowing stripes).
 			var col: Color = Color(a["tone"]) if a.has("tone") else COL[k]
 			if group == "green" and traced_box_drops(k) and ground_detail_box.has_area():
@@ -10730,6 +10733,8 @@ func _build_surfaces(st) -> void:
 		var style: Array = SURFACE_STYLE.get(a["k"], ["#cfc7b5", 0.0])
 		if a["k"] == "fountain" and is_dry_fountain(a["p"]):
 			style = SURFACE_STYLE["mirror"]
+		elif a["k"] == "fountain" and _basin_water(st, _pts(a["p"])):
+			continue
 		if a["k"] == "paving" and _is_lawn_carpet(a["p"]):
 			style = [LAWN_CARPET, style[1]]
 		_layer = float(style[1])
@@ -10763,6 +10768,30 @@ func _build_surfaces(st) -> void:
 	_dk = -1
 	_build_pkin_ground(st)
 	_layer = L_GROUND
+
+
+## Lays the water of one of the Palace's basins (palace_basins.gd) level at its own height instead of draped on the
+## ground, out to the middle of its rim; false when outline `poly` is no such basin.
+func _basin_water(st, poly: PackedVector2Array) -> bool:
+	var basin := PalaceBasins.at(_poly_box(poly).get_center())
+	if basin.is_empty():
+		return false
+	var c: Vector2 = basin["c"]
+	if not _owns(c):
+		return true
+	var y := PalaceBasins.water_y(self, basin)
+	var r := (float(basin["r"]) + float(basin["r_in"])) * 0.5
+	var sides := 32
+	for i in sides:
+		var a := Vector2.from_angle(TAU * i / sides) * r
+		var b := Vector2.from_angle(TAU * (i + 1) / sides) * r
+		for v: Vector2 in [c, c + a, c + b]:
+			st.set_color(COL["water"])
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(maxf(_drape_bias, 0.0), L_WATER))
+			st.set_uv2(v)
+			st.add_vertex(Vector3(v.x, y, v.y))
+	return true
 
 
 ## The street carriageways (centrum.json `carriage` of a road class; not the service ways, nor the
@@ -10853,6 +10882,8 @@ func _build_steps(st) -> void:
 		var poly := _pts(p["p"])
 		if _in_trybuna(p["p"]) or in_site_flight(poly):
 			continue  # the site builds this flight itself (SITE_FLIGHTS)
+		if int(p.get("bare", 0)) == 1:
+			continue  # a wide flight with its own treads (tools/pkin_ground.py): the painted strip would show at its ends
 		var deep := int(p.get("down", -1))
 		if deep < 0 or poly.size() != 2:
 			_strip(st, poly, 2.4, Y_PATH + 0.01, Color("#d2cabb"))
@@ -11079,7 +11110,8 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 		var a := at[run0]
 		var b := at[k + 1]
 		var side := Vector2(-dirs[k].y, dirs[k].x) * hw
-		var shade := tone if (lv % 2 == 0) else tone.darkened(0.035)
+		# A flight wider than a street's reads as a plain slab from above without a stronger line per tread.
+		var shade := tone if (lv % 2 == 0) else tone.darkened(0.035 if hw < 5.0 else 0.12)
 		_quad(st, Vector3(a.x + side.x, y, a.y + side.y), Vector3(b.x + side.x, y, b.y + side.y),
 				Vector3(b.x - side.x, y, b.y - side.y), Vector3(a.x - side.x, y, a.y - side.y), Vector3.UP, shade)
 		run0 = k + 1
@@ -12031,6 +12063,8 @@ func _build_shore_stone(st) -> void:
 		# line, straight into the water; a stone there would stand in the water as a ledge.
 		if (line as Array).size() > 4 and bool(line[4]):
 			continue
+		if not PalaceBasins.at((line[3] as Rect2).get_center()).is_empty():
+			continue  # palace_fountains.gd builds this rim
 		length += _shore_edge(st, line[0], line[1])
 	_layer = layer
 	if not _in_sector:

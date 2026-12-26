@@ -46,7 +46,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).
-		"scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+		"scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/palace_basins.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
 		"scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
 		"scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
 		"scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
