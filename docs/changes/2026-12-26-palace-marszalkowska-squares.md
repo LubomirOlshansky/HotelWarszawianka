@@ -10,6 +10,6 @@
 
 ## Evidence
 - Obelisks measured on the 3D view: 27.29 m at (-1165.4, 32.5) and 27.28 m at (-1038.0, 377.6); `check_mesh_quality.gd` holds height and place.
-- Stray boxes: two old car park booths were still drawn from the map, a 2.5 m hut stood where a low granite air shaft is, and market stalls had their words only on the side away from the camera.
+- Stray boxes: a bar tent by the south obelisk was drawn as a brown hut, two old car park booths were still drawn from the map, a 2.5 m hut stood where a low granite air shaft is, and market stalls had their words only on the side away from the camera.
 - Złota west: the headless count falls from 25,450 to 13,393 triangles.
 - Chmielna Duo (finished May 2025) is newer than every aerial view: its size is the map's, its bay positions are a guess.
