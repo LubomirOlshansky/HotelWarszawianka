@@ -1,4 +1,4 @@
-- The rivals in the closed street races drive like racers now: they keep one steady pace that suits you instead of waiting on empty straights, they lean in the bends and dive on the brakes, a touch no longer stops them dead, and when you run into one it blinks its lights and keeps going.
+- The rivals in the closed street races drive like racers now: they keep one steady pace that suits you instead of waiting on empty straights, you see their brake lights and indicators, they lean in the bends and dive on the brakes, a touch no longer stops them dead, and when you run into one it blinks its lights and keeps going.
 
 ## Backlog
 - fixed: a rival's brake lights, indicators and headlight flash were never seen in any race: the post-process quad painted over them
