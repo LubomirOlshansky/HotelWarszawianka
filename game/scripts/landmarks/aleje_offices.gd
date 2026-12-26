@@ -173,10 +173,10 @@ func _wolf_plant(plant: PackedVector2Array) -> void:
 		kit_ledge(0.12, w - 0.12, high - 0.30, 0.30, WOLF_CLADDING.lightened(0.13))
 	_roof_rows(plant, OFFICE_ORIGIN, OFFICE_EAST, OFFICE_SOUTH, func(_p: Vector2) -> float: return high, [
 		["patch", 29.0, 11.2, 20.4, 6.6, 0.05],
-		["pale", 17.0, 9.4, 5.8, 3.0, 1.0],
+		["box", 17.0, 9.4, 5.8, 3.0, 1.0],
 		["fans", 30.0, 7.6, 1.6, 3.3, 1.13],
 		["fans", 37.6, 11.0, 1.9, 4.6, 1.4],
-		["pale", 45.7, 11.3, 2.1, 5.0, 0.78],
+		["box", 45.7, 11.3, 2.1, 5.0, 0.78],
 		["fans", 18.5, 17.37, 9.7, 0.88, 0.45],
 		["fans", 38.4, 17.37, 9.7, 0.88, 0.45],
 	])
