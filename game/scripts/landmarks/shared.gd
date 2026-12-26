@@ -1667,13 +1667,8 @@ const BLACHA_COPPER := Color("#8dbfa3")
 const BIBLIOTEKA_ROOF := Color("#8a6f5e")
 
 
-## The Barbican (Barbakan; Gianbattista of Venice's brick outwork of 1548 in front of the Nowomiejska
-## gate, burned down in 1944 and rebuilt in 1952-1954): a model instead of a skin. The mapped
-## outline is a C of wall 3.5 m thick opening to the east; it is drawn as one brick-Gothic wall
-## (`M_GOTHIC`: buttresses and lancets) with a crenellated parapet and four octagonal turrets with
-## conical roofs on its curve. Spec docs/landmarks/specs/barbakan.md. Heights are estimates (no LoD2
-## in the cloud).
-const BARB_WALL := Color("#b2604a")  # F's photos 2026-11-08: a warmer orange-red brick
+const BARB_STREET := 0.82  # also the footways over the moat (pedestrians.gd)
+const BARB_WALL := Color("#c07a5c")
 
 
 ## Pałac Krasińskich (Tylman van Gameren, 1677-1683; spec docs/landmarks/specs/krasinski.md, from

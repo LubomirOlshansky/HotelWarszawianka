@@ -227,7 +227,7 @@ const BUDGET := {
 	"plac3krzyzy_crosses": 520,
 	"nepomuk": 1100,
 	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
-	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
+	"barbakan": 4600,  # 2026-12-26: the open court, the lean-to ring and four towers (measured 4368)
 	"piano_house": 180,
 	"cube_house": 390,
 	"hortus": 590,

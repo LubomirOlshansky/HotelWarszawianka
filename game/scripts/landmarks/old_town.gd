@@ -2402,167 +2402,364 @@ func _vase(p: Vector2, g: float) -> void:
 	_mode = M_STONE
 	_frustum(_circle(p, 0.16, 6), g + 1.0, _circle(p, 0.4, 6), g + 1.5, ARK_STONE)
 	_frustum(_circle(p, 0.4, 6), g + 1.5, _circle(p, 0.3, 6), g + 1.85, ARK_STONE, ARK_DARK.lightened(0.2))
-const BARB_ROOF := Color("#a9502f")   # photos 1-2 and the ortho: terracotta tile
-const BARB_STONE := Color("#c4b69a")
-const BARB_HEIGHT := 9.5
-const BARB_TOWER_H := 13.0
-const BARB_TOWER_R := 2.2
-## The turrets' centres on the wall's mid-line, world x and z.
-## F's photos (2026-11-08): the four towers stand in two pairs on the arms toward the city, at
-## the mapped 13 m tower outlines (the 2026-11-02 spots were guesses), radius 2.2 m.
-const BARB_TOWERS := [Vector2(-946.8, -1827.5), Vector2(-938.4, -1825.1), Vector2(-939.4, -1841.6), Vector2(-930.5, -1836.5)]
-## The round bastion's centre (the C's west end); the arms' centre lines, tower to tower; the
-## arms' half thickness; the passage's middle; the grille and passage colours.
-const BARB_BASTION := Vector2(-949.4, -1837.2)
-const BARB_ARMS := [[Vector2(-950.5, -1831.3), Vector2(-934.5, -1826.2)], [Vector2(-947.5, -1843.6), Vector2(-931.5, -1835.3)]]
-const BARB_ARM_HALF := 1.75
-const BARB_PASSAGE_MID := Vector2(-941.0, -1833.5)
-const BARB_GRILLE := Color("#1d1b19")
-const BARB_PASSAGE := Color("#2a211d")
-const BARB_MERLON := 1.45
-## The gates: [foot in plan, outward normal]: the bastion's front toward Freta and its inner face.
-const BARB_GATES := [[Vector2(-955.95, -1836.6), Vector2(-1.0, 0.05)], [Vector2(-952.85, -1837.0), Vector2(1.0, 0.25)]]
-## The gate wall across the C's open east end, between the eastern towers (photo 4).
-const BARB_GATE_WALL := [Vector2(-934.6, -1826.6), Vector2(-929.4, -1832.9)]
+
+
+## The wall walk and the paving share the same inner arris. Heights are absolute:
+## in the middle of the court the terrain is the bottom of the moat.
+const BARB_ROOF := Color("#c4573a")
+const BARB_STONE := Color("#aba699")
+const BARB_PAVE := Color("#8d8780")
+const BARB_DARK := Color("#38231e")
+const BARB_BASTION := Vector2(-949.2, -1836.95)
+const BARB_HALF := 3.45
+const BARB_TOWERS := [Vector2(-946.8, -1827.5), Vector2(-938.4, -1825.1),
+		Vector2(-939.4, -1841.6), Vector2(-930.5, -1836.5)]
 
 
 func _find_barbakan() -> void:
 	var outline := _landmark("Barbakan")
 	if outline.size() >= 3:
-		_add_site("barbakan", [outline])
-		if not sites.is_empty() and sites[-1]["key"] == "barbakan":
-			sites[-1]["ring"] = _simplify(outline, 0.35)
+		# The centres of curved OSM building parts can fall in the void.
+		_add_site("barbakan", [Geometry2D.convex_hull(outline)])
+		sites[-1]["ring"] = outline
+
+
+func _barb_v(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+func _barb_tri(a: Vector3, b: Vector3, c: Vector3, toward: Vector3, col: Color) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	var uv := Vector2(-1, -1)
+	_tri(a, b, c, n if n.dot(toward) >= 0.0 else -n, col, uv, uv, uv, -1.0)
+
+
+func _barb_surface(a: Vector3, b: Vector3, c: Vector3, d: Vector3, toward: Vector3, col: Color) -> void:
+	_barb_tri(a, b, c, toward, col)
+	_barb_tri(a, c, d, toward, col)
+
+
+func _barb_tile(i: int) -> Color:
+	return BARB_ROOF.lightened(0.025) if i % 3 == 0 else BARB_ROOF.darkened(0.025 if i % 3 == 1 else 0.0)
+
+
+func _barb_mark(p: Vector2, out: Vector2, y: float, width: float, h: float, col := BARB_DARK) -> void:
+	var t := out.orthogonal() * width * 0.5
+	_wall(p - t + out * 0.035, p + t + out * 0.035, y, y + h, out, col)
+
+
+## Darker damp courses, scattered repairs and sockets left by the scaffolding.
+func _barb_brick(a: Vector2, b: Vector2, out: Vector2, base: float, top: float, inside := false) -> void:
+	var brick := BARB_WALL.lightened(0.09) if inside else BARB_WALL
+	var length := a.distance_to(b)
+	var count := maxi(1, roundi(length / 1.65))
+	for i in count:
+		var l := a.lerp(b, float(i) / count)
+		var r := a.lerp(b, float(i + 1) / count)
+		var f := _hash01(l.x, r.y)
+		var shade := brick.darkened(f * 0.065)
+		var foot := minf(top, -1.5 + 0.4 * f)
+		_wall(l, r, base, foot, out, shade.darkened(0.26))
+		_wall(l, r, maxf(foot, base), top, out, shade)
+		if r.distance_to(l) < 0.55 or top < 6.0:
+			continue
+		for j in 3:
+			var s := _hash01(l.y + j, r.x)
+			var y := 1.15 + 2.08 * j + s * 0.26
+			if s > 0.27:
+				_barb_mark(l.lerp(r, 0.28 + f * 0.4), out, y, 0.13, 0.13)
+			if s < 0.56:
+				var patch := shade.lightened(0.11) if f > 0.45 else shade.darkened(0.11)
+				_barb_mark(l.lerp(r, 0.48), out, y + 0.39, minf(0.65, length * 0.54), 0.18, patch)
+				_barb_mark(l.lerp(r, 0.6), out, y + 0.57, 0.29, 0.14, patch)
+
+
+## A through vault. Each section runs from the outer face to the court. The two
+## heads can have different profiles, so the west arch becomes round inside.
+func _barb_vault(a: Vector2, b: Vector2, c: Vector2, d: Vector2, out: Vector2,
+		base: float, spring: float, crown: float, top: float, back_top: float, gate := false) -> void:
+	var n := _barb_v(out, 0.0)
+	var along := a.direction_to(b)
+	var prev: Array[Vector3] = []
+	for i in 13:
+		var t := PI * i / 12.0
+		var u := -cos(t)
+		var f := (u + 1.0) * 0.5
+		var rise := sin(t) * (1.0 - absf(u) * (0.36 if gate else 0.16))
+		var front := a.lerp(b, f)
+		var back := c.lerp(d, f)
+		var y := lerpf(spring, crown, rise)
+		var inside := lerpf(spring, 4.82, sin(t)) if gate else y
+		var row: Array[Vector3] = [_barb_v(front, y), _barb_v(back, inside),
+				_barb_v(front, top), _barb_v(back, back_top)]
+		# Two successively recessed orders of brick voussoirs.
+		for k in (2 if gate else 1):
+			var radius := 0.16 + 0.18 * k
+			var proud := 0.15 - 0.075 * k
+			var offset := _barb_v(along * u, sin(t))
+			row.append(row[0] + n * proud + offset * (radius - 0.17))
+			row.append(row[0] + n * proud + offset * radius)
+		if i > 0:
+			_barb_surface(prev[0], row[0], row[2], prev[2], n, BARB_WALL)
+			_barb_surface(prev[1], row[1], row[3], prev[3], -n, BARB_WALL.lightened(0.09))
+			_barb_surface(prev[0], row[0], row[1], prev[1], Vector3.DOWN, Color("#683e31"))
+			for k in range(4, row.size(), 2):
+				var shade := BARB_WALL.darkened(0.06 + 0.055 * ((i + k) % 3))
+				_barb_surface(prev[k], row[k], row[k+1], prev[k+1], n, shade)
+				_barb_surface(prev[k+1], row[k+1], row[k+1] - n * 0.17, prev[k+1] - n * 0.17,
+						Vector3.UP, shade.lightened(0.08))
+				if k == 4:
+					_barb_surface(prev[k], row[k], row[0], prev[0], Vector3.DOWN, shade.darkened(0.22))
+		prev = row
+	for sign_: float in [-1.0, 1.0]:
+		var p := a if sign_ < 0 else b
+		_wall(p, c if sign_ < 0 else d, base, spring, -along * sign_, Color("#754635"))
+		for k in (2 if gate else 1):
+			var l := p + along * sign_ * (0.18 * k - 0.01)
+			var r := l + along * sign_ * 0.17
+			var depth := out * (0.15 - 0.075 * k)
+			_wall(l + depth, r + depth, base, spring, out, BARB_WALL.darkened(0.14))
+			_wall(r, r + depth, base, spring, along * sign_, BARB_WALL)
+			if k == 0:
+				_wall(p, l + depth, base, spring, -along * sign_, BARB_WALL.darkened(0.3))
+
+
+## The outer and inner polylines run in lockstep, including the gate chord.
+func _barb_pitch(a: Vector2, b: Vector2, c: Vector2, d: Vector2, high: float, end: float, i: int) -> void:
+	_barb_surface(_barb_v(a, high), _barb_v(b, end), _barb_v(d, 6.6), _barb_v(c, 6.6),
+			Vector3.UP, _barb_tile(i))
+
+
+func _barb_comb(a: Vector2, b: Vector2, out: Vector2, count: int) -> void:
+	var along := a.direction_to(b)
+	var n := _barb_v(out, 0.0)
+	var step := a.distance_to(b) / count
+	for i in count:
+		var p := a + along * step * (i + 0.5) - out * 0.15
+		var x := along * 0.215
+		var z := out * 0.22
+		var post := PackedVector2Array([p-x-z, p+x-z, p+x+z, p-x+z])
+		_prism(post, 8.03, 9.01, BARB_WALL, Color.TRANSPARENT)
+		_pyramid(post, 9.01, 9.34, BARB_STONE)
+		for side: float in [-1.0, 1.0]:
+			var l := p + along * side * 0.2
+			var r := p + along * side * step * 0.5
+			var face := _barb_v(out * 0.115, 0.0)
+			var lo := _barb_v(l, 8.06)
+			var start := _barb_v(l, 8.38)
+			var tip := _barb_v(r, 8.79)
+			var foot := _barb_v(r, 8.06)
+			_quad(lo + face, start + face, tip + face, foot + face, n, BARB_WALL)
+			_quad(lo - face, start - face, tip - face, foot - face, -n, BARB_WALL)
+			_barb_surface(start + face, tip + face, tip - face, start - face, Vector3.UP, BARB_WALL.lightened(0.1))
+
+
+func _barb_head() -> void:
+	var west := Vector2(-1, 0.25).normalized()
+	var cross_gate := west.orthogonal()
+	var front := _o + west * 6.2
+	var back := _o + west * 3.1
+	var span := cross_gate * 1.51
+	_barb_vault(front-span, front+span, back-span, back+span, west, BARB_STREET, 3.32, 5.02, 8.4, 6.6, true)
+	_wall(front-span, front+span, _g, BARB_STREET, west, BARB_WALL.darkened(0.25))
+	_barb_pitch(front-cross_gate*2.25, front+cross_gate*2.25, back-cross_gate*1.75, back+cross_gate*1.75, 8.4, 8.4, 0)
+	_barb_comb(front-cross_gate*2.25, front+cross_gate*2.25, west, 4)
+	var rim := PackedVector2Array()
+	for side: float in [-1.0, 1.0]:
+		var a := front + cross_gate * side * 2.25
+		var c := back + cross_gate * side * 1.75
+		_barb_brick(front + span * side, a, west, _g, 8.4)
+		_wall(back + span * side, c, _g, 6.6, -west, BARB_WALL.lightened(0.09))
+		_barb_mark(front + cross_gate * side * 2.03, west, 2.1, 0.145, 4.6)
+		var angle := (a - _o).angle_to(_b * side)
+		var inner_angle := (c - _o).angle_to(_b * side)
+		var count := 4 if side > 0.0 else 12
+		for i in count:
+			var f := float(i + 1) / count
+			var b := _o + (a - _o).normalized().rotated(angle / count) * lerpf(6.595, 6.45, f)
+			var d := _o + (c - _o).normalized().rotated(inner_angle / count) * lerpf(3.559, BARB_HALF, f)
+			var out := (a + b - 2.0 * _o).normalized()
+			_barb_brick(a, b, out, _g, 8.4)
+			_barb_brick(c, d, -out, _g, 6.6, true)
+			_barb_pitch(a, b, c, d, 8.4, 8.4, i)
+			_barb_comb(a, b, out, 1)
+			_barb_mark(a.lerp(b, 0.5), out, 4.2 if i % 2 else 6.85, 0.19, 0.46)
+			_barb_tri(_barb_v(_o, BARB_STREET), _barb_v(c, BARB_STREET), _barb_v(d, BARB_STREET),
+					Vector3.UP, BARB_PAVE.darkened(0.015 * (i % 3)))
+			if i == 0:
+				rim.append(a)
+			rim.append(b)
+			a = b
+			c = d
+		_collide(rim, false)
+		rim.clear()
+	_barb_tri(_barb_v(_o, BARB_STREET), _barb_v(back - cross_gate*1.75, BARB_STREET),
+			_barb_v(back + cross_gate*1.75, BARB_STREET), Vector3.UP, BARB_PAVE)
+	var start := front + west * 6.85
+	var deck := PackedVector2Array([start-cross_gate*1.95, start+cross_gate*1.95,
+			front+cross_gate*1.95, back+cross_gate*1.75, back-cross_gate*1.75, front-cross_gate*1.95])
+	_prism(deck, 0.28, BARB_STREET, BARB_STONE.darkened(0.2), BARB_PAVE)
+	_soffit(deck, 0.28, BARB_STONE.darkened(0.42))
+	for side: float in [-1.0, 1.0]:
+		var end := front + cross_gate * side * 1.8
+		var p := end + west * 4.15
+		var w := cross_gate * 0.15
+		_barb_bollard(front + west * 3.5 + cross_gate * side * 0.96)
+		var rail := PackedVector2Array([end-w, p-w, p+w, end+w])
+		_prism(rail, 0.41, 1.62, BARB_STONE.darkened(0.15), BARB_STONE)
+		_collide(rail)
+
+
+func _barb_tower(centre: Vector2, side: float, index: int) -> void:
+	var p := _local(centre)
+	var out := _b * side
+	var depth := absf(p.y) - BARB_HALF
+	# The front half is regular. Lengthen the rear facets into the curtain,
+	# ending in a flat face directly above the court wall.
+	var ring := PackedVector2Array()
+	var eave := PackedVector2Array()
+	for pt: Vector2 in [Vector2(-1.45,-depth), Vector2(1.45,-depth), Vector2(2.08,-0.86),
+			Vector2(2.08,0.86), Vector2(0.86,2.08), Vector2(-0.86,2.08),
+			Vector2(-2.08,0.86), Vector2(-2.08,-0.86)]:
+		var delta := _a * pt.x + out * pt.y
+		ring.append(centre + delta)
+		eave.append(centre + delta + delta.normalized() * 0.27)
+	var apex := 14.0 if side > 0.0 else 13.3
+	for i in 8:
+		var a := ring[i]
+		var b := ring[(i+1)%8]
+		var n := _out(ring, a, b)
+		_barb_brick(a, b, n, 6.6 if i == 0 else _g, 8.7)
+		if i in [3, 4, 5]:
+			_barb_mark(a.lerp(b, 0.43), n, 1.65 + ((i + index) % 3) * 2.16, 0.2, 0.69)
+			_barb_mark(a.lerp(b, 0.68), n, 7.35 - ((i + index) % 2) * 3.6, 0.24, 0.24)
+		_barb_tri(_barb_v(eave[i], 8.7), _barb_v(eave[(i+1)%8], 8.7), _barb_v(centre, apex),
+				Vector3.UP, _barb_tile(i + index))
+	_soffit(eave, 8.7, BARB_ROOF.darkened(0.36))
+	kit_finial_ball(p.x, p.y, apex - 0.07, 0.125, BARB_STONE.darkened(0.24))
+	_collide(ring)
+
+
+func _barb_arm(side: float, end: float, outer: Vector2, inner: Vector2) -> void:
+	var out := _b * side
+	var v := BARB_HALF * side
+	var w := 5.65 * side
+	var a := _w(0, 6.45 * side)
+	var c := _w(0, v)
+	var b := _w(2.5, 6.45 * side)
+	var d := _w(2.5, v)
+	_barb_comb(a, b, out, 2)
+	_barb_pitch(a, b, c, d, 8.4, 8.4, 1)
+	_barb_brick(a, b, out, _g, 8.4)
+	_barb_brick(c, d, -out, _g, 6.6, true)
+	_collide(PackedVector2Array([a,b]), false)
+	var mid := 10.4 if side > 0.0 else 12.1
+	var left := mid - 2.23
+	var right := mid + 2.23
+	for run: Vector2 in [Vector2(2.5,4.3), Vector2(4.3,left), Vector2(right,end)]:
+		var taper := run.x < 4.0
+		a = _w(run.x, 6.45 * side if taper else w)
+		b = _w(run.y, w)
+		c = _w(run.x, v)
+		d = _w(run.y, v)
+		_barb_brick(c, d, -out, _g, 6.6, true)
+		if taper:
+			_barb_surface(_barb_v(a,_g), _barb_v(b,_g), _barb_v(b,7.8), _barb_v(a,8.4),
+					_barb_v(out,0), BARB_WALL)
+		else:
+			_barb_brick(a, b, out, _g, 7.8)
+		_barb_pitch(a, b, c, d, 8.4 if taper else 7.8, 7.8, int(run.x))
+		_collide(PackedVector2Array([a,b]), false)
+	_barb_vault(_w(left,w), _w(right,w), _w(left,v), _w(right,v), out, _g, -2.22, -0.2, 7.8, 6.6)
+	_barb_pitch(_w(left,w), _w(right,w), _w(left,v), _w(right,v), 7.8, 7.8, 2)
+	_collide(PackedVector2Array([_w(left,w),_w(right,w)]), false)
+	_collide(PackedVector2Array([_w(0,v),_w(end,v)]), false)
+	_barb_surface(_barb_v(b,2.12), _barb_v(d,2.28), _barb_v(d,6.6), _barb_v(b,7.8), _barb_v(_a,0), BARB_WALL)
+	for u: float in [5.2, end - 3.0]:
+		var at := _w(u, v)
+		for k in 2:
+			var p := at - out * (0.045 + 0.04 * k)
+			var dx := _a * (0.71 - k * 0.15)
+			var shade := BARB_WALL.darkened(0.18) if k == 0 else BARB_DARK
+			_wall(p-dx, p+dx, BARB_STREET, 2.64, -out, shade)
+			_barb_tri(_barb_v(p-dx,2.64), _barb_v(p+dx,2.64), _barb_v(p,3.56-k*0.22), _barb_v(-out,0), shade)
+	for u: float in [3.0, 8.3, 12.2, end-1.2]:
+		for gap: float in [-0.31,0.31]:
+			_barb_mark(_w(u+gap,v), -out, 4.96, 0.27, 0.27)
+	# Beyond the last tower the walk drops to a low, tiled bridge.
+	var f := 0.66
+	var l := b.lerp(outer, f)
+	var r := d.lerp(inner, f)
+	var normal := b.direction_to(outer).orthogonal()
+	if normal.dot(out) < 0:
+		normal = -normal
+	_barb_vault(b, l, d, r, normal, _g, -2.05, -0.36, 2.12, 2.28)
+	_wall(l, outer, _g, 2.12, normal, BARB_WALL)
+	_wall(r, inner, _g, 2.28, -normal, BARB_WALL)
+	_barb_surface(_barb_v(b,2.12), _barb_v(outer,2.12), _barb_v(inner,2.28), _barb_v(d,2.28), Vector3.UP, BARB_ROOF)
+
+
+## The vehicle stops leave a walking gap on the centre line. Carry the car
+## faces down through the paving because vehicles follow the underlying terrain.
+func _barb_bollard(p: Vector2) -> void:
+	var post := _circle(p, 0.18, 6)
+	_prism(post, 0.4, 1.59, BARB_STONE.darkened(0.21), BARB_STONE)
+	_collide_span(post, _g, 1.59)
+
+
+func _barb_court() -> void:
+	# Stagger the joints without overlapping the slab. Its underside is visible
+	# through both vaults, with the edges buried in the spring walls.
+	var south := Vector2(-928.7, -1823.2)
+	var north := Vector2(-923.3, -1828.9)
+	var reach := PackedVector2Array([_w(0,-BARB_HALF), _w(19.6,-BARB_HALF), north,
+			Vector2(-923.8,-1824.2), south, _w(17.25,BARB_HALF), _w(0,BARB_HALF)])
+	_soffit(reach, 0.23, Color("#634139"))
+	for i in reach.size():
+		var a := reach[i]
+		var b := reach[(i+1)%reach.size()]
+		_wall(a, b, 0.23, BARB_STREET, _out(reach,a,b), BARB_PAVE.darkened(0.26))
+	for i in 16:
+		var v := lerpf(-BARB_HALF, BARB_HALF, i/16.0)
+		var width := BARB_HALF/8.0
+		var left := 0.0
+		for j in 25:
+			var right := minf(17.25, (j+1-0.5*(i%2))*0.72)
+			var shade := _hash01(i,j)
+			var stone := BARB_PAVE.lightened(0.15) if shade > 0.81 else BARB_PAVE.darkened(0.12 * shade)
+			_cap_piece(_rect((left+right)*0.5, v+width*0.5, (right-left)*0.5, width*0.5), BARB_STREET, stone)
+			left = right
+			if right >= 17.25:
+				break
+	_cap_piece(PackedVector2Array([_w(17.25,-BARB_HALF), reach[1], north, reach[3], south, reach[5]]),
+			BARB_STREET, BARB_PAVE)
+	for v: float in [-2.88, -1.28, 0.42, 2.02]:
+		_barb_bollard(_w(19.35, v))
+	# Gate remnants flank the crossing. Leave the mapped footway clear.
+	for p: Vector2 in [Vector2(-927.6,-1823.3), Vector2(-921.5,-1832.8)]:
+		var q := _local(p)
+		for i in 5:
+			var block := _rect(q.x+(i-2)*0.64, q.y, 0.32, 0.63)
+			_prism(block, _g, BARB_STREET + [1.0,1.48,2.43,2.09,1.68][i], BARB_WALL,
+					BARB_WALL.darkened(0.16))
+			_collide(block)
 
 
 func _build_barbakan(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	if ring.size() < 3:
-		return
+	_o = BARB_BASTION
+	_a = Vector2(1.0, 0.455).normalized()
+	_b = -_a.orthogonal()
+	_g = minf(-3.85, _ground_under(site["ring"]) - 0.65)
+	_mode = M_STONE
+	_barb_head()
+	_barb_arm(1, 17.25, Vector2(-931.2,-1821.5), Vector2(-928.7,-1823.2))
+	_barb_arm(-1, 19.6, Vector2(-922.9,-1831.4), Vector2(-923.3,-1828.9))
+	for i in BARB_TOWERS.size():
+		_barb_tower(BARB_TOWERS[i], 1 if i < 2 else -1, i)
+	_barb_court()
 	_o = Vector2.ZERO
-	_a = Vector2(1, 0)
-	_b = Vector2(0, 1)
-	_g = _ground_under(ring)
-	var g := _g
-	var top := g + BARB_HEIGHT
-	# the curtain: plain brick to the walk under a stone course (the photos show loopholes, not
-	# the Gothic shader's tall lancets)
-	_prism(ring, g - 1.5, top, BARB_WALL, BARB_STONE, M_STONE, M_STONE)
-	var centre := BARB_BASTION
-	# F's photos (2026-11-08): only the round bastion wears the crown; the arms carry tiled roofs
-	var outer: Array = []  # the bastion's outer face, as [a, b, out]
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var m := (a + b) * 0.5
-		var out := _out(ring, a, b)
-		if m.x < centre.x + 0.5 and out.dot(m - centre) > 0.0 and a.distance_to(b) > 0.2:
-			outer.append([a, b, out])
-	for e: Array in outer:
-		var a: Vector2 = e[0]
-		var b: Vector2 = e[1]
-		var out: Vector2 = e[2]
-		# a corbel band 0.6 m under the crown, standing 0.18 m proud, then the parapet
-		var band := PackedVector2Array([a + out * 0.18, b + out * 0.18, b - out * 0.2, a - out * 0.2])
-		_prism(band, top - 0.75, top, BARB_WALL.darkened(0.1), BARB_WALL.darkened(0.06), M_STONE, M_STONE)
-		var par := PackedVector2Array([a + out * 0.1, b + out * 0.1, b - out * 0.35, a - out * 0.35])
-		_prism(par, top, top + 0.9, BARB_WALL, BARB_WALL.darkened(0.05), M_STONE, M_STONE)
-	# loopholes: two rows of slits and a row of round holes under the crown (photo 3)
-	var hole := 0.0
-	for e: Array in outer:
-		var a: Vector2 = e[0]
-		var b: Vector2 = e[1]
-		var out: Vector2 = e[2]
-		var len := a.distance_to(b)
-		var d := (b - a) / len
-		var t := fposmod(-hole, 2.6)
-		while t < len:
-			var c := a + d * t + out * 0.04
-			var row := int(hole + t) / 3 % 2
-			for y: float in ([g + 3.2, g + 7.6] if row == 0 else [g + 5.4]):
-				var slit := PackedVector2Array([c - d * 0.14, c + d * 0.14, c + d * 0.14 - out * 0.08, c - d * 0.14 - out * 0.08])
-				_prism(slit, y, y + (0.28 if y > g + 7.0 else 0.6), BARB_GRILLE, Color(0, 0, 0, 0), M_STONE, M_STONE)
-			t += 2.6
-		hole += len
-	# the merlons: brick posts every BARB_MERLON along the outer face, each under a grey stone
-	# pyramid, a little pointed gable between each pair (photos 2, 3 and 5)
-	var walked := 0.0
-	var next := 0.6
-	for e: Array in outer:
-		var a: Vector2 = e[0]
-		var b: Vector2 = e[1]
-		var out: Vector2 = e[2]
-		var len := a.distance_to(b)
-		var d := (b - a) / len
-		while next < walked + len:
-			var c := a + d * (next - walked) - out * 0.12
-			var post := PackedVector2Array([c - d * 0.3 - out * 0.25, c + d * 0.3 - out * 0.25, c + d * 0.3 + out * 0.25, c - d * 0.3 + out * 0.25])
-			_prism(post, top + 0.9, top + 1.75, BARB_WALL, Color(0, 0, 0, 0), M_STONE, M_STONE)
-			_pyramid(post, top + 1.75, top + 2.25, BARB_STONE.darkened(0.15))
-			var gc := c + d * (BARB_MERLON * 0.5)
-			if next + BARB_MERLON * 0.5 < walked + len:
-				var l := gc - d * (BARB_MERLON * 0.5 - 0.3) + out * 0.13
-				var r := gc + d * (BARB_MERLON * 0.5 - 0.3) + out * 0.13
-				var n3 := Vector3(out.x, 0.0, out.y)
-				_tri(Vector3(l.x, top + 0.9, l.y), Vector3(r.x, top + 0.9, r.y), Vector3(gc.x + out.x * 0.13, top + 1.55, gc.y + out.y * 0.13),
-						n3, BARB_WALL.lightened(0.04), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-			next += BARB_MERLON
-		walked += len
-	# the four towers: round brick drums with a tile cone swelling out over a deep eave
-	for c: Vector2 in BARB_TOWERS:
-		var th := g + BARB_TOWER_H
-		_prism(_circle(c, BARB_TOWER_R, 12), g - 1.5, th, BARB_WALL, BARB_STONE, M_STONE, M_STONE)
-		for y: float in [g + 4.0, g + 7.5, g + 10.5]:  # a slit window a storey, on the outer side
-			var o := (c - BARB_PASSAGE_MID).normalized()
-			var sc := c + o * (BARB_TOWER_R + 0.03)
-			var sd := Vector2(-o.y, o.x)
-			_prism(PackedVector2Array([sc - sd * 0.13, sc + sd * 0.13, sc + sd * 0.13 - o * 0.1, sc - sd * 0.13 - o * 0.1]), y, y + 0.6, BARB_GRILLE, Color(0, 0, 0, 0), M_STONE, M_STONE)
-		_frustum(_circle(c, BARB_TOWER_R + 0.55, 12), th - 0.1, _circle(c, BARB_TOWER_R - 0.1, 12), th + 0.6, BARB_ROOF, BARB_ROOF)
-		_frustum(_circle(c, BARB_TOWER_R - 0.1, 12), th + 0.6, _circle(c, 0.15, 12), th + 5.2, BARB_ROOF.lightened(0.04), BARB_ROOF)
-		_lbox_at(c, 0.06, th + 5.2, th + 6.4, BARB_STONE.darkened(0.3))
-	# the arms between each pair of towers: a tiled ridge roof over the walk (photo 2)
-	for arm: Array in BARB_ARMS:
-		var p0: Vector2 = arm[0]
-		var p1: Vector2 = arm[1]
-		var d := (p1 - p0).normalized()
-		var n := Vector2(-d.y, d.x)
-		var foot := PackedVector2Array([p0 - n * 1.9, p1 - n * 1.9, p1 + n * 1.9, p0 + n * 1.9])
-		var ridge := PackedVector2Array([p0 - n * 0.06, p1 - n * 0.06, p1 + n * 0.06, p0 + n * 0.06])
-		_frustum(foot, top - 0.1, ridge, top + 1.5, BARB_ROOF, BARB_ROOF)
-		# the bridge's two pointed arches over the moat on the arm's outer face, iron grilles in
-		# brick fans (photos 1, 2 and 5)
-		var side := n if n.dot((p0 + p1) * 0.5 - centre) > 0.0 else -n
-		side = side if (((p0 + p1) * 0.5 + side * 3.0) - BARB_PASSAGE_MID).length() > (((p0 + p1) * 0.5) - BARB_PASSAGE_MID).length() else -side
-		for f: float in [0.3, 0.7]:
-			var at := p0.lerp(p1, f) + side * BARB_ARM_HALF
-			_lancet_panel(at, d, side, 2.2, g - 0.5, g + 1.9, BARB_WALL.lightened(0.07), 0.04, M_STONE)
-			_lancet_panel(at, d, side, 1.6, g - 0.5, g + 1.9, BARB_GRILLE, 0.09, M_STONE)
-	# the gates: a pointed arch through the bastion's front (photo 3) and its inner face, and the
-	# gate wall between the eastern towers toward Nowomiejska (photo 4)
-	for gate: Array in BARB_GATES:
-		var at: Vector2 = gate[0]
-		var out: Vector2 = (gate[1] as Vector2).normalized()
-		var along := Vector2(-out.y, out.x)
-		_lancet_panel(at, along, out, 2.3, g - 0.5, g + 3.4, BARB_STONE.darkened(0.05), 0.04, M_STONE)
-		_lancet_panel(at, along, out, 1.75, g - 0.5, g + 3.4, BARB_PASSAGE, 0.09, M_STONE)
-	_o = BARB_GATE_WALL[0]
-	_a = (BARB_GATE_WALL[1] - BARB_GATE_WALL[0]).normalized()
-	_b = Vector2(-_a.y, _a.x)
-	var span: float = BARB_GATE_WALL[0].distance_to(BARB_GATE_WALL[1])
-	var u0 := span * 0.5 - 1.8
-	var u1 := span * 0.5 + 1.8
-	_lbox(u0 * 0.5, 0.0, u0 * 0.5, 0.45, g - 0.5, top - 1.0, BARB_WALL, M_STONE, BARB_STONE)
-	_lbox((u1 + span) * 0.5, 0.0, (span - u1) * 0.5, 0.45, g - 0.5, top - 1.0, BARB_WALL, M_STONE, BARB_STONE)
-	_arch(u0, u1, 0.45, g + 3.6, top - 1.0, BARB_WALL)
-	_arch(u0, u1, -0.45, g + 3.6, top - 1.0, BARB_WALL)
-	_lbox(span * 0.5, 0.0, span * 0.5, 0.45, top - 1.0, top - 0.6, BARB_STONE.darkened(0.1), M_STONE, BARB_STONE)
-	var k := 0.4
-	while k < span - 0.3:
-		_lbox(k, 0.0, 0.32, 0.4, top - 0.6, top + 0.5, BARB_WALL, M_STONE, BARB_STONE.darkened(0.15))
-		k += 1.3
-	_o = Vector2.ZERO
-	_a = Vector2(1, 0)
-	_b = Vector2(0, 1)
-	_collide(ring)
+	_a = Vector2.RIGHT
+	_b = Vector2.DOWN
 
 
 func _build_teatr(_site: Dictionary) -> void:

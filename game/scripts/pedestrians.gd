@@ -225,6 +225,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			water.append(ring)
 			water_box.append(MapBuilderStatic._poly_box(ring).grow(0.01))
 	var ends := {}
+	var crossings := {}
 	for p in data.get("paths", []):
 		await LoadYield.tick("pedestrian footways")  # the loading bar
 		if p["k"] != "foot":
@@ -246,6 +247,17 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		if wet:
 			continue
 		var i := _first.size()
+		if _street and dk == -1 and Rect2(-976, -1840, 48, 63).has_point(line[0]):
+			# The Freta and court ways stop at opposite jambs of the mapped
+			# building. Join their local copies through the new passage.
+			if line[-1].distance_to(Vector2(-955.7, -1835.2)) < 0.1:
+				line.append(Vector2(-952.7, -1836.0))
+			if line[0] in [Vector2(-962.7, -1833.4), Vector2(-959.8, -1834.1), Vector2(-959.3, -1834.3),
+					Vector2(-952.7, -1836.0), Vector2(-931.5, -1829.4), Vector2(-931.8, -1834.0)]:
+				if line[0] != Vector2(-959.8, -1834.1) or line[-1] == Vector2(-959.3, -1834.3):
+					crossings[i] = MapBuilderStatic.Landmarks.BARB_STREET
+			elif line[0] in [MapBuilderStatic.CityBarriers.PODWALE_BRIDGE, Vector2(-965.4, -1781.4), Vector2(-964.2, -1780.4)]:
+				crossings[i] = MapBuilderStatic.CityBarriers.PODWALE_LEVEL
 		_first.append(_pts.size())
 		_count.append(line.size())
 		var run := 0.0
@@ -278,6 +290,16 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			s += CELL * 0.5
 		_index_ahead_segments(i)
 	_carry_lids()
+	# Reuse the sampled height cache. Beyond each landing the path rises
+	# onto terrain again. Keep the walking line between the stone stops.
+	for i: int in crossings:
+		var samples := PackedFloat32Array()
+		var n := maxi(2, ceili(_len[i] / LID_STEP) + 1)
+		for k in n:
+			var p := _at(i, _len[i] * k / (n - 1))
+			samples.append(maxf(crossings[i], map.deck_height(-1, p.x, p.y)))
+		_lid_h[i] = samples
+		_width[i] = minf(_width[i], 1.25)
 	# The underpasses' ways in: a footway each, joined at its street end like the mapped ones.
 	for e: Dictionary in MapBuilderStatic.SUNKEN:
 		var walk := PackedVector2Array(e.get("walk", []))

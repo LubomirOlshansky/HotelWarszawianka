@@ -13151,6 +13151,8 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		var bld: Dictionary = list[int(index)]
 		if (bld["p"] as Array).size() < 6 or bld.has("br") or bld.has("cutd"):
 			continue  # a 3D-mapped bridge (the decks draw it), or left out under a deck (loop 3b)
+		if bld.get("name", "") == "Baszta Prochowa" and not data.get("citywalls", []).is_empty():
+			continue  # Already part of the Podwale curtain, including its collision.
 		if not marks.keeps_building(bld):
 			continue  # a landmark (landmarks.gd) stands here
 		if float(bld["h"]) <= float(bld["mh"]):
