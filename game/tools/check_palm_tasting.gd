@@ -34,6 +34,7 @@ extends SceneTree
 
 const Tasting := preload("res://scripts/palm_tasting.gd")
 const TastingUi := preload("res://scripts/palm_tasting_ui.gd")
+const Tasting2 := preload("res://scripts/palm_tasting2_ui.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -61,6 +62,7 @@ var _steps := 0
 var _seen: Dictionary = {}
 var _most := 0
 var _bubbles := 0
+var _tested := false
 
 
 func _initialize() -> void:
@@ -80,9 +82,12 @@ func _initialize() -> void:
 	_view.open(_spec(8.6))
 	await process_frame
 	_pad()
+	await _test_version()
 
 
 func _process(_dt: float) -> bool:
+	if not _tested:
+		return false
 	if _got.is_empty() and _steps < 3000:
 		_view._process(1.0 / 30.0)
 		_steps += 1
@@ -106,6 +111,54 @@ func _process(_dt: float) -> bool:
 	print("check_palm_tasting: %s" % ("OK (%d checks, the auto livestream in %.1f s, at most %d rects a frame)" % [checks, _steps / 30.0, _most] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+## The test version (palm_tasting2_ui.gd, DEV → "Degustacja 2.0"): it stands where the game's view
+## stands, so it must open, run through on its own, take a tap on its buttons and a held skip, end with
+## `finished` once, and have every line in both languages.
+func _test_version() -> void:
+	var tags: Array = []
+	for l: Variant in Tasting2._lines():
+		tags.append(str((l[2] as Dictionary)["only"]))
+		_expect(str(l[0]) != "" and str(l[1]) != "", "tasting2 line '%s' has both languages" % tags.back())
+	var src := FileAccess.get_file_as_string("res://scripts/palm_tasting2_ui.gd")
+	for m in RegEx.create_from_string("_words\\(\"([a-z_0-9]+)\"\\)").search_all(src):
+		_expect(m.get_string(1) in tags, "tasting2 asks for '%s', which dialogue.json has" % m.get_string(1))
+	var spec := {"grade": 8.6, "grade_label": "8,6 / 10", "roast": ["a", "b"], "dish": "wrap", "go": ["a", "b"],
+			"go_btn": ["c", "d"], "bumps": 2, "cool": 0.1, "pour": "good", "cam": true, "keys": true}
+	var view := Tasting2.new()
+	root.add_child(view)
+	var got: Array = []
+	view.finished.connect(func(r: Dictionary) -> void: got.append(r))
+	view.auto_play = true
+	view.open(spec)
+	var beats := {}
+	for i in 3000:
+		if not view.inside:
+			break
+		view._process(1.0 / 30.0)
+		beats[view.beat] = true
+	for b in range(Tasting2.Beat.DONE):
+		_expect(beats.has(b), "tasting2 passes the beat %s" % Tasting2.Beat.keys()[b])
+	_expect(got.size() == 1 and not bool(got[0]["skipped"]), "tasting2 runs through and ends once: %s" % [got])
+	view.auto_play = false
+	got.clear()
+	view.open(spec)
+	view._go(Tasting2.Beat.CHOOSE)
+	await process_frame
+	view._process(0.5)
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = view._buttons[1].get_global_rect().get_center()
+	view._input(tap)
+	_expect(view.beat == Tasting2.Beat.SHOWN and not view._show_portion, "tasting2: the second button shows the delivery")
+	tap.position = view._skip.get_global_rect().get_center()
+	view._input(tap)
+	for i in 30:
+		view._process(1.0 / 30.0)
+	_expect(got.size() == 1 and bool(got[0]["skipped"]) and not view.inside, "tasting2: a held skip ends it, marked skipped: %s" % [got])
+	view.free()
+	_tested = true
 
 
 ## A advances the scene and acknowledges its receipt, while holding B takes the existing skip path.

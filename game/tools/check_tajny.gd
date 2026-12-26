@@ -954,7 +954,7 @@ func _first_call_with_unfinished_lesson() -> void:
 		ctx.jobs = jobs
 		guide.install(ctx, director, t)
 		guide.begin()
-		guide._controls_pick(0)
+		guide._controls_pick()
 		guide._lesson_frame(0.1)
 		var exit := "payout" if paid else "cancellation"
 		_expect(hud.lesson_step() == 0 and not hud.ring_ok(), "the real opening gate holds during the lesson before " + exit)
