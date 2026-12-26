@@ -8,7 +8,9 @@ extends SceneTree
 ##  4. outside a ring, over it at speed, and with no ring at all, the rope stays its own length; flying off
 ##     winds it in, and none of that costs the flight;
 ##  5. a load let down beside a house and flown away never jumps onto its roof nor stays inside it;
-##  6. a roof inside the ring is not a delivery; dragging the load along the ground is not careful.
+##  6. a roof inside the ring is not a delivery; dragging the load along the ground is not careful;
+##  7. the pickup's words: each limit has its own, and a pilot who only does what they say, a moment late,
+##     hooks the load on from any side, with no word flickering.
 ## Prints "check_sling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_sling.gd
 const Fakes := preload("res://tools/fakes.gd")
@@ -41,6 +43,8 @@ func _ok(good: bool, what: String) -> void:
 func _run() -> void:
 	await process_frame
 	_rules()
+	_missing()
+	_coached()
 	_grading()
 	_lowering()
 	_house()
@@ -96,6 +100,77 @@ func _rules() -> void:
 	_ok(Sling.stars(false, false) == 1 and Sling.stars(true, false) == 2 and Sling.stars(true, true) == 3, "finishing is always a star")
 	_ok(Sling.star_text(2) == "★★☆", "two stars read ★★☆")
 	_ok(Sling.shake(Sling.SWING_CALM, 1.0) == 0.0 and is_equal_approx(Sling.shake(Sling.SWING_WILD, 1.0), 1.0), "churn: 0 on the yellow line, 1 a second on the red")
+
+
+func _missing() -> void:
+	var top := Vector3(0, TALL, 0)
+	var say := func(flat: float, above: float, speed: float, was := Sling.Cue.NONE) -> Sling.Cue:
+		return Sling.missing(Vector3(-flat, TALL + above, 0), Vector3(speed, 0, 0), top, was)
+	# The cow video of 25 Dec: over her at 37 km/h, and the hint said "lower".
+	_ok(say.call(2.0, 8.0, 37.0 / 3.6) == Sling.Cue.RELEASE, "over the load at 37 km/h: release")
+	_ok(say.call(2.0, 40.0, 1.0) == Sling.Cue.LOWER and say.call(2.0, -1.0, 1.0) == Sling.Cue.HIGHER, "over it: down from above, up from beside it")
+	_ok(say.call(20.0, 40.0, 3.0) == Sling.Cue.CENTRE and say.call(20.0, 8.0, -15.0) == Sling.Cue.CENTRE, "beside it, or flying away: the centre")
+	_ok(say.call(Sling.COACH_R + 5.0, 8.0, 3.0) == Sling.Cue.NONE, "further off nothing is said")
+	for flat: float in [0.0, 5.0, 6.9, 7.1, 9.0]:
+		for above: float in [0.0, 0.6, 11.9, 12.1]:
+			for speed: float in [0.0, 7.9, 8.1]:
+				for was: Sling.Cue in [Sling.Cue.NONE, Sling.Cue.CENTRE, Sling.Cue.RELEASE, Sling.Cue.LOWER, Sling.Cue.HOLD]:
+					_ok((say.call(flat, above, speed, was) == Sling.Cue.HOLD) == Sling.can_hook(flat, above, speed),
+							"\"hold\" and the hook disagree at %.1f m, %.1f m up, %.1f m/s" % [flat, above, speed])
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	for t in Sling.CUE_TAGS.slice(1):
+		var l: Array = d["sling"].filter(func(q: Array) -> bool: return (q[2] as Dictionary).get("only") == t)
+		# The status line's title cuts what is longer.
+		_ok(l.size() == 1 and str(l[0][0]) != "" and str(l[0][0]).length() <= 17 and str(l[0][1]) != "" and str(l[0][1]).length() <= 17,
+				"dialogue.json sling: one short line in both languages for \"%s\"" % t)
+
+
+## A pilot who knows nothing but the word on the screen: the stick to the load, let go on "release", ▼ and ▲ as
+## told, each LATE s after the word. The load must hook on.
+func _coached() -> void:
+	const LATE := 0.35
+	const TICK := 0.25
+	for start: Array in [[Vector3(-250, 0, 0), 45.0], [Vector3(30, 0, 20), 45.0], [Vector3(0, 0, 3), 45.0], [Vector3(9, 0, 0), 3.0],
+			[Vector3(-250, 0, 90), 14.0], [Vector3(0, 0, 0), 0.5]]:
+		var rig := _rig(start[0], start[1])
+		var h: Heli = rig[0]
+		var s: Sling = rig[1]
+		s.release()
+		h.sling = 0.0
+		var top := Vector3(0, TALL, 0)
+		var held := 0.0
+		var acc := 0.0
+		var secs := 0.0
+		var said: Array[int] = []
+		var stood := 0.0
+		var heard: Array[int] = []
+		while held < Sling.HOOK_HOLD and secs < 40.0:
+			secs += DT
+			acc += DT
+			var p := h.global_position
+			if acc >= TICK:
+				if Sling.can_hook(Vector2(p.x, p.z).length(), p.y - top.y, h.speed()):
+					held += acc
+				else:
+					held = maxf(0.0, held - acc)
+				var was := s.cue
+				stood += acc
+				if s.coach(acc, p, h.vel, top) != was:
+					_ok(stood >= Sling.WORD_LEAST or was == Sling.Cue.NONE or s.cue in [Sling.Cue.NONE, Sling.Cue.HOLD],
+							"\"%s\" stood only %.2f s" % [Sling.CUE_TAGS[was], stood])
+					said.append(s.cue)
+					stood = 0.0
+				acc = 0.0
+			heard.append(s.cue)
+			var word: Sling.Cue = heard[maxi(0, heard.size() - 1 - int(LATE / DT))]
+			h.input_dir = Vector3(-p.x, 0, -p.z).normalized() if word in [Sling.Cue.NONE, Sling.Cue.CENTRE] else Vector3.ZERO
+			h.climb = -1.0 if word == Sling.Cue.LOWER else 1.0 if word == Sling.Cue.HIGHER else 0.0
+			h._step(DT)
+		var words := " ".join(said.map(func(c: int) -> String: return Sling.CUE_TAGS[c]))
+		print("check_sling: from %s, %.0f m up: %.1f s: %s" % [start[0], start[1], secs, words])
+		_ok(held >= Sling.HOOK_HOLD, "doing what the words say from %s never hooks on: %s" % [start[0], words])
+		_ok(said.size() <= 8, "the words change %d times on one pickup: %s" % [said.size(), words])
+		rig[2].free()
 
 
 ## A helicopter at `at`, `up` m high, with a load standing (or hanging) under it. [heli, sling].

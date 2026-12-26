@@ -276,6 +276,7 @@ func _begin() -> void:
 	stage = Stage.FLY
 	last = {}
 	_hook_t = 0.0
+	sling.uncoach()
 	_drop_t = 0.0
 	_talk_t = 0.0
 	_mood = Mood.CHILLED
@@ -361,9 +362,11 @@ func _fly(dt: float) -> void:
 	var at: Vector3 = v[0]
 	var d := _flat(at, _cow_at)
 	var hint := _w("hint_down" if d < 120.0 else "hint_beach")
+	var cue := []
 	if not bool(v[2]):
 		hint = _w("hint_heli")
 		_hook_t = 0.0
+		sling.uncoach()
 	elif Sling.can_hook(d, at.y - _cow_at.y - Cow.TALL, heli.speed()):
 		_hook_t += dt
 		if _hook_t >= Sling.HOOK_HOLD:
@@ -371,7 +374,12 @@ func _fly(dt: float) -> void:
 			return
 	else:
 		_hook_t = maxf(0.0, _hook_t - dt)
-	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
+	if bool(v[2]):
+		sling.coach(dt, at, heli.vel, _cow_at + Vector3(0, Cow.TALL, 0))
+		cue = sling.cue_words(dialogue)
+	# Near her the one thing still missing takes the title's place, and stays while it is true.
+	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR,
+			"", {}, false, {"urgent": not cue.is_empty()})
 
 
 ## The harness is on: up she goes, the helicopter back to its cruise height by itself.

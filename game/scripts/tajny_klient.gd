@@ -225,6 +225,10 @@ var _win_queued_at := 0.0
 const WIN_HOLD_MAX := 90.0
 var _win_free := 0.0
 var _receipt_open := false
+## The first receipt's answer is being carried out (`receipt_answer`).
+var _from_receipt := false
+## LATER on the receipt: his next call is the first the player hears of him, no "me again" (this session only).
+var _unheard := false
 ## Kebabulo's minimap dot is up (`_porsza_dot`).
 var _dot_on := false
 ## On for this run (the DEV setting or --tajny); `active`: and the save has the mission ahead.
@@ -628,6 +632,51 @@ func first_receipt_closed() -> void:
 		_win_ring_at = _played + AFTER_WIN
 
 
+## His job on the first receipt (jobs.gd `opening_offer`; F 2026-12-26: on build 23 nobody who missed his call
+## reached minute ten, and it came ten idle seconds after the pay): {"line": [pl, en], "buttons", "life"}, or {}
+## when his call isn't owed or the chapter can't start now, and then the receipt stays plain and he rings.
+## `closing`: the job whose receipt it is. The pay and the owed call are saved before this is asked.
+func receipt_offer(closing: Object) -> Dictionary:
+	if not active or not idle() or saved != Saved.NONE or _win_ring_at == INF or calls_stopped(wallet.intro) \
+			or not handoff_to.is_valid() or not handoff_ready.is_valid() or not bool(handoff_ready.call(StoryArc.TAJNY_KEY, closing)):
+		return {}
+	_beat("receipt", "shown")
+	return {"quote": w("receipt_saved"), "line": w("receipt_loan" if lends_heli() else "receipt_job"), "life": RING_LIFE,
+			"buttons": PackedStringArray([_b("btn_take_job"), _b("btn_later")])}
+
+
+## The receipt's answer, once its job has ended: TAKE THE JOB (0) opens his offer with no ring, LATER (1) is the
+## LATER of his call, and a receipt that went by itself (-1) leaves him to ring as before. A start refused
+## meanwhile (a chase) uses nothing up either.
+func receipt_answer(index: int) -> void:
+	_from_receipt = true
+	match index:
+		0:
+			_beat("receipt", "take")
+			if not bool(handoff_to.call(StoryArc.TAJNY_KEY, true)):
+				_beat("receipt", "blocked")
+		1:
+			_beat("receipt", "later")
+			wallet.hold_save()
+			_unheard = true
+			_present_like_ring()
+			_due = INF
+			_clear_win_call()
+			_refused(false)
+			wallet.release_save()
+		_:
+			_beat("receipt", "expired")
+	_from_receipt = false
+
+
+## What the ring's showing writes (story_quests.gd `_ring_shown`): presented, and his call back is armed.
+func _present_like_ring() -> void:
+	if story_ring_shown.is_valid():
+		story_ring_shown.call(self)
+	else:
+		StoryArc.present(wallet, StoryArc.TAJNY_KEY)
+
+
 ## While the first win or its follow-up holds the clock, no other clock counts.
 func win_call_tick() -> bool:
 	if wait_first.is_valid() and bool(wait_first.call()):
@@ -660,6 +709,8 @@ func offer_step(at: String, decision: String, source: String) -> void:
 	var presenting := wallet != null and decision == "shown" and at in ["ring", "offer"]
 	if presenting:
 		wallet.hold_save()
+		if _from_receipt and at == "offer":
+			_present_like_ring()  # no ring came before this card: left unanswered, he still calls back
 	super.offer_step(at, decision, source)
 	if presenting and _offered_phase == at:
 		if at == "ring":
@@ -758,7 +809,7 @@ func _opening_resume(asked := false) -> void:
 	_free_t += 0.5
 	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
 		return
-	if _lends():
+	if lends_heli():
 		# The order is taken but the way to Kemal's is still ahead: the same two buttons again, not a silent start.
 		if asked or hud.offer_ok():
 			resume_due = false
@@ -802,7 +853,10 @@ func _ring_hook(chapter: String) -> Array:
 	if call_origin == CallOrigin.RETRY and chapter == StoryArc.TAJNY_KEY:
 		# He rings again after LATER: other words each time (story_quests.gd counts the calls).
 		var state: Variant = wallet.keep.get(StoryArc.RERING_KEY + chapter)
-		hook = w("ring_last" if state is Dictionary and int(state.get("n", 0)) > 0 else "ring_again")
+		if state is Dictionary and int(state.get("n", 0)) > 0:
+			hook = w("ring_last")
+		elif not _unheard:
+			hook = w("ring_again")
 	return StoryArc.prepend(hook, w("ring_heli")) if _earns_flight() else hook
 
 
@@ -813,13 +867,13 @@ func _earns_flight() -> bool:
 
 ## Kebabulo lends the helicopter for the way to Kemal's: the first run of chapter 1, by a player who can't
 ## fly yet, with the kebab still to buy. The unlock is untouched: it comes with the chapter.
-func _lends() -> bool:
+func lends_heli() -> bool:
 	return _earns_flight() and saved <= Saved.TAKEN and heli is FirstFlight.Heli and take_off.is_valid()
 
 
 ## GRAJ in STORY takes the offer unseen (activity.gd `answer_now`); the loan is a choice, so its card shows.
 func answer_now(before_start := Callable()) -> bool:
-	if phase != Phase.RING or not _lends():
+	if phase != Phase.RING or not lends_heli():
 		return super.answer_now(before_start)
 	if before_start.is_valid():
 		before_accept = before_start
@@ -828,7 +882,7 @@ func answer_now(before_start := Callable()) -> bool:
 
 func _offer() -> void:
 	super._offer()
-	_loan_card = phase == Phase.OFFER and _lends()
+	_loan_card = phase == Phase.OFFER and lends_heli()
 	if _loan_card:
 		hud.set_card_ticket({"gold": true})
 
@@ -845,7 +899,7 @@ func card_pressed(index: int) -> void:
 
 
 func _offer_card() -> Dictionary:
-	if _lends():
+	if lends_heli():
 		return {"title": _chapter_words("offer_title"), "body": w("offer_loan" if saved == Saved.NONE else "offer_loan_taken"),
 				"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_loan_fly"), _b("btn_loan_drive")])}
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
@@ -879,7 +933,7 @@ func _record_refusal(timed_out: bool) -> void:
 	if not timed_out and hud != null and not replay_run:
 		var l := w("in_phone")
 		hud.toast(l[0], l[1], Messages.QUEST_LINE)
-	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
+	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else ("receipt" if _from_receipt else "button"))
 
 
 func _ended() -> void:
@@ -1011,7 +1065,7 @@ static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
 ## (heli_visitor.gd), and goes when the car has left it behind. Four times a second.
 func _visit() -> void:
 	if _visitor == null:
-		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and _lends():
+		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and lends_heli():
 			_visitor = HeliVisitor.new()
 			_visitor.name = "HeliVisitor"
 			_world.add_child(_visitor)
