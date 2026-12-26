@@ -119,7 +119,11 @@
 			"near": "giants",
 			"leave": 90,
 			"view": {
-				"yaw": 225
+				"yaw": 225,
+				"look": [
+					-29.0,
+					779.0
+				]
 			}
 		},
 		{
@@ -265,11 +269,11 @@
 		],
 		"got": [
 			"Jest klimat! +{pay} zł",
-			"That's the mood! +{pay} zł"
+			"The mood! +{pay} zł"
 		],
 		"bump": [
-			"Stuk! Nastrój spada, -{cost} zł",
-			"Bump! There goes the mood, -{cost} zł"
+			"Stuk! -{cost} zł",
+			"Bump! -{cost} zł"
 		],
 		"missed_tag": "missed",
 		"mark_clean": [

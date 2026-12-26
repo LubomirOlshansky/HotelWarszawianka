@@ -254,6 +254,7 @@ func _drive() -> void:
 	_expect(_t.shots_done.is_empty(), "three seconds twice are not five")
 	_run(2.5)
 	_expect(_t.shots_done == ["hush"] and _t.stop == 1 and _t.stage == Tour.Stage.LEG, "five seconds of silence")
+	_expect(_t._note_t > 0.0 and "25" in str(_t._note[0]), "the panel says what it paid")
 	# The Giants: too fast leaves the bonus, and the drive goes on.
 	var g := _stop("giants")
 	_roll(g["at"], g["out"], 45.0)
@@ -277,7 +278,7 @@ func _drive() -> void:
 	# The end: a stop, his count, the card, the pay.
 	_at(_stop("konstytucji")["at"])
 	_run(1.5)
-	_expect(_t.stage == Tour.Stage.TALK and _hud.card == "", "he counts down first")
+	_expect(_t.stage == Tour.Stage.TALK and _hud.card == "" and _hud.status_title != "", "he counts down first, and the panel with its X is there")
 	_hud.talking = true
 	_run(12.0)
 	_expect(_dlg.said.has("night_latarnik:end_look") and not _dlg.said.has("night_latarnik:end_wait") and _hud.card == "", "his next words and the card wait for the line on the screen")
@@ -319,6 +320,7 @@ func _give_up(how: String) -> void:
 		_t.start()
 		_at(_data["pickup"]["at"])
 		_run(1.5)
+		_expect(_t.stage == Tour.Stage.STOP and _hud.status_title != "", "the panel stays through the dip")
 		for i in 3:
 			await process_frame
 	else:

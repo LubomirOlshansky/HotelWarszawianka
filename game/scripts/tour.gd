@@ -24,7 +24,7 @@ extends "res://scripts/activity.gd"
 ## The night tour's stops have no card (`task`): the car rolls into the circle and the shot is done there, by its `kind`:
 ## `hush` (stand still in silence), `slow` (metres below a speed on the way to the stop's `out`), `laps` (times round the
 ## `round` centre along its `ring`). Driving away leaves the bonus and nothing else. A stop's `near` is the guest's line on
-## arrival, `says` are lines at places on the way there, `quiet` a leg with no banter, `view` the camera's side and height,
+## arrival, `says` are lines at places on the way there, `quiet` a leg with no banter, `view` the camera's side, height and what it leans to (`look`),
 ## `talk` the lines before the last stop's card. A tour with a `mood` puts its night on when the guest gets in (mood.gd).
 ##
 ## Pay *guess*: base - a hit's price for each hit + a shot's bonus for each shot; the ✕ drops it.
@@ -44,6 +44,9 @@ const BUMP_WAIT := 1.2       # s between two counted hits
 ## The last stop's talk: no small talk within this many metres of it, and the card comes after this many seconds at the latest.
 const TALK_NEAR := 130.0
 const TALK_LAST := 18.0
+## How far the view leans from the car to a place's `look`, and how long the panel keeps a word about the pay (s).
+const LEAN := 0.5
+const NOTE_S := 4.0
 ## Every kind of shot a tour's data may ask for (the header says what each is).
 const KINDS := ["long", "static", "reverse", "fast", "tunnel", "quiet", "in_time", "hush", "slow", "laps"]
 ## The shots that fill while driving; the others are judged on arrival.
@@ -104,6 +107,9 @@ var _yaw_from := 0.0
 var _turned := 0.0
 var _let_go := TURN_S
 var _car_view: Callable
+## What the panel says instead of the place's name, and how long still (`_tell`).
+var _note: Array = []
+var _note_t := 0.0
 var _place_car: Callable
 
 
@@ -333,6 +339,7 @@ func _run_tick(dt: float) -> void:
 	var kmh: float = v[1]
 	var flying: bool = v[2]
 	var at := pickup_at() if stage == Stage.TO_PICKUP else stop_at(stop)
+	_note_t = maxf(0.0, _note_t - dt)
 	if stage == Stage.STOP:
 		return  # the dip to black: a card holds the run by itself
 	if stage == Stage.TASK:
@@ -369,7 +376,7 @@ func _picked_up() -> void:
 	if mood != null and not mood.on:
 		stage = Stage.STOP  # nothing counts and nothing moves on while the picture is black
 		clear_target()
-		hide_status()
+		_status(0.0)  # the panel and its X stay through the dip
 		mood.dip(data["mood"], _get_in)
 		return
 	_get_in()
@@ -381,7 +388,8 @@ func _get_in() -> void:
 	_banter = 6.0
 	_begin_leg()
 	_say("hello", 4.5)
-	_toast(data["pickup"]["in"])
+	if mood == null:  # there his own first words say it
+		_toast(data["pickup"]["in"])
 	_aim()
 	_log("picked up")
 
@@ -455,10 +463,14 @@ func _status(d: float) -> void:
 	var facts := {}
 	if stage == Stage.TASK:
 		facts["address"] = Lang.pick(str(shots[_shot()]["do"][0]), str(shots[_shot()]["do"][1]))
-	elif stage == Stage.LEG and mood != null:
+	elif mood != null and stage != Stage.TO_PICKUP:
 		facts["address"] = str(stops[stop]["name"])
+	if stage in [Stage.STOP, Stage.TALK]:
+		hint = ["", ""]  # a hint would hold back his words
+	if _note_t > 0.0:
+		facts["address"] = Lang.pick(str(_note[0]), str(_note[1]))
 	status(str(title()[0]), count,
-			"%d m" % roundi(d), hint, progress, Color(0, 0, 0, 0), "", {}, false, facts)
+			"" if stage in [Stage.STOP, Stage.TALK] else "%d m" % roundi(d), hint, progress, Color(0, 0, 0, 0), "", {}, false, facts)
 
 
 ## The leg's shot: a timer or a distance that fills while the player drives the way asked.
@@ -594,6 +606,7 @@ func _talk_tick(dt: float) -> void:
 			_say(str(talk[_talked][1]), 4.0)
 		_talked += 1
 	if _talked >= talk.size():
+		hide_status()
 		_finale(-1)
 
 
@@ -626,7 +639,7 @@ func in_tunnel(p: Vector3) -> bool:
 func _got(shot: String) -> void:
 	shots_done.append(shot)
 	_shot_t = _need(shot)
-	_toast(_fill(words["got"], {"pay": int(pay["shot"])}))
+	_tell(_fill(words["got"], {"pay": int(pay["shot"])}))
 	_say("shot_" + shot, 4.0)
 	Access.buzz(40, 0.4)
 	_banter = maxf(_banter, 8.0)
@@ -663,7 +676,7 @@ func on_bump(_collider: Object, speed: float) -> void:
 		_toast(words["bump_last"])
 	else:
 		_say("bump", 3.5)
-		_toast(_fill(words["bump"], {"left": bump_max - bumps, "max": bump_max, "cost": int(pay["bump"])}))
+		_tell(_fill(words["bump"], {"left": bump_max - bumps, "max": bump_max, "cost": int(pay["bump"])}))
 	_banter = maxf(_banter, 6.0)
 	_log("bump: %d of %d" % [bumps, bump_max])
 
@@ -681,7 +694,10 @@ func _arrive() -> void:
 			_got(shot)
 	stage = Stage.STOP
 	clear_target()
-	hide_status()
+	if s.has("talk"):
+		_status(0.0)
+	else:
+		hide_status()
 	_log("stop at %s" % s["id"])
 	if s.has("talk"):
 		stage = Stage.TALK
@@ -741,6 +757,9 @@ func _view() -> Dictionary:
 ## Only ever wider than the player's own height: `tall` metres.
 func close_shot(focus: Vector3) -> Vector4:
 	var v := _view()
+	if v.has("look"):  # half way to what the place is about, the car still in the picture
+		var to := spot(v["look"])
+		focus = focus.lerp(Vector3(to.x, focus.y, to.y), LEAN * smoothstep(0.0, 1.0, _turned))
 	if not v.has("tall") or not _car_view.is_valid():
 		return super(focus)
 	return Vector4(focus.x, focus.y, focus.z, clampf(float(v["tall"]) / maxf(float(_car_view.call()), 1.0), 1.0, VIEW_MOST))
@@ -774,6 +793,16 @@ func _fill(pair: Array, keys: Dictionary) -> Array:
 
 func _toast(pair: Array) -> void:
 	hud.toast(str(pair[0]), str(pair[1]))
+
+
+## A word about the pay. In the night tour he talks at that moment and a toast would wait behind him until it is old,
+## so the panel says it.
+func _tell(pair: Array) -> void:
+	if mood == null:
+		_toast(pair)
+		return
+	_note = pair
+	_note_t = NOTE_S
 
 
 ## The guest speaks a line of the tour's group with this tag, over what else is said.
