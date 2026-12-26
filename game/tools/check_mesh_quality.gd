@@ -805,8 +805,8 @@ const BUDGET := {
 	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
 	# --- mazowiecka_houses ---
 	"traugutta_7_9": 7000,
-	"mazowiecka_14": 1353,
-	"mazowiecka_12": 1638,
+	"mazowiecka_14": 1760,
+	"mazowiecka_12": 2290,
 	"mazowiecka_11a": 1262,
 	"mazowiecka_11": 1355,
 	"mazowiecka_9": 1445,

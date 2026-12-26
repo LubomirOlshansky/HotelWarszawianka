@@ -207,7 +207,7 @@ func _build_prozna_14(_site: Dictionary) -> void:
 	var ring := PZ_WOLANOWSKI
 	var plaster := Color("#7e695e")
 	var brick := Color("#865c4b")
-	var wrap := Color("#9f9481")
+	var wrap := Color("#b9ac95")
 	_g = _ground_under(ring)
 	_prism(ring, _g - 0.8, _g + 21.2, plaster, PZ_ZINC_ROOF, M_STONE, M_STONE)
 	_collide(ring)
@@ -392,6 +392,11 @@ func _build_prozna_9(_site: Dictionary) -> void:
 	var court_roof := PackedVector2Array([Vector2(-1349.5, -230.2), Vector2(-1315.1, -244.4),
 			Vector2(-1312.1, -237.9), Vector2(-1331.2, -230.8), Vector2(-1332.8, -235.1), Vector2(-1348.4, -229.4)])
 	_mh_flat(court_roof, 16.92, 17.79, wall.darkened(0.08), Color("#8e8579"), trim.darkened(0.18))
+	# The yard range was rebuilt in brick-orange render, with creeper on its corner.
+	for edge in range(3, 8):
+		var run := _pz_edge(ring, edge, "office_rows")
+		_kquad(0.05, run - 0.05, _g - 0.5, _g + 16.8, 0.03, Color("#b8674a"))
+	_kquad(0.05, 1.5, _g - 0.5, _g + 12.4, 0.08, Color("#5f7a45"))
 	_pz_yard(ring, [2, 3, 4, 5, 6, 7], _pz_rows(5.4, 3.45, 3), PZ_DARK_GLASS, 1.87, 3.5, "office_rows")
 	_pz_restored(ring, 0, [1, 1, 1, 1, 1.05, 1.04, 1, 1, 1, 1, 1], [1, 4, 7, 9],
 			wall, trim, Head.GABLE, 16.95, 5)
@@ -714,7 +719,7 @@ func _build_plac_grzybowski_2(_site: Dictionary) -> void:
 	var wall := Color("#dadcd8")
 	var trim := Color("#a9aaa0")
 	var glass := Color("#516069")
-	var roof := Color("#737676")
+	var roof := Color("#5d6164")
 	_g = _ground_under(ring)
 	var g := _g
 	_mh_flat(ring, -0.72, 18.65, wall, roof, wall.lightened(0.10))
@@ -736,8 +741,10 @@ func _build_plac_grzybowski_2(_site: Dictionary) -> void:
 		var start := 0.50 if k in [1, 4] else 0.28
 		kit_canopy(width * 0.5, g + 3.84, width * 0.39, start, trim, wall)
 	var end_width := _pz_edge(ring, 4)
+	# The end wall is plain and white: small windows by its two corners.
 	for y: float in _pz_rows(5.56, 3.06, 4):
-		kit_ribbon(0.8, end_width - 0.72, y, 1.48, 2.43, trim, glass)
+		for u: float in [1.7, 4.2, end_width - 1.9]:
+			kit_casement(u, y, 1.42, 0.62, trim, glass, Bars.MULLION, false)
 	kit_shop_pane(end_width * 0.43, g + 0.35, g + 3.32, 2.42, Color("#454d4a"), glass, PZ_SHOP_GLOW)
 	_pz_yard(ring, [1, 2, 3], _pz_rows(5.1, 3.16, 4), glass, 1.38)
 	_pz_edge(ring, 5)
@@ -751,7 +758,7 @@ func _build_plac_grzybowski_2(_site: Dictionary) -> void:
 ## The ochre block abutting Wolanowski. Rust-coloured wall, narrow pale ribbons and a shop plinth.
 func _build_plac_grzybowski_6(_site: Dictionary) -> void:
 	var ring := PZ_SQUARE_NORTH
-	var wall := Color("#ba9f74")
+	var wall := Color("#cdb78f")
 	var trim := Color("#e2d3b5")
 	var glass := Color("#53616b")
 	var roof := Color("#626467")
@@ -782,7 +789,7 @@ func _build_plac_grzybowski_6(_site: Dictionary) -> void:
 ## Królewska 47. The twelve-storey slab has a tall blind pier beside a thin stair stack.
 func _build_krolewska_47(_site: Dictionary) -> void:
 	var ring := PZ_NORTH_TOWER
-	var wall := Color("#c8c3b5")
+	var wall := Color("#d6cdbb")
 	var accent := Color("#b38979")
 	var roof := Color("#707477")
 	_g = _ground_under(ring)
@@ -800,6 +807,11 @@ func _build_krolewska_47(_site: Dictionary) -> void:
 	kit_face(0.064)
 	kit_casements([end * 0.55], rows, 1.3, 0.54, PZ_CREAM_FRAME, PZ_DARK_GLASS, Bars.NONE, false)
 	kit_face(0.0)
+	# A pink strip runs down the south end where its two halves step.
+	var step := _pz_edge(ring, 9)
+	_kquad(0.05, step - 0.05, g - 0.6, g + 34.9, 0.03, accent.lightened(0.2))
+	var south := _pz_edge(ring, 10)
+	_kquad(0.05, south * 0.42, g - 0.6, g + 34.9, 0.03, accent.lightened(0.2))
 	_pz_yard(ring, [1, 5, 7, 9, 10], rows, PZ_DARK_GLASS, 1.27, 3.0)
 	_pz_edge(ring, 0)
 	_kbox(width * 0.36, width * 0.61, -9.0, -5.8, g + 34.94, g + 36.49, roof.darkened(0.12))

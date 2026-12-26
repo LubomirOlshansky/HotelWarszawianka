@@ -2537,6 +2537,7 @@ func _zacheta_roofs() -> void:
 	var deck := _lpoly([[-26.2, -9], [23.3, -9], [27, -46.6], [-20, -45.2], [-23.3, -43.3]])
 	_prism(deck, _g + 16.3, _g + 19.0, ZACHETA_WHITE, ZACHETA_ROOF, M_STONE, M_STONE)
 	kit_ledge_ring(deck, _g + 18.55, 0.45, ZACHETA_TRIM, 0.22)
+	_flood = false  # only the walls are floodlit: the copper and the rooflight stay dark
 	# New L-wing, with a tall strip just under the coping and plant behind the rooflight.
 	for i: int in [2, 4]:
 		var a := deck[i]
@@ -2586,6 +2587,7 @@ func _zacheta_roofs() -> void:
 		_zacheta_pitch(Vector2(s * 9.35, -9), Vector2(s * 20.9, -9), Vector2(s * 9.35, -5), Vector2(s * 20.9, -5), 19, 19.6, false)
 		for v: float in [-12, -20]:
 			_lbox(s * 21.35, v, 0.4, 0.42, _g + 19, _g + 21.4, ZACHETA_BASE)
+	_flood = true
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------

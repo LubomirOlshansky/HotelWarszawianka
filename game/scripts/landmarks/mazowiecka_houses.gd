@@ -338,6 +338,27 @@ func _mz_hip(ring: PackedVector2Array, crown: PackedVector2Array, eave: float, r
 	_mz_roof(ring, crown, eaves, ridge, roof, spacing)
 
 
+## The long yard halls have no windows to speak of: what they show from above is a row of ridged
+## skylights across the roof and, on the northern one, bright air ducts (3D Tiles).
+func _mz_hall_roof(axis: Array, top: float, count: int, ducts: bool) -> void:
+	var from: Vector2 = axis[0]
+	var to: Vector2 = axis[1]
+	var along := (to - from).normalized()
+	var across := Vector2(-along.y, along.x)
+	for i in count:
+		var at := from.lerp(to, (i + 0.5) / count)
+		kit_rooflight([at - across * 4.6, at + across * (0.4 if ducts else 4.6)], _g + top + 0.02, 1.25, 0.85, 1.6,
+				Color("#a9bcc4"), Color("#d8dcda"))
+	if not ducts:
+		return
+	kit_front(from, to)
+	kit_face(0.0)
+	var length := from.distance_to(to)
+	for box: Array in [[0.04, 0.40, 3.4, 4.6, 1.3], [0.46, 0.93, 3.1, 4.2, 1.1], [0.12, 0.17, 1.4, 3.4, 1.0], [0.60, 0.66, 1.2, 3.1, 0.9]]:
+		_kbox(length * box[0], length * box[1], box[2], box[3], _g + top - 0.03, _g + top + box[4], Color("#c9ccca"))
+
+
+
 func _build_mazowiecka_14(_site: Dictionary) -> void:
 	_g = _ground_under(MZ_14)
 	var g := _g
@@ -348,6 +369,7 @@ func _build_mazowiecka_14(_site: Dictionary) -> void:
 	_mh_flat(attic, eave - 0.52, wall_top, MZ_14_WALL.darkened(0.11), MZ_14_ROOF, MZ_ZINC)
 	_collide(MZ_14)
 	_mz_low_wing(MZ_14_ANNEX, 6.15, MZ_14_BASE, MZ_14_ROOF.darkened(0.12))
+	_mz_hall_roof([Vector2(-727.6, -471.0), Vector2(-722.8, -446.5)], 6.15, 3, true)
 	var attic_width := _mh_front(attic, 0, "office_rows")
 	_mz_yard_rows(attic_width, 7, [19.42], 0.89, 0.96)
 	var yard := _mh_front(MZ_14, 2, "office_rows")
@@ -411,6 +433,7 @@ func _build_mazowiecka_12(_site: Dictionary) -> void:
 		Vector2(-737.0, -438.7), Vector2(-730.6, -400.5)]
 	_mz_hip(MZ_12, crown, eave, ridge, MZ_12_WALL, MZ_12_GREEN, 1.8)
 	_mz_low_wing(MZ_12_ANNEX, 6.22, MZ_12_BASE, Color("#535858"))
+	_mz_hall_roof([Vector2(-723.4, -441.0), Vector2(-716.8, -401.5)], 6.22, 5, false)
 	var yard := _mh_front(MZ_12, 2, "office_rows")
 	_mz_yard_rows(yard, 11, [6.8, 10.65, 14.5, 18.25], 1.22, 1.7)
 	var annex := _mh_front(MZ_12_ANNEX, 2, "public_dark")

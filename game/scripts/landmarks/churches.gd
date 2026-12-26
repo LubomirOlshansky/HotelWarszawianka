@@ -33,8 +33,8 @@ const TROJCA_DOME := [[16.6, 26.6], [15.6, 29.0], [14.0, 31.6], [11.5, 34.0], [8
 const TROJCA_WHITE := Color("#e9e7e1")
 const TROJCA_GROOVE := Color("#bdb9af")
 const TROJCA_PLINTH := Color("#a9a59d")
-const TROJCA_COPPER := Color("#7c625a")
-const TROJCA_COPPER_DARK := Color("#54443e")
+const TROJCA_COPPER := Color("#886a60")
+const TROJCA_COPPER_DARK := Color("#5a4841")
 const TROJCA_ROOF := Color("#6d7377")
 const TROJCA_GLASS := Color("#3c4a52")
 const TROJCA_DOOR := Color("#4a3a2e")
@@ -7212,11 +7212,11 @@ const WSZ_V := Vector2(0.3829, 0.9238)
 const WSZ_FACE := -0.001  ## The front plane faces -v in the shared spandrel helper.
 const WSZ_PORTALS := [Vector3(-6.6, 1.3, 5.5), Vector3(0.0, 2.4, 7.2), Vector3(6.6, 1.3, 5.5)]  ## Axis, half-width, spring.
 const WSZ_PORTAL_BACK := 0.61
-const WSZ_WALL := Color("#c6b186")
-const WSZ_TRIM := Color("#d6c9a6")
+const WSZ_WALL := Color("#cbbfa3")  ## pale stone (3D Tiles frame view; the ochre read too yellow beside it)
+const WSZ_TRIM := Color("#dbd2ba")
 const WSZ_BASE := Color("#b5aa8e")
-const WSZ_COPPER := Color("#91aa9b")  ## pale copper (3D Tiles; the game light reads it darker)
-const WSZ_ROOF := Color("#7d9287")  ## Weathered copper of the nave and towers in h045 and h270.
+const WSZ_COPPER := Color("#9cbfa9")  ## pale copper (3D Tiles; the game light reads it darker)
+const WSZ_ROOF := Color("#93b2a0")  ## Weathered copper of the nave and towers in h045 and h270.
 const WSZ_DARK := Color("#3a3d40")
 const WSZ_GOLD := Color("#c9a24a")
 const WSZ_RELIEF := Color("#8f8466")
@@ -7441,19 +7441,23 @@ func _wsz_tower_lantern(c: Vector2) -> void:
 
 ## Close the last ring where a narrower or differently faceted lantern or finial lands.
 func _wsz_ring_stack(centre: Vector2, sides: int, profile: Array[Vector2], col: Color) -> void:
+	_flood = false  # the floodlight is for walls: a copper helm in it glows like a lamp
 	var ring := _circle(centre, profile[0].x, sides)
 	for k in range(1, profile.size()):
 		var next := _circle(centre, profile[k].x, sides)
 		_frustum(ring, _g + profile[k - 1].y, next, _g + profile[k].y, col)
 		ring = next
 	_cap(ring, _g + profile[-1].y, col)
+	_flood = true
 
 
 ## A shallow square cap and four corner finials below a slender central spire (photo 2).
 func _wsz_tower_cap(c: Vector2) -> void:
+	_flood = false
 	_frustum(_rect(c.x, c.y, 3.08, 3.08), _g + 49, _rect(c.x, c.y, 0.66, 0.66), _g + 50.6, WSZ_ROOF, WSZ_ROOF)
 	for p in _rect(c.x, c.y, 2.38, 2.38):
 		_pyramid(_circle(p, 0.27, 6), _g + 49.13, _g + 51.26, WSZ_ROOF)
+	_flood = true
 
 
 func _wsz_tower_top(c: Vector2) -> void:
@@ -7660,6 +7664,9 @@ func _wsz_arcade(side: float) -> void:
 		var left := maxf(u - 0.55, u0)
 		var right := minf(u + 0.55, u1)
 		_ubox(left, right, WSZ_FACE, 0.82, _g + 0.03, _g + 7.18, WSZ_WALL)
+	# The arches show on the church's side too, over the parked cars (3D Tiles from the south).
+	for bay in 5:
+		_arch_panel(_w(u0 + 2.0 + 4.0 * bay, 4.5), _a, _b, 1.35, _g + 0.35, _g + 6.2, WSZ_DARK, 0.05, M_STONE)
 	var canopy := _urect(u0 - 0.08, u1 + 0.08, -0.18, 4.61)
 	_soffit(canopy, _g + 7.2, WSZ_WALL)
 	kit_front(WSZ, WSZ + WSZ_U * 20.0)
@@ -7676,7 +7683,9 @@ func _wsz_arcade(side: float) -> void:
 			var y := 0.26 + 1.14 * band
 			kit_ledge(left + 0.035, right - 0.035, _g + y, 0.95, WSZ_TRIM, 0.094)
 	_wsz_body_frame()
+	_flood = false
 	_hip((u0 + u1) * 0.5, 2.23, 10.17, 2.47, _g + 8.0, 1.5, WSZ_COPPER)
+	_flood = true
 	_collide(_urect(u0, u1, 0.0, 4.5))
 
 
