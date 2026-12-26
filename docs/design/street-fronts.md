@@ -45,6 +45,19 @@ casements on a curve, and a balcony stack can use `curved: true` for half-ellipt
 optional `night` profile also lights yard panes on its schedule. The third entry in a
 `yard: [start, end, true]` row selects bare panes for a court.
 
+Set `stone: true` on a stack for the kit's bracketed stone balcony. The third entry of
+`rustication: [spacing, height, true]` runs the courses above the shop floor. A face can set
+`gate: [half width, spring height]` and `cornice_brackets` in metres between brackets.
+On a `firewall`, a `patches` row `[left, right, bottom, top, colour]` describes repaired render
+in fractions of the wall's width and height.
+
+`attic.rise` and `attic.inset` describe a roof with a measured eave and a shallower pitch. A rise
+of zero gives a flat deck at the eave. A face can set its `parapet` height in metres to hide the
+eave from the street. `gable` accepts one crown or a list of crowns. Set `scrolled: true` for the
+stepped shoulders of an ornate gable. A dormer row's `skip` lists zero-based positions reserved
+for those larger crowns. `roof_panels: [[left, right, near, far, colour]]` places repair sheets
+at fractions along the roof face and up its pitch.
+
 ## The steps
 
 1. **Find**: `python3 -I tools/front_needs.py` scores every wall that faces a driving road (length x
