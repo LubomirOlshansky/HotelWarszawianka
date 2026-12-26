@@ -8,7 +8,6 @@ unneeded files once a day. launchd starts it, so it needs no Claude session and 
 What may go, and only when nothing in it changed for the days given (RULES, worktrees()):
   trace      Metal trace leftovers in the user's temp folder (instruments*.ktrace, xrtmp*)   1 day
   shader     Metal's debug folders that Godot runs leave there (*.metallib.dSYM)             1 day
-  upload     Xcode's leftovers there from exports and uploads (XcodeDistPipeline.*)          2 days
   gradle     logs of Gradle's daemons (~/.gradle/daemon/VERSION/daemon-*.out.log)            7 days
   app        test apps in /private/tmp/aw-and (.apk, .aab, .app and their .idsig)            7 days
   xcode      Xcode's build cache of our app (DerivedData/NocnaWarszawa-*, AroundWarsaw-*)    7 days
@@ -19,8 +18,9 @@ What may go, and only when nothing in it changed for the days given (RULES, work
              checkout, so no fetch is needed first. Only with --worktrees; else only listed.
 Never: the main checkout, NEVER's names, anything a running program has open, a link, a path in the
 keep file. Everything else is not looked at for deleting: saves, keys, film masters (build/handoff),
-Documents, iCloud, store builds (aw-release), other sessions' scratch, and a plain folder that was
-once a worktree (--inventory shows it, a person decides).
+Documents, iCloud, store builds (aw-release), other sessions' scratch, a plain folder that was once
+a worktree (--inventory shows it, a person decides), and Xcode's XcodeDistPipeline.* folders: on
+2026-12-26 they held the only symbol files of the shipped iPhone builds, and other projects' too.
 
 It does nothing while a build, a film, a bake or a phone run is going (BUSY). Every delete goes
 through tools/safe_rm.py's rules, and what they refuse is only listed for a person to decide (so are
@@ -68,6 +68,7 @@ DAY = 86400.0
 WORKTREE_DAYS = 7
 BIG = 200 * 1000 * 1000
 NEVER = ("nocnawarszawa", "nocnawarszawa-playtest", "night-main", "reel-final*", "aw-4p", "aw-release*")
+CROWD = ("shader", "gradle")  # hundreds of small ones: one line for each kind in the list
 SCRATCH = "claude-*"  # /private/tmp/claude-501: the sessions' own scratch
 # Ignored files a worktree may hold and still go: the bakes, caches and exports make them again.
 DERIVED = ("game/.godot/*", "game/map/*", "game/android/build/*", "game/android/.build_version",
@@ -100,7 +101,6 @@ class Places:
         logs = sorted(d for d in gradle.iterdir() if d.is_dir() and not d.is_symlink()) if gradle.is_dir() else []
         return [("trace", self.user_temp, ("instruments*.ktrace", "xrtmp*"), 1),
                 ("shader", self.user_temp, ("*.metallib.dSYM",), 1),
-                ("upload", self.user_temp, ("XcodeDistPipeline.*",), 2),
                 *(("gradle", d, ("daemon-*.out.log",), 7) for d in logs),
                 ("app", self.apps, ("*.apk", "*.aab", "*.app", "*.idsig"), 7),
                 ("xcode", self.derived, ("NocnaWarszawa-*", "AroundWarsaw-*"), 7)]
@@ -314,7 +314,7 @@ def report(places: Places, items: list, delete: bool, with_worktrees: bool = Fal
           f"{gb(free)} free")
     going = [i for i in items if not i.why_kept]
     failed = gone = 0
-    crowd: dict = {}  # thousands of small folders of one kind get one line together
+    crowd: dict = {}
     for i in sorted(going, key=lambda i: -i.size):
         result = "would go"
         if delete and (with_worktrees or i.kind != "worktree"):
@@ -322,18 +322,17 @@ def report(places: Places, items: list, delete: bool, with_worktrees: bool = Fal
             result = f"FAILED: {why}" if why else "deleted"
             failed += bool(why)
             gone += not why
-        if i.kind == "shader" and not result.startswith("FAILED"):
-            count, size = crowd.get(result, (0, 0))
-            crowd[result] = (count + 1, size + i.size)
+        if i.kind in CROWD and not result.startswith("FAILED"):
+            crowd.setdefault((result, i.kind), []).append(i)
             continue
         print(f"  {result}: {gb(i.size)}  {i.kind}  {i.age:.1f} days  {i.path}", flush=True)
-    for result, (count, size) in crowd.items():
-        print(f"  {result}: {gb(size)}  shader  {count} folders in {places.user_temp}")
-    young = [i for i in items if i.why_kept and i.kind == "shader"]
-    if young:
-        print(f"  stays: {gb(sum(i.size for i in young))}  shader  {len(young)} folders ({young[0].why_kept})")
-    for i in sorted((i for i in items if i.why_kept and i.kind != "shader"), key=lambda i: -i.size):
-        print(f"  stays: {gb(i.size)}  {i.kind}  {i.path}  ({i.why_kept})")
+    for i in sorted((i for i in items if i.why_kept), key=lambda i: -i.size):
+        if i.kind in CROWD:
+            crowd.setdefault((f"stays ({i.why_kept})", i.kind), []).append(i)
+        else:
+            print(f"  stays: {gb(i.size)}  {i.kind}  {i.path}  ({i.why_kept})")
+    for (result, kind), some in crowd.items():
+        print(f"  {result}: {gb(sum(i.size for i in some))}  {kind}  {len(some)} in {some[0].root}")
     total = sum(i.size for i in going)
     if delete:
         now = shutil.disk_usage(places.home).free
@@ -474,7 +473,7 @@ def selftest() -> int:
         opened = [str(stay["open"] / "a.txt")]
 
         want = {clean, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace",
-                user_temp / "XcodeDistPipeline.~~~a", user_temp / "x.metallib.dSYM",
+                user_temp / "x.metallib.dSYM",
                 home / ".gradle/daemon/8.11/daemon-1.out.log"}
         items = find(places, opened)
         going = {i.path for i in items if not i.why_kept}
@@ -489,7 +488,7 @@ def selftest() -> int:
         for name, path in stay.items():
             expect(f"stays: {name}", (path / "a.txt").exists())
         for path in (fresh, apps / "new.apk", apps / "half.app/bin", apps / "old.txt",
-                     apps / "link.apk", user_temp / "other.bin", tmp / "stray.apk", main / "a.txt",
+                     apps / "link.apk", user_temp / "XcodeDistPipeline.~~~a", user_temp / "other.bin", tmp / "stray.apk", main / "a.txt",
                      home / ".gradle/daemon/8.11/registry.bin"):
             expect(f"stays: {path.name}", path.exists())
         refused = Item("worktree", stay["guard refuses"], home / "Developer")
