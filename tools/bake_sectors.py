@@ -492,7 +492,7 @@ SITE_AREAS = [
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
     (-1448.0, -1082.0, -1348.0, -956.0),    # Plac Bankowy 4 east block (bankowy_east: unnamed slab, stair towers, south wing)
-    (-1433.0, -806.0, -1431.0, -804.0),    # Marszałkowska 115 bank (old_town.gd, unnamed outline 386)
+    (-1456.0, -846.0, -1397.0, -773.0),  # Marszałkowska 115 bank (old_town.gd, unnamed outline 386)
     (25.0, -1110.0, 65.0, -1065.0),         # and their containers and kiosks (BULWAR_BAR_BOXES)
     (195.0, -1068.0, 245.0, -1025.0),
     (670.0, -575.0, 712.0, -525.0),
