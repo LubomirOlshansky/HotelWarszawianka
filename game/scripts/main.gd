@@ -3128,7 +3128,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.bind_director(activities, settings, police)
 	stories.opening_available = First10.phone_available.bind(wallet)
-	if tajny != null: stories.bind_opening(tajny.call_now)
+	if tajny != null: stories.bind_opening(tajny.call_now); tajny.choose_on_map = PlayStart.first_choice.bind(self)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
