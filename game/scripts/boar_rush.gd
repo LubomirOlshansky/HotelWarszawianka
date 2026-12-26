@@ -30,6 +30,7 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 
 const PLACE := "res://data/boar_rush.json"
 const WORDS := "boar_rush"
@@ -92,9 +93,11 @@ const VIEW_GO := 0.76
 const VIEW_RESULT := 0.62
 ## In the air, a share of the helicopter's own: as it comes for them, on the way, and on the lawn, which is watched so long (s).
 const VIEW_HOOK := 0.42
-const VIEW_FLY := 0.68
-const VIEW_LAWN := 0.4
+const VIEW_FLY := 0.42
+const VIEW_DOWN := 0.4
+const VIEW_LAWN := 0.24
 const LAWN_S := 5.5
+const BAIL_S := 2.2
 
 enum Stage { NONE, READY, GO, LAST, FLY, LAWN, RESULT }
 
@@ -135,6 +138,7 @@ var _vel_was := Vector3.ZERO
 var _horn := 0.0
 var _landed: Array[float] = []
 var _banner_t := 0.0
+var _bail_t := 0.0
 var _last_t := 0.0
 var _beat := 0
 var _bot_way := 0
@@ -471,7 +475,7 @@ func _run_tick(dt: float) -> void:
 				else:
 					_result()
 		Stage.FLY:
-			_fly_status()
+			_fly_status(dt)
 		Stage.LAWN:
 			_lawn_t += dt
 			if _lawn_t >= LAWN_S:
@@ -493,8 +497,7 @@ func _fly() -> void:
 			var to := _lift.ring
 			set_target(Vector2(to.x, to.z), false, to, Lift.RING_R))
 		_lift.left.connect(func(_at: Vector3) -> void:
-			_shout(_pick("bail"))
-			_banner_t = 1.2
+			_bail_t = BAIL_S
 			if _sfx != null:
 				_sfx.play("boar_squeal"))
 		_lift.down.connect(_on_lawn)
@@ -504,10 +507,12 @@ func _fly() -> void:
 	_log("the helicopter comes for %d" % _caught)
 
 
-func _fly_status() -> void:
+## The one who leaves speaks in the panel: the big word would stand right over the umbrella.
+func _fly_status(dt: float) -> void:
 	var far := _lift.metres()
-	var key := "hint_wild" if _lift.sling.swing == Lift.Sling.Swing.WILD else ("hint_ring" if far < 90.0 else "hint_fly")
-	status("%s %d" % [_pick("title"), herd.aboard()], "", "%d m" % roundi(far), _say(key), -1.0, BOAR)
+	_bail_t = maxf(0.0, _bail_t - dt)
+	var key := "hint_wild" if _lift.shaking() else ("hint_ring" if far < 90.0 else "hint_fly")
+	status("%s %d" % [_pick("title"), herd.aboard()], "", _pick("bail") if _bail_t > 0.0 else "%d m" % roundi(far), _say(key), -1.0, BOAR)
 
 
 ## On the grass: whoever strolls there makes room.
@@ -830,22 +835,24 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
 
 
-## In the air: on the tower while the rope comes, then on it and the helicopter, then on the lawn. main.gd aims half the
-## helicopter's height lower than what it is given, so that comes back on.
+## In the air: on the tower while the rope comes, then on it and the helicopter, then on the lawn. main.gd aims
+## lower than what it is given, by the helicopter's height, so that comes back on.
 func _air_shot(focus: Vector3) -> Vector4:
-	var up: float = _heli.above_ground * 0.5
+	var up: float = _heli.above_ground * FollowCamera.heli_aim_share(_heli.above_ground)
 	var at := _trailer.global_position
 	match _lift.leg:
 		Lift.Leg.COME:
 			return Vector4(at.x, at.y + 7.0 + up, at.z, VIEW_HOOK)
 		Lift.Leg.DOWN:
-			return Vector4(at.x, at.y + 3.0 + up, at.z, VIEW_LAWN)
+			return Vector4(at.x, at.y + 3.0 + up, at.z, VIEW_LAWN if stage == Stage.LAWN else VIEW_DOWN)
 	var low := smoothstep(0.0, 1.0, 1.0 - clampf(_lift.metres() / 60.0, 0.0, 1.0))
-	return Vector4(focus.x, lerpf(focus.y - 9.0, at.y + 8.0, low) + up, focus.z, lerpf(VIEW_FLY, 0.55, low))
+	return Vector4(focus.x, lerpf(focus.y - 9.0, at.y + 8.0, low) + up, focus.z, lerpf(VIEW_FLY, 0.46, low))
 
 
 ## Over the load the view turns to the tower's side, where it is tallest; seen from above it stays.
 func turn_view(yaw: float, from_above := false) -> float:
+	if _lift != null and _lift.leg == Lift.Leg.COME and not from_above:
+		return rad_to_deg(_side)  # the camera's own ease takes it from there behind the helicopter
 	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above or _lift != null and _lift.leg != Lift.Leg.OFF:
 		_yaw = yaw
 		return yaw

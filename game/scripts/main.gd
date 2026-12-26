@@ -7068,7 +7068,7 @@ func _update_camera(dt: float) -> void:
 		# Aim between the helicopter and its shadow so both stay in view near the usual height;
 		# higher up aim nearer the helicopter (the shadow leaves the view), so it stays in the
 		# middle of the screen, and widen the view a little, up to HELI_WIDEN_MAX.
-		focus.y -= heli.above_ground * heli_aim_share(heli.above_ground)
+		focus.y -= heli.above_ground * FollowCamera.heli_aim_share(heli.above_ground)
 		fcam.fly_step(dt)  # the rising chase's flight angle
 		var heli_view := (fcam.heli_view + heli_widen(heli.above_ground)) * shot.w  # its own zoom, not the car's
 		var heli_zoom := fcam.heli_view * FollowCamera.HELI_SPEED_ZOOM * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
@@ -7180,26 +7180,11 @@ func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
 ## hysteresis, and the far plane moves as needed to keep the fit as the view widens.
 const FAR_MARGIN := 130.0
 
-## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
-## height down from the helicopter: half way to the shadow up to AIM_LOW_TOP, AIM_HIGH from
-## AIM_HIGH_FROM up. At the 30° pitch the helicopter and its shadow are h·cos 30° apart on screen,
-## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
-## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
-## was set at, put it 30 % from the top at 65-70 m up.
-## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
-## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
-const AIM_LOW_TOP := 10.0
-const AIM_HIGH_FROM := 120.0
-const AIM_HIGH := 0.1
 ## The view widens HELI_WIDEN_RATE m a metre over cruise height, never more than this (m): wider showed
 ## the map's edge and the sky past it from mid-map. F 2026-12-20 playtest: 0.8 m a metre up to 140 m
 ## flew a ~220 m view at 130 m up with a tiny helicopter; now 0.4 up to 70 m (~150 m there).
 const HELI_WIDEN_RATE := 0.4
 const HELI_WIDEN_MAX := 70.0
-
-
-static func heli_aim_share(above_ground: float) -> float:
-	return lerpf(0.5, AIM_HIGH, smoothstep(AIM_LOW_TOP, AIM_HIGH_FROM, above_ground))
 
 
 static func heli_widen(above_ground: float) -> float:

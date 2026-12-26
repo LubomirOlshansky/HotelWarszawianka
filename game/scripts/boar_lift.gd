@@ -141,9 +141,14 @@ func _hook() -> void:
 	hooked.emit()
 
 
+## It swings too wild, and that is the pilot's own.
+func shaking() -> bool:
+	return leg == Leg.FLY and sling.swing == Sling.Swing.WILD and _free <= 0.0 and sling.counts() and not sling.resting
+
+
 ## Swinging wild: the topmost one has had enough and takes its umbrella.
 func _shaken(dt: float) -> void:
-	_wild = _wild + dt if sling.swing == Sling.Swing.WILD and _free <= 0.0 and sling.counts() and not sling.resting else minf(_wild, 0.0)
+	_wild = _wild + dt if shaking() else minf(_wild, 0.0)
 	if _wild < WILD_S or gone >= MOST or _herd.aboard() < 2:
 		return
 	_wild = WILD_S - NEXT_S

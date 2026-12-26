@@ -750,7 +750,7 @@ func _drift(b: Boar, i: int, dt: float) -> void:
 ## Its turn: over the boards in a jump, then off to its own place on the lawn.
 func _get_out(b: Boar, i: int, dt: float, truck: Transform3D) -> void:
 	if b.t < 0.0:
-		_ride(b, 0.0, truck)
+		b.xf = _seat(b, truck)
 		b.from = b.xf
 		return
 	var way := (b.home - truck.origin) * Vector3(1, 0, 1)
