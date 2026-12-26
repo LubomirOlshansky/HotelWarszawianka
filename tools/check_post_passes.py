@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
+    import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, aleje_ground, krzyzy_ground, radoslawa_ground, karowa_park
     import signal_bindings
     import bake_furniture
     return [
@@ -99,6 +99,8 @@ def passes(map_dir):
         ("krasinskich_ground", lambda d: krasinskich_ground.apply(d)),
         # The ground round Stadion Leguminy and Torwar (2026-12-24), stamped, replaces its own tag
         ("legia_ground", lambda d: legia_ground.apply(d)),
+        # The streets behind Aleje (2026-12-26), stamped, replaces its own cars
+        ("aleje_ground", lambda d: aleje_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),
         # Lane lines and the lane graph led through every lane change (2026-12-24), stamped by node
