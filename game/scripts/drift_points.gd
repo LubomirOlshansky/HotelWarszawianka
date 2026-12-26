@@ -4,11 +4,13 @@ extends RefCounted
 ## by the angle, the speed and the multiplier. So circles on one spot, driving back and cutting over the grass pay
 ## nothing, with no rule the player has to learn. Nor does a slide on the grass.
 ##   - `pile` waits until the car is straight for BANK_S s, then goes to `total`. A swing to the other side in
-##     between keeps it alive. A spin loses it; a wall costs half of it.
+##     between keeps it alive. A spin loses it; a wall costs half of it. A spin off the wall says both losses in one.
 ##   - `mult` grows with the metres slid (MULT_M each +0.1), a swing adds SWING, a wall takes WALL off it.
 ##   - The zones (the red and white boards, the cones) pay double while the tail or the nose is close to them.
 ##   - In the final (drift_tandem.gd) `boost` multiplies what a metre pays, and `bump` is a KONTAKT: a wall's price.
-## What happened this frame is in `said`: "bank:N", "lost:N", "hit:N", "swing", "zona", "klip", "spin", "away".
+## What the stars count (drift_stars.gd) happens where the track asks for it: a swing at a change of sides (`crossed`,
+## `chain` in one unbroken go), a hairpin the handbrake really turned the car in (`yanked`), which pays like a swing.
+## What happened this frame is in `said`: "bank:N", "lost:N", "hit:N", "swing", "yank", "zona", "klip", "spin", "away".
 
 const DriftLine := preload("res://scripts/drift_line.gd")
 
@@ -27,8 +29,18 @@ const SWING := 0.3
 const SWING_DEG := 18.0
 const SWING_S := 1.6
 const SWING_M := 5.0
-## The handbrake counts for a bend from this far before it (m).
+## The handbrake counts for a bend from this far before it (m), once the tail has come YANK_DEG round since the pull and
+## held HELD° or more for YANK_HOLD m of the bend.
 const YANK_M := 14.0
+const YANK_DEG := 15.0
+const YANK_HOLD := 6.0
+## A bend this tight (m) is a hairpin.
+const HAIRPIN := 15.0
+const HELD := 30.0
+## A swing this near a change of sides (m) is that one's.
+const FLIP_M := 22.0
+## A spin this soon after a wall (s) is the same crash: one message with all it cost.
+const CRASH_S := 1.0
 const WALL := 1.0
 const WALL_V := 1.5
 const BANK_S := 1.3
@@ -49,6 +61,8 @@ var s := 0.0
 ## The furthest metre reached: only new ones pay.
 var far := 0.0
 var off := 0.0
+## How long it has been off the track (s).
+var away := 0.0
 var total := 0.0
 var pile := 0.0
 var mult := 1.0
@@ -62,6 +76,10 @@ var finished := false
 var zones_hit: Array[int] = []
 ## The bends slid through with the handbrake (their segments).
 var yanked: Array[int] = []
+## The changes of sides swung through (indices of the line's `flips`), those since the last bank or spin, the most in one go.
+var crossed: Array[int] = []
+var chain := 0
+var chain_best := 0
 ## How much of the time to link the next slide is left, 1..0 (0 with nothing waiting).
 var fuse := 0.0
 var said: Array[String] = []
@@ -69,12 +87,16 @@ var _side := 0
 var _side_t := 99.0
 var _straight := 0.0
 var _lost := false
-var _away := 0.0
 var _away_said := false
 var _zone_m := {}
 var _run := 0.0
 var _new := 0.0
 var _swing_at := -INF
+var _pull := -1
+var _pull_deg := 0.0
+var _pull_m := 0.0
+var _wall_t := INF
+var _wall_cost := 0
 
 
 ## One frame: `body` is the car (drift_body.gd), `line` the track (drift_line.gd).
@@ -89,11 +111,13 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 	var v: float = body.speed()
 	var side := int(signf(body.angle()))
 	_side_t += dt
+	_wall_t += dt
 	if body.hit > WALL_V:
 		_touch()
 	if deg > SPIN and v > 1.0 and not _lost and (_run > 0.0 or pile >= 1.0):  # out of a slide: a car in reverse is no spin
 		_drop("spin")
 	var sliding: bool = deg >= FROM and deg <= SPIN and v >= SLOW and not _lost and not body.grassy
+	_yank(body, line, metres if sliding else 0.0)
 	if sliding:
 		_straight = 0.0
 		if deg >= SWING_DEG and side != _side:
@@ -102,6 +126,7 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 				swings += 1
 				mult = minf(MULT_MAX, mult + SWING)
 				said.append("swing")
+				_cross(line)
 			_side = side
 		if deg >= SWING_DEG:
 			_side_t = 0.0
@@ -110,8 +135,6 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 		_run += v * dt
 		_new += metres
 		longest = maxf(longest, _new)
-		if body.hand and metres > 0.0:
-			_yank(line)
 		if metres > 0.0:
 			var pay := metres * PER_M * angle_share(deg) * clampf(v / REF_V, 0.3, 1.4)
 			pile += pay * _zones(body, line, metres) * mult * boost
@@ -144,20 +167,54 @@ func bank() -> void:
 		said.append("bank:%d" % roundi(pile))
 	pile = 0.0
 	mult = 1.0
+	chain = 0
 
 
-## The handbrake is up in a slide: the bend it is for.
-func _yank(line: RefCounted) -> void:
-	for i: int in line.bends:
-		var bend: Dictionary = line.segments[i]
-		if s > float(bend["s0"]) - YANK_M and s < float(bend["s1"]) and not i in yanked:
-			yanked.append(i)
+## A swing at one of the track's changes of sides, each counted once.
+func _cross(line: RefCounted) -> void:
+	for i: int in line.flips.size():
+		if absf(s - float(line.flips[i])) < FLIP_M and not i in crossed:
+			crossed.append(i)
+			chain += 1
+			chain_best = maxi(chain_best, chain)
 			return
+
+
+## The handbrake (pulled before the slide, or in it): the pull picks its bend, the bend counts once the tail came round and held.
+func _yank(body: RefCounted, line: RefCounted, metres: float) -> void:
+	if body.hand:
+		for i: int in line.bends:
+			var bend: Dictionary = line.segments[i]
+			if float(bend["r"]) <= HAIRPIN and s > float(bend["s0"]) - YANK_M and s < float(bend["s1"]) and not i in yanked:
+				var deg := rad_to_deg(body.angle()) * int(bend["sign"])
+				if _pull != i:
+					_pull = i
+					_pull_m = 0.0
+					_pull_deg = deg
+				_pull_deg = minf(_pull_deg, deg)
+				break
+	if _pull < 0:
+		return
+	var at: Dictionary = line.segments[_pull]
+	if s > float(at["s1"]):
+		_pull = -1
+		return
+	var now := rad_to_deg(body.angle()) * int(at["sign"])
+	if s >= float(at["s0"]) and now >= HELD and now >= _pull_deg + YANK_DEG:
+		_pull_m += metres
+	if _pull_m >= YANK_HOLD:
+		yanked.append(_pull)
+		_pull = -1
+		mult = minf(MULT_MAX, mult + SWING)
+		said.append("yank")
 
 
 func _touch() -> void:
 	hits += 1
-	said.append("hit:%d" % _half())
+	var cost := _half()
+	_wall_cost = cost + (_wall_cost if _wall_t < CRASH_S else 0)
+	_wall_t = 0.0
+	said.append("hit:%d" % cost)
 
 
 ## The rival's car touched by the player's fault.
@@ -165,6 +222,7 @@ func bump() -> void:
 	said.append("contact:%d" % _half())
 
 
+## Half of what waits, gone.
 func _half() -> int:
 	var cost := roundi(pile * 0.5)
 	pile -= cost
@@ -181,19 +239,21 @@ func start_at(metres: float) -> void:
 func _drop(why: String) -> void:
 	_lost = true
 	spins += 1
-	if pile >= 1.0:
-		said.append("lost:%d" % -roundi(pile))
+	var cost := roundi(pile) + (_wall_cost if _wall_t < CRASH_S else 0)
+	if cost >= 1:
+		said.append("lost:%d" % -cost)
 	else:
 		said.append(why)
 	pile = 0.0
 	mult = 1.0
+	chain = 0
 
 
 ## The car's place along the line, near where it was. Off the track for a while, it is found again anywhere on
 ## the part already driven, never further on.
 func _find(p: Vector2, line: RefCounted, dt: float) -> void:
 	var near := _nearest(p, line, s - BACK, s + ON)
-	if near.y > REACH and _away > 0.5:
+	if near.y > REACH and away > 0.5:
 		# Where the run got to first: a track's roads pass close by, and an old one would hold the car.
 		var again := _nearest(p, line, far - RECENT, far + 1.0)
 		if again.y > REACH:
@@ -201,12 +261,12 @@ func _find(p: Vector2, line: RefCounted, dt: float) -> void:
 		if again.y < REACH:
 			near = again
 	if near.y > REACH:
-		_away += dt
-		if _away > AWAY_S and not _away_said:
+		away += dt
+		if away > AWAY_S and not _away_said:
 			_away_said = true
 			said.append("away")
 		return
-	_away = 0.0
+	away = 0.0
 	_away_said = false
 	s = near.x
 	off = near.y

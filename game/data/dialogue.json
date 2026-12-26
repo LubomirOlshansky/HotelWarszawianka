@@ -9301,7 +9301,7 @@
     ["„Moja Bawarka wyszła od Mirka, dyfer spawany. Jedziesz nią. Oddaj z kołami.”", "\"My Bawarka's back from Mirek's, diff welded. You're driving it. Bring it back with its wheels.\"", {"only": "car", "who": "Darek „Bawarka”"}],
     ["„Pokaż ochronie opaskę. Nie masz? Powiedz, że od Darka.”", "\"Show security your wristband. None? Say Darek sent you.\"", {"only": "gate", "who": "Darek „Bawarka”"}],
     ["„Spoko. Puchar nie zając, nie ucieknie. Zadzwonię później.”", "\"No worries. The cup's not a hare, it won't run off. I'll call later.\"", {"only": "decline", "who": "Darek „Bawarka”"}],
-    ["„Narodowy otwarty, ochrona już cię zna. Wpadaj pokręcić kółka, wynik zapisują.”", "\"The Narodowy's open and security knows you now. Come and burn some rubber, they keep your score.\"", {"only": "practice", "who": "Darek „Bawarka”"}],
+    ["„Na Narodowym stoją cztery tory. Na jednym babcia Leny ma rekord. Wpadaj.”", "\"There are four tracks at the Narodowy. Lena's gran holds the record on one. Come over.\"", {"only": "practice", "who": "Darek „Bawarka”"}],
     ["„Hrabia dalej się puszy na parkingu. Rewanż? Kwalifikacje masz zaliczone.”", "\"Hrabia's still strutting round the car park. Rematch? You've already qualified.\"", {"only": "rematch", "who": "Darek „Bawarka”"}],
     ["„Nic się nie stało. Jutro druga runda, a dyfer dalej spawany.”", "\"No harm done. Round two's tomorrow and the diff's still welded.\"", {"only": "out", "who": "Darek „Bawarka”"}],
     ["„Trzymaj gaz, drugim palcem skręcaj. Skręć mocno i trzymaj, tył sam pójdzie.”", "\"Hold the gas, steer with the other thumb. Turn in hard and hold it: the tail comes round.\"", {"only": "tip", "who": "Lena"}],
@@ -9327,7 +9327,15 @@
     ["„Hrabia jeździ bokiem od urodzenia, ty od dziś. Za mną, tylko nie w zderzak.”", "\"Hrabia's driven sideways since birth, you since today. Follow me, just not into my bumper.\"", {"only": "hrabia_intro", "who": "Hrabia"}],
     ["„Teraz ty z przodu. Nie hamuj mi przed nosem, to nieeleganckie.”", "\"Your turn up front. Don't brake under my nose, it's ill-mannered.\"", {"only": "hrabia_run2", "who": "Hrabia"}],
     ["„Przegrałem z pożyczonym autem. Nikomu ani słowa. Zwłaszcza moim oponom.”", "\"Lost to a borrowed car. Not a word to anyone. Especially my tyres.\"", {"only": "hrabia_lost", "who": "Hrabia"}],
-    ["„Piękna próba. Puchar zostaje w rodzinie, jak srebra po prababci.”", "\"A lovely try. The cup stays in the family, like great-gran's silver.\"", {"only": "hrabia_won", "who": "Hrabia"}]
+    ["„Piękna próba. Puchar zostaje w rodzinie, jak srebra po prababci.”", "\"A lovely try. The cup stays in the family, like great-gran's silver.\"", {"only": "hrabia_won", "who": "Hrabia"}],
+    ["„Jajko ścięte, ja też. Dobra, teraz znajdź miejsce do parkowania.”", "\"The egg's done and so am I. Right, now find a parking space.\"", {"only": "patelnia_won", "who": "Kaśka „Ścinka”"}],
+    ["„Mówiłeś, że już skręcasz. Kwiaty zdążyły zwiędnąć.”", "\"You said you were already turning. The flowers have wilted.\"", {"only": "patelnia_lost", "who": "Ktoś pod zegarem"}],
+    ["„Moja ósemka. Moje opony. Proszę o minutę ciszy.”", "\"My figure eight. My tyres. A minute's silence, please.\"", {"only": "osemka_won", "who": "Hrabia"}],
+    ["„Kręcisz jak autobus na pętli. Autobus przepraszam.”", "\"You turn like a bus at the terminus. My apologies to the bus.\"", {"only": "osemka_lost", "who": "Hrabia"}],
+    ["„Babcia nic nie powiedziała. Obiera ziemniaki. Bardzo szybko.”", "\"Gran said nothing. She's peeling potatoes. Very fast.\"", {"only": "agrafka_won", "who": "Lena"}],
+    ["„Babcia mówi, że ręczny się zaciąga, a nie głaszcze.”", "\"Gran says you pull a handbrake, you don't stroke it.\"", {"only": "agrafka_lost", "who": "Lena"}],
+    ["„Sześć mostów bokiem. U nas za to jest mandat i uścisk dłoni.”", "\"Six bridges sideways. Back home that's a fine and a handshake.\"", {"only": "wisla_won", "who": "Bjørn"}],
+    ["„Most zamknięty. Dalsza podróż komunikacją zastępczą.”", "\"Bridge closed. Please continue by replacement bus.\"", {"only": "wisla_lost", "who": "Barka"}]
   ],
   "story_seen": [
     ["Zapisałem cię na jutro na padla. I na pojutrze. Nie dziękuj.", "I signed you up for padel tomorrow. And the day after. Don't thank me.", {"only": "padel"}],
