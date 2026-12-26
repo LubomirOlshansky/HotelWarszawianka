@@ -71,7 +71,7 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_wall(_o, end, bottom, top, _b, wall)
 		var yard: Array = profile.get("yard", [])
 		if not yard.is_empty():
-			_fp_yard(width * float(yard[0]), width * float(yard[1]), first, top, look, yard.size() > 2 and yard[2])
+			_fp_yard(width * float(yard[0]), width * float(yard[1]), first, top, look, yard.size() > 2 and yard[2], profile.get("stair_glass", []))
 		return true
 	var upper := g + float(look.get("upper_glass", INF))
 	if style not in ["", "blank"] and top > upper + 1.0:
@@ -124,18 +124,31 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	return true
 
 
-func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary, sash := false) -> void:
+func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary, sash := false, stairs := []) -> void:
 	var cols := maxi(1, roundi((end - start) / 2.95))
 	var floor_h := float(look["floor"])
 	for level in maxi(0, floori((top - first - 2.41) / floor_h) + 1):
 		var y := first + 0.66 + level * floor_h
 		for i in cols:
 			var u := lerpf(start, end, (i + 0.5) / cols)
+			if stairs.any(func(s): return absf(u - lerpf(start, end, float(s))) < 1.7):
+				continue
 			if sash:
 				kit_casement(u, y, 1.48, 0.46, look["frame"], PAL_GLASS_DARK, Bars.CROSS, true)
 				continue
 			_kquad(u - 0.45, u + 0.45, y, y + 1.32, 0.035, look["frame"])
 			_kquad(u - 0.38, u + 0.38, y + 0.07, y + 1.25, 0.07, PAL_GLASS_DARK, M_GLASS)
+	for at: float in stairs:
+		var u := lerpf(start, end, at)
+		var y0 := first + 0.35
+		var y1 := top - 0.53
+		var rows := maxi(1, roundi((y1 - y0) / 0.69))
+		_kquad(u - 0.95, u + 0.95, y0, y1, 0.055, look["frame"])
+		for r in rows:
+			for c in 3:
+				var left := u - 0.9 + c * 0.6
+				_kquad(left + 0.035, left + 0.56, lerpf(y0, y1, float(r) / rows) + 0.045,
+						lerpf(y0, y1, float(r + 1) / rows) - 0.045, 0.11, Color("#46565d"), M_GLASS)
 
 
 func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floors: int, cols: Array,
@@ -536,7 +549,16 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 	if ring == poly:
 		rise = 0.0
 		_cap(poly, top, look["roof"])
-		if look.has("eaves"):
+		if attic.has("rim"):
+			var rim: Array = attic["rim"]
+			var inner := _ring_out(poly, -float(rim[1]))
+			var stone := Color(rim[2])
+			_prism(poly, top, top + float(rim[0]), stone, Color.TRANSPARENT)
+			for i in inner.size():
+				var j := (i + 1) % inner.size()
+				_wall(inner[i], inner[j], top, top + float(rim[0]), -_out(inner, inner[i], inner[j]), stone.darkened(0.22))
+			_strip(inner, poly, top + float(rim[0]), stone)
+		elif look.has("eaves"):
 			var eaves: Array = look["eaves"]
 			_ring_slab(poly, top - float(eaves[1]), top + 0.2, float(eaves[0]), eaves[2])
 			_cap(poly, top + 0.2, look["roof"])
@@ -546,7 +568,25 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 			_parapet(poly, top, 0.52, wall)
 	else:
 		var sag := float(attic.get("sag", 0.0))
-		_mf_roof_faces(poly, ring, slope, top, top + rise, look, sag == 0.0)
+		if attic.has("deck"):
+			for i in poly.size():
+				var j := (i + 1) % poly.size()
+				var out := _out(poly, poly[i], poly[j])
+				var width := kit_front_out(poly[i], poly[j], out)
+				if width < 0.05:
+					continue
+				var face := _fp_match(attic.get("slopes", []), width)
+				var color := Color(face.get("color", look["roof"])) if slope[i] else look.get("party", wall) as Color
+				var a := Vector3(poly[i].x, top, poly[i].y)
+				var b := Vector3(poly[j].x, top, poly[j].y)
+				var c := Vector3(ring[j].x, top + rise, ring[j].y)
+				var d := Vector3(ring[i].x, top + rise, ring[i].y)
+				var normal := (b - a).cross(d - a).normalized()
+				_quad(a, b, c, d, normal if normal.dot(Vector3(out.x, 0, out.y)) > 0.0 else -normal, color)
+			if sag == 0.0:
+				_cap(ring, top + rise, Color(attic["deck"]))
+		else:
+			_mf_roof_faces(poly, ring, slope, top, top + rise, look, sag == 0.0)
 		if sag > 0.0:
 			_fp_sag(ring, top + rise, sag, (look["roof"] as Color).darkened(0.06))
 	if look.has("wrap"):
@@ -630,13 +670,17 @@ func _fp_roof_rows(poly: PackedVector2Array, ring: PackedVector2Array, street: A
 		if width < 4.0:
 			continue
 		if attic.has("finish") and slope_run > 0.8:
-			_fp_roof_finish(a, b, ring[i], ring[(i + 1) % poly.size()], top, rise, attic, look["roof"])
+			var face := _fp_match(attic.get("slopes", []), width) if attic.has("deck") else {}
+			var finish := attic.merged(face, true)
+			_fp_roof_finish(a, b, ring[i], ring[(i + 1) % poly.size()], top, rise, finish, Color(face.get("color", look["roof"])))
 		var lights := _fp_match(look.get("rooflights", []), width)
-		if not lights.is_empty() and slope_run > 0.8:
-			_fp_rooflights(lights, width, top, rise, slope_run, attic.has("finish"))
+		var light_run := slope_run if slope_run > 0.8 else float(lights.get("flat_run", 0.0))
+		if not lights.is_empty() and light_run > 0.8:
+			var light_rise := rise if slope_run > 0.8 else 0.0
+			_fp_rooflights(lights, width, top, light_rise, light_run, attic.has("finish"))
 			# Additional rows inherit the first row's anchor and spacing unless overridden.
 			for extra: Dictionary in lights.get("rows", []):
-				_fp_rooflights(lights.merged(extra, true), width, top, rise, slope_run, attic.has("finish"))
+				_fp_rooflights(lights.merged(extra, true), width, top, light_rise, light_run, attic.has("finish"))
 		var facade := _fp_match(look.get("facades", []), width)
 		var row: Dictionary = facade.get("dormers", attic)
 		var belt: bool = row.has("belt")
@@ -649,7 +693,7 @@ func _fp_roof_rows(poly: PackedVector2Array, ring: PackedVector2Array, street: A
 		for r in int(row.get("rows", 1)):
 			for k in count:
 				var u := width * (float(positions[k]) if not positions.is_empty() else (k + 0.5) / count)
-				var depth := -0.10 if belt else lerpf(0.27, 0.67, float(r)) * slope_run if slope_run > 0.6 else 0.85
+				var depth := -0.10 if belt else lerpf(float(row.get("position", 0.27)), 0.67, float(r)) * slope_run if slope_run > 0.6 else 0.85
 				var high := float(row.get("height", 1.45)) * (1.0 - 0.36 * r)
 				var wide := float(row.get("width", 1.65)) * (1.0 - 0.33 * r)
 				var style: String = row.get("style", "shed")
@@ -674,7 +718,7 @@ func _fp_dormer(u: float, half: float, depth: float, y: float, h: float, style: 
 	var front := -depth
 	var run := float(attic.get("return", 0.93))
 	var wall := Color(attic["color"]) if attic.has("color") else look["frame"] as Color
-	var paint: Color = look["roof"]
+	var paint := Color(attic.get("paint", look["roof"]))
 	var foot := y - 0.32
 	var closed := style in ["round", "gable"] and bool(attic.get("closed", false))
 	if not closed:
@@ -692,7 +736,10 @@ func _fp_dormer(u: float, half: float, depth: float, y: float, h: float, style: 
 		for i in 7:
 			pts.append(Vector2(u - cos(PI * i / 6.0) * half, y + h + 0.06 + sin(PI * i / 6.0) * half * 0.5))
 	else:
-		kit_casement(u, y + 0.15, h * 0.66, half * 0.67, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
+		var windows := int(attic.get("window_count", 1))
+		for k in windows:
+			var center := u + half * (2.0 * (k + 0.5) / windows - 1.0)
+			kit_casement(center, y + 0.15, h * 0.66, half * 0.67 / windows, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
 		if style == "gable":
 			pts = [Vector2(u - half, y + h + 0.048), Vector2(u, y + h + half * 0.61), Vector2(u + half, y + h + 0.048)]
 	if not pts.is_empty():
@@ -819,7 +866,7 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 	var hd := float(row[4])
 	var h := float(row[5])
 	var color := Color(row[6] if row.size() > 6 else "#c3c5c3")
-	var rect := _rect(0.0, 0.0, hw + 0.09, hd + 0.09)
+	var rect := _circle(_o, minf(hw, hd), 16) if kind == "glass_dome" else _rect(0.0, 0.0, hw + 0.09, hd + 0.09)
 	var y := _fp_roof_y(_o, poly, ring, top, rise)
 	var base := y
 	for p in rect:
@@ -830,8 +877,34 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 		# Lanterns supply the open storey height, cap rise and cap colour.
 		_fp_lantern(minf(hw, hd), base - 0.09 - sag, y + h, color, row[7])
 		return true
+	if kind == "glass_dome":
+		var radius := minf(hw, hd)
+		var foot := _circle(_o, radius, 16)
+		var glass := Color("#5d7983")
+		_prism(foot, base - 0.08, y + 0.25, color, Color.TRANSPARENT)
+		var lower := _circle(_o, radius - 0.24, 16)
+		_strip(lower, foot, y + 0.25, color)
+		var shoulder := _circle(_o, radius * 0.8, 16)
+		_mode = M_GLASS
+		_frustum(lower, y + 0.25, shoulder, y + h * 0.65, glass)
+		_pyramid(shoulder, y + h * 0.65, y + h, glass.lightened(0.12))
+		_mode = M_STONE
+		for i in lower.size():
+			var a := Vector3(lower[i].x, y + 0.29, lower[i].y)
+			var b := Vector3(shoulder[i].x, y + h * 0.65 + 0.045, shoulder[i].y)
+			_beam(a, b, 0.077, color)
+			_beam(b, Vector3(_o.x, y + h + 0.045, _o.y), 0.077, color)
+		return true
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
 	match kind:
+		"glass_vault":
+			var foot := _rect(0.0, 0.0, hw - 0.04, hd - 0.04)
+			var shoulder := _rect(0.0, 0.0, hw * 0.96, hd * 0.78)
+			var crest := _rect(0.0, 0.0, hw * 0.92, hd * 0.27)
+			_mode = M_GLASS
+			_frustum(foot, y + h, shoulder, y + h + 0.24, Color("#63808a"))
+			_frustum(shoulder, y + h + 0.24, crest, y + h + 0.39, Color("#78929c"), Color("#8b9fa5"))
+			_mode = M_STONE
 		"dome":
 			var foot := _circle(_o, minf(hw, hd) * 0.96, 12)
 			var shoulder := _circle(_o, minf(hw, hd) * 0.82, 12)
