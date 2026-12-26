@@ -61,6 +61,7 @@ class Tod extends Node:
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_drift_free")
 	_run.call_deferred()
 
 
