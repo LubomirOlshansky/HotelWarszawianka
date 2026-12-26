@@ -15877,8 +15877,7 @@ const RYNEK_PASTELS := ["#e3b560", "#dd9a85", "#a9c2a0", "#9bbdd0", "#ecc5c0", "
 ## colours of the 3D view (2026-12-23). They win over the hash and over OpenStreetMap's colour.
 const RYNEK_ROUND := [
 	[Vector2(-813.8, -1828.5), "#d3c8a8"], [Vector2(-822.2, -1836.5), "#b7a59c"], [Vector2(-782.7, -1833.7), "#cfc4aa"],
-	[Vector2(-826.8, -1668.8), "#d98a70"], [Vector2(-779.0, -1671.8), "#d8bd90"], [Vector2(-767.8, -1660.9), "#cdb48c"],
-	[Vector2(-804.6, -1652.5), "#e4ddce"], [Vector2(-793.1, -1654.7), "#e0d6c0"], [Vector2(-783.1, -1648.2), "#d9cdb4"],
+	[Vector2(-779.0, -1671.8), "#d8bd90"],
 ]
 ## Their tiles, weathered towards the square's own roofs (rynek_houses.gd RH_OLD_TILE).
 const RYNEK_OLD_TILE := Color("#96584a")

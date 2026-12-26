@@ -1236,6 +1236,9 @@ piekna_44
 piekna_46
 pijana
 pilsudski
+piwna_dunaj
+piwna_kosciol
+piwna_zapiecek
 pko_branch
 pko_marszalkowska
 plac3krzyzy_16
@@ -1524,6 +1527,9 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietojanska_jezuici
+swietojanska_zachod
+swietojanska_zaulek
 swietojerska_9
 swietokrzyska14
 sww

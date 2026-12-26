@@ -1548,6 +1548,24 @@ const INFO := {
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"piwna_zapiecek": ["Kamienice Piwnej i Piekarskiej",
+			"Od Zapiecka po zakręt Piekarskiej.",
+			"From Zapiecek to the bend in Piekarska."],
+	"piwna_dunaj": ["Kamienice Piwnej przy Wąskim Dunaju",
+			"Kamienne portale i malowane tynki przy Wąskim Dunaju.",
+			"Stone portals and painted plaster by Wąski Dunaj."],
+	"piwna_kosciol": ["Kamienice Piwnej przy kościele św. Marcina",
+			"Kamienice przy kościele i wzdłuż Piekarskiej.",
+			"Houses by St Martin’s and along Piekarska."],
+	"swietojanska_zachod": ["Kamienice Świętojańskiej od Zapiecka",
+			"Pierzeja od strony Zapiecka.",
+			"The row of houses on the Zapiecek side."],
+	"swietojanska_zaulek": ["Kamienice Piwnej i Świętojańskiej",
+			"Malowane fasady kamienic w zaułkach obu ulic.",
+			"Painted tenement fronts in the lanes off both streets."],
+	"swietojanska_jezuici": ["Kamienice obok kościoła Jezuitów",
+			"Trzy fasady pod rzędem lukarn.",
+			"Three façades below a row of dormers."],
 	"krakowskie_57_67": ["Krakowskie Przedmieście 57-67",
 			"Od frontu lody, od Koziej cisza. Dachy wszystkie na czerwono.",
 			"Ice cream at the front, quiet on Kozia. Red roofs all the way."],
@@ -3650,8 +3668,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"syrenka":
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
-			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury":
-				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
+			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
+			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
+			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici":
+				_run(&"_build_rynek_houses", [s])
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":
