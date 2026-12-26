@@ -97,23 +97,6 @@
    "paint": "#2f6e4e"
   },
   {
-   "id": "bus",
-   "mesh": "bus",
-   "road": "east",
-   "at": 250,
-   "speed": [
-    [
-     0,
-     10
-    ],
-    [
-     430,
-     10
-    ]
-   ],
-   "side": 0.0
-  },
-  {
    "id": "silver",
    "mesh": "show_bawarka",
    "road": "east",

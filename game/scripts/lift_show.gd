@@ -8,11 +8,11 @@ const BoarModels := preload("res://scripts/boar_models.gd")
 const AXIS := Vector3(-0.815, 0.0, 0.579)  ## along the bridge, towards the centre
 const SIDE := Vector3(0.579, 0.0, 0.815)  ## the bridge's south side
 const PALACE := Vector3(-1214.0, 0.0, 247.0)
-const END := Vector3(993.0, 58.0, -1020.0)  ## where the flight stops: pylon, river and every tower in a 9:16 frame
+const END := Vector3(1097.0, 90.0, -1080.0)  ## where the flight stops: pylon, river and the whole centre in a 9:16 frame
 const SNIFF := 1.3  ## the sow reaches the lens
 const KNOCK := 2.25  ## and takes it with her
-const TAKEOFF := 2.65
-const UP_THERE := 5.8  ## the panorama is reached
+const TAKEOFF := 2.45  ## while the camera is still tipping over
+const UP_THERE := 7.0  ## the panorama is reached
 const EYE_H := 0.62  ## the lens above the deck: a boar's own height
 const PIGLETS := 5
 
@@ -183,20 +183,19 @@ func _process(_dt: float) -> void:
 	var shake := Vector3(sin(_t * 71.0), sin(_t * 93.0 + 1.0), sin(_t * 57.0)) * jolt
 	var knocked := lens - h * 0.3 * fall + Vector3.UP * 0.15 * fall
 	var level := h.rotated(right, deg_to_rad(7.0))
-	var up_sky := h.rotated(right, deg_to_rad(7.0 + 38.0 * fall))
-	var u := smoothstep(TAKEOFF, UP_THERE, _t)
-	var drift := maxf(_t - UP_THERE, 0.0)
-	var end := END + (PALACE - END).normalized() * (5.0 * drift)
-	var eye := knocked if u <= 0.0 else _bezier(knocked, knocked + Vector3.UP * 24.0 + SIDE * 14.0 - h * 8.0, END + h * 30.0 + Vector3.UP * 4.0, end, u)
-	# Up and over: first back down at the family it leaves, then out to the city.
-	var to_herd := (_foot + h * 0.5 - eye).normalized()
-	var to_city := (Vector3(PALACE.x, 70.0, PALACE.z) - eye).normalized()
-	var dir := up_sky.slerp(to_herd, smoothstep(TAKEOFF, 3.4, _t)) if _t > TAKEOFF else (level if fall <= 0.0 else up_sky)
-	dir = dir.slerp(to_city, smoothstep(3.7, 5.3, _t))
-	var roll := deg_to_rad(34.0) * fall * (1.0 - smoothstep(TAKEOFF, 3.3, _t))
+	var up_sky := h.rotated(right, deg_to_rad(7.0 + 20.0 * fall))
+	var x := clampf((_t - TAKEOFF) / (UP_THERE - TAKEOFF), 0.0, 1.0)
+	var u := x * x * (3.0 - 2.0 * x)
+	var drift := maxf(_t - UP_THERE + 0.6, 0.0)
+	var end := END + (PALACE - END).normalized() * (4.0 * drift)
+	var eye := _bezier(knocked, knocked + Vector3.UP * 20.0 + SIDE * 30.0 - h * 6.0, END + h * 40.0 + Vector3.UP * 4.0, end, u)
+	# One sweep down from the sky to the city: no other turns on the way.
+	var to_city := (Vector3(PALACE.x, 55.0, PALACE.z) - eye).normalized()
+	var dir := level if fall <= 0.0 else up_sky.slerp(to_city, smoothstep(TAKEOFF, 4.7, _t))
+	var roll := deg_to_rad(34.0) * fall * (1.0 - smoothstep(TAKEOFF, 4.2, _t))
 	cam.near = 0.04 if _t < 3.2 else 0.5
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	cam.fov = lerpf(50.0, 30.0, smoothstep(3.6, 5.4, _t))
+	cam.fov = lerpf(50.0, 43.0, smoothstep(3.0, 6.2, _t))
 	cam.far = 9000.0
 	cam.look_at_from_position(eye + shake * 0.06, eye + dir * 100.0 + shake * 3.0, Vector3.UP)
 	if roll != 0.0:
