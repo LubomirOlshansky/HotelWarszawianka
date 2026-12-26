@@ -7,6 +7,9 @@ unneeded files once a day. launchd starts it, so it needs no Claude session and 
 
 What may go, and only when nothing in it changed for the days given (RULES, worktrees()):
   trace      Metal trace leftovers in the user's temp folder (instruments*.ktrace, xrtmp*)   1 day
+  shader     Metal's debug folders that Godot runs leave there (*.metallib.dSYM)             1 day
+  upload     Xcode's leftovers there from exports and uploads (XcodeDistPipeline.*)          2 days
+  gradle     logs of Gradle's daemons (~/.gradle/daemon/VERSION/daemon-*.out.log)            7 days
   app        test apps in /private/tmp/aw-and (.apk, .aab, .app and their .idsig)            7 days
   xcode      Xcode's build cache of our app (DerivedData/NocnaWarszawa-*, AroundWarsaw-*)    7 days
   worktree   a linked worktree under /private/tmp, ~/Developer or .claude/worktrees with     7 days
@@ -93,7 +96,12 @@ class Places:
 
     def rules(self) -> list:
         """(kind, folder, name patterns, days): direct children of folder only."""
+        gradle = self.home / ".gradle/daemon"
+        logs = sorted(d for d in gradle.iterdir() if d.is_dir() and not d.is_symlink()) if gradle.is_dir() else []
         return [("trace", self.user_temp, ("instruments*.ktrace", "xrtmp*"), 1),
+                ("shader", self.user_temp, ("*.metallib.dSYM",), 1),
+                ("upload", self.user_temp, ("XcodeDistPipeline.*",), 2),
+                *(("gradle", d, ("daemon-*.out.log",), 7) for d in logs),
                 ("app", self.apps, ("*.apk", "*.aab", "*.app", "*.idsig"), 7),
                 ("xcode", self.derived, ("NocnaWarszawa-*", "AroundWarsaw-*"), 7)]
 
@@ -255,6 +263,7 @@ def find(places: Places, opened: list | None) -> list:
             items.append(item)
     items += worktrees(places)
     keep = keep_list(places)
+    in_use = {str(p) for o in set(opened or []) for p in (Path(o), *Path(o).parents)}
     for item in items:
         if item.why_kept:
             continue
@@ -263,7 +272,7 @@ def find(places: Places, opened: list | None) -> list:
             item.why_kept = "in the keep file"
         elif opened is None:
             item.why_kept = "can't tell whether a program uses it"
-        elif any(inside(o, real) for o in opened):
+        elif real in in_use:
             item.why_kept = "a program has it open"
         else:
             item.why_kept = guard(places, item)
@@ -305,6 +314,7 @@ def report(places: Places, items: list, delete: bool, with_worktrees: bool = Fal
           f"{gb(free)} free")
     going = [i for i in items if not i.why_kept]
     failed = gone = 0
+    crowd: dict = {}  # thousands of small folders of one kind get one line together
     for i in sorted(going, key=lambda i: -i.size):
         result = "would go"
         if delete and (with_worktrees or i.kind != "worktree"):
@@ -312,8 +322,17 @@ def report(places: Places, items: list, delete: bool, with_worktrees: bool = Fal
             result = f"FAILED: {why}" if why else "deleted"
             failed += bool(why)
             gone += not why
+        if i.kind == "shader" and not result.startswith("FAILED"):
+            count, size = crowd.get(result, (0, 0))
+            crowd[result] = (count + 1, size + i.size)
+            continue
         print(f"  {result}: {gb(i.size)}  {i.kind}  {i.age:.1f} days  {i.path}", flush=True)
-    for i in sorted((i for i in items if i.why_kept), key=lambda i: -i.size):
+    for result, (count, size) in crowd.items():
+        print(f"  {result}: {gb(size)}  shader  {count} folders in {places.user_temp}")
+    young = [i for i in items if i.why_kept and i.kind == "shader"]
+    if young:
+        print(f"  stays: {gb(sum(i.size for i in young))}  shader  {len(young)} folders ({young[0].why_kept})")
+    for i in sorted((i for i in items if i.why_kept and i.kind != "shader"), key=lambda i: -i.size):
         print(f"  stays: {gb(i.size)}  {i.kind}  {i.path}  ({i.why_kept})")
     total = sum(i.size for i in going)
     if delete:
@@ -431,7 +450,10 @@ def selftest() -> int:
         g(stay["unpushed"], "commit", "-qm", "b")
         g(main, "worktree", "lock", str(stay["locked"]))
         apps = tmp / "aw-and"
+        (home / ".gradle/daemon/8.11").mkdir(parents=True)
         for f in (apps / "old.apk", apps / "old.txt", user_temp / "instruments1.ktrace",
+                  user_temp / "XcodeDistPipeline.~~~a", user_temp / "x.metallib.dSYM",
+                  home / ".gradle/daemon/8.11/daemon-1.out.log", home / ".gradle/daemon/8.11/registry.bin",
                   user_temp / "other.bin", tmp / "stray.apk"):
             f.write_text("x")
         (apps / "old.app").mkdir()
@@ -451,7 +473,9 @@ def selftest() -> int:
         os.utime(apps / "half.app", (old, old))
         opened = [str(stay["open"] / "a.txt")]
 
-        want = {clean, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace"}
+        want = {clean, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace",
+                user_temp / "XcodeDistPipeline.~~~a", user_temp / "x.metallib.dSYM",
+                home / ".gradle/daemon/8.11/daemon-1.out.log"}
         items = find(places, opened)
         going = {i.path for i in items if not i.why_kept}
         expect(f"goes: {sorted(p.name for p in going ^ want)}", going == want)
@@ -465,7 +489,8 @@ def selftest() -> int:
         for name, path in stay.items():
             expect(f"stays: {name}", (path / "a.txt").exists())
         for path in (fresh, apps / "new.apk", apps / "half.app/bin", apps / "old.txt",
-                     apps / "link.apk", user_temp / "other.bin", tmp / "stray.apk", main / "a.txt"):
+                     apps / "link.apk", user_temp / "other.bin", tmp / "stray.apk", main / "a.txt",
+                     home / ".gradle/daemon/8.11/registry.bin"):
             expect(f"stays: {path.name}", path.exists())
         refused = Item("worktree", stay["guard refuses"], home / "Developer")
         expect("a refusal is final", "guard refuses" in remove(places, refused) and refused.path.exists())
