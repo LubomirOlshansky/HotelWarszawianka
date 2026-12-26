@@ -289,6 +289,7 @@ func _decide() -> void:
 	h = Hints.new()
 	_expect(h.tick(0.2, _free(), null) == "", "no minimap hint before any pay")
 	_expect(h.tick(0.2, _free({"earned": true, "context": Messages.QUEST}), null) == "", "no minimap hint during a job")
+	_expect(h.tick(0.2, _free({"earned": true, "invited": true}), null) == "", "no minimap hint while Kebabulo's job is offered")
 	_expect(h.tick(0.2, _free({"earned": true}), null) == "minimap", "the minimap after the first pay")
 	h.tick(0.2, _free({"earned": true, "map_open": true}), null)
 	_expect(h.current == "" and h.did.has("map"), "the minimap hint goes when the map opens")
