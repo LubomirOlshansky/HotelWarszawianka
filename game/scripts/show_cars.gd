@@ -47,6 +47,22 @@ static func mesh(id: String, paint := "") -> ArrayMesh:
 	return _meshes[key]
 
 
+## Car `id` in `paint` into the caller's mesh, stood at `xf`. (Not SurfaceTool.append_from: it turns the tool to an indexed mesh,
+## and what was in it without indices is lost.)
+static func put(st: SurfaceTool, id: String, paint: String, xf: Transform3D) -> void:
+	var arrays := mesh(id, paint).surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var order: Variant = arrays[Mesh.ARRAY_INDEX]
+	for i: int in (order if order != null else range(at.size())):
+		st.set_color(colours[i])
+		st.set_normal(xf.basis * normals[i])
+		st.set_uv(uvs[i])
+		st.add_vertex(xf * at[i])
+
+
 static func _build(spec: Dictionary) -> ArrayMesh:
 	var s := Models.Shape.new()
 	var inks: Dictionary = spec["inks"]

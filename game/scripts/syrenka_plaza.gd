@@ -12,12 +12,12 @@ extends "res://scripts/place.gd"
 ## call of its own; the strips, nozzles and jets glow at night through LIT_SIGN (no lights).
 ## Nothing here is solid: drive-through, like the map's benches, and the mirror is dry ground.
 ##
-## Frame: the statue's (River.POWISLE_SYRENKA): `u` down to the river (she looks along -v, to the bridge), `v`
+## Frame: the statue's (Shared.POWISLE_SYRENKA): `u` down to the river (she looks along -v, to the bridge), `v`
 ## along the edge towards the metro. The plaza is the upper level, u < -4.
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
-const River := preload("res://scripts/landmarks/river.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 
 const STRIP := Color("#d5e2e0")
 const JET := Color("#e9f1ef")
@@ -64,8 +64,8 @@ var _b: Vector2
 
 
 func build() -> void:
-	_o = River.POWISLE_SYRENKA
-	_a = River.POWISLE_SYRENKA_FWD
+	_o = Shared.POWISLE_SYRENKA
+	_a = Shared.POWISLE_SYRENKA_FWD
 	_b = Vector2(-_a.y, _a.x)
 	_st = SurfaceTool.new()
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -52,6 +52,7 @@ signal opening_skipped
 ## The player put his call off with a button (first10.gd then offers two things to do close by).
 signal put_off
 
+const CollideRules := preload("res://scripts/collide_rules.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
@@ -69,8 +70,9 @@ const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
-const PalmTastingUi := preload("res://scripts/palm_tasting_ui.gd")
-const KemalWindowUi := preload("res://scripts/kemal_window_ui.gd")
+## The two pixel scenes, each loaded as it first opens, not with the game: check_load_memory.gd.
+const PALM_UI := "res://scripts/palm_tasting_ui.gd"
+const WINDOW_UI := "res://scripts/kemal_window_ui.gd"
 const Wallet := preload("res://scripts/wallet.gd")
 
 const SITE := Crowds.KEMAL_ID
@@ -316,8 +318,8 @@ var _fly_said := 0
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
 var _stand_ui: KebabStandUi
-var _palm_ui: PalmTastingUi
-var _window_ui: KemalWindowUi
+var _palm_ui: Node  ## palm_tasting_ui.gd
+var _window_ui: Node  ## kemal_window_ui.gd
 var _city_drawn: Callable
 var _hud_was := true
 var _banner_t := 0.0
@@ -768,6 +770,15 @@ func call_now() -> bool:
 	return ring()
 
 
+## CONTINUE on his poster (story_quests.gd `play_now`): the job left in the middle, by QUIT or a closed app, goes on from
+## its saved stage as it does by itself after a launch; FLY or DRIVE is asked again while the way to Kemal's is ahead.
+func go_on() -> bool:
+	if not active or saved == Saved.NONE or phase != Phase.IDLE:
+		return false
+	resume_due = true
+	return call_now()
+
+
 ## Replay setup stays in memory. A restart returns to STORY with spent and earned money intact.
 func replay_call() -> bool:
 	return ring()
@@ -869,6 +880,11 @@ func _earns_flight() -> bool:
 ## fly yet, with the kebab still to buy. The unlock is untouched: it comes with the chapter.
 func lends_heli() -> bool:
 	return _earns_flight() and saved <= Saved.TAKEN and heli is FirstFlight.Heli and take_off.is_valid()
+
+
+## What START on his poster does (play_now.gd): lends the helicopter, or goes on from a saved stage (0: not begun).
+func poster_facts() -> Dictionary:
+	return {"loan": active and lends_heli(), "stage": int(saved) if active and saved < Saved.DONE else 0}
 
 
 ## GRAJ in STORY takes the offer unseen (activity.gd `answer_now`); the loan is a choice, so its card shows.
@@ -1575,6 +1591,7 @@ func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
 	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
+			and car.last_hit_own > CollideRules.IMPACT_SPEED \
 			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:
 		_race_say("race_bump")
 
@@ -1627,7 +1644,7 @@ func _taste() -> void:
 	_beat("palm", "%.1f" % grade)
 	step = "taste"
 	if _palm_ui == null:
-		_palm_ui = PalmTastingUi.new()
+		_palm_ui = (load(PALM_UI) as GDScript).new()
 		_palm_ui.name = "PalmTasting"
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_palm_ui)
@@ -1659,7 +1676,7 @@ func tasting_spec() -> Dictionary:
 		"badge": b[0] if not b.is_empty() else [],
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
-		"light": PalmTastingUi.light_of(clock_node),
+		"light": load(PALM_UI).light_of(clock_node),
 		"go": w("race_card"),
 		"go_btn": w("btn_race"),
 	}
@@ -2136,7 +2153,7 @@ func _payoff(player_first: bool) -> void:
 func _open_window() -> void:
 	step = "slap"
 	if _window_ui == null:
-		_window_ui = KemalWindowUi.new()
+		_window_ui = (load(WINDOW_UI) as GDScript).new()
 		_window_ui.name = "KemalWindow"
 		var host: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
 		host.add_child(_window_ui)
@@ -2167,7 +2184,7 @@ func window_spec() -> Dictionary:
 		"respect": RESPECT if first_finish else 0,
 		"badges": badges(),
 		"leak": w("leak") if bribe == 1 else [],
-		"light": PalmTastingUi.light_of(clock_node),
+		"light": load(PALM_UI).light_of(clock_node),
 	}
 
 
@@ -2231,7 +2248,9 @@ func _window_done(r: Dictionary) -> void:
 	_beat("paragon")
 	var intro: Dictionary = wallet.intro if wallet != null and "intro" in wallet else {}
 	var jobs: Dictionary = wallet.jobs if wallet != null and "jobs" in wallet else {}
-	var body := next_body(w("next_body"), w("next_free"), intro, jobs)
+	# The clear that opens the helicopter says it is free flight from here: the flight to Kemal's flew itself.
+	var body := next_body(w("heli_next_body" if opens_flight else "next_body"),
+			w("heli_next_free" if opens_flight else "next_free"), intro, jobs)
 	if _next_id != "" and (not handoff_ready.is_valid() or not handoff_ready.call(_next_id, self)):
 		handoff_step(_next_id, "blocked")
 		body = handoff_unavailable(_next_id)

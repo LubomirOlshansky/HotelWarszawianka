@@ -1622,6 +1622,8 @@ func _ended() -> void:
 
 ## Bumped mid-race (or just bumped): the rival complains.
 func _on_bumped(d) -> void:
+	if traffic.last_bump_own <= Traffic.CollideRules.BUMP_SPEED:
+		return
 	var i := _drivers.find(d)
 	if i < 0 or bubbles.is_talking(_nodes[i]):
 		return

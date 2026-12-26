@@ -72,6 +72,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+collisionbench       quick
 cornerrules          quick
 cost                 smoke
 couriers             quick
@@ -98,6 +99,8 @@ districts            quick
 drape                ground
 drift                quick
 drift-event          quick
+drift-free           quick
+drift-free-run       smoke     slow
 drift-quest          smokelong slow
 drift-run            runs      slow
 drive                roads
