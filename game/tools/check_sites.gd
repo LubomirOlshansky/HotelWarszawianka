@@ -61,6 +61,7 @@ const BUDGET := {
 		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 		"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 		"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
+		"bank_marszalkowska": 3000,
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
@@ -2256,6 +2257,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b3364"):
 		problems.append("resort: superseded photo front pf_b3364 is still registered")
 
+	# Marszałkowska 115 owns outline 386 and the LoD2 run centred inside its court.
+	for at: Vector2 in [Vector2(-1432.13, -805.38), Vector2(-1427.55, -809.05)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "bank_marszalkowska":
+			problems.append("bank_marszalkowska: the map box or LoD2 run at %s survives" % at)
+	for at: Vector2 in [Vector2(-1425.0, -875.0), Vector2(-1427.0, -723.0)]:
+		if _host_at(marks, at, {}).get("key") == "bank_marszalkowska":
+			problems.append("bank_marszalkowska: replacement reaches the neighbouring building at %s" % at)
+
 	# Row 211: the hotel has no LoD2 run. Replace its named envelope and all twelve OSM parts,
 	# including the arcade piers and the low cover at the court's north edge.
 	for at: Vector2 in [Vector2(-1718.1, -2226.6), Vector2(-1730.08, -2241.90),
@@ -2775,11 +2784,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: site not found" % key)
 		return
 	var s: Dictionary = marks.sites[k]
+	var pick_id := int(s.get("pick_id", 0))
 	var rec := Recorder.new()
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
 	marks._pick.fill(0)
-	marks._id = k + 1
+	marks._id = pick_id
 	var walls0 := map._wall_faces.size()
 	match key:
 		"grzybowska63", "platinum_a", "platinum_b", "jm":
@@ -2808,6 +2818,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska", "resort", "mbpr":
+			marks.build(rec, Rect2(), key)
+		"bank_marszalkowska":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
@@ -3133,7 +3145,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		for at: Vector2 in [Vector2(-2333.0, -2066.0), Vector2(-2284.0, -2048.0)]:
 			var x := floori((at.x - map._roof_x0) / map.ROOF_CELL)
 			var z := floori((at.y - map._roof_z0) / map.ROOF_CELL)
-			if marks._pick.decode_u16((z * map._roof_nx + x) * 2) != k + 1:
+			if marks._pick.decode_u16((z * map._roof_nx + x) * 2) != pick_id:
 				problems.append("m10: the school roof at %s does not point to its shared card" % at)
 	var tris := rec.pos.size() / 3
 	var reach: Rect2 = (s["box"] as Rect2).grow(Landmarks.SITE_REACH)
@@ -3162,15 +3174,17 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	if key == "memorial_wolnego_slowa":
 		var x := floori((-230.0 - map._roof_x0) / map.ROOF_CELL)
 		var z := floori((377.0 - map._roof_z0) / map.ROOF_CELL)
-		if marks._pick.decode_u16((z * map._roof_nx + x) * 2) == k + 1:
+		if marks._pick.decode_u16((z * map._roof_nx + x) * 2) == pick_id:
 			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
 	var cells := 0
 	var wrong_id := false
 	for c in map._roof_nx * map._roof_nz:
 		var actual_id: int = marks._pick.decode_u16(c * 2)
-		if actual_id == k + 1:
+		if actual_id == 0:
+			continue
+		if actual_id == pick_id:
 			cells += 1
-		elif actual_id > 0:
+		else:
 			wrong_id = true
 	var walls := (map._wall_faces.size() - walls0) / 6
 	print("check_sites: %-10s %5d triangles (budget %d), %d tiles of the city mesh, %d car walls, %d tap cells" % [
@@ -3183,11 +3197,13 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
+	if key == "desa_unicum" and s.has("quiet"):
+		if wrong_id:
+			problems.append("desa_unicum: quiet site adds a landmark card")
+		return
 	if cells < 4:
 		problems.append("%s: only %d tap cells" % [key, cells])
-	if key == "desa_unicum" and s.has("quiet"):
-		return  # The auction house stays off the landmark card list.
-	if k >= marks.info.size() or marks.info[k]["key"] != key or wrong_id:
+	if pick_id < 1 or pick_id > marks.info.size() or marks.info[pick_id - 1]["key"] != key or wrong_id:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":

@@ -3586,6 +3586,183 @@ func _build_bankowy_east(site: Dictionary) -> void:
 	kit_ledge(0.0, ngw, g + 3.45, 0.85, BE_DARK, 0.18)
 
 
+# --- Marszałkowska 115 (docs/landmarks/specs/bank_marszalkowska.md) ------------------------------
+
+const M115_AT := Vector2(-1432.0, -805.0)
+const M115_COURT := Vector2(-1427.5, -814.4)
+# Outline 386, starting at the north-west corner. The long west edge is straightened
+# between the north corner and the step at the blind south-west wing.
+const M115_RIM := [
+	Vector2(-1452.6, -842.2), Vector2(-1408.8, -839.8), Vector2(-1408.6, -844.7),
+	Vector2(-1398.3, -844.1), Vector2(-1401.5, -786.9), Vector2(-1419.8, -783.3),
+	Vector2(-1430.8, -784.0), Vector2(-1431.0, -780.0), Vector2(-1454.0, -774.4),
+	Vector2(-1452.9, -797.0), Vector2(-1455.1, -797.1),
+]
+const M115_STREET_BAYS := {
+	0: [-2.1, 1, 1, 1, 1, 1, 1, -2.1],  # north, across from the mansard
+	3: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],  # east
+	4: [1, 1, 1, 1, 1],  # south-east return
+	10: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],  # west
+}
+const M115_COURT_BAYS := [1, 1, 1, 1, 1, 1, 1]
+const M115_WEST := 10
+# Bronze infill, dark brown joinery and green enamel from the east and west street views.
+const M115_SPANDREL := Color("#88644e")
+const M115_FRAME := Color("#3d302b")
+const M115_GLASS := Color("#45403c")
+const M115_GREEN := Color("#3e724d")
+
+
+func _find_bank_marszalkowska() -> void:
+	var outline := _outline_at(M115_AT)
+	_add_site("bank_marszalkowska", [outline if not outline.is_empty() else PackedVector2Array(M115_RIM)])
+
+
+func _build_bank_marszalkowska(_site: Dictionary) -> void:
+	var rim := PackedVector2Array(M115_RIM)
+	var shell := _ring_out(rim, -0.67)
+	var base := _ring_out(rim, -2.12)
+	_g = _ground_under(base)
+	_mode = M_STONE
+	var foot := _g - 0.65
+	var soffit := _g + 5.15
+	var fascia := _g + 18.55
+	var roof := _g + 19.0
+	_prism(base, foot, soffit, PAL_DARK_GRANITE, Color.TRANSPARENT)
+	_soffit(base, foot, PAL_DARK_GRANITE)
+	_strip(base, shell, soffit, PAL_DARK_GRANITE, true)
+	_collide(base)
+
+	for i in shell.size():
+		var j := (i + 1) % shell.size()
+		var out := _out(shell, shell[i], shell[j])
+		var width := kit_front_out(shell[i], shell[j], out)
+		_wall(shell[i], shell[j], soffit, fascia, out, PAL_WHITE_STONE.darkened(0.13))
+		if M115_STREET_BAYS.has(i):
+			_m115_fins(width, M115_STREET_BAYS[i], soffit, fascia, 0.58, 4, 0.10)
+		elif width > 4.0:
+			kit_slab_cladding(0.04, width - 0.04, soffit, fascia, 1.65, 3.25,
+					[PAL_WHITE_STONE, PAL_WHITE_STONE.darkened(0.035), PAL_WHITE_STONE.lightened(0.035)])
+
+		width = kit_front_out(base[i], base[j], out)
+		kit_night("public_dark")
+		kit_flat(0.0)  # Profile: public_dark
+		var cuts := [_g + 0.42, _g + 3.35, soffit - 0.39]
+		if i == M115_WEST:
+			_m115_portal(width, foot, cuts)
+		elif width > 4.0:
+			kit_curtain_grid(0.55, width - 0.55, cuts, maxi(1, roundi(width / 3.7)),
+					PAL_GLASS_DARK, PAL_DARK_GRANITE, [], M_PAVILION, 0.43, 0.18)
+
+	var court_axis := (rim[1] - rim[0]).normalized()
+	_o = M115_COURT
+	_a = court_axis
+	_b = Vector2(-_a.y, _a.x)
+	var court := _rect(0.0, 0.0, 11.5, 11.5)
+	_prism(rim, fascia, roof, PAL_PALE_CONCRETE.darkened(0.30), Color.TRANSPARENT)
+	_strip(shell, rim, fascia, PAL_DARK_GRANITE, true)
+	_cap_holes(rim, [court], roof, PAL_ROOF_DARK)
+	_m115_court(court, roof)
+
+	_o = M115_COURT
+	_a = court_axis
+	_b = Vector2(-_a.y, _a.x)
+	_m115_roof(roof)
+
+
+## The continuous upper wall is the back of the slots. The glazing sits behind the
+## full-height stone fins. Transoms and bronze infill divide each slot into storeys.
+func _m115_fins(width: float, rhythm: Array, y0: float, y1: float, depth: float, storeys: int, margin: float) -> void:
+	var units := 0.0
+	for unit: float in rhythm:
+		units += absf(unit)
+	var half_slot := (width - 2.0 * margin) / units * 0.22
+	var cols := kit_rhythm(margin, width - margin, rhythm)
+	var cuts: Array[float] = []
+	for row in storeys + 1:
+		cuts.append(lerpf(y0 + 0.13, y1 - 0.10, float(row) / storeys))
+	var left := margin
+	for k in cols.size() + 1:
+		var right := width - margin if k == cols.size() else cols[k] - half_slot
+		var axis := (left + right) * 0.5
+		# The wall and rim close the fins at the back and top. Court fins stand on the deck.
+		kit_pier_slots([axis], y0, y1, right - left, depth, PAL_WHITE_STONE, false)
+		if storeys == 4:
+			_soffit(_rect(axis, depth * 0.5, (right - left) * 0.5, depth * 0.5),
+					y0, PAL_PALE_CONCRETE.darkened(0.42))
+		if k == cols.size():
+			break
+		left = cols[k] + half_slot
+		kit_curtain_grid(right - 0.06, left + 0.06, cuts, 1, M115_GLASS, M115_FRAME)
+		for row in storeys:
+			var sill := cuts[row]
+			var spandrel := lerpf(sill, cuts[row + 1], 0.32)
+			_kquad(right + 0.055, left - 0.055, sill + 0.08, spandrel, 0.085, M115_SPANDREL)
+
+
+func _m115_court(court: PackedVector2Array, roof: float) -> void:
+	var floor_y := _g + 11.0
+	_cap(court, floor_y, PAL_PALE_CONCRETE.darkened(0.12))
+	for x in 6:
+		for z in 6:
+			var tone := PAL_DARK_STEEL.lerp(PAL_ROOF_PALE, 0.10 + float((x * 3 + z) % 4) * 0.09)
+			_cap(_rect((x - 2.5) * 3.15, (z - 2.5) * 3.15, 1.36, 1.36), floor_y + 0.045, tone)
+	var inside := _ring_out(court, -0.47)
+	var outside := _ring_out(court, 0.25)
+	_strip(inside, outside, roof + 0.20, PAL_PALE_CONCRETE)
+	_strip(inside, court, roof, PAL_DARK_GRANITE, true)
+	_prism(outside, roof, roof + 0.20, PAL_PALE_CONCRETE, Color.TRANSPARENT)
+	for i in court.size():
+		var j := (i + 1) % court.size()
+		var out := -_out(court, court[i], court[j])
+		_wall(inside[i], inside[j], roof, roof + 0.20, out, PAL_PALE_CONCRETE)
+		var width := kit_front_out(court[i], court[j], out)
+		_wall(court[i], court[j], floor_y, roof, out, PAL_WHITE_STONE.darkened(0.14))
+		# Leave room for the fins from the adjoining wall at the inward corner.
+		_m115_fins(width, M115_COURT_BAYS, floor_y, roof, 0.39, 3, 0.49)
+
+
+func _m115_roof(roof: float) -> void:
+	var plant := Rect2(-17.8, -25.95, 33.6, 13.55)
+	var deck := roof + 1.16
+	kit_roof_parapet(plant, roof, deck, roof + 1.50, PAL_DARK_STEEL, PAL_ROOF_PALE, 0.42)
+	_cap(_lrect(plant, -0.42), deck, PAL_ROOF_DARK.darkened(0.12))
+	for v: float in [-24.1, -22.4, -20.7, -19.0, -17.3, -15.6, -13.9]:
+		_lbox(-1.0, v, 15.95, 0.07, deck, deck + 0.07, PAL_DARK_STEEL)
+	_lbox(5.3, -24.9, 6.2, 0.34, deck, deck + 0.08, PAL_ROOF_TILE)
+	_lbox(-9.4, -24.9, 1.6, 0.34, deck, deck + 0.08, PAL_ROOF_TILE)
+	_lbox(-4.4, 23.7, 1.9, 4.1, roof, roof + 1.47, PAL_GREY_STONE, M_STONE, PAL_DARK_STEEL)
+	_lbox(-4.4, 21.9, 1.65, 1.95, roof + 1.47, roof + 1.62, PAL_DARK_STEEL, M_STONE, PAL_ROOF_PALE)
+	_lbox(22.1, -24.0, 3.5, 4.2, roof, roof + 0.43, PAL_DARK_STEEL, M_STONE, PAL_ROOF_GREY)
+	for vent: Vector2 in [Vector2(-19.0, -1.1), Vector2(19.3, 4.5), Vector2(8.1, 20.8)]:
+		_lbox(vent.x, vent.y, 0.49, 0.41, roof, roof + 0.34, PAL_DARK_STEEL, M_STONE, PAL_ROOF_PALE)
+	# Three long seams frame the court on the roof membrane.
+	for u: float in [-14.2, 14.2]:
+		_lbox(u, 1.95, 0.075, 14.1, roof, roof + 0.09, PAL_DARK_STEEL)
+	_lbox(0.0, 16.2, 14.28, 0.07, roof, roof + 0.09, PAL_DARK_STEEL)
+
+
+func _m115_portal(width: float, foot: float, cuts: Array) -> void:
+	var u := 10.2
+	var at := _w(u, 3.34)
+	var landing: float = map.terrain_height(at.x, at.y) + 0.22
+	var beam_y := minf(landing + 3.70, _g + 4.82)
+	var canopy_y := minf(landing + 2.89, beam_y - 0.66)
+	kit_curtain_grid(0.55, u - 2.25, cuts, 2, PAL_GLASS_DARK, PAL_DARK_GRANITE, [], M_PAVILION, 0.43)
+	kit_curtain_grid(u + 2.25, width - 0.55, cuts, 8, PAL_GLASS_DARK, PAL_DARK_GRANITE, [], M_PAVILION, 0.43)
+	_kbox(u - 3.1, u + 3.1, -0.12, 3.34, foot, landing, PAL_GREY_GRANITE)
+	for offset: float in [-1.04, 1.04]:
+		kit_shop_pane(u + offset, landing + 0.01, canopy_y - 0.01, 1.02, M115_FRAME, M115_GLASS, Color("#c29465"))
+	for offset: float in [-2.8, 2.8]:
+		var post := _rect(u + offset, 2.53, 0.15, 0.18)
+		_prism(post, landing, beam_y, PAL_SIGNAL_RED, PAL_SIGNAL_RED)
+		_collide_span(post, foot, beam_y)
+	_kbox(u - 3.0, u + 3.0, 2.35, 2.71, beam_y, beam_y + 0.25, PAL_SIGNAL_RED)
+	_soffit(_rect(u, 2.53, 3.0, 0.18), beam_y, PAL_SIGNAL_RED.darkened(0.17))
+	_kbox(u - 2.78, u + 2.78, -0.08, 3.18, canopy_y, canopy_y + 0.23, M115_GREEN)
+	_soffit(_rect(u, 1.55, 2.78, 1.63), canopy_y, M115_GREEN.darkened(0.38))
+
+
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------
 
 ## Filharmonia Narodowa (Jasna 5; Karol Kozłowski's hall of 1901, rebuilt in 1955; spec
