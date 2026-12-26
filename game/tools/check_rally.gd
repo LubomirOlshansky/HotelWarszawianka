@@ -10,7 +10,7 @@ extends SceneTree
 ## - R4 a circle counts: only to the left, only all the way, and never by driving straight past again and again; a barrel touched costs once; the way back stays on the circle;
 ## - R5 off is off: left in every way there is, the player has their own car with its own handling at the start, the parked cars,
 ##   the city's scenes, the streets, the camera and the save are as before; the best time is kept once, for its view;
-## - R6 beside the closed races: each its own flag, button, row and words, and DEV's switch hides both.
+## - R6 beside the closed races: each its own flag, button, row and words; with rally.gd's FOR_ALL the rally is every player's after the opening, the closed races only DEV's.
 ##   godot --headless --path game --script res://tools/check_rally.gd
 ## Prints "check_rally: OK (...)" or the problems (exit 1). `-- --grips=0.3,0.5,0.8`: only the stage driven by drivers who use so much
 ## of the tyres in the bends, a row each (how the medals' times were set).
@@ -409,9 +409,13 @@ func _barrel_once(a: Node, id: String) -> void:
 		a._process(DT)
 	_expect(a.hits == 1, "R5 %s: a barrel touched counts %d times" % [id, a.hits])
 	_expect(not a.way.donut_now().done, "R5 %s: a car that stands in the barrel has driven round it" % id)
+	a._reset()
+	a.resets = 0
+	_expect(not a._round_hit, "R5 %s: put back before a barrel once touched, the next touch is free and a clean circle pays nothing" % id)
+	_parked_once(a, id)
 	# A slow phone's frames: the car is before the barrel in one and past it in the next.
 	a.hits = 0
-	a._round_hit = false
+	a.way.at = d.from - 1.0
 	for off: float in [-20.0, -2.8, 2.8]:
 		_car.position = Vector3(d.at.x, 0.0, d.at.y + off)
 		_car.rotation.y = 0.0
@@ -428,6 +432,23 @@ func _barrel_once(a: Node, id: String) -> void:
 	a._slide_paid = true
 	a._judge(DT, d, false, 0.0)
 	_expect(not a._slide_paid, "R4 %s: a slide into a circle takes the next slide's second" % id)
+
+
+## A car told of twice stands once, and is drawn as far as the camera in use needs.
+func _parked_once(a: Node, id: String) -> void:
+	var had: Array = a._scene._bays.duplicate()
+	a._scene.unpark()
+	for i in 2:
+		a._scene.park(Transform3D(Basis.IDENTITY, Vector3(5.0, 0.0, 5.0)))
+	a._scene.seen_from(true)
+	a._scene._draw_parked()
+	_expect(a._scene._bay_solids.size() == 1, "R5 %s: a parked car told of twice stands %d times" % [id, a._scene._bay_solids.size()])
+	_expect(a._scene._parked[0].visibility_range_end == 0.0, "R5 %s: the parked cars are not drawn from above" % id)
+	a._scene.seen_from(false)
+	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
+	a._scene.unpark()
+	for bay: Transform3D in had:
+		a._scene.park(bay)
 
 
 ## Nobody stands within reach: from each barrel's circle to each of the people round it lies a solid, and they stand in one
@@ -488,9 +509,13 @@ func _street(row: Dictionary) -> void:
 	director.add(b)
 	_here = [Vector3(spot.x, 0.0, spot.y), 0.0, false]
 	for x: Node in [a, b]:
+		x.opening_settled = func() -> bool: return false
+		x._idle_tick(1.0)
+	_expect(a.quest_entries().is_empty() and _hud.pill != "rally_spot", "R6 %s: a player meets the start before the opening is done" % id)
+	for x: Node in [a, b]:
 		x.opening_settled = func() -> bool: return true
 		x._idle_tick(1.0)
-	_expect(a.quest_entries().is_empty() and _hud.pill != "rally_spot", "R6 %s: a player meets the start though DEV's switch is off" % id)
+	_expect(a.quest_entries().size() == int(Rally.FOR_ALL) and b.quest_entries().is_empty(), "R6 %s: without DEV's switch a player has the rally only if it is FOR_ALL, and no closed race" % id)
 	a.settings.race_spots = true
 	b.settings = a.settings
 	for x: Node in [a, b, a, b]:

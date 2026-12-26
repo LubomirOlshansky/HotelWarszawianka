@@ -44,6 +44,7 @@ func _initialize() -> void:
 		n += 1
 		for v in _offenders(FileAccess.get_file_as_string(DIR + f)):
 			fails.append("%s: varying `%s` comes from UV2 and goes through int(): declare it `flat`" % [f, v])
+	fails.append_array(_check_ground_lift())
 	fails.append_array(_check_glass_transport())
 	if not fails.is_empty():
 		for line in fails:
@@ -53,6 +54,19 @@ func _initialize() -> void:
 		return
 	print("check_shader_ids: OK (%d shaders)" % n)
 	quit(0)
+
+
+## The old Adreno's and Blocks' ground lift one layer over another as the city's own does: with a lift of their own the
+## road was drawn over the wheels behind the car on those phones alone (2026-12-26).
+func _check_ground_lift() -> PackedStringArray:
+	var lines := {}
+	for f: String in ["ground.gdshader", "old_adreno/ground.gdshader", "blocks/ground.gdshader"]:
+		var lift := ""
+		for line in FileAccess.get_file_as_string(DIR + f).split("\n"):
+			if line.contains("POSITION.z *=") or line.contains("const float LENS_LIFT"):
+				lift += line.strip_edges()
+		lines[lift] = f
+	return [] if lines.size() == 1 and not lines.has("") else PackedStringArray(["the three ground shaders lift their layers differently under a lens: %s" % [lines.values()]])
 
 
 func _check_glass_transport() -> PackedStringArray:

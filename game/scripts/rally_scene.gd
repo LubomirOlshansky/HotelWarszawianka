@@ -102,6 +102,7 @@ var _cloth: Array = []
 var _bays: Array[Transform3D] = []
 var _bays_new := false
 var _parked: Array[MeshInstance3D] = []
+var _above := false
 var _dice := RandomNumberGenerator.new()
 
 
@@ -189,8 +190,11 @@ func _by_course(p: Vector2) -> bool:
 	return false
 
 
-## The people are drawn as far as the camera in use needs: the city's own stands far above.
+## The people and the parked cars are drawn as far as the camera in use needs: the city's own stands far above.
 func seen_from(above: bool) -> void:
+	_above = above
+	for n in _parked:
+		n.visibility_range_end = 0.0 if above else PARKED_SEEN
 	for half: Array in _fans:
 		for n: MeshInstance3D in half:
 			n.visibility_range_end = 0.0 if above else FAN_SEEN + n.mesh.get_aabb().size.length() * 0.5
@@ -884,6 +888,9 @@ func _put_car(st: SurfaceTool, id: String, paint: String, xf: Transform3D) -> vo
 
 ## A town's car stood parked in `bay`: a finer one stands there for the run.
 func park(bay: Transform3D) -> void:
+	for b in _bays:
+		if b.origin.distance_squared_to(bay.origin) < 0.25:
+			return  # told again: soft_things.gd clears the way anew when the fences' setting changes or a sector comes back
 	_bays.append(bay)
 	_bays_new = true
 
@@ -913,7 +920,7 @@ func _draw_parked() -> void:
 		_bay_solids.append(_body.get_child(-1))
 	for c: Vector2i in lots:
 		var n := _piece(self, lots[c], _static_material, "Parked")
-		n.visibility_range_end = PARKED_SEEN
+		n.visibility_range_end = 0.0 if _above else PARKED_SEEN
 		_parked.append(n)
 
 

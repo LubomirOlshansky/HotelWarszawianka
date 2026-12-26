@@ -7,7 +7,7 @@ extends "res://scripts/closed_race.gd"
 ## barrel puts on.
 ##
 ## Nothing is paid. Saved: `wallet.keep.rally`, {stage: {"v": version, "behind": s, "above": s}}, written once at the finish.
-## In the street only with DEV's "Races on the map", as the closed races.
+## In the street for whom FOR_ALL says.
 ##
 ## However it ends (`_ended`) the player has their own car back, standing at the start.
 ##
@@ -21,6 +21,9 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 
 const CAR := "rajdowka"
 const KEEP := "rally"
+## True: the rally is every player's once the opening is done (F 2026-12-26: after a phone speed test). False: only with DEV's
+## "Races on the map", as the closed races.
+const FOR_ALL := false
 ## A barrel touched costs this, a clean slide gives this (s); so many bends count between
 ## two barrels (so the way down has its own to win), and one slide round each barrel.
 const HIT_COST := 3.0
@@ -88,7 +91,7 @@ var _word_t := 0.0
 var _miss_t := 0.0
 var _astray_t := 0.0
 var _hint := ["", ""]
-var _drawn: Array[Array] = [[], []]
+var _drawn: Array[Array] = [[], [], [], []]
 var _braked := false
 
 
@@ -129,6 +132,10 @@ func _flag_in(ctx: GameCtx) -> String:
 
 func _name_it() -> void:
 	tag = "rally"
+
+
+func _spots_on() -> bool:
+	return bool(opening_settled.call()) if FOR_ALL else super()
 
 
 func _table() -> Array:
@@ -606,25 +613,29 @@ func _reset() -> void:
 		way.unwind(d)
 		_good_at = way.at
 		_round_slid = 0.0
+		_round_hit = false  # a new visit: a barrel touched costs again, a clean circle pays again
 	_put_car(way.pose(way.spot(_good_at)))
 	_log("reset %d at %.0f m" % [resets, _good_at])
 
 
-## A test run's log: what a frame draws along the stage, printed at the finish (`:look:0`: the same without the stage's look).
-func _measure(_dt: float) -> void:
+## A test run's log: what a frame draws and takes along the stage (the GPU's time only with --probe or --bench), printed at the finish (`:look:0`: the same without the stage's look).
+func _measure(dt: float) -> void:
 	if Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) == 0:
 		return  # a frame the play-test tool did not draw
 	_drawn[0].append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_drawn[1].append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)
+	_drawn[2].append(dt * 1000.0)
+	_drawn[3].append(RenderingServer.viewport_get_measured_render_time_gpu(car.get_viewport().get_viewport_rid()))
 
 
 func _measured() -> void:
 	var n: int = _drawn[0].size()
 	if n > 10:
-		_drawn[0].sort()
-		_drawn[1].sort()
+		for list: Array in _drawn:
+			list.sort()
 		_log("drawn%s: %d calls (most %d), %dk triangles (most %dk)" % ["" if _dressed else ", bare", _drawn[0][n / 2], _drawn[0][n - 1], _drawn[1][n / 2], _drawn[1][n - 1]])
-	_drawn = [[], []]
+		_log("cost: %d frames, %.1f ms middle, %.1f ms slowest in a hundred, %.1f ms the slowest, GPU %.2f ms" % [n, _drawn[2][n / 2], _drawn[2][n * 99 / 100], _drawn[2][n - 1], _drawn[3][n / 2]])
+	_drawn = [[], [], [], []]
 
 
 ## The test's driver holds the wheel after main.gd has set the car's inputs.
