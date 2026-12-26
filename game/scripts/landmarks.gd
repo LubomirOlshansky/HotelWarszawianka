@@ -3863,6 +3863,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_sad_najwyzszy", [s])
 			"moliera2", "trebacka4", "kozia_yard", "trebacka_biuro", "moliera_yard":
 				_run(&"_build_moliera_sites", [s])
+			"teatr_narodowy":
+				_mark_zone(s)
+				_run(&"_build_teatr_narodowy", [s])
 			"wierzbowa_ratusz":
 				_run(&"_build_wierzbowa_ratusz", [s])
 			"fredry6":
@@ -4376,9 +4379,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
-			"teatr_narodowy":
-				_mark_zone(s)  # the mass stays LoD2's, in its pale stone; the faces and windows are ours
-				_run(&"_build_teatr_narodowy", [s])
 			"teatr_polski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Karasia front is ours
 				_run(&"_build_teatr_polski", [s])

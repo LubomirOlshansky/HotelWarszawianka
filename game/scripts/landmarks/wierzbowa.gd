@@ -1,6 +1,6 @@
 extends "res://scripts/landmarks/shared.gd"
-## Whole sites on Wierzbowa, Niecała and Fredry. The position probes identify the mapped
-## volumes. The dressed plans omit survey jogs smaller than a window bay.
+## Whole sites on Wierzbowa, Niecała and Fredry. The theatre uses its mapped outline.
+## The neighbouring sites simplify survey jogs smaller than a window bay.
 
 const WW_STUCCO := Color("#e9e2d0")
 const WW_TRIM := Color("#f3eee0")
@@ -454,3 +454,211 @@ func _build_ratusz_biuro(_site: Dictionary) -> void:
 	for u: float in [8.0, 13.4, 20.8]:
 		kit_chimney(u, -6.2, roof - 0.03, 0.42, Color("#a19e96"), 0.57)
 	_collide(ring)
+
+
+# Scena przy Wierzbowej, OSM building 6912. Edge indices below refer to the 52-point outline
+# of the named theatre in centrum.json, also carried in the baked sector index.
+const TN_WALL := Color("#eceae5")
+const TN_STONE := Color("#ddd8cc")
+const TN_ROOF := Color("#555859")
+const TN_FRAME := Color("#343536")
+const TN_GLASS := Color("#3e464b")
+const TN_END := Color("#d1d0cb")
+const TN_EAVE := 20.8
+const TN_STRING := 6.85
+const TN_COURT: Array[Vector2] = [
+	Vector2(-1002.4, -933.5), Vector2(-986.1, -938.0), Vector2(-979.6, -932.9),
+	Vector2(-983.8, -926.7), Vector2(-988.5, -925.1), Vector2(-998.4, -929.1),
+]
+# Plan centre, width, depth, height above the deck, from the LoD2 roof clusters.
+const TN_PLANT := [
+	[Vector2(-986.4, -958.0), 12.0, 8.5, 2.0], [Vector2(-977.7, -951.0), 6.4, 4.8, 1.25],
+	[Vector2(-980.5, -965.5), 6.3, 4.6, 1.7], [Vector2(-965.1, -953.1), 9.0, 3.5, 1.35],
+	[Vector2(-975.5, -939.4), 7.8, 5.1, 1.6], [Vector2(-998.4, -945.5), 6.5, 3.6, 1.25],
+	[Vector2(-1000.0, -935.5), 3.4, 2.0, 2.1], [Vector2(-989.0, -942.3), 3.7, 2.4, 1.05],
+]
+# Positive entries are window bays, negative entries are blank widths. Seams and small
+# survey jogs in the outline separate the runs. Each list starts at the front's local u=0.
+const TN_PORTICO_BAYS := {33: [1], 37: [1], 38: [1], 40: [1], 41: [1, 1, 1, 1]}
+const TN_REAR_BAYS := {9: 4, 10: 4, 11: 2, 17: 2, 18: 1}
+const TN_STREET_BAYS := {
+	3: [1, 1], 4: [1], 5: [1, 1, 1, -0.6, 1, 1, 1], 7: [1],
+	22: [1, 1, -2.0, 1], 24: [1, 1, 1],
+	26: [1, 1, 1, -0.55, 1, 1, 1], 28: [1, 1],
+}
+
+
+func _find_teatr_narodowy() -> void:
+	_add_site("teatr_narodowy", [_landmark("Teatr Narodowy")])
+
+
+func _build_teatr_narodowy(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	_g = _ww_datum(Vector2(-986.0, -981.0))
+	var foot := _ww_foot(ring)
+	var roof := _g + TN_EAVE
+	kit_night("public_dark")
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var outward := _out(ring, a, b)
+		var span := kit_front_out(a, b, outward)
+		match i:
+			33, 37, 38, 40, 41:
+				_tn_portico(span, foot, roof, TN_PORTICO_BAYS[i])
+				continue
+			21:
+				_kquad(0.0, span, foot, roof, 0.0, TN_END)
+				kit_ledge(span - 0.38, span - 0.05, foot, roof - foot, Color("#775f52"), 0.05)
+			30:
+				_wall(a, b, foot, roof, outward, TN_WALL)
+				_tn_grid_block(span, roof)
+			39:
+				_wall(a, b, foot, roof, outward, TN_WALL)
+				kit_curtain_grid(0.38, span - 0.38, [_g + 0.55, _g + 4.4, _g + 8.3, _g + 12.2,
+						_g + 16.2, _g + 19.0], 2, TN_GLASS, TN_FRAME)
+			_:
+				if TN_STREET_BAYS.has(i):
+					_tn_street(span, foot, roof, TN_STREET_BAYS[i], i)
+				else:
+					_wall(a, b, foot, roof, outward, TN_END if i in [19, 20] else TN_WALL)
+					if TN_REAR_BAYS.has(i):
+						kit_panes(_spread(0.6, span - 0.6, TN_REAR_BAYS[i]),
+								[_g + 7.9, _g + 11.5, _g + 15.3, _g + 18.4], 0.85, 1.42, TN_GLASS)
+					if i >= 42 or i <= 2:
+						kit_ledge(0.08, span - 0.08, _g + TN_STRING, 0.18, TN_STONE, 0.14)
+						if span >= 1.15:
+							kit_casements([span * 0.5], [_g + 9.4, _g + 13.7], 1.6, minf(0.48, span * 0.29),
+									TN_FRAME, TN_GLASS, Bars.NONE, false)
+		_collide(PackedVector2Array([a, b]), false)
+	_tn_roof(ring, roof)
+
+
+func _tn_portico(span: float, foot: float, roof: float, rhythm: Array) -> void:
+	var sill := _g + TN_STRING + 0.36
+	var loggia_head := sill + 3.3
+	var ground_head := _g + TN_STRING - 0.12
+	var depth := 2.15
+	_kquad(0.0, span, ground_head, sill, 0.0, TN_STONE)
+	_kquad(0.0, span, loggia_head, roof, 0.0, TN_WALL)
+	kit_ledge(0.07, span - 0.07, sill - 0.28, 0.22, TN_STONE, 0.25)
+	kit_shade(0.08, span - 0.08, sill - 0.29, 0.13, TN_STONE)
+	var step := span / rhythm.size()
+	var half_pier := minf(0.62, step * 0.17)
+	var pier_depth := half_pier * 2.0
+	for j in range(rhythm.size() + 1):
+		var lo := maxf(0.0, j * step - half_pier)
+		var hi := minf(span, j * step + half_pier)
+		_kbox(lo, hi, -pier_depth, 0.0, foot, ground_head, TN_STONE)
+		_collide(_lrect(Rect2(lo, -pier_depth, hi - lo, pier_depth)))
+		_kquad(lo, hi, sill, loggia_head, 0.0, TN_WALL)
+	# The gallery is continuous behind the piers. The foyer glass sits against its back wall.
+	var back := PackedVector2Array([_w(0.0, -pier_depth), _w(0.0, -depth),
+			_w(span, -depth), _w(span, -pier_depth)])
+	_collide(back, false)
+	_wall(back[0], back[1], foot, ground_head, _a, TN_STONE.darkened(0.17))
+	_wall(back[2], back[3], foot, ground_head, -_a, TN_STONE.darkened(0.17))
+	_kquad(0.0, span, foot, ground_head, -depth, TN_STONE.darkened(0.17))
+	_tn_recess_surfaces(0.0, span, foot, ground_head, depth, half_pier)
+	for u: float in kit_rhythm(0.0, span, rhythm):
+		var lo := u - step * 0.5 + half_pier
+		var hi := u + step * 0.5 - half_pier
+		kit_face(-depth)
+		kit_curtain_grid(lo + 0.14, hi - 0.14, [_g + 0.16, _g + 2.65, ground_head - 0.20], 2,
+				TN_GLASS, TN_FRAME, [], pack_pane(PANE_LOBBY, 0.25, 0.70), 0.12, 0.14, true)
+		kit_face(0.0)
+		kit_deep_loggia(lo, hi, sill, loggia_head, 0.0, -depth, TN_STONE.darkened(0.17),
+				TN_FRAME, TN_GLASS, pack_pane(PANE_HOME, 0.99, 0.5))
+		_tn_recess_surfaces(lo, hi, sill, loggia_head, depth)
+		_stone_baluster_panel(_w(lo, -0.13), _w(hi, -0.13), _b, sill, TN_STONE)
+		kit_casement(u, _g + 13.5, 2.35, minf(1.06, step * 0.30), TN_FRAME, TN_GLASS, Bars.CROSS, true)
+
+
+func _tn_recess_surfaces(lo: float, hi: float, floor_y: float, head: float, depth: float, back_inset := 0.0) -> void:
+	# The back edge tapers at the ends of adjoining galleries to clear the bend in plan.
+	var floor_plan := PackedVector2Array([_w(lo + back_inset, -depth), _w(hi - back_inset, -depth),
+			_w(hi, 0.0), _w(lo, 0.0)])
+	_cap(floor_plan, floor_y, TN_STONE.darkened(0.09))
+	_quad(_ww_point(floor_plan[0], head), _ww_point(floor_plan[1], head),
+			_ww_point(floor_plan[2], head), _ww_point(floor_plan[3], head), Vector3.DOWN, TN_STONE.darkened(0.22))
+
+
+func _tn_street(span: float, foot: float, roof: float, rhythm: Array, edge: int) -> void:
+	var string_y := _g + TN_STRING
+	_kquad(0.0, span, string_y, roof, 0.0, TN_WALL)
+	var centres := kit_rhythm(0.24, span - 0.24, rhythm)
+	var slots: Array = []
+	var ground_hw := minf(0.69, span * 0.32)
+	for u: float in centres:
+		slots.append([u - ground_hw, u + ground_hw])
+	# Loading doors visible from opposite ends of Niecała.
+	if edge == 22 or edge == 28:
+		var opening := Vector2(span * 0.29, span * 0.64) if edge == 22 else Vector2(0.55, 4.50)
+		slots = slots.filter(func(slot: Array) -> bool: return slot[1] < opening.x - 0.25 or slot[0] > opening.y + 0.25)
+		slots.append([opening.x, opening.y])
+		slots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# Keep the reveal returns off the perpendicular survey jogs at the ends.
+	var margin := 0.08
+	_kquad(0.0, margin, foot, string_y, 0.0, TN_STONE)
+	_kquad(span - margin, span, foot, string_y, 0.0, TN_STONE)
+	kit_face(-0.48)
+	kit_slotted_wall(margin, span - margin, foot, string_y, slots, TN_STONE, TN_FRAME,
+			M_STONE, 1.15, 0.60, 0.48)
+	# Separate the sash from the backing at v=-0.44, within the stone reveal.
+	kit_face(-0.445)
+	for slot: Array in slots:
+		var opening_hw := (float(slot[1]) - float(slot[0])) * 0.5
+		if opening_hw > 1.2:
+			continue
+		kit_casement(float(slot[0]) + opening_hw, maxf(foot + 0.75, _g + 0.24), 5.05, opening_hw - 0.13,
+				TN_FRAME, TN_GLASS, Bars.MULLION, false)
+	kit_face(0.0)
+	kit_ledge(0.07, span - 0.07, string_y, 0.18, TN_STONE, 0.16)
+	kit_shade(0.08, span - 0.08, string_y - 0.06, 0.14, TN_STONE)
+	var hw := minf(0.78, span * 0.25)
+	kit_casements(centres, [_g + 8.25, _g + 12.7], 2.75, hw, TN_FRAME, TN_GLASS, Bars.CROSS, true)
+	for u: float in centres:
+		var half_pair := minf(0.48, hw * 0.72)
+		kit_casements([u - half_pair, u + half_pair], [_g + 17.25], 0.87, half_pair * 0.62,
+				TN_FRAME, TN_GLASS, Bars.NONE, false)
+
+
+func _tn_grid_block(span: float, roof: float) -> void:
+	var width := 6.4
+	_kbox(0.24, 0.24 + width, -4.4, 0.48, _g + TN_STRING, roof + 1.6, TN_WALL)
+	kit_face(0.48)
+	kit_curtain_grid(0.79, width - 0.18, [_g + 15.55, _g + 17.05, _g + 18.55, _g + 20.05, _g + 21.55],
+			4, TN_GLASS.darkened(0.2), TN_STONE, [], M_PAVILION, 0.25, 0.25)
+	kit_face(0.0)
+	kit_ledge(width + 0.35, span - 0.09, _g + TN_STRING, 0.18, TN_STONE, 0.16)
+	kit_casements([span - 2.5], [_g + 8.25, _g + 12.7, _g + 17.25], 2.15, 0.57, TN_FRAME, TN_GLASS,
+			Bars.CROSS, true)
+
+
+func _tn_roof(ring: PackedVector2Array, roof: float) -> void:
+	var court := PackedVector2Array(TN_COURT)
+	var court_floor := _g + 5.25
+	_cap_holes(ring, [court], roof, TN_ROOF)
+	_cap(court, court_floor, TN_ROOF.lightened(0.15))
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		var inward := -_out(court, a, b)
+		_wall(a, b, court_floor, roof, inward, TN_END)
+		var span := kit_front_out(a, b, inward)
+		kit_panes(_spread(0.55, span - 0.55, maxi(1, roundi(span / 3.1))),
+				[_g + 8.0, _g + 11.8, _g + 15.55, _g + 18.55], 0.89, 1.55, TN_GLASS)
+	kit_ledge_ring(kit_ccw(ring), roof - 0.54, 0.32, TN_STONE.darkened(0.09), 0.24)
+	kit_ledge_ring(kit_ccw(ring), roof - 0.21, 0.25, TN_WALL, 0.40)
+	var corner_span := _ww_front(ring, 37)
+	kit_silhouette([Vector2(0.38, roof + 0.12), Vector2(0.38 + 1.1, roof + 0.82),
+			Vector2(corner_span - 1.15, roof + 0.82), Vector2(corner_span - 0.34, roof + 0.12)],
+			roof + 0.03, 0.44, TN_STONE, TN_ROOF)
+	var axis := _a
+	for plant: Array in TN_PLANT:
+		var centre: Vector2 = plant[0]
+		kit_front(centre, centre + axis)
+		_lbox(0.0, 0.0, float(plant[1]) * 0.5, float(plant[2]) * 0.5, roof,
+				roof + float(plant[3]), TN_END.darkened(0.22), M_STONE, TN_ROOF.lightened(0.12))
+	kit_front(Vector2(-986.4, -958.0), Vector2(-986.4, -958.0) + axis)
+	_lbox(-0.45, 0.15, 4.6, 2.9, roof + 2.0, roof + 3.35, TN_END, M_STONE, TN_ROOF)
