@@ -17,10 +17,11 @@ extends "res://scripts/landmarks/shared.gd"
 ## as the laser model's, so the numbers can be read straight off the measured roofs.
 ##
 ## Plac Zamkowy's houses and those across from Holy Cross are drawn by the same functions from tables
-## of their own, zamkowy_rows.gd and krakowskie_rows.gd.
+## of their own: zamkowy_rows.gd, krakowskie_rows.gd and czackiego_rows.gd.
 const ZK := preload("res://scripts/zamkowy_rows.gd")
 const KR := preload("res://scripts/krakowskie_rows.gd")
-const RH_TABLES: Array[Dictionary] = [ZK.SITES, KR.SITES]
+const CZ := preload("res://scripts/czackiego_rows.gd")
+const RH_TABLES: Array[Dictionary] = [ZK.SITES, KR.SITES, CZ.SITES]
 const RH_WHITE := Color("#efebe0")
 const RH_CREAM := Color("#e4d9c0")
 const RH_WALL := Color("#d9d0bd")  # fire walls and their copings
@@ -407,6 +408,8 @@ func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
 	var frame := Color(h.get("frame", "#f0ece2"))
 	var eave: float = h["eave"]
 	_wall(q[0], q[1], g - 0.6, eave, _b, col)
+	if h.has("bare"):  # another part draws this front
+		return
 	var base_top: float = h.get("base_top", 7.2)
 	_kquad(0.0, w, g - 0.3, base_top, 0.03, _rh_plaster(h["base"]))
 	_rh_plinth(h["ground"], w, _rh_plaster(h["base"]).darkened(0.28))
@@ -675,6 +678,7 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 	var w := _rh_frame(q)
 	var roof: Array = h["roof"]
 	var tile := _rh_tile(h)
+	var over: float = h.get("eaves", 0.38)  # how far the roof reaches past the walls
 	var sheet := Color(h.get("sheet", "#7d8588"))
 	var cloth := {"t": tile, "z": sheet, "c": RH_COPPER, "f": RH_FELT}
 	var wall := Color(h.get("lantern", "#ece6d8"))
@@ -693,11 +697,11 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 			# The eaves reach past the walls.
 			var rise := (y1 - y0) / maxf(v1 - v0, 0.01)
 			if i == 1:
-				v0 -= 0.38
-				y0 -= 0.38 * rise
+				v0 -= over
+				y0 -= over * rise
 			if i == roof.size() - 1:
-				v1 += 0.38
-				y1 += 0.38 * rise
+				v1 += over
+				y1 += over * rise
 			elif roof[i + 1].size() > 2 and str(roof[i + 1][2]) == "w" and float(roof[i + 1][1]) < y1:
 				v1 += 0.3  # over the lantern's back wall
 				y1 += 0.3 * rise
@@ -709,15 +713,15 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 		var s1 := 1.0
 		if h.has("end"):  # hipped at the right-hand street: the ridge stops short of it
 			var short := 1.0 - float(h["end"]["run"]) / w
-			var past := 1.0 + 0.38 / w
+			var past := 1.0 + over / w
 			s0 = past if i == 1 else short
 			s1 = short if i == 1 else past
 		var l0 := 0.0
 		var l1 := 0.0
 		if h.has("tent"):  # hipped at both ends, on all four sides
 			var short := float(h["tent"]["run"]) / w
-			l0 = -0.38 / w if i == 1 else short
-			l1 = short if i == 1 else -0.38 / w
+			l0 = -over / w if i == 1 else short
+			l1 = short if i == 1 else -over / w
 			s0 = 1.0 - l0
 			s1 = 1.0 - l1
 		_rh_plane(_rh_p(q, l0, v0, y0), _rh_p(q, s0, v0, y0), _rh_p(q, s1, v1, y1), _rh_p(q, l1, v1, y1), cloth[kind])
@@ -774,7 +778,7 @@ func _rh_tent_ends(h: Dictionary, q: PackedVector2Array, tile: Color) -> void:
 	var w := _rh_frame(q)
 	var low: float = roof[0][1]
 	var back: float = roof[2][1]
-	var out := 0.38
+	var out: float = h.get("eaves", 0.38)
 	var f0 := (float(roof[1][1]) - low) / float(roof[1][0]) * out
 	var f1 := (float(roof[1][1]) - back) / (float(roof[2][0]) - float(roof[1][0])) * out
 	var cloth := Color(h.get("sheet", "#7d8588")) if roof[1].size() > 2 else tile
@@ -1074,6 +1078,8 @@ func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: in
 	var frame := Color(h.get("frame", "#f0ece2"))
 	var base_top: float = h.get("base_top", 7.2)
 	_wall(a, b, _g - 0.6, low, _b, col)
+	if h.has("bare"):
+		return
 	_kquad(0.0, length, _g - 0.3, base_top, 0.03, _rh_plaster(h["base"]))
 	kit_ledge(0.0, length, low - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
 	kit_ledge(0.0, length, base_top + 0.2, 0.18, trim.lerp(col, 0.3), 0.12)
@@ -1147,6 +1153,8 @@ func _rh_yard(h: Dictionary, q: PackedVector2Array) -> void:
 		var left: bool = h["hip"]["side"] == "l"
 		_ktri(w if left else 0.0, top, 0.0 if left else w, top, 0.0 if left else w, float(h["hip"]["in"]), 0.0, col)
 	_wall(q[2], q[3], _g - 0.6, top, _b, col)
+	if h.has("bare") and int(h["yard_bays"]) == 0:
+		return
 	var gap := 0.03 if h.has("coping") else 0.0  # as on the front
 	kit_ledge(gap, w - gap, top - 0.3, 0.3, col.lightened(0.12), 0.25)
 	var bays: int = h.get("yard_bays", 2 if w < 6.6 else 3)

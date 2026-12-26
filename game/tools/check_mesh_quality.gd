@@ -254,13 +254,13 @@ const BUDGET := {
 	"ostrogski": 870,
 	"brama_uw": 4000,  # 2026-11-15: rebuilt from F's photos, banded pilasters, iron gates, lamps, flags
 	"uruski": 5000,  # 2026-11-15: Pałac Uruskich's street front and the risalit over the gate, from F's photos (4342 built)
-	"uw_poseminaryjny": 9800,  # 2026-12-17: the UW inner blocks' front grammar (uw_campus.gd); budgets = measured + 10 %, set 2026-12-17
-	"uw_szkola_glowna": 3200,
-	"uw_porektorski": 6400,
-	"uw_pomuzealny": 7600,
-	"uw_audytoryjny": 5500,
+	"uw_poseminaryjny": 12500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_szkola_glowna": 9500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_porektorski": 10500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_pomuzealny": 9600,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_audytoryjny": 9500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
 	"uw_mineralogiczny": 6000,
-	"uw_jezyki": 700,
+	"uw_jezyki": 1700,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
 	"uw_roch": 5900,  # 2026-12-26: rebuilt whole from rows, was a skin at 5800
 	"stara_buw": 5000,  # 2026-11-15: the Old Library's front and flanks from F's photos
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
@@ -359,6 +359,10 @@ const BUDGET := {
 	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
+	"uw_oficyny": 1600,  # 2026-12-26
+	"not_dom_technika": 7700,  # 2026-12-26: Dom Technika with its hall
+	"traugutta_west": 13200,  # 2026-12-26: a whole block, 230 m of street fronts and the yard
+	"czackiego_biura": 13500,  # 2026-12-26: four office houses
 	"seminarium": 11500,  # 2026-12-26: 13 ranges round the garden court, 70 dormers
 	"res_sacra_miser": 8000,  # 2026-12-26: 9 ranges round the court and the church's twin front
 	"kp_bednarska_2": 1800,  # 2026-12-26
@@ -910,6 +914,9 @@ const KNOWN := {
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
+	"uw_audytoryjny": {"plain": 16}, "uw_porektorski": {"plain": 16}, "uw_szkola_glowna": {"plain": 12}, "uw_oficyny": {"plain": 4},
+	"uw_pomuzealny": {"plain": 48}, "uw_poseminaryjny": {"plain": 16}, "uw_jezyki": {"plain": 6},
+	"traugutta_west": {"plain": 20}, "not_dom_technika": {"plain": 22}, "czackiego_biura": {"plain": 46},
 	"seminarium": {"plain": 296}, "res_sacra_miser": {"plain": 244}, "kp_bednarska_2": {"plain": 36},
 	"kp_row_north": {"plain": 96, "zfight": 4}, "kp_row_south": {"plain": 108}, "uw_roch": {"plain": 98},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},

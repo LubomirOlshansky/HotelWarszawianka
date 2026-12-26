@@ -838,6 +838,18 @@ const INFO := {
 	"uw_roch": ["Szpital św. Rocha",
 			"Dawny szpital, dziś kultura polska i samorząd studentów.",
 			"A former hospital, now Polish culture and the student union."],
+	"uw_oficyny": ["Oficyny archiwum",
+			"Najcichsze podwórko na Krakowskim. Ciii.",
+			"The quietest yard on Krakowskie. Shh."],
+	"not_dom_technika": ["Dom Technika",
+			"Tu inżynierowie od stu lat wiedzą lepiej.",
+			"Engineers have known better here for a hundred years."],
+	"traugutta_west": ["Traugutta, Czackiego, Mazowiecka",
+			"Cały kwartał z tarasem na dachu. Klucz ma dozorca.",
+			"A whole block with a roof terrace. The caretaker has the key."],
+	"czackiego_biura": ["Biura na Czackiego",
+			"Kawa o dziewiątej, spotkanie o dziesiątej, kawa o jedenastej.",
+			"Coffee at nine, a meeting at ten, coffee at eleven."],
 	"uw_jezyki": ["Szkoła Języków Obcych",
 			"Tu uczą się mówić po ludzku w każdym języku.",
 			"Where students learn to talk like people in every language."],
@@ -3655,7 +3667,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
 			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
-			"kp_row_north", "kp_row_south", "uw_roch", "seminarium", "kp_bednarska_2":
+			"kp_row_north", "kp_row_south", "uw_roch", "seminarium", "kp_bednarska_2",\
+			"uw_jezyki", "uw_oficyny", "czackiego_biura":
 				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
 			"res_sacra_miser":
 				_run(&"_build_rynek_houses", [s])
@@ -4458,7 +4471,11 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_uw_skarpa", [s])
 			"uw_straz":
 				_run(&"_build_uw_straz", [s])
-			"uw_jezyki", "uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny", "uw_mineralogiczny":
+			"uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny",\
+			"not_dom_technika", "traugutta_west":
+				_run(&"_build_rynek_houses", [s])  # walls and roofs
+				_run(&"_build_uw_block", [s])  # the campus fronts on them
+			"uw_mineralogiczny":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the classical front grammar is ours
 				_run(&"_build_uw_block", [s])
 			"neofilologii":

@@ -177,6 +177,8 @@ SITE_AREAS = [
     (-445.0, -640.0, -363.0, -500.0),
     # The seminary behind the Carmelites, Res Sacra Miser with its court, Bednarska 2 (the same file).
     (-533.0, -1100.0, -529.0, -1096.0), (-618.0, -1233.0, -600.0, -1215.0), (-600.0, -1184.0, -592.0, -1176.0),
+    # The University yard (the same file) and the block between Traugutta and Czackiego (czackiego_rows.gd).
+    (-456.0, -790.0, -410.0, -680.0), (-370.0, -765.0, -220.0, -580.0), (-740.0, -520.0, -636.0, -350.0),
     # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
     (-724.0, -1182.0, -679.0, -1056.0),
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
