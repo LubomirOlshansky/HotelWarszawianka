@@ -128,4 +128,4 @@ The ending nods to the album's title: F is told, and the words are kept out. Not
 ## Questions for F, with what is built if there is no answer
 
 - The idol's name in the game: **Burrito Hemingway**.
-- Size: **part 1 first**, F drives it, then part 2.
+- Size: answered on a card, 26 December: **part 1 first** ("The drive first"), F drives it, then decides on part 2.
