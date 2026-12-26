@@ -8437,7 +8437,7 @@
     ["Kemal: Czemu tu tyle kamer?", "Kemal: Why the cameras?", {"only": "tajny_say1"}],
     ["Kebabulo: Mnie tu nie było.", "Kebabulo: I was never here.", {"only": "tajny_say2"}],
     ["czat: Ostry czy łagodny?", "chat: Hot or mild?", {"only": "tajny_say3"}],
-    ["Wejdź tam, gdzie\nnie wpuszczają", "Get in where\nnobody gets in", {"only": "smola_head"}],
+    ["Wejdź tam, gdzie\nnie wpuszczają", "Get in where\nothers can't", {"only": "smola_head"}],
     ["Trzy pytania na bramce. Jedną wtopę ci wybaczy.", "Three questions at the door. He forgives one slip.", {"only": "smola_line"}],
     ["WBIJAM!", "LET ME IN!", {"only": "smola_go"}],
     ["bramkarz: Nie dziś.", "bouncer: Not tonight.", {"only": "smola_say1"}],
