@@ -1,4 +1,20 @@
 {
+  "river_race": [
+    ["Puchar Wisły", "Vistula Cup", {"only": "name"}],
+    ["JESZCZE RAZ", "AGAIN", {"only": "again"}],
+    ["WRÓĆ", "BACK", {"only": "back"}],
+    ["Trzymaj się między nabrzeżem a bojami.", "Stay between the quay and the buoys.", {"only": "stay"}],
+    ["Ostatnia prosta", "Home straight", {"only": "home"}],
+    ["Czysty zakręt!", "Clean turn!", {"only": "clean_turn"}],
+    ["Wracasz na tor", "Back on course", {"only": "reset"}],
+    ["Zła strona!", "Wrong way!", {"only": "wrong_way"}],
+    ["Miejsce", "Place", {"only": "place"}],
+    ["Czas", "Time", {"only": "time"}],
+    ["Najlepsze okrążenie", "Best lap", {"only": "best_lap"}],
+    ["Szymek: Prąd dziś chyba z nami.", "Szymek: I think the current was on our side.", {"only": "szymek"}],
+    ["Kamil: Wyschniemy. Kiedyś.", "Kamil: We'll dry off. Eventually.", {"only": "kamil"}],
+    ["Pan Zdzisiek: No, silnik jeszcze chodzi.", "Mr Zdzisiek: Well, the engine still runs.", {"only": "zdzisiek"}]
+  ],
   "dekalog_claire": [
     ["Bonjour! Claire, z Lyonu. Piszę pracę o „Dekalogu”, a prawa jazdy nie mam.", "Bonjour! Claire, from Lyon. I'm writing about the Dekalog and I can't drive.", {"only": "hello"}],
     ["Proszę jechać jak w kinie moralnego niepokoju: powoli i z wyrzutami sumienia.", "Please drive like the cinema of moral anxiety: slowly and full of guilt.", {"only": "hello"}],
@@ -9752,6 +9768,7 @@
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
   ],
   "settings": [
+    ["Puchar Wisły (test)", "Vistula Cup (test)", {"only": "river_race"}],
     ["Śnieg", "Snow", {"only": "weather_snow"}],
     ["Zima: ślisko, hamuj wcześniej", "Winter: slippery, brake early", {"only": "ice_note"}],
     ["NAPISZ DO AUTORA · OPINIA", "WRITE TO THE AUTHOR · FEEDBACK", {"only": "feedback_action"}],

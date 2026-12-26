@@ -351,6 +351,10 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
+## Puchar Wisły, the test heat (river_race.gd).
+var river_race_flag := ""
+var river_filming := ""
+var river_log := false
 ## The rally stage on Karowa (rally.gd): --rally=go (straight to the start line), =bot (the same, driven by itself), =spot (the car
 ## in the circle in the street, `spot:card` with the offer up), each with `:above` (seen from above), `:at:M` from metre M; =0 (none).
 var rally_flag := ""
@@ -762,7 +766,13 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append_array(STREET_SAMPLE_FLAGS)
 		expanded.append("--street-report")
 	expanded.append_array(args)
+	var river_laps_next := false
 	for arg in expanded:
+		if river_laps_next:
+			river_laps_next = false
+			if arg.is_valid_int():
+				river_filming += ":laps:" + arg
+				continue
 		if arg == "--traffic-census":
 			traffic_census = true
 		elif arg == "--street-geometry-only":
@@ -1387,6 +1397,16 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--bus-tour="):
 			bus_tour_flag = arg.trim_prefix("--bus-tour=")
 			autopilot = autopilot or bus_tour_flag.begins_with("bot")
+		elif arg.begins_with("--river-race="):
+			river_race_flag = arg.trim_prefix("--river-race=")
+		elif arg.begins_with("--from:") or arg.begins_with("--laps:"):
+			river_filming += ":" + arg.trim_prefix("--")
+		elif arg == "--laps":
+			river_laps_next = true
+		elif arg.begins_with("--laps="):
+			river_filming += ":laps:" + arg.trim_prefix("--laps=")
+		elif arg == "--river-log":
+			river_log = true
 		elif arg == "--chairs-log":
 			chairs_log = true
 		elif arg == "--rave-log":
@@ -1763,7 +1783,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0") or not rally_flag in ["", "0"] or not boar_rush_flag in ["", "0"] or not toilets_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
+			or (closed_race_flag != "" and closed_race_flag != "0") or not river_race_flag in ["", "0"] or not rally_flag in ["", "0"] or not boar_rush_flag in ["", "0"] or not toilets_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:
