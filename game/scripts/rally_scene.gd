@@ -192,6 +192,7 @@ func _by_course(p: Vector2) -> bool:
 
 ## The people and the parked cars are drawn as far as the camera in use needs: the city's own stands far above.
 func seen_from(above: bool) -> void:
+	super(above)
 	_above = above
 	for n in _parked:
 		n.visibility_range_end = 0.0 if above else PARKED_SEEN
