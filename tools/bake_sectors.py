@@ -129,6 +129,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "PKP Warszawa Śródmieście", "Lussi",
               # Ujazdowski Castle (2026-11-01): a model on its mapped outline
               "Zamek Ujazdowski",
+              "Pałac Staszica",  # Whole palace and the court (landmarks/kp_staszic.gd).
               # HOTEL PIURE's rooftop sign LORETKA (landmarks.gd _build_loretka reads its parts' height)
               "Puro Warszawa Centrum",
               # Level 26, the rooftop club on the Atlas Tower (landmarks.gd _build_level26_club reads its crown)

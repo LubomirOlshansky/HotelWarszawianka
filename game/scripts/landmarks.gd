@@ -2343,6 +2343,7 @@ const PARTS: Array[String] = [
 	"jarmark",
 	"karowa",
 	"karowa_yard",
+	"kp_staszic",
 	"kaw",
 	"kladka",
 	"leszczynska",
@@ -2811,6 +2812,7 @@ func _find_sites() -> void:
 	_run(&"_find_mdm", [])
 	_run(&"_find_mdm_wyzwolenia", [])
 	_run(&"_find_skins", [])
+	_run(&"_find_staszic", [])
 	_run(&"_find_vizja_park", [])
 	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
@@ -4549,7 +4551,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_mark_zone(s)
 				_run(&"_build_mansjonaria", [s])
 			"staszic":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico and the statue are ours
 				_run(&"_build_staszic", [s])
 			"sejm":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the hall's colonnade is ours
