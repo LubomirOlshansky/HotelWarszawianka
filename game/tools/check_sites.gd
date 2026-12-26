@@ -251,7 +251,7 @@ const BUDGET := {
 		"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
 		"kam_brenkina": 1480, "kam_trachtenberga": 825,
 		"jp2_wschod": 7600,
-		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
+		"biskupow_krakowskich": 5500, "branickich": 6500, "szaniawski": 2500, "mlodziejowski": 7000, "senatorska_srebrny": 6500, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -2889,8 +2889,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_reduta_bp", [s])
 		"puro_hotel":
 			marks._run(&"_build_puro_hotel", [s])
-		"biskupow_krakowskich":
-			marks._run(&"_build_biskupow_krakowskich", [s])
+		"biskupow_krakowskich", "branickich", "szaniawski", "mlodziejowski", "senatorska_srebrny":
+			marks.build(rec, Rect2(), key)
 		"archiwum_agad":
 			marks._run(&"_build_archiwum_agad", [s])
 		"gmach_chemii":

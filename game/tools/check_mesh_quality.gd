@@ -795,7 +795,7 @@ const BUDGET := {
 	"petyskus": 2350,
 	"reduta_bp": 1450,
 	"puro_hotel": 2200,
-	"biskupow_krakowskich": 5000,
+	"biskupow_krakowskich": 5500,
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
@@ -822,7 +822,8 @@ const BUDGET := {
 	"wcf": 1400,  # 2026-11-08 F's 13 photos: the Emilii Plater portico, piers, fins, the low roof's rail (1319)
 	"wszystkich": 7000,
 	"wizytki": 3600,  # 2026-11-14: the whole Visitationist church replaces LoD2 (front, nave, aisles, chancel, wing, turret; measured 3248)
-	"branickich": 1500,
+	"branickich": 6500,
+	"senatorska_srebrny": 6500, "szaniawski": 2500, "mlodziejowski": 7000,
 	"archikatedra": 1200,  # 2026-12-24: the bell tower, the chapel and the roof vents
 	"sw_anna": 7800,  # 2026-11-26: the whole church (nave, presbytery, chapels, Loreto, monastery wing) and the bell tower rebuilt from photos and the 3D views (measured 7403)
 	"widok": 820,  # 2026-11-22 rebuilt from F's photos: two slabs, the core, soffit, roof plant (682 tris)

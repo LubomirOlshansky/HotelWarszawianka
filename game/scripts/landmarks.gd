@@ -726,6 +726,9 @@ const INFO := {
 	"branickich": ["Pałac Branickich",
 			"Barokowy pałac z 1740 roku przy Miodowej, z attyką pełną rzeźb i lukarnami z oculusami.",
 			"The baroque palace of 1740 on Miodowa, its attic crowded with statues and oculus dormers."],
+	"senatorska_srebrny": ["Biurowiec przy Senatorskiej", "Nowy dom w starym szeregu, pod srebrnym dachem.", "A new house in an old row, under a silver roof."],
+	"szaniawski": ["Pałac Szaniawskich", "", ""],
+	"mlodziejowski": ["Pałac Młodziejowskiego", "", ""],
 	"prymasowski": ["Pałac Prymasowski",
 			"Klasycystyczny pałac przy Senatorskiej z półkolistymi kolumnadami.",
 			"A classical palace on Senatorska with curved courtyard colonnades."],
@@ -2478,6 +2481,7 @@ const PARTS: Array[String] = [
 	"row_235",
 	"row_236",
 	"row_237",
+	"miodowa_wschod",
 	"aleje_mid",
 	"frascati",
 	"skyline",
@@ -2916,7 +2920,7 @@ func _find_sites() -> void:
 	_run(&"_find_dom_pod_krolami", [])
 	_run(&"_find_palac_blanka", [])
 	_run(&"_find_plac_teatralny", [])
-	_run(&"_find_biskupow_krakowskich", [])
+	_run(&"_find_miodowa_wschod", [])
 	_run(&"_find_zus_senatorska", [])
 	_run(&"_find_mbpr", [])
 	_run(&"_find_resort", [])
@@ -3769,8 +3773,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_reduta_bp", [s])
 			"puro_hotel":
 				_run(&"_build_puro_hotel", [s])
-			"biskupow_krakowskich":
-				_run(&"_build_biskupow_krakowskich", [s])
+			"biskupow_krakowskich", "branickich", "szaniawski", "mlodziejowski", "senatorska_srebrny":
+				_run(&"_build_miodowa_wschod", [s])
 			"zus_senatorska":
 				_run(&"_build_zus_senatorska", [s])
 			"mbpr":
@@ -4478,9 +4482,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wizytki", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
 				_run(&"_build_karmelici", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
-			"branickich":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the pilasters, cornice and attic are ours
-				_run(&"_build_branickich", [s])
 			"mickiewicz":
 				_run(&"_build_mickiewicz", [s])
 			"prus":

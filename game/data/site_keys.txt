@@ -1394,6 +1394,7 @@ sejm
 sejm_fr_front_wing
 senator
 senatorska_rog
+senatorska_srebrny
 sf_dobra_12663
 sf_dobra_12814
 sf_dobra_1345
