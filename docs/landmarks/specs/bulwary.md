@@ -17,6 +17,8 @@ follow the promenade from the footbridge to the kiosks. Sheets 07–08 also show
 timber restaurant at plan B u 223–269, built as `bella_italia` and used here as a reference for
 the terrace furnishings and night lighting.
 
+3D check: refs/blvd/plan_B.png 2026-12-26 (orthographic plan, no 3D view was read for these kiosks; their heights come from the panoramas on sheets 07 to 10)
+
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | Modular kiosk row | Six mapped units and one existing infill before Punkt widokowy | Street panoramas show a row of low black boxes with flat roofs | fixed as black-panel modules with lit hatches and glazed ends |
