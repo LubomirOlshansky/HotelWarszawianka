@@ -11818,3 +11818,233 @@ func _pzn_terrace() -> void:
 		var at := _w(along, depth)
 		var canvas := Color("#e8dfc9") if i % 3 != 0 else Color("#d4c8ad")
 		_barge_umbrella(along, depth, map.terrain_height(at.x, at.y), 1.47, canvas)
+
+
+# --- Pałac Mniszchów, Senatorska 34 (docs/landmarks/specs/mniszchow.md) -----------------------
+
+# The court axis and the line between the two front corners of building 376.
+const MN_FRONT := Vector2(-1377.3, -1066.1)
+const MN_AXIS := Vector2(35.5, -18.4)
+# Sunlit plaster, joinery, clay and door panels in the dir151 approach photos.
+const MN_WALL := Color("#ded9c9")
+const MN_WHITE := Color("#fffdf7")
+const MN_CLAY := Color("#c45c39")
+const MN_OAK := Color("#b35a2e")
+
+
+func _build_mniszchow(site: Dictionary) -> void:
+	_mode = M_STONE
+	kit_front(MN_FRONT, MN_FRONT + MN_AXIS)
+	# The ground falls nearly two metres at the back. Set the door from the court.
+	var threshold := _w(0.0, 1.0)
+	_g = map.terrain_height(threshold.x, threshold.y)
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	kit_flood(FLOOD_CREAM)
+	kit_flood_wall(11.2)
+	var g := _g
+	var ring := _lpoly([[-20, -20], [-5, -20], [-5, -20.65], [5, -20.65], [5, -20],
+			[20, -20], [20, 0], [8, 0], [8, 0.48], [5.6, 0.48], [5.6, 1],
+			[-5.6, 1], [-5.6, 0.48], [-8, 0.48], [-8, 0], [-20, 0]])
+	var foot := minf(_ground_under(site["zone"][0]), _ground_under(ring)) - 0.6
+	_prism(ring, foot, g + 11.2, MN_WALL, PAL_ROOF_GREY)
+	_collide(ring)
+	kit_ledge_ring(ring, foot, g + 0.42 - foot, PAL_WARM_GRANITE, 0.12)
+	_strip(ring, _ring_out(ring, 0.15), g + 4.45, PAL_GREY_STONE, true)
+	kit_ledge_ring(ring, g + 4.45, 0.3, MN_WHITE, 0.15)
+	_strip(_ring_out(ring, 0.15), _ring_out(ring, 0.21), g + 4.75, PAL_GREY_STONE, true)
+	kit_ledge_ring(ring, g + 4.75, 0.12, PAL_PALE_CONCRETE, 0.21)
+	_strip(ring, _ring_out(ring, 0.05), g + 10.45, PAL_GREY_STONE, true)
+	kit_moulded_cornice_ring(ring, g + 10.45, 0.75, 0.44, PAL_PALE_CONCRETE, MN_WHITE, PAL_ROOF_GREY)
+	_mn_hips()
+	var a := _a
+	var b := _b
+	# The middle five bays are in two steps. Only the inner three have rails.
+	for side: float in [-1.0, 1.0]:
+		var left := -20.0 if side < 0.0 else 8.0
+		_mn_range(left, left + 12.0, 0.0, [1, 1, 1], true)
+		_mn_range(6.8 * side - 1.2, 6.8 * side + 1.2, 0.48, [1], true)
+		# Pairs of small stone and bronze plaques between the windows.
+		_kquad(side * 12.0 - 0.34, side * 12.0 + 0.34, g + 2.3, g + 2.96, 0.09, PAL_WARM_GRANITE)
+		_kquad(side * 12.0 - 0.42, side * 12.0 + 0.42, g + 1.8, g + 2.12, 0.09, PAL_BRONZE)
+	_mn_centre(1.0, 3.1, true)
+	_mn_attic()
+	_mn_portico()
+	_mn_entrance()
+	# Across the garden the two wings have five bays each, the centre its own little roof.
+	var back := MN_FRONT - b * 20.0
+	kit_front(back, back - MN_AXIS)
+	_mn_range(-20.0, -5.0, 0.0, [1, 1, 1, 1, 1])
+	_mn_range(5.0, 20.0, 0.0, [1, 1, 1, 1, 1])
+	_mn_centre(0.65, 2.85, false)
+	kit_face(-2.9)
+	kit_pediment(0.0, 5.05, g + 11.2, 1.65, MN_WHITE, PAL_ROOF_PALE, 3.55, MN_WALL.darkened(0.09), 0.22)
+	var east := MN_FRONT + a * 20.0
+	kit_front(east, east - b * 20.0)
+	_mn_range(0.0, 20.0, 0.0, [1, 1, 1, -0.45, 1])
+	# The west wall disappears behind the trees. Continue the masonry courses.
+	var west := back - a * 20.0
+	kit_front(west, west + b * 20.0)
+	kit_joints(0.0, 20.0, g + 0.42, g + 4.45, 50.0, 0.58, MN_WALL.lightened(0.08))
+	kit_shade(0.0, 20.0, g + 10.46, 0.28, MN_WALL)
+	kit_flood_wall(0.0)
+
+
+## A continuous metal skirt and four tile planes meeting a flat, grey service deck.
+func _mn_hips() -> void:
+	var g := _g
+	var eave := _rect(0.0, -10.0, 20.0, 10.0)
+	var seam := _rect(0.0, -10.0, 19.1, 9.1)
+	var deck := _rect(0.0, -10.0, 13.8, 3.75)
+	_frustum(eave, g + 11.2, seam, g + 12.0, PAL_ROOF_GREY)
+	_frustum(seam, g + 12.0, deck, g + 17.7, MN_CLAY)
+	_cap(deck, g + 17.79, PAL_ROOF_PALE.darkened(0.15))
+	_strip(deck, _ring_out(deck, 0.12), g + 17.62, PAL_ROOF_GREY, true)
+	kit_ledge_ring(deck, g + 17.62, 0.17, MN_CLAY.lightened(0.1), 0.12)
+	for side: float in [-1.0, 1.0]:
+		for u: float in [11.9, 15.9]:
+			kit_dormer(_w(u * side, -0.65), _b, g + 11.78, PAL_ROOF_DARK, MN_WHITE, PAL_GLASS_DARK, true)
+		for u: float in [9.1, 12.9, 16.7]:
+			kit_dormer(_w(u * side, -19.35), -_b, g + 11.78, PAL_ROOF_DARK, MN_WHITE, PAL_GLASS_DARK, true)
+		for v: float in [-6.4, -10.0, -13.6]:
+			kit_dormer(_w(19.35 * side, v), _a * side, g + 11.78, PAL_ROOF_DARK, MN_WHITE, PAL_GLASS_DARK, true)
+		kit_chimney(side * 11.5, -5.25, g + 15.5, 3.25, MN_WHITE, 0.8, PAL_PALE_CONCRETE)
+		for u: float in [4.6, 13.2]:
+			kit_chimney(side * u, -14.55, g + 15.6, 3.7, MN_WHITE, 0.98, PAL_PALE_CONCRETE)
+		for v: float in [-8.0, -12.1]:
+			_lbox(11.5 * side, v, 0.85, 0.32, g + 17.6, g + 18.55, PAL_PALE_CONCRETE, M_STONE, PAL_ROOF_GREY)
+		_lbox(7.2 * side, -11.6, 0.54, 0.38, g + 17.5, g + 18.25, PAL_GREY_STONE)
+		kit_pitch_rooflight(Vector3(16.85, g + 12.0 + 2.25 * 5.7 / 5.3, -10.0 + side * 2.05), Vector2(0.8, 1.05),
+				Vector2(-5.7 / 5.3, 0), PAL_PALE_CONCRETE, PAL_GLASS_STEEL)
+
+
+## Tall two-leaf windows. The joints run behind the reveals, the grilles in front.
+func _mn_range(left: float, right: float, face: float, rhythm: Array, court := false) -> void:
+	var g := _g
+	kit_face(face)
+	kit_joints(left, right, g + 0.42, g + 4.45, 50.0, 0.58, MN_WALL.lightened(0.08))
+	kit_shade(left, right, g + 10.46, 0.28, MN_WALL)
+	if court:
+		# The rhythm of the small projecting teeth continues out from the porch.
+		var teeth := roundi((right - left) / 0.48)
+		for i in teeth:
+			var c := lerpf(left, right, (i + 0.5) / teeth)
+			kit_proud_block(c - 0.11, c + 0.11, 0.22, g + 10.31, g + 10.67, MN_WHITE, -1)
+	var cols := kit_rhythm(left, right, rhythm)
+	for u in cols:
+		kit_face(face + 0.035)
+		kit_casement(u, g + 0.92, 2.87, 0.73, MN_WHITE, PAL_GLASS_DARK, Bars.CROSS, false, MN_WHITE)
+		kit_casement(u, g + 5.92, 3.34, 0.76, MN_WHITE, PAL_GLASS_NAVY, Bars.CROSS, false, MN_WHITE)
+		for y: float in [g + 0.92, g + 5.92]:
+			kit_ledge(u - 0.99, u + 0.99, y - 0.18, 0.13, PAL_GREY_GRANITE, 0.19)
+			_soffit(_rect(u, face + 0.11, 0.99, 0.115), y - 0.18, PAL_GREY_GRANITE)
+		if court:
+			kit_face(face + 0.18)
+			kit_railing(u - 0.71, u + 0.71, g + 0.92, g + 3.66, PAL_IRON, 0.29, 0.045)
+			for y: float in [6.6, 7.35, 8.62]:
+				_kquad(u - 0.69, u + 0.76, g + y, g + y + 0.065, face + 0.19, MN_WHITE)
+			_kquad(u - 0.93, u + 0.93, g + 4.96, g + 5.64, face + 0.06, MN_WHITE)
+			_kquad(u - 0.74, u + 0.74, g + 5.08, g + 5.55, face + 0.09, MN_WALL)
+
+
+func _mn_centre(face: float, bay: float, court: bool) -> void:
+	var g := _g
+	kit_face(face)
+	var axes := [-1.5 * bay, -0.5 * bay, 0.5 * bay, 1.5 * bay]
+	kit_fluted_lesenes(axes, g + 0.42, g + 9.85, 0.82, MN_WHITE, 5, 0.21)
+	for u: float in axes:
+		kit_ledge(u - 0.55, u + 0.55, g + 9.59, 0.26, MN_WHITE, 0.34)
+	for u in kit_rhythm(-1.5 * bay, 1.5 * bay, [1, 1, 1]):
+		if not court or absf(u) > 0.1:
+			kit_casement(u, g + 0.94, 2.85, 0.76, MN_WHITE, PAL_GLASS_DARK, Bars.GRID, true, MN_WHITE)
+		kit_french_balcony(u, g + 5.2, 3.98, 0.78, MN_WHITE, PAL_IRON, PAL_GLASS_DARK, MN_WHITE)
+		kit_ledge(u - 1.02, u + 1.02, g + 4.98, 0.21, MN_WHITE, 0.38)
+		_soffit(_rect(u, face + 0.17, 1.02, 0.21), g + 4.98, PAL_PALE_CONCRETE)
+		for y: float in [6.55, 7.21, 7.87, 8.53]:
+			_kquad(u - 0.71, u + 0.78, g + y, g + y + 0.07, face + 0.16, MN_WHITE)
+		for i in [-3, -1, 1, 3]:
+			_kquad(u + i * 0.19 - 0.03, u + i * 0.19 + 0.03, g + 5.3, g + 6.12, face + 0.18, PAL_IRON)
+
+
+## The fanlight belongs to the raised attic behind the porch, above the central axis.
+func _mn_attic() -> void:
+	var g := _g
+	_lbox(0.0, -0.93, 8.0, 1.47, g + 11.2, g + 12.55, MN_WALL, M_STONE, PAL_ROOF_GREY)
+	_lbox(0.0, -0.91, 8.12, 1.58, g + 12.55, g + 12.73, MN_WHITE, M_STONE, PAL_ROOF_GREY)
+	_lbox(0.0, -1.61, 5.8, 2.65, g + 11.2, g + 14.85, MN_WALL, M_STONE, PAL_ROOF_GREY)
+	kit_face(1.04)
+	kit_shade(-5.8, 5.8, g + 14.54, 0.19, MN_WALL)
+	for i in range(-12, 13):
+		var u := i * 0.44
+		kit_proud_block(u - 0.1, u + 0.1, 0.24, g + 14.32, g + 14.56, MN_WHITE, -1)
+	kit_ledge(-5.98, 5.98, g + 14.56, 0.22, MN_WHITE, 0.36)
+	_soffit(_rect(0.0, 1.2, 5.98, 0.2), g + 14.56, PAL_PALE_CONCRETE)
+	kit_round_window(_w(0.0, 1.04), _a, _b, g + 12.37, g + 12.43, 1.7, MN_WHITE, PAL_GLASS_STEEL, 0.17)
+	for i in range(1, 6):
+		var angle := i * PI / 6.0
+		_kdiag(0.2 * cos(angle), g + 12.43 + 0.2 * sin(angle),
+				1.67 * cos(angle), g + 12.43 + 1.67 * sin(angle), 0.045, 1.17, MN_WHITE)
+
+
+func _mn_portico() -> void:
+	var g := _g
+	kit_flood_wall(11.75)
+	_lbox(0.0, 3.72, 5.56, 2.79, g - 0.5, g + 0.18, PAL_WARM_GRANITE, M_STONE, PAL_PALE_CONCRETE)
+	var axes := kit_colonnade(-4.65, 4.65, 4, 5.6, g + 0.18, g + 9.85, MN_WHITE, 0.53, Order.FLUTED_CORINTHIAN)
+	for u in axes:
+		_collide(_rect(u, 5.6, 0.71, 0.71))
+	# The open portico has a visible ceiling and deep returns under the raking cornices.
+	_soffit(_rect(0.0, 3.68, 5.54, 2.79), g + 9.85, PAL_PALE_CONCRETE)
+	_lbox(0.0, 3.68, 5.54, 2.79, g + 9.85, g + 10.32, MN_WHITE)
+	_lbox(0.0, 3.63, 5.41, 2.73, g + 10.32, g + 11.37, MN_WALL)
+	_lbox(0.0, 3.64, 5.64, 2.96, g + 11.37, g + 11.75, MN_WHITE)
+	_soffit(_rect(0.0, 3.64, 5.64, 2.96), g + 11.37, PAL_PALE_CONCRETE)
+	kit_face(1.0)
+	kit_pediment(0.0, 5.64, g + 11.75, 1.95, MN_WHITE, PAL_ROOF_PALE, 5.6, PAL_WARM_GRANITE, 0.25)
+	_ktri(-3.38, g + 12.15, 3.38, g + 12.15, 0.0, g + 13.32, 6.66, MN_WALL)
+	kit_face(6.36)
+	kit_ledge(-5.42, 5.42, g + 10.47, 0.13, MN_WHITE, 0.12)
+	kit_shade(-5.41, 5.41, g + 11.37, 0.38, MN_WALL)
+	for i in range(-12, 13):
+		var u := i * 0.42
+		kit_proud_block(u - 0.11, u + 0.11, 0.19, g + 11.1, g + 11.37, MN_WHITE, -1)
+	kit_face(6.6)
+	for i in range(-10, 11):
+		var u := i * 0.4
+		var y := g + 13.48 - absf(u) * 1.95 / 5.64
+		kit_proud_block(u - 0.1, u + 0.1, 0.17, y - 0.17, y, MN_WHITE, 1)
+		_soffit(_rect(u, 6.685, 0.1, 0.085), y - 0.17, PAL_PALE_CONCRETE)
+	kit_flood_wall(11.2)
+
+
+func _mn_entrance() -> void:
+	var g := _g
+	kit_face(1.0)
+	# The 12 cm plinth already caps the first strip at the same height.
+	_lbox(0.0, 1.41, 1.28, 0.29, g + 0.18, g + 0.42, PAL_WARM_GRANITE, M_STONE, PAL_PALE_CONCRETE)
+	kit_door(0.0, g + 0.42, 3.38, 0.97, MN_WHITE, PAL_OAK)
+	for side: float in [-1.0, 1.0]:
+		var u := 0.47 * side
+		_kquad(u - 0.43, u + 0.43, g + 0.42, g + 3.74, 1.09, MN_OAK)
+		for span: Vector2 in [Vector2(0.46, 1.05), Vector2(1.22, 2.76), Vector2(2.94, 3.57)]:
+			_kquad(u - 0.34, u + 0.34, g + span.x, g + span.y, 1.12, PAL_OAK)
+			_kquad(u - 0.28, u + 0.28, g + span.x + 0.06, g + span.y - 0.06, 1.15, MN_OAK.lightened(0.09))
+		_lbox(1.09 * side, 1.06, 0.12, 0.11, g + 0.18, g + 3.8, MN_WHITE)
+		_lbox(0.12 * side, 1.16, 0.04, 0.05, g + 1.45, g + 1.82, PAL_GOLD)
+		# The flags stand in the court, well below the roofline.
+		var pole := side * 7.9
+		_lbox(pole, 4.4, 0.24, 0.24, g - 0.45, g + 0.31, PAL_WARM_GRANITE)
+		_lbox(pole, 4.4, 0.055, 0.055, g + 0.31, g + 7.75, MN_WHITE)
+		var colours := [PAL_IRON, PAL_GOLD, PAL_SIGNAL_RED] if side < 0.0 else [Color("#294c96")]
+		var w := 1.95 / colours.size()
+		for i in colours.size():
+			var x := pole - w * (i + 0.5)
+			_lbox(x, 4.4, w * 0.5, 0.045, g + 6.28, g + 7.61, colours[i])
+			_soffit(_rect(x, 4.4, w * 0.5, 0.045), g + 6.28, colours[i])
+	# Pendant over the axis of the door, recessed in the porch.
+	_lbox(0.0, 3.45, 0.045, 0.045, g + 8.87, g + 9.85, PAL_IRON)
+	_lbox(0.0, 3.45, 0.36, 0.36, g + 8.72, g + 8.87, PAL_IRON)
+	_soffit(_rect(0.0, 3.45, 0.36, 0.36), g + 8.72, PAL_IRON)
+	_lbox(0.0, 3.45, 0.23, 0.23, g + 8.03, g + 8.72, BANK_WARM, M_LAMP)
+	_lbox(0.0, 3.45, 0.28, 0.28, g + 7.92, g + 8.03, PAL_IRON)
+	_soffit(_rect(0.0, 3.45, 0.28, 0.28), g + 7.92, PAL_IRON)

@@ -4351,6 +4351,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"gielda":
 				_mark_zone(s)
 				_run(&"_build_gielda", [s])
+			"mniszchow":
+				_run(&"_build_mniszchow", [s])
 			"bankowy_east":
 				_run(&"_build_bankowy_east", [s])
 			"filharmonia":
