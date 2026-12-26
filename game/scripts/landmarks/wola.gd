@@ -1310,7 +1310,7 @@ func _find_mpw() -> void:
 ## (alpha 0) leaves the rim alone (a blind arch).
 func _mpw_win(at: Vector2, along: Vector2, out: Vector2, hw: float, sill: float, spring: float, glass: Color,
 		rim := MPW_BAND) -> void:
-	_arch_panel(at, along, out, hw + 0.25, _g + sill - 0.2, _g + spring, rim, 0.04, M_STONE)
+	_arch_panel(at, along, out, hw + 0.25, _g + sill - 0.2, _g + spring, rim, 0.04, M_STONE_FLOOD if rim == MPW_BAND else M_STONE)
 	if glass.a > 0.0:
 		_arch_panel(at, along, out, hw, _g + sill, _g + spring, glass, 0.08, M_GLASS)
 
@@ -1319,7 +1319,8 @@ func _mpw_win(at: Vector2, along: Vector2, out: Vector2, hw: float, sill: float,
 func _mpw_block(b: Array) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	_prism(_mpw_rect(b[0], b[1], b[2], b[3]), g - 0.6, g + float(b[4]), MPW_BRICK, none, M_STONE, M_STONE)
+	# The brick stands in a low warm wash after dusk (Commons night photo from Grzybowska).
+	_prism(_mpw_rect(b[0], b[1], b[2], b[3]), g - 0.6, g + float(b[4]), MPW_BRICK, none, M_STONE_FLOOD, M_STONE)
 	_prism(_mpw_rect(b[0], b[1], b[2], b[3]), g + float(b[4]), g + float(b[5]), MPW_CREAM, MPW_FLAT, M_STONE, M_STONE)
 
 
@@ -1383,13 +1384,13 @@ func _build_mpw(site: Dictionary) -> void:
 		# F's look check (2026-11-03): deeper arches. A wide brick archivolt, then a dark reveal
 		# round the window, between piers that stand out 0.6 m.
 		# The reveal is the window's rim here: layers 2.5 cm apart so none of them flickers.
-		_arch_panel(at, south, -east, 1.75, g + 5.8, g + 9.4, MPW_BAND, 0.025, M_STONE)
+		_arch_panel(at, south, -east, 1.75, g + 5.8, g + 9.4, MPW_BAND, 0.025, M_STONE_FLOOD)
 		_arch_panel(at, south, -east, 1.5, g + 6.0, g + 9.4, MPW_BAND.darkened(0.45), 0.05, M_STONE)
 		if i == 3:
 			_arch_panel(at, south, -east, 1.2, g + 6.2, g + 9.4, MPW_CREAM, 0.075, M_STONE)
 		else:
 			_arch_panel(at, south, -east, 1.2, g + 6.2, g + 9.4, MPW_GLASS, 0.08, M_GLASS)
-		_arch_panel(at, south, -east, 1.4, g + 0.6, g + 2.3, MPW_BAND, 0.04, M_STONE)
+		_arch_panel(at, south, -east, 1.4, g + 0.6, g + 2.3, MPW_BAND, 0.04, M_STONE_FLOOD)
 		for s: float in [-0.7, 0.7]:
 			_arch_panel(_w(0.0, v + s), south, -east, 0.42, g + 0.8, g + 2.3, MPW_GLASS, 0.08, M_GLASS)
 		_mpw_win(at, south, -east, 0.4, 4.0, 4.8, MPW_GLASS)
@@ -1397,7 +1398,7 @@ func _build_mpw(site: Dictionary) -> void:
 		var v := 11.8 + 4.6 * i
 		if v < 12.3:
 			continue
-		_prism(_mpw_rect(-0.6, 0.0, v - 0.35, v + 0.35), g - 0.6, g + 14.0, MPW_BRICK, Color(0, 0, 0, 0), M_STONE, M_STONE)
+		_prism(_mpw_rect(-0.6, 0.0, v - 0.35, v + 0.35), g - 0.6, g + 14.0, MPW_BRICK, Color(0, 0, 0, 0), M_STONE_FLOOD, M_STONE)
 	_wall(_w(-0.05, 12.0), _w(-0.05, 63.5), g + 12.2, g + 13.6, -east, MPW_CREAM)
 	# W2's yard side to the gravel court: tall windows.
 	for v: float in [47.0, 51.6, 56.2, 60.8]:
@@ -1525,6 +1526,7 @@ func _mpw_tower() -> void:
 		[Vector2(-1.5, -0.6), Vector2(-0.8, -2.1), 0.07], [Vector2(-0.8, -2.1), Vector2(0.0, -1.0), 0.1],
 		[Vector2(0.0, -1.0), Vector2(0.8, -2.1), 0.07], [Vector2(0.8, -2.1), Vector2(1.5, -0.6), 0.1],
 	]
+	_mode = M_STONE_LIT # the sign is lit at night, the shaft behind it stays dark
 	for st_: Array in strokes:
 		var p: Vector2 = st_[0] * 1.3
 		var q: Vector2 = st_[1] * 1.3
@@ -1536,6 +1538,7 @@ func _mpw_tower() -> void:
 		var b := q + ext
 		_quad(face.call(a.x + side.x, 20.0 + a.y + side.y, pr), face.call(b.x + side.x, 20.0 + b.y + side.y, pr),
 				face.call(b.x - side.x, 20.0 + b.y - side.y, pr), face.call(a.x - side.x, 20.0 + a.y - side.y, pr), n3, MPW_WHITE)
+	_mode = M_STONE
 	# the platform on its cantilever, the mesh rail, the cabin, the light under it, the flag
 	var pu0 := u0 - 2.0
 	var pv1 := v1 + 1.0
@@ -1568,7 +1571,7 @@ func _mpw_office_block() -> void:
 	var ring := _mpw_office()
 	_g = _ground_under(ring)
 	var g := _g
-	_prism(ring, g - 0.6, g + 12.5, MPW_BRICK, Color(0, 0, 0, 0), M_STONE, M_STONE)
+	_prism(ring, g - 0.6, g + 12.5, MPW_BRICK, Color(0, 0, 0, 0), M_STONE_FLOOD, M_STONE)
 	_hip(0.0, 0.0, 11.3, 6.9, g + 12.5, 4.5, MPW_TILE)
 	for side: Array in [[11.0, 6.6, _b, _a], [11.0, -6.6, -_b, _a], [6.6, 11.0, _a, _b], [6.6, -11.0, -_a, _b]]:
 		var half: float = side[0]
@@ -2294,8 +2297,9 @@ func _noho_frame(f: Array) -> void:
 		cu = (cu0 + u1) * 0.5
 		hu = (u1 - cu0) * 0.5
 		if n < glazed:
-			# closed in: a dark glazed box set 0.6 m in from the slab's edge
-			_lbox(cu, cv, hu - 0.6, hv - 0.6, bottom, top, NOHO_GLASS, M_GLASS, none)
+			# closed in: a dark glazed box set 0.6 m in from the slab's edge; nobody lives there yet, so
+			# its panes carry the last rank and stay dark all night
+			_lbox(cu, cv, hu - 0.6, hv - 0.6, bottom, top, NOHO_GLASS, pack_pane(1, 0.99, 0.75), none)
 		# columns round the edge, 0.5 m in (behind the glass and the scaffolding they don't show)
 		if n < glazed:
 			continue

@@ -89,8 +89,11 @@ and the Wall of Remembrance. The brick fence on Przyokopowa (1.2 m wall, cream c
 every 6.5 m with tile caps, black railing to 2.35 m) runs 3 m out from the west wall from z 155
 to 235 and from 114 to 142; the black steel gate between z 148 and 155. The Tobruk is a low
 concrete shell at OSM's spot (-2926, 117) (*photo check*: the museum's own bunker may stand
-elsewhere in the park). Night: the windows (M_GLASS), the blue-white light under the tower's
-platform (M_LAMP).
+elsewhere in the park). Night (11.jpg, the Commons evening photo from Grzybowska):
+the brick of the street leg and of the office block stands in a low warm wash from the ground
+(M_STONE_FLOOD; the photo's red light belongs to one event and is not copied), the cream attics
+and the halls stay dark, the Kotwica on the shaft is lit (M_STONE_LIT), the blue-white light under
+the tower's platform (M_LAMP), the windows (M_GLASS).
 
 ## 7. Detail level and budget
 

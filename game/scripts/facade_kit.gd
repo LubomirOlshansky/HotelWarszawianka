@@ -1390,6 +1390,7 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_face = 0.0
 	_flat = 0.0
 	_flat_warm = false
+	_flat_dark = 0.0
 	_front_w = from.distance_to(to)
 	return _front_w
 
@@ -2187,15 +2188,19 @@ const KIT_SHADE := Color("#1d2126")
 ## How wide a flat is for the night lights (`kit_flat`): 0 lights every window by itself.
 var _flat := 0.0
 var _flat_warm := false
+var _flat_dark := 0.0
 
 
 ## Says how wide one flat is along the current front (metres; 0 = every window by itself): the
 ## windows of one flat on one floor then share their night light, on or off together in one room
 ## colour, as lived-in blocks really light up. Warm flats can use the pale amber tone throughout.
+## `dark` keeps that share of the flats that would light up unlit: a house glazed from wall to wall
+## (19. Dzielnica) otherwise glows as one lamp, since each lit pane is a whole room wide.
 ## Costs nothing. `kit_front` resets it.
-func kit_flat(width: float, warm_only := false) -> void:
+func kit_flat(width: float, warm_only := false, dark := 0.0) -> void:
 	_flat = maxf(width, 0.0)
 	_flat_warm = warm_only
+	_flat_dark = clampf(dark, 0.0, 1.0)
 
 
 ## A pane's material at u, y on the current front, by flat when `kit_flat` is set.
@@ -2206,7 +2211,7 @@ func _lit_flat(u: float, y: float, bay_width := 1.6) -> float:
 	if not _flat_warm or int(mode) != int(M_PANE):
 		return mode
 	var pane := unpack_pane(mode)
-	return pack_pane(int(pane.x), pane.y, 0.70)
+	return pack_pane(int(pane.x), lerpf(_flat_dark, 1.0, pane.y), 0.70)
 
 
 ## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key

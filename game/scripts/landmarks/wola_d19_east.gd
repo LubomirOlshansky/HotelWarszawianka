@@ -241,7 +241,7 @@ func _d19e_lean(u0: float, u1: float, base: float, top: float, wall: Color) -> v
 	if rows < 1 or u1 - u0 < 2.4 or top - base < 2.4:
 		return
 	kit_night("flats_warm")
-	kit_flat(6.3, true) # Profile: flats_warm
+	kit_flat(6.3, true, 0.45 if wall in [H08_FRAME, H12_FRAME] else 0.0) # Profile: flats_warm
 	var dark := wall in [H08_FRAME, H12_FRAME]
 	var glass: Color = {H08_FRAME: H08_GLASS, H12_FRAME: H12_GLASS, H04_STONE: H04_GLASS}.get(wall, H03_GLASS)
 	var n := maxi(1, roundi((u1 - u0 - 0.7) / (3.3 if dark else 2.75)))
