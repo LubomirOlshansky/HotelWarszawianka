@@ -678,7 +678,8 @@ func _opening_road_frame(dt: float) -> void:
 		_opening_fail("the map tip came before Kebabulo's call")
 		return
 	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
-			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
+			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY) \
+			and m.hud._call_t > m.hud.INVITE_GRACE:  # a press in the first instant counts for nothing
 		if m.hud._kmh < 50:
 			_opening_fail("ring presented below a HUD speed of 50 km/h")
 			return
