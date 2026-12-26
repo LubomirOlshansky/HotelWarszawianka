@@ -136,6 +136,7 @@ func _process(dt: float) -> void:
 	_place(tl)
 	_stand_man()
 	_drive_ambulance(tl)
+	_searchlight(tl)
 	_camera(tl)
 
 
@@ -277,9 +278,10 @@ func _drive_ambulance(tl: float) -> void:
 		mm.use_custom_data = true
 		mm.mesh = Models.police_mesh()
 		mm.instance_count = 1
-		var c := Models.AMBULANCE_YELLOW
+		var c := Models.POLICE_SILVER if bool(k.get("police", false)) else Models.AMBULANCE_YELLOW
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
-		mm.set_instance_custom_data(0, Color(c.r, c.g, c.b, 2.0 + 4.0 * SIREN_ON))
+		# 8.0: the patrol car shape with its light bar on (film_cast.gd SIREN); the other value is the ambulance.
+		mm.set_instance_custom_data(0, Color(c.r, c.g, c.b, 8.0 if bool(k.get("police", false)) else 2.0 + 4.0 * SIREN_ON))
 		_amb = MultiMeshInstance3D.new()
 		_amb.multimesh = mm
 		_amb.material_override = Models.material()
@@ -306,6 +308,53 @@ func _drive_ambulance(tl: float) -> void:
 	var on := fmod(maxf(tl, 0.0) * 2.5, 1.0) < 0.5
 	_amb_lights[0].light_energy = 5.0 if on else 0.0
 	_amb_lights[1].light_energy = 0.0 if on else 5.0
+
+
+## The helicopter's searchlight ("search": {"h": m up, "off": [x, z] m from the car, "sway": m}): a spot and the
+## faint cone of its beam in the wet air, sweeping round the car. "dark": the car waits with its lamps out.
+var _search: SpotLight3D = null
+var _cone: MeshInstance3D = null
+func _searchlight(tl: float) -> void:
+	if bool(_take.get("dark", false)):
+		_beams.visible = false
+		_spot.visible = false
+	if not _take.has("search"):
+		return
+	var k: Dictionary = _take["search"]
+	var h := float(k.get("h", 34.0))
+	if _search == null:
+		_search = SpotLight3D.new()
+		_search.light_color = Color("#d8e6ff")
+		_search.spot_range = h * 1.8
+		_search.spot_angle = 9.0
+		_search.spot_attenuation = 0.3
+		_search.light_energy = float(k.get("energy", 14.0))
+		add_child(_search)
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.35
+		mesh.bottom_radius = 4.6
+		mesh.height = 1.0
+		mesh.radial_segments = 48
+		mesh.cap_top = false
+		mesh.cap_bottom = false
+		var shader := Shader.new()
+		shader.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never;\nvoid fragment() {\n\tfloat rim = pow(abs(dot(normalize(NORMAL), VIEW)), 1.6);\n\tALBEDO = vec3(0.55, 0.66, 0.9) * rim * mix(0.16, 0.035, UV.y * 2.0);\n}\n"
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		_cone = MeshInstance3D.new()
+		_cone.mesh = mesh
+		_cone.material_override = mat
+		_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_cone)
+	var sway := float(k.get("sway", 4.0))
+	var off: Array = k.get("off", [14.0, -8.0])
+	var aim := _car.global_position + Vector3(sin(tl * 2.1) * sway, 0.0, cos(tl * 1.4) * sway * 0.6)
+	var from := _car.global_position + Vector3(float(off[0]), h, float(off[1]))
+	_search.look_at_from_position(from, aim, Vector3.UP)
+	var down := aim - from
+	var y := -down.normalized()
+	var x := y.cross(Vector3.FORWARD).normalized()
+	_cone.global_transform = Transform3D(Basis(x, y * down.length(), x.cross(y)), from + down * 0.5)
 
 
 var _man: Node3D = null
