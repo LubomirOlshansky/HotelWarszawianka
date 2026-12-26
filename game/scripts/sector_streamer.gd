@@ -150,11 +150,11 @@ var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
-## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0053 cut the big
-## meshes in smaller ones: about as many bytes a frame as one was), or URGENT_PIECES while a sector in the
+## Pieces the worker loads before it waits at the gate: CALM_PIECES (three since chunked_surface.gd HEAVY cut the big
+## meshes in smaller ones: fewer bytes a frame than one big one was), or URGENT_PIECES while a sector in the
 ## view isn't in yet (its proxy shows: better a busier frame than a longer gap).
-const CALM_PIECES := 2
-const URGENT_PIECES := 6
+const CALM_PIECES := 3
+const URGENT_PIECES := 8
 var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).

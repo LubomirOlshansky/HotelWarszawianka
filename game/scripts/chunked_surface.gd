@@ -21,9 +21,13 @@ const PER_SECTOR := 4
 ## would double the city's meshes (3,000 against 1,800) to save 3 % of the triangles sent.
 const WHOLE := 256.0
 const LIGHT := 10000
-## A tile with more than HEAVY triangles (a Christmas market, a square with its tactile paving) is cut once more, into
-## quarters: the driving view shows about a fifth of a tile, and these few send most of the triangles near them.
-const HEAVY := 16000
+## A block or tile with more than HEAVY triangles is halved both ways, and so on down to CELL m: the driving view is
+## about 40 m wide, so of a dense 128 m tile it shows a tenth. Most squares stay whole; the few dense ones (the
+## Christmas market, the Palace, a square's tactile paving) sent most of the triangles, and cutting only them
+## costs about five draws a view for half of the triangles (2026-12-26). Fewer than 6000 would cut the sent triangles by
+## another quarter, for 1,700 more meshes to load.
+const HEAVY := 6000
+const CELL := 32.0
 
 ## Loop 3c: the tile keys kept (empty: all of them); `none` keeps nothing (the roof pass).
 var only := Rect2i()
@@ -135,7 +139,7 @@ func meshes(indexed := false) -> Array[ArrayMesh]:
 		if int(block[1]) <= LIGHT * 3:
 			tiles = [_joined(tiles)]
 		if indexed:
-			tiles = _cut_heavy(tiles)
+			tiles = cut_heavy(tiles)
 		for arrays: Array in tiles:
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, index_arrays(arrays) if indexed else arrays)
@@ -143,29 +147,52 @@ func meshes(indexed := false) -> Array[ArrayMesh]:
 	return out
 
 
-## `tiles` (plain triangles) with each one over HEAVY triangles in up to four parts, by the quarter its triangles' centres
-## lie in; every triangle stays in exactly one.
-static func _cut_heavy(tiles: Array) -> Array:
+## `tiles` (plain triangles) with each one over HEAVY triangles in smaller squares of the map (HEAVY, CELL), by where
+## its triangles' centres lie; every triangle stays in exactly one, in its order. Also for a mesh built elsewhere.
+static func cut_heavy(tiles: Array) -> Array:
 	var out := []
 	for arrays: Array in tiles:
 		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		if v.size() <= HEAVY * 3:
 			out.append(arrays)
 			continue
-		var parts := {}  # quarter -> its corners' places in `arrays`
+		var cells := {}  # CELL square -> its corners' places in `arrays`
 		for i in range(0, v.size(), 3):
 			var c := (v[i] + v[i + 1] + v[i + 2]) / 3.0
-			var key := Vector2i(floori(c.x * 2.0 / TILE), floori(c.z * 2.0 / TILE))
-			if not parts.has(key):
-				parts[key] = PackedInt32Array()
-			var part: Variant = parts[key]  # a cast or a typed variable would fill a copy
+			var key := Vector2i(floori(c.x / CELL), floori(c.z / CELL))
+			if not cells.has(key):
+				cells[key] = PackedInt32Array()
+			var cell: Variant = cells[key]  # a cast or a typed variable would fill a copy
 			for k in 3:
-				part.append(i + k)
-		for at: PackedInt32Array in parts.values():
+				cell.append(i + k)
+		for at: PackedInt32Array in _squares(cells, roundi(WHOLE / CELL)):
 			var cut := arrays.duplicate()
 			for a in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
-				cut[a] = _picked(arrays[a], at)
+				if arrays[a] != null:
+					cut[a] = _picked(arrays[a], at)
 			out.append(cut)
+	return out
+
+
+## The `cells` joined into the largest squares, from `side` cells down to one, that hold at most HEAVY triangles (one
+## cell may hold more); each square is its corners' places.
+static func _squares(cells: Dictionary, side: int) -> Array[PackedInt32Array]:
+	var squares := {}
+	for key: Vector2i in cells:
+		var at := Vector2i(floori(key.x / float(side)), floori(key.y / float(side)))
+		if not squares.has(at):
+			squares[at] = {}
+		squares[at][key] = cells[key]
+	var out: Array[PackedInt32Array] = []
+	for square: Dictionary in squares.values():
+		var all := PackedInt32Array()
+		for part: PackedInt32Array in square.values():
+			all.append_array(part)
+		if side > 1 and all.size() > HEAVY * 3:
+			out.append_array(_squares(square, side / 2))
+			continue
+		all.sort()
+		out.append(all)
 	return out
 
 
