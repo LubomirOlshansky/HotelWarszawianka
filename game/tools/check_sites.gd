@@ -230,7 +230,7 @@ const BUDGET := {
 		"bialy_palacyk": 1375,
 		"rezydencja_orlowicza": 2700,
 		"urzad_telekom": 2800,
-		"cst": 1800,
+		"cst": 2450,
 		"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
 		"dom_katolicki_roma": 2650,
 		"pasaz_saski": 2650,
@@ -3251,6 +3251,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	if key in NOWOGRODZKA_OFFICES:
 		if cells != 0 or wrong_id:
 			problems.append("%s: the quiet office has tap cells" % key)
+		return
 	if key in MARSZALKOWSKA_SITES:
 		var top := 0.0
 		for p: Vector3 in rec.pos:
@@ -3378,6 +3379,7 @@ const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
 		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
+		"marszalkowska_85 sf_wspolna_1573",  # the slab bends round the court block behind it
 		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
 
 

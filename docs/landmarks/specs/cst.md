@@ -52,13 +52,13 @@ the courtyard side. Put one narrow-window ribbon on the setback floor,
 with a blind end after the run. The closest orbit gives the finer spacing.
 The tree and street-wall occlusion make the street bay count provisional.
 
-On the tower shaft, the brown panels carry nineteen upper window rows
-over two base levels. Read the closely spaced eight-column brown face
-in the obliques as `[-0.8, 1, 1, 1, 1, 1, 1, 1, 1, -0.55]`.
-The shaded service returns have two narrow stacks and a broad blind
-strip, in `[-0.55, 1, 1, -4.8]` and its reverse. The tower's high
-windows use one quad per pane so they follow the same office schedule
-as the glass slab. At the base, the larger fields use
+On the tower shaft (redone 2026-12-26 from the oblique view), the two brown
+faces carry nineteen upper window rows over two base levels, ten columns wide,
+with an ochre band under each row and eleven pale mullions from top to bottom.
+The two concrete faces have one tall strip of small dark panes about a third of
+the way in, then five vertical seams between the cast panels. A pale band closes
+the top. The tower's high windows use one quad per pane so they follow the same
+office schedule as the glass slab. At the base, the larger fields use
 `[-1, 1, 1, 1, 1, -1]`. Put the warm lobby at the sheltered
 tower door facing the yard.
 
@@ -75,8 +75,8 @@ LoD2 step visible in the map survey. The antenna cluster is a later detail.
 
 Use pale concrete wall `#c5c4bd`, muted red-brown accents `#925d4f`
 and light cool-grey frames `#e0e3e5`. The glass is blue-grey.
-Use brown `#816962` on the tower panel faces and slate grey `#83848a`
-on the tall service face. Roofs are `#565a63` and `#97938a`.
+Use brown `#96664f` with ochre bands `#b5835c` on the tower panel faces and
+concrete `#999ea1` on the two tall service faces. Roofs are `#565a63` and `#97938a`.
 Use M_STONE for the shell and M_PANE for both the slab and tower glazing.
 
 ## 6. Ground
@@ -103,15 +103,16 @@ By day and in rain: The west and south tower faces take warm low sun while the l
 
 ## 8. Detail level and budget
 
-L2, triangle budget 1800, set from the pre-build estimate of 1618.
-Counting both end mullions gives 259 panes and 38 mullions, for 1624
-triangles in the current plan. The base allowance covers the shell, tower panes, bridge, roof volumes and
+L2, triangle budget 2450. The 2026-12-26 refit of the tower measures 2,366: the ten-column panel
+faces, the four-pane strips, seams and roof units add 600 to the first build. In the first build,
+counting both end mullions gives 259 panes and 38 mullions, for 1624
+triangles. The base allowance covers the shell, tower panes, bridge, roof volumes and
 two aviation lights and lobby glass. Use the massing turntable and
 reference sheet first. After sign-off, use day, dusk, night and
 dead-of-night facade closeups.
 
 ```sh
-python3 -I tools/facade_budget.py curtain:1:297 ribbon:1:38 lesenes:1:37 casement:32 shade:6 --base=670 --budget=1800
+python3 -I tools/facade_budget.py curtain:1:297 ribbon:1:38 lesenes:1:37 casement:32 shade:6 --base=670 --budget=2450
 ```
 
 ## 9. Parts table

@@ -540,7 +540,7 @@ const BUDGET := {
 	"bialy_palacyk": 1375,
 	"rezydencja_orlowicza": 2700,
 	"urzad_telekom": 2800,
-	"cst": 1800,
+	"cst": 2450,
 	"dom_katolicki_roma": 2650,
 	"pasaz_saski": 2650,
 	"saski_park": 2700,

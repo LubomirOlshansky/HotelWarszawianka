@@ -15077,7 +15077,9 @@ const CST_FRAME := Color("#e0e3e5")
 const CST_GLASS := Color("#54728b")
 const CST_DECK := Color("#565a63")
 const CST_UPPER_DECK := Color("#97938a")
-const CST_SHAFT := Color("#816962")
+const CST_SHAFT := Color("#96664f")
+const CST_SPANDREL := Color("#b5835c")
+const CST_CONCRETE := Color("#999ea1")
 const CST_SERVICE_FACE := Color("#83848a")
 const CST_LINK := [-46.3, 15.55, -43.0, 15.55, -43.0, 34.6, -46.3, 34.6]
 
@@ -15208,11 +15210,17 @@ func _build_cst(site: Dictionary) -> void:
 	for i in tower.size():
 		var a := tower[i]
 		var b := tower[(i + 1) % tower.size()]
-		var wall := CST_SHAFT if i == 0 or i == 1 else CST_SERVICE_FACE
+		var wall := CST_SHAFT if i == 0 or i == 1 else CST_CONCRETE
 		_wall(a, b, _g - 1.2, _g + 73.0, _out(tower, a, b), wall)
 	_cap(tower, _g + 73.0, CST_DECK)
 	var service_roof := _telekom_plan([-46.8, 39.2, -26.1, 39.2, -26.1, 65.6, -46.8, 65.6])
-	_prism(service_roof, _g + 73.0, _g + 78.0, CST_SERVICE_FACE, CST_DECK)
+	_prism(service_roof, _g + 73.0, _g + 78.0, CST_CONCRETE, CST_DECK)
+	for unit: Array in [
+		[-43.6, 43.4, 3.4, 5.2, 0.9], [-38.2, 42.6, 1.6, 9.8, 0.7], [-33.4, 44.0, 2.6, 2.6, 1.3],
+		[-43.0, 53.6, 5.0, 2.2, 0.8], [-34.6, 55.0, 4.4, 1.5, 0.7], [-34.6, 58.4, 4.4, 1.5, 0.7],
+	]:
+		_prism(_telekom_plan([unit[0], unit[1], unit[0] + unit[2], unit[1], unit[0] + unit[2], unit[1] + unit[3],
+				unit[0], unit[1] + unit[3]]), _g + 78.0, _g + 78.0 + unit[4], CST_SERVICE_FACE, CST_WALL.darkened(0.12))
 	var points: Array[Vector3] = []
 	for at: Vector2 in [_telekom_point(-46.0, 40.0), _telekom_point(-26.9, 64.8)]:
 		points.append(Vector3(at.x, _g + 78.27, at.y))
@@ -15407,8 +15415,14 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 		var w := kit_front_out(a, b, _out(tower, a, b))
 		kit_night("office_rows")
 		if i < 2:
-			var cols := kit_rhythm(0.28, w - 0.28, [-0.8, 1, 1, 1, 1, 1, 1, 1, 1, -0.55])
-			kit_panes(cols, rows, 2.38, 1.98, CST_GLASS.darkened(0.2))
+			# The panel face: an ochre band under each row of windows, pale mullions from top to bottom.
+			var cols := kit_rhythm(0.9, w - 0.9, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+			for y: float in rows:
+				kit_shade(0.9, w - 0.9, y - 0.12, 1.02, CST_SPANDREL.lightened(0.5))
+			kit_panes(cols, rows, (w - 1.8) / 10.0 - 0.72, 1.98, CST_GLASS.darkened(0.32), 0.06)
+			kit_face(0.08)
+			kit_lesenes(0.9 - 0.11, w - 0.9 + 0.11, _g + 7.2, _g + 71.9, 11, CST_CONCRETE.lightened(0.12), 0.22)
+			kit_face(0.0)
 			var base := kit_rhythm(0.28, w - 0.28, [-1, 1, 1, 1, 1, -1])
 			kit_casements(base, [_g + 4.25], 1.81, 1.42, CST_FRAME.darkened(0.34),
 					CST_GLASS.darkened(0.17), Bars.NONE, false)
@@ -15420,8 +15434,24 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 						CST_GLASS.darkened(0.19), Bars.NONE, false)
 			kit_shade(0.12, w - 0.12, _g + 7.06, 0.23, CST_SHAFT)
 		else:
-			var strip := kit_rhythm(0.22, w - 0.22, [-0.55, 1, 1, -4.8] if i == 2 else [-4.8, 1, 1, -0.55])
-			kit_panes(strip, rows, 1.62, 2.08, CST_GLASS.darkened(0.31))
+			# The concrete face: one tall strip of small dark panes, then seams between the cast panels.
+			var side := 1.0 if i == 2 else -1.0
+			var from := 0.0 if i == 2 else w
+			var mid := from + side * w * 0.305
+			kit_shade(mid - 2.15, mid + 2.15, _g + 71.6, 66.0, CST_CONCRETE.darkened(0.2))
+			var strip := [mid - 1.02, mid + 1.02]
+			var panes := []
+			for y: float in rows:
+				panes.append(y - 0.75)
+				panes.append(y + 0.95)
+			kit_panes(strip, panes, 1.76, 1.42, CST_GLASS.darkened(0.45), 0.06)
+			for seam: float in [0.445, 0.545, 0.725, 0.82, 0.905]:
+				var u := from + side * w * seam
+				kit_shade(u - 0.3, u + 0.3, _g + 71.6, 70.4, CST_CONCRETE.darkened(0.12))
+			for row in range(1, 10):
+				kit_shade(0.1, w - 0.1, _g + row * 7.1, 0.16, CST_CONCRETE.lightened(0.06), 0.02)
+		# The pale concrete band round the top ties the two pairs of faces together.
+		kit_ledge(0.0, w, _g + 71.9, 1.5, CST_CONCRETE.lightened(0.1), 0.12)
 
 
 # --- Dom Katolicki Roma, Nowogrodzka 49 -----------------------------------------------------
