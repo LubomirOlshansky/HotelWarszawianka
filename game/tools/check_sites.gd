@@ -251,8 +251,8 @@ const BUDGET := {
 		"kam_brenkina": 1480, "kam_trachtenberga": 825,
 		"jp2_wschod": 7600,
 		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
-## The Królewska edge's skins: key -> a point in a building the skin must cover.
-const SKINNED := {"departament": Vector2(-596.0, -702.0)}
+## Kept skins: key -> a point in a building the skin must cover.
+const SKINNED := {"foksal": Vector2(-161.4, 60.1)}
 ## Words no card may hold (the hotel's real brand and name).
 const DENY := ["sofitel", "victoria"]
 const MAX_LINE := 70
@@ -3437,7 +3437,7 @@ func _check_block_overlaps(marks) -> void:
 			counts["block"], counts["fronts"], counts["site"], DRESSES_BLOCK.size(), NESTED.size()])
 
 
-## The Królewska edge: each skin site is found, gives the building at its point its own colours
+## Each skin site is found, gives the building at its point its own colours
 ## and mode, and has a card when it is on the picking grid.
 func _check_skins(marks, data: Dictionary) -> void:
 	for key: String in SKINNED:
