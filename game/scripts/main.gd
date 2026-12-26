@@ -3853,7 +3853,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
 	activities.opening_caller = tajny
-	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot; tajny.tasting2 = func() -> bool: return settings.tasting2 or "--tasting2" in OS.get_cmdline_user_args()  # the race back's grid by the Palm (as the meet's)
+	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot; tajny.tasting2 = func() -> bool: return settings.tasting2 or flags.tasting2  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
 		_life_start.call_deferred()
