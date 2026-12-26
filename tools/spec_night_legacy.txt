@@ -183,7 +183,6 @@ szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
 tapczan.md
-tarasy.md
 targowa33a.md
 teatr.md
 teatr_polski.md

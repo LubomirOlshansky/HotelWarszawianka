@@ -69,6 +69,7 @@ COST = {
     "joints": (0, 2, "lines"),
     "stair_strip": (2, 2, "floors"),
     "ribbon": (4, 2, "bays"),
+    "ribbon_ring": (0, 2, "edge-ribbon pairs"),
     "curtain_grid": (2, 2, "panes"),
     "curtain": (2, 2, "panes and mullions"),
     "hotel_curtain": (2, 2, "piers and twice the floor count"),
