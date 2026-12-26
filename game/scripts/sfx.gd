@@ -192,7 +192,7 @@ const SHOTS := {
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
 	# The night-buses loop (buses.gd, tools/make_sfx.py): the player's own horn.
 	"horn_player": -12.0,
-	# The zoo's truck (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
+	# The zoo's horn (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
 	"truck_horn": -9.0,
 	# v1.0 juice: the ting of a payment (money_pop.gd).
 	"coin": -11.0,

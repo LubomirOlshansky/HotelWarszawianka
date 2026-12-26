@@ -1,6 +1,6 @@
 extends SceneTree
-## The timed boar round-up (boar_rush.gd, boar_herd.gd, boar_truck.gd; docs/plans/2026-12-26-boar-roundup.md) on the
-## activity kit and the real director; the truck is moved by the check.
+## The timed boar round-up (boar_rush.gd, boar_herd.gd, boar_trailer.gd; docs/plans/2026-12-26-boar-roundup.md) on the
+## activity kit and the real director; the car is moved by the check.
 ##  R1 the words in both languages with the right Polish counts, no trick without its move;
 ##  R2 the clock stands until the player's first touch; a boar counts once, no two take one seat, and none leaps
 ##     through a wall or from another level;
@@ -11,8 +11,18 @@ extends SceneTree
 ##  R6 a group caught whole comes back only while the truck is away; the tower takes every seat once, layer by layer, and
 ##     only a full one ends the try early; the stall flies once;
 ##  R7 the result pays by the boar, the first try and a better one get more, a worse one never lowers the record;
-##  R8 for players: closed until FOR_ALL; open, the circle, the truck, the mark and the QUESTS row stand together, the
+##  R8 for players: closed until FOR_ALL; open, the circle, the trailer, the mark and the QUESTS row stand together, the
 ##     button asks, nothing of them during a run or over another quest.
+##  R9 the trailer: it hangs on the hitch in every bend, folds no further than FOLD, backing up straightens it, a car put
+##     elsewhere has it straight behind; it goes round a lamp and never holds the car; every car drives alike with it.
+##  R10 the jokes between the groups: not marked on the map, their boars can be caught, the people get out of the car's way
+##     from any side and are there again with their boar on AGAIN; the four fit the boxes there are; nothing left after.
+##  R11 a hard turn throws off a few, the topmost first, and frees their seats; a soft one and a short jerk nobody; they run
+##     after the trailer on its own way and are aboard again once it is slow; who can't keep up sulks, is not on the map, and
+##     still hears the horn; none falls where a wall is.
+##  R12 the flight to the park (boar_lift.gd): it begins by itself with somebody aboard, the helicopter may not land with the load, a
+##     calm flight loses nobody and a hard turn a few, by umbrella; on the lawn each boar has its own place; the card counts who
+##     was caught; however it ends, at any leg, the player is back in the car and the helicopter has no load.
 ##   godot --headless --path game --script res://tools/check_boar_rush.gd -- --nosave
 const RealCar := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -22,7 +32,10 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
-const Truck := preload("res://scripts/boar_truck.gd")
+const Gags := preload("res://scripts/boar_gags.gd")
+const Trailer := preload("res://scripts/boar_trailer.gd")
+const Lift := preload("res://scripts/boar_lift.gd")
+const Heli := preload("res://scripts/heli.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
 
 const Lang := preload("res://scripts/lang.gd")
@@ -42,6 +55,7 @@ class Car extends CharacterBody3D:
 	var throttle := 0.0
 	var steer := 0.0
 	var target_dir := Vector3.ZERO
+	var tow_top := 0.0
 	var model := OWN
 	func set_model(id: String) -> void:
 		model = id
@@ -91,6 +105,11 @@ func _run() -> void:
 	_tower()
 	_money()
 	_street()
+	_jokes()
+	_overboard()
+	_flight()
+	_towing()
+	await _round_a_lamp()
 	_world.free()
 	if bad.is_empty():
 		print("check_boar_rush: OK")
@@ -149,7 +168,7 @@ func _tick(seconds := DT) -> void:
 
 func _start() -> void:
 	_q.ask_in()
-	_ok(_q.phase == Activity.Phase.RUN and _car.model == Truck.MODEL, "it does not put the player in the truck")
+	_ok(_q.phase == Activity.Phase.RUN and _car.model == OWN and _car.tow_top > 0.0 and _q._trailer.visible, "R9 the trailer is not on the player's own car")
 	if not _q.herd.landed.is_connected(_count):
 		_q.herd.landed.connect(_count)
 	_landings = 0
@@ -201,7 +220,6 @@ func _words() -> void:
 		_ok(str(w[0]) != t and str(w[0]) != "" and str(w[1]) != "", "R1 no words for \"%s\" in both languages" % t)
 	for row: Array in [[1, "1 DZIK"], [2, "2 DZIKI"], [5, "5 DZIKÓW"], [8, "8 DZIKÓW"], [12, "12 DZIKÓW"], [23, "23 DZIKI"], [0, "0 DZIKÓW"]]:
 		_ok(BoarRush.boars_words(row[0])[0] == row[1], "R1 %d is called \"%s\"" % [row[0], BoarRush.boars_words(row[0])[0]])
-	_ok(RealCar.BORROWED.has(Truck.MODEL) and RealCar.BOAR_TRUCK_HALF == Truck.HALF, "R1 car.gd does not lend the truck, or with another size")
 	var herd_src := FileAccess.get_file_as_string("res://scripts/boar_herd.gd")
 	for g: Dictionary in _q._place["groups"]:
 		for b: Dictionary in g["boars"]:
@@ -244,7 +262,7 @@ func _horn() -> void:
 	_start()
 	_go()
 	var herd := _q.herd
-	_ok(_hud.horn[0], "R3 no horn in the truck")
+	_ok(_hud.horn[0], "R3 no horn with the trailer")
 	_ok(_q.blow(), "R3 the horn does not sound")
 	_ok(not _q.blow(), "R3 the horn does not rest")
 	_tick(BoarRush.HORN_REST + 0.1)
@@ -301,7 +319,7 @@ func _time() -> void:
 	_ok(not _q.has_target(), "R4 an arrow to the boars left behind stays beside the result card")
 	_hud.press(0)
 	_car.throttle = 0.0
-	_ok(_q.stage == BoarRush.Stage.READY and herd.aboard() == 0 and is_equal_approx(_q.left, _q.seconds) and _car.model == Truck.MODEL,
+	_ok(_q.stage == BoarRush.Stage.READY and herd.aboard() == 0 and is_equal_approx(_q.left, _q.seconds) and _q._trailer.visible,
 			"R4 AGAIN does not begin a new try")
 	_landings = 0
 	_tick(1.0)
@@ -322,7 +340,7 @@ func _endings() -> void:
 		_car.throttle = 0.0
 		_ok(_police.gentle and _police.off_duty and _traffic.police_target == 0 and get_nodes_in_group(BoarRush.GROUP).size() == 1,
 				"R5 the police and the town's own boars go on during a run")
-		_ok(not _q.grounded().is_empty(), "R5 the helicopter may be taken from the truck")
+		_ok(not _q.grounded().is_empty(), "R5 the helicopter may be taken with the trailer on")
 		if stage != BoarRush.Stage.READY:
 			_go()
 		if stage == BoarRush.Stage.LAST:
@@ -340,7 +358,7 @@ func _back(how: String) -> void:
 	_car.throttle = 0.0
 	var at := Vector2(_q._place["start"][0], _q._place["start"][1])
 	_ok(_q.phase == Activity.Phase.IDLE and _q.stage == BoarRush.Stage.NONE, "R5 %s: it goes on" % how)
-	_ok(_car.model == OWN, "R5 %s: the player is left in %s" % [how, _car.model])
+	_ok(_car.model == OWN and _car.tow_top == 0.0 and not _q._trailer.visible, "R5 %s: the trailer stays on the car" % how)
 	_ok(Vector2(_car.global_position.x, _car.global_position.z).distance_to(at) < 1.0, "R5 %s: the player's car is not at the start" % how)
 	_ok(not _hud.horn[0] and not _hud.capture_nitro_taps, "R5 %s: the horn stays" % how)
 	_ok(not _q.has_target() and not _q.herd.visible, "R5 %s: the arrow or the herd stays" % how)
@@ -389,7 +407,7 @@ func _tower() -> void:
 	herd.smashed.connect(func(_at: Vector3) -> void: hits[0] += 1)
 	var stall := herd.boars[_group("queue")[0]].home + Vector3(0, 0, -3.4)
 	herd.crash(stall, Vector3(0, 0, -1))
-	_ok(hits[0] == 0, "R6 a crawling truck breaks the stall")
+	_ok(hits[0] == 0, "R6 a crawling car breaks the stall")
 	herd.crash(stall, Vector3(0, 0, -12))
 	herd.crash(stall, Vector3(0, 0, -12))
 	_ok(hits[0] == 1, "R6 the stall breaks %d times" % hits[0])
@@ -442,7 +460,7 @@ func _street() -> void:
 		_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street for players")
 	_q._flag = "spot"
 	_tick(0.5)
-	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no truck or no button")
+	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no trailer or no button")
 	var was := Lang.code
 	for c: String in [Lang.PL, Lang.EN]:
 		Lang.set_code(c)
@@ -459,7 +477,7 @@ func _street() -> void:
 	_ok(_q.phase == Activity.Phase.OFFER, "R8 the button does not ask")
 	_hud.press(0)
 	_tick()
-	_ok(_q.phase == Activity.Phase.RUN and _q._parked == null and _hud.pill == "", "R8 GO does not start it, or the parked truck stays")
+	_ok(_q.phase == Activity.Phase.RUN and _q._parked == null and _hud.pill == "", "R8 GO does not start it, or the parked trailer stays")
 	_paid = _wallet.money
 	_hud.abort_pressed.emit()
 	_back("the cross after the circle")
@@ -469,3 +487,295 @@ func _street() -> void:
 func _mark_name() -> String:
 	var own: Array = _hud.markers.owned(_q.tag)
 	return "" if own.is_empty() else str(own[0].get("name", own[0].get("extra", {}).get("name", "")))
+
+
+# --- the trailer -----------------------------------------------------------------------------------
+
+## How far the coupling is from the hitch behind the car (m, seen from above), and how far it is folded (radians).
+## R10. The cars of the check drive on open ground, 18 m/s, from every side and at every moment of the joke.
+func _jokes() -> void:
+	_start()
+	_go()
+	var all: Array = _q._place["groups"]
+	var jokes: Array[String] = []
+	for i in all.size():
+		if (all[i] as Dictionary).has("gag"):
+			jokes.append(str(all[i]["id"]))
+			_ok(str(all[i]["gag"]) in Gags.TRICKS and str(all[i]["boars"][0]["trick"]) == str(all[i]["gag"]), "R10 %s: people and boar tell two jokes" % all[i]["id"])
+			_ok(not _q.herd.groups_left().any(func(g: Array) -> bool: return g[1] == i), "R10 %s is marked on the map" % all[i]["id"])
+	_ok(jokes.size() == _q._gags.gags.size() and not jokes.is_empty(), "R10 %d jokes in the data, %d with people" % [jokes.size(), _q._gags.gags.size()])
+	var gags: Gags = _q._gags
+	var here := _q.herd.performing()
+	for g in gags.gags:
+		for turn in 8:
+			for beat in 5:
+				var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 8.0)
+				var clock := 20.0 + beat * 1.37 + turn * 0.31
+				gags.tick(DT, clock, here, [FAR])
+				g.aside.fill(Vector3.ZERO)
+				gags.tick(DT, clock, here, [g.at + Vector3(0, 0, 60)])
+				var at := g.feet[0] - dir * 30.0
+				for i in 80:
+					at += dir * 18.0 * DT
+					clock += DT
+					gags.tick(DT, clock, here, [at], dir * 18.0)
+					_ok(gags._n > 0 and gags._n < Gags.MOST, "R10 %s: %d boxes" % [g.trick, gags._n])
+					for f in g.feet:
+						if f.is_finite():
+							var off := (f - at) * Vector3(1, 0, 1)
+							_ok(absf(off.dot(dir)) > 2.3 or absf(off.dot(dir.cross(Vector3.UP))) > 1.3, "R10 %s, from side %d, beat %d: the car drives over somebody" % [g.trick, turn, beat])
+	for id in jokes:
+		_car.global_position = _q.herd.boars[_group(id)[0]].at
+		_tick(1.5)
+		_ok(_aboard(id) == 1, "R10 the boar of %s can't be caught" % id)
+	for g in gags.gags:
+		_ok(g.gone > 0.0, "R10 %s goes on without its boar" % g.trick)
+	_hud.abort_pressed.emit()
+	_ok(not gags.visible, "R10 the people stay after the end")
+	_tick(1.0)
+	_start()
+	_go()
+	for g in gags.gags:
+		_ok(g.gone == 0.0, "R10 %s has no boar on the next try" % g.trick)
+	_hud.abort_pressed.emit()
+	_tick(1.0)
+
+
+## R11. The car goes round at `v` m/s with `push` m/s² to the side for `s` seconds.
+func _turn(v: float, push: float, s: float) -> void:
+	var t := 0.0
+	while t < s:
+		_car.rotate_y(push / v * DT)
+		_car.vel = -_car.global_basis.z * v
+		_car.global_position += _car.vel * DT
+		_tick()
+		t += DT
+
+
+func _loaded(id: String) -> int:
+	_start()
+	_go()
+	_car.global_position = _q.herd.boars[_group(id)[0]].at
+	_car.vel = Vector3.ZERO
+	_tick(2.0)
+	_car.global_position = FAR
+	_tick(0.5)
+	return _q.herd.aboard()
+
+
+func _in(state: int) -> int:
+	return _q.herd.boars.filter(func(b: Herd.Boar) -> bool: return b.state == state).size()
+
+
+func _overboard() -> void:
+	var had := _loaded("rave")
+	_ok(had >= 3, "R11 only %d aboard to begin with" % had)
+	_turn(12.0, 9.0, 3.0)
+	_turn(12.0, 0.0, 1.0)
+	_turn(12.0, 15.0, 0.2)
+	_turn(12.0, 0.0, 1.0)
+	_ok(_q.herd.aboard() == had, "R11 a soft turn or a jerk throws off %d" % (had - _q.herd.aboard()))
+	_open_air = false
+	_turn(12.0, 15.0, 1.5)
+	_ok(_q.herd.aboard() == had, "R11 somebody falls into a wall")
+	_open_air = true
+	_turn(12.0, 0.0, 2.0)
+	_turn(14.0, 15.0, 1.4)
+	var off := had - _q.herd.aboard()
+	_ok(off >= 1 and off <= BoarRush.SPILL and _in(Herd.State.FALL) == off, "R11 a hard turn throws off %d, %d fall" % [off, _in(Herd.State.FALL)])
+	_ok(_q.herd._taken.count(true) == _q.herd.aboard(), "R11 a seat stays taken")
+	_turn(17.0, 0.0, 2.0)
+	_ok(_in(Herd.State.CHASE) == off, "R11 they don't run after it")
+	for b in _q.herd.boars:
+		if b.state == Herd.State.CHASE:
+			_ok(_q.herd._way.any(func(p: Vector3) -> bool: return (p - b.at).length() < 6.0), "R11 one runs its own way")
+	_turn(3.0, 0.0, 5.0)
+	_ok(_q.herd.aboard() == had, "R11 slow again, %d of %d are back" % [_q.herd.aboard(), had])
+	_turn(14.0, 15.0, 1.4)
+	off = had - _q.herd.aboard()
+	_turn(18.0, 0.0, Herd.FALL_S + Herd.CHASE_S + 1.0)
+	var sulking := _q.herd.boars.filter(func(b: Herd.Boar) -> bool: return b.sulks)
+	_ok(off > 0 and sulking.size() == off, "R11 %d fell, %d gave up" % [off, sulking.size()])
+	if not sulking.is_empty():
+		_ok(not _q.herd.groups_left().any(func(g: Array) -> bool: return (g[0] as Vector3).distance_to(sulking[0].at) < 5.0), "R11 one that gave up is on the map")
+		_ok(_q.herd.hearing(sulking[0].at, 3.0) > 0, "R11 one that gave up is deaf")
+	_hud.abort_pressed.emit()
+	_car.vel = Vector3.ZERO
+	_tick(1.0)
+
+
+func _hang(t: Trailer, car: Node3D) -> Vector2:
+	var nose := t.global_transform * Vector3(0, 0, Trailer.NOSE)
+	var hook := car.global_transform * Vector3(0, 0, Trailer.TAIL + Trailer.GAP)
+	var a := t.global_transform.basis.z
+	var b := car.global_transform.basis.z
+	return Vector2(Vector2(nose.x - hook.x, nose.z - hook.z).length(), absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))))
+
+
+func _towing() -> void:
+	var car := Node3D.new()
+	var t := Trailer.new()
+	_world.add_child(car)
+	_world.add_child(t)
+	t.stand(car)
+	_ok(_hang(t, car).length() < 0.01, "R9 it does not stand straight behind the car")
+	var most := 0.0
+	# A full lock, on and on, then straight.
+	for i in 400:
+		car.rotate_y(2.4 * DT if i < 300 else 0.0)
+		var v := -car.global_transform.basis.z * 9.0
+		car.global_position += v * DT
+		t.tick(DT, car, v, Callable())
+		var h := _hang(t, car)
+		most = maxf(most, h.y)
+		_ok(h.x < 0.05 and h.y <= Trailer.FOLD + 0.01, "R9 frame %d of a bend: %.2f m off the hitch, folded %.2f" % [i, h.x, h.y])
+	_ok(most > 0.4, "R9 it does not cut the bend: folded %.2f at most" % most)
+	_ok(_hang(t, car).y < 0.05, "R9 it does not come straight after the bend")
+	for i in 60:
+		car.rotate_y(1.2 * DT)
+		t.tick(DT, car, -car.global_transform.basis.z * 6.0, Callable())
+	for i in 90:
+		var v := car.global_transform.basis.z * 4.0
+		car.global_position += v * DT
+		t.tick(DT, car, v, Callable())
+	_ok(_hang(t, car).y < 0.1, "R9 backing up folds it: %.2f" % _hang(t, car).y)
+	car.global_transform = Transform3D(Basis(Vector3.UP, 2.0), Vector3(300, 0, 300))
+	t.tick(DT, car, Vector3.ZERO, Callable())
+	# Another job's, longer and hooked on over the axle of what tows it.
+	var long := Trailer.new(BoxMesh.new())
+	long.nose = 0.0
+	long.axle = 7.0
+	long.hitch = 1.75
+	_world.add_child(long)
+	long.stand(car)
+	_ok((long.global_position - car.global_transform * Vector3(0, 0, 1.75)).length() < 0.01 and (long.get_child(0) as MeshInstance3D).mesh is BoxMesh, "R9 a trailer with its own measures hangs elsewhere")
+	long.free()
+	_ok(_hang(t, car).length() < 0.01, "R9 a car put elsewhere drags it across the town")
+	var clunks := [0]
+	t.joined.connect(func() -> void: clunks[0] += 1)
+	t.join(car)
+	_ok(not t.hooked() and _hang(t, car).x > 2.0, "R9 it does not roll up from behind")
+	for i in 60:
+		t.tick(DT, car, Vector3.ZERO, Callable())
+	_ok(t.hooked() and clunks[0] == 1 and _hang(t, car).length() < 0.05, "R9 it does not hook on once by itself")
+	t.join(car)
+	t.tick(DT, car, Vector3(0, 0, -3), Callable())
+	_ok(t.hooked() and clunks[0] == 2, "R9 who drives off at once leaves it behind")
+	car.free()
+	t.free()
+	var tops := {}
+	for mult: float in [0.8, 1.0, 1.5]:
+		var real := RealCar.new()
+		real.top_mult = mult
+		real.accel_mult = mult
+		real.nitro_owned = true
+		real.tow_top = BoarRush.TOW_TOP
+		tops["%.2f %.3f %s" % [real.top_speed(), real._pull(5.0, real.top_speed(), 1.0, DT), real.nitro_fitted()]] = true
+		real.free()
+	_ok(tops.size() == 1 and str(tops.keys()[0]).ends_with("false"), "R9 with the trailer on the garage still counts: %s" % [tops.keys()])
+
+
+## A lamp post half a metre off the car's way: the trailer goes round it, the car drives on.
+func _round_a_lamp() -> void:
+	var car := Node3D.new()
+	var t := Trailer.new()
+	var post := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = CylinderShape3D.new()
+	(shape.shape as CylinderShape3D).radius = 0.15
+	(shape.shape as CylinderShape3D).height = 6.0
+	post.add_child(shape)
+	for n: Node3D in [car, t, post]:
+		_world.add_child(n)
+	car.global_position = Vector3(500, 0, 20)
+	post.global_position = Vector3(500.75, 0, 0)
+	t.stand(car)
+	await physics_frame
+	await physics_frame
+	var most := 0.0
+	for i in 150:
+		var v := Vector3(0, 0, -8)
+		car.global_position += v * DT
+		t.tick(DT, car, v, Callable())
+		most = maxf(most, 500.0 - (t.global_transform * Vector3(0, 0, 1)).x)
+		_ok(_hang(t, car).x < 0.05, "R9 the lamp holds the trailer back")
+	_ok(most > 0.2, "R9 it goes through a lamp: %.2f m aside" % most)
+	_ok(_hang(t, car).y < 0.05, "R9 it does not come straight after the lamp")
+	for n: Node3D in [car, t, post]:
+		n.free()
+
+
+## R12. The real helicopter over a flat town, flown by a hand on the stick; `hard`: a full turn on the way.
+func _flight() -> void:
+	var heli := Heli.new()
+	_world.add_child(heli)
+	heli.set_physics_process(false)
+	heli.bounds = Rect2(-4000, -4000, 8000, 8000)
+	var up := [false]
+	_q._heli = heli
+	_q._take_off = func() -> void: up[0] = true
+	_q._step_down = func() -> void: up[0] = false
+	for hard: bool in [false, true]:
+		var had := _load_up()
+		_ok(_until(heli, func() -> bool: return _q._lift.leg == Lift.Leg.FLY, false, 6.0) and up[0], "R12 the helicopter does not take the trailer")
+		_ok(not _q.load_words().is_empty() and _q.flies_to_target() and _q.has_target(), "R12 on the way it may land, or no arrow leads to the park")
+		_ok(_until(heli, func() -> bool: return _q.stage == BoarRush.Stage.LAWN, hard, 90.0), "R12 it does not arrive (hard %s)" % hard)
+		var gone: int = _q._lift.gone
+		_ok(gone == 0 if not hard else gone >= 1 and gone <= Lift.MOST, "R12 %d left on the way (hard %s)" % [gone, hard])
+		_ok(_in(Herd.State.OUT) + _in(Herd.State.ACT) >= had, "R12 a boar is lost")
+		_ok(_until(heli, func() -> bool: return _q.stage == BoarRush.Stage.RESULT, false, 12.0), "R12 no card after the lawn")
+		var at := {}
+		for b in _q.herd.boars:
+			if b.trick != "run" and Vector2(b.at.x - _q._lift.ring.x, b.at.z - _q._lift.ring.z).length() < 20.0:
+				_ok(b.state == Herd.State.ACT, "R12 one is still on its way under the card")
+				at[Vector2i(roundi(b.at.x * 2.0), roundi(b.at.z * 2.0))] = true
+		_ok(at.size() > 2, "R12 they stand on one another on the lawn")
+		_ok(_q._caught == had, "R12 the card counts %d of %d caught" % [_q._caught, had])
+		_q._card_pressed(0 if hard else 1)
+		_ok(not up[0] and heli.sling == 0.0 and not heli.guide.is_valid() and _q._lift.leg == Lift.Leg.OFF, "R12 the flight goes on after the card")
+		_ok(_q.phase == (Activity.Phase.RUN if hard else Activity.Phase.IDLE), "R12 AGAIN or OK does the other's thing")
+		if hard:
+			_q.finish("done")
+	for leg in [Lift.Leg.COME, Lift.Leg.FLY, Lift.Leg.DOWN]:
+		_load_up()
+		_until(heli, func() -> bool: return _q._lift.leg == leg, false, 90.0)
+		_q.finish("abort")
+		_ok(not up[0] and heli.sling == 0.0 and not heli.guide.is_valid() and not _q._trailer.visible and not _q._lift.sling.visible, "R12 dropped at leg %d the player stays in the air" % leg)
+	_q._take_off = Callable()
+	heli.queue_free()
+
+
+## A try with the first groups aboard and the time up. How many.
+func _load_up() -> int:
+	_start()
+	_go()
+	for i in 14:
+		_q.herd.take(i)
+	_tick(1.0)
+	_q.left = 0.01
+	_tick(1.6)
+	for i in 90:
+		if _q.stage == BoarRush.Stage.FLY:
+			break
+		_tick()
+	_ok(_q.stage == BoarRush.Stage.FLY, "R12 the time is up and nobody flies")
+	return _q._caught
+
+
+func _until(heli: Heli, done: Callable, hard: bool, most: float) -> bool:
+	var t := 0.0
+	while t < most:
+		if bool(done.call()):
+			return true
+		t += DT
+		if _q._lift.leg == Lift.Leg.FLY:
+			var to := Vector2(_q._lift.ring.x - heli.global_position.x, _q._lift.ring.z - heli.global_position.z)
+			var err := Vector2(-sin(heli.rotation.y), -cos(heli.rotation.y)).angle_to(to)
+			var near := to.length() < 3.0
+			var on := 0.0 if near else clampf(to.length() / 45.0, 0.0, 1.0) * maxf(0.0, cos(err))
+			var turn := hard and t > 14.0 and t < 16.5
+			heli.steer(Vector2(1.0 if turn else (0.0 if near else clampf(err * 1.2, -1.0, 1.0)), -on))
+		for i in 2:
+			heli._physics_process(DT * 0.5)
+		_tick()
+	return false

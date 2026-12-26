@@ -359,7 +359,7 @@ var river_log := false
 ## in the circle in the street, `spot:card` with the offer up), each with `:above` (seen from above), `:at:M` from metre M; =0 (none).
 var rally_flag := ""
 ## The timed boar round-up by the Palace (boar_rush.gd): --boar-rush=go (straight to its start), =bot (the same, driven by
-## itself), =spot (its circle in the street and its rows, as players will get them), =0 (off).
+## itself), =lift (the trailer full and the time up: the flight to the park), =spot (its circle in the street and its rows, as players will get them), =0 (off).
 var boar_rush_flag := ""
 ## The portable toilets' test on Karowa (toilet_run.gd): --toilets=go (straight into the truck), =bot[:KMH[:all]] (driven by
 ## itself at that speed; `all`: it waits for nobody), each with `:at:M` (from metre M of the way), =0 (off).

@@ -431,6 +431,23 @@ func follow_heli(yaw: float, heading: float, yaw_rate: float, dt: float) -> floa
 	return turn_towards(yaw, heading, TURN_GAIN, 1.0, dt, yaw_rate, HELI_MAX_TURN)
 
 
+## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
+## height down from the helicopter: half way to the shadow up to AIM_LOW_TOP, AIM_HIGH from
+## AIM_HIGH_FROM up. At the 30° pitch the helicopter and its shadow are h·cos 30° apart on screen,
+## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
+## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
+## was set at, put it 30 % from the top at 65-70 m up.
+## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
+## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
+const AIM_LOW_TOP := 10.0
+const AIM_HIGH_FROM := 120.0
+const AIM_HIGH := 0.1
+
+
+static func heli_aim_share(above_ground: float) -> float:
+	return lerpf(0.5, AIM_HIGH, smoothstep(AIM_LOW_TOP, AIM_HIGH_FROM, above_ground))
+
+
 ## The helicopter's zoom `steps` HELI_VIEWS steps wider (+) or closer (-) from `size`.
 static func heli_step(size: float, steps: int) -> float:
 	var k := 0
