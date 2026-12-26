@@ -1,178 +1,157 @@
-# Stadion Narodowy: spec
+# Stadion Narodowy · al. Ks. J. Poniatowskiego 1 · (1480.5, −605.1)
 
-Site key `stadium` in `game/scripts/landmarks.gd` (`_find_stadium`, `_build_stadium`, `_beam`;
-the skin's weave is `weave()` in `shaders/building.gdshader`). Written 2026-11-01 in a cloud
-thread from the OpenStreetMap parts in `centrum.json` (the stadium is mapped in 3D: 72 pairs
-of masts, the skin in ten stacked rings with their colours, the roof rim, the roof, the upper
-tier's sectors, the hub, the folded roof and the needle, all with heights) and the earlier
-model. The reference photos in `refs/` live on the Mac and were not reachable from the cloud:
-the values marked *(photo check)* are the ones the side-by-side check on the Mac should
-confirm or move.
+North of the avenue on the Praga bank, with the Arka facing northeast and the river sign
+opposite. The sign above the arch identifies it in
+`refs/nar_sv/streetview/n_dW4BRiRusE2y-w0AIE7A_h241.jpg`.
+[Venue address](https://www.orlennarodowy.com.pl/kontakt).
+Site `stadium` belongs to `game/scripts/landmarks/praga.gd` and the shared building shader.
 
 ## 1. Identity
 
-Gerkan, Marg und Partner's national stadium (opened 2012 for Euro 2012) on the Praga bank, in
-the bowl of the old Tenth-Anniversary Stadium's embankment. What makes a passer-by say its
-name:
-
-1. **The basket in the flag's colours**: a skin of red and silver mesh panels in staggered
-   rows, leaning out from the embankment to the roof, red below and white above.
-2. **The ring of masts**: 72 slim white masts leaning out with the skin and spiking above
-   the roof's rim.
-3. **The white roof round an open middle**: a membrane ring sloping down from a raised rim to
-   a rounded-rectangle opening over the pitch.
-4. **The needle**: a white spindle hanging over the pitch on cables, the folded roof stored
-   in a drum on it, a red light on its tip.
-5. **Inside, seen through the opening**: two tiers of red seats round a striped pitch.
+1. A flared basket of staggered mesh panels, deep red below, silver-beige above.
+2. A crown of 72 paired steel supports with crossing stays and white pin lights.
+3. A quilted white canopy around a dark scalloped opening over the pitch.
+4. A striped spindle, small Polish flag and gathered fabric hanging over the centre.
+5. Widely spaced NARODOWY letters over the Arka and the opposite entrance.
 
 ## 2. Massing
 
-World plan (x east, z south, metres). Centre (1480.5, -605.1), the mean of the 72 inner
-masts. Heights over the street round it (the lowest terrain at 1.25 x the outer masts'
-radius); the pitch at the terrain under the centre.
+3D check: refs/narodowy/3dtiles/narodowy_top.png 2026-12-26
 
-| Volume | Plan | Heights | Source |
+Read the top and h000 through h315 in 45° increments against `refs/stadium/ortho.jpg`
+and `1.jpg`. The top and obliques show the retractable centre closed. The orthophoto
+shows it open and fixes which side of the dark strip bounds the hole. The survey used
+`python3 -I tools/massing_parts.py 1290,-795,1670,-415`. That rectangle also includes
+neighbours. Heights below are in metres above the lowest street sample except where
+marked deck or pitch. The plan uses x east, z south.
+
+| Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
-| Inner masts (feet) | 72, radius 121.7 to 142.5 | 0 to 50 m | OSM parts h 50 |
-| Outer masts (spikes) | 72, radius 131.2 to 152.2 | 44 to 60 m | OSM parts h 60, mh 44 |
-| Skin | from 0.965 x the inner masts' radius at the crest to 0.62 of the way to the outer masts | crest to 41 m, belly at 45 % | OSM rings 22-44 m, 269 x 286 to 289 x 307 m |
-| Roof rim | 1.5 m outside the outer masts | 42.4 to 46.2 m | OSM ring h 46.2, mh 44 (292 x 308 m) |
-| Roof membrane | from 1.5 m inside the outer masts to the opening | 44 m falling to 40.5 m | OSM roof h 44.5 |
-| Opening | rounded rectangle 124 x 92 m (power 4) along the pitch (3D Tiles 2026-11-28; was 140 x 108) | 40.5 m | the polycarbonate band's inner edge in the 3D Tiles top view |
-| Upper tier | from a rounded rectangle 162 x 124 m to 0.86 x the inner masts' radius | 19 to 38.5 m | OSM steps h 38.5, mh 19 |
-| Boxes | rounded rectangle 162 x 124 m | 13 to 19 m | between the tiers |
-| Lower tier | rounded rectangle 122 x 84 m to 156 x 118 m | 1.4 to 13 m | the pitch with its run-off |
-| Pitch | 105 x 68 m inside a 122 x 84 m grass rim, along the masts' principal axis | 0.4 m | FIFA size |
-| Hub | 10-sided ring, 15.6 m across | 37 to 43 m | OSM part h 43, mh 37 |
-| Folded roof | 10-sided drum, 21 m across, cones above and below | 51.5 to 63.5 m | OSM part h 63, mh 55 |
-| Needle | 10-sided spindle, 2 m at the hub to 0.6 m at the tip | 30 to 100.5 m | OSM part h 100, mh 30, red top |
+| Outline and axis | 72 inner columns to 50 m, 72 outer mast tips at 60 m, radii 121.7–152.2 m | Oval on a NW–SE axis with one roof valley per pair | Match the surveyed points and principal axis, about 58.3° from +x |
+| Terrace | Large 14 m base and 13 edge blocks at 14 m | Flat paved ring, grass banks cut by radial stairs | Differs because terrain, mapped stairs, the promenade and cut already form the plinth |
+| Lower gallery | 89 parts at 10 m and 37 at 15 m, including the main ring | In shadow beneath the overhang, resolved in h092 and 3.jpg | Fixed with an open arcade and recessed glazing at 0.935 of the inner radii |
+| Skin | Ten 2.2 m courses ending at 24.2 through 44 m | Basket flares nearly to the rail, continuous over the entrances | Match ten courses from the existing foot to 43.55 m. Keep the bend at 45% of the rise |
+| Rim and canopy | 46.2 m rim and 44.5 m roof, support parts at 35–38.5 m | Scallops, radial troughs and concentric bows with a light edge | Fixed with eight rows between 72 valleys, eave at 44 m, rail at 45.85 m |
+| Centre | 44.6 m infill, roughly 139 × 106 m in the survey box | Closed pale centre inside a dark rounded rectangle | Differs by roof state. Keep the open ortho view, 124 × 92 m power-four opening at 40.5 m and 5 m glazed border |
+| Stands | Repeating sectors at 11.7, 13.4, 16.7, 17.9, 18.4, 20, 21.7, 22.9, 23.4 and 25 m, intermediate rings and upper structure to 38.5 m | Hidden by closed roof, two tiers and boxes visible in h360 | Match the existing bowl, lower seats at pitch +1.4 to +13, boxes to +19, upper seats to street +38.5 |
+| Pitch | Centre terrain and principal axis | Exposed in ortho, green rectangle with run-off | Match 105 × 68 m at pitch +0.4 m within 122 × 84 m |
+| Hub and needle | Hub to 43 m, 21 m folded roof to 63 m and needle to 100 m | Circular bundle below the mast, flag visible in 1.jpg | Fixed with pleated neck and cap at 51.5–63.5 m over the suspended 37–43 m hub, tip to 100.5 m |
+| Arka | Small parts in second zone, service road down the cut | h225 and h270 show two stair banks around the cut | Match the existing sunken approach, cheek walls and single recessed arch, verified in h241 |
+| Other small parts | 4–8 m slivers, huts and kiosks outside the two zones | Kart circuit to NW, coach parking to east, separate station and neighbouring buildings | Not ours. The city retains them outside the mast ring × 1.08 and the Arka zone |
 
-3D check: refs/narodowy/3dtiles/narodowy_top.png 2026-11-28 (Cesium ion: eight orbits at pitch
--30, four faces, the top; the 72 mapped mast pairs and the model's opening drawn over the top view
-in its projection, `refs/narodowy/overlay_top.png`; dark-band widths sampled along and across
-the pitch's axis; heights from the face views' near-side ratios over the crest, 14 m over the
-street by the terrain).
+## 3. Facade
 
-| volume | map | 3D view | verdict |
-| --- | --- | --- | --- |
-| masts (plan) | 72 inner and 72 outer, radius 121.7 to 152.2 | the spike tips sit on the mapped outer points all round | match: 72 pairs on the mapped points |
-| axis | masts' principal axis, 58.3° | the opening's long axis on the same line | match: 58.3° |
-| skin and roof edge | rings 22-44 m, rim 46.2 | roof edge about 0.62 of a near spike's height over the crest (model 0.65) | match: rings 22-44 m, rim 46.2 m |
-| spikes | 44 to 60 m | as mapped within the views' accuracy | match: 44 to 60 m |
-| opening | OSM blue part 133 x 146 (the closed roof) | dark band 62-67 m along, 45-50 m across from the centre, diagonal 58-60 m (power about 4) | fixed: opening 124 x 92 m (STADIUM_OPEN), was 140 x 108 |
-| polycarbonate band | none | about 5 m wide, dark grey | fixed: 5 m, #46525c / #4e5a64 (was 7 m grey-blue) |
-| terrace | one 14 m part, 389 x 382 m round the bowl | the raised plaza round the skin, about 8 m over the streets, flat on top | differs: the map's terrain and its mapped plaza, lawns and stairs carry it, not a 14 m box (section 6) |
-| terrace blocks | 13 parts of 14 m, about 20 x 31 m, on the terrace's edge | the grey stair and ramp blocks down the terrace's sides | differs: drawn by the terrain's mapped stairs, no box of their own; the box would stand 6 m over the plaza |
-| concourse pavilions | 89 parts of 10 m and 37 of 15 m, 15 to 25 m long, ring at the skin's foot | under the skin, hidden by it in every view | match: the concourse curtain wall and the skin cover them |
-| stands | 36 parts each at 11.7, 13.4, 16.7, 18.4, 21.7, 23.4 m, 37 at 20 m, 18 at 17.9 and 22.9 m, 19 at 25 m | the stands under the roof, seen only through the opening | match: the site's own tier rings |
-| roof structure | 8 at 35 to 37 m, 4 to 5 at 36.5 to 38.5 m, single parts 19 to 46.2 m | the membrane and its ring under the skin's rim | match: the membrane rings and the rim at 46.2 m |
-| small parts | 15 at 5 m, 12 at 4 m, 12 at 6 m, 3 at 5.5 m, 2 at 8 m (slivers and huts at the square's corners) | the Arka's cut walls, the go-kart huts and the coach park's kiosks | not ours: the Arka's cut is the site's own (its second zone), the rest lie outside the masts' ring x 1.08 and stay the city's |
-| needle and drum | 30-100 m, drum 55-63 m (map: 100 m needle 2 x 2 m, 63 m drum 21 x 21 m) | needle about 30 to 37 m over the drum's top | match: needle to 100 m over the drum |
-| inner roof | none | closed in the 3D capture | differs: left open, so the game shows the pitch; the retractable roof is a state, not a shape |
+The old spec had no sides table. Views below are game yaw, rounded to the nearest
+available sheet angle. The panorama suffix records the camera heading, not yaw.
+The source list dates h092 to July 2018 and the interior h360 to September 2012.
+The three other exterior panoramas are from 2026.
 
-Neighbours in the zone (the masts' ring x 1.08 and the Arka's cut): the go-kart track, the coach
-park, the Wybrzeże Szczecińskie row and the station stay their own; nothing in the zone but the
-stadium's own parts.
+| Side | Faces | View | Photo | Hero | Shows |
+| --- | --- | --- | --- | --- | --- |
+| Northeast | Arka and Gate 1 | 135 | refs/nar_sv/streetview/n_dW4BRiRusE2y-w0AIE7A_h241.jpg, refs/stadium/arka-day-aerial-F.png, refs/stadium/arka-night-front-F.png | yes | One white stone arch, paired stair banks, diagonal across blue glass, red gate heads. Four masts frame three sign bays over a light rail |
+| West | Wybrzeże Szczecińskie | 270 | refs/nar_sv/streetview/Ry8wTVK6tUbunvaBzMjT0g_h092.jpg, refs/stadium/2.jpg | yes | Pale broad steps and parallel rails against the bank, at least two diagonal runs behind paired leaning legs and a fine crown |
+| Southwest | River approach opposite Arka | 315 | refs/stadium/3.jpg, refs/nar_sv/streetview/obsF6pQlne_TK3kVk_-I0w_h040.jpg, refs/stadium/1.jpg | yes | Two horizontal panels per mast interval, three visible diagonal runs, deep-set glazing, a sign on two carrier bars, one heavy grey prop and a slim post per apex, crossing ties |
+| Southeast | Gate 3 and the avenue | 45 | refs/nar_sv/streetview/m2ej0xZuh16EEMNu0DnbjQ_h330.jpg | yes | Pale stair through grass, open base partly screened by gate and trees, about twelve clear central bays, toothed pale upper edge and mast cable |
+| North and northwest | Station and kart circuit | 180 | none (no dedicated street frame in this pack) | no | 1.jpg and h135/h180 support only the continuous crown, basket and repeating approach rhythm. No bespoke openings inferred |
 
-## 3. Facade, base to top
+**Photo decisions.** In 3.jpg and the Arka night front there are ten courses between
+the lower edge and the separate railing, consistent with the ten mapped rings. The
+brief estimated 14–15. Use ten, with the height following the existing foot, about
+2.3 m per row on the regular crest. The 3.2 × 1.6 m weave in the old spec was too fine.
+One bay is two panels, staggered by half a panel on alternate rows. The silver share
+runs from 4% to 96%. The frozen Adreno shader gets the same ten rows in its
+original UV units and retains its older paired colour selection. Keep only the
+requested word from the photographed signs.
 
-- **Promenade (crest)**: a paved ring at the masts' feet on the old embankment's crest, 0.955
-  to 1.04 x the inner masts' radius (the mapped plaza, its lawns and its stairs down the bank
-  start there), in two greys every three masts, each corner 0.2 m over the highest ground
-  round it, a kerb (#a9a59b) down into the ground on its outer edge (2026-11-01: it was 0.96
-  to 1.17 at the skin's foot height, so after the concourse raised the skin it floated up to
-  10 m over the bank).
-- **Concourse (crest to 7.5 m)**: a dark glass curtain wall with lighter mullions (M_GLASS
-  #2b3440), set back behind the masts' feet at 0.935 x their radius (Mac photo check
-  2026-11-01).
-- **Skin (7 m over the crest to 41 m)**: two bands (the lower one leaning out, the upper one
-  leaning out more and tipped down) of M_WEAVE: mesh panels 3.2 x 1.6 m in staggered rows
-  (each row shifted half a panel), thin dark joints. Each panel is red or light silver
-  (#cfd1d0); silver more often the higher it is, a smooth ramp with no all-of-one-colour
-  band: about 17 % at the foot, half at 60 % of the height, 88 % at the top (Mac photo check
-  2026-11-01: the first pass's diagonal diamonds and its red-to-white split at 21-35 m were
-  off; the real panels are horizontal rectangles).
-- **Masts**: square white beams 0.55 m, from the inner mast's foot to the outer mast's tip at
-  60 m, crossing the skin; over the rim each spike is a 1 m beam (the street silhouette).
-- **Roof rim (42.4-46.2 m)**: a vertical light grey band over the skin, its top 2.2 m over the
-  membrane, its inside sloping down to the membrane; its soffit back to the skin's top.
+The inner foot remains at 0.965 of the inner radius. The belly and upper edge sit
+13% and 52% of the way from the inner to the outer mast. Under the mesh the
+photographed repeated red heads are grouped every four bays. Nine diagonal flights
+with real treads and sloping steel supports serve the visible approaches. Each sign
+uses `kit_rhythm(0, span, [1, 1, 1, 1, 1, 1, 1, 1])` across three mast bays.
 
 ## 4. Roof
 
-The fixed roof: a white membrane in 72 panels (two tones in turn, the radial cables' rhythm)
-falling from the rim's inner foot at 44 m to the opening at 40.5 m; its last 5 m before the
-opening are dark grey polycarbonate, 5 m wide (#46525c / #4e5a64; the 3D Tiles top view, 2026-11-28). The opening's size and axis were
-confirmed on the Mac (2026-11-01). The opening is a rounded
-rectangle along the pitch (the retractable roof, stored in the needle's drum, is open). The
-needle hangs at the centre: the spindle from 30 m, the dark hub ring at 37-43 m where 24
-cables from the opening's edge meet, the white drum of the folded roof at 55-61 m (cones to
-51.5 and 63.5 m), the spindle on up to 99 m and a red light to 100.5 m. The old model's four
-dark cables from the hub across the membrane to the rim are gone (they read as cracks).
+The outer bow rises 1.05 m and projects 0.65 m past the valley chord. Each fabric
+cell rises another 0.56 m between bows. The white faces have geometric normals.
+At the throat, the outer seam of the dark glazing bows back 0.75 m. Its inner lip
+rises 0.32 m at midspan without altering the opening in plan. The radial cables
+meet the hub wall. Twelve alternating folds gather into the spindle under a shallow
+round cap. Five red and white shaft sections lead to the flag and red tip.
 
 ## 5. Colour and material
 
-| Part | Colour | Material code |
+| Part | Day colour from reference | Shared mode |
 | --- | --- | --- |
-| Skin | red #c71f29, silver #cfd1d0, joints #29262b (shader) | M_WEAVE |
-| Concourse glass | #2b3440 | M_GLASS |
-| Polycarbonate ring | #46525c / #4e5a64 | M_MEMBRANE |
-| Masts, spikes | #e4e6ea, #f2f3f5 | M_STONE |
-| Promenade | #cbc6ba / #c3beb2 | M_STONE |
-| Rim | outside #dcdee2, inside #c9ccd1, soffit #9da1a8 | M_STONE |
-| Membrane | #f4f4f1 / #eaebe8 | M_MEMBRANE |
-| Seats | #c42a31, aisles 25 % lighter | M_STONE |
-| Gangway, boards, boxes | #8e8a88, #2d3138, #3d4652 | M_STONE |
-| Pitch | #4f8a3a, stripes #5a9643, lines #f2f2ee | M_STONE |
-| Hub | #2c2d31, top #3a3b40 | M_STONE |
-| Needle, drum | #f1f1ee, #e6e7e4 | M_STONE |
-| Tip light | #ff3b30 | M_LAMP |
-| Cables | #c8cbd0 | M_STONE |
+| Basket | Deep red and warm silver with charcoal seams, 3.jpg | M_WEAVE, linear RGB in weave() |
+| Roof and border | Ivory #f5f4ef and blue-grey #46525c, ortho and top | M_MEMBRANE |
+| Steel | Pale posts #e4e6ea, grey braces #a7afb9 and darker wires #697481, 3.jpg | M_STONE |
+| Glass and gate heads | Blue-black #293644, red #ac242d, h092 and Arka day | M_PAVILION and M_STONE |
+| Sign | Navy #233960, 3.jpg | M_STONE with M_NIGHT_LAMP face |
+| Steps and rails | Pale concrete #c5bfb2 and #ded6c4, h092 | M_STONE_LIT |
 
-No new material, no draw call of its own: everything goes into the city's building surface.
+## 6. Ground
 
-## 6. Ground and night
+Keep the two zones, the skin-foot collider, the terrain and the grass bands from
+`_find_embankment`. The promenade runs from 0.955 to 1.04 of the inner mast radius,
+with a kerb down to the ground. Its edge trace and the stair nosings and rails take
+a warm wash at night. The Arka keeps the road down the cut, the stair flanks,
+granite cheeks and white stone surround. Perimeter fences and gates remain under
+[stadium grounds](../stadium-grounds.md).
 
-The embankment round the promenade is the map's terrain with its mapped surfaces (the plaza
-on the terrace at about 8 m over the streets, its lawns and stairs). Its outer slope, bare
-ground in the map, is grass (2026-11-01): `_find_embankment` finds the slope along each
-mast's ray on the terrain (from 1.15 x the inner masts' radius, where the ground falls 15 %
-or more once 2.5 m under the start, to its foot where it flattens under 9 %, at most 1.75 x)
-and map_builder lays a band per mast gap on the ground grid under every mapped area (the
-plaza, lawns, stairs, paths and roads stay on top). The terrain is unchanged, so the roads
-and the drivable ground meet as before. The car collides with the skin's foot ring. At night the skin glows from
-inside (the red strips more, the white ones catch the light), the membrane gives a faint warm
-glow and the needle's tip is red. Card (kept): "Stadion Narodowy", PL "Otwarty w 2012 roku na
-Euro 2012, w misie dawnego Stadionu Dziesięciolecia. Biało-czerwona plecionka fasady.", EN
-"Opened in 2012 for Euro 2012, in the bowl of the old Tenth-Anniversary Stadium. A
-red-and-white woven skin."
+## 7. Night and hours
 
-## 7. Detail level and budget
+Night check: refs/stadium/arka-night-front-F.png 2026-12-26 and refs/stadium/stairs-night-drone-F.png
 
-L3 (a hero: the skyline over the river and the race finish), triangle budget 4750 in
-`check_mesh_quality.gd` (3958 measured plus 20 %; raised from 3470 on purpose for the photo
-check's parts: the spikes 576, the concourse glass 144, the polycarbonate ring 144. The bowl
-720, the masts 576, the skin 288, the roof 432, the promenade 288 since the embankment pass
-(3814 in all), the pitch and its lines
-about 90, the needle and cables about 400). Shots: `--solo=stadium --solo-look=sil` and `flat` (the
-`first` set), then in the city at day and night from the west.
+Family: edge and crown, neon and letters
 
-## 8. Parts table
+Profile: glass_lantern
+
+The two photos show evening lighting. Holding the fixed features through the dead
+of night is a game choice. All use the existing city light fade. The broad wall
+is internally lit mesh. The granite at the entrance stays dark, so this site has
+no whole-building stone wash.
+
+| Element | Where | Colour | Hours | Kit |
+| --- | --- | --- | --- | --- |
+| crown | Each of the 72 mast points | Cool white | Dusk to dawn | kit_aviation with white head and matching existing halo |
+| aviation | Central needle only | Red | Dusk to dawn | M_LAMP cap |
+| letters | Arka and opposite, above rail | White over navy | Dusk to dawn | kit_letters, M_NIGHT_LAMP over M_STONE |
+| screen | Whole staggered basket | Deep red and cool white | Dusk to dawn | M_WEAVE |
+| flood | Quilted canopy | Faint warm white | Dusk to dawn | kit_tensile_bay, M_MEMBRANE |
+| lobby | Recessed doors under gate canopies, portals and Arka fanlight | Warm white | Dusk to dawn | M_PAVILION with continuous glass coordinates |
+| edges | Promenade posts, Arka corners and portal header strips | Warm ivory | Dusk to dawn | M_LAMP |
+| stairwells | Bank stair nosings, handrails and promenade edge | Warm concrete | Dusk to dawn | M_STONE_LIT |
+
+By day and in rain: Low sun picks out the raised ribs and the beige upper mesh.
+Blue glass catches the sky under the red canopies. Check for warm stair and gate
+reflections on wet paving without a bright continuous roof stripe.
+
+## 8. Detail level and budget
+
+
+L3 exception, triangle budget 19195 in `check_mesh_quality.gd`. Measured 15996 on
+2026-12-26, up from 9052, plus 20% headroom rounded down. The membrane and glazed
+edge account for 3744 triangles. Nine 34-riser flights and their stringers use 1368.
+All geometry joins the building surface. Mast colours reuse the existing halo batch.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| skin | 2 bands of 72 quads | 0.965 x inner radius to 0.62 inner-to-outer, crest + 7 m to 41 m | round the bowl | M_WEAVE | 1 woven basket |
-| masts | 72 square beams | 0.55 m, foot to 60 m | inner mast to outer mast | M_STONE #e4e6ea | 2 ring of masts |
-| spikes | 72 square beams | 1 m, rim to 60 m | the masts' tops | M_STONE #f2f3f5 | 2 ring of masts |
-| concourse | 72 glass quads | crest to 7.5 m | 0.935 x inner radius | M_GLASS #2b3440 | 1 woven basket |
-| polycarbonate | 72 sloping quads | 5 m wide | the opening's edge | M_MEMBRANE #46525c | 3 white roof |
-| promenade | 72 quads and 72 kerb quads | 0.955 to 1.04 x inner radius | the crest | M_STONE #cbc6ba, kerb #a9a59b | 1 woven basket |
-| embankment | 1 grass band per mast gap (the ground's flat layer, not the site mesh) | 1.15 x inner radius to the slope's foot | the outer slope | ground L_GREEN #8fbd58 | the old stadium's bowl |
-| rim | 72 x (face, slope, soffit) | 42.4 to 46.2 m | 1.5 m outside the outer masts | M_STONE #dcdee2 | 3 white roof |
-| membrane | 72 sloping quads | 44 to 40.5 m | rim to opening | M_MEMBRANE #f4f4f1 | 3 white roof |
-| bowl | 5 rings of 72 quads | 122 x 84 m to 0.86 x inner radius, 0.4 to 38.5 m | under the roof | M_STONE #c42a31 | 5 seats |
-| pitch | grass cap, 6 stripes, 25 line quads | 105 x 68 m in 122 x 84 m | the centre, along the principal axis | M_STONE #4f8a3a | 5 pitch |
-| hub | 10-sided prism | 15.6 m, 37 to 43 m | the centre | M_STONE #2c2d31 | 4 needle |
-| drum | 10-sided frustums | 21 m, 51.5 to 63.5 m | the centre | M_STONE #e6e7e4 | 4 needle |
-| needle | 10-sided frustums | 2 to 0.6 m, 30 to 99 m | the centre | M_STONE #f1f1ee | 4 needle |
-| tip | 10-sided prism | 0.9 m, 99 to 100.5 m | the needle's tip | M_LAMP #ff3b30 | 4 needle |
-| cables | 24 thin beams | 0.18 m | hub to the opening's edge | M_STONE #c8cbd0 | 4 needle |
+| skin | Two bands of 72 quads | 144 panels × 10 courses | Crest +6 m to 43.55 m above street | M_WEAVE | Flag basket |
+| gallery | Recessed glass, leaning beams and kit_canopy | 72 intervals and 18 gate heads | Behind the mast feet | M_PAVILION and M_STONE | Open base |
+| crossings | kit_stair_flight and stringers | 9 runs, 2.4 m wide | Across the glass | M_STONE | Diagonal stair rhythm |
+| promenade | Deck, kerb, post lamps and edge trace | 72 spans and 36 posts | Embankment crest | M_STONE, M_LAMP and M_STONE_LIT | Luminous approach |
+| bank | Existing mapped flights with nosing and rail strips | 0.6 m pitch, 0.95 m rails | Broad stairs within 270 m | M_STONE_LIT | Warm approach |
+| arka | Granite recess and arch with glazed doors | 10 m opening, 14 arch segments | NE cut | M_STONE and M_PAVILION | Arka |
+| masts | Through columns and tapered _beam props | 72 pairs, 0.46 m column, 1.22 to 0.26 m prop | Deck and valley to 60 m | M_STONE | A-shaped crown |
+| ties | kit_stay | 72 head links and 144 crossed ties | Mast tips to neighbouring rim nodes | M_STONE | Cable network |
+| heads | kit_aviation | 72 × 0.68 m | Spike tips | M_LAMP | White points |
+| railing | kit_railing continuous wire and scalloped soffit | Three posts a bay | Above skin | M_STONE | Fine rim |
+| signs | kit_letters on two carriers | Two sets of eight letters 3.1 m high | 48 m over street, on Arka axis and opposite | M_STONE and M_NIGHT_LAMP | Name |
+| canopy | kit_tensile_bay | 72 × 8 fabric cells, 5 m glazed band | Rim to opening | M_MEMBRANE | Quilt |
+| bowl | Five rings of 72 quads | 122 × 84 m to 0.86 inner radius | Below opening | M_STONE | Two tiers |
+| pitch | Grass cap, stripes and line quads | 105 × 68 m playing area | Along principal axis | M_STONE | Open centre |
+| hub | Dark decagon and radial kit_stay cables | 15.6 m across, 72 spokes | Centre at 37–43 m | M_STONE | Suspended hub |
+| folds | Five pleated frustums | 12 folds, 21 m maximum diameter | 51.5–63.5 m | M_STONE | Stored roof |
+| needle | Tapered spindle, kit_bicolour_flag and tip | 30–100.5 m, flag approximately 8 × 4.5 m | Through hub | M_STONE and M_LAMP | Striped skyline |

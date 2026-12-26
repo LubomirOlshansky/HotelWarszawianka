@@ -3527,6 +3527,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
 	aviation.clear()
+	aviation_colours.clear()
 	_aviation_keep.clear()
 	_pick.resize(map._roof_nx * map._roof_nz * 2)
 	_pick.fill(0)

@@ -97,6 +97,8 @@ var _g := 0.0          # the landmark's ground height
 ## World-space beacon centres for map_builder's halo and automatic placement pass.
 ## Landmarks clears this with the other per-build state.
 var aviation := PackedVector3Array()
+## Keep custom head colours with the same centres the city uses for its existing halos.
+var aviation_colours: Dictionary[Vector3, Color] = {}
 var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES, `kit_flood`)
 var _flood_frac := 0.75  # its preset (FLOOD_*): the M_STONE fraction its stone walls take
 var _flood_top := 0.0    # > 0: the whole floodlit wall's top over _g, for a wall drawn in pieces (`kit_flood_wall`)
@@ -989,12 +991,14 @@ func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, b
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
-## Steady red aviation heads at world `points`, drawn with the merged lamp material. Each head
+## Steady aviation heads at world `points`, drawn with the merged lamp material. Each head
 ## goes through `_register_aviation` first: the landmark base (common.gd) overrides it so every
 ## head enters one registry (halos, roof-lamp exclusion) and a head already placed is skipped.
-func kit_aviation(points: Array, size := 0.5) -> void:
+func kit_aviation(points: Array, size := 0.5, colour := Color.TRANSPARENT) -> void:
 	for at: Vector3 in points:
 		if _register_aviation(at):
+			if colour.a > 0.0:
+				aviation_colours[at] = colour
 			_draw_aviation_head(at, size)
 
 
@@ -1010,7 +1014,9 @@ func _draw_aviation_head(at: Vector3, size: float) -> void:
 	var h := size * 0.5
 	var ring := PackedVector2Array([Vector2(at.x - h, at.z - h), Vector2(at.x + h, at.z - h),
 			Vector2(at.x + h, at.z + h), Vector2(at.x - h, at.z + h)])
-	_prism(ring, at.y - h, at.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
+	var colour: Color = aviation_colours.get(at, Color("#b3202a"))
+	var mode := M_LAMP if aviation_colours.has(at) else M_LAMP + 0.75
+	_prism(ring, at.y - h, at.y + h, colour, colour, mode, mode)
 	_no_roof = keep
 
 
@@ -1176,8 +1182,10 @@ func _bays(ring: PackedVector2Array, h0: float, h1: float, step: float, w: float
 
 ## A square beam from a to b, `w` wide (masts, cables). Cables stay out of the roof grid.
 ## `profiled` encodes the distance along a cable in UV.y, below the wall shading range.
+## Set end_w for a prop that narrows where it meets the suspension cables.
 func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := M_STONE,
-		profiled := false) -> void:
+		profiled := false, end_w := 0.0) -> void:
+	var taper := end_w / w if end_w > 0.0 else 1.0
 	var z := (b - a).normalized()
 	var x := Vector3.UP.cross(z)
 	if x.length_squared() < 0.001:
@@ -1195,11 +1203,90 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 		var nrm := (c0 + c1).normalized()
 		var p0 := a + c0
 		var p1 := a + c1
-		var p2 := b + c1
-		var p3 := b + c0
+		var p2 := b + c1 * taper
+		var p3 := b + c0 * taper
+		if end_w > 0.0:
+			nrm = (nrm + z * ((w - end_w) * 0.5 / a.distance_to(b))).normalized()
 		_tri(p0, p1, p2, nrm, col, uv_a, uv_a, uv_b, -1.0, solid)
 		_tri(p0, p2, p3, nrm, col, uv_a, uv_b, uv_b, -1.0, solid)
 	_mode = keep
+
+
+## A fine tension wire reads as one two-sided ribbon at driving zoom. Keep it out of
+## the roof grid so a car or camera under the wire still sees the actual roof.
+func kit_stay(a: Vector3, b: Vector3, facing: Vector3, width: float, metal: Color) -> void:
+	var axis := (b - a).normalized()
+	var side := axis.cross(facing).normalized() * width * 0.5
+	var normal := side.cross(axis).normalized()
+	var uv := Vector2(-1, -1)
+	var keep := _mode
+	_mode = M_STONE
+	_tri(a - side, a + side, b + side, normal, metal, uv, uv, uv, -1.0, false)
+	_tri(a - side, b + side, b - side, normal, metal, uv, uv, uv, -1.0, false)
+	_mode = keep
+
+
+## Give each facet its own normal so a taut sheet catches the sun even at low angles.
+func _kit_fabric_face(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var normal := (b - a).cross(c - a).normalized()
+	var uv := Vector2(-1, -1)
+	_tri(a, b, c, normal if normal.y > 0.0 else -normal, col, uv, uv, uv, -1.0)
+
+
+## A membrane between two straight cable valleys, with a darker strip at the throat.
+## Each cross-bow rises above the cables and the fabric lifts again between bows.
+## Return the outer arch's high point for the caller to close the eave against it.
+func kit_tensile_bay(a: Vector3, b: Vector3, inner_a: Vector3, inner_b: Vector3,
+		rows: int, band: float, cloth: Color, glazing: Color) -> Vector3:
+	var keep := _mode
+	_mode = M_MEMBRANE
+	var ga := inner_a.move_toward(a, band)
+	var gb := inner_b.move_toward(b, band)
+	var out := ((a + b) - (ga + gb)).normalized()
+	var edge := (a + b) * 0.5 + Vector3.UP * 1.05 + out * 0.65
+	var l := a
+	var r := b
+	var bow := edge
+	for i in range(1, rows + 1):
+		var t := float(i) / rows
+		var ln := a.lerp(ga, t)
+		var rn := b.lerp(gb, t)
+		var arch := (ln + rn) * 0.5 + Vector3.UP * minf(1.12, ln.distance_to(rn) * 0.12)
+		if i == rows:
+			arch += out * 0.75
+		var peak := (bow + arch) * 0.5 + Vector3.UP * 0.56
+		_kit_fabric_face(l, bow, peak, cloth)
+		_kit_fabric_face(bow, r, peak, cloth)
+		_kit_fabric_face(r, rn, peak, cloth)
+		_kit_fabric_face(rn, arch, peak, cloth)
+		_kit_fabric_face(arch, ln, peak, cloth)
+		_kit_fabric_face(ln, l, peak, cloth)
+		l = ln
+		r = rn
+		bow = arch
+	## Keep the opening's plan unchanged. The scallop is in the height and outer seam.
+	var lip := (inner_a + inner_b) * 0.5 + Vector3.UP * 0.32
+	_kit_fabric_face(ga, bow, lip, glazing)
+	_kit_fabric_face(ga, lip, inner_a, glazing)
+	_kit_fabric_face(bow, gb, inner_b, glazing)
+	_kit_fabric_face(bow, inner_b, lip, glazing)
+	_mode = keep
+	return edge
+
+
+## A two-colour flag with two folds, so the fly stays visible when viewed down the pole.
+func kit_bicolour_flag(hoist: Vector3, fly: Vector2, height: float, upper: Color, lower: Color) -> void:
+	var across := Vector3(fly.x, 0.0, fly.y)
+	var fold := Vector3.UP.cross(across)
+	var prev := hoist
+	var half := Vector3.DOWN * height * 0.5
+	for i in range(1, 4):
+		var t := float(i) / 3.0
+		var tip := hoist + across * t + fold * (0.12 if i == 1 else -0.06 if i == 2 else 0.04) + half * t * 0.35
+		var normal := (tip - prev).cross(half).normalized()
+		_quad(prev, tip, tip + half, prev + half, normal, upper)
+		_quad(prev + half, tip + half, tip + half * 2.0, prev + half * 2.0, normal, lower)
+		prev = tip
 
 
 ## The underside of a box at y over its whole outline, facing down (an overhang's soffit; the part
@@ -3343,11 +3430,20 @@ func kit_cartouche(u: float, y: float, w: float, h: float, col: Color) -> void:
 ## `step` metres, a bottom, a middle and a top rail, all flat in the face's plane (the surface
 ## draws both sides), so what stands behind shows through. 6 triangles + 2 a bar: a garden fence,
 ## a gate, the grilles between a portico's columns.
-func kit_railing(u0: float, u1: float, y0: float, y1: float, col: Color, step := 0.25, bar := 0.05) -> void:
+## On a continuous roof edge only the top wire and posts break the skyline.
+## The following bay supplies the post at the far end.
+func kit_railing(u0: float, u1: float, y0: float, y1: float, col: Color, step := 0.25, bar := 0.05,
+		continuous_wire := false) -> void:
 	var v := _face + 0.02
+	var n := maxi(1, roundi((u1 - u0) / step))
+	if continuous_wire:
+		_kquad(u0, u1, y1 - bar, y1, v + 0.04, col)
+		for k in n:
+			var u := lerpf(u0, u1, float(k) / n)
+			_kquad(u, u + bar, y0, y1, v, col)
+		return
 	for y: float in [y0 + 0.08, (y0 + y1) * 0.5, y1 - 0.1]:
 		_kquad(u0, u1, y - 0.04, y + 0.04, v + 0.04, col)
-	var n := maxi(1, roundi((u1 - u0) / step))
 	for k in n + 1:
 		var u := lerpf(u0 + bar * 0.5, u1 - bar * 0.5, float(k) / float(n))
 		_kquad(u - bar * 0.5, u + bar * 0.5, y0, y1, v, col)

@@ -132,7 +132,7 @@ hood, an arched head).
 | `kit_edge_line(a, b, colour, w := 0.25)` | an LED line on the current front from a to b (each `Vector2(u, y)`), proud of the panes; glows its colour at night (`M_LAMP`) | 2 tris |
 | `kit_crown_band(y0, y1, colour, u0 := 0, u1 := -1, lamp := false)` | a lit band across the current front (lit glass, on all night; `lamp`: an LED band in its colour) | 2 tris |
 | `kit_lobby(u0, u1, h, colour, closes := false)` | tall lit glass at the foot of the current front. A closing lobby is lit at dusk and in the evening, and dark by the dead-of-night phase | 2 tris |
-| `kit_aviation(points, size := 0.5)` | steady red aviation lamps (world points); a tower's own, the city's tops come from the lamp halos | 12 tris a lamp |
+| `kit_aviation(points, size := 0.5, colour := transparent)` | Steady lamps at world points. The default is aviation red. An opaque colour sets both the lamp and its halo in the existing city batch. | 10 per lamp |
 | `kit_shade(u0, u1, y, h, wall, proud := 0.03)` | A band of shade with its top at y, as cast by a cornice, slab or overhang. Open picket runs use a shallower band set 5.5 cm proud so it clears the panel joints. | 2 |
 | `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | A balcony from u0 to u1 with a slab at y, an optional shade strip, and a 1.05 m rail with returns. `Rail.GLASS` has pale panels, `Rail.SOLID` has a top coping, `Rail.SCREEN` is a dark veil, and `Rail.PICKET` has open metal uprights at roughly 22 cm centres. | 20, plus up to 6 and 2 per picket for `Rail.PICKET` |
 | `kit_shop_band(u0, u1, y0, y1, step, glass)` | a shop floor's glazing: a pane in every bay of about `step` m (lit by chance at night), 0.5 m of wall between panes as piers, a shade line under the lintel | 2 a bay + 2 |
@@ -174,7 +174,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_metope_frieze(u0, u1, y, h, step, col, relief)` | a Doric frieze: a band, a shade line along its foot and a square metope (a carved shield or panel) every `step` metres in `relief` (Targowa 74, 2026-12-19) | 4 + 2 a metope |
 | `kit_shield_frieze(u0, u1, y, h, at, sw, col, relief, triglyphs := false)` | a Doric frieze of shields: a band, a shade line and at each u of `at` a carved shield `sw` wide (square top, pointed foot) in `relief`; a dark triglyph line between neighbours with `triglyphs` | 4 + 3 a shield (+2 a triglyph) |
 | `kit_cartouche(u, y, w, h, col)` | a flat oval shield (the arms on a tympanum) `w` by `h` with a darker rim, on the face | 16 |
-| `kit_railing(u0, u1, y0, y1, col, step := 0.25, bar := 0.05)` | an iron railing flat in the face's plane: a bar every `step`, bottom, middle and top rails; what stands behind shows through (garden fences, gates, grilles between columns) | 6 + 2 a bar |
+| `kit_railing(u0, u1, y0, y1, col, step := 0.25, bar := 0.05, continuous_wire := false)` | Open iron railing with bottom, middle and top rails. A continuous wire keeps the top rail and shares its last post with the next bay on a closed ring. | 6 + 2 a bar, wire 2 + 2 a post |
 | `kit_stone_ball(u, v, y, r, col)` | a stone ball on the pavement at a local spot: one six-sided dome with a flat top (the balls along an interwar plinth) | 16 |
 | `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8, cool := false)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance. `cool` uses the steady blue-white pavilion tone | 2 + 2 a floor |
@@ -244,6 +244,9 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
+| `kit_tensile_bay(a, b, inner_a, inner_b, rows, band, cloth, glazing)` | Two world-space valley cables from outer to inner endpoints, with raised cross-bows, billowing fabric and a scalloped glazed strip. Returns the outer bow crest for the soffit. | 6 a row + 4 |
+| `kit_stay(a, b, facing, width, metal)` | Two-sided tension ribbon between world points, facing the given direction projected perpendicular to the wire. Excluded from the roof grid. For a solid prop use `_beam` with optional final width `end_w` for taper. | 2, solid prop 8 |
+| `kit_bicolour_flag(hoist, fly, height, upper, lower)` | A folded horizontal bicolour from the top of the pole in the plan direction and length of `fly`. | 12 |
 | `kit_pediment(u, hw, y, h, col, roof, depth := 0.45, relief := none, frame := 0)` | a triangular gable standing `depth` out of the face over u ± hw, its two roof slopes running back into the wall; a darker relief triangle inside when `relief` is opaque; with `frame` (m) that triangle is the tympanum inside a cornice band of that width along the foot and both rakes | 6 to 7 |
 | `kit_portico(u, hw, y0, y1, n, col, roof, depth := 3.0, steps := 3, order := Order.TUSCAN)` | steps, n columns `depth` out, an entablature on them back to the wall, a pediment a quarter of the width tall | about 60 a column + 60 |
 | `kit_lantern(u, v, y, h, r, wall, roof, glass := PAL_GLASS_DARK, sides := 8)` | a roof lantern: a `sides`-sided drum with a pane in each face, a ledge, a pointed cap and a finial | about 12 a side |

@@ -111,29 +111,40 @@ static func _median3(a: float, b: float, c: float) -> float:
 ## The bowl in the old stadium's embankment (spec docs/landmarks/specs/stadium.md): a woven
 ## skin leaning out like a basket from the embankment's crest to the roof's edge, red below
 ## and white above like the flag, 72 masts leaning with it and spiking above the roof, a
-## raised white rim and a membrane roof ringing the open middle, two tiers of red seats round
+## quilted membrane ringing the open middle, two tiers of red seats round
 ## a striped pitch, and the needle with the folded roof hanging over the centre on its cables.
 ## The outline at every angle comes from the mapped masts; heights from the mapped parts
 ## (roof rim 44-46.2 m, mast tips 60 m, upper tier 19-38.5 m, hub 37-43 m, folded roof
 ## 55-63 m, needle 30-100 m, over the street round it).
 ## The promenade's inner and outer edges, in inner-mast radii (the concourse glass is at 0.935).
 const PROM_FROM := 0.955
-## F's night photos (2026-11-21): the spikes' tip lamps and the rim's line of light (pale by day).
 ## The roof's opening, half sizes along and across the pitch (the polycarbonate band's inner edge in
 ## the 3D Tiles top view, 2026-11-28), and the band's width.
 const STADIUM_OPEN := Vector2(62.0, 46.0)
 const STADIUM_BAND := 5.0
 const STADIUM_TIP := Color(0.96, 0.97, 1.0)
-const STADIUM_RIM_LIGHT := Color(0.84, 0.87, 0.92)
+## The roof and pale concrete from the open ortho and h092. The red gate heads,
+## blue lettering, grey compression struts and dark glazing are clearest in 3.jpg.
+const STADIUM_CLOTH := Color("#f5f4ef")
+const STADIUM_GLAZE := Color("#46525c")
+const STADIUM_GATE := Color("#ac242d")
+const STADIUM_SIGN := Color("#233960")
+const STADIUM_PROP := Color("#a7afb9")
+const STADIUM_GLASS := Color("#293644")
+const STADIUM_WIRE := Color("#697481")
+## The frozen Adreno shader measures a cell in these UV units. Both shaders see
+## two cells per surveyed bay and ten rows regardless of local terrain height.
+const STADIUM_BAY_U := 2.0 * 3.2
+const STADIUM_HEIGHT_V := 10.0 * 1.6
 const STADIUM_LAMP := Color("#fff1cf")
 ## The stairs' light lines (pale sand by day, warm at night), on the mapped stairs within STAIR_REACH m of the centre.
-const STADIUM_STAIR := Color("#e0701a")
+const STADIUM_STAIR := Color("#c5bfb2")
 const STAIR_REACH := 270.0
 ## The stairs' light lines: one per step (F's drone photo, 2026-11-21).
 const STAIR_STEP := 0.6
 ## The handrail light: its height over the treads and its bright warm white (F's night photo).
 const STAIR_RAIL := 0.95
-const STADIUM_RAIL := Color("#f2822a")
+const STADIUM_RAIL := Color("#ded6c4")
 ## The lines ride over the stone treads (map_builder rounds the ground up to whole risers of
 ## 0.16 m): at ground level they were hidden under the treads in checkered bits.
 const STAIR_LIFT := 0.19
@@ -165,8 +176,8 @@ const PROM_TO := 1.04
 
 
 func _build_stadium(site: Dictionary) -> void:
-	var inner: Array = site["inner"]
-	var outer: Array = site["outer"]
+	var inner: Array[Vector2] = site["inner"]
+	var outer: Array[Vector2] = site["outer"]
 	var c: Vector2 = site["centre"]
 	var n := inner.size()
 	var street := INF
@@ -176,8 +187,7 @@ func _build_stadium(site: Dictionary) -> void:
 	_g = street
 	var pitch: float = map.terrain_height(c.x, c.y)
 	var roof_y := street + 44.0
-	var rim_y := street + 46.2
-	var skin_top := street + 41.0
+	var skin_top := roof_y - 0.45
 	# The pitch's long axis: the masts' principal axis (the outline is an oval round it).
 	var sxx := 0.0
 	var sxy := 0.0
@@ -210,7 +220,6 @@ func _build_stadium(site: Dictionary) -> void:
 	var base := PackedVector2Array()   # the skin's foot, on the crest
 	var mid := PackedVector2Array()    # the basket's belly
 	var top := PackedVector2Array()    # the skin's top, under the roof edge
-	var edge := PackedVector2Array()   # the roof's outer edge
 	var inset := PackedVector2Array()  # the rim's inner foot, where the membrane starts
 	var foot := PackedFloat32Array()
 	for k in n:
@@ -222,40 +231,19 @@ func _build_stadium(site: Dictionary) -> void:
 		# so the basket leans a little less than the masts (it was 0.25 / 0.62: they hid in it).
 		mid.append(vi + (vo - vi) * 0.13)
 		top.append(vi + (vo - vi) * 0.52)
-		edge.append(vo + (vo - c).normalized() * 1.5)
-		inset.append(vo - (vo - c).normalized() * 1.5)
-		foot.append(map.terrain_height(vi.x, vi.y) - 1.0)
+		inset.append(vi.lerp(vo, 0.64))
+		foot.append(map.terrain_height(vi.x, vi.y) + 6.0)
 	# The opening (3D Tiles top view, 2026-11-28): the polycarbonate band's inner edge lies 62 m
 	# along and 46 m across from the centre, not 70 x 54 (the band's outer edge plus 3 m).
 	var hole: PackedVector2Array = oblong.call(STADIUM_OPEN.x, STADIUM_OPEN.y, 4.0)
-	# The concourse: a dark glass curtain wall set back behind the masts' feet, from the
-	# crest to 7.5 m (the Mac photo check, 2026-11-01); the skin starts over it.
-	_mode = M_GLASS
-	var glass := PackedVector2Array()
-	for k in n:
-		glass.append(c + ((inner[k] as Vector2) - c) * 0.935)
-	var grun := 0.0
-	for k in n:
-		var k1 := (k + 1) % n
-		var gl := glass[k].distance_to(glass[k1])
-		var go := (glass[k] + glass[k1]) * 0.5 - c
-		var y0 := minf(foot[k], foot[k1]) - 0.5
-		var y1 := maxf(foot[k], foot[k1]) + 7.5
-		_quad(Vector3(glass[k].x, y0, glass[k].y), Vector3(glass[k1].x, y0, glass[k1].y),
-				Vector3(glass[k1].x, y1, glass[k1].y), Vector3(glass[k].x, y1, glass[k].y),
-				Vector3(go.x, 0.0, go.y).normalized(), Color("#2b3440"),
-				Vector2(grun, y0 - street), Vector2(grun + gl, y0 - street), Vector2(grun + gl, y1 - street),
-				Vector2(grun, y1 - street), y1 - street)
-		grun += gl
-	for k in n:
-		foot[k] += 7.0
-	# The skin: two bands, its panels continuous all the way round (the shader turns them
-	# from red to silver with the height).
+	## Count panels in the two bands together. The bottom follows the original crest,
+	## so a cut in the bank never clips a row or introduces a seam between bays.
 	_mode = M_WEAVE
-	var run := 0.0
 	for k in n:
 		var k1 := (k + 1) % n
-		var len0 := base[k].distance_to(base[k1])
+		var u := STADIUM_BAY_U * k
+		var u1 := STADIUM_BAY_U * (k + 1)
+		var split := 0.45 * STADIUM_HEIGHT_V
 		var out := (base[k] + base[k1]) * 0.5 - c
 		var nrm := Vector3(out.x, 0.0, out.y).normalized()
 		var ym := lerpf(foot[k], skin_top, 0.45)
@@ -266,11 +254,11 @@ func _build_stadium(site: Dictionary) -> void:
 		var m1 := Vector3(mid[k1].x, ym1, mid[k1].y)
 		var t0 := Vector3(top[k].x, skin_top, top[k].y)
 		var t1 := Vector3(top[k1].x, skin_top, top[k1].y)
-		_quad(p0, p1, m1, m0, nrm, Color.WHITE, Vector2(run, foot[k] - street), Vector2(run + len0, foot[k1] - street),
-				Vector2(run + len0, ym1 - street), Vector2(run, ym - street), skin_top - street)
-		_quad(m0, m1, t1, t0, (nrm + Vector3(0, -0.25, 0)).normalized(), Color.WHITE, Vector2(run, ym - street),
-				Vector2(run + len0, ym1 - street), Vector2(run + len0, skin_top - street), Vector2(run, skin_top - street), skin_top - street)
-		run += len0
+		_quad(p0, p1, m1, m0, nrm, Color.WHITE, Vector2(u, 0), Vector2(u1, 0),
+				Vector2(u1, split), Vector2(u, split), STADIUM_HEIGHT_V)
+		_quad(m0, m1, t1, t0, (nrm + Vector3(0, -0.25, 0)).normalized(), Color.WHITE,
+				Vector2(u, split), Vector2(u1, split), Vector2(u1, STADIUM_HEIGHT_V),
+				Vector2(u, STADIUM_HEIGHT_V), STADIUM_HEIGHT_V)
 	_collide(base)
 	# The promenade at the masts' feet on the old embankment's crest, from the concourse's
 	# glass out to the mapped plaza (its lawns and stairs down the bank start there), in two
@@ -301,14 +289,57 @@ func _build_stadium(site: Dictionary) -> void:
 		var ko := (a1 + b1) * 0.5 - c
 		_quad(Vector3(a1.x, ka, a1.y), Vector3(b1.x, kb, b1.y), Vector3(b1.x, deck[k1], b1.y), Vector3(a1.x, deck[k], a1.y),
 				Vector3(ko.x, 0.0, ko.y).normalized(), Color("#a9a59b"))
+	## Centre the three-bay sign and its stair on the Arka, independent of the
+	## starting index in the survey. The second entrance is half a turn away.
+	var arka_bay := 0
+	var best := -INF
+	for k in n:
+		var alignment := (dirs[k] + dirs[(k + 1) % n]).normalized().dot(ARKA_OUT)
+		if alignment > best:
+			best = alignment
+			arka_bay = k
+	## The open storey in h092 and 3.jpg. The rear wall reflects the sky between
+	## sheltered doorways. Only the lower glass under red gate heads stays warm.
+	var glass: PackedVector2Array = scaled.call(0.935)
+	kit_night("glass_lantern")
+	for k in n:
+		var k1 := (k + 1) % n
+		var bay := posmod(k - arka_bay, n / 2)
+		var span := kit_front_out(glass[k], glass[k1], dirs[k])
+		kit_flat(0.0)  # Profile: glass_lantern
+		var low := minf(foot[k], foot[k1]) - 7.5
+		var high := maxf(foot[k], foot[k1]) + 0.5
+		_kquad(0.0, span, low, high, 0.0, STADIUM_GLASS, M_PAVILION + 0.96875)
+		var vi: Vector2 = inner[k]
+		_beam(Vector3(vi.x, deck[k] - 0.25, vi.y), Vector3(base[k].x, foot[k], base[k].y),
+				0.68, STADIUM_PROP)
+		if bay % 4 == 1:
+			var gate_y := (deck[k] + deck[k1]) * 0.5 + 2.85
+			_kquad(0.14 * span, 0.86 * span, low, gate_y, 0.06, STADIUM_GLASS, M_PAVILION)
+			kit_face(0.06)
+			kit_canopy(span * 0.5, gate_y, span * 0.41, 4.5, STADIUM_GATE, STADIUM_GLASS)
+		## The cross flights are visible through the open arcade on the two signed
+		## fronts and at the southern gate. Their upper ends enter the basket.
+		if bay in [0, 4, 8, n / 2 - 4] or k == (arka_bay + 13) % n:
+			var bottom := _w(span + 0.5, 3.85)
+			var landing := _w(-0.5, 3.85)
+			var y0 := minf(deck[k], deck[k1]) - 0.12
+			var y1 := y0 + 6.1
+			kit_stair_flight(bottom, landing, y0, y1, 2.4, 34, PORTAL_CONCRETE)
+			for depth: float in [2.65, 5.05]:
+				var start := _w(span + 0.5, depth)
+				var end := _w(-0.5, depth)
+				_beam(Vector3(start.x, y0 - 0.08, start.y), Vector3(end.x, y1 - 0.08, end.y),
+						0.46, STADIUM_PROP)
+	_mode = M_STONE
 	# F's night photos (2026-11-21): lamp posts round the promenade's outer edge, one every
 	# other mast, and lines of warm light across the mapped stairs down the embankment.
 	for k in range(0, n, 2):
 		var lp: Vector2 = c + ((inner[k] as Vector2) - c) * (PROM_TO - 0.008)
 		_prism(_circle(lp, 0.12, 4), deck[k], deck[k] + 4.6, Color("#3a3c40"), Color("#3a3c40"), M_STONE, M_STONE)
 		_prism(_circle(lp, 0.32, 4), deck[k] + 4.6, deck[k] + 5.0, STADIUM_LAMP, STADIUM_LAMP, M_LAMP, M_LAMP)
-	# F's drone photo: a warm line of light along the promenade's outer edge, at the facade's foot.
-	_mode = M_LAMP
+	## Pale stone in h092, washed warm in the drone view, including after each portal.
+	_mode = M_STONE_LIT
 	for k in n:
 		var k1 := (k + 1) % n
 		var ea: Vector2 = c + ((inner[k] as Vector2) - c) * PROM_TO
@@ -371,48 +402,73 @@ func _build_stadium(site: Dictionary) -> void:
 				k = k2
 		if w >= PORTAL_STAIR_W and run_len >= PORTAL_MIN_RUN:
 			_stadium_portal(s0, s1, w)
-			_mode = M_LAMP
+			_mode = M_STONE_LIT
 	_mode = M_STONE
 	_stadium_arka()
 
-	# The roof: the raised rim (its outer face over the skin, its inner face sloping to the
-	# membrane), its soffit back to the skin's top, then the membrane down to the open middle
-	# in panels.
-	for k in n:
-		var k1 := (k + 1) % n
-		var o := (edge[k] + edge[k1]) * 0.5 - c
-		var on := Vector3(o.x, 0, o.y).normalized()
-		_quad(Vector3(edge[k].x, roof_y - 1.6, edge[k].y), Vector3(edge[k1].x, roof_y - 1.6, edge[k1].y),
-				Vector3(edge[k1].x, rim_y, edge[k1].y), Vector3(edge[k].x, rim_y, edge[k].y), on, Color("#dcdee2"))
-		_quad(Vector3(edge[k].x, rim_y, edge[k].y), Vector3(edge[k1].x, rim_y, edge[k1].y),
-				Vector3(inset[k1].x, roof_y, inset[k1].y), Vector3(inset[k].x, roof_y, inset[k].y),
-				(Vector3.UP * 1.5 - on * 2.2).normalized(), Color("#c9ccd1"))
-		_quad(Vector3(edge[k].x, roof_y - 1.6, edge[k].y), Vector3(edge[k1].x, roof_y - 1.6, edge[k1].y),
-				Vector3(top[k1].x, skin_top, top[k1].y), Vector3(top[k].x, skin_top, top[k].y), Vector3.DOWN, Color("#9da1a8"))
-		# F's night photos (2026-11-21): a line of light along the rim's foot, its own grey by day.
-		var e0 := edge[k] + (edge[k] - c).normalized() * 0.05
-		var e1 := edge[k1] + (edge[k1] - c).normalized() * 0.05
-		_mode = M_LAMP
-		_quad(Vector3(e0.x, roof_y - 1.6, e0.y), Vector3(e1.x, roof_y - 1.6, e1.y),
-				Vector3(e1.x, roof_y - 1.0, e1.y), Vector3(e0.x, roof_y - 1.0, e0.y), on, STADIUM_RIM_LIGHT)
-		_mode = M_STONE
-	_mode = M_MEMBRANE
+	## The orthophoto shows eight concentric rows. Each bay shares its two
+	## straight valley edges with its neighbours, right up to the open throat.
 	var hole_y := roof_y - 3.5
+	var valleys := PackedVector3Array()
+	var tips := PackedVector3Array()
+	for k in n:
+		var vo: Vector2 = outer[k]
+		valleys.append(Vector3(inset[k].x, roof_y, inset[k].y))
+		tips.append(Vector3(vo.x, street + 60.0, vo.y))
 	for k in n:
 		var k1 := (k + 1) % n
-		var p0 := Vector3(inset[k].x, roof_y, inset[k].y)
-		var p1 := Vector3(inset[k1].x, roof_y, inset[k1].y)
-		var p2 := Vector3(hole[k1].x, hole_y, hole[k1].y)
-		var p3 := Vector3(hole[k].x, hole_y, hole[k].y)
-		# The last STADIUM_BAND m before the opening are dark grey polycarbonate (the Mac photo
-		# check; its width and tone from the 3D Tiles top view, 2026-11-28).
-		var g0 := p3 + (p0 - p3) * (STADIUM_BAND / p0.distance_to(p3))
-		var g1 := p2 + (p1 - p2) * (STADIUM_BAND / p1.distance_to(p2))
-		var nr := (p1 - p0).cross(p3 - p0).normalized()
-		if nr.y < 0.0:
-			nr = -nr
-		_quad(p0, p1, g1, g0, nr, Color("#f4f4f1") if k % 2 == 0 else Color("#eaebe8"))
-		_quad(g0, g1, p2, p3, nr, Color("#46525c") if k % 2 == 0 else Color("#4e5a64"))
+		var a := valleys[k]
+		var b := valleys[k1]
+		var ia := Vector3(hole[k].x, hole_y, hole[k].y)
+		var ib := Vector3(hole[k1].x, hole_y, hole[k1].y)
+		var peak := kit_tensile_bay(a, b, ia, ib, 8, STADIUM_BAND, STADIUM_CLOTH, STADIUM_GLAZE)
+		## A shallow scalloped soffit closes the skin. The railing shows sky
+		## and membrane between its posts instead of an opaque grey fascia.
+		var sa := Vector3(top[k].x, skin_top, top[k].y)
+		var sb := Vector3(top[k1].x, skin_top, top[k1].y)
+		var uv := Vector2(-1, -1)
+		var apron: Array[Vector3] = [a, sa, sb, b]
+		for j in 3:
+			var normal := (apron[j] - peak).cross(apron[j + 1] - peak).normalized()
+			_tri(peak, apron[j], apron[j + 1], normal if normal.y < 0 else -normal, STADIUM_PROP, uv, uv, uv, -1.0)
+		var span := kit_front_out(top[k], top[k1], dirs[k])
+		kit_railing(0, span, skin_top, roof_y + 1.85, STADIUM_WIRE, span / 3.0, 0.11, true)
+		## The prop bears on the cable valley, inboard of the through column.
+		## The ties in 3.jpg cross between neighbouring heads and rim nodes.
+		var vi: Vector2 = inner[k]
+		var tip := tips[k]
+		_beam(Vector3(vi.x, deck[k] - 0.3, vi.y), tip, 0.46, Color("#e4e6ea"))
+		_beam(a.move_toward(ia, 7.8), tip, 1.22, STADIUM_PROP, true, M_STONE, false, 0.26)
+		var facing := Vector3(dirs[k].x, 0.46, dirs[k].y)
+		kit_stay(tip, tips[k1], facing, 0.11, STADIUM_WIRE)
+		kit_stay(tip, b, facing, 0.13, STADIUM_WIRE)
+		kit_stay(tips[k1], a, facing, 0.13, STADIUM_WIRE)
+		kit_aviation([tip + Vector3.UP * 0.24], 0.68, STADIUM_TIP)
+	## Two narrow carriers span four masts. Place the letters on the outward
+	## side of the curve so the intermediate columns never cut through a glyph.
+	for index: int in [arka_bay, (arka_bay + n / 2) % n]:
+		var left := posmod(index - 1, n)
+		var right := (index + 2) % n
+		var span := kit_front_out(outer[left], outer[right], dirs[index])
+		var y := street + 48.0
+		var h := 3.1
+		var word := "NARODOWY"
+		var centres := kit_rhythm(0, span, [1, 1, 1, 1, 1, 1, 1, 1])
+		for level: float in [y + 0.16, y + h - 0.16]:
+			var start := _w(0, 0.35)
+			var end := _w(span, 0.35)
+			_beam(Vector3(start.x, level, start.y), Vector3(end.x, level, end.y), 0.18, STADIUM_PROP)
+			for j: int in [left, right]:
+				var vi: Vector2 = inner[j]
+				var anchor := Vector3(vi.x, deck[j] - 0.3, vi.y)
+				var mount := anchor.lerp(tips[j], (level - anchor.y) / (tips[j].y - anchor.y))
+				var point := start if start.distance_squared_to(vi) < end.distance_squared_to(vi) else end
+				_beam(mount, Vector3(point.x, level, point.y), 0.15, STADIUM_PROP)
+		for j in word.length():
+			kit_face(0.44)
+			kit_letters(word[j], centres[j], y, h, STADIUM_SIGN)
+			kit_face(0.50)
+			kit_letters(word[j], centres[j], y, h, STADIUM_TIP, M_NIGHT_LAMP)
 	# The bowl, from the pitch out: advertising boards, the lower tier of red seats, a grey
 	# gangway, the dark glass of the boxes, then the upper tier up under the roof. Every
 	# sixth wedge is a lighter aisle.
@@ -478,45 +534,45 @@ func _build_stadium(site: Dictionary) -> void:
 		# Neighbouring arcs overlap at their joints: every other one 3 cm higher.
 		flat.call(at.call(cos(a0) * 9.15, sin(a0) * 9.15), at.call(cos(a1) * 9.15, sin(a1) * 9.15), 0.6,
 				y_box + (k % 2) * 0.03, line)
-	# The masts: from the foot of the skin, leaning out with it, spiking over the roof.
-	for k in n:
-		var vi: Vector2 = inner[k]
-		var vo: Vector2 = outer[k]
-		var a := Vector3(vi.x, foot[k], vi.y)
-		var b := Vector3(vo.x, street + 60.0, vo.y)
-		_beam(a, b, 0.55, Color("#e4e6ea"))
-		# The spike over the rim, thicker: the stadium's silhouette from the street.
-		var s0 := a.lerp(b, (rim_y - 1.0 - a.y) / (b.y - a.y))
-		_beam(s0, b + (b - a).normalized() * 0.4, 1.0, Color("#f2f3f5"))
-		# F's night photos (2026-11-21): a white lamp on every spike's tip.
-		var tip := b + (b - a).normalized() * 0.4
-		_prism(_circle(Vector2(tip.x, tip.z), 0.6, 4), tip.y - 0.2, tip.y + 0.9, STADIUM_TIP, STADIUM_TIP, M_LAMP, M_LAMP)
-	# The needle (mapped 30-100 m): a white spindle through a dark hub ring where the cables
-	# meet (37-43 m, 15.6 m across), the folded roof stored in a white drum above it (55-63 m,
-	# 21 m across), and a red light on its tip; a cable from the hub to every third mast's
-	# angle on the roof's inner edge.
+	## The stored roof gathers into the spindle above the suspended hub.
 	var steel := Color("#f1f1ee")
-	var ring10 := func(radius: float) -> PackedVector2Array:
+	var spindle := func(radius: float) -> PackedVector2Array:
 		var ring := PackedVector2Array()
-		for k in 10:
-			ring.append(c + Vector2.from_angle(TAU * k / 10.0) * radius)
+		for k in 12:
+			ring.append(c + Vector2.from_angle(TAU * k / 12.0) * radius)
 		return ring
-	_frustum(ring10.call(0.6), street + 30.0, ring10.call(1.0), street + 37.0, steel)
-	_prism(ring10.call(7.8), street + 37.0, street + 43.0, Color("#2c2d31"), Color("#3a3b40"), M_STONE, M_STONE)
-	_frustum(ring10.call(1.0), street + 43.0, ring10.call(1.2), street + 51.5, steel)
-	_frustum(ring10.call(1.2), street + 51.5, ring10.call(10.5), street + 55.0, steel)
-	_frustum(ring10.call(10.5), street + 55.0, ring10.call(10.5), street + 61.0, Color("#e6e7e4"))
-	_frustum(ring10.call(10.5), street + 61.0, ring10.call(1.6), street + 63.5, steel, steel)
-	_frustum(ring10.call(1.0), street + 63.5, ring10.call(0.3), street + 99.0, steel)
-	_prism(ring10.call(0.45), street + 99.0, street + 100.5, Color("#ff3b30"), Color("#ff6a5c"), M_LAMP, M_LAMP)
+	_frustum(spindle.call(0.6), street + 30.0, spindle.call(1.0), street + 37.0, steel)
+	_prism(_circle(c, 7.8, 10), street + 37.0, street + 43.0, Color("#2c2d31"), Color("#3a3b40"), M_STONE, M_STONE)
+	_frustum(spindle.call(1.0), street + 43.0, spindle.call(1.2), street + 51.5, steel)
+	## Alternate pleat crests and recesses. Pull the folds in at the neck,
+	## then spread them under the shallow round cap visible in the ortho.
+	var pleats: Array[PackedVector2Array] = []
+	## At each join put the odd vertices halfway along a shaft edge to seal
+	## the 24-point fabric against the twelve sides of the spindle.
+	var chord := cos(PI / 12.0)
+	for profile: Vector2 in [Vector2(1.2, 1.2 * chord), Vector2(4.4, 3.2), Vector2(8.6, 6.1),
+			Vector2(10.5, 8.8), Vector2(10.5, 10.5), Vector2(1.05, 1.05 * chord)]:
+		var ring := PackedVector2Array()
+		for j in 24:
+			ring.append(c + Vector2.from_angle(TAU * j / 24.0) * profile[j % 2])
+		pleats.append(ring)
+	var levels: Array[float] = [51.5, 53.2, 56.7, 60.4, 61.5, 63.5]
+	for j in levels.size() - 1:
+		_frustum(pleats[j], street + levels[j], pleats[j + 1], street + levels[j + 1], STADIUM_CLOTH)
+	var red := Color("#be2535")
+	for j in 5:
+		_frustum(spindle.call(1.05 - 0.15 * j), street + 63.5 + j * 7.1,
+				spindle.call(0.90 - 0.15 * j), street + 63.5 + (j + 1) * 7.1, red if j % 2 == 0 else steel)
+	kit_bicolour_flag(Vector3(c.x, street + 98.9, c.y), Vector2(7.5, 2.8), 4.5, steel, red)
+	_prism(_circle(c, 0.45, 10), street + 99.0, street + 100.5, Color("#ff3b30"), Color("#ff6a5c"), M_LAMP, M_LAMP)
+	## In the open ortho a radial runs out to each seam. Start at the hub
+	## wall so the ribbons do not overlap in the middle of the pitch.
 	var hub := Vector3(c.x, street + 40.0, c.y)
 	var keep_id := _id
 	_id = 0
-	for k in range(0, n, 3):
-		var h: Vector2 = hole[k]
-		# A few cm of height apart at the hub, so neighbours' flat tops don't z-fight there.
-		var lift := Vector3(0.0, (k / 3 % 5) * 0.03, 0.0)
-		_beam(hub + lift, Vector3(h.x, hole_y, h.y), 0.18, Color("#c8cbd0"), false)
+	for k in n:
+		var anchor := Vector3(hole[k].x, hole_y, hole[k].y)
+		kit_stay(hub.move_toward(anchor, 7.3), anchor, Vector3.UP, 0.14, Color("#c8cbd0"))
 	_id = keep_id
 
 
@@ -1734,14 +1790,13 @@ func _stadium_portal(s0: Vector2, s1: Vector2, w: float) -> void:
 	var head: float = maxf(map.ground_height(s1.x, s1.y), foot + 3.6)
 	var poly := PackedVector2Array([s0 - side - e * 0.4, s0 + side - e * 0.4, s1 + side, s1 - side])
 	_prism(poly, foot - 0.4, head + 0.25, PORTAL_CONCRETE, PORTAL_CONCRETE.darkened(0.08), M_STONE, M_STONE)
-	# The opening on the block's front, inset from its edges, glowing warm at night (dark glass by day it reads as a doorway).
+	## Keep the doorway dimmer than the warm header over the glass.
 	var f := s0 - e * 0.46
 	var o := side * 0.78
 	var top := foot + minf(head - foot - 0.7, 4.2)
+	var span := kit_front_out(f - o, f + o, -e)
+	_kquad(0.0, span, foot, top, 0.0, STADIUM_GLASS, M_PAVILION)
 	_mode = M_LAMP
-	_quad(Vector3(f.x - o.x, foot, f.y - o.y), Vector3(f.x + o.x, foot, f.y + o.y),
-			Vector3(f.x + o.x, top, f.y + o.y), Vector3(f.x - o.x, top, f.y - o.y), Vector3(-e.x, 0.0, -e.y), PORTAL_GLOW)
-	# A lit line under the block's head beam, as in the photo.
 	_quad(Vector3(f.x - side.x, top + 0.35, f.y - side.y), Vector3(f.x + side.x, top + 0.35, f.y + side.y),
 			Vector3(f.x + side.x, top + 0.5, f.y + side.y), Vector3(f.x - side.x, top + 0.5, f.y - side.y), Vector3(-e.x, 0.0, -e.y), PORTAL_GLOW)
 	_mode = M_STONE
@@ -1792,9 +1847,8 @@ func _stadium_arka() -> void:
 		var o0: Vector2 = out_arch[i]
 		var o1: Vector2 = out_arch[i + 1]
 		_quad(at.call(o0.x, o0.y, 0.0), at.call(o1.x, o1.y, 0.0), at.call(o1.x, ARKA_TOP, 0.0), at.call(o0.x, ARKA_TOP, 0.0), n3, ARKA_GRANITE)
-	# The white rim, proud of the wall, with its legs down to the ground; it glows at night so it reads
-	# from the wide frame.
-	_mode = M_LAMP
+	## The night front shows a light stone arch in shadow around bright glass.
+	_mode = M_STONE
 	for i in segs:
 		var i0: Vector2 = arch[i]
 		var i1: Vector2 = arch[i + 1]
@@ -1805,20 +1859,25 @@ func _stadium_arka() -> void:
 		var u1: float = sg * (ARKA_OPEN + ARKA_RIM)
 		_quad(at.call(minf(u0, u1), 0.0, -0.2), at.call(maxf(u0, u1), 0.0, -0.2), at.call(maxf(u0, u1), ARKA_SPRING, -0.2),
 				at.call(minf(u0, u1), ARKA_SPRING, -0.2), n3, ARKA_WHITE)
-	# The doors: a lit glass front set back under the arch, warm at night.
-	_mode = M_LAMP
+	## Carry the same glazing grid through the spring line into the fanlight.
+	_mode = M_PAVILION
+	var rise := ARKA_SPRING + ARKA_RISE
+	var sill := Vector2(ARKA_OPEN, 0.0)
+	var left := Vector2(0, ARKA_SPRING)
+	var right := Vector2(2.0 * ARKA_OPEN, ARKA_SPRING)
 	_quad(at.call(-ARKA_OPEN, 0.0, 1.2), at.call(ARKA_OPEN, 0.0, 1.2), at.call(ARKA_OPEN, ARKA_SPRING, 1.2),
-			at.call(-ARKA_OPEN, ARKA_SPRING, 1.2), n3, PORTAL_GLOW)
+			at.call(-ARKA_OPEN, ARKA_SPRING, 1.2), n3, STADIUM_GLASS, Vector2.ZERO, Vector2(right.x, 0), right, left, rise)
 	for i in segs:
 		var j0: Vector2 = arch[i]
 		var j1: Vector2 = arch[i + 1]
-		# Two triangles, the one that would have zero area at a springing left out.
+		var uv0 := j0 + sill
+		var uv1 := j1 + sill
 		if i < segs - 1:
-			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), n3, PORTAL_GLOW,
-					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), n3, STADIUM_GLASS,
+					Vector2(uv0.x, ARKA_SPRING), Vector2(uv1.x, ARKA_SPRING), uv1, rise)
 		if i > 0:
-			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), at.call(j0.x, j0.y, 1.2), n3, PORTAL_GLOW,
-					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), at.call(j0.x, j0.y, 1.2), n3, STADIUM_GLASS,
+					Vector2(uv0.x, ARKA_SPRING), uv1, uv0, rise)
 	# F (2026-11-21): the road to the Arka. A dark asphalt road, 8 m
 	# wide, straight, as F's aerial photo shows: it runs down the middle of the cut square into the doorway.
 	_mode = M_STONE

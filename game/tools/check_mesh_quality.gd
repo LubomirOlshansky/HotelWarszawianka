@@ -707,7 +707,7 @@ const BUDGET := {
 	"lussi": 135,
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
-	"stadium": 9300,  # 2026-11-21 the Arka's level cut (SUNKEN arka_cut: cheek walls, parapets): 9052 tris; teaser 5, the stadium thread (lit stairs, rails, path lamps, the Arka): 8638 tris; F's drone photo: a lit line on every step, lit stair edges, the east gate portal: 7622 tris; F's night photos: mast-tip lamps, the rim's light line, promenade lamps, stair light lines: 5886 tris
+	"stadium": 19195,  # 15996 + 20% for the quilted roof, stays, concourse flights and two signs (2026-12-26)
 	"swieto": 1050,  # 2026-12-22 the real pylon astride the road and 48 stays in two planes, two footway shelters (measured 912)
 	"ateneum": 5200,  # 2026-11-21 the whole Ateneum block from F's photos: L of two wings, rounded colonnaded corner, bays, attic, ATENEUM sign (measured 4973: up from 800 for the first single-wing version on purpose, the whole block is two wings and a corner)
 	"lipowa1a": 900,  # 2026-11-21 copper storeys, loggias on Lipowa, solid copper end, roof terrace (from the BUW thread's version, F: "i like")
@@ -963,6 +963,8 @@ func _initialize() -> void:
 			_judge_lights(only, marks.site_lights, one)
 		_check_profile(only, one)
 		_check_mapped_roof(marks, only, one)
+		if only == "stadium":
+			_check_stadium_heads(marks)
 		_check_centrum_praha(only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
@@ -992,6 +994,8 @@ func _initialize() -> void:
 		_judge_flights(key, marks.kit_flights.slice(nf))
 		_check_profile(key, rec)
 		_check_mapped_roof(marks, key, rec)
+		if key == "stadium":
+			_check_stadium_heads(marks)
 		_check_centrum_praha(key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
@@ -1073,6 +1077,18 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Unregistered mast lights get the city's automatic red tower halos. Check the
+## centres passed to that batch, including their colour after the site build.
+func _check_stadium_heads(marks: RefCounted) -> void:
+	var heads: PackedVector3Array = marks.aviation_for_halos()
+	if heads.size() != 72:
+		problems.append("stadium: expected 72 registered mast tips, got %d" % heads.size())
+	for tip in heads:
+		var colour: Color = marks.aviation_colours.get(tip, Color.TRANSPARENT)
+		if minf(colour.r, minf(colour.g, colour.b)) < 0.9:
+			problems.append("stadium: expected a white mast light at %s" % tip)
 
 
 ## Sites that list their lights one by one (facade_kit.gd `site_lights`), with what each list must

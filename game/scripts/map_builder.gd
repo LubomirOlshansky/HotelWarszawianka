@@ -15734,10 +15734,10 @@ func _build_street_furniture() -> void:
 	_place_styled_lamps(fixtures, heads, glows, supports)
 	_place_mdm_candelabras(heads, glows, supports)
 	_wet_lamps = _wet_lamp_records(heads, glows, supports)
-	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
+	## Use the registered head colour for the stadium crown in the existing lamp batch.
 	heads.append_array(_av_heads)
 	for t in _av_heads:
-		glows.append(AVIATION_GLOW)
+		glows.append(_marks.aviation_colours.get(t.origin, AVIATION_GLOW))
 		supports.append(t.origin)
 	_build_lamp_halos(heads, glows, supports)
 

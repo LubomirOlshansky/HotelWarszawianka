@@ -464,7 +464,6 @@ srodmiescie.md
 stacja_dializ.md
 stacja_muzeum.md
 stadion_pkp.md
-stadium.md
 stalowa_north.md
 stalowa_south_east.md
 stalowa_south_west.md
