@@ -95,12 +95,12 @@ func _parasol(st: SurfaceTool, at: Transform3D, canopy: Color) -> void:
 func _deck(st: SurfaceTool, at: Transform3D, length: float, width: float) -> void:
 	Props.obox(st, at * Vector3(0, 0.03, 0), at.basis, Vector3(length, 0.14, width), Color("#a9835a"))
 	Props.obox(st, at * Vector3(0, 0.45, width * 0.5 + 0.2), at.basis, Vector3(length, 0.9, 0.45), LEAVES[0])
-	Props.obox(st, at * Vector3(length * 0.5 + 0.2, 0.45, 0), at.basis, Vector3(0.45, 0.9, width), LEAVES[1])
+	Props.obox(st, at * Vector3(length * 0.5 + 0.2, 0.42, 0), at.basis, Vector3(0.45, 0.88, width), LEAVES[1])
 
 
 ## A light café pavilion: a white frame with a pale canvas roof and open bays.
 func _pavilion(st: SurfaceTool, at: Transform3D, length: float, width: float) -> void:
-	Props.obox(st, at * Vector3(0, 0.03, 0), at.basis, Vector3(length, 0.14, width), Color("#a9835a"))
+	Props.obox(st, at * Vector3(0, 0.015, 0), at.basis, Vector3(length, 0.14, width), Color("#a9835a"))
 	Props.obox(st, at * Vector3(0, 2.75, 0), at.basis, Vector3(length + 0.4, 0.22, width + 0.4), WHITE)
 	Props.obox(st, at * Vector3(0, 2.95, 0), at.basis, Vector3(length - 0.8, 0.2, width - 0.8), WHITE.lightened(0.3))
 	for k in 4:
@@ -120,7 +120,8 @@ func _shrubs(st: SurfaceTool, s: Array) -> void:
 		var size := 3.6 - 0.8 * r
 		var at := frame * Transform3D(Basis(Vector3.UP, turn), Vector3(cos(turn) * r * float(s[2]), 0.0, sin(turn) * r * float(s[3])))
 		var green := LEAVES[k % LEAVES.size()]
-		Props.obox(st, at * Vector3(0, h * 0.5, 0), at.basis, Vector3(size, h, size * 0.85), green)
+		var sunk := 0.04 + 0.03 * k  # every heap stands a little deeper than the last, so no two share a face
+		Props.obox(st, at * Vector3(0, (h - sunk) * 0.5, 0), at.basis, Vector3(size, h + sunk, size * 0.85), green)
 		Props.obox(st, at * Vector3(0.2, h, 0.1), at.basis * Basis(Vector3.UP, 0.7), Vector3(size * 0.62, 0.5, size * 0.6), green.lightened(0.07))
 
 
@@ -134,12 +135,12 @@ func _pot(st: SurfaceTool, at: Transform3D, k: int) -> void:
 ## A stair down to the passage: a dark opening with three steps in sight, pale walls on three sides with
 ## milky glass panels over them, a steel rail on top.
 func _stairs(st: SurfaceTool, at: Transform3D, length: float, width: float) -> void:
-	Props.obox(st, at * Vector3(0, 0.05, 0), at.basis, Vector3(length, 0.1, width), Color("#2c2d30"))
+	Props.obox(st, at * Vector3(0, -0.01, 0), at.basis, Vector3(length, 0.22, width), Color("#2c2d30"))
 	for k in 4:
-		Props.obox(st, at * Vector3(length * 0.5 - 0.35 - k * 0.6, 0.12 - k * 0.012, 0), at.basis, Vector3(0.5, 0.06, width - 0.7), CONCRETE.darkened(0.12 * k))
+		Props.obox(st, at * Vector3(length * 0.5 - 0.35 - k * 0.6, 0.12 - k * 0.0125, 0), at.basis, Vector3(0.5, 0.18 - k * 0.025, width - 0.7), CONCRETE.darkened(0.12 * k))
 	for side: float in [-1.0, 1.0]:
 		_wall(st, at * Transform3D(Basis.IDENTITY, Vector3(0, 0, side * width * 0.5)), length)
-	_wall(st, at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-length * 0.5, 0, 0)), width)
+	_wall(st, at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-length * 0.5, -0.05, 0)), width)
 
 
 func _wall(st: SurfaceTool, at: Transform3D, length: float) -> void:

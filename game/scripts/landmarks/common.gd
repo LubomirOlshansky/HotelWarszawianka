@@ -208,6 +208,28 @@ func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
 
 
+## Car collision in front of a part that stands out from the current front (`_w` frame) by `v`: a balcony or
+## an awning from `y0` to `y1`. The outline's collider stands on the wall, so a car would drive into the part;
+## where its height over the ground meets a car (rising ground brings an upper part down to one), it is solid.
+func _collide_proud(u0: float, u1: float, v: float, y0: float, y1: float) -> void:
+	if v < 0.5:
+		return
+	var ground := -INF
+	for u: float in [u0, (u0 + u1) * 0.5, u1]:
+		var p := _w(u, v)
+		ground = maxf(ground, map.terrain_height(p.x, p.y))
+	if y0 > ground + 1.25 or y1 < ground + 0.35:
+		return
+	var path := PackedVector2Array([_w(u0, 0.0), _w(u0, v), _w(u1, v), _w(u1, 0.0)])
+	for i in 3:
+		var a := path[i]
+		var b := path[i + 1]
+		var low_a := _collide_foot(a)
+		var low_b := _collide_foot(b)
+		map._solid(&"landmark", [Vector3(a.x, low_a, a.y), Vector3(b.x, low_b, b.y), Vector3(b.x, y1, b.y),
+				Vector3(a.x, low_a, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
 ## ground under it, so nothing invisible stands above it.
 func _collide_low(ring: PackedVector2Array, h: float) -> void:
@@ -1334,6 +1356,7 @@ func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, detail
 		if width > 2.2 and _b.dot(Vector2(street[0], street[1])) > 0.25:
 			var awning := Color(arc["awning"]).lightened(fposmod(_o.x * 0.73, 0.14))
 			kit_ledge(0.23, width - 0.23, ground - 0.6, 0.19, awning, 0.76)
+			_collide_proud(0.23, width - 0.23, 0.76, ground - 0.6, ground - 0.41)
 	_mode = M_STONE
 	var foot := ground
 	for k in 2:
@@ -1389,6 +1412,7 @@ func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, a
 			var color := Color(panels[(seed + bay + (1 if level == 2 else 0)) % panels.size()])
 			if reach > 0.0:
 				kit_ledge(u - half, u + half, y + 0.18, 0.18, frame, reach)
+				_collide_proud(u - half, u + half, reach, y + 0.18, y + 1.03)
 				_kbox(u - half + 0.04, u + half - 0.04, reach - 0.11, reach - 0.015,
 						y + 0.18, y + 1.03, color)
 			else:
@@ -1428,6 +1452,7 @@ func _mf_rondo_gallery(width: float, g: float, top: float, look: Dictionary, spe
 	for k in 5:
 		var y := g + 1.65 + 2.73 * k
 		_kbox(0.16, width - 0.16, -0.03, edge, y - 0.19, y, wall)
+		_collide_proud(0.16, width - 0.16, edge, y - 0.19, y + 0.92)
 		for i in count:
 			var left := 0.22 + i * bay
 			var right := left + bay

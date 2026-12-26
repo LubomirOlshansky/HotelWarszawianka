@@ -255,6 +255,7 @@ func _villa_loggia(span: Vector2, y: float, high: float, row: Dictionary, look: 
 			_w(span.x + 0.07, front - 0.07), _w(span.x + 0.07, 0)])
 	var parapet := float(row.get("parapet", 0.78))
 	_villa_guard(path, low, parapet, int(row.get("pipes", 0)), color)
+	_collide_proud(span.x, span.y, front, y, low + parapet)
 	if row.get("top_pipe", false):
 		_villa_guard(path, low + parapet, 0.22, 1, look["accent"].darkened(0.55))
 	if row.has("cheeks"):
