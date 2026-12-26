@@ -33,7 +33,7 @@ extends Node3D
 ##                  turns a loop, in whole numbers
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
-## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
+## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for a "cloth", have the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
@@ -60,6 +60,7 @@ const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
+const MatchUltras := preload("res://scripts/match_ultras.gd")
 const RaveShow := preload("res://scripts/rave_show.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
@@ -164,7 +165,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_tyre_marks(spec["marks"])
 	_build_pools()
 	if spec.has("match") and map != null:
-		_show = MatchShow.new()
+		_show = MatchUltras.new() if (spec["match"] as Dictionary).has("cloth") else MatchShow.new()
 		add_child(_show)
 		_show.call("setup", spec["match"], map)
 	elif spec.has("rave") and map != null:

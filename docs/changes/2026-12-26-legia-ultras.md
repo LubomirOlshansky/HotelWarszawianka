@@ -1,0 +1,1 @@
+- The stadium film shows a real match day now: ŻYLETA and WARSZAWA roll down over the stands, the fans light their flares, the home team scores and the police watch from the pitch, the stairs and a helicopter.
