@@ -37,10 +37,11 @@ white cabins in two storeys behind the pits. Timber pergola on eight pairs of le
 ## The fountains (F, 2026-12-26: "rebuild the fountains and what is round them from the 3D view")
 Cameras: `ne:-1210,,68,0,-45,40+se:-1095.3,,379.3,0,-45,40+park:-1298.8,,24,0,-45,75+pond:-1070,,156,0,-45,60`.
 - **Four iron ones** at the Palace's corners (unveiled 22 July 1955): granite basin 9.1 m across with a fat round rim, an
-  apron ring, a two-tier pedestal, four dolphins under a ribbed bowl 2.7 m across, a leaf spear to 5.1 m.
+  apron ring, a two-tier pedestal, four dolphins under a ribbed bowl 3 m across, a slim stem with drooping leaves to 5 m.
 - **The park basin**, 25 m across: pale rim 1.7 m wide, eight stone frogs in four pairs, a middle jet, a band of dusky brick
-  round it, then pale setts right up to the lawns and down to a wide flight of seven steps.
-- **The pond by the museum** (June 2025): shallow rainwater flush with its slabs, no rim.
+  round it, then pale setts right up to the lawns and down to a flight of steps 30 m wide. The two
+  north corners have 11 m flights with a paved avenue on into the park. Their treads are painted finer than they are built.
+- **The pond by the museum** (June 2025): shallow rainwater flush with its slabs, no rim. The slab border is a guess at its width.
 - **Not there**: the two small rings by the main entrance and the ring inside the park basin (September 2024 photos).
 - Larger than life on purpose: the frogs by a third, and the spouts' thickness, so they show from above.
 - Not checked: whether the water is turned off in winter; it runs all year in the game.

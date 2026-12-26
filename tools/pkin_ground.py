@@ -272,7 +272,7 @@ def _cut_walks(out):
     more = []
     for w in out.get("paths", []):
         pts = [tuple(q) for q in _rows(w["p"], 2)]
-        if w["k"] != "foot" or w.get("made") == MADE or not _near(pts):
+        if w["k"] != "foot" or not _near(pts):
             continue
         parts = _pieces(pts, rings)
         for i, (line, on) in enumerate(parts):
@@ -295,9 +295,9 @@ def _cream(out):
     rings = _plaza_rings(out)
     for w in out.get("paths", []):
         pts = [tuple(q) for q in _rows(w["p"], 2)]
-        if w["k"] == "foot" and _near(pts):
-            for a, b in zip(pts, pts[1:]):
-                if _on_plaza(rings, a, b) and not w.get("hide") and math.dist(a, b) >= SCRAP * 2:
+        if w["k"] == "foot" and _near(pts) and not w.get("hide"):
+            for line, on in _pieces(pts, rings):
+                if on and math.dist(line[0], line[-1]) >= SCRAP * 2:
                     return w
     return None
 

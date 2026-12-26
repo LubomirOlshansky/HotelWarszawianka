@@ -11079,6 +11079,7 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 			for m in range(ceili(-hw), ceili(hw)):
 				var q := p + side * (float(m) / hw)
 				g = maxf(g, terrain_height(q.x, q.y))
+			g += 0.06   # over the lawn's own layer and the grid's triangles between the samples
 		var t := d / total
 		at.append(p)
 		dirs.append(dir)
