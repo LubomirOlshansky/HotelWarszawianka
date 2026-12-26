@@ -1162,8 +1162,18 @@ func _parapet(ring: PackedVector2Array, y: float, height: float, col: Color) -> 
 ## at the cornice (base_y), the shaded inner face at the deck. 24 triangles.
 func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
 		stone: Color, coping: Color, thickness := 0.55) -> void:
-	var outer := _lrect(rect)
-	var inner := _lrect(rect, -thickness)
+	_roof_parapet(_lrect(rect), _lrect(rect, -thickness), base_y, deck_y, top_y, stone, coping)
+
+
+## The same upstand on a single polygonal deck, keeping the coping continuous round a wing.
+func kit_roof_parapet_ring(ring: PackedVector2Array, deck_y: float, top_y: float,
+		stone: Color, coping: Color, thickness := 0.55) -> void:
+	var outer := kit_ccw(ring)
+	_roof_parapet(outer, _ring_out(outer, -thickness), deck_y, deck_y, top_y, stone, coping)
+
+
+func _roof_parapet(outer: PackedVector2Array, inner: PackedVector2Array, base_y: float,
+		deck_y: float, top_y: float, stone: Color, coping: Color) -> void:
 	var keep := _mode
 	_mode = M_STONE
 	_prism(outer, base_y, top_y, stone, Color.TRANSPARENT)
@@ -1436,9 +1446,13 @@ func _ring_slab(ring: PackedVector2Array, y0: float, y1: float, proud: float, co
 	_mode = keep
 
 
-## The wall slab of a front from u0 to u1, y0 to y1 (absolute), 0.4 m thick, its front on the face.
-func kit_wall(u0: float, u1: float, y0: float, y1: float, col: Color) -> void:
-	_kbox(u0, u1, _face - 0.4, _face, y0, y1, col)
+## The wall slab of a front from u0 to u1, y0 to y1 (absolute), its front on the face.
+## Use a zero thickness when adjacent geometry already supplies the sides and the top.
+func kit_wall(u0: float, u1: float, y0: float, y1: float, col: Color, thickness := 0.4) -> void:
+	if thickness <= 0.0:
+		_wall(_w(u0, _face), _w(u1, _face), y0, y1, _b, col)
+	else:
+		_kbox(u0, u1, _face - thickness, _face, y0, y1, col)
 
 
 ## Rustication: a groove line (3 cm proud, 9 cm tall, in `col` darkened) every `step` metres of
@@ -2715,11 +2729,24 @@ func kit_framed_loggia(u: float, y: float, h: float, hw: float, lining: Color, f
 ## it) with a thin aluminium top rail. Unlike `kit_framed_loggia` (a framed window in a lined
 ## niche), the opening here is light and warm, so the front reads as a lattice of deep openings,
 ## not as dark windows (Kolejowa 43, 2026-12-20). 12 triangles + 2 per mullion (`panes - 1`);
-## flat layers 2.5 cm apart, never cut into the wall.
+## Flat layers 2.5 cm apart by default. With a positive depth, the caller leaves the
+## opening in the wall and the kit draws its reveals, floor and ceiling.
 func kit_lattice_loggia(u: float, y: float, h: float, hw: float, reveal: Color, frame: Color,
 		rail: Color, glass := PAL_GLASS_DARK, panes := 2, cheek := 0.3, soffit := 0.28,
-		lights := true) -> void:
-	var f := _face
+		lights := true, depth := 0.0) -> void:
+	var f := _face - depth
+	if depth > 0.0:
+		var left := u - hw
+		var right := u + hw
+		var ring := kit_ccw(PackedVector2Array([_w(left, f), _w(right, f),
+			_w(right, _face), _w(left, _face)]))
+		_wall(_w(left, f), _w(left, _face), y, y + h, _a, reveal)
+		_wall(_w(right, _face), _w(right, f), y, y + h, -_a, reveal.darkened(0.20))
+		var keep_roof := _no_roof
+		_no_roof = true
+		_cap(ring, y, reveal)
+		_soffit(ring, y + h, reveal.darkened(0.25))
+		_no_roof = keep_roof
 	var c := clampf(cheek, 0.05, hw * 0.4)
 	var top := y + h - clampf(h * soffit, 0.2, h * 0.45)
 	var frame_t := 0.06
@@ -2735,8 +2762,8 @@ func kit_lattice_loggia(u: float, y: float, h: float, hw: float, reveal: Color, 
 		var mu := lerpf(g0, g1, float(k) / float(n))
 		_kquad(mu - 0.035, mu + 0.035, y + frame_t, top - frame_t, f + 0.105, frame)
 	var rail_h := minf(1.0, h * 0.4)
-	_kquad(u - hw, u + hw, y, y + rail_h, f + 0.13, rail)
-	_kquad(u - hw, u + hw, y + rail_h - 0.06, y + rail_h, f + 0.155, PAL_ALUMINIUM)
+	_kquad(u - hw, u + hw, y, y + rail_h, _face + 0.13, rail)
+	_kquad(u - hw, u + hw, y + rail_h - 0.06, y + rail_h, _face + 0.155, PAL_ALUMINIUM)
 
 
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------

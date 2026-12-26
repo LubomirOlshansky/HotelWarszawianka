@@ -332,9 +332,11 @@ func _check_baseline(marks) -> void:
 		now[s["key"]] = true
 	var path := "res://data/site_keys.txt"
 	var listed: PackedStringArray = []
-	for line in FileAccess.get_file_as_string(path).split("\n", false):
-		if not line.strip_edges().is_empty():
-			listed.append(line.strip_edges())
+	var lines := FileAccess.get_file_as_string(path).split("\n", false)
+	for line in lines:
+		var key := line.get_slice("#", 0).strip_edges()
+		if not key.is_empty():
+			listed.append(key)
 	var retired: Dictionary = {}
 	var rj: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/site_retired.json"))
 	if rj is Dictionary:
@@ -356,7 +358,7 @@ func _check_baseline(marks) -> void:
 			fresh.append(k)
 	fresh.sort()
 	if "--baseline-add" in OS.get_cmdline_user_args() and not fresh.is_empty():
-		var all: PackedStringArray = listed.duplicate()
+		var all: PackedStringArray = lines.duplicate()
 		all.append_array(fresh)
 		all.sort()
 		var f := FileAccess.open(path, FileAccess.WRITE)

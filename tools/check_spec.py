@@ -20,7 +20,8 @@ Ground). A spec passes when:
   S5 the shape was checked against the 3D view, volume by volume (F, 2026-11-28: Gdański Business
      Center kept an old simplified tower and dressed a neighbour's house as its own). The Massing
      section holds a line `3D check: FILE YYYY-MM-DD` naming the top view that was read
-     (refs/SLUG/3dtiles/SLUG_top.png, or ortho.jpg with the words "no 3D view" and why), and a
+     (refs/SLUG/3dtiles/SLUG_top.png, a 3dtiles folder marked "(top ...)", or ortho.jpg with the
+     words "no 3D view" and why), and a
      volumes table with the columns volume, map, 3D view, verdict: one row for every mapped part
      and every volume the 3D view shows in the site's zone (tools/massing_parts.py prints the map
      side), each verdict starting with match, fixed, differs (with the reason) or not ours (a
@@ -46,7 +47,8 @@ Ground). A spec passes when:
      Tiles blur the giant columns into a flat wall, so nothing caught it). The Facade section holds
      a sides table with the columns side, faces, view, photo, hero, shows: one row for every side
      a street, square or park sees; view is the turntable/closeups yaw that looks at it (a multiple
-     of 45); photo names one or more street-level photo files under refs/ (not a 3D Tiles render),
+     of 45); photo names street-level photo files under refs/ or a street folder and camera
+     position from its SOURCES.md (`refs/SLUG/street/ at (x, z)`),
      or `none (WHY)` for a side that is not a hero; hero is yes or no and at least one side is a
      hero (the sides the reel camera or a busy road sees, which take the detail budget); shows is
      what the photo shows on that side (orders, column groups, bays, openings). Specs written
@@ -107,6 +109,7 @@ SIDE_COLUMNS = [
 	("shows", r"shows|seen"),
 ]
 PHOTO = re.compile(r"refs/[^\s|]+\.(?:jpe?g|png|webp)\b", re.I)
+STREET_STATION = re.compile(r"(refs/[\w-]+/street/) at (\(-?\d+(?:\.\d+)?, -?\d+(?:\.\d+)?\))")
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
@@ -191,7 +194,9 @@ def check_massing(body):
 		txt = line.group(1)
 		if not re.search(r"20\d\d-\d\d-\d\d", txt):
 			errs.append("S5 the 3D check line has no date (YYYY-MM-DD)")
-		if not (re.search(r"_top\.png", txt) or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
+		folder_top = re.search(r"refs/[\w-]+/3dtiles/\s*\(top\b", txt)
+		if not (re.search(r"_top\.png", txt) or folder_top
+				or (re.search(r"ortho", txt) and re.search(r"no 3D view", txt, re.I))):
 			errs.append("S5 the 3D check line names no top view (SLUG_top.png, or ortho.jpg with \"no 3D view\" and why)")
 	found = None
 	for rows in tables(body):
@@ -340,9 +345,9 @@ def check_sides(body, invented=False):
 				errs.append(f"S7 side '{name}' `none` needs its reason in brackets")
 		else:
 			files = PHOTO.findall(photo)
-			if not files:
-				errs.append(f"S7 side '{name}' photo names no file under refs/ (.jpg, .png, .webp)")
-			elif all("3dtiles" in f for f in files):
+			if not files and not STREET_STATION.fullmatch(photo):
+				errs.append(f"S7 side '{name}' photo names no file under refs/ (.jpg, .png, .webp) or street camera station")
+			elif files and all("3dtiles" in f for f in files):
 				errs.append(f"S7 side '{name}' photo is a 3D Tiles render: it blurs columns and bays, use a street-level photo")
 		if not is_open(cell["shows"]) and len(cell["shows"]) < 12:
 			errs.append(f"S7 side '{name}' shows is too short: say what the photo shows on that side")

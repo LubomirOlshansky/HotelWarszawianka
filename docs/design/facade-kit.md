@@ -55,13 +55,14 @@ the spec.
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
-| `kit_wall(u0, u1, y0, y1, col)` | the wall slab of a front, 0.4 m thick, its front on the face | 10 |
+| `kit_wall(u0, u1, y0, y1, col, thickness := 0.4)` | the wall slab of a front, with its front on the face. Use zero thickness where adjacent geometry supplies the sides and top | 10, or 2 at zero thickness |
 | `kit_bands(u0, u1, y0, y1, step, col)` | rustication: a 3 cm groove line every `step` m between y0 and y1 | 10 each |
 | `kit_ledge(u0, u1, y, h, col, proud := 0.08, flash := none)` | a string course or sill band: a box `proud` out of the face, h tall, its foot at y; `flash` lays a dark metal flashing 7 cm thick on its top (renovated plaster cornices) | 10, 20 with `flash` |
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
 | `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` | rectangular upstand with a shaded inner face and a horizontal coping above the caller's recessed deck | 24 |
+| `kit_roof_parapet_ring(ring, deck_y, top_y, stone, coping, thickness := 0.55)` | continuous upstand round a polygonal deck. The outline must have room for the inset coping | 6 per edge |
 
 ### Verticals
 
@@ -140,7 +141,7 @@ hood, an arched head).
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass, recess_shade := 0.42)` | a shaded opening with a glazed door lit by chance and a 1 m parapet across the front. Set `recess_shade` to deepen the shadow behind the parapet | 10 |
 | `kit_deep_loggia(u0, u1, y0, y1, front, back, recess, frame, glass, pane)` | a real hole: the cheeks, back wall and a glazed door-window of a recess whose opening, floor and ceiling the caller draws; only where the dark gaps are the building's look from above (Karowa 18a) | 10 |
 | `kit_framed_loggia(u, y, h, hw, lining, frame, rail, glass, panes := 2, kind := Rail.GLASS, lights := true)` | a warm-lined recessed loggia with a shaded top soffit, full-height glazing in `frame` divided into `panes` leaves (lit by flat after `kit_flat`), and a flush 1.02 m balustrade with its top rail (19. Dzielnica, 2026-12-20) | 12 + 2 a mullion |
-| `kit_lattice_loggia(u, y, h, hw, reveal, frame, rail, glass, panes := 2, cheek := 0.3, soffit := 0.28, lights := true)` | a deep loggia in a stone lattice, one bay or a merged wide bay: `reveal` stone cheeks at both sides and a deep soffit band across the top (the `soffit` share of h, a shade darker), floor-to-ceiling glazing in pale `frame`s split into `panes` leaves (lit by flat after `kit_flat`), and a clear glass balustrade the full width (`rail`, pale) with a thin aluminium top rail. Use it where the photos show a light, warm, deep opening with a see-through balustrade, not a dark window in a niche (`kit_framed_loggia`); stagger merged wide bays floor to floor on `kit_rhythm` modules (Kolejowa 43, 2026-12-20) | 12 + 2 a mullion |
+| `kit_lattice_loggia(u, y, h, hw, reveal, frame, rail, glass, panes := 2, cheek := 0.3, soffit := 0.28, lights := true, depth := 0.0)` | a deep loggia in a stone lattice, one bay or a merged wide bay: `reveal` stone cheeks at both sides and a deep soffit band across the top (the `soffit` share of h, a shade darker), floor-to-ceiling glazing in pale `frame`s split into `panes` leaves (lit by flat after `kit_flat`), and a clear glass balustrade the full width (`rail`, pale) with a thin aluminium top rail. Use it where the photos show a light, warm, deep opening with a see-through balustrade, not a dark window in a niche (`kit_framed_loggia`); stagger merged wide bays floor to floor on `kit_rhythm` modules (Kolejowa 43, 2026-12-20). With positive depth, leave an opening in the wall for the kit’s recessed lining, jambs, floor and soffit | 12 + 2 a mullion, +8 with depth |
 | `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, closed_mode := M_PAVILION + 0.96875)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The list of absolute Y cuts fixes each transom height. Use `closed_mode` to choose the existing material code for cells outside the lit selection | 2 for the backing, 2 per pane |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two

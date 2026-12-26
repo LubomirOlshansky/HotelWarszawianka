@@ -845,6 +845,8 @@ const BUDGET := {
 	# frames, cores, three cranes, the yard), the Kolejowa estate's 58 mapped parts, Asbud's towers.
 	"noho": 12700,
 	"d19": 9000,
+	# wola_d19_east
+	"d19_east": 8907,
 	"kolejowa43": 2950,
 	"asbud": 3900,
 	# Stacja Muzeum (the Mac's Commons photos, 2026-11-07): the arched hall, its wings, 17 engines
