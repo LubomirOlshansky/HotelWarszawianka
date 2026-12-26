@@ -116,20 +116,24 @@ func setup(d: Dictionary, map: Node) -> void:
 	_rider = _sheet()
 	_rider.mesh = _scooter()
 	if spec.has("plough"):
-		_cleared = MeshInstance3D.new()
-		_cleared.material_override = Models.material()
-		_cleared.top_level = true
-		add_child(_cleared)
-		for i in 3:
-			var n := MeshInstance3D.new()
-			n.mesh = _tractor_mesh()
-			n.material_override = Models.material()
-			n.top_level = true
-			add_child(n)
-			_tractors.append(n)
+		_bring_plough()
 	var paper := Models.Shape.new()
 	paper.box(Vector3.ZERO, Vector3(1.5, 0.08, 1.1), Models.fin(Color.WHITE, Models.PAINT))
 	_papers = _many(PAPERS, paper.mesh())
+
+
+func _bring_plough() -> void:
+	_cleared = MeshInstance3D.new()
+	_cleared.material_override = Models.material()
+	_cleared.top_level = true
+	add_child(_cleared)
+	for i in 3:
+		var n := MeshInstance3D.new()
+		n.mesh = _tractor_mesh()
+		n.material_override = Models.material()
+		n.top_level = true
+		add_child(n)
+		_tractors.append(n)
 
 
 func _many(n: int, mesh_of: Mesh) -> MultiMesh:
