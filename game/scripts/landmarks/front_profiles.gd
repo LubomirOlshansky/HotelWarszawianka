@@ -634,6 +634,9 @@ func _fp_roof_rows(poly: PackedVector2Array, ring: PackedVector2Array, street: A
 		var lights := _fp_match(look.get("rooflights", []), width)
 		if not lights.is_empty() and slope_run > 0.8:
 			_fp_rooflights(lights, width, top, rise, slope_run, attic.has("finish"))
+			# Additional rows inherit the first row's anchor and spacing unless overridden.
+			for extra: Dictionary in lights.get("rows", []):
+				_fp_rooflights(lights.merged(extra, true), width, top, rise, slope_run, attic.has("finish"))
 		var facade := _fp_match(look.get("facades", []), width)
 		var row: Dictionary = facade.get("dormers", attic)
 		var belt: bool = row.has("belt")
@@ -735,12 +738,12 @@ func _fp_rooflights(row: Dictionary, width: float, top: float, rise: float, run:
 	var gap := float(row.get("gap", pitch * 1.5))
 	var total: float = groups.reduce(func(sum, count): return sum + float(count) * pitch, (groups.size() - 1) * gap)
 	var u := clampf(center - total * 0.5, 0.35, maxf(0.35, width - total - 0.35))
+	var near := run * clampf(float(row.get("offset", 0.12)), 0.05, 0.72)
+	var far := minf(run * 0.88, near + float(row["length"]))
 	for group: float in groups:
 		for k in int(group):
 			if u + pitch > width - 0.15:
 				return
-			var near := run * 0.12
-			var far := minf(run * 0.88, near + float(row["length"]))
 			var lift_above := 0.09 * Vector2(run, rise).length() / run if over_finish else 0.085
 			var y := top + near * rise / run + lift_above
 			var y1 := top + far * rise / run + lift_above
@@ -768,6 +771,7 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 	var sag := float((look.get("attic", {}) as Dictionary).get("sag", 0.0)) if rise > 0.0 else 0.0
 	var equipment: Array = look.get("rooftop", [])
 	for row: Array in equipment:
+		# A ridge stack runs with the longest edge, across the ridge on a perpendicular wing.
 		_a = across if row[0] == "party_stack" else along
 		_b = Vector2(-_a.y, _a.x)
 		_fp_plant(row, poly, ring, top, rise, sag)
@@ -822,6 +826,10 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 		if not Geometry2D.is_point_in_polygon(p, poly):
 			return false
 		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
+	if kind == "lantern":
+		# Lanterns supply the open storey height, cap rise and cap colour.
+		_fp_lantern(minf(hw, hd), base - 0.09 - sag, y + h, color, row[7])
+		return true
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
 	match kind:
 		"dome":
@@ -832,7 +840,7 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			_frustum(foot, spring, shoulder, spring + h * 0.55, color)
 			_frustum(shoulder, spring + h * 0.55, crest, spring + h * 0.85, color.lightened(0.07))
 			_cap(crest, spring + h * 0.85, color.lightened(0.12))
-		"party_stack":
+		"party_stack", "ridge_stack":
 			_lbox(0.0, 0.0, hw + 0.08, hd + 0.08, y + h, y + h + 0.14, color.darkened(0.17))
 		"glass":
 			var room := _rect(0, 0, hw, hd)
@@ -864,3 +872,21 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			_frustum(bush, y + h - 0.035, _rect(0, 0, hw * 0.72, hd * 0.63), y + h + 0.44, green)
 			_cap(_rect(0, 0, hw * 0.72, hd * 0.63), y + h + 0.44, green.lightened(0.18))
 	return true
+
+
+func _fp_lantern(radius: float, foot: float, shoulder: float, stone: Color, crown: Array) -> void:
+	var opening := float(crown[0])
+	var cap_y := shoulder + opening
+	var cap_rise := float(crown[1])
+	var zinc := Color(crown[2])
+	var drum := _circle(_o, radius, 8)
+	_prism(drum, foot, shoulder - 0.17, stone, Color.TRANSPARENT, M_STONE)
+	_prism(_circle(_o, radius * 1.10, 8), shoulder - 0.17, shoulder, stone, stone)
+	if opening > 0.0:
+		for corner: Vector2 in drum:
+			var at := _o.lerp(corner, 0.78)
+			_prism(_circle(at, radius * 0.11, 6), shoulder, cap_y, stone, Color.TRANSPARENT, M_STONE)
+	var brim := _circle(_o, radius * 1.17, 8)
+	if opening > 0.0:
+		_soffit(brim, cap_y, zinc.darkened(0.14))
+	_pyramid(brim, cap_y, cap_y + cap_rise, zinc)

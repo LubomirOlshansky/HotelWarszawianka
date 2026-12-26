@@ -1173,6 +1173,9 @@ func _wd_zebra(c: Vector2, y: float) -> void:
 ## Kamienica Wedla, from F's three photos: LoD2's mass; the Górskiego and Szpitalna fronts; at the
 ## corner a pediment, the bays of two storeys, a tall zinc roof between two turrets and the zebra.
 func _build_wedel(site: Dictionary) -> void:
+	if site.get("replace_skin", false):
+		_sf_build_card_profile(site)
+		return
 	_g = _ground_under(_pts(WD_OUTLINE))
 	var g := _g
 	_wd_front(WD_EAST, WD_CORNER, 12)
@@ -1523,7 +1526,13 @@ func _find_street_fronts() -> void:
 				for s: Dictionary in sites:
 					if s["key"] == house["card"]:
 						site = s
-						(site["zone"] as Array).append_array(probes)
+						if house.get("replace_skin", false):
+							site["replace_skin"] = true
+							site.erase("skin")
+							(site["zone"] as Array).assign(zone)
+							site["box"] = _box_of(zone)
+						else:
+							(site["zone"] as Array).append_array(probes)
 						break
 			else:
 				_add_site(key, zone)
@@ -1537,6 +1546,52 @@ func _find_street_fronts() -> void:
 				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
 				site["budget"] = int(house.get("budget", 0))
 				site["shape"] = str(house.get("shape", ""))
+
+
+## Route a legacy card's explicit build branch through the street-front builder.
+func _sf_build_card_profile(site: Dictionary) -> void:
+	# Landmarks holds this script in the resource cache before sector building starts.
+	var script := ResourceLoader.get_cached_ref("res://scripts/landmarks/front_profiles.gd") as GDScript
+	var profile = script.new()
+	var shared: Script = get_script().get_base_script()
+	var names: Array[StringName] = []
+	for prop: Dictionary in shared.get_script_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var key: StringName = prop["name"]
+			names.append(key)
+			var value: Variant = get(key)
+			profile.set(key, value)
+			if typeof(value) >= TYPE_PACKED_BYTE_ARRAY:
+				set(key, type_convert(null, typeof(value)))
+	profile._build_profiled_front(site)
+	for key in names:
+		set(key, profile.get(key))
+	var look: Dictionary = site["look"]
+	for turning: Array in look.get("turnings", []):
+		var centre := Vector2(turning[0], turning[1])
+		var levels: Array = turning[2]
+		var lower: Array = levels[0]
+		var ring := _circle(centre, float(lower[1]), 10)
+		for upper: Array in levels.slice(1):
+			var next := _circle(centre, float(upper[1]), 10)
+			_frustum(ring, _g + float(lower[0]), next, _g + float(upper[0]), Color(upper[2]))
+			ring = next
+			lower = upper
+		_cap(ring, _g + float(lower[0]), Color(lower[2]))
+	for face: Dictionary in look.get("facades", []):
+		if not face.has("rustication"):
+			continue
+		var spec: Array = face["rustication"]
+		var start := Vector2(spec[0][0], spec[0][1])
+		var end := Vector2(spec[1][0], spec[1][1])
+		var width := kit_front(start, end)
+		var bays: Array = face["shops"]["widths"]
+		var total: float = bays.reduce(func(sum, bay): return sum + float(bay), 0.0)
+		var pier := 0.30
+		for bay: float in bays:
+			kit_bands(pier - 0.13, pier + 0.16, _g + 0.24, _g + float(spec[2]), float(spec[3]), look["base"][0])
+			pier += (width - 0.6) * bay / total
+		kit_bands(pier - 0.13, pier + 0.13, _g + 0.24, _g + float(spec[2]), float(spec[3]), look["base"][0])
 
 
 ## A look as the JSON writes it, in the types `_mf_site` reads.
@@ -1586,6 +1641,8 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
+	if j.has("turnings"):
+		look["turnings"] = j["turnings"]
 	for k: String in ["facades", "attic", "rooflights", "roof_parts", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard"]:
 		if j.has(k):
 			look[k] = j[k]
