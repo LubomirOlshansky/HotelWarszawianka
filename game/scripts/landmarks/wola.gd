@@ -1217,9 +1217,9 @@ const MPW_O := Vector2(-2955.1, 160.4)
 const MPW_B := Vector2(0.0422, 1.0)                 # along the west wall, to the south
 const MPW_BAND := Color("#8a4a3c")                  # archivolts and shaded brick
 const MPW_CREAM := Color("#d9cdb5")
-const MPW_RENDER := Color("#a09b94")                # the yard-side halls
+const MPW_RENDER := Color("#cbc5ba")                # the yard-side halls
 const MPW_METAL := Color("#8394a0")                 # standing-seam gables (lit a5b5c0, shaded 596577)
-const MPW_FLAT := Color("#8f9396")
+const MPW_FLAT := Color("#6c7073")
 const MPW_GLASS := Color("#3a4248")
 const MPW_RED := Color("#9a2a25")                   # the steel grids on the east gables
 const MPW_CONCRETE := Color("#8a8a88")
@@ -1232,7 +1232,8 @@ const MPW_ROOF_DARK := Color("#4a4e52")
 const MPW_W1 := [-0.8, 9.5, 0.0, 12.0, 15.0, 19.0]
 const MPW_W2 := [0.0, 18.0, 12.0, 63.5, 14.0, 15.5]
 const MPW_W2N := [9.5, 18.0, 4.5, 12.0, 14.0, 15.5]
-const MPW_W3 := [-0.8, 18.3, 63.5, 73.5, 15.0, 17.0]
+const MPW_W3 := [-0.8, 5.5, 63.5, 73.5, 15.0, 17.0]
+const MPW_W3_WHITE := [5.5, 18.3, 63.5, 73.5, 15.6]  # the south block's white part, four storeys
 const MPW_LOW := [9.5, 52.3, 0.3, 4.5, 12.5, 12.5]   # the pale bannered wing (look check: 3 storeys)
 ## [u0, u1, v0, v1, eaves, ridge, ridge along u]
 const MPW_HALLS := [
@@ -1402,7 +1403,7 @@ func _build_mpw(site: Dictionary) -> void:
 	_wall(_w(-0.05, 12.0), _w(-0.05, 63.5), g + 12.2, g + 13.6, -east, MPW_CREAM)
 	# W2's yard side to the gravel court: tall windows.
 	for v: float in [47.0, 51.6, 56.2, 60.8]:
-		_mpw_win(_w(18.0, v), south, east, 1.1, 5.4, 9.0, MPW_GLASS)
+		_mpw_win(_w(18.08, v), south, east, 1.1, 5.4, 9.0, MPW_GLASS, MPW_CREAM)
 	# W1 (north corner): three floors of arched windows, a pair and a single to the street, one to
 	# Grzybowska's side; the city's arms on the street face.
 	for sill: float in [1.0, 5.4, 9.6]:
@@ -1412,8 +1413,8 @@ func _build_mpw(site: Dictionary) -> void:
 		# W3 (south corner): three narrow windows to the street, two to the south.
 		for v: float in [66.0, 68.5, 71.0]:
 			_mpw_win(_w(-0.8, v), south, -east, 0.45, sill, sill + 1.7, MPW_GLASS)
-		for u: float in [5.0, 12.0]:
-			_mpw_win(_w(u, 73.5), east, south, 0.45, sill, sill + 1.7, MPW_GLASS)
+		_mpw_win(_w(2.4, 73.5), east, south, 0.45, sill, sill + 1.7, MPW_GLASS)
+	_mpw_white_side(east, south)
 	var arms := _w(-0.85, 5.1)
 	_disc(Vector3(arms.x, g + 12.4, arms.y), Vector3(-east.x, 0.0, -east.y), 0.8, 8, MPW_CREAM)
 	arms = _w(-0.9, 5.1)
@@ -1465,6 +1466,27 @@ func _build_mpw(site: Dictionary) -> void:
 	_mpw_fence()
 	_mpw_tobruk()
 	_mpw_wall_of_remembrance()
+
+
+## Only the street side of the west leg is brick (Commons photos 1 and 5, 3D view): the south block's
+## yard part is white render in four storeys of four windows, and so is the hall's wall to the court.
+func _mpw_white_side(east: Vector2, south: Vector2) -> void:
+	var g := _g
+	var b := MPW_W3_WHITE
+	var white := MPW_WHITE.darkened(0.06)
+	_prism(_mpw_rect(b[0], b[1], b[2], b[3]), g - 0.6, g + float(b[4]), white, MPW_FLAT, M_STONE, M_STONE)
+	_parapet(_mpw_rect(b[0], b[1], b[2], b[3]), g + float(b[4]), 0.5, white)
+	_wall(_w(18.05, 45.2), _w(18.05, 63.5), g - 0.4, g + 14.0, east, white)
+	_mode = M_GLASS
+	for storey in 4:
+		var y := g + 0.9 + 3.6 * storey
+		for k in 4:
+			var at := _w(7.3 + 3.1 * k, 73.56)
+			_wall(at - east * 0.6, at + east * 0.6, y, y + 1.9, south, MPW_GLASS)
+		for v: float in [65.6, 68.5, 71.4]:
+			var at := _w(18.36, v)
+			_wall(at - south * 0.6, at + south * 0.6, y, y + 1.9, east, MPW_GLASS)
+	_mode = M_STONE
 
 
 ## A white-over-red flag hanging from a pole at `p`, its top at `y`, flown along east.
@@ -1581,10 +1603,11 @@ func _mpw_office_block() -> void:
 		var base := _o + out * absf(at)
 		var cols := floori(half * 2.0 / 3.2)
 		var t0 := -cols * 1.6
-		for k in cols + 1:
+		# cream panels between the windows of the two upper storeys only (photos 7, 10 and 27)
+		for k in range(1, cols):
 			var s := t0 + 3.2 * k
 			var p := base + out * 0.03 + along * s
-			_wall(p - along * 0.6, p + along * 0.6, g + 0.4, g + 12.3, out, Color("#a8a29a"))
+			_wall(p - along * 0.6, p + along * 0.6, g + 6.9, g + 11.7, out, Color("#c9bfae"))
 		_mode = M_GLASS
 		for k in cols:
 			var s := t0 + 3.2 * k + 1.6
@@ -1592,6 +1615,22 @@ func _mpw_office_block() -> void:
 			for sill: float in [1.0, 4.3, 7.6, 10.4]:
 				_wall(p - along * 0.5, p + along * 0.5, g + sill, g + sill + 1.6, out, Color("#4a3a32"))
 		_mode = M_STONE
+	# rooflights in pairs on both long slopes (3D view): panes 6 cm over the tiles
+	var slope := 4.5 / 6.9
+	var up := Vector2(slope, 1.0).normalized()
+	_mode = M_GLASS
+	for side: float in [-1.0, 1.0]:
+		var n := Vector3(_b.x * side * up.x, up.y, _b.y * side * up.x)
+		for s: float in [-4.6, -3.2, -0.7, 0.7, 3.2, 4.6]:
+			var low := _w(s, side * 4.9)
+			var high := _w(s, side * 3.3)
+			var yl := g + 12.5 + (6.9 - 4.9) * slope
+			var yh := g + 12.5 + (6.9 - 3.3) * slope
+			var hw := _a * 0.45
+			var lift := n * 0.06
+			_quad(Vector3(low.x - hw.x, yl, low.y - hw.y) + lift, Vector3(low.x + hw.x, yl, low.y + hw.y) + lift,
+					Vector3(high.x + hw.x, yh, high.y + hw.y) + lift, Vector3(high.x - hw.x, yh, high.y - hw.y) + lift, n, MPW_GLASS.lightened(0.15))
+	_mode = M_STONE
 	for s: float in [-6.0, 6.0]:
 		_lbox(s, 1.5, 0.45, 0.45, g + 14.0, g + 17.8, MPW_BRICK, M_STONE, MPW_BAND)
 	_collide(ring)

@@ -1337,6 +1337,8 @@ func _build_tower(site: Dictionary) -> void:
 		if small and spec["key"] == "wtt" and h > 200.0:
 			_wtt_mast(poly, g + mh, g + h)  # stands in front of the crown's flat face from its mapped foot
 			continue
+		if spec["key"] == "wtt" and _wtt_foot(b, poly, parts, g):
+			continue
 		if small:
 			# A mast, a spire's piece or a ring: plain painted steel in its mapped colour. It starts on
 			# the roof of the part it stands on (Skyliner's mast on its crown block: no faces inside).
@@ -3649,6 +3651,10 @@ const WTT_SLIT := Color("#3a4248")
 const WTT_MAST := Color("#8e959b")
 const WTT_RED := Color("#c8322b")
 const WTT_WHITE := Color("#e8e8e4")
+const WTT_LOBBY := Color("#99a09f")
+const WTT_STONE := Color("#d8c1a5")
+const WTT_DECK := Color("#a59a8b")
+const WTT_ATRIUM := Color("#2b3844")
 
 
 ## Four dark slits, 0.6 m tall and 14 cm proud of the crown's cladding, round the crown's curved
@@ -3705,6 +3711,85 @@ func _wtt_mast(poly: PackedVector2Array, y0: float, y1: float) -> void:
 		y = top
 		red = not red
 	_red_lamp(_square(c, 0.2), y1, y1 + 0.4)
+
+
+## The foot (Commons overview from the south-east, 3D view): the round lobby is grey stone in bands,
+## glazed between piers below, a dark strip above it and a row of square windows on top, with a dark
+## fin on its middle; the atrium on its roof is a dark glass cone cut flat; the block behind is plain
+## stone with one row of tall windows under the eaves. True when `b` is one of the three.
+func _wtt_foot(b: Dictionary, poly: PackedVector2Array, parts: Array[Dictionary], g: float) -> bool:
+	var h := float(b["h"])
+	var mh := float(b["mh"])
+	var colour := str(b.get("c", "")).to_lower()
+	var none := Color(0, 0, 0, 0)
+	if colour == "#2e404e" and h < 40.0:
+		# The glass leans in towards the corner of the tower and the stone block it stands against.
+		var box := _box_of([poly])
+		var corner := Vector2(box.end.x, box.position.y)
+		var keep := _mode
+		_mode = M_GLASS
+		_frustum(poly, g + mh, _scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM, Color.TRANSPARENT)
+		_mode = keep
+		_cap(_scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM.lightened(0.18))
+		return true
+	var lobby := colour == "#a6abaa" and mh < 0.5
+	if not lobby and not (colour == "#f4d9c6" and absf(h - 34.0) < 0.1):
+		return false
+	_prism(poly, g - 0.4, g + h, WTT_LOBBY if lobby else WTT_STONE, WTT_DECK, M_STONE, M_STONE)
+	_collide(poly)
+	var front: Array[Array] = []
+	for i in poly.size():
+		var p := poly[i]
+		var q := poly[(i + 1) % poly.size()]
+		if p.distance_to(q) < 1.2:
+			continue
+		var out := _out(poly, p, q)
+		if not _wtt_covered((p + q) * 0.5 + out * 0.8, b, parts):
+			front.append([p, q, out])
+	for f in front:
+		_wtt_foot_face(f[0], f[1], f[2], g, lobby)
+	if lobby and not front.is_empty():
+		var mid: Array = front[front.size() / 2]
+		var at: Vector2 = ((mid[0] as Vector2) + mid[1]) * 0.5
+		_prism(_square(at, 0.7), g - 0.4, g + h + 1.6, WTT_SLIT, WTT_SLIT, M_STONE, M_STONE)
+	elif not lobby:
+		var c := _centre(poly)
+		for k in 5:
+			var x := c.x - 10.0 + 5.0 * k
+			_prism(PackedVector2Array([Vector2(x - 1.0, c.y - 7.0), Vector2(x + 1.0, c.y - 7.0), Vector2(x + 1.0, c.y + 7.0),
+					Vector2(x - 1.0, c.y + 7.0)]), g + h, g + h + 1.1, WTT_LOBBY, WTT_LOBBY.lightened(0.25), M_STONE, M_STONE)
+	return true
+
+
+## Whether another part of the tower that starts on the ground stands at `at`.
+func _wtt_covered(at: Vector2, but: Dictionary, parts: Array[Dictionary]) -> bool:
+	for o in parts:
+		if o != but and float(o["mh"]) < 1.0 and Geometry2D.is_point_in_polygon(at, _pts(o["p"])) \
+				and _box_of([_pts(o["p"])]).has_point(at):
+			return true
+	return false
+
+
+## The windows of one straight piece of the lobby's or the stone block's wall from p to q.
+func _wtt_foot_face(p: Vector2, q: Vector2, out: Vector2, g: float, lobby: bool) -> void:
+	var along := (q - p).normalized()
+	var w := p.distance_to(q)
+	var o := out * 0.06
+	var keep := _mode
+	# [bottom, top, half the share of the bay that is glass, bay] of each row
+	var rows := [[0.4, 4.6, 0.44, 5.0], [7.0, 9.4, 0.5, 5.0], [12.2, 14.6, 0.31, 2.6]] if lobby else [[28.2, 32.4, 0.27, 4.0]]
+	for row: Array in rows:
+		var n := maxi(1, roundi(w / float(row[3])))
+		var bay := w / n
+		for k in n:
+			var c := p + along * bay * (k + 0.5) + o
+			var half := bay * float(row[2])
+			_mode = pack_pane(1, _hash01(c.x * 0.31 + float(row[0]), c.y * 0.17), 0.6)
+			_wall(c - along * half, c + along * half, g + float(row[0]), g + float(row[1]), out, WTT_SLIT)
+			if not lobby:
+				_mode = M_STONE
+				_wall(c - along * half, c + along * half, g + 25.6, g + 26.8, out, WTT_LOBBY)
+	_mode = keep
 
 
 # --- Błękitny Wieżowiec (Plac Bankowy 2; spec docs/landmarks/specs/blekitny.md) ---------------
