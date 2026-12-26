@@ -62,6 +62,7 @@ the spec.
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
 | `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` | rectangular upstand with a shaded inner face and a horizontal coping above the caller's recessed deck | 24 |
+| `kit_parapet_ring(ring, y, h, w, stone, coping)` | parapet on a simple roof outline with a mitred inner face and coping. Inset irregular outlines first to clear narrow steps | 6 an edge |
 
 ### Verticals
 
@@ -179,6 +180,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8, cool := false)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance. `cool` uses the steady blue-white pavilion tone | 2 + 2 a floor |
 | `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
+| `kit_ribbon_ring(ring, first, top, pitch, h, glass)` | mitred dark office-glass ribbons on a curved stone wall, 6 cm proud of the backing. The window rhythm continues around the corners | 2 an edge per ribbon |
 | `kit_curtain(u0, u1, y0, y1, bay, floor, glass, spandrel, mullion)` | a curtain wall: the spandrel field, a vision pane per bay and floor (lit pane by pane), a mullion line at every bay edge | 2 + 2 a pane + 2 a mullion |
 | `kit_slotted_wall(u0, u1, y0, y1, slots, wall, glass, glass_mode := M_GLASS, head_h := 3.0, sill_h := 0.0, depth := 0.45)` | a full-height architectural pier frame with 3D piers standing `depth` proud of recessed full-height glass slots (`slots`: `[s0, s1]` pairs), a top header band `head_h` tall, optional base band and reveal cheeks (Atlas Tower, 2026-12-20) | 12 + 10 a slot |
 | `kit_ring_spandrels(arc, centre, y0, y1, bands, band_h, col, proud := 0.45, glass := PAL_GLASS_NAVY, glass_mode := M_SKIN + S_MIRROR / 16)` | `bands` overhanging horizontal ring spandrels along a curved `arc` with shaded soffits, top ledges, closed ends and recessed mirror-glass strips between them (Atlas Tower, 2026-12-20) | 12 + (6·bands + 2·(bands−1)) per arc segment |

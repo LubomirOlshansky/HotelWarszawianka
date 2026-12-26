@@ -286,8 +286,9 @@ func _out(poly: PackedVector2Array, a: Vector2, b: Vector2) -> Vector2:
 	return -n if Geometry2D.is_polygon_clockwise(poly) else n
 
 
-## `_tri` with a normal per corner (the glb's smooth parts); `fn` the face normal for winding.
-func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, u: Array[Vector2], top: float) -> void:
+## `_tri` with a normal and optional colour per corner; `fn` the face normal for winding.
+func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, u: Array[Vector2], top: float,
+		corner_colors := PackedColorArray()) -> void:
 	var a := p[0]
 	var b := p[1]
 	var c := p[2]
@@ -297,7 +298,8 @@ func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, 
 	var ua := u[0]
 	var ub := u[1]
 	var uc := u[2]
-	if ((b - a).cross(c - a).dot(fn) > 0.0) == CLOCKWISE_FRONT:
+	var flip := ((b - a).cross(c - a).dot(fn) > 0.0) == CLOCKWISE_FRONT
+	if flip:
 		var t := b
 		b = c
 		c = t
@@ -307,14 +309,19 @@ func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, 
 		var tu := ub
 		ub = uc
 		uc = tu
-	st.set_color(col)
+	var varied := not corner_colors.is_empty()
+	st.set_color(corner_colors[0] if varied else col)
 	st.set_uv2(Vector2(_flooded(_mode), top))
 	st.set_normal(na)
 	st.set_uv(ua)
 	st.add_vertex(a)
+	if varied:
+		st.set_color(corner_colors[2 if flip else 1])
 	st.set_normal(nb)
 	st.set_uv(ub)
 	st.add_vertex(b)
+	if varied:
+		st.set_color(corner_colors[1 if flip else 2])
 	st.set_normal(nc)
 	st.set_uv(uc)
 	st.add_vertex(c)
@@ -1433,6 +1440,19 @@ func kit_cornice(u0: float, u1: float, y: float, col: Color, h := 0.5, proud := 
 ## `kit_ledge` round a whole plan ring (a free-standing block), foot at y (absolute).
 func kit_ledge_ring(ring: PackedVector2Array, y: float, h: float, col: Color, proud := 0.08) -> void:
 	_ring_slab(ring, y, y + h, proud, col)
+
+
+## A solid parapet set inside a roof edge, with an inner face and a mitred coping.
+func kit_parapet_ring(ring: PackedVector2Array, y: float, h: float, w: float, stone: Color, coping: Color) -> void:
+	var inner := _ring_out(ring, -w)
+	var keep := _mode
+	_mode = M_STONE
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_wall(ring[i], ring[j], y, y + h, _out(ring, ring[i], ring[j]), stone)
+		_wall(inner[i], inner[j], y, y + h, -_out(inner, inner[i], inner[j]), stone)
+	_strip(inner, ring, y + h, coping)
+	_mode = keep
 
 
 ## `kit_cornice` round a whole plan ring: a frieze ring 0.14 m proud under y, the slab ring
@@ -3411,6 +3431,23 @@ func kit_ribbon(u0: float, u1: float, y: float, h: float, step: float, frame: Co
 		var c := u0 + bay * (float(k) + 0.5)
 		_kquad(c - bay * 0.5 + 0.04, c + bay * 0.5 - 0.04, y, y + h, f + 0.055, glass, _lit_flat(c, y, maxf(step, 0.5)))
 	_kquad(u0, u1, y + h - minf(0.12, h * 0.1), y + h, f + 0.08, KIT_SHADE)
+
+
+## Continuous dark ribbon glazing across a curved stone ring. Mitred strips stand 6 cm clear of
+## the wall and carry the office glass mullions and hours. The stone between them is the back wall.
+func kit_ribbon_ring(ring: PackedVector2Array, first: float, top: float, pitch: float, h: float, glass: Color) -> void:
+	var outer := _ring_out(ring, 0.06)
+	var keep := _mode
+	_mode = M_GLASS
+	var y := first
+	while y + h <= top:
+		var run := 0.0
+		for i in outer.size():
+			var j := (i + 1) % outer.size()
+			_wall(outer[i], outer[j], y, y + h, _out(ring, ring[i], ring[j]), glass, run)
+			run += outer[i].distance_to(outer[j])
+		y += pitch
+	_mode = keep
 
 
 ## A curtain wall from u0 to u1, y0 to y1 (absolute): the spandrel field in `spandrel`, a vision
