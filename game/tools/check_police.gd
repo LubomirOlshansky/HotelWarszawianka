@@ -1648,6 +1648,15 @@ func _roadblock() -> void:
 ## from the chasers' dots, and the limit sign is up and red only when the police near would act.
 func _police_map() -> void:
 	_fresh()
+	# A street race sends the patrols home: the traffic level read at every look round must not call them back.
+	p.level_now = func() -> int: return 3
+	p.off_duty = true
+	p._perceive()
+	var home: bool = traffic.police_target == 0
+	p.off_duty = false
+	p._perceive()
+	_case("patrols off duty", home and traffic.police_target == Police.PATROLS[3], "home %s, then %d cars" % [home, traffic.police_target])
+	p.level_now = Callable()
 	var u: Unit = _patrol(600.0)
 	p._perceive()
 	p._hud_frame()
