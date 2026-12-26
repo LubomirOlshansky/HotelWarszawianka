@@ -2,15 +2,9 @@
 
 Site key `piano_house` in `game/scripts/landmarks.gd` (`_find_piano_house`, `_build_piano_house`).
 Written 2026-11-02 in a cloud thread from the OpenStreetMap outline and height; no photo and no
-LoD2 here, so the facade pattern and colours are estimates *(photo check)*. It replaces the plain
+LoD2 here. It replaces the plain
 block the map builder drew from the same outline.
-
-## 0. Rebuilt 2026-12-26 from the 3D Tiles view
-
-Compared with Google's 3D view from eight sides and from the top (local refs only). Where this section
-and sections 2 to 8 differ, this one holds.
-
-Three wings round an open garden, white plaster with single windows, brown-railed loggias on the garden and Zajęcza sides and slits on the narrow ends; the top floor (17.8 to 20.8 m) is set back 0.75 m on all three wings under a sedum roof with service units along the spine. The keyboard strips stay on the top floor only. Budget 1,860 (1,547 measured).
+Rebuilt 2026-12-26 from Google's 3D view (eight sides and the top) and open street photos, all local refs only.
 
 ## 1. Identity
 
@@ -20,43 +14,70 @@ białe klawisze, czarne okna."
 
 ## 2. Massing
 
-The mapped outline is an L about 50 by 80 m with a saw-toothed west front (steps of 1-2 m every
-5-6 m), kept at a 0.35 m simplification. The body rises to 17.8 m; the top floor (to 20.8 m, the
-OSM height) is set back 1.6 m from a smoother outline, so the saw teeth fall away up there
-*(photo check: is there a set-back top floor?)*. The L's centre lies in its open corner, so the
-site's zone adds the outline's hull (nothing else stands in it).
+3D check: refs/pw_topiel/3dtiles/pw_topiel_top.png 2026-12-26 (and the eight side views)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| body | three wings round an open garden, 50 by 80 m, saw teeth on the west | the same, 17.8 m | match |
+| top floor | not told apart, 20.8 m in all | set back about 0.75 m on all three wings | fixed: it was 1.6 m and on a smoother outline |
+| roof | flat | sedum with service units along the spine | fixed: sedum and units added |
+
+The outline's centre lies in its garden, so the site's zone adds the hull (nothing else stands in it).
 
 ## 3. Facade, base to top
 
-New skin `S_KEYS` (building.gdshader): white plaster in 1.25 m "white keys" with a fine joint,
-dark window strips full height over the joints after the 1st, 2nd, 4th, 5th and 6th key of every
-seven (a keyboard's 2 and 3), a faint floor line every 3.1 m; a glazed ground floor (3.6 m) and a
-plain band 0.7 m under the top. At night some strips glow warm, the ground floor glows.
-Top floor: dark glass (`S_DARK`).
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south-east | Zajęcza | 45 | refs/piano_house/street/map_2127854961173989.jpg, refs/piano_house/street/map_1038980311874920.jpg | yes | white grid of loggias with brown sides over a dark ground floor |
+| north-east | the green by Topiel | 135 | refs/piano_house/street/map_1352430256681071.jpg, refs/piano_house/street/map_1865131324357205.jpg | yes | a narrow white end with tall black slits, the wings behind it |
+| west | the slope | 270 | none (trees hide it from the street, 3D view only) | no | saw teeth with narrow slits |
+
+White plaster with single windows; every third bay of a wide front is a loggia with a brown rail; the narrow ends
+and the saw teeth have slits. The keyboard strips (`S_KEYS`) stay on the top floor only. Glazed dark ground floor.
 
 ## 4. Roof
 
-Flat, grey `#8d9094`, on the body and the top floor.
+Dark tar round a low sedum cover on the set-back floor, ten service units along the spine and the returns.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Body | #eeece6 | M_SKIN S_KEYS |
-| Top floor | #3a4250 | M_SKIN S_DARK |
-| Roofs | #8d9094 | M_STONE |
+| Body, top floor | #eeece6 | M_STONE, M_SKIN S_KEYS |
+| Glass | #42494e | M_PANE |
+| Loggia rails | #79564a | M_STONE |
+| Roof | #555853 | M_STONE |
+| Sedum | #90836b | M_STONE |
 
-## 6. Ground and night
+## 6. Ground
 
-Car collision follows the simplified outline. Night: warm strips and lobby (the skin).
+Car collision follows the mapped outline; the pavement and the garden come from the map.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2, 152 triangles, budget 180. Shots: from Zajęcza's east end (yaw 270), day and dusk, both paths.
+Night check: no night photo (the street photos of July 2026 are at dusk, before the flats light up), family default
 
-## 8. Parts table
+Family: residential grid
+
+Profile: flats_warm
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | lit windows and the ground floor's glass only | none | all night | none, the real house has no facade light |
+
+By day and in rain: the white frames stand out in flat light, the dark ground floor and the wet Zajęcza run together.
+
+## 8. Detail level and budget
+
+L2, 1,547 triangles, budget 1,860. Shots: from the east end of Zajęcza (yaw 270), day and dusk.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| body | prism | 17.8 m | mapped outline | S_KEYS | keyboard strips |
-| top | prism | 3 m | outline simplified 1.2 m, pulled in 1.6 m | S_DARK | set-back floor |
+| lobby | walls | 0 to 3.6 m | mapped outline | S_DARK | dark ground floor |
+| body | walls, panes | 3.6 to 17.8 m | mapped outline | M_STONE | 3 facade |
+| loggias | kit_balcony_run | 2.8 x 0.7 m | every third bay of the wide fronts | M_STONE | brown rails |
+| top | prism | 3 m | outline pulled in 0.75 m | S_KEYS | keyboard strips |
+| sedum | prism | 0.08 m | top floor's roof | M_STONE | 4 roof |
+| units | boxes | 1 to 3.8 m | along the spine | M_STONE | 4 roof |

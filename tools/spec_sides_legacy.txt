@@ -86,7 +86,6 @@ crown_point.md
 crown_square.md
 crown_tower.md
 cst.md
-cube_house.md
 cyfryzacja.md
 czapski.md
 czestochowska.md
@@ -138,7 +137,6 @@ grzybowska_park.md
 harczyk.md
 helvetia.md
 holiday_inn.md
-hortus.md
 hotel_mazowiecki.md
 ibis_budget.md
 ibis_stare_miasto.md
@@ -289,7 +287,6 @@ misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
 mlt_west.md
-moderna.md
 mokotowska_square.md
 mostowski.md
 motel_one.md
@@ -346,7 +343,6 @@ pawilony.md
 pereca.md
 petyskus.md
 pge_hq.md
-piano_house.md
 piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md

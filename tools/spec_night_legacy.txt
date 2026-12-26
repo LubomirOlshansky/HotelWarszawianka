@@ -34,7 +34,6 @@ city_gate.md
 crown_point.md
 crown_square.md
 crown_tower.md
-cube_house.md
 czapski.md
 czestochowska.md
 dekalog_estate.md
@@ -58,7 +57,6 @@ gbc.md
 generation_park_xz.md
 gmach_chemii.md
 harczyk.md
-hortus.md
 instytut_techniki_cieplnej.md
 intraco.md
 jablkowscy.md
@@ -97,7 +95,6 @@ miodowa.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-moderna.md
 mostowski.md
 mpw.md
 msn.md
@@ -124,7 +121,6 @@ pallotyni_dom.md
 pasta.md
 patelnia.md
 pawilony.md
-piano_house.md
 piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md

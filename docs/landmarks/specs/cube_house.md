@@ -2,57 +2,75 @@
 
 Site key `cube_house` in `game/scripts/landmarks.gd` (`_find_cube_house`, `_build_cube_house`).
 Written 2026-11-02 in a cloud thread from the OpenStreetMap outline and height; no photo and no
-LoD2 here, so the bays and colours are estimates *(photo check)*. It replaces the plain block.
-
-## 0. Rebuilt 2026-12-26 from the 3D Tiles view
-
-Compared with Google's 3D view from eight sides and from the top (local refs only). Where this section
-and sections 2 to 8 differ, this one holds.
-
-A tower with a pale gable, a dark north-west wall and a dark balcony stack on the south-east, a grey parapet and a brick-red T of service walls on the roof. The stepped "cubes" of the first version do not exist and are gone. Budget 550 (452 measured).
+LoD2 here. It replaces the plain block.
+Rebuilt 2026-12-26 from Google's 3D view (eight sides and the top) and open street photos, all local refs only.
 
 ## 1. Identity
 
 Cube House, a block of flats on Topiel by Leszczyńska in Powiśle. Card: "Cube House", PL "Biała
-kostka przy Topieli, z wykuszami jak wysunięte szuflady."
+wieża przy Topieli. Kostka tylko z nazwy, za to z ceglaną koroną na dachu."
 
 ## 2. Massing
 
-The mapped outline is near square, about 14 by 17.5 m, with a 1.8 m full-height bay on one face;
-one prism to 27.4 m (the OSM height), a plain parapet band 0.12 m proud from 26.9 to 28.0 m.
+3D check: refs/pw_lipowa/3dtiles/pw_lipowa_top.png 2026-12-26 (and the eight side views)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| tower | near square, 14 by 17.5 m, a shallow bay on one face, 27.4 m | the same | match |
+| "cubes" on the faces | none | none, plain walls and one balcony stack | fixed: the 28 stepped bays of the first version are gone |
+| roof enclosure | none | a brick-red T of service walls | fixed: built, 2.85 m high |
 
 ## 3. Facade, base to top
 
-White cladding with punched windows (`S_PUNCHED`, 2.95 m floors). On every face a staircase of
-boxed bays ("the cubes"), 2.8 m wide, 1.1 m proud, one per floor from the first to the seventh,
-stepping between two spots a quarter of the face either side of its middle (on the jogged face,
-0.15 so they stay on the bay's front) *(photo check: where the real bays or loggias are)*. The
-bays are warm grey with the same punched windows.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north-east | Lipowa's upper end | 135 | refs/cube_house/street/map_1346990125684937.jpg, refs/cube_house/street/map_517429812745576.jpg | yes | a pale tiled wall with a few small windows, balconies at the corner |
+| south-east | the yard and Topiel | 45 | none (trees and parked vans, 3D view only) | no | three window columns, a dark balcony stack |
+| north-west | the lower wing's yard | 225 | none (closed yard, 3D view only) | no | a dark wall with five window columns |
+
+Pale plaster walls, a dark north-west wall, a dark balcony stack in the narrow south-east face, a grey parapet.
 
 ## 4. Roof
 
-Flat, grey `#86898c`, inside the parapet band.
+Flat and dark inside the grey parapet; the brick-red T of service walls under a pale cap, four small vents.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Body, parapet | #e9e7e1 | M_SKIN S_PUNCHED / M_STONE |
-| Bays | #b3aca0 | M_SKIN S_PUNCHED |
-| Roof | #86898c | M_STONE |
+| Walls | #e7e3dd | M_STONE |
+| North-west wall, stack | #4a494c | M_STONE |
+| Service walls | #8b5144 | M_STONE |
+| Parapet, roof | #4e545a | M_STONE |
 
-## 6. Ground and night
+## 6. Ground
 
-Car collision follows the simplified outline. Night: warm windows from the skin.
+Car collision follows the mapped outline; the pavement and the garden come from the map.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2, 324 triangles, budget 390. Shots: from Leszczyńska (default yaw), day and night, both paths.
+Night check: no night photo (the open photos of 2020 and 2021 are by day), family default
 
-## 8. Parts table
+Family: residential grid
+
+Profile: flats_warm
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | lit windows and the ground floor's glass only | none | all night | none, the real house has no facade light |
+
+By day and in rain: the pale gable is the brightest wall on the slope; the red roof walls catch the evening sun.
+
+## 8. Detail level and budget
+
+L2, 452 triangles, budget 550. Shots: from Leszczyńska (default yaw), day and night, both paths.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| body | prism | 27.4 m | mapped outline | S_PUNCHED | punched windows |
-| parapet | prism | 1.1 m | outline + 0.12 m | M_STONE | roof band |
-| bay x28 | box | 2.8 x 1.6 x 2.65 m (0.5 m sunk) | four faces, floors 1-7 | S_PUNCHED | the cubes |
+| tower | walls, panes | 27.4 m | mapped outline | M_STONE | 2 massing |
+| parapet | walls | 0.64 m | mapped outline | M_STONE | 4 roof |
+| stack | slabs and rails | 8 floors, 0.48 m deep | narrow south-east face | M_STONE | 3 facade |
+| service walls | prism | 9.3 x 6.8 m, 2.85 m high | middle of the roof | M_STONE | brick-red T |
+| vents | boxes | 0.6 m | roof | M_STONE | 4 roof |
