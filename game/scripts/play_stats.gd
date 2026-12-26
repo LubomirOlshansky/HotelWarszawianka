@@ -105,6 +105,7 @@ const MOVING_M := 1.0
 
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
+	"news": {"i": TYPE_INT, "id": TYPE_STRING, "how": TYPE_STRING, "ms": TYPE_INT},
 	"offer_decision": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
 			"source": TYPE_STRING, "deliberate": TYPE_BOOL, "chapter": TYPE_STRING, "origin": TYPE_STRING},
 	"run_commit": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
@@ -799,6 +800,13 @@ func _on_prompt_ready(ms: int, cap_hit: bool) -> void:
 
 func _on_dismissed(title: Object) -> void:
 	_stage("title_dismissed", title.dismissed_ms)
+
+
+## The morning news over the first loading (morning_news.gd `report`), one event an item: `how` is watched, tapped (on to the
+## next), skipped (SKIP) or start (the game began).
+func news(rows: Array) -> void:
+	for row: Dictionary in rows:
+		track("news", row)
 
 
 ## Both playing the opening through and skipping it return control here.

@@ -200,6 +200,7 @@ models               quick
 monumentmesh         quick
 monuments            quick
 napkin               quick
+news                 quick
 nightkit             quick
 nightsync            quick
 objects              quick

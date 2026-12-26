@@ -1,5 +1,10 @@
 # The opening flyover and the first minute
 
+**Replaced on 2026-12-26 (F).** The 12 s flight was the heaviest view in the game (277 draws at Low against 69 by the car) and
+26 of 65 new players skipped it. Now the radio's morning news plays over the first loading (`morning_news.gd`) and the camera
+makes a 3 s move down the street to the car (`camera_shots.gd` `opening`): docs/plans/2026-12-26-morning-news-opening.md. The
+night-to-day morning (`wake`) went with the flight. The notes on first minutes below still hold; the rest is history.
+
 F (2026-10-31): the first launch should open with a short camera flight over the city that
 ends at the start, "not very long". First-scene plan item 2 (docs/design/first-scene.md). Built
 in `game/scripts/camera_shots.gd` (`opening`) and `main.gd` (`_fly_in`, `_opening_due`).

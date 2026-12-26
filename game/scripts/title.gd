@@ -62,6 +62,17 @@ var _go: Control
 var _aside: Label
 ## A tap during the load: go as soon as the city is ready.
 var queued := false
+## The morning news over the title's sky, on the very first launch only (morning_news.gd): boot.gd says it is due
+## (`expect_news`); it starts NEWS_AT s in, once the title itself has been seen. A tap that comes sooner than NEWS_GUARD s after the bar became
+## the button was meant for the picture and starts nothing.
+const NEWS := "res://scripts/morning_news.gd"
+const NEWS_AT := 1.2
+const NEWS_GUARD := 0.5
+var news_due: Control
+var news: Control
+## What the player did with each item (play_stats.gd `news`), kept when the pictures are gone.
+var news_report: Array = []
+var _skip_btn: Label
 ## The word over every tip card (tips.json `kicker`, [pl, en]).
 var _kicker: Array = ["", ""]
 ## The bar's words (tips.json "bar": loading, a tap kept while loading, ready), [pl, en] each.
@@ -220,6 +231,8 @@ func _ready() -> void:
 		_kicker = (d as Dictionary).get("kicker", ["", ""])
 		_bar_words = (d as Dictionary).get("bar", {})
 	_new_btn = _make_button()
+	_skip_btn = _make_button()
+	_skip_btn.name = "news_skip"
 	_yes_btn = _make_button()
 	_no_btn = _make_button()
 	for code in Lang.CODES:
@@ -317,9 +330,12 @@ func _layout() -> void:
 
 	# The question's TAK / NIE over the bar (in the card's place, the card hides while it is asked).
 	var bs := UiKit.px(UiKit.T_BODY, pt)
-	for b: Label in [_new_btn, _yes_btn, _no_btn]:
+	for b: Label in [_new_btn, _yes_btn, _no_btn, _skip_btn]:
 		b.add_theme_font_size_override("font_size", bs)
 	_dress(_new_btn, UiKit.Kind.SECONDARY, pt)
+	_dress(_skip_btn, UiKit.Kind.SECONDARY, pt)
+	_skip_btn.size = Vector2(96.0 * pt, UiKit.BUTTON_H * pt)
+	_skip_btn.position = Vector2(_safe.end.x - _skip_btn.size.x, _new_btn.position.y)
 	_dress(_yes_btn, UiKit.Kind.DANGER, pt)  # it wipes the save
 	_dress(_no_btn, UiKit.Kind.SECONDARY, pt)
 	var bw := minf(220.0 * pt, go_w * 0.6)
@@ -361,6 +377,77 @@ func _layout() -> void:
 	_tag_en.text = ""  # one language (lang.gd)
 	_tag_en.size = Vector2.ZERO
 	_palm.queue_redraw()
+	if news != null:
+		news.set("pt", pt)
+		news.set("safe", _safe)
+		news.set("top_right", lang_bottom + 10.0 * pt)
+		news.call("layout")
+
+
+# --- the morning news --------------------------------------------------------------------------
+
+## Whether the host still reads (the pictures stay after her last item).
+func reading() -> bool:
+	return news != null and bool(news.get("playing"))
+
+
+## Makes the news ready, before boot.gd asks for the game's scene: a script asked for while a thread compiles the game's
+## waits for all of it (the title stood still for nine seconds). load, not preload: only this launch reads it.
+func expect_news() -> void:
+	news_due = (load(NEWS) as GDScript).new()
+
+
+func _start_news() -> void:
+	var due := news_due
+	news_due = null
+	if ready_to_drive or queued or problem != "":
+		due.call("drop")  # the player wants to go, or can already
+		due.free()
+		return
+	news = due
+	news.name = "news"
+	_root.add_child(news)
+	_root.move_child(news, _palm.get_index() + 1)
+	news_report = news.get("report")
+	news.connect("finished", _news_over)
+	news.call("start")
+	_layout()
+
+
+## A start that came before the news did.
+func _exit_tree() -> void:
+	if news_due != null:
+		news_due.call("drop")
+		news_due.free()
+		news_due = null
+
+
+func _news_over() -> void:
+	_tip_t = 0.0  # the tips begin over the last picture
+	_set_prompt()
+
+
+func _skip_news() -> void:
+	var was := news
+	news.call("skip")
+	news = null
+	_root.move_child(was, _palm.get_index() + 1)
+	_news_over()
+
+
+## A press while the host reads: true when it was the news' own. The bar and its keys stay the title's.
+func _news_press(key: Key, at: Vector2) -> bool:
+	if news == null:
+		return false
+	if ready_to_drive:
+		return _t < NEWS_GUARD and at != Vector2.INF and not _go.get_global_rect().has_point(at)
+	if not reading() or (at != Vector2.INF and _go.get_global_rect().has_point(at)):
+		return false
+	if key == KEY_ESCAPE or (at != Vector2.INF and _skip_btn.get_global_rect().grow(6.0).has_point(at)):
+		_skip_news()
+	else:
+		news.call("next")
+	return true
 
 
 ## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
@@ -432,6 +519,11 @@ func _set_prompt() -> void:
 	_no_btn.visible = asking
 	_line.visible = choosing and screen == CHOICE and (resume_line != "" or _new_game_failed)
 	_new_btn.text = Lang.pick("NOWA GRA", "NEW GAME")
+	_skip_btn.visible = reading() and not ready_to_drive
+	if _skip_btn.visible:
+		_skip_btn.text = news.call("skip_word")
+	_logo.visible = news == null
+	_tag_pl.visible = news == null
 	_yes_btn.text = Lang.pick("TAK, OD NOWA", "YES, START OVER")
 	_no_btn.text = Lang.pick("NIE", "NO")
 	_line.text = Lang.pick("Nie zapisano nowej gry", "Could not start a new game") if _new_game_failed else resume_line
@@ -442,7 +534,7 @@ func _set_prompt() -> void:
 		var on: bool = code == Lang.code
 		_dress(_lang_btns[k], UiKit.Kind.SELECTED if on else UiKit.Kind.SECONDARY, _kpt)
 	_prompt_pl.text = ""  # one language at a time (lang.gd): the small second line is gone
-	_card.visible = not asking and problem == ""
+	_card.visible = not asking and problem == "" and not reading()
 	_set_tip()
 	_aside.text = ""
 	var gold := false
@@ -727,7 +819,10 @@ func set_ready(cap_hit := false) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	_tip_t += dt
+	if news_due != null and _t >= NEWS_AT:
+		_start_news()
+	if not reading():
+		_tip_t += dt
 	if not ready_to_drive and not _gone and _tip_t >= TIP_EVERY:
 		next_tip()
 	if not ready_to_drive:
@@ -796,6 +891,8 @@ func _input(event: InputEvent) -> void:
 			choose_language(picked)
 			return
 	get_viewport().set_input_as_handled()
+	if _news_press(key, at):
+		return
 	# A tap on the tip card shows the next tip; it never starts the game.
 	if at != Vector2.INF and _card.visible and _card.get_global_rect().has_point(at):
 		next_tip()
@@ -836,6 +933,8 @@ func choose_language(code: String) -> void:
 	Lang.set_code(code)
 	language_chosen.emit(code)  # main.gd saves it and renews the save line
 	_layout()
+	if news != null:
+		news.call("say_again")
 
 
 ## The gamepad loop: the key a pad button stands for on the title (KEY_NONE: no job here). On
@@ -913,6 +1012,8 @@ func dismiss() -> void:
 	var sfx: Variant = load(SFX)
 	sfx.world_hold(false)  # the world's sounds come on with the tap (main.gd holds them till here)
 	sfx.ui("start")
+	if news != null:
+		news.call("close")
 	dismissed.emit()
 	LaunchMark.done()  # after main.gd began the session: its own file is there now
 	var tween := create_tween()
