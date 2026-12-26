@@ -1,2 +1,0 @@
-part: 3
-| 26zzrally1 | On the Samsung A56 with the BENCH card on, open QUESTS, take the rally on Karowa to its start, stop in the circle, take it, drive the stage from behind the car, then once from above | the view from behind holds about 40 fps, the wheels stand on the asphalt, taking it and OK at the end go through black without a frozen picture longer than about a second | docs/changes/2026-12-26-rally-for-everyone.md |

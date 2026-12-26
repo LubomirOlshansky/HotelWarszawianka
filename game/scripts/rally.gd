@@ -7,7 +7,7 @@ extends "res://scripts/closed_race.gd"
 ## barrel puts on.
 ##
 ## Nothing is paid. Saved: `wallet.keep.rally`, {stage: {"v": version, "behind": s, "above": s}}, written once at the finish.
-## In the street for every player once the opening is done (F 2026-12-26).
+## In the street for whom FOR_ALL says.
 ##
 ## However it ends (`_ended`) the player has their own car back, standing at the start.
 ##
@@ -21,9 +21,9 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 
 const CAR := "rajdowka"
 const KEEP := "rally"
-## The rally is every player's (F 2026-12-26, after a phone speed test). False: only with DEV's "Races on the map", as the
-## closed races.
-const FOR_ALL := true
+## True: the rally is every player's once the opening is done (F 2026-12-26: after a phone speed test). False: only with DEV's
+## "Races on the map", as the closed races.
+const FOR_ALL := false
 ## A barrel touched costs this, a clean slide gives this (s); so many bends count between
 ## two barrels (so the way down has its own to win), and one slide round each barrel.
 const HIT_COST := 3.0
