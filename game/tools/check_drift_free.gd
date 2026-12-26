@@ -10,8 +10,10 @@ extends SceneTree
 ## - P (the points): P1 the test driver laps in time and in points with a person's delay, without a spin; P2 circles
 ##   on one spot, P3 a thumb held still with the gas, and P4 the gas alone pay next to nothing; P5 the crossing
 ##   never moves the place to the other road; P6 a spin loses the pile, a wall costs half; P7 the
-##   grass pays nothing;
-## - G (the tracks' stars, drift_stars.gd): G1 the test driver reaches every goal of every track, G2 driving blind earns
+##   grass pays nothing; P8 the wall and the spin of one crash are one message with the whole loss; P9 a tap on the
+##   handbrake is no hairpin;
+## - G (the tracks' stars, drift_stars.gd): G1 the test driver reaches every goal of every track, and a slower, shakier one
+##   the first in most runs; G2 driving blind earns
 ##   none, G3 the figure eight's two swings fit in one slide, G4 Agrafka needs the handbrake, G5 a star is paid once,
 ##   all of them once more, and nothing without the finish;
 ## - S (the screen): S1 the fingers' roles in both layouts, S2 the thumb's throw and its following middle, S3 the gas thumb
@@ -19,7 +21,7 @@ extends SceneTree
 ## - V (the visit, on stand-ins): V1 a test drive from the DEV page is the practice, V2 on the way out the camera, the sun's
 ##   shadows and the sound's car are as they were, V3 its best is kept, and never opens the quest's gate, V4 the
 ##   quest's own visit drives the same car, V5 the chooser: every track is laid, with its own ground and boards, and a
-##   driver can start on it.
+##   driver can start on it, V6 a car that lost the track is put back on it.
 ## Prints `check_drift_free: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_free.gd
 
@@ -33,6 +35,7 @@ const DriftLine := preload("res://scripts/drift_line.gd")
 const DriftStars := preload("res://scripts/drift_stars.gd")
 const DriftVenue := preload("res://scripts/drift_venue.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Drive := preload("res://scripts/drift_drive.gd")
 const DriftEvent := preload("res://scripts/drift_event.gd")
 
 const DT := 1.0 / 60.0
@@ -47,6 +50,9 @@ const BLIND_MAX := 0.25
 ## The test drivers that go for the stars: [the angle, how late (s), how shaky], STAR_RUNS runs each.
 const STAR_DRIVERS := [[42.0, 0.1, 0.15], [45.0, 0.12, 0.15], [40.0, 0.2, 0.2]]
 const STAR_RUNS := 3
+## A person on a bad day, for the first star, as check_drift_event's LATE.
+const SLOW_DRIVER := [38.0, 0.28, 0.25]
+const SLOW_RUNS := 5
 
 var bad := 0
 var line: RefCounted
@@ -359,6 +365,11 @@ func _stars() -> void:
 	pays.sort()
 	print("  %s: the stars' drivers got %s, at most %s of %s, median %d points" % [line.key, DriftStars.line_of(got), most, line.goals, pays[pays.size() / 2]])
 	_ok(DriftStars.count(got) == DriftStars.EACH, "G1 the test driver gets %s: at most %s of %s" % [DriftStars.line_of(got), most, line.goals])
+	var first := 0
+	for sd in SLOW_RUNS:
+		first += DriftStars.earned(line.goals, _star_run(SLOW_DRIVER, sd, hand)) & 1
+	print("  %s: the slow driver got the first star %d times of %d" % [line.key, first, SLOW_RUNS])
+	_ok(first * 2 > SLOW_RUNS, "G1 the first star is too hard: a slow driver got it %d times of %d" % [first, SLOW_RUNS])
 	if line.key == "osemka":
 		_ok(linked, "G3 no run links two swings in one slide")
 	if hand:
@@ -405,6 +416,21 @@ func _points() -> void:
 	b.v = 5.0
 	p.tick(b, line, DT)
 	_ok(p.pile == 0.0 and p.total == 0.0 and p.spins == 1, "P6 a spin loses the pile: %.0f, %s" % [p.pile, p.said])
+	_ok("lost:-400" in p.said, "P8 the wall's half and the spin's in one: %s" % [p.said])
+	var pin: RefCounted = DriftLine.load_track("agrafka")
+	var bend: Dictionary = pin.segments[pin.bends[0]]
+	for real: bool in [false, true]:  # the same slide: a tap in it, or a pull that brought it round
+		p = Points.new()
+		p.start_at(float(bend["s0"]) - 3.0)
+		b = Body.new()
+		for i in 40:
+			var at := float(bend["s0"]) - 3.0 + i * 0.5
+			var lean := 40.0 if not real or i > 4 else 5.0
+			b.place(pin.at(at), pin.yaw_at(at) + deg_to_rad(lean) * int(bend["sign"]), 12.0 * cos(deg_to_rad(lean)))
+			b.v = -12.0 * sin(deg_to_rad(lean)) * int(bend["sign"])
+			b.hand = i in [2, 3] or real and i < 12
+			p.tick(b, pin, DT)
+		_ok(absf(absf(rad_to_deg(b.angle())) - 40.0) < 1.0 and p.yanked.size() == int(real), "P9 a pull that %s: %d hairpins, at %.0f deg" % ["turned the car" if real else "changed nothing", p.yanked.size(), rad_to_deg(b.angle())])
 	var lawn := Body.Ground.new()
 	lawn.grass.append([Vector2.ZERO, Vector2(200, 200)])
 	var paid: Array[float] = []
@@ -539,6 +565,7 @@ func _visit() -> void:
 		return
 	_ok(ev._ui == ev.drive.pad and ev.drive.pad.visible, "V1 its screen")
 	_ok(ev.drive.over and ev._ui.card_ids() == PackedStringArray(["start"]), "V5 the practice opens on the tracks: %s" % ev._ui.card_ids())
+	_ok(ev._ui.sheet.chosen == DriftLine.ids()[0], "V5 a new player is offered the first track without a star, not %s" % ev._ui.sheet.chosen)
 	for id in DriftLine.ids():
 		ev._ui.sheet.choose(id)
 		ev._ui.press_card("start")
@@ -549,6 +576,12 @@ func _visit() -> void:
 		ev._card_button("tracks")
 	ev._ui.sheet.choose("osemka")
 	ev._ui.press_card("start")
+	ev.drive.points.start_at(40.0)
+	ev.drive.body.place(ev.line.at(40.0) + Vector2(0.0, 30.0), 0.0)
+	ev.drive.points.away = Drive.LOST + 0.1
+	ev.drive._put_back(DT)
+	_ok(ev.drive.body.pos.distance_to(ev.line.at(40.0)) < 0.1, "V6 a lost car is put back where it left the track")
+	ev._retry()
 	for i in 5:
 		await process_frame
 		ev.view(cam, 0.0, DT)
