@@ -319,6 +319,10 @@ var tapczan_flag := ""
 ## --cow=roof (over the roof of the video), --cow=film (its pixel scenes), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
+## Loudspeakers for the rave (speaker_lift.gd): --speakers=call (Mati rings), =fly (taken, near the stack), =carry (hooked
+## on), =check (before Plac Teatralny), =drop (over the ring), =scene (the police scene), =0 (none); --speakers-log.
+var speakers_flag := ""
+var speakers_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
 ## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=gate (over the police at the entrance), --striker=film (its pixel scenes), --striker=0 (none); --striker-log.
 var striker_flag := ""
@@ -329,7 +333,8 @@ var striker_log := false
 var vipkac_flag := ""
 var vipkac_log := false
 ## Bokiem na Narodowym (drift_stadium.gd): --drift=free (straight into the practice, as the DEV page's BOKIEM),
-## --drift=free:bot (the test driver drives it), --drift=0 (none). Any of them logs the run ("drift: ...").
+## --drift=free:<track> (patelnia, osemka, agrafka, wisla: onto that track, no chooser), --drift=free:bot (the test
+## driver drives it; with a track, that one), --drift=0 (none). Any of them logs the run ("drift: ...").
 ## The side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
 ## --drift=quest:bot (the whole quest plays itself: the call, the car put at the gate, the warm-up, the
 ## qualifying and the final with the test driver, every card pressed; "drift: quest over: ..."),
@@ -1336,6 +1341,10 @@ func parse_with(args: PackedStringArray) -> void:
 			cow_flag = arg.trim_prefix("--cow=")
 		elif arg == "--cow-log":
 			cow_log = true
+		elif arg.begins_with("--speakers="):
+			speakers_flag = arg.trim_prefix("--speakers=")
+		elif arg == "--speakers-log":
+			speakers_log = true
 		elif arg.begins_with("--striker="):
 			striker_flag = arg.trim_prefix("--striker=")
 		elif arg == "--striker-log":

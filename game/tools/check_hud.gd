@@ -62,6 +62,9 @@ const PhoneRules := preload("res://scripts/phone_rules.gd")
 const Lounge := preload("res://scripts/lounge.gd")
 ## PT-104: the drift event's own screen.
 const DriftPad := preload("res://scripts/drift_pad.gd")
+const DriftPicker := preload("res://scripts/drift_picker.gd")
+const DriftUi := preload("res://scripts/drift_ui.gd")
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 const Jobs := preload("res://scripts/jobs.gd")
@@ -424,8 +427,8 @@ func _check_first_receipt(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 	hud.set_vehicle_shown(vehicle_was_shown)
 
 
-## F 2026-12-26: Kebabulo's job on the first receipt. What TAKE THE JOB takes is read without a scroll, and both
-## buttons are whole, also with large text on the shortest phone.
+## F 2026-12-26: the first receipt leads to the map with three missions. Its line is read without a scroll and its
+## button is whole, also with large text on the shortest phone.
 func _check_receipt_offer(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 	var old_lang := Lang.code
 	var vehicle_was_shown: bool = hud.vehicle_shown
@@ -450,8 +453,8 @@ func _check_receipt_offer(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 			jobs.cards_low = true
 			jobs.first_guided = true
 			jobs.opening_offer = func(_closing: Object) -> Dictionary:
-				return {"quote": said.call("receipt_saved"), "line": said.call("receipt_loan"), "life": 20.0,
-						"buttons": PackedStringArray(["%s|%s" % [said.call("btn_take_job")[0], said.call("btn_take_job")[1]], "%s|%s" % [said.call("btn_later")[0], said.call("btn_later")[1]]])}
+				return {"quote": said.call("receipt_saved"), "line": said.call("receipt_map"), "life": 20.0,
+						"buttons": PackedStringArray(["%s|%s" % [said.call("btn_choose")[0], said.call("btn_choose")[1]]])}
 			jobs._heat = 0.9
 			jobs._order = {"first": true, "stand": 0, "name": "Saska Kępa", "customer": "Ania", "road": 1800.0}
 			jobs._kebab_result()
@@ -460,15 +463,15 @@ func _check_receipt_offer(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 			var where := "%s receipt with Kebabulo's job %s (x%.2f)" % [tag, language, scale]
 			var card := (hud._card as Control).get_global_rect().grow(1.0)
 			var last := Rect2()
-			for i in 2:
+			for i in 1:
 				var b := hud._card_buttons.get_node("button%d" % i) as Button
-				var word: Array = said.call(["btn_take_job", "btn_later"][i])
+				var word: Array = said.call("btn_choose")
 				if not b.is_visible_in_tree() or not card.encloses(b.get_global_rect()) or hud.card_button_text(i).to_upper() != Lang.pick(word[0], word[1]) \
 						or b.get_global_rect().intersects(last):
 					problems.append("%s: button %d must be whole and read %s" % [where, i, word])
 				last = b.get_global_rect()
 			var body: Label = hud._card_body
-			var ask: Array = said.call("receipt_loan")
+			var ask: Array = said.call("receipt_map")
 			var line := Lang.pick(ask[0], ask[1])
 			var from := body.text.find(line)
 			var clip: Rect2 = hud._card_scroll.get_global_rect().grow(1.0)
@@ -568,6 +571,8 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 		ui.near_him = final
 		ui.retry_on = not final
 		ui.bar_on = final
+		ui.goal = "" if final else DriftUi.w("live_yanks") + " 5 / 5"
+		ui.fuse = 0.5
 		ui.bar_you = 12000
 		ui.bar_him = 11000
 		ui.say("Lena", "\"It's holding! Now steer the other way and the tail swings across, right through the middle.\"")
@@ -590,6 +595,7 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 				for b: String in ["bar", "bar_line"]:
 					if keep.has(b) and (keep[b] as Rect2).intersection(keep[k]).get_area() > pt * pt:
 						problems.append("%s: the %s covers %s" % [where, b, k])
+	await _check_drift_picker(ui, pt, tag)
 	# In with a foot on the gas: the lift is not heard in there, so the way in lets go.
 	hud.gas = true
 	hud.away = true
@@ -598,6 +604,33 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 	hud.away = false
 	layer.queue_free()
 	await process_frame
+
+
+## TORY: the whole chooser on the screen, every word inside its card, room left for each track's shape.
+func _check_drift_picker(ui: Control, pt: float, tag: String) -> void:
+	var picker: Control = DriftPicker.new()
+	ui.add_child(picker)
+	picker.build(pt)
+	var save := {DriftStars.ALL_KEY: 1}
+	for id: String in picker._tiles:
+		save[DriftStars.run_key(id)] = 23456
+		save[DriftStars.stars_key(id)] = 7
+	for id: String in picker._tiles:
+		picker.open(save, id, "rematch")
+		await process_frame
+		await process_frame
+		var where := "%s drift chooser on %s" % [tag, id]
+		var panel: Rect2 = picker._panel.get_global_rect()
+		if not Rect2(Vector2.ZERO, ui.get_viewport_rect().size).encloses(panel):
+			problems.append("%s: the card %s runs off the screen" % [where, _pts(panel, pt)])
+		for l: Label in picker.find_children("*", "Label", true, false):
+			var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			if w > l.size.x + 1.0 or not panel.grow(1.0).encloses(l.get_global_rect()):
+				problems.append("%s: '%s' (%.0f px) doesn't fit its %s" % [where, l.text, w, _pts(l.get_global_rect(), pt)])
+		var tile: Control = picker._tiles[id]
+		if tile._name.position.y < pt * 40.0:
+			problems.append("%s: %.0f pt left for the track's shape" % [where, tile._name.position.y / pt])
+	picker.free()
 
 
 func _check_paint_tiles(g: Node, where: String) -> void:
@@ -2746,7 +2779,7 @@ func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
 ## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
-## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it and the pill brings it back; START
+## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it to strips with a gold arrow, and either brings it back; START
 ## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
 func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " PLAY NOW"
@@ -2820,11 +2853,28 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if rs.has("play_sheet") or not rs.has("play_open") or not rs.has("chips") or not rs.has("my_car"):
 		problems.append("%s: folded, the map's own row is not back (%s)" % [where, rs.keys()])
 	else:
-		_check_touch(where + " pill", rs["play_open"], pt, safe)
-		for k: String in rs:
-			if k != "play_open" and (rs[k] as Rect2).intersects(rs["play_open"]):
-				problems.append("%s: the pill and %s overlap" % [where, k])
-	fm._play._pill.pressed.emit()
+		# F, 2026-12-26: folded, the missions stay in sight at the edge, and each opens on itself.
+		for own: String in ["play_open", "play_card_0", "play_card_1", "play_card_2"]:
+			if not rs.has(own):
+				problems.append("%s: folded, no %s" % [where, own])
+				continue
+			_check_touch(where + " folded " + own, rs[own], pt, safe)
+			for k: String in rs:
+				if k != own and (rs[k] as Rect2).intersects(rs[own]):
+					problems.append("%s: folded, %s and %s overlap" % [where, own, k])
+		if fm.edge_rect().end.x > fm._play.ground().position.x:
+			problems.append("%s: folded, the main mission's mark waits under the strips" % where)
+		_check_fonts(fm, where + " folded", pt)
+		var on_map: Vector2 = (fm._play._face_box(at, fm.to_screen) as Rect2).get_center()
+		if fm._play.face_at(on_map, fm.to_screen) != at:
+			problems.append("%s: folded, the mission's face left the map" % where)
+		fm._play._cards[0].pressed.emit()
+		if not fm._play.open_up() or fm._play.pick != 0:
+			problems.append("%s: a folded strip did not open its mission" % where)
+		_check_poster_lines(fm, where + " unfolded by a strip", pt)
+		fm._play._cards[at].pressed.emit()
+		fm._play._fold.pressed.emit()
+	fm._play._open.pressed.emit()
 	_expect_play(fm, where + " unfolded", true)
 	var again: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
 	if again.distance_to(spot) > 2.0:
@@ -2833,7 +2883,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm._play._fold.pressed.emit()
 	fm.centre = fm.car
 	fm._place()
-	fm._play._pill.pressed.emit()
+	fm._play._open.pressed.emit()
 	if fm.to_screen(fm.car).x > (fm.rects()["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: unfolded, the car is under the posters" % where)
 	# No face stands on the car or under the posters, wherever its mission is.

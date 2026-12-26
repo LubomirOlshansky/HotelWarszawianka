@@ -23,6 +23,18 @@ static func wire(m: Node) -> void:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
 
 
+## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the
+## full map with the posters and one line that says what to do. False when the map can't open now.
+static func first_choice(m: Node) -> bool:
+	m._open_full_map()
+	if not m.hud.full_map_open():
+		return false
+	var map: Control = m.hud.full_map
+	map.closed.connect(func() -> void: m.tajny.map_closed.call_deferred(), CONNECT_ONE_SHOT)  # after START has begun its mission
+	map.first_choice()
+	return true
+
+
 ## Offer `o` starts: a friend's by their offer card, with no phone to answer first (START was the yes), another request
 ## by its own (a car mission asked for from the air gets the car back
 ## first), one with a place at that place. The pin is set either way, so when the mission can't begin at once its
@@ -55,6 +67,8 @@ static func go(m: Node, o: Dictionary) -> void:
 		ok = m.stories.greet_now(QuestBook.line_id(str(o["id"])))
 	elif group in ["trend", "mlask", "drop"]:
 		ok = m.trend_job.offer_at(group, at)
+	elif group == "crawl" and m.tapczan != null:
+		ok = m.tapczan.go_in()
 	elif m.jobs != null:
 		m.jobs.warm(at)
 	print("play now: %s at %.0f, %.0f%s" % [o["id"], at.x, at.y, "" if ok else " (waits)"])
