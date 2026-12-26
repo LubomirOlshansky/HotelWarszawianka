@@ -24,14 +24,14 @@ const TILT := 98.0
 ## His feet, and the sheets' cells (body: 4 poses, bust: 3 x 2 faces).
 const FEET := Vector2(190, 282)
 const BODY_CELL := Vector2(86, 190)
-const BODY_FOOT := 178.0
+const BODY_FOOT := 161.0
+## Where his pointing hand is in its cell: the key's chain starts there.
+const HAND := Vector2(73, 102)
 const BUST_CELL := Vector2(88, 88)
 enum Pose {WAIT, BAG, HOLD, POINT}
 enum Face {EVAL, SHADES, BITE, CHEW_A, CHEW_B, NOD}
 ## The scale's plate (its middle, art px) and how high the key swings over it.
-const PLATE := Vector2(248, 230)
-## The road's rows the cars drive on, their speeds (art px a second) and colours.
-const CARS := [[216.0, 34.0, Color("#f2c230")], [232.0, -46.0, Color("#7a2f4a")], [216.0, 58.0, Color("#3f6f8f")]]
+const PLATE := Vector2(252, 244)
 const SWING := 2.4
 ## A tap with the key this high (art px) is a clean reading.
 const CLEAR := 3.0
@@ -67,7 +67,7 @@ var _root: Control
 var z_pt := 1.0
 var _stage: Control
 var _body: TextureRect
-var _traffic: Control
+var _shadow: Control
 var _props: Control
 var _dim: ColorRect
 var _bust: TextureRect
@@ -153,11 +153,13 @@ func _build() -> void:
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_root.add_child(_stage)
 	_sprite(_stage, "place").size = BACK
-	_traffic = Control.new()
-	_traffic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_traffic.size = BACK  # a Control of no size draws nothing
-	_traffic.draw.connect(_draw_traffic)
-	_stage.add_child(_traffic)
+	_shadow = Control.new()
+	_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shadow.size = BACK  # a Control of no size draws nothing
+	_shadow.draw.connect(func() -> void:
+		for r: Rect2 in [Rect2(FEET.x - 20, FEET.y - 2, 42, 5), Rect2(FEET.x - 15, FEET.y - 3, 32, 7)]:
+			_shadow.draw_rect(r, Color(0.09, 0.07, 0.15, 0.3)))
+	_stage.add_child(_shadow)
 	_body = _sprite(_stage, "body")
 	_props = Control.new()
 	_props.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -395,7 +397,7 @@ func _frame() -> void:
 	var breath := 1.0 if fmod(total, 2.4) > 1.8 else 0.0
 	_body.position = Vector2(FEET.x - BODY_CELL.x * 0.5, FEET.y - BODY_FOOT + breath)
 	_body.visible = not close
-	_traffic.queue_redraw()
+	_shadow.visible = not close
 	_props.visible = weighing
 	_props.queue_redraw()
 	_dim.visible = close
@@ -413,7 +415,8 @@ func _frame() -> void:
 		var z := maxf(1.0, floorf(floor_y / 72.0))
 		_bust.size = BUST_CELL * z
 		var nod := 2.0 * z if beat == Beat.NOD and t > 0.3 and t < 0.6 else 0.0
-		_bust.position = Vector2((screen.x - _bust.size.x) * 0.5, floor_y - _bust.size.y + 6.0 * z + nod).round()
+		# the figure ends at row 73 of its cell: two rows of it stand behind the strip
+		_bust.position = Vector2((screen.x - _bust.size.x) * 0.5, floor_y - 71.0 * z + nod).round()
 	_weights.visible = beat >= Beat.WEIGH and beat <= Beat.SHOWN
 	if _weights.visible:
 		var grams: int = GRAMS.get(str(_spec.get("dish", "bun")), 400)
@@ -421,8 +424,9 @@ func _frame() -> void:
 		if beat == Beat.WEIGH and _lift() < CLEAR:
 			yours += KEY_GRAMS
 		_weights.text = "%s %d g   ·   %s %d g" % [_words("yours"), yours, _words("control_word"), grams]
+		_weights.add_theme_color_override("font_color", Color("#8dff9a") if beat == Beat.WEIGH and _lift() >= CLEAR else UiKit.INK)
 		_weights.reset_size()
-		var at := _stage.position + Vector2(PLATE.x + 56.0, PLATE.y - 40.0) * k
+		var at := _stage.position + Vector2(PLATE.x + 70.0, PLATE.y - 46.0) * k
 		_weights.position = Vector2(clampf(at.x - _weights.size.x * 0.5, 8.0, screen.x - _weights.size.x - 8.0), at.y).round()
 	var verdict := beat >= Beat.VERDICT
 	_score_card.visible = verdict
@@ -439,23 +443,6 @@ func _frame() -> void:
 	_skip.modulate.a = 1.0 if _skip_t <= 0.0 else 0.5 + 0.5 * sin(t * 20.0)
 
 
-## A few cars go round behind him.
-func _draw_traffic() -> void:
-	var ink := Color8(22, 24, 40)
-	for i in CARS.size():
-		var car: Array = CARS[i]
-		var x := roundf(fposmod(i * 190.0 + total * float(car[1]), BACK.x + 80.0) - 40.0)
-		var y: float = car[0]
-		_traffic.draw_rect(Rect2(x - 1, y - 8, 30, 9), ink)
-		_traffic.draw_rect(Rect2(x + 6, y - 14, 16, 7), ink)
-		_traffic.draw_rect(Rect2(x, y - 7, 28, 7), car[2])
-		_traffic.draw_rect(Rect2(x + 7, y - 13, 14, 6), car[2])
-		_traffic.draw_rect(Rect2(x + 9, y - 12, 10, 4), Color("#8fb4d8"))
-		for wheel: int in [3, 20]:
-			_traffic.draw_rect(Rect2(x + wheel, y - 1, 6, 4), ink)
-		_traffic.draw_rect(Rect2(x + (27 if float(car[1]) > 0.0 else 0), y - 5, 2, 2), Color("#fff3b0"))
-
-
 ## The table, the kebab on the scale and the helicopter key on its chain, drawn in art pixels.
 func _draw_props() -> void:
 	var ink := Color8(22, 24, 40)
@@ -469,23 +456,27 @@ func _draw_props() -> void:
 		_props.draw_rect(Rect2(at.x - 6 + i * 4, at.y + 5, 2, 2), Color("#8dff9a"))
 	_box(Rect2(at.x - 19, at.y - 1, 38, 3), Color("#e8e4f2"), ink)
 	# the kebab in its paper, lying on the plate
-	_box(Rect2(at.x - 14, at.y - 9, 20, 7), Color("#f4ead6"), ink)
-	_box(Rect2(at.x + 6, at.y - 10, 7, 8), Color("#a85a32"), ink)
-	_props.draw_rect(Rect2(at.x + 7, at.y - 10, 3, 2), Color("#6fae4a"))
-	_props.draw_rect(Rect2(at.x + 10, at.y - 7, 2, 2), Color("#d8433c"))
-	_props.draw_rect(Rect2(at.x - 10, at.y - 8, 2, 5), Color("#d8433c"))
+	_box(Rect2(at.x - 17, at.y - 12, 24, 10), Color("#f4ead6"), ink)
+	_box(Rect2(at.x + 7, at.y - 14, 10, 12), Color("#a85a32"), ink)
+	_props.draw_rect(Rect2(at.x + 8, at.y - 14, 5, 3), Color("#6fae4a"))
+	_props.draw_rect(Rect2(at.x + 13, at.y - 9, 3, 3), Color("#d8433c"))
+	_props.draw_rect(Rect2(at.x - 11, at.y - 11, 3, 8), Color("#d8433c"))
 	if beat != Beat.WEIGH and not (beat == Beat.WEIGHED and not _clean and t < 0.8):
 		return
 	var lift := _lift() if beat == Beat.WEIGH else 0.0
-	var key := Vector2(at.x + 2, at.y - 14 - lift).round()
-	_props.draw_line(Vector2(FEET.x + 14, FEET.y - 92), key + Vector2(-3, -2), ink, 1.0)
-	_box(Rect2(key.x - 5, key.y - 2, 5, 5), Color("#ffd23f"), ink)
-	_box(Rect2(key.x, key.y - 1, 9, 2), Color("#ffd23f"), ink)
-	_props.draw_rect(Rect2(key.x + 6, key.y + 1, 2, 2), Color("#ffd23f"))
+	var key := Vector2(at.x, at.y - 22 - lift).round()
+	var hand := FEET - Vector2(BODY_CELL.x * 0.5, BODY_FOOT) + HAND
+	_props.draw_line(hand, key + Vector2(-6, 0), ink, 1.0)
+	_box(Rect2(key.x - 8, key.y - 4, 10, 10), Color("#ffd23f"), ink)
+	_props.draw_rect(Rect2(key.x - 5, key.y - 1, 4, 4), ink)
+	_box(Rect2(key.x + 2, key.y - 1, 16, 4), Color("#ffd23f"), ink)
+	_box(Rect2(key.x + 12, key.y + 3, 3, 4), Color("#ffd23f"), ink)
 	# the tag: a tiny helicopter
-	_props.draw_rect(Rect2(key.x - 8, key.y + 6, 12, 1), ink)
-	_box(Rect2(key.x - 5, key.y + 8, 7, 4), Color("#d8433c"), ink)
-	_props.draw_rect(Rect2(key.x + 2, key.y + 9, 4, 1), ink)
+	_props.draw_rect(Rect2(key.x - 14, key.y + 8, 20, 2), ink)
+	_props.draw_rect(Rect2(key.x - 5, key.y + 10, 2, 2), ink)
+	_box(Rect2(key.x - 10, key.y + 12, 11, 7), Color("#3f7fd0"), ink)
+	_props.draw_rect(Rect2(key.x - 8, key.y + 13, 4, 3), Color("#cfe6ff"))
+	_box(Rect2(key.x + 1, key.y + 14, 7, 2), Color("#3f7fd0"), ink)
 
 
 func _box(r: Rect2, fill: Color, ink: Color) -> void:
@@ -510,6 +501,7 @@ func _lay_out() -> void:
 	for l: Label in [_rec, _skip, _weights, _stamp]:
 		l.add_theme_color_override("font_outline_color", Color8(22, 24, 40))
 		l.add_theme_constant_override("outline_size", roundi(4.0 * pt))
+	_weights.add_theme_stylebox_override("normal", UiKit.card(pt, 6.0))
 	_rec.text = "● " + _words("rec")
 	_rec.add_theme_color_override("font_color", UiKit.GOLD)
 	_rec.reset_size()
@@ -554,7 +546,7 @@ func _lay_out() -> void:
 
 ## A finger or a click at `at` (screen px): a button, the held skip, or on a plain line the next one.
 func _press(at: Vector2) -> void:
-	if _skip.get_global_rect().grow(16.0).has_point(at):
+	if _skip.get_global_rect().grow(16.0 * z_pt).has_point(at):
 		_skip_held = true
 		return
 	if t < TAP_S:

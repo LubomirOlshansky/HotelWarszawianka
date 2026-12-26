@@ -1671,6 +1671,7 @@ func _open_palm(spec: Dictionary, test := false) -> void:
 	_palm_ui.cue = func(n: String) -> void:
 		if hud != null:
 			hud.cue(n)
+	_trying = test
 	_hold_world(true)
 	_palm_ui.open(spec)
 
@@ -1680,7 +1681,6 @@ func _open_palm(spec: Dictionary, test := false) -> void:
 func try_tasting() -> void:
 	if phase == Phase.RUN or (_palm_ui != null and _palm_ui.inside):
 		return
-	_trying = true
 	var spec := tasting_spec()
 	spec.merge({"grade": 9.4, "grade_label": grade_text(9.4), "roast": w("roast_fine"), "keys": true,
 			"bumps": 1, "cool": 0.2, "pour": "good", "cam": true}, true)
