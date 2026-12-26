@@ -36,6 +36,8 @@ COST = {
     "french_balcony_glass": (38, 0, ""),
     "loggia": (10, 0, ""),
     "deep_loggia": (10, 0, "the opening, floor and ceiling are the caller's"),
+    "framed_loggia": (12, 2, "mullions"),
+    "lattice_loggia": (12, 2, "mullions"),
     "balcony_run": (20, 0, ""),
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),

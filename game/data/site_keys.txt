@@ -662,6 +662,7 @@ klopotowskiego_36
 klopotowskiego_manor
 klopotowskiego_school
 kolejowa
+kolejowa43
 kolmex_prime
 komora_celna
 komuna_warszawa

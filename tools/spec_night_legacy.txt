@@ -46,7 +46,6 @@ dominikanie.md
 duch.md
 dworzec_wodny.md
 dzieciatka.md
-dzielnica19.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
