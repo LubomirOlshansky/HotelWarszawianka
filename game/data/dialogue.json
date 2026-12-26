@@ -10313,6 +10313,9 @@
     ["OGRÓD DZIKI", "BOAR GARDEN", {"only": "garden"}],
     ["Pod śmigłowcem wiszą dziki. Najpierw je odstaw.", "Boars are hanging under you. Set them down first.", {"only": "no_landing"}],
     ["Ogród Saski ma nowych stałych bywalców.", "The Saxon Garden has new regulars.", {"only": "home"}],
+    ["ZAWIEŹ JE", "FLY THEM", {"only": "fly_them"}],
+    ["Za lot", "For the flight", {"only": "flight_pay"}],
+    ["Dziki w ogrodzie", "Boars in the garden", {"only": "home_head"}],
     ["Reszta wysiadła po drodze, z parasolem.", "The rest got off on the way, by umbrella.", {"only": "home_some"}],
     ["Najpierw wyląduj.", "Land first.", {"only": "land_first"}],
     ["Najpierw skończ to, co robisz.", "Finish what you're doing first.", {"only": "busy"}]

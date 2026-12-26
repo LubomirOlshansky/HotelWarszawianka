@@ -31,6 +31,10 @@ const MOST := 5
 ## The set-off's own swing costs nobody: so long from the moment the player has it (s).
 const FREE_S := 6.5
 const CHAIN := Color("#c9ccd0")
+## Within so many metres of the ring a plumb line falls from the load to the ground: from above nothing else tells where
+## it would come down.
+const PLUMB_M := 95.0
+const PLUMB := Color("#ffd23f")
 
 signal hooked
 signal left(at: Vector3)
@@ -45,6 +49,7 @@ var _trailer: Trailer
 var _herd: Herd
 var _map: Node3D
 var _chains := MeshInstance3D.new()
+var _plumb := MeshInstance3D.new()
 var _from := Transform3D.IDENTITY
 var _yaw := 0.0
 var _wild := 0.0
@@ -60,6 +65,12 @@ func _init() -> void:
 	_chains.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_chains.visible = false
 	add_child(_chains)
+	_plumb.mesh = _plumb_mesh()
+	_plumb.material_override = _chains.material_override
+	_plumb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plumb.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_plumb.visible = false
+	add_child(_plumb)
 
 
 ## The helicopter (in the air already) comes for `trailer`; `to`: the middle of the lawn.
@@ -95,6 +106,7 @@ func stop() -> void:
 	leg = Leg.OFF
 	sling.release()
 	_chains.visible = false
+	_plumb.visible = false
 	if is_instance_valid(_heli):
 		_heli.guide = Callable()
 		_heli.sling = 0.0
@@ -129,7 +141,17 @@ func tick(dt: float) -> void:
 			_stands = _stands + dt if sling.stands_on(ring, RING_R) else 0.0
 			if _stands > 0.4:
 				_land()
+			_hang_plumb()
 	_chains.global_transform = _trailer.global_transform
+
+
+## From the load's foot straight down, its disc on whatever lies there.
+func _hang_plumb() -> void:
+	var foot := _trailer.global_transform * Vector3(0, 0, MIDDLE)
+	var low := float(_map.top_height(foot.x, foot.z, 1.2))
+	_plumb.visible = leg == Leg.FLY and metres() < PLUMB_M and foot.y - low > 1.5
+	if _plumb.visible:
+		_plumb.global_transform = Transform3D(Basis.from_scale(Vector3(1.0, foot.y - low, 1.0)), Vector3(foot.x, low + 0.12, foot.z))
 
 
 func _hook() -> void:
@@ -162,10 +184,25 @@ func _land() -> void:
 	leg = Leg.DOWN
 	sling.release()
 	_chains.visible = false
+	_plumb.visible = false
 	_heli.sling = 0.0
 	_heli.guide = func(_stick: Vector2, _dt: float) -> Vector3: return Vector3.ZERO
 	_herd.settle(ring)
 	down.emit()
+
+
+## A disc on the ground and a line one metre high over it (`_hang_plumb` stretches it).
+static func _plumb_mesh() -> ArrayMesh:
+	var s := Models.Shape.new()
+	var c := Models.fin(PLUMB, Models.LIT_SIGN)
+	s.box(Vector3(0, 0.5, 0), Vector3(0.3, 1.0, 0.3), c, true)
+	for i in 12:
+		var a := TAU * i / 12.0
+		var b := TAU * (i + 1) / 12.0
+		var p := Vector3(cos(a), 0, sin(a))
+		var q := Vector3(cos(b), 0, sin(b))
+		s.quad(p * 1.7, p * 2.3, q * 2.3, q * 1.7, c, Vector3.UP)
+	return s.mesh()
 
 
 static func _chain_mesh() -> ArrayMesh:

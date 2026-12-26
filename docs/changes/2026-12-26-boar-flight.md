@@ -1,3 +1,4 @@
 ## Backlog
-- found: the boar round-up ends with a flight now (DEV only, a rough version for F): the full trailer hangs under a helicopter the zoo lends, the player flies it about 900 m to Ogród Saski, hard swinging makes boars leave by umbrella, and on the lawn they start a running club, yoga and a rave
-- found: open until F has seen it: AGAIN should not fly every time, a bonus for whoever is brought, and pay and record saved at the gong (docs/plans/2026-12-26-boar-flight.md)
+- found: the boar round-up has an ending (F 2026-12-27; DEV only like the round-up, so no player sees it yet): a helicopter lent by the zoo lifts the full trailer, the player flies it about 900 m to Ogród Saski, hard swinging makes boars leave by umbrella, on the lawn people run, the boars run after them, then everybody calms down to yoga and a rave
+- found: the first load of three or more flies by itself, later the card at the gong offers AGAIN, FLY THEM or OK; pay and record are saved before the flight, which has its own bonus (docs/plans/2026-12-26-boar-flight.md)
+- found: seen flat from above, a load on a long rope looks as if it hung over a ring that is still 60 m ahead; the camera now looks further down near the ring and a line falls from the load to the ground

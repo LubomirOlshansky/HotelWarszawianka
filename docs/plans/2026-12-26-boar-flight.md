@@ -1,7 +1,7 @@
 # Boars by helicopter to Ogród Saski: short plan
 
-26 December 2026. F, translated: "OK, and once you have collected the boars, maybe take them on the helicopter and carry them off to a park or something; the zoo is a bit far, probably." A maybe: the
-rough version and its clip come first, the rest after F likes it. It ends the round-up of `2026-12-26-boar-roundup.md`.
+26 December 2026. F, translated: "OK, and once you have collected the boars, maybe take them on the helicopter and carry them off to a park or something; the zoo is a bit far, probably." A maybe, so
+a rough version and its clip came first; F then picked "Yes, build it" (27 December). It ends the round-up of `2026-12-26-boar-roundup.md`.
 
 **Goal:** the tower of boars gets its big moment and its journey an end. Nothing is asked of the player twice: no landing, no hooking on, no search.
 
@@ -9,8 +9,8 @@ rough version and its clip come first, the rest after F likes it. It ends the ro
 
 1. The gong. The zoo's helicopter sinks over the trailer, the rope comes down and hooks on by itself (about 3 s). All boars start to run in the air. "JEDNAK LATAJĄ!" / "BOARS CAN FLY!"
 2. The player flies: about 900 m from the Palace to a lawn in Ogród Saski, about 40 seconds. Arrow and ring as in every flight. No clock: the minute just ended had one.
-3. Swinging wild, a boar at a time gets off: it opens an umbrella and sails down, on its feet. At most five. Nobody is hurt, and they still count for the round-up; whoever brings all home gets the bonus.
-4. Hovering over the ring lets the rope out by itself. They jump out and take the garden: a running club round the trailer, yoga, a rave. "OGRÓD DZIKI", which is both "wild garden" and "boar garden".
+3. Swinging wild, a boar at a time gets off: it opens an umbrella and sails down, on its feet. At most five. Nobody is hurt, and they still count for the round-up; for the flight they are worth half.
+4. Hovering over the ring lets the rope out by itself. They jump out, the people on the lawn run, and the boars run after them (F, 27 December, translated: "when the boars land, the people there scatter, and they start to chase them"), one human and a line of boars each, round and round. After six seconds all are out of breath: the boars do yoga and dance, the people get their phones out. "OGRÓD DZIKI", which is both "wild garden" and "boar garden".
 5. The result card, there. OK puts the player back in the car by the Palace.
 
 ## Decisions, with the default
@@ -26,7 +26,7 @@ rough version and its clip come first, the rest after F likes it. It ends the ro
 ## Parts
 
 1. **Rough version (done, DEV only).** `boar_lift.gd` (the rope, chains, umbrellas' moment, the lawn), `boar_herd.gd` (`scare`, `bail`, `settle`), `boar_rush.gd` stages FLY and LAWN, `--boar-rush=lift`.
-2. **The whole (about 1.5 days, after F's yes).** The two buttons, bonus and saving at the gong, ✕ in the air, the helicopter's own sounds, people in the garden who react, a clearer landing (seen from above, the trailer looks as if it hangs over the ring while it is still 60 m short), winter and night looks, Polish and English on the card, checks
-   (`check_boar_rush` parts: nobody lost or counted twice, the car and the player always back on the ground, the lent helicopter unlocks nothing), a play test with the break-it pass, script time and draw calls.
+2. **The whole (done).** Pay and record at the gong, the bonus (2 zł a boar, 1 with an umbrella), the third button, the chase on the lawn, the camera and the plumb line for the landing, the kick drum there,
+   checks (`check_boar_rush` R12), winter, night and Polish looked at in the real game.
 
 Merges after the trailer (PR #2200), which waits for the cut of 27 December, 10:00 Warsaw. Stays DEV only until the A56 reading, as the round-up.

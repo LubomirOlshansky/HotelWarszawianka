@@ -66,13 +66,9 @@ const SWAY_MOST := 0.26
 ## The queue: the piglet strolls past everybody, waits at the front and goes back (s).
 const QUEUE_S := 6.0
 
-## Under an umbrella it sinks this fast (m/s). Out of the trailer: a jump so long (s), then to its place at this speed (m/s).
+## Under an umbrella it sinks this fast (m/s). Out of the trailer: a jump so long (s), then as fast as Gags.CATCH to its place behind somebody.
 const SINK := 7.0
 const OUT_S := 0.75
-const STROLL := 8.0
-## Where they settle round the trailer: the runners' ring (m), the others' distance from the middle (m).
-const LAWN_RING := 8.0
-const LAWN_FAR := 12.5
 
 const RED := Color("#e2574c")
 const INK := Color("#1b1e23")
@@ -162,6 +158,8 @@ var _things: Array[Thing] = []
 var _colours: PackedColorArray = []
 var _boxes: MultiMesh
 var _scared := 0.0
+## Since the trailer stands on the lawn (s).
+var _lawn_t := 0.0
 var _roof: Callable
 ## The middle of the DJ's table: who runs into it jumps over.
 var _table := Vector3.INF
@@ -435,30 +433,35 @@ func bail(vel: Vector3, top: Callable) -> bool:
 ## Down on the lawn round `mid`: one after the other they jump out and take the garden: a running club, yoga, a rave.
 func settle(mid: Vector3) -> void:
 	var n := 0
+	_lawn_t = 0.0
 	for b in boars:
 		if b.state != State.ABOARD:
 			continue
-		var a := 0.0
-		var far := LAWN_FAR
-		if n % 3 == 0:
-			b.trick = "yoga" if b.kind == BoarModels.SOW else "fall"
-			a = 0.5 + (n / 3) * 0.34
-		elif n % 3 == 1:
-			b.trick = "run"
-			far = LAWN_RING
-			a = PI + (n / 3) * 0.42
-			b.ring = Vector3(mid.x, LAWN_RING, mid.z)
-			b.haste = 5.0
-		else:
-			b.trick = "rave"
-			a = PI + 0.5 + (n / 3) * 0.34
-		b.home = Vector3(mid.x + cos(a) * far, mid.y, mid.z + sin(a) * far)
-		b.home.y = ground_near.call(b.home.x, b.home.z, mid.y)
-		b.home_yaw = atan2(-cos(a), -sin(a)) + PI
+		b.trick = "hunt"
+		b.ring = Vector3(mid.x, n % Gags.CHASES.size(), mid.z)
+		b.lag = Gags.HEELS + (n / Gags.CHASES.size()) * Gags.NEXT
+		b.home = mid
+		_hunt(b)
 		b.t = -0.11 * n
 		b.state = State.OUT
 		b.from = b.xf
 		n += 1
+
+
+## Its place behind its human now.
+func _hunt(b: Boar) -> void:
+	var p := Gags.chase_at(int(b.ring.y), b.lag, _lawn_t)
+	b.home = Vector3(b.ring.x + p.x, b.home.y, b.ring.z + p.z)
+	b.home.y = ground_near.call(b.home.x, b.home.z, b.home.y)
+	b.home_yaw = p.y
+
+
+## Out of breath: it stays where it is and has a better idea, its face to the trailer.
+func _calm(b: Boar, i: int) -> void:
+	b.trick = "rave" if i % 2 == 0 else ("yoga" if b.kind == BoarModels.SOW else "fall")
+	b.home = b.at
+	b.home_yaw = atan2(b.at.x - b.ring.x, b.at.z - b.ring.z)
+	b.t = 0.0
 
 
 ## Which groups have somebody at their trick.
@@ -524,6 +527,7 @@ func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 			State.OUT:
 				_get_out(b, i, dt, truck)
 	_scared = maxf(_scared - dt, 0.0)
+	_lawn_t += dt
 	_draw(dt)
 
 
@@ -567,6 +571,15 @@ func _act(b: Boar, i: int, dt: float) -> void:
 	# The beat, every other dancer against it.
 	var s := sin(_clock * BEAT * PI + (PI if i % 2 == 1 else 0.0))
 	match b.trick:
+		"hunt":
+			_hunt(b)
+			b.at = b.home
+			b.yaw = rotate_toward(b.yaw, b.home_yaw, TURN * dt)
+			b.phase = BoarModels.step(b.phase, Gags.FLEE * dt, Gags.FLEE, b.size, b.kind)
+			b.gait = BoarModels.gait(Gags.FLEE, b.size, b.kind)
+			b.xf = _up(b, sin(_clock * 19.0 + i) * 0.06, b.yaw, 0.0, absf(sin(_clock * 9.5 + i * 0.35)) * 0.25)
+			if _lawn_t > Gags.FLEE_S + 0.35:
+				_calm(b, i)
 		"dj":
 			b.xf = _up(b, 0.95 + s * 0.1, b.home_yaw, s * 0.12, 0.3 + absf(s) * 0.12)
 		"rave", "spin":
@@ -753,6 +766,7 @@ func _get_out(b: Boar, i: int, dt: float, truck: Transform3D) -> void:
 		b.xf = _seat(b, truck)
 		b.from = b.xf
 		return
+	_hunt(b)
 	var way := (b.home - truck.origin) * Vector3(1, 0, 1)
 	b.graze = 0.0
 	if b.t < OUT_S:
@@ -771,19 +785,16 @@ func _get_out(b: Boar, i: int, dt: float, truck: Transform3D) -> void:
 			b.seat = -1
 		return
 	var left := (b.home - b.at) * Vector3(1, 0, 1)
-	var move := minf(STROLL * dt, left.length())
+	var move := minf(Gags.CATCH * dt, left.length())
 	if left.length() > 0.1:
 		b.yaw = rotate_toward(b.yaw, atan2(-left.x, -left.z), TURN * dt)
 	b.at += left.normalized() * move
 	b.at.y = ground_near.call(b.at.x, b.at.z, b.home.y)
-	b.phase = BoarModels.step(b.phase, move, STROLL, b.size, b.kind)
-	b.gait = BoarModels.gait(STROLL, b.size, b.kind)
+	b.phase = BoarModels.step(b.phase, move, Gags.CATCH, b.size, b.kind)
+	b.gait = BoarModels.gait(Gags.CATCH, b.size, b.kind)
 	b.xf = _up(b, 0.0, b.yaw, 0.0, absf(sin(b.t * 11.0 + i)) * 0.3)
 	if left.length() - move < 0.15:
 		b.state = State.ACT
-		if b.trick == "run":
-			# It joins the ring where it stands.
-			b.lag = _clock * b.haste - atan2(b.at.z - b.ring.z, b.at.x - b.ring.x) * b.ring.y
 
 
 ## Its place in the back now.
