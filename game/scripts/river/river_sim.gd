@@ -123,6 +123,8 @@ var _brake_boards := PackedFloat32Array()
 var _boxes: Array[PackedFloat32Array] = []
 var _finishers := 0
 var _jetty := Vector4.ZERO
+## Distance along the lap, offset and half width with a boat's room, of each hull moored in the lane.
+var _moored: Array[Vector3] = []
 var _boost_pending := false
 
 
@@ -171,6 +173,12 @@ func setup(course: Dictionary, laps: int, from: float, style := "", seed_value :
 			if Vector2(rect[0], rect[1]).distance_squared_to(seg.a) < 68.0 * 68.0:
 				seg.boxes.append(rect)
 		_segments.append(seg)
+	for obstacle: Array in course["obstacles"]:
+		for prop: Array in course["props"]:
+			if prop[0] == obstacle[0]:
+				var along := direction(prop[1])
+				var beside := (Vector2(prop[2], prop[3]) - point(prop[1])).dot(Vector2(-along.y, along.x))
+				_moored.append(Vector3(prop[1], beside, float(obstacle[2]) + RADIUS + 0.8))
 	for i in rows.size():
 		var prev := _segments[posmod(i - 3, rows.size())].dir
 		var next := _segments[(i + 3) % rows.size()].dir
@@ -676,13 +684,33 @@ func recover(hull: Hull) -> void:
 	hull.clean = at
 	hull.progress = at
 	hull.s = fposmod(at, length)
-	hull.offset = 0.0
-	hull.pos = point(at)
+	hull.offset = _free_offset(hull, at)
+	hull.pos = point(at, hull.offset)
 	hull.segment = index_at(at)
 	hull.yaw = angle(direction(at))
 	hull.vel = Vector2.ZERO
 	hull.air = 0.0
 	hull.scraping = false
+
+
+## The middle of the lane, or the nearest place beside it when another boat is already there: two
+## hulls put back together must not end up inside each other.
+func _free_offset(hull: Hull, at: float) -> float:
+	var width := widths(at)
+	var side := Vector2(-direction(at).y, direction(at).x)
+	for offset: float in [0.0, 4.0, -4.0, 8.0, -8.0]:
+		if offset < 2.5 - width.x or offset > width.y - 2.5:
+			continue
+		var free := true
+		for other in boats:
+			if other == hull:
+				continue
+			var apart := other.pos - point(at, offset)
+			if absf(apart.dot(side)) < 3.4 and absf(apart.cross(side)) < 7.6:
+				free = false
+		if free:
+			return offset
+	return 0.0
 
 
 func place(hull: Hull) -> int:
@@ -825,7 +853,16 @@ func _give_room(hull: Hull, line: float) -> float:
 	var width := widths(hull.s)
 	var clear := player.offset + side * ROOM_BESIDE
 	clear = clampf(clear, maxf(2.5 - width.x, -7.0), minf(width.y - 2.5, 7.0))
-	return maxf(line, clear) if side > 0.0 else minf(line, clear)
+	clear = maxf(line, clear) if side > 0.0 else minf(line, clear)
+	# Never into something moored in the lane: there its own line is the one that gets past, and a
+	# boat already level with the other side of it stays on that side.
+	for spot in _moored:
+		if hull.s > spot.x - 60.0 and hull.s < spot.x + 16.0 and absf(clear - spot.y) < spot.z:
+			var here := hull.offset - spot.y
+			if absf(here) >= spot.z and here * (line - spot.y) < 0.0:
+				return spot.y + signf(here) * (spot.z + 0.6)
+			return line
+	return clear
 
 
 func _pilot_boost(hull: Hull, input: Vector3) -> bool:

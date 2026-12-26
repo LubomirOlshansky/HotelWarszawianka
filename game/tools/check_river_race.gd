@@ -64,6 +64,7 @@ func _run() -> void:
 	var heat := _new_heat()
 	_contacts(heat)
 	_turns_and_recovery()
+	_rivals_beside_player()
 	_pace(heat)
 	_arch_passage()
 	_venue()
@@ -563,6 +564,41 @@ func _turns_and_recovery() -> void:
 			"even across the lap line recovery moves the hull back at most 25 m")
 
 
+## A rival with the player beside it must still steer round what is moored in the lane, and two
+## boats put back at the same metre must not end up inside each other.
+func _rivals_beside_player() -> void:
+	for spot in _new_heat()._moored:
+		for kind in [1, 2, 3]:
+			for offset: float in range(-7, 10):
+				var heat := _new_heat()
+				var player := heat.boats[0]
+				var rival := heat.boats[kind]
+				rival.progress = spot.x - 62.0
+				rival.clean = rival.progress
+				rival.s = rival.progress
+				rival.offset = offset + 3.4
+				rival.pos = heat.point(rival.s, rival.offset)
+				rival.segment = heat.index_at(rival.s)
+				rival.yaw = Sim.angle(heat.direction(rival.s))
+				rival.vel = heat.direction(rival.s) * 36.0
+				for tick in 240:
+					# The player holds its line just behind, close enough to claim its room.
+					player.progress = rival.progress - 5.0
+					player.offset = offset
+					rival.air = 0.0
+					heat.drive(rival, heat.pilot(rival, "rival"), false)
+				_ok(rival.impacts == 0 and rival.resets == 0 and rival.progress > spot.x + 20.0,
+						"rival %d with the player at offset %.0f runs into the hull moored at %.0f m" % [kind, offset, spot.x])
+	var heat := _new_heat()
+	for i in [0, 3]:
+		var hull := heat.boats[i]
+		hull.progress = 300.0
+		hull.clean = 300.0
+		heat.recover(hull)
+	var apart := heat.boats[0].pos.distance_to(heat.boats[3].pos)
+	_ok(is_zero_approx(heat.boats[0].offset) and apart > 3.4, "two boats reset at the same metre are %.1f m apart" % apart)
+
+
 func _shoot(heat: Sim, s: float, target: Vector2, radius: float, label: String) -> void:
 	var dir := heat.direction(s)
 	var reach := Vector2(-dir.y, dir.x)
@@ -622,6 +658,10 @@ func _venue() -> void:
 	caller.phase = Activity.Phase.IDLE
 	activity._idle_tick(FRAME)
 	_ok(activity.idle(), "the DEV request expires after 60 s behind a phone call")
+	hud.quest_on = func() -> bool: return true
+	activity._request()
+	_ok(activity._waiting == 0.0, "the DEV request is turned down while a mission runs")
+	hud.quest_on = func() -> bool: return false
 	activity._request()
 	caller.start()
 	_ok(activity._waiting == 0.0, "another activity starting cancels the pending DEV request")
@@ -654,6 +694,7 @@ func _venue() -> void:
 	hud.nitro_held = true
 	activity._run_tick(FRAME)
 	_ok(is_equal_approx(hull.energy, 100.0) and hull.burning > 2.2, "a boost press spends one charge")
+	_ok(is_equal_approx(hud.nitro_display[1], hull.energy / 200.0), "the gauge shows one full bottle of two after a boost")
 	hull.burning = 0.0
 	activity._run_tick(FRAME)
 	_ok(is_equal_approx(hull.energy, 100.0) and hull.burning == 0.0, "holding boost will not fire a second charge")
@@ -691,6 +732,19 @@ func _venue() -> void:
 	_ok(venues.inside_name() == "" and not eye.on and car.global_transform.is_equal_approx(at) and car.collision_layer == 3
 			and car.collision_mask == 11 and car.visible and car.vel == Vector3(1, 0, 2) and not hud.race_view and hud.visible,
 			"✕ restores the car, HUD and city lens")
+	for way in ["BACK on the result card", "the tree going away"]:
+		activity._parse("go:still:nohud:bot:beginner:laps:1:from:819.2481")
+		activity._flag = false
+		activity.start()
+		var built := activity._scene as Scene
+		_ok(built != null and activity.inside() and hud.race_view, "the race starts again before %s" % way)
+		if way.begins_with("BACK"):
+			activity._card_pressed(1)
+			_ok(activity.idle(), "BACK ends the race")
+		else:
+			activity._exit_tree()
+		_ok(activity._scene == null and built.is_queued_for_deletion() and not activity.inside() and car.visible and car.collision_layer == 3
+				and car.global_transform.is_equal_approx(at) and not hud.race_view and hud.visible, "%s frees the race and gives the car and HUD back" % way)
 	world.free()
 
 

@@ -87,10 +87,16 @@ func setup(world: Node3D) -> void:
 		panel.connect("river_race_requested", _request)
 
 
-## A DEV request can outlast an unanswered call, but another accepted activity clears it.
+## A DEV request can outlast an unanswered call or a card, but never a quest: pressed during one it
+## is turned down, and one accepted while it waits clears it. It must not jump in when a mission ends.
 func _request() -> void:
-	if phase == Phase.IDLE:
+	if phase == Phase.IDLE and not _quest_on():
 		_waiting = REQUEST_WINDOW
+
+
+## Something the player took is on (main.gd's own answer, through the HUD).
+func _quest_on() -> bool:
+	return hud.quest_on.is_valid() and bool(hud.quest_on.call())
 
 
 func other_started(_a: Node) -> void:
@@ -100,7 +106,7 @@ func other_started(_a: Node) -> void:
 func _idle_tick(dt: float) -> void:
 	if not _flag and _waiting <= 0.0:
 		return
-	_waiting = maxf(0.0, _waiting - dt)
+	_waiting = 0.0 if _quest_on() else maxf(0.0, _waiting - dt)
 	if (_flag or _waiting > 0.0) and start_blocker.call() == "":
 		_flag = false
 		_waiting = 0.0
@@ -398,7 +404,7 @@ func view(cam: Camera3D, _pitch: float, dt: float) -> bool:
 	var pose: Transform3D = _view.pose(at, hull.yaw, aim if aim.length_squared() > 0.0001 else hull.forward(), float(hull.steering), burning, float(hull.lift()) + float(_sim.ramp_height(hull)), dt, viewport.aspect())
 	_lens.call(cam, pose, float(_view.lens))
 	_scene.frame(pose.origin, dt, _grid)
-	hud.set_nitro(true, float(hull.energy) / 100.0, 2, burning)
+	hud.set_nitro(true, float(hull.energy) / 200.0, 2, burning)
 	return true
 
 
