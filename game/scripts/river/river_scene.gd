@@ -313,7 +313,9 @@ func _spectator_bunches() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh
 		mm.instance_count = positions.size()
+		RenderingServer.multimesh_set_physics_interpolated(mm.get_rid(), false)
 		var fleet := MultiMeshInstance3D.new()
+		fleet.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		fleet.multimesh = mm
 		fleet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fleet.extra_cull_margin = 1.0

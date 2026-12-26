@@ -313,6 +313,9 @@ def bake():
             clearance = max(5.0 * along_wall, stand_off if raised > 0.01 else 0.0)
             while clearance > 0 and bank_at(add(p, side, -left))[0] < clearance:
                 left -= .1
+            # The city tenders off Kalmar sit just outside this boom. Leave room for
+            # their cabin sides and the plank even where the boom pieces span a bend.
+            left -= 2.0 * max(0.0, min(1.0, (s - 304) / 16, (376 - s) / 16))
         elif left_turn + 85 < s < right_turn - 36:
             left, right_width = 15.0, 17.0
             neck = max(swell(s, 990, 1090), swell(s, 1362, 1458))

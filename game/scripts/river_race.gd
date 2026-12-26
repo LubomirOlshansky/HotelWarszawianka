@@ -14,6 +14,9 @@ const SCENE := "res://scripts/river/river_scene.gd"
 const VIEW := "res://scripts/river/river_view.gd"
 const COUNT := 3.0
 const HOME := 200.0
+const REQUEST_WINDOW := 60.0
+const TURN_MESSAGE := 1.2
+const RESET_MESSAGE := 1.5
 
 var _world: Node3D
 var _driver_car: CharacterBody3D
@@ -48,6 +51,10 @@ var _still := false
 var _nohud := false
 var _home_shown := false
 var _home_until := 0.0
+var _clean_turns := 0
+var _turn_until := 0.0
+var _resets := 0
+var _reset_until := 0.0
 var _steering := 0.0
 var _veil: ColorRect
 
@@ -80,17 +87,21 @@ func setup(world: Node3D) -> void:
 		panel.connect("river_race_requested", _request)
 
 
-## A DEV request waits briefly for the pause menu's close and for the activity director.
+## A DEV request can outlast an unanswered call, but another accepted activity clears it.
 func _request() -> void:
 	if phase == Phase.IDLE:
-		_waiting = 5.0
+		_waiting = REQUEST_WINDOW
+
+
+func other_started(_a: Node) -> void:
+	_waiting = 0.0
 
 
 func _idle_tick(dt: float) -> void:
 	if not _flag and _waiting <= 0.0:
 		return
 	_waiting = maxf(0.0, _waiting - dt)
-	if start_blocker.call() == "":
+	if (_flag or _waiting > 0.0) and start_blocker.call() == "":
 		_flag = false
 		_waiting = 0.0
 		start()
@@ -110,7 +121,7 @@ func _parse(flag: String) -> void:
 				_nohud = true
 			"bot":
 				_bot = "careful"
-				if i + 1 < parts.size() and parts[i + 1] in ["careful", "full", "beginner"]:
+				if i + 1 < parts.size() and parts[i + 1] in ["careful", "full", "beginner", "gaps", "outside", "simple"]:
 					i += 1
 					_bot = parts[i]
 			"laps":
@@ -164,6 +175,10 @@ func _begin() -> void:
 	_crowd_lap = -1
 	_home_shown = false
 	_home_until = 0.0
+	_clean_turns = 0
+	_turn_until = 0.0
+	_resets = 0
+	_reset_until = 0.0
 	_steering = 0.0
 	hud.race_view = true
 	if _nohud:
@@ -251,6 +266,7 @@ func _run_tick(dt: float) -> void:
 	_boost = held
 	_feedback(hull)
 	if hull.finish_time > 0.0:
+		_show_status(_clock(float(hull.finish_time)))
 		_roll += dt if _roll >= 0.0 else 1.0
 		if _roll >= 2.35:
 			_finish_card(hull)
@@ -259,6 +275,13 @@ func _run_tick(dt: float) -> void:
 
 
 func _feedback(hull: RefCounted) -> void:
+	if int(hull.clean_turns) > _clean_turns:
+		_clean_turns = int(hull.clean_turns)
+		_turn_until = _sim.time + TURN_MESSAGE
+		hud.cue("checkpoint")
+	if int(hull.resets) > _resets:
+		_resets = int(hull.resets)
+		_reset_until = _sim.time + RESET_MESSAGE
 	if _sfx == null:
 		return
 	var motor: bool = hull.burning > 0.0 and not hull.scraping
@@ -288,18 +311,32 @@ func _feedback(hull: RefCounted) -> void:
 func _show_status(count: String) -> void:
 	var hull: RefCounted = _sim.boats[0]
 	var lap: int = mini(hull.laps.size() + 1, _laps)
-	var tip: Array = _words("stay") if not _still and not _once and _sim.time < 4.0 else ["", ""]
+	var tip: Array = ["", ""]
+	var urgent := false
 	var left: float = _sim.length * _laps - hull.progress
 	if _grid == 0.0 and not _home_shown and left <= HOME and left > 0.0:
 		_home_shown = true
 		_home_until = _sim.time + 4.0
-	if _home_shown and _sim.time < _home_until:
+	if _sim.time < _reset_until:
+		tip = _words("reset")
+		urgent = true
+	elif hull.backwards > 1.000001:
+		tip = _words("wrong_way")
+		urgent = true
+	elif _sim.time < _turn_until:
+		tip = _words("clean_turn")
+		urgent = true
+	elif _home_shown and _sim.time < _home_until:
 		tip = _words("home")
+		urgent = true
+	elif not _still and not _once and _sim.time < 4.0:
+		tip = _words("stay")
 	if _sim.time >= 4.0:
 		_once = true
 	var name_words := _words("name")
+	var badge := Lang.place_badge(_sim.place(hull), 4) if _grid == 0.0 else ""
 	status("%s · %d/%d" % [Lang.pick(name_words[0], name_words[1]), lap, _laps], count, "", tip, 0.0, colour,
-			Lang.place_badge(_sim.place(hull), 4), {}, true, {"urgent": _home_shown and _sim.time < _home_until})
+			badge, {}, true, {"urgent": urgent, "tip_row": not urgent})
 
 
 static func _clock(seconds: float) -> String:
@@ -380,7 +417,9 @@ func _proxy() -> Vector3:
 func recover_player() -> bool:
 	if not inside():
 		return false
-	_sim.recover(_sim.boats[0])
+	var hull: RefCounted = _sim.boats[0]
+	_sim.recover(hull)
+	_feedback(hull)
 	_proxy()
 	return true
 
