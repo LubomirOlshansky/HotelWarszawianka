@@ -502,6 +502,8 @@ dom_technika
 dosir
 dsp
 dtc
+dunaj_szeroki
+dunaj_waski
 dworzec_gdanski
 dworzec_wodny
 dziekanka
@@ -698,6 +700,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+krzywe_kolo
 ksiazeca_6
 landau
 lawrynowicz
@@ -857,6 +860,8 @@ nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
 nowowiejska
+nowomiejska_wschod
+nowomiejska_zachod
 nowy_swiat15
 nowy_swiat_2
 nowy_swiat_4
@@ -1365,6 +1370,7 @@ rostkowski
 rotunda
 rotunda_dynasy
 rpo
+rycerska
 rynek
 rynek_barssa
 rynek_dekerta
