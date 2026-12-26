@@ -1114,19 +1114,24 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
+##           shallow face panels, measured from the building's foot; arch adds a rounded head.
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##       flat_windows uses the dormer face as the window frame, with a single pane.
 ##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
+##       deck paints a flat ridge deck separately from the sloping roof faces.
 ##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
 ##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
 ##       For a "ring" roof exit, half length and half depth give the outer and inner radii.
+##       A "monitor" has four gables with dark vents; cap color paints its folded roof.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
