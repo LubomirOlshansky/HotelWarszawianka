@@ -35,8 +35,9 @@ var _map: Node
 var _water: float
 var _wall := PackedVector3Array()
 var _edge := PackedFloat32Array()
-var _hulls: Array = []
 var _blocked: Array[Vector2] = []
+var _hull_footprints: Array[PackedVector2Array] = []
+var _wall_runs: Array[Vector2] = []
 var _stone: Quay
 var _figures: Array[People]
 var _id := 0
@@ -64,9 +65,9 @@ func _build(course: Dictionary, water_y: float, map: Node, water_grid: WaterGrid
 		data = map.data
 	var ring := Shared.bbc_river_of(data)
 	_lane(course)
-	_hulls = course.get("hulls", [])
 	_moorings(course, data)
 	_survey(ring, course, water_grid)
+	_wall_runs = _wall_sections()
 	var bank := Node3D.new()
 	bank.name = "river_bank"
 	bank.position.y = water_y
@@ -152,12 +153,34 @@ func _survey(ring: PackedVector2Array, course: Dictionary, water_grid: WaterGrid
 		_wall.append(_at(point, h - _water))
 
 
-## The course's surveyed envelopes include the smaller boats at the Syrenka steps.
-func _inside_mooring(point: Vector3, margin := 0.0) -> bool:
-	for row: Array in _hulls:
-		var v := Vector2(point.x - float(row[2]), point.z - float(row[3]))
-		var along := Vector2(row[4], row[5])
-		if absf(along.dot(v)) < float(row[6]) + margin and absf(along.cross(v)) < float(row[7]) + margin:
+func _wall_sections() -> Array[Vector2]:
+	var runs: Array[Vector2] = []
+	var start := 0.0
+	var end: float = CUTS[-1]
+	for s in range(0, int(end), STEP):
+		if not _wall_touches_hull(s, s + STEP):
+			continue
+		if s - start >= 8.0:
+			runs.append(Vector2(start, s))
+		start = s + STEP
+	if end - start >= 8.0:
+		runs.append(Vector2(start, end))
+	return runs
+
+
+func _wall_touches_hull(start: float, end: float) -> bool:
+	if _open((start + end) * 0.5, (end - start) * 0.5 + 1.1):
+		return false
+	var a := _point(start)
+	var b := _point(end)
+	var p := Vector2(a.x, a.z)
+	var q := Vector2(b.x, b.z)
+	var d := q - p
+	var n := Vector2(-d.y, d.x).normalized()
+	# Full footprint of the quay, from the rear of the coping to its lip.
+	var section := PackedVector2Array([p - n * 1.08, q - n * 1.08, q + n * 0.134, p + n * 0.134])
+	for hull in _hull_footprints:
+		if not Geometry2D.intersect_polygons(section, hull).is_empty():
 			return true
 	return false
 
@@ -178,6 +201,9 @@ func _frame(s: float, back := 0.0) -> Transform3D:
 # interval, including its shadow on shore, even for items above the deckhouse.
 func _exclude(c: Vector2, axis: Vector2, length: float, width: float) -> void:
 	var u := axis.normalized()
+	var a := u * (length + 0.12)
+	var b := u.orthogonal() * (width + 0.12)
+	_hull_footprints.append(PackedVector2Array([c - a - b, c + a - b, c + a + b, c - a + b]))
 	var span := absf(ALONG.dot(u)) * length + absf(OUT.dot(u)) * width + 0.85
 	var interval := Vector2(_distance(c) - span, _distance(c) + span)
 	_blocked.append(interval)
@@ -275,18 +301,16 @@ func _reach(i: int, start: int, end: int) -> Node3D:
 	_figures = [People.new(), People.new()]
 	if start < 641 and end > 441:
 		_figures.append(People.new())
-	var s := start
-	while s < end:
-		var stop := mini(end, (s / STEP + 1) * STEP)
-		_stone.courses(_point(s), _point(stop), s / STEP)
-		s = stop
+	for run in _wall_runs:
+		var s := maxi(start, int(run.x))
+		var end_of_run := mini(end, int(run.y))
+		while s < end_of_run:
+			var stop := mini(end_of_run, (s / STEP + 1) * STEP)
+			_stone.courses(_point(s), _point(stop), s / STEP)
+			s = stop
 	_fittings(i, start, end)
 	for group: Array in GROUPS[i]:
 		_group(group[0], group[1], group[2])
-	# The moored hulls stand against the quay: no wall is drawn inside one.
-	for k in range(0, _stone.pos.size(), 3):
-		if _inside_mooring((_stone.pos[k] + _stone.pos[k + 1] + _stone.pos[k + 2]) / 3.0, 0.12):
-			_stone.solid[k / 3] = 0
 	var reach := _stone.node("quay_%03d" % start)
 	reach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for beat in _figures.size():

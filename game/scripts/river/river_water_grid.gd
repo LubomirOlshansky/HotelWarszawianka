@@ -1,7 +1,8 @@
 extends RefCounted
-## Bank-frame geometry and the two vertex lookups for the opaque race water.
+## Bank-frame geometry, surveyed terrain and the city's shoreline for the race sheet.
 
 const Sim := preload("res://scripts/river/river_sim.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 const ROW := 2.0
 const HEIGHT_ROW := 4.0
 const CROSS_MIN := -128.0
@@ -20,6 +21,7 @@ var start: float
 var _profile := PackedVector4Array()
 var _heights := PackedFloat32Array()
 var _height_rows: int
+var _shore_rows: Array[PackedFloat32Array] = []
 
 
 func build(sim: Sim, map: Node3D, level: float, material: ShaderMaterial) -> void:
@@ -69,7 +71,8 @@ func build(sim: Sim, map: Node3D, level: float, material: ShaderMaterial) -> voi
 	material.set_shader_parameter("bank_profile", ImageTexture.create_from_image(profile))
 	material.set_shader_parameter("bank_frame", Vector4(origin.x, origin.y, along.x, along.y))
 	material.set_shader_parameter("bank_span", Vector3(start, 1.0 / (_profile.size() * ROW), 0.5 / _profile.size()))
-	_terrain(map, level, west.size(), material)
+	_shoreline(map, material)
+	_terrain(map, level, west.size(), sim.data.get("hulls", []), material)
 
 
 func _vector(row: Array) -> Vector2:
@@ -114,51 +117,81 @@ func _encode(bytes: PackedByteArray, i: int, value: float, low: float, span: flo
 	return low + span * raw / 65535.0
 
 
-func _terrain(map: Node3D, level: float, rows: int, material: ShaderMaterial) -> void:
+func _shoreline(map: Node3D, material: ShaderMaterial) -> void:
+	var data: Dictionary = map.index_data if "index_data" in map else {}
+	if data.is_empty() and "data" in map:
+		data = map.data
+	var ring := Shared.bbc_river_of(data)
+	var rows := int((_profile.size() - 1) * ROW) + 1
+	var width := int(CROSS_MAX - CROSS_MIN) + 1
+	_shore_rows.resize(rows)
+	for i in ring.size():
+		var a := local(ring[i - 1])
+		var b := local(ring[i])
+		var first := maxi(0, ceili(minf(a.y, b.y) - start))
+		var end := mini(rows, ceili(maxf(a.y, b.y) - start))
+		for j in range(first, end):
+			_shore_rows[j].append(lerpf(a.x, b.x, (start + j - a.y) / (b.y - a.y)))
+	var mask := PackedByteArray()
+	mask.resize(width * rows)
+	for j in rows:
+		if ring.is_empty() or _shore_rows[j].size() < 2:
+			var edge := cuts(start + j)
+			_shore_rows[j] = PackedFloat32Array([edge.x, edge.y])
+		var hits := _shore_rows[j]
+		hits.sort()
+		for i in range(0, hits.size() - 1, 2):
+			var first := maxi(0, ceili(hits[i] - CROSS_MIN))
+			var end := mini(width, floori(hits[i + 1] - CROSS_MIN) + 1)
+			for x in range(first, end):
+				mask[j * width + x] = 255
+	var image := Image.create_from_data(width, rows, false, Image.FORMAT_R8, mask)
+	material.set_shader_parameter("shore_mask", ImageTexture.create_from_image(image))
+	material.set_shader_parameter("shore_uv", Vector4(1.0 / width, 1.0 / rows,
+			(0.5 - CROSS_MIN) / width, (0.5 - start) / rows))
+
+
+func _wet_sample(x: float, edge: Vector4, shore: PackedFloat32Array) -> float:
+	var clamped := clampf(x, maxf(edge.x, shore[0]), minf(edge.y, shore[-1]))
+	for i in range(1, shore.size() - 1, 2):
+		if clamped > shore[i] and clamped < shore[i + 1]:
+			return shore[i] if clamped - shore[i] < shore[i + 1] - clamped else shore[i + 1]
+	return clamped
+
+
+func _terrain(map: Node3D, level: float, rows: int, hulls: Array, material: ShaderMaterial) -> void:
 	_height_rows = rows
 	var bytes := PackedByteArray()
-	bytes.resize(rows * HEIGHT_COLUMNS * 2)
+	bytes.resize(rows * HEIGHT_COLUMNS * 4)
 	_heights.resize(rows * HEIGHT_COLUMNS)
 	for j in rows:
 		var z := start + j * HEIGHT_ROW
 		var edge := cuts(z)
+		var shore := _shore_rows[roundi(z - start)]
 		for i in HEIGHT_COLUMNS:
 			var x := mini(i, DENSE_COUNT) * 4.0 + maxi(0, i - DENSE_COUNT) * 8.0
-			var p := world(Vector2(edge.x + x, z))
+			var p := world(Vector2(_wet_sample(edge.x + x, edge, shore), z))
 			var diff: float = map.terrain_height(p.x, p.y) - level
-			_heights[j * HEIGHT_COLUMNS + i] = diff
-	_cover_shore(map, level)
-	for index in _heights.size():
-		_heights[index] = _encode(bytes, index * 2, _heights[index], -16.0, 32.0)
-	var image := Image.create_from_data(HEIGHT_COLUMNS, rows, false, Image.FORMAT_RG8, bytes)
+			var gain := _mooring_gain(world(Vector2(edge.x + x, z)), hulls)
+			var index := j * HEIGHT_COLUMNS + i
+			_heights[index] = _encode(bytes, index * 4, lerpf(minf(diff, -0.12), diff, gain), -16.0, 32.0)
+			bytes[index * 4 + 2] = roundi(gain * 255.0)
+			bytes[index * 4 + 3] = 255
+	var image := Image.create_from_data(HEIGHT_COLUMNS, rows, false, Image.FORMAT_RGBA8, bytes)
 	material.set_shader_parameter("bank_height", ImageTexture.create_from_image(image))
 	material.set_shader_parameter("height_uv", Vector4(1.0 / HEIGHT_COLUMNS, 1.0 / rows,
 			0.5 / HEIGHT_COLUMNS, 0.5 / rows))
 
 
-## The city's raised paths and steps can cross a grid cell. Raise the samples
-## only by the measured interpolation shortfall so the sheet covers that edge.
-func _cover_shore(map: Node3D, level: float) -> void:
-	var correction := PackedFloat32Array()
-	correction.resize(_heights.size())
-	for row in range(1, (_height_rows - 1) * 4):
-		var z := start + row
-		var edge := cuts(z)
-		var extent := 44 if edge.w - edge.z < 0.019 else mini(44, ceili(edge.z - edge.x))
-		for x in extent:
-			var p := world(Vector2(edge.x + x, z))
-			var diff: float = map.terrain_height(p.x, p.y) - level
-			if diff <= 0.0:
-				continue
-			var at := Vector2(x / 4.0, row / HEIGHT_ROW)
-			var shortfall := diff - _height(at) + 0.15
-			if shortfall <= 0.0:
-				continue
-			var index := floori(at.y) * HEIGHT_COLUMNS + floori(at.x)
-			for near: int in [index, index + 1, index + HEIGHT_COLUMNS, index + HEIGHT_COLUMNS + 1]:
-				correction[near] = maxf(correction[near], shortfall)
-	for i in _heights.size():
-		_heights[i] += correction[i]
+## Leave room for interpolation between samples around a moored hull.
+static func _mooring_gain(p: Vector2, hulls: Array) -> float:
+	var distance := 12.0
+	for row: Array in hulls:
+		var d := p - Vector2(row[2], row[3])
+		var axis := Vector2(row[4], row[5])
+		var outside := Vector2(absf(d.dot(axis)) - float(row[6]), absf(d.cross(axis)) - float(row[7]))
+		distance = minf(distance, outside.length() if outside.x > 0.0 and outside.y > 0.0 else maxf(outside.x, outside.y))
+	return smoothstep(8.0, 12.0, distance)
 
 
 func cuts(z: float) -> Vector4:
@@ -167,17 +200,17 @@ func cuts(z: float) -> Vector4:
 	return _profile[row].lerp(_profile[mini(row + 1, _profile.size() - 1)], at - row)
 
 
-## The same linear RG8 lookup and edge fade used at each sheet vertex.
+## The same linear height lookup and edge fade used at each sheet vertex.
 func extra_height(p: Vector2) -> float:
 	var edge := cuts(p.y)
 	var outside := maxf(edge.z - p.x, p.x - edge.w)
 	var has_lane := edge.w - edge.z > 0.019
 	if has_lane and outside <= 0.0:
 		return 0.0
-	var shore := p.x - edge.x
+	var shore := maxf(0.0, p.x - edge.x)
 	var x := minf(shore, DENSE_END) * 0.25 + maxf(shore - DENSE_END, 0.0) * 0.125
 	var at := Vector2(x, (p.y - start) / HEIGHT_ROW)
-	return (maxf(0.0, _height(at)) + 0.12) * (smoothstep(0.0, 0.85, outside) if has_lane else 1.0)
+	return maxf(0.0, _height(at) + 0.12) * (smoothstep(0.0, 0.85, outside) if has_lane else 1.0)
 
 
 func _height(at: Vector2) -> float:

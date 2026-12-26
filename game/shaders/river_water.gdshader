@@ -19,21 +19,24 @@ uniform vec4 bank_frame;
 uniform vec3 bank_span;
 uniform sampler2D bank_height : filter_linear, repeat_disable;
 uniform vec4 height_uv;
+uniform sampler2D shore_mask : filter_linear, repeat_disable;
+uniform vec4 shore_uv;
 uniform vec4 churn_a;
 uniform vec4 churn_b;
 uniform vec2 churn_radii;
 uniform vec3 near_water : source_color = vec3(0.247, 0.455, 0.533);
 uniform vec3 far_water : source_color = vec3(0.435, 0.639, 0.710);
-uniform vec3 white_foam : source_color = vec3(0.94, 0.98, 0.98);
 uniform vec3 green_foam : source_color = vec3(0.71, 0.85, 0.79);
+uniform vec3 crest_teal : source_color = vec3(0.42, 0.68, 0.69);
 uniform bool ribbons = false;
 uniform bool floats = false;
 uniform vec4 touch;
 
 varying vec2 xz;
 varying vec3 surface_view;
-varying float white_water;
-varying float bank_distance;
+varying float crest_wave;
+varying float bank_lift;
+varying vec3 bank_cell;
 varying float water_height;
 
 float ridge(vec2 p, vec4 mark) {
@@ -44,6 +47,7 @@ float ridge(vec2 p, vec4 mark) {
 
 void vertex() {
 	xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	float wave_gain = 1.0;
 	if (!floats && !ribbons) {
 		vec2 local = xz - bank_frame.xy;
 		vec2 across = vec2(-bank_frame.w, bank_frame.z);
@@ -66,14 +70,18 @@ void vertex() {
 		cross_river += (banks.y + 0.25 - lane_cut.y) * clamp((column - 74.0) / 22.0, 0.0, 1.0);
 		VERTEX.x = -cross_river;
 		xz = bank_frame.xy + row * bank_frame.zw + cross_river * across;
-		bank_distance = cross_river - banks.x;
+		bank_cell = vec3(cross_river, row, column);
 
-		float shore = cross_river - banks.x;
+		float shore = max(0.0, cross_river - banks.x);
 		float column_h = min(shore, 56.0) * 0.25 + max(shore - 56.0, 0.0) * 0.125;
 		vec2 sample_uv = vec2(column_h, (row - bank_span.x) * 0.25) * height_uv.xy + height_uv.zw;
-		float difference = dot(textureLod(bank_height, sample_uv, 0.0).rg, weights) * 32.0 - 16.0;
+		vec3 height_sample = textureLod(bank_height, sample_uv, 0.0).rgb;
+		float difference = dot(height_sample.rg, weights) * 32.0 - 16.0;
 		float outside = max(lane_cut.x - cross_river, cross_river - lane_cut.y);
-		VERTEX.y += (max(difference, 0.0) + 0.12) * mix(1.0, smoothstep(0.0, 0.85, outside), step(0.019, lane_cut.y - lane_cut.x));
+		float shore_fade = mix(1.0, smoothstep(0.0, 0.85, outside), step(0.019, lane_cut.y - lane_cut.x));
+		bank_lift = max(difference + 0.12, 0.0) * shore_fade;
+		VERTEX.y += bank_lift;
+		wave_gain = mix(1.0, height_sample.b, shore_fade) * (1.0 - smoothstep(0.15, 0.25, bank_lift));
 	}
 	vec2 d = xz - wake.xy;
 	float tub_wake = max(0.0, 1.0 - abs(-dot(d, wake.zw) - tub.y) / tub.y)
@@ -82,14 +90,14 @@ void vertex() {
 	float ripple = chop.x + chop.y + 0.001 + sin(dot(xz, vec2(chop.z, cross_chop.x)) + clock * cross_chop.z) * chop.x
 		+ sin(dot(xz, vec2(cross_chop.y, chop.w)) + clock * cross_chop.w) * chop.y;
 	float lift = ripple + crest_height * crest.x + tub_wake * tub.x;
-	VERTEX.y += lift * (floats ? step(0.5, UV.y) : 1.0);
+	VERTEX.y += (0.001 + (lift - 0.001) * wave_gain) * (floats ? step(0.5, UV.y) : 1.0);
 	if (floats && UV.y > 0.5) {
 		vec2 away = xz - touch.xy;
 		float bend = max(0.0, 1.0 - length(away) / 6.0) * touch.z;
 		VERTEX.xz += away * bend * 0.19;
 		VERTEX.y -= bend * 0.09;
 	}
-	white_water = max(crest_height, tub_wake);
+	crest_wave = crest_height * wave_gain;
 	water_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	surface_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -112,11 +120,33 @@ float patch_value(vec2 flow) {
 	return fract((h.x + h.y) * h.z);
 }
 
+// Each wedge has one tone and lies within 25 cm of the crest line.
+float crest_fleck(vec2 p, vec4 mark) {
+	vec2 d = p - mark.xy;
+	float along_crest = dot(d, vec2(-mark.w, mark.z));
+	float block = (along_crest + clock * 0.28) / 1.32;
+	float ink = fract(sin((floor(block) + mark.x) * 39.73) * 4219.83);
+	float wedge_length = mix(0.4, 1.2, ink);
+	float offset = fract(block) * 1.32;
+	float taper = 1.0 - offset / wedge_length;
+	float side = abs(dot(d, mark.zw) - mix(-0.06, 0.06, ink));
+	float wedge = step(offset, wedge_length) * step(side, 0.18 * taper);
+	return wedge * step(abs(along_crest), crest.z * 0.87) * (0.35 + 0.65 * ink);
+}
+
+vec3 foam_tone(float tone) {
+	return mix(mix(vec3(185.0, 214.0, 219.0), vec3(220.0, 236.0, 238.0), step(0.33, tone)),
+		vec3(244.0, 251.0, 251.0), step(0.67, tone)) / 255.0;
+}
+
 void fragment() {
-	if (floats) {
+	if (floats || ribbons) {
 		ALBEDO = OUTPUT_IS_SRGB ? COLOR.rgb : srgb_to_linear(COLOR.rgb);
 	} else {
 		vec3 face = normalize(cross(dFdx(surface_view), dFdy(surface_view)));
+		if (texture(shore_mask, bank_cell.xy * shore_uv.xy + shore_uv.zw).r < 0.98) {
+			discard;
+		}
 		vec3 up_view = VIEW_MATRIX[1].xyz;
 		face *= sign(dot(face, up_view));
 		vec3 sparkle_dir = (VIEW_MATRIX * vec4(0.78, 0.0, -0.62, 0.0)).xyz;
@@ -129,18 +159,26 @@ void fragment() {
 		float grazing = 1.0 - smoothstep(0.014, 0.055, abs(CAMERA_POSITION_WORLD.y - water_height) / max(depth, 0.1));
 		body = mix(body, min(sky_colour, far_water), grazing * 0.20);
 
-		if (ribbons) {
-			vec3 ink = OUTPUT_IS_SRGB ? COLOR.rgb : srgb_to_linear(COLOR.rgb);
-			ALBEDO = mix(body, ink, COLOR.a);
-		} else {
-			vec2 flow = vec2(dot(xz, bank_frame.zw), dot(xz, vec2(-bank_frame.w, bank_frame.z)));
-			float detail = 1.0 - smoothstep(23.0, 45.0, depth);
-			float patch = patch_value(flow);
-			float rough = max(churn(xz, churn_a, churn_radii.x), churn(xz, churn_b, churn_radii.y));
-			float broken = rough * mix(0.28, smoothstep(0.16, 0.87, patch) * 0.86, detail);
-			float wall = (1.0 - smoothstep(0.25, 2.3, bank_distance)) * (0.34 + 0.29 * patch * detail);
-			float crest_foam = smoothstep(0.29, 0.84, white_water) * (0.71 + 0.29 * patch * detail);
-			ALBEDO = mix(mix(body, green_foam, broken), white_foam, max(wall, crest_foam));
-		}
+		vec2 flow = bank_cell.yx;
+		float detail = 1.0 - smoothstep(23.0, 45.0, depth);
+		float patch = patch_value(flow);
+		float rough = max(churn(xz, churn_a, churn_radii.x), churn(xz, churn_b, churn_radii.y));
+		float broken = rough * mix(0.28, smoothstep(0.16, 0.87, patch) * 0.86, detail);
+		body = mix(body, green_foam, broken);
+		body = mix(body, crest_teal, smoothstep(0.08, 0.8, crest_wave) * 0.7);
+
+		// Both triangles of each near-sheet cell share a stone colour.
+		float cell = fract(sin(dot(floor(bank_cell.zy / vec2(1.0, 2.0)), vec2(37.17, 71.93))) * 4039.71);
+		vec3 stone = mix(mix(vec3(119.0, 116.0, 108.0), vec3(143.0, 139.0, 128.0), step(0.33, cell)),
+			vec3(163.0, 158.0, 146.0), step(0.67, cell)) / 255.0;
+		stone *= mix(0.73, 1.0, step(0.35, bank_lift));
+		body = mix(body, OUTPUT_IS_SRGB ? stone : srgb_to_linear(stone), step(0.22, bank_lift));
+
+		float fleck = patch_value(flow * 3.0);
+		float shore_foam = step(0.15, bank_lift) * step(bank_lift, 0.25) * step(0.45, fleck);
+		float cap = max(crest_fleck(xz, crest_a), max(crest_fleck(xz, crest_b), crest_fleck(xz, crest_c)));
+		float crest_foam = step(0.35, cap) * step(0.18, crest_wave);
+		vec3 foam = foam_tone(mix(fleck * 2.0 - 0.9, (cap - 0.35) / 0.65, crest_foam));
+		ALBEDO = mix(body, OUTPUT_IS_SRGB ? foam : srgb_to_linear(foam), max(shore_foam, crest_foam));
 	}
 }

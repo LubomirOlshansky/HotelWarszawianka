@@ -318,12 +318,16 @@ func _finish_card(hull: RefCounted) -> void:
 	var time := _clock(hull.finish_time)
 	var best := _clock(float(hull.laps.min()))
 	var place: int = _sim.place(hull)
-	var body := _words("result")
 	var quote := _words(["", "szymek", "kamil", "zdzisiek"][rival.kind])
 	_log("finish %d/4, %s, best %s, laps %s, resets %d" % [place, time, best, str(hull.laps), hull.resets])
 	hud.cue("win" if place == 1 else "go")
-	show_card(_words("name"), [str(body[0]) % [place, time, best] + "\n" + str(quote[0]),
-			str(body[1]) % [place, time, best] + "\n" + str(quote[1])],
+	hide_status()
+	card_ticket = {"width": 340.0, "lines": [
+		[_words("place"), "%d/%d" % [place, _sim.boats.size()]],
+		[_words("time"), time],
+		[_words("best_lap"), best],
+	]}
+	show_card(_words("name"), quote,
 			PackedStringArray(["|".join(_words("again")), "|".join(_words("back"))]), 2.4 if _bot != "" else 0.0, false, colour, true)
 
 

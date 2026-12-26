@@ -12,6 +12,8 @@ const Eye := preload("res://scripts/eye_view.gd")
 const Venues := preload("res://scripts/venues.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Car := preload("res://scripts/car.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -62,6 +64,7 @@ func _run() -> void:
 	_pace(heat)
 	_arch_passage()
 	_venue()
+	await _result_layout()
 	var results := {}
 	var ranks := {}
 	for style: String in STYLES:
@@ -352,37 +355,53 @@ func _shore(heat: Sim, map: Node3D, level: float) -> void:
 	var bank := Bank.new()
 	bank._map = map
 	bank._water = level
+	bank._lane(_data)
+	bank._moorings(_data, map.index_data)
 	bank._survey(PackedVector2Array(), _data, grid)
-	var samples := 0
-	var clearance := INF
+	var runs := bank._wall_sections()
+	var longest_hull_lift := 0.0
+	var inland_difference := 0.0
 	var lowest_wall := INF
-	var worst := Vector2.ZERO
-	for z in range(-120, 861):
+	for z in range(861):
 		var cuts := grid.cuts(z)
-		var extent := cuts.z - cuts.x if cuts.w - cuts.z > 0.019 else minf(42.0, cuts.y - cuts.x)
-		for i in ceili(extent / 0.5) + 1:
-			var local := Vector2(cuts.x + minf(i * 0.5, extent), z)
-			var point := grid.world(local)
-			var bed: float = map.terrain_height(point.x, point.y) - level
-			var lift := grid.sheet_extra_height(local)
-			if lift - bed < clearance:
-				clearance = lift - bed
-				worst = local
-			samples += 1
-		if z >= 0:
-			var chop: Vector4 = heat.waves.CHOP
-			lowest_wall = minf(lowest_wall, bank._point(z).y - grid.sheet_extra_height(Vector2(cuts.x, z))
-					- 2.0 * (chop.x + chop.y) - 0.001)
+		var wall := grid.extra_height(Vector2(cuts.x, z))
+		inland_difference = maxf(inland_difference, absf(wall - grid.extra_height(Vector2(cuts.x - 0.48, z))))
+		var chop: Vector4 = heat.waves.CHOP
+		lowest_wall = minf(lowest_wall, bank._point(z).y - grid.sheet_extra_height(Vector2(cuts.x, z))
+				- 2.0 * (chop.x + chop.y) - 0.001)
+	for row: Array in _data["hulls"]:
+		var c := Vector2(row[2], row[3])
+		var axis := Vector2(row[4], row[5])
+		var u := axis * float(row[6])
+		var v := axis.orthogonal() * float(row[7])
+		for a: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			for b: float in [-1.0, 0.0, 1.0]:
+				var p := grid.local(c + u * a + v * b)
+				longest_hull_lift = maxf(longest_hull_lift, grid.sheet_extra_height(p))
+	for run in runs:
+		_ok(run.y - run.x >= 8.0, "a quay run is shorter than 8 m")
+		for s in range(int(run.x), int(run.y), Bank.STEP):
+			_ok(not bank._wall_touches_hull(s, s + Bank.STEP), "a drawn quay section touches a hull at %d m" % s)
+	var beach_cast := 100 - int(grid.start)
+	var beach_edge := grid._shore_rows[beach_cast][0]
+	_ok(beach_edge > grid.cuts(100.0).x + 5.0, "the mapped beach shore is distinct from the retaining wall")
+	var mask: Texture2D = mat.get_shader_parameter("shore_mask")
+	var shore_image := mask.get_image()
+	if shore_image != null:
+		var shore_x := roundi(beach_edge - WaterGrid.CROSS_MIN)
+		_ok(shore_image.get_pixel(shore_x - 2, beach_cast).r == 0.0
+				and shore_image.get_pixel(shore_x + 2, beach_cast).r == 1.0, "the race sheet stops at the mapped beach")
 	var lane_lift := 0.0
 	for s in range(0, floori(heat.length), 2):
 		var w := heat.widths(s)
 		for offset: float in [-w.x + 0.15, -w.x * 0.5, 0.0, w.y * 0.5, w.y - 0.15]:
 			lane_lift = maxf(lane_lift, grid.sheet_extra_height(grid.local(heat.point(s, offset))))
-	_ok(clearance >= -0.002, "sheet sinks %.3f m below city water at bank coordinates %s" % [-clearance, worst])
+	_ok(inland_difference < 0.002, "terrain behind the wall adds %.3f m of lift" % inland_difference)
+	_ok(longest_hull_lift < 0.002, "a moored hull is covered by %.3f m of bank lift" % longest_hull_lift)
 	_ok(lane_lift < 0.00001, "shore adds %.4f m inside the race booms" % lane_lift)
 	_ok(lowest_wall >= 0.7, "coping shows %.3f m above the sheet (want 0.7 m)" % lowest_wall)
-	print("water: %d shore probes, lowest sheet clearance %.3f m, maximum inside lift %.4f m, lowest coping %.3f m" % [
-			samples, clearance, lane_lift, lowest_wall])
+	print("water: %d quay runs, maximum moored lift %.4f m, maximum lane lift %.4f m, lowest coping %.3f m" % [
+			runs.size(), longest_hull_lift, lane_lift, lowest_wall])
 
 
 func _overlaps_hull(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D, p: Vector2, level: float) -> bool:
@@ -580,6 +599,59 @@ func _arch_meshes(scene: Scene) -> void:
 			spectators += 1
 			_ok(_wet(Vector2(base.origin.x, base.origin.z)), "spectator boat is on land at %s" % base.origin)
 	print("furniture: arch triangles %s, %d spectator boats" % [str(counts), spectators])
+
+
+func _result_layout() -> void:
+	var old_language := Lang.code
+	for resolution in [Vector2i(900, 416), Vector2i(2532, 1170)]:
+		var viewport := SubViewport.new()
+		viewport.size = resolution
+		viewport.disable_3d = true
+		root.add_child(viewport)
+		var hud := Hud.new()
+		viewport.add_child(hud)
+		hud.race_view = true
+		hud.set_speed(44)
+		var activity := Race.new()
+		var heat := _new_heat()
+		activity.hud = hud
+		activity._sim = heat
+		var player := heat.boats[0]
+		player.place = 2
+		player.finish_time = 94.87
+		player.laps.assign([48.16, 46.71])
+		heat.boats[1].place = 1
+		heat.boats[1].finish_time = 94.45
+		for language in [Lang.PL, Lang.EN]:
+			Lang.set_code(language)
+			activity._finish_card(player)
+			for i in 4:
+				await process_frame
+			var bounds := Rect2(Vector2.ZERO, Vector2(resolution))
+			var card_rect := hud._card.get_global_rect()
+			var scroll_rect := hud._card_scroll.get_global_rect()
+			var body := hud._card_body
+			var expected := "%s %s" % [str(resolution), language]
+			_ok(hud.card_is(activity) and hud.card_showing() and bounds.encloses(card_rect.grow(-0.5)),
+					"the moving result card is on screen at " + expected)
+			_ok(body.is_visible_in_tree() and scroll_rect.grow(0.5).encloses(body.get_global_rect())
+					and body.text == Lang.pick("Szymek: Prąd dziś chyba z nami.", "Szymek: I think the current was on our side."),
+					"the complete rival line is visible at " + expected)
+			var rows := hud._card_lines.get_children()
+			_ok(rows.size() == 3, "the result card has three result rows at " + expected)
+			var values := ["2/4", "1:34.87", "0:46.71"]
+			var labels := [Lang.pick("Miejsce", "Place"), Lang.pick("Czas", "Time"), Lang.pick("Najlepsze okrążenie", "Best lap")]
+			for i in mini(rows.size(), values.size()):
+				var row := rows[i] as Control
+				_ok(row.is_visible_in_tree() and card_rect.encloses(row.get_global_rect())
+						and row.get_child(0).text == labels[i] and row.get_child(1).text == values[i],
+						"result row %d is readable at %s" % [i + 1, expected])
+			_ok(hud._card_buttons.get_child_count() == 2 and card_rect.encloses(hud._card_buttons.get_global_rect()),
+					"both result actions are on screen at " + expected)
+		activity.free()
+		viewport.free()
+	Lang.set_code(old_language)
+	print("results: checked Polish and English at 900×416 and 2532×1170 at 44 km/h")
 
 
 func _wave_height(scene: Scene) -> void:

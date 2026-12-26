@@ -14,8 +14,8 @@ const CHUNK := 120.0
 const FLOAT_LENGTH := 2.4
 const STRETCH_SIGHT := 105.0
 const WAKE_STEP := 1.25
-const WAKE_WHITE := Color("#f0fafa")
-const WAKE_DARK := Color("#153a42")
+const FOAM := [Color("#f4fbfb"), Color("#dcecee"), Color("#b9d6db")]
+const ARCH_COLOURS := [Color("#ed442d"), Color("#35c4bd"), Color("#ffcc33")]
 const ARM_SLOPE := 0.3443
 
 var sim: Sim
@@ -94,7 +94,7 @@ func build(heat: Sim, level: float, map: Node3D) -> void:
 	_spectator_bunches()
 	for row: Array in sim.data["arches"]:
 		var s := float(row[0])
-		var arch := Arch.build(sim.widths(s), str(row[1]), Color(str(row[2])), Sim.ARCH_HEADROOM)
+		var arch := Arch.build(sim.widths(s), str(row[1]), ARCH_COLOURS[_arches.size()], Sim.ARCH_HEADROOM)
 		arch.transform = _transform(s, 0.0, 0.0, water_y)
 		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(arch)
@@ -441,111 +441,71 @@ func _trail(i: int, hull: Sim.Hull, stern: Vector2) -> void:
 func _ribbons(eye: Vector3) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var visible_hulls: Array[int] = []
 	var eye_xz := Vector2(eye.x, eye.z)
-	for i in sim.boats.size():
-		var hull := sim.boats[i]
-		if hull.pos.distance_squared_to(eye_xz) > 145.0 * 145.0:
-			continue
-		visible_hulls.append(i)
-		_contact_patch(st, hull)
-	for i in visible_hulls:
-		var hull := sim.boats[i]
-		if hull.air == 0.0:
-			_waterline(st, hull)
-		_wash(st, hull, _trails[i])
-	_wake_mesh.mesh = st.commit() if not visible_hulls.is_empty() else null
-
-
-## Put the soft contact polygon down first. Its edge resolves to the water tone.
-func _contact_patch(st: SurfaceTool, hull: Sim.Hull) -> void:
-	var forward := hull.forward()
-	var side := Vector2(-forward.y, forward.x)
-	var half_length := float(Sim.HALF_LENGTH[hull.kind])
-	var beam: float = Sim.CONTACT[hull.kind][0].y
-	var colour := WAKE_DARK
-	colour.a = lerpf(0.49, 0.12, smoothstep(0.0, 1.6, hull.lift()))
-	for i in 12:
-		var a := TAU * i / 12
-		var b := TAU * (i + 1) / 12
-		var p := hull.pos + forward * (cos(a) * half_length * 1.02) + side * (sin(a) * (beam + 0.46))
-		var q := hull.pos + forward * (cos(b) * half_length * 1.02) + side * (sin(b) * (beam + 0.46))
-		_wake_vertex(st, hull.pos, colour)
-		_wake_vertex(st, p, Color(colour, 0))
-		_wake_vertex(st, q, Color(colour, 0))
-
-
-func _waterline(st: SurfaceTool, hull: Sim.Hull) -> void:
-	var forward := hull.forward()
-	var right := Vector2(-forward.y, forward.x)
-	var half_length := float(Sim.HALF_LENGTH[hull.kind])
-	var beam: float = Sim.CONTACT[hull.kind][0].y
-	var light := smoothstep(0.0, 18.0, hull.vel.length()) * 0.85 + 0.11
-	var widths := [0.79, 0.94, 0.92, 0.66, 0.20, 0.04]
-	for side: float in [-1, 1]:
-		for i in widths.size() - 1:
-			var a := hull.pos + forward * lerpf(-half_length, half_length, i / 5.0) + right * (side * beam * float(widths[i]))
-			var b := hull.pos + forward * lerpf(-half_length, half_length, (i + 1) / 5.0) + right * (side * beam * float(widths[i + 1]))
-			_foam_strip(st, a, b, right * 0.15, right * 0.12, light, light, 0.028)
+	for hull in sim.boats:
+		if hull.pos.distance_squared_to(eye_xz) <= 145.0 * 145.0:
+			_wash(st, hull, _trails[hull.kind])
+	_wake_mesh.mesh = st.commit()
 
 
 func _wash(st: SurfaceTool, hull: Sim.Hull, row: PackedVector2Array) -> void:
-	if row.size() < 2 or hull.vel.length_squared() <= 16.0:
+	if row.is_empty() or hull.vel.length_squared() <= 16.0:
 		return
-	var forward := hull.forward()
 	var beam: float = Sim.CONTACT[hull.kind][0].y
 	var half_length := float(Sim.HALF_LENGTH[hull.kind])
-	var previous := hull.pos + forward * (half_length * 0.77) if hull.air == 0.0 else row[0]
-	var back := 0.0
-	var last_step := 0.0
-	var active := smoothstep(4.0, 22.0, hull.vel.length())
-	for i in row.size():
-		var next := row[i]
+	var stern_at := half_length * 1.77
+	var previous := hull.pos + hull.forward() * (half_length * 0.77) if hull.air == 0.0 else row[0]
+	var back := 0.0 if hull.air == 0.0 else stern_at
+	var probe := back + 0.33
+	var active := smoothstep(4.0, 18.0, hull.vel.length())
+	for next in row:
 		var delta := previous - next
 		var distance := delta.length()
 		if distance < 0.05:
 			continue
-		if back >= 22.0:
-			break
 		var dir := delta / distance
 		var across := Vector2(-dir.y, dir.x)
 		var end := minf(back + distance, 22.0)
-		next = previous - dir * (end - back)
-		var patch := fposmod(sin(next.dot(Vector2(0.37, 0.59))) * 11.67, 1.0)
-		for side: float in [-1, 1]:
-			var start_width := 0.15 + back * ARM_SLOPE
-			var end_width := 0.15 + end * ARM_SLOPE
-			var a := previous + across * side * (start_width + last_step)
-			var b := next + across * side * (end_width + (patch - 0.5) * 0.36)
-			_foam_strip(st, a, b, across * (0.21 + last_step * 0.4), across * (0.16 + patch * 0.15),
-					active * (1.0 - smoothstep(3.0, 22.0, back)), active * (1.0 - smoothstep(3.0, 22.0, end)), 0.015)
-		if i > 0:
-			var stern_back := maxf(0.0, back - half_length * 1.77)
-			if stern_back < 12.0:
-				var light := active * (1.0 - smoothstep(7.8, 12.0, stern_back)) * lerpf(0.38, 0.97, patch)
-				for cell in 3:
-					var shift := (cell - 1) * beam * 0.57 + (patch - 0.5) * 0.38
-					var width := beam * (0.28 + 0.14 * fposmod(patch + cell * 0.39, 1.0))
-					_foam_strip(st, previous + across * shift, next + across * (shift - last_step), across * width,
-							across * width * 0.88, light, light * lerpf(0.68, 1.0, patch), 0.019)
+		while probe < end:
+			var centre := previous - dir * (probe - back)
+			var seed := probe * 37.4 + hull.kind * 23.7
+			var tail := smoothstep(2.0, 22.0, probe)
+			for side: float in [-1.0, 1.0]:
+				var roll := _foam_roll(seed + side)
+				if roll < active * lerpf(0.98, 0.24, tail):
+					var arm := 0.15 + probe * ARM_SLOPE + (roll - 0.5) * tail * 0.65
+					var width := lerpf(0.15, 0.76, smoothstep(0.7, 15.0, probe))
+					var p := centre + across * side * arm
+					_wedge(st, p, (dir - across * side * ARM_SLOPE).normalized(), width, seed + side)
+			var stern := probe - stern_at
+			if stern >= -0.7 and stern < 12.0:
+				var density := active * (1.0 - smoothstep(1.0, 12.0, stern))
+				for lane in 3:
+					var roll := _foam_roll(seed + 5.0 + lane)
+					if roll < density:
+						var shift := (lane - 1) * beam * 0.63 + (roll - 0.5) * beam * 0.44
+						_wedge(st, centre + across * shift, dir, beam * lerpf(0.18, 0.56, roll), seed + 5.0 + lane)
+			probe += lerpf(0.63, 1.25, tail)
+		if end >= 22.0:
+			break
 		back = end
 		previous = next
-		last_step = (patch - 0.5) * 0.36
 
 
-func _foam_strip(st: SurfaceTool, a: Vector2, b: Vector2, u: Vector2, v: Vector2, light: float, tail: float, y: float) -> void:
-	for side: float in [-1, 1]:
-		_wake_vertex(st, a, Color(WAKE_WHITE, light), y)
-		_wake_vertex(st, b, Color(WAKE_WHITE, tail), y)
-		_wake_vertex(st, b + side * v, Color(WAKE_WHITE, 0), y)
-		_wake_vertex(st, a, Color(WAKE_WHITE, light), y)
-		_wake_vertex(st, b + side * v, Color(WAKE_WHITE, 0), y)
-		_wake_vertex(st, a + side * u, Color(WAKE_WHITE, 0), y)
+static func _foam_roll(seed: float) -> float:
+	return fposmod(sin(seed) * 43758.5453, 1.0)
 
 
-func _wake_vertex(st: SurfaceTool, p: Vector2, ink: Color, y := 0.0) -> void:
+func _wedge(st: SurfaceTool, p: Vector2, dir: Vector2, width: float, seed: float) -> void:
+	var side := Vector2(-dir.y, dir.x) * width
+	var roll := _foam_roll(seed + 1.59)
+	var length := lerpf(0.4, 1.2, roll)
+	var ink: Color = FOAM[floori(_foam_roll(seed + 4.87) * FOAM.size())]
+	var tail := p - dir * (length * 0.5)
 	st.set_color(ink)
-	st.add_vertex(Vector3(p.x, y, p.y))
+	for corner: Vector2 in [tail - side * 0.5, tail + side * 0.5 + dir * (length * roll * 0.35),
+			tail + dir * length + side * (roll - 0.5)]:
+		st.add_vertex(Vector3(corner.x, 0.0, corner.y))
 
 
 func _emit(i: int, hull: Sim.Hull, p: Vector3, dt: float, near: bool) -> void:
