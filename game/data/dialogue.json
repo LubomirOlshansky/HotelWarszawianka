@@ -4,6 +4,7 @@
     ["JESZCZE RAZ", "AGAIN", {"only": "again"}],
     ["WRÓĆ", "BACK", {"only": "back"}],
     ["Trzymaj się między nabrzeżem a bojami.", "Stay between the quay and the buoys.", {"only": "stay"}],
+    ["Ostatnia prosta", "Home straight", {"only": "home"}],
     ["Miejsce %d/4 · %s\nNajlepsze okrążenie %s", "Place %d/4 · %s\nBest lap %s", {"only": "result"}],
     ["Szymek: Prąd dziś chyba z nami.", "Szymek: I think the current was on our side.", {"only": "szymek"}],
     ["Kamil: Wyschniemy. Kiedyś.", "Kamil: We'll dry off. Eventually.", {"only": "kamil"}],

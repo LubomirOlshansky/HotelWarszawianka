@@ -11,6 +11,12 @@ import struct
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "game/data/river_race.json"
 STEP = 4
+BANK_ORIGIN = (795, -444)
+BANK_ALONG = (-.657, -.754)
+BANK_START = -420
+BANK_END = 1300
+# The retaining wall behind the sloping beach at Bulwary. Match the model's survey.
+RETAINING = [(791.45, -450.9), (652.88, -640.6), (638.6, -654.2)]
 # Reviewed against landmarks/shared.gd BBC_BARGES. The ring and 1.5 m stand-off are the city's.
 BBC = (
     ("Barkas", (705, -562), 42, 10),
@@ -113,7 +119,7 @@ def hulls(city):
         sign = 1 if inside(add(shore, across, 4), ring) else -1
         centre = add(shore, across, sign * (1.5 + width / 2))
         result.append(box(name, "landmarks/shared.gd BBC_BARGES", centre, axis, length / 2, width / 2))
-    ring = points(next(row["p"] for row in city["buildings"] if row.get("name") == "Kaskada"))
+    ring = points(next(row["p"] for row in city["buildings"] if row.get("name") == "Kaskada" and row.get("kind") == "boat"))
     # The rectangular envelope of landmarks/river.gd's rounded hull (_barge_frame).
     candidates = []
     for a, b in zip(ring, ring[1:] + ring[:1]):
@@ -176,10 +182,44 @@ def point_at(path, distance, metres):
     return add(path[i - 1], sub(path[i], path[i - 1]), t)
 
 
+def river_banks(city):
+    """Trace the two outer banks from the mapped polygon, including beneath bridge decks."""
+    along = unit(BANK_ALONG)
+    across = right(along)
+
+    def local(p):
+        delta = sub(p, BANK_ORIGIN)
+        return dot(delta, along), dot(delta, across)
+
+    raw = max((a["p"] for a in city["areas"] if a["k"] == "water"), key=len)
+    ring = [local(p) for p in points(raw)]
+    retaining = [local(p) for p in RETAINING]
+    left, right_bank = [], []
+    for s in range(BANK_START, BANK_END + 1, STEP):
+        hits = [y + (v - y) * (s - x) / (u - x)
+                for (x, y), (u, v) in zip(ring, ring[1:] + ring[:1])
+                if x <= s < u or u <= s < x]
+        if len(hits) < 2:
+            raise ValueError(f"missing Vistula bank profile at {s} m")
+        wall = min(hits)
+        if 0 <= s <= 260:
+            (x, y), (u, v) = retaining[1:] if s > 242 else retaining[:2]
+            surveyed = y + (v - y) * (s - x) / (u - x) + .19
+            wall = wall + (surveyed - wall) * min(1, s / 12, (264 - s) / 12)
+        if not -128.0 < wall < max(hits) < 512.0:
+            raise ValueError(f"Vistula bank profile is outside the texture range at {s} m")
+        origin = add(BANK_ORIGIN, along, s)
+        left.append(add(origin, across, wall))
+        # Inner intersections are islands and harbour arms. Their geometry covers the sheet.
+        right_bank.append(add(origin, across, max(hits)))
+    return left, right_bank
+
+
 def bake():
     water = Water()
     city = json.loads((ROOT / "game/map/centrum.json").read_text())
     moored = hulls(city)
+    left_edge, right_edge = river_banks(city)
     old = json.loads((ROOT / "game/data/boat_race.json").read_text())
     piers = [p for p in old["piers"] if 500 < p[0] < 930 and -900 < p[1] < -420]
     rail = arc((848.4, -472.2), unit((.62, -.78)), 20)
@@ -245,20 +285,32 @@ def bake():
         ["sprat", left_turn + 37.7, 356.94, -1039.46, *heading(left_turn + 37.7)],
         placement("water_tram", tram, 9),
         placement("pontoon", fork, -31),
-        placement("jetty", 593, -8),
+        placement("jetty", 593, 0),
         placement("dredger", 940, 34),
         placement("sandbank", 1258, 15),
         placement("start_pontoon", 23, 19),
     ]
     obstacles = [["water_tram", 12, 3], ["pontoon", 9, 2.5], ["sandbank", 12, 2.5]]
-    prop_boxes = [box(kind, "Puchar Wisły grey fixture", tuple(prop[2:4]), tuple(prop[4:6]), hu, hv)
+    prop_boxes = [box(kind, "Puchar Wisły race fixture", tuple(prop[2:4]), tuple(prop[4:6]), hu, hv)
                   for kind, hu, hv in obstacles for prop in props if prop[0] == kind]
+    bank_along = unit(BANK_ALONG)
+    bank_across = right(bank_along)
+    bank_cuts = [(dot(sub(a, BANK_ORIGIN), bank_across), dot(sub(b, BANK_ORIGIN), bank_across))
+                 for a, b in zip(left_edge, right_edge)]
     for i, p in enumerate(line):
         q = line[(i + 1) % len(line)]
         for j in range(9):
             at = add(p, sub(q, p), j / 8)
             if not water.wet(at):
                 raise ValueError(f"land on centreline at {i * STEP + j / 2:g} m: {at}")
+            relative = sub(at, BANK_ORIGIN)
+            row = (dot(relative, bank_along) - BANK_START) / STEP
+            index = math.floor(row)
+            if not 0 <= index < len(bank_cuts) - 1:
+                raise ValueError(f"centreline beyond the water sheet at {at}")
+            west, east = add(bank_cuts[index], sub(bank_cuts[index + 1], bank_cuts[index]), row - index)
+            if not west < dot(relative, bank_across) < east:
+                raise ValueError(f"centreline crosses the water sheet's bank at {at}")
             for x, z, radius in piers:
                 if math.dist(at, (x, z)) <= radius + 1.5:
                     raise ValueError(f"pier at {i * STEP + j / 2:g} m: {at}, {(x, z)}")
@@ -268,13 +320,16 @@ def bake():
 
     gaps = [["tram", tram, 0, 11], ["fork", fork, -23, 12], ["sand", 1258, 9, 8]]
     crests = [[*sample(s), *heading(s)] for s in (916, 939, 962)]
-    boards = [["right", left_turn - 105], ["right", right_turn - 105], ["fork", fork - 105],
+    boards = [["right", left_turn - 105], ["right", left_turn - 63],
+              ["right", right_turn - 105], ["right", right_turn - 63], ["fork", fork - 105],
               ["fork", tram - 65], ["left", 545], ["fork", 1165]]
     # These intervals are observable steering decisions: changes of line, approach to a marked
     # feature, and the two braking zones. The guard measures the time between them.
     decisions = [35, 115, 208, tram - 65, tram, fork - 105, fork, 545, 593, 685, left_turn - 45,
                  916, 962, 1070, 1165, 1258, 1320, 1430, right_turn - 105, right_turn - 30, right_turn + 25]
     return {"length": length, "step": STEP, "line": line, "piers": piers, "hulls": moored,
+            "bank_frame": [*BANK_ORIGIN, *unit(BANK_ALONG), BANK_START, STEP],
+            "left_edge": left_edge, "right_edge": right_edge,
             "props": props, "gaps": gaps, "crests": crests, "boards": boards, "decisions": sorted(decisions),
             "obstacles": obstacles,
             "hairpins": [[left_turn, left_turn + math.pi * 24, 24], [right_turn, length, 20]],
@@ -289,7 +344,7 @@ def encoded(data):
     rows = []
     for key, value in data.items():
         if isinstance(value, list):
-            values = (json.dumps([rounded(x) for x in row] if isinstance(row, list) else rounded(row),
+            values = (json.dumps([rounded(x) for x in row] if isinstance(row, (list, tuple)) else rounded(row),
                                  ensure_ascii=False) for row in value)
             value_text = "[\n    " + ",\n    ".join(values) + "\n  ]"
         else:

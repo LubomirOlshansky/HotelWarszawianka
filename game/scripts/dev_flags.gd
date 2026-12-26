@@ -346,8 +346,9 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
-## Puchar Wisły, the grey heat (river_race.gd).
+## Puchar Wisły, the test heat (river_race.gd).
 var river_race_flag := ""
+var river_filming := ""
 var river_log := false
 ## The rally stage on Karowa (rally.gd): --rally=go (straight to the start line), =bot (the same, driven by itself), =spot (the car
 ## in the circle in the street, `spot:card` with the offer up), each with `:above` (seen from above), `:at:M` from metre M; =0 (none).
@@ -754,7 +755,13 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append_array(STREET_SAMPLE_FLAGS)
 		expanded.append("--street-report")
 	expanded.append_array(args)
+	var river_laps_next := false
 	for arg in expanded:
+		if river_laps_next:
+			river_laps_next = false
+			if arg.is_valid_int():
+				river_filming += ":laps:" + arg
+				continue
 		if arg == "--traffic-census":
 			traffic_census = true
 		elif arg == "--street-geometry-only":
@@ -1373,6 +1380,12 @@ func parse_with(args: PackedStringArray) -> void:
 			autopilot = autopilot or bus_tour_flag.begins_with("bot")
 		elif arg.begins_with("--river-race="):
 			river_race_flag = arg.trim_prefix("--river-race=")
+		elif arg.begins_with("--from:") or arg.begins_with("--laps:"):
+			river_filming += ":" + arg.trim_prefix("--")
+		elif arg == "--laps":
+			river_laps_next = true
+		elif arg.begins_with("--laps="):
+			river_filming += ":laps:" + arg.trim_prefix("--laps=")
 		elif arg == "--river-log":
 			river_log = true
 		elif arg == "--chairs-log":

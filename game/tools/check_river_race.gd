@@ -3,7 +3,7 @@ extends SceneTree
 ## focus and car handback. The renderer's height equation is checked using the sheet's uniforms.
 
 const Sim := preload("res://scripts/river/river_sim.gd")
-const Art := preload("res://scripts/river/river_grey.gd")
+const View := preload("res://scripts/river/river_view.gd")
 const Scene := preload("res://scripts/river/river_scene.gd")
 const Race := preload("res://scripts/river_race.gd")
 const Eye := preload("res://scripts/eye_view.gd")
@@ -27,6 +27,9 @@ var _origin: Vector2
 var _pixel: float
 var _focus := Vector3.INF
 var _driven := PackedVector2Array()
+var _careful_margin := 0.0
+var _careful_jumps := 0
+var _largest_overlap := 0.0
 
 
 func _initialize() -> void:
@@ -54,11 +57,13 @@ func _run() -> void:
 	_ok(lap >= 1670.0 and lap <= 1710.0, "lap is %.1f m" % lap)
 	var heat := _new_heat()
 	_contacts(heat)
+	_pace(heat)
 	_venue()
 	var results := {}
 	var ranks := {}
 	for style: String in STYLES:
 		results[style] = _play(style, ranks)
+	print("hull contacts: maximum driven overlap %.3f m" % _largest_overlap)
 	await _city(heat)
 	var careful: Sim.Hull = results["careful"]
 	var full: Sim.Hull = results["full"]
@@ -71,6 +76,11 @@ func _run() -> void:
 			_ok(seconds >= 44.0 and seconds <= 52.0, "careful lap %.2f s (want 44–52)" % seconds)
 	for seconds in beginner.laps:
 		_ok(seconds < 62.0, "beginner lap %.2f s (want under 62)" % seconds)
+	if careful.finish_time > 0.0:
+		_ok(careful.near_time / careful.finish_time >= 0.60, "careful near a rival %.1f%% (want 60%%)" % (100.0 * careful.near_time / careful.finish_time))
+		_ok(_careful_margin >= 0.3 and _careful_margin <= 2.0, "careful winning margin %.2f s (want 0.3–2 s)" % _careful_margin)
+		_ok(_careful_jumps == 2, "careful uses the jetty on both laps")
+	_ok(_largest_overlap <= 0.05, "moving race hulls overlapped by %.2f m" % _largest_overlap)
 	if beginner.finish_time > 0.0:
 		_ok(beginner.near_time / beginner.finish_time >= 0.65, "beginner near a rival %.1f%% (want 65%%)" % (100.0 * beginner.near_time / beginner.finish_time))
 	_ok(gaps.gap_count >= 6, "the gaps pilot must pass the three marked gaps on both laps")
@@ -100,12 +110,43 @@ func _wet(p: Vector2) -> bool:
 func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 	var heat := _new_heat(style)
 	var hull := heat.boats[0]
+	var camera := View.new()
+	var pose := Transform3D.IDENTITY
+	var aspect := 16.0 / 9.0
+	heat.seen = func(p: Vector2) -> bool:
+		var v := _camera_pose(camera, heat, 0.0, aspect).affine_inverse() * Vector3(p.x, 0.0, p.y)
+		var width := -v.z * tan(deg_to_rad(camera.lens * 0.5))
+		return v.z < -0.3 and v.z > -140.0 and absf(v.x) <= width * aspect and absf(v.y) <= width
 	var off_water := ""
 	var beyond := ""
 	var last_rank := 0
 	var changes := 0
+	var last_air := 0.0
+	var max_x := 0.0
+	var min_y := 1.0
+	var max_y := 0.0
+	var lowest := 0.0
 	for _frame in 2900:
 		heat.advance(FRAME, Vector3.ZERO)
+		pose = _camera_pose(camera, heat, FRAME, aspect)
+		var viewing := pose.affine_inverse()
+		var centre := viewing * Vector3(hull.pos.x, 0.18 + hull.lift() + heat.ramp_height(hull), hull.pos.y)
+		var stern := hull.pos - hull.forward() * float(Sim.HALF_LENGTH[0])
+		var aft := viewing * Vector3(stern.x, 0.02 + hull.lift(), stern.y)
+		var scale := tan(deg_to_rad(camera.lens * 0.5))
+		max_x = maxf(max_x, absf(centre.x / (-centre.z * scale * aspect) * 0.5))
+		var y := 0.5 - centre.y / (-centre.z * scale) * 0.5
+		min_y = minf(y, min_y)
+		max_y = maxf(y, max_y)
+		lowest = maxf(lowest, 0.5 - aft.y / (-aft.z * scale) * 0.5)
+		if style == "careful" and hull.air_total > 0.8 and hull.air > last_air:
+			_careful_jumps += 1
+			_ok(hull.air_total <= 1.0, "jetty airtime stays in the 0.8–1.0 s window")
+		last_air = hull.air
+		for a in heat.boats.size():
+			for b in range(a + 1, heat.boats.size()):
+				if heat.boats[a].pos.distance_squared_to(heat.boats[b].pos) < 7.6 * 7.6:
+					_largest_overlap = maxf(_largest_overlap, heat.overlap(heat.boats[a], heat.boats[b]))
 		var rank := heat.place(hull)
 		ranks[rank] = true
 		if last_rank != 0 and last_rank != rank:
@@ -122,6 +163,19 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 				beyond = "%s at %.1f m, offset %.2f" % [Sim.KINDS[boat.kind], boat.s, boat.offset]
 		if hull.finish_time > 0.0:
 			break
+	if style == "careful":
+		_ok(max_x <= 0.20 and lowest <= 0.98, "chase framing loses the hull (centre x %.3f, stern y %.3f)" % [max_x, lowest])
+		print("camera: centre x up to %.1f%% from middle, centre y %.1f–%.1f%%, stern y at most %.1f%%" % [max_x * 100, min_y * 100, max_y * 100, lowest * 100])
+		if hull.finish_time > 0.0:
+			for i in 420:
+				heat.advance(FRAME, Vector3.ZERO)
+				for rival: Sim.Hull in heat.boats.slice(1):
+					if rival.finish_time > 0.0:
+						var margin := rival.finish_time - hull.finish_time
+						_careful_margin = margin if _careful_margin == 0.0 else minf(_careful_margin, margin)
+				if _careful_margin != 0.0:
+					break
+			print("careful: winner margin %+.2f s, jetty launches %d" % [_careful_margin, _careful_jumps])
 	_ok(off_water == "", "%s left the river: %s" % [style, off_water])
 	_ok(beyond == "", "%s crossed an edge: %s" % [style, beyond])
 	_ok(hull.laps.size() == 2, "%s finished %d laps, last at %.1f m" % [style, hull.laps.size(), hull.s])
@@ -130,8 +184,40 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 	for seconds in hull.laps:
 		lap_times.append("%.2f" % seconds)
 	print("%-8s  laps %s  longest quiet %.2f s  rival within 40 m %.1f%%  place %d (%d changes)  gaps %d  resets %d" % [
-			style, ", ".join(lap_times), hull.longest_quiet, hull.near_time * 100.0 / heat.time, heat.place(hull), changes, hull.gap_count, hull.resets])
+			style, ", ".join(lap_times), hull.longest_quiet, hull.near_time * 100.0 / (hull.finish_time if hull.finish_time > 0.0 else heat.time), heat.place(hull), changes, hull.gap_count, hull.resets])
+	heat.seen = Callable()
 	return hull
+
+
+func _camera_pose(camera: View, heat: Sim, dt: float, aspect: float) -> Transform3D:
+	var hull := heat.boats[0]
+	var lead := clampf(hull.vel.length() * View.LOOK, 9.0, 34.0)
+	return camera.pose(Vector3(hull.pos.x, 0.19, hull.pos.y), hull.yaw, heat.direction(hull.s + lead), hull.steering,
+			hull.burning > 0.0 and not hull.scraping, hull.lift() + heat.ramp_height(hull), dt, aspect)
+
+
+func _pace(heat: Sim) -> void:
+	var player := heat.boats[0]
+	var rival := heat.boats[1]
+	var base: float = Sim.PACE[1]
+	player.progress = 800.0
+	player.pos = Vector2.ZERO
+	rival.progress = 900.0
+	rival.pos = Vector2(100.0, 0.0)
+	_ok(is_equal_approx(heat._rival_pace(rival), base * 0.88), "an unseen leader can ease up by 12%")
+	rival.progress = 700.0
+	_ok(is_equal_approx(heat._rival_pace(rival), base * 1.12), "an unseen follower can gain 12%")
+	heat.seen = func(_p: Vector2) -> bool: return true
+	_ok(is_equal_approx(heat._rival_pace(rival), base), "a visible rival holds its own pace")
+	heat.seen = Callable()
+	rival.progress = 775.0
+	_ok(is_equal_approx(heat._rival_pace(rival), base), "no pace adjustment within 25 m along the course")
+	rival.progress = 700.0
+	rival.pos = Vector2(25.0, 0.0)
+	_ok(is_equal_approx(heat._rival_pace(rival), base), "no pace adjustment within 25 m across the booms")
+	rival.pos = Vector2(100.0, 0.0)
+	player.progress = heat.length * heat.laps_to_run - 200.0
+	_ok(is_equal_approx(heat._rival_pace(rival), base), "no pace adjustment in the final 200 m")
 
 
 func _city(heat: Sim) -> void:
@@ -220,6 +306,14 @@ func _contacts(heat: Sim) -> void:
 	for row: Array in _data["props"]:
 		if row[0] == "water_tram":
 			_shoot(heat, float(row[1]), Vector2(row[2], row[3]), 3.0, "moored water tram")
+	var stopped := _point_hull(heat, 130.0, 0.0, heat.direction(130.0))
+	heat.time = 3.0
+	heat.recover(stopped)
+	for i in 91:
+		heat.drive(stopped, Vector3(0, 0, 1), false)
+		heat._race(stopped)
+	_ok(stopped.recovering == 0.0 and stopped.resets == 1 and stopped.vel.length() > 0.0,
+			"an idle hull resumes drive after one 1.5 s recovery")
 	var lead := heat.boats[0]
 	var follower := heat.boats[1]
 	for i in [2, 3]:
@@ -233,7 +327,8 @@ func _contacts(heat: Sim) -> void:
 	var separation := lead.pos.distance_squared_to(follower.pos)
 	heat._touches()
 	_ok(lead.bump == 1 and follower.bump == 1 and lead.vel.length() > 34.0 and follower.vel.length() > 39.0
-			and lead.pos.distance_squared_to(follower.pos) > separation, "boat-to-boat contact is a soft push")
+			and lead.pos.distance_squared_to(follower.pos) > separation and heat.overlap(lead, follower) <= 0.01,
+			"boat-to-boat contact is a soft push with no remaining overlap")
 	lead.pos = Vector2(120.0, 120.0)
 	lead.yaw = 0.0
 	lead.vel = Vector2(0.0, 52.0)
@@ -245,6 +340,7 @@ func _contacts(heat: Sim) -> void:
 			lead.pos += lead.vel * Sim.STEP
 			follower.pos += follower.vel * Sim.STEP
 			heat._touches()
+			_ok(heat.overlap(lead, follower) <= 0.01, "no hull overlap during a 52 m/s head-on pass")
 	_ok(absf(lead.pos.x - follower.pos.x) >= 2.0 * Sim.RADIUS and lead.vel.length() >= 51.0 and follower.vel.length() >= 51.0,
 			"two oncoming boats at 52 m/s must pass on opposite sides without losing their drive")
 
@@ -299,7 +395,7 @@ func _venue() -> void:
 	activity.setup_in(ctx)
 	var venues := Venues.new()
 	venues.join("river", activity, "boat")
-	activity._parse("go:bot:beginner:laps:1:from:819.2481")
+	activity._parse("go:still:nohud:bot:beginner:laps:1:from:819.2481")
 	activity.start()
 	var viewed := venues.view(cam, 0.0, FRAME)
 	var scene := activity._scene as Scene
@@ -310,9 +406,10 @@ func _venue() -> void:
 	var hull := scene.sim.boats[0]
 	_ok(viewed and eye.on and venues.sound_mode() == "boat" and cam.projection == Camera3D.PROJECTION_PERSPECTIVE
 			and is_equal_approx(cam.fov, 56.0) and is_equal_approx(cam.far, 140.0), "the river uses the shared Low lens and boat sound")
-	_ok(absf(hull.s - 819.2481) < 0.02 and _focus.is_equal_approx(scene.at(hull)) and _focus.is_equal_approx(car.position),
+	_ok(absf(hull.s - 819.2481) < 0.02 and _focus.is_equal_approx(scene.at(hull, activity._grid)) and _focus.is_equal_approx(car.position),
 			"at the sprat, the streamer and car must follow the player hull")
-	_ok(not car.visible and car.process_mode == Node.PROCESS_MODE_DISABLED and car.collision_mask == 0 and hud.race_view,
+	_ok(hud.status == "" and hud.hint_en == "", ":still hides the first-start instruction")
+	_ok(not car.visible and car.process_mode == Node.PROCESS_MODE_DISABLED and car.collision_mask == 0 and hud.race_view and not hud.visible,
 			"the hidden proxy and race HUD are in effect")
 	_wave_height(scene)
 	activity._grid = 0.0
@@ -327,10 +424,16 @@ func _venue() -> void:
 	activity.recover_player()
 	var clean := scene.sim.point(hull.clean, hull.clean_offset)
 	_ok(hull.pos.is_equal_approx(clean) and is_equal_approx(hull.recovering, 1.5), "recovery uses the last clean point for at most 1.5 s")
+	hull.progress = scene.sim.length - 199.0
+	activity._show_status("0:01")
+	_ok(hud.status == "Ostatnia prosta" and hud.hint_en == "Home straight", "the last 200 m display the home-straight line")
+	scene.sim.time += 4.1
+	activity._show_status("0:05")
+	_ok(hud.status == "" and hud.hint_en == "", "the home-straight line appears once")
 	activity.abort()
 	eye.release(cam, sun)
 	_ok(venues.inside_name() == "" and not eye.on and car.global_transform.is_equal_approx(at) and car.collision_layer == 3
-			and car.collision_mask == 11 and car.visible and car.vel == Vector3(1, 0, 2) and not hud.race_view,
+			and car.collision_mask == 11 and car.visible and car.vel == Vector3(1, 0, 2) and not hud.race_view and hud.visible,
 			"✕ restores the car, HUD and city lens")
 	world.free()
 
@@ -342,6 +445,7 @@ func _wave_height(scene: Scene) -> void:
 	for t: float in [0.0, 1.3, 11.7]:
 		wave.uniforms(material, t)
 		var chop: Vector4 = material.get_shader_parameter("chop")
+		var cross_chop: Vector4 = material.get_shader_parameter("cross_chop")
 		var crest: Vector4 = material.get_shader_parameter("crest")
 		var tub: Vector4 = material.get_shader_parameter("tub")
 		var wake: Vector4 = material.get_shader_parameter("wake")
@@ -354,8 +458,8 @@ func _wave_height(scene: Scene) -> void:
 			probes.append(Vector2(m.x, m.y))
 			probes.append(Vector2(m.x + m.z * 0.8, m.y + m.w * 0.8))
 		for p in probes:
-			var draw := chop.x + chop.y + 0.001 + sin(Vector2(chop.z, 0.22).dot(p) + t * 2.3) * chop.x
-			draw += sin(Vector2(-0.12, chop.w).dot(p) - t * 1.7) * chop.y
+			var draw := chop.x + chop.y + 0.001 + sin(Vector2(chop.z, cross_chop.x).dot(p) + t * cross_chop.z) * chop.x
+			draw += sin(Vector2(cross_chop.y, chop.w).dot(p) + t * cross_chop.w) * chop.y
 			var high := 0.0
 			for m in marks:
 				var d := p - Vector2(m.x, m.y)

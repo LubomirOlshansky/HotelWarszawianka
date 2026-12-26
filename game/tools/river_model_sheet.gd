@@ -6,7 +6,8 @@ const Models := preload("res://scripts/river/river_models.gd")
 const Bank := preload("res://scripts/river/river_bank.gd")
 const Actors := preload("res://scripts/models.gd")
 const BOATS := ["player", "szymek", "kamil", "zdzisiek"]
-const MODELS := BOATS + ["float_piece", "pennant", "left", "right", "fork", "sprat", "jetty", "dredger", "water_tram", "pontoon", "start_pontoon", "sandbank"]
+const SPECTATORS := ["kayak", "yoga", "swan", "family", "punt", "rings", "sail", "patrol"]
+const MODELS := BOATS + SPECTATORS + ["float_piece", "pennant", "pennant_red", "left", "right", "fork", "sprat", "jetty", "dredger", "water_tram", "pontoon", "start_pontoon", "sandbank"]
 const VIEWS := ["back", "side", "front", "quarter"]
 var _camera: Camera3D
 var _vp: SubViewport
@@ -43,7 +44,7 @@ func _run() -> void:
 			quit(1)
 			return
 		_studio()
-	print("name               triangles  surfaces   size X × Y × Z (m)")
+	print("name               peak tris  surfaces   size X × Y × Z (m)")
 	var matches := 0
 	for label: String in MODELS:
 		if not _only.is_empty() and _only != label:
@@ -60,7 +61,11 @@ func _run() -> void:
 			var course := {}
 			if FileAccess.file_exists("res://data/river_race.json"):
 				course = JSON.parse_string(FileAccess.get_file_as_string("res://data/river_race.json"))
-			var bank := Bank.build(course, map.terrain_height(637, -787), map)
+			var survey := Survey.new()
+			var bank := survey._build(course, map.terrain_height(637, -787), map)
+			for issue in survey.issues:
+				_problem(issue)
+			print("crowd by reach ", survey.counts, "  people ", survey._id, "  on steps ", survey.rows)
 			map.free()
 			for reach in bank.get_children():
 				if _only in ["", "bank", str(reach.name)]:
@@ -79,13 +84,15 @@ func _run() -> void:
 func _make(label: String) -> Node3D:
 	if label in BOATS:
 		return Models.boat(label)
-	if label in ["float_piece", "pennant", "left", "right", "fork"]:
+	if label in SPECTATORS or label in ["float_piece", "pennant", "pennant_red", "left", "right", "fork"]:
 		var n := MeshInstance3D.new()
 		n.name = label
 		match label:
 			"float_piece": n.mesh = Models.float_piece()
 			"pennant": n.mesh = Models.pennant()
-			_: n.mesh = Models.board(label)
+			"pennant_red": n.mesh = Models.pennant(1)
+			"left", "right", "fork": n.mesh = Models.board(label)
+			_: n.mesh = Models.spectator_boat(SPECTATORS.find(label))
 		return n
 	return Models.new().call(label)
 
@@ -94,17 +101,32 @@ func _inspect(model: Node3D, bank: bool) -> void:
 	var label := str(model.name)
 	var box := AABB()
 	var tris := 0
+	var peak := 0
 	var surfaces := 0
 	for part: MeshInstance3D in [model] + model.get_children():
 		var m := part.mesh
 		var xf := Transform3D.IDENTITY if part == model else part.transform
 		var bounds := xf * m.get_aabb()
 		box = box.merge(bounds) if surfaces > 0 else bounds
-		surfaces += m.get_surface_count()
+		if not bank or part.visible:
+			surfaces += m.get_surface_count()
 		if m.get_surface_count() != 1 or m.surface_get_material(0) != Actors.material():
 			_problem(label+" needs one shared actor surface per part")
 		var arrays := m.surface_get_arrays(0)
-		tris += Actors.arrays_triangles(arrays)
+		var count := Actors.arrays_triangles(arrays)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for j in range(0, indices.size(), 3):
+			var a := vertices[indices[j]]
+			var ab := vertices[indices[j + 1]] - a
+			var ac := vertices[indices[j + 2]] - a
+			if ab.cross(ac).length_squared() < 1e-12:
+				_problem(label+" collapsed triangle")
+				break
+		if bank and part != model:
+			peak = maxi(peak, count)
+		else:
+			tris += count
 		for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
 			if uv != Vector2(Actors.FIXED, 0):
 				_problem(label+" has a non-fixed material tag")
@@ -113,14 +135,22 @@ func _inspect(model: Node3D, bank: bool) -> void:
 			if not v.is_finite():
 				_problem(label+" has a non-finite vertex")
 				break
+	tris += peak
 	print("%-18s %8d %9d   %6.2f × %5.2f × %6.2f" % [label, tris, surfaces, box.size.x, box.size.y, box.size.z])
 	if label in BOATS:
 		if tris < 1500 or tris > 3000 or not model.has_node("driver") or not model.has_node("flag"):
 			_problem(label+" triangle count or child nodes")
 		if not is_equal_approx(box.position.y, -0.5):
 			_problem(label+" draft")
-	if bank and (tris > 9000 or not model.has_node("people_a") or not model.has_node("people_b")):
+	if bank and (tris > 14000 or not model.has_node("people_a") or not model.has_node("people_b")):
 		_problem(label+" quay budget or crowd nodes")
+	if label in SPECTATORS:
+		if tris < 250 or tris > 600 or surfaces != 1:
+			_problem(label+" spectator budget")
+		if box.size.z < 2.5 or box.size.z > 7 or box.position.y >= 0 or box.end.y <= 0:
+			_problem(label+" length or waterline")
+	if label.begins_with("pennant") and not is_equal_approx(box.end.y, 2.2):
+		_problem(label+" height")
 	if label == "float_piece" and tris >= 60:
 		_problem("Boom over budget")
 	if _vp:
@@ -189,3 +219,84 @@ func _frame(label: String, box: AABB, bank: bool) -> void:
 		center.y = maxf(center.y, box.end.y * 0.47)
 		var radius := maxf(2.45, maxf(box.size.y * 1.94, maxf(box.size.z, box.size.x) * 1.11))
 		_camera.look_at_from_position(center + direction * radius + Vector3.UP * radius * 0.316, center, Vector3.UP)
+
+
+# Observe placement during the same build the sheet measures. Keep test data
+# and the relatively expensive contact queries out of the game.
+class Survey extends Bank:
+	var issues: Array[String] = []
+	var counts: Array[int] = []
+	var rows := 0
+	var hulls: Array[PackedVector2Array] = []
+
+	func _exclude(c: Vector2, axis: Vector2, length: float, width: float) -> void:
+		super(c, axis, length, width)
+		var u := axis.normalized() * length
+		var v := Vector2(-axis.y, axis.x).normalized() * width
+		hulls.append(PackedVector2Array([c - u - v, c - u + v, c + u + v, c + u - v]))
+
+	func _reach(i: int, start: int, end: int) -> Node3D:
+		var before := _id
+		var reach := super(i, start, end)
+		counts.append(_id - before)
+		for mesh in [_stone] + _figures:
+			for point: Vector3 in mesh.pos:
+				var delta := Vector2(point.x, point.z) - START
+				var s := clampf(delta.dot(ALONG), 0, 860)
+				if delta.dot(OUT) > minf(_edge[floori(s)], _edge[ceili(s)]):
+					issues.append("quay crosses lane or mooring at %.2f" % s)
+					return reach
+		for point in _stone.pos:
+			for hull in hulls:
+				if Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), hull):
+					issues.append("quay inside hull at "+str(point))
+					return reach
+		return reach
+
+	func _group(s: int, count: int, kind: String) -> void:
+		var before := _id
+		var seated := rows
+		super(s, count, kind)
+		if _id - before != count or count < 6 or count > 12:
+			issues.append("missing group at %d" % s)
+		if kind == "steps" and rows == seated:
+			issues.append("missing step row at %d" % s)
+
+	func _person(frame: Transform3D, action: String, seated := false, row := false) -> void:
+		var first := PackedInt32Array()
+		for pose in _figures:
+			first.append(pose.pos.size())
+		super(frame, action, seated, row)
+		for i in _figures.size():
+			var count := (_figures[i].pos.size() - first[i]) / 3
+			if count < 90 or count > 130:
+				issues.append("person %d has %d triangles" % [_id, count])
+		if row:
+			rows += 1
+		for side: float in [-1, 1]:
+			var p := frame * Vector3(side * 0.112, 0, 0)
+			var xz := Vector2(p.x, p.z)
+			if not _open(_distance(xz), 0.52):
+				issues.append("spectator behind hull at "+str(p))
+			if not _supported(p, row):
+				issues.append("unsupported spectator at "+str(p))
+
+	func _supported(p: Vector3, row: bool) -> bool:
+		var xz := Vector2(p.x, p.z)
+		if row:
+			for sk: Dictionary in _map._sunk:
+				if sk.get("style") != "seats" or not Geometry2D.is_point_in_polygon(xz, sk.ring):
+					continue
+				var run: Vector2 = sk.b - sk.a
+				var k := floori((xz - sk.a).dot(run) * sk.rows / run.length_squared())
+				if k >= 0 and k < sk.rows and absf(lerpf(sk.ha, sk.hb, float(k) / sk.rows) - _water - p.y) < 0.001:
+					return true
+			return false
+		# Cast down onto the actual stage or coping triangles.
+		for i in range(0, _stone.pos.size(), 3):
+			if _stone.nrm[i].y < 0.9 or absf(_stone.pos[i].x - p.x) > 6:
+				continue
+			var hit = Geometry3D.ray_intersects_triangle(p + Y * 0.03, -Y, _stone.pos[i], _stone.pos[i + 1], _stone.pos[i + 2])
+			if hit != null and absf(hit.y - p.y) < 0.03:
+				return true
+		return false

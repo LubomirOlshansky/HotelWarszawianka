@@ -4,11 +4,16 @@ extends RefCounted
 const Boats := preload("res://scripts/river/river_model_boats.gd")
 const Parts := preload("res://scripts/river/river_model_parts.gd")
 const Fleet := preload("res://scripts/river/river_model_fleet.gd")
+const Spectators := preload("res://scripts/river/river_model_spectators.gd")
 const Marks := preload("res://scripts/river/river_model_marks.gd")
 
 
 static func boat(kind: String) -> Node3D:
 	return Boats.new().build(kind)
+
+
+static func spectator_boat(i: int) -> Mesh:
+	return Spectators.new().build(i)
 
 
 static func float_piece() -> Mesh:
@@ -24,30 +29,35 @@ static func float_piece() -> Mesh:
 	return m.finish()
 
 
-static func pennant() -> Mesh:
+static func pennant(i: int = 0) -> Mesh:
 	var m := Parts.new()
-	m.beam(Vector3.UP * 0.2, Vector3.UP * 1.66, 0.048, m.INK)
+	m.beam(Vector3.ZERO, Vector3.UP * 2.2, 0.052, m.INK)
 	for s: float in [-1, 1]:
-		m.t(Vector3.UP * 1.64, Vector3.UP * 1.12, Vector3(0.87, 1.42, 0.19), m.RED, Vector3.BACK * s)
+		m.t(Vector3.UP * 2.2, Vector3.UP * 1.4, Vector3(0.8, 1.86, 0.12),
+			m.WHITE if i % 2 == 0 else m.RED, Vector3.BACK * s)
 	return m.finish()
 
 
 static func board(kind: String) -> Mesh:
 	var m := Parts.new()
 	m.b(Vector3(0, 0.09, 0.34), Vector3(4.1, 0.48, 1.88), m.RED)
-	m.b(Vector3(0, 2.21, 0), Vector3(3.6, 3.6, 0.145), m.WOOD)
-	m.panel(Vector3(0, 2.21, -0.08), Vector3.RIGHT * 1.8, Vector3.UP * 1.8, m.WHITE, Vector3.FORWARD)
-	m.panel(Vector3(0, 2.21, -0.09), Vector3.RIGHT * 1.68, Vector3.UP * 1.68, m.INK, Vector3.FORWARD)
+	m.b(Vector3(0, 2.21, 0), Vector3(3.6, 3.6, 0.145), m.WHITE)
 	for s: float in [-1, 1]:
-		m.beam(Vector3(s, 0.3, 0.14), Vector3(s, 3.93, 0.14), 0.129, m.ROPE)
-		m.beam(Vector3(s, 0.3, 1.21), Vector3(s, 2.63, 0.16), 0.124, m.WOOD)
-		var sign_dir := s if kind == "fork" else (1.0 if kind == "left" else -1.0)
-		var center := Vector3(0.793 * s, 2.21, -0.105)
-		var tip := center + Vector3.RIGHT * 0.73 * sign_dir
-		var stroke := Vector3.LEFT * sign_dir * 0.67
-		for dy: float in [-1, 1]:
-			var end := center + Vector3(-0.053 * sign_dir, dy * 1.365, 0)
-			m.q(tip, tip + stroke, end + stroke, end, m.GOLD, Vector3.FORWARD)
+		# Keep the stays on the edges so both faces are legible.
+		m.beam(Vector3(s * 1.75, 0.3, 1.21), Vector3(s * 1.75, 2.63, 0.072), 0.093, m.WOOD)
+		m.beam(Vector3(s, 0.3, 0), Vector3(s, 0.43, 0), 0.125, m.STEEL)
+	for face: float in [-1, 1]:
+		var n := Vector3.BACK * face
+		var right := Vector3.RIGHT * face
+		m.panel(Vector3.UP * 2.21 + n * 0.085, right * 1.68, Vector3.UP * 1.68, Color.BLACK, n)
+		for s: float in [-1, 1]:
+			var direction := s if kind == "fork" else (-1.0 if kind == "left" else 1.0)
+			var center := Vector3.UP * 2.21 + n * 0.105 + right * s * 0.793
+			var tip := center + right * 0.73 * direction
+			var stroke := -right * direction * 0.67
+			for dy: float in [-1, 1]:
+				var end := center - right * 0.053 * direction + Vector3.UP * dy * 1.365
+				m.q(tip, tip + stroke, end + stroke, end, Color("#ffffad"), n)
 	return m.finish()
 
 

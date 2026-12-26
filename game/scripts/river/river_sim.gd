@@ -13,7 +13,17 @@ const GRIP := 24.0
 const YAW_RATE := 1.9
 const RADIUS := 1.35
 const KINDS := ["player", "szymek", "kamil", "zdzisiek"]
-const PACE := [1.0, 0.98, 1.01, 0.97]
+const PACE := [1.0, 0.994, 1.025, 0.94]
+const CLOSE := 25.0
+const HOME := 200.0
+const PACE_ADJUST := 0.12
+## Local fore/aft centres and radii follow each model's beam and transom.
+const CONTACT := [
+	[Vector2(-1.79, 1.62), Vector2(0.49, 1.57), Vector2(2.22, 0.91)],
+	[Vector2(-2.01, 1.69), Vector2(0.29, 1.67), Vector2(2.17, 1.16)],
+	[Vector2(-0.77, 0.99), Vector2(0.67, 0.98)],
+	[Vector2(-1.83, 1.72), Vector2(0.38, 1.70), Vector2(2.04, 1.39)],
+]
 const HALF_LENGTH := [3.1, 3.3, 1.6, 3.4]
 
 class Hull:
@@ -40,6 +50,8 @@ class Hull:
 	var air := 0.0
 	var air_total := 0.0
 	var air_lift := 0.0
+	var launch_height := 0.0
+	var steering := 0.0
 	var stuck := 0.0
 	var backwards := 0.0
 	var recovering := 0.0
@@ -61,7 +73,7 @@ class Hull:
 		return Vector2(sin(yaw), cos(yaw))
 
 	func lift() -> float:
-		return sin(PI * air / air_total) * air_lift if air > 0.0 else 0.0
+		return sin(PI * air / air_total) * air_lift + launch_height * air / air_total if air > 0.0 else 0.0
 
 class Segment:
 	var a: Vector2
@@ -89,6 +101,7 @@ var _points := PackedVector2Array()
 var _curves := PackedFloat32Array()
 var _boxes: Array[PackedFloat32Array] = []
 var _finishers := 0
+var _jetty := Vector4.ZERO
 var _boost_pending := false
 
 
@@ -100,6 +113,9 @@ func setup(course: Dictionary, laps: int, from: float, style := "", seed_value :
 	driver = style
 	_rng.seed = seed_value
 	waves.setup(course["crests"])
+	for prop: Array in course["props"]:
+		if prop[0] == "jetty":
+			_jetty = Vector4(prop[2], prop[3], prop[4], prop[5])
 	var rows: Array = course["line"]
 	for row: Array in rows:
 		_points.append(Vector2(row[0], row[1]))
@@ -137,8 +153,10 @@ func setup(course: Dictionary, laps: int, from: float, style := "", seed_value :
 		var grid: Array = course["grid"][[2, 0, 1, 3][i]]
 		hull.kind = i
 		hull.place = [3, 1, 2, 4][i]
-		hull.progress = float(grid[0])
-		hull.clean = from + hull.progress + (-float(course["grid"][2][0]) if exact_start else 0.0)
+		hull.progress = fposmod(from, length) + float(grid[0])
+		if exact_start:
+			hull.progress -= float(course["grid"][2][0])
+		hull.clean = hull.progress
 		hull.s = fposmod(hull.clean, length)
 		hull.offset = float(grid[1])
 		hull.segment = index_at(hull.s)
@@ -208,33 +226,38 @@ func step(controls: Vector3, boost_pressed: bool) -> void:
 	for hull in boats:
 		var input := controls
 		var boost := boost_pressed
-		if hull.kind != 0 or driver != "":
-			input = pilot(hull, driver if hull.kind == 0 else "rival")
-			boost = _pilot_boost(hull, input)
 		var pace := _rival_pace(hull)
+		if hull.kind != 0 or driver != "":
+			input = pilot(hull, driver if hull.kind == 0 else "rival", pace)
+			boost = _pilot_boost(hull, input)
 		drive(hull, input, boost, pace)
-	_touches()
+	var bumped := _touches()
+	for sweep in 5 if bumped else 1:
+		# Course edges and neighbouring hulls can both constrain the same boat.
+		for hull in boats:
+			track(hull)
+			_edges(hull)
+			track(hull)
+		if not bumped or sweep == 4 or not _touches(false):
+			break
 	for hull in boats:
-		# A soft boat-to-boat separation can press a hull into the boom.
-		track(hull)
-		_edges(hull)
-		track(hull)
 		_race(hull)
 	waves.set_tub(boats[3].pos, boats[3].forward(), boats[3].vel.length())
 	_measure()
 
 
 func _rival_pace(hull: Hull) -> float:
-	if hull.kind == 0:
-		return 1.0
-	if hull.progress > length * laps_to_run - 300.0:
-		return PACE[hull.kind]
-	var gap := hull.progress - boats[0].progress
-	if gap < -40.0:
-		return PACE[hull.kind] * (1.0 + minf(0.06, (-gap - 40.0) * 0.002))
-	if gap > 40.0 and (not seen.is_valid() or not bool(seen.call(hull.pos))):
-		return PACE[hull.kind] * (1.0 - minf(0.08, (gap - 40.0) * 0.004))
-	return PACE[hull.kind]
+	var base: float = PACE[hull.kind]
+	var player := boats[0]
+	var home := length * laps_to_run - HOME
+	if hull.kind == 0 or maxf(player.progress, hull.progress) >= home:
+		return base
+	var gap := hull.progress - player.progress
+	if absf(gap) <= CLOSE or hull.pos.distance_squared_to(player.pos) <= CLOSE * CLOSE:
+		return base
+	if seen.is_valid() and bool(seen.call(hull.pos)):
+		return base
+	return base * (1.0 - signf(gap) * PACE_ADJUST * smoothstep(CLOSE, 66.0, absf(gap)))
 
 
 ## Aim the bow at the line without snapping its velocity to the new heading. Water can turn the
@@ -250,8 +273,8 @@ func drive(hull: Hull, input: Vector3, boost: bool, pace := 1.0) -> void:
 	hull.wash = maxf(0.0, hull.wash - STEP)
 	var speed := hull.vel.length()
 	var airborne := hull.air > 0.0
-	var steer := clampf(input.x, -1.0, 1.0)
-	hull.yaw += steer * YAW_RATE * (0.22 if airborne else 1.0) * clampf(speed / 12.0, 0.55, 1.0) * STEP
+	hull.steering = clampf(input.x, -1.0, 1.0)
+	hull.yaw += hull.steering * YAW_RATE * (0.22 if airborne else 1.0) * clampf(speed / 12.0, 0.55, 1.0) * STEP
 	if speed > 5.0:
 		var slip := wrapf(hull.yaw - angle(hull.vel), -PI, PI)
 		hull.yaw -= slip - clampf(slip, -0.62, 0.62)
@@ -350,57 +373,98 @@ func _hit(hull: Hull, normal: Vector2, depth: float, solid: bool, quay: bool, ru
 		if not rubbing:
 			hull.impacts += 1
 		if not quay and slow_water(hull.s, hull.offset):
-			hull.wash = 1.97
+			hull.wash = 2.18
 	elif not rubbing:
 		hull.vel *= 0.92
 	else:
 		hull.vel *= 0.994
 
 
-## Two overlapping capsules trade a bounded side push, leaving each boat's drive under its own input.
-func _touches() -> void:
+## Solve the deepest circle contact first. Head-on boats separate sideways so a hit
+## never cancels their throttle. The positional correction takes effect this step.
+func _touches(apply_impulse := true) -> bool:
+	var touched := false
 	for a in boats.size():
 		for b in range(a + 1, boats.size()):
 			var one := boats[a]
 			var two := boats[b]
-			if one.recovering > 0.0 or two.recovering > 0.0 or one.pos.distance_squared_to(two.pos) > 49.0:
+			if one.recovering > 0.0 or two.recovering > 0.0 or one.pos.distance_squared_to(two.pos) > 7.6 * 7.6:
 				continue
-			var u := one.forward() * (float(HALF_LENGTH[a]) - RADIUS)
-			var v := two.forward() * (float(HALF_LENGTH[b]) - RADIUS)
-			var delta := two.pos - one.pos
-			var separation := delta
-			for end: Vector2 in [one.pos - u, one.pos + u]:
-				var to := Geometry2D.get_closest_point_to_segment(end, two.pos - v, two.pos + v) - end
-				if to.length_squared() < separation.length_squared():
-					separation = to
-			for end: Vector2 in [two.pos - v, two.pos + v]:
-				var to := end - Geometry2D.get_closest_point_to_segment(end, one.pos - u, one.pos + u)
-				if to.length_squared() < separation.length_squared():
-					separation = to
-			var overlap := 2.0 * RADIUS - separation.length()
-			if overlap <= 0.0:
+			var side := Vector2(-one.forward().y, one.forward().x)
+			var head_on := one.forward().dot(two.forward()) < -0.5 and one.vel.distance_squared_to(two.vel) > 40.0 * 40.0
+			if (two.pos - one.pos).dot(side) < 0.0:
+				side = -side
+			var contact := _contact(one, two, side, head_on)
+			if contact == Vector2.ZERO:
 				continue
-			var normal := separation.normalized() if separation != Vector2.ZERO else Vector2(-one.forward().y, one.forward().x)
-			var push := normal * minf(0.08, overlap * 0.19)
-			if one.vel.distance_squared_to(two.vel) > 40.0 * 40.0:
-				# At closing speed use the side of the nearer lane. A longitudinal shove
-				# would leave the hulls on the same line when their centres cross.
-				var side := Vector2(-one.forward().y, one.forward().x)
-				push = side * (-1.0 if delta.dot(side) < 0.0 else 1.0) * minf(0.65, overlap * 0.55)
-			one.pos -= push
-			two.pos += push
-			one.vel = (one.vel - push * 1.4).limit_length(TOP + BOOST)
-			two.vel = (two.vel + push * 1.4).limit_length(TOP + BOOST)
-			one.bump += 1
-			two.bump += 1
+			touched = true
+			if apply_impulse:
+				var normal := contact.normalized()
+				var closing := maxf(0.0, (one.vel - two.vel).dot(normal))
+				var impulse := normal * minf(closing * 0.30, 2.0)
+				one.vel = (one.vel - impulse).limit_length(TOP + BOOST)
+				two.vel = (two.vel + impulse).limit_length(TOP + BOOST)
+				one.bump += 1
+				two.bump += 1
+				if closing > 9.0 or head_on:
+					one.impacts += 1
+					two.impacts += 1
+			for pass_index in 4:
+				if contact.length_squared() < 0.000001:
+					break
+				one.pos -= contact * 0.5
+				two.pos += contact * 0.5
+				contact = _contact(one, two, side, head_on)
+	return touched
 
 
-func _jump(hull: Hull, duration: float, lift: float, clean: bool) -> void:
+func _contact(one: Hull, two: Hull, side: Vector2, head_on: bool) -> Vector2:
+	var forward := one.forward()
+	var other := two.forward()
+	var centre := two.pos - one.pos
+	var correction := Vector2.ZERO
+	var deepest := 0.0
+	for a: Vector2 in CONTACT[one.kind]:
+		for b: Vector2 in CONTACT[two.kind]:
+			var delta := centre + other * b.x - forward * a.x
+			var reach := a.y + b.y
+			var distance_squared := delta.length_squared()
+			if distance_squared >= reach * reach:
+				continue
+			var distance := sqrt(distance_squared)
+			var depth := reach - distance
+			var normal := delta / distance if distance > 0.001 else side
+			if head_on:
+				var width := delta.dot(side)
+				depth = sqrt(maxf(0.0, reach * reach - (distance_squared - width * width))) - width
+				normal = side
+			if depth > deepest:
+				deepest = depth
+				correction = normal * (depth + 0.004)
+	return correction
+
+
+func overlap(one: Hull, two: Hull) -> float:
+	return maxf(0.0, _contact(one, two, Vector2.RIGHT, false).length() - 0.004)
+
+
+func _jump(hull: Hull, duration: float, lift: float, clean: bool, launch := 0.0) -> void:
 	hull.air = duration
 	hull.air_total = duration
 	hull.air_lift = lift
+	hull.launch_height = launch
 	if clean:
 		hull.energy = minf(200.0, hull.energy + 50.0)
+
+
+## The wooden deck rises over its last nine metres. The launch plane is at the lip.
+func ramp_height(hull: Hull) -> float:
+	if hull.jetty or hull.air > 0.0:
+		return 0.0
+	var delta := hull.pos - Vector2(_jetty.x, _jetty.y)
+	var forward := Vector2(_jetty.z, _jetty.w)
+	var along := delta.dot(forward)
+	return clampf((along + 3.0) * 0.16, 0.0, 1.12) * float(along < 4.8 and absf(forward.cross(delta)) < 2.7)
 
 
 func _features(hull: Hull) -> void:
@@ -420,9 +484,10 @@ func _features(hull: Hull) -> void:
 	if hull.air > 0.0 or hull.vel.length() < 21.0:
 		return
 	var straight := hull.forward().dot(direction(hull.s)) > 0.94
-	if not hull.jetty and absf(hull.s - 593.0) < 1.2 and absf(hull.offset + 8.0) < 3.0:
+	if straight and ramp_height(hull) >= 1.06:
 		hull.jetty = true
-		_jump(hull, 1.0, 1.3, straight)
+		_jump(hull, 0.9, 1.52, true, 1.06)
+		return
 	for i in waves.marks.size():
 		if (hull.crest_bits & (1 << i)) == 0 and waves.crest_factor(hull.pos, waves.crest_mark(i, time)) > 0.53:
 			hull.crest_bits |= 1 << i
@@ -450,7 +515,7 @@ func _features(hull: Hull) -> void:
 
 
 func _race(hull: Hull) -> void:
-	if hull.finish_time > 0.0:
+	if hull.finish_time > 0.0 or hull.recovering > 0.0:
 		return
 	var ahead := hull.forward().dot(direction(hull.s))
 	hull.stuck = hull.stuck + STEP if hull.vel.length() < 2.0 and time > 2.0 else 0.0
@@ -529,7 +594,7 @@ func _measure() -> void:
 
 ## The bot only chooses an aim point, gas and brake. The beginner sees the same controls 18
 ## steps late and chooses the easy spans. The full-gas driver keeps the wheel and leaves the brake.
-func pilot(hull: Hull, style: String) -> Vector3:
+func pilot(hull: Hull, style: String, pace := 1.0) -> Vector3:
 	var speed := hull.vel.length()
 	var beginner := style == "beginner"
 	var ahead := clampf(speed * (0.63 if beginner else 0.36), 10.0 if beginner else 7.0, 26.0 if beginner else 17.0)
@@ -551,24 +616,24 @@ func pilot(hull: Hull, style: String) -> Vector3:
 			continue
 		var weight := 1.0 - smoothstep(19.0, 80.0 if gap[0] == "tram" else 62.0, absf(to_gap))
 		target_offset = lerpf(target_offset, line, weight)
-	if (style == "gaps" or hull.kind == 2) and absf(aim_s - 593.0) < 25.0:
-		target_offset = lerpf(-8.0, target_offset, smoothstep(4.0, 25.0, absf(aim_s - 593.0)))
-	if beginner or hull.kind == 3:
+
+	if beginner or hull.kind == 3 or style == "careful":
+		var bend_line := -6.0 if hull.kind == 3 else (3.0 if beginner else 0.72)
 		for bend: Array in data["hairpins"]:
 			var distance := absf(wrapf(aim_s - (float(bend[0]) + float(bend[1])) * 0.5, -length * 0.5, length * 0.5))
 			var weight := 1.0 - smoothstep(14.0, 49.0, distance)
-			target_offset = lerpf(target_offset, 3.0 if beginner else -6.0, weight)
+			target_offset = lerpf(target_offset, bend_line, weight)
 	var aim := (point(aim_s, target_offset) - hull.pos).normalized()
 	var error := wrapf(angle(aim) - hull.yaw, -PI, PI)
 	var steer := clampf(error * (1.45 if beginner else 3.4), -1.0, 1.0)
 	if style == "full":
 		return Vector3(steer, 0.0, 1.0)
-	var target := TOP + (BOOST if hull.burning > 0.0 else 0.0)
+	var target := (TOP + (BOOST if hull.burning > 0.0 else 0.0)) * pace
 	var planning_brake := 13.8 if beginner else 14.0
 	for scan in range(0, 89, 8):
 		var index := index_at(hull.s + scan + (3.0 if beginner else 1.0))
 		var curve := maxf(_curves[index], 0.001)
-		var corner := sqrt((23.5 if beginner else (19.5 if hull.kind == 3 else 24.0)) / curve)
+		var corner := sqrt((23.5 if beginner else (18.0 if hull.kind == 3 else 24.0)) / curve)
 		target = minf(target, sqrt(corner * corner + 2.0 * planning_brake * float(scan)))
 	var tight_fork := (style == "gaps" or (style == "rival" and hull.kind == 2)) and absf(hull.s - float(data["gaps"][1][1])) < 62.0
 	if tight_fork:

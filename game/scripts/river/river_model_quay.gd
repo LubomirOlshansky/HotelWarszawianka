@@ -135,3 +135,78 @@ func bike(ink: Color) -> void:
 	b(seat + Y * 0.063, Vector3(0.308, 0.11, 0.151), INK)
 	beam(bar, bar + Y * 0.186, 0.048, METAL)
 	beam(bar + Y * 0.186 - Z * 0.243, bar + Y * 0.186 + Z * 0.243, 0.053, IRON)
+
+
+func banner(words: String, ink: Color) -> void:
+	var unit := minf(0.104, 6.7 / Letters.width(words))
+	var mid := Vector3(0, -0.624, 0.198)
+	var half := Letters.width(words) * unit * 0.5 + 0.26
+	panel(mid, X * half, Y * 0.467, ink, Z)
+	lettering(words, mid + Z * 0.022, X, Y, unit, WHITE)
+	for s: float in SIDES:
+		var end := mid + X * s * half
+		beam(end - Y * 0.46, end + Y * 0.46, 0.056, ROPE)
+		beam(end + Y * 0.46, end + Y * 0.65 - Z * 0.28, 0.052, ROPE)
+
+
+func festoon(a: Vector3, end: Vector3) -> void:
+	# Seat each mast on the wall, even where the two ends differ in height.
+	var count := ceili(a.distance_to(end) / 0.99)
+	for mast: Vector3 in [a, end]:
+		beam(mast - Y * 0.18, mast + Y * 4.94, 0.117, STEEL)
+		beam(mast + Y * 3.76, mast + Y * 3.76 + Z * 1.71, 0.098, WOOD)
+	for line in 2:
+		var last := Vector3.ZERO
+		for i in count + 1:
+			var f := float(i) / count
+			var p := a.lerp(end, f) + Vector3(0, 4.89 - 1.13 * line - 2.78 * f * (1 - f), line * 1.67)
+			if i > 0:
+				beam(last, p, 0.044, INK)
+				if line == 0:
+					b(p - Y * 0.144, Vector3(0.182, 0.289, 0.182), GOLD if i % 2 else WHITE)
+				else:
+					for s: float in SIDES:
+						t(last, p, (last + p) * 0.5 - Y * 0.653 + Z * 0.164, [SEA, GOLD, RED, WHITE][i % 4], s * Z)
+			last = p
+
+
+func chairs() -> void:
+	for i in 6:
+		var p := Vector3(0.052 * sin(i * 4), i * 0.143 + 0.065, 0)
+		b(p, Vector3(1.84, 0.065, 0.624), RED if i % 2 else WHITE)
+		for s: float in SIDES:
+			var rail := p + Z * s * 0.318
+			beam(rail - X, rail + X, 0.093, WOOD)
+			beam(rail - X * 0.78, rail + X * 0.78 + Y * 0.12, 0.076, ROPE)
+
+
+func coffee() -> void:
+	var base := xform
+	bike(RED)
+	xform = base.translated_local(X * 1.249)
+	b(Y * 0.715, Vector3(1.137, 0.883, 0.794), SEA)
+	b(Y * 1.182, Vector3(1.313, 0.096, 0.857), ROPE)
+	lettering("KAWA", Y * 0.792 + Z * 0.409, X, Y, 0.042, WHITE)
+	for s: float in SIDES:
+		beam(X * s * 0.518 + Y, Vector3(0.518 * s, 2.21, 0), 0.061, METAL)
+		ring(Vector3(0.147, 0.292, 0.413 * s), Z * s, 0.292, 0.221, INK, 10)
+		pipe(Vector3(0.283 * s, 1.21, 0), Vector3(0.283 * s, 1.67, 0), 0.142, METAL, 6)
+	b(Y * 2.214, Vector3(1.92, 0.131, 1.38), RED)
+	for j in 7:
+		b(Vector3(j * 0.269 - 0.807, 2.093, 0.656), Vector3(0.269, 0.253, 0.095), WHITE if j % 2 else RED)
+	xform = base
+
+
+func stage() -> void:
+	b(Y * 0.217, Vector3(5.34, 0.492, 1.22), IRON)
+	b(Y * 0.526, Vector3(5.38, 0.126, 1.26), WOOD)
+	for s: float in SIDES:
+		var p := X * 2.258 * s
+		beam(p, p + Y * 3.61, 0.096, METAL)
+		b(p + Y * 1.265, Vector3(0.772, 1.373, 0.83), INK)
+		for h: float in [0.93, 1.55]:
+			ring(p + Y * h + Z * 0.42, Z, 0.283, 0.21, STEEL, 10)
+	b(Y * 3.55, Vector3(5.73, 0.21, 1.87), GOLD)
+	b(Vector3(0, 1.05, 0.395), Vector3(1.49, 0.92, 0.42), SEA)
+	for s: float in SIDES:
+		disk(Vector3(s * 0.398, 1.52, 0.398), Y, 0.184, INK)

@@ -219,8 +219,13 @@ func officials() -> Node3D:
 	var result := node("start_pontoon")
 	var flag := Parts.new()
 	flag.beam(-Y * 0.21, Y * 1.321, 0.045, WOOD)
-	flag.b(Vector3(0.588, 0.945, 0), Vector3(1.2, 0.74, 0.048), RED)
-	flag.b(Vector3(0.588, 1.131, 0), Vector3(1.202, 0.37, 0.051), WHITE)
+	for col in 6:
+		var a := Vector3(0.2 * col, 0.54 - 0.012 * col, sin(col * 1.5) * 0.082)
+		var end := Vector3(0.2 * (col + 1), 0.54 - 0.012 * (col + 1), sin((col + 1) * 1.5) * 0.082)
+		for row in 4:
+			var dye := Color.WHITE if (row + col) % 2 else Color.BLACK
+			for face: float in SIDES:
+				flag.panel((a + end) * 0.5 + Y * (row + 0.5) * 0.19, (end - a) * 0.5, Y * 0.095, dye, Z * face)
 	var cloth := flag.node("flag", hand)
 	cloth.rotation.z = -0.41
 	result.add_child(cloth)

@@ -2,12 +2,9 @@ extends RefCounted
 ## One static mesh and one visible crowd frame per reach. World XZ, local y=0 at water.
 ## For lap two replace people_a/people_b with stand on the steps.
 const Shared := preload("res://scripts/landmarks/shared.gd")
-const QuayParts := preload("res://scripts/river/river_model_parts.gd")
 const Quay := preload("res://scripts/river/river_model_quay.gd")
 const People := preload("res://scripts/river/river_model_people.gd")
-const X := Vector3.RIGHT
 const Y := Vector3.UP
-const Z := Vector3.BACK
 # Survey distances along the quay (the racing line winds past the moorings).
 const START := Vector2(795, -444)
 const ALONG := Vector2(-0.657, -0.754) / sqrt(0.657 * 0.657 + 0.754 * 0.754)
@@ -16,16 +13,28 @@ const CUTS := [0, 120, 245, 370, 490, 615, 735, 860]
 const STEP := 4
 const BS_LOW := -20.3
 const LOWER := -21.9
-const RAIL := [35, 110, 148, 219, 281, 318, 387, 412, 435, 470, 569, 654, 676, 730, 790, 829]
-const LAMPS := [18, 73, 119, 163, 202, 231, 270, 307, 356, 384, 447, 501, 537, 578, 618, 664, 697, 743, 786, 836]
-const SIDES := [-1.0, 1.0]
+# Survey metres, number of spectators, support. At the steps the two rows
+# share one group. The remaining groups use the stone coping at the water.
+const GROUPS := [
+	[[15, 10, "rail"], [26, 12, "steps"], [39, 9, "sit"], [51, 12, "steps"]],
+	[[203, 12, "steps"], [210, 8, "sit"], [221, 10, "rail"], [234, 12, "steps"]],
+	[[253, 11, "rail"], [276, 9, "sit"], [291, 12, "steps"], [363, 10, "rail"]],
+	[[379, 11, "rail"], [391, 12, "steps"], [409, 10, "sit"], [452, 11, "rail"]],
+	[[505, 11, "rail"], [524, 10, "sit"], [577, 11, "rail"], [600, 12, "steps"]],
+	[[625, 12, "steps"], [642, 10, "sit"], [681, 12, "rail"], [717, 11, "sit"]],
+	[[748, 10, "rail"], [777, 9, "sit"], [808, 12, "rail"], [842, 11, "sit"]],
+]
+const BANNERS := [[26, "BEZ FAL"], [221, "TU BYŁO SUCHO"], [253, "WODA MOKRA"],
+	[379, "CISZEJ"], [505, "RYBY ŚPIĄ"], [681, "NIE CHLAPAĆ"], [808, "JESZCZE RAZ"]]
+const STRINGS := [[20, 47], [205, 230], [268, 303], [386, 417], [500, 532], [688, 710], [782, 829]]
+const PARASOLS := [51, 233, 296, 395, 590, 699, 764, 826]
+const LAMPS := [10, 55, 198, 239, 263, 304, 372, 401, 442, 463, 498, 534, 568, 609, 618, 659, 694, 731, 742, 789, 835]
 var _map: Node
 var _water: float
 var _wall := PackedVector3Array()
 var _edge := PackedFloat32Array()
-var _has_edge := false
-var _boats: Array[Dictionary] = []
-var _seats: Array[Array] = []
+var _hulls: Array = []
+var _blocked: Array[Vector2] = []
 var _stone: Quay
 var _figures: Array[People]
 var _id := 0
@@ -53,9 +62,9 @@ func _build(course: Dictionary, water_y: float, map: Node) -> Node3D:
 		data = map.data
 	var ring := Shared.bbc_river_of(data)
 	_lane(course)
-	_survey(ring)
-	_moorings(data, ring)
-	_rows()
+	_hulls = course.get("hulls", [])
+	_moorings(course, data)
+	_survey(ring, course)
 	var bank := Node3D.new()
 	bank.name = "river_bank"
 	bank.position.y = water_y
@@ -71,7 +80,7 @@ func _lane(course: Dictionary) -> void:
 	_edge.resize(862)
 	_edge.fill(INF)
 	var points := PackedVector2Array()
-	for row in course.get("left_edge", []):
+	for row in course.get("left_edge", []) if not course.has("bank_frame") else []:
 		points.append(row if row is Vector2 else Vector2(row[0], row[1]))
 	if points.is_empty():
 		var line = course.get("line", course.get("samples", []))
@@ -102,67 +111,46 @@ func _lane(course: Dictionary) -> void:
 		for j in range(maxi(0, ceili(lo)), mini(_edge.size(), floori(hi) + 1)):
 			var cross := (a.lerp(end, (j - lo) / (hi - lo)) - START).dot(OUT)
 			_edge[j] = minf(_edge[j], cross - 0.12)
-			_has_edge = true
 
 
-## Leave room for overhanging fittings too (in particular the net and sail lamps).
-## Vertices of a shared edge always take the same correction in every pose.
-func _clear_lane(m: QuayParts) -> void:
-	if not _has_edge:
-		return
-	for i in m.pos.size():
-		var v := m.pos[i]
-		var p := Vector2(v.x, v.z) - START
-		var s := clampf(p.dot(ALONG), 0, 860)
-		var limit := minf(_edge[floori(s)], _edge[ceili(s)])
-		var over := p.dot(OUT) - limit
-		if over > 0:
-			m.pos[i] -= _at(OUT, 0) * over
-
-
-func _survey(ring: PackedVector2Array) -> void:
-	# The distance texture's texels are two metres wide. Refine its contour with the
-	# mapped shoreline, and with the known retaining wall behind the sloping BS beach.
-	var shore := PackedVector2Array()
-	for p in ring:
-		if absf((p - START).dot(OUT)) < 65 and _distance(p) > -50 and _distance(p) < 950:
-			shore.append(p)
+func _survey(ring: PackedVector2Array, course: Dictionary) -> void:
+	var frame: Array = course.get("bank_frame", [])
+	var profile: Array = course.get("left_edge", []) if not frame.is_empty() else []
 	for j in range(0, 865, STEP):
 		var origin := START + ALONG * j
-		var lo := -58.0
-		var hi := 61.0
-		for k in 10:
-			var mid := (lo + hi) * 0.5
-			var v := origin + OUT * mid
-			if _map.shore_distance(v.x, v.y) > 0.8:
-				hi = mid
-			else:
-				lo = mid
-		var point := origin + OUT * hi
-		for k in range(1, shore.size()):
-			var hit = Geometry2D.segment_intersects_segment(point - OUT * 3, point + OUT * 3, shore[k - 1], shore[k])
-			if hit != null:
-				point = hit + OUT * 0.16
-				break
+		var point := origin
+		if not profile.is_empty():
+			var row: Array = profile[roundi((j - float(frame[4])) / float(frame[5]))]
+			point = Vector2(row[0], row[1])
+		else:
+			# Model sheets without the baked profile can use the original mapped shore.
+			for k in ring.size():
+				var hit: Variant = Geometry2D.segment_intersects_segment(origin - OUT * 62, origin + OUT * 62,
+						ring[k - 1], ring[k])
+				if hit is Vector2:
+					point = hit
+					break
 		var sample := point - OUT * 0.82
 		var h: float = _map.ground_height(sample.x, sample.y)
 		if h > _water + 5 and _map.has_method("terrain_height"):
 			h = _map.terrain_height(sample.x, sample.y)
 		if j <= 260:
-			var a := Vector2(791.45, -450.9)
-			var end := Vector2(652.88, -640.6)
-			if j > 242:
-				a = end
-				end = Vector2(638.6, -654.2)
-			point = a.lerp(end, (j - _distance(a)) / (_distance(end) - _distance(a))) + OUT * 0.19
 			h = BS_LOW + 0.21
-		elif j >= 264 and j <= 312 and h > BS_LOW - 0.3:
+		elif j <= 312 and h > BS_LOW - 0.3:
 			h = BS_LOW + 0.195
 		else:
 			h = maxf(LOWER + 0.04, clampf(h + 0.046, _water + 1.19, _water + 1.54))
-		var limit := _edge[mini(j, 861)] - 0.65
-		point -= OUT * maxf((point - START).dot(OUT) - limit, 0.0)
 		_wall.append(_at(point, h - _water))
+
+
+## The course's surveyed envelopes include the smaller boats at the Syrenka steps.
+func _inside_mooring(point: Vector3, margin := 0.0) -> bool:
+	for row: Array in _hulls:
+		var v := Vector2(point.x - float(row[2]), point.z - float(row[3]))
+		var along := Vector2(row[4], row[5])
+		if absf(along.dot(v)) < float(row[6]) + margin and absf(along.cross(v)) < float(row[7]) + margin:
+			return true
+	return false
 
 
 func _point(s: float) -> Vector3:
@@ -177,31 +165,24 @@ func _frame(s: float, back := 0.0) -> Transform3D:
 	return Transform3D(Basis(d.normalized(), Y, n), _point(s) - n * back)
 
 
-func _mooring(c: Vector2, normal: Vector2, half: Vector2, key: String, sand := false) -> void:
-	var u := Vector2(normal.y, -normal.x)
-	var low := _water
-	if _map.has_method("terrain_height"):
-		low = _map.terrain_height(c.x, c.y)
-		for s: float in SIDES:
-			for v: float in SIDES:
-				var p := c + u * s * half.x + normal * v * half.y
-				low = minf(low, _map.terrain_height(p.x, p.y))
-	if key == "syrenka":
-		low = -23.1  # _bs_hull has a fixed datum
-	var f := Transform3D(Basis(_at(u), Y, _at(normal)), _at(c, low - _water + Shared.BARGE_FREEBOARD + (0.12 if sand else 0.0)))
-	_boats.append({"frame": f, "half": half, "s": _distance(c), "key": key})
+# Project each oriented hull rectangle onto the survey line. Reserve the whole
+# interval, including its shadow on shore, even for items above the deckhouse.
+func _exclude(c: Vector2, axis: Vector2, length: float, width: float) -> void:
+	var u := axis.normalized()
+	var span := absf(ALONG.dot(u)) * length + absf(OUT.dot(u)) * width + 0.85
+	var interval := Vector2(_distance(c) - span, _distance(c) + span)
+	_blocked.append(interval)
+	var depth := absf(OUT.dot(u)) * length + absf(ALONG.dot(u)) * width
+	var near := (c - START).dot(OUT) - depth
+	for j in range(maxi(0, floori(interval.x)), mini(_edge.size(), ceili(interval.y) + 1)):
+		_edge[j] = minf(_edge[j], near + 0.75)
 
 
-func _moorings(data: Dictionary, ring: PackedVector2Array) -> void:
-	for key: String in Shared.BBC_BARGES:
-		if key in Shared.BBC_GONE:
-			continue
-		var style: Dictionary = Shared.BBC_BARGES[key]
-		var sh := Shared.bbc_shore_in(ring, style.at)
-		if sh.is_empty():
-			continue
-		var half := Vector2(style.len, style.wid) * 0.5
-		_mooring(sh[0] + sh[2] * (half.y + 1.5), sh[2], half, key, style.get("sand", false))
+func _moorings(course: Dictionary, data: Dictionary) -> void:
+	for row: Array in course.get("hulls", []):
+		_exclude(Vector2(row[2], row[3]), Vector2(row[4], row[5]), row[6], row[7])
+	# There are two Kaskadas in the city. Include the riverside outline even
+	# when the course generator has picked the namesake apartment building.
 	for site in data.get("landmarks", []):
 		if site.get("name", "") != "Kaskada":
 			continue
@@ -211,29 +192,14 @@ func _moorings(data: Dictionary, ring: PackedVector2Array) -> void:
 		if poly.size() < 3 or poly[0].x < 700:
 			continue
 		var f := Shared._barge_frame(poly)
-		var n: Vector2 = f[2]
-		_mooring(f[0], n if n.dot(OUT) > 0 else -n, Vector2(f[3], f[4]), "kaskadka")
-	# Outer of the two white Syrenka boats (_bs_boats).
-	var normal := Vector2(0.8075, -0.5899).normalized()
-	var c := Vector2(656, -616.5) + Vector2(0.5899, 0.8075) * 33.8 + normal * 32.6
-	_mooring(c, normal, Vector2(10, 2.5), "syrenka")
+		_exclude(f[0], f[1], f[3], f[4])
 
 
-func _rows() -> void:
-	if not "_sunk" in _map:
-		return
-	for sk: Dictionary in _map._sunk:
-		if sk.key not in ["schodki_wisla", "schodki_wisla_w", "bs_s_rows", "bs_w_rows"]:
-			continue
-		var steps := str(sk.key).begins_with("schodki")
-		var plan := Shared.schodki_plan(sk)
-		var n: Vector2 = sk.a.direction_to(sk.b)
-		var dx := (sk.a as Vector2).distance_to(sk.b) / float(sk.rows)
-		for seat: Array in plan.seats:
-			var p: Vector2 = seat[0] + n * (dx * 0.38 - 0.135)
-			var top := lerpf(sk.ha, sk.hb, float(seat[2]) / sk.rows)
-			var f := Transform3D(Basis(Y, seat[1] + PI), _at(p, top - _water))
-			_seats.append([_distance(p), f, steps, seat[3]])
+func _open(s: float, radius: float) -> bool:
+	for interval in _blocked:
+		if s + radius > interval.x and s - radius < interval.y:
+			return false
+	return true
 
 
 func _person(frame: Transform3D, action: String, seated := false, row := false) -> void:
@@ -242,11 +208,63 @@ func _person(frame: Transform3D, action: String, seated := false, row := false) 
 		_figures[beat].person(frame, _id, action, beat, seated, row)
 
 
+# Use the same tread planes and clipped runs as the city's _schodki_band.
+# The ride height is a ramp, so sampling it directly would bury their feet.
+func _steps(s: int, count: int) -> bool:
+	if not "_sunk" in _map:
+		return false
+	var cuts := Shared.schodki_cuts()
+	var seats: Array[Transform3D] = []
+	for sk: Dictionary in _map._sunk:
+		if sk.key not in ["schodki_wisla", "schodki_wisla_w", "bs_s_rows", "bs_m_rows", "bs_w_rows"]:
+			continue
+		var f := Shared._schodki_frame(sk.ring, sk.a, sk.b)
+		var normal: Vector2 = f.d
+		var along: Vector2 = -f.side
+		var basis := Basis(_at(along), Y, _at(normal))
+		var per_row := count / 2
+		seats.clear()
+		for k: int in [int(sk.rows) - 3, int(sk.rows) - 1]:
+			var lip: Vector2 = sk.a + normal * ((k + 1.0) * f.reach / sk.rows - 0.195)
+			var mid := lip + along * ((s - _distance(lip)) / along.dot(ALONG))
+			var spread := along * (per_row * 0.412)
+			var line := PackedVector2Array([mid - spread, mid + spread])
+			var runs := Shared._schodki_runs(line, sk.ring, cuts)
+			if runs.size() != 1 or runs[0][0].distance_to(runs[0][1]) < spread.length() * 1.99:
+				break
+			var top := lerpf(sk.ha, sk.hb, float(k) / sk.rows)
+			for j in per_row:
+				var p := mid + along * (j - (per_row - 1) * 0.5) * 0.79
+				seats.append(Transform3D(basis, _at(p, top - _water)))
+		if seats.size() == count:
+			for seat in seats:
+				_person(seat, "wave" if _id % 3 == 0 else "watch", true, true)
+			return true
+	return false
+
+
+func _group(s: int, count: int, kind: String) -> void:
+	if not _open(s, count * 0.42 + 0.5):
+		return
+	if kind == "steps" and _steps(s, count):
+		return
+	var sit := kind == "sit"
+	if not sit:
+		_stone.xform = _frame(s, 0.205)
+		_stone.rails(count * 0.81)
+	for j in count:
+		var at := s + (j - (count - 1) * 0.5) * 0.81
+		var frame := _frame(at, 0.048 if sit else 0.715)
+		var action: String = ["wave", "lean", "phone", "watch", "lean", "towel", "lean"][(s + j) % 7]
+		if sit and action == "lean":
+			action = "watch"
+		_person(frame, action, sit)
+
+
 func _reach(i: int, start: int, end: int) -> Node3D:
 	_stone = Quay.new()
 	_figures = [People.new(), People.new()]
-	var steps := start < 641 and end > 441
-	if steps:
+	if start < 641 and end > 441:
 		_figures.append(People.new())
 	var s := start
 	while s < end:
@@ -254,136 +272,73 @@ func _reach(i: int, start: int, end: int) -> Node3D:
 		_stone.courses(_point(s), _point(stop), s / STEP)
 		s = stop
 	_fittings(i, start, end)
-	for v in _boats:
-		if v.s >= start and v.s < end:
-			_barge(v)
-	_life(start, end)
-	# Keep groups together and distribute them across treads. Limit includes even
-	# the two hidden meshes, so changing pose never breaks the triangle budget.
-	var seats: Array = []
-	for seat in _seats:
-		if seat[0] >= start and seat[0] < end:
-			seats.append(seat)
-	seats.sort_custom(func(a, b):
-		if a[2] != b[2]:
-			return a[2]  # first fill the Schodki in the mixed reach under the bridge
-		return (int(a[3]) * 37) % 173 < (int(b[3]) * 37) % 173
-	)
-	for seat in seats:
-		var total := _stone.pos.size()
-		for people in _figures:
-			total += people.pos.size()
-		if total / 3 > 8820:
-			break
-		_person(seat[1], "wave" if _id % 5 == 0 else "watch", true, true)
-	_clear_lane(_stone)
-	for frame in _figures:
-		_clear_lane(frame)
-	var label := "quay_%03d" % start
-	var reach := _stone.node(label)
+	for group: Array in GROUPS[i]:
+		_group(group[0], group[1], group[2])
+	# The moored hulls stand against the quay: no wall is drawn inside one.
+	for k in range(0, _stone.pos.size(), 3):
+		if _inside_mooring((_stone.pos[k] + _stone.pos[k + 1] + _stone.pos[k + 2]) / 3.0, 0.12):
+			_stone.solid[k / 3] = 0
+	var reach := _stone.node("quay_%03d" % start)
+	reach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for beat in _figures.size():
 		var people := _figures[beat].node(["people_a", "people_b", "stand"][beat])
 		people.visible = beat == 0
+		people.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		reach.add_child(people)
 	return reach
 
 
 func _fittings(i: int, start: int, end: int) -> void:
-	for s: int in RAIL:
-		if s >= start and s < end:
-			_stone.xform = _frame(s, 0.313)
-			_stone.rails(11.5)
-			if s in [148, 387, 412, 435, 676, 790]:
-				_stone.xform = _frame(s + 3, 0.139)
-				_stone.bike(_stone.RED if s % 2 else _stone.SEA)
-	if start <= 569 and end > 569:
-		_stone.xform = _frame(569, 0.215)
-		_stone.b(Y * 0.602, Vector3(7.283, 0.945, 0.048), _stone.SEA)
-		_stone.lettering("TU BYŁO SUCHO", Y * 0.602 + Z * 0.032, X, Y, 0.094, _stone.WHITE)
+	var sign_row: Array = BANNERS[i]
+	if _open(sign_row[0], 3.7):
+		_stone.xform = _frame(sign_row[0])
+		_stone.banner(sign_row[1], _stone.SEA if i % 2 else Color("#ad3020"))
+	var a: int = STRINGS[i][0]
+	var stop: int = STRINGS[i][1]
+	var mid := (a + stop) * 0.5
+	if _open(mid, mid - a):
+		_stone.xform = _frame(mid, 0.454)
+		var local := _stone.xform.affine_inverse()
+		_stone.festoon(local * _frame(a, 0.51).origin, local * _frame(stop, 0.51).origin)
 	for s: int in LAMPS:
-		if s >= start and s < end:
+		if s >= start and s < end and _open(s, 0.74):
 			_stone.xform = _frame(s, 0.52)
 			_stone.lamp()
-	for s in [start + 9, end - 26]:
-		_stone.xform = _frame(s)
-		_stone.ladder(_stone.xform.origin.y)
-	for j in 6:
-		var s := start + 15.0 + 17.5 * j
-		_stone.xform = _frame(s)
-		_stone.hanger(j % 3 == i % 3, _stone.xform.origin.y)
-	_stone.xform = _frame(start + 57, 0.32)
-	_stone.rescue()
-	_stone.xform = _frame(end - 8, 0.674)
-	_stone.planter()
-	for s: int in [133, 164, 207, 213, 223, 273, 299, 350, 703, 712, 771, 823]:
-		if s >= start and s < end:
-			_stone.xform = _frame(s, 0.82)
-			_stone.parasol(s)
-
-
-func _barge(v: Dictionary) -> void:
-	var f: Transform3D = v.frame
-	var half: Vector2 = v.half
-	var party: bool = v.key in ["barka_barkas", "kaskadka"]
-	_stone.xform = Transform3D.IDENTITY
-	for s: float in SIDES:
-		var p := f * Vector3(s * (half.x - 1.23), 0.11, -half.y + 0.86)
-		var wall := _frame(_distance(Vector2(p.x, p.z)) + s * 6, 0.202).origin
-		_stone.rope(wall + Y * 0.234, p, 0.485, 0.087)
-		_stone.beam(wall - Y * 0.076, wall + Y * 0.349, 0.233, _stone.IRON)
-		_stone.b(wall + Y * 0.357, Vector3(0.452, 0.101, 0.389), _stone.STEEL)
-	# Local +X is downstream. The BBC hall extents are measured from that end.
-	var side := -1.0 if v.key in ["barka_wirek", "barka_zanurzenie"] else 1.0
-	var spot := f.translated_local(Vector3((half.x - 3.16) * side, 0, half.y - 0.79))
-	if party:
-		_stone.xform = spot
-		_stone.b(Vector3(0, 0.512, 0.249), Vector3(1.493, 0.99, 0.424), _stone.INK)
-		for s: float in SIDES:
-			_stone.disk(Vector3(s * 0.403, 1.013, 0.266), Y, 0.184, _stone.METAL)
-		_person(spot.translated_local(-Z * 0.292), "dj")
-		for j in range(1, 6):
-			_person(spot.translated_local(-X * side * (0.534 + j * 0.77)), "dance")
-		for beat in _figures.size():
-			var people := _figures[beat]
-			people.xform = spot
-			for j in 6:
-				var sag := sin(PI * j / 5.0)
-				var p := Vector3(-side * j, 2.74 - 0.43 * sag, 0.073 + beat * 0.153 * sag)
-				people.b(p, Vector3.ONE * 0.146, people.GOLD if j % 2 else people.WHITE)
-				if j > 0:
-					var prev := sin(PI * (j - 1) / 5.0)
-					people.beam(p, Vector3(-side * (j - 1), 2.74 - 0.43 * prev, 0.073 + beat * 0.153 * prev), 0.026, people.INK)
-		for x: float in [0, -side * 5]:
-			_stone.beam(X * x, X * x + Y * 2.75, 0.069, _stone.IRON)
-	elif v.key == "barka_kalmar":
-		for j in 4:
-			var seat := spot.translated_local(-X * j * 1.412 - Z * 0.62)
-			_stone.xform = seat
-			_stone.b(Y * 0.32, Vector3(0.728, 0.113, 1.29), _stone.WHITE, Basis(X, 0.198))
-			_stone.b(Y * 0.669 - Z * 0.471, Vector3(0.728, 0.764, 0.108), _stone.SEA, Basis(X, -0.412))
-			_person(seat.translated_local(Y * 0.39), "drink", true)
-	else:
-		for j in 3:
-			_person(spot.translated_local(-X * side * j * 0.891), ["wave", "phone", "watch"][j])
-
-
-func _life(start: int, end: int) -> void:
-	for group: Array in [[28, "wave"], [33, "phone"], [52, "couple"], [104, "watch"], [115, "wave"],
-			[142, "phone"], [157, "couple"], [184, "run"], [204, "drink"], [216, "wave"], [226, "run"],
-			[255, "phone"], [276, "couple"], [291, "accordion"], [304, "watch"], [319, "wave"], [348, "phone"],
-			[374, "drink"], [386, "phone"], [409, "phone"], [414, "wave"], [431, "phone"], [439, "watch"], [457, "watch"],
-			[498, "wave"], [521, "towel"], [523, "wave"], [547, "phone"], [568, "wave"], [587, "wave"], [590, "towel"],
-			[627, "wave"], [644, "net"], [661, "phone"], [680, "drink"], [692, "watch"], [711, "wave"], [727, "phone"],
-			[748, "couple"], [765, "net"], [789, "wave"], [808, "watch"], [818, "phone"], [844, "couple"]]:
-		var s: int = group[0]
-		if s < start or s >= end:
+	for s: int in PARASOLS:
+		if s >= start and s < end and _open(s, 3.89):
+			for shift: float in [-1.94, 1.94]:
+				_stone.xform = _frame(s + shift, 0.76)
+				_stone.parasol(s)
+	for s: int in [32, 215, 283, 425, 515, 661, 796]:
+		if s < start or s >= end or not _open(s, 3):
 			continue
-		var action: String = group[1]
-		var sit := action in ["watch", "couple"]
-		var frame := _frame(s, 0.071 if sit else (0.316 if action == "net" else 0.74))
-		if action == "couple":
-			_id += _id % 2 + 1
-			_person(frame, "couple", true)
-			_person(frame.translated_local(X * 0.563), "couple", true)
+		_stone.xform = _frame(s, 0.51)
+		if s in [32, 425]:
+			_stone.stage()
+			_person(_frame(s, 0.72).translated_local(Y * 0.589), "dj")
+			for side: float in [-1, 1]:
+				_person(_stone.xform.translated_local(Vector3(side * 1.29, 0.589, 0)), "dance")
+		elif s in [215, 515, 796]:
+			_stone.coffee()
 		else:
-			_person(frame, action, sit)
+			_stone.chairs()
+	for s: int in [9, 45, 200, 228, 260, 289, 388, 444, 511, 584, 653, 708, 756, 833]:
+		if s >= start and s < end and _open(s, 0.55):
+			_stone.xform = _frame(s)
+			_stone.ladder(_stone.xform.origin.y)
+	for j in 8:
+		var s := start + 6.0 + 14.5 * j
+		for group: Array in GROUPS[i]:
+			if group[2] == "sit" and absf(group[0] - s) < group[1] * 0.41 + 0.65:
+				s = group[0] - group[1] * 0.41 - 0.78
+		if _open(s, 0.65) and absf(s - sign_row[0]) > 4.1:
+			_stone.xform = _frame(s)
+			_stone.hanger(j % 3 == i % 3, _stone.xform.origin.y)
+	for s: int in [266, 434, 571, 730, 816]:
+		if s >= start and s < end and _open(s, 1.21):
+			_stone.xform = _frame(s, 0.57)
+			_stone.planter()
+	for s: int in [57, 244, 307, 437, 587, 725, 857]:
+		if s >= start and s < end and _open(s, 0.7):
+			_stone.xform = _frame(s, 0.32)
+			_stone.rescue()

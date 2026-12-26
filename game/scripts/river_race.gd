@@ -13,6 +13,7 @@ const SIM := "res://scripts/river/river_sim.gd"
 const SCENE := "res://scripts/river/river_scene.gd"
 const VIEW := "res://scripts/river/river_view.gd"
 const COUNT := 3.0
+const HOME := 200.0
 
 var _world: Node3D
 var _driver_car: CharacterBody3D
@@ -43,6 +44,10 @@ var _bridge := false
 var _train_lap := -1
 var _crowd_lap := -1
 var _once := false
+var _still := false
+var _nohud := false
+var _home_shown := false
+var _home_until := 0.0
 var _steering := 0.0
 var _veil: ColorRect
 
@@ -63,7 +68,7 @@ func install(ctx: GameCtx) -> bool:
 	_lens = ctx.venue_lens
 	_seen = ctx.seen
 	if ctx.flags != null:
-		_parse(str(ctx.flags.river_race_flag))
+		_parse(str(ctx.flags.river_race_flag) + str(ctx.flags.river_filming))
 		log_on = bool(ctx.flags.river_log)
 	return true
 
@@ -99,6 +104,10 @@ func _parse(flag: String) -> void:
 	var i := int(parts[0] == "go")
 	while i < parts.size():
 		match parts[i]:
+			"still":
+				_still = true
+			"nohud":
+				_nohud = true
 			"bot":
 				_bot = "careful"
 				if i + 1 < parts.size() and parts[i + 1] in ["careful", "full", "beginner"]:
@@ -109,7 +118,7 @@ func _parse(flag: String) -> void:
 					i += 1
 					_laps = maxi(1, int(parts[i]))
 			"from":
-				if i + 1 < parts.size() and parts[i + 1].is_valid_float():
+				if i + 1 < parts.size() and parts[i + 1].is_valid_float() and is_finite(float(parts[i + 1])):
 					i += 1
 					_from = float(parts[i])
 		i += 1
@@ -153,8 +162,12 @@ func _begin() -> void:
 	_bridge = false
 	_train_lap = -1
 	_crowd_lap = -1
+	_home_shown = false
+	_home_until = 0.0
 	_steering = 0.0
 	hud.race_view = true
+	if _nohud:
+		hud.hide()
 	hud.capture_nitro_taps = true
 	hud.consume_nitro_taps()
 	hud.hide_pill()
@@ -174,7 +187,8 @@ func _park_car() -> void:
 			"mask": _driver_car.collision_mask, "process": _driver_car.process_mode,
 			"visible": _driver_car.visible, "interpolation": _driver_car.physics_interpolation_mode,
 			"vel": _driver_car.vel, "velocity": _driver_car.velocity, "forward": _driver_car.forward_speed,
-			"nitro": _driver_car.nitro_hold, "race_view": hud.race_view, "nitro_taps": hud.capture_nitro_taps}
+			"nitro": _driver_car.nitro_hold, "race_view": hud.race_view, "nitro_taps": hud.capture_nitro_taps,
+			"hud_visible": hud.visible}
 	_driver_car.visible = false
 	_driver_car.process_mode = Node.PROCESS_MODE_DISABLED
 	_driver_car.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -274,12 +288,18 @@ func _feedback(hull: RefCounted) -> void:
 func _show_status(count: String) -> void:
 	var hull: RefCounted = _sim.boats[0]
 	var lap: int = mini(hull.laps.size() + 1, _laps)
-	var tip: Array = _words("stay") if not _once and _sim.time < 4.0 else ["", ""]
+	var tip: Array = _words("stay") if not _still and not _once and _sim.time < 4.0 else ["", ""]
+	var left: float = _sim.length * _laps - hull.progress
+	if _grid == 0.0 and not _home_shown and left <= HOME and left > 0.0:
+		_home_shown = true
+		_home_until = _sim.time + 4.0
+	if _home_shown and _sim.time < _home_until:
+		tip = _words("home")
 	if _sim.time >= 4.0:
 		_once = true
 	var name_words := _words("name")
 	status("%s · %d/%d" % [Lang.pick(name_words[0], name_words[1]), lap, _laps], count, "", tip, 0.0, colour,
-			Lang.place_badge(_sim.place(hull), 4), {}, true)
+			Lang.place_badge(_sim.place(hull), 4), {}, true, {"urgent": _home_shown and _sim.time < _home_until})
 
 
 static func _clock(seconds: float) -> String:
@@ -327,11 +347,14 @@ func view(cam: Camera3D, _pitch: float, dt: float) -> bool:
 	if not inside():
 		return false
 	var hull: RefCounted = _sim.boats[0]
-	var at := _proxy()
+	_proxy()
 	var p: Vector2 = hull.pos
-	var aim: Vector2 = _sim.point(float(hull.s) + float(hull.vel.length()) * float(_view.LOOK), float(hull.offset)) - p
+	var lead := clampf(float(hull.vel.length()) * float(_view.LOOK), 9.0, 34.0)
+	var aim: Vector2 = _sim.direction(float(hull.s) + lead)
+	var at := Vector3(p.x, _scene.water_y + 0.19, p.y)
+	var viewport := cam.get_viewport().get_visible_rect().size
 	var burning: bool = hull.burning > 0.0 and not hull.scraping
-	var pose: Transform3D = _view.pose(at, hull.yaw, aim if aim.length_squared() > 0.0001 else hull.forward(), _steering, burning, dt)
+	var pose: Transform3D = _view.pose(at, hull.yaw, aim if aim.length_squared() > 0.0001 else hull.forward(), float(hull.steering), burning, float(hull.lift()) + float(_sim.ramp_height(hull)), dt, viewport.aspect())
 	_lens.call(cam, pose, float(_view.lens))
 	_scene.frame(pose.origin, dt, _grid)
 	hud.set_nitro(true, float(hull.energy) / 100.0, 2, burning)
@@ -340,7 +363,7 @@ func view(cam: Camera3D, _pitch: float, dt: float) -> bool:
 
 func _proxy() -> Vector3:
 	var hull: RefCounted = _sim.boats[0]
-	var at: Vector3 = _scene.at(hull)
+	var at: Vector3 = _scene.at(hull, _grid)
 	var v: Vector2 = hull.vel
 	_driver_car.global_position = at
 	_driver_car.rotation.y = float(hull.yaw) + PI
@@ -387,6 +410,7 @@ func _ended() -> void:
 		_driver_car.nitro_hold = _parked["nitro"]
 		_driver_car.reset_physics_interpolation()
 		if is_instance_valid(hud):
+			hud.visible = bool(_parked["hud_visible"])
 			hud.race_view = bool(_parked["race_view"])
 			hud.capture_nitro_taps = bool(_parked["nitro_taps"])
 			hud.consume_nitro_taps()

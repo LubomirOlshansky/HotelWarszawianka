@@ -3,7 +3,8 @@ extends RefCounted
 ## Crest uniforms hold the moving centre and its unit direction, so both readers use the same phase.
 
 ## A 1 mm minimum keeps the opaque sheet over the existing flat river at the same datum.
-const CHOP := Vector4(0.034, 0.024, 0.43, 0.68)
+const CHOP := Vector4(0.097, 0.078, 0.79, 0.96)
+const CROSS := Vector4(0.26, -0.34, 3.7, -2.9)
 const CREST := Vector4(0.55, 2.8, 30.0, 1.35)
 const TUB := Vector4(0.36, 9.0, 4.0, 28.0)
 
@@ -43,8 +44,8 @@ func tub_factor(p: Vector2) -> float:
 
 
 func height(x: float, z: float, t: float) -> float:
-	var chop := CHOP.x + CHOP.y + 0.001 + sin(x * CHOP.z + z * 0.22 + t * 2.3) * CHOP.x
-	chop += sin(z * CHOP.w - x * 0.12 - t * 1.7) * CHOP.y
+	var chop := CHOP.x + CHOP.y + 0.001 + sin(x * CHOP.z + z * CROSS.x + t * CROSS.z) * CHOP.x
+	chop += sin(z * CHOP.w + x * CROSS.y + t * CROSS.w) * CHOP.y
 	var p := Vector2(x, z)
 	var lift := 0.0
 	for i in marks.size():
@@ -55,6 +56,7 @@ func height(x: float, z: float, t: float) -> float:
 ## The shader reads the same amplitudes and wavelengths as the hull.
 func configure(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("chop", CHOP)
+	material.set_shader_parameter("cross_chop", CROSS)
 	material.set_shader_parameter("crest", CREST)
 	material.set_shader_parameter("tub", TUB)
 
