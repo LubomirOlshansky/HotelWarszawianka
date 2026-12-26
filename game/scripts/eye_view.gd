@@ -124,12 +124,10 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
 ## `map`: map_builder.gd, for the decks overhead (null: none).
 func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
-	on = true
-	_far_shadow = sun.directional_shadow_max_distance
-	sun.directional_shadow_max_distance = float(Tiers.value(quality, "lens_shadow"))
-	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_lens(cam, sun, quality)
 	var high := mode == FollowCamera.VIEW_HIGH
-	cam.far = float(Tiers.value(quality, "lens_sight")) if high else SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
+	if not high:
+		cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
 	if high and map != null:
 		if _asked % DECK_EVERY == 0:
 			_low = _low_deck(map, car.global_position, yaw)
@@ -141,6 +139,24 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 		_place_inside(cam, car, fast)
 	else:
 		_place_behind(cam, car, yaw, fast, high, dt)
+
+
+## A venue places its own pose on the same lens the city uses. Its car is a proxy, with no cabin.
+func venue_lens(cam: Camera3D, sun: DirectionalLight3D, quality: int, pose: Transform3D, fov: float) -> void:
+	_mode = FollowCamera.VIEW_CHASE
+	_light(null)
+	_lens(cam, sun, quality)
+	cam.near = 0.3
+	cam.fov = fov
+	cam.global_transform = pose
+
+
+func _lens(cam: Camera3D, sun: DirectionalLight3D, quality: int) -> void:
+	on = true
+	_far_shadow = sun.directional_shadow_max_distance
+	sun.directional_shadow_max_distance = float(Tiers.value(quality, "lens_shadow"))
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.far = float(Tiers.value(quality, "lens_sight"))
 
 
 ## The trees and street lamps between the camera behind the car and the car go whole (foliage.gdshader and
