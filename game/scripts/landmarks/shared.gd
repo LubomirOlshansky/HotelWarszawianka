@@ -701,6 +701,10 @@ const FL_BRICK := Color("#7a493d")
 ## faces (red tile, or silver zinc), `wall` (optional) the colour of its walls. F's Krakowskie above
 ## check, 2026-12-13, against 3D Tiles. map_builder.gd `_paint_zones`.
 const PAINT_ZONES := [
+	# The slate-blue house beside the Jezuicka passage, retained as a mapped building.
+	{"roof": "#b5553c", "wall": "#7f8dab", "ring": [Vector2(-683.7, -1715.6), Vector2(-686.1, -1713.8),
+		Vector2(-687.3, -1715.6), Vector2(-688.6, -1717.5), Vector2(-686.0, -1719.2), Vector2(-684.9, -1717.5),
+		Vector2(-684.2, -1716.4)]},
 	# the courtyard block behind the Res Sacra Miser church: cream walls, red tile
 	{"roof": "#b5553c", "wall": "#e4d6aa", "ring": [Vector2(-635.7, -1240.6), Vector2(-638.4, -1248.9), Vector2(-632.7, -1250.6),
 		Vector2(-596.7, -1262.7), Vector2(-593.3, -1254.0), Vector2(-586.5, -1248.0), Vector2(-583.9, -1240.6),

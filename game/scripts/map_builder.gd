@@ -15876,7 +15876,7 @@ const RYNEK_PASTELS := ["#e3b560", "#dd9a85", "#a9c2a0", "#9bbdd0", "#ecc5c0", "
 ## The unnamed houses behind the square that the reel frame shows, by the middle of their box, in the
 ## colours of the 3D view (2026-12-23). They win over the hash and over OpenStreetMap's colour.
 const RYNEK_ROUND := [
-	[Vector2(-813.8, -1828.5), "#d3c8a8"], [Vector2(-822.2, -1836.5), "#b7a59c"], [Vector2(-782.7, -1833.7), "#cfc4aa"],
+	[Vector2(-813.8, -1828.5), "#d3c8a8"], [Vector2(-822.2, -1836.5), "#b7a59c"],
 	[Vector2(-779.0, -1671.8), "#d8bd90"],
 ]
 ## Their tiles, weathered towards the square's own roofs (rynek_houses.gd RH_OLD_TILE).

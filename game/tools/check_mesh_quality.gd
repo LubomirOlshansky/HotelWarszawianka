@@ -349,6 +349,11 @@ const BUDGET := {
 	"bednarska_gora": 9800,  # 10 rows, measured 9266
 	"bednarska_dol": 9350,  # 15 rows, measured 8906
 	"furmanska": 6600,  # 8 rows, measured 6262
+	"kanonia_polnoc": 3230,  # 6 houses, measured 3076
+	"kanonia_wschod": 3150,  # 5 houses, measured 2996
+	"jezuicka": 6170,  # 7 houses including the long range, measured 5870
+	"brzozowa_skarpa": 5130,  # 8 houses in 10 rows, measured 4883
+	"brzozowa_ogrody": 5740,  # 7 houses, measured 5464
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
 	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
@@ -900,6 +905,8 @@ const KNOWN := {
 	# lancets stand on its measured roof and wall, which are not in this mesh
 	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 360}, "mariensztat_dobra": {"plain": 200},
 	"bednarska_gora": {"plain": 154}, "bednarska_dol": {"plain": 310}, "furmanska": {"plain": 170},
+	"kanonia_polnoc": {"plain": 190}, "kanonia_wschod": {"plain": 74}, "jezuicka": {"plain": 62},
+	"brzozowa_skarpa": {"plain": 94}, "brzozowa_ogrody": {"plain": 50},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
 	"piwna_zapiecek": {"plain": 183}, "piwna_dunaj": {"plain": 155}, "piwna_kosciol": {"plain": 289},

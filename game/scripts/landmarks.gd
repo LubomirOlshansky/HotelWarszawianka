@@ -1566,6 +1566,21 @@ const INFO := {
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"kanonia_polnoc": ["Północna pierzeja Kanonii",
+			"Kręcone szczyty kamienic nad placem Kanonia.",
+			"Scrolled house gables above Kanonia Square."],
+	"kanonia_wschod": ["Wschodnia pierzeja Kanonii",
+			"Pastelowe kamienice z białymi lukarnami od strony Wisły.",
+			"Pastel houses with white dormers on the river side."],
+	"jezuicka": ["Kamienice Jezuickiej i Celnej",
+			"Długi dom na Jezuickiej i bramy w stronę Kanonii.",
+			"The long range on Jezuicka and passage arches towards Kanonia."],
+	"brzozowa_skarpa": ["Kamienice Brzozowej pod skarpą",
+			"Domy z przyporami wzdłuż stromej ulicy poniżej Rynku.",
+			"Buttressed houses along the steep lane below the Market Square."],
+	"brzozowa_ogrody": ["Kamienice Brzozowej nad ogrodami",
+			"Jasne kamienice z ogrodami na stoku ku Wiśle.",
+			"Pale houses above gardens on the slope to the Vistula."],
 	"piwna_zapiecek": ["Kamienice Piwnej i Piekarskiej",
 			"Od Zapiecka po zakręt Piekarskiej.",
 			"From Zapiecek to the bend in Piekarska."],
@@ -3687,6 +3702,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
 			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
+			"kanonia_polnoc", "kanonia_wschod", "jezuicka", "brzozowa_skarpa", "brzozowa_ogrody",\
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
 			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
 			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":

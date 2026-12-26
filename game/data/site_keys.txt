@@ -383,6 +383,8 @@ brzeska_east_north
 brzeska_east_south
 brzeska_west_north
 brzeska_west_south
+brzozowa_ogrody
+brzozowa_skarpa
 brzozowski
 bulwar_plac
 bulwar_syrenka
@@ -620,6 +622,7 @@ jerozolimskie_59
 jerozolimskie_61
 jerozolimskie_83
 jezuici
+jezuicka
 jm
 jp2_21
 jp2_wschod
@@ -637,6 +640,8 @@ kamienica_roeslera
 kamienica_rozyckiego
 kancelaria_senatu
 kancelaria_wum
+kanonia_polnoc
+kanonia_wschod
 karmelici
 karowa18a
 karowa_14_16
