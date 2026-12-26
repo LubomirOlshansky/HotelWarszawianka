@@ -294,6 +294,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick

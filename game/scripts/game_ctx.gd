@@ -128,3 +128,8 @@ var pause: RefCounted:
 ## () -> int: the graphics level in use (tiers.gd LOW..; main.gd `quality`, Auto resolved): Circle
 ## Back's 3D floor is offered from High up, weaker phones keep the pixel chair race.
 var quality: Callable
+
+## (camera, pose, vertical FOV) -> void: place a venue's pose on the city's perspective lens.
+var venue_lens: Callable
+## Cut the city camera back to the vehicle after a venue moves it.
+var cut_view: Callable
