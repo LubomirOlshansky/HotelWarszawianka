@@ -13,6 +13,8 @@ extends SceneTree
 ##  B6 the ✕ at every stage: nothing paid, no stamp, nothing left in the street, the player's car back, no helicopter
 ##     meanwhile; and the phone names the nearest tour not driven yet.
 ##   godot --headless --path game --script res://tools/check_bus_tours.gd -- --nosave
+const Garage := preload("res://scripts/garage.gd")
+const RealCar := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -52,6 +54,8 @@ class Car extends CharacterBody3D:
 	var model := OWN
 	func set_model(id: String) -> void:
 		model = id
+	func borrowed() -> bool:
+		return RealCar.BORROWED.has(model)
 	func reset_motion() -> void:
 		vel = Vector3.ZERO
 
@@ -287,6 +291,7 @@ func _get_in(t: Dictionary) -> void:
 	_ok(_q.phase == Activity.Phase.OFFER, "%s: the button shows no card" % t["id"])
 	_hud.press(0)
 	_ok(_q.phase == Activity.Phase.RUN and _car.model == "ogorek", "%s: a yes does not put the player in the bus" % t["id"])
+	_ok(Garage.car_races(_car, null), "%s: MY CAR can swap the bus for another car mid-tour" % t["id"])
 	_ok(_q._parked == null and _q._guide == null, "%s: the parked bus is still there while its twin drives" % t["id"])
 
 

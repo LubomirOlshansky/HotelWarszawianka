@@ -1371,7 +1371,7 @@ func _layout_fixed() -> void:
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
 		below = _minimap.position.y + _minimap.size.y + ceili(GAP * pt)
-	_wallet.visible = _wallet_left > 0.0
+	_wallet.visible = _wallet_left > 0.0 and not race_view
 	_wallet.position = Vector2(x0, below)
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
 	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
@@ -1531,7 +1531,7 @@ func _dress_line(box: PanelContainer) -> void:
 	box.reset_size()
 
 
-## A note for the radio, a map pin for the job, a star for a find or a landmark.
+## A note for the radio, a map pin for the job (a stopwatch in a race), a star for a find or a landmark.
 func _draw_line_mark(box: PanelContainer) -> void:
 	var r := LINE_ICON * 0.5 * pt
 	var c := Vector2(9.0 * pt + r, box.size.y * 0.5)
@@ -1543,6 +1543,11 @@ func _draw_line_mark(box: PanelContainer) -> void:
 			box.draw_circle(c + Vector2(x, 5.0) * pt, 2.7 * pt, tint, true, -1.0, true)
 			box.draw_line(c + Vector2(x + 2.0, 5.0) * pt, c + Vector2(x + 2.0, -6.0) * pt, tint, 1.6 * pt, true)
 		box.draw_line(c + Vector2(-1.5, -6.0) * pt, c + Vector2(6.5, -6.0) * pt, tint, 3.0 * pt, true)
+	elif box == _toast_box and race_view:  # a race's words are about its time: a stopwatch
+		var dial := c + Vector2(0.0, 1.5) * pt
+		box.draw_arc(dial, 6.0 * pt, 0.0, TAU, 32, tint, 1.8 * pt, true)
+		box.draw_line(dial, dial + Vector2(2.6, -2.6) * pt, tint, 1.6 * pt, true)
+		box.draw_line(c + Vector2(0.0, -5.0) * pt, c + Vector2(0.0, -8.0) * pt, tint, 2.4 * pt, true)
 	elif box == _toast_box:  # the job: a map pin
 		var at := c + Vector2(0.0, -2.0) * pt
 		box.draw_circle(at, 5.2 * pt, tint, true, -1.0, true)
@@ -4942,6 +4947,8 @@ func _paint_minimap_overlay() -> void:
 	# Screens v3 (mock 1-hud): a bright 2 pt rim and a dark 3 pt ring outside it, day and night.
 	_tri_rim(centre, _mini_radius - 2.0 * pt, _mini_radius, Color(1, 1, 1, 0.85), _mini_radius + 3.0 * pt, UiKit.CARD_SOLID)
 	var sign_at := limit_sign_at(_mini_radius)
+	if race_view and _road_limit > 0:
+		_road_limit = 0  # a closed street has no limit
 	if _road_limit > 0:
 		_limit_sign(sign_at)
 	_tri_flush(o)

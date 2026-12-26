@@ -1203,7 +1203,9 @@ func _p8_keep_clear() -> void:
 		_soft.no_soft = hard
 		var sec := Node3D.new()
 		sec.name = "s_0_0"
-		sec.set_meta(&"soft_cars", _cars([[near.x, near.z, 0.0, 0], [far.x, far.z, 0.0, 1]]))
+		var lists := _cars([[near.x, near.z, 0.0, 0], [far.x, far.z, 0.0, 1]])
+		lists["guard"] = _cars([[near.x, near.z + 5.0, 0.0, 2]])["cars"]  # one by a landmark: a hard body in both settings
+		sec.set_meta(&"soft_cars", lists)
 		var solid := StaticBody3D.new()
 		solid.name = "Solid_parked"
 		solid.set_meta(&"solid", &"parked")
@@ -1222,12 +1224,16 @@ func _p8_keep_clear() -> void:
 		sectors.add_child(sec)
 		_soft.add_sector(sec)
 		var word := "hard" if hard else "soft"
-		_soft.keep_clear(func(p: Vector2) -> bool: return p.length() < 10.0)
+		var gone: Array[Vector3] = []
+		_soft.keep_clear(func(p: Vector2) -> bool: return p.length() < 10.0, func(bay: Transform3D) -> void: gone.append(bay.origin))
+		var guard := sec.get_node_or_null(^"SoftHard_parked") as CollisionObject3D
+		_expect(gone.size() == 2 and (guard == null or guard.collision_layer == 0), "P8 %s: %d bays told of, or the landmark's cars stay solid" % [word, gone.size()])
 		var drawn: Transform3D = _soft.written.get(0, Transform3D.IDENTITY)
 		_expect((drawn.basis.get_scale().length() < 0.1 or drawn.origin.y < -10.0) and not _soft.written.has(1), "P8 %s: the wrong cars are drawn" % word)
 		_expect(_parked_faces(sec).is_empty(), "P8 %s: a cleared street has solid cars" % word)
 		_expect(is_equal_approx(_drive_to_hit(Vector3(-10.0, 0, 0), 120), 10.0), "P8 %s: a car that is away is hit" % word)
 		_soft.keep_clear(Callable())
+		_expect(hard or guard != null and guard.collision_layer != 0, "P8 %s: the landmark's cars stay soft" % word)
 		drawn = _soft.written.get(0, Transform3D(Basis.IDENTITY, far))
 		_expect(drawn.origin.is_equal_approx(near) and drawn.basis.get_scale().x > 0.9, "P8 %s: the car is not back in its bay" % word)
 		if hard:

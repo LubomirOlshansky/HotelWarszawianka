@@ -490,8 +490,8 @@ var rave: Rave
 ## Nocny spot (street_meet.gd): flags --meet-call (Darek rings now), --meet=on (night rules at any
 ## hour), --meet=0, --meet-at=meet|raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 var meet: StreetMeet
+var _view_lent := false  # closed_race.gd drives with a camera of its own
 ## The ground's material (the skids' and the meet's tyre marks).
-var _ground_mat: Material
 var club: Club
 ## The boat race (boat_race.gd): --boat-race=call (Szymek phones now), =race (the car at the
 ## pontoon, straight onto the grid), =auto (that, with the player's boat driven by the rivals'
@@ -1124,9 +1124,9 @@ func _put_at_resume() -> void:
 
 
 ## Every REMEMBER_EVERY s (and on the way to the background): the car's spot into the save, when
-## it is on the ground (not flying, not in the water, not mid-air off a kerb).
+## it is on the ground and the player's own (not a rally's, not flying, not in the water, not mid-air off a kerb).
 func _remember_frame(dt: float, now := false) -> void:
-	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null:
+	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null or car.rally != null:
 		return
 	_remember_t += dt
 	if not now and _remember_t < REMEMBER_EVERY:
@@ -1533,7 +1533,6 @@ func _build_world() -> void:
 	var flat_mat := ShaderMaterial.new()
 	flat_mat.shader = GpuQuirks.ground_shader()
 	flat_mat.set_shader_parameter("debug_ao", flags.debug_ao)
-	_ground_mat = flat_mat
 	flat_mat.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)
 
 	var data: Dictionary
@@ -3520,8 +3519,7 @@ func _enter_padel(info: Dictionary, auto_play := false) -> void:
 	padel.straight_3d = flags.padel_3d and flags.padel_flag >= 0.0
 	padel.flags = flags
 	padel.quality = quality
-	hud.release_all()  # the court takes the fingers' release: a held brake would reverse the empty car afterwards
-	hud.visible = false
+	hud.release_all(); hud.visible = false  # let go first: a brake held here would reverse the empty car afterwards
 	padel.enter(info)
 	car.vel = Vector3.ZERO
 	car.forward_speed = 0.0
@@ -3608,7 +3606,8 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
+	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false)  # below 0: the player's own back
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
@@ -3622,7 +3621,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.car = car
 	_ctx.heli = heli
 	_ctx.tod = tod
-	_ctx.ground_mat = _ground_mat
+	_ctx.ground_mat = map.flat_material  # the city's own: a prebuilt one brings another than the first
 	_ctx.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true, 0.0]
@@ -4605,9 +4604,11 @@ func _rotate_camera(direction: int) -> void:
 ## C (and Settings → Kamera za autem): the camera follows the car or stays put. Loop 2e: a toast
 ## says which, so it never switches off unnoticed (it did with the old CAM button).
 ## F 2026-11-17: DEV's camera view (FollowCamera.VIEW_*; T toggles top-down), saved; Normal takes the saved zoom, not --size.
+## While a race has the camera (`_view_lent`) the player's choice waits for its end.
 func _set_view(mode: int, save_now := true, keep := true) -> void:
-	top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
-	base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
+	if not (keep and _view_lent):
+		top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
+		base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
 	settings.camera_view = mode if keep else settings.camera_view
 	if save_now:
 		settings.save()
@@ -4838,7 +4839,7 @@ func _wire_full_map() -> void:
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
-	hud.full_map.my_car_block = func() -> Array: return ["Najpierw oddaj to auto", "Finish with this one first"] if car.borrowed() else ["Najpierw dokończ wyścig", "Finish the drag first"] if meet != null and meet.tuned() else []
+	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet) else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
@@ -4849,7 +4850,7 @@ func _wire_full_map() -> void:
 ## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
 ## overwritten by the first car's saved multipliers when the drag ends).
 func _open_my_car() -> void:
-	if car.borrowed() or (meet != null and meet.tuned()):
+	if Garage.car_races(car, meet):
 		return  # the map already said why (`my_car_block`)
 	garage.open_card("parts", "mine")
 
@@ -5304,7 +5305,6 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			_apply_soft_fences(settings.soft_fences)
 		"stats":
 			settings.stats = int(value) == 1
-			# Astra bug hunt 2026-12-07 A17: the SDK needs to know whether OFF made it to disk.
 			settings.save()
 			play_stats.set_enabled(settings.stats)
 			if settings.persistent:
@@ -5652,6 +5652,7 @@ func _water_frame(dt: float) -> void:
 ## tram or a guard rail is metal (more sparks, less dust).
 func _on_car_impact(collider: Object, speed: float) -> void:
 	var metal := collider is AnimatableBody3D or (sfx != null and sfx.near_rail(car.hit_point))
+	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
 	crash_fx.crash(car.hit_point, car.hit_normal, car.vel, speed, car.global_position.y, metal)
 	print("crash fx: %s hit at %d km/h, %d sparks so far, frame %d" % ["metal" if metal else "solid", roundi(speed * 3.6), crash_fx.sparks_thrown, frame])
 

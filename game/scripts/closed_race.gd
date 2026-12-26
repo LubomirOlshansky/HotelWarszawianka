@@ -277,7 +277,10 @@ func setup(world: Node3D) -> void:
 			_reset()
 		elif who == spot_pill and phase == Phase.IDLE and not _spot.is_empty():
 			hud.hide_pill()
-			_ask())
+			if bool(vehicle.call()[2]):  # it took off since the last look at the start (Astra R01, 2026-12-26)
+				_toast("land_first")
+			else:
+				_ask())
 	var panel: Variant = hud.get("settings_panel")
 	if panel is Control and (panel as Control).has_signal("changed"):
 		(panel as Control).connect("changed", func(key: String, v: Variant) -> void:
@@ -433,14 +436,22 @@ func _offer() -> void:
 	art.closed = not lap.open_way
 	for row: Array in lap.driven(4.0):
 		art.way.append(row[0])
+	for spot: Array in _sketch_spots(lap):
+		art.spots.append(spot)
 	art.custom_minimum_size = LapSketch.SIZE * art.points
 	hud.set_card_art(art, true)
 
 
-## Driving away puts the card down.
+## What else the offer's sketch marks: [place, colour].
+func _sketch_spots(_lap: ClosedCourse) -> Array:
+	return []
+
+
+## Driving away puts the card down, and so does taking off.
 func _left_spot() -> bool:
-	var p: Vector3 = vehicle.call()[0]
-	return _spot.is_empty() or Vector2(p.x, p.z).distance_to(_spot["at"]) > SPOT_LEFT
+	var v: Array = vehicle.call()
+	var p: Vector3 = v[0]
+	return _spot.is_empty() or bool(v[2]) or Vector2(p.x, p.z).distance_to(_spot["at"]) > SPOT_LEFT
 
 
 ## --closed-race=spot: the car in the circle, `:card` with the offer up.
@@ -464,6 +475,7 @@ class LapSketch extends Control:
 	var points := 1.0
 	## A lap; else a way from a start to a finish.
 	var closed := true
+	var spots: Array[Array] = []
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -483,6 +495,10 @@ class LapSketch extends Control:
 			line.append(line[0])
 		draw_polyline(line, Color("#141418"), 7.0 * points, true)
 		draw_polyline(line, GOLD, 3.4 * points, true)
+		for s: Array in spots:
+			var at := size * 0.5 + ((s[0] as Vector2) - box.get_center()) * zoom
+			draw_circle(at, 6.5 * points, Color("#141418"), true, -1.0, true)
+			draw_circle(at, 4.6 * points, s[1], true, -1.0, true)
 		# The line, a chequered tile, and an arrow a little way on.
 		var q := 2.6 * points
 		for k in 9:
@@ -811,6 +827,7 @@ func _close_town() -> void:
 	if _closed:
 		return
 	_closed = true
+	add_to_group(&"town_closed")  # main.gd keeps the garage shut
 	if _scene == null:
 		_scene = _scenery().new()
 		_scene.name = "ClosedCourse"
@@ -823,8 +840,9 @@ func _close_town() -> void:
 	if _scene.things != null:
 		_scene.things.restore()
 	if course.quiet and _walkers != null:
-		_was["walkers"] = _walkers.visible
+		_was["walkers"] = [_walkers.visible, _walkers.process_mode]
 		_walkers.visible = false
+		_walkers.process_mode = Node.PROCESS_MODE_DISABLED  # nobody sees them walk
 	if course.quiet and _life != null:
 		_was["life"] = _life.amount
 		_life.amount = 0.0
@@ -880,10 +898,12 @@ func _open_town() -> void:
 	if not _closed:
 		return
 	_closed = false
+	remove_from_group(&"town_closed")
 	_scene.show_course(false)
 	_lend(false)
 	if _was.has("walkers"):
-		_walkers.visible = _was["walkers"]
+		_walkers.visible = _was["walkers"][0]
+		_walkers.process_mode = _was["walkers"][1]
 		_was.erase("walkers")
 	if _was.has("life"):
 		_life.amount = _was["life"]
