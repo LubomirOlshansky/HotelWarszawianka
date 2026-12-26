@@ -5647,7 +5647,7 @@ func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, p
 	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
 	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
 	if sfx != null: sfx.impact(tier)
-	Haptics.knock(tier)
+	Haptics.knock(Car.CollideRules.FEEDBACK[tier]["buzz"])
 	fcam.start_impact(tier, normal)
 
 

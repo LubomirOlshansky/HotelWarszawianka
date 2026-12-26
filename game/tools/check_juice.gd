@@ -57,12 +57,12 @@ func _initialize() -> void:
 		fails.append("J2 a stronger buzz was dropped or not capped (%d ms)" % Haptics.last_ms)
 	Access.vibration = false
 	Haptics.buzz(200, 1.0)
-	Haptics.knock(Feedback.BIG)
+	Haptics.knock(CollideRules.FEEDBACK[Feedback.BIG]["buzz"])
 	if Haptics.count != n0 + 2:
 		fails.append("J2 buzzes went out with Vibration off")
 	Access.vibration = true
 	var n1 := Haptics.count
-	Haptics.knock(Feedback.TAP)
+	Haptics.knock(CollideRules.FEEDBACK[Feedback.TAP]["buzz"])
 	if Haptics.count != n1:
 		fails.append("J2 a tap buzzed")
 	var pulse_ms := 0
@@ -71,7 +71,7 @@ func _initialize() -> void:
 		Haptics._last_end_usec = 0
 		Haptics._last_usec = -Haptics.GAP_USEC
 		var pulse: Vector2 = CollideRules.FEEDBACK[tier]["buzz"]
-		Haptics.knock(tier)
+		Haptics.knock(CollideRules.FEEDBACK[tier]["buzz"])
 		if Haptics.last_ms != int(pulse.x) or not is_equal_approx(Haptics.last_amp, pulse.y) \
 				or Haptics.last_ms <= pulse_ms or Haptics.last_amp <= pulse_amp:
 			fails.append("J2 tier %d buzzed %d ms / %.2f" % [tier, Haptics.last_ms, Haptics.last_amp])
@@ -90,13 +90,13 @@ func _initialize() -> void:
 	Haptics._last_end_usec = 0
 	Haptics._last_usec = -Haptics.GAP_USEC
 	Haptics.last_amp = 0.0
-	Haptics.knock(Feedback.BIG)
+	Haptics.knock(CollideRules.FEEDBACK[Feedback.BIG]["buzz"])
 	if Haptics.rumbles != r0 + 1 or Haptics.count != c0 + 1:
 		fails.append("J2 a crash with the pad in use didn't rumble the pad (%d rumbles)" % (Haptics.rumbles - r0))
 	Access.vibration = false
 	Haptics._last_end_usec = 0
 	Haptics.last_amp = 0.0
-	Haptics.knock(Feedback.BIG)
+	Haptics.knock(CollideRules.FEEDBACK[Feedback.BIG]["buzz"])
 	if Haptics.rumbles != r0 + 1:
 		fails.append("J2 the pad rumbled with Vibration off")
 	Access.vibration = true
@@ -106,7 +106,7 @@ func _initialize() -> void:
 	Haptics._last_end_usec = 0
 	Haptics._last_usec = -Haptics.GAP_USEC
 	Haptics.last_amp = 0.0
-	Haptics.knock(Feedback.BIG)
+	Haptics.knock(CollideRules.FEEDBACK[Feedback.BIG]["buzz"])
 	if Haptics.rumbles != r0 + 1 or Haptics.count != c0 + 2:
 		fails.append("J2 after a touch the buzz didn't go back to the phone")
 	Gamepad.fake_connected = false

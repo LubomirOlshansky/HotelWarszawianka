@@ -149,10 +149,13 @@ func _impact_voice() -> Array[String]:
 		var row: Dictionary = CollideRules.FEEDBACK[tier]
 		var sound := sounds[tier - 1]
 		var spread: float = Sfx.rule_of(sound)[2]
-		if sfx._voice2[voice] != sound or not is_equal_approx(player.volume_db, float(Sfx.SHOTS[sound]) + float(row["db"])) \
-				or absf(player.pitch_scale / float(row["pitch"]) - 1.0) > spread + 0.001 or player.volume_db <= last_db:
+		# The tier's own level, give or take the sound's LEVEL_SPREAD (repeated hits vary, #2021);
+		# the tiers rise by their set level, not by this play's random share.
+		var want_db := float(Sfx.SHOTS[sound]) + float(row["db"])
+		if sfx._voice2[voice] != sound or absf(player.volume_db - want_db) > float(Sfx.LEVEL_SPREAD.get(sound, 0.0)) + 0.001 \
+				or absf(player.pitch_scale / float(row["pitch"]) - 1.0) > spread + 0.001 or want_db <= last_db:
 			out.append("impact tier %d used unexpected sample, gain or pitch" % tier)
-		last_db = player.volume_db
+		last_db = want_db
 		if sfx.voices() != 1:
 			out.append("impact tier %d left %d voices playing" % [tier, sfx.voices()])
 	# QuietQuit drains the dummy audio mixer at tree exit.

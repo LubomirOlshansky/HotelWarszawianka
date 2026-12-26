@@ -16,7 +16,7 @@ extends RefCounted
 ## short gap between buzzes, and warm() (start without waiting) at load, on resume and every
 ## KEEP_WARM seconds while the car is driving (main.gd calls tick()).
 ##
-## Static, no node. Game code calls Access.buzz(ms, strength) or passes a collision tier to knock().
+## Static, no node. Game code calls Access.buzz(ms, strength) or passes a collision tier's pulse to knock().
 ##
 ## Rumble (2026-11-02): while the gamepad is the input in use (gamepad.gd `in_use`), the same buzz
 ## goes to the pad instead (Input.start_joy_vibration: the weak motor at the amplitude, the strong
@@ -25,7 +25,6 @@ extends RefCounted
 
 const Access := preload("res://scripts/access.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
-const CollideRules := preload("res://scripts/collide_rules.gd")
 
 ## The shortest and softest buzz a hand notices on both phones (iPhone 11 / 16 Pro Max's Taptic
 ## Engine as a continuous event; Android's amplitude is this × 255).
@@ -77,11 +76,10 @@ static func buzz(duration_ms: int, amplitude: float = 0.6) -> void:
 	Input.vibrate_handheld(ms, amp)
 
 
-## One pulse for a qualifying collision episode, through the regular phone/pad routing.
-static func knock(tier: CollideRules.Feedback) -> void:
-	if tier == CollideRules.Feedback.NONE:
-		return
-	var pulse: Vector2 = CollideRules.FEEDBACK[tier]["buzz"]
+## One pulse for a qualifying collision episode, through the regular phone/pad routing: its
+## tier's `buzz` (ms, amplitude) from collide_rules.gd FEEDBACK, passed in by main.gd, since this
+## script is a city input and must not reach collide_rules.gd (check_map_data `cityinputs`).
+static func knock(pulse: Vector2) -> void:
 	if pulse.x > 0.0:
 		buzz(int(pulse.x), pulse.y)
 
