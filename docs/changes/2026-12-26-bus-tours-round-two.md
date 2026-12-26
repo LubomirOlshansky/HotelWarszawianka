@@ -1,0 +1,4 @@
+- On the sightseeing bus the camera no longer jumps about: it stays calm on the road, and at a stop it comes down slowly and shows you the place from in front while pani Lucyna tells you more.
+- Tap a building during a tour and she tells you about it.
+- "Find it": she describes a building, and you tap the right one.
+- About twice as many stories, a fifth stop on every tour, and questions with two real answers, sometimes from a passenger.

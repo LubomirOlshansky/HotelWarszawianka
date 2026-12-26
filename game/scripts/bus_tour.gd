@@ -1023,14 +1023,16 @@ func tilt() -> Vector3:
 	return Vector3(float(_posed.get("pitch", PITCH)), _posed_share(), 1.0) if phase == Phase.RUN and not _posed.is_empty() else Vector3.ZERO
 
 
-## At a circle nothing may stand in front of the place: the see-through window opens on the ground before it.
+## At a circle the see-through window, which on the road opens on the car, would cut a hole in the place itself: it opens
+## high up before the place, where nothing stands. A place with `front` has it on the ground that many metres before it.
 func shows(pos: Vector3) -> Vector3:
 	if phase != Phase.RUN or _posed_share() < 0.5:
 		return pos
 	var look: Array = _posed["look"]
 	var yaw := _stop_yaw()
-	var front := float(_posed.get("front", 20.0))
-	return Vector3(look[0] + sin(yaw) * front, map.ground_height(look[0], look[1]), look[1] + cos(yaw) * front)
+	var front := float(_posed.get("front", 150.0))
+	var up := 0.0 if _posed.has("front") else front * tan(deg_to_rad(float(_posed.get("pitch", PITCH))))
+	return Vector3(look[0] + sin(yaw) * front, map.ground_height(look[0], look[1]) + up, look[1] + cos(yaw) * front)
 
 
 # --- a tap on a house --------------------------------------------------------------------------------------

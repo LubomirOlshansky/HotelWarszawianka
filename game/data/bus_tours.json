@@ -111,7 +111,8 @@
 						}
 					],
 					"back": 30,
-					"more": [["Budowa: 1948 do 1952. Partia rozwiązała się w 1990, dom stoi dalej.", "Built 1948 to 1952. The Party dissolved itself in 1990. The house is still here."]]
+					"more": [["Budowa: 1948 do 1952. Partia rozwiązała się w 1990, dom stoi dalej.", "Built 1948 to 1952. The Party dissolved itself in 1990. The house is still here."]],
+					"tall": 84
 				},
 				{
 					"id": "nowy_swiat",
@@ -140,7 +141,7 @@
 				{
 					"id": "kopernik",
 					"at": [-419, -372],
-					"look": [-426, -377, 5],
+					"look": [-427, -389, 4],
 					"name": ["Kopernik", "Copernicus"],
 					"claims": [
 						{
@@ -155,13 +156,15 @@
 						}
 					],
 					"outline": false,
-					"tall": 60,
-					"more": [["Za nim pałac Staszica. W 1893 przerobiono go na styl rosyjski, w 1926 z powrotem.", "Behind him, Staszic Palace. Remade in Russian style by 1893, and back again by 1926."]]
+					"tall": 34,
+					"more": [["Za nim pałac Staszica. W 1893 przerobiono go na styl rosyjski, w 1926 z powrotem.", "Behind him, Staszic Palace. Remade in Russian style by 1893, and back again by 1926."]],
+					"yaw": 20,
+					"pitch": 36
 				},
 				{
 					"id": "prezydencki",
 					"at": [-603, -930],
-					"look": [-562, -985, 12],
+					"look": [-560, -990, 10],
 					"name": ["Pałac Prezydenta", "Presidential Palace"],
 					"claims": [
 						{
@@ -176,7 +179,9 @@
 							"story": ["Paderewski. W tej kolejności: fortepian, hotel, premier.", "Paderewski. In that order: piano, hotel, prime minister."]
 						}
 					],
-					"more": [["Na koniu książę Józef Poniatowski. Rosjanie zabrali pomnik, wrócił w 1922 roku.", "On the horse, Prince Józef Poniatowski. The Russians took the statue. It came back in 1922."]]
+					"more": [["Na koniu książę Józef Poniatowski. Rosjanie zabrali pomnik, wrócił w 1922 roku.", "On the horse, Prince Józef Poniatowski. The Russians took the statue. It came back in 1922."]],
+					"yaw": -72,
+					"tall": 84
 				},
 				{
 					"id": "zamkowy",
@@ -325,7 +330,8 @@
 					],
 					"back": 30,
 					"outline": false,
-					"more": [["Pod ten plac zburzono też domy, które przetrwały wojnę. Miało być szeroko. Jest.", "Houses that had survived the war came down for this square. It was meant to be wide. It is."]]
+					"more": [["Pod ten plac zburzono też domy, które przetrwały wojnę. Miało być szeroko. Jest.", "Houses that had survived the war came down for this square. It was meant to be wide. It is."]],
+					"tall": 76
 				},
 				{
 					"id": "marszalkowska",
@@ -398,7 +404,10 @@
 					"more": [
 						["Zbudowany w 1100 dni. Pierwszym pasażerem był Breżniew. Biletu nikt nie sprawdził.", "Built in 1100 days. The first passenger was Brezhnev. Nobody checked his ticket."],
 						["Toaleta jest na dole. Dziękuję za cierpliwość, zwłaszcza panu z tyłu.", "The toilet is downstairs. Thank you for your patience, especially the gentleman at the back."]
-					]
+					],
+					"yaw": 78,
+					"tall": 125,
+					"pitch": 20
 				}
 			],
 			"talk": [
@@ -538,7 +547,8 @@
 						}
 					],
 					"back": 30,
-					"more": [["Stał tu pomnik „czterech śpiących”. Zabrali go, gdy kopali metro. Już nie wrócił.", "The “Four Sleepers” monument stood here. It went when they dug the metro and never came back."]]
+					"more": [["Stał tu pomnik „czterech śpiących”. Zabrali go, gdy kopali metro. Już nie wrócił.", "The “Four Sleepers” monument stood here. It went when they dug the metro and never came back."]],
+					"tall": 74
 				},
 				{
 					"id": "floriana",
@@ -558,7 +568,8 @@
 							"story": ["Strażakami. Policja dojechała później.", "Firefighters. The police turned up later."]
 						}
 					],
-					"more": [["Praga była osobnym miastem od 1648 do 1791. Część mieszkańców nadal czeka na odwołanie.", "Praga was a separate town from 1648 to 1791. Some residents are still waiting for the appeal."]]
+					"more": [["Praga była osobnym miastem od 1648 do 1791. Część mieszkańców nadal czeka na odwołanie.", "Praga was a separate town from 1648 to 1791. Some residents are still waiting for the appeal."]],
+					"tall": 78
 				},
 				{
 					"id": "park",
@@ -587,7 +598,7 @@
 				{
 					"id": "wz",
 					"at": [-900, -1385],
-					"look": [-800, -1402, 6],
+					"look": [-860, -1390, 3],
 					"name": ["Trasa W-Z", "The W-Z Route"],
 					"claims": [
 						{
@@ -602,7 +613,9 @@
 						}
 					],
 					"outline": false,
-					"more": [["Całą trasę zbudowano w dwa lata, z mostem i tunelem. Dziś tyle trwa przetarg.", "The whole route took two years, bridge and tunnel included. Today that's just the tender."]]
+					"more": [["Całą trasę zbudowano w dwa lata, z mostem i tunelem. Dziś tyle trwa przetarg.", "The whole route took two years, bridge and tunnel included. Today that's just the tender."]],
+					"yaw": -80,
+					"tall": 52
 				},
 				{
 					"id": "bankowy",
@@ -611,7 +624,9 @@
 					"name": ["Plac Bankowy", "Plac Bankowy"],
 					"story": ["Słowacki stoi tam, gdzie do 1989 stał Dzierżyński. Poeta nie przesłuchuje.", "The poet Słowacki stands where Dzerzhinsky stood until 1989. Poets don't interrogate."],
 					"outline": false,
-					"more": [["Obok stoi Arsenał. 26 marca 1943 Szare Szeregi odbiły tam „Rudego” i dwudziestu innych więźniów.", "The Arsenal is close by. On 26 March 1943 scouts freed “Rudy” and twenty other prisoners there."]]
+					"more": [["Obok stoi Arsenał. 26 marca 1943 Szare Szeregi odbiły tam „Rudego” i dwudziestu innych więźniów.", "The Arsenal is close by. On 26 March 1943 scouts freed “Rudy” and twenty other prisoners there."]],
+					"yaw": 95,
+					"tall": 74
 				}
 			],
 			"talk": [
