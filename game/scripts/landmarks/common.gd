@@ -1105,7 +1105,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
 ##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
-##       shops: {widths: [relative widths], color, awning, arches}: deep shop bays with projecting signs
+##       shops: {widths: [relative widths], color, awning, arches, signs}: deep shop bays;
+##           signs gives fascia colours by bay, with null using the default band
 ##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
@@ -1116,8 +1117,10 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
+##       side of a surveyed roof, below the main deck at the measured ridge height.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
-##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
+##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
