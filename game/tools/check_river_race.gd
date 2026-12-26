@@ -24,6 +24,10 @@ const STYLES := ["careful", "full", "beginner", "gaps", "outside", "simple"]
 
 class RaceHud extends Fakes.Hud:
 	var race_view := false
+	var context := 0
+
+	func context_now() -> int:
+		return context
 
 var _issues: Array[String] = []
 var _data: Dictionary
@@ -662,6 +666,17 @@ func _venue() -> void:
 	activity._request()
 	_ok(activity._waiting == 0.0, "the DEV request is turned down while a mission runs")
 	hud.quest_on = func() -> bool: return false
+	hud.context = Race.Messages.CHASE
+	activity._request()
+	_ok(activity._waiting == 0.0, "the DEV request is turned down while the police chase the car")
+	hud.context = Race.Messages.FREE
+	caller.phase = Activity.Phase.RING
+	activity._request()
+	hud.context = Race.Messages.CHASE
+	activity._idle_tick(FRAME)
+	_ok(activity._waiting == 0.0, "a police chase clears the pending DEV request")
+	hud.context = Race.Messages.FREE
+	caller.phase = Activity.Phase.IDLE
 	activity._request()
 	caller.start()
 	_ok(activity._waiting == 0.0, "another activity starting cancels the pending DEV request")
