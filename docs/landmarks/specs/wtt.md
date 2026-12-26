@@ -37,7 +37,13 @@ and the fin (148 to 184 m); six thin arms (1 m each, 145 to 182 m) along the wes
   (crown_from). Four dark slits (#3a4248), 0.6 m tall at 170.5, 173.5, 176.5 and 179.5 m, 14 cm
   proud of the cladding, round every edge except the flat west screen.
 - **Name**: the parody UNIKWA on the crown's highest part, lit white.
-- **Lobby and arms** (mapped #a6abaa): the kit's banded skin (S_BANDS) in grey #9aa3a8.
+- **Lobby** (mapped #a6abaa, 17 m; `_wtt_foot`): grey stone #99a09f; glazed bays between piers to
+  4.6 m, a dark strip at 7.0 to 9.4 m, a row of square windows at 12.2 to 14.6 m, a dark fin on the
+  middle of the curve; the roof a tan deck #a59a8b.
+- **Atrium** (mapped #2e404e, 17 to 30 m): a dark glass cone #2b3844 leaning in to 62 % at its top.
+- **Stone block** (34 m): plain stone with one row of tall windows at 28.2 to 32.4 m over grey
+  panels, five rows of plant on the roof.
+- **Arms** (mapped #a6abaa): steel.
 
 ## 4. Roof
 
@@ -59,7 +65,7 @@ the name lit, the mast's red lamp and the aviation lights.
 ## 7. Detail level and budget
 
 L2 (the third-tallest tower in the map, seen from Rondo ONZ, Wola and the Palace's terrace).
-1604 triangles, budget 1900 (check_mesh_quality BUDGET "wtt"); 0 z-fights; no new draw call, no
+1826 triangles, budget 2200 (check_mesh_quality BUDGET "wtt"); 0 z-fights; no new draw call, no
 shader change (building.gdshader stays 501 of 505).
 
 ## 8. Parts table
@@ -76,10 +82,9 @@ shader change (building.gdshader stays 501 of 505).
 | mast | prisms | 1.2 m square | 137 to 194 m | #8e959b | 4 mast |
 | mast top | prisms | 0.9 m square, 3.5 m bands | 194 to 208 m | #c8322b / #e8e8e4 | 4 red and white |
 | lamp | box | 0.4 m | 208 m | DUSK_RED (M_LAMP) | 4 mast |
-| foot | prisms | mapped, 17 to 34 m | the lobby, atrium and stone block | S_BANDS, S_RIBBON, S_PUNCHED | 5 foot |
+| foot | prisms, a frustum | mapped, 17 to 34 m | the lobby, atrium and stone block | M_STONE, M_GLASS, M_PANE | 5 foot |
 
 ## 9. Not built, and what only the phone can show
 
-- The stone slab's tall narrow windows (the kit's punched windows are wider); the atrium's glass
-  pyramid; the fin's lattice.
+- The stone slab's tall narrow windows (the kit's punched windows are wider); the fin's lattice.
 - Phone: the drum's floor bands and the crown's slits at the game's zoom; the name at night.

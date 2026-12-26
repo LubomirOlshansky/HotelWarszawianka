@@ -30,7 +30,8 @@ the west wall (the east edge then sits at u 57.7 all along).
 - West leg on Przyokopowa: W1 (north corner block, u -0.8..9.5, v 0..12, brick to 15 m, cream
   attic to 19 m), W2 (the arcade hall, u 0..18, v 12..63.5 plus its north end u 9.5..18,
   v 4.5..12, brick to 14 m, attic to 15.5 m), W3 (south corner block, u -0.8..18.3, v 63.5..73.5,
-  to 15 / 17 m). The corner blocks stand 0.8 m forward of the hall.
+  to 15 / 17 m). The corner blocks stand 0.8 m forward of the hall. Of W3 only the street part
+  (u -0.8..5.5) is brick; the yard part (u 5.5..18.3, 15.6 m) is white render.
 - Low yard wing: u 9.5..52.3, v 0.3..4.5, 7 m.
 - Halls in pale render: M1 (u 18..40.6, v 4.5..23, eaves 12, ridge 16.5), M2 (v 27..44.5,
   ridge 16), E1 (u 40.6..57.7, v 4.5..23, ridge 17), E2 (v 27..45, eaves 11, ridge 15), a cross
@@ -47,18 +48,20 @@ the west wall (the east edge then sits at u 57.7 all along).
   the north blind (a cream arch, no glass); a cream frieze 12.2-13.6 m; the cream attic.
 - W1: three floors (sills 1.0 / 5.4 / 9.6) of arched windows, a single and a pair to the street,
   one to the north; the city's arms (cream disc, red centre) at 12.4 m on the street face.
-- W3: three narrow windows per floor to the street, two to the south.
+- W3: three narrow windows per floor to the street, one to the south; its white part has four
+  storeys of four windows to the south and three to the court. The hall's court wall is white too.
 - W2 yard side: four tall windows to the gravel court.
 - Low wing: the museum's doors (three, under a cream arch) and nine small arched windows to the
   yard.
 - Halls: the red steel grids (six posts, four rails) on E1's and E2's park gables, a door and
   three small windows in E1's gable, arched windows along the south wall of M2 and E2.
-- Office block: brick with cream pilaster strips between window columns, four floors of windows.
+- Office block: brick, four floors of windows, cream panels between the windows of the two upper
+  floors, six rooflights on each long slope.
 - Gatehouse: brick, three stepped pinnacles. KASA: three cream blind arches round the door.
 
 ## 4. Roof
 
-Flat dark grey `#8f9396` behind the attics on the west leg with a pale light strip on W2;
+Flat dark grey `#6c7073` behind the attics on the west leg with a pale light strip on W2;
 grey-blue standing-seam metal gables `#8394a0` on the halls; the low wing flat `#55585c`;
 the office block's hip in orange tile `#b5683f` with two brick chimneys; the gatehouse's gable
 dark metal, the KASA's grey metal.
@@ -70,7 +73,7 @@ dark metal, the KASA's grey metal.
 | Brick | #b4553f | M_STONE |
 | Archivolts | #8a4a3c | M_STONE |
 | Attics, frieze, blind arches | #d9cdb5 | M_STONE |
-| Halls' render | #a09b94 | M_STONE |
+| Halls' render | #cbc5ba | M_STONE |
 | Glass | #3a4248 | M_GLASS |
 | Gable grids | #9a2a25 | M_STONE |
 | Tower concrete | #8a8a88 | M_STONE |
@@ -97,7 +100,7 @@ the tower's platform (M_LAMP), the windows (M_GLASS).
 
 ## 7. Detail level and budget
 
-L3, 2673 triangles, budget 3200. Shots: from Przyokopowa `--at=-2970,195 --yaw=90`, from
+L3, 3055 triangles, budget 3660. Shots: from Przyokopowa `--at=-2970,195 --yaw=90`, from
 Towarowa over the park `--at=-2843,190 --yaw=270`; `--prebuilt` for the sector path.
 
 ## 8. Parts table
