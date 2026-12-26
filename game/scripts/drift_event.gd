@@ -420,6 +420,7 @@ func _entered() -> void:
 			_track = asked if asked != "" else TRACK
 			_go_track()
 		else:
+			_track = _next_track()
 			_open_tracks()
 		return
 	lay(TRACK)

@@ -565,6 +565,7 @@ func _visit() -> void:
 		return
 	_ok(ev._ui == ev.drive.pad and ev.drive.pad.visible, "V1 its screen")
 	_ok(ev.drive.over and ev._ui.card_ids() == PackedStringArray(["start"]), "V5 the practice opens on the tracks: %s" % ev._ui.card_ids())
+	_ok(ev._ui.sheet.chosen == DriftLine.ids()[0], "V5 a new player is offered the first track without a star, not %s" % ev._ui.sheet.chosen)
 	for id in DriftLine.ids():
 		ev._ui.sheet.choose(id)
 		ev._ui.press_card("start")
