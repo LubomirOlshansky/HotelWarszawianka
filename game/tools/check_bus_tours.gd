@@ -44,6 +44,8 @@ const ANSWER_CHARS := 27
 ## Metres a second the view may slide over the ground beside the bus's own way, on the road and on its way to a circle.
 const SLIDE := 30.0
 const OWN := "coupe"
+## Metres of road "we've just passed it" and the story of the house after it need.
+const FOUND_M := 90.0
 ## Metres of the guide's own time between two houses: at a bus's speed the first line must be out.
 const TALK_KMH := 32.0
 ## Metres on the tour with nothing, and what the view shows while a house glows: to a side, and ahead.
@@ -251,6 +253,10 @@ func _ways() -> void:
 				if h.has("photo"):
 					_ok(float(h["photo"][1]) < float(s["m"]) - 8.0 or float(h["photo"][0]) > float(s["m"]) + 8.0,
 							"B2 %s: the photo stretch of %s runs through the circle %s" % [t["id"], h["id"], s["id"]])
+		for h: Dictionary in t["sights"]:
+			if h.has("find"):
+				for s: Dictionary in t["stops"]:
+					_ok(float(s["m"]) < float(h["m"]) or float(s["m"]) > float(h["by"]) + FOUND_M, "B2 %s: the circle %s cuts off what she tells of %s, driven past" % [t["id"], s["id"], h["id"]])
 		_quiet(t)
 		var free := 0.0
 		for h: Dictionary in t["sights"]:
@@ -333,6 +339,7 @@ func _seek_now() -> void:
 	var n := _q.found
 	_ok(_tap(_flat(_car.global_position) - Vector2(300.0, 300.0)) and _q.found == n and _q._seek == s, "B8 a tap elsewhere finds %s" % s["id"])
 	_ok(str(_q._said["kind"]) == "tap", "B8 a wrong tap gets no answer")
+	_ok(not "35" in _hud.status, "B8 the photo hint holds up her answer")
 	_ok(_tap(Vector2(s["at"][0], s["at"][1])) and _q.found == n + 1 and _q._seek.is_empty(), "B8 a tap on %s doesn't find it" % s["id"])
 
 
@@ -403,6 +410,7 @@ func _circles(kmh: float, slow: bool, right: bool) -> Array:
 		_hud.press(0)
 		_ok(_q.stage != BusTour.Stage.STORY, "DRIVE ON doesn't drive on")
 		_tick(BusTour.LEAVE + 0.2)
+		_ok(not _hud.pedals_hidden, "B7 no pedals after DRIVE ON")
 		_ok(_q._posed_share() == 0.0, "B7 the view stays at the circle left behind")
 	_tick(45.0)
 	_ok(_q.stage == BusTour.Stage.BILL, "the last circle ends in no receipt (stage %d)" % _q.stage)
@@ -414,6 +422,7 @@ func _settled() -> void:
 	_tick(BusTour.SETTLE + 0.2)
 	var v := _q.close_shot(_car.global_position)
 	var look: Array = _q._posed["look"]
+	_ok(_hud.pedals_hidden, "B7 the pedals of a held bus take the card's room")
 	_ok(is_equal_approx(_q.tilt().y, 1.0) and _q.tilt().x < 45.0, "B7 %s: the view does not come down" % _q._posed["id"])
 	_ok(Vector2(v.x - float(look[0]), v.z - float(look[1])).length() < float(_q._posed.get("tall", BusTour.VIEW_STOP)) * BusTour.CARD_ASIDE + 1.0, "B7 %s: the view stands %.0f m from the place" % [_q._posed["id"], Vector2(v.x - float(look[0]), v.z - float(look[1])).length()])
 	_ok(not _tap(Vector2(look[0], look[1])) or _q.stage == BusTour.Stage.ASK, "B8 a tap behind the card answers it")
@@ -437,6 +446,7 @@ func _touched(t: Dictionary) -> void:
 	_ok(_q.stage == BusTour.Stage.DRIVE and _q.stars == BusTour.STARS, "B8 a tap changes the tour")
 	_ok(_hud.zoom_held, "B7 the zoom buttons are there during a tour, where they do nothing")
 	_q.drop(true)
+	_ok(not _hud.pedals_hidden, "B7 no pedals after a tour")
 	_ok(not _hud.zoom_held, "B7 the zoom buttons stay away after a tour")
 	_ok(not _tap(far), "B8 a tap is taken after the tour")
 

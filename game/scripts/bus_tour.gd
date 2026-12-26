@@ -67,7 +67,7 @@ const ROOM := 1.0
 const TALK_MPS := 6.0
 const CALM := 3.5
 ## "Find it": she describes a house ahead and the player taps it. A tap this near its walls (m) is on it.
-const TAP_NEAR := 5.0
+const TAP_NEAR := 7.0
 const TAP_ROUND := 13.0        # and round a thing with no walls of its own
 const TAP_TOP := 60.0          # m: walls count to this height
 const TAP_GAP := 0.6           # s between two taps
@@ -609,8 +609,11 @@ func _show(at: Vector3) -> void:
 				stretches.append(ph)
 				if _m > ph.x - 70.0:
 					hint = _w("slow")
-	if hint[0] == "" and not _seek.is_empty():
+	# While she asks for a house there is no other job, and no hint holds up her question, or her answer to a tap.
+	if not _seek.is_empty():
 		hint = _w("find")
+	if _left > 0.0 and str(_said.get("kind", "")) in ["find", "tap", "got"]:
+		hint = ["", ""]
 	_ribbon.show_line(_m, stop_m, 0.7 if _glow > 0.5 else 1.0, stretches)
 	_route_t -= TICK
 	if _route_t <= 0.0 and not _off:
@@ -798,6 +801,8 @@ func _speak(l: Dictionary) -> void:
 		var side := int(sight.get("side", 0))
 		_said["head"] += " · " + ("" if side == 0 else _pick(_w("right" if side > 0 else "left")) + " ") + _pick(sight["name"])
 	_head = str(_said["head"])
+	if str(_said["kind"]) in ["find", "tap", "got"] and stage == Stage.DRIVE:
+		_show(car.global_position)  # its hint goes first: one message at a time
 	bubbles.say(car, _head, str(_said["line"][0]), str(_said["line"][1]), float(_said["took"]), _said["tint"], 4.4, Chatter.QUEST, "bus_tour")
 	_log("%s: %s" % [_said["head"], text])
 
@@ -851,6 +856,7 @@ func _arrived(stop: Dictionary) -> void:
 	sfx.play("door_swish")
 	if hud.pill_shown(PILL):
 		hud.hide_pill()
+	hud.set_pedals_hidden(true)  # the bus is held, and the card needs their room beside the place
 	_lit = stop
 	_glow = 1.0
 	_ribbon.show_ring(stop["ring"], _glow, map.ground_height)
@@ -896,6 +902,7 @@ func _card_pressed(index: int) -> void:
 				_story_card()
 				return
 			stage = Stage.DRIVE
+			hud.set_pedals_hidden(false)
 			_stop += 1
 			_aim()
 		Stage.BILL:
@@ -1079,6 +1086,8 @@ func _answer(line: Array, sight: Dictionary) -> void:
 		return  # nobody talks over this one
 	if not _said.is_empty() and _left > float(_said["took"]) * 0.5 + BREATH and not str(_said["kind"]) in ["tap", "talk", "more"]:
 		_queue.push_front(_said)
+	_hush()
+	hud.cue("tick")
 	_speak(_line(_guide_name(), line, sight, "tap"))
 
 
@@ -1091,7 +1100,7 @@ func _found(ok: bool) -> void:
 	if ok:
 		found += 1
 		hud.cue("ping")
-	_say_later(_pick(_w("riders")) if ok else _guide_name(), _w("found" if ok else "passed"))
+	_say_later(_pick(_w("riders")) if ok else _guide_name(), _w("found" if ok else "passed"), s if ok else {}, "got" if ok else "")
 	_say_later(_guide_name(), s["line"], s, "found")
 	if ok:
 		_hush()
@@ -1187,6 +1196,7 @@ func _ended() -> void:
 		hud.hide_pill()
 	_hush()
 	hud.hold_zoom(false)
+	hud.set_pedals_hidden(false)
 	hud.clear_minimap_route(tag)
 	_ribbon.hide_line()
 	_ribbon.show_ring(PackedVector2Array(), 0.0, map.ground_height)

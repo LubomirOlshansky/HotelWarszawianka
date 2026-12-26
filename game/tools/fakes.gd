@@ -146,6 +146,9 @@ class Hud extends CanvasLayer:
 
 	## Whether an activity has put the zoom buttons away (hud.gd `hold_zoom`).
 	var zoom_held := false
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
 	func hold_zoom(on: bool) -> void:
 		zoom_held = on
 	func release_all() -> void:

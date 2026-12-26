@@ -65,12 +65,13 @@ so each time). No stretch is without something for 280 m.
 
 **The view (round 2).** 70 m tall on the road, always. It leans at most 28 m to the house she names, on a soft spring (about 2 s), never in a jump.
 At a circle it takes 2.6 s to come down to a low angle (30°) in front of the place, sways there very slowly while the card is up, and needs 2 s to go back.
+The pedals are away while the bus is held, which gives the card room beside the place.
 The zoom buttons are away during a tour, since the tour has its own view.
 
 **A tap on a house (round 2).** Any time on the road. A house of the tour: her line about it, and a new piece with each tap. Any other of the
-city's named buildings: the words of its card in the free drive. A plain house: a dry remark. Its foot glows meanwhile. She says at the start that you can.
+city's named buildings: the words of its card in the free drive. A plain house: a dry remark. The foot of a house with a name glows meanwhile. She says at the start that you can.
 
-**Find it (round 2).** One or two houses a tour (`find`): from 75 to 130 m before it she describes the house and you tap it. A wrong house gets its name
+**Find it (round 2).** One or two houses a tour (`find`): from 85 to 130 m before it she describes the house and you tap it. A wrong house gets its name
 and "keep looking". Found: 10 zł, as a right answer. Driven past: she tells you about it all the same.
 
 **Photos.** Three or four stretches of 40 m a tour, lit on the road with a camera at their start. Under 35 km/h there (the hint comes 70 m ahead): up to three flashes in the

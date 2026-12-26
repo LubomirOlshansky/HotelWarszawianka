@@ -55,18 +55,17 @@
 					"at": [-560, -900],
 					"line": ["Po prawej hotel Bristol, 1901. Udziały miał pianista. Potem został premierem.", "On the right, Hotel Bristol, 1901. A pianist owned shares. He became prime minister."],
 					"name": ["Hotel Bristol", "Hotel Bristol"],
-					"find": ["Szukamy hotelu z wieżyczką na rogu. Śniadania nie obiecuję.", "We're looking for a hotel with a turret on its corner. Breakfast not included."],
-					"before": 75
+					"tell": 1660
 				},
 				{
 					"id": "mickiewicz",
 					"at": [-626, -1073],
 					"outline": false,
-					"photo": true,
-					"before": 45,
+					"before": 100,
 					"line": ["Po prawej Mickiewicz. „Litwo, ojczyzno moja”, a stoi w Warszawie. Jak pół miasta.", "On the right, the poet Mickiewicz. Wrote “Lithuania, my homeland”. Stands in Warsaw."],
 					"name": ["Mickiewicz", "Mickiewicz"],
-					"more": [["Niemcy zniszczyli go w 1942. Odnalazła się głowa i kawałek torsu, resztę odlano.", "The Germans destroyed it in 1942. The head and part of the chest were found. The rest is new."]]
+					"more": [["Niemcy zniszczyli go w 1942. Odnalazła się głowa i kawałek torsu, resztę odlano.", "The Germans destroyed it in 1942. The head and part of the chest were found. The rest is new."]],
+					"find": ["Szukamy poety na wysokim cokole. Trzyma rękę na sercu, bo widzi ceny kawy.", "We're looking for a poet on a tall plinth. Hand on his heart: he's seen the coffee prices."]
 				},
 				{
 					"id": "anna",
@@ -156,7 +155,7 @@
 						}
 					],
 					"outline": false,
-					"tall": 34,
+					"tall": 27,
 					"more": [["Za nim pałac Staszica. W 1893 przerobiono go na styl rosyjski, w 1926 z powrotem.", "Behind him, Staszic Palace. Remade in Russian style by 1893, and back again by 1926."]],
 					"yaw": 20,
 					"pitch": 36
@@ -164,7 +163,7 @@
 				{
 					"id": "prezydencki",
 					"at": [-603, -930],
-					"look": [-560, -990, 10],
+					"look": [-545, -1003, 14],
 					"name": ["Pałac Prezydenta", "Presidential Palace"],
 					"claims": [
 						{
@@ -181,7 +180,7 @@
 					],
 					"more": [["Na koniu książę Józef Poniatowski. Rosjanie zabrali pomnik, wrócił w 1922 roku.", "On the horse, Prince Józef Poniatowski. The Russians took the statue. It came back in 1922."]],
 					"yaw": -72,
-					"tall": 84
+					"tall": 98
 				},
 				{
 					"id": "zamkowy",
