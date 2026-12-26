@@ -952,4 +952,18 @@ func _check_pong_words(v: PongMatch) -> void:
 	var with_name := Rect2(bubble.position - Vector2(0.0, 7.0), bubble.size + Vector2(0.0, 10.0))
 	if with_name.intersects(v._callout_rect()) or not Rect2(0, 0, v.W, PongMatch.H).encloses(with_name):
 		_fail("PT-107: the rival's bubble overlaps the penalty or leaves the screen")
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		var bw := v.result_button_w()
+		for key: String in ["rematch", "done"]:
+			if Kit.text_w(v._w(key)) + 6.0 > bw:
+				_fail("the pub: '%s' (%s) runs out of its button on the result card" % [v._w(key), lang])
+		if bw * 2.0 + 12.0 > PongMatch.CARD_SIZE.x:
+			_fail("the pub: the result card's buttons are wider than the card (%s)" % lang)
+	v._call = v._w("lost")
+	v._call_scale = 3
+	# A letter starts 2 rows under its cell's top and is 7 rows high (pixel_kit.gd `text`), each 3 px here.
+	var top := v._callout_rect().position.y + 2.0 * 3.0
+	if top < 16.0 or top + 7.0 * 3.0 > PongMatch.CARD_Y:
+		_fail("the pub: the big result word runs into the chips or under the result card (%.0f to %.0f)" % [top, top + 21.0])
 	Lang.set_code(old)

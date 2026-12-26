@@ -197,6 +197,9 @@ static var CALL_AT: Vector2 = Pacer.span("tajny", "call_at")
 ## rings, moving or parked (F's call 1, 10 Dec: "~10 s after the first payout, even if you stop").
 static var AFTER_WIN: float = Pacer.num("tajny", "after_win")
 static var RING_LIFE: float = Pacer.num("tajny", "ring_life")
+## The opened job (five lines, FLY or DRIVE) waits as long as a friend's card on the street (story_quests.gd CARD_LIFE):
+## the player has said yes to the call or pressed START, and at 20 s the card went while they read it.
+static var OPENED_LIFE: float = Pacer.num("tajny", "opened_life")
 static var WARM: float = Pacer.num("tajny", "warm")
 static var BRIBE_AT: float = Pacer.num("tajny", "bribe_at")
 static var BRIBE_LIFE: float = Pacer.num("tajny", "bribe_life")
@@ -367,6 +370,7 @@ func setup(world: Node3D) -> void:
 	dark = DARK
 	rescue_calls = RescueCalls.HOLD  # the opening holds the rescue line and lets it go on after
 	card_life = RING_LIFE
+	opened_life = OPENED_LIFE
 	first_call = INF  # its own call clock (`_idle_tick`)
 	super.setup(world)
 	_world = world
