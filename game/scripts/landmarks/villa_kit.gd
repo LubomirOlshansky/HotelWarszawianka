@@ -446,7 +446,7 @@ func _villa_terrace(ring: PackedVector2Array, y: float, spec: Dictionary, look: 
 		var inset := _ring_out(ring, -0.10)
 		for i in ring.size():
 			var j := (i + 1) % ring.size()
-			if rails == true or _mf_edge_at(ring[i], ring[j], rails):
+			if (rails is bool and rails) or (rails is Array and _mf_edge_at(ring[i], ring[j], rails)):
 				_villa_guard(PackedVector2Array([inset[i], inset[j]]), y, 0.98, 3, look["accent"])
 	for key: String in ["hut", "pergola"]:
 		if not spec.has(key):
