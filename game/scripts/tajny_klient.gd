@@ -21,7 +21,9 @@ extends "res://scripts/activity.gd"
 ##      then his verdict (F's phrases: "ale dobry", "buła taka nie za sucha", "jak z Berlina"),
 ##      the drumroll and the grade from the player's own run (the dish, how warm it came, the
 ##      bumps, the pour), an 11/10 for a perfect one, and the RECENZJA card.
-##   3. PAYOFF. "Kto pierwszy pod Kemalem, ten przykleja!": a race back to the shop against his
+##   3. PAYOFF. Back to the shop in his helicopter, he and the player together (F 2026-12-26: both ways there
+##      by car, home by air; first_flight.gd, `_go_home`). A replay keeps the way home it had before, "Kto
+##      pierwszy pod Kemalem, ten przykleja!": the race against his
 ##      Porsza on the race session (race_session.gd: one racer, his own racer profile, ladder.gd
 ##      KEBABULO_RACER; the finish across both carriageways, `race_finish`). At the
 ##      door SZYBA, the 2D payoff (Fable's critique 2026-11-26: kemal_window.gd's beats,
@@ -32,7 +34,7 @@ extends "res://scripts/activity.gd"
 ##      queue at Kemal's door in the city (crowds.gd `kemal_mlask`, the save's `keep` KEEP), the
 ##      sticker on the 3D window, KEBAB FM's line and CO DALEJ?: the three featured quests (F 11:52:
 ##      the night meet, Rave na Smolnej, TESŁO) and a button to the QUESTS screen.
-## Everyone gets the race, the sticker and the queue; the choices give badges (Fable's director
+## Everyone gets the way home, the sticker and the queue; the choices give badges (Fable's director
 ## pass: no bad endings).
 ##
 ## Chapter saves in the save's [intro] (STAGE_KEY: 1 taken, 2 bought, 3 done; the order's picks
@@ -309,16 +311,13 @@ var _race_noted := {}
 var place_car: Callable
 ## free_spot(at, yaw): the nearest free place for the car, or INF.
 var free_spot: Callable
-## The borrowed flight to Kemal's (F 2026-12-24, first_flight.gd): the helicopter, how it takes off
-## (GameCtx.take_off: nothing is unlocked), the guide, whether the offer card up is FLY / DRIVE, the
-## answer to it, and how many of its lines are said.
+## The flight home to Kemal's (F 2026-12-26, first_flight.gd): the helicopter, how it takes off
+## (GameCtx.take_off: nothing is unlocked), the guide, and how many of its lines are said.
 var heli: Node3D
 var take_off: Callable
 var _flight := FirstFlight.new()
 ## The one that lands ahead of the car on the first delivery (heli_visitor.gd), null when none is about.
 var _visitor: HeliVisitor
-var _loan_card := false
-var _by_air := false
 var _fly_said := 0
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
@@ -771,13 +770,13 @@ func call_now() -> bool:
 		return false
 	if resume_due:
 		_free_t = RESUME_SETTLE
-		_opening_resume(true)
+		_opening_resume()
 		return phase == Phase.RUN or phase == Phase.OFFER
 	return ring()
 
 
 ## CONTINUE on his poster (story_quests.gd `play_now`): the job left in the middle, by QUIT or a closed app, goes on from
-## its saved stage as it does by itself after a launch; FLY or DRIVE is asked again while the way to Kemal's is ahead.
+## its saved stage as it does by itself after a launch.
 func go_on() -> bool:
 	if not active or saved == Saved.NONE or phase != Phase.IDLE:
 		return false
@@ -822,18 +821,9 @@ func _ring_gate(over_order: bool) -> bool:
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
 ## from `_idle_tick`): its toast, then the run from its saved chapter (`_begin`), no call, no money.
-func _opening_resume(asked := false) -> void:
+func _opening_resume() -> void:
 	_free_t += 0.5
 	if _free_t < RESUME_SETTLE or phase != Phase.IDLE:
-		return
-	if lends_heli():
-		# The order is taken but the way to Kemal's is still ahead: the same two buttons again, not a silent start.
-		if asked or hud.offer_ok():
-			resume_due = false
-			_due = INF
-			_beat("resumed", str(int(saved)))
-			intent = "restore"
-			_offer()
 		return
 	resume_due = false
 	_due = INF
@@ -882,48 +872,18 @@ func _earns_flight() -> bool:
 	return wallet != null and flight_opens(intent == "replay" or replay_run, wallet.intro, wallet.jobs)
 
 
-## Kebabulo lends the helicopter for the way to Kemal's: the first run of chapter 1, by a player who can't
-## fly yet, with the kebab still to buy. The unlock is untouched: it comes with the chapter.
-func lends_heli() -> bool:
-	return _earns_flight() and saved <= Saved.TAKEN and heli is FirstFlight.Heli and take_off.is_valid()
+## The way home from the Palm is by air: every run of the story but a replay, which keeps the race against
+## the Porsza (and --tajny=race, the race's own test). The unlock is untouched: it comes with the chapter.
+func flies_home() -> bool:
+	return not replay_run and test_jump != "race" and heli is FirstFlight.Heli and take_off.is_valid()
 
 
-## What START on his poster does (play_now.gd): lends the helicopter, or goes on from a saved stage (0: not begun).
+## What START on his poster does (play_now.gd): goes on from a saved stage (0: not begun).
 func poster_facts() -> Dictionary:
-	return {"loan": active and lends_heli(), "stage": int(saved) if active and saved < Saved.DONE else 0}
-
-
-## GRAJ in STORY takes the offer unseen (activity.gd `answer_now`); the loan is a choice, so its card shows.
-func answer_now(before_start := Callable()) -> bool:
-	if phase != Phase.RING or not lends_heli():
-		return super.answer_now(before_start)
-	if before_start.is_valid():
-		before_accept = before_start
-	return open_offer_now()
-
-
-func _offer() -> void:
-	super._offer()
-	_loan_card = phase == Phase.OFFER and lends_heli()
-	if _loan_card:
-		hud.set_card_ticket({"gold": true})
-
-
-## FLY and DRIVE both take the job (the kit's first button alone does).
-func card_pressed(index: int) -> void:
-	if phase == Phase.OFFER and _loan_card:
-		_loan_card = false
-		_by_air = index == 0
-		_beat("offer", "fly" if _by_air else "drive")
-		super.card_pressed(0)
-		return
-	super.card_pressed(index)
+	return {"stage": int(saved) if active and saved < Saved.DONE else 0}
 
 
 func _offer_card() -> Dictionary:
-	if lends_heli():
-		return {"title": _chapter_words("offer_title"), "body": w("offer_loan" if saved == Saved.NONE else "offer_loan_taken"),
-				"face": "Kebabulo", "buttons": PackedStringArray([_b("btn_loan_fly"), _b("btn_loan_drive")])}
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
 	if intent != "replay":
 		if saved == Saved.TAKEN:
@@ -938,7 +898,6 @@ func _offer_card() -> Dictionary:
 
 ## Genuine timeout and explicit refusal have separate telemetry.
 func _refused(timed_out: bool) -> void:
-	_loan_card = false
 	if not timed_out and call_origin == CallOrigin.AUTO and wallet != null and declines == 0:
 		wallet.intro[NO_KEY] = 1
 		wallet.save()
@@ -960,8 +919,6 @@ func _record_refusal(timed_out: bool) -> void:
 
 func _ended() -> void:
 	_flight_over()
-	_loan_card = false
-	_by_air = false
 	if hud != null:
 		hud.withdraw("tajny-palm")
 	_close_stand()
@@ -1012,21 +969,20 @@ func _begin() -> void:
 				wallet.mark_intro(ADVANCE_USED)
 				wallet.pay(ADVANCE, 0)
 			wallet.release_save()
-	var by_air := _by_air and saved < Saved.BOUGHT
-	_by_air = false
-	if not by_air:  # in the air the city is the show: no banner, no BLIP toast (the złoty still count up)
-		hud.show_banner(_pick("banner"), COLOUR)
-		_banner_t = BANNER
+	hud.show_banner(_pick("banner"), COLOUR)
+	_banner_t = BANNER
 	hud.cue("sting")
 	Access.buzz(120, 0.9)
 	if saved >= Saved.BOUGHT:
 		if cp == Cp.RACED:
 			_shop_kerb = _kerb_at(SITE)
-			_payoff(won)  # the race was run: straight to SZYBA and the pay
+			_payoff(won)  # the way home is behind: straight to SZYBA and the pay
+			return
+		if cp == Cp.TASTED and flies_home():
+			stage = Stage.TASTE
+			_race_call()  # tasted already: his helicopter takes the player from here, no drive back to the Palm
 			return
 		_to_palm(true)
-		return
-	if by_air and _to_fly():
 		return
 	if first and wallet != null:
 		var a := w("advance")
@@ -1081,13 +1037,13 @@ static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
 	return g.e_len[e] - at + g.distances_to(g.e_a[edge], INF, false)[g.e_b[e]] + s
 
 
-# --- the borrowed flight ----------------------------------------------------------------------------
+# --- the flight home --------------------------------------------------------------------------------
 
-## Kebabulo's helicopter comes down ahead of the car on the first delivery of a player he can lend it to
+## Kebabulo's helicopter comes down ahead of the car on the first delivery of a player who can earn it
 ## (heli_visitor.gd), and goes when the car has left it behind. Four times a second.
 func _visit() -> void:
 	if _visitor == null:
-		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and lends_heli():
+		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and _earns_flight():
 			_visitor = HeliVisitor.new()
 			_visitor.name = "HeliVisitor"
 			_world.add_child(_visitor)
@@ -1102,11 +1058,17 @@ func _visit() -> void:
 
 ## Where along Kemal's kerb it may come down (m on from the door), the best first.
 const FLY_SPOTS := [0.0, 12.0, 24.0, -12.0, -24.0, 40.0]
-## Kebabulo's words on the way, at these shares of it: the Palace, then the towers by Złota.
-const FLY_LINES := [[0.28, "fly_quiet"], [0.62, "fly_towers"]]
+## Kebabulo's words on the way, at these shares of it: over the Aleje, then the towers by Centralna.
+const FLY_LINES := [[0.28, "fly_park"], [0.62, "fly_towers"]]
 
 
-## Off to Kemal's in his helicopter. False when it can't (no kerb): then the player drives.
+## Home from the Palm: in his helicopter, or the race when it can't fly or this is a replay.
+func _go_home() -> void:
+	if not flies_home() or not _to_fly():
+		_start_race()
+
+
+## Off to Kemal's in his helicopter. False when it can't (no kerb): then they race there.
 func _to_fly() -> bool:
 	_shop_kerb = _kerb_at(SITE)
 	if _shop_kerb.is_empty() or not _shop_kerb.has("edge"):
@@ -1118,17 +1080,14 @@ func _to_fly() -> bool:
 			places.append(at)
 	if places.is_empty():
 		return false
+	hud.withdraw("tajny-palm")
 	stage = Stage.FLIGHT
+	step = ""
 	_hold_t = 0.0
 	_fly_said = 0
-	_shop_other = Vector2.INF
+	if _porsza != null:
+		_porsza.hide()  # he is in the helicopter
 	take_off.call()
-	if _visitor != null:
-		# The one standing by the car is the one that flies: the picture glides to it, it never jumps.
-		var at := _visitor.board(Vector2(car.global_position.x, car.global_position.z))
-		if at != Vector3.INF:
-			heli.place(at, _visitor.heli.rotation.y, FirstFlight.Heli.CRUISE)
-		_visitor.leave()
 	_flight.start(heli, places)
 	hud.set_guided(true)
 	var r: Vector3 = _shop_kerb["ring"]
@@ -1150,14 +1109,14 @@ func _fly_tick(dt: float, v: Array) -> void:
 			_fly_said = FLY_LINES.size() + 1
 			_fly_say("fly_down")
 		return
-	# Down: main.gd has put the car there. The counter opens by itself; nothing asks where the car stands.
+	# Down: main.gd has put the car there. SZYBA opens by itself; nothing asks where the car stands.
 	if _flight.flying():
 		_beat("fly", "%.0f|%.0f|%.2f|%d" % [_flight.first_touch, _flight.flown_s, _flight.steered_s / maxf(_flight.flown_s, 0.1), _flight.tries])
 		_flight_over()
 	_hold_t += dt
 	if _hold_t >= HOLD:
 		_hold_t = 0.0
-		_counter()
+		_payoff(true)
 
 
 func _fly_say(tag_: String) -> void:
@@ -1401,7 +1360,7 @@ func _card_pressed(index: int) -> void:
 		"bribe":
 			_bribe_answer(index)
 		"race_call":
-			_start_race()
+			_go_home()
 		"next":
 			if _next_flies:
 				# LECĘ, GRAJ n/7, ZADANIA, then the ✕ (JEŻDŻĘ).
@@ -1705,14 +1664,14 @@ func tasting_spec() -> Dictionary:
 		"dish": KebabStand.dish_id(STAND, dish),
 		"caption": w("mlask_caption"),
 		"light": load(PALM_UI).light_of(clock_node),
-		"go": w("race_card"),
-		"go_btn": w("btn_race"),
+		"go": w("fly_card" if flies_home() else "race_card"),
+		"go_btn": w("btn_home" if flies_home() else "btn_race"),
 		# the test version's facts (palm_tasting2_ui.gd)
 		"bumps": bumps,
 		"cool": _bag_t / WARM,
 		"pour": pour,
 		"bribe_line": w("dzemini_roast") if bribe == 2 else (w("quiet") if bribe == 1 else []),
-		"keys": flight_opens(false, wallet.intro if wallet != null and "intro" in wallet else {},
+		"keys": not flies_home() and flight_opens(false, wallet.intro if wallet != null and "intro" in wallet else {},
 				wallet.jobs if wallet != null and "jobs" in wallet else {}),
 	}
 
@@ -1743,10 +1702,10 @@ func _palm_done(r: Dictionary) -> void:
 	if skipped:
 		_race_call()
 	else:
-		_start_race()
+		_go_home()
 
 
-## Kebabulo's short race briefing: after a skipped tasting, or at the Palm again when it was done in an
+## Kebabulo's short briefing for the way home: after a skipped tasting, or at the Palm again when it was done in an
 ## earlier session (the explicit card the restored or skipping player has not seen).
 func _race_call() -> void:
 	hud.withdraw("tajny-palm")
@@ -1756,7 +1715,7 @@ func _race_call() -> void:
 		clear_target()
 	step = "race_call"
 	card_face = "Kebabulo"
-	show_card(w("kebabulo"), w("race_call"), PackedStringArray([_b("btn_race")]), 0.0)
+	show_card(w("kebabulo"), w("fly_call" if flies_home() else "race_call"), PackedStringArray([_b("btn_home" if flies_home() else "btn_race")]), 0.0)
 
 
 ## His grade from the run (pure: the check tests it): 8.0, the dish's bonus (the stand's menu), up
@@ -2181,7 +2140,7 @@ func _payoff(player_first: bool) -> void:
 	stage = Stage.PAYOFF
 	hide_status()
 	clear_target()
-	if not _shop_kerb.is_empty():
+	if not _shop_kerb.is_empty() and not flies_home():
 		_park_porsza({"ring": _shop_kerb["ring"], "heading": _shop_kerb["heading"]})
 	_beat("race_end", "won" if won else "lost")
 	_open_window()
@@ -2213,7 +2172,7 @@ func window_spec() -> Dictionary:
 	var sc := KebabStand.say("sauce_%d" % sauce)
 	return {
 		"won": won,
-		"line": w("race_won" if won else "race_lost"),
+		"line": w(("fly_home" if flies_home() else "race_won") if won else "race_lost"),
 		"cry": w("kemal_cry"),
 		"title": w("result_title"),
 		"order": ["%s · %s" % [order[0], sc[0]], "%s · %s" % [order[1], sc[1]]],
