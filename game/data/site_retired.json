@@ -1,6 +1,16 @@
 {
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
+  "blk_29021434": "replaced by sf_chmielna_plater_340: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_29021436": "replaced by sf_chmielna_plater_341: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_29021440": "replaced by sf_chmielna_plater_342: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_29021444": "replaced by sf_chmielna_plater_345: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_29021448": "replaced by sf_chmielna_plater_346: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_29021449": "replaced by sf_chmielna_plater_347: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_29021451": "replaced by sf_chmielna_plater_348: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_19286168": "replaced by sf_chmielna_plater_12847: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_324334230": "replaced by sf_chmielna_plater_5414: built whole from the 3D views and street photos (2026-12-26)",
+  "blk_30611696": "replaced by sf_chmielna_plater_8333: built whole from the 3D views and street photos (2026-12-26)",
   "blk_34627283": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
   "blk_34627284": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
   "blk_34627285": "replaced by sf_mirowska_786: Plac Mirowski 10 is built whole in the market's street set (2026-12-24)",
