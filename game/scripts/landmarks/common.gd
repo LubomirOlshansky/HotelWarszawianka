@@ -1090,18 +1090,35 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   course (optional): a colour: a flat band at every floor line of the dressed faces
 ##   vents (optional): [metres apart, colour]: low chimney slabs lying across the roof behind each long wall
 ##   huts (optional): [[x, z, half along, half across, height]]: lift houses on the roof, square to the longest wall
-##   Tenement dress, all optional (Nowogrodzka and Bracka, 2026-12-25), on the dressed faces:
+##   Optional tenement dress:
 ##   base: [colour, height]: the ground floor in another stone, closed by a ledge
 ##   trim: a colour: a surround round every window; heads: a colour: a bar over every upper window
 ##   cornice: [proud, height, colour] under the roof's edge; a fourth entry sets it that many metres lower
 ##   fins: [colour, proud]: upright slabs between the windows of the upper floors
 ##   awning: a colour: an awning over every bay of the ground floor
-##   gable: [place along the face 0..1, half width, height]: a round-topped ornamental gable on the eave;
-##       with [.., x, z] only on the face whose middle is within 4 m of that point (not on a court wall)
+##   gable: [fraction, half width, height, x?, z?]: curved eave ornament, optionally near a point
 ##   dormers: metres between the dormers of a sloped street roof
-##   party: a colour: under a pitched roof, every wall that is no `open` edge is a blind firewall in it
-##   A cut may carry a third entry, its own wall colour (a dark tower on a stone block)
-##   A front may carry a third entry, look keys for that face alone (another rhythm, a shop floor on the street side)
+##   party: colour for non-open, undressed faces under a pitched roof
+##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
+##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
+##       gable: {at, width, rise, run, windows, depth, color, rim}; arched and pediments index floors (-1 is top)
+##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
+##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
+##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
+##       shops: {widths: [relative widths], color, awning, arches}: deep shop bays with projecting signs
+##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
+##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
+##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
+##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
+##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
+##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
+##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
+##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
+##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
+##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
+##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
@@ -1110,7 +1127,7 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 		_g = minf(_g, _ground_under(_pts(bld["p"])))
 	var g := _g
 	for bld in parts:
-		var poly := kit_ccw(_simplify(_pts(bld["p"]), 1.0))
+		var poly := _mf_outline(bld, look)
 		if poly.size() < 3:
 			continue
 		var foot := float(bld.get("mh", 0.0))
@@ -1125,6 +1142,30 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
 		_collide(poly)
 	_mode = M_STONE
+
+
+func _mf_outline(part: Dictionary, look: Dictionary) -> PackedVector2Array:
+	var poly := kit_ccw(_simplify(_pts(part["p"]), float(look.get("outline_step", 1.0))))
+	var corners: Array = look.get("corners", [])
+	if corners.is_empty():
+		return poly
+	var ring := PackedVector2Array()
+	for i in poly.size():
+		var p := poly[i]
+		var found := false
+		for row: Array in corners:
+			if p.distance_to(Vector2(row[0], row[1])) > 0.18:
+				continue
+			var a := p.move_toward(poly[posmod(i - 1, poly.size())], minf(float(row[2]), p.distance_to(poly[posmod(i - 1, poly.size())]) * 0.42))
+			var b := p.move_toward(poly[(i + 1) % poly.size()], minf(float(row[2]), p.distance_to(poly[(i + 1) % poly.size()]) * 0.42))
+			for j in 5:
+				var t := j * 0.25
+				ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+			found = true
+			break
+		if not found:
+			ring.append(p)
+	return ring
 
 
 ## A mapped part as the volumes the LoD2 roofs and the 3D view show: [[ring, height]].
@@ -1186,6 +1227,8 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			style = "blank"
 			face_wall = look["party"]
 		slope[i] = style not in ["", "blank"]
+		if look.has("profiled") and _mf_profile_face(width, g, y0, top, face_look, style, bridged):
+			continue
 		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
 		var dressed := style not in ["", "blank"] and width >= 2.6
 		if dressed:
@@ -1205,6 +1248,17 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		else:
 			_wall(_w(0.0, 0.0), _w(width, 0.0), base, top, _b, face_wall)
 	_mode = M_STONE
+	_mf_part_top(poly, slope, g, y0, top, look, roof, bridged)
+
+
+func _mf_profile_face(_width: float, _ground: float, _foot: float, _top: float, _look: Dictionary, _style: String, _bridged: bool) -> bool:
+	return false
+
+
+func _mf_part_top(poly: PackedVector2Array, slope: Array[bool], g: float, y0: float, top: float,
+		look: Dictionary, roof: Dictionary, bridged: bool) -> void:
+	var wall: Color = look["wall"]
+	var n := poly.size()
 	var pitched := false
 	if not roof.is_empty():
 		var open: Array[bool] = []
@@ -1238,6 +1292,30 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 	var plant := Geometry2D.offset_polygon(poly, -3.2)
 	if plant.size() == 1 and _area(plant[0]) > 30.0 and top - g >= 12.0:   # no plant room on a podium
 		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
+
+
+## Each setback removes a storey from the base and offsets the previous ring inwards.
+## A narrow part that cannot hold the full sequence keeps its original roof.
+func _mf_tiers(poly: PackedVector2Array, height: float, look: Dictionary) -> Array:
+	var rows: Array = look.get("setbacks", [])
+	if rows.is_empty() or height < float(look.get("setback_min", 0.0)):
+		return []
+	var low := height
+	for row: Array in rows:
+		low -= float(row[1])
+	if low < 3.0:
+		return []
+	var tiers: Array = []
+	var ring := poly
+	for row: Array in rows:
+		var rings := Geometry2D.offset_polygon(ring, -float(row[0]), Geometry2D.JOIN_MITER)
+		if rings.size() != 1 or _area(rings[0]) < 6.0:
+			return []
+		ring = kit_ccw(_simplify(rings[0], 0.25))
+		var high := low + float(row[1])
+		tiers.append([ring, low, high, row[2]])
+		low = high
+	return tiers
 
 
 ## The look's tenement dress on the current face (`_mf_site`: base, cornice, gable).
@@ -1467,7 +1545,8 @@ func _mf_top_ring(poly: PackedVector2Array, slope: Array[bool], inset: float) ->
 
 
 ## The faces of `_mf_slopes`: a quad per edge from the eave ring at `top` to `ring` at `y1`, and the top.
-func _mf_roof_faces(poly: PackedVector2Array, ring: PackedVector2Array, slope: Array[bool], top: float, y1: float, look: Dictionary) -> void:
+func _mf_roof_faces(poly: PackedVector2Array, ring: PackedVector2Array, slope: Array[bool], top: float,
+		y1: float, look: Dictionary, cap := true) -> void:
 	var n := poly.size()
 	var wall: Color = look["wall"]
 	var roof: Color = look["roof"]
@@ -1489,7 +1568,8 @@ func _mf_roof_faces(poly: PackedVector2Array, ring: PackedVector2Array, slope: A
 		var u0 := Vector2(0.0, top - _g)
 		var u1 := Vector2(poly[i].distance_to(poly[k]), top - _g)
 		_quad(p0, p1, q1, q0, nrm, col, u0, u1, Vector2(u1.x, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
-	_cap(ring, y1, roof.darkened(0.06))
+	if cap:
+		_cap(ring, y1, roof.darkened(0.06))
 	_mode = keep
 
 
