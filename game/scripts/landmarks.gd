@@ -1056,6 +1056,12 @@ const INFO := {
 	"city_gate": ["City Gate",
 			"Biurowiec przy Wolskiej: białe pasy na wygiętym szkle.",
 			"An office block on Wolska: white bands on curved glass."],
+	"towarowa25a": ["Towarowa 25A",
+			"Biała krata, granatowe szkło i okrągły koniec, żeby rondo miało się w czym przejrzeć.",
+			"A white grid, navy glass and a round end for the roundabout to admire itself in."],
+	"towarowa25": ["Towarowa 25",
+			"Niski sąsiad wysokiego biura. Parkingu pilnuje od lat.",
+			"The tall office's low neighbour. It has watched the car park for years."],
 	"wronia31": ["Wronia 31",
 			"Szklane ostrze na niskim cokole z trawą na dachu.",
 			"A glass blade on a low base with grass on its roof."],
@@ -3936,6 +3942,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_meridian", [s])
 			"proximo1", "proximo2":
 				_run(&"_build_proximo", [s])
+			"towarowa25a":
+				_run(&"_build_towarowa25a", [s])
+			"towarowa25":
+				_run(&"_build_towarowa25", [s])
 			"wronia31":
 				_run(&"_build_wronia31", [s])
 			"kaskada_biuro":

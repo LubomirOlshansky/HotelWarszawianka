@@ -270,3 +270,374 @@ func _build_jp2_13(_site: Dictionary) -> void:
 		_wall(a + side * 0.12, turn + side * 0.12, y, y + 1.6, side, JP13_BAND)
 	_roof_plant(ring, func(_q: Vector2) -> float: return top, 97, 1.8)
 	_collide(ring)
+
+
+# --- Towarowa 25: the tall office with the round glass end and the low block in front of it -----------
+
+## Two buildings on one plot, from 3D Tiles (refs/towarowa25/3dtiles) and Mapillary, 2026-12-26
+## (docs/landmarks/specs/towarowa25.md). Both long sides are straight, so every plan point is given
+## on the east face: u metres north from its south corner, v metres out towards ul. Towarowa.
+const T25_SOUTH := Vector2(-2846.2, 382.6)
+const T25_NORTH := Vector2(-2861.2, 285.4)
+const T25_WEST := Vector2(-2877.1, 288.0)
+const T25_LONG := 98.35
+const T25_DEEP := 16.1
+## The round glass end, from the white south wall to the west side.
+const T25_DRUM := [Vector2(-2851.3, 384.4), Vector2(-2852.7, 386.8), Vector2(-2854.4, 388.9), Vector2(-2856.6, 390.6), Vector2(-2858.7, 391.6), Vector2(-2860.5, 392.0)]
+## Heights over the ground: the balcony band, the foot and the top of the white grids, the eave, the roof.
+const T25_BAND := 3.6
+const T25_GRID := 7.0
+const T25_GRID_TOP := 28.1
+const T25_EAVE := 35.0
+const T25_ROOF := 36.0
+const T25_STOREY := 4.95
+const T25_BAY := 5.76
+## The east face: the white grid with three bays, bare glass, the white grid with eight bays.
+const T25_GLASS_U := Vector2(19.0, 47.6)
+const T25_WHITE := Color("#dcdedd")
+const T25_GLASS := Color("#4b6a8a")
+## The big panes of the curtain walls, and the cloud they mirror: one even dark sheet by day.
+const T25_SHEET := Color("#3f5870")
+const T25_SKY := Color("#57748f")
+const T25_SPANDREL := Color("#30455b")
+const T25_MULLION := Color("#5d7892")
+const T25_FRAME := Color("#2b3138")
+const T25_DARK := Color("#2a323a")
+const T25_FELT := Color("#85807e")
+## Floors under a storey or the eave: the game draws no shade there, so the paint does.
+const T25_SHADED := Color("#77787a")
+const T25_PLANT := Color("#d3d6d6")
+const T25_DUCT := Color("#a9bccb")
+const T25_CURTAIN_BAY := 1.44
+
+
+## A plan point on the tall block's east face.
+func _t25(u: float, v: float) -> Vector2:
+	var along := (T25_NORTH - T25_SOUTH).normalized()
+	return T25_SOUTH + along * u + Vector2(-along.y, along.x) * v
+
+
+func _t25_box(u0: float, u1: float, v0: float, v1: float) -> PackedVector2Array:
+	return kit_ccw(PackedVector2Array([_t25(u0, v0), _t25(u1, v0), _t25(u1, v1), _t25(u0, v1)]))
+
+
+## A curtain wall on the current front whose panes look alike by day, lit rooms or not.
+func _t25_glass(u0: float, u1: float, y0: float, y1: float, bay: float, floor: float) -> void:
+	var keep := [_o, _a, _b, _face, _front_w]
+	var a := _w(u0, _face + 0.03)
+	var b := _w(u1, _face + 0.03)
+	var rows := maxi(1, roundi((y1 - y0) / floor))
+	var cuts := range(rows + 1).map(func(k: int) -> float: return lerpf(y0, y1, float(k) / rows))
+	kit_raked_curtain(a, b, a, b, cuts, maxi(1, roundi((u1 - u0) / bay)), [T25_SHEET], T25_MULLION, 0.0, 0.09, T25_SKY)
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_face = keep[3]
+	_front_w = keep[4]
+
+
+## A chiller's round fans, seen from above: `n` pairs along u.
+func _t25_fans(at: Callable, n: int, y: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for k in n:
+		for side: float in [0.27, 0.73]:
+			var p := []
+			for q: Vector2 in [Vector2(-1.0, -0.5), Vector2(-0.5, -1.0), Vector2(0.5, -1.0), Vector2(1.0, -0.5), Vector2(1.0, 0.5), Vector2(0.5, 1.0), Vector2(-0.5, 1.0), Vector2(-1.0, 0.5)]:
+				var c: Vector2 = at.call(side + q.x * 0.19, (k + 0.5 + q.y * 0.38) / n)
+				p.append(Vector3(c.x, y, c.y))
+			_quad(p[0], p[1], p[2], p[3], Vector3.UP, T25_FRAME)
+			_quad(p[0], p[3], p[4], p[7], Vector3.UP, T25_FRAME)
+			_quad(p[7], p[4], p[5], p[6], Vector3.UP, T25_FRAME)
+	_mode = keep
+
+
+func _build_towarowa25a(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	var g := _g
+	var drum := PackedVector2Array(T25_DRUM)
+	# three storeys of plan: set back behind the columns at the foot, whole in the middle, open at the
+	# south-east corner on top
+	var foot := PackedVector2Array([_t25(0.6, -4.4)])
+	foot.append_array(drum)
+	foot.append_array([T25_WEST, _t25(T25_LONG, -2.2), _t25(T25_GLASS_U.y, -2.2), _t25(T25_GLASS_U.y, 0.0),
+			_t25(T25_GLASS_U.x, 0.0), _t25(T25_GLASS_U.x, -2.2), _t25(2.8, -2.2)])
+	_prism(foot, g - 0.6, g + T25_GRID, T25_WHITE, Color(0, 0, 0, 0), M_STONE)
+	var middle := PackedVector2Array([T25_SOUTH])
+	middle.append_array(drum)
+	middle.append_array([T25_WEST, T25_NORTH])
+	_prism(middle, g + T25_GRID, g + T25_GRID_TOP, T25_WHITE, T25_WHITE, M_STONE, M_STONE)
+	var upper := PackedVector2Array([_t25(0.6, -4.8)])
+	upper.append_array(drum)
+	upper.append_array([T25_WEST, T25_NORTH, _t25(12.2, 0.0), _t25(12.2, -4.8)])
+	_prism(upper, g + T25_GRID_TOP, g + T25_EAVE, T25_WHITE, Color(0, 0, 0, 0), M_STONE, M_STONE)
+	_t25_roof(drum)
+	kit_night("office_rows", g + T25_ROOF)
+	_t25_east()
+	_t25_drum(drum)
+	_t25_north_west()
+	_t25_plant()
+	# the low wing on the west side
+	var wing := kit_ccw(PackedVector2Array([Vector2(-2883.8, 310.2), Vector2(-2879.7, 309.6), Vector2(-2878.6, 316.6), Vector2(-2872.5, 316.6),
+			Vector2(-2869.0, 338.6), Vector2(-2871.9, 340.4), Vector2(-2875.6, 340.8), Vector2(-2879.2, 340.3)]))
+	_prism(wing, g - 0.6, g + 5.4, T25_WHITE.darkened(0.12), T25_LOW_FELT, M_STONE, M_STONE)
+	_parapet(wing, g + 5.4, 0.5, T25_WHITE)
+	_collide(middle)
+	_collide(wing)
+
+
+## The flat roof: a white slab that sails 1.6 m past the east face, and the glass end's own
+## parapet, a blade that rises over it and runs in across the roof.
+func _t25_roof(drum: PackedVector2Array) -> void:
+	var g := _g
+	var slab := PackedVector2Array([_t25(-1.0, 1.6), _t25(-1.0, -4.6)])
+	for p in drum:
+		slab.append(p + (p - Vector2(-2858.0, 380.0)).normalized() * -0.1)
+	slab.append_array([_t25(T25_LONG + 1.0, -T25_DEEP - 0.5), _t25(T25_LONG + 1.0, 1.6)])
+	_prism(slab, g + T25_EAVE, g + T25_ROOF, T25_WHITE, T25_FELT, M_STONE, M_STONE)
+	_parapet(slab, g + T25_ROOF, 0.25, T25_WHITE)
+	_mode = M_STONE
+	var a := _t25(-1.0, 1.6)
+	var b := _t25(T25_LONG + 1.0, 1.6)
+	var c := _t25(T25_LONG + 1.0, 0.0)
+	var d := _t25(-1.0, 0.0)
+	var y := g + T25_EAVE
+	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), Vector3.DOWN, T25_WHITE.darkened(0.25))
+	var blade := PackedVector2Array([Vector2(-2849.4, 379.6)])
+	blade.append_array(drum)
+	for i in blade.size() - 1:
+		var out := (blade[i + 1] - blade[i]).orthogonal()
+		if out.dot(blade[i] - Vector2(-2858.0, 380.0)) < 0.0:
+			out = -out
+		out = out.normalized()
+		var p := blade[i] + out * 0.12
+		var q := blade[i + 1] + out * 0.12
+		# over the round end the glass runs up behind it
+		_wall(p, q, g + T25_ROOF + (-0.4 if i == 0 else 1.2), g + T25_ROOF + 1.6, out, T25_WHITE)
+		_wall(p - out * 0.35, q - out * 0.35, g + T25_ROOF, g + T25_ROOF + 1.6, -out, T25_WHITE.darkened(0.1))
+		_quad(Vector3(p.x, g + T25_ROOF + 1.6, p.y), Vector3(q.x, g + T25_ROOF + 1.6, q.y),
+				Vector3(q.x - out.x * 0.35, g + T25_ROOF + 1.6, q.y - out.y * 0.35),
+				Vector3(p.x - out.x * 0.35, g + T25_ROOF + 1.6, p.y - out.y * 0.35), Vector3.UP, T25_WHITE)
+
+
+## The side to ul. Towarowa.
+func _t25_east() -> void:
+	var g := _g
+	var long := kit_front_out(T25_SOUTH, T25_NORTH, _t25(0, 1) - _t25(0, 0))
+	var gu := T25_GLASS_U
+	# the bare glass from the ground to the eave, and the two glazed storeys over the grids
+	_t25_glass(gu.x, gu.y, g + 0.2, g + T25_GRID_TOP, T25_CURTAIN_BAY, T25_STOREY * 0.5)
+	_t25_glass(12.2, long, g + T25_GRID_TOP, g + T25_EAVE, T25_CURTAIN_BAY, 2.3)
+	for block: Array in [[0.0, gu.x, 3], [gu.y, long, 8]]:
+		var u0: float = block[0]
+		var u1: float = block[1]
+		var bays: int = block[2]
+		var margin := (u1 - u0 - bays * T25_BAY) * 0.5
+		_face = 0.0
+		kit_proud_block(u0, u1, 0.45, g + T25_GRID, g + T25_GRID_TOP, T25_WHITE, 1)
+		_face = 0.45
+		for k in bays:
+			var c := u0 + margin + T25_BAY * (k + 0.5)
+			for r in 4:
+				kit_ribbon(c - 2.25, c + 2.25, g + 8.6 + T25_STOREY * r, 3.0, 1.12, T25_FRAME, T25_GLASS)
+		_face = 0.0
+		# the open storeys underneath: a balcony band between round columns, glass set back
+		var deck := _t25_box(u0, u1, -2.2, 0.45)
+		_prism(deck, g + T25_BAND, g + T25_BAND + 1.0, T25_WHITE, T25_WHITE, M_STONE, M_STONE)
+		for k in bays + 1:
+			var c := clampf(u0 + margin + T25_BAY * k, u0 + 0.5, u1 - 0.5)
+			_prism(_t25_box(c - 0.35, c + 0.35, -0.5, 0.2), g - 0.6, g + T25_GRID, T25_WHITE, Color(0, 0, 0, 0), M_STONE)
+		kit_front_out(_t25(maxf(u0, 2.8), -2.2), _t25(u1, -2.2), _t25(0, 1) - _t25(0, 0))
+		kit_curtain(0.2, _front_w - 0.2, g + 0.2, g + T25_BAND, 2.88, 3.4, T25_GLASS.darkened(0.25), T25_DARK, T25_FRAME)
+		kit_curtain(0.2, _front_w - 0.2, g + T25_BAND + 1.0, g + T25_GRID, 2.88, 2.4, T25_GLASS.darkened(0.25), T25_DARK, T25_FRAME)
+		kit_front_out(T25_SOUTH, T25_NORTH, _t25(0, 1) - _t25(0, 0))
+	# the open storeys end at a white wall to the north
+	_prism(_t25_box(long - 0.6, long, -2.3, 0.44), g - 0.6, g + T25_GRID, T25_WHITE, Color(0, 0, 0, 0), M_STONE)
+	# the struts that lean out to carry the roof's edge
+	for k in 9:
+		_t25_strut(minf(gu.y + 2.0 + T25_BAY * k, long - 0.6))
+	for u: float in [0.6, 6.4, 12.4]:
+		_t25_strut(u)
+	# the inner balconies: four bays at the north end, the open corner at the south
+	kit_front_out(T25_SOUTH, T25_NORTH, _t25(0, 1) - _t25(0, 0))
+	_face = 0.12
+	kit_proud_block(long - 1.0 - T25_BAY * 4.0, long - 0.3, 0.5, g + 31.0, g + 31.9, T25_WHITE, 1)
+	_prism(kit_ccw(PackedVector2Array([_t25(0.0, 0.3), _t25(12.2, 0.3), _t25(12.2, -4.8), Vector2(-2850.7, 384.1)])),
+			g + 31.0, g + 31.8, T25_WHITE, T25_SHADED, M_STONE, M_STONE)
+	_prism(kit_ccw(PackedVector2Array([_t25(0.5, -0.1), _t25(12.1, -0.1), _t25(12.1, -4.7), Vector2(-2850.4, 383.6)])),
+			g + T25_GRID_TOP, g + T25_GRID_TOP + 0.06, T25_SHADED, T25_SHADED, M_STONE, M_STONE)
+	kit_front_out(_t25(0.6, -4.8), _t25(12.2, -4.8), _t25(0, 1) - _t25(0, 0))
+	for y: float in [T25_GRID_TOP, 31.8]:
+		kit_curtain(0.2, _front_w - 0.2, g + y + 0.1, g + y + 2.8, 1.9, 2.8, T25_GLASS.darkened(0.2), T25_DARK, T25_FRAME)
+	# the glazed splay behind the corner column
+	kit_front_out(_t25(0.6, -4.4), _t25(2.8, -2.2), _t25(-1, 1) - _t25(0, 0))
+	kit_curtain(0.0, _front_w, g + 0.2, g + T25_GRID, 1.6, 3.4, T25_GLASS.darkened(0.25), T25_DARK, T25_FRAME)
+	# the entrance canopy, a thin deck that swings round the corner
+	var canopy := kit_ccw(PackedVector2Array([_t25(2.4, 0.45), _t25(-1.2, 0.8), _t25(-3.6, 0.2), _t25(-5.0, -2.6), _t25(-4.0, -5.4), Vector2(-2851.4, 384.6)]))
+	_prism(canopy, g + T25_BAND + 0.1, g + T25_BAND + 0.9, T25_WHITE, T25_SPANDREL, M_STONE, M_STONE)
+	_parapet(canopy, g + T25_BAND + 0.9, 0.2, T25_WHITE)
+
+
+## One white strut from the grid's top to the roof's edge, bending out as it rises.
+func _t25_strut(u: float) -> void:
+	var along := (T25_NORTH - T25_SOUTH).normalized()
+	var out := Vector2(-along.y, along.x)
+	var keep := _mode
+	_mode = M_STONE
+	var steps := [[T25_GRID_TOP, 0.35], [T25_GRID_TOP + 4.2, 0.5], [T25_EAVE - 0.9, 0.95], [T25_EAVE, 1.45]]
+	for k in steps.size() - 1:
+		var lo := _t25(u, float(steps[k][1]))
+		var hi := _t25(u, float(steps[k + 1][1]))
+		var y0 := _g + float(steps[k][0])
+		var y1 := _g + float(steps[k + 1][0])
+		var e := along * 0.5
+		var front := Vector3(out.x, 0.25, out.y).normalized()
+		_quad(Vector3(lo.x - e.x, y0, lo.y - e.y), Vector3(lo.x + e.x, y0, lo.y + e.y), Vector3(hi.x + e.x, y1, hi.y + e.y), Vector3(hi.x - e.x, y1, hi.y - e.y), front, T25_WHITE)
+		for s: float in [-1.0, 1.0]:
+			var a := lo + e * s
+			var b := hi + e * s
+			var c := a - out * 0.5
+			var d := b - out * 0.5
+			_quad(Vector3(a.x, y0, a.y), Vector3(c.x, y0, c.y), Vector3(d.x, y1, d.y), Vector3(b.x, y1, b.y), Vector3(along.x * s, 0, along.y * s), T25_WHITE.darkened(0.12))
+	_mode = keep
+
+
+## The round glass end: glass from the ground to the thin white rim over the roof.
+func _t25_drum(drum: PackedVector2Array) -> void:
+	for i in drum.size() - 1:
+		var width := kit_front_out(drum[i], drum[i + 1], (drum[i] + drum[i + 1]) * 0.5 - Vector2(-2858.0, 380.0))
+		_t25_glass(0.0, width, _g + 0.2, _g + T25_ROOF + 1.2, 1.4, T25_STOREY * 0.5)
+
+
+## The end wall to the museum's park and the yard side: white walls with grouped windows, glass
+## over them for the top two storeys, two stair cores left blank but for small windows.
+func _t25_north_west() -> void:
+	var g := _g
+	var wide := kit_front_out(T25_NORTH, T25_WEST, T25_NORTH - T25_SOUTH)
+	_t25_glass(0.0, wide, g + T25_GRID_TOP, g + T25_EAVE, T25_CURTAIN_BAY, 2.3)
+	for r in range(-1, 4):
+		var c := 5.0 if _o.distance_to(T25_NORTH) < 1.0 else wide - 5.0
+		kit_ribbon(c - 3.4, c + 3.4, g + 8.6 + T25_STOREY * r, 3.0, 1.12, T25_FRAME, T25_GLASS)
+	var sw: Vector2 = T25_DRUM[-1]
+	var long := kit_front_out(T25_WEST, sw, _t25(0, -1) - _t25(0, 0))
+	# u runs from the north end
+	for part: Array in [[1.2, 3], [38.4, 4], [80.6, 4]]:
+		var u0: float = part[0]
+		var bays: int = part[1]
+		var u1 := minf(u0 + bays * T25_BAY, long)
+		_t25_glass(u0 - 1.2, u1, g + T25_GRID_TOP, g + T25_EAVE, T25_CURTAIN_BAY, 2.3)
+		for k in bays:
+			var c := u0 + T25_BAY * (k + 0.5)
+			for r in range(-1, 4):
+				# the low wing stands against the first row
+				if r < 0 and c > 27.0 and c < 53.0:
+					continue
+				kit_ribbon(c - 2.25, c + 2.25, g + 8.6 + T25_STOREY * r, 3.0, 1.12, T25_FRAME, T25_GLASS)
+	for c: float in [31.6, 35.4, 64.6, 68.4]:
+		for r in 6:
+			kit_ribbon(c - 0.45, c + 0.45, g + 9.4 + T25_STOREY * 0.88 * r, 1.1, 0.9, T25_FRAME, T25_GLASS)
+
+
+## What stands on the taupe roof, from the view from above: [u0, u1, v0, v1, height, walls, top].
+const T25_ROOF_BOXES := [
+	[72.0, 84.5, -15.0, -9.2, 2.6, T25_PLANT, Color("#6b6866")], [84.8, 88.4, -15.2, -10.6, 1.8, T25_PLANT, T25_PLANT],
+	[79.6, 82.0, -8.0, -3.0, 1.7, T25_PLANT, T25_PLANT], [83.2, 85.6, -8.0, -3.0, 1.7, T25_PLANT, T25_PLANT],
+	[67.6, 69.4, -15.0, -1.6, 1.9, T25_DUCT, T25_PLANT], [60.6, 67.4, -2.6, -1.2, 1.5, T25_DUCT, T25_PLANT], [61.4, 66.6, -7.4, -6.4, 1.0, T25_PLANT, T25_PLANT],
+	[35.4, 37.6, -15.2, -1.6, 2.2, T25_DUCT, T25_PLANT], [23.6, 31.0, -15.2, -8.4, 2.6, T25_PLANT, Color("#6b6866")], [19.8, 23.4, -15.0, -10.8, 1.8, T25_PLANT, T25_PLANT],
+	[25.6, 35.2, -2.8, -1.4, 1.5, T25_DUCT, T25_PLANT], [24.2, 31.4, -6.6, -5.2, 1.3, T25_PLANT, T25_PLANT], [43.0, 48.6, -7.2, -6.6, 0.8, T25_PLANT, T25_PLANT],
+]
+
+
+func _t25_plant() -> void:
+	var y := _g + T25_ROOF
+	for b: Array in T25_ROOF_BOXES:
+		_prism(_t25_box(b[0], b[1], b[2], b[3]), y - 0.1, y + float(b[4]), b[5], b[6], M_STONE, M_STONE)
+	for u: float in [79.6, 83.2]:
+		_t25_fans(func(s: float, t: float) -> Vector2: return _t25(u + 2.4 * s, lerpf(-8.0, -3.0, t)), 4, y + 1.74)
+	# the open steel rack between the two plant rooms
+	for k in 4:
+		_prism(_t25_box(53.0, 59.6, -14.6 + 1.9 * k, -14.35 + 1.9 * k), y + 0.5, y + 0.9, T25_PLANT, T25_PLANT, M_STONE, M_STONE)
+	for k in 4:
+		_prism(_t25_box(53.0 + 2.1 * k, 53.25 + 2.1 * k, -14.9, -8.4), y - 0.1, y + 0.45, T25_PLANT, T25_PLANT, M_STONE, M_STONE)
+
+
+## The low block along the car park: 8.7 m, tall dark windows between pale piers under a deep eave.
+const T25_LOW_RING := [Vector2(-2850.0, 284.2), Vector2(-2835.9, 281.8), Vector2(-2821.1, 374.7), Vector2(-2835.6, 370.1)]
+const T25_LOW_EAVE := 7.7
+const T25_LOW_ROOF := 8.7
+const T25_LOW_WALL := Color("#cfcfca")
+const T25_LOW_FOOT := Color("#8f8c87")
+const T25_LOW_FELT := Color("#625e5b")
+const T25_LOW_RUST := Color("#b09a88")
+const T25_LOW_AWNING := Color("#7c665c")
+const T25_LOW_GLASS := Color("#3b4753")
+## The bays from the south: true for a tall window down to the ground, false for a short one.
+const T25_LOW_BAYS := [false, true, true, true, true, true, false, false, true, true, true, true, false, true, false]
+
+## The bays that stay dark at night, so that the low block does not outshine the tall one.
+const T25_LOW_DARK := [1, 3, 4, 7, 9, 10, 12]
+
+
+func _build_towarowa25(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	var g := _g
+	var ring := kit_ccw(PackedVector2Array(T25_LOW_RING))
+	var ne: Vector2 = T25_LOW_RING[1]
+	var se: Vector2 = T25_LOW_RING[2]
+	var nw: Vector2 = T25_LOW_RING[0]
+	var sw: Vector2 = T25_LOW_RING[3]
+	_prism(ring, g - 0.6, g + T25_LOW_EAVE, T25_LOW_WALL, Color(0, 0, 0, 0), M_STONE)
+	var out := _out(ring, ne, se)
+	var eave := kit_ccw(PackedVector2Array([nw + (nw - sw).normalized() * 0.5 - out * 0.4, ne + (ne - se).normalized() * 0.5 + out * 1.3,
+			se + (se - ne).normalized() * 0.4 + out * 1.3, sw - out * 0.4 + (sw - nw).normalized() * 0.4]))
+	_prism(eave, g + T25_LOW_EAVE, g + T25_LOW_ROOF, T25_WHITE, T25_WHITE, M_STONE, M_STONE)
+	# the felt inside a white kerb, a rust-streaked gutter along the car park's side
+	var e := (se - ne).normalized()
+	var felt := kit_ccw(PackedVector2Array([nw - out * -0.5 + e * 0.6, ne + e * 0.6 - out * 0.4, se - e * 0.9 - out * 0.4, sw + out * 0.5 - e * 0.3]))
+	_prism(felt, g + T25_LOW_ROOF, g + T25_LOW_ROOF + 0.06, T25_LOW_FELT, T25_LOW_FELT, M_STONE, M_STONE)
+	var gutter := kit_ccw(PackedVector2Array([ne + out * 0.2, ne + out * 0.8, se + out * 0.8, se + out * 0.2]))
+	_prism(gutter, g + T25_LOW_ROOF, g + T25_LOW_ROOF + 0.05, T25_LOW_RUST, T25_LOW_RUST, M_STONE, M_STONE)
+	kit_night("office_rows", g + T25_LOW_ROOF)
+	var long := kit_front_out(se, ne, out)
+	var bay := long / T25_LOW_BAYS.size()
+	for k in T25_LOW_BAYS.size():
+		var c := bay * (k + 0.5)
+		kit_night("office_late" if k in T25_LOW_DARK else "office_rows", g + T25_LOW_ROOF)
+		if T25_LOW_BAYS[k]:
+			kit_ribbon(c - 2.35, c + 2.35, g + 3.2, 4.0, 1.57, T25_FRAME, T25_LOW_GLASS)
+			kit_ribbon(c - 2.35, c + 2.35, g + 0.3, 2.6, 1.57, T25_FRAME, T25_LOW_GLASS.darkened(0.15))
+		else:
+			kit_ribbon(c - 2.35, c + 2.35, g + 4.2, 3.0, 1.57, T25_FRAME, T25_LOW_GLASS)
+			kit_ribbon(c - 1.6, c + 1.6, g + 0.3, 2.2, 1.6, T25_FRAME, T25_LOW_GLASS.darkened(0.15))
+			kit_canopy(c, g + 3.1, 2.2, 1.9, T25_LOW_AWNING, T25_LOW_WALL)
+	for k in T25_LOW_BAYS.size() + 1:
+		var c := clampf(bay * k, 0.55, long - 0.55)
+		kit_proud_block(c - 0.5, c + 0.5, 0.6, g - 0.4, g + 1.7, T25_LOW_FOOT, 0)
+		kit_proud_block(c - 0.5, c + 0.5, 0.6, g + 1.7, g + T25_LOW_EAVE, T25_WHITE, 0)
+	# the yard side: one long strip of glass under the eave; three dark slots low on the south end
+	var back := kit_front_out(nw, sw, -out)
+	kit_ribbon(2.0, back - 2.0, g + 4.4, 2.4, 2.4, T25_FRAME, T25_LOW_GLASS)
+	var south := kit_front_out(sw, se, e)
+	for k in 3:
+		_kquad(0.3, south - 0.3, g + 0.7 + 0.8 * k, g + 1.1 + 0.8 * k, 0.03, T25_FRAME)
+	var north := kit_front_out(nw, ne, -e)
+	kit_ribbon(1.5, north - 1.5, g + 4.4, 2.4, 1.9, T25_FRAME, T25_LOW_GLASS)
+	# the white lift house across the roof, its chillers, and the stair tower by the bridge
+	var at := func(s: float, d: float) -> Vector2: return ne + e * s - out * d
+	var roof := g + T25_LOW_ROOF
+	var house := kit_ccw(PackedVector2Array([at.call(38.0, 1.2), at.call(52.0, 1.2), at.call(52.0, 9.0), at.call(48.0, 9.0), at.call(48.0, 14.0), at.call(38.0, 14.0)]))
+	_prism(house, roof - 0.1, roof + 3.2, T25_LOW_WALL, T25_WHITE, M_STONE, M_STONE)
+	_parapet(house, roof + 3.2, 0.3, T25_WHITE)
+	_prism(kit_ccw(PackedVector2Array([at.call(48.4, 9.6), at.call(51.6, 9.6), at.call(51.6, 13.4), at.call(48.4, 13.4)])), roof - 0.1, roof + 1.8, T25_PLANT, T25_PLANT, M_STONE, M_STONE)
+	_t25_fans(func(s: float, t: float) -> Vector2: return at.call(48.4 + 3.2 * s, 9.6 + 3.8 * t), 3, roof + 1.84)
+	var stair := kit_ccw(PackedVector2Array([Vector2(-2843.4, 330.2), Vector2(-2849.4, 328.3), Vector2(-2847.7, 322.5), Vector2(-2841.7, 324.4)]))
+	_prism(stair, g - 0.6, roof + 2.4, T25_LOW_WALL, T25_LOW_FELT, M_STONE, M_STONE)
+	_parapet(stair, roof + 2.4, 0.4, T25_WHITE)
+	# the glazed corner between the yard side and the bridge to the tall office
+	var hall := kit_ccw(PackedVector2Array([Vector2(-2847.6, 298.8), Vector2(-2853.8, 317.4), Vector2(-2845.4, 320.2), Vector2(-2843.0, 322.0), Vector2(-2844.0, 316.0)]))
+	_prism(hall, g - 0.6, g + 4.0, T25_LOW_GLASS, T25_LOW_GLASS.lightened(0.08), M_GLASS, M_STONE)
+	var bridge := kit_ccw(PackedVector2Array([Vector2(-2857.2, 317.0), Vector2(-2853.7, 317.9), Vector2(-2845.6, 320.4), Vector2(-2846.4, 323.0), Vector2(-2856.6, 320.4)]))
+	_prism(bridge, g + 0.0, g + 4.3, T25_LOW_WALL, T25_WHITE, M_STONE, M_STONE)
+	_collide(ring)
+	_collide(hall)
+	_collide(stair)
