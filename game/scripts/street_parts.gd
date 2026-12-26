@@ -10,6 +10,7 @@ extends RefCounted
 ##
 ## Every `xf` is a wall's or a thing's own frame: x to the right along the wall, y up, z out to the street.
 
+const FineParts := preload("res://scripts/fine_parts.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 
@@ -43,6 +44,8 @@ static func tri(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: Vec
 
 
 static func quad(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color, part := Models.FIXED) -> void:
+	if FineParts.tools.has(st) and minf(a.distance_to(b), b.distance_to(c)) < FineParts.THIN:
+		st = FineParts.cell(xf * a)
 	tri(st, xf, a, b, c, colour, part)
 	tri(st, xf, a, c, d, colour, part)
 

@@ -14,7 +14,6 @@ const TyreSmoke := preload("res://scripts/tyre_smoke.gd")
 const RallyStage := preload("res://scripts/rally_stage.gd")
 const ShowCars := preload("res://scripts/show_cars.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
-const Tiers := preload("res://scripts/tiers.gd")
 
 const LOT := 70.0
 ## The blocks stand this far past the road's edge (m), round the city's own kerb posts, and are this high; their solid is the parent's.
@@ -60,7 +59,6 @@ const FAN_OFF := 1.9
 const FAN_ROW := 0.75
 const FAN_STEP := 0.72
 const FAN_SHARE := 0.8
-const FAN_SEEN := 110.0
 const COATS := ["#2b3440", "#5a2c33", "#28443a", "#6b6250", "#3c3a4e", "#7a7f86", "#8e3a2a", "#1f2a3a", "#a08a52"]
 ## The steel rail before the people stands this far past the fence (m).
 const RAIL_AT := 1.25
@@ -81,7 +79,6 @@ const TREE_ROOM := 4.5
 const EVERYDAY := ["kompakt", "miejski", "suvik", "sedanik", "kombiak", "dostawczak", "miejski", "paszat", "suvik", "kompakt", "bawarka", "maluch", "kombiak"]
 const PAINTS := ["#b9bdc0", "#e8e8e4", "#23262a", "#5b6168", "#1f3350", "#7d1f24", "#8d949a", "#e8e8e4", "#3b4a3f", "#6f7f8c", "#23262a", "#9a7b4f", "#a7b7a0"]
 const PARKED_LOT := 60.0
-const PARKED_SEEN := 130.0
 const ARCH_CLEAR := 7.4
 
 var stage: RallyStage
@@ -104,7 +101,6 @@ var _cloth: Array = []
 var _bays: Array[Transform3D] = []
 var _bays_new := false
 var _parked: Array[MeshInstance3D] = []
-var _above := false
 var _dice := RandomNumberGenerator.new()
 
 
@@ -129,6 +125,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 		had.append(i)
 		_cells[c] = had
 	_find_guards()
+	_begin_set()
 	var lots: Dictionary[int, SurfaceTool] = {}
 	var paint := _begin()
 	for side: float in [-1.0, 1.0]:
@@ -156,6 +153,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 	for k: int in lots:
 		_piece(self, lots[k], material, "Rally")
 	_people(material)
+	_finish_set(material)
 	smoke = TyreSmoke.new()
 	smoke.name = "Smoke"
 	add_child(smoke)
@@ -163,6 +161,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 		_piece(self, paint, ground, "RallyPaint").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_static = MeshInstance3D.new()
 	add_child(_static)
+	seen_from(false)
 	show_course(false)
 
 
@@ -195,12 +194,11 @@ func _by_course(p: Vector2) -> bool:
 ## The people and the parked cars are drawn as far as the camera in use needs: the city's own stands far above.
 func seen_from(above: bool) -> void:
 	super(above)
-	_above = above
 	for n in _parked:
-		n.visibility_range_end = 0.0 if above else PARKED_SEEN
+		n.visibility_range_end = 0.0 if above else reach("lens_parked")
 	for half: Array in _fans:
 		for n: MeshInstance3D in half:
-			n.visibility_range_end = 0.0 if above else FAN_SEEN + n.mesh.get_aabb().size.length() * 0.5
+			n.visibility_range_end = 0.0 if above else reach("lens_people") + n.mesh.get_aabb().size.length() * 0.5
 
 
 ## GO: the smoke machines blow.
@@ -216,7 +214,7 @@ func cheer(s: float) -> void:
 
 
 func _process(dt: float) -> void:
-	_poll_trees(dt)
+	super(dt)
 	if _bays_new:
 		_draw_parked()
 	for row: Array in drums:
@@ -259,7 +257,7 @@ static func _cell(p: Vector2) -> Vector2i:
 func _stretch(lots: Dictionary[int, SurfaceTool], m: float) -> SurfaceTool:
 	var k := int(m / LOT)
 	if not lots.has(k):
-		lots[k] = _begin()
+		lots[k] = FineParts.split(_begin())
 	return lots[k]
 
 
@@ -872,22 +870,7 @@ func _crew_car(lots: Dictionary[int, SurfaceTool], row: Dictionary) -> void:
 				var p := xf * Vector3(-0.4 + (k % 2) * 0.35, 0.0, -1.9 - k * 0.7)
 				_fan(Vector2(p.x, p.z), Vector2(xf.basis.z.x, xf.basis.z.z), y, m)
 		_:
-			_put_car(st, str(row["car"]), str(row.get("paint", "")), xf)
-
-
-func _put_car(st: SurfaceTool, id: String, paint: String, xf: Transform3D) -> void:
-	# Not `append_from`: it turns the tool to an indexed mesh, and what was in it without indices is lost.
-	var arrays := ShowCars.mesh(id, paint).surface_get_arrays(0)
-	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	var order: Variant = arrays[Mesh.ARRAY_INDEX]
-	for i: int in (order if order != null else range(at.size())):
-		st.set_color(colours[i])
-		st.set_normal(xf.basis * normals[i])
-		st.set_uv(uvs[i])
-		st.add_vertex(xf * at[i])
+			ShowCars.put(st, str(row["car"]), str(row.get("paint", "")), xf)
 
 
 ## A town's car stood parked in `bay`: a finer one stands there for the run.
@@ -919,7 +902,7 @@ func _draw_parked() -> void:
 		var c := Vector2i((Vector2(p.x, p.z) / PARKED_LOT).floor())
 		if not lots.has(c):
 			lots[c] = _begin()
-		_put_car(lots[c], EVERYDAY[seed % EVERYDAY.size()], PAINTS[(seed / 13) % PAINTS.size()], bay)
+		ShowCars.put(lots[c], EVERYDAY[seed % EVERYDAY.size()], PAINTS[(seed / 13) % PAINTS.size()], bay)
 		_collider(Vector3(1.8, 1.4, 4.3), Transform3D(bay.basis, p + Vector3.UP * 0.7))
 		_bay_solids.append(_body.get_child(-1))
 	for c: Vector2i in lots:
@@ -927,7 +910,7 @@ func _draw_parked() -> void:
 		n.add_to_group(MapBuilder.SMALL_CASTERS)  # shadows where the city's own parked cars have them
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.visibility_range_end = 0.0 if _above else PARKED_SEEN
+		n.visibility_range_end = 0.0 if _above else reach("lens_parked")
 		_parked.append(n)
 
 

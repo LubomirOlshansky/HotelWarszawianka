@@ -12,6 +12,7 @@ extends RefCounted
 
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const FineParts := preload("res://scripts/fine_parts.gd")
 
 ## A block's section from the road's side over the top: [metres off the line, height]. Nothing of it stands on the road's side
 ## of the line but the foot's toe.
@@ -134,6 +135,8 @@ static func quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3
 		q.reverse()  # Godot's front faces are clockwise
 	else:
 		n = -n
+	if FineParts.tools.has(st) and minf(a.distance_to(b), b.distance_to(c)) < FineParts.THIN:
+		st = FineParts.cell(a)
 	for k: int in ([0, 1, 2, 0, 2, 3] if c != d else ([0, 1, 2] if q[0] == a else [1, 2, 3])):
 		st.set_color(colour)
 		st.set_normal(n)

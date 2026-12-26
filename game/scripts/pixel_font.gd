@@ -6,6 +6,8 @@ extends RefCounted
 ## drawn into an Image (billboard posters) or added to a mesh as one quad per lit
 ## pixel (box-built models, actor.gdshader).
 
+const FineParts := preload("res://scripts/fine_parts.gd")
+
 const ROWS := 10
 const BODY := 2          # first row of the letter itself
 const LINE := 11         # rows from one line of text to the next
@@ -190,6 +192,8 @@ static func draw(img: Image, text: String, x: int, y: int, colour: Color) -> voi
 static func add_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vector3, down: Vector3,
 		px: float, colour: Color, part: float) -> void:
 	var n := down.cross(right).normalized()
+	if px < FineParts.THIN and FineParts.tools.has(st):
+		st = FineParts.cell(origin)
 	each_pixel(text, 0, func(x: int, row: int) -> void:
 		var a := origin + right * (x * px) + down * (row * px)
 		var q := [a, a + right * px, a + right * px + down * px, a + down * px]
