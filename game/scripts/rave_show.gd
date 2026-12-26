@@ -1539,14 +1539,12 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 	return b.s
 
 
-## The river police: a yellow vest with grey bands, the word on its back and front, a flat cap with a white top.
+## The river police: a yellow vest with grey bands and no word on it (F, 2026-12-26), a flat cap with a white top.
 static func _police(b: Body, chest: Transform3D, top: Transform3D) -> void:
 	var vest := Models.fin(Color("#d3e02c"))
 	b.prism(chest, [[0.06, 0.0, 0.0], [0.06, 0.196, 0.148], [0.3, 0.205, 0.152], [0.46, 0.185, 0.14], [0.5, 0.1, 0.09], [0.5, 0.0, 0.0]], vest, 0.3)
 	for y: float in [0.1, 0.24]:
 		b.prism(chest, [[y, 0.0, 0.0], [y, 0.212, 0.158], [y + 0.045, 0.212, 0.158], [y + 0.045, 0.0, 0.0]], Models.fin(Color("#dfe6ea")), 0.3)
-	_letters(b, chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.42, 0.158)), "POLICJA", 0.3, Color("#1a2c55"))
-	_letters(b, chest * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.4, -0.158)), "POLICJA", 0.2, Color("#1a2c55"))
 	b.prism(top, [[0.19, 0.0, 0.0], [0.19, 0.098, 0.115], [0.235, 0.098, 0.115], [0.235, 0.0, 0.0]], Models.fin(Color("#14203c")), 0.35)
 	b.prism(top, [[0.235, 0.0, 0.0], [0.235, 0.105, 0.12], [0.275, 0.14, 0.155], [0.29, 0.13, 0.145], [0.29, 0.0, 0.0]], Models.fin(Color("#e8ebee")), 0.35)
 	b.block(top, Vector3(0, 0.2, -0.145), Vector3(0.15, 0.014, 0.09), Models.fin(Color("#0a0c12")))
@@ -2746,12 +2744,8 @@ func _pose_people(beats: float) -> void:
 		var move: int = p["move"]
 		var paired := move == Move.CARRY or move == Move.SIT or move == Move.REST
 		var lit := false
-		if broken and _boat != null:  # only whoever the searchlight passes stops and looks; the rest have not noticed
-			var into := bar - at
-			var here: Vector3 = p["p"]
-			var beam := lerpf(-1.0, -11.0, smoothstep(0.0, 0.8, into))
-			lit = into > 0.12 * float(p["late"]) and here.z > 14.0 and absf(here.x - beam) < 5.0
-			lit = (lit or (into > 0.2 * float(p["late"]) and here.z > 25.0 and float(p["late"]) < 0.6)) and move != Move.DJ
+		if broken and _boat != null:  # the lamps snap on and everybody stands still, all at once (F, 2026-12-26)
+			lit = bar - at > 0.04 * float(p["late"]) and move != Move.DJ
 		if lit and move != Move.PHONE and not paired:
 			move = Move.STILL
 		elif broken and move != Move.PHONE and move != Move.DJ and not paired:
@@ -2766,7 +2760,7 @@ func _pose_people(beats: float) -> void:
 		var yaw: float = p["yaw"]
 		if lit:
 			var to := _boat.position - o
-			yaw = lerp_angle(yaw, atan2(-to.x, -to.z), smoothstep(0.0, 0.22, bar - at - 0.12 * float(p["late"])))
+			yaw = lerp_angle(yaw, atan2(-to.x, -to.z), smoothstep(0.0, 0.12, bar - at - 0.04 * float(p["late"])))
 		if p.has("kit"):
 			_pose_kit(p["kit"], move, step, 0, Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * float(p["s"])), o), p["look"], p["paint"])
 			continue
@@ -2852,8 +2846,6 @@ static func _police_boat() -> Models.Shape:
 	b.s.quad(Vector3(-1.25, -0.35, 4.2), Vector3(1.25, -0.35, 4.2), Vector3(1.45, 1.05, 4.2), Vector3(-1.45, 1.05, 4.2), navy, Vector3.BACK)
 	b.block(Transform3D.IDENTITY, Vector3(0, 0.75, 4.45), Vector3(0.62, 1.1, 0.5), Models.fin(Color("#15171b")))  # the engine
 	b.block(Transform3D.IDENTITY, Vector3(0, 1.36, 4.42), Vector3(0.7, 0.3, 0.62), Models.fin(Color("#23262c")))
-	for s: float in [-1.0, 1.0]:
-		_letters(b, Transform3D(Basis(Vector3.UP, s * PI * 0.5) * Basis(Vector3.RIGHT, 0.12), Vector3(s * 1.47, 0.62, 1.7)), "POLICJA", 3.4, Color("#f4f6f7"))
 	# The working deck: tread plates with worn edges, a hatch, a box, a coiled rope, cleats, wet boot prints.
 	var tread := Models.fin(Color("#5b626a"))
 	var worn := Models.fin(Color("#6f767e"))
@@ -2947,7 +2939,7 @@ func _pose_boat(beats: float) -> void:
 		_beacon[i].visible = lit and blue == i
 	if not _boat.visible:
 		return
-	# Straight faces all through. They look the wrong way, on one beat both heads snap round to the crowd, they stare; the
+	# Straight faces all through. They look the wrong way, while the whole crowd stands still; both heads snap round, they stare; the
 	# first one starts to nod, his colleague looks at him, then nods too, and on the drop both dance.
 	var b := beats - at * 4.0
 	for i in DECK.size():
@@ -2958,12 +2950,12 @@ func _pose_boat(beats: float) -> void:
 			move = Move.PUMP  # and in the end the arms too
 		elif b >= 4.0:
 			move = Move.COP_DANCE
-		elif b >= 2.5 + 1.0 * i:
+		elif b >= 3.25 + 0.5 * i:
 			move = Move.COP_NOD
 		else:
-			var head := lerpf(1.15 if i == 0 else 0.9, 0.0, smoothstep(1.0, 1.16, b))
+			var head := lerpf(1.15 if i == 0 else 0.9, 0.0, smoothstep(2.25, 2.4, b))
 			if i == 1:
-				head = lerpf(head, PEEK, smoothstep(2.72, 2.88, b) * (1.0 - smoothstep(3.32, 3.46, b)))
+				head = lerpf(head, PEEK, smoothstep(3.38, 3.5, b) * (1.0 - smoothstep(3.62, 3.74, b)))
 			step = roundi((head / LOOK_WIDE * 0.5 + 0.5) * (STEPS - 1))
 		_pose_kit(Kit.POLICE, move, step, i, Transform3D(Basis(Vector3.UP, _watch(i, o, l)), o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
 
