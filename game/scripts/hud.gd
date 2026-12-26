@@ -793,6 +793,10 @@ signal steer_picked(key: String, value: Variant)
 const DRIVE_LESSON := "drive_lesson"
 ## The steering step's cue over the left steering zone, in points (F 2026-12-20: was 94 × 44).
 const STEER_CUE := Vector2(200.0, 84.0)
+## The lesson's arrow over the control to press: its length (pt) and one blink (ms), slow enough for sensitive eyes.
+const LESSON_POINTER := 44.0
+const LESSON_BLINK_MS := 800.0
+const LESSON_SWIPE_MS := 1200.0  # one sweep of the ghost finger
 ## One picture of the STEER step's choice (pt): arrows or slider, each a full touch target.
 const STEER_TILE := Vector2(104.0, 58.0)
 const STEER_TILE_GAP := 8.0
@@ -808,6 +812,7 @@ var _lesson_fx: Control
 var _lesson_choice: Control
 var _steer_tile_box := StyleBoxFlat.new()
 var _steer_words_box := StyleBoxFlat.new()
+var _lesson_plate := StyleBoxFlat.new()  # the pedal to press, lit
 var _lesson_choice_fits := true
 var _lesson_title: Label
 var _lesson_next: Label
@@ -7505,7 +7510,7 @@ func _draw_lesson() -> void:
 	var at := target.get_center()
 	if _spot == "steer_arrows":
 		_draw_lesson_arrows()
-		_draw_lesson_words(Vector2(at.x, target.position.y - 12.0 * pt), true)
+		_draw_lesson_words(Vector2(at.x, target.position.y - (LESSON_POINTER + 24.0) * pt), true)
 		return
 	if _spot == "steer":
 		if _lesson_done:
@@ -7514,17 +7519,37 @@ func _draw_lesson() -> void:
 			_draw_lesson_swipe(at)
 			_draw_lesson_words(Vector2(at.x, target.end.y + 6.0 * pt), false)
 		return
-	var ring := minf(target.size.x, target.size.y) * 0.32
-	for i in 12:
-		var angle := i * TAU / 12.0
-		_lesson_fx.draw_arc(at, ring, angle, angle + TAU / 20.0, 5,
-				UiKit.GO if _lesson_done else UiKit.NEON_CYAN, 1.5 * pt, true)
 	if _lesson_done:
+		_lesson_fx.draw_arc(at, minf(target.size.x, target.size.y) * 0.32, 0.0, TAU, 48, UiKit.GO, 3.0 * pt, true)
 		_draw_lesson_check(_lesson_fx, at, pt)
 		return
-	# The ghost fingertip used by the driving cues.
-	_lesson_fx.draw_circle(at, 8.0 * pt, UiKit.INK, true, -1, true)
-	_lesson_fx.draw_arc(at, 11.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.5 * pt, true)
+	var glow := _lesson_blink()
+	_lesson_plate.bg_color = Color(UiKit.GOLD, 0.15 + 0.45 * glow)
+	_lesson_plate.border_color = UiKit.GOLD
+	_lesson_plate.set_border_width_all(roundi(3.0 * pt))
+	_lesson_plate.set_corner_radius_all(roundi(UiKit.R_CARD * pt))
+	_lesson_fx.draw_style_box(_lesson_plate, target)
+	_draw_lesson_pointer(Vector2(at.x, target.position.y - 6.0 * pt), Vector2.DOWN)
+
+
+## 0 to 1 and back, LESSON_BLINK_MS a round: how lit the control to press is now. Steady with calm motion on.
+func _lesson_blink() -> float:
+	return 1.0 if Access.calm else 0.5 + 0.5 * sin(Time.get_ticks_msec() * TAU / LESSON_BLINK_MS)
+
+
+## A big gold arrow with its tip at `tip`, pointing along `to`: it blinks and nudges at the control to press
+## (F 2026-12-26, after One State's lesson: show very strongly what to do; the thin cyan ring was easy to miss).
+func _draw_lesson_pointer(tip: Vector2, to: Vector2) -> void:
+	var glow := _lesson_blink()
+	var side := to.orthogonal()
+	var end := tip - to * 10.0 * (1.0 - glow) * pt
+	var long := LESSON_POINTER * pt
+	var neck := end - to * long * 0.55
+	var shape := PackedVector2Array([end, neck + side * long * 0.5, neck + side * long * 0.2, end - to * long + side * long * 0.2,
+			end - to * long - side * long * 0.2, neck - side * long * 0.2, neck - side * long * 0.5])
+	_lesson_fx.draw_colored_polygon(shape, UiKit.GOLD.lerp(UiKit.INK, 0.6 * glow))
+	shape.append(end)
+	_lesson_fx.draw_polyline(shape, UiKit.ON_GOLD, 2.5 * pt, true)
 
 
 ## The STEER step's words right beside the control itself, on a small plate, while the ticket holds the choice.
@@ -7543,51 +7568,52 @@ func _draw_lesson_words(at: Vector2, above: bool) -> void:
 	_lesson_fx.draw_string(font, box.position + pad + Vector2(0.0, font.get_ascent(fs)), _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
 
 
-## Highlight each real arrow around its own chevron: a thick ring and a pulse round it, green and ticked
+## Highlight each real arrow around its own chevron: lit and blinking with a big arrow over it, green and ticked
 ## once that side was steered (F 2026-12-20: the thin rings were easy to miss).
 func _draw_lesson_arrows() -> void:
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * TAU / 1100.0)
+	var glow := _lesson_blink()
 	for side: int in [-1, 1]:
 		if side == -_lesson_side:
 			continue
 		var at := _arrow_centre(side)
 		var done := _lesson_done or (_lesson_sides & (1 if side < 0 else 2)) != 0
-		var c := UiKit.GO if done else UiKit.NEON_CYAN
+		var c := UiKit.GO if done else UiKit.GOLD
 		_lesson_fx.draw_arc(at, (ARROW_R - 3.0) * pt, 0.0, TAU, 48, c, 3.5 * pt, true)
 		if not done:
-			_lesson_fx.draw_arc(at, (ARROW_R + 3.0 + 8.0 * pulse) * pt, 0.0, TAU, 48, Color(c, 0.75 * (1.0 - pulse)), 3.0 * pt, true)
+			_lesson_fx.draw_circle(at, (ARROW_R - 3.0) * pt, Color(c, 0.15 + 0.45 * glow), true, -1, true)
+			_draw_lesson_pointer(at + Vector2.UP * (ARROW_R + 6.0) * pt, Vector2.DOWN)
 		else:
 			_draw_lesson_check(_lesson_fx, at + Vector2(0.0, -(ARROW_R + 10.0)) * pt, pt * 1.4)
 	if _lesson_done:
 		_draw_lesson_check(_lesson_fx, spotlight_target_rect().get_center(), pt)
 
 
-## The steering zone's cue (STEER_CUE): a lit strip with a chevron at each end, each green once that side
-## was steered, and a big ghost finger sweeping across it (F 2026-12-20: was 82 pt wide with an 8 pt finger).
+## The steering zone's cue (STEER_CUE): a lit strip, ticked at each end once that side
+## was steered, and a big ghost finger pushing the big arrow across it (F 2026-12-20: was 82 pt wide with an 8 pt finger).
 func _draw_lesson_swipe(at: Vector2) -> void:
 	var half := STEER_CUE * 0.5 * pt
 	var strip := Rect2(at - half, half * 2.0)
-	_lesson_fx.draw_rect(strip, Color(UiKit.NEON_CYAN, 0.14))
-	_lesson_fx.draw_rect(strip, Color(UiKit.NEON_CYAN, 0.55), false, 2.0 * pt)
+	_lesson_fx.draw_rect(strip, Color(UiKit.GOLD, 0.14))
+	_lesson_fx.draw_rect(strip, Color(UiKit.GOLD, 0.55), false, 2.0 * pt)
 	for i in range(-6, 7):
 		var start := at + Vector2(i * 12.0 - 3.0, 0.0) * pt
-		_lesson_fx.draw_line(start, start + Vector2.RIGHT * 6.0 * pt, Color(UiKit.NEON_CYAN, 0.7), 2.0 * pt, true)
+		_lesson_fx.draw_line(start, start + Vector2.RIGHT * 6.0 * pt, Color(UiKit.GOLD, 0.7), 2.0 * pt, true)
 	for side: float in [-1.0, 1.0]:
-		if int(side) == -_lesson_side:
-			continue
-		var done := (_lesson_sides & (1 if side < 0.0 else 2)) != 0
-		var tip := at + Vector2.RIGHT * side * (half.x - 12.0 * pt)
-		var wing := Vector2(-side * 16.0, 18.0) * pt
-		_lesson_fx.draw_polyline(PackedVector2Array([tip + Vector2(wing.x, -wing.y), tip, tip + wing]),
-				UiKit.GO if done else UiKit.NEON_CYAN, 5.0 * pt, true)
-		if done:
-			_draw_lesson_check(_lesson_fx, tip + Vector2(-side * 34.0, -26.0) * pt, pt * 1.4)
-	var sweep := sin(Time.get_ticks_msec() * TAU / 1500.0)
-	if _lesson_side != 0:
-		sweep = _lesson_side * (0.5 + 0.5 * sweep)  # from the middle to the turn's side
-	var finger := at + Vector2.RIGHT * sweep * (half.x - 44.0 * pt)
+		if _lesson_sides & (1 if side < 0.0 else 2):
+			_draw_lesson_check(_lesson_fx, at + Vector2(side * (half.x - 24.0 * pt), -26.0 * pt), pt * 1.4)
+	# The finger pushes the big arrow ahead of it: over and over to the turn's side, or to and fro for both.
+	var turn := Time.get_ticks_msec() / LESSON_SWIPE_MS
+	var to := float(_lesson_side)
+	var sweep := smoothstep(0.0, 0.75, fposmod(turn, 1.0)) * 2.0 - 1.0
+	if _lesson_side == 0:
+		sweep = sin(turn * PI)
+		to = 1.0 if cos(turn * PI) >= 0.0 else -1.0
+	else:
+		sweep *= to
+	var finger := at + Vector2.RIGHT * sweep * (half.x - (LESSON_POINTER + 16.0) * pt)
+	_draw_lesson_pointer(finger + Vector2.RIGHT * to * (LESSON_POINTER + 22.0) * pt, Vector2.RIGHT * to)
 	_lesson_fx.draw_circle(finger, 15.0 * pt, UiKit.INK, true, -1, true)
-	_lesson_fx.draw_arc(finger, 20.0 * pt, 0.0, TAU, 40, UiKit.NEON_CYAN, 3.0 * pt, true)
+	_lesson_fx.draw_arc(finger, 20.0 * pt, 0.0, TAU, 40, UiKit.GOLD, 3.0 * pt, true)
 
 
 func _draw_lesson_check(canvas: CanvasItem, at: Vector2, scale: float) -> void:
