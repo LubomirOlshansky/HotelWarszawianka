@@ -141,6 +141,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/row_237.gd` | Five whole-building landmarks from Wał Miedzeszyński to Nowowiejska. Their unnamed outlines feed the same facade mesh on the full-map and sector paths. |
 | `landmarks/plac3krzyzy.gd` | St Alexander’s Church and the south island’s gilded columns and Nepomuk statue, built through the shared landmark mesh and night materials. |
 | `landmarks/radoslawa.gd` | The houses round rondo Radosława: the red-towered estate at Dzika 6, the flats at Burakowska 16, Hotel Kłopot and the red-roofed house with its ruin. Owns each house's model, roof, windows and collision. |
+| `landmarks/gdanska.gd` | Warszawa Gdańska station, its trackside stair and lift, poster columns and street collision. Storefronts places the metro wedges in StreetProps. |
 | `landmarks/aleje_mid.gd` | Quiet sites of Aleje Jerozolimskie between the Rotunda and the Palm, both sides (nos. 42, 30-32, 21-33, 11/19, Krucza 51, Bracka 16), with their map outlines and the row's shared roof, yard and shop helpers. |
 | `landmarks/frascati.gd` | Whole-building landmarks on Frascati and its approach from Wiejska, with the Nullo and Konopnickiej returns and Willa Pniewskiego. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `shared.gd`, `common.gd` and the kit. |

@@ -3785,6 +3785,38 @@ func kit_slab_cladding(u0: float, u1: float, y0: float, y1: float, course: float
 			k += 1
 
 
+## Cut flagstones on a wall. Each strip has its own pitched joints and some
+## stones split diagonally. The two halves share a cut, leaving a thin grout line.
+## Set the front before calling so the bond varies with its world position.
+func kit_flagstones(u0: float, u1: float, y0: float, y1: float, tones: Array) -> void:
+	if u1 - u0 < 0.2 or y1 - y0 < 0.2 or tones.is_empty():
+		return
+	var cols := maxi(1, roundi((u1 - u0) / 0.82))
+	var pitch := (u1 - u0) / cols
+	var v := _face + 0.035
+	var left := u0
+	for k in cols:
+		var right := u1 if k == cols - 1 else u0 + pitch * (k + 0.73 + 0.54 * _hash01(k, 9.1))
+		var rows := maxi(1, roundi((y1 - y0) / (0.53 + 0.43 * _hash01(k, 1.4))))
+		var rise := (y1 - y0) / rows
+		var a := y0
+		var b := y0
+		for r in rows:
+			var c := y1 if r == rows - 1 else y0 + rise * (r + 0.65 + 0.7 * _hash01(k, r + 0.2))
+			var d := y1 if r == rows - 1 else y0 + rise * (r + 0.65 + 0.7 * _hash01(k, r + 0.6))
+			var i := int(_hash01(k + 0.3, r + 0.7) * tones.size())
+			var l := left + 0.012
+			var h := right - 0.012
+			if _hash01(k + 0.7, r) < 0.28:
+				_ktri(l, a + 0.012, h - 0.02, b + 0.012, l, c - 0.032, v, tones[i])
+				_ktri(h, b + 0.032, l + 0.02, c - 0.012, h, d - 0.012, v, tones[(i + 1) % tones.size()])
+			else:
+				_ktrap(l, a + 0.012, c - 0.012, h, b + 0.012, d - 0.012, v, tones[i])
+			a = c
+			b = d
+		left = right
+
+
 ## Patterned shop film (The Nest's hairdresser, 2026-12-24): a coarse check of `col` over the glass
 ## from u0 to u1, y0 to y1 (absolute), squares of about `cell` metres. One layer over a pane.
 ## 2 triangles a coloured square.
@@ -4726,3 +4758,4 @@ func kit_sampler() -> void:
 	kit_slab_cladding(0.0, 3.0, g + 0.2, g + 7.8, 1.2, 1.6, [PAL_GREY_STONE, PAL_GREY_GRANITE, PAL_DARK_STEEL])
 	_kquad(3.4, 5.6, g + 0.2, g + 2.8, 0.05, PAL_GLASS_DARK, pack_pane(1, 0.99, 0.5))
 	kit_check_film(3.4, 5.6, g + 0.2, g + 2.8, 0.45, PAL_DARK_STEEL)
+	kit_flagstones(3.2, 5.8, g + 3.0, g + 5.2, [PAL_SANDSTONE, PAL_CREAM_STONE, PAL_WARM_GRANITE])

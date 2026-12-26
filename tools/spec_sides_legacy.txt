@@ -109,7 +109,6 @@ dominikanie.md
 dosir.md
 dsp.md
 duch.md
-dworzec_gdanski.md
 dworzec_wodny.md
 dzieciatka.md
 dziekanka.md

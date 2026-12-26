@@ -17457,9 +17457,14 @@ func _build_props() -> void:
 	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins, &"prop", 3)
 	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true, [], [], &"prop", 2)
 	var tints: Array[Color] = []
-	var list: Array = data.get("columns", [])
-	for i in range(0, list.size() - 2, 3):
-		tints.append(Color(POSTER[int(absf(float(list[i]) * 7.0 + float(list[i + 1]) * 3.0)) % POSTER.size()]))
+	var list: Array = []
+	var columns: Array = data.get("columns", [])
+	for i in range(0, columns.size() - 2, 3):
+		var at := Vector2(columns[i], columns[i + 1])
+		if at == Landmarks.GDANSKA_CLASSIC or at == Landmarks.GDANSKA_MODERN:
+			continue  # gdanska.gd builds the two different poster drums here.
+		list.append_array([columns[i], columns[i + 1], columns[i + 2]])
+		tints.append(Color(POSTER[int(absf(float(columns[i]) * 7.0 + float(columns[i + 1]) * 3.0)) % POSTER.size()]))
 	_props(_shared["column"], metal, list, 0.0, tints)
 	# The Ratusz Arsenał hub's platforms carry their own arched canopies (ratusz_hub.gd): no
 	# generic shelter there.

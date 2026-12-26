@@ -795,7 +795,7 @@ Check `ratuszhub`. Left:
 
 Audit of the 84 mapped entrances (M1 + M2). Own look from photos: Centrum (blue tubes, glass barrels), Świętokrzyska M2 tents,
 Rondo Daszyńskiego (red butterfly, PR #479, not in main yet), and new here: Stadion Narodowy (teal glass crystal, `crystal`),
-Kopernik (pale aqua crystal, `crystal_aqua`), Dworzec Gdański (clear glass in dark steel, `crystal_clear`), Nowy Świat-Uniwersytet
+Kopernik (pale aqua crystal, `crystal_aqua`), Dworzec Gdański (five long glass covers in dark steel, `wedge`, refit 2026-12-26), Nowy Świat-Uniwersytet
 (violet glass box, `box`), Rondo ONZ (the A-frame `tent`, its 14 canopies). Ratusz-Arsenał is another thread's. Left:
 - Politechnika's canopies stay the generic vaulted glass (photos only far away; blue-tinted glass in them); Centrum's 3 canopy
   entrances and 7 stairwells, Świętokrzyska's plain stairwells and every passage mouth (`footway`) have no photo: shoot list for F.

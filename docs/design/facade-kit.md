@@ -183,6 +183,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_slotted_wall(u0, u1, y0, y1, slots, wall, glass, glass_mode := M_GLASS, head_h := 3.0, sill_h := 0.0, depth := 0.45)` | a full-height architectural pier frame with 3D piers standing `depth` proud of recessed full-height glass slots (`slots`: `[s0, s1]` pairs), a top header band `head_h` tall, optional base band and reveal cheeks (Atlas Tower, 2026-12-20) | 12 + 10 a slot |
 | `kit_ring_spandrels(arc, centre, y0, y1, bands, band_h, col, proud := 0.45, glass := PAL_GLASS_NAVY, glass_mode := M_SKIN + S_MIRROR / 16)` | `bands` overhanging horizontal ring spandrels along a curved `arc` with shaded soffits, top ledges, closed ends and recessed mirror-glass strips between them (Atlas Tower, 2026-12-20) | 12 + (6·bands + 2·(bands−1)) per arc segment |
 | `kit_raked_curtain(foot_a, foot_b, head_a, head_b, cuts, bays, glass, frame, fin := 0, fin_w := 0.09, sky := none)` | a curtain wall that really leans: the foot line and the head line are different plan lines, the transoms are at the absolute heights in `cuts`, `glass` has a colour a row and `fin` stands the mullions out of the glass. An opaque `sky` clouds every pane with that colour, so tall glass mirrors a sky by day; the offices that light up at night match the closed panes by day, and the glass takes no street lamp wash (The Nest, 2026-12-24). It sets its own front | 2 + 2 a pane + 6 a fin |
+| `kit_flagstones(u0, u1, y0, y1, tones)` | uneven stone strips with slanted joints and diagonal cuts, 35 mm off the wall, seeded by the current front (Warszawa Gdańska) | 2 per cell including split cells |
 | `kit_slab_cladding(u0, u1, y0, y1, course, slab, tones)` | stone slabs of uneven length in courses, each in one of `tones` (the stair core of The Nest) | 2 a slab |
 | `kit_check_film(u0, u1, y0, y1, cell, col)` | a coarse check stuck on shop glass, one layer over a pane | 1 a cell |
 | `kit_louvre_curtain(u0, u1, cuts, bay, glass, mullion, louvre, accents := [], accent_rate := 0, top_band := true)` | a multi-storey glazed curtain wall with slim vertical mullions, projecting 3D horizontal louvre/catwalk bands at each floor cut, under-band shade lines and optional random coloured vertical glass panels (Dobra 55, 2026-12-20) | 2 a pane + 2 a mullion + 14 a louvre band |
@@ -338,7 +339,7 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 `kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
 (the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
 socialist realism, panel block, a curtain wall on its side) that use every part and style once
-(4585 triangles, budget 5600). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+(6601 triangles, budget 6650). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```
