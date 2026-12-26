@@ -987,7 +987,20 @@ func _dev_page(body: Control) -> Control:
 	_segments(tests[3], "tajny", ON_OFF)
 	_heading(tests[4], "Padel 3D", "3D padel")
 	_segments(tests[4], "padel_3d", AUTO_OFF_ON)
-	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "padel_3d"]:
+	# F 2026-12-26: the test version of the tasting at the Palm (palm_tasting2_ui.gd): the switch for the
+	# mission, GRAJ plays it at once.
+	_heading(tests[4], "Degustacja 2.0 (test)", "Tasting 2.0 (test)")
+	var tasting_row := HBoxContainer.new()
+	tasting_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	tests[4].add_child(tasting_row)
+	_segments(tasting_row, "tasting2", ON_OFF)
+	var taste := _word_button("GRAJ", "PLAY")
+	taste.name = "tasting2_play"
+	taste.pressed.connect(func():
+		close()
+		changed.emit("tasting2_play", 1))
+	tasting_row.add_child(taste)
+	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "tasting2", "padel_3d"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
 	show_dev_group(dev_group)
