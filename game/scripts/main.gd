@@ -4839,7 +4839,6 @@ func _wire_full_map() -> void:
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
 	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet) else []
-	hud.full_map.my_car_gift = func() -> Array: return garage.line("my_car_gift") if garage != null and garage.gift_waiting() else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS

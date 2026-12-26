@@ -500,6 +500,11 @@ func roof_count() -> Vector2i:
 	return Vector2i(n, Upgrades.ROOFS.size())
 
 
+## What the map's MOJE AUTO button adds to its name while the gift waits (full_map.gd `my_car_gift`), else [].
+func my_car_gift() -> Array:
+	return line("my_car_gift") if gift_waiting() else []
+
+
 ## MOJE AUTO from the map: Mirek's roof screen while his gift waits, else the player's own things.
 func open_my_car() -> void:
 	if gift_waiting():

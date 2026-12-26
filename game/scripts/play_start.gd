@@ -21,6 +21,8 @@ static func wire(m: Node) -> void:
 	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
 	if m.play_stats != null:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
+	if m.garage != null:
+		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
 
 
 ## Offer `o` starts: a friend's by their offer card, with no phone to answer first (START was the yes), another request
