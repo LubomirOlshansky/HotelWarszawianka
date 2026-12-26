@@ -20,5 +20,5 @@
 	"kasia_bad": {"hold": 0.0, "says": []},
 	"chairs_back": {"hold": 0.6, "says": [[2.8, "director", "chairs_taken"], [4.5, "", ""], [5.9, "kasia", "chairs_yours"], [9.1, "", ""], [10.2, "kasia", "chairs_have"], [12.6, "", ""]]},
 	"first_eaten": {"hold": 0.0, "says": [[5.5, "expert", "first_bold"], [6.58, "", ""], [6.75, "borys", "first_another"], [8.83, "", ""], [8.92, "zdzich", "first_wall"]]},
-	"first_again": {"hold": 0.4, "says": [[1.42, "expert", "first_deeper"], [2.75, "", ""], [5.33, "borys", "first_same"], [6.58, "", ""]]}
+	"first_again": {"hold": 0.4, "says": [[1.25, "expert", "first_deeper"], [3.17, "", ""], [5.75, "borys", "first_same"], [7.0, "", ""]]}
 }

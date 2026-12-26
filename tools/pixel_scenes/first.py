@@ -193,9 +193,9 @@ def f_eat():
 
 def f_deep():
     """The same man before the next one."""
-    for f in range(20):
+    for f in range(25):
         im = near(92, 98)
-        bust(im, SEEN[1 if f < 4 else 2 if 5 <= f < 13 and f // 2 % 2 else 4 if f in (16, 17) else 0], 60)
+        bust(im, SEEN[1 if f < 3 else 2 if 3 <= f < 12 and f // 2 % 2 else 4 if f in (18, 19) else 0], 60)
         yield im
 
 
