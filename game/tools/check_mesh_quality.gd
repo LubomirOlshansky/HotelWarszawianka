@@ -367,7 +367,7 @@ const BUDGET := {
 	"metro_pavilion": 800,  # 2026-11-19: Metro Centrum's big glass pavilion by the Palace park: 14 ribs, glazing bars, fan end
 	"defilad_ramp": 1500,  # 2026-11-09: the Plac Defilad car park ramp: two pink walls, 22 ribbed strips
 	"underpass": 3000,  # 2026-11-06: the Emilii Plater underpass: five entrances, parapets, treads, two canopies
-	"gbc": 3600,
+	"gbc": 6204,  # 5170 measured + 20%
 	"grob": 340,
 	"grzybowska63": 2150,
 	"gwardii": 5450,
@@ -604,13 +604,13 @@ const BUDGET := {
 	"slabs": 1100,   # 2026-11-03: balcony bands, a ledge every storey on the long faces (look check)
 	"zelazna": 18000,  # 2026-12-14 photo rebuild of 11 slabs (spec zelazna.md exception: ~1,500 tris/block, +0 draw calls)
 	"pokorna2": 5000,
-	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
-	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
+	"slominskiego7": 7406,  # 6171 measured + 20%
+	"slominskiego5": 7925,  # 6604 measured + 20%
 	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
 	"swieto30": 3000,  # 2026-12-24 the first customer's long block (first_route.gd)
 	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
-	"inflancka_pools": 1000,
+	"inflancka_pools": 1409,  # 1174 measured + 20%
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls
 	"spire": 8900,  # 2026-12-19 rebuild from 3D Tiles & Street View (measured 8217 tris, +8.1 %): SSW entrance canopy & vestibule, Spire B/C columns & canopies, full Plac Europejski granite paving, shrub beds, pavilion, round lawn mound, NE round garden; +0 draw calls
 	"tr": 6500,  # 2026-11-15 rebuild from F's 13 photos: concrete shell with red formwork and rebar, two lattice cranes, flags, yard
@@ -841,6 +841,7 @@ const BUDGET := {
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 6830,  # 6763 measured with the Słomińskiego barrel roof, pergola and sconce (2026-12-26)
 	"kit_sampler": 6650,  # 6601 measured with the Warszawa Gdańska flagstones (2026-12-26)
+	"kit_sampler": 6850,  # 6739 measured with the rooftop service well, cooling units and planted deck
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

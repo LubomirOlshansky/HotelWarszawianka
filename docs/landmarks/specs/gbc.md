@@ -1,67 +1,80 @@
-# Gdański Business Center: spec
+# Gdański Business Center
 
-Site key `gbc` (`_find_gbc`, `_build_gbc` in `game/scripts/landmarks/skyline.gd`). Version 3, 2026-11-28 (facade-recipe thread, F: "the corner house has its own shape, everything must follow the 3D tiles"): every volume is read from the 3D view. Version 2 dressed all four mapped outlines alike and kept an invented slanted crown; the stone house south of the tower wore the glass dress. Reference only, never shipped: the 3D views (tools/tiles3d/render.mjs, 2026-11-28) in the working copy's gitignored `refs/gbc/`, `refs/gbc_beige/`, `refs/gbc_tower/`.
+Inflancka 4, south of Słomińskiego and west of the viaduct. Tower footprint centred at (-2017, -2487). The public fronts open south and west to Inflancka, the plaza and the courtyard. The GBC C entrance plaque is visible in `refs/gbc/street/map_112208870945262.jpg`. Owner `landmarks/inflancka.gd`.
 
 ## 1. Identity
 
-1. A dark green glass tower of two volumes with flat roofs: a 74 m L and a lower west wing with a terracotta roof terrace.
-2. South of it a house of pale sandstone in two volumes: tall dark windows two floors high between stone piers, a set-back upper stage, a dark plant box, four stone pylons on the plaza.
-3. West and south of them four glass bars of one height: pale slab bands and uprights round dark teal glass, a dark top stage set back from the edge, a lower link with a roof terrace.
-4. The tenants' names on the crowns (parodies: AWIWA, NIELZEN).
+- A dark blue-green tower with a flat L crown above an orange terrace on the lower wing.
+- Two honey-beige pier-framed masses with a low joint, linked visually by the terrace colour.
+- Four dark glass bars with near-white staggered floor lines, charcoal setbacks and pale roofs.
 
-## 2. Massing (the mapped parts against the 3D view)
+## 2. Massing
 
-Four mapped parts of 25 m or more in the box (-2175, -2520) to (-1945, -2335). The LoD2 model of 2018 does not cover them: their heights are OpenStreetMap tags, and each outline merges several volumes. The volumes are constants in map metres (`GBC_TOWER_TALL`, `GBC_TOWER_LOW`, `GBC_STONE_W`, `GBC_STONE_E`, `GBC_STONE_LINK`, `GBC_BARS`, `GBC_LINK`), cut from the mapped corners along the lines the top view shows; heights are storeys counted on the orbit views at 3.7 to 3.9 m.
-
-3D check: refs/gbc/3dtiles/gbc_top.png 2026-11-28, with the eight orbit views, and the closer sets refs/gbc_beige/3dtiles/gbc_beige_top.png and refs/gbc_tower of the same day (`tools/massing_parts.py -2175,-2520,-1945,-2335` for the map side).
+3D check: refs/gbc/3dtiles/gbc_h000.png 2026-12-26, with the orbit views in the same folder.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| tower, tall L | part at -2017, -2487, h 74 m (OSM tag), 21 corners, 52 x 63 m | an L of 16 storeys, flat roof with plant, no slanted crown | fixed: its own volume at 74 m, flat roof and plant box |
-| tower, west wing | the same part, its south-west end (22 x 32 m) | a wing about 5 storeys lower, a terracotta roof terrace | fixed: cut out as its own volume at 54 m |
-| tower walls | the same part | the short end faces lean out a few metres towards the top | differs: built upright, a lean of under 5 degrees does not read from the driving camera and would break the skin's grid |
-| stone house, west volume | part at -1996, -2429, h 45 m (OSM tag), 13 corners, 50 x 65 m | a sandstone bar 25 x 50 m: body of 10 storeys, an upper stage of 2 storeys set back 2 m, a dark plant box | fixed: its own look (it wore the glass dress); body 36 m, stage to 42.5 m, box to 46.5 m |
-| stone house, east volume | the same part, its north-east end | a sandstone square 26 x 26 m with the same stages | fixed: its own volume |
-| stone house, joint | the same part, between the two | a lower joint under a terracotta roof | fixed: its own volume at 30 m |
-| pylons | not mapped | four free stone pylons about 14 m tall on the plaza by the west face | fixed: added |
-| north bar | part at -2105, -2428, h 30.7 m (OSM tag), 27 corners, its north-east arm 25 x 59 m | a bar of 8 glass floors and a dark top stage of 2 floors set back 2 m | fixed: 38 m (31 m of glass, the stage to 38 m); the tag was the glass height only |
-| west bar | the same part, its south-west arm 25 x 57 m | the same bar | fixed: its own volume at 38 m |
-| link | the same part, between the two bars | a lower link, about 7 storeys, with a terracotta roof terrace | fixed: its own volume at 27 m, no top stage |
-| south bars | part at -2081, -2384, h 45 m (OSM tag), 17 corners, 88 x 50 m | two joined bars of the same height as the others | fixed: 38 m instead of 45 m, with the top stage |
+| tower and west wing | centre -2017,-2487, 74 m | dark L with a flat mechanical deck and a lower terracotta wing | fixed crown as a recessed deck inside a dark rim, ends stay at 74 and 54 m |
+| stone house west and east | centre -1997,-2429, 45 m | two separate pier-framed volumes with the last occupied and mechanical stages stepped back | match 36, 42.5 and 46.5 m |
+| stone joint | inside the stone outline | lower terrace between the wings | match 30 m |
+| plaza piers | four unmapped verticals | four pale freestanding pylons | match |
+| north and west bars | centre -2105,-2428, 30.7 m tag | two 31 m glass shafts below charcoal stages | match 38 m overall |
+| link | inside the north and west outline | lower two-tone courtyard terrace | match 27 m |
+| two south bars | centre -2081,-2384, 45 m tag | linked at a corner, both at the height of the north bars | match 38 m overall |
 
-## 3. Facade, base to top
+## 3. Facade
 
-- **Tower**: a lit lobby 5 m tall, dark green-teal glass in the S_GRID skin to the roof, a dark parapet band 1.2 m tall. No parts on a tower shaft.
-- **Stone house**: sandstone walls; five bands of two floors each, every band carrying dark panes 6.1 m tall between piers in the turn wide (2.0 m), narrow, narrow (1.1 m); the upper stage one row of panes 5.2 m tall. Faces against the joint carry none.
-- **Bars and link**: a lit lobby 5 m tall; above it a pale wall with one dark teal `kit_panes` pane per bay and floor (3.7 m), bays of 6 m on even floors and 4 m on odd floors so the uprights do not line up, as on the real fronts; a dark top stage 7 m tall set back 2 m on the bars.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| South and southwest glass bars | Inflancka | 0 | refs/gbc/street/map_112208870945262.jpg refs/gbc/street/map_209296284350181.jpg | yes | Pale slab bands and staggered bays above separate door and shop glazing, dark fascia, entry canopy and the C marker. The old continuous base glass hid those divisions. |
+| South and southeast stone wings | the plaza and estate street | 45 | refs/gbc/street/map_189154983081792.jpg refs/gbc/street/map_168418171790289.jpg | yes | Warm stone piers break up the recessed double-height foot. The model gives the central entrance a transom and divides the glass between proud piers. |
+| East tower | the viaduct | 90 | refs/gbc/street/map_735260006257351.jpg | yes | Blue-black reflective grid with a flat dark crown. The foot follows the plaza-side glass rhythm as a guess. |
+| North | rail cutting and access lane | 180 | none (the local street pack looks across the viaduct or into Inflancka) | no | Guess below the upper facade. Dark openings continue the adjacent bay rhythm. The orbit shows white crown lettering and the equipment behind it. |
+| West and courtyard | service lane and internal court | 270 | refs/gbc/street/map_765999103973026.jpg | no | Pale slab edge behind raised planting. Guess deeper in the court, extending the photo's white band and teal glass rhythm. |
 
 ## 4. Roof
 
-From refs/gbc/3dtiles/gbc_top.png. Tower: flat grey roof with a dark plant box set 5 m in on the tall volume; terracotta terrace on the west wing. Stone house: grey roofs, the terracotta ledge where the upper stage steps back, terracotta over the joint. Bars: grey roofs on the set-back stage; terracotta over the link.
+The tower's exposed gravel deck has paired cooling banks, a lift head and silver ducts below a dark upstand. The low wing and link have terracotta decks, shallow rails and planted beds. The sandstone wings have pale mechanical caps with compact units. The glass bars keep pale roof fields and dark set-back crowns. Their rectangular wells expose dark liners and cooling rows below roof level. The lower strips under those crowns read as terrace ledges.
 
 ## 5. Colour and material
 
-Tower glass #2c4a4d, bar glass #3f5f63, bar frame #d5d8d4, sandstone #d8c3a0, stone-house windows #3a4046, terracotta #9a6a58, dark #3a3d44, roof #9ba1a5. Three colours apart on every building: wall, glass, and the dark top or terracotta. Materials: M_STONE, M_PANE, M_PAVILION (lobbies), M_SKIN S_GRID.
+The pale frame #e2e4e0 and blue-green glass #3f575c follow the unobstructed faces in the C corner photo. The sunlit, unshaded stone in the square-on entrance photo sets the #dbc39d wall against #3a4046 glass. The tower uses #2c4a4d, terrace #9a6a58 and roof #b1b1ac. The site uses the existing building material and UV codes.
 
-## 6. Ground and night
+## 6. Ground
 
-Inflancka and the yards are the map's. Car collision round every mapped part (`_collide`); the pylons carry none. Night: each pane lights by its own chance (M_PANE); the tower lights as the grid skin does. No lamp, no new material, no draw call, no shader change. The lobbies glow (M_PAVILION) and the names stay lit.
+The mapped outlines own street-level collision. South and plaza fronts get framed shop doors and galleries where photographed. Window returns over the access lane follow the closest photographed front. The paving and carriageways come from the map.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3. 2913 triangles, budget 3600 (check_mesh_quality BUDGET `gbc`), the budget of version 2, not raised: the tower's two skins 150, the stone house 900, the bars and link 1700, stages and roofs 160. 0 z-fights.
+Night check: no night photo (the local street and orbit sets show daylight), family default
 
-## 8. Parts table
+Family: office tower, edge and crown
+
+Profile: office_panes
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| lobby | entrance bays on the plaza and stone foot | pale amber | dusk to dawn | kit_display_window |
+| screen | photographed street shop bays | independent amber and window tones | retail hours, declining at closing | kit_shopfront under retail |
+| letters | tower and glass bar fascia | cool white | dusk to dawn | kit_letters with M_LAMP |
+
+Physical office panes take their own work rank. The tower's skin lights by floor runs on the same clock. Weekend and late-night office occupancy falls, while the entrance glass stays on.
+
+By day and in rain: the south facade bands and limestone catch low sun. Wet plaza paving can reflect the warmer lobby glass and cool crown signs.
+
+## 8. Detail level and budget
+
+L3. 5170 triangles measured, budget 6204. The site cap is 7500 for the office campus, including its stepped crowns, roof plant and public entrances.
+
+## 9. Parts
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| G1 | two prisms | 74 m and 54 m | the tower's L and its west wing | M_SKIN S_GRID #2c4a4d | the tower of two volumes |
-| G2 | prism | 3 m tall | on the tall volume, 5 m in | M_STONE | plant box on a flat roof |
-| G3 | prisms in three stages | 36, 42.5 and 46.5 m | two sandstone volumes | M_STONE #d8c3a0, #3a3d44 | the stone house and its set-back stages |
-| G4 | kit_panes | 2.0 and 1.1 m wide, 6.1 m tall | stone house faces | M_PANE #3a4046 | tall dark windows between piers |
-| G5 | prism | 30 m | between the stone volumes | M_STONE, terracotta roof | the lower joint |
-| G6 | four prisms | 1.1 m square, 14 m tall | the plaza west of the stone house | M_STONE | the pylons |
-| G7 | prisms | 31 m and a stage to 38 m | three bar volumes | M_STONE #d5d8d4, #3a3d44 | the bars and their set-back top stage |
-| G8 | kit_panes | 5.6 and 3.6 m wide, 2.95 m tall | every outward bar face | M_PANE #3f5f63 | glass in pale bands, uprights off line |
-| G9 | prism | 27 m | between the north and west bars | M_STONE, terracotta roof | the link with a roof terrace |
-| G10 | crown signs | AWIWA, NIELZEN | tower and south bar crowns | sign material | the tenants' names |
+| G1 | prism and parapet | 74 and 54 m | tower and west wing | office skin, stone | L crown and low terrace |
+| G2 | kit_cooling_row and low boxed plant | banks of 3–5 | tower and stone roofs | shared metal and stone palette | exposed plant |
+| G3 | prism and kit_pier_slots | 36 to 46.5 m, 66 cm piers | stone wings | limestone and dark pane | setbacks and entrance relief |
+| G4 | kit_panes and prism | 3.7 m floor pitch | glazed bars | teal glass and pale slab edges | alternating dark bays |
+| G5 | kit_roof_service_well | 1.25 m deep | crowns of the four bars | gravel and charcoal | long open cooling wells |
+| G6 | kit_terrace_rail and kit_hedge_planter | 1.04 m rail | lower roof terraces | glass, stone and green | inhabited decks |
+| G7 | kit_shopfront, kit_display_window and kit_canopy | 4–7 m tall frontage | public feet | office and retail panes | framed entries and shop frontage |
+| G8 | kit_letters | 0.27–1.65 m tall | door marker and roof fascias | shared lamp code | GBC C and parodied tenants |

@@ -681,6 +681,12 @@ const INFO := {
 	"dekalog_estate": ["Osiedle Inflancka, Dzika 6",
 			"Tu Kieślowski kręcił Dekalog: okna naprzeciw okien, 14 pięter.",
 			"Kieślowski shot the Dekalog here: windows facing windows, 14 floors."],
+	"slominskiego5": ["Słomińskiego 5",
+			"Jasny blok nad przejazdem, z przeszkloną wieżą i ogrodem na dachu garażu.",
+			"A pale block over a gateway, with a glazed tower and a garden over the garage."],
+	"slominskiego7": ["Słomińskiego 7",
+			"Dwie wieże z przeszklonymi loggiami nad zielonym dziedzińcem.",
+			"Twin towers with glazed loggias over a green courtyard."],
 	"inflancka_pools": ["Ośrodek Sportowy Inflancka",
 			"Balon nad krytym basenem, latem okrągłe baseny i zjeżdżalnie.",
 			"An air dome over the indoor pool; round pools and slides in summer."],
@@ -1504,8 +1510,8 @@ const INFO := {
 			"Dwie wieże mieszkalne w złotych i pomarańczowych ramach. Widok na Mordor w cenie.",
 			"Two towers of flats in gold and orange frames. The view of Mordor comes with the rent."],
 	"gbc": ["Gdański Business Center",
-			"Biurowce przy Inflanckiej: szklana wieża ze ściętym czubkiem i dwa dziesięciopiętrowe bloki z białymi pasami pięter.",
-			"The offices on Inflancka: a glass tower with a slanted crown and two ten-storey blocks with white floor bands."],
+			"Biurowce przy Inflanckiej: ciemna szklana wieża, kamienne skrzydła i cztery bloki z białymi pasami pięter.",
+			"The offices on Inflancka: a dark glass tower, stone wings and four blocks with white floor bands."],
 	"flaga": ["Flaga na rondzie Radosława",
 			"Biało-czerwona na maszcie wysokim na prawie 58 m.",
 			"The white-and-red on a mast almost 58 m tall."],
@@ -2392,6 +2398,7 @@ const PARTS: Array[String] = [
 	"slominskiego",
 	"central_garden",
 	"gdanska",
+	"inflancka",
 	"railway",
 	"river",
 	"rynek_houses",
@@ -2881,7 +2888,6 @@ func _find_sites() -> void:
 	_run(&"_find_dzielnica19", [])
 	_run(&"_find_stacja_muzeum", [])
 	_run(&"_find_kolejowa", [])
-	_run(&"_find_gbc", [])
 	_run(&"_find_bridge", [])
 	_run(&"_find_flag", [])
 	_run(&"_find_swieto", [])
@@ -2931,13 +2937,9 @@ func _find_sites() -> void:
 	_run(&"_find_gpxz", [])
 	# Pokorna 2 (F, 2026-11-01): the 57 m residential block by Muranów, a model with balconies.
 	_run(&"_find_pokorna2", [])
-	# Słomińskiego 5 and 7 (F, 2026-11-28): the flats north of Gdański Business Center, by the facade recipe.
-	_run(&"_find_slominskiego7", [])
-	_run(&"_find_slominskiego5", [])
 	# I Oddział PKO (F's photo, 2026-11-09): the first branch on Marszałkowska, rebuilt as one block.
 	_run(&"_find_pko_branch", [])
 	_run(&"_find_dekalog_estate", [])
-	_run(&"_find_inflancka_pools", [])
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_run(&"_find_kino_muranow", [])
 	_run(&"_find_kamienica_muranow", [])
@@ -3482,6 +3484,7 @@ func _find_sites() -> void:
 	_run(&"_find_radoslawa", [])
 	_run(&"_find_slominskiego", [])
 	_run(&"_find_central_garden", [])
+	_run(&"_find_inflancka", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -4590,10 +4593,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_id = 0
 				_run(&"_build_pokorna2", [s])
 			"slominskiego7":
-				_id = 0
 				_run(&"_build_slominskiego7", [s])
 			"slominskiego5":
-				_id = 0
 				_run(&"_build_slominskiego5", [s])
 			"pko_branch":
 				_id = 0

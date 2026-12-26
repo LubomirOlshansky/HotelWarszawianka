@@ -1116,6 +1116,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##   shop_band: false for a separately modelled foot. flat_width: 0 gives the kit separate panes.
+##   skin_use sets the occupancy of the punched skin on unmodeled sides.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
@@ -1235,7 +1237,8 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			field = _mf_face(width, g, y0, top, face_look, style, bridged)
 			_mf_trimmings(width, g, top, face_look, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
-		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
+		_mode = M_STONE if style in ["full", "windows", "blank"] else skin_use(
+				S_PUNCHED, int(look.get("skin_use", Use.LEGACY)))
 		var base := y0 - (0.0 if bridged else 0.4)
 		if dressed and not bridged and face_look.has("base"):   # the ground floor's own stone
 			var stone_top := minf(g + float(face_look["base"][1]), top - 1.0)
@@ -1589,7 +1592,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	if not gate.is_empty():
 		kit_gateway(mid, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
 		gate_top = g + float(gate[1]) + float(gate[0]) + 0.3
-	if not bridged and ground > 0.0 and width >= 8.0:
+	if not bridged and ground > 0.0 and width >= 8.0 and look.get("shop_band", true):
 		var spans: Array[Vector2] = [Vector2(0.3, width - 0.3)]
 		if not gate.is_empty():
 			spans = [Vector2(0.3, mid - float(gate[0]) - 0.6), Vector2(mid + float(gate[0]) + 0.6, width - 0.3)]
@@ -1612,7 +1615,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 			var hw := minf(1.5, width / cols.size() * 0.42)
 			_kbox(cols[c] - hw, cols[c] + hw, _face - 0.04, _face + 0.95, g + ground - 1.15, g + ground - 0.95, look["awning"])
 	var band := Vector2.ZERO
-	kit_flat(float(look["unit_w"]) * 0.67)
+	kit_flat(float(look.get("flat_width", float(look["unit_w"]) * 0.67)))
 	var bands: bool = look["bands"] and style != "windows" and width >= 6.0
 	var rail: Rail = look["rail"]
 	if style == "full" and look.has("panel") and floors > int(look["panel"][2]) + 1:

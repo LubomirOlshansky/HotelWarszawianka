@@ -122,7 +122,6 @@ foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-gbc.md
 generation_park_xz.md
 gfk_polonia.md
 gis.md
@@ -449,8 +448,6 @@ sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
 slabs.md
-slominskiego5.md
-slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
