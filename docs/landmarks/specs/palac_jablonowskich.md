@@ -66,6 +66,13 @@ shows south-east, and the model follows the outline.)
 
 ## Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| East pavilion and concave front | Senatorska, Plac Teatralny | 0 | refs/jablonowskich/street/map_1417836388887445.jpg, refs/jablonowskich/street/map_1348718519419901.jpg | yes | White front bending in to the portico, banded ground floor, tall middle storey with pediments, small top windows, balustrade under a dark mansard; round-headed gable over the portico. |
+| Clock tower | Senatorska, west end | 0 | refs/jablonowskich/street/map_1348718519419901.jpg | yes | Square white shaft on the street line beside the pavilion, arched passage at its foot, a clock on each face near the top, open gallery, slim black onion cupola with lantern and spire. |
+| Garden front | the lawn on Nowy Przejazd | 180 | none (no street-level photo faces it; read from the 3D view, 2026-12-26) | no | Nine bays between plain piers, the two upper storeys as one tall window each. |
+| Side walls of the courtyard block | lanes to the offices and to Senatorska 12 | 270 | none (closed lanes, read from the 3D view, 2026-12-26) | no | Plain rows of five storeys. |
+
 Kit parts only. kit_window_grid on the front (1.4 x 2.6 m windows, white frames, glass #4a5660, bays
 about 3.6 m); first-floor windows with pediments and small balconies (kit_window Win.PEDIMENT /
 kit balcony parts); kit_bands rustication on the ground floor; kit_ledge string courses;
@@ -90,8 +97,20 @@ sign or flag.
 
 ## Ground and night
 
-Collision follows the outline. At night the clock faces glow softly (M_LAMP) and the main door
-warm; the rest stays dark.
+Collision follows the outline.
+
+## Night and hours
+
+Night check: refs/jablonowskich/street/map_1417836388887445.jpg 2024-09-05, taken at dusk: a few warm office windows, no floodlights on the front. No later photo was found, so the clock faces' glow is ours.
+Family: edge and crown
+Profile: public_dark
+
+| Element | Where | Colour | Hours | Kit call |
+| --- | --- | --- | --- | --- |
+| edges | the four clock faces | soft cream | dusk to dawn | `_pj_clock_face` with `M_LAMP` |
+| lobby | the main door and its two lamps | warm | dusk to dawn | `_kbox` with `M_LAMP` |
+
+By day and in rain: the white front stands out against the grey mansards.
 
 ## Detail level and budget
 

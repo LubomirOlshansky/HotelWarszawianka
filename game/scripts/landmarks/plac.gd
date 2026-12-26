@@ -762,6 +762,7 @@ const GROB_SHRUB := Color("#3f5a34")
 const GROB_ROW := 2.98            # each row of piers this far from the axis
 const GROB_STONE := Color("#ddd3bf")
 const GROB_COPPER := Color("#6d9a9c")
+const GROB_PLASTER := Color("#eceae2")
 const GROB_GRANITE := Color("#7f7c78")
 const GROB_BRONZE := Color("#4f4a40")
 const GROB_FLAME := Color("#ffb04a")
@@ -1324,11 +1325,22 @@ func _build_grob(_site: Dictionary) -> void:
 		var face := v + signf(v) * 0.65
 		for k in GROB_PIERS.size() - 1:
 			_arch(float(GROB_PIERS[k]) + 0.65, float(GROB_PIERS[k + 1]) - 0.65, face, g + 3.6, g + 5.35, GROB_STONE)
-	_lbox(0.0, 0.0, 6.3, 3.75, g + 5.35, g + 7.3, GROB_STONE, M_STONE, GROB_STONE.darkened(0.08))
-	# The blue-green sheet roof lies behind the broken top of the old colonnade.
-	_lbox(0.0, 0.0, 5.7, 3.1, g + 7.3, g + 7.46, light, M_STONE, GROB_COPPER)
-	for piece: Array in [[-5.4, -3.4, 0.9, 1.15], [1.9, -3.4, 1.6, 0.7], [5.5, 3.4, 0.8, 1.2], [1.2, 3.4, 0.9, 0.6], [-4.6, 3.4, 1.7, 0.9]]:
-		_lbox(piece[0], piece[1], piece[2], 0.34, g + 7.28, g + 7.3 + piece[3], GROB_STONE, M_STONE, light)
+	# White attic and balustrade round a sunk blue-green sheet roof, and over every pier the stub of the
+	# palace's colonnade (photos 2 and 5).
+	var rim := _rect(0.0, 0.0, 6.3, 3.75)
+	_prism(rim, g + 5.35, g + 7.3, GROB_PLASTER, Color.TRANSPARENT, M_STONE)
+	_cap(kit_ccw(rim), g + 6.6, GROB_COPPER)
+	var middle := _w(0.0, 0.0)
+	for k in 4:
+		var p := rim[k]
+		var q := rim[(k + 1) % 4]
+		var inward := (middle - (p + q) * 0.5).normalized()
+		_quad(Vector3(p.x, g + 6.6, p.y), Vector3(q.x, g + 6.6, q.y), Vector3(q.x, g + 7.3, q.y), Vector3(p.x, g + 7.3, p.y), Vector3(inward.x, 0.0, inward.y),
+				GROB_PLASTER.darkened(0.12))
+	for v: float in [-3.4, 3.4]:
+		for k in GROB_PIERS.size():
+			_prism(_rect(clampf(float(GROB_PIERS[k]), -5.8, 5.8), v, 0.48, 0.42), g + 7.2, g + 8.0 + 0.16 * ((k * 2 + int(v > 0.0)) % 3),
+					GROB_STONE, light, M_STONE, M_STONE)
 	_flood = false
 	_grob_memorial()
 	_collide(_rect(0.0, 0.0, 6.3, 3.7))
@@ -1349,11 +1361,9 @@ func _grob_planters() -> void:
 ## The memorial furniture shared by today's remnant and the original gallery.
 func _grob_memorial() -> void:
 	var g := _g
-	_lbox(0.0, 0.0, 1.2, 0.8, g + 0.3, g + 0.55, GROB_GRANITE.darkened(0.3), M_STONE, GROB_GRANITE.darkened(0.3))
-	_lbox(-0.75, -0.95, 0.3, 0.3, g + 0.3, g + 0.6, Color("#c8323a"), M_STONE, Color("#c8323a"))
-	_lbox(0.75, -0.95, 0.3, 0.3, g + 0.3, g + 0.6, Color("#f1efe8"), M_STONE, Color("#f1efe8"))
+	_cap(kit_ccw(_rect(0.0, 0.0, 1.2, 0.8)), g + 0.34, GROB_GRANITE.darkened(0.3))
 	var bowl := _w(0.0, -1.9)
-	_prism(_circle(bowl, 0.35, 6), g + 0.3, g + 1.0, GROB_BRONZE, GROB_BRONZE, M_STONE, M_STONE)
+	_prism(_circle(bowl, 0.35, 4), g + 0.3, g + 1.0, GROB_BRONZE, GROB_BRONZE, M_STONE, M_STONE)
 	_mode = M_LAMP
 	_pyramid(_circle(bowl, 0.26, 4), g + 1.0, g + 1.75, GROB_FLAME)
 	_mode = M_STONE

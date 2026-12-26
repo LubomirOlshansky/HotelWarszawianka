@@ -132,7 +132,6 @@ gmach_chemii.md
 gmach_technologii_chemicznej.md
 graniczna_a.md
 graniczna_b.md
-grob.md
 grodzicki.md
 grzybowska_park.md
 harczyk.md
@@ -326,7 +325,6 @@ oxygen.md
 palac_biskupow_krakowskich.md
 palac_blanka.md
 palac_bruhla.md
-palac_jablonowskich.md
 palac_lubomirskich.md
 palac_pod_blacha.md
 palac_prymasowski.md
