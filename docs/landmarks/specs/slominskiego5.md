@@ -1,57 +1,78 @@
-# Słomińskiego 5: spec
+# Słomińskiego 5
 
-Site key `slominskiego5` (new 2026-11-28; `_find_slominskiego5`, `_build_slominskiego5` and the modern-flats builder in `game/scripts/landmarks/muranow.gd`). Reference only, never shipped: the 3D view (tools/tiles3d/render.mjs, 2026-11-28) and Street View stills in the working copy's gitignored `refs/slominskiego57/`. Built by the facade recipe (docs/design/facade-kit.md section 9): lean kit parts on the faces the player sees, the tower skin elsewhere.
+On the south side of Słomińskiego at the station. The bent block is centred at (-2089, -2549) and the tall end at (-2049, -2571). The north forecourt faces the tram corridor. The blue number 5 plate is visible in `refs/slominskiego57/street/map_481765353095643.jpg`. Owner `landmarks/inflancka.gd`.
 
 ## 1. Identity
 
-1. A long white 18-storey block that bends along Słomińskiego, with a gate through it.
-2. At its east end a taller tower on a blue glass base with a blue glass band at the crown.
-3. White balcony bands on every floor of the south side.
+- A pale bent residential slab with a tall opening under its link to the tower.
+- A taller stepped east end with blue-grey glass on the street side.
+- A low walled garden deck at the west side, beside narrow stacks of balconies.
 
-## 2. Massing (the mapped parts against the 3D view)
+## 2. Massing
 
-Five mapped parts in the box (-2125, -2592) to (-2020, -2520): the bent block of 57 m (39 corners), the piece over the gate (from 16.5 m up), the towers of 67 and 73 m, a 24 m piece.
-
-3D check: refs/slominskiego57/3dtiles/slominskiego57_top.png 2026-11-28, with the eight orbit views and the LoD2 roof levels (`tools/massing_parts.py -2125,-2592,-2020,-2520 --heights`).
+3D check: refs/slominskiego57/3dtiles/slominskiego57_h000.png 2026-12-26, also the west oblique in h045 and the north crown visible in refs/gbc/3dtiles/gbc_h180.png.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| east tower | part at -2049, -2571, h 73 m, 34 x 27 m | the tall end, 23 storeys, blue glass at its foot and crown; LoD2 roofs 70 to 76 m | match |
-| tower shoulder | part at -2043, -2562, h 67 m, 35 x 24 m | a step beside the tower; LoD2 roof 64 m | match |
-| bent block | part at -2089, -2549, h 57 m, 42 x 41 m | the bent block of 17 storeys over a gateway; LoD2 roofs 56 to 58 m | match |
-| piece over the gate | part at -2078, -2561, h 57 m, 25 x 12 m | joins block and tower above the gateway; LoD2 roof 57 m | match |
-| small piece | part at -2092, -2529, h 24.1 m (OSM tag), 9 x 7 m | a stair house by the yard, LoD2 37 m on 16 m2 | differs: 34 m2 behind the block, kept at the map's height |
-| garage podium | part at -2111, -2536, h 8 m, 41 x 33 m | a garage deck with a garden | not ours: under 10 m, the city draws it |
+| east tower | -2049,-2571, 73 m | raised end with a glazed north crown and silver services | match main volume |
+| tower shoulder | -2043,-2562, 67 m | broad white shoulder below the taller end | match |
+| bent block | -2089,-2549, 57 m | bent pale slab with distinct exposures around its inner corners | match |
+| gate link | -2078,-2561, 57 m over 16.5 m void | a high, shaded passage between block and tower | match bridge, fixed open at street collision height |
+| yard stair house | -2092,-2529, 24.1 m | short piece attached to the rear block | match mapped volume |
+| west garage | -2111,-2536, 8 m over 4.3 m base, 41 by 33 m | open green garden above a panelled wall, with a pale edge | fixed garage and separate garden deck |
+| east stair | -2075,-2545, 7.6 m | stepped low connection at the south foot | fixed as a flight on the mapped run. Tread and rail rhythm is a guess. |
 
-## 3. Facade, base to top
+## 3. Facade
 
-- **North faces of the block**: `kit_shop_band`, a ledge, bare `kit_casement` in 3.3 m bays on every floor.
-- **South faces of the block**: a `kit_balcony_run` (solid white rail) on every floor of faces of 6 m or more, over the punched skin.
-- **Towers** (60 m and over): all S_PUNCHED skin, with the blue S_GRID glass round the first 19.6 m and the top 6.2 m.
-- **Gate**: the part over it starts at 16.5 m with a shaded soffit.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| North | Słomińskiego | 180 | refs/slominskiego57/street/map_220915062842457.jpg refs/slominskiego57/street/map_171196988141895.jpg | yes | Open gate, pale coursed stone, deep horizontal blue glass at the tower foot and individual ground-floor doors. |
+| Northwest | address 5 service street | 225 | refs/slominskiego57/street/map_481765353095643.jpg refs/slominskiego57/street/map_2891567514505770.jpg | yes | Wide dark garage portal divided from the shops, a number plaque and one maroon-coloured bakery fascia. |
+| South | garden and Inflancka | 0 | none (no street still from the garden) | no | Guess on the feet. The oblique views show pale punched walls with balcony stacks, lighter terrace edges and the green deck. |
+| East | station and viaduct | 90 | none (the street frames show the northern approach) | no | Guess around the tower return. Continue the pale punched rhythm from the gate side. |
 
 ## 4. Roof
 
-Flat roofs with a parapet and a plant room on every part large enough.
+Dark grey flat decks with pale rims replace the broad generic roof rooms with compact lift heads, small vents, rectangular air units and short duct runs. The west deck keeps a planted lawn inside its rail, with raised bed edges and a small play patch. The orbit shows the lawn and a tan patch near the east stair. The compact play equipment and its exact location are guesses from the brief.
 
 ## 5. Colour and material
 
-Wall #eeede8, balcony fronts #f4f3ee, blue glass #4f79ad, roof #8d8f8e. Materials: M_STONE, M_PANE, M_SKIN S_PUNCHED and S_GRID.
+Wall #d9dddd follows the pale exterior field above the open gateway. The garage panel #8a939e follows the unobstructed right return in the address photo. Balcony rim #eeeae1, tower glass #536e8b, roof #777d82, garden #69784d. All parts share the city building material.
 
-## 6. Ground and night
+## 6. Ground
 
-The street is the map's; the gate piece collides by its mapped outline. Car collision round every part (`_collide`). Night: each pane and each shop bay lights by its own chance (M_PANE); skin faces light as the punched skin does. No lamp, no new material, no draw call, no shader change.
+North bay divisions follow the shop and garage stills. The upper link spans the gateway without a collider through the opening. Mapped walls, garage and stair carry collision. The garage wall receives a panel grid above the door.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3. 4723 triangles, budget 6000 (check_mesh_quality BUDGET `slominskiego5`), set before the build. 0 z-fights.
+Night check: no night photo (the local street set contains daylight photos), family default
 
-## 8. Parts table
+Family: residential grid, screens and shop glass
+
+Profile: flats_rooms
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| lobby | street and yard entrances | pale amber | dusk to dawn | kit_display_window |
+| stairwells | glazed end bays at the yard | pale cool-white | dusk to dawn | kit_stair_strip |
+| screen | shops beside the garage and tower | warm on dark joinery | retail hours | kit_shopfront |
+| edges | garage lintel and high passage | pale neutral | dusk to dawn | kit_edge_line |
+
+Physical residential panes roll independently in warm tones. The retained punched skin uses the same individual-pane pattern and flat occupancy. The night pattern and positions of the lit stair panes are inferred from the daylight glazing.
+
+By day and in rain: the pale rims and slotted brick-grey lower cladding catch oblique sun. The wet service street reflects the amber shop and lobby points.
+
+## 8. Detail level and budget
+
+L3. 6604 triangles measured, budget 7925, within the 9000 site cap for the garage, stair, bent block and east tower.
+
+## 9. Parts
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| S5-1 | prisms | 5 parts, 24 to 73 m | the mapped outlines | M_STONE / M_SKIN S_PUNCHED | the bent block and the towers |
-| S5-2 | kit_casement | 1.6 x 1.5 m, 3.3 m bays | north faces of the block | frame #eeede8, M_PANE | windows lit one by one |
-| S5-3 | kit_balcony_run | face long, 1.1 m deep | south faces of 6 m or more | solid rail #f4f3ee | the white balcony bands |
-| S5-4 | prisms + skin | 19.6 m base, 6.2 m crown | the two towers | M_SKIN S_GRID #4f79ad | the blue glass base and crown |
-| S5-5 | soffit | gate 16.5 m tall | the gate piece | M_STONE | the gate through the block |
+| S5-1 | mapped prisms and soffit | 24 to 73 m | slab, link and towers | stone and punched skin | stepped profile and open bridge |
+| S5-2 | kit_curtain and casements | 3 m residential rhythm | north faces and tower ends | warm pane codes and steel-blue tint | window rhythm |
+| S5-3 | kit_chimney, kit_cooling_row and lift boxes | low plant | dark roofs | metal and concrete | occupied roof outline |
+| S5-4 | deck, kit_railing, kit_hedge_planter, kit_play_deck | 41 by 33 m garage envelope | west foot | stone, grass and steel | raised garden and play surface |
+| S5-5 | kit_stair_flight | rise 7.48 m | east foot | concrete and steel | garden-side stair |
+| S5-6 | kit_shopfront, kit_display_window and kit_gateway | 2.7 to 4.3 m | street and garage | retail and steady lobby glass | shop doors, lobby and garage door |

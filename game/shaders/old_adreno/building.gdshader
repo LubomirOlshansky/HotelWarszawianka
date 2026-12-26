@@ -493,7 +493,7 @@ const int S_ESTATE = 14;
 const int S_MIRROR = 13;
 const int S_KEYS = 15;
 
-vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool cut) {
+vec3 skin(int s, float independent, vec3 col, float u, float h, float top, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
 	vec3 sky = srgb_to_linear(sky_colour);
@@ -843,12 +843,13 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 	float nlit = 0.0;
 	vec3 ncol = vec3(0.0);
 	if (lights_on > 0.001) {
-		float hk = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL)) * lit * lights_on;
+		float hours = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL));
+		float hk = mix(hours, HOUR_SHARE.y, independent) * lit * lights_on;
 		float whole = hash12(vec2(level, float(s) * 9.1 + top));
 		float rw = 7.2 + 9.6 * hash12(vec2(level, top * 0.37 + 2.0));
-		float ri = floor(u / rw + hash12(vec2(level, 5.1)));
+		float ri = mix(floor(u / rw + hash12(vec2(level, 5.1))), floor(u / 1.6), independent);
 		float run = hash12(vec2(ri, level) + float(s) * 5.3);
-		nlit = float(any(bvec2(whole < 0.6 * hk, run < 0.4 * hk)));
+		nlit = max((1.0 - independent) * float(whole < 0.6 * hk), float(run < mix(0.4, 1.0, independent) * hk));
 		float tone = hash12(vec2(ri, level) + 3.3);
 		ncol = mix(TOWER_COOL, WARM_PALE, step(0.8, hash12(vec2(level, 3.3)))) * (0.78 + 0.34 * tone);
 	}
@@ -1276,7 +1277,8 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		if (!wall) {
 			return col * (0.94 + 0.08 * value_noise(wp.xz * 1.7));
 		}
-		return skin(int(param * 16.0 + 0.01), col, uv.x, uv.y, top, glow, cut);
+		float independent = step(0.5, fract(param * 128.0));
+		return skin(int(param * 16.0 + 0.01), independent, col, uv.x, uv.y, top, glow, cut);
 	} else if (mode == M_LAMP) {
 		// Night-only tubes/letters (0.125), projected lines (0.140625) and a soft pool (0.1875).
 		if (all(bvec2(param > 0.10, param < 0.20))) {

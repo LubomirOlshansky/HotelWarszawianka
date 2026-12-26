@@ -54,7 +54,6 @@ filharmonia.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
-gbc.md
 generation_park_xz.md
 gmach_chemii.md
 harczyk.md
@@ -170,8 +169,6 @@ sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
 slabs.md
-slominskiego5.md
-slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md

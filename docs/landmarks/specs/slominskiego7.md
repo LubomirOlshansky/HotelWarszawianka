@@ -1,56 +1,76 @@
-# Słomińskiego 7: spec
+# Słomińskiego 7
 
-Site key `slominskiego7` (new 2026-11-28; `_find_slominskiego7`, `_build_slominskiego7` and the modern-flats builder `_mf_site` in `game/scripts/landmarks/muranow.gd`). Reference only, never shipped: the 3D view (tools/tiles3d/render.mjs, 2026-11-28) and Street View stills in the working copy's gitignored `refs/slominskiego57/`. Built by the facade recipe (docs/design/facade-kit.md section 9): lean kit parts on the faces the player sees, the tower skin elsewhere.
+On the south side of Słomińskiego between the station and the west service lane. The twin footprints centre at (-2192, -2527) and (-2154, -2537). The busy fronts look north and northwest towards the service street. The corner and its shop signs appear in `refs/slominskiego57/street/map_1529368540743388.jpg`. Owner `landmarks/inflancka.gd`.
 
 ## 1. Identity
 
-1. Two pale grey 18-storey towers side by side on Słomińskiego, by Dworzec Gdański.
-2. Stacks of glass-fronted loggias up the street faces.
-3. The towers step down to seven-storey wings round a yard behind.
+- Two pale towers with vertical glazed loggia stacks and two tall silver roof screens.
+- Lower shoulders with terrace recesses and two dark-roofed wings around a narrow green court.
+- A light shop plinth separated by piers and a small garage beneath the courtyard.
 
-## 2. Massing (the mapped parts against the 3D view)
+## 2. Massing
 
-Seven mapped parts in the box (-2215, -2560) to (-2125, -2468): two towers of 56 m, their steps of 50.5 m, two wings and a link of 24 m. Each part is lofted to its own height.
-
-3D check: refs/slominskiego57/3dtiles/slominskiego57_top.png 2026-11-28, with the eight orbit views and the LoD2 roof levels (`tools/massing_parts.py -2215,-2560,-2125,-2468 --heights`).
+3D check: refs/slominskiego57/3dtiles/slominskiego57_h000.png 2026-12-26, with the dedicated west oblique h045.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| east tower | part at -2154, -2537, h 56 m (OSM tag), 22 x 21 m | a white tower of 18 storeys; LoD2 roof 55 m | match |
-| west tower | part at -2192, -2527, h 56 m (OSM tag), 22 x 21 m | its twin; LoD2 roof 56 m | match |
-| two steps | parts at -2150, -2525 and -2189, -2514, h 50.5 m (OSM tag), 16 x 8 m | a step two storeys under each tower's top, on its south side | match |
-| east wing | part at -2143, -2501, h 24.1 m, 31 x 16 m | a wing of 7 storeys south of the tower; LoD2 roof 24 m | match |
-| west wing | part at -2185, -2489, h 24.1 m, 35 x 16 m | its twin; LoD2 roofs 22 to 25 m | match |
-| link | part at -2174, -2536, h 24.1 m, 19 x 13 m | a link of 6 storeys between the towers; LoD2 roof 19 m | differs: 5 m lower in LoD2, kept at the map's 24 m so its floors line up with the wings |
+| east and west towers | -2154,-2537 and -2192,-2527, both 56 m | twin square shafts and tall silver crown screens | fixed screen above each preserved tower roof |
+| east and west shoulders | -2150,-2525 and -2189,-2514, both 50.5 m | lower roof terraces with pale surrounds and brick-orange patches | fixed terrace lips, rail and facing, heights match |
+| east and west wings | -2143,-2501 and -2185,-2489, both 24.1 m | low garden wings with dark flat roofs, grouped roof boxes and projecting loggias | match |
+| street link | -2174,-2536, 24.1 m | silver grid joins the towers across the back of the court | match mapped link height |
+| courtyard garage | -2171,-2525, 4.3 m, plus adjacent L base | dark green strip above the garage below the court windows | fixed as a green deck with guards and a garage door on its exposed edge |
 
-## 3. Facade, base to top
+## 3. Facade
 
-- **North (street) faces**: `kit_shop_band` on faces of 8 m or more, a ledge, then per floor the rhythm 1.5, 1, 1 every 9.6 m: a `kit_loggia` (glass rail) on the wide bay, bare `kit_casement` on the others.
-- **South faces**: the loggia stacks alone over the punched skin.
-- **Other faces**: S_PUNCHED skin, no parts.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| North and northwest | Słomińskiego service street | 180 | refs/slominskiego57/street/map_1529368540743388.jpg refs/slominskiego57/street/map_256310936252389.jpg | yes | Silvery loggias with a light border and separate shop and entry frames below. The corner has a yellow fascia. |
+| West | service lane and corner | 270 | refs/slominskiego57/street/map_340163620807796.jpg refs/slominskiego57/street/map_529203095065916.jpg | yes | A silvery stacked grid turns the corner above pale stone piers. |
+| South | low wings and deck | 0 | none (the courtyard is absent from the local street set) | no | Guess on the feet. Oblique view h045 shows broad glazed stacks and the green strip in the court. |
+| East | towards No. 5 | 90 | none (the street photographs look along the north frontage) | no | Guess. The side continues the paired room and balcony rhythm from the west corner. |
 
 ## 4. Roof
 
-Flat roofs with a 0.7 m parapet and a plant room set 3.2 m in on every part large enough.
+Tall silver screens wrap the dominant sides of both twin roofs. Pale vent shafts, lift heads and grouped cooling units stand inside. The low shoulders have guarded terraces with warm paving accents. The long wings carry dark membrane, a few pale boxes and ducts. The low 4.3 m deck has lawn, planter beds and a metal guard at the ends.
 
 ## 5. Colour and material
 
-Wall #dcdcd6, frames #4d5459, loggia fronts #9fb4c2, roof #8b8d8c. Materials: M_STONE, M_PANE, M_SKIN S_PUNCHED.
+Open daylight at the west corner sets the pale grey wall #d7d8d5. Frames #6e787e sit against blue-grey loggia fronts #a3b6bf and roof felt #777d82. Plants use #69784d with deeper cropped hedges. The existing building surface and material palette carry all parts.
 
-## 6. Ground and night
+## 6. Ground
 
-The street and the tram tracks are the map's. Car collision round every part (`_collide`). Night: each pane and each shop bay lights by its own chance (M_PANE); skin faces light as the punched skin does. No lamp, no new material, no draw call, no shader change.
+The north and west fronts use framed panes under continuous stone heads, with discrete lobby doors and a subdued canopy. The south low piece owns the raised courtyard and its exposed garage face. Collision follows the street-level mapped walls.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3. 5729 triangles, budget 6000 (check_mesh_quality BUDGET `slominskiego7`), set before the build: seven parts, parts only on the two fronts. 0 z-fights.
+Night check: no night photo (only daylight in the local street set), family default
 
-## 8. Parts table
+Family: residential grid, screens and shop glass
+
+Profile: flats_rooms
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| lobby | shop-front entries and garden door | pale amber | dusk to dawn | kit_display_window |
+| stairwells | tall glazed access bays facing the court | cool white | dusk to dawn | kit_stair_strip |
+| screen | street and corner shop glass | warm retail tones | retail hours | kit_shopfront |
+| edges | garage entrance lintel | soft neutral white | dusk to dawn | kit_edge_line |
+
+The visible residential glass uses independent warm ranks. The existing punched skin uses the same individual-pane pattern on residential hours. Common light locations are inferred from daylight photos.
+
+By day and in rain: the sun lights the roof screens and pale loggia rims. Low sunlight and wet pavement pick out the glazed corner and warm lower entries.
+
+## 8. Detail level and budget
+
+L3. 6171 triangles measured, budget 7406, within the 9000 site cap for the twin towers, garden wings and garage.
+
+## 9. Parts
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| S7-1 | prisms | 7 parts, 24 to 56 m | the mapped outlines | M_STONE / M_SKIN S_PUNCHED | towers stepping down to wings |
-| S7-2 | kit_loggia | 3 m wide, every 9.6 m | north and south faces | glass rail #9fb4c2 | the loggia stacks |
-| S7-3 | kit_casement | 1.6 x 1.5 m | north faces | frame #4d5459, M_PANE | windows lit one by one |
-| S7-4 | kit_shop_band + kit_ledge | 3.2 m tall | north faces of 8 m or more | M_PANE | shops at the pavement |
-| S7-5 | prisms | 2.6 m tall | roofs | M_STONE | parapets and plant rooms |
+| S7-1 | mapped prisms | 24 to 56 m | link, towers, steps and wings | stone and punched skin | paired towers and low court |
+| S7-2 | kit_loggia and kit_casement | 3 m floor pitch, grouped bays | north and south faces | residential glass | alternating glazed stacks |
+| S7-3 | kit_railing and kit_terrace_rail | high screens and low glass guards | roof and shoulders | silver steel and glazed rails | twin crowns |
+| S7-4 | kit_cooling_row, kit_chimney and lift boxes | compact services | residential roofs | metal and concrete | grouped rooftop services |
+| S7-5 | kit_shopfront and kit_display_window | 4.4 m street storey | service street | retail and lobby glass | separated storefronts |
+| S7-6 | kit_hedge_planter and kit_gateway | deck at 4.3 m | courtyard | lawn, pale stone and iron | low garden and garage |

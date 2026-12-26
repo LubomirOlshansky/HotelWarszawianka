@@ -131,7 +131,7 @@ void vertex() {
 const vec2 OFFICE_FLOOR_RUN = vec2(0.4, 0.6);
 const float ROOM_GAIN = 0.52;
 
-vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel) {
+vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel, float independent) {
 #ifdef BUILDING_LITE
 	// The old Adrenos: each window rolls on its own, no runs or pairs.
 	vec2 window = floor(grid) + seed * 53.0;
@@ -150,7 +150,8 @@ vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel) {
 	float paired = step(hash12(vec2(pair, level) + seed * 29.0), 0.23);
 	float room = mix(pair, mix(bay, pair + 991.0, paired), hotel);
 	vec2 room_key = mix(vec2(room, level) + seed * 53.0, run_key, office);
-	float rank = mix(hash12(room_key + 7.7), office_rank, office);
+	room_key = mix(room_key, vec2(bay, level) + seed * 53.0, independent);
+	float rank = mix(hash12(room_key + 7.7), office_rank, office * (1.0 - independent));
 	return vec3(float(rank < p), hash12(room_key + 3.3), hash12(room_key + 17.9));
 #endif
 }
@@ -193,7 +194,7 @@ vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass
 			float hotel = float(tag == 2.0);
 			float share = dot(night_share.xy, vec2(float(any(bvec2(tag == 1.0, tag == 2.0))), office));
 			vec2 grid = vec2(u / 1.6, h / 3.7);
-			vec3 room = occupied_room(grid, seed, share * lights_on, office, hotel);
+			vec3 room = occupied_room(grid, seed, share * lights_on, office, hotel, 0.0);
 			float glass_mask = float(!frame);
 			float spill = 0.1 * float(all(bvec2(frame, fract(grid.y) >= 0.07)));
 			glow = mix(TOWER_DARK_GLOW * lights_on, occupied_colour(room.y, room.z, fract(grid.y), office, hotel), room.x)
@@ -242,7 +243,7 @@ vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass
 		if (night) {
 			bool office = any(bvec2(tagged_seed < 0.0, top > 35.0));
 			if (office) {
-				vec3 occupied = occupied_room(vec2(u / sp, h / fh), seed, night_share.y * lights_on, 1.0, 0.0);
+				vec3 occupied = occupied_room(vec2(u / sp, h / fh), seed, night_share.y * lights_on, 1.0, 0.0, 0.0);
 				if (occupied.x > 0.0) {
 					glow = occupied_colour(occupied.y, occupied.z, fy, 1.0, 0.0);
 					return mix(col * 0.5, glass_col, 0.66) * 0.35;
@@ -469,7 +470,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	vec3 pane_glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * room_on;
 	if (all(bvec2(office > 0.0, on > 0.0))) {
 		vec2 grid = vec2(u / sp, cell.y);
-		vec3 occupied = occupied_room(grid, s, night_share.y * lights_on, 1.0, 0.0);
+		vec3 occupied = occupied_room(grid, s, night_share.y * lights_on, 1.0, 0.0, 0.0);
 		room_on = occupied.x;
 		room_col = occupied_colour(occupied.y, occupied.z, 1.0, 1.0, 0.0);
 		pane_glow = room_col * room_on * mix(0.6, 1.0, smoothstep(wb, wt, wy));
@@ -1166,7 +1167,7 @@ vec3 glass_lines(vec3 at, vec3 period, vec3 width, vec3 pixel) {
 }
 #endif
 
-vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
+vec3 skin(int s, int use, int profile, float independent, vec3 col, float u, float h, float top,
 		vec2 pixel, vec3 wn, vec3 eye, vec2 face_key, inout vec3 reflection_emission, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
@@ -1365,7 +1366,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 				float hotel = float(use == GLASS_USE_HOTEL);
 				float home = float(use == GLASS_USE_FLAT) + hotel;
 				float share = dot(night_share.xyz, vec3(home, office, float(use == GLASS_USE_RETAIL)));
-				vec3 room = occupied_room(vec2(u / 3.2, h / pf), hash12(face_key), share * lights_on, office, hotel);
+				vec3 room = occupied_room(vec2(u / 3.2, h / pf), hash12(face_key), share * lights_on, office, hotel, independent);
 				on = room.x;
 				glow = occupied_colour(room.y, room.z, wy, office, hotel) * on;
 			}
@@ -1627,14 +1628,15 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 			float retail = float(use == GLASS_USE_RETAIL);
 			float home = float(use == GLASS_USE_FLAT) + hotel;
 			float p = dot(night_share.xyz, vec3(home, office, retail)) * lights_on;
-			float seed_from_wall = mix(hash12(face_key), hash12(vec2(top, dot(col, LUMA) * 53.0)), office);
+			float wall_seed = hash12(face_key);
+			float seed_from_wall = mix(wall_seed, hash12(vec2(top, dot(col, LUMA) * 53.0)), office);
 			float room_seed = seed_from_wall;
 #ifndef NO_GLASS_TABLES
 			room_seed = mix(seed_from_wall, fract(GLASS_SITE[profile].w * 0.618034), float(profile > 0));
 #endif
 			vec2 grid = vec2(pane_x, mix(floor_y, (h - 7.0) / 3.3, mixed));
 			// Explicit retail curtains roll by shop bay, separate from offices and legacy shopfront panes.
-			vec3 room = occupied_room(grid, room_seed, p, office, hotel);
+			vec3 room = occupied_room(grid, mix(room_seed, wall_seed, independent), p, office, hotel, independent);
 			float shop = float(hash12(floor(grid) + room_seed * 53.0) < p);
 			nlit = mix(room.x, shop, retail);
 			ncol = mix(occupied_colour(room.y, room.z, fract(grid.y), office, hotel), ncol, float(legacy_finish));
@@ -1759,7 +1761,7 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 			float p = dot(night_share.xyz, vec3(home, office, retail)) * lights_on * occupied_mask;
 			float seed = fract(GLASS_SITE[profile].w * 0.618034);
 			vec2 grid = vec2(u / sp, floor_y);
-			vec3 room = occupied_room(grid, seed, p, office, hotel);
+			vec3 room = occupied_room(grid, seed, p, office, hotel, 0.0);
 			room.x = mix(room.x, float(hash12(floor(grid) + seed * 53.0) < p), retail);
 			bool opaque = any(bvec2(transom, fy < module.w));
 			float glass = float(!frame) * float(!opaque);
@@ -2142,7 +2144,8 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			return col * (0.94 + 0.08 * value_noise(wp.xz * 1.7));
 		}
 		vec2 face_key = vec2(round(dot(wp.xz, wn.xz) * 0.25), top);
-		return skin(int(param * 16.0), int(fract(param * 16.0) * 8.0), profile, col, uv.x, uv.y, top,
+		float independent = step(0.5, fract(param * 128.0));
+		return skin(int(param * 16.0), int(fract(param * 16.0) * 8.0), profile, independent, col, uv.x, uv.y, top,
 				pixel, wn, eye, face_key, reflection_emission, glow, cut);
 	} else if (mode == M_LAMP) {
 		// Night-only tubes/letters (0.125), projected lines (0.140625) and a soft pool (0.1875).
