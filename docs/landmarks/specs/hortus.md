@@ -6,6 +6,13 @@ description (iwaw.pl, urbanity.pl, office listings); no photo reachable and no L
 colours and the pier rhythm are estimates *(photo check)*. It replaces the plain blocks the map
 builder drew from the same outlines.
 
+## 0. Rebuilt 2026-12-26 from the 3D Tiles view
+
+Compared with Google's 3D view from eight sides and from the top (local refs only). Where this section
+and sections 2 to 8 differ, this one holds.
+
+The offices are an L of pale stone bays with single windows (2.8 m apart), a tall glazed break in each long street front, a glazed attic floor to 24.6 m and a dark coping; the glass ground floor stays recessed behind piers. The Drewniana flats are pale plaster to 25.3 m with a flat gravel roof and balcony stacks on the garden side: no mansard, no cornice. Plant zones stand at the Topiel corner, on the cross wing and on the flats. Budget 2,600 (2,168 measured).
+
 ## 1. Identity
 
 Hortus, Topiel 12 in Powiśle, built 2009-2011 (Naj studio: Beata Korwin-Szymanowska, Jadwiga

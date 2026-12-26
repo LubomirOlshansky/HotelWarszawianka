@@ -4,6 +4,13 @@ Site key `cube_house` in `game/scripts/landmarks.gd` (`_find_cube_house`, `_buil
 Written 2026-11-02 in a cloud thread from the OpenStreetMap outline and height; no photo and no
 LoD2 here, so the bays and colours are estimates *(photo check)*. It replaces the plain block.
 
+## 0. Rebuilt 2026-12-26 from the 3D Tiles view
+
+Compared with Google's 3D view from eight sides and from the top (local refs only). Where this section
+and sections 2 to 8 differ, this one holds.
+
+A tower with a pale gable, a dark north-west wall and a dark balcony stack on the south-east, a grey parapet and a brick-red T of service walls on the roof. The stepped "cubes" of the first version do not exist and are gone. Budget 550 (452 measured).
+
 ## 1. Identity
 
 Cube House, a block of flats on Topiel by Leszczyńska in Powiśle. Card: "Cube House", PL "Biała

@@ -228,10 +228,10 @@ const BUDGET := {
 	"nepomuk": 1100,
 	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
-	"piano_house": 180,
-	"cube_house": 390,
-	"hortus": 590,
-	"moderna": 90,
+	"piano_house": 1860,  # 2026-12-26 rebuilt from the view from the air: loggias, planted roof, plant
+	"cube_house": 550,  # 2026-12-26 dark balcony stacks, brick-red roof head
+	"hortus": 2600,  # 2026-12-26 stone grid, roof terraces and plant from the view from the air
+	"moderna": 230,  # 2026-12-26 the frame half, loggias and penthouse
 	"pomnik_powstania": 4600,  # 2026-12-23 rebuilt from the 3D view: terrace, slabs, ten fighters, wreaths, the planted bed
 	"dluga_19": 3700,  # 2026-12-23 (docs/landmarks/specs/dluga_19.md)
 	"dluga_22": 2700,  # 2026-12-23 (docs/landmarks/specs/dluga_22.md)

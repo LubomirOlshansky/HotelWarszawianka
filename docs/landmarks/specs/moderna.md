@@ -5,6 +5,13 @@ Site key `moderna` in `game/scripts/landmarks.gd` (`_find_moderna`, `_build_mode
 listing (rynekpierwotny.pl); no photo reachable and no LoD2 here, so which part is old, the
 heights of the parts and the colours are estimates *(photo check)*. It replaces the plain block.
 
+## 0. Rebuilt 2026-12-26 from the 3D Tiles view
+
+Compared with Google's 3D view from eight sides and from the top (local refs only). Where this section
+and sections 2 to 8 differ, this one holds.
+
+Both halves of the Zajęcza front stand on one shop floor: the north-east half is the restored tenement (cornice at 13.6 m) with a glazed storey over it, the south-west half is the new grey frame with glass balconies to 17.8 m, under a penthouse to 21.2 m.
+
 ## 1. Identity
 
 Moderna Powiśle, Zajęcza 1A, 51 flats: the developer joined a restored pre-war tenement ("fine

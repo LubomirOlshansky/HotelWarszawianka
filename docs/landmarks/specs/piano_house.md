@@ -5,6 +5,13 @@ Written 2026-11-02 in a cloud thread from the OpenStreetMap outline and height; 
 LoD2 here, so the facade pattern and colours are estimates *(photo check)*. It replaces the plain
 block the map builder drew from the same outline.
 
+## 0. Rebuilt 2026-12-26 from the 3D Tiles view
+
+Compared with Google's 3D view from eight sides and from the top (local refs only). Where this section
+and sections 2 to 8 differ, this one holds.
+
+Three wings round an open garden, white plaster with single windows, brown-railed loggias on the garden and Zajęcza sides and slits on the narrow ends; the top floor (17.8 to 20.8 m) is set back 0.75 m on all three wings under a sedum roof with service units along the spine. The keyboard strips stay on the top floor only. Budget 1,860 (1,547 measured).
+
 ## 1. Identity
 
 Piano House, flats of the 2010s on Zajęcza by Topiel in Powiśle, just below the music university.
