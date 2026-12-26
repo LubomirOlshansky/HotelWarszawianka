@@ -1106,9 +1106,13 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
 ##       shops: {widths, color, awning, arches, signs, lettering}: recessed bays with atlas words by bay
+##       shops mesh_signs: true uses luminous kit lettering in the building surface.
 ##       firewall: {color, stripes, above, mural}: blind wall with flues or painted polygons (face fractions)
 ##       lean: two-plane casements, with optional mullion; folds: [count, color, color] for metal panels
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
+##       ribbon: [start fraction, end fraction, pane pitch] for a lean strip of glazing; give the
+##       adjacent punched bays separately in rhythm. stairs: [[face fraction, width]] for stair
+##       glazing in blind bays. night: a kit night profile for that face's upper glazing.
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.

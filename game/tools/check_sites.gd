@@ -607,6 +607,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for bld: Dictionary in data["buildings"]:
 		var c := _centre(bld["p"])
 		var name := str(bld.get("name", ""))
+		var zlota_civic := name == "Zarząd Dróg Miejskich" and c.distance_to(Vector2(-1909, 621)) < 1.0
+		if zlota_civic and _host_at(marks, c, {}).get("key") != "sf_zlota_w_1961":
+			problems.append("Chmielna: the civic wing lost its Złota west model")
 		var architecture_garden := str(bld["kind"]) in ["university", "apartments"] and (
 				c.distance_to(Vector2(-720.63, 1322.87)) < 1.0 or c.distance_to(Vector2(-720.98, 1350.86)) < 1.0
 				or c.distance_to(Vector2(-744.62, 1360.23)) < 1.0)
@@ -614,7 +617,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var port_outline := c.round() in [Vector2(1404, 687), Vector2(1395, 755), Vector2(1420, 794),
 				Vector2(1420, 805), Vector2(1425, 835), Vector2(1429, 825), Vector2(1450, 864),
 				Vector2(1456, 890), Vector2(1468, 883)]
-		var want_drop := port_outline or (Rect2(-60, 170, 215, 135).has_point(c) and (bld["p"] as Array).size() > 40) \
+		var want_drop := zlota_civic or port_outline or (Rect2(-60, 170, 215, 135).has_point(c) and (bld["p"] as Array).size() > 40) \
 				or name in [Landmarks.INFO["lilpopow_warecka"][0], Landmarks.INFO["rezydencja_warecka"][0], Landmarks.INFO["arkada"][0]] \
 				or name == "Hotel Europejski" \
 				or (Rect2(-871.0, -776.0, 11.0, 15.0).has_point(c) and float(bld["h"]) < 7.0) \
@@ -670,7 +673,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or c.distance_to(Vector2(-362.27, -1099.72)) < 0.25 \
 				or c.distance_to(Vector2(-392.17, -1049.55)) < 0.25 \
 				or c.distance_to(Vector2(-427.88, -923.75)) < 0.25 \
-				or name == "Zarząd Dróg Miejskich" \
+				or (name == "Zarząd Dróg Miejskich" and not zlota_civic) \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
 		if want_drop:
 			dropped += 1
@@ -1193,13 +1196,25 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if not marks.replaces(bagienski_run) or marks.keeps_lod2_roof(bagienski_run) \
 			or _host_at(marks, bagienski_run, {}).get("key") != "bagienski":
 		problems.append("bagienski: its LoD2 run would stay or be claimed by another site")
-	for at: Vector2 in [Vector2(-1968.72, 565.03), Vector2(-1972.38, 597.52),
-			Vector2(-1968.44, 611.31), Vector2(-1983.22, 623.70), Vector2(-1919.44, 588.01),
-			Vector2(-1936.98, 585.66), Vector2(-1936.19, 593.33), Vector2(-1976.98, 583.17),
-			Vector2(-1988.52, 587.49), Vector2(-1968.71, 588.17), Vector2(-1910.03, 625.05),
-			Vector2(-1925.33, 602.18), Vector2(-1966.87, 639.74)]:
-		if marks.replaces(at):
-			problems.append("bagienski: the neighbouring LoD2 run at %s would be dropped" % at)
+	# The neighbouring runs kept their LoD2 before Złota west. They now belong to their own
+	# street-front sites, outside the Bagieński and Krongold replacement zones.
+	var zlota_w_runs := {
+		Vector2(-1968.72, 565.03): 1959, Vector2(-1972.38, 597.52): 12835,
+		Vector2(-1968.44, 611.31): 1960, Vector2(-1983.22, 623.70): 9037,
+		Vector2(-1919.44, 588.01): 9041, Vector2(-1936.98, 585.66): 1964,
+		Vector2(-1936.19, 593.33): 1964, Vector2(-1976.98, 583.17): 12835,
+		Vector2(-1988.52, 587.49): 12835, Vector2(-1968.71, 588.17): 12835,
+		Vector2(-1910.03, 625.05): 1961, Vector2(-1925.33, 602.18): 1962,
+		Vector2(-1966.87, 639.74): 1963, Vector2(-2020.53, 604.94): 4358,
+	}
+	for at: Vector2 in zlota_w_runs:
+		var key := "sf_zlota_w_%d" % zlota_w_runs[at]
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
+			problems.append("%s: does not replace its LoD2 run at %s" % [key, at])
+	var estate_plot := _host_at(marks, Vector2(-1806, 535), {})
+	if estate_plot.get("key") != "sf_zlota_w_10759" or not estate_plot.has("gone") \
+			or not estate_plot.has("quiet") or estate_plot.has("look"):
+		problems.append("Złota west: the mapped estate plot must stay open and quiet")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b12654"):
 		problems.append("bagienski: the old photo front is still registered")
 	var filtry_tower := Vector2(-1951.0, 1206.0)
@@ -1370,11 +1385,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var key: String = row67_runs[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: does not replace its shell or run at %s" % [key, at])
-	# The school and slab at Boduen, the rear and west blocks at Rostkowski, and Krongold's adjoining runs.
+	# The school and slab at Boduen and the rear and west blocks at Rostkowski.
 	var row67_neighbours := {Vector2(-2058.0, 1123.07): "boduen", Vector2(-2162.54, 1035.25): "boduen",
 			Vector2(-1839.96, 865.66): "rostkowski",
-			Vector2(-1789.94, 849.54): "rostkowski", Vector2(-1968.72, 565.03): "krongold",
-			Vector2(-2020.53, 604.94): "krongold", Vector2(-1976.98, 583.17): "krongold"}
+			Vector2(-1789.94, 849.54): "rostkowski"}
 	for at: Vector2 in row67_neighbours:
 		if marks.replaces(at):
 			problems.append("%s: the neighbouring run at %s would be dropped" % [row67_neighbours[at], at])
