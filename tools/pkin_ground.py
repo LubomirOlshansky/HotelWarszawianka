@@ -15,6 +15,10 @@ What this does on the finished map data:
   - gives the walks over the Palace's south square its slabs' tone and drops a walk's loose end by the theatre site;
   - hides the 14 m block that the outline of the round timber pergola had become ("br", as the bridges the game skips;
     the building stays in the list, because lod2.json counts on the order): music_garden.gd builds the pergola;
+  - round the fountains (F, 2026-12-26; palace_fountains.gd builds them): lays the paved PLAZAS that lay open as lawn or
+    bare earth, with the brick RING round the park basin, cuts the walks that cross them and hides the pieces on the paving, widens the four
+    FLIGHTS by them to their real width, turns the walled pool by the museum into the flat film of water it is (POND), and drops
+    the GHOSTS, fountains on the map that no dated photo shows;
   - adds the TREES of the new gardens and the rows of parked CARS that the photos and the 3D view show and the bake
     had left out. Both keep a list (TREES_KEY, CARS_KEY), so a second run takes its own out first.
 Standard library only, deterministic. Then run bake_sectors.py and bake_city.gd.
@@ -27,7 +31,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "pkin_ground"
-VERSION = 1
+VERSION = 3
 CARS_KEY = "pkin_cars"
 TREES_KEY = "pkin_trees"
 PLACE = (-1400.0, -780.0, -200.0, 620.0)   # x0, x1, z0, z1
@@ -48,6 +52,47 @@ WALK_TONE = "#b3b2b1"
 # A walk that ended in the middle of the asphalt by the theatre site: its loose end goes.
 LOOSE_END = (-1126.0, 18.0)
 PERGOLA = (-901.3, 36.9)
+
+# The paving round the fountains, traced between the map's own lawns: (name, tone, outline). `made` marks a row this pass adds.
+MADE = "pkin"
+PLAZAS = [
+    ("park", "#cdc8be", [
+        (-1326.5, -23.0), (-1321.4, -8.7), (-1320.0, -1.9), (-1315.8, 9.3), (-1321.5, 21.5), (-1319.5, 27.8), (-1317.0, 35.1),
+        (-1315.0, 41.0), (-1301.2, 46.7), (-1290.6, 42.9), (-1281.4, 39.5), (-1275.9, 26.9), (-1283.1, 7.3), (-1296.1, 1.8),
+        (-1300.1, -8.2), (-1302.5, -14.4), (-1306.9, -23.4), (-1309.3, -28.7), (-1311.6, -27.9)]),
+    ("north-east court", "#9f9d9a", [
+        (-1215.8, 77.5), (-1217.6, 76.2), (-1220.9, 67.1), (-1220.8, 63.9), (-1222.4, 59.4), (-1205.0, 53.1), (-1203.4, 57.5),
+        (-1200.2, 70.0), (-1199.6, 71.6), (-1198.9, 73.5), (-1215.1, 79.4)]),
+    ("north-west court", "#9f9d9a", [
+        (-1345.3, 112.5), (-1346.3, 109.8), (-1347.9, 105.4), (-1331.9, 99.6), (-1330.3, 104.0), (-1328.0, 106.2),
+        (-1324.7, 115.2), (-1325.4, 117.4), (-1324.7, 119.4), (-1340.6, 125.3), (-1341.3, 123.3), (-1343.3, 122.0)]),
+    ("south-east court", WALK_TONE, [
+        (-1106.2, 378.3), (-1105.4, 376.4), (-1106.1, 374.5), (-1090.0, 368.5), (-1089.3, 370.4), (-1087.5, 371.4),
+        (-1084.1, 380.6), (-1084.1, 383.6), (-1082.5, 388.0), (-1098.9, 394.1), (-1100.5, 389.7), (-1102.8, 387.6)]),
+    ("south-west court", WALK_TONE, [
+        (-1231.8, 424.3), (-1231.4, 422.3), (-1232.0, 420.7), (-1214.4, 414.3), (-1213.8, 415.9), (-1209.9, 426.6),
+        (-1210.2, 429.7), (-1208.6, 434.1), (-1224.6, 440.2), (-1226.2, 435.8), (-1228.6, 433.4)]),
+    # From the top of each corner flight a paved avenue as wide as the flight runs on to the park's cross walk.
+    ("north-east avenue", "#cdc8be", [(-1220.0, 54.7), (-1209.6, 50.9), (-1215.9, 34.0), (-1226.2, 37.8)]),
+    ("north-west avenue", "#cdc8be", [(-1346.0, 100.6), (-1335.6, 96.8), (-1342.0, 78.9), (-1352.5, 82.7)]),
+]
+# The dusky brick band round the park basin: middle, radii, tone.
+RING = ((-1298.8, 24.0), 12.3, 14.4, "#8d7a72")
+RING_SIDES = 40
+# The map's own paving that runs on from the park plaza to the flight takes its tone: a point in it.
+PLAZA_ON = (-1285.0, 60.0)
+FOUNTAINS = (-1420.0, -1180.0, -60.0, 200.0)   # x0, x1, z0, z1: where walks are cut at the plazas' edges
+SCRAP = 0.6   # metres: a shorter piece of a walk isn't worth its own row
+# Fountain rings that dated photos (September 2024) don't show: a point in each.
+GHOSTS = [(-1298.8, 24.0), (-1170.9, 205.4), (-1154.5, 250.7)]
+GHOST_REACH = 4.0   # and no wider than this: the basin round the first one is an `areas` water, not a surface
+# The shallow rainwater pond of June 2025, flush with its slabs.
+POND = (-1070.0, 156.0)
+POND_TONE = "#8fabac"
+# Its slabs: a border of about a metre round the water's ragged outline.
+POND_EDGE = ("#a9a59b", [(-1087.6, 153.9), (-1058.6, 143.2), (-1052.9, 158.5), (-1081.9, 169.2)])
+# Flights by the fountains, as wide as the 3D view shows: (an end of the flight, metres).
+FLIGHTS = [((-1277.9, 76.8), 30.0), ((-1213.4, 56.6), 11.0), ((-1339.4, 102.6), 11.0), ((-1215.4, 440.2), 11.0)]
 
 # (x, z, height, crown radius per metre of height)
 TREES = [
@@ -143,6 +188,124 @@ def _square_walks(out):
     return walks
 
 
+def _in(x, z, ring):
+    from bake_osm import point_in_poly
+    return point_in_poly(x, z, ring)
+
+
+def _centre(flat):
+    xs, zs = flat[0::2], flat[1::2]
+    return (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
+
+
+def _paving():
+    """The surfaces this pass adds: the plazas, then the brick band in two halves (a fill has no holes)."""
+    rows = [{"k": "paving", "tone": tone, "made": MADE, "p": [v for q in ring for v in q]} for _, tone, ring in PLAZAS]
+    rows.append({"k": "paving", "tone": POND_EDGE[0], "made": MADE, "p": [v for q in POND_EDGE[1] for v in q]})
+    (cx, cz), r0, r1, tone = RING
+    for half in (0, 1):
+        turn = [math.pi * (half + i / (RING_SIDES // 2)) for i in range(RING_SIDES // 2 + 1)]
+        ring = [(cx + r1 * math.cos(a), cz + r1 * math.sin(a)) for a in turn] + [(cx + r0 * math.cos(a), cz + r0 * math.sin(a)) for a in reversed(turn)]
+        rows.append({"k": "setts", "tone": tone, "made": MADE, "p": [round(v, 2) for q in ring for v in q]})
+    return rows
+
+
+def _ghosts(out):
+    return [s for s in out["surfaces"] if s["k"] == "fountain" and max(s["p"][0::2]) - min(s["p"][0::2]) < GHOST_REACH * 2
+            and any(math.dist(_centre(s["p"]), g) < 1.5 for g in GHOSTS)]
+
+
+def _pond(out):
+    return next((s for s in out["surfaces"] if s["k"] in ("fountain", "wet") and _in(*POND, _rows(s["p"], 2))), None)
+
+
+def _plaza_on(out):
+    return next((s for s in out["surfaces"] if s["k"] == "paving" and s.get("made") != MADE and _in(*PLAZA_ON, _rows(s["p"], 2))), None)
+
+
+def _plaza_rings(out):
+    """The outlines of the paving that its walks run over (the south square's walks have its tone already)."""
+    rings = [ring for _, tone, ring in PLAZAS if tone != WALK_TONE]
+    more = _plaza_on(out)
+    if more is not None:
+        rings.append(_rows(more["p"], 2))
+    return rings
+
+
+def _on_plaza(rings, a, b):
+    """True when the middle of a..b lies on a plaza."""
+    x, z = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    return any(_in(x, z, ring) for ring in rings)
+
+
+def _pieces(pts, rings):
+    """A walk cut where it enters or leaves a plaza: [(points, on a plaza)]. A piece shorter than SCRAP joins the one before."""
+    cut = [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        at = []
+        for ring in rings:
+            for c, d in zip(ring, ring[1:] + ring[:1]):
+                det = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+                if abs(det) < 1e-9:
+                    continue
+                t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / det
+                u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / det
+                if 0 < t < 1 and 0 <= u <= 1:
+                    at.append(t)
+        cut += [(round(a[0] + (b[0] - a[0]) * t, 1), round(a[1] + (b[1] - a[1]) * t, 1)) for t in sorted(at)] + [b]
+    out = []
+    for a, b in zip(cut, cut[1:]):
+        if a == b:
+            continue
+        on = _on_plaza(rings, a, b)
+        if out and (out[-1][1] == on or math.dist(a, b) < SCRAP):
+            out[-1][0].append(b)
+        else:
+            out.append(([a, b], on))
+    return out
+
+
+def _cut_walks(out):
+    """Cuts the foot walks at the plazas' edges and hides the pieces on them ("hide": people still walk them, the paving is
+    all one sees). A walk's first piece keeps its row and the others go last: walks are named by their index elsewhere."""
+    rings = _plaza_rings(out)
+    more = []
+    for w in out.get("paths", []):
+        pts = [tuple(q) for q in _rows(w["p"], 2)]
+        if w["k"] != "foot" or not _near(pts):
+            continue
+        parts = _pieces(pts, rings)
+        for i, (line, on) in enumerate(parts):
+            row = w if i == 0 else {k: v for k, v in w.items() if k not in ("p", "hide")}
+            row["p"] = [v for q in line for v in q]
+            if on:
+                row["hide"] = 1
+            if i:
+                row["made"] = MADE
+                more.append(row)
+    out.get("paths", []).extend(more)
+
+
+def _near(pts):
+    return any(FOUNTAINS[0] < x < FOUNTAINS[1] and FOUNTAINS[2] < z < FOUNTAINS[3] for x, z in pts)
+
+
+def _cream(out):
+    """The first walk still drawn over a plaza, or None."""
+    rings = _plaza_rings(out)
+    for w in out.get("paths", []):
+        pts = [tuple(q) for q in _rows(w["p"], 2)]
+        if w["k"] == "foot" and _near(pts) and not w.get("hide"):
+            for line, on in _pieces(pts, rings):
+                if on and math.dist(line[0], line[-1]) >= SCRAP * 2:
+                    return w
+    return None
+
+
+def _flights(out):
+    return [(s, wide) for at, wide in FLIGHTS for s in out.get("steps", []) if math.dist(s["p"][:2], at) < 0.5]
+
+
 def _pergola(out):
     for b in out.get("buildings", []):
         xs, zs = b["p"][0::2], b["p"][1::2]
@@ -175,15 +338,28 @@ def apply(out):
     for w in out.get("paths", []):
         if len(w["p"]) > 4 and math.dist(w["p"][:2], LOOSE_END) < 1.0:
             del w["p"][:2]
+    gone = {id(s) for s in _ghosts(out)}
+    out["surfaces"] = [s for s in out["surfaces"] if s.get("made") != MADE and id(s) not in gone] + _paving()
+    pond = _pond(out)
+    if pond is not None:
+        pond["k"], pond["tone"] = "wet", POND_TONE
+    if _plaza_on(out) is not None:
+        _plaza_on(out)["tone"] = PLAZAS[0][1]
+    _cut_walks(out)
+    for s, wide in _flights(out):
+        s["w"], s["bare"] = wide, 1
     block = _pergola(out)
     if block is not None:
         block["br"] = 1
     old = {_key(r) for r in out.get(CARS_KEY, [])}
-    parked = [r for r in _rows(out.get("parked", []), 4) if _key(r) not in old]
+    was = _rows(out.get("parked", []), 4)
+    parked = [r for r in was if _key(r) not in old]
     # At the end, before only the cars varso_lot puts last: lots.json names parked rows by their index (florian_ground.py).
     at = len(parked)
     while at and any(point_in_poly(parked[at - 1][0], parked[at - 1][1], poly) for poly in LOTS.values()):
         at -= 1
+    if old:   # a second run keeps the rows' place, or the passes after this one would see their own rows moved
+        at = next((i for i, r in enumerate(was) if _key(r) in old), at)
     rows = car_rows()
     out["parked"] = [v for r in parked[:at] + rows + parked[at:] for v in r]
     out[CARS_KEY] = [[r[0], r[1]] for r in rows]
@@ -197,6 +373,8 @@ def apply(out):
     at = len(kept)
     while at and _key(kept[at - 1][0]) in last:
         at -= 1
+    if gone:
+        at = next((i for i, t in enumerate(trees) if _key(t) in gone), at)
     mine = tree_rows()
     kept[at:at] = [(t, 100) for t in mine]
     out["trees3d"] = [v for t, _ in kept for v in t]
@@ -225,6 +403,17 @@ def check(out):
         return "a lane at Sienkiewicza has lost its tone"
     if any(w.get("tone") != WALK_TONE for w in _square_walks(out)):
         return "a walk over the south square has lost its tone"
+    if _ghosts(out):
+        return "a fountain that isn't there is back"
+    if [s for s in out["surfaces"] if s.get("made") == MADE] != _paving():
+        return "the paving round the fountains has changed"
+    pond = _pond(out)
+    if pond is not None and pond["k"] != "wet":
+        return "the pond by the museum has its wall again"
+    if _cream(out) is not None:
+        return "a walk is drawn over the fountains' paving"
+    if any(s.get("w") != wide for s, wide in _flights(out)):
+        return "a flight by the fountains is narrow again"
     block = _pergola(out)
     if block is not None and not block.get("br"):
         return "the pergola is still a 14 m block"

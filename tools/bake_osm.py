@@ -702,6 +702,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
     import hala_mirowska_ground
     print(hala_mirowska_ground.apply(out))
+    # Plac Teatralny and Moliera (squares plan F5, 2026-12-26): the full car park, nose-in cars, clipped hedges.
+    import teatralny_ground
+    print(teatralny_ground.apply(out))
     # Zamek Ujazdowski (F 2026-12-24, a reel frame): the terrace, forecourt and car park paved, the escarpment's trees, the footbridge.
     import ujazdowski_ground
     print(ujazdowski_ground.apply(out))
@@ -758,6 +761,15 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
     import legia_ground
     print(legia_ground.apply(out))
+    # Krakowskie Przedmieście by Copernicus (F 2026-12-26): slabs to the kerbs, the orbit plaza, the full car park.
+    import krakowskie_ground
+    print(krakowskie_ground.apply(out))
+    # Aleje, Centralna to Marszałkowska (F 2026-12-26): rows of parked cars on the streets behind it, wider limes.
+    import aleje_ground
+    print(aleje_ground.apply(out))
+    # Round Stadion Narodowy and Most Poniatowskiego's towers (F 2026-12-26): kart track, lawns, asphalt promenade.
+    import narodowy_ground
+    print(narodowy_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water

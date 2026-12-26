@@ -52,6 +52,40 @@ def fill_polygon(grid, w, h, x0, z0, poly, value):
                     grid[row + i] = value
 
 
+def open_terraces(buildings):
+    """Indexes of the ground-level building parts people walk on top of, not beside: Stadion Narodowy's
+    podium (OpenStreetMap draws its promenade as one 14 m "stadium" part of 10 ha over a 5 m one, and
+    its stairs as parts of their own). Shading them as houses put the whole promenade and its lawns
+    in the dark (2026-12-26). A terrace is a `stadium` part that carries other parts on its top; the
+    ground-level parts that share its podium (a corner inside it, no higher) are open with it."""
+    from bake_osm import point_in_poly
+    out = set()
+    for i, b in enumerate(buildings):
+        if b.get("kind") != "stadium" or b["mh"] >= 0.5:
+            continue
+        p = b["p"]
+        x0, x1, z0, z1 = min(p[0::2]), max(p[0::2]), min(p[1::2]), max(p[1::2])
+        near = [(k, c) for k, c in enumerate(buildings)
+                if k != i and x0 <= c["p"][0] <= x1 and z0 <= c["p"][1] <= z1]
+        if not any(abs(c["mh"] - b["h"]) < 0.5 for _k, c in near):
+            continue
+        out.add(i)
+        ring = list(zip(p[0::2], p[1::2]))
+        for k, c in near:
+            if c["mh"] < 0.5 and c["h"] <= b["h"] and any(
+                    point_in_poly(c["p"][q], c["p"][q + 1], ring) for q in range(0, len(c["p"]) - 1, 2)):
+                out.add(k)
+    return out
+
+
+def stands_on(buildings, terraces):
+    """The parts that stand on an open terrace's top: their feet do shade it."""
+    tops = [(b["h"], min(b["p"][0::2]), max(b["p"][0::2]), min(b["p"][1::2]), max(b["p"][1::2]))
+            for b in (buildings[i] for i in terraces) if b.get("kind") == "stadium"]
+    return [k for k, c in enumerate(buildings) if c["mh"] >= 0.5 and any(
+        abs(c["mh"] - h) < 0.5 and x0 <= c["p"][0] <= x1 and z0 <= c["p"][1] <= z1 for h, x0, x1, z0, z1 in tops)]
+
+
 def box_blur(src, w, h, r):
     out = [0.0] * (w * h)
     tmp = [0.0] * (w * h)
@@ -90,9 +124,12 @@ def main(map_dir):
         fill_polygon(occ, w, h, x0, z0, ring(f), 1.0)
     keep = lod2.get("keep_osm") if lod2 else None
     buildings = osm["buildings"]
+    terraces = open_terraces(buildings)
+    for k in stands_on(buildings, terraces):
+        fill_polygon(occ, w, h, x0, z0, ring(buildings[k]["p"]), 1.0)
     for k in (keep if keep is not None else range(len(buildings))):
         b = buildings[k]
-        if b["mh"] < 0.5:
+        if b["mh"] < 0.5 and k not in terraces:
             fill_polygon(occ, w, h, x0, z0, ring(b["p"]), 1.0)
 
     cars = osm.get("parked", [])

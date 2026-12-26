@@ -211,8 +211,14 @@ from check_furniture import verify_map as verify_furniture_map
 # back at the stops (snap_props.py in_lane took the ground past a street's end for its lane) (markings 18952 -> 19044).
 # Round the Palace of Culture (2026-12-25, tools/pkin_ground.py): 126 parked cars, 22 garden trees; three building
 # sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
-EXPECTED = {"trees3d": 317478, "pois": 7552, "trees3d_crown": 52913, "parked": 26004,
-            "surfaces": 1745, "markings": 19044, "symbols": 3840, "lamps": 11596,
+# Squares batch 3 (2026-12-26), each place's own numbers on top of parked 26004, surfaces 1745:
+# - Plac Teatralny (tools/teatralny_ground.py): 116 parked cars (+464 values), 2 strips of setts;
+# - Krakowskie Przedmieście by Copernicus (tools/krakowskie_ground.py): 23 parked cars (+92), 17 surfaces;
+# - behind Aleje, Centralna to Marszałkowska (tools/aleje_ground.py): 279 parked cars (+1116);
+# - the fountains round the Palace (tools/pkin_ground.py v3): 10 pavings in, 3 fountains that aren't there out (+7);
+# - Stadion Narodowy (tools/narodowy_ground.py): 17 trees (trees3d +102, trees3d_crown +17), 178 surfaces.
+EXPECTED = {"trees3d": 317580, "pois": 7552, "trees3d_crown": 52930, "parked": 27676,
+            "surfaces": 1949, "markings": 19044, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -273,7 +279,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
-               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/palace_basins.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
                "scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
                "scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
                "scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
@@ -378,9 +384,13 @@ def main() -> int:
     powstancow_check(data, report)
     florian_check(data, report)
     hala_mirowska_check(data, report)
+    teatralny_check(data, report)
     ujazdowski_check(data, report)
     zbawiciela_check(data, report)
     legia_check(data, report)
+    krakowskie_check(data, report)
+    aleje_check(data, report)
+    narodowy_check(data, report)
     polin_check(data, report)
     pkin_check(data, report)
     plac_zamkowy_check(data, report)
@@ -717,6 +727,27 @@ def legia_check(data, report):
     report("FAIL" if problem else "OK", "legia ground", problem or "forecourts, cars, trees and steps in place")
 
 
+def krakowskie_check(data, report):
+    """Krakowskie Przedmieście by Copernicus (tools/krakowskie_ground.py): applied once, its cars in place."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import krakowskie_ground
+    problem = krakowskie_ground.check(data)
+    report("FAIL" if problem else "OK", "krakowskie ground", problem or "slabs, the orbit plaza and the parked cars in place")
+def aleje_check(data, report):
+    """The streets behind Aleje (tools/aleje_ground.py): applied once, its cars stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import aleje_ground
+    problem = aleje_ground.check(data)
+    report("FAIL" if problem else "OK", "aleje ground", problem or "parked cars and limes in place")
+def narodowy_check(data, report):
+    """Round Stadion Narodowy and Most Poniatowskiego's towers (tools/narodowy_ground.py): applied once, and the
+    promenade's shade map is not the inside of a house (tools/bake_ao.py open_terraces)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import narodowy_ground
+    problem = narodowy_ground.check(data) or narodowy_ground.ao_check(os.path.join(MAP, "ao.bin"))
+    report("FAIL" if problem else "OK", "narodowy ground", problem or "kart track, lawns, trees and promenade in place")
+
+
 def zbawiciela_check(data, report):
     """Plac Zbawiciela's ground (tools/zbawiciela_ground.py): applied once, its layout invariants hold."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -739,6 +770,14 @@ def hala_mirowska_check(data, report):
     import hala_mirowska_ground
     problem = hala_mirowska_ground.check(data)
     report("FAIL" if problem else "OK", "hala mirowska", problem or "parked cars and trees in place")
+
+
+def teatralny_check(data, report):
+    """Plac Teatralny's ground (tools/teatralny_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import teatralny_ground
+    problem = teatralny_ground.check(data)
+    report("FAIL" if problem else "OK", "plac teatralny", problem or "parked cars, strips and hedges in place")
 
 
 def florian_check(data, report):

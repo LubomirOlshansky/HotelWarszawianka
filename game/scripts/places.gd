@@ -111,6 +111,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "music_garden", "script": preload("res://scripts/music_garden.gd"), "node": "MusicGarden", "tris": 17200, "own": 0},
 	{"key": "museum_strip", "script": preload("res://scripts/museum_strip.gd"), "node": "MuseumStrip", "tris": 4000, "own": 0},
 	{"key": "palace_forecourt", "script": preload("res://scripts/palace_forecourt.gd"), "node": "PalaceForecourt", "tris": 8200, "own": 0},
+	{"key": "palace_fountains", "script": preload("res://scripts/palace_fountains.gd"), "node": "PalaceFountains", "tris": 22800, "own": 1},
 	{"key": "skatepark", "script": preload("res://scripts/skatepark.gd"), "node": "Skatepark", "tris": 11200, "own": 0},
 	{"key": "port_jetty", "script": preload("res://scripts/port_jetty.gd"), "node": "PortJetty", "tris": 2200, "own": 0},
 	{"key": "mlotek_yard", "script": preload("res://scripts/mlotek_yard.gd"), "node": "MlotekYard", "tris": 1600, "own": 0,

@@ -1,0 +1,4 @@
+- The car park before Teatr Wielki is full again, and cars stand nose-in along Moliera.
+- Pale slabs and Copernicus's round plaza with its orbits on Krakowskie Przedmieście.
+- Parked cars line Nowogrodzka, Poznańska, Żurawia and Wspólna.
+- By Stadion Narodowy there is a go-kart track, and the promenade is asphalt.
