@@ -17,6 +17,10 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-26: recorded in bytes only s_-1_-3 at 3504361 (from 2597534), s_-2_-3 at 6205343 (from 5037078) and s_-2_-4 at
+7348431 (from 4987773): the Old Town's 208 houses, the Barbican and Miodowa's palaces join the sectors' landmark meshes
+in place of plain blocks. Nodes and pieces stay inside the record's slack.
+
 2026-12-24: s_-1_3 recorded at 67 nodes, 50 pieces, 1698354 bytes (from 61, 44, 1651779) and s_-6_-4 at
 75, 60, 1970580 (from 69, 54). The wheel tracks and gutters are now cut to the asphalt, so they have more
 triangles; a ground block in each sector passes the 10000 limit and is cut in four (3 more draws while in view).
