@@ -73,7 +73,7 @@ as the other sites); `check_mesh_quality` BUDGET "pawilony" 2100, zero defects o
 | box | prism | 3.4-5.6 x 6 (or 7) x 2.7-3.6 m | along each strip, back to back in the west strip | M_STONE, palette | the patched row of tiny bars |
 | plinth | prism | box x 0.3 m | under each box, below ground | M_STONE #2c2c2c | hides the terrain's dips |
 | eave | slab | box width x 0.3 m deep x 0.15 m | box top, front only | M_STONE, the roof darkened | the flat roof's overhang |
-| roof | cap | box plan | box top | M_STONE, roof palette | a patchwork of roofs from the helicopter |
+| roof | cap | box plan | box top | M_STONE, roof palette | one long dark roof with faint joints from the helicopter |
 | fascia | board | width - 0.4 x 0.38 m | front, under the eave, 9 cm proud | M_STONE wall darkened, or M_PAVILION lit on a signed bar | the bars' light boxes at night |
 | door | panel | 1.0 x 2.2 m | front, one side | M_STONE #1f2124 | one door per bar |
 | window | panel | 1.4-2.4 x 1.4 m | front, beside the door, 0.9 m up | M_PAVILION warm | lit bar at night |
