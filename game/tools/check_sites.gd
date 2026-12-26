@@ -129,6 +129,7 @@ const BUDGET := {
 		"ibis_styles_city": 1550,
 		"tyszkiewicz_potocki": 1950,
 		"mniszchow": 5600,
+		"church_reformowany": 8000,
 		"grodzicki": 2000,
 		"boduen": 2400,
 		"rostkowski": 3000,
@@ -3033,7 +3034,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika", \
 				"nowa_dziekanka", "dziekanka", "departament_mecenatu", \
-				"bialy_palacyk", "rezydencja_orlowicza", "mniszchow":
+				"bialy_palacyk", "rezydencja_orlowicza", "mniszchow", "church_reformowany":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia", \

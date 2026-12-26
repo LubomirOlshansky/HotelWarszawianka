@@ -65,7 +65,7 @@ Status as of 2026-11-15 (after #864). Every church in this table now has its own
 | Klasztor Ojców Kapucynów | monastery | -1003, -1406 | model from 12 Commons photos and LoD2 (`church_kapucyni_klasztor`, `_build_kapucyni_klasztor`, spec `kapucyni_klasztor.md`), 2026-11-14: pale yellow three-storey ranges round the courtyard, hipped green copper roofs |
 | Klasztor pallotynów | monastery | 1761, -1687 | model from LoD2 and a photo (`church_pallotyni`, `_build_pallotyni`, spec `pallotyni.md`), 2026-11-14: the 1930s modernist block, ribbon windows, terraces |
 | Kościól Św. Karola Boromeusza | church | -2152, -461 | model from photos (`church_karol`, `_build_karol`, spec `karol.md`), 2026-11-14 |
-| Kościół Ewangelicko-Reformowany | church | -1749, -1104 | model from photos (`church_reformowany`, `_build_reformowany`, spec `reformowany.md`), 2026-11-14 |
+| Kościół Ewangelicko-Reformowany | church | -1749, -1104 | model from photos (`church_reformowany`, `_build_reformowany`, spec `church_reformowany.md`), 2026-12-26 |
 | Kościół Matki Bożej Jerozolimskiej | church | 984, 1319 | model from photos (`church_jerozolimska`, `_build_jerozolimska`, spec `jerozolimska.md`), 2026-11-14 |
 | Kościół Niepokalanego Poczęcia Najświętszej Maryi Panny | church | -649, -1240 | whole model from photos (`church_niepokalanego`, `_build_niepokalanego`, spec `niepokalanego.md`), replacing the 2026-11-01 kit model |
 | Kościół Przemienienia Pańskiego | church | -975, -1432 | whole model from photos (`church_kapucyni`, `_build_kapucyni`, spec `kapucyni.md`), replacing the 2026-11-01 kit model |
