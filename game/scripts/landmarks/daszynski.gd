@@ -640,4 +640,5 @@ func _build_towarowa25(site: Dictionary) -> void:
 	_prism(bridge, g + 0.0, g + 4.3, T25_LOW_WALL, T25_WHITE, M_STONE, M_STONE)
 	_collide(ring)
 	_collide(hall)
+	_collide(bridge)
 	_collide(stair)
