@@ -577,7 +577,7 @@ const BUDGET := {
 	"nar_toalety": 209,
 	"nar_pawilon": 426,
 	"nar_wentylatornia": 725,
-	"nar_brama": 312,
+	"nar_brama": 504,
 	"wschodnia_podm": 780,
 	"atrium2": 3000,
 	"mlt_west": 2400,

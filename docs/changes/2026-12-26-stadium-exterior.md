@@ -3,6 +3,7 @@
 ## Backlog
 - fixed: The stadium's mast lights picked up automatic red tower halos and the stair lights looked orange in daylight.
 - fixed: The riverside hall stood on the site of an older, taller model (`m36`), now retired in favour of `nar_wybrzeze`.
+- fixed: Eight older places round the stadium where a car drove through a wall are closed (its kerb is solid now).
 - found: Saska Kępa's houses south of z -190 (Berezyńska to Zwycięzców) are still plain.
 - found: Running `front_set.py roofs` again on a finished street set overwrites hand-set roof shapes.
 

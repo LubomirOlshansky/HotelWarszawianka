@@ -181,6 +181,8 @@ const ARKA_RISE := 2.7
 const ARKA_GRANITE := Color("#6e655a")
 const ARKA_WHITE := Color("#e9e6df")
 const PROM_TO := 1.04
+## The promenade's kerb is solid where it is higher than this over the ground (m).
+const PROM_STEP := 0.35
 
 
 func _build_stadium(site: Dictionary) -> void:
@@ -297,6 +299,10 @@ func _build_stadium(site: Dictionary) -> void:
 		var ko := (a1 + b1) * 0.5 - c
 		_quad(Vector3(a1.x, ka, a1.y), Vector3(b1.x, kb, b1.y), Vector3(b1.x, deck[k1], b1.y), Vector3(a1.x, deck[k], a1.y),
 				Vector3(ko.x, 0.0, ko.y).normalized(), Color("#a9a59b"))
+		# The kerb stops a car wherever it stands higher than a step (rule R2).
+		if maxf(deck[k] - ka, deck[k1] - kb) > PROM_STEP + 0.3:
+			map._solid(&"landmark", [Vector3(a1.x, ka, a1.y), Vector3(b1.x, kb, b1.y), Vector3(b1.x, deck[k1], b1.y),
+					Vector3(a1.x, ka, a1.y), Vector3(b1.x, deck[k1], b1.y), Vector3(a1.x, deck[k], a1.y)], _r2)
 	## Centre the three-bay sign and its stair on the Arka, independent of the
 	## starting index in the survey. The second entrance is half a turn away.
 	var arka_bay := 0
@@ -323,6 +329,7 @@ func _build_stadium(site: Dictionary) -> void:
 		var vi: Vector2 = inner[k]
 		_beam(Vector3(vi.x, deck[k] - 0.25, vi.y), Vector3(base[k].x, foot[k], base[k].y),
 				0.68, STADIUM_PROP)
+		_collide_span(_circle(vi, 0.7, 4), deck[k] - 0.3, deck[k] + 1.3)
 		if bay % 4 == 1:
 			kit_canopy(span * 0.5, gate_y, span * 0.41, 2.35, STADIUM_GATE, STADIUM_GLASS, true)
 		## The cross flights are visible through the open arcade on the two signed
@@ -333,6 +340,8 @@ func _build_stadium(site: Dictionary) -> void:
 			var y0 := minf(deck[k], deck[k1]) - 0.12
 			var y1 := y0 + 6.1
 			kit_stair_flight(bottom, landing, y0, y1, 2.4, 34, PORTAL_CONCRETE)
+			var low_end := PackedVector2Array([_w(span + 0.5, 2.5), _w(span - 2.0, 2.5), _w(span - 2.0, 5.2), _w(span + 0.5, 5.2)])
+			_collide_span(low_end, y0 - 0.3, y0 + 1.3)
 			for depth: float in [2.65, 5.05]:
 				var start := _w(span + 0.5, depth)
 				var end := _w(-0.5, depth)
@@ -4751,6 +4760,8 @@ func _nar_plant_pad(pad: PackedVector2Array, centre: Vector2, small: bool) -> vo
 	var base := _ground_under(pad)
 	var deck := maxf(_mean_ground(pad) + 0.19, _nar_ground_top(pad) + 0.12)
 	_prism(pad, base - 0.26, deck, NAR_CONCRETE, NAR_CONCRETE.lightened(0.15))
+	if deck - base > 0.4:
+		_collide_span(pad, base - 0.35, deck)  # on the slope's low side the pad is a wall
 	_pp_drape(_ring_out(pad, 0.61), red, 0.112)
 	var c := _local(centre)
 	var units: Array[Vector4] = [Vector4(-4.0, -3.4, 1.16, 1.02), Vector4(-1.1, -3.4, 1.16, 1.02),
@@ -4820,20 +4831,37 @@ func _build_nar_brama(site: Dictionary) -> void:
 			Vector2(1338.7, -686.8), Vector3(7.0, 0.22, 0.59))
 
 
-## The driveway edge gains a parapet while the opposite edge stays a plain retaining face.
+## The strips' walls reach this far under the ground at their corners (m): it dips between two of them.
+const NAR_STRIP_FOOT := 2.5
+
+
+## The driveway edge gains a parapet over its bands, the opposite edge and the low end a plain coping.
 func _nar_garage_strip(ring: PackedVector2Array, drive: Array[int], bank: Array[int], back: Vector2,
 		mouth: Vector3) -> void:
 	_g = _ground_under(ring)
 	var prev: Array[Vector3] = []
+	# The bank bulges between two corners: both ends of a bay stand over its highest ground, or the
+	# ground comes through the deck and a car rolls over the coping.
+	var ground := PackedFloat32Array()
+	ground.resize(drive.size())
+	ground.fill(-INF)
+	for i in drive.size() - 1:
+		for q in 9:
+			var d := ring[drive[i]].lerp(ring[drive[i + 1]], q / 8.0)
+			var e := ring[bank[i]].lerp(ring[bank[i + 1]], q / 8.0)
+			for r in 5:
+				var at := d.lerp(e, r / 4.0)
+				var h: float = map.terrain_height(at.x, at.y)
+				ground[i] = maxf(ground[i], h)
+				ground[i + 1] = maxf(ground[i + 1], h)
 	for i in drive.size():
 		var a := ring[drive[i]]
 		var b := ring[bank[i]]
 		var drive_ground: float = map.terrain_height(a.x, a.y)
 		var bank_ground: float = map.terrain_height(b.x, b.y)
-		var y := maxf(maxf(drive_ground, bank_ground) + 0.15,
-				_g + lerpf(0.32, 4.75, float(i) / (drive.size() - 1)))
+		var y := maxf(ground[i] + 0.15, _g + lerpf(0.32, 4.75, float(i) / (drive.size() - 1)))
 		var now: Array[Vector3] = [Vector3(a.x, y, a.y), Vector3(b.x, y, b.y),
-				Vector3(a.x, drive_ground - 0.32, a.y), Vector3(b.x, bank_ground - 0.32, b.y)]
+				Vector3(a.x, drive_ground - NAR_STRIP_FOOT, a.y), Vector3(b.x, bank_ground - NAR_STRIP_FOOT, b.y)]
 		if not prev.is_empty():
 			var out := (prev[0] - prev[1]).slide(Vector3.UP).normalized()
 			_quad(prev[0], now[0], now[1], prev[1], Vector3.UP, NAR_ROOF)
@@ -4843,19 +4871,29 @@ func _nar_garage_strip(ring: PackedVector2Array, drive: Array[int], bank: Array[
 					now[0] - out * 0.14 + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.15))
 			kit_front_out(Vector2(prev[0].x, prev[0].z), a, Vector2(out.x, out.z))
 			var top := minf(prev[0].y, now[0].y)
-			kit_bands(0.14, _front_w - 0.14, maxf(now[2].y, prev[2].y), top - 0.05, 0.58,
+			kit_bands(0.14, _front_w - 0.14, maxf(now[2].y, prev[2].y) + NAR_STRIP_FOOT - 0.32, top - 0.05, 0.58,
 					NAR_CONCRETE, true)
 			map._solid(&"landmark", [prev[2], now[2], now[0] + Vector3.UP * 0.58, prev[2],
 					now[0] + Vector3.UP * 0.58, prev[0] + Vector3.UP * 0.58], _r2)
-			map._solid(&"landmark", [prev[3], now[3], now[1], prev[3], now[1], prev[1]], _r2)
+			# The bank stands almost level with the deck, so its coping is what keeps a car off the ramp.
+			_beam(prev[1] + out * 0.14 + Vector3.UP * 0.29,
+					now[1] + out * 0.14 + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.08))
+			map._solid(&"landmark", [prev[3], now[3], now[1] + Vector3.UP * 0.58, prev[3],
+					now[1] + Vector3.UP * 0.58, prev[1] + Vector3.UP * 0.58], _r2)
 		else:
 			_quad(now[3], now[2], now[0], now[1],
 					Vector3(now[0].z - now[1].z, 0.0, now[1].x - now[0].x).normalized(), NAR_CONCRETE)
+			_beam(now[1] + Vector3.UP * 0.29, now[0] + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.15))
+			map._solid(&"landmark", [now[3], now[2], now[0] + Vector3.UP * 0.58, now[3],
+					now[0] + Vector3.UP * 0.58, now[1] + Vector3.UP * 0.58], _r2)
 		prev = now
 	var end := Vector2(prev[0].x, prev[0].z)
 	_nar_garage_portal(end, back, ring[drive[-2]] - end, prev[0].y, mouth)
 	_quad(prev[2], prev[3], prev[1], prev[0],
 			Vector3(prev[1].z - prev[0].z, 0.0, prev[0].x - prev[1].x).normalized(), NAR_CONCRETE)
+	_beam(prev[0] + Vector3.UP * 0.29, prev[1] + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.08))
+	map._solid(&"landmark", [prev[2], prev[3], prev[1] + Vector3.UP * 0.58, prev[2],
+			prev[1] + Vector3.UP * 0.58, prev[0] + Vector3.UP * 0.58], _r2)
 
 
 ## The deck covers a short return. Set the face forward over the low portion of the mapped apron,
@@ -4871,17 +4909,47 @@ func _nar_garage_portal(a: Vector2, b: Vector2, out: Vector2, top: float, mouth:
 		var at := _w(lerpf(left, right, float(i) / 4.0), mouth.x)
 		ground = maxf(ground, map.terrain_height(at.x, at.y))
 	var clear := minf(ground + 3.35, top - 0.55)
-	var cap := _lrect(Rect2(0.05, -0.06, width - 0.10, mouth.x + 0.29))
+	# The far end stops where the bank rises over the roof, or a car would roll from the bank through it.
+	var near := 0.05
+	var far := width - 0.05
+	while far - near > right - left + 1.0:
+		var bank := -INF
+		for i in 5:
+			var at := _w(far if from_outer else near, mouth.x * i / 4.0)
+			bank = maxf(bank, map.terrain_height(at.x, at.y))
+		if bank <= top:
+			break
+		if from_outer:
+			far -= 0.5
+		else:
+			near += 0.5
+	var cap := _lrect(Rect2(near, -0.06, far - near, mouth.x + 0.29))
 	_prism(cap, clear, top + 0.24, NAR_CONCRETE, NAR_ROOF)
 	_soffit(cap, clear, NAR_CONCRETE.darkened(0.45))
-	_collide_span(cap, clear, top + 0.24)
-	for run: Vector2 in [Vector2(0.05, left), Vector2(centre - 0.30, centre + 0.30), Vector2(right, width - 0.05)]:
-		var pier := _lrect(Rect2(run.x, mouth.x - 2.4, run.y - run.x, 2.4))
-		var foot := minf(clear - 0.25, _ground_under(pier) - 0.29)
+	# The bank behind lies level with the roof: a coping on its three inner sides keeps a car off it.
+	for i in cap.size():
+		var p := cap[i]
+		var q := cap[(i + 1) % cap.size()]
+		if ((p + q) * 0.5 - _o).dot(_b) * signf((_w(0.0, 1.0) - _o).dot(_b)) < mouth.x:
+			# Each a hand lower than the last, and short of the ledge, so no two tops share a plane.
+			var y := top + 0.52 - 0.05 * i
+			var trim := (q - p).normalized() * 0.4
+			_beam(Vector3(p.x + trim.x, y, p.y + trim.y), Vector3(q.x - trim.x, y, q.y - trim.y), 0.52 - 0.02 * i, NAR_CONCRETE.lightened(0.08))
+	_collide_span(cap, clear, top + 0.76)
+	for run: Vector2 in [Vector2(near, left), Vector2(centre - 0.30, centre + 0.30), Vector2(right, far)]:
+		# The outer two run back to the deck: nothing stands open behind the doors.
+		var depth := 2.4 if run.x > near and run.y < far else mouth.x + 0.06
+		var pier := _lrect(Rect2(run.x, mouth.x - depth, run.y - run.x, depth))
+		var foot := minf(clear - 0.25, _ground_under(pier) - NAR_STRIP_FOOT)
 		_prism(pier, foot, clear, NAR_CONCRETE, Color.TRANSPARENT)
 		_collide_span(pier, foot, clear)
+	# No mapped lane goes in, so each opening ends in a dark door that stops a car.
+	var door := _lrect(Rect2(left - 0.1, mouth.x - 2.2, right - left + 0.2, 0.2))
+	var sill := minf(clear - 0.25, _ground_under(door) - 0.29)
+	_prism(door, sill, clear, NAR_CONCRETE.darkened(0.72), Color.TRANSPARENT)
+	_collide_span(door, sill, clear)
 	kit_face(mouth.x + 0.08)
-	kit_ledge(0.12, width - 0.12, top + 0.24, 0.34, NAR_CONCRETE.lightened(0.18), 0.10)
+	kit_ledge(near + 0.07, far - 0.07, top + 0.24, 0.34, NAR_CONCRETE.lightened(0.18), 0.10)
 
 # --- Okrzei and Szpital Praski, row 44 -------------------------------------------------------
 

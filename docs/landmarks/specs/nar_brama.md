@@ -33,7 +33,7 @@ Pale lined concrete, grey deck, pale parapet and shaded soffit in each opening.
 
 ## 6. Ground
 
-Bed the walls into the bank. Project the south and west portal faces 5 m and 7 m over the existing lower lanes respectively, where the mapped ground has room below the soffits. Collide the walls and piers while leaving the openings clear at their mouths. The terrain behind them remains the mapped bank.
+Bed the walls into the bank. Project the south and west portal faces 5 m and 7 m over the existing lower lanes respectively, where the mapped ground has room below the soffits. Collide the walls and piers. No mapped lane goes in, so each opening ends in a dark door 2 m back, and a coping runs round every deck edge: `check_colliders.gd -- --through` found cars rolling from the bank through the decks. The terrain behind them remains the mapped bank.
 
 ## 7. Night and hours
 
@@ -49,7 +49,7 @@ By day and in rain: Pale parapets take the sun. Wet approach pavement may pick u
 
 ## 8. Detail level and budget
 
-L2 triangle budget 312 from 260 on the mesh check. Review from inside both drives and from 45°.
+L2 triangle budget 504 from 420 on the mesh check (the copings and doors that keep cars out, 26 December 2026). Review from inside both drives and from 45°.
 
 ## 9. Parts table
 
