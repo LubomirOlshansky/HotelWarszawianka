@@ -35,7 +35,7 @@ extends Node3D
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
-## "lift": a camera on a tripod, then a flight to the skyline (lift_show.gd).
+## "lift": a camera on a bridge that a boar knocks over, then a flight to the skyline (lift_show.gd).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
