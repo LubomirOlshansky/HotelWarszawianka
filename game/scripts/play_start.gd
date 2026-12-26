@@ -26,6 +26,8 @@ static func wire(m: Node) -> void:
 ## first), one with a place at that place. The pin is set either way, so when the mission can't begin at once its
 ## place still shows; it goes by itself once the car is there (quest_lines.gd PIN_REACH).
 static func go(m: Node, o: Dictionary) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
 	var e: Dictionary = o["place"]
 	if e.is_empty():
 		if m.flying and str(o["kind"]) != "heli" and not put(m, Vector2(m.heli.global_position.x, m.heli.global_position.z), ANY_LANE):

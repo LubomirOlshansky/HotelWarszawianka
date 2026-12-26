@@ -2283,6 +2283,20 @@ func _pick_later(index: int, why: String) -> void:
 		_keep("choice_pick", 1 if id == "race" else CHOICE_PICKS.size())
 
 
+## The player starts something by name (START on the map, CALL in QUESTS): Janusz, still driving up or waiting for
+## this card's answer, leaves without a word. Else he holds the road and their own pick is refused.
+## With something to do, they don't need the card after LATER either: it would come up over what they started.
+func yield_road() -> void:
+	_later_due = false
+	if rivals != null and rivals.first_waiting():
+		rivals.first_decline(true, true)
+	if _choice_pending or _choice_up:
+		if _choice_pending:
+			_save_beat("choice")
+		_choice_pending = false
+		_pick(CHOICE_CLOSE, "displaced")
+
+
 ## That card's words, as `choice_words`: the race's and the stand's road in metres (`race_m` below 0: no race).
 static func later_words(race_m: float, stand_m: float) -> Dictionary:
 	var buttons := PackedStringArray()
