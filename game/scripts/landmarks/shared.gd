@@ -2034,6 +2034,20 @@ static func pawilon_frame(poly: PackedVector2Array) -> Array:
 	return [f[0], a, b, f[3], f[4]]
 
 
+## Plan E, from path 3233 towards 3774. Both the seats and the cheeks use these centre lines.
+const SOLEC_FLIGHTS := [
+	[Vector2(802.2, -424.6), Vector2(795.9, -420)],
+	[Vector2(848.6, -359.6), Vector2(842.1, -355.1)],
+	[Vector2(862.7, -339.8), Vector2(856.4, -335.3)],
+	[Vector2(877.2, -319.6), Vector2(870.8, -315)],
+	[Vector2(906.1, -279.1), Vector2(899.7, -274.5)],
+	[Vector2(919.6, -257.8), Vector2(914.7, -254.4)],
+	[Vector2(925.7, -248.7), Vector2(920.7, -245.2)],
+	[Vector2(936.1, -232.7), Vector2(931, -229.4)],
+	[Vector2(967.9, -178.1), Vector2(962.5, -175.1)],
+]
+
+
 ## The OSM walking flights inside the band (centrum.json `steps`, the two ends of each, measured 2026-11-19),
 ## frozen here so the builder and the crowd's seats plan (static, no map) cut the same gaps.
 const SCHODKI_FLIGHTS := [
@@ -2062,9 +2076,9 @@ const SCHODKI_CUT_W := 2.4     # a walking stair's width
 
 ## The walking stairs' outlines: each OSM flight a 2.4 m wide strip along its line, 3 m past both ends,
 ## flights that overlap (a concrete foot and a wooden top) merged into one.
-static func schodki_cuts() -> Array[PackedVector2Array]:
+static func schodki_cuts(flights := SCHODKI_FLIGHTS) -> Array[PackedVector2Array]:
 	var merged: Array[PackedVector2Array] = []
-	for f: Array in SCHODKI_FLIGHTS:
+	for f: Array in flights:
 		var p0: Vector2 = f[0]
 		var p1: Vector2 = f[1]
 		var d := (p1 - p0).normalized()
@@ -2114,7 +2128,7 @@ static func schodki_plan(e: Dictionary) -> Dictionary:
 	var tread := length / n
 	var yaw := atan2(-d.x, -d.y)
 	var grown: Array[PackedVector2Array] = []
-	for c: PackedVector2Array in schodki_cuts():
+	for c: PackedVector2Array in schodki_cuts(SOLEC_FLIGHTS if e.get("site") == "bulwar_solec" else SCHODKI_FLIGHTS):
 		var g := Geometry2D.offset_polygon(c, 1.0, Geometry2D.JOIN_MITER)
 		grown.append(g[0] if not g.is_empty() else c)
 	var rng := RandomNumberGenerator.new()

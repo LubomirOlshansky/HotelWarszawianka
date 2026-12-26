@@ -3963,6 +3963,43 @@ const SUNKEN := [
 	{"key": "quay_water_stone_b3", "site": "bulwar_stone_b", "style": "floor", "sub": 5, "hb": -23.26, "water": true,
 		"a": Vector2(-41.30, -1302.60), "b": Vector2(-41.30, -1302.60),
 		"ring": [Vector2(-41.30, -1302.60), Vector2(-19.03, -1283.17), Vector2(-6.80, -1294.98), Vector2(-29.07, -1314.41)]},
+	# Join paths 3233 and 3774 to the railway end of the existing steps.
+	{"key": "solec_join_low", "site": "bulwar_solec", "style": "floor", "sub": 10, "raise": true, "ha": -18.99, "hb": -20.45,
+		"a": Vector2(786.1652, -447.1366), "b": Vector2(789.2632, -442.5439),
+		"ring": [Vector2(787.0771, -447.7517), Vector2(790.3077, -443.2485), Vector2(788.4839, -442.0183), Vector2(785.2533, -446.5214)]},
+	{"key": "solec_join_high", "site": "bulwar_solec", "style": "floor", "sub": 10, "raise": true, "ha": -17.12, "hb": -17.4,
+		"a": Vector2(779.6576, -442.7468), "b": Vector2(782.7555, -438.1542),
+		"ring": [Vector2(780.5695, -443.3620), Vector2(783.7752, -438.8420), Vector2(781.9514, -437.6118), Vector2(778.7457, -442.1317)]},
+	# Solec (plan E, bulwar_solec.gd). Each straight length starts at the shore, runs upstream,
+	# then returns along the inland edge of path 3774. The six rows start 2.2 m from that edge.
+	# Hold both walks even where the grid sags. The drawn slope stays under the seats.
+	{"key": "solec_rows_0", "site": "bulwar_solec", "style": "seats", "sub": 10, "ha": -17.4, "hb": -20.45,
+		"ride": true, "raise": true, "rows": 6, "coping": false, "a": Vector2(842.1716, -357.0094), "b": Vector2(846.5686, -360.1471),
+		"ring": [Vector2(791.4020, -443.9866), Vector2(807.8404, -426.1261), Vector2(820.6670, -407.8799), Vector2(837.0407, -382.0148),
+			Vector2(851.6735, -361.6095), Vector2(865.7305, -342.0221), Vector2(871.7538, -333.4682), Vector2(869.8720, -332.1988),
+			Vector2(886.6769, -308.1443), Vector2(888.4178, -309.3186), Vector2(898.6330, -295.9451), Vector2(901.9450, -291.7862),
+			Vector2(899.8492, -290.0830), Vector2(907.0758, -279.5665), Vector2(898.7443, -273.9465), Vector2(781.9514, -437.6118)]},
+	{"key": "solec_rows_1", "site": "bulwar_solec", "style": "seats", "sub": 10, "ha": -17.4, "hb": -20.45,
+		"ride": true, "raise": true, "rows": 6, "coping": false, "a": Vector2(910.7166, -260.3107), "b": Vector2(915.1764, -263.3552),
+		"ring": [Vector2(907.0758, -279.5665), Vector2(915.0515, -267.9751), Vector2(917.1488, -269.3899), Vector2(929.1564, -251.8215),
+			Vector2(929.4950, -251.2659), Vector2(919.0413, -244.2144), Vector2(898.7443, -273.9465)]},
+	{"key": "solec_rows_2", "site": "bulwar_solec", "style": "seats", "sub": 10, "ha": -17.4, "hb": -20.45,
+		"ride": true, "raise": true, "rows": 6, "coping": false, "a": Vector2(932.6079, -226.8291), "b": Vector2(937.1772, -229.7115),
+		"ring": [Vector2(929.4950, -251.2659), Vector2(941.4861, -231.6117), Vector2(952.4169, -213.6547), Vector2(942.5270, -206.9834),
+			Vector2(919.0413, -244.2144)]},
+	{"key": "solec_rows_3", "site": "bulwar_solec", "style": "seats", "sub": 10, "ha": -17.4, "hb": -20.45,
+		"ride": true, "raise": true, "rows": 6, "coping": false, "a": Vector2(953.9153, -191.0840), "b": Vector2(958.6467, -193.7259),
+		"ring": [Vector2(952.4169, -213.6547), Vector2(953.9785, -211.0894), Vector2(967.7128, -186.5801), Vector2(971.7698, -179.5464),
+			Vector2(961.6560, -172.7242), Vector2(942.5270, -206.9834)]},
+	# Area 13561, including the two returns on shore 266. Carry the flat river under the outer tug.
+	{"key": "quay_water_solec", "site": "bulwar_solec", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(899.0050, -312.7210), "b": Vector2(899.0050, -312.7210),
+		"ring": [Vector2(807.8404, -426.1261), Vector2(820.6670, -407.8799), Vector2(837.0407, -382.0148), Vector2(851.6735, -361.6095),
+			Vector2(865.7305, -342.0221), Vector2(871.7538, -333.4682), Vector2(869.8720, -332.1988), Vector2(886.6769, -308.1443),
+			Vector2(888.4178, -309.3186), Vector2(898.6330, -295.9451), Vector2(901.9450, -291.7862), Vector2(899.8492, -290.0830),
+			Vector2(907.0758, -279.5665), Vector2(915.0515, -267.9751), Vector2(917.1488, -269.3899), Vector2(929.1564, -251.8215),
+			Vector2(929.4950, -251.2659), Vector2(941.4861, -231.6117), Vector2(952.4169, -213.6547), Vector2(953.9785, -211.0894),
+			Vector2(967.7128, -186.5801), Vector2(989.7476, -201.4436), Vector2(828.6980, -440.1956)]},
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
 		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
 		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
@@ -4082,6 +4119,10 @@ const GRID_HOLD_RINGS: Array = [
 	# Stone boulevard street lip (the lower paths are cut back down inside their own rings).
 	[[Vector2(-299.32, -1532.56), Vector2(-250.05, -1478.66), Vector2(-170.21, -1393.11), Vector2(-61.88, -1278.07),
 			Vector2(-68.36, -1271.82), Vector2(-177.40, -1386.16), Vector2(-257.96, -1471.02), Vector2(-305.08, -1527.00)], -14.3, -14.1],
+	# Keep the grass verge beside Solec's upper walk where the ten-metre grid blurs the bank.
+	[[Vector2(788.5005, -442.0294), Vector2(905.2934, -278.3642), Vector2(925.5904, -248.6320), Vector2(949.0761, -211.4011),
+		Vector2(968.2051, -177.1419), Vector2(957.5939, -169.9841), Vector2(938.4649, -204.2434), Vector2(914.9792, -241.4743),
+		Vector2(894.6822, -271.2064), Vector2(777.8893, -434.8717)], -17.4, -17.35],
 	[[Vector2(-2608.3, 469.3), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2533.4, 691.0)], 12.6, 13.4],
 	[[Vector2(-2621.6, 473.7), Vector2(-2608.3, 469.3), Vector2(-2533.4, 691.0), Vector2(-2546.7, 695.4)], 12.25, 13.4],
 	[[Vector2(-2585.6, 445.8), Vector2(-2527.8, 426.2), Vector2(-2523.0, 440.5), Vector2(-2580.8, 460.0)], 12.2, 13.4],
@@ -9294,7 +9335,8 @@ func _fine_index() -> void:
 	# Sunken places: every cell their grown ring reaches, in their own sub-cells. Not a raised floor: the
 	# grid stays under it. A slab cutting into the hill on its other side also needs fine cells (cut).
 	for sk: Dictionary in _sunk:
-		if sk.get("raise", false) and not sk.get("cut", false):
+		# Raised seat bands still need a fine drawn slope under their treads.
+		if sk.get("raise", false) and not sk.get("cut", false) and not sk.get("ride", false):
 			continue
 		var r: Rect2 = (sk["box"] as Rect2).grow(SINK_MARGIN)
 		for j in range(clampi(floori((r.position.y - gz) / step), 0, nz - 2), clampi(floori((r.end.y - gz) / step), 0, nz - 2) + 1):
@@ -11015,6 +11057,10 @@ func _build_steps(st) -> void:
 	for p in data.get("steps", []):
 		var poly := _pts(p["p"])
 		if _in_trybuna(p["p"]) or in_site_flight(poly):
+			# Flights 663, 668 and 1045 continue across the verge above Solec's top walk.
+			if poly.size() == 3 and site_flight_at(poly[1]) == "bulwar_solec":
+				var outer: Vector2 = poly[2] if site_flight_at(poly[0]) != "" else poly[0]
+				_strip(st, PackedVector2Array([poly[1], outer]), 1.9, Y_PATH, Color("#c9c5ba"))
 			continue  # the site builds this flight itself (SITE_FLIGHTS)
 		var deep := int(p.get("down", -1))
 		if deep < 0 or poly.size() != 2:
@@ -11083,6 +11129,20 @@ const SITE_FLIGHTS := {
 		[Vector2(-120.8, -1380.3), Vector2(-115.5, -1376.0), Vector2(-119.1, -1372.3), Vector2(-124.5, -1376.5)],
 		[Vector2(-98.7, -1354.7), Vector2(-88.1, -1344.6), Vector2(-91.6, -1341.8), Vector2(-101.7, -1351.7)],
 		[Vector2(-147.0, -1366.0), Vector2(-137.8, -1362.1), Vector2(-142.2, -1357.0), Vector2(-149.0, -1363.4)],
+	],
+	# Solec: nine cross flights. The short spur 1470 ends in open water below the
+	# vertical quay wall, so do not paint its generic stair on the river.
+	"bulwar_solec": [
+		[Vector2(907.4, -282.1), Vector2(908.0, -282.1), Vector2(908.0, -281.6), Vector2(907.4, -281.6)],
+		[Vector2(801.77, -425.53), Vector2(795.15, -420.69), Vector2(796.33, -419.07), Vector2(802.95, -423.91)],
+		[Vector2(848.20, -360.54), Vector2(841.37, -355.81), Vector2(842.50, -354.16), Vector2(849.33, -358.89)],
+		[Vector2(862.28, -340.73), Vector2(855.66, -336.00), Vector2(856.82, -334.37), Vector2(863.44, -339.10)],
+		[Vector2(876.78, -320.53), Vector2(870.05, -315.70), Vector2(871.22, -314.07), Vector2(877.95, -318.90)],
+		[Vector2(905.68, -280.03), Vector2(898.95, -275.20), Vector2(900.12, -273.57), Vector2(906.85, -278.40)],
+		[Vector2(919.19, -258.74), Vector2(913.97, -255.11), Vector2(915.11, -253.46), Vector2(920.33, -257.09)],
+		[Vector2(925.29, -249.63), Vector2(919.96, -245.90), Vector2(921.11, -244.27), Vector2(926.44, -248.00)],
+		[Vector2(935.72, -233.65), Vector2(930.29, -230.13), Vector2(931.38, -228.45), Vector2(936.81, -231.97)],
+		[Vector2(967.59, -179.07), Vector2(961.84, -175.88), Vector2(962.81, -174.13), Vector2(968.56, -177.32)],
 	],
 	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
 	"mlotek": [
@@ -12289,6 +12349,12 @@ func _shore_edge(st, poly: PackedVector2Array, side: float) -> float:
 		length += seg
 		var dir := (b - a) / seg
 		var land := Vector2(-dir.y, dir.x) * -side
+		# A raised quay already has a vertical face and coping. Keep the bridge-end
+		# segments of the same shore run where its water floor stops.
+		var wet := (a + b) * 0.5 - land * SHORE_W
+		var dry := wet + land * (2.0 * SHORE_W)
+		if wet.x >= 807.0 and wet.x <= 969.0 and in_quay_water(wet.x, wet.y) and sunk_raised(dry.x, dry.y):
+			continue
 		# One piece per segment: the drape lays it on the ground in pieces of the terrain grid.
 		var qa := a + off[i]
 		var qb := b + off[i + 1]

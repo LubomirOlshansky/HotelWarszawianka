@@ -40,6 +40,7 @@ barka_rzeczna
 barka_wieczor
 barka_wirek
 barka_zanurzenie
+barki_solec
 batalion_kilinski
 bazar
 bazar_polna
@@ -383,6 +384,7 @@ brzeska_west_north
 brzeska_west_south
 brzozowski
 bulwar_plac
+bulwar_solec
 bulwar_stone_a
 bulwar_stone_b
 bulwar_syrenka
