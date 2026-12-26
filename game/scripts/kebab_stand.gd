@@ -9,8 +9,8 @@ extends RefCounted
 ## BUILD (about 5 s: shave, fill, roll), POUR (the one skill beat: hold to pour, let go in the
 ## green; too little is dry, too much is sauce on your jacket; never a fail, and with auto-pour
 ## in DOSTĘP it pours itself to the middle of the green), PAY (BLIP; the VIP kebab for the camera
-## is on the house), DONE (WYJDŹ). Two tap toys: the tip jar (2 zł, once, the owner's blessing)
-## and the DŻEMINI flyer.
+## is on the house), DONE (WYJDŹ). Things to tap: the tip jar (2 zł, once, the owner's blessing) and
+## what he has a word about (`remark`: the DŻEMINI flyer, the note, the flat on the menu).
 ##
 ## Pure: no nodes, no drawing (kebab_stand_ui.gd draws it and passes the touch); the owner of the
 ## run (tajny_klient.gd) reads `result()` at the end, spends the price and keeps the picks.
@@ -28,6 +28,8 @@ enum Phase {HELLO, DISH, SAUCE, WHO, BUILD, POUR, PAY, DONE}
 ## How long the owner's hello stays before the board (a tap skips it), the order is built, the
 ## BLIP terminal thinks, and an auto run waits on DONE (s).
 const HELLO_S := 2.6
+## The first customer sees the street and the shop's front this long before the hello (s).
+const STREET_S := 1.3
 const BUILD_S := 5.0
 const PAY_S := 1.6
 const AUTO_DONE_S := 1.2
@@ -281,9 +283,14 @@ func tip() -> bool:
 	return true
 
 
-## The DŻEMINI flyer on the glass: the owner's line about the rival.
-func flyer() -> void:
-	_say("flyer")
+## The owner's word on a thing in the shop ("flyer" the rival's, "note" about the boars, "flat").
+func remark(thing: String) -> void:
+	_say(thing)
+
+
+## Still out on the pavement, before the hello (a regular walks straight in).
+func on_street() -> bool:
+	return phase == Phase.HELLO and not regular and t < STREET_S
 
 
 ## The way out, once it is done. True when the stand may close.
@@ -297,7 +304,7 @@ func tick(dt: float, holding: bool) -> void:
 	line_t += dt
 	match phase:
 		Phase.HELLO:
-			if t >= HELLO_S:
+			if t >= HELLO_S + (0.0 if regular else STREET_S):
 				_go(Phase.DISH)
 		Phase.DISH, Phase.SAUCE, Phase.WHO:
 			if auto_play and t >= 0.8:

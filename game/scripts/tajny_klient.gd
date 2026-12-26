@@ -2218,7 +2218,6 @@ func window_spec() -> Dictionary:
 		"respect": RESPECT if first_finish else 0,
 		"badges": badges(),
 		"leak": w("leak") if bribe == 1 else [],
-		"light": load(PALM_UI).light_of(clock_node),
 	}
 
 
