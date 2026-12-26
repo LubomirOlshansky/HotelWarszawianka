@@ -252,7 +252,9 @@
 # Bokiem na Narodowym (2026-11-27; the steered car since 2026-12-26, docs/plans/2026-12-26-drift-rebuild.md): `drift` runs
 # game/tools/check_drift.gd: the line (L) and the stadium round it (V: the bowl, the crowd, the words, the budget).
 # `drift-free` runs game/tools/check_drift_free.gd: the car (the feel as ranges, the walls, the points, the thumbs, a
-# visit), ~25 s; `drift-free-run` (full set only) drives a practice lap in the whole game (--drift=free:bot, the prebuilt
+# visit), a few seconds; `drift-tracks-a` and `-b` run it with --tracks= on two tracks each: random driving, laps with a
+# person's delay, every star reachable, none for driving blind, the handbrake needed on Agrafka, ~1 to 2 min a step.
+# `drift-free-run` (full set only) drives a practice lap in the whole game (--drift=free:bot, the prebuilt
 # city) and waits for its `drift: run over` line.
 # `drift-event` runs game/tools/check_drift_event.gd: the final's tandem (T: Hrabia's recorded laps, waiting, not driving
 # into you, touches, PREZENT!, the finals by skill), the cut (Q) and the event on stand-ins (E1-E7: the gate, the call and
@@ -2331,6 +2333,8 @@ for s in $want; do
 		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-free) check drift-free '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd ;;
+		drift-tracks-a) check drift-tracks-a '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd -- --tracks=patelnia,osemka ;;
+		drift-tracks-b) check drift-tracks-b '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd -- --tracks=agrafka,wisla ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Do świtu: the vampire game in Smoła, its track, look and words, and the club round it.
 		dawn) check dawn '^check_dawn:' --script res://tools/check_dawn.gd ;;

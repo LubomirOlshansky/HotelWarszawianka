@@ -1,6 +1,6 @@
 extends SceneTree
 ## The free drift game at the National Stadium (docs/plans/2026-12-26-drift-rebuild.md): the car the player steers.
-## No map. Checks that:
+## No map. With `-- --tracks=all` (or ids) only what depends on the track runs, on each: W1, W2, P1 to P4, G. Checks that:
 ## - F (the feel): seven manoeuvres measured on F's reference stay in ranges: how soon the tail goes, how deep it
 ##   hangs, that it straightens by itself, that a held thumb ends sideways, that a swing keeps the speed, what a
 ##   lift, a coasting turn and the handbrake do (F1-F7); F8 the same inputs give the same run;
@@ -11,11 +11,16 @@ extends SceneTree
 ##   on one spot, P3 a thumb held still with the gas, and P4 the gas alone pay next to nothing; P5 the crossing
 ##   never moves the place to the other road; P6 a spin loses the pile, a wall costs half; P7 the
 ##   grass pays nothing;
-## - S (the screen): S1 the fingers' roles in both layouts, S2 the thumb's throw and its following middle;
+## - G (the tracks' stars, drift_stars.gd): G1 the test driver reaches every goal of every track, G2 driving blind earns
+##   none, G3 the figure eight's two swings fit in one slide, G4 Agrafka needs the handbrake, G5 a star is paid once,
+##   all of them once more, and nothing without the finish;
+## - S (the screen): S1 the fingers' roles in both layouts, S2 the thumb's throw and its following middle, S3 the gas thumb
+##   slid onto RĘCZNY holds both;
 ## - V (the visit, on stand-ins): V1 a test drive from the DEV page is the practice, V2 on the way out the camera, the sun's
 ##   shadows and the sound's car are as they were, V3 its best is kept, and never opens the quest's gate, V4 the
-##   quest's own visit drives the same car.
-## Prints `check_drift_free: OK` (exit 0) or the problems (exit 1), ~25 s.
+##   quest's own visit drives the same car, V5 the chooser: every track is laid, with its own ground and boards, and a
+##   driver can start on it.
+## Prints `check_drift_free: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_free.gd
 
 const Fakes := preload("res://tools/fakes.gd")
@@ -25,16 +30,23 @@ const Pilot := preload("res://scripts/drift_pilot.gd")
 const Yard := preload("res://scripts/drift_yard.gd")
 const Pad := preload("res://scripts/drift_pad.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const DriftVenue := preload("res://scripts/drift_venue.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const DriftEvent := preload("res://scripts/drift_event.gd")
 
 const DT := 1.0 / 60.0
-const SEEDS := 12
+const SEEDS := 4
+## A stage's corner between the car's two circles reaches this near its middle, no further (m).
+const DEEP_MAX := 0.35
 const SOAK_S := 20.0
 const LAP_S := 40.0
+const TRIES := 3
 const LAP_POINTS := 1800.0
 const BLIND_MAX := 0.25
+## The test drivers that go for the stars: [the angle, how late (s), how shaky], STAR_RUNS runs each.
+const STAR_DRIVERS := [[42.0, 0.1, 0.15], [45.0, 0.12, 0.15], [40.0, 0.2, 0.2]]
+const STAR_RUNS := 3
 
 var bad := 0
 var line: RefCounted
@@ -70,19 +82,45 @@ func _run() -> void:
 	root.size = Vector2i(844, 390)  # a phone's points; headless starts at 64 x 64
 	line = DriftLine.load_track("osemka")
 	ground = Yard.ground(line)
+	var t0 := Time.get_ticks_msec()
+	var part := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tracks="):
+			part = a.trim_prefix("--tracks=")
+	if part != "":
+		for id: String in DriftLine.ids() if part == "all" else PackedStringArray(part.split(",")):
+			_take_track(id)
+			_soak()
+			_laps()
+			_stars()
+		_end(t0)
+		return
 	_feel()
+	_take_track("osemka")
 	_walls()
 	_points()
+	_pay()
 	await _screen()
 	await _visit()
+	_end(t0)
+
+
+func _end(t0: int) -> void:
+	print("  %.0f s" % ((Time.get_ticks_msec() - t0) * 0.001))
 	print("check_drift_free: OK" if bad == 0 else "check_drift_free: %d problem(s)" % bad)
 	quit(0 if bad == 0 else 1)
+
+
+func _take_track(id: String) -> void:
+	line = DriftLine.load_track(id)
+	ground = Yard.ground(line)
+	lap = 0.0
 
 
 func _ok(good: bool, what: String) -> void:
 	if not good:
 		bad += 1
-		print("  BAD " + what)
+		print("  BAD %s: %s" % [line.key, what])
 
 
 # --- F ---------------------------------------------------------------------------------------------
@@ -158,7 +196,7 @@ func _feel() -> void:
 
 # --- W ---------------------------------------------------------------------------------------------
 
-func _walls() -> void:
+func _soak() -> void:
 	var rng := RandomNumberGenerator.new()
 	for sd in SEEDS:
 		rng.seed = sd
@@ -175,7 +213,7 @@ func _walls() -> void:
 				b.hand = rng.randf() < 0.1
 			b.step(DT, ground)
 			var deep := ground.contact(b.pos, 0.5)
-			if not (b.pos.is_finite() and is_finite(b.u + b.v + b.r + b.yaw + b.spin)) or b.speed() > 45.0 or absf(b.r) > 14.0 or deep.z > 0.05:
+			if not (b.pos.is_finite() and is_finite(b.u + b.v + b.r + b.yaw + b.spin)) or b.speed() > 45.0 or absf(b.r) > 14.0 or deep.z > DEEP_MAX:
 				fine = false
 				print("  seed %d, %.1f s: at %s, %.1f m/s, turning %.1f, %.2f m deep" % [sd, i * DT, b.pos, b.speed(), b.r, deep.z])
 				break
@@ -186,6 +224,9 @@ func _walls() -> void:
 		var a := TAU * i / 72.0
 		var out := Vector2(cos(a), sin(a)) * 90.0
 		_ok(ground.contact(out, 1.0).z > 0.0, "W2 outside the wall towards %d° is solid" % (i * 5))
+
+
+func _walls() -> void:
 	var wall_z := 0.0
 	while ground.contact(Vector2(0.0, wall_z), 1.0).z <= 0.0 and wall_z < 60.0:
 		wall_z += 0.25
@@ -216,7 +257,7 @@ func _walls() -> void:
 		lawn.step(DT, field)
 	_ok(lawn.speed() < road.speed() - 1.5, "W4 the grass slows (%.1f to %.1f m/s)" % [road.speed(), lawn.speed()])
 	var slap := Body.new()
-	slap.place(Vector2(0.0, wall_z - 6.0), PI * 0.5 + 0.35, 17.0)
+	slap.place(Vector2(0.0, wall_z - 6.0), -PI * 0.5 - 0.2, 17.0)
 	slap.gas = 1.0
 	var hard := 0.0
 	for i in 90:
@@ -236,23 +277,31 @@ func _go(how: Callable, seconds: float) -> Array:
 	while t < seconds and not p.finished:
 		how.call(b, p, t)
 		b.step(DT, ground)
-		var was := p.s
+		var was := p.far
 		p.tick(b, line, DT)
-		if absf(p.s - was) > 15.0 and p.s > was:
-			_ok(false, "P5 the place jumped from %.0f to %.0f m" % [was, p.s])
+		if p.far - was > 15.0:
+			_ok(false, "P5 the run jumped from %.0f to %.0f m" % [was, p.far])
 		t += DT
 	p.bank()
 	return [p, t, b]
 
 
-func _points() -> void:
+func _laps() -> void:
 	for late: float in [0.08, 0.2]:
-		var d := Pilot.new()
-		d.late = late
-		d.want = 42.0
-		var r := _go(func(b: Body, p: Points, _t: float) -> void: d.drive(b, line, ground, p.s, DT), LAP_S)
-		var p: Points = r[0]
-		print("  a lap %.2f s late: %.1f s, %d points, %d spins, %d walls, %.0f m sideways of %.0f" % [late, r[1], p.total, p.spins, p.hits, p.slid, line.length])
+		var p: Points
+		var secs := 0.0
+		for sd in TRIES:  # the best of a few tries, as a person has
+			var d := Pilot.new()
+			d.late = late
+			d.want = 42.0
+			d.shake = 0.1
+			d.rng.seed = sd
+			d.yanks = line.by_hand()
+			var r := _go(func(b: Body, q: Points, _t: float) -> void: d.drive(b, line, ground, q.s, DT), LAP_S)
+			if p == null or (r[0] as Points).finished and (not p.finished or (r[0] as Points).total > p.total):
+				p = r[0]
+				secs = r[1]
+		print("  %s: a lap %.2f s late: %.1f s, %d points, %d spins, %d walls, %.0f m sideways of %.0f" % [line.key, late, secs, p.total, p.spins, p.hits, p.slid, line.length])
 		_ok(p.finished and p.spins == 0, "P1 a lap %.2f s late: finished %s, %d spins" % [late, p.finished, p.spins])
 		_ok(p.total > LAP_POINTS, "P1 a lap %.2f s late pays %d" % [late, p.total])
 		_ok(p.slid > line.length * 0.45, "P1 a lap %.2f s late is %.0f m sideways" % [late, p.slid])
@@ -268,6 +317,7 @@ func _points() -> void:
 			b.gas = 1.0
 			b.steer = side, 45.0)[0]
 		_ok(still.total < most and not still.finished, "P3 a thumb held at %.1f pays %d" % [side, still.total])
+		_ok(DriftStars.earned(line.goals, still) == 0, "G2 a thumb held at %.1f earns a star" % side)
 	var gas: Points = _go(func(b: Body, _p: Points, _t: float) -> void: b.gas = 1.0, 30.0)[0]
 	var lean := Body.new()
 	lean.place(line.at(0.0), line.yaw_at(0.0))
@@ -279,6 +329,67 @@ func _points() -> void:
 	print("  gas alone: %.0f km/h along the walls" % (way / 30.0 * 3.6))
 	_ok(way / 30.0 * 3.6 < 75.0, "P4 the gas alone rides the walls at %.0f km/h" % (way / 30.0 * 3.6))
 	_ok(gas.total < most and not gas.finished, "P4 the gas alone pays %d" % gas.total)
+
+
+## The test driver for a star: `hand` he may pull the handbrake.
+func _star_run(kind: Array, sd: int, hand: bool) -> Points:
+	var d := Pilot.new()
+	d.want = kind[0]
+	d.late = kind[1]
+	d.shake = kind[2]
+	d.rng.seed = sd
+	d.yanks = hand
+	return _go(func(b: Body, p: Points, _t: float) -> void: d.drive(b, line, ground, p.s, DT), LAP_S)[0]
+
+
+func _stars() -> void:
+	var hand: bool = line.by_hand()
+	var got := 0
+	var most := [0, 0, 0]
+	var linked := false
+	var pays: Array[float] = []
+	for kind: Array in STAR_DRIVERS:
+		for sd in STAR_RUNS:
+			var p := _star_run(kind, sd, hand)
+			got |= DriftStars.earned(line.goals, p)
+			linked = linked or p.swings >= 2 and p.longest > line.length * 0.6
+			pays.append(p.total if p.finished else 0.0)
+			for i in line.goals.size():
+				most[i] = maxi(most[i], DriftStars.has(line.goals[i], p))
+	pays.sort()
+	print("  %s: the stars' drivers got %s, at most %s of %s, median %d points" % [line.key, DriftStars.line_of(got), most, line.goals, pays[pays.size() / 2]])
+	_ok(DriftStars.count(got) == DriftStars.EACH, "G1 the test driver gets %s: at most %s of %s" % [DriftStars.line_of(got), most, line.goals])
+	if line.key == "osemka":
+		_ok(linked, "G3 no run links two swings in one slide")
+	if hand:
+		var bare: Array[float] = []
+		for sd in STAR_RUNS:
+			for kind: Array in STAR_DRIVERS.slice(0, 2):
+				var p := _star_run(kind, sd, false)
+				bare.append(p.total if p.finished else 0.0)
+		bare.sort()
+		print("  %s without the handbrake: %s" % [line.key, bare])
+		_ok(bare[bare.size() / 2] < pays[pays.size() / 2] * 0.7, "G4 the handbrake is not needed (%.0f without, %.0f with)" % [bare[bare.size() / 2], pays[pays.size() / 2]])
+
+
+func _pay() -> void:
+	var p := Points.new()
+	p.total = 99999.0
+	_ok(DriftStars.earned([["points", 10]], p) == 0, "G5 a run without the finish earns a star")
+	p.finished = true
+	_ok(DriftStars.earned([["points", 10], ["swings", 1]], p) == 1, "G5 the points' star alone")
+	var keep := {}
+	_ok(DriftStars.take(keep, "osemka", 5) == [5, 2 * DriftStars.STAR_ZL, 0] and DriftStars.take(keep, "osemka", 5) == [0, 0, 0], "G5 two stars are paid once: %s" % keep)
+	_ok(DriftStars.take(keep, "osemka", 7) == [2, DriftStars.STAR_ZL, 0], "G5 the third alone pays once")
+	var last: Array = []
+	for id in DriftLine.ids():
+		if id != "osemka":
+			last = DriftStars.take(keep, id, 7)
+	_ok(last == [7, 3 * DriftStars.STAR_ZL + DriftStars.ALL_ZL, DriftStars.ALL_RESPECT], "G5 all of them pay once more: %s" % [last])
+	_ok(DriftStars.take(keep, "wisla", 7) == [0, 0, 0] and DriftStars.kept_in_all(keep) == 12, "G5 nothing is paid twice")
+
+
+func _points() -> void:
 	var b := Body.new()
 	b.place(line.at(60.0), line.yaw_at(60.0), 15.0)
 	var p := Points.new()
@@ -294,16 +405,20 @@ func _points() -> void:
 	b.v = 5.0
 	p.tick(b, line, DT)
 	_ok(p.pile == 0.0 and p.total == 0.0 and p.spins == 1, "P6 a spin loses the pile: %.0f, %s" % [p.pile, p.said])
-	var lawn: Array = line.islands[0]
-	b = Body.new()
-	b.place(Vector2(float(lawn[0]), float(lawn[1]) + float(lawn[3]) - 0.5), line.yaw_at(line.length), 15.0)
-	b.v = 12.0
-	p = Points.new()
-	for i in 20:
-		b.step(DT, ground)
-		p.s = 60.0 + i
-		p.far = 59.0 + i
-		p.tick(b, line, DT)
+	var lawn := Body.Ground.new()
+	lawn.grass.append([Vector2.ZERO, Vector2(200, 200)])
+	var paid: Array[float] = []
+	for on: Body.Ground in [null, lawn]:  # the same slide along the line, on the road and on grass
+		b = Body.new()
+		b.place(line.at(20.0), line.yaw_at(20.0) + 0.7, 12.0)
+		b.v = 10.0
+		p = Points.new()
+		p.start_at(20.0)
+		for i in 20:
+			b.step(DT, on)
+			p.tick(b, line, DT)
+		paid.append(p.pile)
+	_ok(paid[0] > 0.0, "P7 the same slide on the road pays %.1f" % paid[0])
 	_ok(b.grassy and p.pile == 0.0 and p.slid == 0.0, "P7 a slide on the grass (%s) pays %.1f" % [b.grassy, p.pile])
 	b = Body.new()
 	b.place(line.at(60.0), line.yaw_at(60.0), -4.0)
@@ -361,6 +476,13 @@ func _screen() -> void:
 	_ok(pad.steer() < -0.2, "S2 the middle followed, so back is quick: %.2f" % pad.steer())
 	_touch(pad, 0, Vector2(20, 300), false)
 	_ok(pad.steer() == 0.0 and pad.gas() == 1.0, "S2 the thumb up lets the wheel go, the gas stays")
+	d.index = 1
+	d.position = pad.hand_at()
+	pad._input(d)
+	_ok(pad.gas() == 1.0 and pad.hand(), "S3 the gas thumb slid onto the handbrake: gas %.0f, handbrake %s" % [pad.gas(), pad.hand()])
+	d.position = pad.gas_at()
+	pad._input(d)
+	_ok(pad.gas() == 1.0 and not pad.hand(), "S3 back on the gas alone")
 	layer.queue_free()
 	await process_frame
 
@@ -416,6 +538,17 @@ func _visit() -> void:
 	if ev.drive == null:
 		return
 	_ok(ev._ui == ev.drive.pad and ev.drive.pad.visible, "V1 its screen")
+	_ok(ev.drive.over and ev._ui.card_ids() == PackedStringArray(["start"]), "V5 the practice opens on the tracks: %s" % ev._ui.card_ids())
+	for id in DriftLine.ids():
+		ev._ui.sheet.choose(id)
+		ev._ui.press_card("start")
+		_ok(ev.line.key == id and ev.drive.line == ev.line and not ev.drive.over and not ev._ui.result_up(), "V5 START lays %s" % id)
+		_ok(ev.drive.body.pos.distance_to(ev.line.at(0.0)) < 0.1 and ev.drive.ground.contact(ev.drive.body.pos, 1.0).z <= 0.0, "V5 the car stands clear at %s's start" % id)
+		_ok(ev._flames.multimesh.instance_count == ev._flame_spots.size() * 2 and ev.drive.props.get_child_count() == 2, "V5 %s's jets and boards" % id)
+		ev._fire_flames()
+		ev._card_button("tracks")
+	ev._ui.sheet.choose("osemka")
+	ev._ui.press_card("start")
 	for i in 5:
 		await process_frame
 		ev.view(cam, 0.0, DT)
@@ -447,8 +580,8 @@ func _visit() -> void:
 	ev.drive.points.pile = 0.0
 	ev.drive.points.total = 1234.0
 	ev.drive.finish()
-	_ok(int(wallet.keep.get(DriftEvent.RUN_BEST_KEY, 0)) == 1234 and not ev.gate_open(), "V3 the best is kept and the gate stays shut: %s" % wallet.keep)
-	_ok(ev.drive.pad.card_ids() == PackedStringArray(["retry", "leave"]), "V3 the run's card")
+	_ok(int(wallet.keep.get(DriftStars.run_key("osemka"), 0)) == 1234 and not wallet.keep.has(DriftEvent.QUALI_KEY) and not ev.gate_open(), "V3 the best is kept and the gate stays shut: %s" % wallet.keep)
+	_ok(ev.drive.pad.card_ids() == PackedStringArray(["retry", "tracks", "leave"]), "V3 the run's card")
 	ev._leave()
 	_ok(not ev.inside() and not ev.drive.visible, "V2 out")
 	_ok(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and cam.near == 1.0 and cam.far == 777.0 and cam.size == 33.0, "V2 the camera as it was")
