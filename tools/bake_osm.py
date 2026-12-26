@@ -758,6 +758,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
     import legia_ground
     print(legia_ground.apply(out))
+    # Aleje, Centralna to Marszałkowska (F 2026-12-26): yards, street finishes, parking and wider limes.
+    import aleje_ground
+    print(aleje_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
