@@ -34,14 +34,15 @@ night-to-morning light go. One pull request, about 2 agent-days, merged after th
 | # | Picture | Polish | English |
 | --- | --- | --- | --- |
 | 1 | The helicopter with a Tesło on a rope, the whole Palace and the towers behind it | Dzień dobry, Warszawo! Koło Pałacu leci Tesło. Na linie. | Good morning, Warsaw! A Tesło just flew past the Palace. On a rope. |
-| 2 | A family of boars on Plac Zamkowy, one looks into the lens; the column, the castle, the Old Town | Dziki wyszły na Starówkę. Zwiedzają bez przewodnika. | Wild boars in the Old Town. Sightseeing, no guide. |
-| 3 | Stadion Narodowy from the air, tyre smoke out of its open roof, the river behind | Nad Narodowym dym. Spokojnie, to tylko opony. | Smoke over the National Stadium. Relax, it's only tyres. |
-| 4 | The small red car at the Palm, two police cars behind it, low over the zebra | Pod Palmą policja goni małe czerwone auto. Podobno wiezie kebaba. | Police are chasing a small red car round the Palm. Witnesses mention a kebab. |
+| 2 | A family of boars on Plac Zamkowy, from above; the column, the castle's corner, the Old Town's houses | Dziki wyszły na Starówkę. Zwiedzają bez przewodnika. | Wild boars in the Old Town. Sightseeing, no guide. |
+| 3 | Stadion Narodowy from the air, a car drifting on the pitch, its smoke out of the open roof | Nad Narodowym dym. Spokojnie, to tylko opony. | Smoke over the National Stadium. Relax, it's only tyres. |
+| 4 | The small red car at the Palm, two police cars behind it, round the flower island | Pod Palmą policja goni małe czerwone auto. Podobno wiezie kebaba. | Police are chasing a small red car round the Palm. Witnesses mention a kebab. |
 | 5 | The real street (the landing) | A to małe czerwone auto? Stoi na Marszałkowskiej. Miłego dnia! | And that small red car? It's on Marszałkowska. Have a nice day! |
 
 F on the first storyboard: "not the strongest scenes", and "there has to be a beautiful angle on recognizable things". So every
-picture has a place all of Warsaw knows, from a low camera with perspective (not the driving view), in one morning light
-(about 07:20, September). The subject is a layer of its own: it moves over the background, which moves less.
+picture has a place all of Warsaw knows, from the game's own camera angle
+(30 degrees from above, no perspective), in morning light. The first set was taken low over the ground; F doubted showing a view
+the game doesn't have, so it was retaken. Animals and cars are drawn 2 to 5 times larger to read at this height. The subject is a layer of its own: it moves over the background, which moves less.
 
 ## Changes after the critique
 
