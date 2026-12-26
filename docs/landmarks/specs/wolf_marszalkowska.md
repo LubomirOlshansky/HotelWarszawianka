@@ -41,10 +41,10 @@ Medium grey felt and metal edging. A dark rectangular glass field is split into 
 
 | part | colour | material |
 | --- | --- | --- |
-| podium shell and spandrels | charcoal grey #45484a | M_STONE |
+| podium shell and spandrels | charcoal grey #5f6b78 | M_STONE |
 | silver fins | pale grey #c6cacc | M_STONE |
 | vision glass | dark neutral grey #30363b | M_PANE |
-| upper cladding and louvres | slate cladding #5a6067 and neutral grey #898c8c | M_STONE |
+| upper cladding and louvres | slate cladding #66717e and neutral grey #898c8c | M_STONE |
 | felt, walk and planting | grey #696d6e, pale grey paving and subdued greens | M_STONE |
 
 ## Ground

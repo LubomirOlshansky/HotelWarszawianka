@@ -1508,6 +1508,7 @@ func _find_street_fronts() -> void:
 			_add_site(key, zone)
 			if not sites.is_empty() and sites[-1]["key"] == key:
 				sites[-1]["parts"] = parts
+				sites[-1]["probes"] = house.get("probes", [])
 				sites[-1]["look"] = _sf_look(house["look"])
 				sites[-1]["quiet"] = true
 				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)

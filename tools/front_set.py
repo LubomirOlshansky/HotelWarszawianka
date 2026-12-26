@@ -412,27 +412,37 @@ def lod2_houses() -> list:
     return out
 
 
+def named_points(h: dict) -> list:
+    """The points outside its outlines where a set house still takes the old one: its probes, and the circles
+    fronts.gd puts by itself on each part's vertex mean and box centre."""
+    points = [tuple(at) for at in h.get("probes", [])]
+    for part in h["parts"]:
+        xs, zs = part["p"][0::2], part["p"][1::2]
+        points.append((sum(xs) / len(xs), sum(zs) / len(zs)))
+        points.append(((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2))
+    return points
+
+
 def cmd_old(args: dict) -> int:
     paths = [set_path(args["set"])] if args.get("set") else sorted(OUT.glob("*.json"))
     old = lod2_houses()
     left = 0
     for path in paths:
         doc = json.loads(path.read_text())
-        rings = [(h, list(zip(q["p"][0::2], q["p"][1::2]))) for h in doc["houses"] for q in h["parts"]]
+        houses = [(h, [list(zip(q["p"][0::2], q["p"][1::2])) for q in h["parts"]], named_points(h)) for h in doc["houses"]]
         for centre, triangles, total_area in old:
-            if any(inside(ring, *centre) for _, ring in rings) or any(
+            near = [row for row in houses if math.dist(row[1][0][0], centre) < 110]
+            if any(inside(ring, *centre) for _, rings, _ in near for ring in rings) or any(
                     max(abs(centre[0] - at[0]), abs(centre[1] - at[1])) < PROBE_HALF
-                    for h, _ in rings for at in h.get("probes", [])):
+                    for _, _, points in near for at in points):
                 continue
-            for h, ring in rings:
-                if abs(ring[0][0] - centre[0]) > 80 or abs(ring[0][1] - centre[1]) > 80:
-                    continue
-                areas = [area for x, z, area in triangles if inside(ring, x, z)]
-                if len(areas) < 0.4 * len(triangles):
-                    continue
-                # Small wall triangles can outnumber a neighboring garage's entire roof.
-                share = sum(areas) / total_area
-                if share < 0.4:
+            for h, rings, _ in near:
+                # The share is the whole house's: a court splits it into parts that each hold a little
+                # (Nowogrodzka 8106 stood under its old yellow copy, 2026-12-26). It is counted in roof
+                # area only: the wall triangles lie on the outline and fall on either side of it. Below 0.6 it
+                # is a neighbour's garage or wing that shares the run.
+                share = sum(area for x, z, area in triangles if any(inside(ring, x, z) for ring in rings)) / total_area
+                if share < 0.6:
                     continue
                 left += 1
                 at = [round(centre[0], 1), round(centre[1], 1)]

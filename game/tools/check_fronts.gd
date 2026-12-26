@@ -13,7 +13,8 @@ extends SceneTree
 ##     counts, which must all be 0 (there is no ratchet: a house the pipeline writes is new);
 ##   - COVER: the plain map house under each part is hidden (keeps_building false, a LoD2 run's box
 ##     centre replaced) even when the outline is concave and its centre falls outside it (the
-##     z-fight on Jagiellońska 1757, 2026-12-06), and no other map building's centre is taken;
+##     z-fight on Jagiellońska 1757, 2026-12-06), no other map building's centre is taken, and no
+##     wall-thin old part is left standing on the new front;
 ##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
 ##     and hold.
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
@@ -27,6 +28,9 @@ const OUT_PLAN := 1.6
 const OVER_TOP := 2.9    ## a plant room (2.6) and its lip over the tallest roof
 const INSIDE := 0.4      ## the probe points stand this far inside a wall
 const STEP := 1.2        ## the probe grid along a wall and up it
+const STRIP_TALL := 10.0   ## a map part taller than this and thinner than STRIP_THICK on a front hides it
+const STRIP_THICK := 1.2
+const STRIP_AROUND := 20.0 ## its outline is at least this long: a small filler between two houses hides nothing
 const CELL := 2.0        ## the triangle grid's cell (plan)
 const RAYS := [Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.866, -0.5)]   ## (out, up) of each ray, unit
 
@@ -266,6 +270,10 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 		var p: Array = bld["p"]
 		if p.size() < 6 or own.has(str(p.slice(0, 4))):
 			continue
+		if float(bld.get("h", 0.0)) > STRIP_TALL and _is_strip(_pts(p), outlines, zone_box):
+			if marks.keeps_building(bld):
+				problems.append("%s: a thin old map part at %s (h %.1f) still stands on the new front: name its centre in \"probes\"" % [key, marks._centre(_pts(p)), float(bld["h"])])
+			continue
 		var c: Vector2 = marks._centre(_pts(p))
 		if not zone_box.grow(1.0).has_point(c):
 			continue
@@ -276,10 +284,49 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 				break
 		if in_house or _wing_of(outlines[0], _pts(p)):
 			continue
+		# A bay hung on this front, or a wall-thin step of it, may be named in "probes" on purpose.
+		if (float(bld.get("mh", 0.0)) > 2.0 or _is_strip(_pts(p), outlines, zone_box)) and _named(c, s):
+			continue
 		for z: PackedVector2Array in s["zone"]:
 			if Geometry2D.is_point_in_polygon(c, z):
 				problems.append("%s: takes the map building centred at %s, which stands outside the house" % [key, c.round()])
 				break
+
+
+## True when the set names this point on purpose (a house's "probes").
+func _named(c: Vector2, s: Dictionary) -> bool:
+	for at: Array in s.get("probes", []):
+		if c.distance_to(Vector2(at[0], at[1])) < 0.65:
+			return true
+	return false
+
+
+## True for a wall-thin map part (a bay or a step in the front that OSM draws on its own) lying on this
+## house's outline. Its centre falls outside the house, so the map keeps it, and its plain wall hides the
+## new front (Nowogrodzka 8106 and 8165, 2026-12-26).
+func _is_strip(poly: PackedVector2Array, outlines: Array[PackedVector2Array], near: Rect2) -> bool:
+	if not near.grow(STRIP_THICK).has_point(poly[0]):
+		return false
+	var area := 0.0
+	var around := 0.0
+	for i in poly.size():
+		var b := poly[(i + 1) % poly.size()]
+		area += poly[i].cross(b) * 0.5
+		around += poly[i].distance_to(b)
+	if around < STRIP_AROUND or 2.0 * absf(area) / around > STRIP_THICK:
+		return false
+	var touching := 0
+	for q in poly:
+		for o in outlines:
+			var on := Geometry2D.is_point_in_polygon(q, o)
+			for i in o.size():
+				if on:
+					break
+				on = q.distance_to(Geometry2D.get_closest_point_to_segment(q, o[i], o[(i + 1) % o.size()])) < 0.35
+			if on:
+				touching += 1
+				break
+	return touching * 5 >= poly.size() * 2
 
 
 ## Probe points 0.4 m inside every wall, on a grid up to just under the eave, each seen from

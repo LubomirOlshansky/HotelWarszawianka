@@ -70,6 +70,13 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_wall(_o, end, bottom, top, _b, wall)
 		kit_curtain(0.16, width - 0.16, foot + float(curtain[1]), top - float(curtain[2]),
 				float(curtain[0]), float(look["floor"]), Color(curtain[3]), Color(curtain[4]), look["frame"])
+		if curtain.size() > 5:
+			# Broad pale uprights: a sixth number is their width.
+			kit_face(0.08)
+			var bays := maxi(1, roundi((width - 0.32) / float(curtain[0])))
+			kit_lesenes(0.16, width - 0.16, foot + float(curtain[1]), top - float(curtain[2]), bays + 1,
+					look["frame"], float(curtain[5]))
+			kit_face(0.0)
 		return true
 	if profile.has("yard") or (profile.is_empty() and look.has("yard")):
 		_wall(_o, end, bottom, top, _b, wall)

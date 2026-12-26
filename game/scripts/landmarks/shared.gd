@@ -752,7 +752,7 @@ func paint_zones() -> Array:
 
 ## The Aleje offices' wall colours also supply their far skyline proxies.
 const ALEJE_OFFICE_WALLS := {
-	"wolf_marszalkowska": Color("#45484a"),
+	"wolf_marszalkowska": Color("#5f6b78"),
 	"pko_marszalkowska": Color("#c5c6c2"),
 }
 

@@ -5503,12 +5503,6 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
-**Yards behind Aleje (2026-12-26).** Version 2 of `tools/aleje_ground.py` lays the courts and
-passages from Centralna to Marszałkowska. It gives Poznańska dark setts and replaces three obsolete
-construction fills with two paved yards and a lawn. It keeps 279 street cars and 55 wider limes
-from version 1. The changes since version 1 are 145 parked cars, 9 trees, 38 surfaces and a net 184
-markings. `tools/check_map_data.py` records the counts. The lot and sector bakes follow the ground pass.
-
 **Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
 road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
 between two OSM ways: 377 places. Lanes that go on are paired through the graph's links, their lines run
