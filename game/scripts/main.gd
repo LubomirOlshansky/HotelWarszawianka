@@ -167,7 +167,7 @@ const Tour := preload("res://scripts/tour.gd")
 ## "Bitok po 200", Stas's hidden shisha night (shisha.gd, F 2026-11-08, redone 2026-12-11), and the
 ## lounge upstairs at Emilii Plater 53 (lounge.gd).
 const Shisha := preload("res://scripts/shisha.gd")
-const Lounge := preload("res://scripts/lounge.gd")
+const LOUNGE := "res://scripts/lounge.gd"  ## loaded as it first opens, not with the game: check_load_memory.gd
 ## "Padel na Desce", the arcade padel match at WTS DESKA's court (padel_match.gd, padel_sim.gd),
 ## played when the friend's "Czwarty" call (trend_job.gd) arrives on time.
 const PadelDoor := preload("res://scripts/padel_door.gd")
@@ -531,7 +531,7 @@ var kino_tour: Tour
 ## --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
 ## --shisha-log.
 var shisha: Shisha
-var lounge: Lounge
+var lounge: Node  ## lounge.gd
 ## The arcade padel match (padel_match.gd): --padel-match[=HOUR] (straight onto the court, it plays
 ## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log, --padel-3d (the
 ## choice of pixel or 3D at every court; with --padel-match straight onto the 3D one).
@@ -3454,7 +3454,7 @@ func _on_club_left() -> void:
 ## waiting at the kerb, the camera on the room.
 func _enter_lounge(votes: Dictionary, auto_play := false) -> void:
 	if lounge == null:
-		lounge = Lounge.new()
+		lounge = (load(LOUNGE) as GDScript).new()
 		lounge.name = "Lounge"
 		lounge.hud = hud
 		lounge.sfx = sfx
@@ -4754,6 +4754,7 @@ func _fill_map_list(entries: Array) -> void:
 		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro, f["jobs"])
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
+		f["opening"] = tajny.poster_facts() if tajny != null else {}
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()
@@ -5030,13 +5031,7 @@ func _on_quest_picked(e: Dictionary) -> void:
 				rivals.night_now.call()
 		"story":
 			# A refused CALL leaves the tracked place in the save.
-			var id := str(e.get("story", ""))
-			var replaying := stories.admitted(id, true)
-			if stories.start(id):
-				if not replaying:
-					quest_pin = {}
-			else:
-				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
+			PlayStart.story(self, str(e.get("story", "")), stories.start)
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
 		_:

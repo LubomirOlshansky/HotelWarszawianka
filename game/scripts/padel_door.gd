@@ -13,7 +13,7 @@ signal done(games_us: int, games_them: int, stats: Dictionary)
 signal covered(on: bool)
 
 const Release := preload("res://scripts/release.gd")  # flags only in a debug run (check_dev_flags)
-const PadelMatch := preload("res://scripts/padel_match.gd")
+const PIXEL_MATCH := "res://scripts/padel_match.gd"  ## loaded as it first opens, not with the game: check_load_memory.gd
 const Pairs := preload("res://scripts/padel_pairs.gd")
 const Pick := preload("res://scripts/padel_pick.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -77,7 +77,7 @@ var _first_play := 0
 var _render_windows := {}
 var _first_draw_pending := false
 
-var pixel: PadelMatch
+var pixel: Node  ## padel_match.gd
 var court: CanvasLayer
 var pick: Pick
 var _info := {}
@@ -155,7 +155,7 @@ func _on_picked(mode: StringName) -> void:
 ## a closed app left, with its pair and kind) go straight onto the court.
 func _play_pixel(open := {}) -> void:
 	if pixel == null:
-		pixel = PadelMatch.new()
+		pixel = (load(PIXEL_MATCH) as GDScript).new()
 		pixel.name = "PadelMatch"
 		pixel.hud = hud
 		pixel.radio = radio

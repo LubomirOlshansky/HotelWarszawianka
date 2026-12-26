@@ -253,6 +253,9 @@
 # game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
 # Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
 # scene, ~6 s. `drift-run` (full set only) plays the practice in the whole game with the decent bot.
+# `drift-free` (2026-12-26) runs game/tools/check_drift_free.gd: the car the player steers (the feel as ranges, the
+# walls, the points, the thumbs, the visit), ~25 s; `drift-free-run` (full set only) drives a lap of it in the whole
+# game (--drift=free:bot, the prebuilt city) and waits for its `free run` line.
 # PR 3, the side quest (2026-11-27): `drift-event` runs game/tools/check_drift_event.gd: the final's
 # tandem (T: the gap, BLISKO, KONTAKT, no passing, his chase's cap, PREZENT!, shallow pulls away and deep
 # is caught, the finals by skill, the cut) and the event on stand-ins (E1-E7: the gate, the call and the
@@ -2329,6 +2332,7 @@ for s in $want; do
 		# One four-seed v2 smoke for each level and pilot, plus paired Drift challengers.
 		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
+		drift-free) check drift-free '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Do świtu: the vampire game in Smoła, its track, look and words, and the club round it.
 		dawn) check dawn '^check_dawn:' --script res://tools/check_dawn.gd ;;
@@ -2589,6 +2593,7 @@ for s in $want; do
 		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
+		drift-free-run) skip_prebuilt "run: drift-free" || game drift-free 4500 '^drift: free run:' --drift=free:bot --prebuilt ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
 		dawn-run) game dawn 12000 '^dawn: paid 120' --dawn --dawn-bot=perfect --dawn-log ;;
 		shisha-run) STRICT_OUTCOME=1 game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
