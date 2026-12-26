@@ -480,6 +480,8 @@ var mlask_kebab := false
 ## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
 ## the race back to Kemal's on; =0: off, even with the setting on.
 var tajny_flag := ""
+## --tasting2: the test version of the tasting at the Palm, whatever DEV → "Degustacja 2.0" says.
+var tasting2 := false
 var start_kebab := -1
 ## Loop jobs-2: --courier-race[=N] (kebab order N, default 0, with the courier's challenge forced).
 var courier_race := false
@@ -1580,6 +1582,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--mlask-kebab":
 			mlask_kebab = true
 			trend_log = true
+		elif arg == "--tasting2":
+			tasting2 = true
 		elif arg == "--tajny" or arg.begins_with("--tajny="):
 			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"
 		elif arg == "--zajac":
