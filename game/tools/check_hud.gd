@@ -2742,6 +2742,27 @@ func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	fm._fit()
 
 
+## Nothing of the roof screen leaves the safe area, lies on another part or is too small for a finger; no word is cut.
+func _check_roof_screen(g: Node, where: String, pt: float, safe: Rect2) -> void:
+	var rs: Dictionary = g.card.ui_rects()
+	for k: String in rs:
+		if not safe.grow(0.5).encloses(rs[k]):
+			problems.append("%s: %s is outside the safe area (%s of %s)" % [where, k, _pts(rs[k], pt), _pts(safe, pt)])
+		if not k in ["card", "mirek", "purse"]:
+			_check_touch("%s %s" % [where, k], rs[k], pt, safe)
+		for other: String in rs:
+			if other > k and not "card" in [k, other] and (rs[k] as Rect2).intersection(rs[other]).get_area() > pt * pt:
+				problems.append("%s: %s overlaps %s" % [where, k, other])
+	if (rs["mirek"] as Rect2).intersects(rs["card"]):
+		problems.append("%s: Mirek's words lie on the tray" % where)
+	_check_fonts(g.card._roof, where, pt)
+	for l: Label in g.card._roof.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			if wide > l.size.x + 1.0:
+				problems.append("%s: \"%s\" is cut (%.0f of %.0f px)" % [where, l.text, wide, l.size.x])
+
+
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
@@ -2798,6 +2819,23 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	var car_x: float = fm.to_screen(fm.car).x
 	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: the car is under the sheet" % where)
+	# While Mirek's gift waits (garage.gd), MY CAR says so from the map's first look on, left of the posters.
+	var lang_was := Lang.code
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		fm.my_car_gift = func() -> Array: return ["coś na dach, gratis", "something for your roof, free"]
+		var gs: Dictionary = fm.rects()
+		if not gs.has("my_car") or not str(fm._car_btn.text).contains(" · "):
+			problems.append("%s: MY CAR does not say that the gift waits (%s)" % [where, code])
+			continue
+		_check_touch("%s MY CAR with the gift (%s)" % [where, code], gs["my_car"], pt, safe)
+		for k: String in gs:
+			if k != "my_car" and (gs[k] as Rect2).intersects(gs["my_car"]):
+				problems.append("%s: MY CAR with the gift and %s overlap (%s)" % [where, k, code])
+	Lang.set_code(lang_was)
+	fm.my_car_gift = Callable()
+	if fm.rects().has("my_car"):
+		problems.append("%s: MY CAR stays beside the posters without a gift" % where)
 	# Another card.
 	var at := -1
 	for i in fm._play.offers.size():
@@ -3691,6 +3729,28 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		problems.append("%s MOJE AUTO: a buy is not held for the workshop (%s)" % [tag, act.disabled])
 	if not g.card.stage.visible or g.card.stage.mode != "mine":
 		problems.append("%s MOJE AUTO: the stage is not up in its own mode" % tag)
+	g.close_card()
+	# Mirek's roof screen (garage_roof.gd) in both languages: from the street with his gift, with no money
+	# and after, and at the workshop with its way on to the shop.
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		g.card.queue_free()
+		g.card = null
+		w.tune = {}
+		w.keep.erase(g.GIFT)
+		w.keep.erase(g.INVITE)
+		w.zl = 130
+		g.earn_gift()
+		for how: String in ["remote", "garage"]:
+			g.open_card(g.GarageCard.ROOF, how)
+			for id: String in ["roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]:
+				g.card._roof.picked.emit(id)
+				await process_frame
+				await process_frame
+				_check_roof_screen(g, "%s roof screen %s %s (%s)" % [tag, how, id, code], pt, safe)
+				states += 1
+			g.close_card()
+	Lang.set_code(lang_was)
 	g.close_card()
 	g.card.queue_free()
 	g.queue_free()

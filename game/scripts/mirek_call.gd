@@ -114,6 +114,13 @@ func _idle_tick(dt: float) -> void:
 		_offer()
 
 
+## Up in the helicopter the car is not there to show: the card goes, and comes again on the ground.
+func _tick(_dt: float) -> void:
+	if phase == Phase.OFFER and vehicle.is_valid() and bool(vehicle.call()[2]):
+		_hide_own_card()
+		withdraw()
+
+
 func _offer_card() -> Dictionary:
 	var yes := garage.line("invite_yes")
 	var no := garage.line("invite_later")

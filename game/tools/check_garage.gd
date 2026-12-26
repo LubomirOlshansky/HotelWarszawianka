@@ -480,6 +480,12 @@ func _check_invite() -> void:
 	hud.hide_card()
 	_pass_time(m, MirekCall.SETTLE + 1.0)
 	_expect("invite: then he asks again", int(m.phase), int(m.Phase.OFFER))
+	why.append("in the air")
+	_pass_time(m, 0.2)
+	_expect("invite: taking off puts the card away, unanswered", m.idle() and hud.card == "" and m.pending(), true)
+	why.resize(1)
+	_pass_time(m, MirekCall.SETTLE + 1.0)
+	_expect("invite: back on the ground he asks again", int(m.phase), int(m.Phase.OFFER))
 	# Unread: once more after call_cool, then never.
 	_pass_time(m, m.card_life + 0.5)
 	_expect("invite: unread, it is not an answer", m.idle() and m.pending(), true)
