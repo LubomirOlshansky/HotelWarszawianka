@@ -33,15 +33,15 @@ night-to-morning light go. One pull request, about 2 agent-days, merged after th
 
 | # | Picture | Polish | English |
 | --- | --- | --- | --- |
-| 1 | The helicopter with a Tesło on a rope, the whole Palace and the towers behind it | Dzień dobry, Warszawo! Koło Pałacu leci Tesło. Na linie. | Good morning, Warsaw! There's a Tesło flying past the Palace. On a rope. |
-| 2 | A family of boars on Plac Defilad, one looks into the lens, the Palace over them | W centrum znowu dziki. Proszą nie trąbić. | Wild boars downtown again. They ask you not to honk. |
-| 3 | A rally car sideways on Karowa, smoke, the crowd along the curved houses | Na Karowej rajd. Wszyscy bokiem. Tylko korek stoi prosto. | Rally on Karowa. Everyone's going sideways. Except the traffic jam. |
-| 4 | The small red car at the Palm, two police cars behind it | Pod Palmą policja goni małe czerwone auto. Podobno wiezie kebaba. | At the Palm, police are chasing a small red car. Word is, it's carrying a kebab. |
+| 1 | The helicopter with a Tesło on a rope, the whole Palace and the towers behind it | Dzień dobry, Warszawo! Koło Pałacu leci Tesło. Na linie. | Good morning, Warsaw! A Tesło just flew past the Palace. On a rope. |
+| 2 | A family of boars on Plac Zamkowy, one looks into the lens; the column, the castle, the Old Town | Dziki wyszły na Starówkę. Zwiedzają bez przewodnika. | Wild boars in the Old Town. Sightseeing, no guide. |
+| 3 | Stadion Narodowy from the air, tyre smoke out of its open roof, the river behind | Nad Narodowym dym. Spokojnie, to tylko opony. | Smoke over the National Stadium. Relax, it's only tyres. |
+| 4 | The small red car at the Palm, two police cars behind it, low over the zebra | Pod Palmą policja goni małe czerwone auto. Podobno wiezie kebaba. | Police are chasing a small red car round the Palm. Witnesses mention a kebab. |
 | 5 | The real street (the landing) | A to małe czerwone auto? Stoi na Marszałkowskiej. Miłego dnia! | And that small red car? It's on Marszałkowska. Have a nice day! |
 
 F on the first storyboard: "not the strongest scenes", and "there has to be a beautiful angle on recognizable things". So every
 picture has a place all of Warsaw knows, from a low camera with perspective (not the driving view), in one morning light
-(08:20, September). The subject is a layer of its own: it moves over the background, which moves less.
+(about 07:20, September). The subject is a layer of its own: it moves over the background, which moves less.
 
 ## Changes after the critique
 
@@ -53,6 +53,12 @@ picture has a place all of Warsaw knows, from a low camera with perspective (not
 - The landing is `fly_in` (as on every later launch) from an 80 to 100 m view with the caption. Only `wake` and `WAKE_KEYS` go; SUNRISE stays, the daily golden hour uses it.
 - `launch_mark.gd` records the item, so a start that is lost during the news shows where.
 - Target: half of new players hear item 3; the first delivery does not fall below 22 of 29. An A56 run comes before players.
+
+## Changes after the critique of the pictures
+
+The first set had the Palace twice, a Karowa nobody would recognise, grey light, words over the Palm and a chase that looked parked. F also asked for
+Narodowy. So: the Palace only in the first picture, the boars on Plac Zamkowy, the stadium instead of Karowa, sunrise light, a lower and closer
+chase, and the tips of the wait stand where the words stood, not over the cars.
 
 ## Step two, its own pull request: later starts
 
@@ -71,7 +77,7 @@ the same one twice in a row; no voice, a tap starts the game as today. The pictu
   script is loaded by name (as `SFX`).
 - No sound bus exists before `sfx.gd setup_buses` in main's build. Assumed: a player on Master plays on when buses are added. Checked in the first run.
 - `first10.gd prepare_career` writes `save.cfg` before the city is built, so a missing save is no proof of a first launch: hence the mark.
-- `rally.gd FOR_ALL` is true on main since #2137; the rally opens after chapter 1, boars roam from the start, the helicopter rescue is Bartek's call.
+- Boars roam from the start, the helicopter rescue is Bartek's call.
 - `first10.begin`, the HUD, the save's note and the quality governor wait for `_opening_on` (`main.gd`), which the landing keeps.
 
 ## The parts of the one pull request
@@ -83,7 +89,7 @@ the same one twice in a row; no voice, a tap starts the game as today. The pictu
 3. **Landing**: `camera_shots.gd fly_in` with its own size and the caption; `open_view`, `OPEN_KEYS`, `tod.wake`, `WAKE_KEYS` and `opening_line.ogg` are deleted.
    `opening_audio.gd` plays the last line in the game's language.
 4. **Statistics**: `news` {i, id, how: watched, tapped, skip, start; ms, lang}, sent once the city is built (`play_stats.gd`, docs/STATS.md).
-5. **Guards**: new `check_news.gd` (each item has both languages, its picture and sound; cues rise inside the file; the rally item needs FOR_ALL; taps, SKIP, the bar, a language change, load
+5. **Guards**: new `check_news.gd` (each item has both languages, its picture and sound; cues rise inside the file; taps, SKIP, the bar, a language change, load
    ending in each item, a freeze longer than an item; not due with a save; nothing left in memory). `check_opening` for the landing; `check_boot`, `check_stats`, `check_game_time` follow.
 6. **Sound and pictures**: the voice "Around Warsaw radio announcer" (ElevenLabs, the one of today's line), under it a quiet bed of our own; pictures shot from the game without the HUD.
 7. **A phone check**: how often the movement stops on the A56 (docs/phone-check).

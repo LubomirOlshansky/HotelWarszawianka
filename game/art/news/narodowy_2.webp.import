@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxgwyihd2hvmq"
-path="res://.godot/imported/rally_1.webp-83ff65eccefc78c94767f28247af04f0.ctex"
+uid="uid://dwm77bgl51to6"
+path="res://.godot/imported/narodowy_2.webp-5dd693a3b28e2b0b04dee1d95f914dc6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/news/rally_1.webp"
-dest_files=["res://.godot/imported/rally_1.webp-83ff65eccefc78c94767f28247af04f0.ctex"]
+source_file="res://art/news/narodowy_2.webp"
+dest_files=["res://.godot/imported/narodowy_2.webp-5dd693a3b28e2b0b04dee1d95f914dc6.ctex"]
 
 [params]
 

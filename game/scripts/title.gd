@@ -382,6 +382,9 @@ func _layout() -> void:
 		news.set("safe", _safe)
 		news.set("top_right", lang_bottom + 10.0 * pt)
 		news.call("layout")
+		# Over the news' last picture the tips stand where its words stood: in their own place they lay on the cars.
+		_card.position = Vector2(_safe.end.x - _card.size.x, lang_bottom + 10.0 * pt)
+		_card.set_meta("y0", _card.position.y)
 
 
 # --- the morning news --------------------------------------------------------------------------
@@ -423,7 +426,8 @@ func _exit_tree() -> void:
 
 
 func _news_over() -> void:
-	_tip_t = 0.0  # the tips begin over the last picture
+	_tip_t = -0.6  # the tips begin over the last picture, once its words have faded
+	_layout()
 	_set_prompt()
 
 
