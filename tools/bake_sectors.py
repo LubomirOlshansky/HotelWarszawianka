@@ -510,7 +510,9 @@ SITE_AREAS = [
     (-2700.0, 560.0, -2655.0, 650.0),       # The Warsaw HUB's towers (landmarks.gd TOWERS "at")
     (-2723.0, 487.0, -2689.0, 538.0),       # and its round-ended hotel tower (TOWERS crowne "at")
     (-3085.0, 690.0, -2745.0, 915.0),       # Wola's 19. Dzielnica estate (wola.gd D19_ESTATE's box)
-    (-2797.0, 647.0, -2722.0, 707.0),       # and its house H03 (wola.gd D19_ESTATE_NE's box)
+    # wola_d19_east: the three houses west of the lawn, and H03 in the north-east ring.
+    (-2879.0, 690.0, -2768.5, 881.0),
+    (-2797.0, 647.0, -2722.0, 707.0),
     (-2992.0, 892.0, -2935.0, 926.0),       # kolejowa43: Kolejowa 43, southern wing of 19. Dzielnica (wola.gd)
     (-2884.0, 526.0, -2738.0, 656.0),       # and Asbud's Towarowa Towers quarter (ASBUD_ZONE's box)
     (-2795.0, 805.0, -2465.0, 1000.0),  # Stacja Muzeum, its sidings and Nocny Targ

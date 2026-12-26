@@ -84,6 +84,19 @@ def side_pairs(key, spec, shots):
     for r in rows:
         cell = {k: (r[j].strip() if j < len(r) else "") for k, j in idx.items()}
         photos = [f for f in check_spec.PHOTO.findall(cell["photo"]) if "3dtiles" not in f]
+        station = check_spec.STREET_STATION.fullmatch(cell["photo"])
+        if station:
+            folder, position = station.groups()
+            sources = os.path.join(ROOT, folder, "SOURCES.md")
+            if os.path.isfile(sources):
+                with open(sources, encoding="utf-8") as catalogue:
+                    for line in catalogue:
+                        entry = re.match(r"^- `street/([\w.-]+)\x60:", line)
+                        if entry and f"camera at {position}," in line:
+                            photos.append(folder + entry[1])
+                            break
+            if not photos:
+                print(f"refs_compare: side {cell['side']}: no local photo at {position} in {folder}")
         if not photos or not cell["view"].isdigit():
             continue
         photo = os.path.join(ROOT, photos[0])

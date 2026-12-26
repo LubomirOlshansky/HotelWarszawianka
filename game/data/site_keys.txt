@@ -473,6 +473,7 @@ cyfryzacja
 cyryla_metodego_4
 czapski
 d19
+d19_east # wola_d19_east
 defilad_ramp
 dekalog_estate
 deloitte_house
