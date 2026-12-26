@@ -58,7 +58,7 @@ He speaks at the stops by voice line; no card covers the picture before the end.
 | --- | --- | --- |
 | Frascati | Tu Burrito mieszkał. Albo jego dentysta. Źródła są podzielone. | Burrito lived here. Or his dentist did. Sources differ. |
 | Trzech Krzyży | Burrito stał tu godzinę i nic nie powiedział. Najlepszy koncert w moim życiu. | Burrito stood here for an hour and said nothing. Best concert of my life. |
-| Giganci | Ci czterej trzymają balkon od 1904. Ja trzymam kciuki. Naprzeciwko apteka, na wypadek uczuć. | These four have held that balcony since 1904. I hold my thumbs. Pharmacy opposite, in case of feelings. |
+| Giganci | Ci czterej trzymają balkon od 1904. Ja trzymam kciuki. Naprzeciwko apteka, na wypadek uczuć. | These four have held that balcony since 1904. I just hold my breath. Pharmacy opposite, in case of feelings. |
 | Mokotowska | Druga. Widziałeś, jak mrugnęła? | Second one. Did you see it blink? |
 | Zbawiciela | Jedno kółko to pomyłka. Dwa to klimat. | One lap is a mistake. Two is a mood. |
 | Konstytucji | Ja je zapalam wzrokiem. Patrz. …Moment. | I light them by looking. Watch. …One moment. |
@@ -87,7 +87,7 @@ the lamps make it a story: he says from the first minute that they go out for hi
 
 ## Rules for both parts
 
-Nothing here writes a setting except the KEEP button. Every way out goes through `_ended`. No model, no map change, no shader. Texts PL and EN by `warsaw-tone`; no real title or line of a song.
+Nothing here writes a setting. Every way out goes through `_ended`. No model, no map change, no shader. Texts PL and EN by `warsaw-tone`; no real title or line of a song.
 Open pull requests that touch the same owners (#2174 invites, #2176 start circles, #2175 phone, #2179 bus, #1493 rain look) land first.
 
 ## Part 1: the drive in the mood (2 days)
