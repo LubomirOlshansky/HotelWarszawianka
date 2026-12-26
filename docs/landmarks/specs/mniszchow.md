@@ -60,7 +60,7 @@ Grey sheet metal covers the two pediments and the stepped attic.
 ## 5. Colour and material
 
 From the sunlit dir151 views, keep the plaster warm off-white `#ded9c9`, with bright
-white frames and columns `#fffdf7` and a clay accent `#c45c39`. Cool grey sills and
+white frames and columns `#fffdf7` and a clay accent `#b7604b`. Cool grey sills and
 `PAL_IRON` rails separate the white joinery from the wall. The door is burnt orange
 against `PAL_OAK`. Roof metal uses `PAL_ROOF_GREY` and `PAL_ROOF_DARK`.
 Use the shared stone, pane and lamp codes throughout.

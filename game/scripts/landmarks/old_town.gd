@@ -12005,7 +12005,7 @@ const MN_AXIS := Vector2(35.5, -18.4)
 # Sunlit plaster, joinery, clay and door panels in the dir151 approach photos.
 const MN_WALL := Color("#ded9c9")
 const MN_WHITE := Color("#fffdf7")
-const MN_CLAY := Color("#c45c39")
+const MN_CLAY := Color("#b7604b")
 const MN_OAK := Color("#b35a2e")
 
 

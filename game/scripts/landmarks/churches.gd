@@ -2204,7 +2204,7 @@ const RF_TOWER := 3.25
 # h315 and h045: the tower reads cooler than the warm plaster even on the sunlit side.
 const RF_WHITE := Color("#faf9f4")
 const RF_STONE := Color("#e3e5e4")
-const RF_SLATE := Color("#52647b")
+const RF_SLATE := Color("#8492a3")
 const RF_RIB := Color("#cdd5db")
 
 
