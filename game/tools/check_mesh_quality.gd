@@ -194,7 +194,7 @@ const BUDGET := {
 	"church_wizytki_klasztor": 900,  # 2026-11-15: the Visitation sisters' convent from LoD2
 	"church_sala_faustyny": 250,  # 2026-11-14: the St Faustina hall in Ochota (measured 182)
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
-	"church_kapucyni_klasztor": 900,  # 2026-11-14: the Capuchin monastery on Miodowa (measured 797)
+	"church_kapucyni_klasztor": 2900,
 	"church_misjonarze_radna": 600,  # 2026-11-14: the Missionaries' house on Radna (measured 514)
 	"church_misjonarze": 1150,  # 2026-11-14: the Missionaries' house on Krakowskie Przedmieście (measured 1053)
 	"church_barbara": 220,  # 2026-11-14: St Barbara's brick chapel (measured 162)
@@ -203,14 +203,14 @@ const BUDGET := {
 	"church_pallotyni": 840,  # 2026-11-14: the Pallottines' modernist house (measured 726)
 	"church_rodziny_maryi": 720,  # 2026-11-14: the sisters' long house, its middle block and annex (measured 622)
 	"church_dominikanie": 600,  # 2026-11-14: the Dominican priory's wings round the cloister (measured 492)
-	"church_bazylianie": 1000,  # 2026-11-14: the Basilian monastery's street wing and back wings (measured 896)
-	"church_cerkiew": 410,  # 2026-11-14: the Basilians' church hall from LoD2 and the street front (measured 288)
+	"church_bazylianie": 3350,
+	"church_cerkiew": 1650,
 	"church_czestochowska": 620,  # 2026-11-14: the modernist A-frame church and its pylons from photos (measured 551)
 	"church_duch": 3300,  # 2026-11-14: the whole Holy Spirit church and both towers from photos (measured 3010)
 	"church_dzieciatka": 1800,  # 2026-11-14: the whole brick Child Jesus church from photos (measured 1594)
 	"church_jacek": 2800,  # 2026-11-14: the whole St Hyacinth church from photos (measured 2550)
 	"church_jerozolimska": 1050,  # 2026-11-14: the whole brick church, its portico and the bell tower next door, from photos (measured 921)
-	"church_kapucyni": 2400,  # 2026-11-14: the whole Capuchin church from photos (measured 2136)
+	"church_kapucyni": 2600,
 	"church_karol": 1850,  # 2026-11-14: the whole classicist church on Chłodna, two west towers and the apse, from photos (measured 1693)
 	"church_katedra_polowa": 3200,  # 2026-11-14: the whole Field Cathedral from photos (measured 2917)
 	"church_miloserdzie": 640,  # 2026-11-14: the whole Divine Mercy church and its bell tower from photos (measured 560)
@@ -791,6 +791,7 @@ const BUDGET := {
 	"jablonowskich": 7500,
 	"dom_pod_krolami": 2200,
 	"palac_blanka": 2250,
+	"paca": 9000, "chodkiewicz": 4500,
 	"petyskus": 2350,
 	"reduta_bp": 1450,
 	"puro_hotel": 2200,

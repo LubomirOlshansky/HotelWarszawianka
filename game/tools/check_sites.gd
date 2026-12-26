@@ -230,6 +230,7 @@ const BUDGET := {
 		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
 		"prymasowski": 7000, "jablonowskich": 7500,
 		"dom_pod_krolami": 2200, "palac_blanka": 2250,
+		"paca": 9000, "chodkiewicz": 4500,
 		"petyskus": 2350, "reduta_bp": 1450, "puro_hotel": 2200,
 		"mik": 1550, "kamienica_osnosa": 2150,
 		"strzelnica_legia": 205,
@@ -1223,6 +1224,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var model_runs := {
 		Vector2(-1113.29, -1268.22): "dom_pod_krolami",
 		Vector2(-937.53, -1209.75): "palac_blanka",
+		Vector2(-1025.1, -1439.1): "paca", Vector2(-1057.9, -1444.3): "paca", Vector2(-985.7, -1452.25): "paca",
+		Vector2(-993.55, -1492.65): "chodkiewicz",
 		# The separate courtyard ranges beside Pałac Blanka have their own measured site.
 		Vector2(-906.63, -1252.88): "senatorska_rog",
 		Vector2(-911.24, -1287.10): "senatorska_rog",
@@ -2876,6 +2879,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_jablonowskich", [s])
 		"dom_pod_krolami":
 			marks._run(&"_build_dom_pod_krolami", [s])
+		"paca", "chodkiewicz":
+			marks._run(&"_build_miodowa_zachod", [s])
 		"palac_blanka":
 			marks._run(&"_build_palac_blanka", [s])
 		"petyskus":

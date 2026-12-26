@@ -735,6 +735,8 @@ const INFO := {
 	"dom_pod_krolami": ["Dom Pod Królami",
 			"Dawna Biblioteka Załuskich z popiersiami królów przy Hipotecznej.",
 			"The former Załuski Library, with royal busts on Hipoteczna."],
+	"paca": ["Pałac Paca", "Wklęsła brama i okrągły dziedziniec przy Miodowej.", "A curved gateway and circular court on Miodowa."],
+	"chodkiewicz": ["Pałac Chodkiewiczów", "Pałac przy Miodowej z balkonem na czterech kolumnach.", "A palace on Miodowa with a balcony on four columns."],
 	"palac_blanka": ["Pałac Blanka",
 			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
 			"A palace on Senatorska with a courtyard between its two wings."],
@@ -2449,6 +2451,7 @@ const PARTS: Array[String] = [
 	"mokotowska",
 	"the_nest",
 	"old_town",
+	"miodowa_zachod",
 	"sad_najwyzszy",
 	"plac",
 	"powisle",
@@ -3756,6 +3759,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_biurowiec_sklepienie", [s])
 			"dom_pod_krolami":
 				_run(&"_build_dom_pod_krolami", [s])
+			"paca", "chodkiewicz", "church_kapucyni", "church_kapucyni_klasztor", "church_bazylianie", "church_cerkiew":
+				_run(&"_build_miodowa_zachod", [s])
 			"palac_blanka":
 				_run(&"_build_palac_blanka", [s])
 			"petyskus":
