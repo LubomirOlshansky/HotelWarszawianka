@@ -126,7 +126,7 @@ var ghost_scale := 1.0
 ## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
 ## race alone and load no 3D asset.
 var chairs_3d := true
-## The street races' starts on the map and in the street (closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
+## The closed street races' starts on the map and in the street (not the rally's, which is every player's; closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
 ## Races on the map", key "race_spots". Off: only we test them, no player meets one (F, 2026-12-24).
 var race_spots := false
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
