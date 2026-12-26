@@ -26,6 +26,9 @@ var max_marks := MAX_MARKS
 ## Marks along the velocity (the wheel's path) instead of the car's heading.
 var along_velocity := false
 var _next := 0
+## A rally car's trail goes on this long after the last slide or braking (s): stop and go reads as dashes.
+const HOLD := 0.2
+var _hold := 0.0
 var _last: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
 
@@ -48,16 +51,17 @@ func _ready() -> void:
 	multimesh.visible_instance_count = 0
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var sliding: bool = car.slip > 3.0 or (car.brakes_on and car.forward_speed > 8.0)
 	var trail := float(car.get("snow") if "snow" in car else 0.0) > SNOW_TRAIL and str(car.get("model")) != "bike" \
 			and Vector2(car.vel.x, car.vel.z).length() > TRAIL_V and not bool(car.get("in_water"))
-	if not sliding and not trail:
+	_hold = HOLD if sliding and car.get("rally") != null else maxf(_hold - dt, 0.0)
+	if not sliding and not trail and _hold <= 0.0:
 		_last = [Vector3.INF, Vector3.INF]
 		return
 	var heading := Basis(Vector3.UP, car.rotation.y)
 	var gap := STEP
-	var along := along_velocity or trail
+	var along := along_velocity or trail or car.get("rally") != null  # seen from behind the car the city's marks are stairs
 	if along and Vector2(car.vel.x, car.vel.z).length() > 0.5:
 		heading = Basis(Vector3.UP, atan2(-car.vel.x, -car.vel.z))
 		gap = STEP_ALONG
@@ -72,7 +76,9 @@ func _process(_dt: float) -> void:
 		# goes over a quad a frame, so the frame's gap is filled, at most CATCH_UP marks.
 		var n := 0
 		while along and _last[w] != Vector3.INF and p.distance_to(_last[w]) >= gap and n < CATCH_UP:
-			_stamp(w, _last[w] + (p - _last[w]).normalized() * gap, heading)
+			var way: Vector3 = p - _last[w]
+			# The wheel's own path: in a circle the tail swings round, so the car's velocity is not its wheels'.
+			_stamp(w, _last[w] + way.normalized() * gap, Basis(Vector3.UP, atan2(-way.x, -way.z)))
 			n += 1
 		if n == 0:
 			_stamp(w, p, heading)
@@ -80,7 +86,12 @@ func _process(_dt: float) -> void:
 
 ## One mark of wheel `w` at `p` (its height from the ground), the ring's next slot.
 func _stamp(w: int, p: Vector3, heading: Basis) -> void:
-	p.y = ground_height.call(p.x, p.z) + 0.02
+	var rally: bool = car.get("rally") != null
+	p.y = ground_height.call(p.x, p.z) + (0.13 if rally else 0.02)  # a low lens draws the road a little higher
+	if rally and _last[w] != Vector3.INF and absf(p.y - _last[w].y) < 0.4:
+		var way := p - _last[w]  # along the slope from the last one, or a hill shows them as steps
+		if way.length() > 0.3:
+			heading = Basis.looking_at(way.normalized(), Vector3.UP)
 	multimesh.set_instance_transform(_next, Transform3D(heading, p))
 	_next = (_next + 1) % max_marks
 	multimesh.visible_instance_count = mini(multimesh.visible_instance_count + 1, max_marks)

@@ -100,7 +100,6 @@ var win: Win
 var _kemal_n: Node2D
 var _front: Node2D
 var _street: Node2D
-var _ready_line := ""
 var _plask_at := -1.0
 
 

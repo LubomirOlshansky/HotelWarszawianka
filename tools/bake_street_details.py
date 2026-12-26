@@ -77,10 +77,12 @@ RONDO_SHELTER_OFF = 5.0  # along the island from the bench
 LANDMARK_CLEAR = 6.0
 # Props: footprint radius (m), own-kind spacing (m), poster/awning colours.
 RADIUS = {"kiosk": 2.2, "stall": 1.9, "cafe": 1.7, "planter": 0.9, "column": 1.2, "bollards": 1.0, "ball_bollard": 0.12,
-          "cart": 1.4, "post": 0.5, "ticket": 0.7, "bench": 1.0, "heater": 0.45, "shelter": 2.2}
+          "cart": 1.4, "post": 0.5, "ticket": 0.7, "bench": 1.0, "heater": 0.45, "shelter": 2.2,
+          "parking_sign": 0.12, "meter": 0.25}
 SPACING = {"kiosk": 250.0, "stall": 250.0, "column": 150.0, "cart": 400.0}
 SOLID = ("kiosk", "stall", "cart")
-KINDS = ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter"]
+KINDS = ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter",
+         "parking_sign", "meter"]
 # A stop kit on a tram island (a platform with no mapped shelter) carries this colour: the prop
 # stands on the slab (street_details.gd: map_builder.platform_top). Marszałkowska pass, 2026-11-02.
 ON_PLATFORM = "platform"
@@ -117,7 +119,7 @@ def src_hash(data):
     h = hashlib.sha1()
     for k in SRC_KEYS:
         h.update(json.dumps(data.get(k), separators=(",", ":"), sort_keys=True).encode("utf-8"))
-    bollards = [at for area in point_fixes(data).values() for at in area.get("bollards", [])]
+    bollards = [at for area in point_fixes(data).values() for at in area.get("bollards", []) + area.get("furniture", [])]
     h.update(json.dumps(bollards, separators=(",", ":")).encode("utf-8"))
     return h.hexdigest()
 
@@ -572,13 +574,24 @@ def zielona_planters(pl):
     return n
 
 
+def beside_of(area):
+    """`bollards_beside`: solids an area's posts stand right next to on purpose (behind a kerb, off a
+    parked bumper); that area's own check keeps them out of the lanes and the cars."""
+    return tuple(filter(None, area.get("bollards_beside", "").split(", ")))
+
+
 def bake(data):
     pl = Placer(data)
     for area in point_fixes(data).values():
+        beside = beside_of(area)
         for x, z in area.get("bollards", []):
-            if not pl.clear("ball_bollard", x, z):
+            if not pl.clear("ball_bollard", x, z, skip=beside):
                 raise ValueError(f"authored bollard at {x},{z} does not fit on the pavement")
             pl.add("ball_bollard", x, z, (0.0, 1.0))
+        for x, z, kind, fx, fz in area.get("furniture", []):   # (fx, fz): the way its front looks
+            if not pl.clear(kind, x, z, skip=beside):
+                raise ValueError(f"authored {kind} at {x},{z} does not fit on the pavement")
+            pl.add(kind, x, z, (-fx, -fz))
     rondo_items(pl)
     roads = corridor_roads(data)
     for ch, r in roads:

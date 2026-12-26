@@ -17,6 +17,7 @@ extends Node3D
 ## them; driving past one shows its text with the English underneath. Loop 1: one
 ## advertising column in six wears a joke poster (`column_posters`), read the same way.
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
@@ -390,8 +391,10 @@ func _build_gaulle_lawn() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Models.traffic_mesh(1)
+	Models.InstanceBuffers.prepare(mm)
+	mm.mesh = Models.traffic_mesh(1, false)
 	mm.instance_count = INNER_TAXIS
+	Models.InstanceBuffers.whiten(mm)
 	var paints := [Color("#f2f2ee"), Color("#1c1d20"), Color("#24324a")]
 	for i in INNER_TAXIS:
 		var paint: Color = paints[i % paints.size()]
@@ -946,11 +949,12 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	shape.position.y = 1.0
 	body.add_child(shape)
 	node.add_child(body)
-	# A cool floodlight at night.
+	# A white floodlight at night (street photos: she stands out pale over the dark square), round the bronze where
+	# she kneels on her low pedestal.
 	var halo := MeshInstance3D.new()
-	halo.mesh = Props.halo(6.5, Color(0.45, 0.95, 1.0, 0.45))
+	halo.mesh = Props.halo(6.5, Color(1.0, 0.96, 0.84, 0.3))
 	halo.material_override = Props.glow_material(true, 1.5)
-	halo.position = Vector3(0, 5.2, 0)  # round the bronze, 3.3 m up on her pedestal
+	halo.position = Vector3(River.POWISLE_FIGURE_V, 3.6, -River.POWISLE_FIGURE_U)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
 	halo.add_to_group("night_lights")
@@ -1205,6 +1209,11 @@ func _poster_band(v0: float, v1: float) -> ArrayMesh:
 
 # --- the frame ---------------------------------------------------------------------------
 
+## On a bus tour only the guide talks about the sights.
+func _on_tour() -> bool:
+	return _car != null and str(_car.get("model")) == "ogorek"
+
+
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
@@ -1218,7 +1227,7 @@ func _process(dt: float) -> void:
 		var at: Vector3 = e["at"]
 		var d := Vector2(player.x - at.x, player.z - at.z).length()
 		var inside: bool = d < float(e["near"]) and (not flying or player.y - at.y < 90.0)
-		if inside and not e["inside"] and e["cool"] <= 0.0 and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not e["inside"] and e["cool"] <= 0.0 and _quiet <= 0.0 and bubbles.count() == 0 and not _on_tour():
 			e["cool"] = 60.0
 			_quiet = 5.0
 			dialogue.say(e["anchor"], e["speaker"], e["group"], "", 4.5, EGG_COLOUR, e["height"])
@@ -1226,17 +1235,23 @@ func _process(dt: float) -> void:
 			e["inside"] = true
 		elif not inside:
 			e["inside"] = false
+	_read_signs()
+	last_usec = Time.get_ticks_usec() - t0
+
+
+## A billboard or a joke poster beside the player is read out once per visit.
+func _read_signs() -> void:
 	for s in _signs:
 		var at: Vector3 = s["at"]
 		var inside := Vector2(player.x - at.x, player.z - at.z).length() < float(s.get("near", 26.0))
-		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0 and not bubbles.muted():
 			_quiet = 4.0
 			var l: Array = s["line"]
-			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"])
+			# A billboard's words are street talk: read only at walking pace, never in a quest (F 2026-12-22).
+			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"], Chatter.AMBIENT)
 			s["inside"] = true
 		elif not inside:
 			s["inside"] = false
-	last_usec = Time.get_ticks_usec() - t0
 
 
 ## Loop 2e: the eggs' names in Polish, for the note card (wallet.gd EGGS has the English).

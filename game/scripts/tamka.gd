@@ -107,6 +107,11 @@ const BOLLARD_STREETS := ["Tamka", "Lipowa", "Radna", "Cicha", "Topiel", "Leszcz
 		"Zajęcza", "Dynasy", "Oboźna", "Wiślana", "Solec", "Kruczkowskiego", "Smulikowskiego", "Gęsta", "Karowa"]
 const BOLLARD_AREA := Rect2(-300.0, -1150.0, 1150.0, 1000.0)
 const BOLLARD_CELL := 300.0
+## No posts on Karowa's serpentine: its photos (Mapillary 2019-2025) show bare kerbs on both levels,
+## and its forecourt is one open sheet of setts (tools/karowa_road.py).
+const BOLLARD_NONE := Rect2(-364.0, -990.0, 96.0, 112.0)
+## Karowa's lower end keeps its posts in a mesh of their own: they are pulled out for the rally (rally_scene.gd).
+const RALLY_POSTS := Rect2(-420.0, -1150.0, 260.0, 280.0)
 ## Street name plates: the box they are looked for in and how far past the kerb the pole stands.
 const PLATE_AREA := Rect2(-300.0, -1150.0, 1150.0, 1000.0)
 const PLATE_OUT := 0.9
@@ -267,6 +272,8 @@ func _bollards(cells: Dictionary) -> void:
 		_strip(strips, sg[0], sg[1], float(sg[2]) * 0.5 + JUNCTION_CLEAR)
 	for sg: Array in zebras:
 		_strip(strips, sg[0], sg[1], ZEBRA_CLEAR)
+	var rally := SurfaceTool.new()
+	rally.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sg: Array in own:
 		await LoadYield.tick("tamka bollards")
 		var w: float = sg[2]
@@ -283,8 +290,14 @@ func _bollards(cells: Dictionary) -> void:
 		for k in n:
 			for sgn: float in [-1.0, 1.0]:
 				var at: Vector2 = a + dir * (BOLLARD_STEP * (k + 0.5)) + side * sgn * (w * 0.5 + BOLLARD_OUT)
-				if _clear(at, strips):
-					_bollard(_cell(cells, at), at)
+				if not BOLLARD_NONE.has_point(at) and _clear(at, strips):
+					_bollard(_cell(cells, at) if not RALLY_POSTS.has_point(at) else rally, at)
+	var posts := MeshInstance3D.new()
+	posts.name = "KarowaPosts"
+	posts.mesh = rally.commit()
+	posts.material_override = Models.material()
+	posts.add_to_group(&"karowa_posts")
+	part(posts)
 
 
 ## Teatr Ateneum's portico on Jaracza (F's photos X-Ateneum, 2026-11-09): two stout grey columns on

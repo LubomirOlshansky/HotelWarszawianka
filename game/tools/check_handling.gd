@@ -60,7 +60,7 @@ const CASES := [
 	{"name": "90 degree corner 25 km/h", "kmh": 25.0, "steer": 1.0, "hold": 1.2, "dur": 3.0, "brake": false},
 	{"name": "full lock 50 km/h", "kmh": 50.0, "steer": 1.0, "hold": 2.0, "dur": 3.0, "brake": false},
 	{"name": "hard brake 90 km/h", "kmh": 90.0, "steer": 0.0, "hold": 0.0, "dur": 2.5, "brake": true},
-	# DEV „Czucie jazdy" release (F 2026-12-13, car.gd TRIAL_LET): a half-lock turn let go; `after` is
+	# The quick release (F 2026-12-22, car.gd RELEASE_LET): a half-lock turn let go; `after` is
 	# the heading the car still turns once the thumb is off (judged in `_finish`).
 	{"name": "let go 50 km/h", "kmh": 50.0, "steer": 0.5, "hold": 0.6, "dur": 2.0, "brake": false, "after": true},
 	{"name": "let go 50 km/h quick", "kmh": 50.0, "steer": 0.5, "hold": 0.6, "dur": 2.0, "brake": false, "after": true, "quick": true},
@@ -257,6 +257,43 @@ func _judge_traffic() -> void:
 		print(line)
 
 
+## Realnie answers the thumb (F 2026-12-25, "the steering is heavy"): the slider pushed to its end in 80 ms
+## at 50 and 90 km/h with the gas held: after 0.3 s it has turned at least TURN_IN_SHARE of what the arcade
+## car has, and the yaw is at 90 % of its most within TURN_IN_S.
+const TURN_IN_SHARE := 0.7
+const TURN_IN_S := 0.27
+
+func _turn_in() -> void:
+	for kmh: float in [50.0, 90.0]:
+		var turned := {}
+		var late := 0.0
+		for realnie: bool in [false, true]:
+			var c := Car.new()
+			c.set_character(Settings.CHARACTER_DEFAULT, realnie)
+			root.add_child(c)
+			c.set_physics_process(false)
+			c.vel = Vector3(0, 0, -kmh * KMH)
+			c.forward_speed = kmh * KMH
+			var ctl := Controls.new()
+			var rates := PackedFloat32Array()
+			for i in 60:
+				ctl.drive(c, Vector2(minf((i + 1) / 60.0 / 0.08, 1.0), 0.0), true, {}, true, false, 0.0, 1.0 / 60.0)
+				c._physics_process(1.0 / 60.0)
+				rates.append(absf(c.yaw_rate))
+				if i == 17:
+					turned[realnie] = absf(rad_to_deg(c.rotation.y))
+			var most: float = Array(rates).max()
+			for i in rates.size():
+				if rates[i] >= 0.9 * most:
+					late = (i + 1) / 60.0
+					break
+			root.remove_child(c)
+			c.free()
+		print("  turn-in at %.0f km/h: after 0.3 s Realnie has turned %.1f°, the arcade car %.1f°; 90 %% of the turn in %.0f ms" % [kmh, turned[true], turned[false], late * 1000.0])
+		if turned[true] < TURN_IN_SHARE * turned[false] or late > TURN_IN_S:
+			_problems.append("Realnie turns in late at %.0f km/h: %.1f° in 0.3 s (arcade %.1f°), 90 %% after %.0f ms" % [kmh, turned[true], turned[false], late * 1000.0])
+
+
 func _finish() -> bool:
 	# Freed now, not queued: nothing is left alive when the script quits (verify.sh fails on leak warnings).
 	_world.free()
@@ -316,6 +353,7 @@ func _finish() -> bool:
 		if rturns[i] <= rturns[i - 1] + 0.001:
 			_problems.append("Realnie: the slider step %d does not sharpen the steering (%s)" % [i, rturns])
 			break
+	_turn_in()
 	# The controls plan PR 2: BRAKE held from forward travel holds the car still REVERSE_PAUSE s
 	# before it backs up; a fresh press at a standstill reverses at once.
 	# The controls plan PR 2: the slider's curve: half travel gives about 35 % of the lock (31 %
@@ -338,7 +376,7 @@ func _finish() -> bool:
 	# DEV „Czucie jazdy" arrows (F 2026-12-13, drive_controls.gd ARROW_TRIAL): a tap starts at 26 %,
 	# 35 % at 80 ms, 70 % at 160 ms, full at 250 ms; a reversal right after a hold of more than 150 ms
 	# is full lock in 170 ms; a quick tap the other way after a short tap is not; the game's own ramp
-	# is untouched (35 % at once, full at 300 ms); quick_release only in Classic.
+	# is untouched (35 % at once, full at 300 ms). The quick release is the game's, in Classic only.
 	var FT: GDScript = load("res://scripts/feel_tune.gd")
 	var game_ramp := [Controls.arrow_share(0.0), Controls.arrow_share(Controls.ARROW_RAMP)]
 	if not is_equal_approx(game_ramp[0], Controls.ARROW_START) or not is_equal_approx(game_ramp[1], 1.0):
@@ -346,7 +384,7 @@ func _finish() -> bool:
 	for pair: Array in [[0.0, 0.26], [0.08, 0.35], [0.16, 0.7], [0.25, 1.0], [0.4, 1.0]]:
 		if absf(Controls.arrow_share(pair[0], true) - float(pair[1])) > 0.005:
 			_problems.append("arrows trial at %.2f s gives %.2f (want %.2f)" % [pair[0], Controls.arrow_share(pair[0], true), pair[1]])
-	FT.call("set_trial", 3)
+	FT.call("set_trial", 1)
 	var ac := Controls.new()
 	ac.scheme = Controls.CLASSIC
 	var acar := Car.new()
@@ -373,14 +411,13 @@ func _finish() -> bool:
 	ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
 	if absf(acar.steer) > 0.3:
 		_problems.append("arrows trial: a tap back after a short tap jumped to %.2f (no flip after a tap)" % acar.steer)
-	FT.call("set_trial", 2)
+	FT.call("set_trial", 0)
 	ac.drive(acar, Vector2.ZERO, false, {}, false, false, 0.0, fdt)
 	var classic_quick: bool = acar.quick_release
 	ac.scheme = Controls.POINT
 	ac.drive(acar, Vector2(0.5, 0.0), true, {}, false, false, 0.0, fdt)
 	if not classic_quick or acar.quick_release:
-		_problems.append("release trial: quick_release is %s in Classic and %s in Point (want on / off)" % [classic_quick, acar.quick_release])
-	FT.call("set_trial", 0)
+		_problems.append("quick release: it is %s in Classic and %s in Point (want on / off)" % [classic_quick, acar.quick_release])
 	acar.free()
 	sc2.free()
 	var rv := _reverse_after(true)

@@ -104,11 +104,16 @@ static func _load_words() -> Dictionary:
 	return (d as Dictionary).get("hints", {}) if d is Dictionary else {}
 
 
+## --hint=steer_left / steer_right holds the first delivery's STEER cue up, on the probe too: its cost
+## is measured standing still, on against off (first10.gd `hold_steer_cue`; the side, as in `lesson_coach`).
+const STEER_CUES := {"steer_left": -1, "steer_right": 1}
+
+
 ## The run's flags (dev_flags.gd): off on the bench, the probe and the demo and with --no-hints;
 ## --hint=ID; --map-coach (the map's coach marks as if never seen).
 func use_flags(flags: Object) -> void:
-	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints)
 	force = str(flags.hint_flag)
+	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints) or STEER_CUES.has(force)
 	if bool(flags.map_coach):
 		for id: String in MAP_IDS:
 			seen.erase(id)
@@ -257,6 +262,9 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
 			did.erase("map")
 			dirty = true
+	if hud != null and hud.get("guided") == true:  # the borrowed flight flies and lands by itself
+		f["flying"] = false
+		f["stalled"] = 0.0
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
 	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":

@@ -1,6 +1,6 @@
 ---
 name: play-test
-description: Tests finished work by playing the real Around Warsaw game one move at a time with touches (tools/playtest.py), as a new player from the title, in the cloud or on the Mac - turns a change's claim into plain player steps, tries it at the wrong moments, and gives PASS, FAIL or COULD NOT TEST from what is on the screen. Use when a change a player can meet is built and green, when asked "does it really work?" or "play it", and to repeat a player's bug report. For long free-play hunts on the Mac use autopilot-playtest; for the check scripts use verify-game.
+description: Tests finished work by playing the real Around Warsaw game one move at a time with touches (tools/playtest.py), as a new player from the title, in the cloud or on the Mac - turns a change's claim into plain player steps, tries it at the wrong moments, and gives PASS, FAIL or COULD NOT TEST from what is on the screen. Use when a change a player can meet is built and green, when a new quest, mission, activity or call is added (it then also gets the break-it pass for edge cases), when asked "does it really work?", "play it" or "break it", and to repeat a player's bug report. For long free-play hunts on the Mac use autopilot-playtest; for the check scripts use verify-game.
 argument-hint: "[PR number or the claim to test]"
 ---
 
@@ -29,11 +29,37 @@ Who runs it: agent `play-tester` (the main session starts it), or a thread itsel
    even if I already took another order." Take it from the change note, the PR and F's own words.
    A claim with no player in it (a refactor, a tool) is not for this skill.
 2. Write the plain path: what a player taps and drives to get there from the title.
-3. Add **two or three wrong moments**, because that is where finished work breaks: do it with an
-   order or a quest already taken; with the phone or map open; while driving, not standing; decline
-   first, then change your mind; twice in a row; leave half-way and come back.
+3. Add **wrong moments**, because that is where finished work breaks. A small change gets two or
+   three from the break-it list below. A new quest, mission, activity, call or card gets the whole list.
 4. Write what you must **see** for a pass and by when ("ANSWER on the screen within 30 s"), before
    you play. Don't move the line afterwards.
+
+## Break it (edge cases)
+
+Don't only show that it works: try to break it. For a new quest, mission, activity, call or card,
+first read its code and write down its **stages** (offered, taken, each step, paid, failed, given
+up). Then go through every row, at the stage where it would hurt most:
+
+| Try | What must hold |
+| --- | --- |
+| say no to the offer, then go back for it | it can still be taken, and nothing from the offer stays on the screen |
+| give it up half-way (the ✕, twice), take it again | it starts clean: no old marker, timer, passenger or line |
+| the same thing twice: tap the button twice, finish and start again | one start and one payment; it comes back only if it is replayable |
+| take it while already busy (a food order, another quest, a police stop) | one goal at a time, and the other job is not lost without a word |
+| a call or an offer arrives while it runs | it waits, or says plainly what it replaces |
+| get the police after you during it | chase and mission both end properly |
+| phone, map and pause open and shut at each stage; in Polish and in English | the game comes back to the same stage, and no text is cut off or left in the other language |
+| switch between car and helicopter when it expects one of them | there is still an arrow or a way back |
+| drive far away, pass the ring at speed, arrive from the wrong side | the goal is still marked and still counts |
+| let the time run out, crash on the way | it fails or goes on as its card says, and can be tried again |
+| after each stage ends | its lines and toasts leave the screen (a Kebabulo line once stayed for a whole chapter, PR #1987) |
+| close the game at each stage and start it again | money and progress are kept, and it resumes if the change says it does |
+
+- The last row needs a save, and every run here is `--nosave` (CLAUDE.md "Runs"). Don't work around
+  it: run the save and resume checks that cover the change, and report the row as not played unless
+  F has said yes to saves for this work.
+- Report every row as PASS, FAIL, not played (why) or does not apply. A row nobody tried is not a pass.
+- A FAIL the change caused goes back to the thread that built it and becomes a check (section 5).
 
 ## 3. Play
 
@@ -56,6 +82,9 @@ python3 -I tools/playtest.py quit
   tell you that a card is covered, cut off or ugly, and it leaves out what is drawn in the world and
   on the minimap (the arrow with "KEBAB 38 m", rings, marks): look at a shot before you say
   "nothing is offered".
+- Kemal's counter, the tasting at the Palm and other full-screen scenes are **drawn**: the list is
+  empty there and `drive` ends with "the pedals are gone". Take a shot, tap the button's middle by its
+  x,y (`tap 425 531`), hold with `hold 640 300 1.2`.
 - Places for `--to=X,Z` and `--at=`: +x is east, +z is south. `game:` gives where the car and the goal
   are; the start's log line `jobs: ... kebab stands` and `game/data/` give the rest.
 - `drive` with no `--to` goes into the ring and takes what is there. To pass a place by, drive to a
@@ -77,6 +106,7 @@ frame rate and heat, how touch feels, sound, purchases and store builds.
 ```
 PASS | FAIL | COULD NOT TEST: <the claim>, sha <...>
 Played: <plain path>, then <each wrong moment>: what I saw, at which second, screenshot path
+Break it: <for a new quest, mission, activity, call or card: one line per row>
 Not played: <parts skipped, start flags used>
 Also seen (not this change): <place, --at=, what happens, screenshot>
 ```

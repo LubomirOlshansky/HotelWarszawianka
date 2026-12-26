@@ -14,6 +14,7 @@ global uniform float lights_on;
 global uniform float wetness;
 
 #include "res://shaders/tunnel_cut.gdshaderinc"
+#include "res://shaders/lorry.gdshaderinc"
 
 uniform float strength = 1.0;
 // Metres the surface is pulled towards the camera (depth only): pools lie on the
@@ -33,6 +34,8 @@ instance uniform float braking = 0.0;
 // Traffic: the same smooth fan ahead and the same wet tail streaks, always at
 // cruising length (traffic has no per-car brake state on this mesh).
 instance uniform bool soft_fan = false;
+instance uniform vec4 fleet_half = vec4(0.0);
+instance uniform float fleet_template_half = 0.0;
 varying flat float smooth_beam;
 
 void vertex() {
@@ -40,6 +43,21 @@ void vertex() {
 	// streak. Shorten it to 1.4 m while cruising, with the base held at the lamp.
 	float player = float(player_beams);
 	float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);
+	if (fleet_template_half > 0.0) {
+		if (INSTANCE_CUSTOM.a < 0.0) {
+			// The same flag that switches off the lifted car's lenses collapses its road pools.
+			VERTEX = vec3(0.0);
+		} else {
+			int shape = (int(round(INSTANCE_CUSTOM.a)) & 31) % 4;
+			float offset = fleet_template_half - fleet_half[shape];
+			VERTEX.z += mix(offset, -offset, tail);
+			if (tail > 0.5 && INSTANCE_CUSTOM.b >= 2.0 * float(LORRY_LIVERY)) {
+				// A lorry's origin is its hitch: the tail streaks lie behind the turned trailer.
+				VERTEX.z += LORRY_REAR - fleet_half[shape];
+				VERTEX.xz = lorry_fold(INSTANCE_CUSTOM.r) * VERTEX.xz;
+			}
+		}
+	}
 	float wet = smoothstep(0.1, 0.6, wetness);
 	// Every car's headlight fan is smooth on every night, dry too (F, 2026-12-10: "always, not
 	// only in rain"); only the red tail streaks stay wet-only, as a reflection in water.

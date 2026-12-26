@@ -23,6 +23,10 @@ extends SceneTree
 const PadelSim := preload("res://scripts/padel_sim.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const Pairs := preload("res://scripts/padel_pairs.gd")
+const Figures := preload("res://scripts/padel_px/figures.gd")
+const Court := preload("res://scripts/padel_px/court.gd")
+const Words := preload("res://scripts/padel_px/words.gd")
 const PadelShots := preload("res://tools/padel_shots.gd")
 
 const SEEDS := 24
@@ -51,13 +55,18 @@ func _initialize() -> void:
 	_steer()
 	_score_log()
 	_lines()
+	_art()
+	_visit()
+	_guests()
 	if fails.is_empty():
 		print("check_padel: OK")
-		quit(0)
-	else:
-		for f in fails:
-			print("check_padel: FAIL " + f)
-		quit(1)
+	for f in fails:
+		print("check_padel: FAIL " + f)
+	# The sound server lets go of the last sounds on its own clock; quitting before that reads as a leak.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
+	quit(0 if fails.is_empty() else 1)
 
 
 ## The first match and its warm-up can be played without a touch or key.
@@ -584,9 +593,159 @@ func _lines() -> void:
 				_fail("lines: %s has a line without Polish or English" % key)
 			# PT-100: the match draws its words in the city's pixel font, capitals; a sign it lacks vanishes.
 			for t in pair:
-				var gone := PixelFont.missing(String(t).to_upper())
-				if gone != "":
-					_fail("lines: %s '%s' uses %s, which the pixel font has no glyph for" % [key, t, gone])
+				_glyphs(key, String(t))
+	# The words it shares with the 3D court, and what the five pairs say.
+	for pair in Pairs.PAIRS:
+		for what: String in ["d", "won", "lost"]:
+			_glyphs(pair["id"], Words.pair(pair["id"], what))
+		for name: String in pair["names"]:
+			_glyphs(pair["id"], name)
+	for key: String in ["cup", "cup_won", "cup_ahead", "cup_stay", "cup_again", "cup_next", "rematch", "to_title", "leave", "next_up",
+			"pay_friendly", "pay_sum", "w_petarda", "w_petarda_touch", "w_petarda_keys", "w_petarda_pad"]:
+		_glyphs(key, Words.shared(key, {"zl": 120, "respect": 8}))
+
+
+func _glyphs(key: String, text: String) -> void:
+	var gone := PixelFont.missing(text.to_upper())
+	if text == "" or gone != "":
+		_fail("lines: %s '%s' is empty or uses %s, which the pixel font has no glyph for" % [key, text, gone])
+
+
+## The drawn sheets are the ones the code cuts: every person of every pair and of your side, every light.
+func _art() -> void:
+	var next := 0
+	for move: StringName in Figures.MOVES:
+		if int(Figures.MOVES[move][0]) != next:
+			_fail("art: the move %s starts at %d, not %d" % [move, Figures.MOVES[move][0], next])
+		next += int(Figures.MOVES[move][1])
+	if next != Figures.PICTURES:
+		_fail("art: the moves have %d pictures, a sheet %d" % [next, Figures.PICTURES])
+	var who: Array = ["you"] + Figures.FRIENDS
+	for pair in Pairs.PAIRS:
+		who += pair["players"]
+	for key: String in who:
+		var sheet: Texture2D = load(Figures.SHEET % key)
+		if sheet == null or Vector2i(sheet.get_size()) != Vector2i(Figures.COLS, ceili(float(Figures.PICTURES) / Figures.COLS)) * Figures.CELL:
+			_fail("art: %s has no sheet of %d pictures" % [key, Figures.PICTURES])
+	for indoor: bool in [false, true]:
+		for h in 24:
+			var light: Texture2D = load(Court.SHEET % Court.light_at(h, indoor))
+			if light == null or Vector2i(light.get_size()) != Court.SHEET_SIZE:
+				_fail("art: no court for %d:00%s" % [h, " in the hall" if indoor else ""])
+
+
+## A free visit: the start screen, a cup round lost and won, the result's buttons, the flame. The cup is
+## told once, on the deciding point; the start screen's X leaves the club.
+func _visit() -> void:
+	var view := PadelMatch.new()
+	root.add_child(view)
+	var kept: Array = []
+	var ended: Array = []
+	var out: Array = []
+	view.keep.connect(func(key: String, value: Variant) -> void: kept.append([key, value]))
+	view.finished.connect(func(a: int, b: int, _s: Dictionary) -> void: ended.append([a, b]))
+	view.done.connect(func(a: int, b: int, s: Dictionary) -> void: out.append([a, b, s["quit"]]))
+	view.enter({"menu": true, "cup": {"round": 1, "titles": 0}, "mode": "match"})
+	if view.stage != &"menu":
+		_fail("visit: a free visit does not open on the start screen")
+	view._process(STEP)
+	view._choose(&"cup")
+	view._start_warmup()
+	view._skip_warmup()
+	if view.stage != &"play" or view.pair != 1 or view.mode != &"cup":
+		_fail("visit: the cup's button does not start round two")
+	view.sim.bars[0] = 1.0
+	view._arm()
+	if not view.sim.armed:
+		_fail("visit: a full flame does not arm")
+	for round_won: bool in [false, true]:
+		_decide(view, 0 if round_won else 1)
+		var want := 2 if round_won else 1
+		if view.stage != &"result" or kept.size() != ended.size() or int(kept[-1][1]["round"]) != want:
+			_fail("visit: after a round %s the cup stands at %s" % ["won" if round_won else "lost", kept])
+		view._choose(&"cup")
+		if view.stage != &"play" or view.pair != want:
+			_fail("visit: the result's button starts pair %d, not %d" % [view.pair, want])
+	_decide(view, 0)
+	view._choose(&"club")
+	if view.stage != &"menu" or ended.size() != 3 or not out.is_empty():
+		_fail("visit: back to the club: %s, %d matches told, %s" % [view.stage, ended.size(), out])
+	view.leave()
+	if view.inside or out.size() != 1:
+		_fail("visit: the start screen's X does not leave the club")
+	view.free()
+
+
+## The boar, the courier and the granny: each comes in through a rally, a ball they stop is played again with no
+## point to anybody and the same server, and each goes home. Nobody comes in the warm-up or on a golden point.
+func _guests() -> void:
+	var view := PadelMatch.new()
+	view.auto_play = true
+	root.add_child(view)
+	view.enter({"seed": 5})
+	var g := view._guest
+	for kind: StringName in g.KINDS:
+		var let_seen := false
+		for tries in 40:
+			var sim := view.sim
+			if sim.decided() >= 0 or sim.over():
+				view._start()
+				sim = view.sim
+			g.reset(view._rng)
+			sim.points = [1, 1]
+			for i in 1200:
+				view._process(STEP)
+				if sim.phase == PadelSim.Phase.PLAY and sim.rally_hits >= 2 and not g.here():
+					break
+			if sim.phase != PadelSim.Phase.PLAY:
+				continue
+			g.come(kind, sim)
+			var server := sim.server
+			var points: Array = sim.points.duplicate()
+			var games: Array = sim.games.duplicate()
+			var stopped := false
+			for i in 1500:
+				view._process(STEP)
+				stopped = stopped or sim.reason == "let" and sim.phase == PadelSim.Phase.POINT
+				if stopped and sim.phase == PadelSim.Phase.SERVE and not let_seen:
+					let_seen = true
+					if sim.points != points or sim.games != games or sim.server != server:
+						_fail("guest: the %s stopped the ball and the score went from %s to %s" % [kind, points, sim.points])
+				if not g.here():
+					break
+			if g.here():
+				_fail("guest: the %s never goes home" % kind)
+			if let_seen:
+				break
+		if not let_seen:
+			_fail("guest: the %s never stops a ball in 40 rallies" % kind)
+	# Nobody walks in on a warm-up ball or on a golden point.
+	g.reset(view._rng)
+	for i in 9:
+		g.point()
+	var last := view.sim
+	last.phase = PadelSim.Phase.PLAY
+	last.rally_hits = 5
+	last.points = [3, 3]
+	g.tick(STEP, last)
+	last.points = [1, 1]
+	last.warm_on = true
+	g.tick(STEP, last)
+	if g.here():
+		_fail("guest: the %s walks in on a golden point or in the warm-up" % g.kind)
+	view.free()
+
+
+## Give the match to `team` and let the view run to its result card.
+func _decide(view: PadelMatch, team: int) -> void:
+	view.sim.games[team] = PadelSim.GAMES_TO_WIN
+	view.sim.point_team = team
+	view.sim.phase = PadelSim.Phase.OVER
+	for i in 20:
+		view._process(STEP)
+		view._end_t -= 500.0
+		if view.stage == &"result":
+			return
 
 
 ## K17-9: padel_shots.gd's --out stays inside the checkout (default ../shots/padel is fine).

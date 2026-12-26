@@ -66,6 +66,7 @@ const AUTO := -1
 const HIGH := 2
 const ULTRA := 3
 const EXPERIMENTAL := 4
+const BLOCKS := 5            ## tiers.gd BLOCKS
 var quality := AUTO
 ## Perf thread (2026-11-19): Experimental is saved like any level. quality_keep.gd sets this before a
 ## launch at Experimental and clears it after 10 s of frames; a launch that finds it still set (the
@@ -78,10 +79,26 @@ var image_full := false
 ## Perf thread (2026-11-23): Auto's level steps down by this many after sessions that struggled, and
 ## back up one after DROP_CALM calm sessions (quality_keep.gd); `auto_calm` counts those.
 var auto_drop := 0
+## Auto and the Blocks level (quality_keep.gd `_auto_verdict`): 1 after a session that struggled at Low (Auto draws
+## blocks, tiers.gd `wants_blocks`), -1 once calm sessions on blocks earned Low another try, 2 when that struggled
+## too: blocks until the next build.
+var auto_blocks := 0
 ## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
 ## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
 var load_bar: Dictionary = {}
+## The phone these values were kept on (load_file; a check gives another).
+var device := OS.get_model_name()
 var auto_calm := 0
+## Graphics settings review (2026-12-24), quality_keep.gd: Auto one level above the device's (`auto_rise` 0 or 1)
+## after `auto_smooth` smooth sessions in a row; `auto_rise_no` when it could not hold it (this build),
+## `auto_rise_pending` while a session at it is in the foreground. `auto_base` and `auto_build` are the
+## device's level and the build all of these were measured on (-1 and "": a save from before).
+var auto_rise := 0
+var auto_smooth := 0
+var auto_rise_no := false
+var auto_rise_pending := false
+var auto_base := -1
+var auto_build := ""
 ## 0..1 each: everything, the radio (Music bus), the effects (SFX and Ambience buses).
 var master := 1.0
 var music := 1.0
@@ -92,9 +109,11 @@ var perf := false
 const FPS := [60, 30]
 var fps := 60
 ## The follow-camera loop (2026-10-30): the driving view's height in metres, the player's zoom
-## (follow_camera.gd VIEWS). The start view is START_VIEW, 40 m (build 20, F 2026-12-08: players zoom
-## all the way in at once; was 65 m since 2026-11-20). A save keeps the zoom it has.
+## (follow_camera.gd VIEWS). The start view is START_VIEW, 28 m (F 2026-12-25; was 40 m from build 20,
+## 65 m before). A save keeps the zoom it has, but one still on the old start moves to the new one once.
 var view := FollowCamera.START_VIEW
+## The `view_default` the save writes: 1 the 28 m start.
+const VIEW_DEFAULT := 1
 ## F, 2026-11-07: the camera's angle over the ground in degrees (follow_camera.gd PITCHES; 30, the
 ## game's look, is the default). Since the camera rework (2026-12-05) Obraz offers Klasyczna (30°)
 ## and Wznosząca (`camera_view` VIEW_RISING), key "angle"; the other angles are DEV's test slider.
@@ -107,14 +126,18 @@ var ghost_scale := 1.0
 ## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
 ## race alone and load no 3D asset.
 var chairs_3d := true
+## The street races' starts on the map and in the street (closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
+## Races on the map", key "race_spots". Off: only we test them, no player meets one (F, 2026-12-24).
+var race_spots := false
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
-## Kamera "Wznosząca"), 4 DEV's top that turns with the car. A save without `[display]
-## camera_default` that kept Obraz's old 40° or 50° (players who wanted to see more ahead) starts on
-## the rising chase once, then keeps the choice. Build 20 (F 2026-12-08, B20-12): a new install
-## starts on the rising chase; a save keeps its view (one from before the views had a key is classic).
-var camera_view := FollowCamera.VIEW_RISING
+## Kamera "Wznosząca"), 4 DEV's top that turns with the car. F 2026-12-22: a new install starts on
+## Klasyczna again (the rising chase was the start in builds 20 and 21), and nothing but the player's
+## own choice turns the rising chase on; a save keeps its view (one from before the views had a key is
+## classic). Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
+## the old start: it stays.
+var camera_view := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -265,10 +288,19 @@ func load_file() -> void:
 		classic_follow = false
 	traffic = clampi(int(cfg.get_value("world", "traffic", traffic)), 0, TRAFFIC.size() - 1)
 	quality = clampi(int(cfg.get_value("world", "quality", quality)), AUTO, EXPERIMENTAL)
+	if quality == 0 and bool(cfg.get_value("world", "blocks", false)):
+		quality = BLOCKS
 	quality_pending = bool(cfg.get_value("world", "quality_pending", false))
 	image_full = bool(cfg.get_value("display", "image_full", false))
 	auto_drop = clampi(int(cfg.get_value("world", "auto_drop", 0)), 0, 3)
+	auto_blocks = clampi(int(cfg.get_value("world", "auto_blocks", 0)), -1, 2)
 	auto_calm = maxi(int(cfg.get_value("world", "auto_calm", 0)), 0)
+	auto_rise = clampi(int(cfg.get_value("world", "auto_rise", 0)), 0, 1)
+	auto_smooth = maxi(int(cfg.get_value("world", "auto_smooth", 0)), 0)
+	auto_rise_no = bool(cfg.get_value("world", "auto_rise_no", false))
+	auto_rise_pending = bool(cfg.get_value("world", "auto_rise_pending", false))
+	auto_base = clampi(int(cfg.get_value("world", "auto_base", -1)), -1, ULTRA)
+	auto_build = str(cfg.get_value("world", "auto_build", ""))
 	load_bar = {}
 	if cfg.has_section("load_bar"):
 		for k: String in cfg.get_section_keys("load_bar"):
@@ -279,11 +311,26 @@ func load_file() -> void:
 		quality_guarded = true
 	if quality == HIGH and not cfg.has_section_key("world", "tiers"):
 		quality = AUTO
+	# Android safety (2026-12-22): a phone's backup brings this file to another phone. What was
+	# measured on, or picked for, the old one's graphics chip starts again there.
+	var was := str(cfg.get_value("device", "model", device))
+	if was != device:
+		print("settings: from another phone (%s, this is %s): quality back to Auto" % [was, device])
+		quality = AUTO
+		quality_guarded = false
+		quality_pending = false
+		image_full = false
+		auto_drop = 0
+		auto_blocks = 0
+		auto_calm = 0
+		auto_base = -1  # quality_keep.gd then forgets the rest too
+		load_bar = {}
 	master = clampf(float(cfg.get_value("sound", "master", master)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
 	perf = bool(cfg.get_value("debug", "perf", perf))
 	chairs_3d = bool(cfg.get_value("debug", "chairs_3d", chairs_3d))
+	race_spots = bool(cfg.get_value("debug", "race_spots", race_spots))
 	fps = int(cfg.get_value("display", "fps", fps))
 	if not fps in FPS:
 		fps = FPS[0]
@@ -292,16 +339,15 @@ func load_file() -> void:
 	map_look_chosen = bool(cfg.get_value("display", "map_look_chosen", false))
 	map_night = bool(cfg.get_value("display", "map_night", false))
 	view = clampf(float(cfg.get_value("display", "view", view)), FollowCamera.VIEWS[0], FollowCamera.VIEWS[-1])
+	if int(cfg.get_value("display", "view_default", 0)) < VIEW_DEFAULT and is_equal_approx(view, FollowCamera.OLD_START_VIEW):
+		view = FollowCamera.START_VIEW
 	pitch = float(cfg.get_value("display", "pitch", pitch))
 	if not pitch in FollowCamera.PITCHES and not pitch in FollowCamera.TEST_PITCHES:
 		pitch = FollowCamera.DEFAULT_PITCH
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_TOP_FOLLOW)
-	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
-		camera_view = FollowCamera.VIEW_RISING
-		pitch = FollowCamera.DEFAULT_PITCH
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_HIGH)
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
@@ -363,29 +409,40 @@ func save() -> void:
 	cfg.set_value("controls", "pads_default", 1)
 	cfg.set_value("controls", "classic_default", 1)
 	cfg.set_value("world", "traffic", traffic)
-	cfg.set_value("world", "quality", quality)
+	# Blocks is kept as Low and a key of its own: a build without it would take 5 for Max, on the weakest phones.
+	cfg.set_value("world", "quality", 0 if quality == BLOCKS else quality)
+	cfg.set_value("world", "blocks", quality == BLOCKS)
+	cfg.set_value("world", "auto_blocks", auto_blocks)
 	cfg.set_value("world", "quality_pending", quality_pending)
 	cfg.set_value("display", "image_full", image_full)
 	cfg.set_value("world", "auto_drop", auto_drop)
 	cfg.set_value("world", "auto_calm", auto_calm)
+	cfg.set_value("world", "auto_rise", auto_rise)
+	cfg.set_value("world", "auto_smooth", auto_smooth)
+	cfg.set_value("world", "auto_rise_no", auto_rise_no)
+	cfg.set_value("world", "auto_rise_pending", auto_rise_pending)
+	cfg.set_value("world", "auto_base", auto_base)
+	cfg.set_value("world", "auto_build", auto_build)
 	for k: String in load_bar:
 		cfg.set_value("load_bar", k, int(load_bar[k]))
 	cfg.set_value("world", "tiers", 1)
+	cfg.set_value("device", "model", device)
 	cfg.set_value("sound", "master", snappedf(master, 0.01))
 	cfg.set_value("sound", "music", snappedf(music, 0.01))
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))
 	cfg.set_value("debug", "perf", perf)
 	cfg.set_value("debug", "chairs_3d", chairs_3d)
+	cfg.set_value("debug", "race_spots", race_spots)
 	cfg.set_value("display", "fps", fps)
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)
 	cfg.set_value("display", "map_night", map_night)
 	cfg.set_value("display", "map_look_chosen", map_look_chosen)
 	cfg.set_value("display", "view", view)
+	cfg.set_value("display", "view_default", VIEW_DEFAULT)
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
-	cfg.set_value("display", "camera_default", 1)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)

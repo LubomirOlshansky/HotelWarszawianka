@@ -73,6 +73,9 @@ var e_lw := PackedFloat32Array()
 var e_speed := PackedFloat32Array()
 ## 0 primary/secondary, 1 tertiary and links, 2 residential, 3 living street.
 var e_class := PackedInt32Array()
+## 1 a primary road (the through roads: Wisłostrada, Trasa Łazienkowska), 2 a slip road, 0 any
+## other (lorries.gd: where long-haul lorries drive).
+var e_through := PackedByteArray()
 ## PT-63: 1 on a service way baked into the graph (bake_osm GRAPH_SERVICE: the stadium gate,
 ## the port spit, Zaruskiego). The route, the arrow and the player use them; town traffic doesn't.
 var e_access := PackedByteArray()
@@ -157,6 +160,19 @@ var e_portals: Array[PackedInt32Array] = []
 ## portal by them, so no car drives through the barriers.
 var e_shut := PackedFloat32Array()
 var e_open := PackedFloat32Array()
+## Per edge: 1 for a street the town's cars can only vanish from: inside the map, one way, into a
+## street closed to them (Ossolińskich into Krakowskie Przedmieście), or leading only into such
+## streets. No town car starts on one or turns into it (traffic.gd); else it is wiped away in the
+## middle of the crossing, in full view (F 2026-12-23, the helicopter reel).
+var e_stub := PackedByteArray()
+## Some streets were shut or opened again (`close_streets`, `open_streets`): road distances kept from
+## before are another town's, and every keeper of a cache of them clears it (check_closed_race C6).
+signal streets_changed
+## The streets a closed course (closed_course.gd) has shut for now, edge -> its own `e_shut` from
+## before. `close_streets` sets `e_shut` to 0 on them, so every reader of the edge roadworks
+## already keeps off (the racers' plans, the spawns); the town's cars never turn into one and
+## every search of the road distances leaves them out. Empty: the whole town is open.
+var closed: Dictionary[int, float] = {}
 ## Per node: flat [other node, cost, ...] links in and out, for the shortest paths.
 var _portal_in: Array[PackedInt32Array] = []
 var _portal_out: Array[PackedFloat32Array] = []
@@ -228,7 +244,9 @@ func _init(graph: Dictionary, map: Node3D, city: Dictionary = {}) -> void:
 		e_off0.append(float(e["o"]))
 		e_lw.append(float(e["lw"]))
 		e_speed.append(float(e["v"]))
-		e_class.append(_class_of(String(e["k"])))
+		var road := String(e["k"])
+		e_class.append(_class_of(road))
+		e_through.append(2 if road.ends_with("_link") else (1 if road in ["primary", "trunk", "motorway"] else 0))
 		e_access.append(1 if String(e["k"]) == "service" else 0)
 		e_bridge.append(int(e.get("br", 0)))
 		e_name.append(String(e.get("name", "")))
@@ -309,6 +327,8 @@ func _find_closures() -> void:
 	e_shut.fill(INF)
 	e_open.resize(n)
 	e_open.fill(-INF)
+	e_stub.resize(n)
+	e_stub.fill(0)
 	if _map == null or not _map.has_method("in_map") or _map.bounds.size == Vector2.ZERO:
 		return
 	for c: Dictionary in EdgeRoadworks.closures(_map):
@@ -320,6 +340,24 @@ func _find_closures() -> void:
 		var a := e_a[e]
 		if not _map.in_map(node_pos[a], -EdgeRoadworks.EDGE_END) and _dead_end(node_in[a], e_reverse[e]):
 			_open_on(e)
+	_find_stubs()
+
+
+## Marks `e_stub`: first the streets with no way on and no barriers, then, until nothing changes,
+## those whose every way on is one of them.
+func _find_stubs() -> void:
+	var changed := true
+	while changed:
+		changed = false
+		for e in e_a.size():
+			if e_stub[e] == 1 or e_shut[e] < INF:
+				continue
+			var on := false
+			for f in node_out[e_b[e]]:
+				on = on or e_stub[f] == 0
+			if not on:
+				e_stub[e] = 1
+				changed = true
 
 
 ## The edges crossing closure c's barrier line, shut or opened there.
@@ -470,6 +508,26 @@ static func _dead_end(edges: PackedInt32Array, rev: int) -> bool:
 ## Whether s on edge e lies past its barrier line (the closed stretch at the map's edge).
 func closed_at(e: int, s: float) -> bool:
 	return s > e_shut[e] or s < e_open[e]
+
+
+## Shuts `edges` until `open_streets` (one course at a time: an earlier one is opened first).
+## Whoever keeps distances from one search to the next forgets them on `streets_changed`.
+func close_streets(edges: PackedInt32Array) -> void:
+	open_streets()
+	for e in edges:
+		if not closed.has(e):
+			closed[e] = e_shut[e]
+			e_shut[e] = 0.0
+	streets_changed.emit()
+
+
+func open_streets() -> void:
+	if closed.is_empty():
+		return
+	for e in closed:
+		e_shut[e] = closed[e]
+	closed.clear()
+	streets_changed.emit()
 
 
 static func _class_of(kind: String) -> int:
@@ -1009,12 +1067,6 @@ static func _road_cell_rect(lo: Vector2, hi: Vector2, margin: float) -> Rect2i:
 	return Rect2i(first, last - first + Vector2i.ONE)
 
 
-static func _rule_half_width(feature: Dictionary, kind: Restriction) -> float:
-	if kind == Restriction.ZEBRA or kind == Restriction.CYCLE_CROSSING:
-		return float(feature.get("w", 0.0)) * 0.5
-	return 0.0
-
-
 func _road_radius(e: int) -> float:
 	return maxf(absf(e_off0[e]), absf(lane_offset(e, e_lanes[e] - 1))) + e_lw[e] * 0.5
 
@@ -1378,6 +1430,8 @@ func distance_search(target: int, max_cost: float, portals: bool, extra_in: Dict
 	search.portals = portals
 	search.extra_in = extra_in
 	search.shut = shut.duplicate()
+	for e in closed:
+		search.shut[e] = true
 	return search
 
 

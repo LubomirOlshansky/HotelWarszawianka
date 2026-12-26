@@ -2616,7 +2616,7 @@ class LaneMoves:
 				or traffic.recovery_wants_lane(d)
 
 	static func vehicle_class(d: Traffic.Driver) -> LaneGraph.VehicleClass:
-		return LaneGraph.VehicleClass.BUS if d.kind == Traffic.Kind.BUS else LaneGraph.VehicleClass.ORDINARY
+		return LaneGraph.VehicleClass.BUS if d.kind == Traffic.Kind.BUS and not d.lorry else LaneGraph.VehicleClass.ORDINARY
 
 static func known_kind(kind: int) -> bool:
 	return kind == Traffic.Kind.CAR or kind == Traffic.Kind.TAXI or kind == Traffic.Kind.VAN \

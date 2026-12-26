@@ -1,0 +1,2 @@
+part: 2
+| 24zzracespot1 | On the Samsung A56 with the BENCH card on, switch DEV → Wyścigi na mapie / Races on the map on, drive to the flag KOSZYKI on the map (Koszykowa), stop in the lime circle, RACE, take it, finish the lap, then the same lap from above | the frame rate beside the circle is the same as 200 m away; the lap from behind the car holds about 40 fps; taking the race and OK at the end go through black without a frozen picture longer than about a second | docs/changes/2026-12-24-street-race-start.md |

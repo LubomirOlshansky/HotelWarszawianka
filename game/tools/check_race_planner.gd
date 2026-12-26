@@ -391,8 +391,10 @@ func _proved_shortcuts() -> void:
 	_expect(hop["finished"] and int(hop["hops"]) == 1 and int(hop["overlaps"]) == 0 and float(hop["time"]) <= 93.82,
 			"the briefly occupied Żelazna hop was lost (%.1f s, %d hops, %d overlaps)" % [
 				hop["time"], hop["hops"], hop["overlaps"]])
+	# One draw of traffic, on purpose: a lorry in it (lorries.gd) makes it another one, in which the same
+	# hop takes 12 s more or 30 s less (five draws). The bench's own races do have them.
 	var busy_hop := _race("Seba z Pragi", {"start": RaceBench.STARTS[RaceBench.HOP_START], "start_name": "hop",
-			"finish": RaceBench.HOP_FINISH, "situation": "low"})
+			"finish": RaceBench.HOP_FINISH, "situation": "low", "lorries": 0})
 	_expect(busy_hop["finished"] and int(busy_hop["hops"]) == 0 and float(busy_hop["time"]) <= 132.98
 			and float(busy_hop["crawl_longest_s"]) <= 2.4,
 			"the persistently occupied Żelazna hop delayed the road fallback (%.1f s, %.1f s crawl)" % [
@@ -504,7 +506,9 @@ func _race(name: String, over := {}) -> Dictionary:
 	return r
 
 
-## #1778 golden for the stopped-player start that exercises the old recovery ladder.
+## #1778 golden for the stopped-player start that exercises the old recovery ladder. Its time follows the
+## lane graph: 108.77 -> 107.28 s when Książęca's lanes were bent along their paint (lane_lines.py,
+## 2026-12-24), by the same route with the same one turn back.
 func _legacy_blocked_start() -> void:
 	const SWITCH := "NW_COMMIT_PREVIEW"
 	var had_switch := OS.has_environment(SWITCH)
@@ -517,7 +521,7 @@ func _legacy_blocked_start() -> void:
 		OS.unset_environment(SWITCH)
 	var route := PackedInt32Array([2201, 1410, 1411, 2178, 4831, 190, 193, 4562, 4563, 2175, 2176,
 			2186, 1438, 4441, 2935, 5123, 385, 4326, 4327])
-	_expect(row["finished"] and is_equal_approx(float(row["time"]), 108.77)
+	_expect(row["finished"] and is_equal_approx(float(row["time"]), 107.28)
 			and PackedInt32Array(row["edges"]) == route and int(row["turned_back"]) == 1
 			and int(row["overlaps"]) == 0 and int(row["slips_seen"]) == 0,
 			"commit_preview=false diverged from the #1778 stopped-player start (%.2f s)" % row["time"])
@@ -1418,8 +1422,18 @@ func _circle() -> void:
 	spec["situation"] = "heavy"
 	spec["traffic"] = 1
 	spec["player"] = "average"
-	var low: Dictionary = _bench.race(spec)
-	_expect(not low.has("error") and low["finished"] and float(low["time"]) <= float(clear["time"]) * CIRCLE_TRAFFIC and ends.has(int(low["edges"][low["edges"].size() - 1])),
+	# The middle of three draws of the town's cars: a single draw can cost the race over
+	# 20 s (12 draws took 59-81 s on the map before lane_lines.py and 59-87 s after, 70 and 66 s on average).
+	var draws: Array[Dictionary] = []
+	for draw in 3:
+		spec["seed"] = draw
+		draws.append(_bench.race(spec))
+		if draws[draw].has("error") or not draws[draw]["finished"]:
+			_expect(false, "in Low traffic with a player about she comes home, traffic draw %d (%s)" % [draw, draws[draw].get("error", "")])
+			return
+	draws.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["time"]) < float(b["time"]))
+	var low := draws[1]
+	_expect(float(low["time"]) <= float(clear["time"]) * CIRCLE_TRAFFIC and ends.has(int(low["edges"][low["edges"].size() - 1])),
 			"in Low traffic with a player about she is home on that road in %.1f s (%.1f s on clear roads, at most %d %% more)" % [low["time"], clear["time"], roundi((CIRCLE_TRAFFIC - 1.0) * 100.0)])
 	_notes.append("the Palace's circle: %d roads through, the plan %.0f s against %.0f s to the junction, the first race %.0f s (%.0f s in Low traffic with a player)" % [
 			ends.size(), t_c, t_j, clear["time"], low["time"]])

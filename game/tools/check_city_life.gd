@@ -37,6 +37,8 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Props := preload("res://scripts/props.gd")
 const Blvd := preload("res://scripts/boulevard_life.gd")
 const Kladka := preload("res://scripts/kladka_life.gd")
+const Norblin := preload("res://scripts/norblin_life.gd")
+const NorblinLane := preload("res://scripts/norblin_lane.gd")
 const Jarmark := preload("res://scripts/jarmark_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Governor := preload("res://scripts/governor.gd")
@@ -57,9 +59,10 @@ var _summary := {}
 ## Stands in for pedestrians.gd where the guests are handed over.
 class FakeWalkers extends Node3D:
 	var guests := PackedFloat32Array()
+	var guest_filter := Callable()
 
 	func take_guests(buf: PackedFloat32Array) -> void:
-		guests = buf
+		guests = guest_filter.call(buf) if guest_filter.is_valid() else buf
 
 	func guest_transform(slot: int) -> Transform3D:
 		var i := slot * 16
@@ -103,14 +106,15 @@ func _run() -> void:
 	_check_eggs(book)
 	_check_kladka_rules(data)
 	_check_jarmark_rules()
+	_check_norblin_rules(data)
 	await _check_city(book, data)
 	book.queue_free()
 	await process_frame
 	if problems.is_empty():
 		print("check_city_life: walkers ahead OK (%s)" % _summary["walkers_ahead"])
-		print("check_city_life: OK (dog hours and caps, riders, runners, Kolka; horn %s; trend cycle on synthetic dates, sync every %d cycles; pay %s; Zając once; Fat Thursday %s; eggs E16 E18 E19 E20 E27 E28 E29 E30 E34 once each; dogs %d tris; city %s; the armchair man %s, his way %s; steps' life (Schodki Phase B): %s; %s; the footbridge's life: %s; the market's strollers: %s)" % [
+		print("check_city_life: OK (dog hours and caps, riders, runners, Kolka; horn %s; trend cycle on synthetic dates, sync every %d cycles; pay %s; Zając once; Fat Thursday %s; eggs E16 E18 E19 E20 E27 E28 E29 E30 E34 once each; dogs %d tris; city %s; the armchair man %s, his way %s; steps' life (Schodki Phase B): %s; %s; the footbridge's life: %s; the market's strollers: %s; Norblin's: %s)" % [
 				_summary.get("horn", "?"), CityLife.SYNC_EVERY, _summary.get("pay", "?"), _summary.get("fat", "?"),
-				_summary.get("tris", 0), _summary.get("city", "?"), _summary.get("armchair", "?"), _summary.get("armchair_city", "?"), _summary.get("blvd", "?"), _summary.get("blvd_paving", "?"), _summary.get("kladka", "?"), _summary.get("jarmark", "?")])
+				_summary.get("tris", 0), _summary.get("city", "?"), _summary.get("armchair", "?"), _summary.get("armchair_city", "?"), _summary.get("blvd", "?"), _summary.get("blvd_paving", "?"), _summary.get("kladka", "?"), _summary.get("jarmark", "?"), _summary.get("norblin", "?")])
 		quit(0)
 	else:
 		for p in problems:
@@ -1040,6 +1044,7 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		_expect(int(life.get("_shown")) & CityLife.ARM_BIT != 0, "the armchair man isn't among the shown guests")
 		_expect(int(life.met_armchair) > met0, "the car beside the armchair man wasn't counted")
 		_check_armchair_guest_slots(life, fake)
+		_check_film(life, fake)
 		# Not his day, not forced: gone.
 		life.armchair_flag = false
 		var off_day := 0
@@ -1116,6 +1121,44 @@ func _check_armchair_guest_slots(life: CityLife, fake: FakeWalkers) -> void:
 	var arm_pose := life.armchair_pose()
 	var arm_transform := Transform3D(Basis(Vector3.UP, arm_pose[1]), arm_pose[0])
 	_expect(fake.guest_transform(life._arm_slot).is_equal_approx(arm_transform), "the armchair man keeps his own guest transform")
+
+
+class FilmHost extends Node3D:
+	var life: Node
+
+
+## --film-riders (videos only): the lone runners leave the walkers' guests for the film's own, where they
+## are; everyone else stays a guest; the bikes are drawn once, each where it was.
+func _check_film(life: CityLife, fake: FakeWalkers) -> void:
+	var host := FilmHost.new()
+	host.life = life
+	root.add_child(host)
+	var film := preload("res://scripts/film_riders.gd").make(host, host)
+	film._process(CityLife.MOVE_TICK)  # sets the filter
+	film._process(CityLife.MOVE_TICK)
+	var dogs := life._dogs.size()
+	_expect(film._sets["runner"][3] >= life._runners.size(), "--film-riders draws %d of %d lone runners" % [film._sets["runner"][3], life._runners.size()])
+	for i in life._runners.size():
+		_expect(fake.guest_transform(dogs + i).basis.x == Vector3.ZERO, "lone runner %d is drawn twice" % i)
+		var buf: PackedFloat32Array = film._sets["runner"][2]
+		_expect(Vector3(buf[i * 16 + 3], buf[i * 16 + 7], buf[i * 16 + 11]).distance_to(life._runners[i].p3) < 0.5, "film runner %d is not where he runs" % i)
+	for i in dogs:
+		_expect(fake.guest_transform(i).basis.x != Vector3.ZERO, "--film-riders took dog walker %d" % i)
+	_expect(film._sets["city"][3] == (life._bike_mm.visible_instance_count if life._bike_mmi.visible else 0), "--film-riders lost a bike")
+	_expect(life._bike_mmi.layers == 0 and life._ped_mmi.layers == 0, "--film-riders draws the box bikes or couriers too")
+	if life._ped_mmi.visible:
+		var out := 0
+		for i in life._ped_mm.visible_instance_count:
+			var o := i * 16 + 5
+			out += int(film._sets["courier"][2][o] != 0.0) + int(film._sets["courier_poses"][2][o] != 0.0)
+		_expect(out == life._ped_mm.visible_instance_count, "--film-riders draws %d of %d couriers" % [out, life._ped_mm.visible_instance_count])
+	host.free()
+	fake.guest_filter = Callable()
+	life._bike_mmi.layers = 1
+	life._scoot_mmi.layers = 1
+	life._ped_mmi.layers = 1
+	life._sc_mm.mesh = CityLife.kukuryznik_mesh()
+	life._full = true
 
 
 ## Pace the club on its route, with the same ratio between game hours and real seconds as play.
@@ -1537,3 +1580,95 @@ func _check_rider_census() -> void:
 	bike.visibility_range_end = 10.0
 	_expect(Exposure.exposure_points(bike, buf, Vector3(50, 0, 0)).is_empty(), "census excludes a batch outside its draw range")
 	bike.free()
+
+
+## Fabryka Norblina (scripts/norblin_life.gd, F 2026-12-22): a car's width down the lane stays free of
+## tables, pots and seated guests; nothing and nobody of the lane is inside a house; the strollers walk
+## clear of the tables and fit the guest slots.
+func _check_norblin_rules(data: Dictionary) -> void:
+	var houses: Array[PackedVector2Array] = []
+	for b: Dictionary in data["buildings"]:
+		var q := PackedVector2Array()
+		var flat: Array = b["p"]
+		for i in range(0, flat.size() - 1, 2):
+			q.append(Vector2(flat[i], flat[i + 1]))
+		if q.size() >= 3 and q[0].distance_to(Norblin.centre()) < 250.0:
+			houses.append(q)
+	_expect(houses.size() >= 8, "norblin life: only %d houses round the lane" % houses.size())
+	# OpenStreetMap's two office blocks have courts that are roof gardens: the model closes them.
+	var works: GDScript = load("res://scripts/landmarks/norblin.gd")
+	var parts: Dictionary = works.get_script_constant_map()
+	for name: String in ["NB_PLATER_BASE", "NB_GALWAN_BASE"]:
+		var q := PackedVector2Array()
+		for p: Vector2 in parts[name]:
+			q.append(Norblin.at(p.x, p.y))
+		houses.append(q)
+	var trees := PackedVector2Array()
+	var flat3: Array = data["trees3d"]  # x, z, height, x, z, height ...
+	for i in range(0, flat3.size() - 2, 3):
+		var tr := Vector2(flat3[i], flat3[i + 1])
+		if tr.distance_to(Norblin.centre()) < 120.0:
+			trees.append(tr)
+	_expect(not trees.is_empty(), "norblin life: no trees of the lane in the map")
+	var things: Array = []  # [what, u, v, half size]
+	for id: String in Norblin.VENUES:
+		var ven: Dictionary = Norblin.VENUES[id]
+		for t: Array in ven["tables"]:
+			things.append(["%s table" % id, t[1], t[2], 0.45])
+			for s: Array in Norblin.seats_of(t):
+				things.append(["%s seat" % id, s[0], s[1], 0.25])
+		for s: Array in (ven["standing"] as Array) + (ven["staff"] as Array):
+			things.append(["%s person" % id, s[0], s[1], 0.25])
+	for p: Array in NorblinLane.POTS:
+		things.append(["pot", p[0], p[1], 0.4])
+	for h: Array in NorblinLane.HEATERS:
+		things.append(["heater", h[0], h[1], 0.25])
+	for th: Array in things:
+		var u := float(th[1])
+		var v := float(th[2])
+		if u < 105.0:
+			_expect(absf(v) - float(th[3]) >= Norblin.CLEAR, "norblin life: %s at (%.1f, %.1f) stands in the way through" % [th[0], u, v])
+		for q in houses:
+			_expect(not Geometry2D.is_point_in_polygon(Norblin.at(u, v), q), "norblin life: %s at (%.1f, %.1f) is inside a house" % [th[0], u, v])
+		for tr in trees:
+			_expect(tr.distance_to(Norblin.at(u, v)) > float(th[3]) + 0.25, "norblin life: %s at (%.1f, %.1f) stands in a tree" % [th[0], u, v])
+	# the light map's pools (tools/bake_lights.py, garden_lights.json) belong to the lane: in the open, by its things
+	var lights: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/garden_lights.json"))
+	for l: Array in lights["norblin"]:
+		var at_l := Vector2(l[0], l[1])
+		var near_d := INF
+		for th: Array in things:
+			near_d = minf(near_d, at_l.distance_to(Norblin.at(float(th[1]), float(th[2]))))
+		_expect(near_d < 9.0, "norblin life: a light pool at %s with nothing of the lane near it" % at_l)
+		for q in houses:
+			_expect(not Geometry2D.is_point_in_polygon(at_l, q), "norblin life: a light pool at %s is inside a house" % at_l)
+	# the machines, the trailer, the stage ... : the lane's own solid boxes, as the place builds them
+	var lane := NorblinLane.new()
+	lane.map = Fakes.FlatMap.new()
+	lane.build()
+	var boxes: Array = []
+	for cs: CollisionShape3D in lane.get_node("NorblinSolids").get_children():
+		boxes.append([cs.transform.affine_inverse(), ((cs.shape as BoxShape3D).size * 0.5)])
+	lane.map.free()
+	lane.free()
+	_expect(boxes.size() >= 25, "norblin life: only %d solid boxes in the lane" % boxes.size())
+	var eve := Norblin.walker_figures(100.0, 20.0)
+	_expect(eve.size() == Norblin.walker_count(20.0), "norblin life: walker_count says %d of %d" % [Norblin.walker_count(20.0), eve.size()])
+	_expect(eve.size() >= 24 and eve.size() <= 48, "norblin life: %d strollers in the evening (24 to 48, the guest slots)" % eve.size())
+	_expect(Norblin.walker_figures(100.0, 4.0).is_empty() and Norblin.walker_figures(100.0, 9.0).size() < eve.size(), "norblin life: the strollers' hours")
+	for k in 400:
+		for f: Array in Norblin.walker_figures(k * 7.3, 20.0):
+			var at: Vector2 = f[0]
+			for q in houses:
+				_expect(not Geometry2D.is_point_in_polygon(at, q), "norblin life: a stroller walks through a house at %s, t %.0f" % [at, k * 7.3])
+			for b: Array in boxes:
+				var l: Vector3 = (b[0] as Transform3D) * Vector3(at.x, 0.5, at.y)
+				var half: Vector3 = b[1]
+				_expect(absf(l.x) > half.x + 0.2 or absf(l.z) > half.z + 0.2, "norblin life: a stroller walks into a solid thing at %s" % at)
+			for tr in trees:
+				_expect(tr.distance_to(at) > 0.4, "norblin life: a stroller walks through the tree at %s" % tr)
+			for th: Array in things:
+				var d := at.distance_to(Norblin.at(float(th[1]), float(th[2])))
+				_expect(d > float(th[3]), "norblin life: a stroller walks through the %s at (%.1f, %.1f)" % [th[0], th[1], th[2]])
+	_expect(Norblin.near(Norblin.centre(), 20.0) and not Norblin.near(Norblin.centre() + Vector2(400, 0), 20.0), "norblin life: near")
+	_summary["norblin"] = "%d in the evening" % eve.size()

@@ -9,7 +9,10 @@ extends SceneTree
 ## This check builds the sectors that hold the sites read from files (the Palace's glb) on a
 ## second thread while the main thread only sleeps, as `_join_worker` does: each build must end
 ## within the deadline. The sites come from game/tools/worker_main_thread.json (the entries with a
-## `site`), the same list tools/check_architecture.py holds every sector build script to. Prints
+## `site`), the same list tools/check_architecture.py holds every sector build script to.
+##
+## The sectors it built are also held to ADR-0053 (2026-12-22): no heavy house or ground mesh and no
+## heavy batch reaches far past its culling tile, and the city's meshes share their corners. Prints
 ## `check_worker_build: OK`, else the sector and exit 1. From the map index alone, ~40 s.
 ##   godot --headless --path game --script res://tools/check_worker_build.gd [-- --seconds=S]
 
@@ -17,10 +20,14 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
 const INDEX_JSON := "res://map/index.json"
 ## The functions allowed to read a file or a mesh in sector build code (tools/check_architecture.py's
 ## worker rule); an entry with a `site` names a site whose build reads what such a function cached.
 const WORKER_LIST := "res://tools/worker_main_thread.json"
+## How far a tile's triangles may reach past it, all told: each is filed by its centre (a roof or a
+## lawn hangs over by half its length).
+const OVERHANG := 128.0
 ## A sector builds in ~15 s on one CI core; a stuck worker never ends.
 const SECONDS := 120.0
 
@@ -28,6 +35,8 @@ var map: Node3D
 var seconds := SECONDS
 ## The sites whose build reads a file, from WORKER_LIST; each one's sectors are built on the worker.
 var sites: Array[String] = []
+## The sector the worker built last.
+var _built: Node3D
 ## The glb's triangles in the cache after `setup_streamed`.
 var _glb_tris := 0
 
@@ -89,8 +98,37 @@ func _initialize() -> void:
 			OS.kill(OS.get_process_id())
 			return
 		print("check_worker_build: %s built on the worker in %d ms" % [MapBuilder.sector_name(key), ms])
+		var wide := _wide_batches(_built)
+		_built.free()
+		if not wide.is_empty():
+			print("check_worker_build: %s sends the graphics chip what the view doesn't show (ADR-0053):\n  %s" % [
+					MapBuilder.sector_name(key), "\n  ".join(wide)])
+			quit(1)
+			return
 	print("check_worker_build: OK")
 	quit(0)
+
+
+## The sector's meshes and batches that break ADR-0053.
+func _wide_batches(sector: Node3D) -> PackedStringArray:
+	var out := PackedStringArray()
+	for c in sector.get_children():
+		var mi := c as MeshInstance3D
+		var mmi := c as MultiMeshInstance3D
+		if mi != null and mi.material_override in [map.building_material, map.flat_material]:
+			var mesh := mi.mesh as ArrayMesh
+			var tris := mesh.surface_get_array_index_len(0) / 3
+			if tris == 0:
+				out.append("%s: %d corners, none shared" % [mi.name, mesh.surface_get_array_len(0)])
+			var size := mesh.get_aabb().size
+			if tris > Chunked.LIGHT and maxf(size.x, size.z) > Chunked.TILE + OVERHANG:
+				out.append("%s: %d triangles over %.0f x %.0f m" % [mi.name, tris, size.x, size.z])
+		elif mmi != null and mmi.name != &"Panels":  # the panels: barrier_cull.gd trims them
+			var tris := MapBuilder._triangles_of(mmi.multimesh.mesh) * mmi.multimesh.instance_count
+			var size := mmi.multimesh.custom_aabb.size
+			if tris > MapBuilder.INSTANCE_SPLIT and maxf(size.x, size.z) > MapBuilder.INSTANCE_CELL + 40.0 + 1.0:
+				out.append("%s: %d triangles over %.0f x %.0f m" % [mmi.name, tris, size.x, size.z])
+	return out
 
 
 ## The `site` of each entry of WORKER_LIST that has one, in its order, each once.
@@ -123,9 +161,7 @@ func _build_on_worker(key: Vector2i) -> int:
 	var t0 := Time.get_ticks_msec()
 	var t := Thread.new()
 	t.start(func() -> void:
-		var r: Node3D = map.build_sector(key, false, false)
-		if r != null:
-			r.free())
+		_built = map.build_sector(key, false, false))
 	while t.is_alive():
 		OS.delay_msec(5)
 		if Time.get_ticks_msec() - t0 > int(seconds * 1000.0):

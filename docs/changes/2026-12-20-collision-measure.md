@@ -4,6 +4,7 @@
 
 - fixed: C01, collision feedback measures how fast the vehicles close on each other
 - fixed: C05, a single physics tick can report hits on several vehicles
+- fixed: H04 (bug hunt 26 Dec), a car still parked but pulling out of a driveway published no velocity, so a light rear touch read as a crash; guarded in check_traffic_bodies
 
 ## Evidence
 

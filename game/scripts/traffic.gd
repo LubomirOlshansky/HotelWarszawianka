@@ -41,12 +41,16 @@ const Recovery := preload("res://scripts/race_recovery.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
+const SirenWay := preload("res://scripts/siren_way.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -61,7 +65,8 @@ const FLASH_BIT := 256
 ## BIKE (F 2026-12-20, bike_riders.gd): the mopeds and motorbikes, made out of car spawns. It comes
 ## before NODE: every drawn kind is under NODE (`kind < Kind.NODE`) and indexes POOL and models TRAFFIC.
 const POLICE_SCENE_SLOT := 8
-const POOL := [112, 16, 16, 8, POLICE_SCENE_SLOT + 1, 16]
+## The buses' eight, and Lorries.MOST more slots for the long-haul lorries that share their MultiMesh.
+const POOL := [112, 16, 16, 8 + Lorries.MOST, POLICE_SCENE_SLOT + 1, 16]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
 ## headlight pools at night.
 const TRAFFIC_KINDS := 4
@@ -126,6 +131,10 @@ const SIREN_SLOW := 8.3
 ## Cars this far ahead of a police car with its lights on (same way) give way, for this long.
 const YIELD_REACH := 30.0
 const YIELD_TIME := 3.0
+## A chaser that turns round (`turn_round`) brakes for the place at TURN_BRAKE m/s².
+const TURN_BRAKE := 8.0
+## The pace follows its limit this much late (s): the braking begins that much earlier.
+const TURN_LEAD := 0.4
 ## The crash scenes: a car stopped within PARKED_LOOK m behind a parked car in its lane changes
 ## lane after PARKED_WAIT s (the queue drives round the scene, one by one).
 const PARKED_LOOK := 12.0
@@ -562,6 +571,16 @@ const OUT_WAY := 6
 const OUT_MEET := 1.2
 const PLAYER_LONG := 4.5
 const PLAYER_WIDE := 1.9
+## The same for what the player drives now (car.gd `refitted`: the sightseeing bus is longer), and its hit box.
+var player_long := PLAYER_LONG
+var player_wide := PLAYER_WIDE
+var car_box := CAR_BOX
+
+
+func fit_player(half: Vector2) -> void:
+	car_box = Vector3(half.x * 2.0, CAR_BOX.y, half.y * 2.0)
+	player_long = PLAYER_LONG - CAR_BOX.z + car_box.z
+	player_wide = PLAYER_WIDE - CAR_BOX.x + car_box.x
 ## ... and the knot rule is the last resort only: a racer stands in a queue like any car, and
 ## slips through the car ahead only after RACE_KNOT_LAST s without moving (a ring of cars that
 ## wait for each other; the town's own cars give up on one after 8 s). A driver's own `race_knot`
@@ -623,9 +642,20 @@ class Driver:
 	var ghost := false
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
-	var paint := Color.WHITE
+	var upload_paint := Color.WHITE
+	var paint := Color.WHITE:
+		set(value):
+			paint = value
+			upload_paint = value
 	## Loop 2c: which of its kind's shapes it is (models.gd TRAFFIC; the instance's custom alpha).
 	var shape := 0
+	## A long-haul lorry (lorries.gd): where its hitch and its trailer's axles are, and the headings of
+	## the tractor and the trailer.
+	var lorry := false
+	var hitch := Vector2.INF
+	var axles := Vector2.ZERO
+	var cab_yaw := 0.0
+	var trail_yaw := 0.0
 	var edge := -1
 	var lane := 0
 	var s := 0.0
@@ -819,6 +849,16 @@ class Driver:
 	var race_boost := 1.0
 	## Seconds of following room used by the racer braking model.
 	var race_headway := RACE_HEADWAY
+	## Race craft (race_craft.gd, a closed race): it says where beside the racing line this racer drives
+	## (`craft_beside`, m to the right, within `craft_span`), the other racer or the player's car it brakes for
+	## (`craft_gap`, `craft_v`) and its straight-line speed now (`craft_pace`). Two racers with it leave each
+	## other to it; the town's cars and the junctions stay this script's.
+	var craft := false
+	var craft_beside := 0.0
+	var craft_span := Vector2.ZERO
+	var craft_gap := INF
+	var craft_v := 0.0
+	var craft_pace := 1.0
 	var pass_t := 0.0
 	var pass_off := 0.0
 	## Racer mode: the seconds it still holds the lane it has just moved to (RACE_LANE_HOLD).
@@ -973,6 +1013,8 @@ class Driver:
 	## `keep_gap` metres it keeps behind the player's car, and `goal`: where it heads at a
 	## junction its route doesn't reach (distances_to's max_cost).
 	var lights := false
+	## The light mode in the submitted body. Police behaviours run after traffic writes it.
+	var lights_drawn := false
 	var patrol := false
 	var parked := false
 	var park_yaw := 0.0
@@ -982,6 +1024,19 @@ class Driver:
 	var goal := Vector2.INF
 	## Any car: giving way to a police car with its lights on (seconds left: the kerb lane, slow).
 	var yield_t := 0.0
+	## ... and how far it has pulled over for it, m right of its lane (siren_way.gd `aside`).
+	var aside := 0.0
+	## Runs from a siren behind it (street_pursuit.gd): never gives way to one.
+	var flees := false
+	## A police car with its lights on: seconds its way between the cars ahead still holds
+	## (siren_way.gd `steer`; the way itself is `swerve`).
+	var way_t := 0.0
+	## ... and it went off on such a way: until it is back in its lane it minds the cars beside it.
+	var way_back := false
+	## A police chaser about to turn round (police/turn_round.gd): the speed it turns at (0: it does
+	## not) and where on its street.
+	var turn_v := 0.0
+	var turn_s := 0.0
 	## The night-buses loop (buses.gd): a bus sent to a stop drives there (its route) and stops
 	## with its front at `halt_s` on edge `halt_e` (-1: none), moves `halt_pull` m towards the
 	## kerb, stands `halt_wait` s (`halting` while it does; INF: until buses.gd lets it go) and
@@ -999,6 +1054,11 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## A wedding car that slips through reds with the racers' caution: the quest's convoy
+	## (wedding_convoy.gd), which stood for minutes in busy traffic. The street's own weddings wait.
+	var slips_lights := false
+	## The car going onto a laweta keeps its lenses but switches off its road lights.
+	var road_lights_off := false
 	## Rendering requests only. The indicator starts lit each time its direction changes.
 	## Town manners remember an occurrence across temporary relocations.
 	var scene_glance := 0
@@ -1021,6 +1081,8 @@ class Driver:
 			flash = value
 			_lamp_bits = (_lamp_bits | FLASH_BIT) if value else (_lamp_bits & ~FLASH_BIT)
 	var _lamp_bits := 0
+	## A bike's rider: his helmet and jacket (moto_models.gd rider_bits); 0 on every other kind.
+	var rider_bits := 0
 	var _indicator_age := 0.0
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
@@ -1130,9 +1192,7 @@ var night_sign := false:
 		night_sign = value
 		if _ready_done:
 			_apply_bus_sign()
-## The day bus (kept while the night one is on).
-var _bus_day: Mesh
-static var _bus_night: ArrayMesh
+static var _bus_night: Dictionary[bool, ArrayMesh] = {}
 ## Police cars with their lights on this frame (traffic ahead gives way to them).
 var _sirens: Array[Driver] = []
 
@@ -1142,6 +1202,10 @@ var _lane_cars: Array = []
 var _lane_moves := Manners.LaneMoves.new()
 var scene_hint := Manners.SceneHint.new()
 var _mm: Array[MultiMesh] = []
+var _rich_bodies := false
+var _want_rich_bodies := false
+var _fixed_body_builders: Dictionary[int, Callable] = {}
+var body_upgrade_pending := false
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
@@ -1179,6 +1243,11 @@ var _race_traffic_owner: WeakRef
 ## town cars drive as they do round a street race. --town-manners turns it on.
 const TOWN_MANNERS := false
 var town_manners := TOWN_MANNERS
+## The off switch of "smarter police" item 1 (2026-12-22): false, or --police-old-way, and town cars
+## give way to a siren as before (the kerb lane, 18 km/h), nobody drives between them and no chaser
+## turns round (siren_way.gd, police/turn_round.gd).
+const SIREN_WAY := true
+var siren_way := SIREN_WAY
 ## Crazy drivers: out now, the most at once, the Pasatinis out (one at most), their generator.
 var crazy_count := 0
 var crazy_target := 3
@@ -1195,6 +1264,7 @@ var _tow_rng := RandomNumberGenerator.new()
 var bike_share := 0.0
 var _bike_rng := RandomNumberGenerator.new()
 var bikes: BikeRiders
+var lorries := Lorries.new()
 ## Whether the player's car's collider is on (main.gd `_feed_life`; false: a bench ghost or the
 ## autopilot riding a route: it throws no bike rider). Its heading is `player_yaw` above.
 var player_hits := true
@@ -1278,6 +1348,14 @@ var _cam_x := Vector3.RIGHT
 var _cam_y := Vector3.UP
 var _cam_k := 1.0
 var _view_mid := Vector2.ZERO
+## The street-level views (eye_view.gd, DEV): the camera is a perspective lens. The cars' band is then
+## LENS_HALF round a point LENS_AHEAD m up the road, a car counts as seen up to LENS_SEEN m away, and
+## LENS_NEAR m round the lens always.
+var _lens := false
+const LENS_AHEAD := 70.0
+const LENS_HALF := Vector2(70.0, 110.0)
+const LENS_SEEN := 120.0
+const LENS_NEAR := 4.0
 ## ... and the junction cars' ground positions, so the pair test rejects far pairs on a packed
 ## array instead of reading two drivers' properties.
 var _jc_at := PackedVector2Array()
@@ -1314,11 +1392,15 @@ var keep_out: Callable
 var view_right := Vector2.RIGHT
 var view_ahead := Vector2.UP
 var view_half := Vector2.ONE
-var _lamps: MultiMesh
-## Soft halos round the lit signal lamps (night only).
-var _halos: MultiMesh
+## The junction signals' lamps, a MultiMesh per LAMP_CELL m square with signals in it (2026-12-22:
+## one for the whole map drew 3,700 boxes, 45,000 triangles, in every frame anywhere).
+var _lamps: Array[MultiMesh] = []
+## Soft halos round the lit signal lamps (night only): the same cells and instances.
+var _halos: Array[MultiMesh] = []
+const LAMP_CELL := 512.0
 var _lamp_state := PackedInt32Array()
-## Controller*2+group -> lamp instance indices (first of three per pole).
+## Controller*2+group -> its poles, two numbers each: the cell in `_lamps`, the first of the
+## pole's three instances in it.
 var _lamp_slots := {}
 ## The performance lane (2026-10-30): `_lamp_slots`' keys, checked LAMP_STRIDE frames apart in
 ## turn. Loop 3d-1's bigger map has every signal of 18.6 km² in here, and asking each one's
@@ -1356,6 +1438,7 @@ static func lanes_box(g: LaneGraph) -> AABB:
 func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dictionary) -> void:
 	graph = lane_graph
 	_lane_moves.setup(graph)
+	lorries.setup(graph)
 	map = map_node
 	cam = camera
 	_line = RaceLine.new(graph)
@@ -1375,19 +1458,25 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	for i in MAX_CARS + 8:
 		_free.append(Driver.new())
 	cars_box = lanes_box(graph)
+	_rich_bodies = Models.rich_road
+	_want_rich_bodies = _rich_bodies
 	for k in POOL.size():
 		await LoadYield.tick("traffic kind %d" % k)  # the loading bar: a frame between the kinds' meshes
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		# Loop 3g-1: POLICE draws the patrol estate and the guards' car (shapes 0 and 1).
-		if k == Kind.POLICE:
-			mm.mesh = Models.police_mesh()
-		elif k == Kind.BIKE:
-			mm.mesh = BikeRiders.bike_mesh()
-		else:
-			mm.mesh = Models.traffic_mesh(k)
+		# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
+		mm.mesh = _pilot_mesh(k, false)
+		if k == Kind.BUS:
+			await LoadYield.tick("traffic lean night bus")
+			night_bus_mesh(false)
+		if _rich_bodies:
+			await LoadYield.tick("traffic rich body %d" % k)
+			mm.mesh = _pilot_mesh(k, true)
+			if k == Kind.BUS:
+				await LoadYield.tick("traffic rich night bus")
+				night_bus_mesh(true)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
 		# Instances move all over the map; never cull the whole set. The box is the lane graph's
@@ -1430,6 +1519,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		bmi.material_override = Models.glow_material()
 		# Traffic's fans get the two near lobes and the wet smoothing too (F, 2026-12-08: "all cars").
 		bmi.set_instance_shader_parameter(&"soft_fan", true)
+		bmi.set_instance_shader_parameter(&"fleet_half", beam_half_lengths(k))
+		bmi.set_instance_shader_parameter(&"fleet_template_half", LENGTH[k] * 0.5)
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		bmi.visible = false
@@ -1446,18 +1537,79 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		var shape := CollisionShape3D.new()
 		shape.shape = body.box
 		body.add_child(shape)
+		# A lorry's cab (its trailer has the first box); off for every other car.
+		var cab := CollisionShape3D.new()
+		cab.shape = BoxShape3D.new()
+		cab.disabled = true
+		body.add_child(cab)
 		add_child(body)
 		_bodies.append(body)
 		_body_driver.append(null)
 	bikes = BikeRiders.new()
 	bikes.cam = cam
 	bikes.map = map
+	bikes.bike_down.connect(_on_bike_down)
+	bikes.way_clear = bike_way_clear
+	bikes.bike_cleared.connect(_on_bike_cleared)
 	add_child(bikes)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
 	if night_sign:
 		_apply_bus_sign()
 	_ready_done = true
+	refresh_body_detail(true)
+
+
+static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
+	match kind:
+		Kind.POLICE: return Models.police_mesh(rich)
+		Kind.BIKE: return BikeRiders.bike_mesh()
+	return Models.traffic_mesh(kind, rich)
+
+
+static func beam_half_lengths(kind: int) -> Vector4:
+	var lengths := Vector4.ONE * (float(LENGTH[kind]) * 0.5)
+	for shape in Models.TRAFFIC[kind].size():
+		var size: Vector3 = Models.TRAFFIC[kind][shape]["size"]
+		lengths[shape] = size.z * 0.5
+	if kind == Kind.BUS:
+		lengths[Models.BUS_LORRY] = Lorries.FRONT  # its origin is the hitch (glow.gdshader)
+	return lengths
+
+
+## Prewarm the fallback and attach a fixed-colour body to the moving pools' swap.
+func bind_body_detail(body: MeshInstance3D, build: Callable) -> void:
+	var lean: ArrayMesh = build.call(false)
+	body.mesh = build.call(true) if _rich_bodies else lean
+	_fixed_body_builders[body.get_instance_id()] = build
+
+
+func request_body_detail(rich: bool) -> void:
+	_want_rich_bodies = rich
+	body_upgrade_pending = rich and not _rich_bodies
+	refresh_body_detail(false)
+
+
+## Drops use the prewarmed fallback. Coalesce upgrades until stopped, preserving each MultiMesh
+## and its live buffer, bounds, visibility and render settings.
+func refresh_body_detail(stopped: bool) -> void:
+	if not _ready_done or _want_rich_bodies == _rich_bodies or (_want_rich_bodies and not stopped):
+		return
+	_rich_bodies = _want_rich_bodies
+	for k in POOL.size():
+		if k == Kind.BUS:
+			# Warm both signs on a stopped upgrade, even if the clock currently wants day.
+			night_bus_mesh(_rich_bodies)
+			_apply_bus_sign()
+		else:
+			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
+	for id: int in _fixed_body_builders.keys():
+		var body := instance_from_id(id) as MeshInstance3D
+		if body == null:
+			_fixed_body_builders.erase(id)
+		else:
+			body.mesh = _fixed_body_builders[id].call(_want_rich_bodies)
+	body_upgrade_pending = false
 
 
 # --- the frame ------------------------------------------------------------------
@@ -1491,6 +1643,9 @@ func _process(dt: float) -> void:
 	_hop_held.clear()
 	for d in _active:
 		if d.race_accel <= 0.0 or d.parked:
+			# (A police car that searches is no racer, but its siren takes it out of its lane too.)
+			if d.lights and not d.parked and not d.in_conn and absf(d.off - graph.lane_offset(d.edge, d.lane)) > OUT_OFF:
+				_racers_out.append(d)
 			continue
 		_racers.append(d)
 		if d.hop_go:
@@ -1533,6 +1688,8 @@ func _process(dt: float) -> void:
 			visible_count += 1
 		i += 1
 	_frame_dt = dt
+	if not _wrecks.is_empty():
+		_wrecks_give_way()
 	_write(dt)
 	if count_overlaps:
 		_count_overlaps()
@@ -1577,7 +1734,7 @@ func _bike_hits() -> void:
 			continue
 		# The heights: the car's box against the bike's.
 		var car_mid := player_pos.y + CAR_BOX_Y
-		if absf(d.pos.y + d.size.y * 0.5 - car_mid) > (CAR_BOX.y + d.size.y) * 0.5:
+		if absf(d.pos.y + d.size.y * 0.5 - car_mid) > (car_box.y + d.size.y) * 0.5:
 			continue
 		var bf := Vector2(-sin(d.yaw), -cos(d.yaw))
 		var bike_v := Vector3(bf.x, 0.0, bf.y) * d.v
@@ -1595,7 +1752,7 @@ func _bike_hits() -> void:
 			continue
 		var at := d.pos
 		if bikes != null:
-			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing)
+			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing, d.rider_bits)
 		var away := Vector3(player_pos.x - at.x, 0.0, player_pos.z - at.z).normalized()
 		_release(d)
 		i -= 1
@@ -1618,7 +1775,7 @@ func _bike_swept(d: Driver, bf: Vector2, prev: Vector3, prev_yaw: float) -> Vect
 		var cp := Vector2(lerpf(prev.x, player_pos.x, t), lerpf(prev.z, player_pos.z, t))
 		var cy := lerp_angle(prev_yaw, player_yaw, t)
 		var bp := Vector2(d.pos.x, d.pos.z) - bike_step * (1.0 - t)
-		if _sat(Vector2(-sin(cy), -cos(cy)), CAR_BOX.z, CAR_BOX.x, bf, d.size.z, d.size.x, bp - cp, 0.0):
+		if _sat(Vector2(-sin(cy), -cos(cy)), car_box.z, car_box.x, bf, d.size.z, d.size.x, bp - cp, 0.0):
 			return Vector3(bp.x - cp.x, bp.y - cp.y, t)
 	return Vector3.INF
 
@@ -1668,16 +1825,29 @@ func _bodies_step(_dt: float) -> void:
 			k = _body_driver.find(null)
 			_body_driver[k] = d
 		var body := _bodies[k]
-		if body.box.size != d.size:
-			body.box.size = d.size
+		var box := body.box
+		var cab: CollisionShape3D = body.get_child(1)
+		if cab.disabled == d.lorry:
+			cab.disabled = not d.lorry
 		# Refresh the layer before posing, even when the same driver keeps the body.
 		# Skipping the refresh changes overlapping contacts in the Mike novice draw.
 		body.collision_layer = 1
 		if v2:
 			body.set_meta(&"heavy", d.kind == Kind.BUS)
 		var heading := Basis(Vector3.UP, d.yaw)
-		var speed := -d.back_v if d.back_v > 0.0 else d.v
-		body.contact_velocity = Vector3.ZERO if d.parked else -heading.z * speed
+		# A parked car's own speed (zero at its bay; a car pulling out of a driveway is steered
+		# while still parked, so it must not read as standing still: hunt 26 Dec H04).
+		var speed := d.v if d.parked else (-d.back_v if d.back_v > 0.0 else d.v)
+		body.contact_velocity = -heading.z * speed
+		if d.lorry:
+			var boxes := Lorries.boxes(d)
+			body.global_transform = boxes[0]
+			box.size = boxes[1]
+			cab.transform = boxes[2]
+			(cab.shape as BoxShape3D).size = boxes[3]
+			continue
+		if box.size != d.size:
+			box.size = d.size
 		body.global_transform = Transform3D(heading, d.pos + Vector3(0, d.size.y * 0.5 + 0.1, 0))
 	for k in BODIES:
 		if _body_driver[k] == null and _bodies[k].collision_layer != 0:
@@ -1766,6 +1936,8 @@ func _shove(d: Driver) -> void:
 	var pv := Vector2(player_vel.x, player_vel.z)
 	var along := pv.dot(Vector2(-sin(d.yaw), -cos(d.yaw)))
 	var closing := maxf(along - d.v, 0.0)
+	if d.lorry:
+		return  # forty tonnes: it brakes, and doesn't budge
 	if along > d.v:
 		d.v += closing * SHOVE_ALONG
 	if d.in_conn:
@@ -1796,13 +1968,19 @@ func _update_view() -> void:
 	var b := cam.global_transform.basis
 	var o := cam.global_position
 	var f := -b.z
+	_lens = cam.projection == Camera3D.PROJECTION_PERSPECTIVE
 	var t := (player_pos.y - o.y) / minf(f.y, -0.05)
 	var c := o + f * t
+	if _lens:
+		# A street-level view (eye_view.gd) sees along the road: the band of cars reaches further ahead.
+		c = player_pos + Vector3(f.x, 0.0, f.z).normalized() * LENS_AHEAD
 	view_centre = Vector2(c.x, c.z)
 	view_right = Vector2(b.x.x, b.x.z).normalized()
 	view_ahead = Vector2(f.x, f.z).normalized()
 	var vp := cam.get_viewport().get_visible_rect().size
 	view_half = Vector2(cam.size * vp.x / maxf(vp.y, 1.0) * 0.5, cam.size * 0.5 / maxf(-f.y, 0.2))
+	if _lens:
+		view_half = LENS_HALF
 	_view = Rect2(Vector2.ZERO, vp).grow(vp.y * 0.06)
 	_cam_o = o
 	_cam_x = b.x
@@ -1813,9 +1991,21 @@ func _update_view() -> void:
 
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
+	if _lens:
+		return _in_lens(r, height)
 	var at := Vector2(_view_mid.x + r.dot(_cam_x) * _cam_k, _view_mid.y - r.dot(_cam_y) * _cam_k)
 	var up := height * _cam_k
 	return _view.has_point(at) or _view.has_point(at + Vector2(_cam_x.y * up, -_cam_y.y * up))
+
+
+## Through a street-level lens: `r` (from the camera) within LENS_SEEN m and the picture, or so close
+## that part of a car may stand in it.
+func _in_lens(r: Vector3, room: float) -> bool:
+	var deep := -r.dot(cam.global_basis.z)
+	if deep < -LENS_NEAR or deep > LENS_SEEN:
+		return false
+	var tall := tan(deg_to_rad(cam.fov) * 0.5) * maxf(deep, 0.0) + room + LENS_NEAR
+	return absf(r.dot(_cam_y)) < tall and absf(r.dot(_cam_x)) < tall * _view_mid.x / maxf(_view_mid.y, 1.0)
 
 
 ## Readable action anchors use the actual viewport. Spawn culling uses the wider on_screen band.
@@ -1873,6 +2063,36 @@ func _manage() -> void:
 	_filled = true
 
 
+## The most `density` main.gd may set (INF: whatever the level says): a closed course keeps it low
+## while the governor and the settings go on asking for theirs.
+var density_most := INF
+
+
+## How many of the town's special cars this launch wants (dev_flags.gd): the loud ones, the long-haul
+## lorries and the driving schools' Elkas (those in a normal launch, or with --elka=X).
+func set_specials(flags: Object) -> void:
+	loud_target = flags.loud_flag
+	lorries.ask(flags.lorries_flag)
+	elka_share = flags.elka_flag if flags.elka_flag >= 0.0 else (ELKA_CHANCE if flags._crash_auto else 0.0)
+
+
+## The town's cars taken away and put down anew by the streets as they are now: a closed course has
+## just shut or opened some (closed_race.gd, behind its fade). Whoever is somebody's (`persistent`,
+## ghosts, the police) stays. The next `_manage` fills the view at once, also in sight.
+func refill() -> void:
+	for i in range(_active.size() - 1, -1, -1):
+		var d := _active[i]
+		if not d.persistent and not d.ghost and (d.kind != Kind.POLICE or (d.patrol and police_target == 0)):
+			_release(d)
+		elif d.finish >= 0 and not d.route.is_empty():
+			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.
+			reroute(d, graph.distances_to(d.finish, INF, not d.ghost), true)
+		elif not d.in_conn and d.next_edge < 0 and d.route.is_empty():
+			_choose_next(d)  # its street was shut when it last looked for a way on
+	_target_at = Vector2.INF
+	_filled = false
+
+
 ## A clear start (BEHIND_* above): whether a car put down at q (s along edge e, height y) would stand
 ## in the lane behind the player's standing car, facing it.
 func _behind_standing_player(e: int, s: float, q: Vector2, y: float) -> bool:
@@ -1916,8 +2136,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
-				# PT-63: no town car starts on the stadium or port access lanes.
-				if graph.e_access[e]:
+				# PT-63: no town car starts on the stadium or port access lanes, nor on a street it
+				# could only vanish from.
+				if graph.e_access[e] or graph.e_stub[e]:
 					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
@@ -1966,11 +2187,7 @@ func _try_spawn(anywhere: bool) -> bool:
 			return false
 	var y := graph.height(e, s)
 	var shapes: Array = Models.TRAFFIC[kind]
-	var shape := 0
-	var pick := _looks.randf()
-	while shape < shapes.size() - 1 and pick >= float(shapes[shape]["share"]):
-		pick -= float(shapes[shape]["share"])
-		shape += 1
+	var shape := FleetLooks.body_shape(shapes, _looks.randf())
 	# City-life satire #1: now and then a car is a loud supercar (a taxi's slot, its shape).
 	var loud := false
 	if kind == Kind.CAR and cls <= 1 and loud_count < loud_target and not _free_slots[Kind.TAXI].is_empty() \
@@ -2009,9 +2226,17 @@ func _try_spawn(anywhere: bool) -> bool:
 		while shape < shapes.size() - 1 and roll >= float(shapes[shape]["share"]):
 			roll -= float(shapes[shape]["share"])
 			shape += 1
+	# F 2026-12-23: now and then a lorry on a road fit for one (lorries.gd; its own dice).
+	var lorry := kind == Kind.CAR and not loud and crazy == 0 and lorries.wants(e, s) and not _free_slots[Kind.BUS].is_empty()
+	if lorry:
+		kind = Kind.BUS
+		shapes = Models.TRAFFIC[kind]
+		shape = Models.BUS_LORRY
 	var look: Dictionary = shapes[shape]
 	var size: Vector3 = look["size"]
 	if not anywhere and on_screen(Vector3(q.x, y, q.y), size.y):
+		return false
+	if lorry and not _room_for_lorry(e, lane, s, size, anywhere):
 		return false
 	var lane_id: int = graph.e_lane0[e] + lane
 	for o in _lane_cars[lane_id]:
@@ -2048,6 +2273,7 @@ func _try_spawn(anywhere: bool) -> bool:
 	if trams != null and _tram_at_spawn(q, y):
 		return false
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
 	_free_slots[kind].resize(_free_slots[kind].size() - 1)
@@ -2056,7 +2282,23 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.length = size.z
 	d.shape = shape
 	var paints: Array = look["paint"]
-	d.paint = Color(paints[_rng.randi() % paints.size()])
+	var paint_roll := _rng.randi()
+	var livery := 0
+	if kind == Kind.VAN and shape < Models.VAN_TOW:
+		livery = FleetLooks.livery(paint_roll / FleetLooks.TABLE_SIZE)
+	if livery > 0:
+		paint_courier(d, livery)
+	elif kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
+		d.paint = FleetLooks.SWATCHES[appearance & 31]
+		if kind == Kind.CAR:
+			d.upload_paint = FleetLooks.pack(d.paint, appearance >> 7, (appearance >> 5) & 3)
+	else:
+		d.paint = Color(paints[paint_roll % paints.size()])
+	d.lorry = lorry
+	if lorry:
+		lorries.out += 1
+		lorries.dress(d)
 	d.speed_factor = _rng.randf_range(0.85, 1.08) * (0.85 if kind == Kind.BUS else 1.0)
 	d.accel_factor = 0.7 if kind == Kind.BUS else _rng.randf_range(0.85, 1.15)
 	d.loud = loud
@@ -2096,6 +2338,21 @@ func _try_spawn(anywhere: bool) -> bool:
 	return true
 
 
+## Whether a lorry fits in lane (e, lane) with its middle at s: nose and tail out of sight and clear
+## of every car (the spawn's own tests look at the middle and at a car's length).
+func _room_for_lorry(e: int, lane: int, s: float, size: Vector3, anywhere: bool) -> bool:
+	for along: float in [-0.5, 0.5]:
+		var p := graph.point_at(e, s + along * size.z, graph.lane_offset(e, lane))
+		if not anywhere and on_screen(Vector3(p.x, graph.height(e, s), p.y), size.y):
+			return false
+		if player_on_road and p.distance_squared_to(Vector2(player_pos.x, player_pos.z)) < 400.0:
+			return false
+		for o in _active:
+			if p.distance_squared_to(Vector2(o.pos.x, o.pos.z)) < 50.0 + o.length * o.length * 0.5:
+				return false
+	return true
+
+
 ## A bike's character (models.gd TRAFFIC[Kind.BIKE]: its top speed, pace and pull), after _start.
 func _bike_stats(d: Driver, look: Dictionary) -> void:
 	var pace: Vector2 = look["pace"]
@@ -2103,6 +2360,7 @@ func _bike_stats(d: Driver, look: Dictionary) -> void:
 	d.accel_factor = float(look["pull"])
 	d.bike_top = float(look["top"]) / 3.6
 	d.lean_yaw = d.yaw
+	d.rider_bits = MotoModels.rider_bits(hash(d.speed_factor))
 
 
 ## A crazy driver's racer mode with no route (CRAZY_* above), after _start (which clears a pooled
@@ -2129,6 +2387,7 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	if not _ready_done or crazy < 1 or crazy > 3 or _free.is_empty() or _free_slots[kind].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
 	_free_slots[kind].resize(_free_slots[kind].size() - 1)
@@ -2147,6 +2406,8 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.node = null
 	d.core_only = false
 	d.crazy = crazy
+	if crazy == 2:
+		paint_courier(d, 1 + d.slot % (FleetLooks.LIVERIES.size() - 1))
 	crazy_count += 1
 	if crazy == 3:
 		pasat_count += 1
@@ -2157,18 +2418,27 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	return d
 
 
+## Puts a van in courier livery `id` (fleet_looks.gd LIVERIES): `paint` is its body colour, the
+## upload carries the livery too.
+func paint_courier(d: Driver, id: int) -> void:
+	d.paint = FleetLooks.LIVERIES[id]["body"]
+	d.upload_paint = FleetLooks.pack_livery(id)
+
+
 ## Road life (2026-11-26, road_life.gd's wedding convoy): a CAR of `shape` in `paint` dressed
 ## `dress` (DRESS_*) on lane (e, lane) at s, standing, out of the pool; persistent (the caller lets
 ## it go); null if the pool has no car. Its pace is the town's (speed_factor 1: the caller sets it).
-func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE) -> Driver:
-	if not _ready_done or _free.is_empty() or _free_slots[Kind.CAR].is_empty():
+## `kind` TAXI: that pool's shape instead (the Pasatini of street_pursuit.gd).
+func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE, kind := Kind.CAR) -> Driver:
+	if not _ready_done or _free.is_empty() or _free_slots[kind].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
-	d.kind = Kind.CAR
-	d.slot = _free_slots[Kind.CAR][_free_slots[Kind.CAR].size() - 1]
-	_free_slots[Kind.CAR].resize(_free_slots[Kind.CAR].size() - 1)
-	_counts[Kind.CAR] += 1
-	var look: Dictionary = Models.TRAFFIC[Kind.CAR][shape]
+	_clear_racer(d)
+	d.kind = kind
+	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
+	_free_slots[kind].resize(_free_slots[kind].size() - 1)
+	_counts[kind] += 1
+	var look: Dictionary = Models.TRAFFIC[kind][shape]
 	d.size = look["size"]
 	d.length = d.size.z
 	d.shape = shape
@@ -2218,11 +2488,13 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.pending = 0.0
 	d.arrived = false
 	d.bike_top = 0.0
+	d.rider_bits = 0
 	d.lean = 0.0
 	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
 	d.finish = -1
 	d.finish_zone = Vector4.ZERO
+	d.hitch = Vector2.INF
 	d.plan = null
 	d.commit = null
 	d.plan_edge = -1
@@ -2239,6 +2511,11 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.edge_visits.clear()
 	d.edge_exits.clear()
 	d.yield_t = 0.0
+	d.aside = 0.0
+	d.flees = false
+	d.way_t = 0.0
+	d.way_back = false
+	d.turn_v = 0.0
 	d.cross_ignore = 0.0
 	d.cross_wait = 0.0
 	d.tram_gap = INF
@@ -2256,14 +2533,9 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.away_debt = 0.0
 	d.away_pace = 1.0
 	d.race_headway = RACE_HEADWAY
+	d.craft = false
 	if not d.persistent:
-		d.race_top = 0.0
-		d.race_accel = 0.0
-		d.race_p = 0.0
-		d.race_brake = 0.0
-		d.race_share = 1.0
-		d.race_effort = 1.0
-		d.race_corner = 1.0
+		_clear_racer(d)
 		d.race_boost = 1.0
 		d.cuts = {}
 		d.race_mistake = 0.0
@@ -2289,7 +2561,9 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.tag = ""
 	if not relocating or not d.manner_profile:
 		d.dress = DRESS_NONE
+	d.slips_lights = false
 	d.hazard = false
+	d.road_lights_off = false
 	d.parked = false
 	d.line = null
 	d.line_was = null
@@ -2307,6 +2581,8 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.yaw = atan2(-dir.x, -dir.y)
 	d.visible = d.ghost == false and on_screen(d.pos, d.size.y)
 	_active.append(d)
+	if d.lorry:
+		Lorries.pose(d, self, p)
 
 
 func _release(d: Driver) -> void:
@@ -2326,10 +2602,14 @@ func _release(d: Driver) -> void:
 	if d.loud:
 		d.loud = false
 		loud_count -= 1
+	if d.lorry:
+		d.lorry = false
+		lorries.out -= 1
 	if d.dress == DRESS_ELKA:
 		elka_count -= 1
 	d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	d.indicator = Indicator.OFF
 	d.brake_lamp = false
 	d.flash = false
@@ -2343,6 +2623,7 @@ func _release(d: Driver) -> void:
 		var base := d.slot * 16
 		for k in 12:
 			_buf[d.kind][base + k] = 0.0
+		d.upload_paint = d.paint
 		if d != _scene_police_driver:
 			_free_slots[d.kind].append(d.slot)
 		_counts[d.kind] -= 1
@@ -2459,6 +2740,23 @@ func reroute(d: Driver, dist: PackedFloat32Array, reconsider := false) -> void:
 			_choose_next(d)
 
 
+## A driver that raced on a call (a police chase going past, a fire engine) is town traffic from here:
+## no route, and none of the racer's pull, which would keep it out of the town's manners.
+func to_town(d: Driver) -> void:
+	stop_racing(d)
+	_clear_racer(d)
+
+
+func _clear_racer(d: Driver) -> void:
+	d.race_top = 0.0
+	d.race_accel = 0.0
+	d.race_p = 0.0
+	d.race_brake = 0.0
+	d.race_share = 1.0
+	d.race_effort = 1.0
+	d.race_corner = 1.0
+
+
 ## Returns a racer to traffic and drops its avoidance state so normal yielding resumes.
 func stop_racing(d: Driver) -> void:
 	d.trace = Callable()
@@ -2472,6 +2770,7 @@ func stop_racing(d: Driver) -> void:
 		d.recovery.pause(d)
 		d.recovery = null
 	d.race_headway = RACE_HEADWAY
+	d.craft = false
 	d.squeeze = 0.0
 	_pass_end(d, 0.0)
 	d.cross_ignore = 0.0
@@ -2622,8 +2921,7 @@ func _take_police(shape: int, reserved_scene := false) -> Driver:
 			Vector3(1.98, 2.56, 5.2)][clampi(shape, 0, 3)]
 	d.length = d.size.z
 	d.shape = shape
-	d.paint = [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
-			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+	d.paint = police_paint(shape)
 	d.speed_factor = 0.95
 	d.accel_factor = 1.0
 	d.ghost = false
@@ -2633,9 +2931,15 @@ func _take_police(shape: int, reserved_scene := false) -> Driver:
 	return d
 
 
+static func police_paint(shape: int) -> Color:
+	return [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
+			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+
+
 ## Clears a police car's state (on taking it and on releasing it).
 func _police_reset(d: Driver) -> void:
 	d.lights = false
+	d.lights_drawn = false
 	d.patrol = false
 	d.parked = false
 	d.chase = false
@@ -2709,6 +3013,7 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 	if not _ready_done or _free_slots[kind].is_empty() or _free.is_empty():
 		return null
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
 	_free_slots[kind].resize(_free_slots[kind].size() - 1)
@@ -2729,7 +3034,100 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 	return d
 
 
-## The crash scenes: a wreck from add_parked_car() leaves (back to the pool).
+## Phase B of the reactions plan (Opus review, 20 Dec): a thrown rider's bike at rest on the road
+## stands in its lane as a parked BIKE driver with no slot (never drawn: the crash pool draws the
+## bike; no body: bikes have none) until its crash is over, so the cars behind stop or go round it
+## like any parked wreck instead of driving through it. Off the road (no lane within WRECK_SNAP m on
+## its level) it blocks nothing.
+const WRECK_SNAP := 1.6
+const WRECK_SIZE := Vector3(0.9, 0.7, 2.0)
+## Crash id (bike_riders.gd crashes index) -> its blocking driver. Only `_on_bike_cleared` ever
+## drops one (persistent: the band's remove() and the bike-hit sweep leave it alone), so the map
+## never holds a driver the pool has handed to another car.
+var _wrecks := {}
+
+
+func _on_bike_down(id: int, at: Vector3, yaw: float) -> void:
+	_on_bike_cleared(id)
+	if not _ready_done or _free.is_empty() or graph == null:
+		return
+	var hit := graph.snap(Vector2(at.x, at.z), WRECK_SNAP, Vector2.ZERO, false, false, false, false, at.y)
+	if hit.is_empty():
+		return
+	var d: Driver = _free.pop_back()
+	_clear_racer(d)
+	d.kind = Kind.BIKE
+	d.slot = -1
+	d.shape = 0
+	d.size = WRECK_SIZE
+	d.length = WRECK_SIZE.z
+	d.speed_factor = 1.0
+	d.accel_factor = 1.0
+	d.persistent = true
+	d.ghost = false
+	d.node = null
+	d.core_only = false
+	_start(d, hit[0], hit[1], hit[2])
+	park(d, hit[0], hit[2], at, yaw, hit[1])
+	_wrecks[id] = d
+
+
+func _on_bike_cleared(id: int) -> void:
+	var d: Driver = _wrecks.get(id)
+	if d != null:
+		_wrecks.erase(id)
+		drop_parked(d)
+
+
+## A thrown rider's run back to his bike (bike_riders.gd `_run_step`, Opus review: never through
+## traffic): no moving car and not the player within WAY_ROOM m (plus its half length) of the line
+## `from`-`to` now or over the next WAY_AHEAD s, sampled at WAY_STEPS points.
+const WAY_ROOM := 1.2
+const WAY_AHEAD := 1.5
+const WAY_STEPS := 4
+func bike_way_clear(from: Vector3, to: Vector3) -> bool:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for k in WAY_STEPS:
+		var t := WAY_AHEAD * k / float(WAY_STEPS - 1)
+		var p := Vector2(player_pos.x + player_vel.x * t, player_pos.z + player_vel.z * t)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + 2.3:
+			return false
+	for d in _active:
+		if d.parked or d.v < 0.5 or absf(d.pos.y - from.y) > 3.0:
+			continue
+		var f := Vector2(-sin(d.yaw), -cos(d.yaw)) * d.v
+		for k in WAY_STEPS:
+			var t := WAY_AHEAD * k / float(WAY_STEPS - 1)
+			var p := Vector2(d.pos.x, d.pos.z) + f * t
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + d.length * 0.5:
+				return false
+	return true
+
+
+## A lying bike stops the town's cars, not a race or a chase (audit 22 Dec: a rival or a police car
+## queued behind it for the crash's 14 s changed how a race played): once a racer or a chaser is
+## within WRECK_GIVE m behind it in its lane, the wreck leaves the lane (it stays drawn; they squeeze
+## past it) until its crash ends.
+const WRECK_GIVE := 40.0
+func _wrecks_give_way() -> void:
+	for w: Driver in _wrecks.values():
+		if w.reg < 0:
+			continue
+		for o: Driver in _lane_cars[w.reg]:
+			if o != w and o.ls < w.ls and w.ls - o.ls < WRECK_GIVE and (o.chase or racing_mode(o)):
+				_lane_cars[w.reg].erase(w)
+				w.reg = -1
+				break
+
+
+## Wrecks lying in lanes now (the checks).
+func wreck_count() -> int:
+	return _wrecks.size()
+
+
+## A persistent pool car (a wreck from add_parked_car(), the fire engine, a wedding car) leaves, its
+## driver back to the pool. remove() keeps a persistent driver out of it.
 func drop_parked(d: Driver) -> void:
 	if d == null or not d.active:
 		return
@@ -2803,6 +3201,11 @@ func set_lights(d: Driver, on: bool) -> void:
 		_sirens.append(d)
 	elif not on:
 		_sirens.erase(d)
+		# Its way between the cars ends with the siren: back to its lane, past whoever is beside it.
+		d.way_back = d.way_back or d.way_t > 0.0
+		d.way_t = 0.0
+		d.swerve = 0.0
+		d.turn_v = 0.0
 
 
 ## Loop 3g-1: the police cars out now (patrols, traps, chasers).
@@ -2814,25 +3217,22 @@ func police() -> Array[Driver]:
 	return out
 
 
-## Cars up to YIELD_REACH ahead of a police car with its lights on, in its lane or the next
-## one it turns into, give way: the kerb lane and YIELD_SPEED for YIELD_TIME (police.md 4).
+## The cars ahead of a police car with its lights on make way: slower, over to the side
+## (siren_way.gd; police.md 4). One siren asks every few ticks: what it asked holds YIELD_TIME s.
 func _give_way_to_sirens() -> void:
-	for p in _sirens:
-		if not p.active or p.parked or p.reg < 0:
-			continue
-		for o in _lane_cars[p.reg]:
-			if o != p and gives_way(o) and o.ls > p.ls and o.ls - p.ls < YIELD_REACH:
-				o.yield_t = YIELD_TIME
-		if not p.in_conn and p.next_reg >= 0 and graph.e_s1[p.edge] - p.s < YIELD_REACH:
-			for o in _lane_cars[p.next_reg]:
-				if gives_way(o) and o.ls - graph.e_s0[p.next_edge] < YIELD_REACH - (graph.e_s1[p.edge] - p.s):
-					o.yield_t = YIELD_TIME
+	for i in _sirens.size():
+		var p := _sirens[i]
+		if (_tick + i) % SirenWay.PERIOD == 0 and p.active and not p.parked and p.reg >= 0:
+			if siren_way:
+				SirenWay.ask(self, p)
+			else:
+				SirenWay.ask_lane(self, p)
 
 
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
-## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out).
+## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out), nor the car it chases.
 static func gives_way(o: Driver) -> bool:
-	return o.kind < Kind.POLICE or o.kind == Kind.BIKE
+	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
@@ -2887,6 +3287,8 @@ func _junction_conflicts() -> void:
 		if not d.ghost and not d.parked and (d.in_conn or graph.e_s1[d.edge] - d.s < 14.0
 				or d.s - graph.e_s0[d.edge] < PATH_EXIT):
 			junction_cars.append(d)
+		elif d.lorry and (graph.e_s1[d.edge] - d.s < 20.0 or d.s - graph.e_s0[d.edge] < PATH_EXIT + d.length * 0.5):
+			junction_cars.append(d)  # its nose is there already, or its trailer still
 	if trams != null:
 		_give_way_to_trams()
 	var n := junction_cars.size()
@@ -2899,7 +3301,8 @@ func _junction_conflicts() -> void:
 		var pf := Vector2.ZERO
 		for b in range(a + 1, n):
 			var rel := _jc_at[b] - at
-			if rel.length_squared() > 196.0:
+			if rel.length_squared() > 196.0 and (lorries.out == 0 or rel.length_squared() > 484.0 \
+					or not (junction_cars[a].lorry or junction_cars[b].lorry)):
 				continue
 			if p == null:
 				p = junction_cars[a]
@@ -2907,7 +3310,7 @@ func _junction_conflicts() -> void:
 			var q := junction_cars[b]
 			# Followers in one lane keep their gap by the lane; two curves merging into one lane
 			# (two turn lanes into one) are both registered there, side by side: checked here.
-			if q.reg == p.reg and not (p.in_conn and q.in_conn and p.lane != q.lane):
+			if q.reg == p.reg and not (p.in_conn and q.in_conn and p.lane != q.lane) or (p.craft and q.craft):
 				continue
 			var qf := Vector2(-sin(q.yaw), -cos(q.yaw))
 			# The traffic loop (2026-10-30): the other car's body and where it goes in the next
@@ -3132,6 +3535,7 @@ func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false, kee
 	d.s = s
 	d.seg = graph.e_first[e]
 	d.in_conn = false
+	d.aside = 0.0
 	if not keep_move:
 		d.off = graph.lane_offset(e, lane)
 		d.off_target = d.off
@@ -3314,7 +3718,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var second := -1
 		var second_d := INF
 		for f in outs:
-			if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+			if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 				continue
 			var cost: float = graph.e_len[f] + dist[graph.e_b[f]] + (60.0 if f == rev else 0.0)
 			if cost < best_d:
@@ -3344,7 +3748,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			# lies nearest the goal; back the way it came only at a dead end.
 			var goal := d.goal if d.goal != Vector2.INF else graph.node_pos[d.finish]
 			for f in outs:
-				if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+				if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 					continue
 				var cost: float = graph.node_pos[graph.e_b[f]].distance_to(goal) + (1000.0 if f == rev else 0.0)
 				if cost < best_d:
@@ -3355,7 +3759,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not graph.e_stub[f] and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:
@@ -3363,7 +3767,9 @@ func _choose_way(d: Driver, road_only := false) -> void:
 				# The edge roadworks: a road closed at the map's edge only when nothing else is open.
 				if graph.e_shut[f] < INF:
 					w *= 0.02
-				if d.kind == Kind.BUS and graph.e_class[f] >= 2:
+				if d.lorry:
+					w *= lorries.liking(e, f)
+				elif d.kind == Kind.BUS and graph.e_class[f] >= 2:
 					w *= 0.05
 				if absf(here.angle_to(graph.direction(f, graph.e_s0[f]))) < 0.5:
 					w *= 1.6
@@ -3380,7 +3786,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 				if r <= 0.0 and weights[k] > 0.0:
 					best = outs[k]
 					break
-		elif rev >= 0 and not d.edge_exits.has(rev):
+		elif rev >= 0 and not d.edge_exits.has(rev) and not graph.closed.has(rev):
 			best = rev
 	_bind_next_lane(d, best)
 	if best < 0:
@@ -3404,8 +3810,8 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			and _snow_rng.randf() < SNOW_SLIP * snow:
 		d.mistake_side = _outside(e, best)
 		d.snow_slip = true
-	# Scripted routes may risk a red. Buses and wedding cars keep to the lights.
-	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and d.dress != DRESS_WEDDING \
+	# Scripted routes may risk a red. Buses and the street's own wedding cars keep to the lights.
+	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and (d.dress != DRESS_WEDDING or d.slips_lights) \
 			and (d.race_top > 0.0 or _rng.randf() < 0.6)
 	if d.crazy > 0:
 		d.run_red = _crazy_rng.randf() < CRAZY_RED[d.crazy]
@@ -3433,6 +3839,8 @@ func _bind_next_lane(d: Driver, best: int) -> void:
 	d.conn_y1 = graph.height(best, graph.e_s0[best])
 	var turn := absf(graph.direction(e, graph.e_s1[e]).angle_to(graph.direction(best, graph.e_s0[best])))
 	d.v_turn = UTURN_SPEED if best == rev else lerpf(16.0, 5.5, clampf(turn / 1.6, 0.0, 1.0))
+	if d.lorry:
+		d.v_turn *= Lorries.TURN_PACE
 	d.conn_pace = 1.0
 	var arc := d.conn_len
 	var hairpin := false
@@ -4100,14 +4508,18 @@ func _drive(d: Driver, dt: float) -> void:
 		v0 *= 1.0 - SNOW_SLOW * snow
 	if racer and d.race_top > 0.0:
 		v0 = boosted(d, minf(d.race_top, RACE_CLASS_TOP[graph.e_class[e]]) * d.race_share * d.race_effort)
+		if d.craft:
+			v0 *= d.craft_pace
 		if d.crazy > 0:
 			v0 = minf(v0, graph.e_speed[e] * CRAZY_OVER[d.crazy])
 	if d.v_cap > 0.0:
 		v0 = d.v_cap  # loop 3g-1: a chaser's own top speed
+	if d.turn_v > 0.0 and not d.in_conn:
+		v0 = minf(v0, sqrt(d.turn_v * d.turn_v + 2.0 * TURN_BRAKE * maxf(d.turn_s - d.s - d.v * TURN_LEAD, 0.0)))
 	if d.yield_t > 0.0:
 		# Loop 3g-1: giving way to a police car with its lights on.
 		d.yield_t -= dt
-		v0 = minf(v0, YIELD_SPEED)
+		v0 = minf(v0, YIELD_SPEED if not siren_way or d.in_conn or absf(d.aside - SirenWay.aside(self, d)) > SirenWay.ASIDE_DONE else SirenWay.ASIDE_SPEED)
 	if d.shoulder != 0.0:
 		v0 = minf(v0, SHOULDER_SPEED)
 	if d.pass_t > 0.0:
@@ -4193,16 +4605,24 @@ func _drive(d: Driver, dt: float) -> void:
 					break
 	# Step 4b: a racer on a street sees the cars by where they are across the road (`_race_gap`),
 	# from where it is to where it is moving over to.
-	var by_place := racer and not d.in_conn
+	# So does any car with its lights on: a police car that searches and an ambulance drive between
+	# the cars that make way too (siren_way.gd).
+	if d.way_back and (d.in_conn or absf(d.off - d.off_target) < 0.05):
+		d.way_back = false
+	var by_place := (racer or (d.lights and siren_way) or d.way_back) and not d.in_conn
 	var out_gap := -INF
 	var lat := 0.0
 	var side_to := d.off_target
-	if racer:
+	if racer or d.lights:
 		d.swerve_t -= dt
 		if d.swerve_t <= 0.0 or d.pass_t > 0.0:
 			d.swerve = 0.0
 	if by_place:
 		lat = _lat_at(e, d.s, Vector2(d.pos.x, d.pos.z))
+		if d.lights:
+			d.way_t -= dt
+			if siren_way and (_tick + d.slot) % SirenWay.LOOK_EVERY == 0 and d.pass_t <= 0.0 and d.shoulder == 0.0 and d.move_state == Manners.Move.FOLLOW:
+				SirenWay.steer(self, d, lat)
 		if d.pass_t > 0.0:
 			# (A pass given up, falling back: as near its lane as the car beside it lets it.)
 			if not d.pass_back:
@@ -4214,15 +4634,21 @@ func _drive(d: Driver, dt: float) -> void:
 			var way := graph.direction(e, clampf(d.s, 0.0, graph.e_len[e]))
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			d.shoulder_t -= dt
-			if d.shoulder_t <= 0.0 or not _player_on_level(d) or rel.dot(way) < -(PLAYER_LONG + d.length) * 0.5 - 1.0 \
+			if d.shoulder_t <= 0.0 or not _player_on_level(d) or rel.dot(way) < -(player_long + d.length) * 0.5 - 1.0 \
 					or Vector2(player_vel.x, player_vel.z).length_squared() > 4.0:
 				d.shoulder = 0.0
 			else:
-				side_to = d.off + rel.dot(RaceLine.right(way)) + d.shoulder * ((d.size.x + PLAYER_WIDE) * 0.5 + SIDE_CLEAR + 0.1)
+				side_to = d.off + rel.dot(RaceLine.right(way)) + d.shoulder * ((d.size.x + player_wide) * 0.5 + SIDE_CLEAR + 0.1)
+		elif d.craft and d.swerve == 0.0:
+			side_to += d.craft_beside
 		elif d.move_state < Manners.Move.SIGNAL_AND_CHECK and (d.swerve != 0.0 or d.swerve_now != 0.0):
-			# Steering round a car that stands with its side in the way: within its road.
-			var room := (graph.e_lw[e] - d.size.x) * 0.5 + SWERVE_OVER
-			side_to = clampf(side_to + d.swerve, minf(side_to, graph.lane_offset(e, 0) - room), maxf(side_to, graph.lane_offset(e, graph.e_lanes[e] - 1) + room))
+			if d.way_t > 0.0:
+				# Between the cars that make way for its siren (siren_way.gd kept it on the road).
+				side_to += d.swerve
+			else:
+				# Steering round a car that stands with its side in the way: within its road.
+				var room := (graph.e_lw[e] - d.size.x) * 0.5 + SWERVE_OVER
+				side_to = clampf(side_to + d.swerve, minf(side_to, graph.lane_offset(e, 0) - room), maxf(side_to, graph.lane_offset(e, graph.e_lanes[e] - 1) + room))
 	if d.squeeze > 0.0 and Manners.scene_queue(scene_hint, d):
 		d.squeeze = 0.0
 	if d.squeeze <= 0.0:
@@ -4252,7 +4678,7 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_parked = false
 		else:
 			for o: Driver in _lane_cars[lane_id]:
-				if o != d and o.ls > d.ls:
+				if o != d and o.ls > d.ls and not (d.craft and o.craft):
 					var g: float = o.ls - d.ls - (o.length + d.length) * 0.5
 					if g < gap:
 						gap = g
@@ -4292,7 +4718,7 @@ func _drive(d: Driver, dt: float) -> void:
 			# ... and any car sees a racer that is out of its lane, or stands, by where it is
 			# (and waits for it no longer than for a crossing car: `cross_wait`).
 			for r in _racers_out:
-				if r == d or r.reg == lane_id or (by_place and r.edge == e and not r.in_conn) or (racer and r.v < 1.0):
+				if r == d or r.reg == lane_id or (d.craft and r.craft) or (by_place and r.edge == e and not r.in_conn) or (racer and r.v < 1.0):
 					continue
 				var r_rel := Vector2(r.pos.x - d.pos.x, r.pos.z - d.pos.z)
 				if r_rel.length_squared() > OUT_SEE * OUT_SEE or absf(r.pos.y - d.pos.y) > 2.5:
@@ -4326,6 +4752,8 @@ func _drive(d: Driver, dt: float) -> void:
 					# (Step 4b: a car on another street's curve into that lane is not in front of a
 					# racer by the lane's metres: it is where it is, `_race_cross` looks at it.)
 					if by_place and d.crazy == 0 and o.in_conn and o.edge != e:
+						continue
+					if d.craft and o.craft:
 						continue
 					if g < gap:
 						gap = g
@@ -4418,6 +4846,8 @@ func _drive(d: Driver, dt: float) -> void:
 				# with no other way waits for its hop's street to empty): at the stop line.
 				cut_yield = true
 				stop = minf(stop, maxf(graph.e_s1[e] - d.s - d.length * 0.5, 0.0))
+			if d.lorry:
+				stop = minf(stop, lorries.box_gap(d, self))
 			if stop < gap:
 				gap = stop
 				lead_v = 0.0
@@ -4436,7 +4866,14 @@ func _drive(d: Driver, dt: float) -> void:
 				gap = hg
 				lead_v = 0.0
 				controlled = true
-		if player_on_road and not d.ghost and not releasing:
+		if d.craft:
+			if d.craft_gap < gap:
+				gap = d.craft_gap
+				lead_v = d.craft_v
+				binding_lead = null
+				binding_next = false
+				controlled = false
+		elif player_on_road and not d.ghost and not releasing:
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			if rel.length_squared() < (1600.0 if d.chase else 900.0):
 				var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
@@ -4459,11 +4896,11 @@ func _drive(d: Driver, dt: float) -> void:
 					var way := graph.direction(e, clampf(d.s, 0.0, graph.e_len[e]))
 					var al := rel.dot(way)
 					var pl := lat + rel.dot(RaceLine.right(way))
-					var half := d.size.x * 0.5 + BESIDE_GAP + PLAYER_WIDE * 0.5
+					var half := d.size.x * 0.5 + BESIDE_GAP + player_wide * 0.5
 					var lat_to := lat if d.shoulder != 0.0 else lat + side_to - d.off
 					if al > 0.0 and pl > minf(lat, lat_to) - half and pl < maxf(lat, lat_to) + half \
-							and (al >= (PLAYER_LONG + d.length) * 0.5 or (absf(pl - lat) < (d.size.x + PLAYER_WIDE) * 0.5 - SIDE_RUB \
-							and al >= (PLAYER_LONG + d.length) * 0.5 - PLAYER_IN)):
+							and (al >= (player_long + d.length) * 0.5 or (absf(pl - lat) < (d.size.x + player_wide) * 0.5 - SIDE_RUB \
+							and al >= (player_long + d.length) * 0.5 - PLAYER_IN)):
 						g = al - d.length * 0.5 - d.keep_gap
 				# Loop 3g-1: a chaser looks wider and keeps `keep_gap` behind (it never rams); step 6b
 				# part 2: one on its racing line, whose line may pick another lane than the player's,
@@ -4494,7 +4931,9 @@ func _drive(d: Driver, dt: float) -> void:
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
 			# (the first race's Low-traffic run stood 10.5 s at Emilii Plater x Świętokrzyska, 4 Dec 2026).
 			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
-			if d.cross_wait > give_up:
+			if d.cross_wait > give_up and not racer and lorries.out > 0 and d.cross_wait < Lorries.PATIENCE and lorries.between(d):
+				pass  # nobody drives through a lorry, or a lorry through a car: the light will change (a racer has its own rule)
+			elif d.cross_wait > give_up:
 				d.cross_ignore = 3.0
 				_trace(d, &"cross_ignore")
 				d.cross_wait = 0.0
@@ -4518,7 +4957,9 @@ func _drive(d: Driver, dt: float) -> void:
 		var queued := gap <= RACE_GAP + 0.5 and Recovery.controlled_queue(self, binding_lead if crossing_lead == null else crossing_lead)
 		var control_gap := minf(red, yield_gap)
 		d.recovery.waiting_for_control = queued or (control_gap < INF and control_gap <= maxf(gap, MIN_GAP + 0.5))
-	if can_release and not d.recovery.short_waits and not releasing and d.squeeze <= 0.0:
+	# (Held by another racer or the player's car on the move: race craft finds the way past. One that stands is an obstacle.)
+	var crafted := d.craft and gap == d.craft_gap and (d.v > 0.5 or d.craft_v > 1.0)
+	if can_release and not d.recovery.short_waits and not releasing and d.squeeze <= 0.0 and not crafted:
 		var blocker := binding_lead
 		if blocker == null and recovery_obstacle != 0:
 			blocker = instance_from_id(recovery_obstacle) as Driver
@@ -4567,7 +5008,7 @@ func _drive(d: Driver, dt: float) -> void:
 		gap = yield_gap
 		lead_v = 0.0
 		controlled = true
-	if ladder and not releasing and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead if crossing_lead == null else crossing_lead,
+	if ladder and not releasing and not crafted and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead if crossing_lead == null else crossing_lead,
 			player_gap, red, yield_gap, cut_wait,
 			recovery_departure, recovery_obstacle, crawl_room < INF and crawl_room > 0.0):
 		return
@@ -4595,8 +5036,10 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
 	elif racer and d.halt_e < 0:
-		_race_overtake(d, leader_gap, player_gap, dt)
-		if d.race_block > 0.0:
+		# (A patrol keeps behind the car it chases, street_pursuit.gd: it is no slow car to pass.)
+		var chased := d.lights and binding_lead != null and binding_lead.flees
+		_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
+		if d.race_block > 0.0 and not d.craft:
 			_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):
 		_overtake(d, leader_gap, dt)
@@ -4628,8 +5071,7 @@ func _drive(d: Driver, dt: float) -> void:
 				_change_lane(d, 12.0)
 	if d.move_merge_possible:
 		_lane_moves.offer_merge(self, d)
-	if d.yield_t > 0.0 and d.route.is_empty() and not d.in_conn and not recovering and d.lane < graph.e_lanes[e] - 1:
-		# Loop 3g-1: over to the kerb lane for the police car behind.
+	if not siren_way and d.yield_t > 0.0 and d.route.is_empty() and not d.in_conn and not recovering and d.lane < graph.e_lanes[e] - 1:
 		_change_lane_to(d, graph.e_lanes[e] - 1)
 	var dazed := d.daze > 0.0
 	var swerve_creep := swerve_gap < INF and gap == swerve_gap and yield_gap > gap \
@@ -4641,6 +5083,8 @@ func _drive(d: Driver, dt: float) -> void:
 			# (The band limits the slide. An offset outside it already is left there: a racer that
 			# changed lane in the daze of a mistake was put 2.6 m sideways in one frame, race bench.)
 			d.off = clampf(d.off + d.slide * dt, minf(d.off, d.off_target - SHOVE_ACROSS), maxf(d.off, d.off_target + SHOVE_ACROSS))
+			if d.craft:
+				d.off = clampf(d.off, d.off_target + d.craft_span.x, d.off_target + d.craft_span.y)
 		d.slide = move_toward(d.slide, 0.0, SLIDE_DECEL * dt)
 		d.off_v = 0.0
 	else:
@@ -4663,6 +5107,9 @@ func _drive(d: Driver, dt: float) -> void:
 			d.swerve_now = d.off - to if d.pass_t <= 0.0 and d.block_t <= 0.0 and (d.swerve != 0.0 or d.swerve_now != 0.0) else 0.0
 		else:
 			if d.move_state < Manners.Move.SIGNAL_AND_CHECK or d.move_state == Manners.Move.DISPLACED:
+				if siren_way and (d.yield_t > 0.0 or d.aside != 0.0):
+					SirenWay.pull_over(self, d, dt)
+					to += d.aside
 				d.off = move_toward(d.off, to, (4.0 if racer else TOWN_LANE_SPEED) * dt)
 			if d.line == null:
 				d.off_v = 0.0  # (on its line through a junction it moves over by `line_dyn`)
@@ -4779,7 +5226,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# (In a junction's curve it comes back to its line, or steers round a car that stands with
 		# its side in the way, SWERVE_*.)
 		if d.in_conn and crawl_room == INF:
-			d.line_dyn = _side_step(d, d.line_dyn, d.swerve, dt)
+			d.line_dyn = _side_step(d, d.line_dyn, d.craft_beside if d.craft and d.swerve == 0.0 else d.swerve, dt)
 			d.swerve_now = d.line_dyn if d.swerve != 0.0 else 0.0
 		elif not d.in_conn:
 			d.line_dyn = d.off - graph.lane_offset(e, d.lane)
@@ -4861,6 +5308,10 @@ func _drive(d: Driver, dt: float) -> void:
 				if d.ovt_leader_id != 0 and Manners.LaneMoves.overtake_landing(graph, d, d.next_edge, d.next_lane) < 0:
 					Manners.LaneMoves.clear_overtake(d)
 				_line_settle(d)
+				if d.aside != 0.0:
+					# Pulled over for a siren at the junction: from there back onto its way through it.
+					d.line_carry += RaceLine.right(graph.direction(e, graph.e_s1[e])) * d.aside
+					d.aside = 0.0
 				d.in_conn = true
 				if d.on_cut and not d.ghost:
 					_committed_cuts[d] = true
@@ -4961,6 +5412,8 @@ func _avoid_edge_exit(d: Driver) -> void:
 ## At a jump, include the car's footprint beyond the screen projection of its centre.
 func _edge_on_screen(d: Driver, p: Vector3) -> bool:
 	var rel := p - _cam_o
+	if _lens:
+		return _in_lens(rel, d.length)
 	var at := Vector2(_view_mid.x + rel.dot(_cam_x) * _cam_k, _view_mid.y - rel.dot(_cam_y) * _cam_k)
 	var margin := Vector2(d.size.x, d.length).length() * 0.5 * _cam_k
 	var view := _view.grow(margin)
@@ -4995,7 +5448,7 @@ func _edge_landing(d: Driver, e: int) -> float:
 		return INF
 	var reach := Vector2(d.size.x, d.length).length() * 0.5 + 0.5
 	if player_on_road and absf(player_pos.y - y) <= BODY_LEVEL_GAP \
-			and q.distance_to(Vector2(player_pos.x, player_pos.z)) < reach + Vector2(PLAYER_WIDE, PLAYER_LONG).length() * 0.5:
+			and q.distance_to(Vector2(player_pos.x, player_pos.z)) < reach + Vector2(player_wide, player_long).length() * 0.5:
 		return INF
 	for o in _active:
 		if o != d and not o.ghost and absf(o.pos.y - y) <= BODY_LEVEL_GAP \
@@ -5332,7 +5785,7 @@ func _race_cross_look(d: Driver) -> bool:
 	var here := Vector2(d.pos.x, d.pos.z)
 	_rc_near.clear()
 	for q in junction_cars:
-		if q == d or absf(q.pos.y - d.pos.y) > 2.5:
+		if q == d or absf(q.pos.y - d.pos.y) > 2.5 or (d.craft and q.craft):
 			continue
 		# Racer AI step 6b part 1b, the night club's pack (several racers with plans in one race;
 		# never the test player's car, so a race of one is as before): another of them behind it
@@ -5528,7 +5981,7 @@ func _race_gap(d: Driver, lat: float, lat_to: float) -> void:
 	var lane0 := graph.e_lane0[e]
 	for k in graph.e_lanes[e]:
 		for o: Driver in _lane_cars[lane0 + k]:
-			if o == d or o.ls <= d.ls:
+			if o == d or o.ls <= d.ls or (d.craft and o.craft):
 				continue
 			var g: float = o.ls - d.ls - (o.length + d.length) * 0.5
 			if g >= _rg_gap:
@@ -5583,7 +6036,7 @@ func _side_room(d: Driver, lat: float, to: float) -> float:
 	var lane0 := graph.e_lane0[e]
 	for k in graph.e_lanes[e]:
 		for o: Driver in _lane_cars[lane0 + k]:
-			if o != d and absf(o.ls - d.ls) < (o.length + d.length) * 0.5 + 1.0:
+			if o != d and absf(o.ls - d.ls) < (o.length + d.length) * 0.5 + 1.0 and not (d.craft and o.craft):
 				_side_limit(d, _lat_of(o, e) - dev, o.size.x)
 	var rev := graph.e_reverse[e]
 	if rev >= 0 and minf(to, d.off) + dev - d.size.x * 0.5 < graph.lane_offset(e, 0) - graph.e_lw[e] * 0.5:
@@ -5593,12 +6046,12 @@ func _side_room(d: Driver, lat: float, to: float) -> float:
 				var dd: float = at - o.ls
 				if dd > -(o.length + d.length) * 0.5 - 1.0 and dd < (o.length + d.length) * 0.5 + 1.0 + (d.v + o.v) * 0.4:
 					_side_limit(d, _lat_at(e, graph.e_len[e] - o.ls, Vector2(o.pos.x, o.pos.z)) - dev, o.size.x)
-	if _player_on_level(d):
+	if _player_on_level(d) and not d.craft:
 		var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 		if rel.length_squared() < 100.0:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
-			if absf(rel.dot(way)) < (PLAYER_LONG + d.length) * 0.5 + 1.0:
-				_side_limit(d, d.off + rel.dot(RaceLine.right(way)), PLAYER_WIDE)
+			if absf(rel.dot(way)) < (player_long + d.length) * 0.5 + 1.0:
+				_side_limit(d, d.off + rel.dot(RaceLine.right(way)), player_wide)
 	if _sr_lo > _sr_hi:
 		return (_sr_lo + _sr_hi) * 0.5
 	return clampf(to, _sr_lo, _sr_hi)
@@ -5695,10 +6148,10 @@ func _pass_cars(d: Driver, from: float) -> void:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
 			var along := rel.dot(way)
 			var at := d.ls + along
-			if at + PLAYER_LONG * 0.5 > from \
+			if at + player_long * 0.5 > from \
 					and absf(_lat_at(e, d.s + along, Vector2(player_pos.x, player_pos.z)) - graph.lane_offset(e, 0)) < graph.e_lw[e] * 0.5 + 0.5 \
 					and _player_level_ahead(d, along):
-				_pass_add(at - PLAYER_LONG * 0.5, at + PLAYER_LONG * 0.5, maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(way)))
+				_pass_add(at - player_long * 0.5, at + player_long * 0.5, maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(way)))
 
 
 func _pass_add(rear: float, front: float, v: float) -> void:
@@ -5972,10 +6425,10 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 			var at := clampf(d.s, graph.e_s0[e], graph.e_s1[e])
 			var way := graph.direction(e, at)
 			var rel := Vector2(player_pos.x, player_pos.z) - graph.point_at(e, at, graph.lane_offset(e, k))
-			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + PLAYER_WIDE * 0.5:
+			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + player_wide * 0.5:
 				var al := rel.dot(way)
-				if al > -(PLAYER_LONG + d.length) * 0.5 - 4.0:
-					room = minf(room, al - (PLAYER_LONG + d.length) * 0.5)
+				if al > -(player_long + d.length) * 0.5 - 4.0:
+					room = minf(room, al - (player_long + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
 		var off := graph.lane_offset(e, k)
@@ -6308,28 +6761,60 @@ func _uturn_landing(d: Driver) -> float:
 ## road's nearest lane. False while a car is in that lane there (or coming: 2 s of its speed),
 ## beside it in a lane it has to cross, or the player's car is in the way.
 func _u_turn(d: Driver) -> bool:
-	var e := d.edge
-	var rev := graph.e_reverse[e]
+	var rev := graph.e_reverse[d.edge]
 	var to_s := _uturn_landing(d)
 	if d.edge_wait >= 0.0 and (to_s < graph.e_open[rev] + d.length * 0.5 or to_s + d.length * 0.5 >= graph.e_shut[rev]):
 		return false
+	var curve := _turn_curve(d, rev, to_s)
+	if not _turn_free(d, rev, to_s, curve):
+		return false
+	_turn_over(d, rev, to_s, curve, BACK_TURN)
+	return true
+
+
+## A police chaser turns round (police/turn_round.gd): from where it drives now over to the inmost
+## lane of `f` at `to_s` (the road the other way, or the other carriageway across the strip), at
+## `speed` m/s. False while a car, a tram or the player's car is in the way.
+func turn_round(d: Driver, f: int, to_s: float, speed: float) -> bool:
+	if d.in_conn or d.back != BACK_NONE or absf(graph.height(d.edge, d.s) - graph.height(f, to_s)) > BODY_LEVEL_GAP:
+		return false
+	var curve := _turn_curve(d, f, to_s)
+	if not _turn_free(d, f, to_s, curve):
+		return false
+	if trams != null:
+		for t: float in [0.25, 0.5, 0.75]:
+			if _tram_at_spawn(LaneGraph.bezier(curve, t), graph.height(d.edge, d.s)):
+				return false
+	_begin_turn_back(d, Vector2i(f, 0))
+	d.turns_back -= 1  # (no street found blocked)
+	_turn_over(d, f, to_s, curve, speed)
+	return true
+
+
+func _turn_curve(d: Driver, rev: int, to_s: float) -> PackedVector2Array:
+	var p0 := graph.point_at(d.edge, d.s, d.off)
+	var d0 := graph.direction(d.edge, d.s)
+	var p3 := graph.point_at(rev, to_s, graph.lane_offset(rev, 0))
+	var reach := maxf(absf((p3 - p0).cross(d0)) * 0.6, 3.0)
+	return PackedVector2Array([p0, p0 + d0 * reach, p3 - graph.direction(rev, to_s) * reach, p3])
+
+
+## No car in the lane it comes out in, nor beside it in a lane it crosses, nor the player's car.
+func _turn_free(d: Driver, rev: int, to_s: float, curve: PackedVector2Array) -> bool:
 	for o in _lane_cars[graph.e_lane0[rev]]:
 		var rel: float = o.ls - to_s
 		var room: float = (o.length + d.length) * 0.5
 		if rel < room + 2.0 and rel > -(room + 1.0 + o.v * 2.0):
 			return false
 	for k in d.lane:
-		for o in _lane_cars[graph.e_lane0[e] + k]:
+		for o in _lane_cars[graph.e_lane0[d.edge] + k]:
 			if absf(o.ls - d.s) < (o.length + d.length) * 0.5 + 3.0:
 				return false
-	var p0 := graph.point_at(e, d.s, d.off)
-	var d0 := graph.direction(e, d.s)
-	var p3 := graph.point_at(rev, to_s, graph.lane_offset(rev, 0))
-	var d3 := graph.direction(rev, to_s)
-	var reach := maxf(absf((p3 - p0).cross(d0)) * 0.6, 3.0)
-	var curve := PackedVector2Array([p0, p0 + d0 * reach, p3 - d3 * reach, p3])
-	if _player_in(d, curve):
-		return false
+	return not _player_in(d, curve)
+
+
+func _turn_over(d: Driver, rev: int, to_s: float, curve: PackedVector2Array, speed: float) -> void:
+	var e := d.edge
 	RaceCommit.enter_back_connector(self, d)
 	d.conn = curve
 	d.conn_len = LaneGraph.bezier_length(curve)
@@ -6340,7 +6825,7 @@ func _u_turn(d: Driver) -> bool:
 	d.next_edge = rev
 	d.next_lane = 0
 	d.next_reg = graph.e_lane0[rev]
-	d.v_turn = BACK_TURN
+	d.v_turn = speed
 	d.in_conn = true
 	d.cu = 0.0
 	_register(d, d.next_reg)
@@ -6351,7 +6836,6 @@ func _u_turn(d: Driver) -> bool:
 	d.on_cut = false
 	d.mistake_side = 0.0
 	d.snow_slip = false
-	return true
 
 
 ## Check only the arc the car still has to travel, with the same footprint as the entry check.
@@ -6408,7 +6892,8 @@ func _reverse_uturn(d: Driver, dt: float) -> void:
 	if d.cu <= 0.0:
 		# A remembered obstruction can expire while we are boxed into
 		# the turn. Rejoin the forward route before trying that arc again.
-		d.back = BACK_NONE if d.recovery != null and not d.chase and _forward_route_ready(d) else BACK_ROOM
+		# (Nor does a chaser that turned round of its own accord: police/turn_round.gd asks again.)
+		d.back = BACK_NONE if (d.recovery != null and not d.chase and _forward_route_ready(d)) or d.next_edge != graph.e_reverse[d.edge] else BACK_ROOM
 		d.back_v = 0.0
 		d.back_wait = -EDGE_RETRY if d.back == BACK_ROOM else 0.0
 		_leave_uturn(d)
@@ -6678,7 +7163,12 @@ func _place(d: Driver) -> void:
 			# on: following its sideways step alone it stood across the lane beside it.)
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
 			var road := atan2(-way.x, -way.y)
-			heading = road + clampf(angle_difference(road, heading), -CRAWL_TURN_MOST, CRAWL_TURN_MOST)
+			var most := SirenWay.WAY_YAW if d.way_t > 0.0 else CRAWL_TURN_MOST
+			heading = road + clampf(angle_difference(road, heading), -most, most)
+		elif d.aside != 0.0:
+			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
+			var road := atan2(-way.x, -way.y)
+			heading = road + clampf(angle_difference(road, heading), -SirenWay.ASIDE_YAW, SirenWay.ASIDE_YAW)
 		d.yaw = lerp_angle(d.yaw, heading, POSE_TURN_BLEND)
 	if d.move_state >= Manners.Move.CROSS:
 		var fwd := graph.direction(e, d.s)
@@ -6687,8 +7177,14 @@ func _place(d: Driver) -> void:
 			d.yaw = lerp_angle(d.yaw, road_yaw, 0.35)
 		d.yaw = road_yaw + clampf(angle_difference(road_yaw, d.yaw), -Manners.LaneMoves.YAW, Manners.LaneMoves.YAW)
 	d.pos = Vector3(p.x, y, p.y)
+	if d.lorry:
+		Lorries.pose(d, self, p)
 	if not d.ghost:
 		d.visible = on_screen(d.pos, d.size.y)
+		if d.lorry and not d.visible:
+			# Its middle is out of the picture; its nose or its tail may still be in it.
+			var half := Vector3(sin(d.yaw), 0.0, cos(d.yaw)) * d.length * 0.5
+			d.visible = on_screen(d.pos - half, d.size.y) or on_screen(d.pos + half, d.size.y)
 	if d.node != null:
 		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
 
@@ -7024,31 +7520,33 @@ func _write(dt := 0.0) -> void:
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z
-		buf[b + 12] = d.paint.r
-		buf[b + 13] = d.paint.g
-		buf[b + 14] = d.paint.b
-		# Loop 3g-1: a police car's custom alpha also says its light bar's state (actor.gdshader
-		# SIREN: + 4 lights off, + 8 flashing).
-		# (Road life stage 3: so does the fire engine's, models.gd BUS_FIRE.)
+		buf[b + 12] = d.upload_paint.r
+		buf[b + 13] = d.upload_paint.g
+		buf[b + 14] = d.upload_paint.b
+		# Keep the live submission inline. body_alpha() packs the same modes for DEV fixtures.
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
 		# Road life (2026-11-26): a dressed car's mode shows its dressing (+ 12 the Elka, + 16 the
 		# wedding), a van's + 8 flashes its hazard lamps.
 		var mode := 0
 		if bar:
-			mode = 8 if d.lights else 4
+			d.lights_drawn = d.lights
+			mode = 8 if d.lights_drawn else 4
 		elif d.kind == Kind.CAR and d.dress != DRESS_NONE:
 			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
 			mode = 8
-		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved.
-		var packed := d.shape | mode | d._lamp_bits
+		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved;
+		# a bike rider's helmet and jacket 10–12 (moto_models.gd rider_bits).
+		var packed := d.shape | mode | d._lamp_bits | d.rider_bits
 		if packed & INDICATOR_MASK:
 			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
 				packed &= ~INDICATOR_MASK
 			d._indicator_age = fposmod(d._indicator_age + dt, INDICATOR_PERIOD)
-		buf[b + 15] = float(packed)
+		buf[b + 15] = -1.0 - float(packed) if d.road_lights_off else float(packed)
 		if d.kind == Kind.BIKE:
 			_lean(d, buf, b, dt)
+		elif d.lorry:
+			Lorries.write(d, buf, b)
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
 	if bikes != null:
 		bikes.cam = cam
@@ -7063,7 +7561,10 @@ func _write(dt := 0.0) -> void:
 			pitched = pitched or d.brake_pitch > 0.0
 			if now < d.hazard_lamp_until and Manners.in_brake_view(self, d):
 				var b := d.slot * 16 + 15
-				var packed := int(_buf[d.kind][b]) & ~INDICATOR_MASK
+				var alpha := _buf[d.kind][b]
+				if alpha < 0.0:
+					continue
+				var packed := int(alpha) & ~INDICATOR_MASK
 				var elapsed := maxf(0.0, now - d.hazard_lamp_until + Manners.BUMP_HAZARDS)
 				if fposmod(elapsed, INDICATOR_PERIOD) < INDICATOR_PERIOD * 0.5:
 					packed |= INDICATOR_MASK
@@ -7080,12 +7581,12 @@ func _write(dt := 0.0) -> void:
 		if not pitched and ((k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0):
 			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])  # loop 3g-1: no police car (or bike) out, nothing to send
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
-			# The pool material reads the flat transform and ignores custom alpha.
+			# The pool material reads the flat transform, shape and lifted-car flag.
 			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
 	if not pitched:
 		return
 	for d in _brake_visuals:
-		if d.brake_pitch == 0.0:
+		if d.brake_pitch == 0.0 or d.lorry:
 			continue
 		var buf := _buf[d.kind]
 		var b := d.slot * 16
@@ -7128,45 +7629,56 @@ func _lean(d: Driver, buf: PackedFloat32Array, b: int, dt: float) -> void:
 		buf[b + r * 4 + 2] = bas.z[r]
 
 
+## actor.gdshader reads shape and mode from the same float. The DEV lineup uses this packing too.
+static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NONE, hazard := false) -> float:
+	if kind == Kind.POLICE or (kind == Kind.BUS and shape == Models.BUS_FIRE):
+		return float(shape) + (8.0 if lights else 4.0)
+	if kind == Kind.CAR and dress != DRESS_NONE:
+		return float(shape + 4 * (dress + 2))
+	if kind == Kind.VAN and hazard:
+		return float(shape + 8)
+	return float(shape)
+
+
 # --- the night-buses loop: the N sign, stops, extra buses ------------------------------------
 
 ## Apply the requested sign once the bus mesh exists, including requests made during setup.
 func _apply_bus_sign() -> void:
-	if _bus_day == null:
-		_bus_day = _mm[Kind.BUS].mesh
-	_mm[Kind.BUS].mesh = night_bus_mesh() if night_sign else _bus_day
+	var day := Models.bus_mesh(_rich_bodies)
+	_mm[Kind.BUS].mesh = night_bus_mesh(_rich_bodies) if night_sign else day
 
 
-## The N, four by five (the route sign's letter; no operator's name or number).
-const N_GLYPH := ["#..#", "##.#", "#.##", "#..#", "#..#"]
+## The four-by-five N, with contiguous pixels merged into two vertical bars.
+const N_GLYPH := [Rect2i(0, 0, 1, 5), Rect2i(3, 0, 1, 5), Rect2i(1, 1, 1, 1), Rect2i(2, 2, 1, 1)]
 
 
 ## The bus with its night route sign: models.gd's bus plus a dark display with an amber N
 ## (LIT_SIGN: it glows with the city's lights) on both sides by the front door, the back and
 ## over the windscreen, merged into the bus's one surface (one mesh, made once).
-static func night_bus_mesh() -> ArrayMesh:
-	if _bus_night != null:
-		return _bus_night
+static func night_bus_mesh(rich: bool = Models.rich_road) -> ArrayMesh:
+	if _bus_night.has(rich):
+		return _bus_night[rich]
+	_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
+			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich),
+			_night_bus_shape(Models.BUS_LORRY, rich)])
+	return _bus_night[rich]
+
+
+static func _night_bus_shape(which: int, rich: bool) -> Models.Shape:
+	var s := Models.bus_shape(which, rich)
+	if which == Models.BUS_FIRE or which == Models.BUS_LORRY:
+		s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))
 	var plate := Models.fin(Color("#16171b"))
 	var lit := Models.fin(Color("#ffb21e"), Models.LIT_SIGN)
-	# One shape per bus (models.gd bus_mesh: the articulated and the solo bus; the fire engine gets none), the signs placed
-	# by its front (-9 or -6) and back (9 or 6).
-	var shapes: Array = []
-	for which in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
-		var solo: bool = which == Models.BUS_SOLO
-		var s := Models.bus_shape(which)
-		if which == Models.BUS_FIRE:
-			s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))  # no N signs on the fire engine
-		var front := -6.0 if solo else -9.0
-		var back := 6.0 if solo else 9.0
-		# A side's "right" as seen from outside it: -z on the +x side, +z on the -x side.
-		for sgn: float in [-1.0, 1.0]:
-			_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0), Vector2(1.2, 1.0), 0.19, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.44, back - 0.005), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
-		shapes.append(s)
-	_bus_night = Models.family(shapes)
-	return _bus_night
+	var back := 6.0 if which == Models.BUS_SOLO else 9.0
+	var front := -back
+	# A side's right as seen from outside it: -z on the +x side, +z on the -x side.
+	for sgn: float in [-1.0, 1.0]:
+		_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0),
+				Vector2(1.2, 1.0), 0.19, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.44, back + 0.016), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
+	return s
 
 
 ## A dark plate `size` (w, h) at `centre` facing `out`, with N_GLYPH on it in `px` m pixels.
@@ -7177,20 +7689,18 @@ static func _n_sign(s: Models.Shape, centre: Vector3, right: Vector3, out: Vecto
 	var hh := up * size.y * 0.5
 	s.quad(centre - hw - hh, centre + hw - hh, centre + hw + hh, centre - hw + hh, plate, out)
 	var o := centre - right * px * 2.0 + up * px * 2.5 + out * 0.006
-	for r in N_GLYPH.size():
-		var row: String = N_GLYPH[r]
-		for c in row.length():
-			if row[c] != "#":
-				continue
-			var a := o + right * px * c - up * px * r
-			s.quad(a, a + right * px, a + right * px - up * px, a - up * px, lit, out)
+	for rect: Rect2i in N_GLYPH:
+		var a := o + right * px * rect.position.x - up * px * rect.position.y
+		var width := right * px * rect.size.x
+		var height := up * px * rect.size.y
+		s.quad(a, a + width, a + width - height, a - height, lit, out)
 
 
 ## The buses out now (traffic and buses.gd's).
 func buses() -> Array[Driver]:
 	var out: Array[Driver] = []
 	for d in _active:
-		if d.kind == Kind.BUS:
+		if d.kind == Kind.BUS and not d.lorry:
 			out.append(d)
 	return out
 
@@ -7202,6 +7712,7 @@ func add_bus(e: int, lane: int, s: float) -> Driver:
 		return null
 	var look: Dictionary = Models.TRAFFIC[Kind.BUS][0]
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = Kind.BUS
 	d.slot = _free_slots[Kind.BUS][_free_slots[Kind.BUS].size() - 1]
 	_free_slots[Kind.BUS].resize(_free_slots[Kind.BUS].size() - 1)
@@ -7231,6 +7742,7 @@ func add_fire_engine(e: int, lane: int, s: float) -> Driver:
 		return null
 	var look: Dictionary = Models.TRAFFIC[Kind.BUS][Models.BUS_FIRE]
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = Kind.BUS
 	d.slot = _free_slots[Kind.BUS][_free_slots[Kind.BUS].size() - 1]
 	_free_slots[Kind.BUS].resize(_free_slots[Kind.BUS].size() - 1)
@@ -7249,6 +7761,23 @@ func add_fire_engine(e: int, lane: int, s: float) -> Driver:
 	_start(d, e, lane, s)
 	d.tag = "fire"
 	d.v = 0.0
+	return d
+
+
+## A lorry of haulier `company` (fleet_looks.gd LORRY_LIVERIES) on lane (e, lane) with its middle at s,
+## standing, for tests and staged pictures; `roll` picks its cab and trailer; null if none is free.
+func add_lorry(e: int, lane: int, s: float, company: int, roll: int) -> Driver:
+	var d := add_bus(e, lane, s)
+	if d == null:
+		return null
+	d.shape = Models.BUS_LORRY
+	d.size = Models.TRAFFIC[Kind.BUS][Models.BUS_LORRY]["size"]
+	d.length = d.size.z
+	d.lorry = true
+	lorries.out += 1
+	Lorries.paint(d, company, roll)
+	_choose_next(d)
+	_place(d)
 	return d
 
 
@@ -7358,11 +7887,8 @@ func _build_lamps(signals: Array) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	_lamps = MultiMesh.new()
-	_lamps.transform_format = MultiMesh.TRANSFORM_3D
-	_lamps.use_colors = true
-	_lamps.mesh = mesh
-	var spots: Array[Transform3D] = []
+	var cells: Dictionary[Vector2i, int] = {}
+	var spots: Array[Array] = []  # per cell, its lamps' transforms
 	for i: int in range(signals.size() / 3):
 		var c := poles[i * 2]
 		if c < 0:
@@ -7373,47 +7899,53 @@ func _build_lamps(signals: Array) -> void:
 		var key := c * 2 + poles[i * 2 + 1]
 		if not _lamp_slots.has(key):
 			_lamp_slots[key] = PackedInt32Array()
-		_lamp_slots[key].append(spots.size())
+		var cell := Vector2i(floori(x / LAMP_CELL), floori(z / LAMP_CELL))
+		if not cells.has(cell):
+			cells[cell] = spots.size()
+			spots.append([])
+		var here: Array = spots[cells[cell]]
+		_lamp_slots[key].append_array(PackedInt32Array([cells[cell], here.size()]))
 		for y in [3.65, 3.35, 3.05]:
-			spots.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
-	_lamps.instance_count = spots.size()
-	var box := AABB()
-	for k in spots.size():
-		_lamps.set_instance_transform(k, spots[k])
-		_lamps.set_instance_color(k, LAMP_OFF)
-		box = AABB(spots[k].origin, Vector3.ZERO) if k == 0 else box.expand(spots[k].origin)
-	_lamps.custom_aabb = box.grow(2.0)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _lamps
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+			here.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
 	# Halos: the same spots, a billboard each, coloured like the lamp (black when off).
-	_halos = MultiMesh.new()
-	_halos.transform_format = MultiMesh.TRANSFORM_3D
-	_halos.use_colors = true
-	_halos.mesh = MapBuilder.halo_quad(1.5)
-	_halos.instance_count = spots.size()
-	for k in spots.size():
-		_halos.set_instance_transform(k, spots[k])
-		_halos.set_instance_color(k, Color.BLACK)
-	_halos.custom_aabb = _lamps.custom_aabb
 	var glow := ShaderMaterial.new()
 	glow.shader = load("res://shaders/glow.gdshader")
 	glow.set_shader_parameter("billboard", true)
 	glow.set_shader_parameter("radial", true)
 	glow.set_shader_parameter("lift", 0.6)
 	glow.render_priority = 1
-	var hmi := MultiMeshInstance3D.new()
-	hmi.multimesh = _halos
-	hmi.material_override = glow
-	hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hmi.visible = false
-	hmi.add_to_group("night_lights")
-	add_child(hmi)
+	var quad := MapBuilder.halo_quad(1.5)
+	for here: Array in spots:
+		var lamps := _lamp_batch(mesh, mat, here, LAMP_OFF)
+		_lamps.append(lamps.multimesh)
+		var halos := _lamp_batch(quad, glow, here, Color.BLACK)
+		halos.visible = false
+		halos.add_to_group("night_lights")
+		_halos.append(halos.multimesh)
 	_lamp_state.resize(graph.ctrl_pos.size() * 2)
 	_lamp_state.fill(-1)
 	_lamp_keys = PackedInt32Array(_lamp_slots.keys())
+
+
+func _lamp_batch(mesh: Mesh, material: Material, spots: Array, colour: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var box := AABB((spots[0] as Transform3D).origin, Vector3.ZERO)
+	for k in spots.size():
+		var at: Transform3D = spots[k]
+		mm.set_instance_transform(k, at)
+		mm.set_instance_color(k, colour)
+		box = box.expand(at.origin)
+	mm.custom_aabb = box.grow(2.0)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mmi
 
 
 func _update_lamps() -> void:
@@ -7427,10 +7959,14 @@ func _update_lamps() -> void:
 		var red := state == LaneGraph.RED or state == LaneGraph.RED_AMBER
 		var amber := state == LaneGraph.AMBER or state == LaneGraph.RED_AMBER
 		var green := state == LaneGraph.GREEN
-		for first in _lamp_slots[key]:
-			_lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
-			_lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
-			_lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
-			_halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
-			_halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
-			_halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)
+		var poles: PackedInt32Array = _lamp_slots[key]
+		for i in range(0, poles.size(), 2):
+			var lamps := _lamps[poles[i]]
+			var halos := _halos[poles[i]]
+			var first := poles[i + 1]
+			lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
+			lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
+			lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
+			halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
+			halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
+			halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)

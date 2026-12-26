@@ -64,7 +64,14 @@ func _run() -> void:
 	_expect(slow < CampusCart.SPEED and slow >= CampusCart.SPEED * 0.5 - 0.001, "slower in the bend (%.2f m/s)" % slow)
 	# 3. The look.
 	var mesh := CampusCart.cart_mesh()
-	var verts := (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var verts := mesh.surface_get_array_len(0)
+	var tris := mesh.surface_get_array_index_len(0) / 3
+	_expect(tris == 362, "the campus cart holds at 362 triangles (got %d)" % tris)
+	var before := mesh.surface_get_arrays(0)
+	var detail := Models.rich_road
+	Models.rich_road = not detail
+	_expect(CampusCart.cart_mesh().surface_get_arrays(0) == before, "the cart's geometry and steady bar are identical at either detail")
+	Models.rich_road = detail
 	_expect(mesh.get_surface_count() == 1 and verts < 1500, "the cart: %d surfaces, %d vertices (want 1, under 1,500)" % [mesh.get_surface_count(), verts])
 	# 4. A run.
 	var map := Fakes.FlatMap.new()
@@ -125,7 +132,7 @@ func _run() -> void:
 	map.queue_free()
 	await process_frame
 	if problems.is_empty():
-		print("check_campus: OK (ring %.0f m, %d laps in 200 s, %d vertices, held by a parked car; %s)" % [total, laps, verts, summary])
+		print("check_campus: OK (ring %.0f m, %d laps in 200 s, %d vertices and %d triangles, held by a parked car; %s)" % [total, laps, verts, tris, summary])
 		quit(0)
 	else:
 		for q in problems:

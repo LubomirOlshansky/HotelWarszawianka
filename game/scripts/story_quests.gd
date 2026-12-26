@@ -40,7 +40,7 @@ extends Node
 ##   Callable() -> bool (optional, 2026-11-27: the drift side quest, drift_event.gd: false while its
 ##   gate is closed, so no badge, no start, no QUESTS row and no call from the list until it opens).
 ##
-## Cost: a 0.25 s timer; one shared start beacon (ring, column, waving friend: about 10 draw calls)
+## Cost: a 0.25 s timer; one shared start beacon (circle, waving friend: about 8 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
 const Activity := preload("res://scripts/activity.gd")
@@ -50,6 +50,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const MainLine := preload("res://scripts/main_line.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -67,8 +68,6 @@ const LAPSED_R := GREET_R
 const LEAVE_M := 15.0
 ## The start beacon stands within this many metres of the nearest start.
 const BEACON_R := 320.0
-## The minimap pins a questline's badge to its rim up to this far (the garage's reach).
-const MINI_REACH := 1500.0
 ## The in-person card's life (s), then it goes as if NIE TERAZ (F 2026-11-09: 15 s was gone before a driver looked up).
 const CARD_LIFE := 45.0
 const TICK := 0.25
@@ -203,6 +202,10 @@ func bind_opening(call: Callable) -> void:
 	var opening := call.get_object() if call.is_valid() else null
 	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
+	# Chapter 1 earns the helicopter: its locked chip rings the opening, and the opening's card flies as the chip does.
+	if opening != null and "fly_now" in opening and hud != null and "heli_call" in hud:
+		hud.heli_call = callback.bind(StoryArc.TAJNY_KEY, "heli")
+		opening.fly_now = hud.vehicle_pressed.emit
 
 
 func bind_director(director: RefCounted, settings: Object, police: Node) -> void:
@@ -714,7 +717,10 @@ func step(elapsed := TICK) -> void:
 		if near >= 0:
 			var s: Vector2 = defs[near]["at"]
 			var y: float = ground.call(s.x, s.y) if ground.is_valid() else p.y
-			_beacon.recolour(defs[near]["colour"])
+			# The main mission's start stands out: gold like its spot on both maps, and a higher wall.
+			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
+			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
+			_beacon.tall = main_start
 			_beacon.place(Vector3(s.x, y, s.y), GREET_R * 0.5)
 		else:
 			_beacon.visible = false
@@ -739,6 +745,24 @@ func step(elapsed := TICK) -> void:
 		_note_wait(str(defs[near]["id"]), "the questline's own state is not idle", at, defs[near]["at"])
 		return
 	_greet(near)
+
+
+## PLAY NOW's START put the car by questline `id`'s start (play_start.gd): its friend walks up at once. The
+## player asked for it, so no pacing holds it; a chapter played before starts by its own replay. True when
+## a card is up.
+func greet_now(id: String) -> bool:
+	var i := find(id)
+	if i < 0:
+		return false
+	_withdraw("another start was picked")
+	if not admitted(id):
+		return start(id)
+	_greeted.erase(id)
+	var idle: Callable = defs[i].get("idle", Callable())
+	if focus or (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "":
+		return false  # `step` greets once it can
+	_greet(i)
+	return true
 
 
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
@@ -941,9 +965,10 @@ func _resolve(id: String, playing: bool, closing: Activity = null, offer := fals
 		if ready.is_valid() and not bool(ready.call()):
 			return Callable()
 	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	var act := call.get_object() as Activity if call.is_valid() else null
+	air_ok = air_ok or (act != null and act.flown)  # a mission that is flown is asked for from the air too
 	if not call.is_valid() or talking() or (not air_ok and flying):
 		return Callable()
-	var act := call.get_object() as Activity
 	if act != null and not act.idle():
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
@@ -1024,7 +1049,8 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false, pl
 				act.call_origin = Activity.CallOrigin.AUTO
 	if ok and id == owed and (act == null or act.phase != Activity.Phase.RING):
 		_clear_owed()
-	return ok and (not playing or act == null or act.phase == Activity.Phase.RUN)
+	# OFFER: a chapter that has a choice to make shows its card (tajny_klient.gd: fly or drive to Kemal's)
+	return ok and (not playing or act == null or act.phase in [Activity.Phase.RUN, Activity.Phase.OFFER])
 
 
 ## A visible handoff or an expired delivery window leaves persistent manual access.
@@ -1205,7 +1231,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		text = []
 	elif not reason.is_empty():
 		action = "blocked"
-	elif flying:
+	elif flying and (act == null or not act.flown):
 		action = "blocked"
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():

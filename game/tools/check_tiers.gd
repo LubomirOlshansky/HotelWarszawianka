@@ -30,6 +30,9 @@ extends SceneTree
 
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
+const Main := preload("res://scripts/main.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -144,11 +147,15 @@ func _initialize() -> void:
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_fine_people()
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_road_detail()
 	_check_glass_mode()
 	_check_boars()
+	_check_blocks()
+	_check_block_houses()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -160,6 +167,52 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_road_detail() -> void:
+	var main := Main.new()
+	main.flags.m = main
+	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Main.Models.rich_road = level < Tiers.HIGH
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=" + Tiers.NAMES[level]]))
+		main._load_settings()
+		if main.quality != level or Main.Models.rich_road != (level >= Tiers.HIGH):
+			problems.append("cold %s: road detail was not resolved before world setup" % Tiers.NAMES[level])
+	main.wet_streaks.free()
+	main.free()
+
+	# Read a fresh settings file through Main with no --quality flag. The synthetic desktop
+	# model uses High as its Auto base, and the saved drop takes it through the detail threshold.
+	const PATH := "user://check_tiers_road_detail.cfg"
+	for c in [[Tiers.AUTO, 1, Tiers.MEDIUM], [Tiers.HIGH, 1, Tiers.HIGH]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("world", "quality", c[0])
+		cfg.set_value("world", "tiers", 1)
+		cfg.set_value("world", "auto_drop", c[1])
+		cfg.set_value("world", "auto_base", Tiers.HIGH)  # measured on this level (quality_keep.gd _forget_old)
+		if cfg.save(PATH) != OK:
+			problems.append("cold road detail: could not write the settings fixture")
+			return
+		main = Main.new()
+		main.settings.path = PATH
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
+		Main.Models.rich_road = c[2] < Tiers.HIGH
+		main._load_settings()
+		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \
+				or Main.Models.rich_road != (c[2] >= Tiers.HIGH):
+			problems.append("cold saved %s: expected %s road detail with Auto at Medium" % [
+					Tiers.NAMES[c[0]] if c[0] != Tiers.AUTO else "Auto", Tiers.NAMES[c[2]]])
+		var rich: bool = c[2] >= Tiers.HIGH
+		var van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN)
+		var day := Main.Models.bus_mesh()
+		var night := Main.Traffic.night_bus_mesh()
+		if van != Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, rich) or day != Main.Models.bus_mesh(rich) \
+				or night != Main.Traffic.night_bus_mesh(rich) or night == Main.Traffic.night_bus_mesh(not rich):
+			problems.append("cold saved %s: VAN and both BUS signs must resolve to the saved detail" % Tiers.NAMES[c[2]])
+		main.wet_streaks.free()
+		main.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 func _check_floor38() -> void:
@@ -307,6 +360,22 @@ func _check_shadow_trial() -> void:
 ## Perf thread (2026-11-19): --gfx= overrides win over the level's row at every level, parse
 ## their values, set the image's scale exactly, and leave the tables alone when cleared; Auto on an
 ## Adreno 5xx/6xx is Low.
+## The low-poly people on High: only where a phone held its frame rate with them; the test flag wins.
+func _check_fine_people() -> void:
+	var kept := Tiers.overrides
+	Tiers.overrides = {}
+	for c: Array in [["iPhone12,1", true], ["iPhone18,1", true], ["iPhone11,8", false], ["iPhone10,3", false],
+			["iPad8,6", false], ["SM-A566B", false], ["", false], ["iPhone", false]]:
+		if Tiers.draws_fine_people(Tiers.HIGH, c[0]) != c[1]:
+			problems.append("the low-poly people on High on '%s': wanted %s" % c)
+		if Tiers.draws_fine_people(Tiers.MEDIUM, c[0]) or not Tiers.draws_fine_people(Tiers.ULTRA, c[0]):
+			problems.append("'%s' has the low-poly people on Medium or not on Ultra" % c[0])
+	Tiers.overrides = {"fine_people": false}
+	if Tiers.draws_fine_people(Tiers.HIGH, "iPhone12,1"):
+		problems.append("--gfx=fine_people=off leaves the low-poly people on High")
+	Tiers.overrides = kept
+
+
 func _check_overrides() -> void:
 	var o := Tiers.parse_overrides("scale=2,msaa=4,shadow_size=2048,small_shadows=off,soft=0,rain=0.5,aniso=16,bad")
 	var want := {"scale": 2, "msaa": Viewport.MSAA_4X, "shadow_size": 2048, "small_shadows": false, "soft": 0,
@@ -348,9 +417,11 @@ func _check_android() -> void:
 		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
 		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
 		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
-		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW], ["SM-M556E", "Adreno (TM) 644", 0.0, Tiers.LOW],
 		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["SM-A546B", "Mali-G68", 0.0, Tiers.LOW], ["SM-A166B", "Mali-G68", 0.0, Tiers.LOW],
 		["motorola edge 40 neo", "Mali-G610 MC3", 0.0, Tiers.LOW], ["RMX5056", "Mali-G615 MC2", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# 2026-12-25: the fast 6xx (S20, S21 FE) Medium; the Nothing Phone 1 did 30 fps there and stays Low.
+		["SM-G981B", "Adreno (TM) 650", 0.0, Tiers.MEDIUM], ["SM-G990B2", "Adreno (TM) 660", 0.0, Tiers.MEDIUM],
 		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
 		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["motorola edge 60 pro", "Mali-G615 MC6", 0.0, Tiers.MEDIUM],
 		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],
@@ -359,8 +430,10 @@ func _check_android() -> void:
 		["X", "IMG BXM-8-256", 0.0, Tiers.MEDIUM], ["X", "Maleoon 910", 0.0, Tiers.MEDIUM], ["X", "Samsung Xclipse 530", 0.0, Tiers.MEDIUM],
 		# Fix 3c (2026-12-10): the Xclipse 9xx (S22 Ultra's 920: 32 fps at High) Medium, 540 stays High.
 		["SM-S908B", "Samsung Xclipse 920", 0.0, Tiers.MEDIUM], ["SM-S901B", "Xclipse 920", 0.0, Tiers.MEDIUM],
-		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM], ["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.MEDIUM],
-		["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.MEDIUM],
+		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM],
+		# 2026-12-24: 48-56 fps at High on build 20 (S24, S24+, S26, S26+), so High again.
+		["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.HIGH], ["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.HIGH],
+		["2602EPTC0G", "Mali-G1-Ultra MC12", 0.0, Tiers.HIGH], ["X", "Mali-G925 MC12", 0.0, Tiers.HIGH], ["X", "Mali-G1 MC6", 0.0, Tiers.MEDIUM],
 		# High: the flagship GPUs (54-60 fps at High) and the Galaxy A56.
 		["SM-S911B", "Adreno (TM) 740", 0.0, Tiers.HIGH], ["CPH2645", "Adreno (TM) 750", 0.0, Tiers.HIGH],
 		["SM-S936B", "Adreno (TM) 830", 0.0, Tiers.HIGH], ["2512BPNDAG", "Adreno (TM) 840", 0.0, Tiers.HIGH],
@@ -587,6 +660,128 @@ func _check_render_extras() -> void:
 			Tiers.QUALITY.size(), applied, scripts.size()])
 
 
+## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
+## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
+func _check_blocks() -> void:
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	for gpu: String in weak + strong:
+		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
+			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])
+		if Tiers.wants_blocks(Tiers.LOW, Tiers.LOW, gpu, true):
+			problems.append("blocks: Low picked by hand on '%s' draws blocks" % gpu)
+		if not Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, gpu, false):
+			problems.append("blocks: picked by hand on '%s', not drawn" % gpu)
+	if not Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, strong[1], true) or Tiers.wants_blocks(Tiers.AUTO, Tiers.MEDIUM, strong[1], true):
+		problems.append("blocks: a phone that struggled at Low gets them at Low only")
+	if Tiers.parse("blocks") != Tiers.BLOCKS or Tiers.parse("5") == Tiers.BLOCKS:
+		problems.append("blocks: --quality= takes them by name only")
+	var low := {}
+	for k: String in Tiers.BLOCKS_ROW:
+		low[k] = Tiers.value(Tiers.LOW, k)
+	var people := Tiers.people(Tiers.LOW)
+	Tiers.blocks = true
+	for k: String in low:
+		if low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
+			problems.append("blocks: %s is %s, Low has %s" % [k, Tiers.value(Tiers.LOW, k), low[k]])
+	if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW or Tiers.people(Tiers.LOW) >= people or Tiers.name_of(Tiers.LOW) != "Blocks":
+		problems.append("blocks: not Low with less on it")
+	Tiers.blocks = false
+	var buf := PackedFloat32Array()
+	buf.resize(16 * 8)
+	var order := PackedInt32Array()
+	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], [0, 1, 6, 7], [1], []]:
+		for row in 8:
+			for i in 16:
+				buf[row * 16 + i] = row * 100.0 + i + 1.0 if row in alive else 0.0
+		var before := order.duplicate()
+		var sent := InstanceBuffers.living(buf, order)
+		if sent.size() != buf.size() or order.size() - order.count(-1) != alive.size() or (not order.is_empty() and order[-1] < 0):
+			problems.append("living rows: %d drawn of %d" % [order.size(), alive.size()])
+		for at in order.size():
+			var row := order[at]
+			if row < 0:
+				if sent.slice(at * 16, at * 16 + 16).count(0.0) != 16:
+					problems.append("living rows: the hole at %d draws something" % at)
+			elif row not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(row * 16, row * 16 + 16):
+				problems.append("living rows: place %d holds the wrong row" % at)
+			if at < before.size() and before[at] in alive and before[at] != order[at]:
+				problems.append("living rows: row %d lost its place while it lived" % before[at])
+		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
+			problems.append("living rows: a new row did not fill the hole (%s)" % order)
+	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
+
+
+## What makes a house of blocks look built (F's critique, 2026-12-25): a house along the centre's streets keeps flat walls,
+## one colour a wall kind though its mesh has several shades, and no windows on the steps of a pitched
+## roof; the shaders' grid is the converter's; the saved form gives the same mesh.
+func _check_block_houses() -> void:
+	var inc := FileAccess.get_file_as_string("res://shaders/blocks/blocks.gdshaderinc")
+	var at := inc.find("const vec2 GRID = vec2(")
+	var pair := inc.substr(at + 23, inc.find(")", at) - at - 23).split(",")
+	if at < 0 or pair.size() != 2 or not Vector2(float(pair[0]), float(pair[1])).is_equal_approx(Vector2(cos(BlockCity.TURN), sin(BlockCity.TURN))):
+		problems.append("blocks: blocks.gdshaderinc GRID is not block_city.gd TURN")
+	# 24 x 12 m, eaves at 10 m, ridge at 16 m, set along the grid, its walls in four near shades
+	var c: Array[Vector3] = [Vector3(0, 0, 0), Vector3(24, 0, 0), Vector3(24, 0, 12), Vector3(0, 0, 12)]
+	var tris: Array[Array] = []
+	for i in 4:
+		var a := c[i]
+		var b := c[(i + 1) % 4]
+		var shade := Color(0.60 + 0.02 * i, 0.50, 0.40)
+		tris.append([a, b, b + Vector3(0, 10, 0), shade])
+		tris.append([a, b + Vector3(0, 10, 0), a + Vector3(0, 10, 0), shade])
+	var ridge: Array[Vector3] = [Vector3(0, 16, 6), Vector3(24, 16, 6)]
+	var up := Vector3(0, 10, 0)
+	for t: Array in [[c[0] + up, c[1] + up, ridge[1]], [c[0] + up, ridge[1], ridge[0]], [c[3] + up, c[2] + up, ridge[1]], [c[3] + up, ridge[1], ridge[0]]]:
+		tris.append(t + [Color(0.7, 0.2, 0.1)])
+	var pos := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	for t in tris:
+		for e in 3:
+			pos.append(BlockCity.grid().inverse() * (t[e] as Vector3))
+			col.append(t[3])
+			uv.append(Vector2.ZERO)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var built := BlockCity.build(mesh)
+	if built == null:
+		problems.append("blocks: a plain house makes none")
+		return
+	var out := built.surface_get_arrays(0)
+	var o_pos: PackedVector3Array = Transform3D(BlockCity.grid(), Vector3.ZERO) * (out[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var o_nrm: PackedVector3Array = out[Mesh.ARRAY_NORMAL]
+	var o_uv: PackedVector2Array = out[Mesh.ARRAY_TEX_UV]
+	var o_col: PackedColorArray = out[Mesh.ARRAY_COLOR]
+	var colours := {}
+	var fronts := {}
+	for i in o_pos.size():
+		if absf(o_nrm[i].y) > 0.5:
+			continue
+		var kind := roundi(BlockCity.TAG - o_uv[i].x)
+		if kind == BlockCity.KIND_BLANK:
+			continue
+		if o_uv[i].y > 9.0:
+			problems.append("blocks: windows on a step of the roof, %.0f m up" % o_uv[i].y)
+			break
+		colours[Color(o_col[i], 1.0).to_html()] = true
+		var n := BlockCity.grid() * o_nrm[i]
+		if absf(n.z) > 0.5:
+			fronts[snappedf(o_pos[i].z, 0.1)] = true
+	if colours.size() != 1:
+		problems.append("blocks: one house's walls in %d colours" % colours.size())
+	if fronts.size() != 2:
+		problems.append("blocks: a house along the grid has its two long walls on %d lines" % fronts.size())
+	if BlockCity.unpack(BlockCity.pack(mesh)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != out[Mesh.ARRAY_VERTEX]:
+		problems.append("blocks: the saved form is another mesh")
+	print("blocks: a pitched house on the grid, %d vertices, walls flat and of one colour" % o_pos.size())
+
+
 func _gd_files(dir: String, out: Array[String]) -> void:
 	for f: String in DirAccess.get_files_at(dir):
 		if f.ends_with(".gd"):
@@ -596,11 +791,11 @@ func _gd_files(dir: String, out: Array[String]) -> void:
 
 
 ## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
-## owner's default 5, Ultra and Max 7), all inside the Dogs MultiMesh's 8 wild slots.
+## owner's default 5, Ultra and Max 7), all inside dziki.gd's DRAW_MAX of 8.
 func _check_boars() -> void:
 	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
 	for q: int in want:
 		var got := int(Tiers.value(q, "boars", 5))
 		if got != want[q] or got > 8:
-			problems.append("%s: boars %d, wanted %d (at most 8, city_life WILD_MAX)" % [Tiers.NAMES[q], got, want[q]])
+			problems.append("%s: boars %d, wanted %d (at most 8, dziki.gd DRAW_MAX)" % [Tiers.NAMES[q], got, want[q]])
 	print("boars: family caps by level checked")

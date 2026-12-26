@@ -35,6 +35,9 @@ const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac review 2026-12-20: the Mac by its GPU
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
+const LaunchMark := preload("res://scripts/launch_mark.gd")
+const ExitReason := preload("res://scripts/exit_reason.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
 const KEY_PATH := "res://data/stats_key.json"
@@ -73,6 +76,26 @@ const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"
 const SCHEMA := 2
 const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "foreground_ms": TYPE_INT}
 const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
+## How the stretch was driven (F 2026-12-22, the steering plan's step 3), on `session_end` alone, and kept
+## in the checkpoint so a killed session says it too. `crashes` hits that took CRASH_MS or more, `tows`
+## roadside assistance, `steer` the control in use at the end (slider, arrows, point, fixed, keys, pad),
+## `handling` the car feel (settings.gd), `first_turn_s` the play second of the launch's first real
+## turn (-1: none yet). The zoom (F 2026-12-23: "do they bring it closer still, or not?"): `zoom_N_s` the
+## seconds the car moved with the view N m tall (follow_camera.gd VIEWS, check_stats keeps them the same;
+## no heli, boat, bike or street view), `zoom_moves` the times the player changed it, `zoom_wants` the
+## times they asked for closer with no closer step left.
+const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
+		"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
+		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT}
+## A knock that takes this much speed (m/s, 18 km/h) is a crash; one crash per CRASH_GAP s of scraping.
+const CRASH_MS := 5.0
+const CRASH_GAP := 2.0
+## Asking for closer this soon (s) after the last zoom is the end of the same pinch, not a new wish.
+const WANT_GAP := 1.0
+## A real turn: the car's heading TURN_DEG off what it was TURN_WINDOW samples (s) ago, driven, not spun.
+const TURN_DEG := 60.0
+const TURN_WINDOW := 5
+const TURN_MIN_M := 8.0
 const ATTEMPT_ROWS := ["offer_decision", "run_commit", "run_bank", "handoff", "first_drop"]
 const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
 ## `ui_tap`: the buttons counted (hud.gd signal -> name), the play window and the cap a button.
@@ -94,8 +117,13 @@ const EVENTS := {
 			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
-	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING,
+			"door_m": TYPE_INT, "helps": TYPE_INT},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
+	## Android safety (2026-12-22): an earlier launch that never got to the game (launch_mark.gd): the loading
+	## `stage` it had reached, its `seconds` from the start, `how` left (in the background when it ended)
+	## or lost (on screen), and Android's own reason (exit_reason.gd; left out where the system has none).
+	"launch_lost": {"stage": TYPE_STRING, "seconds": TYPE_INT, "how": TYPE_STRING, "exit": TYPE_STRING},
 	"control_ready": {"fresh_save": TYPE_BOOL},
 	"first_input": {"ms": TYPE_INT, "kind": TYPE_STRING},
 	## Build 21 first minutes (F 13 Dec): a HUD button pressed (`what` UI_TAPS' names; `locked` a
@@ -103,34 +131,44 @@ const EVENTS := {
 	## at most UI_TAP_MAX times a button; and each hint (hints.gd) going up and down (`how` shown,
 	## done, timeout, cut).
 	"ui_tap": {"what": TYPE_STRING, "locked": TYPE_BOOL, "t_play_s": TYPE_INT},
+	## PLAY NOW on the full map (F 2026-12-25; does opening the map lead to a mission?): `how` shown (once an
+	## opening), start or drive, the big card's mission `id` (its QUESTS row) and `slot`, why it was offered
+	## (near, other, untried). The number to watch: map openings followed by an activity_start within two minutes.
+	"play_now": {"how": TYPE_STRING, "id": TYPE_STRING, "slot": TYPE_STRING, "t_play_s": TYPE_INT},
 	"hint": {"id": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
 	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
 	## crumbs of its last checkpoint (CRUMBS, slugs only) and `hang` (the streamer's wait word, when
-	## the main thread was held by the worker: `worker_stuck`).
+	## the main thread was held by the worker: `worker_stuck`), and `exit`, Android's own reason (exit_reason.gd).
 	"session_end": {"minutes_played": TYPE_FLOAT, "km_driven": TYPE_FLOAT, "zl_earned": TYPE_INT, "runs_done": TYPE_INT,
 			"heli_pct": TYPE_INT, "how": TYPE_STRING, "activity": TYPE_STRING, "district": TYPE_STRING,
-			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING},
+			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING,
+			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
+			"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
+			"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT,
+			"exit": TYPE_STRING},
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	## Fix 3e (2026-12-10): with the governor's CPU work per frame (`cpu_ms`), its levels (`governor`,
 	## "g2_c2", "_held" when a manual level or a test holds it) and the frame's triangles (`tris`).
+## Where it was read (the A36 slowdown, 2026-12-25): PLACE from crumbs(), slugs only.
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
 			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT,
-			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT},
+			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT, "vehicle": TYPE_STRING, "activity": TYPE_STRING,
+			"district": TYPE_STRING, "sector": TYPE_STRING, "venue": TYPE_STRING},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
-	## changed (`setting`). `angle` the camera's degrees (90 top-down), `choice` auto or the level the
+	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
-	"settings_now": {"angle": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT,
+	"settings_now": {"angle": TYPE_INT, "zoom": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT, "auto_rise": TYPE_INT,
 			"fps": TYPE_INT, "controls": TYPE_STRING, "pads": TYPE_INT, "handling": TYPE_INT, "grade": TYPE_INT,
 			"traffic": TYPE_INT, "image_full": TYPE_BOOL, "text_large": TYPE_BOOL, "collide": TYPE_INT,
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
-	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
@@ -148,7 +186,7 @@ const EVENTS := {
 	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
 	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
 			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
-	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"chase_end": {"how": TYPE_STRING, "level": TYPE_INT, "seconds": TYPE_INT, "why": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
 	## taken, declined, rang_out), and each chapter's start and result (`n` its number, `order` the
@@ -210,6 +248,8 @@ const CHECKPOINT := 15.0
 ## The crash and hang crumbs (architecture audit C1, 2026-11-30): where the player was at the last
 ## checkpoint, written into it and sent with a lost session's end. Slugs only, never a position.
 const CRUMBS := ["activity", "district", "vehicle", "sector", "worker", "venue"]
+## The crumbs an `fps_sample` carries, so a slow phone names its place (the sector is a 512 m map cell).
+const PLACE := ["activity", "district", "vehicle", "sector", "venue"]
 ## The settings flag file for F's own devices: the DEV page's "test device" toggle sets
 ## settings `test_device`; PostHog's filter drops events with `test_device = true`.
 ## A string property: a short slug, so no free text (a name, a sentence) can leave by mistake.
@@ -290,6 +330,18 @@ var _opening := ""
 var _supers: Dictionary = {}
 var _key: Dictionary = {}
 var _checkpoint_t := 0.0
+## The DRIVING counts of this stretch, and the launch's first turn.
+var _crashes := 0
+var _tows := 0
+var _crash_at := -INF
+var _first_turn_s := -1
+## This stretch's zoom: seconds driven by view step (VIEWS' order), changes, asks past the closest.
+var _zoom_s: Array[int] = []
+var _zoom_moves := 0
+var _zoom_wants := 0
+var _zoom_at := -INF
+var _headings := PackedFloat32Array()
+var _heading_m := PackedFloat32Array()
 ## A session found unfinished at launch (`_recover`): the next `begin` says so.
 var _crashed_before := false
 var _test_device := false
@@ -379,11 +431,11 @@ func choice_name() -> String:
 	if settings == null:
 		return ""
 	var q := int(settings.quality)
-	return "auto" if q == Tiers.AUTO else slug(Tiers.NAMES[q]) if q >= 0 and q < Tiers.NAMES.size() else str(q)
+	return "auto" if q == Tiers.AUTO else "blocks" if q == Tiers.BLOCKS else slug(Tiers.NAMES[q]) if q >= 0 and q < Tiers.NAMES.size() else str(q)
 
 
 ## The camera views' names (follow_camera.gd VIEW_*) for `settings_now`.
-const CAMERAS := ["classic", "top", "aerial", "rising", "top_follow"]
+const CAMERAS := ["classic", "top", "aerial", "rising", "top_follow", "chase", "cabin", "high"]
 
 
 static func camera_name(view: int) -> String:
@@ -396,8 +448,8 @@ func snapshot() -> Dictionary:
 		return {}
 	var s: Object = settings
 	var top := int(s.camera_view) == FollowCamera.VIEW_TOP_DOWN
-	return {"angle": 90 if top else roundi(float(s.pitch)), "camera": camera_name(int(s.camera_view)), "choice": choice_name(), "quality": str(quality_now.call()),
-			"auto_drop": int(s.auto_drop), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
+	return {"angle": 90 if top else roundi(float(s.pitch)), "zoom": roundi(float(s.view)), "camera": camera_name(int(s.camera_view)), "choice": choice_name(), "quality": str(quality_now.call()),
+			"auto_drop": int(s.auto_drop), "auto_rise": int(s.auto_rise), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
 			"handling": int(s.handling), "grade": int(s.grade), "traffic": int(s.traffic), "image_full": bool(s.image_full),
 			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}
 
@@ -596,6 +648,10 @@ func watch(ctx: Dictionary) -> void:
 	wallet = ctx.get("wallet")
 	car = ctx.get("car")
 	_hud = ctx.get("hud")
+	if car != null and car.has_signal("bumped"):
+		car.bumped.connect(_on_bumped)
+	if car != null and car.has_signal("towed"):
+		car.towed.connect(func() -> void: _tows += 1)
 	_pinned = ctx.get("pinned", Callable())
 	var stories: Object = ctx.get("stories")
 	if stories != null:
@@ -617,7 +673,13 @@ func watch(ctx: Dictionary) -> void:
 	if mode != Mode.OFF:
 		_count_launch()
 		_stage("boot_ready", int(ctx.get("boot_ms", -1)))
+		_launches_lost()
+	else:
+		LaunchMark.settled()  # nobody to tell
 	settings = ctx.get("settings")
+	var fcam: Object = ctx.get("fcam")
+	if fcam != null:
+		fcam.zoomed.connect(_on_zoomed)
 	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
 		is_flying = ctx["is_flying"]
@@ -645,7 +707,9 @@ func watch(ctx: Dictionary) -> void:
 			activities.call_answered.connect(_on_call)
 	var police: Object = ctx.get("police")
 	if police != null:
-		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
+		police.chase_ended.connect(func(how: String) -> void:
+			var c: Dictionary = police.last_chase
+			track("chase_end", {"how": how, "level": c["level"], "seconds": c["secs"], "why": c["why"], "t_play_s": _play}))
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
@@ -701,6 +765,25 @@ func watch(ctx: Dictionary) -> void:
 		_pending_note = note
 
 var _pending_note := ""
+
+
+## The launches that never got to the game, sent as soon as this one has the statistics up (before
+## the title is ready). Android's reason is the last process's, so only the newest can carry it.
+func _launches_lost() -> void:
+	var rows := LaunchMark.owed
+	for i in rows.size():
+		var props := {"stage": rows[i]["stage"], "seconds": rows[i]["seconds"], "how": rows[i]["how"]}
+		if i == rows.size() - 1:
+			_exit_told = true
+			props["exit"] = ExitReason.last(int(rows[i]["at"]))
+		track("launch_lost", props)
+	if not rows.is_empty():
+		flush()
+	LaunchMark.settled()
+
+
+## The last process's reason went out with a lost launch: an older lost session must not carry it too.
+var _exit_told := false
 
 
 ## Boot already recorded its tick before any analytics code loaded. Missing stages (test
@@ -768,6 +851,12 @@ func _ui_tap(what: String, locked: bool) -> void:
 	track("ui_tap", {"what": what, "locked": locked, "t_play_s": int(_play)})
 
 
+## full_map.gd `play_noted` (play_start.gd joins it): PLAY NOW shown or used.
+func play_now(how: String, offer: Dictionary) -> void:
+	if _begun:
+		track("play_now", {"how": how, "id": str(offer.get("id", "")), "slot": str(offer.get("slot", "")), "t_play_s": int(_play)})
+
+
 func _foreground_ms() -> int:
 	return _launch.foreground_ms + (Time.get_ticks_msec() - _foreground_start if _foreground_start >= 0 else 0)
 
@@ -799,6 +888,13 @@ func begin(resumed := false, opening := false) -> void:
 	_km = 0.0
 	_fly_s = 0.0
 	_runs = 0
+	_crashes = 0
+	_tows = 0
+	_zoom_s.assign(FollowCamera.VIEWS.map(func(_v: float) -> int: return 0))
+	_zoom_moves = 0
+	_zoom_wants = 0
+	_headings.clear()
+	_heading_m.clear()
 	_last_pos = Vector3.INF
 	if not resumed:
 		_leg_reset("start")
@@ -809,6 +905,9 @@ func begin(resumed := false, opening := false) -> void:
 	if not resumed:
 		_play = 0.0
 		_playing_sent = 0
+		_crash_at = -INF
+		_zoom_at = -INF
+		_first_turn_s = -1
 	if _opening != "":
 		set_super("opening", _opening)
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
@@ -892,11 +991,13 @@ func _recover() -> void:
 		for k: String in CRUMBS:
 			if (c as Dictionary).has(k):
 				props[k] = (c as Dictionary)[k]
+	if not _exit_told:
+		props["exit"] = ExitReason.last()
 	if str(d.get("hang", "")) != "":
 		props["hang"] = d["hang"]
 	if d.get("context") is Dictionary:
 		for k: String in d["context"]:
-			if CLOCK.has(k) or DRIVE.has(k):
+			if CLOCK.has(k) or DRIVE.has(k) or DRIVING.has(k):
 				props[k] = d["context"][k]
 	track("session_end", props)
 
@@ -972,6 +1073,7 @@ func set_enabled(on: bool, saved := true) -> void:
 		_handoff.clear()
 		_rival = null
 		_stop_clock()
+		LaunchMark.stop()
 		_drop_checkpoint()  # A later opt-in must not report the discarded stretch as a crash.
 		_launch.input_pending = false
 		_opening_pending = false
@@ -1013,7 +1115,79 @@ func _context(event: String) -> Dictionary:
 		fields["pin"] = _pinned.is_valid() and bool(_pinned.call())
 		fields["offer"] = (_hud != null and _hud.call_showing()) or (_activities != null \
 				and _activities.has_method("offering") and _activities.offering())
+	if event == "session_end":
+		fields.merge({"crashes": _crashes, "tows": _tows, "steer": steer_name(), "first_turn_s": _first_turn_s,
+				"handling": int(settings.handling) if settings != null and "handling" in settings else 0,
+				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants})
+		# The player left during the first delivery: how far the customer still was (absent otherwise).
+		var first_jobs: Variant = _first10.get("jobs") if is_instance_valid(_first10) else null
+		var left := int(first_jobs.first_left()) if is_instance_valid(first_jobs) and first_jobs.has_method("first_left") else -1
+		if left >= 0:
+			fields["first_m"] = left
+		for i in _zoom_s.size():
+			fields["zoom_%d_s" % int(FollowCamera.VIEWS[i])] = _zoom_s[i]
 	return fields
+
+
+func _on_zoomed(from: float, to: float, steps: int) -> void:
+	if not is_equal_approx(from, to):
+		_zoom_moves += 1
+	elif steps < 0 and _play - _zoom_at >= WANT_GAP:
+		_zoom_wants += 1
+	_zoom_at = _play
+
+
+## A second the car moved: it counts for the zoom step in use, only where that zoom is what is seen.
+func _zoom_second() -> void:
+	if settings == null or not "camera_view" in settings:
+		return
+	if not int(settings.camera_view) in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING] \
+			or str(car.get("model")) == "bike" or (_boats != null and bool(_boats.call("boating"))):
+		return
+	var k := FollowCamera.VIEWS.find(FollowCamera.view_step(float(settings.view), 0))
+	if k >= 0 and k < _zoom_s.size():
+		_zoom_s[k] += 1
+
+
+func _on_bumped(_collider: Object, lost: float) -> void:
+	if lost < CRASH_MS:
+		return
+	if _play - _crash_at >= CRASH_GAP:
+		_crashes += 1
+	_crash_at = _play  # leaning on the same wall stays one crash
+
+
+## What steers the car now, by name ("" without a HUD).
+func steer_name() -> String:
+	if _hud == null or not "scheme" in _hud:
+		return ""
+	if bool(_hud.pad_mode):
+		return "pad"
+	if bool(_hud.touch_off):
+		return "keys"
+	if int(_hud.scheme) == DriveControls.CLASSIC:
+		return "arrows" if bool(_hud.arrows_layout) else "slider"
+	return "point" if int(_hud.scheme) == DriveControls.POINT else "fixed"
+
+
+## Once a second on the ground: `moved` m since the last sample. The first real turn is kept once a launch.
+func _turn_second(yaw: float, moved: float) -> void:
+	if _first_turn_s >= 0:
+		return
+	if moved >= JUMP:  # a tow or a jump, not driving
+		_headings.clear()
+		_heading_m.clear()
+	_headings.append(yaw)
+	_heading_m.append(moved)
+	if _headings.size() < TURN_WINDOW:
+		return
+	var way := 0.0
+	for i in range(1, _heading_m.size()):
+		way += _heading_m[i]
+	if way >= TURN_MIN_M and absf(angle_difference(_headings[0], yaw)) >= deg_to_rad(TURN_DEG):
+		_first_turn_s = int(_play)
+	_headings.remove_at(0)
+	_heading_m.remove_at(0)
 
 
 ## One event, through the white list.
@@ -1108,7 +1282,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier", "heli"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
@@ -1147,6 +1321,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rerun":
+			# One activity's run driven again from its result card (closed_race.gd): a run of its own.
+			_attempts.erase(a)
 		"rebank":
 			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
 			row.erase("banked")
@@ -1360,6 +1537,9 @@ func _second() -> void:
 				_km += d
 				if _leg_open:
 					_leg_m += d
+			_turn_second(car.global_rotation.y, d)
+			if d >= MOVING_M and d < JUMP:
+				_zoom_second()
 		# Start the first movement sample at control, even if the last km sample was mid-flight.
 		if _control_pos != Vector3.INF:
 			d = Vector2(p.x - _control_pos.x, p.z - _control_pos.z).length()
@@ -1370,6 +1550,8 @@ func _second() -> void:
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
+		_headings.clear()
+		_heading_m.clear()
 	_control_pos = Vector3.INF
 	var q := str(quality_now.call())
 	if q != _quality_was:
@@ -1407,14 +1589,19 @@ func _second() -> void:
 		var total := 0.0
 		for f in _fps:
 			total += f
-		track("fps_sample", {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
+		var sample := {"avg_fps": total / _fps.size(), "low_fps": _fps.min(),
 				"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
 				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play,
 				"cpu_ms": float(governor.get("cpu_ms")) if governor != null else 0.0, "governor": governor_name(),
 				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 				"worst_ms": _worst.max(), "hitches": _hitch.reduce(func(a: int, b: int) -> int: return a + b, 0),
-				"heat": Thermal.status()})
+				"heat": Thermal.status()}
+		var at := crumbs()
+		for k: String in PLACE:
+			if at.has(k):
+				sample[k] = at[k]
+		track("fps_sample", sample)
 
 
 ## The heli's landing: where (district, roof or ground) and how long the flight was.

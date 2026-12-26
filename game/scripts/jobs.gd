@@ -41,6 +41,8 @@ const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's warm bag
+const FrontKit := preload("res://scripts/front_kit.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
@@ -63,6 +65,13 @@ const RESULT_OFF := 25.0
 ## 1.5-2.5 minutes (was 400-1,500 m, and 3.6 km across the river).
 const ORDER_MIN := 600.0
 const ORDER_MAX := 1800.0
+## The order offered after LATER to Kebabulo's call: a short trip that ends near where it was offered.
+const SHORT_MIN := 350.0
+const SHORT_MAX := 1000.0
+const SHORT_HOME := 550.0
+## The stand itself is no farther than this by road (the nearest is taken; one-way Marszałkowska north of
+## Królewska, where a lost first delivery ends, has none within 900 m).
+const SHORT_STAND := 1600.0
 ## Across the river it is "basically the centre": the customer's word, not the map's. At most
 ## 2.2 km now, so only the stands near a bridge find a door over the river (was 3.6 km: Rondo
 ## Dmowskiego to the Saska Kępa streets round by Rondo Waszyngtona).
@@ -90,12 +99,17 @@ const FIRST_DOOR_REACH := 4.0
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
 ## F 2026-12-10 (docs/design/discover-jobs.md): orders only where the city is well built. The stands
-## file says which map stands close (kiosk kept, no ring, no map mark, no orders) and which stands are
+## file says which map stands close (shop kept, no ring, no map mark, no orders) and which stands are
 ## new; a map stand within CLOSED_R m of a `closed` point is closed.
 const STANDS_PATH := "res://data/kebab_stands.json"
 const CLOSED_R := 30.0
 ## The stands file this game reads (checks set "" for the map's stands all open).
 var stands_path := STANDS_PATH
+## F 2026-12-22 ("integrate them with some building"): the stands' real shop fronts, the `kebab` rows of the
+## store table (tools/chain_stores.py; map_builder.gd draws them on their walls). A stand with a front has no
+## kiosk: it stands at the shop's door (`pav`); its ring on the road stays where it was. Read only
+## with the game's stands file (the checks' rigs with stands_path "" keep plain booths).
+const FRONTS_PATH := "res://data/chain_stores.json"
 ## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
 ## map's sites; `_pick_address` prefers the doors reached through the modelled city.
 var places: JobPlaces = JobPlaces.new()
@@ -107,6 +121,24 @@ var _ctx_ref: GameCtx
 ## for FIRST_STUCK s after GO. By progress, not by the clock: every PROGRESS_STEP m closer starts the
 ## wait again, so a slow player driving to the door keeps it.
 const FIRST_STUCK := 45.0
+## Nobody gets lost on the first delivery (docs/architecture/first-ten-minutes.md): after FIRST_HELP s with
+## no progress, or FIRST_AWAY_HELP m farther off than the car had already been, one line shows the way back.
+## After FIRST_COME s or FIRST_AWAY_COME m the customer walks to the car's own road, FIRST_COMES times at most.
+## Straight metres: after a missed turn the route loops, so its road metres shrink while the player is lost.
+const FIRST_HELP := 10.0
+const FIRST_COME := 25.0
+const FIRST_AWAY_HELP := 100.0
+const FIRST_AWAY_COME := 200.0
+const FIRST_COMES := 2
+## The new spot lies this far ahead of the car by road, and at least COME_GAIN m nearer than the old one.
+const COME_NEAR := 80.0
+const COME_FAR := 190.0
+const COME_GAIN := 50.0
+## A car that stopped this near the door without finding the ring: the customer walks up to it.
+const COME_HERE := 40.0
+## Room to the junctions at both ends of the spot's road, and how straight the way there stays.
+const COME_CLEAR := 22.0
+const COME_STRAIGHT := 0.8
 ## Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand right in front of the player"):
 ## the run starts ~40 m before the first stand (first10.gd START), so a new player still speeding up
 ## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
@@ -210,6 +242,9 @@ var _orders := 0
 var _go_left := -1
 var _clock := 0.0
 var _heat := 1.0
+## The heat this kebab would have without the warm bag: the receipt says what the bag earned.
+var _plain_heat := 1.0
+const BAG_COOLS := 0.5
 var _jars := JARS
 var _stress := 0.0
 var _brake_s := 0.0
@@ -224,10 +259,10 @@ var _said_order := false
 var _ghost = null
 var _slide := false
 var _stall := 0.0
-var _ring_mats := {}
 var _stand_halo: ArrayMesh
 var _halo_mat: ShaderMaterial
 var _places_shown := false
+var _places_safe := Access.color_safe  # what the places' circles are drawn for
 ## The free-ride boat's mooring (boat_race.gd fleet_spot(1), set by main.gd; INF: none) and its mark's colour.
 var boat_spot := Vector2.INF
 const BOAT_COLOUR := Color("#1f4fa8")
@@ -266,6 +301,9 @@ var craft_plain := false
 var _route: RouteLine
 var _route_on := false
 var next_stand := -1
+## The stand whose next order is the short one (`take_short`; -1: none) and where the player chose it.
+var _short_stand := -1
+var _short_home := Vector2.INF
 ## The card owns this snapshot until dismissal. Never run the ranking again on a tap.
 var _next_offer := {}
 var chosen_pin: Callable
@@ -280,6 +318,13 @@ var _best_r := INF  # the best road distance left to the door (PT-87), INF until
 var _reroute_n := 0  # road samples in a row that are REROUTE_M farther than the best
 var _road_t := 0.0
 var _stuck := 0.0
+## The guided first order's help so far: the nearest the car has been to the door (straight m), whether the
+## line was said since the last move, how often the customer came closer, and the wait to the next try.
+var _first_near := INF
+var _come_t := 0.0
+var _helped := false
+var _comes := 0
+var _help_n := 0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
 ## minute starts then, as after a delivery).
 var first_gone := false
@@ -289,6 +334,8 @@ var first_gone := false
 signal first_dropped(reason: String)
 signal first_entered(offset: Vector2, speed: float, entered: bool)
 signal first_delivery_started
+## The lost player's help on the guided first order: "way" (the line) or "closer" (the customer moved).
+signal first_helped(what: String)
 signal first_receipt_changed(open: bool)
 var _first_receipt_open := false
 
@@ -335,7 +382,7 @@ func setup(world: Node3D) -> void:
 	_rng.randomize()
 	_route = RouteLine.new(graph)
 	var t0 := Time.get_ticks_msec()
-	var stand_mesh := Props.kebab_stand()
+	var stand_mesh := FrontKit.kebab_booth()
 	_stand_halo = Props.halo(7.5, Color(1.0, 0.5, 0.25, 0.5))
 	_halo_mat = Props.glow_material(true)
 	var origin: Array = map_data.get("origin", [52.234, 21.024])
@@ -350,12 +397,11 @@ func setup(world: Node3D) -> void:
 	pois.append_array(Zaglebie.extra_pois(origin))
 	var rules := stand_rules(origin, stands_path)
 	pois.append_array(rules["new"])
-	var closed: PackedVector2Array = rules["closed"]
+	var fronts := stand_fronts() if stands_path != "" else {}
 	for p in pois:
 		match String(p["k"]):
 			"kebab":
-				var q: Dictionary = p.duplicate()
-				q["open"] = not is_closed(Vector2(float(p["x"]), float(p["z"])), closed)
+				var q := stand_poi(p, rules, fronts)
 				_add_stand(q, stand_mesh, world)
 			"station":
 				_add_station(p, world)
@@ -376,6 +422,9 @@ func setup(world: Node3D) -> void:
 			(Time.get_ticks_usec() - tp) / 1000])
 	_zag_row = Zaglebie.row_at(origin)
 	_build_stand_tiles()
+	for i in _stands.size():
+		if _stands[i].has("own_name"):
+			name_stand(i, _stands[i]["own_name"], "")
 	_name_zaglebie()
 	for s in _stands:
 		s["across"] = _district_near(Vector2(s["ring"].x, s["ring"].z)) == "praga"
@@ -415,12 +464,13 @@ func setup(world: Node3D) -> void:
 static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 	var closed := PackedVector2Array()
 	var added: Array[Dictionary] = []
+	var gone := PackedVector2Array()
 	if path == "":
-		return {"closed": closed, "new": added}
+		return {"closed": closed, "gone": gone, "new": added}
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if not data is Dictionary:
 		push_warning("jobs: the stands file %s is missing or not JSON; every map stand stays open" % path)
-		return {"closed": closed, "new": added}
+		return {"closed": closed, "gone": gone, "new": added}
 	var rows_c: Variant = data.get("closed", [])
 	var rows_n: Variant = data.get("new", [])
 	for c: Variant in (rows_c if rows_c is Array else []):
@@ -436,7 +486,50 @@ static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 			continue
 		var at := Notebook.project(origin, ll[0], ll[1])
 		added.append({"k": "kebab", "x": at.x, "z": at.y, "door": [at.x, at.y], "w": float(n.get("w", 5.5)), "id": String(n["id"])})
-	return {"closed": closed, "new": added}
+	var rows_g: Variant = data.get("gone", [])
+	for g: Variant in (rows_g if rows_g is Array else []):
+		var ll := _row_ll(g)
+		if not ll.is_empty():
+			gone.append(Notebook.project(origin, ll[0], ll[1]))
+	return {"closed": closed, "gone": gone, "new": added}
+
+
+## The stands' shop fronts by their poi's place (map m): {at (the door, 1 m out from the glass), n (out of
+## the wall), name}; and the booths' names and looks, {name, look}. A missing table
+## leaves plain booths.
+static func stand_fronts() -> Dictionary:
+	var out := {}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FRONTS_PATH)) if FileAccess.file_exists(FRONTS_PATH) else null
+	if not data is Dictionary:
+		push_warning("jobs: %s is missing or broken; the kebab stands are plain booths" % FRONTS_PATH)
+		return out
+	for r: Dictionary in data.get("stores", []):
+		if str(r.get("chain", "")) != "kebab":
+			continue
+		if str(r["state"]) == "placed":
+			out[Vector2(r["poi"][0], r["poi"][1])] = {"at": Vector2(r["door"][0], r["door"][1]), "n": Vector2(r["n"][0], r["n"][1]), "name": str(r["fit"].get("name", ""))}
+		else:
+			var fit: Dictionary = r.get("fit", {})
+			out[Vector2(r["x"], r["z"])] = {"name": str(fit.get("name", "")), "look": str(fit.get("look", "red"))}
+	return out
+
+
+## A kebab poi ready for `_add_stand`: open or not, drawn or not (`gone`), and its shop front.
+static func stand_poi(p: Dictionary, rules: Dictionary, fronts: Dictionary) -> Dictionary:
+	var q: Dictionary = p.duplicate()
+	var here := Vector2(float(p["x"]), float(p["z"]))
+	q["gone"] = is_closed(here, rules["gone"])
+	q["open"] = not bool(q["gone"]) and not is_closed(here, rules["closed"])
+	q["front"] = {} if p.has("zag") else front_at(fronts, here)
+	return q
+
+
+## The front (or the booth's card) of the stand whose poi is at `at`, {} for none.
+static func front_at(fronts: Dictionary, at: Vector2) -> Dictionary:
+	for k: Vector2 in fronts:
+		if k.distance_to(at) < 1.5:
+			return fronts[k]
+	return {}
 
 
 ## A stands-file row's [lat, lon], or [] when the row isn't a dictionary with two numbers there.
@@ -457,7 +550,7 @@ static func is_closed(at: Vector2, closed: PackedVector2Array) -> bool:
 	return false
 
 
-## Stand i gives orders (false: a closed stand, its kiosk only).
+## Stand i gives orders (false: a closed stand, its shop front only).
 func stand_open(i: int) -> bool:
 	return i >= 0 and i < _stands.size() and bool(_stands[i].get("open", true))
 
@@ -483,7 +576,8 @@ func clear_stands() -> void:
 	_build_stand_tiles()
 
 
-## The generic stands' kiosks: one MultiMesh per 512 m tile (made again when a stand is named).
+## The booths nobody named (a check's rig, a stand without a card): one MultiMesh per 512 m tile (made
+## again when a stand is named). The game's own map leaves none: check_delivery's fronts.
 func _build_stand_tiles() -> void:
 	for t in _stand_tiles:
 		t.queue_free()
@@ -492,7 +586,7 @@ func _build_stand_tiles() -> void:
 		return
 	var tiles := {}
 	for st in _stands:
-		if st["name"] != "":
+		if st["name"] != "" or bool(st.get("gone", false)) or bool(st.get("pav", false)):
 			continue
 		var o: Vector3 = (st["xf"] as Transform3D).origin
 		var key := Vector2i(floori(o.x / 512.0), floori(o.z / 512.0))
@@ -513,7 +607,7 @@ func _build_stand_tiles() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "KebabStands"
 		mmi.multimesh = mm
-		mmi.material_override = Models.material()
+		mmi.material_override = _booth_material()
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		# A small prop's sun shadow: on High only, as the map's small casters (main.gd _apply_extras).
 		mmi.add_to_group("small_casters", true)
@@ -521,10 +615,28 @@ func _build_stand_tiles() -> void:
 		_stand_tiles.append(mmi)
 
 
-## Where the stands are (their kiosks), in their order.
+## The booths wear the fronts' material (the sign faces light up, the ghost cuts them) when the map has one.
+func _booth_material() -> Material:
+	var m: Material = map.get("chain_front_material") if map != null else null
+	return m if m != null else Models.material()
+
+
+## The stand whose own sign says `words` (-1: none). A sign, not a distance: a shop's door may be nearer to the
+## next stand's place than that stand is.
+func stand_named(words: String) -> int:
+	for i in _stands.size():
+		if _stands[i]["name"] == words:
+			return i
+	return -1
+
+
+## Where the stands are (their shops' doors or booths), in their order; a `gone` one is out of anyone's reach.
 func stand_points() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for st in _stands:
+		if bool(st.get("gone", false)):
+			out.append(Vector2(1.0e6, 1.0e6))
+			continue
 		out.append(Vector2(st["at"].x, st["at"].z))
 	return out
 
@@ -534,13 +646,20 @@ func stand_points() -> PackedVector2Array:
 func stand_frames() -> Array:
 	var out: Array = []
 	for st in _stands:
+		if bool(st.get("gone", false)):
+			out.append([Vector3(1.0e6, 0.0, 1.0e6), 0.0])  # nobody waits where no stand is
+			continue
 		out.append([st["at"], (st["xf"] as Transform3D).basis.get_euler().y])
 	return out
 
 
-## Stand i gets a name board under KEBAB (props.gd named_kebab_stand) and its vendor's tag.
+## Stand i gets a name board under KEBAB and its vendor's tag.
 func name_stand(i: int, words: String, line_tag: String) -> void:
-	if i < 0 or i >= _stands.size() or _stands[i]["name"] != "":
+	if i < 0 or i >= _stands.size():
+		return
+	if _stands[i]["name"] == words and _stands[i]["tag"] == "":
+		_stands[i]["tag"] = line_tag  # its own front already says so (the store table)
+	if _stands[i]["name"] != "":
 		return
 	_stands[i]["name"] = words
 	_stands[i]["tag"] = line_tag
@@ -549,8 +668,8 @@ func name_stand(i: int, words: String, line_tag: String) -> void:
 		return
 	var mi := MeshInstance3D.new()
 	mi.name = "NamedStand"
-	mi.mesh = Props.named_kebab_stand(words)
-	mi.material_override = Models.material()
+	mi.mesh = FrontKit.kebab_booth(words, String(_stands[i].get("look", "red")))
+	mi.material_override = _booth_material()
 	mi.add_to_group("small_casters", true)
 	(_stands[i]["node"] as Node3D).add_child(mi)
 	_build_stand_tiles()
@@ -610,25 +729,31 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	var side: Vector2 = k["side"]
 	# A Zagłębie pavilion (`pav`): the row's building is the shop, so the stand sits at its door
 	# on the pavement with no kiosk of its own (no mesh, no body).
-	var pav := bool(p.get("pav", false))
-	if pav:
+	var front: Dictionary = p.get("front", {})
+	var gone := bool(p.get("gone", false))
+	var pav := bool(p.get("pav", false)) or front.has("at")
+	if front.has("at"):
+		spot = front["at"]
+	elif pav:
 		spot = Vector2(door[0], door[1])
 	var ring2: Vector2 = k["centre"] + side * maxf(half - 2.0, 0.0)
 	var ring3 := Vector3(ring2.x, _road_y(ring2, k["edge"]), ring2.y)
 	var at := Vector3(spot.x, map.terrain_height(spot.x, spot.y), spot.y)
 	var yaw := atan2(side.x, side.y)  # the counter faces the road
+	if front.has("n"):
+		yaw = atan2(-front["n"].x, -front["n"].y)  # the shop faces the way its wall does
 	var node := Node3D.new()
 	# Loop MW-2 (parodies.md 6.1): the stand's kiosk is drawn by its tile's MultiMesh
 	# (_build_stand_tiles); a named stand gets a mesh of its own (name_stand).
 	# Solid: the car stops at the kiosk.
-	if not pav:
+	if not pav and not gone:
 		var body := StaticBody3D.new()
 		body.set_meta(&"solid", &"small_building")
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(3.1, 2.6, 2.1)
+		box.size = FrontKit.BOOTH
 		shape.shape = box
-		shape.position.y = 1.3
+		shape.position.y = FrontKit.BOOTH.y * 0.5
 		body.add_child(shape)
 		node.add_child(body)
 	# The board's glow at night.
@@ -638,8 +763,11 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	halo.position = Vector3(0, 3.9, 0)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
-	halo.add_to_group("night_lights")
-	node.add_child(halo)
+	if gone:
+		halo.free()
+	else:
+		halo.add_to_group("night_lights")
+		node.add_child(halo)
 	world.add_child(node)
 	node.global_position = at
 	node.rotation.y = yaw
@@ -649,8 +777,12 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	var open := bool(p.get("open", true))
 	marker.visible = open
 	_stands.append({"open": open, "ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
-			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "",
-			"zag": String(p.get("zag", "")), "pav": pav, "id": String(p.get("id", ""))})
+			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "", "gone": gone,
+			"zag": String(p.get("zag", "")), "pav": pav, "id": String(p.get("id", "")), "look": String(front.get("look", "red"))})
+	if pav and front.has("at"):
+		_stands[-1]["name"] = String(front.get("name", ""))
+	elif not gone and String(front.get("name", "")) != "":
+		_stands[-1]["own_name"] = String(front["name"])
 
 
 ## The pavilion's commerce POI supplies the road point for the guided delivery ring.
@@ -708,35 +840,12 @@ func _station_near(at: Vector2) -> bool:
 	return false
 
 
-## A ring on the road: "pull in here" (the stand's own sign and the minimap mark
-## the place from afar).
+## A circle on the road: "pull in here" (beacon.gd's own; the stand's sign and the minimap mark the
+## place from afar). Dashed under colour-safe: something to pick up.
 func _marker(tint: Color, radius: float) -> Node3D:
-	var root := Node3D.new()
-	if not _ring_mats.has(tint):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = tint
-		_ring_mats[tint] = m
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 28
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var o0 := Vector3(cos(a0), 0.0, sin(a0))
-		var o1 := Vector3(cos(a1), 0.0, sin(a1))
-		var y := Vector3(0, 0.4, 0)
-		# Dashed: every other segment, so it reads as a pull-in bay, not a beacon.
-		if i % 2 == 1:
-			continue
-		for v in [o0 * radius, o1 * radius, o0 * (radius - 0.5), o1 * radius, o1 * (radius - 0.5), o0 * (radius - 0.5)]:
-			st.add_vertex(v + y)
-	var dashes := MeshInstance3D.new()
-	dashes.mesh = st.commit()
-	dashes.material_override = _ring_mats[tint]
-	dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(dashes)
-	return root
+	var circle := Beacon.Circle.new()
+	circle.draw(tint, radius, Beacon.Pattern.DASHED)
+	return circle
 
 
 ## The road surface at a point beside lane graph edge e: its own deck (loop 3a, R8: never
@@ -1030,8 +1139,20 @@ func offer_places(pickup := false) -> Array:
 	return out
 
 
-## Rings, columns and minimap squares for the job places while nothing else runs.
+## PLAY NOW's START at the stand or station with its ring at `at` (play_start.gd): it takes the car at once,
+## also when the last order from there has only just ended (`cool` waits for the car to drive off).
+func warm(at: Vector2) -> void:
+	for place: Dictionary in _stands + _stations:
+		if Vector2(place["ring"].x, place["ring"].z).distance_to(at) < 1.0:
+			place["cool"] = false
+
+
+## Circles and minimap squares for the job places while nothing else runs.
 func _show_places(on: bool, again := false) -> void:
+	if _places_safe != Access.color_safe:  # switched in Settings: the circles change shape
+		_places_safe = Access.color_safe
+		for place: Dictionary in _stands + _stations:
+			(place["marker"] as Beacon.Circle).refresh()
 	if on == _places_shown and not again:
 		return
 	_places_shown = on
@@ -1138,14 +1259,24 @@ func _route_tick(dt: float) -> void:
 		publish_route(_route.points, target_colour(), "jobs", _route.ids, target_position())
 		_route_on = true
 		if first_guided and stage == Stage.DELIVER and not _order.get("turn_spoken", false) \
-				and "pawilon" in str(_order.get("name", "")).to_lower():
-			var guide := get_tree().get_first_node_in_group("route_guide")
-			if guide != null:
-				var shown: PackedVector2Array = guide.call("shown_route")
-				if not shown.is_empty() and shown[-1] == _route.goal_tail() and first_turn_due(guide.call("next_turn")):
-					var cue := StoryArc.words("first_turn")
-					_order["turn_spoken"] = true
-					hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
+				and "pawilon" in str(_order.get("name", "")).to_lower() and first_turn_due(first_turn()):
+			_order["turn_spoken"] = true
+			if not turn_line_ok.is_valid() or bool(turn_line_ok.call()):
+				var cue := StoryArc.words("first_turn")
+				hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
+
+
+## Whether the vendor may say the first turn: false while first10.gd's STEER cue owns it.
+var turn_line_ok := Callable()
+
+
+## The next turn of the delivery's own route (target_route.gd `next_turn`), {} while another is shown.
+func first_turn() -> Dictionary:
+	var guide := get_tree().get_first_node_in_group("route_guide") if is_inside_tree() else null
+	if guide == null or stage != Stage.DELIVER:
+		return {}
+	var shown: PackedVector2Array = guide.call("shown_route")
+	return guide.call("next_turn") if not shown.is_empty() and shown[-1] == _route.goal_tail() else {}
 
 
 ## The Pawilon cue requires a nearby left from the current directed route.
@@ -1177,6 +1308,7 @@ func _route_off(hud_too: bool) -> void:
 
 ## Gives up NASTĘPNE's route when another destination takes over.
 func clear_next_stand() -> void:
+	_short_stand = -1
 	if next_stand >= 0:
 		next_stand = -1
 		_route_off(true)
@@ -1294,11 +1426,39 @@ func point_next_stand(offer := {}) -> int:
 			or not stand_available(entry, _car_at(), false):
 		return -1
 	next_stand = entry["stand"]
+	_short_stand = -1
 	var st := _stands[next_stand]
 	_route_to(int(st["edge"]), float(st["s"]), st["ring"])
 	var line := PhoneRules.trip_line(entry)
 	hud.toast(line[0], line[1])
 	return next_stand
+
+
+## The nearest open stand for a short order (`stand_trips`' entry with its "road"), {} when none is near.
+func short_offer() -> Dictionary:
+	var best := {}
+	if car == null:
+		return best
+	for trip in stand_trips(_car_at()):
+		if float(trip["road"]) <= SHORT_STAND and (best.is_empty() or trip["road"] < best["road"]):
+			best = trip
+	return best
+
+
+## Leads to that stand; its next order stays short and ends near here. False when it can't start now.
+func take_short(offer: Dictionary) -> bool:
+	if offer.is_empty() or point_next_stand(offer) < 0:
+		return false
+	_short_stand = next_stand
+	var ring: Vector3 = _stands[next_stand]["ring"]
+	var at := Vector2(ring.x, ring.z)
+	_short_home = _car_at() if _car_at().distance_to(at) <= SHORT_HOME else at
+	return true
+
+
+## The player is on the way to that stand: the roadside offers wait (first10.gd `_hold_offers`).
+func short_on() -> bool:
+	return _short_stand >= 0 and pointing()
 
 
 # --- kebab -------------------------------------------------------------------------------
@@ -1311,7 +1471,7 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	# Now and then the customer is across the river from the stand.
 	var want_across := rng.randf() < 0.3 and not first
 	var from := Vector2(s["ring"].x, s["ring"].z)
-	var pick := first_pick(i) if first else {}
+	var pick := first_pick(i) if first else (_short_pick(i, rng) if i == _short_stand else {})
 	# Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
 	var zag: String = s["zag"]
 	var lo := maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
@@ -1338,6 +1498,14 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	pick["premium"] = false
 	pick["first"] = first
 	return pick
+
+
+## The short order's door: near the place where the player chose it ({}: the ordinary pick).
+func _short_pick(i: int, rng: RandomNumberGenerator) -> Dictionary:
+	var s := _stands[i]
+	return _pick_address(s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), SHORT_MIN, SHORT_MAX, rng,
+			func(a: Dictionary) -> bool: return a["d"] != "praga" and (a["door"] as Vector2).distance_to(_short_home) <= SHORT_HOME,
+			0.0, true)
 
 
 ## An address `lo`-`hi` metres by road from lane point (e, s) that passes `test`,
@@ -1459,6 +1627,7 @@ func _begin_kebab(i: int, n: int) -> void:
 		return
 	_orders += 1
 	next_stand = -1
+	_short_stand = -1
 	_route_off(true)
 	job = Job.KEBAB
 	stage = Stage.ORDER
@@ -1631,6 +1800,11 @@ func _go(source := "tap") -> void:
 	_reroute_n = 0
 	_road_t = 0.0
 	_stuck = 0.0
+	_first_near = INF
+	_come_t = 0.0
+	_helped = false
+	_comes = 0
+	_help_n = 0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
 	_beacon.place(ring3, stop_reach() - 0.5)
@@ -1638,6 +1812,7 @@ func _go(source := "tap") -> void:
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
 		_heat = start_heat
+		_plain_heat = start_heat
 		if not bool(_order.get("first", false)):
 			_kebab_status(_flat(car.global_position, ring3), heat_hint())
 		_beacon.recolour(KEBAB_COLOUR)
@@ -1653,7 +1828,7 @@ func _go(source := "tap") -> void:
 		_beacon.recolour(SLOIK_COLOUR)
 		# Nobody waits at the flat: the passenger rides with you.
 		_beacon.place(ring3, ARRIVE - 0.5, true, false)
-		hud.toast("Jedź płynnie, bo słoiki się tłuką", "Drive smoothly: hard bumps, braking and fast corners break jars")
+		hud.toast("Jedź płynnie, bo słoiki się tłuką", "Drive smoothly, the jars break")
 	_slide = false
 
 
@@ -1665,7 +1840,8 @@ func _deliver_tick(dt: float) -> void:
 	var reach := stop_reach()
 	var speed: float = car.vel.length()
 	if job == Job.KEBAB and not heat_frozen and not keeps_hot():
-		_heat = maxf(0.0, _heat - dt * 0.6 / float(_order["fair"]))
+		_heat = maxf(0.0, _heat - dt * cool_rate(float(_order["fair"]), has_bag()))
+		_plain_heat = maxf(0.0, _plain_heat - dt * cool_rate(float(_order["fair"]), false))
 	if d < reach and speed < ARRIVE_SPEED and not flying:
 		_arrive()
 		return
@@ -1755,10 +1931,14 @@ func _progress(d: float, dt: float) -> bool:
 			_reroute_n = 0
 	if nearer:
 		_stuck = 0.0
+		if first_guided and first_on() and not heat_frozen and not flying:
+			_first_help(d, dt)
 		return false
 	if heat_frozen:
 		return false  # a police pull-over's card holds the order's clocks, this one too (Astra review v3 F08)
 	_stuck += dt
+	if first_guided and first_on() and not flying:
+		_first_help(d, dt)
 	if job == Job.KEBAB and bool(_order.get("first", false)) and _stuck >= FIRST_STUCK:
 		drop_quiet("stuck")
 		return true
@@ -1773,6 +1953,98 @@ func _progress(d: float, dt: float) -> bool:
 	return false
 
 
+## A player who stands still or drives away on the guided first order: first the line that shows the way,
+## then the customer comes to the road the car is on. No turn is needed there, so it can't be missed twice.
+func _first_help(d: float, dt: float) -> void:
+	_first_near = minf(_first_near, d)
+	_come_t = maxf(0.0, _come_t - dt)
+	var away := d - _first_near
+	if _comes < FIRST_COMES and _come_t <= 0.0 and (_stuck >= FIRST_COME or away >= FIRST_AWAY_COME):
+		_come_t = ROAD_SAMPLE
+		if _come_closer():
+			return
+	if not _helped and (_stuck >= FIRST_HELP or away >= FIRST_AWAY_HELP):
+		_helped = true
+		var near := _flat(car.global_position, _order["ring"]) < COME_HERE
+		var line: Array = FirstSteps.words("fm_ring" if near else ("fm_way_back" if away >= FIRST_AWAY_HELP else "fm_way"))
+		hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
+		_help_n += 1
+		first_helped.emit("way")
+
+
+## Moves the guided order's door to `closer_spot`. False when there is none or it saves too little.
+func _come_closer() -> bool:
+	var at := _car_at()
+	if _flat(car.global_position, _order["ring"]) < COME_HERE:
+		if car.vel.length() >= ARRIVE_SPEED:
+			return false
+		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
+		_order.erase("stop_reach")
+		_comes += 1
+		_help_n += 1
+		first_helped.emit("closer")
+		print("jobs: the first customer walked up to the car")
+		return true
+	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	var left := _route.road_left(at, heading)
+	var hit := _route.snap_car(at, heading, car.global_position.y)
+	var spot := {} if hit.is_empty() else closer_spot(graph, int(hit[0]), float(hit[2]))
+	if spot.is_empty() or float(spot["ahead"]) > left - COME_GAIN:
+		return false
+	var edge: int = spot["edge"]
+	var ring: Vector2 = spot["ring"]
+	var street := String(graph.e_name[edge])
+	_order.merge({"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "door": ring, "edge": edge, "s": spot["s"],
+			"reached": true, "finish": graph.e_b[edge]}, true)
+	if street != "":
+		_order["name"] = street
+	_order.erase("stop_reach")  # any stop in the ordinary ring will do now
+	_comes += 1
+	_helped = false
+	_first_near = INF
+	_come_t = 0.0
+	_best_d = INF
+	_best_r = INF
+	_reroute_n = 0
+	_road_t = 0.0
+	_stuck = 0.0
+	_beacon.place(_order["ring"], stop_reach() - 0.5)
+	_route_to(edge, float(spot["s"]), _order["ring"])
+	var line: Array = FirstSteps.words("fm_closer")
+	hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
+	_help_n += 1
+	first_helped.emit("closer")
+	print("jobs: the first customer came closer (%d), %d m ahead on %s" % [_comes, roundi(float(spot["ahead"])), street])
+	return true
+
+
+## The kerb COME_NEAR to COME_FAR m ahead of lane point (e, s), going straight on: {edge, s, ring, ahead},
+## or {} when the way ends, turns or runs over a bridge or through a tunnel there.
+static func closer_spot(g: LaneGraph, e: int, s: float) -> Dictionary:
+	var gone := -s  # the road metres from the car to the start of edge `e`
+	var seen := {}
+	while e >= 0 and not seen.has(e) and gone < COME_FAR:
+		seen[e] = true
+		var length: float = g.e_len[e]
+		var lo := maxf(COME_CLEAR, COME_NEAR - gone)
+		var hi := minf(length - COME_CLEAR, COME_FAR - gone)
+		if lo <= hi and g.e_bridge[e] == 0 and g.e_tn[e] < 0 and g.e_access[e] == 0 \
+				and not g.closed_at(e, lo) and g.in_play(g.point_at(e, lo)):
+			var ring := g.point_at(e, lo, g.lane_offset(e, g.e_lanes[e] - 1) + 0.75)
+			return {"edge": e, "s": lo, "ring": ring, "ahead": gone + lo}
+		var way := g.direction(e, length)
+		var next := -1
+		var best := COME_STRAIGHT
+		for f: int in g.node_out[g.e_b[e]]:
+			var straight := way.dot(g.direction(f, 0.0))
+			if f != g.e_reverse[e] and g.node_scc[g.e_b[f]] != 0 and straight > best:
+				best = straight
+				next = f
+		gone += length
+		e = next
+	return {}
+
+
 ## The seconds since the car last came nearer the door (0 outside a drive).
 func stuck_s() -> float:
 	return _stuck if stage == Stage.DELIVER else 0.0
@@ -1782,7 +2054,11 @@ func stuck_s() -> float:
 ## The legacy opening keeps the short order and gives one toast.
 func drop_quiet(reason: String) -> void:
 	var opening_career: bool = wallet.intro.has(StoryArc.OPENING_RULES)
-	attempt.emit("drop", {"reason": reason})
+	# How far the player still was tells a lost player from a bored one.
+	var facts := {"reason": reason}
+	if stage == Stage.DELIVER:
+		facts.merge({"door_m": first_left(), "helps": _help_n})
+	attempt.emit("drop", facts)
 	if reason == "expired":
 		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
 	else:
@@ -1811,10 +2087,19 @@ func drop_quiet(reason: String) -> void:
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
 ## top band), then warm (a tip at all), from the heat's own decay (_deliver_tick: 0.6 / fair a
 ## second). It was a bare "GORĄCY 85 %" that never said how long was left.
+## The kebab's heat lost a second on an order whose fair time is `fair` s; Mirek's warm bag halves it.
+static func cool_rate(fair: float, bag: bool) -> float:
+	return 0.6 / maxf(fair, 1.0) * (BAG_COOLS if bag else 1.0)
+
+
+func has_bag() -> bool:
+	return Upgrades.has_gear(wallet, "bag")
+
+
 func heat_hint() -> Array:
 	if keeps_hot():
 		return FirstSteps.words("fm_hot")
-	var rate := 0.6 / maxf(float(_order.get("fair", 60.0)), 1.0)
+	var rate := cool_rate(float(_order.get("fair", 60.0)), has_bag())
 	if _heat >= 0.7:
 		var s := ceili((_heat - 0.7) / rate - 0.01)
 		return ["Gorący jeszcze %d s" % s, "Hot for %d s more" % s]
@@ -1850,12 +2135,17 @@ func _result_shown(how: String) -> void:
 	_result_at = car.global_position
 
 
+func _tip(heat_now: float, road: float, zag: String) -> int:
+	return roundi(heat_now * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if heat_now >= 0.4 else 0
+
+
 func _kebab_result() -> void:
 	var hot := _heat >= 0.4
 	var road: float = _order["road"]
 	var fare := roundi(12.0 + road * 0.015)
 	var zag := String(_order.get("zag", ""))
-	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
+	var tip := _tip(_heat, road, zag)
+	var bag_tip := tip - _tip(_plain_heat, road, zag) if has_bag() else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
 	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
@@ -1920,7 +2210,7 @@ func _kebab_result() -> void:
 		for lang in line.size():
 			body[lang] += "\n" + line[lang]
 		next_line = line
-	card_ticket = _receipt_ticket(first, fare, tip, bonus, shop, (wallet.zl - zl_before) if first else total, record and best > 0.0, best)
+	card_ticket = _receipt_ticket(first, fare, tip, bonus, shop, (wallet.zl - zl_before) if first else total, record and best > 0.0, best, bag_tip)
 	if not first:
 		# Screens v3 (mock 6-paragon): the sums and times are the ticket's rows; the words keep the
 		# customer's line and what comes next.
@@ -1936,13 +2226,15 @@ func _kebab_result() -> void:
 
 ## Screens v3 (mock 6-paragon): the receipt's parts: the sum big with the heat's stars, the fare and
 ## the tip (and the night) and the time as rows, a stamp for a new record.
-func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float, total: int, record: bool, best: float) -> Dictionary:
+func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float, total: int, record: bool, best: float, bag_tip := 0) -> Dictionary:
 	var stars := "★★★" if _heat >= 0.7 else ("★★☆" if _heat >= 0.4 else "★☆☆")
 	var t := {"big": "+" + _money(total), "stars": stars, "width": 330.0, "dim": true}
 	if first:
 		return t
 	var state := QuestBook.words("rcpt_hot" if _heat >= 0.7 else ("rcpt_warm" if _heat >= 0.4 else "rcpt_cold"))
 	var lines: Array = [[QuestBook.words("rcpt_fare"), _money(fare)], [QuestBook.fmt("rcpt_tip", [state]), _money(tip)]]
+	if bag_tip > 0:  # in the tip's own row: one more row pushed the customer's words off the card
+		lines[1][0] = QuestBook.fmt("rcpt_tip_bag", [state, _money(bag_tip)])
 	if bonus > 1.0:
 		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
 	if not is_equal_approx(shop, 1.0):  # K17-6: the shop's pay and the craft premium, or the rows do not add up
@@ -2005,8 +2297,8 @@ func _trail(zag: String) -> void:
 	wallet.keep[Zaglebie.KEEP_TRAIL] = r[0]
 	if bool(r[1]):
 		wallet.pay(Zaglebie.TRAIL_ZL, Zaglebie.TRAIL_RESPECT)
-		hud.toast("SZLAK SZPILI: pięć kebabów, pięć zagłębi! +%d zł" % Zaglebie.TRAIL_ZL,
-				"Skewer Trail: five kebabs from five shops! +%d zł" % Zaglebie.TRAIL_ZL)
+		hud.toast("SZLAK SZPILI: komplet, 5 z 5! +%d zł" % Zaglebie.TRAIL_ZL,
+				"SKEWER TRAIL: all 5 shops! +%d zł" % Zaglebie.TRAIL_ZL)
 		print("jobs: Szlak Szpili complete")
 
 
@@ -2093,7 +2385,9 @@ func _step(dt: float) -> void:
 		var k := 1.0 - exp(-dt / 0.12)
 		_brake_s = lerpf(_brake_s, maxf(0.0, -a_long * signf(v)), k)
 		_lat_s = lerpf(_lat_s, minf(lat, 60.0), k)
-	_stress += dt * (maxf(0.0, _brake_s - BRAKE_FREE) / 10.0 + maxf(0.0, _lat_s - CORNER_FREE) / 10.0)
+	# A car that turns tighter (car.gd `corner_share`) rattles the jars no more in the same bend.
+	var lat_felt: float = _lat_s / (car.corner_share() if car.has_method("corner_share") else 1.0)
+	_stress += dt * (maxf(0.0, _brake_s - BRAKE_FREE) / 10.0 + maxf(0.0, lat_felt - CORNER_FREE) / 10.0)
 	_stress = maxf(0.0, _stress - dt * 0.12)
 	_check_jars()
 
@@ -2365,6 +2659,11 @@ func orders_started() -> int:
 ## one at another stand left the first win waiting for a lure that never came (fix 2, 2026-12-10).
 func first_on() -> bool:
 	return job == Job.KEBAB and stage != Stage.NONE and bool(_order.get("first", false))
+
+
+## The metres still left to the first customer in a straight line, -1 when that drive isn't on (play_stats.gd).
+func first_left() -> int:
+	return roundi(_flat(car.global_position, _order["ring"])) if car != null and first_on() and stage == Stage.DELIVER else -1
 
 
 ## F 2026-12-19 (onboarding weak-spot pass): the guided first kebab never cools, so the first

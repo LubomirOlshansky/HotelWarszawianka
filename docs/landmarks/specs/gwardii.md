@@ -1,90 +1,82 @@
-# Hala Gwardii (Gwardia Hall): spec
+# Hala Gwardii: spec
 
-Site key `gwardii` in `game/scripts/landmarks.gd` (`_build_gwardii`, a model instead of a plain
-extruded outline). Written 2026-11-01 in a cloud thread. Twin of Hala Mirowska
-(`mirowska.md`): same architects (Szyller and Domaniewski, 1899-1901), same helpers, colours and
-massing. Unlike Mirowska, OSM maps Gwardii as one outline only (no 3D parts, one part h 10.9 m),
-but the outline is mapped down to the pilasters, so bay positions are measured from it. Values
-marked *(photo check)* wait for the Mac's `refs/`.
+Site key `gwardii` (`_build_gwardii` in `game/scripts/landmarks/mirowska.gd`, both halls through `_hm_hall`). Rewritten
+2026-12-24 for the reel frame of Plac Mirowski: the November model was red brick with a pale roof, neither is true.
 
 ## 1. Identity
 
-1. **Red brick walls** with cream pilasters and round-headed windows in every bay.
-2. **A long nave roof** with a glazed lantern on the ridge.
-3. **Tall thin gable ends** between four corner turrets with pyramid caps.
-4. Different from the twin: **symmetric end to end**, a portal in the middle of both short ends,
-   no annex.
+Stefan Szyller and Czesław Domaniewski's twin market halls, 1899-1901. The eastern hall, a boxing hall for decades; its renovation has not begun (May 2026).
+
+1. **Sand-coloured brick with red-brown bands**, big round-headed windows between piers that rise over the cornice.
+2. **A dark stepped roof**: lean-to aisles, a high glazed row, the nave, and a second glazed row under the lantern.
+3. **Two crowned gables** with a huge three-part lunette between square turrets.
+4. **An old dark timber canopy** along the north and east pavements.
 
 ## 2. Massing
 
-Plan frame: origin (-1712.77, -537.24) at the south-west corner, u east along the long side
-(axis (0.970, -0.242)), +v to the north. 96.8 x 44.1 m (outline). Walls 10 m, cornice 9..10 m
-round all four sides; nave roof 10 to 14.5 m over v 8.75..35.35; lantern u 17.35..79.45, top
-17.4 m; gable ends at u 7.7..9.1 and 87.7..89.1, apex 18 m, pinnacle each; turrets 5 x 5 m,
-10..18.8 m, at u 10.1 / 86.7 and v 11.3 / 32.8.
+Frame: origin at the south-west corner, u east along the long side (axis 0.970, -0.242), v north. 96.8 x 44.1 m.
 
-## 3. Facade (measured from the outline's jogs)
+3D check: refs/hm_halls/3dtiles/hm_halls_top.png 2026-12-24 (also hm_halls_h000 to h315, hm_mirowska_top.png)
 
-- **Long sides**: 16 pilasters, centres u 1.0, 7.5, 11.1, 18.3, 24.95, 31.65, 38.25, 45.1 and
-  their mirror about the middle (48.4); 11 windows (2.3 m wide, 2.4..6.6 m) in the regular bays,
-  two narrower ones in the corner bays; the double pilasters at 7.5/11.1 and 85.7/89.3 carry the
-  turrets.
-- **Short ends** (both alike): pilasters at v 1.0, 7.4, 18.1 and the mirror about 22.05; a round
-  portal (1.3..5.6 m, three steps) in the middle bay, a window each side, a small one in each
-  corner bay; gable window (11..13.8 m) above.
-- **Plinth** 1.7 m granite band.
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Outer walls | 331 small parts, 10 m | walls to 9.5 m, piers and crests over them | fixed: one hall |
+| Two-storey ranges at the short ends | low annex, 4 m | 8.2 m deep, as high as the walls | fixed: both ends |
+| Aisles, nave and lantern | one gable to 14.5 m | lean-to aisles, nave over a glazed row, lantern over another, dark felt and sheet | fixed: three steps |
+| Gables with turrets | thin gables, pyramid caps | stepped gable with a round window, square turrets with corner posts, no caps | fixed: rebuilt |
+| Canopy to the north and east | none | a dark strip along the pavement | fixed: new |
+
+## 3. Facade
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| North | Plac Mirowski | 0 | refs/hm_st_plac/street/map_483989482808287.jpg | yes | crest, arched windows, crowned gable over the roof |
+| East | the car park and Plac Żelaznej Bramy | 270 | refs/hm_st_plac/street/map_1165250995782097.jpg, refs/hm_st_plac/street/map_3873213949381462.jpg | yes | crowned gable with the huge lunette, two storeys below |
+| West | the market lanes | 90 | refs/hm_st_plac/street/map_1197532300681094.jpg | yes | the same gable over the stalls |
+| South | the park and the tarps | 180 | none (tarps and trees stand in front; the 3D view) | no | the same bays as the north side |
+
+Long side: eleven arched bays between piers, the entrance with a scrolled crest in the middle, two storeys of small
+windows in the corner parts. Short side: a wide lunette over the gates, small arches upstairs, wide arches below.
 
 ## 4. Roof
 
-As Mirowska: the walls end in a flat grey roof (#6d7470) with the nave standing on it, a gable
-roof in pale zinc (#8b948f) of 4.5 m rise over the central 26.6 m (v 8.75..35.35, u 9.1..87.7),
-two thin tall gables (rise 8 m, coping in trim) at u 7.7..9.1 and 87.7..89.1 with a pinnacle on
-each apex (17.8..20 m), four corner turrets with pyramid caps in green-grey (#6f7f78, 15..18.8 m)
-and a glass lantern along the ridge (12.4..16 m, glass roof to 17.4 m).
+Dark felt (#4a4d53) on the aisles with hatches and vents, dark sheet (#565a61) on the nave, a slightly lighter
+lantern (#62666d). No red tile and no pyramid caps anywhere.
 
 ## 5. Colour and material
 
-As Mirowska (`MIROWSKA_*` constants):
+Brick, piers and red-brown bands are `HM_BRICK`, `HM_PIER`, `HM_BAND`; balls and coping `HM_STONE`; glass #39434b in
+pale frames. All M_STONE and M_GLASS: no new material and no extra draw call.
 
-| Part | Colour | Material code |
-| --- | --- | --- |
-| Walls, turret bodies | #a85c40 | M_STONE |
-| Pilasters, cornice, turret bands, gable coping | #d6ccb4 | M_STONE |
-| Plinth, steps | #857e74 | M_STONE |
-| Window panes | #323a40 | M_GLASS |
-| Portal doors | #33271f | M_GLASS |
-| Nave roof, turret caps | #8b948f, #6f7f78 | M_STONE |
-| Lantern | #a9bcc4 | M_GLASS, M_GLASS_ROOF |
+## 6. Ground
 
-No new material or draw call.
+The market's tarps lean on its south side (`mirow_stalls`). The outline stops the car. The card stays.
 
-## 6. Ground and night
+## Night and hours
 
-The car is stopped by the outline's ring. Card: "Hala Gwardii", PL "Ceglana hala przy Żelaznej
-Bramie, bliźniaczka Mirowskiej.", EN "A brick market hall by Żelazna Brama, Mirowska's twin."
-Map icon `hall`. The 2016 "boarded windows" then-card (`then_cards.json`) is a separate overlay.
-Open *(photo check)*: the real brick colour, the door count on the long sides, whether the
-lantern glows, the real state of the roof.
+Night check: no night photo (Street View and Mapillary are by day), family default
+Family: floodlit stone
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | none | none | none | closed before its renovation: no light of its own in any photo |
+
+By day and in rain: the low sun catches the crowns and the glazed rows; the wet pavement mirrors the brick.
 
 ## 7. Detail level and budget
 
-L2, 1212 triangles measured, budget 1450 in `check_mesh_quality.gd`; no zfight, degenerate,
-bad-normal or floating parts. Shots: `--solo=gwardii --solo-look=lit`.
+L2 (no night photo of this hall was found, so it is not claimed as L3), triangle budget 5450, an exception:
+the hall is 97 m long and one builder draws both twins (4520 measured, plus about 20 %).
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| walls | extruded outline | 96.8 x 44.1 x 10.5 m | u 0..96.8, v 0..44.1 | M_STONE | 2 massing |
-| plinth | 4 boxes | 1.7 m high, 0.2 m proud | the foot | M_STONE | 3 plinth |
-| cornice | 4 boxes | 1 m high, 0.35 m proud | y 9..10, all four sides | M_STONE | 2 massing |
-| long pilasters | 32 boxes | 0.6 x 0.15 m, 7.8 m high | both long sides, 16 per side | M_STONE | 3 long sides |
-| end pilasters | 12 boxes | 0.6 x 0.15 m, 7.8 m high | both short ends, 6 per end | M_STONE | 3 short ends |
-| long windows | 2 x 11 arches, 2 x 2 narrow | 2.3 m wide (1.8 m narrow), 2.4..6.6 m | both long sides | M_GLASS | 3 long sides |
-| end windows | 2 x 4 arches | 2.6 m and 1.8 m wide, 2.4..6.6 m | both short ends | M_GLASS | 3 short ends |
-| portals | 2 arches plus 3 steps each | 3.4 m wide, 1.3..5.6 m | both ends, v 22.05 | M_GLASS | 3 short ends |
-| nave roof | gable | 26.6 m wide, rise 4.5 m | u 9.1..87.7, on 10 m | M_STONE | 4 roof |
-| gable ends | 2 thin gables | rise 8 m, 1.4 m thick | u 7.7 and 87.7 | M_STONE | 4 roof |
-| gable windows and pinnacles | 2 arches, 2 pinnacles | 3.6 m wide, 11..13.8 m; 2.2 m tall | gable centres | M_GLASS, M_STONE | 4 roof |
-| turrets | 4 boxes plus bands and pyramids | 5 x 4.8 m, 10..18.8 m | u 10.1 / 86.7, v 11.3 / 32.8 | M_STONE | 2 massing |
-| lantern | box plus glass roof | 62.1 x 11 m, 12.4..17.4 m | the ridge | M_GLASS, M_GLASS_ROOF | 4 roof |
+| walls | 4 walls with piers, cornice | hall outline x 9.5 m | the foot | M_STONE | 1 brick |
+| windows | round-headed panes with brick arches | 2 to 3.4 m wide | every bay | M_GLASS | 1 windows |
+| roofs | aisles, nave, lantern | 9 m aisles, nave between | 9 to 19 m | M_STONE | 2 stepped roof |
+| glazed rows | 2 bands with posts | about 1.5 m high | under nave and lantern | M_GLASS | 2 stepped roof |
+| gables | 2 stepped walls with lunettes | nave width | behind the end ranges | M_STONE, M_GLASS | 3 gables |
+| turrets | 4 square towers with corner posts | about 5 m | gable corners | M_STONE | 3 turrets |
+| canopy | sloping deck on posts | 3 m and 2.6 m deep | north and east walls, 3.4 m | M_STONE | 4 canopy |

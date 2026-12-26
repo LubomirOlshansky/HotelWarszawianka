@@ -180,7 +180,7 @@ func _pill_ranks() -> void:
 	fails.append_array(_every_owner_ranked(hud.PILL_RANK))
 	if not (hud.pill_outranks("drag", "call") and hud.pill_outranks("drag_shift", "call")):
 		fails.append("a rescue call can take START DRAG / ⬆ BIEG away in the middle of a race")
-	for low: String in ["boat", "tapczan", "chairs"]:
+	for low: String in ["boat", "tapczan", "chairs", "race_spot"]:
 		if not hud.pill_outranks("unstuck", low) or not hud.pill_outranks("call", low):
 			fails.append("the tow or a rescue call can't take the button from %s" % low)
 	hud.queue_free()
@@ -189,10 +189,31 @@ func _pill_ranks() -> void:
 	print("  %-7s %s  %s" % ["pill", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "ranks hold"])
 
 
+## The owners that a show_pill's third argument can stand for: a word in quotes; a constant of the file; or a variable
+## that starts as a constant and that scripts which extend the file set to their own word (closed_race.gd, rally.gd).
+func _owners(arg: String, src: String, file: String) -> Array[String]:
+	if arg.begins_with("\""):
+		return [arg.trim_prefix("\"").trim_suffix("\"")]
+	var out: Array[String] = []
+	var starts := RegEx.create_from_string("(?m)^var %s := (\\w+)$" % arg).search(src)
+	var c := RegEx.create_from_string("const %s := \"([^\"]+)\"" % (starts.get_string(1) if starts != null else arg)).search(src)
+	out.append(c.get_string(1) if c != null else "?" + arg)
+	if starts != null:
+		var sets := RegEx.create_from_string("(?m)^\\t+%s = \"([^\"]+)\"" % arg)
+		for f: String in DirAccess.get_files_at("res://scripts"):
+			if not f.ends_with(".gd"):
+				continue
+			var heir := FileAccess.get_file_as_string("res://scripts/" + f)
+			if heir.contains("extends \"res://scripts/%s\"" % file):
+				for m: RegExMatch in sets.search_all(heir):
+					out.append(m.get_string(1))
+	return out
+
+
 ## F 2026-12-03 review: every owner that puts up the context button has a rank (an unranked one
 ## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
 ## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
-## two-argument call is "call"; a constant name is looked up in that file). Also Stas's call (the shisha
+## two-argument call is "call"; a name is looked up by `_owners`). Also Stas's call (the shisha
 ## night's reel ring) must wait for a free line (shisha.gd `ring`).
 func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var out: Array[String] = []
@@ -205,16 +226,10 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 		var src := FileAccess.get_file_as_string("res://scripts/" + f)
 		for m: RegExMatch in call.search_all(src):
 			var args := _split_args(m.get_string(1))
-			var owner := "call"
-			if args.size() >= 3:
-				owner = args[2].strip_edges()
-				if owner.begins_with("\""):
-					owner = owner.trim_prefix("\"").trim_suffix("\"")
-				else:
-					var c := RegEx.create_from_string("const %s := \"([^\"]+)\"" % owner).search(src)
-					owner = c.get_string(1) if c != null else "?" + owner
 			seen += 1
-			if not rank.has(owner):
+			for owner: String in _owners(args[2].strip_edges(), src, f) if args.size() >= 3 else (["call"] as Array[String]):
+				if rank.has(owner):
+					continue
 				out.append("%s puts up the context button as '%s', which has no PILL_RANK" % [f, owner])
 	if seen < 7:
 		out.append("only %d show_pill calls found: the scan is broken" % seen)

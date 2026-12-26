@@ -365,6 +365,8 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 			var fn := (p[1] - p[0]).cross(p[2] - p[0])
 			if fn.length_squared() < 1e-10:
 				continue
+			if _in_south_porch(vs[idx[t]], vs[idx[t + 1]], vs[idx[t + 2]]):
+				continue
 			fn = fn.normalized()
 			# The glb's winding is outward: keep the face normal on the side the corners face.
 			if fn.dot(n[0] + n[1] + n[2]) < 0.0:
@@ -380,9 +382,86 @@ func _palace_glb(outer: PackedVector2Array, g: float) -> bool:
 		_dial(_w(nu * 6.42, nv * 6.42), g + 178.0, Vector2(_a * nu + _b * nv), 3.6)
 	for gate in P_GATES:
 		_palace_gate(float(gate[0]), float(gate[1]), float(gate[2]), float(gate[3]), g, SANDSTONE_LIGHT)
+	for porch: Array in P_PORCHES:
+		_palace_south_porch(porch, g)
 	_palace_name(54.05, g)
 	_palace_venues(g)
 	return true
+
+
+## The two tall porches on the south ends of the front wings (F's route pass, 2026-12-25; the 3D view and street
+## photos): six columns in a row and one behind each end, on four broad steps, under the wing's own roof edge. The
+## map's outline counts the porches as house, so the Blender model has walls there: _in_south_porch leaves them out.
+## Each its outline from west to east, (u, v).
+const P_PORCHES := [
+	[[[57.1, 127.1], [57.1, 130.1], [61.3, 130.0], [61.3, 132.3], [75.1, 132.4], [75.1, 129.9], [78.8, 129.9], [78.8, 123.9]]],
+	[[[-77.1, 124.4], [-77.1, 130.2], [-72.6, 130.3], [-72.6, 132.4], [-59.4, 132.4], [-59.3, 129.7], [-55.4, 129.7], [-55.5, 124.0]]],
+]
+const P_PORCH_TOP := 13.6     # the columns' top; the stone over them runs up to the cornice (16.8 m)
+const P_PORCH_FLOOR := 1.0
+const P_PORCH_SHADE := Color("#b59f78")
+const P_PORCH_DOOR := Color("#33302c")
+
+
+## Whether a triangle of the Palace model (its own frame) is a wall, plinth or column where a south porch is open.
+static func _in_south_porch(a: Vector3, b: Vector3, c: Vector3) -> bool:
+	if maxf(a.y, maxf(b.y, c.y)) > 16.85:
+		return false
+	for porch: Array in P_PORCHES:
+		var ring: Array = porch[0]
+		var u0: float = ring[0][0] - 0.3
+		var u1: float = ring[ring.size() - 1][0] + 0.3
+		var inside := true
+		for q: Vector3 in [a, b, c]:
+			inside = inside and q.x > u0 and q.x < u1 and q.z > 123.8
+		if inside:
+			return true
+	return false
+
+
+func _palace_south_porch(porch: Array, g: float) -> void:
+	var stone := Color(SANDSTONE, 0.75)          # alpha: the floodlight's foot at the ground, as the model's own walls
+	var light := Color(SANDSTONE_LIGHT, 0.75)
+	var shade := Color(P_PORCH_SHADE, 0.75)
+	var ring: Array = porch[0]
+	var last := ring.size() - 1
+	var u0: float = ring[0][0]
+	var u1: float = ring[last][0]
+	var back := minf(ring[0][1], ring[last][1])
+	var mid := (u0 + u1) * 0.5
+	# the back wall in the porch's shade, with five tall doors and a row of small windows over them
+	_mode = M_STONE
+	_wall(_w(u0, back), _w(u1, back), g - 0.4, g + 16.8, _b, shade)
+	if ring[0][1] > back:   # the neighbour bay stands further out: its flank
+		_wall(_w(u0, back), _w(u0, ring[0][1]), g - 0.4, g + 16.8, _a, stone)
+	for k in 5:
+		var u := mid + (k - 2) * 3.9
+		_wall(_w(u - 0.95, back + 0.08), _w(u + 0.95, back + 0.08), g + P_PORCH_FLOOR, g + 7.4, _b, P_PORCH_DOOR)
+		_wall(_w(u - 0.8, back + 0.08), _w(u + 0.8, back + 0.08), g + 9.4, g + 11.4, _b, P_PORCH_DOOR)
+	# the stone the columns carry, along the outline, and its underside
+	var out := PackedVector2Array()
+	for q: Array in ring:
+		out.append(_w(q[0], q[1]))
+	for i in last:
+		var a := out[i]
+		var b := out[i + 1]
+		var along := (b - a).normalized()
+		var n := Vector2(-along.y, along.x)     # the outline runs east, so its south is out
+		_wall(a, b, g + P_PORCH_TOP, g + 16.8, n, stone)
+		_wall(a - n * 1.6, b - n * 1.6, g + P_PORCH_TOP, g + 16.8, -n, shade)
+	# the floor and three steps before it
+	var front: float = 132.4
+	_lbox(mid, (back + front) * 0.5, (u1 - u0) * 0.5, (front - back) * 0.5, g - 0.3, g + P_PORCH_FLOOR, light, M_STONE, light)
+	for k in 3:
+		_lbox(mid, front + 0.35 + k * 0.7, (u1 - u0) * 0.5 - 0.4, 0.35, g - 0.3, g + P_PORCH_FLOOR * (3 - k) / 4.0, light, M_STONE, light)
+	# the columns
+	for k in 6:
+		var u := lerpf(u0 + 1.5, u1 - 1.5, k / 5.0)
+		_column(u, (129.1 if k == 0 or k == 5 else 131.4), 0.78, g + P_PORCH_FLOOR, g + P_PORCH_TOP, light)
+	for u: float in [u0 + 1.5, u1 - 1.5]:
+		_column(u, back + 2.0, 0.78, g + P_PORCH_FLOOR, g + P_PORCH_TOP, light)
+	# the car stops at the lowest step: the map's outline follows the columns, not the floor's corners
+	_collide(_rect(mid, (back + front + 2.1) * 0.5, (u1 - u0) * 0.5, (front + 2.1 - back) * 0.5))
 
 
 ## A gate in the Palace's base on the west-facing wall at plane u (the wall faces -u): a dark
@@ -635,17 +714,10 @@ func _pkin_square() -> void:
 ## it on Złota and Jana Pawła II, the Skylight tower on Emilii Plater with its lit glass crown,
 ## the round glass drum on the station side. Every part keeps its mapped outline and heights;
 ## what the part is decides its look (TARASY_*).
-const TARASY_SAND := Color("#cac3b7")      # the podium's light grey-beige stone (3D Tiles 2026-11-28)
-const TARASY_SHOP := Color("#c8b27e")      # the podium's golden shop glass (S_GRID)
 const TARASY_TERRACE := Color("#788f68")   # the planted terraces (mapped #6EBE9F)
 const TARASY_DECK := Color("#7d7f80")      # the podium's charcoal membrane roofs (sRGB tuned for linear shading)
 const TARASY_LUMEN := Color("#758d9d")     # Lumen's cool steel-slate glass between pale ribbons (3D Tiles 2026-11-28)
 const TARASY_LUMEN_ROOF := Color("#909599")
-const TARASY_SKY := Color("#a3afb4")       # Skylight's light silver-grey cladding (Mac photos), a dark-teal window dash per floor
-const TARASY_SKY_ROOF := Color("#a7b3b8")
-const TARASY_CROWN := Color("#b9d2dc")     # Skylight's glass crown, lit cool white at night
-const TARASY_DRUM := Color("#c9b98f")      # the drum: golden glass lit warm
-const TARASY_BLOCK := Color("#3b3e4b")     # the screen block over the entrance: dark graphite
 const TARASY_RED := Color("#a86357")       # the terracotta-brick entrance boxes on Jana Pawła II (mapped tomato)
 const TARASY_PINK_STONE := Color("#cc9a92") # the soft reddish-pink stone corner bands (Emilii Plater / station / NW, 3D Tiles 2026-11-28)
 const TARASY_HALL_WALL := Color("#c2bcb2") # the cinema hall's solid light grey-beige upper cladding (3D Tiles 2026-11-28)
@@ -653,9 +725,6 @@ const TARASY_RIM := Color("#7e96ac")       # the wave's glass walls: the terrace
 const TARASY_WAVE := Color("#54708f")      # medium steel-slate glass wave (calmed 2026-11-28 from 3D Tiles)
 const TARASY_DRUM_GLASS := Color("#526d82") # the drum's steel-blue glass behind crisp white rings (3D Tiles 2026-11-28)
 const TARASY_SOUTH_GLASS := Color("#7e9eb0") # the station-side curved glass band (3D Tiles 2026-11-28)
-## How far Skylight's crown leans in (fraction of the way to the centre) and how high it is.
-const TARASY_CROWN_IN := 0.18
-const TARASY_CROWN_H := 8.0
 
 
 func _tarasy_dome(b: Dictionary) -> bool:
@@ -3293,12 +3362,31 @@ const RONDO_WELLS_BOX := [Vector2(-890.0, 400.0), Vector2(-772.0, 521.0)]
 const METRO_WELLS_BOXES := {
 	"mw_cen": [Vector2(-968.3, 165.2), Vector2(-909.2, 219.1)],
 	"mw_onz": [Vector2(-1829.3, 25.4), Vector2(-1681.3, 177.7)],
-	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2748.0, 489.7)],
+	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2737.0, 489.7)],
 	"mw_ratusz": [Vector2(-1597.8, -1258.1), Vector2(-1499.8, -1115.0)],
 	"mw_nsu": [Vector2(-551.9, -310.7), Vector2(-498.8, -274.4)],
 	"mw_poli": [Vector2(-601.1, 1576.3), Vector2(-550.9, 1629.8)],
 	"mw_cnk": [Vector2(427.7, -649.6), Vector2(486.0, -614.0)],
 	"mw_varso": [Vector2(-1601.0, 585.0), Vector2(-1545.0, 694.0)],
+}
+## The lifts beside the M2 stairs (OSM's little boxes 3.1-5 m across; street photos 2025-26, 3D Tiles):
+## a glass box in its station's own colour, steel at every corner, as tall as the shelters' flanks.
+const M2_LIFTS := {
+	"mw_onz": [
+		[Vector2(-1758.3, 46.1), Vector2(-1757.0, 45.6), Vector2(-1756.1, 45.2), Vector2(-1755.2, 47.4), Vector2(-1757.4, 48.3)],
+		[Vector2(-1709.1, 51.7), Vector2(-1705.8, 52.0), Vector2(-1706.0, 53.8), Vector2(-1706.0, 54.4), Vector2(-1706.7, 54.3), Vector2(-1709.2, 54.1), Vector2(-1709.1, 52.8)],
+		[Vector2(-1698.7, 117.7), Vector2(-1697.5, 117.9), Vector2(-1696.2, 118.1), Vector2(-1696.8, 121.8), Vector2(-1699.3, 121.4)],
+		[Vector2(-1737.2, 156.7), Vector2(-1739.7, 157.5), Vector2(-1740.6, 154.9), Vector2(-1739.3, 154.4), Vector2(-1738.1, 154.0)],
+		[Vector2(-1774.2, 155.2), Vector2(-1773.4, 153.3), Vector2(-1770.0, 154.6), Vector2(-1770.3, 155.6), Vector2(-1770.7, 156.6)],
+		[Vector2(-1809.7, 103.3), Vector2(-1806.8, 102.4), Vector2(-1806.2, 104.3), Vector2(-1809.1, 105.2)],
+		[Vector2(-1814.1, 88.2), Vector2(-1815.3, 86.3), Vector2(-1812.0, 84.3), Vector2(-1811.4, 85.1), Vector2(-1810.8, 86.2)],
+	],
+	"mw_dasz": [
+		[Vector2(-2743.5, 412.7), Vector2(-2739.4, 411.6), Vector2(-2738.5, 414.9), Vector2(-2742.6, 416.0)],
+		[Vector2(-2847.6, 475.7), Vector2(-2844.7, 474.9), Vector2(-2844.1, 477.2), Vector2(-2847.0, 478.0), Vector2(-2847.3, 476.9)],
+		[Vector2(-2739.4, 461.1), Vector2(-2739.3, 462.1), Vector2(-2739.2, 463.0), Vector2(-2742.1, 463.3), Vector2(-2742.3, 461.5)],
+		[Vector2(-2859.0, 428.3), Vector2(-2862.0, 429.5), Vector2(-2862.4, 428.5), Vector2(-2862.9, 427.4), Vector2(-2859.8, 426.2)],
+	],
 }
 ## The WKD Warszawa Śródmieście entrance by Varso (build 20 map row M1, F 2026-12-10, his Street
 ## View and photos): a thin curved concrete canopy, two round ends joined by a waist (OSM roof part
@@ -3422,6 +3510,10 @@ func _find_sunken() -> void:
 				var g := Geometry2D.offset_polygon(sk["ring"], 0.6, Geometry2D.JOIN_MITER)
 				if not g.is_empty():
 					mw.append(g[0])
+		for b: Array in M2_LIFTS.get(key, []):
+			mw.append(PackedVector2Array(b))
+		if key == "mw_onz":
+			mw.append(PackedVector2Array(ONZ_VENT))
 		if key == "mw_poli":
 			for b: Array in POLI_BARRELS:
 				mw.append(PackedVector2Array(b))
@@ -3463,6 +3555,10 @@ func _build_sunken(site: Dictionary) -> void:
 			_sunk_glass_canopy(sk)
 		elif str(sk.get("style", "")).begins_with("canopy"):
 			_sunk_canopy(sk)
+	for b: Array in M2_LIFTS.get(key, []):
+		_m2_lift(PackedVector2Array(b), M2_LIFT_GLASS[key])
+	if key == "mw_onz":
+		_onz_island()
 	if key == "tarasy_plaza":
 		_tarasy_plaza_dress()
 	if key == "mw_poli":
@@ -3547,58 +3643,429 @@ func _mw_handrails(sk: Dictionary) -> void:
 		_beam(Vector3(t0.x, ha + 1.0, t0.y), Vector3(t1.x, hb + 0.95, t1.y), 0.05, col, false)
 
 
-## M2's coloured glass canopy over a well (SUNKEN style "canopy_glass", `roof` its glass: Rondo
-## Daszyński's red, Nowy Świat-Uniwersytet's violet; Google 3D Tiles 2026-11-26): a long low wedge,
-## 2.6 m over the street at the mouth sinking to 1.2 m at the far end, glass sides on the granite
-## upstand along every edge that drops, the tinted roof over the whole ring, dark frame edges.
-## The mouth (the stair's top, level with the street) stays open.
+## M2's folded glass shelter over a well (SUNKEN style "canopy_glass", `roof` its glass: Rondo
+## Daszyńskiego's red, Rondo ONZ's sea green, Nowy Świat-Uniwersytet's violet). Rebuilt 2026-12-24 from
+## street photos (Mapillary 2025-26) and 3D Tiles: seen from its mouth a wide one is an M, two sharp
+## peaks with a valley between them over the steel spine that carries the yellow M disc; a narrow one
+## is a single leaning crystal. The peaks reach out over the mouth and the glass falls towards the far
+## end, on concrete cheeks that rise from the pavement. `_fold` rows: across (share of the half width),
+## height at the mouth, height at the far end, metres it reaches out over the mouth.
+const M2_FOLD := [Vector4(-1.0, 0.95, 0.95, -1.1), Vector4(-0.52, 5.3, 3.3, 1.3), Vector4(0.0, 3.7, 2.35, 0.5),
+		Vector4(0.52, 5.3, 3.3, 1.3), Vector4(1.0, 0.95, 0.95, -1.1)]
+const M2_FOLD_SLIM := [Vector4(-1.0, 0.95, 0.95, -0.9), Vector4(0.15, 4.5, 2.7, 1.0), Vector4(1.0, 0.95, 0.95, -0.9)]
+## Under this width (m) a well has the slim shelter.
+const M2_SLIM := 3.2
+## Glass panes along a shelter; their tone steps, so the folds read as glass and not as painted card.
+const M2_PANES := 3
+const M2_CONCRETE := Color("#8d8a84")
+const M2_DISC := Color("#ffc92e")
+const M2_DISC_M := Color("#d3222a")
+const M2_LIFT_GLASS := {"mw_onz": Color("#5f9b98"), "mw_dasz": Color("#a3203a")}
+
+
 func _sunk_glass_canopy(sk: Dictionary) -> void:
 	var ring: PackedVector2Array = sk["ring"]
 	var a: Vector2 = sk["a"]
 	var d: Vector2 = ((sk["b"] as Vector2) - a).normalized()
+	var side := Vector2(-d.y, d.x)
 	var u0 := INF
 	var u1 := -INF
+	var v0 := INF
+	var v1 := -INF
 	for q in ring:
 		u0 = minf(u0, (q - a).dot(d))
 		u1 = maxf(u1, (q - a).dot(d))
+		v0 = minf(v0, (q - a).dot(side))
+		v1 = maxf(v1, (q - a).dot(side))
+	var mid := (v0 + v1) * 0.5
+	var half := (v1 - v0) * 0.5
 	var street: float = map._grid_height(a.x, a.y)
-	var roof_y := func(p: Vector2) -> float:
-		var t := clampf(((p - a).dot(d) - u0) / maxf(u1 - u0, 0.1), 0.0, 1.0)
-		return street + lerpf(2.6, 1.2, t)
-	var col: Color = sk.get("roof", Color("#8e2b33"))
+	var col: Color = sk.get("roof", Color("#a3203a"))
+	var fold: Array = M2_FOLD_SLIM if half * 2.0 < M2_SLIM else M2_FOLD
+	var at := func(u: float, v: float, y: float) -> Vector3:
+		var p := a + d * u + side * (mid + v * half)
+		return Vector3(p.x, street + y, p.y)
+	var keep := _mode
 	_mode = M_STONE
-	# The roof: the ring's triangles at the wedge's height, both faces (the camera looks down on it).
-	var idx := Geometry2D.triangulate_polygon(ring)
-	for t in range(0, idx.size() - 2, 3):
-		var p := [ring[idx[t]], ring[idx[t + 1]], ring[idx[t + 2]]]
-		var v: Array[Vector3] = []
-		for q: Vector2 in p:
-			v.append(Vector3(q.x, float(roof_y.call(q)), q.y))
-		_tri(v[0], v[1], v[2], Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-		_tri(v[0], v[2], v[1], Vector3.DOWN, col.darkened(0.25), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	# The sides: glass from the upstand to the roof on every edge but the mouth; a frame along the
-	# roof's edges and a post at each corner.
-	for i in ring.size():
-		var p0 := ring[i]
-		var p1 := ring[(i + 1) % ring.size()]
-		var r0: float = roof_y.call(p0)
-		var r1: float = roof_y.call(p1)
-		_beam(Vector3(p0.x, r0, p0.y), Vector3(p1.x, r1, p1.y), 0.09, M2_GRANITE, false)
-		_beam(Vector3(p0.x, map._grid_height(p0.x, p0.y), p0.y), Vector3(p0.x, r0, p0.y), 0.08, M2_GRANITE, false)
-		var mid := (p0 + p1) * 0.5
-		if absf((mid - a).dot(d) - u0) < 0.3:
-			continue  # the mouth
-		var dd := (p1 - p0).normalized()
-		var out := Vector2(dd.y, -dd.x)
-		if Geometry2D.is_point_in_polygon(mid + out * 0.1, ring):
+	var front: Array[Vector3] = []
+	var back: Array[Vector3] = []
+	for f: Vector4 in fold:
+		front.append(at.call(u0 - f.w, f.x, f.y))
+		back.append(at.call(u1, f.x, f.z))
+	for i in fold.size() - 1:
+		var flank := i == 0 or i == fold.size() - 2
+		for k in M2_PANES:
+			var t0 := float(k) / M2_PANES
+			var t1 := float(k + 1) / M2_PANES
+			var tone := 0.16 * float((k + i) % 2) + (0.0 if flank else 0.14)
+			_glass_fold(front[i].lerp(back[i], t0), front[i + 1].lerp(back[i + 1], t0),
+					front[i + 1].lerp(back[i + 1], t1), front[i].lerp(back[i], t1), col.lightened(tone))
+		# the far end's glass, from the cheeks' height up
+		var foot := street + 0.95
+		var foot_a := Vector3(back[i].x, foot, back[i].z)
+		var foot_b := Vector3(back[i + 1].x, foot, back[i + 1].z)
+		if i == 0 or i == fold.size() - 2:  # a triangle: the outer fold starts at the cheek's own height
+			var out_end := Vector3(d.x, 0.0, d.y)
+			for s: float in [1.0, -1.0]:
+				_tri(foot_a, foot_b, back[i + 1] if i == 0 else back[i], out_end * s, col.darkened(0.12 if s > 0.0 else 0.38),
+						Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		else:
+			_glass_fold(foot_a, foot_b, back[i + 1], back[i], col.darkened(0.12))
+		_beam(front[i], front[i + 1], 0.12, M2_STEEL, false)
+		_beam(back[i], back[i + 1], 0.08, M2_STEEL, false)
+	for i in range(1, fold.size() - 1):
+		_beam(front[i], back[i], 0.1, M2_STEEL, false)
+	# the concrete cheeks down both sides: street level at the mouth, 0.95 m from a third of the way on
+	for s: float in [-1.0, 1.0]:
+		var p0: Vector3 = at.call(u0 + 0.1, s, 0.02)
+		var p1: Vector3 = at.call(u0 + (u1 - u0) * 0.3, s, 0.95)
+		var p2: Vector3 = at.call(u1, s, 0.95)
+		var out := Vector3(side.x, 0.0, side.y) * s
+		for w: float in [0.12, -0.06]:
+			var o := out * w
+			_tri(p0 + o, p1 + o, Vector3(p1.x, p0.y, p1.z) + o, out * signf(w), M2_CONCRETE, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_quad(Vector3(p1.x, p0.y, p1.z) + o, Vector3(p2.x, p0.y, p2.z) + o, p2 + o, p1 + o, out * signf(w), M2_CONCRETE)
+		_quad(p0 + out * 0.12, p1 + out * 0.12, p1 - out * 0.06, p0 - out * 0.06, Vector3.UP, M2_CONCRETE.lightened(0.15))
+		_quad(p1 + out * 0.12, p2 + out * 0.12, p2 - out * 0.06, p1 - out * 0.06, Vector3.UP, M2_CONCRETE.lightened(0.15))
+	# the spine and its disc over the mouth
+	var tip: Vector3 = front[fold.size() / 2]
+	if fold.size() == M2_FOLD.size():
+		var foot3: Vector3 = at.call(u0 + 0.5, 0.0, 0.3)
+		_beam(foot3, tip, 0.18, M2_GRANITE, false)
+	var disc := tip + Vector3.UP * 0.75 - Vector3(d.x, 0.0, d.y) * 0.1
+	_beam(tip, disc, 0.09, M2_STEEL, false)
+	_m2_disc(disc, d, side)
+	_mode = keep
+
+
+## One pane of a folded shelter: both faces, the under one a step darker.
+func _glass_fold(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color) -> void:
+	var n := (p2 - p0).cross(p3 - p1).normalized()
+	if n.y < 0.0:
+		n = -n
+	_quad(p0, p1, p2, p3, n, col)
+	_quad(p0, p1, p2, p3, -n, col.darkened(0.3))
+
+
+## Warsaw Metro's sign at an M2 mouth: a yellow disc 1.3 m across, a red M on both faces, lit at night.
+func _m2_disc(c: Vector3, d: Vector2, side: Vector2) -> void:
+	const R := 0.65
+	const SEGS := 10
+	const M := [Vector2(-0.36, -0.32), Vector2(-0.26, 0.34), Vector2(0.0, -0.12), Vector2(0.26, 0.34), Vector2(0.36, -0.32)]
+	const NO_UV := Vector2(-1, -1)
+	var x := Vector3(side.x, 0.0, side.y)
+	var keep := _mode
+	for s: float in [-1.0, 1.0]:
+		var n := Vector3(d.x, 0.0, d.y) * s
+		var o := c + n * 0.06
+		_mode = M_LAMP
+		for k in SEGS:
+			var e0 := Vector2.from_angle(TAU * k / SEGS) * R
+			var e1 := Vector2.from_angle(TAU * (k + 1) / SEGS) * R
+			_tri(o, o + x * e0.x + Vector3.UP * e0.y, o + x * e1.x + Vector3.UP * e1.y, n, M2_DISC, NO_UV, NO_UV, NO_UV, -1.0)
+		_mode = M_STONE
+		for k in M.size() - 1:
+			var m0: Vector2 = M[k]
+			var m1: Vector2 = M[k + 1]
+			var q0 := o + n * 0.03 + x * m0.x + Vector3.UP * m0.y
+			var q1 := o + n * 0.03 + x * m1.x + Vector3.UP * m1.y
+			_quad(q0 - x * 0.08, q0 + x * 0.08, q1 + x * 0.08, q1 - x * 0.08, n, M2_DISC_M)
+	_mode = keep
+
+
+## Rondo ONZ's island (3D Tiles from two sides, 2026-12-24): four lawns between the tram tracks, each
+## with a clipped hedge and a run of yellow flowers along the curved track, chevrons of orange
+## flowers and dark leaves in the two big ones, pale slabs under the straight track and warm brown
+## ones under the curves, and the metro's white ventilation cube (OSM draws it as a brown hut).
+const ONZ_C := Vector2(-1755.0, 100.0)
+const ONZ_VENT := [Vector2(-1757.7, 103.8), Vector2(-1756.6, 107.0), Vector2(-1760.4, 108.2), Vector2(-1761.5, 105.0)]
+## The lawns by their mapped middles, each with the curved track (a point on it) its flowers follow.
+const ONZ_LAWNS := [
+	[Vector2(-1735.8, 93.8), []],
+	[Vector2(-1774.9, 86.6), [Vector2(-1770.7, 87.8)]],
+	[Vector2(-1762.7, 120.1), [Vector2(-1756.7, 117.6)]],
+	[Vector2(-1760.6, 99.9), [Vector2(-1755.9, 113.7), Vector2(-1767.2, 89.1)]],
+]
+## The straight track's axis through the island, and the chevrons as [along, across] of it: positive
+## `across` is the north-east lawn, negative the triangle by the cube. Mirrored along the axis.
+const ONZ_AXIS_AT := Vector2(-1748.6, 97.0)
+const ONZ_AXIS := Vector2(0.3615, 0.9324)
+const ONZ_ORANGE := [[Vector2(1.6, 7.2), Vector2(9.6, 15.6), Vector2(13.4, 7.2)], [Vector2(4.6, -7.0), Vector2(11.5, -7.0), Vector2(3.0, -13.0), Vector2(1.0, -10.5)]]
+const ONZ_DARK := [[Vector2(0.0, 7.6), Vector2(0.0, 16.4), Vector2(7.6, 16.4)], [Vector2(14.6, 7.2), Vector2(11.6, 13.6), Vector2(20.0, 7.2)], [Vector2(0.0, -7.0), Vector2(3.6, -7.0), Vector2(0.0, -10.4)]]
+const ONZ_SLAB := Color("#b9b3a8")
+const ONZ_BRICK := Color("#a58d7c")
+const ONZ_FLOWER := Color("#bd8a38")
+const ONZ_FLOWER_PALE := Color("#c4a54c")
+const ONZ_HEDGE := Color("#3f5a2c")
+const ONZ_LEAF := Color("#3a3a2e")
+const ONZ_RAIL := Color("#6c6862")
+
+
+func _onz_island() -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var lawns: Array[PackedVector2Array] = []
+	var all := PackedVector2Array()
+	for want: Array in ONZ_LAWNS:
+		for ar: Dictionary in data.get("areas", []):
+			if str(ar.get("k", "")) != "grass":
+				continue
+			var q := _pts(ar["p"])
+			if q.size() < 3 or _centre(q).distance_to(want[0]) > 4.0:
+				continue
+			if Geometry2D.is_polygon_clockwise(q):
+				q.reverse()
+			lawns.append(q)
+			all.append_array(q)
+			_onz_border(q, want[1])
+			break
+	if lawns.size() != ONZ_LAWNS.size():
+		push_warning("Rondo ONZ: %d of %d island lawns are on the map" % [lawns.size(), ONZ_LAWNS.size()])
+		_mode = keep
+		return
+	_onz_paving(lawns, Geometry2D.convex_hull(all))
+	_onz_adverts()
+	_onz_chevrons(lawns)
+	# the vent: white panels, a dark grille let into the top
+	var vent := PackedVector2Array(ONZ_VENT)
+	var g: float = map.terrain_height(ONZ_VENT[0].x, ONZ_VENT[0].y)
+	_prism(vent, g - 0.4, g + 4.2, Color("#dcdcd6"), Color("#e6e6e0"), M_STONE, M_STONE)
+	for p in Geometry2D.offset_polygon(vent, -0.55, Geometry2D.JOIN_MITER):
+		_prism(p, g + 4.2, g + 4.24, ONZ_LEAF, ONZ_LEAF, M_STONE, M_STONE)
+	for p in Geometry2D.offset_polygon(vent, 0.35, Geometry2D.JOIN_MITER):
+		_prism(p, g - 0.4, g + 0.35, Color("#c9c9c2"), Color("#d4d4cd"), M_STONE, M_STONE)
+	_collide(vent)
+	_mode = keep
+
+
+## A run of flowers with a clipped hedge at its outer edge, just inside `lawn`, only along the edge
+## that follows the curved tracks through `by`. All of the island's planting stays under bumper height
+## (0.4 m, drive_through.gd LOW): a car crosses it as it crosses a lawn, so it must not look like a wall.
+func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
+	const BY_TRACK := 1.4
+	for at: Vector2 in by:
+		var track := _onz_track(at)
+		if track.is_empty():
+			continue  # a build without the tram lines (the far copies): the hedge stands in the island's own sector
+		var gaps: Array[float] = []
+		var near := INF
+		for q in lawn:
+			var gap := INF
+			for i in track.size() - 1:
+				gap = minf(gap, q.distance_to(Geometry2D.get_closest_point_to_segment(q, track[i], track[i + 1])))
+			gaps.append(gap)
+			near = minf(near, gap)
+		# the longest run of corners that keeps the lawn's own nearest distance to the track
+		var edge := PackedVector2Array()
+		for start in lawn.size():
+			var run := PackedVector2Array()
+			for i in lawn.size():
+				var k := (start + i) % lawn.size()
+				if gaps[k] > near + BY_TRACK:
+					break
+				run.append(lawn[k])
+			if run.size() > edge.size():
+				edge = run
+		if edge.size() < 2:
+			push_warning("Rondo ONZ: no lawn edge along the track at %s" % at)
+			continue
+		for band: Array in [[0.7, 2.7, 0.25, ONZ_FLOWER_PALE], [0.6, 1.3, 0.35, ONZ_HEDGE]]:
+			for inside in Geometry2D.offset_polygon(lawn, -float(band[0]), Geometry2D.JOIN_MITER):
+				for run in Geometry2D.offset_polyline(edge, float(band[1])):
+					for piece in Geometry2D.intersect_polygons(inside, run):
+						if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+							_drape_prism(piece, float(band[2]), (band[3] as Color).darkened(0.25), band[3])
+
+
+## The mapped tracks. The landmarks' own `data` carries them in a whole-map build only; in the streamed
+## city they are the sector's (map.data).
+func _tram_lines() -> Array:
+	return data["trams"] if data.has("trams") else map.data.get("trams", [])
+
+
+## The mapped tram track that passes nearest to `at`, its points within the island's reach.
+func _onz_track(at: Vector2) -> PackedVector2Array:
+	var best := PackedVector2Array()
+	var gap := 1.0
+	for t: Dictionary in _tram_lines():
+		var line := _pts(t["p"])
+		if line[0].distance_to(ONZ_C) > 120.0:
+			continue
+		for q in line:
+			if q.distance_to(at) < gap:
+				gap = q.distance_to(at)
+				best = line
+	return best
+
+
+## Slabs over everything of the island that is no lawn, and the rails drawn again on top of them.
+func _onz_paving(lawns: Array[PackedVector2Array], island: PackedVector2Array) -> void:
+	const LIFT := 0.15
+	if Geometry2D.is_polygon_clockwise(island):
+		island.reverse()
+	# The band under the straight track first, then what is left on both sides of it: the lawns touch
+	# its edges, so none ends up as a hole inside a piece (clip_polygons hands a hole back as a
+	# separate ring, and the slabs once lay over the whole middle lawn).
+	var n := Vector2(ONZ_AXIS.y, -ONZ_AXIS.x)
+	var straight := PackedVector2Array([ONZ_AXIS_AT - ONZ_AXIS * 40.0 - n * 4.6, ONZ_AXIS_AT - ONZ_AXIS * 40.0 + n * 4.6,
+			ONZ_AXIS_AT + ONZ_AXIS * 40.0 + n * 4.6, ONZ_AXIS_AT + ONZ_AXIS * 40.0 - n * 4.6])
+	if Geometry2D.is_polygon_clockwise(straight):
+		straight.reverse()
+	for pass_: Array in [[Geometry2D.intersect_polygons(island, straight), ONZ_SLAB], [Geometry2D.clip_polygons(island, straight), ONZ_BRICK]]:
+		var rest: Array[PackedVector2Array] = []
+		rest.assign(pass_[0])
+		for lawn in lawns:
+			var next: Array[PackedVector2Array] = []
+			for r in rest:
+				for piece in Geometry2D.clip_polygons(r, lawn):
+					if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+						next.append(piece)
+			rest = next
+		for r in rest:
+			_drape_cap(r, LIFT, pass_[1])
+	for t: Dictionary in _tram_lines():
+		var line := _pts(t["p"])
+		if line[0].distance_to(ONZ_C) > 120.0:
+			continue
+		for side: float in [-0.72, 0.72]:
+			for rail in Geometry2D.intersect_polyline_with_polygon(line, island):
+				for i in rail.size() - 1:
+					var d := (rail[i + 1] - rail[i]).normalized()
+					var o := Vector2(-d.y, d.x)
+					var a := rail[i] + o * side
+					var b := rail[i + 1] + o * side
+					_quad(_dv(a - o * 0.09, LIFT + 0.03), _dv(b - o * 0.09, LIFT + 0.03), _dv(b + o * 0.09, LIFT + 0.03),
+							_dv(a + o * 0.09, LIFT + 0.03), Vector3.UP, ONZ_RAIL)
+
+
+## The chevron beds, both ways along the axis, kept a metre inside the lawns and off the cube.
+func _onz_chevrons(lawns: Array[PackedVector2Array]) -> void:
+	var n := Vector2(ONZ_AXIS.y, -ONZ_AXIS.x)
+	var cube: PackedVector2Array = Geometry2D.offset_polygon(PackedVector2Array(ONZ_VENT), 0.8)[0]
+	for set: Array in [[ONZ_ORANGE, 0.32, ONZ_FLOWER], [ONZ_DARK, 0.3, ONZ_LEAF]]:
+		for shape: Array in set[0]:
+			for m: float in [1.0, -1.0]:
+				var bed := PackedVector2Array()
+				for p: Vector2 in shape:
+					bed.append(ONZ_AXIS_AT + ONZ_AXIS * (p.x * m) + n * p.y)
+				if Geometry2D.is_polygon_clockwise(bed):
+					bed.reverse()
+				for lawn in lawns:
+					for inside in Geometry2D.offset_polygon(lawn, -1.0, Geometry2D.JOIN_MITER):
+						for cut in Geometry2D.intersect_polygons(bed, inside):
+							for piece in Geometry2D.clip_polygons(cut, cube):
+								if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+									_drape_prism(piece, float(set[1]), (set[2] as Color).darkened(0.25), set[2])
+
+
+## The adverts, ten storeys tall, on the blank gables of the prefab blocks by the rondo
+## (3D Tiles and street photos; the brands and the people are made up). Flat shapes, one colour each:
+## ZGADNIJ ("Guess!") faces the rondo from the north, MAX MARZNIE ("Max is freezing") looks down
+## al. Jana Pawła II, and the third is the radio's own. Each: [gable's ends, foot and head over the ground, its side].
+const ONZ_ADVERTS := [
+	[Vector2(-1738.6, -2.1), Vector2(-1717.3, -7.4), 8.0, 41.0, Vector2.UP],
+	[Vector2(-1720.8, -31.9), Vector2(-1735.7, -28.0), 10.0, 46.0, Vector2.DOWN],
+	[Vector2(-1721.5, 288.7), Vector2(-1705.7, 282.4), 12.0, 42.0, Vector2.DOWN],
+]
+const AD_SHEET := [Color("#b4b3ae"), Color("#93a9ba"), Color("#2e3a5c")]
+const AD_DARK := Color("#26272a")
+const AD_SKIN := Color("#c79d80")
+const AD_RED := Color("#b8322c")
+const AD_WHITE := Color("#ecebe6")
+
+
+func _onz_adverts() -> void:
+	for k in ONZ_ADVERTS.size():
+		var ad: Array = ONZ_ADVERTS[k]
+		var a: Vector2 = ad[0]
+		var b: Vector2 = ad[1]
+		var d := (b - a).normalized()
+		var out := Vector2(-d.y, d.x)
+		if out.dot(ad[4]) < 0.0:
 			out = -out
-		var g0: float = map._grid_height(p0.x, p0.y) + 0.3
-		var g1: float = map._grid_height(p1.x, p1.y) + 0.3
-		var n3 := Vector3(out.x, 0.0, out.y)
-		var q0 := p0 + out * 0.1
-		var q1 := p1 + out * 0.1
-		_quad(Vector3(q0.x, g0, q0.y), Vector3(q1.x, g1, q1.y), Vector3(q1.x, r1, q1.y), Vector3(q0.x, r0, q0.y), n3, col.lerp(M2_GLASS, 0.45))
-		_quad(Vector3(q1.x, g1, q1.y), Vector3(q0.x, g0, q0.y), Vector3(q0.x, r0, q0.y), Vector3(q1.x, r1, q1.y), -n3, col.lerp(M2_GLASS, 0.45).darkened(0.2))
+		var wide := kit_front_out(a, b, out)
+		var g: float = map.terrain_height(a.x, a.y)
+		var mid := wide * 0.5
+		var y0 := g + float(ad[2])
+		var y1 := g + float(ad[3])
+		# hung clear of the block's own drawn windows and joints
+		_face += 0.55
+		_kquad(0.8, wide - 0.8, y0, y1, _face + 0.25, AD_SHEET[k])
+		if k == 2:
+			# a kebab on its spit over a rising sun, and the station's name
+			_ad_shape(mid, y0 + 17.0, 1.0, [[-5.6, 0.0], [5.6, 0.0], [4.8, 3.0], [2.8, 5.0], [0.0, 5.8], [-2.8, 5.0], [-4.8, 3.0]], Color("#e0a63a"), 0.27)
+			_ad_shape(mid, y0 + 17.0, 1.0, [[-0.25, 0.0], [0.25, 0.0], [0.25, 11.6], [-0.25, 11.6]], AD_WHITE, 0.29)
+			_ad_shape(mid, y0 + 17.8, 1.0, [[-1.3, 0.0], [1.3, 0.0], [2.9, 6.6], [2.4, 8.8], [-2.4, 8.8], [-2.9, 6.6]], Color("#8f5637"), 0.31)
+			_ad_text("KEBAB", mid, y0 + 11.6, 3.2, AD_WHITE, 0.36)
+			_ad_text("FM", mid, y0 + 7.2, 3.2, AD_WHITE, 0.36)
+			_ad_text("87,3", mid, y0 + 2.2, 3.2, Color("#e0a63a"), 0.36)
+			_face -= 0.55
+			continue
+		_ad_figure(mid, y0 + 6.0, (y1 - y0 - (10.5 if k == 0 else 7.5)) / 24.0, k == 1)
+		if k == 0:
+			_ad_shape(mid, y0, 1.0, [[-1.9, 5.2], [1.9, 5.2], [0.0, 2.0]], AD_RED, 0.36)
+			_ad_text("?", mid, y0 + 3.2, 1.9, AD_WHITE, 0.38)
+			_ad_text("ZGADNIJ", mid, y1 - 3.4, 2.1, AD_DARK, 0.36)
+		else:
+			_ad_text("MAX", mid, y0 + 3.6, 2.1, AD_DARK, 0.36)
+			_ad_text("MARZNIE", mid, y0 + 0.9, 2.1, AD_DARK, 0.36)
+		_face -= 0.55
+
+
+## A fashion figure from flat shapes, 24 units of `k` m tall from `y`: a long coat, hat or scarf.
+func _ad_figure(u: float, y: float, k: float, winter: bool) -> void:
+	var coat := AD_WHITE if winter else AD_DARK
+	_ad_shape(u, y, k, [[-1.7, 0.0], [-0.3, 0.0], [-0.4, 5.0], [-1.6, 5.0]], AD_DARK, 0.27)
+	_ad_shape(u, y, k, [[0.4, 0.0], [1.8, 0.0], [1.6, 5.0], [0.5, 5.0]], AD_DARK, 0.27)
+	_ad_shape(u, y, k, [[-3.4, 4.0], [3.4, 4.0], [2.1, 11.0], [3.2, 16.2], [1.4, 17.8], [-1.4, 17.8], [-3.2, 16.2], [-2.1, 11.0]], coat, 0.29)
+	_ad_shape(u, y, k, [[-3.2, 16.2], [-2.1, 13.6], [-3.6, 10.4], [-2.4, 8.4], [-3.4, 8.6], [-4.9, 10.6]], coat.darkened(0.12), 0.31)
+	_ad_shape(u, y, k, [[3.2, 16.2], [4.6, 9.6], [3.7, 7.4], [2.8, 8.0], [3.3, 10.0], [2.2, 13.6]], coat.darkened(0.12), 0.31)
+	_ad_shape(u, y, k, [[-0.25, 4.0], [0.05, 4.0], [0.6, 17.0], [-0.6, 17.0]], coat.darkened(0.3) if winter else AD_WHITE, 0.32)
+	_ad_shape(u, y, k, [[-0.7, 17.4], [0.7, 17.4], [0.7, 18.8], [-0.7, 18.8]], AD_SKIN.darkened(0.15), 0.32)
+	_ad_shape(u, y, k, [[-1.0, 18.8], [0.0, 18.2], [1.0, 18.8], [1.3, 20.4], [1.0, 21.8], [-1.0, 21.8], [-1.3, 20.4]], AD_SKIN, 0.34)
+	if winter:
+		_ad_shape(u, y, k, [[-1.7, 17.2], [1.7, 17.2], [1.9, 18.7], [-1.9, 18.7]], AD_RED, 0.35)
+		_ad_shape(u, y, k, [[0.4, 17.4], [1.5, 17.4], [1.9, 11.8], [0.9, 11.8]], AD_RED, 0.35)
+		_ad_shape(u, y, k, [[-1.5, 21.0], [1.5, 21.0], [1.3, 23.0], [0.0, 23.8], [-1.3, 23.0]], AD_RED.darkened(0.15), 0.36)
+	else:
+		_ad_shape(u, y, k, [[-2.7, 21.2], [2.7, 21.6], [2.6, 22.0], [-2.7, 21.6]], AD_DARK, 0.36)
+		_ad_shape(u, y, k, [[-1.4, 21.5], [1.4, 21.7], [1.1, 23.7], [-1.0, 23.6]], AD_DARK, 0.36)
+
+
+## One flat shape of an advert, `pts` as [across, up] in units of `k` m from (u, y), `lift` off the wall.
+func _ad_shape(u: float, y: float, k: float, pts: Array, col: Color, lift: float) -> void:
+	var flat := PackedVector2Array()
+	for p: Array in pts:
+		flat.append(Vector2(u + float(p[0]) * k, y + float(p[1]) * k))
+	var up := Vector3(_b.x, 0.0, _b.y)
+	var at := func(p: Vector2) -> Vector3:
+		var q := _w(p.x, _face + lift)
+		return Vector3(q.x, p.y, q.y)
+	var idx := Geometry2D.triangulate_polygon(flat)
+	for i in range(0, idx.size(), 3):
+		_tri(at.call(flat[idx[i]]), at.call(flat[idx[i + 1]]), at.call(flat[idx[i + 2]]), up, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+func _ad_text(text: String, u: float, y: float, h: float, col: Color, lift: float) -> void:
+	var face := _face
+	_face += lift
+	kit_letters(text, u, y, h, col, M_STONE, true)
+	_face = face
+
+
+## A lift's glass box on its mapped plan (M2_LIFTS), 3.6 m high.
+func _m2_lift(ring: PackedVector2Array, col: Color) -> void:
+	const TOP := 3.6
+	var g := _ground_under(ring)
+	_prism(ring, g - 0.3, g + 0.35, M2_GRANITE, M2_GRANITE, M_STONE, M_STONE)
+	# the coloured glass stands between steel rails, with the car's dark back seen through it
+	_prism(ring, g + 0.35, g + TOP, col.lerp(Color("#9fb0b6"), 0.35), Color("#9ca3a5"), M_GLASS, M_STONE)
+	for i in ring.size():
+		var p := ring[i]
+		var q := ring[(i + 1) % ring.size()]
+		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + TOP + 0.05, p.y), 0.14, M2_STEEL, false)
+		_beam(Vector3(p.x, g + TOP, p.y), Vector3(q.x, g + TOP, q.y), 0.14, M2_STEEL, false)
+	_collide(ring)
 
 
 ## The car park ramp's surface between its walls (ring edges 5-0 and 1-2 are the sides): a dark slab
@@ -3997,7 +4464,7 @@ func _sunk_mouth(sk: Dictionary) -> void:
 ## A steel canopy over a pavement flight (its ring): posts along both long sides every ~2.6 m on
 ## the parapet, a beam along each side and across every bay at 2.8 m over the street, glass in
 ## the lower bays only where posters hang (the green Śródmieście canopies carry ads), the roof
-## left open between the beams (the glass there would hide the stair and its people from the
+## left open over the top steps (a whole roof would hide the stair and its people from the
 ## game's camera: the frame reads as the canopy).
 func _sunk_canopy(sk: Dictionary) -> void:
 	var ring: PackedVector2Array = sk["ring"]
@@ -4027,6 +4494,13 @@ func _sunk_canopy(sk: Dictionary) -> void:
 	# Posters behind glass in the two middle bays of both long sides (green canopies only).
 	if str(sk["style"]) != "canopy_green":
 		return
+	# The sheet roof over the deep part of the flight (street photos, May 2026); the top steps stay
+	# open, so the camera still sees people come up and go down.
+	var up := ring[0].distance_to(sk["a"]) < ring[1].distance_to(sk["a"])
+	var t0 := 0.4 if up else -0.02
+	var t1 := 1.02 if up else 0.6
+	var roof := PackedVector2Array([ring[0].lerp(ring[1], t0), ring[0].lerp(ring[1], t1), ring[3].lerp(ring[2], t1), ring[3].lerp(ring[2], t0)])
+	_prism(roof, top + 2.9, top + 3.15, col.darkened(0.1), col.lightened(0.05), M_STONE, M_STONE)
 	var c := 0
 	for sd: Array in sides:
 		var a: Vector2 = sd[0]
@@ -4278,8 +4752,7 @@ const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the c
 const DTC_GLASS := Color("#a6bdb4")     # the curtain wall: frosted pale green-grey panels (F's photos 2026-11-15)
 const DTC_ALU := Color("#c9cdcf")       # fascia, cornice, soffit: light aluminium
 const DTC_SLAT := Color("#a47a4c")      # the top storey's timber slats (F's aerial 2026-12-01)
-const DTC_TOP_WALL := Color("#8a6d4a")  # the crown: vertical bronze louvres (F's photos 2026-11-15)
-const DTC_ROOF := Color("#4f5559")      # the main roof
+const DTC_ROOF := Color("#5a6064")      # the main roof
 const DTC_TOP_ROOF := Color("#5d6468")  # the top storey's roof
 const DTC_SOFFIT := Color("#eceeea")    # the arcade's white slatted ceiling (F's photo of the pasaż)
 const DTC_SKY := Color("#cfd8dc")       # the roof lights, lit at night
@@ -4291,6 +4764,36 @@ const DTC_SIGN := Color(1.0, 0.86, 0.55)
 const DTC_SHOPS_FILE := "res://data/eastern_wall_shops.json"
 ## The street face (Marszałkowska), the back, the far end: the faces the file names.
 const DTC_EAST := Vector2(0.937, -0.349)
+
+
+## What stands on each store's roof, read off the 3D Tiles' top and oblique views (2026-12-24; the
+## stores' roofs fill a third of the game's very first picture): [kind, metres from the north end,
+## metres in from Marszałkowska's face, half length, half width, height], see `_roof_rows`.
+const DTC_ROOF_ROWS := {
+	"Junior": [
+		["well", 6.0, 13.0, 1.9, 5.2, 1.1], ["pale", 9.6, 15.8, 1.3, 0.35, 0.8],
+		["seam", 16.0, 9.4, 0.14, 4.4, 0.07], ["seam", 23.5, 9.4, 0.14, 4.4, 0.07], ["seam", 31.0, 9.4, 0.14, 4.4, 0.07],
+		["seam", 38.5, 9.4, 0.14, 4.4, 0.07], ["seam", 46.0, 9.4, 0.14, 4.4, 0.07], ["seam", 53.5, 9.4, 0.14, 4.4, 0.07],
+		["pale", 35.0, 16.4, 23.0, 0.3, 0.7], ["seam", 40.0, 4.9, 34.0, 0.16, 0.08],
+		["patch", 43.0, 20.4, 6.0, 2.6, 0.08], ["pale", 36.4, 20.4, 0.3, 3.0, 0.6],
+		["patch", 56.0, 20.6, 4.6, 2.2, 0.08], ["pale", 51.0, 20.2, 0.35, 3.0, 0.9], ["pale", 56.0, 17.9, 5.0, 0.35, 0.9],
+		["box", 66.0, 12.0, 3.2, 5.6, 1.7], ["well", 66.0, 20.2, 2.8, 2.0, 2.1], ["pale", 65.0, 8.6, 1.4, 1.2, 2.5],
+		["fans", 71.4, 13.0, 1.1, 7.2, 1.7], ["pale", 73.6, 13.0, 0.35, 8.4, 1.3], ["box", 75.2, 21.4, 1.8, 1.7, 2.7],
+		["seam", 79.0, 10.0, 0.14, 5.0, 0.07], ["seam", 86.0, 10.0, 0.14, 5.0, 0.07],
+		["pale", 82.0, 17.2, 6.4, 0.3, 0.7], ["patch", 84.0, 20.6, 5.0, 2.2, 0.08],
+		["box", 67.0, 2.7, 1.0, 0.5, 0.9], ["box", 69.6, 2.7, 0.7, 0.5, 1.3]],
+	"Sawa": [
+		["well", 8.0, 15.0, 2.2, 5.0, 1.1], ["pale", 44.0, 21.0, 30.0, 0.35, 0.8], ["seam", 50.0, 5.2, 42.0, 0.16, 0.08],
+		["fans", 18.0, 24.0, 5.6, 1.2, 1.7], ["fans", 32.0, 24.0, 5.6, 1.2, 1.7], ["box", 42.0, 24.2, 2.4, 1.6, 2.6],
+		["pale", 24.0, 10.0, 0.3, 4.4, 0.7], ["seam", 34.0, 10.0, 0.14, 4.4, 0.07], ["seam", 44.0, 10.0, 0.14, 4.4, 0.07],
+		["well", 54.0, 12.0, 3.4, 3.6, 1.6], ["pale", 59.4, 12.0, 1.2, 1.4, 2.3], ["fans", 60.0, 24.0, 6.6, 1.2, 1.7],
+		["seam", 68.0, 10.0, 0.14, 4.4, 0.07], ["seam", 78.0, 10.0, 0.14, 4.4, 0.07], ["patch", 80.0, 23.6, 7.0, 2.4, 0.08],
+		["box", 92.0, 20.0, 2.4, 3.6, 1.9], ["pale", 92.0, 11.0, 0.35, 4.6, 0.8]],
+	"Wars": [
+		["fans", 14.0, 27.0, 5.6, 1.2, 1.7], ["fans", 28.0, 27.0, 5.6, 1.2, 1.7], ["pale", 36.0, 23.6, 28.0, 0.35, 0.8],
+		["well", 40.0, 12.0, 3.0, 3.6, 1.5], ["box", 46.0, 27.0, 2.4, 1.8, 2.6], ["seam", 40.0, 5.2, 34.0, 0.16, 0.08],
+		["box", 62.0, 27.0, 3.0, 2.0, 1.9]],
+}
 
 
 ## The file's stores (osm name -> {banners, fronts, props}); empty when it is missing.
@@ -4447,31 +4950,6 @@ func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Ar
 		var wide := (s1 - s0) * 0.9
 		var k := minf(wide / Neon.length_of(word), 1.1 / (Neon.ROW_H * Neon.PIXEL))
 		signs.append([word, Vector3(at.x, g + h - 2.2, at.y), Vector3(-DTC_EAST.x, 0.0, -DTC_EAST.y), k, DTC_SIGN])
-
-
-## F 2026-12-01, the aerial of Domy Towarowe Centrum: one-storey-lower service boxes step along
-## every east side, broken into two unequal roof levels so the rear is not another full-height slab.
-func _dtc_service(outline: PackedVector2Array, g: float) -> void:
-	var lo := INF
-	var hi := -INF
-	var back := -INF
-	for q in outline:
-		lo = minf(lo, q.dot(DTC_SOUTH))
-		hi = maxf(hi, q.dot(DTC_SOUTH))
-		back = maxf(back, q.dot(DTC_EAST))
-	var length := hi - lo
-	var specs := [
-			[lo + length * 0.08, lo + length * 0.36, back - 0.7, back + 3.7, DTC_BODY - 3.8],
-			[lo + length * 0.70, lo + length * 0.92, back - 0.7, back + 5.0, DTC_BODY - 6.7]]
-	for spec: Array in specs:
-		var box := PackedVector2Array([
-				DTC_SOUTH * float(spec[0]) + DTC_EAST * float(spec[2]),
-				DTC_SOUTH * float(spec[1]) + DTC_EAST * float(spec[2]),
-				DTC_SOUTH * float(spec[1]) + DTC_EAST * float(spec[3]),
-				DTC_SOUTH * float(spec[0]) + DTC_EAST * float(spec[3])])
-		var y := g + float(spec[4])
-		_prism(box, g + 0.15, y - 0.45, DTC_ALU.darkened(0.13), Color(0, 0, 0, 0), M_STONE)
-		_prism(box, y - 0.45, y, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
 
 
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: the raised crown occurs only on Junior's
@@ -4634,6 +5112,14 @@ func _dtc_corner_box(outline: PackedVector2Array, y: float) -> void:
 	signs.append(["CITY", Vector3(m.x + o.x * 1.25, y + 2.2, m.y + o.y * 1.25), Vector3(o.x, 0.0, o.y), 0.7 * 2.0 * w / Neon.length_of("CITY"), Color(0.2, 0.5, 0.9)])
 
 
+## How far east Marszałkowska's face of a store stands (its least DTC_EAST coordinate).
+func _dtc_street(outline: PackedVector2Array) -> float:
+	var street := INF
+	for q in outline:
+		street = minf(street, q.dot(DTC_EAST))
+	return street
+
+
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: paired square roof lights, vents, plant
 ## boxes and a long service walk sit on every main roof; Wars's
 ## raised south crown alone gets the field of small dark perforations.
@@ -4682,6 +5168,8 @@ func _dtc_roof(outline: PackedVector2Array, top: PackedVector2Array, y: float, s
 		if Geometry2D.is_point_in_polygon(q, inset):
 			var ly := y + _dtc_lift(q, top)
 			_prism(_rot_square(q, 1.55), ly + 0.04, ly + 1.7, Color("#a3aaac"), Color("#8d9497"), M_STONE, M_STONE)
+	_roof_rows(inset, DTC_SOUTH * (c.dot(DTC_SOUTH) + lo) + DTC_EAST * _dtc_street(outline), DTC_SOUTH, DTC_EAST,
+			func(p: Vector2) -> float: return y + _dtc_lift(p, top), DTC_ROOF_ROWS.get(store, []))
 	# Junior has compact plant on its north crown; Wars has the dotted/grid roof seen at Widok.
 	if store == "Junior" and top.size() >= 3:
 		var tc := _centre(top)
@@ -5011,16 +5499,34 @@ func _dtc_sign(outline: PackedVector2Array, word: String, y: float) -> void:
 ## flat roofs, and a big rooftop billboard on the slab behind Sawa. Both unnamed (no card).
 const TOWER75_AT := Vector2(-819.0, 254.0)
 const TOWER75_PODIUM := 7.0
-const TOWER75_CLAD := Color("#d9dcdc")
 const TOWER75_GLASS := Color("#3e4e5e")
 const TOWER75_STOREY := 2.95
 const TOWER75_RAIL := Color("#c9cdcf")
 const TOWER75_WINDOWS := Color("#6c7680")  # the sisters' window rows between the bands
 const TOWER75_METAL := Color("#a7adb2")    # Chmielna 35's grey metal panels (F's photos 2026-12-01)
 const TOWER75_WHITE := Color("#e4e4df")    # the sisters' white bands
+const TOWER_LEDGE := Color("#b9bdbf")      # the two northern towers' level metal bands (autumn 2026 photos)
+## The names on the two northern towers' roofs, facing west and north (street photos of 28 November
+## 2026), as parodies: teal by the stores, the burger chain's white at the Świętokrzyska corner.
+const TOWER_WHITE_WORDS := [["HAJSENSE", Color(0.12, 0.9, 0.62)], ["WACZEK", Color(1.0, 1.0, 1.0)]]
 const TOWER75_STONE := Color("#8e9396")    # the shop floor's piers
 const TOWER75_LOGGIA := Color("#3d4348")   # a loggia's recess
 const TOWER_WHITE_AT := [Vector2(-897.7, 59.4), Vector2(-985.0, -128.0)]
+## The glass infill between the north white tower and Poczta Główna (Świętokrzyska 31/33A), spec
+## docs/landmarks/specs/sw27.md: its main block's mapped outline stands at TWG_AT; the passage shop,
+## the street café and its terrace are constant rings (the map's parts differ by a notch and a canopy).
+const TWG_AT := Vector2(-958.0, -126.0)
+const TWG_SHOP := [Vector2(-967.4, -125.2), Vector2(-964.0, -128.1), Vector2(-958.5, -113.3), Vector2(-962.5, -111.9)]
+const TWG_CAFE := [Vector2(-961.9, -146.4), Vector2(-959.2, -139.3), Vector2(-967.1, -136.5), Vector2(-969.2, -142.0),
+		Vector2(-969.9, -143.8)]
+const TWG_TERRACE := [Vector2(-973.2, -141.6), Vector2(-973.8, -142.5), Vector2(-969.9, -143.8), Vector2(-969.2, -142.0)]
+const TWG_GLASS := Color("#6f8a96")    # blue-grey curtain-wall panes
+const TWG_BAND := Color("#a3afa0")     # the pale green-grey floor bands
+const TWG_COPING := Color("#c4cfcb")   # coping and plant screen, pale glass-green
+const TWG_PANEL := Color("#8f9294")    # grey shop panels
+const TWG_FROGS := Color("#4fae3b")    # the passage shop's fascia (chain frogs, game/data/chains.json)
+const TWG_KOSZTA := Color("#7a1f2a")   # the street café's fascia (chain koszta)
+const TWG_LETTERS := Color("#fbf7ee")
 ## F's photos (2026-11-05): the appliance maker's red script on the tower's crown, beside the
 ## discount store's red box; ours a parody, PRALKA PLUS (KOKA-KOLKA moves to the Sezam corner, the
 ## Eastern Wall photo pass in BACKLOG).
@@ -5053,7 +5559,20 @@ func _find_behind() -> void:
 			for part in _parts_in(near, func(b: Dictionary) -> bool: return float(b["h"]) >= 60.0):
 				all.append_array(_pts(part["p"]))
 			var hull := Geometry2D.convex_hull(all)
-			_add_site("tower_white", [_largest(Geometry2D.offset_polygon(hull, 7.0, Geometry2D.JOIN_MITER))])
+			var zone := _largest(Geometry2D.offset_polygon(hull, 7.0, Geometry2D.JOIN_MITER))
+			var infill: Array = []
+			if at == TOWER_WHITE_AT[1]:
+				# The glass block beside it: LoD2 holds it in one run with the tower's side piece, so it is
+				# replaced with the zone and drawn here. zone[0] stays the zone `_build_wall_tower` reads.
+				var main := _outline_at(TWG_AT)
+				if main.size() >= 3:
+					infill = [main, PackedVector2Array(TWG_SHOP), PackedVector2Array(TWG_CAFE),
+							PackedVector2Array(TWG_TERRACE)]
+			if infill.is_empty():
+				_add_site("tower_white", [zone])
+			else:
+				_add_site("tower_white", [zone, infill[0], infill[1]])
+				sites[-1]["infill"] = infill
 			sites[-1]["outline"] = q
 	var slabs: Array[PackedVector2Array] = []
 	var outlines: Array[PackedVector2Array] = []
@@ -5103,9 +5622,115 @@ func _build_tower75(site: Dictionary) -> void:
 
 
 func _build_tower_white(site: Dictionary) -> void:
-	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts
-	# and the letters.
+	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts.
+	# These two carry a lit name each (TOWER_WHITE_WORDS, photos of 28 November 2026).
 	_build_wall_tower(site, true, false)
+	if site.has("infill"):
+		_build_tower_infill(site["infill"])
+
+
+## The glass infill between the north white tower and Poczta Główna (Świętokrzyska 31/33A): a
+## 30 m office block with a blue-grey curtain wall on its west and north fronts, cream plaster
+## and a yard window grid on the east, a two-storey café with a terrace on Świętokrzyska and a
+## low shop on the passage, an open steel screen round the roof plant. From the Street View frames
+## of 2021 and 2026 (refs/sw27) and 3D Tiles; spec docs/landmarks/specs/sw27.md. `rings` is the main
+## block's mapped outline, the passage shop, the café and the terrace.
+## Profile: office_rows (offices behind the glass; whole floors go dark through the evening).
+func _build_tower_infill(rings: Array) -> void:
+	var keep_g := _g
+	var main: PackedVector2Array = rings[0]
+	_g = _ground_under(main)
+	var g := _g
+	var none := Color(0, 0, 0, 0)
+	var steel := PAL_DARK_STEEL
+	var snap := func(p: Vector2) -> Vector2:  # the mapped corner nearest a spec corner (0.5 m), else the spec's
+		var best := p
+		var d := 0.5
+		for q in main:
+			if q.distance_to(p) < d:
+				d = q.distance_to(p)
+				best = q
+		return best
+	# --- the solids: main block, passage shop, café, terrace
+	_prism(kit_ccw(main), g - 1.0, g + 30.2, PAL_CREAM_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_prism(kit_ccw(rings[1]), g - 1.0, g + 5.0, PAL_WHITE_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_prism(kit_ccw(rings[2]), g - 1.0, g + 8.3, PAL_WHITE_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_prism(kit_ccw(rings[3]), g - 1.0, g + 4.3, PAL_WHITE_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	# --- W: the glass wall over the passage shop (the tower's shaft hides it below u 0.8)
+	var w0: Vector2 = snap.call(Vector2(-964.0, -128.1))
+	var w1: Vector2 = snap.call(Vector2(-958.5, -113.3))
+	var ww := kit_front(w0, w1)
+	kit_night("office_rows")
+	kit_curtain(0.8, ww, g + 4.4, g + 29.7, 1.25, 3.16, TWG_GLASS, TWG_BAND, steel)
+	kit_ledge(0.8, ww, g + 29.7, 0.5, TWG_COPING, 0.12)
+	# the plant screen on the roof: a plain box, then an open steel frame on its west and north edges
+	var wa := _a
+	var wb := _b
+	var wo := _o
+	_lbox(9.65, -4.3, 5.65, 3.2, g + 30.2, g + 31.6, TWG_COPING, M_STONE, TWG_COPING)
+	kit_face(-1.1)
+	kit_railing(4.0, 15.3, g + 31.6, g + 33.2, steel, 1.4, 0.12)
+	kit_face(0.0)
+	var n0 := wo + wa * 4.0 - wb * 1.1
+	var n1 := wo + wa * 4.0 - wb * 7.5
+	kit_front_out(n0, n1, -wa)
+	kit_night("office_rows")
+	kit_railing(0.0, n0.distance_to(n1), g + 31.6, g + 33.2, steel, 1.4, 0.12)
+	# --- N: the glass wall over the café
+	var a0: Vector2 = snap.call(Vector2(-959.2, -139.3))
+	var a1: Vector2 = snap.call(Vector2(-967.1, -136.5))
+	kit_front(a0, a1)
+	kit_night("office_rows")
+	kit_curtain(0.0, 7.6, g + 7.56, g + 29.7, 1.27, 3.16, TWG_GLASS, TWG_BAND, steel)
+	kit_ledge(0.0, 7.6, g + 29.7, 0.5, TWG_COPING, 0.12)
+	_lbox(4.7, -3.8, 2.7, 2.6, g + 30.2, g + 31.8, TWG_COPING, M_STONE, PAL_BROWN_RENDER)
+	# the low box LoD2 has on the roof's middle
+	_prism(kit_ccw(PackedVector2Array([Vector2(-960.0, -130.9), Vector2(-958.7, -127.2), Vector2(-960.8, -126.4),
+			Vector2(-962.1, -130.2)])), g + 30.2, g + 31.2, PAL_ROOF_PALE, PAL_ROOF_PALE, M_STONE, M_STONE)
+	# --- E: the yard wall, plain plaster with six rows of window groups
+	var e0: Vector2 = snap.call(Vector2(-951.1, -117.3))
+	var e1: Vector2 = snap.call(Vector2(-956.6, -132.1))
+	kit_front(e0, e1)
+	kit_night("office_rows")
+	for sill: float in [10.4, 13.5, 16.7, 19.9, 23.0, 26.2]:
+		for grp: Array in [[3.0, 4.6], [5.5, 8.7], [10.1, 13.1], [13.9, 15.6]]:
+			kit_ribbon(grp[0], grp[1], g + sill, 1.6, 1.0, PAL_ALUMINIUM)
+	# --- PW: the passage shop, grey panels over shop glass, a green fascia with its word
+	var dark := PAL_GLASS_DARK
+	kit_front(Vector2(-967.4, -125.2), Vector2(-962.5, -111.9))
+	kit_night("office_rows")
+	kit_ledge(0.0, 14.2, g + 3.3, 1.7, TWG_PANEL, 0.10)
+	kit_curtain_grid(2.5, 5.2, [g + 0.1, g + 3.2], 2, dark, steel)
+	kit_curtain_grid(6.8, 13.6, [g + 0.1, g + 3.2], 5, dark, steel, [] as Array[Vector2i], M_PAVILION,
+			0.084, 0.11, true)
+	kit_ledge(6.8, 13.6, g + 3.45, 0.75, TWG_FROGS, 0.22)
+	kit_face(0.22)
+	kit_letters("FROGS", 10.2, g + 3.6, 0.45, TWG_LETTERS, M_LAMP)
+	kit_face(0.0)
+	kit_railing(0.0, 14.2, g + 5.0, g + 6.0, steel, 1.0)
+	# --- PN: the street café and its terrace, one front along the street
+	kit_front(Vector2(-961.9, -146.4), Vector2(-969.9, -143.8))
+	kit_night("office_rows")
+	kit_ledge(0.0, 8.4, g, 0.9, PAL_GREY_GRANITE, 0.05)
+	kit_panes([2.5], [g + 0.9], 4.4, 2.9, TWG_PANEL, 0.05, false)
+	kit_curtain_grid(0.3, 4.7, [g + 3.8, g + 7.0], 3, dark, steel)
+	var closing := pack_pane(0, 0.25, 0.7)
+	kit_curtain_grid(4.7, 8.3, [g + 0.9, g + 3.7], 3, dark, steel, [] as Array[Vector2i], closing,
+			0.084, 0.11, true)
+	kit_ledge(4.7, 8.3, g + 3.7, 1.5, PAL_WHITE_STONE, 0.06)
+	kit_curtain_grid(4.7, 8.3, [g + 5.2, g + 7.0], 2, dark, steel)
+	kit_ledge(-0.1, 8.5, g + 7.0, 1.3, TWG_KOSZTA, 0.45)
+	kit_face(0.45)
+	kit_letters("KOSZTA", 4.2, g + 7.3, 0.7, TWG_LETTERS, M_LAMP)
+	kit_face(0.0)
+	kit_railing(0.0, 8.4, g + 8.3, g + 9.7, TWG_PANEL, 0.6, 0.12)
+	kit_curtain_grid(8.4, 12.5, [g + 0.9, g + 3.1], 4, dark, steel)
+	kit_ledge(8.4, 12.5, g + 3.1, 1.2, PAL_WHITE_STONE, 0.06)
+	kit_railing(8.4, 12.5, g + 4.3, g + 5.3, steel, 0.25)
+	for r: PackedVector2Array in [main, rings[1], rings[2], rings[3]]:
+		_collide(r)
+	_g = keep_g
+	kit_front(Vector2.ZERO, Vector2.RIGHT)
 
 
 ## The Eastern Wall's 1960s point blocks (75 m, 22 storeys over a two-storey shop floor that the
@@ -5130,7 +5755,8 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 		# stays inside the model instead of showing as a blank slab (F 2026-12-01).
 		var grown := _largest(Geometry2D.offset_polygon(shaft, 0.8, Geometry2D.JOIN_MITER))
 		if grown.size() >= 3:
-			shaft = grown
+			# Metre-long corners in a face would restart the skin's windows there.
+			shaft = _simplify(grown, 0.7)
 	if Geometry2D.is_polygon_clockwise(shaft) != Geometry2D.is_polygon_clockwise(outline):
 		shaft.reverse()
 	var top := g + 75.0
@@ -5193,7 +5819,7 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 			var a := shaft[i]
 			var b := shaft[(i + 1) % shaft.size()]
 			var run := a.distance_to(b)
-			if run < 8.0 or run > longest * 0.85:
+			if not crown or run < 8.0 or run > longest * 0.85:  # the northern two have level rows only
 				continue
 			var d := (b - a) / run
 			var o := _out(shaft, a, b)
@@ -5210,6 +5836,19 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 	# on the edge beside it, and (Chmielna 35) the two masts.
 	var c := _centre(shaft)
 	_prism(_square(c, 3.2), top, top + 3.0, Color("#b9bdbe"), Color("#8b9296"), M_STONE, M_STONE)
+	if not crown:
+		# The two northern towers (3D Tiles and street photos, 2026-12-24): a roof packed with plant
+		# inside a low parapet, and a level metal band a storey over the skin's window rows.
+		_parapet(shaft, top, 0.9, clad.lightened(0.15))
+		_roof_plant(shaft, func(_p: Vector2) -> float: return top + 0.02, 7, 1.6)
+		var ledge := _largest(Geometry2D.offset_polygon(shaft, 0.22, Geometry2D.JOIN_MITER))
+		for f in floors:
+			# The skin's windows start 0.8 m over every storey line counted from the ground (S_PUNCHED).
+			var y := g + (ceilf(TOWER75_PODIUM / TOWER75_STOREY) + f) * TOWER75_STOREY + 0.84
+			_prism(ledge, y - 1.36, y, TOWER_LEDGE, TOWER_LEDGE, M_STONE, M_STONE)
+		var word: Array = TOWER_WHITE_WORDS[1 if c.distance_to(TOWER_WHITE_AT[1]) < 40.0 else 0]
+		for want: Vector2 in [Vector2(-0.94, 0.34), Vector2(-0.34, -0.94)]:
+			_roof_frame(shaft, _edge_facing(shaft, want, 8.0), top + 0.6, 0.9, 5.4, word[0], word[1], 0.9)
 	if metal and crown:
 		var axis := (shaft[1] - shaft[0]).normalized()
 		for s: float in [-4.5, 4.5]:
@@ -5304,16 +5943,36 @@ const PKO_LEN := 56.0                   # the slab's length along the street
 const PKO_SLAB := 14.0                  # the slab's depth
 const PKO_DEEP := 64.0                  # the wings' reach east
 const PKO_COURT := Rect2(14.0, 14.0, 26.0, 38.0)   # (u0, v0, du, dv): the courtyard
-const PKO_BASE := 8.0                   # two storeys of granite and glass
-const PKO_GLASS_TOP := 31.0             # the piers end under the glass top floor
+const PKO_BASE := 11.0                  # the shop floor and two office floors of granite and glass
+const PKO_GLASS_TOP := 33.4             # the piers end under the cornice
 const PKO_TOP := 34.5
+const PKO_PENT_TOP := 38.6              # the curved glass top floor, set back behind the roof terrace
+## The set-back top floor's plan (u, v): its street glass bows away from the front to the south (3D
+## Tiles top and oblique views, 2026-12-24); it stops 9 m short of Sienkiewicza's end.
+const PKO_PENT := [Vector2(0.6, 1.2), Vector2(12.0, 1.8), Vector2(24.0, 3.2), Vector2(35.0, 5.4), Vector2(46.5, 8.2),
+		Vector2(46.5, 14.0), Vector2(0.6, 14.0)]
+const PKO_TERRACE := Color("#8f9190")   # the terrace's grey slabs
+const PKO_COPPER := Color("#4f7f73")    # the green metal edge of the cornice and the top floor
+## The roofs' plant (3D Tiles 2026-12-24), `_roof_rows` with u, v of this frame: the top floor's, the wings'.
+const PKO_PENT_ROWS := [["box", 10.0, 11.0, 3.4, 2.4, 2.0], ["sky", 24.0, 9.6, 1.1, 0.9, 0.4], ["pale", 28.0, 12.0, 1.8, 1.4, 1.4],
+		["box", 41.0, 11.4, 3.0, 2.1, 2.4], ["patch", 34.0, 11.4, 3.2, 1.8, 0.08], ["pale", 17.6, 12.4, 1.2, 0.7, 0.8]]
+const PKO_WING_ROWS := [["fans", 5.0, 24.0, 1.2, 5.0, 1.5], ["fans", 5.0, 38.0, 1.2, 5.0, 1.5], ["pale", 9.6, 31.0, 0.35, 12.0, 0.7],
+		["box", 4.6, 54.0, 2.4, 3.0, 2.0], ["seam", 48.0, 24.0, 6.6, 0.14, 0.07], ["seam", 48.0, 34.0, 6.6, 0.14, 0.07],
+		["pale", 45.0, 41.0, 1.2, 1.2, 0.9], ["box", 52.0, 20.0, 1.4, 1.4, 1.1]]
+const PKO_EAST_ROWS := [["box", 20.0, 59.0, 2.4, 2.0, 1.6], ["pale", 28.0, 60.0, 1.0, 1.0, 0.8], ["pale", 34.0, 56.0, 1.0, 1.0, 0.8],
+		["seam", 27.0, 58.0, 0.14, 5.0, 0.07]]
+## The dark glass box on the wings' south-east corner (u0, v0, u1, v1).
+const PKO_CORNER := [44.0, 49.0, 55.4, 63.4]
 const PKO_WING := 25.0
 const PKO_EAST := 28.5
-const PKO_GRANITE := Color("#64362e")   # polished dark red-brown granite (the photo)
+const PKO_STAIR := 41.0
+const PKO_GRANITE := Color("#5a3830")   # polished dark red-brown granite (the photo)
 const PKO_PIER := Color("#7a4a3d")
-const PKO_WING_WALL := Color("#a07f6e") # the wings' paler pinkish-brown stone
+const PKO_WING_WALL := Color("#d2ab98") # the wings' pale pink stone (photos of 30 Nov 2026 along Sienkiewicza)
+const PKO_FOOT := 4.4                   # the polished granite ground floor of the wings
+const PKO_GARDEN := Color("#8db4b8")    # the glass front to Plac Młynarskiego
 const PKO_GLASS := Color("#5f87a3")
-const PKO_ROOF := Color("#77736d")
+const PKO_ROOF := Color("#6c7074")
 const PKO_BLUE := Color("#1f4f8f")      # the bank's fascia
 const PKO_PAVING := Color("#6f6a64")
 
@@ -5349,45 +6008,51 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_mode = M_STONE
 	_pko_wall(Vector2(0, 0), Vector2(0, PKO_SLAB), g - 0.3, g + PKO_TOP, north, PKO_GRANITE)
 	_pko_wall(Vector2(PKO_LEN, PKO_SLAB), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_TOP, south, PKO_GRANITE)
-	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_BASE, west, PKO_GRANITE)
-	# the front's spandrel and the tall piers, then the glass inset between them
-	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g + PKO_BASE, g + PKO_GLASS_TOP, west, PKO_PIER)
-	var bays := int(PKO_LEN / 2.4)
-	var bw := PKO_LEN / float(bays)
-	_mode = M_GLASS
+	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_TOP, west, PKO_GRANITE)
+	# The granite panels' joints on both ends, and the stair's small windows by the wing (the photos
+	# of September 2024 from the tram track, and the 3D view).
+	for end: Array in [[0.0, north], [PKO_LEN, south]]:
+		var w := kit_front_out(_pko_p(end[0], 0.0), _pko_p(end[0], PKO_SLAB), end[1])
+		kit_joints(0.0, w, g + 4.6, g + PKO_TOP, 3.5, 3.0, PKO_GRANITE)
+		var at := 1.6 if (_w(0.0, 0.0) - _pko_p(end[0], PKO_SLAB)).length() < 1.0 else w - 1.6
+		kit_panes([at], [g + 5.4, g + 9.0], 1.5, 1.2, PKO_GLASS.darkened(0.3))
+	# The front: 17 tall bays of glass (three panes each) between dark piers that stand proud.
+	var w_front := kit_front_out(_pko_p(0.0, 0.0), _pko_p(PKO_LEN, 0.0), west)
+	var bays := 17
+	var bw := w_front / float(bays)
 	for k in bays:
-		var u0 := k * bw + 0.45
-		var u1 := (k + 1) * bw - 0.45
-		_pko_wall(Vector2(u0, -0.12), Vector2(u1, -0.12), g + PKO_BASE + 1.4, g + PKO_GLASS_TOP - 0.5, west, PKO_GLASS)
-	# the ground floor: glass between granite piers in two bands
-	var gb := int(PKO_LEN / 3.6)
-	var gw := PKO_LEN / float(gb)
-	for k in gb:
-		var u0 := k * gw + 0.5
-		var u1 := (k + 1) * gw - 0.5
-		_pko_wall(Vector2(u0, -0.1), Vector2(u1, -0.1), g + 0.9, g + 4.1, west, PKO_GLASS.darkened(0.15))
-		_pko_wall(Vector2(u0, -0.1), Vector2(u1, -0.1), g + 4.9, g + 7.2, west, PKO_GLASS)
-	# the blue fascia over the doors and its parody name
+		var u := (k + 0.5) * bw
+		_kquad(u - bw * 0.5 + 0.4, u + bw * 0.5 - 0.4, g + PKO_BASE + 0.6, g + PKO_GLASS_TOP, 0.05, PKO_GLASS, M_GLASS)
+	for k in bays + 1:
+		var u := clampf(k * bw, 0.4, w_front - 0.4)
+		_kbox(u - 0.36, u + 0.36, 0.0, 0.4, g + PKO_BASE, g + PKO_GLASS_TOP, PKO_PIER)
+	# the two office floors over the shops: square windows in threes, a granite band over each
+	for fy: float in [5.3, 8.4]:
+		for k in bays:
+			var u := (k + 0.5) * bw
+			_kquad(u - bw * 0.5 + 0.5, u + bw * 0.5 - 0.5, g + fy, g + fy + 1.9, 0.05, PKO_GLASS, _lit(u, g + fy))
+		_kbox(0.0, w_front, 0.0, 0.3, g + fy + 2.05, g + fy + 2.55, PKO_PIER)
+	# the shop floor: lit glass between piers, the blue fascias and the bank's parody name
+	kit_shop_band(0.6, w_front - 0.6, g + 0.35, g + 3.7, bw, PKO_GLASS.darkened(0.35))
 	_mode = M_STONE
-	_pko_wall(Vector2(6.0, -0.2), Vector2(24.0, -0.2), g + 4.15, g + 4.85, west, PKO_BLUE)
-	_pko_wall(Vector2(34.0, -0.2), Vector2(50.0, -0.2), g + 4.15, g + 4.85, west, PKO_BLUE)
-	for u: float in [15.0, 42.0]:
-		var at := _pko_p(u, -0.3)
-		signs.append(["BANK POLSKA", Vector3(at.x, g + 4.5, at.y), Vector3(west.x, 0.0, west.y), 0.4, Color(0.95, 0.97, 1.0)])
-	# the top floor: a ledge, then raked glass leaning back from the piers' tops
-	_cap(_pko_rect(0.0, -0.3, PKO_LEN, 0.5), g + PKO_GLASS_TOP, PKO_GRANITE)
-	_pko_wall(Vector2(0, -0.3), Vector2(PKO_LEN, -0.3), g + PKO_GLASS_TOP - 0.6, g + PKO_GLASS_TOP, west, PKO_GRANITE)
-	_mode = M_GLASS
-	var a0 := _pko_p(0.0, 0.5)
-	var a1 := _pko_p(PKO_LEN, 0.5)
-	var b0 := _pko_p(0.0, 2.8)
-	var b1 := _pko_p(PKO_LEN, 2.8)
-	var n_rake := (Vector3(west.x, 0.0, west.y) * 0.8 + Vector3.UP * 0.6).normalized()
-	_quad(Vector3(a0.x, g + PKO_GLASS_TOP, a0.y), Vector3(a1.x, g + PKO_GLASS_TOP, a1.y),
-			Vector3(b1.x, g + PKO_TOP, b1.y), Vector3(b0.x, g + PKO_TOP, b0.y), n_rake, PKO_GLASS.lightened(0.1))
+	for f: Array in [[6.0, 24.0], [32.0, 50.0]]:
+		_kbox(f[0], f[1], 0.0, 0.22, g + 3.85, g + 4.7, PKO_BLUE)
+		var at := _w((float(f[0]) + float(f[1])) * 0.5, 0.32)
+		signs.append(["BANK POLSKA", Vector3(at.x, g + 3.98, at.y), Vector3(west.x, 0.0, west.y), 0.5, Color(0.95, 0.97, 1.0)])
+	# the cornice with its green metal edge, the terrace, and the curved glass top floor behind it
+	_kbox(-0.3, w_front + 0.3, 0.0, 0.7, g + PKO_GLASS_TOP, g + PKO_TOP, PKO_GRANITE)
 	_mode = M_STONE
-	# the slab's roof and its back (the courtyard and wing sides)
-	_cap(_pko_rect(0.0, 2.8, PKO_LEN, PKO_SLAB), g + PKO_TOP, PKO_ROOF)
+	_prism(_pko_rect(-0.3, -0.7, PKO_LEN + 0.3, 0.1), g + PKO_TOP, g + PKO_TOP + 0.25, PKO_COPPER, PKO_COPPER)
+	_prism(_pko_rect(PKO_LEN - 0.2, 0.1, PKO_LEN + 0.3, PKO_SLAB), g + PKO_TOP, g + PKO_TOP + 0.25, PKO_COPPER, PKO_COPPER)
+	_cap(_pko_rect(0.0, 0.0, PKO_LEN, PKO_SLAB), g + PKO_TOP, PKO_TERRACE)
+	var pent := PackedVector2Array()
+	for q: Vector2 in PKO_PENT:
+		pent.append(_pko_p(q.x, q.y))
+	pent = kit_ccw(pent)
+	_prism(pent, g + PKO_TOP, g + PKO_PENT_TOP - 0.3, PKO_GLASS.darkened(0.25), Color(0, 0, 0, 0), M_GLASS)
+	_prism(_ring_out(pent, 0.3), g + PKO_PENT_TOP - 0.3, g + PKO_PENT_TOP, PKO_COPPER, PKO_ROOF, M_STONE, M_STONE)
+	_roof_rows(pent, PKO_O, PKO_U, PKO_V, func(_p: Vector2) -> float: return g + PKO_PENT_TOP, PKO_PENT_ROWS)
+	_mode = M_STONE
 	var cu0 := PKO_COURT.position.x
 	var cu1 := PKO_COURT.end.x
 	var cv0 := PKO_COURT.position.y
@@ -5398,9 +6063,24 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_pko_wall(Vector2(cu1, PKO_SLAB), Vector2(PKO_LEN, PKO_SLAB), g + PKO_WING, g + PKO_TOP, east, PKO_WING_WALL)
 	# --- the wings: a ring round the courtyard, plain punched stone
 	var outer := _pko_rect(0.0, PKO_SLAB, PKO_LEN, PKO_DEEP)
-	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g - 0.3, g + PKO_WING, north, PKO_WING_WALL)
-	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g - 0.3, g + PKO_WING, south, PKO_WING_WALL)
-	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g - 0.3, g + PKO_EAST, east, PKO_WING_WALL)
+	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g + PKO_FOOT, g + PKO_WING, north, PKO_WING_WALL)
+	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g + PKO_FOOT, g + PKO_WING, south, PKO_WING_WALL)
+	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g + PKO_FOOT, g + PKO_EAST, east, PKO_WING_WALL)
+	# their ground floor in the slab's granite, with a window to each bay on the street and the garden
+	_mode = M_STONE
+	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g - 0.3, g + PKO_FOOT, north, PKO_GRANITE)
+	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g - 0.3, g + PKO_FOOT, south, PKO_GRANITE)
+	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g - 0.3, g + PKO_FOOT, east, PKO_GRANITE)
+	_mode = M_GLASS
+	for k in 13:
+		var v := PKO_SLAB + 1.0 + k * 3.8
+		_pko_wall(Vector2(PKO_LEN + 0.12, v + 1.8), Vector2(PKO_LEN + 0.12, v), g + 0.8, g + 3.4, south, PKO_GLASS.darkened(0.3))
+	# the glass front to the garden, from the first floor to the fifth, in panes between pale posts
+	for k in 14:
+		var u := 1.5 + k * 3.8
+		_pko_wall(Vector2(u, PKO_DEEP + 0.15), Vector2(u + 3.6, PKO_DEEP + 0.15), g + 5.4, g + 20.0, east, PKO_GARDEN)
+		_pko_wall(Vector2(u, PKO_DEEP + 0.12), Vector2(u + 3.0, PKO_DEEP + 0.12), g + 0.6, g + 3.6, east, PKO_GLASS.darkened(0.3))
+	_mode = M_SKIN + float(S_PUNCHED) / 16.0
 	# the courtyard's three other faces look inwards
 	_pko_wall(Vector2(cu0, cv0), Vector2(cu0, cv1), g, g + PKO_WING, south, PKO_WING_WALL)
 	_pko_wall(Vector2(cu1, cv1), Vector2(cu1, cv0), g, g + PKO_WING, north, PKO_WING_WALL)
@@ -5413,6 +6093,17 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_mode = M_SKIN + float(S_PUNCHED) / 16.0
 	_pko_wall(Vector2(cu0, cv1), Vector2(cu0, PKO_DEEP), g + PKO_WING, g + PKO_EAST, north, PKO_WING_WALL)
 	_pko_wall(Vector2(cu1, PKO_DEEP), Vector2(cu1, cv1), g + PKO_WING, g + PKO_EAST, south, PKO_WING_WALL)
+	# the roofs' plant, the dark glass box on the south-east corner, pale copings round the ring
+	_mode = M_STONE
+	_roof_rows(outer, PKO_O, PKO_U, PKO_V, func(_p: Vector2) -> float: return g + PKO_WING, PKO_WING_ROWS)
+	_roof_rows(east_wing, PKO_O, PKO_U, PKO_V, func(_p: Vector2) -> float: return g + PKO_EAST, PKO_EAST_ROWS)
+	var box := _pko_rect(PKO_CORNER[0], PKO_CORNER[1], PKO_CORNER[2], PKO_CORNER[3])
+	_prism(box, g + PKO_WING, g + PKO_EAST - 0.2, PKO_GLASS.darkened(0.3), Color(0, 0, 0, 0), M_GLASS)
+	_prism(_ring_out(box, 0.25), g + PKO_EAST - 0.2, g + PKO_EAST + 0.15, PKO_COPPER, PKO_ROOF, M_STONE, M_STONE)
+	for r: Array in [[0.0, PKO_SLAB, 0.45, PKO_DEEP], [PKO_LEN - 0.45, PKO_SLAB, PKO_LEN, PKO_CORNER[1]], [0.0, PKO_DEEP - 0.45, cu0, PKO_DEEP]]:
+		_prism(_pko_rect(r[0], r[1], r[2], r[3]), g + PKO_WING, g + PKO_WING + 0.4, PLANT_PALE, PLANT_PALE, M_STONE, M_STONE)
+	# the pale stair block that rises over the slab from the courtyard's north-west corner
+	_prism(_pko_rect(7.0, PKO_SLAB - 0.1, 15.5, PKO_SLAB + 9.0), g + PKO_WING, g + PKO_STAIR, PKO_WING_WALL.lightened(0.12), PKO_ROOF, M_STONE, M_STONE)
 	# the courtyard floor, paved dark
 	_mode = M_STONE
 	_cap(_pko_rect(cu0, cv0, cu1, cv1), g + 0.05, PKO_PAVING)
@@ -5964,8 +6655,6 @@ const CEP_BAND := 5.4          # the ribbed band's top (F's photo 2026-12-01: a 
 const CEP_GLASS_TOP := 7.75    # the upper storey's tall glass, up to a thin edge
 const CEP_TOP := 8.0           # the fascia's top (OSM h 8)
 const CEP_RECESS := 1.6        # the ground floor's set-back under the upper storey
-const CEP_CORE := 5.5          # the stair core's length at the south end
-const CEP_GLASS := Color("#3f5866")
 ## The upper storey's glass: the shop lit warm behind it (the bookshelves in F's photo).
 const CEP_GLASS_UP := Color("#5c6058")
 const CEP_DOWNLIGHT := Color("#ffd89a")
@@ -5974,8 +6663,6 @@ const CEP_SILVER := Color("#c3c7cb")
 const CEP_RIB := Color("#a9aeb3")
 const CEP_EDGE := Color("#e8e8e4")
 const CEP_ROOF := Color("#e4e1d8")   # white (the city's 2026 render)
-const CEP_CORE_WALL := Color("#e7e3da")
-const CEP_GRANITE := Color("#b9b6ae")
 const CEP_MOSAIC := Color("#2b7a86")
 const CEP_WORD := "EMPIRYK"
 const CEP_SIGN := Color(1.0, 0.9, 0.7)   # warm bulb letters (F's dusk photo, 2026-12-01)
@@ -6051,11 +6738,14 @@ func _build_cepelia(site: Dictionary) -> void:
 	var eu := (u0 + u1) * 0.5 + 3.0
 	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.35, pu + 0.35, v1 - CEP_RECESS - 0.35, v1 - CEP_RECESS + 0.35, b, b + CEP_LOW, Color("#2f6b5c"), M_STONE, Color("#2f6b5c"))
+	_xmas_begin()  # the garland only
+	for pu: float in [eu - 2.3, eu + 2.3]:
 		_ubox(pu - 0.5, pu + 0.5, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.7, b, b + 3.1, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
 	_ubox(eu - 2.8, eu + 2.8, v1 - CEP_RECESS + 0.35, v1 - CEP_RECESS + 0.75, b + 2.7, b + 3.3, Color("#2d5a2a"), M_STONE, Color("#2d5a2a"))
 	for k in 7:
 		var gu := eu - 2.4 + 0.8 * float(k)
 		_ubox(gu - 0.14, gu + 0.14, v1 - CEP_RECESS + 0.72, v1 - CEP_RECESS + 0.82, b + 2.9, b + 3.2, Color("#d8343a"), M_LAMP, Color("#d8343a"))
+	_xmas_end(_box_of([_urect(eu - 3.0, eu + 3.0, v1 - CEP_RECESS, v1 - CEP_RECESS + 1.0)]).grow(4.0))
 	# The glass roof light in the middle of the roof (the city's 2026 render).
 	var um := (u0 + u1) * 0.5
 	var vm := (v0 + v1) * 0.5
@@ -8270,6 +8960,7 @@ func _build_memorial_wolnego_slowa() -> void:
 			Vector3(2.7, -2.46, 0.45)]:
 		_lbox(seat.x, seat.y, seat.z, 0.40, _g - 0.12, _g + 0.45, granite)
 		_cap(_rect(seat.x, seat.y, seat.z * 0.68, 0.24), _g + 0.485, granite.lightened(0.13))
+		_collide_span(_rect(seat.x, seat.y, seat.z, 0.40), _g - 0.12, _g + 0.45)
 	_collide_span(_rect(-2.57, 0.0, 1.12, 1.02), _g - 0.10, _g + 2.64)
 
 

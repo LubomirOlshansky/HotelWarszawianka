@@ -153,14 +153,23 @@ const WELCOME_IDLE := 4.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
 const LESSON_KEY := LessonSteps.DONE_KEY
-const LESSON_STEPS := ["lesson_gas", "lesson_steer", "lesson_brake", "lesson_reverse"]
-const LESSON_TARGETS := ["gas", "steer", "brake", "brake"]
+const LESSON_STEPS := ["lesson_gas", "lesson_brake", "lesson_steer"]
+const LESSON_TARGETS := ["gas", "brake", "steer"]
 ## How long each step's success stays up before the next (F 2026-12-19: GAS and STEER felt slow, BRAKE
-## vanished at once on build 21): short for the first taps, longer for the stop and the reverse.
-const LESSON_DONE_HOLDS := [0.5, 0.7, 0.9, 1.1]
-const LESSON_REVERSE_CONFIRM := 0.2
+## vanished at once on build 21): short for the first taps, longer for the stop.
+const LESSON_DONE_HOLDS := [0.5, 0.9, 0.7]
 ## Classic's STEER is done after this long of steering, either way: a turn, not a brush of the thumb.
 const LESSON_STEER_HOLD := 0.3
+## Taught on the road (F 2026-12-22; build 21: the lesson hid while the order ran, so 0 of 7 new players
+## did STEER, BRAKE or REVERSE): on the first delivery BRAKE is the stand's own cue (`_slow_tick`) and
+## STEER comes up STEER_LEAD_S seconds before the order's next turn, STEER_NEAR to STEER_FAR m from it.
+## The distance runs to the middle of the crossing: on Marszałkowska that is 20 m past its edge, so at 3 s and
+## 40 m the cue came up as the car was already in the crossing.
+const STEER_LEAD_S := 5.0
+const STEER_NEAR := 75.0
+const STEER_FAR := 120.0
+## A wheel held this far over for LESSON_STEER_HOLD s while rolling: this player steers already.
+const STEER_KNOWN := 0.35
 signal lesson_hint(id: String, how: String)
 var _lesson_step := -1
 var _lesson_replaces_finger := false
@@ -170,6 +179,9 @@ var _lesson_done_left := 0.0
 var _lesson_steered_left := false
 var _lesson_steered_right := false
 var _lesson_first_aim := Vector3.ZERO
+## The side STEER teaches at a turn now (-1 left, 1 right, 0 none), and how long the wheel has been over.
+var _road_side := 0
+var _steered_for := 0.0
 var _pickup_toast_id: String = ""
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
@@ -192,11 +204,13 @@ const PASS_FAR := 70.0
 const SLOW_NEAR := 45.0
 const SLOW_SPEED := 11.5
 const SLOW_TELLS := 2
-## After Kebabulo's first NOT NOW (`later_choice`), Janusz z Paszatem's race offer starts rolling up this
-## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
+## After LATER to Kebabulo's call (`later_choice`), Janusz z Paszatem starts rolling up for the card with two
+## things to do this many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
 ## gap after a turned-down call is 300 s (pacing.json calls.decline_gap): the offer made to keep a
 ## player who said no came after most of them had quit (A3; bug hunt 10 Dec A07).
 static var LATER_DELAY: float = Pacer.num("first_steps", "later_delay")
+## The next launch's second try with Janusz (RETRY_KEY) waits longer: the player has only just sat down.
+static var RETRY_DELAY: float = Pacer.num("first_steps", "retry_delay")
 const RETRY_KEY := "janusz_retry"
 ## [intro] keys: the guide began on this save (it then carries on in later sessions until `done`),
 ## and the opening (the flyover, the Palace start) was seen.
@@ -207,9 +221,6 @@ const OPENED_KEY := "opened"
 ## open) or "skipped" (the stand let go at LURE_LATEST: the call comes anyway, HELI waits for the
 ## first success). Once saved, a later session never holds the call again.
 const FIRST_WIN_KEY := Wallet.FIRST_WIN_KEY
-## On the first-win path the stand's arrow shows this many seconds into the drive (the car already
-## faces the stand: STAND_AT's ten seconds were for the guide's finger first).
-const FIRST_WIN_STAND_AT := 2.0
 ## A beat restored from the save counts as made this many seconds into the session (`restored`):
 ## after the kebab let go (`lure`) the choice card comes CHOICE_AFTER s after it, not in the first seconds.
 const RESTORED_AT := 15.0
@@ -360,6 +371,10 @@ var _later_at := 0.0
 var _retry_due := false
 ## The choice card is the racer's offer alone (after Kebabulo's "not now", B20-7): START RACE or ✕.
 var _race_only := false
+## The card after LATER to Kebabulo's call: what its buttons do, in order ("race", "order"; [] on the
+## other cards), and the stand the order starts at (jobs.gd `short_offer`).
+var _later_picks: Array[String] = []
+var _later_order: Dictionary = {}
 ## Chapter 1's opening (tajny_klient.gd, `link_tajny`): while Kebabulo is not answered yet the
 ## roadside offers wait too (`_hold_offers`).
 var _tajny: Node
@@ -701,6 +716,7 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	automatic_offers_held = director.automatic_offers_held
 	_foreground_tick = director.foreground_tick
 	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	_held_cue = int(Hints.STEER_CUES.get(ctx.flags.hint_flag, 0))
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
 	var want_start: bool = ctx.flags.first10_flag or want_opening
@@ -714,6 +730,9 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 		elif guide or first_win:
 			_lesson_step = LessonSteps.LessonStep.GAS
 	director.race_committed.connect(_on_lesson_race_committed)
+	if jobs != null and "turn_line_ok" in jobs:
+		# The STEER cue says the turn itself; the vendor's line would hold its reading slot.
+		jobs.turn_line_ok = func() -> bool: return _lesson_step != LessonSteps.LessonStep.STEER
 	if opening_story != null:
 		link_tajny(opening_story)
 	if ctx.flags.end_card_flag:
@@ -756,7 +775,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			messages.arm_opening()
 	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
 		_retry_due = true
-		_later_at = LATER_DELAY
+		_later_at = RETRY_DELAY
 	if first_win:
 		# First minute v3: a fresh save starts at the controls card again; beats an earlier launch
 		# saved are not restored (a saved "stand" restored a lure, so a restart ended the first win).
@@ -831,6 +850,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		jobs.first_dropped.connect(_on_first_dropped)
 	if jobs != null and jobs.has_signal("first_delivery_started"):
 		jobs.first_delivery_started.connect(_on_first_delivery_started)
+	if jobs != null and jobs.has_signal("first_helped"):
+		jobs.first_helped.connect(func(what: String) -> void: beat.emit("first_lost", what, t))
 	if jobs != null and jobs.has_signal("first_receipt_changed"):
 		jobs.first_receipt_changed.connect(_on_first_receipt)
 	_refresh_access()
@@ -860,6 +881,8 @@ func begin() -> void:
 
 
 func _process(dt: float) -> void:
+	if _held_cue != 0:
+		hold_steer_cue(_held_cue)
 	if not _running:
 		return
 	_lesson_frame(dt)
@@ -909,10 +932,6 @@ static func heli_available(w: Node, fixture_access := true) -> bool:
 	if not governed(w):
 		return fixture_access
 	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs)
-
-
-static func flight_locked_words() -> Array:
-	return FirstSteps.words("fm_heli_locked")
 
 
 ## Keep flight tied to the same save decision as take-off, including historic access.
@@ -996,7 +1015,7 @@ func _first_win_tick(f: Dictionary) -> void:
 	_idle = 0.0 if moving else _idle + TICK
 	if moving:
 		_driven += TICK
-		if phase in ["drive", "pickup"] and _lesson_step < 0:
+		if phase in ["drive", "pickup"] and _lesson_step != LessonSteps.LessonStep.GAS:
 			_arrow_driven += TICK
 		if not fired.has("finger"):
 			_trigger("finger", "met")  # driving: the finger is not needed
@@ -1269,16 +1288,22 @@ static func input_id(prefix: String, scheme: int, pad: bool, keys: bool, arrows 
 
 
 ## The words of lesson step `id` for the controls and language in use, rebuilt only when one of them
-## changes (not every frame): [words, title], keyed by `_lesson_words_key`.
+## changes (not every frame): [words, title], keyed by `_lesson_words_key`. At a turn (`side`) they say
+## which way.
 var _lesson_words_key := ""
 var _lesson_words_cache: Array = ["", ""]
+## The side --hint=steer_left / steer_right holds the STEER cue up for, 0 none (`hold_steer_cue`).
+var _held_cue := 0
 
 
-func _lesson_words(id: String, arrows: bool) -> String:
-	var key := "%s|%d|%s|%s|%s|%s" % [id, int(hud.scheme), str(hud.pad_mode), str(hud.touch_off), str(arrows), str(Lang.code)]
+func _lesson_words(id: String, arrows: bool, side := 0) -> String:
+	var key := "%s|%d|%s|%s|%s|%s|%d" % [id, int(hud.scheme), str(hud.pad_mode), str(hud.touch_off), str(arrows), str(Lang.code), side]
 	if key != _lesson_words_key:
 		_lesson_words_key = key
-		_lesson_words_cache = [Gamepad.fmt(Hints.words_of(input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off), arrows))),
+		var words_id := input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off), arrows)
+		if side != 0:
+			words_id = words_id.replace("lesson_steer", "lesson_left" if side < 0 else "lesson_right")
+		_lesson_words_cache = [Gamepad.fmt(Hints.words_of(words_id)),
 				Hints.words_of(id + "_title")]
 	return _lesson_words_cache[0]
 
@@ -1290,13 +1315,18 @@ func _lesson_frame(dt: float) -> void:
 	if hud.tips_off:
 		_end_lesson("skipped")
 		return
+	_road_side = _road_lesson(dt) if first_win_waits() and not holds_car() else 0
+	if _lesson_step < 0:
+		return
+	var road := first_win_waits() and _lesson_step > LessonSteps.LessonStep.GAS
 	# The pickup line may still be queued behind a stand cue.
 	var pickup_reading: bool = false
 	if _pickup_toast_id != "":
 		pickup_reading = hud.messages.has_request(_pickup_toast_id)
 		if not pickup_reading:
 			_pickup_toast_id = ""
-	if pickup_reading or holds_car() or car.parked or not hud.lesson_allowed() or bool(side_busy.call()) \
+	if pickup_reading or holds_car() or car.parked or not hud.lesson_allowed() \
+			or (_road_side == 0 if road else bool(side_busy.call())) \
 			or (police != null and int(police.phase) != 0) or (rivals != null and rivals.busy()) \
 			or (missions != null and not missions.idle()):
 		if hud.has_method("coach_off"):
@@ -1306,7 +1336,7 @@ func _lesson_frame(dt: float) -> void:
 	var id: String = LESSON_STEPS[_lesson_step]
 	var target: String = LESSON_TARGETS[_lesson_step]
 	var arrows: bool = target == "steer" and hud.spotlight_target_rect("steer_arrows").has_area()
-	var words: String = _lesson_words(id, arrows)
+	var words: String = _lesson_words(id, arrows, _road_side)
 	var title: String = _lesson_words_cache[1]
 	if arrows:
 		target = "steer_arrows"
@@ -1315,7 +1345,7 @@ func _lesson_frame(dt: float) -> void:
 	var already_up: bool = hud.lesson_step() == _lesson_step
 	var confirming := _lesson_done_left > 0.0
 	var was_confirming: bool = confirming and hud.lesson_success_visible(_lesson_step)
-	var shown: bool = hud.lesson_coach(_lesson_step, target, title, words, confirming)
+	var shown: bool = hud.lesson_coach(_lesson_step, target, title, words, confirming, _road_side)
 	if not already_up or not shown:
 		_lesson_hold = 0.0
 	if not shown:
@@ -1342,15 +1372,64 @@ func _lesson_frame(dt: float) -> void:
 			done = _lesson_steer_changed(dt)
 		LessonSteps.LessonStep.BRAKE:
 			done = car.braking
-		LessonSteps.LessonStep.REVERSE:
-			# At rest a fresh brake press can reverse immediately. Hold the visual confirmation
-			# long enough to read in either case, without imposing a new delay on the car.
-			_lesson_hold = _lesson_hold + dt if car.braking and car.forward_speed <= 0.5 else 0.0
-			hud.set_lesson_reverse(_lesson_hold / Car.REVERSE_PAUSE)
-			done = _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3
 	if done:
 		_lesson_done_left = float(LESSON_DONE_HOLDS[_lesson_step])
-		hud.lesson_coach(_lesson_step, target, title, words, true)
+		hud.lesson_coach(_lesson_step, target, title, words, true, _road_side)
+
+
+## --hint=steer_left / steer_right (hints.gd STEER_CUES): the cue as `_lesson_frame` shows it, held up.
+func hold_steer_cue(side: int) -> void:
+	var arrows: bool = hud.spotlight_target_rect("steer_arrows").has_area()
+	var words: String = _lesson_words(LESSON_STEPS[LessonSteps.LessonStep.STEER], arrows, side)
+	hud.lesson_coach(LessonSteps.LessonStep.STEER, "steer_arrows" if arrows else "steer", _lesson_words_cache[1], words, false, side)
+
+
+## The lesson on the first delivery: what the road asks for, when it asks. Returns the side STEER
+## teaches now (0: nothing to show). BRAKE never has a ticket here: the stand's cue shows it to a car that
+## comes in too fast, and braking or taking the order ends the step. STEER skips a player who steers already.
+func _road_lesson(dt: float) -> int:
+	if _lesson_step > LessonSteps.LessonStep.GAS and _lesson_done_left > 0.0:
+		if hud.lesson_success_visible(_lesson_step):
+			return _road_side
+		_advance_lesson("done")  # done on the road, then covered: nothing to come back for
+		return 0
+	var rolling: bool = car.forward_speed > MOVING
+	var ordered: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
+	_steered_for = _steered_for + dt if rolling and _steers() else 0.0
+	if _lesson_step == LessonSteps.LessonStep.GAS:
+		# Driving without the ticket (another caption had its place): GAS must not hold up the rest.
+		if ordered or (rolling and car.throttle > 0.0 and hud.lesson_step() != _lesson_step):
+			_advance_lesson("known")
+		return 0
+	if _lesson_step == LessonSteps.LessonStep.BRAKE:
+		if rolling and car.braking:
+			_advance_lesson("done")
+		elif ordered:
+			_advance_lesson("unneeded")
+		return 0
+	if hud.lesson_step() != _lesson_step and _steered_for >= LESSON_STEER_HOLD:
+		_advance_lesson("known")
+		return 0
+	if not ordered or int(jobs.stage) != Jobs.Stage.DELIVER:
+		return 0
+	var door: Vector3 = jobs.target_position()
+	var door_m := Vector2(car.global_position.x - door.x, car.global_position.z - door.z).length() if door.is_finite() else INF
+	return steer_due(jobs.first_turn(), car.forward_speed, door_m)
+
+
+## The side of the turn STEER teaches now, 0 none (pure, for check_first10.gd): `turn` is the route's
+## next one (target_route.gd `next_turn`). The last SLOW_NEAR m before the door belong to its own cue.
+static func steer_due(turn: Dictionary, speed: float, door_m: float) -> int:
+	if door_m < SLOW_NEAR or float(turn.get("dist_m", INF)) > clampf(speed * STEER_LEAD_S, STEER_NEAR, STEER_FAR):
+		return 0
+	return int(turn.get("side", 0))
+
+
+## The player holds a real turn. Classic's own input only (`steer_now` also holds the wall's help).
+func _steers() -> bool:
+	if int(hud.scheme) == DriveControls.CLASSIC:
+		return absf(car.steer) >= STEER_KNOWN
+	return car.target_dir != Vector3.ZERO and absf(car.steer_now) >= STEER_KNOWN
 
 
 ## Classic needs one real turn, left or right (UI critique 2026-12-21: both ways kept players in the step). Point and Fixed need two distinct requested headings.
@@ -1360,7 +1439,8 @@ func _lesson_steer_changed(dt: float) -> bool:
 		_lesson_steered_right = _lesson_steered_right or car.steer < -DriveControls.STEER_DEAD
 		if hud.has_method("set_lesson_sides"):
 			hud.set_lesson_sides(_lesson_steered_left, _lesson_steered_right)  # each side's chevron turns green
-		if absf(car.steer) > DriveControls.STEER_DEAD:
+		# At a turn only the turn's own side counts (car.steer is positive to the left).
+		if (absf(car.steer) if _road_side == 0 else -car.steer * _road_side) > DriveControls.STEER_DEAD:
 			_lesson_hold += dt
 		return _lesson_hold >= LESSON_STEER_HOLD
 	var aim: Vector3 = car.target_dir
@@ -1372,7 +1452,7 @@ func _lesson_steer_changed(dt: float) -> bool:
 
 
 func _on_lesson_tap(step: int) -> void:
-	if step == _lesson_step and hud.lesson_step() == step:
+	if step == _lesson_step and hud.lesson_step() == step and _road_side == 0:
 		_advance_lesson("tap")
 
 
@@ -1403,6 +1483,7 @@ func _reset_lesson_step() -> void:
 	_lesson_steered_left = false
 	_lesson_steered_right = false
 	_lesson_first_aim = Vector3.ZERO
+	_road_side = 0
 
 
 func _end_lesson(outcome: String) -> void:
@@ -1568,6 +1649,8 @@ func link_tajny(tajny: Node) -> void:
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
+	if tajny.has_signal("put_off") and not tajny.put_off.is_connected(later_choice):
+		tajny.put_off.connect(later_choice)
 	_tajny = tajny
 
 
@@ -1637,12 +1720,17 @@ func _on_first_receipt(open: bool) -> void:
 		_tajny.first_receipt_closed()
 
 
-## Queue the race-only invitation once per save. A failed placement is restored independently of the choice beat.
+## LATER to Kebabulo's call leads somewhere: once per save, two things to do close by (`_show_later`).
 func later_choice() -> void:
 	if guide or _retry_due or fired.has("choice") or (wallet != null and (wallet.intro.has("choice_pick") or wallet.intro.has("choice"))):
 		return
 	_later_due = true
 	_later_at = t + LATER_DELAY
+
+
+## The player rang Kebabulo back meanwhile: there is no gap to fill, now or after the chapter.
+func _story_taken() -> bool:
+	return _tajny != null and int(_tajny.saved) != 0
 
 
 ## The guide is running now (a fresh save, not finished yet): everything it points at is the main
@@ -1734,6 +1822,8 @@ func tick() -> void:
 			and hud != null and not hud.cards_up() and not first_win_waits() and not opening_unanswered():
 		_retry_due = false
 		_stage_choice(true, "retry")
+	if _later_due and _story_taken():
+		_later_due = false
 	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
@@ -1743,7 +1833,8 @@ func tick() -> void:
 	# A rival's RACE prompt during LATER_DELAY takes Janusz's slot: call_first refuses a PROMPT.
 	# Keep competing offers held until Janusz's race-only invitation is resolved.
 	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
-			or _retry_due or (not guide and (_later_due or _choice_pending or _choice_up)))
+			or _retry_due or (not guide and (_later_due or _choice_pending or _choice_up))
+			or (jobs != null and jobs.has_method("short_on") and bool(jobs.short_on())))
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
 			and waiting_intro(f, fired) != ""
 	if _choice_pending:
@@ -1829,7 +1920,7 @@ func facts() -> Dictionary:
 	var gone: bool = jobs != null and jobs.get("first_gone") == true
 	if _delivered_t < 0.0 and (Wallet.first_success(wallet) or gone) and not busy:
 		_delivered_t = t
-	_flown = _flown or air
+	_flown = _flown or (air and not (hud != null and hud.get("guided") == true))  # the borrowed flight is not it
 	var passed := false
 	if _stand >= 0 and jobs != null and car != null and (first_win or guide or _closest != INF):
 		var ring: Vector3 = jobs.stand_ring(_stand)
@@ -2015,7 +2106,7 @@ func _fire(id: String) -> void:
 			# The guide's offer waits for the call gate. A race-only invitation needs a clear card slot.
 			if _retry_due or hud == null or (guide and not hud.call_ok()) or (not guide and hud.cards_up()):
 				return
-			_stage_choice(not guide)
+			_stage_choice(not guide, "guide" if guide else "later")
 			return
 		"race":
 			# Janusz's flash is an offer: it waits like one (hud.gd `offer_ok`, F 2026-11-19).
@@ -2100,9 +2191,11 @@ func _end_guide() -> void:
 func _stage_choice(race_only: bool, source := "guide") -> void:
 	_race_only = race_only
 	_choice_source = source
-	if rivals != null and rivals.call_first(CHOICE_WHO, false):
+	if rivals != null and rivals.call_first(CHOICE_WHO, false, source == "later"):
 		_choice_pending = true
 		_choice_wait_t = t
+		_trigger("choice", "fired")
+	elif source == "later" and _show_later(false):
 		_trigger("choice", "fired")
 	else:
 		_miss_choice()
@@ -2110,6 +2203,8 @@ func _stage_choice(race_only: bool, source := "guide") -> void:
 
 ## A single side ticket follows the existing staged challenge and releases it on dismissal.
 func _show_choice() -> void:
+	if _choice_source == "later" and _show_later(true):
+		return
 	_choice_up = true
 	if wallet != null and not wallet.intro.has("choice"):
 		_save_beat("choice")
@@ -2125,10 +2220,80 @@ func _show_choice() -> void:
 		race_choice.emit(rivals, "shown", _choice_source)
 
 
+## The card after LATER: a short race with Janusz (`race`: he stands behind the car), a short kebab order from
+## the nearest stand, or both. False when there is no order to offer: the race then keeps its own card.
+func _show_later(race: bool) -> bool:
+	_later_order = jobs.short_offer() if jobs != null and jobs.has_method("short_offer") else {}
+	if _later_order.is_empty() or hud.cards_up() or _story_taken() \
+			or bool(automatic_offers_held.call()) or bool(side_busy.call()):
+		return false
+	_later_picks.assign(["race", "order"] if race else ["order"])
+	_choice_up = true
+	_choice_t = t
+	if wallet != null and not wallet.intro.has("choice"):
+		_save_beat("choice")
+	var w := later_words(float(rivals.first_route_m()) if race else -1.0, float(_later_order["road"]))
+	# The buttons stand side by side: stacked, the card found no room beside the car and never showed.
+	hud.show_side_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, w["title"][1], w["body"][1],
+			false, CHOICE_WHO if race else "", true)
+	hud.own_card(self)
+	hud.set_card_lead(0)
+	hud.set_card_close(_later_picks.size())
+	if race and hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
+	beat.emit("later", "shown", t)
+	return true
+
+
+## A press on that card, or its end. Only a pressed button starts something; the ✕ is just driving.
+func _pick_later(index: int, why: String) -> void:
+	var offered_race := "race" in _later_picks
+	var id: String = _later_picks[index] if why == "pressed" and index >= 0 and index < _later_picks.size() else ""
+	_later_picks.clear()
+	_choice_up = false
+	if hud != null and hud.card_is(self):
+		hud.hide_card()
+	var clear := not bool(automatic_offers_held.call()) and not bool(side_busy.call())
+	var started := false
+	if id == "race" and clear and rivals.first_stopped():
+		started = bool(rivals.first_start())
+	if rivals != null and rivals.first_waiting():
+		rivals.first_decline(true, true)
+	if id == "order" and clear:
+		started = jobs.take_short(_later_order)
+	_later_order = {}
+	var outcome := why if why != "pressed" else ((id if started else "failed") if id != "" else "exit")
+	if outcome == "unanswered":
+		outcome = "expired"
+	beat.emit("later", outcome, t)
+	if offered_race:
+		var decision := "accepted" if id == "race" and started else ("blocked" if id == "race" else ("refused" if why == "pressed" else outcome))
+		race_choice.emit(rivals, decision, "tap" if why == "pressed" else ("timer" if why == "unanswered" else "world"))
+	_trigger("race", "fired" if id == "race" and started else "skipped")
+	if why == "pressed" and wallet != null:
+		_keep("choice_pick", 1 if id == "race" else CHOICE_PICKS.size())
+
+
+## That card's words, as `choice_words`: the race's and the stand's road in metres (`race_m` below 0: no race).
+static func later_words(race_m: float, stand_m: float) -> Dictionary:
+	var buttons := PackedStringArray()
+	if race_m >= 0.0:
+		buttons.append("%s|%s" % FirstSteps.words("later_race"))
+	buttons.append("%s|%s" % FirstSteps.words("later_order"))
+	var km := "%.1f" % (race_m / 1000.0)
+	var near := roundi(stand_m / 10.0) * 10
+	var body: Array = FirstSteps.words("later_both" if race_m >= 0.0 else "later_one")
+	body = [str(body[0]) % [km.replace(".", ","), near], str(body[1]) % [km, near]] if race_m >= 0.0 \
+			else [str(body[0]) % near, str(body[1]) % near]
+	return {"title": FirstSteps.words("later_title"), "body": body, "buttons": buttons}
+
+
 func _miss_choice() -> void:
 	_choice_pending = false
 	if rivals != null and rivals.first_waiting():
 		rivals.first_decline(true)
+	if _choice_source == "later" and _show_later(false):
+		return
 	if wallet != null:
 		# Commit the retry and the consumed choice beat together. A second miss closes the retry.
 		_keep(RETRY_KEY, 0 if int(wallet.intro.get(RETRY_KEY, 0)) > 0 else 1, false)
@@ -2190,6 +2355,9 @@ static func choice_index(index: int, race_only: bool) -> int:
 ## One explicit action can start the staged race or choose an existing activity.
 ## Displacement and expiry release the rival and consume the invitation.
 func _pick(index: int, why := "pressed") -> void:
+	if not _later_picks.is_empty():
+		_pick_later(index, why)
+		return
 	index = choice_index(index, _race_only)
 	_race_only = false
 	_choice_up = false
