@@ -323,6 +323,10 @@ func state_name() -> String:
 func _process(dt: float) -> void:
 	if mode == OFF or dt <= 0.0 or _sites.is_empty():
 		return
+	if is_inside_tree() and get_tree().has_group(&"boar_rush"):  # the round-up's herd (boar_rush.gd) has the square to itself
+		if out():
+			_retire("round-up")
+		return
 	var t0 := Time.get_ticks_usec()
 	_clock += dt
 	var f3: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO

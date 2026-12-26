@@ -299,6 +299,11 @@ class Hud extends CanvasLayer:
 	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
 		nitro_display = [owned, charge, bottles, burning]
 
+	var horn: Array = [false, 1.0, false]
+
+	func set_horn(on: bool, ready: float, lit: bool) -> void:
+		horn = [on, ready, lit]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 
