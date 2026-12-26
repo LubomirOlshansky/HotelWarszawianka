@@ -21,7 +21,9 @@ float hash(float n) {
 void vertex() {
 	ink = COLOR;
 	if (shade > 0.0) {
-		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
+		// Half a metre nearer along the line of sight: the drawn road lies a little higher and cut the patch off.
+		vec3 v = (VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		POSITION = PROJECTION_MATRIX * vec4(v * (1.0 - min(0.5 / length(v), 0.3)), 1.0);
 	} else if (snow > 0.5) {
 		vec4 k = INSTANCE_CUSTOM;
 		vec3 drift = vec3(0.5, -1.15 - 0.5 * k.w, 0.25) * clock + vec3(sin(clock * 0.9 + k.w * 30.0), 0.0, cos(clock * 0.8 + k.x * 30.0)) * 0.25;
