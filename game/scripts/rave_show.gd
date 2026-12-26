@@ -41,7 +41,7 @@ const STEPS := 52  # thirteen pictures a beat
 const BEATS := 4.0
 enum Move { MARCH, STOMP, PUMP, SLICE, SWING, KICK, FIST, HEAD, NOD, UP, FAN, PHONE, STILL, DJ, CARRY, SIT, REST, POINT,
 		GROOVE, SWEEP, TURN, COP_NOD, COP_DANCE, COP_LOOK }
-const MOVES := Move.COP_DANCE + 1  # COP_LOOK is the officers' alone: its pictures are where the head looks, not when
+const MOVES := Move.COP_DANCE + 1  # COP_LOOK is the officers' alone
 ## What a dancer wears, a bit each (the figure's own meaning for actor.gdshader's looks).
 const LOOK_TEE := 0
 const LOOK_CARGO := 1
@@ -70,8 +70,9 @@ const SHARE: Array[int] = [
 ## A figure made for one shot (dancer()'s third argument): the river police, and the pair that dances close to the lens.
 enum Kit { NONE, POLICE, GIRL, BOY,
 		ANGLER, GRANNY, COURIER, CLERK, UNCLE, FLAMINGO, BRIDE, TRACKSUIT }  # from ANGLER on: the odd ones, each with a body of their own
-const COP_MOVES: Array[int] = [Move.COP_LOOK, Move.COP_NOD, Move.COP_DANCE, Move.PUMP]
-const LOOK_WIDE := 1.35  ## radians: how far an officer's head turns to either side
+const PER_BEAT := STEPS / BEATS
+const COP_TAKE := 156  ## pictures of the officers' take: twelve beats, the last four of them over and over
+const COP_ROW := 1000  ## their row in _kits: this plus the officer's number
 const PEEK := 1.2  ## the second officer's look at the first
 ## Where the two officers stand on the boat's deck.
 const DECK: Array[Vector3] = [Vector3(-0.3, 1.02, 1.95), Vector3(-0.3, 1.02, 3.25)]
@@ -107,6 +108,7 @@ var _boar: MultiMesh
 var _piglet: MultiMesh
 var _piglet_at := Transform3D.IDENTITY
 var _collar: MeshInstance3D
+var _grips: Array[MeshInstance3D] = []
 var _kits := {}  # Vector2i(kit, move) -> its pictures
 var _key: SpotLight3D
 var _river: ShaderMaterial
@@ -749,7 +751,7 @@ func _pose_lamps(beats: float) -> void:
 		_key.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(l[4])) * Basis(Vector3.RIGHT, deg_to_rad(l[5]) - 0.12), Vector3(l[1] + 0.8, l[2] + 1.0, l[3]))
 		_key.light_energy = (2.4 if dropped else 1.6) * l[9] * (0.6 if broken else 0.1 + 0.9 * _hit(beats, 1.4))
 		# The officers stand in white light until the drop: then the rave's red reaches them.
-		_key.light_color = Color("#ff5a45") if dropped and l[8] > 0.0 else Color("#e4e9ff")
+		_key.light_color = Color("#e4e9ff").lerp(Color("#ff5a45"), smoothstep(1.0, 1.5, into) if l[8] > 0.0 else 0.0)
 	# The river police's searchlight in the break: across the crowd, once, slowly.
 	var look := -1.0
 	if broken:
@@ -1069,265 +1071,24 @@ static func _snap(keys: Array[Vector3], u: float) -> Vector3:
 
 ## One picture of a four-beat phrase. Keep planted ankles in floor space. For the dancing
 ## arms, key the wrists in the trunk's frame so a turn carries the elbows past the ribs.
-static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
+## `mixed` is a pose to build instead of the move's own (_cop_stance()).
+static func dancer(move: int, k: int, kit := Kit.NONE, mixed := {}) -> Models.Shape:
 	var b := Body.new()
-	var u := float(k) / STEPS * BEATS
-	var beat := floori(u)
-	var f := u - beat
-	var bar := TAU * u / BEATS
-	var bounce := TAU * u
-	# A short compression straddles the kick. The lamps' instantaneous _hit would pop here.
-	var down := pow(0.5 + 0.5 * cos(bounce), 1.5)
-	var half := sin(PI * u)
-	var arc := sin(PI * f)
-	arc *= 0.6 + 0.4 * arc
-	var free := 1 - beat % 2
-	var weight := half * (1.0 + 0.08 * cos(bar))
-	var trail := sin(PI * (u - 0.13))
-	var hips := Vector3(0.05 * weight, 0.95 - 0.055 * down, 0)
-	var turn := Vector3(0, 0.16 * half, -0.045 * weight)
-	var lean := -6.0 - 6.0 * down
-	var nod := -4.0 - 12.0 * pow(0.5 + 0.5 * cos(bounce - 0.48), 2.0)
-	var feet: Array[Vector3] = [Vector3(0.15, 0.105, 0.03), Vector3(-0.15, 0.105, 0.03)]
-	var pitch: Array[float] = [0.0, 0.0]
-	var hands: Array[Vector3] = [Vector3(0.3, 1.12, -0.24), Vector3(-0.3, 1.12, -0.24)]
-	var pole: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-	var local_arms := false
-	var long := true
-	var phone := false
-	var look_yaw := 0.0
-	var up := maxf(half, 0.0)
-	var other := maxf(-half, 0.0)
-	match move:
-		Move.MARCH, Move.COP_DANCE:
-			# A 2.04–3.88. Spring off the ball of the supporting foot, catch the body
-			# on it again while the other knee is still high, then change feet.
-			var formal := move == Move.COP_DANCE
-			var hop := pow(maxf(0.0, sin(TAU * (f - 0.04))), 2.0)
-			var lift := arc * (0.41 if formal else 0.415 + 0.024 * sin(bar))
-			hips = Vector3(0.105 * half, 0.961 - 0.082 * down + 0.032 * hop - 0.044 * arc * arc, 0.025 * arc)
-			feet = [Vector3(0.12, 0.105, 0), Vector3(-0.12, 0.105, 0)]
-			feet[beat % 2].y += 0.047 * hop
-			pitch[beat % 2] = 0.16 * hop
-			feet[free] += Vector3(0.028 * half, lift, -(0.16 + 0.085 * sin(bounce)) * arc)
-			pitch[free] = 0.77 * arc
-			turn = Vector3(0, 0.22 * half, -0.065 * half)
-			lean = -2.0 - 13.0 * arc * arc
-			nod = 2.0 - 13.0 * arc * arc - 3.0 * sin(bar)
-			local_arms = true
-			if formal:
-				turn *= 0.18
-				lean = -1.0
-				nod = 0.0
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				if formal:
-					hands[i] = Vector3(s * 0.292, 0.075, -0.143 - 0.035 * s * trail)
-					pole[i] = Vector3(s * 0.4, -0.6, 0.8)
-				else:
-					# Both elbows drive together. Round the corners of the stroke and
-					# let one fist trail the other by a picture over the raised knee.
-					var stroke := bounce - 0.46 * i
-					var forward := 0.5 - 0.5 * cos(stroke)
-					hands[i] = Vector3(s * (0.35 - 0.135 * forward * forward),
-							0.22 - 0.13 * cos(stroke + 0.45) + 0.032 * s * trail, 0.064 - 0.35 * forward)
-					pole[i] = Vector3(s * (1.0 + 0.19 * sin(stroke)), -0.21 + 0.35 * sin(stroke), 0.66)
-		Move.STOMP, Move.SWEEP, Move.TURN:
-			# B 0.24–2.08 and 7.56–9.40. Keep the outside boot down for two
-			# kicks. The other lands close on the first, wide on the second.
-			var wide := 0.33 if move == Move.SWEEP else 0.295
-			var side := 1.0 if beat < 2 else -1.0
-			var across := sin(bar)
-			var shift := across * (1.35 - 0.35 * across * across)
-			var close := 0.5 - 0.5 * cos(PI * u)
-			var inward := beat % 2 == 0
-			free = 1 if beat < 2 else 0
-			feet = [Vector3(wide, 0.105, 0), Vector3(-wide, 0.105, 0)]
-			feet[free] += Vector3(side * (wide + 0.025) * close, (0.2 if inward else 0.105) * arc, -0.07 * close)
-			pitch[free] = (0.48 if inward else 0.28) * arc
-			hips = Vector3((wide - 0.055) * shift, 0.9 - 0.078 * down, 0.035 - 0.045 * close)
-			turn = Vector3(0, -0.55 * sin(bar - 0.62), -0.16 * shift)
-			lean = -9.0 - 8.0 * down - 3.0 * across
-			local_arms = true
-			if move == Move.SWEEP:
-				hips.y -= 0.043
-				turn.z *= 1.45
-			elif move == Move.TURN:
-				# Step forward and face across the floor on the inside tap.
-				feet[free].z -= 0.16 * close
-				hips.z -= 0.09 * close
-				turn.y = -0.26 - 0.65 * sin(bar - 0.52)
-				lean -= 3.0 * shift
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				var t := u - 0.12 - 2.0 * i
-				var swing: Vector3
-				if move == Move.SWEEP:
-					# B 8.72 and C 8.12. Only one arm opens all the way each bar.
-					swing = _snap([Vector3(0.34, 0.08, -0.16), Vector3(0.24, 0.23, -0.32),
-							Vector3(0.4, 0.10, 0.025), Vector3(0.73, 0.48, -0.08)], t)
-					if i == 0:
-						swing = swing.lerp(Vector3(0.31, 0.14, -0.19), 0.55)
-				elif move == Move.TURN:
-					swing = _snap([Vector3(0.22, 0.23, -0.31), Vector3(0.39, 0.05, 0.12),
-							Vector3(0.31, 0.10, 0.06), Vector3(0.47, 0.34, -0.26)], t)
-				else:
-					swing = _snap([Vector3(0.08, 0.28, -0.31), Vector3(0.38, 0.01, -0.13),
-							Vector3(0.405, 0.10, -0.02), Vector3(0.15, 0.32, -0.35)], t)
-				hands[i] = Vector3(s * swing.x, swing.y + 0.036 * sin(bar + i), swing.z)
-				pole[i] = Vector3(s * 0.85, -0.52, 0.72)
-		Move.SLICE, Move.SWING, Move.KICK:
-			# B 9.36–11.20. Change legs on every kick. Let the unloaded knee
-			# fold in, with the heel flicking out late on the wider variation.
-			var flick := move == Move.KICK
-			var width := 0.19 if move == Move.SLICE else 0.245
-			hips = Vector3((width - 0.045) * weight, 0.913 - 0.073 * down, 0.018 * arc)
-			feet = [Vector3(width, 0.105, 0.015), Vector3(-width, 0.105, 0.015)]
-			feet[free] += Vector3(0.085 * half, (0.235 if flick else 0.125) * arc, -0.075 * arc)
-			pitch[free] = 0.36 * arc
-			if flick:
-				var out := smoothstep(0.22, 0.72, f) * arc * arc
-				feet[free] += Vector3((-0.18 if free == 0 else 0.18) * out, 0, -0.22 * out)
-				pitch[free] -= 0.69 * out
-				long = false
-			turn = Vector3(0, (0.47 if move == Move.SWING else 0.32) * half, -0.14 * weight)
-			lean = -8.0 - 7.0 * down + 2.0 * sin(bar)
-			local_arms = true
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				var reach := 0.5 + 0.5 * s * trail
-				var wrist: Vector3
-				if move == Move.SLICE:
-					wrist = Vector3(0.35 - 0.425 * reach * reach, 0.08 + 0.29 * reach, -0.08 - 0.26 * reach)
-				elif move == Move.SWING:
-					wrist = Vector3(0.74 - 0.54 * reach, 0.43 - 0.18 * sin(reach * PI), -0.055 - 0.245 * reach)
-				else:
-					wrist = Vector3(0.36 - 0.17 * reach * reach, 0.07 + 0.18 * reach, 0.08 - 0.4 * reach)
-				hands[i] = Vector3(s * wrist.x, wrist.y + 0.047 * sin(bar + i), wrist.z)
-				pole[i] = Vector3(s * 0.84, -0.5, 0.68)
-		Move.NOD, Move.GROOVE, Move.PUMP, Move.FIST, Move.UP:
-			# B 16.68–18.52, reduced to a two-step. The chin dips first and the
-			# shoulder follows. Save a single high accent for the drop.
-			var small := move == Move.NOD
-			var shrug := 0.5 + 0.5 * cos(bounce - 1.05)
-			hips = Vector3(0.097 * weight, 0.955 - (0.034 if small else 0.055) * down, 0)
-			feet[free] += Vector3(0.027 * half, (0.043 if small else 0.073) * arc, -0.035 * arc)
-			pitch[free] = 0.13 * arc
-			turn = Vector3(0, (0.11 if small else 0.21) * half, -0.07 * trail + 0.04 * shrug)
-			lean = -5.0 - 5.0 * shrug
-			nod = -4.0 - (17.0 if small else 11.0) * down
-			local_arms = true
-			long = small or move == Move.GROOVE
-			for i in 2:
-				var s := 1.0 if i == 0 else -1.0
-				var curl := 0.5 + 0.5 * s * trail
-				var accent := 0.0
-				if move == Move.GROOVE:
-					# Every other step both fists come in together, then the elbows pull back.
-					curl = 0.5 + 0.5 * cos(PI * (u - 0.12 - 0.08 * i))
-					accent = 0.24 * curl
-				elif move == Move.PUMP:
-					accent = curl * (0.62 + 0.38 * sin(bar))
-				elif move == Move.FIST and i == 0:
-					accent = pow(0.5 + 0.5 * sin(bar - 0.3), 3.0)
-				elif move == Move.UP and i == 1:
-					accent = 1.23 * pow(0.5 - 0.5 * cos(bar - 0.38), 2.0)
-				var bend := (0.045 if small else 0.14) * curl
-				hands[i] = Vector3(s * (0.31 - 0.05 * curl), 0.015 + bend + 0.019 * s + 0.46 * accent,
-						-0.095 - bend - 0.13 * accent)
-				pole[i] = Vector3(s * 0.48, -0.68, 0.74 - 0.8 * accent)
-		Move.COP_NOD:
-			var give := pow(0.5 + 0.5 * cos(bounce - 1.15), 2.0)
-			hips = Vector3(0.012 * give, 0.973 - 0.012 * give, 0)
-			turn = Vector3(0, 0.025 * give, -0.038 * give)
-			lean = -1.8 * give
-			nod = -10.0 * down
-			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
-			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
-		Move.COP_LOOK:  # like a post, only the head goes round: + to his left
-			hips = Vector3(0, 0.975, 0)
-			turn = Vector3.ZERO
-			lean = 0.0
-			nod = 0.0
-			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
-			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
-			look_yaw = lerpf(-LOOK_WIDE, LOOK_WIDE, k / float(STEPS - 1))
-		Move.HEAD:  # hands behind the head, the hips go round
-			hips = Vector3(0.11 * sin(PI * u * 0.5), 0.93 - 0.05 * down, 0.05 * cos(PI * u * 0.5))
-			feet = [Vector3(0.19, 0.105, 0.0), Vector3(-0.19, 0.105, 0.0)]
-			turn = Vector3(0, 0.25 * sin(PI * u * 0.5), -0.1 * sin(PI * u * 0.5))
-			local_arms = true
-			hands = [Vector3(0.14, 0.68, 0.17), Vector3(-0.14, 0.68, 0.17)]
-			pole = [Vector3(1.0, 0.5, -0.3), Vector3(-1.0, 0.5, -0.3)]
-			lean = 2.0 - 4.0 * down
-			nod = 6.0 - 12.0 * down
-		Move.FAN:  # a big black fan cracked open over the head
-			hips = Vector3(half * 0.1, 0.95 - 0.05 * down, 0)
-			feet = [Vector3(0.17, 0.105 + 0.08 * other, 0.0), Vector3(-0.17, 0.105 + 0.08 * up, 0.0)]
-			turn = Vector3(0, half * 0.2, 0)
-			hands = [Vector3(0.36 + 0.07 * sin(TAU * u), 1.74, -0.22), Vector3(-0.32, 1.2 + 0.1 * half, -0.24)]
-		Move.PHONE:
-			hips.y = 0.975 - 0.02 * down
-			lean = -2.0
-			nod = 4.0
-			turn.y = 0.0
-			hands = [Vector3(0.16, 1.795, -0.31), Vector3(-0.25, 1.05, -0.2)]
-			phone = true
-		Move.STILL:
-			hips = Vector3(0, 0.975, 0)
-			turn = Vector3.ZERO
-			lean = 0.0
-			nod = 0.0
-			hands = [Vector3(0.27, 0.84, -0.03), Vector3(-0.27, 0.84, -0.03)]
-		Move.DJ:
-			hips.y = 0.965 - 0.06 * down
-			lean = -9.0 - 4.0 * down
-			nod = 2.0 - 15.0 * down
-			feet[free].y += 0.07 * arc
-			var wave := smoothstep(-0.72, 0.72, -sin(bar))
-			hands = [Vector3(0.46, 1.13, -0.42).lerp(Vector3(0.34, 1.84 - 0.08 * down, -0.2), wave),
-					Vector3(-0.18 + 0.08 * half, 1.14 + 0.03 * half, -0.46)]
-			pole[0] = Vector3(0.85, -0.6, 0.2)
-		Move.CARRY:
-			hips = Vector3(0, 0.965 - 0.04 * down, 0)
-			turn = Vector3.ZERO
-			lean = 0.0
-			nod = 0.0
-			feet = [Vector3(0.18, 0.105 + 0.05 * up, 0.0), Vector3(-0.18, 0.105 + 0.05 * other, 0.0)]
-			hands = [Vector3(0.2, 1.3, -0.3), Vector3(-0.2, 1.3, -0.3)]
-		Move.SIT:  # on somebody's shoulders: the origin is the seat
-			hips = Vector3(0, 0.1 - 0.04 * down, 0.04)
-			feet = [Vector3(0.17, -0.36 - 0.04 * down, -0.26), Vector3(-0.17, -0.36 - 0.04 * down, -0.26)]
-			pitch = [0.4, 0.4]
-			turn = Vector3(0, half * 0.25, 0.1 * half)
-			hands = [Vector3(0.34, 0.918 - 0.248 * (1.0 - down), -0.2), _snap([Vector3(-0.3, 0.86, -0.28), Vector3(-0.55, 0.9, -0.1), Vector3(-0.14, 0.72, -0.35), Vector3(-0.55, 0.9, -0.1)], u)]
-			pole = [Vector3(1.0, 0.0, -0.4), Vector3(-1.0, 0.0, -0.4)]
-			lean = 4.0
-			nod = 4.0 - 8.0 * down
-		Move.REST:  # on a crate, elbows on the knees
-			hips = Vector3(0, 0.52, 0.1)
-			feet = [Vector3(0.24, 0.105, -0.34), Vector3(-0.24, 0.105 + 0.04 * arc, -0.34)]
-			turn = Vector3.ZERO
-			lean = -34.0 - 2.0 * down
-			nod = 14.0 - 12.0 * down
-			hands = [Vector3(0.12, 0.72, -0.5), Vector3(-0.12, 0.72, -0.5)]
-		Move.POINT:  # hardly moves his feet: two fingers count the beat out at the loudspeakers
-			hips = Vector3(half * 0.06, 0.96 - 0.05 * down, 0)
-			feet[free].y += 0.05 * arc
-			turn = Vector3(0, half * 0.24, -half * 0.05)
-			lean = -5.0 - 5.0 * down
-			nod = -14.0 * down
-			hands = [_snap([Vector3(0.24, 1.3, -0.5), Vector3(0.3, 1.06, -0.36), Vector3(0.16, 1.32, -0.52), Vector3(0.3, 1.06, -0.36)], u),
-					_snap([Vector3(-0.3, 1.06, -0.36), Vector3(-0.24, 1.3, -0.5), Vector3(-0.3, 1.06, -0.36), Vector3(-0.16, 1.32, -0.52)], u)]
-			pole = [Vector3(0.5, -1.0, 0.3), Vector3(-0.5, -1.0, 0.3)]
-	if local_arms:
-		var torso := Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean))
-		for i in 2:
-			hands[i] = hips + torso * hands[i]
-			pole[i] = torso * pole[i]
+	var p := mixed if not mixed.is_empty() else _stance(move, k)
+	var hips: Vector3 = p["hips"]
+	var turn: Vector3 = p["turn"]
+	var lean: float = p["lean"]
+	var nod: float = p["nod"]
+	var feet: Array[Vector3] = p["feet"]
+	var pitch: Array[float] = p["pitch"]
+	var hands: Array[Vector3] = p["hands"]
+	var pole: Array[Vector3] = p["pole"]
+	var phone := move == Move.PHONE
+	var u: float = p["u"]
+	var half: float = p["half"]
+	var arc: float = p["arc"]
 	if kit >= Kit.ANGLER:
-		_odd(b, kit, {"move": move, "u": u, "half": half, "arc": arc, "down": down, "hips": hips, "turn": turn, "lean": lean, "nod": nod,
-				"feet": feet, "pitch": pitch, "hands": hands, "pole": pole})
+		_odd(b, kit, p)
 		return b.s
 	var black := Models.fin(BLACK)
 	var skin := Models.fin(SKIN)
@@ -1373,7 +1134,7 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 		b.block(Transform3D(Basis(Vector3.RIGHT, -float(pitch[i])), feet[i]), Vector3(0, -0.095, -0.065), Vector3(0.135, 0.035, 0.31), sole)
 	RiderModels._pelvis(b, pelvis, black)
 	var chest := Transform3D(Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
-	var neck := Transform3D(Basis.from_euler(turn * 0.3) * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3 + nod)), chest * Vector3(0, 0.52, 0))
+	var neck := Transform3D(Basis.from_euler(turn * 0.3) * Basis(Vector3.UP, float(p["look"])) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3 + nod)), chest * Vector3(0, 0.52, 0))
 	var top := RiderModels.skull(neck) if officer else neck
 	var fitted := Models.fin(Color.WHITE, Models.PAINT, Models.NOT_LOOK + LOOK_BARE)
 	var tee := Models.fin(Color.WHITE, Models.PAINT, 0.0 if close else Models.LOOK + LOOK_TEE)
@@ -1537,6 +1298,284 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 			b.tube(top * Vector3(s * 0.097, 0.21, 0), top * Vector3(s * 0.072, 0.289, 0), 0.012, black)
 		b.block(top, Vector3(0, 0.289, 0.0), Vector3(0.154, 0.014, 0.028), black)
 	return b.s
+
+## A move's pose at picture k: the hips, turn (rad), lean, nod (degrees), the head's own turn, ankles, wrists, elbow poles.
+static func _stance(move: int, k: int) -> Dictionary:
+	var u := float(k) / STEPS * BEATS
+	var beat := floori(u)
+	var f := u - beat
+	var bar := TAU * u / BEATS
+	var bounce := TAU * u
+	# A short compression straddles the kick. The lamps' instantaneous _hit would pop here.
+	var down := pow(0.5 + 0.5 * cos(bounce), 1.5)
+	var half := sin(PI * u)
+	var arc := sin(PI * f)
+	arc *= 0.6 + 0.4 * arc
+	var free := 1 - beat % 2
+	var weight := half * (1.0 + 0.08 * cos(bar))
+	var trail := sin(PI * (u - 0.13))
+	var hips := Vector3(0.05 * weight, 0.95 - 0.055 * down, 0)
+	var turn := Vector3(0, 0.16 * half, -0.045 * weight)
+	var lean := -6.0 - 6.0 * down
+	var nod := -4.0 - 12.0 * pow(0.5 + 0.5 * cos(bounce - 0.48), 2.0)
+	var feet: Array[Vector3] = [Vector3(0.15, 0.105, 0.03), Vector3(-0.15, 0.105, 0.03)]
+	var pitch: Array[float] = [0.0, 0.0]
+	var hands: Array[Vector3] = [Vector3(0.3, 1.12, -0.24), Vector3(-0.3, 1.12, -0.24)]
+	var pole: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var local_arms := false
+	var up := maxf(half, 0.0)
+	var other := maxf(-half, 0.0)
+	match move:
+		Move.MARCH, Move.COP_DANCE:
+			# A 2.04–3.88. Spring off the ball of the supporting foot, catch the body
+			# on it again while the other knee is still high, then change feet.
+			var formal := move == Move.COP_DANCE
+			var hop := pow(maxf(0.0, sin(TAU * (f - 0.04))), 2.0)
+			var lift := arc * (0.41 if formal else 0.415 + 0.024 * sin(bar))
+			hips = Vector3(0.105 * half, 0.961 - 0.082 * down + 0.032 * hop - 0.044 * arc * arc, 0.025 * arc)
+			feet = [Vector3(0.12, 0.105, 0), Vector3(-0.12, 0.105, 0)]
+			feet[beat % 2].y += 0.047 * hop
+			pitch[beat % 2] = 0.16 * hop
+			feet[free] += Vector3(0.028 * half, lift, -(0.16 + 0.085 * sin(bounce)) * arc)
+			pitch[free] = 0.77 * arc
+			turn = Vector3(0, 0.22 * half, -0.065 * half)
+			lean = -2.0 - 13.0 * arc * arc
+			nod = 2.0 - 13.0 * arc * arc - 3.0 * sin(bar)
+			local_arms = true
+			if formal:
+				turn *= 0.18
+				lean = -1.0
+				nod = 0.0
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				if formal:
+					hands[i] = Vector3(s * 0.292, 0.075, -0.143 - 0.035 * s * trail)
+					pole[i] = Vector3(s * 0.4, -0.6, 0.8)
+				else:
+					# Both elbows drive together. Round the corners of the stroke and
+					# let one fist trail the other by a picture over the raised knee.
+					var stroke := bounce - 0.46 * i
+					var forward := 0.5 - 0.5 * cos(stroke)
+					hands[i] = Vector3(s * (0.35 - 0.135 * forward * forward),
+							0.22 - 0.13 * cos(stroke + 0.45) + 0.032 * s * trail, 0.064 - 0.35 * forward)
+					pole[i] = Vector3(s * (1.0 + 0.19 * sin(stroke)), -0.21 + 0.35 * sin(stroke), 0.66)
+		Move.STOMP, Move.SWEEP, Move.TURN:
+			# B 0.24–2.08 and 7.56–9.40. Keep the outside boot down for two
+			# kicks. The other lands close on the first, wide on the second.
+			var wide := 0.33 if move == Move.SWEEP else 0.295
+			var side := 1.0 if beat < 2 else -1.0
+			var across := sin(bar)
+			var shift := across * (1.35 - 0.35 * across * across)
+			var close := 0.5 - 0.5 * cos(PI * u)
+			var inward := beat % 2 == 0
+			free = 1 if beat < 2 else 0
+			feet = [Vector3(wide, 0.105, 0), Vector3(-wide, 0.105, 0)]
+			feet[free] += Vector3(side * (wide + 0.025) * close, (0.2 if inward else 0.105) * arc, -0.07 * close)
+			pitch[free] = (0.48 if inward else 0.28) * arc
+			hips = Vector3((wide - 0.055) * shift, 0.9 - 0.078 * down, 0.035 - 0.045 * close)
+			turn = Vector3(0, -0.55 * sin(bar - 0.62), -0.16 * shift)
+			lean = -9.0 - 8.0 * down - 3.0 * across
+			local_arms = true
+			if move == Move.SWEEP:
+				hips.y -= 0.043
+				turn.z *= 1.45
+			elif move == Move.TURN:
+				# Step forward and face across the floor on the inside tap.
+				feet[free].z -= 0.16 * close
+				hips.z -= 0.09 * close
+				turn.y = -0.26 - 0.65 * sin(bar - 0.52)
+				lean -= 3.0 * shift
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				var t := u - 0.12 - 2.0 * i
+				var swing: Vector3
+				if move == Move.SWEEP:
+					# B 8.72 and C 8.12. Only one arm opens all the way each bar.
+					swing = _snap([Vector3(0.34, 0.08, -0.16), Vector3(0.24, 0.23, -0.32),
+							Vector3(0.4, 0.10, 0.025), Vector3(0.73, 0.48, -0.08)], t)
+					if i == 0:
+						swing = swing.lerp(Vector3(0.31, 0.14, -0.19), 0.55)
+				elif move == Move.TURN:
+					swing = _snap([Vector3(0.22, 0.23, -0.31), Vector3(0.39, 0.05, 0.12),
+							Vector3(0.31, 0.10, 0.06), Vector3(0.47, 0.34, -0.26)], t)
+				else:
+					swing = _snap([Vector3(0.08, 0.28, -0.31), Vector3(0.38, 0.01, -0.13),
+							Vector3(0.405, 0.10, -0.02), Vector3(0.15, 0.32, -0.35)], t)
+				hands[i] = Vector3(s * swing.x, swing.y + 0.036 * sin(bar + i), swing.z)
+				pole[i] = Vector3(s * 0.85, -0.52, 0.72)
+		Move.SLICE, Move.SWING, Move.KICK:
+			# B 9.36–11.20. Change legs on every kick. Let the unloaded knee
+			# fold in, with the heel flicking out late on the wider variation.
+			var flick := move == Move.KICK
+			var width := 0.19 if move == Move.SLICE else 0.245
+			hips = Vector3((width - 0.045) * weight, 0.913 - 0.073 * down, 0.018 * arc)
+			feet = [Vector3(width, 0.105, 0.015), Vector3(-width, 0.105, 0.015)]
+			feet[free] += Vector3(0.085 * half, (0.235 if flick else 0.125) * arc, -0.075 * arc)
+			pitch[free] = 0.36 * arc
+			if flick:
+				var out := smoothstep(0.22, 0.72, f) * arc * arc
+				feet[free] += Vector3((-0.18 if free == 0 else 0.18) * out, 0, -0.22 * out)
+				pitch[free] -= 0.69 * out
+			turn = Vector3(0, (0.47 if move == Move.SWING else 0.32) * half, -0.14 * weight)
+			lean = -8.0 - 7.0 * down + 2.0 * sin(bar)
+			local_arms = true
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				var reach := 0.5 + 0.5 * s * trail
+				var wrist: Vector3
+				if move == Move.SLICE:
+					wrist = Vector3(0.35 - 0.425 * reach * reach, 0.08 + 0.29 * reach, -0.08 - 0.26 * reach)
+				elif move == Move.SWING:
+					wrist = Vector3(0.74 - 0.54 * reach, 0.43 - 0.18 * sin(reach * PI), -0.055 - 0.245 * reach)
+				else:
+					wrist = Vector3(0.36 - 0.17 * reach * reach, 0.07 + 0.18 * reach, 0.08 - 0.4 * reach)
+				hands[i] = Vector3(s * wrist.x, wrist.y + 0.047 * sin(bar + i), wrist.z)
+				pole[i] = Vector3(s * 0.84, -0.5, 0.68)
+		Move.NOD, Move.GROOVE, Move.PUMP, Move.FIST, Move.UP:
+			# B 16.68–18.52, reduced to a two-step. The chin dips first and the
+			# shoulder follows. Save a single high accent for the drop.
+			var small := move == Move.NOD
+			var shrug := 0.5 + 0.5 * cos(bounce - 1.05)
+			hips = Vector3(0.097 * weight, 0.955 - (0.034 if small else 0.055) * down, 0)
+			feet[free] += Vector3(0.027 * half, (0.043 if small else 0.073) * arc, -0.035 * arc)
+			pitch[free] = 0.13 * arc
+			turn = Vector3(0, (0.11 if small else 0.21) * half, -0.07 * trail + 0.04 * shrug)
+			lean = -5.0 - 5.0 * shrug
+			nod = -4.0 - (17.0 if small else 11.0) * down
+			local_arms = true
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				var curl := 0.5 + 0.5 * s * trail
+				var accent := 0.0
+				if move == Move.GROOVE:
+					# Every other step both fists come in together, then the elbows pull back.
+					curl = 0.5 + 0.5 * cos(PI * (u - 0.12 - 0.08 * i))
+					accent = 0.24 * curl
+				elif move == Move.PUMP:
+					accent = curl * (0.62 + 0.38 * sin(bar))
+				elif move == Move.FIST and i == 0:
+					accent = pow(0.5 + 0.5 * sin(bar - 0.3), 3.0)
+				elif move == Move.UP and i == 1:
+					accent = 1.23 * pow(0.5 - 0.5 * cos(bar - 0.38), 2.0)
+				var bend := (0.045 if small else 0.14) * curl
+				hands[i] = Vector3(s * (0.31 - 0.05 * curl), 0.015 + bend + 0.019 * s + 0.46 * accent,
+						-0.095 - bend - 0.13 * accent)
+				pole[i] = Vector3(s * 0.48, -0.68, 0.74 - 0.8 * accent)
+		Move.COP_NOD:
+			var give := pow(0.5 + 0.5 * cos(bounce - 1.15), 2.0)
+			hips = Vector3(0.012 * give, 0.973 - 0.012 * give, 0)
+			turn = Vector3(0, 0.025 * give, -0.038 * give)
+			lean = -1.8 * give
+			nod = -10.0 * down
+			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
+			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
+		Move.COP_LOOK:  # like a post; _cop_stance() turns the head
+			hips = Vector3(0, 0.975, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			hands = [Vector3(0.29, 0.89, -0.06), Vector3(-0.42, 1.02, -0.18)]
+			pole = [Vector3(0.35, -0.5, 0.8), Vector3(-0.82, -0.55, 0.72)]
+		Move.HEAD:  # hands behind the head, the hips go round
+			hips = Vector3(0.11 * sin(PI * u * 0.5), 0.93 - 0.05 * down, 0.05 * cos(PI * u * 0.5))
+			feet = [Vector3(0.19, 0.105, 0.0), Vector3(-0.19, 0.105, 0.0)]
+			turn = Vector3(0, 0.25 * sin(PI * u * 0.5), -0.1 * sin(PI * u * 0.5))
+			local_arms = true
+			hands = [Vector3(0.14, 0.68, 0.17), Vector3(-0.14, 0.68, 0.17)]
+			pole = [Vector3(1.0, 0.5, -0.3), Vector3(-1.0, 0.5, -0.3)]
+			lean = 2.0 - 4.0 * down
+			nod = 6.0 - 12.0 * down
+		Move.FAN:  # a big black fan cracked open over the head
+			hips = Vector3(half * 0.1, 0.95 - 0.05 * down, 0)
+			feet = [Vector3(0.17, 0.105 + 0.08 * other, 0.0), Vector3(-0.17, 0.105 + 0.08 * up, 0.0)]
+			turn = Vector3(0, half * 0.2, 0)
+			hands = [Vector3(0.36 + 0.07 * sin(TAU * u), 1.74, -0.22), Vector3(-0.32, 1.2 + 0.1 * half, -0.24)]
+		Move.PHONE:
+			hips.y = 0.975 - 0.02 * down
+			lean = -2.0
+			nod = 4.0
+			turn.y = 0.0
+			hands = [Vector3(0.16, 1.795, -0.31), Vector3(-0.25, 1.05, -0.2)]
+		Move.STILL:
+			hips = Vector3(0, 0.975, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			hands = [Vector3(0.27, 0.84, -0.03), Vector3(-0.27, 0.84, -0.03)]
+		Move.DJ:
+			hips.y = 0.965 - 0.06 * down
+			lean = -9.0 - 4.0 * down
+			nod = 2.0 - 15.0 * down
+			feet[free].y += 0.07 * arc
+			var wave := smoothstep(-0.72, 0.72, -sin(bar))
+			hands = [Vector3(0.46, 1.13, -0.42).lerp(Vector3(0.34, 1.84 - 0.08 * down, -0.2), wave),
+					Vector3(-0.18 + 0.08 * half, 1.14 + 0.03 * half, -0.46)]
+			pole[0] = Vector3(0.85, -0.6, 0.2)
+		Move.CARRY:
+			hips = Vector3(0, 0.965 - 0.04 * down, 0)
+			turn = Vector3.ZERO
+			lean = 0.0
+			nod = 0.0
+			feet = [Vector3(0.18, 0.105 + 0.05 * up, 0.0), Vector3(-0.18, 0.105 + 0.05 * other, 0.0)]
+			hands = [Vector3(0.2, 1.3, -0.3), Vector3(-0.2, 1.3, -0.3)]
+		Move.SIT:  # on somebody's shoulders: the origin is the seat
+			hips = Vector3(0, 0.1 - 0.04 * down, 0.04)
+			feet = [Vector3(0.17, -0.36 - 0.04 * down, -0.26), Vector3(-0.17, -0.36 - 0.04 * down, -0.26)]
+			pitch = [0.4, 0.4]
+			turn = Vector3(0, half * 0.25, 0.1 * half)
+			hands = [Vector3(0.34, 0.918 - 0.248 * (1.0 - down), -0.2), _snap([Vector3(-0.3, 0.86, -0.28), Vector3(-0.55, 0.9, -0.1), Vector3(-0.14, 0.72, -0.35), Vector3(-0.55, 0.9, -0.1)], u)]
+			pole = [Vector3(1.0, 0.0, -0.4), Vector3(-1.0, 0.0, -0.4)]
+			lean = 4.0
+			nod = 4.0 - 8.0 * down
+		Move.REST:  # on a crate, elbows on the knees
+			hips = Vector3(0, 0.52, 0.1)
+			feet = [Vector3(0.24, 0.105, -0.34), Vector3(-0.24, 0.105 + 0.04 * arc, -0.34)]
+			turn = Vector3.ZERO
+			lean = -34.0 - 2.0 * down
+			nod = 14.0 - 12.0 * down
+			hands = [Vector3(0.12, 0.72, -0.5), Vector3(-0.12, 0.72, -0.5)]
+		Move.POINT:  # hardly moves his feet: two fingers count the beat out at the loudspeakers
+			hips = Vector3(half * 0.06, 0.96 - 0.05 * down, 0)
+			feet[free].y += 0.05 * arc
+			turn = Vector3(0, half * 0.24, -half * 0.05)
+			lean = -5.0 - 5.0 * down
+			nod = -14.0 * down
+			hands = [_snap([Vector3(0.24, 1.3, -0.5), Vector3(0.3, 1.06, -0.36), Vector3(0.16, 1.32, -0.52), Vector3(0.3, 1.06, -0.36)], u),
+					_snap([Vector3(-0.3, 1.06, -0.36), Vector3(-0.24, 1.3, -0.5), Vector3(-0.3, 1.06, -0.36), Vector3(-0.16, 1.32, -0.52)], u)]
+			pole = [Vector3(0.5, -1.0, 0.3), Vector3(-0.5, -1.0, 0.3)]
+	if local_arms:
+		var torso := Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean))
+		for i in 2:
+			hands[i] = hips + torso * hands[i]
+			pole[i] = torso * pole[i]
+	return {"move": move, "u": u, "half": half, "arc": arc, "down": down, "hips": hips, "turn": turn, "lean": lean, "nod": nod,
+			"feet": feet, "pitch": pitch, "hands": hands, "pole": pole, "look": 0.0}
+
+
+## An officer's pose `n` pictures after the lamps snap on: one unbroken take, each move growing out of the one before (F,
+## 2026-12-26: "should be one video"). He looks the wrong way, the head snaps round, he stares; the first starts to nod, his
+## colleague looks at him and nods too; the knees come up on the drop, a little more on every beat, and last the arms.
+static func _cop_stance(i: int, n: int) -> Dictionary:
+	var b := n / PER_BEAT
+	var k := posmod(n + i * STEPS / 4, STEPS)
+	var pose := _stance(Move.COP_LOOK, k)
+	var late := 0.3 * i
+	for layer: Array in [[Move.COP_NOD, 2.9 + 2.2 * late, 3.35 + 2.0 * late], [Move.COP_DANCE, 3.8 + late, 4.9 + late], [Move.PUMP, 6.0 + 2.0 * late, 7.0 + 2.0 * late]]:
+		var w := smoothstep(float(layer[1]), float(layer[2]), b)
+		if w <= 0.0:
+			continue
+		var next := _stance(layer[0], k)
+		for part: String in ["hips", "turn", "lean", "nod"]:
+			pose[part] = lerp(pose[part], next[part], w)
+		for part: String in ["feet", "pitch", "hands", "pole"]:
+			for side in 2:
+				pose[part][side] = lerp(pose[part][side], next[part][side], w)
+	var look := lerpf(1.15 - 0.25 * i, 0.0, smoothstep(2.2 + 0.05 * i, 2.4 + 0.05 * i, b))
+	if i == 1:
+		look = lerpf(look, PEEK, smoothstep(3.0, 3.22, b) * (1.0 - smoothstep(3.6, 3.85, b)))
+	pose["look"] = look
+	return pose
+
 
 
 ## The river police: a yellow vest with grey bands and no word on it (F, 2026-12-26), a flat cap with a white top.
@@ -2818,9 +2857,14 @@ func _build_boat() -> void:
 	for i in DECK.size():
 		var mi := _add(grab.s)
 		mi.reparent(_boat, false)
+		_grips.append(mi)
 		mi.transform = Transform3D(Basis(Vector3.UP, _watch(i) - atan2(float(spec["boat"][0]) - float(spec["boat"][1]), 0.0)), DECK[i])
-	for m in COP_MOVES:
-		_add_kit(Kit.POLICE, m, DECK.size())
+	for i in DECK.size():
+		var row: Array[MultiMesh] = []
+		for n in COP_TAKE:
+			row.append(_multi(_mesh_of(dancer(Move.COP_DANCE, 0, Kit.POLICE, _cop_stance(i, n))), Models.material(), 1, false, true))
+			row[-1].visible_instance_count = 0
+		_kits[Vector2i(Kit.POLICE, COP_ROW + i)] = row
 
 
 ## A patrol boat of the river police, 9.4 m, its bow at -z: a dark blue hull with a yellow and white band and a grey
@@ -2939,25 +2983,14 @@ func _pose_boat(beats: float) -> void:
 		_beacon[i].visible = lit and blue == i
 	if not _boat.visible:
 		return
-	# Straight faces all through. They look the wrong way, while the whole crowd stands still; both heads snap round, they stare; the
-	# first one starts to nod, his colleague looks at him, then nods too, and on the drop both dance.
-	var b := beats - at * 4.0
+	var n := maxi(int(floor((beats - at * 4.0) * PER_BEAT + 0.001)), 0)
+	if n >= COP_TAKE:
+		n = COP_TAKE - STEPS + (n - COP_TAKE) % STEPS
 	for i in DECK.size():
 		var o := _boat.transform * DECK[i]
-		var move := Move.COP_LOOK
-		var step := posmod(int(floor(beats / BEATS * STEPS + 0.001)) + i * STEPS / 4, STEPS)
-		if b >= 6.4 + 0.6 * i:
-			move = Move.PUMP  # and in the end the arms too
-		elif b >= 4.0:
-			move = Move.COP_DANCE
-		elif b >= 3.25 + 0.5 * i:
-			move = Move.COP_NOD
-		else:
-			var head := lerpf(1.15 if i == 0 else 0.9, 0.0, smoothstep(2.25, 2.4, b))
-			if i == 1:
-				head = lerpf(head, PEEK, smoothstep(3.38, 3.5, b) * (1.0 - smoothstep(3.62, 3.74, b)))
-			step = roundi((head / LOOK_WIDE * 0.5 + 0.5) * (STEPS - 1))
-		_pose_kit(Kit.POLICE, move, step, i, Transform3D(Basis(Vector3.UP, _watch(i, o, l)), o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
+		var facing := Basis(Vector3.UP, _watch(i, o, l))
+		_grips[i].global_basis = global_basis * facing  # the rail his hand rests on
+		_pose_kit(Kit.POLICE, COP_ROW + i, n, 0, Transform3D(facing, o), (1 << LOOK_CARGO) if i == 0 else 0, Color("#16264c"))
 
 
 # --- the clock ----------------------------------------------------------------------------------
@@ -3128,8 +3161,10 @@ func _process(_dt: float) -> void:
 	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, deg_to_rad(l[5]))
 	var o := Vector3(l[1], l[2], l[3]) - Basis(Vector3.UP, yaw).z * (l[7] if l.size() > 7 else 0.0) * u
 	if l[2] < 8.0:  # down among the people somebody holds the camera
-		var still := 0.35 if _in_break(bar * 4.0) else 1.0
-		var hit := 0.0 if _in_break(bar * 4.0) else _hit(bar * 4.0, 3.0)
+		var into := bar - float(spec.get("break", 1e6))
+		var calm := smoothstep(-0.1, 0.0, into) * (1.0 - smoothstep(1.0, 1.75, into))
+		var still := 1.0 - 0.65 * calm
+		var hit := (1.0 - calm) * _hit(bar * 4.0, 3.0)
 		o += Vector3(sin(_t * 2.3) + 0.5 * sin(_t * 5.1), sin(_t * 3.1 + 1.0) + 0.4 * sin(_t * 6.3) - 0.8 * hit, 0.0) * 0.035 * still
 		look = look * Basis(Vector3.BACK, 0.012 * sin(_t * 1.9) * still) * Basis(Vector3.RIGHT, (0.006 * sin(_t * 2.7) + 0.009 * hit) * still)
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
