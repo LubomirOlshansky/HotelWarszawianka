@@ -34,6 +34,7 @@ barriertiers         smoke
 beach                local     slow
 bikeriders           quick
 blockeaves           quick
+boarrush quick
 boatrace             quick
 boot                 quick
 boot-run             smoke
@@ -102,6 +103,8 @@ drift-event          quick
 drift-free           quick
 drift-free-run       smoke     slow
 drift-quest          smokelong slow
+drift-tracks-a       quick
+drift-tracks-b       quick
 drive                roads
 drive-prebuilt       smoke     slow
 drivelog             smoke     slow
@@ -321,6 +324,7 @@ smooth               quick
 softthings           smoke
 solids               smoke
 sounds               quick
+speakerlift          quick
 spec                 quick
 spiremotion          quick
 splash               local     slow

@@ -12,6 +12,9 @@ const THINK := 12.0
 const AHEAD := 1.25
 const FIRST := 0.3
 const DT := 1.0 / 30.0
+## A pull of the handbrake lasts YANK s at most, and not sooner than every YANK_EVERY s.
+const YANK := 0.35
+const YANK_EVERY := 2.0
 const TRY := [-1.0, -0.5, 0.0, 0.5, 1.0]
 const THEN := [-0.7, 0.0, 0.7]
 
@@ -19,9 +22,12 @@ var want := 38.0
 var late := 0.0
 var shake := 0.0
 var rival: Body
+## It may pull the handbrake too (a track of hairpins wants it).
+var yanks := false
+var _yank := 0.0
 var rng := RandomNumberGenerator.new()
 var _t := 0.0
-var _next := [0.0, 1.0]
+var _next := [0.0, 1.0, false]
 var _past: Array = []
 var _ghost := Body.new()
 var _stuck := 0.0
@@ -32,6 +38,7 @@ var _back := 0.0
 func drive(body: Body, line: RefCounted, ground: Body.Ground, s: float, dt: float) -> void:
 	_t -= dt
 	_back -= dt
+	_yank -= dt
 	_stuck = _stuck + dt if body.speed() < 1.5 else 0.0
 	if _stuck > 0.9 and _back <= 0.0:  # against a wall: back off it, the wheels the other way
 		_stuck = 0.0
@@ -47,6 +54,8 @@ func drive(body: Body, line: RefCounted, ground: Body.Ground, s: float, dt: floa
 	if _t <= 0.0:
 		_t = 1.0 / THINK
 		_next = _best(body, line, ground, s)
+		if _next[2] and _yank <= 0.0:
+			_yank = YANK_EVERY
 		_next[0] = clampf(float(_next[0]) + rng.randf_range(-shake, shake), -1.0, 1.0)
 	_past.append(_next)
 	while _past.size() > 1 + int(late / dt):
@@ -54,28 +63,30 @@ func drive(body: Body, line: RefCounted, ground: Body.Ground, s: float, dt: floa
 	body.steer = _past[0][0]
 	body.gas = _past[0][1]
 	body.brake = 0.0
-	body.hand = false
+	body.hand = _past[0][2]
 
 
 func _best(body: Body, line: RefCounted, ground: Body.Ground, s: float) -> Array:
 	var best := INF
-	var out := [0.0, 1.0]
+	var out := [0.0, 1.0, false]
 	for a: float in TRY:
 		for b: float in THEN:
 			for gas: float in ([1.0] if body.speed() < 14.0 or b != 0.0 else [1.0, 0.0]):
-				var c := _cost(body, line, ground, s, a, b, gas)
-				if c < best:
-					best = c
-					out = [a, gas]
+				for hand: bool in ([false, true] if yanks and a != 0.0 and body.speed() > 11.0 and (_yank <= 0.0 or _yank > YANK_EVERY - YANK) else [false]):
+					var c := _cost(body, line, ground, s, a, b, gas, hand)
+					if c < best:
+						best = c
+						out = [a, gas, hand]
 	return out
 
 
-func _cost(body: Body, line: RefCounted, ground: Body.Ground, s: float, a: float, b: float, gas: float) -> float:
+func _cost(body: Body, line: RefCounted, ground: Body.Ground, s: float, a: float, b: float, gas: float, hand := false) -> float:
 	_ghost.copy(body)
 	var at := s
 	var cost := 0.0
 	var n := int(AHEAD / DT)
 	for i in n:
+		_ghost.hand = hand and i * DT < FIRST
 		_ghost.steer = a if i * DT < FIRST else b
 		_ghost.gas = gas if i * DT < 0.5 else 1.0
 		_ghost.step(DT)

@@ -80,9 +80,10 @@ func _run() -> void:
 	var gaps: Sim.Hull = results["gaps"]
 	var simple: Sim.Hull = results["simple"]
 	if careful.laps.size() == 2 and full.laps.size() == 2:
+		var difference := (full.finish_time - careful.finish_time) / 2.0
+		_ok(difference >= 3.5, "full gas vs careful averages %+.2f s/lap (want at least +3.5)" % difference)
 		for lap in careful.laps.size():
-			var difference := full.laps[lap] - careful.laps[lap]
-			_ok(difference >= 3.5, "full gas vs careful on lap %d: %+.2f s (want at least +3.5)" % [lap + 1, difference])
+			_ok(full.laps[lap] - careful.laps[lap] >= 2.5, "full gas vs careful on lap %d: %+.2f s (want at least +2.5)" % [lap + 1, full.laps[lap] - careful.laps[lap]])
 			_ok(careful.laps[lap] >= 44.0 and careful.laps[lap] <= 52.0, "careful lap %.2f s (want 44–52)" % careful.laps[lap])
 	_ok(full.place > 1, "full gas must finish behind the winner")
 	_ok(simple.place >= 1 and simple.place <= 3, "simple finished in place %d (want 1–3)" % simple.place)

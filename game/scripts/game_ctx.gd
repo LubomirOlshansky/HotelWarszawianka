@@ -107,6 +107,9 @@ var city_drawn: Callable
 ## (bool) -> void: a pixel-art scene of a quest is up or gone (activity.gd `play_scenes`): the game stands
 ## still under it and the city is not drawn.
 var scene_up: Callable
+## (bool) -> void: the same for a scene that is played in the 3D world itself (rave_scene.gd): the game stands still,
+## the picture is still drawn.
+var live_up: Callable
 ## The game's pause (pause_reasons.gd), set by main.gd: the two callables above are its.
 var pause: RefCounted:
 	set(value):
@@ -117,6 +120,11 @@ var pause: RefCounted:
 				value.hold(PauseReasons.SCENE)
 			else:
 				value.release(PauseReasons.SCENE)
+		live_up = func(on: bool) -> void:
+			if on:
+				value.hold(PauseReasons.LIVE)
+			else:
+				value.release(PauseReasons.LIVE)
 ## () -> int: the graphics level in use (tiers.gd LOW..; main.gd `quality`, Auto resolved): Circle
 ## Back's 3D floor is offered from High up, weaker phones keep the pixel chair race.
 var quality: Callable

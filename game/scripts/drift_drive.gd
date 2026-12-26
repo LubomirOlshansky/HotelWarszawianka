@@ -51,6 +51,8 @@ const EASE := 1.4
 const LIMIT := 90.0
 ## Still for this long with a pedal down (s): the car is put back on the track.
 const STUCK := 2.0
+## So is one that has been off the track this long (s): after a crash nobody finds the right end of it.
+const LOST := 4.0
 ## It smokes from this angle (deg), or when the wheels spin this much faster than the car (m/s); the puffs' size grows with it.
 const SMOKE_DEG := 9.0
 const SMOKE_SPIN := 4.0
@@ -90,11 +92,9 @@ var _over_t := 0.0
 func build(at: Node, track: RefCounted, layer: CanvasLayer, pt: float) -> void:
 	name = "Drive"
 	stadium = at
-	line = track
-	ground = Yard.ground(line)
 	props = Yard.Props.new()
-	props.build(line)
 	add_child(props)
+	lay(track)
 	_smoke = TyreSmoke.new()
 	_smoke.always = true
 	_smoke.room = TyreSmoke.CAP * 2  # the final's two cars
@@ -114,6 +114,13 @@ func build(at: Node, track: RefCounted, layer: CanvasLayer, pt: float) -> void:
 	pad.build(pt)
 	visible = false
 	pad.visible = false
+
+
+## Another track: what is solid on it, its boards and cones.
+func lay(track: RefCounted) -> void:
+	line = track
+	ground = Yard.ground(line)
+	props.build(line)
 
 
 ## Hrabia's car, made for the first final. True: it is new (the stadium lights it).
@@ -171,6 +178,7 @@ func start(with: Tandem = null, seconds := LIMIT) -> void:
 		duel.ground = ground
 	if bot != null:
 		bot.rival = duel.him if duel != null else null
+		bot.yanks = line.by_hand()
 	props.reset()
 	pad.hide_result()
 	pad.let_go()  # a finger still down from the last run is not this one's
@@ -269,6 +277,9 @@ func _say(said: String) -> void:
 		"swing":
 			pad.flash("flick")
 			stadium.hud.cue("step")
+		"yank":
+			pad.flash("yank")
+			stadium.hud.cue("step")
 		"zona", "klip":
 			pad.flash(what)
 			stadium.hud.cue("ping")
@@ -292,12 +303,13 @@ func _say(said: String) -> void:
 	stadium._log("drive: %s at %.0f m, %.0f km/h, %.0f°" % [said, points.s, body.speed() * 3.6, rad_to_deg(body.angle())])
 
 
-## A car that can't get out by itself goes back on the track, facing along it.
+## A car that can't get out by itself, or lost the track in a run that counts, goes back on it, facing along it.
 func _put_back(dt: float) -> void:
 	_stuck = _stuck + dt if body.speed() < 1.0 and (body.gas > 0.0 or body.brake > 0.0) and clock > 1.0 else 0.0
-	if _stuck < STUCK:
+	if _stuck < STUCK and not (points.away > LOST and pad.scored):
 		return
 	_stuck = 0.0
+	points.away = 0.0
 	body.place(line.at(points.s), line.yaw_at(points.s))
 	_yaw = body.yaw
 	_place(car)
@@ -322,7 +334,7 @@ func finish() -> void:
 	stadium.run_over(roundi(points.total), points.finished)
 
 
-## The run's card for the practice: the points, the best angle, the longest slide, the swings, the best run.
+## The run's numbers on its card: the points, the best angle, the longest slide, the swings, the best run.
 func report(sum: int, best: int, fresh: bool) -> String:
 	return "%s · %s\n\n%s  %d°\n%s  %d m\n%s  %d\n\n%s  %s" % [DriftUi.w("run"), DriftUi.num(sum), DriftUi.w("top_angle"), roundi(points.best_angle),
 			DriftUi.w("longest"), roundi(points.longest), DriftUi.w("swings"), points.swings, DriftUi.w("record" if fresh else "best"), DriftUi.num(best)]
@@ -341,6 +353,7 @@ func frame(dt: float) -> void:
 	pad.points = roundi(points.total)
 	pad.waiting = roundi(points.pile)
 	pad.mult = points.mult
+	pad.fuse = points.fuse
 	pad.near_him = duel != null and duel.close and duel.run == 1
 	pad.clock = clock
 	_shake = maxf(0.0, _shake - dt * 3.0)

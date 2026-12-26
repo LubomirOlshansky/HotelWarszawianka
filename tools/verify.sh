@@ -252,7 +252,9 @@
 # Bokiem na Narodowym (2026-11-27; the steered car since 2026-12-26, docs/plans/2026-12-26-drift-rebuild.md): `drift` runs
 # game/tools/check_drift.gd: the line (L) and the stadium round it (V: the bowl, the crowd, the words, the budget).
 # `drift-free` runs game/tools/check_drift_free.gd: the car (the feel as ranges, the walls, the points, the thumbs, a
-# visit), ~25 s; `drift-free-run` (full set only) drives a practice lap in the whole game (--drift=free:bot, the prebuilt
+# visit), a few seconds; `drift-tracks-a` and `-b` run it with --tracks= on two tracks each: random driving, laps with a
+# person's delay, every star reachable, none for driving blind, the handbrake needed on Agrafka, ~1 to 2 min a step.
+# `drift-free-run` (full set only) drives a practice lap in the whole game (--drift=free:bot, the prebuilt
 # city) and waits for its `drift: run over` line.
 # `drift-event` runs game/tools/check_drift_event.gd: the final's tandem (T: Hrabia's recorded laps, waiting, not driving
 # into you, touches, PREZENT!, the finals by skill), the cut (Q) and the event on stand-ins (E1-E7: the gate, the call and
@@ -307,6 +309,8 @@
 # rope that lowers the load over a mission's ring only, with the real helicopter; no map.
 # The flying cow (2026-12-23): `cowlift` runs game/tools/check_cow_lift.gd: the words, the pay, the beach and
 # the bar's kerb lane, and whole flights of the run on the fakes; centrum.json only (CI too).
+# Loudspeakers for the rave (2026-12-26): `speakerlift` runs game/tools/check_speaker_lift.gd: the words, the pay, both places,
+# whole flights on the fakes with the music and its bass, and the police scene to its end, tapped, skipped and left alone.
 # The late striker (2026-12-23): `strikerlift` runs game/tools/check_striker_lift.gd: the words and their lengths, the
 # clock and the pay, the sofa's place on the club's deck, the match laid along the stadium, and whole flights.
 # City-life satire #1, loud cars (2026-11-02): `loud` runs game/tools/check_loud_cars.gd: the taxis'
@@ -407,6 +411,7 @@
 # (tools/race_bench.sh --write; the full matrix, ~4 min: tools/race_bench.sh), one recorded as
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
+# `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
@@ -2339,6 +2344,8 @@ for s in $want; do
 		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-free) check drift-free '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd ;;
+		drift-tracks-a) check drift-tracks-a '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd -- --tracks=patelnia,osemka ;;
+		drift-tracks-b) check drift-tracks-b '^check_drift_free:' --fixed-fps 60 --script res://tools/check_drift_free.gd -- --tracks=agrafka,wisla ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Do świtu: the vampire game in Smoła, its track, look and words, and the club round it.
 		dawn) check dawn '^check_dawn:' --script res://tools/check_dawn.gd ;;
@@ -2349,6 +2356,7 @@ for s in $want; do
 		# game waits under them and comes back, a tap skips, a pedal held into one lets go.
 		pixelscenes) check pixelscenes '^check_pixel_scenes:' --script res://tools/check_pixel_scenes.gd -- --nosave ;;
 		cowlift) check cowlift '^check_cow_lift:' --script res://tools/check_cow_lift.gd -- --nosave ;;
+		speakerlift) check speakerlift '^check_speaker_lift:' --script res://tools/check_speaker_lift.gd -- --nosave ;;
 		strikerlift) check strikerlift '^check_striker_lift:' --script res://tools/check_striker_lift.gd -- --nosave ;;
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;
 		# The car <-> helicopter switch stays quick (take-off, landing times, soft touch).
@@ -2443,6 +2451,7 @@ for s in $want; do
 		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
+		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.

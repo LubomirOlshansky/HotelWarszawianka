@@ -58,20 +58,20 @@ const RACE_LINES := ["meet", "boat", "bokiem"]
 ## The friends' questlines flown with something on the rope: their rows stand under HELIKOPTER, not ZNAJOMI
 ## (`_heli_lines`), so the tab comes with the first of them open. A new one joins with its id here (F 2026-12-23:
 ## every new mission has its category and its place in the menu).
-const HELI_LINES := ["striker", "cow"]
+const HELI_LINES := ["speakers", "striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order among equals (quest_appeal.gd stars go first), and the wallet.gd `jobs` key that counts each ("" none).
-const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs", "closed_race", "rally", "bus_tour"]
+const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs", "closed_race", "rally", "bus_tour", "boar_rush"]
 ## The side jobs' rows that stand under RACES instead.
 const RACE_ROWS := ["job_chairs", "job_closed_race", "job_rally"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
 		# Astra bug hunt 2026-12-07 A19: saved trend payouts do not identify the job played.
-		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": "", "closed_race": "", "rally": "", "bus_tour": "bus_tour"}
+		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": "", "closed_race": "", "rally": "", "bus_tour": "bus_tour", "boar_rush": "boar_rush"}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift", "wedding": "wedding"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "speakers": "speaker_lift", "striker": "striker_lift", "wedding": "wedding"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -92,9 +92,9 @@ const RUN_REPLAY := 2
 ## The side questlines that save their stage (wedding.gd): a run cut short by a closed app goes on from there.
 const RESUMING := ["wedding"]
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
-		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair", "closed_race": "rivals", "rally": "rivals", "bus_tour": "bus",
+		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair", "closed_race": "rivals", "rally": "rivals", "bus_tour": "bus", "boar_rush": "boar",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "wedding": "wedding", "kawa": "coffee", "padel": "padel", "palety": "padel",
-		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
+		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "speakers": "rave", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 const GOLD := Color("#ffd23f")
@@ -102,7 +102,7 @@ const GOLD := Color("#ffd23f")
 ## mini-games"): the small mark on its QUESTS icon and on its pin on the full map (MapIcons MODE_*).
 ## By questline id or job row id. Driven ones carry no mark (F's pick 2026-12-23), so anything not
 ## here has none. A new helicopter mission, boat or mini-game adds its id here.
-const MODES := {"cow": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
+const MODES := {"cow": "heli", "speakers": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
 		"job_cassette": "heli", "boat": "boat", "chairs": "game", "job_chairs": "game", "padel": "game", "palety": "game"}
 ## Tabs whose rows are not missions, so they carry no mark.
 const UNMARKED_TABS := ["collection", "steps"]

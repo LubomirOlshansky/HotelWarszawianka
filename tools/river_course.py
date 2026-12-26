@@ -40,7 +40,7 @@ FRAMES = {
 # Scratch survey in build/codex/river/cps.py, refined against the hulls and pier groups.
 QUAY = [
     (793.1, -502.1), (768.5, -535.4), (738.2, -580.9), (713.7, -629.6),
-    (668, -668), (633.7, -697.3), (613.7, -739.9), (607, -763),
+    (669.9, -670.3), (638.7, -703.5), (614.9, -740.4), (607, -763),
     (600, -790), (577, -809), (520.6, -833.1), (490.4, -866.5),
     (457.6, -897.1), (433.2, -936.6), (392.7, -951.3), (367.7, -980.2),
 ]
@@ -133,6 +133,16 @@ def hulls(city):
         centre = add(add((0, 0), u, min(ux) + hu), v, min(vx) + hv)
         candidates.append((hu * hv, box("Kaskadka", "centrum.json Kaskada / landmarks/river.gd BARGE_STYLE", centre, u, hu, hv)))
     result.append(min(candidates)[1])
+    # The water station's landing stage (landmarks/river.gd _build_dworzec_wodny) is mapped as a
+    # building, but its deck stands in the river beside the lane, so the water must stay under it.
+    ring = points(next(row["p"] for row in city["buildings"] if row.get("name") == "Dworzec Wodny"))
+    u = unit(sub(ring[0], ring[-1]))
+    v = right(u)
+    ux = [dot(p, u) for p in ring]
+    vx = [dot(p, v) for p in ring]
+    hu, hv = (max(ux) - min(ux)) / 2, (max(vx) - min(vx)) / 2
+    centre = add(add((0, 0), u, min(ux) + hu), v, min(vx) + hv)
+    result.append(box("Dworzec Wodny", "centrum.json building / landmarks/river.gd", centre, u, hu, hv))
     for name, key, along, across, hu, hv in SYRENKA:
         origin, u, v = FRAMES[key]
         result.append(box(name, "landmarks/river.gd _bs_boats", add(add(origin, u, along), v, across), u, hu, hv))

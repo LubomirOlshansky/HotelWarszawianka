@@ -18,8 +18,11 @@ const CLOSE := 25.0
 const HOME := 200.0
 const PACE_ADJUST := 0.12
 const CLEAN_TURN_EXIT := 15.0
-const HARD_BOOM_CUT := 0.45
+const HARD_BOOM_CUT := 0.5
 const RECOVERY_LIMIT := 25.0
+const ROOM_BESIDE := 3.2
+const ROOM_BEHIND := 8.0
+const ROOM_AHEAD := 7.0
 const ARCH_HEADROOM := 5.5
 const ARCH_RUN := 1.2
 ## Local fore/aft centres and radii follow each model's beam and transom.
@@ -298,7 +301,7 @@ func _rival_pace(hull: Hull) -> float:
 			var wake_room := clampf((23.0 - gap) / 23.0, -1.0, 1.0)
 			return base * (1.0 + PACE_ADJUST * wake_room * plane * home * chase)
 	if hull.kind == 3:
-		return base * (1.0 - PACE_ADJUST * clampf((gap + 19.0) / 29.0, -1.0, 1.0) * home)
+		return base * (1.0 - PACE_ADJUST * clampf((gap + 15.0) / 29.0, -1.0, 1.0) * home)
 	if hull.kind == 2:
 		var dart := -5.0 + 9.0 * sin(hull.s * 0.019)
 		var room := clampf((dart - gap) / 38.0, -1.0, 1.0)
@@ -764,6 +767,8 @@ func pilot(hull: Hull, style: String, pace := 1.0) -> Vector3:
 			var distance := absf(wrapf(aim_s - (float(bend[0]) + float(bend[1])) * 0.5, -length * 0.5, length * 0.5))
 			var weight := 1.0 - smoothstep(18.0, 57.0, distance)
 			target_offset = lerpf(target_offset, bend_line, weight)
+	if hull.kind > 0:
+		target_offset = _give_room(hull, target_offset)
 	var aim := (point(aim_s, target_offset) - hull.pos).normalized()
 	var error := wrapf(angle(aim) - hull.yaw, -PI, PI)
 	var steer := clampf(error * (1.45 if beginner else 3.4), -1.0, 1.0)
@@ -803,6 +808,24 @@ func pilot(hull: Hull, style: String, pace := 1.0) -> Vector3:
 		hull.reaction_queue[slot] = controls
 		return delayed
 	return controls
+
+
+## A rival alongside or just behind the player keeps a boat's width away, on the side it is already
+## on, so a duel is door to door but nobody gets shoved into the boom.
+func _give_room(hull: Hull, line: float) -> float:
+	var player := boats[0]
+	var gap := hull.progress - player.progress
+	if gap < -ROOM_BEHIND or gap > ROOM_AHEAD or player.finish_time > 0.0:
+		return line
+	# In a hairpin every boat needs its own line, or the inside one is sent into the boom.
+	for bend: Array in data["hairpins"]:
+		if hull.s > float(bend[0]) - 40.0 and hull.s < float(bend[1]):
+			return line
+	var side := 1.0 if hull.offset >= player.offset else -1.0
+	var width := widths(hull.s)
+	var clear := player.offset + side * ROOM_BESIDE
+	clear = clampf(clear, maxf(2.5 - width.x, -7.0), minf(width.y - 2.5, 7.0))
+	return maxf(line, clear) if side > 0.0 else minf(line, clear)
 
 
 func _pilot_boost(hull: Hull, input: Vector3) -> bool:

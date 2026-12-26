@@ -1040,10 +1040,10 @@ func _police_boat_flag(expected: bool) -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var rhs := source.get_slice("police.flying = ", 1).get_slice("\n", 0).get_slice("#", 0).strip_edges()
 	var flag := Expression.new()
-	if flag.parse(rhs, ["flying", "boat_race", "boating"]) != OK:
+	if flag.parse(rhs, ["flying", "boat_race", "venues"]) != OK:
 		_fail("B-09 could not read Main's police flag")
 		return
-	var ignored: Variant = flag.execute([false, _r, _r.busy()])
+	var ignored: Variant = flag.execute([false, _r, preload("res://scripts/venues.gd").new()])
 	_ok(not flag.has_execute_failed() and ignored == expected,
 			"B-09 police ignore the player on the drive to the pontoon (flag %s, want %s)" % [ignored, expected])
 
