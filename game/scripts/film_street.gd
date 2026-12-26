@@ -32,7 +32,7 @@ const SETTLE_NEAR := 10
 const NEAR := 150.0
 ## Lawns by night: the game's fresh green, tuned for the view from above, glows under the lamps at a car's height.
 ## [ground.gdshader's own line, the film's].
-const LAWN: Array[Array] = [["const vec3 GRASS_TINT = vec3(0.86, 1.0, 1.2);", "const vec3 GRASS_TINT = vec3(0.42, 0.42, 0.5);"],
+const LAWN: Array[Array] = [["const vec3 GRASS_TINT = vec3(0.86, 1.0, 1.2);", "const vec3 GRASS_TINT = vec3(0.34, 0.34, 0.4);"],
 		["const float GRASS_CHROMA = 0.88;", "const float GRASS_CHROMA = 0.5;"]]
 
 var _main: Node

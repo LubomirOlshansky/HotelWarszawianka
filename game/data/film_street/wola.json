@@ -1,59 +1,9 @@
 {
- "_note": "The Drive reel's night in Wola: Prosta from Rondo ONZ to Rondo Daszynskiego and Jana Pawla II north of ONZ.",
- "include": [
-  "wola_prosta",
-  "wola_rondo"
- ],
- "clear": [
-  {
-   "line": [
-    [
-     -1800,
-     95
-    ],
-    [
-     -1983,
-     160
-    ],
-    [
-     -2148,
-     232
-    ],
-    [
-     -2365,
-     298
-    ],
-    [
-     -2548,
-     360
-    ],
-    [
-     -2640,
-     395
-    ],
-    [
-     -2740,
-     430
-    ]
-   ],
-   "reach": 34
-  },
-  {
-   "line": [
-    [
-     -1752,
-     98
-    ],
-    [
-     -1795,
-     -80
-    ],
-    [
-     -1850,
-     -280
-    ]
-   ],
-   "reach": 36
-  }
- ]
+	"_note": "The Drive reel's night in Wola: Prosta from Rondo ONZ to Rondo Daszynskiego and Jana Pawla II north of ONZ.",
+	"include": ["wola_prosta", "wola_rondo"],
+	"clear": [
+		{"line": [[-1800, 95], [-1983, 160], [-2148, 232], [-2365, 298], [-2548, 360], [-2640, 395], [-2740, 430]], "reach": 55},
+		{"line": [[-1752, 98], [-1795, -80], [-1850, -280]], "reach": 36},
+		{"line": [[-2738, 500], [-2726, 508]], "reach": 10}
+	]
 }
