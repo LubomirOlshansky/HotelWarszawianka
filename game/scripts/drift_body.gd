@@ -285,7 +285,7 @@ class Ground:
 	var posts: Array = []
 	var grass: Array = []
 
-	## The wall along `path` (closed here), `thick(point)` m deep on its inside (the tyre stacks).
+	## The wall along `path` (closed here), `thick(inward normal)` m deep on its inside (the tyre stacks).
 	func fence(path: PackedVector2Array, thick := Callable()) -> void:
 		var mid := Vector2.ZERO
 		for p in path:
@@ -298,9 +298,12 @@ class Ground:
 			var n := (b - a).orthogonal().normalized()
 			if n.dot(mid - a) < 0.0:
 				n = -n
+			var deep := float(thick.call(n)) if thick.is_valid() else 0.0
+			if not _in.is_empty() and _in[-1].dot(n) > 0.999999 and _thick[-1] == deep:
+				continue  # one straight wall, however many pieces it is drawn in
 			_edge.append(a)
 			_in.append(n)
-			_thick.append(float(thick.call((a + b) * 0.5)) if thick.is_valid() else 0.0)
+			_thick.append(deep)
 
 	func on_grass(p: Vector2) -> bool:
 		for g: Array in grass:

@@ -229,9 +229,9 @@ var _win_queued_at := 0.0
 const WIN_HOLD_MAX := 90.0
 var _win_free := 0.0
 var _receipt_open := false
-## The first receipt's answer is being carried out (`receipt_answer`).
-var _from_receipt := false
-## LATER on the receipt: his next call is the first the player hears of him, no "me again" (this session only).
+## Opens the map on its three missions, false when it can't (play_start.gd `first_choice`, set by main.gd).
+var choose_on_map := Callable()
+## Another mission or none was picked on that map: his next call is the first the player hears of him, no "me again" (this session only).
 var _unheard := false
 ## Kebabulo's minimap dot is up (`_porsza_dot`).
 var _dot_on := false
@@ -640,41 +640,39 @@ func first_receipt_closed() -> void:
 		_win_ring_at = _played + AFTER_WIN
 
 
-## His job on the first receipt (jobs.gd `opening_offer`; F 2026-12-26: on build 23 nobody who missed his call
-## reached minute ten, and it came ten idle seconds after the pay): {"line": [pl, en], "buttons", "life"}, or {}
-## when his call isn't owed or the chapter can't start now, and then the receipt stays plain and he rings.
+## What the first receipt leads to (jobs.gd `opening_offer`; F 2026-12-26: on build 23 nobody who missed his call
+## reached minute ten): the map with three missions, his the big poster. {"quote", "line": [pl, en], "buttons",
+## "life"}, or {} when his call isn't owed or the chapter can't start now, and then the receipt stays plain and he rings.
 ## `closing`: the job whose receipt it is. The pay and the owed call are saved before this is asked.
 func receipt_offer(closing: Object) -> Dictionary:
 	if not active or not idle() or saved != Saved.NONE or _win_ring_at == INF or calls_stopped(wallet.intro) \
-			or not handoff_to.is_valid() or not handoff_ready.is_valid() or not bool(handoff_ready.call(StoryArc.TAJNY_KEY, closing)):
+			or not choose_on_map.is_valid() or not handoff_ready.is_valid() or not bool(handoff_ready.call(StoryArc.TAJNY_KEY, closing)):
 		return {}
 	_beat("receipt", "shown")
-	return {"quote": w("receipt_saved"), "line": w("receipt_loan" if lends_heli() else "receipt_job"), "life": RING_LIFE,
-			"buttons": PackedStringArray([_b("btn_take_job"), _b("btn_later")])}
+	return {"quote": w("receipt_saved"), "line": w("receipt_map"), "life": RING_LIFE, "buttons": PackedStringArray([_b("btn_choose")])}
 
 
-## The receipt's answer, once its job has ended: TAKE THE JOB (0) opens his offer with no ring, LATER (1) is the
-## LATER of his call, and a receipt that went by itself (-1) leaves him to ring as before. A start refused
-## meanwhile (a chase) uses nothing up either.
+## The receipt's end, once its job is over: its button, or a player who just stood there, opens the map
+## (`choose_on_map`). One who drove off has chosen the road: he rings ten seconds later, as he always did.
 func receipt_answer(index: int) -> void:
-	_from_receipt = true
-	match index:
-		0:
-			_beat("receipt", "take")
-			if not bool(handoff_to.call(StoryArc.TAJNY_KEY, true)):
-				_beat("receipt", "blocked")
-		1:
-			_beat("receipt", "later")
-			wallet.hold_save()
-			_unheard = true
-			_present_like_ring()
-			_due = INF
-			_clear_win_call()
-			_refused(false)
-			wallet.release_save()
-		_:
-			_beat("receipt", "expired")
-	_from_receipt = false
+	if index < 0 and car != null and car.vel.length() * 3.6 > MOVING_KMH:
+		_beat("receipt", "expired")
+	else:
+		_beat("receipt", "map" if bool(choose_on_map.call()) else "blocked")
+
+
+## That map is closed. His START has his offer up by now and used the owed call; another mission, or the map closed for
+## a free drive, is the "later" of his call: he rings once more after a while.
+func map_closed() -> void:
+	if not idle() or _win_ring_at == INF:
+		return
+	_beat("receipt", "later")
+	wallet.hold_save()
+	_unheard = true
+	_present_like_ring()
+	_due = INF
+	_clear_win_call()
+	wallet.release_save()
 
 
 ## What the ring's showing writes (story_quests.gd `_ring_shown`): presented, and his call back is armed.
@@ -717,8 +715,6 @@ func offer_step(at: String, decision: String, source: String) -> void:
 	var presenting := wallet != null and decision == "shown" and at in ["ring", "offer"]
 	if presenting:
 		wallet.hold_save()
-		if _from_receipt and at == "offer":
-			_present_like_ring()  # no ring came before this card: left unanswered, he still calls back
 	super.offer_step(at, decision, source)
 	if presenting and _offered_phase == at:
 		if at == "ring":
@@ -955,7 +951,7 @@ func _record_refusal(timed_out: bool) -> void:
 	if not timed_out and hud != null and not replay_run:
 		var l := w("in_phone")
 		hud.toast(l[0], l[1], Messages.QUEST_LINE)
-	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else ("receipt" if _from_receipt else "button"))
+	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
 
 
 func _ended() -> void:

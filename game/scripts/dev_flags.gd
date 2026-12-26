@@ -329,7 +329,8 @@ var striker_log := false
 var vipkac_flag := ""
 var vipkac_log := false
 ## Bokiem na Narodowym (drift_stadium.gd): --drift=free (straight into the practice, as the DEV page's BOKIEM),
-## --drift=free:bot (the test driver drives it), --drift=0 (none). Any of them logs the run ("drift: ...").
+## --drift=free:<track> (patelnia, osemka, agrafka, wisla: onto that track, no chooser), --drift=free:bot (the test
+## driver drives it; with a track, that one), --drift=0 (none). Any of them logs the run ("drift: ...").
 ## The side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
 ## --drift=quest:bot (the whole quest plays itself: the call, the car put at the gate, the warm-up, the
 ## qualifying and the final with the test driver, every card pressed; "drift: quest over: ..."),
