@@ -83,8 +83,8 @@ const FENCE_CELL := 16.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
 ## Coats, knitted hats and scarves: the reels so far are summer ones; a winter figure asks for its `look`.
 const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
-const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0, "tram": 3.2}
-const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
+const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "line": 0.2, "bus": 3.0, "tram": 3.2}
+const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "line": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
 ## What cannot stand where something else stands: people may stand close, a car needs its own room.
 const SOLID := ["car", "bus", "bike", "tram"]
 
@@ -348,7 +348,7 @@ static func _kind(mesh: String) -> String:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling", "spray", "flash", "flood_pool"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
@@ -596,6 +596,8 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 static func _mesh(id: String) -> ArrayMesh:
 	if id in MatchShow.IDS:
 		return MatchShow.mesh(id)
+	if id in MatchUltras.CAST:
+		return MatchUltras.sausages()
 	if id.begins_with("tram_"):
 		return _tram_meshes(id)[int(id.get_slice("/", 1))]
 	if id in Winter.IDS:

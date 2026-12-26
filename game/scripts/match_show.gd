@@ -25,7 +25,10 @@ const PX := 1.2
 const EAST_FROM := -48.5
 const WORD := "WARSZAWA"
 ## The seconds the turn needs to run along the stand.
-const TURN := 1.3
+const TURN := 0.9
+## Plain cards past the word: they cover the seats of the stand that spell LEGUMINA, whose last letter stuck out as one
+## more A (F 2026-12-26).
+const PAST := 7
 
 const GREEN := Color("#1f9a57")
 const DEEP := Color("#14713f")
@@ -230,7 +233,7 @@ func _on(east: bool, a: float, d: float) -> Vector3:
 
 func _pose_cards(since: float, t: float) -> void:
 	var st := _start()
-	for c in COLS:
+	for c in COLS + PAST:
 		var turned := clampf((since - TURN * c / COLS) / 0.35, 0.0, 1.0)
 		var lift := Vector3.UP * (1.8 * sin(turned * PI) + 0.25 * sin(c * 0.5 - t * 4.0))
 		for r in ROWS:
@@ -357,7 +360,7 @@ func _pose_people(since: float, t: float) -> void:
 func _pose_waved(t: float, glad: bool) -> void:
 	for i in FLAGS:
 		var north := i % 9 < 7
-		var a := 5.0 + 50.0 * _roll(i, 6.0) if north else (-7.0 + 6.0 * _roll(i, 6.0) if i % 2 == 0 else COLS + 5.0 * _roll(i, 6.0))
+		var a := 5.0 + 50.0 * _roll(i, 6.0) if north else (-7.0 + 6.0 * _roll(i, 6.0) if i % 2 == 0 else COLS + PAST + 4.0 * _roll(i, 6.0))
 		var at := _on(not north, a, 0.1 + 0.8 * _roll(i, 7.0)) - Vector3.UP * 2.0
 		var beat := t * (5.2 if glad else 3.4) + i * 2.4
 		var turn := Basis(Vector3.UP, 0.75 + 0.5 * sin(beat)) * Basis(Vector3.BACK, 0.55 * sin(beat + 0.6))
