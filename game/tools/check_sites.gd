@@ -1223,6 +1223,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var model_runs := {
 		Vector2(-1113.29, -1268.22): "dom_pod_krolami",
 		Vector2(-937.53, -1209.75): "palac_blanka",
+		# The separate courtyard ranges beside Pałac Blanka have their own measured site.
+		Vector2(-906.63, -1252.88): "senatorska_rog",
+		Vector2(-911.24, -1287.10): "senatorska_rog",
+		Vector2(-902.16, -1255.14): "senatorska_rog",
+		Vector2(-1017.65, -1656.79): "podwale_polnoc",
+		Vector2(-1014.59, -1651.40): "podwale_polnoc",
+		Vector2(-1005.91, -1573.27): "podwale_dziedziniec",
+		Vector2(-1007.98, -1573.96): "podwale_dziedziniec",
 		Vector2(-985.58, -1185.83): "jablonowskich",
 		Vector2(-2109.62, 397.06): "pod_strzelcem",
 		Vector2(-2119.50, 391.01): "instytut_pileckiego",
@@ -1240,7 +1248,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var neighbour_runs := {
 		Vector2(-1169.50, -1278.48): "dom_pod_krolami",
 		Vector2(-1090.95, -1203.32): "dom_pod_krolami",
-		Vector2(-906.63, -1252.88): "palac_blanka",
 		Vector2(-2132.61, 373.16): "pod_strzelcem",
 		Vector2(-2160.22, 388.33): "instytut_pileckiego",
 		Vector2(-2195.49, 414.79): "instytut_pileckiego",

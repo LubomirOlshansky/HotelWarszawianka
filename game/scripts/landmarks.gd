@@ -1599,6 +1599,21 @@ const INFO := {
 	"rycerska": ["Kamienice Rycerskiej",
 			"Wąskie domy stojące wzdłuż staromiejskich murów.",
 			"Narrow houses along the Old Town walls."],
+	"podwale_polnoc": ["Północne Podwale",
+			"Powojenne domy, łącznik i pasy okien.",
+			"Post-war houses, a low link and ribbon windows."],
+	"podwale_srodek": ["Kamienice przy Podwalu",
+			"Lukarny i frontony przy zakręcie w Kapitulną.",
+			"Dormers and pediments by the Kapitulna turn."],
+	"podwale_dziedziniec": ["Dziedzińce Podwala",
+			"Szkolne skrzydła i ceglane arkady.",
+			"School wings and brick arcades."],
+	"kapitulna": ["Kamienice przy Kapitulnej",
+			"Ochrowe fasady pod rzędami lukarn.",
+			"Ochre façades beneath rows of dormers."],
+	"senatorska_rog": ["Kamienice Miodowej i Senatorskiej",
+			"Narożne fasady, fronton i dach pałacowego skrzydła.",
+			"Corner façades, a pediment and a palace wing roof."],
 	"piwna_zapiecek": ["Kamienice Piwnej i Piekarskiej",
 			"Od Zapiecka po zakręt Piekarskiej.",
 			"From Zapiecek to the bend in Piekarska."],
@@ -3722,6 +3737,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
 			"kanonia_polnoc", "kanonia_wschod", "jezuicka", "brzozowa_skarpa", "brzozowa_ogrody",\
 			"dunaj_waski", "dunaj_szeroki", "nowomiejska_zachod", "nowomiejska_wschod", "krzywe_kolo", "rycerska",\
+			"podwale_polnoc", "podwale_srodek", "podwale_dziedziniec", "kapitulna", "senatorska_rog",\
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
 			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
 			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":

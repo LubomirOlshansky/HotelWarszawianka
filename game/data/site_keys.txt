@@ -644,6 +644,7 @@ kancelaria_senatu
 kancelaria_wum
 kanonia_polnoc
 kanonia_wschod
+kapitulna
 karmelici
 karowa18a
 karowa_14_16
@@ -1280,6 +1281,9 @@ pod_gryfami
 pod_karczochem
 pod_sowami
 pod_strzelcem
+podwale_dziedziniec
+podwale_polnoc
+podwale_srodek
 pokorna2
 polin
 politechnika
@@ -1389,6 +1393,7 @@ schodki_wisla
 sejm
 sejm_fr_front_wing
 senator
+senatorska_rog
 sf_dobra_12663
 sf_dobra_12814
 sf_dobra_1345
