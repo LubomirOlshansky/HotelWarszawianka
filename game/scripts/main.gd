@@ -201,6 +201,7 @@ const Garage := preload("res://scripts/garage.gd")
 const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
+const BlockSwap := preload("res://scripts/block_swap.gd")
 const Hints := preload("res://scripts/hints.gd")
 const StuckOffer := preload("res://scripts/stuck_offer.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
@@ -860,6 +861,7 @@ func _ready() -> void:
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
+	await eyes.prepare(map, fcam.eyed())
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -879,7 +881,7 @@ func _ready() -> void:
 		title.new_game.connect(_on_new_game)
 		title.can_resume = (wallet.has_progress() and wallet.persistent and not wallet.newer) or flags.title_choice in ["ask", "new"] or not flags.resume_flag.is_empty()
 		title.resume_line = _resume_line()
-		title.auto_go = _new_game_pending
+		title.auto_go = _new_game_pending or BlockSwap.auto_go()
 		_new_game_pending = false
 		# The loading fix: "tap to drive" once the sectors round the start are in (_title_frame).
 		_title_wait_t = Time.get_ticks_msec()
@@ -1070,7 +1072,7 @@ func _resume_start() -> void:
 	_remember_on = flags.show_title and wallet.persistent and not wallet.newer
 	if not flags.resume_flag.is_empty():
 		wallet.session = {"x": flags.resume_flag[0].x, "z": flags.resume_flag[0].z, "yaw": flags.resume_flag[1], "tunnel": 0, "at": 0}
-	if not flags.show_title or start_at != Vector3.INF:
+	if BlockSwap.resume(self) or not flags.show_title or start_at != Vector3.INF:
 		return
 	var spot := wallet.resume_spot()
 	if spot.is_empty():
@@ -2215,9 +2217,11 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 ## A held manual choice starts at its own budget.
 func _set_quality(choice: int, save_now := true) -> void:
 	var continuing := _started and (choice == Tiers.LOW or (quality_choice == Tiers.AUTO and choice == Tiers.AUTO))
-	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
+	var picked := choice != quality_choice
+	quality_choice = clampi(choice, Tiers.AUTO, Tiers.BLOCKS)
+	if _started and picked and BlockSwap.picked(self, save_now): return
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
-	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	quality = Tiers.drawn(quality_choice, auto_quality)
 	Tiers.level = quality
 	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
@@ -2242,7 +2246,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	if wellness != null:
 		wellness.amount = _crowd_scale()
 	if life != null:
-		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
+		life.amount = float(flags.life_flag) * Tiers.people(quality)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
 	_apply_experimental()
@@ -2926,12 +2930,12 @@ func _build_play_stats() -> void:
 	play_stats = PlayStats.new(_stats_launch)
 	add_child(play_stats)
 	settings.stats = play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
-			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
+			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.name_of(quality),
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:
@@ -3773,7 +3777,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	life.wallet = wallet
 	life.hud = hud
 	life.car = car
-	life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
+	life.amount = float(flags.life_flag) * Tiers.people(quality)
 	life.dogs_log = flags.dogs_log
 	life.trend_log = flags.trend_log
 	life.life_log = flags.life_log
@@ -3953,9 +3957,9 @@ func _life_start() -> void:
 			print("trend job: --trend-job=%d: no request (the slot is on day %d)" % [flags.trend_job_flag, int(life.slots_now[i]["day"])])
 
 
-## --crowd= × the Low tier's half.
+## --crowd= × the level's share.
 func _crowd_scale() -> float:
-	return float(flags.crowd_flag) * (0.5 if quality == Tiers.LOW else 1.0)
+	return float(flags.crowd_flag) * Tiers.people(quality)
 
 
 ## The crowds' calendar: Live or not, the month and date, the look, rain, and the sunset's hour
@@ -4502,7 +4506,7 @@ func _load_settings() -> void:
 	print(MacMode.describe())
 	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
-	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	BlockSwap.launch(self)
 	Models._set_road_detail(quality >= Tiers.HIGH)
 	_keep.launch(self)
 	Tiers.full_image = settings.image_full
@@ -5127,7 +5131,7 @@ func _close_full_map() -> void:
 ## What the settings panel shows (loop 2e: also the camera, time of day, weather, style, VHS).
 func _settings_state() -> Dictionary:
 	# Loop G1: the panel's quality row is Auto, then Low..Ultra, Experimental (the choice + 1).
-	var auto_name: String = Tiers.NAMES[auto_quality]
+	var auto_name: String = Tiers.name_of(auto_quality)
 	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": quality_choice + 1, "image": int(settings.image_full),
 			"auto": auto_name,
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),

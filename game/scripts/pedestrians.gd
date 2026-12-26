@@ -158,6 +158,8 @@ var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
 var _mm: MultiMesh
+## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`): 143 slots, about 40 people.
+var _order := PackedInt32Array()
 var _mmi: MultiMeshInstance3D
 ## The people's umbrellas (+1 draw call while it rains).
 var _umb: MultiMeshInstance3D
@@ -959,10 +961,12 @@ func _process(dt: float) -> void:
 		_buf.append_array(_guest_buf)
 		_buf.append_array(_stop_buf)
 		_buf.append_array(_scene_buf)
-	InstanceBuffers.send(_mm.get_rid(), _buf)
+	var drawn := InstanceBuffers.living(_buf, _order)
+	InstanceBuffers.send(_mm.get_rid(), drawn)
+	_mm.visible_instance_count = _order.size()
 	var wet := weather != null and bool(weather.raining())
 	if wet:
-		Models.rain_sync(_umb, _mmi, true, _buf)
+		Models.rain_sync(_umb, _mmi, true, drawn)
 	elif _umb.visible:
 		Models.rain_sync(_umb, _mmi, false)
 	last_usec = Time.get_ticks_usec() - t0

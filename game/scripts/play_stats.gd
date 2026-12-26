@@ -431,7 +431,7 @@ func choice_name() -> String:
 	if settings == null:
 		return ""
 	var q := int(settings.quality)
-	return "auto" if q == Tiers.AUTO else slug(Tiers.NAMES[q]) if q >= 0 and q < Tiers.NAMES.size() else str(q)
+	return "auto" if q == Tiers.AUTO else "blocks" if q == Tiers.BLOCKS else slug(Tiers.NAMES[q]) if q >= 0 and q < Tiers.NAMES.size() else str(q)
 
 
 ## The camera views' names (follow_camera.gd VIEW_*) for `settings_now`.
