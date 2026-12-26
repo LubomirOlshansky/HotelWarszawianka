@@ -307,6 +307,8 @@
 # rope that lowers the load over a mission's ring only, with the real helicopter; no map.
 # The flying cow (2026-12-23): `cowlift` runs game/tools/check_cow_lift.gd: the words, the pay, the beach and
 # the bar's kerb lane, and whole flights of the run on the fakes; centrum.json only (CI too).
+# Loudspeakers for the rave (2026-12-26): `speakerlift` runs game/tools/check_speaker_lift.gd: the words, the pay, both places,
+# whole flights on the fakes with the music and its bass, and the police scene to its end, tapped, skipped and left alone.
 # The late striker (2026-12-23): `strikerlift` runs game/tools/check_striker_lift.gd: the words and their lengths, the
 # clock and the pay, the sofa's place on the club's deck, the match laid along the stadium, and whole flights.
 # City-life satire #1, loud cars (2026-11-02): `loud` runs game/tools/check_loud_cars.gd: the taxis'
@@ -2340,6 +2342,7 @@ for s in $want; do
 		# game waits under them and comes back, a tap skips, a pedal held into one lets go.
 		pixelscenes) check pixelscenes '^check_pixel_scenes:' --script res://tools/check_pixel_scenes.gd -- --nosave ;;
 		cowlift) check cowlift '^check_cow_lift:' --script res://tools/check_cow_lift.gd -- --nosave ;;
+		speakerlift) check speakerlift '^check_speaker_lift:' --script res://tools/check_speaker_lift.gd -- --nosave ;;
 		strikerlift) check strikerlift '^check_striker_lift:' --script res://tools/check_striker_lift.gd -- --nosave ;;
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;
 		# The car <-> helicopter switch stays quick (take-off, landing times, soft touch).

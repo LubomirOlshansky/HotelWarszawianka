@@ -9353,6 +9353,43 @@
     ["WYŻEJ ▲", "HIGHER ▲", {"only": "higher"}],
     ["TRZYMAJ", "HOLD", {"only": "hold"}]
   ],
+  "speaker_lift": [
+    ["KOLUMNY MATIEGO", "MATI'S SPEAKERS", {"only": "title"}],
+    ["Kolumny na rave", "Speakers for the rave", {"only": "name"}],
+    ["Kolega od imprez. Mieszka z kolumnami.", "Your party friend. Lives with his speakers.", {"only": "call"}],
+    ["📞 MATI", "Mati", {"only": "offer_title"}],
+    ["„Zabierzesz mnie i kolumny na rave na Pradze? Blok już zna cały set.”", "\"Fly me and my speakers to a rave in Praga? My block knows the whole set.\"", {"only": "offer_body"}],
+    ["Zawieź kolumny na rave. Grają po drodze.", "Fly speakers to a rave. They play all the way.", {"only": "blurb"}],
+    ["Leć po Matiego na Twardą", "Fly to Mati at Twarda", {"only": "hint_home"}],
+    ["Zniż się nad kolumny (▼)", "Come down over the speakers (▼)", {"only": "hint_down"}],
+    ["Weź helikopter", "Take the helicopter", {"only": "hint_heli"}],
+    ["BAS W LOCIE", "BASS IN THE AIR", {"only": "flight"}],
+    ["Leć płynnie na Pragę, za Wisłę", "Fly smoothly to Praga, over the river", {"only": "hint_drop"}],
+    ["Buja, bas znika! Leć prosto", "Swinging, the bass is gone! Fly straight", {"only": "hint_swing"}],
+    ["★ Próba dźwięku nad placem Teatralnym", "★ Sound check over Plac Teatralny", {"only": "hint_check"}],
+    ["Zawiśnij nad kręgiem. Puść ster.", "Hover over the ring. Let go.", {"only": "hint_ring"}],
+    ["Trzymaj. Lina schodzi.", "Hold. The rope is going down.", {"only": "hint_hold"}],
+    ["Trochę niżej (▼)", "A bit lower (▼)", {"only": "hint_lower"}],
+    ["Najpierw odstaw kolumny", "Set the speakers down first", {"only": "no_landing"}],
+    ["Mati wraca z kolumnami do bloku", "Mati takes the speakers back to his block", {"only": "quit"}],
+    ["CISZA!", "QUIET!", {"only": "hush"}],
+    ["Pomiń", "Skip", {"only": "skip"}],
+    ["PRZYWRÓCONO BAS", "BASS RESTORED", {"only": "done_title"}],
+    ["★ dostawa · {0} spokojny lot · {1} próba dźwięku", "★ delivered · {0} calm flight · {1} sound check", {"only": "tally"}],
+    ["+{0} zł, +{1} szacunku", "+{0} zł, +{1} respect", {"only": "paid"}]
+  ],
+  "speaker_lift_mati": [
+    ["Poszło! Sąsiedzi machają. Chyba.", "It's on! The neighbours are waving. I think.", {"only": "hook"}],
+    ["Spokojnie, bo gubimy bas.", "Easy, we're losing the bass.", {"only": "swing"}],
+    ["Bas mi uciekł za kominy!", "My bass fell behind the chimneys!", {"only": "swing"}],
+    ["Słyszysz? Chcą bis!", "Hear that? They want an encore!", {"only": "bis"}]
+  ],
+  "speaker_lift_patrol": [
+    ["Zgłoszenie z ostatniego piętra.", "A call from a top floor.", {"only": "top_floor"}],
+    ["Ktoś im tupie nad głową.", "Someone's stomping over their heads.", {"only": "over_head"}],
+    ["Lewy brzeg prosi o ciszę.", "The left bank asks for quiet.", {"only": "left_bank"}],
+    ["Prawy o bis.", "The right one, for an encore.", {"only": "right_bank"}]
+  ],
   "striker_lift": [
     ["THE WJU, na dach", "THE WJU, the roof", {"only": "title"}],
     ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
