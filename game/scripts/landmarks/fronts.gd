@@ -1566,7 +1566,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	for k: String in ["facades", "attic", "rooflights", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night"]:
+	for k: String in ["facades", "attic", "rooflights", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown"]:
 		if j.has(k):
 			look[k] = j[k]
 			look["profiled"] = true

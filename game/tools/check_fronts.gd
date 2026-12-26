@@ -204,6 +204,8 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	var holes := _holes(polys, tops, look)
 	holes.append_array(tier_walls)
 	var roofs := _roofs(polys, tops) if not look.has("setbacks") else _roofs(stepped_polys, stepped_tops)
+	if look.has("crown"):   # a set-back body over the flat top (front_profiles.gd _fp_crown)
+		top = maxf(top, float(look["crown"]["body"]["to"]))
 	var out := _out(polys, top + rise + OVER_TOP)
 	var budget := int(s.get("budget", 0))
 	print("fronts: %-22s %5d tris (budget %s)  hole %d  roof %d  out %d  zfight %d  float %d  degenerate %d  badnormal %d  plain %d" % [

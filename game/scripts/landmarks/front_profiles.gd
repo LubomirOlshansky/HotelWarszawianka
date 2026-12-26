@@ -6,6 +6,59 @@ func _build_profiled_front(site: Dictionary) -> void:
 	if look.has("night"):
 		kit_night(look["night"])
 	_mf_site(site, look.merged({"roof_seed": hash(site["key"])}, true))
+	if look.has("crown"):
+		_fp_crown(look["crown"], look)
+
+
+## A roof no eave line can give, as data over the flat top of the house: `faces` ([[x, z, height], ...]
+## round each sloping piece), a set-back `body` ({"ring", "from", "to", "glazed": how many of its first
+## edges are a ribbed glass wall}) and `lights` ([face, share along, share up, half width, half height]).
+func _fp_crown(crown: Dictionary, look: Dictionary) -> void:
+	_mode = M_STONE
+	var roof: Color = look["roof"]
+	var none := Vector2(-1, -1)
+	var faces: Array = []
+	for row: Array in crown["faces"]:
+		var points: Array[Vector3] = []
+		for c: Array in row:
+			points.append(Vector3(c[0], _g + float(c[2]), c[1]))
+		faces.append(points)
+		var n := (points[1] - points[0]).cross(points[2] - points[0]).normalized()
+		n = n if n.y > 0.0 else -n
+		for i in range(1, points.size() - 1):
+			_tri(points[0], points[i], points[i + 1], n, roof.darkened(0.05 * (faces.size() % 3)), none, none, none, -1.0)
+	var body: Dictionary = crown["body"]
+	var ring := _pts(body["ring"])
+	var low := _g + float(body["from"])
+	var high := _g + float(body["to"])
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var glazed := i < int(body["glazed"])
+		_wall(a, b, low, high, out, Color("#46535f") if glazed else look["wall"])
+		if glazed:
+			var ribs := maxi(1, roundi(a.distance_to(b) / 1.3))
+			for k in ribs:
+				var p := a.lerp(b, (k + 0.5) / ribs) + out * 0.1
+				_beam(Vector3(p.x, low, p.y), Vector3(p.x, high, p.y), 0.24, look["frame"].darkened(0.3))
+	_cap(ring, high, Color(body["roof"]))
+	_parapet(ring, high, 0.45, look["wall"])
+	for row: Array in body.get("plant", []):   # [x, z, half length, half depth, height, colour]
+		_o = Vector2(row[0], row[1])
+		_a = (ring[ring.size() - 4] - ring[ring.size() - 5]).normalized()
+		_b = Vector2(-_a.y, _a.x)
+		_lbox(0.0, 0.0, row[2], row[3], high - 0.1, high + float(row[4]), Color(row[5]))
+	for row: Array in crown["lights"]:
+		var f: Array = faces[int(row[0])]
+		var foot := (f[0] as Vector3).lerp(f[1], float(row[1]))
+		var head := (f[3] as Vector3).lerp(f[2], float(row[1]))
+		var u: Vector3 = ((f[1] as Vector3) - f[0]).normalized() * float(row[3])
+		var v := (head - foot).normalized() * float(row[4])
+		var n: Vector3 = u.cross(v).normalized()
+		n = n if n.y > 0.0 else -n
+		var at: Vector3 = foot.lerp(head, float(row[2])) + n * 0.09
+		_quad(at - u - v, at + u - v, at + u + v, at - u + v, n, Color("#8fa3b4"))
 
 
 func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
