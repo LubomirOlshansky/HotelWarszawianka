@@ -141,6 +141,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/row_235.gd` | Landmark area for the automotive school, Okopowa 55, Jasna 24 and the southern range of Krucza 6/14. Builds their shells and scheduled facades with the shared kit. |
 | `landmarks/row_236.gd` | Five landmark models from Muranów, Mirów, Śródmieście, Wola and Kamionek. Builds their surveyed shells and facades with the shared kit. |
 | `landmarks/row_237.gd` | Five whole-building landmarks from Wał Miedzeszyński to Nowowiejska. Their unnamed outlines feed the same facade mesh on the full-map and sector paths. |
+| `landmarks/miodowa_wschod.gd` | Whole-building models for the Senatorska office and four palaces on eastern Miodowa. Fits roof pitches to the survey and uses the facade kit for street and courtyard fronts. |
 | `landmarks/plac3krzyzy.gd` | St Alexander’s Church and the south island’s gilded columns and Nepomuk statue, built through the shared landmark mesh and night materials. |
 | `landmarks/radoslawa.gd` | The houses round rondo Radosława: the red-towered estate at Dzika 6, the flats at Burakowska 16, Hotel Kłopot and the red-roofed house with its ruin. Owns each house's model, roof, windows and collision. |
 | `landmarks/aleje_mid.gd` | Quiet sites of Aleje Jerozolimskie between the Rotunda and the Palm, both sides (nos. 42, 30-32, 21-33, 11/19, Krucza 51, Bracka 16), with their map outlines and the row's shared roof, yard and shop helpers. |
