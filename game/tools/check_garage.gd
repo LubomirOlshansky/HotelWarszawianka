@@ -36,6 +36,10 @@ const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const RoofLoads := preload("res://scripts/roof_loads.gd")
+const RoofTricks := preload("res://scripts/roof_tricks.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const Buses := preload("res://scripts/buses.gd")
+const Props := preload("res://scripts/props.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
@@ -112,6 +116,7 @@ func _run() -> void:
 	await _check_looks()
 	await _check_roof_loads()
 	_check_roof_fit()
+	await _check_roof_tricks()
 	if FileAccess.file_exists(SCRATCH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 	if problems.is_empty():
@@ -1519,6 +1524,9 @@ func _check_roof_fit() -> void:
 	_expect("roof: the shader parts", [RoofLoads.FIXED, RoofLoads.LIT_SIGN, RoofLoads.HERO], [Models.FIXED, Models.LIT_SIGN, Models.HERO])
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
+	var elevation := deg_to_rad(30.0)
+	var camera := Vector3(0.0, sin(elevation), cos(elevation))
+	var readable: Dictionary[String, Array] = {"roof_kebab": RoofLoads.KEBAB_FILL, "roof_sofa": RoofLoads.SOFA_CUSHIONS}
 	for item: Dictionary in Upgrades.CARS:
 		var kind := str(Models.PLAYER_BODIES[str(item["id"])])
 		if not RoofLoads.fits(kind):
@@ -1532,6 +1540,8 @@ func _check_roof_fit() -> void:
 			for wing: bool in [false, true]:
 				var where := "roof: %s%s%s" % [item["id"], " detailed" if rich else "", " with the wing" if wing else ""]
 				var body := Models.player_meshes(paint, stripe, kind, wing, rich)[0]
+				var body_vertices := body.surface_get_array_len(0)
+				var body_indices := body.surface_get_array_index_len(0)
 				var faces := body.get_faces()
 				var at: Dictionary = RoofLoads.AT[kind]
 				var foot := RoofLoads.FOOT
@@ -1553,16 +1563,241 @@ func _check_roof_fit() -> void:
 					var added := _triangles("%s %s" % [where, id], meshes) - _triangles(where, Models.player_meshes(paint, stripe, kind, wing, rich))
 					if added <= 0 or added > RoofLoads.MAX_TRIANGLES:
 						problems.append("%s: %s adds %d triangles (1 to %d)" % [where, id, added, RoofLoads.MAX_TRIANGLES])
-					var pos: PackedVector3Array = meshes[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					var surface := meshes[0].surface_get_arrays(0)
+					var pos: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 					var box := AABB(pos[pos.size() - 1], Vector3.ZERO)
-					for i in range((body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), pos.size()):
+					for i in range(body_vertices, pos.size()):
 						box = box.expand(pos[i])
-					if box.position.x < -RoofLoads.HALF_WIDTH or box.end.x > RoofLoads.HALF_WIDTH:
+					if box.position.x < -RoofLoads.LOAD_HALF_WIDTH or box.end.x > RoofLoads.LOAD_HALF_WIDTH:
 						problems.append("%s: %s is %.2f to %.2f m wide" % [where, id, box.position.x, box.end.x])
 					if box.end.y > float(at["y"]) + 1.0:
 						problems.append("%s: %s stands %.2f m over the roof" % [where, id, box.end.y - float(at["y"])])
 					if spoiler != AABB() and not at.has("foot") and box.end.z > spoiler.position.z:
 						problems.append("%s: %s reaches %.2f, into the wing at %.2f" % [where, id, box.end.z, spoiler.position.z])
+					if not readable.has(id):
+						continue
+					# HERO excludes the rack. Godot's clockwise front faces give c × b for outward area.
+					var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+					var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+					var parts: PackedVector2Array = surface[Mesh.ARRAY_TEX_UV]
+					var by_colour: Dictionary[int, float] = {}
+					var total := 0.0
+					for i in range(body_indices, indices.size(), 3):
+						var a := indices[i]
+						if parts[a].x != RoofLoads.HERO:
+							continue
+						var b := pos[indices[i + 1]] - pos[a]
+						var c := pos[indices[i + 2]] - pos[a]
+						var area := c.cross(b).dot(camera) * 0.5
+						if area <= 0.0:
+							continue
+						var colour := colours[a].to_rgba32()
+						by_colour[colour] = by_colour.get(colour, 0.0) + area
+						total += area
+					var featured := 0.0
+					for hex: String in readable[id]:
+						featured += by_colour.get(Color(hex).to_rgba32(), 0.0)
+					var share := featured / total if total > 0.0 else 0.0
+					if share < 0.25:
+						problems.append("%s: %s shows %.1f%% filling or upholstery (need 25%%)" % [where, id, share * 100.0])
+
+
+## A car for the roof tricks: its load, and what keeps a trick away.
+class TrickCar extends CharacterBody3D:
+	var roof := ""
+	var parked := false
+	var in_water := false
+	var lent := false
+
+	func borrowed() -> bool:
+		return lent
+
+
+## The HUD's context can be set (0 free roam, 1 a quest, 2 a race or a chase).
+class TrickHud extends Fakes.Hud:
+	var context := 0
+	var ringing := false
+
+	func context_now() -> int:
+		return context
+
+	func call_showing() -> bool:
+		return ringing
+
+
+class FlatMap extends Node3D:
+	func ground_height(_x: float, _z: float) -> float:
+		return 0.0
+
+
+## The loads' tricks (roof_tricks.gd): each once per cause, GAP s apart, none where it does not belong; a bus
+## stop's own line is not used up by one; and the kebab's pigeons queue, order once, and still fly off.
+func _check_roof_tricks() -> void:
+	var words := Dialogue.new()
+	root.add_child(words)
+	for row: Dictionary in Upgrades.ROOFS:
+		var id := str(row["id"])
+		_expect("roof trick: a first line for " + id, words.line("roof_tricks", "first_" + id, true).size() >= 2, true)
+		_expect("roof trick: lines for " + id, words.line("roof_tricks", id, true).size() >= 2, true)
+		_expect("roof trick: how to for " + id, words.line("garage", "trick_" + id, true).size() >= 2, true)
+	words.free()
+	var car := TrickCar.new()
+	var hud := TrickHud.new()
+	var said := Fakes.Dialogue.new()
+	said.say_words = ["…", "…"]
+	var w := _wallet()
+	var now := [Vector3.ZERO, 0.0, false, 0.0]
+	var t: Node = RoofTricks.new()
+	t.car = car
+	t.hud = hud
+	t.dialogue = said
+	t.wallet = w
+	t.vehicle = func() -> Array: return now
+	t.set_process(false)
+	for n: Node in [car, hud, said, t]:
+		root.add_child(n)
+	var tricks: Array[String] = []
+	t.tricked.connect(func(id: String) -> void: tricks.append(id))
+	var run := func(kmh: float, ahead: float, seconds: float) -> void:
+		now[1] = kmh
+		now[3] = ahead
+		for i in roundi(seconds / 0.1):
+			t._process(0.1)
+	# The tree: once per reversing, GAP apart, the clinks all played out.
+	car.roof = "roof_tree"
+	run.call(10.0, -3.0, 2.0)
+	_expect("tree: not before the car has driven", tricks, [] as Array[String])
+	run.call(20.0, 5.0, 1.0)
+	run.call(10.0, -3.0, 60.0)
+	_expect("tree: once while it reverses", [tricks, said.said], [["roof_tree"] as Array[String], ["roof_tricks:first_roof_tree"] as Array[String]])
+	_expect("tree: the rattle ends", t._rattle.size(), 0)
+	run.call(20.0, 5.0, 1.0)
+	run.call(10.0, -3.0, 1.0)
+	_expect("tree: again after GAP, its other lines", said.said[-1], "roof_tricks:roof_tree")
+	run.call(20.0, 5.0, 1.0)
+	run.call(10.0, -3.0, 1.0)
+	_expect("tree: not within GAP", tricks.size(), 2)
+	_expect("tree: kept as seen", w.keep.get(RoofTricks.SEEN, []), ["roof_tree"])
+	# Where none belongs: then the same reversing works.
+	run.call(20.0, 5.0, 45.0)
+	var gates := {"a race": func(on: bool) -> void: hud.context = 2 if on else 0, "a card": func(on: bool) -> void: hud.card = "X" if on else "",
+			"a call": func(on: bool) -> void: hud.ringing = on, "a lent car": func(on: bool) -> void: car.lent = on,
+			"a held car": func(on: bool) -> void: car.parked = on, "the air": func(on: bool) -> void: now[2] = on,
+			"a bare roof": func(on: bool) -> void: car.roof = "" if on else "roof_tree"}
+	for what: String in gates:
+		gates[what].call(true)
+		run.call(10.0, -3.0, 2.0)
+		_expect("tree: none in or with " + what, tricks.size(), 2)
+		gates[what].call(false)
+		run.call(0.0, 0.0, 0.1)
+	said.say_words = []
+	run.call(10.0, -3.0, 2.0)
+	_expect("tree: a line the budget refused is no trick", tricks.size(), 2)
+	said.say_words = ["…", "…"]
+	run.call(10.0, -3.0, 2.0)
+	_expect("tree: tried again while it reverses", tricks.size(), 3)
+	# The bus stop: the taxi sign gets the word, once; the stop's own line stays for the next.
+	tricks.clear()
+	said.forget()
+	var b: Buses = Buses.new()
+	b.dialogue = said
+	b.first_word = t.at_stop
+	var key := 0
+	while Buses.stop_people(key, 12.0) == 0:
+		key += 1
+	b.stops.append({"at": Vector2(5.0, 0.0), "key": key, "side": Vector2.UP, "e": 0, "s": 0.0})
+	b._near = [0]
+	car.roof = "roof_taxi"
+	run.call(30.0, 8.0, 45.0)
+	run.call(0.0, 0.0, 1.0)
+	b._now = 100.0
+	b._stop_bubble(Vector2.ZERO, 0.0, false, 12.0)
+	_expect("taxi: a fare at the stop", [tricks, said.said], [["roof_taxi"] as Array[String], ["roof_tricks:first_roof_taxi"] as Array[String]])
+	_expect("taxi: the stop's own line is kept", b._bubbled.is_empty(), true)
+	b._now = 200.0
+	run.call(0.0, 0.0, 60.0)
+	b._stop_bubble(Vector2.ZERO, 0.0, false, 12.0)
+	_expect("taxi: once per stop, then the stop's own line", [tricks.size(), said.said[-1].get_slice(":", 0)], [1, "bus_stop"])
+	b.free()
+	# The sofa: a standing person near, not a sitting one or one up on a roof.
+	tricks.clear()
+	said.forget()
+	var c: Crowds = Crowds.new()
+	t.crowds = c
+	car.roof = "roof_sofa"
+	for bad: Array in [[Vector3(4, 0, 0), 0.0, 1], [Vector3(4, 40, 0), 0.0, 0], [Vector3(30, 0, 0), 0.0, 0]]:
+		c.sites = [{"inst": [bad]}] as Array[Dictionary]
+		run.call(30.0, 8.0, 45.0)
+		run.call(0.0, 0.0, 2.0)
+		_expect("sofa: nobody at %s, pose %d" % [bad[0], bad[2]], tricks.size(), 0)
+	c.sites = [{"inst": [[Vector3(4, 0, 0), 0.0, 0]]}] as Array[Dictionary]
+	run.call(0.0, 0.0, 60.0)
+	_expect("sofa: a buyer, once while the car stands", tricks, ["roof_sofa"] as Array[String])
+	c.free()
+	# The kebab: the real flock on a flat square.
+	tricks.clear()
+	said.forget()
+	var map := FlatMap.new()
+	root.add_child(map)
+	var e: Eggs = Eggs.new()
+	e.map = map
+	e.wallet = w
+	e.hud = hud
+	root.add_child(e)
+	e.set_process(false)
+	for i in Eggs.PIGEONS:
+		var at := Vector3(cos(i * 1.7), 0.0, sin(i * 1.7)) * (1.0 + i * 0.17)
+		e._home.append(at)
+		e._pos.append(at)
+		e._vel.append(Vector3.ZERO)
+		e._yaw.append(0.0)
+		e._phase.append(float(i))
+	e._ground_mm = e._pigeon_mm(Props.pigeon(false))
+	e._air_mm = e._pigeon_mm(Props.pigeon(true))
+	t.eggs = e
+	car.roof = "roof_kebab"
+	car.position = Vector3(0, 0, 20)
+	await physics_frame
+	now[0] = car.position
+	var both := func(speed: float, seconds: float) -> void:
+		e.player = car.position
+		e.player_vel = Vector3(0, 0, speed)
+		now[1] = absf(speed) * 3.6
+		now[3] = -speed
+		for i in roundi(seconds / 0.05):
+			e._t += 0.05
+			e._pigeons(0.05)
+			t._process(0.05)
+	both.call(-8.0, 45.0)
+	both.call(0.0, 12.0)
+	_expect("kebab: they queue and one orders, once", [tricks, said.said], [["roof_kebab"] as Array[String], ["roof_tricks:first_roof_kebab"] as Array[String]])
+	_expect("kebab: the flock's state", e._flock, Eggs.Flock.QUEUE)
+	var out_of_line := 0
+	for i in Eggs.PIGEONS:
+		if e._pos[i].distance_to(e._line[e._place[i]]) > 0.2 or e._pos[i].z < car.position.z + 2.0:
+			out_of_line += 1
+	_expect("kebab: birds not in their place behind the car", out_of_line, 0)
+	both.call(0.0, 60.0)
+	_expect("kebab: one order while it stands", tricks.size(), 1)
+	both.call(-6.0, 0.2)
+	_expect("kebab: driving off flushes them", e._flock, Eggs.Flock.AIR)
+	both.call(0.0, 1.0)
+	_expect("kebab: not back at once", e._flock, Eggs.Flock.AIR)
+	# Taken off the roof in the middle of a queue: they go home and settle.
+	both.call(-8.0, 45.0)
+	both.call(0.0, 12.0)
+	_expect("kebab: a second queue", [tricks.size(), e._flock], [2, Eggs.Flock.QUEUE])
+	car.roof = ""
+	both.call(0.0, 30.0)
+	_expect("kebab: home when it is off the roof", e._flock, Eggs.Flock.GROUND)
+	# Too fast past them with the kebab on: they fly, as ever.
+	car.roof = "roof_kebab"
+	car.position = Vector3(0, 0, 8)
+	both.call(-10.0, 0.2)
+	_expect("kebab: a fast car still scares them", e._flock, Eggs.Flock.AIR)
+	for n: Node in [e, map, t, said, hud, car, w]:
+		n.queue_free()
+	await process_frame
 
 
 ## The highest point of `faces` over (x, z), -1 for none.

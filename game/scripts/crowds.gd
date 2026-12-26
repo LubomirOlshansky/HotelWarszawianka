@@ -3373,6 +3373,25 @@ func _office_talk(s: Dictionary, step: float, hour: float, rain: bool) -> void:
 	_say(_anchor(s, _rng.randi() % maxi(int(s["n"]), 1)), "", "office", office_tag(hour, rain), BUBBLE)
 
 
+## Where the standing person nearest to `p` within `reach` m speaks from, on screen and on its level (the
+## crowds on roofs and decks are over it); an empty Callable when there is none (roof_tricks.gd's sofa).
+func standing_by(p: Vector3, reach: float) -> Callable:
+	var best := reach
+	var who := Vector3.INF
+	for s in sites:
+		for f: Array in s["inst"]:
+			var at: Vector3 = f[0]
+			if int(f[2]) == SIT or absf(at.y - p.y) > 3.0:
+				continue
+			var d := Vector2(at.x - p.x, at.z - p.z).length()
+			if d < best:
+				best = d
+				who = at
+	if who == Vector3.INF or (on_screen.is_valid() and not on_screen.call(who, 2.0)):
+		return Callable()
+	return func() -> Vector3: return who + Vector3(0, 2.0, 0)
+
+
 ## A bubble anchor on figure `i` of site `s` (0: the bouncer at a queue).
 func _anchor(s: Dictionary, i: int) -> Callable:
 	return func() -> Vector3:
