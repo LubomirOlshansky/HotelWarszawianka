@@ -249,7 +249,7 @@ const BUDGET := {
 		# Row 204
 		"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
 		# Row 205
-		"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+		"opera_kameralna": 2232, "central_point": 2500, "igrek": 2490,
 		"kam_brenkina": 1480, "kam_trachtenberga": 825,
 		"jp2_wschod": 7600,
 		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
