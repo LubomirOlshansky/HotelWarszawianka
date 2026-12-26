@@ -295,7 +295,7 @@ def pick(rows, key, at, kind, box):
             if kind not in (row.get("k"), row.get("ty")):
                 continue
             poly = pts(row["p"])
-            if not poly or not all(in_box(p, box) for p in poly):
+            if not poly or not any(in_box(p, box) for p in poly):
                 continue
             if math.dist(at, poly[0]) <= 0.25:
                 starts.append(i)
@@ -304,7 +304,7 @@ def pick(rows, key, at, kind, box):
             if key in {"paths", "lines", "roads"} and any(seg_d(at, a, b)[0] <= 0.25 for a, b in zip(poly, poly[1:])):
                 candidates.append(i)
         candidates = starts or candidates
-    require(len(candidates) == 1, f"{key} {kind} at {at}: {'ambiguous selector' if candidates else 'no matching row wholly in the box'}")
+    require(len(candidates) == 1, f"{key} {kind} at {at}: {'ambiguous selector' if candidates else 'no matching row in the box'}")
     return candidates[0]
 
 
