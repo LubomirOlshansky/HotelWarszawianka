@@ -97,8 +97,9 @@ func build() -> void:
 	_instruments(body)
 	_bikes()
 	_carpet()
-	_long_car(body)
-	_cradle()
+	if not _filmed():  # the reel's own car and cradle move
+		_long_car(body)
+		_cradle()
 	for p: Array in PEOPLE:
 		Props.add_person(_st, _xf(p[0], p[1], p[2]), Color(p[3]), Color(p[4]))
 	_dog(_xf(101.4, 59.2, 1.6))
@@ -189,6 +190,8 @@ func _plants(ring: PackedVector2Array, y: float) -> void:
 			var at := Vector2(u + _rng.randf_range(-0.35, 0.35), v + _rng.randf_range(-0.35, 0.35))
 			var drift := sin(u * 0.55) + cos(v * 0.7 + u * 0.2)
 			var pick: Array = PLANTS[posmod(floori(drift * 2.2) + _rng.randi_range(0, 2), PLANTS.size())]
+			if _filmed("_winter"):  # no sage in December: the clumps stand dry
+				pick = [Color("#8f7f5c").lerp(Color("#6b5a44"), (pick[0] as Color).b), pick[1], pick[2]]
 			var r: float = pick[1] * _rng.randf_range(0.85, 1.15)
 			var clear := Geometry2D.is_point_in_polygon(at, ring)
 			for i in ring.size():
@@ -282,13 +285,19 @@ func _bikes() -> void:
 func _carpet() -> void:
 	var side := Vector2(-HOTEL_OUT.y, HOTEL_OUT.x)
 	var yaw := atan2(-HOTEL_OUT.y, HOTEL_OUT.x)
-	for k in 5:
+	for k in 6:
 		var p := HOTEL + side * -0.4 + HOTEL_OUT * (4.0 + 1.35 * k)
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y))
+		var y: float = map.ground_height(p.x, p.y)
+		if map.has_method("_drawn_height"):  # the drawn pavement lies over the measured ground here and cut the carpet in pieces
+			for e: float in [-0.65, 0.0, 0.65]:
+				for w: float in [-0.95, 0.95]:
+					var q := p + HOTEL_OUT * e + side * w
+					y = maxf(y, map._drawn_height(q.x, q.y))
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y, p.y))
 		_xb(_st, xf, Vector3(0, 0.05, 0), Vector3(1.35, 0.06, 2.0), Color("#b3262b"))
 		for s: float in [-1.0, 1.0]:
 			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.08, 1.0, 0.08), Color("#d8b04a"))
-			if k < 4:
+			if k < 5:
 				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.35, 0.06, 0.05), Color("#8e1f25"))
 	for s: float in [-1.0, 1.0]:
 		var p := HOTEL + side * (-0.4 + s * 2.1) + HOTEL_OUT * 4.6
@@ -361,6 +370,14 @@ func _long_car(body: StaticBody3D) -> void:
 			_xb(_st, xf, Vector3(x, 0.7, z), Vector3(0.14, 0.16, 0.34), Color("#f3ecd2") if x < 0.0 else Color("#a32222"))
 	_solid(body, xf, Vector3(6.9, 1.4, 1.9))
 	Props.add_person(_st, _xf(LONG_CAR.x + 2.6, LONG_CAR.y + 1.7, PI), Color("#23262d"), Color("#17191d"))
+
+
+## Whether a hotel reel is being filmed (still_reel.gd, `--reel=still,hotel_warszawa...`), or its version `which`.
+static func _filmed(which := "") -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--reel=still,hotel_warszawa" + which):
+			return true
+	return false
 
 
 ## The window cleaners' cradle on the tower's front, hung under the great cornice, two
