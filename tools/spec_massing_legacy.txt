@@ -76,7 +76,6 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
