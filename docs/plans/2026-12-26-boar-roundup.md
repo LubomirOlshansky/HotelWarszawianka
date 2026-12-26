@@ -109,9 +109,20 @@ Astra (gpt-6.3-astra), 26 December: "SHRINK. The first thing to prove is that co
 
 Only the phone can show: whether three at once feels good, whether the full truck reads at the normal zoom, the frame time.
 
+## An idea for later: C, "DZIKI NA LINIE" (by helicopter)
+
+F, 26 December, in dictation, read as "what about the flying ones, boars on a rope?" **Not approved, not costed in detail.**
+
+A family swam to a sandbank in the Vistula and stayed; no truck gets there. Grażyna: "Rzuć im linę. Resztę ogarną." / "Throw them a rope. They'll sort out the rest." The first boar bites the rope, the
+second bites the first one's tail, and so on: five of them, a chain. The zoo lies on the same river, so the flight is short, over the bridges. A longer chain swings more, and it must clear the railings. At the zoo Grażyna
+counts from the top: "Cztery, pięć... A ten ostatni to jamnik." / "Four, five... And the last one is a dachshund." His owner has been looking for him since the morning.
+
+Stands on `sling.gd` (the cow, the footballer). New: `sling.gd` carries one load, the chain needs several that follow each other; a load reads from the air only at about car size, so the boars are drawn bigger. Guess: 2 to 3
+agent-days. Not checked: which sandbank the map has. Moving preview: `/mnt/project-files/boar-roundup/boar-rope.mp4`.
+
 ## Not here
 
-The fountains themselves. A held junction at Wileński. Becoming a boar. The helicopter. The other ideas (the work call, the dodge game, the robot).
+The fountains themselves. A held junction at Wileński. Becoming a boar. The other ideas (the work call, the dodge game, the robot).
 
 ## Questions for F, with the default
 
