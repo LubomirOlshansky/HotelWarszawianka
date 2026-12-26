@@ -1110,15 +1110,24 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##       A true third yard entry adds simple sash frames. dress is window surround projection in m.
+##       hoods: {straight, triangular}, floor indexes for deep lintels and pediments on dressed windows.
+##       columns: {span: [left fraction, right fraction], count, radius, depth, color, round, drop}
+##       pediment: {at: fraction, width, rise, run, depth, rim, oculus}; run is the depth of its roof.
+##       shops.fixed uses widths once. shops.portals maps bay index to [half width, spring height, arched].
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
-##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
+##       Dormers take at_fractions in place of step and style pavilion for a hipped cap.
+##       attic.finish: zinc seams, tile, or worn tile; finish_pitch: [width, course depth] in m.
+##       attic.slopes overrides the sloped edges by [{at: [x,z]}]. roof_parts: [{at, color, attic}] by volume.
+##   rooflights: [{at: [x,z], groups: [count per group], width, length, gap?}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
+##       party_stack runs across the longest edge and has a projecting cap.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
