@@ -27,6 +27,8 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Settings := preload("res://scripts/settings.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 const DT := 1.0 / 60.0
 const LIMIT := 240.0
@@ -75,6 +77,16 @@ class Car extends CharacterBody3D:
 
 
 class Map extends Fakes.FlatMap:
+	## The whole map's index, and the sector the streamer builds at the moment, with none of the stage's rails.
+	var index_data := {}
+	var data := {"guards": []}
+
+	func _on_markiewicz(_line: PackedVector2Array) -> bool:
+		return false
+
+	func _pts(_flat: Array) -> PackedVector2Array:
+		return PackedVector2Array()
+
 	func drive_height(_x: float, _z: float, _near: float) -> float:
 		return 0.0
 
@@ -280,7 +292,7 @@ func _driven(row: Dictionary, grip := 0.5) -> void:
 		_expect(a.stage == Rally.Stage.RESULT, "R3 %s: the driver stands at %.0f m" % [row["id"], a.way.at])
 		_expect(past < PAST, "R3 %s: the driver is %.1f m off the road at %.0f m" % [row["id"], past, where])
 		_expect(a.hits == 0 and a.resets == 0, "R3 %s: %d barrels touched, %d ways back" % [row["id"], a.hits, a.resets])
-		_expect(_views == ([] as Array[int] if above else [int(row["view"])] as Array[int]), "R3 %s: the camera lent: %s" % [row["id"], _views])
+		_expect(_views == ([a._race_view()] as Array[int]) and a._race_view() == (Rally.FollowCamera.VIEW_NORMAL if above else int(row["view"])), "R3 %s: the camera lent: %s" % [row["id"], _views])
 		var medal: int = a.medal_of(a.total())
 		_expect(medal > 0 and medal < 4, "R3 %s: the plain driver gets no medal (%.1f s)" % [row["id"], a.total()])
 		_notes.append("%s %.1f s, %d stars, medal %d" % ["above" if above else "behind", a.race_t_home, a.stars, medal])
@@ -358,6 +370,7 @@ func _exits(row: Dictionary) -> void:
 			_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
 			_barrel_once(a, id)
 			_behind_rails(a, id)
+			_own_rails(a, id)
 			if how == "quit_race":
 				_straight_past(a, id)
 				a.resets = 0
@@ -375,9 +388,10 @@ func _exits(row: Dictionary) -> void:
 				a.finish("busted")
 			"other_view":
 				a._result(false)
+				a.settings.camera_view = Rally.FollowCamera.VIEW_HIGH  # the player drives the city from behind too
 				a.card_pressed(1)
 				_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
-				_expect(a._from_above and _views == [int(row["view"]), -1] and a.attempt_name() == "rally_%s_above" % id, "R5 %s: the other view: %s %s" % [id, _views, a.attempt_name()])
+				_expect(a._from_above and _views == [int(row["view"]), Rally.FollowCamera.VIEW_NORMAL] and a.attempt_name() == "rally_%s_above" % id, "R5 %s: the other view: %s %s" % [id, _views, a.attempt_name()])
 				a.drop(true)
 				_wallet.keep.erase(Rally.KEEP)
 			"freed":
@@ -444,11 +458,23 @@ func _parked_once(a: Node, id: String) -> void:
 	a._scene._draw_parked()
 	_expect(a._scene._bay_solids.size() == 1, "R5 %s: a parked car told of twice stands %d times" % [id, a._scene._bay_solids.size()])
 	_expect(a._scene._parked[0].visibility_range_end == 0.0, "R5 %s: the parked cars are not drawn from above" % id)
+	_expect(a._scene._parked[0].is_in_group(MapBuilder.SMALL_CASTERS) and (a._scene._parked[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON) == bool(Tiers.value(Tiers.level, "small_shadows", false)),
+			"R5 %s: the parked cars' shadows do not follow the graphics level" % id)
 	a._scene.seen_from(false)
 	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
 	a._scene.unpark()
 	for bay: Transform3D in had:
 		a._scene.park(bay)
+
+
+## The street's own rails are read from the whole map, whatever sector is being built.
+func _own_rails(a: Node, id: String) -> void:
+	var p: Vector2 = a.way.point(20.0)
+	_map.index_data = {"guards": [{"p": [p.x, p.y, p.x + 4.0, p.y]}]}
+	a._scene._find_guards()
+	_expect(a._scene._guards.size() == 2, "R5 %s: a rail of the street is missed while another sector is built" % id)
+	_map.index_data = {}
+	a._scene._find_guards()
 
 
 ## Nobody stands within reach: from each barrel's circle to each of the people round it lies a solid, and they stand in one

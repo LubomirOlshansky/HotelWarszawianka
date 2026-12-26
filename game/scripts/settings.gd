@@ -126,7 +126,7 @@ var ghost_scale := 1.0
 ## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
 ## race alone and load no 3D asset.
 var chairs_3d := true
-## The closed street races' starts on the map and in the street (the rally's too until its FOR_ALL is true; closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
+## The closed street races' starts on the map and in the street (not the rally's, which is every player's, rally.gd FOR_ALL; closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
 ## Races on the map", key "race_spots". Off: only we test them, no player meets one (F, 2026-12-24).
 var race_spots := false
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
@@ -149,6 +149,9 @@ var test_device := false
 ## story PR 2 (F: "Tajny klient ON for everyone"), saved under "tajny_on" so an older file's "tajny"
 ## off (the old default) does not keep it off.
 var tajny := true
+## F 2026-12-26: DEV → "Degustacja 2.0": the tasting at the Palm in its test version
+## (palm_tasting2_ui.gd) instead of palm_tasting_ui.gd. Off by default, key "tasting2".
+var tasting2 := false
 ## The 3D padel court beside the pixel one (padel_door.gd offers_3d), DEV → "Padel 3D": AUTO (-1, on
 ## where the graphics run at High or better, the pixel match alone on weaker phones), 0 off, 1 on.
 ## Saved as "padel_3d_mode" so the old on/off key (off by default) does not hold it off.
@@ -351,6 +354,7 @@ func load_file() -> void:
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
+	tasting2 = bool(cfg.get_value("debug", "tasting2", tasting2))
 	padel_3d = clampi(int(cfg.get_value("debug", "padel_3d_mode", 1 if bool(cfg.get_value("debug", "padel_3d", false)) else AUTO)), AUTO, 1)
 	promo_shots = PackedStringArray(cfg.get_value("debug", "promo_shots", promo_shots))
 	zone_cap = bool(cfg.get_value("game", "zone_cap", zone_cap))
@@ -446,6 +450,7 @@ func save() -> void:
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
+	cfg.set_value("debug", "tasting2", tasting2)
 	cfg.set_value("debug", "padel_3d_mode", padel_3d)
 	cfg.set_value("debug", "promo_shots", promo_shots)
 	cfg.set_value("game", "zone_cap", zone_cap)

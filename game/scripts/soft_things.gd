@@ -271,6 +271,8 @@ var _near_bays: Array = []
 var _near_rect := Rect2()
 var _near_gen := -1
 var _cars_gen := 0
+## The solid of the hard cars that stay while `keep_clear` holds the others of their sector away.
+const KEPT_BODY := "KeptClear_parked"
 ## `keep_clear`: {} or {"hits": Callable, "slots": [[MultiMesh, slot, its own transform]], "cars": Array of Parked}.
 var _cleared := {}
 
@@ -380,8 +382,8 @@ func set_soft(on: bool) -> int:
 
 ## A street without its parked cars while something else needs the ground (a rally's stage, rally.gd): none for which
 ## `hits` ((Vector2) -> bool) says yes is drawn or hit, also in a sector that comes in later and after the fences' setting is
-## turned over. With the fences hard a sector's parked cars are one solid, so all of that sector's let a car through
-## meanwhile. One at a time; `keep_clear(Callable())` puts every car back in its bay.
+## turned over. A sector's hard cars are one solid: while some of them are away, the others get one of their own
+## (KEPT_BODY). One at a time; `keep_clear(Callable())` puts every car back in its bay.
 ## `gone` ((Transform3D) -> void, optional) is told the bay of each, so that something else can stand there.
 func keep_clear(hits: Callable, gone := Callable()) -> void:
 	for slot: Array in _cleared.get("slots", []):
@@ -395,7 +397,10 @@ func keep_clear(hits: Callable, gone := Callable()) -> void:
 			(guard[0] as CollisionObject3D).collision_layer = guard[1]
 	_cleared = {}
 	for root: Node3D in _roots.values():
-		if is_instance_valid(root) and no_soft:
+		if not is_instance_valid(root):
+			continue
+		_drop_kept(root)
+		if no_soft:
 			cars_hard(root, true, Rect2())
 	if not hits.is_valid():
 		return
@@ -410,22 +415,44 @@ func _clear_root(root: Node3D) -> void:
 	var lists: Dictionary = root.get_meta(&"soft_cars", {})
 	var found := _clear_list(root, lists.get("cars", PackedFloat64Array()))
 	var guarded := _clear_list(root, lists.get("guard", PackedFloat64Array()))
-	if found and no_soft or guarded and no_soft:
-		cars_hard(root, false, Rect2())
+	_drop_kept(root)
+	var rect := _rect_of(_key_of(root), root)
+	var kept := PackedVector3Array()
+	if no_soft and (found or guarded):
+		cars_hard(root, false, rect)
+		kept.append_array(car_faces(lists, rect, "cars", _is_cleared))
 	if guarded:  # those by a landmark are one hard body in either setting
 		var guard := root.get_node_or_null(^"SoftHard_parked") as CollisionObject3D
 		if guard != null and guard.collision_layer != 0:
 			(_cleared["guards"] as Array).append([guard, guard.collision_layer])
 			guard.collision_layer = 0
+		kept.append_array(car_faces(lists, rect, "guard", _is_cleared))
+	if not kept.is_empty():
+		_parked_body(root, KEPT_BODY, kept)
 
 
-## `_clear_root` on one of its lists; whether any of its cars is away.
+func _drop_kept(root: Node3D) -> void:
+	var body := root.get_node_or_null(NodePath(KEPT_BODY))
+	if body != null:
+		root.remove_child(body)
+		body.queue_free()
+
+
+## Whether the bay at `at` is on a street kept clear now (`keep_clear`).
+func _is_cleared(at: Vector2) -> bool:
+	return not _cleared.is_empty() and bool((_cleared["hits"] as Callable).call(at))
+
+
+## `_clear_root` on one of its lists; whether any of its cars is away (also one that the next sector draws: each files the
+## faces on its own ground).
 func _clear_list(root: Node3D, list: PackedFloat64Array) -> bool:
 	var found := false
 	for o in range(0, list.size(), MapBuilder.CAR_STRIDE):
-		if list[o + 4] < 0.5 or not bool((_cleared["hits"] as Callable).call(Vector2(list[o], list[o + 1]))):
+		if not _is_cleared(Vector2(list[o], list[o + 1])):
 			continue
 		found = true
+		if list[o + 4] < 0.5:
+			continue
 		if (_cleared["gone"] as Callable).is_valid():
 			(_cleared["gone"] as Callable).call(bay_of(list, o))
 		var p: Parked = _car_of.get(car_id(list[o], list[o + 1]))
@@ -638,13 +665,15 @@ static func fences_hard(root: Node3D, hard: bool) -> int:
 
 ## Step 8a: the faces the builder files for the parked cars of `cars`' `part` (a root's "soft_cars"
 ## meta: "cars" or "guard"), at their bays, cut to the faces whose centre lies in `rect` (an empty
-## rect: all).
-static func car_faces(cars: Dictionary, rect: Rect2, part := "cars") -> PackedVector3Array:
+## rect: all). `but` ((Vector2) -> bool): not those of the bays it says yes to.
+static func car_faces(cars: Dictionary, rect: Rect2, part := "cars", but := Callable()) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if not cars.has(part):
 		return out
 	var list: PackedFloat64Array = cars[part]
 	for o in range(0, list.size(), MapBuilder.CAR_STRIDE):
+		if but.is_valid() and bool(but.call(Vector2(list[o], list[o + 1]))):
+			continue
 		var faces := MapBuilder.parked_faces(bay_of(list, o))
 		for i in range(0, faces.size() - 2, 3):
 			var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
@@ -1810,7 +1839,7 @@ func _return_car(id: String) -> void:
 	_sliding.erase(p)
 	p.state = BAY
 	p.xf = p.bay
-	p.hidden = false
+	p.hidden = _is_cleared(Vector2(p.bay.origin.x, p.bay.origin.z))  # its street may be shut: `keep_clear` brings it back
 	p.speed = 0.0
 	p.touched = -INF
 	_show(p)
