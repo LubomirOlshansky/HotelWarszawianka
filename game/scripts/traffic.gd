@@ -575,6 +575,8 @@ const PLAYER_WIDE := 1.9
 var player_long := PLAYER_LONG
 var player_wide := PLAYER_WIDE
 var car_box := CAR_BOX
+## What the player tows reaches so far behind its car (m; toilet_run.gd): who follows keeps behind that.
+var player_tow := 0.0
 
 
 func fit_player(half: Vector2) -> void:
@@ -5171,12 +5173,12 @@ func _drive(d: Driver, dt: float) -> void:
 					if al > 0.0 and pl > minf(lat, lat_to) - half and pl < maxf(lat, lat_to) + half \
 							and (al >= (player_long + d.length) * 0.5 or (absf(pl - lat) < (d.size.x + player_wide) * 0.5 - SIDE_RUB \
 							and al >= (player_long + d.length) * 0.5 - PLAYER_IN)):
-						g = al - d.length * 0.5 - d.keep_gap
+						g = maxf(al - player_tow, 0.0) - d.length * 0.5 - d.keep_gap
 				# Loop 3g-1: a chaser looks wider and keeps `keep_gap` behind (it never rams); step 6b
 				# part 2: one on its racing line, whose line may pick another lane than the player's,
 				# sees the player anywhere across its own carriageway (it never draws alongside to pass).
 				elif along > 0.0 and (absf(rel.cross(fwd)) < (4.0 if d.chase else 2.3) or (d.chase and d.line != null and _on_carriageway(d, rel))):
-					g = along - d.length * 0.5 - d.keep_gap
+					g = maxf(along - player_tow, 0.0) - d.length * 0.5 - d.keep_gap
 				if g < INF and (curve_look or _player_level_ahead(d, along)):
 					player_gap = g
 					if g < gap:
@@ -6698,7 +6700,7 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + player_wide * 0.5:
 				var al := rel.dot(way)
 				if al > -(player_long + d.length) * 0.5 - 4.0:
-					room = minf(room, al - (player_long + d.length) * 0.5)
+					room = minf(room, al - player_tow - (player_long + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
 		var off := graph.lane_offset(e, k)

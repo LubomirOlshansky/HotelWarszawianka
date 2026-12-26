@@ -1,16 +1,16 @@
 extends RefCounted
-## How six portable toilets stand in the back of an open truck: numbers only (F 2026-12-26;
+## How twelve portable toilets stand on an open trailer: numbers only (F 2026-12-26;
 ## docs/plans/2026-12-26-toilet-truck.md). Each is a damped spring that leans against the truck's push and goes over the side
 ## past FALL. There is no chance in it: the same drive gives the same result, and a player who brakes before the bend keeps
 ## them all. Drawn and brought back by toilet_crew.gd.
 
-const COUNT := 6
+const COUNT := 12
 ## The gold one, the star's: the last, and the loosest.
-const GOLD := 5
+const GOLD := 11
 ## A steady push of TIP (m/s²) times its LOOSE brings a toilet to FALL (radians), where it goes over.
 const TIP := 9.0
 const FALL := 0.42
-const LOOSE: Array[float] = [1.12, 1.02, 0.97, 1.08, 0.9, 0.86]
+const LOOSE: Array[float] = [1.55, 1.47, 1.39, 1.32, 1.25, 1.19, 1.13, 1.07, 1.01, 0.96, 0.91, 0.86]
 ## The spring that brings it upright (1/s², 1/s).
 const K := 38.0
 const C := 6.5
@@ -31,6 +31,8 @@ const CARRY := 6.0
 ## One that has just landed in its place can't go over for so long (s): its landing would begin the next fall.
 const HOLD := 2.0
 const HELD := 0.8
+## A jolt (`jolt`) dies away at this rate (m/s² each s).
+const BUMP_FADES := 22.0
 ## The spring is worked out in steps of this (s), so that the frame rate changes nothing.
 const STEP := 1.0 / 120.0
 
@@ -45,6 +47,7 @@ var _carry := Vector3.ZERO
 var _pace := 0.0
 var _rest := 0.0
 var _clock := 0.0
+var _bump := Vector3.ZERO
 
 
 func _init() -> void:
@@ -70,6 +73,12 @@ func settle() -> void:
 	_carry = Vector3.ZERO
 	_pace = 0.0
 	_rest = 0.0
+	_bump = Vector3.ZERO
+
+
+## The truck ran into something light: it bucks for a moment by `push` (as in `step`) at whatever speed.
+func jolt(push: Vector3) -> void:
+	_bump = push
 
 
 ## `push`: the truck's own acceleration in its frame (x: right, z: back; m/s²), `speed` in m/s. Returns who goes over.
@@ -82,6 +91,8 @@ func step(dt: float, push: Vector3, speed: float) -> PackedInt32Array:
 	_carry = (_carry - push * dt).limit_length(CARRY)
 	_pace = maxf(speed, _pace - FORGET * dt)
 	var want := Vector2(push.x, push.z * (BRAKE if push.z > 0.0 else PULL)) * lerpf(CRAWL, 1.0, smoothstep(SLOW.x, SLOW.y, _pace))
+	want += Vector2(_bump.x, _bump.z)
+	_bump = _bump.move_toward(Vector3.ZERO, BUMP_FADES * dt)
 	_rest += dt
 	while _rest >= STEP:
 		_rest -= STEP
