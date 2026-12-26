@@ -3854,6 +3854,10 @@
         "only": "roof_sofa_buy"
       }
     ],
+    ["Zatrzymaj się przy ludziach na przystanku.", "Stop by the people at a bus stop.", {"only": "trick_roof_taxi"}],
+    ["Wrzuć wsteczny i posłuchaj.", "Reverse and listen.", {"only": "trick_roof_tree"}],
+    ["Zatrzymaj się przy gołębiach na placu Defilad.", "Stop by the pigeons on Plac Defilad.", {"only": "trick_roof_kebab"}],
+    ["Zatrzymaj się tam, gdzie stoją ludzie.", "Stop where people are standing around.", {"only": "trick_roof_sofa"}],
     [
       "ODKŁADAM",
       "Save for it",
@@ -10260,5 +10264,19 @@
     ["Wycieczka idzie dalej pieszo. Twoje auto już stoi.", "The tour continues on foot. Your car is here.", {"only": "quit"}],
     ["Najpierw odstaw autobus.", "Park the bus first.", {"only": "no_heli"}],
     ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}]
+  ],
+  "roof_tricks": [
+    ["Na Centralny. Ale przez Radom.", "Central Station. Via Radom.", {"only": ["roof_taxi", "first_roof_taxi"]}],
+    ["Pan wolny? Bo ja się spieszę od godziny.", "You free? I've been in a hurry for an hour.", {"only": "roof_taxi"}],
+    ["Ile do Janek? A bez rozmowy?", "How much to Janki? And without the chat?", {"only": "roof_taxi"}],
+    ["Cofnij jeszcze. Do Wigilii.", "Keep backing up. Till Christmas Eve.", {"only": ["roof_tree", "first_roof_tree"]}],
+    ["Na wstecznym to już prawie kulig.", "In reverse it's nearly a sleigh ride.", {"only": "roof_tree"}],
+    ["Ostrożnie! Ta bombka jest po babci.", "Careful! That bauble was Grandma's.", {"only": "roof_tree"}],
+    ["Mieszany. I dla kolegi.", "Mixed sauce. And one for my mate.", {"only": ["roof_kebab", "first_roof_kebab"]}],
+    ["Gruby, bez cebuli. Mam dziś randkę.", "A large, no onion. I've got a date tonight.", {"only": "roof_kebab"}],
+    ["Kolejka jest! Stoję od rana.", "There's a queue! I've been here since morning.", {"only": "roof_kebab"}],
+    ["Aktualne? Czwarte piętro, bez windy.", "Still available? Fourth floor. No lift.", {"only": ["roof_sofa", "first_roof_sofa"]}],
+    ["A narożnika pan nie ma? Szkoda.", "No corner sofa? Pity.", {"only": "roof_sofa"}],
+    ["Zamienię na pralkę. Prawie nie cieknie.", "I'll swap you a washing machine. It hardly leaks.", {"only": "roof_sofa"}]
   ]
 }

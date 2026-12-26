@@ -201,6 +201,8 @@ const EVENTS := {
 	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
+	## The player set off the trick of the load on the roof (roof_tricks.gd): `id` the load.
+	"roof_trick": {"id": TYPE_STRING, "t_play_s": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -743,6 +745,9 @@ func watch(ctx: Dictionary) -> void:
 			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
 		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
 			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
+	var roof_tricks: Object = ctx.get("roof_tricks")
+	if roof_tricks != null:
+		roof_tricks.tricked.connect(func(id: String) -> void: track("roof_trick", {"id": id, "t_play_s": _play}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D

@@ -80,6 +80,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `chapter_done` | id, n, order, result, replay, duration_s, t_play_s, previously_skipped (the chapter was skipped before and is now replayed), earned (whether the win earned credit) | a chapter's run ends with a result: silver (finished) or gold (won) |
 | `discover` | kind (district/egg/napkin), id, t_play_s | exploration (napkin: a LISTA line ticked, napkin.gd) |
 | `garage` | mode (garage/mine/lot), action (visit/open/paint/upgrade/switch/take_off/goal/goal_off), id, price | workshop visit, other garage-card open, or selection with its charge in zł; a roof load (`roof_*`) put on is a `switch`, taken off a `take_off`, both free; `goal` / `goal_off` = a thing pinned to save for, or unpinned, with its full price (nothing is charged) |
+| `roof_trick` | id (`roof_taxi`, `roof_tree`, `roof_kebab`, `roof_sofa`), t_play_s | the player set off the trick of the load on the roof (from the build after 24) |
 | `heli_takeoff` | district, activity (the run going on, none for free flight), t_play_s | the helicopter's outings (build 21) |
 | `heli_landed` | t_play_s, district, spot (`roof` or `ground`), seconds (the flight's; district, spot and seconds from build 21) | the helicopter |
 | `heli_end` | how (`no_landing`: relocated, towed, swapped back without a landing), district, seconds, t_play_s | flights that ended without a landing, so landings alone don't undercount (build 21) |
