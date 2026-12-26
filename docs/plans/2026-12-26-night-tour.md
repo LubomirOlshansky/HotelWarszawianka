@@ -129,3 +129,12 @@ The ending nods to the album's title: F is told, and the words are kept out. Not
 
 - The idol's name in the game: **Burrito Hemingway**.
 - Size: answered on a card, 26 December: **part 1 first** ("The drive first"), F drives it, then decides on part 2.
+
+## Later: quests two and three (F, 26 December)
+
+F wants a line of three quests, with funny inserted scenes from the artist's lore; one of them is driving him to his concert at the National Stadium. F also said the first quest is finished first,
+so nothing here is planned or built until F has driven part 1. The game's own words only: nods, never his lines.
+
+Lore found for it (press, 2024 to 2026): at the stadium on 22 May 2026 he sang hanging above the stage after a golden rain; the stage had a tram, a bar counter and a pharmacy sign; he told the
+crowd to read ten pages a day; a reviewer couldn't hear the words for the echo; he gives no interviews; the next night he added a verse for the metro stations opened since 2015; a councillor
+proposed a street in his name, though streets normally wait until five years after a death. Sources: eska.pl, rozrywka.spidersweb.pl, ebilet.pl.
