@@ -10911,6 +10911,11 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 const SITE_FLIGHTS := {
 	# Ministerstwo Finansów, the five risers in front of the three south portals.
 	"mf": [[Vector2(-553.142, -387.467), Vector2(-535.493, -393.013), Vector2(-536.296, -395.569), Vector2(-553.945, -390.024)]],
+	# Holy Cross: the two side flights up to the terrace (landmarks/kp_krzyz.gd `_krzyz_terrace`)
+	"sw_krzyz": [
+		[Vector2(-466.52, -546.13), Vector2(-465.36, -541.96), Vector2(-462.08, -542.87), Vector2(-463.24, -547.04)],
+		[Vector2(-458.21, -517.88), Vector2(-456.43, -512.20), Vector2(-453.19, -513.22), Vector2(-454.97, -518.90)],
+	],
 	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
 	"mlotek": [
 		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],
