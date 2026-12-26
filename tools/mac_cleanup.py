@@ -20,7 +20,8 @@ Documents, iCloud, store builds (aw-release), other sessions' scratch, and a pla
 once a worktree (--inventory shows it, a person decides).
 
 It does nothing while a build, a film, a bake or a phone run is going (BUSY). Every delete goes
-through tools/safe_rm.py's rules.
+through tools/safe_rm.py's rules, and what they refuse is only listed for a person to decide (so are
+all worktrees in ~/Developer, which safe_rm takes as no root).
 
 Usage (macOS; python3 -I tools/mac_cleanup.py ...):
   (no flag)            list what would go and what stays with its reason; deletes nothing
@@ -57,7 +58,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from safe_rm import UnsafeDelete, protected, refusal, safe_rmtree  # noqa: E402
+from safe_rm import UnsafeDelete, refusal, safe_rmtree  # noqa: E402
 
 LABEL = "app.aroundwarsaw.cleanup"
 DAY = 86400.0
@@ -264,16 +265,24 @@ def find(places: Places, opened: list | None) -> list:
             item.why_kept = "can't tell whether a program uses it"
         elif any(inside(o, real) for o in opened):
             item.why_kept = "a program has it open"
-        elif item.kind == "worktree":  # git removes it; safe_rm takes no Developer folder as a root
-            item.why_kept = protected(real, home=str(places.home), repo=str(places.main))
         else:
-            item.why_kept = refusal(real, str(item.root), home=str(places.home), repo=str(places.main))
+            item.why_kept = guard(places, item)
     return items
 
 
+def guard(places: Places, item: Item) -> str:
+    """safe_rm's refusal is final: the item stays and is listed for a person, never tried another
+    way or with another root. So worktrees in the Developer folder, which it takes as no root, stay."""
+    why = refusal(str(item.path), str(item.root), home=str(places.home), repo=str(places.main))
+    return f"the delete guard refuses it, a person decides: {why}" if why else ""
+
+
 def remove(places: Places, item: Item) -> str:
-    """Delete one item; '' or why it failed. A worktree is asked again right before."""
+    """Delete one item; '' or why it failed. The guard and a worktree are asked again right before."""
     try:
+        refused = guard(places, item)
+        if refused:
+            return refused
         if item.kind != "worktree":
             safe_rmtree(item.path, str(item.root), home=str(places.home), repo=str(places.main))
             return ""
@@ -406,14 +415,13 @@ def selftest() -> int:
             return path
 
         clean = tree("aw-clean", ("game/.godot/x.bin", "build/ios/game.pck", "run.log"))
-        in_dev = tree("aw-dev", root=home / "Developer")
         stay = {
             "uncommitted": tree("aw-edit"), "untracked": tree("aw-new", ("note.txt",)),
             "unpushed": tree("aw-local"), "film": tree("aw-film", ("build/handoff/m.mkv",)),
             "key": tree("aw-key", ("build/ios/a.p8",)), "refs": tree("aw-refs", ("refs/p.jpg",)),
             "unknown build file": tree("aw-odd", ("build/odd/x.bin",)),
             "env file": tree("aw-env", ("local.env",)),
-            "never list": tree("aw-4p"), "locked": tree("aw-lock"), "keep file": tree("aw-keep"),
+            "guard refuses": tree("aw-dev", root=home / "Developer"), "never list": tree("aw-4p"), "locked": tree("aw-lock"), "keep file": tree("aw-keep"),
             "release": tree("aw-release-trial"), "scratch": tree("wt", root=tmp / "claude-501/s"),
             "open": tree("aw-open"), "outside our places": tree("aw-doc", root=home),
         }
@@ -443,7 +451,7 @@ def selftest() -> int:
         os.utime(apps / "half.app", (old, old))
         opened = [str(stay["open"] / "a.txt")]
 
-        want = {clean, in_dev, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace"}
+        want = {clean, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace"}
         items = find(places, opened)
         going = {i.path for i in items if not i.why_kept}
         expect(f"goes: {sorted(p.name for p in going ^ want)}", going == want)
@@ -459,6 +467,8 @@ def selftest() -> int:
         for path in (fresh, apps / "new.apk", apps / "half.app/bin", apps / "old.txt",
                      apps / "link.apk", user_temp / "other.bin", tmp / "stray.apk", main / "a.txt"):
             expect(f"stays: {path.name}", path.exists())
+        refused = Item("worktree", stay["guard refuses"], home / "Developer")
+        expect("a refusal is final", "guard refuses" in remove(places, refused) and refused.path.exists())
         late = Item("worktree", stay["untracked"], tmp)
         expect("asked again before the delete", bool(remove(places, late)) and late.path.exists())
         for command in ("/Applications/Godot.app/Contents/MacOS/Godot --path game", "zsh tools/release.sh --ios",
