@@ -109,6 +109,25 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 				kit_shop_band(mid + float(gate[0]) + 0.6, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
 	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
 	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
+	# Curtain wall [divisions, fin projection, glass colour, fin half width, sill?, head gap?].
+	if profile.has("curtain"):
+		var curtain: Array = profile["curtain"]
+		var divisions := int(curtain[0])
+		var proud := float(curtain[1])
+		var half := float(curtain[3])
+		var margins: Array = curtain.slice(4) if curtain.size() > 5 else [0.32, 0.27]
+		_wall(_o, end, first, top, _b, wall)
+		for k in floors:
+			var y := first + k * floor_h
+			_kquad(0.15, width - 0.15, y + margins[0], y + floor_h - margins[1], 0.025, Color(curtain[2]), M_GLASS)
+			if proud == 0.0:
+				for i in range(1, divisions):
+					var u := width * i / divisions
+					_kquad(u - half, u + half, y + margins[0], y + floor_h - margins[1], 0.06, look["frame"])
+		for k in range(1, divisions if proud > 0.0 else 1):
+			var u := width * k / divisions
+			_kbox(u - half, u + half, -0.04, proud, first + 0.04, top - 0.08, look["frame"])
+		return true
 	kit_flat(float(look["unit_w"]) * 0.67)
 	if profile.get("ground_window", false):
 		_fp_glaze_bay(width * 0.5, g, ground, width * 0.5 - 0.15, 0, 1, look, {})
@@ -196,6 +215,8 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 	if course > 0.0:
 		kit_ledge(0.0, width, y + 0.18, 0.18, look.get("course", wall.lightened(0.12)), v + course)
 	for i in cols.size():
+		if profile.get("blind_axes", []).has(float(i)):
+			continue
 		var u := float(cols[i])
 		if runs.any(func(run): return u >= run[0].x - 0.65 and u <= run[0].y + 0.65):
 			continue
@@ -931,6 +952,25 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			var b := Vector3(shoulder[i].x, y + h * 0.65 + 0.045, shoulder[i].y)
 			_beam(a, b, 0.077, color)
 			_beam(b, Vector3(_o.x, y + h + 0.045, _o.y), 0.077, color)
+		return true
+	# An open rooftop frame, with an optional minimum roof height above ground in entry 8.
+	if kind == "lattice":
+		if y - _g < float(row[7] if row.size() > 7 else 0.0):
+			return false
+		var corner := _rect(0.0, 0.0, hw, hd)
+		for i in corner.size():
+			var a := corner[i]
+			var b := corner[(i + 1) % corner.size()]
+			var bays := maxi(1, roundi(a.distance_to(b) / 2.7))
+			var trim := (b - a).normalized() * 0.12
+			for k in bays:
+				var p := a.lerp(b, float(k) / bays)
+				_beam(Vector3(p.x, base - 0.06, p.y), Vector3(p.x, y + h, p.y), 0.23, color)
+			for level in [0.27, 0.58, 0.96]:
+				var high := y + h * float(level)
+				_beam(Vector3(a.x + trim.x, high, a.y + trim.y), Vector3(b.x - trim.x, high, b.y - trim.y), 0.23, color)
+		for u in [-hw * 0.75, 0.0, hw * 0.75]:
+			_beam(_fp_point(u, -hd, y + h), _fp_point(u, hd, y + h), 0.32, color)
 		return true
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
 	match kind:
