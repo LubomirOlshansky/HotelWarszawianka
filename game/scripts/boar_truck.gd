@@ -3,7 +3,7 @@ extends RefCounted
 ## snub-nosed flatbed in faded blue, "ZOO" on its cab's roof for the view from above, no badge. car.gd lends it as the
 ## model "boar_truck" (its size, speed and turn are the row in `BORROWED`); models.gd builds it through `lent_bodies`.
 ##
-## `SEATS` are the eight places in the back, in the car's own frame (front -Z): the grown ones stand crossways with
+## `SEATS` are the eight places in the back (`seats` adds the pile on top of them), in the car's own frame (front -Z): the grown ones stand crossways with
 ## their heads over the boards, so each is seen from above; the young ones stand on the wheel boxes beside their rumps and look out over the boards, the last of them on the cab.
 
 const Models := preload("res://scripts/models.gd")
@@ -28,6 +28,7 @@ const BOARD := 1.36
 const CAB_TOP := 2.02
 const WORD := "ZOO"
 const WORD_PX := 0.085
+const TAIL_PX := 0.07
 
 ## {"at", "yaw" (0: looks ahead), "young": who it is for, "scale": of that animal}.
 const SEATS: Array[Dictionary] = [
@@ -40,6 +41,24 @@ const SEATS: Array[Dictionary] = [
 	{"at": Vector3(-0.45, FLOOR + 0.35, 1.95), "yaw": PI * 0.5, "young": true, "scale": 1.45},
 	{"at": Vector3(0.0, CAB_TOP, -1.75), "yaw": 0.0, "young": true, "scale": 1.45},
 ]
+
+## Over the first eight they stand on one another's backs, four to a layer: the pile sways, but nobody falls off.
+const LAYERS := 4
+const LAYER_H := 0.86
+
+
+## Every place: the eight in the back, then the pile. "layer" 0 is the back itself.
+static func seats() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in SEATS:
+		out.append(s.merged({"layer": 0}))
+	for l in range(1, LAYERS + 1):
+		for i in 4:
+			var side := 1.0 if (i + l) % 2 == 0 else -1.0
+			out.append({"at": Vector3(0.12 * side, FLOOR + 0.16 + LAYER_H * l, 0.75 + (i - 1.5) * (0.76 - 0.05 * l)), "yaw": PI * 0.5 * side,
+					"young": false, "scale": 1.12, "layer": l})
+	return out
+
 
 static var _parts: Array[ArrayMesh] = []
 
@@ -98,7 +117,7 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape) ->
 		s.arch(sgn * 0.99, sgn, -1.75, 0.4, 0.5, 0.42, frame, 6)
 		heads.box(Vector3(sgn * 0.7, 0.98, -2.6), Vector3(0.26, 0.26, 0.06), Models.fin(Color.WHITE))
 		tails.box(Vector3(sgn * 0.78, 0.72, 2.6), Vector3(0.22, 0.13, 0.05), Models.fin(Color.WHITE))
-	# The word on the roof, read from behind the truck.
+	# The word on the roof and on the tailgate, which the pile leaves in sight: both read from behind the truck.
 	var letters := Models._text_rects(WORD)
 	var width := PixelFont.width(WORD)
 	for r: Rect2i in letters:
@@ -107,3 +126,8 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape) ->
 		var x1 := x0 + r.size.x * WORD_PX
 		var z1 := z0 + r.size.y * WORD_PX
 		s.quad(Vector3(x0, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z1), Vector3(x0, CAB_TOP + 0.008, z1), Models.fin(LETTERS), Vector3.UP)
+		var y0 := BOARD - 0.04 - r.position.y * TAIL_PX
+		var y1 := y0 - r.size.y * TAIL_PX
+		x0 *= TAIL_PX / WORD_PX
+		x1 *= TAIL_PX / WORD_PX
+		s.quad(Vector3(x0, y0, 2.608), Vector3(x1, y0, 2.608), Vector3(x1, y1, 2.608), Vector3(x0, y1, 2.608), Models.fin(LETTERS), Vector3.BACK)

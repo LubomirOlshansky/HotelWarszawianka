@@ -355,7 +355,7 @@ var closed_race_flag := ""
 ## in the circle in the street, `spot:card` with the offer up), each with `:above` (seen from above), `:at:M` from metre M; =0 (none).
 var rally_flag := ""
 ## The timed boar round-up by the Palace (boar_rush.gd): --boar-rush=go (straight to its start), =bot (the same, driven by
-## itself), =0 (off).
+## itself), =spot (its circle in the street and its rows, as players will get them), =0 (off).
 var boar_rush_flag := ""
 ## The sightseeing bus (bus_tour.gd): --bus-tour=stand[:ID] (the car in the stop's circle), =go[:ID[:METRE]] (a tour
 ## under way), =bot[:ID] (the same, driven by itself), =1 (its stops open before the story does); =0 (none).
