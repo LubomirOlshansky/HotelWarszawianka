@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 MAP = os.path.join(os.path.dirname(HERE), "game", "map", "centrum.json")
 STAMP = "aleje_ground"
-VERSION = 2
+VERSION = 3
 TAG = "aleje"
 CARS_KEY = "aleje_cars"
 GROWN_KEY = "aleje_grown"
@@ -64,10 +64,13 @@ STEP = {True: 3.0, False: 6.0}
 GAPS = {4, 9, 17, 23, 32, 38, 45, 57, 63, 74, 86, 99, 111, 124}   # empty places, by number
 LEAST = 90   # cars that must stand once the mouths, zebras and lanes have taken theirs
 
-# (x0, z0, x1, z1) the crowns to widen, and by how much (crown radius, top): the limes of Marszałkowska.
-WIDER = ((-815.0, 585.0, -690.0, 900.0), 1.35, 1.1)
+# (x0, z0, x1, z1) the crowns to widen, by how much (crown radius, top) and the widest radius: the limes
+# of Marszałkowska, and the old trees of the garden on Wspólna, whose crowns touch in the view from above.
+WIDER = [
+    ((-815.0, 585.0, -690.0, 900.0), 1.35, 1.1, 4.4),
+    ((-990.0, 770.0, -890.0, 836.0), 1.4, 1.0, 6.2),
+]
 WIDER_FROM = 2.0
-WIDEST = 4.4
 
 
 # Yards and passages, read from the overhead grids; street photos distinguish asphalt, slabs and setts.
@@ -80,7 +83,7 @@ LAWN = "#778d50"
 SETTS = "#66645f"
 SURFACES = {
     # top_c: the telecom offices' rear court, pale apron and asphalt round the service wings.
-    "telecom": ("parking", ASPHALT, ((-1039, 690), (-992, 673), (-987, 701), (-950, 688),
+    "telecom": ("parking", "#8f887c", ((-1039, 690), (-992, 673), (-987, 701), (-950, 688),
         (-943, 728), (-961, 734), (-956, 742), (-1002, 750), (-1008, 723), (-1031, 728))),
     "telecom_apron": ("concrete", CREAM, ((-1033, 690), (-997, 677), (-985, 707), (-998, 712),
         (-1005, 697), (-1030, 705))),
@@ -572,6 +575,14 @@ def _undo(out):
     out["parked"], _gone = _take_out(out.get("parked", []), 4, own)
 
 
+def _widened(x, z, h, r):
+    """The top and radius a tree gets from WIDER, or None for a tree that keeps the scan's."""
+    for box, wide, tall, widest in WIDER:
+        if _here(x, z, box) and WIDER_FROM <= r < widest:
+            return round(h * tall, 2), round(min(r * wide, widest), 2)
+    return None
+
+
 def apply(out):
     """Lay the surveyed ground on a finished map, or replace this pass's previous work."""
     if not _present(out):
@@ -582,13 +593,13 @@ def apply(out):
     from varso_lot import LOTS
     _undo(out)
     trees = out["trees3d"]
-    box, wide, tall = WIDER
     grown = []
     for i in range(0, len(trees) - 5, 6):
         x, z, h, r = trees[i:i + 4]
-        if _here(x, z, box) and WIDER_FROM <= r < WIDEST:
+        wider = _widened(x, z, h, r)
+        if wider:
             grown.append([x, z, h, r])
-            trees[i + 2], trees[i + 3] = round(h * tall, 2), round(min(r * wide, WIDEST), 2)
+            trees[i + 2], trees[i + 3] = wider
     out[GROWN_KEY] = grown
 
     layout = YardLayout(out)
@@ -646,11 +657,9 @@ def check(out):
     if not mine or not mine <= layout.trees or any(not layout.tree_clear(p) for p in mine):
         return "a yard tree is missing or in a house, passage or lane"
     heights = {(x, z): (h, r) for x, z, h, r, _, _ in _local_rows(trees, 6)}
-    box, wide, tall = WIDER
     grown = out.get(GROWN_KEY, [])
-    if not grown or any(not _here(x, z, box) or heights.get((x, z)) !=
-                        (round(h * tall, 2), round(min(r * wide, WIDEST), 2)) for x, z, h, r in grown):
-        return "a Marszałkowska lime has lost its crown"
+    if not grown or any(heights.get((x, z), 0) != _widened(x, z, h, r) for x, z, h, r in grown):
+        return "a Marszałkowska lime or a garden tree has lost its crown"
 
     street = {tuple(p) for p in out.get(CARS_KEY, [])}
     yard = {tuple(p) for p in out.get(YARD_CARS_KEY, [])}

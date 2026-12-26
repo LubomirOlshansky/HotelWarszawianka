@@ -15054,13 +15054,13 @@ func _polna_house_front(ring: PackedVector2Array, first: int, last: int, rhythm:
 const TELEKOM_ORIGIN := Vector2(-1003.0, 664.4)
 const TELEKOM_ALONG := Vector2(0.9468, -0.3218)
 const TELEKOM_IN := Vector2(0.3218, 0.9468)
-const TELEKOM_WALL := Color("#c8c0b7")
-const TELEKOM_SANDSTONE := Color("#8d6155")
+const TELEKOM_WALL := Color("#dedad4")
+const TELEKOM_SANDSTONE := Color("#7c4c46")
 const TELEKOM_FRAME := Color("#383b40")
-const TELEKOM_GLASS := Color("#4d6779")
+const TELEKOM_GLASS := Color("#3b4954")
 const TELEKOM_LETTERS := Color("#c4a88b")
-const TELEKOM_ROOF := Color("#575960")
-const TELEKOM_UPPER_ROOF := Color("#696b70")
+const TELEKOM_ROOF := Color("#535b66")
+const TELEKOM_UPPER_ROOF := Color("#626b76")
 const TELEKOM_FOOT := [
 	0.0, 0.0, 45.6, 0.0, 45.6, -1.7, 53.0, -1.7, 53.0, -0.3, 63.4, -0.3,
 	63.4, 96.0, 47.6, 96.0, 47.6, 15.7, 27.1, 15.7, 27.1, 41.1, 11.5, 41.1,
@@ -15307,9 +15307,13 @@ func _telekom_streets() -> void:
 
 	w = kit_front_out(_telekom_point(47.6, 96.0), _telekom_point(63.4, 96.0), TELEKOM_IN)
 	kit_night("public_dark")
-	cols = kit_rhythm(0.48, w - 0.48, [1.05, 1, 1, 1.05])
-	kit_casements(cols, [_g + 27.8, _g + 33.05, _g + 38.3], 3.58, 1.25,
-			TELEKOM_FRAME, TELEKOM_GLASS, Bars.NONE, false)
+	# The end wall on Wspólna is white and blank but for one maroon stair strip, two rows of small panes wide.
+	kit_shade(w * 0.36, w * 0.66, _g + 43.6, 38.4, TELEKOM_SANDSTONE.lightened(0.12), 0.05)
+	var landings := []
+	for i in 20:
+		landings.append(_g + 6.1 + i * 1.86)
+	kit_panes([w * 0.445, w * 0.575], landings, 1.24, 1.28, TELEKOM_GLASS.darkened(0.3), 0.09)
+	kit_shade(0.1, w - 0.1, _g + 5.0, 5.2, TELEKOM_SANDSTONE.lightened(0.12), 0.05)
 	kit_shade(0.06, w - 0.06, _g + 44.4, 0.29, TELEKOM_WALL)
 
 
@@ -15395,8 +15399,11 @@ func _cst_slab_fronts() -> void:
 	kit_night("office_rows")
 	kit_curtain(0.62, w - 0.64, _g + 1.03, _g + 24.8, 60.0, 3.4,
 			CST_GLASS.darkened(0.26), Color("#697582"), CST_FRAME.darkened(0.27))
-	kit_face(0.09)
-	kit_lesenes(0.78, w - 0.81, _g + 0.62, _g + 29.98, 37, CST_FRAME, 0.23)
+	kit_face(0.16)
+	# Dense pale fins hide most of the glass, then a brick-red pier and the open bays by the office next door.
+	kit_lesenes(w * 0.22, w - 0.81, _g + 0.62, _g + 29.98, 36, CST_FRAME.darkened(0.06), 0.52)
+	kit_lesenes(0.78, w * 0.13, _g + 0.62, _g + 29.98, 5, CST_FRAME.darkened(0.06), 0.3)
+	kit_shade(w * 0.145, w * 0.205, _g + 29.98, 29.3, CST_PIER.lightened(0.2), 0.11)
 	kit_face(0.0)
 	w = kit_front_out(_telekom_point(-46.65, 15.7), _telekom_point(-0.12, 15.7), TELEKOM_IN)
 	kit_night("office_rows")
@@ -15438,16 +15445,16 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 			var side := 1.0 if i == 2 else -1.0
 			var from := 0.0 if i == 2 else w
 			var mid := from + side * w * 0.305
-			kit_shade(mid - 2.15, mid + 2.15, _g + 71.6, 66.0, CST_CONCRETE.darkened(0.2))
+			kit_shade(mid - 2.15, mid + 2.15, _g + 71.6, 66.0, CST_CONCRETE.darkened(0.2), 0.055)
 			var strip := [mid - 1.02, mid + 1.02]
 			var panes := []
 			for y: float in rows:
 				panes.append(y - 0.75)
 				panes.append(y + 0.95)
-			kit_panes(strip, panes, 1.76, 1.42, CST_GLASS.darkened(0.45), 0.06)
-			for seam: float in [0.445, 0.545, 0.725, 0.82, 0.905]:
+			kit_panes(strip, panes, 1.76, 1.42, CST_GLASS.darkened(0.45), 0.09)
+			for seam: float in [0.465, 0.56, 0.725, 0.82, 0.905]:
 				var u := from + side * w * seam
-				kit_shade(u - 0.3, u + 0.3, _g + 71.6, 70.4, CST_CONCRETE.darkened(0.12))
+				kit_shade(u - 0.3, u + 0.3, _g + 71.6, 70.4, CST_CONCRETE.darkened(0.12), 0.055)
 			for row in range(1, 10):
 				kit_shade(0.1, w - 0.1, _g + row * 7.1, 0.16, CST_CONCRETE.lightened(0.06), 0.02)
 		# The pale concrete band round the top ties the two pairs of faces together.

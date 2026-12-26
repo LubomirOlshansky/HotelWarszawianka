@@ -23,9 +23,9 @@ const WOLF_HEAD := 49.3
 const WOLF_SHELL: Color = ALEJE_OFFICE_WALLS["wolf_marszalkowska"]
 const WOLF_GLASS := Color("#30363b")
 const WOLF_SILVER := Color("#c6cacc")
-const WOLF_CLADDING := Color("#404346")
+const WOLF_CLADDING := Color("#5a6067")
 const WOLF_LOUVRE := Color("#898c8c")
-const WOLF_PLANTING := Color("#737651")
+const WOLF_PLANTING := Color("#6d7c56")
 
 ## PKO's two-storey base begins on Nowogrodzka, then turns down Marszałkowska.
 const PKO_CANOPY: Array[Vector2] = [
@@ -47,7 +47,7 @@ const PKO_STOREYS := 11
 const PKO_FLOOR := 3.0
 ## The August view separates light, nearly neutral ribs from dark blue glass.
 const PKO_PALE: Color = ALEJE_OFFICE_WALLS["pko_marszalkowska"]
-const PKO_BLUE := Color("#384d60")
+const PKO_BLUE := Color("#4d6e8c")
 const PKO_YARD := Color("#777a7a")
 
 

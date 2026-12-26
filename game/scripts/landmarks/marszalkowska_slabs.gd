@@ -22,11 +22,11 @@ const SLAB_FLOOR := 2.64
 const SLAB_ROWS := 10
 const SLAB_TOP := 30.9
 ## Paint and rails from the avenue street photos. Neutral felt comes from the roof views.
-const M87_WALL := Color("#c7c3b7")
-const M85_WALL := Color("#d4d0c4")
+const M87_WALL := Color("#d9d7cf")
+const M85_WALL := Color("#dedcd4")
 const SLAB_WHITE := Color("#eceae2")
 const SLAB_FOOT := Color("#a5a39a")
-const SLAB_FELT := Color("#777a7b")
+const SLAB_FELT := Color("#5f656d")
 const SLAB_RAILS: Array[Color] = [
 	Color("#7c8981"), Color("#9b9e92"), Color("#6c838d"), Color("#aaa698"), Color("#68756d"),
 ]

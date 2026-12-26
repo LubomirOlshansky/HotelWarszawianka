@@ -22,7 +22,7 @@ const ROMA_UPPER: Array[Vector2] = [
 	Vector2(19.8, 58.3), Vector2(21.4, 58.3), Vector2(21.4, 70.4), Vector2(12.7, 71.6),
 	Vector2(12.7, 58.2), Vector2(0.1, 58.2),
 ]
-const ROMA_STONE := Color("#d3c5a9")
+const ROMA_STONE := Color("#d9d0c0")
 const ROMA_BASE := Color("#80594e")
 const ROMA_GLASS := Color("#354e6b")
 const ROMA_FRAME := Color("#56626f")
@@ -38,11 +38,11 @@ const BANK_PLAN: Array[Vector2] = [
 	Vector2(25.7, 16.2), Vector2(1.0, 16.2), Vector2(1.0, 21.0), Vector2(-6.65, 21.0),
 	Vector2(-6.65, 4.9), Vector2(0.0, 4.9),
 ]
-const BANK_STONE := Color("#c8b998")
+const BANK_STONE := Color("#c0b192")
 const BANK_ACCENT := Color("#a49578")
 const BANK_TRIM := Color("#ded1b3")
 const BANK_FRAME := Color("#dddcd0")
-const BANK_GREEN := Color("#79816a")
+const BANK_GREEN := Color("#7d9480")
 const BANK_EAVE := 22.1
 
 const PALACE_ORIGIN := Vector2(-918.1, 664.5)
@@ -118,7 +118,7 @@ func _nowo_roma_entrance(body: PackedVector2Array) -> void:
 	kit_ledge(0.0, w, _g + 0.1, 5.1, ROMA_BASE, 0.12)
 	kit_ledge(0.05, w - 0.05, _g + 5.21, 0.58, ROMA_BASE.darkened(0.13), 0.16)
 	var u := w * 0.5
-	kit_round_window(_w(u, 0.0), _a, _b, _g + 5.93, _g + 20.6, 3.65, ROMA_WHITE, ROMA_GLASS, 0.57)
+	kit_round_window(_w(u, 0.0), _a, _b, _g + 5.93, _g + 20.6, 3.65, ROMA_WHITE, ROMA_GLASS, 0.95)
 	kit_face(0.11)
 	kit_curtain(u - 3.51, u + 3.51, _g + 6.02, _g + 20.52, 1.4, 3.62,
 			ROMA_GLASS, ROMA_FRAME.darkened(0.22), ROMA_FRAME)
@@ -129,7 +129,7 @@ func _nowo_roma_entrance(body: PackedVector2Array) -> void:
 				ROMA_GLASS, ROMA_FRAME.darkened(0.22), ROMA_FRAME)
 		kit_ledge(limits.x, limits.y, _g + 20.05, 0.68, ROMA_WHITE, 0.55)
 	var piers: Array[float] = [1.05, 7.0, u - 4.22, u + 4.22, w - 7.0, w - 1.05]
-	kit_proud_lesenes(piers, _g + 5.84, _g + 21.05, 0.9, 0.39, ROMA_STONE)
+	kit_proud_lesenes(piers, _g + 5.84, _g + 21.05, 1.25, 0.39, ROMA_WHITE)
 	kit_proud_lesenes(piers, _g + 0.24, _g + 5.1, 1.04, 0.38, ROMA_BASE.darkened(0.13))
 	var shops: Array[float] = kit_rhythm(1.0, w - 1.0, [1, 1, 1, 1, 1.15, 1, 1, 1, 1])
 	kit_face(0.16)
