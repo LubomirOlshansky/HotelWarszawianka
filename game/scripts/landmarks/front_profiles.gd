@@ -75,6 +75,7 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		var yard: Array = profile.get("yard", [])
 		if not yard.is_empty():
 			_fp_yard(width * float(yard[0]), width * float(yard[1]), first, top, look)
+		_fp_panels(profile.get("panels", []), width, foot, top)
 		return true
 	var upper := g + float(look.get("upper_glass", INF))
 	if style not in ["", "blank"] and top > upper + 1.0:
@@ -108,7 +109,7 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 				_fp_glaze_bay(u, g, ground, minf(space - 0.1, 0.85), 0, 1, look, {})
 	else:
 		_wall(_o, end, bottom, minf(first, top), _b, base)
-		if ground > 2.0 and width > 8.0:
+		if ground > 2.0 and width > 8.0 and not profile.has("panels"):
 			var mid := width * 0.5
 			if gate.is_empty():
 				kit_shop_band(0.38, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
@@ -144,7 +145,28 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_fp_gable(width, top, profile["gable"], look)
 	if profile.has("duct"):
 		_lbox(width * float(profile["duct"]), 0.21, 0.4, 0.37, first + 0.5, top + 0.94, Color("#aebac4"))
+	_fp_panels(profile.get("panels", []), width, foot, top)
 	return true
+
+
+func _fp_panels(panels: Array, width: float, foot: float, top: float) -> void:
+	for p: Array in panels:
+		var u := width * float(p[0])
+		var half := minf(float(p[1]) * 0.5, minf(u, width - u) - 0.06)
+		var sill := foot + float(p[2])
+		var head := minf(sill + float(p[3]), top - 0.05)
+		if half < 0.06 or head - sill < 0.08:
+			continue
+		var arch := minf(half, (head - sill) * 0.45) if p.size() > 5 and p[5] else 0.0
+		var spring := head - arch
+		var color := Color(p[4])
+		_kquad(u - half, u + half, sill, spring, 0.045, color)
+		if arch > 0.0:
+			for i in 4:
+				var a := PI * float(i) / 4.0
+				var b := PI * float(i + 1) / 4.0
+				_ktri(u, spring, u + cos(a) * half, spring + sin(a) * arch,
+						u + cos(b) * half, spring + sin(b) * arch, 0.045, color)
 
 
 func _fp_pilasters(width: float, g: float, top: float, spec: Dictionary) -> void:
@@ -497,11 +519,14 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 		var well := kit_ccw(_pts(attic.get("well", [])))
 		var has_well := well.size() >= 3 and Array(well).all(func(p: Vector2): return Geometry2D.is_point_in_polygon(p, ring))
 		var sag := float(attic.get("sag", 0.0))
-		_mf_roof_faces(poly, ring, slope, top, top + rise, look, sag == 0.0 and not has_well)
+		var has_deck := attic.has("deck")
+		_mf_roof_faces(poly, ring, slope, top, top + rise, look, sag == 0.0 and not has_well and not has_deck)
 		if has_well:
 			_fp_roof_well(ring, well, top, top + rise, look)
 		elif sag > 0.0:
 			_fp_sag(ring, top + rise, sag, (look["roof"] as Color).darkened(0.06))
+		elif has_deck:
+			_cap(ring, top + rise, Color(attic["deck"]))
 	if look.has("wrap"):
 		var band: Array = look["wrap"]
 		var y := top - float(band[0])
@@ -689,7 +714,11 @@ func _fp_dormer(u: float, half: float, depth: float, y: float, h: float, style: 
 		for i in 7:
 			pts.append(Vector2(u - cos(PI * i / 6.0) * half, y + h + 0.06 + sin(PI * i / 6.0) * half * 0.5))
 	else:
-		kit_casement(u, y + 0.15, h * 0.66, half * 0.67, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
+		if attic.get("flat_windows", false):
+			_kquad(u - half * 0.67, u + half * 0.67, y + 0.15, y + 0.15 + h * 0.66,
+					front + 0.045, PAL_GLASS_DARK, M_GLASS)
+		else:
+			kit_casement(u, y + 0.15, h * 0.66, half * 0.67, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
 		if style == "gable":
 			pts = [Vector2(u - half, y + h + 0.048), Vector2(u, y + h + half * 0.61), Vector2(u + half, y + h + 0.048)]
 	if not pts.is_empty():
@@ -806,6 +835,9 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 		_strip(inner, outer, rim, cap if cap.a > 0.0 else color.lightened(0.15))
 		_cap(inner, well, cap.darkened(0.28) if cap.a > 0.0 else color.darkened(0.76))
 		return true
+	if kind == "monitor":
+		_fp_monitor(hw, hd, base - 0.09, y, h, color, cap if cap.a > 0.0 else color)
+		return true
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color, M_STONE, cap)
 	match kind:
 		"glass":
@@ -838,3 +870,31 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			_frustum(bush, y + h - 0.035, _rect(0, 0, hw * 0.72, hd * 0.63), y + h + 0.44, green)
 			_cap(_rect(0, 0, hw * 0.72, hd * 0.63), y + h + 0.44, green.lightened(0.18))
 	return true
+
+
+func _fp_monitor(hw: float, hd: float, base: float, y: float, h: float, wall: Color, roof: Color) -> void:
+	var ring := _rect(0.0, 0.0, hw, hd)
+	var eave := y + h * 0.36
+	var peak := y + h
+	var centre := Vector3(_o.x, peak, _o.y)
+	var uv := Vector2(-1, -1)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var mid := (a + b) * 0.5
+		var out := _out(ring, a, b)
+		var normal := Vector3(out.x, 0.0, out.y)
+		var left := Vector3(a.x, eave, a.y)
+		var right := Vector3(b.x, eave, b.y)
+		var ridge := Vector3(mid.x, peak, mid.y)
+		_wall(a, b, base, eave, out, wall)
+		_tri(left, right, ridge, normal, wall, uv, uv, uv, -1.0, false)
+		var offset := normal * 0.045
+		var vent_sill := Vector3(mid.x, eave + h * 0.045, mid.y) + offset
+		var vent_half := (right - left) * 0.29
+		_tri(vent_sill - vent_half, vent_sill + vent_half, vent_sill + Vector3.UP * h * 0.43,
+				normal, PAL_GLASS_DARK, uv, uv, uv, -1.0, false)
+		for corner: Vector3 in [left, right]:
+			var roof_normal := (ridge - centre).cross(corner - centre).normalized()
+			_tri(centre, ridge, corner, roof_normal if roof_normal.y > 0.0 else -roof_normal,
+					roof, uv, uv, uv, -1.0)
