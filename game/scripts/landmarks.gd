@@ -2410,6 +2410,7 @@ const PARTS: Array[String] = [
 	"wola_okopowa",
 	"wola_towarowa",
 	"wola_d19_west",
+	"wola_noho_strip",
 	"wola_d19_east",
 	"pepeo_tower",
 	"plac_krasinskich",
@@ -2833,6 +2834,8 @@ func _find_sites() -> void:
 	_run(&"_find_wola_karolkowa", [])
 	_run(&"_find_wola_okopowa", [])
 	_run(&"_find_wola_towarowa", [])
+	_run(&"_find_wola_d19_west", [])
+	_run(&"_find_wola_noho_strip", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
@@ -3721,8 +3724,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kolejowa", [s])
 			"kolejowa43":
 				_run(&"_build_kolejowa43", [s])
-			"asbud":
-				_run(&"_build_asbud", [s])
 			"gbc":
 				_run(&"_build_gbc", [s])
 			"bridge":

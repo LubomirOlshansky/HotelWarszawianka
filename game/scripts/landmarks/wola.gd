@@ -1713,28 +1713,23 @@ func _mpw_wall_of_remembrance() -> void:
 const D19_O := Vector2(-3089.0, 552.0)
 const D19_A := Vector2(0.9856, -0.1705)
 const D19_B := Vector2(0.1705, 0.9856)
-## The drug works' plot (OpenStreetMap's `construction` outline, simplified) and the strip south of
-## it where the estate's last stage stands as frames (to the diagonal street's kerb).
+## The drug works' plot (OpenStreetMap's `construction` outline, simplified). The strip south of it is
+## built: the two stepped houses in wola_noho_strip.gd.
 const NOHO_PLOT := [Vector2(-3089.0, 552.0), Vector2(-2904.0, 520.0), Vector2(-2878.0, 650.0), Vector2(-2924.0, 665.0),
 		Vector2(-2983.0, 684.0), Vector2(-3026.0, 719.0), Vector2(-3062.0, 726.0)]
-const NOHO_STRIP := [Vector2(-2880.0, 653.0), Vector2(-2873.0, 694.0), Vector2(-2990.0, 744.0), Vector2(-3024.0, 723.0),
-		Vector2(-2983.0, 688.0), Vector2(-2944.0, 676.0), Vector2(-2924.0, 669.0)]
-## Gates in the hoarding: [ring (0 plot, 1 strip), edge index, from, to] in metres along the edge.
-const NOHO_GATES := [[0, 0, 92.0, 104.0], [0, 1, 60.0, 70.0], [1, 0, 16.0, 24.0]]
+## Gates in the hoarding: [ring (0 plot), edge index, from, to] in metres along the edge.
+const NOHO_GATES := [[0, 0, 92.0, 104.0], [0, 1, 60.0, 70.0]]
 ## Frames: [u0, u1, v0, v1, floors, glazed floors, cascade floors, slab overhang].
 const NOHO_FRAMES := [
 	# F's Kasprzaka photos (2026-10-26): both blocks topped out at 11 storeys, the cascade's stepped
 	# terraces on top, windows in, wrapped in scaffolding with red and white boards.
 	[150.0, 182.0, 22.0, 118.0, 11, 10, 3, 0.0, true],   # the long block on the east street
 	[70.0, 138.0, 9.0, 27.0, 11, 10, 3, 0.0, true],      # the block on Kasprzaka, its cores ahead
-	[70.0, 120.0, 161.0, 187.0, 8, 3, 0, 1.4],    # the estate's last stage (Street View): balconies
-	[136.0, 180.0, 149.0, 172.0, 8, 3, 0, 1.4],
 ]
 ## The Kasprzaka block's two cores, rising past its floors: [u, v, half size, floors].
 const NOHO_CORES := [[86.0, 18.0, 3.2, 12], [122.0, 18.0, 3.2, 12]]
 ## Cranes: [u, v, mast height, jib angle (deg, from +u), jib length, counter-jib length, colour].
-const NOHO_CRANES := [[143.0, 72.0, 46.0, 200.0, 46.0, 12.0, "#4f8a3c"], [104.0, 38.0, 42.0, 110.0, 40.0, 11.0, "#c8322e"],
-		[127.0, 167.0, 38.0, 330.0, 36.0, 10.0, "#d9d6cf"]]
+const NOHO_CRANES := [[143.0, 72.0, 46.0, 200.0, 46.0, 12.0, "#4f8a3c"], [104.0, 38.0, 42.0, 110.0, 40.0, 11.0, "#c8322e"]]
 ## The yard: pallet blocks [u, v, half u, half v, height, colour].
 const NOHO_STACKS := [
 	[66.0, 58.0, 3.0, 2.2, 1.9, "#eef0f1"], [74.0, 58.0, 3.0, 2.2, 2.3, "#eef0f1"], [82.0, 58.0, 3.0, 2.2, 1.6, "#e9a3ae"],
@@ -1837,26 +1832,6 @@ const D19_HOUSES := {
 		[12039, Vector2(-2781.9, 818.8), 4.3],
 	],
 }
-## Each house's look in `_d19_block`: 1 the dark grid over bronze glass with white ends, 0 cream with
-## rust frames. Street View and 3D Tiles files are in refs/d19_estate/ (not in the repo).
-const D19_LOOKS := {
-	"H03": 0,  # look unverified (F's photos): 3D Tiles h225 shows pale walls with punched windows
-	"H04": 0,  # look unverified (F's photos)
-	"H05": 0,  # look unverified (F's photos): Street View ViFpZ3fE (2026-06) shows pale brick and wide glazed bays, no rust
-	# Neither look: Street View ViFpZ3fE (2026-06) shows dark slate, white windows and stepped white
-	# balconies. Today's look stays until the house gets its own.
-	"H06": 0,
-	"H07": 0,  # look unverified (F's photos): 3D Tiles h000 shows pale walls with punched windows
-	# Street View AJnMKCfl (2026-06), across the green: dark floor bands and piers over glass (trees hide most of it).
-	"H08": 1,
-	# look unverified (F's photos) but for the west front: Street View p5BmMwKT (2026-06) shows pale stone with deep loggias, no rust
-	"H10": 0,
-	# Street View qeBoQ9rr (2026-06), the east front: beige walls, punched windows, rust-brown folding
-	# shutters. The old coordinate rule gave its two east blocks (12041, 12042) the dark grid.
-	"H11": 0,
-	# Street View AJnMKCfl (2026-06): dark floor bands and piers over glass, a blank pale end wall.
-	"H12": 1,
-}
 ## Kolejowa 43 (spec kolejowa43.md): southern wing of 19. Dzielnica (OSM parts 11992 and 12863).
 const K43_ZONE := [Vector2(-2980.4, 925.2), Vector2(-2936.3, 909.5), Vector2(-2942.2, 893.2), Vector2(-2990.5, 910.4)]
 const K43_ORIGIN := Vector2(-2980.0, 924.4)
@@ -1876,27 +1851,9 @@ const K43_LOGGIA_HW := 1.36
 const K43_LOGGIA_H := 2.55
 const K43_TERRACE := Color("#6b6258")
 const K43_GREEN_SIGN := Color("#3c6e54")
-const D19_CREAM := Color("#dfcdb0")
-const D19_RUST := Color("#94573a")
-const D19_PANE := Color("#2c343b")
-const D19_BRONZE := Color("#7b6450")
-const D19_CHARCOAL := Color("#3f4245")
-const D19_WHITE := Color("#eceae4")
-const D19_ROOF := Color("#b9b7b1")
-const D19_GARDEN := Color("#7f9b58")
-const D19_SHOP := Color("#2f383f")
 ## Asbud's quarter by the towers (spec dzielnica19.md): everything mapped inside is rebuilt.
 const ASBUD_ZONE := [Vector2(-2882.0, 528.0), Vector2(-2776.0, 526.0), Vector2(-2770.0, 560.0), Vector2(-2738.0, 617.0),
 		Vector2(-2740.0, 656.0), Vector2(-2808.0, 656.0), Vector2(-2870.0, 640.0), Vector2(-2884.0, 600.0)]
-const ASBUD_GLASS := Color("#2f4d6c")
-const ASBUD_GOLD := Color("#c9a24c")
-const ASBUD_ORANGE := Color("#d5562a")
-const ASBUD_STONE := Color("#e4e1da")
-const ASBUD_SIGN := Color(0.35, 1.0, 0.45)
-## The pattern of the estate's punched windows (building.gdshader S_PUNCHED): one every 3.2 m along
-## the front, 2.95 m storeys, the pane from 0.3 to 0.775 of the storey.
-const D19_BAY := 3.2
-const D19_STOREY := 2.95
 
 
 func _d19_frame_set() -> void:
@@ -1923,11 +1880,9 @@ func _gy_rect(u0: float, u1: float, v0: float, v1: float) -> float:
 
 func _find_dzielnica19() -> void:
 	var plot := PackedVector2Array(NOHO_PLOT)
-	var strip := PackedVector2Array(NOHO_STRIP)
-	_add_site("noho", [plot, strip])
+	_add_site("noho", [plot])
 	# The laser scan's self-sown trees on the cleared plot stay out of the yard and the frames.
-	for r: PackedVector2Array in [plot, strip]:
-		tree_free.append([r, 0.0, _box_of([r])])
+	tree_free.append([plot, 0.0, _box_of([plot])])
 	# The estate is two sites (its west and east houses), so that a street view draws only its own half.
 	var west: Array = []
 	var east: Array = []
@@ -1959,6 +1914,7 @@ func _find_dzielnica19() -> void:
 	_add_site("asbud", [zone])
 	if not sites.is_empty() and sites[-1]["key"] == "asbud":
 		sites[-1]["parts"] = parts
+		sites[-1]["builder"] = &"_build_asbud_quarter"  # wola_d19_west.gd
 
 
 ## A mapped part's key in D19_HOUSES: its first point and height in decimetres (the map's own step).
@@ -2221,8 +2177,8 @@ func _k43_east_and_north(g: float, y_shop: float, y_east_top: float) -> void:
 
 func _build_noho(_site: Dictionary) -> void:
 	_d19_frame_set()
-	var rings: Array[PackedVector2Array] = [PackedVector2Array(NOHO_PLOT), PackedVector2Array(NOHO_STRIP)]
-	_g = minf(_ground_under(rings[0]), _ground_under(rings[1]))
+	var rings: Array[PackedVector2Array] = [PackedVector2Array(NOHO_PLOT)]
+	_g = _ground_under(rings[0])
 	var g := _g
 	# The ground stays the map's (OpenStreetMap's `construction` earth); the pieces stand on it.
 	# The hoarding: navy boards along Kasprzaka (the first edge) and the east street, galvanised
@@ -2523,335 +2479,6 @@ func _noho_crane(c: Array) -> void:
 	_red_lamp(_rect(0.0, 0.0, 0.25, 0.25), g + h + 8.0, g + h + 8.6)
 	_mode = M_STONE
 	_d19_frame_set()
-
-
-# --- the estate and Asbud's quarter ---
-
-func _build_asbud(site: Dictionary) -> void:
-	_d19_blocks(site, true)
-
-
-## Every mapped part of the site in its look. Parts 5 m high or less from the ground are podiums
-## (glazed shop fronts, a garden on top) or, mapped as `roof`, canopies; the rest are blocks.
-func _d19_blocks(site: Dictionary, asbud: bool) -> void:
-	_d19_seen.clear()
-	_d19_fronts.clear()
-	var parts: Array = site["parts"]
-	var rings: Array = []
-	for p: Array in parts:
-		rings.append(_simplify(p[0], 0.05))
-	_d19_index(rings)
-	var zone: PackedVector2Array = site["zone"][0]
-	_g = _ground_under(zone)
-	for p: Array in parts:
-		var raw: PackedVector2Array = p[0]
-		# barely simplified: the parts share fronts, and only identical edges are told apart
-		var ring := _simplify(raw, 0.05)
-		if ring.size() < 3 or absf(_area(ring)) < 4.0:
-			continue
-		var g := _ground_under(ring)
-		_g = g
-		var h: float = p[1]
-		var mh: float = p[2]
-		var kind: String = p[3]
-		var none := Color(0, 0, 0, 0)
-		if kind == "roof":
-			_prism(ring, g + h - 0.4, g + h, D19_ROOF.darkened(0.1), D19_ROOF, M_STONE, M_STONE)
-			continue
-		var y0 := g + (mh if mh > 3.6 else 0.0)
-		var y1 := g + h
-		if h <= 5.0:
-			# a podium: dark shop glass, a light fascia, a garden (or the plain roof) on top
-			_prism(ring, g - 0.3, y1 - 0.6, D19_SHOP, none, M_GLASS)
-			_prism(ring, y1 - 0.6, y1, D19_WHITE, D19_GARDEN if absf(_area(ring)) > 600.0 else D19_ROOF, M_STONE, M_STONE)
-			_collide(raw)
-			pocket_rings.append(raw)
-			continue
-		if asbud and h > 60.0:
-			_asbud_tower(ring, g, y1)
-		else:
-			var look: int = 2 if asbud else int(D19_LOOKS[p[4]])
-			_d19_block(ring, g, y0, y1, look)
-		if mh <= 3.6:
-			_collide(raw)
-			pocket_rings.append(raw)
-	_mode = M_STONE
-
-
-## A block from y0 to y1 in one of the looks: 0 cream with rust window frames scattered over it,
-## 1 the dark grid over bronze glass (white ends), 2 white with orange balcony stacks. A shop
-## band of dark glass on the ground floor when the block stands on the ground.
-func _d19_block(ring: PackedVector2Array, g: float, y0: float, y1: float, look: int) -> void:
-	var none := Color(0, 0, 0, 0)
-	var on_ground := y0 <= g + 0.5
-	var wall_from := g + 3.6 if on_ground else y0
-	if on_ground:
-		# the shop fronts, 40 cm in under the floors above (and clear of a podium's own glass)
-		var shop := _largest(Geometry2D.offset_polygon(ring, -0.4, Geometry2D.JOIN_MITER))
-		if shop.size() >= 3:
-			_prism(shop, g - 0.3, wall_from, D19_SHOP, none, M_GLASS)
-	var wall := D19_CREAM if look == 0 else (D19_BRONZE if look == 1 else D19_WHITE)
-	var mode := M_SKIN + float(S_PUNCHED if look != 1 else S_GOLD) / 16.0
-	var run := 0.0
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var length := a.distance_to(b)
-		var o := _out(ring, a, b)
-		var d := (b - a) / maxf(length, 0.01)
-		var end_wall := look == 1 and length < 14.0
-		_mode = M_STONE if end_wall else mode
-		_wall(a, b, wall_from, y1, o, D19_WHITE if end_wall else wall, run)
-		if length >= 6.0 and not end_wall and not _d19_decorated(a, b, o):
-			if look == 1:
-				_d19_grid(a, d, o, length, wall_from, y1)
-			else:
-				_d19_frames(a, d, o, length, run, g, wall_from, y1, look)
-		run += length
-	_mode = M_STONE
-	_cap(ring, y1, D19_ROOF)
-	# a parapet line and a plant room on a big roof
-	if absf(_area(ring)) > 500.0:
-		var c := _centre(ring)
-		if Geometry2D.is_point_in_polygon(c, ring):
-			_prism(_square(c, 2.4), y1, y1 + 2.2, Color("#9b9a95"), Color("#8a8984"), M_STONE, M_STONE)
-
-
-## Look 0 and 2: frames round some of S_PUNCHED's windows, 4 cm proud, the pane 8 cm proud in the
-## frame. Look 0 scatters rust frames (a third of the windows); look 2 runs orange balcony panels up
-## whole columns (one in six).
-func _d19_frames(a: Vector2, d: Vector2, o: Vector2, length: float, run: float, g: float, y0: float, y1: float, look: int) -> void:
-	var first := ceilf((run - D19_BAY * 0.5) / D19_BAY)
-	var k := first
-	while true:
-		var centre := k * D19_BAY + D19_BAY * 0.5 - run   # along this edge
-		k += 1.0
-		if centre > length - 1.4:
-			break
-		if centre < 1.4:
-			continue
-		var col_hash := absi(int(k * 7919.0 + a.x * 13.0 + a.y * 7.0)) % 97
-		if look == 2 and col_hash % 6 != 0:
-			continue
-		var lvl0 := ceili((y0 - g) / D19_STOREY)
-		var lvl1 := floori((y1 - g) / D19_STOREY) - 1
-		for lvl in range(lvl0, lvl1 + 1):
-			if look == 0 and (col_hash * 31 + lvl * 17) % 97 > 32:
-				continue
-			var yb := g + lvl * D19_STOREY
-			var p := a + d * centre
-			if look == 0:
-				_d19_plate(p, d, o, 1.45, yb + 0.4, yb + 2.7, 0.04, D19_RUST)
-				_d19_plate(p, d, o, 0.95, yb + 0.88, yb + 2.29, 0.08, D19_PANE)
-			else:
-				_d19_plate(p, d, o, 1.5, yb + 0.15, yb + 1.05, 0.04, ASBUD_ORANGE)
-
-
-## Plates already on a front (by 1.6 m cell, storey and facing): two mapped parts can share a
-## front, and plates of both on one spot would flicker.
-var _d19_seen := {}
-## The fronts already dressed with frames or a grid, [a, b, out]: a second mapped part on the same
-## front (the estate's parts overlap: a 27 m and a 31 m part on one outline) leaves it as it is.
-var _d19_fronts: Array = []
-
-
-## Every front of the site's parts, [a, b, out], by 8 m cell of the points along it: a plate or a
-## grid band that would lie in another part's front (a neighbour standing a few cm proud) is left out.
-var _d19_edges := {}
-
-
-func _d19_index(rings: Array) -> void:
-	_d19_edges.clear()
-	for ring: PackedVector2Array in rings:
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var length := a.distance_to(b)
-			if length < 0.05:
-				continue
-			var e := [a, b, _out(ring, a, b)]
-			var t := 0.0
-			while true:
-				var p := a.lerp(b, minf(t / length, 1.0))
-				var key := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
-				if not _d19_edges.has(key):
-					_d19_edges[key] = []
-				if not (_d19_edges[key] as Array).has(e):
-					_d19_edges[key].append(e)
-				if t >= length:
-					break
-				t = minf(t + 4.0, length)
-
-
-## True when the face q0-q1 (facing o) lies in some part's front (within 4 cm, same facing).
-func _d19_clash(q0: Vector2, q1: Vector2, o: Vector2) -> bool:
-	var d := (q1 - q0).normalized()
-	var mid := (q0 + q1) * 0.5
-	var key := Vector2i(floori(mid.x / 8.0), floori(mid.y / 8.0))
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			for e: Array in _d19_edges.get(key + Vector2i(dx, dz), []):
-				if (e[2] as Vector2).dot(o) < 0.99:
-					continue
-				var ea: Vector2 = e[0]
-				var eb: Vector2 = e[1]
-				if absf((ea - q0).dot(o)) > 0.04 or absf((eb - q0).dot(o)) > 0.04:
-					continue
-				var t0 := minf((ea - q0).dot(d), (eb - q0).dot(d))
-				var t1 := maxf((ea - q0).dot(d), (eb - q0).dot(d))
-				if t1 > 0.0 and t0 < q0.distance_to(q1):
-					return true
-	return false
-
-
-## True when another part stands back to back with the front a-b (a party wall, within 35 cm,
-## facing the other way): nothing to dress, it is inside.
-func _d19_party(a: Vector2, b: Vector2, o: Vector2) -> bool:
-	var d := (b - a).normalized()
-	var length := a.distance_to(b)
-	var t := 0.0
-	while t <= length:
-		var p := a + d * t
-		var key := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
-		for e: Array in _d19_edges.get(key, []):
-			if (e[2] as Vector2).dot(o) > -0.99:
-				continue
-			var ea: Vector2 = e[0]
-			var eb: Vector2 = e[1]
-			if absf((ea - a).dot(o)) > 0.35 or absf((eb - a).dot(o)) > 0.35:
-				continue
-			var t0 := minf((ea - a).dot(d), (eb - a).dot(d))
-			var t1 := maxf((ea - a).dot(d), (eb - a).dot(d))
-			if minf(t1, length) - maxf(t0, 0.0) > 0.5 * minf(length, t1 - t0):
-				return true
-		t += 8.0
-	return false
-
-
-func _d19_decorated(a: Vector2, b: Vector2, o: Vector2) -> bool:
-	if _d19_party(a, b, o):
-		return true
-	for f: Array in _d19_fronts:
-		var fa: Vector2 = f[0]
-		var fb: Vector2 = f[1]
-		var fo: Vector2 = f[2]
-		if fo.dot(o) < 0.995:
-			continue
-		# this front's ends against the dressed one's line: near it, and overlapping along it
-		var fd := (fb - fa).normalized()
-		var lo := minf((a - fa).dot(fd), (b - fa).dot(fd))
-		var hi := maxf((a - fa).dot(fd), (b - fa).dot(fd))
-		var near_a := absf((a - fa).dot(fo)) <= 0.35
-		var near_b := absf((b - fa).dot(fo)) <= 0.35
-		if (near_a or near_b) and hi > 0.5 and lo < fa.distance_to(fb) - 0.5:
-			return true
-	_d19_fronts.append([a, b, o])
-	return false
-
-
-## A flat plate on a front: `half` m each side of p along d, from y0 to y1, `proud` m out along o.
-func _d19_plate(p: Vector2, d: Vector2, o: Vector2, half: float, y0: float, y1: float, proud: float, col: Color) -> void:
-	var key := Vector4i(roundi(p.x / 1.6), roundi(p.y / 1.6), roundi(y0 / D19_STOREY), roundi(o.angle() * 4.0) * 10 + roundi(proud * 100.0))
-	if _d19_seen.has(key):
-		return
-	_d19_seen[key] = true
-	var q0 := p - d * half + o * proud
-	var q1 := p + d * half + o * proud
-	if _d19_clash(q0, q1, o):
-		return
-	var keep := _mode
-	_mode = M_STONE
-	var n := Vector3(o.x, 0.0, o.y)
-	_quad(Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y1, q0.y), n, col)
-	_mode = keep
-
-
-## A fin on a front: `half` m each side of p along d, from y0 to y1, `proud` m out along o, with
-## its two sides and its top (so it reads as a solid strip from the side).
-func _d19_fin(p: Vector2, d: Vector2, o: Vector2, half: float, y0: float, y1: float, proud: float, col: Color) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	var w0 := p - d * half
-	var w1 := p + d * half
-	var q0 := w0 + o * proud
-	var q1 := w1 + o * proud
-	if _d19_clash(q0, q1, o):
-		_mode = keep
-		return
-	_quad(Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y1, q0.y), Vector3(o.x, 0.0, o.y), col)
-	_quad(Vector3(w0.x, y0, w0.y), Vector3(q0.x, y0, q0.y), Vector3(q0.x, y1, q0.y), Vector3(w0.x, y1, w0.y), Vector3(-d.x, 0.0, -d.y), col.darkened(0.12))
-	_quad(Vector3(q1.x, y0, q1.y), Vector3(w1.x, y0, w1.y), Vector3(w1.x, y1, w1.y), Vector3(q1.x, y1, q1.y), Vector3(d.x, 0.0, d.y), col.darkened(0.12))
-	_quad(Vector3(w0.x, y1, w0.y), Vector3(w1.x, y1, w1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y1, q0.y), Vector3.UP, col.lightened(0.06))
-	_mode = keep
-
-
-## Look 1: the charcoal grid over the bronze glass: a floor band every 3 m and a pier every 6 m,
-## 25 cm proud (fronts and tops; the band's underside is in shadow).
-func _d19_grid(a: Vector2, d: Vector2, o: Vector2, length: float, y0: float, y1: float) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	var y := y0 + 3.0
-	var band_ok := not _d19_clash(a + o * 0.25, a + d * length + o * 0.25, o)
-	while y < y1 - 1.0 and band_ok:
-		var q0 := a + o * 0.25
-		var q1 := a + d * length + o * 0.25
-		_quad(Vector3(q0.x, y, q0.y), Vector3(q1.x, y, q1.y), Vector3(q1.x, y + 0.45, q1.y), Vector3(q0.x, y + 0.45, q0.y),
-				Vector3(o.x, 0.0, o.y), D19_CHARCOAL)
-		# the top, kept 26 cm short of each corner so two fronts' tops never overlap there
-		var b0 := a + d * 0.26
-		var b1 := a + d * (length - 0.26)
-		var c0 := b0 + o * 0.25
-		var c1 := b1 + o * 0.25
-		_quad(Vector3(b0.x, y + 0.45, b0.y), Vector3(b1.x, y + 0.45, b1.y), Vector3(c1.x, y + 0.45, c1.y),
-				Vector3(c0.x, y + 0.45, c0.y), Vector3.UP, D19_CHARCOAL.lightened(0.08))
-		y += 3.0
-	var n := maxi(1, roundi(length / 6.0))
-	for i in range(1, n):
-		var p := a + d * (length * i / n)
-		_d19_fin(p, d, o, 0.22, y0, y1, 0.34, D19_CHARCOAL)
-	_mode = keep
-
-
-## A Towarowa Tower: dark blue glass, an orange base, a white stone spine on its longest front,
-## staggered frames (orange low, gold high) that run 4.5 m past the roof as an open crown, and
-## the parody ASBUDKA on the crown.
-func _asbud_tower(raw: PackedVector2Array, g: float, y1: float) -> void:
-	var ring := _simplify(raw, 1.5)
-	var none := Color(0, 0, 0, 0)
-	_prism(ring, g - 0.3, g + 5.4, D19_SHOP, none, M_GLASS)
-	_prism(ring, g + 5.4, g + 7.6, ASBUD_ORANGE, none, M_STONE)
-	_prism(ring, g + 7.6, y1, ASBUD_GLASS, Color("#4a4d52"), skin_use(S_DARK, Use.FLAT), M_STONE)
-	var longest := 0
-	for i in ring.size():
-		if ring[i].distance_to(ring[(i + 1) % ring.size()]) > ring[longest].distance_to(ring[(longest + 1) % ring.size()]):
-			longest = i
-	var crown := y1 + 4.5
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var length := a.distance_to(b)
-		if length < 6.0:
-			continue
-		var o := _out(ring, a, b)
-		var d := (b - a) / length
-		if i == longest:
-			# the spine: a stone band a fifth of the way along, full height
-			var s := a + d * length * 0.22
-			_d19_plate(s, d, o, 2.2, g + 7.6, y1 + 0.6, 0.06, ASBUD_STONE)
-		var n := maxi(2, roundi(length / 4.2))
-		for j in range(1, n):
-			var p := a + d * (length * j / n)
-			if i == longest and absf(length * j / n - length * 0.22) < 3.0:
-				continue
-			# frames in 3-storey pieces, every other piece shifted, orange up to 40 %
-			var y := g + 7.6 + (3.2 if j % 2 == 0 else 0.0)
-			while y < y1 - 1.0:
-				var top := minf(y + 9.6, y1)
-				var col := ASBUD_ORANGE if (y - g) < (y1 - g) * 0.4 else ASBUD_GOLD
-				_d19_fin(p, d, o, 0.22, y, top - 0.4, 0.3, col)
-				y += 12.8
-			_d19_fin(p, d, o, 0.22, y1, crown, 0.3, ASBUD_GOLD)
-	_crown_signs(ring, crown + 1.0, "ASBUDKA", ASBUD_SIGN, 3.6, 0.45)
 
 
 # --- Stacja Muzeum (Warszawa Główna's railway museum, Towarowa 3) and Nocny Targ on its old platform ---

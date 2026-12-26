@@ -231,12 +231,44 @@ func _d19e_exposed(origin: Vector2, rect: Rect2, side: int, base: float, top: fl
 			var u0 := start - lo if side >= 2 else hi - end
 			var u1 := end - lo if side >= 2 else hi - start
 			kit_wall(u0, u1, bottom, top, edge if bottom > base and wall in [H08_FRAME, H12_FRAME] else wall, 0.0)
+			_d19e_lean(u0, u1, bottom, top, wall)
+
+
+## The courts and the far sides, no street in front of them: dark houses get a band of glass, a pale
+## slab edge and a glass rail in every storey, light ones windows with a wood-lined loggia now and then.
+func _d19e_lean(u0: float, u1: float, base: float, top: float, wall: Color) -> void:
+	var rows := roundi((top - base) / D19E_FLOOR)
+	if rows < 1 or u1 - u0 < 2.4 or top - base < 2.4:
+		return
+	kit_night("flats_warm")
+	kit_flat(6.3, true) # Profile: flats_warm
+	var dark := wall in [H08_FRAME, H12_FRAME]
+	var glass: Color = {H08_FRAME: H08_GLASS, H12_FRAME: H12_GLASS, H04_STONE: H04_GLASS}.get(wall, H03_GLASS)
+	var n := maxi(1, roundi((u1 - u0 - 0.7) / (3.3 if dark else 2.75)))
+	var bay := (u1 - u0 - 0.7) / n
+	for row in rows:
+		var y := base + D19E_FLOOR * row
+		for k in n:
+			var u := u0 + 0.35 + bay * (k + 0.5)
+			var wide := dark or (k * 2 + row) % 5 == 0
+			var half := bay * (0.45 if dark else (0.43 if wide else 0.24))
+			var low := y + (0.3 if wide else 0.75)
+			if not dark:
+				_kquad(u - half - 0.08, u + half + 0.08, low - 0.08, y + 2.83, _face + 0.055, H03_REVEAL if wide else wall.darkened(0.5))
+			_kquad(u - half, u + half, low, y + 2.75, _face + 0.09, glass.darkened(0.25), _lit_flat(u, y + 1.0))
+			if wide and not dark:
+				_kquad(u - half, u + half, low, low + 0.95, _face + 0.13, H03_RAIL)
+		if dark:
+			var foot := y + (0.06 if row == 0 else -0.12)
+			_kbox(u0 + 0.12, u1 - 0.12, _face - 0.02, _face + 0.62, foot, y + 0.14, D19E_PLANT)
+			_kquad(u0 + 0.16, u1 - 0.16, y + 0.14, y + 1.12, _face + 0.58, glass.lightened(0.12))
 
 
 func _h03_face(width: float, _side: int, base: float, top: float, bays: int,
 		wall: Color, _edge: Color) -> void:
 	if bays == 0:
 		kit_wall(0.0, width, base, top, wall, 0.0)
+		_d19e_lean(0.0, width, base, top, wall)
 		return
 	kit_night("flats_warm")
 	kit_flat(6.4, true) # Profile: flats_warm
@@ -274,6 +306,7 @@ func _h04_face(width: float, _side: int, base: float, top: float, bays: int,
 		wall: Color, edge: Color) -> void:
 	kit_wall(0.0, width, base, top, wall, 0.0)
 	if bays == 0:
+		_d19e_lean(0.0, width, base, top, wall)
 		return
 	kit_night("flats_warm")
 	kit_flat(5.8, true) # Profile: flats_warm
@@ -300,6 +333,7 @@ func _d19e_glazed_face(width: float, base: float, top: float, bays: int, wall: C
 		edge: Color, glass: Color, depth: float, stagger: bool) -> void:
 	kit_wall(0.0, width, base, top, wall, 0.0)
 	if bays == 0:
+		_d19e_lean(0.0, width, base, top, wall)
 		return
 	kit_night("flats_warm")
 	kit_flat(6.3, true) # Profile: flats_warm

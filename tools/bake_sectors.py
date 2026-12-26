@@ -170,6 +170,8 @@ SITE_AREAS = [
     (-3101.0, 138.0, -3013.0, 200.0),  # wk_grzybowska85
     (-3093.0, 201.0, -3008.0, 242.0),  # wk_grzybowska85a
     (-3003.0, 188.0, -2977.0, 226.0),  # wk_przyokopowa35
+    (-3109.0, 828.0, -3088.0, 856.0),  # wk_przyokopowa10
+    (-3090.0, 583.0, -3063.0, 620.0),  # noho_office
     (-3060.0, 388.0, -2999.0, 430.0),  # wk_hrubieszowska6a and the two attached ranges
     (-3062.0, 444.0, -3035.0, 466.0),  # wk_hrubieszowska7
     (-3089.0, 449.0, -3057.0, 472.0),  # wk_hrubieszowska9

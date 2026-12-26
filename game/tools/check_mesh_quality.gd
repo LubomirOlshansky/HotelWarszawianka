@@ -57,9 +57,10 @@ const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
 	# wola_karolkowa.gd
-	"wk_grzybowska85": 4195,
-	"wk_grzybowska85a": 592,
-	"wk_przyokopowa35": 1618,
+	"wk_grzybowska85": 9660,
+	"wk_grzybowska85a": 7656,
+	"wk_przyokopowa35": 3058,
+	"wk_przyokopowa10": 1280,
 	"wk_hrubieszowska6a": 458,
 	"wk_hrubieszowska7": 1605,
 	"wk_hrubieszowska9": 489,
@@ -658,7 +659,7 @@ const BUDGET := {
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	# wola_przyokopowa.gd: measured triangles plus 20%, rounded up.
 	"wp_2756": 5088, "wp_6161": 4468, "wp_6162": 6438,
-	"wp_2747": 3895, "wp_2749": 3895, "wp_2753": 3895, "wp_3120": 3082,
+	"wp_2747": 3895, "wp_2749": 3895, "wp_2753": 3895, "wp_3120": 4764,
 	"wp_4380_4381": 3552, "wp_3139_3140": 1020, "wp_3118": 570,
 	"wp_12045": 3620, "wp_9679": 2853, "wp_4377": 278,
 	"cedet": 2300,
@@ -843,12 +844,14 @@ const BUDGET := {
 	"crowne": 2500,  # 2026-11-19 The Roof: rail, deck, lounge, pergola, festoons, sofas, trees
 	# Wola's 19. Dzielnica (F's photos, 2026-11-07): the drug works' building site (four concrete
 	# frames, cores, three cranes, the yard), the Kolejowa estate's 58 mapped parts, Asbud's towers.
-	"noho": 12700,
-	"d19": 9000,
+	"noho": 6600,
+	"noho_strip": 6500,
+	"noho_office": 520,
+	"d19": 33000,
 	# wola_d19_east
-	"d19_east": 8907,
+	"d19_east": 17748,
 	"kolejowa43": 2950,
-	"asbud": 3900,
+	"asbud": 24700,
 	# Stacja Muzeum (the Mac's Commons photos, 2026-11-07): the arched hall, its wings, 17 engines
 	# and coaches on the four sidings; Nocny Targ's two platform canopies (F's photos).
 	"stacja_muzeum": 9000,

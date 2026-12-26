@@ -210,6 +210,13 @@ func _build_wp_courtyard_south(site: Dictionary) -> void:
 	for sill: float in [_g + 14.53, _g + 17.53, _g + 20.53, _g + 23.53]:
 		kit_ribbon(1.25, 6.0, sill + 0.15, 2.45, 1.52, WP_PLANT, PAL_GLASS_DARK)
 		kit_balcony_run(1.22, 6.04, sill, Rail.GLASS, PAL_GLASS_STEEL, WP_CHALK, 0.84)
+	# The 3D view shows a grid of windows on the rest of this end.
+	var axes := maxi(1, roundi((_front_w - 7.4) / 2.75))
+	for k in axes:
+		var u := 6.7 + (_front_w - 7.4) * (k + 0.5) / axes
+		for sill: float in _wp_sills(_g + 1.15, 2.95, 9):
+			_kquad(u - 0.76, u + 0.76, sill - 0.08, sill + 1.7, _face + 0.055, WP_PLANT)
+			_kquad(u - 0.68, u + 0.68, sill, sill + 1.62, _face + 0.09, PAL_GLASS_DARK, _lit_flat(u, sill))
 	_collide(ring)
 
 
@@ -273,6 +280,23 @@ func _build_wp_okopowa(site: Dictionary) -> void:
 	_cap(terrace, step_y, deck)
 	# The street edge stays aligned. The courtyard edge retreats at the
 	# three visible terrace levels, continuing the bend in its lower wall.
+	# The bands of the street and the gables; everything else on the court gets plain dark windows.
+	var frame := [_o, _a, _b]
+	var drawn: Array = []
+	for edge: int in [0, 3, 4, 5, 6, 7, 8, 13]:
+		if outline[edge].distance_to(outline[(edge + 1) % outline.size()]) > 3.1:
+			drawn.append((outline[edge] + outline[(edge + 1) % outline.size()]) * 0.5)
+	drawn.append(outline[5].lerp(outline[6], 0.1))
+	drawn.append(outline[5].lerp(outline[6], 0.9))
+	var court := {"h": 1.9, "hw": 1.1, "pitch": 3.1, "frame": WP_MULLION, "glass": PAL_GLASS_STEEL.darkened(0.2),
+			"flat": 6.0, "lean": true, "every": 3, "rail": Rail.GLASS, "rail_colour": PAL_GLASS_STEEL, "slab": WP_SLAB,
+			"depth": 0.8, "first": 1}
+	kit_plain_sides(ring, [_g + 0.9, _g + 4.15], court, drawn)
+	kit_plain_sides(upper, _wp_sills(_g + 7.9, 3.15, 6), court, drawn + _wp_joints(upper, ring))
+	_o = frame[0]
+	_a = frame[1]
+	_b = frame[2]
+	_mode = M_STONE
 	var tier := 0
 	for y: float in [_g + 10.9, _g + 14.25, low_y]:
 		tier += 1
@@ -287,6 +311,16 @@ func _build_wp_okopowa(site: Dictionary) -> void:
 			if n.dot(_b) > 0.65 and a.distance_to(b) > 3.0:
 				_wall(a, b, step_y, step_y + 0.72, n, WP_SLAB)
 		_prism(back, step_y, y, WP_DARK, deck, M_STONE, M_STONE)
+		var closed: Array = []
+		for i in back.size():
+			var n := _out(back, back[i], back[(i + 1) % back.size()])
+			if n.dot(_b) < 0.65:
+				closed.append((back[i] + back[(i + 1) % back.size()]) * 0.5)
+		kit_plain_sides(back, [step_y + 0.85], court, closed)
+		_o = frame[0]
+		_a = frame[1]
+		_b = frame[2]
+		_mode = M_STONE
 		terrace = back
 		step_y = y
 	_parapet(upper, high_y, 0.55, WP_SLAB)

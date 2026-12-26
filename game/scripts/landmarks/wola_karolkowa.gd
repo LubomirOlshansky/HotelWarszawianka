@@ -67,11 +67,14 @@ func _build_wk_grzybowska85(site: Dictionary) -> void:
 	_cap(ring, deck, WK_DECK)
 	var terrace_edges: Array = []
 	kit_night("flats_warm")
+	var drawn: Array = []
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var normal := _out(ring, a, b)
 		var width := kit_front_out(a, b, normal)
+		if (normal.y < -0.85 and width > 60.0) or (normal.x < -0.9 and width > 34.0):
+			drawn.append((a + b) * 0.5)
 		if normal.y < -0.85 and width > 60.0:
 			terrace_edges.append(i)
 			_wk_apartment_front(width, base, WK_85_NORTH, WK_85_FLOORS, WK_85_PITCH, WK_WOOD)
@@ -81,6 +84,7 @@ func _build_wk_grzybowska85(site: Dictionary) -> void:
 			_wk_85_retail(width, false)
 		else:
 			_wall(a, b, base, deck, normal, WK_WHITE)
+	_wk_yard_sides(ring, base + 0.75, WK_85_PITCH, WK_85_FLOORS, WK_WOOD, drawn)
 	# The setback leaves the northern terrace open. The long west roof face keeps its timber colour.
 	var crown := _ring_out(ring, -1.85)
 	_prism(crown, deck, deck + 2.85, WK_WOOD, WK_DECK, M_STONE, M_STONE)
@@ -143,6 +147,15 @@ func _wk_apartment_front(width: float, base: float, rhythm: Array, floors: int, 
 	_wall(_w(wall_start, 0.0), _w(width, 0.0), base, deck, _b, WK_WHITE)
 
 
+## The courtyard sides and the gables: a window a room, every third axis a glass balcony.
+func _wk_yard_sides(ring: PackedVector2Array, first: float, step: float, floors: int, frame: Color, drawn: Array) -> void:
+	var sills: Array = []
+	for row in floors:
+		sills.append(first + step * row)
+	kit_plain_sides(ring, sills, {"h": 1.6, "hw": 0.72, "pitch": 2.9, "frame": frame, "glass": WK_GLASS, "flat": 6.0,
+			"lean": true, "every": 3, "rail": Rail.GLASS, "rail_colour": WK_RAIL, "slab": WK_WHITE, "depth": 1.15}, drawn)
+
+
 func _wk_85_retail(width: float, street: bool) -> void:
 	kit_face(-0.80)
 	kit_use(Use.RETAIL)
@@ -164,6 +177,7 @@ func _build_wk_grzybowska85a(site: Dictionary) -> void:
 	var deck := _g + 28.0
 	_prism(ring, _g - 0.6, deck, WK_WHITE, WK_DECK, M_STONE, M_STONE)
 	kit_night("flats_warm")
+	var drawn: Array = []
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -171,6 +185,7 @@ func _build_wk_grzybowska85a(site: Dictionary) -> void:
 		var width := kit_front_out(a, b, normal)
 		if not (normal.x < -0.92 and width > 22.0):
 			continue
+		drawn.append((a + b) * 0.5)
 		kit_flat(6.0) # Profile: flats_warm
 		var cols := kit_rhythm(1.0, width - 1.0, [1, 1, 1.38, 1, 1, 1])
 		_kquad(0.04, width - 0.04, deck - 6.15, deck, 0.045, WK_WOOD)
@@ -182,6 +197,7 @@ func _build_wk_grzybowska85a(site: Dictionary) -> void:
 					kit_framed_loggia(cols[bay], y, 2.10, 1.18, WK_WOOD, WK_ALU, WK_RAIL, WK_GLASS, 1)
 				else:
 					kit_casement(cols[bay], y + 0.32, 1.60, 0.59, WK_ALU, WK_GLASS, Bars.NONE, false)
+	_wk_yard_sides(ring, _g + 3.64, 2.69, 9, WK_ALU, drawn)
 	# The two raised return roofs are visible in the museum orbit over the lower sections.
 	kit_front(Vector2(-3092.2, 216.5), Vector2(-3010.9, 201.8))
 	for patch: Rect2 in [Rect2(0.55, 0.50, 12.2, 23.3), Rect2(43.75, 0.60, 13.4, 22.1)]:
@@ -197,6 +213,7 @@ func _build_wk_przyokopowa35(site: Dictionary) -> void:
 	var deck := _g + 19.3
 	_prism(ring, _g - 0.6, _g + 3.4, WK_DARK, Color.TRANSPARENT, M_STONE)
 	kit_night("flats_warm")
+	var drawn: Array = []
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -204,8 +221,10 @@ func _build_wk_przyokopowa35(site: Dictionary) -> void:
 		if normal.x < 0.93:
 			_wall(a, b, _g + 3.4, deck, normal, WK_WHITE)
 			continue
+		drawn.append((a + b) * 0.5)
 		var width := kit_front_out(a, b, normal)
 		_wk_apartment_front(width, _g + 3.4, [2, 2, 2, 2, 2, 2, 2, 2], 5, 3.18, WK_DARK)
+	_wk_yard_sides(ring, _g + 4.2, 3.18, 5, WK_DARK, drawn)
 	_mode = M_STONE
 	_cap(ring, deck, WK_DECK)
 	_parapet(ring, deck, 0.55, WK_WHITE)
