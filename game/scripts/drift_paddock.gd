@@ -369,9 +369,23 @@ static func _decal_beside(st: SurfaceTool, wp: PackedVector2Array, c: Vector2, r
 		var at := c + right * shift
 		var room := Rect2(at - half, half * 2.0).grow(0.8)
 		if room.position.abs().x < DriftVenue.HALF.x - 1.0 and absf(room.end.x) < DriftVenue.HALF.x - 1.0 \
-				and not Array(wp).any(func(q: Vector2) -> bool: return room.has_point(q)):
+				and not crossed(wp, room):
 			_decal(st, at, right, row, texel)
 			return
+
+
+## The closed wall runs through the rectangle: a corner of it inside, or one of its straights across.
+static func crossed(wp: PackedVector2Array, room: Rect2) -> bool:
+	var a := room.position
+	var c := room.end
+	var sides := [[a, Vector2(c.x, a.y)], [Vector2(c.x, a.y), c], [c, Vector2(a.x, c.y)], [Vector2(a.x, c.y), a]]
+	for i in wp.size():
+		if room.has_point(wp[i]):
+			return true
+		for s: Array in sides:
+			if Geometry2D.segment_intersects_segment(wp[i], wp[(i + 1) % wp.size()], s[0], s[1]) != null:
+				return true
+	return false
 
 
 ## A painted logo flat on the floor, its words' baseline along `right`, read from the near side.

@@ -147,8 +147,10 @@ class Props:
 			any = true
 			knocked += 1
 			t[3] = 0.0
-			var way := body.velocity() * 0.75 + (p - body.pos).normalized() * 3.0
-			t[4] = Vector3(way.x, 2.0 + body.speed() * 0.22, way.y)
+			# Aside more than ahead, each its own way: at the car's own speed they hung over its roof in a row.
+			var r := fposmod(i * 0.618, 1.0)
+			var way := body.velocity() * (0.3 + 0.25 * r) + (p - body.pos).normalized() * (5.0 + 3.0 * r)
+			t[4] = Vector3(way.x, 1.6 + body.speed() * (0.12 + 0.12 * fposmod(i * 0.38, 1.0)), way.y)
 			t[5] = Vector3(way.y, 0.4, -way.x).normalized()
 			_flying.append(i)
 		return any
@@ -162,7 +164,7 @@ class Props:
 			var vel: Vector3 = t[4]
 			var at := home.origin + Vector3(vel.x, 0.0, vel.z) * age * (1.0 - 0.35 * age / FLY)
 			at.y = maxf(0.12, vel.y * age - 9.81 * 0.5 * age * age + 0.12)
-			var lie := Basis(t[5], minf(age * 9.0, PI * 2.5)) if age < FLY else Basis(t[5], PI * 0.5)
+			var lie := Basis(t[5], minf(age * (6.0 + fposmod(_flying[k] * 2.7, 6.0)), PI * 2.5)) if age < FLY else Basis(t[5], PI * 0.5)
 			_sets[t[0]].multimesh.set_instance_transform(t[1], Transform3D(lie * home.basis, at))
 			if age >= FLY:
 				_flying.remove_at(k)

@@ -292,6 +292,12 @@ func _draw() -> void:
 	super()
 	if result_up():
 		return
+	var nums := number_rects()
+	if not nums.is_empty():
+		var r := nums[0]
+		for q in nums:
+			r = r.merge(q)
+		plate(r)
 	if fuse > 0.0 and fuse < 1.0 and _wait.visible:
 		var wide := float(UiKit.px(110.0, pt))
 		var bar := Rect2(size.x * 0.5 - wide * 0.5, _wait.position.y + _wait.size.y, wide, UiKit.px(5.0, pt))

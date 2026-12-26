@@ -525,7 +525,7 @@ func _track_frame() -> void:
 	var g: Array = line.goals[2]
 	_ui.goal = "%s %d / %d%s" % [_w("live_" + str(g[0])), DriftStars.has(g, drive.points), int(g[1]), " m" if str(g[0]) == "slide" else ""]
 	if _next_mark < line.marks.size() and drive.points.s >= float(line.segments[int(line.marks[_next_mark][0])]["s0"]) - 6.0:
-		_ui.say("", str(line.marks[_next_mark][1]), 1.6)
+		_ui.say("", str(line.marks[_next_mark][1]), 2.4)
 		_next_mark += 1
 
 
@@ -686,18 +686,19 @@ func _track_card(total: int, fresh: bool) -> void:
 		wallet.pay(int(paid[1]), int(paid[2]), "")
 		_paid += int(paid[1])
 		wallet.save()
-	var head := _w("no_finish") if not finished else "%s · %s" % [_w("record" if fresh else "run"), DriftUi.num(total)]
-	var lines := PackedStringArray([DriftUi.pick(line.title), head, ""])
-	lines.append(DriftPicker.goals_text(line, DriftStars.kept(save, line.key), "\n"))
+	var head := "%s · %s" % [_w("no_finish" if not finished else "record" if fresh else "run"), DriftUi.num(total)]
+	if fresh:
+		best = total
+	var lines := PackedStringArray()
+	lines.append(DriftPicker.goals_text(line, DriftStars.kept(save, line.key), "\n", drive.points))
 	lines.append("")
-	lines.append("%s %d°   %s %d m   %s %d" % [_w("top_angle"), roundi(drive.points.best_angle), _w("longest"), roundi(drive.points.longest),
-			_w("swings"), drive.points.swings])
+	lines.append("%s %d°   %s %d m" % [_w("top_angle"), roundi(drive.points.best_angle), _w("longest"), roundi(drive.points.longest)])
 	if int(paid[0]) != 0:
 		lines.append("%s  %s%s" % [_w("new_star") if DriftStars.count(paid[0]) == 1 else _w("new_stars") % DriftStars.count(paid[0]),
 				_w("paid") % DriftUi.num(int(paid[1])), "" if int(paid[2]) == 0 else "\n" + _w("all_stars")])
 		_fire_flames()
 		_wave()
-	_ui.show_card("\n".join(lines), [["retry", "retry"], ["tracks", "tracks"], ["leave", "leave"]])
+	_ui.show_card("\n".join(lines), [["retry", "retry"], ["tracks", "tracks"], ["leave", "leave"]], head)
 	hud.cue("win" if finished else "fail")
 	_log("track %s: %d, stars %s, new %d, paid %d" % [line.key, total, DriftStars.line_of(DriftStars.kept(save, line.key)), DriftStars.count(paid[0]), int(paid[1])])
 

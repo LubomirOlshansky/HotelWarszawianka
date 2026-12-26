@@ -17,10 +17,12 @@ const ROAD_Y := 0.009
 const EDGE_W := 0.35
 const ARROW_Y := 0.017
 ## The arrows before a bend: three, the first ARROW_FROM m before it.
-const ARROW_FROM := 10.0
-const ARROW_STEP := 3.2
+const ARROW_FROM := 10.5
+const ARROW_STEP := 5.0
 const ARROW := Color("#ffc928")
 const ARROW_W := 1.7
+## A solid arrowhead's half length along the road (m): long, because the camera behind the car sees it squashed.
+const ARROW_L := 1.9
 
 const GRASS := Color("#4f7d3c")
 const SAND := Color("#d8c084")
@@ -35,6 +37,8 @@ const RED := Color("#d23a35")
 const WHITE := Color("#f1ede4")
 const PIGEON := Color("#8d929c")
 const DARK := Color("#23252b")
+## The nappy pin's clasp.
+const BABY_PINK := Color("#f29ab8")
 const COAT := Color("#2f6f8e")
 
 ## The barge's half size, the barrel's and the yolk's radius (m).
@@ -42,7 +46,7 @@ const BARGE := Vector2(2.1, 6.0)
 const BARREL_R := 1.1
 ## The pan's handle (m).
 const HANDLE := 30.0
-const YOLK_R := 2.3
+const YOLK_R := 3.0
 
 
 ## An island's ground: grass, Wisła's sandbank, or the middle of the pan.
@@ -56,11 +60,12 @@ static func paint(st: SurfaceTool, ln: RefCounted, glow: float) -> void:
 		_pan(st, Vector2(float(p[0]), float(p[1])), float(p[2]), glow)
 	if not ln.road.is_empty():
 		var half := float(ln.road.get("half", 4.0))
+		# The edges lie under the road: where it crosses itself they stop.
 		var body := Color(str(ln.road.get("colour", "#3b3d42")))
 		var edge := Color(str(ln.road.get("edge", "#ffffff")))
 		_band(st, ln, -half, half, ROAD_Y, body, glow)
-		_band(st, ln, half, half + EDGE_W, ROAD_Y, edge, glow * 2.0)
-		_band(st, ln, -half - EDGE_W, -half, ROAD_Y, edge, glow * 2.0)
+		_band(st, ln, half, half + EDGE_W, ROAD_Y - 0.003, edge, glow * 2.0)
+		_band(st, ln, -half - EDGE_W, -half, ROAD_Y - 0.003, edge, glow * 2.0)
 	_arrows(st, ln)
 
 
@@ -93,10 +98,8 @@ static func _arrows(st: SurfaceTool, ln: RefCounted) -> void:
 			var fwd := DriftLine.dir(ln.yaw_at(s))
 			var side := DriftLine.left(ln.yaw_at(s)) * way
 			var tip := c + side * ARROW_W
-			for arm: float in [-1.0, 1.0]:
-				var tail := c - side * ARROW_W * 0.35 + fwd * arm * 1.3
-				var wide := side * 0.95
-				DriftVenue.lit_quad(st, [_v(tip, ARROW_Y), _v(tail, ARROW_Y), _v(tail - wide, ARROW_Y), _v(tip - wide, ARROW_Y)], Vector3.UP, ARROW, 1.2)
+			var back := c - side * ARROW_W
+			DriftVenue.lit_quad(st, [_v(tip, ARROW_Y), _v(back - fwd * ARROW_L, ARROW_Y), _v(back, ARROW_Y), _v(back + fwd * ARROW_L, ARROW_Y)], Vector3.UP, ARROW, 1.2)
 
 
 static func _pan(st: SurfaceTool, c: Vector2, r: float, glow: float) -> void:
@@ -144,7 +147,7 @@ static func _egg(st: SurfaceTool, c: Vector2, glow: float) -> void:
 		return c + Vector2.from_angle(a) * (6.1 + 0.9 * sin(a * 3.0 + 0.6) + 0.5 * sin(a * 5.0))
 	for i in n:
 		DriftVenue.lit_quad(st, [_v(c, 0.03), _v(rim.call(i), 0.03), _v(rim.call(i + 1), 0.03), _v(c.lerp(rim.call(i + 1), 0.001), 0.03)], Vector3.UP, EGG_WHITE, glow * 2.0)
-	var rings := [Vector2(1.0, 0.03), Vector2(0.92, 0.7), Vector2(0.62, 1.25), Vector2(0.02, 1.5)]
+	var rings := [Vector2(1.0, 0.03), Vector2(0.94, 1.2), Vector2(0.64, 2.2), Vector2(0.02, 2.6)]
 	for k in 3:
 		for i in 14:
 			var e0 := Vector2.from_angle(TAU * i / 14.0) * YOLK_R
@@ -196,6 +199,14 @@ static func _barge(st: SurfaceTool, c: Vector2, yaw: float, glow: float) -> void
 	DriftVenue.lit_box(st, o + b * Vector3(0, 2.2, 3.4), Vector3(3.0, 1.9, 3.8), yaw, WHITE, glow)
 	DriftVenue.lit_box(st, o + b * Vector3(0, 2.35, 3.4), Vector3(3.06, 0.7, 3.2), yaw, LAMP, 1.3)
 	DriftVenue.lit_box(st, o + b * Vector3(0, 3.25, 3.4), Vector3(3.4, 0.2, 4.2), yaw, RED, glow)
+	# The mast, so the barge shows over the bend: a red and white pennant and lamps down to both ends.
+	var top := o + b * Vector3(0, 8.2, 1.0)
+	DriftVenue.lit_box(st, o + b * Vector3(0, 4.7, 1.0), Vector3(0.18, 7.0, 0.18), yaw, WHITE, glow)
+	DriftVenue.lit_box(st, top + b * Vector3(0, -0.3, -0.95), Vector3(0.08, 0.6, 1.8), yaw, WHITE, glow * 2.0)
+	DriftVenue.lit_box(st, top + b * Vector3(0, -0.9, -0.95), Vector3(0.08, 0.6, 1.8), yaw, RED, glow * 2.0)
+	for end: Vector3 in [Vector3(0, 1.4, -5.8), Vector3(0, 3.4, 5.4)]:
+		for k in range(1, 7):
+			DriftVenue.lit_box(st, top.lerp(o + b * end, k / 7.0), Vector3.ONE * 0.26, yaw, LAMP, 2.0)
 	for z: float in [-5.4, 1.4]:
 		for x: float in [-1.8, 1.8]:
 			DriftVenue.lit_box(st, o + b * Vector3(x, 2.5, z), Vector3(0.1, 2.6, 0.1), yaw, DARK, glow)
@@ -218,7 +229,7 @@ static func _barrel(st: SurfaceTool, c: Vector2, glow: float) -> void:
 static func _pin(st: SurfaceTool, c: Vector2, glow: float) -> void:
 	var low := _v(c, 1.6)
 	var high := _v(c, 6.0)
-	var w := 0.5
+	var w := 0.95
 	var z := Vector3(0, 0, 1)
 	DriftPaddock._bar(st, low - z * 11.0, low + z * 11.5, w, STEEL, glow * 2.0)
 	DriftPaddock._bar(st, high - z * 11.0, high + z * 11.5 - Vector3(0, 0.6, 0), w, STEEL, glow * 2.0)
@@ -228,7 +239,7 @@ static func _pin(st: SurfaceTool, c: Vector2, glow: float) -> void:
 		var a := PI * 0.5 + PI * i / 10.0
 		var b := PI * 0.5 + PI * (i + 1) / 10.0
 		DriftPaddock._bar(st, mid + Vector3(0, sin(a), cos(a)) * r, mid + Vector3(0, sin(b), cos(b)) * r, w, STEEL, glow * 2.0)
-	DriftVenue.lit_box(st, (low + high) * 0.5 + z * 12.2, Vector3(0.9, 5.8, 3.0), 0.0, STEEL.lightened(0.15), glow * 2.0)
+	DriftVenue.lit_box(st, (low + high) * 0.5 + z * 12.2, Vector3(1.3, 6.2, 4.2), 0.0, BABY_PINK, glow * 2.0)
 
 
 # --- what of it is solid, where it stands ------------------------------------------------------------

@@ -289,6 +289,9 @@ func _glow_up(ln: RefCounted) -> void:
 			var ic := Vector2(float(isl[0]), float(isl[1]))
 			if not what in ON_ISLANDS and c.distance_to(ic) - r < maxf(float(isl[2]), float(isl[3])) + DriftVenue.KERB_W:
 				_fail("V9: the %s at %s stands on the island at %s" % [what, str(c), str(ic)])
+	# A floor logo keeps off the wall's long straights too, not only off its corners (TURBO TUR lay under it).
+	if not DriftPaddock.crossed(PackedVector2Array([Vector2(-50, 0), Vector2(50, 0), Vector2(0, 60)]), Rect2(-5, -2, 10, 4)):
+		_fail("V9: a wall's straight across a floor logo goes unseen")
 	var rows := DriftPaddock.print_rows()
 	for k: String in rows:
 		if int(rows[k]) < 0:

@@ -4,7 +4,7 @@
 		"patelnia": {
 			"name": ["Patelnia", "The Frying Pan"],
 			"asks": ["Jeden bok dookoła jajka. Drugie kółko (żółte) ciaśniejsze.", "One slide round the egg. The second lap (yellow) is tighter."],
-			"rival": ["Pobij Kaśkę", "Beat Kaśka"],
+			"rival": ["Przebij Kaśkę", "Beat Kaśka"],
 			"start": [52.0, -20.0],
 			"yaw": 90.0,
 			"segments": [
@@ -23,13 +23,13 @@
 			"islands": [[4.0, -3.0, 8.5, 8.5, "pan"]],
 			"pans": [[4.0, 4.0, 29.5]],
 			"second": 2,
-			"things": [["egg", 3.0, -1.5], ["date", 7.5, -7.0, 20], ["pigeons", 7.6, -1.0]],
+			"things": [["egg", 3.0, -1.5], ["date", 7.5, -7.0, 20], ["pigeons", 8.4, 1.2]],
 			"goals": [["points", 4800], ["zones", 4], ["slide", 210]]
 		},
 		"osemka": {
 			"name": ["Ósemka", "The Figure Eight"],
 			"asks": ["Dwie przekładki, tył idzie z lewej na prawą i z powrotem.", "Two transitions: the tail goes from one side to the other and back."],
-			"rival": ["Pobij Hrabiego", "Beat Hrabia"],
+			"rival": ["Przebij Hrabiego", "Beat Hrabia"],
 			"start": [-47.0, 33.0],
 			"yaw": 0.0,
 			"segments": [
@@ -50,12 +50,13 @@
 				{"kind": "klip", "seg": 5, "from": 0.16, "to": 0.58, "side": "in"}
 			],
 			"islands": [[-25.0, -1.0, 12.0, 12.0], [24.65, -1.0, 14.5, 14.5]],
+			"road": {"colour": "#4b4e56", "edge": "#8d919b", "half": 3.4},
 			"goals": [["points", 5000], ["zones", 5], ["swings", 2]]
 		},
 		"agrafka": {
 			"name": ["Agrafka", "The Safety Pin"],
 			"asks": ["Pięć nawrotów. Bez ręcznego nie skręcisz.", "Five hairpins. No handbrake, no turn."],
-			"rival": ["Pobij babcię Leny", "Beat Lena's gran"],
+			"rival": ["Przebij babcię Leny", "Beat Lena's gran"],
 			"start": [-60.0, 21.0],
 			"yaw": 0.0,
 			"segments": [
@@ -85,8 +86,8 @@
 		},
 		"wisla": {
 			"name": ["Wisła", "The Vistula"],
-			"asks": ["Z prądem: przekładka za przekładką, od mostu do mostu.", "Go with the flow: one transition after another, bridge to bridge."],
-			"rival": ["Pobij Bjørna", "Beat Bjørn"],
+			"asks": ["Pod prąd, od mostu do mostu: przekładka za przekładką.", "Upstream, bridge to bridge: one transition after another."],
+			"rival": ["Przebij Bjørna", "Beat Bjørn"],
 			"start": [60.0, -5.42],
 			"yaw": 45.0,
 			"segments": [
@@ -126,10 +127,10 @@
 		"new_star": ["NOWA GWIAZDKA!", "NEW STAR!"],
 		"new_stars": ["%d NOWE GWIAZDKI!", "%d NEW STARS!"],
 		"all_stars": ["KOMPLET! Narodowy jest twój. Do pierwszego meczu.", "ALL OF THEM! The Narodowy is yours. Until the next match."],
-		"goal_zones": ["Zony i klipy: %d", "Zones and clips: %d"],
-		"goal_swings": ["Przekładki: %d", "Transitions: %d"],
-		"goal_slide": ["Jeden bok: %d m", "One slide: %d m"],
-		"goal_yanks": ["Nawroty z ręcznym: %d", "Handbrake hairpins: %d"],
+		"goal_zones": ["Zony i klipy: %s", "Zones and clips: %s"],
+		"goal_swings": ["Przekładki: %s", "Transitions: %s"],
+		"goal_slide": ["Jeden bok: %s m", "One slide: %s m"],
+		"goal_yanks": ["Nawroty z ręcznym: %s", "Handbrake hairpins: %s"],
 		"live_zones": ["ZONY", "ZONES"],
 		"live_swings": ["PRZEKŁADKI", "TRANSITIONS"],
 		"live_slide": ["JEDEN BOK", "ONE SLIDE"],

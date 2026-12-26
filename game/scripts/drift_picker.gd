@@ -46,6 +46,7 @@ class Tile extends Button:
 		_name = _line(col, UiKit.T_BODY, UiKit.INK)
 		_stars = _line(col, UiKit.T_TITLE, UiKit.GOLD)
 		_best = _line(col, UiKit.T_SUB, UiKit.SUB)
+		col.sort_children.connect(queue_redraw)  # the shape stands over the name, wherever the layout puts it
 
 	func _line(col: Control, size_pt: float, ink: Color) -> Label:
 		var l := Label.new()
@@ -174,19 +175,19 @@ func ids() -> PackedStringArray:
 	return PackedStringArray(["start"]) if _back_id == "" else PackedStringArray(["start", _back_id])
 
 
-## A track's three goals in words, a star before each that is earned.
-static func goals_text(ln: RefCounted, mask: int, sep := "     ") -> String:
+## A track's three goals in words, a star before each that is earned; with a run's points, how far it got.
+static func goals_text(ln: RefCounted, mask: int, sep := "     ", run: RefCounted = null) -> String:
 	var out := PackedStringArray()
 	for i in ln.goals.size():
-		out.append("%s %s" % ["★" if mask & (1 << i) else "☆", goal_text(ln, i)])
+		out.append("%s %s" % ["★" if mask & (1 << i) else "☆", goal_text(ln, i, run)])
 	return sep.join(out)
 
 
-static func goal_text(ln: RefCounted, i: int) -> String:
+static func goal_text(ln: RefCounted, i: int, run: RefCounted = null) -> String:
 	var goal: Array = ln.goals[i]
 	if str(goal[0]) == "points":
 		return "%s: %s" % [DriftUi.pick(ln.rival), DriftUi.num(int(goal[1]))]
-	return DriftUi.w("goal_" + str(goal[0])) % int(goal[1])
+	return DriftUi.w("goal_" + str(goal[0])) % (str(int(goal[1])) if run == null else "%d / %d" % [DriftStars.has(goal, run), int(goal[1])])
 
 
 func _process(_dt: float) -> void:
