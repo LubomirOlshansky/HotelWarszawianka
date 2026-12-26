@@ -1,11 +1,10 @@
 extends RefCounted
-## The phone's owner (F 2026-11-26, "the phone with jobs"; F 2026-11-27, the compact phone): the phone
-## button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. QUESTS opens the big
-## QUESTS screen (`full_map.open_screen`); ŁUBER and GŁODNO search inside the phone, then offer:
-## ŁUBER the next passenger (`rides.peek`, TAKE = `rides.take_peeked`), GŁODNO the nearest kebab
-## place from the side jobs (jobs.gd `stand_trips`; TAKE pins it, the map arrow). ŁUBER is the one
-## way to ask for a ride (F 2026-12-03): the ZADANIA row opens it (`open_app`), the top row has no
-## ŁUBER button. The game pauses
+## The phone's owner (F 2026-11-26, "the phone with jobs"; F 2026-12-26, one message and three apps): the
+## phone button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. WORK looks for the three
+## jobs as it opens: ŁUBER the next passenger (`rides.peek`, a tap = `rides.take_peeked`), GŁODNO the nearest
+## kebab place from the side jobs (jobs.gd `stand_trips`; a tap pins it, the map arrow) and OGÓREK a bus tour
+## (its stop is pinned). ŁUBER there is the one way to ask for a ride (F 2026-12-03): the ZADANIA row opens it
+## (`open_app`), the top row has no ŁUBER button. The game pauses
 ## under the card (PauseReasons.PHONE). It reads the game through `m` (main.gd) when it is used, so it
 ## can be built before the systems it asks.
 ## Add-ons: Beehave and Dialogue Manager not used (a menu, no behaviour and no conversation).
@@ -20,11 +19,11 @@ const Activities := preload("res://scripts/activities.gd")
 
 var m: Node
 var hud: CanvasLayer
-## The food offer on screen (phone_rules.gd `food_offer`), taken by TAKE.
-var _food := {}
-var _ride := {}
+## The jobs on WORK's screen: key -> {"owner" (whose offer it is), "offer"}. Empty anywhere else.
+var _offers := {}
 ## Keep the row the player saw across close, including the exact part or stand.
 var _suggestion := {}
+## Whose job the home's own card shows (jobs.gd), for its decision.
 var _offer_owner: Object
 const NEXT_LINE_MS := 3000
 var _flight_pin: Dictionary = {}
@@ -44,9 +43,7 @@ func wire(h: CanvasLayer) -> void:
 	hub.closed.connect(_closed)
 	hub.app_pressed.connect(_app)
 	hub.home_pressed.connect(_home)
-	hub.searched.connect(_searched)
 	hub.offer_taken.connect(_taken)
-	hub.offer_skipped.connect(_skipped)
 	hub.home_layout_changed.connect(_home_shown)
 	hub.home_tick.connect(_refresh_inbox)
 	hub.next_pressed.connect(_next)
@@ -60,14 +57,10 @@ func wire(h: CanvasLayer) -> void:
 ## `search` false leaves out the nearest job: finding it walks the whole road graph (~10 ms).
 func facts(remember := true, search := true) -> Dictionary:
 	var wallet: Variant = m.get("wallet")
-	var jobs_done := 0
-	if wallet != null:
-		for k: Variant in wallet.jobs:
-			jobs_done += int(wallet.jobs[k])
 	var rides: Variant = m.get("rides")
 	var flying := bool(m.get("flying"))
 	var f := {"can_ride": rides != null and rides.can_request() and not flying, "flying": flying,
-			"busy": busy(), "jobs_done": jobs_done, "missed": _callable(_missed(), flying) if remember else []}
+			"busy": busy(), "missed": _callable(_missed(), flying) if remember else []}
 	var acts := m.get("activities") as Activities
 	f["missed_off"] = acts.callbacks_off() if acts != null and not f.missed.is_empty() else []
 	f["story"] = _story_next(wallet, f.missed)
@@ -99,6 +92,8 @@ func facts(remember := true, search := true) -> Dictionary:
 				f["trip"] = jobs.preview_stand()
 	var guide: Variant = m.get("first10")
 	var stories: Variant = m.get("stories")
+	if remember and stories != null and stories.has_method("replay_rows"):
+		f["friends"] = stories.replay_rows()
 	# No story before the first kebab, nor a chapter the city cannot offer yet.
 	f["story_held"] = (guide != null and guide.has_method("first_win_waits") and bool(guide.first_win_waits())) \
 			or stories == null or not bool(stories.has_guidance())
@@ -255,36 +250,42 @@ func open() -> void:
 	hud.open_phone(Rules.model(f))
 
 
-## The phone opened straight on one app (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER
-## here, the one way to ask for a ride). An app that is off now (no ride possible) leaves the home
-## up, where its tile says why.
+## The phone opened straight on WORK (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER here, the
+## one way to ask for a ride). A job that is off now says why on its card.
 func open_app(key: String) -> void:
 	open()
-	if not hud.phone_open():
-		return
-	for a: Dictionary in Rules.model(_suggestion)["apps"]:
-		if str(a["key"]) == key and bool(a["enabled"]):
-			_app(key)
-			return
+	if hud.phone_open():
+		_app("work" if Rules.JOBS.any(func(j: Array) -> bool: return j[0] == key) else key)
 
 
 func _phone_decision(decision: String) -> void:
-	if _offer_owner != null and _offer_owner.has_method("offer_step"):
-		_offer_owner.offer_step("pin" if _offer_owner is Jobs else "phone", decision, "phone")
+	if _offer_owner != null:
+		_decide(_offer_owner, decision)
 	if decision != "shown":
 		_offer_owner = null
+
+
+func _decide(owner: Object, decision: String) -> void:
+	if owner != null and owner.has_method("offer_step"):
+		owner.offer_step("pin" if owner is Jobs else "phone", decision, "phone")
+
+
+## The jobs looked at and not taken are gone.
+func _drop_offers() -> void:
+	for key: String in _offers:
+		_decide(_offers[key].owner, "displaced")
+	_offers = {}
+	var rides: Variant = m.get("rides")
+	if rides != null:
+		rides.peeked = {}
 
 
 func _closed() -> void:
 	_cancel_skip()
 	_phone_decision("displaced")
+	_drop_offers()
 	var pause := m.get("_pause") as PauseReasons
 	pause.release(PauseReasons.PHONE)
-	var rides: Variant = m.get("rides")
-	if rides != null:
-		rides.peeked = {}  # a passenger looked at and not taken is gone
-	_food = {}
-	_ride = {}
 	_suggestion = {}
 	print("phone: closed%s" % pause.still())
 
@@ -292,6 +293,7 @@ func _closed() -> void:
 func _home() -> void:
 	_cancel_skip()
 	_phone_decision("displaced")
+	_drop_offers()
 	hud.phone_hub.show_home(Rules.model(facts()))
 
 
@@ -313,102 +315,87 @@ func _refresh_inbox() -> void:
 	var story: Dictionary = _suggestion.get("story", {})
 	if story.get("id", "") != "":
 		story["missed"] = missed.any(func(e: Dictionary) -> bool: return e.get("story", "") == story.id)
-	hud.phone_hub.show_home(Rules.model(_suggestion))
+	hud.phone_hub.refresh_home(Rules.model(_suggestion))
 
 
-func _app_def(key: String) -> Array:
-	for a: Array in Rules.APPS:
-		if str(a[0]) == key:
-			return a
-	return []
-
-
-## An app tile: the offering apps search, QUESTS opens the big screen, COTAM opens the feedback card.
+## An app of the home: WORK looks for the jobs, PEOPLE is drawn by the phone itself, "cotam" opens the
+## feedback card.
 func _app(key: String) -> void:
 	print("phone: app %s" % key)
-	match Rules.kind(key):
-		"offer":
-			_phone_decision("displaced")
-			var def := _app_def(key)
-			hud.phone_hub.show_search(key, Rules.words("app_" + key), def[1])
-		"screen":
-			hud.phone_hub.close()
-			_open_quests(str(_story_next(m.get("wallet")).get("id", "")))
-		"form":
-			_phone_decision("displaced")
+	_phone_decision("displaced")
+	match key:
+		"work":
+			_show_work()
+		"cotam":
 			hud.phone_hub.open_feedback(str(m.call("_feedback_where")))
 
 
-## The search is over: the offer, or nothing.
-func _searched(key: String) -> void:
-	var hub: Control = hud.phone_hub
-	var def := _app_def(key)
-	var title := Rules.words("app_" + key)
-	var colour: Color = def[1]
-	var offer := {}
-	_food = {}
-	_ride = {}
-	match key:
-		"luber":
-			var rides: Variant = m.get("rides")
-			var r: Dictionary = rides.peek() if rides != null else {}
-			if not r.is_empty():
-				_ride = rides.peeked.duplicate(true)
-				offer = {"who": r["who"], "title": r["title"], "body": r["body"]}
-		"glodno":
-			var jobs := m.get("jobs") as Jobs
-			if jobs != null and not busy() and not current_pin().get("order", false) and jobs.places_available():
-				var pos: Vector3 = m.call("_vehicle_position")
-				var at := Vector2(pos.x, pos.z)
-				_food = Rules.food_offer(jobs.stand_trips(at, bool(m.get("flying"))), at)
-				offer = _food
-		"ogorek":
-			var tours := _bus_tours()
-			if tours != null and not busy() and not current_pin().get("order", false):
-				var pos: Vector3 = m.call("_vehicle_position")
-				_food = tours.phone_offer(Vector2(pos.x, pos.z))
-				offer = _food
-	if offer.is_empty():
-		hub.show_none(key, title, colour)
-	else:
-		hub.show_offer(key, title, offer, colour)
-		if hub.visible:
-			_offer_owner = {"luber": m.get("rides"), "glodno": m.get("jobs"), "ogorek": _bus_tours()}.get(key)
-			_phone_decision("shown")
+## The three jobs as they are at this moment. What is shown is what a tap takes.
+func _show_work() -> void:
+	_drop_offers()
+	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "pin": current_pin()}
+	var rides: Variant = m.get("rides")
+	f.can_ride = rides != null and rides.can_request() and not f.flying
+	var pos: Vector3 = m.call("_vehicle_position")
+	var at := Vector2(pos.x, pos.z)
+	var cards: Array = []
+	for j: Array in Rules.JOBS:
+		var key := str(j[0])
+		var why := Rules.job_off(key, f)
+		var offer := {}
+		var owner: Object
+		if why.is_empty():
+			match key:
+				"luber":
+					owner = rides
+					offer = {} if rides.peek().is_empty() else (rides.peeked as Dictionary).duplicate(true)
+				"glodno":
+					var jobs := m.get("jobs") as Jobs
+					owner = jobs
+					if jobs != null and jobs.places_available():
+						offer = Rules.food_offer(jobs.stand_trips(at, f.flying), at)
+						if not offer.is_empty():
+							offer["pay"] = jobs.hot_pay_range()
+				"ogorek":
+					owner = _bus_tours()
+					if owner != null:
+						offer = owner.phone_offer(at)
+		if not offer.is_empty():
+			_offers[key] = {"owner": owner, "offer": offer}
+		cards.append(Rules.job_card(key, offer, why))
+	hud.phone_hub.show_work(cards)
+	for key: String in _offers:
+		_decide(_offers[key].owner, "shown")
 
 
-## TAKE: the ride starts, or the food place is pinned on the map; the phone closes.
-## The offer on screen is read BEFORE the phone closes: closing forgets an offer not taken
-## (`_closed` clears `rides.peeked` and `_food`), so a TAKE that closed first found nothing and said
-## "busy" (Astra critique #1, 2026-12-04). check_phone_hub.gd `_take_after_close` guards it.
+## A job of WORK tapped: the ride starts, or the place is pinned on the map; the phone closes.
+## The offer is taken out of `_offers` BEFORE the phone closes: closing forgets what was not taken, so a
+## tap that closed first found nothing and said "busy" (Astra critique #1, 2026-12-04).
+## check_phone_hub.gd `_take_after_close` guards it.
 func _taken(key: String) -> void:
 	print("phone: took %s" % key)
-	var rides: Variant = m.get("rides")
-	var ride := _ride
-	var owner := _offer_owner
-	_offer_owner = null
-	var food := _food.duplicate()
+	var row: Dictionary = _offers.get(key, {})
+	_offers.erase(key)
 	hud.phone_hub.close()
-	match key:
-		"luber":
-			if rides == null or ride.is_empty() or not rides.take_peeked(ride):
-				_stale()
-			else:
-				m.set("quest_pin", {})  # the passenger is the target now; a preview alone keeps the pin (S3-54)
-		"glodno":
-			var ok := not food.is_empty() and _pin_food(food["entry"], true)
-			if owner != null:
-				owner.offer_step("pin", "accepted" if ok else "blocked", "phone")
-			if not ok:
-				_stale()
-		"ogorek":
-			# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
-			if food.is_empty() or busy() or current_pin().get("order", false):
-				_stale()
-			else:
-				m.set("quest_pin", (food["entry"] as Dictionary).duplicate())
-				if owner != null:
-					owner.offer_step("pin", "accepted", "phone")
+	var offer: Dictionary = row.get("offer", {})
+	var ok := false
+	if not offer.is_empty():
+		match key:
+			"luber":
+				ok = row.owner.take_peeked(offer)  # records its own decision
+				if ok:
+					m.set("quest_pin", {})  # the passenger is the target now; a preview alone keeps the pin (S3-54)
+			"glodno":
+				ok = _pin_food(offer["entry"], true)
+				_decide(row.owner, "accepted" if ok else "blocked")
+			"ogorek":
+				# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
+				ok = not busy() and not current_pin().get("order", false)
+				if ok:
+					m.set("quest_pin", (offer["entry"] as Dictionary).duplicate())
+				_decide(row.owner, "accepted" if ok else "blocked")
+	if not ok:
+		_stale()
 
 
 ## The sightseeing bus among the director's activities (bus_tour.gd), null with --bus-tour=0.
@@ -443,7 +430,7 @@ func _stale() -> void:
 ## Read the displayed row before close. A changed pin, chapter, purchase or pickup cannot
 ## silently turn a tap into a different choice.
 func _next(kind: String, id: String) -> void:
-	if kind in ["chapters", "replay", "skip_open", "skip_confirm"]:
+	if kind in ["replay", "skip_open", "skip_confirm"]:
 		_story_action(kind, id)
 		return
 	var shown := _suggestion
@@ -499,13 +486,8 @@ func _story_action(kind: String, id: String) -> void:
 	if hub == null or not hub.is_open():
 		return
 	match kind:
-		"chapters":
-			if hub.app() != "":
-				return
-			_phone_decision("displaced")
-			hub.show_chapters(story.replay_rows())
 		"replay":
-			if hub.app() != "chapters":
+			if hub.app() != "people":
 				return
 			hub.close()
 			if not story.replay(id):
@@ -584,14 +566,3 @@ func close_flight_hook() -> void:
 	if hud.card_is(self):
 		hud.hide_card()
 	_flight_pin = {}
-
-
-## SKIP: dismiss the food offer or look for the next passenger.
-func _skipped(key: String) -> void:
-	_phone_decision("refused")
-	print("phone: skipped %s" % key)
-	if key in ["glodno", "ogorek"]:
-		_food = {}
-		_home()
-	else:
-		_app(key)

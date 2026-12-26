@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dc4n4epj48w15"
-path="res://.godot/imported/luber.png-76e487740de01e72cb65a61da1dbafb9.ctex"
+uid="uid://dihlhtxwjv52f"
+path="res://.godot/imported/job_ogorek.png-3315098fbfc8e847b5126e92cb01cb2c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/phone_icons/luber.png"
-dest_files=["res://.godot/imported/luber.png-76e487740de01e72cb65a61da1dbafb9.ctex"]
+source_file="res://art/phone/job_ogorek.png"
+dest_files=["res://.godot/imported/job_ogorek.png-3315098fbfc8e847b5126e92cb01cb2c.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -309,10 +309,8 @@ func phone_offer(from: Vector2) -> Dictionary:
 		var new_b: bool = best(b["id"])[1] == 0
 		return new_a if new_a != new_b else from.distance_squared_to(a["at"]) < from.distance_squared_to(b["at"]))
 	var t: Dictionary = sorted[0]
-	var body := []
-	for lang in 2:
-		body.append("%s · %s\n%s" % [t["name"][lang], QuestLines.far_text(from, t["at"], lang == 0), t["about"][lang]])
-	return {"entry": _entry(t), "who": "", "colour": colour, "title": _w("offer"), "body": body}
+	return {"entry": _entry(t), "name": t["name"], "far": [QuestLines.far_text(from, t["at"], true), QuestLines.far_text(from, t["at"], false)],
+			"pay": int(_words["pay"]["first" if best(t["id"])[1] == 0 else "again"])}
 
 
 func _idle_tick(dt: float) -> void:
