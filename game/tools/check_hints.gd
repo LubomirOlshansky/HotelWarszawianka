@@ -270,6 +270,9 @@ func _decide() -> void:
 	# The first flight: the climb pad until it is used; then "land" near the person.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"flying": true}), null) == "fly", "hanging still on the first flight: how to fly on")
+	# The borrowed flight flew on with the stick let go; the player's own hovers, and the hint says it.
+	var fly_words := h.words("fly").to_lower()
+	_expect(fly_words.contains("hover") or fly_words.contains("zawis"), "the first flight says letting go hovers: %s" % fly_words)
 	_expect(h.tick(0.2, _free({"flying": true, "flew": true}), null) == "climb", "then the climb pad, once it moves")
 	h.tick(0.2, _free({"flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the climb hint goes once the pad is used")
