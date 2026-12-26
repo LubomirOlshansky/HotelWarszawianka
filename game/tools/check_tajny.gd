@@ -474,6 +474,7 @@ func _window_exits() -> void:
 	t0.sauce = 0
 	t0.grade = 9.4
 	t0.won = true
+	t0._came = "race"
 	t0.bribe = 2
 	var spec := t0.window_spec()
 	_expect(bool(spec["won"]) and str((spec["line"] as Array)[0]).contains("Porsza"), "SZYBA: the player won, Kebabulo's race line: %s" % str(spec["line"]))
