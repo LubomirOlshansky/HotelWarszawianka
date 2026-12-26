@@ -8,7 +8,7 @@
 //   0 plain (the concrete, the roof, the seats' risers): the colour, dimmed at night;
 //   1 a lamp or LED strip: the colour, brighter at night;
 //   2 an LED board: the atlas's row UV2.y, UV.x across the atlas (0..1, cropped to the board's word by
-//     drift_venue.gd, one texel TEXEL m so iso has two render pixels a texel), lit as a screen, an LED grid;
+//     drift_venue.gd, one texel TEXEL m so the words stay sharp), lit as a screen, an LED grid;
 //   3 a tread full of people: 0.55 m cells of the crowd's colours over the seats' red and white, a few
 //     phones lit at night; where a cell is under about two pixels it fades to the cells' mean colour;
 //   4 printed: the atlas's row like 2, not lit (the track wall's banners).

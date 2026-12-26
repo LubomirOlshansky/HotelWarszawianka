@@ -1,19 +1,14 @@
 extends RefCounted
-## A drift track's ideal line (Bokiem na Narodowym, the grey box: docs/design/drift-narodowy.md 0b.2,
-## critique-drift.md section 4): pure, no scene. Built from a `game/data/drift_tracks.json` track: the
-## line sampled every STEP m (position on the floor x, z; heading yaw, the game's rotation.y; signed
-## curvature, + a left bend), its bends (the arcs, with their centres: the loop camera's anchors), the
-## sign-change points between two bends that turn opposite ways (the crossovers' flick spots), the kick
-## boxes (KICK_BOX m before each bend up to its start) and the zones' boards (BOARD m off the line).
-## The one-thumb car is posed on this line (drift_car.gd), so `project` exists for the score's rules
-## and the checks, not for steering.
+## A drift track's painted line (Bokiem na Narodowym): pure, no scene. Built from a `game/data/drift_tracks.json`
+## track: the line sampled every STEP m (position on the floor x, z; heading yaw, the game's rotation.y; signed
+## curvature, + a left bend), its bends (the arcs), where two bends that turn opposite ways change sides, and the
+## zones' boards (BOARD m off the line). The car is free of it: the points (drift_points.gd) measure how far along the
+## line the run is, and the test driver (drift_pilot.gd) follows it.
 
 const DATA := "res://data/drift_tracks.json"
 ## Metres between two samples.
 const STEP := 0.5
-## A bend this far ahead (m) or nearer lets a kick open the angle (0b.2).
-const KICK_BOX := 30.0
-## The curvature of a bend (1/m) the kick looks for (0b.2: |κ| ≥ 1/60).
+## From this curvature on (1/m) it is a bend.
 const BEND_K := 1.0 / 60.0
 ## The zones' boards and cones stand this far from the line (m, 0b.2).
 const BOARD := 2.6
@@ -30,15 +25,10 @@ var segments: Array[Dictionary] = []
 var bends: Array[int] = []
 ## s of each sign change (the middle of a straight between two bends turning opposite ways).
 var flips := PackedFloat32Array()
-## Kick boxes: [s0, s1] before each bend.
-var kick_boxes: Array[Vector2] = []
 ## Zones: {"kind", "side", "s0", "s1", "sign" (the bend's), "points": PackedVector2Array along the board}.
 var zones: Array[Dictionary] = []
 ## Grass islands [x, z, half width, half depth] (floor decoration, not a rule).
 var islands: Array = []
-## Per sample: the sign of the first bend within KICK_BOX m ahead (0 none), for `bend_ahead`.
-var _ahead := PackedInt32Array()
-
 static var _data: Dictionary = {}
 
 
@@ -139,18 +129,6 @@ func build(t: Dictionary) -> void:
 		var b: Dictionary = segments[i + 1]
 		if segments[i]["kind"] == "straight" and a["kind"] == "arc" and b["kind"] == "arc" and int(a["sign"]) != int(b["sign"]):
 			flips.append((float(segments[i]["s0"]) + float(segments[i]["s1"])) * 0.5)
-	_ahead.resize(pos.size())
-	var next_sign := 0
-	var next_at := INF
-	for i in range(pos.size() - 1, -1, -1):
-		if absf(kappa[i]) >= BEND_K:
-			next_sign = int(signf(kappa[i]))
-			next_at = i * STEP
-		_ahead[i] = next_sign if next_at - i * STEP <= KICK_BOX + 0.001 else 0
-	kick_boxes.clear()
-	for bi in bends:
-		var s0 := float(segments[bi]["s0"])
-		kick_boxes.append(Vector2(maxf(0.0, s0 - KICK_BOX), s0))
 	zones.clear()
 	for z: Dictionary in t.get("zones", []):
 		var zs: Dictionary = segments[int(z.get("seg", 0))]
@@ -226,9 +204,7 @@ func bend_sign(s: float) -> int:
 
 
 ## The sign of the first bend within `reach` m ahead of s (the arc s is on counts), 0 for none.
-func bend_ahead(s: float, reach := KICK_BOX) -> int:
-	if reach == KICK_BOX and not _ahead.is_empty():
-		return _ahead[clampi(int(ceil(s / STEP)), 0, _ahead.size() - 1)]
+func bend_ahead(s: float, reach: float) -> int:
 	var q := s
 	while q <= minf(s + reach, length):
 		var k := kappa_at(q)
@@ -238,40 +214,8 @@ func bend_ahead(s: float, reach := KICK_BOX) -> int:
 	return 0
 
 
-## The flick spot nearest to s (m), or INF.
-func flip_near(s: float) -> float:
-	var best := INF
-	for f in flips:
-		if absf(f - s) < absf(best - s):
-			best = f
-	return best
-
-
-## Seconds from the nearest flick spot at speed v (- before it, + after it), INF far from all.
-func flip_dt(s: float, v: float) -> float:
-	var f := flip_near(s)
-	if f == INF:
-		return INF
-	return (s - f) / maxf(v, 0.5)
-
-
-## The bend's centre the loop camera frames at s (INF on a straight that follows the car): an arc's
-## own; a crossover the previous arc's before its flick spot and the next one's after it.
-func loop_centre(s: float) -> Vector2:
-	var i := segment_at(s)
-	var d: Dictionary = segments[i]
-	if d["kind"] == "arc":
-		return d["centre"]
-	var before: bool = i > 0 and segments[i - 1]["kind"] == "arc"
-	var after: bool = i + 1 < segments.size() and segments[i + 1]["kind"] == "arc"
-	if before and after:
-		var mid := (float(d["s0"]) + float(d["s1"])) * 0.5
-		return segments[i - 1]["centre"] if s < mid else segments[i + 1]["centre"]
-	return Vector2.INF
-
-
 ## The point's place along the line: Vector2(s, offset) (offset + left of the line), the nearest
-## sample's (a search over every sample: only the checks and the score's tests call it).
+## sample's (a search over every sample: only the checks call it).
 func project(p: Vector2) -> Vector2:
 	var best := INF
 	var bi := 0

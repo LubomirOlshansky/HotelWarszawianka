@@ -181,7 +181,7 @@ const EvTow := preload("res://scripts/ev_tow.gd")
 const BarCrawl := preload("res://scripts/bar_crawl.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
-## Bokiem na Narodowym's grey box (drift_stadium.gd, critique-drift.md 4) and the venue owner (venues.gd).
+## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const DriftEvent := preload("res://scripts/drift_event.gd")  # PR 3: the side quest on the stadium (one activity)
 const Venues := preload("res://scripts/venues.gd")
@@ -480,7 +480,7 @@ var ev_tow: EvTow
 var crawl: BarCrawl
 var tapczan: Tapczan
 var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
-## The drift stadium (--drift=osemka, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
+## The drift stadium (--drift=free, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
 var drift: DriftStadium
 var venues := Venues.new()
 ## Sekretny rave (rave.gd): flags --rave-call (LEKTI and Mati's call now), --rave-smola (Mati's

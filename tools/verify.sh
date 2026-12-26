@@ -249,17 +249,14 @@
 # HOURS, five laps alone with the ghost recording, its `chairs: after hours:` line with the medal, the
 # goodbye); `chairs-invite` counts the office's pong game at the join and waits for the COTAM note's
 # `chairs: invite:` line (--chairs=invite).
-# Bokiem na Narodowym, the grey box (2026-11-27, critique-drift.md 4): `drift` runs
-# game/tools/check_drift.gd: the drift model (M), the one-thumb input (I), the score (S) and the bots on
-# Ósemka (B: Q_LINE from the follower bot, the fixed-pulse sweep, hold-only, bank-at-crossovers), no
-# scene, ~6 s. `drift-run` (full set only) plays the practice in the whole game with the decent bot.
-# `drift-free` (2026-12-26) runs game/tools/check_drift_free.gd: the car the player steers (the feel as ranges, the
-# walls, the points, the thumbs, the visit), ~25 s; `drift-free-run` (full set only) drives a lap of it in the whole
-# game (--drift=free:bot, the prebuilt city) and waits for its `free run` line.
-# PR 3, the side quest (2026-11-27): `drift-event` runs game/tools/check_drift_event.gd: the final's
-# tandem (T: the gap, BLISKO, KONTAKT, no passing, his chase's cap, PREZENT!, shallow pulls away and deep
-# is caught, the finals by skill, the cut) and the event on stand-ins (E1-E7: the gate, the call and the
-# ring, the pay, the never-again rule, the rematch, ✕, the chase, the words; W the warm-up), ~15 s.
+# Bokiem na Narodowym (2026-11-27; the steered car since 2026-12-26, docs/plans/2026-12-26-drift-rebuild.md): `drift` runs
+# game/tools/check_drift.gd: the line (L) and the stadium round it (V: the bowl, the crowd, the words, the budget).
+# `drift-free` runs game/tools/check_drift_free.gd: the car (the feel as ranges, the walls, the points, the thumbs, a
+# visit), ~25 s; `drift-free-run` (full set only) drives a practice lap in the whole game (--drift=free:bot, the prebuilt
+# city) and waits for its `drift: run over` line.
+# `drift-event` runs game/tools/check_drift_event.gd: the final's tandem (T: Hrabia's recorded laps, waiting, not driving
+# into you, touches, PREZENT!, the finals by skill), the cut (Q) and the event on stand-ins (E1-E7: the gate, the call and
+# the ring, the pay, the never-again rule, the rematch, ✕, the chase, the words; W the warm-up), ~60 s.
 # `drift-quest` (full set only) plays the whole quest in the game: --drift=quest:bot --prebuilt (the phone's
 # path; on the runtime build the teleport to the gate hangs the sector streamer, see the change note), its `quest over` line.
 # Sekretny rave (2026-11-06): `rave` runs game/tools/check_rave.gd: the cone, booth and club-room meshes,
@@ -2581,8 +2578,7 @@ for s in $want; do
 		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
 		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
-		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
-		drift-free-run) skip_prebuilt "run: drift-free" || game drift-free 4500 '^drift: free run:' --drift=free:bot --prebuilt ;;
+		drift-free-run) skip_prebuilt "run: drift-free" || game drift-free 4500 '^drift: run over' --drift=free:bot --prebuilt ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
 		dawn-run) game dawn 12000 '^dawn: paid 120' --dawn --dawn-bot=perfect --dawn-log ;;
 		shisha-run) STRICT_OUTCOME=1 game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;

@@ -61,7 +61,7 @@ const PhoneRules := preload("res://scripts/phone_rules.gd")
 ## PT-102: the shisha lounge's own screen (its mix card and its bottom row).
 const Lounge := preload("res://scripts/lounge.gd")
 ## PT-104: the drift event's own screen.
-const DriftUi := preload("res://scripts/drift_ui.gd")
+const DriftPad := preload("res://scripts/drift_pad.gd")
 const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 const Jobs := preload("res://scripts/jobs.gd")
@@ -549,35 +549,53 @@ func _check_text_fit(n: Node, where: String) -> void:
 			problems.append("%s: '%s' is %.0f px in a %.0f px box (%s)" % [where, text, w, room, ctl.name])
 
 
-## PT-104 (Autopilot 14 Dec, 1266x585): the drift's floating score over a car at the screen's top
-## stays off the top strip (score, TIME, WIDOK Z GÓRY, ✕) in qualifying and off the YOU · HRABIA bar
-## in the final, with its ×chain chip.
-func _check_drift_pile(hud: CanvasLayer, pt: float, tag: String) -> void:
+## PT-104 (Autopilot 14 Dec, 1266x585): the stadium's points and what waits with them stay off the top strip
+## (the stage, TIME, PONÓW, ✕) in qualifying and off the YOU · HRABIA bar in the final; so do the bar and the strip.
+func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 	var layer := CanvasLayer.new()
 	hud.get_viewport().add_child(layer)
-	var ui: Control = DriftUi.new()
+	var ui: Control = DriftPad.new()
 	layer.add_child(ui)
 	ui.build(pt)
 	for final in [false, true]:
-		ui.stage = "FINAŁ" if final else "KWALIFIKACJE"
-		ui.total = 12345
+		ui.stage = "FINAŁ 2/2" if final else "KWALIFIKACJE 2/2"
+		ui.scored = true
+		ui.points = 23456
 		ui.best = 23456
 		ui.clock = 31.4
-		ui.pile = 98765
-		ui.chain = 4
+		ui.waiting = 9876
+		ui.mult = 5.0
+		ui.near_him = final
+		ui.retry_on = not final
 		ui.bar_on = final
 		ui.bar_you = 12000
 		ui.bar_him = 11000
-		var vp := hud.get_viewport().get_visible_rect().size
-		for at: Vector2 in [Vector2(0.3, 50.0), Vector2(0.5, 70.0), Vector2(0.75, 90.0), Vector2(0.5, 120.0)]:
-			ui.pile_at = Vector2(vp.x * at.x, at.y * pt)  # a car this far under the screen's top edge (pt)
-			await process_frame
-			await process_frame
-			var keep: Dictionary = ui.layout_rects()
-			for pr: Rect2 in ui.pile_rects():
-				for k in keep:
-					if pr.intersection(keep[k]).get_area() > pt * pt:
-						problems.append("%s drift %s: the floating score %s covers %s %s" % [tag, "final" if final else "qualifying", _pts(pr, pt), k, _pts(keep[k], pt)])
+		ui.say("Lena", "\"It's holding! Now steer the other way and the tail swings across, right through the middle.\"")
+		await process_frame
+		var tip: Rect2 = ui._tip.get_global_rect()
+		if tip.size.y > ui.size.y * 0.45 or tip.end.x > ui.size.x * 0.42:
+			problems.append("%s drift: Lena's box %s is over the road in its first frame" % [tag, _pts(tip, pt)])
+		await process_frame
+		var keep: Dictionary = ui.layout_rects()
+		keep["tip"] = ui._tip.get_global_rect()
+		var where := "%s drift %s" % [tag, "final" if final else "qualifying"]
+		var numbers: Array[Rect2] = ui.number_rects()
+		if numbers.is_empty():
+			problems.append("%s: no points on the screen" % where)
+		for k: String in keep:
+			for pr: Rect2 in numbers:
+				if pr.intersection(keep[k]).get_area() > pt * pt:
+					problems.append("%s: the points %s cover %s %s" % [where, _pts(pr, pt), k, _pts(keep[k], pt)])
+			if not k.begins_with("bar") and k != "tip":
+				for b: String in ["bar", "bar_line"]:
+					if keep.has(b) and (keep[b] as Rect2).intersection(keep[k]).get_area() > pt * pt:
+						problems.append("%s: the %s covers %s" % [where, b, k])
+	# In with a foot on the gas: the lift is not heard in there, so the way in lets go.
+	hud.gas = true
+	hud.away = true
+	if hud.gas:
+		problems.append("%s: the gas is still down in a venue (the car drives off alone afterwards)" % tag)
+	hud.away = false
 	layer.queue_free()
 	await process_frame
 
@@ -2179,7 +2197,7 @@ func _check_screen(screen: Vector2i) -> int:
 		await _check_first_receipt(hud, safe, tag)
 		await _check_receipt_offer(hud, safe, tag)
 	await _check_lounge(hud, safe, pt, tag)
-	await _check_drift_pile(hud, pt, tag)
+	await _check_drift_numbers(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.
 	hud.clear_all()
 	bubbles.clear()
