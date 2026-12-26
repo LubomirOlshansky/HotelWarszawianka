@@ -465,6 +465,18 @@ func _title() -> void:
 		var view := Rect2(Vector2.ZERO, Vector2(screen))
 		_expect(view.encloses(card) and view.encloses(bar) and not card.intersects(bar), "%s: card %s and bar %s apart, on screen" % [tag, card, bar])
 		_expect(bar.size.y >= UiKit.HIT_MIN * pt - 0.5, "%s: the bar is %.0f pt tall" % [tag, bar.size.y / pt])
+		# F 2026-12-26: the bar says what is loading. Every phase has its words, and they fit beside the aside.
+		for ph: String in t.PHASES:
+			t.phase_name = ph
+			for waits: bool in [false, true]:
+				t.queued = waits
+				t._shown = 0.995
+				t._set_prompt()
+				_expect(t.stage_text() != "" and t._prompt.autowrap_mode == TextServer.AUTOWRAP_OFF
+						and t._prompt.get_rect().end.x <= t._aside.position.x, "%s: phase %s: '%s' and '%s' fit the bar" % [tag, ph, t._prompt.text, t._aside.text])
+		t.phase_name = ""
+		t.queued = false
+		t._set_prompt()
 		var before: String = t.tip_text()
 		t._input(_tap(card.get_center()))
 		_expect(t.tip_text() != before and not t.queued, "%s: a tap on the card shows the next tip and keeps no start" % tag)

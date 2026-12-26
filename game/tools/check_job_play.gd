@@ -4781,9 +4781,11 @@ func _s_o_guided() -> void:
 	_f()
 	q.first_hold = false
 	var t0: int = r.hud.toasts.size()
+	_ok(is_equal_approx(_stand(fs)["marker"].radius, Jobs.FIRST_PULL_IN - 1.0), "G: the first stand's circle shows the ground that catches")
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and bool(q._order.get("first", false)) and int(q.pinned) == -1, "G: the pull-in hands the guided order over: the drive is on (stage %d)" % _stage())
+	_ok(is_equal_approx(_stand(fs)["marker"].radius, Jobs.PULL_IN - 1.0), "G: after it the stand's circle is an ordinary one")
 	_ok(q._order.get("id") == "n1272611815", "G: the ticketless handover sends the player to the Świętokrzyska pavilion")
 	_ok(r.hud.card == "", "G: no ticket to answer (%s)" % r.hud.card)
 	var said := r.hud.toasts.slice(t0)
@@ -4821,17 +4823,9 @@ func _s_o_guided() -> void:
 		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
 		_f(60)
 	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
-	var edge := int(q._order["edge"])
-	var heading := _graph.direction(edge, float(q._order["s"]))
-	var opposite := _graph.snap(Vector2(gdoor.x, gdoor.z), Jobs.ARRIVE, -heading, true, true, true)
-	_ok(not opposite.is_empty(), "G: the pavilion payment check has an opposite lane")
-	if not opposite.is_empty():
-		var other_edge := int(opposite[0])
-		var wrong := _graph.point_at(other_edge, float(opposite[2]), _graph.lane_offset(other_edge, int(opposite[1])))
-		var money: int = r.wallet.money
-		_at(wrong)
-		_f()
-		_ok(_stage() == 2 and r.wallet.money == money, "G: stopping in the opposite lane cannot pay the pavilion order")
+	# F 2026-12-26 ("bigger circles, easier to hit"): the first door had a 4 m ring of its own, every other door 13 m.
+	_ok(q.stop_reach() == Jobs.ARRIVE and is_equal_approx(float(q._beacon._ring_radius), Jobs.ARRIVE - 0.5),
+			"G: the first door's circle is as wide as any door's (%.1f m drawn)" % float(q._beacon._ring_radius))
 	q.wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
 	var receipt: Array[bool] = []
 	q.first_receipt_changed.connect(func(open: bool) -> void: receipt.append(open))

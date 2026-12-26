@@ -362,6 +362,17 @@ func _loading_bar() -> void:
 	t1.took = {"scripts": 3000}
 	t1._keep_plan()
 	_expect(int(st.load_bar["scripts"]) == 2000 and int(st.load_bar["files"]) == 2000, "the next launch's are kept half and half (%s)" % [st.load_bar])
+	# The first launch (no kept times) opens with the tip that says why it is slow; a later one doesn't.
+	for later: bool in [false, true]:
+		var t3 := Title.new()
+		var st3 := Settings.new()
+		st3.load_bar = {"scripts": 1000} if later else {}
+		t3.plan_settings = st3
+		t3._bar_words = {"first": {"pl": "wolno", "en": "slow"}}
+		t3.tips = [{"pl": "rada", "en": "tip"}]
+		t3.phase("scripts")
+		_expect(t3.tips.size() == (1 if later else 2), "the slow-start tip shows on the first launch only (later %s: %d tips)" % [later, t3.tips.size()])
+		t3.free()
 	t1.phase("files")
 	var span_files: Array = Title.bar_shares(Title.load_plan(st.load_bar))["files"]
 	_expect(t1.phase_name == "files" and is_equal_approx(t1.progress, float(span_files[0])), "a phase starts the bar at its share")

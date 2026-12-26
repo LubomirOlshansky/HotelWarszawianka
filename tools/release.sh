@@ -52,10 +52,10 @@
 # lookup wins when it is higher. Play production and the App Store are never touched.
 set -e
 setopt pipefail
-self=${0:A}
+self=${0:A}  # the only place $0 is read: after the `cd` below a relative $0 points into the game folder
 export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8  # fastlane refuses other locales
-root=${AW_ROOT:-${0:A:h:h}}  # AW_ROOT: the checkout to copy from
-safe_rm=${0:A:h}/safe_rm.py  # every folder clear goes through it, never `rm -rf $var` (CLAUDE.md)
+root=${AW_ROOT:-${self:h:h}}  # AW_ROOT: the checkout to copy from
+safe_rm=${self:h}/safe_rm.py  # every folder clear goes through it, never `rm -rf $var` (CLAUDE.md)
 do_ios=0 do_android=0 ref=origin/main dir=/private/tmp/aw-release
 ios_build= android_code= skip_bake=0 keep=0 promote=0 open_beta=0 thorough=0 phone_ok= gate=1 gate_only=0 upload=1 check_keys=0 notes= github=0 run_id=
 for arg in "$@"; do
@@ -83,6 +83,7 @@ for arg in "$@"; do
 		*) echo "unknown option: $arg" >&2; exit 2 ;;
 	esac
 done
+asked_ios=$do_ios asked_android=$do_android
 (( do_ios || do_android )) || { do_ios=1; do_android=1 }
 if (( open_beta && ( ! gate || ! upload || gate_only ) )); then echo "--open-beta needs the gate and the upload" >&2; exit 2; fi
 if (( open_beta )) && [[ -z ${phone_ok//[[:space:]]/} ]]; then
@@ -162,6 +163,12 @@ if (( promote )); then
 	[[ -f $candidate ]] || { echo "no candidate: run step 1 first" >&2; exit 1 }
 	[[ -n $phone_ok ]] || { echo "--promote needs --phone-ok=\"who, which phones\" (docs/store/release.md)" >&2; exit 1 }
 	cios=$(cand ios) cand_code=$(cand android) cnotes=$(cand notes) csha=$(cand sha)
+	# A store asked for by name, or none at all: nothing would be sent, so it must not say "promoted".
+	if (( asked_ios )) && [[ -z $cios ]]; then echo "the candidate $csha has no iOS build" >&2; exit 1; fi
+	if (( asked_android )) && [[ -z $cand_code ]]; then echo "the candidate $csha has no Android build" >&2; exit 1; fi
+	[[ -n $cios$cand_code ]] || { echo "the candidate $csha has no build" >&2; exit 1 }
+	[[ -n $cios ]] || do_ios=0
+	[[ -n $cand_code ]] || do_android=0
 	if (( do_ios )) && [[ -n $cios ]] && (( ! asc_ready )); then echo "no App Store Connect key" >&2; exit 1; fi
 	if (( do_android )) && [[ -n $cand_code ]] && (( ! play_ready )); then echo "no Google Play key" >&2; exit 1; fi
 	[[ -s $cnotes/en-GB.txt && -s $cnotes/pl-PL.txt ]] || { echo "the candidate's notes are gone: $cnotes" >&2; exit 1 }
@@ -237,12 +244,12 @@ fi
 if (( gate )); then
 	step "gate: CI evidence on $sha"
 	branch=${ref#origin/}  # where release_evidence.py says to dispatch a missing run
-	python3 -I ${0:A:h}/release_evidence.py --sha=$full --branch=$branch \
-		--known=${0:A:h}/release_known_red.txt || { echo "refused: no CI evidence for $sha (above)" >&2; exit 1 }
+	python3 -I ${self:h}/release_evidence.py --sha=$full --branch=$branch \
+		--known=${self:h}/release_known_red.txt || { echo "refused: no CI evidence for $sha (above)" >&2; exit 1 }
 	# No local step is run again here, so every one must be in the nightly. `streaming` is Mac only and
 	# was never part of the fast gate; another step the nightly leaves out needs --thorough.
 	if (( ! thorough )); then
-		unproven=$(cd ${0:A:h} && python3 -c 'from ci_tier import NIGHTLY_SKIP
+		unproven=$(cd ${self:h} && python3 -c 'from ci_tier import NIGHTLY_SKIP
 print(*sorted(set(NIGHTLY_SKIP) - {"streaming"}))')
 		[[ -z $unproven ]] || { echo "refused: the nightly does not run: $unproven (use --thorough)" >&2; exit 1 }
 	fi
@@ -319,7 +326,7 @@ if (( github )); then
 	fi
 	fetched=$dir/build/github.txt
 	mkdir -p $dir/build
-	python3 -I ${0:A:h}/release_github.py fetch $fetch > $fetched || { echo "refused: no apps from GitHub (above)" >&2; exit 1 }
+	python3 -I ${self:h}/release_github.py fetch $fetch > $fetched || { echo "refused: no apps from GitHub (above)" >&2; exit 1 }
 	github_said() { sed -n "s/^$1=//p" $fetched }
 	(( do_ios )) && ios_build=$(github_said ios_build) ios_tar=$(github_said ios_file)
 	(( do_android )) && android_code=$(github_said android_code) android_built=$(github_said android_file)
@@ -420,7 +427,7 @@ if (( github )); then
 		# The password only in this one command's environment, never an argument or a file.
 		password=$(security find-generic-password -a upload -s nocnawarszawa-android-upload -w) \
 			|| { echo "the upload key's password is not in the login keychain" >&2; exit 1 }
-		AW_KEYSTORE_PASSWORD=$password python3 -I ${0:A:h}/release_github.py sign-aab $aab --keystore=$key
+		AW_KEYSTORE_PASSWORD=$password python3 -I ${self:h}/release_github.py sign-aab $aab --keystore=$key
 		unset password
 		upload_android $aab
 	fi
@@ -429,7 +436,7 @@ else
 # --- numbers into the build folder ---------------------------------------------------------
 # The numbers and icon lines live only in the build folder's preset (main's preset never
 # carries them: tools/store_presets.py).
-python3 -I ${0:A:h}/store_presets.py $dir/game/export_presets.cfg \
+python3 -I ${self:h}/store_presets.py $dir/game/export_presets.cfg \
 	--ios-build=${ios_build:-} --android-code=${android_code:-}
 print "commit $sha  ios build ${ios_build:--}  android code ${android_code:--}"
 
