@@ -22,7 +22,6 @@ const COOL: Array[Color] = [Color("#5b7fc0"), Color("#d58fb4"), Color("#8a78b8")
 const TABLES := [
 	[1993.2, -232.4, 18.0, WHITE], [1994.4, -228.7, 18.0, WHITE], [1996.8, -221.4, 18.0, WHITE], [1998.0, -217.8, 18.0, WHITE],
 	[2002.0, -143.0, 20.0, SAND], [2003.2, -139.6, 20.0, SAND], [2004.4, -136.2, 20.0, SAND],
-	[2031.4, -133.2, 20.0, CREAM], [2033.6, -129.6, 20.0, CREAM],
 	[2093.4, 26.4, 20.0, WHITE], [2094.8, 30.4, 20.0, WHITE],
 	[2058.5, -41.0, 22.0, GREEN], [2058.9, -37.8, 22.0, GREEN], [2095.6, 45.6, 21.0, CREAM], [2096.4, 49.2, 21.0, CREAM], [2097.3, 52.8, 21.0, CREAM],
 	[2108.6, 89.6, 21.0, RED], [2123.2, 123.6, 20.0, SAND], [2124.9, 127.2, 20.0, SAND], [2127.9, 138.0, 20.0, SAND],
@@ -31,9 +30,13 @@ const TABLES := [
 ]
 ## Rows of small round parasols: first x, z, step along the row, rows and their step, count, palette (0 bright, 1 cool).
 const PARASOLS := [
-	[2032.0, -121.8, 0.62, 1.62, 4, 1.72, -0.55, 3, 0],
+	[2035.0, -126.8, 0.6, 1.61, 6, -1.61, 0.6, 2, 0],
 	[2040.0, -112.9, 1.72, -0.55, 6, 0.4, 1.35, 2, 1],
 ]
+## Timber floors under the parasols of the Walecznych corner, a low hedge along the kerb side and one end: middle, turn of the long side,
+## length, width; the white pavilion at the north end of the first: middle, turn, length, width.
+const DECKS := [[2035.7, -122.5, 69.5, 11.0, 3.9], [2044.5, -113.6, -18.0, 10.8, 3.4]]
+const PAVILION := [2031.5, -131.8, 69.5, 6.4, 3.0]
 ## The shrubs in the two lawns: middle, half axes, turn, how many heaps.
 const SHRUBS := [[1897.9, -450.2, 10.5, 8.4, 12.0, 26], [1895.2, -470.9, 8.4, 2.6, -6.0, 9]]
 ## Flower pots: from x, z to x, z, count.
@@ -43,8 +46,8 @@ const POTS := [
 ]
 ## Stairs to the passages: middle, turn of their long side off +x (degrees), length, width.
 const STAIRS := [
-	[1846.8, -488.5, 95.0, 7.5, 3.2], [1836.2, -477.0, 17.0, 7.5, 3.0], [1840.2, -457.8, 24.0, 7.5, 3.0],
-	[1846.6, -443.0, 20.0, 7.5, 3.0], [1851.0, -434.2, 20.0, 7.5, 3.2], [1880.0, -409.5, 22.0, 7.5, 3.4],
+	[1846.8, -488.5, 275.0, 7.5, 3.2], [1836.2, -477.0, 163.0, 7.5, 3.0], [1840.2, -457.8, 156.0, 7.5, 3.0],
+	[1846.8, -443.0, 160.0, 7.5, 3.0], [1853.0, -434.2, 160.0, 7.5, 3.2], [1880.0, -409.5, 22.0, 7.5, 3.4],
 ]
 
 
@@ -64,6 +67,9 @@ func build() -> void:
 	var summer := _tool()
 	for t: Array in TABLES:
 		Props.add_cafe_set(summer, _at(t[0], t[1], t[2]), t[3])
+	for d: Array in DECKS:
+		_deck(summer, _at(d[0], d[1], d[2]), d[3], d[4])
+	_pavilion(summer, _at(PAVILION[0], PAVILION[1], PAVILION[2]), PAVILION[3], PAVILION[4])
 	for g: Array in PARASOLS:
 		for row in int(g[7]):
 			for k in int(g[4]):
@@ -84,6 +90,23 @@ func _parasol(st: SurfaceTool, at: Transform3D, canopy: Color) -> void:
 		var b := at * Vector3(cos((k + 1) * TAU / 8.0) * 0.98, 2.12, sin((k + 1) * TAU / 8.0) * 0.98)
 		var n := (b - top).cross(a - top).normalized()
 		Props.tri(st, top, a, b, n if n.y > 0.0 else -n, canopy if k % 2 == 0 else canopy.lightened(0.1))
+
+
+func _deck(st: SurfaceTool, at: Transform3D, length: float, width: float) -> void:
+	Props.obox(st, at * Vector3(0, 0.03, 0), at.basis, Vector3(length, 0.14, width), Color("#a9835a"))
+	Props.obox(st, at * Vector3(0, 0.45, width * 0.5 + 0.2), at.basis, Vector3(length, 0.9, 0.45), LEAVES[0])
+	Props.obox(st, at * Vector3(length * 0.5 + 0.2, 0.45, 0), at.basis, Vector3(0.45, 0.9, width), LEAVES[1])
+
+
+## A light café pavilion: a white frame with a pale canvas roof and open bays.
+func _pavilion(st: SurfaceTool, at: Transform3D, length: float, width: float) -> void:
+	Props.obox(st, at * Vector3(0, 0.03, 0), at.basis, Vector3(length, 0.14, width), Color("#a9835a"))
+	Props.obox(st, at * Vector3(0, 2.75, 0), at.basis, Vector3(length + 0.4, 0.22, width + 0.4), WHITE)
+	Props.obox(st, at * Vector3(0, 2.95, 0), at.basis, Vector3(length - 0.8, 0.2, width - 0.8), WHITE.lightened(0.3))
+	for k in 4:
+		for side: float in [-1.0, 1.0]:
+			Props.obox(st, at * Vector3((k / 3.0 - 0.5) * (length - 0.2), 1.4, side * (width * 0.5 - 0.1)), at.basis, Vector3(0.14, 2.7, 0.14), WHITE)
+	Props.obox(st, at * Vector3(0, 0.5, 0), at.basis, Vector3(length - 1.4, 0.9, 1.0), Color("#c9b48c"))
 
 
 ## Heaps of clipped shrubs filling an oval, higher in the middle.
