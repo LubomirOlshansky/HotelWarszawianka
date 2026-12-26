@@ -226,7 +226,7 @@ func _work_fits() -> void:
 	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
 			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
 			Rules.job_card("ogorek", {}, Rules.words("busy"))]
-	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 419)]:
+	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
 			for scale: float in [1.0, Access.LARGE_TEXT]:
@@ -246,6 +246,8 @@ func _work_fits() -> void:
 						at + ": only a job that is on takes a tap")
 				for key: String in ["luber", "glodno"]:
 					var card := hub.find_child("take_" + key, true, false) as Control
+					_expect(card.get_global_rect().grow(1.0).encloses((card.find_child("picture", true, false) as Control).get_global_rect()),
+							"%s: %s's picture hangs out of its card" % [at, key])
 					for part: String in ["job", "pay", "take", "detail"]:
 						var l := card.find_child(part, true, false) as Label
 						var font := l.get_theme_font("font")
