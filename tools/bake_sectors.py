@@ -168,6 +168,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
+    (-724.0, -1182.0, -679.0, -1056.0),
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
