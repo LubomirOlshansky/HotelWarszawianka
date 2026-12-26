@@ -4514,7 +4514,11 @@ func _build_uruski(_site: Dictionary) -> void:
 ## One slope of the north wing's felt roof, an eave line and the ridge over it.
 func _uw_slope(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	var n := (b - a).cross(c - a).normalized()
-	_quad(a, b, c, d, n if n.y > 0.0 else -n, UW_FELT)
+	n = n if n.y > 0.0 else -n
+	if c == d:  # a hip end
+		_tri(a, b, c, n, UW_FELT, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	else:
+		_quad(a, b, c, d, n, UW_FELT)
 
 
 ## One face of Uruski's risalit from u0 to u1 standing at v: rusticated ground floor, three bays
@@ -4643,8 +4647,9 @@ func _build_stara_buw(_site: Dictionary) -> void:
 				kit_window(cu + s, g + 12.7, 1.25, Win.PLAIN, trim, glass, 0.32)
 			kit_attic(u0, u1, top + 1.7, trim, 1.1, Attic.BALUSTRADE)
 	# the flanks: giant pilasters with busts between the tall windows (photo 8070)
-	for side: Array in [[UW_LIB_NE, UW_LIB_N], [UW_LIB_S, UW_LIB_SE], [UW_LIB_SE, UW_LIB_NE]]:
+	for side: Array in [[UW_LIB_NE, UW_LIB_N, 0.03], [UW_LIB_S, UW_LIB_SE, 0.03], [UW_LIB_SE, UW_LIB_NE, 0.06]]:
 		var length := kit_front(side[0], side[1])
+		var dy: float = side[2]  # bands that meet at a corner never share a plane
 		kit_face(0.1)
 		var n := int(length / 4.6)
 		for k in n + 1:
@@ -4658,10 +4663,10 @@ func _build_stara_buw(_site: Dictionary) -> void:
 			_lbox(wu, _face + 0.2, 0.32, 0.22, g + 11.0, g + 11.35, trim, M_STONE, trim)  # the bust's console
 			_prism(_circle(bc, 0.26, 6), g + 11.35, g + 11.8, trim.darkened(0.06), trim.darkened(0.06), M_STONE, M_STONE)
 			_prism(_circle(bc, 0.17, 6), g + 11.8, g + 12.25, trim.darkened(0.06), trim.darkened(0.06), M_STONE, M_STONE)
-		kit_ledge(0.0, length, g + 4.6, 0.3, trim, 0.14)
-		kit_ledge(0.0, length, top, 1.3, trim, 0.1)
-		kit_cornice(0.0, length, top + 1.3, trim, 0.4, 0.8)
-		_kbox(-0.15, length + 0.15, -0.5, 0.3, top + 1.3, top + 2.0, UW_VERDIGRIS)
+		kit_ledge(0.06, length - 0.06, g + 4.6 + dy, 0.3, trim, 0.14)
+		kit_ledge(0.06, length - 0.06, top + dy, 1.3, trim, 0.1)
+		kit_cornice(0.06, length - 0.06, top + 1.3 + dy, trim, 0.4, 0.8)
+		_kbox(-0.15 - dy, length + 0.15 + dy, -0.5 - dy, 0.3 + dy, top + 1.3 + dy, top + 2.0 + dy, UW_VERDIGRIS)
 	# the roof: the raised middle with its rows of white vents between two glass strips, the long skylight behind
 	kit_front(UW_LIB_NE, UW_LIB_N)
 	for r: Array in [[4.5, 17.0, -15.0, -10.5], [22.5, 26.5, -19.5, -14.5], [22.5, 26.5, -11.0, -6.0]]:

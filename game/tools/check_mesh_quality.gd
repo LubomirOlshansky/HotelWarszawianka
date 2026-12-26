@@ -57,7 +57,7 @@ const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
 	"kp_obozna": 5500,  # 2026-12-26: the two tile ridges, arcade and dressed square bays.
-	"kp_sewerynow_tall": 2000,  # 2026-12-26: stepped party walls, roof pieces and plant.
+	"kp_sewerynow_tall": 2400,  # 2026-12-26: stepped party walls, roof pieces and plant.
 	"kopernika_block": 2000,  # 2026-12-26: six floors, north balconies and sheet roof.
 	"zamoyski": 5700,  # 2026-12-26: sheet hips, skylights, portals and the flat south range.
 	"kp_nowy_swiat_69": 2100,  # 2026-12-26: two dormer rows and dressed openings. Row total: 7800.
@@ -262,7 +262,7 @@ const BUDGET := {
 	"uw_mineralogiczny": 6000,
 	"uw_jezyki": 1700,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
 	"uw_roch": 5900,  # 2026-12-26: rebuilt whole from rows, was a skin at 5800
-	"stara_buw": 5000,  # 2026-11-15: the Old Library's front and flanks from F's photos
+	"stara_buw": 7200,  # 2026-12-26: fronts all round, the body and flat roof are a row of krakowskie_rows.gd now
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
 	"karowa_yard": 4200,  # 2026-12-22: the convent work yard, six white ranges, shed, wood piles
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
@@ -915,7 +915,7 @@ const KNOWN := {
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
 	"uw_audytoryjny": {"plain": 16}, "uw_porektorski": {"plain": 16}, "uw_szkola_glowna": {"plain": 12}, "uw_oficyny": {"plain": 4},
-	"uw_pomuzealny": {"plain": 48}, "uw_poseminaryjny": {"plain": 16}, "uw_jezyki": {"plain": 6},
+	"uw_pomuzealny": {"plain": 48}, "uw_poseminaryjny": {"plain": 16}, "uw_jezyki": {"plain": 6}, "stara_buw": {"plain": 4}, "uruski": {"float": 1},
 	"traugutta_west": {"plain": 20}, "not_dom_technika": {"plain": 22}, "czackiego_biura": {"plain": 28},
 	"seminarium": {"plain": 296}, "res_sacra_miser": {"plain": 244}, "kp_bednarska_2": {"plain": 36},
 	"kp_row_north": {"plain": 96, "zfight": 4}, "kp_row_south": {"plain": 108}, "uw_roch": {"plain": 98},

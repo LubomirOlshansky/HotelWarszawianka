@@ -809,7 +809,7 @@ const SKINS := [
 	# LoD2 draws Uruski, the Tyszkiewicz palace and its annex as one model, centred outside Uruski's
 	# outline (`run`): the three take the cream (the Tyszkiewicz palace is pale stone, close enough)
 	# and the green copper roof F's photos 8047 and 8049 show behind Uruski's sculpture group.
-	{"key": "uruski", "osm": "Wydział Geografii i Studiów Regionalnych UW", "mode": M_MONUMENT, "wall": "#ebdcb6", "roof": "#86a894",
+	{"key": "uruski", "osm": "Wydział Geografii i Studiów Regionalnych UW", "mode": M_MONUMENT, "wall": "#ebdcb6", "roof": "#86a897",
 			"run": [-469.4, -712.7],
 			# the Oficyna Pałacu Potockich (Archiwum UW) inside the same LoD2 run: red tile, not copper
 			"roof_zones": [{"ring": [Vector2(-484.5, -757.5), Vector2(-465.7, -767.0), Vector2(-448.9, -775.5),

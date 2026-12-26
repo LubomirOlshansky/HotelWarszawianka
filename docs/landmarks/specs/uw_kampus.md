@@ -38,7 +38,7 @@ its "up" is the game's east (+x). OSM names most buildings by the faculty inside
 | 13 | Pałac Kazimierzowski | Pałac Kazimierzowski | `kazimierzowski` | LoD2 in yellow; west portico (2026-11-02) and the garden front over Powiśle modelled |
 | 15 | Auditorium Maximum | Auditorium Maximum | `auditorium_maximum` | LoD2 in pale render |
 | 16 | Gmach Poseminaryjny (Collegium Iuridicum I) | Wydział Prawa i Administracji UW | `uw_poseminaryjny` | LoD2 in white, red roof |
-| 17 | Stara Biblioteka | Stary BUW | `stara_buw` | LoD2 mass in pale stone under green copper; front and flanks modelled |
+| 17 | Stara Biblioteka | Stary BUW | `stara_buw` | own body under flat dark felt; all four sides modelled |
 | 18 | Gmach Audytoryjny | Wydział Nauk Politycznych i Studiów Międzynarodowych | `uw_audytoryjny` | LoD2 in pale stone |
 | - | the guards' kiosk | kiosk "Ruch" (green, red roof) | `uw_straz` | model |
 | - | the escarpment wall | wall line, first point (-210.5, -650.9) | `uw_skarpa` | model (OSM's wall left out) |
@@ -88,8 +88,9 @@ with three round-headed windows (sill 6.4 m) over little balustrades, and the me
 windows at 12.7 m; the ends with pilasters, one arched window each and a balustrade on the cornice.
 Entablature 15.4-16.7 m; on the middle the attic to 20.1 m with a working clock (the game's
 `_dial`: hands at Warsaw time, lit at night) and the group of three statues on a plinth to about
-23 m (LoD2: 24.4 m). Flanks (the first 24 m of each long side): giant pilasters every ~4.6 m,
-ground and arched windows, a bust on a console between each pair. Roof: LoD2's, green copper.
+23 m (LoD2: 24.4 m). Flanks and the east side, all the way: giant pilasters every ~4.6 m, ground and
+arched windows, a bust on a console between each pair. Roof (3D view): flat dark felt inside a verdigris
+rim, three raised skylights, rows of white vents; the body is a row of `krakowskie_rows.gd`.
 
 ### 5. Pałac Kazimierzowski's garden front, photos 8065-8068
 
@@ -143,7 +144,7 @@ the city's window lights.
 ## Detail level and budget
 
 L3, triangle budget 8000 per site at most; an exception for the whole campus, which is seven sites
-(check_mesh_quality.gd): brama_uw 4000, uruski 5000, stara_buw 5000, kazimierzowski 2200,
+(check_mesh_quality.gd): brama_uw 4000, uruski 5000, stara_buw 7200, kazimierzowski 2200,
 uw_skarpa 7000, uw_straz 900, uw_kampus 1500. Draw calls: none added (all in the city mesh).
 
 ## Parts table
@@ -154,6 +155,7 @@ uw_skarpa 7000, uw_straz 900, uw_kampus 1500. Draw calls: none added (all in the
 | gate_iron | bars, rings, scroll arch, eagle | 3.8 x 4.5 m opening, arch +1.35 m | between the pavilions | iron, gilt crown | the eagle over the gate |
 | uruski_front | wall, bands, windows, cornices, statue | 45 m long, 16 / 20.6 m | (-487.3, -691.7) to (-469.2, -650.5) | cream plaster | the risalits a storey taller |
 | library_front | half-columns, arched windows, attic, clock, statues | 25 m wide, 23 m tall | west face from (-334.9, -713.7) | pale stone | the clock on the gate's axis |
+| library_roof | flat felt, rim, skylights, vents | 46 x 25 m, 23.9 to 25.2 m (absolute) | over the library | dark felt, verdigris, glass | seen from above |
 | kazimierzowski_garden | wall, windows, balcony, curved gable, howitzer | 12.8 m wide, gable to 16.6 m | (-238.7, -736.0) to (-244.1, -747.6) | yellow plaster, white trim | the palace over Powiśle |
 | skarpa_wall | wall segments, piers, coping, graffiti, railing | 298 m, 0.6 m thick | OSM line from (-210.5, -650.9) | red brick, concrete coping | the drop to Powiśle |
 | guard_kiosk | panelled box, hip roof, vents | 10 x 10 m, 4.25 m | OSM kiosk at (-402, -691) | green panels, red tile | the guards' post |
@@ -162,7 +164,7 @@ uw_skarpa 7000, uw_straz 900, uw_kampus 1500. Draw calls: none added (all in the
 ## 9. Budget notes
 
 Benches, lamps, trees and paths stay the map's (OSM has the campus's trees and benches). Budgets
-(check_mesh_quality.gd): brama_uw 4000, uruski 5000, stara_buw 5000, kazimierzowski 2200, uw_skarpa
+(check_mesh_quality.gd): brama_uw 4000, uruski 5000, stara_buw 7200, kazimierzowski 2200, uw_skarpa
 7000, uw_straz 900, uw_kampus 1500. Draw calls: none added (all in the city mesh).
 
 ## 10. Defaults (no photo)
