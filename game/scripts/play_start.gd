@@ -22,10 +22,13 @@ static func wire(m: Node) -> void:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
 
 
-## Offer `o` starts: a friend's by their offer card, with no phone to answer first (START was the yes), another request by its own (a car mission asked for from the air gets the car back
+## Offer `o` starts: a friend's by their offer card, with no phone to answer first (START was the yes), another request
+## by its own (a car mission asked for from the air gets the car back
 ## first), one with a place at that place. The pin is set either way, so when the mission can't begin at once its
 ## place still shows; it goes by itself once the car is there (quest_lines.gd PIN_REACH).
 static func go(m: Node, o: Dictionary) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
 	var e: Dictionary = o["place"]
 	if e.is_empty():
 		if m.flying and str(o["kind"]) != "heli" and not put(m, Vector2(m.heli.global_position.x, m.heli.global_position.z), ANY_LANE):
@@ -57,6 +60,8 @@ static func go(m: Node, o: Dictionary) -> void:
 
 ## Questline `id` begins by `how` (stories.start: QUESTS' CALL; stories.play_now: START), or a toast says why not.
 static func story(m: Node, id: String, how: Callable) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
 	var replaying: bool = m.stories.admitted(id, true)
 	if not bool(how.call(id)):
 		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
