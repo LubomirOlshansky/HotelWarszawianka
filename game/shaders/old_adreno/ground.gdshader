@@ -76,6 +76,8 @@ const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0
 // Lot paint drapes onto the terrain with the fill. Its depth bias clears both
 // MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
 const float LOT_PAINT_BIAS = 0.46;
+// ground.gdshader's: no layer lies higher than this under a street-level lens (m)
+const float LENS_LIFT = 0.14;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -88,7 +90,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + 0.18 * bias * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp

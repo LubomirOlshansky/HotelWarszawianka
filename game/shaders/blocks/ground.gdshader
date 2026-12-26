@@ -17,6 +17,8 @@ varying vec3 world_pos;
 varying vec3 world_n;
 varying float layer;
 const float LOT_PAINT_BIAS = 0.46;
+// ground.gdshader's: no layer lies higher than this under a street-level lens (m)
+const float LENS_LIFT = 0.14;
 const float DECK_GHOST_OVER = 2.5;
 
 void vertex() {
@@ -29,7 +31,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + 0.18 * bias * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 void fragment() {

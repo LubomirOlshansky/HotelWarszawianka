@@ -30,6 +30,7 @@ extends RefCounted
 ## the helicopter 0.6 s after a release), the lead shrank with the speed (the view slid 8 m back
 ## after a hard stop from 90 km/h) and the speed zoom came back in at once.
 
+
 ## The default view height in metres while driving (was 110 before loop 2a): the car is
 ## ~58 px long side-on on an iPhone's 1170 lines; still ~3 s of road ahead at 90 km/h.
 const DEFAULT_SIZE := 80.0
@@ -268,6 +269,11 @@ var mode := VIEW_NORMAL
 var felt := 0.0
 var rise := RISE_LOW
 
+## Apply an offset in the camera plane, shared by driving and boating.
+static func translate_view(cam: Camera3D, offset: Vector2) -> void:
+	var basis := cam.global_transform.basis
+	cam.global_translate(basis.x * offset.x + basis.y * offset.y)
+
 
 ## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
 ## is the north-up top-down view (main.gd `top_down`). The rise starts from the bottom.
@@ -303,6 +309,13 @@ func pitch_now(classic: float) -> float:
 func start_from(size: float, shared: bool, wide: bool) -> float:
 	widens = wide
 	return maxf(size, SHARED_LEAST) if shared else size
+
+
+## Whether the car's view counts from SHARED_LEAST: on the bike or a boat (`ride`), and in any picture an activity
+## frames itself, closer or wider (`share` of the view; 1 = none). The sightseeing bus works its wide view out from
+## that size, so a player zoomed in further lost the bus off the screen.
+static func is_shared(ride: bool, share: float) -> bool:
+	return ride or not is_equal_approx(share, 1.0)
 
 
 ## The see-through window's radius (m) for a view `size` m tall.

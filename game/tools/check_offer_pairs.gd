@@ -51,7 +51,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "river"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -97,6 +97,10 @@ func _run() -> void:
 		_fail("boot", "the game did not start in %d frames" % START_FRAMES)
 		quit(1)
 		return
+	# A prebuilt city brings its own ground material: paint a race or the night meet lays with another one stays under the road
+	# when the view goes behind the car.
+	if g._ctx.ground_mat == null or g._ctx.ground_mat != g.map.flat_material:
+		_fail("boot", "the activities' ground material is not the city's (main.gd _ctx.ground_mat)")
 	hud = g.hud
 	acts = g.activities
 	home = g.car.global_transform
@@ -260,6 +264,7 @@ func _clear() -> void:
 		g.stories._withdraw("the check")
 	g.stories._greeted.clear()
 	g.quest_pin = {}
+	g.rivals.first_decline(true)
 	if g.flying:
 		g._set_flying(false)
 	_put(home)
@@ -362,6 +367,9 @@ func _places() -> Dictionary:
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
 	out["TRACK on the DEV page"] = {"is": "closed_race", "pressed": true, "due": hud.settings_panel.changed.emit.bind("closed_race", 1)}
+	out["DZIKI on the DEV page"] = {"is": "boar_rush", "pressed": true, "due": hud.settings_panel.changed.emit.bind("boar_rush", 1)}
+	out["Puchar Wisły on the DEV page"] = {"is": "river", "pressed": true, "due": hud.settings_panel.river_race_requested.emit}
+	out["KIBELKI on the DEV page"] = {"is": "toilets", "pressed": true, "due": hud.settings_panel.changed.emit.bind("toilets", 1)}
 	return out
 
 
@@ -519,6 +527,7 @@ func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
 func _play_now() -> void:
 	var done := {}
 	var flown := false
+	var held := {}
 	for next: String in [""] + Array(StoryArc.ids()):
 		_career(next)
 		var ids := _pool().map(func(o: Dictionary) -> String: return str(o["id"]))
@@ -530,6 +539,10 @@ func _play_now() -> void:
 				continue
 			done[key] = true
 			await _play_start(id, next, false)
+			var kind := id.get_slice("_", 0)
+			if not held.has(kind):  # one of each kind over Janusz, who drives up after the first order
+				held[kind] = true
+				await _play_start(id, next, false, true)
 			if not flown and id.begins_with("story_"):
 				flown = true
 				await _play_start(id, next, true)
@@ -571,13 +584,15 @@ func _pool() -> Array[Dictionary]:
 	return out
 
 
-func _play_start(id: String, next: String, from_air: bool) -> void:
+func _play_start(id: String, next: String, from_air: bool, janusz := false) -> void:
 	cells += 1
 	_career(next)
 	_pacing_shut()  # what the player presses waits for no timer
 	if from_air:
 		g._take_off(30.0)
-	var where := "PLAY NOW %s%s" % [id, " from the air" if from_air else ""]
+	var where := "PLAY NOW %s%s%s" % [id, " from the air" if from_air else "", " while Janusz drives up" if janusz else ""]
+	if janusz and not g.rivals.call_first("Janusz z Paszatem", false):
+		_fail(where, "he could not be sent (%s)" % _why())
 	var o := {}
 	for x: Dictionary in _pool():
 		if str(x["id"]) == id:
@@ -591,14 +606,20 @@ func _play_start(id: String, next: String, from_air: bool) -> void:
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
 	var n := 0
-	while _on().is_empty() and g.quest_pin.get("call_out") == null and n < PATIENCE:
+	while _on().is_empty() and n < PATIENCE:
 		await process_frame
 		n += 1
 	var now := _on()
-	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
+	if now.size() != 1:
 		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
+	elif not now.is_empty() and now[0].ends_with(" rings") and str(o["ask"].get("action", "")) == "story":
+		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
+	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
+		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
+	elif g.rivals.first_waiting():
+		_fail(where, "Janusz still holds the road")
 	elif log_on:
 		print("  %s: %s after %d frames, %.0f m from its start" % [where, now, n,
 				_flat(g.car.global_position).distance_to(o["at"]) if o["at"] != Vector2.INF else 0.0])

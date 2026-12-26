@@ -320,7 +320,9 @@ const TOTAL := 43589
 ## aleje11_19 (#2085): 42754 → 41995 (-759), `--record` after joining #2086; CI's fresh bake compares the paths.
 ## 2026-12-25 the ground round the Palace (tools/pkin_ground.py, #2089), per class against main 45d3d9d48, all in (-2, 0):
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
-const TOTAL_TYPED := 42099
+## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
+## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
+const TOTAL_TYPED := 42132
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

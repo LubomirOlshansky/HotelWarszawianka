@@ -3356,19 +3356,6 @@ const POWSTANCOW_RAMP_BOX := [Vector2(-729.0, -189.0), Vector2(-711.0, -155.0)]
 const TARASY_PLAZA_BOX := [Vector2(-1436.0, 456.0), Vector2(-1352.0, 499.0)]
 ## Rondo Dmowskiego's twelve stairwells (SUNKEN `rondo_w0`..`rondo_w11`, site `rondo_wells`).
 const RONDO_WELLS_BOX := [Vector2(-890.0, 400.0), Vector2(-772.0, 521.0)]
-## The stations whose open wells are SUNKEN entries of their own site (Metro Centrum's north exits
-## on Marszałkowska, Rondo ONZ, Rondo Daszyńskiego, Ratusz Arsenał, Nowy Świat-Uniwersytet,
-## Politechnika, Centrum Nauki Kopernik): each site's box round its wells.
-const METRO_WELLS_BOXES := {
-	"mw_cen": [Vector2(-968.3, 165.2), Vector2(-909.2, 219.1)],
-	"mw_onz": [Vector2(-1829.3, 25.4), Vector2(-1681.3, 177.7)],
-	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2737.0, 489.7)],
-	"mw_ratusz": [Vector2(-1597.8, -1258.1), Vector2(-1499.8, -1115.0)],
-	"mw_nsu": [Vector2(-551.9, -310.7), Vector2(-498.8, -274.4)],
-	"mw_poli": [Vector2(-601.1, 1576.3), Vector2(-550.9, 1629.8)],
-	"mw_cnk": [Vector2(427.7, -649.6), Vector2(486.0, -614.0)],
-	"mw_varso": [Vector2(-1601.0, 585.0), Vector2(-1545.0, 694.0)],
-}
 ## The lifts beside the M2 stairs (OSM's little boxes 3.1-5 m across; street photos 2025-26, 3D Tiles):
 ## a glass box in its station's own colour, steel at every corner, as tall as the shelters' flanks.
 const M2_LIFTS := {

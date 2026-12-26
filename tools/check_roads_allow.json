@@ -1871,6 +1871,28 @@
    "source": "GUGiK NMT 1 m (data/raw/demo/gugik/nmt1_box), OpenStreetMap; tools/check_roads.py on the loop 3e bake"
   },
   {
+   "rule": "C11",
+   "at": [
+    848,
+    -99
+   ],
+   "r": 6,
+   "name": "secondary_link",
+   "reason": "the link under Most Poniatowskiego's west end: the 10 m grid stands about 2.2 m over the passage's floor for its whole length; found by the tunnel rule, looked at only in the data",
+   "source": "2026-12-26-karowa-passages: known, not repaired"
+  },
+  {
+   "rule": "C11",
+   "at": [
+    43,
+    1648
+   ],
+   "r": 6,
+   "name": "Aleja Armii Ludowej",
+   "reason": "Trasa Łazienkowska's west mouth: beside the next road's apron the ground stays 0.4 to 2.6 m over the road for 9 m inside the mouth; found by the tunnel rule, looked at only in the data",
+   "source": "2026-12-26-karowa-passages: known, not repaired"
+  },
+  {
    "rule": "C3",
    "at": [
     -1900,

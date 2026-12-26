@@ -47,7 +47,8 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
 - Karowa's viaduct and its two roads (2026-12-22) take their surveyed widths, kerbs, paint, pit and
   forecourt from `tools/karowa_road.py` (after `road_profiles.py`); it also prints the ground
   shader's setts (`--setts`), and verify step `karowaroad` holds the map, the model's kerbs and the
-  shader to one plan.
+  shader to one plan. Its heights come from `tools/karowa_heights.py` (after it, same step), the ground in
+  the two passages under the viaduct included; `check_roads.py` C11 holds the ground out of every tunnel's road.
 - Karowa's park, loop trees and upper street (2026-12-22) come from `tools/karowa_park.py` (after
   `karowa_road.py`; its parked cars are in `road_objects.json`); verify step `karowapark`.
 - Which lane a car lands in across a junction, and which exits each lane may take, are the bake's

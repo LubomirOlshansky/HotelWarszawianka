@@ -78,7 +78,7 @@ const KEYS := ["title", "hint", "serve", "net", "short", "long", "wide", "winner
 		"perfect", "early", "late", "yours", "rally", "racket", "smash", "whiff",
 		"you", "hit", "lob", "coach", "basia", "vs", "howto_title", "howto", "howto_go", "howto_close",
 		"howto_coach", "warm", "skip", "warm_clean", "warm_good", "warm_early", "warm_late", "warm_miss",
-		"warm_done", "prezes_warm", "quit_confirm", "quit_free", "title_hall", "hall_hello", "single",
+		"warm_done", "prezes_warm", "quit_confirm", "quit_free", "away", "title_hall", "hall_hello", "single",
 		"st_points", "st_rally", "st_clean", "st_smash", "beaten", "let", "boar", "boar_takes", "boar_let", "courier", "courier_let", "granny", "granny_let"]
 
 ## The visit's end: games won by your pair and by the rivals, the sim's stats.
@@ -117,6 +117,10 @@ var H := MIN_H
 var K := 1
 var _info := {}
 var _menu := false
+## The app is away (`_hold`), since when, and whether a tap must bring the match back.
+var _held := false
+var _held_ms := 0
+var _away := false
 var _layer: CanvasLayer
 var _vp: SubViewport
 var _canvas: Node2D
@@ -211,6 +215,7 @@ func enter(info: Dictionary) -> void:
 	_court.open(hour, indoor)
 	_t = 0.0
 	inside = true
+	_hold(false)
 	_layer.visible = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_resize()
@@ -219,15 +224,16 @@ func enter(info: Dictionary) -> void:
 	if _music != null:
 		_music.play()
 		_amb.play()
-	if _menu:
+	var back: Array = info.get("games", [])
+	if _menu and (back.size() != 2 or int(back[0]) + int(back[1]) == 0):
 		_open_menu()
 	else:
-		_start(info.get("games", []))
+		_start(back)  # free play too: a match the phone closed goes on, with the club's buttons after it
 	set_process(true)
 	_log("city before: %d draw calls, %d objects in the frame" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
 	_log("in: %s with %s vs %s, hour %.1f, %s%s" % ["auto" if auto_play else "player", partner, rivals, hour,
-			"start screen" if _menu else str(mode), ", landed by helicopter" if flew else ""])
+			"start screen" if stage == &"menu" else str(mode), ", landed by helicopter" if flew else ""])
 
 
 ## The start screen: four bots play behind it. After a match its pair stays picked.
@@ -515,7 +521,7 @@ func _resize() -> void:
 # --- the frame ----------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	if not inside:
+	if not inside or _held:
 		return
 	dt = minf(dt, 0.05)
 	_t += dt
@@ -1084,6 +1090,31 @@ func _release_input() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_release_input()
+		_hold(true)
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and not _away:
+		_hold(false)
+
+
+## The app goes away (a call, the notification shade): the ball waits, or the rivals would take points off nobody.
+## A live match goes on at a tap; a start screen or a result card by itself. The bots play on.
+func _hold(on: bool) -> void:
+	if not inside or auto_play or on == _held:
+		return
+	_held = on
+	if on:
+		_held_ms = Time.get_ticks_msec()
+		_away = stage == &"play" and not _howto and sim.decided() < 0
+		if _away:
+			_say(Words.one("away"), GOLD, INTRO_S)
+			_canvas.queue_redraw()
+	else:
+		_away = false
+		_callout_t = 0.0
+		if _end_t >= 0.0:
+			_end_t += float(Time.get_ticks_msec() - _held_ms)  # the result's own seconds don't run out unseen
+	for p: AudioStreamPlayer in [_music, _amb]:
+		if p != null:
+			p.stream_paused = on
 
 
 func _input(event: InputEvent) -> void:
@@ -1092,6 +1123,10 @@ func _input(event: InputEvent) -> void:
 	# Taken before it is read: the tap that leaves the court must not press the city's button under it.
 	if not event is InputEventAction:
 		get_viewport().set_input_as_handled()
+	if _away:
+		if event.is_pressed() and not event.is_echo():
+			_hold(false)  # this tap only wakes the match: it must not swing or arm the ✕
+		return
 	if event is InputEventJoypadMotion:
 		var stick := Gamepad.stick()
 		_pad_stick = Vector2(stick.x, -stick.y)

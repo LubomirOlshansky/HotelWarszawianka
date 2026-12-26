@@ -54,7 +54,7 @@ const Models := preload("res://scripts/models.gd")
 const Rave := preload("res://scripts/rave.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Access := preload("res://scripts/access.gd")
-const DawnMatch := preload("res://scripts/dawn_match.gd")
+const DAWN_MATCH := "res://scripts/dawn_match.gd"  ## loaded as it first opens, not with the game: check_load_memory.gd
 const GameCtx := preload("res://scripts/game_ctx.gd")
 
 ## Where the room stands: far past the map's edge.
@@ -153,7 +153,7 @@ var _patio_btn: Button
 var _sala_btn: Button
 var _mordor_i := -1
 ## Do świtu: the view, a night on, this visit paid, Mati's line for the way back into the room.
-var _night: DawnMatch
+var _night: Node  ## dawn_match.gd
 var _night_on := false
 var _night_paid := false
 var _after := ""
@@ -789,7 +789,7 @@ func start_night() -> void:
 	if area != "sala":
 		_go("sala")
 	if _night == null:
-		_night = DawnMatch.new()
+		_night = (load(DAWN_MATCH) as GDScript).new()
 		_night.name = "DawnMatch"
 		add_child(_night)
 		_night.finished.connect(_on_night_finished)

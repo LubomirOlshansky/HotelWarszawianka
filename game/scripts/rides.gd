@@ -199,6 +199,10 @@ var _offer_in := -1.0
 var _rides := 0
 var _offers := 0
 var _base := 0
+## The longest ride a request may be, by road (m). Only the --first10 replay sets it (first10.gd): its beats have
+## windows, and one passenger across the city made the later ones late by chance.
+var road_max := INF
+const ROAD_TRIES := 30
 var _hold := 0.0
 var _said_pickup := false
 var _said_quirk := false
@@ -792,8 +796,12 @@ func _offer_here() -> void:
 	if hit.is_empty():
 		return
 	# Each request a new passenger (a skipped one isn't offered again).
-	_offers += 1
-	var r := _make_ride(_base + _offers, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX)
+	var r := {}
+	for i in (ROAD_TRIES if is_finite(road_max) else 1):
+		_offers += 1
+		r = _make_ride(_base + _offers, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX)
+		if not r.is_empty() and float(r["road"]) <= road_max:
+			break
 	if r.is_empty():
 		return
 	_show_offer(r)

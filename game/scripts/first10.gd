@@ -348,6 +348,8 @@ var cassettes: Node
 var flying: Callable
 ## --first10: the replay's scripted triggers (with --autopilot), its lines, the check and the quit.
 var scripted := false
+## The replay's longest ride (m by road): one of 4.4 km made Powiśle 30 s late, with this bound it has about 100 s to spare.
+const REPLAY_RIDE_M := 2500.0
 ## The guide runs on this save (`guide_due` at `begin`).
 var guide := false
 ## This launch is the guide's first (`first_launch`): the opening flyover and the Palace start.
@@ -716,6 +718,8 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	automatic_offers_held = director.automatic_offers_held
 	_foreground_tick = director.foreground_tick
 	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	if scripted and jobs != null and jobs.get("rides") != null:
+		jobs.rides.road_max = REPLAY_RIDE_M
 	_held_cue = int(Hints.STEER_CUES.get(ctx.flags.hint_flag, 0))
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
@@ -804,6 +808,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		hud.card_pressed.connect(_on_card)
 		if "tips_off" in hud:  # a check's toy HUD has no cues
 			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
+			hud.lesson_must = first_win
 			hud.tips_skipped.connect(_on_tips_skipped)
 			hud.lesson_tapped.connect(_on_lesson_tap)
 			hud.steer_picked.connect(_on_steer_picked)
@@ -1123,16 +1128,15 @@ func assist_at() -> Vector3:
 
 
 ## Step 1, the controls card (F 2026-12-14: minimal text): the welcome, one tag line, the controls in
-## one short line for the scheme and input now (`controls_line`), JEDŹMY! and ZNAM GRĘ (skip the tour).
+## one short line for the scheme and input now (`controls_line`), JEDŹMY!
 func _show_controls() -> void:
 	if hud == null or hud.cards_up():
 		return
 	var tag: Array = FirstSteps.words("fm_tag")
 	var lines := controls_words()
 	var go: Array = FirstSteps.words("fm_go")
-	var skip: Array = FirstSteps.words("fm_skip")
 	hud.show_card(str(tag[0]), str(lines[0]),
-			PackedStringArray(["%s|%s" % [go[0], go[1]], "%s|%s" % [skip[0], skip[1]]]), CHOICE_COLOUR, false,
+			PackedStringArray(["%s|%s" % [go[0], go[1]]]), CHOICE_COLOUR, false,
 			str(tag[1]), str(lines[1]))
 	if hud.has_method("compact_welcome"):
 		hud.compact_welcome()
@@ -1159,24 +1163,16 @@ func controls_words() -> Array:
 	return [Gamepad.fmt(str(w[0])), Gamepad.fmt(str(w[1]))]
 
 
-## The controls card answered: JEDŹMY! (0) starts the free drive with the controls lesson; ZNAM GRĘ (1)
-## skips the lesson only (F 21 Dec, build 21: skipping the tutorial used to retire the short first
-## delivery too, so the player met Kebabulo's offer card and chapter 1's long drive first). Both go
-## to the stand: the short guided order is still the first job, and the usual exits (400 m away,
-## 90 s driven, a dropped order) still let it go.
-func _controls_pick(index: int) -> void:
+## The controls card answered: JEDŹMY! starts the free drive with the controls lesson. There is no way past the
+## lesson (F 2026-12-26: "let everybody go through it"; it had ZNAM GRĘ): it is done by driving, and a player who
+## already steers never sees that step.
+func _controls_pick() -> void:
 	_controls_up = false
 	if hud != null and hud.card_is(self):
 		hud.hide_card()
 	_input_base = int(hud.input_ms) if hud != null and "input_ms" in hud else 0
 	_driven = 0.0
-	if index == 0:
-		_to_phase("drive")
-		return
-	wallet.hold_save()  # the retired lesson and the drive phase in one save
-	_end_lesson("skipped")
 	_to_phase("drive")
-	wallet.release_save()
 
 
 ## Called only from the guide branch that actually presents the arrow.
@@ -1647,6 +1643,9 @@ func link_tajny(tajny: Node) -> void:
 	tajny.wait_first = first_win_waits
 	if jobs != null and "call_first" in jobs and tajny.has_method("win_call_pending"):
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
+	if jobs != null and "opening_offer" in jobs and tajny.has_method("receipt_offer"):
+		jobs.opening_offer = tajny.receipt_offer
+		jobs.opening_answer = tajny.receipt_answer
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
 	if tajny.has_signal("put_off") and not tajny.put_off.is_connected(later_choice):
@@ -1677,6 +1676,7 @@ func _first_win_end(result: String) -> void:
 		hint_at = Vector3.INF
 	if hud != null and hud.has_method("coach_off"):
 		hud.coach_off()
+		hud.lesson_must = false
 	if jobs != null and "first_hold" in jobs:
 		jobs.first_hold = false
 		jobs.first_only = false
@@ -1726,6 +1726,12 @@ func later_choice() -> void:
 		return
 	_later_due = true
 	_later_at = t + LATER_DELAY
+
+
+## Kebabulo's invitation, or what LATER to it leads to, is still open: the map's hint waits (hints.gd).
+func invites() -> bool:
+	return _first_receipt or _later_due or _choice_pending or _choice_up \
+			or (_tajny != null and _tajny.has_method("win_call_pending") and bool(_tajny.win_call_pending()))
 
 
 ## The player rang Kebabulo back meanwhile: there is no gap to fill, now or after the chapter.
@@ -2274,6 +2280,20 @@ func _pick_later(index: int, why: String) -> void:
 		_keep("choice_pick", 1 if id == "race" else CHOICE_PICKS.size())
 
 
+## The player starts something by name (START on the map, CALL in QUESTS): Janusz, still driving up or waiting for
+## this card's answer, leaves without a word. Else he holds the road and their own pick is refused.
+## With something to do, they don't need the card after LATER either: it would come up over what they started.
+func yield_road() -> void:
+	_later_due = false
+	if rivals != null and rivals.first_waiting():
+		rivals.first_decline(true, true)
+	if _choice_pending or _choice_up:
+		if _choice_pending:
+			_save_beat("choice")
+		_choice_pending = false
+		_pick(CHOICE_CLOSE, "displaced")
+
+
 ## That card's words, as `choice_words`: the race's and the stand's road in metres (`race_m` below 0: no race).
 static func later_words(race_m: float, stand_m: float) -> Dictionary:
 	var buttons := PackedStringArray()
@@ -2404,7 +2424,7 @@ func _hold_padel(on: bool) -> void:
 ## card's.
 func card_pressed(index: int) -> void:
 	if _controls_up:
-		_controls_pick(index)
+		_controls_pick()
 	elif _choice_up:
 		_pick(index)
 	elif _all_up:

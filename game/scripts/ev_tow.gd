@@ -892,6 +892,7 @@ func _begin() -> void:
 	set_target(Vector2(car_at.x, car_at.z), true, car_at + Vector3(-1.6, 0, 1.2).rotated(Vector3.UP, float(job["yaw"])), Sling.HOOK_R)
 	stage = Stage.FLY
 	_hook_t = 0.0
+	sling.uncoach()
 	_said_low = false
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if not bool(v[2]) and take_off.is_valid():
@@ -915,6 +916,7 @@ func _fly(dt: float, at: Vector3, flying: bool) -> void:
 		hint = "Do śmigłowca! (przycisk pojazdu)"
 		hint_en = "Take the helicopter (the vehicle button)"
 		_hook_t = 0.0
+		sling.uncoach()
 	elif Sling.can_hook(flat, above, heli.speed()):
 		_hook_t += dt
 		if _hook_t >= Sling.HOOK_HOLD:
@@ -925,7 +927,13 @@ func _fly(dt: float, at: Vector3, flying: bool) -> void:
 		if flat < 40.0 and not _said_low:
 			_said_low = true
 			_say("hello")
-	status("%s %s · 0%%" % [NAME, MODEL], "", "%d m" % roundi(flat), [hint, hint_en], _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
+	var cue := []
+	if flying:
+		sling.coach(dt, at, heli.vel, car_at + Vector3(0, SIZE.y, 0))
+		cue = sling.cue_words(dialogue)
+	# Near the car the one thing still missing takes the title's place, and stays while it is true.
+	status("%s %s · 0%%" % [NAME, MODEL], "", "%d m" % roundi(flat), [hint, hint_en] if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR,
+			"", {}, false, {"urgent": not cue.is_empty()})
 
 
 func _hook() -> void:

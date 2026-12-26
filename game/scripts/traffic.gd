@@ -118,7 +118,7 @@ const SHOVE_ACROSS := 2.0
 const DAZE := 2.5
 const DAZE_POLICE := 1.5
 const DAZE_DECEL := 4.0
-## The traffic loop (2026-10-30): a brush is not a crash. A hit at BRUSH_HIT m/s closing speed or
+## The traffic loop (2026-10-30): a brush is not a crash. A hit at BRUSH_HIT m/s response speed or
 ## less (the car's own bump threshold is 2) dazes the car for DAZE_BRUSH s; a hit at FULL_HIT m/s
 ## or more for the whole DAZE (it stopped dead for 2.5 s whatever the knock).
 const DAZE_BRUSH := 0.4
@@ -640,6 +640,7 @@ class Driver:
 	## The autopilot: not drawn, not in any lane (others see the player's car
 	## instead), ignores lights and crossing cars but follows the car ahead.
 	var ghost := false
+	var body_slot := -1
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
 	var upload_paint := Color.WHITE
@@ -759,6 +760,16 @@ class Driver:
 	var daze := 0.0
 	## The driving-feel loop: sliding sideways off its line after a hit (m/s, + towards + off).
 	var slide := 0.0
+	## Seconds left from the Mid2 impact. Horn/lamps can read this timer for the hit accent.
+	var hit_flash := 0.0
+	var hit_yaw := 0.0
+	var hit_spin := 0.0
+	var hit_slide := 0.0
+	var hit_offset := 0.0
+	var hit_room := 0.0
+	var hit_retry := 0.0
+	var hit_shift := Vector3.ZERO
+	var hit_velocity := Vector3.ZERO
 	var held := false
 	var still := 0.0
 	## Seconds stopped in the current obstruction episode.
@@ -1120,11 +1131,11 @@ var _cut_phase_seed := 0
 signal blocked_by_player(d: Driver)
 ## A town driver requests a horn at a parked or stalled leader.
 signal obstruction_horn(d: Driver)
-## Loop 3g-1: the player's car hit a police car at `speed` m/s (police.gd: a warning or a ram).
+## A patrol or other emergency vehicle was hit. Read last_bump_own for offences.
 signal bumped_police(d: Driver, speed: float)
-## Road life stage 3: the player's car hit a car of another pool with its lights on (the fire
-## engine), at `speed` m/s lost.
 signal bumped_siren(d: Driver, speed: float)
+## The player's approach share in m/s, set for synchronous traffic bump listeners.
+var last_bump_own := 0.0
 ## Loop 3g-1: a police car came into the band (a patrol) or left it (any police car).
 signal police_spawned(d: Driver)
 signal police_released(d: Driver)
@@ -1167,7 +1178,12 @@ var player_on_road := true
 ## it with the car's from `--collide=`). With a v2 preset a hit car slides off its line by the hit's
 ## angle (`_shove`, collide_rules.gd shove_side) and a bus's body says it is heavy (meta `heavy`:
 ## the car answers it as a wall).
-var collide := CollideRules.V1
+var collide := CollideRules.V1:
+	set(preset):
+		if preset != collide and collide == CollideRules.MID2:
+			while not _hit_drivers.is_empty():
+				_clear_hit(_hit_drivers.back())
+		collide = preset
 ## How long the last update took, for --bench.
 var last_usec := 0
 var visible_count := 0
@@ -1217,8 +1233,22 @@ var _counts := PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Loop 2c: instances each MultiMesh draws (its highest slot in use + 1), and this frame's.
 var _drawn := PackedInt32Array([0, 0, 0, 0, 0, 0])
 var _top := PackedInt32Array([0, 0, 0, 0, 0, 0])
-var _bodies: Array[AnimatableBody3D] = []
+## A collider keeps its slot and shape as the pool lends it to different drivers.
+class PooledBody extends CollideRules.ContactBody:
+	var slot := 0
+	var box := BoxShape3D.new()
+	var heavy_meta := -1
+	var pose_yaw := 0.0
+	var pose_basis := Basis.IDENTITY
+
+var _bodies: Array[PooledBody] = []
 var _body_driver: Array = []
+var _hit_drivers: Array[Driver] = []
+var _hit_box := BoxShape3D.new()
+var _hit_probe := RID()
+## Slot 0 is for a driver outside the body pool. Each pooled slot has its own exclusion.
+var _hit_queries: Array[PhysicsTestMotionParameters3D] = []
+var _hit_result := PhysicsTestMotionResult3D.new()
 ## PT-55 (2026-11-16): the cars within BODY_RANGE of the player this physics frame and their
 ## squared distances, kept between frames so the pick allocates nothing.
 var _body_near: Array[Driver] = []
@@ -1523,13 +1553,17 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		add_child(bmi)
 		_beam_mm.append(beam)
 		_beam_mmi.append(bmi)
+	var unbodied_query := PhysicsTestMotionParameters3D.new()
+	unbodied_query.recovery_as_collision = true
+	_hit_queries.append(unbodied_query)
 	for i in BODIES:
-		var body := AnimatableBody3D.new()
+		var body := PooledBody.new()
+		body.slot = i
 		body.sync_to_physics = false
 		body.collision_layer = 0
 		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
+		shape.shape = body.box
 		body.add_child(shape)
 		# A lorry's cab (its trailer has the first box); off for every other car.
 		var cab := CollisionShape3D.new()
@@ -1539,6 +1573,12 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		add_child(body)
 		_bodies.append(body)
 		_body_driver.append(null)
+		var query := PhysicsTestMotionParameters3D.new()
+		query.recovery_as_collision = true
+		query.exclude_bodies = [body.get_rid()]
+		_hit_queries.append(query)
+	_body_near.resize(BODIES)
+	_body_d2.resize(BODIES)
 	bikes = BikeRiders.new()
 	bikes.cam = cam
 	bikes.map = map
@@ -1656,7 +1696,7 @@ func _process(dt: float) -> void:
 	# races it is on while one is out (Mac bench #1573 r5: people +0.05 ms, the walker check's cost).
 	# A committed cut keeps it on whoever drives it: a race cancelled mid-cut turns its rival back
 	# into a cruiser (race_accel 0) that still finishes or backs out of the cut (review R20-G2).
-	var want := not _committed_cuts.is_empty()
+	var want := not _committed_cuts.is_empty() or not _hit_drivers.is_empty()
 	if not want:
 		for d in _racers:
 			if not d.cuts.is_empty() or d.on_cut or d.cut_reversing or Recovery.enabled(self, d):
@@ -1781,30 +1821,36 @@ func _bike_swept(d: Driver, bf: Vector2, prev: Vector3, prev_yaw: float) -> Vect
 ## player's car drove into that one, and when the list's order gave it a body again the body was
 ## put down inside the player's car: the van drawn over it, the car pinned.
 func _bodies_step(_dt: float) -> void:
+	if not _hit_drivers.is_empty() and _dt > 0.0:
+		_step_hits(_dt)
 	var p := Vector2(player_pos.x, player_pos.z)
-	_body_near.clear()
-	_body_d2.resize(0)
+	var near_count := 0
 	if player_on_road:
 		for d in _active:
 			# Astra bug hunt 2026-12-07 D05: another deck must not use up the collision pool.
 			# A bike has no body (`_bike_hits`).
-			if not _player_on_level(d) or d.kind == Kind.BIKE:
+			var at := d.pos
+			if d.ghost or d.kind == Kind.BIKE or not _player_on_level(d):
 				continue
-			var d2 := Vector2(d.pos.x, d.pos.z).distance_squared_to(p)
+			var d2 := Vector2(at.x, at.z).distance_squared_to(p)
 			if d2 > BODY_RANGE * BODY_RANGE:
 				continue
-			# Kept in order of distance (a handful in range: an insertion is cheapest).
-			var i := _body_near.size()
-			_body_near.append(d)
-			_body_d2.append(d2)
+			# Keep the nearest BODIES, in distance order with stable ties.
+			var i := near_count
+			if near_count == BODIES:
+				i -= 1
+				if d2 >= _body_d2[i]:
+					continue
+			else:
+				near_count += 1
 			while i > 0 and _body_d2[i - 1] > d2:
 				_body_near[i] = _body_near[i - 1]
 				_body_d2[i] = _body_d2[i - 1]
 				i -= 1
 			_body_near[i] = d
 			_body_d2[i] = d2
-		if _body_near.size() > BODIES:
-			_body_near.resize(BODIES)
+	for i in range(near_count, BODIES):
+		_body_near[i] = null
 	# A car keeps the body it had while it stays among the nearest; a newcomer takes a free one.
 	# (A body handed to another car each frame as two swap places in the order jumps metres in a
 	# step, and the physics reads that jump as the body's speed against the player's car.)
@@ -1812,19 +1858,38 @@ func _bodies_step(_dt: float) -> void:
 		var had: Driver = _body_driver[k]
 		if had != null and not _body_near.has(had):
 			_release_body(k)
-	for d in _body_near:
-		var k := _body_driver.find(d)
+	var v2 := CollideRules.is_v2(collide)
+	for i in near_count:
+		var d := _body_near[i]
+		var k := d.body_slot
 		if k < 0:
 			k = _body_driver.find(null)
-		_body_driver[k] = d
+			_body_driver[k] = d
+			d.body_slot = k
+			_bodies[k].feedback_mass = CollideRules.FeedbackMass.HEAVY if d.kind == Kind.BUS else CollideRules.FeedbackMass.STANDARD
 		var body := _bodies[k]
-		var box: BoxShape3D = (body.get_child(0) as CollisionShape3D).shape
+		var box := body.box
 		var cab: CollisionShape3D = body.get_child(1)
 		if cab.disabled == d.lorry:
 			cab.disabled = not d.lorry
+		# Refresh the layer before posing, even when the same driver keeps the body.
+		# Skipping the refresh changes overlapping contacts in the Mike novice draw.
 		body.collision_layer = 1
-		if CollideRules.is_v2(collide):
-			body.set_meta(&"heavy", d.kind == Kind.BUS)
+		if v2:
+			var heavy := d.kind == Kind.BUS
+			if body.heavy_meta != int(heavy):
+				body.set_meta(&"heavy", heavy)
+				body.heavy_meta = int(heavy)
+		var yaw := d.yaw + d.hit_yaw
+		if yaw != body.pose_yaw:
+			body.pose_yaw = yaw
+			body.pose_basis = Basis(Vector3.UP, yaw)
+		var heading := body.pose_basis
+		# A parked car's own speed (zero at its bay; a car pulling out of a driveway is steered
+		# while still parked, so it must not read as standing still: hunt 26 Dec H04).
+		var speed := d.v if d.parked else (-d.back_v if d.back_v > 0.0 else d.v)
+		var travel := heading.z if d.hit_yaw == 0.0 else Basis(Vector3.UP, d.yaw).z
+		body.contact_velocity = -travel * speed + d.hit_velocity
 		if d.lorry:
 			var boxes := Lorries.boxes(d)
 			body.global_transform = boxes[0]
@@ -1834,7 +1899,7 @@ func _bodies_step(_dt: float) -> void:
 			continue
 		if box.size != d.size:
 			box.size = d.size
-		body.global_transform = Transform3D(Basis(Vector3.UP, d.yaw), d.pos + Vector3(0, d.size.y * 0.5 + 0.1, 0))
+		body.global_transform = Transform3D(heading, d.pos + d.hit_shift + Vector3(0, d.size.y * 0.5 + 0.1, 0))
 	for k in BODIES:
 		if _body_driver[k] == null and _bodies[k].collision_layer != 0:
 			_bodies[k].collision_layer = 0
@@ -1843,7 +1908,9 @@ func _bodies_step(_dt: float) -> void:
 
 ## Also called before a Driver object can be recycled by the driver's pool.
 func _release_body(k: int) -> void:
+	_body_driver[k].body_slot = -1
 	_body_driver[k] = null
+	_bodies[k].contact_velocity = Vector3.ZERO
 	body_released.emit(_bodies[k])
 
 
@@ -1855,33 +1922,35 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 		var centre_y := d.pos.y + d.size.y * 0.5 + 0.1
 		if d.ghost or absf(centre_y - pose.origin.y) > (size.y + d.size.y) * 0.5:
 			continue
-		var rel := Vector2(d.pos.x - pose.origin.x, d.pos.z - pose.origin.z)
+		var at := d.pos + d.hit_shift
+		var yaw := d.yaw + d.hit_yaw
+		var rel := Vector2(at.x - pose.origin.x, at.z - pose.origin.z)
 		var reach := radius + Vector2(d.size.x, d.size.z).length() * 0.5
 		if rel.length_squared() <= reach * reach and _sat(fwd, size.z, size.x,
-				Vector2(-sin(d.yaw), -cos(d.yaw)), d.size.z, d.size.x, rel, 0.0):
+				Vector2(-sin(yaw), -cos(yaw)), d.size.z, d.size.x, rel, 0.0):
 			return true
 	return false
 
 
-## Wire the player's car: one event per hit, the shove per contact tick, and recycled bodies.
+## Wire the contact signals for the playable car and the real-car checks.
 func bind_player_contacts(car: CharacterBody3D) -> void:
-	car.bumped.connect(on_player_bump)
-	car.bump_pressure.connect(on_player_bump_pressure)
+	car.bumped.connect(func(collider: Object, speed: float) -> void:
+		on_player_bump(collider, speed, car.last_hit_own))
+	car.traffic_contact.connect(_on_player_contact)
+	car.mover_contact.connect(_on_mover_contact)
 	body_released.connect(car.release_traffic_body)
 
 
 ## Which live driver owns the pooled collider.
 func _bumped_driver(collider: Object) -> Driver:
-	# Walls, kiosks and statues are static bodies: not one of ours (and a typed
-	# array's find() refuses another type).
-	if not _ready_done or not collider is AnimatableBody3D:
+	if not _ready_done or not collider is PooledBody:
 		return null
-	var k := _bodies.find(collider)
-	return _body_driver[k] if k >= 0 else null
+	var slot: int = collider.slot
+	return _body_driver[slot] if slot < _bodies.size() and _bodies[slot] == collider else null
 
 
-## Keep the shove and driving response on each qualifying physics tick.
-func on_player_bump_pressure(collider: Object, speed: float) -> void:
+## The original driving response for the four saved presets.
+func _on_player_contact(collider: Object, speed: float) -> void:
 	var d := _bumped_driver(collider)
 	if d == null:
 		return
@@ -1893,11 +1962,209 @@ func on_player_bump_pressure(collider: Object, speed: float) -> void:
 		d.daze = maxf(d.daze, lerpf(DAZE_BRUSH, DAZE, clampf((speed - BRUSH_HIT) / (FULL_HIT - BRUSH_HIT), 0.0, 1.0)))
 
 
+## A sustained rear contact still transfers forward speed. Daze and deflection begin once
+## per episode, using the pose and the player's velocity from before move_and_slide.
+func _on_mover_contact(collider: Object, closing: float, incoming: Vector3, normal: Vector3, point: Vector3, began := true) -> void:
+	var d := _bumped_driver(collider)
+	if d == null or d.parked or d.ghost or d.kind == Kind.BUS:
+		return
+	var can_move := not d.held and not d.arrived and d.back == BACK_NONE and d.halt_e < 0
+	if not began and not can_move:
+		return
+	var pose: Transform3D = (collider as PooledBody).global_transform
+	var rear := normal.dot(pose.basis.z)
+	var along := rear if not began else 0.0
+	if not began and not along > 0.0:
+		return
+	var vehicle := CollideRules.Vehicle.CAR
+	if d.kind == Kind.POLICE:
+		vehicle = CollideRules.Vehicle.POLICE
+	elif racing_mode(d):
+		vehicle = CollideRules.Vehicle.RACER
+	elif d.kind == Kind.VAN:
+		vehicle = CollideRules.Vehicle.VAN
+	# Mid2 rear contact (hunt 26 Dec, guided race seed 1 stalled 1.1 s): a square rear hit has no
+	# side slide of its own, so without Medium's swerve the player pushed the car down the road
+	# into the queue ahead. A lorry doesn't budge; a car in a junction keeps its curve.
+	if not d.lorry and rear > 0.0:
+		_lane_moves.interrupt(self, d, true)
+		_swerve_away(d, Vector2(player_vel.x, player_vel.z), closing, 0.0)
+	if not began:
+		d.v += CollideRules.hit_forward(closing, along, vehicle)
+		return
+	var hit := CollideRules.traffic_hit(closing, vehicle, incoming, normal, point - pose.origin, pose.basis, d.size)
+	if hit.w <= 0.0:
+		return
+	if not _hit_drivers.has(d):
+		_hit_drivers.append(d)
+	d.hit_flash = maxf(d.hit_flash, hit.w)
+	if can_move:
+		d.v = maxf(0.0, d.v + hit.x)
+	if _hit_can_deflect(d):
+		d.hit_room = maxf(d.hit_room, CollideRules.hit_offset_cap(closing, vehicle))
+		d.hit_slide = hit.y
+		d.hit_spin = hit.z
+		d.hit_retry = 0.0
+
+
+## On constrained paths the struck driver can brake without leaving its route.
+func _hit_can_deflect(d: Driver) -> bool:
+	return not (d.in_conn or d.on_cut or d.cut_reversing or d.back != BACK_NONE or d.held
+		or d.arrived or d.halt_e >= 0 or graph.e_bridge[d.edge] != 0)
+
+
+## The transient pose is shared by the drawer and the body pool. AI still owns the route pose.
+func _step_hits(dt: float) -> void:
+	var count := _hit_drivers.size()
+	for i in count:
+		var d := _hit_drivers[count - 1 - i]
+		d.hit_flash = maxf(0.0, d.hit_flash - dt)
+		var dazed := d.hit_flash > 0.0
+		var yaw_before := d.hit_yaw
+		var spin := d.hit_spin
+		var slide := d.hit_slide
+		var was := d.hit_shift
+		if spin == 0.0 and yaw_before == 0.0 and slide == 0.0 and was == Vector3.ZERO:
+			d.hit_velocity = Vector3.ZERO
+			if not dazed:
+				_clear_hit(d)
+			continue
+		var yaw := Vector2.ZERO
+		if yaw_before != 0.0 or spin != 0.0:
+			yaw = CollideRules.hit_yaw_step(yaw_before, spin, dt, dazed)
+		d.hit_spin = yaw.y
+		d.hit_retry -= dt
+		if d.hit_retry > 0.0:
+			d.hit_velocity = Vector3.ZERO
+			continue
+		var offset := d.hit_offset
+		var sliding := dazed and _hit_can_deflect(d)
+		if sliding:
+			offset = clampf(offset + slide * dt, -d.hit_room, d.hit_room)
+			d.hit_slide = move_toward(slide, 0.0, CollideRules.HIT_SLIDE_DECEL * dt)
+		else:
+			slide = CollideRules.hit_return_speed(offset, slide, dt)
+			d.hit_slide = slide
+			# Recovery can pause in an occupied lane and must never overshoot the line.
+			offset = clampf(offset + slide * dt, minf(offset, 0.0), maxf(offset, 0.0))
+		if not dazed and absf(offset) < CollideRules.HIT_SETTLED:
+			offset = 0.0
+		if not dazed and absf(yaw.x) < CollideRules.HIT_SETTLED and absf(yaw.y) < CollideRules.HIT_SETTLED:
+			yaw.x = 0.0
+		var lateral_motion := offset != 0.0 or was != Vector3.ZERO
+		if lateral_motion or yaw.x != 0.0 or yaw_before != 0.0:
+			if not lateral_motion and yaw.x == yaw_before:
+				d.hit_velocity = Vector3.ZERO
+				continue
+			var seg := -1
+			var forward: Vector2
+			if d.in_conn:
+				forward = Vector2(-sin(d.yaw), -cos(d.yaw))
+			else:
+				seg = graph.seek(d.edge, d.s, d.seg)
+				forward = (graph.pts[seg + 1] - graph.pts[seg]).normalized()
+			var across := RaceLine.right(forward)
+			var side := Vector3(across.x, 0.0, across.y)
+			var cap := CollideRules.HIT_SLIDE_SPEED if sliding else CollideRules.HIT_RETURN_SPEED
+			var shift := was.move_toward(side * offset, cap * dt)
+			offset = shift.dot(side)
+			if shift == was and yaw.x == yaw_before:
+				d.hit_velocity = Vector3.ZERO
+				continue
+			var heading := Basis(Vector3.UP, d.yaw + yaw.x)
+			if _hit_pose_clear(d, heading, shift, offset, across, seg):
+				d.hit_shift = shift
+				d.hit_offset = offset
+				d.hit_yaw = yaw.x
+			else:
+				d.hit_slide = 0.0
+				d.hit_retry = CollideRules.HIT_ROOM_RETRY
+		d.hit_velocity = (d.hit_shift - was) / dt
+		if not dazed and d.hit_shift == Vector3.ZERO and d.hit_yaw == 0.0 and absf(yaw.y) < CollideRules.HIT_SETTLED:
+			_clear_hit(d)
+
+
+## Check the road width, nearby lane occupants and the short move through the physics world.
+func _hit_pose_clear(d: Driver, heading: Basis, shift: Vector3, offset: float, across: Vector2, seg: int) -> bool:
+	var e := d.edge
+	var at := d.pos + shift
+	var right := Vector3(across.x, 0.0, across.y)
+	var half_w := d.size.x * 0.5
+	var lanes := graph.e_lanes[e]
+	if not d.in_conn and absf(offset) >= absf(d.hit_offset):
+		var half_road := graph.e_lw[e] * 0.5
+		var lat := (Vector2(d.pos.x, d.pos.z) - graph.point(e, d.s, 0.0, seg)).dot(across)
+		var extent := (absf(heading.x.dot(right)) * d.size.x + absf(heading.z.dot(right)) * d.size.z) * 0.5
+		var lo := minf(graph.e_off0[e] - half_road, lat - half_w)
+		var hi := maxf(graph.lane_offset(e, lanes - 1) + half_road, lat + half_w)
+		if lat + offset - extent < lo or lat + offset + extent > hi:
+			return false
+	var a := d.pos + d.hit_shift
+	var to := Vector2(at.x, at.z)
+	if not walker_index.is_empty() and walker_index.first_hit(Vector2(a.x, a.z), to, a.y, at.y,
+			Vector2(half_w, d.size.z * 0.5).length()) < INF:
+		return false
+	var axis := Vector2(heading.z.x, heading.z.z)
+	var lane0 := graph.e_lane0[e]
+	for k in lanes:
+		for o: Driver in _lane_cars[lane0 + k]:
+			var route_pos := o.pos
+			if o == d or o.ghost or absf(route_pos.y - at.y) > BODY_LEVEL_GAP:
+				continue
+			var q := route_pos + o.hit_shift
+			var rel := Vector2(q.x, q.z) - to
+			var reach := d.length + o.length
+			if not rel.length_squared() < reach * reach:
+				continue
+			var yaw := o.yaw + o.hit_yaw
+			if _sat(axis, d.size.z, d.size.x,
+					Vector2(sin(yaw), cos(yaw)), o.size.z, o.size.x, rel, 0.0):
+				return false
+	if not _hit_probe.is_valid():
+		_hit_probe = PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(_hit_probe, PhysicsServer3D.BODY_MODE_KINEMATIC)
+		PhysicsServer3D.body_set_collision_layer(_hit_probe, 0)
+		PhysicsServer3D.body_set_collision_mask(_hit_probe, 1)
+		PhysicsServer3D.body_set_space(_hit_probe, get_world_3d().space)
+		PhysicsServer3D.body_add_shape(_hit_probe, _hit_box.get_rid())
+	var query := _hit_queries[d.body_slot + 1]
+	var centre := Vector3.UP * (d.size.y * 0.5 + 0.1)
+	var size := d.size - CollideRules.HIT_BOX_INSET
+	if _hit_box.size != size:
+		_hit_box.size = size
+	# The inset gives the contact a small tolerance. Exclude the driver's own pooled collider.
+	# Most physics ticks only need the endpoint. Recovery travel can reveal a shallow overlap.
+	var motion := shift - d.hit_shift
+	if motion.length_squared() >= CollideRules.HIT_SWEEP_STEP * CollideRules.HIT_SWEEP_STEP:
+		query.from = Transform3D(heading, a + centre)
+	else:
+		query.from = Transform3D(heading, at + centre)
+		motion = Vector3.ZERO
+	query.motion = motion
+	if PhysicsServer3D.body_test_motion(_hit_probe, query, _hit_result):
+		return false
+	return _hit_result.get_travel().is_equal_approx(motion)
+
+
+func _clear_hit(d: Driver) -> void:
+	_hit_drivers.erase(d)
+	d.hit_flash = 0.0
+	d.hit_yaw = 0.0
+	d.hit_spin = 0.0
+	d.hit_slide = 0.0
+	d.hit_offset = 0.0
+	d.hit_room = 0.0
+	d.hit_retry = 0.0
+	d.hit_shift = Vector3.ZERO
+	d.hit_velocity = Vector3.ZERO
+
+
 ## Notify listeners once per hit. Police decides between a warning and a ram.
-func on_player_bump(collider: Object, speed: float) -> void:
+func on_player_bump(collider: Object, speed: float, own: float) -> void:
 	var d := _bumped_driver(collider)
 	if d == null:
 		return
+	last_bump_own = own
 	if d.kind == Kind.POLICE:
 		bumped_police.emit(d, speed)
 	else:
@@ -1909,7 +2176,7 @@ func on_player_bump(collider: Object, speed: float) -> void:
 		bumped_driver.emit(d)
 
 
-## The driving-feel loop: the player's car (going `player_vel`, the speed before the hit) pushes
+## The driving-feel loop: the player's car (going `player_vel`, the last traffic sample) pushes
 ## the car it hit: along its lane up to SHOVE_ALONG of the speed it lacks, across it off its
 ## line (not on a junction's curve, which has no line to leave). A parked police car stays put.
 func _shove(d: Driver) -> void:
@@ -1925,20 +2192,27 @@ func _shove(d: Driver) -> void:
 		return  # forty tonnes: it brakes, and doesn't budge
 	if along > d.v:
 		d.v += closing * SHOVE_ALONG
+	# Step 6, v2: the side slide grows with the closing angle (a T-boned car is knocked out of its lane).
+	var side_k := SHOVE_SIDE
+	if CollideRules.is_v2(collide):
+		side_k = CollideRules.shove_side(collide, CollideRules.cross_angle(player_vel, Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))))
+	_swerve_away(d, pv, closing, side_k)
+
+
+## The lane slide of a car the player runs into: `side_k` of the player's speed across the lane
+## and, rammed from behind, a swerve away from the player's side at SHOVE_SWERVE of the closing
+## speed (a square hit: to the right), so the player gets past instead of pushing it down the
+## road. Medium's `_shove` and Mid2's `_on_mover_contact` (side_k 0: its own `hit_slide` takes the
+## side push) both use it.
+func _swerve_away(d: Driver, pv: Vector2, closing: float, side_k: float) -> void:
 	if d.in_conn:
 		return
 	var e := d.edge
 	var s := minf(d.s, graph.e_len[e])
 	var seg := graph.seek(e, s, d.seg)
 	var across := graph.point(e, s, 1.0, seg) - graph.point(e, s, 0.0, seg)
-	# Rammed from behind it also swerves away from the player's side (a square hit: to the
-	# right), so the player gets past instead of pushing it down the road.
 	var lat := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).dot(across)
 	var away := -1.0 if lat > 0.0 else 1.0
-	# Step 6, v2: the side slide grows with the closing angle (a T-boned car is knocked out of its lane).
-	var side_k := SHOVE_SIDE
-	if CollideRules.is_v2(collide):
-		side_k = CollideRules.shove_side(collide, CollideRules.cross_angle(player_vel, Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))))
 	var push := clampf(pv.dot(across) * side_k + away * closing * SHOVE_SWERVE, -SHOVE_SLIDE, SHOVE_SLIDE)
 	if absf(push) > absf(d.slide):
 		d.slide = push
@@ -2255,7 +2529,7 @@ func _try_spawn(anywhere: bool) -> bool:
 		if Vector2(o.pos.x, o.pos.z).distance_squared_to(q) < 100.0 + o.length * o.length:
 			return false
 	# Check the candidate against the current tram positions before committing the spawn.
-	if trams != null and _tram_at_spawn(q, y):
+	if _free.is_empty() or (trams != null and _tram_at_spawn(q, y)):
 		return false
 	var d: Driver = _free.pop_back()
 	_clear_racer(d)
@@ -2447,6 +2721,7 @@ var _spawn_generation := 0
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
+	_clear_hit(d)
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
 	d.cut_reversing = false
@@ -2571,7 +2846,8 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 
 
 func _release(d: Driver) -> void:
-	var body_slot := _body_driver.find(d)
+	_clear_hit(d)
+	var body_slot := d.body_slot
 	if body_slot >= 0:
 		_release_body(body_slot)
 	_lane_moves.detach(d)
@@ -2964,6 +3240,7 @@ func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1
 		Manners.clear_brake(d)
 		d.hazard_lamp_until = 0.0
 		d.nervous_stop_until = 0.0
+	_clear_hit(d)
 	_committed_cuts.erase(d)
 	d.cut_reversing = false
 	d.cut_pending = false
@@ -3118,6 +3395,7 @@ func drop_parked(d: Driver) -> void:
 		return
 	d.persistent = false
 	d.parked = false
+	d.ghost = false  # an unseen one (ev_tow.gd's held lane) goes back to the pool too
 	_release(d)
 
 
@@ -3170,6 +3448,7 @@ func unpark_scene_vehicle(d: Driver) -> void:
 
 ## Loop 3g-1: a parked police car pulls out onto lane (e, lane) at s, the traffic's way.
 func unpark(d: Driver, e: int, lane: int, s: float, keep_offset := false) -> void:
+	_clear_hit(d)
 	var offset := _lat_at(e, s, Vector2(d.pos.x, d.pos.z)) if keep_offset else 0.0
 	d.parked = false
 	_enter_edge(d, e, lane, s)
@@ -3432,7 +3711,10 @@ func _count_overlaps() -> void:
 static func _sat(pf: Vector2, pl: float, pw: float, qf: Vector2, ql: float, qw: float, rel: Vector2, margin := 0.15) -> bool:
 	var pr := Vector2(-pf.y, pf.x)
 	var qr := Vector2(-qf.y, qf.x)
-	for ax: Vector2 in [pf, pr, qf, qr]:
+	var axes_x := Vector4(pf.x, pr.x, qf.x, qr.x)
+	var axes_y := Vector4(pf.y, pr.y, qf.y, qr.y)
+	for i in 4:
+		var ax := Vector2(axes_x[i], axes_y[i])
 		var rp := absf(pf.dot(ax)) * pl * 0.5 + absf(pr.dot(ax)) * pw * 0.5
 		var rq := absf(qf.dot(ax)) * ql * 0.5 + absf(qr.dot(ax)) * qw * 0.5
 		if absf(rel.dot(ax)) > rp + rq - margin:
@@ -3456,6 +3738,9 @@ static func _boxes_overlap(p: Driver, q: Driver, rel: Vector2) -> bool:
 
 
 func _exit_tree() -> void:
+	if _hit_probe.is_valid():
+		PhysicsServer3D.free_rid(_hit_probe)
+		_hit_probe = RID()
 	if not count_overlaps:
 		return
 	var worst := Vector2i.ZERO
@@ -4406,7 +4691,7 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.cut_reversing:
 		if ladder:
 			d.recovery.pause(d)
-		if not d.held and d.daze <= 0.0 and d.stun <= 0.0:
+		if not d.held and d.daze <= 0.0 and d.hit_flash <= 0.0 and d.stun <= 0.0:
 			_drive_cut_back(d, dt)
 		else:
 			d.daze -= dt
@@ -5058,7 +5343,7 @@ func _drive(d: Driver, dt: float) -> void:
 		_lane_moves.offer_merge(self, d)
 	if not siren_way and d.yield_t > 0.0 and d.route.is_empty() and not d.in_conn and not recovering and d.lane < graph.e_lanes[e] - 1:
 		_change_lane_to(d, graph.e_lanes[e] - 1)
-	var dazed := d.daze > 0.0
+	var dazed := d.daze > 0.0 or d.hit_flash > 0.0
 	var swerve_creep := swerve_gap < INF and gap == swerve_gap and yield_gap > gap \
 			and not dazed and not d.held and d.stun <= 0.0 and not d.arrived
 	if dazed:
@@ -6913,7 +7198,7 @@ func _drive_back(d: Driver, dt: float) -> void:
 		_line_drop(d)
 	if not d.in_conn:
 		d.off = move_toward(d.off, d.off_target, 2.5 * dt)
-	if d.held or d.arrived or d.daze > 0.0 or d.stun > 0.0:
+	if d.held or d.arrived or d.daze > 0.0 or d.hit_flash > 0.0 or d.stun > 0.0:
 		d.daze -= dt
 		d.stun -= dt
 		d.back_v = 0.0
@@ -7171,7 +7456,7 @@ func _place(d: Driver) -> void:
 			var half := Vector3(sin(d.yaw), 0.0, cos(d.yaw)) * d.length * 0.5
 			d.visible = on_screen(d.pos - half, d.size.y) or on_screen(d.pos + half, d.size.y)
 	if d.node != null:
-		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
+		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw + d.hit_yaw), d.pos + d.hit_shift)
 
 
 # --- the racing line (LINE_* above) ----------------------------------------------------------------
@@ -7486,10 +7771,11 @@ func _write(dt := 0.0) -> void:
 			continue
 		var buf := _buf[d.kind]
 		var b := d.slot * 16
-		var c := cos(d.yaw)
-		var s := sin(d.yaw)
+		var yaw := d.yaw + d.hit_yaw
+		var c := cos(yaw)
+		var s := sin(yaw)
 		var z := d.clip
-		var o := d.pos
+		var o := d.pos + d.hit_shift
 		if z < 1.0:
 			# Keep the rear where it is while the front disappears.
 			o -= Vector3(-s, 0.0, -c) * (1.0 - z) * d.length * 0.5

@@ -27,7 +27,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Wallet := preload("res://scripts/wallet.gd")
-const River := preload("res://scripts/landmarks/river.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 
 const EGG_COLOUR := Color("#ff4fd8")
 const NEAR := 30.0
@@ -137,7 +137,7 @@ func setup(nodes: Dictionary, data: Dictionary) -> void:
 	if pois.has("syrenka"):
 		# The statue's measured spot (landmarks/river.gd, 2026-11-20): the bake's point is a guess
 		# on the lower promenade (OSM maps no artwork there), 48 m from where she stands.
-		_build_mermaid(Vector3(River.POWISLE_SYRENKA.x, 0.0, River.POWISLE_SYRENKA.y), River.POWISLE_SYRENKA_YAW)
+		_build_mermaid(Vector3(Shared.POWISLE_SYRENKA.x, 0.0, Shared.POWISLE_SYRENKA.y), Shared.POWISLE_SYRENKA_YAW)
 	_build_billboards(data, palm)
 	_build_column_posters(data)
 	var where := PackedStringArray()
@@ -954,7 +954,7 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	var halo := MeshInstance3D.new()
 	halo.mesh = Props.halo(6.5, Color(1.0, 0.96, 0.84, 0.3))
 	halo.material_override = Props.glow_material(true, 1.5)
-	halo.position = Vector3(River.POWISLE_FIGURE_V, 3.6, -River.POWISLE_FIGURE_U)
+	halo.position = Vector3(Shared.POWISLE_FIGURE_V, 3.6, -Shared.POWISLE_FIGURE_U)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
 	halo.add_to_group("night_lights")

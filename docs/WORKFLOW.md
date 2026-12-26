@@ -92,7 +92,7 @@ finished in 2-3 days.
    modelled. Each round is one numbered take video, with the car always driving and in frame.
    A changed concept (route, length, grade) after a shoot round goes to F as a choice, with what it
    costs to re-shoot.
-6. **Cut** from the ledger's picks.
+6. **Cut** from the ledger's picks. The type of the reel, its length and its one page are in skill `shoot-video`; no draft or film goes to F before skill `reel-check`.
 
 ## Playtesting and the bug log
 

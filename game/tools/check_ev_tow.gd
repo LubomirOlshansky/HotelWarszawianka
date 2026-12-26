@@ -369,7 +369,7 @@ func _solid(b: StaticBody3D) -> bool:
 func _hover(p: Vector3, speed := 0.0) -> void:
 	_flying = true
 	_heli.global_position = p
-	_heli.vel = Vector3.ZERO
+	_heli.vel = Vector3.RIGHT * speed
 	_heli.vy = 0.0
 	_heli.v = speed
 
@@ -629,9 +629,12 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_flying = false
 	_frames(0.5)
 	_ok("Do śmigłowca" in _hud.status and _hud.tint == EvTow.PICK_COLOUR, "landed again: the status line says take the helicopter")
+	_hover(car + Vector3(60.0, 40.0, 0.0))
+	_frames(0.5)
+	_ok("Zniż się" in _hud.status, "60 m off: come down over it")
 	_hover(car + Vector3(30.0, 40.0, 0.0))
 	_frames(1.0)
-	_ok("Zniż się" in _hud.status and _said("ev_tow:hello") == 1, "30 m off: come down over it; Bartek says hello")
+	_ok(_said("ev_tow:hello") == 1 and _talk.line_asks.back() == "sling:centre" and _hud.status == "…", "30 m off: Bartek says hello, the status says what is missing")
 	_frames(2.0)
 	_ok(_said("ev_tow:hello") == 1, "he says it once")
 	_hover(car + Vector3(0.0, 30.0, 0.0))
@@ -644,6 +647,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_heli.input_dir = Vector3.ZERO
 	_hover(car + Vector3(1.0, 8.0, 0.0), Sling.HOOK_SPEED + 4.0)
 	_frames(1.5)
+	_ok(_talk.line_asks.back() == "sling:release" and t.sling.cue == Sling.Cue.RELEASE, "over it too fast: release")
 	_ok(_is(fly) and not _carries(), "too high, then too fast: no hook")
 	_hook_on()
 	_ok(_is(carry) and _carries(), "low and slow over it for a moment: hooked on")

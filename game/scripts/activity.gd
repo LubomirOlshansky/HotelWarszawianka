@@ -259,6 +259,8 @@ var first_call: float = Pacer.num("activity", "first_call")
 var call_cool: float = Pacer.num("activity", "call_cool")
 ## A call or an offer nobody answers goes after this long (s).
 var card_life := 12.0
+## The opened offer's own time (s), for one with a story to read and a choice to make; 0: `card_life`, as the ring's.
+var opened_life := 0.0
 ## The run gives up after this long (s) without finishing; 0 for no limit.
 var play_limit := 0.0
 ## The target ring's radius (m): the stop assist's ring.
@@ -426,6 +428,12 @@ func clear_target() -> void:
 		_mark.visible = false
 
 
+## The [pl, en] name of the run for QUESTS' NOW row, for an activity main.gd's `_quest_now` has no line of
+## its own for; [] = it has one, or nothing runs.
+func quest_name() -> Array:
+	return []
+
+
 func has_target() -> bool:
 	return _target != Vector3.INF
 
@@ -510,7 +518,8 @@ func offer_step(at: String, decision: String, source: String) -> void:
 		if at not in ["phone", "pin", "meet"] and (hud == null or not hud.card_is(self)):
 			return
 		_offered_phase = at
-		if at == "ring" and story_ring_shown.is_valid():
+		# START on the map opens the offer with no ring before it: it counts as one, so left unanswered he still calls back.
+		if (at == "ring" or (at == "offer" and source == "play_now")) and story_ring_shown.is_valid():
 			story_ring_shown.call(self)
 		elif at == "ring" or at == "offer":
 			QuestBook.StoryArc.present(wallet, invitation_id())
@@ -571,7 +580,7 @@ func _process(dt: float) -> void:
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
-			elif _t > card_life and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
+			elif _t > life_now() and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
 				close_offer("expired", "timer")
 				_hide_own_card()
 				if phase == Phase.RING:
@@ -782,6 +791,11 @@ func invitation_id() -> String:
 ## call, past the quiet time after a finish); true with a HUD that has none (a check's).
 func _call_gate() -> bool:
 	return hud == null or not hud.has_method("call_ok") or bool(hud.call_ok())
+
+
+## How long the call or the opened offer that is up now waits for a press (s).
+func life_now() -> float:
+	return opened_life if phase == Phase.OFFER and opened_life > 0.0 else card_life
 
 
 ## The quiet time after a finish is on (hud.gd `offers_quiet`, TD-3): an offer that does not ask the

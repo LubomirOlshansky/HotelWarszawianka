@@ -205,6 +205,8 @@ func _fly(to: Vector2, secs: float, climb := 0.0, side := 0.0, done := Callable(
 func _hook() -> void:
 	_ok(_fly(CowLift.BEACH, 20.0, 0.0, 0.0, func() -> bool: return Vector2(_heli.global_position.x, _heli.global_position.z).distance_to(CowLift.BEACH) < 2.0),
 			"the helicopter does not reach the beach")
+	_fly(CowLift.BEACH, 2.0)
+	_ok(_cow.sling.cue == Sling.Cue.LOWER and _dialogue.line_asks.has("sling:release"), "high over Mućka the status does not say what is missing")
 	_ok(_fly(CowLift.BEACH, 15.0, -1.0, 0.0, func() -> bool: return _cow.stage == CowLift.Stage.CARRY), "low over Mućka the harness does not hook on")
 
 

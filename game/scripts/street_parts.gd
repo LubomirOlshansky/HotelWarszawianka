@@ -57,7 +57,7 @@ static func shopfront(st: SurfaceTool, xf: Transform3D, ow: float, foot: float, 
 		_dark_glass(st, xf, ow, foot, head, fill, frame, goods == "painting", pitch)
 		return
 	box(st, xf, Vector3(0, foot + tall * 0.68, PANE), Vector3(ow, tall * 0.64, 0.06), fill, Models.LIT_WINDOW)
-	box(st, xf, Vector3(0, foot + tall * 0.18, PANE), Vector3(ow, tall * 0.36, 0.06), fill.darkened(0.42), Models.LIT_WINDOW)
+	box(st, xf, Vector3(0, foot + tall * 0.18, PANE), Vector3(ow, tall * 0.36, 0.06), fill.darkened(0.5))  # below the lamps: lit whole, a pane is one glowing sheet at night
 	# The lamp strip under the ceiling.
 	box(st, xf, Vector3(0, head - 0.3, PANE + 0.03), Vector3(ow * 0.92, 0.1, 0.05), fill.lightened(0.5), Models.LIT_WINDOW)
 	var n := maxi(1, roundi(ow / pitch))
@@ -453,6 +453,7 @@ static func koszyki_gate(st: SurfaceTool, wall: Transform3D, row: Dictionary) ->
 	var gable := func(x: float) -> float: return 12.1 - 1.2 * pow(clampf((absf(x) - 1.7) / 2.9, 0.0, 1.0), 1.5)
 	var steps := 14
 	var glass := Color("#a3c9c0")
+	var iron := KOS_GREEN.lightened(0.18)
 	# The big window's panes lie shallow: seen aslant from the street, deep ones hide behind the stone.
 	var pane := 0.36
 	for i in steps:
@@ -467,15 +468,16 @@ static func koszyki_gate(st: SurfaceTool, wall: Transform3D, row: Dictionary) ->
 		var qm := lerpf(5.3, q.y, 0.5)
 		quad(st, xf, Vector3(a, 5.3, pane), Vector3(b, 5.3, pane), Vector3(b, qm, pane), Vector3(a, pm, pane), glass, Models.LIT_WINDOW)
 		quad(st, xf, Vector3(a, pm, pane), Vector3(b, qm, pane), Vector3(q.x, q.y, pane), Vector3(p.x, p.y, pane), glass.darkened(0.16), Models.LIT_WINDOW)
-		# The arch: a light stone ring on the wall, the green iron one in it.
+		# The iron rim has real depth in front of the stone arch.
 		var centre := Vector2(0, spring)
-		var ring := func(at: Vector2, k: float) -> Vector2: return centre + (at - centre) * k
-		for r: Array in [[1.0, 1.09, FACE + 0.1, KOS_LIGHT], [0.9, 1.0, FACE - 0.05, KOS_GREEN], [0.93, 0.96, FACE - 0.03, KOS_GREEN.lightened(0.18)]]:
-			var u: Vector2 = ring.call(p, r[0])
-			var v: Vector2 = ring.call(q, r[0])
-			var w: Vector2 = ring.call(q, r[1])
-			var t: Vector2 = ring.call(p, r[1])
-			quad(st, xf, Vector3(u.x, u.y, r[2]), Vector3(v.x, v.y, r[2]), Vector3(w.x, w.y, r[2]), Vector3(t.x, t.y, r[2]), r[3])
+		var outer_p := centre + (p - centre) * 1.09
+		var outer_q := centre + (q - centre) * 1.09
+		quad(st, xf, Vector3(p.x, p.y, 0.61), Vector3(q.x, q.y, 0.61), Vector3(outer_q.x, outer_q.y, 0.61), Vector3(outer_p.x, outer_p.y, 0.61), KOS_LIGHT)
+		quad(st, xf, Vector3(outer_p.x, outer_p.y, FACE), Vector3(outer_p.x, outer_p.y, 0.61), Vector3(outer_q.x, outer_q.y, 0.61), Vector3(outer_q.x, outer_q.y, FACE), KOS_STONE)
+		var mid := centre + ((p + q) * 0.5 - centre) * 0.965
+		var rim := xf * Transform3D(Basis(Vector3.BACK, (q - p).angle()), Vector3(mid.x, mid.y, 0.59))
+		box(st, rim, Vector3.ZERO, Vector3(p.distance_to(q) * 0.965 + 0.06, 0.27, 0.39), iron)
+		box(st, rim, Vector3(0, 0, 0.195), Vector3(p.distance_to(q) * 0.965 + 0.07, 0.08, 0.08), iron.lightened(0.13))
 	# The sky in the glass.
 	for x: float in [-3.5, -0.9, 2.5]:
 		quad(st, xf, Vector3(x, 5.7, pane + 0.02), Vector3(x + 0.45, 5.7, pane + 0.02), Vector3(x + 1.0, 8.6, pane + 0.02), Vector3(x + 0.55, 8.6, pane + 0.02), Color("#c4dcdc"))
@@ -486,22 +488,33 @@ static func koszyki_gate(st: SurfaceTool, wall: Transform3D, row: Dictionary) ->
 	for y: float in [6.3, 7.15, 8.0, 8.85]:
 		var half := wide * sqrt(maxf(0.0, 1.0 - pow(maxf(0.0, y - spring) / rise, 2.0)))
 		box(st, xf, Vector3(0, y, pane + 0.09), Vector3(half * 2.0 - 0.2, 0.14 if y == 7.15 else 0.07, 0.08), KOS_GREEN)
-	# The gable: coping stones up its curve, the attic block, the cartouche on it.
+	# The horizontal coping blocks climb from the pylon into the cartouche.
+	var coping_top: Array[float] = [12.38, 12.18, 11.94, 11.66, 11.37]
 	for s: float in [-1.0, 1.0]:
-		for i in 4:
-			var a := s * lerpf(1.6, 4.7, i / 4.0)
-			var b := s * lerpf(1.6, 4.7, (i + 1) / 4.0)
-			var p := Vector2(a, gable.call(a))
-			var q := Vector2(b, gable.call(b))
-			var mid := (p + q) * 0.5
-			box(st, xf * Transform3D(Basis(Vector3.BACK, (q - p).angle() if s > 0.0 else (p - q).angle()), Vector3(mid.x, mid.y + 0.08, FACE + 0.02)), Vector3.ZERO, Vector3(p.distance_to(q) + 0.12, 0.3, 0.5), KOS_LIGHT)
-	box(st, xf, Vector3(0, 12.0, FACE), Vector3(3.5, 1.7, 0.3), KOS_STONE.lightened(0.05))
-	box(st, xf, Vector3(0, 12.92, FACE + 0.06), Vector3(3.8, 0.22, 0.5), KOS_LIGHT)
-	patch(st, xf, [Vector2(-1.45, 13.0), Vector2(1.45, 13.0), Vector2(0.95, 13.55), Vector2(0.0, 13.8), Vector2(-0.95, 13.55)], FACE + 0.12, KOS_LIGHT)
-	disc(st, xf, Vector2(0, 11.9), Vector2(0.78, 0.98), FACE + 0.3, KOS_LIGHT.lightened(0.15), 8)
-	disc(st, xf, Vector2(0, 11.9), Vector2(0.5, 0.68), FACE + 0.33, KOS_STONE.darkened(0.2), 8)
+		box(st, xf, Vector3(s * 4.67, 7.98, 0.26), Vector3(0.26, 5.76, 0.46), KOS_STONE)
+		for i in coping_top.size():
+			var a := 1.58 + 0.64 * i
+			var b := a + 0.64
+			var top := coping_top[i]
+			var low: float = gable.call(b) - 0.16
+			var x := s * (a + b) * 0.5
+			box(st, xf, Vector3(x, (low + top) * 0.5 - 0.07, 0.37), Vector3(0.64, top - low - 0.14, 0.53), KOS_STONE.darkened(0.08))
+			box(st, xf, Vector3(x, top - 0.07, 0.37), Vector3(0.67, 0.14, 0.7), KOS_LIGHT)
+	box(st, xf, Vector3(0, 12.0, 0.38), Vector3(3.45, 1.7, 0.78), KOS_STONE.lightened(0.05))
+	box(st, xf, Vector3(0, 12.92, 0.38), Vector3(3.65, 0.23, 0.98), KOS_LIGHT)
+	_kos_stone_head(st, xf, 0.36, [Vector3(13.02, 1.47, 0.43), Vector3(13.4, 1.25, 0.41), Vector3(13.71, 0.9, 0.36), Vector3(13.94, 0.47, 0.29), Vector3(14.02, 0.24, 0.22)])
+	var shield: Array[Vector2] = [Vector2(-0.71, 12.69), Vector2(-0.58, 11.65), Vector2(0.0, 11.03), Vector2(0.58, 11.65), Vector2(0.71, 12.69), Vector2(0.0, 12.95)]
+	patch(st, xf, shield, 0.89, KOS_LIGHT)
+	for i in shield.size():
+		var p := shield[i]
+		var q := shield[(i + 1) % shield.size()]
+		var edge := xf * Transform3D(Basis(Vector3.BACK, (p - q).angle()), Vector3(q.x, q.y, 0))
+		var length := p.distance_to(q)
+		quad(st, edge, Vector3(0, 0, 0.48), Vector3(length, 0, 0.48), Vector3(length, 0, 0.89), Vector3(0, 0, 0.89), KOS_STONE.darkened(0.14))
+	patch(st, xf, [Vector2(-0.52, 12.56), Vector2(-0.41, 11.74), Vector2(0.0, 11.31), Vector2(0.41, 11.74), Vector2(0.52, 12.56), Vector2(0.0, 12.76)], 0.91, KOS_STONE.darkened(0.16))
+	disc(st, xf, Vector2(0, 12.1), Vector2(0.31, 0.41), 0.94, KOS_LIGHT, 8)
 	for s: float in [-1.0, 1.0]:
-		_boss(st, xf, Vector3(s * 1.0, 11.7, FACE + 0.15), Vector2(0.44, 0.52))
+		_boss(st, xf, Vector3(s * 1.1, 12.04, 0.78), Vector2(0.43, 0.56))
 		_boss(st, xf, Vector3(s * 0.62, 11.0, FACE + 0.12), Vector2(0.5, 0.32))
 	# The two piers through the arch down to the street, carved fruit on them.
 	for s: float in [-1.0, 1.0]:
@@ -515,34 +528,48 @@ static func koszyki_gate(st: SurfaceTool, wall: Transform3D, row: Dictionary) ->
 		for k in 3:
 			_boss(st, xf, Vector3(x + 0.14 * (k % 2) - 0.07, 3.8 - k * 0.44, 0.66), Vector2(0.36 - 0.07 * k, 0.32))
 	# The ledge under the arch, its little brackets, the green balcony railings.
-	for bay: Array in [[-3.32, 2.4, 0.72], [0.0, 3.0, 0.82], [3.32, 2.4, 0.72]]:
-		var at := float(bay[0])
-		var w := float(bay[1])
-		var z := float(bay[2])
+	for bay: Vector3 in [Vector3(-3.32, 2.4, 0.95), Vector3(0.0, 3.0, 0.99), Vector3(3.32, 2.4, 0.95)]:
+		var at := bay.x
+		var w := bay.y
+		var z := bay.z
 		box(st, xf, Vector3(at, 5.2, z * 0.5), Vector3(w, 0.26, z), KOS_LIGHT)
 		for k in 6:
 			box(st, xf, Vector3(at + w * ((k + 0.5) / 6.0 - 0.5), 4.97, z * 0.5 - 0.05), Vector3(0.16, 0.2, z - 0.12), KOS_STONE.darkened(0.12))
 		var n := roundi(w / 0.34)
 		for k in n + 1:
-			box(st, xf, Vector3(at + w * (float(k) / n - 0.5), 5.78, z - 0.06), Vector3(0.055, 0.9, 0.055), KOS_GREEN)
+			box(st, xf, Vector3(at + w * (float(k) / n - 0.5), 5.78, z - 0.06), Vector3(0.075, 0.9, 0.075), iron)
 		for y: float in [5.42, 6.24]:
-			box(st, xf, Vector3(at, y, z - 0.06), Vector3(w + 0.06, 0.09, 0.09), KOS_GREEN)
-		disc(st, xf, Vector2(at, 5.85), Vector2(0.4, 0.34), z + 0.0, KOS_GREEN.lightened(0.14), 8)
-		disc(st, xf, Vector2(at, 5.85), Vector2(0.2, 0.17), z + 0.02, Color("#cfe3d2"), 6)
-	# The entrance: a flat arch, a dark way in with globes, the lit hall far behind an iron screen.
-	box(st, xf, Vector3(0, 4.65, FACE * 0.5 + 0.05), Vector3(2.9, 0.9, FACE + 0.1), KOS_STONE)
-	arch(st, xf, 2.8, 3.55, 4.3, KOS_STONE, FACE + 0.1)
-	box(st, xf, Vector3(0, 2.1, 0.06), Vector3(2.8, 4.4, 0.1), Color("#1c1d1f"))
-	box(st, xf, Vector3(0, 1.75, 0.13), Vector3(1.7, 2.5, 0.05), Color("#e9bd6f"), Models.LIT_WINDOW)
-	box(st, xf, Vector3(0, 2.72, 0.16), Vector3(1.9, 0.3, 0.05), Color("#fff0c4"), Models.LIT_WINDOW)
-	box(st, xf, Vector3(0, 0.62, 0.17), Vector3(1.5, 0.5, 0.05), Color("#7b4a2c"))
-	for x: float in [-1.2, -0.72, -0.24, 0.24, 0.72, 1.2]:
-		box(st, xf, Vector3(x, 1.8, 0.24), Vector3(0.05, 3.5, 0.05), Color("#26282c"))
-	for y: float in [2.35, 3.1, 3.5]:
-		box(st, xf, Vector3(0, y, 0.24), Vector3(2.7, 0.07, 0.05), Color("#26282c"))
-	for x: float in [-0.6, 0.6]:
-		disc(st, xf, Vector2(x, 3.3), Vector2(0.22, 0.22), 0.42, Color("#fff3d0"), 8, Models.LIT_WINDOW)
-	box(st, xf, Vector3(0, 0.05, 0.45), Vector3(2.7, 0.14, 0.75), Color("#d79a3a"))
+			box(st, xf, Vector3(at, y, z - 0.06), Vector3(w + 0.06, 0.09, 0.09), iron)
+			for s: float in [-1.0, 1.0]:
+				box(st, xf, Vector3(at + s * w * 0.5, y, (z + 0.4) * 0.5), Vector3(0.08, 0.08, z - 0.51), iron)
+		for k in 10:
+			var a := TAU * k / 10.0
+			var b := TAU * (k + 1) / 10.0
+			var p := Vector2(0.43 * cos(a), 0.36 * sin(a))
+			var q := Vector2(0.43 * cos(b), 0.36 * sin(b))
+			quad(st, xf, Vector3(at + p.x, 5.84 + p.y, z), Vector3(at + q.x, 5.84 + q.y, z), Vector3(at + q.x * 0.77, 5.84 + q.y * 0.77, z), Vector3(at + p.x * 0.77, 5.84 + p.y * 0.77, z), iron.lightened(0.12))
+	# The entrance keeps the same arch opening, with a shaded reveal, tile and one globe.
+	var passage := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1))
+	box(st, xf, Vector3(0, 4.65, 0.38), Vector3(2.9, 0.9, 0.76), KOS_STONE)
+	arch(st, passage, 2.8, 3.55, 4.3, KOS_STONE, 0.86)
+	box(st, xf, Vector3(0, 2.15, 0.02), Vector3(2.8, 4.3, 0.06), Color("#1b1e1d"))
+	for s: float in [-1.0, 1.0]:
+		box(st, xf, Vector3(s * 1.47, 1.78, 0.4), Vector3(0.14, 3.56, 0.72), KOS_STONE.darkened(0.45))
+	box(st, xf, Vector3(0, 1.65, 0.067), Vector3(1.7, 2.65, 0.03), Color("#44443a"))
+	for x: float in [-1.16, -0.78, -0.39, 0.0, 0.39, 0.78, 1.16]:
+		box(st, xf, Vector3(x, 1.78, 0.104), Vector3(0.05, 3.44, 0.05), Color("#242825"))
+	for y: float in [2.21, 2.94, 3.5]:
+		box(st, xf, Vector3(0, y, 0.107), Vector3(2.62, 0.06, 0.05), Color("#242825"))
+	box(st, xf, Vector3(0, 3.86, 0.45), Vector3(0.06, 0.76, 0.06), Color("#343732"))
+	_kos_globe(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 3.3, 0.45)))
+	box(st, xf, Vector3(0, 0.043, 0.49), Vector3(2.72, 0.09, 0.98), Color("#8b7348"))
+	var tiles: Array[Color] = [Color("#d7ac52"), Color("#e8be61"), Color("#bf923f"), Color("#edca7c"), Color("#b4a17e")]
+	for r in 4:
+		for c in 9:
+			var x := -1.35 + c * 0.3
+			var z := r * 0.245
+			var tint := tiles[(c * 3 + r * 2 + c / 3) % tiles.size()]
+			quad(st, xf, Vector3(x, 0.091, z), Vector3(x + 0.28, 0.091, z), Vector3(x + 0.28, 0.091, z + 0.226), Vector3(x, 0.091, z + 0.226), tint)
 	patch(st, xf, [Vector2(-0.34, 5.05), Vector2(-0.34, 4.62), Vector2(0, 4.32), Vector2(0.34, 4.62), Vector2(0.34, 5.05)], FACE + 0.46, KOS_LIGHT)
 	box(st, xf, Vector3(0, 4.76, FACE + 0.2), Vector3(1.3, 0.34, 0.3), KOS_STONE.darkened(0.1))
 	# The shops, their boards over them, the bar in front.
@@ -557,31 +584,127 @@ static func koszyki_gate(st: SurfaceTool, wall: Transform3D, row: Dictionary) ->
 		box(st, own, Vector3(0, 1.02, 0.84), Vector3(2.5, 0.08, 0.08), Color("#26282c"))
 		for x: float in [-0.75, 0.75]:
 			box(st, own, Vector3(x, 0.5, 0.84), Vector3(0.07, 1.0, 0.07), Color("#26282c"))
-	# The pylons.
+	# The car passes the +x pylon first. Give both towers finished outer faces.
+	var brick_side := bool(row.get("brick_side", false))
+	var wing := KOS_BRICK.lerp(Color("#794638"), 0.57) if brick_side else KOS_STONE.darkened(0.08)
 	for s: float in [-1.0, 1.0]:
-		var own := xf * Transform3D(Basis.IDENTITY, Vector3(s * 5.57, 0, 0))
-		box(st, own, Vector3(0, 5.6, 0.3), Vector3(2.06, 11.4, 0.72), KOS_STONE)
-		box(st, own, Vector3(0, 0.45, 0.4), Vector3(2.2, 1.1, 0.92), KOS_GRANITE)
-		box(st, own, Vector3(0, 2.0, 0.34), Vector3(2.14, 2.1, 0.76), KOS_STONE.darkened(0.06))
-		box(st, own, Vector3(0, 3.15, 0.38), Vector3(2.2, 0.22, 0.84), KOS_LIGHT)
-		for y: float in [1.75, 2.4, 4.0, 4.7, 5.4]:
-			box(st, own, Vector3(0, y, 0.36), Vector3(2.07, 0.05, 0.74), KOS_STONE.darkened(0.2))
-		_boss(st, own, Vector3(-s * 0.55, 2.62, 0.72), Vector2(0.44, 0.36))
-		patch(st, own, [Vector2(-0.62, 6.6), Vector2(-0.3, 6.1), Vector2(0.3, 6.1), Vector2(0.62, 6.6), Vector2(0.62, 9.9), Vector2(0.3, 10.35), Vector2(-0.3, 10.35), Vector2(-0.62, 9.9)], 0.69, KOS_BRICK)
-		for k in 6:
-			box(st, own, Vector3(0, 6.75 + k * 0.56, 0.69), Vector3(1.22, 0.05, 0.03), KOS_BRICK.lightened(0.18))
-		disc(st, own, Vector2(0, 5.8), Vector2(0.26, 0.3), 0.72, KOS_LIGHT.lightened(0.12), 6)
-		box(st, own, Vector3(0, 11.2, 0.38), Vector3(2.3, 0.34, 0.9), KOS_LIGHT)
-		patch(st, own, [Vector2(-0.95, 11.35), Vector2(0.95, 11.35), Vector2(0.8, 11.9), Vector2(0.4, 12.2), Vector2(-0.4, 12.2), Vector2(-0.8, 11.9)], 0.62, KOS_STONE)
-		# The gate's thickness, back to the wing behind it.
-		box(st, xf, Vector3(s * 6.5, 5.6, -0.95), Vector3(0.2, 11.4, 2.3), KOS_STONE.darkened(0.08))
+		var own := xf * Transform3D(Basis.IDENTITY, Vector3(s * 5.55, 0, 0))
+		var turn := Basis(Vector3.UP, s * PI * 0.5)
+		_kos_pylon(st, own, turn, s)
+		# The wall back to the wing starts behind the carved return of the pylon.
+		box(st, xf, Vector3(s * 6.49, 5.6, -1.39), Vector3(0.2, 11.4, 1.42), wing.darkened(0.23) if brick_side else wing)
+		if brick_side:
+			var side := xf * Transform3D(turn, Vector3(s * 6.59, 0.02, -1.39))
+			_kos_masonry(st, side, Vector2(1.42, 11.26), 40, 0.43, wing, 0.036)
+
+
+static func _kos_pylon(st: SurfaceTool, xf: Transform3D, turn: Basis, s: float) -> void:
+	var granite := KOS_GRANITE.lerp(Color("#616874"), 0.62)
+	# Each stage has a narrower face and a shallower return, with the ledges spanning both.
+	var sizes: Array[Vector3] = [Vector3(2.22, 1.02, 1.65), Vector3(2.13, 2.0, 1.57), Vector3(2.03, 2.34, 1.51), Vector3(1.83, 5.68, 1.45)]
+	var bases: Array[float] = [-0.04, 1.0, 3.17, 5.55]
+	var courses: Array[int] = [3, 3, 4, 9]
+	for i in sizes.size():
+		var size := sizes[i]
+		var low := bases[i]
+		var z := -0.72 + size.z * 0.5
+		var stone := granite if i == 0 else KOS_STONE.darkened(0.07 + i * 0.016)
+		box(st, xf, Vector3(0, low + size.y * 0.5, z), size, stone.darkened(0.23))
+		var front := xf * Transform3D(Basis.IDENTITY, Vector3(0, low, z + size.z * 0.5))
+		var side := xf * Transform3D(turn, Vector3(s * size.x * 0.5, low, z))
+		var pitch := 0.54 if i == 0 else 0.8
+		_kos_masonry(st, front, Vector2(size.x, size.y), courses[i], pitch, stone, 0.05, i == 0)
+		_kos_masonry(st, side, Vector2(size.z, size.y), courses[i], pitch, stone.darkened(0.05), 0.05, i == 0)
+	for ledge: Vector3 in [Vector3(1.03, 2.27, 1.69), Vector3(3.11, 2.28, 1.68), Vector3(5.5, 2.13, 1.63), Vector3(11.27, 1.98, 1.6)]:
+		var z := -0.72 + ledge.z * 0.5
+		box(st, xf, Vector3(0, ledge.x - 0.085, z), Vector3(ledge.y - 0.08, 0.12, ledge.z - 0.08), KOS_STONE.darkened(0.22))
+		box(st, xf, Vector3(0, ledge.x + 0.045, z), Vector3(ledge.y, 0.16, ledge.z), KOS_LIGHT)
+	_boss(st, xf, Vector3(-s * 0.48, 2.77, 0.85), Vector2(0.4, 0.31))
+	var return_face := xf * Transform3D(turn, Vector3(s * 1.015, 0, 0.035))
+	box(st, return_face, Vector3(0, 4.62, 0.036), Vector3(0.76, 1.0, 0.12), KOS_STONE.darkened(0.17))
+	_boss(st, return_face, Vector3(0, 4.64, -0.008), Vector2(0.31, 0.36))
+	var front_panel := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.76))
+	var side_panel := xf * Transform3D(turn, Vector3(s * 0.946, 0, 0.005))
+	_kos_brick_panel(st, front_panel, 0.67)
+	_kos_brick_panel(st, side_panel, 0.56)
+	_kos_stone_head(st, xf, 0.045, [Vector3(11.38, 0.91, 0.73), Vector3(11.77, 0.85, 0.67), Vector3(12.14, 0.73, 0.58), Vector3(12.48, 0.53, 0.42), Vector3(12.65, 0.3, 0.26)])
+
+
+static func _kos_brick_panel(st: SurfaceTool, xf: Transform3D, half: float) -> void:
+	var brick := KOS_BRICK.lerp(Color("#9e382c"), 0.48)
+	var shape: Array[Vector2] = [Vector2(-half, 6.49), Vector2(-half * 0.63, 6.10), Vector2(half * 0.63, 6.10), Vector2(half, 6.49), Vector2(half, 10.37), Vector2(half * 0.73, 10.71), Vector2(-half * 0.73, 10.71), Vector2(-half, 10.37)]
+	var rim: Array[Vector2] = []
+	for p in shape:
+		rim.append(p + Vector2(signf(p.x) * 0.08, signf(p.y - 8.4) * 0.09))
+	patch(st, xf, rim, 0.025, KOS_STONE.lightened(0.1))
+	patch(st, xf, shape, 0.037, brick.darkened(0.28))
+	patch(st, xf, [shape[0], shape[1], shape[2], shape[3]], 0.045, brick)
+	patch(st, xf, [shape[4], shape[5], shape[6], shape[7]], 0.045, brick)
+	var field := xf * Transform3D(Basis.IDENTITY, Vector3(0, 6.49, 0.039))
+	_kos_masonry(st, field, Vector2(half * 2.0, 3.88), 16, 0.43, brick, 0.033)
+
+
+# Stagger the joints, with a few warmer or lighter faces among the main stone or brick colour.
+static func _kos_masonry(st: SurfaceTool, xf: Transform3D, size: Vector2, courses: int, pitch: float, colour: Color, gap: float, rough := false) -> void:
+	var height := size.y / courses
+	for r in courses:
+		var y := r * height + gap * 0.5
+		var left := -size.x * 0.5 - (r % 2) * pitch * 0.5
+		var right := size.x * 0.5
+		for c in ceili(size.x / pitch) + 1:
+			var a := maxf(left + c * pitch, -right) + gap * 0.5
+			var b := minf(left + (c + 1) * pitch, right) - gap * 0.5
+			if b - a < gap:
+				continue
+			var k := (r * 13 + c * 7 + r / 3) % 19
+			var tint := colour.lightened(0.25) if k == 0 else colour.lerp(Color("#be835f"), 0.20) if k == 5 else colour.darkened(0.037 * (k % 4))
+			var y_top := y + height - gap
+			quad(st, xf, Vector3(a, y, 0.017), Vector3(b, y, 0.017), Vector3(b, y_top, 0.017), Vector3(a, y_top, 0.017), tint)
+			if rough:
+				var w := b - a
+				var h := y_top - y
+				var chip: Array[Vector2] = [Vector2(a + w * 0.12, y + h * 0.31), Vector2(b - w * 0.12, y + h * 0.22), Vector2(b - w * 0.22, y + h * 0.71), Vector2(a + w * 0.27, y + h * 0.86)]
+				patch(st, xf, chip, 0.026, tint.lightened(0.11))
+
+
+# Each tier gives height, half width and half depth of a solid cap.
+static func _kos_stone_head(st: SurfaceTool, xf: Transform3D, z: float, tiers: Array[Vector3]) -> void:
+	var centre := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, z))
+	for f in 4:
+		var face := centre * Transform3D(Basis(Vector3.UP, f * PI * 0.5), Vector3.ZERO)
+		for i in tiers.size() - 1:
+			var a := tiers[i]
+			var b := tiers[i + 1]
+			if f % 2 == 1:
+				a = Vector3(a.x, a.z, a.y)
+				b = Vector3(b.x, b.z, b.y)
+			quad(st, face, Vector3(-a.y, a.x, a.z), Vector3(a.y, a.x, a.z), Vector3(b.y, b.x, b.z), Vector3(-b.y, b.x, b.z), KOS_STONE.lightened(0.07 + i * 0.08))
+	var top := tiers[-1]
+	quad(st, centre, Vector3(-top.y, top.x, -top.z), Vector3(top.y, top.x, -top.z), Vector3(top.y, top.x, top.z), Vector3(-top.y, top.x, top.z), KOS_LIGHT)
+
+
+static func _kos_globe(st: SurfaceTool, xf: Transform3D) -> void:
+	var white := Color("#fffdf2")
+	var tiers: Array[Vector2] = [Vector2(0.0, 0.25), Vector2(0.15, 0.20), Vector2(0.24, 0.085)]
+	for s in 2:
+		for f in 8:
+			var axis := Basis(Vector3.UP, f * TAU / 8.0) * Basis(Vector3.BACK, s * PI)
+			var face := xf * Transform3D(axis, Vector3.ZERO)
+			for i in tiers.size() - 1:
+				var a := tiers[i]
+				var b := tiers[i + 1]
+				var da := Vector2(sin(PI / 8.0), cos(PI / 8.0)) * a.y
+				var db := Vector2(sin(PI / 8.0), cos(PI / 8.0)) * b.y
+				quad(st, face, Vector3(-da.x, a.x, da.y), Vector3(da.x, a.x, da.y), Vector3(db.x, b.x, db.y), Vector3(-db.x, b.x, db.y), white.darkened(0.09 * s), Models.LIT_WINDOW)
+		var pole := xf * Transform3D(Basis(Vector3.RIGHT, (s - 0.5) * PI), Vector3.ZERO)
+		disc(st, pole, Vector2.ZERO, Vector2(0.085, 0.085), 0.24, white.darkened(0.09 * s), 8, Models.LIT_WINDOW)
 
 
 ## A piece of carved stone standing out of a wall at `at`: a dark edge under a light face.
 static func _boss(st: SurfaceTool, xf: Transform3D, at: Vector3, r: Vector2) -> void:
 	box(st, xf, at + Vector3(0, 0, 0.05), Vector3(r.x * 1.3, r.y * 1.5, 0.12), KOS_STONE.darkened(0.16))
-	disc(st, xf, Vector2(at.x, at.y), r * 0.92, at.z + 0.12, KOS_STONE.darkened(0.04), 5)
-	disc(st, xf, Vector2(at.x - r.x * 0.1, at.y + r.y * 0.16), r * 0.5, at.z + 0.14, KOS_LIGHT, 5)
+	disc(st, xf, Vector2(at.x, at.y), r * 0.92, at.z + 0.12, KOS_STONE.darkened(0.04), 8)
+	disc(st, xf, Vector2(at.x - r.x * 0.1, at.y + r.y * 0.16), r * 0.5, at.z + 0.14, KOS_LIGHT, 8)
 
 
 ## A picture on a wall, drawn in flat shapes round the middle of a sign `w` by `h` (street_level.gd `_sign`, `mark`).
@@ -1964,9 +2087,9 @@ static func stand_wilcza(st: SurfaceTool, xf: Transform3D, kind: String, long: f
 				_crown(st, xf * Transform3D(Basis(Vector3.UP, float(c[0]) * 9.0), Vector3(long * float(c[0]), c[1], c[2])), Vector3(r, c[4], r * 0.92), hue)
 			box(st, xf, Vector3(0, 0.05, 0), Vector3(1.5, 0.12, 1.4), Color("#6d5b48"))
 		"bush":
-			_blob(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(long * 0.42, 1.9, long * 0.4), tint)
-			_blob(st, xf * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-long * 0.28, 1.2, 0.3)), Vector3(long * 0.3, 1.3, long * 0.3), tint.darkened(0.12))
-			_blob(st, xf * Transform3D(Basis(Vector3.UP, 0.9), Vector3(long * 0.27, 1.35, 0.1)), Vector3(long * 0.3, 1.5, long * 0.3), tint.lightened(0.1))
+			_crown(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(long * 0.42, 1.9, long * 0.4), tint)
+			_crown(st, xf * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-long * 0.28, 1.2, 0.3)), Vector3(long * 0.3, 1.3, long * 0.3), tint.darkened(0.12))
+			_crown(st, xf * Transform3D(Basis(Vector3.UP, 0.9), Vector3(long * 0.27, 1.35, 0.1)), Vector3(long * 0.3, 1.5, long * 0.3), tint.lightened(0.1))
 		"baretree":
 			box(st, xf, Vector3(0, long * 0.5, 0), Vector3(0.32, long, 0.32), tint)
 			for i in 9:

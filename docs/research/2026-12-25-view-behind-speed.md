@@ -32,8 +32,8 @@ F, 2026-12-25: research and speed up the view from behind (follow_camera.gd VIEW
 - **Copy, built**: a shorter sight on weaker phones, 170 m at Medium (it was 230) and 140 m at Low (180); the haze already covers
   what goes. Cloud, Marszałkowska by day at Medium, 160 m against 230: 99 draw calls instead of 120, 0.69 M triangles instead
   of 0.84 M. High keeps 300 m: at 200 the far skyline is gone.
-- **Later, before players get it**: the view's shaders compiled ahead of time. The first switch to it in the cloud, with nothing
-  saved from earlier runs, stopped the picture for 9 s before this work and 15 s with it (a phone compiles faster; not measured there).
+- **Built after this research** (docs/changes/2026-12-25-view-behind-no-stop.md): the view's shaders compiled ahead of time. The first switch to it in the cloud, with nothing
+  saved from earlier runs, stopped the picture for 9 s before this work and 15 s with it (on the A56 7.7 s with it and no stop before).
 - **Not now**: a stored list of what each street can see, or boxes that hide what is behind houses. Both need a new bake,
   and an open city has no fixed track.
 - **Not do**: a flat painted skyline. The Palace and the towers are the point of the view.

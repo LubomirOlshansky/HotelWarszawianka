@@ -299,6 +299,16 @@ class Hud extends CanvasLayer:
 	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
 		nitro_display = [owned, charge, bottles, burning]
 
+	var horn: Array = [false, 1.0, false]
+
+	## The pedals are off the screen while the car is held.
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
+
+	func set_horn(on: bool, ready: float, lit: bool) -> void:
+		horn = [on, ready, lit]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 
@@ -871,6 +881,9 @@ class Wallet extends Node:
 ## play something else. A check that needs a slope, a shore or its own roofs writes a class that extends
 ## this one with those functions only; they must take the game's arguments (check_fakes.gd A and B).
 class FlatMap extends Node3D:
+	## The ground's material, which main.gd hands to what paints on it.
+	var flat_material: ShaderMaterial
+
 	## What `roof_height` answers: far under everything, so no point is under a roof (-INF for a check whose
 	## map said so).
 	var roof_level := -1000.0
@@ -1179,8 +1192,9 @@ class Sfx extends Node3D:
 		played.append([n, at])
 
 	## A one-shot with no place (sfx.gd `play`): kept as [name, Vector3.INF].
-	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> void:
+	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> int:
 		played.append([n, Vector3.INF])
+		return -1
 
 	func horn_player() -> void:
 		play("horn_player")

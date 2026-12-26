@@ -191,7 +191,7 @@ func decide(f: Dictionary) -> String:
 			and not did.has("phoned") and _left("phone"):
 		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
-	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
+	if ctx == Messages.FREE and _since >= GAP and asked and not bool(f.get("invited", false)) and not did.has("map") and _left("minimap"):
 		return "minimap"
 	return ""
 
@@ -247,7 +247,7 @@ func done_now(f: Dictionary) -> bool:
 ## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
 ## flew (moving along now), climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
-## declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
+## invited (Kebabulo's job is still being offered: the minimap hint waits), declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
 ## `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
@@ -289,14 +289,17 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if current != "":
 		up_for += dt
 		if not _counted and hud != null:
-			if hud.spotlight_target() != "":
+			# Its own words, not any cue: another one up (first10.gd's flight tip) once counted the
+			# first flight's hint as read, and it never showed (PR 2134 play-test).
+			if hud.spotlight_words() == words(current):
 				_counted = true
 				seen[current] = int(seen.get(current, 0)) + 1
 				dirty = true
 			elif up_for > UNSHOWN_S:  # dropped before it was ever shown: take it back, ask again later
 				changed.emit(current, "dropped")
 				current = ""
-				hud.spotlight_off()
+				if not (hud.has_method("coach_up") and str(hud.coach_up()) != ""):
+					hud.spotlight_off()  # another's cue shares the slot: not ours to take down
 				_since = 0.0
 		if current != "" and done_now(f):
 			changed.emit(current, _end_how(f))

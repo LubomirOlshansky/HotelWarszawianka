@@ -9,6 +9,7 @@ const DARK := Color("#141418")
 const TINTS: Array[Color] = [Color("#ff3b30"), Color("#ff3b30"), Color("#ff9d1c"), Color("#ffd84a"), Color("#59d15c")]
 const RING := Color("#ffd84a")
 const OUT := Color("#59d15c")
+const BRAKE := Color("#ff6a4d")
 ## The plate's side (pt), and how far its middle is from the top of the screen, as a share of its height.
 const SIDE := 56.0
 const TOP := 0.15
@@ -45,9 +46,9 @@ func bend(note: Dictionary) -> void:
 	_show("bend", float(note["turn"]), int(note["number"]), float(note["angle"]), 0.0, "")
 
 
-## A barrel is next.
-func barrel(word: String) -> void:
-	_show("barrel", 1.0, 0, 0.0, 0.0, word)
+## A barrel is next; `brake`: the word is the order to slow down.
+func barrel(word: String, brake := false) -> void:
+	_show("barrel", 1.0, int(brake), 0.0, 0.0, word)
 
 
 ## `share` of the circle is driven.
@@ -61,7 +62,7 @@ func leave() -> void:
 
 
 func _show(what: String, turn: float, number: int, angle: float, share: float, word: String) -> void:
-	if what == _what and turn == _turn and number == _number and share == _share:
+	if what == _what and turn == _turn and number == _number and share == _share and word == _word:
 		return
 	_what = what
 	_turn = turn
@@ -126,7 +127,7 @@ func _draw_circle(mid: Vector2, s: float) -> void:
 		var way := Vector2(sin(a), -cos(a))
 		_head(c + Vector2.from_angle(a) * r, way, RING, s * 0.8)
 	if _what == "barrel":
-		_say(_word, mid + Vector2(0, s * 0.42), s * 0.21, Color.WHITE)
+		_say(_word, mid + Vector2(0, s * 0.44), s * (0.21 if _number > 0 else 0.26), BRAKE if _number > 0 else Color.WHITE)
 
 
 func _arrow(line: PackedVector2Array, way: Vector2, tint: Color, s: float) -> void:

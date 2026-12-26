@@ -35,7 +35,7 @@ extends Node3D
 
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
 const Lang := preload("res://scripts/lang.gd")
-const Centre := preload("res://scripts/landmarks/centre.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -1790,10 +1790,10 @@ const WILENSKI_FLIGHTS := {
 }
 
 
-## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/centre.gd METRO_WELLS_BOXES `mw_onz`),
+## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/shared.gd METRO_WELLS_BOXES `mw_onz`),
 ## grown 3 m for the bake's entrance points on its boxes' edges.
 static func in_onz_wells_box(x: float, z: float) -> bool:
-	var b: Array = Centre.METRO_WELLS_BOXES["mw_onz"]
+	var b: Array = Shared.METRO_WELLS_BOXES["mw_onz"]
 	var r := Rect2(b[0], b[1] - b[0]).grow(3.0)
 	return r.has_point(Vector2(x, z))
 

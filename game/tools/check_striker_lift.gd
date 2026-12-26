@@ -269,6 +269,7 @@ func _fly(to: Vector2, secs: float, side := 0.0, done := Callable()) -> bool:
 func _hook() -> void:
 	_ok(_fly(StrikerLift.CLUB, 60.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.CARRY),
 			"hovering over the club the sofa does not hook on: %s" % _heli.global_position)
+	_ok(_dialogue.line_asks.has("sling:release") and _dialogue.line_asks.has("sling:hold"), "near the sofa the status does not say what is missing")
 
 
 func _whole_run() -> void:

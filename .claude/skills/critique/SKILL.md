@@ -18,7 +18,7 @@ the job. The other half is F's usual ask: how to make it cooler, funnier, cleare
 | Look of the game, 2D art | agent `art-director` | `screenshot-review` |
 | Rebuilt place, houses | the thread | `place-match` |
 | Race street | agent `street-critic` | `race-street` |
-| Reel or video | agent `critic` | `reel-life` (boredom, watch list), section 5 here |
+| Reel or video | agent `critic` | `reel-check` first (its sheets go to the critic), `reel-life` (boredom), section 5 here |
 | How we work, our skills | agent `critic` | section 6 here |
 
 Those skills own their subject. This one adds what they all share: the brief, the proof, the ranking and what happens next.

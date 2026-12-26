@@ -77,7 +77,7 @@ fill dead corners. Take out what does not read.
 ## 4. Record again
 
 Change, record, run the same tool: the two tables side by side show whether it helped. **Two rounds**, then it goes to F with a list of what to look for.
-Someone who didn't pose the cast answers the nine questions in round 2 (agent `art-director`, given the sheets and the questions, not your answers).
+Someone who didn't pose the cast looks in round 2: that is the cold viewer of skill `reel-check`, which every version passes before F sees it.
 Good enough: hero in sight two thirds of the loop and never away over 4 s, no more than 4 of 15 cells still for half the loop (unless the plan says so),
 no two equal vehicles in a row, every joke readable at full size.
 F's own words about a video win over every line here.
@@ -90,6 +90,7 @@ F's own words about a video win over every line here.
   hear in the first second.
 - **Music** on top, from ElevenLabs (`eleven_music_v2_5`, instrumental, 32 s, "exactly 120 BPM", no intro, no ending). At 120 BPM four bars are 8 s, so a cut from a bar line
   goes on in rhythm when the reel repeats. Offer two styles; F picked nu-disco for Karowa. City about 7 LU under the music, all at -14 LUFS.
+  A shout or a joke that must be heard is louder than the music.
 - **Name**: two lines, "Warsaw" and the place, Pixelify Sans 66 px, white with a dark edge, 82 px apart, inside x 60-960 and y 250-1500, over a quiet
   spot that hides no scene. Nothing else on the picture.
 - One encode, from the lossless master.

@@ -392,17 +392,19 @@ func _mk_vault(k: int) -> void:
 	for s in steps:
 		var x0 := -MK_ARCH_HW + 2.0 * MK_ARCH_HW * s / steps
 		var x1 := -MK_ARCH_HW + 2.0 * MK_ARCH_HW * (s + 1) / steps
-		var a0: Vector2 = at.call(x0, false)
-		var b0: Vector2 = at.call(x0, true)
-		var a1: Vector2 = at.call(x1, false)
-		var b1: Vector2 = at.call(x1, true)
-		var ya0 := _mk_arch_y(x0, fi + MK_SPRING, crown)
-		var yb0 := _mk_arch_y(x0, fo + MK_SPRING, crown)
-		var ya1 := _mk_arch_y(x1, fi + MK_SPRING, crown)
-		var yb1 := _mk_arch_y(x1, fo + MK_SPRING, crown)
+		var inner0: Vector2 = at.call(x0, false)
+		var outer0: Vector2 = at.call(x0, true)
+		var inner1: Vector2 = at.call(x1, false)
+		var outer1: Vector2 = at.call(x1, true)
+		var a0 := Vector3(inner0.x, _mk_arch_y(x0, fi + MK_SPRING, crown), inner0.y)
+		var b0 := Vector3(outer0.x, _mk_arch_y(x0, fo + MK_SPRING, crown), outer0.y)
+		var a1 := Vector3(inner1.x, _mk_arch_y(x1, fi + MK_SPRING, crown), inner1.y)
+		var b1 := Vector3(outer1.x, _mk_arch_y(x1, fo + MK_SPRING, crown), outer1.y)
 		var xm := (x0 + x1) * 0.5
 		var nrm := (-ut * signf(xm) * absf(xm) / MK_ARCH_HW)
 		var n := Vector3(nrm.x, -1.0, nrm.y).normalized()
+		var crown0 := 0.16 * (1.0 - absf(x0) / MK_ARCH_HW)
+		var crown1 := 0.16 * (1.0 - absf(x1) / MK_ARCH_HW)
 		# Along the passage: plain bays between moulded ribs across it (Mapillary 2043743136515621).
 		var t0 := 0.0
 		for c in MK_RIBS.size() + 1:
@@ -412,17 +414,34 @@ func _mk_vault(k: int) -> void:
 			for e: Array in ends:
 				var e0 := float(e[0])
 				var e1 := float(e[1])
-				_mk_washed(Vector3(lerpf(a0.x, b0.x, e0), lerpf(ya0, yb0, e0), lerpf(a0.y, b0.y, e0)), Vector3(lerpf(a0.x, b0.x, e1), lerpf(ya0, yb0, e1), lerpf(a0.y, b0.y, e1)),
-						Vector3(lerpf(a1.x, b1.x, e1), lerpf(ya1, yb1, e1), lerpf(a1.y, b1.y, e1)), Vector3(lerpf(a1.x, b1.x, e0), lerpf(ya1, yb1, e0), lerpf(a1.y, b1.y, e0)), n,
-						MK_TRIM.lightened(0.05) if e[2] else MK_VAULT)
+				var stone := MK_TRIM.lightened(0.025) if e[2] else MK_VAULT
+				_mk_vault_quad(PackedVector3Array([a0.lerp(b0, e0), a0.lerp(b0, e1), a1.lerp(b1, e1), a1.lerp(b1, e0)]),
+						PackedColorArray([_mk_vault_colour(stone, e0, crown0), _mk_vault_colour(stone, e1, crown0),
+								_mk_vault_colour(stone, e1, crown1), _mk_vault_colour(stone, e0, crown1)]), n)
 				t0 = e1
 	for side: float in [-1.0, 1.0]:
 		var x := side * MK_ARCH_HW
 		var a: Vector2 = at.call(x, false)
 		var b: Vector2 = at.call(x, true)
 		var inward := Vector3(-ut.x * side, 0.0, -ut.y * side)
-		_mk_washed(Vector3(a.x, fi - 0.4, a.y), Vector3(b.x, fo - 0.4, b.y), Vector3(b.x, fo + MK_SPRING, b.y),
-				Vector3(a.x, fi + MK_SPRING, a.y), inward, MK_VAULT.darkened(0.1))
+		var start := Vector3(a.x, fi, a.y)
+		var end := Vector3(b.x, fo, b.y)
+		var depths := PackedFloat32Array([0.0, 0.04, 0.35, 0.65, 0.96, 1.0])
+		# The walk is 0.12 m up. Damp stone fades back to the wall colour 0.4 m above it.
+		var heights := PackedFloat32Array([-0.4, 0.40, 0.52, MK_SPRING])
+		var wall := MK_VAULT.darkened(0.10)
+		for i in depths.size() - 1:
+			var p := start.lerp(end, depths[i])
+			var q := start.lerp(end, depths[i + 1])
+			var cp := _mk_vault_colour(wall, depths[i], 0.0)
+			var cq := _mk_vault_colour(wall, depths[i + 1], 0.0)
+			var shades_p := PackedColorArray([cp.darkened(0.25), cp.darkened(0.25), cp, cp])
+			var shades_q := PackedColorArray([cq.darkened(0.25), cq.darkened(0.25), cq, cq])
+			for j in heights.size() - 1:
+				var low := Vector3.UP * heights[j]
+				var high := Vector3.UP * heights[j + 1]
+				_mk_vault_quad(PackedVector3Array([p + low, q + low, q + high, p + high]),
+						PackedColorArray([shades_p[j], shades_q[j], shades_q[j + 1], shades_p[j + 1]]), inward)
 		map._solid(&"struct_wall", PackedVector3Array([Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, fo - 1.0, b.y),
 				Vector3(b.x, crown - 0.2, b.y), Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, crown - 0.2, b.y),
 				Vector3(a.x, crown - 0.2, a.y)]), _r2)
@@ -433,6 +452,32 @@ func _mk_vault(k: int) -> void:
 				Vector3(a.x, fi + 0.12, a.y), Vector3.UP, MK_PAVING.darkened(0.05))
 		_quad(Vector3(c.x, fi - 0.3, c.y), Vector3(d.x, fo - 0.3, d.y), Vector3(d.x, fo + 0.12, d.y),
 				Vector3(c.x, fi + 0.12, c.y), -inward, MK_PLINTH)
+
+
+static func _mk_vault_colour(stone: Color, depth: float, crown: float) -> Color:
+	var shade := smoothstep(0.04, 0.42, minf(depth, 1.0 - depth))
+	return stone.lightened(0.055 * (1.0 - shade)).darkened(0.23 * shade + crown * lerpf(0.24, 1.0, shade))
+
+
+## The washed stone quad with a colour at each corner, keeping the kit's roof and picking grids.
+func _mk_vault_quad(points: PackedVector3Array, colours: PackedColorArray, n: Vector3) -> void:
+	st.set_normal(n)
+	st.set_uv2(Vector2(_flooded(_mode), _flood_top if _flood and _flood_top > 0.0 else MK_WASH))
+	for i in 2:
+		var b := i + 1
+		var c := i + 2
+		if ((points[b] - points[0]).cross(points[c] - points[0]).dot(n) > 0.0) == CLOCKWISE_FRONT:
+			var swap := b
+			b = c
+			c = swap
+		for j: int in [0, b, c]:
+			st.set_color(colours[j])
+			st.set_uv(Vector2(0.0, points[j].y - _g))
+			st.add_vertex(points[j])
+		if not _no_roof:
+			map._roof_triangle(points[0], points[b], points[c], absf(n.y) >= 0.3)
+		if _id > 0:
+			_mark_pick(points[0], points[b], points[c])
 
 
 ## The deck between the map's ribbons: the walks' paving out to the balustrades, the setts by the

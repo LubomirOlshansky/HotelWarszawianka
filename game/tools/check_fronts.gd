@@ -162,13 +162,18 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	_pos = rec.pos
 	_index()
 	var look: Dictionary = s["look"]
-	var rise := float(look.get("roof_rise", 3.0)) if look.get("roof_shape", "flat") == "mansard" else 0.0
+	var attic: Dictionary = look.get("attic", {})
+	var rise := float(attic.get("rise", look.get("roof_rise", 3.0) if look.get("roof_shape", "flat") == "mansard" else 0.0))
 	var polys: Array[PackedVector2Array] = []
 	var tops: Array[float] = []
+	var stepped_polys: Array[PackedVector2Array] = []
+	var stepped_tops: Array[float] = []
+	var tier_walls: Array = []
+	var tier_count := 0
 	var top := 0.0
 	for part: Dictionary in s["parts"]:
-		# The outline the builder walls (_mf_site: kit_ccw of the outline simplified to 1 m).
-		var poly: PackedVector2Array = marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0))
+		# Use the builder's outline, including any rounded corner segments.
+		var poly: PackedVector2Array = marks._mf_outline(part, look)
 		polys.append(poly)
 		var eave := _eave(part, look)
 		# `_mf_volumes`: the look's `rest` sets the part's height, its `cuts` stand at their own.
@@ -176,11 +181,29 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 			if Geometry2D.is_point_in_polygon(r[0], poly):
 				eave = float(r[1])
 		tops.append(eave)
-		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) and not look.has("rest") else eave)
+		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) and not look.has("rest") and not attic.has("rise") else eave)
 		for c: Array in look.get("cuts", []):
 			top = maxf(top, float(c[1]))
+		if look.has("setbacks"):
+			# The mapped footprint still needs a cap. At an upper tier, check its own
+			# walls and cap as well, including the new eave above each terrace.
+			var original := _eave(part, look)
+			for vol: Array in marks._mf_volumes(poly, original, look):
+				var tiers: Array = marks._mf_tiers(vol[0], vol[1], look)
+				stepped_polys.append(vol[0])
+				stepped_tops.append(float(vol[1]) if tiers.is_empty() else float(tiers[0][1]))
+				if not look.has("cuts") and not tiers.is_empty():
+					tops[-1] = float(tiers[0][1])
+				tier_count += tiers.size()
+				for tier: Array in tiers:
+					stepped_polys.append(tier[0])
+					stepped_tops.append(float(tier[2]))
+					tier_walls.append_array(_holes([tier[0]], [float(tier[2])], {}, float(tier[1])))
+	if look.has("setbacks") and tier_count == 0:
+		problems.append("%s: no mapped part fits its specified setbacks" % key)
 	var holes := _holes(polys, tops, look)
-	var roofs := _roofs(polys, tops)
+	holes.append_array(tier_walls)
+	var roofs := _roofs(polys, tops) if not look.has("setbacks") else _roofs(stepped_polys, stepped_tops)
 	var out := _out(polys, top + rise + OVER_TOP)
 	var budget := int(s.get("budget", 0))
 	print("fronts: %-22s %5d tris (budget %s)  hole %d  roof %d  out %d  zfight %d  float %d  degenerate %d  badnormal %d  plain %d" % [
@@ -261,9 +284,10 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 
 ## Probe points 0.4 m inside every wall, on a grid up to just under the eave, each seen from
 ## outside along every ray in RAYS: a ray that gets there unblocked looks into the house.
-func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictionary) -> Array:
+func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictionary, bottom := 0.0) -> Array:
 	var found: Array = []
 	var skip_over := float(look.get("skin_over", INF))
+	var edge_min := 0.15 if look.has("corners") else 2.0
 	for pi in polys.size():
 		var poly := polys[pi]
 		var h := tops[pi]
@@ -274,7 +298,7 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 			var a := poly[i]
 			var b := poly[(i + 1) % n]
 			var length := a.distance_to(b)
-			if length < 2.0:
+			if length < edge_min:
 				continue
 			var along := (b - a) / length
 			var out := Vector2(along.y, -along.x)   # outward for a counter-clockwise ring (y = z down)
@@ -283,13 +307,14 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 			if _shared(a, b, polys, pi):
 				continue   # a wall against another part of the house: inside, never seen
 			var ys: Array[float] = []
-			var y := 0.6
+			var y := bottom + 0.6
 			while y < h - 0.5:
 				ys.append(y)
 				y += STEP
 			ys.append(h - 0.15)   # just under the eave: the gap F saw
-			var t := 0.6
-			while t <= length - 0.6:
+			var pad := minf(0.6, length * 0.5)
+			var t := pad
+			while t <= length - pad:
 				var inner := a + along * t - out * INSIDE
 				t += STEP
 				if _inside_others(inner, polys, pi):

@@ -2,6 +2,58 @@ extends RefCounted
 
 ## Clear time before a hit on the same collider starts a new gameplay episode (seconds).
 const BUMP_EPISODE_GAP := 0.25
+## Minimum reported closing speeds (m/s), shared by contact events and their listeners.
+const BUMP_SPEED := 2.0
+const IMPACT_SPEED := 2.5
+## Animatable colliders can publish a zero-argument Callable returning world velocity in m/s.
+const CONTACT_VELOCITY := &"contact_velocity"
+
+enum Feedback { NONE, TAP, KNOCK, CRASH, BIG }
+enum FeedbackMass { LIGHT, STANDARD, HEAVY }
+## Effective closing speed, in m/s, for light props, ordinary bodies and heavy vehicles.
+const FEEDBACK_MASS_SCALE: Array[float] = [0.80, 1.0, 1.20]
+## Minimum effective speed, existing sound, added dB, pitch, sparks/dust, particle size,
+## shake (seconds), peak share of view, accent share, and buzz (ms, amplitude).
+const FEEDBACK: Array[Dictionary] = [
+	{},
+	{ "speed": 2.5, "sound": "thump_soft", "db": -8.0, "pitch": 1.10, "sparks": 3, "dust": 3,
+		"size": 0.65, "shake": 0.0, "view": 0.0, "punch": 0.0, "buzz": Vector2.ZERO },
+	{ "speed": 5.0, "sound": "thump_hard", "db": -4.0, "pitch": 1.02, "sparks": 10, "dust": 7,
+		"size": 0.85, "shake": 0.12, "view": 0.0018, "punch": 0.0, "buzz": Vector2(50, 0.60) },
+	{ "speed": 10.5, "sound": "crash", "db": -2.0, "pitch": 1.0, "sparks": 20, "dust": 13,
+		"size": 1.0, "shake": 0.20, "view": 0.0038, "punch": 0.0012, "buzz": Vector2(85, 0.75) },
+	{ "speed": 18.0, "sound": "crash", "db": 0.0, "pitch": 0.87, "sparks": 32, "dust": 20,
+		"size": 1.25, "shake": 0.30, "view": 0.0070, "punch": 0.0022, "buzz": Vector2(135, 0.95) },
+]
+const FEEDBACK_PUNCH_TIME := 0.04
+
+## A mover that publishes its cached world velocity alongside its collision pose.
+class ContactBody extends AnimatableBody3D:
+	var contact_velocity := Vector3.ZERO
+	var feedback_mass := FeedbackMass.STANDARD
+
+
+## Presentation only. Pooled traffic carries its mass class across all driving presets.
+static func feedback_mass(collider: Object) -> FeedbackMass:
+	if not is_instance_valid(collider):
+		return FeedbackMass.STANDARD
+	if collider is ContactBody:
+		return collider.feedback_mass
+	if collider.has_meta(CONTACT_VELOCITY):
+		return FeedbackMass.HEAVY
+	var solid: StringName = collider.get_meta(&"solid", &"")
+	return FeedbackMass.LIGHT if solid == &"hedge" or solid == &"prop" else FeedbackMass.STANDARD
+
+
+## Classify the measured closing speed once, at the start of a contact episode.
+static func feedback_tier(closing: float, mass: FeedbackMass) -> Feedback:
+	var effective := closing * FEEDBACK_MASS_SCALE[mass]
+	for i in Feedback.BIG:
+		var tier := Feedback.BIG - i
+		if effective >= float(FEEDBACK[tier]["speed"]):
+			return tier as Feedback
+	return Feedback.NONE
+
 ## Margin around the parked box's circumradius when looking up grid cells.
 const PARKED_SEARCH_TOLERANCE := 0.02
 ## The city objects plan, step 6 (docs/design/drivable-city-build.md "Item 2. Collision answer v2"):
@@ -9,7 +61,7 @@ const PARKED_SEARCH_TOLERANCE := 0.02
 ## it (`_wall_answer`) and `traffic.gd` asks it how hard a hit car is shoved; nothing here knows the
 ## map, an object or a node.
 ##
-## Four presets (`--collide=`, main.gd; mid for players since F 2026-11-16, V1 for `--nosave` runs):
+## Presets (`--collide=`, main.gd; mid for players, V1 for `--nosave` runs):
 ##   v1    today's answer, written down: the car keeps what slides along the wall (the projection),
 ##         less the scrape; a glancing nose turns along it at Car.WALL_TURN; the first frame pushes
 ##         back WALL_PUSH of the speed lost (at most 1.2 m/s); traffic keeps Car.CAR_KEEP of what
@@ -20,6 +72,7 @@ const PARKED_SEARCH_TOLERANCE := 0.02
 ##         `bounce` of it off the wall, the nose turning toward the new way at `yaw_rate`; head-on
 ##         (over HEADON_DEG and HEADON_SPEED) the nose is kicked `kick_deg` toward the freer side once
 ##         per contact episode. Traffic keeps a share by how it was hit (`car_keep`).
+##   mid2  DEV trial. Uses Medium's wall table and a relative response to other vehicles.
 ## Classes (`solidity.gd`) reach `answer` so step 7 can add Smash; today every hard class answers
 ## the same, and anything not hard is not in the car's collider at all.
 
@@ -27,8 +80,9 @@ const V1 := &"v1"
 const SOFT := &"soft"
 const MID := &"mid"
 const FIRM := &"firm"
-## The presets in order, softest last but v1 first (the parse order of `--collide=`).
-const PRESETS: Array[StringName] = [V1, SOFT, MID, FIRM]
+const MID2 := &"mid2"
+## Keep the four saved chooser indices stable. The last choice is session-only.
+const PRESETS: Array[StringName] = [V1, SOFT, MID, FIRM, MID2]
 ## car.gd's Handling enum (CRUISE, SPORT, GROUNDED); check_collide_rules.gd holds them equal.
 const CRUISE := 0
 const SPORT := 1
@@ -102,6 +156,52 @@ const BIKE_KEEP_LEAST := 0.88
 const BIKE_HARD := 15.0
 const BIKE_NUDGE := 0.8
 
+## DEV mover trial. Speeds are m/s, angles radians, times seconds.
+const MOVER_REVERSE_CAP := 2.0
+const HIT_SLIDE_SPEED := 4.0
+const HIT_SLIDE_DECEL := 6.0
+const HIT_OFFSET_CAP := 2.0
+const HIT_RETURN_SPEED := 2.5
+const HIT_YAW_RATE := 0.09
+const HIT_YAW_SPEED := 1.6
+const HIT_YAW_DECAY := 4.0
+const HIT_YAW_CAP := PI / 6.0
+const HIT_SETTLED := 0.005
+const HIT_BOX_INSET := Vector3(0.10, 0.25, 0.10)
+const HIT_SWEEP_STEP := 0.12
+## Let a blocking vehicle move a little before checking the same occupied space again.
+const HIT_ROOM_RETRY := 0.05
+const HIT_LONG_SHARE := 0.4
+enum Vehicle { CAR, VAN, RACER, POLICE, HEAVY }
+## Mass, lateral displacement multiplier, daze cap.
+const HIT_CLASS: Array[Vector3] = [
+	Vector3(1.0, 1.0, 2.0),  # Car
+	Vector3(1.4, 0.7, 2.0),  # Van
+	Vector3(1.3, 0.8, 0.9),  # Racer
+	Vector3(1.5, 0.65, 1.0),  # Police
+]
+## Upper closing speed, daze range, lateral displacement cap.
+const HIT_TIERS: Array[Vector4] = [
+	Vector4(5.0, 0.20, 0.40, 0.45),
+	Vector4(10.5, 0.45, 0.85, 1.2),
+	Vector4(18.0, 0.85, 1.40, HIT_OFFSET_CAP),
+	Vector4(26.0, 1.40, 2.00, HIT_OFFSET_CAP),
+]
+
+
+## Returns (closing, own, angle): XZ speeds in m/s and incidence in radians from the tangent.
+## The normal points from the other body toward the player. Speed-only callers get zero in Z.
+static func measure(v_player: Vector3, v_other: Vector3, normal: Vector3, include_angle := true) -> Vector3:
+	var n := Vector2(normal.x, normal.z)
+	if n.length_squared() <= 0.0001 or not n.is_finite():
+		return Vector3.ZERO
+	n = n.normalized()
+	var player := Vector2(v_player.x, v_player.z)
+	var relative := player - Vector2(v_other.x, v_other.z)
+	var closing := maxf(0.0, -relative.dot(n))
+	var own := clampf(-player.dot(n), 0.0, closing)
+	return Vector3(closing, own, atan2(closing, absf(relative.cross(n))) if include_angle else 0.0)
+
 
 ## The preset named by `word` (`--collide=`), or V1 for anything else.
 static func parse(word: String) -> StringName:
@@ -142,7 +242,7 @@ static func answer(preset: StringName, profile: int, speed: float, angle_deg: fl
 				"yaw_rate": V1_WALL_TURN if into > 0.05 and into < 0.9 else 0.0, "kick_deg": 0.0,
 				"scrape": V1_SCRAPE * clampf(speed * into / V1_SCRAPE_PRESS, V1_SCRAPE_MIN, 1.0)}
 	var keep := keep_along(preset, a, cls)
-	var b := minf(float(BOUNCE[preset]) * into, BOUNCE_MOST / maxf(speed, 0.001))
+	var b := minf(float(BOUNCE[MID if preset == MID2 else preset]) * into, BOUNCE_MOST / maxf(speed, 0.001))
 	# Never more speed out than in.
 	b = minf(b, sqrt(maxf(1.0 - keep * keep, 0.0)))
 	var kick := 0.0
@@ -157,7 +257,7 @@ static func answer(preset: StringName, profile: int, speed: float, angle_deg: fl
 static func keep_along(preset: StringName, angle_deg: float, _cls: StringName = &"") -> float:
 	if not is_v2(preset):
 		return cos(deg_to_rad(clampf(angle_deg, 0.0, 90.0)))
-	var pts: Array = KEEP[preset]
+	var pts: Array = KEEP[MID if preset == MID2 else preset]
 	var a := clampf(angle_deg, 0.0, 90.0)
 	for i in range(1, KEEP_AT.size()):
 		if a <= KEEP_AT[i]:
@@ -185,6 +285,85 @@ static func shove_side(preset: StringName, cross_deg: float) -> float:
 	if not is_v2(preset):
 		return V1_SHOVE_SIDE
 	return lerpf(V1_SHOVE_SIDE, SHOVE_TBONE, clampf((cross_deg - INLINE_DEG) / (90.0 - INLINE_DEG), 0.0, 1.0))
+
+
+## Keep the tangent and apply Medium's share along the inward normal, relative to the mover.
+## A stopped car retains Medium's first-contact pushback as well as its keep share.
+static func mover_velocity(player: Vector3, other: Vector3, normal: Vector3, axis: Vector3, stopped_push: float) -> Vector3:
+	var n := Vector3(normal.x, 0.0, normal.z).normalized()
+	var v := Vector3(player.x, 0.0, player.z)
+	var own := -v.dot(n)
+	var ahead := -other.dot(n)
+	var closing := own - ahead
+	if closing <= 0.0:
+		return v
+	var angle := rad_to_deg(atan2(maxf(own, 0.0), (v + own * n).length()))
+	var keep := car_keep(MID, angle, cross_angle(v, axis))
+	var inward := ahead + keep * closing
+	if other.is_zero_approx():
+		inward -= stopped_push
+	# If already travelling out along the normal, a faster mover must not speed the player up.
+	var reverse_cap := minf(own, MOVER_REVERSE_CAP) if own >= 0.0 else -own
+	return v + (own - clampf(inward, -reverse_cap, absf(own))) * n
+
+
+static func stopped_mover_push(first: bool, lost: float) -> float:
+	return minf(lost * V1_WALL_PUSH, V1_PUSH_MOST) if first and lost > 1.0 else 0.0
+
+
+## Forward momentum transfer is also the constraint during a sustained rear contact.
+static func hit_forward(closing: float, along: float, vehicle: Vehicle) -> float:
+	var limits: Vector3 = HIT_CLASS[vehicle]
+	return closing * along * HIT_LONG_SHARE / limits.x
+
+
+## Mid2's struck-car response. X is forward delta-v, Y sideways slide, Z yaw speed, W daze.
+static func traffic_hit(closing: float, vehicle: Vehicle, incoming: Vector3, normal: Vector3,
+		arm: Vector3, heading: Basis, size: Vector3) -> Vector4:
+	if closing < BUMP_SPEED or vehicle == Vehicle.HEAVY:
+		return Vector4.ZERO
+	var limits: Vector3 = HIT_CLASS[vehicle]
+	var n := Vector3(normal.x, 0.0, normal.z).normalized()
+	var cross := n.dot(heading.x)
+	var along := n.dot(heading.z)
+	var reach := (absf(cross) * size.z + absf(along) * size.x) * 0.5
+	var lever := clampf(arm.cross(-n).y / reach, -1.0, 1.0) if reach > 0.0 else 0.0
+	var yaw := clampf(HIT_YAW_RATE * closing * lever, -HIT_YAW_SPEED, HIT_YAW_SPEED)
+	var side := -cross * minf(absf(incoming.dot(heading.x)), closing)
+	if side != 0.0:
+		side = side * shove_side(MID2, cross_angle(incoming, -heading.z)) / limits.x
+	return Vector4(closing * along * HIT_LONG_SHARE / limits.x,
+		clampf(side, -HIT_SLIDE_SPEED, HIT_SLIDE_SPEED), yaw, minf(_hit_tier(closing).x, limits.z))
+
+
+## Daze in X and available lateral displacement in Y for the measured closing speed.
+static func _hit_tier(closing: float) -> Vector2:
+	var lower := BUMP_SPEED
+	for i in HIT_TIERS.size():
+		var tier := HIT_TIERS[i]
+		if closing < tier.x or i == HIT_TIERS.size() - 1:
+			return Vector2(lerpf(tier.y, tier.z, clampf(inverse_lerp(lower, tier.x, closing), 0.0, 1.0)), tier.w)
+		lower = tier.x
+	return Vector2.ZERO
+
+
+static func hit_offset_cap(closing: float, vehicle: Vehicle) -> float:
+	return _hit_tier(closing).y * HIT_CLASS[vehicle].y if closing >= BUMP_SPEED and vehicle != Vehicle.HEAVY else 0.0
+
+
+## Integrate exponentially damped yaw, then bring the car straight once the daze ends.
+static func hit_yaw_step(yaw: float, rate: float, dt: float, dazed: bool) -> Vector2:
+	var decay := exp(-HIT_YAW_DECAY * dt)
+	var next := clampf(yaw + rate * (1.0 - decay) / HIT_YAW_DECAY, -HIT_YAW_CAP, HIT_YAW_CAP)
+	if not dazed:
+		next *= decay
+	return Vector2(next, rate * decay)
+
+
+## Braking-distance-limited acceleration gives a smooth, bounded return to the lane.
+static func hit_return_speed(offset: float, slide: float, dt: float) -> float:
+	var speed := minf(HIT_RETURN_SPEED, sqrt(2.0 * HIT_SLIDE_DECEL * absf(offset)))
+	return move_toward(slide, -signf(offset) * speed, HIT_SLIDE_DECEL * dt)
 
 
 ## G17: how long the car is held against traffic before it ghosts through (s).
