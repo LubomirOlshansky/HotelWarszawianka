@@ -16,7 +16,7 @@ https://claude.ai/artifact/KyiGE7BN8eZNBhmxe5g2G3. Read it before the story; the
 F, 2026-12-24: all the pixel animation in one style. These eight rules hold for everything drawn in pixels; a picture that needs to break one
 changes the rule here first.
 
-1. **One pixel size in a picture.** Films 192 x 88, playable games 216 rows high (they must show more at once). Nothing is rotated, scaled or
+1. **One pixel size in a picture.** Films 192 x 88, or 480 x 222 when a whole place and its small things are the joke (the cow's film; its close-ups are 240 x 111 at twice the size), playable games 216 rows high (they must show more at once). Nothing is rotated, scaled or
    smoothed after it is drawn, letters included: a close-up is drawn big from the start, not enlarged. (Quarter turns are fine.)
 2. **One line.** INK (22, 24, 40), one point thick, all the way round everything that moves or can be hit. Nothing in the background gets it, the
    far crowd neither. That is what makes the actors stand out. Light rims go inside the line.
@@ -32,7 +32,7 @@ changes the rule here first.
 8. **The place in 3-5 shapes** that name it, darker or flatter than the actors.
 
 **Look A** (F picked it on 2026-12-24, "but real places must be the reference"): places, faces and pose sheets are drawn by Codex, put on our grid by a script,
-and moved by code (step 3a). Never from our 3D models; the exception is the cow's film, and the cow herself keeps her look in any scene (F, 2026-12-24).
+and moved by code (step 3). Never from our 3D models. The cow herself keeps her look in any scene (F, 2026-12-24).
 
 Measure it: `python3 tools/pixel_scenes/style_check.py FILE.png|FRAMES.npz` (one grid, flat colours, lone pixels, the ink line round a clear PNG).
 Games import `Sprite`, the palette and the letters from `draw.py`; those names stay.
@@ -40,8 +40,9 @@ Games import `Sprite`, the palette and the letters from `draw.py`; those names s
 ## What makes a scene good
 
 **New scenes are drawn, in big pixels, like Oskar's goal film.** F on it (2026-12-24): "much better, and we can write it down, to make
-scenes in more or less this style". His first Oskar scenes, made from our 3D figures the way the cow's are, F called cringe and turned down.
-The cow's film (`cow_roof`, `cow_beach`, `cow_clip`) is the exception: F likes it as it is, so it stays; steps 3b and 4 are for changing it.
+scenes in more or less this style". His first Oskar scenes, made from our 3D figures, F called cringe and turned down.
+The cow's film (`cow_roof`, `cow_beach`, `cow_clip`) was made that way too, until F had it redrawn in look A (2026-12-26, `cow.py`): richer places,
+and a joke that is seen before anyone speaks (a boar with paper horns taped on stands in for the cow, and nobody but the rapper minds).
 
 What makes the goal film work:
 
@@ -68,10 +69,10 @@ What makes the goal film work:
 
 - Pick a real spot whose silhouette names it (the Palace, the Mermaid, a bridge), and check the camera's line: from the roof of
   Chałubińskiego 8 a tower's mast stands in front of the Palace unless the camera is on the west side.
-- From our 3D: low camera, long lens (15-26°), figures over half the picture's height, the landmark clear between them. Keep the bottom fifth free of
+- Low view, figures over half the picture's height in close shots, the landmark clear between them. Keep the bottom fifth free of
   faces: the words stand there. Keep faces out of the top and bottom 6 % as well, a wide phone crops them.
 
-## 3a. Draw it (new scenes, look A)
+## 3. Draw it (look A)
 
 The pattern is `tools/pixel_scenes/smola.py` with its sheets in `art/smola/`; `draw.py` has the grid, palette, letters, `Sprite` and `save`.
 
@@ -94,37 +95,17 @@ The pattern is `tools/pixel_scenes/smola.py` with its sheets in `art/smola/`; `d
 Small things (a ball, a badge, sparks, a sticker) are quicker in code: `Sprite` draws the line round them. Letters of 3 x 5 mix up M and N, K and H.
 `pack.py --fps=12` takes the pictures as they are saved; about 100 of them take 0.3 MB. Go on with step 4 from there.
 
-## 3b. Draw it from our 3D (the cow's film)
+## 4. Into the game
 
 ```zsh
-W=/tmp/pixel; P=tools/pixel_scenes
-$P/run.sh start $W "X,Z,R;X,Z,R"                      # only the sectors in the picture, 1-3 min, once
-$P/run.sh draw $W $P/scenes/NAME.gd - $W/NAME test    # every tenth picture, seconds; look at them
-$P/run.sh draw $W $P/scenes/NAME.gd - $W/NAME         # all of them
-$P/run.sh quit $W
-```
-
-- A scene script has `static func go(tree, stage)`: `kit.gd` gives the city and the actors the same camera, `background` draws the city
-  with the actors' shadows only, `shoot` the actors alone. `cast.gd` has jointed people (big heads, few colours) and the parts to dress more.
-- 10 pictures a second, 50-60 pictures. Move whole poses (`K.key`), hold them, and give each beat one clear gesture.
-- Redraw the background only when shadows really move: that is what makes a file big.
-- Glasses, ropes and hands thinner than about 0.05 m at 8 m from the camera break up: make them thicker than life.
-- The actors are drawn alone, so the ground can't hide what sinks into it: `K.mask_below(act, 0.05)` under anyone who lies or kneels.
-- Hands must touch what they hold and shoes must be inside the picture; both slipped through the cow's first version.
-- What is wrong with a figure is fixed on the 3D figure, not on the pixels: one change reaches every picture. Aseprite was tried
-  (2026-12-23) and only won on single faces.
-
-## 4. To pixels, and into the game
-
-```zsh
-python3 $P/cow.py $W $W/frames.npz                    # your own copy of it: sky, bubbles, titles for this scene
-python3 $P/pack.py $W/frames.npz NAME $W/pack/NAME
+P=tools/pixel_scenes; W=/tmp/pixel
+python3 $P/QUEST.py $W/frames.npz
+python3 $P/pack.py $W/frames.npz NAME $W/pack/NAME --fps=12
 godot --headless --path game --script $PWD/$P/pack.gd -- --nosave --in=$W/pack/NAME --out=res://art/scenes/NAME.res
 ```
 
-- Made from our 3D, the look is fixed: 768 x 352 ("finer pixels", F's pick over 384 x 176), about 130 colours, ink line round figures, painted sky in bands.
-  Titles in IBM Plex, not Pixelify Sans: its Z reads as an 8.
-- Then a row in `game/data/pixel_scenes.json` (when each line starts; `side` moves the words off what lies in the middle), the words in `dialogue.json` group `pixel_scenes` (a new speaker
+- Titles in IBM Plex, not Pixelify Sans: its Z reads as an 8. Only names are drawn into a picture; anything that is said or read comes in two languages.
+- Then a row in `game/data/pixel_scenes.json` (when each line starts; `side` moves the words off what lies in the middle, for the scene or one line; `notes` are a time card and comments under a video), the words in `dialogue.json` group `pixel_scenes` (a new speaker
   also needs `who_NAME` there and a colour in `pixel_scene.gd` TINTS), and `play_scenes(["NAME"], then)` in the activity.
 - Call it only when nobody is steering: after a call is taken, after the pay. The game stands still under it and `then` always comes.
 - The scene goes beside the HUD (`activity.gd` `_raise` does it). Under an activity that lives in the city's viewport it is drawn where nobody sees it: a grey screen.

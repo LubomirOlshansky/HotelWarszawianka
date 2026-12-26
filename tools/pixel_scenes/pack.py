@@ -1,7 +1,7 @@
 """Packs a pixel scene's finished frames for pack.gd: the first picture and what each next one changes.
 
 usage: python3 pack.py FRAMES.npz KEY OUTDIR [--fps=10]
-FRAMES.npz holds uint8 arrays (frames, height, width, 3), one per scene (clip.py writes it).
+FRAMES.npz holds uint8 arrays (frames, height, width, 3), one per scene.
 Needs numpy and Pillow (a tool for making art, never run by the game or by CI).
 """
 

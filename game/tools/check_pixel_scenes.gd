@@ -1,7 +1,7 @@
 extends SceneTree
 ## The pixel-art scenes of the quests (pixel_scene.gd, activity.gd `play_scenes`):
 ##  1. what is stored: every scene of data/pixel_scenes.json has its pictures, they all unpack inside the
-##     frame, its words are in both languages and fit one line on the narrowest phone, and it is small;
+##     frame, its words (and the cards of `notes`) are in both languages and fit one line on the narrowest phone, and it is small;
 ##  2. playing: the game is paused, the city not drawn and the HUD away while a scene is up; the scenes
 ##     follow each other to the end, then `then` comes once and all three are back, the HUD as it was;
 ##  3. a tap: nothing in the first moment, then it ends them all; what goes up is never swallowed,
@@ -84,6 +84,13 @@ func _stored(id: String, row: Dictionary) -> void:
 		_ok(float(s[0]) > before and float(s[0]) < reel.frames.size() / reel.fps, "%s: '%s' comes out of turn or after the end" % [id, s[2]])
 		before = float(s[0])
 		for tag: String in ([s[2], "who_" + str(s[1])] if s[2] != "" else []):
+			var l: Array = talk.line(PixelScene.WORDS, tag, true)
+			_ok(l.size() >= 2 and str(l[0]) != "" and str(l[1]) != "", "%s: no words for '%s'" % [id, tag])
+			for text: String in l.slice(0, 2):
+				_ok(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION).x <= ROOM, "%s: '%s' is too long for a small phone" % [id, text])
+	for n: Array in row.get("notes", []):
+		_ok(0.0 <= float(n[0]) and float(n[0]) < float(n[1]) and float(n[1]) <= reel.frames.size() / reel.fps, "%s: the card '%s' has no time of its own in the scene" % [id, n[3]])
+		for tag: String in ([n[3]] if n[2] == "" else [n[3], "who_" + str(n[2])]):
 			var l: Array = talk.line(PixelScene.WORDS, tag, true)
 			_ok(l.size() >= 2 and str(l[0]) != "" and str(l[1]) != "", "%s: no words for '%s'" % [id, tag])
 			for text: String in l.slice(0, 2):
