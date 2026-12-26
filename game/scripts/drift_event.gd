@@ -814,8 +814,7 @@ func _free_best() -> int:
 func free_done(total: int, finished: bool) -> void:
 	super(total, finished)
 	if finished and wallet != null and total > _free_best():
-		wallet.keep[FREE_BEST_KEY] = total
-		wallet.save()
+		wallet.keep_set(FREE_BEST_KEY, total)
 
 
 func _keep_best(total: int) -> void:

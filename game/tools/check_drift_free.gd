@@ -25,6 +25,7 @@ const Yard := preload("res://scripts/drift_yard.gd")
 const Pad := preload("res://scripts/drift_pad.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
 const DriftVenue := preload("res://scripts/drift_venue.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 const DriftEvent := preload("res://scripts/drift_event.gd")
 
 const DT := 1.0 / 60.0
@@ -286,6 +287,7 @@ func _screen() -> void:
 	var pad := Pad.new()
 	layer.add_child(pad)
 	pad.build(1.0)
+	pad.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	pad.size = Vector2(844, 390)
 	pad.set_process(false)
 	for left: bool in [false, true]:
@@ -347,6 +349,9 @@ func _visit() -> void:
 	var ev := DriftEvent.new()
 	ev.hud = hud
 	ev.wallet = wallet
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	ev.dialogue_node = dlg
 	ev.tag = "drift"
 	ev.cam = cam
 	ev.sfx = sfx
