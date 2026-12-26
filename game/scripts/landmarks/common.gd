@@ -1127,6 +1127,7 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
 ##       For a "ring" roof exit, half length and half depth give the outer and inner radii.
+## A part may supply its own `roof` colour for a separately roofed wing.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
@@ -1146,8 +1147,12 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 		if look.get("roof_shape", "flat") == "pitched" and float(bld.get("eave", 0.0)) > 2.5 and rise >= 1.5 and rise <= 6.0:
 			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
 			roof = {"rise": rise, "open": bld.get("open", [])}
-		for vol: Array in _mf_volumes(poly, h, look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
+		var part_look := look
+		if bld.has("roof"):
+			part_look = look.merged({"roof": Color(bld["roof"])}, true)
+		for vol: Array in _mf_volumes(poly, h, part_look):
+			var volume_look := part_look if vol.size() < 3 else part_look.merged({"wall": vol[2]}, true)
+			_mf_part(vol[0], g, y0, g + float(vol[1]), volume_look, roof)
 		_collide(poly)
 	_mode = M_STONE
 
