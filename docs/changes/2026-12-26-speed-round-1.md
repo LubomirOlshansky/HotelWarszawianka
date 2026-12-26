@@ -1,4 +1,5 @@
 - The city runs lighter on weaker phones: what the camera doesn't show is no longer sent to the graphics chip in such big pieces.
+- Low draws a slightly coarser picture on big screens, with 44 % fewer pixels, so slower phones run smoother.
 - The Blocks graphics level only comes by itself to phones that really can't hold Low.
 
 ## Backlog

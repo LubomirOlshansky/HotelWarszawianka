@@ -70,7 +70,7 @@ static func floor38_flag(tier: String) -> int:
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
-	{"name": "Low", "hole_free": true, "lens_sight": 140.0, "lens_shadow": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "hole_free": true, "lens_sight": 140.0, "lens_shadow": 110.0, "glass_mode": 0, "step": 1, "budget": 0.26, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 110.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
@@ -91,6 +91,8 @@ const QUALITY := [
 ## softness, reflections and the rest are nearly free):
 ## - Low caps the frame rate at 30 (`cap`, main.gd _apply_fps; the player's 60/30 can only lower
 ##   it): the Adreno 642L runs Low at 28.5-35 uncapped, so a steady 30 paces better than 60.
+## - Low draws at most 0.26 MP (2026-12-26; it was 0.5): x4 for x3 on a 1080p phone, 44 % fewer pixels, and pixels are
+##   over half of a Nothing Phone's frame there. Beside each other the two are hard to tell apart.
 ## - Ultra keeps the High budget (0.96 MP: x2 on every phone; it was 1.6, x1 on the iPhone 11 at
 ##   41.8 fps, x2 is 60) and adds MSAA 4x and soft shadows (the 16 Pro Max: Ultra + MSAA 4x 60.0).
 ## - Max (was Experimental) is every extra at the x2 image, the same 0.96 MP budget (60.0 / 59.9 on

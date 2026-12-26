@@ -30,7 +30,7 @@ var _own := {}  ## material -> its shader with the holes
 ## (`starts_low`: the saved one) or at a level that is `hole_free`. Any other session draws with the shaders from
 ## above, which are ready. A run with no title draws nothing here: they compile when they first show.
 func prepare(map: Object, starts_low: bool) -> void:
-	if Tiers.blocks or not (_free() or (_lens() > 0 and starts_low) or Tiers.overrides.has("lens_plain")):
+	if ready or Tiers.blocks or not (_free() or (_lens() > 0 and starts_low) or Tiers.overrides.has("lens_plain")):
 		return
 	if LoadYield.warm_view != null:
 		var t0 := Time.get_ticks_msec()

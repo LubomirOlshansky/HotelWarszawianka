@@ -50,11 +50,11 @@ const MODELS := {
 	"iPhone": Tiers.HIGH, "iPhone12": Tiers.HIGH, "iPhoneX,1": Tiers.HIGH,
 }
 ## Screen -> the Sharp image at Low, Medium, High, Ultra, Max (perf thread, F 2026-11-20: Ultra and Max
-## keep High's budget, x2 on every phone; the Image switch's Full is the screen's own pixels).
+## keep High's budget, x2 on every phone; Low since 2026-12-26 a budget of its own; the Image switch's Full is the screen's own pixels).
 const IMAGES := {
-	Vector2i(1792, 828): [Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414)],
-	Vector2i(2532, 1170): [Vector2i(844, 390), Vector2i(844, 390), Vector2i(1266, 585), Vector2i(1266, 585), Vector2i(1266, 585)],
-	Vector2i(2868, 1320): [Vector2i(956, 440), Vector2i(956, 440), Vector2i(1434, 660), Vector2i(1434, 660), Vector2i(1434, 660)],
+	Vector2i(1792, 828): [Vector2i(597, 276), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414)],
+	Vector2i(2532, 1170): [Vector2i(633, 292), Vector2i(844, 390), Vector2i(1266, 585), Vector2i(1266, 585), Vector2i(1266, 585)],
+	Vector2i(2868, 1320): [Vector2i(717, 330), Vector2i(956, 440), Vector2i(1434, 660), Vector2i(1434, 660), Vector2i(1434, 660)],
 	Vector2i(1334, 750): [Vector2i(667, 375), Vector2i(667, 375), Vector2i(667, 375), Vector2i(667, 375), Vector2i(667, 375)],
 }
 ## main.gd STYLES' lines: Sharp, Fine, Clean, Chunky.
@@ -124,9 +124,12 @@ func _initialize() -> void:
 				var expected := old
 				if q == Tiers.HIGH and old == 1 and one > float(qs["budget"]) * 1e6:
 					expected = 2
+				# Low (2026-12-26): one more pixel coarser on the bigger screens, inside its own budget.
+				while q == Tiers.LOW and one / (expected * expected) > float(qs["budget"]) * 1e6:
+					expected += 1
 				compared += 1
 				if k != expected:
-					problems.append("%dx%d %s at %.0f lines: x%d, loop 2b gave x%d (only High at x1 over its budget may change)" % [
+					problems.append("%dx%d %s at %.0f lines: x%d, loop 2b gave x%d (only High at x1 and Low over their budgets may change)" % [
 							screen.x, screen.y, qs["name"], lines, k, old])
 	print("against loop 2b's rule: %d sizes x styles x levels" % compared)
 
