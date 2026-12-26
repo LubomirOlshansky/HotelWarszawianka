@@ -613,6 +613,8 @@ var _card_side := false
 ## HUD messages PR 2: the card's own widths (card, body, English body, the narrow one, then the bodies' visibility when they were folded) while it stands narrowed
 ## beside a moving car (`_force_card`); empty otherwise.
 var _card_wide: Array[float] = []
+## This card may shrink to its title and buttons while the car moves (`brief_card`).
+var _card_brief := false
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
 var _card_pad_index := -1
@@ -1624,12 +1626,13 @@ func _widen_call() -> int:
 ## back when the card goes), then any spot clear of the controls, the car's included, and at the very
 ## last its own spot over whatever is there. Always placed: returns 0.
 func _force_card() -> int:
-	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode and not _card_ticket_w:
+	if _kmh >= KEEP_CLEAR_KMH and (_card_brief or not _card_side) and not _call_mode and not _card_ticket_w:
 		# HUD messages PR 2 (critique S2 "cards cover the car"): moving, a centred card with no clear
 		# spot narrows to the side card's width and stands beside the car, as a ride's card does;
 		# it is the full width again at the next layout (`_card_narrow`).
 		_card_wide = [_card.custom_minimum_size.x, _card_body.custom_minimum_size.x, _card_body_en.custom_minimum_size.x]
-		_set_card_width(side_card_width())
+		if not _card_side:
+			_set_card_width(side_card_width())
 		_card_wide.append(_card.custom_minimum_size.x)
 		var ns := _card.get_combined_minimum_size()
 		var side_spots := [[Vector2(_safe.end.x - EDGE * pt - ns.x, _top_y), DOWN], [Vector2(_col_right, _top_y), DOWN]]
@@ -1645,6 +1648,8 @@ func _force_card() -> int:
 		# Still no room (a small phone, large text): the compact invitation, its title and buttons;
 		# the words come back when the car stops (critique: "compact while moving, full when stopped").
 		_card_wide.append_array([float(_card_body.visible), float(_card_body_en.visible)])
+		if _card_brief and is_instance_valid(_card_art):
+			_card_art.visible = false
 		_card_body.visible = false
 		_card_body_en.visible = false
 		_card.reset_size()
@@ -2912,6 +2917,7 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_leave_welcome()
 	spotlight_off()
 	_card_optional = false
+	_card_brief = false
 	_card_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_card_title.size_flags_horizontal = Control.SIZE_FILL
 	_close_history()
@@ -5531,11 +5537,20 @@ func side_card_width() -> float:
 	return clampf((_safe.end.x - car_zone().end.x) / pt - 2.0 * EDGE, 200.0, CARD_W)
 
 
+## The card up came unasked to a driver at speed (start_circle.gd): with no clear spot for all its words it shows its
+## title and buttons until the car stops, and never lies on the gas or the brake.
+func brief_card() -> void:
+	_card_brief = true
+	_layout()
+
+
 ## The card at its own widths again after `_force_card` narrowed it.
 func _card_back_wide() -> void:
 	if _card_wide.size() > 4:
 		_card_body.visible = _card_wide[4] > 0.5
 		_card_body_en.visible = _card_wide[5] > 0.5
+		if is_instance_valid(_card_art):
+			_card_art.visible = true
 	if not is_equal_approx(_card.custom_minimum_size.x, _card_wide[3]):
 		_card_wide.clear()  # a new card set its own widths since
 		return

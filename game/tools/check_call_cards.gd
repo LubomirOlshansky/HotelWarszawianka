@@ -8,7 +8,9 @@ extends SceneTree
 ##   - a call with no status line up is clear of everything on the phones without the nitro (not
 ##     `forced`), off the car's spot;
 ##   - a card that had to take the status line's place gives it back when it goes;
-##   - the phone's clock is the game's.
+##   - the phone's clock is the game's;
+##   - the card of a start circle comes unasked to a driver at speed (start_circle.gd, F 2026-12-26), so it
+##     always finds a spot clear of the gas, the brake and the car: braking took the rally's (`_start_cards`).
 ##   godot --headless --path game --script res://tools/check_call_cards.gd -- --nosave
 
 const Hud := preload("res://scripts/hud.gd")
@@ -28,6 +30,11 @@ const Main := preload("res://scripts/main.gd")
 const Phone := preload("res://scripts/phone.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Rally := preload("res://scripts/rally.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
+const Tapczan := preload("res://scripts/tapczan.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
 const RETRY_KEY := "qrering_tajny"
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1920, 1080), Vector2i(1334, 750)]
 ## The callers, each the game's own script so a line added to a call is measured here at once
@@ -62,6 +69,7 @@ func _run() -> void:
 	await process_frame
 	for screen: Vector2i in SCREENS:
 		await _check_screen(screen)
+		await _start_cards(screen)
 	await _check_opening_call(false)
 	await _check_opening_call(true)
 	await _check_manual_buttons()
@@ -340,6 +348,94 @@ func _check_manual_buttons() -> void:
 	game.stories.free()
 	game.free()
 	vp.free()
+
+
+class Records extends Node:
+	var keep := {}
+
+
+## [name, its offer card's words, with a picture] of everything that starts from a circle, records and all.
+func _start_offers() -> Array:
+	var out := []
+	var wallet := Records.new()
+	for script: GDScript in [Rally, ClosedRace]:
+		var a: Node = script.new()
+		if a is Rally:
+			a.word_group = "rally"  # as `install` sets it
+		a.wallet = wallet
+		for row: Dictionary in a._table():
+			if row.has("spot"):
+				a._spot = {"id": row["id"], "name": row["name"], "laps": int(row.get("laps", 1)), "view": int(row.get("view", -1))}
+				a._course_id = str(row["id"])
+				if a is Rally:
+					wallet.keep[Rally.KEEP] = {a._course_id: {"v": a._version(), "behind": 118.4}}
+				out.append([row["id"], a._offer_card(), true])
+		a.free()
+	var bus := BusTour.new()
+	bus.wallet = wallet
+	bus._words = JSON.parse_string(FileAccess.get_file_as_string(BusTour.TOURS))
+	for t: Dictionary in bus._words["tours"]:
+		wallet.keep[BusTour.KEEP] = {t["id"]: [BusTour.STARS, 1]}
+		bus._spot = t.merged({"m": 9999.0})
+		out.append([t["id"], bus._offer_card(), true])
+	bus.free()
+	var pub := Tapczan.new()
+	out.append(["pub", pub._offer_card(), false])
+	pub.free()
+	var chairs := ChairRace.new()
+	chairs._at_door = true
+	out.append(["office", chairs._offer_card(), false])
+	chairs.free()
+	wallet.free()
+	return out
+
+
+func _start_cards(screen: Vector2i) -> void:
+	var vp := SubViewport.new()
+	vp.size = screen
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud: CanvasLayer = Hud.new()
+	vp.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	await process_frame
+	var old := Lang.code
+	for o: Array in _start_offers():
+		for language: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(language)
+			for n in 4:
+				var left := n & 1 != 0
+				hud.clear_all()
+				hud.set_scheme(n >> 1)
+				hud.set_left_handed(left)
+				var c: Dictionary = o[1]
+				hud.show_side_card(c["title"][0], c["body"][0], Rally.OFFER_BUTTONS, Color.WHITE, c["title"][1], c["body"][1])
+				if o[2]:
+					var art := Control.new()
+					art.custom_minimum_size = ClosedRace.LapSketch.SIZE * hud.pt
+					hud.set_card_art(art, true)
+				hud.brief_card()
+				for i in 3:
+					await process_frame
+				states += 1
+				var at := "%dx%d %s %s scheme %d left %s" % [screen.x, screen.y, o[0], language, n >> 1, left]
+				# `forced`: no spot was clear, so it lies over the controls or the car.
+				hud.set_speed(50)
+				hud._layout()
+				if not hud.forced().is_empty():
+					problems.append("%s: at speed the start's card finds no clear spot %s" % [at, hud._card.get_global_rect()])
+				hud.set_speed(0)
+				hud._layout()
+				if not hud._card_body.visible:
+					problems.append("%s: the car stands and the start's card keeps its words back" % at)
+				if screen.y < 800:
+					continue  # the smallest phone: all the words of a card for a standing car need the pedals' room too
+				for r: Rect2 in hud._pedal_rects(false):
+					if hud._card.get_global_rect().intersects(r):
+						problems.append("%s: the start's card %s lies on a pedal %s" % [at, hud._card.get_global_rect(), r])
+						break
+	Lang.set_code(old)
+	vp.queue_free()
 
 
 func _check_live_language() -> void:

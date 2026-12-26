@@ -24,8 +24,8 @@ extends "res://scripts/activity.gd"
 ##
 ## PR 3a "into the city" (chair-race.md 13.3 and 13.9, critique-2 items 16 to 18): the Spire's staff door.
 ## The canopy's front door has no drivable lane within 60 m, so the way in is the south service drive off
-## Łucka: within MARK_R m the door's ring glows at RING (`set_mark`, gold), and once the car stops within
-## PILL_R m the context pill says WEJDŹ / GO IN (THE TAPCZAN's pattern). The run is a visit:
+## Łucka: within MARK_R m the door's ring glows at RING (`set_mark`, gold), a start
+## circle (start_circle.gd, as THE TAPCZAN's): driven into, the visit begins or its card asks. The run is a visit:
 ##   - the lobby (chair_lobby.gd): Pan Zenek's line (dialogue.json `chair_guard`), the league chips by the
 ##     saved progress, the day's bonus count, RACE and LEAVE; RACE takes the coffee fund once a visit
 ##     (`pay.fund` zł through `wallet.spend`, on the firm when the wallet is short), the lift, the race;
@@ -117,8 +117,6 @@ const START_WAIT := 20.0
 const RING := Vector2(-2712.5, 237.6)
 const DOOR := Vector2(-2719.6, 230.4)
 const MARK_R := 120.0
-const PILL_R := 11.0
-const STOP_KMH := 6.0
 const PILL := "chairs"
 ## The saved league ladder's rungs in order (the gentle profile is STAŻ's until the first win).
 const RUNGS := ["staz", "etat", "zarzad"]
@@ -130,7 +128,7 @@ const DRIVE_IN: Array[Vector2] = [Vector2(-2684.6, 253.0), Vector2(-2685.4, 247.
 ## The story chapter's id (story_arc.json) and how long its handoff card waits (s).
 const STORY_ID := "chairs"
 const HANDOFF_LIFE := 30.0
-## The story run's drive ends this close to the ring (m), slowed below STOP_KMH.
+## The story run's drive ends this close to the ring (m), at any speed.
 const ARRIVE_R := 16.0
 ## A visit played by the decent script (--chairs=door:bot, lobby:bot): its presses' delays (s).
 const AUTO_PRESS := 1.0
@@ -178,6 +176,8 @@ var _poll := 0.0
 var _mark_on := false
 ## This run is a visit through the door (the lobby, the pay) rather than a DEV race.
 var _visit := false
+## The offer card up is the staff door's own (`enter_circle`).
+var _at_door := false
 var _visit_pending := false
 var _fund_paid := false
 var _fund_due := 0
@@ -455,13 +455,13 @@ func _drive_to_door() -> void:
 	_log("story: driving to the staff door")
 
 
-## The story run at the door: slowed within ARRIVE_R of the ring, on the ground, the visit begins.
+## The story run at the door: within ARRIVE_R of the ring at any speed, on the ground, the visit begins.
 func _run_tick(_dt: float) -> void:
 	if not _drive or not vehicle.is_valid():
 		return
 	var v: Array = vehicle.call()
 	var p: Vector3 = v[0]
-	if bool(v[2]) or float(v[1]) > STOP_KMH or Vector2(p.x, p.z).distance_to(RING) > ARRIVE_R:
+	if bool(v[2]) or Vector2(p.x, p.z).distance_to(RING) > ARRIVE_R:
 		return
 	_drive = false
 	hide_status()
@@ -671,6 +671,7 @@ func _kasia_gone() -> void:
 
 func _ended() -> void:
 	_back_to_city()
+	_at_door = false
 	_visit = false
 	_drive = false
 	_plain = false
@@ -728,6 +729,30 @@ func enter() -> void:
 	start()
 
 
+## The staff door's ring driven into: chosen, the visit begins; else its own card, which is never the chapter's.
+func enter_circle(at: Vector2, go: bool) -> void:
+	if go:
+		enter()
+		return
+	_at_door = true
+	call_origin = CallOrigin.PLAYER  # a no here is no answer to Aga
+	super(at, false)
+
+
+func _invite_id() -> String:
+	return "" if _at_door else super()
+
+
+func start() -> void:
+	if _at_door:  # the door's card was taken: in, as by the button
+		_at_door = false
+		_visit = true
+		if wallet != null and not invited(wallet):
+			wallet.call("keep_set", "chair_invited", 1)
+			_put_mark()
+	super()
+
+
 func _auto() -> bool:
 	return bool(_opts.get("bot", false)) and str(_opts.get("mode", "")) != ""
 
@@ -750,17 +775,10 @@ func _door_tick(dt: float) -> void:
 	if want_mark != _mark_on:
 		_mark_on = want_mark
 		if want_mark:
-			set_mark(Vector3(RING.x, _ground(RING), RING.y), 2.2, UiKit.GOLD)
+			set_mark(Vector3(RING.x, _ground(RING), RING.y), StartCircle.R, UiKit.GOLD)
 		elif _mark != null:
 			_mark.visible = false
-	var near := d < PILL_R and not flying and absf(float(v[1])) < STOP_KMH
-	if near and free_now.call() and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
-		if not hud.pill_shown(PILL):
-			var w := Sim.ui("enter")
-			hud.show_pill(str(w[0]), str(w[1]), PILL)
-			print("chairs: pill %s at %.1f m from the ring, %.1f km/h" % [str(w[1]), d, absf(float(v[1]))])
-	elif hud.pill_shown(PILL):
-		hud.hide_pill()
+	circle_tick(RING if want_mark else Vector2.INF, PILL, Sim.ui("enter"), bool(opening_settled.call()))
 	if _await_pill > 0.0:
 		_await_pill -= 0.25
 		if hud.pill_shown(PILL) or _await_pill <= 0.0:
@@ -1423,6 +1441,8 @@ func _call_card() -> Dictionary:
 
 
 func _offer_card() -> Dictionary:
+	if _at_door:
+		return {"title": Sim.ui("offer_title"), "body": Sim.ui("offer")}
 	return {"title": _sw("name"), "body": QuestBook.StoryArc.prepend(QuestBook.StoryArc.hook(STORY_ID, "opening"), _sw("offer"))}
 
 

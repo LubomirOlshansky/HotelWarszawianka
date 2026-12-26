@@ -572,7 +572,7 @@ var quest_pin: Dictionary = {}:
 			jobs.clear_pickup()
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
-		quest_pin = v
+		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF))
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
 			wallet.save()
@@ -3114,7 +3114,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.hud = hud
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
-	stories.vehicle = _ctx.vehicle
+	stories.vehicle = _ctx.vehicle; stories.starts = _ctx.starts
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
@@ -6380,7 +6380,7 @@ func _show_target() -> void:
 		var call_ended := rival_ring and (rivals == null or not rivals.call_out_live(int(quest_pin["call_out"])))
 		if call_ended or (not rival_ring and (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying))):
 			print("quest list: pin %s reached" % quest_pin["id"])
-			quest_pin = {}
+			quest_pin = {}; _ctx.starts.keep(qp)
 		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5

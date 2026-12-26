@@ -1274,10 +1274,18 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and a._board == null and hud.pill != ClosedRace.SPOT_PILL,
 				"C7 %s: a player meets the start though DEV's Races on the map is off" % id)
 		a.settings.race_spots = true
+		# Near it, not in it yet: the circle and the board stand.
+		here[0] = Vector3(at.x + 30.0, 0.0, at.y)
 		here[1] = 40.0
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().size() == rows.size() and hud.markers.owned("closed_race").size() == rows.size(), "C7 %s: no flag or no row" % id)
-		_expect(a._board != null and a._mark.visible and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: driving past: no board, or the button came" % id)
+		_expect(a._board != null and a._mark.visible and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: driving up: no board, or the button came" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		_expect(a.phase == ClosedRace.Phase.OFFER and hud.card_is(a), "C7 %s: driven into at 40 km/h, the circle asks nothing" % id)
+		a.card_pressed(1)
+		a._idle_tick(1.0)
+		_expect(a.idle() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: turned down, it asks the passing car again" % id)
 		hud.quest_on = func() -> bool: return true
 		a._idle_tick(1.0)
 		_expect(a._board == null and not a._mark.visible, "C7 %s: the board and the circle stand during a mission" % id)
@@ -1314,6 +1322,15 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		a.card_pressed(2 if c.view >= 0 else 1)
 		_expect(a.idle() and (views.is_empty() or views[-1] == -1), "C7 %s: OK keeps the race's camera: %s" % [id, views])
 		_expect(_graph.closed.is_empty(), "C7 %s: the streets stay shut" % id)
+		# The player's own choice (START, SHOW ON MAP): driving in is the yes, at any speed.
+		here[0] = Vector3(at.x + 30.0, 0.0, at.y)
+		here[1] = 90.0
+		a._idle_tick(1.0)
+		a.starts.aim(at)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		_expect(a.phase == ClosedRace.Phase.RUN and a._course_id == id, "C7 %s: a chosen start does not begin at 90 km/h" % id)
+		a.finish("quit")
 		a.free()
 	_notes.append("%d start(s) in the street" % rows.size())
 

@@ -25,6 +25,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Models := preload("res://scripts/models.gd")
 const Ogorek := preload("res://scripts/ogorek.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 
 const DT := 1.0 / 20.0
@@ -278,8 +279,17 @@ func _tick(seconds := DT) -> void:
 
 
 func _get_in(t: Dictionary) -> void:
-	_kmh = 0.0
+	# Driven into at speed the circle asks by itself (start_circle.gd); after a no the button stays for a bus that stands.
+	_q.starts = StartCircle.new()
+	_kmh = 50.0
+	_car.global_position = Vector3(t["at"].x + 60.0, 0.0, t["at"].y)
+	_tick(1.0)
+	_ok(_q.phase == Activity.Phase.IDLE, "%s: a card 60 m from the bus" % t["id"])
 	_car.global_position = Vector3(t["at"].x, 0.0, t["at"].y)
+	_tick(1.0)
+	_ok(_q.phase == Activity.Phase.OFFER, "%s: no card for a car that drives into the circle" % t["id"])
+	_hud.press(1)
+	_kmh = 0.0
 	_tick(1.0)
 	_ok(_hud.pill_shown(BusTour.PILL), "%s: no button beside the bus" % t["id"])
 	_flying = true  # hunt 24 E1: HELI, then the button before it is refreshed

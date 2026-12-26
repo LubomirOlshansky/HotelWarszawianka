@@ -4,8 +4,8 @@ extends "res://scripts/activity.gd"
 ## needed. An activity of the kit with no call (`start` from the pill, as the round-up starts from a
 ## pull-in):
 ##   - idle: within MARK_R m the door's ring glows on the pavement in front of the bay with the door
-##     (`set_mark`, amber), and once the car stops at the kerb within PILL_R m of it the context pill
-##     says WEJDŹ / GO IN;
+##     (`set_mark`, amber), a start circle (start_circle.gd): driven into, the player is in when they
+##     chose the pub, else its card asks; a car that stands there after a no has the button WEJDŹ / GO IN;
 ##   - the run: inside (tapczan_room.gd): the HUD aside, the car waiting with its process off, the
 ##     camera on the room (main.gd asks `room_view`); the pixel UI's tiles PIWKO (the TAP LIST: a
 ##     beer's price on the bill and out of the wallet, its strength into the tipsy spell), GRAJ
@@ -41,8 +41,6 @@ const FRONT_B := Vector2(-763.1, -56.4)
 const DOOR_U := 9.3
 const RING_V := 6.6
 const MARK_R := 120.0
-const PILL_R := 11.0
-const STOP_KMH := 6.0
 const AMBER := Color("#ffb347")
 const AMBER_D := Color("#7a4a12")
 const PILL := "tapczan"
@@ -176,7 +174,7 @@ static func ring_point() -> Vector2:
 ## The SIDE JOBS row's entry (quest_lines.gd), for QUESTS and its SHOW ON MAP pin.
 func quest_entry() -> Dictionary:
 	var t := Room.pair("quest_title")
-	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), door(), AMBER)
+	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), ring_point(), AMBER)
 
 
 ## START on the map (play_start.gd): straight in, the pill is for a player who drove here. False when a run is on.
@@ -203,18 +201,15 @@ func _idle_tick(dt: float) -> void:
 	if want_mark != _mark_on:
 		_mark_on = want_mark
 		if want_mark:
-			set_mark(Vector3(ring.x, _ground(ring), ring.y), 2.2, AMBER)
+			set_mark(Vector3(ring.x, _ground(ring), ring.y), StartCircle.R, AMBER)
 		elif _mark != null:
 			_mark.visible = false
-	var near := d < PILL_R and not flying and absf(float(v[1])) < STOP_KMH
-	# Our own pill up counts as free (pill_free_for is about taking it from someone else).
-	if near and free_now.call() and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
-		if not hud.pill_shown(PILL):
-			var w := Room.pair("enter")
-			hud.show_pill(str(w[0]), str(w[1]), PILL)
-			_log("pill %s at %.1f m from the ring, %.1f km/h" % [str(w[0]), d, absf(float(v[1]))])
-	elif hud.pill_shown(PILL):
-		hud.hide_pill()
+	circle_tick(ring if want_mark else Vector2.INF, PILL, Room.pair("enter"), bool(opening_settled.call()))
+
+
+## The card for a car that only drives into the ring.
+func _offer_card() -> Dictionary:
+	return {"title": Room.pair("offer_title"), "body": Room.pair("offer")}
 
 
 # --- the run: inside ---------------------------------------------------------------------------
