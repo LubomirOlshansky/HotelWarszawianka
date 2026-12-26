@@ -301,6 +301,11 @@ class Hud extends CanvasLayer:
 
 	var horn: Array = [false, 1.0, false]
 
+	## The pedals are off the screen while the car is held.
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
+
 	func set_horn(on: bool, ready: float, lit: bool) -> void:
 		horn = [on, ready, lit]
 

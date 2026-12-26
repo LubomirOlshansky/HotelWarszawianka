@@ -366,6 +366,7 @@ through-2            through   slow
 through-3            through   slow
 through-4            through   slow
 tiers                quick
+toiletrun quick
 tour-run             local     slow
 tracker              quick
 trafficbodies        quick

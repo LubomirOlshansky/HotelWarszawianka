@@ -1921,7 +1921,7 @@ func _build_world() -> void:
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd"), preload("res://scripts/boar_rush.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd"), preload("res://scripts/boar_rush.gd"), preload("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -3606,7 +3606,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false)  # below 0: the player's own back
+	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
@@ -5280,7 +5280,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs", "closed_race", "rally", "boar_rush":
+		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d", "race_spots":
 			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts

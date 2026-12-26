@@ -213,10 +213,10 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
-## The zoo's open truck (boar_truck.gd): half its box.
+## The zoo's open truck (boar_truck.gd) and the portable toilets', the same one (toilet_crew.gd): half its box.
 const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [18.0, 1.0]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
@@ -2201,7 +2201,7 @@ func _tune_note() -> void:
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model == "boar_truck" else HALF)
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model in ["boar_truck", "toilet_truck"] else HALF)
 	if want == half:
 		return
 	half = want
