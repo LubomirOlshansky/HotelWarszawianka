@@ -328,13 +328,11 @@ var striker_log := false
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
 var vipkac_flag := ""
 var vipkac_log := false
-## Bokiem na Narodowym, the grey box (drift_stadium.gd): --drift=osemka (straight in),
-## --drift=osemka:bot (the decent bot drives), --drift=osemka:pose:H:B (posed for the wedge's shots),
-## a last `:top` (WIDOK Z GÓRY) or `:wide` (the whole stadium, PR 2), --drift=0 (none). Any of them logs the run ("drift: ...").
-## --drift=free (the game with real steering, drift_drive.gd), --drift=free:bot (its look-ahead driver).
-## PR 3, the side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
+## Bokiem na Narodowym (drift_stadium.gd): --drift=free (straight into the practice, as the DEV page's BOKIEM),
+## --drift=free:bot (the test driver drives it), --drift=0 (none). Any of them logs the run ("drift: ...").
+## The side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
 ## --drift=quest:bot (the whole quest plays itself: the call, the car put at the gate, the warm-up, the
-## qualifying and the final with the decent bot, every card pressed; "drift: quest over: ..."),
+## qualifying and the final with the test driver, every card pressed; "drift: quest over: ..."),
 ## --drift=final:bot (the same as a rematch: straight to the final).
 var drift_flag := ""
 var tapczan_log := false
@@ -595,9 +593,8 @@ var _flag_controls := -1
 var _flag_pads := -1
 ## --handling=cruise|sport|grounded (or 0..2): the run drives that profile whatever the settings say.
 var _flag_handling := -1
-## The city objects plan, step 6: --collide=v1|soft|mid|firm, the car's collision answer
-## (collide_rules.gd; the car and traffic get it) for the run, over Settings → Świat → Zderzenia
-## (settings.gd `collide`, v1 by default); &"" when not given.
+## --collide=v1|soft|mid|firm|mid2 picks the collision answer for the run. The saved default
+## is Medium (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
 var _flag_collide := &""
 ## Beta values: --lane-assist=on|off overrides Settings → Jazda → Asysta pasa for the run; the
 ## lane's direction is looked up every LANE_EVERY s (lane_assist.gd).

@@ -5125,6 +5125,13 @@ func _short_order() -> void:
 	_ok(q.take_short(offer) and q.pointing(), "S: it shows the way to the stand")
 	_ok(q.short_on(), "S: and says it is on its way there")
 	var i := q.next_stand
+	r.hud.show_call("Kebabulo", "...", Color.WHITE, "...")
+	_ok(r.hud.cards_up(), "S: a friend's ring is a card")
+	_f(3)
+	_ok(q.short_on() and q.next_stand == i, "S: a ring on the way there took the order and its route away")
+	r.hud.hide_card()
+	_f()
+	_ok(q.short_on(), "S: and it stays once the ring is over")
 	var o := q._make_kebab_order(i, 1)
 	_ok(float(o["road"]) <= Jobs.SHORT_MAX and (o["door"] as Vector2).distance_to(Vector2(home.x, home.z)) <= Jobs.SHORT_HOME + 5.0,
 			"S: a short trip that ends near home (%d m)" % roundi(float(o["road"])))

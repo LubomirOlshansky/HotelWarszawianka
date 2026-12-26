@@ -988,22 +988,29 @@ func target_colour() -> Color:
 	return KEBAB_COLOUR if job == Job.KEBAB or _pointing() else SLOIK_COLOUR
 
 
+## Only a card on the screen (a ring, a request) kept the last `_free` from being true: no pickup under it, but
+## the way to the stand stays for when it goes.
+var _card_only := false
+
+
 ## Nothing else on: no rescue call's card or rescue run (the director's `rescue_busy`; TD-3, F
 ## 2026-11-15: its card holds the deliveries as its run does), no race, not flying.
 func _free() -> bool:
+	_card_only = false
 	if flying or bool(rescue_busy.call()):
 		return false
 	if others_busy.is_valid() and idle() and bool(others_busy.call()):
 		return false  # story_quests.gd: a questline (boat race, rave...) is on
 	if rides != null and rides.busy():
 		return false  # loop 2d-1: one activity at a time
-	if idle() and hud != null and hud.cards_up():
-		return false  # no offer over a result or win card (2026-11-08)
 	if trend != null and trend.busy():
 		return false  # loop MW-4
 	if round_busy():
 		return false  # loop jobs-2
-	return rivals == null or not rivals.busy()
+	if rivals != null and rivals.busy():
+		return false
+	_card_only = idle() and hud != null and hud.cards_up()
+	return not _card_only  # no offer over a result or win card (2026-11-08)
 
 
 func _process(dt: float) -> void:
@@ -1046,7 +1053,7 @@ func _look_for_work() -> void:
 	var free := _free()
 	_show_places(free)
 	if not free:
-		if next_stand >= 0:
+		if next_stand >= 0 and not _card_only:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
 			# other activity has drawn its own since: hud.gd's owner rule).
 			print("jobs: the pointer to stand %d went (another activity)" % next_stand)

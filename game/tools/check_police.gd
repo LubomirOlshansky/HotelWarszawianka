@@ -1648,6 +1648,15 @@ func _roadblock() -> void:
 ## from the chasers' dots, and the limit sign is up and red only when the police near would act.
 func _police_map() -> void:
 	_fresh()
+	# A street race sends the patrols home: the traffic level read at every look round must not call them back.
+	p.level_now = func() -> int: return 3
+	p.off_duty = true
+	p._perceive()
+	var home: bool = traffic.police_target == 0
+	p.off_duty = false
+	p._perceive()
+	_case("patrols off duty", home and traffic.police_target == Police.PATROLS[3], "home %s, then %d cars" % [home, traffic.police_target])
+	p.level_now = Callable()
 	var u: Unit = _patrol(600.0)
 	p._perceive()
 	p._hud_frame()
@@ -2055,6 +2064,7 @@ func _scripted_ram() -> void:
 func _chase_regressions() -> void:
 	await _held_light_bump()
 	await _moving_patrol_hits()
+	await _moving_patrol_hits(true)
 	_patrol_hold()
 	_roadblock()
 	_police_map()
@@ -2178,11 +2188,14 @@ func _chase_target_reversal() -> void:
 
 
 ## Actual slide contacts forwarded by the traffic owner's production wiring.
-func _moving_patrol_hits() -> void:
+func _moving_patrol_hits(trial := false) -> void:
 	_fresh()
 	p.grace_over = true
 	var unit: Unit = _patrol(520.0)
 	var probe := Car.new()
+	var label := "Mid2" if trial else "legacy"
+	if trial:
+		probe.collide = Car.CollideRules.MID2
 	_world.add_child(probe)
 	probe.set_physics_process(false)
 	var body := Traffic.PooledBody.new()
@@ -2193,6 +2206,7 @@ func _moving_patrol_hits() -> void:
 	body.add_child(shape)
 	_world.add_child(body)
 	var live := Traffic.new()
+	live.collide = probe.collide
 	_world.add_child(live)
 	live.set_process(false)
 	live.set_physics_process(false)
@@ -2217,10 +2231,13 @@ func _moving_patrol_hits() -> void:
 	probe.vel = Vector3(0.0, 0.0, -20.0)
 	probe._step(DT)
 	var touched := probe.get_slide_collision_count() > 0
-	_case("C01 moving patrol nudge", touched and bumps.is_empty() and p.strikes == 0
-			and p.phase == Police.Phase.CALM and d.v > 19.0 and d.daze == Traffic.DAZE_POLICE,
-			"touch at about 1 m/s closing, %d bumps, %d strikes, shove to %.2f m/s and %.2f s daze"
-			% [bumps.size(), p.strikes, d.v, d.daze])
+	var reaction := d.v > 19.0 and d.daze == Traffic.DAZE_POLICE
+	if trial:
+		reaction = d.v > 19.0 and d.v < 19.5 and d.hit_flash == 0.0 and probe.vel.length() > 19.5
+	_case("C01 moving patrol nudge (%s)" % label, touched and bumps.is_empty() and p.strikes == 0
+			and p.phase == Police.Phase.CALM and reaction,
+			"touch at about 1 m/s closing, %d bumps, %d strikes, player %.2f m/s, patrol %.2f m/s and %.2f s daze"
+			% [bumps.size(), p.strikes, probe.vel.length(), d.v, maxf(d.daze, d.hit_flash)])
 
 	probe.relocate(Transform3D.IDENTITY)
 	d.v = 12.0
@@ -2230,12 +2247,13 @@ func _moving_patrol_hits() -> void:
 	body.position.z -= d.v * DT
 	await physics_frame
 	probe._step(DT)
-	_case("C01 patrol rear-ends stopped player",
+	_case("C01 patrol rear-ends stopped player (%s)" % label,
 			bumps.size() == 1 and bumps[0].is_equal_approx(Vector2(12.0, 0.0))
 			and p.strikes == 0 and p.phase == Police.Phase.CALM,
 			"closing/own %s, %d strikes" % [bumps, p.strikes])
 
 	probe.relocate(Transform3D.IDENTITY)
+	live._clear_hit(d)
 	d.v = 0.0
 	body.contact_velocity = Vector3.ZERO
 	live.player_vel = Vector3.BACK * 20.0
@@ -2243,8 +2261,8 @@ func _moving_patrol_hits() -> void:
 	await physics_frame
 	probe.vel = Vector3.FORWARD * 10.0
 	probe._step(DT)
-	_case("C01 ram is independent of the traffic shove sample",
-			d.v == 0.0 and p.phase == Police.Phase.CHASE,
+	_case("C01 ram is independent of the traffic shove sample (%s)" % label,
+			(d.v > 0.0 if trial else d.v == 0.0) and p.phase == Police.Phase.CHASE,
 			"shove %.2f m/s with the render sample pointing the other way; player approach starts a chase" % d.v)
 
 

@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_padel_door.gd -- --nosave
 
 const Door := preload("res://scripts/padel_door.gd")
+const Main := preload("res://scripts/main.gd")
 
 class Purse extends Node:
 	var keep := {}
@@ -20,6 +21,21 @@ class Under extends Node:
 	func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch:
 			seen += 1
+
+## Hunt 24 D01: main's own way in, with a door that only notes whether the HUD still held a pedal.
+class NoteDoor extends Door:
+	var let_go := false
+	func enter(_i: Dictionary) -> void:
+		let_go = hud.released
+
+class PedalHud extends CanvasLayer:
+	var released := false
+	func release_all() -> void:
+		released = true
+
+class StubCar extends CharacterBody3D:
+	var vel := Vector3.ZERO
+	var forward_speed := 0.0
 
 var door: Door
 var purse := Purse.new()
@@ -48,6 +64,20 @@ func _info(indoor: bool, story: bool, more := {}) -> Dictionary:
 	return d
 
 
+## A brake held while the court takes the screen never hears the finger lift: the empty car reversed after the match.
+func _pedals() -> void:
+	var game := Main.new()
+	var to := NoteDoor.new()
+	game.hud = PedalHud.new()
+	game.car = StubCar.new()
+	to.hud = game.hud
+	game.padel = to
+	game._enter_padel({})
+	_ok(to.let_go and not game.hud.visible, "the court opened with the HUD's pedals still held")
+	for n: Node in [to, game.hud, game.car, game]:
+		n.free()
+
+
 func _enter(d: Dictionary) -> void:
 	ends.clear()
 	games.clear()
@@ -69,6 +99,7 @@ func _go() -> void:
 	root.add_child(door)
 	door.done.connect(func(a: int, b: int, s: Dictionary) -> void: ends.append([a, b, s]))
 	door.covered.connect(func(on: bool) -> void: covers.append(on))
+	_pedals()
 	await _pixels()
 	await _pixel_end()
 	await _back_while_loading()
@@ -477,6 +508,9 @@ func _coming_back() -> void:
 	_enter(_info(false, false))
 	_ok(door.pick == null and door.pixel.stage == &"play" and door.pixel.pair == 2 and door.pixel.mode == &"cup" and int(door.pixel.sim.games[0]) == 1,
 		"a pixel cup round goes on where it stood: %s %d" % [door.pixel.stage, door.pixel.pair])
+	# Hunt 24 D05: a free match picked up again keeps the club's buttons on its result.
+	var ways := (door.pixel._make_result()["buttons"] as Array).map(func(b: Array) -> StringName: return b[0])
+	_ok(ways.has(&"club"), "a free pixel match picked up again has no way back to the club on its result: %s" % [ways])
 	door.pixel._finish(1, 0, true)
 	purse.keep = {}
 	await _visit(_info(true, false))
@@ -489,6 +523,12 @@ func _coming_back() -> void:
 	(saved[Door.KEY] as Dictionary)["preferred_level"] = 1
 	door.court._on_menu(&"leave", {})
 	purse.keep = saved
+	# Hunt 24 D04: with 3D gone (a lower picture level) only the pixel start screen is shown, then closed: the open match waits (below).
+	door.offer_3d = false
+	_enter(_info(true, false))
+	_ok(door.pixel.inside and door.pixel.stage == &"menu", "without 3D a free visit opens the pixel start screen")
+	door.pixel.leave()
+	door.offer_3d = true
 	# A visit to the other court in between, in pixels, touches nothing here.
 	_enter(_info(false, false))
 	await _frames(1)

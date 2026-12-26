@@ -45,7 +45,7 @@ Leaving, failing, rematch, prize and saves: as today (`drift_event.gd`).
 Two pull requests, so that F can feel the car before the quest is moved onto it.
 1. **The car and a run** (about 1 agent-day): body, controls, camera, points, walls, knockable boards, a test driver, checks.
    Open from the DEV page (BOKIEM) and `--drift=free`. The quest and its practice stay on the old game.
-2. **The quest on it** (about 1 agent-day, after F has driven part 1): warm-up tips, qualifying numbers, the final with Hrabia,
+2. **The quest on it** (built the same day, before F had driven part 1): warm-up tips, qualifying numbers, the final with Hrabia,
    Lena's lines; then the old model, its input and its checks are deleted. Hrabia drives a recorded run of the same car, not a live one:
    a live bot that has to react to the player was the critique's main risk.
 Not in build 24 (cut today 10:00).

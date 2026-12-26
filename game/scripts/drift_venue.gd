@@ -1,20 +1,15 @@
 extends RefCounted
-## Bokiem na Narodowym, PR 2 (2026-11-27, docs/design/drift-narodowy.md 0b.4 and 6, critique-drift.md
-## change 14): the Stadion Narodowy round the grey box's floor, as a cutaway diorama. Static builders that
-## drift_stadium.gd calls once, on the first visit (nothing here runs per frame):
+## Bokiem na Narodowym's Stadion Narodowy (2026-11-27; whole since the camera went behind the car, 2026-12-26) round
+## the floor. Static builders that drift_stadium.gd calls once, on the first visit (nothing here runs per frame):
 ##   - `bowl_mesh`: the two stepped tiers in the Narodowy's red and white (the treads full of people, a
 ##     shader's cells), the walkway and the hospitality band between them, the roof ring with its membrane,
 ##     the pitch-side LED ring, the LED band under the upper tier, the track wall's banners and the
 ##     stages' screens: one mesh, one draw call, in the venue's unshaded material (drift_venue.gdshader).
-##     The near quadrant (towards the iso camera, yaw 45°) keeps only its lower tier, capped with the
-##     red and white facade panels, so the camera never looks through a wall; the far upper tier and roof
-##     land off the track on screen (`footprint`; check_drift V1).
-##   - `spire_mesh`: the centre spire with its hub, the hanging screen cube and the cables to the roof's far
-##     side (its own node: WIDOK Z GÓRY hides it, it would hang over the crossover).
+##   - `spire_mesh`: the centre spire with its hub, the hanging screen cube and the cables to the roof's edge.
 ##   - `crowd`: one MultiMesh of figures on the treads, front rows first, so a tier's cap takes the first N.
 ##   - `dress`: the lit dressing added to the floor's mesh (the actors' material, no extra draw call): the
-##     apron to the stands, the concrete track wall along the loops' offsets (visual only: the drift model
-##     decides walls, critique change 13), tyre stacks on the loops' far sides, the islands' red and white
+##     apron to the stands, the concrete track wall along the loops' offsets (drift_yard.gd makes it
+##     solid), tyre stacks on the loops' far sides, the islands' red and white
 ##     kerbs, the stages and their truss, the inflatable Turbo Tur can, the flame posts.
 ##   - `flame_mesh`, `flame_spots`: the flame jets' shape and where they stand (drift_stadium.gd pools them).
 ##   - `atlas`: the boards' words (drift_tracks.json `boards`, Polish only in the world, the 5×7 pixel font)
@@ -68,11 +63,8 @@ const HUB_R := 7.0
 const HUB_Y := 54.0
 const NEEDLE_Y := 100.0
 const CUBE := Vector2(8.0, 5.0)
-## Towards the iso camera on the floor (yaw 45°); a section whose outward normal is past NEAR_CUT is cut.
-const CAM := Vector2(0.70710678, 0.70710678)
-const NEAR_CUT := 0.35
-## The iso camera's pitch (drift_stadium.gd ISO_PITCH): `occludes` projects along it.
-const ISO_TAN := 0.83910
+## Where the stages' screens and what stands on the track face (yaw 45°).
+const FACE := Vector2(0.70710678, 0.70710678)
 ## The track wall: the loops' radius plus WALL_OFF, WALL_H high; tyre stacks on each loop's far side.
 const WALL_OFF := 8.0
 const WALL_H := 1.15
@@ -83,16 +75,12 @@ const FLAMES_PER_ISLAND := 4
 ## The boards' atlas: a row a board's words (then the screens' lines), ROW_PX high, ATLAS_PX wide.
 const ATLAS_PX := 128
 const ROW_PX := 12
-## The PR 2 review: a board's texel is TEXEL m square (a screen's SCREEN_TEXEL), so each is at least two
-## render pixels in the iso view at High (ISO_PX_M; check_drift V7). A board is as long as its words plus
-## BOARD_MARGIN texels each side, BOARD_GAP m of dark between two; a band is ROW_PX × TEXEL (1.98 m) high.
+## A board's texel is TEXEL m square (a screen's SCREEN_TEXEL). A board is as long as its words plus BOARD_MARGIN
+## texels each side, BOARD_GAP m of dark between two; a band is ROW_PX × TEXEL (1.98 m) high.
 const TEXEL := 0.165
 const SCREEN_TEXEL := 0.155
 const BOARD_MARGIN := 3
 const BOARD_GAP := 0.4
-## The iso view's render pixels a metre at High on the 6.1" phone: 1,170 lines at pixel size 2 over
-## drift_stadium.gd ISO_VIEW (34 m). Low and Medium draw one step coarser (about 11.5).
-const ISO_PX_M := 585.0 / 34.0
 ## The stages' and the cube's screens: their width (m).
 const SCREEN_W := 7.2
 ## The baked light on the unshaded venue.
@@ -102,7 +90,6 @@ const SEAT_RED := Color("#c42a2f")
 const SEAT_WHITE := Color("#e4e0d8")
 const RISER := Color("#4a4646")
 const CONCRETE := Color("#8f8c85")
-const SECTION := Color("#7c7973")
 const GLASS := Color("#2b3746")
 const WINDOW := Color("#ffcf8a")
 const MEMBRANE := Color("#ecebe6")
@@ -157,16 +144,6 @@ static func _n(r: Vector4) -> Vector2:
 	return Vector2(r.z, r.w)
 
 
-## Whether the section between two samples faces the iso camera (cut to its lower tier).
-static func near(a: Vector4, b: Vector4) -> bool:
-	return (_n(a) + _n(b)).normalized().dot(CAM) > NEAR_CUT
-
-
-## Where the iso camera's line of sight through a point meets the ground: the floor point it hides.
-static func footprint(p: Vector3) -> Vector2:
-	return Vector2(p.x, p.z) - CAM * (p.y / ISO_TAN)
-
-
 ## The lower tier's profile (t, y) from the floor up to its last riser's top.
 static func _low_profile() -> PackedVector2Array:
 	var pr := PackedVector2Array([Vector2(0, 0), Vector2(0, FRONT_Y)])
@@ -179,7 +156,7 @@ static func _low_profile() -> PackedVector2Array:
 	return pr
 
 
-## The far sections' profile above the lower tier: the walkway, the hospitality band, the upper tier,
+## The profile above the lower tier: the walkway, the hospitality band, the upper tier,
 ## its back wall.
 static func _up_profile() -> PackedVector2Array:
 	var pr := PackedVector2Array([Vector2(LOW_T, LOW_Y), Vector2(WALK_T, LOW_Y), Vector2(WALK_T, UP_Y0)])
@@ -347,9 +324,9 @@ static func flame_spots(ln: RefCounted) -> Array[Vector3]:
 	return out
 
 
-## The stage's yaw: its screen faces the iso camera.
+## The stages' yaw: their screens face the start and finish (+x, +z).
 static func _stage_yaw() -> float:
-	return atan2(CAM.x, CAM.y)
+	return atan2(FACE.x, FACE.y)
 
 
 # --- the lit dressing (into the floor's mesh) ------------------------------------------------------
@@ -445,8 +422,7 @@ static func _out_normal(wp: PackedVector2Array, i: int) -> Vector2:
 # --- the bowl (the venue's material) ----------------------------------------------------------------
 
 ## `extra` (the glow-up's prints, drift_paddock.gd `prints`) adds faces to the same mesh before it is committed.
-## `whole`: the near stand is built too and the roof has its underside, for the camera inside the bowl (drift_drive.gd).
-static func bowl_mesh(ln: RefCounted, extra := Callable(), whole := false) -> ArrayMesh:
+static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rg := ring()
@@ -456,7 +432,6 @@ static func bowl_mesh(ln: RefCounted, extra := Callable(), whole := false) -> Ar
 	for i in n_rg:
 		var ra := rg[i]
 		var rb := rg[(i + 1) % n_rg]
-		var cut := near(ra, rb) and not whole
 		var nmid := ((_n(ra) + _n(rb)) * 0.5).normalized()
 		# The lower tier: the pitch-side wall with its LED ring, then the rows.
 		for k in low.size() - 1:
@@ -475,17 +450,7 @@ static func bowl_mesh(ln: RefCounted, extra := Callable(), whole := false) -> Ar
 				_face(st, q, nrm, SEAT_WHITE if row % 4 == 3 else SEAT_RED, TREAD)
 			else:
 				_face(st, q, nrm, RISER)
-		if cut:
-			# The near quadrant ends at the lower tier: its back, the facade's red and white panels.
-			var rows := 5
-			for r in rows:
-				var y0 := LOW_Y * r / rows
-				var y1 := LOW_Y * (r + 1) / rows
-				var col: Color = FACADE[(i * 7 + r * 3 + (i * r) % 5) % FACADE.size()]
-				_face(st, [_pt(ra, Vector2(LOW_T, y0)), _pt(rb, Vector2(LOW_T, y0)), _pt(rb, Vector2(LOW_T, y1)), _pt(ra, Vector2(LOW_T, y1))],
-						Vector3(nmid.x, 0, nmid.y), col)
-			continue
-		# The far sections: the walkway, the hospitality band (its LED band, the glass), the upper tier.
+		# Above it: the walkway, the hospitality band (its LED band, the glass), the upper tier.
 		for k in up.size() - 1:
 			var p0 := up[k]
 			var p1 := up[k + 1]
@@ -516,43 +481,23 @@ static func bowl_mesh(ln: RefCounted, extra := Callable(), whole := false) -> Ar
 			var y0 := lerpf(ROOF_Y0, ROOF_Y1, (t0 - ROOF_IN) / (ROOF_OUT - ROOF_IN))
 			var y1 := lerpf(ROOF_Y0, ROOF_Y1, (t1 - ROOF_IN) / (ROOF_OUT - ROOF_IN))
 			_face(st, [_pt(ra, Vector2(t0, y0)), _pt(rb, Vector2(t0, y0)), _pt(rb, Vector2(t1, y1)), _pt(ra, Vector2(t1, y1))], Vector3.UP, band[2], band[3])
-			if whole:
-				_face(st, [_pt(ra, Vector2(t0, y0 - 0.3)), _pt(rb, Vector2(t0, y0 - 0.3)), _pt(rb, Vector2(t1, y1 - 0.3)), _pt(ra, Vector2(t1, y1 - 0.3))], Vector3.DOWN, band[2], band[3])
+			_face(st, [_pt(ra, Vector2(t0, y0 - 0.3)), _pt(rb, Vector2(t0, y0 - 0.3)), _pt(rb, Vector2(t1, y1 - 0.3)), _pt(ra, Vector2(t1, y1 - 0.3))], Vector3.DOWN, band[2], band[3])
 		# The roof's inner fringe, seen from the floor side.
 		_face(st, [_pt(ra, Vector2(ROOF_IN, ROOF_Y0 - 1.5)), _pt(rb, Vector2(ROOF_IN, ROOF_Y0 - 1.5)), _pt(rb, Vector2(ROOF_IN, ROOF_Y0)), _pt(ra, Vector2(ROOF_IN, ROOF_Y0))],
 				Vector3(-nmid.x, 0, -nmid.y), STEEL)
-	# Caps where a far section meets a cut one: the stand's section in concrete.
-	for i in n_rg:
-		if whole:
-			break
-		var prev := near(rg[(i - 1 + n_rg) % n_rg], rg[i])
-		var nxt := near(rg[i], rg[(i + 1) % n_rg])
-		if prev == nxt:
-			continue
-		var r := rg[i]
-		var tng := Vector2(-r.w, r.z)
-		var face := Vector3(tng.x, 0, tng.y) * (-1.0 if prev else 1.0)
-		var poly := PackedVector2Array([Vector2(LOW_T, 0.0)])
-		poly.append_array(up)
-		poly.append(Vector2(up[up.size() - 1].x, 0.0))
-		var tris := Geometry2D.triangulate_polygon(poly)
-		for j in range(0, tris.size(), 3):
-			_tri(st, _pt(r, poly[tris[j]]), _pt(r, poly[tris[j + 1]]), _pt(r, poly[tris[j + 2]]), face, SECTION)
-	# The LED rings: at the pitch-side wall all round, under the upper tier on the far sections.
+	# The LED rings: at the pitch-side wall all round, under the upper tier.
 	var ring0 := PackedVector2Array()
 	var ring_up := PackedVector2Array()
 	var all_on: Array[bool] = []
-	var far_on: Array[bool] = []
 	var inward: Array[Vector2] = []
 	for i in n_rg + 1:
 		ring0.append(_at(rg[i % n_rg], 0.0))
 		ring_up.append(_at(rg[i % n_rg], WALK_T))
 	for i in n_rg:
 		all_on.append(true)
-		far_on.append(whole or not near(rg[i], rg[(i + 1) % n_rg]))
 		inward.append(-((_n(rg[i]) + _n(rg[(i + 1) % n_rg])) * 0.5).normalized())
 	_boards_along(st, ring0, inward, all_on, PITCH_LED_Y, true)
-	_boards_along(st, ring_up, inward, far_on, LOW_Y + 0.05, true)
+	_boards_along(st, ring_up, inward, all_on, LOW_Y + 0.05, true)
 	# The track wall's banners: blocks in each sponsor's colours, as long as its board (words this low
 	# would be under two render pixels a texel, the PR 2 review).
 	var wp := wall_path(ln)
@@ -562,7 +507,7 @@ static func bowl_mesh(ln: RefCounted, extra := Callable(), whole := false) -> Ar
 		wp_in.append(-_out_normal(wp, i) if wp[i].distance_to(wp[i + 1]) > 1e-4 else Vector2.ZERO)
 		wp_on.append(wp[i].distance_to(wp[i + 1]) > 0.05)
 	_boards_along(st, wp, wp_in, wp_on, 0.12, false, WALL_H - 0.1)
-	# The stages' screens: one short word a line, two lines filling the screen, facing the iso camera.
+	# The stages' screens: one short word a line, two lines filling the screen.
 	var yaw := _stage_yaw()
 	var bs := Basis(Vector3.UP, yaw)
 	var fn := bs * Vector3(0, 0, 1)
@@ -746,12 +691,10 @@ static func spire_mesh() -> ArrayMesh:
 		var fn := b * Vector3(0, 0, 1)
 		var foot := Vector3(0, cy - ROW_PX * TEXEL - 0.01, 0) + fn * (CUBE.x * 0.5 + 0.03)
 		_screen(st, foot, b, fn, pair, TEXEL)
-	# The cables from the hub to the roof's inner edge, on the far side only (the near roof is cut).
+	# The cables from the hub to the roof's inner edge.
 	var rg := ring()
 	for i in range(0, rg.size(), 4):
 		var r := rg[i]
-		if _n(r).dot(CAM) > NEAR_CUT - 0.2:
-			continue
 		var end := _pt(r, Vector2(ROOF_IN, ROOF_Y0))
 		var dir := Vector3(end.x, 0, end.z).normalized()
 		var start := dir * HUB_R + Vector3(0, HUB_Y + 3.0, 0)
@@ -800,7 +743,7 @@ static func figure_mesh() -> ArrayMesh:
 
 ## The crowd: `count` figures on the treads, in order of who comes first (the front rows weigh more), so a
 ## tier's cap is the first N (MultiMesh.visible_instance_count). Seeded: the same seats every build.
-static func crowd(count: int, whole := false) -> MultiMesh:
+static func crowd(count: int) -> MultiMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 87_3
 	var rg := ring()
@@ -822,8 +765,6 @@ static func crowd(count: int, whole := false) -> MultiMesh:
 			for i in rg.size():
 				var ra := rg[i]
 				var rb := rg[(i + 1) % rg.size()]
-				if tier == 1 and near(ra, rb) and not whole:
-					continue
 				var a := _at(ra, t)
 				var b := _at(rb, t)
 				var n := int(a.distance_to(b) / 0.85)

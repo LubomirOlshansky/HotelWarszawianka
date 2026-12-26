@@ -619,6 +619,14 @@ func _trees(c: ClosedCourse) -> void:
 	for n: Node in [map, solids, scene]:
 		root.add_child(n)
 	scene.build(c, map, Models.material(), solids)
+	# From above the lens is farther than STREET_SEEN: a run it doesn't draw is a wall nobody sees.
+	for above: bool in [true, false]:
+		scene.seen_from(above)
+		for tree in scene._crowns:
+			_expect(tree.visible == not above, "C3b %s: a crown over the road hides the car from above, or is missing from behind" % c.id)
+		for run in scene._runs:
+			_expect((run.visibility_range_end == 0.0) == above, "C3b %s: the street seen %s is drawn to %.0f m" % [c.id, "from above" if above else "from behind",
+					run.visibility_range_end])
 	var near := c.rail_left[0]
 	var far := near
 	for p: Vector2 in c.rail_left:
@@ -1074,12 +1082,13 @@ func _arm(traffic: Node3D, s: Session, c: ClosedCourse, ghost, me: Session.Entra
 
 class Police extends Node:
 	var gentle := false
+	var off_duty := false
 
 
 ## The town as the race found it (C6): what `_close_town` changes, a search over shut streets and the save.
 func _town(traffic: Node3D, police: Police, wallet: Node, node: int) -> Array:
 	return [_graph.closed.size(), _graph.e_shut.duplicate(), traffic.density_most, traffic.density, traffic.crazy_target,
-			police.gentle, _graph.distances_to(node, INF, false), wallet._save_config().encode_to_text(), wallet._writes]
+			police.gentle or police.off_duty, _graph.distances_to(node, INF, false), wallet._save_config().encode_to_text(), wallet._writes]
 
 
 func _exits() -> void:
@@ -1137,7 +1146,10 @@ func _exits() -> void:
 		a.start()
 		_step(a, func() -> bool: return how == "quit_fade" or a.stage != ClosedRace.Stage.FADE_OUT)
 		if how != "quit_fade":
+			for run: MeshInstance3D in a._scene._runs:
+				_expect((run.visibility_range_end == 0.0) == (a._from_above or a.course.view < 0), "C6 %s: the street is not drawn for the view in use" % how)
 			_expect(_graph.closed.size() == c.shut.size() and traffic.density_most < INF and police.gentle, "C6 %s: the town is not shut" % how)
+			_expect(police.off_duty != c.town, "C6 %s: patrol cars drive into the shut streets" % how)
 			_expect(bus.route == _graph.distances_to(over) and bus.route != open_way, "C6 %s: the bus still goes by the open town's streets" % how)
 		if how != "quit_fade" and how != "quit_set":
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.COUNT)

@@ -133,7 +133,7 @@ const QUALITY := [
 ## to Ultra with a toast (main.gd _govern). Every other level leaves the extras at the engine's
 ## defaults (EXTRA_DEFAULTS).
 ## Bokiem na Narodowym, PR 2 (2026-11-27, drift-narodowy.md 0b.4): the drift stadium's tiers, read by
-## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 / 40 / 24), `drift_crowd`
+## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 a car / 40 / 24 in all), `drift_crowd`
 ## the figures in the stands (1,500 / 900 / 400), `drift_flames` the flame jets' instances (16 / 8 / 4:
 ## two a jet). Missing means High's (DRIFT).
 ## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her

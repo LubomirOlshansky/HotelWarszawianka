@@ -153,7 +153,7 @@ const HANDLING := [["Zwykle", "Arcade"], ["Realnie", "Grounded"]]
 const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
-const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"], ["Mid2", "Mid2"]]
 ## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
 ## at the target, none (the third option is ON_OFF's "Wył." / "Off", added where the row is built, so
 ## the Polish words stay inside the architecture check's band).
@@ -925,8 +925,7 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("bench", 1))
 	perf_row.add_child(bench)
-	# Bokiem na Narodowym's grey box (drift_stadium.gd, critique-drift.md 4): the drift practice on
-	# the stadium floor, so F can hold it on the phone before the quest exists.
+	# Bokiem na Narodowym's practice (drift_stadium.gd) without the quest, to try the car on a phone.
 	var drift := _word_button("BOKIEM", "DRIFT")
 	drift.name = "drift"
 	drift.pressed.connect(func():

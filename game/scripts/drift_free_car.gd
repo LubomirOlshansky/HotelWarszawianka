@@ -59,6 +59,23 @@ func dress(id: String) -> void:
 		_fronts.append(m)
 
 
+## Another livery on the same body: `colours` is {the model's own paint (hex): the new one}. The Bawarka's stripes are
+## the model's, so car.gd's two paints don't change them.
+func wear(colours: Dictionary) -> void:
+	var was := _body_mesh.mesh as ArrayMesh
+	var arrays := was.surface_get_arrays(0)
+	var paint_: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in paint_.size():
+		var to: Variant = colours.get(paint_[i].to_html(false))
+		if to is Color:
+			paint_[i] = Color(to as Color, paint_[i].a)
+	arrays[Mesh.ARRAY_COLOR] = paint_
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, was.surface_get_material(0))
+	_body_mesh.mesh = mesh
+
+
 func _step(dt: float) -> void:
 	if body == null:
 		return

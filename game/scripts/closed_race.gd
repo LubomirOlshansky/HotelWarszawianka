@@ -765,6 +765,7 @@ func _set_grid() -> bool:
 		_cuts = RaceCuts.new()
 	_drop_field()
 	_close_town()
+	_scene.seen_from(_from_above or course.view < 0)
 	_lend(_race_view())
 	session = Session.new()
 	session.lay(course, traffic, _planner, _cuts)
@@ -882,6 +883,8 @@ func _close_town() -> void:
 	if not course.town:
 		_was["patrols"] = traffic.police_target
 		traffic.police_target = 0
+		if police != null and "off_duty" in police:
+			police.off_duty = true
 	if police != null and "gentle" in police:
 		_was["gentle"] = police.gentle
 		police.gentle = true
@@ -936,6 +939,8 @@ func _open_town() -> void:
 	traffic.density_most = _was["most"]
 	if _was.has("patrols"):
 		traffic.police_target = _was["patrols"]
+		if police != null and "off_duty" in police:
+			police.off_duty = false
 		_was.erase("patrols")
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]
