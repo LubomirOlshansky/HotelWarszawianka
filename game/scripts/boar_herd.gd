@@ -14,16 +14,16 @@ enum State { ACT, COME, LEAP, ABOARD }
 
 signal landed(count: int, kind: int)
 
-const LEAP_S := 0.55
+const LEAP_S := 0.4
 const LEAP_H := 1.5
 ## A called boar looks up for HEAR_S, then runs for COME_S at this speed, or this much faster than the truck (m/s).
-const HEAR_S := 0.25
+const HEAR_S := 0.12
 const COME_S := 3.0
-const RUN := 13.0
-const RUN_OVER := 4.0
+const RUN := 20.0
+const RUN_OVER := 7.0
 ## The one that fell over: gets up for this long, then runs this much faster than the others.
-const GET_UP_S := 0.9
-const LATE_RUN := 1.35
+const GET_UP_S := 0.75
+const LATE_RUN := 1.2
 ## Over life size on the ground, as the city's dogs and boars (dziki.gd): grown, young. The young one's mesh is about
 ## YOUNG of the grown one's.
 const SCALE := [1.45, 1.9]

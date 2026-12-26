@@ -31,7 +31,7 @@ const CATCH := 6.0
 const LEVEL := 2.5
 ## Who hears the horn (m), and how long it rests (s).
 const HORN_M := 18.0
-const HORN_REST := 4.0
+const HORN_REST := 2.0
 ## So many landing within so many seconds is worth a shout.
 const COMBO := 3
 const COMBO_S := 2.2
@@ -53,7 +53,7 @@ enum Stage { NONE, READY, GO, LAST, RESULT }
 
 var stage := Stage.NONE
 var herd: Herd
-var seconds := 30.0
+var seconds := 25.0
 var left := 0.0
 ## The most caught in one try since the game was opened.
 var best := 0
