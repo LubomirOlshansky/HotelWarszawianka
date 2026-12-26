@@ -24,6 +24,21 @@ triangles; a ground block in each sector passes the 10000 limit and is cut in fo
 2026-12-25: s_0_3 recorded in bytes only, 1636714 -> 1816204: the wheel tracks and gutters cut to the
 asphalt (24 Dec review) have more triangles there.
 
+2026-12-27, the squares' ground, batch 3 (a cloud bake of the joined branch), nodes/pieces/bytes: parked cars,
+trees, garden and yard surfaces of fifteen places, in batches cut by 256 m cells. All 120 sectors together go
+8356 -> 8557 nodes and 6494 -> 6677 pieces, 249.7 -> 259.3 MB. Over 10 %:
+  s_-1_-2 108/88/3810578 -> 109/89/4202644
+  s_-1_-3 86/66/2597534 -> 93/73/2842923
+  s_-2_-2 91/74/3330387 -> 99/82/3383028
+  s_-2_0 103/84/9391019 -> 114/92/9978564
+  s_-2_1 101/81/4247312 -> 114/93/4458478
+  s_-5_-6 44/31/731464 -> 46/32/828687
+  s_-7_0 39/27/266748 -> 45/32/278124
+  s_3_-1 81/62/2538673 -> 88/69/2867537
+  s_3_0 52/41/1675797 -> 58/47/1895002
+  s_4_-1 33/24/505287 -> 35/26/643125
+  s_4_0 40/29/619792 -> 45/33/722077
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the

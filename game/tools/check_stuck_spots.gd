@@ -112,7 +112,8 @@ extends SceneTree
 ## collider, 1.7 m of invisible wall braided along the median for ~300 m. Fixed: a barrier drawn
 ## under 0.3 m is not solid, like the stop platforms (city_barriers.gd BARRIER_SOLID_MIN). The five
 ## spots drive along and across the median; all fail on the old map (a sweep of 120 lines along
-## and across it: 47 failed before, none on the median after).
+## and across it: 47 failed before, none on the median after). Since 2026-12-26 trees stand down the
+## middle of the median, so the three lines along it run 3 m beside the trunks.
 ##
 ## F's recording of build 21 (2026-12-20): near Plac Zamkowy the car drove into a house and sat in it.
 ## The three houses at (-740, -1385..-1405) stand over the W-Z tunnel, 10 m down there; the bake opened
@@ -194,10 +195,10 @@ const SPOTS := [
 	[1322.0, 676.2, 107.0, 8.0, 5.0, 0.6, "Port Czerniakowski footbridge east, the boulevard's cycle path over the mouth to Majami Wawa"],
 	[1394.0, 698.4, 287.0, 8.0, 5.0, 0.5, "Port Czerniakowski footbridge west, from the spit onto the deck"],
 	[1298.0, 674.0, 20.0, 7.0, 2.0, 0.6, "Port Czerniakowski footbridge, north out of the car park over the old site fence onto the cycle path"],
-	[-1373.0, 290.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median by the Palace, south along the planting beds"],
+	[-1375.8, 291.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median by the Palace, south along the planting beds"],
 	[-1368.0, 305.0, 170.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median, south, drifting 10° towards the west carriageway"],
-	[-1341.0, 380.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median south, by the Palace's west terrace"],
-	[-1331.0, 410.0, -20.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median north from the Złota crossing (F's screenshot)"],
+	[-1338.2, 379.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median south, by the Palace's west terrace"],
+	[-1333.8, 411.0, -20.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median north from the Złota crossing (F's screenshot)"],
 	[-1362.0, 350.0, 130.0, 8.0, 3.0, 0.8, "PT-47 Emilii Plater, across the median from the west carriageway to the east"],
 	[-511.0, -1451.0, 235.0, 9.0, 1.5, 0.6, "Grodzka's ramp by the Royal Castle, west up the bend past Pałac pod Blachą", 235.0],
 	[-525.0, -1443.0, 250.0, 9.0, 1.5, 0.6, "Grodzka's ramp by the Royal Castle, west up the climb", 250.0],

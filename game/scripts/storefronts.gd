@@ -1233,14 +1233,15 @@ func _physics_process(_dt: float) -> void:
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	var ex: Array[RID] = []
-	for k in 5:
+	for k in 8:
 		q.exclude = ex
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			return {}
 		var col: Object = hit["collider"]
 		var par := (col as Node).get_parent() if col is Node else null
-		if col is StaticBody3D and par != null and (str(par.name).begins_with("s_") or par == map):
+		var car := col is Node and str((col as Node).name).begins_with("Solid_parked")
+		if col is StaticBody3D and not car and par != null and (str(par.name).begins_with("s_") or par == map):
 			var n: Vector3 = hit["normal"]
 			n.y = 0.0
 			if n.length() < 0.5:

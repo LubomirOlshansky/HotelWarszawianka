@@ -3107,8 +3107,8 @@
       "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 219 m from the stadium's centre, 67 m; the bake had mesh_panel)"
     ],
     "barrier:fence:1328:-728": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (196 m from the stadium's centre, 39 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (196 m from the stadium's centre, 39 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1346:-912": [
       "stadium_fence",
@@ -3131,12 +3131,12 @@
       "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 207 m from the stadium's centre, 286 m; the bake had mesh_panel)"
     ],
     "barrier:fence:1442:-440": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 10 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 10 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1446:-778": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (177 m from the stadium's centre, 156 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (177 m from the stadium's centre, 156 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:144:578": [
       "removed",
@@ -3155,20 +3155,20 @@
       "street pass stadion-narodowy: the kerb railing on the north side of Al. Poniatowskiego (OSM fence_type railing): grey galvanised posts, top rail and upright bars about 1.1 m at the kerb, not black bars on a foot (https://www.mapillary.com/app/?pKey=985107153987273, 2026-04-22)"
     ],
     "barrier:fence:1568:-752": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 74 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 74 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1584:-450": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (186 m from the stadium's centre, 2 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (186 m from the stadium's centre, 2 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1598:-462": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (185 m from the stadium's centre, 1 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (185 m from the stadium's centre, 1 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1606:-472": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (184 m from the stadium's centre, 1 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (184 m from the stadium's centre, 1 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:160:548": [
       "removed",
@@ -3179,24 +3179,24 @@
       "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 225 m from the stadium's centre, 59 m; the bake had mesh_panel)"
     ],
     "barrier:fence:1610:-710": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (166 m from the stadium's centre, 18 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (166 m from the stadium's centre, 18 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1632:-818": [
       "stadium_fence",
       "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 260 m from the stadium's centre, 235 m; the bake had mesh_panel)"
     ],
     "barrier:fence:1638:-514": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (181 m from the stadium's centre, 2 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (181 m from the stadium's centre, 2 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1640:-654": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (167 m from the stadium's centre, 50 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (167 m from the stadium's centre, 50 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1652:-580": [
-      "ball_net",
-      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (174 m from the stadium's centre, 69 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+      "low_wall",
+      "2026-12-26: one of the stadium's 6.2 m fences on the podium's edge (174 m from the stadium's centre, 69 m), drawn since as the low wall it is (tools/narodowy_ground.py EDGE_H); was a tall net"
     ],
     "barrier:fence:1686:-450": [
       "stadium_fence",

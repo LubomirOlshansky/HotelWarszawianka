@@ -69,7 +69,7 @@ const KNOWN := {
 	"arkadia_screen": {"float": 1},  # the screen hangs on the tower's box (landmarks/skyline.gd), off the ground by design
 	"dtc_screen": {"float": 1},  # the screen hangs on Wars's curtain wall over the shop floor (landmarks/centre.gd), off the ground by design
 	"spire_motion": {"float": 271},  # 2026-11-15: the night lines and LED band lie on the tower's glass (landmarks.gd), not on this mesh
-	"street_details": {"zfight": 7091, "float": 7},
+	"street_details": {"zfight": 7510, "float": 12},  # 2026-12-27: 12 more cafe sets and 37 planters by the Palace and on Zlota (marszalkowska_ground.py), the same coplanar faces
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
 	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
@@ -97,6 +97,7 @@ const KNOWN := {
 	# flat stub omits, and Zgoda 12's balconies, which hang on the map's house.
 	"music_garden": {"zfight": 64, "float": 594},
 	"museum_strip": {"zfight": 35},
+	"palace_fountains": {"float": 49},  # 2026-12-26: foam and jets that stand on map_builder.gd's water, which the stub map has not
 	"palace_forecourt": {"zfight": 22, "float": 92},
 	"skatepark": {"zfight": 46, "float": 92},
 	"port_jetty": {"zfight": 32},  # 2026-12-24: the ends of the canvases on the moored boats

@@ -132,6 +132,9 @@ def apply_point_fixes(out, dry=False):
     parked = [row for area in areas for row in area.get("parked", [])]
     fixtures = [value for row in lamps for value in row]
     authored_parking = [value for row in parked for value in row[:2]]
+    authored_parking.extend(value for row in out.get("marszalkowska_cars", []) for value in row)
+    # Bays a street's own ground pass adds after this one keep their mark (tools/nowy_swiat_ground.py).
+    authored_parking += [value for at in out.get("nowy_swiat_cars", []) for value in at]
     notes = []
     notes += _authored_paths_and_colours(out, areas, dry)
     for key, stride, additions in (("lamps", 2, lamps), ("parked", 4, parked)):
