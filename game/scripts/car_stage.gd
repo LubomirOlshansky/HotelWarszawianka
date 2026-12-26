@@ -224,6 +224,7 @@ func _build_room() -> void:
 	var key := DirectionalLight3D.new()
 	key.light_color = Color("#ffe2c2")
 	key.light_energy = 2.7
+	key.light_specular = 0.25  # the side turned to it keeps its paint
 	key.shadow_enabled = false
 	world.add_child(key)
 	key.rotation = Vector3(deg_to_rad(-42.0), deg_to_rad(38.0), 0.0)
