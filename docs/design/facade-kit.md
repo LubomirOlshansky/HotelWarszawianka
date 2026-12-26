@@ -164,6 +164,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_french_balcony(u, y, h, hw, frame, rail, glass, trim := none)` | a glazed door from the floor with a flat iron rail across it: two rails, three uprights | 18 (20 with the surround) |
 | `kit_french_balcony_glass(u, y, h, hw, frame, rail, glass, guard := PAL_GLASS_PALE, trim := none)` | a contemporary projecting glass-and-steel French balcony: 2-leaf casement in a reveal, 0.34 m steel shoe bar, pale glass guard with side glass returns, four brushed-steel horizontal rails and three vertical posts (Nowowiejska 37A Internat, 2026-12-20) | 38 (40 with the surround) |
 | `kit_oriel(u, y0, y1, hw, wall, frame, glass, floor := 3.0, depth := 0.9)` | an oriel (wykusz): one box out of the face with a window on its front on every floor | 12 + 8 a floor |
+| `kit_bowed_oriel(u, y0, y1, hw, depth, wall, frame, bars, first, last)` | one storey of a bowed oriel (Poznańska). Three casements follow the shallow curve between two stone returns. The first and last storey close the underside and crown. | 28 to 52 a floor, plus 4 per cap |
 | `kit_gateway(u, y, h, hw, trim, arched := true)` | a gateway (brama): the dark passage in a surround band, round-headed when `arched` | 4 square, 12 arched |
 | `kit_arcade(u0, u1, y0, y1, n, pier, wall, glass, arched := false, lights := true)` | `n` openings with a shaded back, panes, piers and a lintel. `arched` draws curved heads. Set `lights` false to keep the panes dark at night | 4 + 4 an opening (6 arched) |
 | `kit_open_arcade(u0, u1, y0, y1, n, depth, pier_w, pier, back, trim := none, rusticated := false, warm_night := true)` | a deep 3D open round-arched arcade: real 3D piers, spandrel fascia, curved arch corners, recessed back wall with dark door niches, optional ashlar rustication and warm night vault glow (`M_PAVILION`) | 14 + 26 an opening |
@@ -338,7 +339,7 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 `kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
 (the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
 socialist realism, panel block, a curtain wall on its side) that use every part and style once
-(4585 triangles, budget 5600). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+(6633 triangles, budget 6650). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```

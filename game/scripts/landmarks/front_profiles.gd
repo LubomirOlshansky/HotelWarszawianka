@@ -53,6 +53,8 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		return false
 	if profile.has("wall"):
 		look = look.merged({"wall": Color(profile["wall"])}, true)
+	if profile.has("night") or look.has("night"):
+		kit_night(str(profile.get("night", look.get("night", "flats_warm"))), top - g)
 	var wall: Color = look["wall"]
 	_mode = M_STONE
 	var bottom := foot if bridged else foot - 0.4
@@ -66,7 +68,7 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_wall(_o, end, bottom, top, _b, wall)
 		var yard: Array = profile.get("yard", [])
 		if not yard.is_empty():
-			_fp_yard(width * float(yard[0]), width * float(yard[1]), first, top, look)
+			_fp_yard(width * float(yard[0]), width * float(yard[1]), first, top, look, yard.size() > 2 and bool(yard[2]))
 		return true
 	var upper := g + float(look.get("upper_glass", INF))
 	if style not in ["", "blank"] and top > upper + 1.0:
@@ -103,6 +105,15 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	for k in floors:
 		_fp_storey(width, first + k * floor_h, floor_h, top, k, floors, cols, look, profile)
 	_wall(_o, end, minf(first + floors * floor_h, top), top, _b, wall)
+	if profile.has("stair") and top > first + 1.0:
+		var stair: Array = profile["stair"]
+		var u := width * float(stair[0])
+		var half := minf(float(stair[1]), minf(u, width - u) - 0.12)
+		if half >= 0.15:
+			kit_stair_strip(u, first + 0.2, top - 0.36, half, look["frame"], PAL_GLASS_STEEL, floor_h, true)
+	if profile.has("rustication") and not bridged:
+		var spec: Array = profile["rustication"]
+		kit_bands(0.05, width - 0.05, g, minf(g + float(spec[1]), minf(first, top)), float(spec[0]), base)
 	_mf_trimmings(width, g, top, look, bridged)
 	if not gate.is_empty():
 		kit_gateway(width * 0.5, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
@@ -113,15 +124,21 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	return true
 
 
-func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary) -> void:
+func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary, bare: bool) -> void:
 	var cols := maxi(1, roundi((end - start) / 2.95))
 	var floor_h := float(look["floor"])
 	for level in maxi(0, floori((top - first - 2.41) / floor_h) + 1):
 		var y := first + 0.66 + level * floor_h
 		for i in cols:
 			var u := lerpf(start, end, (i + 0.5) / cols)
+			if bare:
+				kit_panes([u], [y], 0.84, 1.32, PAL_GLASS_DARK)
+				continue
 			_kquad(u - 0.45, u + 0.45, y, y + 1.32, 0.035, look["frame"])
-			_kquad(u - 0.38, u + 0.38, y + 0.07, y + 1.25, 0.07, PAL_GLASS_DARK, M_GLASS)
+			if look.has("night"):
+				kit_panes([u], [y + 0.07], 0.76, 1.18, PAL_GLASS_DARK, 0.07)
+			else:
+				_kquad(u - 0.38, u + 0.38, y + 0.07, y + 1.25, 0.07, PAL_GLASS_DARK, M_GLASS)
 
 
 func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floors: int, cols: Array,
@@ -161,17 +178,25 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 	var course := float(profile.get("course_depth", 0.0))
 	if course > 0.0:
 		kit_ledge(0.0, width, y + 0.18, 0.18, look.get("course", wall.lightened(0.12)), v + course)
+	var stair: Array = profile.get("stair", [])
+	var window_half := float((look.get("win", [0.8]) as Array)[0])
 	for i in cols.size():
 		var u := float(cols[i])
+		if not stair.is_empty() and absf(width * float(stair[0]) - u) < float(stair[1]) + window_half + 0.18:
+			continue
 		if runs.any(func(run): return u >= run[0].x - 0.65 and u <= run[0].y + 0.65):
 			continue
 		if floor_i == 0 and look.has("gate") and absf(u - width * 0.5) < float(look["gate"][0]) + 0.75:
 			continue
 		var face := v + (0.09 if panel else 0.0)
+		var bowed := false
 		for bay: Dictionary in profile.get("bays", []):
 			var span := _fp_span(width, bay)
 			if u > span.x + 0.3 and u < span.y - 0.3 and _fp_interval(bay, floor_i, floors):
 				face = v + float(bay["depth"])
+				bowed = bool(bay.get("bowed", false))
+		if bowed:
+			continue
 		kit_face(face)
 		var space := minf(u, width - u) - 0.15
 		for neighbor in [i - 1, i + 1]:
@@ -188,7 +213,10 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 		var depth := float(stack.get("depth", 1.05))
 		var col := Color(stack.get("color", look["accent"]))
 		var slab := Color(stack.get("slab", wall.darkened(0.12)))
-		kit_balcony_run(span.x, span.y, y + 0.15, look["rail"], col, slab, depth)
+		if stack.get("curved", false):
+			kit_curved_balcony_run((span.x + span.y) * 0.5, y + 0.15, (span.y - span.x) * 0.5, depth, col, slab)
+		else:
+			kit_balcony_run(span.x, span.y, y + 0.15, look["rail"], col, slab, depth)
 		_mf_low_rail(span.x, span.y, y + 0.15, _g, depth)
 	kit_face(0.0)
 
@@ -322,6 +350,11 @@ func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, 
 	var depth := float(row["depth"])
 	var last := not _fp_interval(row, k + 1, floors) or k == floors - 1
 	var high := top if k == floors - 1 else y + h
+	var first := k == 0 or not _fp_interval(row, k - 1, floors)
+	if row.get("bowed", false):
+		kit_bowed_oriel((span.x + span.y) * 0.5, y, high, (span.y - span.x) * 0.5, depth,
+				wall, look["frame"], look["bars"], first, last)
+		return
 	var base: bool = k == 0 and row.get("base", false)
 	var low := _g - 0.4 if base else y
 	_wall(_w(span.x, 0), _w(span.x, depth), low, high, -_a, wall)
@@ -334,7 +367,7 @@ func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, 
 		kit_face(0.0)
 	if last:
 		_fp_deck(span.x, span.y, 0.0, depth, high, look["roof"], Vector3.UP)
-	if not base and (not _fp_interval(row, k - 1, floors) or k == 0):
+	if not base and first:
 		_fp_deck(span.x, span.y, 0.0, depth, y, wall, Vector3.DOWN)
 	if row.get("balcony", false):
 		kit_face(depth)

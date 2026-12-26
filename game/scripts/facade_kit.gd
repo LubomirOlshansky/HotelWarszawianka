@@ -3049,6 +3049,43 @@ func kit_oriel(u: float, y0: float, y1: float, hw: float, wall: Color, frame: Co
 	_face = keep
 
 
+## One storey of a shallow bowed oriel. Three window faces follow the curve, with stone returns
+## at the wall. Consecutive storeys share the outline. Only the ends of the stack need caps.
+func kit_bowed_oriel(u: float, y0: float, y1: float, hw: float, depth: float, wall: Color,
+		frame: Color, bars: Bars, first: bool, last: bool) -> void:
+	var origin := _o
+	var along := _a
+	var out := _b
+	var face := _face
+	var span := _front_w
+	var flat := _flat
+	var warm := _flat_warm
+	var ring := PackedVector2Array()
+	for i in 6:
+		var angle := i * PI / 5.0
+		ring.append(_w(u - cos(angle) * hw, face + sin(angle) * depth))
+	if first:
+		_soffit(ring, y0, wall)
+	if last:
+		_cap(ring, y1, wall)
+	for i in ring.size() - 1:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var normal := _out(ring, a, b)
+		_wall(a, b, y0, y1, normal, wall)
+		if i > 0 and i < ring.size() - 2:
+			var width := kit_front_out(a, b, normal)
+			kit_casement(width * 0.5, y0 + 0.76, minf(1.8, y1 - y0 - 1.17),
+					width * 0.38, frame, PAL_GLASS_DARK, bars, false)
+	_o = origin
+	_a = along
+	_b = out
+	_face = face
+	_front_w = span
+	_flat = flat
+	_flat_warm = warm
+
+
 ## A gateway (brama) at u from the pavement at y (absolute), `h` tall to its head or springing
 ## and 2 * `hw` wide: the dark passage, a surround band 0.3 wide in `trim`, and when `arched` a
 ## round head on both, in `parts` straight pieces. 4 triangles square, 12 arched.
@@ -4657,9 +4694,10 @@ func kit_sampler() -> void:
 	kit_face(1.8)
 	kit_open_arcade(0.5, 13.5, g, g + 5.2, 3, 1.8, 1.0, PAL_CREAM_STONE, PAL_SANDSTONE, PAL_WHITE_STONE, true, true)
 	kit_face(0.0)
-	# The tenement's west return: a tall lit display with a door leaf.
+	# The tenement's west return: a tall lit display under a bowed bay.
 	kit_front(Vector2(x0 + 90.0, z0 - 10.0), Vector2(x0 + 90.0, z0))
 	kit_display_window(5.0, g + 0.22, g + 3.7, 1.22, PAL_IRON, glass, true, true)
+	kit_bowed_oriel(5.0, g + 4.5, g + 7.9, 1.42, 0.68, PAL_CREAM_STONE, PAL_OAK, Bars.TEE, true, true)
 	kit_front(Vector2(x0 + 133.0, z0), Vector2(x0 + 139.0, z0))
 	kit_open_portal(3.0, g, g + 2.81, g + 4.76, 1.45, 2.66, 1.16,
 			PAL_SANDSTONE, PAL_CREAM_STONE, true)

@@ -20,6 +20,7 @@ extends SceneTree
 ## (two models of one building) beyond DRESSES_BLOCK and NESTED (2026-11-26).
 ## Prints a line per site, then `check_sites: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_sites.gd
+## `--index=PATH` checks a sector split made in a scratch directory.
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Mdm := preload("res://scripts/landmarks/mdm.gd")
@@ -31,6 +32,12 @@ const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
 const MIN_BASELINE_KEYS := 1000
+## The mapped parts surveyed for the western Nowogrodzka street set, including its court wings.
+const WESTERN_FRONT_PARTS := [
+	12634, 9184, 9185, 9183, 9187, 12635, 9182, 12870,
+	8165, 8072, 8106, 8101, 8119, 8108, 8060, 8073, 8099, 8100, 8103, 8104, 8012,
+	1526, 1518, 1522, 1519, 1524, 8023, 8025, 1534, 1539, 1527,
+]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
@@ -258,6 +265,7 @@ const DENY := ["sofitel", "victoria"]
 const MAX_LINE := 70
 
 var problems: Array[String] = []
+var sector_index: Dictionary = {}
 
 
 ## A stand-in for the city's building surface: keeps what the landmark emits.
@@ -297,6 +305,22 @@ func _initialize() -> void:
 	map._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / map.ROOF_CELL)
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
 	var marks = Landmarks.new(map, data)
+	var index_path := "res://map/index.json"
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--index="):
+			index_path = arg.trim_prefix("--index=")
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_path)) if FileAccess.file_exists(index_path) else null
+	if index is Dictionary:
+		sector_index = index
+	elif index_path != "res://map/index.json":
+		problems.append("cannot read the requested sector index")
+	var streamed: Variant = null
+	if not sector_index.is_empty():
+		var parts := {"buildings": sector_index.get("site_parts", []), "steps": sector_index.get("steps_wide", []),
+				"kladka": sector_index.get("kladka", {})}
+		for k: String in ["landmarks", "towers", "areas", "platforms"]:
+			parts[k] = sector_index.get(k, [])
+		streamed = Landmarks.new(map, parts)
 	_check_zones(marks, data)
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
@@ -307,7 +331,8 @@ func _initialize() -> void:
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
-	_check_twin_starts(marks, data, map)
+	_check_twin_starts(marks, data, streamed)
+	_check_western_fronts(marks, data, streamed, map)
 	_check_roof_props(marks, data, map)
 	_check_baseline(marks)
 	_check_address_anchors(marks)
@@ -933,16 +958,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-1068.65, 613.65): "wsa", Vector2(-1068.36, 610.33): "wsa",
 		Vector2(-1049.25, 574.65): "hoserow", Vector2(-1050.49, 575.32): "hoserow",
 		Vector2(-1215.30, 695.55): "wcc", Vector2(-1212.22, 696.13): "wcc",
+		Vector2(-1040.2, 600.25): "sf_nowogrodzka_zachod_9182",
+		Vector2(-1058.9, 641.7): "sf_nowogrodzka_zachod_12635",
+		Vector2(-1180.4, 693.7): "sf_nowogrodzka_zachod_1526",
+		Vector2(-1220.65, 667.1): "sf_nowogrodzka_zachod_1522",
 	}
 	for at: Vector2 in row78_centres:
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
 				or _host_at(marks, at, {}).get("key") != row78_centres[at]:
 			problems.append("%s: its LoD2 run or OSM shell at %s would stay" % [row78_centres[at], at])
-	# Keep the tenement behind Hoserów, the Pankiewicza south range and WCC's lower neighbours.
-	for at: Vector2 in [Vector2(-1040.2, 600.25), Vector2(-1058.9, 641.7),
-			Vector2(-1180.4, 693.7), Vector2(-1200.05, 680.25), Vector2(-1220.65, 667.1)]:
-		if marks.replaces(at):
-			problems.append("Row 78: the neighbouring LoD2 run at %s would be dropped" % at)
+	# A low wing behind WCC still uses LoD2.
+	if marks.replaces(Vector2(-1200.05, 680.25)):
+		problems.append("Row 78: the neighbouring LoD2 run behind WCC would be dropped")
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["pf_b12808", "blk_1027411715", "blk_32132422"]):
 		problems.append("Row 78: a superseded frontage or street block is still registered")
@@ -1387,13 +1414,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-926.05, 717.43), Vector2(-926.4, 721.6), Vector2(-937.45, 716.28), Vector2(-938.8, 718.2)],
 		"cst": [Vector2(-1023.7, 681.5), Vector2(-1022.18, 678.93),
 			Vector2(-1021.40, 726.70), Vector2(-1020.6, 725.7), Vector2(-1038.0, 699.6)],
+		"sf_nowogrodzka_zachod_12635": [Vector2(-1058.91, 641.70)],
+		"sf_nowogrodzka_zachod_1539": [Vector2(-936.54, 743.81)],
+		"sf_nowogrodzka_zachod_1534": [Vector2(-959.29, 746.00)],
 	}
 	for key: String in row62_parts:
 		for at: Vector2 in row62_parts[key]:
 			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: does not replace its run or outline at %s" % [key, at])
-	for at: Vector2 in [Vector2(-1058.91, 641.70),
-			Vector2(-936.54, 743.81), Vector2(-959.29, 746.00), Vector2(-972, 726), Vector2(-978.09, 726.97),
+	for at: Vector2 in [Vector2(-972, 726), Vector2(-978.09, 726.97),
 			Vector2(-1006.23, 744.79), Vector2(-991, 727)]:
 		if marks.replaces(at):
 			problems.append("Nowogrodzka 45/47: the neighbour at %s would be dropped" % at)
@@ -3327,15 +3356,7 @@ func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
 ## finds its houses by their first point took the first and left the other standing inside its own model.
 ## Every house that starts where one of florianska.gd's does is replaced, by the sites the streamed city finds
 ## in the sector index too when the derived index is here.
-func _check_twin_starts(marks, data: Dictionary, map: Node3D) -> void:
-	var index_text := FileAccess.get_file_as_string("res://map/index.json")
-	var index: Variant = JSON.parse_string(index_text) if index_text != "" else null
-	var streamed: Variant = null
-	if index is Dictionary:  # the same selection as map_builder.gd `setup_streamed`
-		var parts := {"buildings": index.get("site_parts", []), "steps": index.get("steps_wide", []), "kladka": index.get("kladka", {})}
-		for k: String in ["landmarks", "towers", "areas", "platforms"]:
-			parts[k] = index.get(k, [])
-		streamed = Landmarks.new(map, parts)
+func _check_twin_starts(marks, data: Dictionary, streamed: Variant) -> void:
 	var n := 0
 	var twins := 0
 	for key: String in Florianska.FK_SITES:
@@ -3356,7 +3377,43 @@ func _check_twin_starts(marks, data: Dictionary, map: Node3D) -> void:
 					problems.append("%s: the house at %s is left standing in the streamed city (bake_sectors.py SITE_AREAS)" % [key, c])
 			n += here
 			twins += 1 if here > 1 else 0
-	print("florianska: %d mapped houses replaced, %d starts shared by two%s" % [n, twins, "" if index is Dictionary else " (no sector index here)"])
+	print("florianska: %d mapped houses replaced, %d starts shared by two%s" % [n, twins, "" if streamed != null else " (no sector index here)"])
+
+
+## The surveyed footprints are replaced in the full map and the split. The model's car walls
+## follow the individual wings, including where one mapped footprint encloses an open court.
+func _check_western_fronts(marks, data: Dictionary, streamed: Variant, map: Fakes.BuilderMap) -> void:
+	var prefix := "sf_nowogrodzka_zachod_"
+	var model = marks if streamed == null else streamed
+	var covered := 0
+	for i: int in WESTERN_FRONT_PARTS:
+		var part: Dictionary = data["buildings"][i]
+		var at := _centre(part["p"])
+		var host := _host_at(model, at, {})
+		if model.keeps_building(part) or not str(host.get("key", "")).begins_with(prefix):
+			problems.append("nowogrodzka_zachod: mapped part %d is missing from the set's zones" % i)
+		else:
+			covered += 1
+	var count := 0
+	var edges := 0
+	for site: Dictionary in model.sites:
+		var key := str(site["key"])
+		if not key.begins_with(prefix):
+			continue
+		count += 1
+		var walls0 := map._wall_faces.size()
+		var recorder := Recorder.new()
+		model.build(recorder, Rect2(), key)
+		var part_edges := 0
+		for part: Dictionary in site["parts"]:
+			var outline: PackedVector2Array = model._mf_outline(part, site["look"])
+			part_edges += outline.size()
+		var walls := (map._wall_faces.size() - walls0) / 6
+		if walls < part_edges or recorder.pos.is_empty():
+			problems.append("%s: missing geometry or car walls (%d walls for %d edges)" % [key, walls, part_edges])
+		edges += part_edges
+	print("nowogrodzka_zachod: %d whole houses, %d mapped parts, %d wall edges (%s)" % [
+		count, covered, edges, "runtime" if streamed == null else "streamed"])
 
 
 ## Whether a landmark swallows the ordinary house at `at`. A street-fronts house standing there itself
@@ -3377,11 +3434,8 @@ func _check_boats(marks, data: Dictionary) -> void:
 	# from centrum.json: a boat missing there stays a building in the river on the phone (the sauna,
 	# 2026-12-10). Checked when the derived index is here (setup_map).
 	var parts := {}
-	var index_text := FileAccess.get_file_as_string("res://map/index.json")
-	var index: Variant = JSON.parse_string(index_text) if index_text != "" else null
-	if index is Dictionary:
-		for part: Dictionary in (index as Dictionary).get("site_parts", []):
-			parts[str(_centre(part["p"]))] = true
+	for part: Dictionary in sector_index.get("site_parts", []):
+		parts[str(_centre(part["p"]))] = true
 	var n := 0
 	for bld: Dictionary in data.get("buildings", []):
 		var kind := str(bld.get("kind", ""))
@@ -3390,7 +3444,7 @@ func _check_boats(marks, data: Dictionary) -> void:
 			continue
 		n += 1
 		var c := _centre(bld["p"])
-		if index is Dictionary and not parts.has(str(c)):
+		if not sector_index.is_empty() and not parts.has(str(c)):
 			problems.append("boats: %s at %s is missing from index.json site_parts (bake_sectors.py SITE_KINDS / SITE_BUILDING_NAMES)" % [name, c])
 		var host := _host_at(marks, c, {})
 		if host.is_empty() or not marks.replaces(c):

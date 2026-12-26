@@ -2,6 +2,7 @@
 """One street set of the street-fronts pipeline: its data file and its street photos.
 
     python3 -I tools/front_set.py init --set=NAME --rows=5,32 [--needs=build/fronts/needs.json]
+    python3 -I tools/front_set.py init --set=NAME --houses=ID,ID,...
     python3 -I tools/front_set.py photos --set=NAME [--max=60] [--dry-run]
     python3 -I tools/front_set.py brief --set=NAME
     python3 -I tools/front_set.py read --set=NAME --looks=FILE
@@ -12,7 +13,9 @@
 init    writes game/data/street_fronts/NAME.json: one house a line, each with the mapped parts it
         covers (outline `p`, height `h`, foot `mh`, copied from game/map/centrum.json so both city
         paths find them) and a starting `look` from its house-type zone, `"read": false`. The rows
-        are front_needs.py ranks (run tools/front_needs.py first). A file that exists is refused.
+        are front_needs.py ranks (run tools/front_needs.py first). --houses instead takes exact
+        zero-based centrum.json building indexes, including claimed houses and yard parts.
+        A file that exists is refused.
 photos  one Google Street View image per 25 m of each street wall (the walls front_needs.py found
         facing a road), from a point 14 m out in front of it, aimed at the wall; saved by
         tools/streetview_fetch.py under refs/fronts-NAME/ (gitignored, never committed). --max caps
@@ -110,15 +113,19 @@ def cmd_init(args: dict) -> int:
     path = set_path(args.get("set", ""))
     if path.exists():
         sys.exit("front_set: %s exists; edit it, or remove it on purpose first" % path.relative_to(ROOT))
-    needs = json.loads(Path(args.get("needs") or ROOT / "build" / "fronts" / "needs.json").read_text())
-    ranks = {int(r) for r in args.get("rows", "").split(",") if r}
+    if ("houses" in args) == ("rows" in args):
+        sys.exit("front_set: specify exactly one of --rows or --houses")
     data = json.loads(MAP.read_text())
     ht = json.loads(TYPES.read_text())
     zones = {z["id"]: z for z in ht["zones"]}
+    if "houses" in args:
+        rows = selected_rows(args["houses"], data, ht["zones"])
+    else:
+        needs = json.loads(Path(args.get("needs") or ROOT / "build" / "fronts" / "needs.json").read_text())
+        ranks = {int(r) for r in args["rows"].split(",") if r}
+        rows = [row for row in needs["rows"] if row["rank"] in ranks]
     houses = []
-    for row in needs["rows"]:
-        if row["rank"] not in ranks:
-            continue
+    for row in rows:
         if row["how"] != "fronts":
             print("front_set: row %d is a one-off building (modelling queue), skipped" % row["rank"])
             continue
@@ -132,12 +139,47 @@ def cmd_init(args: dict) -> int:
                     "parts": [{"p": b["p"], "h": b["h"], "mh": b.get("mh", 0.0)}],
                     "look": start_look(row["zone"], walls, ht["types"], zones)})
     if not houses:
-        sys.exit("front_set: no housing rows among %s" % sorted(ranks))
+        sys.exit("front_set: no housing rows selected")
     OUT.mkdir(parents=True, exist_ok=True)
     write_set(path, {"set": path.stem, "about": "Street fronts read from photos (docs/design/street-fronts.md).",
             "houses": houses})
     print("front_set: %s, %d houses" % (path.relative_to(ROOT), len(houses)))
     return 0
+
+
+def selected_rows(value: str, data: dict, zones: list) -> list:
+    """Read street walls for explicit map parts, independent of site and lane claims."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from front_needs import PolyIndex, ring, road_lookup, street_walls
+
+    buildings = data["buildings"]
+    try:
+        indexes = list(dict.fromkeys(int(i) for i in value.split(",")))
+    except ValueError:
+        sys.exit("front_set: --houses must be a comma-separated list of building indexes")
+    for i in indexes:
+        if not 0 <= i < len(buildings) or len(buildings[i]["p"]) < 6:
+            sys.exit("front_set: invalid building index %d" % i)
+
+    tall = PolyIndex()
+    for i, b in enumerate(buildings):
+        if len(b["p"]) >= 6 and b["h"] >= 5.0:
+            tall.add(ring(b["p"]), i)
+    zone_index = PolyIndex()
+    for zone in zones:
+        p = zone["p"]
+        zone_index.add(ring(json.loads(p) if isinstance(p, str) else p), zone["id"])
+    road_at = road_lookup(data)
+    rows = []
+    for i in indexes:
+        b = buildings[i]
+        q = ring(b["p"])
+        walls, streets, _ = street_walls(i, q, b["h"], tall, road_at)
+        centre = (sum(x for x, _ in q) / len(q), sum(z for _, z in q) / len(q))
+        street = streets.most_common(1)[0][0] if streets else ""
+        rows.append({"rank": 0, "how": "fronts", "street": street, "zone": zone_index.hit(centre),
+                     "houses": [{"i": i, "walls": walls}]})
+    return rows
 
 
 def cmd_photos(args: dict) -> int:
