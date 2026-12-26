@@ -138,10 +138,14 @@ func _free(more := {}) -> Dictionary:
 ## A HUD that shows its coach only when `shown` is set (the messages director may drop a request).
 class StubHud extends RefCounted:
 	var shown := false
-	func spotlight(_t: String, _w: String, _life := 7.0) -> void:
-		pass
+	var asked := ""
+	var other := ""  # another cue's words in the one slot
+	func spotlight(_t: String, w: String, _life := 7.0) -> void:
+		asked = w
 	func spotlight_target() -> String:
-		return "car" if shown else ""
+		return "car" if shown or other != "" else ""
+	func spotlight_words() -> String:
+		return other if other != "" else (asked if shown else "")
 	func spotlight_off() -> void:
 		shown = false
 
@@ -164,6 +168,13 @@ func _dropped_coach() -> void:
 	hud2.shown = true
 	h2.tick(0.2, f, hud2)
 	_expect(id2 != "" and int(h2.seen.get(id2, 0)) == 1, "a coach that shows is counted once")
+	var h3 := Hints.new()
+	var hud3 := StubHud.new()
+	h3.tick(0.2, _free({"context": Messages.QUEST}), hud3)
+	var id3 := h3.tick(0.2, f, hud3)
+	hud3.other = "Request a helicopter rescue in QUESTS."
+	h3.tick(0.2, f, hud3)
+	_expect(id3 != "" and int(h3.seen.get(id3, 0)) == 0, "another cue on screen does not count as the hint")
 
 
 func _decide() -> void:
@@ -622,7 +633,11 @@ class TipsHud extends Object:
 	var tips_off := false
 	var tips_replay := false
 	var _on := ""
-	func spotlight(t: String, _w: String, _l := 7.0) -> void:
+	var _words := ""
+	func spotlight_words() -> String:
+		return _words if _on != "" else ""
+	func spotlight(t: String, w: String, _l := 7.0) -> void:
+		_words = w
 		_on = t  # shown at once (hints.gd counts a hint once it is on screen, hunt 14 Dec)
 	func spotlight_off() -> void:
 		_on = ""
