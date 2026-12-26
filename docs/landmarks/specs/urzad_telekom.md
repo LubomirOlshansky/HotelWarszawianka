@@ -45,6 +45,14 @@ The dated source manifest records the supplied tiles as 2026-12-03.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Nowogrodzka | 180 | refs/a_now/street/map_1160574051469599.jpg, refs/a_now/street/map_469653037914940.jpg | yes | red-brown lower floors with grouped windows, pale upper rows of wide panes, the eagle panel by the corner |
+| east | Poznańska | 90 | refs/a_pozn_m/street/map_470077591245180.jpg, refs/a_pozn_m/street/map_197580559282369.jpg | yes | the maroon ground floor at the south end with wide dark windows; the pale floors above come from the oblique 3D view |
+| south | garden by Żurawia | 0 | none (trees hide the end wall in every street photo found; read in the oblique 3D view) | no | white blank end wall with one maroon stair strip of small dark panes |
+| west | inner yard | 270 | none (a closed yard; read in the oblique 3D view) | no | evenly spaced plain openings on the long pale wing |
+
+
 On Nowogrodzka from west to east, use the 11 repeated punched bays, the
 wide red entrance shaft and two corner bays. Start with the rhythm
 `[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -2.0, 1.1, 1.1]`.

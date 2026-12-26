@@ -12,7 +12,7 @@ The origin is the west street corner (−875.9, 716.6), with the Żurawia axis r
 
 3D check: refs/dsp/3dtiles/dsp_top.png 2026-12-01
 
-Map survey: `python3 -I tools/massing_parts.py -916,678,-817,774 --heights=refs/dsp/lod2.png`. The 2018 LoD2 run joins the target, the short low projection in the shared southwest seam and the taller southern building. Its bounding-box centre falls inside the target. The site replaces the run (2026-12-26): kept and trimmed, its plain walls stood over this front and over Poznańska 38; the taller southern building is now its own street front (`sf_wspolna_1529`). Supersede the old `b1532` photo front at Żurawia 47. Keep the distinct low roof east of the arm with its own city mesh.
+Map survey: `python3 -I tools/massing_parts.py -916,678,-817,774 --heights=refs/dsp/lod2.png`. The 2018 LoD2 run joins the target, the short low projection in the shared southwest seam and the taller southern building. Its bounding-box centre falls inside the target. Keep the run and trim its target triangles locally, following the existing LoD2 top-cut path. Supersede the old `b1532` photo front at Żurawia 47. Keep the distinct low roof east of the arm with its own city mesh.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |

@@ -42,6 +42,14 @@ height and LoD2 survey resolve its footprint and main roof.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Nowogrodzka | 180 | refs/a_now/street/map_184327303988493.jpg, refs/a_now/street/map_1015803205778903.jpg | yes | the grey-blue curtain wall with fine uprights west of the broad red-brown pier, seen along the street |
+| east | shared yard with the telecom offices | 90 | none (a closed yard; the panel face of the tower is read in the oblique 3D view) | no | ten window columns between pale mullions, ochre band under each row |
+| south | Żurawia yards | 0 | none (houses on Żurawia hide it from the street; read in the oblique 3D view) | no | concrete face with one strip of small dark panes and vertical seams |
+| west | Roma Office Center yard | 270 | none (the neighbouring office hides it; read in the oblique 3D view) | no | brown panel face like the east one, window grid from top to bottom |
+
+
 Nowogrodzka from west to east has a slim end margin, a tightly repeated
 glass field and the solid broad eastern red pier. Treat the 37 fine
 vertical columns as one curtain wall with a separate wider blind end,

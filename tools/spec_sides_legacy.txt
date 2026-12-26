@@ -85,7 +85,6 @@ concept_tower.md
 crown_point.md
 crown_square.md
 crown_tower.md
-cst.md
 cube_house.md
 cyfryzacja.md
 czapski.md
@@ -504,7 +503,6 @@ unique.md
 uokik.md
 urzad_marszalkowski.md
 urzad_miasta.md
-urzad_telekom.md
 usc_praga.md
 uw_kampus.md
 v_tower.md
