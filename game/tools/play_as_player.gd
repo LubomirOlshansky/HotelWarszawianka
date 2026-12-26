@@ -295,12 +295,11 @@ func _fly(m: Node) -> bool:
 		_stick(Vector2.ZERO)
 		_end("over the goal, %.0f m above what is under it" % over)
 		return true
-	# The stick is in the screen's directions: the goal as the camera sees it.
-	var cam: Camera3D = m.cam
-	var right := Vector2(cam.global_transform.basis.x.x, cam.global_transform.basis.x.z).normalized()
-	var ahead := Vector2(right.y, -right.x)
-	var push := clampf(to.length() / 40.0, 0.25, 1.0)
-	_stick(Vector2(to.normalized().dot(right), -to.normalized().dot(ahead)) * push)
+	# The stick turns the nose (x) and pushes ahead (up): turn to the goal first, then go.
+	var nose := Vector2(-sin(h.rotation.y), -cos(h.rotation.y))
+	var off := nose.angle_to(to)
+	var push := clampf(to.length() / 40.0, 0.25, 1.0) * maxf(0.0, cos(off))
+	_stick(Vector2(clampf(off, -1.0, 1.0) if absf(off) > 0.05 else 0.0, -push))
 	return false
 
 

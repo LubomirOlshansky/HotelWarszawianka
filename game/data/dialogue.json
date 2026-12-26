@@ -9327,7 +9327,7 @@
     ["Muu. A gdzie garderoba?", "Moo. Where's my dressing room?", {"only": "roof"}]
   ],
   "sling": [
-    ["NA ŚRODEK", "CENTRE", {"only": "centre"}],
+    ["LEĆ NAD KRĄG", "CENTRE OVER RING", {"only": "centre"}],
     ["PUŚĆ I ZAWIŚNIJ", "RELEASE TO HOVER", {"only": "release"}],
     ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
     ["WYŻEJ ▲", "HIGHER ▲", {"only": "higher"}],
