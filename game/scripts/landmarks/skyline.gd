@@ -3744,7 +3744,7 @@ func _wtt_foot(b: Dictionary, poly: PackedVector2Array, parts: Array[Dictionary]
 		if p.distance_to(q) < 1.2:
 			continue
 		var out := _out(poly, p, q)
-		if not _wtt_covered((p + q) * 0.5 + out * 0.8, b, parts):
+		if not _wtt_covered((p + q) * 0.5 + out * 0.8, b, parts, 0.0 if lobby else 28.0):
 			front.append([p, q, out])
 	for f in front:
 		_wtt_foot_face(f[0], f[1], f[2], g, lobby)
@@ -3761,10 +3761,10 @@ func _wtt_foot(b: Dictionary, poly: PackedVector2Array, parts: Array[Dictionary]
 	return true
 
 
-## Whether another part of the tower that starts on the ground stands at `at`.
-func _wtt_covered(at: Vector2, but: Dictionary, parts: Array[Dictionary]) -> bool:
+## Whether another part of the tower stands at `at`, from the ground to over `height`.
+func _wtt_covered(at: Vector2, but: Dictionary, parts: Array[Dictionary], height: float) -> bool:
 	for o in parts:
-		if o != but and float(o["mh"]) < 1.0 and Geometry2D.is_point_in_polygon(at, _pts(o["p"])) \
+		if o != but and float(o["mh"]) < 1.0 and float(o["h"]) > height and Geometry2D.is_point_in_polygon(at, _pts(o["p"])) \
 				and _box_of([_pts(o["p"])]).has_point(at):
 			return true
 	return false

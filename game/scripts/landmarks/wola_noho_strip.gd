@@ -129,7 +129,7 @@ func _ns_storey(ring: PackedVector2Array, y: float, wall: Color, glass: Color, f
 		var w := kit_front_out(a, b, _out(ring, a, b))
 		if w < 2.4:
 			continue
-		kit_flat(6.3, true, 0.5) # Profile: flats_warm
+		kit_flat(6.3, true, 0.35) # Profile: flats_warm
 		var n := maxi(1, roundi((w - 0.8) / 3.4))
 		var bay := (w - 0.8) / n
 		_kquad(0.2, w - 0.2, y + 0.24, y + 2.78, _face + 0.045, NS_DARK)

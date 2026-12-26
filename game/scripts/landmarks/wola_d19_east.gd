@@ -241,7 +241,7 @@ func _d19e_lean(u0: float, u1: float, base: float, top: float, wall: Color) -> v
 	if rows < 1 or u1 - u0 < 2.4 or top - base < 2.4:
 		return
 	kit_night("flats_warm")
-	kit_flat(6.3, true, 0.45 if wall in [H08_FRAME, H12_FRAME] else 0.0) # Profile: flats_warm
+	kit_flat(6.3, true, 0.35 if wall in [H08_FRAME, H12_FRAME] else 0.25) # Profile: flats_warm
 	var dark := wall in [H08_FRAME, H12_FRAME]
 	var glass: Color = {H08_FRAME: H08_GLASS, H12_FRAME: H12_GLASS, H04_STONE: H04_GLASS}.get(wall, H03_GLASS)
 	var n := maxi(1, roundi((u1 - u0 - 0.7) / (3.3 if dark else 2.75)))
@@ -271,7 +271,7 @@ func _h03_face(width: float, _side: int, base: float, top: float, bays: int,
 		_d19e_lean(0.0, width, base, top, wall)
 		return
 	kit_night("flats_warm")
-	kit_flat(6.4, true) # Profile: flats_warm
+	kit_flat(6.4, true, 0.25) # Profile: flats_warm
 	var rows := roundi((top - base) / D19E_FLOOR)
 	var start := base
 	for row in rows:
@@ -309,7 +309,7 @@ func _h04_face(width: float, _side: int, base: float, top: float, bays: int,
 		_d19e_lean(0.0, width, base, top, wall)
 		return
 	kit_night("flats_warm")
-	kit_flat(5.8, true) # Profile: flats_warm
+	kit_flat(5.8, true, 0.25) # Profile: flats_warm
 	kit_proud_block(width - 0.48, width - 0.06, 0.18, base, top, edge)
 	var centres := kit_rhythm(0.3, width - 0.57, [1, 1] if bays == 2 else [1])
 	for row in roundi((top - base) / D19E_FLOOR):
@@ -336,7 +336,7 @@ func _d19e_glazed_face(width: float, base: float, top: float, bays: int, wall: C
 		_d19e_lean(0.0, width, base, top, wall)
 		return
 	kit_night("flats_warm")
-	kit_flat(6.3, true) # Profile: flats_warm
+	kit_flat(6.3, true, 0.25) # Profile: flats_warm
 	for row in roundi((top - base) / D19E_FLOOR):
 		var y := base + row * D19E_FLOOR
 		kit_ribbon(0.29, width - 0.29, y + 0.31, 2.47, (width - 0.58) / bays, wall, glass)

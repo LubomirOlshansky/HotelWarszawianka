@@ -144,7 +144,7 @@ func _dw_volume(uppers: Array, index: int, wall: Color, deck: Color, rim: float,
 				kit_wall(u0, u1, bottom, top - 0.45, wall, 0.0)
 				if not bare and u1 - u0 > 2.2 and top - bottom > 3.0:
 					kit_night("flats_warm")
-					kit_flat(6.4, true) # Profile: flats_warm
+					kit_flat(6.4, true, 0.25) # Profile: flats_warm
 					dress.call(u0, u1, bottom, roundi((top - bottom) / DW_FLOOR), wall)
 			from = k
 			bottom = next
