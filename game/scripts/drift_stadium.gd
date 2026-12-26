@@ -50,9 +50,12 @@ const DriftVenue := preload("res://scripts/drift_venue.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Models := preload("res://scripts/models.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const DriftDrive := preload("res://scripts/drift_drive.gd")
 
 const PLACE := Vector3(-9000.0, 0.0, -9000.0)
 const TRACK := "osemka"
+## `--drift=free` (`:bot` drives itself): the free drift game, as the DEV page's BOKIEM.
+const FREE := "free"
 ## The floor (m), centred on PLACE.
 const FLOOR := Vector2(150.0, 90.0)
 ## The iso camera (0b.4): pitch, view (m), yaw; WIDOK Z GÓRY.
@@ -176,6 +179,13 @@ var _cam_last := Vector3.INF
 var _frame_noted := false
 var _fr := DriftModel.Frame.new()
 var _set_awake_on := false
+## The free drift game (drift_drive.gd, F 2026-12-26): a `free` visit is driven there; the rail (drift_model.gd) stays
+## for the quest until part 2.
+var free := false
+var drive: DriftDrive
+var _bowl_closed := false
+## [mesh, crowd] cut open, then whole (built on the first free visit).
+var _bowls: Array = []
 ## PR 3: the cars of the stadium that may cast a shadow (the player's; drift_event.gd adds Hrabia's).
 var _cars: Array[Node3D] = []
 
@@ -233,7 +243,7 @@ func _ask_in() -> void:
 func joined(ctx: GameCtx) -> void:
 	cam = ctx.world.get_viewport().get_camera_3d() if ctx.world != null else null
 	var parts := _flag.split(":")
-	if parts.is_empty() or parts[0] != TRACK:
+	if parts.is_empty() or not parts[0] in [TRACK, FREE]:
 		return
 	if parts.size() >= 2 and parts[1] == "bot":
 		_bot = DriftBot.make("decent", 1)
@@ -290,6 +300,11 @@ func _enter_stadium() -> void:
 	_flood_lit(_car)
 	_ui_layer.visible = true
 	_set_awake(true)
+	_set_free(free)
+	if free:
+		drive.enter(hud, _tod.get("sun") as DirectionalLight3D if _tod != null else null, _free_best(), _bot != null)
+		_log("in: free, %.0f m" % line.length)
+		return
 	_new_run()
 	_entered()
 	_log("in: %s, %.0f m, %d zones, %d flick spots" % [line.key, line.length, line.zones.size(), line.flips.size()])
@@ -310,6 +325,8 @@ func _exit_stadium() -> void:
 	if not _inside and not _set_awake_on:
 		return
 	_inside = false
+	if drive != null:
+		drive.leave()
 	if _root != null:
 		_root.visible = false
 		_skids.visible = false
@@ -324,6 +341,58 @@ func _exit_stadium() -> void:
 	if _player_car != null:
 		_player_car.process_mode = Node.PROCESS_MODE_INHERIT
 	_log("out: %d runs, best %d" % [runs, best])
+
+
+## The free game's floor, bowl, car and screen, or the rail's, built the first time each is needed.
+func _set_free(on: bool) -> void:
+	if on and drive == null:
+		drive = DriftDrive.new()
+		_root.add_child(drive)
+		drive.build(self, line, floor_mesh(line, true), _ui_layer, float(hud.get("pt")) if hud.get("pt") != null else 1.0)
+		drive._floor.layers |= FLOOD_LAYER
+		_flood_lit(drive.car)
+		_flood_lit(drive.props)
+		_cars.append(drive.car)
+	_closed_bowl(on)
+	_floor.visible = not on
+	_wedge.visible = false
+	_car.visible = not on
+	_car.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	_ui.visible = not on
+	_smoke.visible = not on
+	_skids.car = drive.car if on else _car
+	if sfx != null:
+		sfx.set("car", _skids.car)
+
+
+## The bowl and its crowd: whole for the camera behind the car, cut open for the one from above.
+func _closed_bowl(on: bool) -> void:
+	if on == _bowl_closed:
+		return
+	_bowl_closed = on
+	if _bowls.is_empty():
+		_bowls = [[_bowl.mesh, _crowd.multimesh], [null, null]]
+	var i := int(on)
+	if _bowls[i][0] == null:
+		_bowls[i][0] = DriftVenue.bowl_mesh(line, DriftPaddock.prints.bind(line), true)
+		_bowls[i][1] = DriftVenue.crowd(int(Tiers.DRIFT["drift_crowd"]), true)
+		(_bowls[i][1] as MultiMesh).custom_aabb = (_bowls[i][1] as MultiMesh).get_aabb().grow(1.0)
+	_bowl.mesh = _bowls[i][0]
+	_crowd.multimesh = _bowls[i][1]
+
+
+## The car in the stadium now.
+func _here() -> Node3D:
+	return drive.car if free and drive != null else _car
+
+
+## A free run is over (drift_event.gd keeps the best).
+func free_done(_total: int, _finished: bool) -> void:
+	runs += 1
+
+
+func _free_best() -> int:
+	return 0
 
 
 ## The stadium's nodes process only on a visit (the PR review: after one visit the car, the marks and
@@ -397,7 +466,7 @@ func _place_pose(heading: float, slip: float) -> void:
 
 
 func _retry() -> void:
-	if inside():
+	if inside() and not free:
 		_new_run()
 
 
@@ -420,6 +489,11 @@ func _toggle_top() -> void:
 # --- the frame ---------------------------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
+	if free:
+		if inside() and drive != null:
+			drive.tick(dt)
+			_clock += dt
+		return
 	if not inside() or st == null:
 		return
 	if _pose != Vector2.INF or _over:
@@ -526,9 +600,13 @@ func _run_card(total: int) -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
-	if not inside() or st == null:
+	if not inside() or (st == null and not free):
 		return
-	_frame_visuals(dt)
+	if free:
+		drive.frame(dt)
+		_venue_frame(dt)
+	else:
+		_frame_visuals(dt)
 	if log_on and not _frame_noted and _clock > 6.0:
 		_frame_noted = true
 		_log("frame: %d draw calls, %d objects, %d primitives, %d puffs alive, %d marks · %s: smoke cap %d, crowd %d, flames %d" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
@@ -632,7 +710,7 @@ func _apply_tiers() -> void:
 
 ## A zone: the jets on the island nearest the car fire for FLAME_LIFE s (as many as the tier's cap allows).
 func _fire_flames() -> void:
-	var at := _car.global_position - PLACE
+	var at := _here().global_position - PLACE
 	var best_d := INF
 	var best_i := 0
 	for i in _flame_spots.size():
@@ -651,13 +729,13 @@ func _fire_flames() -> void:
 ## A zone or a run's end (the glow-up): confetti shot up over the car.
 func _confetti() -> void:
 	_burst_t = 0.0
-	_fx_mat.set_shader_parameter("burst_at", _car.global_position - PLACE)
+	_fx_mat.set_shader_parameter("burst_at", _here().global_position - PLACE)
 	_fx_mat.set_shader_parameter("burst_age", 0.0)
 
 
 ## A bank or a zone: the crowd's wave starts at the car's side of the bowl.
 func _wave() -> void:
-	var at := _car.global_position - PLACE
+	var at := _here().global_position - PLACE
 	_wave_t = 0.0
 	_crowd_mat.set_shader_parameter("wave_from", atan2(at.z, at.x))
 
@@ -725,7 +803,11 @@ func _project(p: Vector3) -> Vector2:
 ## Change 6: the loop camera; WIDOK Z GÓRY. True: placed.
 func view(c: Camera3D, _pitch: float, dt: float) -> bool:
 	if not inside() or _car == null:
+		if drive != null:
+			drive.give_back()  # however the visit ended
 		return false
+	if free:
+		return drive.view(c, dt)
 	var car_at := _car.get_global_transform_interpolated().origin
 	var centre: Vector2 = line.loop_centre(st.s)
 	var raw := car_at
@@ -1036,7 +1118,8 @@ static func _strip(st: SurfaceTool, ln: RefCounted, s0: float, s1: float, a: flo
 
 
 ## The floor in the stadium's own coordinates (PLACE is its 0): one mesh, one draw call.
-static func floor_mesh(ln: RefCounted) -> ArrayMesh:
+## `free_run` (drift_drive.gd): without the rail's kick boxes and flick gates, and its boards stand by themselves.
+static func floor_mesh(ln: RefCounted, free_run := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hx := FLOOR.x * 0.5
@@ -1053,7 +1136,7 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 			var e1 := c + Vector3(cos(a1) * float(isl[2]), 0, sin(a1) * float(isl[3]))
 			_quad(st, [c, e0, e1, c.lerp(e1, 0.001)], Vector3.UP, GRASS, GLOW_FLOOR)
 	# The kick boxes: a tinted band 30 m before each bend, with bright edges.
-	for kb: Vector2 in ln.kick_boxes:
+	for kb: Vector2 in ([] if free_run else ln.kick_boxes):
 		_strip(st, ln, kb.x, kb.y, -2.4, 2.4, 0.006, ASPHALT.lerp(KICK, 0.28), GLOW_FLOOR)
 		_strip(st, ln, kb.x, kb.y, 2.25, 2.45, 0.008, KICK, GLOW_PAINT)
 		_strip(st, ln, kb.x, kb.y, -2.45, -2.25, 0.008, KICK, GLOW_PAINT)
@@ -1061,7 +1144,7 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 	_strip(st, ln, 0.0, ln.length, -0.13, 0.13, 0.012, PAINT, GLOW_PAINT)
 	# The flick gates (change 9): a bar across the line at each sign change, on a tinted band where the
 	# window is open at the follower's 13 m/s (FLICK_BEFORE s before it, FLICK_AFTER s after).
-	for f in ln.flips:
+	for f: float in ([] if free_run else Array(ln.flips)):
 		_strip(st, ln, f - DriftModel.FLICK_BEFORE * GATE_V, f + DriftModel.FLICK_AFTER * GATE_V, -3.2, 3.2, 0.010, ASPHALT.lerp(GATE, 0.3), GLOW_FLOOR)
 		for e in [-1.0, 1.0]:
 			_strip(st, ln, f - DriftModel.FLICK_BEFORE * GATE_V, f + DriftModel.FLICK_AFTER * GATE_V, 3.05 * e - 0.1, 3.05 * e + 0.1, 0.012, GATE, GLOW_PAINT)
@@ -1073,7 +1156,7 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 				var col := PAINT if (i + j) % 2 == 0 else ASPHALT.darkened(0.4)
 				_strip(st, ln, s0 + j * 0.5, s0 + j * 0.5 + 0.5, -3.2 + i * 0.8, -3.2 + (i + 1) * 0.8, 0.016, col, GLOW_PAINT)
 	# The zones: ZONA boards (red and white, 2 m panels) and KLIP cones.
-	for z: Dictionary in ln.zones:
+	for z: Dictionary in ([] if free_run else ln.zones):
 		var pts: PackedVector2Array = z["points"]
 		if z["kind"] == "zona":
 			for i in pts.size() - 1:
