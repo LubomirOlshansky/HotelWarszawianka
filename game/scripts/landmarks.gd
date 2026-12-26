@@ -571,6 +571,12 @@ const INFO := {
 	"radoslawa_osiedle": ["Dzika 6",
 			"Osiedle z czerwonymi basztami. Klatka schodowa jak z zamku, winda jak z bloku.",
 			"The estate with red turrets. A castle's staircase, a block of flats' lift."],
+	"slominskiego19": ["Słomińskiego 19",
+			"Szklany wykusz od alei, tarasy i biała korona nad rondem.",
+			"A glass bay facing the avenue, terraces and a white crown above the roundabout."],
+	"slominskiego17": ["Słomińskiego 17",
+			"Długi dom z zaokrąglonym narożnikiem i sklepami pod podcieniem.",
+			"A long block with a rounded corner and shops under the arcade."],
 	"burakowska_16": ["Burakowska 16",
 			"Nowe bloki ze szklanymi balkonami. Widok na rondo, więc nudno nie jest.",
 			"New flats with glass balconies. They look at the roundabout, so it is never dull."],
@@ -2380,6 +2386,7 @@ const PARTS: Array[String] = [
 	"plac3krzyzy",
 	"radoslawa",
 	"arkadia",
+	"slominskiego",
 	"railway",
 	"river",
 	"rynek_houses",
@@ -3468,6 +3475,7 @@ func _find_sites() -> void:
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
+	_run(&"_find_slominskiego", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -5165,6 +5173,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_nowy_swiat_4", [s])
 			"radoslawa_osiedle":
 				_run(&"_build_radoslawa_osiedle", [s])
+			"slominskiego19":
+				_run(&"_build_slominskiego19", [s])
+			"slominskiego17":
+				_run(&"_build_slominskiego17", [s])
 			"burakowska_16":
 				_run(&"_build_burakowska_16", [s])
 			"klopot_hotel":

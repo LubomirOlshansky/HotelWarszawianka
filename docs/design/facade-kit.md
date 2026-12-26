@@ -251,6 +251,9 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_cafe_awning(u, y, width, cloth)` | Sloping café shade projecting 3 m with a 0.9 m drop and 0.4 m valance | 6 |
 | `kit_glass_vault(start, end, y, half_width, rise, ribs, glass, trim, gabled := false)` | Warm glazed barrel on a straight world-plan axis, six facets, closed cheeks and raised transverse strips. The gabled option has two pitches. | 24 + 12 per rib, or 8 + 4 per rib gabled |
 | `kit_rooflight(path, y, half_width, rise, rib_pitch, glass, metal)` | a glazed ridge over a straight or bent plan path, with hip ends, mitred bends, and metal ribs on both slopes. The glass takes the dark gallery roof mode | 28 per run + 4 per rib pair + 50 for the two hips |
+| `kit_glazed_barrel(plan, spring, rise, glass, frame)` | Shallow six-facet glass conservatory roof, barrel running along u, with glazed gables and a white rib at both ends and every 1.15 m. The existing gallery roof mode sets the daytime glass hue. | 24 + 12 per rib |
+| `kit_pergola(plan, y, height, colour, rafters := 0)` | Open rectangular deck or crown frame with four square posts, a continuous header and optional intermediate crossbars. `plan` is local u/v. | 80 + 10 per rafter |
+| `kit_round_sconce(u, y, radius, metal, bulb)` | Round wall lamp with dark backing and a steady dusk-to-dawn lamp face 9 cm out of the wall. | 16 |
 | `kit_stair_flight(foot, top, y0, y1, width, risers, stone, left, right, parapet_h, parapet_col, base, rails, rail_h, cheek_w, channel, land)` | a straight stone flight in world plan from `foot` to `top`, ground `y0` to landing `y1` in equal risers: one quad per tread and per riser (no boxes to the ground), sides `StairSide` NONE, CLOSED (stone face from `base` to each tread) or PARAPET (a solid wall outside the treads, its top `parapet_h` over the nosing line, level along the landing strip), optional tube rails on posts that stand on the treads (`rails` bits 1 left, 2 right, 4 middle), a pram ramp's channel. Returns its record (treads, nosings, parapet and rail heights, posts, plan) and keeps it in the kit's list of flights (kit_flights) for the checks (check_mesh_quality `_judge_flights`, check_site_ground). Kino Muranów, 2026-12-20; map_builder's OSM flights still use their own (tech-debt) | 4 a riser + 10 a parapet + 2 a closed side a riser + 12 a post |
 | `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
 | `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
@@ -341,7 +344,7 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 `kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
 (the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
 socialist realism, panel block, a curtain wall on its side) that include a sample of each facade style
-(6641 triangles with the Arkadka glass vault, grille and awning, budget 6650). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+(KIT_TRIS triangles, budget KIT_BUDGET). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```
