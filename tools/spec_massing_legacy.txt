@@ -107,7 +107,6 @@ piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md
-plater49.md
 plebania_augustyn.md
 plebania_florian.md
 plebania_katedra_polowa.md

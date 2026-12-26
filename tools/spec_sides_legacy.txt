@@ -352,7 +352,6 @@ plac_centralny.md
 plac_north_1930.md
 plac_pilsudskiego.md
 plac_zamkowy_north.md
-plater49.md
 plaza_przystan.md
 plebania_augustyn.md
 plebania_florian.md

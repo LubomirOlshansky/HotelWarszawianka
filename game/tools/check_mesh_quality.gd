@@ -49,6 +49,7 @@ const CURTAIN_PROFILES := {
 	"jm": [Profiles.JM_OFFICES, Profiles.JM_HOTEL],
 	"spire": [Profiles.SPIRE_SHAFT], "jp2_21": [Profiles.UNIT], "jp2_13": [Profiles.UNIT], "rondo1": [Profiles.UNIT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
 	"q22": [Profiles.Q22], "cosmopolitan": [Profiles.COSMOPOLITAN_SHAFT], "plater49": [Profiles.PLATER49],
+	"kit_sampler": [Profiles.PLATER49],
 	"varso": [Profiles.VARSO_SHAFT], "varso_place": [Profiles.VARSO_SHAFT, Profiles.VARSO_I_OFFICES, Profiles.VARSO_II_OFFICES],
 	"lim": [Profiles.LIM_OFFICES], "spektrum": [Profiles.SPEKTRUM_FIN],
 	"forest": [Profiles.FOREST_WINGS], "cedet": [Profiles.CEDET_UPPER],
@@ -590,7 +591,7 @@ const BUDGET := {
 	"muzeum": 7600,  # L3 roof and court refit, including the lit roof letters.
 	"palace": 37661,   # Roofs, porticoes and dressed bays: 31,384 measured, plus 20%.
 	"pawilony": 2100,
-	"plater49": 140,
+	"plater49": 2951,  # 2459 measured + 20% for the stepped podium, clad void and roof plant.
 	"platinum_a": 1800,
 	"platinum_b": 1800,
 	"poniatowski": 4800,  # 2026-11-03: the towers strengthened (F), 2556 -> 4574 tris over four groups; +0 draw calls

@@ -49,6 +49,7 @@ COST = {
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
+    "pleated_canopy": (4, 10, "folds"),
     "raked_lattice_canopy": (116, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
@@ -70,6 +71,7 @@ COST = {
     "ribbon": (4, 2, "bays"),
     "curtain_grid": (2, 2, "panes"),
     "curtain": (2, 2, "panes and mullions"),
+    "hotel_curtain": (2, 2, "piers and twice the floor count"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
     "raked_curtain": (2, 2, "panes"),   # +6 a fin
