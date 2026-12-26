@@ -305,6 +305,13 @@ func start_from(size: float, shared: bool, wide: bool) -> float:
 	return maxf(size, SHARED_LEAST) if shared else size
 
 
+## Whether the car's view counts from SHARED_LEAST: on the bike or a boat (`ride`), and in any picture an activity
+## frames itself, closer or wider (`share` of the view; 1 = none). The sightseeing bus works its wide view out from
+## that size, so a player zoomed in further lost the bus off the screen.
+static func is_shared(ride: bool, share: float) -> bool:
+	return ride or not is_equal_approx(share, 1.0)
+
+
 ## The see-through window's radius (m) for a view `size` m tall.
 static func window(size: float) -> float:
 	return clampf(size * WINDOW_SHARE, minf(WINDOW_MIN, size * WINDOW_MOST), WINDOW_MAX)

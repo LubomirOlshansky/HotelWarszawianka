@@ -33,9 +33,16 @@ static func launch(m: Node) -> void:
 static func picked(m: Node, save_now: bool) -> bool:
 	if _wanted(m) == Tiers.blocks:
 		return false
-	if m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet):
+	if m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet) \
+			or m.activities.automatic_offers_held() or (m.jobs != null and m.jobs.short_on()):  # an order on its way to the stand
 		m.hud.toast("Nowe miasto po ponownym starcie", "New city after a restart")
 		return false
+	# The load reads the career back from the file: one that can't be written (a full phone) would lose what was earned.
+	if m.wallet != null and not m._phone_bench:
+		m.wallet.flush()
+		if m.wallet.save_error != OK:
+			m.hud.toast("Nowe miasto po ponownym starcie", "New city after a restart")
+			return false
 	m.settings.quality = m.quality_choice
 	_choice = m.quality_choice
 	var p: Vector3 = m.car.global_position

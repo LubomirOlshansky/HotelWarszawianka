@@ -66,6 +66,7 @@ var _car: Car
 var _director: Activities
 var _q: BusTour
 var _kmh := 0.0
+var _flying := false
 
 
 func _init() -> void:
@@ -183,7 +184,7 @@ func _open() -> void:
 	ctx.map = map
 	ctx.graph = _bench.graph
 	ctx.car = _car
-	ctx.vehicle = func() -> Array: return [_car.global_position, _kmh, false, _kmh / 3.6]
+	ctx.vehicle = func() -> Array: return [_car.global_position, _kmh, _flying, _kmh / 3.6]
 	ctx.hour = func() -> float: return 12.0
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.global_position = at
@@ -277,6 +278,11 @@ func _get_in(t: Dictionary) -> void:
 	_car.global_position = Vector3(t["at"].x, 0.0, t["at"].y)
 	_tick(1.0)
 	_ok(_hud.pill_shown(BusTour.PILL), "%s: no button beside the bus" % t["id"])
+	_flying = true  # hunt 24 E1: HELI, then the button before it is refreshed
+	_hud.context_pressed.emit(BusTour.PILL)
+	_ok(_q.phase == Activity.Phase.IDLE, "%s: the bus is boarded from the air" % t["id"])
+	_flying = false
+	_tick(1.0)
 	_hud.context_pressed.emit(BusTour.PILL)
 	_ok(_q.phase == Activity.Phase.OFFER, "%s: the button shows no card" % t["id"])
 	_hud.press(0)
@@ -422,6 +428,22 @@ func _lost(t: Dictionary) -> void:
 	_ok(_q.recover_player(), "B5 the tow does not come for the bus")
 	_tick(0.5)
 	_ok(not _q._off and _q.stars == stars - 1, "B5 after the tow the bus is not on the way, or it cost %d stars" % (stars - _q.stars))
+	_ok(_flat(_q.target_position()).distance_to(_flat(_q._ribbon.spot(float(_q._stops()[_q._stop]["m"]))[0])) < 1.0, "B5 after the tow the arrow still shows the way back, not the next circle")
+	_q.drop(true)
+	# A hit just before the ✕ does not cover the next tour's first one.
+	_get_in(t)
+	_kmh = 50.0
+	_tick()
+	_car.bumped.emit(null, 6.0)
+	_q.drop(true)
+	_ok(_q.quest_name().is_empty(), "B5 QUESTS names a tour that is over")
+	_tick(1.0)
+	_get_in(t)
+	_ok(_q.quest_name() == t["name"], "B5 QUESTS has no name for the tour under way")
+	_kmh = 50.0
+	_tick()
+	_car.bumped.emit(null, 6.0)
+	_ok(_q.stars == 4, "B5 a hit in the tour before covers this one's (%d stars)" % _q.stars)
 	_q.drop(true)
 
 

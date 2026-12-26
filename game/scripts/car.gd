@@ -2047,6 +2047,11 @@ func _fit_film() -> void:
 		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
+## The player's nitro is in the car being driven (a lent bus or bike has none).
+func nitro_fitted() -> bool:
+	return nitro_owned and not borrowed()
+
+
 ## What is driven now is lent for a job (BORROWED), not the player's own.
 func borrowed() -> bool:
 	return BORROWED.has(model)

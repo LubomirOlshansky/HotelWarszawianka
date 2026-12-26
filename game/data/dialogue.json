@@ -9230,6 +9230,7 @@
     ["PREZES: „JA SIĘ NIE ROZGRZEWAM. JA OD RAZU GRAM.”", "PREZES: I DON'T WARM UP. I JUST PLAY.", {"only": "prezes_warm"}],
     ["JESZCZE RAZ X = PODDAJESZ MECZ. KUBA ZADZWONI.", "X AGAIN = YOU GIVE UP THE MATCH. KUBA WILL CALL.", {"only": "quit_confirm"}],
     ["JESZCZE RAZ X = KONIEC MECZU, WRACASZ DO KLUBU.", "X AGAIN = END THE MATCH, BACK TO THE CLUB.", {"only": "quit_free"}],
+    ["STUKNIJ, BY WRÓCIĆ", "TAP TO RESUME", {"only": "away"}],
     ["JEDEN MECZ", "ONE MATCH", {"only": "single"}],
     ["PUNKTY", "POINTS", {"only": "st_points"}],
     ["WYMIANA", "RALLY", {"only": "st_rally"}],

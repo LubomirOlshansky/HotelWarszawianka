@@ -3520,6 +3520,7 @@ func _enter_padel(info: Dictionary, auto_play := false) -> void:
 	padel.straight_3d = flags.padel_3d and flags.padel_flag >= 0.0
 	padel.flags = flags
 	padel.quality = quality
+	hud.release_all()  # the court takes the fingers' release: a held brake would reverse the empty car afterwards
 	hud.visible = false
 	padel.enter(info)
 	car.vel = Vector3.ZERO
@@ -4464,7 +4465,7 @@ func _build_police(data: Dictionary, world: Node3D) -> void:
 	add_child(police)
 	police.chase_started.connect(func() -> void:
 		if activities != null:
-			activities.chase_started())
+			activities.chase_started(); stories.withdraw_friend("a police chase"))
 	police.setup(nodes, data, world)
 	await LoadYield.tick("police.setup")
 
@@ -4837,7 +4838,7 @@ func _wire_full_map() -> void:
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
-	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ wyścig", "Finish the drag first"] if meet != null and meet.tuned() else []
+	hud.full_map.my_car_block = func() -> Array: return ["Najpierw oddaj to auto", "Finish with this one first"] if car.borrowed() else ["Najpierw dokończ wyścig", "Finish the drag first"] if meet != null and meet.tuned() else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
@@ -4848,7 +4849,7 @@ func _wire_full_map() -> void:
 ## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
 ## overwritten by the first car's saved multipliers when the drag ends).
 func _open_my_car() -> void:
-	if meet != null and meet.tuned():
+	if car.borrowed() or (meet != null and meet.tuned()):
 		return  # the map already said why (`my_car_block`)
 	garage.open_card("parts", "mine")
 
@@ -4958,6 +4959,8 @@ func _quest_now(next_stand := false) -> Dictionary:
 		what = ["Teraz · akcja ratunkowa", "Now · rescue"]
 		at = missions.target_position()
 		colour = missions.target_colour()
+	elif activities.current() != null and not activities.current().quest_name().is_empty():
+		return Lines.run_entry(activities.current(), flying)
 	elif stories != null:
 		# F 2026-11-08: a questline taken has its "Teraz" row too, at the target shown now.
 		for d: Dictionary in stories.defs:
@@ -5036,7 +5039,7 @@ func _on_quest_picked(e: Dictionary) -> void:
 				if not replaying:
 					quest_pin = {}
 			else:
-				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
+				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
 		_:
@@ -5054,7 +5057,7 @@ func _call_rival_out(rung: int) -> void:
 	var who := str(Ladder.RUNGS[rung]["rival"])
 	var at: Vector2 = rivals.call_out(Rivals.index_of(who)) if not flying else Vector2.INF
 	if at == Vector2.INF:
-		hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
+		hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
 		return
 	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, at, Rivals.RACE_COLOUR)
 	e["who"] = who
@@ -5303,7 +5306,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.stats = int(value) == 1
 			# Astra bug hunt 2026-12-07 A17: the SDK needs to know whether OFF made it to disk.
 			settings.save()
-			play_stats.set_enabled(settings.stats, settings.last_save_ok)
+			play_stats.set_enabled(settings.stats)
 			if settings.persistent:
 				hud.settings_panel.stats_save_notice(settings.last_save_ok)
 			_blip_sound()
@@ -6156,7 +6159,7 @@ func _feed_life(pos: Vector3) -> void:
 	traffic.player_on_road = on_road
 	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
-	trams.player_yaw = car.rotation.y
+	trams.player_yaw = car.rotation.y; trams.player_size = car.half * 2.0  # the sightseeing bus is longer
 	trams.player_on_road = on_road
 	if trains != null:
 		trains.player_pos = ground
@@ -6548,11 +6551,11 @@ func _read_input(dt: float) -> void:
 	_lane_tick(dt)
 	# G13: the nitro (bought at the garage): the disc, Shift on a keyboard, LB or RB on a pad (N1: the
 	# press is a tap that fires a bottle; car.gd). Not N: N switches the time of day.
-	car.nitro_hold = car.nitro_owned and (hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro())
+	car.nitro_hold = car.nitro_fitted() and (hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro())
 	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on:
 		car.nitro_charge = 1.0  # --pedal=nitro: one bottle after another, for shots of the flame
 		car.nitro_fire()
-	hud.set_nitro(car.nitro_owned, car.nitro_charge, car.nitro_bottles, car.nitro_on)
+	hud.set_nitro(car.nitro_fitted(), car.nitro_charge, car.nitro_bottles, car.nitro_on)
 	# Loop 3g-1: a pull-over holds the car; the police's test drivers (--police-auto, --trap with
 	# --pedal=gas, the soak's roaming autopilot) drive it.
 	if police != null and police.control_car(car, dt):
@@ -6747,7 +6750,7 @@ func _on_heli_landed() -> void:
 
 
 func _set_flying(on: bool) -> void:
-	flying = on
+	flying = on; if rivals != null: rivals.flying = on  # PLAY NOW asks for a rival in this same frame
 	_fotka_car = Transform3D.IDENTITY
 	heli.visible = on
 	heli.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
@@ -7078,7 +7081,7 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var boating: bool = boat_race != null and boat_race.boating()
-		var view := fcam.start_from(base_size, bike or boating or shot.w < 1.0, boating or _phone_bench or flags.bench or flags.probe) * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
+		var view := fcam.start_from(base_size, FollowCamera.is_shared(bike or boating, shot.w), boating or _phone_bench or flags.bench or flags.probe) * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
 		if boating:
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
