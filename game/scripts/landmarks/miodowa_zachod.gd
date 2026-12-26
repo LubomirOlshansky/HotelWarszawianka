@@ -12,7 +12,7 @@ const MZ_PAC := Color("#ece8dc")
 const MZ_BAND := Color("#d9d3c4")
 const MZ_MINT := Color("#a9d5cf")
 const MZ_SAGE := Color("#8ccbb0")
-const MZ_RED := Color("#b23a45")
+const MZ_RED := Color("#cc7362")
 const MZ_OCHRE := Color("#e2cf9f")
 const MZ_GREEN := Color("#8fc08c")
 

@@ -358,7 +358,7 @@ const BUDGET := {
 	"podwale_polnoc": 4060,  # 4 houses, measured 3863
 	"podwale_srodek": 5170,  # 5 houses, measured 4923
 	"podwale_dziedziniec": 5370,  # 4 houses, measured 5110
-	"kapitulna": 3790,  # 5 houses, measured 3602
+	"kapitulna": 5540,  # 8 houses, measured 5268
 	"senatorska_rog": 5540,  # 5 houses, measured 5268
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
@@ -923,7 +923,8 @@ const KNOWN := {
 	"kanonia_polnoc": {"plain": 190}, "kanonia_wschod": {"plain": 74}, "jezuicka": {"plain": 62},
 	"brzozowa_skarpa": {"plain": 94}, "brzozowa_ogrody": {"plain": 50},
 	"podwale_polnoc": {"plain": 92}, "podwale_srodek": {"plain": 226},
-	"podwale_dziedziniec": {"plain": 302}, "kapitulna": {"plain": 264}, "senatorska_rog": {"plain": 330},
+	"podwale_dziedziniec": {"plain": 302}, "kapitulna": {"plain": 320}, "mlodziejowski": {"plain": 226}, "branickich": {"plain": 108},
+	"szaniawski": {"plain": 79}, "biskupow_krakowskich": {"plain": 7}, "senatorska_rog": {"plain": 330},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
 	"dunaj_waski": {"plain": 250}, "dunaj_szeroki": {"plain": 199},

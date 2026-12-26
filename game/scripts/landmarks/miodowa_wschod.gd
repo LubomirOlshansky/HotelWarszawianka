@@ -18,6 +18,9 @@ const MW_SZ_TILE := Color("#b9553d")
 const MW_ML_CREAM := Color("#ece6d8")
 const MW_ML_TILE := Color("#b5503a")
 const MW_BK_WALL := Color("#e3d3c4")
+const MW_ROOF_MODE := 0.3  # rynek_houses.gd RH_ROOF_MODE
+const MW_OLD_TILE := Color("#96584a")
+const MW_BK_TILE := Color("#b4553f")
 const MW_BK_SAND := Color("#cdb58f")
 const MW_SR_STONE := Color("#e9e7e1")
 const MW_SR_METAL := Color("#aeb9c1")
@@ -284,6 +287,10 @@ func _mw_roof_face(plan: PackedVector2Array, plane: Vector3, colour: Color) -> v
 	var gradient := _a * plane.x + _b * plane.y
 	var normal := Vector3(-gradient.x, 1, -gradient.y).normalized()
 	var triangles := Geometry2D.triangulate_polygon(plan)
+	var keep := _mode
+	if colour in [MW_BR_TILE, MW_SZ_TILE, MW_ML_TILE, MW_BK_TILE]:
+		_mode = MW_ROOF_MODE  # the shader's tile courses, as on the houses beside
+		colour = colour.lerp(MW_OLD_TILE, 0.32)
 	for i in range(0, triangles.size(), 3):
 		var a := plan[triangles[i]]
 		var b := plan[triangles[i + 1]]
@@ -291,6 +298,7 @@ func _mw_roof_face(plan: PackedVector2Array, plane: Vector3, colour: Color) -> v
 		if absf((b - a).cross(c - a)) > 0.0003:
 			_tri(_mw_point(a, _mw_y(plane, a)), _mw_point(b, _mw_y(plane, b)),
 					_mw_point(c, _mw_y(plane, c)), normal, colour, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_mode = keep
 
 
 func _mw_roof_walls(key: String, outline: PackedVector2Array, plan: PackedVector2Array,
@@ -813,8 +821,8 @@ func _mw_biskupow(raw: PackedVector2Array) -> void:
 	plan.insert(5, plan[4].lerp(plan[5], 0.329))
 	var world := _mw_world(plan)
 	var roof: Array = []
-	_mw_flat(roof, _mw_rect(-0.5, -41.7, 47.45, 15.10), 13.36, Color("#b4553f"))
-	_mw_range(roof, Rect2(31.30, -41.5, 15.96, 43.5), Vector2(13.75, 19.17), Vector2(1.0, 0.0), false, Color("#b4553f"))
+	_mw_flat(roof, _mw_rect(-0.5, -41.7, 47.45, 15.10), 13.36, MW_BK_TILE)
+	_mw_range(roof, Rect2(31.30, -41.5, 15.96, 43.5), Vector2(13.75, 19.17), Vector2(1.0, 0.0), false, MW_BK_TILE)
 	_mw_range(roof, Rect2(-0.22, -0.32, 47.55, 15.22), Vector2(14.23, 20.67), Vector2(7.2, 7.55), true, MW_COPPER)
 	_mw_range(roof, Rect2(31.51, -3.62, 15.82, 18.5), Vector2(14.16, 19.95), Vector2(0.0, 7.0), false, MW_COPPER)
 	_mw_roofs("biskupow_krakowskich", plan, roof)
@@ -842,7 +850,7 @@ func _mw_biskupow(raw: PackedVector2Array) -> void:
 		_mw_dormer(roof, Vector2(u, 1.64), Vector2.UP, Vector3(1.12, 1.22, 1.73), MW_DORMER, MW_COPPER, MWDormer.GABLE)
 	for v: float in [-33.2, -27.5, -21.8, -16.1, -10.4]:
 		_mw_dormer(roof, Vector2(33.15, v), Vector2.LEFT, Vector3(1.03, 1.19, 1.82), MW_CREAM,
-				Color("#b4553f"), MWDormer.GABLE)
+				MW_BK_TILE, MWDormer.GABLE)
 
 
 func _mw_bk_street_face(width: float, count: int, miodowa: bool, arms: bool) -> void:
