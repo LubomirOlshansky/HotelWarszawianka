@@ -43,9 +43,11 @@ OSM = os.path.join(ROOT, "docs", "inventory", "osm_candidates.json")
 LAT0, LON0 = 52.2340, 21.0240  # the map's origin (bake_osm.ORIGIN)
 M_LAT = 110574.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
-KINDS = ["statue", "bust", "allegory", "stone", "stele", "obelisk", "cross", "sculpture", "bench", "plaque"]
+KINDS = ["statue", "bust", "allegory", "stone", "stele", "obelisk", "cross", "sculpture", "bench", "plaque", "stone_tree"]
 RADIUS = {"statue": 1.3, "bust": 0.5, "allegory": 0.6, "stone": 0.7, "stele": 0.6, "obelisk": 1.0,
-          "cross": 0.8, "sculpture": 0.9, "bench": 1.0, "plaque": 0.0}
+          "cross": 0.8, "sculpture": 0.9, "bench": 1.0, "plaque": 0.0, "stone_tree": 1.3}
+# Real shapes no tag tells: (kind by the tags, name) -> the piece that stands there.
+REAL = {("statue", "Janusz Korczak"): "stone_tree"}
 MAX_ITEMS = 1200
 SNAP = 8.0          # a free-standing piece moves at most this far off a road or a building
 WALL = 12.0         # a plaque looks for a wall this close
@@ -157,6 +159,8 @@ def kind_of(t):
 
 def colour_of(kind, t):
     mat = t.get("material", "")
+    if kind == "stone_tree":
+        return STONE
     if kind in ("stone", "stele", "obelisk"):
         return GRANITE if mat in ("", "granite", "stone") else STONE
     if kind == "allegory":
@@ -326,6 +330,7 @@ class Baker:
                 continue
             if kind == "statue" and "memorial" not in t and self.saski and P.point_in_poly(x, z, self.saski):
                 kind = "allegory"
+            kind = REAL.get((kind, name), kind)
             spot = self.snap(kind, x, z)
             if spot is None:
                 dropped[kind] = dropped.get(kind, 0) + 1
