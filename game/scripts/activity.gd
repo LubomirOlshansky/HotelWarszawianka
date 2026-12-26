@@ -1073,6 +1073,8 @@ func enter_circle(at: Vector2, go: bool) -> void:
 		return
 	_asked_at = at
 	_offer()
+	if phase == Phase.OFFER and hud.has_method("brief_card"):
+		hud.brief_card()
 
 
 func _left_circle() -> bool:
