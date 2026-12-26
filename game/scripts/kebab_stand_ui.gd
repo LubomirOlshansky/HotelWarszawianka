@@ -331,6 +331,7 @@ func _show() -> void:
 		_:
 			scene.pose = Scene.Pose.ARMS
 	scene.tipped = stand.tipped
+	scene.sparklers = stand.cam
 	scene.dish = str(stand.dishes()[stand.dish].get("id", "bun")) if stand.dish < stand.dishes().size() else "bun"
 	scene.sauce = str(stand.sauces()[stand.sauce].get("colour", "white")) if stand.sauce < stand.sauces().size() else "white"
 	scene.poured = stand.level / maxf(stand.green().y, 0.01)

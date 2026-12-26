@@ -246,7 +246,7 @@ func _orders() -> void:
 	# The bar crawl's crew (bar_crawl.gd's kebab stop): their tab's words, Kemal's crew hello
 	s = Stand.new("kemal", false)
 	s.for_order(1, 2, "crew")
-	_expect(s.payer == "crew" and s.line == "hello_back_crew" and s.ticket() == ["NA CIENKIM · OSTRY", "THIN BREAD · HOT"] and s.price() == 0, "the crew's order: %s, %s" % [s.line, str(s.ticket())])
+	_expect(s.payer == "crew" and s.line == "hello_back_crew" and s.ticket() == ["NA CIENKIM · OSTRY", "THIN PITA · HOT"] and s.price() == 0, "the crew's order: %s, %s" % [s.line, str(s.ticket())])
 	# picks out of range do nothing
 	s = Stand.new()
 	s.tap_hello()

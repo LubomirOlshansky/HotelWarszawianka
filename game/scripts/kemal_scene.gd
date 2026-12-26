@@ -43,6 +43,8 @@ const TOYS := {
 const SAUCES := {"white": Color8(250, 244, 232), "pink": Color8(240, 150, 158), "red": Color8(206, 40, 44)}
 const TEAR := Color8(190, 232, 250)
 const INK := Color8(22, 24, 40)
+const SPARK := Color8(255, 205, 60)
+const GLINT := Color8(255, 250, 225)
 ## The dish's middle and foot in the pour, and the sauce's line on each dish (from its foot): it runs
 ## in a zigzag from the first point to the second as the bottle empties.
 const DISH_AT := Vector2(128, 172)
@@ -64,6 +66,8 @@ var carving := -1
 var late := false
 var boar := -1
 var tipped := false
+## Two sparklers in the kebab he hands over (the one for the camera).
+var sparklers := false
 ## The pour: the dish, the sauce's colour, how much of it is on the dish (1 = the green's top),
 ## whether it is running, and the sleeve after too much of it.
 var dish := "bun"
@@ -202,6 +206,9 @@ func _inside() -> void:
 		_cell("carve", carving, Vector2(124, 227 + breath))
 	else:
 		_cell("kemal", pose, Vector2(192, 236 + breath))
+		if sparklers and pose == Pose.HAND_OVER:
+			_sparkler(Vector2(180, 154 + breath), Vector2(-19, -5), 0)
+			_sparkler(Vector2(181, 152 + breath), Vector2(-13, -19), 3)
 	# the counter in front of him
 	_piece("inside", Rect2(101, 214, 189, 25), Vector2(101, 214))
 	_piece("inside", Rect2(0, 239, 480, 81), Vector2(0, 239))
@@ -210,6 +217,21 @@ func _inside() -> void:
 	_piece("parts", Rect2(170 if tipped else 150, 110, 16, 18), (TOYS["tip"] as Rect2).position)
 	if boar >= 0:
 		_cell("boar", boar, Vector2(367, 313 + breath))
+
+
+## One sparkler: its wire from `from`, and a star at the end that changes its shape eight times a second.
+func _sparkler(from: Vector2, reach: Vector2, seed: int) -> void:
+	for i in 12:
+		draw_rect(Rect2((from + reach * (i / 12.0)).round() - Vector2(1, 1), Vector2(2, 2)), INK)
+	var at := (from + reach).round()
+	var beat := int(_t * 8.0) + seed
+	for i in 8:
+		var way := Vector2.from_angle(TAU * i / 8.0 + beat * 0.4)
+		var far := 6.0 + float((i * 5 + beat * 3) % 5)
+		draw_rect(Rect2((at + way * far).round() - Vector2(1, 1), Vector2(2, 2)), SPARK)
+		draw_rect(Rect2((at + way * far * 0.6).round() - Vector2(1, 1), Vector2(2, 2)), GLINT)
+	draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), SPARK)
+	draw_rect(Rect2(at - Vector2(2, 2), Vector2(4, 4)), GLINT)
 
 
 func _pour() -> void:

@@ -210,7 +210,7 @@ func lay_out() -> void:
 		l.add_theme_font_size_override("font_size", roundi((16.0 if n < 3 else 14.0) * pt))
 		var high := _wrap(l, bw - 8.0 * pt)
 		l.position = Vector2(4.0 * pt, (tall - high) * 0.5)
-		_fits = _fits and high <= tall
+		_fits = _fits and high <= tall - 8.0 * pt
 	for c: PanelContainer in [_corner, _middle, _aside]:
 		c.add_theme_stylebox_override("panel", UiKit.card(pt, 6.0))
 		_words_of(c).add_theme_font_size_override("font_size", roundi(UiKit.T_SUB * pt))

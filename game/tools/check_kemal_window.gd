@@ -128,7 +128,7 @@ func _spec(won: bool, worst := false) -> Dictionary:
 		"line": _t("race_won" if won else "race_lost"),
 		"cry": _t("kemal_cry"),
 		"title": _t("result_title"),
-		"order": ["NA CIENKIM · CZOSNKOWY", "THICK BREAD · GARLIC"] if worst else ["XXL · CZOSNKOWY", "XXL · GARLIC"],
+		"order": ["NA CIENKIM · CZOSNKOWY", "THICK PITA · GARLIC"] if worst else ["XXL · CZOSNKOWY", "XXL · GARLIC"],
 		"grade": "9,4 / 10",
 		"pay": 120,
 		"respect": 30,
