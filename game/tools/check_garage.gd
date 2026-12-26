@@ -37,6 +37,8 @@ const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const RoofLoads := preload("res://scripts/roof_loads.gd")
 const RoofTricks := preload("res://scripts/roof_tricks.gd")
+const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Eggs := preload("res://scripts/eggs.gd")
 const Buses := preload("res://scripts/buses.gd")
 const Props := preload("res://scripts/props.gd")
@@ -1625,11 +1627,6 @@ class TrickHud extends Fakes.Hud:
 		return ringing
 
 
-class FlatMap extends Node3D:
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-
-
 ## The loads' tricks (roof_tricks.gd): each once per cause, GAP s apart, none where it does not belong; a bus
 ## stop's own line is not used up by one; and the kebab's pigeons queue, order once, and still fly off.
 func _check_roof_tricks() -> void:
@@ -1640,6 +1637,10 @@ func _check_roof_tricks() -> void:
 		_expect("roof trick: a first line for " + id, words.line("roof_tricks", "first_" + id, true).size() >= 2, true)
 		_expect("roof trick: lines for " + id, words.line("roof_tricks", id, true).size() >= 2, true)
 		_expect("roof trick: how to for " + id, words.line("garage", "trick_" + id, true).size() >= 2, true)
+	# The tree speaks to a moving car: messages.gd drops a longer caption there without a word.
+	for l: Array in words.lines["roof_tricks"]:
+		if "roof_tree" in (l[2] as Dictionary)["only"]:
+			_expect("roof trick: short enough to read in reverse: " + str(l[1]), maxi(Messages.word_count(l[0]), Messages.word_count(l[1])) <= int(Messages.BURST), true)
 	words.free()
 	var car := TrickCar.new()
 	var hud := TrickHud.new()
@@ -1678,6 +1679,9 @@ func _check_roof_tricks() -> void:
 	run.call(10.0, -3.0, 1.0)
 	_expect("tree: not within GAP", tricks.size(), 2)
 	_expect("tree: kept as seen", w.keep.get(RoofTricks.SEEN, []), ["roof_tree"])
+	var budget: RefCounted = Chatter.new()
+	budget.sense(false, 25.0, false)
+	_expect("tree: the chatter budget lets it speak at a car's reversing speed", budget.allows(Chatter.REACTION, 0, RoofTricks.KEY), true)
 	# Where none belongs: then the same reversing works.
 	run.call(20.0, 5.0, 45.0)
 	var gates := {"a race": func(on: bool) -> void: hud.context = 2 if on else 0, "a card": func(on: bool) -> void: hud.card = "X" if on else "",
@@ -1709,7 +1713,7 @@ func _check_roof_tricks() -> void:
 	b._near = [0]
 	car.roof = "roof_taxi"
 	run.call(30.0, 8.0, 45.0)
-	run.call(0.0, 0.0, 1.0)
+	now[1] = 0.0  # the stop asks in the first frame the car stands, before roof_tricks has seen it stand
 	b._now = 100.0
 	b._stop_bubble(Vector2.ZERO, 0.0, false, 12.0)
 	_expect("taxi: a fare at the stop", [tricks, said.said], [["roof_taxi"] as Array[String], ["roof_tricks:first_roof_taxi"] as Array[String]])
@@ -1737,7 +1741,7 @@ func _check_roof_tricks() -> void:
 	# The kebab: the real flock on a flat square.
 	tricks.clear()
 	said.forget()
-	var map := FlatMap.new()
+	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var e: Eggs = Eggs.new()
 	e.map = map

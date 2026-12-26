@@ -10269,7 +10269,7 @@
     ["Na Centralny. Ale przez Radom.", "Central Station. Via Radom.", {"only": ["roof_taxi", "first_roof_taxi"]}],
     ["Pan wolny? Bo ja się spieszę od godziny.", "You free? I've been in a hurry for an hour.", {"only": "roof_taxi"}],
     ["Ile do Janek? A bez rozmowy?", "How much to Janki? And without the chat?", {"only": "roof_taxi"}],
-    ["Cofnij jeszcze. Do Wigilii.", "Keep backing up. All the way to Christmas Eve.", {"only": ["roof_tree", "first_roof_tree"]}],
+    ["Cofnij jeszcze. Do Wigilii.", "Keep backing up. Till Christmas Eve.", {"only": ["roof_tree", "first_roof_tree"]}],
     ["Na wstecznym to już prawie kulig.", "In reverse it's nearly a sleigh ride.", {"only": "roof_tree"}],
     ["Ostrożnie! Ta bombka jest po babci.", "Careful! That bauble was Grandma's.", {"only": "roof_tree"}],
     ["Mieszany. I dla kolegi.", "Mixed sauce. And one for my mate.", {"only": ["roof_kebab", "first_roof_kebab"]}],

@@ -697,7 +697,7 @@ func _burst(from: Vector3) -> void:
 # shortest free stretch worth a queue, and the car's speed (m/s) that ends it.
 const QUEUE_REACH := 34.0
 const QUEUE_AFTER_FLUSH := 2.5
-const QUEUE_STEP := 0.44
+const QUEUE_STEP := 1.0
 const QUEUE_REAR := 3.0
 const QUEUE_MIN := 3.0
 const QUEUE_SCARE := 1.2

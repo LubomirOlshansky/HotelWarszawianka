@@ -11,7 +11,8 @@ extends Node
 ## One trick in GAP s, and one per cause: the car has to drive on (the tree: go forwards) before the next.
 ## None in a race, a chase, a scripted moment, a lent vehicle, the air, or under a card or a call. The words are
 ## dialogue.json "roof_tricks" (`<id>`; `first_<id>` the first time), said as a reaction through the chatter
-## budget: a line it refuses is not used up, and the trick is tried again while its cause lasts.
+## budget: a line it refuses is not used up, and the trick is tried again while its cause lasts. The tree's are
+## eight words at most, all that messages.gd lets a moving player read.
 ## The owners keep the people and the birds: buses.gd (`first_word`), crowds.gd (`standing_by`), eggs.gd (`queue_up`).
 
 const Messages := preload("res://scripts/messages.gd")
@@ -36,6 +37,8 @@ const LOOK := 0.25
 const RATTLE := [0.0, 0.16, 0.28, 0.52, 0.66, 1.05]
 const BUBBLE := Color("#ffd23f")
 const GROUP := "roof_tricks"
+## Its reactions' key in the chatter budget (chatter.gd LOUD_KEYS).
+const KEY := "roof"
 ## The loads whose trick was seen (wallet.gd `keep`): an Array of ids.
 const SEEN := "roof_tricks"
 
@@ -123,10 +126,11 @@ func may(v: Array) -> bool:
 
 
 ## buses.gd asks before one of its people at a stop beside the standing car speaks: true when the load on the
-## roof got the word instead (the stop's own line is then not used up).
+## roof got the word instead (the stop's own line is then not used up). No wait for STILL: the stop speaks in the
+## very frame the car stands, and its line would take the chatter budget first.
 func at_stop(mouth: Callable) -> bool:
 	var id: String = car.roof
-	if not id in ["roof_taxi", "roof_sofa"] or _still < STILL or not _ready_stop or not may(vehicle.call()):
+	if not id in ["roof_taxi", "roof_sofa"] or not _ready_stop or not may(vehicle.call()):
 		return false
 	if not _say(id, mouth):
 		return false
@@ -169,7 +173,7 @@ func _queue_on(id: String) -> void:
 
 func _say(id: String, mouth: Callable) -> bool:
 	var tag := id if id in _seen() else "first_" + id
-	return not dialogue.say_reaction(mouth, "", GROUP, tag, 4.0, BUBBLE, 2.2, true).is_empty()
+	return not dialogue.say_reaction(mouth, "", GROUP, tag, 4.0, BUBBLE, 2.2, true, KEY).is_empty()
 
 
 func _seen() -> Array:
