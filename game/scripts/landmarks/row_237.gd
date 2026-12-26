@@ -1,9 +1,8 @@
 extends "res://scripts/landmarks/shared.gd"
-## Row 237 whole-building models at Wał Miedzeszyński, Grochowska, Żelazna, Pańska and Nowowiejska.
+## Row 237 whole-building models at Grochowska, Żelazna, Pańska and Nowowiejska.
 
 # First points identify the unnamed OSM rings in both centrum.json and index site_parts.
 const ROW_237_RINGS := {
-	"m36": [Vector2(1497.6, -110.1)],
 	"m37": [Vector2(2036.2, -1519.2)],
 	"m39": [Vector2(-2181.5, 315.6), Vector2(-2288.2, 378.7),
 		Vector2(-2249.3, 338.5), Vector2(-2159.6, 308.0)],
@@ -48,22 +47,6 @@ func _find_row_237() -> void:
 			zone.append(_box_poly(Rect2(centre - Vector2(0.4, 0.4), Vector2(0.8, 0.8))))
 		_add_site(key, zone)
 		sites[-1]["parts"] = parts
-
-
-func _build_m36(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["parts"][0]
-	_g = _ground_under(ring)
-	_mode = M_STONE
-	var wall := Color("#cfc9bc")
-	kit_front(Vector2(1475.7, -156.6), Vector2(1506.0, -116.2))
-	_prism(ring, _g - 0.85, _g + 7.1, wall, Color("#5e6369"))
-	var middle := _lpoly([[5.0, 0.0], [36.5, 0.0], [36.5, 10.35],
-		[17.3, 10.35], [17.3, 13.42], [4.95, 13.38]])
-	var end := _lpoly([[36.5, 0.0], [50.5, 0.0], [50.4, 6.9], [50.3, 10.4], [36.5, 10.35]])
-	_prism(middle, _g + 7.1, _g + 8.1, wall, Color("#54575c"))
-	_prism(end, _g + 7.1, _g + 8.45, wall, Color("#686e79"))
-	_collide(ring)
-	_dress_m36(ring, wall)
 
 
 func _build_m37(site: Dictionary) -> void:
@@ -170,56 +153,6 @@ func _row237_face(ring: PackedVector2Array, edge: int, profile: String) -> float
 	var width := kit_front_out(a, b, _out(ring, a, b))
 	kit_night(profile)
 	return width
-
-
-func _dress_m36(ring: PackedVector2Array, wall: Color) -> void:
-	var accent := Color("#8b786b")
-	var frame := Color("#484d50")
-	var glass := Color("#607680")
-	var base := _g
-	var width := _row237_face(ring, 8, "retail_podium")
-	var pavement := _w(width * 0.5, 0.65)
-	_g += clampf(map.terrain_height(pavement.x, pavement.y) - base, 0.0, 3.2)
-	var bays := kit_rhythm(0.6, width - 0.6, [1.4, 1.35, -0.65, 1, 0.9, 0.9, -0.55, 1, 1.15])
-	for i in bays.size():
-		var u := bays[i]
-		if i == 1:
-			kit_lobby(u - 1.8, u + 1.8, 3.15, Color("#8d7961"), true)
-			kit_canopy(u, _g + 3.35, 2.05, 0.95, accent, wall)
-		elif i in [2, 3, 4]:
-			kit_ribbon(u - 1.95, u + 1.95, _g + 0.9, 2.05, 1.3, frame, glass)
-		else:
-			kit_shopfront(u, _g + 0.25, _g + 3.25, 2.85 if i == 0 else 2.15, frame, glass, accent)
-	kit_face(0.065)
-	kit_lesenes(bays[0] - 2.1, bays[0] + 1.1, _g + 0.70, _g + 3.13, 4, frame.lightened(0.18), 0.09)
-	kit_face(0.0)
-	kit_letters("NADBRZEG", bays[0], _g + 3.36, 0.42, Color("#f4e4bb"), M_LAMP)
-	kit_shade(0.6, width - 0.7, _g + 4.08, 0.13, wall)
-	_g = base
-
-	# The lower river-side openings follow the steps in the building's plan.
-	for edge: int in [0, 1, 4]:
-		width = _row237_face(ring, edge, "retail_podium")
-		kit_ribbon(0.45, width - 0.45, _g + 4.0, 1.8, 2.3, frame, glass)
-		kit_panes(kit_rhythm(0.5, width - 0.5, [1, 1, -1.25, 1]), [_g + 1.0], 0.85, 1.2, glass)
-	width = _row237_face(ring, 9, "retail_podium")
-	kit_casements(kit_rhythm(0.3, width - 0.35, [-1.9, 0.6, 0.6]), [_g + 4.1], 1.45, 0.38,
-			frame, glass, Bars.NONE, false)
-
-	# Steel supports and the folded sign stand on the existing northwest roof.
-	kit_front(Vector2(1475.7, -156.6), Vector2(1506.0, -116.2))
-	for u: float in [7.15, 14.85]:
-		_lbox(u, 5.0, 0.16, 0.23, _g + 8.1, _g + 14.45, frame)
-	_lbox(11.0, 8.9, 0.16, 0.23, _g + 8.1, _g + 14.45, frame)
-	var sign := _lpoly([[6.45, 4.7], [15.55, 4.7], [11.0, 9.3]])
-	_prism(sign, _g + 11.6, _g + 15.2, Color("#89544e"), frame)
-	var sign_width := _row237_face(sign, 0, "retail_podium")
-	kit_crown_band(_g + 11.86, _g + 14.97, Color("#857567"), 0.27, sign_width - 0.27)
-	kit_face(0.12)
-	kit_letters("WISŁA", sign_width * 0.5, _g + 12.78, 1.1, Color("#e9d7b3"))
-	kit_front(Vector2(1475.7, -156.6), Vector2(1506.0, -116.2))
-	for u: float in [23.0, 27.5, 32.0]:
-		kit_chimney(u, 6.4, _g + 8.1, 0.44, frame, 0.57)
 
 
 func _dress_m37(ring: PackedVector2Array) -> void:

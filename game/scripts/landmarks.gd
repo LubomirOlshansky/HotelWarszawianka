@@ -297,8 +297,6 @@ const INFO := {
 	"m33": ["Żurawia 6/12", "Długi biurowiec z podcieniem przy ulicy Żurawiej.", "A long office building with an arcade on Żurawia."],
 	"m34": ["Grzybowska 81", "Ciemny biurowiec naprzeciw muzeum.", "A dark office building across from the museum."],
 	"m35": ["Jana Zamoyskiego", "Jasne skrzydło historycznej fabryki czekolady.", "The pale street wing of the historic chocolate factory."],
-	"m36": ["Pawilon nad Wisłą", "Niski pawilon handlowy na skarpie przy Wale.",
-			"A low riverside retail pavilion on the embankment."],
 	"m37": ["Liceum im. Jakuba Jasińskiego", "Długie skrzydło szkolne przy Grochowskiej.",
 			"A long classroom wing facing Grochowska."],
 	"m38": ["Pańska 73", "Biurowiec z niższym skrzydłem przy Żelaznej.",
@@ -3400,6 +3398,7 @@ func _find_sites() -> void:
 	_run(&"_find_pwt", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
+	_run(&"_find_nar_small_sites", [])
 	_run(&"_find_zoo_brama", [])
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
@@ -4091,8 +4090,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_m34", [s])
 			"m35":
 				_run(&"_build_m35", [s])
-			"m36":
-				_run(&"_build_m36", [s])
 			"m37":
 				_run(&"_build_m37", [s])
 			"m38":
@@ -4704,6 +4701,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ncs", [s])
 			"padel_blonia":
 				_run(&"_build_padel_blonia", [s])
+			"nar_wybrzeze", "nar_toalety", "nar_pawilon", "nar_wentylatornia", "nar_brama":
+				_run(StringName("_build_" + key), [s])
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna":
 				_run(&"_build_barge", [s])
 			"marina":

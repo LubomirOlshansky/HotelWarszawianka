@@ -52,7 +52,7 @@ const BUDGET := {
 		"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 		"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 		"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
-		"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
+		"m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
 		"swedecenter": 2300, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -2617,7 +2617,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Row 236: neighbouring model %s lost its LoD2 run" % neighbour[0])
 	# Row 237: OSM means and LoD2 run bounds centres, including the five outside the rings.
 	var row_237 := {
-		"m36": [Vector2(1482.29, -132.97), Vector2(1491.90, -126.42)],
 		"m37": [Vector2(2037.95, -1513.95), Vector2(2040.73, -1512.48)],
 		"m38": [Vector2(-2137.91, 317.60), Vector2(-2140.97, 315.90)],
 		"m39": [Vector2(-2210.04, 352.15), Vector2(-2273.56, 365.68),
@@ -2629,8 +2628,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		for at: Vector2 in row_237[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: mapped shell or LoD2 run at %s would survive" % [key, at])
-	# Riverside shelter, school hall, courtyard infill on Pańska and hospital service ranges.
-	for at: Vector2 in [Vector2(1465.20, -135.20), Vector2(1438.91, -172.77),
+	# School hall, courtyard infill on Pańska and hospital service ranges.
+	for at: Vector2 in [
 			Vector2(2041.33, -1548.32), Vector2(2037.47, -1543.16), Vector2(1993.40, -1540.22),
 			Vector2(-2130.91, 344.86), Vector2(-2241.93, 354.33), Vector2(-2171.33, 334.37),
 			Vector2(-2274.90, 379.00), Vector2(-1103.89, 1579.23), Vector2(-1043.84, 1595.58),
@@ -2794,7 +2793,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"m21", "m22", "m23", "m24", "m25", \
 		"m26", "m28", "m29", "m30", \
 		"m31", "m32", "m33", "m34", "m35", \
-		"m36", "m37", "m38", "m39", "m40", \
+		"m37", "m38", "m39", "m40", \
 		"mpwik", "dom_dziennikarza", "allegro", "katakumby":
 			marks.build(rec, Rect2(), key)
 		"fort_legionow", "zoo_sloniarnia", "zoo_ptaszarnia", "zoo_malpy", "zoo_akwarium", "zoo_zabinscy":
@@ -3299,7 +3298,8 @@ const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
 		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
-		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
+		"sf_muranow_polin_1156 sf_muranow_polin_10017",  # the low school wing bends round the main block's corner
+		"nar_brama stadium"]  # the car park gates stand under the podium's edge
 
 
 func _ring_centre(zone: Array) -> Vector2:

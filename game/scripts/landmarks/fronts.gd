@@ -1543,6 +1543,8 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["gate"] = [float(j["gate"][0]), float(j["gate"][1])]
 	if j.has("roof_shape"):
 		look["roof_shape"] = str(j["roof_shape"])
+	if j.has("roof_under"):
+		look["roof_under"] = [float(j["roof_under"][0]), Color(j["roof_under"][1])]
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
 	if j.has("eaves"):

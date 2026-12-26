@@ -1087,6 +1087,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       the eave and slopes up from its open edges to the ridge, straight gables on party walls
 ##   roof_in (optional, pitched): how far the slopes run in from the eaves (default 1.43 x the rise);
 ##       near half the house's depth it is a low gable with a ridge (Muranów's felt roofs)
+##   roof_under (optional): [eave height, colour]: flat roofs of this colour on volumes at or
+##       below that height, where a lower wing or terrace has a different finish from the main roof
 ##   course (optional): a colour: a flat band at every floor line of the dressed faces
 ##   vents (optional): [metres apart, colour]: low chimney slabs lying across the roof behind each long wall
 ##   huts (optional): [[x, z, half along, half across, height]]: lift houses on the roof, square to the longest wall
@@ -1139,7 +1141,13 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
 			roof = {"rise": rise, "open": bld.get("open", [])}
 		for vol: Array in _mf_volumes(poly, h, look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
+			var height := float(vol[1])
+			var dress := look if vol.size() < 3 else look.merged({"wall": vol[2]}, true)
+			var lower: Array = look.get("roof_under", [])
+			if not lower.is_empty() and height <= float(lower[0]):
+				_mf_part(vol[0], g, y0, g + height, dress.merged({"roof": lower[1], "roof_shape": "flat", "attic": {}}, true))
+			else:
+				_mf_part(vol[0], g, y0, g + height, dress, roof)
 		_collide(poly)
 	_mode = M_STONE
 
