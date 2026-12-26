@@ -27,6 +27,13 @@ const LISTS: Array[String] = ["houses", "fronts", "things", "glows", "clear"]
 ## Seconds between two looks for sectors that came in, and the frames a picture waits for its place to load.
 const POLL := 0.25
 const SETTLE := 45
+## The same where the last picture was taken less than NEAR m away: its streets are loaded already.
+const SETTLE_NEAR := 10
+const NEAR := 150.0
+## Lawns by night: the game's fresh green, tuned for the view from above, glows under the lamps at a car's height.
+## [ground.gdshader's own line, the film's].
+const LAWN: Array[Array] = [["const vec3 GRASS_TINT = vec3(0.86, 1.0, 1.2);", "const vec3 GRASS_TINT = vec3(0.42, 0.42, 0.5);"],
+		["const float GRASS_CHROMA = 0.88;", "const float GRASS_CHROMA = 0.5;"]]
 
 var _main: Node
 var _map: Node3D
@@ -84,11 +91,26 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = 3000  # the shooter's lens after every other camera
 	build(self, _data, _ground)
+	if not (_data["clear"] as Array).is_empty():
+		_darken_lawns()
 	if _out != "":
 		_lens = Camera3D.new()
 		_lens.near = 0.2
 		_lens.far = 4000.0
 		add_child(_lens)
+
+
+## This run's ground shader with the film's lawns: nothing is saved.
+func _darken_lawns() -> void:
+	var mat := _map.get("flat_material") as ShaderMaterial if _map != null else null
+	if mat == null:
+		return
+	var code := mat.shader.code
+	for swap in LAWN:
+		if not code.contains(swap[0]):
+			push_error("--film-street: ground.gdshader no longer has '%s'" % swap[0])
+		code = code.replace(swap[0], swap[1])
+	mat.shader.code = code
 
 
 func _ground(x: float, z: float) -> float:
@@ -245,7 +267,11 @@ func _shoot() -> void:
 	_lens.fov = float(c.get("fov", 60.0))
 	_lens.look_at_from_position(Vector3(e[0], _ground(e[0], e[2]) + float(e[1]), e[2]), Vector3(l[0], _ground(l[0], l[2]) + float(l[1]), l[2]))
 	_wait += 1
-	if _wait >= SETTLE:
+	var near := false
+	if _at > 0:
+		var last: Array = _cams[_at - 1]["eye"]
+		near = Vector2(last[0], last[2]).distance_to(Vector2(e[0], e[2])) < NEAR
+	if _wait >= (SETTLE_NEAR if near else SETTLE):
 		_wait = 0
 		_lens.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, c["name"]])
 		print("film_street: %s" % c["name"])

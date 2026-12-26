@@ -116,6 +116,7 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
+filmstreet quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
