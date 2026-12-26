@@ -121,7 +121,6 @@ palac_prymasowski.md
 palace.md
 pallotyni.md
 pallotyni_dom.md
-pasta.md
 patelnia.md
 pawilony.md
 piano_house.md
@@ -190,7 +189,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
@@ -205,14 +203,11 @@ wedel.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md
-wiktoria.md
 wizytki.md
 wizytki_klasztor.md
 wola_center.md
 wschodnia.md
-wszystkich.md
 wtt.md
-zacheta.md
 zachodni_brzezek.md
 zielonoswiatkowy.md
 zwycieska.md

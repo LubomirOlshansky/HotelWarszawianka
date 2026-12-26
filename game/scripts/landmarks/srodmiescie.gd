@@ -4346,16 +4346,19 @@ func _build_poczta(site: Dictionary) -> void:
 
 ## PAST-a, Zielna 37/39 (1904-1908, the Swedish telephone company's exchange; in the Uprising the
 ## German strongpoint taken by the Kiliński Battalion on 20 August 1944). OpenStreetMap maps it as
-## one 54 m block and LoD2 has no model of it, so this is a model on its outline: a grey base
-## with the door, the Uprising plaque and nothing funny (warsaw-tone), the grey-brown tower of
-## pilaster strips (M_MONUMENT) to a cornice, the top storey an open loggia of tall round arches
-## (five on the long faces), a crenellated parapet like a castle's, and on the roof the gilt
-## anchor sign; two long white-and-red banners hang on the Zielna face. Its lower wings north and
-## south along Zielna stay LoD2's. Frame: u south along the Zielna face, +v out to the street.
+## one 54 m block and LoD2 has no model of it, so this is a model on its outline: a grey base and
+## the four large window bays on Zielna and the smaller square lights on the north wall.
+## The flat-roofed stair projects into the yard. Its neighbours stay outside the site.
+## Frame along Zielna from the north, positive v out into the street.
+const PASTA_CROWN := Color("#c6b69f")
+const PASTA_FRAME := Color("#e3dfce")
+const PASTA_GLASS := Color("#39424a")
+const PASTA_PORTAL := Color("#774639")
+const PASTA_SHAFT := Color("#968d83")
 const PASTA_O := Vector2(-1201.5, -267.9)
 const PASTA_AXIS := Vector2(0.3543, 0.9353)
 const PASTA_LOGGIA := 43.0   # the cornice under the loggia storey (over the ground)
-const PASTA_TOP := 49.5      # the loggia's top, where the merlons start (~51.5 m with them)
+const PASTA_TOP := 49.5      # terrace inside the low battlements
 const PASTA_BASE := Color("#5b534c")
 const PASTA_TRIM := Color("#9c9083")
 const PASTA_DARK := Color("#2b2826")
@@ -4376,56 +4379,189 @@ func _find_pasta() -> void:
 func _build_pasta(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["ring"]
 	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	# the loggia's arches first (they stand off the wall by cm, so the wall behind stays whole)
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var l := a.distance_to(b)
-		if l < 4.5:
-			continue
-		var n := clampi(roundi(l / 4.6), 1, 5)
-		var e := (b - a) / l
-		var out := _out(ring, a, b)
-		var pitch := l / n
-		var hw := minf(1.25, pitch * 0.3)
-		for k in n:
-			var p := a + e * (pitch * (k + 0.5))
-			_arch_panel(p, e, out, hw + 0.3, g + PASTA_LOGGIA + 0.9, g + PASTA_TOP - 1.2 - hw, PASTA_TRIM, 0.04, M_STONE)
-			_arch_panel(p, e, out, hw, g + PASTA_LOGGIA + 1.2, g + PASTA_TOP - 1.2 - hw, PASTA_DARK, 0.08, M_STONE)
-	var base := _largest(Geometry2D.offset_polygon(ring, 0.3, Geometry2D.JOIN_MITER))
-	_prism(base, g - 0.6, g + 4.2, PASTA_BASE, PASTA_BASE.lightened(0.05), M_STONE, M_STONE)
-	_prism(ring, g + 4.2, g + PASTA_LOGGIA, PASTA_WALL, none, M_MONUMENT)
-	var ledge := _largest(Geometry2D.offset_polygon(ring, 0.35, Geometry2D.JOIN_MITER))
-	_prism(ledge, g + PASTA_LOGGIA, g + PASTA_LOGGIA + 0.6, PASTA_TRIM, PASTA_TRIM, M_STONE, M_STONE)
-	_prism(ring, g + PASTA_LOGGIA + 0.6, g + PASTA_TOP, PASTA_WALL, PASTA_ROOF, M_STONE, M_STONE)
-	_attic(ring, g + PASTA_TOP, 2.0, PASTA_WALL.lightened(0.04))
-	_collide(ring)
-	# the Zielna face: the door, the plaque, the banners (white on the viewer's left when hung)
 	_o = PASTA_O
 	_a = PASTA_AXIS.normalized()
 	_b = Vector2(_a.y, -_a.x)
-	_lbox(10.6, 0.3, 1.8, 0.08, g - 0.2, g + 4.0, PASTA_TRIM, M_STONE, PASTA_TRIM)
-	_lbox(10.6, 0.35, 1.3, 0.08, g - 0.2, g + 3.5, PASTA_DARK, M_STONE, PASTA_DARK)
-	_lbox(14.6, 0.33, 0.75, 0.05, g + 1.4, g + 2.4, PASTA_STONE, M_STONE, PASTA_STONE)
-	for u: float in [4.5, 16.7]:
-		_lbox(u + 0.45, 0.06, 0.45, 0.04, g + 12.0, g + 36.0, PASTA_STONE, M_STONE, PASTA_STONE)
-		_lbox(u - 0.45, 0.06, 0.45, 0.04, g + 12.0, g + 36.0, PASTA_RED, M_STONE, PASTA_RED)
-	# the gilt anchor on the roof, facing Zielna, on a low plinth
-	var lc := _local(_centre(ring))
-	var y0 := g + PASTA_TOP + 0.6
-	_lbox(lc.x, lc.y, 0.8, 0.8, g + PASTA_TOP, y0, PASTA_BASE, M_STONE, PASTA_BASE.lightened(0.05))
-	var pt := func(s: float, h: float, d: float) -> Vector3:
-		var q := _w(lc.x + s, lc.y + d)
-		return Vector3(q.x, y0 + h, q.y)
-	var line := [[0.0, 0.1, 0.0, 4.2], [0.0, 4.2, 0.9, 4.2], [0.9, 4.2, 1.25, 3.75], [1.25, 3.75, 0.9, 3.3],
-			[0.9, 3.3, 0.0, 3.3], [-1.45, 1.8, -1.0, 0.7], [-1.0, 0.7, 0.0, 0.3], [0.0, 0.3, 1.0, 0.7],
-			[1.0, 0.7, 1.45, 1.8]]
-	for k in line.size():
-		var seg: Array = line[k]
-		var d := 0.06 * (k % 2)  # every other stroke a little forward, so joints do not z-fight
-		_beam(pt.call(seg[0], seg[1], d), pt.call(seg[2], seg[3], d), 0.28, KP_GOLD)
+	_face = 0.0
+	kit_night("office_rows")
+	var tower := _lpoly([[0, 0], [21.18, 0], [20.82, -17.6], [0, -17.6]])
+	_prism(tower, _g - 0.7, _g + 10.1, PASTA_BASE, Color.TRANSPARENT, M_STONE)
+	_prism(tower, _g + 10.1, _g + PASTA_LOGGIA, PASTA_WALL, Color.TRANSPARENT, M_STONE)
+	_prism(tower, _g + PASTA_LOGGIA, _g + PASTA_TOP, PASTA_CROWN, PASTA_ROOF, M_STONE, M_STONE)
+	for h: float in [4.85, 9.65, 20.9, 42.65, 48.95]:
+		kit_ledge_ring(tower, _g + h, 0.44 if h > 9 else 0.21, PASTA_TRIM if h < 40 else PASTA_CROWN, 0.37)
+	kit_ledge_ring(tower, _g + 48.54, 0.33, Color("#ab6f5e"), 0.18)
+	_pasta_zielna()
+	_pasta_crown()
+	# The lift and stair tower occupies the narrow return, clear of the main rear windows.
+	_kbox(-0.14, 6.8, -25.6, -17.55, _g - 0.7, _g + 52.65, PASTA_SHAFT)
+	kit_roof_parapet(Rect2(-0.14, -25.6, 6.94, 8.05), _g + 52.65, _g + 52.65, _g + 53.06, PASTA_SHAFT, PASTA_FRAME)
+	_lbox(2.4, -24, 1.24, 0.77, _g + 52.65, _g + 53.35, PASTA_TRIM)
+	_lbox(2.4, -24, 1, 0.58, _g + 53.35, _g + 53.44, PASTA_DARK)
+	# Back, facing the block: a curtain of slender vertical bars on the stair, then three bays.
+	_b = -_b
+	kit_face(25.6)
+	for k in 13:
+		kit_casements([1.1, 2.24, 3.38, 4.52, 5.66], [_g + 1.2 + k * 3.78], 3.11, 0.48, PASTA_TRIM, PASTA_GLASS, Bars.NONE, false)
+	kit_face(17.6)
+	_pasta_bays([8.85, 13.25, 17.65])
+	_pasta_arcade([8.45, 10.78, 13.11, 15.44, 17.77])
+	# North party wall above the next building. Three stacks, one in the central recess.
+	_a = _b
+	_b = -PASTA_AXIS.normalized()
+	kit_face(0)
+	_pasta_arcade([2.23, 4.42, 6.61, 8.8, 10.99, 13.18, 15.37])
+	_kquad(6.82, 10.78, _g + 25, _g + 42.6, 0.03, PASTA_WALL.darkened(0.13))
+	kit_face(0.035)
+	kit_casements([3.76, 8.8, 13.84], [_g + 27.35, _g + 31.65, _g + 35.95, _g + 40.25],
+			1.06, 0.55, PASTA_FRAME, PASTA_GLASS, Bars.NONE)
+	kit_face(0.14)
+	kit_panes([23.72], [_g + 26, _g + 30, _g + 34, _g + 38, _g + 42, _g + 46, _g + 50], 0.84, 0.9, PASTA_GLASS)
+	kit_front_out(tower[1], tower[2], PASTA_AXIS)
+	# The south side clears Mała PAST-a at the upper pair of floors (h270).
+	for u: float in [4.1, 8.8, 13.5]:
+		_pasta_tier(u, 32.44)
+	_pasta_arcade([2.23, 4.42, 6.61, 8.8, 10.99, 13.18, 15.37])
+	_collide(ring)
+
+
+## Four axes between the banners. The shallow segment above each large frame is part of
+## the brick recess on the lower tier, glazed in the two tall tiers.
+func _pasta_bays(centres: Array) -> void:
+	for u: float in centres:
+		_arch_panel(_w(u, _face), _a, _b, 1.85, _g + 10.12, _g + 18.78, PASTA_TRIM, 0.055, M_STONE)
+		kit_face(_face + 0.075)
+		kit_casement(u, _g + 10.57, 2.14, 1.27, PASTA_FRAME, PASTA_GLASS, Bars.GRID)
+		kit_casement(u, _g + 14.07, 3.54, 1.27, PASTA_FRAME, PASTA_GLASS, Bars.GRID)
+		kit_face(_face - 0.075)
+		for h: float in [21.97, 32.44]:
+			_pasta_tier(u, h)
+
+
+func _pasta_tier(u: float, h: float) -> void:
+	kit_casement(u, _g + h, 1.95, 1.26, PASTA_FRAME, PASTA_GLASS, Bars.GRID)
+	var sill := _g + h + 2.96
+	var top := sill + 4.08
+	_arch_panel(_w(u, _face), _a, _b, 1.57, sill - 0.15, top, PASTA_BASE, 0.047, M_STONE)
+	_arch_panel(_w(u, _face), _a, _b, 1.38, sill, top, PASTA_FRAME, 0.08, M_STONE)
+	_arch_panel(_w(u, _face), _a, _b, 1.24, sill + 0.08, top, PASTA_GLASS, 0.115, _lit_flat(u, sill))
+	for s: float in [-0.45, 0.45]:
+		_kquad(u + s - 0.066, u + s + 0.066, sill, top + 1.13, _face + 0.148, PASTA_FRAME)
+	for k in 3:
+		var y := top - k * 1.33
+		_kquad(u - 1.24, u + 1.24, y - 0.07, y + 0.07, _face + 0.18, PASTA_FRAME)
+
+
+func _pasta_arcade(centres: Array) -> void:
+	for k in centres.size():
+		var u: float = centres[k]
+		_arch_panel(_w(u, _face), _a, _b, 0.94, _g + 43.69, _g + 47.21, PASTA_TRIM, 0.05, M_STONE)
+		if k == 0 or k == centres.size() - 1:
+			continue
+		_arch_panel(_w(u, _face), _a, _b, 0.8, _g + 45.48, _g + 47.21, PASTA_DARK, 0.09, M_STONE)
+		kit_face(_face + 0.06)
+		kit_casement(u, _g + 43.69, 1.35, 0.59, PASTA_FRAME, PASTA_GLASS, Bars.MULLION)
+		kit_face(_face - 0.06)
+		_kquad(u - 0.8, u + 0.8, _g + 46.5, _g + 46.61, _face + 0.145, PASTA_FRAME)
+		_kbox(u - 0.22, u + 0.22, _face - 0.04, _face + 0.44, _g + 42.16, _g + 42.65, PASTA_TRIM)
+
+
+func _pasta_zielna() -> void:
+	kit_shade(0, 21.15, _g + 42.65, 0.43, PASTA_BASE)
+	kit_shade(0, 21.15, _g + 20.9, 0.31, PASTA_BASE)
+	for k in 15:
+		var y := _g + 0.48 + k * 0.59
+		_kquad(0, 21.1, y, y + 0.06, 0.026, PASTA_BASE.darkened(0.26))
+	kit_casements([3.4, 7.9, 12.4, 16.9], [_g + 5.68], 2.92, 0.62, PASTA_FRAME, PASTA_GLASS, Bars.CROSS)
+	kit_casements([3.4, 12.4, 16.9], [_g + 1.19], 2.62, 0.65, PASTA_FRAME, PASTA_GLASS, Bars.TEE)
+	_pasta_bays([3.4, 8.15, 12.9, 17.65])
+	_pasta_arcade([2.43, 5.15, 7.87, 10.59, 13.31, 16.03, 18.75])
+	for u: float in [1.04, 5.76, 10.52, 15.27, 20.06]:
+		_lbox(u, 0.07, 0.31, 0.18, _g + 10.1, _g + 20.9, PASTA_WALL.darkened(0.08))
+	for u: float in [3.42, 17.67]:
+		_lbox(u, 0.39, 0.95, 0.09, _g + 42.03, _g + 42.19, PASTA_DARK)
+		_lbox(u + 0.41, 0.41, 0.41, 0.05, _g + 20.51, _g + 42.03, PASTA_STONE)
+		_lbox(u - 0.41, 0.41, 0.41, 0.05, _g + 20.51, _g + 42.03, PASTA_RED)
+	# Portal under the second bay, with the two pale stones of the memorial on its north side.
+	for u: float in [6.25, 9.55]:
+		_lbox(u, 0.18, 0.28, 0.27, _g - 0.22, _g + 4.58, PASTA_PORTAL)
+	_lbox(7.9, 0.23, 2.06, 0.37, _g + 4.58, _g + 5.17, PASTA_PORTAL)
+	_kquad(6.53, 9.27, _g, _g + 4.58, 0.16, PASTA_DARK)
+	_kquad(6.62, 9.18, _g + 3.61, _g + 4.38, 0.2, PASTA_GLASS, M_PAVILION)
+	kit_pediment(7.9, 1.53, _g + 8.88, 0.87, PASTA_PORTAL, PASTA_BASE, 0.44)
+	_lbox(5.12, 0.08, 0.5, 0.13, _g + 1.49, _g + 2.87, PASTA_STONE)
+	_lbox(5.12, 0.08, 0.5, 0.13, _g + 1.17, _g + 1.42, PASTA_STONE)
+
+
+## Today's coping steps down behind the corners. The deep crenels in the archive photograph
+## survive here only as the low breaks around the terrace, below the glazed roof room.
+func _pasta_crown() -> void:
+	var y := _g + PASTA_TOP
+	kit_roof_parapet(Rect2(0.04, -17.55, 20.78, 17.51), y, y, y + 0.58, PASTA_CROWN, PASTA_TRIM, 0.52)
+	for i in 7:
+		for v: float in [-0.22, -17.31]:
+			_lbox(2.2 + i * 2.73, v, 0.78, 0.29, y + 0.58, y + 0.91, PASTA_CROWN)
+	for i in 6:
+		for u: float in [0.29, 20.56]:
+			_lbox(u, -2.21 - i * 2.63, 0.28, 0.77, y + 0.58, y + 0.91, PASTA_CROWN)
+	for at: Vector2 in [Vector2(0.44, -0.43), Vector2(20.72, -0.43), Vector2(20.38, -17.18), Vector2(0.44, -17.18)]:
+		var centre := _wl(at)
+		var skirt := _circle(centre, 1.17, 10)
+		var barrel := _circle(centre, 1.02, 10)
+		_frustum(_circle(centre, 0.49, 10), _g + 35.6, skirt, _g + 37.14, PASTA_TRIM)
+		_prism(skirt, _g + 37.14, _g + 37.61, PASTA_CROWN, PASTA_TRIM, M_STONE, M_STONE)
+		_prism(barrel, _g + 37.61, _g + 43.12, PASTA_TRIM, Color.TRANSPARENT, M_STONE)
+		_prism(skirt, _g + 43.12, _g + 43.42, PASTA_BASE, PASTA_TRIM, M_STONE, M_STONE)
+		_prism(barrel, _g + 43.42, y, PASTA_CROWN, Color.TRANSPARENT, M_STONE)
+		_prism(skirt, y, y + 1.06, PASTA_CROWN, PASTA_TRIM, M_STONE, M_STONE)
+	_lbox(10.48, -8.96, 7.54, 5.93, y, y + 2.83, PASTA_SHAFT, M_STONE, PASTA_ROOF)
+	_lbox(10.48, -8.96, 7.76, 6.12, y + 2.83, y + 3.16, PASTA_CROWN, M_STONE, PASTA_ROOF)
+	for side: float in [-1, 1]:
+		var old_b := _b
+		_b *= side
+		kit_face(-3.03 if side > 0 else 14.89)
+		kit_casements([4.1, 5.53, 6.96, 8.39, 9.82, 11.25, 12.68, 14.11, 15.54, 16.97],
+				[y + 0.42], 1.94, 0.62, PASTA_FRAME, PASTA_GLASS, Bars.NONE, false)
+		_b = old_b
+	kit_face(0)
+	var street := _b
+	var along := _a
+	_a = street
+	for side: float in [-1, 1]:
+		_b = along * side
+		kit_face(18.02 if side > 0 else -2.94)
+		kit_casements([-13.62, -12.29, -10.96, -9.63, -8.3, -6.97, -5.64, -4.31],
+				[y + 0.42], 1.94, 0.54, PASTA_FRAME, PASTA_GLASS, Bars.NONE, false)
+	_b = street
+	_a = along
+	kit_face(0)
+	# The Kotwica faces the street, on a braced stand at the east edge of the upper roof.
+	var base := y + 3.16
+	_lbox(10.5, -4.56, 1.45, 0.78, base, base + 0.29, PASTA_BASE)
+	for du: float in [-0.85, 0.85]:
+		_beam(_pasta_point(du, -5.2, base + 0.29), _pasta_point(0, -3.97, base + 1.36), 0.12, PASTA_BASE)
+	var strokes := [[0, 0.31, 0, 4.8], [0, 4.8, -0.98, 4.8], [-0.98, 4.8, -1.4, 4.22],
+			[-1.4, 4.22, -1.26, 3.52], [-1.26, 3.52, 0, 3.02], [-1.69, 2.34, -1.29, 0.94],
+			[-1.29, 0.94, 0, 0.46], [0, 0.46, 1.29, 0.94], [1.29, 0.94, 1.69, 2.34]]
+	for k in strokes.size():
+		var seg: Array = strokes[k]
+		var v := -3.92 + 0.045 * k
+		_beam(_pasta_point(seg[0], v, base + seg[1]), _pasta_point(seg[2], v, base + seg[3]), 0.55, KP_GOLD, true, M_LAMP)
+	# The small national flags stand on the south end of the terrace, clear of the Kotwica.
+	for k in 2:
+		var u := 17.65 + k * 2.1
+		var v := -1.28 - k * 1.12
+		var h := y + 6.43 - k * 0.8
+		_lbox(u, v, 0.068, 0.068, y, h + 0.19, PASTA_FRAME)
+		var cloth := _lpoly([[u, v], [u + 1.25, v - 0.29], [u + 2.42, v - 0.14],
+				[u + 2.42, v - 0.06], [u + 1.25, v - 0.21], [u, v + 0.08]])
+		_prism(cloth, h - 1.48, h - 0.74, PASTA_RED, Color.TRANSPARENT, M_STONE)
+		_prism(cloth, h - 0.74, h, PASTA_STONE, PASTA_STONE, M_STONE, M_STONE)
+
+
+func _pasta_point(du: float, v: float, y: float) -> Vector3:
+	var q := _w(10.5 + du, v)
+	return Vector3(q.x, y, q.y)
 
 
 # --- Gmach Banku Gospodarstwa Krajowego (photo report, 2026-11-03) --------------------------------
@@ -7329,39 +7465,20 @@ func _cp_wall_panel(g: float) -> void:
 
 # --- Próżna and Plac Grzybowski (F's photos, 2026-11-08) ---------------------------------------
 
-## Próżna, the one-way street of 1900s tenements between Plac Grzybowski and Marszałkowska, from F's
-## photos (refs/prozna, docs/landmarks/photo-reports/prozna.md): the south side's two cream
-## tenements (Próżna 9 and its neighbour: a rusticated ground floor of round arches over dark
-## lattice glass, three floors of tall windows with pediment hoods and stone-balustrade balconies on
-## the first, an attic of small arched windows, a heavy cornice), the two kerbs' graphite bollards
-## every 4 m and the café planters. The road is granite setts and the pavements grey slabs
-## (ground.gdshader PZ_*). The mass stays LoD2's, in its plaster; the north side's brick Próżna 14 is
-## the photo front `b1399` (game/data/photo_fronts.json).
+## Pavement furniture from F's photos of Próżna (refs/prozna, 2026-11-08).
+## The individual tenements are built in prozna_houses.gd.
 const PZ_LINE := [Vector2(-1371.1, -239.4), Vector2(-1361.0, -243.6), Vector2(-1279.1, -277.2),
 		Vector2(-1217.2, -302.4), Vector2(-1215.1, -303.3), Vector2(-1208.1, -306.1)]
-## The two south tenements' street fronts, east end to west end (the outside, the street, on the frame's +v).
-const PZ_FRONTS := [[Vector2(-1317.9, -254.6), Vector2(-1356.3, -238.6), 11],
-		[Vector2(-1281.8, -269.4), Vector2(-1317.9, -254.6), 10]]
-const PZ_WALL := Color("#f1ecdf")       ## the 2013 restoration: near-white plaster (F-IMG_7533, 7534)
-const PZ_BASE := Color("#e0d3b4")       ## the rusticated ground floor, buff
-const PZ_TRIM := Color("#f2ecd8")       ## frames, hoods, balustrades
-const PZ_GLOW := Color("#ffc36b")        ## the amber uplights under the hoods and balcony slabs (F-IMG_7534)
-const PZ_GLASS := Color("#2b2522")      ## the dark lattice glazing of the arches (photo 3)
-const PZ_PANE := Color("#35404a")
-const PZ_ZINC := Color("#58595c")
-const PZ_BOLLARD := Color("#3d3f43")    ## graphite posts with a pale cap (photos 1, 3)
-const PZ_STOREY := 3.35   ## the photo front the street block measured put the eave at 17.7 m
-const PZ_GF := 4.6
-const PZ_ATTIC := 2.6
+const PZ_BOLLARD := Color("#3d3f43")
 
 
 func _find_prozna() -> void:
-	var one := _tallest_at(Vector2(-1334.0, -243.0))
-	var two := _tallest_at(Vector2(-1300.0, -252.0))
-	if one.size() >= 3 and two.size() >= 3:
-		_add_site("prozna", [one, two])
-		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": PZ_WALL, "roof": PZ_ZINC}
-		sites[-1]["quiet"] = true
+	# The full house models own the former skin. Keep the pavement furniture in its own street zone.
+	var verge := PackedVector2Array([PZ_LINE[0] + Vector2(0.0, -0.5), PZ_LINE[-1] + Vector2(0.0, -0.5),
+			PZ_LINE[-1] + Vector2(0.0, 0.5), PZ_LINE[0] + Vector2(0.0, 0.5)])
+	_add_site("prozna_furniture", [verge])
+	sites[-1]["quiet"] = true
+	sites[-1]["make"] = &"_build_prozna"
 	# The square's water garden, its terraces and benches: a small zone over the open ground.
 	_add_site("plac_grzybowski", [PackedVector2Array([Vector2(-1436.0, -240.0), Vector2(-1392.0, -240.0),
 			Vector2(-1392.0, -176.0), Vector2(-1436.0, -176.0)])])
@@ -7384,65 +7501,9 @@ func _pz_at(dist: float) -> Array:
 	return [last, Vector2.RIGHT]
 
 
-func _build_prozna(site: Dictionary) -> void:
-	_g = _ground_under(site["zone"][0])
-	for f: Array in PZ_FRONTS:
-		_pz_front(f[0], f[1], int(f[2]))
+func _build_prozna(_site: Dictionary) -> void:
 	_pz_bollards()
 	_pz_planters()
-
-
-## One tenement front in the photos' order: a rusticated ground floor of round arches (three
-## stepped boxes make each arch's head), a string course, three floors of tall windows, pediment
-## hoods and balustraded balconies on the first, an attic of small arched windows, the cornice.
-func _pz_front(from: Vector2, to: Vector2, bays: int) -> void:
-	_o = from
-	_a = (to - from).normalized()
-	_b = Vector2(-_a.y, _a.x)  # out of the front, into the street
-	var width := from.distance_to(to)
-	var mid := width * 0.5
-	var bay := width / bays
-	var g := _ground_under(PackedVector2Array([from, to, from + _b * 4.0, to + _b * 4.0]))
-	var top := PZ_GF + 3.0 * PZ_STOREY + PZ_ATTIC
-	_lbox(mid, 0.1, mid, 0.14, g - 0.3, g + PZ_GF, PZ_BASE)
-	_lbox(mid, 0.1, mid, 0.14, g + PZ_GF, g + top, PZ_WALL)
-	_lbox(mid, 0.3, mid, 0.1, g + PZ_GF - 0.45, g + PZ_GF + 0.15, PZ_TRIM)
-	for k in bays + 1:  # the piers of the arcade
-		_lbox(k * bay, 0.26, 0.32, 0.12, g, g + PZ_GF - 0.5, PZ_BASE.lightened(0.05))
-	for k in bays:
-		var u := (k + 0.5) * bay
-		var w := bay * 0.5 - 0.35
-		_lbox(u, 0.24, w, 0.03, g + 0.25, g + PZ_GF - 1.1, PZ_GLASS, _lit(u, 1.0))
-		_lbox(u, 0.24, w * 0.86, 0.03, g + PZ_GF - 1.1, g + PZ_GF - 0.8, PZ_GLASS)
-		_lbox(u, 0.24, w * 0.55, 0.03, g + PZ_GF - 0.8, g + PZ_GF - 0.55, PZ_GLASS)
-		_lbox(u, 0.2, w + 0.3, 0.05, g + PZ_GF - 0.55, g + PZ_GF - 0.4, PZ_TRIM)
-		for i in 3:  # the upper floors
-			var y := g + PZ_GF + 0.55 + i * PZ_STOREY
-			_lbox(u, 0.22, 0.55, 0.03, y, y + 2.1, PZ_PANE, _lit(u, y))
-			_lbox(u, 0.26, 0.78, 0.07, y - 0.15, y - 0.03, PZ_TRIM)  # the sill
-			_lbox(u, 0.28, 0.72, 0.1, y + 2.1, y + 2.45, PZ_TRIM)    # the hood
-		# the first floor's balcony on every third bay (F-IMG_7534): a slab on brackets, a balustrade, its
-		# amber uplight at night (M_LAMP strip under the slab)
-		var by := g + PZ_GF + 0.4
-		if k % 3 == 1:
-			_lbox(u, 0.7, bay * 0.4, 0.5, by - 0.28, by, PZ_TRIM)
-			_lbox(u, 1.1, bay * 0.4, 0.05, by, by + 0.85, PZ_TRIM.darkened(0.04))
-			_lbox(u - bay * 0.4, 0.7, 0.07, 0.4, by, by + 0.85, PZ_TRIM)
-			_lbox(u + bay * 0.4, 0.7, 0.07, 0.4, by, by + 0.85, PZ_TRIM)
-			_lbox(u, 0.5, bay * 0.36, 0.1, by - 0.36, by - 0.28, PZ_GLOW, M_LAMP)
-		# the hoods' uplights on floors 1 and 2 (the lit window heads)
-		for i in 2:
-			var hy := g + PZ_GF + 0.55 + i * PZ_STOREY + 2.1
-			_lbox(u, 0.3, 0.6, 0.06, hy - 0.06, hy + 0.04, PZ_GLOW, M_LAMP)
-		# the attic's arched window
-		var ay := g + PZ_GF + 3.0 * PZ_STOREY + 0.5
-		_lbox(u, 0.22, 0.4, 0.03, ay, ay + 1.5, PZ_PANE, _lit(u, ay))
-		_lbox(u, 0.22, 0.25, 0.03, ay + 1.5, ay + 1.8, PZ_PANE)
-	for i in 3:  # the string courses between the floors
-		var cy := g + PZ_GF + 0.45 + i * PZ_STOREY - 0.7
-		_lbox(mid, 0.2, mid, 0.07, cy, cy + 0.22, PZ_TRIM)
-	_lbox(mid, 0.55, mid + 0.25, 0.4, g + top - 0.85, g + top, PZ_TRIM)  # the cornice
-	_lbox(mid, 0.2, mid, 0.06, g + top, g + top + 0.5, PZ_TRIM.darkened(0.06))
 
 
 ## Graphite bollards along both kerbs every 4 m, the first and last 12 m from the junctions.

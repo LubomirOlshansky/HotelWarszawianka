@@ -329,7 +329,7 @@ const BUDGET := {
 	"chalubinskiego8": 1520,
 	"cosmopolitan": 420,  # 2026-11-08 photo rebuild (F)
 	"plac_grzybowski": 1500,  # 2026-11-08 photo build (F): 1429 tris, the cascade field is 48 blocks
-	"prozna": 5100,  # 2026-11-08 photo build (F): 5014 tris, 1,300 of them the 90 bollards
+	"prozna_furniture": 851,  # The existing bollards and planters along Próżna.
 	"kossakowski": 3000,  # L2 street front, two hipped pavilions, gateway and the Pijalnia front, spec budget.
 	"nowy_swiat15": 2500,  # L3 roof, two street fronts and the open west passage, spec budget.
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
@@ -404,7 +404,7 @@ const BUDGET := {
 	"pw_nowy_lotniczy": 1250,
 	"pw_aerodynamiki": 1300,
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
-	"pasta": 580,
+	"pasta": 6600,  # Recessed bays, corner turrets, loggia, stair tower and Kotwica
 	"msn": 900,
 	# 2026-12-23 the whole works from F's photos, the 3D view and LoD2 heights (measured 19779): the two
 	# office blocks (finned floors, copper strips, terraces and crowns, ~12400), the row of old lane
@@ -783,12 +783,12 @@ const BUDGET := {
 	"mw_cnk": 1100,
 	"mw_varso": 1200,  # the WKD entrance by Varso: two wells and the canopy (build 20 M1)
 	"rondo_wells": 6000,  # 2026-11-26: Rondo Dmowskiego's twelve stairwells sunk 3.5 m: coping, railings, treads, mouths
-	"trojca": 3700,  # 2026-11-14 photo rebuild: rusticated drum, arched windows, framed oculi, Doric porticoes with lunettes, dormers, glazed lantern (measured 3361)
+	"trojca": 5400,  # Copper seams, twelve oculi, glazed lantern and enclosed south arm
 	"unit": 1450,  # 2026-11-19: the Dragon Skin dress (green wall, MODERATO) and the corner café board
 	"varso": 4300,  # 2026-11-28 night pass (3624 tris, was 3614): day-neutral M_LAMP + 0.75 red LED pier/corner lines and red-lit spire lattice; +0 draw calls
 	"varso_place": 11000,  # 2026-12-24 the whole blocks, their two glass towers included (the map drew those before): black grid, terraces, atria, plant crowns, hedges
 	"wcf": 1400,  # 2026-11-08 F's 13 photos: the Emilii Plater portico, piers, fins, the low roof's rail (1319)
-	"wszystkich": 7000,
+	"wszystkich": 8000,  # Seamed nave, octagonal crossing, chancel and paired sacristies
 	"wizytki": 3600,  # 2026-11-14: the whole Visitationist church replaces LoD2 (front, nave, aisles, chancel, wing, turret; measured 3248)
 	"branickich": 1500,
 	"archikatedra": 1200,  # 2026-12-24: the bell tower, the chapel and the roof vents
@@ -797,17 +797,65 @@ const BUDGET := {
 	"pzu": 900,
 	"jm": 1350,
 	"babka": 9000,  # 2026-12-23 (8971 tris) the balcony row on the avenue and the roof plant, an exception: five buildings in one site; v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts
-	"wiktoria": 4500,  # 2026-11-15 photo rebuild (about 4100 tris): two white volumes, 8 and 6 floors of niche windows, glazed base; an exception to the L2 cap, one 117 by 79 m outline
+	"wiktoria": 6800,  # Two 26-bay hotel bars, recessed podium, terraces and plant
 	"radoslawa_osiedle": 28500,  # 2026-12-23 (specs/radoslawa_osiedle.md): an exception, four mapped buildings, 17 stepped blocks and eight towers (28036 tris)
 	"burakowska_16": 25000,  # 2026-12-23 (specs/burakowska_16.md): an exception, four blocks of 9 to 16 storeys with a balcony run on each floor (24778 tris)
 	"klopot_hotel": 3000,  # 2026-12-23 (specs/klopot_hotel.md)
 	"burakowska_yard": 1700,  # 2026-12-23 (specs/burakowska_yard.md)
 	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
 	# --- mazowiecka_houses ---
+	"traugutta_7_9": 7000,
+	"mazowiecka_14": 1353,
+	"mazowiecka_12": 1638,
+	"mazowiecka_11a": 1262,
+	"mazowiecka_11": 1355,
+	"mazowiecka_9": 1445,
+	"mazowiecka_7": 1458,
+	"mazowiecka_6_8": 1953,
+	"mazowiecka_2_4": 2579,
 	# --- malachowskiego_houses ---
+	"kredytowa_2": 2980,  # measured 2591
+	"kredytowa_4": 1777,  # measured 1545
+	"kredytowa_8": 2450,  # measured 2130
+	"plac_malachowskiego_1": 2130,  # measured 1852
+	"krolewska_23": 1681,  # measured 1461
+	"kredytowa_6": 1429,  # measured 1242
 	# --- kredytowa_houses ---
+	"kredytowa_9": 2656,
+	"kredytowa_7": 1474,
+	"kredytowa_5": 681,
+	"plac_dabrowskiego_2_4": 1081,
+	"plac_dabrowskiego_12": 6070,
+	"plac_dabrowskiego_7": 2494,
+	"plac_dabrowskiego_5": 2726,
+	"plac_dabrowskiego_10": 444,
+	"kredytowa_3a": 1063,
+	"swietokrzyska_18a_wing": 332,
+	"swietokrzyska_18a": 1039,
+	"kredytowa_1a": 574,
 	# --- prozna_houses ---
+	"prozna_14": 2256,
+	"prozna_12": 1506,
+	"prozna_10": 1402,
+	"prozna_9": 2581,
+	"prozna_7": 2932,
+	"prozna_5": 817,
+	"zielna_41_43": 1351,
+	"zielna_37": 1219,
+	"zielna_37b": 888,
+	"plac_grzybowski_2": 1414,
+	"plac_grzybowski_6": 955,
+	"krolewska_47": 2306,
+	"zielna_45": 4130,
 	# --- twarda_houses ---
+	"swietokrzyska_32_34": 5047,  # 4388 measured
+	"twarda_1": 1295,  # 1126 measured
+	"emilii_plater_36": 1816,  # 1579 measured
+	"bagno_7": 4553,  # 3959 measured
+	"bagno_5": 4519,  # 3929 measured
+	"bagno_3": 4513,  # 3924 measured
+	"twarda_1_rozdzielnia": 226,  # 196 measured
+	"twarda_2": 865,  # 752 measured
 	"hoza_1": 3600,  # 2026-12-22 (docs/landmarks/specs/hoza_1.md)
 	"mokotowska_73": 1300,  # 2026-12-22 (docs/landmarks/specs/mokotowska_73.md)
 	"mokotowska_71": 3200,  # 2026-12-22 (docs/landmarks/specs/mokotowska_71.md)
@@ -821,7 +869,7 @@ const BUDGET := {
 	"fuel_solidarnosci100": 5000,  # 2026-12-22 petrol station pilot (spec fuel_solidarnosci100.md, L3): set before the build, the plan's range for a large shop station
 	"pepeo_tower": 3000,  # 2026-12-22 whole building from photos (spec pepeo_tower.md): the L2 ceiling, set before the build
 	"atlas_tower": 2100,  # 2026-12-20 photo rebuild (spec atlas-tower.md, measured 1727 tris)
-	"zacheta": 720,
+	"zacheta": 7600,  # Gallery arches, portico, copper and five banks of roof glazing
 	"zlota44": 1600,  # 2026-12-25 outline measured from the 3D view: 1310 measured + 20 % (spec zlota44.md; was 2740 for 2280 with the bar crown)
 	"zygmunt": 320,
 	# Towarowa 22 built as finished (2026-11-03): seven towers and blocks, the hall's steel frame,

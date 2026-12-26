@@ -338,7 +338,6 @@ pallotyni_dom.md
 park_avenue.md
 pasaz_muranow.md
 pasaz_saski.md
-pasta.md
 patelnia.md
 pauza_ochota.md
 pavilions.md
@@ -493,7 +492,6 @@ teppera_duckerta.md
 tides.md
 torwar2.md
 tower75.md
-trojca.md
 trojca_solec.md
 tvp_powstancow.md
 tyszkiewicz_potocki.md
@@ -519,7 +517,6 @@ wedel.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md
-wiktoria.md
 wilenska_north_inzynierska.md
 wilenska_north_konopacka.md
 wilenska_north_srodkowa.md
@@ -535,7 +532,6 @@ wola_center.md
 wsa.md
 wschodnia.md
 wschodnia_podm.md
-wszystkich.md
 wtt.md
 wydzial_pedagogiczny.md
 zabkowska_east_north.md
@@ -546,7 +542,6 @@ zabkowska_north_brzeska.md
 zabkowska_north_targowa.md
 zabkowska_south_brzeska.md
 zabkowska_south_targowa.md
-zacheta.md
 zachodni_brzezek.md
 zaglebie_row.md
 zamek.md

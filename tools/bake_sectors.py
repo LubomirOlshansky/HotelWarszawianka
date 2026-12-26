@@ -257,10 +257,97 @@ SITE_AREAS = [
     (-109.0, 436.0, -107.0, 438.0),  # nowy_swiat_2 (landmarks/krzyzy_houses.gd)
     (-91.0, 408.0, -89.0, 410.0),  # nowy_swiat_4 (landmarks/krzyzy_houses.gd)
     # --- mazowiecka_houses ---
+    (-729.5, -503.1, -727.5, -501.1),  # traugutta_7_9 (10692)
+    (-676.1, -513.3, -674.1, -511.3),  # traugutta_7_9 (10690)
+    (-726.8, -498.5, -724.8, -496.5),  # traugutta_7_9 (10693)
+    (-678.8, -507.4, -676.8, -505.4),  # traugutta_7_9 (10691)
+    (-740.4, -457.4, -738.4, -455.4),  # mazowiecka_14 (10686)
+    (-724.8, -462.7, -722.8, -460.7),  # mazowiecka_14 (10685)
+    (-742.8, -457.0, -740.8, -455.0),  # mazowiecka_14 (10715)
+    (-734.4, -416.4, -732.4, -414.4),  # mazowiecka_12 (10687)
+    (-721.0, -424.9, -719.0, -422.9),  # mazowiecka_12 (9566)
+    (-771.1, -410.8, -769.1, -408.8),  # mazowiecka_11a (10717)
+    (-783.2, -406.9, -781.2, -404.9),  # mazowiecka_11a (10716)
+    (-759.2, -420.9, -757.2, -418.9),  # mazowiecka_11a (10726)
+    (-756.9, -403.7, -754.9, -401.7),  # mazowiecka_11a (10727)
+    (-757.2, -406.3, -755.2, -404.3),  # mazowiecka_11a (10728)
+    (-757.8, -410.5, -755.8, -408.5),  # mazowiecka_11a (10729)
+    (-758.3, -414.7, -756.3, -412.7),  # mazowiecka_11a (10730)
+    (-758.7, -419.1, -756.7, -417.1),  # mazowiecka_11a (10731)
+    (-758.0, -411.7, -756.0, -409.7),  # mazowiecka_11a (10785, arcade lintel)
+    (-764.2, -383.1, -762.2, -381.1),  # mazowiecka_11 (878)
+    (-758.4, -350.9, -756.4, -348.9),  # mazowiecka_9 (872)
+    (-754.3, -322.2, -752.3, -320.2),  # mazowiecka_7 (875)
+    (-729.9, -364.4, -727.9, -362.4),  # mazowiecka_6_8 (10722)
+    (-727.5, -353.2, -725.5, -351.2),  # mazowiecka_6_8 (10721)
+    (-720.2, -341.2, -718.2, -339.2),  # mazowiecka_6_8 (10723)
+    (-697.9, -346.3, -695.9, -344.3),  # mazowiecka_6_8 (10720)
+    (-722.0, -349.3, -720.0, -347.3),  # mazowiecka_6_8 (10689)
+    (-722.5, -314.4, -720.5, -312.4),  # mazowiecka_2_4 (10725)
+    (-725.9, -307.6, -723.9, -305.6),  # mazowiecka_2_4 (10724)
+    (-727.0, -306.7, -725.0, -304.7),  # mazowiecka_2_4 (6787)
     # --- malachowskiego_houses ---
+    (-897.79, -482.58, -895.79, -480.58),  # kredytowa_2
+    (-923.08, -471.65, -921.08, -469.65),  # kredytowa_4
+    (-978.36, -442.17, -976.36, -440.17),  # kredytowa_8
+    (-906.85, -530.97, -904.85, -528.97),  # plac_malachowskiego_1 classrooms
+    (-900.30, -564.57, -898.30, -562.57),  # plac_malachowskiego_1 gym
+    (-943.41, -556.21, -941.41, -554.21),  # krolewska_23
+    (-950.89, -469.10, -948.89, -467.10),  # kredytowa_6
+    (-968.75, -475.25, -966.75, -473.25),  # kredytowa_6 return
+    (-984.21, -489.63, -982.21, -487.63),  # kredytowa_6 yard range
+    (-948.50, -501.20, -946.50, -499.20),  # kredytowa_6 annex
+    (-964.77, -503.98, -962.77, -501.98),  # kredytowa_6 service
     # --- kredytowa_houses ---
+    (-960.7, -407.6, -958.7, -405.6),  # kredytowa_9
+    (-921.8, -404.8, -919.8, -402.8),  # kredytowa_7
+    (-896.2, -421.8, -894.2, -419.8),  # kredytowa_5
+    (-940.3, -328.4, -938.3, -326.4),  # plac_dabrowskiego_2_4
+    (-1064.1, -420.5, -1062.1, -418.5),  # plac_dabrowskiego_12
+    (-1063.9, -364.4, -1061.9, -362.4),  # plac_dabrowskiego_7
+    (-1044.2, -308.4, -1042.2, -306.4),  # plac_dabrowskiego_5
+    (-1030.3, -451.7, -1028.3, -449.7),  # plac_dabrowskiego_10
+    (-871.1, -371.5, -869.1, -369.5),  # kredytowa_3a
+    (-861.1, -329.7, -859.1, -327.7),  # swietokrzyska_18a_wing
+    (-835.3, -310.9, -833.3, -308.9),  # swietokrzyska_18a
+    (-812.9, -400.5, -810.9, -398.5),  # kredytowa_1a
     # --- prozna_houses ---
+    (-1347.0, -276.0, -1345.0, -274.0),  # prozna_14
+    (-1313.0, -289.0, -1311.0, -287.0),  # prozna_12
+    (-1299.0, -292.0, -1297.0, -290.0),  # prozna_10
+    (-1337.0, -236.0, -1335.0, -234.0),  # prozna_9
+    (-1288.0, -256.0, -1286.0, -254.0),  # prozna_7
+    (-1260.0, -270.0, -1258.0, -268.0),  # prozna_5
+    (-1220.0, -280.0, -1218.0, -278.0),  # zielna_41_43
+    (-1204.0, -234.0, -1202.0, -232.0),  # zielna_37
+    (-1192.0, -216.0, -1190.0, -214.0),  # zielna_37b
+    (-1340.0, -215.0, -1338.0, -213.0),  # plac_grzybowski_2
+    (-1372.0, -282.0, -1370.0, -280.0),  # plac_grzybowski_6
+    (-1378.0, -329.0, -1376.0, -327.0),  # krolewska_47
+    (-1237.0, -334.0, -1235.0, -332.0),  # zielna_45
+    (-1238.0, -311.0, -1236.0, -309.0),  # zielna_45 shop wing
     # --- twarda_houses ---
+    (-1418.4, -57.8, -1416.4, -55.8),  # swietokrzyska_32_34 full outline
+    (-1417.5, -58.7, -1415.5, -56.7),  # swietokrzyska_32_34 shop base
+    (-1425.8, -55.7, -1423.8, -53.7),  # swietokrzyska_32_34 upper bar
+    (-1426.2, -56.9, -1424.2, -54.9),  # swietokrzyska_32_34 shop-base strip
+    (-1465.4, -118.9, -1463.4, -116.9),  # twarda_1
+    (-1431.1, -140.4, -1429.1, -138.4),  # mapped shell of the west church arcade
+    (-1383.3, -159.8, -1381.3, -157.8),  # mapped shell of the east church arcade
+    (-1481.7, -79.8, -1479.7, -77.8),  # emilii_plater_36 main range
+    (-1473.8, -52.0, -1471.8, -50.0),  # emilii_plater_36 lower end
+    (-1335.5, -151.1, -1333.5, -149.1),  # bagno_7 slab
+    (-1334.5, -165.5, -1332.5, -163.5),  # bagno_7 north entrance
+    (-1337.0, -129.5, -1335.0, -127.5),  # bagno_7 west entrance
+    (-1279.7, -165.6, -1277.7, -163.6),  # bagno_5 slab
+    (-1279.5, -181.3, -1277.5, -179.3),  # bagno_5 north entrance
+    (-1282.4, -145.6, -1280.4, -143.6),  # bagno_5 west entrance
+    (-1223.7, -180.0, -1221.7, -178.0),  # bagno_3 slab
+    (-1224.4, -197.2, -1222.4, -195.2),  # bagno_3 north entrance
+    (-1227.7, -161.2, -1225.7, -159.2),  # bagno_3 west entrance
+    (-1433.5, -93.3, -1431.5, -91.3),  # twarda_1_rozdzielnia
+    (-1490.1, -181.9, -1488.1, -179.9),  # twarda_2 office
+    (-1501.0, -172.8, -1499.0, -170.8),  # twarda_2 canopy
     (-128.0, 686.0, -126.0, 688.0),  # hoza_1 (landmarks/krzyzy_houses.gd)
     (-126.0, 702.0, -124.0, 704.0),  # mokotowska_73 (landmarks/krzyzy_houses.gd)
     (-131.0, 721.0, -129.0, 723.0),  # mokotowska_71 (landmarks/krzyzy_houses.gd)
@@ -488,7 +575,6 @@ SITE_AREAS = [
     (495.0, -1510.0, 632.0, -1403.0),     # and its basin's tower, pump houses and sheds (PP_BASIN)
     (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1250.0, -2490.0, -1047.0, -2355.0),   # PWPW's unnamed ranges and reception (old_town.gd _find_pwpw)
-    (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
     (-1300.0, -1630.0, -1160.0, -1505.0),   # the houses down Długa and Miodowa by plac Krasińskich (unnamed; plac_krasinskich.gd)
     (-1240.0, -1850.0, -1168.0, -1682.0),   # and Długa 22 and Świętojerska 9 behind it
     (-1345.0, -1812.0, -1200.0, -1690.0),   # Sąd Najwyższy: its wings, columns and beams (unnamed in OSM; sad_najwyzszy.gd)
