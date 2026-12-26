@@ -1624,6 +1624,12 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## A tap on the city while this activity runs (main.gd `_on_tap`): the ray it is and the landmark it meets (`info`,
+## map_builder.gd `landmark_info`; {} for none). True: it is the activity's own, and no landmark card comes up.
+func tapped(_origin: Vector3, _dir: Vector3, _info: Dictionary) -> bool:
+	return false
+
+
 ## What must not hide behind a house or a tree this frame: the vehicle at `pos`, or the people of a picture.
 func shows(pos: Vector3) -> Vector3:
 	return pos

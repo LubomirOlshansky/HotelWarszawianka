@@ -4,6 +4,10 @@ F, 2026-12-25: you drive a bus along an interesting route and a guide tells you 
 route is shown on the road, or in some way that is clear, and you arrive at circles where the places are. Beside ŁUBER and
 the deliveries. Two rounds of critique.
 
+F, 2026-12-26, after driving it: too little text and too much true or false; more about Warsaw, what and where; the drives between
+the circles are long; the camera changes too sharply; perhaps one could tap a house and hear about it, and the camera could settle at an
+angle to a house and show it. (F had also asked to zoom in, and took that back.) The parts marked "round 2" answer this.
+
 Research: [docs/research/2026-12-25-bus-tours.md](../research/2026-12-25-bus-tours.md).
 
 ## In one paragraph
@@ -26,9 +30,9 @@ passengers tip by how you drove.
 
 | Tour | Way | Circles |
 | --- | --- | --- |
-| **Trakt Królewski / The Royal Route** | Plac Trzech Krzyży (once round the church), Nowy Świat, Krakowskie Przedmieście, Plac Zamkowy; 2.2 km | the Party House, Copernicus, the Presidential Palace, end at the castle |
-| **Od kolumn do szkła / Columns to Glass** | Plac Zbawiciela, Plac Konstytucji, Marszałkowska, Świętokrzyska, Emilii Plater; 2.9 km | Plac Konstytucji, the Rotunda, the Palace, end at the Central Station |
-| **Praga i z powrotem / Praga and Back** | Ząbkowska, Targowa, al. Solidarności, Most Śląsko-Dąbrowski, the W-Z tunnel, Plac Bankowy; 3.4 km | Wileński Station, St Florian's, after the tunnel, end at Plac Bankowy |
+| **Trakt Królewski / The Royal Route** | Plac Trzech Krzyży (once round the church), Nowy Świat, Krakowskie Przedmieście, Plac Zamkowy; 2.2 km | the Party House, Nowy Świat, Copernicus, the Presidential Palace, end at the castle |
+| **Od kolumn do szkła / Columns to Glass** | Plac Zbawiciela, Plac Konstytucji, Marszałkowska, Świętokrzyska, Emilii Plater; 2.9 km | Plac Konstytucji, Marszałkowska, the Rotunda, the Palace, end at the Central Station |
+| **Praga i z powrotem / Praga and Back** | Ząbkowska, Targowa, al. Solidarności, Most Śląsko-Dąbrowski, the W-Z tunnel, Plac Bankowy; 3.4 km | Wileński Station, St Florian's, Praski Park, after the tunnel, end at Plac Bankowy |
 
 At 35 to 45 km/h with the stops that is 4 to 6 minutes. A tour ends somewhere else than it began: a colleague from the depot has driven
 your car round, so it stands at the end and you drive on from there. The same when you give up on the way: you are never left without your car.
@@ -51,16 +55,32 @@ lane graph and on the drawn roads.
   BACK ON THE ROUTE, puts the bus back for free. Sights gone by are skipped, not queued, and so is a circle left 45 m behind (she says so in one line).
 
 **The guide.** A sight has a metre on the route, so what she says depends on where you are. One line at a time with a breath between; a line that
-would start more than 60 m late is dropped. While she speaks, a low see-through gold wall (6 m) stands round the house's real footprint and
-the view leans towards it for three seconds. The view on a tour is 66 m tall, 80 m while a house glows, so that the houses fit. Between the sights
-she and the riders chat, so that no stretch is silent for 280 m or more. After dark she says good evening.
+would start more than 60 m late is dropped. While she speaks, a low see-through gold wall (6 m)
+stands round the house's real footprint, and the name over her words says what it is and on which side: "Pani Lucyna · on the left: Hotel Polonia".
+After dark she says good evening.
+
+*Round 2.* A house can have `more`: when there is time before the next thing on the way she goes on about it, so a bus at the lights
+hears more and a fast one less. When she has nothing to say for 3.5 s there is small talk about the city (`talk`, eight a tour, the next four or
+so each time). No stretch is without something for 280 m.
+
+**The view (round 2).** 70 m tall on the road, always. It leans at most 28 m to the house she names, on a soft spring (about 2 s), never in a jump.
+At a circle it takes 2.6 s to come down to a low angle (30°) in front of the place, sways there very slowly while the card is up, and needs 2 s to go back.
+The pedals are away while the bus is held, which gives the card room beside the place.
+The zoom buttons are away during a tour, since the tour has its own view.
+
+**A tap on a house (round 2).** Any time on the road. A house of the tour: her line about it, and a new piece with each tap. Any other of the
+city's named buildings: the words of its card in the free drive. A plain house: a dry remark. The foot of a house with a name glows meanwhile. She says at the start that you can.
+
+**Find it (round 2).** One or two houses a tour (`find`): from 85 to 130 m before it she describes the house and you tap it. A wrong house gets its name
+and "keep looking". Found: 10 zł, as a right answer. Driven past: she tells you about it all the same.
 
 **Photos.** Three or four stretches of 40 m a tour, lit on the road with a camera at their start. Under 35 km/h there (the hint comes 70 m ahead): up to three flashes in the
 bus's windows (with Calm on only the shutter's click). Two or more give a lost star back. Past it fast: a blurred lamp post, nothing more.
 
 **Circles.** Stand in one for a moment (under 9 km/h); standing in a queue within 20 m of it counts too. The doors sigh, the view goes
-to the place itself and its foot glows, beside the card. A side card gives her claim and two like buttons, TRUE and MADE UP; then the answer and the real
-story in a sentence or two, and DRIVE ON. Right or wrong, you learn the same. Each circle has two claims: the second time round it asks the other.
+down to the place itself and its foot glows, beside the card. A side card gives her claim and two like buttons: TRUE and MADE UP, or (round 2, one or two circles a tour) two
+answers to a question, now and then asked by a passenger; then the answer and the real
+story with one thing more about the place, and DRIVE ON. Right or wrong, you learn the same. Each circle has two claims: the second time round it asks the other.
 The last circle has a story and no question.
 
 **Mood.** Five stars. A hit of the bus's own front of 3 m/s or more, at over 10 km/h, takes one, at most one every 4 s, never below one star. A
@@ -75,7 +95,7 @@ box while driven (car.gd `BORROWED`), slower to start, no nitro. The traffic and
 ## What she says
 
 Tone: dry, a bit absurd, never against anyone. The war and the synagogue get no joke, and nobody talks over that line. PL first; the limits
-are in `check_bus_tours.gd` (a line 100 letters, a claim 95, a story 110). The texts live in `game/data/bus_tours.json`.
+are in `check_bus_tours.gd` (a line 100 letters, a claim 95, a story 110, an answer or a house's name 27). The texts live in `game/data/bus_tours.json`.
 
 | Fact | Source |
 | --- | --- |
@@ -108,6 +128,27 @@ are in `check_bus_tours.gd` (a line 100 letters, a claim 95, a story 110). The t
 | Hotel Polonia 14 July 1913; survived; embassies in its rooms 1945 to 1951 | en.wikipedia Hotel Polonia Palace |
 | The Pianist shot on Mała and Stalowa in Praga | kb.pl |
 | Słowacki since 2001 where Dzierżyński stood until 1989; the synagogue blown up on 16 May 1943 | en.wikipedia Bank Square; jhi.pl |
+| Staszic Palace, Russian style by 1893, back by 1926 | en.wikipedia Staszic Palace |
+| Nowy Świat: named in the 17th century as the town grew south; rebuilt in its early 19th-century look under Stępiński, Art Nouveau being too costly | en.wikipedia New World Street, Warsaw |
+| Bellotto's (Canaletto's) paintings used for rebuilding; Mickiewicz destroyed in 1942, head and part of the torso found | en.wikipedia Krakowskie Przedmieście |
+| Poniatowski's statue taken to Gomel, back in 1922 | en.wikipedia Prince Józef Poniatowski Monument |
+| Chopin at Czapski Palace 1827-1830; organ at the Visitationists' for school services | en.wikipedia Czapski Palace, Visitationist Church |
+| The castle blown up in 1944, rebuilt 1971-1984 on donations | en.wikipedia Royal Castle, Warsaw |
+| The Palm withered on 1 June 2019, for the climate | en.wikipedia Greetings from Jerusalem Avenue |
+| Marszałkowska opened in 1757 by Marshal Bieliński, first from Królewska to Widok | en.wikipedia Marszałkowska Street |
+| Eastern Wall 1962-1969, three towers, four department stores | inyourpocket Eastern Wall |
+| The brown tower by the Rotunda, 1974, the "chocolate bar" | en.wikipedia Novotel Warszawa Centrum |
+| Palace: clocks on 31 December 2000, over 6 m; falcons; cats in the basement | en.wikipedia Palace of Culture and Science |
+| Parade Square, Europe's largest city square; 400,000 people on 24 October 1956 | en.wikipedia Parade Square |
+| The Emilia pavilion taken down in 2016, its parts kept | dzieje.pl/node/70963, warsawinsider.pl "Emilia to return" |
+| Central Station built in 1100 days; its first passenger Brezhnev | tvp.info/90378394; domiporta.pl "45 lat Dworca Centralnego" |
+| Praga a town 1648-1791, its name from burning a wood; little damaged in the war | en.wikipedia Praga |
+| The "Four Sleepers", taken away for the metro in 2011, for good by the council in 2015 | en.wikipedia Monument to Brotherhood in Arms |
+| Praski Park's giraffe; the zoo since 1928; the Żabińscy saved over 300 people | en.wikipedia Praga Park, Warsaw Zoo |
+| Różycki Bazaar 1901 | inyourpocket Różycki Bazaar |
+| Śląsko-Dąbrowski Bridge named after the regions that helped to rebuild | en.wikipedia Śląsko-Dąbrowski Bridge |
+| Arsenal, 26 March 1943: "Rudy" and 20 other prisoners freed | pl.wikipedia Akcja pod Arsenałem |
+| Metro begun 1983, opened 1995; Sobieski's heart at the Capuchins'; pre-war bookshops on Świętokrzyska; houses taken down for the MDM; beavers on the Vistula; courtyard shrines in Praga | common knowledge, not looked up again |
 | University 1816; St Mary Magdalene 1869; the Petersburg Station 1862; the old Rotunda 1966; one metro interchange, Świętokrzyska; jars of dumplings at Różycki | common knowledge, not looked up again |
 
 ## Where it plugs in
@@ -120,7 +161,9 @@ are in `check_bus_tours.gd` (a line 100 letters, a claim 95, a story 110). The t
 | Words | `bus_tours.json` for the tour, `dialogue.json` for the guide's small talk and the phone |
 | Map, QUESTS, phone | `map_markers.gd`, `quest_book.gd` JOB_KINDS, `phone_rules.gd` APPS |
 | Saved stamps | `wallet.gd` `keep_set`; no change of the save's format |
-| Check | `check_bus_tours.gd`: words, order on the way, three whole tours twice, a careless one, a lost one, one given up at every stage |
+| Check | `check_bus_tours.gd`: words, order on the way, three whole tours twice, a careless one, a lost one, one given up at every stage, the view's calm, taps and searches |
+| The view | `bus_tour.gd` `close_shot`, `turn_view`, `tilt`, `shows`, the kit's own hooks |
+| A tap | `activity.gd` `tapped`, asked by `main.gd` `_on_tap` through `activities.gd` before the landmark's card; `hud.gd` `hold_zoom` |
 | The offer's drawing | `way_sketch.gd`, put in with `hud.gd` `set_card_art` |
 
 **Cost.** Idle: a distance test four times a second, and the parked bus and its circle within 150 m. On a tour: the bus instead of the car, line +1, glow +1,

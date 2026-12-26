@@ -457,6 +457,11 @@ func turned(yaw: float, from_above := false) -> float:
 	return yaw
 
 
+## Whether an activity takes this tap on the city for its own (activity.gd `tapped`).
+func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
+	return list.any(func(a: Node) -> bool: return a.tapped(origin, dir, info))
+
+
 ## What the see-through window opens on: the vehicle at `pos`, or what an activity shows (activity.gd `shows`).
 func shown(pos: Vector3) -> Vector3:
 	for a in list:

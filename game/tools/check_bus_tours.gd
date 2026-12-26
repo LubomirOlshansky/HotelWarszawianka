@@ -8,6 +8,10 @@ extends SceneTree
 ##     paid once, the stamp kept, and the player's own car back; the second time the other claim is asked;
 ##  B4 a careless one: fast past the photos, hits and wrong answers: still finished and paid, never under one star;
 ##     a hit is one hit however long it scrapes, and a slow or a soft one is none;
+##  B7 the view: one height on the road and no jerk, at a circle it settles on the place and afterwards lets go of it,
+##     and the zoom buttons are away only during a tour;
+##  B8 a tap: the house she asks for is found by a tap on it and by no other, is told anyway once passed, and any house
+##     of the tour, any landmark and a plain house each get an answer;
 ##  B5 the way left: the planner's route takes over, a shortcut is taken as driven, a circle left behind is skipped,
 ##     the tow puts the bus back on the way;
 ##  B6 the ✕ at every stage: nothing paid, no stamp, nothing left in the street, the player's car back, no helicopter
@@ -34,13 +38,20 @@ const LINE_CHARS := 100
 const CLAIM_CHARS := 95
 const STORY_CHARS := 110
 const NAME_CHARS := 22
+## A house's name beside the guide's, and one of two answers on its button.
+const SIGHT_CHARS := 27
+const ANSWER_CHARS := 27
+## Metres a second the view may slide over the ground beside the bus's own way, on the road and on its way to a circle.
+const SLIDE := 30.0
 const OWN := "coupe"
+## Metres of road "we've just passed it" and the story of the house after it need.
+const FOUND_M := 90.0
 ## Metres of the guide's own time between two houses: at a bus's speed the first line must be out.
 const TALK_KMH := 32.0
 ## Metres on the tour with nothing, and what the view shows while a house glows: to a side, and ahead.
 const SILENCE := 280.0
-const SIDE := 105.0
-const AHEAD := 55.0
+const SIDE := 103.0
+const AHEAD := 50.0
 
 
 class FlatMap extends Fakes.FlatMap:
@@ -71,6 +82,9 @@ var _director: Activities
 var _q: BusTour
 var _kmh := 0.0
 var _flying := false
+## Whether the check taps the houses she asks for (first a wrong place), and where the view stood a tick ago.
+var _seeks := false
+var _eye := Vector2.INF
 
 
 func _init() -> void:
@@ -96,6 +110,7 @@ func _run() -> void:
 	_phone()
 	for t: Dictionary in _q.tours:
 		_whole(t)
+	_touched(_q.tours[0])
 	_careless(_q.tours[0])
 	_lost(_q.tours[1])
 	_given_up(_q.tours[2])
@@ -131,14 +146,27 @@ func _words() -> void:
 			_pair(l, LINE_CHARS, "riders " + kind)
 	for l: Array in d["lost"]:
 		_pair(l, LINE_CHARS, "lost")
+	for l: Array in d["plain"]:
+		_pair(l, LINE_CHARS, "plain")
 	for t: Dictionary in d["tours"]:
+		for l: Array in t["talk"]:
+			_pair(l, LINE_CHARS, "%s talk" % t["id"])
+		_ok((t["sights"] as Array).any(func(s: Dictionary) -> bool: return s.has("find")), "B1 %s: nothing to find" % t["id"])
 		_pair(t["name"], NAME_CHARS + 6, t["id"])
 		_pair(t["about"], LINE_CHARS, t["id"])
 		for s: Dictionary in t["sights"]:
-			_pair(s["line"], LINE_CHARS, "%s/%s" % [t["id"], s["id"]])
+			var where := "%s/%s" % [t["id"], s["id"]]
+			_pair(s["line"], LINE_CHARS, where)
+			for l: Array in s.get("more", []) + ([s["find"]] if s.has("find") else []):
+				_pair(l, LINE_CHARS, where)
+			_ok(not s.has("find") or s.has("name"), "B1 %s: to find, but it has no name" % where)
+			if s.has("name"):
+				_pair(s["name"], SIGHT_CHARS, where)
 		for s: Dictionary in t["stops"]:
 			var id := "%s/%s" % [t["id"], s["id"]]
 			_pair(s["name"], NAME_CHARS, id)
+			for l: Array in s.get("more", []):
+				_pair(l, LINE_CHARS, id)
 			if s == t["stops"][-1]:
 				_ok(s.has("story") and not s.has("claims"), "B1 %s: the last circle ends the tour with a story" % id)
 				_pair(s["story"], STORY_CHARS, id)
@@ -147,6 +175,10 @@ func _words() -> void:
 			for c: Dictionary in s.get("claims", []):
 				_pair(c["claim"], CLAIM_CHARS, id)
 				_pair(c["story"], STORY_CHARS, id)
+				if c.has("more"):
+					_pair(c["more"], LINE_CHARS, id)
+				for a: Array in c.get("answers", []):
+					_pair(a, ANSWER_CHARS, id)
 				_ok(c["true"] is bool, "B1 %s: a claim neither true nor made up" % id)
 		var truths := (t["stops"] as Array).filter(func(s: Dictionary) -> bool: return s.has("claims")).map(func(s: Dictionary) -> bool: return s["claims"][0]["true"])
 		_ok(true in truths and false in truths, "B1 %s: always the same answer the first time round" % t["id"])
@@ -221,6 +253,10 @@ func _ways() -> void:
 				if h.has("photo"):
 					_ok(float(h["photo"][1]) < float(s["m"]) - 8.0 or float(h["photo"][0]) > float(s["m"]) + 8.0,
 							"B2 %s: the photo stretch of %s runs through the circle %s" % [t["id"], h["id"], s["id"]])
+		for h: Dictionary in t["sights"]:
+			if h.has("find"):
+				for s: Dictionary in t["stops"]:
+					_ok(float(s["m"]) < float(h["m"]) or float(s["m"]) > float(h["by"]) + FOUND_M, "B2 %s: the circle %s cuts off what she tells of %s, driven past" % [t["id"], s["id"], h["id"]])
 		_quiet(t)
 		var free := 0.0
 		for h: Dictionary in t["sights"]:
@@ -243,7 +279,7 @@ func _quiet(t: Dictionary) -> void:
 			continue
 		_q._ribbon.lay(t["way"], 0.0, func(_x: float, _z: float, _y: float) -> float: return 0.0)
 		var talk := Chatter.read_time(str(h["line"][0])) * TALK_KMH / 3.6
-		var here: Array = _q._ribbon.spot(float(h["m"]) + talk * 0.6)
+		var here: Array = _q._ribbon.spot(float(h["by"]) + 10.0 if h.has("find") else float(h["m"]) + talk * 0.6)
 		var d: Vector2 = here[1]
 		var p := Vector2((here[0] as Vector3).x, (here[0] as Vector3).z)
 		var seen := false
@@ -275,6 +311,36 @@ func _phone() -> void:
 func _tick(seconds := DT) -> void:
 	for i in maxi(roundi(seconds / DT), 1):
 		_q._process(DT)
+		_look_on()
+
+
+## B7: the view's slide since the last tick, less the bus's own way.
+func _look_on() -> void:
+	if _q.phase != Activity.Phase.RUN:
+		_eye = Vector2.INF
+		return
+	var v := _q.close_shot(_car.global_position)
+	var eye := Vector2(v.x, v.z) - _flat(_car.global_position) * (1.0 - _q._posed_share())
+	if _eye != Vector2.INF and _q._posed_share() == 0.0:
+		_ok(eye.distance_to(_eye) < SLIDE * DT, "B7 the view jerks: %.1f m in a tick at %.0f m" % [eye.distance_to(_eye), _q._m])
+		_ok(_q.tilt().y == 0.0 and _q.turn_view(12.0) == 12.0, "B7 the view leans or turns on the road")
+	_eye = eye if _q._posed_share() == 0.0 else Vector2.INF
+
+
+## A finger on the ground point `p`, as main.gd hands it on.
+func _tap(p: Vector2, info := {}) -> bool:
+	_q._tap_t = 0.0
+	var from := Vector3(p.x + 20.0, 90.0, p.y + 60.0)
+	return _q.tapped(from, (Vector3(p.x, 0.5, p.y) - from).normalized(), info)
+
+
+func _seek_now() -> void:
+	var s: Dictionary = _q._seek
+	var n := _q.found
+	_ok(_tap(_flat(_car.global_position) - Vector2(300.0, 300.0)) and _q.found == n and _q._seek == s, "B8 a tap elsewhere finds %s" % s["id"])
+	_ok(str(_q._said["kind"]) == "tap", "B8 a wrong tap gets no answer")
+	_ok(not "35" in _hud.status, "B8 the photo hint holds up her answer")
+	_ok(_tap(Vector2(s["at"][0], s["at"][1])) and _q.found == n + 1 and _q._seek.is_empty(), "B8 a tap on %s doesn't find it" % s["id"])
 
 
 func _get_in(t: Dictionary) -> void:
@@ -306,6 +372,8 @@ func _drive_to(to: float, kmh: float, slow: bool, aside := 0.0) -> void:
 		m = minf(m + _kmh / 3.6 * DT, to)
 		_at(m, aside)
 		_tick()
+		if _seeks and not _q._seek.is_empty():
+			_seek_now()
 
 
 func _at(m: float, aside := 0.0) -> void:
@@ -332,6 +400,7 @@ func _circles(kmh: float, slow: bool, right: bool) -> Array:
 		if _q.stage != BusTour.Stage.ASK:
 			break
 		asked.append(_q._claim["claim"][0])
+		_settled()
 		_ok(not _hud.status.contains("★") or not _hud.side, "the status line stays up behind the claim")
 		_hud.press(0 if bool(_q._claim["true"]) == right else 1)
 		_ok(_q.stage == BusTour.Stage.STORY, "an answer tells no story")
@@ -340,9 +409,46 @@ func _circles(kmh: float, slow: bool, right: bool) -> Array:
 		_tick(1.0)
 		_hud.press(0)
 		_ok(_q.stage != BusTour.Stage.STORY, "DRIVE ON doesn't drive on")
-	_tick(20.0)
+		_tick(BusTour.LEAVE + 0.2)
+		_ok(not _hud.pedals_hidden, "B7 no pedals after DRIVE ON")
+		_ok(_q._posed_share() == 0.0, "B7 the view stays at the circle left behind")
+	_tick(45.0)
 	_ok(_q.stage == BusTour.Stage.BILL, "the last circle ends in no receipt (stage %d)" % _q.stage)
 	return asked
+
+
+## B7: at a circle the view comes down to the place and stands at an angle in front of it.
+func _settled() -> void:
+	_tick(BusTour.SETTLE + 0.2)
+	var v := _q.close_shot(_car.global_position)
+	var look: Array = _q._posed["look"]
+	_ok(_hud.pedals_hidden, "B7 the pedals of a held bus take the card's room")
+	_ok(is_equal_approx(_q.tilt().y, 1.0) and _q.tilt().x < 45.0, "B7 %s: the view does not come down" % _q._posed["id"])
+	_ok(Vector2(v.x - float(look[0]), v.z - float(look[1])).length() < float(_q._posed.get("tall", BusTour.VIEW_STOP)) * BusTour.CARD_ASIDE + 1.0, "B7 %s: the view stands %.0f m from the place" % [_q._posed["id"], Vector2(v.x - float(look[0]), v.z - float(look[1])).length()])
+	_ok(not _tap(Vector2(look[0], look[1])) or _q.stage == BusTour.Stage.ASK, "B8 a tap behind the card answers it")
+
+
+## B8: what a tap gets while nothing is asked for.
+func _touched(t: Dictionary) -> void:
+	_get_in(t)
+	_tick(30.0)
+	var said := {}
+	var house: Dictionary = (t["sights"] as Array).filter(func(s: Dictionary) -> bool: return s.has("at") and s.has("more"))[0]
+	for i in 2:
+		_ok(_tap(Vector2(house["at"][0], house["at"][1])) and _q._said["sight"] == house, "B8 a tap on %s gets another answer" % house["id"])
+		said[_q._said["line"][0]] = true
+	_ok(said.size() == 2, "B8 a second tap on %s says the same again" % house["id"])
+	var far := Vector2(9000.0, 9000.0)
+	_tap(far, {"name": "Dom", "pl": "Opis.", "en": "Words.", "box": Rect2(far, Vector2(20, 20))})
+	_ok(_q._said["line"] == ["Opis.", "Words."] and (_q._said["sight"]["ring"] as PackedVector2Array).size() == 4, "B8 a landmark's own words are not said")
+	_tap(far)
+	_ok(_q._said["line"] in _q._words["plain"], "B8 a plain house gets no answer")
+	_ok(_q.stage == BusTour.Stage.DRIVE and _q.stars == BusTour.STARS, "B8 a tap changes the tour")
+	_ok(_hud.zoom_held, "B7 the zoom buttons are there during a tour, where they do nothing")
+	_q.drop(true)
+	_ok(not _hud.pedals_hidden, "B7 no pedals after a tour")
+	_ok(not _hud.zoom_held, "B7 the zoom buttons stay away after a tour")
+	_ok(not _tap(far), "B8 a tap is taken after the tour")
 
 
 # --- B3, B4 ------------------------------------------------------------------------------------------
@@ -355,7 +461,11 @@ func _whole(t: Dictionary) -> void:
 		var zl := _wallet.zl
 		_bubbles.clear()
 		_get_in(t)
+		_seeks = time == 0
 		var claims := _circles(34.0, true, true)
+		_seeks = false
+		var finds := (t["sights"] as Array).filter(func(s: Dictionary) -> bool: return s.has("find")).size()
+		_ok(_q.found == (finds if time == 0 else 0), "B8 %s: %d of %d houses found" % [id, _q.found, finds])
 		_ok(claims.size() == t["stops"].size() - 1, "B3 %s: %d claims for %d circles" % [id, claims.size(), t["stops"].size()])
 		_ok(_q.stars == BusTour.STARS and _q.right == claims.size(), "B3 %s: a perfect drive is %d stars, %d right" % [id, _q.stars, _q.right])
 		var photos := (t["sights"] as Array).filter(func(s: Dictionary) -> bool: return s.has("photo")).size()
