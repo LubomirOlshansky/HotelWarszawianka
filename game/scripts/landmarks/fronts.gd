@@ -101,6 +101,8 @@ const LM_BLOCKS := [
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
 	"28108685",  # Al. Jerozolimskie 32: built whole with no. 30 (aleje_mid.gd).
 	"34627283", "34627284", "34627285",  # Plac Mirowski 10 and 14: built whole with their ribbon windows (street_fronts/mirowska.json).
+	"29021434", "29021436", "29021440", "29021444", "29021448", "29021449", "29021451",
+	"19286168", "324334230", "30611696",  # Chmielna, Złota and Emilii Plater (street_fronts/chmielna_plater.json).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
 	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
@@ -1504,6 +1506,11 @@ func _find_street_fronts() -> void:
 			zone.append_array(probes)
 			_add_site(key, zone)
 			if not sites.is_empty() and sites[-1]["key"] == key:
+				if house.get("open_plot", false):
+					# An obsolete map outline on an open parcel still needs its replacement zone.
+					sites[-1]["quiet"] = true
+					sites[-1]["gone"] = true
+					continue
 				sites[-1]["parts"] = parts
 				sites[-1]["look"] = _sf_look(house["look"])
 				sites[-1]["quiet"] = true
@@ -1559,7 +1566,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	for k: String in ["facades", "attic", "rooflights", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard"]:
+	for k: String in ["facades", "attic", "rooflights", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown"]:
 		if j.has(k):
 			look[k] = j[k]
 			look["profiled"] = true

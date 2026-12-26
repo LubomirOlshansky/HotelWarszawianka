@@ -33,6 +33,10 @@ streamer loads two a frame. What a frame draws goes down: the numbers are in the
 (+16 %, CI's bake): Bracka and the east half of Nowogrodzka with windows, balconies and roofs of their own in place
 of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack; --probe shows no new draw calls.
 
+2026-12-26, the Marszałkowska squares (#2194): s_-4_0 recorded in bytes only, 4191498 -> 4654036 (+11 %, CI's
+bake): Złota west of Jana Pawła II with windows, balconies and roofs of its own in place of plain LoD2 walls.
+Nodes and pieces stay inside the slack.
+
 2026-12-24, Karowa and the riverbank joined: s_0_-3 recorded in bytes only, 1483196 -> 1637554 (+10 %, a cloud
 bake of the joined branch): the glass front of Elektrownia, the bank at Skwer Cubryny and the two Leszczyńska
 houses. Nodes 73 and pieces 55, one more of each than before them.

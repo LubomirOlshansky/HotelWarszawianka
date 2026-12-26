@@ -100,7 +100,6 @@ misjonarze_tyl.md
 moderna.md
 mostowski.md
 mpw.md
-msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
@@ -118,7 +117,6 @@ oxygen.md
 palac_biskupow_krakowskich.md
 palac_jablonowskich.md
 palac_prymasowski.md
-palace.md
 pallotyni.md
 pallotyni_dom.md
 pasta.md
@@ -129,7 +127,6 @@ piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md
-plater49.md
 plebania_augustyn.md
 plebania_florian.md
 plebania_katedra_polowa.md
@@ -169,7 +166,6 @@ sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
-slabs.md
 slominskiego5.md
 slominskiego7.md
 sluzki_dom_generalny.md
@@ -185,7 +181,6 @@ szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
 tapczan.md
-tarasy.md
 targowa33a.md
 teatr.md
 teatr_polski.md
@@ -202,7 +197,6 @@ v_tower.md
 vitkac.md
 wcf.md
 wedel.md
-wiecha.md
 wiecha_swieta.md
 wiejska_row.md
 wiktoria.md

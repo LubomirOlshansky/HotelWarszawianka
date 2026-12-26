@@ -286,8 +286,9 @@ func _out(poly: PackedVector2Array, a: Vector2, b: Vector2) -> Vector2:
 	return -n if Geometry2D.is_polygon_clockwise(poly) else n
 
 
-## `_tri` with a normal per corner (the glb's smooth parts); `fn` the face normal for winding.
-func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, u: Array[Vector2], top: float) -> void:
+## `_tri` with a normal and optional colour per corner; `fn` the face normal for winding.
+func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, u: Array[Vector2], top: float,
+		corner_colors := PackedColorArray()) -> void:
 	var a := p[0]
 	var b := p[1]
 	var c := p[2]
@@ -297,7 +298,8 @@ func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, 
 	var ua := u[0]
 	var ub := u[1]
 	var uc := u[2]
-	if ((b - a).cross(c - a).dot(fn) > 0.0) == CLOCKWISE_FRONT:
+	var flip := ((b - a).cross(c - a).dot(fn) > 0.0) == CLOCKWISE_FRONT
+	if flip:
 		var t := b
 		b = c
 		c = t
@@ -307,14 +309,19 @@ func _tri_smooth(p: Array[Vector3], n: Array[Vector3], fn: Vector3, col: Color, 
 		var tu := ub
 		ub = uc
 		uc = tu
-	st.set_color(col)
+	var varied := not corner_colors.is_empty()
+	st.set_color(corner_colors[0] if varied else col)
 	st.set_uv2(Vector2(_flooded(_mode), top))
 	st.set_normal(na)
 	st.set_uv(ua)
 	st.add_vertex(a)
+	if varied:
+		st.set_color(corner_colors[2 if flip else 1])
 	st.set_normal(nb)
 	st.set_uv(ub)
 	st.add_vertex(b)
+	if varied:
+		st.set_color(corner_colors[1 if flip else 2])
 	st.set_normal(nc)
 	st.set_uv(uc)
 	st.add_vertex(c)
@@ -707,6 +714,29 @@ func kit_pitch_rooflight(centre: Vector3, size: Vector2, gradient: Vector2,
 			var at := _w(centre.x + p.x, centre.z + p.y)
 			points.append(Vector3(at.x, centre.y + p.dot(gradient) + lift, at.y))
 		_quad(points[0], points[1], points[2], points[3], up, frame if layer == 0 else glass)
+	_mode = keep
+
+
+## A rooflight field of staggered raised and low panes on a shared metal curb.
+func kit_rooflight_grid(rect: Rect2, y: float, cells: Vector2i, frame: Color, glass: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var pitch := rect.size / (Vector2(cells) + Vector2.ONE * 0.7)
+	var mid := rect.get_center()
+	_lbox(mid.x, mid.y, rect.size.x * 0.5, rect.size.y * 0.5, y, y + 0.35,
+			frame.darkened(0.22), M_STONE, frame)
+	for row in cells.y:
+		for col in cells.x:
+			var at := rect.position + Vector2(col + 0.85, row + 0.85) * pitch
+			var half := pitch * 0.5 - Vector2.ONE * 0.125
+			var raised := (row + col) % 2 == 0
+			var top := y + 0.35
+			if raised:
+				top = y + 0.92
+				_lbox(at.x, at.y, half.x, half.y, y + 0.32, top,
+						frame.darkened(0.28), M_STONE, frame)
+			_cap_piece(_rect(at.x, at.y, half.x - 0.12, half.y - 0.12),
+					top + 0.06, glass.lightened(0.32) if raised else glass)
 	_mode = keep
 
 
@@ -1122,8 +1152,12 @@ func _parapet(ring: PackedVector2Array, y: float, height: float, col: Color) -> 
 ## at the cornice (base_y), the shaded inner face at the deck. 24 triangles.
 func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
 		stone: Color, coping: Color, thickness := 0.55) -> void:
-	var outer := _lrect(rect)
-	var inner := _lrect(rect, -thickness)
+	kit_roof_parapet_ring(_lrect(rect), _lrect(rect, -thickness), base_y, deck_y, top_y, stone, coping, true)
+
+
+## Coping along a shaped roof. A rectangular pair can use a single strip of matched corners.
+func kit_roof_parapet_ring(outer: PackedVector2Array, inner: PackedVector2Array,
+		base_y: float, deck_y: float, top_y: float, stone: Color, coping: Color, matched := false) -> void:
 	var keep := _mode
 	_mode = M_STONE
 	_prism(outer, base_y, top_y, stone, Color.TRANSPARENT)
@@ -1131,7 +1165,50 @@ func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
 		var a := inner[i]
 		var b := inner[(i + 1) % inner.size()]
 		_wall(a, b, deck_y, top_y, -_out(inner, a, b), stone.darkened(0.28))
-	_strip(inner, outer, top_y, coping)
+	if matched:
+		_strip(inner, outer, top_y, coping)
+	else:
+		_cap_holes(outer, [inner], top_y, coping)
+	_mode = keep
+
+
+## Silver grid skin with a measured bay count and a taller top storey. Map the physical
+## rows onto the existing S_GRID module (1.6 x 3.8 m) for office hours and sky reflections.
+func kit_grid_skin(u0: float, u1: float, y0: float, y1: float, bays: int, rows: int,
+		crown: float, glass: Color, top: float) -> void:
+	var keep := _mode
+	_mode = skin_use(S_GRID, Use.OFFICE)
+	var a := _w(u0, _face)
+	var b := _w(u1, _face)
+	var n := Vector3(_b.x, 0.0, _b.y)
+	var span := bays * 1.6
+	var bottom := Vector3(a.x, y0, a.y)
+	var bottom_end := Vector3(b.x, y0, b.y)
+	var head := Vector3(a.x, y1 - crown, a.y)
+	var head_end := Vector3(b.x, y1 - crown, b.y)
+	var course := rows * 3.8
+	_quad(bottom, bottom_end, head_end, head, n, glass, Vector2.ZERO, Vector2(span, 0.0),
+			Vector2(span, course), Vector2(0.0, course), top)
+	if crown > 0.0:
+		_quad(head, head_end, Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, glass,
+				Vector2(0.0, course), Vector2(span, course), Vector2(span, course + 3.8),
+				Vector2(0.0, course + 3.8), top)
+	_mode = keep
+
+
+## A solid upstand on a flat, irregular roof. Both faces start on the deck.
+func kit_shaded_parapet_ring(ring: PackedVector2Array, y: float, height: float, width: float, stone: Color) -> void:
+	var inside := _largest(Geometry2D.offset_polygon(ring, -width, Geometry2D.JOIN_MITER))
+	if inside.size() < 3:
+		return
+	var keep := _mode
+	_mode = M_STONE
+	_prism(ring, y, y + height, stone, Color.TRANSPARENT)
+	for i in inside.size():
+		var a := inside[i]
+		var b := inside[(i + 1) % inside.size()]
+		_wall(a, b, y, y + height, -_out(inside, a, b), stone.darkened(0.27))
+	_cap_holes(ring, [inside], y + height, stone.lightened(0.08))
 	_mode = keep
 
 
@@ -1433,6 +1510,19 @@ func kit_cornice(u0: float, u1: float, y: float, col: Color, h := 0.5, proud := 
 ## `kit_ledge` round a whole plan ring (a free-standing block), foot at y (absolute).
 func kit_ledge_ring(ring: PackedVector2Array, y: float, h: float, col: Color, proud := 0.08) -> void:
 	_ring_slab(ring, y, y + h, proud, col)
+
+
+## A solid parapet set inside a roof edge, with an inner face and a mitred coping.
+func kit_parapet_ring(ring: PackedVector2Array, y: float, h: float, w: float, stone: Color, coping: Color) -> void:
+	var inner := _ring_out(ring, -w)
+	var keep := _mode
+	_mode = M_STONE
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_wall(ring[i], ring[j], y, y + h, _out(ring, ring[i], ring[j]), stone)
+		_wall(inner[i], inner[j], y, y + h, -_out(inner, inner[i], inner[j]), stone)
+	_strip(inner, ring, y + h, coping)
+	_mode = keep
 
 
 ## `kit_cornice` round a whole plan ring: a frieze ring 0.14 m proud under y, the slab ring
@@ -2637,6 +2727,69 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 	_mode = keep
 
 
+## Stacked panel-block loggias. One backing wall and full-height returns share the 0.95 m
+## recess across the floors. Large panes and solid panels keep the group legible from above.
+## The caller supplies the plinth and roof. `side_windows` alternates in an adjacent pane.
+func kit_panel_loggias(width: float, base: float, floors: int, storey: float, bays: int,
+		wall: Color, rail: Color, glass: Color, side_windows: bool) -> void:
+	var top := base + floors * storey
+	var pitch := (width - 1.2) / bays
+	var front := _face
+	var back := front - 0.95
+	var recess := wall.darkened(0.31)
+	var keep := _mode
+	_mode = M_STONE
+	_kquad(0.0, width, base, top, back, recess)
+	kit_flat(pitch, true)
+	var edge := 0.0
+	for bay in bays:
+		var left := 0.6 + (bay + 0.12) * pitch
+		var right := left + 0.54 * pitch
+		_kquad(edge, left, base, top, front, wall)
+		_wall(_w(left, back), _w(left, front), base, top, _a, recess)
+		_wall(_w(right, front), _w(right, back), base, top, -_a, recess.darkened(0.10))
+		var mid := 0.5 * (left + right)
+		for floor in floors:
+			var y := base + floor * storey
+			var pane := _lit_flat(mid - 0.6, y + 1.0)
+			_kquad(left + 0.22, right - 0.22, y + 0.84, y + storey - 0.45, back + 0.06, glass, pane)
+			_kquad(left + 0.06, right - 0.06, y + 0.27, y + 1.07, front + 0.06, rail)
+			if side_windows and bay % 2 == 0:
+				_kquad(right + 0.21, right + 0.34 * pitch, y + 1.11, y + storey - 0.48, front + 0.06, glass, pane)
+		edge = right
+	_kquad(edge, width, base, top, front, wall)
+	var deck := PackedVector2Array([_w(0.06, back), _w(width - 0.06, back),
+		_w(width - 0.06, front + 0.12), _w(0.06, front + 0.12)])
+	for floor in floors:
+		var y := base + floor * storey
+		_kquad(0.06, width - 0.06, y, y + 0.25, front + 0.12, wall.lightened(0.13))
+		_cap(deck, y + 0.25, wall.darkened(0.20))
+	_mode = keep
+
+
+## One panel-block loggia column, with full-height cheeks and a lit pane behind each solid rail.
+## The caller leaves this strip open between the base and the wall above the last storey.
+func kit_panel_loggia_stack(u0: float, u1: float, y0: float, floors: int, storey: float,
+		depth: float, wall: Color, frame: Color, rail: Color) -> void:
+	var front := _face
+	var back := maxf(-0.26, front - depth)
+	var top := y0 + floors * storey
+	var recess := wall.darkened(0.30)
+	_wall(_w(u0, back), _w(u1, back), y0, top, _b, recess, u0)
+	_wall(_w(u0, back), _w(u0, front), y0, top, _a, recess, u0)
+	_wall(_w(u1, front), _w(u1, back), y0, top, -_a, recess, u1)
+	var deck := PackedVector2Array([_w(u0, back), _w(u1, back), _w(u1, front), _w(u0, front)])
+	_soffit(deck, top, recess.darkened(0.12))
+	for i in floors:
+		var y := y0 + i * storey
+		_cap(deck, y + 0.26, recess)
+		_kquad(u0, u1, y, y + 0.26, front, wall.lightened(0.11))
+		_kquad(u0 + 0.24, u1 - 0.24, y + 0.45, y + storey - 0.27, back + 0.06, frame)
+		_kquad(u0 + 0.32, u1 - 0.32, y + 0.53, y + storey - 0.35, back + 0.09,
+				PAL_GLASS_DARK, _lit_flat((u0 + u1) * 0.5, y + 0.53))
+		_kquad(u0 + 0.06, u1 - 0.06, y + 0.26, y + 1.10, front + 0.06, rail)
+
+
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
 # The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
 # shop floor and the roof each get the few parts that say which they are, by the rules of the
@@ -3413,6 +3566,54 @@ func kit_ribbon(u0: float, u1: float, y: float, h: float, step: float, frame: Co
 	_kquad(u0, u1, y + h - minf(0.12, h * 0.1), y + h, f + 0.08, KIT_SHADE)
 
 
+## Paired hotel glazing between opaque piers and spandrels (Emilii Plater 49). Set the
+## full front first. u0/u1 clip it at an opening without restarting the bay rhythm.
+## Each room maps to two PLATER49 skin modules. The spandrels hide the skin's taller
+## glazing and leave its reflective panes, central mullion and hotel lighting visible.
+func kit_hotel_curtain(u0: float, u1: float, y0: float, y1: float, bays: int,
+		glass: Color, panel: Color, frame: Color) -> void:
+	const ROOM_UV := 3.2
+	const DATUM := 16.5
+	const FLOOR := 3.8
+	var bay := _front_w / bays
+	var a := _w(u0, _face)
+	var b := _w(u1, _face)
+	var ua := ROOM_UV * u0 / bay
+	var ub := ROOM_UV * u1 / bay
+	var h0 := y0 - _g
+	var h1 := y1 - _g
+	var keep := _mode
+	_mode = kit_glass_mode(GlassProfiles.PLATER49)
+	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(_b.x, 0.0, _b.y),
+			glass, Vector2(ua, h0), Vector2(ub, h0), Vector2(ub, h1), Vector2(ua, h1), h1)
+	_mode = keep
+	for k in bays + 1:
+		var centre := bay * k
+		_kquad(maxf(u0, centre - bay * 0.17), minf(u1, centre + bay * 0.17),
+				y0, y1, _face + 0.06, panel)
+	for floor_index in range(floori((h0 - DATUM) / FLOOR), ceili((h1 - DATUM) / FLOOR)):
+		var y := _g + DATUM + floor_index * FLOOR
+		_kquad(u0, u1, maxf(y0, y + 1.95), minf(y1, y + FLOOR), _face + 0.09, panel.lightened(0.10))
+		_kquad(u0, u1, maxf(y0, y + 3.55), minf(y1, y + FLOOR), _face + 0.12, frame)
+
+
+## Continuous dark ribbon glazing across a curved stone ring. Mitred strips stand 6 cm clear of
+## the wall and carry the office glass mullions and hours. The stone between them is the back wall.
+func kit_ribbon_ring(ring: PackedVector2Array, first: float, top: float, pitch: float, h: float, glass: Color) -> void:
+	var outer := _ring_out(ring, 0.06)
+	var keep := _mode
+	_mode = M_GLASS
+	var y := first
+	while y + h <= top:
+		var run := 0.0
+		for i in outer.size():
+			var j := (i + 1) % outer.size()
+			_wall(outer[i], outer[j], y, y + h, _out(ring, ring[i], ring[j]), glass, run)
+			run += outer[i].distance_to(outer[j])
+		y += pitch
+	_mode = keep
+
+
 ## A curtain wall from u0 to u1, y0 to y1 (absolute): the spandrel field in `spandrel`, a vision
 ## pane in every bay of about `bay` metres on every `floor` metres (lit by chance at night, pane
 ## by pane: an office after hours), and a mullion line 6 cm wide in `mullion` at every bay edge.
@@ -3586,12 +3787,13 @@ func kit_solar_rack(u0: float, u1: float, v0: float, v1: float, y: float, rows: 
 ## one backing plane, revealed between the panes. Selected cells can take lit glass.
 func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color, frame: Color,
 		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11,
-		all_lit := false, closed_mode := M_PAVILION + 0.96875) -> void:
+		all_lit := false, closed_mode := M_PAVILION + 0.96875, pane_gap := 0.025) -> void:
 	_kquad(u0, u1, cuts.front(), cuts.back(), _face + 0.03, frame)
 	var bay := (u1 - u0) / bays
 	var half_mullion := clampf(mullion * 0.5, 0.0, bay * 0.45)
 	var previous_mode := _mode
 	var normal := Vector3(_b.x, 0.0, _b.y)
+	var pane_face := _face + 0.03 + pane_gap
 	# Sample within the vision glass of both pavilion modes. The backing plane
 	# already draws the frame, so no shader mullion should divide a real pane.
 	for row in cuts.size() - 1:
@@ -3602,8 +3804,8 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 		var y1 := top - half_transom
 		for column in bays:
 			var x := u0 + bay * column
-			var a := _w(x + half_mullion, _face + 0.055)
-			var b := _w(x + bay - half_mullion, _face + 0.055)
+			var a := _w(x + half_mullion, pane_face)
+			var b := _w(x + bay - half_mullion, pane_face)
 			_mode = _reel_pane(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(a.x, y1, a.y),
 					lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode)
 			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
@@ -4192,6 +4394,41 @@ func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: C
 	kit_shade(u - hw, u + hw, y, 0.5, wall)
 
 
+## Glazed saw-tooth canopy with a long sloping pane and a steep metal return per bay
+## (Emilii Plater 49). Each folded bay stands forward of the pier line. The outer
+## glass apron and the two end plates close the folds when seen from the pavement.
+func kit_pleated_canopy(u0: float, u1: float, y: float, bays: int, depth: float,
+		rise: float, glass: Color, frame: Color) -> void:
+	var step := (u1 - u0) / bays
+	var depth_axis := Vector3(_b.x, 0.0, _b.y)
+	var side := Vector3(_a.x, 0.0, _a.y)
+	var keep := _mode
+	for k in bays:
+		var u := u0 + k * step
+		var root := _w(u, _face - 0.08)
+		var a := Vector3(root.x, y, root.y)
+		var b := a + side * step * 0.78 + Vector3.UP * rise
+		var c := a + side * step
+		var d := a + depth_axis * depth
+		var e := b + depth_axis * depth
+		var f := c + depth_axis * depth
+		var up := depth_axis.cross(b - a).normalized()
+		var return_up := depth_axis.cross(c - b).normalized()
+		_mode = M_GLASS_ROOF + 0.75
+		_quad(a, b, e, d, up, glass)
+		_mode = M_STONE
+		_quad(b, c, f, e, return_up, frame)
+		var drop := Vector3.UP * 0.28
+		_quad(d - drop, e - drop, e, d, depth_axis, glass.darkened(0.16))
+		_quad(e - drop, f - drop, f, e, depth_axis, frame)
+		if k == 0:
+			_quad(a - drop, d - drop, d, a, -side, frame)
+		if k == bays - 1:
+			_quad(c - drop, f - drop, f, c, side, frame)
+		_quad(d - drop, f - drop, c - drop, a - drop, Vector3.DOWN, glass.darkened(0.27))
+	_mode = keep
+
+
 ## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.
 ## The outer edge rises by half its projection. The tube strips share the building mesh.
 func kit_raked_lattice_canopy(u: float, y: float, hw: float, depth: float, steel: Color, tube: Color) -> void:
@@ -4607,6 +4844,7 @@ func kit_sampler() -> void:
 			Vector3(3.0, wtop + 1.2, -3.7), Vector3(7.0, wtop + 1.2, -3.7), PAL_ROOF_GREY)
 	kit_pitch_rooflight(Vector3(5.0, wtop + 0.62, -2.25), Vector2(1.1, 1.0),
 			Vector2(0.0, -0.4), PAL_GREY_STONE, glass)
+	kit_rooflight_grid(Rect2(9.0, -4.2, 4.0, 3.0), wtop, Vector2i(2, 2), PAL_PATINA_COPPER, glass)
 	var heads: Array = [Head.GABLE, Head.HOOD, Head.LINTEL, Head.ARCH]
 	var tcols: Array = [2.0, 5.3, 8.7, 12.0]
 	for r in 4:
@@ -4633,6 +4871,7 @@ func kit_sampler() -> void:
 	# joints, balconies in cells
 	kit_ribbon(28.6, 31.4, g + 1.0, 1.5, 0.95, PAL_WHITE_STONE, glass)
 	kit_canopy(33.25, g + 2.5, 1.2, 1.4, PAL_GREY_STONE, PAL_PALE_CONCRETE)
+	kit_pleated_canopy(24.0, 28.5, g + 3.9, 2, 1.45, 0.85, glass, PAL_ALUMINIUM)
 	kit_raked_lattice_canopy(35.7, g + 4.9, 1.0, 1.4, PAL_IRON, Color("#9ccaff"))
 	kit_scalloped_line(34.5, 37.0, g + 7.7, 2, Color("#e23cf5"))
 	kit_paving_spill(34.65, 36.8, 0.22, 1.65, Color("#aa37b1"))
@@ -4726,3 +4965,14 @@ func kit_sampler() -> void:
 	kit_slab_cladding(0.0, 3.0, g + 0.2, g + 7.8, 1.2, 1.6, [PAL_GREY_STONE, PAL_GREY_GRANITE, PAL_DARK_STEEL])
 	_kquad(3.4, 5.6, g + 0.2, g + 2.8, 0.05, PAL_GLASS_DARK, pack_pane(1, 0.99, 0.5))
 	kit_check_film(3.4, 5.6, g + 0.2, g + 2.8, 0.45, PAL_DARK_STEEL)
+	kit_face(0.06)
+	kit_hotel_curtain(3.18, 5.85, g + 3.1, g + 7.9, 2, glass, PAL_PATINA_COPPER, PAL_ALUMINIUM)
+	kit_face(0.0)
+	# Stacked loggias of a panel block and a solid upstand on its flat roof.
+	kit_front(Vector2(x0 + 238.0, z0), Vector2(x0 + 248.0, z0))
+	var panel_roof := _rect(5.0, -2.4, 5.0, 2.4)
+	_prism(panel_roof, g, g + 1.0, PAL_CREAM_STONE, Color.TRANSPARENT, M_STONE)
+	_prism(panel_roof, g + 9.4, g + 10.1, PAL_CREAM_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	kit_night("panel_estate", 10.1)
+	kit_panel_loggias(10.0, g + 1.0, 3, 2.8, 2, PAL_WHITE_STONE, PAL_OCHRE, glass, true)
+	kit_shaded_parapet_ring(panel_roof, g + 10.1, 0.32, 0.25, PAL_CREAM_STONE)

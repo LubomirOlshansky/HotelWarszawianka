@@ -322,7 +322,10 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-26 the squares by the Palace and Marszałkowska (#2194), all in (-2, 0): the obelisks, the market and the slabs
+## behind Domy Centrum stand on their own rings in place of the map's boxes and LoD2 walls: lod2 -1209, small_building
+## -134, pocket -104, building -80, landmark +298: 42132 → 40903 (-1229), `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 40903
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

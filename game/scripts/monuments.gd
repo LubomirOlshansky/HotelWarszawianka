@@ -15,14 +15,14 @@ const Life := preload("res://scripts/park_props_life.gd")
 const Models := preload("res://scripts/models.gd")
 
 const FILE := "res://data/monuments.json"
-const KINDS := ["statue", "bust", "allegory", "stone", "stele", "obelisk", "cross", "sculpture", "bench", "plaque"]
+const KINDS := ["statue", "bust", "allegory", "stone", "stele", "obelisk", "cross", "sculpture", "bench", "plaque", "stone_tree"]
 ## Footprint halves (x, z) of the contact pad under a tall piece (the mesh casts no sun shadow).
 const PAD := {"statue": Vector2(1.3, 1.3), "obelisk": Vector2(1.0, 1.0), "cross": Vector2(0.8, 0.8),
-		"allegory": Vector2(0.6, 0.6), "sculpture": Vector2(0.8, 0.8)}
+		"allegory": Vector2(0.6, 0.6), "sculpture": Vector2(0.8, 0.8), "stone_tree": Vector2(3.0, 3.0)}
 ## Half sizes (x, z) of the car's box for the solid pieces.
 const SOLID := {"statue": Vector2(1.2, 1.2), "bust": Vector2(0.4, 0.4), "allegory": Vector2(0.5, 0.5),
 		"stone": Vector2(0.6, 0.4), "stele": Vector2(0.55, 0.25), "obelisk": Vector2(0.9, 0.9),
-		"cross": Vector2(0.6, 0.6), "sculpture": Vector2(0.7, 0.7)}
+		"cross": Vector2(0.6, 0.6), "sculpture": Vector2(0.7, 0.7), "stone_tree": Vector2(2.0, 2.0)}
 ## Total limit; check_monuments.gd holds the file to it (tools/bake_monuments.py MAX_ITEMS).
 const MAX_ITEMS := 1200
 
@@ -69,6 +69,7 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 		"sculpture": add_sculpture(st, xf, c)
 		"bench": add_bench(st, xf, c)
 		"plaque": add_plaque(st, xf, c)
+		"stone_tree": add_stone_tree(st, xf, c)
 
 
 ## Two red grave candles and a little flame each (the flames glow at night). `at` is the middle.
@@ -149,6 +150,33 @@ static func add_sculpture(st: SurfaceTool, xf: Transform3D, colour: Color) -> vo
 		var turn := Basis(Vector3.UP, k * TAU / 3.0) * Basis(Vector3.RIGHT, 0.22)
 		var part := Transform3D(xf.basis * turn, xf * Vector3(0, 0.2, 0))
 		_xbox(st, part, Vector3(0, 1.1, 0.28), Vector3(0.5, 2.2 - 0.35 * k, 0.12), colour.lightened(0.06 * k))
+
+
+## Korczak's monument in Park Świętokrzyski: a dead tree of pale stone, 5 m, on a low cobbled mound,
+## the doctor and six children in dark bronze before it. ~260 triangles.
+static func add_stone_tree(st: SurfaceTool, xf: Transform3D, colour: Color) -> void:
+	_drum(st, xf, Vector3(0, -0.1, 0), Vector3(0, 1.0, 0), 3.0, 1.5, 9, Color("#a39c90"))
+	_drum(st, xf, Vector3(0, 0.95, 0.35), Vector3(0.1, 3.7, 0.4), 0.85, 0.55, 7, colour)
+	_drum(st, xf, Vector3(0.1, 3.6, 0.4), Vector3(-0.15, 5.6, 0.3), 0.55, 0.26, 7, colour.lightened(0.05))
+	_drum(st, xf, Vector3(0.2, 3.3, 0.4), Vector3(1.5, 4.7, 0.2), 0.3, 0.14, 5, colour)
+	_drum(st, xf, Vector3(0.0, 3.7, 0.4), Vector3(-1.25, 4.6, 0.6), 0.26, 0.12, 5, colour.darkened(0.06))
+	# [x, z, height]: the doctor in the middle, the children pressed close to him.
+	for f: Array in [[0.0, -0.75, 1.75], [-0.42, -0.9, 1.15], [0.4, -0.95, 1.05], [-0.72, -0.6, 1.25],
+			[0.74, -0.6, 1.2], [-0.2, -1.2, 0.85], [0.22, -1.25, 0.95]]:
+		var h: float = f[2]
+		_xbox(st, xf, Vector3(f[0], 0.95 + h * 0.4, f[1]), Vector3(0.22 * h, h * 0.8, 0.2 * h), Color("#3f423c"))
+		_xbox(st, xf, Vector3(f[0], 0.95 + h * 0.9, f[1]), Vector3(0.22, 0.24, 0.22), Color("#4d5049"))
+
+
+## A tapered many-sided drum from `a` to `b` with a flat top.
+static func _drum(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, ra: float, rb: float, sides: int, colour: Color) -> void:
+	for k in sides:
+		var p := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / sides)
+		var q := Vector3.RIGHT.rotated(Vector3.UP, TAU * (k + 1) / sides)
+		var n := xf.basis.orthonormalized() * (p + q).normalized()
+		Props.tri(st, xf * (a + p * ra), xf * (a + q * ra), xf * (b + q * rb), n, colour)
+		Props.tri(st, xf * (a + p * ra), xf * (b + q * rb), xf * (b + p * rb), n, colour)
+		Props.tri(st, xf * b, xf * (b + p * rb), xf * (b + q * rb), xf.basis.y.normalized(), colour.lightened(0.08))
 
 
 ## A talking bench (ławeczka): a bronze bench and a bronze man sitting on its left end. ~84 triangles.

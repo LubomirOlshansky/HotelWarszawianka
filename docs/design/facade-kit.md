@@ -61,7 +61,9 @@ the spec.
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
-| `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` | rectangular upstand with a shaded inner face and a horizontal coping above the caller's recessed deck | 24 |
+| `kit_parapet_ring(ring, y, h, w, stone, coping)` | parapet on a simple roof outline with a mitred inner face and coping. Inset irregular outlines first to clear narrow steps | 6 an edge |
+| `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` or `kit_roof_parapet_ring(outer, inner, base_y, deck_y, top_y, stone, coping, matched := false)` | upstand with a shaded inner face and a horizontal coping above the caller's recessed deck. The coping is clipped to the inner ring, or stripped between matching corners when `matched` is set | 6 per edge for rectangles, by triangulation for shaped roofs |
+| `kit_shaded_parapet_ring(ring, y, height, width, stone)` | solid upstand following an irregular flat roof, with an inset inside face in shade and a pale coping | about 6 per edge |
 
 ### Verticals
 
@@ -139,7 +141,10 @@ hood, an arched head).
 | `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass, recess_shade := 0.42)` | a shaded opening with a glazed door lit by chance and a 1 m parapet across the front. Set `recess_shade` to deepen the shadow behind the parapet | 10 |
 | `kit_deep_loggia(u0, u1, y0, y1, front, back, recess, frame, glass, pane)` | a real hole: the cheeks, back wall and a glazed door-window of a recess whose opening, floor and ceiling the caller draws; only where the dark gaps are the building's look from above (Karowa 18a) | 10 |
-| `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, closed_mode := M_PAVILION + 0.96875)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The list of absolute Y cuts fixes each transom height. Use `closed_mode` to choose the existing material code for cells outside the lit selection | 2 for the backing, 2 per pane |
+| `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, all_lit := false, closed_mode := M_PAVILION + 0.96875, pane_gap := 0.025)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The absolute Y cuts set the transom heights. Use `closed_mode` for cells outside the lit selection. Set `pane_gap` to control the separation from the frame | 2 for the backing, 2 per pane |
+| `kit_grid_skin(u0, u1, y0, y1, bays, rows, crown, glass, top)` | Office tower skin with a measured bay count, regular rows and one taller top row. Set `crown` to zero for regular rows to the top. The existing silver grid and office glazing schedule run in the shared building material | 2 plus 2 for a taller top row |
+| `kit_panel_loggias(width, base, floors, storey, bays, wall, rail, glass, side_windows)` | a panel slab front with 0.95 m recesses, full-height plaster piers and cheeks, solid coloured parapets, and panes lit by flat. `side_windows` adds an adjacent pane on alternating stacks | 4 + 6 per stack + 4 per floor band + 4 per cell (6 with a side window) |
+| `kit_panel_loggia_stack(u0, u1, y0, floors, storey, depth, wall, frame, rail)` | one measured loggia column in a mixed window rhythm, with continuous cheeks, intermediate decks, solid coloured parapets and panes lit by flat | 8 + 10 per storey |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
 thirds up: the pre-war and post-war casement); `TEE` (a transom with a mullion under it); `THIRDS`
@@ -179,7 +184,9 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8, cool := false)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance. `cool` uses the steady blue-white pavilion tone | 2 + 2 a floor |
 | `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
+| `kit_ribbon_ring(ring, first, top, pitch, h, glass)` | mitred dark office-glass ribbons on a curved stone wall, 6 cm proud of the backing. The window rhythm continues around the corners | 2 an edge per ribbon |
 | `kit_curtain(u0, u1, y0, y1, bay, floor, glass, spandrel, mullion)` | a curtain wall: the spandrel field, a vision pane per bay and floor (lit pane by pane), a mullion line at every bay edge | 2 + 2 a pane + 2 a mullion |
+| `kit_hotel_curtain(u0, u1, y0, y1, bays, glass, panel, frame)` | paired vision panes on the PLATER49 skin, with opaque mint piers and broad spandrels. Bay positions use the full front, including where a smaller span is clipped beside a void | 2 + 2 a pier + 4 a floor |
 | `kit_slotted_wall(u0, u1, y0, y1, slots, wall, glass, glass_mode := M_GLASS, head_h := 3.0, sill_h := 0.0, depth := 0.45)` | a full-height architectural pier frame with 3D piers standing `depth` proud of recessed full-height glass slots (`slots`: `[s0, s1]` pairs), a top header band `head_h` tall, optional base band and reveal cheeks (Atlas Tower, 2026-12-20) | 12 + 10 a slot |
 | `kit_ring_spandrels(arc, centre, y0, y1, bands, band_h, col, proud := 0.45, glass := PAL_GLASS_NAVY, glass_mode := M_SKIN + S_MIRROR / 16)` | `bands` overhanging horizontal ring spandrels along a curved `arc` with shaded soffits, top ledges, closed ends and recessed mirror-glass strips between them (Atlas Tower, 2026-12-20) | 12 + (6·bands + 2·(bands−1)) per arc segment |
 | `kit_raked_curtain(foot_a, foot_b, head_a, head_b, cuts, bays, glass, frame, fin := 0, fin_w := 0.09, sky := none)` | a curtain wall that really leans: the foot line and the head line are different plan lines, the transoms are at the absolute heights in `cuts`, `glass` has a colour a row and `fin` stands the mullions out of the glass. An opaque `sky` clouds every pane with that colour, so tall glass mirrors a sky by day; the offices that light up at night match the closed panes by day, and the glass takes no street lamp wash (The Nest, 2026-12-24). It sets its own front | 2 + 2 a pane + 6 a fin |
@@ -195,6 +202,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_u_window(u, y0, y1, hw, frame, glass, motif := true)` | a tall dark ground-floor window with two thin upright bars and a transom; with `motif`, a U of two strips joined by a half round (Karowa 18) | 10, 22 with the U |
 | `kit_letters(text, u, y, h, colour, mode := M_STONE, heavy := false)` | Centred sign lettering in the shared pixel font. Heavy strokes are 50% wider. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
 | `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
+| `kit_pleated_canopy(u0, u1, y, bays, depth, rise, glass, frame)` | repeated saw-tooth folds, each with a long glass slope and a steep metal return above a closed soffit | 10 a fold + 4 ends |
 | `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
 | `kit_balcony_flush(u0, u1, y, depth, rail, slab, under)` | one storey of a stack whose outer edge is the front and whose rooms stand `depth` behind it (Młotek's ends): slab edge, floor, underside and a low solid rail for a `kit_trough` | 8 |
 | `kit_trough(u0, u1, y, h, col)` | a flower trough along a balcony's rail, 0.2 out from the face | 6 |
@@ -251,6 +259,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_stair_flight(foot, top, y0, y1, width, risers, stone, left, right, parapet_h, parapet_col, base, rails, rail_h, cheek_w, channel, land)` | a straight stone flight in world plan from `foot` to `top`, ground `y0` to landing `y1` in equal risers: one quad per tread and per riser (no boxes to the ground), sides `StairSide` NONE, CLOSED (stone face from `base` to each tread) or PARAPET (a solid wall outside the treads, its top `parapet_h` over the nosing line, level along the landing strip), optional tube rails on posts that stand on the treads (`rails` bits 1 left, 2 right, 4 middle), a pram ramp's channel. Returns its record (treads, nosings, parapet and rail heights, posts, plan) and keeps it in the kit's list of flights (kit_flights) for the checks (check_mesh_quality `_judge_flights`, check_site_ground). Kino Muranów, 2026-12-20; map_builder's OSM flights still use their own (tech-debt) | 4 a riser + 10 a parapet + 2 a closed side a riser + 12 a post |
 | `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
 | `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
+| `kit_rooflight_grid(rect, y, cells, frame, glass)` | Rows of staggered raised and low glazed panels over one metal curb in the local frame | 10 for the curb, 2 per pane and 10 per raised panel |
 | `kit_moulded_cornice_ring(ring, y0, h, proud, bed, fascia, top, inset := 0.05)` | a moulded cornice round a whole plan: sloping bed, fascia, weathered top running back under the next stage | 6 a corner |
 | `kit_slot_window(u, y0, y1, hw, trim, glass)` | a small square-headed stair window in a thick wall: flat surround, sill strip, dark glass | 6 |
 | `kit_arch_wall(centres, u0, u1, spring, top, rad, depth, col, soffit, segs := 4, back := false)` | the wall over a row of really cut round arches, with their soffits; `back` draws the rear face too (an open gallery). Piers and columns are the caller's | 24 an arch (40 with `back`) |
@@ -336,9 +345,8 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 ## 6. The sampler
 
 `kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
-(the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
-socialist realism, panel block, a curtain wall on its side) that use every part and style once
-(4585 triangles, budget 5600). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+and a row of sample fronts, including the panel loggias and flat-roof parapet
+(6689 triangles, budget 6755). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```

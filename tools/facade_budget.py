@@ -36,6 +36,8 @@ COST = {
     "french_balcony_glass": (38, 0, ""),
     "loggia": (10, 0, ""),
     "deep_loggia": (10, 0, "the opening, floor and ceiling are the caller's"),
+    "panel_loggias": (4, 6, "stack returns, before glazing and the four triangles per shared floor band"),
+    "panel_loggia_stack": (8, 10, "one mixed-front loggia column, per storey"),
     "balcony_run": (20, 0, ""),
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),
@@ -49,6 +51,7 @@ COST = {
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
+    "pleated_canopy": (4, 10, "folds"),
     "raked_lattice_canopy": (116, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
@@ -68,8 +71,10 @@ COST = {
     "joints": (0, 2, "lines"),
     "stair_strip": (2, 2, "floors"),
     "ribbon": (4, 2, "bays"),
+    "ribbon_ring": (0, 2, "edge-ribbon pairs"),
     "curtain_grid": (2, 2, "panes"),
     "curtain": (2, 2, "panes and mullions"),
+    "hotel_curtain": (2, 2, "piers and twice the floor count"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
     "raked_curtain": (2, 2, "panes"),   # +6 a fin

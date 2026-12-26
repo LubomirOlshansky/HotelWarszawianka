@@ -85,7 +85,6 @@ misjonarze_radna.md
 misjonarze_tyl.md
 moderna.md
 mpw.md
-msn.md
 narodzenia.md
 niecala7.md
 niepokalanego.md
@@ -97,7 +96,6 @@ offices.md
 orly.md
 ostrogski.md
 palac_prymasowski.md
-palace.md
 pallotyni.md
 pallotyni_dom.md
 pasta.md
@@ -108,7 +106,6 @@ piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md
-plater49.md
 plebania_augustyn.md
 plebania_florian.md
 plebania_katedra_polowa.md
@@ -142,7 +139,6 @@ sejm.md
 sienkiewicza3.md
 sienkiewicza4.md
 siostry_milosierdzia_zytnia.md
-slabs.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
@@ -169,7 +165,6 @@ uw_kampus.md
 vitkac.md
 wcf.md
 wedel.md
-wiecha.md
 wiecha_swieta.md
 wiktoria.md
 wizytki.md

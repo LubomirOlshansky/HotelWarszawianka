@@ -1885,30 +1885,25 @@ func _mn_signs(word: String, col: Color) -> void:
 
 # --- InterContinental and the Warsaw Financial Centre (F's photos, 2026-11-08) ---------------
 
-## The hotel tower on Emilii Plater 49 (2003), rebuilt from F's four photos (front from the
-## Palace at dusk, the north view up Emilii Plater, the aerial over Osiedle Emilia, the night
-## view with the Palace; spec docs/landmarks/specs/plater49.md). The parts are OpenStreetMap's:
-## a square shaft turned like the street grid on a four-storey glass podium; from the podium to
-## the 20th floor the shaft's north-east half is missing, so the hotel stands over a 53 m high
-## gap open to the Palace, its back wall stone, its ceiling warm, the whole hole floodlit white
-## at night; a one-bay glass column runs down the north corner. The roof is cut on a slope, high
-## over the south-west face (164 m) and 10 m lower over the north-east one. Two dark bands: the
-## storey over the gap and the top two storeys, under the hotel's name (the parody INTERKONTI).
-const IC_SHAFT := [Vector2(-1455.3, 157.9), Vector2(-1445.6, 187.6), Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
-## The shaft under the gap: its south-west half, cut on the diagonal from the north-west face to
-## the east corner.
-const IC_LOWER := [Vector2(-1471.2, 163.7), Vector2(-1445.6, 187.6), Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
-## The glass column at the north corner, one bay (5 m) along each face.
-const IC_COLUMN := [Vector2(-1455.3, 157.9), Vector2(-1453.6, 162.6), Vector2(-1460.0, 159.6)]
-const IC_PODIUM := 16.5    ## the podium's roof, where the shaft and the gap start (OSM)
-const IC_GAP_TOP := 69.3   ## the gap's ceiling (OSM)
-const IC_ROOF := 164.0
-const IC_DROP := 10.0      ## the roof's slope, from the south-west face to the north-east one
-const IC_GLASS := Color("#7f98ab")      ## silver-blue glass in a white grid (photos 1, 3)
-const IC_STONE := Color("#d2cbbb")      ## the gap's back wall: pale grey stone (photo 3, sunlit)
-const IC_CEILING := Color("#e6cf9e")    ## the gap's ceiling, lit warm (photos 1, 4)
-const IC_BAND := Color("#2a3440")       ## the dark storeys
-const IC_PODIUM_GLASS := Color("#9db3bd")
+## Emilii Plater 49. The mapped diagonal void opens off the Plater and north faces;
+## above the flat crown a screen wall stands along the east edge.
+const IC_SHAFT := [Vector2(-1455.3, 157.9), Vector2(-1444.6, 186.8),
+		Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
+const IC_CUT_NORTH := Vector2(-1471.2, 163.7)
+const IC_VOID_FLOOR := 16.5
+const IC_VOID_CEILING := 69.3
+const IC_DECK := 153.2
+const IC_RIM := 154.0
+const IC_TOP := 164.0
+const IC_GLASS := Color("#5d7f7c")     ## vision glass, Commons 1 and Palace-side 3D views
+const IC_PANEL := Color("#abc0ba")     ## pale mint opaque cladding between paired windows
+const IC_FRAME := Color("#d6dbd6")     ## silver cladding and transoms
+const IC_STONE := Color("#c3b9a6")     ## beige podium stone and terrace upstands
+const IC_BACK := Color("#c4c3b8")      ## pale stone inside the notch
+const IC_SOFFIT := Color("#626963")   ## deep shade under the cantilever
+const IC_RECESS := Color("#465451")   ## shadow behind the crown and in the transfer grille
+const IC_DECK_COL := Color("#a6a49a") ## weathered roof membrane, ortho and LoD2
+const IC_LOBBY_GLASS := Color("#527d75")
 
 
 func _ic_ring(pts: Array) -> PackedVector2Array:
@@ -1920,59 +1915,268 @@ func _ic_ring(pts: Array) -> PackedVector2Array:
 
 func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
 	var shaft := _ic_ring(IC_SHAFT)
-	var lower := _ic_ring(IC_LOWER)
-	var column := _ic_ring(IC_COLUMN)
-	var grid := kit_glass_mode(GlassProfiles.PLATER49)
-	var dark := skin_use(S_DARK, Use.SERVICE)
-	# The podium: four storeys of glass in light bands over the whole plot, its roof pale.
-	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), skin_use(S_BANDS, Use.HOTEL), M_STONE)
+	var cut_south := shaft[1].move_toward(shaft[2], 2.0)
+	var cut_north := Geometry2D.get_closest_point_to_segment(IC_CUT_NORTH, shaft[3], shaft[0])
+	var column_east := shaft[0].move_toward(shaft[1], 5.2)
+	var column_north := shaft[0].move_toward(shaft[3], 4.8)
+	_ic_podium(kit_ccw(zone), shaft)
+	_ic_shaft(shaft, cut_north, cut_south, column_east, column_north)
+	_ic_roof(shaft, str(spec["sign"]))
+	_ic_gap(shaft, cut_north, cut_south, column_east, column_north)
+
+
+## Continuous register on the four faces. The lower cuts inherit the bay origin from
+## the full face above so the panels stay aligned across the transfer level.
+func _ic_shaft(shaft: PackedVector2Array, cut_north: Vector2, cut_south: Vector2,
+		column_east: Vector2, column_north: Vector2) -> void:
+	var g := _g
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var w := kit_front_out(a, b, _out(shaft, a, b))
+		var lo := 0.0
+		var hi := w
+		match i:
+			0:
+				_ic_clad_strip(_local(column_east).x, w, IC_VOID_FLOOR, IC_VOID_CEILING, IC_PANEL)
+				hi = 0.0
+			1:
+				hi = _local(cut_south).x
+			3:
+				lo = _local(cut_north).x
+				_ic_clad_strip(0.0, _local(column_north).x, IC_VOID_FLOOR, IC_VOID_CEILING, IC_PANEL)
+		if i == 2:
+			_ic_rear_shaft(w, IC_VOID_FLOOR, IC_VOID_CEILING)
+			_ic_rear_shaft(w, 74.1, 142.5)
+		else:
+			if hi > lo:
+				kit_hotel_curtain(lo, hi, g + IC_VOID_FLOOR, g + IC_VOID_CEILING, 8, IC_GLASS, IC_PANEL, IC_FRAME)
+			var glazed := w * 0.77 if i == 0 else w
+			kit_hotel_curtain(0.0, glazed, g + 74.1, g + 142.5, 8, IC_GLASS, IC_PANEL, IC_FRAME)
+			if i == 0:
+				_ic_clad_strip(glazed, w, 74.1, 142.5, IC_PANEL)
+		# Pale transfer storey with a narrow mechanical slot. Its pale fascia over
+		# the opening continues around the occupied faces.
+		_kquad(0.0, w, g + IC_VOID_CEILING, g + 74.1, 0.0, IC_FRAME)
+		_kquad(0.65, w - 0.65, g + 72.25, g + 73.55, 0.06, IC_RECESS, skin_use(S_DARK, Use.SERVICE))
+		if i in [0, 3]:
+			kit_face(-0.08)
+			kit_edge_line(Vector2(0.25, g + 69.68), Vector2(w - 0.25, g + 69.68),
+					Color("#d4b58c"), 0.25, M_NIGHT_LAMP)
+
+
+## The west service wall has shallow continuous sill lines and only three
+## stacks of windows, with the narrow stair stack at the centre.
+func _ic_rear_shaft(w: float, low: float, high: float) -> void:
+	var y0 := _g + low
+	var y1 := _g + high
+	_kquad(0.0, w, y0, y1, 0.0, IC_PANEL.darkened(0.16))
+	var sills: Array[float] = []
+	for floor_index in range(ceili((low - IC_VOID_FLOOR - 0.7) / 3.8), ceili((high - IC_VOID_FLOOR - 1.95) / 3.8)):
+		var sill := _g + IC_VOID_FLOOR + 3.8 * floor_index + 0.7
+		sills.append(sill)
+		_kquad(0.15, w - 0.15, sill - 0.3, sill - 0.05, 0.06, IC_FRAME.darkened(0.1))
+	kit_panes([w * 0.095, w * 0.905], sills, 2.25, 1.25, IC_GLASS.darkened(0.32), 0.06)
+	kit_panes([w * 0.5], sills, 1.05, 1.25, IC_GLASS.darkened(0.42), 0.06)
+
+
+## Solid cladding on the three sides of the pier and the blind vertical
+## strip above it on the Plater elevation.
+func _ic_clad_strip(u0: float, u1: float, low: float, high: float, colour: Color) -> void:
+	_kquad(u0, u1, _g + low, _g + high, 0.0, colour)
+	var rows := ceili((high - low - 0.95) / 3.8)
+	for row in rows:
+		var sill := _g + low + 3.8 * row
+		_kquad(u0, u1, sill + 0.7, sill + 0.95, 0.06, IC_FRAME)
+
+
+## The base tiers are all within the hotel plot. Keep the lower deck under the
+## void and put the higher terraces around the occupied part of the shaft.
+func _ic_podium(zone: PackedVector2Array, shaft: PackedVector2Array) -> void:
+	var g := _g
+	_prism(zone, g - 0.55, g + IC_VOID_FLOOR, IC_STONE, IC_DECK_COL.darkened(0.15), M_STONE, M_STONE)
 	_collide(zone)
-	# Under the gap: the shaft's south-west half and the north corner's column, in the grid; the
-	# half's diagonal face (the gap's back wall) in stone, lit white at night (M_LAMP glows).
-	var cut_a: Vector2 = IC_LOWER[0]
-	var cut_b: Vector2 = IC_LOWER[1]
-	var back_out := _out(lower, cut_a, cut_b)
-	_mode = M_LAMP
-	_wall(cut_a, cut_b, g + IC_PODIUM, g + IC_GAP_TOP, back_out, IC_STONE)
-	_mode = grid
-	# The lower glass starts at the upper shaft's second edge. Keep the same
-	# perimeter origin above and below the gap's ceiling.
-	var run := shaft[0].distance_to(shaft[1])
-	for i in lower.size():
-		var a := lower[i]
-		var b := lower[(i + 1) % lower.size()]
-		if i == 0:
-			continue  # the back wall, done above
-		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS, run)
-		run += a.distance_to(b)
-	# The column's long diagonal faces into the gap. Its two outside faces follow the shaft.
-	_wall(column[0], column[1], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[0], column[1]), IC_GLASS)
-	_wall(column[1], column[2], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[1], column[2]), IC_GLASS,
-			column[0].distance_to(column[1]))
-	run = shaft[0].distance_to(shaft[1]) + shaft[1].distance_to(shaft[2]) + shaft[2].distance_to(shaft[3])
-	run += shaft[3].distance_to(column[2])
-	_wall(column[2], column[0], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[2], column[0]), IC_GLASS, run)
-	# The gap's ceiling: the underside of the shaft over the missing half, lit warm.
-	var gap := PackedVector2Array([shaft[0], shaft[1], cut_a])
-	_mode = M_LAMP
-	_soffit(gap, g + IC_GAP_TOP, IC_CEILING)
-	# Over the gap: the whole shaft to the cut roof; the dark storey right over the gap and the
-	# dark top storeys as rings 0.1 m proud of the glass.
-	var cut_spec := {"slope_to": Vector2(-0.94, 0.35), "cut_drop": IC_DROP}
-	_tower_cut(shaft, g + IC_GAP_TOP, g + IC_ROOF, cut_spec, IC_GLASS, Color("#c3c7c9"), grid)
-	var proud := Geometry2D.offset_polygon(shaft, 0.1, Geometry2D.JOIN_MITER)
-	if proud.size() == 1:
-		_prism(proud[0], g + IC_GAP_TOP, g + IC_GAP_TOP + 3.8, IC_BAND, none, dark)
-		_prism(proud[0], g + IC_ROOF - IC_DROP - 7.6, g + IC_ROOF - IC_DROP - 0.4, IC_BAND, none, dark)
-	_mode = M_STONE
-	# The name on the top's dark band, on the faces seen from the Palace and Emilii Plater.
-	_crown_signs(shaft, g + IC_ROOF - IC_DROP, str(spec["sign"]), DUSK_WARM, 3.0, 0.7)
-	var roof_y := func(q: Vector2) -> float:
-		return g + IC_ROOF - IC_DROP * (1.0 - clampf(inverse_lerp(-14.0, 14.0, (q - _centre(shaft)).dot(Vector2(-0.94, 0.35))), 0.0, 1.0))
-	_aviation(shaft, roof_y)
+	kit_front(shaft[1], shaft[0])
+	var west := _lrect(Rect2(-7.4, -40.0, 39.6, 7.6))
+	var south := _lrect(Rect2(-7.4, -31.8, 7.2, 23.4))
+	_prism(west, g + IC_VOID_FLOOR, g + 19.6, IC_STONE, IC_DECK_COL)
+	_prism(south, g + IC_VOID_FLOOR, g + 23.5, IC_STONE, PAL_ROOF_GRAVEL)
+	kit_terrace_rail(west, g + 19.6, 1.0, IC_PANEL, IC_FRAME, 0.28)
+	kit_terrace_rail(south, g + 23.5, 1.0, IC_PANEL, IC_FRAME, 0.28)
+	_lbox(20.5, -35.9, 9.0, 2.2, g + 19.6, g + 21.25, PAL_ROOF_GREY)
+	for u: float in [14.0, 18.0, 22.0, 26.0]:
+		_lbox(u, -35.9, 1.15, 1.42, g + 21.25, g + 21.75, PAL_ALUMINIUM)
+	_lbox(-4.8, -23.0, 1.0, 4.3, g + 23.5, g + 24.65, IC_DECK_COL)
+	# A glazed upper corner volume wraps the lower terrace at the Plater jog.
+	var corner := _lrect(Rect2(-7.0, -8.0, 7.7, 7.5))
+	_prism(corner, g + IC_VOID_FLOOR, g + 20.0, IC_PANEL, PAL_ROOF_PALE)
+	for i in [0, 1, 2]:
+		var a := corner[i]
+		var b := corner[i + 1]
+		var w := kit_front_out(a, b, _out(corner, a, b))
+		kit_curtain_grid(0.25, w - 0.25, [g + 16.75, g + 19.65], 4, IC_LOBBY_GLASS,
+				IC_FRAME, [], M_PAVILION, 0.25, 0.25)
+	kit_front(shaft[1], shaft[0])
+	_lbox(-5.45, -2.92, 1.2, 1.3, g + 20.0, g + 22.1, IC_PANEL, M_GLASS, PAL_ROOF_PALE)
+	for i in zone.size():
+		var a := zone[i]
+		var b := zone[(i + 1) % zone.size()]
+		var out := _out(zone, a, b)
+		var w := kit_front_out(a, b, out)
+		_ic_street_face(w, out)
+
+
+func _ic_street_face(w: float, out: Vector2) -> void:
+	var g := _g
+	var north := out.y < -0.65 and w >= 10.0
+	var south := out.y > 0.65 and w >= 10.0
+	if not north and not south:
+		_kquad(0.05, w - 0.05, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+	if w < 10.0:
+		kit_curtain_grid(0.35, w - 0.35, [g + 0.8, g + 4.65, g + 8.45, g + 12.25, g + 16.15],
+				3, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.25)
+		return
+	# Glass between the stone piers at the pavement, with a different ground
+	# floor on each street elevation.
+	if out.x > 0.65:
+		kit_curtain_grid(3.25, w - 3.0, [g + 0.85, g + 4.8, g + 8.7, g + 12.7, g + 15.85],
+				12, IC_LOBBY_GLASS, IC_PANEL, [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+					Vector2i(9, 1), Vector2i(10, 1)], M_PAVILION, 0.25, 0.26)
+		kit_pleated_canopy(3.25, w - 3.0, g + 15.1, 5, 2.2, 1.55, IC_PANEL, IC_FRAME)
+		kit_face(-0.12)
+		kit_canopy(w * 0.43, g + 4.4, 2.85, 2.7, IC_PANEL, IC_STONE)
+		return
+	if north:
+		var entry := w * 0.45
+		_kquad(0.05, entry - 4.7, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+		_kquad(entry + 4.7, w - 0.05, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+		kit_canopy(entry, g + 4.4, 5.5, 3.2, IC_FRAME, IC_STONE)
+		kit_face(0.06)
+		kit_curtain_grid(entry - 4.7, entry + 4.7, [g + 0.12, g + 3.0, g + 6.05], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.25, true)
+		kit_face(0.0)
+		kit_curtain_grid(entry + 6.3, w - 1.2, [g + 0.75, g + 4.8], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25)
+		kit_curtain_grid(1.25, w - 1.25, [g + 7.25, g + 11.25, g + 15.0],
+				12, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.26)
+		return
+	if out.x < -0.65:
+		kit_slab_cladding(0.6, 11.0, g + 5.0, g + 15.6, 2.8, 4.0, [IC_STONE, PAL_WARM_GRANITE])
+		kit_curtain_grid(12.0, w - 1.25, [g + 0.8, g + 4.7, g + 8.5, g + 12.4, g + 15.9],
+				5, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.28, 0.32)
+		kit_shop_pane(6.1, g + 0.6, g + 3.8, 2.5, PAL_GREY_GRANITE, IC_LOBBY_GLASS)
+		return
+	# The south elevation carries service shutters below the tall louvred
+	# panel. Clear glass is confined to the end beside Plater.
+	var loading := w * 0.51
+	_kquad(0.05, loading - 4.3, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+	_kquad(loading + 4.3, w - 0.05, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+	kit_door(loading, g, 5.0, 4.3, PAL_GREY_GRANITE, PAL_DARK_DOOR)
+	_kquad(w * 0.29, w - 0.8, g + 6.5, g + 13.4, 0.06, IC_RECESS, skin_use(S_DARK, Use.SERVICE))
+	for sill: float in [7.3, 8.55, 9.8, 11.05, 12.3]:
+		_kquad(w * 0.30, w - 0.9, g + sill, g + sill + 0.27, 0.12, IC_PANEL)
+	kit_curtain_grid(0.7, w * 0.26, [g + 0.8, g + 4.95, g + 9.0, g + 13.05, g + 16.2],
+			4, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.28)
+
+
+## A point on the crown: `s` from the west edge to the east one, `t` from the south edge to the north one.
+func _ic_deck_at(shaft: PackedVector2Array, s: float, t: float) -> Vector2:
+	return shaft[2].lerp(shaft[1], s).lerp(shaft[3].lerp(shaft[0], s), t)
+
+
+func _ic_deck_box(shaft: PackedVector2Array, s0: float, s1: float, t0: float, t1: float) -> PackedVector2Array:
+	return kit_ccw(PackedVector2Array([_ic_deck_at(shaft, s0, t0), _ic_deck_at(shaft, s1, t0),
+			_ic_deck_at(shaft, s1, t1), _ic_deck_at(shaft, s0, t1)]))
+
+
+## The crown (3D Tiles, camera looking 30 and 71 degrees): the mint cladding runs on to a level rim,
+## closed but for one tall glazed corner and a louvre. On the roof a long plant room and two banks of
+## fans, and along the east edge the ten-metre screen wall that is the tower's mark in the skyline.
+func _ic_roof(shaft: PackedVector2Array, word: String) -> void:
+	var g := _g
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var w := kit_front_out(a, b, _out(shaft, a, b))
+		# Every layer stands at least 2 cm in front of the one behind it, or it flickers or disappears.
+		_kquad(0.0, w, g + 141.3, g + IC_DECK, 0.15, IC_PANEL)
+		for y: float in [142.5, 146.7, 150.0]:
+			_kquad(0.0, w, g + y, g + y + 0.35, 0.235, IC_FRAME)
+		if i % 2 == 0:
+			# West and east: the clad band alone, seams between the panels.
+			for k in range(1, 8):
+				_kquad(w * k / 8.0 - 0.13, w * k / 8.0 + 0.13, g + 142.85, g + IC_DECK, 0.175, IC_PANEL.darkened(0.10))
+			continue
+		kit_face(0.15)
+		kit_curtain_grid(w * 0.72, w - 0.9, [g + 147.3, g + 149.9, g + 152.7], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.22, 0.25)
+		for k in 4:
+			_kquad(w * 0.42, w * 0.66, g + 147.4 + k * 0.6, g + 147.75 + k * 0.6, 0.175, IC_RECESS)
+		kit_letters(word, w * 0.5, g + 143.4, 2.6, Color("#e3c492"), M_LAMP)
+	_cap(shaft, g + IC_DECK, IC_DECK_COL)
+	_prism(shaft, g + IC_DECK, g + IC_RIM, IC_FRAME, Color.TRANSPARENT)
+	var inboard := _ring_out(shaft, -0.6)
+	_strip(inboard, shaft, g + IC_RIM, IC_FRAME)
+	for i in inboard.size():
+		var a := inboard[i]
+		var b := inboard[(i + 1) % inboard.size()]
+		_wall(a, b, g + IC_DECK, g + IC_RIM, -_out(inboard, a, b), IC_PANEL)
+	_prism(_ic_deck_box(shaft, 0.10, 0.78, 0.37, 0.84), g + IC_DECK, g + 158.4, PAL_ROOF_GREY, PAL_ROOF_PALE, M_STONE, M_STONE)
+	_prism(_ic_deck_box(shaft, 0.62, 0.86, 0.30, 0.48), g + IC_DECK, g + 157.2, PAL_ROOF_GREY.darkened(0.12), PAL_ROOF_GREY, M_STONE, M_STONE)
+	_prism(_ic_deck_box(shaft, 0.20, 0.44, 0.52, 0.66), g + 158.4, g + 159.2, PAL_ALUMINIUM, PAL_ROOF_GREY, M_STONE, M_STONE)
+	for s0: float in [0.07, 0.36]:
+		_prism(_ic_deck_box(shaft, s0, s0 + 0.26, 0.08, 0.27), g + IC_DECK, g + 156.0, PAL_ALUMINIUM.darkened(0.12), PAL_ALUMINIUM, M_STONE, M_STONE)
+		for k in 8:
+			var at := _ic_deck_at(shaft, s0 + 0.035 + 0.063 * (k % 4), 0.125 if k < 4 else 0.225)
+			_cap_piece(_circle(at, 0.82, 6), g + 156.06, IC_RECESS)
+	# The screen wall: flush with the east front from the south corner, open sky over the last quarter.
+	var screen := kit_ccw(PackedVector2Array([shaft[1], shaft[1].lerp(shaft[0], 0.74),
+			_ic_deck_at(shaft, 0.983, 0.74), _ic_deck_at(shaft, 0.983, 0.0)]))
+	_prism(screen, g + IC_RIM, g + IC_TOP, IC_PANEL, IC_FRAME, M_STONE, M_STONE)
+	kit_aviation([_v3(_centre(screen), g + IC_TOP + 0.25), _v3(shaft[3].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25),
+			_v3(shaft[2].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25)], 0.5)
+
+
+## The real negative space: a stone shear wall across the diagonal, a separate
+## clad corner support and a coffered underside. Nothing spans the open sides.
+func _ic_gap(shaft: PackedVector2Array, cut_north: Vector2, cut_south: Vector2,
+		column_east: Vector2, column_north: Vector2) -> void:
+	var g := _g
+	var y := g + IC_VOID_CEILING
+	var backing := (shaft[0] - cut_north).normalized()
+	var w := kit_front_out(cut_north, cut_south, backing)
+	# A soft wash on the stone, kept below the letters and the warm fixtures.
+	kit_flood(FLOOD_SOFT)
+	kit_flood_wall(IC_VOID_CEILING)
+	_kquad(0.0, w, g + IC_VOID_FLOOR, y, 0.0, IC_BACK)
+	kit_slab_cladding(0.08, w - 0.08, g + IC_VOID_FLOOR + 0.2, y - 0.12, 5.7, 8.5,
+			[IC_BACK, IC_BACK.darkened(0.08), IC_BACK.lightened(0.08)])
+	_flood = false
+	kit_flood_wall(0.0)
+	var slots: Array[float] = []
+	for row in 13:
+		slots.append(g + IC_VOID_FLOOR + 3.0 + row * 3.8)
+	kit_panes([1.65, w - 1.65], slots, 1.1, 1.55, IC_RECESS, 0.09, false)
+	var col_out := _centre(shaft) - (column_east + column_north) * 0.5
+	var cw := kit_front_out(column_east, column_north, col_out)
+	_ic_clad_strip(0.0, cw, IC_VOID_FLOOR, IC_VOID_CEILING, IC_PANEL.darkened(0.16))
+	var gap := PackedVector2Array([column_north, column_east, shaft[1], cut_south, cut_north])
+	_soffit(gap, y, IC_SOFFIT)
+	for t: float in [0.28, 0.45, 0.62, 0.79, 0.94]:
+		var a := shaft[0].lerp(shaft[1], t)
+		var b := cut_north.lerp(cut_south, t)
+		_beam(_v3(a.move_toward(b, 0.3), y - 0.12), _v3(b.move_toward(a, 0.3), y - 0.12),
+				0.32, IC_SOFFIT.darkened(0.23), false)
+		kit_front(a, b)
+		var fixture := _rect(a.distance_to(b) * 0.36, 0.48, 1.18, 0.18)
+		_mode = M_NIGHT_LAMP
+		_soffit(fixture, y - 0.05, Color("#bca482"))
+		_mode = M_STONE
+	for t: float in [0.24, 0.48, 0.72]:
+		var a := shaft[0].lerp(cut_north, t).move_toward(shaft[1], 3.9)
+		var b := shaft[1].lerp(cut_south, t).move_toward(a, 0.35)
+		_beam(_v3(a, y - 0.20), _v3(b, y - 0.20), 0.25, IC_SOFFIT.darkened(0.1), false)
 
 
 ## Warsaw Financial Centre (Emilii Plater 53, 1998, 144 m), rebuilt from F's five photos (the
@@ -8328,23 +8532,21 @@ func _poly_union_box(a: PackedVector2Array, b: PackedVector2Array) -> PackedVect
 	return u[0] if u.size() >= 1 else a
 
 
-## Widok Towers (Al. Jerozolimskie 44, 2021, 95 m), rebuilt from F's photos and night refs
-## (2026-11-22, refs/widok): not one box but two slabs of dark reflective glass in a white
-## aluminium grid, turned a little to each other, the north-west one to 95 m and the south-east
-## one lower (~84 m), with the circulation core between them as a recessed silver slot a storey
-## over the lower slab. The upper floors overhang a dark glass ground floor lit warm at night;
-## both roofs carry a white parapet and grey plant, red aviation lights on the high one; the
-## low podium wings keep their mapped shapes with a green roof on the Jerozolimskie corner.
+## Widok Towers, Al. Jerozolimskie 44. The finished west elevation shows a nearly continuous
+## roofline over the two angled slabs, with one taller glazing row and a recessed central slot.
+## The plant sits low behind thin silver copings. See docs/landmarks/specs/widok.md.
 const WIDOK_HIGH := 95.0
-const WIDOK_LOW := 84.0
-const WIDOK_CORE := 87.0
-const WIDOK_LIFT := 7.0                    ## the overhang's underside
-const WIDOK_GLASS := Color("#4f6878")      ## dark reflective glass (the article: black panes)
-const WIDOK_CORE_GLASS := Color("#93a1aa") ## the core's slot, silver
-const WIDOK_ROOF := Color("#c9ccce")
-const WIDOK_BASE := Color("#2e3a42")
+const WIDOK_LOW := 94.5
+const WIDOK_CORE := 94.0
+const WIDOK_LIFT := 7.0
+const WIDOK_COPING := 0.55
+const WIDOK_GLASS := Color("#365461")
+const WIDOK_CORE_GLASS := Color("#617883")
+const WIDOK_ROOF := Color("#bbb8b0")
+const WIDOK_BASE := Color("#596d72")
 const WIDOK_PODIUM := Color("#56656e")
 const WIDOK_GREEN := Color("#5d7247")
+const WIDOK_TERRACE := Color("#81785a")
 ## The slot's two edges on the map (the outline's notches, east and west).
 const WIDOK_SLOT_N := [Vector2(-750.2, 372.4), Vector2(-768.9, 378.5)]
 const WIDOK_SLOT_S := [Vector2(-749.4, 378.5), Vector2(-767.0, 383.3)]
@@ -8354,11 +8556,11 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var grid := skin_use(S_GRID, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var body := PackedVector2Array()
 	var base := PackedVector2Array()
+	var east_bay := PackedVector2Array()
+	var east_top := 0.0
 	for b in parts:
 		var poly := _pts(b["p"])
 		var h := float(b["h"])
@@ -8368,7 +8570,9 @@ func _build_widok(zone: PackedVector2Array) -> void:
 			body = poly if body.is_empty() else _widok_merge(body, poly)
 			continue
 		if h > 20.0:
-			continue  # a sliver of the core, built whole below
+			east_bay = poly
+			east_top = h
+			continue
 		if _box_of([poly]).size.length() < 3.0:
 			# the canopy's slim posts along the front
 			_prism(_circle(_centre(poly), 0.25, 8), g - 0.4, g + h, WIDOK_ROOF, WIDOK_ROOF, M_STONE, M_STONE)
@@ -8380,33 +8584,95 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	if body.size() < 3:
 		push_warning("landmarks: Widok Towers' mapped tower is missing")
 		return
-	# The ground floor under the overhang: dark glass a metre in, lit warm at night.
+	# The lit, framed shopfront runs are a metre back under the overhang.
 	if base.size() >= 3:
 		var lobby := Geometry2D.offset_polygon(base, -1.0)
-		_prism(lobby[0] if lobby.size() == 1 else base, g - 0.4, g + WIDOK_LIFT, WIDOK_BASE, none, M_PAVILION, M_STONE)
+		var ring := lobby[0] if lobby.size() == 1 else base
+		_prism(ring, g - 0.4, g + WIDOK_LIFT, WIDOK_BASE, Color.TRANSPARENT, M_PAVILION)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			if a.distance_to(b) < 4.0:
+				continue
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_face(0.03)
+			kit_curtain_grid(0.0, width, [g + 0.1, g + 3.7, g + WIDOK_LIFT], roundi(width / 2.8),
+					WIDOK_BASE, PAL_ALUMINIUM, [], M_PAVILION, 0.28, 0.3, true, M_PAVILION, 0.03)
 		_collide(base)
 	var n_side := _widok_half(WIDOK_SLOT_N[0], WIDOK_SLOT_N[1], true)
 	var s_side := _widok_half(WIDOK_SLOT_S[0], WIDOK_SLOT_S[1], false)
-	var high := _widok_cut(body, n_side)
-	var low := _widok_cut(body, s_side)
+	var high := _simplify(_widok_cut(body, n_side), 0.25)
+	var low := _simplify(_widok_cut(body, s_side), 0.25)
 	var core := _widok_cut(_widok_cut(body, _widok_half(WIDOK_SLOT_N[0], WIDOK_SLOT_N[1], false)),
 			_widok_half(WIDOK_SLOT_S[0], WIDOK_SLOT_S[1], true))
-	_soffit(body, g + WIDOK_LIFT, WIDOK_ROOF.darkened(0.3))
-	for slab: Array in [[high, WIDOK_HIGH, Vector2(16.0, 9.0)], [low, WIDOK_LOW, Vector2(11.0, 7.0)]]:
-		var poly: PackedVector2Array = slab[0]
-		if poly.size() < 3:
-			continue
-		var top := g + float(slab[1])
-		_prism(poly, g + WIDOK_LIFT, top, WIDOK_GLASS, WIDOK_ROOF, grid, M_STONE)
-		_tower_roof(poly, top, WIDOK_ROOF, slab[2])
+	_soffit(body, g + WIDOK_LIFT, PAL_ALUMINIUM.darkened(0.28))
+	_widok_shaft(high, WIDOK_HIGH, true)
+	_widok_shaft(low, WIDOK_LOW, false)
 	if core.size() >= 3:
-		var inset := Geometry2D.offset_polygon(core, -1.2, Geometry2D.JOIN_MITER)
-		var c: PackedVector2Array = inset[0] if inset.size() == 1 else core
+		# Inset the two exposed ends of the slot and keep it joined to both slabs.
+		var inset := Geometry2D.offset_polygon(body, -1.2, Geometry2D.JOIN_MITER)
+		var c := _widok_cut(core, inset[0]) if inset.size() == 1 else core
 		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
+	if east_bay.size() >= 3:
+		_prism(east_bay, g + 14.5, g + east_top - 0.4, WIDOK_GLASS, Color.TRANSPARENT, skin_use(S_GRID, Use.OFFICE))
+		_prism(east_bay, g + east_top - 0.4, g + east_top, PAL_ALUMINIUM, WIDOK_ROOF, M_STONE, M_STONE)
 	_collide(body)
 	if high.size() >= 3:
-		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH + 1.5
+		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH - WIDOK_COPING
 		_aviation(high, roof_y)
+
+
+## The measured broad fronts have separate bay counts. The short stepped returns each carry
+## one or two panes, and the internal faces of the slot continue the taller crown course.
+func _widok_shaft(poly: PackedVector2Array, height: float, north: bool) -> void:
+	if poly.size() < 3:
+		return
+	var deck := _g + height - WIDOK_COPING
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var out := _out(poly, a, b)
+		var width := kit_front_out(a, b, out)
+		var bays := 1 if width < 2.8 else 2
+		if width > 10.0:
+			if absf(out.x) > 0.72:
+				bays = (12 if north else 14) if out.x < 0.0 else (13 if north else 14)
+			else:
+				bays = (16 if north else 13) if (out.y < 0.0) == north else 12
+		kit_grid_skin(0.0, width, _g + WIDOK_LIFT, deck, bays, 24, 5.4, WIDOK_GLASS, 95.0)
+		if width > 10.0 and absf(out.x) <= 0.72 and (out.y < 0.0) == north:
+			var bay := width / bays
+			var middle := floorf(bays * 0.5)
+			var y := _g + WIDOK_LIFT + (deck - _g - WIDOK_LIFT - 5.4) * (16.0 / 24.0)
+			kit_shade(bay * (middle - 1.0), bay * (middle + 1.0), y, 4.6, PAL_DARK_STEEL, 0.06)
+	_cap(poly, deck, WIDOK_ROOF)
+	var inner := _largest(Geometry2D.offset_polygon(poly, -0.3, Geometry2D.JOIN_MITER))
+	if inner.size() >= 3:
+		kit_roof_parapet_ring(poly, inner, deck, deck, _g + height,
+				PAL_ALUMINIUM, PAL_ALUMINIUM.lightened(0.12))
+	_widok_plant(north, deck)
+
+
+## Low gravel-topped housings, rectangular duct runs and dark fan rows in the orthophoto.
+func _widok_plant(north: bool, deck: float) -> void:
+	var centre := Vector2(-764.2, 363.5) if north else Vector2(-756.8, 390.7)
+	var axis := Vector2(0.37, 0.93) if north else Vector2(0.24, 0.97)
+	kit_front(centre, centre + axis)
+	if north:
+		_lbox(-0.6, -2.1, 4.5, 2.6, deck, deck + 1.55, PAL_ALUMINIUM, M_STONE, WIDOK_ROOF.lightened(0.08))
+		_lbox(0.2, 3.6, 5.5, 1.3, deck, deck + 0.95, PAL_ROOF_PALE)
+		_lbox(-1.1, -5.4, 3.4, 0.85, deck, deck + 1.0, Color("#477884"))
+		for u: float in [-6.7, 5.4]:
+			_lbox(u, -1.8, 0.85, 3.5, deck, deck + 0.65, PAL_ROOF_PALE)
+			for v: float in [-4.2, -2.6, -1.0, 0.6]:
+				_cap(_circle(_w(u, v), 0.57, 8), deck + 0.71, PAL_DARK_STEEL)
+	else:
+		_lbox(-0.8, 0.0, 3.7, 3.3, deck, deck + 1.5, PAL_ALUMINIUM, M_STONE, WIDOK_ROOF.lightened(0.10))
+		_lbox(-5.3, 0.3, 0.6, 3.7, deck, deck + 0.8, PAL_ROOF_PALE)
+		_lbox(0.1, 4.2, 4.0, 0.6, deck, deck + 0.8, PAL_ROOF_PALE)
+		_cap(_rect(5.5, 0.0, 2.0, 5.8), deck + 0.06, WIDOK_TERRACE)
+		for u: float in [-2.6, -1.0, 0.6, 2.2]:
+			_cap(_circle(_w(u, -4.2), 0.60, 8), deck + 0.06, PAL_DARK_STEEL)
 
 
 ## The two outlines joined (the tower's mapped part and its overhanging strips).
