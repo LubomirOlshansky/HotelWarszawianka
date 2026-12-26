@@ -63,6 +63,8 @@ const BUDGET := {
 	"kp_nowy_swiat_69": 2100,  # 2026-12-26: two dormer rows and dressed openings. Row total: 7800.
 	"departament": 4500,  # 2026-12-26: four-storey stone grid, café frontage and comb roof plant.
 	"traugutta_block": 1800,  # 2026-12-26: five rows of paired office bays and raised roof plant.
+		# 2026-12-26: individual roof breaks and hero fronts from Trębacka to Miodowa.
+		"wessel": 4500, "kp_saxe": 3500, "kp_heyna_row": 6000,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
@@ -853,7 +855,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6850,  # 2026-12-26: sample the palace fanlight and the zinc dormer on its pitched roof.
+	"kit_sampler": 6930,  # 2026-12-26: sample the palace fanlight, the zinc dormer and the Krakowskie gabled dormer.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

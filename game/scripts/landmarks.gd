@@ -2343,6 +2343,7 @@ const PARTS: Array[String] = [
 	"karowa_yard",
 	"kp_staszic",
 	"kp_krolewska",
+	"kp_wessel",
 	"kaw",
 	"kladka",
 	"kp_mf",
@@ -3440,6 +3441,7 @@ func _find_sites() -> void:
 	_run(&"_find_zbawiciela_houses", [])
 	_run(&"_find_jerozolimskie", [])
 	# Quiet houses that replace photo fronts: before the fronts they replace.
+	_run(&"_find_kp_wessel", [])
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
 	_run(&"_find_aleje42", [])
@@ -3570,6 +3572,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		if xmas:
 			_xmas_begin()
 		match key:
+			"wessel", "kp_saxe", "kp_heyna_row":
+				_run(&"_build_kp_wessel", [s])
 			_ when s.has("fuel"):
 				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
 			"zaglebie_row":

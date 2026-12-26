@@ -173,6 +173,8 @@ SITE_AREAS = [
     (-336.6, -486.5, -336.1, -486.0),  # kopernika_block
     (-470.0, -508.0, -424.0, -342.0),  # Nowy Świat palace and its north neighbour (kp_zamoyski.gd)
     (-563.0, -551.0, -560.0, -548.0),  # traugutta_block (landmarks/kp_krolewska.gd)
+    # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
+    (-724.0, -1182.0, -679.0, -1056.0),
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)

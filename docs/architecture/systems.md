@@ -74,6 +74,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/powstancow.gd` | Landmark area: Plac Powstańców Warszawy: Hotel Warszawa (the Prudential), the hotel wing at Warecka and the pergola with its pavilions over the car park. |
 | `landmarks/kp_obozna.gd` | Landmark area for the corner house at Oboźna, the eight-storey block off Sewerynów and the apartments at Kopernika 11. |
 | `landmarks/kp_zamoyski.gd` | The west side of Nowy Świat between Holy Cross and Świętokrzyska. Builds Pałac Zamoyskich, its flat-roofed south range and the dormered Filologii Klasycznej house with their roofs, facades and colliders. |
+| `landmarks/kp_wessel.gd` | Landmark area for Pałac Wesslów and the houses between Trębacka and Miodowa on the Krakowskie Przedmieście side of Kozia. |
 | `landmarks/mlotek.gd` | Młotek (Smolna 8): its find, tower, head, balcony stacks, terrace and planting. Windows come from `mlotek_lights.gd`; its yard is the place `mlotek_yard.gd`. |
 | `mlotek_lights.gd` | Młotek's windows and head glass as one table (F's light reel, 2026-12-22): `landmarks/mlotek.gd` `_build_mlotek` builds every opening from it, a reel rig reads the same panes through `panes()`; `dark` leaves them unlit for the rig, `HEAD_*` set the head's colour. `check_sites.gd` holds the table to the built glass. |
 | `landmarks/kladka_houses.gd` | The two Praga houses of the footbridge reel: Kłopotowskiego 2 and Okrzei 1A. Owns each house's model, roof, windows and collision. |

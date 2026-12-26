@@ -72,7 +72,7 @@ const M_MONUMENT_FLOOD := M_MONUMENT + 0.5
 ## Krakowskie Przedmieście's floodlit palaces, churches and monuments (F's night photos,
 ## 2026-11-26), and from night plan C5 the other floodlit stone landmarks: their stone walls glow
 ## cream-white at night (facade_kit.gd M_STONE_FLOOD).
-const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kordegarda", "karmelici",
+const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kordegarda", "karmelici", "wessel",
 		"wizytki", "staszic", "zamoyski", "czapski", "kazimierzowski", "uruski", "brama_uw", "sw_krzyz", "mickiewicz", "kopernik",
 		"mostowski",
 		# Night plan C5, first part: the floodlit stone landmarks off Krakowskie (Teatr Wielki, the Royal
@@ -1320,6 +1320,8 @@ const PAL_SIGNAL_RED := Color("#c8322e")  # red paint
 
 ## Window styles of `kit_window`: what surrounds the pane (docs/design/facade-kit.md section 3).
 enum Win { PLAIN, SILL, SILL_HEAD, FRAMED, HOODED, PEDIMENT, ARCHED }
+## Krakowskie Przedmieście 41 has pale gabled dormers in a steep tile skirt.
+enum Dormer { HIP, GABLE }
 ## Balcony kinds of `kit_balcony`: iron rail and bars, solid stone balustrade, parapet wall.
 enum Balcony { IRON, STONE, PARAPET, ROUND }
 ## What stands on a cornice (`kit_attic`): a plain parapet or a balustrade with piers.
@@ -2067,7 +2069,8 @@ func kit_lantern(u: float, v: float, y: float, h: float, r: float, wall: Color, 
 ## slope at the front, its base 0.8 m under it and 1.8 m deep up the slope, in `body`; a small hip cap
 ## over it; and a framed window 0.8 x 1.0 m in `trim` and `glass` (lit by chance at night). Cheeks are
 ## the box's sides. Keeps the caller's frame.
-func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK) -> void:
+func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK,
+		style := Dormer.HIP, cover := PAL_ROOF_DARK) -> void:
 	var keep_o := _o
 	var keep_a := _a
 	var keep_b := _b
@@ -2080,8 +2083,17 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 	_face = 0.0
 	var top := y + 1.5
 	_prism(_rect(0.0, -0.9, 0.65, 0.9), y - 0.8, top, body, Color(0, 0, 0, 0), M_STONE)
-	_frustum(_rect(0.0, -0.9, 0.78, 1.05), top, _rect(0.0, -0.9, 0.05, 0.55), top + 0.55, body.darkened(0.12),
-			body.darkened(0.16))
+	if style == Dormer.GABLE:
+		var along := _a
+		var outward := _b
+		_a = outward
+		_b = -along
+		_gable(0.0, -1.8, 0.0, 0.65, top, 0.55, trim, cover)
+		_a = along
+		_b = outward
+	else:
+		_frustum(_rect(0.0, -0.9, 0.78, 1.05), top, _rect(0.0, -0.9, 0.05, 0.55), top + 0.55, body.darkened(0.12),
+				body.darkened(0.16))
 	kit_window(0.0, y + 0.2, 1.0, Win.FRAMED, trim, glass, 0.4)
 	_o = keep_o
 	_a = keep_a
@@ -4665,6 +4677,7 @@ func kit_sampler() -> void:
 	kit_lantern(pw * 0.5, -4.0, wall_top + 0.4, 2.4, 1.3, PAL_WHITE_STONE, PAL_PATINA_COPPER, glass, 8)
 	kit_rooflight(PackedVector2Array([_w(1.0, -6.3), _w(2.1, -6.3), _w(2.1, -4.1)]),
 			wall_top, 0.45, 0.38, 0.45, PAL_GLASS_PALE, PAL_ALUMINIUM)
+	kit_dormer(_w(8.8, -1.2), _b, wall_top, PAL_CREAM_STONE, PAL_WHITE_STONE, glass, Dormer.GABLE)
 	kit_pier_slots([2.0, 8.0], g + 0.02, g + 3.6, 0.55, 0.3, PAL_WHITE_STONE)
 	# The west side: flat lit panes.
 	kit_front(Vector2(x0 + 38.0, z0 - 8.0), Vector2(x0 + 38.0, z0))

@@ -268,6 +268,10 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_peak_dormer(at, out, y, w, h, pitch, roof, glass := PAL_GLASS_DARK)` | a pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall on the slope at `at` (`out` down the slope, `pitch` its rise per plan metre), two roof faces back into the slope, a small lit window; keeps the caller's frame (Targowa 74, 2026-12-19) | 6 |
 | `kit_gabled_dormer(at, out, y, width, height, pitch, body, roof, frame)` | A gabled dormer with upright cheeks, a two-leaf casement and a cap that meets the parent pitch. The height is measured to the dormer's eaves (Krakowskie Przedmieście 1, 2026-12-26). | 19 |
 
+`kit_dormer` also takes `style := Dormer.HIP` and `cover := PAL_ROOF_DARK`. The
+`Dormer.GABLE` style has a pale triangular face and two pitched cheeks in the chosen
+cover, as on Krakowskie Przedmieście 41.
+
 ## 4. The palette
 
 Thirty-three names. Each value is the most typical of the colours `landmarks.gd` already used for
