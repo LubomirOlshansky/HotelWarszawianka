@@ -774,6 +774,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # striped plaza, the lawn and the green bank (map_builder SUNKEN `bs_*`).
     import bulwar_syrenka_ground
     print(bulwar_syrenka_ground.apply(out))
+    # The rest of the left bank's boulevards (F 2026-12-26): striped plazas, field stones, grey cycle paths.
+    import bulwary_ground
+    print(bulwary_ground.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)
