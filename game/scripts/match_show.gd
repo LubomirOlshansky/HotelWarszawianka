@@ -25,7 +25,10 @@ const PX := 1.2
 const EAST_FROM := -48.5
 const WORD := "WARSZAWA"
 ## The seconds the turn needs to run along the stand.
-const TURN := 1.3
+const TURN := 0.9
+## Plain cards past the word: they cover the seats of the stand that spell LEGUMINA, whose last letter stuck out as one
+## more A (F 2026-12-26).
+const PAST := 7
 
 const GREEN := Color("#1f9a57")
 const DEEP := Color("#14713f")
@@ -54,9 +57,13 @@ const TEAM_Z := -42.0
 ## The courier's way: under the flag, a loop past the stewards at the near end, then to the teams' line. He is in the
 ## picture to the reel's last frame. m/s for a figure 1.8 times life.
 const WAY: Array[Vector2] = [Vector2(-46, 2), Vector2(-34, 0), Vector2(-15, -4), Vector2(4, 0), Vector2(17, 6), Vector2(23, 15), Vector2(29, 16), Vector2(32, 6),
-		Vector2(32.5, -12), Vector2(24, -29), Vector2(8, -36), Vector2(-14, -36)]
+		Vector2(32.5, -12), Vector2(24, -29), Vector2(8, -36), Vector2(-14, -36), Vector2(-31, -33)]
 const SPEED := 17.0
 const STEWARDS := 7
+## A player runs from whoever comes this near (m), and how fast and how far.
+const FRIGHT := 9.0
+const FLEE := 7.0
+const FLED := 12.0
 
 ## Flags on poles over the two stands the city sees, a third of each kind.
 const FLAGS := 54
@@ -78,6 +85,7 @@ var _stewards: MultiMesh
 var _rider: MeshInstance3D
 var _waved: Array[MultiMesh] = []
 var _way := Curve3D.new()
+var _frights := PackedFloat32Array()  # the second since the courier's start at which each player runs
 var _text := {}
 var _syrenka := {}  # patch -> colour, only where she covers the flag
 var _map: Node
@@ -102,12 +110,24 @@ func setup(d: Dictionary, map: Node) -> void:
 		return float(map.call("terrain_height", w.x, w.z)) - g, false)
 	PixelFont.each_pixel(WORD, 0, func(x: int, row: int) -> void: _text[Vector2i(x, row)] = true)
 	_cards = _sheet()
+	var even := StandardMaterial3D.new()  # the roof's shadow cuts the stand in two, and the word has to be read
+	even.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	even.vertex_color_use_as_albedo = true
+	even.vertex_color_is_srgb = true
+	even.albedo_color = Color(0.86, 0.86, 0.86)
+	even.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_cards.material_override = even
 	_flag = _sheet()
 	_sew_syrenka()
 	for i in WAY.size():
 		var pull := (WAY[mini(i + 1, WAY.size() - 1)] - WAY[maxi(i - 1, 0)]) / 6.0
 		var out := Vector3(pull.x, 0.0, pull.y)
 		_way.add_point(Vector3(WAY[i].x, 0.0, WAY[i].y), -out, out)
+	for i in 25:
+		var s := _way.get_baked_length() * 0.4
+		while s < _way.get_baked_length() and _way.sample_baked(s).distance_to(Vector3((i - 12) * 1.9, 0.0, TEAM_Z)) > FRIGHT:
+			s += 0.25
+		_frights.append((s - 12.0) / SPEED if s < _way.get_baked_length() else 1e6)
 	_children = _many(CHILDREN, StadiumMatch._fan_mesh())
 	_teams = _many(25, StadiumMatch._footballer_mesh())
 	_stewards = _many(STEWARDS, StadiumMatch._footballer_mesh())
@@ -230,7 +250,7 @@ func _on(east: bool, a: float, d: float) -> Vector3:
 
 func _pose_cards(since: float, t: float) -> void:
 	var st := _start()
-	for c in COLS:
+	for c in COLS + PAST:
 		var turned := clampf((since - TURN * c / COLS) / 0.35, 0.0, 1.0)
 		var lift := Vector3.UP * (1.8 * sin(turned * PI) + 0.25 * sin(c * 0.5 - t * 4.0))
 		for r in ROWS:
@@ -347,7 +367,14 @@ func _pose_people(since: float, t: float) -> void:
 		var to := Vector2(courier.origin.x - x, courier.origin.z - TEAM_Z)
 		var yaw := atan2(-to.x, -to.y) if since > _under(1.0) else PI
 		var ink := Color("#26282e") if i in [11, 12, 13] else (StadiumMatch.LEGUMINA if i < 11 else StadiumMatch.KISIEL)
-		_put(_teams, i, Vector3(x, 0.0, TEAM_Z), yaw, ink)
+		var spot := Vector3(x, 0.0, TEAM_Z)
+		var ran := (since - _frights[i]) * FLEE * (0.8 + 0.4 * _roll(i, 8.0))
+		if ran > 0.0:  # the line breaks up: each one off his own way, towards the goal or past the courier
+			var off := Vector3(1.6 * _roll(i, 9.0) - 0.8, 0.0, -0.45 if i % 3 > 0 else 0.9).normalized()
+			ran = FLED * (1.0 - exp(-ran / FLED))
+			spot += off * ran + Vector3.UP * absf(sin(ran * 1.5)) * 0.6
+			yaw = atan2(-off.x, -off.z)
+		_put(_teams, i, spot, yaw, ink)
 	for i in STEWARDS:
 		var run := _spot(i + 1, since)
 		_put(_stewards, i, run.origin + Vector3.UP * (absf(sin(t * 9.0 + i * 1.7)) * 0.5 - (20.0 if _hidden(run.origin) else 0.0)), run.basis.get_euler().y, Color("#e6ee3a"))
@@ -357,7 +384,7 @@ func _pose_people(since: float, t: float) -> void:
 func _pose_waved(t: float, glad: bool) -> void:
 	for i in FLAGS:
 		var north := i % 9 < 7
-		var a := 5.0 + 50.0 * _roll(i, 6.0) if north else (-7.0 + 6.0 * _roll(i, 6.0) if i % 2 == 0 else COLS + 5.0 * _roll(i, 6.0))
+		var a := 5.0 + 50.0 * _roll(i, 6.0) if north else (-7.0 + 6.0 * _roll(i, 6.0) if i % 2 == 0 else COLS + PAST + 4.0 * _roll(i, 6.0))
 		var at := _on(not north, a, 0.1 + 0.8 * _roll(i, 7.0)) - Vector3.UP * 2.0
 		var beat := t * (5.2 if glad else 3.4) + i * 2.4
 		var turn := Basis(Vector3.UP, 0.75 + 0.5 * sin(beat)) * Basis(Vector3.BACK, 0.55 * sin(beat + 0.6))
