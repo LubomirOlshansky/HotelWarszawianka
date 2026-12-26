@@ -61,16 +61,34 @@ const ROUTE_S := 0.5
 ## What she says: a line that would start this late (m) is dropped, the breath after each (s).
 const LATE := 60.0
 const LATE_FIRST := 95.0       # the first one waits for her good morning
+## More about the same house, and small talk about the city, only while the next thing on the way is far enough: this
+## many s at the bus's speed (at least TALK_MPS m/s) after the line would end. Small talk waits CALM s of silence.
+const ROOM := 1.0
+const TALK_MPS := 6.0
+const CALM := 3.5
+## "Find it": she describes a house ahead and the player taps it. A tap this near its walls (m) is on it.
+const TAP_NEAR := 5.0
+const TAP_ROUND := 13.0        # and round a thing with no walls of its own
+const TAP_TOP := 60.0          # m: walls count to this height
+const TAP_GAP := 0.6           # s between two taps
 const BREATH := 0.9
 const GLOW_IN := 0.5
 const GLOW_OUT := 1.2
-## The view on a tour (m tall) and how far it leans to the house she talks about (m, across the screen and up it).
-const VIEW := 66.0
-const VIEW_LIT := 80.0         # while a house glows
-const VIEW_STOP := 84.0        # at a circle, where it goes all the way to the place
+## The view on the road (m tall): one height for the whole way (F 2026-12-26: "the camera changes too sharply, I fly
+## about"), and how far it leans to the house she talks about (m, across the screen and up it), LEAN_S s of ease.
+const VIEW := 70.0
 const VIEW_MOST := 5.0
+const LEAN := Vector2(28.0, 8.0)
+const LEAN_S := 1.8
+## At a circle the view goes down to the place in SETTLE s and stands there at its own angle: PITCH degrees over the
+## ground, `tall` m, from the side of the road or from `yaw`, turning SWAY degrees to and fro. It is back in LEAVE s.
+const VIEW_STOP := 64.0
+const PITCH := 30.0
+const SETTLE := 2.6
+const LEAVE := 2.0
+const SWAY := 5.0
+const SWAY_S := 24.0
 const CARD_ASIDE := 0.38       # of the height: the card covers the right of the screen
-const LEAN := Vector2(30.0, 12.0)
 
 const STARS := 5
 const HIT := 3.0               # m/s lost: a hit the passengers feel
@@ -123,6 +141,22 @@ var _photo := {}               # stretch -> flashes taken on it
 var _flash: MeshInstance3D
 var _flash_t := 0.0
 var _bot_m := 0.0              # the test driver's own metre
+## The camera: how much of it is the circle's own view (0 to 1), which circle's, how long it has stood there, the yaw it
+## came from, and its lean on the road with the speed it leans at (m on the screen, across and up).
+var _pose := 0.0
+var _posed := {}
+var _pose_t := 0.0
+var _lean := Vector2.ZERO
+var _lean_v := Vector2.ZERO
+var _seek := {}                # the house to find, {} when none is asked for
+var found := 0
+var _calm := 0.0               # s of silence so far
+var _talk := 0                 # her small talk: the next line, and how many are left
+var _talks := 0
+var _tap_t := 0.0
+var _taps := {}                # sight -> how many of its lines the player's taps have brought
+var _plain := 0
+var _head := ""                # the speaker's line as shown, to take it down by
 
 ## The voice: what is being said, what waits, and the house that glows for it.
 var _said := {}
@@ -175,7 +209,7 @@ func _load() -> void:
 		var way := PackedVector2Array()
 		for i in range(0, r["p"].size(), 2):
 			way.append(Vector2(r["p"][i], r["p"][i + 1]))
-		var tour := {"id": str(t["id"]), "name": t["name"], "about": t["about"], "way": way, "m": float(r["m"]), "at": way[0], "stops": [], "sights": []}
+		var tour := {"id": str(t["id"]), "name": t["name"], "about": t["about"], "way": way, "m": float(r["m"]), "at": way[0], "stops": [], "sights": [], "talk": t.get("talk", [])}
 		for i in t["stops"].size():
 			tour["stops"].append((t["stops"][i] as Dictionary).merged({"m": float(r["stops"][i]), "ring": _points(r["glows"][i])}))
 		for i in t["sights"].size():
@@ -436,7 +470,17 @@ func _begin() -> void:
 	flashes = 0
 	right = 0
 	asked = 0
+	found = 0
+	_seek = {}
+	_calm = 0.0
+	_talks = (t["talk"] as Array).size()
+	_talk = best(t["id"])[1] * 4
+	_pose = 0.0
+	_posed = {}
+	_lean = Vector2.ZERO
+	_lean_v = Vector2.ZERO
 	_photo = {}
+	_taps = {}
 	_queue.clear()
 	_said = {}
 	_left = 0.0
@@ -449,11 +493,13 @@ func _begin() -> void:
 		_world.add_child(_ribbon)
 	_ribbon.lay(t["way"], _ground(t["at"]), map.drive_height)
 	_own = car.model
+	hud.hold_zoom(true)  # the tour has its own view: − and + would do nothing
 	car.set_model("ogorek")
 	_put_on_way()
 	sfx.play("door_swish")
 	var now: float = _hour.call() if _hour.is_valid() else 12.0
 	_say_later(_guide_name(), _w("hello" if now >= 5.0 and now < 18.0 else "evening"))
+	_say_later(_guide_name(), _w("tap"))
 	_aim()
 
 
@@ -516,6 +562,8 @@ func _drive(at: Vector3, dt: float) -> void:
 		_stop += 1
 		_aim()
 	_photos()
+	if not _seek.is_empty() and _m > float(_seek["by"]):
+		_found(false)
 	_show(at)
 
 
@@ -561,6 +609,8 @@ func _show(at: Vector3) -> void:
 				stretches.append(ph)
 				if _m > ph.x - 70.0:
 					hint = _w("slow")
+	if hint[0] == "" and not _seek.is_empty():
+		hint = _w("find")
 	_ribbon.show_line(_m, stop_m, 0.7 if _glow > 0.5 else 1.0, stretches)
 	_route_t -= TICK
 	if _route_t <= 0.0 and not _off:
@@ -648,7 +698,11 @@ func _guide_name() -> String:
 
 ## A line waits its turn. `sight`: the house that glows while it is said.
 func _say_later(who: String, line: Array, sight := {}, kind := "") -> void:
-	_queue.append({"kind": kind, "who": who, "line": line, "sight": sight, "tint": colour if who == _guide_name() else Color("#9fd3ff")})
+	_queue.append(_line(who, line, sight, kind))
+
+
+func _line(who: String, line: Array, sight := {}, kind := "") -> Dictionary:
+	return {"kind": kind, "who": who, "line": line, "sight": sight, "tint": colour if who == _guide_name() else Color("#9fd3ff")}
 
 
 ## The next line of the passengers' `kind`, in turn.
@@ -659,34 +713,100 @@ func _riders(kind: String) -> void:
 	_say_later(_pick(_w("riders")), lines[n % lines.size()], {}, kind)
 
 
-## One voice at a time: what waits first, then the next house on the way.
+## One voice at a time: what waits first, then the next house on the way, then more about the last one, then small talk.
 func _voice(dt: float) -> void:
 	_left -= dt
 	if _said.has("sight") and not (_said["sight"] as Dictionary).is_empty():
 		_lit = _said["sight"]
-	_glow = move_toward(_glow, 1.0 if _left > BREATH and not _lit.is_empty() and _said.get("sight", {}) == _lit else 0.0,
+	_glow = move_toward(_glow, 1.0 if _left > BREATH and not _lit.is_empty() and _said.get("sight", {}) == _lit and str(_said["kind"]) != "find" else 0.0,
 			dt / (GLOW_IN if _left > BREATH else GLOW_OUT))
+	if stage in [Stage.ASK, Stage.STORY]:
+		_glow = 1.0  # the place the view stands at
 	_ribbon.show_ring(_lit.get("ring", PackedVector2Array()), _glow, map.ground_height)
 	if _left > 0.0:
 		return
+	var last := _said
 	_said = {}
-	if _queue.is_empty() and stage == Stage.DRIVE and not _off:
-		while _sight < _sights().size() and float(_sights()[_sight]["m"]) <= _m:
-			var s: Dictionary = _sights()[_sight]
-			_sight += 1
-			if _m - float(s["m"]) <= (LATE if _sight > 1 else LATE_FIRST):
-				_say_later(_pick(_w("riders")) if s.has("who") else _guide_name(), s["line"], s)
-				break
-			_log("sight %s: too late" % s["id"])
+	if stage == Stage.DRIVE and not _off:
+		if _queue.is_empty():
+			_next_sight()
+		if _queue.is_empty() and _seek.is_empty():
+			_go_on(last, dt)
 	if _queue.is_empty():
 		return
-	_said = _queue.pop_front()
+	_calm = 0.0
+	_speak(_queue.pop_front())
+
+
+## The next house of the tour, if the bus has come to it and not long passed it.
+func _next_sight() -> void:
+	while _seek.is_empty() and _sight < _sights().size() and float(_sights()[_sight]["m"]) <= _m:
+		var s: Dictionary = _sights()[_sight]
+		_sight += 1
+		if _m - float(s["m"]) > (LATE if _sight > 1 else LATE_FIRST):
+			_log("sight %s: too late" % s["id"])
+			continue
+		if s.has("find"):
+			_seek = s
+			_say_later(_guide_name(), s["find"], s, "find")
+		else:
+			_say_later(_pick(_w("riders")) if s.has("who") else _guide_name(), s["line"], s)
+		return
+
+
+## Nothing waits: more about the house she has just named, else, after a while, small talk, as long as it ends before the
+## next thing on the way. At the lights or in a jam she so tells more, and a fast bus hears less.
+func _go_on(last: Dictionary, dt: float) -> void:
+	var s: Dictionary = last.get("sight", {})
+	var more: Array = s.get("more", []) if str(last.get("kind", "")) in ["", "more", "found"] else []
+	var n := int(last.get("part", 0))
+	if n < more.size() and _room(more[n]):
+		var l := _line(_guide_name(), more[n], s, "more")
+		l["part"] = n + 1
+		_queue.append(l)
+		return
+	_calm += dt
+	if _calm < CALM or _talks <= 0:
+		return
+	var talk: Array = _tour["talk"]
+	var line: Array = talk[_talk % talk.size()]
+	if _room(line):
+		_talk += 1
+		_talks -= 1
+		_say_later(_guide_name(), line)
+
+
+## Whether a line said now ends before the next house, photo or circle.
+func _room(line: Array) -> bool:
+	var next := float(_stops()[_stop]["m"])
+	for i in range(_sight, _sights().size()):
+		next = minf(next, float(_sights()[i]["m"]))
+		break
+	return next - _m > (Chatter.read_time(_pick(line)) + ROOM) * maxf(_kmh / 3.6, TALK_MPS)
+
+
+func _speak(l: Dictionary) -> void:
+	_said = l
 	var text := _pick(_said["line"])
-	var quiet: float = 3.0 if bool((_said["sight"] as Dictionary).get("quiet", false)) else 0.0
+	var sight: Dictionary = _said["sight"]
+	var quiet: float = 3.0 if bool(sight.get("quiet", false)) else 0.0
 	_said["took"] = Chatter.read_time(text)
 	_left = float(_said["took"]) + BREATH + quiet
-	bubbles.say(car, str(_said["who"]), str(_said["line"][0]), str(_said["line"][1]), float(_said["took"]), _said["tint"], 4.4, Chatter.QUEST, "bus_tour")
-	_log("%s: %s" % [_said["who"], text])
+	# Whose line it is, and while a house glows its name and side: "Pani Lucyna · po lewej: Hotel Polonia".
+	_said["head"] = str(_said["who"])
+	if sight.has("name") and str(_said["kind"]) != "find" and stage == Stage.DRIVE:
+		var side := int(sight.get("side", 0))
+		_said["head"] += " · " + ("" if side == 0 else _pick(_w("right" if side > 0 else "left")) + " ") + _pick(sight["name"])
+	_head = str(_said["head"])
+	bubbles.say(car, _head, str(_said["line"][0]), str(_said["line"][1]), float(_said["took"]), _said["tint"], 4.4, Chatter.QUEST, "bus_tour")
+	_log("%s: %s" % [_said["head"], text])
+
+
+## The line that is up, off the screen.
+func _hush() -> void:
+	if _head != "":
+		bubbles.forget(_head)
+	_head = ""
 
 
 ## A hit: a star less, a passenger's word, and the guide picks her thread up again.
@@ -705,7 +825,7 @@ func _on_bump(_collider: Object, speed: float) -> void:
 	var waiting := _queue.filter(func(l: Dictionary) -> bool: return not l["kind"] in ["bump", "lost"])
 	_queue.clear()
 	_left = 0.0
-	bubbles.forget(_guide_name())
+	_hush()
 	_riders("bump")
 	if not cut.is_empty():
 		var lost: Array = _words["lost"]
@@ -720,9 +840,13 @@ func _on_bump(_collider: Object, speed: float) -> void:
 func _arrived(stop: Dictionary) -> void:
 	_m = maxf(_m, float(stop["m"]))
 	_ribbon.hide_line()
-	bubbles.forget(_guide_name())
+	_hush()
 	_queue.clear()
+	_said = {}
 	_left = 0.0
+	_seek = {}
+	_posed = stop
+	_pose_t = 0.0
 	hud.cue("checkpoint")
 	sfx.play("door_swish")
 	if hud.pill_shown(PILL):
@@ -736,13 +860,17 @@ func _arrived(stop: Dictionary) -> void:
 		_claim = claims[best(_tour["id"])[1] % claims.size()]
 		stage = Stage.ASK
 		hide_status()
-		card_face = _guide_name()
-		show_side_card(_upper(stop["name"]), _claim["claim"], PackedStringArray(["%s|%s" % _w("true"), "%s|%s" % _w("false")]), 0.0, Color(0, 0, 0, 0), true)  # two like buttons: neither looks like the answer
+		# A passenger's question is asked by a passenger; the buttons are two answers, or TRUE and MADE UP.
+		card_face = _pick(_w("riders")) if _claim.has("who") else _guide_name()
+		var two: Array = _claim.get("answers", [_w("true"), _w("false")])
+		show_side_card(_upper(stop["name"]), _claim["claim"], PackedStringArray(["%s|%s" % two[0].slice(0, 2), "%s|%s" % two[1].slice(0, 2)]), 0.0, Color(0, 0, 0, 0), true)  # two like buttons: neither looks like the answer
 		return
 	stage = Stage.LAST
 	hide_status()
 	clear_target()
 	_say_later(_guide_name(), stop["story"], stop)
+	for l: Array in stop.get("more", []):
+		_say_later(_guide_name(), l, stop)
 
 
 static func _upper(pair: Array) -> Array:
@@ -758,9 +886,9 @@ func _card_pressed(index: int) -> void:
 				right += 1
 			hud.cue("checkpoint" if ok else "fail")
 			stage = Stage.STORY
-			var head := _w(("was_true" if bool(_claim["true"]) else "was_false"))
+			var head := _w(("was_true" if bool(_claim["true"]) else "was_false")) if not _claim.has("answers") else ["", ""]
 			var how := _w("hit" if ok else "miss")
-			_verdict = ["%s %s" % [head[0], how[0]], "%s %s" % [head[1], how[1]]]
+			_verdict = [("%s %s" % [head[0], how[0]]).strip_edges(), ("%s %s" % [head[1], how[1]]).strip_edges()]
 			_story_card()
 			_riders("right" if ok else "wrong")
 		Stage.STORY:
@@ -776,10 +904,14 @@ func _card_pressed(index: int) -> void:
 
 func _story_card() -> void:
 	card_face = _guide_name()
-	show_side_card(_verdict, _claim["story"], PackedStringArray(["%s|%s" % _w("drive_on")]))
+	var more: Array = _claim.get("more", _posed.get("more", [["", ""]])[0])
+	var body := []
+	for lang in 2:
+		body.append(("%s\n\n%s" % [_claim["story"][lang], more[lang]]).strip_edges())
+	show_side_card(_verdict, body, PackedStringArray(["%s|%s" % _w("drive_on")]))
 
 
-## The autopilot answers right.
+## The autopilot answers right (`true`: the first of the two buttons is the answer).
 func _auto_button() -> int:
 	return 0 if stage != Stage.ASK or bool(_claim["true"]) else 1
 
@@ -788,7 +920,7 @@ func _bill() -> void:
 	stage = Stage.BILL
 	var pay: Dictionary = _words["pay"]
 	var rows := [[_w("pay_tour"), int(pay["first"] if _first else pay["again"])], [_w("pay_stars"), int(pay["star"]) * stars],
-			[_w("pay_photos"), int(pay["photo"]) * flashes], [_w("pay_quiz"), int(pay["quiz"]) * right]]
+			[_w("pay_photos"), int(pay["photo"]) * flashes], [_w("pay_quiz"), int(pay["quiz"]) * (right + found)]]
 	var total := 0
 	var lines: Array = []
 	for r: Array in rows:
@@ -805,12 +937,15 @@ func _bill() -> void:
 	card_ticket = {"big": "+" + Wallet.money(total), "stars": star_text(stars), "lines": lines, "body": true, "width": 330.0}
 	card_face = _guide_name()
 	show_card(_upper(_tour["name"]), _w("bye_%s" % ("good" if stars >= 4 else "bad")), PackedStringArray(["%s|%s" % _w("done")]))
-	_log("done: %d stars, %d flashes, %d of %d right, %d" % [stars, flashes, right, asked, total])
+	_log("done: %d stars, %d flashes, %d of %d right, %d found, %d" % [stars, flashes, right, asked, found, total])
 
 
 # --- the bus in the game's hands ------------------------------------------------------------------------------
 
 func _tick(dt: float) -> void:
+	_tap_t -= dt
+	if phase == Phase.RUN:
+		_camera(dt)
 	if _flash_t > 0.0:
 		_flash_t -= dt
 		if _flash_t <= 0.0:
@@ -829,29 +964,156 @@ func hold_car(c: Node) -> void:
 	c.parked = true
 
 
-## The view stands back so that the houses fit, and leans to the one that glows; at a circle it goes to the place
-## itself, left of the card.
+## The camera's own ease: the lean on the road as on a soft spring, and the way down to a circle's view and back.
+func _camera(dt: float) -> void:
+	dt = minf(dt, 0.1)
+	var stands := stage in [Stage.ASK, Stage.STORY, Stage.LAST, Stage.BILL]
+	_pose_t += dt
+	_pose = move_toward(_pose, 1.0 if stands else 0.0, dt / (SETTLE if stands else LEAVE))
+	var want := Vector2.ZERO
+	if stage == Stage.DRIVE and _left > 0.0 and not _off and (_said.get("sight", {}) as Dictionary).has("at") and str(_said["kind"]) != "find":
+		var at: Array = _said["sight"]["at"]
+		var yaw := car.global_rotation.y
+		var to := Vector2(at[0], at[1]) - _flat(car.global_position)
+		want = Vector2(to.dot(Vector2(cos(yaw), -sin(yaw))), to.dot(Vector2(-sin(yaw), -cos(yaw)))).clamp(-LEAN, LEAN)
+	var k := 2.0 / LEAN_S
+	_lean_v += ((want - _lean) * k * k - _lean_v * 2.0 * k) * dt
+	_lean += _lean_v * dt
+
+
+## Eased 0 to 1.
+func _posed_share() -> float:
+	return smoothstep(0.0, 1.0, _pose) if not _posed.is_empty() else 0.0
+
+
+## The yaw (radians) a circle's place is looked at from: its own, else from the bus's side of it.
+func _stop_yaw() -> float:
+	var look: Array = _posed["look"]
+	var from := _flat(car.global_position) - Vector2(look[0], look[1])
+	return (deg_to_rad(float(_posed["yaw"])) if _posed.has("yaw") else atan2(from.x, from.y)) + deg_to_rad(SWAY) * sin(_pose_t * TAU / SWAY_S)
+
+
+## One height on the road, leaning a little to the house she names; at a circle the place itself, left of the card.
 func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
 	var tall := VIEW
 	var cam := get_viewport().get_camera_3d()
 	var across := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized() if cam != null else Vector2.RIGHT
-	if stage in [Stage.ASK, Stage.STORY, Stage.LAST]:
-		var look: Array = _stops()[_stop]["look"]
-		tall = float(_stops()[_stop].get("tall", VIEW_STOP))
-		var aside := across * tall * CARD_ASIDE if stage != Stage.LAST else Vector2.ZERO
-		focus = Vector3(look[0] + aside.x, focus.y + float(look[2]), look[1] + aside.y)
-	elif stage == Stage.DRIVE and _left > 0.0 and not _off and (_said.get("sight", {}) as Dictionary).has("at"):
-		var s: Dictionary = _said["sight"]
-		var to := Vector2(s["at"][0], s["at"][1]) - _flat(focus)
-		if not (s["ring"] as PackedVector2Array).is_empty():
-			tall = VIEW_LIT
-		var up := Vector2(across.y, -across.x)
-		var by := across * clampf(to.dot(across), -LEAN.x, LEAN.x) + up * clampf(to.dot(up), -LEAN.y, LEAN.y)
-		focus += Vector3(by.x, 0.0, by.y)
-	var wide := clampf(tall / maxf(float(_car_view.call()) if _car_view.is_valid() else tall, 1.0), 1.0, VIEW_MOST)
-	return Vector4(focus.x, focus.y, focus.z, wide)
+	var by := across * _lean.x + Vector2(across.y, -across.x) * _lean.y
+	var road := focus + Vector3(by.x, 0.0, by.y)
+	var share := _posed_share()
+	if share > 0.0:
+		var look: Array = _posed["look"]
+		var size := float(_posed.get("tall", VIEW_STOP))
+		var yaw := _stop_yaw()
+		var aside := Vector2(cos(yaw), -sin(yaw)) * size * CARD_ASIDE if stage != Stage.LAST else Vector2.ZERO
+		road = road.lerp(Vector3(look[0] + aside.x, map.ground_height(look[0], look[1]) + float(look[2]), look[1] + aside.y), share)
+		tall = lerpf(VIEW, size, share)
+	var wide := clampf(tall / maxf(float(_car_view.call()) if _car_view.is_valid() else tall, 1.0), 0.3, VIEW_MOST)
+	return Vector4(road.x, road.y, road.z, wide)
+
+
+func turn_view(yaw: float, _from_above := false) -> float:
+	var share := _posed_share() if phase == Phase.RUN else 0.0
+	return rad_to_deg(lerp_angle(deg_to_rad(yaw), _stop_yaw(), share)) if share > 0.0 else yaw
+
+
+func tilt() -> Vector3:
+	return Vector3(float(_posed.get("pitch", PITCH)), _posed_share(), 1.0) if phase == Phase.RUN and not _posed.is_empty() else Vector3.ZERO
+
+
+## At a circle nothing may stand in front of the place: the see-through window opens on the ground before it.
+func shows(pos: Vector3) -> Vector3:
+	if phase != Phase.RUN or _posed_share() < 0.5:
+		return pos
+	var look: Array = _posed["look"]
+	var yaw := _stop_yaw()
+	var front := float(_posed.get("front", 20.0))
+	return Vector3(look[0] + sin(yaw) * front, map.ground_height(look[0], look[1]), look[1] + cos(yaw) * front)
+
+
+# --- a tap on a house --------------------------------------------------------------------------------------
+
+## A tap on the city (main.gd `_on_tap`, through the director): the ray it is, and the landmark it meets ({} none, with
+## its card's name and words). The house she asks for, a house of this tour, any other landmark of the city, or a plain one.
+func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
+	if phase != Phase.RUN:
+		return false
+	if stage != Stage.DRIVE or _tap_t > 0.0 or dir.y > -0.01:
+		return true
+	_tap_t = TAP_GAP
+	if not _seek.is_empty():
+		if _hit(_seek, origin, dir, car.global_position.y):
+			_found(true)
+			return true
+		var no: Array = _w("not_that") if str(info.get("name", "")) != "" else _w("not_it")
+		_answer([str(no[0]).replace("%s", str(info.get("name", ""))), str(no[1]).replace("%s", str(info.get("name", "")))], {})
+		return true
+	for i in _sights().size():
+		var s: Dictionary = _sights()[i]
+		if s.has("at") and _hit(s, origin, dir, car.global_position.y):
+			# A house she has told of already: what she knows besides, a piece a tap.
+			var lines: Array = [s["line"]] + s.get("more", [])
+			var n: int = _taps.get(i, 1 if i < _sight else 0)
+			_taps[i] = n + 1
+			_answer(lines[n % lines.size()], s)
+			return true
+	if str(info.get("pl", "")) != "":
+		var box: Rect2 = info["box"]
+		var ring := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+		var c := box.get_center()
+		_answer([info["pl"], info["en"] if str(info["en"]) != "" else info["pl"]], {"at": [c.x, c.y], "ring": ring, "name": [info["name"], info["name"]]})
+		return true
+	var plain: Array = _words["plain"]
+	_answer(plain[_plain % plain.size()], {})
+	_plain += 1
+	return true
+
+
+## Her answer to a tap goes before all that waits; the line it cut is said again, unless most of it was out.
+func _answer(line: Array, sight: Dictionary) -> void:
+	if bool((_said.get("sight", {}) as Dictionary).get("quiet", false)) and _left > 0.0:
+		return  # nobody talks over this one
+	if not _said.is_empty() and _left > float(_said["took"]) * 0.5 + BREATH and not str(_said["kind"]) in ["tap", "talk", "more"]:
+		_queue.push_front(_said)
+	_speak(_line(_guide_name(), line, sight, "tap"))
+
+
+## The search is over: she tells what the house is, found or driven past.
+func _found(ok: bool) -> void:
+	var s := _seek
+	_seek = {}
+	_log("find %s: %s" % [s["id"], ok])
+	_queue = _queue.filter(func(l: Dictionary) -> bool: return l["kind"] != "find")
+	if ok:
+		found += 1
+		hud.cue("ping")
+	_say_later(_pick(_w("riders")) if ok else _guide_name(), _w("found" if ok else "passed"))
+	_say_later(_guide_name(), s["line"], s, "found")
+	if ok:
+		_hush()
+		_left = 0.0
+
+
+## Whether a ray goes through the walls of a sight (its outline up to TAP_TOP, TAP_NEAR m generous).
+static func _hit(s: Dictionary, origin: Vector3, dir: Vector3, ground: float) -> bool:
+	var ring: PackedVector2Array = s.get("ring", PackedVector2Array())
+	var at := Vector2(s["at"][0], s["at"][1])
+	var y := ground + TAP_TOP
+	while y >= ground:
+		var p := origin + dir * ((origin.y - y) / -dir.y)
+		var q := Vector2(p.x, p.z)
+		if ring.size() >= 3:
+			if Geometry2D.is_point_in_polygon(q, ring):
+				return true
+			for i in ring.size():
+				if Geometry2D.get_closest_point_to_segment(q, ring[i], ring[(i + 1) % ring.size()]).distance_to(q) < TAP_NEAR:
+					return true
+		elif y < ground + 14.0 and q.distance_to(at) < TAP_ROUND:
+			return true
+		y -= 2.0
+	return false
 
 
 static func _flat(p: Vector3) -> Vector2:
@@ -921,8 +1183,8 @@ func _ended() -> void:
 	_said = {}
 	if hud.pill_shown(PILL):
 		hud.hide_pill()
-	bubbles.forget(_guide_name())
-	bubbles.forget(_pick(_w("riders")))
+	_hush()
+	hud.hold_zoom(false)
 	hud.clear_minimap_route(tag)
 	_ribbon.hide_line()
 	_ribbon.show_ring(PackedVector2Array(), 0.0, map.ground_height)

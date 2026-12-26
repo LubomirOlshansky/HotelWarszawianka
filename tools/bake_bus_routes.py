@@ -18,7 +18,8 @@ seeing in one order only. A route is a list of stretches (`via` in game/data/bus
 The stretches are joined, the corners rounded, and the line is written as points about STEP m apart.
 Each stop of the tour is written with the metre of the route where it stands (`back`: that many metres
 before its point, clear of the queue at the lights), and with the outline of the house at its `look`.
-A sight with `m` and no `at` is small talk at that metre.
+A sight with `m` and no `at` is small talk at that metre. A sight with `find` is a house the player looks for: the
+question comes `before` metres ahead of it, and `by` is the metre where the search is over.
 """
 import heapq
 import json
@@ -42,6 +43,7 @@ FAR = 150.0         # m before a house is abeam: the guide starts no earlier, ho
 PHOTO = 40.0        # m of road beside a sight where the passengers take pictures
 SPACE = 110.0       # m between a photo and the start or a circle: the bus stands there anyway
 SPEED = 11.0        # m/s on a tour, for the silences --list shows
+FIND_PAST = 10.0    # m past a house to find where it can still be tapped
 OUTLINE_STEP = 4.0  # m: a house's outline without its smallest notches
 
 
@@ -350,6 +352,8 @@ def bake(data, tours, talk=False):
             row = {"m": round(max(0.0, told(line, s, sight, ring)), 1), "side": side(line, s, sight["at"])}
             if ring:
                 row["ring"] = [round(v, 1) for q in ring for v in q]
+            if sight.get("find"):
+                row["by"] = round(s + FIND_PAST, 1)
             if sight.get("photo"):
                 row["photo"] = [round(s - PHOTO / 2, 1), round(s + PHOTO / 2, 1)]
                 tight = [m for m in [0.0] + stops if abs(m - s) < SPACE]

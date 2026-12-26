@@ -6773,10 +6773,10 @@ func _on_tap(at: Vector2) -> void:
 		return
 	var p := at / float(view.stretch_shrink)
 	var k: int = _pick_unghosted(cam.project_ray_origin(p), cam.project_ray_normal(p))  # sweep 2
-	if k < 0 or k >= map.landmark_info.size():
-		return
-	print("landmark tapped: ", map.landmark_info[k]["name"])
-	var card: Dictionary = map.landmark_info[k]
+	var card: Dictionary = map.landmark_info[k] if k >= 0 and k < map.landmark_info.size() else {}
+	if activities.tapped(cam.project_ray_origin(p), cam.project_ray_normal(p), card) or card.is_empty():
+		return  # a tour's guide answers it herself
+	print("landmark tapped: ", card["name"])
 	hud.show_info(card["name"], card["pl"], card["en"])
 
 

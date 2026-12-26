@@ -10259,6 +10259,14 @@
     ["Kolega z zajezdni podstawił Twoje auto.", "A colleague from the depot brought your car round.", {"only": "car_back"}],
     ["Wycieczka idzie dalej pieszo. Twoje auto już stoi.", "The tour continues on foot. Your car is here.", {"only": "quit"}],
     ["Najpierw odstaw autobus.", "Park the bus first.", {"only": "no_heli"}],
-    ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}]
+    ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}],
+    ["Ciekawi państwa jakiś dom? Proszę go dotknąć, a ja opowiem.", "Curious about a house? Give it a tap and I'll tell you about it.", {"only": "tap"}],
+    ["Znajdź i dotknij ten dom", "Find that house and tap it", {"only": "find"}],
+    ["po lewej:", "on the left:", {"only": "left"}],
+    ["po prawej:", "on the right:", {"only": "right"}],
+    ["Nie, to jest %s. Szukamy dalej.", "No, that one is %s. Keep looking.", {"only": "not_that"}],
+    ["Zimno. Szukamy dalej.", "Cold. Keep looking.", {"only": "not_it"}],
+    ["Jest! Widzę go!", "There it is! I see it!", {"only": "found"}],
+    ["Już minęliśmy. Nic nie szkodzi, opowiem.", "We've just passed it. Never mind, I'll tell you.", {"only": "passed"}]
   ]
 }

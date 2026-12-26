@@ -144,6 +144,10 @@ class Hud extends CanvasLayer:
 	## What the player holds (hud.gd `release_all`): a check sets it, whoever pauses the game lets go of it.
 	var held := false
 
+	## Whether an activity has put the zoom buttons away (hud.gd `hold_zoom`).
+	var zoom_held := false
+	func hold_zoom(on: bool) -> void:
+		zoom_held = on
 	func release_all() -> void:
 		held = false
 
