@@ -119,6 +119,8 @@ const LOOKS := [
 var mode := DAY
 ## The colour look (grades.gd: Settings → Kolory, or --grade=NAME).
 var grade := "warsaw"
+## A mission's colours (`borrow_grade`), drawn in place of `grade`, which stays the player's own; "" none.
+var lent_grade := ""
 var _day_pitch := -50.0
 var env: Environment
 var sun: DirectionalLight3D
@@ -213,8 +215,26 @@ func setup(environment: Environment, light: DirectionalLight3D, post_material: S
 
 
 ## The colour look (grades.gd), applied at once; the mode and its clock stay as they are.
+## A colour the player picks ends a mission's loan.
 func set_grade(name: String) -> void:
 	grade = name
+	lent_grade = ""
+	_regrade()
+
+
+## A mission's colours (mood.gd) over the player's, never saved, until `give_back_grade` or the player's own pick.
+func borrow_grade(name: String) -> void:
+	lent_grade = name
+	_regrade()
+
+
+func give_back_grade() -> void:
+	if lent_grade != "":
+		lent_grade = ""
+		_regrade()
+
+
+func _regrade() -> void:
 	_build_looks()
 	_to = _live_look() if mode == LIVE else _looks[mode]
 	_from = _to
@@ -227,7 +247,7 @@ func set_grade(name: String) -> void:
 ## Also writes the `night_sky` global (night audit PR 2): this grade's Night sky made linear, for
 ## the walls' sky lift in building.gdshader at every hour; it changes only with the grade.
 func _build_looks() -> void:
-	_looks = build_looks(grade, _day_pitch)
+	_looks = build_looks(lent_grade if lent_grade != "" else grade, _day_pitch)
 	var sky: Vector3 = _looks[NIGHT]["sky_colour"]
 	RenderingServer.global_shader_parameter_set("night_sky", _linear3(Color(sky.x, sky.y, sky.z)))
 

@@ -1893,11 +1893,11 @@ func _build_world() -> void:
 		boat_race.boarded.connect(_on_boat_boarded)
 		boat_race.left_boat.connect(_on_boat_left); boat_race.v2_camera_reset.connect(boat_camera_reset)  # TD-53
 	await LoadYield.tick("boat_race")
-	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
-	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
-	# --dekalog=0 / --kino-tour=0.
+	# The guided tours, one script (tour.gd: each wires itself from its data file and its flags): Claire's round the
+	# Dekalog's places, Wiktor's round the cinemas, Latarnik's rainy night. None with --dekalog=0 / --kino-tour=0.
 	dekalog_tour = _join(Tour.new("dekalog"), world) as Tour
 	kino_tour = _join(Tour.new("kino"), world) as Tour
+	_join(Tour.new("night"), world)
 	await LoadYield.tick("tours")
 	# Stas's spot at Browary, his call, the pickup and the entrance (shisha.gd wires itself); none with --no-traffic
 	# or --shisha=0. Its way into the lounge's room (`_enter_lounge`) is main.gd's hook, set after the
@@ -5280,7 +5280,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets":
+		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets", "night_tour":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d", "race_spots":
 			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts

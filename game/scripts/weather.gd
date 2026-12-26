@@ -107,6 +107,10 @@ var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
+## A mission's own rain (`borrow`): held here, never saved, until `give_back` or the player's own choice.
+var _lent := false
+var _lent_wet := 0.0
+var _own_state := CLEAR
 ## The filming rain (film_rain.gd, --film-rain) draws the drops itself: no streaks on the picture.
 var film := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
@@ -247,6 +251,8 @@ func ice_note(hud: Object, flying: bool) -> void:
 func _set_season(v: int) -> void:
 	season = v
 	var winter := season == SEASON_WINTER
+	if _lent:
+		wet = _lent_wet
 	snow_cover = (WINTER_COVER if cover_override < 0.0 else cover_override) if winter else 0.0
 	snow = 1.0 if winter else 0.0
 	trees_now = WINTER_TREES if winter else _trees
@@ -275,6 +281,7 @@ static func _today() -> int:
 
 
 func _set_mode(m: int, instant: bool) -> void:
+	_lent = false
 	mode = m
 	showers = mode == M_CHANGEABLE
 	if showers:
@@ -296,6 +303,7 @@ func _set_mode(m: int, instant: bool) -> void:
 func set_state(s: int, instant := false) -> void:
 	if _wet_held:
 		return
+	_lent = false
 	state = s % NAMES.size()
 	if instant:
 		amount = 1.0 if state == RAIN else 0.0
@@ -314,6 +322,37 @@ func toggle() -> void:
 	set_state(RAIN if mode == M_RAIN else CLEAR)
 
 
+## A mission's weather (mood.gd): this much rain on streets this wet, at once. The player's mode, the shower clock and the
+## settings stay as they are; in Zima the rain falls as snow and nothing gets wet. A weather the player picks meanwhile wins.
+func borrow(rain: float, wetness: float) -> void:
+	if _wet_held or _lent:
+		return
+	_lent = true
+	_lent_wet = wetness
+	_own_state = state
+	amount = rain
+	wet = 0.0 if season == SEASON_WINTER else wetness
+	_flip()
+	_apply(true)
+
+
+## The mission is over: its rain eases off in seconds, and the player's own weather goes on.
+func give_back() -> void:
+	if not _lent:
+		return
+	_lent = false
+	if showers:
+		_from = amount
+		_start_phase(FADE, BLEND * 2.0)
+	else:
+		state = _own_state
+		changed.emit(state)
+
+
+func borrowed() -> bool:
+	return _lent
+
+
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frame(minf(dt, 0.25))
@@ -330,7 +369,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED and _away_at >= 0:
 		var away := (Time.get_ticks_msec() - _away_at) / 1000.0
 		_away_at = -1
-		if showers and away > AWAY and (phase != IDLE or wet > 0.0):
+		if showers and not _lent and away > AWAY and (phase != IDLE or wet > 0.0):
 			phase = IDLE
 			amount = 0.0
 			wet = 0.0
@@ -341,7 +380,7 @@ func _notification(what: int) -> void:
 
 
 func _frame(dt: float) -> void:
-	if _wet_held:
+	if _wet_held or _lent:
 		return
 	if showers:
 		_shower(dt * speed)

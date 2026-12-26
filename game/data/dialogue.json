@@ -7899,6 +7899,38 @@
       }
     ]
   ],
+  "night_latarnik": [
+    ["Ruszaj powoli. Mokry asfalt nie lubi pośpiechu.", "Pull away slowly. Wet asphalt hates a rush.", {"only": "hello"}],
+    ["Tu Burrito mieszkał. Albo jego dentysta. Źródła są podzielone.", "Burrito lived here. Or his dentist did. Sources differ.", {"only": "hello"}],
+    ["Znowu ty. Fotel jeszcze mokry? To dobrze, to mój.", "You again. Seat still wet? Good, that's mine.", {"only": "hello_again"}],
+    ["Auć. Tego nie było na płycie.", "Ouch. That wasn't on the album.", {"only": "bump"}],
+    ["Spokojnie. To był tylko refren.", "Easy. That was only the chorus.", {"only": "bump"}],
+    ["Uważaj na słupki. Słupek to dziecko latarni.", "Mind the bollards. A bollard is a baby lamp.", {"only": "bump"}],
+    ["Burrito stał tu godzinę i nic nie powiedział. Najlepszy koncert.", "Burrito stood here for an hour and said nothing. Best concert ever.", {"only": "crosses"}],
+    ["Znowu cisza. Dziś posłuchamy drugiej zwrotki.", "Silence again. Tonight we listen to the second verse.", {"only": "crosses_again"}],
+    ["…Pięknie. Słyszałeś? To ja burczałem. Nie jadłem kolacji.", "…Beautiful. Hear that? That was my stomach. I skipped dinner.", {"only": "shot_hush"}],
+    ["Ci dwaj trzymają balkon od stu lat. Ja nie umiem utrzymać parasola.", "These two have held a balcony for a century. I can't hold an umbrella.", {"only": "giants"}],
+    ["Dalej trzymają. Pytałem, czy ich zmienić. Milczeli.", "Still holding. I offered to take a shift. They said nothing.", {"only": "giants_again"}],
+    ["Naprzeciwko apteka. Na wypadek uczuć.", "There's a pharmacy opposite. In case of feelings.", {"only": "shot_slow"}],
+    ["Teraz cicho. Tę ulicę się czuje, nie komentuje.", "Quiet now. You feel this street, you don't comment on it.", {"only": "mokotowska"}],
+    ["Policzyłem lampy na tej ulicy. Wyszło mi: za mało.", "I counted the lamps on this street. The answer was: not enough.", {"only": "mokotowska_again"}],
+    ["Jedno kółko to pomyłka. Dwa to klimat.", "One lap is a mistake. Two is a mood.", {"only": "laps"}],
+    ["Znowu dwa kółka. Nawigacja już nas nie lubi.", "Two laps again. The sat-nav has stopped liking us.", {"only": "laps_again"}],
+    ["Kręci mi się w głowie. Czyli rozumiem ten plac.", "I'm dizzy. So now I understand this square.", {"only": "shot_laps"}],
+    ["Nie szkodzi. Burrito też nigdy nie czekał.", "Never mind. Burrito never waited either.", {"only": "missed"}],
+    ["Patrz na te latarnie. Zaraz zgasną. Dla mnie. Trzy, dwa, jeden…", "Watch those lamps. They're about to go out. For me. Three, two, one…", {"only": "end_look"}],
+    ["Dziś na pewno. Mam nową metodę: nie mrugam. Trzy, dwa, jeden…", "Tonight for sure. New method: I don't blink. Three, two, one…", {"only": "end_look_again"}],
+    ["…Moment. One muszą się namyślić.", "…One moment. They need to think about it.", {"only": "end_wait"}],
+    ["…Mrugnąłem. Moja wina.", "…I blinked. My fault.", {"only": "end_wait_again"}],
+    ["Widzisz tę lampę? Poznaje mnie. Udaje, że nie.", "See that lamp? It knows me. It pretends it doesn't."],
+    ["Mama mówi: znajdź pracę. A ja mam czterysta latarni pod opieką.", "Mum says: get a job. I look after four hundred street lamps."],
+    ["Mam wszystkie bilety Burrito. Na koncert nie wszedłem, zapatrzyłem się.", "I have every Burrito ticket. Never got in, I was staring at a lamp."],
+    ["Smutek w Warszawie jest za darmo. Za parkowanie płacisz.", "Sadness is free in Warsaw. Parking isn't."],
+    ["Neon to latarnia, która poszła na studia.", "A neon sign is a street lamp that went to university."],
+    ["Kaptur mam mokry od wtorku. To już część mnie.", "My hood's been wet since Tuesday. It's part of me now."],
+    ["Napisałem do Burrito list. Odpisała spółdzielnia. Też ładnie.", "I wrote Burrito a letter. The housing co-op replied. Nicely, too."],
+    ["Jedź pod lampami. W ciemności nikt nie widzi, że mam nastrój.", "Stay under the lamps. In the dark nobody sees I'm in a mood."]
+  ],
   "kino_wiktor": [
     [
       "Cześć! Uważaj na puszkę, to jedyna kopia. Kopia zapasowa jest w mojej głowie.",
