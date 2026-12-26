@@ -1694,16 +1694,21 @@ func _load_metros(pois: Array) -> void:
 			continue
 		var x := float(p["x"])
 		var z := float(p["z"])
-		if str(p.get("st", "")) == WILENSKI:
-			# Its glass stands over the mapped flight, not over the point at the flight's lower end.
-			var over: Array = WILENSKI_FLIGHTS.get(str(p.get("ref", "")), [])
+		var station := str(p.get("st", ""))
+		var ref := str(p.get("ref", ""))
+		var form := metro_form(station, str(p.get("f", "canopy")))
+		if station == WILENSKI or form == "wedge":
+			# The entrance point is off the flight. Use its centre and downhill bearing.
+			var flights := WILENSKI_FLIGHTS if station == WILENSKI else GDANSKA_FLIGHTS
+			var over: Array = flights.get(ref, [])
 			if not over.is_empty():
 				var c: Vector2 = over[0]
 				metros.append({"at": Vector3(c.x, map.ground_height(c.x, c.y), c.y), "yaw": float(over[1]),
-						"station": WILENSKI, "ref": str(p.get("ref", "")), "key": key_of(c),
-						"form": wilenski_form(str(p.get("ref", "0"))), "lift": false})
+						"station": station, "ref": ref, "key": key_of(c),
+						"form": wilenski_form(ref) if station == WILENSKI else form, "lift": false})
 				continue
-		var form := metro_form(str(p.get("st", "")), str(p.get("f", "canopy")))
+		if station == GDANSKA and ref == "11":
+			form = "none"  # the trackside stair and lift belong to the station mesh
 		# On a sunken square (the Patelnia, map_builder SUNKEN) the landmark site's glass barrels are
 		# the entrances: no canopy of our own.
 		var sunk := MapBuilderStatic.in_sunken(x, z)
@@ -1720,7 +1725,6 @@ func _load_metros(pois: Array) -> void:
 		# (OSM outlines 3401 and 3224), not a prop on top of a box.
 		if str(p.get("st", "")) == "Centrum" and str(p.get("ref", "")) in ["4", "10"]:
 			form = "none"
-		var ref := str(p.get("ref", ""))
 		# Ref 5, the big glass pavilion by Plac Defilad, is the landmark site `metro_pavilion` (OSM
 		# outline 3223): only its M post stays a prop.
 		if str(p.get("st", "")) == "Centrum" and ref == "5":
@@ -1747,6 +1751,19 @@ func _load_metros(pois: Array) -> void:
 		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": str(p.get("st", "")),
 				"ref": str(p.get("ref", "")), "key": key_of(Vector2(x, z)), "form": form,
 				"lift": not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+
+
+## The street wedges at Dworzec Gdański. Refs 2 and 3 follow the covered
+## escalators, 1 and 4 the median stairs (1 shifted 35 cm clear of the kerb).
+## Ref 12 hugs the bar, along the inner flight. Both city paths use this plan.
+const GDANSKA := "Dworzec Gdański"
+const GDANSKA_FLIGHTS := {
+	"1": [Vector2(-2007.05, -2653.5), -1.21],
+	"2": [Vector2(-1997.15, -2616.9), -1.18],
+	"3": [Vector2(-2032.75, -2602.45), 1.95],
+	"4": [Vector2(-2027.95, -2629.5), -1.18],
+	"12": [Shared.GDANSKA_ACCESS, Shared.GDANSKA_YAW],
+}
 
 
 ## The Dworzec Wileński station (OSM's name on its entrances).
@@ -1822,8 +1839,8 @@ const RATUSZ := "Ratusz-Arsenał"
 
 ## The entrance's look by station: Centrum's 1990s tubes (F, 2026-11-02); Świętokrzyska's mapped
 ## canopies are M2's steel-and-glass triangle tents (F's photo, Feb 2026), its plain stairs stay
-## stairs; Rondo ONZ wears the same tents, Stadion Narodowy, Kopernik and Gdanski their glass
-## crystals, Nowy Swiat-Uniwersytet its violet box; Ratusz-Arsenał's are its own (Props._metro_ratusz);
+## stairs; Rondo ONZ wears the same tents, Stadion Narodowy and Kopernik their glass
+## crystals, Dworzec Gdański its long wedges, Nowy Swiat-Uniwersytet its violet box; Ratusz-Arsenał's are its own (Props._metro_ratusz);
 ## elsewhere the bake's `f`.
 static func metro_form(station: String, f: String) -> String:
 	if station == "Centrum":
@@ -1841,8 +1858,8 @@ static func metro_form(station: String, f: String) -> String:
 				return "crystal"
 			"Centrum Nauki Kopernik":
 				return "crystal_aqua"
-			"Dworzec Gdański":
-				return "crystal_clear"
+			GDANSKA:
+				return "wedge"
 			"Nowy Świat-Uniwersytet":
 				return "box"
 	if station == RATUSZ:

@@ -802,6 +802,9 @@ static func add_metro_entrance(st: SurfaceTool, xf: Transform3D, form := "canopy
 	var glass := Color("#a8cde6")
 	var granite := Color("#8d8b86")
 	var concrete := Color("#9a978f")
+	if form == "wedge":
+		_metro_wedge(st, xf)
+		return
 	if form == "escalator_pit":
 		_metro_escalator_pit(st, xf)
 		return
@@ -881,7 +884,7 @@ static func add_metro_entrance(st: SurfaceTool, xf: Transform3D, form := "canopy
 					_xbox(st, xf, Vector3(x, hgt * 0.5, -1.5 + j * 1.0), Vector3(0.24, hgt, 1.0), concrete)
 				_xbox(st, xf, Vector3(x * 0.9, 1.0, -0.1), Vector3(0.05, 0.05, 3.7), rail)
 			_xbox(st, xf, Vector3(0, 0.6, 2.05), Vector3(2.66, 1.2, 0.2), concrete)
-		"crystal", "crystal_aqua", "crystal_clear":
+		"crystal", "crystal_aqua":
 			_metro_crystal(st, xf, form)
 		"box":
 			_metro_box(st, xf)
@@ -1252,12 +1255,65 @@ static func _xpane(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: 
 		tri(st, wa, wc, wd, n * s, colour, part)
 
 
-## The "crystal" metro pavilions of Stadion Narodowy, Centrum Nauki Kopernik and Dworzec Gdanski
+## Dworzec Gdański, open towards -z. The glass above the opening leans back into
+## the single pitch. Leave sightlines below the side reflections and through the
+## two lamp slots in the roof, since the shared actor material is opaque.
+static func _metro_wedge(st: SurfaceTool, xf: Transform3D) -> void:
+	var steel := Color("#414d55")
+	var glass := Color("#a4c1cf")
+	var amber := Color("#ffdc7a")
+	var half := 2.4
+	var across := Vector3.RIGHT * half
+	var head := Vector3(0, 4.5, -4.7)
+	var foot := Vector3(0, 1.0, 5.5)
+	var sill := Vector3(0, 0.32, -5.5)
+	var end := Vector3(0, 0.32, 5.5)
+	var lintel := sill.lerp(head, 0.52)
+	_xpane(st, xf, lintel - across, lintel + across, head + across, head - across, glass)
+	_xpane(st, xf, end - across, end + across, foot + across, foot - across, glass)
+	_xbeam(st, xf, lintel - across, lintel + across, 0.16, 0.18, steel)
+	_xpane(st, xf, head - Vector3.RIGHT, head + Vector3.RIGHT, foot + Vector3.RIGHT, foot - Vector3.RIGHT, glass)
+	for s: float in [-1.0, 1.0]:
+		var edge := across * s
+		var inner := Vector3.RIGHT * (1.17 * s)
+		_xpane(st, xf, head + inner, head + edge, foot + edge, foot + inner, glass.darkened(0.1))
+		var light := Vector3(1.085 * s, -0.11, 0)
+		_xbeam(st, xf, head + light, foot + light, 0.25, 0.07, amber, LIT_SIGN)
+		_xbeam(st, xf, head + edge, foot + edge, 0.12, 0.13, steel)
+		_xbeam(st, xf, sill + edge, head + edge, 0.12, 0.14, steel)
+		_xpane(st, xf, sill + edge, end + edge, foot + edge, lintel + edge, Color("#7193a0"))
+		_xpane(st, xf, sill + edge, end + edge, end + edge - Vector3.UP * 0.35,
+				sill + edge - Vector3.UP * 0.35, Color("#85817c"))
+		var post := Vector3(s * 0.84, 0, -0.05)
+		_xpane(st, xf, lintel + post, head + post, head + post + Vector3.RIGHT * 0.08,
+				lintel + post + Vector3.RIGHT * 0.08, steel)
+	# Seven hoops. Flat straps keep the thin section without thirty solid steel boxes.
+	for i in 7:
+		var t := i / 6.0
+		var top := head.lerp(foot, t) + Vector3.UP * 0.078
+		var delta := (foot - head).normalized() * 0.06
+		_xpane(st, xf, top - across - delta, top + across - delta, top + across + delta, top - across + delta, steel)
+		for s: float in [-1.0, 1.0]:
+			var a := top + Vector3.RIGHT * (s * (half + 0.045))
+			var b := Vector3(a.x, 0.24, a.z - 0.65 * (1.0 - t))
+			_xpane(st, xf, a, b, b + Vector3.BACK * 0.09, a + Vector3.BACK * 0.09, steel)
+	# An open stair mouth with treads fading into the dark well.
+	var stair := Vector3.RIGHT * 2.32
+	for i in 11:
+		var a := Vector3(0, 0.07, -5.5 + i * 0.5)
+		var b := a + Vector3.BACK * 0.5
+		var tone := Color("#898f94").darkened(0.065 * i + 0.14 * (i % 2))
+		tri(st, xf * (a - stair), xf * (a + stair), xf * (b + stair), xf.basis.y, tone)
+		tri(st, xf * (a - stair), xf * (b + stair), xf * (b - stair), xf.basis.y, tone)
+	_xbeam(st, xf, Vector3(0, 1.0, -5.45), Vector3(0, 0.1, -1.5), 0.09, 0.09, steel)
+
+
+## The "crystal" metro pavilions of Stadion Narodowy and Centrum Nauki Kopernik
 ## (street photos, Mapillary CC BY-SA, 2026-11-07): one big leaning glass prism over the escalators,
 ## its front lip low over the mouth and the roof climbing to a 4.3 m ridge before a steep back pane
 ## drops to the ground, glazed sides, a lattice of diagonal tubes on the roof, and low concrete
 ## ramp walls each side. `form` picks the glass: "crystal" Stadion Narodowy's teal, "crystal_aqua"
-## Kopernik's pale aqua-green, "crystal_clear" Gdanski's clear glass in a dark steel frame.
+## Kopernik's pale aqua-green.
 ## Local frame as add_metro_entrance's (open front -z). ~120 triangles.
 static func _metro_crystal(st: SurfaceTool, xf: Transform3D, form: String) -> void:
 	var glass := Color("#46b3a3")
@@ -1265,9 +1321,6 @@ static func _metro_crystal(st: SurfaceTool, xf: Transform3D, form: String) -> vo
 	if form == "crystal_aqua":
 		glass = Color("#9fd2d0")
 		frame = Color("#e4e8ea")
-	elif form == "crystal_clear":
-		glass = Color("#bdd6df")
-		frame = Color("#3d4247")
 	var concrete := Color("#8f8d88")
 	var hw := 1.9
 	var z0 := -2.3

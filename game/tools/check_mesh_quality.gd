@@ -80,7 +80,7 @@ const BUDGET := {
 	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 	"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
-	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"warsaw_towers": 1825, "dworzec_gdanski": 6234,  # Warszawa Gdańska L3, 5195 + 20%
 	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 	"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 	"mpwik": 1450,  # Row 218, budget set in the Phase 1 spec.
@@ -840,6 +840,7 @@ const BUDGET := {
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
 	"kit_sampler": 6830,  # 6763 measured with the Słomińskiego barrel roof, pergola and sconce (2026-12-26)
+	"kit_sampler": 6650,  # 6601 measured with the Warszawa Gdańska flagstones (2026-12-26)
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
