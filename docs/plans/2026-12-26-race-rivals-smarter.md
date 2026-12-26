@@ -46,15 +46,17 @@ that day has no rivals, and F won Koszyki twice that afternoon, in 47.4 and 47.3
 **B. A touch is a rub.** Behind a car that moves, with nothing standing beyond it, a racer brakes to 2 m/s under that car's speed and no further.
 **C. A nose turns with the metres driven** (0.25 rad a metre at most), race-craft cars only.
 **D. The body** (`race_body.gd`, new): roll, dive, squat and a little nose into the bend. No draw call.
-**E. Hit**: the lights flash at once (the horn was there).
+**E. Hit**: a rival the player runs into is knocked aside and stays on the gas (it coasted for up to 2.5 s, again with every push, and took the player's car
+down to walking pace with it: found by the tester); headlights and all indicators blink (the horn was there).
 **F. Behind a standing car** a rival that somebody keeps from steering out waits while it still has the metres for it, and never stops dead for the distance it likes to keep.
+**G. Into a standing town car** it creeps on out of it: each waited for the other for good.
 
 Cut in the review: a grudge after a hit (nobody has measured that players miss it).
 
 ## 5. Guards (`check_closed_race.gd`)
 
 C5d: no rival over 1.2 of its pace, the field's paces within 0.25 of each other, no stand on a free road, no turn on the spot, the clock's rival within reach of the
-cast's own time. C5e: the very fast player wins with a rival close behind, the average one has rivals within 8 % and is not last.
+cast's own time. No stop dead. C5f: a rival pushed from behind gains speed. C5e: the very fast player wins with a rival close behind, the average one has rivals within 8 % and is not last.
 
 ## 6. Not in it
 

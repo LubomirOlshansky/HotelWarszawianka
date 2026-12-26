@@ -61,6 +61,8 @@ const POOL_SIDES := 16
 const BRAKE_POOL := 1.5
 const INDICATOR_POOL := 1.1
 const FLASH_POOL := 1.6
+## After a knock its indicators blink all together so long (s).
+const STRUCK_S := 1.4
 ## The lamps themselves are LAMP_SCALE of the sizes below, read from the game's height.
 const LAMP_SCALE := 1.3
 
@@ -85,6 +87,7 @@ class State:
 	var _side := 0
 	var _side_hold := 0.0
 	var _hazard := false
+	var _struck_t := 0.0
 	var _flash_t := -1.0
 	var _flash_wait := 0.0
 	var _mistakes := 0
@@ -101,8 +104,9 @@ class State:
 		_weave_t = seconds
 		_weave_s = seconds
 
-	## Somebody ran into it: it flashes its lights at once.
+	## Somebody ran into it: it flashes its headlights and, for whoever is behind it, all its indicators.
 	func struck() -> void:
+		_struck_t = STRUCK_S
 		if _flash_t < 0.0 and _flash_wait <= 0.0:
 			_flash_t = 0.0
 			flashes += 1
@@ -116,6 +120,7 @@ class State:
 		yaw = 0.0
 		_side = 0
 		_hazard = false
+		_struck_t = 0.0
 		_flash_t = -1.0
 		_wobble_t = 0.0
 		_weave_t = 0.0
@@ -167,7 +172,8 @@ static func tick(st: State, d, graph, traits: Dictionary, dt: float) -> void:
 		st._brake_hold -= dt
 	st.brake = st._brake_hold > 0.0
 	# Indicators: the hazards, else a sideways move, else the turn ahead.
-	var hazard: bool = d.back != 0 or d.wrong_t > 0.0
+	st._struck_t -= dt
+	var hazard: bool = d.back != 0 or d.wrong_t > 0.0 or st._struck_t > 0.0
 	var warn := float(traits.get("indicate", 0.0))
 	var side := 0
 	if not hazard and warn > 0.0:

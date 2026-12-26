@@ -83,6 +83,8 @@ const RUB_S := 2.0
 const KERB := 0.4
 const STAND_OFF := Vector2(4.5, 9.0)
 const QUEUE_OFF := 1.0
+## Past a car that stands, the bodywork it gives for not lifting (m).
+const SCRAPE := 0.15
 ## Twice the brakes it stops short with (m/s2).
 const STOP := 16.0
 ## Held up by it so long (s) with no way round, the first in the queue pushes past on the side with more room: at this
@@ -652,6 +654,8 @@ func _steer(c: Car, dt: float) -> void:
 		elif not file or o.v < STANDS:
 			if now < -0.1 and wide - absf(o.lat - to) < -0.1 and signf(o.lat - to) == signf(o.lat - c.lat):
 				continue  # beside its way
+			if c.mode == Mode.ATTACK and c.foe == o and o.v < STANDS and now < SCRAPE:
+				continue  # out beside it but for a scrape: no reason to stop dead at its corner
 			# On its way out: it is clear by the time it gets there.
 			if wide - absf(o.lat - to) < -0.1 and (now + 0.1) / minf(SIDE, Traffic.SIDE_SLOPE * maxf(c.v, 1.0)) < gap / maxf(c.v - o.v, 0.1):
 				continue

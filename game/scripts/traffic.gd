@@ -454,6 +454,10 @@ const RACE_GRIP_MOST := 19.0
 ## Race craft: behind a car that moves a racer brakes to CRAFT_LET m/s under its speed and no further, by CRAFT_BRAKE m/s2 at most.
 const CRAFT_LET := 2.0
 const CRAFT_BRAKE := 25.0
+## Its nose this far (m) past a town car's tail: no use to brake for that one any more.
+const CRAFT_INTO := 1.0
+## ... it drives on as behind a car this far off (m) at this speed (m/s).
+const CRAFT_OUT := Vector2(8.0, 4.0)
 ## The most its nose turns in a metre driven (rad): a car's tightest circle, not a turn on the spot.
 const CRAFT_TURN := 0.25
 ## Overtake, contact, recover (docs/design/race-ai.md 8, step 4b of the racer AI rebuild). Until
@@ -1965,6 +1969,10 @@ func _on_player_contact(collider: Object, speed: float) -> void:
 	if d.kind == Kind.POLICE:
 		if not d.parked:
 			d.daze = DAZE_POLICE
+	elif d.craft:
+		d.hit_flash = maxf(d.hit_flash, DAZE_BRUSH)
+		if not _hit_drivers.has(d):
+			_hit_drivers.append(d)
 	else:
 		d.daze = maxf(d.daze, lerpf(DAZE_BRUSH, DAZE, clampf((speed - BRUSH_HIT) / (FULL_HIT - BRUSH_HIT), 0.0, 1.0)))
 
@@ -5144,6 +5152,11 @@ func _drive(d: Driver, dt: float) -> void:
 				lead_v = 0.0
 				controlled = true
 		if d.craft:
+			if gap < -CRAFT_INTO and gap == leader_gap:
+				# Into a town car that stands: it waits for the racer, so the racer creeps on out of it. (Each waited for
+				# the other for good, and the field piled up behind them.)
+				gap = CRAFT_OUT.x
+				lead_v = CRAFT_OUT.y
 			if d.craft_gap < gap:
 				gap = d.craft_gap
 				lead_v = d.craft_v
@@ -5425,7 +5438,9 @@ func _drive(d: Driver, dt: float) -> void:
 	if manners and e == scene_hint.edge:
 		a = minf(a, Manners.scene_accel(self, d, physical_lead, physical_gap, gap, v0,
 				controlled or recovering, dt))
-	if dazed or recovering:
+	if (dazed and not (d.craft and d.daze <= 0.0)) or recovering:
+		# (A racer of a closed race that the player runs into is knocked aside and stays on the gas. Coasting, it dragged
+		# the player's car down to walking pace with it: every push began the daze anew.)
 		a = minf(a, -DAZE_DECEL)
 	if d.back == BACK_STOP:
 		# Turning back: on the brakes from where it saw the block, and round where it stops.
@@ -5438,9 +5453,10 @@ func _drive(d: Driver, dt: float) -> void:
 	# A touch at speed is a rub: a little slower than the car ahead lets the two part. (Halved every frame, a
 	# rival that had brushed another stood still on an empty road.)
 	var rub := -1.0
-	if crafted and d.craft_rub and not dazed:
+	if crafted and d.craft_v > CRAFT_LET and d.daze <= 0.0:
 		rub = maxf(minf(v_was, d.craft_v - CRAFT_LET), v_was - CRAFT_BRAKE * dt)
-		d.v = maxf(d.v, rub)
+		if d.craft_rub:
+			d.v = maxf(d.v, rub)
 	var arrive_at := INF
 	if not d.in_conn and not d.route.is_empty() and not d.chase:
 		arrive_at = d.end_from

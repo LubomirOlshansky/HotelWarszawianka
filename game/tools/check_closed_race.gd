@@ -21,6 +21,7 @@ extends SceneTree
 ##   driven round;
 ## - C5d they drive one race (race_grade.gd): the field keeps together in pace whoever leads, no rival drives over PACE_MOST
 ##   of its own, stands on a free road or turns on the spot, and the rival on the clock is the cast's own pace;
+## - C5f a rival the player pushes from behind stays on the gas (coasting, it stopped the player with it);
 ## - C5e the race fits its player: a good driver wins it with a rival close behind, a middling one has rivals near and is not last;
 ## - C5c the player's car stands in the street with six rivals behind it, parked, across or askew: they all get by and home;
 ## - C8 the cast (race_cast.gd): every driver has a club racer, a car that fits its street, and a character of known
@@ -133,7 +134,7 @@ func _run() -> void:
 		if stands != "":
 			for spot in stands.split(","):
 				var r := race(c, 6, "stand:" + spot, 0, 1)
-				print("%s %s: %d of 6 home, last %.0f s, by it after %.0f, into it %.1f m2, piled %.1f s, stood %s" % [c.id, spot, r["home"], r["last"], r["by"], r["deep"], r["piled"], r["jam"]])
+				print("%s %s: %d of 6 home, last %.0f s, by it after %.0f, into it %.1f m2, piled %.1f s, dead %s, stood %s" % [c.id, spot, r["home"], r["last"], r["by"], r["deep"], r["piled"], r["dead at"], r["jam"]])
 			continue
 		_lies(c, row)
 		if c.error != "":
@@ -812,6 +813,9 @@ const PACE_APART := 0.25
 const SETTLED := 20.0
 const STANDS := 1.0
 const SPIN := 0.35
+## The most speed a rival loses in one frame (m/s), and the seconds after the start in which C5f's rival is pushed.
+const DEAD := 2.0
+const PUSHED := Vector2(2.0, 5.0)
 const REF := Vector2(0.92, 1.12)
 ## C5e: the first rival home and the player are this near (a share of the race).
 const NEAR := 0.08
@@ -825,8 +829,10 @@ func _fits(c: ClosedCourse) -> void:
 		_expect(r["pace"] <= PACE_MOST, "C5d %s: a rival drove at %.2f of its pace" % [how, r["pace"]])
 		_expect(r["apart"] <= PACE_APART, "C5d %s: the rivals' paces were %.2f apart" % [how, r["apart"]])
 		_expect(r["stood"] <= STANDS, "C5d %s: a rival stood %.1f s on a free road" % [how, r["stood"]])
+		_expect(r["dead"] <= DEAD, "C5d %s: a rival stopped dead: %s" % [how, r["dead at"]])
 		_expect(r["spin"] <= SPIN, "C5d %s: a rival's nose turned %.2f rad in a metre" % [how, r["spin"]])
 		if kind == "none":
+			_expect(r["pushed"].y > r["pushed"].x + 3.0, "C5f %s: a rival pushed from behind went from %.1f to %.1f m/s" % [how, r["pushed"].x, r["pushed"].y])
 			var by: float = r["first"] / r["ref"]
 			_expect(by > REF.x and by < REF.y, "C5d %s: the first rival alone took %.2f of the clock's rival's time" % [how, by])
 			continue
@@ -932,7 +938,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	s.prepare()
 	traffic.turned_back.connect(func(d) -> void: s.turned_back(d))
 	traffic.hop_refused.connect(func(d) -> void: s.hop_refused(d))
-	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0, "pace": 0.0, "apart": 0.0, "stood": 0.0, "spin": 0.0, "ref": s.grade.ref(c.length * c.laps)}
+	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0, "pace": 0.0, "apart": 0.0, "stood": 0.0, "spin": 0.0, "dead": 0.0, "pushed": Vector2.ZERO, "dead at": "", "ref": s.grade.ref(c.length * c.laps)}
 	var over := {}  # who was in front of whom
 	var t := -2.0
 	var tick := 0.0
@@ -984,6 +990,14 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 			_watch_fight(s, me, over, out)
 			_watch_pile(s, out)
 			_watch_drive(s, out)
+			if kind == "none" and t < PUSHED.y + DT:
+				# C5f: the player's nose in the leader's tail from the line on, a knock every frame.
+				var d = s.entrants[0].racer.d
+				if t < PUSHED.x:
+					out["pushed"].x = d.v
+				else:
+					d.hit_flash = 0.4 if t < PUSHED.y else 0.0
+					out["pushed"].y = d.v
 			if "--trace" in OS.get_cmdline_user_args() and fmod(t, 1.0) < DT:
 				var row := "%3.0f" % t
 				for x in s.entrants:
@@ -1079,13 +1093,16 @@ func _watch_drive(s: Session, out: Dictionary) -> void:
 		if x.racer == null or x.home or s.clock < 5.0:
 			continue
 		var d = x.racer.d
-		var was: Array = out.get("was " + x.name, [d.pos, d.yaw, 0.0])
+		var was: Array = out.get("was " + x.name, [d.pos, d.yaw, 0.0, d.v])
 		var still: float = was[2] + DT if x.car.v < 1.0 and d.daze <= 0.0 and d.craft_gap > 8.0 else 0.0
 		var moved: float = d.pos.distance_to(was[0])
 		out["stood"] = maxf(out["stood"], still)
+		if d.daze <= 0.0 and was[3] - d.v > out["dead"]:
+			out["dead"] = was[3] - d.v
+			out["dead at"] = "%s at %.1f s, %.0f m, %.1f to %.1f m/s, craft gap %.1f, lead %s, mode %d" % [x.name, s.clock, x.car.m, was[3], d.v, d.craft_gap, "none" if x.car.lead == null else "%.1f m/s %.2f m aside of %.2f" % [x.car.lead.v, absf(x.car.lead.lat - x.car.lat), (x.car.lead.size.x + x.car.size.x) * 0.5], x.car.mode]
 		if moved > 0.05:
 			out["spin"] = maxf(out["spin"], absf(angle_difference(was[1], d.yaw)) / moved)
-		out["was " + x.name] = [d.pos, d.yaw, still]
+		out["was " + x.name] = [d.pos, d.yaw, still, d.v]
 		least = minf(least, x.pace)
 		most = maxf(most, x.pace)
 	out["pace"] = maxf(out["pace"], most)

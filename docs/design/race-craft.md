@@ -39,7 +39,7 @@ we will make this a series of races". So: rivals that race, each in their own ca
 | Pushes past slowly on the wider side when the car fills the street | A player across the road costs them time, not the race |
 
 It never reads the player's controls, never rams, and doesn't speed up beyond 1.12 times when it is over 2 s behind the player. It leans in bends, dives on the
-brakes (`race_body.gd`) and flashes its lights when the player runs into it.
+brakes (`race_body.gd`) blinks its lights when the player runs into it and stays on the gas.
 
 **Characters** (`game/data/race_cast.json`): eight drivers. A row is the night club's racer it is (name and basic skill),
 what it does better or worse, its traits (`bold`, `guard`, `nerve`, `straight`) and its car.
