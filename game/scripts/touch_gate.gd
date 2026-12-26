@@ -10,30 +10,34 @@ extends Node
 const NAME := "TouchGate"
 
 
-## Puts the gate under the root, once for the whole session (a new game reloads the scene, not the root).
+## Puts the gate under the root at the next frame's start, once for the whole session (a new game reloads the
+## scene, not the root). Not with a deferred call: those also run inside a threaded load's wait, where the root
+## may be busy freeing a child and refuses the gate.
 static func install(tree: SceneTree) -> void:
-	if tree.root.has_node(NAME) or tree.root.has_meta(NAME):
+	var join := _join.bind(tree)
+	if not tree.process_frame.is_connected(join):
+		tree.process_frame.connect(join, CONNECT_ONE_SHOT)
+
+
+static func _join(tree: SceneTree) -> void:
+	if tree.root.has_node(NAME):
 		return
-	tree.root.set_meta(NAME, true)  # the node joins at the frame's end: a second HUD must not add another
 	var gate: Node = load("res://scripts/touch_gate.gd").new()
 	gate.name = NAME
-	tree.root.add_child.call_deferred(gate)
+	tree.root.add_child(gate)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # also under the pause: the menus take fingers then
-	get_parent().child_order_changed.connect(_stay_last)
-	_stay_last.call_deferred()
+	get_parent().child_order_changed.connect(set_process.bind(true))
 
 
-func _stay_last() -> void:
-	if is_inside_tree() and get_index() != get_parent().get_child_count() - 1:
-		_move.call_deferred()
-
-
-func _move() -> void:
-	if is_inside_tree():
+## Runs only in the frame after the root's children changed: back to the last place.
+func _process(_dt: float) -> void:
+	set_process(false)
+	if get_index() != get_parent().get_child_count() - 1:
 		get_parent().move_child(self, -1)
+		set_process(false)  # its own move is a change too
 
 
 func _input(event: InputEvent) -> void:

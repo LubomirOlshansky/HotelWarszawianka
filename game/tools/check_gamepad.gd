@@ -817,7 +817,10 @@ func _fingers(hud: CanvasLayer) -> void:
 	if hud._stick_index != 3:
 		fails.append("P17 a finger at %s did not take the stick, so the check proves nothing" % at)
 	root.add_child(Node.new())  # whatever joins the root later must not get ahead of the gate
-	await process_frame
+	for _i in 2:
+		await process_frame
+	if root.get_child(-1).name != "TouchGate":
+		fails.append("P17 the root's last child is %s, so it sees a touch before the gate" % root.get_child(-1).name)
 	_touch(at, true, true)
 	if hud._pinch_wait != -1 or not hud._free_touches.is_empty() or hud._stick_index != 3:
 		fails.append("P17 the second press of a held thumb joined a pinch (wait %d, free %s, stick %d)"
