@@ -146,3 +146,7 @@ what other houses use.
   bollards behind them. They share the street's mesh, so they cost triangles (about 800 each), not draw calls.
 - `cloths`: the parody sponsors on the concrete barriers, `[words, cloth, ink]`. Concrete on straights; red and white is a signal and
   stands only where the driver brakes or turns, so never paint it elsewhere.
+- `road`: town paint that reads broken from behind the car, drawn again: `["arrow", x, z, dir x, dir z, "L"|"T"]` and
+  `["zebra", from metre, to metre, stripes]`. A patch and the paint on it share one plane, stripe by stripe, or a bumpy road hides half.
+- `tree_reach`: within how many metres of the road the town's own trees are taken out for the race; the kit's stand in their place.
+- Shoot a lap in pieces of at most 12 places a run, each with its own `--name`; two runs of one name overwrite each other.
