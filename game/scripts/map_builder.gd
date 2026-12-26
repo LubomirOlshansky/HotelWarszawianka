@@ -7,6 +7,8 @@ extends Node3D
 # Godot treats clockwise triangles as front faces, so a front face's
 # (b - a) x (c - a) points away from the viewer.
 const CLOCKWISE_FRONT := true
+const BlockCity := preload("res://scripts/block_city.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
@@ -15396,6 +15398,9 @@ var _tree_detail := -1
 func set_tree_detail(fine: bool, limbs: bool) -> void:
 	if leaf_material != null:
 		leaf_material.set_shader_parameter("limbs", 1.0 if limbs else 0.0)
+	if Tiers.blocks:
+		_block_trees()
+		return
 	var detail := int(fine) * 2 + int(limbs)
 	if broadleaf_mesh == null and ResourceLoader.exists(BROADLEAF_RES):
 		broadleaf_mesh = load(BROADLEAF_RES) as ArrayMesh  # the prebuilt city's (the sectors share this one)
@@ -15407,6 +15412,25 @@ func set_tree_detail(fine: bool, limbs: bool) -> void:
 	broadleaf_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(0), [], {},
 			src.surface_get_format(0) & ~Mesh.ARRAY_FORMAT_VERTEX & ~Mesh.ARRAY_FORMAT_NORMAL & ~Mesh.ARRAY_FORMAT_TEX_UV \
 			& ~Mesh.ARRAY_FORMAT_COLOR & ~Mesh.ARRAY_FORMAT_CUSTOM0 & ~Mesh.ARRAY_FORMAT_TANGENT)
+
+
+## The Blocks level's trees: three cubes for a crown, and the cubes' own shader (block_city.gd).
+func _block_trees() -> void:
+	if broadleaf_mesh == null and ResourceLoader.exists(BROADLEAF_RES):
+		broadleaf_mesh = load(BROADLEAF_RES) as ArrayMesh
+	if broadleaf_mesh == null or leaf_material == null or _tree_detail == BLOCK_TREES:
+		return
+	_tree_detail = BLOCK_TREES
+	broadleaf_mesh.clear_surfaces()
+	broadleaf_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BlockCity.crown())
+	var shader := load("res://shaders/blocks/foliage.gdshader") as Shader
+	leaf_material.shader = shader
+	for m: ShaderMaterial in cut_materials:
+		if float(m.get_shader_parameter("sway") if m.get_shader_parameter("sway") != null else 1.0) == 0.0 and m.get_shader_parameter("tint") != null:
+			m.shader = shader  # the trunks
+
+
+const BLOCK_TREES := 9
 
 
 ## Trees thread: a three-sided rod from a to b for the crown's limbs, its half width ra at a and rb

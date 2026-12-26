@@ -66,6 +66,7 @@ const AUTO := -1
 const HIGH := 2
 const ULTRA := 3
 const EXPERIMENTAL := 4
+const BLOCKS := 5            ## tiers.gd BLOCKS
 var quality := AUTO
 ## Perf thread (2026-11-19): Experimental is saved like any level. quality_keep.gd sets this before a
 ## launch at Experimental and clears it after 10 s of frames; a launch that finds it still set (the
@@ -78,6 +79,10 @@ var image_full := false
 ## Perf thread (2026-11-23): Auto's level steps down by this many after sessions that struggled, and
 ## back up one after DROP_CALM calm sessions (quality_keep.gd); `auto_calm` counts those.
 var auto_drop := 0
+## Auto and the Blocks level (quality_keep.gd `_auto_verdict`): 1 after a session that struggled at Low (Auto draws
+## blocks, tiers.gd `wants_blocks`), -1 once calm sessions on blocks earned Low another try, 2 when that struggled
+## too: blocks until the next build.
+var auto_blocks := 0
 ## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
 ## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
 var load_bar: Dictionary = {}
@@ -283,9 +288,12 @@ func load_file() -> void:
 		classic_follow = false
 	traffic = clampi(int(cfg.get_value("world", "traffic", traffic)), 0, TRAFFIC.size() - 1)
 	quality = clampi(int(cfg.get_value("world", "quality", quality)), AUTO, EXPERIMENTAL)
+	if quality == 0 and bool(cfg.get_value("world", "blocks", false)):
+		quality = BLOCKS
 	quality_pending = bool(cfg.get_value("world", "quality_pending", false))
 	image_full = bool(cfg.get_value("display", "image_full", false))
 	auto_drop = clampi(int(cfg.get_value("world", "auto_drop", 0)), 0, 3)
+	auto_blocks = clampi(int(cfg.get_value("world", "auto_blocks", 0)), -1, 2)
 	auto_calm = maxi(int(cfg.get_value("world", "auto_calm", 0)), 0)
 	auto_rise = clampi(int(cfg.get_value("world", "auto_rise", 0)), 0, 1)
 	auto_smooth = maxi(int(cfg.get_value("world", "auto_smooth", 0)), 0)
@@ -313,6 +321,7 @@ func load_file() -> void:
 		quality_pending = false
 		image_full = false
 		auto_drop = 0
+		auto_blocks = 0
 		auto_calm = 0
 		auto_base = -1  # quality_keep.gd then forgets the rest too
 		load_bar = {}
@@ -400,7 +409,10 @@ func save() -> void:
 	cfg.set_value("controls", "pads_default", 1)
 	cfg.set_value("controls", "classic_default", 1)
 	cfg.set_value("world", "traffic", traffic)
-	cfg.set_value("world", "quality", quality)
+	# Blocks is kept as Low and a key of its own: a build without it would take 5 for Max, on the weakest phones.
+	cfg.set_value("world", "quality", 0 if quality == BLOCKS else quality)
+	cfg.set_value("world", "blocks", quality == BLOCKS)
+	cfg.set_value("world", "auto_blocks", auto_blocks)
 	cfg.set_value("world", "quality_pending", quality_pending)
 	cfg.set_value("display", "image_full", image_full)
 	cfg.set_value("world", "auto_drop", auto_drop)

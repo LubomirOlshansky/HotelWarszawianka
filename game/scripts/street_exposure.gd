@@ -534,7 +534,7 @@ static func exposure_points(node: MultiMeshInstance3D, buf: PackedFloat32Array, 
 	if count < 0:
 		count = node.multimesh.instance_count
 	if last >= 0:
-		count = mini(count, last)
+		count = last  # named slots: the people's set draws its living ones only (instance_buffers.gd `living`)
 	for i in range(first * 16, mini(count * 16, buf.size()), 16):
 		if Vector3(buf[i], buf[i + 4], buf[i + 8]).is_zero_approx() \
 				or Vector3(buf[i + 1], buf[i + 5], buf[i + 9]).is_zero_approx() \

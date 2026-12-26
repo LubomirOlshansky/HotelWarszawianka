@@ -114,9 +114,10 @@ const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
-## phone; this session only, never saved).
+## phone; this session only, never saved). F 2026-12-25: Klocki, the city as blocks for the weakest phones, last
+## because it is another look, not a step above Max (tiers.gd BLOCKS).
 const QUALITY := [["Auto", "auto"], ["Niska", "Low"], ["Średnia", "Medium"], ["Wysoka", "High"], ["Ultra", "Ultra"],
-		["Maks", "Max"]]
+		["Maks", "Max"], ["Klocki", "Blocks"]]
 ## Perf thread (F 2026-11-20): the 3D image, the pixel look's own (x2 on a phone) or the screen's own
 ## pixels (settings.gd image_full, tiers.gd full_image).
 const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]

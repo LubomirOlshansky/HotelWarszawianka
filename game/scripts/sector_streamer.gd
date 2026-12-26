@@ -49,6 +49,8 @@ const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const Proxies := preload("res://scripts/sector_proxies.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const INDEX_SCENE := "res://map/index.res"
 const INDEX_JSON := "res://map/index.json"
 const PROXY_SCENE := "res://map/proxies.scn"
@@ -822,6 +824,8 @@ func _make(key: Vector2i) -> void:
 		# Loop 3d-2b: on the worker, the sector's pieces first, one a frame (held here until the
 		# scene, which refers to them by path, has them from the cache).
 		var held: Array[Resource] = []
+		if Tiers.blocks:
+			_take_blocks(key, held)
 		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
 			for n in int(map.sector_pieces.get(key, 0)):
 				if _quitting or _abort:
@@ -839,6 +843,26 @@ func _make(key: Vector2i) -> void:
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
+	if Tiers.blocks and _task_root != null:
+		BlockCity.convert(_task_root, map.building_material)
+
+
+## The Blocks level (tiers.gd): the houses' baked blocks (block_city.gd `piece_path`) under the paths of the meshes
+## they stand for, so the sector's scene picks them up and the detailed ones are never read.
+func _take_blocks(key: Vector2i, held: Array[Resource]) -> void:
+	for n in int(map.sector_pieces.get(key, 0)):
+		if _quitting or _abort:
+			return
+		var path := BlockCity.piece_path(_piece_path(key, n))
+		if not ResourceLoader.exists(path):
+			continue
+		var baked := ResourceLoader.load(path)
+		if baked != null:
+			var blocks := BlockCity.unpack(baked)
+			blocks.take_over_path(_piece_path(key, n))
+			held.append(blocks)
+		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
+			_wait_gate()
 
 
 ## --stream-log: the worker's load and instantiate times, and the slowest frame (update to update)

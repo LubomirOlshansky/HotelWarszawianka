@@ -4,9 +4,10 @@ extends SceneTree
 ##   1. the lorry is the BUS family's fourth shape in one surface (no draw call of its own), never a
 ##      random bus, and the shader's counts agree with fleet_looks.gd's liveries;
 ##   2. every haulier has a name (Polish and English) that fits its plate and is no real brand;
-##   3. the lorry roads: main roads and slip roads only, none kept off, and from each a lorry can go on
-##      for RUN m by turns it can make;
-##   4. real traffic round Rondo Dmowskiego and on Wisłostrada, with many lorries wanted: they come, never
+##   3. the lorry roads: main roads and slip roads only, none where the city bans lorries (its 5 t and 10 t
+##      zones, single signs), and from each a lorry can go on for RUN m by turns it can make, never into
+##      a banned street at the end;
+##   4. real traffic round Rondo Radosława and on Wisłostrada, with many lorries wanted: they come, never
 ##      more than `most`, stay on their roads, fold in bends (never past FOLD) without a jump in sight,
 ##      and neither the tractor nor the trailer stays inside another car (a short brush is town traffic's own);
 ##   5. near the player a lorry's body is two boxes where its tractor and trailer are, the next car's one;
@@ -22,8 +23,9 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
-const PLACES := [Vector2(-849.0, 430.0), Vector2(982.0, 84.0)]
+const PLACES := [Vector2(-2790.0, -2260.0), Vector2(982.0, 84.0)]
 const SECONDS := 45
 const STEP := 1.0 / 30.0
 ## Town cars cut the corners of a big junction into each other (about 3 pairs a round for over BRUSH s),
@@ -63,6 +65,7 @@ func _run() -> void:
 	traffic.set_physics_process(false)
 	await traffic.setup(g, map, cam, data)
 	_check_roads(traffic.lorries, digest)
+	_check_works(g, digest)
 	traffic.lorries.eager = 8.0
 	var folded := 0.0
 	var seen := {}
@@ -158,6 +161,18 @@ func _check_roads(l: Lorries, digest: PackedStringArray) -> void:
 		metres += g.e_len[e]
 		if g.e_class[e] != 0 and g.e_through[e] != 2 or g.e_name[e] in l.keep_off:
 			problems.append("%s (edge %d) is a lorry road" % [g.e_name[e], e])
+		if g.e_name[e] not in l.border:
+			for s: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
+				for zone in l.zones:
+					if Geometry2D.is_point_in_polygon(g.point_at(e, g.e_len[e] * s, 0.0), zone):
+						problems.append("%s (edge %d) is a lorry road in a zone closed to lorries" % [g.e_name[e], e])
+		var onward := false
+		for f in g.node_out[g.e_b[e]]:
+			onward = onward or f != g.e_reverse[e]
+			if l.closed[f] != 0 and l.liking(e, f) > 0.0:
+				problems.append("a lorry on %s may turn into %s, closed to it" % [g.e_name[e], g.e_name[f]])
+		if onward and not Array(g.node_out[g.e_b[e]]).any(func(f: int) -> bool: return f != g.e_reverse[e] and l.liking(e, f) > Lorries.UNFIT):
+			problems.append("a lorry on %s (edge %d) has no way on that it fits" % [g.e_name[e], e])
 		# Walk on: the way with the longest run each time.
 		var gone := 0.0
 		var at := e
@@ -170,9 +185,48 @@ func _check_roads(l: Lorries, digest: PackedStringArray) -> void:
 			at = best
 		if gone < Lorries.RUN and l.run[e] == INF:
 			problems.append("a lorry on edge %d (%s) is stuck after %.0f m" % [e, g.e_name[e], gone])
-	if metres < 40000.0:
+	for street: String in ["Aleje Jerozolimskie", "Aleja „Solidarności”", "Aleja Jana Pawła II"]:
+		if not _banned_in_centre(l, street):
+			problems.append("%s is open to lorries in the centre" % street)
+	if metres < 25000.0:
 		problems.append("only %.0f km of lorry roads" % (metres / 1000.0))
 	digest.append("%.0f km of roads" % (metres / 1000.0))
+	# The Blocks level draws no lorry (its buses are cubes of the first three shapes), so none may come.
+	var road := l.roads.find(2)
+	var middle := (l.graph.e_s0[road] + l.graph.e_s1[road]) * 0.5
+	Tiers.blocks = true
+	for i in 500:
+		if l.wants(road, middle):
+			problems.append("a lorry comes at the Blocks level, where none is drawn")
+			break
+	Tiers.blocks = false
+
+
+## The same with every road shut at the map's edge, as the game's roadworks leave it.
+func _check_works(g: LaneGraph, digest: PackedStringArray) -> void:
+	var before := g.e_shut.duplicate()
+	for e in g.e_a.size():
+		if g.node_out[g.e_b[e]].size() == int(g.e_reverse[e] >= 0):
+			g.e_shut[e] = 0.0
+	var l := Lorries.new()
+	l.setup(g)
+	digest.append("with the roadworks at the edge")
+	_check_roads(l, digest)
+	g.e_shut = before
+
+
+## Whether a street the city closes to lorries in the centre is closed here (a zone file read wrong, or not
+## in the map's metres, would open it): every edge of it between Towarowa and the river.
+func _banned_in_centre(l: Lorries, street: String) -> bool:
+	var g := l.graph
+	var seen := 0
+	for e in g.e_a.size():
+		var at := g.point_at(e, g.e_len[e] * 0.5, 0.0)
+		if g.e_name[e] == street and at.x > -2300.0 and at.x < 300.0 and at.y > -1700.0:
+			seen += 1
+			if l.closed[e] == 0:
+				return false
+	return seen > 0
 
 
 ## Traffic for SECONDS with the view at `at`; the furthest a lorry in sight folded (rad).
