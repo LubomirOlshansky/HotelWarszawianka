@@ -9,6 +9,8 @@ extends SceneTree
 ##     `forced`), off the car's spot;
 ##   - a card that had to take the status line's place gives it back when it goes;
 ##   - the phone's clock is the game's.
+## A quest's invite (invite_card.gd) keeps the same rules in both languages and at the large text size; its words, film and
+## pay are all there, no word runs out of its box, and only a deliberate press starts the quest.
 ##   godot --headless --path game --script res://tools/check_call_cards.gd -- --nosave
 
 const Hud := preload("res://scripts/hud.gd")
@@ -28,12 +30,20 @@ const Main := preload("res://scripts/main.gd")
 const Phone := preload("res://scripts/phone.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Access := preload("res://scripts/access.gd")
+const InviteCard := preload("res://scripts/invite_card.gd")
+const Striker := preload("res://scripts/striker_lift.gd")
+const Cow := preload("res://scripts/cow_lift.gd")
+const Chairs := preload("res://scripts/chair_race.gd")
 const RETRY_KEY := "qrering_tajny"
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1920, 1080), Vector2i(1334, 750)]
 ## The callers, each the game's own script so a line added to a call is measured here at once
 ## (`Activity._show_ring` by day): [script, questline id, its name, its night hours].
 var CALLS := [[Meet, "meet", "Nocny spot", Meet.NIGHT_HOURS], [Rave, "rave", "Sekretny rave", Rave.NIGHT_HOURS],
 		[Boat, "boat", "Wyścig", Vector2(-1.0, -1.0)], [Shisha, "", "", Shisha.HOURS]]
+
+## The quests with an invite of their own: [questline id, script].
+var INVITES := [["striker", Striker], ["cow", Cow], ["tajny", Tajny], ["smola", Rave], ["chairs", Chairs]]
 
 
 ## Two in the afternoon, so a night run's call carries its night line.
@@ -60,8 +70,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	_check_invite_parts()
 	for screen: Vector2i in SCREENS:
 		await _check_screen(screen)
+	await _check_invite_press()
 	await _check_opening_call(false)
 	await _check_opening_call(true)
 	await _check_manual_buttons()
@@ -83,6 +95,97 @@ func _ring(hud: CanvasLayer, c: Array) -> void:
 		a.invites[c[1]] = [c[2], c[2]]
 	a._show_ring()
 	a.free()
+
+
+## Every invite is whole: its words in both languages, its film, and what it pays from the mission's own numbers.
+func _check_invite_parts() -> void:
+	for row: Array in INVITES:
+		var p := InviteCard.of(row[0])
+		if p.is_empty():
+			problems.append("invite %s: no words or no film" % row[0])
+			continue
+		for w: Array in [p["head"], p["line"], p["go"][0]] + p["say"]:
+			if str(w[0]).strip_edges() == "" or str(w[1]).strip_edges() == "":
+				problems.append("invite %s: an empty line %s" % [row[0], w])
+		if (p["say"] as Array).is_empty() or not (p["say"] as Array).all(func(w: Array) -> bool: return ": " in str(w[0]) and ": " in str(w[1])):
+			problems.append("invite %s: each comment needs \"who: what\"" % row[0])
+		var a: Node = (row[1] as GDScript).new()
+		var w := Wallet.new()
+		w.persistent = false
+		a.wallet = w
+		var pay: Array = a._reward()
+		if pay.size() != 2 or str(pay[0]) == "" or str(pay[1]) == "" or "%" in str(pay[0]) + str(pay[1]):
+			problems.append("invite %s: no pay on it: %s" % [row[0], pay])
+		a.free()
+		w.free()
+
+
+## The invite of `row` as its activity would show it; the secret customer's with both of its start buttons.
+func _invite(hud: CanvasLayer, row: Array) -> void:
+	var p := InviteCard.of(row[0])
+	p["reward"] = ["do 380 zł · 4 min", "up to 380 zł · 4 min"]
+	p["tag"] = []
+	p["life"] = 22.0
+	if row[0] == "tajny":
+		p["go"] = [InviteCard.words("tajny_fly"), InviteCard.words("tajny_drive")]
+		p["reward"] = ["śmigłowiec + 120 zł · 5 min", "helicopter + 120 zł · 5 min"]
+		p["tag"] = ["★ HISTORIA · 1/6", "★ STORY · 1/6"]
+	hud.show_invite(p)
+
+
+## No text of the card leaves its box or runs into the next one, and every button is a full tap.
+func _invite_problems(hud: CanvasLayer) -> String:
+	var card: Control = hud._invite
+	var last := 0.0
+	for part: String in ["head", "gold", "line", "reward"]:
+		var l := card._labels[part] as Label
+		if not l.is_visible_in_tree() or l.text == "":
+			continue
+		if l.get_visible_line_count() < l.get_line_count():
+			return "%s is cut" % part
+		if l.position.y < last - 6.0 * hud.pt:
+			return "%s runs into the line above it (%.0f, %.0f)" % [part, l.position.y, last]
+		last = l.position.y + l.get_line_count() * float(l.get_line_height() + l.get_theme_constant("line_spacing"))
+	var row: HBoxContainer = card.buttons
+	if last > row.position.y + 6.0 * hud.pt:
+		return "the text runs into the buttons (%.0f, %.0f)" % [last, row.position.y]
+	if row.position.y + row.size.y > card.size.y or row.position.x + row.size.x > card.size.x:
+		return "the buttons leave the card"
+	for b: Button in row.get_children():
+		if b.size.x < Hud.TOUCH * hud.pt - 1.0 or b.size.y < Hud.TOUCH * hud.pt - 1.0:
+			return "button %s is too small: %s" % [b.text, b.size / hud.pt]
+		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		if words > b.size.x - 3.0 * hud.pt:
+			return "button %s cuts its word" % b.text
+	return ""
+
+
+## A finger already on its way takes nothing; then the first button starts, the × (last) turns it down.
+func _check_invite_press() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	await process_frame
+	var got: Array[int] = []
+	hud.card_pressed.connect(func(i: int) -> void: got.append(i))
+	for i in 3:
+		_invite(hud, INVITES[2])
+		await process_frame
+		await process_frame
+		var b := hud._invite.buttons.get_node("button%d" % i) as Button
+		got.clear()
+		hud._call_t = 0.0
+		b.pressed.emit()
+		if not got.is_empty():
+			problems.append("invite: a press in the first instant counted")
+		hud._frame(Hud.INVITE_GRACE + 0.05)
+		b.pressed.emit()
+		if got != [i]:
+			problems.append("invite: button %d pressed %s" % [i, got])
+		hud.hide_card()
+	hud.show_call("Gość|Guest", "Cześć", Color.WHITE)
+	if hud._invite_up or hud._invite.visible or not hud._call_box.visible:
+		problems.append("invite: a plain call after it still shows the invite")
+	hud.free()
 
 
 func _check_screen(screen: Vector2i) -> void:
@@ -108,7 +211,8 @@ func _check_screen(screen: Vector2i) -> void:
 		var status := n & 8 != 0
 		var talk := n & 16 != 0
 		var left := n & 32 != 0
-		for k in CALLS.size() + 2:
+		var first := CALLS.size() + 2
+		for k in first + INVITES.size():
 			hud.clear_all()
 			bubbles.clear()
 			hud.set_scheme(scheme)
@@ -118,7 +222,15 @@ func _check_screen(screen: Vector2i) -> void:
 			bubbles.chatter.clock += 100.0
 			if talk:
 				bubbles.say(Vector3(100, 300, 0), "Mati", "Pierwsza linia, całkiem długa, o imprezie na Smolnej.", "A long first line.")
-			if k < CALLS.size():
+			var invite := k >= first
+			Lang.set_code(Lang.EN if invite and (n + k) % 3 == 0 else Lang.PL)
+			var scale := Access.LARGE_TEXT if invite and (n + k) % 4 == 0 else 1.0
+			if scale != Access.text_scale:
+				Access.text_scale = scale
+				hud.apply_text_scale()
+			if invite:
+				_invite(hud, INVITES[k - first])
+			elif k < CALLS.size():
 				_ring(hud, CALLS[k])
 			elif k == CALLS.size():
 				hud.show_side_card("SZYMEK", OFFER, PackedStringArray(["PŁYNĘ!|I'M IN", "NIE DZIŚ|NOT TODAY"]), Color.RED, "Szymek", OFFER, false, "Szymek")
@@ -137,10 +249,14 @@ func _check_screen(screen: Vector2i) -> void:
 				continue
 			if not hud.safe_rect().grow(1.0).encloses(card.get_global_rect()):
 				problems.append("%s: %s is outside the safe area" % [at, card.get_global_rect()])
-			if k < CALLS.size():
+			if invite:
+				var wrong := _invite_problems(hud)
+				if wrong != "":
+					problems.append("%s: %s, %s" % [at, INVITES[k - first][0], wrong])
+			if k < CALLS.size() or invite:
 				if not status and not nitro and (not hud.forced().is_empty() or card.get_global_rect().intersects(hud.car_zone())):
 					problems.append("%s: the call covers something" % at)
-				if hud._call_clock.text != "21:06":
+				if not invite and hud._call_clock.text != "21:06":
 					problems.append("%s: the phone's clock says %s" % [at, hud._call_clock.text])
 			if status:
 				hud.hide_card()
@@ -148,6 +264,8 @@ func _check_screen(screen: Vector2i) -> void:
 					await process_frame
 				if not (hud._status as Control).visible:
 					problems.append("%s: the status line did not come back" % at)
+	Lang.set_code(Lang.PL)
+	Access.text_scale = 1.0
 	vp.queue_free()
 
 
@@ -297,7 +415,8 @@ func _check_manual_buttons() -> void:
 	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or not game.activities.inbox().is_empty():
 		problems.append("QUESTS CALL: the player ring stays actionable past the automatic timeout without a miss")
 	if tajny.phase == Tajny.Phase.RING:
-		var decline := hud._call_buttons.get_node("button1") as Button
+		var decline := hud._invite.buttons.get_node("button1") as Button
+		hud._frame(Hud.INVITE_GRACE + 0.05)
 		decline.pressed.emit()
 	if hud.messages.declines != 2 or tajny.declines != 0:
 		problems.append("QUESTS CALL: decline preserves the existing streak and refusal history")
@@ -319,22 +438,23 @@ func _check_manual_buttons() -> void:
 	await process_frame
 	tajny._process(0.25)
 	hud._frame(0.25)
-	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or not hud._ringing \
+	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or not hud._invite_up \
 			or not game.activities.inbox().is_empty() or game.wallet.keep.has(StoryArc.MISSED_KEY):
-		problems.append("STORY CALL BACK: show the ringing card and clear the matching miss on visibility")
+		problems.append("STORY CALL BACK: show his invite and clear the matching miss on visibility")
 	hud._frame(6.0)
 	tajny._process(Tajny.RING_LIFE + 1.0)
 	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or hud._ringing or not game.activities.inbox().is_empty():
 		problems.append("STORY CALL BACK: silence after 6 s with both buttons available and no ring-out")
 	if tajny.phase == Tajny.Phase.RING:
-		var answer := hud._call_buttons.get_node("button0") as Button
+		var answer := hud._invite.buttons.get_node("button0") as Button
+		var paid := game.wallet.zl
 		answer.pressed.emit()
-		if tajny.phase != Tajny.Phase.OFFER or not hud.card_is(tajny) or not tajny.before_accept.is_valid() or not jumps.is_empty():
-			problems.append("STORY CALL BACK: ANSWER leaves the chapter-time hook on the owned offer")
+		if tajny.phase == Tajny.Phase.RING or tajny.phase == Tajny.Phase.OFFER or game.wallet.zl != paid + Tajny.ADVANCE or tajny.before_accept.is_valid():
+			problems.append("STORY CALL BACK: one press takes the chapter and uses the chapter-time hook once")
 	else:
-		problems.append("STORY CALL BACK: ANSWER must be available before opening the offer")
+		problems.append("STORY CALL BACK: the start button must be there")
 	if hud.messages.declines != 2:
-		problems.append("STORY CALL BACK: answering preserves the existing streak")
+		problems.append("STORY CALL BACK: starting preserves the existing streak")
 	states += 2
 	tajny.free()
 	game.stories.free()

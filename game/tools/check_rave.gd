@@ -687,7 +687,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		_wallet.intro[StoryArc.DONE_KEY + id] = 1
 	c.tease_in = 0.3
 	_frames(0.6)
-	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "MATI" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
+	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "nie wpuszczają" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy() and not c.idle(), "a ringing phone is not busy, and not idle either")
 	_ok(not c.ring() and not c.tease() and not c.meet_in_person("smola"), "no second call, tease or meeting while it rings")
 	_frames(Rave.RING_LIFE + 0.5)
@@ -1004,8 +1004,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	# A call for Smoła by the story's button: pickup in amber, the gate's red once aboard.
 	_pos = Vector3.ZERO
 	_ok(c.ring("smola") and c.kind == "smola", "ring(smola) rings for Smoła")
-	_hud.press(0)
-	_ok(c.phase == Activity.Phase.OFFER and "Smołę" in _hud.body, "the offer is about Smoła")
+	_ok("bramce" in _hud.body and _hud.buttons == 2, "the invite is about Smoła's door: %s" % _hud.body)
 	_hud.press(0)
 	_nights += 1
 	_ok(_is(Rave.Stage.PICKUP) and c.target_colour() == Rave.PICK_COLOUR and b._colour == Rave.PICK_COLOUR, "JADĘ!: Mati waits in amber")

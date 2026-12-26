@@ -94,6 +94,11 @@ The pattern is `tools/pixel_scenes/smola.py` with its sheets in `art/smola/`; `d
 Small things (a ball, a badge, sparks, a sticker) are quicker in code: `Sprite` draws the line round them. Letters of 3 x 5 mix up M and N, K and H.
 `pack.py --fps=12` takes the pictures as they are saved; about 100 of them take 0.3 MB. Go on with step 4 from there.
 
+**A quest's invite** (invite_card.gd) is a film of about four seconds, 128 x 176, round and round: the mission's wide picture
+with a slow camera, then the best moments of its scenes. `unpack.gd` writes a packed scene back out as pictures and
+`invites.py` cuts the films from them. In a brief for the wide picture ask for "one continuous scene": "the subject in the middle
+third" makes Codex draw three upright panels with visible seams.
+
 ## 3b. Draw it from our 3D (the cow's film)
 
 ```zsh

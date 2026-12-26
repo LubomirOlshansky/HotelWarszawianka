@@ -860,16 +860,22 @@ func _call_card() -> Dictionary:
 			"buttons": PackedStringArray(["|".join(w("btn_answer")), "|".join(w("btn_later"))])}
 
 
+## He rings again after LATER: other words each time (story_quests.gd counts the calls); [] on the first call.
+func _asks_again() -> Array:
+	if call_origin != CallOrigin.RETRY:
+		return []
+	var state: Variant = wallet.keep.get(StoryArc.RERING_KEY + StoryArc.TAJNY_KEY)
+	if state is Dictionary and int(state.get("n", 0)) > 0:
+		return w("ring_last")
+	return [] if _unheard else w("ring_again")
+
+
 ## What the chapter earns stands on the call itself (first ten minutes review 2026-12-24: neither card said it).
 func _ring_hook(chapter: String) -> Array:
 	var hook := super._ring_hook(chapter)
-	if call_origin == CallOrigin.RETRY and chapter == StoryArc.TAJNY_KEY:
-		# He rings again after LATER: other words each time (story_quests.gd counts the calls).
-		var state: Variant = wallet.keep.get(StoryArc.RERING_KEY + chapter)
-		if state is Dictionary and int(state.get("n", 0)) > 0:
-			hook = w("ring_last")
-		elif not _unheard:
-			hook = w("ring_again")
+	var again := _asks_again() if chapter == StoryArc.TAJNY_KEY else []
+	if not again.is_empty():
+		hook = again
 	return StoryArc.prepend(hook, w("ring_heli")) if _earns_flight() else hook
 
 
@@ -914,6 +920,35 @@ func card_pressed(index: int) -> void:
 		super.card_pressed(0)
 		return
 	super.card_pressed(index)
+
+
+func _reward() -> Array:
+	var pay := InviteCard.words("tajny_heli" if _earns_flight() else "pays")
+	return [str(pay[0]) % PAY, str(pay[1]) % PAY]
+
+
+## His invite: FLY and DRIVE when he lends the helicopter, how far a job left in the middle got, and his own words when he
+## asks again after a no.
+func _poster() -> Dictionary:
+	var p := super._poster()
+	if p.is_empty():
+		return p
+	if intent != "replay" and saved > Saved.NONE and saved < Saved.DONE:
+		p["line"] = InviteCard.words("tajny_taken" if saved == Saved.TAKEN else "tajny_bought")
+		p["go"] = [InviteCard.words("go_on")]
+	else:
+		var again := _asks_again()
+		if not again.is_empty():
+			p["line"] = again
+	if lends_heli():
+		p["go"] = [InviteCard.words("tajny_fly"), InviteCard.words("tajny_drive")]
+	return p
+
+
+func _poster_taken(index: int) -> void:
+	if lends_heli():
+		_by_air = index == 0
+		_beat("offer", "fly" if _by_air else "drive")
 
 
 func _offer_card() -> Dictionary:

@@ -1957,7 +1957,7 @@ func _displaced_offer() -> void:
 	d.add(tajny)
 	d.add(other)
 	tajny.ring()
-	hud.press(0)
+	tajny.open_offer_now()
 	_expect(tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny), "slot: Kebabulo's offer is up")
 	other.ring()
 	_expect(tajny.idle() and hud.card_is(other), "slot: the new ring takes over Kebabulo's offer")
@@ -1976,7 +1976,7 @@ func _displaced_offer() -> void:
 	_expect(ringing, "slot: calling from STORY shows Kebabulo's ring card")
 	if ringing:
 		hud.press(0)
-	_expect(ringing and tajny.phase == Activity.Phase.OFFER, "slot: ANSWER opens Kebabulo's offer")
+	_expect(ringing and tajny.wallet.zl == Tajny.ADVANCE and not hud.card_is(tajny), "slot: one press on his invite takes the chapter, no second card")
 	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()

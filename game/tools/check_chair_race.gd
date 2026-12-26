@@ -2627,12 +2627,9 @@ func _story(world: Node3D, hud: Node, car: Node3D) -> void:
 		_fail("KS: the questline def %s" % [d])
 	if QuestBook.StoryArc.number(ChairRace.STORY_ID) != 4:
 		_fail("KS: the chair race is chapter %d of the story, want 4" % QuestBook.StoryArc.number(ChairRace.STORY_ID))
-	# The call, the offer, the drive.
+	# The invite, the drive.
 	if not v.ring() or v.phase != v.Phase.RING:
 		_fail("KS: Aga's call did not ring")
-	v.card_pressed(0)
-	if v.phase != v.Phase.OFFER:
-		_fail("KS: the call answered gave no offer (phase %d)" % v.phase)
 	v.card_pressed(0)
 	if v.phase != v.Phase.RUN or not v._drive or v.run_story != ChairRace.STORY_ID or not hud.visible or not drawn[0] \
 			or not v.has_target() or not v.takes_abort():

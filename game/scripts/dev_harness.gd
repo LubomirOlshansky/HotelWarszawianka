@@ -683,7 +683,7 @@ func _opening_road_frame(dt: float) -> void:
 			_opening_fail("ring presented below a HUD speed of 50 km/h")
 			return
 		m.hud.press_card(0)
-		if m.tajny.phase != Activity.Phase.OFFER:
+		if m.tajny.phase != Activity.Phase.RUN:
 			_opening_fail("the visible Kebabulo ring could not be answered")
 			return
 		_opening_leg = OpeningLeg.DONE
