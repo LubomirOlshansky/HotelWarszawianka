@@ -59,6 +59,8 @@ const BUDGET := {
 	"kp_obozna": 5500,  # 2026-12-26: the two tile ridges, arcade and dressed square bays.
 	"kp_sewerynow_tall": 2000,  # 2026-12-26: stepped party walls, roof pieces and plant.
 	"kopernika_block": 2000,  # 2026-12-26: six floors, north balconies and sheet roof.
+	"zamoyski": 5700,  # 2026-12-26: sheet hips, skylights, portals and the flat south range.
+	"kp_nowy_swiat_69": 2100,  # 2026-12-26: two dormer rows and dressed openings. Row total: 7800.
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,

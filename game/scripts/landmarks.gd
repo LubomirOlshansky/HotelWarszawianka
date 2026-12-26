@@ -2407,6 +2407,7 @@ const PARTS: Array[String] = [
 	"first_route",
 	"powstancow",
 	"kp_obozna",
+	"kp_zamoyski",
 	"kladka_west",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2779,6 +2780,7 @@ func _find_sites() -> void:
 	_run(&"_find_muzeum", [])
 	_run(&"_find_mdm", [])
 	_run(&"_find_mdm_wyzwolenia", [])
+	_run(&"_find_zamoyski", [])
 	_run(&"_find_skins", [])
 	_run(&"_find_staszic", [])
 	_run(&"_find_vizja_park", [])
@@ -3376,6 +3378,7 @@ func _find_sites() -> void:
 	_run(&"_find_mokotowska", [])
 	_run(&"_find_the_nest", [])
 	_run(&"_find_smolna23", [])
+	_run(&"_find_kp_nowy_swiat_69", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_karowa_yard", [])
@@ -4648,6 +4651,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_orly", [s])
 			"hotel_warszawa":
 				_run(&"_build_hotel_warszawa", [s])
+			"zamoyski":
+				_run(&"_build_zamoyski", [s])
+			"kp_nowy_swiat_69":
+				_run(&"_build_kp_nowy_swiat_69", [s])
 			"cedet":
 				_run(&"_build_cedet", [s])
 			"polin":

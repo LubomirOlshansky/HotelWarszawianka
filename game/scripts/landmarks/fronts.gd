@@ -222,7 +222,7 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 		if q.size() < 3:
 			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
-				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] \
+				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK, ZAMOYSKI_BLOCK] \
 				or str(d["id"]) in JZ_BLOCKS:
 			continue
 		var key := "blk_" + str(d["id"])
