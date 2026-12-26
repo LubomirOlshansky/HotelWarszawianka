@@ -1566,6 +1566,24 @@ const INFO := {
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"dunaj_waski": ["Kamienice Wąskiego Dunaju",
+			"Portale i lukarny przy drodze od Rynku do murów.",
+			"Portals and dormers between the Market Square and the walls."],
+	"dunaj_szeroki": ["Kamienice Szerokiego Dunaju",
+			"Ceglane fasady i malowane tynki po obu stronach placu.",
+			"Brick-red fronts and painted plaster on both sides of the square."],
+	"nowomiejska_zachod": ["Nowomiejska, pierzeja zachodnia",
+			"Jasne nadbudówki nad dachami w drodze do Barbakanu.",
+			"Pale raised storeys along the way to the Barbican."],
+	"nowomiejska_wschod": ["Nowomiejska, pierzeja wschodnia",
+			"Kamienice przy Nowomiejskiej i zaułki za ich dachami.",
+			"The Nowomiejska houses and the lanes behind their roofs."],
+	"krzywe_kolo": ["Kamienice Krzywego Koła",
+			"Malowane fryzy, wysokie dachy i bramy na zakręcie.",
+			"Painted friezes, tall roofs and gates around the bend."],
+	"rycerska": ["Kamienice Rycerskiej",
+			"Wąskie domy stojące wzdłuż staromiejskich murów.",
+			"Narrow houses along the Old Town walls."],
 	"piwna_zapiecek": ["Kamienice Piwnej i Piekarskiej",
 			"Od Zapiecka po zakręt Piekarskiej.",
 			"From Zapiecek to the bend in Piekarska."],
@@ -3687,6 +3705,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
 			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
+			"dunaj_waski", "dunaj_szeroki", "nowomiejska_zachod", "nowomiejska_wschod", "krzywe_kolo", "rycerska",\
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
 			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
 			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
