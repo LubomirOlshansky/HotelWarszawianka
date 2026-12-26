@@ -784,14 +784,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(417.97, -1918.65)]:
 		if marks.replaces(at):
 			problems.append("Praga row 44: the neighbouring LoD2 run at %s would be dropped" % at)
-	# Finlandzka 10 takes the office, the low wings and stair run. Finlandzka 12 and the flats stay.
+	# Finlandzka 10 takes the office, the low wings and stair run. Finlandzka 12 and the flats are not its own (street set rondo_waszyngtona has them).
 	for at: Vector2 in [Vector2(1808.64, -339.23), Vector2(1822.21, -339.81),
 			Vector2(1794.69, -338.57), Vector2(1808.62, -347.01)]:
 		if not marks.replaces(at):
 			problems.append("pracownia_sztuk: the LoD2 run at %s would stay" % at)
 	for at: Vector2 in [Vector2(1802.83, -358.52), Vector2(1850.43, -344.92),
 			Vector2(1801.96, -311.70), Vector2(1845.25, -299.33), Vector2(1836.57, -341.72)]:
-		if marks.replaces(at):
+		if _host_at(marks, at, {}).get("key") == "pracownia_sztuk":
 			problems.append("pracownia_sztuk: the neighbour at %s would be dropped" % at)
 	# Kłopotowskiego 1/3 replaces the old Water Chamber's run, inside three separate housing slabs.
 	if not marks.replaces(Vector2(259.59, -1648.17)):
@@ -3299,6 +3299,7 @@ const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
 		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
+		"sf_saska_ne_10618 sf_saska_ne_657",  # the low annexe fills a notch of the tall block
 		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
 
 
