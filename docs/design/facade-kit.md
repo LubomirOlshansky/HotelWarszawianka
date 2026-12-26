@@ -61,7 +61,7 @@ the spec.
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
-| `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` | rectangular upstand with a shaded inner face and a horizontal coping above the caller's recessed deck | 24 |
+| `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` or `kit_roof_parapet_ring(outer, inner, base_y, deck_y, top_y, stone, coping, matched := false)` | upstand with a shaded inner face and a horizontal coping above the caller's recessed deck. The coping is clipped to the inner ring, or stripped between matching corners when `matched` is set | 6 per edge for rectangles, by triangulation for shaped roofs |
 
 ### Verticals
 
@@ -139,7 +139,8 @@ hood, an arched head).
 | `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass, recess_shade := 0.42)` | a shaded opening with a glazed door lit by chance and a 1 m parapet across the front. Set `recess_shade` to deepen the shadow behind the parapet | 10 |
 | `kit_deep_loggia(u0, u1, y0, y1, front, back, recess, frame, glass, pane)` | a real hole: the cheeks, back wall and a glazed door-window of a recess whose opening, floor and ceiling the caller draws; only where the dark gaps are the building's look from above (Karowa 18a) | 10 |
-| `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, closed_mode := M_PAVILION + 0.96875)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The list of absolute Y cuts fixes each transom height. Use `closed_mode` to choose the existing material code for cells outside the lit selection | 2 for the backing, 2 per pane |
+| `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, all_lit := false, closed_mode := M_PAVILION + 0.96875, pane_gap := 0.025)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The absolute Y cuts set the transom heights. Use `closed_mode` for cells outside the lit selection. Set `pane_gap` to control the separation from the frame | 2 for the backing, 2 per pane |
+| `kit_grid_skin(u0, u1, y0, y1, bays, rows, crown, glass, top)` | Office tower skin with a measured bay count, regular rows and one taller top row. Set `crown` to zero for regular rows to the top. The existing silver grid and office glazing schedule run in the shared building material | 2 plus 2 for a taller top row |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
 thirds up: the pre-war and post-war casement); `TEE` (a transom with a mullion under it); `THIRDS`

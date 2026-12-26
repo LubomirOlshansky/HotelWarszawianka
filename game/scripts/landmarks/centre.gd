@@ -4520,7 +4520,7 @@ func _sunk_canopy(sk: Dictionary) -> void:
 ## a shadowed seam that is glazed only in a few long ribbon runs, the lower box floating on a
 ## glazed ground floor behind deep white piers, a few large deliberate windows set into the white
 ## (the deep city-room cut-out on Marszałkowska, the wide window and the tall entrance cut towards
-## the Palace), a glass grid over the flat roof. Its plan frame: u along the long side (north end,
+## the Palace), glass fields and service lanes across the flat roof. Its plan frame: u along the long side (north end,
 ## Świętokrzyska, at u < 0), +v towards the Palace, -v Marszałkowska.
 const MSN := Vector2(-1022.4, 100.15)
 const MSN_AXIS := Vector2(0.3445, 0.9388)
@@ -4537,32 +4537,40 @@ const MSN_FINS_EAST := [-50.4, -39.4, -26.4, -18.4, -10.4, 0.4, 7.4, 15.3, 26.4,
 const MSN_FINS_WEST := [-50.4, -39.5, -32.5, -26.5, -18.5, -10.6, 0.4, 7.3, 15.2, 26.2, 33.7, 40.7, 50.3]
 ## The ends' fins, turned along u: [u, v].
 const MSN_FINS_END := [[-49.4, 3.95], [-49.4, -8.5], [49.4, 6.3], [49.4, -8.55]]
-## The roof (ortho.jpg, checked 2026-11-01 and 2026-11-26): one gridded glass field inside a white
-## edge MSN_SKY_EDGE wide, two small square light wells [u, v, half side], the fans' housing.
-const MSN_SKY_EDGE := 2.2
-const MSN_WELLS := [Vector3(5.0, 4.9, 4.0), Vector3(31.5, -0.6, 3.5)]
-const MSN_FANS := [-12.5, 1.8, 1.5, 3.0, 1.2]  # u, v, half sizes, height
-## The openings, spec section 3: [face, along0, along1, y0, y1, depth, part]. face: "-v"
+## Finished roof from the GUGiK ortho. Pale service lanes run between banks of glass.
+## Rect2 is [u0, v0, length, width]. The two dark light wells are [u, v, half side].
+const MSN_ROOF_PANELS := [
+	Rect2(-50.0, -5.5, 21.5, 23.0),
+	Rect2(-43.5, -17.8, 15.3, 11.2),
+	Rect2(-27.0, 7.1, 18.5, 10.5),
+	Rect2(-24.5, -17.8, 15.0, 16.1),
+	Rect2(18.0, 5.5, 15.8, 12.3),
+	Rect2(35.1, 5.5, 15.0, 12.3),
+	Rect2(17.7, -17.8, 8.1, 14.6),
+	Rect2(27.1, -17.8, 15.2, 14.6),
+]
+const MSN_WELLS := [Vector3(5.0, 5.3, 4.0), Vector3(31.5, 0.7, 3.4)]
+## The openings, spec section 3: [face, along0, along1, y0, y1, depth, part, bays]. Face: "-v"
 ## Marszałkowska, "+v" Plac Defilad, "+u" the south end, "-u" the north end; part "up" for the
 ## upper box's wall, "low" for the lower box's (0.4 m further in). along is u on the long faces,
 ## v on the ends. Every window is set into the wall (deep reveals: the building's look).
 const MSN_OPENINGS := [
-	["-v", -4.2, 9.8, 15.7, 20.9, 3.0, "up"],      # loggia: the city room on Marszałkowska
-	["-v", -33.4, -30.3, 15.5, 19.5, 0.4, "up"],   # win_mn
-	["-v", -7.7, -0.3, 6.8, 9.7, 0.4, "low"],      # low_mc
-	["-v", 16.0, 23.4, 6.8, 9.7, 0.4, "low"],      # low_ms
-	["-v", -32.4, -30.3, 6.8, 9.0, 0.4, "low"],    # low_mn
-	["+v", -9.0, 9.0, 15.2, 20.8, 0.4, "up"],      # w1: the wide window towards the Palace
-	["+v", 14.0, 23.0, 3.5, 10.5, 3.0, "low"],     # entry: the tall entrance cut
-	["+v", -9.0, 3.0, 6.8, 9.7, 0.4, "low"],       # low_pc
-	["+v", -27.0, -24.5, 7.3, 9.5, 0.4, "low"],    # low_pn
-	["+u", -7.5, -1.5, 15.3, 20.5, 0.4, "up"],     # win_s
-	["+u", -3.3, -1.5, 6.3, 10.4, 0.4, "low"],     # low_s
-	["-u", -15.0, -9.0, 15.6, 22.0, 0.4, "up"],    # w4 (F's night photo)
-	["-u", -14.0, -11.5, 6.8, 9.3, 0.4, "low"],    # w5 (F's night photo)
+	["-v", -4.2, 9.8, 15.7, 20.9, 3.0, "up", 6],      # loggia: the city room on Marszałkowska
+	["-v", -33.4, -30.3, 15.5, 19.5, 0.4, "up", 2],   # win_mn
+	["-v", -7.7, -0.3, 6.8, 9.7, 0.4, "low", 3],      # low_mc
+	["-v", 16.0, 23.4, 6.8, 9.7, 0.4, "low", 3],      # low_ms
+	["-v", -32.4, -30.3, 6.8, 9.0, 0.4, "low", 1],    # low_mn
+	["+v", -9.0, 9.0, 15.2, 20.8, 0.4, "up", 7],      # w1: the wide window towards the Palace
+	["+v", 14.0, 23.0, 3.5, 10.5, 3.0, "low", 4],     # entry: the tall entrance cut
+	["+v", -9.0, 3.0, 6.8, 9.7, 0.4, "low", 5],       # low_pc
+	["+v", -27.0, -24.5, 7.3, 9.5, 0.4, "low", 1],    # low_pn
+	["+u", -7.5, -1.5, 15.3, 20.5, 0.4, "up", 4],     # win_s
+	["+u", -3.3, -1.5, 6.3, 10.4, 0.4, "low", 1],     # low_s
+	["-u", -15.0, -9.0, 15.6, 22.0, 0.4, "up", 0],    # w4 (F's night photo)
+	["-u", -14.0, -11.5, 6.8, 9.3, 0.4, "low", 0],    # w5 (F's night photo)
 ]
-## The ribbon windows in the seam: [face, u0, u1] (spec rib_*), 14.1 to 14.9 m.
-const MSN_RIBBONS := [["-v", 18.0, 51.0], ["-v", -45.5, -0.5], ["+v", -43.0, -31.0], ["+v", 20.0, 49.0]]
+## The ribbon windows in the seam: [face, u0, u1, bays], 12.6 to 13.5 m.
+const MSN_RIBBONS := [["-v", 18.0, 51.0, 10], ["-v", -45.5, -0.5, 14], ["+v", -43.0, -31.0, 4], ["+v", 20.0, 49.0, 9]]
 ## The south end's east part stands proud and higher (3.jpg, 4.jpg): u0, u1, v0, v1, top.
 const MSN_PANEL := [51.85, 52.25, -19.9, -7.9, 27.4]
 ## The roofline steps (3.jpg, 4.jpg; F's dusk photo shows the Marszałkowska edge flat): the south part of the box stands
@@ -4584,9 +4592,11 @@ const MSN_ROOF := Color("#d9d8d2")
 const MSN_LOBBY := Color("#a9c3cd")
 const MSN_RIBBON := Color("#526872")
 const MSN_WINDOW := Color("#8fa9b6")
-const MSN_SKY_GLASS := Color("#cfd8dc")
-const MSN_SKYLIGHT := Color("#7d97a2")  # the two light wells: darker glazing (ortho.jpg)
-const MSN_FAN := Color("#9a9d9e")
+const MSN_SKY_GLASS := Color("#b8c7cb")
+const MSN_SKYLIGHT := Color("#4d7387")
+const MSN_FRAME := Color("#4f5e61")
+
+
 func _find_msn() -> void:
 	var outline := _landmark("Muzeum Sztuki Nowoczesnej")
 	if outline.size() < 3:
@@ -4612,12 +4622,12 @@ func _build_msn(_site: Dictionary) -> void:
 	# The openings first, so the box walls drawn after them are cut round them.
 	for o: Array in MSN_OPENINGS:
 		var inset := MSN_LOWER_IN if o[6] == "low" else 0.0
-		_msn_recess(o[0], inset, o[1], o[2], g + o[3], g + o[4], o[5])
-	_mode = M_PAVILION
+		_msn_recess(o[0], inset, o[1], o[2], g + o[3], g + o[4], o[5], o[7])
 	for r: Array in MSN_RIBBONS:
 		var s := -1.0 if r[0] == "-v" else 1.0
-		var hv := MSN_HV - MSN_SEAM_IN
-		_wall(_w(r[1], s * hv), _w(r[2], s * hv), g + MSN_SEAM.x + 0.1, g + MSN_SEAM.y - 0.1, _b * s, MSN_RIBBON)
+		var v := s * (MSN_HV - MSN_SEAM_IN)
+		_msn_glazing(_w(r[1], v), _w(r[2], v), _b * s,
+				g + MSN_SEAM.x + 0.1, g + MSN_SEAM.y - 0.1, r[3], MSN_RIBBON, 0.03)
 	# corner: the full-height block standing out at the north-west corner (OSM's part at
 	# (-1062, 54), closed up to the box), solid to the ground, a glazed top a metre under the roof.
 	var corner := PackedVector2Array([_w(MSN_CORNER_U, MSN_CORNER_V.x), _w(-MSN_HU, MSN_CORNER_V.x),
@@ -4651,28 +4661,45 @@ func _build_msn(_site: Dictionary) -> void:
 	# panel: the south end's proud, higher east part.
 	_prism(_lpoly([[MSN_PANEL[0], MSN_PANEL[2]], [MSN_PANEL[1], MSN_PANEL[2]], [MSN_PANEL[1], MSN_PANEL[3]],
 			[MSN_PANEL[0], MSN_PANEL[3]]]), g + MSN_SEAM.y, g + MSN_PANEL[4], MSN_WHITE, MSN_ROOF, MSN_LIT, M_STONE)
-	# sky: the glass field over the top galleries, lit from inside at night, round the wells;
-	# drawn first so the stone roof after it keeps only the white edge.
-	var wells: Array = []
-	for w: Vector3 in MSN_WELLS:
-		wells.append(_rect(w.x, w.y, w.z, w.z))
-	_mode = MSN_ROOF_GLASS
-	_cap_holes(_rect(0.0, 0.0, MSN_HU - MSN_SKY_EDGE, MSN_HV - MSN_SKY_EDGE), wells, g + MSN_H, MSN_SKY_GLASS)
-	_mode = M_STONE
-	_cap_holes(box, wells, g + MSN_H, MSN_ROOF)
-	# wells: the two light wells, glazed flush with the roof, darker than the grid round them.
-	_mode = MSN_WELL_GLASS
-	for well: PackedVector2Array in wells:
-		_cap(well, g + MSN_H, MSN_SKYLIGHT)
-	_mode = M_STONE
+	_msn_roof(box, g + MSN_H)
 	# upstands: the roofline's step up over the south part.
 	for r: Array in MSN_UPSTANDS:
 		_prism(_lpoly([[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]]), g + MSN_H, g + MSN_STEP, MSN_WHITE, MSN_ROOF,
 				MSN_LIT, M_STONE)
-	# fans: the plant's housing on the roof.
-	_prism(_rect(MSN_FANS[0], MSN_FANS[1], MSN_FANS[2], MSN_FANS[3]), g + MSN_H, g + MSN_H + MSN_FANS[4], MSN_FAN,
-			MSN_FAN.darkened(0.2), M_STONE, M_STONE)
 	_collide(box)
+
+
+## The pale deck is continuous under the separate skylight banks and the two darker wells.
+func _msn_roof(box: PackedVector2Array, y: float) -> void:
+	_mode = M_STONE
+	_cap(box, y, MSN_ROOF)
+	_mode = MSN_ROOF_GLASS
+	for panel: Rect2 in MSN_ROOF_PANELS:
+		_cap(_lrect(panel), y + 0.06, MSN_SKY_GLASS)
+	for well: Vector3 in MSN_WELLS:
+		_prism(_rect(well.x, well.y, well.z, well.z), y, y + 0.30, PAL_ALUMINIUM,
+				PAL_ALUMINIUM, M_STONE, M_STONE)
+		_mode = MSN_WELL_GLASS
+		_cap(_rect(well.x, well.y, well.z - 0.32, well.z - 0.32), y + 0.36, MSN_SKYLIGHT)
+	_mode = M_STONE
+	_lbox(-12.2, 2.2, 3.1, 1.65, y, y + 0.75, PAL_ROOF_PALE)
+	for u: float in [-13.7, -10.7]:
+		var centre := _w(u, 2.2)
+		_prism(_circle(centre, 1.15, 8), y + 0.75, y + 1.02,
+				PAL_ALUMINIUM, PAL_DARK_STEEL, M_STONE, M_STONE)
+	_lbox(-12.2, 4.8, 2.8, 0.85, y, y + 0.48, PAL_ALUMINIUM)
+
+
+## Fit the kit to each opening's back plane, then restore the museum's plan frame.
+func _msn_glazing(a: Vector2, b: Vector2, out: Vector2, y0: float, y1: float,
+		bays: int, glass: Color, proud: float) -> void:
+	var width := kit_front_out(a, b, out)
+	kit_face(proud)
+	kit_curtain_grid(0.0, width, [y0, y1], bays, glass, MSN_FRAME,
+			[], M_PAVILION, 0.25, 0.25, true, M_PAVILION, 0.03)
+	_o = MSN
+	_a = MSN_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
 
 
 ## One window or cut set `depth` into a face of the museum (spec section 3): the opening goes into
@@ -4680,7 +4707,8 @@ func _build_msn(_site: Dictionary) -> void:
 ## (lit warm at night), the two reveals, the sill and the head. `inset` is how far the face itself
 ## sits in from the outline (the lower box: 0.4 m). On the long faces s0..s1 run along u, on the
 ## ends along v.
-func _msn_recess(face: String, inset: float, s0: float, s1: float, y0: float, y1: float, depth: float) -> void:
+func _msn_recess(face: String, inset: float, s0: float, s1: float, y0: float, y1: float,
+		depth: float, bays: int) -> void:
 	var sg := -1.0 if face.begins_with("-") else 1.0
 	var on_u := face.ends_with("u")
 	var plane := sg * ((MSN_HU if on_u else MSN_HV) - inset)
@@ -4693,8 +4721,11 @@ func _msn_recess(face: String, inset: float, s0: float, s1: float, y0: float, y1
 	var i0: Vector2 = at.call(s0, depth)
 	var i1: Vector2 = at.call(s1, depth)
 	_walls.append(PackedFloat32Array([o0.x, o0.y, o1.x, o1.y, y0, y1, n.x, n.y]))
-	_mode = M_PAVILION
-	_wall(i0, i1, y0, y1, n, MSN_WINDOW)
+	if bays > 0:
+		_msn_glazing(i0, i1, n, y0, y1, bays, MSN_WINDOW, -0.03)
+	else:
+		_mode = M_PAVILION
+		_wall(i0, i1, y0, y1, n, MSN_WINDOW)
 	_mode = M_STONE
 	_wall(o0, i0, y0, y1, along, MSN_WHITE.darkened(0.1))
 	_wall(i1, o1, y0, y1, -along, MSN_WHITE.darkened(0.18))

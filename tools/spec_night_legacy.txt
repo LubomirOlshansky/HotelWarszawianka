@@ -100,7 +100,6 @@ misjonarze_tyl.md
 moderna.md
 mostowski.md
 mpw.md
-msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
