@@ -22,6 +22,9 @@ const Traffic := preload("res://scripts/traffic.gd")
 
 const DT := 1.0 / 60.0
 const HARDEST := 4.0
+## A town car's length, and how far it may move sideways or along when the traffic takes it over (m).
+const CAR_LONG := 4.4
+const JOIN_JUMP := 0.3
 ## The test street's driveway: from the south onto the eastbound lane, 3.25 m wide.
 const ROW := {"e": 0, "l": 0, "s": 607.0, "a": 599.0, "stop": 19.4, "n": 29.82,
 		"v": [600.0, 27.0, 0.0, 600.0, 1.6, 6.0, 607.0, 1.6, 0.0]}
@@ -67,6 +70,7 @@ func _check_list(map: Node3D) -> int:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var g := LaneGraph.new(data["graph"], map)
 	var rows: Array = (JSON.parse_string(FileAccess.get_file_as_string(ParkingMoves.DATA)) as Dictionary)["moves"]
+	var worst := 0.0
 	_want(rows.size() > 300, "only %d places in the list" % rows.size())
 	for row: Dictionary in rows:
 		var e := int(row["e"])
@@ -90,7 +94,15 @@ func _check_list(map: Node3D) -> int:
 			print(at, " lane ", lane, " end ", end, " s ", s, " len ", g.e_len[e], " p0 ", g.point_at(e, 0.0), " off ", g.lane_offset(e, 0))
 		_want(lane.distance_to(Vector2(end.x, end.y)) < 0.35, "%s ends %.2f m off its lane" % [at, lane.distance_to(Vector2(end.x, end.y))])
 		_want(absf(angle_difference(end.z, atan2(-dir.x, -dir.y))) < 0.2, at + " ends across its lane")
+		# The car's middle where the path leaves it, against where the traffic puts it (`_hand_over`).
+		var ahead := CAR_LONG * 0.5 - ParkingMoves.TAIL
+		var left := Vector2(end.x - sin(end.z) * ahead, end.y - cos(end.z) * ahead)
+		var taken := g.point_at(e, s + ahead, g.lane_offset(e, int(row["l"])))
+		worst = maxf(worst, left.distance_to(taken))
+		_want(left.distance_to(taken) < JOIN_JUMP, "%s: the car jumps %.2f m when it joins the traffic" % [at, left.distance_to(taken)])
 		_want(float(row["stop"]) > 4.0 and float(row["stop"]) < float(row["n"]) - 5.0, at + " has no room to wait")
+	if verbose:
+		print("the largest jump on joining: %.2f m" % worst)
 	return rows.size()
 
 
@@ -293,12 +305,36 @@ func _blocked(map: Node3D) -> String:
 	_want(touched == 0, "turning out it drove into the player (%d frames)" % touched)
 	traffic.bumped_driver.emit(m.d)
 	_want(m.v == 0.0 and moves.touches == 1, "a touch does not stop it")
+	_tick(bits)
+	_want(m.d.v == 0.0, "stopped by a touch, its driver still says %.1f m/s" % m.d.v)
 	traffic.player_pos = Vector3(-500.0, 0.0, 0.0)
 	for k in int(10.0 / DT):
 		_tick(bits)
 	_want(moves.gone == 1, "it stayed in the lane after the way was free")
 	_end(bits, "a blocked way")
+	_touched_moving(map)
 	return "stops for the player"
+
+
+## Touched while it turns out: the speed on its driver is the speed it really moves at, before and after
+## (the cars behind and the contact with the player's car read it, not the mover's own).
+func _touched_moving(map: Node3D) -> void:
+	var bits := _street(map)
+	var moves: ParkingMoves = bits[3]
+	var m: ParkingMoves.Mover = moves.movers[0]
+	var t := 0.0
+	while t < 40.0 and (m.stage != ParkingMoves.Stage.GO or m.v < 3.0):
+		_tick(bits)
+		t += DT
+	_want(m.v >= 3.0, "it never drove out to be touched")
+	for k in 40:
+		if k == 10:
+			bits[1].bumped_driver.emit(m.d)
+		var from := m.d.pos
+		_tick(bits)
+		var went := m.d.pos.distance_to(from) / DT
+		_want(absf(m.d.v - went) < 0.6, "%s the touch it moves at %.1f m/s and its driver says %.1f" % ["after" if k >= 10 else "before", went, m.d.v])
+	_end(bits, "a touch while it turns out")
 
 
 ## It stands across the footway for 20 s: the walker stops short of it, and goes on once it has gone.

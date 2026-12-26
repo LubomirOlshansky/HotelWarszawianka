@@ -21,7 +21,7 @@ const RouteAhead := preload("res://scripts/route_ahead.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 
 const DATA := "res://data/parking_moves.json"
-## The switch: false ships the game without them (over +0.10 ms on the A56, or F's word).
+## The switch: false ships the game without them (over +0.25 ms of scripts on the A56, or F's word).
 const ON := true
 const MOVERS := 2
 const TICK := 0.5
@@ -425,7 +425,8 @@ func _roll(m: Mover, dt: float, to: float, top: float) -> void:
 	else:
 		m.v = minf(m.v + PULL * dt, want)
 	m.d.brake_lamp = m.blocked or m.hold > 0.0 or m.v >= want and want < top
-	if m.v > 0.0:
+	# Also once when it has just stopped: whoever follows or touches it reads the speed on the driver.
+	if m.v > 0.0 or m.d.v > 0.0:
 		m.at = minf(m.at + m.v * dt, to)
 		_put(m)
 
