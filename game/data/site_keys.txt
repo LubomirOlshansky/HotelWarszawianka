@@ -401,6 +401,10 @@ burke
 bursa_6
 bursa_salezjanska
 buw
+canaletta_n
+canaletta_pavilion
+canaletta_se
+canaletta_sw
 carpathia
 cedet
 central
@@ -1387,6 +1391,7 @@ schodki_wisla
 sejm
 sejm_fr_front_wing
 senator
+senatorska_corner
 sf_dobra_12663
 sf_dobra_12814
 sf_dobra_1345

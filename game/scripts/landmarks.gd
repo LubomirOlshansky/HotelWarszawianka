@@ -2373,6 +2373,7 @@ const PARTS: Array[String] = [
 	"sad_najwyzszy",
 	"teatr_wielki",
 	"wierzbowa",
+	"canaletta",
 	"plac",
 	"powisle",
 	"powisle2",
@@ -3467,6 +3468,7 @@ func _find_sites() -> void:
 	_run(&"_find_jerozolimskie", [])
 	# Quiet houses that replace photo fronts: before the fronts they replace.
 	_run(&"_find_niecala_west", [])
+	_run(&"_find_canaletta", [])
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
 	_run(&"_find_aleje42", [])
@@ -4687,6 +4689,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_niecala7", [s])
 			"niecala_wieza":
 				_run(&"_build_niecala_wieza", [s])
+			"canaletta_sw", "canaletta_se", "canaletta_n":
+				_run(&"_build_canaletta_tower", [s])
+			"senatorska_corner":
+				_run(&"_build_senatorska_corner", [s])
+			"canaletta_pavilion":
+				_run(&"_build_canaletta_pavilion", [s])
 			"moliera8":
 				_run(&"_build_moliera8", [s])
 			"niecala_park":

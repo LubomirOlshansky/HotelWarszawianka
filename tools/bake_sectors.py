@@ -553,6 +553,11 @@ SITE_AREAS = [
     (-1068.0, -927.0, -1067.0, -925.0),     # Niecała 8, north tower of niecala_wieza
     (-1080.0, -918.0, -1078.0, -916.0),     # Niecała 10, middle house of niecala_wieza
     (-1086.0, -904.0, -1084.0, -902.0),     # Niecała 12, south tower of niecala_wieza
+    (-1164.0, -1170.0, -1162.0, -1168.0),   # canaletta_sw, tower block on Senatorska
+    (-1098.0, -1148.0, -1096.0, -1146.0),   # canaletta_se
+    (-1092.0, -1205.0, -1090.0, -1203.0),   # canaletta_n
+    (-1108.0, -1114.0, -1106.0, -1112.0),   # senatorska_corner, the white corner house
+    (-1143.0, -1147.0, -1141.0, -1145.0),   # canaletta_pavilion
     (-857.0, -1182.0, -855.0, -1180.0),     # moliera8: slab only, clear of the Senatorska neighbour
     (-1071.0, -861.0, -1068.0, -858.0),     # Niecała 9 (niecala_park)
     (-1141.0, -899.0, -1139.0, -897.0),     # niecala_szkola: L-shaped main building

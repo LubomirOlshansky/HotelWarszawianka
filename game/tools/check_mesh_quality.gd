@@ -243,6 +243,8 @@ const BUDGET := {
 	"swietojerska_9": 4700,  # 2026-12-23 (docs/landmarks/specs/swietojerska_9.md)
 	"krasinski": 1810,
 	"sad_najwyzszy": 8000,
+	"canaletta_sw": 3000, "canaletta_se": 3000, "canaletta_n": 3000,  # 41 m towers, eight balcony stacks each (docs/landmarks/specs/canaletta_*.md)
+	"senatorska_corner": 3000, "canaletta_pavilion": 700,
 	"moliera2": 3000,
 	"trebacka4": 3000,
 	"kozia_yard": 2000,
