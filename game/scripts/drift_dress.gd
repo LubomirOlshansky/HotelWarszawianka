@@ -20,6 +20,11 @@ const ARROW_Y := 0.017
 const ARROW_FROM := 10.5
 const ARROW_STEP := 5.0
 const ARROW := Color("#ffc928")
+## Where a second lap's line is yellow the arrows are white: yellow means "next time round" there.
+const ARROW_FIRST := Color("#f1ede4")
+## A bridge over Wisła: a flat band across the river, this wide (m), where its bend begins.
+const BRIDGE_W := 5.0
+const BRIDGE := Color("#8f8a80")
 const ARROW_W := 1.7
 ## A solid arrowhead's half length along the road (m): long, because the camera behind the car sees it squashed.
 const ARROW_L := 1.9
@@ -66,7 +71,21 @@ static func paint(st: SurfaceTool, ln: RefCounted, glow: float) -> void:
 		_band(st, ln, -half, half, ROAD_Y, body, glow)
 		_band(st, ln, half, half + EDGE_W, ROAD_Y - 0.003, edge, glow * 2.0)
 		_band(st, ln, -half - EDGE_W, -half, ROAD_Y - 0.003, edge, glow * 2.0)
+	for m: Array in ln.marks:
+		var s := float(ln.segments[int(m[0])]["s0"])
+		var half := float(ln.road.get("half", 4.0)) + 3.2
+		_across(st, ln, s, BRIDGE_W, half, ROAD_Y + 0.003, BRIDGE, glow)
+		for side: float in [-1.0, 1.0]:
+			_across(st, ln, s + side * (BRIDGE_W * 0.5 - 0.3), 0.5, half, ROAD_Y + 0.006, WHITE, glow * 2.0)
 	_arrows(st, ln)
+
+
+## A band across the line at `s`, `wide` m along it and `half` m to each side.
+static func _across(st: SurfaceTool, ln: RefCounted, s: float, wide: float, half: float, y: float, col: Color, glow: float) -> void:
+	var c: Vector2 = ln.at(s)
+	var f := DriftLine.dir(ln.yaw_at(s)) * wide * 0.5
+	var l := DriftLine.left(ln.yaw_at(s)) * half
+	DriftVenue.lit_quad(st, [_v(c - f - l, y), _v(c - f + l, y), _v(c + f + l, y), _v(c + f - l, y)], Vector3.UP, col, glow)
 
 
 static func _band(st: SurfaceTool, ln: RefCounted, a: float, b: float, y: float, col: Color, glow: float) -> void:
@@ -81,7 +100,7 @@ static func _band(st: SurfaceTool, ln: RefCounted, a: float, b: float, y: float,
 		s = s2
 
 
-## Yellow arrows on the road, pointing the way the next bend goes: before a bend that turns another way than the last.
+## Arrows on the road, pointing the way the next bend goes: before a bend that turns another way than the last.
 static func _arrows(st: SurfaceTool, ln: RefCounted) -> void:
 	var last := 0
 	for i: int in ln.bends:
@@ -99,7 +118,7 @@ static func _arrows(st: SurfaceTool, ln: RefCounted) -> void:
 			var side := DriftLine.left(ln.yaw_at(s)) * way
 			var tip := c + side * ARROW_W
 			var back := c - side * ARROW_W
-			DriftVenue.lit_quad(st, [_v(tip, ARROW_Y), _v(back - fwd * ARROW_L, ARROW_Y), _v(back, ARROW_Y), _v(back + fwd * ARROW_L, ARROW_Y)], Vector3.UP, ARROW, 1.2)
+			DriftVenue.lit_quad(st, [_v(tip, ARROW_Y), _v(back - fwd * ARROW_L, ARROW_Y), _v(back, ARROW_Y), _v(back + fwd * ARROW_L, ARROW_Y)], Vector3.UP, ARROW if ln.second < 0 else ARROW_FIRST, 1.2)
 
 
 static func _pan(st: SurfaceTool, c: Vector2, r: float, glow: float) -> void:
