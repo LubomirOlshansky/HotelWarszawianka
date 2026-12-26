@@ -67,7 +67,8 @@ const SHARE: Array[int] = [
 ]
 
 ## A figure made for one shot (dancer()'s third argument): the river police, and the pair that dances close to the lens.
-enum Kit { NONE, POLICE, GIRL, BOY }
+enum Kit { NONE, POLICE, GIRL, BOY,
+		ANGLER, GRANNY, COURIER, CLERK, UNCLE, FLAMINGO, BRIDE, TRACKSUIT }  # from ANGLER on: the odd ones, each with a body of their own
 const COP_MOVES: Array[int] = [Move.STILL, Move.COP_NOD, Move.COP_DANCE, Move.PUMP]
 ## Where the two officers stand on the boat's deck.
 const DECK: Array[Vector3] = [Vector3(-0.3, 1.02, 1.95), Vector3(-0.3, 1.02, 3.25)]
@@ -1221,6 +1222,10 @@ static func dancer(move: int, k: int, kit := Kit.NONE) -> Models.Shape:
 		for i in 2:
 			hands[i] = hips + torso * hands[i]
 			pole[i] = torso * pole[i]
+	if kit >= Kit.ANGLER:
+		_odd(b, kit, {"move": move, "u": u, "half": half, "arc": arc, "down": down, "hips": hips, "turn": turn, "lean": lean, "nod": nod,
+				"feet": feet, "pitch": pitch, "hands": hands, "pole": pole})
+		return b.s
 	var black := Models.fin(BLACK)
 	var skin := Models.fin(SKIN)
 	var officer := kit == Kit.POLICE
@@ -1463,6 +1468,52 @@ static func _girl(b: Body, chest: Transform3D, top: Transform3D, half: float, ar
 	b.tube(mid, tip, 0.043, hair, 7, 0.01)
 	b.tube(mid, tip + Vector3(0.021, -0.026, 0.01), 0.024, hair, 5, 0.002)
 	b.prism(chest, [[0.269, 0.162, 0.117], [0.287, 0.166, 0.12]], Models.fin(Color("#0e0e11")), 0.35)
+
+
+## The odd ones of the crowd. `p` is dancer()'s pose: the hips, turn (rad), lean and nod (degrees), both ankles, wrists and elbow poles
+## in the figure's own space (it faces -z, i = 0 is its +x side), and the beat's own curves.
+static func _odd(b: Body, kit: int, p: Dictionary) -> void:
+	match kit:
+		Kit.ANGLER: _angler(b, p)
+		Kit.GRANNY: _granny(b, p)
+		Kit.COURIER: _courier(b, p)
+		Kit.CLERK: _clerk(b, p)
+		Kit.UNCLE: _uncle(b, p)
+		Kit.FLAMINGO: _flamingo(b, p)
+		Kit.BRIDE: _bride(b, p)
+		Kit.TRACKSUIT: _tracksuit(b, p)
+
+
+static func _angler(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _granny(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _courier(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _clerk(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _uncle(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _flamingo(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _bride(_b: Body, _p: Dictionary) -> void:
+	pass
+
+
+static func _tracksuit(_b: Body, _p: Dictionary) -> void:
+	pass
 
 
 ## A fine gunmetal chain on the oversized tee.
