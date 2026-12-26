@@ -2846,8 +2846,9 @@ func _rh_free_end(h: Dictionary, q: PackedVector2Array, section: Array, side: in
 	var hw := minf(float(h["hw"]), 0.55)
 	kit_night("flats_warm")
 	_kquad(0.0, width, ground - 0.3, float(h.get("base_top", ground + 4.0)), 0.022, _rh_plaster(h["base"]))
-	var storeys: Array = [[ground + 1.3, 1.25]]
-	storeys.append_array(h["rows"])
+	var storeys: Array = h["rows"].duplicate()
+	if float(storeys[0][0]) > ground + 3.0:
+		storeys.push_front([ground + 1.3, 1.25])
 	for k in bays:
 		var u := width * (k + 0.5) / bays
 		var v := depth * (u / width if side == 1 else 1.0 - u / width)

@@ -923,7 +923,7 @@ const KNOWN := {
 	"kanonia_polnoc": {"plain": 190}, "kanonia_wschod": {"plain": 74}, "jezuicka": {"plain": 62},
 	"brzozowa_skarpa": {"plain": 94}, "brzozowa_ogrody": {"plain": 50},
 	"podwale_polnoc": {"plain": 92}, "podwale_srodek": {"plain": 226},
-	"podwale_dziedziniec": {"plain": 302}, "kapitulna": {"plain": 320}, "mlodziejowski": {"plain": 226}, "branickich": {"plain": 108},
+	"podwale_dziedziniec": {"plain": 302}, "kapitulna": {"plain": 328}, "mlodziejowski": {"plain": 226}, "branickich": {"plain": 108},
 	"szaniawski": {"plain": 79}, "biskupow_krakowskich": {"plain": 7}, "senatorska_rog": {"plain": 330},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
