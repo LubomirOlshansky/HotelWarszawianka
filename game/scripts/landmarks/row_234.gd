@@ -187,29 +187,109 @@ func _build_m23() -> void:
 
 
 func _build_m24() -> void:
+	# Both rows use the same court datum and Żurawia grid, including the joint at u = 162.
+	_g = map.terrain_height(-557.0, 635.0)
+	var g := _g
 	var origin := Vector2(-634.8, 653.6)
-	kit_front(origin, origin + Vector2(0.958, -0.287))
-	var axis := _a
-	var wall := Color("#c5c1b6")
-	var roof := Color("#9a9da0")
-	var north := _lpoly([[0.0, -1.1], [54.8, -1.1], [54.8, -0.5], [59.5, -0.5],
-			[59.5, -1.0], [116.0, -0.6], [120.7, -0.4], [122.5, -1.0], [162.3, -0.9],
-			[161.9, 13.0], [112.2, 12.9], [112.2, 16.0], [63.6, 15.9], [63.6, 12.9],
-			[14.1, 12.5], [13.7, 44.7], [0.2, 44.6]])
-	var west := _lpoly([[0.2, 44.6], [13.7, 44.7], [54.0, 44.4], [54.0, 58.8], [0.2, 58.6]])
-	var portico := _lrect(Rect2(54.0, 47.8, 67.7, 8.0))
-	# M20 owns the Krucza corner and the east pavilion at the two joins.
-	_row234_shell(north, 23.0, wall, roof)
-	_row234_shell(west, 23.0, wall, roof)
-	# The tall Wspólna colonnade is open above its two-storey base.
-	_row234_shell(portico, 8.5, wall, roof)
-	_prism(portico, _g + 20.2, _g + 22.2, wall, roof.lightened(0.12))
-	_soffit(portico, _g + 20.2, wall)
-	_lbox(55.2, 7.6, 4.2, 2.25, _g + 23.0, _g + 25.45, wall, M_STONE, roof.lightened(0.12))
-	_lbox(124.0, 5.4, 4.1, 2.4, _g + 23.0, _g + 24.45, wall, M_STONE, roof.lightened(0.17))
-	_lbox(24.0, 51.0, 3.8, 2.5, _g + 23.0, _g + 24.5, wall, M_STONE, roof)
+	kit_front(origin, origin + Vector2(167.3, -50.1))
+	var wall := Color("#d3cec2")
+	var trim := Color("#f6f2e7")
+	var felt := Color("#a7a9ab")
+	var wing := _lpoly([[0, -1], [162, -1], [162, 13], [112.2, 13], [112.2, 16], [63.6, 16],
+			[63.6, 13], [14, 13], [14, 44.7], [54, 44.7], [54, 58.8], [0, 58.8]])
+	_mh_flat(wing, -2.0, 23.45, wall, felt, trim)
+	# Stop the cornice at the party wall. The other row picks it up at the same two points.
+	var lip := _ring_out(wing, 0.86)
+	lip[1] = _w(162, -1.86)
+	lip[2] = _w(161.14, 13.86)
+	_prism(lip, g + 21.8, g + 22.44, trim, trim)
+	_collide(wing)
+	# Lift rooms, extraction plant and pale ducts on the north deck.
+	for p: Array in [[56.5, 6, 2.8, 2.55], [118.8, 6, 2.8, 2.55], [81, 7.3, 3.7, 1.38], [5, 42, 2.7, 1.9]]:
+		_lbox(p[0], p[1], p[2], 2.24, g + 23, g + 23 + p[3], wall, M_STONE, felt.lightened(0.18))
+		_lbox(p[0], p[1], 1.16, 0.24, g + 23 + p[3], g + 23.2 + p[3], Color("#636770"))
+	for v: float in [1.35, 10.5, 47.1, 56.1]:
+		for u: float in _spread(1, 161 if v < 13 else 53, 24 if v < 13 else 9):
+			_lbox(u, v, 1.13, 0.66, g + 23, g + 23.52, Color("#81858a"), M_STONE, trim)
+			kit_pitch_rooflight(Vector3(u, g + 23.45, v), Vector2(2.28, 1.36), Vector2.ZERO, trim, Color("#677281"))
+	for u: float in [3.6, 10.4]:
+		for v: float in _spread(13, 39, 5):
+			_lbox(u, v, 0.69, 1.03, g + 23, g + 23.56, Color("#81858a"), M_STONE, trim)
+			kit_pitch_rooflight(Vector3(u, g + 23.49, v), Vector2(1.4, 2.1), Vector2.ZERO, trim, Color("#677281"))
+	for u: float in [12, 19, 33, 38, 51, 73, 76, 123, 141]:
+		_lbox(u, 3.13, 0.53, 0.49, g + 23, g + 23.93, Color("#85868a"), M_STONE, trim)
+		_lbox(u, 3.13, 0.38, 0.33, g + 23.93, g + 24.01, Color("#494f57"))
+	# Six banks turn due south. Individual modules share a shaded rack and a high north rail.
+	for bank: Array in [[40, 1], [61, 1], [85.9, 2], [106.8, 1], [123, 2], [143.2, 2]]:
+		for i in bank[1]:
+			var u: float = bank[0] + 9.1 * i
+			kit_front(origin, origin + Vector2(167.3, -50.1))
+			var at := _w(u + 4.25, 5.95)
+			kit_front(at, at + Vector2.RIGHT)
+			_lbox(0, 0, 4.31, 1.97, g + 23, g + 23.12, Color("#555d6a"))
+			_lbox(0, -1.78, 4.19, 0.09, g + 23.12, g + 24.13, Color("#757986"))
+			for x: float in _spread(-4.25, 4.25, 8):
+				kit_pitch_rooflight(Vector3(x, g + 23.56, 0), Vector2(1.06, 3.88), Vector2(0, -0.26), Color("#747e93"), Color("#283958"))
+	kit_front(origin, origin + Vector2(167.3, -50.1))
+	_build_m24_wspolna(trim, wall, felt)
+	_dress_m24(wing, wall, trim)
 
-	_dress_m24(origin, axis, wall)
+
+func _build_m24_wspolna(trim: Color, wall: Color, felt: Color) -> void:
+	var g := _g
+	var span := _lrect(Rect2(58.2, 47.8, 59.2, 8))
+	_collide(_lpoly([[58.2, 47.8], [117.4, 47.8], [117.4, 54.3], [117.4, 55.8], [58.2, 55.8], [58.2, 54.3]]))
+	kit_flood(FLOOD_CREAM)
+	kit_flood_wall(22.2)
+	# Recessed gatehouses terminate the beam. Iron gates close the two carriage vaults.
+	for u: float in [56.1, 119.5]:
+		var gate := _rect(u, 51.8, 2.1, 2.5)
+		_collide(gate)
+		kit_face(54.3)
+		kit_open_portal(u, g - 1, g + 3.52, g + 7.9, 1.76, 2.1, 5.0, wall, trim)
+		_prism(gate, g + 7.9, g + 22.05, wall, felt)
+		kit_proud_block(u - 1.68, u + 1.68, 0.3, g + 8.25, g + 20.9, trim, 1)
+		_lbox(u, 51.8, 1.76, 0.1, g - 1, g + 5.35, Color("#28282f"))
+		kit_proud_block(u - 0.34, u + 0.34, 0.32, g + 5, g + 5.92, trim, 1)
+	kit_face(55.8)
+	_prism(_lrect(Rect2(58.2, 47.8, 59.2, 6.6)), g - 1, g + 7.9, wall, felt)
+	for u: float in [59.5, 116.1]:
+		_lbox(u, 55.1, 1.3, 0.7, g - 1, g + 7.9, wall)
+	for u: float in _spread(60.8, 114.8, 9):
+		kit_open_portal(u, g - 1, g + 3.12, g + 7.9, 1.39, 3, 1.4, wall, trim)
+		_kquad(u - 1.48, u + 1.48, g - 0.6, g + 4.6, 54.46, Color("#26242c"))
+		kit_proud_lesenes([u - 1.91, u + 1.91], g - 0.25, g + 5.38, 0.42, 0.27, trim)
+		kit_proud_block(u - 0.28, u + 0.28, 0.37, g + 4.24, g + 5.26, trim, 1)
+		kit_ledge(u - 2.29, u + 2.29, g + 5.38, 0.3, trim, 0.58)
+	kit_face(54.4)
+	for u: float in [87.2, 88.4]:
+		kit_lobby(u - 0.53, u + 0.53, 3.02, Color("#a38e76"))
+	_prism(_lrect(Rect2(57.96, 47.45, 59.68, 8.7)), g + 7.9, g + 8.5, trim, felt)
+	for v: float in [48.83, 54.77]:
+		for u: float in kit_colonnade(59.3, 116.3, 20, v, g + 8.96, g + 19.9, trim, 0.57, Order.DORIC):
+			_lbox(u, v, 0.79, 0.79, g + 8.5, g + 8.96, trim, M_STONE, wall)
+	_soffit(span, g + 19.9, Color("#aaa18f"))
+	_mh_flat(span, 19.9, 22.2, wall, felt, trim)
+	kit_cornice_ring(span, g + 21.34, trim, 0.4, 0.56)
+	kit_face(55.8)
+	kit_proud_lesenes(_spread(57.8, 117.8, 20), g + 20.05, g + 20.94, 0.52, 0.21, trim)
+	kit_shade(58.2, 117.4, g + 20.05, 0.15, wall)
+	_flood = false
+	kit_flood_wall(0)
+	for u: float in [86.1, 89.5]:
+		var p := _w(u, 55.55)
+		var top := Vector3(p.x, g + 25.6, p.y)
+		_beam(top - Vector3.UP * 3.45, top, 0.12, Color("#68696a"))
+		var fly := top + Vector3(2.12, -0.37, -0.24)
+		for stripe: Color in [Color.WHITE, Color("#da123b")]:
+			_two_sided(top, fly, fly + Vector3.DOWN * 0.67, top + Vector3.DOWN * 0.67, stripe)
+			top.y -= 0.67
+			fly.y -= 0.67
+	# Blind recessed panels rhythmically continue the arches on the garden side.
+	kit_front(_w(117.4, 47.8), _w(58.2, 47.8))
+	for c: float in _spread(2.6, 56.6, 9):
+		_kquad(c - 2.06, c + 2.06, g + 0.85, g + 6.64, 0.04, Color("#aba79e"))
+		_kquad(c - 1.9, c + 1.9, g + 0.98, g + 6.38, 0.08, wall)
 
 
 func _build_m25(rings: Array) -> void:
@@ -436,58 +516,70 @@ func _dress_m23(origin: Vector2, axis: Vector2, wall: Color) -> void:
 		kit_panes(court_bays, [_g + 1.25], 1.32, 1.49, glass, 0.052, false)
 
 
-func _dress_m24(origin: Vector2, axis: Vector2, wall: Color) -> void:
-	const PROFILE := "public_dark"
-	var accent := Color("#7c7467")
-	var frame := Color("#f3f0e7")
-	var glass := Color("#565e63")
-	var sills := [1.2, 4.9, 8.46, 12.06, 15.7, 19.33]
-	# Żurawia's three main runs and its narrow recessed joints, followed by the street returns.
-	for face: Array in [
-		[Vector2(0, -1.1), Vector2(54.8, -1.1), Vector2.UP, [1, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1]],
-		[Vector2(59.5, -1), Vector2(116, -0.6), Vector2.UP, [1, 1, 1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1]],
-		[Vector2(122.5, -1), Vector2(162.3, -0.9), Vector2.UP, [1, 1, 1, 1, -0.55, 1, 1, 1, 1, 1, 1]],
-		[Vector2(0, -1.1), Vector2(0.2, 44.6), Vector2.LEFT, [1, 1, 1, 1, -0.5, 1, 1, 1, 1]],
-		[Vector2(0.2, 58.6), Vector2(54, 58.8), Vector2.DOWN, [1, 1, 1, 1, 1, 1, 1]],
-	]:
-		var width := _row234_front(origin, axis, face[0], face[1], face[2], PROFILE, 23.0)
-		_row234_punches(kit_rhythm(0.8, width - 0.8, face[3]), sills, 1.93, 0.75, frame, glass)
-		_kquad(0.06, width - 0.06, _g - 0.75, _g + 0.73, 0.028, accent)
-		kit_shade(0.05, width - 0.05, _g + 22.53, 0.31, wall)
-		kit_shade(0.05, width - 0.05, _g + 8.0, 0.16, wall)
-	for face: Array in [
-		[Vector2(14.1, 12.5), Vector2(63.6, 12.9), Vector2.DOWN, 9],
-		[Vector2(63.6, 15.9), Vector2(112.2, 16), Vector2.DOWN, 9],
-		[Vector2(112.2, 12.9), Vector2(161.9, 13), Vector2.DOWN, 9],
-		[Vector2(13.7, 44.7), Vector2(54, 44.4), Vector2.UP, 7],
-		[Vector2(14.1, 12.5), Vector2(13.7, 44.7), Vector2.RIGHT, 6],
-	]:
-		var width := _row234_front(origin, axis, face[0], face[1], face[2], PROFILE, 23.0)
-		for y: float in [4.94, 8.53, 12.18, 15.84, 19.5]:
-			for u: float in _spread(0.8, width - 0.8, face[3]):
-				_kquad(u - 0.74, u + 0.74, _g + y, _g + y + 1.74, 0.03, glass, _lit(u, _g + y))
-	var portico := _row234_front(origin, axis, Vector2(54, 55.8), Vector2(121.7, 55.8),
-			Vector2.DOWN, PROFILE, 22.2)
-	var arches := _spread(0.35, portico - 0.35, 16)
-	for u: float in arches:
-		kit_gateway(u, _g + 0.26, 4.76, 1.49, wall.lightened(0.06))
-	kit_panes(arches, [_g + 0.39], 2.38, 4.07, glass, 0.084, false)
-	var door: float = arches[7]
-	kit_lobby(door - 1.16, door - 0.05, 3.1, Color("#d2bc99"))
-	kit_lobby(door + 0.05, door + 1.16, 3.1, Color("#d2bc99"))
-	kit_shade(0.05, portico - 0.05, _g + 8.47, 0.3, wall)
-	kit_shade(0.05, portico - 0.05, _g + 21.82, 0.3, wall)
-	# Flood only the two rows of freestanding stone piers. The signed terrace stays open.
+func _dress_m24(wing: PackedVector2Array, wall: Color, trim: Color) -> void:
+	var g := _g
 	kit_flood(FLOOD_CREAM)
-	for u: float in _spread(0.35, portico - 0.35, 16):
-		for v: float in [-0.47, -7.12]:
-			kit_face(v)
-			kit_wall(u - 0.56, u + 0.56, _g + 8.5, _g + 20.2, wall)
-	_flood = false
-	kit_front(origin, origin + axis)
-	for u: float in [133.0, 142.0, 151.0, 155.7]:
-		for v: float in [3.2, 6.5]:
-			_cap(_lrect(Rect2(u, v, 3.4, 1.65)), _g + 23.055, Color("#454c53"))
+	# Edge, then [start, end, axes] in the outside view. M20 finishes edge 0 on the left.
+	for face: Array in [[0, [[0.7, 27.7, 9], [30, 39, 3], [47.1, 101.1, 18], [109.8, 118.8, 3], [121.5, 148.5, 9], [151, 160, 3]]],
+			[11, [[1.9, 10.9, 3], [12, 48, 12], [49, 58, 3]]], [10, [[2, 11, 3], [13.5, 40.5, 9], [43, 52, 3]]],
+			[6, [[1, 28, 9], [29, 38, 3]]], [4, [[0.9, 47.7, 18]]], [2, [[11.6, 20.6, 3], [21.6, 48.6, 9]]],
+			[7, [[2.4, 29.4, 9]]], [8, [[2, 11, 3], [12, 39, 9]]]]:
+		var edge: int = face[0]
+		var w := kit_front(wing[(edge + 1) % wing.size()], wing[edge])
+		kit_night("public_dark", 23.0)
+		var street := edge in [0, 10, 11]
+		_flood = street
+		_kquad(0, w, g - 1.8, g + 4.08, 0.035, Color("#bdb7aa"))
+		_kquad(0, w, g - 1.8, g + 0.84, 0.07, Color("#988f80"))
+		for y: float in [1.04, 1.78, 2.52, 3.26, 4.0]:
+			_kquad(0, w, g + y, g + y + 0.075, 0.07, Color("#9f988b"))
+		_flood = false
+		kit_ledge(0.52, w - 0.52, g + 7.54, 0.46, trim, 0.47)
+		kit_shade(0, w, g + 7.54, 0.29, wall)
+		kit_shade(0, w, g + 21.8, 0.48, wall)
+		_kquad(0, w, g + 22.91, g + 23.07, 0.04, Color("#98958f"))
+		for group: Array in face[1]:
+			var cols := _spread(group[0], group[1], group[2])
+			var relief := 0.24 if group[2] == 3 else 0.0
+			if relief > 0:
+				kit_proud_block(group[0] - 0.6, group[1] + 0.6, relief, g + 8.0, g + 21.8, wall)
+			kit_face(relief)
+			if street or edge == 4:
+				var piers := _spread(group[0] - 1.45, group[1] + 1.45, group[2] + 1)
+				kit_proud_lesenes(piers, g + 8.0, g + 21.8, 0.72, 0.38, Color("#e7e3d9"))
+				for u: float in cols:
+					_kquad(u - 0.94, u + 0.94, g + 8.08, g + 21.25, relief + 0.03, Color("#bdb9b0"))
+					_kquad(u - 0.97, u + 0.97, g + 20.99, g + 21.22, relief + 0.17, Color("#766f64"))
+			kit_casements(cols, [g + 8.57, g + 11.97, g + 15.37, g + 18.77], 2.06, 0.71, trim, Color("#46525e"), Bars.MULLION)
+			kit_face(0.06)
+			var lower := cols.duplicate()
+			if edge == 4 or (edge == 0 and cols.size() == 18):
+				lower = cols.slice(0, 8) + cols.slice(10)
+			kit_casements(lower, [g + 1.28, g + 4.87], 2.02, 0.73, trim, Color("#505961"), Bars.MULLION)
+			kit_face(0)
+		if edge in [2, 6]:
+			var stair := 6.6 if edge == 2 else w - 6.6
+			kit_proud_lesenes([stair - 3.0, stair + 3.0], g + 0.4, g + 21.8, 0.8, 0.57, trim)
+			for u: float in [stair - 1.68, stair, stair + 1.68]:
+				kit_stair_strip(u, g + 8.48, g + 20.94, 0.74, trim, Color("#354352"), 3.1)
+				kit_face(0.09)
+				kit_stair_strip(u, g + 1.22, g + 6.86, 0.74, trim, Color("#354352"))
+				kit_face(0)
+		if edge in [0, 4]:
+			var door := 74.1 if edge == 0 else w * 0.5
+			kit_face(0.11)
+			kit_gateway(door, g - 0.25, 5.97, 2.06, trim, false)
+			kit_proud_lesenes([door - 2.45, door + 2.45], g - 0.3, g + 6.14, 0.65, 0.68, trim)
+			kit_ledge(door - 2.95, door + 2.95, g + 6.14, 0.38, trim, 0.94)
+			for u: float in [door - 0.84, door + 0.84]:
+				kit_lobby(u - 0.77, u + 0.77, 3.91, Color("#aa9277"))
+			if edge == 4:
+				kit_face(0)
+				kit_ledge(1, w - 1, g + 7.05, 0.36, trim, 2.2)
+				kit_face(2.05)
+				kit_ledge(1, w - 1, g + 7.41, 0.61, Color("#a54d34"), 0.15)
+				for u: float in _spread(1, w - 1, 10):
+					_lbox(u, 1.74, 0.34, 0.34, g - 0.65, g + 7.05, wall)
 
 
 func _dress_m25(origin: Vector2, axis: Vector2, upper: PackedVector2Array,

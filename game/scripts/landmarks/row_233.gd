@@ -3,11 +3,6 @@ extends "res://scripts/landmarks/shared.gd"
 ## and the shared kit dresses the street and court faces.
 
 const M20_ORIGIN := Vector2(-467.5, 602.6)
-const M20_AXIS := Vector2(0.292, 0.956)
-const M20_PLAN := [
-	[-0.3, 0.0], [59.6, -0.4], [59.4, 53.3], [45.3, 53.3],
-	[45.7, 13.1], [13.8, 13.0], [-0.3, 12.6],
-]
 
 
 func _find_row_233() -> void:
@@ -48,7 +43,7 @@ func _build_row_233(site: Dictionary) -> void:
 		"m19":
 			_build_m19(ring, site["zone"][1])
 		"m20":
-			_build_m20(_g)
+			_build_m20()
 	for i in (2 if site["key"] == "m19" else 1):
 		_collide(site["zone"][i])
 
@@ -304,58 +299,71 @@ func _row233_monopol(ring: PackedVector2Array, street: int, passage: int, return
 			step * 0.72, 2.56, glass)
 
 
-func _build_m20(g: float) -> void:
-	kit_front(M20_ORIGIN, M20_ORIGIN + M20_AXIS)
-	var wall := Color("#cbc6ba")
-	var accent := Color("#93877a")
-	var frame := Color("#565451")
-	var roof := Color("#a8adb6")
-	var wing := _lpoly(M20_PLAN)
-	var run := 0.0
-	for edge in wing.size():
-		var a := wing[edge]
-		var b := wing[(edge + 1) % wing.size()]
-		var out := _out(wing, a, b)
-		if edge < 2:
-			kit_flood(FLOOD_CREAM)
-			_wall(a, b, g - 0.9, g + 4.42, out, wall.darkened(0.10), run)
-			_flood = false
-			_wall(a, b, g + 4.42, g + 22.6, out, wall, run)
-		else:
-			_wall(a, b, g - 0.9, g + 22.6, out, wall, run)
-		run += a.distance_to(b)
-	var top := _largest(Geometry2D.offset_polygon(wing, 0.24, Geometry2D.JOIN_MITER))
-	_prism(top, g + 22.6, g + 23.0, wall.lightened(0.09), roof)
-	_lbox(14.5, 7.8, 2.65, 2.1, g + 23.0, g + 25.2, wall.lightened(0.07), M_STONE, roof)
-	_lbox(46.8, 7.7, 2.7, 2.25, g + 23.0, g + 25.2, wall.lightened(0.07), M_STONE, roof)
+func _build_m20() -> void:
+	# Both rows use the same court datum and Żurawia grid, including the joint at u = 162.
+	_g = map.terrain_height(-557.0, 635.0)
+	var g := _g
+	var origin := Vector2(-634.8, 653.6)
+	kit_front(origin, origin + Vector2(167.3, -50.1))
+	var wall := Color("#d3cec2")
+	var trim := Color("#f6f2e7")
+	var felt := Color("#a7a9ab")
+	var wing := _lpoly([[162, -1], [175.6, -1], [175.6, 58.8], [121.6, 58.8], [121.6, 44.7], [162, 44.7], [162, 13]])
+	_mh_flat(wing, -2.0, 23.45, wall, felt, trim)
+	# Stop the cornice at the party wall. The other row picks it up at the same two points.
+	var lip := _ring_out(wing, 0.86)
+	lip[0] = _w(162, -1.86)
+	lip[6] = _w(161.14, 13.86)
+	_prism(lip, g + 21.8, g + 22.44, trim, trim)
+	for v: float in [16.5, 46.4]:
+		_lbox(166.4, v, 2.72, 2.45, g + 23, g + 25.2, wall, M_STONE, felt.lightened(0.18))
+		_lbox(166.4, v, 1.15, 0.24, g + 25.2, g + 25.38, Color("#636770"))
+	for u: float in [165.8, 171.9]:
+		for v: float in _spread(1, 44, 8):
+			if u < 170 and absf(v - 16.5) < 3.5:
+				continue
+			_lbox(u, v, 0.69, 1.03, g + 23, g + 23.56, Color("#81858a"), M_STONE, trim)
+			kit_pitch_rooflight(Vector3(u, g + 23.49, v), Vector2(1.4, 2.1), Vector2.ZERO, trim, Color("#677281"))
+	for v: float in [47.1, 56.1]:
+		for u: float in _spread(123, 174, 9):
+			if v < 50 and absf(u - 166.4) < 4:
+				continue
+			_lbox(u, v, 1.13, 0.66, g + 23, g + 23.52, Color("#81858a"), M_STONE, trim)
+			kit_pitch_rooflight(Vector3(u, g + 23.45, v), Vector2(2.28, 1.36), Vector2.ZERO, trim, Color("#677281"))
+	_dress_m20(wing, wall, trim)
 
-	for edge in [0, 1]:
-		var w := _row233_front(wing, edge, "public_dark", 22.6)
-		var rhythm := [1.1, 1, 1, 1, 1, 1, 1, 1, -0.85, 1, 1, 1, 1, 1, 1, 1, 1.15] if edge == 0 \
-			else [1.2, 1, 1, 1, 1, 1, 1, -0.8, 1, 1, 1, 1, 1, 1, 1.15]
-		rhythm.reverse()
-		var bays := kit_rhythm(0.8, w - 0.8, rhythm)
-		kit_casements(bays, _row233_levels([10.25, 14.32, 18.39]), 2.95, 0.76, frame,
-			PAL_GLASS_DARK, Bars.MULLION, false)
-		for u: float in bays:
-			kit_lesenes(u - 1.25, u - 0.88, g + 9.81, g + 21.94, 1, wall.lightened(0.22), 0.37)
-			kit_lesenes(u + 0.88, u + 1.25, g + 9.81, g + 21.94, 1, wall.lightened(0.22), 0.37)
-		kit_casements(bays, _row233_levels([1.33, 5.73]), 2.88, 0.83, frame,
-			PAL_GLASS_DARK, Bars.MULLION, true, Color.TRANSPARENT,
-			[Vector2i(bays.size() - 2, 0), Vector2i(bays.size() - 1, 0)] if edge == 1 else [])
-		kit_shade(0.12, w - 0.12, g + 22.55, 0.54, wall)
-		kit_shade(0.12, w - 0.12, g + 9.73, 0.35, wall)
-		kit_flood(FLOOD_CREAM)
-		kit_ledge(0.12, w - 0.12, g + 0.12, 0.96, accent, 0.22)
-		kit_ledge(0.12, w - 0.12, g + 4.62, 0.31, wall.darkened(0.12), 0.24)
-		kit_ledge(0.12, w - 0.12, g + 9.36, 0.42, wall, 0.19)
-		if edge == 1:
-			kit_arcade(w - 7.1, w - 0.45, g + 0.17, g + 4.42, 2, wall, wall,
-				PAL_GLASS_DARK, false, false)
+
+func _dress_m20(wing: PackedVector2Array, wall: Color, trim: Color) -> void:
+	var g := _g
+	kit_flood(FLOOD_CREAM)
+	# Żurawia's last three, Krucza, Wspólna, then the garden returns.
+	for face: Array in [[0, [[2.4, 11.4, 3]]], [1, [[1.9, 10.9, 3], [12, 48, 12], [49, 58, 3]]],
+			[2, [[2, 11, 3], [13.5, 40.5, 9], [43, 52, 3]]], [4, [[1, 28, 9], [29, 38, 3]]], [5, [[2.4, 29.4, 9]]]]:
+		var w := _row233_front(wing, face[0], "public_dark", 23.0)
+		var street: bool = face[0] < 3
+		_flood = street
+		_kquad(0, w, g - 1.8, g + 4.08, 0.035, Color("#bdb7aa"))
+		_kquad(0, w, g - 1.8, g + 0.84, 0.07, Color("#988f80"))
+		for y: float in [1.04, 1.78, 2.52, 3.26, 4.0]:
+			_kquad(0, w, g + y, g + y + 0.075, 0.07, Color("#9f988b"))
 		_flood = false
-	for edge in [3, 4]:
-		var w := _row233_front(wing, edge, "public_dark", 22.6)
-		var n := roundi(w / 3.5)
-		var step := w / n
-		var cols := range(n).map(func(i: int) -> float: return step * (i + 0.5))
-		kit_panes(cols, _row233_levels([1.42, 5.82, 10.34, 14.41, 18.48]), 1.55, 2.74, PAL_GLASS_DARK)
+		kit_ledge(0.52, w - 0.52, g + 7.54, 0.46, trim, 0.47)
+		kit_shade(0, w, g + 7.54, 0.29, wall)
+		kit_shade(0, w, g + 21.8, 0.48, wall)
+		_kquad(0, w, g + 22.91, g + 23.07, 0.04, Color("#98958f"))
+		for group: Array in face[1]:
+			var cols := _spread(group[0], group[1], group[2])
+			var relief := 0.24 if group[2] == 3 else 0.0
+			if relief > 0:
+				kit_proud_block(group[0] - 0.6, group[1] + 0.6, relief, g + 8.0, g + 21.8, wall)
+			kit_face(relief)
+			if street:
+				var piers := _spread(group[0] - 1.45, group[1] + 1.45, group[2] + 1)
+				kit_proud_lesenes(piers, g + 8.0, g + 21.8, 0.72, 0.38, Color("#e7e3d9"))
+				for u: float in cols:
+					_kquad(u - 0.94, u + 0.94, g + 8.08, g + 21.25, relief + 0.03, Color("#bdb9b0"))
+					_kquad(u - 0.97, u + 0.97, g + 20.99, g + 21.22, relief + 0.17, Color("#766f64"))
+			kit_casements(cols, [g + 8.57, g + 11.97, g + 15.37, g + 18.77], 2.06, 0.71, trim, Color("#46525e"), Bars.MULLION)
+			kit_face(0.06)
+			kit_casements(cols, [g + 1.28, g + 4.87], 2.02, 0.73, trim, Color("#505961"), Bars.MULLION)
+			kit_face(0)
