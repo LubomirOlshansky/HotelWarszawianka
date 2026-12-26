@@ -12,7 +12,7 @@ extends SceneTree
 ##   4. the real city at 17:00 by a stand: the rule's riders near the view, drawn in their own
 ##      MultiMesh; walkers ahead leap (a shout at most every SHOUT_GAP s); an encounter stops one
 ##      rider (still, in the wipeout or the phone shape) and lets him go;
-##   5. the overtake: the car at 54 km/h with a kerb rider behind it: he speeds past it, says his line,
+##   5. the overtake: the car at 29 km/h with a kerb rider behind it: he speeds past it, says his line,
 ##      and is back to his speed when it stops;
 ##   6. the mob at 23:30: a column on one road, still together after 20 s; the gang at a stand with
 ##      its line for a car rolling by; KEBAB FM's mob line; the step's cost;
@@ -22,6 +22,10 @@ extends SceneTree
 ##      pedestrians.gd footway dive clear of a car coming along it and across it (the car's footprint
 ##      never reaches them), get up and walk back onto the footway; none for a slow car or a car on
 ##      another level.
+##   8. how every rider rides (F 2026-12-26 "they fly about too sharply"): cyclists, couriers and scooters
+##      through the real streets for RIDE_S s with no car near, as drawn: none turns faster than TRAIL_TURN
+##      (nobody flips round on the spot), speeds up or brakes with a jerk, rides faster than his kind does,
+##      or jumps between two frames; some turn round at a path's end; the bus's whole length keeps clear.
 ## Prints "check_kukuryznik: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_kukuryznik.gd [-- --verbose]
 
@@ -39,6 +43,10 @@ const TAGS := ["overtake", "gleba", "mama", "mob", "gang", "near_miss", "bump"]
 const RADIO_TAGS := ["kukuryznik", "kukuryznik_mob"]
 const MIN_LINES := 2
 const BUBBLE_MAX := 75
+## Part 8: how long it watches (s), the frame's rate, and how far a rider may move in one frame more than he rides (m).
+const RIDE_S := 90.0
+const RIDE_FPS := 60.0
+const RIDE_SLACK := 0.06
 
 var problems: Array[String] = []
 var verbose := false
@@ -76,9 +84,9 @@ func _run() -> void:
 	await process_frame
 	_check_dives()
 	if problems.is_empty():
-		print("check_kukuryznik: OK (rules; mesh %s; words %s; city %s; overtake %s; bump %s; mob %s; gang %s; radio %s; cost %s; dives %s)" % [
+		print("check_kukuryznik: OK (rules; mesh %s; words %s; city %s; overtake %s; bump %s; ride %s; mob %s; gang %s; radio %s; cost %s; dives %s)" % [
 				_summary.get("mesh", "?"), _summary.get("words", "?"), _summary.get("city", "?"), _summary.get("overtake", "?"),
-				_summary.get("bump", "?"), _summary.get("mob", "?"), _summary.get("gang", "?"), _summary.get("radio", "?"),
+				_summary.get("bump", "?"), _summary.get("ride", "?"), _summary.get("mob", "?"), _summary.get("gang", "?"), _summary.get("radio", "?"),
 				_summary.get("cost", "?"), _summary.get("dives", "?")])
 		quit(0)
 	else:
@@ -106,11 +114,12 @@ func _check_rules() -> void:
 	_expect(CityLife.mob_due(1000.0, 0.0, 23.0) and CityLife.mob_due(1000.0, 0.0, 1.0), "the mob at night")
 	_expect(not CityLife.mob_due(1000.0, 0.0, 15.0), "the mob by day")
 	_expect(not CityLife.mob_due(1000.0, 900.0, 23.0), "the mob inside its gap")
-	_expect(CityLife.wants_overtake(50.0, 0.95, true, 10.0), "an overtake behind a fast car")
+	_expect(CityLife.wants_overtake(30.0, 0.95, true, 10.0), "an overtake behind a car at 30")
+	_expect(not CityLife.wants_overtake(50.0, 0.95, true, 10.0), "an overtake of a car too fast for a calm scooter")
 	_expect(not CityLife.wants_overtake(15.0, 0.95, true, 10.0), "an overtake of a slow car")
-	_expect(not CityLife.wants_overtake(50.0, -0.9, true, 10.0), "an overtake the other way")
-	_expect(not CityLife.wants_overtake(50.0, 0.95, false, 10.0), "an overtake from ahead")
-	_expect(not CityLife.wants_overtake(50.0, 0.95, true, 30.0), "an overtake from far behind")
+	_expect(not CityLife.wants_overtake(30.0, -0.9, true, 10.0), "an overtake the other way")
+	_expect(not CityLife.wants_overtake(30.0, 0.95, false, 10.0), "an overtake from ahead")
+	_expect(not CityLife.wants_overtake(30.0, 0.95, true, 30.0), "an overtake from far behind")
 	# A wheelie: the back wheel's contact (0, 0, 0.56) stays at the ground, the front up.
 	var buf := PackedFloat32Array()
 	buf.resize(16)
@@ -414,10 +423,12 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	_expect(enc_ok, "no rider for an encounter in %d riders" % (life.get("_scoots") as Array).size())
 	_summary["city"] = "stand %d at 17:00: %d riders (%d on kerbs), %d leap asks, %d shouts in 60 s, %s" % [si, scoots.size(), kerb,
 			walkers.leaps, shouts, enc_note]
-	# 5. The overtake: a kerb rider, the car 8 m ahead of him on his line at 15 m/s.
+	# 5. The overtake: a kerb rider, the car 8 m ahead of him on his line at 8 m/s.
 	_check_overtake(life, dlg, graph)
 	# 7. Lane C: the car drives at a rider (a Kukuryźnik, then a Pędzik).
 	_check_bumps(life, dlg)
+	# 8. How they all ride.
+	_check_ride(life)
 	# 6. 23:30: the mob and the gang.
 	now = {"hour": 23.5, "weekday": 5}
 	var day: int = life.days_now()
@@ -504,13 +515,13 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	await process_frame
 
 
-## A kerb rider, the car 8 m ahead of him on his line going his way at 15 m/s (54 km/h): he goes
+## A kerb rider, the car 8 m ahead of him on his line going his way at 8 m/s (29 km/h): he goes
 ## for it, passes it, says his line; with the car stopped he is back to his own speed.
 func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> void:
 	var m: Variant = null
-	for k in 40:
+	for k in 400:
 		m = life.call("_spawn_kerb", Vector2(eye.x, eye.z), "scoot")
-		if m != null and float(m.length) > 80.0:
+		if m != null and float(m.length) > 140.0:
 			break
 		m = null
 	_expect(m != null, "no kerb road for the overtake")
@@ -524,31 +535,108 @@ func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> voi
 	var car_s: float = 13.0
 	var passed := false
 	var top := 0.0
-	for k in 80:
+	for k in 300:
 		var pts: PackedVector2Array = m.pts
 		var cum: PackedFloat32Array = m.cum
 		if car_s > float(m.length) - 2.0:
 			break
 		var car2: Vector2 = CityLife._point(pts, cum, car_s, -2.6)
 		var dir: Vector2 = (CityLife._point(pts, cum, car_s + 1.0, -2.6) - car2).normalized()
-		veh = [Vector3(car2.x, 0, car2.y), 54.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 15.0]
-		life.call("_overtake", m, car2, dir * 15.0, 54.0)
-		top = maxf(top, float(m.v))
+		veh = [Vector3(car2.x, 0, car2.y), 28.8, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.0]
+		life.call("_overtake", m, car2, dir * 8.0, 28.8)
+		top = maxf(top, float(m.go))
 		if verbose and k % 10 == 0:
 			print("  overtake: s %.1f car %.1f v %.1f boost %.1f" % [m.s, car_s, m.v, m.boost])
 		if float(m.s) > car_s + 5.0:
 			passed = true
 			break
 		life.call("_move", CityLife.MOVE_TICK)
-		car_s += 15.0 * CityLife.MOVE_TICK
-	_expect(top > 15.0 and top <= CityLife.SCOOT_TOP, "the overtake's top speed %.1f m/s (want over the car's 15)" % top)
+		car_s += 8.0 * CityLife.MOVE_TICK
+	_expect(top > 8.0 and top <= CityLife.SCOOT_TOP, "the overtake's top speed %.1f m/s (want over the car's 8)" % top)
 	_expect(passed, "the rider never got past the car (%.0f m of road)" % m.length)
 	_expect(bool(m.said) and dlg.count("kukuryznik", "overtake") >= 1, "no overtake line")
 	life.call("_overtake", m, m.p2 - Vector2(3, 0), Vector2.ZERO, 0.0)
 	_expect(absf(float(m.v) - own) < 0.01 and float(m.boost) == 0.0, "back to %.1f m/s after the car stopped (want %.1f)" % [m.v, own])
 	(life.get("_scoots") as Array).erase(m)
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
-	_summary["overtake"] = "%.0f km/h past a car at 54" % (top * 3.6)
+	_summary["overtake"] = "%.0f km/h past a car at 29" % (top * 3.6)
+
+
+## 8. Every rider as he is drawn (the glides' rows), frame by frame, no car about.
+func _check_ride(life: Node3D) -> void:
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	life.set("_enc_t", 10000.0)
+	for name: String in ["_riders", "_pedziks", "_kerbers", "_scoots"]:
+		(life.get(name) as Array).clear()
+	life.set("_full", true)
+	life.tick(0.5)
+	# What each kind may do at most (m/s).
+	var tops := {"_riders": 6.0, "_pedziks": CityLife.PEDZIK_V.y, "_kerbers": CityLife.PEDZIK_V.y, "_scoots": CityLife.SCOOT_V.y}
+	var was := {}
+	var worst := {"turn": 0.0, "jump": 0.0, "gain": 0.0, "over": 0.0}
+	var rounds := 0
+	var watched := 0.0
+	var dt := 1.0 / RIDE_FPS
+	for f in int(RIDE_S * RIDE_FPS):
+		life._process(dt)
+		var shown := {}
+		for mm: MultiMesh in life.get("_glides"):
+			shown[mm] = life.get("_glides")[mm]
+		for name: String in tops:
+			var list: Array = life.get(name)
+			var mm: MultiMesh = life.get("_bike_mm" if name == "_riders" else ("_sc_mm" if name == "_scoots" else "_ped_mm"))
+			var first := int(life.get("_dock_n")) if name == "_riders" else ((life.get("_pedziks") as Array).size() if name == "_kerbers" else 0)
+			if not shown.has(mm):
+				continue
+			var rows: PackedFloat32Array = shown[mm].shown()
+			for i in list.size():
+				var m: Variant = list[i]
+				var b := (first + i) * 16
+				if b + 16 > rows.size() or first + i >= mm.visible_instance_count:
+					continue
+				var at := Vector2(rows[b + 3], rows[b + 11])
+				var id: int = m.get_instance_id()
+				var slot := first + i
+				if was.has(id) and int(was[id][2]) == slot and int(was[id][4]) == f - 1:
+					var before: Array = was[id]
+					# His row is his own once he has kept the slot for a step (the rows follow the lists then).
+					if int(before[6]) > 8:
+						worst["jump"] = maxf(worst["jump"], at.distance_to(before[0]) - (float(tops[name]) + CityLife.TRAIL_GAIN) * dt)
+					worst["turn"] = maxf(worst["turn"], absf(angle_difference(before[1], m.byaw)))
+					if float(m.v) > 0.0:  # else his kerb has ended: he stands and goes
+						worst["gain"] = maxf(worst["gain"], absf(float(m.pace()) - float(before[3])))
+					worst["over"] = maxf(worst["over"], float(m.go) - float(tops[name]))
+					rounds += int(float(m.turn) > 0.0 and not bool(before[5]))
+					watched += dt
+				var kept := int(was[id][6]) + 1 if was.has(id) and int(was[id][2]) == slot else 0
+				was[id] = [at, m.byaw, slot, m.pace(), f, float(m.turn) > 0.0, kept]
+	# A step can be a frame longer than MOVE_TICK.
+	var step := CityLife.MOVE_TICK + dt
+	_expect(watched > RIDE_S * 5.0, "only %.0f rider seconds watched" % watched)
+	_expect(worst["turn"] <= CityLife.TRAIL_TURN * step + 0.01, "a rider turned %.0f degrees in one step (want %.0f at most)" % [
+			rad_to_deg(worst["turn"]), rad_to_deg(CityLife.TRAIL_TURN * step)])
+	_expect(worst["jump"] <= RIDE_SLACK, "a rider jumped %.2f m further than he rides between two frames" % worst["jump"])
+	_expect(worst["gain"] <= CityLife.RIDE_BRAKE * 1.5 * step + 0.01, "a rider's speed changed by %.1f m/s in one step" % worst["gain"])
+	_expect(worst["over"] <= 0.01, "a rider %.1f m/s over his kind's top speed" % worst["over"])
+	_expect(rounds > 0, "nobody turned round at a path's end in %.0f s" % RIDE_S)
+	# The bus (5.5 m from its middle to its nose): a body beside its nose is kept as clear as beside its middle.
+	var nose := Vector2(0.0, -3.5)
+	for z: float in [-5.0, -2.0, 0.0, 4.0]:
+		var q := CityLife.clear_of_car(Vector2(0.4, z), Vector2.ZERO, Vector2.ZERO, nose)
+		_expect(absf(q.x) >= 1.25 + CityLife.BODY_R or absf(q.y) >= 5.5 + CityLife.BODY_R, "a body at %.1f m along the bus is still in it (%s)" % [z, q])
+	_summary["ride"] = "%.0f rider seconds, %d turned round, at most %.0f degrees a step" % [watched, rounds, rad_to_deg(worst["turn"])]
+
+
+## Rider `m` on his way with room ahead, not at a path's end or turning round there.
+func _room_ahead(life: Node3D, m: Variant) -> void:
+	if float(m.turn) <= 0.0 and (float(m.length) - float(m.s) if float(m.dir) > 0.0 else float(m.s)) >= 6.0:
+		return
+	m.turn = 0.0
+	m.s = float(m.length) * 0.5
+	m.shove = Vector2.ZERO
+	life.call("_place_mover", m)
+	m.trailed = false
+	life.call("_trail", m, 0.0)
 
 
 ## 7. Lane C: the car 3 m behind a rider on his line at 30 km/h, coming at him: he is bumped once,
@@ -567,6 +655,7 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 		m.bump_t = -INF
 		m.stun = 0.0
 		m.boost = 0.0
+		_room_ahead(life, m)
 		if kind != "pedzik":
 			m.shape = CityLife.SC_DUO if kind == "duo" else CityLife.SC_SOLO
 			m.base = m.shape
@@ -631,6 +720,7 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 		m.shape = m.base
 		veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 		life.set("_car_kmh", 30.0)
+		_room_ahead(life, m)
 		var p0: Vector2 = m.p2
 		var d0: Vector2 = (m.udir as Vector2) * float(m.dir)
 		life.call("_bump", m, p0 - d0 * 3.0)
