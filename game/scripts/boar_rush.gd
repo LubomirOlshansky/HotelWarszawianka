@@ -507,12 +507,12 @@ func _fly() -> void:
 	_log("the helicopter comes for %d" % _caught)
 
 
-## The one who leaves speaks in the panel: the big word would stand right over the umbrella.
+## The one who leaves speaks in the hint line: the big word would stand right over the umbrella.
 func _fly_status(dt: float) -> void:
 	var far := _lift.metres()
 	_bail_t = maxf(0.0, _bail_t - dt)
-	var key := "hint_wild" if _lift.shaking() else ("hint_ring" if far < 90.0 else "hint_fly")
-	status("%s %d" % [_pick("title"), herd.aboard()], "", _pick("bail") if _bail_t > 0.0 else "%d m" % roundi(far), _say(key), -1.0, BOAR)
+	var key := "bail" if _bail_t > 0.0 else "hint_wild" if _lift.shaking() else ("hint_ring" if far < 90.0 else "hint_fly")
+	status("%s %d" % [_pick("title"), herd.aboard()], "", "%d m" % roundi(far), _say(key), -1.0, BOAR)
 
 
 ## On the grass: whoever strolls there makes room.
