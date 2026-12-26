@@ -777,6 +777,7 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 	var hd := float(row[4])
 	var h := float(row[5])
 	var color := Color(row[6] if row.size() > 6 else "#c3c5c3")
+	var cap := Color(row[7]) if row.size() > 7 else Color.TRANSPARENT
 	var rect := _rect(0.0, 0.0, hw + 0.09, (hw if kind == "ring" else hd) + 0.09)
 	var y := _fp_roof_y(_o, poly, ring, top, rise)
 	var base := y
@@ -794,10 +795,9 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			var a := inner[i]
 			var b := inner[(i + 1) % inner.size()]
 			_wall(a, b, well, rim, -_out(inner, a, b), color.darkened(0.28))
-		_strip(inner, outer, rim, color.lightened(0.15))
-		_cap(inner, well, color.darkened(0.76))
+		_strip(inner, outer, rim, cap if cap.a > 0.0 else color.lightened(0.15))
+		_cap(inner, well, cap.darkened(0.28) if cap.a > 0.0 else color.darkened(0.76))
 		return true
-	var cap := Color(row[7]) if row.size() > 7 else Color.TRANSPARENT
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color, M_STONE, cap)
 	match kind:
 		"glass":

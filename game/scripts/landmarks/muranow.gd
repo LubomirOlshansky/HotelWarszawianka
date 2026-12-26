@@ -7052,6 +7052,10 @@ const OPERA_WALL := Color("#dcd9cd")
 const OPERA_METAL := Color("#778c79")
 const OPERA_HALL_METAL := Color("#63786d")
 const OPERA_EAVE := 8.2
+const OPERA_EAST_TOP := 17.3
+const OPERA_EAST_WALL := Color("#c6ada2")
+const OPERA_EAST_ROOF := Color("#71747b")
+const OPERA_EAST_TRIM := Color("#d4c1b7")
 
 
 func _find_opera_kameralna(theatre: PackedVector2Array) -> void:
@@ -7103,12 +7107,52 @@ func _build_opera_kameralna(site: Dictionary) -> void:
 	_prism(west, _g - 0.7, _g + 14.5, Color("#c9c8bc"), Color("#77897e"))
 	_parapet(west, _g + 14.5, 0.28, Color("#a0a79a"))
 	_collide(west)
-	_opera_housing_fronts(west, false)
-	_g = _ground_under(east)
-	_prism(east, _g - 0.7, _g + 17.3, Color("#bab4b5"), Color("#686b71"))
-	_parapet(east, _g + 17.3, 0.28, Color("#9f9b9c"))
-	_collide(east)
-	_opera_housing_fronts(east, true)
+	_opera_west_slab_fronts(west)
+	_opera_east_slab(east)
+
+
+func _opera_east_slab(ring: PackedVector2Array) -> void:
+	_g = _ground_under(ring)
+	var roof_y := _g + OPERA_EAST_TOP
+	_prism(ring, _g - 0.7, roof_y, OPERA_EAST_WALL, OPERA_EAST_ROOF)
+	_parapet(ring, roof_y, 0.28, OPERA_EAST_ROOF.lightened(0.16))
+	_collide(ring)
+
+	var rows := []
+	for floor in 5:
+		rows.append(_g + 1.4 + floor * 3.15)
+	var rhythm_by_edge := {
+		0: [1, 1, -0.6, 1.7, 1, 1, -0.6, 1.7, 1, 1],  # church side
+		8: [1, 1, -0.55, 1, 1, 1],  # street end
+		12: [1],
+		13: [1, 1],
+		15: [1, 1, 1, -0.45, 1, 1, 1, 1, 1, -0.45, 1, 1, 1, 1],  # long west face
+	}
+	for i: int in rhythm_by_edge:
+		var a := ring[i]
+		var b := ring[i + 1]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var bays := kit_rhythm(0.75, width - 0.75, rhythm_by_edge[i])
+		kit_night("flats_warm")
+		kit_flat(4.6)
+		kit_casements(bays, rows, 1.38, 0.66, OPERA_EAST_TRIM, OPERA_GLASS, Bars.MULLION, false)
+		if i in [0, 8, 15]:
+			kit_shade(0.1, width - 0.1, roof_y - 0.18, 0.26, OPERA_EAST_WALL)
+			_kquad(0.1, width - 0.1, roof_y - 0.31, roof_y - 0.13, 0.11, OPERA_EAST_TRIM)
+
+	# Three vent groups along the long roof and one over the street-end return.
+	kit_front(ring[0], ring[1])
+	for u: float in [8.5, 24.4, 40.0]:
+		_opera_east_vent_group(u, 4.35, roof_y)
+	kit_front(ring[8], ring[9])
+	_opera_east_vent_group(9.0, 4.6, roof_y)
+
+
+func _opera_east_vent_group(u: float, v: float, roof_y: float) -> void:
+	var vent := Color("#a39d98")
+	var cap := OPERA_EAST_ROOF.darkened(0.18)
+	_lbox(u - 0.7, v, 0.46, 1.3, roof_y - 0.07, roof_y + 0.71, vent, M_STONE, cap)
+	_lbox(u + 0.8, v + 0.6, 0.4, 0.79, roof_y - 0.07, roof_y + 0.49, vent, M_STONE, cap)
 
 
 ## Sloping apron around the raised hall, then the gable at the garden and the hip at the back.
@@ -7183,20 +7227,17 @@ func _opera_palace_fronts(ring: PackedVector2Array) -> void:
 		kit_shade(0.28, width - 0.28, _g + 8.67, 0.24, Color("#d9ceb9"))
 
 
-func _opera_housing_fronts(ring: PackedVector2Array, east: bool) -> void:
-	var street := 0 if east else 1
-	var court := 15 if east else 6
-	var rhythm := [1, 1, -0.6, 1.7, 1, 1, -0.6, 1.7, 1, 1] if east 			else [2, 1, 1, -0.6, 1, 1, 2, 1, -0.6, 1, 1, 2]
-	var floors := 5 if east else 4
+func _opera_west_slab_fronts(ring: PackedVector2Array) -> void:
+	var rhythm := [2, 1, 1, -0.6, 1, 1, 2, 1, -0.6, 1, 1, 2]
 	var rows := []
-	for j in floors:
+	for j in 4:
 		rows.append(_g + 1.4 + j * 3.15)
-	for i in [street, court]:
+	for i in [1, 6]:
 		var b := ring[(i + 1) % ring.size()]
 		var width := kit_front_out(ring[i], b, _out(ring, ring[i], b))
 		kit_night("flats_warm")
 		kit_flat(4.6)
-		if i == street:
+		if i == 1:
 			var bays := kit_rhythm(0.65, width - 0.65, rhythm)
 			kit_casements(bays, rows.slice(1), 1.38, 0.7, OPERA_FRAME, OPERA_GLASS, Bars.NONE, false)
 			kit_panes(bays, rows.slice(0, 1), 1.25, 1.4, OPERA_GLASS)
@@ -7205,7 +7246,7 @@ func _opera_housing_fronts(ring: PackedVector2Array, east: bool) -> void:
 			for j in maxi(3, roundi(width / 4.4)):
 				bays.append(1)
 			kit_panes(kit_rhythm(0.7, width - 0.7, bays), rows.slice(1, 3), 1.35, 1.4, OPERA_GLASS)
-		kit_shade(0.28, width - 0.28, _g + (16.95 if east else 14.15), 0.22, OPERA_WALL)
+		kit_shade(0.28, width - 0.28, _g + 14.15, 0.22, OPERA_WALL)
 
 
 # --- The northern station and metro hall (docs/landmarks/specs/dworzec_gdanski.md) -----------

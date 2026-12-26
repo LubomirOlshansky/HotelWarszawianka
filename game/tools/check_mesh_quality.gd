@@ -857,7 +857,8 @@ const BUDGET := {
 	# Row 204
 	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
 	# Row 205
-	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	# Opera east slab windows: 1120 tris in the new rows, replacing 248. Roof details fit the old slack.
+	"opera_kameralna": 2232, "central_point": 2500, "igrek": 2490,
 	"kam_brenkina": 1480, "kam_trachtenberga": 825,
 	"jp2_wschod": 7600,
 }
