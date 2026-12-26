@@ -42,6 +42,13 @@ const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1920, 108
 var CALLS := [[Meet, "meet", "Nocny spot", Meet.NIGHT_HOURS], [Rave, "rave", "Sekretny rave", Rave.NIGHT_HOURS],
 		[Boat, "boat", "Wyścig", Vector2(-1.0, -1.0)], [Shisha, "", "", Shisha.HOURS]]
 
+
+## Kebabulo's chapter in a fixture without streets: the drive to Kemal's needs no kerb there.
+class TajnyNoCity extends "res://scripts/tajny_klient.gd":
+	func _to_shop() -> void:
+		stage = Stage.TO_SHOP
+
+
 ## The quests with an invite of their own: [questline id, script].
 var INVITES := [["striker", Striker], ["cow", Cow], ["tajny", Tajny], ["smola", Rave], ["chairs", Chairs]]
 
@@ -289,7 +296,7 @@ func _check_opening_call(covered: bool) -> void:
 	First10.prepare_career(wallet)
 	var dialogue := Dialogue.new()
 	vp.add_child(dialogue)
-	var tajny := Tajny.new()
+	var tajny := TajnyNoCity.new()
 	tajny.tag = "tajny klient"
 	tajny.wallet = wallet
 	tajny.hud = hud
@@ -391,7 +398,7 @@ func _check_manual_buttons() -> void:
 	game.activities.wallet = game.wallet
 	var dialogue := Dialogue.new()
 	vp.add_child(dialogue)
-	var tajny := Tajny.new()
+	var tajny := TajnyNoCity.new()
 	tajny.tag = "tajny klient"
 	tajny.wallet = game.wallet
 	tajny.hud = hud
