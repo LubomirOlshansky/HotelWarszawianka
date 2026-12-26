@@ -5098,10 +5098,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"ujazdowskie47":
 				_id = 0  # not tappable
 				_run(&"_build_ujazdowskie47", [])
-			"prozna":
-				_id = 0  # not tappable
-				_mark_zone(s)  # the mass stays LoD2's, in its plaster; the fronts and the street's furniture are ours
-				_run(&"_build_prozna", [s])
 			"plac_grzybowski":
 				_id = 0  # not tappable
 				_run(&"_build_plac_grzybowski", [s])
