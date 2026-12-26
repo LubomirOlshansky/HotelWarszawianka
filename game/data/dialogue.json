@@ -9326,6 +9326,13 @@
     ["Muu. I ani jednego pastwiska.", "Moo. And not one meadow.", {"only": "city"}],
     ["Muu. A gdzie garderoba?", "Moo. Where's my dressing room?", {"only": "roof"}]
   ],
+  "sling": [
+    ["NA ŚRODEK", "CENTRE", {"only": "centre"}],
+    ["PUŚĆ I ZAWIŚNIJ", "RELEASE TO HOVER", {"only": "release"}],
+    ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
+    ["WYŻEJ ▲", "HIGHER ▲", {"only": "higher"}],
+    ["TRZYMAJ", "HOLD", {"only": "hold"}]
+  ],
   "striker_lift": [
     ["THE WJU, na dach", "THE WJU, the roof", {"only": "title"}],
     ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
