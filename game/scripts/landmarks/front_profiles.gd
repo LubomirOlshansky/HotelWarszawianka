@@ -103,6 +103,8 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	for k in floors:
 		_fp_storey(width, first + k * floor_h, floor_h, top, k, floors, cols, look, profile)
 	_wall(_o, end, minf(first + floors * floor_h, top), top, _b, wall)
+	if profile.has("folds"):
+		_fp_folds(width, first, floor_h, floors, profile["folds"])
 	_mf_trimmings(width, g, top, look, bridged)
 	if not gate.is_empty():
 		kit_gateway(width * 0.5, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
@@ -218,6 +220,13 @@ func _fp_glaze_bay(u: float, y: float, h: float, space: float, k: int, floors: i
 		var x := u + (j - (count - 1) * 0.5) * (2.0 * half + gap)
 		if arched:
 			kit_tenement_window(x, y + sill, tall - half, half, look["frame"], trim, Head.ARCH_HOOD, PAL_GLASS_DARK, look["bars"])
+		elif p.get("lean", false):
+			var bottom := y + sill
+			var head := bottom + tall
+			_kquad(x - half - 0.09, x + half + 0.09, bottom - 0.09, head + 0.09, _face + 0.038, look["frame"])
+			_kquad(x - half, x + half, bottom, head, _face + 0.068, PAL_GLASS_DARK, _lit_flat(x, bottom))
+			if p.get("mullion", look["bars"] == Bars.MULLION):
+				_kquad(x - 0.033, x + 0.033, bottom, head, _face + 0.095, look["frame"])
 		else:
 			_kquad(x - half - 0.08, x + half + 0.08, y + sill - 0.07, y + sill + tall + 0.07, _face + 0.028, look["frame"])
 			kit_casement(x, y + sill, tall, half, look["frame"], PAL_GLASS_DARK, look["bars"], false)
@@ -230,6 +239,30 @@ func _fp_glaze_bay(u: float, y: float, h: float, space: float, k: int, floors: i
 
 func _fp_floor(rows: Array, k: int, floors: int) -> bool:
 	return rows.has(float(k)) or rows.has(float(k - floors))
+
+
+## Staggered, folded metal panels on a glazed street front.
+func _fp_folds(width: float, first: float, floor_h: float, floors: int, spec: Array) -> void:
+	var count := int(spec[0])
+	var pitch := width / count
+	for floor_i in floors:
+		var y := first + floor_i * floor_h
+		for column in range(floor_i % 2, count, 2):
+			var u := (column + 0.5) * pitch
+			var a := _fp_point(u - pitch * 0.43, 0.18, y + floor_h * 0.10)
+			var b := _fp_point(u + pitch * 0.42, 0.18, y + floor_h * 0.32)
+			var c := _fp_point(u + pitch * 0.32, 0.22, y + floor_h * 0.94)
+			var d := _fp_point(u - pitch * 0.37, 0.22, y + floor_h * 0.74)
+			var seam := _fp_point(u, 0.56, y + floor_h * 0.51)
+			var corners := [a, b, c, d]
+			var outward := Vector3(_b.x, 0, _b.y)
+			for i in corners.size():
+				var from: Vector3 = corners[i]
+				var to: Vector3 = corners[(i + 1) % corners.size()]
+				var normal := (to - from).cross(seam - from).normalized()
+				var paint := Color(spec[1 if i < 2 else 2])
+				_tri(from, to, seam, normal if normal.dot(outward) > 0 else -normal, paint,
+						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, y + floor_h - _g, false)
 
 
 func _fp_interval(row: Dictionary, k: int, floors: int) -> bool:
@@ -285,6 +318,7 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 	var arched: bool = spec.get("arches", false)
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
+	var signs_by_bay: Array = spec.get("signs", [])
 	_wall(_o, _w(width, 0), bottom, sill, _b, base)
 	_wall(_o, _w(width, 0), head, top, _b, base)
 	_wall(_o, _w(0.3, 0), sill, head, _b, base)
@@ -308,6 +342,13 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 			_kbox(u + 0.14, next - 0.12, -0.04, 0.96, head - 0.05, head + 0.17, Color(spec["awning"]))
 		elif not arched:
 			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, dark.lightened(0.25 + 0.07 * (k % 3)))
+		if k < signs_by_bay.size() and not str(signs_by_bay[k]).is_empty():
+			var tube := Color(spec.get("lettering", "#f2d8b4"))
+			var on_awning: bool = spec.has("awning") and k % 3 != 2
+			if on_awning:
+				_usign(str(signs_by_bay[k]), mid, 0.575, head - 0.035, _b, next - u - 0.48, 0.19, tube)
+			elif not arched:
+				_usign(str(signs_by_bay[k]), mid, -0.045, head + 0.16, _b, next - u - 0.56, 0.29, tube)
 		u = next
 	_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
 	_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
@@ -320,6 +361,7 @@ func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, 
 		return
 	var span := _fp_span(width, row)
 	var depth := float(row["depth"])
+	wall = Color(row.get("color", wall))
 	var last := not _fp_interval(row, k + 1, floors) or k == floors - 1
 	var high := top if k == floors - 1 else y + h
 	var base: bool = k == 0 and row.get("base", false)
@@ -374,6 +416,17 @@ func _fp_firewall(width: float, bottom: float, top: float, spec: Dictionary) -> 
 	var color := Color(spec["color"])
 	var high := top + float(spec.get("above", 0.0))
 	_wall(_o, _w(width, 0), bottom, top, _b, color)
+	var paint_depth := 0.036
+	for layer: Array in spec.get("mural", []):
+		var points: Array = layer[1]
+		var ink := Color(layer[0])
+		for i in range(1, points.size() - 1):
+			var a: Array = points[0]
+			var b: Array = points[i]
+			var c: Array = points[i + 1]
+			_ktri(width * a[0], lerpf(bottom, top, a[1]), width * b[0], lerpf(bottom, top, b[1]),
+					width * c[0], lerpf(bottom, top, c[1]), paint_depth, ink)
+		paint_depth += 0.025
 	if high > top:
 		_kbox(0.1, width - 0.1, -0.42, 0.065, top - 0.18, high, color)
 	for at: float in spec.get("stripes", []):
