@@ -2146,7 +2146,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		"hotel_mazowiecki": [Vector2(-720.79, -381.52), Vector2(-728, -382), Vector2(-715, -383)],
 	}
 	var row207_neighbours := {
-		"astoria": [Vector2(-724.83, 56.71), Vector2(-678.08, 122.88), Vector2(-653.17, 114.66)],
+		"astoria": [Vector2(-724.83, 56.71), Vector2(-653.17, 114.66)],
 		"centrum_jasna": [Vector2(-882.25, -111.92)],
 		"hotel_mazowiecki": [Vector2(-734.66, -419.75), Vector2(-687.13, -394.98), Vector2(-727, -352)],
 	}
@@ -2157,6 +2157,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		for at: Vector2 in row207_neighbours[key]:
 			if marks.replaces(at) or _host_at(marks, at, {}).get("key") == key:
 				problems.append("%s: the neighbouring run at %s would be dropped" % [key, at])
+	if _host_at(marks, Vector2(-678.08, 122.88), {}).get("key") != "sf_zgoda_12249":
+		problems.append("astoria: the neighbouring Zgoda house lost its street-front site")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["blk_306124863", "pf_b11867"]):
 		problems.append("Row 207: a superseded street block or photo front is still registered")
 
