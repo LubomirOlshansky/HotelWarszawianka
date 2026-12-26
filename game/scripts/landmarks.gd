@@ -2317,12 +2317,6 @@ const INFO := {
 }
 
 ## Courtyards (F, 2026-11-03: "some kamienica from the top have the hole in the center"): the
-## sites whose model lifts a mapped outline that OpenStreetMap draws round real courts (bake_osm
-## keeps only a multipolygon's outer ring), so their roofs came out solid. The courts are the
-## LoD2 roofs' (tools/bake_courts.py, game/data/courts.json).
-const COURT_SITES := ["mf"]  # the Palace (P_COURTS) and the Bristol (BRISTOL_COURT) have their own
-const COURTS_PATH := "res://data/courts.json"
-
 ## What the game shows when a landmark is tapped: [{key, name, pl, en, centre}], in id order.
 var info: Array[Dictionary] = []
 
@@ -2345,6 +2339,7 @@ const PARTS: Array[String] = [
 	"karowa_yard",
 	"kaw",
 	"kladka",
+	"kp_mf",
 	"leszczynska",
 	"krzyzy_houses",
 	"kladka_houses",
@@ -2482,7 +2477,6 @@ func _init(builder, map_data: Dictionary) -> void:
 	data = map_data
 	_make_parts()
 	_find_sites()
-	_find_courts()
 	# Loop 3c: the info cards (and so the picking ids) for every site up front, in site order,
 	# so a sector built alone gives its landmarks the same ids as the whole city.
 	for s in sites:
@@ -2715,34 +2709,6 @@ func keeps_building(bld: Dictionary) -> bool:
 	if poly.size() < 3:
 		return true
 	return not replaces(_centre(poly))
-
-
-## Courtyards (F, 2026-11-03): each COURT_SITES site gets the courts of game/data/courts.json
-## (tools/bake_courts.py: closed-in ground with no LoD2 roof over it) whose middle lies in its
-## zone, as `courts`; build() cuts them out of its flat tops and walls them in.
-func _find_courts() -> void:
-	if not FileAccess.file_exists(COURTS_PATH):
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(COURTS_PATH))
-	if not parsed is Dictionary:
-		return
-	var rings: Array[PackedVector2Array] = []
-	for flat: Array in parsed.get("courts", []):
-		rings.append(_pts(flat))
-	for s in sites:
-		if not COURT_SITES.has(s["key"]):
-			continue
-		var mine: Array[PackedVector2Array] = []
-		for r in rings:
-			var c := _centre(r)
-			if not (s["box"] as Rect2).has_point(c):
-				continue
-			for z: PackedVector2Array in s["zone"]:
-				if Geometry2D.is_point_in_polygon(c, z):
-					mine.append(r)
-					break
-		if not mine.is_empty():
-			s["courts"] = mine
 
 
 ## The zones each landmark replaces, from the map data.
@@ -3135,7 +3101,7 @@ func _find_sites() -> void:
 	_run(&"_find_works", [])
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
 	_run(&"_find_mpw", [])
-	# The Ministry of Finance (2026-11-01): a model instead of the mapped box.
+	# The Ministry of Finance replaces the OSM building and its LoD2 shell.
 	_run(&"_find_mf", [])
 	# Świętokrzyska's big three (2026-11-03, the Mac photo reports): PAST-a, a model instead of
 	# the mapped block (Poczta Główna is a kept skin, SKINS).

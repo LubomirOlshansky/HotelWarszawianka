@@ -10909,6 +10909,8 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
+	# Ministerstwo Finansów, the five risers in front of the three south portals.
+	"mf": [[Vector2(-553.142, -387.467), Vector2(-535.493, -393.013), Vector2(-536.296, -395.569), Vector2(-553.945, -390.024)]],
 	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
 	"mlotek": [
 		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],

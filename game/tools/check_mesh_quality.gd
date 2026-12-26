@@ -390,8 +390,8 @@ const BUDGET := {
 	"mennica": 3000,
 	"mirowska": 4800,  # rebuilt 2026-12-24 with gwardii and the four rows below, docs/landmarks/specs/mirowska.md, mirow_market.md, mirow_slabs.md
 	"mirow_market": 4050, "mirow_stalls": 2850, "marszalkowska_111a": 6400, "graniczna_4": 6400, "jpii_32": 1250,
-	# Open courtyards (F, 2026-11-03): mf and muzeum gained their walled, windowed courts.
-	"mf": 2350,
+	# 2026-12-26: all ministry wings, two giant orders and five dressed storeys on the street fronts.
+	"mf": 9500,
 	"poczta": 710,
 	"bez_kantow": 8000,  # 2026-11-15 Dom bez Kantów and Królewska 2 rebuilt whole from F's photos and the orthophoto: the ring, arcades, panes, cornices (measured 6679)
 	"politechnika": 950,  # 2026-11-15 front from F's photos: the columned middle on Plac Politechniki, attic and figures, stairs, lamp pillars

@@ -3261,7 +3261,7 @@ static func _l26_circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
 	return out
 
 
-const MF_WALL := Color("#d9ccc4")
+const MF_WALL := PAL_CREAM_STONE  # the ministry and its far skyline proxy
 
 
 const VITKAC_WALL := Color("#4e4f52")   # the speckled dark granite (F's photo, 2026-11-20)
