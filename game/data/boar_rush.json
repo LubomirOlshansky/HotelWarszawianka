@@ -1,11 +1,11 @@
 {
 	"_note": "The timed boar round-up north of the Palace (boar_rush.gd; docs/plans/2026-12-26-boar-roundup.md, part 1). Places are map x, z. A group stands `at` a point and looks `toward` another; a boar's `spot` is metres to the right of that point and in front of it. When one of a group hears the horn, all come. `gold`: the best group, gold on the map. `bot`: the test driver's way, [x, z, km/h], a fourth value: the horn there.",
-	"start": [-1238.5, 96.4],
-	"toward": [-1267.0, 107.0],
-	"seconds": 45,
-	"bot": [[-1252.0, 101.5, 28], [-1262.0, 104.5, 30], [-1270.0, 98.0, 22, 1], [-1273.0, 88.0, 18], [-1281.0, 76.0, 32], [-1285.0, 60.0, 38], [-1289.0, 50.0, 26], [-1288.0, 43.0, 18, 1], [-1287.0, 38.0, 12]],
+	"start": [-1190.0, 79.0],
+	"toward": [-1238.0, 96.5],
+	"seconds": 30,
+	"bot": [[-1202.0, 83.5, 30], [-1238.0, 96.6, 42], [-1258.0, 102.0, 30], [-1268.0, 97.0, 24, 1], [-1274.0, 87.0, 20], [-1281.0, 76.0, 34], [-1285.0, 60.0, 40], [-1290.0, 48.0, 30], [-1301.0, 41.0, 24], [-1311.0, 38.5, 16, 1]],
 	"groups": [
-		{"id": "first", "at": [-1251.5, 101.2], "toward": [-1238.5, 96.4], "boars": [
+		{"id": "first", "at": [-1202.2, 83.5], "toward": [-1190.0, 79.0], "boars": [
 			{"kind": "sow", "trick": "stand", "spot": [0, 0]}
 		]},
 		{"id": "rave", "gold": true, "at": [-1262.0, 84.0], "toward": [-1255.0, 91.0], "boars": [
@@ -14,7 +14,7 @@
 			{"kind": "piglet", "trick": "rave", "spot": [1.9, 0.0]},
 			{"kind": "piglet", "trick": "spin", "spot": [0.1, 1.9]}
 		]},
-		{"id": "yoga", "at": [-1282.5, 31.0], "toward": [-1275.5, 38.0], "boars": [
+		{"id": "yoga", "at": [-1322.5, 40.5], "toward": [-1313.9, 45.6], "boars": [
 			{"kind": "sow", "trick": "yoga", "spot": [-2.4, 0]},
 			{"kind": "piglet", "trick": "yoga", "spot": [0.1, 0]},
 			{"kind": "piglet", "trick": "fall", "spot": [2.3, 0]}

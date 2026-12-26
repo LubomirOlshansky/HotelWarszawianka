@@ -914,8 +914,11 @@ func _dev_page(body: Control) -> Control:
 	# TESTY
 	var tests := _cells(_dev_sections[3], [1, 2, 2])
 	_heading(tests[0], "Licznik wydajności", "Performance overlay")
-	var perf_row := HBoxContainer.new()
-	perf_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	var perf_row := HFlowContainer.new()  # the tests wrap: in one row the last ones stood off a phone's screen
+	for gap: String in ["h_separation", "v_separation"]:
+		perf_row.add_theme_constant_override(gap, ceili(UiKit.GAP * pt))
+	tests[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	perf_row.name = "dev_tests"
 	tests[0].add_child(perf_row)
 	_segments(perf_row, "perf", ON_OFF)
 	# Loop 2b: a minute on the bench route, then a result card to copy (main.gd).

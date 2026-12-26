@@ -263,10 +263,18 @@ func _horn() -> void:
 	_tick(Herd.COME_S + 0.5)
 	_ok(b.state == Herd.State.ACT and herd.hearing(b.at, 5.0) == 1, "R3 a call that ran out leaves the boar deaf")
 	_hud.abort_pressed.emit()
+	_tick()
 	_back("the cross with seven aboard")
 
 
 func _time() -> void:
+	_start()
+	_car.throttle = 0.0
+	_q.honk(_car.global_position)
+	_tick()
+	_ok(_q.stage == BoarRush.Stage.GO, "R2 the horn calls boars before the clock runs")
+	_hud.abort_pressed.emit()
+	_back("the cross after a first horn")
 	_start()
 	_go()
 	var herd := _q.herd
@@ -277,6 +285,7 @@ func _time() -> void:
 	_car.global_position = herd.boars[_group("rave")[1]].at
 	_tick(3.0)
 	_ok(_q.stage == BoarRush.Stage.RESULT and herd.aboard() == 1, "R4 %d aboard: the one in the air counts, nobody after it" % herd.aboard())
+	_ok(not _q.has_target(), "R4 an arrow to the boars left behind stays beside the result card")
 	_hud.press(0)
 	_car.throttle = 0.0
 	_ok(_q.stage == BoarRush.Stage.READY and herd.aboard() == 0 and is_equal_approx(_q.left, _q.seconds) and _car.model == Truck.MODEL,

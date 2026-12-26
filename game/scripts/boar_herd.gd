@@ -37,6 +37,7 @@ const TURN := 14.0
 const RED := Color("#e2574c")
 const INK := Color("#1b1e23")
 const GREY := Color("#5a616b")
+const RIM := Color("#c9ccd0")
 const WOOD := Color("#c9955c")
 const PAPER := Color("#f7f2e6")
 const COFFEE := Color("#7a4a2a")
@@ -97,6 +98,8 @@ var _mm: MultiMesh
 var _things: Array[Thing] = []
 var _colours: PackedColorArray = []
 var _boxes: MultiMesh
+## The middle of the DJ's table: who runs into it jumps over.
+var _table := Vector3.INF
 
 
 func setup(groups: Array, places: Array[Dictionary], first: Callable, near: Callable) -> void:
@@ -277,7 +280,7 @@ func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 ## so neither sinks.
 func _up(b: Boar, a: float, yaw: float, roll := 0.0, lift := 0.0) -> Transform3D:
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, a)
-	var h := (0.62 if a > 0.0 else -0.45) * sin(a) * b.size * b.share()
+	var h := (0.38 if a > 0.0 else -0.27) * sin(a) * b.size * b.share()
 	return Transform3D(turn.scaled(Vector3.ONE * b.size), b.at + Vector3(0, h + lift, 0))
 
 
@@ -341,7 +344,8 @@ func _come(b: Boar, dt: float, truck: Transform3D, vel: Vector3) -> void:
 	b.at = Vector3(p.x, move_toward(b.at.y, ground_near.call(p.x, p.y, b.at.y), 6.0 * dt), p.y)
 	b.phase = BoarModels.step(b.phase, move, speed, b.size, b.kind)
 	b.gait = BoarModels.gait(speed, b.size, b.kind)
-	b.xf = _up(b, 0.0, b.yaw)
+	var over := 1.0 - smoothstep(1.0, 3.2, Vector2(b.at.x - _table.x, b.at.z - _table.z).length()) if _table != Vector3.INF else 0.0
+	b.xf = _up(b, 0.0, b.yaw, 0.0, over * 1.6)
 
 
 ## Its place in the back now.
@@ -429,35 +433,44 @@ func _dress(b: Boar, i: int) -> void:
 				_put(i, worn, Vector3(0.49 * s, 0.86, -0.34), Vector3(0.04, 0.22, 0.2), RED)
 			_booth(place)
 		"rave", "spin":
-			_put(i, worn, Vector3(0, 0.62, -1.14), Vector3(0.19, 0.3, 0.19) / sqrt(k), PAPER, "cup")
-			_put(i, worn, Vector3(0, 0.62 + 0.17 / sqrt(k), -1.14), Vector3(0.22, 0.06, 0.22) / sqrt(k), COFFEE, "cup")
+			var big := 1.0 / sqrt(k)
+			_put(i, worn, Vector3(0, 0.66, -1.2), Vector3(0.3, 0.46, 0.3) * big, PAPER, "cup")
+			_put(i, worn, Vector3(0, 0.66, -1.2), Vector3(0.33, 0.17, 0.33) * big, COFFEE, "cup")
+			_put(i, worn, Vector3(0, 0.66 + 0.26 * big, -1.2), Vector3(0.36, 0.08, 0.36) * big, PAPER, "cup")
 		"yoga", "fall":
 			var c := BANDS[i % BANDS.size()]
-			# A sweatband round the forehead, its knot and two ends behind the ear.
-			_put(i, worn, Vector3(0, 1.06, -0.5), Vector3(0.6, 0.07, 0.17), c)
+			# A sweatband that follows the head's cut corners, its knot and two ends behind the ear.
+			var brow := worn if b.kind == BoarModels.SOW else Transform3D(Basis.from_scale(Vector3.ONE * 0.58), Vector3(0, -0.058, 0.024))
+			_put(i, brow, Vector3(0, 1.045, -0.5), Vector3(0.36, 0.06, 0.15), c)
 			for s: float in [-1.0, 1.0]:
-				_put(i, worn, Vector3(0.31 * s, 0.93, -0.48), Vector3(0.06, 0.3, 0.15), c)
-			_put(i, worn, Vector3(0.36, 0.9, -0.34), Vector3(0.1, 0.1, 0.1), c)
-			_put(i, worn, Vector3(0.4, 0.78, -0.24), Vector3(0.05, 0.28, 0.1), c, "", Basis(Vector3.RIGHT, 0.6))
+				_put(i, brow, Vector3(0.245 * s, 0.965, -0.5), Vector3(0.2, 0.06, 0.15), c, "", Basis(Vector3.BACK, -0.785 * s))
+				_put(i, brow, Vector3(0.32 * s, 0.8, -0.49), Vector3(0.05, 0.2, 0.15), c)
+			_put(i, brow, Vector3(0.36, 0.86, -0.36), Vector3(0.1, 0.1, 0.12), c)
+			_put(i, brow, Vector3(0.39, 0.74, -0.27), Vector3(0.05, 0.26, 0.1), c, "", Basis(Vector3.RIGHT, 0.6))
 			var grown := b.kind == BoarModels.SOW
 			var size := Vector3(1.7, 0.05, 3.3) if grown else Vector3(1.5, 0.05, 2.7)
-			_put(-1, place, Vector3(0, 0.04, 0), size, MATS[i % MATS.size()])
-			_put(-1, place, Vector3(0, 0.045, 0), Vector3(size.x - 0.3, 0.05, size.z - 0.3), MATS[i % MATS.size()].lightened(0.18))
+			_put(-1, place, Vector3(0, 0.04, 0), size, MATS[(i + 1) % MATS.size()])
+			_put(-1, place, Vector3(0, 0.045, 0), Vector3(size.x - 0.3, 0.05, size.z - 0.3), MATS[(i + 1) % MATS.size()].lightened(0.18))
 
 
 ## The DJ's table (in front of it), two decks, two loudspeakers, coffee to take away.
 func _booth(at: Transform3D) -> void:
+	_table = at * Vector3(0, 0, -1.5)
 	_put(-1, at, Vector3(0, 0.55, -1.5), Vector3(3.3, 1.1, 0.95), Color("#2b2f36"))
 	_put(-1, at, Vector3(0, 1.14, -1.5), Vector3(3.5, 0.09, 1.1), WOOD)
-	_put(-1, at, Vector3(0, 0.58, -1.99), Vector3(0.62, 0.62, 0.04), PAPER)
-	_put(-1, at, Vector3(0, 0.62, -2.02), Vector3(0.66, 0.2, 0.04), COFFEE)
+	# The coffee, big enough for the view from above.
+	_put(-1, at, Vector3(2.55, 3.12, -1.5), Vector3(0.74, 1.04, 0.74), PAPER)
+	_put(-1, at, Vector3(2.55, 3.1, -1.5), Vector3(0.8, 0.42, 0.8), COFFEE)
+	_put(-1, at, Vector3(2.55, 3.69, -1.5), Vector3(0.88, 0.14, 0.88), PAPER)
 	for s: float in [-1.0, 1.0]:
 		_put(-1, at, Vector3(0.8 * s, 1.22, -1.5), Vector3(0.78, 0.08, 0.72), INK)
 		_put(-1, at, Vector3(0.8 * s, 1.27, -1.5), Vector3(0.5, 0.04, 0.5), GREY, "", Basis(Vector3.UP, 0.5))
 		_put(-1, at, Vector3(0.8 * s, 1.3, -1.5), Vector3(0.18, 0.04, 0.18), RED)
 		_put(-1, at, Vector3(2.55 * s, 1.3, -1.5), Vector3(1.15, 2.6, 1.0), INK)
-		_put(-1, at, Vector3(2.55 * s, 0.85, -2.01), Vector3(0.8, 0.8, 0.06), GREY, "cone")
-		_put(-1, at, Vector3(2.55 * s, 1.9, -2.01), Vector3(0.5, 0.5, 0.06), GREY, "cone")
+		_put(-1, at, Vector3(2.55 * s, 0.85, -2.01), Vector3(0.84, 0.84, 0.06), RIM, "cone")
+		_put(-1, at, Vector3(2.55 * s, 0.85, -2.05), Vector3(0.5, 0.5, 0.06), INK, "cone")
+		_put(-1, at, Vector3(2.55 * s, 1.9, -2.01), Vector3(0.54, 0.54, 0.06), RIM, "cone")
+		_put(-1, at, Vector3(2.55 * s, 1.9, -2.05), Vector3(0.28, 0.28, 0.06), INK, "cone")
 		_put(-1, at, Vector3(0.18 * s, 1.32, -1.75), Vector3(0.18, 0.3, 0.18), PAPER)
 
 

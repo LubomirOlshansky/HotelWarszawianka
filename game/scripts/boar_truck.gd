@@ -4,7 +4,7 @@ extends RefCounted
 ## model "boar_truck" (its size, speed and turn are the row in `BORROWED`); models.gd builds it through `lent_bodies`.
 ##
 ## `SEATS` are the eight places in the back, in the car's own frame (front -Z): the grown ones stand crossways with
-## their heads over the boards, so each is seen from above; the young ones fill the gaps, one of them on the cab.
+## their heads over the boards, so each is seen from above; the young ones stand on the wheel boxes beside their rumps and look out over the boards, the last of them on the cab.
 
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -14,6 +14,7 @@ const HALF := Vector2(1.0, 2.6)
 
 const BLUE := Color("#6f9dbb")
 const BLUE_DARK := Color("#4d7894")
+const LETTERS := Color("#1f3a52")
 const CREAM := Color("#efe6cf")
 const FRAME := Color("#2c3036")
 const PLANK := Color("#b08a5a")
@@ -34,10 +35,10 @@ const SEATS: Array[Dictionary] = [
 	{"at": Vector3(-0.12, FLOOR, 0.35), "yaw": -PI * 0.5, "young": false, "scale": 1.12},
 	{"at": Vector3(0.12, FLOOR, 1.15), "yaw": PI * 0.5, "young": false, "scale": 1.12},
 	{"at": Vector3(-0.12, FLOOR, 1.95), "yaw": -PI * 0.5, "young": false, "scale": 1.12},
-	{"at": Vector3(0.0, CAB_TOP, -1.75), "yaw": 0.0, "young": true, "scale": 1.3},
-	{"at": Vector3(0.62, FLOOR, 0.3), "yaw": PI * 0.85, "young": true, "scale": 1.3},
-	{"at": Vector3(-0.62, FLOOR, 1.1), "yaw": 0.4, "young": true, "scale": 1.3},
-	{"at": Vector3(0.6, FLOOR, 2.05), "yaw": PI, "young": true, "scale": 1.3},
+	{"at": Vector3(0.45, FLOOR + 0.35, 1.15), "yaw": -PI * 0.5, "young": true, "scale": 1.45},
+	{"at": Vector3(-0.45, FLOOR + 0.35, 0.35), "yaw": PI * 0.5, "young": true, "scale": 1.45},
+	{"at": Vector3(-0.45, FLOOR + 0.35, 1.95), "yaw": PI * 0.5, "young": true, "scale": 1.45},
+	{"at": Vector3(0.0, CAB_TOP, -1.75), "yaw": 0.0, "young": true, "scale": 1.45},
 ]
 
 static var _parts: Array[ArrayMesh] = []
@@ -80,6 +81,8 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape) ->
 	s.box(Vector3(0, FLOOR - 0.06, 0.8), Vector3(1.96, 0.12, 3.56), Models.fin(PLANK))
 	for k in 5:
 		s.box(Vector3(-0.72 + k * 0.36, FLOOR + 0.004, 0.8), Vector3(0.03, 0.01, 3.4), Models.fin(PLANK_DARK))
+	for at: Vector2 in [Vector2(0.72, 1.15), Vector2(-0.72, 0.35), Vector2(-0.72, 1.95)]:
+		s.box(Vector3(at.x, FLOOR + 0.17, at.y), Vector3(0.44, 0.34, 0.7), Models.fin(PLANK_DARK))
 	var mid := (FLOOR + BOARD) * 0.5
 	for sgn: float in [-1.0, 1.0]:
 		s.box(Vector3(sgn * 0.97, mid, 0.8), Vector3(0.06, BOARD - FLOOR + 0.2, 3.6), blue, true)
@@ -103,4 +106,4 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape) ->
 		var z0 := -1.98 + r.position.y * WORD_PX
 		var x1 := x0 + r.size.x * WORD_PX
 		var z1 := z0 + r.size.y * WORD_PX
-		s.quad(Vector3(x0, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z1), Vector3(x0, CAB_TOP + 0.008, z1), deep, Vector3.UP)
+		s.quad(Vector3(x0, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z1), Vector3(x0, CAB_TOP + 0.008, z1), Models.fin(LETTERS), Vector3.UP)

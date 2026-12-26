@@ -3,8 +3,8 @@ extends "res://scripts/activity.gd"
 ## against the clock"; docs/plans/2026-12-26-boar-roundup.md). For our own tests alone: DEV's DZIKI and --boar-rush=.
 ##
 ## An activity of the kit with no call and no pay: the zoo lends its open truck (boar_truck.gd), eight boars do Warsaw
-## things on the square (boar_herd.gd, data/boar_rush.json), and 45 seconds run from the player's first touch of the
-## gas or the wheel. A boar nearer than CATCH leaps into the back by itself; the horn, which stands where the nitro
+## things on the square (boar_herd.gd, data/boar_rush.json), and the clock (the data's `seconds`) runs from the player's first touch of the
+## gas, the wheel or the horn. A boar nearer than CATCH leaps into the back by itself; the horn, which stands where the nitro
 ## does and only in this truck, calls those who hear it. Then the result with AGAIN, as often as the player likes.
 ##
 ## It owns the rules: the clock, what is caught, when the horn may sound. The truck is never saved, and however it ends
@@ -40,6 +40,8 @@ const BANNER_S := 0.9
 const LAST_S := 1.2
 ## How hard one boar's landing pushes the back down (radians): grown, young.
 const SQUAT: Array[float] = [0.075, 0.035]
+## The arrow goes this near a group (m).
+const ARROW_M := 24.0
 ## The rave is heard so near (m).
 const MUSIC_M := 60.0
 ## The view, as a share of the player's own: before the start, on the way (the boars are small), over the load.
@@ -51,7 +53,7 @@ enum Stage { NONE, READY, GO, LAST, RESULT }
 
 var stage := Stage.NONE
 var herd: Herd
-var seconds := 45.0
+var seconds := 30.0
 var left := 0.0
 ## The most caught in one try since the game was opened.
 var best := 0
@@ -237,9 +239,7 @@ func _run_tick(dt: float) -> void:
 	var taps: int = hud.consume_nitro_taps()
 	match stage:
 		Stage.READY:
-			if taps > 0:
-				blow()
-			if _touched():
+			if taps > 0 and blow() or _touched():
 				stage = Stage.GO
 				race_committed.emit()
 				_log("go")
@@ -263,7 +263,7 @@ func _run_tick(dt: float) -> void:
 				_result()
 
 
-## The player's first gas, brake or wheel.
+## The player's first gas, brake or wheel (or horn).
 func _touched() -> bool:
 	return absf(car.throttle) > 0.05 or absf(car.steer) > 0.05 or car.target_dir != Vector3.ZERO or car.vel.length() > 1.0
 
@@ -297,6 +297,7 @@ func blow() -> bool:
 ## The player's own horn (B, L3) does the same; its sound is the car's.
 func honk(_at: Vector3) -> void:
 	if stage in [Stage.READY, Stage.GO] and _horn <= 0.0:
+		stage = Stage.GO
 		_call_them()
 
 
@@ -383,6 +384,9 @@ func _show_status() -> void:
 
 func _stop() -> void:
 	stage = Stage.LAST
+	hide_status()
+	clear_target()
+	hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
 	_last_t = 0.0
 	if _sfx != null:
 		_sfx.play("station_gong")
@@ -397,9 +401,6 @@ func _result() -> void:
 	stage = Stage.RESULT
 	hud.hide_banner()
 	_banner_t = 0.0
-	hide_status()
-	clear_target()
-	hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
 	var n := herd.aboard()
 	var all := n == herd.boars.size()
 	var had := best
@@ -486,6 +487,11 @@ func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
+
+
+## Near a group the arrow would lie over it.
+func target_arrow() -> bool:
+	return has_target() and _target.distance_to(car.global_position) > ARROW_M
 
 
 func target_source() -> String:
