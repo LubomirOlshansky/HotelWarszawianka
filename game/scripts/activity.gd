@@ -124,6 +124,9 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## A friend's fuller mission, not played yet, took this one's turn to ring (`come_forward`): only the rescue
+## line asks. The director sets this (`better_first`).
+var better_first: Callable = func() -> bool: return false
 ## The director's opening admission also applies to callers with their own pacing.
 var auto_admitted: Callable = func() -> bool: return true
 ## Flight-dependent offers also ask for the story milestone on manual starts.
@@ -257,6 +260,11 @@ var dark := Color.BLACK
 var hours := Vector2(0.0, 24.0)
 var first_call: float = Pacer.num("activity", "first_call")
 var call_cool: float = Pacer.num("activity", "call_cool")
+## This friend's first call may come before `first_call`, in place of a plain 112 rescue (`come_forward`).
+var early_call := false
+## It rings in 112's turn (`come_forward`), so what does not hold 112 does not hold it either: the first
+## hour guide's spacing of new friends (main.gd `_ev_free`). Until it has rung.
+var came_forward := false
 ## A call or an offer nobody answers goes after this long (s).
 var card_life := 12.0
 ## The run gives up after this long (s) without finishing; 0 for no limit.
@@ -618,7 +626,8 @@ func _process(dt: float) -> void:
 func _idle_tick(dt: float) -> void:
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
-	if vehicle.is_valid() and bool(vehicle.call()[2]):
+	# A driver's call waits for the ground; a flown mission's (`flown`: the cow, the footballer) is best in the air.
+	if vehicle.is_valid() and bool(vehicle.call()[2]) and not flown:
 		return
 	var h: float = clock.call()
 	if not force_hours and (h < hours.x or h >= hours.y):
@@ -730,6 +739,30 @@ func _ring_turn(story := "?") -> bool:
 	return false
 
 
+## Rings at the next free moment instead of at `first_call`, in place of a plainer call that is due
+## (F 2026-12-26: "why offer some rescue when we have missions with cows"). Only its first call of the
+## session comes forward: one turned down waits its `call_cool`. True: it is due now.
+func come_forward() -> bool:
+	if not early_call or phase != Phase.IDLE or _next_call != first_call or _session >= first_call:
+		return false
+	var h: float = clock.call()
+	if not can_call() or story_closed_now(invitation_id()) or not automatic_story(invitation_id()) \
+			or not (force_hours or (h >= hours.x and h < hours.y)):
+		return false
+	came_forward = true
+	if not bool(free_now.call()):
+		came_forward = false
+		return false
+	_next_call = _session
+	_log("its first call comes early, in place of a rescue")
+	return true
+
+
+## This one's call has something to offer now (a helicopter mission: the helicopter is the player's).
+func can_call() -> bool:
+	return true
+
+
 ## The questline this call invites to was cut short last session (a closed app mid-run), or the
 ## chapter this activity resumes (`_resume_id`: known before its call has set the state `_invite` reads).
 func cut_short() -> bool:
@@ -806,6 +839,7 @@ func ring() -> bool:
 	phase = Phase.RING
 	_t = 0.0
 	_waited = -INF
+	came_forward = false
 	if quiet_ring:
 		_log("call put through (no ring: the player chose it)")
 		return true

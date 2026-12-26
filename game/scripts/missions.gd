@@ -58,6 +58,8 @@ const PHASE_OF := {State.IDLE: Phase.IDLE, State.CLOSED: Phase.IDLE, State.RINGI
 ## docs/DEMO.md 6.2 puts the first rescue at 4:00 in the scripted first ten minutes).
 static var FIRST_CALL: float = Pacer.num("rescue", "first_call")
 static var NEXT_CALL: float = Pacer.num("rescue", "next_call")
+## The dispatcher tries again this long (s) after a friend's better mission took the turn (`better_first`).
+const BETTER_WAIT := 5.0
 
 var state := State.IDLE:
 	set(s):
@@ -566,6 +568,8 @@ func _idle_tick(dt: float) -> void:
 		if not _call_gate() or (hud.has_method("cards_up") and bool(hud.cards_up())):
 			_call_in = 0.0
 			_waited = _session
+		elif bool(better_first.call()):
+			_call_in = BETTER_WAIT
 		elif not _ring_turn():
 			_call_in = 0.0
 		else:

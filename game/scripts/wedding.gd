@@ -187,6 +187,7 @@ func install(ctx: GameCtx) -> bool:
 	hours = HOURS
 	first_call = randf_range(FIRST_CALL.x, FIRST_CALL.y)
 	call_cool = CALL_COOL
+	early_call = true
 	run_hours = NOON
 	arrive = NEAR
 	play_limit = PLAY_LIMIT

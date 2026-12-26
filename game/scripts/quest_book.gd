@@ -762,7 +762,7 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 			it["sub"] = words("v_rival_locked")
 			it["future"] = true
 			var key := "unlock_" + id
-			var unlock := fmt(key, [StoryArc.number("meet")]) if id in ["meet", "bokiem"] else words(key)
+			var unlock := fmt(key, [StoryArc.number("meet" if id == "bokiem" else id)])
 			it["about"] = unlock
 			it["facts"] = [[words("f_unlock"), unlock]]
 			locked.append(it)

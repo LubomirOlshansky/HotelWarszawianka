@@ -484,6 +484,10 @@ func _rivals(f: Dictionary) -> void:
 				and it["about"] == QuestBook.fmt("unlock_bokiem", [QuestBook.StoryArc.number("meet")])
 				and str(it["about"][1]).contains("night meet"),
 				"locked: no button, says how it opens: %s" % [it["about"]])
+	# Each locked chapter names its own number in the story (the boat said 6 after the chairs made it 7).
+	for id: String in ["meet", "boat"]:
+		var gated := QuestBook._race_lines([{"id": id, "pl": id, "en": id, "locked": true}], Vector2.ZERO, "", {})
+		_expect(str(gated[0]["about"][1]).contains("chapter %d." % QuestBook.StoryArc.number(id)), "locked %s: %s" % [id, gated[0]["about"]])
 
 
 ## F 2026-12-23: the missions flown with a load have a group of their own, once one is open.
