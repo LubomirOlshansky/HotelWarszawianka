@@ -56,7 +56,7 @@ the spec.
 | Part | What it builds | Triangles |
 | --- | --- | --- |
 | `kit_wall(u0, u1, y0, y1, col)` | the wall slab of a front, 0.4 m thick, its front on the face | 10 |
-| `kit_bands(u0, u1, y0, y1, step, col)` | rustication: a 3 cm groove line every `step` m between y0 and y1 | 10 each |
+| `kit_bands(u0, u1, y0, y1, step, col, flat := false)` | rustication at each `step` between y0 and y1. The flat joint suits a deep plinth | 10 each, 2 flat |
 | `kit_ledge(u0, u1, y, h, col, proud := 0.08, flash := none)` | a string course or sill band: a box `proud` out of the face, h tall, its foot at y; `flash` lays a dark metal flashing 7 cm thick on its top (renovated plaster cornices) | 10, 20 with `flash` |
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
@@ -256,6 +256,11 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
 | `kit_moulded_cornice_ring(ring, y0, h, proud, bed, fascia, top, inset := 0.05)` | a moulded cornice round a whole plan: sloping bed, fascia, weathered top running back under the next stage | 6 a corner |
 | `kit_slot_window(u, y0, y1, hw, trim, glass)` | a small square-headed stair window in a thick wall: flat surround, sill strip, dark glass | 6 |
+| `kit_archivolt(u, y0, spring, rad, w, proud, col, segs := 6)` | raised stone band around a round arch; start at the spring for the head alone | 2 a segment, 4 for the straight legs |
+| `kit_arch_jambs(u, hw, y0, y1, depth, col)` | two reveal cheeks below a cut arch | 4 |
+| `kit_arch_glass(u, y0, spring, hw, proud, col, mode := M_STONE)` | an arched pane in a prepared opening; use a negative projection for glazing behind the lattice | 6 |
+| `kit_oculus(u, y, r, trim, glass)` | small hexagonal oculus with separate stone surround and glass | 12 |
+| `kit_bracket_lantern(at, out, y, glass)` | iron wall ties, wrought arm and scrolls, with a hood over warm hanging lamp glass; leaves its frame at the bracket for callers to register the light | 111 |
 | `kit_arch_wall(centres, u0, u1, spring, top, rad, depth, col, soffit, segs := 4, back := false)` | the wall over a row of really cut round arches, with their soffits; `back` draws the rear face too (an open gallery). Piers and columns are the caller's | 24 an arch (40 with `back`) |
 | `kit_arch_lattice(u, y0, spring, hw, step, rise, bar, proud, col)` | iron or leaded lozenges filling a round-headed opening | 2 a bar |
 | `kit_night_pane(u, y0, spring, hw, proud, col, arched := true)` | a pane of light that exists only at night, over the dark glass of an opening (M_NIGHT_LAMP multiplies the colour by 2.4: give a dim one) | 6 (2 square) |

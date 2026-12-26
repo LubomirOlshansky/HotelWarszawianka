@@ -593,7 +593,7 @@ const BUDGET := {
 	"plater49": 140,
 	"platinum_a": 1800,
 	"platinum_b": 1800,
-	"poniatowski": 4800,  # 2026-11-03: the towers strengthened (F), 2556 -> 4574 tris over four groups; +0 draw calls
+	"poniatowski": 13078,  # Four river groups, including their stairs. Measured triangles plus 20%, rounded up.
 	"prezydencki": 10000,  # 2026-12-22 court slabs, dome pavilion, links, garden gallery (same material, +0 draw calls)
 	"q22": 720,  # 2026-11-08 photo rebuild (top-50 T02): 607 tris
 	"rondo1": 2200,  # 2026-12-24: the roof's plant and the west block's louvres, 1956 measured; 2026-11-08 photo rebuild (top-50 T03)
@@ -836,7 +836,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6650,  # 6585 measured with The Nest, Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
+	"kit_sampler": 6730,  # Adds the bracket lantern and the arched glazing, jambs and oculus samples.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
@@ -1094,6 +1094,8 @@ func _check_stadium_heads(marks: RefCounted) -> void:
 ## Sites that list their lights one by one (facade_kit.gd `site_lights`), with what each list must
 ## hold: a light of every one of these stems, or a reel that plays the list has a dark hole.
 const LIGHT_LISTS := {
+	"poniatowski": ["WN/lantern/walk", "WN/lantern/stair", "WS/stairwell/out", "EN/lobby/outer",
+			"ES/belfry/walk", "ES/flood/out"],
 	"powisle_towers": ["N/belfry/N", "N/belfry/E", "N/belfry/S", "N/belfry/W", "S/belfry/N", "S/belfry/E", "S/belfry/S", "S/belfry/W",
 			"N/portal/S", "N/portal/W", "S/portal/N", "N/flood/S", "S/flood/N", "N/lantern/SW", "N/lantern/SE", "S/lantern/NW", "S/lantern/NE",
 			"arcade/window/N", "arcade/lunette/W", "gallery/pendant/in"],

@@ -83,7 +83,7 @@ const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kor
 		# churches of the Saviour and St Alexander. MDM on Plac Konstytucji is lit by its candelabra
 		# lamps, not floodlit, and stays as it is.
 		"ratusz", "wojewodzki", "gielda", "zacheta", "zbawiciela", "aleksander", "plac3krzyzy_crosses", "nepomuk",
-		"branicki_ns"]
+		"branicki_ns", "poniatowski"]
 
 
 # --- state ---
@@ -1489,14 +1489,18 @@ func kit_wall(u0: float, u1: float, y0: float, y1: float, col: Color) -> void:
 
 
 ## Rustication: a groove line (3 cm proud, 9 cm tall, in `col` darkened) every `step` metres of
-## height between y0 and y1 (absolute), from u0 to u1.
-func kit_bands(u0: float, u1: float, y0: float, y1: float, step: float, col: Color) -> void:
+## height between y0 and y1 (absolute), from u0 to u1. Use a flat joint on far-reaching plinths
+## where the end faces of the groove strips would add triangles without changing the read.
+func kit_bands(u0: float, u1: float, y0: float, y1: float, step: float, col: Color, flat := false) -> void:
 	if step < 0.2:
 		return
 	var line := col.darkened(0.14)
 	var y := y0 + step
 	while y + 0.09 < y1:
-		_kbox(u0, u1, _face - 0.03, _face + 0.03, y, y + 0.09, line)
+		if flat:
+			_kquad(u0, u1, y, y + 0.082, _face + 0.035, line)
+		else:
+			_kbox(u0, u1, _face - 0.03, _face + 0.03, y, y + 0.09, line)
 		y += step
 
 
@@ -2774,6 +2778,78 @@ func _ktrap(u0: float, y0a: float, y1a: float, u1: float, y0b: float, y1b: float
 		_ktri(u0, y0a, u1, y0b, u0, y1a, v, col, M_STONE, front)
 	if y1b - y0b > 0.002:
 		_ktri(u1, y0b, u1, y1b, u0, y1a, v, col, M_STONE, front)
+
+
+## A flat stone band around an arch from its foot y0 over the springing. The projection clears the wall.
+func kit_archivolt(u: float, y0: float, spring: float, rad: float, w: float, proud: float, col: Color, segs := 6) -> void:
+	var v := _face + proud
+	for s: float in [-1.0, 1.0]:
+		_kquad(u + s * (rad + w * 0.5) - w * 0.5, u + s * (rad + w * 0.5) + w * 0.5, y0, spring, v, col)
+	for k in segs:
+		var a0 := PI * k / segs
+		var a1 := PI * (k + 1) / segs
+		var i0 := Vector2(u + cos(a0) * rad, spring + sin(a0) * rad)
+		var i1 := Vector2(u + cos(a1) * rad, spring + sin(a1) * rad)
+		var o0 := Vector2(u + cos(a0) * (rad + w), spring + sin(a0) * (rad + w))
+		var o1 := Vector2(u + cos(a1) * (rad + w), spring + sin(a1) * (rad + w))
+		_ktri(i0.x, i0.y, o0.x, o0.y, o1.x, o1.y, v, col)
+		_ktri(i0.x, i0.y, o1.x, o1.y, i1.x, i1.y, v, col)
+
+
+## The two cheeks of an opening from y0 to y1, `depth` back from the face.
+func kit_arch_jambs(u: float, hw: float, y0: float, y1: float, depth: float, col: Color) -> void:
+	_mode = M_STONE
+	for s: float in [-1.0, 1.0]:
+		var f := _w(u + s * hw, _face)
+		var b := _w(u + s * hw, _face - depth)
+		_quad(Vector3(f.x, y0, f.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(f.x, y1, f.y),
+				Vector3(_a.x, 0.0, _a.y) * -s, col,
+				Vector2(0.0, y0 - _g), Vector2(depth, y0 - _g), Vector2(depth, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
+
+
+## A wrought-iron bracket and hooded lamp. The ties reach back into the stone at `at`.
+func kit_bracket_lantern(at: Vector2, out: Vector2, y: float, glass: Color) -> void:
+	kit_front(at + out * 0.02, at + out * 2.0)
+	var p := func(u: float, h: float) -> Vector3:
+		var q := _w(u, 0.0)
+		return Vector3(q.x, y + h, q.y)
+	_beam(p.call(0.1, -0.15), p.call(0.1, 1.95), 0.07, PAL_IRON)
+	for h: float in [0.15, 1.45]:
+		_beam(p.call(-0.06, h), p.call(0.16, h), 0.12, PAL_IRON)
+	var arm := [Vector2(0.1, 0.2), Vector2(0.5, 0.62), Vector2(0.85, 1.22), Vector2(1.25, 1.45), Vector2(1.45, 1.12)]
+	for i in arm.size() - 1:
+		_beam(p.call(arm[i].x, arm[i].y), p.call(arm[i + 1].x, arm[i + 1].y), 0.065, PAL_IRON)
+	# Scrolls: the big one inside the arm, a small one on the wall rod.
+	for s: Array in [[0.48, 1.18, 0.3, 9], [0.3, 1.72, 0.17, 7]]:
+		for k in int(s[3]):
+			var a0 := TAU * 1.2 * k / float(s[3])
+			var a1 := TAU * 1.2 * (k + 1) / float(s[3])
+			var r0 := float(s[2]) * (1.0 - 0.55 * k / float(s[3]))
+			var r1 := float(s[2]) * (1.0 - 0.55 * (k + 1) / float(s[3]))
+			_kdiag(float(s[0]) + cos(a0) * r0, y + float(s[1]) + sin(a0) * r0, float(s[0]) + cos(a1) * r1, y + float(s[1]) + sin(a1) * r1, 0.024, 0.0, PAL_IRON)
+	var lamp := _w(1.45, 0.0)
+	_frustum(_circle(lamp, 0.27, 5), y + 0.86, _circle(lamp, 0.07, 5), y + 1.14, PAL_IRON)
+	var keep := _mode
+	_mode = M_STONE if lights_out else M_LAMP
+	_frustum(_circle(lamp, 0.1, 5), y + 0.6, _circle(lamp, 0.19, 5), y + 0.86, glass, Color(0, 0, 0, 0))
+	_soffit(_circle(lamp, 0.1, 5), y + 0.6, glass)
+	_mode = keep
+
+
+## A shallow oculus, with a stone ring around a dark six-sided pane.
+func kit_oculus(u: float, y: float, r: float, trim: Color, glass: Color) -> void:
+	for ring: Array in [[r + 0.13, 0.04, trim], [r, 0.07, glass]]:
+		for k in 6:
+			var a0 := TAU * k / 6.0
+			var a1 := TAU * (k + 1) / 6.0
+			_ktri(u, y, u + cos(a0) * float(ring[0]), y + sin(a0) * float(ring[0]),
+					u + cos(a1) * float(ring[0]), y + sin(a1) * float(ring[0]), _face + float(ring[1]), ring[2])
+
+
+## Round-headed glazing in a built reveal: sit the pane behind its lattice and the stone face.
+func kit_arch_glass(u: float, y0: float, spring: float, hw: float, proud: float, col: Color,
+		mode := M_STONE) -> void:
+	_arch_panel(_w(u, _face), _a, _b, hw, y0, spring, col, proud, mode)
 
 
 ## The wall over a row of round arches, really cut: spandrels from `spring` to `top` between u0 and
@@ -4606,7 +4682,7 @@ func kit_sampler() -> void:
 			kit_bands(at + 0.1, s.x - 0.1, g, g + 4.7, 1.15, PAL_GREY_STONE)
 		at = s.y
 	if wide - at > 0.5:
-		kit_bands(at + 0.1, wide - 0.1, g, g + 4.7, 1.15, PAL_GREY_STONE)
+		kit_bands(at + 0.1, wide - 0.1, g, g + 4.7, 1.15, PAL_GREY_STONE, true)
 	kit_ledge(0.0, wide, g + 4.9, 0.35, PAL_WHITE_STONE)
 	# Four storeys, a different window style on each; the top one mixes the plain styles.
 	kit_window_grid(0.0, wide, bays, [g + 5.7], 2.4, Win.PEDIMENT, PAL_WHITE_STONE, glass, 0.7)
@@ -4647,6 +4723,7 @@ func kit_sampler() -> void:
 	kit_rooflight(PackedVector2Array([_w(1.0, -6.3), _w(2.1, -6.3), _w(2.1, -4.1)]),
 			wall_top, 0.45, 0.38, 0.45, PAL_GLASS_PALE, PAL_ALUMINIUM)
 	kit_pier_slots([2.0, 8.0], g + 0.02, g + 3.6, 0.55, 0.3, PAL_WHITE_STONE)
+	kit_bracket_lantern(_w(0.84, 0.0), _b, g + 5.14, Color("#ffe090"))
 	# The west side: flat lit panes.
 	kit_front(Vector2(x0 + 38.0, z0 - 8.0), Vector2(x0 + 38.0, z0))
 	kit_panes([1.5, 3.2, 4.8, 6.5], [g + 1.2, g + 5.1], 1.0, 1.6, glass)
@@ -4654,6 +4731,11 @@ func kit_sampler() -> void:
 	kit_front(Vector2(x0 + 48.0, z0), Vector2(x0 + 48.0, z0 - 8.0))
 	kit_colonnade(1.2, 6.8, 4, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)
 	kit_ledge(0.4, 7.6, g + 4.4, 0.45, PAL_WHITE_STONE, 2.0)
+	kit_front(Vector2(x0 + 48.0, z0 - 8.0), Vector2(x0 + 38.0, z0 - 8.0))
+	kit_archivolt(4.0, g + 2.0, g + 3.2, 0.68, 0.14, 0.21, PAL_WHITE_STONE, 4)
+	kit_arch_jambs(4.0, 0.68, g + 2.0, g + 3.2, 0.09, PAL_GREY_STONE)
+	kit_arch_glass(4.0, g + 2.0, g + 3.2, 0.68, 0.06, glass)
+	kit_oculus(4.0, g + 5.75, 0.27, PAL_WHITE_STONE, glass)
 	# --- the lean parts: a modern apartment front, 24 m and five storeys, 8 m east of the pavilion ---
 	var mw := kit_front(Vector2(x0 + 56.0, z0), Vector2(x0 + 80.0, z0))
 	var mtop := g + 16.6

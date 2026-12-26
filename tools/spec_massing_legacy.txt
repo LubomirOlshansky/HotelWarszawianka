@@ -120,7 +120,6 @@ poczta.md
 politechnika.md
 polskie_radio.md
 pomnik_witosa.md
-poniatowski.md
 port_praski.md
 potocki.md
 powstancow_ramp.md

@@ -383,7 +383,6 @@ pomnik_reagana.md
 pomnik_roweckiego.md
 pomnik_solidarnosci.md
 pomnik_witosa.md
-poniatowski.md
 poniatowski_1930.md
 port_basin.md
 port_boatyard.md
