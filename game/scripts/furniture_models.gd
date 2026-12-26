@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared street lamp geometry. All factories build a single fixture-shader surface.
 ## City placement and its light records are owned by MapBuilder.
 
+const PlaceModels := preload("res://scripts/models.gd")
 const CATALOGUE := "res://data/street_furniture.json"
 
 const LAMP_HEAD := Color("#d9d4c3")
@@ -328,6 +329,22 @@ static func bent_arm() -> ArrayMesh:
 
 ## Black cast-iron post with one or two pendants on open scroll brackets.
 static func _pendant(paired: bool) -> ArrayMesh:
+	return _mark_head(_pendant_tool(paired).commit())
+
+
+## The same cast iron fixture in a Place batch, with the head marked for Models.material().
+static func add_place_pendant(st: SurfaceTool, xf: Transform3D) -> void:
+	var arrays := _pendant_tool(false).commit_to_arrays()
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in uv.size():
+		var part := PlaceModels.LIT_SIGN if colours[i].is_equal_approx(LAMP_HEAD) else PlaceModels.FIXED
+		uv[i] = Vector2(part, 0.0)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	PlaceModels.append_arrays(st, arrays, xf)
+
+
+static func _pendant_tool(paired: bool) -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var iron := Color("#242a29")
@@ -350,7 +367,7 @@ static func _pendant(paired: bool) -> ArrayMesh:
 		_fixture_course(st, head, -0.22, -0.16, 0.09, 0.127, 6, iron)
 		_fixture_course(st, head, -0.16, 0.15, 0.127, 0.184, 6, LAMP_HEAD)
 		_fixture_course(st, head, 0.15, 0.26, 0.20, 0.08, 6, iron, true)
-	return _mark_head(st.commit())
+	return st
 
 
 static func kp_lamp() -> ArrayMesh:

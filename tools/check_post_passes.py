@@ -29,9 +29,12 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, teatralny_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park, krakowskie_ground, aleje_ground, narodowy_ground, stare_miasto_ground, zacheta_ground
+    import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, teatralny_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park, krakowskie_ground, aleje_ground, narodowy_ground, stare_miasto_ground, zacheta_ground, powisle_squares_ground, mariensztat_ground, saska_ground, gdanska_ground, wola_west_ground
+    import plac_bankowy_ground
+    import nowy_swiat_ground
     import signal_bindings
     import bake_furniture
+    import marszalkowska_ground
     return [
         ("road_fixes", lambda d: road_fixes.apply(d)),
         ("lane_tapers", lambda d: lane_tapers.apply(d)),
@@ -59,6 +62,11 @@ def passes(map_dir):
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
         # Rondo Radosława and Arkadia (2026-12-23), before varso_lot and deska_ground (they append behind it)
         ("radoslawa_ground", lambda d: radoslawa_ground.apply(d)),
+        # Saska Kępa's gardens and parked cars (2026-12-26), after parked_thin, replaces its own tag
+        ("saska_ground", lambda d: saska_ground.apply(d)),
+        ("plac_bankowy_ground", plac_bankowy_ground.apply),
+        ("marszalkowska_ground", lambda d: marszalkowska_ground.apply(d, map_dir)),
+        ("nowy_swiat_ground", lambda d: nowy_swiat_ground.apply(d)),
         ("varso_lot", lambda d: varso_lot.apply(d)),
         # The Praga bank at Most Świętokrzyski (2026-12-22): beach and woods, replaces its own tag
         ("praga_beach", lambda d: praga_beach.apply(d)),
@@ -111,6 +119,14 @@ def passes(map_dir):
         ("aleje_ground", lambda d: aleje_ground.apply(d)),
         # Round Stadion Narodowy and Most Poniatowskiego's towers (2026-12-26), stamped, replaces its own tag
         ("narodowy_ground", lambda d: narodowy_ground.apply(d)),
+        # Lower Powiśle's streets and yards (2026-12-26), stamped, replaces its own cars, trees and lawns
+        ("powisle_squares_ground", lambda d: powisle_squares_ground.apply(d)),
+        # Mariensztat and Bednarska (2026-12-26), stamped, replaces its own tag, trees and cars
+        ("mariensztat_ground", lambda d: mariensztat_ground.apply(d)),
+        # Arkadia and Dworzec Gdański (2026-12-26), stamped, replaces its own tag
+        ("gdanska_ground", lambda d: gdanska_ground.apply(d)),
+        # Western Wola: the museum, 19. Dzielnica, Rondo Daszyńskiego (2026-12-26), stamped, replaces its own
+        ("wola_west_ground", lambda d: wola_west_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),
         # Lane lines and the lane graph led through every lane change (2026-12-24), stamped by node

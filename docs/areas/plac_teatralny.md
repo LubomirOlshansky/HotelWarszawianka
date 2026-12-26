@@ -1,6 +1,6 @@
 # Plac Teatralny and Moliera: ground truth
 
-Squares plan, place F5 (2026-12-26). Box x -1190..-690, z -1200..-840 (version 2). Pass: `tools/teatralny_ground.py`.
+Squares plan, place F5 (2026-12-26). Box x -1190..-690, z -1200..-840 for cars and paving; trees also in Saxon Garden and north of Pałac Jabłonowskich (version 3). Pass: `tools/teatralny_ground.py`.
 Evidence, local only: Mapillary street photos of Moliera 2019 to 2025, the city's aerial photo, the 3D view.
 
 | layer | today | truth | verdict |
@@ -17,3 +17,6 @@ Evidence, local only: Mapillary street photos of Moliera 2019 to 2025, the city'
 | Canaletta | empty kerbs | nosed-in row by the flats tower, a row along the long house | ADD |
 | yards of Moliera and Niecała | bare ground, no cars | red-brown setts, a handful of residents' cars | TONE the paving, ADD single cars |
 | lawns by the Saski palace dig | the dig is there, the 3D view is older | dig still open in 2026 | KEEP |
+| Saxon Garden by the square | one tree in two, lawn shows between | one closed crown up to the walk west of the Tomb; only the avenue, the fountain's ring and the walks are open | ADD trees 14 to 25 m tall between the walks |
+| yard by the bus loop | black asphalt | pale gravel, a few cars nosed in on both sides of the lane | TONE the lane, ADD the gravel and nine cars |
+| lawn north of Pałac Jabłonowskich | a few trees | big trees on its west side | ADD five |
