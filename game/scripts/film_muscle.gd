@@ -670,14 +670,18 @@ func _bumper(end: float, trim: Surface, dark: Surface) -> void:
 	dark.cushion(plate, Vector3(0.244, 0.065, 0.014), 0.13)
 	var enamel := Surface.new()
 	enamel.cushion(plate + Vector3.BACK * end * 0.014, Vector3(0.237, 0.056, 0.004), 0.13)
-	enamel.attach(self, "Enamel", Surface.material(Color("#dbdedb"), 0.43))
+	var white := Surface.material(Color("#dbdedb"), 0.43)
+	white.emission_enabled = true  # a lit plate, so the word reads in a night shot
+	white.emission = Color("#dbdedb")
+	white.emission_energy_multiplier = 0.45
+	enamel.attach(self, "Enamel", white)
 	var label := Label3D.new()
-	label.text = "WA 0200"
-	label.font_size = 76
+	label.text = "DRIVE"
+	label.font_size = 92
 	label.pixel_size = 0.00121
 	label.outline_size = 0
 	label.modulate = Color("#11171d")
-	label.shaded = true
+	label.shaded = false
 	label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	label.double_sided = false
 	label.position = plate + Vector3.BACK * end * 0.021
