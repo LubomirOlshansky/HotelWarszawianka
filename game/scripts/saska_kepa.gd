@@ -10,6 +10,8 @@ const Props := preload("res://scripts/props.gd")
 const CREAM := Color("#e9dfc4")
 const WHITE := Color("#f1efe9")
 const SAND := Color("#dccaa4")
+const GREEN := Color("#5e8a5a")
+const RED := Color("#b8483c")
 const POT := Color("#c8683a")
 const CONCRETE := Color("#cdc8bd")
 const LEAVES: Array[Color] = [Color("#3f6330"), Color("#4b7038"), Color("#375a2c")]
@@ -22,6 +24,10 @@ const TABLES := [
 	[2002.0, -143.0, 20.0, SAND], [2003.2, -139.6, 20.0, SAND], [2004.4, -136.2, 20.0, SAND],
 	[2031.4, -133.2, 20.0, CREAM], [2033.6, -129.6, 20.0, CREAM],
 	[2093.4, 26.4, 20.0, WHITE], [2094.8, 30.4, 20.0, WHITE],
+	[2058.5, -41.0, 22.0, GREEN], [2058.9, -37.8, 22.0, GREEN], [2095.6, 45.6, 21.0, CREAM], [2096.4, 49.2, 21.0, CREAM], [2097.3, 52.8, 21.0, CREAM],
+	[2108.6, 89.6, 21.0, RED], [2123.2, 123.6, 20.0, SAND], [2124.9, 127.2, 20.0, SAND], [2127.9, 138.0, 20.0, SAND],
+	[2140.9, 169.2, 22.0, RED], [2139.7, 172.8, 22.0, RED], [2148.5, 193.6, 23.0, GREEN], [2150.0, 197.2, 23.0, GREEN], [2151.5, 200.8, 23.0, GREEN],
+	[2136.7, 203.0, 23.0, WHITE], [2141.4, 214.0, 23.0, CREAM], [2143.1, 217.6, 23.0, CREAM], [2144.7, 221.2, 23.0, CREAM],
 ]
 ## Rows of small round parasols: first x, z, step along the row, rows and their step, count, palette (0 bright, 1 cool).
 const PARASOLS := [

@@ -14,6 +14,9 @@ What this does on the finished map data (bake_osm.py calls `apply(out)`; also a 
 baked map), from tools/saska_ground.json; every item is tagged TAG so a second run first takes out its own:
 - GARDENS: a plot of lawn round each house in one of six greens, and a few paved yards. The plots stop at
   the pavements, drives, walks and tracks, and run on under the house, which hides that part;
+- TREES: garden trees and low bushes on those lawns. The scan (GUGiK LoD1) has the street's trees and few of
+  the gardens', where from above half the district is leaves. South of a house they stay low, so its front
+  shows from the usual view, and every third lawn stays open;
 - CARS: a row along each kerb, clear of lanes, junctions, zebras, drives, stops and trunks.
 The layout was drawn once from the map and compared with the view from above; it is data, so a new bake
 of OpenStreetMap does not move it. Cars that a later street would put in a lane are left out here
@@ -32,6 +35,7 @@ STAMP = "saska_ground"
 VERSION = 1
 TAG = "saska"
 CARS_KEY = "saska_cars"
+TREES_KEY = "saska_trees"
 BOX = (1773.0, -505.0, 2181.7, 310.0)
 
 
@@ -49,6 +53,11 @@ def _present(out):
 def _drop(out):
     """Takes the pass's own items out; returns the row its cars started at (the end when it had none)."""
     out["surfaces"] = [s for s in out["surfaces"] if TAG not in s]
+    trees, planted = out["trees3d"], {(x, z) for x, z in out.pop(TREES_KEY, [])}
+    if planted:
+        keep = [i for i in range(len(trees) // 6) if (trees[i * 6], trees[i * 6 + 1]) not in planted]
+        out["trees3d"] = [v for i in keep for v in trees[i * 6:i * 6 + 6]]
+        out["trees3d_crown"] = [out["trees3d_crown"][i] for i in keep]
     flat = out["parked"]
     rows = [flat[i:i + 4] for i in range(0, len(flat) - 3, 4)]
     own = {(x, z) for x, z in out.get(CARS_KEY, [])}
@@ -86,11 +95,18 @@ def apply(out):
     at = _drop(out)
     out["surfaces"] += [{"k": "garden", "p": p, "tone": tone, TAG: 1} for p, tone in layout["gardens"]]
     out["surfaces"] += [{"k": "paving", "p": p, "tone": tone, TAG: 1} for p, tone in layout["paved"]]
+    if len(out["trees3d_crown"]) * 6 != len(out["trees3d"]):
+        raise ValueError("saska_ground: trees3d and trees3d_crown are out of step")
+    # Last in the list, so no other tree changes the number lots.json knows it by.
+    out["trees3d"] += [v for tree in layout["trees"] for v in tree]
+    out["trees3d_crown"] += [100] * len(layout["trees"])
+    out[TREES_KEY] = [tree[:2] for tree in layout["trees"]]
     cars = _cars(out, layout)
     out["parked"][at * 4:at * 4] = [v for car in cars for v in car]
     out[CARS_KEY] = [car[:2] for car in cars]
     out[STAMP] = VERSION
-    return f"saska_ground: {len(layout['gardens'])} gardens, {len(layout['paved'])} paved yards, {len(cars)} parked cars"
+    return (f"saska_ground: {len(layout['gardens'])} gardens, {len(layout['paved'])} paved yards, "
+            f"{len(layout['trees'])} garden trees, {len(cars)} parked cars")
 
 
 def check(out):
@@ -103,6 +119,10 @@ def check(out):
     have = sum(1 for s in out["surfaces"] if TAG in s)
     if have != len(layout["gardens"]) + len(layout["paved"]):
         return f"{have} of its {len(layout['gardens']) + len(layout['paved'])} gardens and yards are in the map"
+    trees = out["trees3d"]
+    stand = {(trees[i], trees[i + 1]) for i in range(0, len(trees) - 5, 6)}
+    if any((x, z) not in stand for x, z, *_ in layout["trees"]):
+        return "some of its garden trees are missing"
     flat = out["parked"]
     cars = {(flat[i], flat[i + 1]) for i in range(0, len(flat) - 3, 4)}
     gone = sum(1 for x, z in out.get(CARS_KEY, []) if (x, z) not in cars)
