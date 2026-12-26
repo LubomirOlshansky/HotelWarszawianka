@@ -29,7 +29,7 @@ const STRIPE := Color("#2b4fa8")
 ## The camera (m, degrees): behind, above, how far down it looks, the lens at a crawl and at FAST m/s.
 const BACK := 11.5
 const UP := 6.2
-const DOWN := 20.0
+const DOWN := 22.0
 const FOV := Vector2(52.0, 60.0)
 const FAST := 26.0
 const FAR := 520.0
@@ -129,6 +129,7 @@ func enter(hud: Node, sun: DirectionalLight3D, best_run: int, drives: bool) -> v
 		bot.want = 42.0
 		bot.late = 0.1
 	pad.driven = drives
+	pad.reword()
 	start()
 	pad._tip.text = DriftUi.w("free_tip")
 	pad._tip_t = 9.0
@@ -252,8 +253,8 @@ func _finish() -> void:
 			_say(said)
 	over = true
 	var sum := roundi(points.total)
-	var fresh := sum > best and points.finished
-	best = maxi(best, sum) if points.finished else best
+	var fresh := sum > best
+	best = maxi(best, sum)
 	stadium.free_done(sum, points.finished)
 	var text := "%s · %s\n\n%s  %d°\n%s  %d m\n%s  %d\n\n%s  %s" % [DriftUi.w("run"), DriftUi.num(sum), DriftUi.w("top_angle"), roundi(points.best_angle),
 			DriftUi.w("longest"), roundi(points.longest), DriftUi.w("swings"), points.swings, DriftUi.w("record" if fresh else "best"), DriftUi.num(best)]

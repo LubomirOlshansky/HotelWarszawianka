@@ -67,6 +67,8 @@ const PROBE := 1.15
 const PROBE_R := 0.95
 const BOUNCE := 0.18
 const RUB := 0.22
+## And a wall it leans on drags (m/s²), so gas alone does not lap the stadium along it.
+const SCRAPE := 14.0
 
 ## What the driver does: `steer` -1..1 (+ left), `gas` and `brake` 0..1, `hand` the handbrake.
 var steer := 0.0
@@ -87,6 +89,8 @@ var throttle := 0.0
 var hit := 0.0
 var hit_at := Vector2.ZERO
 var grassy := false
+## It rolls back on purpose (the brake from a stop): that is no slide, so `angle` is 0.
+var backing := false
 var _push := 0.0
 var _settle := 0.0
 
@@ -101,13 +105,14 @@ func place(at: Vector2, heading: float, speed := 0.0) -> void:
 	wheel = 0.0
 	throttle = 0.0
 	hit = 0.0
+	backing = false
 	_push = 0.0
 	_settle = 0.0
 
 
 ## The other car's whole state and inputs (a driver tries things on a copy).
 func copy(o: RefCounted) -> void:
-	for k in ["steer", "gas", "brake", "hand", "pos", "yaw", "u", "v", "r", "wheel", "spin", "throttle", "grassy", "_push", "_settle"]:
+	for k in ["steer", "gas", "brake", "hand", "pos", "yaw", "u", "v", "r", "wheel", "spin", "throttle", "grassy", "_push", "_settle", "backing"]:
 		set(k, o.get(k))
 
 
@@ -117,7 +122,7 @@ func speed() -> float:
 
 ## The slide's angle (rad): from the way the car travels to its nose, + when the nose points left of it.
 func angle() -> float:
-	return -atan2(v, u) if speed() > 1.0 else 0.0
+	return -atan2(v, u) if speed() > 1.0 and not backing else 0.0
 
 
 func ahead() -> Vector2:
@@ -140,8 +145,12 @@ func step(dt: float, ground: Ground = null) -> void:
 	var h := minf(dt, MAX_DT) / SUB
 	for i in SUB:
 		_sub(h)
+	if speed() < 1.2:
+		backing = brake > 0.0
+	elif u > 0.0:
+		backing = false
 	if ground != null:
-		_touch(ground)
+		_touch(ground, dt)
 
 
 ## A tyre's sideways grip by its slip (1 at the peak), falling to `left` past it.
@@ -213,13 +222,15 @@ func _sub(h: float) -> void:
 
 
 ## Out of the walls: each of the body's two circles is pushed out and gets the wall's kick where it touched.
-func _touch(ground: Ground) -> void:
+func _touch(ground: Ground, dt: float) -> void:
+	var leans := false
 	for side: float in [PROBE, -PROBE]:
 		var c := ground.contact(pos + ahead() * side, PROBE_R)
 		if c.z <= 0.0:
 			continue
 		var n := Vector2(c.x, c.y)
 		pos += n * c.z
+		leans = true
 		var arm := ahead() * side - n * PROBE_R
 		var vel := velocity()
 		var at := vel + Vector2(arm.y, -arm.x) * r
@@ -238,6 +249,10 @@ func _touch(ground: Ground) -> void:
 		u = vel.dot(ahead())
 		v = vel.dot(aside())
 		spin = clampf(spin, minf(u, 0.0) - 2.0, maxf(u, 0.0) + 6.0)
+	if leans and speed() > 6.0:
+		var slower := 1.0 - SCRAPE * dt / speed()
+		u *= slower
+		v *= slower
 
 
 ## What stands on the floor: one convex wall round it all, solid boxes and posts inside, grass ellipses.

@@ -46,6 +46,7 @@ const OUT_ZL := 100
 const PAINT_ID := "bokiem"
 ## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
 const BEST_KEY := "bokiem_best_osemka"
+const NO_HOURS := Vector2(-1.0, -1.0)
 ## The free game's best run (another car, other points).
 const FREE_BEST_KEY := "bokiem_best_free"
 const FINAL_KEY := "bokiem_final"
@@ -295,7 +296,9 @@ func _rematch() -> bool:
 ## The DEV page's BOKIEM is the free practice (the stadium's own), never the quest.
 func _ask_in() -> void:
 	_dev_in = true
+	run_hours = NO_HOURS  # a test drive leaves the city's clock alone; the quest is an evening
 	super._ask_in()
+	run_hours = HOURS
 	if phase != Phase.RUN:
 		_dev_in = false
 
@@ -811,9 +814,10 @@ func _free_best() -> int:
 	return int(wallet.keep.get(FREE_BEST_KEY, 0)) if wallet != null else 0
 
 
+## A run the clock ended counts too: every metre pays once, so it can't be farmed.
 func free_done(total: int, finished: bool) -> void:
 	super(total, finished)
-	if finished and wallet != null and total > _free_best():
+	if wallet != null and total > _free_best():
 		wallet.keep_set(FREE_BEST_KEY, total)
 
 

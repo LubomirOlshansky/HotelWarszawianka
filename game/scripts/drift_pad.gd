@@ -19,7 +19,7 @@ const GAS_R := 46.0
 const HAND_R := 36.0
 const BRAKE_R := 32.0
 const ARROW_R := 40.0
-const DIAL := 84.0
+const DIAL := 74.0
 
 var left_handed := false
 var arrows := false
@@ -52,6 +52,11 @@ func build(points_: float) -> void:
 	_speed = _number(UiKit.T_SCREEN * 1.2)
 	move_child(_card, -1)
 	move_child(_flash, -1)
+
+
+## The strip's words again: the language may have changed since it was built.
+func reword() -> void:
+	_retry_b.text = w("retry")
 
 
 func _number(size_pt: float) -> Label:

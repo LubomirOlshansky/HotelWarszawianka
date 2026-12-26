@@ -46,6 +46,15 @@ class Sound extends Fakes.Sfx:
 	var car: Node3D
 
 
+## Counts the jumps a run asks of the city's clock at noon.
+class Clock extends Node:
+	var jumps := 0
+
+	func local_clock() -> Dictionary:
+		jumps += 1
+		return {"hour": 12.0}
+
+
 class Tod extends Node:
 	var daylight := 0.0
 	var sun: DirectionalLight3D
@@ -56,6 +65,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	root.size = Vector2i(844, 390)  # a phone's points; headless starts at 64 x 64
 	line = DriftLine.load_track("osemka")
 	ground = Yard.ground(line)
 	_feel()
@@ -188,6 +198,10 @@ func _walls() -> void:
 	stuck.brake = 1.0
 	for i in 120:
 		stuck.step(DT, ground)
+	var back := Points.new()
+	back.pile = 100.0
+	back.tick(stuck, line, DT)
+	_ok(stuck.backing and stuck.angle() == 0.0 and back.spins == 0, "W3 backing off is no spin")
 	_ok(stuck.pos.distance_to(from) > 3.0 and stuck.u < -1.0, "W3 the brake backs off the wall (%.1f m)" % stuck.pos.distance_to(from))
 	var road := Body.new()
 	road.place(Vector2.ZERO, 0.0, 15.0)
@@ -253,6 +267,15 @@ func _points() -> void:
 			b.steer = side, 45.0)[0]
 		_ok(still.total < most and not still.finished, "P3 a thumb held at %.1f pays %d" % [side, still.total])
 	var gas: Points = _go(func(b: Body, _p: Points, _t: float) -> void: b.gas = 1.0, 30.0)[0]
+	var lean := Body.new()
+	lean.place(line.at(0.0), line.yaw_at(0.0))
+	lean.gas = 1.0
+	var way := 0.0
+	for i in 1800:
+		lean.step(DT, ground)
+		way += lean.speed() * DT
+	print("  gas alone: %.0f km/h along the walls" % (way / 30.0 * 3.6))
+	_ok(way / 30.0 * 3.6 < 75.0, "P4 the gas alone rides the walls at %.0f km/h" % (way / 30.0 * 3.6))
 	_ok(gas.total < most and not gas.finished, "P4 the gas alone pays %d" % gas.total)
 	var b := Body.new()
 	b.place(line.at(60.0), line.yaw_at(60.0), 15.0)
@@ -362,7 +385,12 @@ func _visit() -> void:
 	ev.story_closed = func(_id: String) -> bool: return false
 	world.add_child(ev)
 	ev.setup(world)
+	var clock := Clock.new()
+	root.add_child(clock)
+	ev.clock_node = clock
 	ev._ask_in()
+	_ok(clock.jumps == 0 and ev.run_hours == DriftEvent.HOURS, "V1 a test drive leaves the city's clock alone")
+	ev.clock_node = null
 	_ok(ev.inside() and ev.free and ev.drive != null and ev.drive.visible, "V1 the DEV page's way in is the free game")
 	if ev.drive == null:
 		return
@@ -371,7 +399,31 @@ func _visit() -> void:
 		await process_frame
 		ev.view(cam, 0.0, DT)
 	_ok(cam.projection == Camera3D.PROJECTION_PERSPECTIVE and sfx.car == ev.drive.car, "V1 the view from behind and the free car's sound")
+	# Two thumbs, as on the phone: one holds the gas, the other turns; then the turning one lets go first.
+	var pad: Pad = ev.drive.pad
+	var thumb := Vector2(pad.size.x * 0.25, pad.size.y * 0.8)
+	_touch(pad, 1, pad.gas_at(), true)
+	for i in 130:
+		await physics_frame
+	_touch(pad, 0, thumb, true)
+	var d := InputEventScreenDrag.new()
+	d.index = 0
+	d.position = thumb - Vector2(Pad.THROW * pad.pt * 0.8, 0.0)
+	pad._input(d)
+	_ok(pad.gas() == 1.0 and pad.steer() > 0.4, "V1 both thumbs count: gas %.1f, steer %.2f (screen %s)" % [pad.gas(), pad.steer(), pad.size])
+	var deep := 0.0
+	for i in 60:
+		await physics_frame
+		deep = maxf(deep, rad_to_deg(ev.drive.body.angle()))
+	_touch(pad, 0, d.position, false)
+	for i in 120:
+		await physics_frame
+	var after := absf(rad_to_deg(ev.drive.body.angle()))
+	print("  two thumbs: a slide of %.0f deg, %.0f after letting go, %d points" % [deep, after, ev.drive.points.total + ev.drive.points.pile])
+	_ok(deep > 20.0 and after < 12.0 and ev.drive.points.total + ev.drive.points.pile > 0.0, "V1 two thumbs throw it sideways and let it straighten")
+	_touch(pad, 1, pad.gas_at(), false)
 	ev.drive.points.finished = true
+	ev.drive.points.pile = 0.0
 	ev.drive.points.total = 1234.0
 	ev.drive._finish()
 	_ok(int(wallet.keep.get(DriftEvent.FREE_BEST_KEY, 0)) == 1234 and not wallet.keep.has(DriftEvent.BEST_KEY), "V3 the best under its own key: %s" % wallet.keep)
