@@ -602,6 +602,7 @@ func _initialize() -> void:
 	_wall_windows()
 	_live_boundaries()
 	_live_steps()
+	_race_view()
 	_verdict_samples()
 	_choice_changes()
 	_live_steps_kept()
@@ -718,6 +719,51 @@ func _live_steps() -> void:
 	(r[0] as FakeMain).governor["held"] = false
 	_play(r[0], r[1], 100.0, 0.0)
 	_expect(not r[1]._auto_done, "released Auto needs its own full sample")
+
+
+## F 2026-12-26, an iPhone 16 Pro Max at Medium: a slow race seen from behind took Auto's level down for the city too.
+func _race_view() -> void:
+	print("a race with a camera of its own:")
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var r := _launch(Tiers.ULTRA)
+	var m: FakeMain = r[0]
+	var keep: RefCounted = r[1]
+	keep.borrowed = true
+	_live(m, keep, 120.0, 12.0, 0.8)
+	_expect(m.quality <= Tiers.HIGH, "a slow race still steps down (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 240.0, 12.0, 0.8)
+	_expect(keep._auto_s == 0.0 and not keep._auto_done and int(m.settings.auto_drop) == 0,
+			"the race's slow minutes count for no verdict (%.0f s, drop %d)" % [keep._auto_s, m.settings.auto_drop])
+	keep.borrowed = false
+	_live(m, keep, 1.0, 60.0)
+	_expect(m.quality == Tiers.ULTRA and keep.live_steps == 0 and not keep._up_locked,
+			"with the race over the phone's level is back at once (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 90.0, 12.0, 0.8)
+	_expect(m.quality < Tiers.ULTRA and keep.live_steps > 0, "a slow city steps down as before (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 1.0, 60.0)
+	var city := m.quality
+	keep.borrowed = true
+	_live(m, keep, 5.0, 60.0)
+	keep.borrowed = false
+	_live(m, keep, 5.0, 60.0)
+	_expect(m.quality == city, "a race gives back only its own steps (%s, was %s)" % [Tiers.NAMES[m.quality], Tiers.NAMES[city]])
+
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	keep.borrowed = true
+	_live(m, keep, 60.0, 12.0, 0.8)
+	Thermal.forced = Thermal.SEVERE
+	keep.heat = Thermal.SEVERE
+	keep.borrowed = false
+	_live(m, keep, 5.0, 60.0)
+	_expect(m.quality == Tiers.MEDIUM and keep.live_steps == 1, "a hot phone keeps the step (%s)" % Tiers.NAMES[m.quality])
+	Thermal.forced = Thermal.NONE
+
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("_keep.borrowed = _view_lent and fcam.eyed()"), "main.gd says when a race has a camera of its own")
 
 
 func _live_boundaries() -> void:
