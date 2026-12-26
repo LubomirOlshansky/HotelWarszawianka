@@ -51,7 +51,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -367,6 +367,7 @@ func _places() -> Dictionary:
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
 	out["TRACK on the DEV page"] = {"is": "closed_race", "pressed": true, "due": hud.settings_panel.changed.emit.bind("closed_race", 1)}
+	out["DZIKI on the DEV page"] = {"is": "boar_rush", "pressed": true, "due": hud.settings_panel.changed.emit.bind("boar_rush", 1)}
 	return out
 
 

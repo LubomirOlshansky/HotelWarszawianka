@@ -36,6 +36,8 @@ heat before the throttle and restore quality slower than they cut it.
 - Flight and wide views borrow the current driving cuts. After a fresh three-second window of
   pressure they can cut extras further, with a separate ten-second hold. Returning to a narrow
   view restores the driving cuts and their recovery order. Flight never earns a driving penalty.
+- A race with a camera of its own (closed_race.gd `lend_view`) borrows the level: a step taken there is given back when
+  the view is (a hot phone keeps it), and its seconds count for no saved verdict.
 - Reflections can cost work on dry days too. The river reflects independently of puddles.
 
 ## Consequences
@@ -51,3 +53,4 @@ Build 21's PostHog shows live steps (how often, on which GPUs, how many lock), o
 - 2026-12-15: extended the guards for ground samples and trim recovery. Flight pressure previously
   reached the live window before its exclusion from the saved verdict. Resetting the extras on
   a live step could raise traffic from 0.48 at trimmed Medium to 0.55 at fresh Low.
+- 2026-12-26: the race view's steps are given back (an iPhone 16 Pro Max stayed at Medium after one).
