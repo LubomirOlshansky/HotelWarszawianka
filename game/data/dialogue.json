@@ -10261,7 +10261,7 @@
     ["Najpierw odstaw autobus.", "Park the bus first.", {"only": "no_heli"}],
     ["Autobus wraca na trasę. Gwiazdka mniej.", "The bus is back on its way. One star less.", {"only": "towed"}],
     ["Ciekawi państwa jakiś dom? Proszę go dotknąć, a ja opowiem.", "Curious about a house? Give it a tap and I'll tell you about it.", {"only": "tap"}],
-    ["Znajdź i dotknij ten dom", "Find that house and tap it", {"only": "find"}],
+    ["Znajdź i dotknij", "Find it and tap it", {"only": "find"}],
     ["po lewej:", "on the left:", {"only": "left"}],
     ["po prawej:", "on the right:", {"only": "right"}],
     ["Nie, to jest %s. Szukamy dalej.", "No, that one is %s. Keep looking.", {"only": "not_that"}],

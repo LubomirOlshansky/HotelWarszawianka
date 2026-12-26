@@ -43,7 +43,7 @@ FAR = 150.0         # m before a house is abeam: the guide starts no earlier, ho
 PHOTO = 40.0        # m of road beside a sight where the passengers take pictures
 SPACE = 110.0       # m between a photo and the start or a circle: the bus stands there anyway
 SPEED = 11.0        # m/s on a tour, for the silences --list shows
-FIND_PAST = 10.0    # m past a house to find where it can still be tapped
+FIND_PAST = 32.0    # m past a house to find where it can still be tapped
 OUTLINE_STEP = 4.0  # m: a house's outline without its smallest notches
 
 
