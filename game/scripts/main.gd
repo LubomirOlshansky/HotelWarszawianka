@@ -3605,7 +3605,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false)  # below 0: the player's own back
+	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
