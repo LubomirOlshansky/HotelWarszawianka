@@ -6080,9 +6080,29 @@ func consume_nitro_taps() -> int:
 	return taps
 
 
+## A horn in the nitro's place, with the same finger, key and pad button: the zoo's truck alone has one (boar_rush.gd).
+## `ready`: how rested it is (0..1). `lit`: somebody would hear it, the disc pulses.
+var horn_on := false
+var _horn_ready := 1.0
+var _horn_lit := false
+
+
+func set_horn(on: bool, ready: float, lit: bool) -> void:
+	if on != horn_on and _pad != null:
+		_pad.queue_redraw()
+	horn_on = on
+	_horn_ready = ready
+	_horn_lit = lit
+
+
 ## G13: the nitro's state from the car (main.gd, every frame): owned (the disc shows), the kit's
 ## fill, N1's bottles and whether one burns. The disc redraws only when it would visibly change.
 func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+	if horn_on:  # the lent truck's horn has the disc (`set_horn`)
+		owned = true
+		charge = _horn_ready
+		bottles = 1
+		burning = _horn_lit and Time.get_ticks_msec() % 500 < 300
 	var q := roundf(charge * 48.0) / 48.0
 	if owned == nitro_owned and is_equal_approx(q, nitro_charge) and bottles == nitro_bottles and burning == nitro_burning:
 		return
@@ -8054,8 +8074,14 @@ func _draw_nitro(c: Vector2, held: bool) -> void:
 			_arr_ring(pts, cols, idx, c, r - 3.5 * pt, r, a0, lerpf(a0, a1, f), maxi(2, roundi(14.0 * f)),
 					hot if f >= 0.999 else Color(0.6, 0.6, 0.62))
 	var ink := ACCENT if lit else (INK if ready else SUB)
-	_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
-	_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)
+	if horn_on:
+		_arr_fan(pts, cols, idx, [c + Vector2(-9, -3) * pt, c + Vector2(-4, -3) * pt, c + Vector2(-4, 3) * pt, c + Vector2(-9, 3) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-4, -3) * pt, c + Vector2(3, -9) * pt, c + Vector2(3, 9) * pt, c + Vector2(-4, 3) * pt], ink)
+		for k in 2:
+			_arr_ring(pts, cols, idx, c + Vector2(1, 0) * pt, (5.5 + 4.0 * k) * pt, (7.3 + 4.0 * k) * pt, -0.75, 0.75, 6, ink)
+	else:
+		_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)
 	RenderingServer.canvas_item_add_triangle_array(_pad.get_canvas_item(), idx, pts, cols)
 
 

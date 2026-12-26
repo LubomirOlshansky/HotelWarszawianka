@@ -969,6 +969,13 @@ func _dev_page(body: Control) -> Control:
 			close()
 			changed.emit("rally", v[0]))
 		perf_row.add_child(stage)
+	# The timed boar round-up by the Palace (boar_rush.gd), for F to try (2026-12-26).
+	var boars := _word_button("DZIKI", "BOARS")
+	boars.name = "boar_rush"
+	boars.pressed.connect(func():
+		close()
+		changed.emit("boar_rush", 1))
+	perf_row.add_child(boars)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
