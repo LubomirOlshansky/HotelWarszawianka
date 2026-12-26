@@ -315,7 +315,7 @@ def car_rows(out):
             if world.lane_gap((x, z))[0] < (1.7 if nose else 0.9) or world.in_building((x, z), 1.5) or _crossed(out, car) \
                     or any(math.dist((x, z), t) < (1.9 if nose else 1.3) for t in trunks) \
                     or any(math.dist((x, z), c[:2]) < 6.0 and _boxes_meet(car, c[:3]) for c in others + cars) \
-                    or _by_junction(lanes, car):
+                    or _by_junction(lanes, car) or parked_thin.in_lane(lanes, car):
                 continue
             cars.append([x, z, car[2], (number * 7) % 10])
     return cars

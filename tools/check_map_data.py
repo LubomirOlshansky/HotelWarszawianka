@@ -211,11 +211,11 @@ from check_furniture import verify_map as verify_furniture_map
 # back at the stops (snap_props.py in_lane took the ground past a street's end for its lane) (markings 18952 -> 19044).
 # Round the Palace of Culture (2026-12-25, tools/pkin_ground.py): 126 parked cars, 22 garden trees; three building
 # sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
-# Behind Aleje from Centralna to Marszałkowska (2026-12-26, tools/aleje_ground.py): 281 parked cars.
-# parked 26004 -> 27128.
+# Behind Aleje from Centralna to Marszałkowska (2026-12-26, tools/aleje_ground.py): 279 parked cars.
+# parked 26004 -> 27120.
 # Aleje yards v2: 145 yard cars, 9 trees, 38 more surfaces, 184 more markings net.
-# parked 27128 -> 27708, trees3d 317478 -> 317532, crowns 52913 -> 52922, surfaces 1745 -> 1783, markings 19044 -> 19228.
-EXPECTED = {"trees3d": 317532, "pois": 7552, "trees3d_crown": 52922, "parked": 27708,
+# parked 27120 -> 27700, trees3d 317478 -> 317532, crowns 52913 -> 52922, surfaces 1745 -> 1783, markings 19044 -> 19228.
+EXPECTED = {"trees3d": 317532, "pois": 7552, "trees3d_crown": 52922, "parked": 27700,
             "surfaces": 1783, "markings": 19228, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
