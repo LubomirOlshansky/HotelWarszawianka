@@ -1716,6 +1716,7 @@ kredytowa_7
 kredytowa_8
 kredytowa_9
 krolewska_23
+krolewska_45
 krolewska_47
 mazowiecka_11
 mazowiecka_11a

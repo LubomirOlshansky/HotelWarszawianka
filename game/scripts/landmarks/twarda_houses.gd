@@ -396,22 +396,23 @@ func _tw_range_yard(ring: PackedVector2Array, edge: int, bays: int) -> void:
 
 func _tw_build_bagno_7(_site: Dictionary) -> void:
 	_tw_bagno(TW_B7, TW_B7_N, TW_B7_S, Color("#9ba98d"), Color("#5cb6ad"),
-			Color("#626e70"), [Vector3(7.4, 28.5, 2.8), Vector3(12.5, 32.1, 2.15)], true)
+			Color("#87938f"), [Vector3(7.4, 28.5, 2.8), Vector3(12.5, 32.1, 2.15)], true, Color("#d5e3da"))
 
 
 func _tw_build_bagno_5(_site: Dictionary) -> void:
 	_tw_bagno(TW_B5, TW_B5_N, TW_B5_S, Color("#9eaaa3"), Color("#929e96"),
-			Color("#716967"), [Vector3(6.6, 29.8, 2.95), Vector3(12.7, 33.1, 2.35)])
+			Color("#716967"), [Vector3(6.6, 29.8, 2.95), Vector3(12.7, 33.1, 2.35)], false, Color("#dbe4e8"))
 
 
 func _tw_build_bagno_3(_site: Dictionary) -> void:
 	_tw_bagno(TW_B3, TW_B3_N, TW_B3_S, Color("#b5b68a"), Color("#9f9f77"),
-			Color("#66746a"), [Vector3(7.4, 31.0, 2.65), Vector3(12.4, 34.0, 2.15)])
+			Color("#66746a"), [Vector3(7.4, 31.0, 2.65), Vector3(12.4, 34.0, 2.15)], false, Color("#d3cf8c"))
 
 
 ## A slab with plain corners, generous glazed housing bays and a rooftop behind an open beam.
 func _tw_bagno(ring: PackedVector2Array, north: PackedVector2Array, south: PackedVector2Array,
-		panel: Color, end_paint: Color, roof: Color, huts: Array, street_end := false) -> void:
+		panel: Color, end_paint: Color, roof: Color, huts: Array, street_end := false,
+		end_band := Color.WHITE) -> void:
 	_g = minf(_ground_under(ring), minf(_ground_under(north), _ground_under(south)))
 	var g := _g
 	_tw_deck(ring, g - 0.8, g + TW_BAGNO_EAVE, TW_BAGNO_WALL, roof)
@@ -420,11 +421,12 @@ func _tw_bagno(ring: PackedVector2Array, north: PackedVector2Array, south: Packe
 	_tw_bagno_long(ring, 7, TW_BAGNO_WEST, [1, 4, 6], panel)
 	var w := _tw_front(ring, 0)
 	kit_flat(6.0)
-	kit_face(0.035)
+	kit_face(0.07)
+	_kquad(0.05, w - 0.05, g + 2.5, g + TW_BAGNO_EAVE - 1.3, 0.028, Color("#e9ebe4"))
 	var end := kit_rhythm(0.68, w - 0.68, [1.2, 1.0, 1.3, 1.12, 1.3, 1.05])
 	for floor in 15:
 		var y := g + 3.35 + floor * TW_BAGNO_FLOOR
-		_kquad(0.16, w - 0.16, y - 0.59, y + 1.82, 0.028, panel.lightened(0.35))
+		_kquad(0.16, w - 0.16, y - 0.59, y + 1.82, 0.056, end_band)
 		for k in end.size():
 			var hw := 0.81 if k % 3 == 1 else 1.01
 			kit_casement(end[k], y + 0.30, 1.14, hw, TW_FRAME, TW_GLASS.lightened(0.08), Bars.THIRDS, false)
@@ -434,8 +436,11 @@ func _tw_bagno(ring: PackedVector2Array, north: PackedVector2Array, south: Packe
 	var deck := g + TW_BAGNO_EAVE - 0.23
 	for i in 5:
 		var u := lerpf(0.6, w - 0.6, i / 4.0)
-		_kbox(u - 0.14, u + 0.14, -2.65, -2.15, deck - 0.03, deck + 1.45, TW_BAGNO_WALL)
-	_kbox(0.45, w - 0.45, -2.71, -2.09, deck + 1.45, deck + 1.82, panel.lightened(0.20))
+		_kbox(u - 0.14, u + 0.14, -2.65, -2.15, deck - 0.03, deck + 1.95, TW_BAGNO_WALL)
+	_kbox(0.45, w - 0.45, -2.71, -2.09, deck + 1.95, deck + 2.3, Color("#eeeeea"))
+	for i in 4:  # white panels between the posts, dark gaps beside them
+		var u0 := lerpf(0.6, w - 0.6, i / 4.0) + 0.4
+		_kbox(u0, u0 + (w - 1.2) / 4.0 - 0.8, -2.55, -2.25, deck + 0.15, deck + 1.95, Color("#eeeeea"))
 	for hut: Vector3 in huts:
 		_kbox(hut.x - 2.25, hut.x + 2.25, -hut.y - 3.7, -hut.y + 3.7,
 				deck - 0.04, deck + hut.z, TW_BAGNO_WALL.lightened(0.18))

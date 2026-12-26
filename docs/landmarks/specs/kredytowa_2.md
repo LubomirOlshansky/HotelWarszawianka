@@ -52,7 +52,7 @@ By day and in rain: the sun catches the church return early and the damp corner 
 
 ## 8. Detail level and budget
 
-L2. Triangle budget 2980. Measured 2591 triangles.
+L2. Triangle budget 4000, measured 3695. Named exception: the 61 m church side carries a balcony on every bay and floor.
 
 ## 9. Parts
 
@@ -60,3 +60,8 @@ L2. Triangle budget 2980. Measured 2591 triangles.
 | --- | --- | --- | --- | --- | --- |
 | deck | L-shaped low roof | 65 x 31 m envelope | both legs | dark membrane | roof vent pattern |
 | balconies | stacked solid rails | 2.3 m wide | street bays and corner | muted concrete | long modernist faces |
+
+## 10. Second look, 2026-12-26
+
+From the game camera's own 3D view the long church side is one dark grid of balconies on every bay and floor
+(parapets #8b8f94, recesses #3a4048), not a flat wall. The wall is paler, #cdb99c.

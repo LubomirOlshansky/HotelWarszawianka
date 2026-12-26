@@ -62,6 +62,12 @@ const PZ_NORTH_TOWER: PackedVector2Array = [
 	Vector2(-1383.1, -346.5), Vector2(-1382.6, -345.1), Vector2(-1375.2, -347.7), Vector2(-1362.8, -316.1),
 	Vector2(-1371.5, -312.8), Vector2(-1373.5, -313.1), Vector2(-1374.5, -315.7)
 ]
+## Królewska 45: the same block as 47, moved one yard east.
+const PZ_EAST_TOWER: PackedVector2Array = [
+	Vector2(-1333.5, -336.9), Vector2(-1343.9, -365.3), Vector2(-1338.0, -367.5), Vector2(-1338.5, -368.8),
+	Vector2(-1335.1, -370.0), Vector2(-1334.6, -368.8), Vector2(-1327.2, -371.4), Vector2(-1314.7, -340.0),
+	Vector2(-1323.0, -336.9), Vector2(-1324.9, -337.1), Vector2(-1325.9, -339.7)
+]
 const PZ_ZIELNA45: PackedVector2Array = [
 	Vector2(-1253.9, -341.1), Vector2(-1247.7, -343.4), Vector2(-1248.2, -344.8), Vector2(-1244.3, -346.3),
 	Vector2(-1243.7, -344.6), Vector2(-1236.0, -347.5), Vector2(-1224.2, -315.6), Vector2(-1232.7, -312.5),
@@ -86,6 +92,7 @@ func _find_prozna_houses() -> void:
 	_pz_find("plac_grzybowski_2", &"_build_plac_grzybowski_2", [Vector2(-1339, -213)], [_pz_square_east_plan()])
 	_pz_find("plac_grzybowski_6", &"_build_plac_grzybowski_6", [Vector2(-1374, -285)], [PZ_SQUARE_NORTH])
 	_pz_find("krolewska_47", &"_build_krolewska_47", [Vector2(-1377, -328)], [PZ_NORTH_TOWER])
+	_pz_find("krolewska_45", &"_build_krolewska_45", [Vector2(-1329, -353)], [PZ_EAST_TOWER])
 	_pz_find("zielna_45", &"_build_zielna_45", [Vector2(-1236, -332), Vector2(-1241, -309)],
 			[PZ_ZIELNA45, PZ_ZIELNA45_SHOP])
 
@@ -342,8 +349,8 @@ func _pz_bow(u: float, wall: Color, trim: Color) -> void:
 ## Próżna 10. The warm grey slab behind the white bows, with a long pale shop base.
 func _build_prozna_10(_site: Dictionary) -> void:
 	var ring := PZ_PROZNA10
-	var wall := Color("#aa9f91")
-	var accent := Color("#cbb897")
+	var wall := Color("#dfcdb6")
+	var accent := Color("#ddb98f")
 	var roof := Color("#64736a")
 	_g = _ground_under(ring)
 	var g := _g
@@ -419,7 +426,7 @@ func _build_prozna_7(_site: Dictionary) -> void:
 	var ring := PZ_PROZNA7
 	var wall := Color("#d1bb96")
 	var trim := Color("#e8dbc0")
-	var roof := Color("#4e4a4c")
+	var roof := Color("#6c7681")
 	_g = _ground_under(ring)
 	_prism(ring, _g - 0.75, _g + 17.0, wall, PZ_ZINC_ROOF, M_STONE, M_STONE)
 	_collide(ring)
@@ -788,9 +795,17 @@ func _build_plac_grzybowski_6(_site: Dictionary) -> void:
 
 ## Królewska 47. The twelve-storey slab has a tall blind pier beside a thin stair stack.
 func _build_krolewska_47(_site: Dictionary) -> void:
-	var ring := PZ_NORTH_TOWER
-	var wall := Color("#d6cdbb")
-	var accent := Color("#b38979")
+	_pz_north_tower(PZ_NORTH_TOWER, Color("#ead9c3"), Color("#b38979"), true)
+
+
+## Królewska 45, its twin: all cream, with one stack of balconies at the south end.
+func _build_krolewska_45(_site: Dictionary) -> void:
+	_pz_north_tower(PZ_EAST_TOWER, Color("#e9dfd1"), Color("#b9b3a8"), false)
+
+
+## The pair of eleven-storey blocks south of Królewska. Their south end steps once: the western half is
+## a blank wall, the eastern half carries the windows; only 47 has the pink strip in the step.
+func _pz_north_tower(ring: PackedVector2Array, wall: Color, accent: Color, pink: bool) -> void:
 	var roof := Color("#707477")
 	_g = _ground_under(ring)
 	var g := _g
@@ -807,12 +822,20 @@ func _build_krolewska_47(_site: Dictionary) -> void:
 	kit_face(0.064)
 	kit_casements([end * 0.55], rows, 1.3, 0.54, PZ_CREAM_FRAME, PZ_DARK_GLASS, Bars.NONE, false)
 	kit_face(0.0)
-	# A pink strip runs down the south end where its two halves step.
-	var step := _pz_edge(ring, 9)
-	_kquad(0.05, step - 0.05, g - 0.6, g + 34.9, 0.03, accent.lightened(0.2))
-	var south := _pz_edge(ring, 10)
-	_kquad(0.05, south * 0.42, g - 0.6, g + 34.9, 0.03, accent.lightened(0.2))
-	_pz_yard(ring, [1, 5, 7, 9, 10], rows, PZ_DARK_GLASS, 1.27, 3.0)
+	var south := _pz_edge(ring, 7)
+	if pink:
+		var strip := Color("#dba593")
+		_kquad(0.05, south * 0.27, g - 0.6, g + 34.9, 0.03, strip)
+		for edge: int in [8, 9]:
+			var step := _pz_edge(ring, edge)
+			_kquad(0.02, step - 0.02, g - 0.6, g + 34.9, 0.03, strip)
+		south = _pz_edge(ring, 7)
+	kit_panes([south * 0.12, south * 0.21], rows, 0.55, 1.1, PZ_DARK_GLASS, 0.06)
+	kit_panes([south * 0.44], rows, 1.2, 1.27, PZ_DARK_GLASS, 0.06)
+	for y: float in rows:
+		_kquad(south * 0.60, south * 0.94, y - 0.1, y + 1.95, 0.045, PZ_DARK_GLASS.darkened(0.1))
+		kit_balcony_run(south * 0.59, south * 0.95, y - 0.12, Rail.SOLID, Color("#dfe0da"), wall.darkened(0.11), 0.95, wall)
+	_pz_yard(ring, [1, 5], rows, PZ_DARK_GLASS, 1.27, 3.0)
 	_pz_edge(ring, 0)
 	_kbox(width * 0.36, width * 0.61, -9.0, -5.8, g + 34.94, g + 36.49, roof.darkened(0.12))
 	for u: float in [4.1, 24.6]:

@@ -68,7 +68,7 @@ By day and in rain: the cream front faces south and stays bright; the wet paveme
 
 ## 8. Detail level and budget
 
-L2, triangle budget 3000 (`check_mesh_quality.gd`).
+L2, triangle budget 3500 (`check_mesh_quality.gd`). Named exception: a 119 m slab with 84 box balconies.
 
 ## 9. Parts table
 
@@ -79,3 +79,8 @@ L2, triangle budget 3000 (`check_mesh_quality.gd`).
 | loggias | kit_loggia and a slab quad | 3.4 x 2.5 m | every second bay, six floors | M_STONE, M_PANE | 2 |
 | attic | prism | 1.7 m | 26.3 to 28 m | M_STONE | 3 |
 | shops | kit_shop_band, fascias | 3 m | street face | M_PANE, M_STONE | 4 |
+
+## 10. Second look, 2026-12-26
+
+From above the slab is known by its cream balconies laid like bricks, so every loggia is now a closed box over its
+brown slab (3276 triangles).

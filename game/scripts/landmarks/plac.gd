@@ -2334,6 +2334,7 @@ const ZACHETA_GLASS := Color("#3d4850")
 const ZACHETA_DOOR := Color("#4a3328")
 const ZACHETA_ROOF := Color("#8d9092")
 const ZACHETA_SKY := Color("#82909d")
+const ZACHETA_BAR := Color("#a9b4bd")
 const ZACHETA_SCULPT := Color("#f4f3ee")
 const ZACHETA_IRON := Color("#2f3331")
 
@@ -2519,18 +2520,20 @@ func _zacheta_portico() -> void:
 
 ## Hip planes carry inset roof windows. Interpolate their corners on the slope so that the
 ## copper border keeps its depth even where a pitch runs out at a diagonal valley.
-func _zacheta_pitch(a: Vector2, b: Vector2, c: Vector2, d: Vector2, low: float, high: float, glass := true) -> void:
+func _zacheta_pitch(a: Vector2, b: Vector2, c: Vector2, d: Vector2, low: float, high: float, glass := true,
+		high_end := 0.0, span := Vector2(0.1, 0.9)) -> void:
 	var p := Vector3(a.x, _g + low, a.y)
 	var q := Vector3(b.x, _g + low, b.y)
 	var r := Vector3(c.x, _g + high, c.y)
-	var s := Vector3(d.x, _g + high, d.y)
+	# A ridge between eaves that converge has to fall with them, or the pitch twists and cuts its glass.
+	var s := Vector3(d.x, _g + (high_end if high_end > 0.0 else high), d.y)
 	kit_seamed_pitch(p, q, r, s, ZACHETA_COPPER, 1.32)
 	if glass:
 		var lift := Vector3.UP * 0.09
 		var left := p.lerp(r, 0.28) + lift
 		var right := q.lerp(s, 0.28) + lift
-		kit_seamed_pitch(left.lerp(right, 0.1), left.lerp(right, 0.9),
-				r.lerp(s, 0.1) + lift, r.lerp(s, 0.9) + lift, ZACHETA_SKY, 0.78)
+		kit_seamed_pitch(left.lerp(right, span.x), left.lerp(right, span.y),
+				r.lerp(s, span.x) + lift, r.lerp(s, span.y) + lift, ZACHETA_SKY, 0.78)
 
 
 func _zacheta_roofs() -> void:
@@ -2550,7 +2553,10 @@ func _zacheta_roofs() -> void:
 			_wall(mid - dir * 0.59 + out * 0.06, mid + dir * 0.59 + out * 0.06,
 					_g + 17.14, _g + 18.32, out, ZACHETA_GLASS)
 	_lbox(-2.6, -30.6, 10.1, 7.25, _g + 19, _g + 21, ZACHETA_ROOF)
-	kit_rooflight([_w(-12.7, -30.6), _w(7.5, -30.6)], _g + 21, 7.25, 3.45, 0.8, Color("#88a3b5"), ZACHETA_FRAME)
+	kit_rooflight([_w(-12.7, -30.6), _w(7.5, -30.6)], _g + 21, 7.25, 3.45, 1.2, Color("#7f8fa0"), ZACHETA_BAR)
+	for lantern: Array in [[Vector2(12.4, -4.9), Vector2(17.6, -4.9), 19.1, 2.3, 1.75], [Vector2(15.6, -17.2), Vector2(15.6, -10.4), 20.3, 3.7, 2.7]]:
+		var ends: Array[Vector2] = [_w(lantern[0].x, lantern[0].y), _w(lantern[1].x, lantern[1].y)]
+		kit_rooflight(PackedVector2Array(ends), _g + float(lantern[2]), lantern[3], lantern[4], 2.2, ZACHETA_SKY, ZACHETA_SKY.lightened(0.12))
 	_lbox(-14.5, -30.6, 1.8, 7.2, _g + 19, _g + 21.05, ZACHETA_COPPER)
 	for v: float in [-36, -33, -30, -27]:
 		_lbox(-14.4, v, 0.56, 0.49, _g + 21.05, _g + 21.77, ZACHETA_ROOF)
@@ -2561,7 +2567,7 @@ func _zacheta_roofs() -> void:
 		_lbox(u, -40, 0.54, 0.4, _g + 19, _g + 19.82, ZACHETA_BASE)
 	# Close the exposed gable ends down to the deck.
 	_lbox(0, -4.84, 9.35, 4.36, _g + 16.3, _g + 18.8, ZACHETA_WHITE)
-	_ktri(7.5, _g + 19, 23.3, _g + 19, 16.8, _g + 21.95, -9, ZACHETA_COPPER)
+	_ktri(7.5, _g + 19, 23.3, _g + 19, 15.4, _g + 21.51, -9, ZACHETA_COPPER)
 	var saved_a := _a
 	var saved_b := _b
 	_b = -saved_b
@@ -2575,8 +2581,8 @@ func _zacheta_roofs() -> void:
 	_a = saved_a
 	_b = saved_b
 	# Long hall alongside the church. Its far end is a hip, its near end meets the cross roof.
-	_zacheta_pitch(Vector2(26.9, -46.5), Vector2(23.3, -9), Vector2(16.8, -37.8), Vector2(16.8, -9), 19, 21.95)
-	_zacheta_pitch(Vector2(7.5, -45.95), Vector2(7.5, -9), Vector2(16.8, -37.8), Vector2(16.8, -9), 19, 21.95)
+	_zacheta_pitch(Vector2(26.9, -46.5), Vector2(23.3, -9), Vector2(16.8, -37.8), Vector2(15.4, -9), 19, 21.95, true, 21.51, Vector2(0.06, 0.66))
+	_zacheta_pitch(Vector2(7.5, -45.95), Vector2(7.5, -9), Vector2(16.8, -37.8), Vector2(15.4, -9), 19, 21.95, true, 21.51, Vector2(0.06, 0.66))
 	_zacheta_pitch(Vector2(7.5, -45.95), Vector2(26.9, -46.5), Vector2(16.8, -37.8), Vector2(16.8, -37.8), 19, 21.95, false)
 	_zacheta_pitch(Vector2(-25, -22.8), Vector2(-26, -9), Vector2(-17, -16), Vector2(-17, -16), 19, 21.6, false)
 	_zacheta_pitch(Vector2(-25, -22.8), Vector2(-6, -22.8), Vector2(-17, -16), Vector2(-6, -16), 19, 21.6, false)

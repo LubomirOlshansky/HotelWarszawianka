@@ -71,3 +71,8 @@ L3, triangle budget 7600. All parts merge into the shared building surface.
 | lights | arches with bars | 1.68 m wide | east and north | dark panes | triplets |
 | portico | steps, columns, pylons, gable | 19.2 m span | square | grey and ivory | simplified sculpture |
 | roof | slopes and ribbed hip | 24.45 m crest | back halls | glass and stone | skylights |
+
+## 10. Second look, 2026-12-26
+
+The glass on the south wing is a long even strip with one small raised pyramid beyond it, and a second pyramid on the
+corner roof. The ridge between the converging eaves falls with them, so the pitch is flat and no longer cuts the glass.

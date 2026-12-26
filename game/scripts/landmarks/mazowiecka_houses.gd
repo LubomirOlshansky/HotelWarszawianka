@@ -87,7 +87,7 @@ const MZ_7_WALL := Color("#888177")
 const MZ_7_REAR := Color("#b2aca1")
 const MZ_7_TRIM := Color("#b4a794")
 const MZ_7_FRAME := Color("#ded9c9")
-const MZ_7_ROOF := Color("#95979b")
+const MZ_7_ROOF := Color("#c2c9ce")
 
 const MZ_68: PackedVector2Array = [Vector2(-734.5, -365.1), Vector2(-730.5, -323.6),
 	Vector2(-714.4, -328.2), Vector2(-721.7, -367.3)]
@@ -197,7 +197,9 @@ func _build_traugutta_7_9(_site: Dictionary) -> void:
 	_g = _ground_under(MZ_BANK)
 	for i in MZ_BANK.size():
 		var j := (i + 1) % MZ_BANK.size()
-		var colour := MZ_BANK_WALL if i < 4 else MZ_BANK_WALL.darkened(0.06)
+		var colour := MZ_BANK_WALL
+		if i >= 4:  # the yard is plastered lighter than the street, its west wing warmer
+			colour = Color("#dfc5a3") if i >= 7 else Color("#efe3cf")
 		_mz_wall(MZ_BANK[i], MZ_BANK[j], _out(MZ_BANK, MZ_BANK[i], MZ_BANK[j]),
 			MZ_BANK_EAVES[i], MZ_BANK_EAVES[j], colour)
 	_collide(MZ_BANK)
@@ -212,9 +214,15 @@ func _build_traugutta_7_9(_site: Dictionary) -> void:
 	var east := _mh_front(MZ_BANK, 3, "office_rows")
 	_mz_bank_front(east, _mz_axes(east, [0.057, 0.148, 0.242, 0.336, 0.430, 0.522, 0.617, 0.707, 0.803, 0.898, 0.963]), true)
 
-	for side: Vector2i in [Vector2i(5, 8), Vector2i(6, 18), Vector2i(8, 6)]:
+	for side: Vector2i in [Vector2i(5, 8), Vector2i(6, 24), Vector2i(8, 8)]:
 		var width := _mh_front(MZ_BANK, side.x, "office_rows")
-		_mz_yard_rows(width, side.y, [2.5, 6.7, 10.85, 14.8, 18.25], 1.2, 1.65)
+		for y: float in [6.7, 10.85, 14.8, 18.25]:
+			_kquad(0.5, width - 0.5, _g + y - 0.24, _g + y - 0.04, 0.05, Color("#f6f1e6"))
+		_mz_yard_rows(width, side.y, [2.5, 6.7, 10.85, 14.8, 18.25], 1.25, 1.85)
+		if side.x == 6:
+			kit_face(0.08)
+			kit_gateway(width * 0.5, _g + 0.1, 3.6, 1.7, Color("#f6f1e6"), true)
+			kit_face(0.0)
 	for detail: Vector3 in [Vector3(0, 9.0, -7.0), Vector3(0, 24.0, -8.5),
 		Vector3(1, 12.0, -7.9), Vector3(1, 37.0, -9.1), Vector3(1, 62.0, -9.0),
 		Vector3(1, 75.0, -8.5), Vector3(3, 17.0, -9.1), Vector3(3, 29.0, -9.5)]:

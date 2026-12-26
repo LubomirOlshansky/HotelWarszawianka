@@ -62,3 +62,7 @@ L2. Triangle budget 2932. Measured 2549 triangles.
 | --- | --- | --- | --- | --- | --- |
 | mansard | steep roof, dormers | 4 m rise | Próżna | slate-grey zinc | tall attic |
 | front | tenement heads and balcony stacks | ten axes | Próżna | cream stone and iron | window group rhythms |
+
+## 10. Second look, 2026-12-26
+
+Mansard blue-grey #6c7681 instead of brown.

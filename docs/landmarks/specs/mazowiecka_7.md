@@ -61,3 +61,7 @@ L2. Triangle budget 1458. Measured 1267.
 | --- | --- | --- | --- | --- | --- |
 | street | kit_gateway and kit_balcony_run | six axes | east front | dark stone and iron | arched door and stacked guards |
 | roof | shallow zinc hip | 21–24 m above ground | street range | light grey zinc | pale roof |
+
+## 10. Second look, 2026-12-26
+
+The metal roof is the lightest of the row in every 3D view: #c2c9ce.

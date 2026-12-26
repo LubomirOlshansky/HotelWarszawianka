@@ -60,3 +60,7 @@ L2. Triangle budget 1681. Measured 1461 triangles.
 | --- | --- | --- | --- | --- | --- |
 | street | tall projecting bays | about 20 m high above the plinth | north and west | pale plaster | oriel silhouette |
 | roof | felt and stair top | about 29 m to deck | whole roof | grey sheet | raised stair housing |
+
+## 10. Second look, 2026-12-26
+
+The northern east wall is blank; the recess beside it holds an open stack of seven balconies. Wall #d8c7b4.

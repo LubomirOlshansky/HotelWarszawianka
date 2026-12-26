@@ -22,7 +22,7 @@ A narrow reddish stair stack set into a pale slab, with deeper balcony runs on t
 | West | Królewska side | 270 | refs/h1397_grzybowski_10ish_tower/street/map_743795420077803.jpg | yes | Pale slab with a denser long elevation and projecting balconies. |
 | North | street end | 180 | refs/h1397_grzybowski_10ish_tower/street/map_462611588337452.jpg | yes | Blind pale wall beside the reddish narrow stair-face windows. |
 | East | rear of estate | 90 | none (the street pack does not show the face) | no | Plain panes at the repeated slab rhythm. The oblique view gives the wall proportion. |
-| South | estate yard | 0 | none (the street pack does not show the face) | no | Sparse plain windows on the short end. |
+| South | estate yard | 0 | none (the street pack does not show the face) | no | From the 3D view: blank western half, a pink strip with small windows in the step, one window column and a stack of balconies to the east. |
 
 ## 4. Roof
 
@@ -30,7 +30,7 @@ Dominant grey deck at 35.4 m with a short raised plant strip.
 
 ## 5. Colour and material
 
-Pale cement #c8c3b5, rose-beige stair panel #b38979 and pale frames #ede9df.
+Pale cream #ead9c3, rose-beige stair panel #b38979 and pale frames #ede9df.
 
 ## 6. Ground
 
@@ -62,3 +62,10 @@ L2. Triangle budget 2306. Measured 2005 triangles.
 | --- | --- | --- | --- | --- | --- |
 | stair | narrow panel and panes | 11 rows | short end | rose concrete | vertical stair stack |
 | long walls | dressed panes and rails | two rows of bays per storey group | east and west | pale cement | street balcony stacks |
+
+## 10. Królewska 45, the twin (site krolewska_45)
+
+The same block one yard east, centre (-1329, -353), E7 outline 1403 with the same outline and height, so it
+shares the builder (`_pz_north_tower`). Read from refs/grzybowski/3dtiles/grzybowski_h000.png and the game camera's
+view, 2026-12-26: all cream (#e9dfd1), no pink strip, the western half of the south end blank, and one stack of
+balconies on the eastern half. No street photo of its own; night and budget as for 47.

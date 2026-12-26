@@ -62,3 +62,7 @@ L2. Triangle budget 1402. Measured 1219 triangles.
 | --- | --- | --- | --- | --- | --- |
 | slab | stepped plan | 29 x 13 m | mapped parcel | grey plaster | warm slab |
 | balconies | solid-front runs | seven floors | east groups | sandy panels | individual stacks |
+
+## 10. Second look, 2026-12-26
+
+End wall light cream #dfcdb6 instead of brown.

@@ -66,3 +66,8 @@ L2. Triangle budget 6185 (exception for the full bank block with three street fa
 | range | three wings around an open U | about 100 × 51 m overall | F6 bank outline | warm stone | court silhouette |
 | entrance | kit_door and kit_column | three bays across 10.8 m | Czackiego chamfer | wood and stone | three-door corner |
 | street | kit_bands and kit_tenement_window | four levels | street edges | stone and dark frames | arched rusticated base |
+
+## 10. Second look, 2026-12-26
+
+The yard walls are lighter than the street: #efe3cf, the west wing warmer, #dfc5a3, with white sill lines, more
+window columns and one arched passage in the north range.

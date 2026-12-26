@@ -52,9 +52,9 @@ const MK_HOUSE_GLASS := Color("#46545d")
 const MK_WHITE := Color("#eeece3")
 const MK_FELT := Color("#525961")
 const MK_GREEN := Color("#66796a")
-const MK_K2_WALL := Color("#c0a88e")
+const MK_K2_WALL := Color("#cdb99c")
 const MK_K2_ACCENT := Color("#88786a")
-const MK_K4_WALL := Color("#cbc1b2")
+const MK_K4_WALL := Color("#dcc5b6")
 const MK_K4_TRIM := Color("#e9e0ce")
 const MK_K8_WALL := Color("#d6d3c8")
 const MK_K8_PIER := Color("#a9a69c")
@@ -121,14 +121,19 @@ func _mk_sills(first: float, step: float, floors: int) -> Array[float]:
 
 ## The exact edge and count are selected per wing. Plain glass and a narrow jamb suffice in a yard.
 func _mk_yard(ring: PackedVector2Array, edges: Dictionary, rows: Array[float], glass_size: Vector2,
-		profile := "flats_warm") -> void:
+		profile := "flats_warm", surround := Color.TRANSPARENT) -> void:
 	for edge: int in edges:
 		var width := _mk_front(ring, edge, profile)
 		var weights: Array = []
 		weights.resize(edges[edge])
 		weights.fill(1.0)
 		var cols := kit_rhythm(0.35, width - 0.35, weights)
-		kit_panes(cols, rows, minf(glass_size.x, (width - 0.7) / float(cols.size()) * 0.62), glass_size.y, MK_HOUSE_GLASS)
+		var pane := minf(glass_size.x, (width - 0.7) / float(cols.size()) * 0.62)
+		if surround.a > 0.0:
+			for u: float in cols:
+				for y: float in rows:
+					_kquad(u - pane * 0.5 - 0.17, u + pane * 0.5 + 0.17, y - 0.17, y + glass_size.y + 0.17, 0.025, surround)
+		kit_panes(cols, rows, pane, glass_size.y, MK_HOUSE_GLASS, 0.06)
 
 
 ## Raised service boxes share the finished deck's height and front axes.
@@ -196,7 +201,7 @@ func _build_kredytowa_2(_site: Dictionary) -> void:
 	var long := _mk_front(MK_K2, 4)
 	var cols := kit_rhythm(1.2, long - 1.2, [0.9, 1, 1, 1.1, 1.1, -0.4, 1.05, 1.05, 1, 1.25, 0.95, 0.95, -0.45, 1.16, 1.05, 0.98, 0.95, 0.9])
 	# The street photo covers the near corner. The rest of the church return reads as plain rows.
-	_mk_k2_street(long, cols, [0, 2], [0, 1, 2], -1)
+	_mk_k2_street(long, cols, range(cols.size()), [0, 1, 2], -1, Color("#8b8f94"))
 	for u: float in [4.5, 10.9, 16.6, 22.1, 27.4, 33.0, 39.1, 44.7, 50.2, 56.1]:
 		kit_chimney(u, -4.4, _g + top - 0.05, 0.63, MK_FELT.lightened(0.25), 1.18)
 	_mk_plant(top, [[5.6, -7.6, 3.2, 2.2, 1.20], [21.8, -8.5, 2.6, 2.1, 0.68],
@@ -215,7 +220,8 @@ func _build_kredytowa_2(_site: Dictionary) -> void:
 	_mk_yard(MK_K2, {1: 4, 12: 3, 14: 5, 15: 2}, _mk_sills(5.15, 3.55, 6), Vector2(1.48, 1.54))
 
 
-func _mk_k2_street(width: float, cols: Array[float], balcony: Array, shops: Array, gate: int) -> void:
+func _mk_k2_street(width: float, cols: Array[float], balcony: Array, shops: Array, gate: int,
+		parapet := MK_K2_ACCENT) -> void:
 	var g := _g
 	_kquad(0.08, width - 0.08, g - 0.65, g + 4.38, 0.064, MK_K2_ACCENT)
 	kit_ledge(0.1, width - 0.1, g + 4.32, 0.23, MK_K2_WALL.lightened(0.18), 0.23)
@@ -226,8 +232,12 @@ func _mk_k2_street(width: float, cols: Array[float], balcony: Array, shops: Arra
 		for j in cols.size():
 			var u := cols[j]
 			if j in balcony:
-				kit_casement(u, y + 0.24, 2.18, 0.87, MK_WHITE, MK_HOUSE_GLASS, Bars.THIRDS, false)
-				kit_balcony_run(u - 1.15, u + 1.15, y + 0.18, Rail.SOLID, MK_K2_ACCENT, MK_K2_WALL.lightened(0.1), 0.8, MK_K2_WALL)
+				if parapet != MK_K2_ACCENT:  # the church side is one dark grid of balconies
+					_kquad(u - 1.36, u + 1.36, y + 0.3, y + 2.9, 0.035, Color("#3a4048"))
+					kit_panes([u], [y + 0.6], 1.9, 1.75, MK_HOUSE_GLASS, 0.07)
+				else:
+					kit_casement(u, y + 0.24, 2.18, 0.87, MK_WHITE, MK_HOUSE_GLASS, Bars.THIRDS, false)
+				kit_balcony_run(u - 1.15, u + 1.15, y + 0.18, Rail.SOLID, parapet, MK_K2_WALL.lightened(0.1), 0.8, MK_K2_WALL)
 			else:
 				kit_casement(u, y + 0.75, 1.56, 0.76, MK_WHITE, MK_HOUSE_GLASS, Bars.MULLION)
 	kit_face(0.064)
@@ -257,7 +267,13 @@ func _build_kredytowa_4(_site: Dictionary) -> void:
 	_mk_front(MK_K4, 37)
 	for u: float in [7.3, 17.4, 29.2]:
 		_kbox(u - 0.32, u + 0.32, -0.08, 0.29, _g + 21.6, _g + 25.1, MK_K4_TRIM)
-	_mk_yard(MK_K4, {3: 2, 7: 5, 9: 2, 12: 4, 20: 1, 27: 3}, _mk_sills(4.85, 3.45, 5), Vector2(1.16, 1.8))
+	# The court turns its rounded corner to the camera: tall windows in white surrounds all the way round.
+	var court_edges := {3: 2, 7: 5, 9: 2, 12: 5, 20: 1, 27: 3}
+	for edge in range(13, 27):
+		var wide := MK_K4[edge].distance_to(MK_K4[(edge + 1) % MK_K4.size()])
+		if wide > 1.9 and not court_edges.has(edge):
+			court_edges[edge] = maxi(1, roundi(wide / 3.0))
+	_mk_yard(MK_K4, court_edges, _mk_sills(4.85, 3.45, 5), Vector2(1.16, 2.05), "flats_warm", MK_WHITE)
 	var court := _mk_front(MK_K4, 12)
 	kit_pediment(court * 0.58, 2.1, _g + eave - 0.04, 1.26, MK_K4_TRIM, MK_FELT, 0.2, Color("#9b6558"), 0.12)
 
@@ -426,8 +442,8 @@ func _build_plac_malachowskiego_1(_site: Dictionary) -> void:
 ## Królewska 23: a pair of projecting bays and a high, pale stair head against the roof felt.
 func _build_krolewska_23(_site: Dictionary) -> void:
 	_g = _ground_under(MK_K23)
-	var wall := Color("#c6b7a6")
-	var trim := Color("#e1d4c1")
+	var wall := Color("#d8c7b4")
+	var trim := Color("#ebe0d0")
 	var frame := Color("#e9e5da")
 	var deck := 29.25
 	_mk_shell(MK_K23, deck, wall, MK_FELT)
@@ -451,7 +467,12 @@ func _build_krolewska_23(_site: Dictionary) -> void:
 		cols = kit_rhythm(0.25, width - 0.25, frontage[1])
 		_mk_k23_trim(width, deck, wall, trim)
 		_mk_k23_bays(cols, wall, trim, frame, frontage[2], 5)
-	_mk_yard(MK_K23, {0: 2, 4: 2, 6: 2, 7: 2}, _mk_sills(2.0, 4.05, 6), Vector2(1.04, 1.75))
+	# The northern east wall is blank; the recess beside it holds an open stack of balconies.
+	_mk_yard(MK_K23, {6: 2, 7: 2}, _mk_sills(2.0, 4.05, 6), Vector2(1.04, 1.75))
+	width = _mk_front(MK_K23, 4)
+	for y: float in _mk_sills(5.6, 3.35, 7):
+		_kquad(0.5, width - 0.5, y, y + 2.45, 0.03, Color("#3d4249"))
+		kit_balcony_run(0.4, width - 0.4, y - 0.05, Rail.SOLID, wall.lightened(0.12), trim, 1.3, wall)
 
 
 func _mk_k23_trim(width: float, deck: float, wall: Color, trim: Color) -> void:

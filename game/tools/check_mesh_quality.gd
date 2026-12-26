@@ -607,7 +607,7 @@ const BUDGET := {
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
 	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
 	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
-	"swieto30": 3000,  # 2026-12-24 the first customer's long block (first_route.gd)
+	"swieto30": 3500,  # 2026-12-24 the first customer's long block (first_route.gd)
 	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1000,
@@ -814,8 +814,8 @@ const BUDGET := {
 	"mazowiecka_6_8": 1953,
 	"mazowiecka_2_4": 2579,
 	# --- malachowskiego_houses ---
-	"kredytowa_2": 2980,  # measured 2591
-	"kredytowa_4": 1777,  # measured 1545
+	"kredytowa_2": 4000,  # measured 3695, the church side is one grid of balconies
+	"kredytowa_4": 2150,  # measured 1975
 	"kredytowa_8": 2450,  # measured 2130
 	"plac_malachowskiego_1": 2130,  # measured 1852
 	"krolewska_23": 1681,  # measured 1461
@@ -846,6 +846,7 @@ const BUDGET := {
 	"plac_grzybowski_2": 1414,
 	"plac_grzybowski_6": 955,
 	"krolewska_47": 2306,
+	"krolewska_45": 2306,
 	"zielna_45": 4130,
 	# --- twarda_houses ---
 	"swietokrzyska_32_34": 5047,  # 4388 measured

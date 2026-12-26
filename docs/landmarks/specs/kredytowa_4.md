@@ -53,7 +53,7 @@ By day and in rain: low sun grazes the arch and the higher sills while wet aspha
 
 ## 8. Detail level and budget
 
-L2. Triangle budget 1777. Measured 1545 triangles.
+L2. Triangle budget 2150. Measured 1975 triangles.
 
 ## 9. Parts
 
@@ -61,3 +61,8 @@ L2. Triangle budget 1777. Measured 1545 triangles.
 | --- | --- | --- | --- | --- | --- |
 | street | dressed stone face | 24 m wide | Kredytowa | render and stone | hoods and iron balcony accents |
 | yard roof | second folded ridge | about 27 m to ridge | north range | grey sheet | small court pediment |
+
+## 10. Second look, 2026-12-26
+
+The court turns a rounded corner to the camera: tall windows in white surrounds all the way round, on a
+pink-cream wall #dcc5b6.

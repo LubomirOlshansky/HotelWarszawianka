@@ -60,3 +60,8 @@ L2. Triangle budget 4553, measured 3959. The 16-storey slab and two entrance win
 | shaft | notched slab | 42 by 17 m | south of Bagno | painted concrete | slab silhouette |
 | balconies | kit_loggia and kit_balcony_run | three stacks per long side | above the base | tinted panels | paired housing bays |
 | lift huts | offset roof volumes | 2.1 to 3 m high | at the north half of the deck | pale walls and felt | roof skyline |
+
+## 10. Second look, 2026-12-26
+
+The three towers differ from above by the bands between the south end's windows: here mint #d5e3da, with a paler roof #87938f, between pale piers
+#e9ebe4, under a storey-high white panelled screen on the roof edge.
