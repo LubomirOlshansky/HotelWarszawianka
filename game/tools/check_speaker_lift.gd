@@ -239,8 +239,8 @@ func _fly(to: Vector2, secs: float, climb := 0.0, side := 0.0, done := Callable(
 
 func _hook() -> void:
 	var home := SpeakerLift.HOME
-	while ResourceLoader.load_threaded_get_status(SpeakerLift.ART) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		OS.delay_msec(5)  # the game's seconds here take no time: the disk's do
+	# Headless no mesh may load on a worker: "Initializing already initialized RID" failed other pull requests (threaded_art.gd).
+	_ok(ResourceLoader.load_threaded_get_status(SpeakerLift.ART) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "headless the art loads on a worker thread")
 	_ok(_fly(home, 20.0, 0.0, 0.0, func() -> bool: return Vector2(_heli.global_position.x, _heli.global_position.z).distance_to(home) < 2.0), "the helicopter does not reach the yard")
 	_ok(_lift._music == null, "the music plays before the rope is tight")
 	_ok(_fly(home, 20.0, -1.0, 0.0, func() -> bool: return _lift.stage == SpeakerLift.Stage.CARRY), "low over the stack the rope does not hook on")
