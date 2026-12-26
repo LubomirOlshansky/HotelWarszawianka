@@ -55,3 +55,11 @@ the handbrake (without it 4 of 6 test runs never finish); every layout driven ag
 solid (Wisła's big bend threw the car off the road and is wider now); Hrabia's share goes by the best qualifying alone, so
 practising never makes him harder; REWANŻ in the chooser; one goal shown live; the yellow second lap in the pan. Not
 taken: the warm-up on Patelnia (it would teach on a track the quest doesn't use).
+
+## The critique of the finished tracks (Astra and Opus, 26 Dec), and what it changed
+
+Both: keep the four tracks and the car, Ósemka is the best, fix the stars, the judging and what follows a crash. The three
+stars in the table above are the first version's; now each track goes from an easy one (points) over its trick (one slide of
+170 m; both swings; 4 hairpins; 3 swings in one go) to its rival's points (`drift_tracks.json` `goals`). Agrafka's hairpins
+tighten from 14 to 10 m. Not taken: every zone banks what waits (Opus; Astra found the 1.3 s right, and it would take the
+risk out of a long chain); a post-win rematch from the chooser and a painted strip under each zone (later, if players ask).

@@ -1,5 +1,8 @@
 # Sekretny rave: the secret techno rave quest line
 
+> Since 2026-12-26 the rave a player meets is Mati's flight with the loudspeakers (heli-speakers.md). The quest below stays
+> parked (`secret_parked`); only its other night, Smoła, is played.
+
 F's ask (2026-11-06): techno raves with DJ lights by day and by night, a MORDOR FM line where LEKTI
 invites you to a secret rave, and a quest where Mati calls and you drive him there. Then: a
 Berlin-style door with three questions at Smoła, and an inside you can enter (option A, the
