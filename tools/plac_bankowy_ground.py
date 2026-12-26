@@ -672,6 +672,10 @@ def apply(out):
         deska = {tuple(p) for p in work.get("deska_trees", [])}
         at = next((i for i, tree in enumerate(tree_rows) if tuple(tree[:2]) in deska), len(tree_rows))
         tree_rows[at:at] = own
+        # Other passes add their trees after these. When nothing changed, keep the order they left.
+        laid = [row + [c] for row, c in zip(unpack(out.get("trees3d", []), 6), out.get("trees3d_crown", []))]
+        if Counter(map(tuple, laid)) == Counter(map(tuple, tree_rows)):
+            tree_rows = laid
     work["trees3d"] = flat([tree[:6] for tree in tree_rows])
     work["trees3d_crown"] = [tree[6] for tree in tree_rows]
     # Keep tagged polygon and line runs at their former position relative to later passes.
