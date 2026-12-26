@@ -262,6 +262,9 @@ var first_call: float = Pacer.num("activity", "first_call")
 var call_cool: float = Pacer.num("activity", "call_cool")
 ## This friend's first call may come before `first_call`, in place of a plain 112 rescue (`come_forward`).
 var early_call := false
+## It rings in 112's turn (`come_forward`), so what does not hold 112 does not hold it either: the first
+## hour guide's spacing of new friends (main.gd `_ev_free`). Until it has rung.
+var came_forward := false
 ## A call or an offer nobody answers goes after this long (s).
 var card_life := 12.0
 ## The run gives up after this long (s) without finishing; 0 for no limit.
@@ -744,7 +747,11 @@ func come_forward() -> bool:
 		return false
 	var h: float = clock.call()
 	if not can_call() or story_closed_now(invitation_id()) or not automatic_story(invitation_id()) \
-			or not (force_hours or (h >= hours.x and h < hours.y)) or not bool(free_now.call()):
+			or not (force_hours or (h >= hours.x and h < hours.y)):
+		return false
+	came_forward = true
+	if not bool(free_now.call()):
+		came_forward = false
 		return false
 	_next_call = _session
 	_log("its first call comes early, in place of a rescue")
@@ -832,6 +839,7 @@ func ring() -> bool:
 	phase = Phase.RING
 	_t = 0.0
 	_waited = -INF
+	came_forward = false
 	if quiet_ring:
 		_log("call put through (no ring: the player chose it)")
 		return true

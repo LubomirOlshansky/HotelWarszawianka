@@ -1751,14 +1751,19 @@ func _better_first(d: Activities, a: Activity, r: Activity) -> void:
 	a.invites = {"kebab": ["Kebab", "Kebab"]}
 	_expect(not r.better_first.call(), "better first: a plainer mission leaves 112 its turn")
 	a.invites = {"cow": ["Krowa", "The cow"]}
-	_expect(r.better_first.call() and not r.better_first.call(), "better first: the cow takes 112's turn, once")
+	var free := a.free_now
+	a.free_now = func() -> bool: return false
+	_expect(not r.better_first.call() and not a.came_forward, "better first: a busy moment leaves 112 its turn")
+	a.free_now = func() -> bool: return a.came_forward and bool(free.call())  # main.gd `_ev_free` under the guide
+	_expect(r.better_first.call() and not r.better_first.call(), "better first: the cow takes 112's turn, once, also while the guide spaces new friends")
 	_fly = true
 	a.flown = false
 	_run(a, 1.1)
 	_expect(a.idle(), "in the air a driver's call waits for the ground")
 	a.flown = true
 	_run(a, 1.1)
-	_expect(a.phase == Activity.Phase.RING, "in the air a flown mission's friend rings")
+	_expect(a.phase == Activity.Phase.RING and not a.came_forward, "in the air a flown mission's friend rings")
+	a.free_now = free
 	_fly = false
 	a.hud.press(1)
 	_expect(a.idle() and not r.better_first.call(), "better first: turned down, she waits her own time and 112 may ring")

@@ -1916,7 +1916,7 @@ func _build_world() -> void:
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
-	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd")]: _join(flown.new(), self, _ev_free)  # flown from the air too
+	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
@@ -3673,13 +3673,13 @@ func _join(a: Activity, parent: Node, world_test := Callable()) -> Activity:
 ## main.gd's own state, so it stays here until TD-1's end): nothing outside the kit is on: no
 ## title, bench, guide, card, rescue call, ride, job or race, and not the quiet time after a
 ## finish (TD-3; the director adds: no other activity of the kit, the rescue line's card and run
-## among them). The air is fine.
-func _ev_free() -> bool:
+## among them). The air is fine. The guide's spacing of friends doesn't hold `a` in 112's turn (`came_forward`).
+func _ev_free(a: Activity = null) -> bool:
 	if club != null and club.inside:
 		return false
 	if title != null or _phone_bench or _bench_ghost != null:
 		return false
-	if first10 != null and first10.friends_wait():
+	if first10 != null and first10.friends_wait() and not (a != null and a.came_forward):
 		return false
 	if hud.cards_up() or activities.call_fresh() or hud.offers_quiet():
 		return false
