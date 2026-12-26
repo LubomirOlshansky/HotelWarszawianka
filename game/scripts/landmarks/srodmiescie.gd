@@ -6417,65 +6417,6 @@ func _kr_rear() -> void:
 	_kr_street()
 
 
-## Pałac Branickich on Miodowa (Tylman van Gameren's, then Fontana's rococo remodel, 1740s):
-## the long south-west front, 59.8 m, of cream plaster with dusty-pink pilaster strips, a
-## cornice, a stone attic balustrade crowded with statues, three scrolled dormers with
-## oculi over the tile roof, and the central gate with its iron balcony. The mass stays
-## LoD2's, in its skin (SKINS `branickich`). Spec docs/landmarks/specs/miodowa.md.
-## Frame: origin at the front's south-west end on the outline, u along it towards the
-## north-east (59.8 m), +v out of it to Miodowa (south-west).
-const BRANICKICH := Vector2(-883.7, -1420.3)
-const BRANICKICH_AXIS := Vector2(0.856, 0.5167)
-const BRANICKICH_LEN := 59.8
-const BRK_WALL := Color("#ecd7c2")
-const BRK_PINK := Color("#d6a898")
-const BRK_STONE := Color("#cfc7b6")
-const BRK_DARK := Color("#34383b")
-const BRK_COR := 10.4  # the cornice's underside above the ground (the photo: two storeys and a mezzanine)
-
-
-func _build_branickich(_site: Dictionary) -> void:
-	_o = BRANICKICH
-	_a = BRANICKICH_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)  # (-0.517, 0.856): out of the front, to Miodowa
-	var m := BRANICKICH_LEN * 0.5
-	_g = map.terrain_height(_w(m, 1.0).x, _w(m, 1.0).y)
-	var g := _g
-	_mode = M_STONE
-	# the plinth band, then a pilaster strip on every bay (7.1 m apart, in pairs at the pavilions)
-	_lbox(m, 0.15, m, 0.15, g - 0.6, g + 0.9, BRK_STONE, M_STONE, BRK_STONE.lightened(0.05))
-	for k in 9:
-		var u := 3.5 + 7.1 * k
-		_lbox(u, 0.2, 0.35, 0.2, g + 0.9, g + BRK_COR, BRK_PINK, M_STONE, BRK_PINK)
-	# the cornice and the stone attic with its balustrade
-	_lbox(m, 0.35, m + 0.1, 0.45, g + BRK_COR, g + BRK_COR + 0.8, BRK_WALL.lightened(0.04), M_STONE, BRK_WALL.lightened(0.04))
-	_lbox(m, 0.0, m, 0.3, g + BRK_COR + 0.8, g + BRK_COR + 2.1, BRK_STONE, M_STONE, BRK_STONE.lightened(0.04))
-	# statues on the balustrade, a plinth and a figure every 5.7 m
-	for k in 10:
-		var u := 2.9 + 5.7 * k
-		_lbox(u, 0.0, 0.3, 0.3, g + BRK_COR + 2.1, g + BRK_COR + 2.7, BRK_STONE, M_STONE, BRK_STONE)
-		_lbox(u, 0.0, 0.22, 0.2, g + BRK_COR + 2.7, g + BRK_COR + 4.2, BRK_STONE.lightened(0.06), M_STONE, BRK_STONE)
-	# the three scrolled dormers: stepped tiers, an oculus, two cherubs
-	for u: float in [9.0, m, BRANICKICH_LEN - 9.0]:
-		_lbox(u, -0.4, 3.3, 0.6, g + BRK_COR + 2.1, g + BRK_COR + 3.9, BRK_STONE, M_STONE, BRK_STONE)
-		_lbox(u, -0.4, 2.3, 0.6, g + BRK_COR + 3.9, g + BRK_COR + 5.5, BRK_STONE, M_STONE, BRK_STONE)
-		_lbox(u, -0.4, 1.2, 0.6, g + BRK_COR + 5.5, g + BRK_COR + 6.4, BRK_STONE, M_STONE, BRK_STONE)
-		var oc := _w(u, 0.25)
-		_disc(Vector3(oc.x, g + BRK_COR + 4.5, oc.y), Vector3(_b.x, 0.0, _b.y), 0.7, 8, BRK_DARK)
-		for sd: float in [-1.0, 1.0]:  # the scrolls and the cherubs
-			_lbox(u + sd * 3.6, -0.2, 0.5, 0.5, g + BRK_COR + 2.1, g + BRK_COR + 3.3, BRK_STONE.lightened(0.05), M_STONE, BRK_STONE)
-			_lbox(u + sd * 3.6, -0.2, 0.25, 0.25, g + BRK_COR + 3.3, g + BRK_COR + 4.5, BRK_STONE.lightened(0.08), M_STONE, BRK_STONE)
-	# the gate: a dark door in a stone frame under an iron balcony on two brackets
-	_mode = M_GLASS
-	_wall(_w(m - 1.2, 0.5), _w(m + 1.2, 0.5), g + 0.9, g + 4.0, _b, BRK_DARK)
-	_mode = M_STONE
-	_lbox(m, 0.55, 1.7, 0.2, g + 0.9, g + 4.3, BRK_STONE, M_STONE, BRK_STONE)
-	_lbox(m, 0.75, 1.9, 0.5, g + 4.3, g + 4.7, BRK_STONE, M_STONE, BRK_STONE)
-	_lbox(m, 1.2, 1.9, 0.05, g + 4.7, g + 5.7, BRK_DARK, M_STONE, BRK_DARK)
-	# the car meets the front's plinth
-	_collide(_rect(m, 0.15, m, 0.2))
-
-
 # --- Centrum Marszałkowska (F's photos, 2026-11-08): spec docs/landmarks/specs/cmarsz.md ----------
 
 ## The glass office on Marszałkowska 126/134 at Świętokrzyska (2017), from F's four photos

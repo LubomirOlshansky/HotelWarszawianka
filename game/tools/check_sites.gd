@@ -231,6 +231,7 @@ const BUDGET := {
 		"kancelaria_senatu": 4500, "wolf_nullo": 3000, "karskich": 4500, "lindelfelda": 5500,
 		"prymasowski": 7000, "jablonowskich": 7500,
 		"dom_pod_krolami": 2200, "palac_blanka": 2250,
+		"paca": 9000, "chodkiewicz": 4500,
 		"petyskus": 2350, "reduta_bp": 1450, "puro_hotel": 2200,
 		"mik": 1550, "kamienica_osnosa": 2150,
 		"strzelnica_legia": 205,
@@ -251,7 +252,7 @@ const BUDGET := {
 		"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
 		"kam_brenkina": 1480, "kam_trachtenberga": 825,
 		"jp2_wschod": 7600,
-		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
+		"biskupow_krakowskich": 5500, "branickich": 6500, "szaniawski": 2500, "mlodziejowski": 7000, "senatorska_srebrny": 6500, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
 ## The Królewska edge's skins: key -> a point in a building the skin must cover.
 const SKINNED := {"departament": Vector2(-596.0, -702.0)}
 ## Words no card may hold (the hotel's real brand and name).
@@ -1233,6 +1234,16 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var model_runs := {
 		Vector2(-1113.29, -1268.22): "dom_pod_krolami",
 		Vector2(-937.53, -1209.75): "palac_blanka",
+		Vector2(-1025.1, -1439.1): "paca", Vector2(-1057.9, -1444.3): "paca", Vector2(-985.7, -1452.25): "paca",
+		Vector2(-993.55, -1492.65): "chodkiewicz",
+		# The separate courtyard ranges beside Pałac Blanka have their own measured site.
+		Vector2(-906.63, -1252.88): "senatorska_rog",
+		Vector2(-911.24, -1287.10): "senatorska_rog",
+		Vector2(-902.16, -1255.14): "senatorska_rog",
+		Vector2(-1017.65, -1656.79): "podwale_polnoc",
+		Vector2(-1014.59, -1651.40): "podwale_polnoc",
+		Vector2(-1005.91, -1573.27): "podwale_dziedziniec",
+		Vector2(-1007.98, -1573.96): "podwale_dziedziniec",
 		Vector2(-985.58, -1185.83): "jablonowskich",
 		Vector2(-2109.62, 397.06): "pod_strzelcem",
 		Vector2(-2119.50, 391.01): "instytut_pileckiego",
@@ -1250,7 +1261,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var neighbour_runs := {
 		Vector2(-1169.50, -1278.48): "dom_pod_krolami",
 		Vector2(-1090.95, -1203.32): "dom_pod_krolami",
-		Vector2(-906.63, -1252.88): "palac_blanka",
 		Vector2(-2132.61, 373.16): "pod_strzelcem",
 		Vector2(-2160.22, 388.33): "instytut_pileckiego",
 		Vector2(-2195.49, 414.79): "instytut_pileckiego",
@@ -2882,6 +2892,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_jablonowskich", [s])
 		"dom_pod_krolami":
 			marks._run(&"_build_dom_pod_krolami", [s])
+		"paca", "chodkiewicz":
+			marks._run(&"_build_miodowa_zachod", [s])
 		"palac_blanka":
 			marks._run(&"_build_palac_blanka", [s])
 		"petyskus":
@@ -2890,8 +2902,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_reduta_bp", [s])
 		"puro_hotel":
 			marks._run(&"_build_puro_hotel", [s])
-		"biskupow_krakowskich":
-			marks._run(&"_build_biskupow_krakowskich", [s])
+		"biskupow_krakowskich", "branickich", "szaniawski", "mlodziejowski", "senatorska_srebrny":
+			marks.build(rec, Rect2(), key)
 		"archiwum_agad":
 			marks._run(&"_build_archiwum_agad", [s])
 		"gmach_chemii":
@@ -3313,6 +3325,7 @@ const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
 		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
+		"kapitulna mlodziejowski",  # the row's one house on Senatorska pulls its middle into the palace
 		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
 
 

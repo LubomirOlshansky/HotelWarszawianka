@@ -194,7 +194,7 @@ const BUDGET := {
 	"church_wizytki_klasztor": 900,  # 2026-11-15: the Visitation sisters' convent from LoD2
 	"church_sala_faustyny": 250,  # 2026-11-14: the St Faustina hall in Ochota (measured 182)
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
-	"church_kapucyni_klasztor": 900,  # 2026-11-14: the Capuchin monastery on Miodowa (measured 797)
+	"church_kapucyni_klasztor": 2900,
 	"church_misjonarze_radna": 600,  # 2026-11-14: the Missionaries' house on Radna (measured 514)
 	"church_misjonarze": 1150,  # 2026-11-14: the Missionaries' house on Krakowskie Przedmieście (measured 1053)
 	"church_barbara": 220,  # 2026-11-14: St Barbara's brick chapel (measured 162)
@@ -203,14 +203,14 @@ const BUDGET := {
 	"church_pallotyni": 840,  # 2026-11-14: the Pallottines' modernist house (measured 726)
 	"church_rodziny_maryi": 720,  # 2026-11-14: the sisters' long house, its middle block and annex (measured 622)
 	"church_dominikanie": 600,  # 2026-11-14: the Dominican priory's wings round the cloister (measured 492)
-	"church_bazylianie": 1000,  # 2026-11-14: the Basilian monastery's street wing and back wings (measured 896)
-	"church_cerkiew": 410,  # 2026-11-14: the Basilians' church hall from LoD2 and the street front (measured 288)
+	"church_bazylianie": 3350,
+	"church_cerkiew": 1650,
 	"church_czestochowska": 620,  # 2026-11-14: the modernist A-frame church and its pylons from photos (measured 551)
 	"church_duch": 3300,  # 2026-11-14: the whole Holy Spirit church and both towers from photos (measured 3010)
 	"church_dzieciatka": 1800,  # 2026-11-14: the whole brick Child Jesus church from photos (measured 1594)
 	"church_jacek": 2800,  # 2026-11-14: the whole St Hyacinth church from photos (measured 2550)
 	"church_jerozolimska": 1050,  # 2026-11-14: the whole brick church, its portico and the bell tower next door, from photos (measured 921)
-	"church_kapucyni": 2400,  # 2026-11-14: the whole Capuchin church from photos (measured 2136)
+	"church_kapucyni": 2600,
 	"church_karol": 1850,  # 2026-11-14: the whole classicist church on Chłodna, two west towers and the apse, from photos (measured 1693)
 	"church_katedra_polowa": 3200,  # 2026-11-14: the whole Field Cathedral from photos (measured 2917)
 	"church_miloserdzie": 640,  # 2026-11-14: the whole Divine Mercy church and its bell tower from photos (measured 560)
@@ -227,7 +227,7 @@ const BUDGET := {
 	"plac3krzyzy_crosses": 520,
 	"nepomuk": 1100,
 	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
-	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
+	"barbakan": 4600,  # 2026-12-26: the open court, the lean-to ring and four towers (measured 4368)
 	"piano_house": 180,
 	"cube_house": 390,
 	"hortus": 590,
@@ -348,13 +348,31 @@ const BUDGET := {
 	"mariensztat_ulica": 15600,  # 15 rows, measured 13177
 	"mariensztat_dobra": 9000,  # 8 rows, measured 8549
 	"bednarska_gora": 13000,  # 10 rows, measured 12499
-	"bednarska_dol": 12200,  # 15 rows, measured 11657
-	"furmanska": 11900,  # 8 rows, measured 11426
+	"bednarska_dol": 12200,  # 15 rows, measured 11885
+	"furmanska": 11900,  # 8 rows, measured 11188
+	"kanonia_polnoc": 3230,  # 6 houses, measured 3076
+	"kanonia_wschod": 3150,  # 5 houses, measured 2996
+	"jezuicka": 6170,  # 7 houses including the long range, measured 5870
+	"brzozowa_skarpa": 5130,  # 8 houses in 10 rows, measured 4883
+	"brzozowa_ogrody": 5740,  # 7 houses, measured 5464
+	# Podwale, Kapitulna and Senatorska, including the courtyard wings.
+	"podwale_polnoc": 4060,  # 4 houses, measured 3863
+	"podwale_srodek": 5170,  # 5 houses, measured 4923
+	"podwale_dziedziniec": 5370,  # 4 houses, measured 5110
+	"kapitulna": 5540,  # 8 houses, measured 5268
+	"senatorska_rog": 5540,  # 5 houses, measured 5268
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
 	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
 	"kozia_long": 3000,  # one house of 17 bays, measured 2837
 	"muzeum_karykatury": 650,  # measured 596
+	# Measured Dunaj, Nowomiejska, Krzywe Koło and Rycerska rows.
+	"dunaj_waski": 4860,  # measured 4628
+	"dunaj_szeroki": 6870,  # measured 6539
+	"nowomiejska_zachod": 5340,  # measured 5086
+	"nowomiejska_wschod": 4380,  # measured 4165
+	"krzywe_kolo": 8850,  # measured 8426
+	"rycerska": 5740,  # measured 5464
 	# Piwna and Świętojańska, measured rows and attached wings.
 	"piwna_zapiecek": 8780,  # measured 8361
 	"piwna_dunaj": 9490,  # measured 9033
@@ -774,10 +792,11 @@ const BUDGET := {
 	"jablonowskich": 7500,
 	"dom_pod_krolami": 2200,
 	"palac_blanka": 2250,
+	"paca": 9000, "chodkiewicz": 4500,
 	"petyskus": 2350,
 	"reduta_bp": 1450,
 	"puro_hotel": 2200,
-	"biskupow_krakowskich": 5000,
+	"biskupow_krakowskich": 5500,
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
@@ -804,7 +823,8 @@ const BUDGET := {
 	"wcf": 1400,  # 2026-11-08 F's 13 photos: the Emilii Plater portico, piers, fins, the low roof's rail (1319)
 	"wszystkich": 7000,
 	"wizytki": 3600,  # 2026-11-14: the whole Visitationist church replaces LoD2 (front, nave, aisles, chancel, wing, turret; measured 3248)
-	"branickich": 1500,
+	"branickich": 6500,
+	"senatorska_srebrny": 6500, "szaniawski": 2500, "mlodziejowski": 7000,
 	"archikatedra": 1200,  # 2026-12-24: the bell tower, the chapel and the roof vents
 	"sw_anna": 7800,  # 2026-11-26: the whole church (nave, presbytery, chapels, Loreto, monastery wing) and the bell tower rebuilt from photos and the 3D views (measured 7403)
 	"widok": 820,  # 2026-11-22 rebuilt from F's photos: two slabs, the core, soffit, roof plant (682 tris)
@@ -902,8 +922,16 @@ const KNOWN := {
 	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 410, "zfight": 3}, "mariensztat_dobra": {"plain": 200},
 	# mariensztat_ulica zfight 3: the front end of the office house's cornice, a hand's breadth where it dies at the tower; not traced further.
 	"bednarska_gora": {"plain": 154}, "bednarska_dol": {"plain": 310}, "furmanska": {"plain": 170},
+	"kanonia_polnoc": {"plain": 190}, "kanonia_wschod": {"plain": 74}, "jezuicka": {"plain": 62},
+	"brzozowa_skarpa": {"plain": 94}, "brzozowa_ogrody": {"plain": 50},
+	"podwale_polnoc": {"plain": 92}, "podwale_srodek": {"plain": 226},
+	"podwale_dziedziniec": {"plain": 302}, "kapitulna": {"plain": 320}, "mlodziejowski": {"plain": 226}, "branickich": {"plain": 108},
+	"szaniawski": {"plain": 79}, "biskupow_krakowskich": {"plain": 7}, "senatorska_rog": {"plain": 330},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
+	"dunaj_waski": {"plain": 250}, "dunaj_szeroki": {"plain": 199},
+	"nowomiejska_zachod": {"plain": 149}, "nowomiejska_wschod": {"plain": 94},
+	"krzywe_kolo": {"plain": 216}, "rycerska": {"plain": 272},
 	"piwna_zapiecek": {"plain": 183}, "piwna_dunaj": {"plain": 155}, "piwna_kosciol": {"plain": 289},
 	"swietojanska_zachod": {"plain": 210}, "swietojanska_zaulek": {"plain": 148}, "swietojanska_jezuici": {"plain": 42},
 	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "rynek_barssa": {"plain": 222}, "rynek_dekerta": {"plain": 108}, "rynek_kollataj": {"plain": 236}, "rynek_zakrzewski": {"plain": 147}, "towarowa22": {"float": 5}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)

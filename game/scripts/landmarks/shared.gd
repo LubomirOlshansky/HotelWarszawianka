@@ -701,6 +701,10 @@ const FL_BRICK := Color("#7a493d")
 ## faces (red tile, or silver zinc), `wall` (optional) the colour of its walls. F's Krakowskie above
 ## check, 2026-12-13, against 3D Tiles. map_builder.gd `_paint_zones`.
 const PAINT_ZONES := [
+	# The slate-blue house beside the Jezuicka passage, retained as a mapped building.
+	{"roof": "#b5553c", "wall": "#7f8dab", "ring": [Vector2(-683.7, -1715.6), Vector2(-686.1, -1713.8),
+		Vector2(-687.3, -1715.6), Vector2(-688.6, -1717.5), Vector2(-686.0, -1719.2), Vector2(-684.9, -1717.5),
+		Vector2(-684.2, -1716.4)]},
 	# the courtyard block behind the Res Sacra Miser church: cream walls, red tile
 	{"roof": "#b5553c", "wall": "#e4d6aa", "ring": [Vector2(-635.7, -1240.6), Vector2(-638.4, -1248.9), Vector2(-632.7, -1250.6),
 		Vector2(-596.7, -1262.7), Vector2(-593.3, -1254.0), Vector2(-586.5, -1248.0), Vector2(-583.9, -1240.6),
@@ -854,13 +858,9 @@ const SKINS := [
 			"keep": [Vector2(-958.0, 1459.0), Vector2(-914.0, 1459.0), Vector2(-914.0, 1508.0), Vector2(-958.0, 1508.0)]},
 	# Miodowa's and Senatorska's palaces from F's photos (2026-11-07, docs/landmarks/specs/miodowa.md):
 	# cream and pink plaster under tile-red roofs; Paca's roofs are green copper.
-	{"key": "branickich", "osm": "Pałac Branickich", "near": Vector2(-852.0, -1425.0), "mode": M_MONUMENT,
-			"wall": "#ecd7c2", "roof": "#a85f45"},
-	{"key": "mlodziejowski", "osm": "Pałac Młodziejowskiego", "mode": M_MONUMENT, "wall": "#f0e8d2", "roof": "#b3583c"},
-	{"key": "szaniawski", "osm": "Pałac Szaniawskich", "mode": M_MONUMENT, "wall": "#efe9db", "roof": "#a85f45"},
-	{"key": "chodkiewicz", "osm": "Pałac Chodkiewiczów", "mode": M_MONUMENT, "wall": "#eadfc4", "roof": "#a85f45"},
+	{"key": "chodkiewicz", "osm": "Pałac Chodkiewiczów", "model": true, "wall": "#ebe6d6"},
 	{"key": "arcybiskupi", "osm": "Pałac Arcybiskupi d. Pałac Borchów", "mode": M_MONUMENT, "wall": "#e8dcae", "roof": "#ad6446"},
-	{"key": "paca", "osm": "Pałac Paca", "mode": M_MONUMENT, "wall": "#ebe3cc", "roof": "#7fa391"},
+	{"key": "paca", "osm": "Pałac Paca", "model": true, "wall": "#ece8dc"},
 	{"key": "nobilium", "osm": "Collegium Nobilium", "mode": M_MONUMENT, "wall": "#e8dcc2", "roof": "#8c8f86"},
 
 	# Saski Crescent and Senator from F's photos (2026-11-07, docs/landmarks/specs/saski.md): the
@@ -1665,13 +1665,8 @@ const BLACHA_COPPER := Color("#8dbfa3")
 const BIBLIOTEKA_ROOF := Color("#8a6f5e")
 
 
-## The Barbican (Barbakan; Gianbattista of Venice's brick outwork of 1548 in front of the Nowomiejska
-## gate, burned down in 1944 and rebuilt in 1952-1954): a model instead of a skin. The mapped
-## outline is a C of wall 3.5 m thick opening to the east; it is drawn as one brick-Gothic wall
-## (`M_GOTHIC`: buttresses and lancets) with a crenellated parapet and four octagonal turrets with
-## conical roofs on its curve. Spec docs/landmarks/specs/barbakan.md. Heights are estimates (no LoD2
-## in the cloud).
-const BARB_WALL := Color("#b2604a")  # F's photos 2026-11-08: a warmer orange-red brick
+const BARB_STREET := 0.82  # also the footways over the moat (pedestrians.gd)
+const BARB_WALL := Color("#c07a5c")
 
 
 ## Pałac Krasińskich (Tylman van Gameren, 1677-1683; spec docs/landmarks/specs/krasinski.md, from

@@ -383,6 +383,8 @@ brzeska_east_north
 brzeska_east_south
 brzeska_west_north
 brzeska_west_south
+brzozowa_ogrody
+brzozowa_skarpa
 brzozowski
 bulwar_plac
 bulwar_syrenka
@@ -501,6 +503,8 @@ dom_technika
 dosir
 dsp
 dtc
+dunaj_szeroki
+dunaj_waski
 dworzec_gdanski
 dworzec_wodny
 dziekanka
@@ -621,6 +625,7 @@ jerozolimskie_59
 jerozolimskie_61
 jerozolimskie_83
 jezuici
+jezuicka
 jm
 jp2_21
 jp2_wschod
@@ -638,6 +643,9 @@ kamienica_roeslera
 kamienica_rozyckiego
 kancelaria_senatu
 kancelaria_wum
+kanonia_polnoc
+kanonia_wschod
+kapitulna
 karmelici
 karowa18a
 karowa_14_16
@@ -694,6 +702,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+krzywe_kolo
 ksiazeca_6
 landau
 lawrynowicz
@@ -853,6 +862,8 @@ nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
 nowowiejska
+nowomiejska_wschod
+nowomiejska_zachod
 nowy_swiat15
 nowy_swiat_2
 nowy_swiat_4
@@ -1271,6 +1282,9 @@ pod_gryfami
 pod_karczochem
 pod_sowami
 pod_strzelcem
+podwale_dziedziniec
+podwale_polnoc
+podwale_srodek
 pokorna2
 polin
 politechnika
@@ -1361,6 +1375,7 @@ rostkowski
 rotunda
 rotunda_dynasy
 rpo
+rycerska
 rynek
 rynek_barssa
 rynek_dekerta
@@ -1379,6 +1394,8 @@ schodki_wisla
 sejm
 sejm_fr_front_wing
 senator
+senatorska_rog
+senatorska_srebrny
 sf_dobra_12663
 sf_dobra_12814
 sf_dobra_1345
