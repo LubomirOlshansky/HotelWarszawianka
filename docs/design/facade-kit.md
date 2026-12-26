@@ -350,10 +350,7 @@ python3 -I tools/site_parity.py /tmp/before /tmp/after
 `kit_sampler()` builds one street front, one free-standing pavilion, a modern apartment front
 (the lean parts) and a 42 m block of three Warsaw fronts side by side (lean parts II: tenement,
 socialist realism, panel block, a curtain wall on its side) that include a sample of each facade style
-(KIT_TRIS triangles, budget KIT_BUDGET). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
-socialist realism, panel block, a curtain wall on its side) that use every part and style once
-(6601 triangles, budget 6650). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
-(6739 triangles, budget 6850). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
+(6993 triangles, budget 7400). `check_mesh_quality` examines it like a site (z-fighting, floating parts, normals,
 a triangle budget), so a kit part that flickers or hangs in the air fails CI. To look at it:
 
 ```

@@ -4727,7 +4727,6 @@ func kit_sampler() -> void:
 	var top := g + 19.4
 	var bays := 7
 	var bay := wide / bays
-	_lbox(wide * 0.5, -6.4, wide * 0.5, 6.0, g, top, PAL_SANDSTONE, M_STONE, PAL_ROOF_GREY)
 	kit_glass_vault(_w(2.0, -9.0), _w(8.0, -9.0), top, 1.5, 0.9, 1, PAL_GLASS_NAVY, PAL_ALUMINIUM)
 	kit_cafe_awning(2.1, g + 4.6, 3.2, PAL_OCHRE)
 	kit_front(Vector2(x0 + 30.0, z0 - 12.4), Vector2(x0, z0 - 12.4))
@@ -4735,7 +4734,7 @@ func kit_sampler() -> void:
 	kit_front(Vector2(x0, z0), Vector2(x0 + 30.0, z0))
 	var sampler_roof := _rect(wide * 0.5, -6.4, wide * 0.5, 6.0)
 	_prism(sampler_roof, g, top, PAL_SANDSTONE, Color.TRANSPARENT, M_STONE)
-	kit_roof_service_well(sampler_roof, Rect2(3.0, -9.4, 4.8, 2.1), top, 1.3, PAL_ROOF_GREY, PAL_DARK_STEEL)
+	kit_roof_service_well(sampler_roof, Rect2(20.0, -11.6, 4.8, 2.1), top, 1.3, PAL_ROOF_GREY, PAL_DARK_STEEL)
 	kit_cooling_row(wide * 0.5, -6.4, top, 3, 1.75, Vector2(1.35, 1.0), PAL_ALUMINIUM)
 	kit_hedge_planter(wide * 0.5, -9.7, top, Vector2(5.0, 1.1), PAL_PALE_CONCRETE, Color("#627047"))
 	kit_play_deck(Vector2(wide * 0.81, -6.4), top)

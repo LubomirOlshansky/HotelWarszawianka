@@ -839,9 +839,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6830,  # 6763 measured with the Słomińskiego barrel roof, pergola and sconce (2026-12-26)
-	"kit_sampler": 6650,  # 6601 measured with the Warszawa Gdańska flagstones (2026-12-26)
-	"kit_sampler": 6850,  # 6739 measured with the rooftop service well, cooling units and planted deck
+	"kit_sampler": 7400,  # 6993 measured with the Słomińskiego and Gdańska roof, terrace and stone parts (2026-12-26)
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
