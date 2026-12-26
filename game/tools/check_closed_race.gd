@@ -19,6 +19,9 @@ extends SceneTree
 ## - C5b they race one another (race_craft.gd): over a few races places change on the road, on every course, one-lane
 ##   streets too; no two rivals stand in each other, none is off the road, and a car that stands on the line is
 ##   driven round;
+## - C5d they drive one race (race_grade.gd): the field keeps together in pace whoever leads, no rival drives over PACE_MOST
+##   of its own, stands on a free road or turns on the spot, and the rival on the clock is the cast's own pace;
+## - C5e the race fits its player: a good driver wins it with a rival close behind, a middling one has rivals near and is not last;
 ## - C5c the player's car stands in the street with six rivals behind it, parked, across or askew: they all get by and home;
 ## - C8 the cast (race_cast.gd): every driver has a club racer, a car that fits its street, and a character of known
 ##   traits; every course's field is of the cast;
@@ -96,6 +99,9 @@ var _graph: LaneGraph
 var _problems := 0
 var _notes := PackedStringArray()
 
+## The rivals' pace a race starts from (race_grade.gd): a first race's, or what the race before left.
+var _grade := Session.RaceGrade.START
+
 
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
@@ -139,6 +145,7 @@ func _run() -> void:
 		_ruler(c)
 		_races(c)
 		_fights(c)
+		_fits(c)
 		_blocked(c)
 	if not bench and stands == "":  # `-- --exits`: C6 alone, 10 s
 		await _exits()
@@ -797,6 +804,40 @@ func _fights(c: ClosedCourse) -> void:
 	_notes.append("%d places changed in 2 races" % changed)
 
 
+## C5d: the most of its own pace a rival drives at, the most the field's paces differ (once it has settled, SETTLED s), the longest one
+## stands with nothing in front of it (s), the most a nose turns in a metre driven (rad), and how far the rival on
+## the clock may be from the first of the field with nobody to race (shares of its time).
+const PACE_MOST := 1.2
+const PACE_APART := 0.25
+const SETTLED := 20.0
+const STANDS := 1.0
+const SPIN := 0.35
+const REF := Vector2(0.92, 1.12)
+## C5e: the first rival home and the player are this near (a share of the race).
+const NEAR := 0.08
+
+
+func _fits(c: ClosedCourse) -> void:
+	for kind: String in ["average", "pro", "none"]:
+		var r := race(c, 3, kind, 0, 1)
+		var how := "%s, player \"%s\"" % [c.id, kind]
+		_expect(r["home"] == 3, "C5d %s: %d of 3 rivals home" % [how, r["home"]])
+		_expect(r["pace"] <= PACE_MOST, "C5d %s: a rival drove at %.2f of its pace" % [how, r["pace"]])
+		_expect(r["apart"] <= PACE_APART, "C5d %s: the rivals' paces were %.2f apart" % [how, r["apart"]])
+		_expect(r["stood"] <= STANDS, "C5d %s: a rival stood %.1f s on a free road" % [how, r["stood"]])
+		_expect(r["spin"] <= SPIN, "C5d %s: a rival's nose turned %.2f rad in a metre" % [how, r["spin"]])
+		if kind == "none":
+			var by: float = r["first"] / r["ref"]
+			_expect(by > REF.x and by < REF.y, "C5d %s: the first rival alone took %.2f of the clock's rival's time" % [how, by])
+			continue
+		_expect(absf(r["first"] / r["player"] - 1.0) < NEAR, "C5e %s: home in %.0f s, the first rival in %.0f" % [how, r["player"], r["first"]])
+		if kind == "pro":
+			_expect(r["place"] == 1, "C5e %s: place %d" % [how, r["place"]])
+		else:
+			_expect(r["place"] <= 3, "C5e %s: last" % how)
+			_notes.append("a middling driver comes %d. in %.0f s, the rivals in %.0f to %.0f" % [r["place"], r["player"], r["first"], r["last"]])
+
+
 ## C5c: the player's car stands in the road with six rivals behind it: parked in the middle of the street, across it,
 ## and askew with room on one side. Everybody gets by and home, nobody waits for ever, and where a car fits beside it
 ## nobody drives through it (across a street that it fills they have to push past).
@@ -854,6 +895,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	traffic.density = ClosedRace.Settings.TRAFFIC[level]
 	traffic._rng.seed = 2026 + draw
 	var s := Session.new()
+	Session.RaceGrade.last = _grade  # (each race by itself, whatever ran before)
 	s.lay(c, traffic, _bench.planner, _bench.cuts)
 	var spots := c.grid(field + 1)
 	var nodes: Array[Node3D] = []
@@ -890,7 +932,7 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 	s.prepare()
 	traffic.turned_back.connect(func(d) -> void: s.turned_back(d))
 	traffic.hop_refused.connect(func(d) -> void: s.hop_refused(d))
-	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0}
+	var out := {"home": 0, "strayed": 0, "town_shut": 0, "town": 0, "leads": 0, "player": -1.0, "reset": 0, "passes": 0, "beside": 0.0, "rubs": 0.0, "off": 0.0, "fight": 0.0, "mistakes": 0, "jam": {}, "deep": 0.0, "by": 0.0, "piled": 0.0, "pace": 0.0, "apart": 0.0, "stood": 0.0, "spin": 0.0, "ref": s.grade.ref(c.length * c.laps)}
 	var over := {}  # who was in front of whom
 	var t := -2.0
 	var tick := 0.0
@@ -932,13 +974,16 @@ func race(c: ClosedCourse, field: int, kind: String, level: int, draw: int) -> D
 			most = maxi(most, Time.get_ticks_usec() - u0)
 		traffic._process(DT)
 		t += DT
-		if ghost != null and not me.home and me.leg == c.legs() - 1 and ghost.arrived:
+		if ghost != null and not out.has("away") and (me.home or me.leg == c.legs() - 1 and ghost.arrived):
 			# The traffic stops its cars at the mouth of the junction, short of the line: over it from there.
-			s._come_home(me)
+			out["away"] = true
+			if not me.home:
+				s._come_home(me)
 			traffic.race_to(ghost, c.leg_node(0), _graph.distances_to(c.leg_node(0), INF, false))  # out of the others' way
 		if t > 0.0:
 			_watch_fight(s, me, over, out)
 			_watch_pile(s, out)
+			_watch_drive(s, out)
 			if "--trace" in OS.get_cmdline_user_args() and fmod(t, 1.0) < DT:
 				var row := "%3.0f" % t
 				for x in s.entrants:
@@ -1024,6 +1069,28 @@ func _watch_fight(s: Session, me: Session.Entrant, over: Dictionary, out: Dictio
 	out["beside"] += DT * float(beside)
 	out["rubs"] += DT * float(rub)
 	out["fight"] += DT * float(near)
+
+
+## How the rivals drive: the pace they are asked for, a stand on a free road, a turn on the spot.
+func _watch_drive(s: Session, out: Dictionary) -> void:
+	var least := INF
+	var most := 0.0
+	for x in s.entrants:
+		if x.racer == null or x.home or s.clock < 5.0:
+			continue
+		var d = x.racer.d
+		var was: Array = out.get("was " + x.name, [d.pos, d.yaw, 0.0])
+		var still: float = was[2] + DT if x.car.v < 1.0 and d.daze <= 0.0 and d.craft_gap > 8.0 else 0.0
+		var moved: float = d.pos.distance_to(was[0])
+		out["stood"] = maxf(out["stood"], still)
+		if moved > 0.05:
+			out["spin"] = maxf(out["spin"], absf(angle_difference(was[1], d.yaw)) / moved)
+		out["was " + x.name] = [d.pos, d.yaw, still]
+		least = minf(least, x.pace)
+		most = maxf(most, x.pace)
+	out["pace"] = maxf(out["pace"], most)
+	if s.clock > SETTLED and least < INF:
+		out["apart"] = maxf(out["apart"], most - least)
 
 
 ## The seconds two rivals stand in each other, those that are home too.

@@ -12,16 +12,13 @@ extends "res://scripts/race_session.gd"
 
 const ClosedCourse := preload("res://scripts/closed_course.gd")
 const RaceCraft := preload("res://scripts/race_craft.gd")
+const RaceGrade := preload("res://scripts/race_grade.gd")
 
-## Catch-up as the night meet's pack has it (street_meet.gd PackRace): nothing under 2.5 s behind, all
-## of the profile's `catch` from 6.5 s. A rival out in front of the player eases, from x s ahead, all
-## of it at y s, to z of its pace: LEAD_FIRST for the first on the grid, LEAD_LAST for the last, so that
-## the field spreads and a slow driver has somebody to beat. (The last one's was 0.5 of its pace from 2.5 s on:
-## a car that visibly waits. A slow driver still catches it, later.)
-const BOOST_GAP := Vector2(0.8, 4.0)
-const LEAD_FIRST := Vector3(1.0, 6.0, 0.6)
-const LEAD_LAST := Vector3(-1.0, 2.5, 0.36)
-const LEAD_FORM := 0.5
+## The field's pace against the player's (race_grade.gd). What is left of the catch-up (F's pick, "stay on the tail"): a rival
+## more than x s behind the player is faster by up to CATCH, all of it at y s. (It was 1.6 times: 158 km/h in a car
+## that does 108.)
+const CATCH := 1.12
+const CATCH_GAP := Vector2(2.0, 5.0)
 ## A rival that has just taken the finish is home this near the line (m); the player's car has the same.
 const LINE_NEAR := 5.0
 ## A rival that is home drives on round the course at this top (m/s). One that stopped at the line
@@ -35,6 +32,9 @@ class Entrant:
 	var racer: Racer = null
 	## The car as race_craft.gd sees it.
 	var car: RaceCraft.Car = null
+	## A rival's pull, brakes and grip as it was armed at its start, and the pace (race_grade.gd) they are set for now.
+	var armed := Vector3.ZERO
+	var pace := 0.0
 	var leg := 0
 	## A rival past its last arrival: when it is over the line (s of the race's clock).
 	var due := INF
@@ -56,12 +56,16 @@ var entrants: Array[Entrant] = []
 var clock := 0.0
 ## How the rivals fight for places.
 var craft := RaceCraft.new()
+## How fast the whole field drives.
+var grade := RaceGrade.new()
+## The clock at the last `rank`.
+var _ranked := 0.0
 
 
 ## The race on `on`, with the owner's planner. The streets must be shut already
 ## (LaneGraph.close_streets): every distance and plan made here is the closed town's, so none comes
 ## from, or goes into, a cache of the open one.
-func lay(on: ClosedCourse, traffic_node, race_planner: RacePlanner, race_cuts: RaceCuts) -> void:
+func lay(on: ClosedCourse, traffic_node, race_planner: RacePlanner, race_cuts: RaceCuts, level := Ladder.NORMAL) -> void:
 	closed_course = on
 	setup(on.graph, traffic_node, race_planner, race_cuts, {})
 	round_robin = true
@@ -71,7 +75,9 @@ func lay(on: ClosedCourse, traffic_node, race_planner: RacePlanner, race_cuts: R
 	course(nodes)
 	entrants.clear()
 	clock = 0.0
+	_ranked = 0.0
 	craft.lay(on)
+	grade.lay(craft.points(), craft.metres(), craft.length, on.laps, level)
 
 
 ## A rival on Driver `d` (race_session.gd `add`): no shortcuts on a closed course. `opts` "craft": its character
@@ -205,6 +211,15 @@ func metres_left(r: Racer) -> float:
 	return closed_course.left(r.leg, closed_course.along_on(r.d.edge, r.d.s, Vector2(r.d.pos.x, r.d.pos.z)))
 
 
+## Five times a second: the player's pace, then each rival's.
+func rank(player_left: float) -> void:
+	for x in entrants:
+		if x.racer == null and not x.home:
+			grade.tick(clock, clock - _ranked, player_left, x.car.v)
+	_ranked = clock
+	super(player_left)
+
+
 func pace_racer(r: Racer, player_left: float) -> void:
 	var x: Entrant = null
 	for o in entrants:
@@ -213,12 +228,36 @@ func pace_racer(r: Racer, player_left: float) -> void:
 	if x == null:
 		super(r, player_left)  # the test flag's driver of the player's car
 		return
-	# (With its form: with a slow player behind them they still change places.)
-	var share := racers.find(r) / maxf(entrants.size() - 2.0, 1.0) - LEAD_FORM * craft.form(x.car)
-	var lead := LEAD_FIRST.lerp(LEAD_LAST, clampf(share, 0.0, 1.0))
-	pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left,
-			catch_of(r.stats, r.ease), [lead.x, lead.y, lead.z], BOOST_GAP)
+	var share := racers.find(r) / maxf(entrants.size() - 2.0, 1.0)
+	var lead := 0.0
+	var pace := 1.0
+	if is_finite(player_left):
+		lead = (grade.ref(_metres(r.left)) - grade.ref(_metres(player_left))) / grade.now
+		pace = grade.of(share, lead, player_left, clock)
+	_drive_at(x, pace)
+	r.d.race_boost = lerpf(1.0, minf(CATCH, float(r.stats.get("catch", CATCH))), smoothstep(CATCH_GAP.x, CATCH_GAP.y, -lead))
+	r.d.race_mistake = float(r.stats.get("mistake", 0.0))
 	r.d.race_mistake *= craft.mistakes(x.car)
+
+
+func _metres(left: float) -> float:
+	return closed_course.length * closed_course.laps - left
+
+
+## Rival `x` drives at `pace` of its own: the top by it, the brakes and the grip by its square. That is the same drive, slower; with
+## the bends left at full speed (traffic.gd holds `race_corner` to 0.85) the straights alone looked like waiting.
+func _drive_at(x: Entrant, pace: float) -> void:
+	var d = x.racer.d
+	if x.armed == Vector3.ZERO:
+		x.armed = Vector3(d.race_accel, d.race_brake, d.race_lat)
+	if absf(pace - x.pace) < RaceGrade.STEP:
+		return
+	x.pace = pace
+	d.race_effort = minf(pace, 1.0 / maxf(d.race_share, 0.01))
+	d.race_corner = 1.0
+	d.race_accel = x.armed.x * pace
+	d.race_brake = x.armed.y * pace * pace
+	d.race_lat = minf(x.armed.z * pace * pace, Traffic.RACE_GRIP_MOST)
 
 
 func end() -> void:

@@ -101,6 +101,12 @@ class State:
 		_weave_t = seconds
 		_weave_s = seconds
 
+	## Somebody ran into it: it flashes its lights at once.
+	func struck() -> void:
+		if _flash_t < 0.0 and _flash_wait <= 0.0:
+			_flash_t = 0.0
+			flashes += 1
+
 	## Everything off (the race is over).
 	func clear() -> void:
 		brake = false

@@ -451,6 +451,11 @@ const GRIP_EFFORT_LEAST := 0.85
 const GRIP_EFFORT_MOST := 1.15
 const LINE_FAST := 15.0
 const RACE_GRIP_MOST := 19.0
+## Race craft: behind a car that moves a racer brakes to CRAFT_LET m/s under its speed and no further, by CRAFT_BRAKE m/s2 at most.
+const CRAFT_LET := 2.0
+const CRAFT_BRAKE := 25.0
+## The most its nose turns in a metre driven (rad): a car's tightest circle, not a turn on the spot.
+const CRAFT_TURN := 0.25
 ## Overtake, contact, recover (docs/design/race-ai.md 8, step 4b of the racer AI rebuild). Until
 ## now a racer that passed over the centre line or slipped out of a knot stopped seeing cars
 ## (`squeeze`) for a time worked out when it set off, and slid sideways at 4 m/s from one frame
@@ -869,6 +874,8 @@ class Driver:
 	var craft_span := Vector2.ZERO
 	var craft_gap := INF
 	var craft_v := 0.0
+	## That car moves and nothing stands behind it: a touch is a rub, no reason to stop.
+	var craft_rub := false
 	var craft_pace := 1.0
 	var pass_t := 0.0
 	var pass_off := 0.0
@@ -5428,6 +5435,12 @@ func _drive(d: Driver, dt: float) -> void:
 			and physical_gap <= (d.v - physical_lead.v) * Manners.BRAKE_HORIZON)):
 		a = minf(a, Manners.brake_limit(self, d, physical_lead, physical_gap))
 	d.v = maxf(0.0, d.v + maxf(a, -10.0) * dt)
+	# A touch at speed is a rub: a little slower than the car ahead lets the two part. (Halved every frame, a
+	# rival that had brushed another stood still on an empty road.)
+	var rub := -1.0
+	if crafted and d.craft_rub and not dazed:
+		rub = maxf(minf(v_was, d.craft_v - CRAFT_LET), v_was - CRAFT_BRAKE * dt)
+		d.v = maxf(d.v, rub)
 	var arrive_at := INF
 	if not d.in_conn and not d.route.is_empty() and not d.chase:
 		arrive_at = d.end_from
@@ -5449,7 +5462,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# falling one, and it would come into the bend too fast.)
 		d.v = minf(d.v, maxf(line_v, v_was - maxf(10.0, d.race_brake * d.race_boost) * dt))
 	if gap < 0.2 and not (swerve_creep and gap > SWERVE_CREEP_GAP):
-		d.v = minf(d.v, maxf(lead_v, 0.0) * 0.5)
+		d.v = minf(d.v, rub if rub >= 0.0 else maxf(lead_v, 0.0) * 0.5)
 	var applied_accel := (d.v - v_was) / maxf(dt, 0.001)
 	d.accel_now = applied_accel
 	var brake_visual_active := d.town_brake_lamp or d.brake_pitch > 0.0
@@ -7439,7 +7452,10 @@ func _place(d: Driver) -> void:
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
 			var road := atan2(-way.x, -way.y)
 			heading = road + clampf(angle_difference(road, heading), -SirenWay.ASIDE_YAW, SirenWay.ASIDE_YAW)
-		d.yaw = lerp_angle(d.yaw, heading, POSE_TURN_BLEND)
+		var turn := angle_difference(d.yaw, heading) * POSE_TURN_BLEND
+		if d.craft:
+			turn = clampf(turn, -CRAFT_TURN * moved.length(), CRAFT_TURN * moved.length())
+		d.yaw += turn
 	if d.move_state >= Manners.Move.CROSS:
 		var fwd := graph.direction(e, d.s)
 		var road_yaw := atan2(-fwd.x, -fwd.y)

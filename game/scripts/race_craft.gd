@@ -77,9 +77,14 @@ const SIDE := 2.6
 ## queue behind that one QUEUE_OFF.
 const STANDS := 0.7
 const STANDS_CLEAR := 0.12
+## A car that stands within RUB_ON m and RUB_S s of the driver, in its way: behind another car it brakes for real.
+const RUB_ON := 6.0
+const RUB_S := 2.0
 const KERB := 0.4
 const STAND_OFF := Vector2(4.5, 9.0)
 const QUEUE_OFF := 1.0
+## Twice the brakes it stops short with (m/s2).
+const STOP := 16.0
 ## Held up by it so long (s) with no way round, the first in the queue pushes past on the side with more room: at this
 ## share of its speed while it is still in its way, at the other once it is clear of it. The rest wait in one file and
 ## follow: two abreast in a narrow street each keep the other from steering out, for good.
@@ -199,6 +204,15 @@ func lay(course) -> void:
 		if absf(_dir[posmod(j - BEND_SPAN, n)].angle_to(_dir[(j + BEND_SPAN) % n])) > KINK and _bend_far(j):
 			next = j
 		_kink[j] = next
+
+
+## The road's middle, a point every STEP m, and the metres to each.
+func points() -> PackedVector2Array:
+	return _at
+
+
+func metres() -> PackedFloat32Array:
+	return _m
 
 
 ## No bend within KINK_FREE points of point `j`.
@@ -568,10 +582,14 @@ func _tow(c: Car, front: Car) -> void:
 
 
 ## How far off `o` it stops (m, over traffic.gd's own gap): behind one that stands far enough to steer out past it,
-## behind the queue close up, and on its way out no further than its bodywork.
+## behind the queue close up, and on its way out no further than it takes to finish that. Never so far that it would have
+## to stop dead.
 func _off(c: Car, o: Car) -> float:
-	if o.v >= STANDS or (c.mode == Mode.ATTACK and c.foe == o):
+	if o.v >= STANDS:
 		return 0.0
+	if c.mode == Mode.ATTACK and c.foe == o:
+		# (Somebody beside it keeps it from steering out: it waits while it still has the metres to do it.)
+		return clampf(((c.size.x + o.size.x) * 0.5 + STANDS_CLEAR - c.side * (c.lat - o.lat)) / Traffic.SIDE_SLOPE, 0.0, STAND_OFF.y)
 	if _waits(o):
 		return QUEUE_OFF
 	var least := _aside(c, o)
@@ -611,6 +629,7 @@ func _steer(c: Car, dt: float) -> void:
 	var tight := c.half < NARROW and (file or _due(c, _bend))
 	d.craft_gap = INF
 	d.craft_v = 0.0
+	var stands := false
 	for o in cars:
 		if o == c or not o.on or (c.through and o == c.foe):
 			continue
@@ -618,9 +637,10 @@ func _steer(c: Car, dt: float) -> void:
 		if by <= 0.0 or by > 60.0:
 			continue
 		var gap := by - (c.size.y + o.size.y) * 0.5
+		var wide := (c.size.x + o.size.x) * 0.5
+		stands = stands or (o.v < STANDS and gap < RUB_ON + c.v * RUB_S and absf(o.lat - c.lat) < wide + 0.1)
 		if gap >= d.craft_gap:
 			continue
-		var wide := (c.size.x + o.size.x) * 0.5
 		var now := wide - absf(o.lat - c.lat)
 		if gap < 0.0:
 			# Bodies into each other after a touch: the one behind lets go; a mere rub parts sideways.
@@ -635,9 +655,10 @@ func _steer(c: Car, dt: float) -> void:
 			# On its way out: it is clear by the time it gets there.
 			if wide - absf(o.lat - to) < -0.1 and (now + 0.1) / minf(SIDE, Traffic.SIDE_SLOPE * maxf(c.v, 1.0)) < gap / maxf(c.v - o.v, 0.1):
 				continue
-		d.craft_gap = maxf(gap - _off(c, o), 0.0)
+		d.craft_gap = maxf(gap - _off(c, o), minf(gap, c.v * c.v / STOP))
 		d.craft_v = maxf(o.v, 0.0)
 		c.lead = o
+	d.craft_rub = c.lead != null and c.lead.v >= STANDS and not stands
 	d.craft_pace = float(c.traits["straight"]) * (1.0 + FORM * form(c)) * (1.0 + TOW_MOST * c.tow) * (1.0 + PACK * c.pack)
 	# What stands in its way; an attack on it that only creeps on counts as held up too.
 	var block := c.lead
