@@ -4,33 +4,35 @@ extends RefCounted
 ## kemal_window_ui.gd draws them and tajny_klient.gd owns the mission (who won the race, Kebabulo's
 ## line, Kemal's line and the receipt's rows are handed in).
 ##
-## The beats (one tap to play it, the rest by itself; about 6 s before the receipt):
-##   IN       the block wipe opens on KEBAB U KEMALA from the pavement (IN_S);
+## The beats (one tap to play it, the rest by itself; about 9 s before the receipt, less with taps):
+##   IN       the picture opens on Kemal behind the glass (IN_S);
 ##   READY    the round MLASK sticker in the winner's hand, his line (Kebabulo's race line); a tap
 ##            slaps it (the autopilot's after AUTO_S);
-##   SLAP     two squash frames on the glass and PLASK! (SLAP_S, by itself);
+##   SLAP     the hand, the slap and PLASK! (SLAP_S, by itself);
 ##   FIVE     only when Kebabulo won: his hand slapped it, the player's hand gets the high five
 ##            (FIVE_S, by itself);
-##   QUEUE    QUEUE_N people walk in from both sides and line up at the door (QUEUE_S, by itself);
-##   CRY      Kemal's eyes fill, his line (CRY_S by itself, a tap after CRY_TAP_S cuts it short);
+##   QUEUE    twenty minutes later: the queue down the avenue, a boar in it (QUEUE_S, or a tap);
+##   CRY      one tear, his line (CRY_S by itself, a tap after CRY_TAP_S cuts it short);
+##   SPIRE    the boar's turn: only the spire is left (SPIRE_S, or a tap after CRY_TAP_S);
 ##   PARAGON  the one end card, a receipt: the order, the grade, the pay and respect, the badges,
 ##            the leak line (held CARD_S, then a tap);
 ##   DONE     the owner takes it from here (CO DALEJ?).
-## Holding ✕ (SKIP_S) skips to the receipt; the sticker counts as slapped.
+## Holding × (SKIP_S) skips to the receipt; the sticker counts as slapped.
 ##
 ## Words: dialogue.json group "kemal_window" (one line per tag).
 
 const WORDS_PATH := "res://data/dialogue.json"
 const GROUP := "kemal_window"
 
-enum Phase {IN, READY, SLAP, FIVE, QUEUE, CRY, PARAGON, DONE}
+enum Phase {IN, READY, SLAP, FIVE, QUEUE, CRY, SPIRE, PARAGON, DONE}
 
 const IN_S := 0.45
-const SLAP_S := 0.55
+const SLAP_S := 0.8
 const FIVE_S := 0.75
-const QUEUE_S := 2.2
-const CRY_S := 2.4
-## A tap in CRY before this does nothing (the line has to land first).
+const QUEUE_S := 2.4
+const CRY_S := 2.8
+const SPIRE_S := 3.0
+## A tap in QUEUE, CRY and SPIRE before this does nothing (the line has to land first).
 const CRY_TAP_S := 0.9
 const CARD_S := 1.2
 ## A tap within this of a beat's start does nothing (a stray second tap must not eat a beat).
@@ -38,9 +40,6 @@ const TAP_S := 0.35
 ## The autopilot's (and the screenshot tool's) wait before its tap.
 const AUTO_S := 1.4
 const SKIP_S := 0.6
-## The people who come for the queue, and the gap between their starts (from alternate sides).
-const QUEUE_N := 8
-const STAGGER_S := 0.18
 
 var phase := Phase.IN
 ## Time in the phase.
@@ -49,7 +48,7 @@ var t := 0.0
 var total := 0.0
 var auto_play := false
 var skipped := false
-## How long ✕ has been held (the view draws its bar).
+## How long × has been held (the view draws its bar).
 var skip_t := 0.0
 
 ## Handed in by the owner: whether the player won the race (else Kebabulo's hand slaps it), the
@@ -131,6 +130,9 @@ func tick(dt: float, skip_held := false) -> void:
 				_go(Phase.CRY)
 		Phase.CRY:
 			if t >= CRY_S:
+				_go(Phase.SPIRE)
+		Phase.SPIRE:
+			if t >= SPIRE_S:
 				_go(Phase.PARAGON)
 	if auto_play:
 		if phase == Phase.READY and t >= AUTO_S:
@@ -139,7 +141,7 @@ func tick(dt: float, skip_held := false) -> void:
 			tap()
 
 
-## A tap anywhere: the slap, a cut through Kemal's line, the receipt's DALEJ. False when it did
+## A tap anywhere: the slap, on through the queue and Kemal's lines, the receipt's DALEJ. False when it did
 ## nothing.
 func tap() -> bool:
 	if t < TAP_S:
@@ -147,10 +149,10 @@ func tap() -> bool:
 	match phase:
 		Phase.READY:
 			_go(Phase.SLAP)
-		Phase.CRY:
+		Phase.QUEUE, Phase.CRY, Phase.SPIRE:
 			if t < CRY_TAP_S:
 				return false
-			_go(Phase.PARAGON)
+			_go(phase + 1 as Phase)
 		Phase.PARAGON:
 			if t < CARD_S:
 				return false
@@ -160,7 +162,7 @@ func tap() -> bool:
 	return true
 
 
-## Held ✕: straight to the receipt.
+## Held ×: straight to the receipt.
 func skip() -> void:
 	if phase >= Phase.PARAGON:
 		return
@@ -176,24 +178,6 @@ func done() -> bool:
 ## Whether the sticker is on the glass (from the slap on; a skip counts).
 func stuck() -> bool:
 	return phase >= Phase.SLAP
-
-
-## How many of the queue have set off (QUEUE_N from CRY on).
-func walkers() -> int:
-	if phase < Phase.QUEUE:
-		return 0
-	if phase > Phase.QUEUE:
-		return QUEUE_N
-	return mini(QUEUE_N, int(t / STAGGER_S) + 1)
-
-
-## The time since walker `i` set off (negative before it does; large after the queue).
-func walked(i: int) -> float:
-	if phase < Phase.QUEUE:
-		return -1.0
-	if phase > Phase.QUEUE:
-		return 99.0
-	return t - float(i) * STAGGER_S
 
 
 func result() -> Dictionary:

@@ -1845,8 +1845,6 @@ func _person(s: Dictionary) -> void:
 				qy += 7.0
 			_q(-7, ys - 3, 14, 5, top[2])
 			_q(-tw * 0.5 + 4, ys, 3, 22, Color("#14444c"))
-		_:
-			_torso_extra(kind, ys, yh, tw, top)
 	# the neck and the head
 	var skin: Array = s["skin"]
 	_q(-4, ys - 4, 8, 5, skin[1])
@@ -1859,11 +1857,6 @@ func _person(s: Dictionary) -> void:
 	# the front arm and what it holds
 	_arm(1, str(s.get("front", "down")), ys, tw, th, top, skin, str(s.get("hold_f", "")))
 	_flush(OUT)
-
-
-## A kind's own marks on the torso (none here; kemal_window_ui.gd's queue adds its own).
-func _torso_extra(_kind: String, _ys: float, _yh: float, _tw: float, _top: Array) -> void:
-	pass
 
 
 ## Kebabulo's black puffer vest over the beige hoodie: quilted bands, the zip, the pockets, the
