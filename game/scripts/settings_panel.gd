@@ -979,6 +979,13 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("boar_rush", 1))
 	perf_row.add_child(boars)
+	# The portable toilets on Karowa (toilet_run.gd), part 1: F drives it before the whole mission is built (2026-12-26).
+	var toilets := _word_button("KIBELKI", "TOILETS")
+	toilets.name = "toilets"
+	toilets.pressed.connect(func():
+		close()
+		changed.emit("toilets", 1))
+	perf_row.add_child(toilets)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
