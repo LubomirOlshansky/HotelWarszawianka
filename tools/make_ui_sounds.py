@@ -20,6 +20,7 @@ one arcade voice (the blip's square-and-sine, in C), short and dry so it reads o
   step.wav       a quest's next step: G5 then D6, soft bell partials
   offer.wav      a job or quest offered on a card: D6 F#6 A6, quick and light
   ping.wav       the game pointing something out (an alert note): one soft E6 ding
+  ratchet.wav    Mirek's roof screen opening: the shutter's clank and nine ratchet clicks
 
 The Tajny klient set (plan doc "First 10 minutes: Tajny klient", the sound phase), all original:
   mlask.wav      the MLASK sting (2 s): a hummed "m", a wet cartoon smack falling in pitch, a bass
@@ -266,6 +267,22 @@ def offer():
     return lowpass(out, 0.45)
 
 
+def ratchet():
+    # Mirek's roof screen: the shutter lands (a low clank), then nine ratchet clicks, the last one tight
+    n = int(RATE * 0.16)
+    noise = _noise(n, 31)
+    clank = [(0.8 * math.sin(math.tau * 96.0 * i / RATE) + 0.35 * noise[i]) * math.exp(-i / (RATE * 0.035)) for i in range(n)]
+    parts = [gap(0.12) + clank]
+    m = int(RATE * 0.02)
+    for k in range(9):
+        grit = _noise(m, 60 + k)
+        f = 1750.0 + 45.0 * k
+        gain = 0.55 if k < 8 else 0.9
+        click = [gain * (0.6 * math.sin(math.tau * f * i / RATE) + 0.5 * grit[i]) * math.exp(-i / (RATE * 0.004)) for i in range(m)]
+        parts.append(gap(0.26 + 0.038 * k) + click)
+    return lowpass(layer(*parts), 0.6)
+
+
 def ping():
     return lowpass(tone(1318.5, 0.26, 0.1, 0.002, 0.22, bell=0.35), 0.5)
 
@@ -423,7 +440,7 @@ def voice_fan():
 
 SOUNDS = (("blip", blip), ("tune", tune), ("start", start), ("ring", ring),
           ("count", count), ("go", go), ("checkpoint", checkpoint), ("win", win), ("fail", fail),
-          ("tick", tick), ("step", step), ("offer", offer), ("ping", ping),
+          ("tick", tick), ("step", step), ("offer", offer), ("ping", ping), ("ratchet", ratchet),
           ("mlask", mlask), ("drumroll", drumroll), ("sting", sting),
           ("voice_kebabulo", voice_kebabulo), ("voice_kemal", voice_kemal), ("voice_zbyszek", voice_zbyszek), ("voice_fan", voice_fan))
 

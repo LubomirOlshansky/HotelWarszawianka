@@ -124,6 +124,8 @@ const ROOFS: Array[Dictionary] = [
 	{"id": "roof_kebab", "name": ["Kebab gigant", "Giant kebab"], "short": ["Kebab", "Big kebab"], "price": 120},
 	{"id": "roof_sofa", "name": ["Kanapa", "Sofa"], "price": 150},
 ]
+## The two loads Mirek's gift is one of (garage.gd `take_gift`).
+const STARTERS := ["roof_tree", "roof_taxi"]
 ## The load on the roof now: its id in wallet.gd `keep` (none: a bare roof).
 const ROOF_ON := "roof_on"
 const MAX_LEVEL := 3
@@ -258,7 +260,8 @@ static func feel(car_id: String) -> Dictionary:
 ## a `respect` car with too little respect),
 ## "buy", "short"; nitro, looks and gear: "owned",
 ## "buy", "short"; roof loads: "worn" (on the roof: a tap takes it off), "switch" (owned: put it on),
-## "buy", "short"; parts: "max", "buy" (the next level), "short"; "" for an unknown id.
+## "gift" (a starter while Mirek's gift waits, `gift` in the state), "buy", "short"; parts: "max", "buy"
+## (the next level), "short"; "" for an unknown id.
 static func rule(id: String, zl: int, st: Dictionary) -> String:
 	match kind(id):
 		"car":
@@ -281,6 +284,8 @@ static func rule(id: String, zl: int, st: Dictionary) -> String:
 		"roof":
 			if has_look(st.get("tune", {}), id):
 				return "worn" if id == str(st.get("roof", "")) else "switch"
+			if bool(st.get("gift", false)) and id in STARTERS:
+				return "gift"
 		"part":
 			if level(st.get("tune", {}), id) >= MAX_LEVEL:
 				return "max"

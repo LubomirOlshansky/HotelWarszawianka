@@ -112,7 +112,7 @@ func _run() -> void:
 	if g._ctx.walkers == null:
 		_fail("the activities' ctx", "`walkers` is not set")
 	g.wallet.intro[Napkin.DAWN_KEY] = 1  # the story's end card came long ago
-	g.wallet.zl = 100000  # Mirek calls once something can be bought
+	g.wallet.zl = 100000
 	await _clear()
 	await _frames(30)
 	await _control()
@@ -246,6 +246,8 @@ func _clear() -> void:
 	paused = false
 	if hud.phone_open():
 		hud.phone_hub.close()
+	if g.garage.is_open():
+		g.garage.close_card()
 	if hud.card_showing() and not hud._card_owner is Activity:
 		hud.press_card(_last_button())
 	for a: Activity in acts.list:
@@ -330,7 +332,10 @@ func _due(a: Activity) -> void:
 		a._call_rest = 0.0
 		a._played = maxf(a._played, 1000.0)
 	if a.tag == "mirek":
-		g.wallet.keep.erase("mirek_called")
+		g.wallet.keep.erase(g.garage.INVITE)
+		g.wallet.keep.erase(g.garage.GIFT)
+		g.wallet.tune.clear()
+		g.garage.earn_gift()
 	if a == g.tajny:
 		a._due = 0.0
 
@@ -646,6 +651,14 @@ func _rows() -> void:
 		if only != "" and not name.contains(only):
 			continue
 		var a := await _enter(name)
+		if a == null and g.garage.is_open() and g.garage.mode == "remote":
+			for mirek: Activity in acts.list:  # his card opens the roof screen, there is no run
+				if mirek.tag == "mirek":
+					ran[mirek] = true
+			await _clear()
+			if g._free_block(true, true) != "" or not _on().is_empty() or not hud.visible:
+				_fail(name, "the roof screen closed, and something still holds the next start: %s" % _why())
+			continue
 		if a == null:
 			_fail(name, "its offer was taken and it does not run: %s" % _why())
 			await _clear()
@@ -852,6 +865,8 @@ func _enter(name: String) -> Activity:
 		var a: Activity = acts.current()
 		if a != null and a.phase == Activity.Phase.RUN:
 			return a
+		if g.garage.is_open():
+			return null
 		if hud.card_showing():
 			hud.press_card(0)
 		elif g.rivals.state == Rivals.State.PROMPT:

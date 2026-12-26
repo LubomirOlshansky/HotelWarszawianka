@@ -21,6 +21,8 @@ static func wire(m: Node) -> void:
 	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
 	if m.play_stats != null:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
+	if m.garage != null:
+		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
 
 
 ## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the

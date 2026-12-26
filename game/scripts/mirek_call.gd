@@ -1,28 +1,37 @@
 extends "res://scripts/activity.gd"
-## Mirek's one call (F 2026-12-10: "how do we tell the player Mirek's garage is there?"; the one offer
-## model's garage beat, docs plan "One way in"). After the story, once a meaningful purchase is
-## affordable (garage.gd `recommendation`), Mirek phones once through the one offer
-## slot: "you've got cash now, come by Emilii Plater, I'll pimp your ride". ODBIERZ sends the player to
-## the forecourt with the kit's arrow for that drive only (no second card: the answer is the yes); the
-## run ends at the forecourt, where the garage asks its own WJEŻDŻAM card. Turned down or rung out, the
-## call is not made again (the missed one waits in the phone's inbox; the spanner on both maps stays).
-## It replaces the garage's first-earnings toast (`garage.call_tells`).
-## Kept: wallet `keep.mirek_called` after an answer or discovery, and an absolute expiry for a
-## missed call so the phone can restore it on launch.
+## Mirek's one invitation (docs/plans/2026-12-26-mirek-garage-invitation-and-room.md, part 1; before it he
+## phoned once 300 zł were saved, and in build 23 that call rang for nobody). Once the first mission is over (a
+## story chapter, a friend's quest or a race, a lost one too) and its result card is answered, a small card
+## comes beside the car at the next free moment on the ground: the player's own car with a load on the roof.
+## SHOW ME opens the roof screen where the car stands (garage.gd mode "remote"), no drive to the workshop.
+## LATER is for good: the gift waits in MY CAR on the map. A card that another call, a chase or a closed app took away comes
+## again at the next free moment; one that ran out unread comes once more, call_cool s later.
+## Kept: garage.gd INVITE and GIFT in wallet `keep`. The old phone call's `mirek_called` counts as an answer.
 
 const Garage := preload("res://scripts/garage.gd")
-const Lang := preload("res://scripts/lang.gd")
+const RoofPictures := preload("res://scripts/roof_pictures.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
+const StoryArc := QuestBook.StoryArc
 
-## The run ends inside the garage's own ring (Garage.RING), on the ground: there the garage asks its
-## WJEŻDŻAM card once the car stops (Codex review: ending at 16 m left the player short of the ask).
-const THERE := Garage.RING
-## Already this close to the forecourt when the call is due: no call (the player found it).
-const NEAR := 150.0
-const MISSED_UNTIL := "mirek_missed_until"
+## Seconds free on the ground before the card comes, and how long it stays.
+const SETTLE := 2.5
+const CARD_S := 20.0
+## Runs that earn nothing: the pub (leaving it is a plain end), the rescue line, this card itself.
+const NOT_EARNED := ["tapczan", "rescue", "mirek"]
+## Races whose `failed` is a race lost.
+const RACES := ["rival race", "closed_race", "boat race", "rally", "meet", "chairs"]
+const OLD_CALL := ["mirek_called", "mirek_missed_until"]
+## The closer look at the car once the screen closes: its share of the usual view, held and eased out (s).
+const LOOK := 0.6
+const LOOK_HOLD := 1.6
+const LOOK_EASE := 0.9
+const PICTURE := Vector2(104.0, 76.0)
 
-## The garage reports its forecourt opening, including visits while a missed call is pending.
 var garage: Garage
-var _wc := {}
+var _free := 0.0
+var _unread := false
+var _look := 0.0
+var _took := false
 
 
 func _init(g: Garage = null) -> void:
@@ -31,137 +40,126 @@ func _init(g: Garage = null) -> void:
 
 
 func install(ctx: GameCtx) -> bool:
-	if ctx.wallet == null or bool(ctx.wallet.keep.get("mirek_called", false)):
-		return false
-	if ctx.wallet.keep.has(MISSED_UNTIL) and float(ctx.wallet.keep[MISSED_UNTIL]) <= _wall_time():
+	if ctx.wallet == null or garage == null:
 		return false
 	super(ctx)
 	name = "MirekCall"
 	tag = "mirek"
 	colour = Garage.GARAGE_COLOUR
+	card_life = CARD_S
 	first_call = Pacer.num("mirek", "first_call")
 	call_cool = Pacer.num("mirek", "call_cool")
-	rescue_calls = RescueCalls.HOLD
 	vehicle = ctx.vehicle
-	clock = ctx.hour
 	dialogue = ctx.dialogue
 	car = ctx.car
 	log_on = bool(ctx.flags.garage_log) if "garage_log" in ctx.flags else false
 	autopilot = ctx.flags.autopilot
-	if garage != null:
-		garage.call_tells = true  # the call says where, not the first-earnings toast
-		garage.opened.connect(_garage_opened)
+	garage.call_tells = true  # the card tells of Mirek, not the first-earnings toast
+	if StoryArc.done_count(wallet.intro, wallet.jobs) > 0:
+		_earn()  # a chapter paid before the app closed on its card, or a save from before this
+	garage.shop_action.connect(func(action: String, _id: String, _price: int) -> void: _took = _took or action == "gift")
+	garage.opened.connect(func() -> void: _took = false)
+	garage.closed.connect(func() -> void:
+		if _took and garage.mode == "remote":
+			_look = LOOK_HOLD + LOOK_EASE)
 	return true
 
 
-## Automatic calls, saved invitations and callbacks share the live shop and story rules.
-func _shop_ready() -> bool:
-	return wallet != null and not wallet.intro.has("fs_garage") and garage != null and garage.can_buy()
+func _earn() -> void:
+	garage.earn_gift(OLD_CALL.any(func(key: String) -> bool: return wallet.keep.has(key)))
 
 
-func due() -> bool:
-	if wallet == null or bool(wallet.keep.get("mirek_called", false)) or wallet.keep.has(MISSED_UNTIL):
+## Another activity's run is over: does it earn the gift?
+func other_ended(a: Node) -> void:
+	if wallet != null and garage != null and earns(a):
+		_earn()
+
+
+func earns(a: Node) -> bool:
+	if StoryArc.done_count(wallet.intro, wallet.jobs) > 0:
+		return true
+	var story := str(a.get("ended_story"))
+	if story == "" and a.has_method("stats_chapter"):
+		story = str(a.call("stats_chapter"))
+	if StoryArc.number(story) > 0:
+		return false  # a chapter counts once it is in the save, above
+	if bool(a.get("is_job")) or bool(a.get("replay_run")) or a.get("tag") in NOT_EARNED:
 		return false
-	if not _shop_ready():
+	var how := str(a.get("end_how"))
+	return how in ["done", "won", "lost"] or (how == "failed" and a.get("tag") in RACES)
+
+
+func pending() -> bool:
+	return wallet != null and garage != null and garage.gift_waiting() \
+			and str(wallet.keep.get(Garage.INVITE, "")) == Garage.INVITE_PENDING
+
+
+## Free as for a mission the player starts: no card, call, job, chase or scene, on the ground, and the
+## ringing card's own test for the road (hud.gd `ring_ok`). Not the calls' long quiet time after a run.
+func _free_moment() -> bool:
+	if garage.is_open() or str(start_blocker.call()) != "":
 		return false
-	if vehicle.is_valid():
-		var p: Vector3 = vehicle.call()[0]
-		if Vector2(p.x, p.z).distance_to(Garage.SPOT) < NEAR:
-			return false
-	return true
+	if vehicle.is_valid() and bool(vehicle.call()[2]):
+		return false
+	return not hud.has_method("ring_ok") or bool(hud.ring_ok())
 
 
 func _idle_tick(dt: float) -> void:
-	if due():
-		super(dt)
+	_look = maxf(0.0, _look - dt)
+	if autopilot or _session < _next_call or not pending():
+		return
+	_free = _free + dt if _free_moment() else 0.0
+	if _free >= SETTLE:
+		_free = 0.0
+		_offer()
 
 
-## The garage pauses the tree on open, so record the visit in the signal handler.
-func _garage_opened() -> void:
-	if garage.mode == "garage" and idle():
-		_settle_call()
-		missed_call_cleared.emit()
+## Up in the helicopter the car is not there to show: the card goes, and comes again on the ground.
+func _tick(_dt: float) -> void:
+	if phase == Phase.OFFER and vehicle.is_valid() and bool(vehicle.call()[2]):
+		_hide_own_card()
+		withdraw()
 
 
-## Close out the introduction after an answer, refusal or visit.
-func _settle_call() -> void:
-	if wallet != null and not bool(wallet.keep.get("mirek_called", false)):
-		wallet.keep_unset(MISSED_UNTIL)
-		wallet.keep_set("mirek_called", true)
+func _offer_card() -> Dictionary:
+	var yes := garage.line("invite_yes")
+	var no := garage.line("invite_later")
+	return {"title": ["MIREK", "MIREK"], "body": garage.line("invite"), "buttons": ["%s|%s" % yes, "%s|%s" % no]}
 
 
-func _wall_time() -> float:
-	return Time.get_unix_time_from_system()
-
-
-## The fresh director restores only the time left on the original missed call.
-func missed_call_age() -> float:
-	if not _shop_ready() or bool(wallet.keep.get("mirek_called", false)):
-		return -1.0
-	var left := float(wallet.keep.get(MISSED_UNTIL, 0.0)) - _wall_time()
-	return maxf(0.0, OfferSlot.INBOX_LIFE - left) if left > 0.0 else -1.0
-
-
-## The wallet or the outstanding chapter can change while the invitation sits in the inbox.
-func rings_for(story: String) -> bool:
-	return story.is_empty() and missed_call_age() >= 0.0
-
-
-# --- the words -----------------------------------------------------------------------------------
-
-## Mirek's line for `t` (dialogue.json "garage", `only` call / go), kept once read.
-func _w(t: String) -> Array:
-	if not _wc.has(t):
-		var l: Array = dialogue.line("garage", t, true) if dialogue != null else []
-		_wc[t] = [str(l[0]), str(l[1])] if l.size() >= 2 else ["", ""]
-	return _wc[t]
-
-
-func _call_card() -> Dictionary:
-	return {"who": "Mirek", "about": _w("call"), "face": "mirek"}
-
-
-## The phone announced the garage, so its first-earnings toast can stay quiet.
-func ring_shown() -> void:
-	super()
-	if _offered_phase == "ring" and wallet != null and not bool(wallet.keep.get("garage_told", false)):
-		wallet.keep_set("garage_told", true)
-
-
-## Keep a missed call until the inbox's deadline. A player who answered or declined is done.
-func _call_said(choice: String) -> void:
-	if choice == "rang_out" and wallet != null:
-		wallet.keep_set(MISSED_UNTIL, _wall_time() + OfferSlot.INBOX_LIFE)
-	elif choice != "displaced" or _offered_phase == "ring":
-		_settle_call()
-	super(choice)
-
-
-## ODBIERZ is the yes: the drive starts at once, no offer card to answer again.
+## The card and the picture on it: this car, this paint, the tree on the roof.
 func _offer() -> void:
-	if not _shop_ready():
-		_end(call_cool)
+	super()
+	if phase != Phase.OFFER:
 		return
-	phase = Phase.OFFER
-	start()
+	garage.invite_said("invite")
+	if hud.has_method("set_card_art"):
+		var st := garage.shop_state()
+		var load_id := str(Upgrades.STARTERS[1 if Upgrades.has_look(st["tune"], Upgrades.STARTERS[0]) else 0])
+		hud.set_card_art(RoofPictures.car(str(st["car"]), Garage.find(garage.current()), load_id, PICTURE * float(hud.pt)), true)
 
 
-# --- the run -------------------------------------------------------------------------------------
-
-func _begin() -> void:
-	set_target(Garage.SPOT, true)
-	var t := _w("go")
-	hud.toast(str(t[0]), str(t[1]))
-	_log("to Mirek's garage")
+## SHOW ME opens the roof screen; it settles the invitation when it closes, so an app closed over it asks again.
+func start() -> void:
+	garage.invite_said("invite_yes")
+	_end(0.0)
+	garage.open_card(Garage.GarageCard.ROOF, "remote")
 
 
-func _run_tick(_dt: float) -> void:
-	if not vehicle.is_valid():
+func _refused(timed_out: bool) -> void:
+	if timed_out and not _unread:
+		_unread = true
 		return
-	var v: Array = vehicle.call()
-	var p: Vector3 = v[0]
-	var d := Vector2(p.x, p.z).distance_to(Garage.SPOT)
-	status(Lang.pick(Garage.NAME[0], Garage.NAME[1]), "", "%d m" % roundi(d), _w("go"), 0.0)
-	if d < THERE and not bool(v[2]):
-		_log("at the forecourt")
-		finish("done")
+	garage.invite_said("invite_later")
+	garage.settle_invite()
+
+
+## The kit's rest after a card: none after a displaced one, call_cool after one nobody read.
+func _ended() -> void:
+	_next_call = _session + (call_cool if _unread and pending() else 0.0)
+
+
+func close_shot(focus: Vector3) -> Vector4:
+	if _look <= 0.0:
+		return super(focus)
+	return Vector4(focus.x, focus.y, focus.z, lerpf(1.0, LOOK, smoothstep(0.0, LOOK_EASE, _look)))

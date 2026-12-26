@@ -3530,8 +3530,20 @@
     ]
   ],
   "garage": [
-    ["Mirek z Emilii Plater. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Emilii Plater. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
-    ["Emilii Plater, wieża z autami. Wjedź na podnośnik.", "Emilii Plater, the tower full of cars. Drive onto the lift.", {"only": "go"}],
+    ["Mam coś na dach. Dowodu rejestracyjnego nie pokazuj.", "Got something for your roof. Keep the paperwork in the glovebox.", {"only": "invite"}],
+    ["ZOBACZ", "SHOW ME", {"only": "invite_yes"}],
+    ["PÓŹNIEJ", "LATER", {"only": "invite_later"}],
+    ["Jedno gratis. Za kanapę ciotka chce pieniądze.", "One's free. My aunt wants cash for the sofa.", {"only": "gift"}],
+    ["BIORĘ GRATIS", "TAKE IT FREE", {"only": "take_free"}],
+    ["WYJAZD", "DRIVE OFF", {"only": "drive_off"}],
+    ["KUP ZA", "BUY FOR", {"only": "buy_for"}],
+    ["gratis", "free", {"only": "free"}],
+    ["na aucie", "on the car", {"only": "on_car"}],
+    ["masz", "yours", {"only": "yours"}],
+    ["DACH", "ROOF", {"only": "roof_shelf"}],
+    ["CAŁY WARSZTAT", "WHOLE WORKSHOP", {"only": "whole_shop"}],
+    ["Telefon tego nie zapisał. Spróbuj jeszcze raz.", "The phone didn't save it. Try again.", {"only": "not_saved"}],
+    ["coś na dach, gratis", "something for your roof, free", {"only": "my_car_gift"}],
     [
       "Tu tylko twoje fury, zmiana gratis. Części: Mirek, Emilii Plater.",
       "Only your own rides here, switching is free. Parts: Mirek's, Emilii Plater.",

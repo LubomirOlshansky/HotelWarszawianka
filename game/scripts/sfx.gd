@@ -325,6 +325,8 @@ const UI := {
 	"voice_kemal": ["res://audio/ui/voice_kemal.wav", -15.0],
 	"voice_zbyszek": ["res://audio/ui/voice_zbyszek.wav", -15.0],
 	"voice_fan": ["res://audio/ui/voice_fan.wav", -16.0],
+	# Mirek's shutter and his ratchet (garage_roof.gd).
+	"ratchet": ["res://audio/ui/ratchet.wav", -10.0],
 }
 ## Positional sounds: full level within UNIT metres of the listener, gone past REACH.
 const UNIT := 14.0

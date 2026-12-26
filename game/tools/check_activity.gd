@@ -1892,9 +1892,10 @@ func _offer_slot() -> void:
 	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
 	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
 	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	# Mirek's invitation (mirek_call.gd) is no job to take: SHOW ME opens a screen, LATER leaves it.
 	var kit_n := 0
 	for f: String in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+		if not f.ends_with(".gd") or f in ["tajny_klient.gd", "mirek_call.gd"]:
 			continue
 		var scr: Script = load("res://scripts/" + f)
 		var base := scr
