@@ -164,6 +164,12 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	var look: Dictionary = s["look"]
 	var attic: Dictionary = look.get("attic", {})
 	var rise := float(attic.get("rise", look.get("roof_rise", 3.0) if look.get("roof_shape", "flat") == "mansard" else 0.0))
+	# A villa's own hip and a pitched roof (LoD2's ridge over its eave) are roof, not a plant room: OUT counts from their ridge.
+	rise = maxf(rise, float((look.get("villa", {}) as Dictionary).get("roof", {}).get("hip", 0.0)))
+	if look.get("roof_shape", "flat") == "pitched":
+		for part: Dictionary in s["parts"]:
+			if float(part.get("eave", 0.0)) > 2.5:
+				rise = maxf(rise, clampf(float(part.get("ridge", 0.0)) - float(part["eave"]), 0.0, 6.0))
 	var polys: Array[PackedVector2Array] = []
 	var tops: Array[float] = []
 	var stepped_polys: Array[PackedVector2Array] = []
