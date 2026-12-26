@@ -4755,10 +4755,12 @@ func kit_sampler() -> void:
 	kit_segmental_panel(2.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, glass, 2)
 	kit_segmental_panel(6.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, PAL_OAK)
 	# The yard sides of a small house: two window rows and a stack of balconies.
-	kit_plain_sides(kit_ccw(PackedVector2Array([Vector2(x0 + 52.0, z0 - 8.0), Vector2(x0 + 60.0, z0 - 8.0),
-			Vector2(x0 + 60.0, z0), Vector2(x0 + 52.0, z0)])), [g + 1.2, g + 4.1], {"h": 1.4, "hw": 0.6,
+	var yard := kit_ccw(PackedVector2Array([Vector2(x0 + 236.0, z0 - 8.0), Vector2(x0 + 244.0, z0 - 8.0),
+			Vector2(x0 + 244.0, z0), Vector2(x0 + 236.0, z0)]))
+	_prism(yard, g - 0.3, g + 6.4, PAL_CREAM_STONE, PAL_ROOF_GRAVEL, M_STONE, M_STONE)
+	kit_plain_sides(yard, [g + 1.2, g + 4.1], {"h": 1.4, "hw": 0.6,
 			"pitch": 2.4, "frame": PAL_WHITE_STONE, "every": 3, "rail": Rail.GLASS, "rail_colour": PAL_GLASS_PALE,
-			"slab": PAL_PALE_CONCRETE}, [Vector2(x0 + 60.0, z0 - 4.0)])
+			"slab": PAL_PALE_CONCRETE}, [Vector2(x0 + 244.0, z0 - 4.0)])
 	# The east side: a Corinthian colonnade under a beam.
 	kit_front(Vector2(x0 + 48.0, z0), Vector2(x0 + 48.0, z0 - 8.0))
 	kit_colonnade(1.2, 6.8, 4, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)

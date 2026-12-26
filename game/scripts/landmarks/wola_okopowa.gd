@@ -54,6 +54,14 @@ func _wo_add(key: String, builder: StringName, anchors: Array[Vector2]) -> void:
 	sites[-1]["outlines"] = outlines
 
 
+## Out of the wall a-b of `ring`, whichever way round the two corners are given (`_out` needs them in
+## the ring's own order, and drew this house's street windows on the inside of its walls).
+func _wo_outward(ring: PackedVector2Array, a: Vector2, b: Vector2) -> Vector2:
+	var e := (b - a).normalized()
+	var n := Vector2(e.y, -e.x)
+	return -n if Geometry2D.is_point_in_polygon((a + b) * 0.5 + n * 0.5, ring) else n
+
+
 func _build_wo_chlodna64(site: Dictionary) -> void:
 	var raw: PackedVector2Array = site["outlines"][0]
 	_g = _ground_under(raw)
@@ -73,7 +81,7 @@ func _build_wo_chlodna64(site: Dictionary) -> void:
 	_collide(base)
 	kit_night("office_rows")
 
-	var street := kit_front_out(WO_COURT_SE, WO_COURT_S0, _out(ring, WO_COURT_S0, WO_COURT_SE))
+	var street := kit_front_out(WO_COURT_SE, WO_COURT_S0, _wo_outward(ring, WO_COURT_S0, WO_COURT_SE))
 	kit_flat(0.0) # Profile: office_rows
 	var rows: Array = [_g + 7.0, _g + 10.35, _g + 13.7, _g + 17.05]
 	var bays := kit_rhythm(0.8, street - 1.1, [
@@ -88,7 +96,7 @@ func _build_wo_chlodna64(site: Dictionary) -> void:
 	kit_face(0.0)
 
 	# West wing, with a blank break between the two window fields.
-	var west := kit_front_out(WO_COURT_WN, WO_COURT_WS, _out(ring, WO_COURT_WN, WO_COURT_WS))
+	var west := kit_front_out(WO_COURT_WN, WO_COURT_WS, _wo_outward(ring, WO_COURT_WN, WO_COURT_WS))
 	kit_flat(0.0) # Profile: office_rows
 	bays = kit_rhythm(1.1, west - 1.2, [
 		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -0.9, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -100,7 +108,7 @@ func _build_wo_chlodna64(site: Dictionary) -> void:
 
 	# The narrow bronze stair and entry stand on the outside of the chamfered foot.
 	var chamfer_a := Vector2(-2871.2, -215.2)
-	var corner := kit_front_out(chamfer_a, WO_COURT_SW, _out(ring, chamfer_a, WO_COURT_SW))
+	var corner := kit_front_out(chamfer_a, WO_COURT_SW, _wo_outward(ring, chamfer_a, WO_COURT_SW))
 	kit_flat(0.0) # Profile: office_rows
 	kit_curtain_grid(0.24, corner - 0.25, [
 		lobby_top + 0.06, _g + 7.1, _g + 9.6, _g + 12.1, _g + 14.6, _g + 17.1, deck - 1.2,
@@ -115,13 +123,13 @@ func _build_wo_chlodna64(site: Dictionary) -> void:
 
 	# The courtyard photograph resolves the volumes from above. The dark stair
 	# break reads there, while its individual openings stay undecorated.
-	var yard := kit_front_out(WO_COURT_NW, WO_COURT_IW, _out(ring, WO_COURT_NW, WO_COURT_IW))
+	var yard := kit_front_out(WO_COURT_NW, WO_COURT_IW, _wo_outward(ring, WO_COURT_NW, WO_COURT_IW))
 	kit_proud_block(yard * 0.46, yard * 0.55, 0.38, lobby_top, deck + 0.02, WO_BROWN, 1)
 	# The yard walls carry the same office windows (3D view, camera looking 180 and 270).
 	kit_plain_sides(ring, rows, {"h": 1.4, "hw": 0.7, "pitch": 2.6, "frame": WO_BRONZE, "lean": true}, [
 		(WO_COURT_SE + WO_COURT_S0) * 0.5, (WO_COURT_WN + WO_COURT_WS) * 0.5, (chamfer_a + WO_COURT_SW) * 0.5,
 	])
-	kit_front_out(WO_COURT_NW, WO_COURT_IW, _out(ring, WO_COURT_NW, WO_COURT_IW))
+	kit_front_out(WO_COURT_NW, WO_COURT_IW, _wo_outward(ring, WO_COURT_NW, WO_COURT_IW))
 	for u: float in [4.0, 8.1, 12.3, 16.4, 24.0, 28.1, 32.2, 36.0]:
 		_lbox(u, -3.4, 0.55, 0.55, deck, deck + 0.65, Color("#85847e"))
 	kit_front(WO_COURT_EN, WO_COURT_IN)
@@ -187,6 +195,8 @@ func _build_wo_unia(site: Dictionary) -> void:
 	_prism(hall, _g - 0.55, hall_deck, Color("#aaa79b"), Color("#62636a"))
 	_parapet(hall, hall_deck, 0.30, slate)
 	_collide(hall)
+	kit_plain_sides(hall, [_g + 1.9, _g + 7.2], {"h": 1.7, "hw": 1.5, "pitch": 5.2, "frame": slate, "glass": service_glass,
+			"lean": true}, [Vector2(-2807.2, -256.65)])
 	kit_front(Vector2(-2810.5, -329.0), Vector2(-2789.6, -252.0))
 	_lbox(37.5, -0.12, 30.0, 2.4, hall_deck, hall_deck + 0.65, Color("#7d7f7e"))
 	for u: float in [12.0, 21.0, 28.0, 38.0, 47.0, 53.0, 62.0]:

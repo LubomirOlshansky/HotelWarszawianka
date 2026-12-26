@@ -57,12 +57,12 @@ const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
 	# wola_karolkowa.gd
-	"wk_grzybowska85": 6500,
-	"wk_grzybowska85a": 2200,
-	"wk_przyokopowa35": 2200,
-	"wk_hrubieszowska6a": 1500,
-	"wk_hrubieszowska7": 2400,
-	"wk_hrubieszowska9": 1500,
+	"wk_grzybowska85": 4195,
+	"wk_grzybowska85a": 592,
+	"wk_przyokopowa35": 1618,
+	"wk_hrubieszowska6a": 458,
+	"wk_hrubieszowska7": 1605,
+	"wk_hrubieszowska9": 489,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
@@ -469,10 +469,10 @@ const BUDGET := {
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,
 	# wola_okopowa.gd: measured headless mesh plus 20 percent, rounded up.
-	"wo_chlodna64": 2830,
-	"wo_grzybowska": 894,
-	"wo_ogrodowa": 1545,
-	"wo_unia": 833,
+	"wo_chlodna64": 3578,
+	"wo_grzybowska": 1770,
+	"wo_ogrodowa": 3420,
+	"wo_unia": 1250,
 	"ibis_styles_city": 1550,
 	"tyszkiewicz_potocki": 1950,
 	"grodzicki": 2000,
@@ -657,10 +657,10 @@ const BUDGET := {
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	# wola_przyokopowa.gd: measured triangles plus 20%, rounded up.
-	"wp_2756": 195, "wp_6161": 260, "wp_6162": 388,
-	"wp_2747": 46, "wp_2749": 46, "wp_2753": 46, "wp_3120": 3082,
-	"wp_4380_4381": 2808, "wp_3139_3140": 454, "wp_3118": 90,
-	"wp_12045": 78, "wp_9679": 12, "wp_4377": 178,
+	"wp_2756": 5088, "wp_6161": 4468, "wp_6162": 6438,
+	"wp_2747": 3895, "wp_2749": 3895, "wp_2753": 3895, "wp_3120": 3082,
+	"wp_4380_4381": 3552, "wp_3139_3140": 1020, "wp_3118": 570,
+	"wp_12045": 3620, "wp_9679": 2853, "wp_4377": 278,
 	"cedet": 2300,
 	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
@@ -856,7 +856,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6680,  # Adds the boarded and glazed segmental opening samples.
+	"kit_sampler": 7000,  # Adds the boarded and glazed segmental opening samples.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

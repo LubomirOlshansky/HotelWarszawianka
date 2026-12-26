@@ -363,6 +363,6 @@ func _build_wk_hrubieszowska9(site: Dictionary) -> void:
 			kit_segmental_panel(u, _g + 0.02, _g + 2.48, 0.72, 0.19,
 					WK_BRICK.darkened(0.15), WK_BOARDS)
 		if normal.y < 0.0:
-			kit_segmental_panel(w * 0.50, _g + 0.02, _g + 2.69, 0.76, 0.29,
+			kit_segmental_panel(w * 0.50, _g + 0.02, _g + 2.69, 0.60, 0.29,
 					WK_BRICK.darkened(0.22), WK_ALU)
 	_collide(outline)
