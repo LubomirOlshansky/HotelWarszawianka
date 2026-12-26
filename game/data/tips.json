@@ -1,7 +1,20 @@
 {
 	"_note": "First hour step 6 (docs/design/onboarding-hints.md; the first-hour spec, section 6, F 2026-11-15). `tips`: the title's loading tips (title.gd, a new one every 4 s, the last stays under TAP TO DRIVE) and the Tips page in Settings (settings_panel.gd), twelve words at most, about two game facts to each Warsaw joke. `tag`: the thing the tip tells about; a tip whose tag this save has done goes to the back (hints.gd `done_tags`), \"\" never does. `hints`: the hints in play (hints.gd), eight words at most, each shown only until the player has done the thing. Title tips (design system v2, 13 Dec): each tip has `kind` [pl, en], the topic in neon caps over it (no picture since F 13 Dec).",
 	"kicker": ["Wskazówka", "Tip"],
-	"bar": {"building": ["Budujemy Warszawę… %d%%", "Building Warsaw… %d%%"], "queued": ["Ruszysz, gdy miasto będzie gotowe", "You'll go when the city is ready"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
+	"bar": {"stages": {
+			"scripts": ["Start gry", "Starting the game"],
+			"files": ["Mapa Warszawy", "The map of Warsaw"],
+			"build1": ["Ulice i domy", "Streets and houses"],
+			"build2": ["Twoje auto", "Your car"],
+			"build3": ["Ruch i ludzie", "Traffic and people"],
+			"build4": ["Zlecenia i garaż", "Jobs and the garage"],
+			"build5": ["Dźwięki miasta", "City sounds"],
+			"build6": ["Policja i tłumy", "Police and crowds"],
+			"build7": ["Autobusy i misje", "Buses and missions"],
+			"build8": ["Ustawienia", "Settings"],
+			"sectors": ["Shadery, tekstury", "Textures and shaders"]},
+		"first": {"tag": "", "pl": "Pierwszy start trwa najdłużej. Telefon raz przygotowuje grafikę, potem pójdzie szybciej.", "en": "The first start is the slowest. Your phone prepares the graphics once.", "kind": ["Pierwszy start", "First start"]},
+		"queued": ["Ruszysz zaraz", "You go when ready"], "wait": ["dotknij i jedź", "tap to go at once"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
 	"tips": [
 		{"tag": "flown", "pl": "Ukończ rozdział Kebabula, żeby odblokować HELI.", "en": "Finish Kebabulo’s chapter to unlock HELI.", "kind": ["Śmigłowiec", "Helicopter"]},
 		{"tag": "raced", "pl": "Sześciu rywali krąży po mieście. Pokonaj ich w dowolnej kolejności.", "en": "Six rivals cruise the city. Beat them in any order.", "kind": ["Wyścigi", "Races"]},
