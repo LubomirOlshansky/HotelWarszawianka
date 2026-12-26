@@ -40,8 +40,9 @@ extends Node3D
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
-## Karowa's night rally: still_reel_rally.gd IDS.
+## Karowa's night rally: still_reel_rally.gd IDS; Fabryka Norblina's conga and its choir: still_reel_norblin.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
+## "sway": [degrees, times a loop] of a mover that leans from side to side as it goes, everybody together: a choir.
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
@@ -74,6 +75,7 @@ const River := preload("res://scripts/still_reel_river.gd")
 const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
+const Norblin := preload("res://scripts/still_reel_norblin.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -342,7 +344,7 @@ static func _tram_meshes(mesh: String) -> Array:
 static func _kind(mesh: String) -> String:
 	if mesh.begins_with("tram_"):
 		return "tram"
-	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon"]:
+	if mesh in ["person", "walker", "runner", "bride", "photographer", "star_bearer"] or mesh.get_slice("_", 0) in ["fan", "drummer", "crowned", "dragon", "conga", "gospel"]:
 		return "person"
 	if mesh in ["bus", "plough", "coach"]:
 		return "bus"
@@ -434,6 +436,8 @@ func figures(t: float) -> Array:
 				if mesh.ends_with("_a") and int(u) % 2 == 1:
 					mesh = mesh.trim_suffix("_a") + "_b"
 			var one := _stand((a + b) * 0.5 + side, fwd, 0.0, m)
+			if m.has("sway"):
+				one *= Transform3D(Basis(Vector3.BACK, deg_to_rad(float(m["sway"][0])) * sin(TAU * float(m["sway"][1]) * t / span)), Vector3.ZERO)
 			if m.has("stroke"):
 				one *= River.stroke(str(m["mesh"]), TAU * float(m["stroke"]) * t / span + float(m.get("beat", 0.0)))
 			out.append([m["id"], m["kind"], mesh, one, _boar_step(m, s) if _is_boar(mesh) else _paint(m)])
@@ -610,6 +614,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Knit.mesh(id)
 	if id in Rally.IDS:
 		return Rally.mesh(id)
+	if id in Norblin.IDS:
+		return Norblin.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
