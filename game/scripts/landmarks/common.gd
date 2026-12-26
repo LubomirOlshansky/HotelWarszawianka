@@ -1105,7 +1105,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
 ##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
-##       shops: {widths: [relative widths], color, awning, arches}: deep shop bays with projecting signs
+##       shops: {widths: [relative widths], color, awning, arches, span}: deep shop bays with signs.
+##           Optional span is [start fraction, end fraction] with regular ground windows outside it.
 ##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
@@ -1119,6 +1120,7 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
+##       For a "ring" roof exit, half length and half depth give the outer and inner radii.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
