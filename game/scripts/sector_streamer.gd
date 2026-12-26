@@ -83,6 +83,10 @@ const LOOK_AHEAD_MAX := 400.0
 const JUMP := 60.0
 ## The look-ahead's tests run for a sector every this many frames (a share of them each frame).
 const AHEAD_EVERY := 4
+## With nothing to load the sectors are gone through only when the picture has moved this far (m; its width and
+## height too) or REST_FRAMES later: every frame, 120 sectors' tests were a third of main.gd's step.
+const REST_MOVE := 4.0
+const REST_FRAMES := 8
 
 ## A sector's root got its nodes (before they go into the tree, and again once all are in):
 ## Main gives them the time of day and shadows. The map applies detail and experiments at finish.
@@ -146,11 +150,11 @@ var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
-## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0053 cut the big
-## meshes in smaller ones: about as many bytes a frame as one was), or URGENT_PIECES while a sector in the
+## Pieces the worker loads before it waits at the gate: CALM_PIECES (three since chunked_surface.gd HEAVY cut the big
+## meshes in smaller ones: fewer bytes a frame than one big one was), or URGENT_PIECES while a sector in the
 ## view isn't in yet (its proxy shows: better a busier frame than a longer gap).
-const CALM_PIECES := 2
-const URGENT_PIECES := 6
+const CALM_PIECES := 3
+const URGENT_PIECES := 8
 var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).
@@ -235,6 +239,11 @@ const PROXY_SHARE := 0.05
 ## and where it was the frame before.
 var _ahead_planes: Array[Plane] = []
 var _focus_vel := Vector3.ZERO
+var _busy := true  ## a sector is wanted, loading or being added
+var _passed := 0  ## the frames since the sectors were last gone through
+var _seen_from := Transform3D()
+var _seen_size := 0.0
+var _seen_fov := 0.0
 var _last_focus := Vector3.INF
 var ahead := Vector3.ZERO
 ## Loop G0+: each streamed sector's main-thread ms (the forced and start-up loads apart), and per
@@ -435,6 +444,16 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			stream_usec.append(0)
 			busy_usec.append(0)
 		return
+	if _resting(focus, car, cam):
+		_clock += get_process_delta_time()
+		_look_ahead(focus)
+		if capture:
+			stream_usec.append(Time.get_ticks_usec() - t0)
+			busy_usec.append(0)
+		return
+	var passed := _passed
+	_passed = 0
+	_busy = false
 	_view_planes = cam.get_frustum() if cam != null else []
 	_view_box(cam)
 	_look_ahead(focus)
@@ -493,7 +512,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		var later: int = st.get("ahead", 0)
 		if ahead == Vector3.ZERO:
 			later = 0
-		elif (ki + frame) % AHEAD_EVERY == 0:
+		elif passed > 0 or (ki + frame) % AHEAD_EVERY == 0:
 			var ahead_range := _rect_meets(key, VIEW_KEEP, Rect2(_view_rect.position + Vector2(ahead.x, ahead.z), _view_rect.size))
 			later = 0
 			if _in_reach(key, focus2, LOAD_REACH) or (ahead_range and _in_view(key, VIEW_GROW, _ahead_planes)):
@@ -532,6 +551,8 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			first_waits = true
 		if capture and (not seen or st["s"] == IN):
 			st.erase("vis_from")
+		if int(_state[key]["s"]) not in [QUEUED, IN]:
+			_busy = true
 	if not shown.is_empty():
 		_count_proxies(shown)
 	if missing:
@@ -555,6 +576,38 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
+
+
+## Whether this frame can leave the sectors as they are: nothing loads or is expected, the picture is where it
+## was when they were last gone through, and the car's own sectors are in.
+func _resting(focus: Vector3, car: Vector3, cam: Camera3D) -> bool:
+	if _busy or _thread != null or _jump_left > 0 or not _expect.is_empty() or proxies_only or cam == null:
+		_passed = 0
+		_mark_view(cam)
+		return false
+	var at := cam.global_transform
+	var far := at.origin.distance_to(_seen_from.origin) + absf(cam.size - _seen_size)
+	# A turn moves the picture's edge by about its own height for each radian.
+	far += (at.basis.z - _seen_from.basis.z).length() * maxf(cam.size, 100.0)
+	far += (at.basis.x - _seen_from.basis.x).length() * maxf(cam.size, 100.0)
+	_passed += 1
+	if far > REST_MOVE or _passed >= REST_FRAMES or not is_equal_approx(cam.fov, _seen_fov) or focus.distance_to(_last_focus) > JUMP:
+		_mark_view(cam)
+		return false
+	for x in [car.x - CAR_REACH, car.x + CAR_REACH]:
+		for z in [car.z - CAR_REACH, car.z + CAR_REACH]:
+			var st: Dictionary = _state.get(MapBuilder.sector_of(x, z), {})
+			if not st.is_empty() and st["s"] != IN:
+				_mark_view(cam)
+				return false
+	return true
+
+
+func _mark_view(cam: Camera3D) -> void:
+	if cam != null:
+		_seen_from = cam.global_transform
+		_seen_size = cam.size
+		_seen_fov = cam.fov
 
 
 ## Loop 3d-2b: lets the worker load its next piece (once a frame, when it waits for it).
@@ -861,7 +914,7 @@ func _take_blocks(key: Vector2i, held: Array[Resource]) -> void:
 			var blocks := BlockCity.unpack(baked)
 			blocks.take_over_path(_piece_path(key, n))
 			held.append(blocks)
-		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
+		if (n + 1) % _pieces_per_frame == 0 and gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
 			_wait_gate()
 
 

@@ -123,6 +123,8 @@ func _wide_batches(sector: Node3D) -> PackedStringArray:
 			var size := mesh.get_aabb().size
 			if tris > Chunked.LIGHT and maxf(size.x, size.z) > Chunked.TILE + OVERHANG:
 				out.append("%s: %d triangles over %.0f x %.0f m" % [mi.name, tris, size.x, size.z])
+			elif tris > Chunked.HEAVY and maxf(size.x, size.z) > Chunked.CELL + OVERHANG:
+				out.append("%s: %d triangles, a heavy tile not cut into squares (%.0f x %.0f m)" % [mi.name, tris, size.x, size.z])
 		elif mmi != null and mmi.name != &"Panels":  # the panels: barrier_cull.gd trims them
 			var tris := MapBuilder._triangles_of(mmi.multimesh.mesh) * mmi.multimesh.instance_count
 			var size := mmi.multimesh.custom_aabb.size

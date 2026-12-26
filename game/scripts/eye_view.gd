@@ -66,9 +66,6 @@ var _back := 1.0  ## the share of the way back to its place the camera stands at
 var _low := false  ## a deck too low for the high camera stands over it or the car
 var _asked := 0
 var _cleared := false
-var _dressed := false
-var _own := {}  ## material -> its shader for the view from above
-var _lean := false  ## this view's own shaders are compiled (`prepare`)
 var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
@@ -146,7 +143,6 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 ## fixture.gdshader `lens_fade`): `map`'s crowns, trunks and lamps, `car_view` the car in the camera's own space. Every frame; back as they were once
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
-	_dress(map)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
 	if not clear and not _cleared:
 		return
@@ -160,51 +156,6 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 		m.set_shader_parameter("lens_fade", float(clear))
 		if m != map.leaf_material:  # main.gd aims the leaves itself
 			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
-
-
-## This view's shaders for the ground and the houses, compiled behind the loading bar: main.gd at the end of
-## the city's build. Compiled at the switch they stopped the Galaxy A56 for 7.7 s, once per install, and in the
-## background they still hold every worker thread, which the engine's culling waits for in each frame. They cost
-## that phone 5.6 s of loading on a later launch too, so only a launch that starts in a street-level view
-## (`starts_low`: the saved one) waits for them; a switch in any other session, a race's too, draws with the
-## shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A run with
-## no title draws nothing here: they compile when the view first shows.
-func prepare(map: Object, starts_low: bool) -> void:
-	if _plain() == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
-		return
-	if LoadYield.warm_view != null:
-		var t0 := Time.get_ticks_msec()
-		for m: ShaderMaterial in _paints(map):
-			var own := m.shader
-			m.shader = _street(own)
-			await LoadYield.step("the view from behind")
-			m.shader = own
-		print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
-	_lean = true
-
-
-## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
-func _dress(map: Object) -> void:
-	if on == _dressed:
-		return
-	_dressed = on
-	for m in _paints(map):
-		if on:
-			_own[m] = m.shader
-		m.shader = _street(_own[m]) if on and _lean and _plain() > 0 else _own[m]
-
-
-func _paints(map: Object) -> Array[ShaderMaterial]:
-	return [map.building_material, map.flat_material]
-
-
-## `--gfx=lens_plain=`: 0 the shaders from above, 1 this view's own, 2 (a test) with no openings in landmarks either.
-func _plain() -> int:
-	return int(Tiers.value(Tiers.level, "lens_plain", 1))
-
-
-func _street(own: Shader) -> Shader:
-	return GpuQuirks.street_shader(own, _plain() > 1)
 
 
 ## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is

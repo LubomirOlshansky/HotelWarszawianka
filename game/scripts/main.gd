@@ -325,6 +325,7 @@ var cam_yaw_target := 45.0
 ## (show_title false: --notitle and every testing flag), forced on by --cinematic[=flyin|look].
 var fcam := FollowCamera.new()
 var eyes := preload("res://scripts/eye_view.gd").new()  ## the street-level lenses (DEV)
+var _hole_shaders := HoleShaders.new()  ## the walls and the ground without the holes' tests while none is open
 var _view_size := FollowCamera.DEFAULT_SIZE
 var moments: CameraShots
 var _last_target_source := ""
@@ -861,7 +862,7 @@ func _ready() -> void:
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
-	await eyes.prepare(map, fcam.eyed())
+	await _hole_shaders.prepare(map, fcam.eyed())
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -2214,15 +2215,15 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 ## A held manual choice starts at its own budget.
 func _set_quality(choice: int, save_now := true) -> void:
 	var continuing := _started and (choice == Tiers.LOW or (quality_choice == Tiers.AUTO and choice == Tiers.AUTO))
-	var picked := choice != quality_choice
+	var was := quality_choice
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.BLOCKS)
-	if _started and picked and BlockSwap.picked(self, save_now): return
-	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
+	if _started and choice != was and BlockSwap.picked(self, save_now, was) != BlockSwap.SAME: return
+	if not BlockSwap.waits() and quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = Tiers.drawn(quality_choice, auto_quality)
 	Tiers.level = quality
 	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
-	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
+	if not BlockSwap.waits() and settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
 	if map != null:
 		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
@@ -5132,7 +5133,7 @@ func _close_full_map() -> void:
 func _settings_state() -> Dictionary:
 	# Loop G1: the panel's quality row is Auto, then Low..Ultra, Experimental (the choice + 1).
 	var auto_name: String = Tiers.name_of(auto_quality)
-	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": quality_choice + 1, "image": int(settings.image_full),
+	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": (BlockSwap.waiting if BlockSwap.waits() else quality_choice) + 1, "image": int(settings.image_full),
 			"auto": auto_name,
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
@@ -5227,6 +5228,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.traffic = traffic_level
 			_apply_traffic()
 		"quality":
+			BlockSwap.waiting = BlockSwap.NONE
 			_set_quality(int(value) - 1, not batch)  # with the level's own cap (Low: 30)
 		"image":  # perf thread (F 2026-11-20): Obraz Piksel / Pełny, the screen's own pixels on any level
 			settings.image_full = int(value) == 1
@@ -5985,6 +5987,7 @@ func _process(dt: float) -> void:
 			m.set_shader_parameter("occlusion_radius", 0.0)
 		for m in map.fade_materials:
 			m.set_shader_parameter("fade_radius", 0.0)
+	_hole_shaders.tick(map, eyes.on, (fcam.gate_shown() <= 0.0 or flags.no_ghost or top_down or eyes.on) and not _tunnel_cut_on and flags.ghost_debug == 0, dt)
 	_rotor_wash()
 	if map != null: map.update_fine(cam.size)
 	# A small marker over the vehicle once the view is wide enough to lose it.

@@ -8,10 +8,19 @@ const Tiers := preload("res://scripts/tiers.gd")
 const First10 := preload("res://scripts/first10.gd")
 
 const NONE := -2
+## What a choice does to the city: nothing, it waits for the next launch, or the scene loads now.
+enum { SAME, WAITS, LOADS }
+## A saved choice that waits for the next launch: until then the game stays on the level it draws.
+static var waiting := NONE
 ## The choice carried over the load, for a run that saves nothing (--nosave) or began with --quality=.
 static var _choice := NONE
 ## The car's place [position, yaw, in a tunnel] carried over it; the game then goes on without the title's tap.
 static var _spot: Array = []
+
+
+## The saved choice is the next launch's, not the level on the screen.
+static func waits() -> bool:
+	return waiting != NONE
 
 
 static func _wanted(m: Node) -> bool:
@@ -21,6 +30,7 @@ static func _wanted(m: Node) -> bool:
 
 ## The launch's level: main.gd's `quality_choice` and `quality`, and whether the city is blocks.
 static func launch(m: Node) -> void:
+	waiting = NONE
 	if _choice != NONE:
 		m.quality_choice = _choice
 		m.settings.quality = _choice
@@ -29,14 +39,21 @@ static func launch(m: Node) -> void:
 	m.quality = Tiers.drawn(m.quality_choice, m.auto_quality)
 
 
-## The player picked `m.quality_choice`: true when the scene now loads again for it.
-static func picked(m: Node, save_now: bool) -> bool:
+## The player picked `m.quality_choice` in place of `was`. When it has to wait it is saved, and `m` goes back
+## to `was`: the city on the screen is still that level's, so its governor and materials stay too.
+static func picked(m: Node, save_now: bool, was: int) -> int:
+	waiting = NONE
 	if _wanted(m) == Tiers.blocks:
-		return false
-	if m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet):
-		m.hud.toast("Nowe miasto po ponownym starcie", "New city after a restart")
-		return false
+		return SAME
 	m.settings.quality = m.quality_choice
+	if m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet) \
+			or (m.police != null and m.police.chasing()):
+		m.hud.toast("Nowe miasto po ponownym starcie", "New city after a restart")
+		waiting = m.quality_choice
+		m.quality_choice = was
+		if save_now:
+			m.settings.save()
+		return WAITS
 	_choice = m.quality_choice
 	var p: Vector3 = m.car.global_position
 	_spot = [p, m.car.rotation.y, m.map.in_tunnel(p.x, p.z, p.y)]
@@ -51,7 +68,7 @@ static func picked(m: Node, save_now: bool) -> bool:
 		m.play_stats.pause()
 	m._pause.release_all()
 	m.get_tree().call_deferred("reload_current_scene")
-	return true
+	return LOADS
 
 
 ## Puts the start where the car stood before the load; false when this launch is no such load.

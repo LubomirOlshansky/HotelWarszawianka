@@ -14818,8 +14818,11 @@ func _make_shared() -> void:
 	trunk.bottom_radius = 0.3
 	trunk.height = 2.8
 	trunk.radial_segments = 5
-	trunk.rings = 1
-	_shared["trunk"] = trunk
+	trunk.rings = 0  # straight sides need no ring half way, and the foot's lid lies on the ground: 15 triangles, not 30
+	trunk.cap_bottom = false
+	var trunk_mesh := ArrayMesh.new()  # not the CylinderMesh itself: `_triangles_of` counts it, so heavy tiles are cut
+	trunk_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trunk.get_mesh_arrays())
+	_shared["trunk"] = trunk_mesh
 	leaf_material = ShaderMaterial.new()
 	leaf_material.shader = load("res://shaders/foliage.gdshader")
 	leaf_material.set_shader_parameter("tree_look", _tree_look_texture())

@@ -18,6 +18,7 @@ extends Node3D
 
 const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
+const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
 const Place := preload("res://scripts/place.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -26,6 +27,9 @@ const Tiers := preload("res://scripts/tiers.gd")
 ## sent some 40,000 triangles off the screen in the main pass and again in the shadows). Both city paths use
 ## the same cells, so the merged meshes are the same on the runtime build and the prebuilt sectors.
 const CELL := MapBuilderRef.INSTANCE_CELL
+## A CELL whose dressing is over ChunkedSurface.HEAVY triangles becomes a mesh for each square of this many m, by where
+## each poured model starts: the Christmas market sent 43,000 triangles for the 2,700 in the picture (2026-12-26).
+const PART := 64.0
 
 ## At the Blocks level (tiers.gd) a triangle with no side longer than this, metres, is left out of the merged
 ## dressing: a pixel of its picture is about 0.2 m of street.
@@ -209,14 +213,22 @@ func take_set(arrays: Array, shadows: bool, sector_anchor: Vector2, set_group: S
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:
-	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "set", "surfaces"}
+	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "set", "part", "surfaces"}
+	var corners := {}  # the same key -> its corners
 	for rec: Array in _poured:
+		var gk := _group_key(rec)
+		corners[gk] = int(corners.get(gk, 0)) + _corners(rec[0])
+	for rec: Array in _parted(_poured):
 		var anchor: Vector2 = rec[2]
-		var cx := floori(anchor.x / CELL)
-		var cz := floori(anchor.y / CELL)
-		var gk := "%d_%d_%d_%s" % [cx, cz, 1 if rec[1] else 0, rec[3]]
+		var gk := _group_key(rec)
+		var part := ""
+		if int(corners[gk]) > ChunkedSurface.HEAVY * 3:  # a full square of dressing: the driving view shows a corner of it
+			var at: Vector3 = (rec[0][Mesh.ARRAY_VERTEX] as PackedVector3Array)[0]
+			part = "_%d_%d" % [floori(at.x / PART), floori(at.z / PART)]
+		gk += part
 		if not groups.has(gk):
-			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "set": rec[3], "surfaces": []}
+			groups[gk] = {"cx": floori(anchor.x / CELL), "cz": floori(anchor.y / CELL), "shadows": rec[1], "set": rec[3],
+					"part": part, "surfaces": []}
 		(groups[gk]["surfaces"] as Array).append(rec[0])
 	_poured.clear()
 	var list: Array = groups.values()
@@ -227,12 +239,14 @@ func _merge() -> void:
 			return a["cz"] < b["cz"]
 		if a["set"] != b["set"]:
 			return String(a["set"]) < String(b["set"])
+		if a["part"] != b["part"]:
+			return a["part"] < b["part"]
 		return a["shadows"] and not b["shadows"])
 	for g: Dictionary in list:
 		var merged := _concat(g["surfaces"] as Array)
 		(g["surfaces"] as Array).clear()  # the arrays go as each mesh is made, not all at the end
 		var mi := MeshInstance3D.new()
-		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", String(g["set"]).trim_suffix("_set").insert(0, "_") if g["set"] != &"" else ""]
+		mi.name = "places_%d_%d%s%s%s" % [g["cx"], g["cz"], g["part"], "" if g["shadows"] else "_ns", String(g["set"]).trim_suffix("_set").insert(0, "_") if g["set"] != &"" else ""]
 		mi.mesh = merged
 		mi.material_override = Models.material()
 		if not g["shadows"]:
@@ -251,6 +265,36 @@ func _merge() -> void:
 		else:
 			sector_meshes.append(mi)
 		merged_tris += Place.mesh_triangles(merged)
+
+
+## `poured` with each surface over ChunkedSurface.HEAVY triangles (a whole market in one) cut into squares of the map.
+static func _parted(poured: Array) -> Array:
+	var out := []
+	for rec: Array in poured:
+		if _corners(rec[0]) <= ChunkedSurface.HEAVY * 3:
+			out.append(rec)
+			continue
+		var plain: Array = rec[0]
+		var shared: bool = plain[Mesh.ARRAY_INDEX] != null
+		if shared:
+			var st := SurfaceTool.new()
+			st.create_from_arrays(plain, Mesh.PRIMITIVE_TRIANGLES)
+			st.deindex()
+			plain = st.commit_to_arrays()
+		for piece: Array in ChunkedSurface.cut_heavy([plain]):
+			out.append([ChunkedSurface.index_arrays(piece) if shared else piece, rec[1], rec[2], rec[3]])
+	return out
+
+
+static func _group_key(rec: Array) -> String:
+	var anchor: Vector2 = rec[2]
+	return "%d_%d_%d_%s" % [floori(anchor.x / CELL), floori(anchor.y / CELL), 1 if rec[1] else 0, rec[3]]
+
+
+static func _corners(arrays: Array) -> int:
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		return (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
 
 ## One mesh from several surfaces' arrays, appended in order. An attribute some meshes have

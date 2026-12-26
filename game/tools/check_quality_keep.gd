@@ -79,6 +79,13 @@ class FakeMain:
 
 
 ## What block_swap.gd reads and calls of main.gd, with the real wallet, settings and QualityKeep on scratch files.
+class Chase:
+	var on := false
+
+	func chasing() -> bool:
+		return on
+
+
 class SwapMain:
 	extends Node
 	var flags := {"_flag_model": ""}
@@ -88,6 +95,7 @@ class SwapMain:
 	var _pause: Object
 	var play_stats: Object = null
 	var missions: Object = null
+	var police := Chase.new()
 	var _phone_bench := false
 	var quality := Tiers.LOW
 	var quality_choice := Tiers.AUTO
@@ -905,12 +913,19 @@ func _old_steps() -> void:
 	_expect(int(r[0].settings.auto_blocks) == 0, "another level of the phone's own forgets it")
 	_fresh()
 	# Slow but playable keeps the usual city (F 2026-12-25): only a phone under BLOCKS_FLOOR gets blocks.
-	for fps: float in [20.0, 16.0, 12.0]:
+	for fps: float in [20.0, 16.0, 15.1, 15.0, 14.9, 12.0]:
 		r = _launch(Tiers.LOW)
 		r[0].governor["interval_ms"] = 1000.0 / 30.0  # Low's cap
 		_play(r[0], r[1], 200.0, 1.0 - fps / 30.0)
 		_launch(Tiers.LOW)
-		_expect(Tiers.blocks == (fps < QualityKeep.BLOCKS_FLOOR), "%d fps at Low draws blocks: %s" % [fps, Tiers.blocks])
+		_expect(Tiers.blocks == (fps < QualityKeep.BLOCKS_FLOOR), "%.1f fps at Low draws blocks: %s" % [fps, Tiers.blocks])
+	_fresh()
+	Tiers.full_image = true
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 200.0, 0.83)
+	Tiers.full_image = false
+	_launch(Tiers.LOW)
+	_expect(not Tiers.blocks, "a slow session at the screen's own pixels earns no blocks")
 	_fresh()
 	Thermal.forced = Thermal.MODERATE
 	r = _launch(Tiers.LOW)
@@ -954,28 +969,32 @@ func _block_switch() -> void:
 	await process_frame
 	await process_frame
 	var m := _swap_main()
-	m.quality_choice = Tiers.BLOCKS
-	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 1, "before the first delivery the blocks wait for the next launch")
+	_waits(m, 1, "before the first delivery")
 	m.wallet.zl = 1234
 	m.wallet.respect = 56
 	m.wallet.jobs["courier"] = 7
 	m.wallet.intro[Wallet.StoryArc.TAJNY_KEY] = 1
 	m.wallet.keep["smash_fence"] = 9  # one of those that only wait for the next save
 	m.on_quest = true
-	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 2, "so they do with a run on")
+	_waits(m, 2, "with a run on")
 	m.on_quest = false
 	m.flying = true
-	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 3, "and in the air")
+	_waits(m, 3, "in the air")
 	m.flying = false
+	m.police.on = true
+	_waits(m, 4, "with the police behind")
+	m.police.on = false
 	m.car.position = Vector3(-882.0, 1.0, 363.0)
 	m.car.rotation.y = 1.25
 	for to: int in [Tiers.BLOCKS, Tiers.LOW, Tiers.AUTO]:
 		if to == Tiers.AUTO:
-			_expect(not BlockSwap.picked(m, true), "Low to Auto at Low is no load")
+			m.quality_choice = to
+			_expect(BlockSwap.picked(m, true, Tiers.LOW) == BlockSwap.SAME and BlockSwap.waiting == BlockSwap.NONE, "Low to Auto at Low is no load")
 			break
 		var was := current_scene
+		var before: int = m.quality_choice
 		m.quality_choice = to
-		_expect(BlockSwap.picked(m, true), "free on the ground: the city loads again")
+		_expect(BlockSwap.picked(m, true, before) == BlockSwap.LOADS, "free on the ground: the city loads again")
 		await process_frame
 		await process_frame
 		_expect(current_scene != was, "the scene was loaded again")
@@ -996,6 +1015,14 @@ func _block_switch() -> void:
 	for f: String in [SAVE, SAVE.replace(".cfg", ".bak.cfg"), SCENE]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	_fresh()
+
+
+## Blocks picked while the city can't load again: saved for the next launch, and the level on the screen stays.
+func _waits(m: SwapMain, toasts: int, when: String) -> void:
+	m.quality_choice = Tiers.BLOCKS
+	_expect(BlockSwap.picked(m, true, Tiers.AUTO) == BlockSwap.WAITS and m.hud.toasts.size() == toasts, "the blocks wait %s" % when)
+	_expect(m.quality_choice == Tiers.AUTO and BlockSwap.waiting == Tiers.BLOCKS and int(_settings().quality) == Tiers.BLOCKS,
+			"the level drawn stays, the choice is saved (%s)" % when)
 
 
 ## The way up from the blocks is Low, never past it, and one second try a build.

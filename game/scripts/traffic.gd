@@ -7641,12 +7641,11 @@ const N_GLYPH := [Rect2i(0, 0, 1, 5), Rect2i(3, 0, 1, 5), Rect2i(1, 1, 1, 1), Re
 ## (LIT_SIGN: it glows with the city's lights) on both sides by the front door, the back and
 ## over the windscreen, merged into the bus's one surface (one mesh, made once).
 static func night_bus_mesh(rich: bool = Models.rich_road) -> ArrayMesh:
-	if _bus_night.has(rich):
-		return _bus_night[rich]
-	_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
-			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich),
-			_night_bus_shape(Models.BUS_LORRY, rich)])
-	return _bus_night[rich]
+	if not _bus_night.has(rich):
+		_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
+				_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich),
+				_night_bus_shape(Models.BUS_LORRY, rich)])
+	return Models.blocky(_bus_night[rich], 3, Models.BLOCK_VAN)
 
 
 static func _night_bus_shape(which: int, rich: bool) -> Models.Shape:

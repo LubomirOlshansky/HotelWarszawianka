@@ -50,11 +50,11 @@ const MODELS := {
 	"iPhone": Tiers.HIGH, "iPhone12": Tiers.HIGH, "iPhoneX,1": Tiers.HIGH,
 }
 ## Screen -> the Sharp image at Low, Medium, High, Ultra, Max (perf thread, F 2026-11-20: Ultra and Max
-## keep High's budget, x2 on every phone; the Image switch's Full is the screen's own pixels).
+## keep High's budget, x2 on every phone; Low since 2026-12-26 a budget of its own; the Image switch's Full is the screen's own pixels).
 const IMAGES := {
-	Vector2i(1792, 828): [Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414)],
-	Vector2i(2532, 1170): [Vector2i(844, 390), Vector2i(844, 390), Vector2i(1266, 585), Vector2i(1266, 585), Vector2i(1266, 585)],
-	Vector2i(2868, 1320): [Vector2i(956, 440), Vector2i(956, 440), Vector2i(1434, 660), Vector2i(1434, 660), Vector2i(1434, 660)],
+	Vector2i(1792, 828): [Vector2i(597, 276), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414), Vector2i(896, 414)],
+	Vector2i(2532, 1170): [Vector2i(633, 292), Vector2i(844, 390), Vector2i(1266, 585), Vector2i(1266, 585), Vector2i(1266, 585)],
+	Vector2i(2868, 1320): [Vector2i(717, 330), Vector2i(956, 440), Vector2i(1434, 660), Vector2i(1434, 660), Vector2i(1434, 660)],
 	Vector2i(1334, 750): [Vector2i(667, 375), Vector2i(667, 375), Vector2i(667, 375), Vector2i(667, 375), Vector2i(667, 375)],
 }
 ## main.gd STYLES' lines: Sharp, Fine, Clean, Chunky.
@@ -124,9 +124,12 @@ func _initialize() -> void:
 				var expected := old
 				if q == Tiers.HIGH and old == 1 and one > float(qs["budget"]) * 1e6:
 					expected = 2
+				# Low (2026-12-26): one more pixel coarser on the bigger screens, inside its own budget.
+				while q == Tiers.LOW and one / (expected * expected) > float(qs["budget"]) * 1e6:
+					expected += 1
 				compared += 1
 				if k != expected:
-					problems.append("%dx%d %s at %.0f lines: x%d, loop 2b gave x%d (only High at x1 over its budget may change)" % [
+					problems.append("%dx%d %s at %.0f lines: x%d, loop 2b gave x%d (only High at x1 and Low over their budgets may change)" % [
 							screen.x, screen.y, qs["name"], lines, k, old])
 	print("against loop 2b's rule: %d sizes x styles x levels" % compared)
 
@@ -767,8 +770,9 @@ func _zeros(n: int) -> PackedByteArray:
 ## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
 ## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
 func _check_blocks() -> void:
-	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
-	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-G31", "PowerVR Rogue GE8320"]
+	# Unmeasured, or measured over it: these try Low first and earn the blocks.
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 540", "Mali-T830", "Mali-G51", "Mali-G52", "Mali-G52 MC2", "PowerVR B-Series BXM-8-256", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
 	for gpu: String in weak + strong:
 		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
 			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])

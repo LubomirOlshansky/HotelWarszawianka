@@ -16,6 +16,7 @@ const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
 const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
@@ -467,39 +468,69 @@ func _street_views() -> void:
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
-	await _street_shaders(eyes, cam, sun, car)
-	await _no_stop(cam, sun, car)
+	await _street_shaders()
+	await _no_stop()
 	world.free()
 
 
 ## Behind the car the ground and the houses draw with the see-through tests left out (GpuQuirks.street_shader:
 ## the ghost, the deck ghost and the tunnel cut never open there, but every pixel paid for them), for today's GPUs and the
-## old Adreno's copies; with the lens off they have their own shaders back, holes and all.
-func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
-	await eyes.prepare(Paints.new(), true)
+## old Adreno's copies; with the lens off they have their own shaders back, holes and all. From above a level with
+## `hole_free` does the same while no hole is open, and has the holes back in the frame that one opens.
+func _street_shaders() -> void:
 	for pair: Array in [[GpuQuirks.BUILDING, GpuQuirks.GROUND], [GpuQuirks.OLD_BUILDING, GpuQuirks.OLD_GROUND]]:
-		var town := Paints.new()
-		town.building_material.shader = load(pair[0])
-		town.flat_material.shader = load(pair[1])
-		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
-		eyes.clear_trees(town, Vector3.ZERO)
+		var town := _town(pair)
+		var worn := HoleShaders.new()
+		Tiers.overrides["hole_free"] = true
+		await worn.prepare(town, false)
+		worn.tick(town, true, true, 0.1)
 		for m: ShaderMaterial in [town.building_material, town.flat_material]:
 			var left := _without_guarded(m.shader.code)
 			_expect(m.shader.code.contains("#define STREET_LENS\n"), "behind the car %s draws its street version" % [pair])
 			for test: String in ["ghost_fade(", "tunnel_test("]:
 				_expect(m.shader.code.contains(test) and not left.contains(test), "the street version of %s leaves %s out" % [pair, test])
-		eyes.release(cam, sun)
-		eyes.clear_trees(town, Vector3.ZERO)
-		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+		worn.tick(town, false, false, 0.1)
+		_expect(_wears(town, pair), "from above, a hole open, %s have their holes back" % [pair])
+		worn.tick(town, false, true, HoleShaders.REST * 0.6)
+		worn.tick(town, false, false, 0.1)
+		worn.tick(town, false, true, HoleShaders.REST * 0.6)
+		_expect(_wears(town, pair), "a hole that opens again starts the rest anew")
+		worn.tick(town, false, true, HoleShaders.REST * 0.6)
+		_expect(not _wears(town, pair), "every hole shut for a while, %s draw without them" % [pair])
+		worn.tick(town, false, false, 0.0)
+		_expect(_wears(town, pair), "the frame a hole opens %s have it" % [pair])
+		# The solid test shader behind the car, the plain copy from above, and never one for the other.
+		Tiers.overrides["lens_plain"] = 2
+		worn.tick(town, false, true, HoleShaders.REST)
+		_expect(not town.building_material.shader.code.contains("#define STREET_LENS_SOLID\n"), "from above the landmarks keep their openings")
+		worn.tick(town, true, true, 0.1)
+		_expect(town.building_material.shader.code.contains("#define STREET_LENS_SOLID\n"), "the solid test follows the view")
+		worn.tick(town, false, true, 0.1)
+		_expect(not town.building_material.shader.code.contains("#define STREET_LENS_SOLID\n") and not _wears(town, pair), "and leaves with it")
+		Tiers.overrides.erase("lens_plain")
+		Tiers.overrides["hole_free"] = false
+		worn.tick(town, false, true, HoleShaders.REST)
+		_expect(_wears(town, pair), "another level from above keeps its holes")
+		Tiers.overrides.erase("hole_free")
+
+
+func _town(pair: Array) -> Paints:
+	var town := Paints.new()
+	town.building_material.shader = load(pair[0])
+	town.flat_material.shader = load(pair[1])
+	return town
+
+
+func _wears(town: Paints, pair: Array) -> bool:
+	return town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1])
 
 
 ## The switch to the view from behind never compiles its shaders on the spot (it stopped the Galaxy A56 for
 ## 7.7 s, 2026-12-25): a launch that starts in the view from above does nothing for them and a switch keeps the
 ## shaders from above; one that starts behind the car draws each once at the loading bar, and the view takes them.
-func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
-	var town := Paints.new()
-	town.building_material.shader = load(GpuQuirks.BUILDING)
-	town.flat_material.shader = load(GpuQuirks.GROUND)
+## So does a launch at a level that is `hole_free`.
+func _no_stop() -> void:
+	var town := _town([GpuQuirks.BUILDING, GpuQuirks.GROUND])
 	var drawn: Array[String] = []
 	for m: ShaderMaterial in [town.building_material, town.flat_material]:
 		m.changed.connect(_note_shader.bind(weakref(m), drawn))
@@ -507,19 +538,21 @@ func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
 	hidden.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	root.add_child(hidden)
 	LoadYield.warm_view = hidden
-	for low: bool in [false, true]:
-		var eyes := EyeView.new()
-		await eyes.prepare(town, low)
-		_expect(drawn == ([] as Array[String]) if not low else drawn == (["lean", "own", "lean", "own"] as Array[String]),
-				"the launch %s the shaders of the view from behind (%s)" % ["gets ready" if low else "leaves alone", drawn])
-		_expect((hidden.render_target_update_mode == SubViewport.UPDATE_ONCE) == low, "the hidden city is drawn in them: %s" % low)
-		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
-		eyes.clear_trees(town, Vector3.ZERO)
+	for c: Array in [[false, false], [true, false], [false, true]]:
+		var gets: bool = c[0] or c[1]
+		Tiers.overrides["hole_free"] = c[1]
+		var worn := HoleShaders.new()
+		await worn.prepare(town, c[0])
+		_expect(drawn == ([] as Array[String]) if not gets else drawn == (["lean", "own", "lean", "own"] as Array[String]),
+				"the launch %s the shaders without holes (%s)" % ["gets ready" if gets else "leaves alone", drawn])
+		_expect((hidden.render_target_update_mode == SubViewport.UPDATE_ONCE) == gets, "the hidden city is drawn in them: %s" % gets)
+		worn.tick(town, true, true, 0.1)
 		for m: ShaderMaterial in [town.building_material, town.flat_material]:
-			_expect(m.shader.code.contains("#define STREET_LENS") == low, "the switch draws with shaders that are ready (started in the view: %s)" % low)
-		eyes.release(cam, sun)
-		eyes.clear_trees(town, Vector3.ZERO)
+			_expect(m.shader.code.contains("#define STREET_LENS") == gets, "the switch draws with shaders that are ready (%s)" % [c])
+		worn.tick(town, false, false, 0.1)
+		hidden.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		drawn.clear()
+	Tiers.overrides.erase("hole_free")
 	LoadYield.warm_view = null
 	hidden.free()
 
