@@ -255,7 +255,6 @@ m31.md
 m33.md
 m34.md
 m35.md
-m36.md
 m37.md
 m38.md
 m39.md
@@ -383,7 +382,6 @@ pomnik_reagana.md
 pomnik_roweckiego.md
 pomnik_solidarnosci.md
 pomnik_witosa.md
-poniatowski.md
 poniatowski_1930.md
 port_basin.md
 port_boatyard.md
@@ -464,7 +462,6 @@ srodmiescie.md
 stacja_dializ.md
 stacja_muzeum.md
 stadion_pkp.md
-stadium.md
 stalowa_north.md
 stalowa_south_east.md
 stalowa_south_west.md

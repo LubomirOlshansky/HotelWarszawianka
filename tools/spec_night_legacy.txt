@@ -143,7 +143,6 @@ politechnika.md
 polskie_radio.md
 pomnik_ak.md
 pomnik_witosa.md
-poniatowski.md
 port_praski.md
 potocki.md
 powstancow_ramp.md
@@ -179,7 +178,6 @@ solec_dom.md
 spektrum.md
 stacja_muzeum.md
 stadion_pkp.md
-stadium.md
 staszic.md
 szarytki.md
 szarytki_zaulek.md

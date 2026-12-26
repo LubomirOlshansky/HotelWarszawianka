@@ -322,7 +322,11 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-26 Stadion Narodowy's outside, 49 Saska Kępa houses and the hall by the river (#2195), per class against main
+## 346009e5, in (3, -1), (2, -1) and (1, -1): landmark +1214 (own walls, the podium's kerb, mast feet, car park gates) in
+## place of lod2 -1154, building -80, small_building -80, pocket -198 and fence -8 (now soft): 42132 → 41826 (-306),
+## `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 41826
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

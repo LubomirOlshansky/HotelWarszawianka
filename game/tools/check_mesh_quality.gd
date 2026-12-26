@@ -70,7 +70,7 @@ const BUDGET := {
 	"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
-	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
+	"m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
 	"swedecenter": 2300, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
@@ -573,6 +573,11 @@ const BUDGET := {
 	"radzyminska_west_north": 2950,
 	"ncs": 800,
 	"padel_blonia": 1550,  # 2026-12-11 L2 spec budget: gabled membrane hall, 18 bays (58 m), legs, roof seams, doors, east fence, north sign
+	"nar_wybrzeze": 2520,
+	"nar_toalety": 209,
+	"nar_pawilon": 426,
+	"nar_wentylatornia": 725,
+	"nar_brama": 504,
 	"wschodnia_podm": 780,
 	"atrium2": 3000,
 	"mlt_west": 2400,
@@ -593,7 +598,7 @@ const BUDGET := {
 	"plater49": 140,
 	"platinum_a": 1800,
 	"platinum_b": 1800,
-	"poniatowski": 4800,  # 2026-11-03: the towers strengthened (F), 2556 -> 4574 tris over four groups; +0 draw calls
+	"poniatowski": 12790,  # Four river groups, including their stairs. Measured triangles plus 20%, rounded up.
 	"prezydencki": 10000,  # 2026-12-22 court slabs, dome pavilion, links, garden gallery (same material, +0 draw calls)
 	"q22": 720,  # 2026-11-08 photo rebuild (top-50 T02): 607 tris
 	"rondo1": 2200,  # 2026-12-24: the roof's plant and the west block's louvres, 1956 measured; 2026-11-08 photo rebuild (top-50 T03)
@@ -707,7 +712,7 @@ const BUDGET := {
 	"lussi": 135,
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
-	"stadium": 9300,  # 2026-11-21 the Arka's level cut (SUNKEN arka_cut: cheek walls, parapets): 9052 tris; teaser 5, the stadium thread (lit stairs, rails, path lamps, the Arka): 8638 tris; F's drone photo: a lit line on every step, lit stair edges, the east gate portal: 7622 tris; F's night photos: mast-tip lamps, the rim's light line, promenade lamps, stair light lines: 5886 tris
+	"stadium": 19480,  # 16234 + 20% for the quilted roof, aisles, concourse and heavy signs (2026-12-26)
 	"swieto": 1050,  # 2026-12-22 the real pylon astride the road and 48 stays in two planes, two footway shelters (measured 912)
 	"ateneum": 5200,  # 2026-11-21 the whole Ateneum block from F's photos: L of two wings, rounded colonnaded corner, bays, attic, ATENEUM sign (measured 4973: up from 800 for the first single-wing version on purpose, the whole block is two wings and a corner)
 	"lipowa1a": 900,  # 2026-11-21 copper storeys, loggias on Lipowa, solid copper end, roof terrace (from the BUW thread's version, F: "i like")
@@ -836,7 +841,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6650,  # 6585 measured with The Nest, Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
+	"kit_sampler": 6730,  # Adds the bracket lantern and the arched glazing, jambs and oculus samples.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
@@ -963,6 +968,8 @@ func _initialize() -> void:
 			_judge_lights(only, marks.site_lights, one)
 		_check_profile(only, one)
 		_check_mapped_roof(marks, only, one)
+		if only == "stadium":
+			_check_stadium_heads(marks)
 		_check_centrum_praha(only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
@@ -992,6 +999,8 @@ func _initialize() -> void:
 		_judge_flights(key, marks.kit_flights.slice(nf))
 		_check_profile(key, rec)
 		_check_mapped_roof(marks, key, rec)
+		if key == "stadium":
+			_check_stadium_heads(marks)
 		_check_centrum_praha(key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
@@ -1075,9 +1084,25 @@ func _initialize() -> void:
 		quit(1)
 
 
+## Unregistered mast lights get the city's automatic red tower halos. Check the
+## centres passed to that batch, including their colour after the site build.
+func _check_stadium_heads(marks: RefCounted) -> void:
+	var heads: PackedVector3Array = marks.aviation_for_halos()
+	if heads.size() != 72:
+		problems.append("stadium: expected 72 registered mast tips, got %d" % heads.size())
+	for tip in heads:
+		var colour: Color = marks.aviation_colours.get(tip, Color.TRANSPARENT)
+		# White, at any strength: the halos are dimmed on purpose so 72 of them stay points.
+		var high := maxf(colour.r, maxf(colour.g, colour.b))
+		if high < 0.2 or minf(colour.r, minf(colour.g, colour.b)) < 0.8 * high:
+			problems.append("stadium: expected a white mast light at %s" % tip)
+
+
 ## Sites that list their lights one by one (facade_kit.gd `site_lights`), with what each list must
 ## hold: a light of every one of these stems, or a reel that plays the list has a dark hole.
 const LIGHT_LISTS := {
+	"poniatowski": ["WN/lantern/walk", "WN/lantern/stair", "WS/stairwell/out", "EN/lobby/outer",
+			"ES/belfry/walk", "ES/flood/out"],
 	"powisle_towers": ["N/belfry/N", "N/belfry/E", "N/belfry/S", "N/belfry/W", "S/belfry/N", "S/belfry/E", "S/belfry/S", "S/belfry/W",
 			"N/portal/S", "N/portal/W", "S/portal/N", "N/flood/S", "S/flood/N", "N/lantern/SW", "N/lantern/SE", "S/lantern/NW", "S/lantern/NE",
 			"arcade/window/N", "arcade/lunette/W", "gallery/pendant/in"],
