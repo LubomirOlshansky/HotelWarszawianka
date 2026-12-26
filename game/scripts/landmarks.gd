@@ -2411,6 +2411,7 @@ const PARTS: Array[String] = [
 	"fuel",
 	"works",
 	"first_route",
+	"kp_krzyz",
 	"powstancow",
 	"kp_obozna",
 	"kp_zamoyski",
