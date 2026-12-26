@@ -37,6 +37,7 @@ levels (if their folder is given) to balance the buses against.
   horn_player  the night-buses loop: the player's little hatch's own horn, one short bright
       "meep" (494 / 622 Hz, 0.3 s, a nasal square through a 1.3 kHz band): the B key and
       the HUD's horn button (buses.gd)
+  truck_horn   the boar round-up (boar_rush.gd): the zoo truck's two brassy tones, 0.9 s
   nitro_whoosh G13b (car.gd nitro_started): the Kebab Boost lighting, 0.9 s: a low thump, then
       band-passed noise sweeping 500 -> 3,200 Hz and back, a hiss of gas on top
   pigeons      a flock flushing
@@ -629,6 +630,22 @@ def horn(double):
                 out[i] += 0.5 * sq * env
     out = mix((0.5, biquad(out, "lp", 1800.0, 0.7)), (0.8, biquad(out, "bp", 1150.0, 2.0)))
     return saturate(out, 1.3)
+
+
+def truck_horn():
+    """The zoo truck's horn (boar_rush.gd): two brassy tones, low then lower, like an old holiday-camp lorry."""
+    out = zeros(int(0.95 * RATE))
+    for start, end, chord in ((0.0, 0.24, (311.0, 392.0)), (0.29, 0.86, (233.0, 294.0))):
+        for f in chord:
+            ph = 0.0
+            for i in range(int(start * RATE), int(end * RATE)):
+                t = (i - start * RATE) / RATE
+                ph += f * (1.0 + 0.004 * math.sin(2 * math.pi * 6.0 * t)) / RATE
+                saw = 2.0 * (ph % 1.0) - 1.0
+                env = min(1.0, t / 0.02) * min(1.0, ((end - start) - t) / 0.07)
+                out[i] += 0.42 * saw * env
+    out = mix((0.6, biquad(out, "lp", 1800.0, 0.8)), (0.7, biquad(out, "bp", 900.0, 1.6)))
+    return saturate(out, 1.6)
 
 
 def horn_player():
@@ -2552,6 +2569,8 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "smash_car": lambda: [smash_car()],
         # The night-buses loop (buses.gd): the player's horn.
         "horn_player": lambda: [horn_player()],
+        # The boar round-up (boar_rush.gd): the zoo truck's horn.
+        "truck_horn": lambda: [truck_horn()],
         # G13b (car.gd): the nitro lighting.
         "nitro_whoosh": lambda: [nitro_whoosh(93)],
         # The vintage-tram loop (old_tram.gd): the old set's creak and its bell.

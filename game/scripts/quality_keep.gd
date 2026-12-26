@@ -109,6 +109,16 @@ const LIVE_SETTLE := 30.0
 const LIVE_UP_AFTER := 120.0
 const LIVE_UP_LATE := 0.02
 var live_steps := 0
+## A race that drives with a camera of its own (closed_race.gd `lend_view`, set by main.gd) is a few minutes in another
+## picture, dearer than the city's: what is slow there says nothing about the level the rest of the game can hold (F
+## 2026-12-26: an iPhone 16 Pro Max sat at Medium). So a live step taken there is given back with the view, and its
+## seconds count for no verdict: not the session's, not the level above's.
+var borrowed := false:
+	set(on):
+		if on != borrowed:
+			borrowed = on
+			_live_reset()
+var _borrowed_steps := 0
 var _live_fps: Array[float] = []
 var _sec_t := 0.0
 var _sec_frames := 0
@@ -328,6 +338,7 @@ func resumed(m: Object) -> void:
 		m.settings.auto_rise_pending = true
 		m.settings.save()
 	live_steps = 0  # the earned level replaces the live steps of the stretch before the background
+	_borrowed_steps = 0
 	_up_locked = false
 	_stepped_up = false
 	_cool_steps = 0  # steps counted before the background are not credited to the next verdict
@@ -359,6 +370,7 @@ func chosen(m: Object, save_now := true) -> void:
 		# Code review 13 Dec: a new Auto stretch starts clean, as after the background (`resumed`): the steps and the
 		# step-up lock of the stretch before the switch must not charge or hold this one.
 		live_steps = 0
+		_borrowed_steps = 0
 		_up_locked = false
 		_stepped_up = false
 	m.settings.quality = m.quality_choice
@@ -409,7 +421,12 @@ func frame(m: Object, dt: float) -> void:
 			_air_frame(m, dt)
 		return
 	if m.quality_choice == Tiers.AUTO:
+		if _borrowed_steps > 0 and not borrowed:
+			_give_back(m)
+			return
 		_live_frame(m, dt)
+		if borrowed:
+			return
 		if _rise_on:
 			_rise_frame(m, dt)
 			return
@@ -486,7 +503,7 @@ func _live_frame(m: Object, dt: float) -> void:
 
 
 func _live_step(m: Object, by: int, why: String) -> void:
-	if by < 0 and _rise_on:
+	if by < 0 and _rise_on and not borrowed:
 		_rise_down(m, why)
 		return
 	var was := int(m.auto_quality)
@@ -498,17 +515,20 @@ func _live_step(m: Object, by: int, why: String) -> void:
 		return
 	if by < 0:
 		live_steps += 1
-		if not Thermal.hot(heat):
+		if borrowed:
+			_borrowed_steps += 1
+		elif not Thermal.hot(heat):
 			_cool_steps += 1
 			var s: Object = m.settings
 			if _auto_done and _struggled and int(s.auto_drop) < 3:  # after the verdict: the deeper cool drop is saved now
 				s.auto_drop = int(s.auto_drop) + 1
 				if s.persistent:
 					s.save()
-		if _stepped_up:
+		if _stepped_up and not borrowed:
 			_up_locked = true  # it was stepped up and could not hold it: down for the session
 	else:
 		live_steps -= 1
+		_borrowed_steps = maxi(0, _borrowed_steps - 1)
 		_cool_steps = maxi(0, _cool_steps - 1)
 		_stepped_up = true
 	print("quality: Auto steps %s live, %s to %s (%s)%s" % ["down" if by < 0 else "up", Tiers.NAMES[was], Tiers.NAMES[level], why,
@@ -516,6 +536,26 @@ func _live_step(m: Object, by: int, why: String) -> void:
 	var stats: Object = m.get("play_stats")
 	if stats != null:
 		stats.change_why = "live_down" if by < 0 else "live_up"
+	m.auto_quality = level
+	m._set_quality(Tiers.AUTO)
+
+
+## The race's camera is gone: the level it was started at comes back at once. A hot phone keeps the steps and climbs by
+## the calm minutes, as after any other step.
+func _give_back(m: Object) -> void:
+	var steps := _borrowed_steps
+	_borrowed_steps = 0
+	if Thermal.hot(heat):
+		return
+	var was := int(m.auto_quality)
+	var level := mini(was + steps, maxi(was, _base + int(_rise_on)))
+	live_steps = maxi(0, live_steps - steps)
+	if level == was:
+		return
+	print("quality: Auto back from the race's view, %s to %s" % [Tiers.NAMES[was], Tiers.NAMES[level]])
+	var stats: Object = m.get("play_stats")
+	if stats != null:
+		stats.change_why = "view_back"
 	m.auto_quality = level
 	m._set_quality(Tiers.AUTO)
 

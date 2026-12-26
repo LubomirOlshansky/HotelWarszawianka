@@ -50,13 +50,14 @@ const CUTS := 5
 ## The tags drift_event.gd asks dialogue.json "bokiem" for.
 const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "retry_rough", "bank", "transition", "zone", "spin",
 		"warm_kick", "warm_shallow", "warm_deep", "warm_flick", "warm_hand", "warm_wall", "warm_done", "quali_pass", "chase", "draw", "podium", "bjorn", "kaska",
-		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won"]
+		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won",
+		"patelnia_won", "patelnia_lost", "osemka_won", "osemka_lost", "agrafka_won", "agrafka_lost", "wisla_won", "wisla_lost"]
 ## The 13 lines of 0b.5 (the second tip as critique change 11 has it; its retry line about the wall dropped).
 const OB_TAGS := ["call", "car", "gate", "tip", "bank", "transition", "zone", "spin", "bjorn", "hrabia_lost", "out", "retry"]
 const WORDS := ["warmup", "quali", "final", "start", "to_final", "rematch", "again", "next", "take", "q_line", "you", "hrabia",
 		"close", "contact", "gap", "off_track", "gift", "parked", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
-		"quest_name", "tail", "blurb", "tracks", "no_finish", "new_star", "new_stars", "all_stars", "goal_zones", "goal_swings", "goal_slide", "goal_yanks",
-		"live_swings", "live_slide", "live_yanks"]
+		"quest_name", "tail", "blurb", "tracks", "no_finish", "new_star", "new_stars", "all_stars", "goal_reach", "goal_swings", "goal_chain", "goal_slide", "goal_yanks",
+		"live_swings", "live_chain", "live_slide", "live_yanks"]
 
 
 ## The wallet with what the event reads beyond fakes.gd's (which has the jobs and the intro): the paints.
@@ -518,6 +519,7 @@ func _e4_final() -> void:
 	ev.final_result(30000, 20000)
 	_expect(ev.finals_lost() == 0, "E4: a win clears the finals lost in a row (%d)" % ev.finals_lost())
 	var w := ev.wallet as EventWallet
+	_expect("tracks" in ev._ui.card_ids(), "E4: a win's card shows the way to the tracks (%s)" % ev._ui.card_ids())
 	_expect("take" in ev._ui.card_ids(), "E4: a win's card has ODBIERZ (%s)" % ev._ui.card_ids())
 	_expect(w.money == DriftEvent.PRIZE_ZL and w.respect == DriftEvent.PRIZE_RESPECT and w.paints.has(DriftEvent.PAINT_ID) and ev.won() and w.saves > saves,
 			"E4: a win is paid, done and saved on its card, before ODBIERZ: %d zł, %d respect, paints %s, done %s, saves %d→%d" % [w.money, w.respect, w.paints, ev.won(), saves, w.saves])

@@ -34,6 +34,7 @@ barriertiers         smoke
 beach                local     slow
 bikeriders           quick
 blockeaves           quick
+boarrush quick
 boatrace             quick
 boot                 quick
 boot-run             smoke
