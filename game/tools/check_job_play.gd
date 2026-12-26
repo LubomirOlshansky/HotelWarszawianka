@@ -365,6 +365,7 @@ func _go() -> void:
 	_s_n_book()
 	_s_o_ends()
 	_s_o_guided()
+	_s_o_films()
 	_production_first_drops()
 	_first_helps()
 	_short_order()
@@ -4760,6 +4761,45 @@ func _guided_handover_caption() -> void:
 	r.director.wallet = null
 	r.q.wallet = r.wallet
 	w.free()
+
+
+## F 2026-12-26: the two pixel scenes round the guided first order. The drive waits for the first, the receipt and
+## the pay for the second, each comes once, and only for the pavilion they are about.
+func _s_o_films() -> void:
+	_rig()
+	var q: Jobs = r.q
+	var up: Array[bool] = []
+	q.set("_scene_up", func(on: bool) -> void: up.append(on))
+	q.first_guided = true
+	var fs: int = q.first_stand()
+	q.pin_first(fs)
+	var ring: Vector3 = _stand(fs)["ring"]
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_order" and _stage() == 1, "G: the pull-in plays the museum's order before the drive (stage %d)" % _stage())
+	_skip_film(q)
+	_ok(_stage() == 2 and r.hud.toasts[-1].contains(Jobs.FIRST_DOOR_CUSTOMER), "G: the curator's order drives off after the scene (%s)" % r.hud.toasts[-1])
+	_o_park(300.0, 46.0)
+	_at(FAR)
+	_f()
+	q.first_guided = true
+	q.pin_first(fs)
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(q.pixel_scenes == null and _stage() == 2, "G: the order taken again doesn't tell the story twice (stage %d)" % _stage())
+	_deliver()
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_eaten" and r.wallet.payments.is_empty() and r.hud.card == "", "G: at the door the second scene comes before the receipt")
+	_skip_film(q)
+	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and r.hud.card != "", "G: then the pay and its receipt, once")
+	_ok(r.hud.body_en.begins_with("KEBAB, 2026. Delivery: 0:"), "G: the receipt is the exhibit's label with the player's time (%s)" % r.hud.body_en)
+	_ok(up == [true, false, true, false], "G: the game is held and let go once for each scene: %s" % [up])
+	_ok(not bool(q._make_kebab_order(fs, 1).get("filmed", false)), "G: an ordinary order has no scene")
+
+
+func _skip_film(q: Jobs) -> void:
+	if q.pixel_scenes != null:
+		q.pixel_scenes._age = 1.0  # past the moment in which a tap doesn't count
+		q.pixel_scenes.skip()
 
 
 ## The legacy first order hands over without an offer card and can be tried again after a stall.
