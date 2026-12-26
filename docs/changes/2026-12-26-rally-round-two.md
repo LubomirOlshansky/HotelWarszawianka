@@ -5,7 +5,6 @@
 - fixed: tyre marks were steps instead of curves, and dashes when the brake flickered (skids.gd)
 - fixed: a car could get in among the people by the blue barrel, through them or round the rail's end: the rail turns back past the last row and the people are solid (check_rally.gd R4)
 - fixed: from the blue barrel one could drive down the stairs or away up Karowa: blocks close both (rally_stages.json `bars`)
-- found: in both passages under the Karowa viaduct the drawn ground rises up to 0.8 m through the right side of the road (at -320,-901 and -300,-910); two more strips in CORRIDORS of tools/karowa_road.py would level it, with the next map batch
 - found: a closed race's `stop_spot` is still its next gate, so the braking help may brake for it (closed_race.gd)
 - found: black tyre marks on grass (skids.gd draws the same mark on every ground)
 - found: the pause card says "finish what's on first" during a rally's countdown and right after its finish
