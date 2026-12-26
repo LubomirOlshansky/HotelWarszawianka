@@ -1231,10 +1231,11 @@ const MPW_ROOF_DARK := Color("#4a4e52")
 ## The west leg's blocks and the halls: [u0, u1, v0, v1, eaves, top] in the frame.
 const MPW_W1 := [-0.8, 9.5, 0.0, 12.0, 15.0, 19.0]
 const MPW_W2 := [0.0, 18.0, 12.0, 63.5, 14.0, 15.5]
-const MPW_W2N := [9.5, 18.0, 4.5, 12.0, 14.0, 15.5]
+const MPW_W2N := [9.5, 18.0, 4.5, 12.0, 17.0]  # white, a head higher than the wing before it (night photo)
 const MPW_W3 := [-0.8, 5.5, 63.5, 73.5, 15.0, 17.0]
 const MPW_W3_WHITE := [5.5, 18.3, 63.5, 73.5, 15.6]  # the south block's white part, four storeys
-const MPW_LOW := [9.5, 52.3, 0.3, 4.5, 12.5, 12.5]   # the pale bannered wing (look check: 3 storeys)
+const MPW_LOW := [9.5, 40.6, 0.3, 4.5, 12.5, 12.5]   # the pale bannered wing (look check: 3 storeys)
+const MPW_LOW_BRICK := [40.6, 57.7, 0.3, 4.5, 12.5]  # its brick end by the ticket pavilion (court photos)
 ## [u0, u1, v0, v1, eaves, ridge, ridge along u]
 const MPW_HALLS := [
 	[18.0, 40.6, 4.5, 23.0, 12.0, 16.5, false],   # M1
@@ -1374,7 +1375,7 @@ func _build_mpw(site: Dictionary) -> void:
 	var south := _b
 	_mode = M_STONE
 	# The west leg on Przyokopowa: the arcade hall between the two corner blocks.
-	for blk: Array in [MPW_W1, MPW_W2, MPW_W2N, MPW_W3]:
+	for blk: Array in [MPW_W1, MPW_W2, MPW_W3]:
 		_mpw_block(blk)
 	# W2's street front: eleven bays between brick piers (the fourth from the north blind), the
 	# paired small arches of the ground floor under one archivolt, a small arch over them, the
@@ -1431,14 +1432,23 @@ func _build_mpw(site: Dictionary) -> void:
 	_arch_panel(_w(14.5, 0.3), east, -south, 3.6, g + 0.0, g + 3.4, MPW_CREAM.lightened(0.05), 0.04, M_STONE)
 	for u: float in [12.4, 14.5, 16.6]:
 		_arch_panel(_w(u, 0.3), east, -south, 0.7, g + 0.0, g + 2.1, MIROWSKA_DOOR, 0.08, M_GLASS)
-	for k in 9:
+	for k in 5:
 		var wu := 22.0 + 3.5 * k
 		_mpw_win(_w(wu, 0.3), east, -south, 0.35, 3.0, 4.2, MPW_GLASS, MPW_CREAM.darkened(0.12))
 		for sill: float in [5.6, 8.9]:
 			_mpw_win(_w(wu, 0.3), east, -south, 0.55, sill, sill + 2.0, MPW_GLASS, MPW_CREAM.darkened(0.12))
-	for bu: float in [20.2, 51.0]:
+	for bu: float in [20.2, 38.6]:
 		_lbox(bu + 0.45, 0.22, 0.45, 0.04, g + 4.6, g + eave - 0.9, MPW_WHITE, M_STONE, MPW_WHITE)
 		_lbox(bu - 0.45, 0.22, 0.45, 0.04, g + 4.6, g + eave - 0.9, MPW_RED.lightened(0.15), M_STONE, MPW_RED)
+	# The brick end: tall round arches at the ground under a row of slim cream panels and a brick band.
+	var red := MPW_LOW_BRICK
+	_prism(_mpw_rect(red[0], red[1], red[2], red[3]), g - 0.6, g + float(red[4]), MPW_BRICK, Color("#55585c"), M_STONE + FLOOD_SOFT, M_STONE)
+	_wall(_w(red[0], red[2] - 0.05), _w(red[1], red[2] - 0.05), g + 11.4, g + 12.1, -south, MPW_BAND)
+	for k in 6:
+		var at := _w(42.1 + 2.8 * k, red[2])
+		_mpw_win(at, east, -south, 0.95, 0.9, 3.4, MPW_GLASS)
+		for s: float in [-0.62, 0.62]:
+			_arch_panel(at + east * s, east, -south, 0.34, g + 6.6, g + 9.8, MPW_CREAM, 0.04, M_STONE)
 	for k in 4:
 		var fp := _w(26.0 + 6.0 * k, -2.6)
 		_beam(Vector3(fp.x, g, fp.y), Vector3(fp.x, g + 9.5, fp.y), 0.12, MPW_WHITE)
@@ -1476,6 +1486,7 @@ func _mpw_white_side(east: Vector2, south: Vector2) -> void:
 	var white := MPW_WHITE.darkened(0.06)
 	_prism(_mpw_rect(b[0], b[1], b[2], b[3]), g - 0.6, g + float(b[4]), white, MPW_FLAT, M_STONE, M_STONE)
 	_parapet(_mpw_rect(b[0], b[1], b[2], b[3]), g + float(b[4]), 0.5, white)
+	_prism(_mpw_rect(MPW_W2N[0], MPW_W2N[1], MPW_W2N[2], MPW_W2N[3]), g - 0.6, g + float(MPW_W2N[4]), white, MPW_FLAT, M_STONE, M_STONE)
 	_wall(_w(18.05, 45.2), _w(18.05, 63.5), g - 0.4, g + 14.0, east, white)
 	_mode = M_GLASS
 	for storey in 4:

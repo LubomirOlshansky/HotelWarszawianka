@@ -293,7 +293,6 @@ mokotowska_square.md
 mostowski.md
 motel_one.md
 moxy_city.md
-mpw.md
 mpwik.md
 msn.md
 muzeum_etnograficzne.md
@@ -535,7 +534,6 @@ wsa.md
 wschodnia.md
 wschodnia_podm.md
 wszystkich.md
-wtt.md
 wydzial_pedagogiczny.md
 zabkowska_east_north.md
 zabkowska_east_south_brzeska.md

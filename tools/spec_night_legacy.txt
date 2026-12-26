@@ -98,7 +98,6 @@ misjonarze_radna.md
 misjonarze_tyl.md
 moderna.md
 mostowski.md
-mpw.md
 msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
@@ -210,7 +209,6 @@ wizytki_klasztor.md
 wola_center.md
 wschodnia.md
 wszystkich.md
-wtt.md
 zacheta.md
 zachodni_brzezek.md
 zielonoswiatkowy.md

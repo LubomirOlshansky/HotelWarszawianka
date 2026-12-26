@@ -83,7 +83,6 @@ misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
 moderna.md
-mpw.md
 msn.md
 narodzenia.md
 niecala7.md
@@ -175,7 +174,6 @@ wizytki.md
 wizytki_klasztor.md
 wschodnia.md
 wszystkich.md
-wtt.md
 zacheta.md
 zachodni_brzezek.md
 zielonoswiatkowy.md

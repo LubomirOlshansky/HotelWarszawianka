@@ -28,11 +28,11 @@ Frame: u east, v south from the outline's NW corner (-2955.1, 160.4), turned 2.4
 the west wall (the east edge then sits at u 57.7 all along).
 
 - West leg on Przyokopowa: W1 (north corner block, u -0.8..9.5, v 0..12, brick to 15 m, cream
-  attic to 19 m), W2 (the arcade hall, u 0..18, v 12..63.5 plus its north end u 9.5..18,
-  v 4.5..12, brick to 14 m, attic to 15.5 m), W3 (south corner block, u -0.8..18.3, v 63.5..73.5,
+  attic to 19 m), W2 (the arcade hall, u 0..18, v 12..63.5 plus its white north end u 9.5..18,
+  v 4.5..12, 17 m; the hall is brick to 14 m, attic to 15.5 m), W3 (south corner block, u -0.8..18.3, v 63.5..73.5,
   to 15 / 17 m). The corner blocks stand 0.8 m forward of the hall. Of W3 only the street part
   (u -0.8..5.5) is brick; the yard part (u 5.5..18.3, 15.6 m) is white render.
-- Low yard wing: u 9.5..52.3, v 0.3..4.5, 7 m.
+- Low yard wing: v 0.3..4.5, 12.5 m, pale render from u 9.5 to 40.6 and brick from there to 57.7.
 - Halls in pale render: M1 (u 18..40.6, v 4.5..23, eaves 12, ridge 16.5), M2 (v 27..44.5,
   ridge 16), E1 (u 40.6..57.7, v 4.5..23, ridge 17), E2 (v 27..45, eaves 11, ridge 15), a cross
   gable between them (v 23..27, ridge 14).
@@ -40,7 +40,27 @@ the west wall (the east edge then sits at u 57.7 all along).
 - Office block: 22 x 13.2 m at (-2931, 130), turned 14.7 degrees, eaves 12.5 m, hip to 17 m.
 - Gatehouse x -2959..-2949.6, z 142.3..148.4; KASA pavilion x -2911.5..-2904.5, z 139.5..151.
 
+3D check: refs/wola_mpw/3dtiles/wola_mpw_top.png 2026-12-26
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| West leg and halls | -2924, 181: 74 x 58 m, 14.2 m (LoD2) | the long leg under a dark flat roof with a pale light strip, two pairs of grey metal gables, white walls to the court | fixed: white court side and south block, darker roof |
+| Tower | in the same outline | open steel platform over a grey shaft at the south-east corner | match |
+| Office block | -2933, 130: 16 x 22 m, 14.2 m (LoD2) | brick, a steep red tile roof with rows of rooflights | fixed: rooflights, panels on the upper floors only |
+| Ticket pavilion | -2907, 144: 8 x 11 m, 4.3 m | small gabled house by the memorial wall | match |
+| Gatehouse | -2955, 145: 9 x 6 m, 4.3 m | dark gabled roof at the street wall | match |
+| Memorial wall | four parts from -2884, 183 to -2871, 211, 4.3 m | one long curved wall along the park path | match: one wall in place of the four |
+| Tobruk | -2926, 117: 5 x 3 m; -2936, 121: 8 x 4 m | under trees and a tent, not legible | differs: the shell stands at the mapped spot, the 8 x 4 m shed is not built |
+| South shed | -2951, 255: 4 x 2 m, 4.3 m | hidden by trees | not ours: the map's own block |
+
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| West | Przyokopowa | 270 | refs/mpw/14.jpg, refs/mpw/17.jpg | yes | Brick corner blocks with paired arched windows, between them the arcade hall: tall fan windows between piers, small arches below, a cream frieze and attic. |
+| North | the entrance court | 180 | refs/wola_mpw/street/map_150001257072352.jpg, refs/wola_mpw/street/map_464352054799132.jpg | yes | Pale render with round-headed windows and blind arches; its east end is brick with tall round arches under slim cream panels. |
+| East | Freedom Park | 90 | refs/mpw/8.jpg | no | Two pale gables behind steel grids, the tower to the left. |
+| South | the gravel court | 0 | refs/mpw/5.jpg | yes | The brick corner block and beside it the white four-storey block with four columns of windows and banners. |
 
 - W2 street front: brick piers every 4.6 m (0.6 x 0.3 m); in each of the 11 bays two small
   arched windows (0.84 m, sill 0.8, spring 2.3) under one brick archivolt, a small arch over them
@@ -51,8 +71,8 @@ the west wall (the east edge then sits at u 57.7 all along).
 - W3: three narrow windows per floor to the street, one to the south; its white part has four
   storeys of four windows to the south and three to the court. The hall's court wall is white too.
 - W2 yard side: four tall windows to the gravel court.
-- Low wing: the museum's doors (three, under a cream arch) and nine small arched windows to the
-  yard.
+- Low wing: the museum's doors (three, under a cream arch) and five rows of arched windows to the
+  yard; its brick end has six tall round arches at the ground under pairs of slim cream panels.
 - Halls: the red steel grids (six posts, four rails) on E1's and E2's park gables, a door and
   three small windows in E1's gable, arched windows along the south wall of M2 and E2.
 - Office block: brick, four floors of windows, cream panels between the windows of the two upper
@@ -85,25 +105,43 @@ dark metal, the KASA's grey metal.
 
 No new material or draw call (the city's one building surface).
 
-## 6. Ground and night
+## 6. Ground
 
 Car collision: the museum's outline, the office block, the gatehouse, the KASA, the fence runs
 and the Wall of Remembrance. The brick fence on Przyokopowa (1.2 m wall, cream coping, posts
 every 6.5 m with tile caps, black railing to 2.35 m) runs 3 m out from the west wall from z 155
 to 235 and from 114 to 142; the black steel gate between z 148 and 155. The Tobruk is a low
 concrete shell at OSM's spot (-2926, 117) (*photo check*: the museum's own bunker may stand
-elsewhere in the park). Night (11.jpg, the Commons evening photo from Grzybowska):
-the brick of the street leg and of the office block stands in a low warm wash from the ground
-(FLOOD_SOFT; the photo's red light belongs to one event and is not copied), the cream attics
-and the halls stay dark, the Kotwica on the shaft is lit (M_STONE_LIT), the blue-white light under
-the tower's platform (M_LAMP), the windows (M_GLASS).
+elsewhere in the park).
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3, 3055 triangles, budget 3660. Shots: from Przyokopowa `--at=-2970,195 --yaw=90`, from
+Night check: refs/mpw/11.jpg 2026-12-26
+
+Family: floodlit stone
+
+Profile: public_dark
+
+The Commons evening photo from Grzybowska shows the street walls and the office block washed from
+the ground. Its red light belongs to one event and is not copied: ours is the brick's own colour in
+a low warm wash. The cream attics and the halls stay dark. Nothing blinks and nothing is lettered.
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| flood | the brick of the street leg, of the yard wing's end and of the office block | warm, low | dusk to dawn | M_STONE + FLOOD_SOFT |
+| flood | the Kotwica on the tower's shaft | warm white | dusk to dawn | M_STONE_LIT |
+| edges | under the tower's platform | blue-white #bfd8ff | dusk to dawn | M_LAMP |
+| lobby | the doors under the cream arch | warm | evening | M_GLASS |
+
+By day and in rain: The afternoon sun lights the brick on Przyokopowa and leaves the piers' shadows
+in the arcade; the wet cobbles of the court reflect the sky.
+
+## 8. Detail level and budget
+
+L3, 3059 triangles, budget 3660. Shots: from Przyokopowa `--at=-2970,195 --yaw=90`, from
 Towarowa over the park `--at=-2843,190 --yaw=270`; `--prebuilt` for the sector path.
 
-## 8. Parts table
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
@@ -116,7 +154,7 @@ Towarowa over the park `--at=-2843,190 --yaw=270`; `--prebuilt` for the sector p
 | frieze | panel | 1.4 m | W2 front, 12.2 m | M_STONE | 3 facade |
 | corner windows | arched panels | 1.1 / 0.9 m | W1, W3 | M_GLASS | 3 facade |
 | arms | two discs | r 0.8 / 0.5 | W1 street face, 12.4 m | M_STONE | 3 facade |
-| low wing | prism | 42.8 x 4.2 x 7 m | yard side | M_STONE | 2 massing |
+| low wing | prisms | 31.1 and 17.1 x 4.2 x 12.5 m | yard side | M_STONE | 2 massing |
 | doors | arched panels | 3 x 1.4 m | low wing, u 12.4-16.6 | M_GLASS | 6 ground |
 | halls | prisms + gables | eaves 11-12, ridges 14-17 | behind W2 | M_STONE | 4 roof |
 | grids | beams | 6 posts + 4 rails | E1, E2 east gables | M_STONE | 3 facade |
@@ -129,7 +167,7 @@ Towarowa over the park `--at=-2843,190 --yaw=270`; `--prebuilt` for the sector p
 | platform light | thin box | 7 x 7 m | under the platform | M_LAMP | 6 night |
 | flag | pole + 2 quads | 4.5 m, 2.5 x 1.6 m | cabin roof | M_STONE | 1 identity |
 | office | prism + hip | 22 x 13.2 m, 12.5 / 17 m | (-2931, 130) | M_STONE | 2 massing |
-| office strips | panels | 1.2 m | between window columns | M_STONE | 3 facade |
+| office panels | panels | 1.2 x 4.8 m | between the windows of the upper two floors | M_STONE | 3 facade |
 | gatehouse | prism + gable + 3 pinnacles | 9.4 x 6.1 m, 6.5 m | at the gate | M_STONE | 6 ground |
 | kasa | prism + gable + 3 arches | 7 x 11.5 m, 5.5 m | in the yard | M_STONE | 6 ground |
 | fence | low wall, posts, railing | 1.2 / 2.5 m | 3 m off the west wall | M_STONE | 6 ground |
