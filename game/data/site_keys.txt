@@ -1723,3 +1723,10 @@ wp_3118
 wp_12045
 wp_9679
 wp_4377
+# wola_karolkowa.gd
+wk_grzybowska85
+wk_grzybowska85a
+wk_przyokopowa35
+wk_hrubieszowska6a
+wk_hrubieszowska7
+wk_hrubieszowska9

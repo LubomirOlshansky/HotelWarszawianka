@@ -88,6 +88,7 @@ COST = {
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
     "slot_window": (6, 0, ""),
+    "segmental_panel": (12, 2, "mullions"),
     "moulded_cornice_ring": (0, 6, "corners"),
     "arch_wall": (2, 24, "arches"),    # 4 segments, one face; +16 an arch with `back`
     "arch_lattice": (0, 2, "bars"),

@@ -156,6 +156,10 @@ f + 0.155. The lip stands in for a cut reveal: a real 15 cm recess costs
 
 ### Lean parts II: Warsaw's building types (2026-11-28)
 
+`kit_segmental_panel(u, y, spring, hw, rise, surround, infill, mullions)` draws an
+unlit shallow-arched masonry opening. Use boards, brick or dark glazing as the infill.
+It costs 12 triangles plus two per mullion.
+
 F asked whether the window base should grow (windows, balconies and the rest). These are the
 parts the first lean set lacked for the kinds of building Warsaw is made of. Same rules: flat
 layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
