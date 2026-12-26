@@ -2198,9 +2198,12 @@ func _later_two_things() -> void:
 		tk.free()
 
 
-## LATER, then the player rings Kebabulo back before the card is due: it must not wait for the chapter's end.
+## LATER, then the player rings Kebabulo back before the card is due, or starts anything else from the map: the
+## card must neither wait for its end nor come over it.
 func _later_story_taken() -> void:
-	for wait: float in [0.0, First10.LATER_DELAY + 0.5]:  # before Janusz is sent for, and while he rolls up
+	# Before Janusz is sent for, and while he rolls up; by Kebabulo's chapter, and by START on another poster.
+	for way: Array in [[0.0, true], [First10.LATER_DELAY + 0.5, true], [0.0, false], [First10.LATER_DELAY + 0.5, false]]:
+		var wait: float = way[0]
 		var r := _win_rig()
 		var g: First10 = r.g
 		var riv := ToyRivals.new()
@@ -2217,9 +2220,12 @@ func _later_story_taken() -> void:
 		g.link_tajny(tk)
 		tk.put_off.emit()
 		_win_clock(g, g.t + wait)
-		tk.saved = 1
+		if way[1]:
+			tk.saved = 1
+		else:
+			g.yield_road()
 		_win_clock(g, g.t + First10.LATER_DELAY + First10.CHOICE_HALINA_WAIT + 2.0)
-		_expect(not r.hud.cards_up() and not riv.waiting and not riv.guide_hold, "later, story taken after %.1f s: no card, no offers held" % wait)
+		_expect(not r.hud.cards_up() and not riv.waiting and not riv.guide_hold, "later, %s after %.1f s: no card, no offers held" % ["story taken" if way[1] else "START on the map", wait])
 		g.jobs = real_jobs
 		_win_free(r)
 		riv.free()
