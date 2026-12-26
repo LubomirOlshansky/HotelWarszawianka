@@ -1691,6 +1691,78 @@ func kit_rooflight(path: PackedVector2Array, y: float, half_width: float, rise: 
 	_mode = keep
 
 
+## A shallow barrel of glass over a rectangular terrace conservatory. `plan` is local,
+## with the ridge along u. The existing gallery glass mode supplies the daylight hue.
+func kit_glazed_barrel(plan: Rect2, spring: float, rise: float, glass: Color, frame: Color) -> void:
+	var keep := _mode
+	const SEGS := 6
+	var ribs := maxi(2, roundi(plan.size.x / 1.15))
+	var mid := plan.get_center().y
+	var half_width := plan.size.y * 0.5
+	for i in SEGS:
+		var a0 := PI * float(i) / SEGS
+		var a1 := PI * float(i + 1) / SEGS
+		var v0 := mid + half_width * cos(a0)
+		var v1 := mid + half_width * cos(a1)
+		var h0 := spring + rise * sin(a0)
+		var h1 := spring + rise * sin(a1)
+		var side := _b * (h1 - h0)
+		var normal := Vector3(side.x, v0 - v1, side.y).normalized()
+		var a := _w(plan.position.x, v0)
+		var b := _w(plan.end.x, v0)
+		var c := _w(plan.end.x, v1)
+		var d := _w(plan.position.x, v1)
+		_mode = M_GLASS_ROOF + 0.75
+		_quad(Vector3(a.x, h0, a.y), Vector3(b.x, h0, b.y),
+				Vector3(c.x, h1, c.y), Vector3(d.x, h1, d.y), normal, glass)
+		for end: float in [plan.position.x, plan.end.x]:
+			var middle := _w(end, mid)
+			var p0 := _w(end, v0)
+			var p1 := _w(end, v1)
+			var along := _a if end == plan.end.x else -_a
+			_tri(Vector3(middle.x, spring, middle.y), Vector3(p0.x, h0, p0.y), Vector3(p1.x, h1, p1.y),
+					Vector3(along.x, 0.0, along.y), glass, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+		_mode = M_STONE
+		for j in ribs + 1:
+			var u := lerpf(plan.position.x, plan.end.x, float(j) / ribs)
+			var p0 := _w(u - 0.055, v0)
+			var p1 := _w(u + 0.055, v0)
+			var p2 := _w(u + 0.055, v1)
+			var p3 := _w(u - 0.055, v1)
+			_quad(Vector3(p0.x, h0 + 0.1, p0.y), Vector3(p1.x, h0 + 0.1, p1.y),
+					Vector3(p2.x, h1 + 0.1, p2.y), Vector3(p3.x, h1 + 0.1, p3.y), normal, frame)
+	_mode = keep
+
+
+## A rectangular open roof or terrace frame. Four square posts carry a continuous header
+## and `rafters` crossbars. The caller supplies the supporting roof or deck.
+func kit_pergola(plan: Rect2, y: float, height: float, colour: Color, rafters := 0) -> void:
+	const WIDTH := 0.22
+	var x0 := plan.position.x
+	var x1 := plan.end.x
+	var v0 := plan.position.y
+	var v1 := plan.end.y
+	var head := y + height - WIDTH
+	for u: float in [x0, x1 - WIDTH]:
+		for v: float in [v0, v1 - WIDTH]:
+			_kbox(u, u + WIDTH, v, v + WIDTH, y, head + 0.06, colour)
+	for v: float in [v0, v1 - WIDTH]:
+		_kbox(x0 - 0.035, x1 + 0.035, v - 0.035, v + WIDTH + 0.035, head, head + WIDTH, colour)
+	for i in rafters + 2:
+		var u := lerpf(x0, x1 - WIDTH, float(i) / float(rafters + 1))
+		_kbox(u, u + WIDTH, v0 + WIDTH + 0.035, v1 - WIDTH - 0.035, head, head + WIDTH, colour)
+
+
+## Round pier or wall lamp: a dark octagonal backing and a warm face 9 cm off the wall.
+func kit_round_sconce(u: float, y: float, radius: float, metal: Color, bulb: Color) -> void:
+	for i in 8:
+		var a := Vector2.from_angle(TAU * float(i) / 8.0) * radius
+		var b := Vector2.from_angle(TAU * float(i + 1) / 8.0) * radius
+		_ktri(u, y, u + a.x, y + a.y, u + b.x, y + b.y, _face + 0.04, metal, M_STONE)
+		_ktri(u, y, u + a.x * 0.77, y + a.y * 0.77, u + b.x * 0.77, y + b.y * 0.77,
+				_face + 0.09, bulb, M_LAMP)
+
+
 ## A free column at u, v (local metres), from y0 to y1 (absolute), shaft radius `r`: `TUSCAN` a
 ## square plinth, an 8-sided shaft and a square capital; `CORINTHIAN` a 6-sided shaft with a
 ## flared capital under a square abacus; `DORIC` no base, an 8-sided fluted shaft tapering to 0.82 r
@@ -4726,3 +4798,8 @@ func kit_sampler() -> void:
 	kit_slab_cladding(0.0, 3.0, g + 0.2, g + 7.8, 1.2, 1.6, [PAL_GREY_STONE, PAL_GREY_GRANITE, PAL_DARK_STEEL])
 	_kquad(3.4, 5.6, g + 0.2, g + 2.8, 0.05, PAL_GLASS_DARK, pack_pane(1, 0.99, 0.5))
 	kit_check_film(3.4, 5.6, g + 0.2, g + 2.8, 0.45, PAL_DARK_STEEL)
+	# The Słomińskiego roof frames and round base lamp.
+	kit_glazed_barrel(Rect2(0.6, -4.45, 3.0, 1.7), g + 8.0, 0.52, PAL_GLASS_PALE, PAL_ALUMINIUM)
+	kit_pergola(Rect2(3.95, -4.45, 1.65, 2.6), g + 8.0, 1.0, PAL_WHITE_STONE, 1)
+	kit_front(Vector2(x0 + 234.0, z0 - 5.0), Vector2(x0 + 228.0, z0 - 5.0))
+	kit_round_sconce(2.65, g + 2.45, 0.19, PAL_DARK_STEEL, Color("#d6ab76"))
