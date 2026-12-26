@@ -16,8 +16,27 @@ extends "res://scripts/landmarks/shared.gd"
 ## "w" the wall of the lantern storey with a fourth value, its windows. Heights are absolute metres,
 ## as the laser model's, so the numbers can be read straight off the measured roofs.
 ##
-## Plac Zamkowy's houses are drawn by the same functions from their own table, zamkowy_rows.gd.
+## Measured rows can give "grade" [front left, front right, back right, back left] and use
+## "yard" and "sides" (keys "l", "r") for other street faces. These dictionaries override face
+## colours, bays, and ground openings, and use the front's storey heights. "blank" closes a face
+## along a party wall. "hips" gives the ridge
+## setback in metres at either end [left, right]. "bevel" is [side, front run, side run, face].
+## "base_rise" is the stringcourse height above the ground, 4 m by default on measured rows.
+## "coping_sides" gives the plaster upstand at each party edge [left, right].
+## "arcade" is [arches, depth, from share, to share]; the last two default to the full face.
+## "passage" is [width, crown height above grade] and opens from front to rear.
+## "gallery" is [bays, depth] for open upper storeys; "ribs" is standing-seam spacing in metres.
+## "balconies" lists bay shares, "balcony_storeys" lists zero-based floors, and "creeper" adds
+## foliage. "blind_arches" and "grilles" dress
+## ground windows, "rustic" bands the base, and "window_head" selects an existing kit head.
+## "sgraffito" is [share, width, height]; "centre" is [half-width share, projection, rise, round
+## window], a shallow central pediment; "stair_glass" is the width of a central stair strip.
+## "roof_windows" lists [share, distance, width, height, form], with form "strip", "brow",
+## or "round". "dormer_sheet" colours those caps. "terrace" is [left share, right share, start
+## depth, end depth, deck height].
 const ZK := preload("res://scripts/zamkowy_rows.gd")
+const MARIENSZTAT_ROWS := preload("res://scripts/mariensztat_rows.gd")
+const ROW_FILES := [ZK, MARIENSZTAT_ROWS]
 const RH_WHITE := Color("#efebe0")
 const RH_CREAM := Color("#e4d9c0")
 const RH_WALL := Color("#d9d0bd")  # fire walls and their copings
@@ -259,18 +278,20 @@ func _find_rynek_houses() -> void:
 		_add_site(key, zones)
 		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
 		sites[-1]["pick_rings"] = rings
-	for key: String in ZK.SITES:
-		var d: Dictionary = ZK.SITES[key]
-		var zones: Array = []
-		for z: Array in d["zones"]:
-			zones.append(_pts(z))
-		_add_site(key, zones)
-		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
-		var rings: Array[PackedVector2Array] = []
-		for h: Dictionary in d["rows"]:
-			rings.append(_rh_ring(h))
-		sites[-1]["pick_rings"] = rings
-		sites[-1]["replaces_photo_fronts"] = d.get("pf", [])
+	for file in ROW_FILES:
+		for key: String in file.SITES:
+			var d: Dictionary = file.SITES[key]
+			var zones: Array = []
+			for z: Array in d["zones"]:
+				zones.append(_pts(z))
+			_add_site(key, zones)
+			sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
+			var rings: Array[PackedVector2Array] = []
+			for h: Dictionary in d["rows"]:
+				rings.append(_rh_ring(h))
+			sites[-1]["pick_rings"] = rings
+			sites[-1]["replaces_photo_fronts"] = d.get("pf", [])
+			sites[-1]["house_rows"] = d["rows"]
 
 
 func _rh_ring(h: Dictionary) -> PackedVector2Array:
@@ -280,7 +301,7 @@ func _rh_ring(h: Dictionary) -> PackedVector2Array:
 func _build_rynek_houses(site: Dictionary) -> void:
 	_no_roof = false
 	var key: String = site["key"]
-	for h: Dictionary in RH_SIDES[key] if RH_SIDES.has(key) else ZK.SITES[key]["rows"]:
+	for h: Dictionary in RH_SIDES.get(key, site.get("house_rows", [])):
 		_rh_house(h)
 	_no_roof = false
 
@@ -288,6 +309,9 @@ func _build_rynek_houses(site: Dictionary) -> void:
 ## One house: the front, the yard side, the roof with all that stands on it, the open side of a corner.
 func _rh_house(row: Dictionary) -> void:
 	var q := _rh_ring(row)
+	if row.has("grade"):
+		_rh_measured_house(row, q)
+		return
 	_g = _ground_under(q)
 	var h := _rh_spaced(row)
 	_mode = M_STONE
@@ -308,10 +332,10 @@ func _rh_spaced(row: Dictionary) -> Dictionary:
 	if not row.has("floors"):
 		return row
 	var h := row.duplicate()
-	var foot: float = row.get("base_top", _g + 4.1)
+	var foot: float = row.get("base_top", _g + float(row.get("base_rise", 4.1)))
 	h["base_top"] = foot
 	var floors: int = row["floors"]
-	var step := (float(row["eave"]) - foot) / floors
+	var step := (float(row["eave"]) - foot) / maxi(floors, 1)
 	var rows: Array = []
 	for k in floors:
 		rows.append([foot + step * k + step * 0.27, minf(step * 0.56, 2.0)])
@@ -452,7 +476,7 @@ func _rh_plinth(ground: Array, w: float, col: Color) -> void:
 
 
 ## A ground-floor opening: "a" an arched gate, "p" the same in a carved stone portal, "d" a door,
-## "s" a shop or café window, "w" a window.
+## "s" a shop or café window, "w" a window. Measured faces also accept "r" for an arched window.
 func _rh_opening(o: Array, w: float, trim: Color, frame: Color) -> void:
 	var u: float = w * float(o[1])
 	var hw: float = o[2]
@@ -473,6 +497,11 @@ func _rh_opening(o: Array, w: float, trim: Color, frame: Color) -> void:
 			kit_shop_pane(u, _g + 0.7, _g + 0.7 + tall, hw, RH_OAK, Color("#4c4f50"), Color("#ffd49a"))
 		"w":
 			kit_casement(u, _g + 1.1, tall, hw, frame, RH_GLASS, Bars.CROSS, true, trim)
+
+
+## Offsets above the old fronts' stringcourse also work on rows with surveyed ground.
+func _rh_detail_y(h: Dictionary, old_y: float) -> float:
+	return old_y + (_g + 4.0 - 7.2 if h.has("grade") else 0.0)
 
 
 ## What makes each front its own: quoins, painted panels, medallions, attics, gables.
@@ -498,13 +527,13 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 	if h.get("medals", false):
 		for x: float in [0.34, 0.66]:
 			for r: Array in [[0.5, trim, 0.03], [0.36, col.darkened(0.2), 0.055]]:
-				_kdiamond(x * w, 14.4, float(r[0]), float(r[2]), r[1])
+				_kdiamond(x * w, _rh_detail_y(h, 14.4), float(r[0]), float(r[2]), r[1])
 	if h.has("sign"):
-		kit_letters(h["sign"], w * 0.5, 11.75, 0.42, Color("#4a4650"))
+		kit_letters(h["sign"], w * 0.5, _rh_detail_y(h, 11.75), 0.42, Color("#4a4650"))
 	if h.has("balcony"):
 		kit_balcony(w * 0.5, float(h["balcony"]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
 	if h.get("hood", false):
-		kit_pediment(w * 0.46, 1.3, 11.6, 0.8, trim, trim.darkened(0.1), 0.35)
+		kit_pediment(w * 0.46, 1.3, _rh_detail_y(h, 11.6), 0.8, trim, trim.darkened(0.1), 0.35)
 	if h.has("rounds"):
 		for x: float in [0.22, 0.5, 0.78]:
 			var o3 := Vector3(_b.x, 0.0, _b.y)
@@ -629,25 +658,26 @@ func _rh_scroll_attic(w: float, eave: float, tall: float) -> void:
 
 ## No. 28's white attic storey over a strip of tiles, statues and obelisks along its edge.
 func _rh_obelisk_attic(w: float, eave: float) -> void:
+	var lift := eave - 17.0
 	var a := _w(-0.1, 0.55)
 	var b := _w(w + 0.1, 0.55)
 	var c := _w(w + 0.1, -0.35)
 	var d := _w(-0.1, -0.35)
 	_rh_plane(Vector3(a.x, eave - 0.05, a.y), Vector3(b.x, eave - 0.05, b.y), Vector3(c.x, eave + 0.75, c.y), Vector3(d.x, eave + 0.75, d.y), RH_TILE.lightened(0.05))
-	_kbox(0.0, w, -1.2, -0.3, eave, 20.3, RH_WHITE)
-	kit_ledge(0.0, w, 20.3, 0.22, RH_WHITE.darkened(0.06), -0.1)
+	_kbox(0.0, w, -1.2, -0.3, eave, 20.3 + lift, RH_WHITE)
+	kit_ledge(0.0, w, 20.3 + lift, 0.22, RH_WHITE.darkened(0.06), -0.1)
 	kit_face(-0.3)
-	kit_casements([w * 0.17, w * 0.45, w * 0.75], [17.55], 1.2, 0.42, RH_WHITE, RH_GLASS, Bars.TEE, true, Color("#c9c6bb"))
+	kit_casements([w * 0.17, w * 0.45, w * 0.75], [17.55 + lift], 1.2, 0.42, RH_WHITE, RH_GLASS, Bars.TEE, true, Color("#c9c6bb"))
 	kit_face(0.0)
 	# The parapet dips between its ends and the middle, where four statues stand; an obelisk at each end.
 	for step: Array in [[0.0, 0.14, 0.75], [0.14, 0.24, 0.4], [0.24, 0.76, 0.62], [0.76, 0.86, 0.4], [0.86, 1.0, 0.75]]:
-		_kbox(w * float(step[0]), w * float(step[1]), -0.85, -0.45, 20.5, 20.5 + float(step[2]), RH_WHITE)
+		_kbox(w * float(step[0]), w * float(step[1]), -0.85, -0.45, 20.5 + lift, 20.5 + lift + float(step[2]), RH_WHITE)
 	for u: float in [0.35, w - 0.35]:
-		_pinnacle(u, -0.65, 0.34, 21.25, 1.7, RH_WHITE)
+		_pinnacle(u, -0.65, 0.34, 21.25 + lift, 1.7, RH_WHITE)
 	for k in 4:
 		var u := w * (0.32 + 0.12 * k)
-		_kbox(u - 0.15, u + 0.15, -0.78, -0.52, 21.12, 21.85, RH_CREAM)
-		_kbox(u - 0.09, u + 0.09, -0.74, -0.56, 21.85, 22.1, RH_CREAM)
+		_kbox(u - 0.15, u + 0.15, -0.78, -0.52, 21.12 + lift, 21.85 + lift, RH_CREAM)
+		_kbox(u - 0.09, u + 0.09, -0.74, -0.56, 21.85 + lift, 22.1 + lift, RH_CREAM)
 
 
 # --- the roof ------------------------------------------------------------------------------------
@@ -714,7 +744,7 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 	for d: Array in h.get("shed", []):
 		_rh_shed(q, roof, float(d[0]), float(d[1]), float(d[2]))
 	if h.has("flat") and h.get("plant", true):
-		_rh_flat_plant(q, w)
+		_rh_flat_plant(q, w, float(roof[-1][1]) - 0.15)
 	if h.has("fire"):
 		_rh_fire_wall(q, h["fire"])
 	if h.has("cabin"):
@@ -912,7 +942,7 @@ func _rh_fire_wall(q: PackedVector2Array, f: Array) -> void:
 	_rh_frame(q)
 
 
-func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color) -> void:
+func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color, white_block := false) -> void:
 	var at := _local(_rh_at(q, float(c[0]), float(c[1])))
 	var wide: float = c[3]
 	var top: float = c[2]
@@ -922,13 +952,15 @@ func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color) -> void:
 	_kbox(at.x - hu - 0.07, at.x + hu + 0.07, at.y - hv - 0.07, at.y + hv + 0.07, top - 0.2, top, RH_WALL.darkened(0.14))
 	for k in 2:
 		var v := at.y + (float(k) - 0.5) * hv
+		if white_block:
+			_cap(_lrect(Rect2(at.x - 0.12, v - 0.13, 0.24, 0.26)), top + 0.028, Color("#665b51"))
+			continue
 		_kbox(at.x - 0.13, at.x + 0.13, v - 0.13, v + 0.13, top, top + 0.35, Color("#9c5a45"))
 
 
 ## No. 32's flat dark roof: the long dark glass over the museum's stair, vents and a hatch.
-func _rh_flat_plant(q: PackedVector2Array, w: float) -> void:
+func _rh_flat_plant(q: PackedVector2Array, w: float, y: float) -> void:
 	_rh_frame(q)
-	var y := 20.75
 	var glass := Color("#39424c")
 	_kbox(w * 0.6, w * 0.94, -15.0, -5.0, y, y + 0.6, RH_ZINC)
 	for k in 6:
@@ -1053,10 +1085,10 @@ func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: in
 
 
 ## A wide low arched window of a wine cellar's ground floor (no. 15 on Świętojańska).
-func _rh_low_arch(u: float) -> void:
+func _rh_low_arch(u: float, rise := 1.0, half_width := 1.05) -> void:
 	for r: Array in [[1.16, RH_CREAM.darkened(0.12), 0.03], [1.0, RH_GLASS.darkened(0.15), 0.06]]:
-		var hw := 1.05 * float(r[0])
-		var y := _g + 1.0
+		var hw := half_width * float(r[0])
+		var y := _g + rise
 		_kquad(u - hw, u + hw, y - 0.1 * float(r[0]), y + 0.75, _face + float(r[2]), r[1])
 		for k in 6:
 			_ktri(u, y + 0.75, u + cos(PI * k / 6.0) * hw, y + 0.75 + sin(PI * k / 6.0) * 0.62 * float(r[0]),
@@ -1106,3 +1138,583 @@ func _rh_yard(h: Dictionary, q: PackedVector2Array) -> void:
 	for k in bays:
 		cols.append(w * (k + 0.5) / bays)
 	kit_casements(cols, rows, 1.6, 0.5, RH_WHITE, RH_GLASS, Bars.TEE, true)
+
+
+# --- House rows with surveyed ground and more than one street face -------------------------------
+
+func _rh_measured_house(row: Dictionary, q: PackedVector2Array) -> void:
+	var grade: Array = row["grade"]
+	_g = (float(grade[0]) + float(grade[1])) * 0.5
+	var h := _rh_spaced(row)
+	var foot := float(grade.min()) - 0.6
+	var roof: Array = h["roof"]
+	var back := float(roof[-1][1])
+	var depth := _rh_depth(q)
+	var bevel: Array = h.get("bevel", [])
+	var front := PackedVector2Array([q[0], q[1]])
+	var cut := Vector2.ZERO
+	if not bevel.is_empty():
+		var corner := 0 if bevel[0] == "l" else 1
+		var rear := q[3] if corner == 0 else q[2]
+		front[corner] = q[corner].move_toward(q[1 - corner], float(bevel[1]))
+		cut = q[corner].move_toward(rear, float(bevel[2]))
+	_rh_measured_face(h, front[0], front[1], float(h["eave"]), foot, grade[0], grade[1])
+	var yard: Dictionary = h.get("yard", {})
+	if yard.is_empty():
+		yard = {"bays": h.get("yard_bays", 2 if q[2].distance_to(q[3]) < 9.0 else 3), "ground": []}
+	yard = {"col": h["back"], "base": h["back"], "balconies": [], "arcade": [], "gallery": [],
+		"centre": [], "sgraffito": [], "stair_glass": 0.0, "awning": [], "pediment": [],
+		"blind_arches": false, "rustic": false, "grilles": false, "blank": false}.merged(yard, true)
+	_rh_measured_face(h, q[2], q[3], back, foot, grade[2], grade[3], yard)
+	for s: int in [0, 1]:
+		var side := "l" if s == 0 else "r"
+		var start := q[s]
+		var end := q[3 - s]
+		var facade: Dictionary = h.get("sides", {}).get(side, {})
+		var low := minf(float(h["eave"]), back)
+		var cut_v := 0.0
+		if not bevel.is_empty() and side == bevel[0]:
+			cut_v = depth * start.distance_to(cut) / start.distance_to(end)
+			start = cut
+			var a := cut if s == 0 else front[s]
+			var b := front[s] if s == 0 else cut
+			var corner_face: Dictionary = bevel[3]
+			_rh_measured_face(h, a, b, float(h["eave"]), foot, grade[s], grade[s], _rh_return_face(h, corner_face))
+		if not facade.is_empty():
+			var a := end if s == 0 else start
+			var b := start if s == 0 else end
+			_rh_measured_face(h, a, b, low, foot, grade[3] if s == 0 else grade[1],
+					grade[0] if s == 0 else grade[2], _rh_return_face(h, facade))
+		else:
+			_collide(PackedVector2Array([start, end]), false)
+		_rh_measured_side(h, q, s, low if not facade.is_empty() else foot, cut_v)
+	_g = (float(grade[0]) + float(grade[1])) * 0.5
+	if h.has("passage"):
+		_rh_passage(h, q)
+	_rh_measured_roof(h, q)
+
+
+func _rh_return_face(h: Dictionary, face: Dictionary) -> Dictionary:
+	return {"col": h["col"], "base": h["base"], "ground": [], "balconies": [], "arcade": [],
+		"gallery": [], "centre": [], "sgraffito": [], "stair_glass": 0.0, "awning": [],
+		"pediment": [], "passage": [], "blind_arches": false, "grilles": false, "blank": false}.merged(face, true)
+
+
+func _rh_measured_face(row: Dictionary, a: Vector2, b: Vector2, top: float, foot: float,
+		g0: float, g1: float, extra := {}) -> void:
+	var h := row.merged(extra, true)
+	var w := kit_front(a, b)
+	_g = (g0 + g1) * 0.5
+	kit_night("flats_warm")
+	var col := _rh_plaster(h["col"])
+	var trim := Color(h["trim"])
+	var frame := Color(h.get("frame", "#f0ece2"))
+	var base := _rh_plaster(h["base"])
+	if h.get("blank", false):
+		_wall(a, b, foot, top, _b, col)
+		_collide(PackedVector2Array([a, b]), false)
+		return
+	var base_top := minf(top - 0.45, _g + float(h.get("base_rise", 4.0)))
+	var arcade: Array = h.get("arcade", [])
+	var gallery: Array = h.get("gallery", [])
+	var passage: Array = h.get("passage", [])
+	var upper := top
+	if not gallery.is_empty():
+		upper = base_top
+	if not arcade.is_empty():
+		_rh_arcade_base(arcade, w, foot, base_top, col, base, trim)
+	elif not passage.is_empty():
+		var hw := float(passage[0]) * 0.5
+		_rh_base_panel(0.0, w * 0.5 - hw, foot, base_top, base)
+		_rh_base_panel(w * 0.5 + hw, w, foot, base_top, base)
+	else:
+		_rh_base_panel(0.0, w, foot, base_top, base)
+	if upper - base_top > 0.02:
+		_wall(a, b, base_top, upper, _b, col)
+	kit_ledge(0.04, w - 0.04, base_top - 0.12, 0.12, trim.lerp(base, 0.27), 0.13)
+	kit_ledge(0.04, w - 0.04, top - 0.36, 0.30, Color(h.get("cornice", h["trim"])), 0.35)
+	if arcade.is_empty() and passage.is_empty():
+		_collide(PackedVector2Array([a, b]), false)
+	_rh_measured_ground(h, w, g0, g1, base_top, trim, frame, base)
+	if not gallery.is_empty():
+		_rh_gallery(gallery, h["rows"], w, base_top, top, col, trim)
+		return
+	_rh_measured_windows(h, w, top, trim, frame, col, base_top)
+
+
+func _rh_base_panel(u0: float, u1: float, foot: float, top: float, col: Color) -> void:
+	if u1 - u0 > 0.02:
+		_wall(_w(u0, 0.0), _w(u1, 0.0), foot, top, _b, col, u0)
+
+
+func _rh_measured_ground(h: Dictionary, w: float, g0: float, g1: float, top: float,
+		trim: Color, frame: Color, base: Color) -> void:
+	var g := _g
+	if h.get("rustic", false):
+		kit_bands(0.06, w - 0.06, minf(g0, g1) + 0.35, top - 0.12, 0.55, base.darkened(0.15))
+	for opening: Array in h.get("ground", []):
+		var share := float(opening[1])
+		var u := share * w
+		var hw := minf(float(opening[2]), w / maxi((h["ground"] as Array).size(), 1) * 0.5 - 0.29)
+		if hw < 0.19:
+			continue
+		var kind := str(opening[0])
+		var surround := 0.35 if kind in ["w", "r"] else (0.75 if kind == "p" else 0.24)
+		if minf(u, w - u) < hw + surround + 0.35:
+			continue
+		_g = lerpf(g0, g1, share)
+		var tall := minf(float(opening[3]), top - _g - (1.08 if kind in ["w", "r"] else 0.82))
+		if tall < 0.45:
+			continue
+		kit_face(0.025)
+		if kind == "r":
+			kit_tenement_window(u, _g + 0.85, maxf(tall - hw, 0.45), hw, frame, trim, Head.ARCH_HOOD, RH_GLASS)
+		else:
+			_rh_opening([kind, share, hw, tall], w, trim, frame)
+		if kind == "w" and h.get("blind_arches", false):
+			var spring := _g + 1.1 + tall + 0.27
+			for k in 6:
+				var a := PI * k / 6.0
+				var b := PI * (k + 1) / 6.0
+				var radius := hw + 0.24
+				_ktri(u, spring, u + cos(a) * radius, spring + sin(a) * radius * 0.66,
+						u + cos(b) * radius, spring + sin(b) * radius * 0.66, 0.036, base.darkened(0.14))
+		if kind == "w" and h.get("grilles", false):
+			for j in range(-2, 3):
+				var x := u + hw * j / 2.8
+				_kquad(x - 0.02, x + 0.02, _g + 1.1, _g + 1.1 + tall, 0.211, trim)
+	_g = g
+	kit_face(0.0)
+
+
+func _rh_arcade_base(arcade: Array, w: float, foot: float, top: float, col: Color,
+		base: Color, trim: Color) -> void:
+	var n := int(arcade[0])
+	var depth := float(arcade[1])
+	var u0 := float(arcade[2]) * w if arcade.size() > 2 else 0.0
+	var u1 := float(arcade[3]) * w if arcade.size() > 3 else w
+	var pier := clampf((u1 - u0) / (n * 5.6), 0.48, 0.83)
+	_rh_base_panel(0.0, u0, foot, top, base)
+	_rh_base_panel(u1, w, foot, top, base)
+	kit_open_arcade(u0, u1, foot, top, n, depth, pier, base, col, trim, false, false)
+	var bay := (u1 - u0 - pier) / n
+	kit_face(-depth + 0.065)
+	for k in n:
+		var u := u0 + (k + 0.5) * bay + pier * 0.5
+		kit_shop_pane(u, _g + 0.48, top - 0.79, maxf((bay - pier) * 0.44, 0.28), RH_OAK, RH_GLASS, Color("#ffd49a"))
+	kit_face(0.0)
+	for p: Vector4 in kit_arcade_piers(u0, u1, n, depth, pier):
+		_collide(_lrect(Rect2(p.x, p.z, p.y - p.x, -p.z)))
+	for edge: Array in [[0.0, u0, 0.0], [u1, w, 0.0], [u0, u1, -depth]]:
+		if float(edge[1]) - float(edge[0]) > 0.02:
+			_collide(PackedVector2Array([_w(edge[0], edge[2]), _w(edge[1], edge[2])]), false)
+
+
+func _rh_gallery(gallery: Array, rows: Array, w: float, base: float, top: float,
+		col: Color, trim: Color) -> void:
+	var bays := int(gallery[0])
+	var depth := float(gallery[1])
+	var bay := w / bays
+	var sill := base
+	for k in rows.size():
+		var head: float = top - 0.32 if k == rows.size() - 1 else (float(rows[k][0]) + float(rows[k + 1][0])) * 0.5 + 0.55
+		_kbox(0.0, w, -depth, 0.0, sill, sill + 0.24, trim)
+		_kbox(0.0, w, -depth, 0.0, head - 0.24, head, trim)
+		for j in bays:
+			var u := j * bay
+			var start := u + 0.19
+			var end := u + bay - 0.19
+			kit_deep_loggia(start, end, sill + 0.24, head - 0.24, 0.0, -depth,
+					col.darkened(0.25), trim, RH_GLASS, _lit_flat((start + end) * 0.5, sill))
+			_kbox(u, start, -0.25, 0.0, sill + 0.24, head - 0.24, trim)
+			_kbox(end, u + bay, -0.25, 0.0, sill + 0.24, head - 0.24, trim)
+			kit_railing(start, end, sill + 0.24, sill + 1.08, trim, 0.55, 0.045)
+		sill = head
+
+
+func _rh_measured_windows(h: Dictionary, w: float, top: float, trim: Color, frame: Color, col: Color, base: float) -> void:
+	var centre: Array = h.get("centre", [])
+	var stair := float(h.get("stair_glass", 0.0))
+	var mid_hw := w * float(centre[0]) if not centre.is_empty() else 0.0
+	if not centre.is_empty():
+		_kbox(w * 0.5 - mid_hw, w * 0.5 + mid_hw, 0.01, float(centre[1]), base, top - 0.02, col)
+		kit_pediment(w * 0.5, mid_hw + 0.07, top - 0.06, float(centre[2]), trim, RH_ZINC, float(centre[1]) + 0.15)
+		if centre[3]:
+			var at := _w(w * 0.5, float(centre[1]) + 0.11)
+			_disc(Vector3(at.x, top + 0.41, at.y), Vector3(_b.x, 0.0, _b.y), 0.32, 8, RH_GLASS)
+	if stair > 0.0:
+		kit_stair_strip(w * 0.5, base + 0.18, top - 0.5, stair * 0.5, frame, RH_GLASS)
+	var bays: Array = h["x"]
+	if h.has("bays") and h["bays"] != bays.size():
+		bays = []
+		for k in int(h["bays"]):
+			bays.append((k + 0.5) / float(h["bays"]))
+	var rows: Array = h["rows"]
+	var bay_width := w / maxi(bays.size(), 1)
+	for floor_index in rows.size():
+		var row: Array = rows[floor_index]
+		var y := float(row[0])
+		var head: int = h.get("window_head", Head.LINTEL)
+		var rise := 0.58 if head in [Head.ARCH, Head.ARCH_HOOD] else 0.47
+		var headroom := 0.86 if h.get("parapet_panels", false) else 0.36
+		var tall := minf(float(row[1]), top - y - rise - headroom)
+		if y < base + 0.05 or tall < 0.45:
+			continue
+		for s: float in bays:
+			var u := w * s
+			var hw := minf(float(h["hw"]), minf(bay_width * 0.5 - 0.31, minf(u, w - u) - 0.73))
+			if hw < 0.2 or (stair > 0.0 and absf(u - w * 0.5) < stair * 0.5 + hw + 0.32):
+				continue
+			kit_face(float(centre[1]) + 0.012 if mid_hw > 0.0 and absf(u - w * 0.5) < mid_hw else 0.0)
+			kit_tenement_window(u, y, tall, hw, frame, trim, head, RH_GLASS, Bars.MULLION)
+			if s in h.get("balconies", []) and floor_index in h.get("balcony_storeys", range(rows.size())):
+				kit_balcony(u, y + 0.04, hw + 0.33, Balcony.IRON, RH_PIPE, trim, 0.78)
+				if h.get("creeper", false):
+					_rh_creeper(u, y, hw)
+			if h.get("shutters", false):
+				for side: float in [-1.0, 1.0]:
+					var at := u + side * (hw + 0.25)
+					_kquad(at - 0.10, at + 0.10, y, y + tall, _face + 0.13, RH_WHITE)
+	kit_face(0.0)
+	_rh_measured_dress(h, w, top, base, trim, col)
+
+
+func _rh_measured_dress(h: Dictionary, w: float, top: float, base: float, trim: Color, col: Color) -> void:
+	for y: float in h.get("ledges", []):
+		kit_ledge(0.06, w - 0.06, y, 0.13, trim, 0.14)
+	var awning: Array = h.get("awning", [])
+	if not awning.is_empty():
+		_rh_awning(w * float(awning[0]), w * float(awning[1]))
+	var picture: Array = h.get("sgraffito", [])
+	if not picture.is_empty():
+		_rh_sgraffito(w * float(picture[0]), _g + 0.8, float(picture[1]), float(picture[2]))
+	var pediment: Array = h.get("pediment", [])
+	if not pediment.is_empty():
+		kit_pediment(w * float(pediment[0]), float(pediment[1]), top - 0.12, float(pediment[2]), trim, RH_ZINC, 0.32)
+	if h.has("entry_balcony"):
+		kit_balcony(w * 0.5, base + 0.3, float(h["entry_balcony"]), Balcony.IRON, RH_PIPE, trim, 0.95)
+	if h.get("niche", false):
+		_rh_low_arch(w * 0.5, base - _g + 2.95, minf(w * 0.25, 0.63))
+	if h.get("pilasters", false):
+		for k in range(1, int(h["bays"])):
+			var u := w * k / float(h["bays"])
+			_kquad(u - 0.09, u + 0.09, base + 0.07, top - 0.36, 0.115, col.lightened(0.12))
+	if h.get("parapet_panels", false):
+		for s: float in h["x"]:
+			_kquad(w * s - 0.43, w * s + 0.43, top - 0.76, top - 0.43, 0.062, trim)
+
+
+func _rh_creeper(u: float, y: float, hw: float) -> void:
+	for k in 5:
+		var x := u - hw + k * hw * 0.50
+		var drop := 0.27 + 0.33 * pow(sin(k * 2.3), 2.0)
+		_ktri(x - 0.11, y + 0.48, x + 0.12, y + 0.67, x + 0.03, y - drop, 0.83, Color("#486342").lightened(k * 0.04))
+
+
+func _rh_sgraffito(u: float, y: float, w: float, tall: float) -> void:
+	var start := u - w * 0.5
+	_kquad(start, start + w, y, y + tall, 0.025, Color("#e3c795"))
+	for p: Array in [[0.08, 0.59, 0.27, 0.84, 0.47, 0.59, "#9c603a"],
+			[0.53, 0.59, 0.71, 0.78, 0.93, 0.59, "#bb864e"],
+			[0.18, 0.23, 0.22, 0.55, 0.34, 0.22, "#734a37"],
+			[0.43, 0.2, 0.49, 0.54, 0.60, 0.23, "#855538"],
+			[0.64, 0.22, 0.78, 0.55, 0.89, 0.23, "#976744"],
+			[0.12, 0.18, 0.88, 0.18, 0.69, 0.06, "#b98148"]]:
+		_ktri(start + w * p[0], y + tall * p[1], start + w * p[2], y + tall * p[3],
+				start + w * p[4], y + tall * p[5], 0.049, Color(p[6]))
+
+
+func _rh_passage(h: Dictionary, q: PackedVector2Array) -> void:
+	var opening: Array = h["passage"]
+	var hw := float(opening[0]) * 0.5
+	var height := float(opening[1])
+	var grade: Array = h["grade"]
+	var arches: Array[PackedVector3Array] = []
+	for edge: int in [0, 2]:
+		var a := q[edge]
+		var b := q[edge + 1]
+		var axis := (b - a).normalized()
+		var c := (a + b) * 0.5
+		var g := (float(grade[edge]) + float(grade[edge + 1])) * 0.5
+		var front := kit_front(a, b)
+		var top := g + float(h.get("base_rise", 4.0))
+		var spring := g + height - hw * 0.42
+		var ring := PackedVector3Array()
+		var col := _rh_plaster(h["base"] if edge == 0 else h["back"])
+		for k in 7:
+			var t := PI * k / 6.0
+			var u := -cos(t) * hw
+			var y := spring + sin(t) * hw * 0.42
+			ring.append(Vector3(c.x + axis.x * u, y, c.y + axis.y * u))
+			if k == 0:
+				continue
+			var p := front * 0.5 - cos(t - PI / 6.0) * hw
+			var r := front * 0.5 + u
+			var low := ring[k - 1].y
+			_ktri(p, low, r, y, p, top, 0.0, col)
+			_ktri(p, top, r, y, r, top, 0.0, col)
+			_ktri(p, low, r, y, p, low + 0.2, 0.035, RH_WHITE)
+			_ktri(p, low + 0.2, r, y, r, y + 0.2, 0.035, RH_WHITE)
+		arches.append(ring)
+		for side: float in [-1.0, 1.0]:
+			_collide(PackedVector2Array([c + axis * hw * side, c + axis * front * 0.5 * side]), false)
+	var front := arches[0]
+	var rear := arches[1]
+	var shade := _rh_plaster(h["col"]).darkened(0.46)
+	for k in 6:
+		var normal := (rear[6 - k] - front[k]).cross(front[k + 1] - front[k]).normalized()
+		_quad(front[k], front[k + 1], rear[5 - k], rear[6 - k], normal, shade)
+	for k: int in [0, 6]:
+		var a := front[k]
+		var b := rear[6 - k]
+		var inset := (Vector3(q[1].x - q[0].x, 0.0, q[1].y - q[0].y)).normalized() * (1.0 if k == 0 else -1.0)
+		_quad(Vector3(a.x, a.y - height, a.z), Vector3(b.x, b.y - height, b.z), b, a, inset, shade)
+		_collide(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z)]), false)
+
+
+## Roof bands share their edges across the full plan. Hips taper each band to a ridge setback.
+func _rh_measured_roof(h: Dictionary, q: PackedVector2Array) -> void:
+	var roof: Array = h["roof"]
+	var w := _rh_frame(q)
+	var depth := _rh_depth(q)
+	var hips: Array = h.get("hips", [0.0, 0.0])
+	var peak := _rh_peak(roof)
+	var bevel: Array = h.get("bevel", [])
+	var bevel_side := -1 if bevel.is_empty() else (0 if bevel[0] == "l" else 1)
+	var cut := 0.0 if bevel_side < 0 else float(bevel[2]) * depth / q[bevel_side].distance_to(q[3 - bevel_side])
+	var hip_at_cut := 0.0 if bevel_side < 0 else float(hips[bevel_side])
+	var materials := {"t": _rh_tile(h), "z": Color(h.get("sheet", "#7d8588")), "c": RH_COPPER, "f": RH_FELT}
+	for i in range(1, roof.size()):
+		var a: Array = roof[i - 1]
+		var b: Array = roof[i]
+		var kind: String = b[2] if b.size() > 2 else "t"
+		var from: float = a[0]
+		var to: float = b[0]
+		if kind == "w":
+			_rh_lantern(q, from, a[1], b[1], _rh_plaster(h["col"]), int(b[3]))
+			_rh_frame(q)
+			continue
+		var cuts: Array[float] = [from, to]
+		if cut > 0.0:
+			var meet := float(bevel[1]) / (float(bevel[1]) / cut + hip_at_cut / maxf(peak, 0.01))
+			for v: float in [cut] if hip_at_cut == 0.0 else [meet, cut]:
+				if v > from + 0.01 and v < to - 0.01:
+					cuts.append(v)
+		var terrace: Array = h.get("terrace", [])
+		if not terrace.is_empty():
+			for v: float in [terrace[2], terrace[3]]:
+				if v > from + 0.01 and v < to - 0.01:
+					cuts.append(v)
+		cuts.sort()
+		for j in range(1, cuts.size()):
+			var v0 := cuts[j - 1]
+			var v1 := cuts[j]
+			var y0 := lerpf(float(a[1]), float(b[1]), (v0 - from) / (to - from))
+			var y1 := lerpf(float(a[1]), float(b[1]), (v1 - from) / (to - from))
+			var edge0 := _rh_roof_span(h, q, hips, v0, peak)
+			var edge1 := _rh_roof_span(h, q, hips, v1, peak)
+			var col: Color = materials[kind]
+			if not terrace.is_empty() and v0 >= float(terrace[2]) - 0.01 and v1 <= float(terrace[3]) + 0.01:
+				_rh_roof_patch(h, q, Vector2(edge0.x, terrace[0]), Vector2(edge1.x, terrace[0]), Vector2(v0, y0), Vector2(v1, y1), kind, col)
+				_rh_roof_patch(h, q, Vector2(terrace[1], edge0.y), Vector2(terrace[1], edge1.y), Vector2(v0, y0), Vector2(v1, y1), kind, col)
+				_rh_roof_terrace(q, terrace, Vector2(v0, y0), Vector2(v1, y1), col)
+			else:
+				_rh_roof_patch(h, q, edge0, edge1, Vector2(v0, y0), Vector2(v1, y1), kind, col)
+			for s in [0, 1]:
+				var hip := float(hips[s])
+				var b0 := _rh_p(q, edge0[s], v0, y0)
+				var b1 := _rh_p(q, edge1[s], v1, y1)
+				var a0 := b0
+				var a1 := b1
+				if s == bevel_side and v0 < cut - 0.01:
+					if hip > 0.0:
+						a0 = _rh_bevel_roof_edge(h, q, s, cut, hip / w, peak, v0, y0)
+						a1 = _rh_bevel_roof_edge(h, q, s, cut, hip / w, peak, v1, y1)
+					var axis := (a1 - a0)
+					var n := Vector3(-axis.z, 0.0, axis.x).normalized() * (-1.0 if s == 0 else 1.0)
+					_rh_profile_wall(a0, a1, h["eave"], n, _rh_plaster(h["col"]))
+				elif hip > 0.0:
+					a0 = _rh_p(q, s, v0, _rh_measured_side_y(h, s, v0))
+					a1 = _rh_p(q, s, v1, _rh_measured_side_y(h, s, v1))
+				else:
+					continue
+				if a1.distance_to(b1) < 0.02:
+					if a0.distance_to(b0) > 0.02:
+						_rh_plane(a1, b0, a0, a1, col)
+				elif a0.distance_to(b0) < 0.02:
+					_rh_plane(a0, a1, b1, a0, col)
+				else:
+					_rh_plane(a0, a1, b1, b0, col)
+	_rh_frame(q)
+	for d: Array in h.get("dormers", []):
+		var at := _rh_height(roof, float(d[1]))
+		_rh_dormer(_rh_at(q, d[0], d[1]), _b, at.x, float(d[3]) if d.size() > 3 else 1.42, d[2], at.y, materials["z"])
+	for l: Array in h.get("lights", []):
+		_rh_skylight(q, roof, l[0], l[1], float(l[2]) / w, l[3])
+	for d: Array in h.get("roof_windows", []):
+		_rh_roof_window(h, q, d)
+	for c: Array in h.get("chimneys", []):
+		_rh_chimney(q, c, RH_FIRE, true)
+
+
+func _rh_peak(roof: Array) -> float:
+	var high := -INF
+	var at := 0.0
+	for p: Array in roof:
+		if float(p[1]) > high:
+			high = p[1]
+			at = p[0]
+	return at
+
+
+func _rh_roof_span(h: Dictionary, q: PackedVector2Array, hips: Array, v: float, peak: float) -> Vector2:
+	var d := _rh_depth(q)
+	var w := q[0].distance_to(q[1])
+	var rise := clampf(minf(v / maxf(peak, 0.01), (d - v) / maxf(d - peak, 0.01)), 0.0, 1.0)
+	var span := Vector2(float(hips[0]) * rise / w, 1.0 - float(hips[1]) * rise / w)
+	var bevel: Array = h.get("bevel", [])
+	if not bevel.is_empty():
+		var s := 0 if bevel[0] == "l" else 1
+		var cut := float(bevel[2]) * d / q[s].distance_to(q[3 - s])
+		var inset := float(bevel[1]) / w * maxf(1.0 - v / cut, 0.0)
+		if s == 0:
+			span.x = maxf(span.x, inset)
+		else:
+			span.y = minf(span.y, 1.0 - inset)
+	return span
+
+
+## The bevel crosses the end pitch or the main pitch depending on the hip setback at this band.
+func _rh_bevel_roof_edge(h: Dictionary, q: PackedVector2Array, s: int, cut: float,
+		hip: float, peak: float, v: float, y: float) -> Vector3:
+	var w := q[0].distance_to(q[1])
+	var d := _rh_depth(q)
+	var inset := float(h["bevel"][1]) / w * maxf(1.0 - v / cut, 0.0)
+	var rise := clampf(minf(v / maxf(peak, 0.01), (d - v) / maxf(d - peak, 0.01)), 0.0, 1.0)
+	var level := lerpf(_rh_measured_side_y(h, s, v), y, clampf(inset / maxf(hip * rise, 0.0001), 0.0, 1.0))
+	return _rh_p(q, inset if s == 0 else 1.0 - inset, v, level)
+
+
+func _rh_measured_side_y(h: Dictionary, s: int, v: float) -> float:
+	var roof: Array = h["roof"]
+	if float(h.get("hips", [0.0, 0.0])[s]) > 0.0:
+		return lerpf(float(h["eave"]), float(roof[-1][1]), v / float(roof[-1][0]))
+	return _rh_height(roof, v).x
+
+
+func _rh_measured_side(h: Dictionary, q: PackedVector2Array, s: int, foot: float, cut: float) -> void:
+	var roof: Array = h["roof"]
+	var axis := (q[3 - s] - q[s]).normalized()
+	var n := Vector3(axis.y, 0.0, -axis.x) * (1.0 if s == 0 else -1.0)
+	var side := "l" if s == 0 else "r"
+	var col := _rh_plaster(h.get("sides", {}).get(side, {}).get("col", h["col"]))
+	var hip := float(h.get("hips", [0.0, 0.0])[s]) > 0.0
+	var copings: Array = h.get("coping_sides", [0.18, 0.0])
+	var rim := 0.0 if hip else float(copings[s])
+	for i in range(1, roof.size()):
+		var a: Array = roof[i - 1]
+		var b: Array = roof[i]
+		var v0 := maxf(cut, float(a[0]))
+		var v1 := float(b[0])
+		if v1 - v0 < 0.01:
+			continue
+		var y0 := _rh_measured_side_y(h, s, v0) if hip or v0 > float(a[0]) else float(a[1])
+		var y1 := _rh_measured_side_y(h, s, v1) if hip else float(b[1])
+		var p := _rh_p(q, s, v0, y0)
+		var r := _rh_p(q, s, v1, y1)
+		_rh_profile_wall(p, r, foot, n, col)
+		if rim > 0.0:
+			var up := Vector3.UP * rim
+			var inset := n * 0.25
+			_quad(p, r, r + up, p + up, n, RH_FIRE)
+			var normal := (r - p).cross(-inset).normalized()
+			_quad(p + up, r + up, r + up - inset, p + up - inset, normal if normal.y > 0.0 else -normal, RH_FIRE)
+			_quad(r - inset, p - inset, p + up - inset, r + up - inset, -n, RH_WALL)
+
+
+func _rh_profile_wall(p: Vector3, r: Vector3, foot: float, n: Vector3, col: Color) -> void:
+	var floor_p := Vector3(p.x, foot, p.z)
+	var floor_r := Vector3(r.x, foot, r.z)
+	var uv := Vector2(-1.0, -1.0)
+	if r.y - foot > 0.02:
+		_tri(floor_p, floor_r, r, n, col, uv, uv, uv, -1.0)
+	if p.y - foot > 0.02:
+		_tri(floor_p, r, p, n, col, uv, uv, uv, -1.0)
+
+
+func _rh_roof_patch(h: Dictionary, q: PackedVector2Array, span0: Vector2, span1: Vector2, a: Vector2,
+		b: Vector2, kind: String, col: Color) -> void:
+	var p := _rh_p(q, span0.x, a.x, a.y)
+	var r := _rh_p(q, span0.y, a.x, a.y)
+	var s := _rh_p(q, span1.y, b.x, b.y)
+	var t := _rh_p(q, span1.x, b.x, b.y)
+	if kind == "z" and h.has("ribs"):
+		var p2 := _local(Vector2(p.x, p.z))
+		var r2 := _local(Vector2(r.x, r.z))
+		var s2 := _local(Vector2(s.x, s.z))
+		var t2 := _local(Vector2(t.x, t.z))
+		kit_seamed_pitch(Vector3(p2.x, p.y, p2.y), Vector3(r2.x, r.y, r2.y),
+				Vector3(t2.x, t.y, t2.y), Vector3(s2.x, s.y, s2.y), col, h["ribs"])
+	else:
+		_rh_plane(p, r, s, t, col)
+
+
+func _rh_roof_terrace(q: PackedVector2Array, terrace: Array, a: Vector2, b: Vector2, col: Color) -> void:
+	var l: float = terrace[0]
+	var r: float = terrace[1]
+	var y: float = terrace[4]
+	var p := _rh_p(q, l, a.x, y)
+	var t := _rh_p(q, r, a.x, y)
+	var u := _rh_p(q, r, b.x, y)
+	var v := _rh_p(q, l, b.x, y)
+	_quad(p, t, u, v, Vector3.UP, Color("#8c8990"))
+	var side := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	_quad(p, v, v + Vector3.UP * (b.y - y), p + Vector3.UP * (a.y - y), side, col)
+	_quad(u, t, t + Vector3.UP * (a.y - y), u + Vector3.UP * (b.y - y), -side, col)
+	if absf(a.x - float(terrace[2])) < 0.02:
+		_quad(p, t, t + Vector3.UP * (a.y - y), p + Vector3.UP * (a.y - y), -out, col)
+	if absf(b.x - float(terrace[3])) < 0.02:
+		_quad(u, v, v + Vector3.UP * (b.y - y), u + Vector3.UP * (b.y - y), out, col)
+
+
+func _rh_roof_window(h: Dictionary, q: PackedVector2Array, d: Array) -> void:
+	var at := _rh_height(h["roof"], d[1])
+	var centre := _rh_at(q, d[0], d[1])
+	var toward := _b
+	kit_front_out(centre - _a * float(d[2]) * 0.5, centre + _a * float(d[2]) * 0.5, toward)
+	kit_night("flats_warm")
+	var w := float(d[2])
+	var tall := float(d[3])
+	var col := Color(h.get("dormer_sheet", h.get("sheet", "#8a9298")))
+	var run := minf(tall / maxf(at.y, 0.28), float(h["roof"][-1][0]) - float(d[1]) - 0.1)
+	_prism(_lrect(Rect2(0.0, -run, w, run)), at.x - 0.16, at.x + tall, RH_WHITE,
+			RH_WALL if d[4] == "strip" else Color.TRANSPARENT, M_STONE)
+	if d[4] == "round":
+		kit_tenement_window(w * 0.5, at.x + 0.12, tall - 0.23, minf(w * 0.34, 0.64),
+				RH_WHITE, RH_WALL, Head.ARCH, RH_GLASS, Bars.MULLION)
+	elif d[4] == "brow":
+		kit_tenement_window(w * 0.5, at.x + 0.11, tall - 0.18, minf(w * 0.34, 0.58),
+				RH_WHITE, RH_WALL, Head.ARCH, RH_GLASS, Bars.MULLION)
+	else:
+		kit_ribbon(0.17, w - 0.17, at.x + 0.15, tall - 0.24, 0.66, RH_WHITE, RH_GLASS)
+	var y := at.x + tall
+	if d[4] == "strip":
+		kit_ledge(-0.12, w + 0.12, y - 0.03, 0.11, col, 0.15)
+	else:
+		for k in 4:
+			var x0 := float(k) / 4.0
+			var x1 := float(k + 1) / 4.0
+			var a := _w(lerpf(-0.14, w + 0.14, x0), 0.16)
+			var b := _w(lerpf(-0.14, w + 0.14, x1), 0.16)
+			var c := _w(lerpf(0.0, w, x1), -run)
+			var e := _w(lerpf(0.0, w, x0), -run)
+			var y0 := y + 0.39 * sin(PI * x0)
+			var y1 := y + 0.39 * sin(PI * x1)
+			if k > 0:
+				_ktri(w * x0, y, w * x1, y, w * x0, y0, 0.0, RH_WHITE)
+			if k < 3:
+				_ktri(w * x0, y0, w * x1, y, w * x1, y1, 0.0, RH_WHITE)
+			_rh_plane(Vector3(a.x, y + 0.5 * sin(PI * x0), a.y), Vector3(b.x, y + 0.5 * sin(PI * x1), b.y),
+					Vector3(c.x, y, c.y), Vector3(e.x, y, e.y), col)
+	_rh_frame(q)
