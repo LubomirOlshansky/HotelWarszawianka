@@ -760,6 +760,17 @@ func _flight() -> void:
 		_ok(_q.phase == (Activity.Phase.RUN if hard else Activity.Phase.IDLE), "R12 AGAIN or OK does the other's thing")
 		if hard:
 			_q.finish("done")
+	# Too high over the ring for the whole rope: it says so.
+	_wallet.keep.clear()
+	_load_up()
+	_until(heli, func() -> bool: return _q._lift.leg == Lift.Leg.FLY and _q._lift.metres() < 4.0, false, 90.0)
+	heli.steer(Vector2.ZERO)
+	heli.vel = Vector3.ZERO
+	for i in roundi(4.0 / DT):
+		heli.global_position.y = _q._lift.ring.y + 110.0
+		_tick()
+	_ok(_q._lift.leg == Lift.Leg.FLY and _q._lift.too_high() and _hud.status == str(Lang.pick(_q._say("hint_lower")[0], _q._say("hint_lower")[1])), "R12 too high for the rope it says '%s'" % _hud.status)
+	_q.finish("abort")
 	for leg in [Lift.Leg.COME, Lift.Leg.FLY, Lift.Leg.DOWN]:
 		_wallet.keep.clear()
 		_load_up()

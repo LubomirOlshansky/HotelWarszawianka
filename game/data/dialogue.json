@@ -10309,6 +10309,7 @@
     ["Zoo pożycza śmigłowiec. Leć łagodnie do Ogrodu Saskiego", "The zoo lends you a helicopter. Fly gently to the Saxon Garden", {"only": "hint_fly"}],
     ["Za mocno buja! Zaczynają wysiadać", "Swinging too hard! They are getting off", {"only": "hint_wild"}],
     ["Zawiśnij nad kółkiem, lina opuści je sama", "Hover over the ring, the rope lets them down", {"only": "hint_ring"}],
+    ["Trochę niżej (▼), lina nie sięga trawy", "A bit lower (▼), the rope doesn't reach the grass", {"only": "hint_lower"}],
     ["JA TU WYSIADAM!", "THIS IS MY STOP!", {"only": "bail"}],
     ["OGRÓD DZIKI", "BOAR GARDEN", {"only": "garden"}],
     ["Pod śmigłowcem wiszą dziki. Najpierw je odstaw.", "Boars are hanging under you. Set them down first.", {"only": "no_landing"}],

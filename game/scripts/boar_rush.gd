@@ -549,7 +549,7 @@ func _fly_status(dt: float) -> void:
 	if far < WATCH_FROM and _watched == false:
 		_watched = true
 		_gags.watch(_lift.ring, map.ground_height)
-	var key := "bail" if _bail_t > 0.0 else "hint_wild" if _lift.shaking() else ("hint_ring" if far < 90.0 else "hint_fly")
+	var key := "bail" if _bail_t > 0.0 else "hint_wild" if _lift.shaking() else ("hint_lower" if _lift.too_high() else ("hint_ring" if far < 90.0 else "hint_fly"))
 	status("%s %d" % [_pick("title"), herd.aboard()], "", "%d m" % roundi(far), _say(key), -1.0, BOAR)
 
 

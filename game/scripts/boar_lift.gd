@@ -120,6 +120,11 @@ func metres() -> float:
 	return Vector2(_heli.global_position.x - ring.x, _heli.global_position.z - ring.z).length()
 
 
+## Over the ring with the whole rope out, and still short of the grass.
+func too_high() -> bool:
+	return leg == Leg.FLY and sling.too_high(Sling.anchor_of(_heli), ring)
+
+
 func tick(dt: float) -> void:
 	match leg:
 		Leg.COME:
