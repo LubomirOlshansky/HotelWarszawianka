@@ -12,6 +12,11 @@ extends SceneTree
 ##   N x f32 material codes (UV2.x: building.gdshader's M_* codes or a house's style seed), N x 2 f32 UV
 ##   (metres along the wall and up; roofs -1) and N x f32 UV2.y (the wall's top): everything
 ##   building.gdshader draws windows, shop fronts and panes from, which the viewer runs as a port.
+##   A site's LoD2 buildings are in its dump too, as the city draws them (lod2_runs): a kept skin's
+##   buildings recoloured (map_builder._skin_run), the buildings a site keeps inside its zone, and the
+##   measured roofs over a block that keeps them. Each building stands on the flat ground the
+##   models are built on (its lowest vertex at 0); a last u32 counts their vertices (the tail). Without them a skin or photo front showed only
+##   its trims, floating (F's shot of the Adwentyści church, 8 Dec).
 ## --zones writes PATH as JSON {key: [[x0, z0, x1, z1, ...], ...]}: every outline a site claims (all parts),
 ##   for tools/front_needs.py, which must test outlines, not boxes (a riverside site's box covers 2 km²).
 ## Prints `export_sites: N sites, M dumped` and exits 0; exit 1 when the map can't be read.
@@ -19,6 +24,7 @@ extends SceneTree
 const MeshQuality := preload("res://tools/mesh_probe.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 
 
 ## The mesh check's recorder, keeping each vertex's colour too (the probe drops it).
@@ -121,11 +127,14 @@ func _initialize() -> void:
 	if args.has("dump"):
 		var only: PackedStringArray = (args.get("only", "") as String).split(",", false)
 		DirAccess.make_dir_recursive_absolute(args["dump"])
+		var lod2 := lod2_runs(marks)
 		for r: Dictionary in rows:
 			if not only.is_empty() and not only.has(r["key"]):
 				continue
 			var rec := ColourRecorder.new()
 			marks.build(rec, Rect2(), r["key"])
+			var own := rec.pos.size()
+			add_lod2(rec, lod2.get(r["key"], []))
 			if rec.pos.is_empty():
 				continue
 			var head := PackedByteArray()
@@ -145,11 +154,138 @@ func _initialize() -> void:
 			out.store_buffer(rec.codes.to_byte_array())
 			out.store_buffer(rec.uvs.to_byte_array())
 			out.store_buffer(rec.tops.to_byte_array())
+			out.store_32(rec.pos.size() - own)
 			out.close()
 			dumped += 1
 	map.free()
 	print("export_sites: %d sites, %d dumped" % [rows.size(), dumped])
 	quit(0)
+
+
+## The LoD2 buildings each site shows in the city, from res://map/lod2.bin split the way
+## map_builder.gd _build_lod2 splits it (one style seed (UV2.x) a building, within 300 m of its
+## first vertex): {key: [{pos, nrm, col, uv, uv2}, ...]}, each building already recoloured and
+## filtered the way the city draws it. {} when the map has no lod2.bin.
+static func lod2_runs(marks) -> Dictionary:
+	var out := {}
+	if not FileAccess.file_exists("res://map/lod2.bin"):
+		return out
+	var bytes := FileAccess.get_file_as_bytes("res://map/lod2.bin")
+	var count := bytes.decode_u32(0)
+	var f := bytes.slice(4).to_float32_array()
+	var o_n := count * 3
+	var o_c := count * 6
+	var o_u := count * 10
+	var o_u2 := count * 12
+	var skins: Array = []
+	for s: Dictionary in marks.sites:
+		if s.has("skin"):
+			skins.append([s["skin"], s["key"]])
+	var t0 := 0
+	while t0 < count:
+		var seed := f[o_u2 + t0 * 2]
+		var first := Vector2(f[t0 * 3], f[t0 * 3 + 2])
+		var lo := first
+		var hi := first
+		var t1 := t0
+		while t1 < count and f[o_u2 + t1 * 2] == seed and Vector2(f[t1 * 3], f[t1 * 3 + 2]).distance_to(first) < 300.0:
+			for k in 3:
+				var q := Vector2(f[(t1 + k) * 3], f[(t1 + k) * 3 + 2])
+				lo = lo.min(q)
+				hi = hi.max(q)
+			t1 += 3
+		var box := Rect2(lo, hi - lo)
+		var centre := box.get_center()
+		var key := ""
+		var skin: Dictionary = {}
+		var roofs_only := false
+		if marks.replaces(centre):
+			# A modelled block on a LoD2 roof: the city keeps only the measured roof.
+			if marks.keeps_lod2_roof(centre):
+				key = _zone_site(marks, centre, true)
+				roofs_only = true
+		else:
+			skin = marks.skin_at(box)
+			if not skin.is_empty():
+				for e: Array in skins:
+					if is_same(e[0], skin):
+						key = e[1]
+						break
+			else:
+				# A building the site keeps in its zone (its `keep` outlines): drawn as LoD2.
+				key = _zone_site(marks, centre, false)
+		if key != "":
+			var pos := PackedVector3Array()
+			var nrm := PackedVector3Array()
+			var col := PackedColorArray()
+			var uv := PackedVector2Array()
+			var uv2 := PackedVector2Array()
+			var foot := INF
+			for t in range(t0, t1):
+				foot = minf(foot, f[t * 3 + 1])
+			for t in range(t0, t1):
+				pos.append(Vector3(f[t * 3], f[t * 3 + 1] - foot, f[t * 3 + 2]))
+				nrm.append(Vector3(f[o_n + t * 3], f[o_n + t * 3 + 1], f[o_n + t * 3 + 2]))
+				col.append(Color(f[o_c + t * 4], f[o_c + t * 4 + 1], f[o_c + t * 4 + 2], f[o_c + t * 4 + 3]))
+				uv.append(Vector2(f[o_u + t * 2], f[o_u + t * 2 + 1]))
+				uv2.append(Vector2(f[o_u2 + t * 2], f[o_u2 + t * 2 + 1]))
+			var dropped := PackedByteArray()
+			dropped.resize(pos.size() / 3)
+			if roofs_only:
+				for t in range(0, pos.size(), 3):
+					if absf(nrm[t].y) < 0.3:
+						dropped[t / 3] = 1
+			elif not skin.is_empty():
+				# The city's own recolouring (pos is shifted in y only: the skin tests plan points
+				# and heights above the building's own foot).
+				MapBuilder._skin_run(skin, pos, nrm, col, uv2, 0, pos.size(), dropped)
+			var list: Array = out.get(key, [])
+			list.append({"pos": pos, "nrm": nrm, "col": col, "uv": uv, "uv2": uv2, "dropped": dropped})
+			out[key] = list
+		t0 = t1
+	return out
+
+
+## The key of the (non-skin) site whose zone holds p: with `roof`, one that keeps LoD2's roof;
+## without, one whose `keep` outlines hold p (a building the site leaves standing). "" when none.
+static func _zone_site(marks, p: Vector2, roof: bool) -> String:
+	for s: Dictionary in marks.sites:
+		if s.has("skin") or not (s["box"] as Rect2).has_point(p):
+			continue
+		if roof and not s.has("lod2_roof"):
+			continue
+		var inside := false
+		for z: PackedVector2Array in s["zone"]:
+			if Geometry2D.is_point_in_polygon(p, z):
+				inside = true
+				break
+		if not inside:
+			continue
+		if roof:
+			return s["key"]
+		for k: PackedVector2Array in s["keep"]:
+			if Geometry2D.is_point_in_polygon(p, k):
+				return s["key"]
+	return ""
+
+
+## Appends a site's LoD2 buildings (lod2_runs) to its recording, triangle by triangle, the
+## dropped ones left out.
+static func add_lod2(rec: ColourRecorder, runs: Array) -> void:
+	for b: Dictionary in runs:
+		var pos: PackedVector3Array = b["pos"]
+		var col: PackedColorArray = b["col"]
+		var uv: PackedVector2Array = b["uv"]
+		var uv2: PackedVector2Array = b["uv2"]
+		var dropped: PackedByteArray = b["dropped"]
+		for t in range(0, pos.size(), 3):
+			if dropped[t / 3]:
+				continue
+			for k in 3:
+				rec.set_color(col[t + k])
+				rec.set_uv(uv[t + k])
+				rec.set_uv2(uv2[t + k])
+				rec.add_vertex(pos[t + k])
 
 
 ## The site list --list writes (tools/model_tracker.py reads it): one row a site key, in site order.
