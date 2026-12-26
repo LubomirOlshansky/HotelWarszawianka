@@ -216,12 +216,20 @@ const SHOTS := {
 	# WYPIJ PIWKO, the ball's tock on the table, into a cup, round a rim (the win and the loss are the
 	# feedback set's, hud.gd `cue`).
 	"beer_pour": -9.0, "glass_clink": -13.0, "pong_bounce": -14.0, "pong_cup": -10.0, "pong_rim": -14.0,
-	# Za deckami (decks_match.gd, tools/add_sfx.py from ElevenLabs takes, 2026-11-26): Smoła's crowd
-	# cheering a clean hand-over and a hot phrase, its short "eee" at a gallop, and the record's
-	# spin-back when the DJ takes the decks back (over the two decks' music, so a little louder).
-	"crowd_cheer": -8.0, "crowd_eee": -9.0, "vinyl_spinback": -8.0,
+	# Smoła's crowd cheering and its short "eee" (tools/add_sfx.py from ElevenLabs takes, 2026-11-26): the
+	# drops of Do świtu, the night meet, the wedding, the stadium.
+	"crowd_cheer": -8.0, "crowd_eee": -9.0,
+	# Do świtu (dawn_match.gd, tools/make_sfx.py): the blade through a vampire, through nothing and off a
+	# big one, a bite, a turn of the sun's crank and the light coming in, all over the track.
+	"blade_slash": -7.0, "blade_whiff": -13.0, "blade_clang": -10.0, "vamp_bite": -6.0, "sun_crank": -10.0, "sun_blast": -4.0,
 	# The arcade pass (boat_race.gd, tools/make_sfx.py): a slap of spray off the hull, a duck's quack.
 	"boat_spray": -10.0, "quack": -12.0,
+	# The wedding quest (wedding.gd, tools/add_sfx.py from ElevenLabs takes, 2026-12-24): the guests' "Gorzko!", their
+	# cheer at a kiss and laugh at an outtake, the neighbours' accordion at the brama and at the album; a skater who
+	# can't stop on the Rynek, the gust that takes Aunt Bożenka's hat.
+	"wedding_gorzko": -9.0, "wedding_cheer": -9.0, "wedding_laugh": -11.0, "wedding_accordion": -11.0, "ice_skid": -7.0, "wind_gust": -7.0,
+	# The people behind the fences of the rally stage when a car goes by sideways (rally.gd; from the Karowa reel).
+	"rally_cheer": -7.0,
 	"boat_gate_tick": -13.0, "boat_charge_ready": -11.0, "boat_pass_whoosh": -10.0,
 }
 ## Loop 3g-2: the siren loop (one positional voice) and its level there.
@@ -267,13 +275,21 @@ const SHOT_RULES := {
 	"smash_car": [NORMAL, 2, 0.06],
 	"beer_pour": [NORMAL, 1, 0.03], "glass_clink": [NORMAL, 1, 0.05], "pong_bounce": [NORMAL, 2, 0.08],
 	"pong_cup": [HIGH, 1, 0.05], "pong_rim": [NORMAL, 1, 0.04],
-	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05], "vinyl_spinback": [HIGH, 1, 0.0],
+	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05],
+	"blade_slash": [HIGH, 2, 0.08], "blade_whiff": [NORMAL, 1, 0.1], "blade_clang": [HIGH, 1, 0.06], "vamp_bite": [HIGH, 1, 0.04],
+	"sun_crank": [NORMAL, 2, 0.06], "sun_blast": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
+	"wedding_gorzko": [NORMAL, 1, 0.03], "wedding_cheer": [NORMAL, 1, 0.05], "wedding_laugh": [NORMAL, 1, 0.05],
+	"wedding_accordion": [NORMAL, 1, 0.0], "ice_skid": [NORMAL, 1, 0.05], "wind_gust": [NORMAL, 1, 0.05], "rally_cheer": [NORMAL, 1, 0.05],
 	"boat_gate_tick": [NORMAL, 1, 0.04], "boat_charge_ready": [NORMAL, 1, 0.12], "boat_pass_whoosh": [NORMAL, 1, 0.12],
 }
 ## A sound may have more than one take: `name.wav`, then `name_2.wav` up to `name_4.wav` beside
 ## it. A take is picked at random, never the same one twice running.
 const MAX_TAKES := 4
+## The hits heard many times in a row (F, 2026-12-24, the "machine gun effect"): each has MAX_TAKES
+## takes (tools/make_sfx.py TAKES) and plays this many dB louder or quieter each time.
+const LEVEL_SPREAD := {"smash_fence_metal": 1.5, "smash_fence_wood": 1.5, "smash_hedge": 1.5,
+	"smash_stone": 1.5, "crash": 1.5}
 ## The interface's sounds (Sfx.ui): name -> [file, dB on the SFX bus]. They play under the pause
 ## and before the city is built (the title), so they have their own players, one per sound.
 const UI := {
@@ -995,10 +1011,6 @@ func pub_bed(on: bool) -> void:
 		release("pub")
 
 
-func pub_inside() -> bool:
-	return _pub_on
-
-
 ## Birds now and then by day (not in the rain); at night, rarely, a far siren or a dog.
 func _events(dt: float, daylight: float, raining: float) -> void:
 	_event_wait -= dt
@@ -1217,6 +1229,12 @@ func _spread(n: String, pitch: float) -> float:
 	return pitch * (1.0 + _rng.randf_range(-w, w)) if w > 0.0 else pitch
 
 
+## A little louder or quieter each time (LEVEL_SPREAD), in dB; 0 for every other sound.
+func _loudness(n: String) -> float:
+	var w: float = LEVEL_SPREAD.get(n, 0.0)
+	return _rng.randf_range(-w, w) if w > 0.0 else 0.0
+
+
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
 ## pitch, bus. The door every such sound goes through (pick_voice).
 func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
@@ -1231,7 +1249,7 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 	var p := _pool2[i]
 	p.stream = _take(n)
 	p.bus = bus
-	p.volume_db = float(SHOTS[n]) + gain_db
+	p.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	p.pitch_scale = _spread(n, pitch)
 	p.play()
 	_voice2[i] = n
@@ -1250,11 +1268,11 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	var pick: AudioStreamPlayer3D = null
 	# Tiered stone cracks can overlap at the fence feedback cadence. Reuse a stone voice at its limit.
 	if n == "smash_stone":
-		var stream: AudioStream = _streams.get(n)
+		var takes: Array = _takes.get(n, [])  # any take counts, or four takes would mean eight voices
 		var limit: int = rule_of(n)[1]
 		var playing := 0
 		for p in _pool3:
-			if p.playing and p.stream == stream:
+			if p.playing and p.stream in takes:
 				playing += 1
 				if pick == null or p.get_playback_position() > pick.get_playback_position():
 					pick = p  # the oldest one
@@ -1278,7 +1296,7 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	pick.stop()
 	pick.stream = stream
 	pick.global_position = at
-	pick.volume_db = float(SHOTS[n]) + gain_db
+	pick.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	pick.pitch_scale = _spread(n, 1.0)
 	pick.play()
 	return true
@@ -1417,24 +1435,27 @@ func scene_siren(at: Vector3) -> void:
 
 
 ## Road life (road_life.gd): the ambulance's siren at `at` (`fire`: the fire engine's wail
-## instead), a voice of its own (never the chase's or the crash scene's); Vector3.INF stops it.
+## instead; `patrol`: the police's two tones, for a chase of someone else), a voice of its own (never
+## the player's chase's or the crash scene's); Vector3.INF stops it.
 var _amb_voice: AudioStreamPlayer3D
 
 
-func ambulance_siren(at: Vector3, fire := false) -> void:
+func ambulance_siren(at: Vector3, fire := false, patrol := false) -> void:
 	if _silent or _pool3.is_empty():
 		return
-	var mine := [_streams.get(AMB_SIREN), _streams.get(FIRE_SIREN)]
+	# (Any one-shot may take a voice, and so may the other two police sirens with this same stream.)
+	var held := _amb_voice != null and _amb_voice != _siren_voice and _amb_voice != _scene_voice \
+			and _amb_voice.stream in [_streams.get(AMB_SIREN), _streams.get(FIRE_SIREN), _streams.get(SIREN)]
 	if at == Vector3.INF:
-		if _amb_voice != null and _amb_voice.stream in mine:
+		if held:
 			_amb_voice.stop()
 		_amb_voice = null
 		return
-	var want: AudioStream = mine[1] if fire else mine[0]
-	if _amb_voice == null or _amb_voice.stream != want:
+	var want: AudioStream = _streams.get(SIREN if patrol else FIRE_SIREN if fire else AMB_SIREN)
+	if not held or _amb_voice.stream != want:
 		var ear := focus + Vector3.UP * LISTENER_UP
 		var far := -1.0
-		if _amb_voice != null and _amb_voice.stream in mine:
+		if held:
 			_amb_voice.stop()
 		_amb_voice = null
 		for p in _pool3:

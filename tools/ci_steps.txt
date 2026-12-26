@@ -12,6 +12,7 @@
 #   water      the runtime water check, a shard of its own (full set only)
 #   ground     drape and ground (full set only)
 #   landmarks  the landmark check (joins a landmark change; full set otherwise)
+#   through    drawn walls a car drives through, the whole map in four steps (joins a landmark change; ~15 min)
 #   runs       the runtime game runs (full set only; each rebuilds the city, ~7 min in CI)
 #   local      no pull request runs them: the long autopilot runs, the soaks and the streaming walk.
 #              The nightly (.github/workflows/nightly.yml) runs them on Linux in shards
@@ -37,6 +38,8 @@ boatrace             quick
 boot                 quick
 boot-run             smoke
 buses                quick
+busroutes            quick
+bustours             quick
 callcards            quick
 calls-soak           local     slow
 camera               quick
@@ -81,9 +84,9 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+dawn                 quick
+dawn-run             local     slow
 decisions            quick
-decks                quick
-decks-run            local     slow
 decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
@@ -114,6 +117,7 @@ feedback             quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
+firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
@@ -151,6 +155,7 @@ hud                  quick
 jobplay              quick
 jobs2                quick
 juice                quick
+karowapark           quick
 karowaroad           quick
 kebab                local     slow
 kebabstand           quick
@@ -165,12 +170,14 @@ laneassist           quick
 lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
+lanelines            quick
 language             smoke
 life                 quick
 life-soak            local     slow
 limbridge            smoke
 loadmemory           quick
 lod2                 roads     slow
+lorries quick
 lots                 smoke
 loud                 quick
 mainline             quick
@@ -200,6 +207,7 @@ oldtownroofs         smoke
 oldtram              quick
 opening              quick
 opening-drive        smoke     slow
+openpassages         quick
 osmroofs             quick
 outline              roads
 overrides            quick
@@ -231,7 +239,9 @@ pause-run            smoke
 phonebench           quick
 phonehub             quick
 photofronts          quick
+pixelscenes          quick
 places               quick
+placescenes          quick
 placescripts         quick
 placzamkowy          quick
 plain                runs
@@ -265,10 +275,13 @@ railcut              smoke
 railnet              smoke     slow
 railsignals          smoke
 rain                 local     slow
+rally quick
 ram                  runs
 ratuszhub            quick
 rave                 quick
 realcarbench         quick
+reelcheck            quick
+reeltraffic          quick
 refs-store           quick
 rescueplay           quick
 rescues              quick
@@ -278,6 +291,7 @@ rideplay             quick
 rides                quick
 rivals               quick
 roadarrow            quick
+roadlayers           quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -341,10 +355,10 @@ tarasyscreen         quick
 targetroute          quick
 teleport             runs
 tenementtrim         quick
-through-1            local     slow
-through-2            local     slow
-through-3            local     slow
-through-4            local     slow
+through-1            through   slow
+through-2            through   slow
+through-3            through   slow
+through-4            through   slow
 tiers                quick
 tour-run             local     slow
 tracker              quick
@@ -368,6 +382,8 @@ vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
+wedding              quick
+weddingquest         quick
 wellness             quick
 wetstreaks           quick
 workerbuild          smoke

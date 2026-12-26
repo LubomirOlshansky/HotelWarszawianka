@@ -74,6 +74,9 @@ const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0
 // Lot paint drapes onto the terrain with the fill. Its depth bias clears both
 // MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
 const float LOT_PAINT_BIAS = 0.46;
+// Under a street-level lens no layer lies more than this many metres higher than it is; the thin ones, which only have to
+// clear the grass, get their share first.
+const float LENS_LIFT = 0.14;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -82,11 +85,13 @@ void vertex() {
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float bias = max(UV.x, layer == 23.0 ? LOT_PAINT_BIAS : 0.0);
 	// Through a street-level lens (eye_view.gd) a shifted layer would slide on the screen, so the bias
-	// goes on the depth alone, as a share of it: the same few centimetres of lift near and far.
+	// goes on the depth alone, as a share of it. A share draws the ground as if it lay that share of the
+	// lens's height nearer to it, so the share falls as the lens rises: else the road covers wheels and the
+	// feet of fences by half a metre under a high lens (F, 2026-12-26).
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + 0.18 * bias * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
@@ -458,6 +463,9 @@ vec4 grass_at(vec2 wp, vec3 base) {
 
 // The map builder's road colour, in sRGB.
 const vec3 ASPHALT_LOT = vec3(79.0, 83.0, 90.0) / 255.0;
+// How much darker the wheel tracks and the gutter are than the asphalt round them.
+const float TRACK_DARK = 0.13;
+const float GUTTER_DARK = 0.2;
 // The same grain and repairs on the streets and on the mapped asphalt lots.
 float asphalt_shade(vec2 wp, float n1) {
 	float grain = hash12(floor(wp * 6.0));
@@ -478,6 +486,18 @@ void fragment() {
 	vec2 pave_q = wp / 0.5;
 	float pave_aa = max(max(fwidth(pave_q.x), fwidth(pave_q.y)), 0.002);
 	vec2 lot_aa = max(fwidth(street), vec2(0.002));
+	// The road's wear (map_builder.gd L_TRACK, L_GUTTER): the road's own asphalt, darker along a
+	// lane's two wheel tracks (1.5 m apart) and by the kerb. street.y: metres off the strip's middle.
+	// Fades out where a pixel is wider than a track (the helicopter, the far streets): no shimmer.
+	float wear = 0.0;
+	float wear_near = 1.0 - smoothstep(0.35, 0.9, lot_aa.y);
+	if (id == 24) {
+		wear = wear_near * TRACK_DARK * (1.0 - smoothstep(0.08, 0.38, abs(abs(street.y) - 0.75)));
+		id = 6;
+	} else if (id == 25) {
+		wear = wear_near * GUTTER_DARK * (1.0 - smoothstep(0.05, 0.48, abs(street.y)));
+		id = 6;
+	}
 	// The track's sleepers (every 0.65 m) and ballast grains (7 a metre): filtered by the pixel's
 	// footprint (railway step 3, 2026-12-06: unfiltered they shimmered into moire at the game's
 	// zoom, F's "texture like artifacts"). Derivatives here, in uniform control flow.
@@ -490,6 +510,7 @@ void fragment() {
 	// A bridge deck over this point, and whether this fragment lies under it.
 	float deck_y = surf.a > 0.0 ? surf.a * 255.0 / 4.0 - 32.0 : -1e4;
 	bool under_deck = world_pos.y < deck_y - 1.5;
+#ifndef STREET_LENS
 	// The deck ghost (F, 2026-11-07): a deck's road, walks and markings between the car under it
 	// and the camera keep only the ghost's thin dither, as a building's walls do; the ground under
 	// the deck (under_deck) and everything near the car's own height stay whole.
@@ -505,6 +526,7 @@ void fragment() {
 	if (all(bvec2(tunnel_test(world_pos).x < 0.0, world_pos.y > tunnel_cut.w + TUNNEL_CUT_OVER))) {
 		discard;
 	}
+#endif
 	vec3 emit = vec3(0.0);
 	float puddle = 0.0;
 	float sheen = 0.0;
@@ -550,7 +572,7 @@ void fragment() {
 		// (A lane or edge line painted on the W-Z's slip roads takes the setts too: the real
 		// cobbles carry no paint.)
 		// Asphalt: fine grain, a little lighter wear, darker repair patches.
-		shade = asphalt_shade(wp, n1);
+		shade = asphalt_shade(wp, n1) * (1.0 - wear);
 		bool karowa = wz.z <= 0.0;
 		if (karowa) {
 			wz = kr_frame(wp);  // Karowa's serpentine: the same setts (its paint stays: id 6 only)
@@ -900,7 +922,11 @@ void fragment() {
 		base = mix(base, s_dead, s_soft * smoothstep(0.0, 0.3, snow_cover) * 0.9);
 		base = mix(base, s_white, s_on);
 	}
+#ifdef STREET_LENS
+	float ghost = 0.0;
+#else
 	float ghost = ghost_fade(VERTEX.xy, wp);
+#endif
 	float ao = mix(1.0, mix(aom.r, 1.0, ghost) * aom.g, ao_strength);
 	ALBEDO = base * shade * ao * (1.0 - clouds * daylight * (1.0 - rain) * cloud_shadow(wp, TIME));
 	if (ghost > 0.0) {

@@ -22,15 +22,23 @@ extends SceneTree
 ## - the chair race's row (PR 3b, under RACES since plan row 7): only once its entry is offered (the invite), with its icon, NEW until
 ##   looked at (the QUESTS count), the league, races and wins, the records, the after-hours medals and the
 ##   chairs open from chair_race.gd's facts, SHOW ON MAP to the staff door.
+## - the marks for how much happens in a mission (quest_appeal.gd, F 2026-12-25): a line for every mission, and
+##   ZNAJOMI and ZLECENIA with the fuller ones first;
+## - PLAY NOW (play_now.gd, F 2026-12-25): three different missions (the story's next chapter, then the ones where
+##   more happens, a played one later), each with somewhere to start; none that is locked or no mission, none while something runs; every
+##   kind the game has knows its minutes.
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PlayNow := preload("res://scripts/play_now.gd")
+const Appeal := preload("res://scripts/quest_appeal.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
 const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
@@ -44,7 +52,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
+		"play_now", "play_drive", "play_fly", "play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
 
@@ -117,7 +125,10 @@ func _initialize() -> void:
 	_jobs(f)
 	_rivals(f)
 	_heli(f)
+	_appeal(f)
+	_play_now(f)
 	_icons(f)
+	_modes(f)
 	_invites()
 	_arc(f)
 	_chairs(f)
@@ -128,6 +139,23 @@ func _initialize() -> void:
 	else:
 		print("check_quest_book: %d problems" % _problems)
 		quit(1)
+
+
+## The mode marks (F 2026-12-23): every mode has a shape, every HELIKOPTER mission is marked as flown,
+## and only the missions in MODES carry a mark.
+func _modes(f: Dictionary) -> void:
+	for mode: String in QuestBook.MODES.values():
+		_expect(MapIcons.SHAPES.has("mode_" + mode), "no shape for the mode '%s'" % mode)
+	# A STORY chapter row ("arc_") carries its questline's mark.
+	for want: Array in [["arc_cow", "heli"], ["arc_striker", "heli"], ["arc_tesla", "heli"], ["arc_boat", "boat"],
+			["arc_chairs", "game"], ["arc_padel", "game"], ["arc_palety", "game"], ["arc_tajny", ""]]:
+		_expect(QuestBook.mode(want[0]) == want[1], "the row %s is marked '%s', not '%s'" % [want[0], QuestBook.mode(want[0]), want[1]])
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mode("heli_" + id) == "heli", "the helicopter mission '%s' is not marked 'heli' in MODES" % id)
+	for t: Dictionary in QuestBook.tabs(f):
+		for it: Dictionary in t["items"]:
+			var want := "" if str(t["key"]) in QuestBook.UNMARKED_TABS else QuestBook.mode(str(it["id"]))
+			_expect(str(it["mode"]) == want, "row '%s' in %s: mode '%s'" % [it["id"], t["key"], it["mode"]])
 
 
 ## Layout B (F, 22 Dec): QUESTS opens on the game's next step, a row says its distance once, and an activity
@@ -372,16 +400,16 @@ func _steps(f: Dictionary) -> void:
 func _stories(f: Dictionary) -> void:
 	var t: Dictionary = _tab(QuestBook.tabs(f), "stories")
 	var ids: Array = (t["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
-	_expect(ids == ["story_rave", "story_kino", "story_boat", "story_tesla"], "NEW first, then the nearest, no start last: %s" % [ids])
+	_expect(ids == ["story_rave", "story_boat", "story_kino", "story_tesla"], "NEW first, then the fuller (quest_appeal.gd), then the nearest, no start last among equals: %s" % [ids])
 	_expect(int(t["new"]) == 1 and QuestBook.new_count(f) == 1, "one NEW questline (tab %d, button %d)" % [int(t["new"]), QuestBook.new_count(f)])
 	var tesla: Dictionary = t["items"][3]
 	_expect((tesla["buttons"] as Array).size() == 1 and str(tesla["buttons"][0]["key"]) == "start", "no start spot: only CALL")
-	var boat: Dictionary = t["items"][2]
+	var boat: Dictionary = t["items"][1]
 	var counted := false
 	for fact: Array in boat["facts"]:
 		counted = counted or str(fact[1][1]).contains("2")
 	_expect(counted, "the boat race's runs counted (wallet boat_race 2): %s" % [boat["facts"]])
-	_expect(QuestBook.find(QuestBook.tabs(f), "story_boat") == ["stories", 2], "find: %s" % [QuestBook.find(QuestBook.tabs(f), "story_boat")])
+	_expect(QuestBook.find(QuestBook.tabs(f), "story_boat") == ["stories", 1], "find: %s" % [QuestBook.find(QuestBook.tabs(f), "story_boat")])
 	_expect(QuestBook.find(QuestBook.tabs(f), "nope") == ["", -1], "find: none")
 	var g := f.duplicate(true)
 	g["friends"] = false
@@ -408,7 +436,7 @@ func _palety() -> void:
 func _jobs(f: Dictionary) -> void:
 	var t: Dictionary = _tab(QuestBook.tabs(f), "jobs")
 	var ids: Array = (t["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
-	_expect(ids == ["job_kebab", "job_ride", "job_cassette", "job_garage"], "one per kind, in JOB_KINDS' order: %s" % [ids])
+	_expect(ids == ["job_kebab", "job_ride", "job_cassette", "job_garage"], "one per kind, equals in JOB_KINDS' order: %s" % [ids])
 	var kebab: Dictionary = t["items"][0]
 	_expect(kebab["at"] == Vector2(100, 0), "the nearest kebab stand: %s" % kebab["at"])
 	_expect(str(kebab["sub"][1]).contains("3"), "kebabs done: 3 (%s)" % [kebab["sub"]])
@@ -462,7 +490,7 @@ func _rivals(f: Dictionary) -> void:
 func _heli(f: Dictionary) -> void:
 	_expect((_tab(QuestBook.tabs(f), "heli")["items"] as Array).is_empty(), "no HELIKOPTER before a mission of it is open")
 	var g := f.duplicate(true)
-	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Sylwia", "Sylwia"], "call": func() -> bool: return true}
+	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Młody Pyza", "Młody Pyza"], "call": func() -> bool: return true}
 	var shut := def.duplicate()
 	shut["shown"] = func() -> bool: return false
 	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([shut], [12.0, 3], {})
@@ -474,6 +502,88 @@ func _heli(f: Dictionary) -> void:
 			"its row: the friend's call, NEW on the group: %s" % [t])
 	_expect(QuestBook.twin(tabs, "story_cow") == "heli_cow", "the mission stands under HELIKOPTER, not under ZNAJOMI too")
 	_expect(int(_tab(tabs, "stories")["new"]) == int(_tab(QuestBook.tabs(f), "stories")["new"]), "NEW is not counted on ZNAJOMI as well")
+
+
+## Every mission of the game has its marks, and the lists put the fuller ones first.
+func _appeal(f: Dictionary) -> void:
+	var known := QuestBook.JOB_KINDS + QuestBook.RACE_LINES + QuestBook.HELI_LINES + Array(QuestBook.StoryArc.ids()) + QuestBook.STORY_COUNT.keys() + PlayNow.MINUTES.keys()
+	for id: String in known:
+		_expect("job_" + id in PlayNow.SKIP and id != "ride" or Appeal.missions().has(id), "no line for %s in quest_appeal.json" % id)
+	for id: String in Appeal.missions():
+		_expect(id in known, "quest_appeal.json names %s, no mission" % id)
+		for k: String in Appeal.MARKS:
+			_expect(float(Appeal.missions()[id].get(k, -1)) in [0.0, 1.0, 2.0], "quest_appeal.json: %s has no %s from 0 to 2" % [id, k])
+	for id: String in QuestBook.StoryArc.ids():
+		_expect(Appeal.stars(id) >= 2, "the story's %s is a plain drive by its marks" % id)
+	var g := f.duplicate(true)
+	g["entries"].append(Lines.entry("pub", "crawl", Lines.Line.CAR, "Pub", "Pub", Vector2(5000, 0), Color.RED))
+	_expect(str(_tab(QuestBook.tabs(g), "jobs")["items"][0]["id"]) == "job_crawl", "ZLECENIA: the pub, however far, before a plain delivery")
+	g["stories"] = [_line_at(f, "kino", 100.0), _line_at(f, "smola", 4000.0)]
+	var rows: Array = (_tab(QuestBook.tabs(g), "stories")["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
+	_expect(rows == ["story_smola", "story_kino"], "ZNAJOMI: the club before the nearer cinema tour: %s" % [rows])
+
+
+func _line_at(f: Dictionary, id: String, x: float) -> Dictionary:
+	return (f["stories"][0] as Dictionary).merged({"id": id, "at": Vector2(x, 0.0), "new": false}, true)
+
+
+func _play_now(f: Dictionary) -> void:
+	var ids := func(list: Array) -> Array: return list.map(func(o: Dictionary) -> String: return str(o["id"]))
+	var got := PlayNow.offers(QuestBook.tabs(f), Vector2.ZERO)
+	# The rave has the most in it though it is the farthest; then the ones with a twist, never the plain delivery at 100 m.
+	_expect(got.size() == 3 and ids.call(got)[0] == "story_rave" and not "job_kebab" in ids.call(got), "PLAY NOW: the fullest first: %s" % [ids.call(got)])
+	_expect(got[1]["kind"] != got[2]["kind"] and got[1]["kind"] != got[0]["kind"], "PLAY NOW: among equals another kind: %s" % [got.map(func(o: Dictionary) -> String: return o["kind"])])
+	for i in range(1, got.size()):
+		_expect(PlayNow.worth(got[i]) <= PlayNow.worth(got[i - 1]), "PLAY NOW: %s before a fuller one" % got[i - 1]["id"])
+	# Finished ones step back, and with nothing else on offer the plain jobs still come.
+	var h0 := f.duplicate(true)
+	h0["jobs"]["rave"] = 1
+	_expect(not "story_rave" in ids.call(PlayNow.offers(QuestBook.tabs(h0), Vector2.ZERO)), "PLAY NOW: the finished rave before new missions with a twist")
+	h0["stories"] = []
+	h0["rivals"] = []
+	_expect("job_kebab" in ids.call(PlayNow.offers(QuestBook.tabs(h0), Vector2.ZERO)), "PLAY NOW: nothing at all when only plain jobs are on")
+	for o in got:
+		_expect(not (o["place"] as Dictionary).is_empty() or not (o["ask"] as Dictionary).is_empty(), "PLAY NOW: %s can't start" % o["id"])
+		_expect(got.count(o) == 1 and str(o["title"][0]) != "" and str(o["title"][1]) != "", "PLAY NOW: %s twice or with no title" % o["id"])
+		_expect(not str(o["title"][1]).contains("%"), "PLAY NOW: %s' title lost its name: %s" % [o["id"], o["title"]])
+	_expect(PlayNow.offers(QuestBook.tabs(f), Vector2.ZERO, true).is_empty(), "PLAY NOW: offers while something runs")
+	# Nothing that is no mission, not open or already behind the player, whatever else is on.
+	var all := PlayNow._pool(QuestBook.tabs(f), Vector2.ZERO)
+	for id: String in ids.call(all):
+		_expect(not id in PlayNow.SKIP and not id.begins_with("step_") and not id.begins_with("col_") and id != "final", "PLAY NOW: %s is no offer" % id)
+	_expect(ids.call(all).filter(func(id: String) -> bool: return id.begins_with("rival_")) == ["rival_1"], "PLAY NOW: only the next rival: %s" % [ids.call(all)])
+	_expect(ids.call(all).count("race_boat") == 1 and not "story_boat" in ids.call(all), "PLAY NOW: the boat race once: %s" % [ids.call(all)])
+	_expect(PlayNow.offers(QuestBook.tabs({}), Vector2.ZERO).is_empty(), "PLAY NOW: an offer out of nothing")
+	# The story's next chapter is always one of the three: the panel covers the map's NEXT button.
+	for intro: Dictionary in [{}, {QuestBook.StoryArc.TAJNY_KEY: 2, "qdone_tesla": 1}]:
+		var h := f.duplicate(true)
+		h["arc"] = QuestBook.StoryArc.rows(intro, {})
+		var next := (h["arc"] as Array).filter(func(r: Dictionary) -> bool: return bool(r["next"])).map(func(r: Dictionary) -> String: return "arc_" + str(r["id"]))
+		var three: Array = ids.call(PlayNow.offers(QuestBook.tabs(h), Vector2.ZERO))
+		_expect(next.size() == 1 and next[0] == three[0], "PLAY NOW: the next chapter %s is not the poster of %s" % [next, three])
+	# The chair race has two rows, its chapter's and its own under RACES: one card.
+	var c := f.duplicate(true)
+	c["stories"].append((c["stories"][0] as Dictionary).merged({"id": "chairs", "at": Vector2(500, 0)}, true))
+	c["entries"].append(Lines.entry("chairs", "chairs", Lines.Line.CAR, "Krzesła", "Chairs", Vector2(500, 0), Color.RED))
+	c["arc"] = QuestBook.StoryArc.rows({QuestBook.StoryArc.TAJNY_KEY: 2, "qdone_tajny": 1, "qdone_tesla": 1, "qdone_padel": 1}, {})
+	var lines: Array = PlayNow.offers(QuestBook.tabs(c), Vector2.ZERO).map(func(o: Dictionary) -> String: return PlayNow._line(str(o["id"])))
+	_expect(lines.count("chairs") == 1 and lines.size() == 3, "PLAY NOW: the chair race once: %s" % [lines])
+	# A place the map tracks is still an offer (its button is STOP TRACKING then).
+	var g := f.duplicate(true)
+	g["tracked"] = "start_kino"
+	_expect("story_kino" in ids.call(PlayNow._pool(QuestBook.tabs(g), Vector2.ZERO)), "PLAY NOW: the tracked place went")
+	for id: String in QuestBook.JOB_KINDS + QuestBook.RACE_LINES + QuestBook.HELI_LINES + Array(QuestBook.StoryArc.ids()) + QuestBook.STORY_COUNT.keys():
+		_expect("job_" + id in PlayNow.SKIP or PlayNow.minutes(id) > 0, "PLAY NOW: %s has no minutes (play_now.gd MINUTES)" % id)
+	# Every card has its picture: the place, and a face or at least an icon.
+	for o: Dictionary in all:
+		_expect(ResourceLoader.exists("res://art/mission_cards/place_%s.png" % o["scene"]), "PLAY NOW: no picture of %s" % o["scene"])
+		_expect(ResourceLoader.exists("res://art/mission_cards/face_%s.png" % o["face"]) or QuestBook.icon(str(o["icon"])) != null, "PLAY NOW: %s has no face and no icon" % o["id"])
+	for id: String in PlayNow.PLACES:
+		_expect(PlayNow.MINUTES.has(id) and ResourceLoader.exists("res://art/mission_cards/place_%s.png" % PlayNow.PLACES[id]), "PLAY NOW: PLACES names %s wrong" % id)
+	for id: String in PlayNow.JOB_FACES:
+		_expect(id in QuestBook.JOB_KINDS and ResourceLoader.exists("res://art/mission_cards/face_%s.png" % PlayNow.JOB_FACES[id]), "PLAY NOW: no cut-out for %s" % id)
+	for k: String in PlayNow.KINDS:
+		_expect(str(QuestBook.words("play_" + k)[0]) != "play_" + k, "PLAY NOW: no word for %s" % k)
 
 
 func _icons(f: Dictionary) -> void:
@@ -537,6 +647,11 @@ func _chairs(f: Dictionary) -> void:
 	var ids := func(tabs: Array) -> Array:
 		return (_tab(tabs, "rivals")["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
 	_expect(not "job_chairs" in ids.call(QuestBook.tabs(g)), "the chair race's row shows before its invite")
+	var street := f.duplicate(true)
+	street["entries"] = (street["entries"] as Array) + [Lines.entry("race_spot_koszyki_loop", "closed_race", Lines.Line.CAR, "Koszyki", "Koszyki", Vector2(-1000.2, 1246.8), Color.GOLD)]
+	var street_at := QuestBook.find(QuestBook.tabs(street), "job_closed_race")
+	_expect(str(street_at[0]) == "rivals" and QuestBook.icon("closed_race") != null and QuestBook.words("job_closed_race")[1] != "job_closed_race",
+			"the street race's row, its words and icon under RACES: %s" % [street_at])
 	var door := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-2712.5, 237.6), Color.GOLD)
 	g["entries"] = (g["entries"] as Array) + [door]
 	g["chairs"] = {"league": "etat", "league_w": ["ETAT", "FULL-TIME"], "races": 7, "wins": 2, "lap": 20.31, "race": 62.05,

@@ -73,6 +73,9 @@ var e_lw := PackedFloat32Array()
 var e_speed := PackedFloat32Array()
 ## 0 primary/secondary, 1 tertiary and links, 2 residential, 3 living street.
 var e_class := PackedInt32Array()
+## 1 a primary road (the through roads: Wisłostrada, Trasa Łazienkowska), 2 a slip road, 0 any
+## other (lorries.gd: where long-haul lorries drive).
+var e_through := PackedByteArray()
 ## PT-63: 1 on a service way baked into the graph (bake_osm GRAPH_SERVICE: the stadium gate,
 ## the port spit, Zaruskiego). The route, the arrow and the player use them; town traffic doesn't.
 var e_access := PackedByteArray()
@@ -241,7 +244,9 @@ func _init(graph: Dictionary, map: Node3D, city: Dictionary = {}) -> void:
 		e_off0.append(float(e["o"]))
 		e_lw.append(float(e["lw"]))
 		e_speed.append(float(e["v"]))
-		e_class.append(_class_of(String(e["k"])))
+		var road := String(e["k"])
+		e_class.append(_class_of(road))
+		e_through.append(2 if road.ends_with("_link") else (1 if road in ["primary", "trunk", "motorway"] else 0))
 		e_access.append(1 if String(e["k"]) == "service" else 0)
 		e_bridge.append(int(e.get("br", 0)))
 		e_name.append(String(e.get("name", "")))
@@ -1060,12 +1065,6 @@ static func _road_cell_rect(lo: Vector2, hi: Vector2, margin: float) -> Rect2i:
 	var first := Vector2i(((lo - padding) / CELL).floor())
 	var last := Vector2i(((hi + padding) / CELL).floor())
 	return Rect2i(first, last - first + Vector2i.ONE)
-
-
-static func _rule_half_width(feature: Dictionary, kind: Restriction) -> float:
-	if kind == Restriction.ZEBRA or kind == Restriction.CYCLE_CROSSING:
-		return float(feature.get("w", 0.0)) * 0.5
-	return 0.0
 
 
 func _road_radius(e: int) -> float:

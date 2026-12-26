@@ -633,10 +633,6 @@ func _abort() -> void:
 	hud.abort_pressed.emit()
 
 
-func _ph() -> int:
-	return tj.phase
-
-
 func _is_phase(ph: int) -> bool:
 	return tj.phase == ph
 
@@ -3506,7 +3502,8 @@ func _q_padel_story() -> void:
 	tj.invites["padel"] = ["Padel na Desce", "Padel at the Deck"]
 	tj.invites["kawa"] = ["Kawowy rajd", "Coffee run"]
 	tj.story_finished = func(id: String) -> void: finished.append(id)
-	tj.enter_padel = func(_d: Dictionary) -> void: pass
+	var court := {}
+	tj.enter_padel = func(d: Dictionary) -> void: court.merge(d, true)
 	_hour(18.25, 1)
 	_deska_go()
 	_ok(tj.run_story == "padel", "the DESKA call is Kuba's chapter (run_story '%s')" % tj.run_story)
@@ -3537,7 +3534,13 @@ func _q_padel_story() -> void:
 	_frame()
 	# Build 20 plan T2: late to Kuba's chapter, the match is still played (it was a card and no match).
 	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "arcade", "late to Kuba's chapter: the match is still played")
+	# The court's result card said +0 zł and the city paid 61 (play test, 2026-12-24): one sum for both.
+	var told: Dictionary = court["reward"].call(1, 2)
+	var z0 := wallet.money
+	var r0 := wallet.respect
 	tj.arcade_done(1, 2, {})
+	_ok(int(told["zl"]) > 0 and int(told["zl"]) == wallet.money - z0 and int(told["respect"]) == wallet.respect - r0,
+			"the court's card says %s, the wallet got %d zł and %d respect" % [told, wallet.money - z0, wallet.respect - r0])
 	_ok(finished == ["padel"] and tj.ended_result != Activity.Result.NONE or (_in_stage(Trend.Stage.RESULT) and tj.result == Activity.Result.SILVER),
 			"late, lost 1:2: the chapter counts (silver; finished %s)" % [finished])
 	_press(0)

@@ -46,11 +46,24 @@ func _run() -> void:
 	_house()
 	_roof_in_ring()
 	_seen()
+	_slow_frames()
 	if bad.is_empty():
 		print("check_sling: OK")
 	for b in bad:
 		print("check_sling: " + b)
 	quit(0 if bad.is_empty() else 1)
+
+
+## Ten half-second frames are five seconds on the missions' clock; the swing stays clamped and stable.
+func _slow_frames() -> void:
+	var rig := _rig(Vector3.ZERO, 45.0)
+	var s: Sling = rig[1]
+	var anchor := Sling.anchor_of(rig[0])
+	for i in 10:
+		s.step(0.5, anchor, Vector3.ZERO)
+	_ok(is_equal_approx(s.secs, 5.0), "ten slow frames of 0.5 s count %.2f s on the clock, not 5" % s.secs)
+	_ok(s.p.is_finite() and s.p.distance_to(anchor) <= s.length + 0.1, "slow frames threw the load off its rope")
+	rig[2].free()
 
 
 ## The rope takes at least a whole pixel at the widest usual zoom and the governor's half 3D scale: thinner,

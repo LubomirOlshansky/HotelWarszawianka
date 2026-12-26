@@ -77,5 +77,5 @@ func build() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER)
 	mesh_instance.material_override = mat
-	part(mesh_instance)
+	part_xmas(mesh_instance)  # the rides go with the market
 	count = batches.size()

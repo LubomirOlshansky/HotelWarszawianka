@@ -23,6 +23,7 @@ extends SceneTree
 ## Prints a line per screen and state, then `check_hud: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_hud.gd [-- --verbose]
 
+const Lines := preload("res://scripts/quest_lines.gd")
 const Access := preload("res://scripts/access.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -282,6 +283,20 @@ func _check_order_take(hud: CanvasLayer, pt: float, tag: String) -> void:
 		if take.size.x + 0.5 < need:
 			problems.append("%s: TAKE %.0f pt cannot hold its word and ring (%.0f pt)" % [where, take.size.x / pt, need / pt])
 	hud.set_speed(0)
+	hud.clear_all()
+	# A picture on the left takes the title row with it (`set_card_art`); the next card is as tall as before.
+	var tall := []
+	for k in 2:
+		hud.show_side_card("TYTUŁ", "Zdanie.", PackedStringArray(["TAK|YES", "NIE|NO"]), Color("#ff8a3d"), "TITLE", "A line.", true, "Kemal")
+		await process_frame
+		await process_frame
+		tall.append((hud.get("_card") as Control).get_combined_minimum_size().y)
+		var art := Control.new()
+		art.custom_minimum_size = Vector2(80, 80) * pt
+		hud.set_card_art(art, true)
+		await process_frame
+	if absf(tall[1] - tall[0]) > 0.5:
+		problems.append("%s: after a card with a picture the next card is %.1f pt taller" % [tag, (tall[1] - tall[0]) / pt])
 	hud.clear_all()
 
 
@@ -779,6 +794,25 @@ func _check_locked_heli() -> void:
 	var body := main_src.substr(at, main_src.find("\nfunc ", at + 1) - at) if at >= 0 else ""
 	if body.find("hud.refuse_locked()") < 0:
 		problems.append("main.gd _toggle_vehicle must ask hud.refuse_locked() (the H key/pad bypassed a locked HELI)")
+	# 24 Dec: the tap rings the friend who opens it; the toast is for when nobody can ring.
+	hud.clear_all()
+	var rings := [true]
+	hud.heli_call = func() -> bool: return rings[0]
+	hud._toast_item = {}
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0]:
+		problems.append("a locked HELI that rang the friend must not toast over the call")
+	rings[0] = false
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") != Hud.LOCKED_HELI[0]:
+		problems.append("a locked HELI with nobody to ring must say how to earn it")
+	hud.clear_all()
+	hud._toast_item = {}
+	hud.show_card("Oferta", "Treść", PackedStringArray(["OK"]), Color.WHITE)
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0] or not hud.card_showing():
+		problems.append("a locked HELI tapped over an open card must not queue a toast behind it")
+	hud.hide_card()
 	hud.set_vehicle_shown(true)
 	if hud.refuse_locked():
 		problems.append("refuse_locked() refused an unlocked HELI")
@@ -1820,7 +1854,7 @@ func _check_screen(screen: Vector2i) -> int:
 		for state in ["car, Point", "car, Classic", "car, Classic slider", "helicopter", "call came in", "call card", "rescued, paid",
 				"rescue, host, egg", "kebab offer", "kebab delivery", "race", "rival ahead", "landmark card", "note card", "tow toast",
 				"police chase", "almost caught", "lizak", "pull-over",
-				"ride offer", "ride", "ride result", "ride result, police", "phone call", "quest offer", "drag shift", "choice card"]:
+				"ride offer", "ride", "ride result", "ride result, police", "phone call", "quest offer", "drag shift", "choice card", "later card"]:
 			if perf and not state in ["car, Point", "call card", "rescue, host, egg", "kebab offer", "kebab delivery", "landmark card"]:
 				continue
 			if mode == "no-touch" and not state in ["car, Point", "car, Classic", "helicopter", "kebab offer", "pull-over", "ride offer"]:
@@ -1828,7 +1862,7 @@ func _check_screen(screen: Vector2i) -> int:
 			if mode == "left-handed" and not state in ["car, Point", "car, Classic", "car, Classic slider", "helicopter", "rescue, host, egg", "kebab offer",
 					"landmark card", "police chase", "pull-over", "ride offer", "ride", "phone call"]:
 				continue
-			if mode == "large-text" and not state in ["choice card", "car, Point", "call came in", "call card", "rescue, host, egg", "kebab offer",
+			if mode == "large-text" and not state in ["choice card", "later card", "car, Point", "call came in", "call card", "rescue, host, egg", "kebab offer",
 					"kebab delivery", "race", "landmark card", "note card", "police chase", "pull-over", "ride offer", "ride", "ride result",
 					"phone call", "quest offer"]:
 				continue
@@ -2006,6 +2040,14 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.own_card(_closer)
 					hud.set_card_lead(0)
 					hud.set_card_close(1)
+				"later card":  # LATER to Kebabulo's call: the longest numbers, both buttons
+					var lw := First10.later_words(1400.0, 900.0)
+					hud.show_side_card(lw["title"][0], lw["body"][0], lw["buttons"], First10.CHOICE_COLOUR, lw["title"][1],
+							lw["body"][1], false, First10.CHOICE_WHO, true)
+					hud.own_card(_closer)
+					hud.set_card_lead(0)
+					hud.set_card_close(2)
+					hud.set_next_line(["DALEJ · Kebabulo: teraz nie zadzwonisz", "NEXT · Kebabulo: Unavailable to call right now"])
 				"quest offer":
 					hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
 							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
@@ -2028,9 +2070,9 @@ func _check_screen(screen: Vector2i) -> int:
 						problems.append("%s: no round button %d" % [w, i])
 					elif b.size.x < 44.0 * pt - 0.5 or b.size.y < 44.0 * pt - 0.5:
 						problems.append("%s: round button %d is under 44 pt" % [w, i])
-			if state == "choice card":
-				_check_choice_card(hud, safe, pt, "%s choice card%s" % [tag, " + " + mode if mode != "" else ""])
-				_check_card_close(hud, safe, pt, "%s choice card%s" % [tag, " + " + mode if mode != "" else ""])
+			if state in ["choice card", "later card"]:
+				_check_choice_card(hud, safe, pt, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""])
+				_check_card_close(hud, safe, pt, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""], 2 if state == "later card" else 1)
 			if state == "quest offer":
 				var f := hud.get("_card_face") as Control
 				if f == null or not f.is_visible_in_tree():
@@ -2038,6 +2080,14 @@ func _check_screen(screen: Vector2i) -> int:
 				if hud.call_showing():
 					problems.append("%s quest offer: the phone view stayed up" % tag)
 			_check_state(hud, bubbles, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""])
+			if state == "helicopter":  # a guided flight: no height pads, no ✕, and both come back
+				hud.set_guided(true)
+				var guided: Dictionary = hud.touch_targets()
+				if guided.has("climb") or guided.has("sink") or (hud.get("_status_abort") as Control).visible:
+					problems.append("%s guided helicopter: a height pad or the ✕ is up" % tag)
+				hud.set_guided(false)
+				if hud.touch_targets().has("climb") == hud.touch_off or not (hud.get("_status_abort") as Control).visible:
+					problems.append("%s helicopter after a guided flight: the height pads or the ✕ stayed away" % tag)
 			if mode == "left-handed" and state in ["car, Point", "car, Classic", "helicopter"]:
 				# The pressable discs all on the left half; the credit line is gone (credits page in Settings).
 				var tt: Dictionary = hud.touch_targets()
@@ -2445,6 +2495,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	(fm.get("_next") as Button).pressed.emit()
 	if fm.centre.distance_to(Vector2(300.0, -200.0)) > 1.0:
 		problems.append("%s: a tap on NEXT did not look at its place (%s)" % [where, fm.centre])
+	await _check_play_now(hud, fm, where, pt, safe)
 	await _check_map_track(hud, fm, where, pt, safe)
 	await _check_quests_screen(fm, where, pt, safe)
 	await _check_map_coach(fm, where, pt, safe)
@@ -2577,6 +2628,150 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 
 
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
+## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
+## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
+## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
+## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it and the pill brings it back; START
+## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
+func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
+	where += " PLAY NOW"
+	var old: Dictionary = fm.book
+	var near := Vector2(40.0, 60.0)
+	var chairs := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-150.0, 90.0), Color.GOLD)
+	var call := Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie", "Rescue call", Vector2.INF, Color.RED, "call")
+	var facts := {"car": Vector2(10.0, 20.0), "stories": [_story_fact("rave", near), _story_fact("kino", Vector2(200.0, 100.0))], "entries": [chairs, call]}
+	_expect_play(fm, where + " before the first job", false)
+	facts["play_now"] = true
+	fm.centre = fm.car  # as the map opens
+	fm.set_book(facts.duplicate(true))
+	await process_frame
+	_expect_play(fm, where, true)
+	var rs: Dictionary = fm.rects()
+	for k in ["chips", "my_car", "next"]:
+		if rs.has(k):
+			problems.append("%s: %s still shows under it" % [where, k])
+	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_drive", "play_fold"]
+	for k: String in mine:
+		if not rs.has(k):
+			problems.append("%s: no %s" % [where, k])
+			continue
+		_check_touch(where + " " + k, rs[k], pt, safe)
+		if k != "play_fold" and not (rs["play_sheet"] as Rect2).grow(0.5).encloses(rs[k]):
+			problems.append("%s: %s is out of its sheet" % [where, k])
+	if not safe.grow(0.5).encloses(rs["play_sheet"]):
+		problems.append("%s: the sheet %s is outside the safe area" % [where, _pts(rs["play_sheet"], pt)])
+	for k: String in rs:
+		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_sheet"]):
+			problems.append("%s: the sheet and %s overlap" % [where, k])
+		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_fold"]):
+			problems.append("%s: the fold arrow and %s overlap" % [where, k])
+	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_sheet", "play_fold"]]:
+		if (rs[pair[0]] as Rect2).intersects(rs[pair[1]]):
+			problems.append("%s: %s and %s overlap" % [where, pair[0], pair[1]])
+	for k: String in ["play_card_1", "play_sheet"]:
+		if not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
+			problems.append("%s: a press on %s reaches the map" % [where, k])
+	if not fm.edge_rect().has_area() or fm.edge_rect().end.x > (rs["play_sheet"] as Rect2).position.x:
+		problems.append("%s: the main mission's mark waits under the sheet" % where)
+	_check_fonts(fm, where, pt)
+	# START's and DRIVE THERE's words fit their buttons.
+	for b: Button in [fm._play._start, fm._play._drive]:
+		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		if words + 8.0 * pt > b.size.x:
+			problems.append("%s: %s is cut (%.0f of %.0f px)" % [where, b.text, words, b.size.x])
+	var car_x: float = fm.to_screen(fm.car).x
+	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
+		problems.append("%s: the car is under the sheet" % where)
+	# Another card.
+	var at := -1
+	for i in fm._play.offers.size():
+		if i > 0 and fm._play.offers[i]["at"] != Vector2.INF:
+			at = i
+	if at < 0:
+		problems.append("%s: no second offer with a place" % where)
+		return
+	fm._play._cards[at].pressed.emit()
+	var spot: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
+	if fm._play.pick != at or spot.x > (fm.rects()["play_sheet"] as Rect2).position.x or spot.x < 0.0:
+		problems.append("%s: a tapped card did not show its place (%s)" % [where, spot])
+	# Its face on the map: a tap on it chooses, on the map's bare ground it does not.
+	var face: Vector2 = (fm._play._face_box(at, fm.to_screen) as Rect2).get_center()
+	if fm._play.face_at(face, fm.to_screen) != at or fm._play.face_at(face + Vector2(0.0, -90.0 * pt), fm.to_screen) == at:
+		problems.append("%s: the face on the map does not take its tap" % where)
+	# Fold and back.
+	fm._play._fold.pressed.emit()
+	rs = fm.rects()
+	if rs.has("play_sheet") or not rs.has("play_open") or not rs.has("chips") or not rs.has("my_car"):
+		problems.append("%s: folded, the map's own row is not back (%s)" % [where, rs.keys()])
+	else:
+		_check_touch(where + " pill", rs["play_open"], pt, safe)
+		for k: String in rs:
+			if k != "play_open" and (rs[k] as Rect2).intersects(rs["play_open"]):
+				problems.append("%s: the pill and %s overlap" % [where, k])
+	fm._play._pill.pressed.emit()
+	_expect_play(fm, where + " unfolded", true)
+	var again: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
+	if again.distance_to(spot) > 2.0:
+		problems.append("%s: folded and back, the map moved from %s to %s" % [where, spot, again])
+	# Folded, the map opens with the car in the middle; unfolded then, the car stands left of the posters.
+	fm._play._fold.pressed.emit()
+	fm.centre = fm.car
+	fm._place()
+	fm._play._pill.pressed.emit()
+	if fm.to_screen(fm.car).x > (fm.rects()["play_sheet"] as Rect2).position.x - 12.0 * pt:
+		problems.append("%s: unfolded, the car is under the posters" % where)
+	# No face stands on the car or under the posters, wherever its mission is.
+	for near_m: float in [0.0, 30.0, 80.0, 9000.0]:
+		var o: Dictionary = fm._play.offers[at]
+		var was: Vector2 = o["at"]
+		o["at"] = fm.car + Vector2(near_m, 0.0)
+		var fb: Rect2 = fm._play._face_box(at, fm.to_screen)
+		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_fold"] as Rect2).position.x:
+			problems.append("%s: the face of a mission %.0f m away stands on the car or the posters (%s)" % [where, near_m, _pts(fb, pt)])
+		o["at"] = was
+	fm.open_screen()
+	_expect_play(fm, where + " under QUESTS", false)
+	fm.close_screen()
+	# START: refused, the map stays and says why; else it closes with the offer.
+	var got: Array = []
+	var on_start := func(o: Dictionary) -> void: got.append(o["id"])
+	fm.play_started.connect(on_start)
+	fm.can_teleport = func() -> Array: return ["Nie teraz", "Not now"]
+	fm._play._start.pressed.emit()
+	rs = fm.rects()
+	if not got.is_empty() or not fm.visible or not rs.has("note"):
+		problems.append("%s: a refused START must keep the map and say why" % where)
+	elif (rs["note"] as Rect2).intersects(rs["play_sheet"]) or not safe.grow(0.5).encloses(rs["note"]):
+		problems.append("%s: the refusal is under the sheet or out of the safe area" % where)
+	fm.can_teleport = Callable()
+	fm._play._start.pressed.emit()
+	if got != [fm._play.offers[at]["id"]] or fm.visible:
+		problems.append("%s: START gave %s, the map open: %s" % [where, got, fm.visible])
+	fm.play_started.disconnect(on_start)
+	# DRIVE THERE pins the start and closes.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	fm.set_book(facts.duplicate(true))
+	var pinned: Array = []
+	var on_pin := func(e: Dictionary) -> void: pinned.append(e.get("id", ""))
+	fm.quest_picked.connect(on_pin)
+	fm._play._drive.pressed.emit()
+	if pinned != [fm._play.offers[0]["place"]["id"]] or fm.visible:
+		problems.append("%s: DRIVE THERE pinned %s, the map open: %s" % [where, pinned, fm.visible])
+	fm.quest_picked.disconnect(on_pin)
+	# Something runs: nothing on offer.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	facts["now"] = Lines.entry("now", "now", Lines.Line.CAR, "Teraz", "Now", near, Color.WHITE, Lines.NOW)
+	fm.set_book(facts)
+	_expect_play(fm, where + " while something runs", false)
+	fm.set_book(old)
+	await process_frame
+
+
+func _expect_play(fm: Control, where: String, up: bool) -> void:
+	if (fm.rects() as Dictionary).has("play_sheet") != up:
+		problems.append("%s: the sheet is %s" % [where, "missing" if up else "up"])
+
+
 static func _story_fact(id: String, at: Vector2, is_new := false) -> Dictionary:
 	return {"id": id, "pl": "Sekretny rave pod mostem Poniatowskiego", "en": "The secret rave under Poniatowski Bridge",
 			"who": ["Mati", "Mati"], "blurb": ["Bas pod mostem", "Bass under the bridge"], "hello": ["„Wsiadam?”", "\"Can I get in?\""],
@@ -4226,7 +4421,7 @@ func _check_choice_card(hud: CanvasLayer, safe: Rect2, pt: float, where: String)
 
 
 ## The close chip sends its own index to the card owner, and goes with that card.
-func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String) -> void:
+func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String, as_index := 1) -> void:
 	var x := hud.get("_card_x") as Control
 	var card := hud.get("_card") as Control
 	if x == null or not x.is_visible_in_tree():
@@ -4237,12 +4432,12 @@ func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String) 
 		problems.append("%s: the card's ✕ is %.0fx%.0f pt, under 44" % [where, r.size.x / pt, r.size.y / pt])
 	if not card.get_global_rect().grow(1.0).encloses(r) or not safe.grow(1.0).encloses(r):
 		problems.append("%s: the card's ✕ is outside the card or the safe area (%s)" % [where, r])
-	if int(hud.card_close()) != 1:
-		problems.append("%s: card_close() is %d, expected 1" % [where, hud.card_close()])
+	if int(hud.card_close()) != as_index:
+		problems.append("%s: card_close() is %d, expected %d" % [where, hud.card_close(), as_index])
 	_closer.got = -1
 	hud.press_card_close()
-	if _closer.got != 1:
-		problems.append("%s: the ✕ pressed %d for the card's owner, expected 1" % [where, _closer.got])
+	if _closer.got != as_index:
+		problems.append("%s: the ✕ pressed %d for the card's owner, expected %d" % [where, _closer.got, as_index])
 	# Another card shown takes the ✕ away.
 	hud.show_card("X", "y", PackedStringArray(["OK"]), Color.WHITE)
 	if x.visible or int(hud.card_close()) != -1:

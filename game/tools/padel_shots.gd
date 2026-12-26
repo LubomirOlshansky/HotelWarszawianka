@@ -118,16 +118,14 @@ func _grab(what: String, sim: PadelSim) -> void:
 
 ## PT-62: a rival's body (feet to head, screen px) under the HIT or LOB button.
 func _under_pad(sim: PadelSim) -> bool:
-	var scr := root.get_visible_rect().size
-	var k := scr.y / float(PadelMatch.H)
-	var off := Vector2((scr.x - match_node.W * k) * 0.5, 0.0)
+	var k: int = match_node.K
 	var pt: float = match_node._pt()
 	for i in [2, 3]:
 		var pl: PadelSim.Player = sim.players[i]
-		for z: float in [0.0, 0.9, 1.7]:
-			for dx: float in [-4.0, 0.0, 4.0]:
-				var q: Vector2 = (match_node._proj(Vector3(pl.pos.x, pl.pos.y, z + pl.jump)) + Vector2(dx, 0.0)) * k + off
-				if q.distance_to(match_node._hit_c()) < 62.0 * pt or q.distance_to(match_node._lob_c()) < 42.0 * pt:
+		for z: float in [0.0, 1.1, 2.2]:
+			for dx: float in [-7.0, 0.0, 7.0]:
+				var q: Vector2 = (match_node._proj(Vector3(pl.pos.x, pl.pos.y, z + pl.jump)) + Vector2(dx, 0.0)) * k
+				if q.distance_to(match_node._hit_c()) < PadelMatch.HIT_R * pt or q.distance_to(match_node._lob_c()) < PadelMatch.LOB_R * pt:
 					return true
 	return false
 

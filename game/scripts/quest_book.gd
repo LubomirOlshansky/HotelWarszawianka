@@ -19,10 +19,10 @@ extends RefCounted
 ##               once done, the next one marked; its buttons are the questline's own (SHOW ON
 ##               MAP, PHONE), so a chapter starts here as it does from QUESTLINES. Only when
 ##               main.gd hands over the `arc` fact;
-##   stories     QUESTLINES: every friend's questline (story_quests.gd), open ones first,
-##               nearest first, "new" ones (invited, not opened here yet) on top;
+##   stories     QUESTLINES: every friend's questline (story_quests.gd), open ones first, the ones where
+##               more happens first (quest_appeal.gd), then nearest; "new" ones (invited, not opened here yet) on top;
 ##   jobs        SIDE JOBS: one entry per kind of job on offer now (the nearest place of
-##               that kind), with how many the player has done (wallet.gd `jobs`);
+##               that kind), the fuller ones first (quest_appeal.gd), with how many the player has done (wallet.gd `jobs`);
 ##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
@@ -34,7 +34,7 @@ extends RefCounted
 ## "colour", "who" (the face: a name portraits.gd knows, "" for none), "about": [pl, en],
 ## "facts": [[label [pl, en], value [pl, en]], ...], "done": bool, "new": bool, "at" (map point or
 ## INF), "icon": a key of ICONS ("" none), "buttons": [{"key", "words": [pl, en], "entry": the quest_lines entry it hands back,
-## "gold": bool}]}. A button's key: "map" (SHOW ON MAP: the entry becomes the quest pin and the map
+## "gold": bool}], "played" (1.0 finished before, 0.0 not, 0.5 not counted; jobs and questlines)}. A button's key: "map" (SHOW ON MAP: the entry becomes the quest pin and the map
 ## looks at it), "untrack" (the pin goes), "start" (a request: a ride, a rescue call, a friend's call,
 ## the night for the final: main.gd `_on_quest_picked`), "race" (a rival called out: `rung`).
 
@@ -43,6 +43,7 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Appeal := preload("res://scripts/quest_appeal.gd")
 
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "quest_book"
@@ -60,15 +61,17 @@ const RACE_LINES := ["meet", "boat", "bokiem"]
 const HELI_LINES := ["striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
-## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
-const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs"]
+## The side jobs' kinds, in the tab's order among equals (quest_appeal.gd stars go first), and the wallet.gd `jobs` key that counts each ("" none).
+const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs", "closed_race", "rally", "bus_tour"]
+## The side jobs' rows that stand under RACES instead.
+const RACE_ROWS := ["job_chairs", "job_closed_race", "job_rally"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
 		# Astra bug hunt 2026-12-07 A19: saved trend payouts do not identify the job played.
-		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
+		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": "", "closed_race": "", "rally": "", "bus_tour": "bus_tour"}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift", "wedding": "wedding"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -86,13 +89,30 @@ const GOLD_KEY := StoryArc.GOLD_KEY
 const RUN_KEY := StoryArc.RUN_KEY
 ## The run mark's value for a replay of a chapter already done (`mark_run`; a first run writes 1).
 const RUN_REPLAY := 2
+## The side questlines that save their stage (wedding.gd): a run cut short by a closed app goes on from there.
+const RESUMING := ["wedding"]
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
-		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
-		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel", "palety": "padel",
+		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair", "closed_race": "rivals", "rally": "rivals", "bus_tour": "bus",
+		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "wedding": "wedding", "kawa": "coffee", "padel": "padel", "palety": "padel",
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 const GOLD := Color("#ffd23f")
+## How a mission is played (F 2026-12-23: "mark whether it is a helicopter or a car mission, and the
+## mini-games"): the small mark on its QUESTS icon and on its pin on the full map (MapIcons MODE_*).
+## By questline id or job row id. Driven ones carry no mark (F's pick 2026-12-23), so anything not
+## here has none. A new helicopter mission, boat or mini-game adds its id here.
+const MODES := {"cow": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
+		"job_cassette": "heli", "boat": "boat", "chairs": "game", "job_chairs": "game", "padel": "game", "palety": "game"}
+## Tabs whose rows are not missions, so they carry no mark.
+const UNMARKED_TABS := ["collection", "steps"]
+
+
+## The mode of the row or questline `id` ("story_", "arc_", "heli_" and "race_" rows are their questline's).
+static func mode(id: String) -> String:
+	for prefix: String in ["story_", "arc_", "heli_", "race_"]:
+		id = id.trim_prefix(prefix)
+	return str(MODES.get(id, ""))
 const RIVAL_COLOUR := Color("#ff4f6d")
 const COLLECTION_COLOUR := Color("#ffd23f")
 
@@ -150,7 +170,7 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
-				"future": not available, "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
+				"future": not available, "played": is_done(intro, id), "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
 				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
 				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
 	return out
@@ -187,9 +207,10 @@ static func cut_short(intro: Dictionary, id: String) -> bool:
 	return int(intro[RUN_KEY + id]) == RUN_REPLAY or (not is_done(intro, id) and not StoryArc.is_skipped(id, intro))
 
 
-## A story chapter after the opening (story_arc.gd: number 2 to 6).
+## Taken up again after a closed app: a story chapter after the opening (story_arc.gd: number 2 to 6), and a side
+## questline that keeps its own stage.
 static func resumable(id: String) -> bool:
-	return StoryArc.number(id) >= 2
+	return StoryArc.number(id) >= 2 or id in RESUMING
 
 
 ## Is questline `id` finished for good (`intro` is wallet.gd's)?
@@ -281,7 +302,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
 				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
-				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return str(it["id"]) != "job_chairs")
+				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return not str(it["id"]) in RACE_ROWS)
 				_taxi_into(t["items"], f.get("taxi", {}))
 				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
@@ -293,15 +314,15 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
-				var chair: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
-						func(it: Dictionary) -> bool: return str(it["id"]) == "job_chairs")
-				for it: Dictionary in chair:
+				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
+						func(it: Dictionary) -> bool: return str(it["id"]) in RACE_ROWS)
+				for it: Dictionary in side:
 					it["tab"] = "rivals"
 				# What can be raced first; what an earlier chapter still locks after it.
-				var races: Array = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + chair + t["items"]
+				var races: Array = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + side + t["items"]
 				var waits := func(it: Dictionary) -> bool: return bool(it["future"])
 				t["items"] = races.filter(func(it: Dictionary) -> bool: return not waits.call(it)) + races.filter(waits)
-				for it: Dictionary in chair:
+				for it: Dictionary in side:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				var won := 0
 				for c: Dictionary in f.get("rivals", []):
@@ -475,7 +496,8 @@ static func finds(f: Dictionary, syrenki: Node, cassettes: Node, notes: Node) ->
 static func _item(id: String, tab: String, title: Array, colour: Color, icon_key := "") -> Dictionary:
 	return {"id": id, "tab": tab, "title": title, "sub": ["", ""], "colour": colour, "who": "", "about": ["", ""],
 			"facts": [], "done": false, "new": false, "at": Vector2.INF, "buttons": [], "icon": icon_key,
-			"future": false}
+			"future": false,
+			"mode": "" if tab in UNMARKED_TABS else mode(id)}
 
 
 ## SHOW ON MAP for a place (STOP TRACKING when it is the pin already), a request's own button, or none.
@@ -570,8 +592,10 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 			when_v = words("v_open")
 		var count_key := str(STORY_COUNT.get(id, ""))
 		var done_v: Array = []
+		it["played"] = 1.0 if bool(s.get("played", false)) else 0.0  # finished before (play_now.gd)
 		if count_key != "":
 			var n := int(jobs.get(count_key, 0))
+			it["played"] = 1.0 if n > 0 else it["played"]
 			done_v = fmt("v_times", [n]) if n > 0 else words("v_not_yet")
 		var far := _far(car, at)
 		it["sub"] = [("%s · %s" % [when_v[0], far[0]]) if far[0] != "" else str(when_v[0]),
@@ -591,7 +615,7 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 			buttons.append({"key": "start", "words": fmt("b_phone", [[str(who[0]).to_upper(), str(who[1]).to_upper()]]),
 					"entry": call, "gold": at == Vector2.INF})
 		it["buttons"] = buttons
-		it["d"] = (0.0 if it["new"] else 1e7) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
+		it["d"] = (0.0 if it["new"] else 1e7) + 2e6 * (3 - Appeal.stars(id)) + (car.distance_to(at) if at != Vector2.INF else 1e6) + (0.0 if open else 1e8)
 		out.append(it)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
 	return out
@@ -632,6 +656,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["who"] = own["who"]
 			it["about"] = own["about"]
 			it["at"] = own["at"]
+			it["played"] = 1.0 if it["done"] else own["played"]
 			if not future:
 				it["buttons"] = own["buttons"]
 		elif id == StoryArc.TAJNY_KEY and bool(r.get("next", false)):
@@ -666,7 +691,10 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		if not best.has(g) or (at != Vector2.INF and d < float(best[g]["d"])):
 			best[g] = {"e": e, "d": d}
 	var out: Array = []
-	for g: String in JOB_KINDS:
+	var kinds: Array = []
+	for stars: int in [3, 2, 1]:  # F 2026-12-25: the fuller ones first
+		kinds += JOB_KINDS.filter(func(g: String) -> bool: return Appeal.stars(g) == stars)
+	for g: String in kinds:
 		if not best.has(g):
 			continue
 		var e: Dictionary = best[g]["e"]
@@ -677,6 +705,9 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		var far := _far(car, it["at"])
 		var key := str(JOB_COUNT.get(g, ""))
 		var n := int(jobs.get(key, 0)) if key != "" else -1
+		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
+		if g == "chairs":
+			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
 		var place := [str(e["pl"]), str(e["en"])]
 		it["sub"] = far if far[1] != "" else words("v_on_request")
 		if n > 0:

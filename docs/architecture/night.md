@@ -14,7 +14,8 @@ each fixed look's own phase; with it the audit's four PRs are done. The plan beh
 `game/scripts/time_of_day.gd` is the night's only clock. It picks the look (day, dusk, night, the
 live clock, the dawn), blends between looks, works out the night clock's lit shares from the hour
 and the weekday (`NIGHT_PHASES`, `night_share_at`), and is the **only writer** of the shader
-globals below (`_apply`, `update_night_share`, and `_build_looks` for `night_sky`). It also emits
+globals below (`_apply`, `update_night_share`, and `_build_looks` for `night_sky`; a film rig with its own night goes
+through `film_lights` and `film_sky`). It also emits
 `lights_switched(lit)` when the lights go on or off (`lit()`), which `main.gd`
 `_show_night_nodes` turns into showing and hiding the night-only nodes. Scripts ask it "is it night"
 with two methods (PR 3): `lit()`, the city's lights are on at all (`lights_on > NightLook.LIT`,

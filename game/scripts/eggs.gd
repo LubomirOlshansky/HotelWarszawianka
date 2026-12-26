@@ -949,11 +949,12 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	shape.position.y = 1.0
 	body.add_child(shape)
 	node.add_child(body)
-	# A cool floodlight at night.
+	# A white floodlight at night (street photos: she stands out pale over the dark square), round the bronze where
+	# she kneels on her low pedestal.
 	var halo := MeshInstance3D.new()
-	halo.mesh = Props.halo(6.5, Color(0.45, 0.95, 1.0, 0.45))
+	halo.mesh = Props.halo(6.5, Color(1.0, 0.96, 0.84, 0.3))
 	halo.material_override = Props.glow_material(true, 1.5)
-	halo.position = Vector3(0, 5.2, 0)  # round the bronze, 3.3 m up on her pedestal
+	halo.position = Vector3(River.POWISLE_FIGURE_V, 3.6, -River.POWISLE_FIGURE_U)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
 	halo.add_to_group("night_lights")
@@ -1208,6 +1209,11 @@ func _poster_band(v0: float, v1: float) -> ArrayMesh:
 
 # --- the frame ---------------------------------------------------------------------------
 
+## On a bus tour only the guide talks about the sights.
+func _on_tour() -> bool:
+	return _car != null and str(_car.get("model")) == "ogorek"
+
+
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
@@ -1221,7 +1227,7 @@ func _process(dt: float) -> void:
 		var at: Vector3 = e["at"]
 		var d := Vector2(player.x - at.x, player.z - at.z).length()
 		var inside: bool = d < float(e["near"]) and (not flying or player.y - at.y < 90.0)
-		if inside and not e["inside"] and e["cool"] <= 0.0 and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not e["inside"] and e["cool"] <= 0.0 and _quiet <= 0.0 and bubbles.count() == 0 and not _on_tour():
 			e["cool"] = 60.0
 			_quiet = 5.0
 			dialogue.say(e["anchor"], e["speaker"], e["group"], "", 4.5, EGG_COLOUR, e["height"])

@@ -97,11 +97,15 @@ var zone_cap := INF
 ## (`weighty`): the brakes bite progressively to about 1.1 g instead of 3 g, the car coasts on
 ## rolling and air drag instead of stopping off the gas, the yaw follows the steering through the
 ## body's inertia (a short lag that grows with speed), the turn is limited by the tyres' sideways
-## grip (about 1.2 g, so a fast corner needs braking first), and the load moves: braking puts weight
+## grip (about 1.5 g, so a fast corner needs braking first), and the load moves: braking puts weight
 ## on the nose (sharper turn-in, a lighter tail that can step out), the gas lifts it (a little
 ## wider), and braking and turning share one friction circle, so hard braking in a bend slides.
 ## The body pitches and rolls on a damped spring from the real accelerations. The pull (accel),
 ## the top speed and every wall rule are the other profiles' own, so races and the drag are fair.
+## F 2026-12-25 (four days after it became the default: "the steering is heavy, not agile or sensitive
+## enough"): in the first 0.3 s of a turn it had turned half as far as the arcade car. It now answers
+## about as quickly and holds a tighter line; its weight stays in the brakes, the coasting, the load
+## and the tail (check_handling.gd `_turn_in`).
 enum Handling { CRUISE, SPORT, GROUNDED }
 const PROFILES := {
 	Handling.CRUISE: {"grip": 16.0, "drift_grip": 5.0, "turn_cap": 1.8, "turn_pull": 10.0, "turn_floor": 0.3,
@@ -109,16 +113,16 @@ const PROFILES := {
 	Handling.SPORT: {"grip": 9.0, "drift_grip": 1.6, "turn_cap": 2.3, "turn_pull": 18.0, "turn_floor": 0.35,
 			"pivot": 1.5, "steer_time": 0.08, "onset": 0.35, "weighty": false},
 	# turn_pull is the tyres' sideways grip here (m/s², with no floor: turn = turn_pull / speed).
-	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 1.7, "turn_pull": 12.0, "turn_floor": 0.0,
-			"pivot": 1.2, "steer_time": 0.12, "onset": 0.22, "weighty": true},
+	Handling.GROUNDED: {"grip": 11.0, "drift_grip": 5.0, "turn_cap": 2.05, "turn_pull": 15.0, "turn_floor": 0.0,
+			"pivot": 1.35, "steer_time": 0.09, "onset": 0.22, "weighty": true},
 }
 ## The controls plan PR 2: Realnie's steering at the slider's sharp end (STEER_FULL and on): the
 ## turn limit and pivot of Sport, a quicker wheel and a little more of the tyres' sideways grip used.
-const GROUNDED_SHARP := {"turn_cap": 2.2, "turn_pull": 14.0, "pivot": 1.45, "steer_time": 0.08}
+const GROUNDED_SHARP := {"turn_cap": 2.35, "turn_pull": 17.0, "pivot": 1.5, "steer_time": 0.065}
 ## ... and at CRUISE_AT (calmer than Realnie was; left of CRUISE_AT the slider's gain calms it more).
 const GROUNDED_CALM := {"turn_cap": 1.45, "turn_pull": 10.5, "pivot": 1.05, "steer_time": 0.16}
 ## The slider's setting default (settings.gd CHARACTER_DEFAULT), where Realnie keeps its own numbers,
-## so a player who never moved the slider drives Realnie exactly as before.
+## so a player who never moved the slider drives PROFILES' Realnie exactly.
 const REALNIE_AT := 0.65
 ## GROUNDED's numbers (see PROFILES). The brakes' peak (m/s²) and how long they take to build to it
 ## from BRAKE_FIRST of it (s); the coast off the gas (m/s², plus AIR_DRAG × speed²) and the engine
@@ -129,11 +133,11 @@ const BRAKE_BUILD := 0.25
 const COAST := 1.4
 const AIR_DRAG := 0.0012
 const ENGINE_BRAKE := 2.6
-## The yaw's lag behind the steering (s): YAW_LAG + YAW_LAG_V × speed (0.04 s slow, 0.085 s at 108 km/h);
-## the steering's own smoothing grows by speed / STEER_SLOW (×1.33 at 108 km/h).
-const YAW_LAG := 0.04
-const YAW_LAG_V := 0.0015
-const STEER_SLOW := 90.0
+## The yaw's lag behind the steering (s): YAW_LAG + YAW_LAG_V × speed (0.02 s slow, 0.044 s at 108 km/h);
+## the steering's own smoothing grows by speed / STEER_SLOW (×1.15 at 108 km/h).
+const YAW_LAG := 0.02
+const YAW_LAG_V := 0.0008
+const STEER_SLOW := 200.0
 ## The load (-1 full gas lift .. +1 full braking on the nose) follows the pull with the suspension's
 ## LOAD_TIME; it scales the turn by 1 + LOAD_STEER × load and the tail's grip by 1 - LOAD_REAR × load.
 const LOAD_TIME := 0.12
@@ -194,6 +198,19 @@ var _neon_pad: MeshInstance3D
 ## arcade city bike) and a livelier pull.
 const BIKE_TOP := 11.5
 const BIKE_PULL := 0.8
+## The sightseeing bus (bus_tour.gd, model "ogorek"): 55 km/h whatever the engine, a slow pull, a wider turn.
+const BUS_TOP := 15.3
+const BUS_PULL := 0.5
+const BUS_TURN := 0.8
+## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0]}
+## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
+var rally: RefCounted
+## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
+const HALF := Vector2(0.9, 2.0)
+var half := HALF
+signal refitted(half: Vector2)
+var _box: BoxShape3D
 var top_mult := 1.0
 var accel_mult := 1.0
 ## The pull over the knee (`_pull`): the car's `feel.high` × the engine's stages (`set_tuning`).
@@ -248,6 +265,8 @@ const KNEE_BLEND := 2.1
 var feel := FEEL_PLAIN.duplicate()
 ## The engine's pitch for sfx.gd (`feel.note`): the strongest cue of which car you are in.
 var engine_note := 1.0
+## The sightseeing bus turns over lower than any of the garage's cars.
+const BUS_NOTE := 0.72
 ## NITRO ("Kebab Boost"): bought at the garage. N1 (F 2026-11-22: "you have to take your thumb off
 ## the gas to use it; I want a normal nitro, one tap and a few seconds"): a **tap** fires one bottle,
 ## which burns NITRO_BURN s with the gas held for you (top speed ×NITRO_TOP, pull ×NITRO_ACCEL);
@@ -584,7 +603,8 @@ func _ready() -> void:
 	wall_min_slide_angle = 0.0
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.8, 1.2, 4.0)
+	box.size = Vector3(half.x * 2.0, 1.2, half.y * 2.0)
+	_box = box
 	shape.shape = box
 	shape.position.y = 0.8
 	add_child(shape)
@@ -650,7 +670,7 @@ func _apply_brake_lights() -> void:
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
 func _fit_night_beams(lamps: Mesh) -> void:
-	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, lamps)
+	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.52, lamps)
 
 
 ## Two quick flashes of the headlights (none with the Calm setting, access.gd).
@@ -797,6 +817,8 @@ func _step(dt: float) -> void:
 	var fwd := _forward()
 	var speed := vel.dot(fwd)
 	var gas := clampf(throttle, 0.0, 1.0)
+	var heading_in := rotation.y
+	var vel_in := Vector2(vel.x, vel.z)
 	# The speed the gas asks for (a share of top speed); a big point-to-steer turn caps it.
 	_nitro_tick(dt)
 	if nitro_on:
@@ -914,7 +936,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
+	speed = minf(speed, BORROWED[model][0] if borrowed() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -930,6 +952,17 @@ func _step(dt: float) -> void:
 		var g := (drift_grip if brake_now and speed > 10.0 else grip) * road_grip()
 		lateral *= exp(-g * dt)
 	vel = fwd * speed + lateral
+	if rally != null:
+		# In place of all the above: the walls, the heights and the looks below are the car's own.
+		var stands := parked and vel_in.length() < 1.0  # held on the start line: the brake is no reverse there
+		rotation.y = rally.step(heading_in, Vector2.ZERO if stands else vel_in, clampf(steer, -1.0, 1.0), clampf(throttle, 0.0, 1.0), braking and not stands, dt)
+		vel = Vector3(rally.vel.x, 0.0, rally.vel.y)
+		yaw_rate = rally.yaw_rate
+		fwd = _forward()
+		speed = vel.dot(fwd)
+		lateral = vel - fwd * speed
+		slip = lateral.length()
+		brakes_on = braking
 
 	velocity = vel
 	move_and_slide()
@@ -1340,7 +1373,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if (tune.has("a0") or new_curve()) and model != "bike" and _drag_free():
+	if (tune.has("a0") or new_curve()) and not borrowed() and _drag_free():
 		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
 		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
 		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
@@ -1351,7 +1384,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if nitro_on and tune.get("nitro", false) and _drag_free():
 		return minf(top, speed + (accel * accel_mult * (onset + (1.0 - onset) * gas) * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) \
 				* high_share(speed) + _nitro_kick(speed)) * dt)
-	return minf(top, speed + accel * (BIKE_PULL if model == "bike" else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
+	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
 
 
@@ -1366,7 +1399,7 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	if not _drag_free() or model == "bike":
+	if not _drag_free() or borrowed():
 		return 1.0
 	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
@@ -1385,7 +1418,7 @@ func _high_rel(speed: float) -> float:
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
 func high_share(speed: float) -> float:
-	if model == "bike":
+	if borrowed():
 		return 1.0
 	var knee := KNEE_SHARE * max_speed * top_mult
 	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
@@ -1534,6 +1567,8 @@ func relocate(to: Transform3D) -> void:
 		nitro_on = false
 		_clear_contact_state()
 		_clear_snow_motion()
+		if rally != null:
+			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
 
@@ -1560,6 +1595,8 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	if rally != null:
+		rally.reset()
 	_body.position.y = 0.0
 	_bounce = 0.0
 	_last_xz = Vector2.INF
@@ -1711,7 +1748,7 @@ func _apply_handling() -> void:
 	drift_grip *= tail
 	_fade = float(feel.get("fade", 0.6))
 	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
-	engine_note = float(feel.get("note", 1.0))
+	_tune_note()
 	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
 
@@ -1724,8 +1761,8 @@ func cruise_top() -> float:
 
 ## G13: the car's top speed now (m/s): the model's and the engine's, with nitro on top.
 func top_speed() -> float:
-	if model == "bike":
-		return BIKE_TOP
+	if borrowed():
+		return BORROWED[model][0]
 	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
 		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
 		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
@@ -1821,7 +1858,7 @@ func grounded_brake(v: float) -> float:
 ## on snow, not the bike (the coffee job keeps `weighty`), the drag (`_drag_free`), an event bottle
 ## (`has_event_nitro`), parked or afloat. (Inlined: it runs a few times a snowy step.)
 func _realnie_snow_ok() -> bool:
-	return weighty and snow > 0.0 and drag_fade < 0.0 and not parked and not in_water and model != "bike" \
+	return weighty and snow > 0.0 and drag_fade < 0.0 and not parked and not in_water and not borrowed() \
 			and _road_nitro.is_empty()
 
 
@@ -1869,7 +1906,7 @@ static func snow_window(v: float) -> float:
 ## snow, every handling; not the bike, the drag, parked, afloat, the stop assist, aiming (or the tick
 ## after), a wall's line or a contact.
 func _swing_ok() -> bool:
-	return snow > 0.0 and model != "bike" and _drag_free() and not parked and not in_water and not assisting \
+	return snow > 0.0 and not borrowed() and _drag_free() and not parked and not in_water and not assisting \
 			and target_dir == Vector3.ZERO and not _was_aiming and not _wall_turn and _contact <= 0.0
 
 
@@ -1973,7 +2010,8 @@ func set_tune(t: Dictionary) -> void:
 
 ## G13: the model on the road: the three body meshes are made again once (a swap, no new node).
 func set_model(id: String) -> void:
-	model = id if id in Models.PLAYER_BODIES or id == "bike" else "hatch"
+	model = id if id in Models.PLAYER_BODIES or id in BORROWED else "hatch"
+	_fit_box()
 	_clear_snow_motion()
 	if _night_beams != null:
 		_apply_lights()
@@ -1987,7 +2025,7 @@ func set_model(id: String) -> void:
 		_fit_spoiler(_body)
 		_fit_film()
 	if _neon_pad != null:
-		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike
+		_neon_pad.visible = neon and not borrowed()  # no underglow under the ROWERILO bike
 
 
 ## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
@@ -2009,8 +2047,31 @@ func _fit_film() -> void:
 		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
+## What is driven now is lent for a job (BORROWED), not the player's own.
+func borrowed() -> bool:
+	return BORROWED.has(model)
+
+
+func _tune_note() -> void:
+	engine_note = float(feel.get("note", 1.0)) * (BUS_NOTE if model == "ogorek" else 1.0)
+
+
+## The collision box, the lamps' cones and the real light follow the body's length.
+func _fit_box() -> void:
+	_tune_note()
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else HALF
+	if want == half:
+		return
+	half = want
+	if _box != null:
+		_box.size = Vector3(half.x * 2.0, _box.size.y, half.y * 2.0)
+		_spot.position.z = -half.y - 0.2
+		_beams.position.z = HALF.y - half.y
+	refitted.emit(half)
+
+
 func _kind() -> String:
-	return "player_bike" if model == "bike" else str(Models.PLAYER_BODIES.get(model, "player"))
+	return "player_" + model if borrowed() else str(Models.PLAYER_BODIES.get(model, "player"))
 
 
 
@@ -2049,7 +2110,7 @@ func set_looks(has_wing: bool, has_neon: bool, on_roof := "") -> void:
 		_neon_pad.position = Vector3(0.0, 0.06, 0.0)
 		_body.add_child(_neon_pad)
 	if _neon_pad != null:
-		_neon_pad.visible = neon and model != "bike"
+		_neon_pad.visible = neon and not borrowed()
 
 
 ## The coffee run: a still copy of the car's three body meshes (the paint, lamps unlit), left at the
@@ -2071,7 +2132,7 @@ func parked_copy() -> Node3D:
 
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
-	var can := model != "bike" and nitro_owned and not in_water
+	var can := not borrowed() and nitro_owned and not in_water
 	var can_fire := can and not _event_bottle_used
 	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
@@ -2170,7 +2231,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and model != "bike" and not _event_bottle_used:
+	if nitro_owned and not borrowed() and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 
@@ -2218,7 +2279,7 @@ func max_turn(v: float, gas := 0.0) -> float:
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.
 	var weight := (1.0 + LOAD_STEER * nose_load) if weighty else 1.0
-	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight
+	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model == "ogorek" else 1.0)
 
 
 ## Classic (steer strip + GAS/BRAKE, the default since 2026-11-04): touching a wall with the

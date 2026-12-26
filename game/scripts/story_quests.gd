@@ -68,8 +68,6 @@ const LAPSED_R := GREET_R
 const LEAVE_M := 15.0
 ## The start beacon stands within this many metres of the nearest start.
 const BEACON_R := 320.0
-## The minimap pins a questline's badge to its rim up to this far (the garage's reach).
-const MINI_REACH := 1500.0
 ## The in-person card's life (s), then it goes as if NIE TERAZ (F 2026-11-09: 15 s was gone before a driver looked up).
 const CARD_LIFE := 45.0
 const TICK := 0.25
@@ -204,6 +202,10 @@ func bind_opening(call: Callable) -> void:
 	var opening := call.get_object() if call.is_valid() else null
 	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
+	# Chapter 1 earns the helicopter: its locked chip rings the opening, and the opening's card flies as the chip does.
+	if opening != null and "fly_now" in opening and hud != null and "heli_call" in hud:
+		hud.heli_call = callback.bind(StoryArc.TAJNY_KEY, "heli")
+		opening.fly_now = hud.vehicle_pressed.emit
 
 
 func bind_director(director: RefCounted, settings: Object, police: Node) -> void:
@@ -745,6 +747,24 @@ func step(elapsed := TICK) -> void:
 	_greet(near)
 
 
+## PLAY NOW's START put the car by questline `id`'s start (play_start.gd): its friend walks up at once. The
+## player asked for it, so no pacing holds it; a chapter played before starts by its own replay. True when
+## a card is up.
+func greet_now(id: String) -> bool:
+	var i := find(id)
+	if i < 0:
+		return false
+	_withdraw("another start was picked")
+	if not admitted(id):
+		return start(id)
+	_greeted.erase(id)
+	var idle: Callable = defs[i].get("idle", Callable())
+	if focus or (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "":
+		return false  # `step` greets once it can
+	_greet(i)
+	return true
+
+
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
 ## it can't tell (no activity behind the def).
 static func _ended_done(d: Dictionary) -> bool:
@@ -1029,7 +1049,8 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false, pl
 				act.call_origin = Activity.CallOrigin.AUTO
 	if ok and id == owed and (act == null or act.phase != Activity.Phase.RING):
 		_clear_owed()
-	return ok and (not playing or act == null or act.phase == Activity.Phase.RUN)
+	# OFFER: a chapter that has a choice to make shows its card (tajny_klient.gd: fly or drive to Kemal's)
+	return ok and (not playing or act == null or act.phase in [Activity.Phase.RUN, Activity.Phase.OFFER])
 
 
 ## A visible handoff or an expired delivery window leaves persistent manual access.

@@ -1,0 +1,8 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Rondo Zgrupowania AK „Radosław”": {"bus": ["409", "500"], "night": ["N12", "N13", "N46", "N62", "N63"]},
+  "Zygmunta Słomińskiego": {"bus": ["409", "500"], "night": ["N12", "N62"]}
+ }
+}

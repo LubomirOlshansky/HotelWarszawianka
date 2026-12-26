@@ -43,10 +43,7 @@ const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SECONDARY_INK
 const DIM := UiKit.DIM
-## The HUD's card recipe (hud.gd CARD_BG).
-const CARD_BG := UiKit.CARD
 ## Type sizes in points (hud.gd's scale).
-const T_HEAD := UiKit.T_CLOCK
 const T_BODY := UiKit.T_BODY
 const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
@@ -85,7 +82,6 @@ const ACCESS_GAP := 3.0
 ## Names from before (old --settings-tab values, saved shot lists).
 const PAGE_ALIAS := {"driving": "controls", "world": "game", "sound": "picture"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
-static var ACCESS_TAB: int = PAGES.find("access")
 static var CREDITS_PAGE: int = PAGES.find("credits")
 static var TIPS_PAGE: int = PAGES.find("tips")
 static var HOWTO_PAGE: int = PAGES.find("howto")
@@ -118,9 +114,10 @@ const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
-## phone; this session only, never saved).
+## phone; this session only, never saved). F 2026-12-25: Klocki, the city as blocks for the weakest phones, last
+## because it is another look, not a step above Max (tiers.gd BLOCKS).
 const QUALITY := [["Auto", "auto"], ["Niska", "Low"], ["Średnia", "Medium"], ["Wysoka", "High"], ["Ultra", "Ultra"],
-		["Maks", "Max"]]
+		["Maks", "Max"], ["Klocki", "Blocks"]]
 ## Perf thread (F 2026-11-20): the 3D image, the pixel look's own (x2 on a phone) or the screen's own
 ## pixels (settings.gd image_full, tiers.gd full_image).
 const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
@@ -951,6 +948,28 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 1))
 	perf_row.add_child(track)
+	# ... and its pilot from behind the car: a lap past Hala Koszyki between barriers, and the same lap
+	# from above, to compare (F 2026-12-23).
+	var koszyki := _word_button("KOSZYKI", "KOSZYKI")
+	koszyki.name = "closed_race_koszyki"
+	koszyki.pressed.connect(func():
+		close()
+		changed.emit("closed_race", 2))
+	perf_row.add_child(koszyki)
+	var koszyki_above := _word_button("KOSZYKI Z GÓRY", "KOSZYKI FROM ABOVE")
+	koszyki_above.name = "closed_race_koszyki_above"
+	koszyki_above.pressed.connect(func():
+		close()
+		changed.emit("closed_race", 3))
+	perf_row.add_child(koszyki_above)
+	# The rally stage on Karowa (rally.gd), from behind the car and from above, to compare (F 2026-12-25).
+	for v: Array in [[1, "RAJD", "RALLY"], [2, "RAJD KAMERA MIASTA", "RALLY CITY CAMERA"]]:
+		var stage := _word_button(v[1], v[2])
+		stage.name = "rally_%d" % v[0]
+		stage.pressed.connect(func():
+			close()
+			changed.emit("rally", v[0]))
+		perf_row.add_child(stage)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
@@ -958,6 +977,9 @@ func _dev_page(body: Control) -> Control:
 	_segments(tests[1], "chairs_3d", ON_OFF)
 	for b: Button in _groups["chairs_3d"]:
 		b.custom_minimum_size.x = touch * 1.05
+	# The street races' starts (closed_race.gd): off for everybody until F says otherwise (2026-12-24).
+	_heading(tests[1], "Wyścigi na mapie", "Races on the map")
+	_segments(tests[1], "race_spots", ON_OFF)
 	# Stats thread 2026-11-21: the tester's own phone, so the anonymous stats can leave it out.
 	_heading(tests[2], "Urządzenie testowe", "Test device (stats)")
 	_segments(tests[2], "test_device", ON_OFF)
@@ -1646,17 +1668,6 @@ func _fit_words(b: Button, pl: String, en: String) -> void:
 	var w := maxf(font.get_string_size(pl, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x,
 			font.get_string_size(en, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x) + 24.0 * pt
 	b.custom_minimum_size.x = maxf(touch * 1.45, w)
-
-
-## The six tabs share one row: their buttons are as wide as their words need plus a little, not
-## the 1.45 x 44 pt of the option buttons (still 44 pt tall, and never narrower than 44 pt).
-func _tighten(b: Button, pl: String, en: String) -> void:
-	pl = Lang.pick(pl, en)
-	en = ""
-	var font := ThemeDB.fallback_font
-	var w := maxf(font.get_string_size(pl, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x,
-			font.get_string_size(en, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x) + 12.0 * pt
-	b.custom_minimum_size.x = maxf(touch, w)
 
 
 ## The live Auto tier uses the same names as the manual quality options.

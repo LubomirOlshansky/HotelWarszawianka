@@ -1,0 +1,2 @@
+## Backlog
+- changed: the techno rave reel (`--reel=still,rave_most`; F 2026-12-25: cooler people, moves as at real techno, a more detailed scene, "a dirty rave"): twelve dance moves read frame by frame from reels of people dancing, over four beats; bare arms, crop tops, wide trousers, shorts over boots, braids, buns and wrap-round glasses, all in black; real decks and a mixer, strapped loudspeakers, bare tubes, mud with boot prints and puddles, a burning drum, a removals van, litter; quick cuts low in the mud and in front of the dancers from a hand-held lens. Videos only

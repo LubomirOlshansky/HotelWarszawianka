@@ -3,6 +3,15 @@
  "couriers": {
   "golab": {"name": "GOŁĄB", "en": "Pigeon", "about": "drives vans but has no locker or shop (fleet_looks.gd LIVERIES): the parcel arrives when the pigeon does"}
  },
+ "hauliers": {
+  "januszpol": {"name": "JANUSZPOL", "en": "Janusz & Co.", "about": "one lorry, one boss, one brother-in-law"},
+  "bokiem": {"name": "BOKIEM", "en": "Sideways", "about": "gets there, a little like a crab"},
+  "juz_jade": {"name": "JUŻ JADĘ", "en": "On My Way", "about": "what every driver says before leaving"},
+  "spioch": {"name": "ŚPIOCH", "en": "Sleepyhead", "about": "the mandatory rest is the best part of the job"},
+  "pieropol": {"name": "PIEROPOL", "en": "Frozen pierogi", "about": "grandma's recipe at minus eighteen"},
+  "bursztyn": {"name": "BURSZTYN", "en": "Amber", "about": "containers from the Baltic, sand included"},
+  "kompot": {"name": "KOMPOT", "en": "Compote", "about": "24 000 litres, still warm"}
+ },
  "chains": {
   "rosomak": {
    "name": "ROSOMAK",

@@ -1,90 +1,98 @@
 # Torwar (Łazienkowska 6a): spec
 
-Site key `torwar` (`_build_torwar` in `game/scripts/landmarks/works.gd`). Written 2026-11-15 in a
-cloud thread from photos: F's T45 set (`refs/_f/warsaw-needed-photos/top-50/T45/` in the shared
-store: the front straight on from Łazienkowska, the hall inside), Mapillary and Panoramax frames
-round the hall (`refs/torwar/street`: the portico from the south-east, the east side over the car
-park, the north end from the Trasa Łazienkowska viaduct); reference only, never shipped.
-
-The hall's mass is the street block that already stood on the outline
-(`game/data/street_blocks/25844922.bin`, its own site `blk_25844922`: the cream hall under its
-roof, the brick annexes round it, the white entrance block with its glass front and a curved
-parapet). This site dresses it and draws no walls of its own. The map's own outlines of the
-entrance block and of the portico's roof (a grey box with windows until now) are in its zone and
-dropped; the block draws that mass.
+Identity pin: the arena on the outline named Torwar, centre x 1240, z 1275. Site key `torwar` (`_build_torwar` in
+`game/scripts/landmarks/lazienkowska.gd`). First written 2026-11-15 as a dress over a street block; built whole on
+2026-12-24 for the Legia and Torwar reel (F's frame), because the block drew red ribs and a teal strip on the roof,
+yellow walls, open brick yards and a plain white lid over the entrance. The block `25844922` is dropped.
+Photos (reference only, never shipped): F's T45 set, Mapillary and Street View round the hall, the 3D view.
 
 ## 1. Identity
 
-1. On Łazienkowska, a white portico across the whole glass front: twelve slender round white
-   columns, a deep plain entablature with TORWAR across it in grey letters, a curved parapet
-   rising over the middle (T45-01).
-2. Behind the columns a dark glass curtain wall in three storeys over glazed doors (the block's).
-3. The long sides: a cream upper storey with white pilasters and grey concrete lattice panels in
-   the windows, under a white cornice, over a red brick single-storey annex (the east car park
-   photo; the north end from the viaduct shows the same pilasters and lattice).
+1. On Łazienkowska a white portico over the whole glass front: twelve slender round columns, a deep plain
+   entablature with TORWAR in grey letters, a low curved parapet over the middle.
+2. A huge flat dark felt roof with one round vault along its middle, white crescents at the vault's ends.
+3. Long sides: brick below, a pale storey of tall windows with lattice panels between white pilasters.
+4. Low brick annexes with pale flat roofs at the corners, a long one with a dark roof on the west.
+5. The entrance block's grey-green roof with a white barrel rooflight running into a felt vault.
 
-## 2. Massing (heights over the block's ground, the lowest under the hall)
+## 2. Massing
 
-The block's, unchanged: the hall's walls to 13.2 m and its roof to 19.4 m, the gables to 15.5 m,
-the brick annexes 5.5 m, the entrance block 15.2 m with its arc to 18.2 m. The forecourt stands
-about 2 m higher than that ground, so the front is about 13.8 m tall over the forecourt with the
-parapet 2.5 m over that, as T45-01's proportions give (width to height about 3 to 1).
+Heights over the lowest ground under the hall; the forecourt lies about 2 m higher.
 
-## 3. Facade, base to top
+3D check: refs/torwar/3dtiles/torwar_top.png 2026-12-24
 
-- **Portico** (u -21.6 to 21.6, 1.8 to 4.6 m out from the glass): twelve columns 0.72 m round,
-  3.3 m apart, from the forecourt to 13.3 m; the entablature 13.3 to 15.9 m, its underside a
-  shade darker; TORWAR in pixel letters (9.1 m long, 1.2 m tall) across its face, 14.0 to 15.2 m.
-- **Parapet**: from the entablature's top a low curve to 18.4 m over the middle, 24 m wide and as
-  deep as the entablature (it must cover the block's own arc and its letters behind; T45-01 shows
-  the curve a little narrower).
-- **Long sides**: a pilaster (1.4 m wide, 0.45 m proud) between each pair of the block's ten
-  upper windows and at the corners, from the ground to 12.6 m; a lattice panel (3.2 m wide, 6.7
-  to 11.3 m) in the middle of each window, the glass showing either side; the cornice 12.5 to
-  13.4 m along the eaves.
-- **North gable**: eleven pilasters 7.84 m apart, a lattice panel in each bay, the cornice across.
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| hall | outline 78.7 x 98.6 m, 14 m | flat roof about 13.5 m | fixed: 13.2 m walls and a 0.55 m eave |
+| vault | none | a round vault 33 x 83 m over the middle | fixed: rise 5.6 m |
+| entrance block | 40 x 32 m, 14 m | 15 m, lower wings at both sides | fixed: 15.2 m, wings 14.4 m |
+| portico roof | 10.9 m canopy, v 7.6 to 10.3 | the entablature in front of the glass | fixed: 13.3 to 15.9 m |
+| corner annexes | parts of the outline | brick, 5 to 6 m | fixed: 5.4 m north, 6 m south |
+| west annexe | outside the outline | long, dark roof, 5 m | fixed: 5.2 m |
+| cooling plant | 4.3 m part, north-west | white house under eight fan units | fixed: 6 m and the units |
+| plant block, north | part of the outline | about 11 m | fixed: 11.4 m |
+| curved terrace, south-west | none | a pale slab over a glazed corner | fixed: 5.2 m |
+
+## 3. Facade
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | Łazienkowska | 0 | refs/torwar/streetview/OTEwILfeOPrIRszVIX8Y_g_h320.jpg | yes | the portico, dark glass, the low wings, flags |
+| west | Torwar II | 315 | refs/torwar/streetview/CAoSF0NJSE0wb2dLRUlDQWdJREV5Yk9IbUFF_h090.jpg | yes | brick annexes, the amber window, the pale storey with pilasters |
+| east | the car park | 90 | refs/torwar/street/map_1142800039548183.jpg | no | ten windows between pilasters over brick |
+| north | the viaduct | 180 | refs/torwar/street/map_1194246207759855.jpg | no | pilasters, lattice panels, the plant block |
+
+- **Portico**: columns 0.72 m round, 3.4 m apart, to 13.3 m; entablature 13.3 to 15.9 m; TORWAR in pixel letters.
+- **Glass front**: `kit_curtain` in three storeys, 2.4 to 13.9 m, ten bays, white fins; four bays on each flank.
+- **Long sides**: ten bays of 9.2 m, windows 6.4 to 11.6 m, lattice 3.2 m wide in each, pilasters 1.4 m.
 
 ## 4. Roof
 
-The block's: dark grey over the hall with its light ribs and the glass ridge strip; the
-entablature's and the parapet's tops white.
+Felt #53575a with joints and ten white rooflights; the vault in 14 strips of two greys; annexes cream #d8cbb2 inside
+their brick rims; the entrance roof #6d7b77 with the ribbed rooflight, its felt vault and nine small roof boxes.
 
 ## 5. Colour and material
 
-Entablature and parapet #eeede6, columns #e8e7e0, pilasters and cornice #f0ece0, lattice frame
-#d8d6cc and its pattern #8f948f (all M_STONE); the letters #6f757b in M_LAMP (grey by day, lit at
-night). The block keeps its own colours (cream #e5ca87, white #efeee9, brick #9e4b3b, glass
-#47636c). No new material, no shader change (building.gdshader stays 501 of 505), no neon row.
+White #eeede6, walls #e9e4d6, brick #a4503c, eave #6d3f36, glass #46565f, lattice #d8d6cc over #8f948f, letters
+#6f757b. All M_STONE but the letters (M_LAMP) and the lit panes. No new material, no draw call.
 
-## 6. Ground and night
+## 6. Ground
 
-The car is stopped by the hall's outline (the block's collision) and by a box over the entrance
-block and the portico (the map's outlines there, which stopped it before, are dropped). At night
-the TORWAR letters glow and the block's glass front lights as its windows do.
+The forecourt is red brick paving (`tools/legia_ground.py`). The car stops at the hall, the cooling plant and the
+west annexe.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2 (a landmark on Łazienkowska beside the stadium, seen from above at an angle). 1254 triangles of
-its own (the block's are the block site's), budget 1500 (check_mesh_quality BUDGET "torwar"); no
-draw call added.
+Night check: no night photo (none of the street photos of the hall is taken at night), family default
 
-## 8. Parts table
+Family: neon and letters
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | TORWAR on the entablature | white | all night | M_LAMP faces |
+| lobby | the glass front and flanks | warm white | evenings | kit_night public_dark with kit_curtain |
+
+By day and in rain: the white front and the pale storey take the sun from the south-west; the wet forecourt carries
+the letters' light.
+
+## 8. Detail level and budget
+
+L2, triangle budget 2700 (`check_mesh_quality.gd`), 2507 used. No draw call added.
+
+Not built: the red logo on the roof edge, the flags and the banners by the entrance, the hall's inside.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| block | street block | the whole hall | the outline and the entrance | its own | 2 massing |
-| entablature | box + soffit | 43.2 x 2.8 m, 13.3 to 15.9 m | over the front | M_STONE #eeede6 | 1.1 portico |
-| parapet | curved solid | 24 m, to 18.4 m | over the middle | M_STONE | 1.1 portico |
-| columns | 8-sided prisms | 0.72 m, 12 | 3.4 m out, 3.3 m apart | M_STONE #e8e7e0 | 1.1 portico |
-| letters | pixel faces | 9.1 x 1.2 m | the entablature's face | M_LAMP #6f757b | 1.1 portico, 6 night |
-| pilasters | boxes | 1.4 m, to 12.6 m | the long sides, the north gable | M_STONE #f0ece0 | 1.3 sides |
-| lattice | box + face | 3.2 x 4.6 m | in the upper windows | M_STONE #d8d6cc / #8f948f | 1.3 sides |
-| cornices | boxes | 0.9 to 1.5 m deep | along the eaves | M_STONE #f0ece0 | 1.3 sides |
-
-## 9. Not built, and what only the phone can show
-
-- The loggia with four columns on the east side near the front, the lattice's own pattern, the
-  red COS logo on the roof, the flags, the forecourt's lamp posts and benches, the billboard.
-- The hall inside (T45-02, T45-03: the stands round the ice and the concert stage).
-- Phone: whether TORWAR reads on the white entablature at phone zoom, and whether the lattice
-  panels read as panels, not windows.
+| hall | prisms, bands, cap | 78.7 x 98.6 m, 13.7 m | the outline | M_STONE | 2, 3 |
+| vault | barrel, crescents | 33 x 83 m, rise 5.6 m | the hall's middle | M_STONE | 2 |
+| windows | panes, lattice | 5.5 x 5.2 m, 26 | the hall's upper storey | lit panes, M_STONE | 3 |
+| annexes | boxes with set-in roofs | 10 masses | the corners, west side | M_STONE | 4 |
+| cooling_plant | house, 13 fan units | 7.3 x 19 m | north-west | M_STONE | 4 |
+| house | box, curtain, wings | 40 x 32 m, 15.2 m | behind the portico | M_STONE, glass | 5 |
+| rooflight | two barrels | 10 to 13 m wide | the house's roof | M_STONE | 5 |
+| portico | columns, entablature, parapet | 40 m, to 17.8 m | v 7.6 to 10.3 | M_STONE | 1 |
+| letters | pixel faces | 9 x 1.2 m | the entablature | M_LAMP | 1 |

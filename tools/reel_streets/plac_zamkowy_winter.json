@@ -1,0 +1,8 @@
+{
+ "checked": "2026-12-24",
+ "source": "warszawa19115.pl, Christmas promenade on the Royal Route 2026: Krakowskie Przedmieście from Miodowa to Świętokrzyska closed to cars and buses every day from 4 December 2026 to 6 January 2027; pik.warszawa.pl, Warszawski Orszak Trzech Króli, 6 January 2026: from the Copernicus monument at 12:05 to Plac Zamkowy",
+ "closed": {"why": "The Christmas promenade: the Three Kings' procession, on foot, with its platforms and camels", "allow": []},
+ "streets": {
+  "Krakowskie Przedmieście": {"bus": [], "note": "Promenade: all lines go round by Plac Piłsudskiego."}
+ }
+}

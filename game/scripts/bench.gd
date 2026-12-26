@@ -413,6 +413,8 @@ func wire(m: Node) -> void:
 		systems["buses"] = [m.buses, "spent_usec", true]  # the night-buses loop
 	if m.crazy_drivers != null:
 		systems["crazy drivers"] = [m.crazy_drivers, "spent_usec", true]  # racer AI step 6b part 3: their fares
+	if m.place_scenes != null:
+		systems["place scenes"] = [m.place_scenes, "spent_usec", true]
 	if m.crash_scenes != null:
 		systems["crash scenes"] = [m.crash_scenes, "spent_usec", true]
 	if m.road_life != null:

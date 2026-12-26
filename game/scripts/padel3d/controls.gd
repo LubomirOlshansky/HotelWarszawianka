@@ -8,6 +8,8 @@ extends RefCounted
 signal pause_requested
 signal camera_requested
 signal replay_requested
+## E, or the right stick pressed in: the next hard hit is to be a PETARDA.
+signal power_requested
 
 ## Tap or hold power: 0.62 for the first 55 ms, then +0.82 per second, capped at 1.
 const TAP_POWER: float = 0.62
@@ -404,13 +406,16 @@ func _key(ev: InputEventKey) -> bool:
 			_release_key(code)
 		return true
 	if not ev.pressed:
-		return code in [KEY_C, KEY_R, KEY_ESCAPE, KEY_P]
+		return code in [KEY_C, KEY_R, KEY_E, KEY_ESCAPE, KEY_P]
 	match code:
 		KEY_C:
 			camera_requested.emit()
 			return true
 		KEY_R:
 			replay_requested.emit()
+			return true
+		KEY_E:
+			power_requested.emit()
 			return true
 		KEY_ESCAPE, KEY_P:
 			cancel()
@@ -428,6 +433,10 @@ func _pad_button(ev: InputEventJoypadButton) -> bool:
 			_begin_key_hold(src, map[ev.button_index])
 		else:
 			_release_key(src)
+		return true
+	if ev.button_index == JOY_BUTTON_RIGHT_STICK:
+		if ev.pressed:
+			power_requested.emit()
 		return true
 	if ev.button_index == JOY_BUTTON_START and ev.pressed:
 		cancel()

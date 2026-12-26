@@ -563,10 +563,11 @@ const STAND_TAG_REACH := 220.0
 ## The four new billboards (6.2): the line's first word -> the place they stand by, the colours,
 ## and optionally the board's own spot (Centralna's two stand on the plaza at the forecourt's west
 ## corner; searched from the station's point they landed across the car park's bays, F 2026-12-03).
+## Hala Mirowska's two stand at its corners: the searched spots covered the hall's glass front.
 const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff", Vector2(-1477.0, 647.0)],
-		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee"], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
+		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee", Vector2(-1896.0, -572.0)], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
 		"WIRALEK": ["wiralek_chmielna", "#1c1f26", "#ff7ac8"],
-		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee"], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
+		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee", Vector2(-1866.0, -452.0)], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
 		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee", Vector2(-1485.0, 638.0)]}
 
 var map: Node3D
@@ -787,20 +788,6 @@ static func address_list(pois: Array) -> Array[Dictionary]:
 			continue
 		var d: Array = p["door"]
 		out.append({"name": str(p.get("name", "")), "road": Vector2(float(d[0]), float(d[1])), "bld": Vector2(float(p["x"]), float(p["z"]))})
-	return out
-
-
-## The `convenience` pois of the Frogs' chain (`fr`): [{name "", road (the road point at the door),
-## bld (the shop), h (its shuffle key), triple "", spare false, real true}].
-static func convenience_list(pois: Array) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "convenience" or int(p.get("fr", 0)) != 1 or not p.has("door"):
-			continue
-		var d: Array = p["door"]
-		var r := Vector2(float(d[0]), float(d[1]))
-		out.append({"name": "", "road": r, "bld": Vector2(float(p["x"]), float(p["z"])), "j": r, "triple": "", "h": _hash(r),
-				"spare": false, "real": true})
 	return out
 
 
@@ -1173,7 +1160,7 @@ func _upgrade(m: ShaderMaterial) -> void:
 ## main.gd's _on_sector_ready, first: the neon materials take the atlas; when the sector is in
 ## (visible), its Leżaks and street props now, its walls' rays at the next physics frame.
 func on_sector_ready(root: Node3D) -> void:
-	for holder in ["Neon", "LandmarkSigns"]:
+	for holder in ["Neon", "LandmarkSigns", "LandmarkSignsXmas"]:
 		var h := root.get_node_or_null(holder)
 		if h != null:
 			for c in h.get_children():

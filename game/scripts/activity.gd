@@ -354,6 +354,7 @@ func install(ctx: GameCtx) -> bool:
 	wallet = ctx.wallet
 	map = ctx.map
 	clock_node = ctx.tod
+	_scene_up = ctx.scene_up
 	return true
 
 
@@ -429,6 +430,17 @@ func has_target() -> bool:
 	return _target != Vector3.INF
 
 
+## The player's horn at `_at` (main.gd `_honk`), for the activity whose run or offer is on.
+func honk(_at: Vector3) -> void:
+	pass
+
+
+## The pedals are this activity's while it wants them (a start line, a picture): called after the player's own
+## input, every frame.
+func hold_car(_car: Node) -> void:
+	pass
+
+
 func target_position() -> Vector3:
 	return _target
 
@@ -453,6 +465,11 @@ func target_arrow() -> bool:
 ## finish: the race is on), anything else may get the camera's look while the car is slow.
 func target_source() -> String:
 	return "job"
+
+
+## The tow truck asked for while this is on: true when it has put the player back its own way.
+func recover_player() -> bool:
+	return false
 
 
 ## The target is the main line's now (main.gd `_put_target`: the minimap's star in place of a pin):
@@ -938,9 +955,7 @@ func _show_ring() -> void:
 	var chapter := invitation_id()
 	if QuestBook.StoryArc.number(chapter) > 0:
 		var head := QuestBook.fmt("story_call", [QuestBook.StoryArc.number(chapter), QuestBook.StoryArc.chapters().size()])
-		var hook := QuestBook.StoryArc.hook(chapter, "opening", wallet.intro if wallet != null else {})
-		if hook.is_empty():
-			hook = QuestBook.StoryArc.hook(chapter, "sms")
+		var hook := _ring_hook(chapter)
 		if not hook.is_empty():
 			head = ["%s\n%s" % [head[0], hook[0]], "%s\n%s" % [head[1], hook[1]]]
 		pl = str(head[0])
@@ -956,12 +971,22 @@ func _show_ring() -> void:
 	Access.buzz(60, 0.6)
 
 
-## The call card's line for a night run offered outside its hours ([] in them, or any-time runs).
+## The friend's words on a story chapter's call card, [pl, en] ([] none).
+func _ring_hook(chapter: String) -> Array:
+	var hook := QuestBook.StoryArc.hook(chapter, "opening", wallet.intro if wallet != null else {})
+	return QuestBook.StoryArc.hook(chapter, "sms") if hook.is_empty() else hook
+
+
+## Runs that open from this hour on are "tonight" on the call card.
+const EVENING := 17.0
+
+
+## The call card's line for a run with hours of its own, offered outside them ([] in them, or any-time runs).
 func _night_line() -> Array:
 	if run_hours.x < 0.0 or clock_node == null or not clock_node.has_method("local_clock") \
 			or GameTime.in_hours(float(clock_node.local_clock()["hour"]), run_hours):
 		return []
-	return QuestBook.fmt("call_night", ["%d:00" % int(run_hours.x)])
+	return QuestBook.fmt("call_night" if run_hours.x >= EVENING else "hello_later", ["%d:00" % int(run_hours.x)])
 
 
 func _offer() -> void:
@@ -1062,6 +1087,54 @@ func start() -> void:
 	_begin()
 	if hold_story:
 		wallet.release_save()
+
+
+# --- the pixel scenes ----------------------------------------------------------------------------
+
+## GameCtx.scene_up, and the scenes on the screen now.
+var _scene_up: Callable
+var pixel_scenes: PixelScene
+
+
+## Plays pixel-art scenes (pixel_scene.gd) full screen, the game still under them, then calls `then`; a tap
+## skips them. `then` comes at once when there is nothing to show them to or on: the autopilot, a run
+## played again, a check without a screen, a picture that is missing.
+func play_scenes(ids: Array[String], then: Callable) -> void:
+	var there := PixelScene.ready_of(ids)
+	if there.is_empty() or autopilot or replay_run or not _scene_up.is_valid() or pixel_scenes != null:
+		then.call()
+		return
+	_raise(PixelScene.new(there, dialogue), then)
+	_log("scenes: %s" % ", ".join(there))
+
+
+## Somebody talks to the player face to face (pixel_talk.gd): its `ask` and `answered` are the caller's, `then`
+## comes once it is closed. It is play, not a film: a run played again has it too. False, with nothing shown and no
+## `then`, where a card has to do: the autopilot, a check without a screen, a missing face.
+func show_talk(talk: PixelTalk, then: Callable) -> bool:
+	if autopilot or not _scene_up.is_valid() or pixel_scenes != null or not PixelTalk.there(talk.face):
+		talk.free()
+		return false
+	_raise(talk, then)
+	_log("talk: %s" % talk.face)
+	return true
+
+
+## `scene` over the stopped game, the HUD away; when it ends all is as it was and `then` comes.
+func _raise(scene: PixelScene, then: Callable) -> void:
+	var hud_was: bool = hud.visible
+	# The HUD hears no finger go up under the pause: a ▼ or GAS held into the scene stayed pressed after it.
+	hud.release_all()
+	hud.visible = false
+	_scene_up.call(true)
+	pixel_scenes = scene
+	pixel_scenes.finished.connect(func() -> void:
+		pixel_scenes = null
+		hud.visible = hud_was
+		_scene_up.call(false)
+		then.call())
+	# Beside the HUD, not under this activity: some live in the city's own viewport (rave.gd), which isn't drawn now.
+	hud.add_sibling(pixel_scenes)
 
 
 # --- the cards (TD-16) ---------------------------------------------------------------------------
@@ -1544,10 +1617,22 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## What must not hide behind a house or a tree this frame: the vehicle at `pos`, or the people of a picture.
+func shows(pos: Vector3) -> Vector3:
+	return pos
+
+
+## The follow camera's yaw this frame (degrees; `yaw` is the camera's own): a picture is taken from its own side.
+## `from_above`: the player's view is the map's (north up, straight down).
+func turn_view(yaw: float, _from_above := false) -> float:
+	return yaw
+
+
 ## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):
-## (degrees over the ground, share 0..1 of the way there). It only ever looks further down than the player chose.
-func tilt() -> Vector2:
-	return Vector2.ZERO
+## (degrees over the ground, share 0..1 of the way there, 1.0: at any angle of the player's). With z 0 it only ever
+## looks further down than the player chose; with 1 it is this angle for everybody (a picture's own frame).
+func tilt() -> Vector3:
+	return Vector3.ZERO
 
 
 ## Back to idle: a subclass clears its own run here.

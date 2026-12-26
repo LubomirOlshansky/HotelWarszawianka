@@ -220,6 +220,10 @@ func _check_hit(traffic: Traffic) -> void:
 	if d == null:
 		problems.append("4: no moving bike to hit")
 		return
+	# Alone: another bike riding close behind would be under the car's box too.
+	for o in traffic.drivers().duplicate():
+		if o != d and o.pos.distance_to(d.pos) < 15.0:
+			traffic.remove(o)
 	var bf := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
 	var far := Vector3(AT.x, 0.0, AT.y + 300.0)
 	# Each case: the car's pose last step and now, its speed; whether it throws.
@@ -536,6 +540,10 @@ func _check_wreck_racers(traffic: Traffic) -> void:
 			problems.append("7b: no %s to drive up to the wreck" % who)
 			continue
 		d.persistent = true
+		# The street is theirs: a queue that happens to stand there would hold them up, not the wreck.
+		for o in traffic.drivers().duplicate():
+			if o != d and o != w and o.edge == e:
+				traffic.remove(o)
 		if who == "police":
 			d.chase = true
 		d.v = 10.0

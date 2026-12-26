@@ -690,6 +690,7 @@ func _turn_sun() -> void:
 	var step := hold_angle()
 	if delta.length_squared() >= step * step:
 		sun.rotation = Vector3(pitch, yaw, 0.0)
+		RenderingServer.global_shader_parameter_set("block_sun_dir", sun.basis.z.normalized())
 
 
 ## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
@@ -771,13 +772,6 @@ static func look_clock(look: String, elapsed_h: float, from := -1.0) -> Dictiona
 	return {"hour": fmod(abs_h, 24.0), "weekday": (4 + int(floor(abs_h / 24.0))) % 7 + 1}
 
 
-## "Live 13:05": Warsaw time for the TIME button.
-func live_label() -> String:
-	var t := now_utc()
-	var local := Time.get_datetime_dict_from_unix_time(int(t) + warsaw_offset(t))
-	return "Live %02d:%02d" % [local["hour"], local["minute"]]
-
-
 ## Warsaw's offset from UTC in seconds: CET, or CEST from the last Sunday of March to
 ## the last Sunday of October (both at 01:00 UTC).
 static func warsaw_offset(unix_utc: float) -> int:
@@ -847,6 +841,10 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	var shade := clampf(float(look["shadows"]), 0.0, 1.0)
 	sun.shadow_enabled = shade > 0.02 and shadows_allowed
 	sun.shadow_opacity = shade * (1.0 - 0.5 * r)
+	# The Blocks level's materials are unlit (shaders/blocks/): the same sun and sky as globals.
+	RenderingServer.global_shader_parameter_set("block_sun", _linear3(sun.light_color) * sun.light_energy)
+	RenderingServer.global_shader_parameter_set("block_sun_dir", sun.basis.z.normalized())
+	RenderingServer.global_shader_parameter_set("block_ambient", _linear3(env.ambient_light_color) * env.ambient_light_energy)
 	lights_on = look["lights_on"]
 	daylight = look["daylight"]
 	RenderingServer.global_shader_parameter_set("lights_on", lights_on)
@@ -887,6 +885,18 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	if on != _lit:
 		_lit = on
 		lights_switched.emit(on)
+
+
+## A film rig's own city lights for this frame, over the clock's (promo_reel_mlotek.gd, which runs after
+## `_process`): the globals keep one writer. Nothing in the game calls it.
+static func film_lights(level: float) -> void:
+	RenderingServer.global_shader_parameter_set("lights_on", level)
+
+
+## A film rig's own night sky, over the look's. Nothing in the game calls it.
+static func film_sky(sky: Color) -> void:
+	RenderingServer.global_shader_parameter_set("sky_colour", Vector3(sky.r, sky.g, sky.b))
+	RenderingServer.global_shader_parameter_set("night_sky", _linear3(sky))
 
 
 ## The city's lights are on at all (lights_on above NightLook.LIT): what night-only nodes, signs and

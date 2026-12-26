@@ -1376,6 +1376,18 @@ func _check_looks() -> void:
 	car.set_model("hatch")
 	_expect("--film-car: only on the Bolonez", car.get("_film") == null and (car.get("_body_mesh") as Node3D).visible, true)
 	Models.film_body = false
+	# The show cars (show_cars.gd, data/show_cars): every file builds a car that stands on the road and stays
+	# light enough for a street.
+	var show_cars: GDScript = load("res://scripts/show_cars.gd")
+	var shown_ids: PackedStringArray = show_cars.call("ids")
+	_expect("the show cars' files are found", shown_ids.is_empty(), false)
+	for id: String in shown_ids:
+		var shown: ArrayMesh = show_cars.call("mesh", id)
+		var triangles := Models.arrays_triangles(shown.surface_get_arrays(0)) if shown != null and shown.get_surface_count() == 1 else 0
+		# A car marked "reel" is filmed close up, a few at a time, so it may be finer.
+		var most := 5000 if bool((JSON.parse_string(FileAccess.get_file_as_string("res://data/show_cars/%s.json" % id)) as Dictionary).get("reel", false)) else 1000
+		_expect("show car %s: one surface, 200 to %d triangles (%d)" % [id, most, triangles], triangles >= 200 and triangles <= most, true)
+		_expect("show car %s stands on the road" % id, shown != null and absf(shown.get_aabb().position.y) < 0.02, true)
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")

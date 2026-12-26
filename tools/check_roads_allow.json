@@ -1871,6 +1871,28 @@
    "source": "GUGiK NMT 1 m (data/raw/demo/gugik/nmt1_box), OpenStreetMap; tools/check_roads.py on the loop 3e bake"
   },
   {
+   "rule": "C11",
+   "at": [
+    848,
+    -99
+   ],
+   "r": 6,
+   "name": "secondary_link",
+   "reason": "the link under Most Poniatowskiego's west end: the 10 m grid stands about 2.2 m over the passage's floor for its whole length; found by the tunnel rule, looked at only in the data",
+   "source": "2026-12-26-karowa-passages: known, not repaired"
+  },
+  {
+   "rule": "C11",
+   "at": [
+    43,
+    1648
+   ],
+   "r": 6,
+   "name": "Aleja Armii Ludowej",
+   "reason": "Trasa Łazienkowska's west mouth: beside the next road's apron the ground stays 0.4 to 2.6 m over the road for 9 m inside the mouth; found by the tunnel rule, looked at only in the data",
+   "source": "2026-12-26-karowa-passages: known, not repaired"
+  },
+  {
    "rule": "C3",
    "at": [
     -1900,
@@ -2221,6 +2243,17 @@
    "name": "Zygmunta Słomińskiego",
    "reason": "north-east area first version (PR #1319): lane edge steps on Wybrzeże Gdańskie's ramp and Słomińskiego at the north-west edge, the same places as the C1 grades; parked for the new area's street passes and TD-31 phase 2",
    "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    -1347.2,
+    -1768.6
+   ],
+   "r": 4,
+   "name": "Plac Krasińskich",
+   "reason": "the street under the glass bridge of the Institute of National Remembrance: the measured (LoD2) block fills the opening down to the ground, but the landmark model sad_najwyzszy takes its place and is open to 7.2 m over the street",
+   "source": "OpenStreetMap tunnel=building_passage joined by tools/open_passages.py; Street View 2026-09; game check: check_drive.gd sweeps both directions"
   }
  ]
 }

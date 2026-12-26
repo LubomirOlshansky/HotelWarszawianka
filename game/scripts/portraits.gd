@@ -17,13 +17,13 @@ const ALIAS := {"kuba": "kuba_padel", "sierzant": "sierzant_bogdan", "straznik":
 		"kebabulo": "mrozulo", "barman": "barman_kuba"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
 ## First words that are not a name on their own: the file key is this word and the next ("Janusz z Paszatem" ->
 ## pani_halina, "Pan Kołek" -> pan_kolek, "Bulwar Bartek" -> bulwar_bartek, "Dr Bernard" -> dr_bernard,
-## "Lord Hector" -> lord_hector; the Łuber passengers' faces, 2026-11-27).
-const TITLES := ["pan", "pani", "bulwar", "dr", "lord"]
+## "Lord Hector" -> lord_hector, "Młody Pyza" -> mlody_pyza; the Łuber passengers' faces, 2026-11-27).
+const TITLES := ["pan", "pani", "bulwar", "dr", "lord", "mlody"]
 
 ## Speakers that are not a person (the sat-nav, a lift, the player, a crowd): their lines keep the
 ## name only, no face. Compared on `key` (first word, plain, lower case).
 const NO_FACE := ["ty", "you", "nawigacja", "start", "kebab", "podwozka", "winda", "lift",
-		"goscie", "guests", "ktos", "someone",
+		"goscie", "guests", "sasiedzi", "neighbours", "ktos", "someone",
 		# F 2026-11-16: things that talk (eggs.gd) get no portrait, only people and heroes do
 		"palma", "golab", "barierka", "patelnia", "syrenka", "pan_paw"]
 
@@ -36,17 +36,22 @@ static var _cache := {}
 
 ## The face for `who` ("Stas", "Darek „Bawarka”", "+33 · Claire"), or null when there is no art.
 static func face(who: String) -> Texture2D:
-	var k := key(who)
-	k = String(ALIAS.get(k, k))
-	for full: String in FULL:
-		if plain(who).to_lower().begins_with(full):
-			k = String(FULL[full])
+	var k := file_key(who)
 	if k == "":
 		return null
 	if not _cache.has(k):
 		var path := DIR + k + ".png"
 		_cache[k] = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	return _cache[k]
+
+
+## The name of `who`'s file in DIR, their alias taken ("" nobody).
+static func file_key(who: String) -> String:
+	for full: String in FULL:
+		if plain(who).to_lower().begins_with(full):
+			return String(FULL[full])
+	var k := key(who)
+	return String(ALIAS.get(k, k))
 
 
 ## True when `who` gets a face beside their lines (a person with a name), false for "" and NO_FACE.
