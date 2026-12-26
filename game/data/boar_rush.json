@@ -13,9 +13,9 @@
 		]},
 		{"id": "rave", "gold": true, "at": [-1262.0, 84.0], "toward": [-1255.0, 91.0], "boars": [
 			{"kind": "sow", "trick": "dj", "spot": [0, -3.6]},
-			{"kind": "sow", "trick": "rave", "spot": [-2.2, 0.4]},
-			{"kind": "piglet", "trick": "rave", "spot": [1.9, 0.0]},
-			{"kind": "piglet", "trick": "spin", "spot": [0.1, 1.9]}
+			{"kind": "sow", "trick": "rave", "spot": [-2.4, 1.6]},
+			{"kind": "piglet", "trick": "rave", "spot": [2.0, 1.2]},
+			{"kind": "piglet", "trick": "spin", "spot": [0.1, 3.2]}
 		]},
 		{"id": "yoga", "at": [-1322.5, 40.5], "toward": [-1313.9, 45.6], "boars": [
 			{"kind": "sow", "trick": "yoga", "spot": [-2.4, 0]},
@@ -32,12 +32,12 @@
 			{"kind": "sow", "trick": "ride", "spot": [0, 0]},
 			{"kind": "piglet", "trick": "ride", "spot": [0, -1.35]}
 		]},
-		{"id": "queue", "at": [-1178.0, 34.0], "toward": [-1178.0, 24.0], "boars": [
+		{"id": "queue", "word": "PĄCZKI", "at": [-1178.0, 34.0], "toward": [-1178.0, 24.0], "boars": [
 			{"kind": "sow", "trick": "first", "spot": [0, 0]},
-			{"kind": "sow", "trick": "queue", "spot": [0, -2.6]},
-			{"kind": "piglet", "trick": "queue", "spot": [0.1, -4.8]},
-			{"kind": "sow", "trick": "queue", "spot": [0, -7.0]},
-			{"kind": "piglet", "trick": "cut", "spot": [1.7, -6.4]}
+			{"kind": "sow", "trick": "queue", "spot": [0, -3.1]},
+			{"kind": "piglet", "trick": "queue", "spot": [0.1, -5.5]},
+			{"kind": "sow", "trick": "queue", "spot": [0, -8.3]},
+			{"kind": "piglet", "trick": "cut", "spot": [1.8, -7.6]}
 		]}
 	]
 }

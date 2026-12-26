@@ -94,6 +94,10 @@ var _last_t := 0.0
 var _beat := 0
 var _bot_way := 0
 var _shown := false
+## The view the player drove with, where it turns over the load (degrees), how far it has (0 to 1).
+var _yaw := 0.0
+var _side := 0.0
+var _turned := 0.0
 var _mark_name := ""
 var _parked: Node3D
 var _spot_poll := 0.0
@@ -379,6 +383,7 @@ func _run_tick(dt: float) -> void:
 				_stop()
 		Stage.LAST:
 			# Whoever is in the air still counts.
+			_turned = minf(_turned + dt / LAST_S, 1.0)
 			_last_t = 0.0 if herd.leaping() else _last_t + dt
 			if _last_t >= LAST_S:
 				_result()
@@ -506,6 +511,8 @@ func _show_status() -> void:
 
 func _stop() -> void:
 	stage = Stage.LAST
+	_side = _free_side()
+	_turned = 0.0
 	hide_status()
 	clear_target()
 	hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
@@ -614,6 +621,24 @@ func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
+
+
+## Over the load the view turns to the tower's side, where it is tallest; seen from above it stays.
+func turn_view(yaw: float, from_above := false) -> float:
+	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above:
+		_yaw = yaw
+		return yaw
+	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), _side, smoothstep(0.0, 1.0, _turned)))
+
+
+## The side of the truck from which no house stands before it, the nearer turn first; the player's own view if none.
+func _free_side() -> float:
+	var at: Vector3 = car.global_position + Vector3.UP * 3.0
+	for turn: float in [PI * 0.5, -PI * 0.5, PI * 0.3, -PI * 0.3, PI * 0.7, -PI * 0.7]:
+		var a: float = car.global_rotation.y + turn
+		if bool(clear.call(at, at + Vector3(sin(a), 0.9, cos(a)) * 80.0)):
+			return a
+	return deg_to_rad(_yaw)
 
 
 ## Near a group the arrow would lie over it.

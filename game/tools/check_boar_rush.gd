@@ -393,6 +393,15 @@ func _tower() -> void:
 	herd.crash(stall, Vector3(0, 0, -12))
 	herd.crash(stall, Vector3(0, 0, -12))
 	_ok(hits[0] == 1, "R6 the stall breaks %d times" % hits[0])
+	_tick(4.0)
+	var set_of := herd.boars[_group("queue")[0]].group
+	for th: Herd.Thing in herd._things:
+		_ok(th.set_of != set_of or th.vel == Vector3.ZERO and th.xf.origin.y > 0.0, "R6 a piece of the stall flies on or lies in the ground")
+	for i in _group("queue"):
+		herd.take(i)
+	_tick(Herd.BACK_S + 1.0)
+	for th: Herd.Thing in herd._things:
+		_ok(th.set_of != set_of or th.breaks and th.xf == th.stood, "R6 the queue comes back to a broken stall")
 	_paid = _wallet.money
 	_hud.abort_pressed.emit()
 	_back("the cross after the stall")
@@ -404,7 +413,7 @@ func _try_with(id: String) -> int:
 	_go()
 	var had := _wallet.money
 	if id != "":
-		_car.global_position = _q.herd.boars[_group(id)[0]].at
+		_car.global_position = _q.herd.boars[_group(id)[mini(1, _group(id).size() - 1)]].at
 		_tick(1.5)
 	_q.left = 0.05
 	_tick(3.0)

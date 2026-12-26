@@ -28,6 +28,7 @@ const BOARD := 1.36
 const CAB_TOP := 2.02
 const WORD := "ZOO"
 const WORD_PX := 0.085
+const TAIL_PX := 0.07
 
 ## {"at", "yaw" (0: looks ahead), "young": who it is for, "scale": of that animal}.
 const SEATS: Array[Dictionary] = [
@@ -116,7 +117,7 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape) ->
 		s.arch(sgn * 0.99, sgn, -1.75, 0.4, 0.5, 0.42, frame, 6)
 		heads.box(Vector3(sgn * 0.7, 0.98, -2.6), Vector3(0.26, 0.26, 0.06), Models.fin(Color.WHITE))
 		tails.box(Vector3(sgn * 0.78, 0.72, 2.6), Vector3(0.22, 0.13, 0.05), Models.fin(Color.WHITE))
-	# The word on the roof, read from behind the truck.
+	# The word on the roof and on the tailgate, which the pile leaves in sight: both read from behind the truck.
 	var letters := Models._text_rects(WORD)
 	var width := PixelFont.width(WORD)
 	for r: Rect2i in letters:
@@ -125,3 +126,8 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape) ->
 		var x1 := x0 + r.size.x * WORD_PX
 		var z1 := z0 + r.size.y * WORD_PX
 		s.quad(Vector3(x0, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z0), Vector3(x1, CAB_TOP + 0.008, z1), Vector3(x0, CAB_TOP + 0.008, z1), Models.fin(LETTERS), Vector3.UP)
+		var y0 := BOARD - 0.04 - r.position.y * TAIL_PX
+		var y1 := y0 - r.size.y * TAIL_PX
+		x0 *= TAIL_PX / WORD_PX
+		x1 *= TAIL_PX / WORD_PX
+		s.quad(Vector3(x0, y0, 2.608), Vector3(x1, y0, 2.608), Vector3(x1, y1, 2.608), Vector3(x0, y1, 2.608), Models.fin(LETTERS), Vector3.BACK)
