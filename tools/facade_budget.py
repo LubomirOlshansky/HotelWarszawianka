@@ -24,6 +24,7 @@ import sys
 COST = {
     "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
+    "hooded_pane": (4, 0, ""),        # +4 hood, +2 mullion
     "home_window": (4, 2, "sashes"),   # +2 sill
     "proud_window": (34, 2, "sashes"),  # +8 with a hood
     "proud_block": (6, 0, ""),         # +2 with a lid
@@ -45,6 +46,7 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "shop_awning": (2, 0, ""),
     "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
@@ -52,6 +54,8 @@ COST = {
     "raked_lattice_canopy": (116, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
+    "blind_arch": (28, 0, ""),
+    "figure_relief": (3, 0, ""),
     "open_portal": (58, 36, "trim sets"),
     "arcade": (4, 6, "openings"),
     "open_arcade": (14, 26, "openings"),
@@ -69,11 +73,14 @@ COST = {
     "stair_strip": (2, 2, "floors"),
     "ribbon": (4, 2, "bays"),
     "curtain_grid": (2, 2, "panes"),
+    "fin_curtain": (0, 8, "fin bays"),  # 4–5 a fin, up to 4 per facet/storey and 2 a glass run
+    "panel_screen_ring": (0, 22, "facets"),
     "curtain": (2, 2, "panes and mullions"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
     "raked_curtain": (2, 2, "panes"),   # +6 a fin
     "slab_cladding": (0, 2, "slabs"),
+    "faceted_ashlar": (0, 2, "squares"),
     "check_film": (0, 1, "cells"),
     "louvre_curtain": (42, 2, "panes and mullions"),
     "standing_seam": (2, 2, "strips"),

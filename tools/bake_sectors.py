@@ -487,6 +487,10 @@ SITE_AREAS = [
     (-1300.0, -1630.0, -1160.0, -1505.0),   # the houses down Długa and Miodowa by plac Krasińskich (unnamed; plac_krasinskich.gd)
     (-1240.0, -1850.0, -1168.0, -1682.0),   # and Długa 22 and Świętojerska 9 behind it
     (-1345.0, -1812.0, -1200.0, -1690.0),   # Sąd Najwyższy: its wings, columns and beams (unnamed in OSM; sad_najwyzszy.gd)
+    (-1026.0, -991.0, -1022.0, -987.0),    # Wierzbowa city hall
+    (-1101.0, -974.0, -1095.0, -968.0),    # Niecała 6
+    (-1066.0, -1003.0, -1060.0, -997.0),   # detached municipal office
+    (-998.0, -914.0, -991.0, -882.0),      # Fredry 6/8 and the low courtyard range
     (-1400.0, -1785.0, -1335.0, -1728.0),   # and the IPN wing with the bridge over the street
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
@@ -521,6 +525,8 @@ SITE_AREAS = [
     (-193.0, 46.0, -183.0, 56.0),           # and Foksal 15
     (70.0, 20.0, 100.0, 45.0),              # Młotek, Smolna 8 (landmarks.gd ML_AT)
     (-820.0, -1185.0, -790.0, -1160.0),     # Kozia 9 (unnamed in OSM; landmarks.gd KZ_AT)
+    (-853.0, -1155.0, -699.0, -1030.0),     # Moliera, Trębacka and Kozia houses (moliera.gd)
+    (-729.0, -1030.0, -706.0, -981.0),      # Trębacka 3 office across the road
     (546.0, -460.0, 602.0, -366.0),         # Teatr Ateneum (unnamed in OSM; powisle2.gd ATE_AT)
     (94.0, -903.0, 127.0, -876.0),          # Lipowa 1A (unnamed in OSM; powisle2.gd L1A_AT)
     (-2412.0, 375.0, -2307.0, 455.0),       # The Form, Pańska 97 (wola.gd _find_the_form)
@@ -544,6 +550,13 @@ SITE_AREAS = [
     (-175.0, 125.0, -145.0, 150.0),         # Smolna 38 (building=office, no name; landmarks.gd S38_AT)
     (-128.0, 169.0, -124.0, 173.0),         # Smolna 23 (OSM apartment outline by the Aleje stop)
     (-1062.0, -918.0, -1015.0, -868.0),     # Niecała 7, Rezydencja Opera (unnamed in OSM; landmarks/niecala.gd N7_AT)
+    (-1068.0, -927.0, -1067.0, -925.0),     # Niecała 8, north tower of niecala_wieza
+    (-1080.0, -918.0, -1078.0, -916.0),     # Niecała 10, middle house of niecala_wieza
+    (-1086.0, -904.0, -1084.0, -902.0),     # Niecała 12, south tower of niecala_wieza
+    (-857.0, -1182.0, -855.0, -1180.0),     # moliera8: slab only, clear of the Senatorska neighbour
+    (-1071.0, -861.0, -1068.0, -858.0),     # Niecała 9 (niecala_park)
+    (-1141.0, -899.0, -1139.0, -897.0),     # niecala_szkola: L-shaped main building
+    (-1158.0, -923.0, -1155.0, -921.0),     # niecala_szkola: pavilion
     (-3105.0, -2455.0, -2920.0, -2335.0),   # map north: the Forest tower's office block (unnamed in OSM; docs/DEMO.md 2.2)
     (440.0, -580.0, 465.0, -555.0),         # Flisac, Tamka 2: the 14 m wings and the 7.6 m garden block in the elbow (unnamed in OSM; landmarks.gd FLISAC_AT, FLISAC_PODIUM_AT)
     (-2175.0, -2520.0, -1945.0, -2335.0),   # Gdański Business Center (unnamed in OSM; landmarks.gd GBC_BOX)

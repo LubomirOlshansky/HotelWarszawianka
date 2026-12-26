@@ -243,6 +243,19 @@ const BUDGET := {
 	"swietojerska_9": 4700,  # 2026-12-23 (docs/landmarks/specs/swietojerska_9.md)
 	"krasinski": 1810,
 	"sad_najwyzszy": 8000,
+	"moliera2": 3000,
+	"trebacka4": 3000,
+	"kozia_yard": 2000,
+	"trebacka_biuro": 1500,
+	"moliera_yard": 1000,
+	"wierzbowa_ratusz": 4000,
+	"fredry6": 4000,
+	"niecala_blok": 2500,
+	"ratusz_biuro": 1200,
+	"niecala_wieza": 3000,
+	"moliera8": 3000,
+	"niecala_park": 3000,
+	"niecala_szkola": 900,
 	"ostrogski": 870,
 	"brama_uw": 4000,  # 2026-11-15: rebuilt from F's photos, banded pilasters, iron gates, lamps, flags
 	"uruski": 5000,  # 2026-11-15: Pałac Uruskich's street front and the risalit over the gate, from F's photos (4342 built)
@@ -585,7 +598,7 @@ const BUDGET := {
 	"elektrownia": 9700,  # 2026-11-13: the whole complex (hall, halls, passage, office, old wing, gardens): 1634 -> ~6850
 	"rotunda_dynasy": 1400,
 	"mpw": 3200,
-	"metropolitan": 3100,
+	"metropolitan": 8000,
 	"metropolsign": 320,  # 2026-11-10: Hotel Metropol rebuilt whole from F's photos (255 measured)
 	"muzeum": 7600,  # L3 roof and court refit, including the lit roof letters.
 	"palace": 28500,   # 2026-11-26 the Blender Palace is the default (F, reel close-ups): 27,708 tris with the crown frieze, the glb's 23,084 plus the venues, one mesh, +0 draw calls (probe below). Before, 2026-11-07: 3696 -> 7288, Bar Studio's 34 deck chairs, tables, festoons and frame signs (same mesh, no new draw call)
@@ -714,7 +727,7 @@ const BUDGET := {
 	"kladka": 8000,  # 2026-11-20 Kładka Abakanowicz from F's photos: 451 m deck, seating bays, rails, 7 supports (measured 5944)
 	"wiadukt_markiewicza": 10000,  # 2026-12-22 from F's ask, the survey and 12 more photos: the gallery opening, carved balustrade, blocks, rusticated feet, cones, a taller group (measured 9693; bench in the PR). 2026-11-20 Wiadukt Markiewicza from F's photos: the ring, two vaults, balustrades, 8 obelisks, Syrena, the group
 	"szaja": 60,  # 2026-11-20 the memorial to Krzysztof "Szaya" Szaykowski (a default until F's photo)
-	"teatr": 820,  # 2026-11-08 photo pass (top-50 T06): ten columns, pediment, quadriga: 705 tris
+	"teatr": 10000,  # L3 exception for the 187 x 184 m opera with four street fronts
 	# Plac Bankowy west complex (2026-12-15, L3 full models, docs/landmarks/specs/bankowy.md).
 	"ratusz": 7000,
 	"wojewodzki": 5000,

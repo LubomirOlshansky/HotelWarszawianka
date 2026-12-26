@@ -156,7 +156,6 @@ szarytki_zaulek.md
 szpitalna5.md
 tapczan.md
 targowa33a.md
-teatr.md
 teatr_polski.md
 tides.md
 trojca.md

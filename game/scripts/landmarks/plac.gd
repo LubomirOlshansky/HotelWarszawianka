@@ -1679,25 +1679,44 @@ func _saski_roofs(side: float, ring: PackedVector2Array, court: PackedVector2Arr
 			Vector2(34.0, 31.6), Vector2(50.0, 31.6)]:
 		kit_chimney(side * at.x, at.y, g + 16.22, 1.23, SASKI_STONE.darkened(0.12))
 const METRO_COURT_R := 25.4
-## The three passages into the courtyard: the middles of the bridges mapped over them (6.6 m up).
+## Centres of the three mapped bridges into the courtyard and of the roof plant.
 const METRO_GATES := [Vector2(-806.8, -900.0), Vector2(-826.5, -949.5), Vector2(-775.2, -947.6)]
-## The three blocks' plant rooms (the mapped 23.1-27.4 m parts), by their middles.
 const METRO_BLOCKS := [Vector2(-832.6, -921.6), Vector2(-804.6, -963.0), Vector2(-775.4, -909.0)]
-const METRO_H := 20.8          # the fin walls' top (mapped: six storeys)
-const METRO_RING_H := 24.1     # the seventh storey (mapped), METRO_SETBACK behind the fins
-const METRO_TOP_H := 27.4      # the plant rooms (mapped)
-const METRO_SETBACK := 2.0
+const METRO_BASE_H := 5.0
+const METRO_H := 20.8
+const METRO_RING_H := 24.1
+const METRO_TOP_H := 27.9
+const METRO_CROWN_H := 30.1
+const METRO_CROWN_SIDES := 40
+const METRO_UPPER_SETBACK := 4.35
+const METRO_SETBACK := 2.4
 const METRO_GATE_H := 6.6
 const METRO_GATE_W := 6.0
-const METRO_FIN_STEP := 1.8    # the fins: one every 1.8 m round the fronts, 0.34 m thick, 0.9 m deep
-const METRO_FIN_W := 0.34
-const METRO_FIN_D := 0.9
-const METRO_GRANITE := Color("#bfb8ac")
-const METRO_GLASS := Color("#5d6c73")
-const METRO_ROOF := Color("#9a9a96")
-const METRO_PAVING := Color("#aaa59c")
-const METRO_GATE := Color("#2a2d30")
-const METRO_POOL := Color("#47606c")
+const METRO_FIN_STEP := 2.4
+const METRO_POST_STEP := 6.5
+const METRO_GRANITE := Color("#5f6163")
+const METRO_GLASS := Color("#3d4f5c")
+const METRO_SKY_GLASS := Color("#6f8796")
+const METRO_SLAB := Color("#3f4347")
+const METRO_SOFFIT := Color("#30353a")
+const METRO_SLOT := Color("#cfd9dc")
+const METRO_STONE := Color("#cdc6b8")
+const METRO_SILVER := Color("#b9c0c3")
+const METRO_ROOF := Color("#5e6163")
+const METRO_UPPER_GLASS := Color("#42535d")
+const METRO_EAVE := Color("#e6eaec")
+const METRO_PLANT_WALL := Color("#dfe3e6")
+const METRO_PLANT_ROOF := Color("#b4babd")
+const METRO_LOUVRE := Color("#6d7276")
+const METRO_CROWN := Color("#d9dde2")
+const METRO_CROWN_INSIDE := Color("#c3c9d0")
+const METRO_CROWN_POST := Color("#7b8288")
+const METRO_CROWN_RIM := Color("#eceff1")
+const METRO_PAVING := Color("#bcb7ac")
+const METRO_LOBBY := Color("#8ba6b2")
+const METRO_SHOPS := [Color("#b99a78"), Color("#8ba6b2"), Color("#c4a988"), Color("#7c8f98")]
+const METRO_LAMP := Color("#c7e0f1")
+const METRO_POOL := Color("#71848c")
 const METRO_JET := Color("#e4eff2")
 ## Hotel Wiktoria (parody of the 1970s Sofitel Victoria): two white modernist volumes on a glazed
 ## base. The long slab runs along the Królewska front (the north edge of its outline), eight floors
@@ -1763,82 +1782,256 @@ func _find_plac2() -> void:
 			sites[-1]["skin"] = {"mode": M_MONUMENT_FLOOD if FLOODLIT_SITES.has(t["key"]) and t["mode"] == M_MONUMENT else t["mode"], "wall": Color(t["wall"]), "roof": Color(t["roof"])}
 
 
-## The Metropolitan: the outline's fronts in glass (M_GLASS) behind granite fins standing out
-## from the ground to the parapet; the courtyard's wall in glass with painted fins (S_FINS: seen
-## only from above); dark openings where the three passages go through, under a granite lintel;
-## a flat roof with a parapet; the seventh storey set back, the three plant rooms on top; in the
-## courtyard the paving and the round fountain with its jets.
+## Metropolitan, Plac Piłsudskiego 1–3. The three gate notches in the mapped office outline
+## carry recessed glazed links above a walk-through base (docs/landmarks/specs/metropolitan.md).
 func _build_metropolitan(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var court := _circle(METRO_COURT, METRO_COURT_R, 40)
-	_prism(ring, g - 0.6, g + METRO_H, METRO_GLASS, none, M_GLASS)
-	_inside_wall(court, g - 0.6, g + METRO_H, METRO_GLASS, M_SKIN + S_FINS / 16.0)
-	_mode = M_STONE
-	_cap_holes(ring, [court], g + METRO_H, METRO_ROOF)
-	_parapet(ring, g + METRO_H, 0.9, METRO_GRANITE)
-	_parapet(court, g + METRO_H, 0.9, METRO_GRANITE)
-	# The passages: where each meets the outer front and the courtyard.
-	var doors := PackedVector2Array()
+	var ring := kit_ccw(site["ring"])
+	ring.reverse()  # the kit's local u follows this winding with the street on the left
+	var courtyard_y: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
+	_g = lerpf(_ground_under(ring), courtyard_y, 0.5)
+	var court := _circle(METRO_COURT, METRO_COURT_R, 32)
+	var exits := PackedVector2Array()
+	var passages: Array[PackedVector2Array] = []
 	for gate: Vector2 in METRO_GATES:
-		var d := (gate - METRO_COURT).normalized()
-		var t := Vector2(-d.y, d.x)
-		var p := _exit_point(ring, METRO_COURT, d, 120.0)
-		doors.append(p)
-		var half := METRO_GATE_W * 0.5
-		_mode = M_STONE
-		_wall(p + d * 0.45 - t * half, p + d * 0.45 + t * half, g - 0.6, g + METRO_GATE_H, d, METRO_GATE)
-		_wall(p + d * 0.95 - t * (half + 0.6), p + d * 0.95 + t * (half + 0.6), g + METRO_GATE_H, g + METRO_GATE_H + 0.9, d, METRO_GRANITE)
-		var q := METRO_COURT + d * (METRO_COURT_R - 0.3)
-		_wall(q - t * half, q + t * half, g - 0.6, g + METRO_GATE_H, -d, METRO_GATE)
-	_fins(ring, g - 0.6, g + METRO_H + 0.9, METRO_FIN_STEP, METRO_FIN_W, METRO_FIN_D, METRO_GRANITE, doors,
-			METRO_GATE_W * 0.5 + 0.8)
-	# The seventh storey, set back from the fins and from the courtyard.
-	var upper := _largest(Geometry2D.offset_polygon(ring, -METRO_SETBACK, Geometry2D.JOIN_MITER))
-	var court2 := _circle(METRO_COURT, METRO_COURT_R + METRO_SETBACK, 40)
-	# the seventh storey and the plant rooms are silver metal over a glazed band (photo 2026-11-07)
-	var light := Color("#aab5ba")
-	if upper.size() >= 3:
-		_prism(upper, g + METRO_H, g + METRO_RING_H, light, none, M_GLASS)
-		_inside_wall(court2, g + METRO_H, g + METRO_RING_H, light, M_GLASS)
-		_mode = M_STONE
-		_cap_holes(upper, [court2], g + METRO_RING_H, METRO_ROOF.lightened(0.05))
-		_parapet(upper, g + METRO_RING_H, 0.6, METRO_GRANITE)
-		# The plant rooms: each block's outer part, inside a wedge round its middle.
-		var inner := _largest(Geometry2D.offset_polygon(ring, -6.0, Geometry2D.JOIN_MITER))
-		var core := _circle(METRO_COURT, METRO_COURT_R + 10.0, 24)
-		for mid: Vector2 in METRO_BLOCKS:
-			var d := (mid - METRO_COURT).normalized()
-			var wedge := PackedVector2Array([METRO_COURT, METRO_COURT + d.rotated(-0.45) * 120.0,
-					METRO_COURT + d * 120.0, METRO_COURT + d.rotated(0.45) * 120.0])
-			for piece in Geometry2D.intersect_polygons(inner, wedge):
-				for part in Geometry2D.clip_polygons(piece, core):
-					if absf(_area(part)) > 40.0:
-						_prism(_simplify(part, 0.4), g + METRO_RING_H, g + METRO_TOP_H, light.lightened(0.08), METRO_ROOF,
-								M_STONE, M_STONE)
-	# The courtyard: its paving, the round fountain and its jets.
-	var gc: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
+		var axis := (gate - METRO_COURT).normalized()
+		var across := Vector2(-axis.y, axis.x) * METRO_GATE_W * 0.5
+		var mouth := _exit_point(ring, METRO_COURT, axis, 120.0)
+		var end := mouth + axis * 10.0
+		exits.append(mouth)
+		passages.append(PackedVector2Array([METRO_COURT - across, end - across, end + across, METRO_COURT + across]))
+	_metro_street(ring, exits)
+	_metro_ground(ring, court, passages, exits)
+	_metro_court(court)
+	_metro_roof(ring, court)
+
+
+## The square and street wings share the fin pitch. At a gate the mapped notch is already
+## recessed from the curved fin line, so its central edge takes only the pale link glazing.
+func _metro_street(ring: PackedVector2Array, exits: PackedVector2Array) -> void:
+	kit_night("office_rows")
+	var run := 0.0
+	var post := METRO_POST_STEP * 0.68
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var w := kit_front(a, b)
+		var mid := a.lerp(b, 0.5)
+		var gate := _metro_link(mid, _b, exits)
+		var finned := _metro_clear(mid, exits, 4.4) or w > 9.0
+		kit_flat(0.0)  # Profile: office_rows
+		if gate:
+			kit_curtain_grid(0.0, w, [_g + METRO_GATE_H, _g + 11.25, _g + 16.05, _g + METRO_H],
+					maxi(1, roundi(w / 2.1)), METRO_SLOT, METRO_SILVER, [], M_GLASS, 0.055, 0.07, true)
+			_collide_span(PackedVector2Array([a, b]), _g + METRO_GATE_H, _g + METRO_H, false)
+		else:
+			var glass := METRO_GLASS.lightened(0.055) if _b.y > 0.3 else METRO_GLASS
+			var prev_out := _out(ring, ring[posmod(i - 1, ring.size())], a)
+			var next_out := _out(ring, b, ring[(i + 2) % ring.size()])
+			var mitres := Vector2(_a.dot(prev_out) / (1.0 + _b.dot(prev_out)),
+					_a.dot(next_out) / (1.0 + _b.dot(next_out))) * 0.81
+			kit_fin_curtain(w, run, _g + METRO_BASE_H, _g + METRO_H, 5, METRO_FIN_STEP,
+					glass, METRO_SKY_GLASS, METRO_GRANITE, METRO_SLAB, finned, mitres)
+			_wall(a, b, _g + METRO_BASE_H - 0.17, _g + METRO_BASE_H, _b, METRO_SOFFIT)
+			_collide_span(PackedVector2Array([a, b]), _g + METRO_BASE_H, _g + METRO_H, false)
+		while post < run + w:
+			var u := clampf(post - run, 0.0, w)
+			if not gate and _metro_clear(_w(u, 0.0), exits, 5.0):
+				var p := _w(u, -0.85)
+				var foot := _ground_under(_circle(p, 0.45, 8)) - 0.12
+				kit_column(u, -0.85, foot, _g + METRO_BASE_H - 0.17, METRO_STONE, 0.45, Order.ROUND)
+				_collide_span(_circle(p, 0.45, 8), foot, _g + METRO_BASE_H - 0.17)
+				var start := maxf(0.0, u - 0.42)
+				var end := minf(w, u + 0.42)
+				var y := _g + METRO_BASE_H - 0.215
+				kit_face(-0.32)
+				kit_edge_line(Vector2(start, y), Vector2(end, y), METRO_LAMP, 0.10)
+				kit_face(0.0)
+			post += METRO_POST_STEP
+		run += w
+
+
+func _metro_clear(p: Vector2, exits: PackedVector2Array, gap: float) -> bool:
+	for mouth in exits:
+		if p.distance_squared_to(mouth) < gap * gap:
+			return false
+	return true
+
+
+## The bridge end is the back edge of its notch, transverse to the passage.
+func _metro_link(mid: Vector2, out: Vector2, exits: PackedVector2Array) -> bool:
+	for mouth in exits:
+		var axis := (mouth - METRO_COURT).normalized()
+		if mid.distance_to(mouth) < 4.4 and absf((mid - mouth).dot(axis)) < 1.1 and out.dot(axis) > 0.78:
+			return true
+	return false
+
+
+## Open the annulus to the three street mouths. The resulting pieces are ground-floor wings
+## with their own inner, outer and passage walls, rather than a solid invisible perimeter.
+func _metro_wings(outline: PackedVector2Array, court: PackedVector2Array,
+		passages: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var pieces: Array[PackedVector2Array] = [outline]
+	for cut in passages:
+		var next: Array[PackedVector2Array] = []
+		for piece in pieces:
+			next.append_array(Geometry2D.clip_polygons(piece, cut))
+		pieces = next
+	var wings: Array[PackedVector2Array] = []
+	for piece in pieces:
+		wings.append_array(Geometry2D.clip_polygons(piece, court))
+	return wings
+
+
+func _metro_ground(ring: PackedVector2Array, court: PackedVector2Array, passages: Array[PackedVector2Array],
+		exits: PackedVector2Array) -> void:
+	var lower := _largest(Geometry2D.offset_polygon(ring, -METRO_SETBACK, Geometry2D.JOIN_MITER))
+	var soffit := _g + METRO_BASE_H - 0.17
 	_mode = M_STONE
-	_cap(court, gc + 0.04, METRO_PAVING)
-	_prism(_circle(METRO_COURT, 7.0, 24), gc - 0.2, gc + 0.22, METRO_GRANITE, METRO_POOL, M_STONE, M_STONE)
-	for k in 8:
-		var j := METRO_COURT + Vector2.from_angle(TAU * k / 8.0) * 4.2
-		_beam(Vector3(j.x, gc + 0.22, j.y), Vector3(j.x, gc + 1.7, j.y), 0.14, METRO_JET)
-	_collide(ring)
+	for wing in _metro_wings(ring, court, passages):
+		_soffit(wing, soffit, METRO_SOFFIT)
+	for wing in _metro_wings(lower, court, passages):
+		for i in wing.size():
+			var a := wing[i]
+			var b := wing[(i + 1) % wing.size()]
+			var out := _out(wing, a, b)
+			var w := kit_front_out(a, b, out)
+			var mid := a.lerp(b, 0.5)
+			var radial := (mid - METRO_COURT).normalized()
+			var courtyard := radial.dot(out) < -0.80
+			var foot := _ground_under(PackedVector2Array([a, mid, b])) - 0.15
+			if absf(radial.dot(out)) < 0.26:
+				_wall(a, b, foot, soffit, out, METRO_SLAB)
+			elif not courtyard:
+				# Cafés and lobbies between dark posts, each on its own hours, not one white band.
+				kit_face(0.0)
+				_wall(a, b, foot, soffit, out, METRO_SLAB)
+				var n := maxi(1, roundi(w / METRO_POST_STEP))
+				for k in n:
+					var unit := (int(absf(a.x) + absf(a.y)) + k) % 4
+					var glass: Color = METRO_SHOPS[unit]
+					var rank := 0.8 if glass.b > glass.r else 0.7
+					_kquad(w * k / n + 0.14, w * (k + 1) / n - 0.14, foot + 0.4, soffit - 0.3, 0.05, glass,
+							pack_pane(PANE_LOBBY, 0.12 + 0.24 * unit, rank))
+			else:
+				kit_face(-0.12)
+				kit_crown_band(foot, soffit, METRO_LOBBY)
+				if courtyard:
+					var y := soffit - 0.10
+					kit_face(-0.055)
+					kit_edge_line(Vector2(0.02, y), Vector2(w - 0.02, y), METRO_LAMP, 0.11)
+			_collide_span(PackedVector2Array([a, b]), foot, soffit, false)
+	for i in passages.size():
+		var cut := passages[i]
+		var axis := (exits[i] - METRO_COURT).normalized()
+		var side := Vector2(-axis.y, axis.x)
+		for piece in Geometry2D.intersect_polygons(ring, cut):
+			for bridge in Geometry2D.clip_polygons(piece, court):
+				_soffit(bridge, _g + METRO_GATE_H, METRO_SOFFIT)
+				for k in bridge.size():
+					var a := bridge[k]
+					var b := bridge[(k + 1) % bridge.size()]
+					if absf((b - a).normalized().dot(axis)) > 0.999:
+						_wall(a, b, soffit, _g + METRO_GATE_H, _out(bridge, a, b), METRO_SOFFIT)
+		# Real gaps between slender pavement posts admit walkers while keeping cars out.
+		for k in range(-2, 3):
+			var p := exits[i] - axis * 1.3 + side * k * 1.18
+			var footprint := _circle(p, 0.12, 6)
+			var foot := _ground_under(footprint)
+			_prism(footprint, foot - 0.09, foot + 0.83, METRO_SLAB, METRO_SILVER, M_STONE, M_STONE)
+			_collide_span(footprint, foot - 0.09, foot + 0.83)
+
+
+func _metro_court(court: PackedVector2Array) -> void:
+	var storey := (METRO_H - METRO_BASE_H) / 5.0
+	_inside_wall(court, _g + METRO_BASE_H - 0.17, _g + METRO_BASE_H,
+			METRO_SILVER.darkened(0.28), M_STONE)
+	_inside_wall(court, _g + METRO_BASE_H, _g + METRO_H, METRO_GLASS,
+			skin_use(S_MIRROR, Use.OFFICE), 3.8 / storey)
+	var gc: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
+	var water := _circle(METRO_COURT, 6.9, court.size())
+	var middle := _circle(METRO_COURT, 16.0, court.size())
+	_mode = M_STONE
+	# Drape the apron between the flush fountain and the shop walls; the city ground is
+	# higher at some of the court's doors than around the jets.
+	var edges: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	for i in court.size():
+		edges[0].append(Vector3(water[i].x, gc + 0.065, water[i].y))
+		for j in range(1, 3):
+			var p := middle[i] if j == 1 else court[i]
+			edges[j].append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.045, p.y))
+	for j in 2:
+		for i in court.size():
+			var next := (i + 1) % court.size()
+			_quad(edges[j][i], edges[j][next], edges[j + 1][next], edges[j + 1][i], Vector3.UP, METRO_PAVING)
+	_cap(water, gc + 0.065, METRO_POOL)
+	for k in 6:
+		var p := METRO_COURT + Vector2.from_angle(TAU * k / 6.0) * 4.2
+		_beam(Vector3(p.x, gc + 0.065, p.y), Vector3(p.x, gc + 1.45, p.y), 0.12, METRO_JET)
+	_beam(Vector3(METRO_COURT.x, gc + 0.065, METRO_COURT.y),
+			Vector3(METRO_COURT.x, gc + 1.9, METRO_COURT.y), 0.15, METRO_JET)
+
+
+func _metro_roof(ring: PackedVector2Array, court: PackedVector2Array) -> void:
+	var deck := _g + METRO_H
+	var roof := _g + METRO_RING_H
+	var upper := _largest(Geometry2D.offset_polygon(ring, -METRO_UPPER_SETBACK, Geometry2D.JOIN_MITER))
+	var eave := _largest(Geometry2D.offset_polygon(upper, 1.0, Geometry2D.JOIN_MITER))
+	var roof_deck := _largest(Geometry2D.offset_polygon(eave, -0.45, Geometry2D.JOIN_MITER))
+	var crown_r := METRO_COURT_R + 3.0
+	var court_top := _circle(METRO_COURT, crown_r - 0.50, METRO_CROWN_SIDES)
+	_mode = M_STONE
+	_cap_holes(ring, [court], deck, METRO_ROOF)
+	_prism(upper, deck, roof - 0.50, METRO_UPPER_GLASS, Color.TRANSPARENT, skin_use(S_MIRROR, Use.SERVICE))
+	_inside_wall(court_top, deck, roof, METRO_UPPER_GLASS, skin_use(S_MIRROR, Use.SERVICE))
+	_prism(eave, roof - 0.50, roof, METRO_EAVE, Color.TRANSPARENT, M_STONE)
+	_cap_holes(eave, [upper], roof - 0.50, METRO_EAVE.darkened(0.15), true)
+	_cap_holes(eave, [roof_deck], roof, METRO_EAVE)
+	_cap_holes(roof_deck, [court_top], roof, METRO_ROOF)
+	kit_panel_screen_ring(METRO_COURT, crown_r, roof, _g + METRO_CROWN_H, METRO_CROWN_SIDES,
+			METRO_CROWN, METRO_CROWN_INSIDE, METRO_CROWN_POST, METRO_CROWN_RIM)
+	_metro_plant(roof, crown_r, roof_deck)
+
+
+## Each plant room spreads across its wing, with a straight round-ended outer wall and a
+## concave inner wall that joins the screen. Four horizontal louvres cover the court half.
+func _metro_plant(roof: float, crown_r: float, roof_deck: PackedVector2Array) -> void:
+	var top := _g + METRO_TOP_H
+	var screen := _circle(METRO_COURT, crown_r - 0.20, METRO_CROWN_SIDES)
+	for mid: Vector2 in METRO_BLOCKS:
+		var axis := (mid - METRO_COURT).normalized()
+		kit_front(METRO_COURT, METRO_COURT + Vector2(axis.y, -axis.x))
+		var core := _lpoly([[-8.0, crown_r - 4.0], [8.0, crown_r - 4.0],
+				[11.2, crown_r + 8.0], [-11.2, crown_r + 8.0]])
+		var rounded := _largest(Geometry2D.offset_polygon(core, 3.0, Geometry2D.JOIN_ROUND))
+		var plant := _largest(Geometry2D.clip_polygons(_simplify(rounded, 0.14), screen))
+		plant = _largest(Geometry2D.intersect_polygons(plant, roof_deck))
+		_prism(plant, roof, top, METRO_PLANT_WALL, METRO_PLANT_ROOF, M_STONE, M_STONE)
+		var grille := _largest(Geometry2D.offset_polygon(plant, -0.65, Geometry2D.JOIN_MITER))
+		for i in 4:
+			var slat := _rect(0.0, crown_r + 1.35 + i * 1.40, 12.5, 0.43)
+			for strip in Geometry2D.intersect_polygons(grille, slat):
+				_cap(strip, top + 0.035, METRO_LOUVRE.lightened(0.06 * (i % 2)))
 
 
 ## A wall round the inside of a ring (a courtyard), facing its middle, in `mode`.
-func _inside_wall(ring: PackedVector2Array, y0: float, y1: float, col: Color, mode: float) -> void:
+func _inside_wall(ring: PackedVector2Array, y0: float, y1: float, col: Color, mode: float, scale_y := 1.0) -> void:
 	var keep := _mode
 	_mode = mode
 	var run := 0.0
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		_wall(a, b, y0, y1, -_out(ring, a, b), col, run)
-		run += a.distance_to(b)
+		var width := a.distance_to(b)
+		var out := -_out(ring, a, b)
+		if scale_y == 1.0:
+			_wall(a, b, y0, y1, out, col, run)
+		else:
+			# Fit the painted spandrel rhythm to the measured floor height.
+			var h := (y1 - y0) * scale_y
+			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+					Vector3(out.x, 0.0, out.y), col, Vector2(run, 0.0), Vector2(run + width, 0.0),
+					Vector2(run + width, h), Vector2(run, h), h)
+		run += width
 	_mode = keep
 
 

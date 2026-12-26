@@ -119,6 +119,7 @@ const TABLE: Array[Dictionary] = [
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
 			"study": true},
+	{"key": "teatralny_square", "script": preload("res://scripts/teatralny_square.gd"), "node": "TeatralnySquare", "tris": 16000, "own": 0},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.

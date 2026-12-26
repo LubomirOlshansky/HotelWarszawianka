@@ -352,6 +352,15 @@ static func serving_tray(st: SurfaceTool, at: Vector3) -> void:
 ## A pigeon about 0.7 m long (bigger than life, so it reads): grey body, a green
 ## and violet neck, dark wing bars. `flying` spreads the wings.
 static func pigeon(flying: bool) -> ArrayMesh:
+	return _pigeon_tool(flying).commit()
+
+
+## The same bird for static, poured dressing.
+static func pigeon_arrays(flying: bool) -> Array:
+	return _pigeon_tool(flying, true).commit_to_arrays()
+
+
+static func _pigeon_tool(flying: bool, compact := false) -> SurfaceTool:
 	var st := _begin()
 	var grey := Color("#9097a1")
 	var dark := Color("#5f656e")
@@ -366,10 +375,11 @@ static func pigeon(flying: bool) -> ArrayMesh:
 			box(st, Vector3(s * 0.62, 0.42, 0.1), Vector3(0.2, 0.06, 0.24), dark)
 	else:
 		for s in [-1.0, 1.0]:
-			box(st, Vector3(s * 0.18, 0.36, 0.08), Vector3(0.04, 0.18, 0.4), dark)
+			if not compact:
+				box(st, Vector3(s * 0.18, 0.36, 0.08), Vector3(0.04, 0.18, 0.4), dark)
 		for s in [-0.07, 0.07]:
 			box(st, Vector3(s, 0.08, -0.02), Vector3(0.04, 0.16, 0.04), Color("#d77a7a"))
-	return st.commit()
+	return st
 
 
 # --- roadworks -------------------------------------------------------------------------
@@ -1555,20 +1565,48 @@ static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color) -> void
 
 ## A café table for two under a square parasol, 2.6 m across: a round-ish table, two chairs,
 ## the pole and a two-tier canopy in `canopy` with a cream valance. ~150 tris.
-static func add_cafe_set(st: SurfaceTool, xf: Transform3D, canopy: Color) -> void:
+static func add_cafe_set(st: SurfaceTool, xf: Transform3D, canopy: Color, span := -1.0,
+		chair := Color("#8a5a34")) -> void:
 	var metal := Color("#3a3b3f")
 	var top := Color("#e9e4d8")
 	_xbox(st, xf, Vector3(0, 0.37, 0), Vector3(0.08, 0.74, 0.08), metal)
 	_xbox(st, xf, Vector3(0, 0.75, 0), Vector3(0.7, 0.04, 0.7), top)
-	for z: float in [-0.6, 0.6]:
-		_xbox(st, xf, Vector3(0, 0.23, z), Vector3(0.42, 0.46, 0.4), Color("#8a5a34"))
-		_xbox(st, xf, Vector3(0, 0.62, z + signf(z) * 0.18), Vector3(0.42, 0.42, 0.05), Color("#8a5a34"))
-	_xbox(st, xf, Vector3(0, 1.3, 0), Vector3(0.06, 2.6, 0.06), metal)
-	_xbox(st, xf, Vector3(0, 2.35, 0), Vector3(2.6, 0.08, 2.6), canopy)
-	_xbox(st, xf, Vector3(0, 2.47, 0), Vector3(1.5, 0.16, 1.5), canopy.lightened(0.08))
+	if span < 0.0:
+		for z: float in [-0.6, 0.6]:
+			_xbox(st, xf, Vector3(0, 0.23, z), Vector3(0.42, 0.46, 0.4), chair)
+			_xbox(st, xf, Vector3(0, 0.62, z + signf(z) * 0.18), Vector3(0.42, 0.42, 0.05), chair)
+		_xbox(st, xf, Vector3(0, 1.3, 0), Vector3(0.06, 2.6, 0.06), metal)
+		_xbox(st, xf, Vector3(0, 2.35, 0), Vector3(2.6, 0.08, 2.6), canopy)
+		_xbox(st, xf, Vector3(0, 2.47, 0), Vector3(1.5, 0.16, 1.5), canopy.lightened(0.08))
+		for k in 4:
+			var side := Basis(Vector3.UP, k * PI / 2.0)
+			obox(st, xf * (side * Vector3(0, 2.24, 1.29)), (xf.basis * side).orthonormalized(), Vector3(2.6, 0.16, 0.03), Color("#f4efe2"))
+		return
+	for z: float in [-0.69, 0.69]:
+		_xbox(st, xf, Vector3(0, 0.22, z), Vector3(0.30, 0.44, 0.33), chair.darkened(0.12))
+		_xbox(st, xf, Vector3(0, 0.45, z), Vector3(0.44, 0.075, 0.43), chair)
+		_xbox(st, xf, Vector3(0, 0.68, z + signf(z) * 0.223), Vector3(0.35, 0.43, 0.10), chair)
+	if span <= 0.0:
+		return
+	_xbox(st, xf, Vector3(0, 1.56, 0), Vector3(0.06, 1.60, 0.06), metal)
+	var half := span * 0.5
+	var peak := xf * Vector3(0, 2.74, 0)
 	for k in 4:
 		var side := Basis(Vector3.UP, k * PI / 2.0)
-		obox(st, xf * (side * Vector3(0, 2.24, 1.29)), (xf.basis * side).orthonormalized(), Vector3(2.6, 0.16, 0.03), Color("#f4efe2"))
+		var a := xf * (side * Vector3(-half, 2.35, half))
+		var b := xf * (side * Vector3(half, 2.35, half))
+		var n := (b - a).cross(peak - a).normalized()
+		if n.y < 0.0:
+			n = -n
+		var colour := canopy.darkened(0.065 * (k % 3))
+		tri(st, a, b, peak, n, colour)
+		tri(st, a, b, peak, -n, colour.darkened(0.16))
+		var edge := xf.basis * (side * Vector3.BACK)
+		var lower := Vector3.UP * 0.16
+		st.set_color(colour.darkened(0.09))
+		st.set_uv(Vector2(FIXED, 0))
+		Models.box_face(st, (a + b - lower) * 0.5, (b - a) * 0.5, lower * 0.5, edge)
+		Models.box_face(st, (a + b - lower) * 0.5, (b - a) * 0.5, lower * 0.5, -edge)
 
 
 ## A patio heater (a café garden's gas "mushroom", Nowy Świat pass 2): a round base, a 2.1 m steel
@@ -1730,27 +1768,52 @@ static func add_memorial_stone(st: SurfaceTool, xf: Transform3D) -> void:
 ## R7: a city bike dock (a parody of the city's hire bikes): a row of `n` docked bikes, mint
 ## mudguards on grey frames, in grey stands, and a terminal post at the -x end with the word
 ## ROWERY (bikes) on its head. The bikes lean along x, the riders' side at -z. ~110 triangles a bike.
-static func add_bike_dock(st: SurfaceTool, xf: Transform3D, n := 6) -> void:
+static func add_bike_dock(st: SurfaceTool, xf: Transform3D, n := 6, hire := true, compact := false) -> void:
 	var grey := Color("#7c838b")
-	var mint := Color("#3fbfa0")
+	var mint := Color("#3fbfa0") if hire else Color("#694c37")
 	var tyre := Color("#24272b")
 	for k in n:
 		var z := (k - (n - 1) * 0.5) * 0.85
-		_xbox(st, xf, Vector3(0.75, 0.4, z), Vector3(0.1, 0.8, 0.12), grey)
-		_xbox(st, xf, Vector3(-0.45, 0.33, z), Vector3(0.66, 0.66, 0.05), tyre)
-		_xbox(st, xf, Vector3(0.45, 0.33, z), Vector3(0.66, 0.66, 0.05), tyre)
-		_xbox(st, xf, Vector3(-0.45, 0.33, z), Vector3(0.5, 0.5, 0.06), Color("#cfd3d6"))
-		_xbox(st, xf, Vector3(0.45, 0.33, z), Vector3(0.5, 0.5, 0.06), Color("#cfd3d6"))
-		_xbox(st, xf, Vector3(0.0, 0.6, z), Vector3(0.9, 0.08, 0.07), grey)
-		_xbox(st, xf, Vector3(-0.45, 0.68, z), Vector3(0.55, 0.06, 0.12), mint)
-		_xbox(st, xf, Vector3(0.45, 0.68, z), Vector3(0.5, 0.06, 0.12), mint)
-		_xbox(st, xf, Vector3(-0.2, 0.92, z), Vector3(0.2, 0.06, 0.14), tyre)
-		_xbox(st, xf, Vector3(0.55, 1.0, z), Vector3(0.06, 0.06, 0.5), grey)
-		_xbox(st, xf, Vector3(0.7, 0.9, z), Vector3(0.3, 0.22, 0.26), mint)
+		_xbox(st, xf, Vector3(0.83 if compact else 0.75, 0.4, z), Vector3(0.1, 0.8, 0.12), grey)
+		for x: float in [-0.45, 0.45]:
+			_xbox(st, xf, Vector3(x, 0.33, z), Vector3(0.66, 0.66, 0.05), tyre)
+			if compact:
+				st.set_color(Color("#bfc8ca"))
+				st.set_uv(Vector2(FIXED, 0))
+				for side: float in [-1.0, 1.0]:
+					Models.box_face(st, xf * Vector3(x, 0.33, z + side * 0.054),
+							xf.basis.x * 0.235, Vector3.UP * 0.235, xf.basis.z * side)
+			else:
+				_xbox(st, xf, Vector3(x, 0.33, z), Vector3(0.5, 0.5, 0.06), Color("#cfd3d6"))
+		if compact:
+			for x: float in [-0.45, 0.45]:
+				st.set_color(mint)
+				st.set_uv(Vector2(FIXED, 0))
+				Models.box_face(st, xf * Vector3(x, 0.6815, z), xf.basis.x * 0.28, xf.basis.z * 0.08, Vector3.UP)
+			_xbox(st, xf, Vector3(0, 0.72, z), Vector3(0.86, 0.075, 0.13), grey)
+			_xbox(st, xf, Vector3(-0.2, 0.88, z), Vector3(0.22, 0.09, 0.16), tyre)
+			_xbox(st, xf, Vector3(-0.2, 0.78, z), Vector3(0.063, 0.15, 0.063), grey)
+			_xbox(st, xf, Vector3(0.54, 0.81, z), Vector3(0.067, 0.36, 0.08), grey)
+			_xbox(st, xf, Vector3(0.54, 0.99, z), Vector3(0.12, 0.065, 0.44), grey)
+		else:
+			_xbox(st, xf, Vector3(0.0, 0.6, z), Vector3(0.9, 0.08, 0.07), grey)
+			_xbox(st, xf, Vector3(-0.45, 0.68, z), Vector3(0.55, 0.06, 0.12), mint)
+			_xbox(st, xf, Vector3(0.45, 0.68, z), Vector3(0.5, 0.06, 0.12), mint)
+			_xbox(st, xf, Vector3(-0.2, 0.92, z), Vector3(0.2, 0.06, 0.14), tyre)
+			_xbox(st, xf, Vector3(0.55, 1.0, z), Vector3(0.06, 0.06, 0.5), grey)
+			if hire:
+				_xbox(st, xf, Vector3(0.7, 0.9, z), Vector3(0.3, 0.22, 0.26), mint)
+
+	if not hire:
+		_xbox(st, xf, Vector3(0.83, 0.11, 0), Vector3(0.17, 0.22, n * 0.85), grey)
+		return
 	var end := -(n - 1) * 0.5 * 0.85 - 0.9
 	_xbox(st, xf, Vector3(0.4, 0.9, end), Vector3(0.4, 1.8, 0.3), Color("#2b2f36"))
-	_xbox(st, xf, Vector3(0.4, 1.35, end), Vector3(0.42, 0.3, 0.2), Color("#9fe0c8"), LIT_WINDOW)
+	if not compact:
+		_xbox(st, xf, Vector3(0.4, 1.35, end), Vector3(0.42, 0.3, 0.2), Color("#9fe0c8"), LIT_WINDOW)
 	_xbox(st, xf, Vector3(0.4, 1.86, end), Vector3(0.5, 0.22, 0.85), mint)
+	if compact:
+		return
 	var px := 0.022
 	var word := "ROWERY"
 	var tw := PixelFont.width(word) * px

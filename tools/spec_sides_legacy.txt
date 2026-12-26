@@ -487,7 +487,6 @@ targowa33a.md
 targowa_east.md
 targowa_west_81.md
 targowa_west_83.md
-teatr.md
 teatr_polski.md
 teppera_duckerta.md
 tides.md

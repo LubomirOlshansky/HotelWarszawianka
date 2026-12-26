@@ -751,7 +751,10 @@ func paint_zones() -> Array:
 
 
 const SKINS := [
-	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
+	# The outline takes the opera's LoD2 run and attached parts. The four pedestal parts and
+	# two figures on the square stand outside the outline, at these two groups of centroids.
+	{"key": "teatr", "osm": "Teatr Wielki", "model": true, "mode": M_STONE, "wall": "#e9e3d3", "roof": "#55585c",
+			"runs": [[-996.6, -1067.6], [-909.9, -1128.25]]},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
 	# walls on the river side of the courtyard in the Vistula front's cream (`pale`), not salmon.
 	# The Royal Castle is one model, whole (F, 2026-11-26, pass 3: old_town.gd `_build_zamek`): no LoD2 is left.

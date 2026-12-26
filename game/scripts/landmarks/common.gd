@@ -200,8 +200,8 @@ func _collide_foot(p: Vector2) -> float:
 
 
 ## Loop 3b: car collision along a ring between two heights.
-func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
-	for i in ring.size():
+func _collide_span(ring: PackedVector2Array, y0: float, y1: float, closed := true) -> void:
+	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
