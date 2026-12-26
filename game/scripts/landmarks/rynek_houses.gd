@@ -23,7 +23,8 @@ extends "res://scripts/landmarks/shared.gd"
 ## gable ridge back from l, r or both ends. "street" [side, bays, overrides] dresses a second
 ## street with the main front's storeys; overrides can give its colours, ground openings,
 ## or "span" [from, to] within the wall. Side "dormers" are [distance from the front, width].
-## "yard_floors" and "yard_bays" set the rear rhythm.
+## "yard_floors" and "yard_bays" set the rear rhythm. "free" [left, right] marks a gable end that
+## no neighbour covers: its window bays, or -1 for the front's plaster without windows.
 ## "window_heads" lists named Head styles by storey; "middle_head" overrides the first-floor
 ## middle bay. "blind_arch" adds a painted arch above each first-floor window; "twin" pairs
 ## a bay under one sill. "squares" paints outlined squares between bays, "rustication" is
@@ -2827,7 +2828,32 @@ func _rh_grade_party(h: Dictionary, q: PackedVector2Array, section: Array, share
 	var height: float = h["coping"]
 	var rise: float = h.get("edge_coping", [height, height])[side]
 	var inset := 0.045 if h.has("ridge_cross") else (0.035 if h.has("cross") or h.has("ridge_run") else 0.0)
+	var free := int(h.get("free", [0, 0])[side])
+	if free != 0:  # nothing stands against it: the front's own plaster, a low rim, windows
+		paint = _rh_plaster(h["col"])
+		rise = minf(rise, 0.2)
 	_rh_party(q, section, share, false, Color.TRANSPARENT, foot, paint, rise, 0.0, inset)
+	if free > 0:
+		_rh_free_end(h, q, section, side, free)
+
+
+## Windows on the storeys of a gable end that no neighbour covers, `bays` of them, and the front's
+## base colour carried round the corner. A window that would cut the roof line is left out.
+func _rh_free_end(h: Dictionary, q: PackedVector2Array, section: Array, side: int, bays: int) -> void:
+	var width := kit_front(q[3] if side == 0 else q[1], q[0] if side == 0 else q[2])
+	var ground := _rh_grade(h, 3 if side == 0 else 1, 0 if side == 0 else 2, _g)
+	var depth := float(section[-1][0])
+	var hw := minf(float(h["hw"]), 0.55)
+	kit_night("flats_warm")
+	_kquad(0.0, width, ground - 0.3, float(h.get("base_top", ground + 4.0)), 0.022, _rh_plaster(h["base"]))
+	var storeys: Array = [[ground + 1.3, 1.25]]
+	storeys.append_array(h["rows"])
+	for k in bays:
+		var u := width * (k + 0.5) / bays
+		var v := depth * (u / width if side == 1 else 1.0 - u / width)
+		for r: Array in storeys:
+			if float(r[0]) + float(r[1]) + 0.5 < _rh_height(section, v).x:
+				_rh_flat_casement(u, float(r[0]), float(r[1]), hw, Color(h["trim"]), false)
 
 
 func _rh_dormer_lights(y: float, tall: float, hw: float, cap: String) -> void:
