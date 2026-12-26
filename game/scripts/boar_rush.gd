@@ -530,16 +530,14 @@ func _result() -> void:
 	var first: bool = had["runs"] == 0
 	var better: bool = n > had["n"] or all and (had["s"] == 0.0 or took < had["s"])
 	var title := boars_words(n)
+	# One line each for the head and the words: a taller card would stand over the tower, not beside it.
 	var body := _say("all" if all else ("none" if n == 0 else ("some" if n < 12 else "many"))).duplicate()
+	var head := _say("new_best" if better and not first else "name").duplicate()
 	for i in 2:
 		if all:
-			body[i] = "%s\n%s" % [str(_say("took")[i]) % _tenths(took, i), body[i]]
-		if not first and better:
-			body[i] += "\n" + str(_say("new_best")[i])
-		elif had["s"] > 0.0:
-			body[i] += "\n" + str(_say("best_time")[i]) % _tenths(had["s"], i)
-		elif had["n"] > 0:
-			body[i] += "\n" + str(_say("best")[i]) % had["n"]
+			body[i] = str(body[i]) % _tenths(took, i)
+		if not first and not better:
+			head[i] = str(_say("best_time")[i]) % _tenths(had["s"], i) if had["s"] > 0.0 else str(_say("best")[i]) % had["n"]
 	var pay: Dictionary = _place["pay"]
 	var zl := 0 if n == 0 else int(pay["boar"]) * n + (int(pay["first"]) if first else (int(pay["best"]) if better else 0))
 	# The record and the money in one save.
@@ -550,7 +548,7 @@ func _result() -> void:
 	wallet.release_save()
 	card_ticket = {"big": Lang.pick(title[0], title[1]), "lines": [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], "body": true}
 	hud.cue("win" if n > 0 else "fail")
-	show_side_card(_say("name"), body, PackedStringArray(["%s|%s" % _say("again"), "OK"]))
+	show_side_card(head, body, PackedStringArray(["%s|%s" % _say("again"), "OK"]))
 	_log("result: %d of %d, %.1f s left, %d zl" % [n, herd.seats.size(), left, zl])
 
 
