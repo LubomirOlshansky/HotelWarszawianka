@@ -1251,9 +1251,17 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 	p.bus = bus
 	p.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	p.pitch_scale = _spread(n, pitch)
-	p.play()
+	_start(p)
 	_voice2[i] = n
 	_started2[i] = _t
+
+
+## Starts a one-shot's voice so that it sounds now, under the pause too (the coin of a payment while a card
+## is open). From Godot 4.8 on a pausable player that starts under the pause waits and sounds when the game
+## runs again, long after its moment; it also says it isn't playing, so its voice looks free.
+static func _start(voice: Node) -> void:
+	voice.process_mode = Node.PROCESS_MODE_ALWAYS if voice.get_tree().paused else Node.PROCESS_MODE_INHERIT
+	voice.play()
 
 
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
@@ -1298,7 +1306,7 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	pick.global_position = at
 	pick.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	pick.pitch_scale = _spread(n, 1.0)
-	pick.play()
+	_start(pick)
 	return true
 
 

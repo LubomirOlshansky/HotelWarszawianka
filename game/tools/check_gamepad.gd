@@ -34,6 +34,9 @@ extends SceneTree
 ##       a finger takes the "A" off again; main.gd answers a card before the context button.
 ##   P16 (2026-11-03) with the pad in use and the nitro bought its disc stays as the tank's gauge
 ##       (one pedal rect, at the disc), none without the nitro, the pedals again after a touch.
+##   P17 (Godot 4.8) a finger held half a second sends a second press of the same finger (`long_press`):
+##       the steering thumb stays on the stick alone, never in a pinch as well, and a finger the
+##       phone takes away (`canceled`) is no tap.
 ##   godot --headless --path game --script res://tools/check_gamepad.gd
 
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -495,6 +498,7 @@ func _ui() -> void:
 
 	# P15
 	_context(hud)
+	await _fingers(hud)
 
 	# Keep the closed card from a previous visit, without needing a virtual keyboard in headless mode.
 	hud.open_settings(state)
@@ -790,6 +794,47 @@ func _context(hud: CanvasLayer) -> void:
 	var pill_at := body.find("hud.press_pill()")
 	if cards < 0 or pill_at < cards:
 		fails.append("P15 main.gd _primary doesn't press the context button after the cards")
+
+
+## One finger at `at`, through Input: down or up, the engine's second press of a held one, or taken away.
+func _touch(at: Vector2, down: bool, long: bool = false, lost: bool = false) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 3
+	e.position = at
+	e.pressed = down
+	e.long_press = long
+	e.canceled = lost
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## P17: what a held and a lost finger do, sent the way the phones send them.
+func _fingers(hud: CanvasLayer) -> void:
+	hud.show()
+	await process_frame
+	var at: Vector2 = hud._screen * Vector2(0.2, 0.62)
+	_touch(at, true)
+	if hud._stick_index != 3:
+		fails.append("P17 a finger at %s did not take the stick, so the check proves nothing" % at)
+	root.add_child(Node.new())  # whatever joins the root later must not get ahead of the gate
+	await process_frame
+	_touch(at, true, true)
+	if hud._pinch_wait != -1 or not hud._free_touches.is_empty() or hud._stick_index != 3:
+		fails.append("P17 the second press of a held thumb joined a pinch (wait %d, free %s, stick %d)"
+				% [hud._pinch_wait, hud._free_touches, hud._stick_index])
+	_touch(at, false)
+	var taps: Array[Vector2] = []
+	var count := func(p: Vector2) -> void: taps.append(p)
+	hud.tapped.connect(count)
+	_touch(at, true)
+	_touch(at, false, false, true)
+	if not taps.is_empty():
+		fails.append("P17 a finger the phone took away counted as a tap")
+	_touch(at, true)
+	_touch(at, false)
+	if taps.size() != 1:
+		fails.append("P17 a plain tap gave %d taps, not 1" % taps.size())
+	hud.tapped.disconnect(count)
 
 
 ## P14: the button faces per pad family.
