@@ -53,6 +53,14 @@ const WESTERN_FRONT_PARTS := [
 	1526, 1518, 1522, 1519, 1524, 8023, 8025, 1534, 1539, 1527,
 ]
 const MARSZALKOWSKA_SITES := ["marszalkowska_87", "marszalkowska_85", "wspolna_47"]
+## The Wspólna survey leaves four footprints with their existing whole-building owners.
+const WSPOLNA_FRONT_PARTS := [
+	1568, 1565, 1574, 1564, 1551, 1552, 1554, 1550, 1555, 1558, 1562,
+	12638, 1566, 8675, 8667, 8679, 8686, 8668,
+	1572, 1571, 1569, 74, 1570, 1563, 1573, 8689,
+	1530, 1529, 12636, 1528, 1536, 1540, 1531,
+	1557, 1546, 1547, 1559, 2104, 2103, 5508, 1491,
+]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
@@ -353,7 +361,15 @@ func _initialize() -> void:
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
 	_check_twin_starts(marks, data, streamed)
-	_check_western_fronts(marks, data, streamed, map)
+	_check_street_set("nowogrodzka_zachod", WESTERN_FRONT_PARTS, data,
+			marks if streamed == null else streamed, map, "runtime" if streamed == null else "streamed")
+	_check_street_set("wspolna", WSPOLNA_FRONT_PARTS, data, marks, map, "runtime")
+	if streamed != null:
+		_check_street_set("wspolna", WSPOLNA_FRONT_PARTS, data, streamed, map, "streamed")
+	# The low court garage has its own LoD2 roof beside Wspólna's new wings.
+	var wspolna_garage := Vector2(-1006.43, 897.76)
+	if marks.replaces(wspolna_garage) or (streamed != null and streamed.replaces(wspolna_garage)):
+		problems.append("wspolna: the court garage next to 1558 would lose its LoD2 roof")
 	_check_roof_props(marks, data, map)
 	_check_baseline(marks)
 	_check_address_anchors(marks)
@@ -1731,17 +1747,21 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if not marks.replaces(dsp_shell) or _host_at(marks, dsp_shell, {}).get("key") != "dsp":
 		problems.append("dsp: the OSM shell would stay")
 	var dsp_run := Vector2(-868.12, 737.86)
-	var dsp_neighbours := [Vector2(-869.0, 755.0), Vector2(-835.44, 725.82), Vector2(-850.49, 734.03)]
-	for at: Vector2 in [dsp_run] + dsp_neighbours:
+	var dsp_neighbours := {Vector2(-869.0, 755.0): "sf_wspolna_1529", Vector2(-835.44, 725.82): "sf_wspolna_12636"}
+	var dsp_kept := Vector2(-850.49, 734.03)
+	for at: Vector2 in [dsp_run, dsp_kept]:
 		if marks.replaces(at):
 			problems.append("dsp: the shared run or neighbour at %s would be dropped" % at)
+	for at: Vector2 in dsp_neighbours:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != dsp_neighbours[at]:
+			problems.append("dsp: the neighbour at %s is missing its Wspólna model" % at)
 	var dsp_cut := false
 	for cut: Array in marks.lod2_tops:
 		var ring: PackedVector2Array = cut[0]
 		if not Geometry2D.is_point_in_polygon(dsp_run, ring):
 			continue
 		dsp_cut = Geometry2D.is_point_in_polygon(Vector2(-864.0, 720.0), ring) and float(cut[1]) < 0.0
-		for at: Vector2 in dsp_neighbours:
+		for at: Vector2 in dsp_neighbours.keys() + [dsp_kept]:
 			if Geometry2D.is_point_in_polygon(at, ring):
 				problems.append("dsp: the LoD2 cut reaches the neighbour at %s" % at)
 	if not dsp_cut:
@@ -3503,16 +3523,16 @@ func _check_twin_starts(marks, data: Dictionary, streamed: Variant) -> void:
 
 ## The surveyed footprints are replaced in the full map and the split. The model's car walls
 ## follow the individual wings, including where one mapped footprint encloses an open court.
-func _check_western_fronts(marks, data: Dictionary, streamed: Variant, map: Fakes.BuilderMap) -> void:
-	var prefix := "sf_nowogrodzka_zachod_"
-	var model = marks if streamed == null else streamed
+func _check_street_set(set_name: String, parts: Array, data: Dictionary, model: Landmarks,
+		map: Fakes.BuilderMap, path: String) -> void:
+	var prefix := "sf_" + set_name + "_"
 	var covered := 0
-	for i: int in WESTERN_FRONT_PARTS:
+	for i: int in parts:
 		var part: Dictionary = data["buildings"][i]
 		var at := _centre(part["p"])
 		var host := _host_at(model, at, {})
 		if model.keeps_building(part) or not str(host.get("key", "")).begins_with(prefix):
-			problems.append("nowogrodzka_zachod: mapped part %d is missing from the set's zones" % i)
+			problems.append("%s: mapped part %d is missing from the set's zones (%s)" % [set_name, i, path])
 		else:
 			covered += 1
 	var count := 0
@@ -3533,8 +3553,8 @@ func _check_western_fronts(marks, data: Dictionary, streamed: Variant, map: Fake
 		if walls < part_edges or recorder.pos.is_empty():
 			problems.append("%s: missing geometry or car walls (%d walls for %d edges)" % [key, walls, part_edges])
 		edges += part_edges
-	print("nowogrodzka_zachod: %d whole houses, %d mapped parts, %d wall edges (%s)" % [
-		count, covered, edges, "runtime" if streamed == null else "streamed"])
+	print("%s: %d whole houses, %d mapped parts, %d wall edges (%s)" % [
+		set_name, count, covered, edges, path])
 
 
 ## Whether a landmark swallows the ordinary house at `at`. A street-fronts house standing there itself

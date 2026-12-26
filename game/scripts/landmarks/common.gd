@@ -1119,10 +1119,12 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       gate: [half width, spring height] frames a gateway on this face.
 ##       cornice_brackets: pitch in metres under the cornice. parapet: height above the eave.
 ##       roof_panels: [[start, end, near, far, color]] in fractions of the eave and pitch.
+##       retail: ground-floor shop panes follow the retail clock, with the upper floors on their own profile.
 ##       stair: [face fraction, half width]. Stacks may set curved: true for shallow curved
 ##       iron balconies. A chamfer is a face and takes its own profile.
 ##   night: kit lighting profile for the house; a facade can override it with its own night key.
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
+##   curtain: [bay pitch, sill above foot, head below eave, glass, spandrel] for a glazed face.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##       A fourth value "chamfer" clips a corner to one straight face rather than a rounded arc.
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]

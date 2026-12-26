@@ -64,6 +64,13 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_fp_firewall(width, bottom, top, profile["firewall"])
 		return true
 	var end := _w(width, 0)
+	if look.has("curtain"):
+		# The closed shell carries the kit's white mullions, vision panes and spandrels in one surface.
+		var curtain: Array = look["curtain"]
+		_wall(_o, end, bottom, top, _b, wall)
+		kit_curtain(0.16, width - 0.16, foot + float(curtain[1]), top - float(curtain[2]),
+				float(curtain[0]), float(look["floor"]), Color(curtain[3]), Color(curtain[4]), look["frame"])
+		return true
 	if profile.has("yard") or (profile.is_empty() and look.has("yard")):
 		_wall(_o, end, bottom, top, _b, wall)
 		var yard: Array = profile.get("yard", [])
@@ -91,12 +98,20 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	else:
 		_wall(_o, end, bottom, minf(first, top), _b, base)
 		if ground > 2.0 and width > 8.0:
+			# Put the glass ahead of the rustication grooves so they stop at the piers.
+			if profile.has("rustication"):
+				kit_face(0.03)
+			if profile.get("retail", false):
+				kit_night("retail")
 			var mid := width * 0.5
 			if gate.is_empty():
 				kit_shop_band(0.38, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
 			else:
 				kit_shop_band(0.38, mid - float(gate[0]) - 0.6, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
 				kit_shop_band(mid + float(gate[0]) + 0.6, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
+			if profile.get("retail", false):
+				kit_night(str(profile.get("night", look.get("night", "flats_warm"))), top - g)
+			kit_face(0.0)
 	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
 	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
 	var rustication: Array = profile.get("rustication", [])

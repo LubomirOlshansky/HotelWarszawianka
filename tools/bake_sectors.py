@@ -527,6 +527,13 @@ SITE_AREAS = [
     (-290.0, 356.0, -288.0, 358.0),         # BGK's stray roof part by Bracka (srodmiescie.gd BGK_STRAY_PARTS)
     (-313.0, 363.0, -311.0, 365.0),         # the other one
     (-1053.0, 795.0, -995.0, 852.0),        # Ufficio Primo, Wspólna 62 (unnamed in OSM; srodmiescie.gd UP_AT, _find_ufficio_primo)
+    (-997, 782, -927, 796),                # Wspólna street set: the glass pavilion by Ufficio Primo.
+    (-1115, 855, -966, 925),               # Wspólna west: the square frontage and courtyard wings.
+    (-981, 828, -873, 925),                # Wspólna and Poznańska, including the red-roof court.
+    (-882, 804, -744, 903),                # The wings between Wspólna and Hoża, behind the office.
+    (-887, 711, -775, 803),                # Żurawia and the north side of Wspólna.
+    (-1066, 930, -925, 977),               # The Hoża mansard row.
+    (-775, 899, -700, 919),                # Hoża east and the Marszałkowska slab.
     (-165.0, 55.0, -155.0, 65.0),           # Foksal 13 (unnamed in OSM; landmarks.gd _find_foksal, its address point)
     (-193.0, 46.0, -183.0, 56.0),           # and Foksal 15
     (70.0, 20.0, 100.0, 45.0),              # Młotek, Smolna 8 (landmarks.gd ML_AT)
