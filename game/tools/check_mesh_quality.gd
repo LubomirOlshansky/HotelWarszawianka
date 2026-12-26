@@ -362,7 +362,7 @@ const BUDGET := {
 	"uw_oficyny": 1600,  # 2026-12-26
 	"not_dom_technika": 7700,  # 2026-12-26: Dom Technika with its hall
 	"traugutta_west": 13200,  # 2026-12-26: a whole block, 230 m of street fronts and the yard
-	"czackiego_biura": 13500,  # 2026-12-26: four office houses
+	"czackiego_biura": 8900,  # 2026-12-26: three office houses
 	"seminarium": 11500,  # 2026-12-26: 13 ranges round the garden court, 70 dormers
 	"res_sacra_miser": 8000,  # 2026-12-26: 9 ranges round the court and the church's twin front
 	"kp_bednarska_2": 1800,  # 2026-12-26
@@ -916,7 +916,7 @@ const KNOWN := {
 	# lancets stand on its measured roof and wall, which are not in this mesh
 	"uw_audytoryjny": {"plain": 16}, "uw_porektorski": {"plain": 16}, "uw_szkola_glowna": {"plain": 12}, "uw_oficyny": {"plain": 4},
 	"uw_pomuzealny": {"plain": 48}, "uw_poseminaryjny": {"plain": 16}, "uw_jezyki": {"plain": 6},
-	"traugutta_west": {"plain": 20}, "not_dom_technika": {"plain": 22}, "czackiego_biura": {"plain": 46, "zfight": 2},
+	"traugutta_west": {"plain": 20}, "not_dom_technika": {"plain": 22}, "czackiego_biura": {"plain": 28},
 	"seminarium": {"plain": 296}, "res_sacra_miser": {"plain": 244}, "kp_bednarska_2": {"plain": 36},
 	"kp_row_north": {"plain": 96, "zfight": 4}, "kp_row_south": {"plain": 108}, "uw_roch": {"plain": 98},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},

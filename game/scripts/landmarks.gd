@@ -1919,7 +1919,7 @@ const INFO := {
 			"Bracka 25, 1914: secesja, łuki witryn i dwie kolumny przy wejściu.",
 			"Bracka 25, 1914: Art Nouveau, arched windows, two columns at the door."],
 	"foksal": ["Kamienice Foksal 13 i 15",
-			"Dwie odnowione przedwojenne kamienice: cegła, biały kamień, żeliwne balkony.",
+			"Dwie odnowione kamienice: cegła, biały kamień, żeliwne balkony.",
 			"Two restored pre-war tenements: brick, white stone, iron balconies."],
 	"rez_foksal": ["Rezydencja Foksal",
 			"Jasny piaskowiec i ciemne loggie przy Kopernika.",

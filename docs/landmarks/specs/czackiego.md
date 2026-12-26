@@ -1,7 +1,7 @@
 # Czackiego and Traugutta, the west edge of the square
 
 Sites `not_dom_technika` (Czackiego 3/5), `traugutta_west` (the block between Traugutta, Czackiego and
-Mazowiecka) and `czackiego_biura` (Czackiego 7 and 9/15, the corner office to the south, the office
+Mazowiecka) and `czackiego_biura` (Czackiego 7, the office on the lane to the south, the office
 house in the yard) in `game/scripts/czackiego_rows.gd`, drawn by `rynek_houses.gd`; the arched street
 fronts by `uw_campus.gd` `_build_uw_block`. Written 2026-12-26.
 
@@ -11,7 +11,7 @@ fronts by `uw_campus.gd` `_build_uw_block`. Written 2026-12-26.
 2. Behind it a white hall under a grey hipped roof that stands out of lower green ones.
 3. The Traugutta block: one roof terrace 6 m deep all along three streets, a storey set back behind it.
 4. A cut corner at Traugutta and Czackiego, a cream yard with six rows of windows.
-5. Offices with wide windows in a stone grid, each with a set-back top, one edged in green.
+5. Offices with wide windows in a stone grid, each with a set-back top; Brain Embassy between them keeps its own model.
 
 ## 2. Massing
 
@@ -23,7 +23,7 @@ fronts by `uw_campus.gd` `_build_uw_block`. Written 2026-12-26.
 | Dom Technika: hall | in the same block | low roofs 22.6 to 26 m, raised hipped roof to 30.5 m | fixed: four volumes |
 | Traugutta block | two stacked outlines | street walls to 29.0 m, terrace, set-back storey to 33.1 m, stacks to 36 m | fixed: three wings and the cut corner |
 | Czackiego 7 | one block | 30.0 m, attic storey 33.6 m | fixed |
-| corner office | one block | 29.9 m, two set-back storeys to 36 m, green edge | fixed |
+| Brain Embassy, Czackiego 15/17 | one block | 29.9 m, two set-back storeys to 36 m, green edge | not ours: `brain_embassy` stands there |
 | south office | one block round a small yard | 30.2 m, set-back storey 33.1 m | fixed: three wings |
 | office in the yard | a block with a photo front | 27.4 m, almost flat felt roof with a row of vents | fixed |
 | shed in the Traugutta yard | small block | low plant house | not ours: stays the plain map block |
@@ -63,7 +63,7 @@ By day and in rain: the terrace sheet shines after rain; low sun lights the pedi
 
 ## 8. Detail level and budget
 
-L2 each house, budget 13500 triangles for the largest site (not_dom_technika 7700, traugutta_west
+L2 each house, budget 13200 triangles for the largest site (not_dom_technika 7700, traugutta_west
 13200; `check_mesh_quality.gd`). Exception over L2: each site is a block, up to 230 m of street front.
 
 ## 9. Parts table
@@ -74,4 +74,4 @@ L2 each house, budget 13500 triangles for the largest site (not_dom_technika 770
 | hall | hipped hall | 24 by 24 m | its yard | white plaster, grey sheet | raised roof |
 | traugutta wings | three wings, cut corner | 90, 42 and 41 m | round the yard | sand plaster | terrace, set-back storey |
 | czackiego 7 | street house | 27.7 m front | middle | grey plaster | one tall gate |
-| corner offices | two L and U blocks | 38 m fronts | south end | stone grid | set-back tops, green edge |
+| offices | a street house and a U block | 38 m fronts | south end | stone grid | set-back tops |
