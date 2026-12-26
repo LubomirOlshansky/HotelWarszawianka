@@ -130,7 +130,6 @@ prosta32.md
 przystan.md
 pzu_jm.md
 q22.md
-reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md

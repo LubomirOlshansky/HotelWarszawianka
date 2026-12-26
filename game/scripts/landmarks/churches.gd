@@ -2196,117 +2196,320 @@ func _build_alberta(site: Dictionary) -> void:
 	_collide(outline)
 
 
-## The Evangelical Reformed church (Kościół Ewangelicko-Reformowany, al. Solidarności 74; Adolf
-## Loewe, 1866-80), a cream neo-Gothic hall church with one tall tower over its front and the
-## openwork grey spire Warsaw knows it by. The whole church as a model that replaces the old kit
-## church (`church_reformowany`, built by `_build_church` until 2026-11-14: a brick box with a
-## pyramid, its front at the far end). From Mapillary photos of 2022-2025 along al. Solidarności
-## (refs/reformowany, never shipped), the OSM outline and GUGiK's LoD2 (over the ground: the
-## nave's eaves 13 and its ridge 20.3; the tower's top 31 and the spire's tip 52; the chancel
-## 16; the low vestry 4.5). Spec docs/landmarks/specs/reformowany.md.
-## - the front to the avenue: a pointed portal, a rose window, the gable with its pinnacles,
-##   two slim corner turrets, the tower rising from behind the gable with tall belfry lancets,
-##   four corner pinnacles and the octagonal grey spire with dark openwork slits and a cross;
-## - the nave under one grey roof, buttresses and tall lancets along both sides; the three-sided
-##   chancel at the north end and the low vestry behind it.
-## Frame: origin at the front's east corner, u along the church to the north-west, +v across it;
-## the front faces -u (to the avenue).
-const RF_O := Vector2(-1749.5, -1082.9)
+## Kościół Ewangelicko-Reformowany, al. Solidarności 74. See church_reformowany.md.
+## From the centre of the street end, +u towards the apse, +v towards the trees.
+const RF_O := Vector2(-1741.1, -1087.1)
 const RF_A := Vector2(-0.448, -0.894)
-const RF_C := 9.9                      ## the church's axis (v): the tower, the portal, the ridge
-const RF_WALL := Color("#ddcb98")      ## the cream-yellow brick and render (photos)
-const RF_TRIM := Color("#ece2c4")      ## pinnacles, frames, the rose window's ring
-const RF_ROOF := Color("#686d72")      ## the grey roof
-const RF_SPIRE := Color("#8d969c")     ## the spire's grey metal
-const RF_BASE := Color("#9b958a")      ## the plinth
-
-
-## A pointed window on the wall at (u, v) looking `out`, along `along`: a trim field and the pane.
-func _rf_lancet(u: float, v: float, along: Vector2, out: Vector2, hw: float, y0: float, spring: float) -> void:
-	var at := _w(u, v)
-	_lancet_panel(at, along, out, hw + 0.2, y0 - 0.15, spring, RF_TRIM, 0.03, M_STONE)
-	_lancet_panel(at, along, out, hw, y0, spring, PAL_GLASS_DARK, 0.07, _lit(u + v, y0))
+const RF_TOWER := 3.25
+# h315 and h045: the tower reads cooler than the warm plaster even on the sunlit side.
+const RF_WHITE := Color("#faf9f4")
+const RF_STONE := Color("#e3e5e4")
+const RF_SLATE := Color("#52647b")
+const RF_RIB := Color("#cdd5db")
 
 
 func _build_reformowany(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["outline"]
 	kit_front(RF_O, RF_O + RF_A)
-	_g = _ground_under(outline)
-	var g := _g
-	var c := RF_C
-	var none := Color(0, 0, 0, 0)
-	var b := Vector2(-RF_A.y, RF_A.x)
+	var door := _w(-1.7, 0.0)
+	_g = map.terrain_height(door.x, door.y)
+	var foot := minf(_ground_under(outline), _g) - 0.6
 	_mode = M_STONE
-	# --- the nave: one box, a plinth, a band under the eaves, one gable roof along u
-	var nave := _rect(21.5, c, 20.0, 9.6)  # u 1.5..41.5, v 0.3..19.5
-	_prism(nave, g - 1.0, g + 13.0, RF_WALL, none, M_STONE)
-	kit_ledge_ring(nave, g - 1.0, 1.6, RF_BASE, 0.08)
-	kit_ledge_ring(nave, g + 12.5, 0.5, RF_TRIM, 0.18)
-	_gable(1.5, 41.5, c, 9.85, g + 13.0, 7.3, RF_WALL, RF_ROOF, true)
-	# buttresses and lancets on both long sides
-	for s: float in [-1.0, 1.0]:
-		var vf := c + s * 9.6
-		for bu: float in [1.9, 6.6, 11.3, 16.0, 20.7, 25.4, 30.1, 34.8, 39.5]:
-			_kbox(bu - 0.4, bu + 0.4, minf(vf, vf + s * 0.9), maxf(vf, vf + s * 0.9), g - 1.0, g + 11.0, RF_WALL)
-			_kbox(bu - 0.3, bu + 0.3, minf(vf, vf + s * 0.5), maxf(vf, vf + s * 0.5), g + 11.0, g + 13.6, RF_TRIM)
-		for wu: float in [9.0, 13.6, 18.3, 23.0, 27.7, 32.4, 37.1]:
-			_rf_lancet(wu, vf, RF_A, b * s, 0.8, g + 3.5, g + 9.5)
-	# --- the chancel: three sides past the nave's end, walls to 12, a low roof to 16
-	var ac := _w(41.5, c)
-	var ring := PackedVector2Array()
-	for k in 4:
-		var ang := -PI * 0.5 + PI * k / 3.0
-		ring.append(ac + (RF_A * cos(ang) + b * sin(ang)) * 6.0)
-	_prism(ring, g - 1.0, g + 12.0, RF_WALL, none, M_STONE)
-	var tip := PackedVector2Array()
-	for p: Vector2 in ring:
-		tip.append(ac + (p - ac) * 0.15)
-	_frustum(ring, g + 12.0, tip, g + 16.0, RF_ROOF, RF_ROOF)
-	for k2 in range(3):
-		var am := -PI * 0.5 + PI * (k2 + 0.5) / 3.0
-		var dm := RF_A * cos(am) + b * sin(am)
-		var pm := ac + dm * 6.0 * cos(PI / 6.0)
-		_lancet_panel(pm, Vector2(-dm.y, dm.x), dm, 0.7, g + 3.5, g + 8.5, PAL_GLASS_DARK, 0.06, _lit(float(k2), g + 3.5))
-	# the low vestry behind the chancel
-	_prism(_lpoly([[44.0, 1.5], [48.5, 1.5], [48.5, 18.0], [44.0, 18.0]]), g - 1.0, g + 4.5, RF_WALL, RF_ROOF.lightened(0.08), M_STONE, M_STONE)
-	# --- the front: the portal, the rose window, a lancet pair, the gable's pinnacles, two turrets
-	var fo := -RF_A
-	_lancet_panel(_w(1.5, c), b, fo, 1.75, g + 0.65, g + 4.2, RF_TRIM, 0.03, M_STONE)
-	_lancet_panel(_w(1.5, c), b, fo, 1.25, g + 0.0, g + 3.6, PAL_DARK_DOOR, 0.12, M_STONE)
-	_disc(Vector3(_w(1.4, c).x, g + 9.0, _w(1.4, c).y), Vector3(fo.x, 0.0, fo.y), 2.0, 12, RF_TRIM)
-	_disc(Vector3(_w(1.36, c).x, g + 9.0, _w(1.36, c).y), Vector3(fo.x, 0.0, fo.y), 1.6, 12, PAL_GLASS_DARK)
-	for lv: float in [c - 5.0, c + 5.0]:
-		_rf_lancet(1.5, lv, b, fo, 0.7, g + 3.5, g + 8.8)
-	_pinnacle(1.2, c, 0.6, g + 20.0, 2.4, RF_TRIM)
-	for tv: float in [0.3, 19.5]:
-		_lbox(1.5, tv, 0.9, 0.9, g - 1.0, g + 15.5, RF_WALL, M_STONE, none)
-		_pinnacle(1.5, tv, 1.6, g + 15.5, 4.0, RF_TRIM)
-	# --- the tower over the front: the shaft from the roof, belfry lancets, corner pinnacles
-	var tu := 6.75
-	_lbox(tu, c, 2.4, 2.4, g + 13.0, g + 30.0, RF_WALL, M_STONE, none)
-	kit_ledge_ring(_rect(tu, c, 2.4, 2.4), g + 29.4, 0.6, RF_TRIM, 0.15)
-	for s2: float in [-1.0, 1.0]:
-		_rf_lancet(tu, c + s2 * 2.4, RF_A, b * s2, 0.55, g + 23.0, g + 27.0)
-		_rf_lancet(tu + s2 * 2.4, c, b, RF_A * s2, 0.55, g + 23.0, g + 27.0)
-		for t: float in [-1.0, 1.0]:
-			_pinnacle(tu + s2 * 2.15, c + t * 2.15, 0.6, g + 30.0, 4.2, RF_TRIM)
-	# the octagonal openwork spire: three rings, dark slits on its lower faces, a cross
-	var tc := _w(tu, c)
-	var oct := func(r: float) -> PackedVector2Array:
-		var o := PackedVector2Array()
-		for k3 in 8:
-			var an := PI * (k3 + 0.5) / 4.0
-			o.append(tc + (RF_A * cos(an) + b * sin(an)) * r)
-		return o
-	_frustum(oct.call(2.2), g + 30.0, oct.call(1.5), g + 38.0, RF_SPIRE)
-	_frustum(oct.call(1.5), g + 38.0, oct.call(0.12), g + 51.0, RF_SPIRE.lightened(0.05), RF_SPIRE)
-	for k4 in 4:
-		var an2 := PI * k4 / 2.0
-		var dn := RF_A * cos(an2) + b * sin(an2)
-		var sl := tc + dn * 1.9
-		_wall(sl - Vector2(-dn.y, dn.x) * 0.2, sl + Vector2(-dn.y, dn.x) * 0.2, g + 31.0, g + 36.0, dn, CHURCH_DARK)
-	_kap_cross(tu, c, g + 51.0, 1.8)
+	kit_night("public_dark")
+	kit_flat(0.0)  # Profile: public_dark
+	kit_flood(FLOOD_CREAM)
+	kit_flood_wall(15.0)
+	var nave := _rect(19.9, 0.0, 18.5, 9.6)
+	_prism(nave, foot, _g + 15.0, PAL_CREAM_STONE, Color.TRANSPARENT)
+	kit_ledge_ring(nave, foot, _g + 0.92 - foot, PAL_GREY_GRANITE, 0.13)
+	kit_ledge_ring(nave, _g + 5.35, 0.18, PAL_WARM_GRANITE, 0.09)
+	kit_moulded_cornice_ring(nave, _g + 14.34, 0.66, 0.38, PAL_GREY_STONE, RF_WHITE, RF_SLATE)
+	_rf_nave_roof()
+	_rf_bays(foot)
+	_rf_apse(foot)
+	kit_flood_wall(26.0)
+	_rf_portal(foot)
+	_rf_shaft()
+	kit_flood_wall(37.6)
+	_rf_lantern()
+	_rf_lattice()
+	kit_flood_wall(0.0)
 	_collide(outline)
+
+
+func _rf_point(u: float, v: float, h: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, _g + h, p.y)
+
+
+## Stone surround, shaded reveal, then a divided light. Short paired lights omit the mullion.
+func _rf_lancet(at: Vector2, out: Vector2, hw: float, sill: float, spring: float) -> void:
+	var along := Vector2(-out.y, out.x)
+	var y := _g + sill
+	var h := _g + spring
+	var trim := minf(0.23, hw * 0.36)
+	_lancet_panel(at, along, out, hw + trim, y - trim, h, RF_WHITE, 0.035, M_STONE)
+	_lancet_panel(at, along, out, hw + 0.07, y - 0.07, h, PAL_IRON, 0.068, M_STONE)
+	_lancet_panel(at, along, out, hw, y, h, PAL_GLASS_NAVY, 0.10, _lit(at.x, y))
+	if hw < 0.55:
+		return
+	var p := at + out * 0.135
+	_wall(p - along * 0.065, p + along * 0.065, y, h + hw * 1.6, out, PAL_PALE_CONCRETE)
+	for i in 4:
+		var bar := lerpf(y, h, (i + 1) * 0.25)
+		var mid := at + out * 0.17
+		_wall(mid - along * hw, mid + along * hw, bar - 0.055, bar + 0.055, out, PAL_IRON)
+	var sill_at := at + out * 0.07
+	var span := along * (hw + trim + 0.08)
+	_prism(PackedVector2Array([sill_at - span - out * 0.1, sill_at + span - out * 0.1,
+			sill_at + span + out * 0.19, sill_at - span + out * 0.19]), y - 0.3, y - 0.09, PAL_WARM_GRANITE, RF_WHITE)
+
+
+func _rf_nave_roof() -> void:
+	var g := _g
+	var uv := Vector2(-1, -1)
+	for u: float in [1.4, 38.4]:
+		var n := _a if u > 20.0 else -_a
+		_tri(_rf_point(u, -9.6, 15), _rf_point(u, 9.6, 15), _rf_point(u, 0, 22.2),
+				Vector3(n.x, 0, n.y), PAL_CREAM_STONE, uv, uv, uv, 22.2)
+		for s: float in [-1.0, 1.0]:
+			_beam(_rf_point(u + 0.02 * s, s * 9.63, 15.08), _rf_point(u + 0.02 * s, 0, 22.3), 0.43, RF_WHITE)  # 4 cm apart where they cross
+	_lbox(19.9, 0, 18.78, 0.19, g + 21.92, g + 22.44, RF_RIB)
+	for s: float in [-1.0, 1.0]:
+		kit_seamed_pitch(Vector3(1.4, g + 15, s * 9.6), Vector3(38.4, g + 15, s * 9.6),
+				Vector3(1.4, g + 22.2, 0), Vector3(38.4, g + 22.2, 0), RF_SLATE, 1.08)
+		# Five small mid-pitch lights, and the second line close to the east ridge.
+		for i in 5:
+			var u := 12.4 + i * 5.15
+			kit_pitch_rooflight(Vector3(u, g + 18.6, s * 4.8), Vector2(0.78, 0.86),
+					Vector2(0, -s * 0.75), RF_RIB, PAL_GLASS_DARK)
+			if s > 0:
+				kit_pitch_rooflight(Vector3(u, g + 21.6, 0.8), Vector2(0.54, 0.48),
+						Vector2(0, -0.75), RF_RIB, PAL_GLASS_STEEL)
+
+
+func _rf_bays(foot: float) -> void:
+	var g := _g
+	for s: float in [-1.0, 1.0]:
+		var v := s * 9.6
+		var out := _b * s
+		for u in kit_rhythm(7.55, 38.0, [1, 1, 1, 1, 1, 1, 1]):
+			_rf_lancet(_w(u, v), out, 0.95, 6.15, 11.42)
+			for dx: float in [-0.73, 0.73]:
+				_rf_lancet(_w(u + dx, v), out, 0.45, 2.03, 3.81)
+		# Projecting feet, sloping weatherings and small points just above the eaves.
+		for i in 8:
+			var u := 7.55 + i * 4.35
+			var lower := _rect(u, s * 10.12, 0.44, 0.73)
+			var upper := _rect(u, s * 9.92, 0.33, 0.47)
+			_lbox(u, s * 10.12, 0.52, 0.8, foot, g + 1.26, PAL_GREY_STONE)
+			_prism(lower, g + 1.26, g + 7.1, PAL_CREAM_STONE, Color.TRANSPARENT)
+			_frustum(lower, g + 7.1, upper, g + 7.86, RF_WHITE)
+			_prism(upper, g + 7.86, g + 14.95, PAL_WHITE_STONE, RF_WHITE)
+			_pinnacle(u, s * 10.1, 0.49, g + 14.9, 1.36 if i < 7 else 2.35, RF_STONE)
+		# Taller entrance return with a little blind arcade along its parapet.
+		_rf_lancet(_w(4.28, v), out, 0.83, 5.95, 11.35)
+		_rf_lancet(_w(4.28, v), out, 0.5, 1.35, 3.65)
+		_lbox(4.2, v, 2.85, 0.35, g + 14.86, g + 16.38, RF_STONE, M_STONE, RF_SLATE)
+		for i in 6:
+			_lancet_panel(_w(2.15 + 0.82 * i, 9.95 * s), _a, out, 0.22, g + 15.24,
+					g + 15.78, PAL_GREY_STONE, 0.04, M_STONE)
+		_lbox(1.53, s * 9.52, 0.64, 0.69, foot, g + 16.58, PAL_WHITE_STONE)
+		_pinnacle(1.53, s * 9.52, 0.86, g + 16.55, 3.48, RF_WHITE)
+		# Front and rear shoulders of the gables.
+		_rf_lancet(_w(1.4, s * 6.5), -_a, 0.94, 6.1, 11.38)
+		for dv: float in [-0.73, 0.73]:
+			_rf_lancet(_w(1.4, s * (6.5 + dv)), -_a, 0.43, 2.15, 3.58)
+		for u: float in [1.4, 38.4]:
+			for i in 2:
+				_lancet_panel(_w(u, s * (5.9 + i * 1.32)), _b, -_a if u < 2 else _a,
+						0.23, g + 15.13, g + 16.68 - i * 0.83, PAL_GLASS_DARK, 0.06, M_STONE)
+		_rf_lancet(_w(38.4, s * 7.34), _a, 0.64, 7.3, 11.6)
+	var vent := _rf_point(38.46, 0, 20.05)
+	var normal := Vector3(_a.x, 0, _a.y)
+	_disc(vent, normal, 0.73, 12, RF_WHITE)
+	_disc(vent + normal * 0.04, normal, 0.49, 12, PAL_GLASS_DARK)
+
+
+## Local octagons present a flat facet to the avenue and one to each long wall.
+func _rf_octagon(u: float, r: float) -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for i in 8:
+		var angle := (i + 0.5) * PI / 4
+		ring.append(_w(u + r * cos(angle), r * sin(angle)))
+	return ring
+
+
+func _rf_apse(foot: float) -> void:
+	var g := _g
+	var ring := _rf_octagon(39.4, 5.5)
+	_prism(ring, foot, g + 15.7, PAL_CREAM_STONE, Color.TRANSPARENT)
+	kit_moulded_cornice_ring(ring, g + 13.0, 0.58, 0.38, PAL_GREY_STONE, RF_WHITE, RF_SLATE)
+	kit_ledge_ring(ring, g + 15.43, 0.27, RF_STONE, 0.17)
+	_pyramid(ring, g + 15.7, g + 18.6, RF_SLATE)
+	for i in 8:
+		var p := ring[i]
+		var q := ring[(i + 1) % 8]
+		var mid := (p + q) * 0.5
+		if _local(mid).x < 38.4:
+			continue
+		var out := _out(ring, p, q)
+		_rf_lancet(mid, out, 0.63, 6.65, 11.42)
+		_lancet_panel(mid, (q - p).normalized(), out, 0.25, g + 13.94, g + 14.74,
+				PAL_GLASS_DARK, 0.05, M_STONE)
+		if _local(p).x > 38.4:
+			var pier := _circle(p, 0.46, 4)
+			_prism(pier, foot, g + 12.4, PAL_WHITE_STONE, Color.TRANSPARENT)
+			_pyramid(pier, g + 12.4, g + 13.17, RF_STONE)
+	# One low roof around the projecting choir, with a separate gabled garden door.
+	_lbox(42.8, 0, 4.8, 9.3, foot, g + 4.6, PAL_CREAM_STONE)
+	_hip(42.8, 0, 4.8, 9.3, g + 4.6, 2.3, RF_SLATE.lightened(0.12))
+	_lbox(48.38, 0, 1.12, 2.66, foot, g + 4.52, PAL_CREAM_STONE)
+	_gable(49.5, 43.0, 0, 2.66, g + 4.52, 1.76, RF_WHITE, RF_SLATE)
+	_lancet_panel(_w(49.5, 0), _b, _a, 1.04, g, g + 2.54, RF_WHITE, 0.04, M_STONE)
+	_lancet_panel(_w(49.5, 0), _b, _a, 0.8, g, g + 2.48, PAL_OAK, 0.08, M_STONE)
+	var a := _a
+	var end := _w(47.6, 0)
+	kit_front(end, end - _b)
+	for s: float in [-1.0, 1.0]:
+		for u: float in [5.3, 6.75]:
+			kit_casement(s * u, g + 2.04, 1.6, 0.47, PAL_DARK_STEEL, PAL_GLASS_DARK, Bars.CROSS)
+		kit_shade(s * 6 - 3.2, s * 6 + 3.2, g + 4.6, 0.21, PAL_CREAM_STONE)
+	kit_front(RF_O, RF_O + a)
+
+
+func _rf_portal(foot: float) -> void:
+	var g := _g
+	var front := -_a
+	var n := Vector3(front.x, 0, front.y)
+	var side := Vector3(_b.x, 0, _b.y)
+	# The projecting centre carries the rose. The porch stands another metre forward.
+	var base := _rect(3.48, 0, 4.18, 3.91)
+	_prism(base, foot, g + 13.02, PAL_CREAM_STONE, RF_SLATE)
+	kit_moulded_cornice_ring(base, g + 12.23, 0.79, 0.31, PAL_GREY_STONE, RF_WHITE, RF_RIB)
+	_lbox(-1.13, 0, 0.57, 2.56, foot, g + 4.51, RF_STONE)
+	_gable(-1.7, -0.46, 0, 2.56, g + 4.51, 3.05, RF_WHITE, RF_SLATE)
+	for i in 3:
+		_lbox(-2.34 + i * 0.31, 0, 0.19, 2.14 - i * 0.09, foot, g + 0.16 + i * 0.16, PAL_GREY_GRANITE)
+	var at := _w(-1.7, 0)
+	_lancet_panel(at, _b, front, 2.11, g + 0.44, g + 3.14, PAL_WARM_GRANITE, 0.04, M_STONE)
+	_lancet_panel(at, _b, front, 1.9, g + 0.46, g + 3.12, RF_WHITE, 0.085, M_STONE)
+	_lancet_panel(at, _b, front, 1.61, g + 0.48, g + 3.08, PAL_IRON, 0.13, M_STONE)
+	_lancet_panel(at, _b, front, 1.4, g + 0.48, g + 3.02, PAL_OAK, 0.17, M_STONE)
+	_lbox(-1.86, 0, 0.065, 0.067, g + 0.48, g + 5.36, PAL_BRONZE)
+	for s: float in [-1.0, 1.0]:
+		_lbox(-1.93, s * 0.68, 0.03, 0.47, g + 0.83, g + 3.14, PAL_OAK.darkened(0.22))
+		_lbox(-1.53, s * 2.39, 0.47, 0.32, foot, g + 4.72, RF_WHITE)
+		_pinnacle(-1.53, s * 2.39, 0.47, g + 4.7, 2.15, RF_STONE)
+		_beam(_rf_point(-1.77 + 0.02 * s, s * 2.4, 4.68), _rf_point(-1.77 + 0.02 * s, 0, 7.54), 0.24, PAL_PALE_CONCRETE)
+		_lbox(-0.46, s * 3.66, 0.68, 0.46, foot, g + 11.93, PAL_WHITE_STONE)
+		_frustum(_rect(-0.46, s * 3.66, 0.68, 0.46), g + 11.93,
+				_rect(0.0, s * 3.2, 0.42, 0.34), g + 13.4, RF_STONE, RF_WHITE)
+	# Spokes and a small central boss against the dark rose.
+	var rose := _rf_point(-0.75, 0, 9.88)
+	_disc(rose, n, 2.1, 24, RF_WHITE)
+	_disc(rose + n * 0.045, n, 1.81, 24, PAL_GREY_STONE)
+	_disc(rose + n * 0.09, n, 1.62, 24, PAL_GLASS_DARK)
+	for i in 12:
+		var angle := TAU * i / 12
+		var ray := side * cos(angle) + Vector3.UP * sin(angle)
+		var across := n.cross(ray)
+		var hub := rose + n * 0.13
+		_quad(hub + ray * 0.33 - across * 0.045, hub + ray * 0.33 + across * 0.045,
+				hub + ray * 1.63 + across * 0.09, hub + ray * 1.63 - across * 0.09, n, RF_STONE)
+	_disc(rose + n * 0.17, n, 0.49, 12, RF_WHITE)
+	_disc(rose + n * 0.21, n, 0.32, 12, PAL_GLASS_NAVY)
+
+
+func _rf_shaft() -> void:
+	var g := _g
+	var u := RF_TOWER
+	var shaft := _rect(u, 0, 3.4, 3.4)
+	_prism(shaft, g + 12.9, g + 26, RF_STONE, PAL_ROOF_GREY)
+	_rf_lancet(_w(u - 3.4, 0), -_a, 1.23, 14.02, 17.42)
+	kit_moulded_cornice_ring(shaft, g + 20.22, 0.6, 0.26, PAL_GREY_STONE, RF_WHITE, RF_RIB)
+	kit_moulded_cornice_ring(shaft, g + 25.2, 0.76, 0.32, PAL_GREY_STONE, RF_WHITE, RF_RIB)
+	for s: float in [-1.0, 1.0]:
+		for t: float in [-1.0, 1.0]:
+			var x := u + 3.12 * s
+			var v := 3.12 * t
+			_lbox(x, v, 0.47, 0.47, g + 12.98, g + 25.2, RF_WHITE)
+			_lbox(x, v, 0.57, 0.57, g + 25.17, g + 26.42, RF_STONE)
+			_pinnacle(x, v, 0.86, g + 26.4, 6.35, RF_WHITE)
+			_pinnacle(x - s * 0.98, v, 0.42, g + 25.94, 3.45, RF_STONE)
+			_pinnacle(x, v - t * 0.98, 0.42, g + 25.94, 3.45, RF_STONE)
+	for out: Vector2 in [_a, -_a, _b, -_b]:
+		var along := Vector2(-out.y, out.x)
+		var centre := _w(u, 0) + out * 3.4
+		_dial(centre, g + 23.58, out, 1.18)
+		# The three dark slots below each clock sit just clear of the nave ridge.
+		for i in 3:
+			_lancet_panel(centre + along * (i - 1) * 0.61, along, out, 0.17,
+					g + 21.14, g + 21.79, PAL_GREY_GRANITE, 0.055, M_STONE)
+
+
+func _rf_lantern() -> void:
+	var g := _g
+	var drum := _rf_octagon(RF_TOWER, 3.25)
+	_prism(drum, g + 26, g + 37.6, RF_STONE, PAL_ROOF_GREY)
+	kit_moulded_cornice_ring(drum, g + 26.27, 0.65, 0.28, PAL_GREY_STONE, RF_WHITE, RF_RIB)
+	kit_moulded_cornice_ring(drum, g + 36.96, 0.64, 0.23, PAL_PALE_CONCRETE, RF_WHITE, RF_RIB)
+	for i in 8:
+		var p := drum[i]
+		var q := drum[(i + 1) % 8]
+		var at := (p + q) * 0.5
+		var along := (q - p).normalized()
+		var out := _out(drum, p, q)
+		_lancet_panel(at, along, out, 1.03, g + 27.43, g + 34.37, RF_WHITE, 0.04, M_STONE)
+		_lancet_panel(at, along, out, 0.79, g + 27.66, g + 34.32, PAL_DARK_STEEL, 0.08, M_STONE)
+		for j in 9:
+			var y := g + 28.0 + 0.72 * j
+			var louvre := at + out * 0.12
+			_wall(louvre - along * 0.76, louvre + along * 0.76, y, y + 0.16, out, PAL_GREY_STONE)
+		var local := _local(p)
+		_lbox(local.x, local.y, 0.21, 0.21, g + 26.02, g + 37.5, RF_WHITE)
+		_pinnacle(local.x, local.y, 0.38, g + 37.46, 2.68, RF_RIB)
+		# Paired rakes mark the transition from the lantern to the open ironwork.
+		for end: Vector2 in [p, q]:
+			# Clear of the lancet and the corner post, and one rake in front of the other where they cross.
+			var proud := out * (0.07 if end == p else 0.11)
+			var foot := end.lerp(at, 0.2) + proud
+			_beam(Vector3(foot.x, g + 34.75, foot.y), Vector3(at.x + proud.x, g + 37.32, at.y + proud.y), 0.22, RF_WHITE)
+
+
+## The only solid above the lantern is the terminal. The eight rails taper through
+## the intersections of the ties and X braces. Their centres keep the same slope.
+func _rf_lattice() -> void:
+	var g := _g
+	var heights := [37.5, 41.7, 45.5, 48.9, 52.0, 54.7, 57.1]
+	var bottom := _rf_octagon(RF_TOWER, 3.05)
+	var top := _rf_octagon(RF_TOWER, 0.46)
+	for i in 8:
+		var lo := _local(bottom[i])
+		var hi := _local(top[i])
+		_frustum(_rect(lo.x, lo.y, 0.19, 0.19), g + 37.5,
+				_rect(hi.x, hi.y, 0.068, 0.068), g + 57.1, RF_WHITE)
+		var j := (i + 1) % 8
+		for k in range(1, heights.size()):
+			var h0: float = heights[k - 1]
+			var h1: float = heights[k]
+			var t0 := inverse_lerp(37.5, 57.1, h0)
+			var t1 := inverse_lerp(37.5, 57.1, h1)
+			var a := bottom[i].lerp(top[i], t0)
+			var b := bottom[j].lerp(top[j], t0)
+			var c := bottom[j].lerp(top[j], t1)
+			var d := bottom[i].lerp(top[i], t1)
+			var pa := Vector3(a.x, g + h0, a.y)
+			var pb := Vector3(b.x, g + h0, b.y)
+			var pc := Vector3(c.x, g + h1, c.y)
+			var pd := Vector3(d.x, g + h1, d.y)
+			var gauge := lerpf(0.2, 0.072, t1)
+			_beam(pd, pc, gauge, RF_RIB)
+			_beam(pa, pc, gauge, RF_STONE)
+			_beam(pb, pd, gauge * 0.88, RF_RIB)
+	_frustum(_rf_octagon(RF_TOWER, 0.62), g + 56.96, _rf_octagon(RF_TOWER, 0.14),
+			g + 60.0, RF_RIB, RF_WHITE)
+	_kap_cross(RF_TOWER, 0, g + 59.94, 2.06)
 
 
 ## The church of the Nativity of the Virgin Mary on Leszno (Kościół Narodzenia NMP, al.
