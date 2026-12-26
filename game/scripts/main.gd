@@ -1615,7 +1615,7 @@ func _build_world() -> void:
 	money_pop = MoneyPop.new()
 	money_pop.anchor = func() -> Vector3: return _vehicle_position()
 	world.add_child(money_pop)
-	car.impact.connect(_on_car_impact)
+	car.collision_feedback.connect(_on_collision_feedback)
 	car.scraped.connect(func(at: Vector3, normal: Vector3, speed: float) -> void:
 		crash_fx.scrape(at, normal, car.vel, speed, car.global_position.y))
 
@@ -2178,7 +2178,6 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
 	sfx.setup(data)
-	car.impact.connect(sfx.impact)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)
@@ -5644,13 +5643,13 @@ func _water_frame(dt: float) -> void:
 		_last_dry_yaw = car.rotation.y
 
 
-## v1.0 juice: the car hit something (car.impact): sparks and dust at the contact; a car, a
-## tram or a guard rail is metal (more sparks, less dust).
-func _on_car_impact(collider: Object, speed: float) -> void:
-	var metal := collider is AnimatableBody3D or (sfx != null and sfx.near_rail(car.hit_point))
+## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
+func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
 	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
-	crash_fx.crash(car.hit_point, car.hit_normal, car.vel, speed, car.global_position.y, metal)
-	print("crash fx: %s hit at %d km/h, %d sparks so far, frame %d" % ["metal" if metal else "solid", roundi(speed * 3.6), crash_fx.sparks_thrown, frame])
+	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
+	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
+	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))
+	crash_fx.start_impact(tier, normal)
 
 
 ## Loop 10a: the car rolled into the water (car.splashed): the splash, its sound and a buzz,
@@ -7108,6 +7107,7 @@ func _update_camera(dt: float) -> void:
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
+		if crash_fx != null and not flying and (boat_race == null or not boat_race.boating()): crash_fx.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and lens:

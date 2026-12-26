@@ -141,12 +141,15 @@ func _check_multiple_contacts() -> void:
 	var pressure: Dictionary[Object, float] = {}
 	var bumps: Array[Object] = []
 	var impacts: Array[Object] = []
+	var feedback: Array[Object] = []
 	car.bump_pressure.connect(func(body: Object, closing: float) -> void:
 		if pressure.has(body):
 			_problems.append("C05: duplicate pressure for one collider in the same step")
 		pressure[body] = closing)
 	car.bumped.connect(func(body: Object, _closing: float) -> void: bumps.append(body))
 	car.impact.connect(func(body: Object, _closing: float) -> void: impacts.append(body))
+	car.collision_feedback.connect(func(body: Object, _tier: CollideRules.Feedback, _point: Vector3,
+			_normal: Vector3, _incoming: Vector3) -> void: feedback.append(body))
 	await physics_frame
 	car.vel = Vector3(8.0, 0.0, -12.0)
 	car._step(1.0 / 60.0)
@@ -155,6 +158,8 @@ func _check_multiple_contacts() -> void:
 				pressure.size(), bumps.size(), impacts.size()])
 	else:
 		print("  C05: two movers in one tick, closing %.2f / %.2f m/s, strongest side" % [pressure[front], pressure[side]])
+	if feedback != [side]:
+		_problems.append("C05: simultaneous episodes should play one burst for the strongest hit, got %d" % feedback.size())
 	world.free()
 	_measuring_contacts = false
 
