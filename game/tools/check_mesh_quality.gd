@@ -845,7 +845,7 @@ const BUDGET := {
 	# Wola's 19. Dzielnica (F's photos, 2026-11-07): the drug works' building site (four concrete
 	# frames, cores, three cranes, the yard), the Kolejowa estate's 58 mapped parts, Asbud's towers.
 	"noho": 6600,
-	"noho_strip": 6500,
+	"noho_strip": 8200,
 	"noho_office": 520,
 	"d19": 33000,
 	# wola_d19_east

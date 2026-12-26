@@ -261,7 +261,7 @@ func _h06_face(u0: float, u1: float, y: float, floors: int, _wall: Color) -> voi
 			var u := u0 + 0.4 + bay * (k + 0.5)
 			var door := n > 1 and (k + row) % 3 == 0
 			var half := bay * (0.36 if door else 0.27)
-			_dw_window(u, at + (0.25 if door else 0.85), at + 2.75, half, H06_WHITE, at)
+			kit_casement(u, at + (0.25 if door else 0.85), at + 2.75 - (at + (0.25 if door else 0.85)), half, H06_WHITE, DW_GLASS, Bars.NONE, false)
 			if door:
 				kit_balcony_run(u - bay * 0.5, u + bay * 0.5, at + 0.16, Rail.SOLID, H06_WHITE, H06_WHITE, 1.05)
 
@@ -286,17 +286,12 @@ func _dw_jumping(u0: float, u1: float, y: float, floors: int, wall: Color, panel
 			var u := u0 + 0.4 + bay * (k + 0.5) + shift
 			var kind := (k * 3 + row * 2 + phase + k / 4) % 5
 			var half := bay * (0.32 if kind == 0 else 0.22)
-			_dw_window(u, at + 0.55, at + 2.75, half, wall.darkened(0.55), at)
+			kit_casement(u, at + 0.55, 2.2, half, wall.darkened(0.55), DW_GLASS, Bars.NONE, false)
 			if kind in [1, 3] and n > 1:
 				var side := 1.0 if kind == 1 else -1.0
 				var mid := u + side * (half + bay * 0.12)
 				_kquad(mid - bay * 0.09, mid + bay * 0.09, at + 0.5, at + 2.8, _face + 0.13, panel)
 		_kquad(u0 + 0.02, u1 - 0.02, at - 0.03, at + 0.10, _face + 0.025, wall.darkened(0.16))
-
-
-func _dw_window(u: float, y0: float, y1: float, half: float, frame: Color, storey: float) -> void:
-	_kquad(u - half - 0.09, u + half + 0.09, y0 - 0.09, y1 + 0.09, _face + 0.055, frame)
-	_kquad(u - half, u + half, y0, y1, _face + 0.09, DW_GLASS, _lit_flat(u, storey + 1.0))
 
 
 ## The quarter by the two Towarowa Towers: the office block on Kasprzaka in a white frame, three cream

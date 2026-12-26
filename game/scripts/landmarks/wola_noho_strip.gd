@@ -1,30 +1,38 @@
 extends "res://scripts/landmarks/shared.gd"
-## Between the 19. Dzielnica estate and the NOHO building site: the two finished stepped houses in
+## Between the 19. Dzielnica estate and the NOHO building site: the three finished stepped houses in
 ## the strip south of the site (open courts to the south, terraces stepping back on the upper
 ## storeys), and the old works office in the site's north-west corner. The 3D view gives the shapes;
 ## see docs/landmarks/specs/noho_strip.md.
 
-const NS_AXIS := Vector2(0.942, -0.335)
 const NS_BASE := 4.3
 const NS_FLOOR := 3.3
 ## Storeys over the ground floor, and how many of them stand on the full outline.
 const NS_FLOORS := 8
 const NS_FULL := 3
-## How far each upper storey steps back: on the street sides and the wings' ends, and in the court.
+## How far an upper storey steps back on the street sides and the wings' ends.
 const NS_STEP := 1.75
-const NS_COURT_STEP := 0.45
 const NS_RIM := Color("#e2dfd6")
 const NS_DECK := Color("#a8a295")
 const NS_PLANT := Color("#b4b8b8")
 const NS_DARK := Color("#33383c")
 const NS_RAIL := Color("#90a6ac")
-## The houses: [north-west corner, width, west wing, east wing (depth from the north side), wall, glass].
-## A wing is [width, depth]; the north wing is NS_NORTH deep.
-const NS_NORTH := 23.5
+## The houses, none of them in the map yet: [outline, wall, glass]. Eight corners each, read off the
+## view from above (its lean taken out with the estate's mapped houses): the straight north side
+## first, then down the east wing, round the court and up the west side.
 const NS_HOUSES := [
-	[Vector2(-2990.0, 700.0), 72.8, [17.0, 39.8], [18.0, 38.6], Color("#8a857b"), Color("#5b6f76")],
-	[Vector2(-2894.0, 666.0), 74.3, [17.0, 42.0], [18.5, 45.0], Color("#4c5257"), Color("#465b66")],
+	[[Vector2(-2980.0, 703.7), Vector2(-2915.5, 681.0), Vector2(-2904.0, 715.0), Vector2(-2919.8, 720.6),
+			Vector2(-2924.6, 706.9), Vector2(-2956.4, 718.1), Vector2(-2951.4, 732.2), Vector2(-2969.0, 738.4)],
+			Color("#8a857b"), Color("#5b6f76")],
+	[[Vector2(-2891.5, 672.0), Vector2(-2823.5, 648.8), Vector2(-2812.6, 683.0), Vector2(-2829.3, 688.7),
+			Vector2(-2834.0, 675.0), Vector2(-2866.5, 686.2), Vector2(-2861.8, 698.0), Vector2(-2880.5, 704.5)],
+			Color("#4c5257"), Color("#465b66")],
+	[[Vector2(-3046.0, 750.4), Vector2(-3005.4, 720.9), Vector2(-2983.5, 734.7), Vector2(-2997.0, 746.7),
+			Vector2(-3004.0, 738.0), Vector2(-3022.2, 751.2), Vector2(-3023.4, 764.7), Vector2(-3042.5, 775.0)],
+			Color("#7d7a74"), Color("#566a72")],
 ]
+## How far each side of a house steps back per storey, in the corners' order: the north side stands
+## straight, the court's three sides give a little.
+const NS_STEPS := [0.0, 1.0, 1.0, 0.27, 0.27, 0.27, 1.0, 1.0]
 const NS_OFFICE_AT := Vector2(-3076.0, 602.0)
 const NS_OFFICE_WALL := Color("#dedbd0")
 const NS_OFFICE_GABLE := Color("#c9c2b2")
@@ -50,21 +58,23 @@ func _find_wola_noho_strip() -> void:
 		sites[-1]["builder"] = &"_build_noho_office"
 
 
-## The outline of a house with its upper storeys stepped back `steps` times. The north side stays put.
+## The outline of a house with its upper storeys stepped back `steps` times: every side moves in by
+## its own share, the corners are where the moved sides meet.
 func _ns_ring(house: Array, steps: int) -> PackedVector2Array:
-	var out := NS_STEP * steps
-	var court := NS_COURT_STEP * steps
-	var w: float = house[1]
-	var west: Array = house[2]
-	var east: Array = house[3]
-	var x := NS_AXIS.normalized()
-	var y := Vector2(-x.y, x.x)
-	var ring := PackedVector2Array()
-	for q: Vector2 in [Vector2(out, 0.0), Vector2(w - out, 0.0), Vector2(w - out, east[1] - out),
-			Vector2(w - east[0] + court, east[1] - out), Vector2(w - east[0] + court, NS_NORTH - court),
-			Vector2(west[0] - court, NS_NORTH - court), Vector2(west[0] - court, west[1] - out), Vector2(out, west[1] - out)]:
-		ring.append((house[0] as Vector2) + x * q.x + y * q.y)
-	return ring
+	var ring := PackedVector2Array(house[0] as Array)
+	if steps == 0:
+		return ring
+	var n := ring.size()
+	var moved := PackedVector2Array()
+	for i in n:
+		var before := ring[(i + n - 1) % n]
+		var at := ring[i]
+		var after := ring[(i + 1) % n]
+		var p := before - _out(ring, before, at) * NS_STEP * steps * float(NS_STEPS[(i + n - 1) % n])
+		var q := at - _out(ring, at, after) * NS_STEP * steps * float(NS_STEPS[i])
+		var corner: Variant = Geometry2D.line_intersects_line(p, at - before, q, after - at)
+		moved.append(corner if corner != null else q)
+	return moved
 
 
 func _build_noho_strip(_site: Dictionary) -> void:
@@ -73,8 +83,8 @@ func _build_noho_strip(_site: Dictionary) -> void:
 
 
 func _ns_house(house: Array) -> void:
-	var wall: Color = house[4]
-	var glass: Color = house[5]
+	var wall: Color = house[1]
+	var glass: Color = house[2]
 	var foot := kit_ccw(_ns_ring(house, 0))
 	_g = _ground_under(foot)
 	_mode = M_STONE
@@ -107,7 +117,7 @@ func _ns_house(house: Array) -> void:
 	_mode = M_STONE
 	_cap(crown, top, NS_DECK)
 	kit_roof_parapet_ring(crown, top - 0.05, top + 0.6, NS_RIM, NS_RIM.lightened(0.2), 0.3)
-	_ns_plant(house, top)
+	_ns_plant(crown, top)
 
 
 ## One storey: a band of glass in dark panes round the whole house, and under it a pale slab edge.
@@ -153,25 +163,29 @@ func _ns_north(ring: PackedVector2Array) -> int:
 	return best
 
 
-## The roof is packed: air handlers, ducts and screens in rows along each wing.
-func _ns_plant(house: Array, y: float) -> void:
-	var inset := NS_STEP * (NS_FLOORS - NS_FULL)
-	_o = house[0]
-	_a = NS_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)
+## The roof is packed: air handlers, ducts and screens in rows, wherever one stands clear of the edge.
+func _ns_plant(ring: PackedVector2Array, y: float) -> void:
+	var north := _ns_north(ring)
+	kit_front(ring[north], ring[(north + 1) % ring.size()])
 	_mode = M_STONE
-	var w: float = house[1]
-	var bars: Array[Rect2] = [Rect2(inset + 1.2, 1.4, w - inset * 2.0 - 2.4, NS_NORTH - 5.4)]
-	for bar in bars:
-		for i in floori(bar.size.x / 5.4):
-			for j in floori(bar.size.y / 4.3):
-				var kind := (i * 5 + j * 7 + i * j) % 7
-				if kind == 6:
-					continue
-				var half: Vector2 = [Vector2(2.2, 1.0), Vector2(0.8, 1.5), Vector2(2.4, 0.45), Vector2(1.2, 1.2), Vector2(1.9, 1.6), Vector2(0.6, 0.6)][kind]
-				var tall: float = [1.3, 1.0, 0.5, 0.8, 1.9, 1.5][kind]
-				_lbox(bar.position.x + 5.4 * i + 2.7, bar.position.y + 4.3 * j + 2.1, half.x, half.y, y, y + tall,
-						NS_PLANT.darkened(0.08 * (kind % 3)))
+	var room := _largest(Geometry2D.offset_polygon(ring, -0.9, Geometry2D.JOIN_MITER))
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in ring:
+		lo = lo.min(_local(q))
+		hi = hi.max(_local(q))
+	for i in floori((hi.x - lo.x) / 5.2):
+		for j in floori((hi.y - lo.y) / 4.2):
+			var kind := (i * 5 + j * 7 + i * j) % 7
+			if kind == 6:
+				continue
+			var half: Vector2 = [Vector2(2.1, 1.0), Vector2(0.8, 1.5), Vector2(2.2, 0.45), Vector2(1.2, 1.2), Vector2(1.9, 1.5), Vector2(0.6, 0.6)][kind]
+			var c := lo + Vector2(5.2 * i + 2.8, 4.2 * j + 2.4)
+			var fits := true
+			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				fits = fits and Geometry2D.is_point_in_polygon(_wl(c + half * s), room)
+			if fits:
+				_lbox(c.x, c.y, half.x, half.y, y, y + [1.3, 1.0, 0.5, 0.8, 1.9, 1.5][kind], NS_PLANT.darkened(0.08 * (kind % 3)))
 
 
 ## The works' old office: four tall storeys, white, with rows of wide windows and a bare gable.
