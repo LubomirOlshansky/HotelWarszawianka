@@ -250,6 +250,19 @@ def lod2_cells(x0: float, z0: float, x1: float, z1: float) -> tuple:
     return massing_parts.roof_grid(x0, z0, x1, z1)
 
 
+TERRAIN = None   # read once, by terrain_at
+
+
+def terrain_at(x: float, z: float) -> float:
+    """The ground's height at a point (game/map/terrain.json, as reel_frame.py reads it)."""
+    global TERRAIN
+    if TERRAIN is None:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import reel_frame   # noqa: E402 (tools/ is not a package)
+        TERRAIN = reel_frame.Terrain(json.loads((ROOT / "game" / "map" / "terrain.json").read_text()))
+    return TERRAIN.at(x, z)
+
+
 def inside(pts: list, x: float, z: float) -> bool:
     hit = False
     for i in range(len(pts)):
@@ -319,6 +332,11 @@ def cmd_roofs(args: dict) -> int:
             if len(cells) < 10:
                 continue   # no LoD2 here: the map's height stands, flat
             ground = min((low[c] for c in cells if c in low), default=min(top[c] for c in cells))
+            # A LoD2 house between two others can have no wall down to the street: its lowest point is then
+            # its eave, and the roof read as 4 m tall (Nowy Świat 143 and 218, 2026-12-26). The terrain settles it.
+            soil = terrain_at(sum(xs) / len(xs), sum(zs) / len(zs))
+            if ground - soil > 3.0:
+                ground = soil
             heights = sorted(top[c] - ground for c in cells)
             ridge = heights[int(0.97 * (len(heights) - 1))]
             edge_cells = [top[c] - ground for c in cells

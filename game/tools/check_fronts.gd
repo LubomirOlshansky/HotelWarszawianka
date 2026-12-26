@@ -61,13 +61,14 @@ func _initialize() -> void:
 		var key: String = s["key"]
 		if not s.has("street_front"):
 			continue
-		if (only != "" and key != only) or (only_set != "" and not key.begins_with(only_set)):
+		var id: String = s.get("sf_id", key)   # a house with a card keeps its landmark key
+		if (only != "" and only not in [key, id]) or (only_set != "" and not id.begins_with(only_set)):
 			continue
 		var rec := MeshProbe.Recorder.new()
 		marks.build(rec, Rect2(), key)
 		houses += 1
-		_judge(marks, key, s, rec, probe.examine(key, rec))
-		_cover(marks, key, s, data["buildings"])
+		_judge(marks, id, s, rec, probe.examine(key, rec))
+		_cover(marks, id, s, data["buildings"])
 	if only == "" and only_set == "":
 		_selftest(marks)
 	map.free()

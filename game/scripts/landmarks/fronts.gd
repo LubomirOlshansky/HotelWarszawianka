@@ -217,9 +217,14 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 	var list = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS_DIR + "/index.json"))
 	if not list is Array:
 		return
+	var built := {}   # blocks a street set builds whole (a house's `blocks`)
+	for doc: Dictionary in _sf_docs():
+		for house: Dictionary in doc.get("houses", []):
+			for id: String in house.get("blocks", []):
+				built[id] = true
 	for d: Dictionary in list:
 		var q := _pts(d["outline"])
-		if q.size() < 3:
+		if q.size() < 3 or built.has(str(d["id"])):
 			continue
 		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
 				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] \
@@ -1460,23 +1465,34 @@ func _build_photo_fronts(site: Dictionary) -> void:
 ## by `_mf_site` (common.gd) from its own `look`: the mapped parts it covers (outline `p`, height
 ## `h`, foot `mh`, copied from the map when the set was read, so both city paths find them without
 ## the map's building list), and the look's colours as "#rrggbb", `rail` and `bars` as the kit's
-## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card).
+## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card), unless `card` names the
+## landmark whose site it builds. `blocks` lists the street blocks (street_blocks) it takes the place of.
 const SF_DIR := "res://data/street_fronts"
 
 
-func _find_street_fronts() -> void:
+## The street sets, read once: `_find_blocks` needs the kit houses they replace before the houses are placed.
+var _sf_read: Array = []
+
+
+func _sf_docs() -> Array:
 	var dir := DirAccess.open(SF_DIR)
-	if dir == null:
-		return
+	if dir == null or not _sf_read.is_empty():
+		return _sf_read
 	var files := dir.get_files()
 	files.sort()   # the site order must not depend on the file system
 	for file: String in files:
 		if not file.ends_with(".json"):
 			continue
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SF_DIR + "/" + file))
-		if not doc is Dictionary:
+		if doc is Dictionary:
+			_sf_read.append(doc)
+		else:
 			push_error("street fronts: %s does not parse" % file)
-			continue
+	return _sf_read
+
+
+func _find_street_fronts() -> void:
+	for doc: Dictionary in _sf_docs():
 		for house: Dictionary in doc.get("houses", []):
 			var key := "sf_" + str(house["id"])
 			var zone: Array = []
@@ -1502,14 +1518,25 @@ func _find_street_fronts() -> void:
 			for at: Array in house.get("probes", []):
 				probes.append(_circle(Vector2(at[0], at[1]), 0.65, 4))
 			zone.append_array(probes)
-			_add_site(key, zone)
-			if not sites.is_empty() and sites[-1]["key"] == key:
-				sites[-1]["parts"] = parts
-				sites[-1]["look"] = _sf_look(house["look"])
-				sites[-1]["quiet"] = true
-				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
-				sites[-1]["budget"] = int(house.get("budget", 0))
-				sites[-1]["shape"] = str(house.get("shape", ""))
+			var site: Dictionary = {}
+			if house.has("card"):   # a landmark with a card (SKINS `model`): its site is there already
+				for s: Dictionary in sites:
+					if s["key"] == house["card"]:
+						site = s
+						(site["zone"] as Array).append_array(probes)
+						break
+			else:
+				_add_site(key, zone)
+				if not sites.is_empty() and sites[-1]["key"] == key:
+					site = sites[-1]
+					site["quiet"] = true
+			if not site.is_empty():
+				site["sf_id"] = key
+				site["parts"] = parts
+				site["look"] = _sf_look(house["look"])
+				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
+				site["budget"] = int(house.get("budget", 0))
+				site["shape"] = str(house.get("shape", ""))
 
 
 ## A look as the JSON writes it, in the types `_mf_site` reads.
