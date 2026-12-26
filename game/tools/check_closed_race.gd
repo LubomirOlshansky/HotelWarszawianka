@@ -40,6 +40,8 @@ extends SceneTree
 const EyeView := preload("res://scripts/eye_view.gd")
 const StreetLevel := preload("res://scripts/street_level.gd")
 const CourseScene := preload("res://scripts/closed_course_scene.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const FineParts := preload("res://scripts/fine_parts.gd")
 const RaceThings := preload("res://scripts/race_things.gd")
 const ShowCars := preload("res://scripts/show_cars.gd")
 const Barrier := preload("res://scripts/course_rail.gd")
@@ -605,6 +607,28 @@ class TreeScene extends "res://scripts/closed_course_scene.gd":
 		trees[i] = at
 
 
+## C3b, the graphics level: the set's thin parts are pieces of their own, without shadows and
+## drawn only as near as `lens_fine` says; no level draws anything of the set nearer than the level below it, and the set follows a step of Auto's.
+func _detail(c: ClosedCourse, scene: CourseScene) -> void:
+	_expect(not scene._fine.is_empty(), "C3b %s: the set has no thin parts of its own" % c.id)
+	_expect(scene._unmade.is_empty() and FineParts.tools.is_empty(), "C3b %s: the set's building was not closed" % c.id)
+	for n in scene._fine:
+		_expect(n.mesh != null and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "C3b %s: a thin part casts a shadow or has no mesh" % c.id)
+	var was := Tiers.level
+	var last: Dictionary[String, float] = {}
+	for level in Tiers.QUALITY.size():
+		Tiers.level = level
+		scene._process(0.0)
+		for key: String in ["lens_fine", "lens_street", "lens_people", "lens_parked"]:
+			_expect(CourseScene.reach(key) >= float(last.get(key, 1.0)), "C3b: %s reaches less at %s than one level down" % [key, Tiers.QUALITY[level]["name"]])
+			last[key] = CourseScene.reach(key)
+		for n in scene._fine:
+			_expect(n.visibility_range_end > last["lens_fine"] and n.visibility_range_end < last["lens_fine"] + FineParts.CELL * 2.0,
+					"C3b %s: a thin part is drawn to %.0f m at %s" % [c.id, n.visibility_range_end, Tiers.QUALITY[level]["name"]])
+	Tiers.level = was
+	scene._process(0.0)
+
+
 ## C3b, the town's trees: with the race on, a crown beside the course is scaled to nothing and one far away is
 ## left; off again, both are as before.
 func _trees(c: ClosedCourse) -> void:
@@ -619,7 +643,7 @@ func _trees(c: ClosedCourse) -> void:
 	for n: Node in [map, solids, scene]:
 		root.add_child(n)
 	scene.build(c, map, Models.material(), solids)
-	# From above the lens is farther than STREET_SEEN: a run it doesn't draw is a wall nobody sees.
+	# From above the lens is farther than the graphics level's reach: a run it doesn't draw is a wall nobody sees.
 	for above: bool in [true, false]:
 		scene.seen_from(above)
 		for tree in scene._crowns:
@@ -627,6 +651,7 @@ func _trees(c: ClosedCourse) -> void:
 		for run in scene._runs:
 			_expect((run.visibility_range_end == 0.0) == above, "C3b %s: the street seen %s is drawn to %.0f m" % [c.id, "from above" if above else "from behind",
 					run.visibility_range_end])
+	_detail(c, scene)
 	var near := c.rail_left[0]
 	var far := near
 	for p: Vector2 in c.rail_left:

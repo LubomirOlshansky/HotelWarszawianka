@@ -8,6 +8,7 @@ extends RefCounted
 
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const FineParts := preload("res://scripts/fine_parts.gd")
 
 const FIXED := Models.FIXED
 const PAINT := Models.PAINT
@@ -39,12 +40,18 @@ static func obox(st: SurfaceTool, centre: Vector3, basis: Basis, size: Vector3, 
 	var h := size * 0.5
 	st.set_color(colour)
 	st.set_uv(Vector2(part, 0.0))
+	var fine: SurfaceTool = null  # a race set's thin faces (fine_parts.gd)
+	if size[size.min_axis_index()] < FineParts.THIN and FineParts.splits(st):
+		fine = FineParts.cell(centre)
+		fine.set_color(colour)
+		fine.set_uv(Vector2(part, 0.0))
 	for axis in 3:
+		var into := fine if fine != null and minf(size[(axis + 1) % 3], size[(axis + 2) % 3]) < FineParts.THIN else st
 		for sgn in [-1.0, 1.0]:
 			var n: Vector3 = basis[axis] * sgn
 			var u: Vector3 = basis[(axis + 1) % 3] * h[(axis + 1) % 3]
 			var v: Vector3 = basis[(axis + 2) % 3] * h[(axis + 2) % 3]
-			Models.box_face(st, centre + n * h[axis], u, v, n)
+			Models.box_face(into, centre + n * h[axis], u, v, n)
 
 
 ## A box from a to b (its long axis), `w` wide and `t` thick; `side` sets which

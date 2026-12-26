@@ -28,6 +28,8 @@ const RaceThings := preload("res://scripts/race_things.gd")
 const Barrier := preload("res://scripts/course_rail.gd")
 const Cars := preload("res://scripts/show_cars.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const FineParts := preload("res://scripts/fine_parts.gd")
 
 ## The solid class of its colliders (data/object_palette.json: a guard rail on the ground, hard).
 const SOLID := &"guard_ground"
@@ -91,9 +93,6 @@ const START_FOOT := 1.9
 
 ## The street level's stands go in lots of this many metres of the lap.
 const STREET_RUN := 125.0
-## Metres from the lens to the nearest end of a run beyond which the street level is not drawn: down a straight a front is a
-## few pixels wide there.
-const STREET_SEEN := 190.0
 ## The stands (street_parts.gd) whose leaves hang over the lane.
 const OVER_ROAD: Array[String] = ["archtree", "oldplane"]
 
@@ -146,7 +145,15 @@ var _body: StaticBody3D
 var _walls: StaticBody3D
 var _static: MeshInstance3D
 var _high: MultiMeshInstance3D
-## The street level's runs, each drawn within STREET_SEEN from behind the car.
+## The set's thin parts, in squares (fine_parts.gd).
+var _fine: Array[MeshInstance3D] = []
+## While the set is built: its pieces, each with the tool its mesh is still to be made from.
+var _unmade: Dictionary[MeshInstance3D, SurfaceTool] = {}
+var _building := false
+## The camera the set is drawn for, and the graphics level its reaches were taken from.
+var _above := false
+var _tier := -1
+## The street level's runs, each drawn as far as `lens_street` says from behind the car.
 var _runs: Array[MeshInstance3D] = []
 ## The crowns that reach over the road, apart from the runs: from above they would hide the car.
 var _crowns: Array[MeshInstance3D] = []
@@ -179,6 +186,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 	_walls.name = "ClosedCourseWalls"
 	_walls.set_meta(&"solid", &"building")
 	solids.add_child(_walls)
+	_begin_set()
 	var st := _begin()
 	var railed: bool = not course.rail_left.is_empty()
 	var street := StreetLevel.read(course.id)
@@ -221,6 +229,10 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D, 
 		finished = Vector2(data["finished"][0], data["finished"][1])
 	if dressed:
 		_street_level(data, material)
+	_finish_set(material)
+	if things != null:
+		things.build(data["loose"], _course, _ground_of())
+	seen_from(false)
 	show_course(false)
 
 
@@ -255,6 +267,8 @@ func _by_course(p: Vector2) -> bool:
 
 
 func _process(dt: float) -> void:
+	if _tier != Tiers.level:
+		seen_from(_above)  # Auto took a step, or the player picked another level
 	_poll_trees(dt)
 
 
@@ -387,7 +401,7 @@ func _put_tree(mm: MultiMesh, i: int, at: Transform3D) -> void:
 func _street_level(data: Dictionary, material: Material) -> void:
 	if data.is_empty():
 		return
-	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
+	var ground := _ground_of()
 	var rows: Dictionary[int, SurfaceTool] = {}
 	var crowns: Dictionary[int, SurfaceTool] = {}
 	for row: Dictionary in data["houses"]:
@@ -407,20 +421,54 @@ func _street_level(data: Dictionary, material: Material) -> void:
 		_runs.append(_piece(self, rows[k], material, "Street"))
 	for k: int in crowns:
 		_crowns.append(_piece(self, crowns[k], material, "Crowns"))
-	seen_from(false)
 	things = RaceThings.new()
 	things.name = "RaceThings"
 	add_child(things)
-	things.build(data["loose"], _course, ground)
 
 
-## The street level is drawn as far as the camera in use needs: the city's own stands farther above than STREET_SEEN, and what is
-## not drawn is still solid.
+## The road's height at a place on the map (x, z), for what stands along the course.
+func _ground_of() -> Callable:
+	return func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
+
+
+## A set is built: its pieces are kept till `_finish_set`, so that they can share their corners all at once.
+func _begin_set() -> void:
+	_building = true
+	FineParts.begin()
+
+
+## The thin parts as pieces of their own, and every piece's mesh made. A thin part's shadow is thinner than the shadow map can
+## draw, so none of them casts one.
+func _finish_set(material: Material) -> void:
+	for st in FineParts.end():
+		var n := _piece(self, st, material, "Fine")
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fine.append(n)
+	_building = false
+	var tools: Array[SurfaceTool] = []
+	tools.assign(_unmade.values())
+	FineParts.share_corners(tools)
+	for n: MeshInstance3D in _unmade:
+		n.mesh = _unmade[n].commit()
+	_unmade.clear()
+
+
+## How far (m) the graphics level in use draws a part of the set, from behind the car (tiers.gd `lens_...`).
+static func reach(key: String) -> float:
+	return float(Tiers.value(Tiers.level, key))
+
+
+## The set is drawn as far as the camera in use needs and the graphics level gives: the city's own stands farther above than
+## any of these, and what is not drawn is still solid.
 func seen_from(above: bool) -> void:
+	_above = above
+	_tier = Tiers.level
+	for n in _fine:
+		n.visibility_range_end = 0.0 if above else reach("lens_fine") + n.mesh.get_aabb().size.length() * 0.5
 	for n in _crowns:
 		n.visible = not above
 	for n: MeshInstance3D in _runs + _crowns:
-		n.visibility_range_end = 0.0 if above else STREET_SEEN + n.mesh.get_aabb().size.length() * 0.5
+		n.visibility_range_end = 0.0 if above else reach("lens_street") + n.mesh.get_aabb().size.length() * 0.5
 
 
 ## A wall of a house, for the cars and for the lens (eye_view.gd WALLS): the drawn fronts stand off the city's own
@@ -436,14 +484,17 @@ static func _at(p: Array) -> Vector2:
 func _lot(lots: Dictionary[int, SurfaceTool], m: float) -> SurfaceTool:
 	var k := int(m / STREET_RUN)
 	if not lots.has(k):
-		lots[k] = _begin()
+		lots[k] = FineParts.split(_begin())
 	return lots[k]
 
 
 func _piece(under: Node3D, st: SurfaceTool, material: Material, what: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = what
-	mi.mesh = st.commit()
+	if _building:
+		_unmade[mi] = st
+	else:
+		mi.mesh = st.commit()
 	mi.material_override = material
 	under.add_child(mi)
 	return mi
@@ -584,7 +635,7 @@ func _rail(line: PackedVector2Array, side: float, material: Material) -> void:
 		near[points[k] + outs[k] * Barrier.SIDE[-1].x] = levels[k]
 	var feet := Barrier.feet(points, outs, func(p: Vector2) -> float: return _height(p, near[p]))
 	var bends := sharp_bends(_course)
-	var st := _begin()
+	var st := FineParts.split(_begin())
 	var cloth := []  # the blocks of the cloth being laid
 	var cloths := 0 if side < 0.0 else 3  # the two sides don't show one brand face to face
 	for k in blocks:
@@ -612,7 +663,7 @@ func _rail(line: PackedVector2Array, side: float, material: Material) -> void:
 			cloth.clear()
 		if (k + 1) % run == 0 or k == blocks - 1:
 			_piece(self, st, material, "Rail")
-			st = _begin()
+			st = FineParts.split(_begin())
 
 
 ## Half way from one metre of the lap to the next one on, over the line too.
