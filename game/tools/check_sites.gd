@@ -23,6 +23,7 @@ extends SceneTree
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const AlejeOffices := preload("res://scripts/landmarks/aleje_offices.gd")
+const MarszalkowskaSlabs := preload("res://scripts/landmarks/marszalkowska_slabs.gd")
 const Mdm := preload("res://scripts/landmarks/mdm.gd")
 const Florianska := preload("res://scripts/landmarks/florianska.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -37,9 +38,11 @@ const ALEJE_OFFICES := {
 	"wolf_marszalkowska": [8041, 8048, 8040, 8049, 8047, 8046],
 	"pko_marszalkowska": [8050, 8052, 8042, 8043, 8054, 8055, 8051, 8053, 8056],
 }
+const MARSZALKOWSKA_SITES := ["marszalkowska_87", "marszalkowska_85", "wspolna_47"]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
+		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
@@ -306,6 +309,7 @@ func _initialize() -> void:
 	var marks = Landmarks.new(map, data)
 	_check_zones(marks, data)
 	_check_aleje_offices(marks, map, data)
+	_check_marszalkowska_sites(marks, map, data)
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
@@ -2788,6 +2792,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	match key:
 		"wolf_marszalkowska", "pko_marszalkowska":
 			marks.build(rec, Rect2(), key)
+		"marszalkowska_87", "marszalkowska_85", "wspolna_47":
+			marks.build(rec, Rect2(), key)
 		"grzybowska63", "platinum_a", "platinum_b", "jm":
 			marks.build(rec, Rect2(), key)
 		"sowa", "jerozolimskie6", "aleje2", "aleje4", "aleje4a":
@@ -3190,6 +3196,13 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
+	if key in MARSZALKOWSKA_SITES:
+		var top := 0.0
+		for p: Vector3 in rec.pos:
+			top = maxf(top, p.y)
+		_expect_ok(top >= 29.0, "%s reaches its main roof on flat ground" % key)
+		_expect_ok(s.has("quiet") and not wrong_id and cells == 0, "%s stays off the picking grid" % key)
+		return
 	if cells < 4:
 		problems.append("%s: only %d tap cells" % [key, cells])
 	if key == "desa_unicum" and s.has("quiet"):
@@ -3362,6 +3375,44 @@ func _check_aleje_offices(marks: Landmarks, map: Fakes.BuilderMap, data: Diction
 			for ring: PackedVector2Array in site.get("zone", []):
 				_expect_ok(not Geometry2D.is_point_in_polygon(neighbour, ring), "%s leaves the courtyard neighbour" % key)
 	print("check_sites: Aleje offices replace their map parts and LoD2 runs with or without building outlines")
+
+
+## The missing slab has a complete footprint on both paths. The two replacements cover
+## the mapped outline means and the LoD2 box centres without taking the neighbouring buildings.
+func _check_marszalkowska_sites(marks: Landmarks, map: Fakes.BuilderMap, data: Dictionary) -> void:
+	var prebuilt := MarszalkowskaSlabs.new()
+	prebuilt.map = map
+	prebuilt.data = {"buildings": []}
+	prebuilt._find_marszalkowska_slabs()
+	var probes := {
+		"marszalkowska_87": [Vector2(-778.0, 728.0), Vector2(-768.6, 726.0)],
+		"marszalkowska_85": [_centre(data["buildings"][1567]["p"]), Vector2(-743.9, 825.3)],
+		"wspolna_47": [_centre(data["buildings"][416]["p"]), Vector2(-794.5, 836.4)],
+	}
+	var plot := PackedVector2Array(MarszalkowskaSlabs.M87_PLAN)
+	for id: int in [11145, 1528, 1536, 1531, 1573, 8689, 1570]:
+		var building: Array = data["buildings"][id]["p"]
+		_expect_ok(Geometry2D.intersect_polygons(plot, marks._pts(building)).is_empty(),
+				"Marszałkowska 87 stays clear of mapped part %d" % id)
+		for city: Variant in [marks, prebuilt]:
+			var owner := str(_host_at(city, _centre(building), {}).get("key", ""))
+			_expect_ok(owner not in MARSZALKOWSKA_SITES, "Marszałkowska sites leave neighbour %d" % id)
+	for city: Variant in [marks, prebuilt]:
+		for key: String in probes:
+			for at: Vector2 in probes[key]:
+				var site := _host_at(city, at, {})
+				_expect_ok(site.get("key") == key and site.has("quiet"), "%s owns its footprint at %s" % [key, at])
+		for clear: Array in [city.tree_free, city.parked_free, city.prop_free, city.site_free]:
+			var in_clear := false
+			for entry: Array in clear:
+				if entry[0] is PackedVector2Array and Geometry2D.is_point_in_polygon(probes["marszalkowska_87"][1], entry[0]):
+					in_clear = true
+			_expect_ok(in_clear, "Marszałkowska 87 clears ground clutter under the shop strip")
+		var sidewalk_prop := [-758.0, 726.0, 0.0]
+		var racks := [-776.3, 759.3, -3.04] + sidewalk_prop
+		_expect_ok(MapBuilder._open_prop_rows(racks, city.prop_free) == sidewalk_prop,
+				"Marszałkowska 87 removes the rack inside its wall and leaves the sidewalk clear")
+	print("check_sites: Marszałkowska slabs and the Wspólna office register with or without building outlines")
 
 
 ## Two mapped houses that start at one point (Kłopotowskiego 36 and 38, at their shared wall): a site that

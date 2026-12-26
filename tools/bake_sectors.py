@@ -170,6 +170,9 @@ SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
     (-830.0, 645.0, -797.0, 672.0),  # wolf_marszalkowska podium, plant and east frontage
     (-842.0, 606.0, -810.0, 640.0),  # pko_marszalkowska shaft, podium and service court
+    (-781.0, 719.0, -770.0, 735.0),  # marszalkowska_87 footprint has no OSM building
+    (-746.0, 821.0, -742.0, 825.0),  # marszalkowska_85, unnamed outline 1567
+    (-798.0, 833.0, -795.0, 836.0),  # wspolna_47, unnamed outline 416
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)

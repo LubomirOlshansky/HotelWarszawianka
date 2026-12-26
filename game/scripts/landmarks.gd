@@ -2415,6 +2415,7 @@ const PARTS: Array[String] = [
 	"works",
 	"first_route",
 	"aleje_offices",
+	"marszalkowska_slabs",
 	"powstancow",
 	"kladka_west",
 ]
@@ -3474,6 +3475,7 @@ func _find_sites() -> void:
 	_run(&"_find_aleje30_32", [])
 	_run(&"_find_aleje21_33", [])
 	_run(&"_find_aleje11_19", [])
+	_run(&"_find_marszalkowska_slabs", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
@@ -4664,6 +4666,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wolf_marszalkowska", [s])
 			"pko_marszalkowska":
 				_run(&"_build_pko_marszalkowska", [s])
+			"marszalkowska_87", "marszalkowska_85":
+				_run(&"_build_marsz_slab", [key == "marszalkowska_87"])
+			"wspolna_47":
+				_run(&"_build_wspolna_47", [s])
 			"swieto30":
 				_id = 0  # not tappable
 				_run(&"_build_swieto30", [s])

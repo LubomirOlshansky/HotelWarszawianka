@@ -17451,13 +17451,16 @@ func _build_props() -> void:
 	_make_shared()
 	var metal: Material = _shared["prop_metal"]
 	var none: Array[Color] = []
-	var split := _split_chopin_benches(_bench_rows(data.get("benches", [])))
+	var plots: Array = _marks.prop_free if _marks != null else []
+	if _in_sector:
+		plots = plots.filter(func(plot: Array) -> bool: return _near.intersects(plot[1]))
+	var split := _split_chopin_benches(_bench_rows(_open_prop_rows(data.get("benches", []), plots)))
 	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
-	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins, &"prop", 3)
-	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true, [], [], &"prop", 2)
+	_props(_shared["bin"], metal, _open_prop_rows(data.get("bins", []), plots), 0.0, none, true, [], _station_bins, &"prop", 3)
+	_props(_shared["rack"], metal, _open_prop_rows(data.get("bikes", []), plots), 0.0, none, true, [], [], &"prop", 2)
 	var tints: Array[Color] = []
-	var list: Array = data.get("columns", [])
+	var list := _open_prop_rows(data.get("columns", []), plots)
 	for i in range(0, list.size() - 2, 3):
 		tints.append(Color(POSTER[int(absf(float(list[i]) * 7.0 + float(list[i + 1]) * 3.0)) % POSTER.size()]))
 	_props(_shared["column"], metal, list, 0.0, tints)
@@ -17465,7 +17468,7 @@ func _build_props() -> void:
 	# generic shelter there.
 	var hub := RatuszHub.hub_platforms(data)
 	var shelters: Array = []
-	var all_shelters: Array = data.get("shelters", [])
+	var all_shelters := _open_prop_rows(data.get("shelters", []), plots)
 	for i in range(0, all_shelters.size() - 2, 3):
 		if not RatuszHub.covers(float(all_shelters[i]), float(all_shelters[i + 1]), hub):
 			shelters.append_array([all_shelters[i], all_shelters[i + 1], all_shelters[i + 2]])
@@ -17473,6 +17476,24 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## A landmark missing from the map can own pavement that formerly held a bench or bike rack.
+## Apply its exclusion before making instances, colors or colliders from the map's prop triples.
+static func _open_prop_rows(rows: Array, plots: Array) -> Array:
+	if plots.is_empty():
+		return rows
+	var out: Array = []
+	for i in range(0, rows.size() - 2, 3):
+		var at := Vector2(rows[i], rows[i + 1])
+		var clear := true
+		for plot: Array in plots:
+			if (plot[1] as Rect2).has_point(at) and Geometry2D.is_point_in_polygon(at, plot[0]):
+				clear = false
+				break
+		if clear:
+			out.append_array([rows[i], rows[i + 1], rows[i + 2]])
+	return out
 
 
 ## The chain stores' fronts (chain-shops plan v2, 2026-12-20; ADR-0038's "baked wall slots"): every
