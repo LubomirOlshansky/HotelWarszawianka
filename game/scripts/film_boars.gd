@@ -15,6 +15,7 @@ var pack: Array = []
 var long := 4.0
 var _herd: MultiMesh
 var _hats: Array[Node3D] = []
+var _shades: Array[Node3D] = []
 
 
 func _init(boars: Array, seconds: float) -> void:
@@ -40,6 +41,10 @@ func _init(boars: Array, seconds: float) -> void:
 		hat.visible = bool(b.get("hat", false))
 		add_child(hat)
 		_hats.append(hat)
+		var small := 0.5 if bool(b.get("young", false)) else 1.0
+		var under: Node3D = (load("res://scripts/film_party.gd") as GDScript).call("shade", Vector2(0.75, 1.5) * float(b.get("size", 1.0)) * small, 0.75)
+		add_child(under)
+		_shades.append(under)
 
 
 ## The boars' own material with a little light of its own: between two street lamps they were black on black.
@@ -68,6 +73,7 @@ func run(tl: float, where: Callable) -> void:
 		var turn := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + 0.05 * sin(tl * 1.7 + own * 2.0 + PI * 0.5)).scaled(Vector3.ONE * size)
 		var xf := Transform3D(turn, (at[0] as Vector3) + Vector3.UP * leap)
 		_herd.set_instance_transform(i, xf)
+		_shades[i].transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), (at[0] as Vector3) + Vector3.UP * 0.03)
 		_herd.set_instance_custom_data(i, Boar.custom(Boar.PIGLET if young else Boar.SOW, phase, 3.0, 0.0, true, fposmod(own * 0.31, 1.0)))
 		if _hats[i].visible:
 			_hats[i].transform = xf * _nape(beat, young)

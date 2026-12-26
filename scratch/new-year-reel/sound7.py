@@ -50,7 +50,7 @@ def whoosh(l,peak):
     n=int(l*SR);u=np.arange(n)/SR;w=rng.standard_normal(n);e=np.where(u<peak,(u/peak)**3,np.exp(-(u-peak)*9))
     return (lp(w,2200)-lp(w,250))*e
 for c in (1.5,3.0,4.5,6.0,7.5): add(c-.42,whoosh(.95,.42),0,.22)
-add(.4,whoosh(1.75,1.6),0,.32)
+add(.4,whoosh(1.75,1.6),0,.2)
 add(0,boom(60),0,.5)
 fx=out[:N]
 def load(p,ss=0): return np.frombuffer(subprocess.run(["ffmpeg","-v","error","-ss",str(ss),"-i",p,"-ar",str(SR),"-ac","2","-f","f32le","-"],capture_output=True,check=True).stdout,np.float32).reshape(-1,2).astype(float)
@@ -61,7 +61,7 @@ db=lambda v:10**(v/20)
 song=load("mus/a.mp3",22.0)[:N].copy()  # the song's own rise into its drop at 24.0, lifted so that the start is heard
 cr=load("mus/crowd.mp3"); c=np.zeros((N,2)); s0=int(1.9*SR); m=min(len(cr),N-s0); c[s0:s0+m]=cr[:m]
 tt=np.arange(N)/SR; env=np.interp(tt,[0,1.95,2.05,2.9,3.1,4.4,4.6,5.9,6.2,7.4,7.7,10],[0,0,1.1,.8,.5,.5,1.3,1.3,.5,.5,1.0,1.1])[:,None]
-song*=np.interp(tt,[0,1.0,1.9,1.99,2.0],[2.6,2.6,3.2,3.2,1])[:,None]
+song*=np.interp(tt,[0,1.0,1.9,1.99,2.0],[2.6,2.6,2.6,2.4,1])[:,None]
 x=song*db(-14-lufs(song))+fx*db(-20-lufs(fx))+c*env*db(-23-lufs(c))
 x*=db(-13.5-lufs(x)); lim=db(-1.2);k=.7*lim;a=np.abs(x); x=np.where(a>k,np.sign(x)*(k+(lim-k)*np.tanh((a-k)/(lim-k))),x)
 f=int(.012*SR);x[-f:]*=np.linspace(1,0,f)[:,None]

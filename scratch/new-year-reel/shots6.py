@@ -20,17 +20,18 @@ def cut(name,L,shift=0.0,blur=None,**f):
     for part in ("shells","fans","words"):
         for q in d.get(part,[]): q["t"]=round(q["t"]-shift,3)
         d[part]=[q for q in d.get(part,[]) if q["t"]>-1.9]
-    json.dump(d,open(f"e_{name}.json","w")); edit.append(dict(name=name,len=L)); return k
+    [q.update(gain=2.1) for q in d.get("words",[])]; json.dump(d,open(f"e_{name}.json","w")); edit.append(dict(name=name,len=L)); return k
 # 0.0 the boars; the lens flies up off the tree into the sky
 k=cut("chase",1.5,yaw=lin(-13,-11.5,1.5),back=lin(10.4,9.0,1.5),pitch=add(lin(-5.5,-4.5,1.5),out(30,1.5))); k["speed"]=19
+k["boars"][1].update(back=3.4,to=2.9,side=-0.15); k["boars"][2].update(side=0.05)  # two overlapped (Astra)
 for b in k["boars"]: b["back"]-=0.3
 # 1.5 and up the tower to the clock; midnight half a second later, on the drop; then down
-k=cut("clock",1.5,shift=0.5,pitch=add(lin(28.6,27.2,1.5),into(-20),out(-24,1.5)),fov=lambda t:24+26*(lambda x:x*x*(3-2*x))(min(1,max(0,(t-0.25)/1.1)))); k["midnight"]=0.5
+k=cut("clock",1.5,shift=0.5,pitch=add(lin(28.6,27.2,1.5),into(-20),out(-24,1.5)),fov=lambda t:24+26*(lambda x:x*x*(3-2*x))(min(1,max(0,(t-0.25)/1.1)))); k["midnight"]=0.42
 # 3.0 down out of the fireworks to the bottle, which pops on the beat; then a swing to the right
 k=cut("mirror",1.5,shift=-0.1,yaw=lin(52,57,1.5),back=lin(3.3,3.05,1.5),pitch=add(lin(17,16,1.5),into(30)),pan=out(-42,1.5)); k["pop"]=2.5
 # 4.5 the swing lands on the party; then a swing to the left
 Y=old["party"]["cam"]["yaw"]
-k=cut("party",1.5,shift=0.4,rise=lin(0,0.45,1.5),pitch=lin(23.5,22.5,1.5),pan=add(into(42),out(42,1.5)))
+k=cut("party",1.5,shift=0.4,rise=lin(0,0.45,1.5),pitch=lin(22.0,21.0,1.5),pan=add(into(42),out(42,1.5)))
 # 6.0 the swing lands on the car, which drives up to the lens; then up into the sky
 k=cut("front",1.5,shift=0.4,yaw=lin(-153,-156,1.5),back=lambda t:max(3.7,13.5-8.4*t),side=lin(-1.6,-0.2,1.5),fov=lin(52,64,1.5),pitch=add(lin(11,12.5,1.5),out(32,1.5)),pan=into(-38)); k["start"]=106
 # 7.5 up over the Palace, 2027 on the bar at 8.0

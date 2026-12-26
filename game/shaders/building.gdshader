@@ -1201,7 +1201,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 	if (s == S_SAIL) {
 		// Złota 44 (3D Tiles rebuild 2026-11-28): two skins in one code, picked by the wall colour
 		// (like S_TILE): blue - red > 0.10 = the straight back block (mid sky-reflecting blue-grey
-		// glass with irregular vertical white aluminium strips 2-8 floors tall covering ~55 % on a
+		// glass with irregular vertical white aluminium strips 2-8 floors tall covering ~45 % on a
 		// 1.5 m module); neutral pale silver = the curved sail (crisp continuous horizontal white
 		// bands ~52 % of every 3.55 m floor over mid grey-blue sky-reflecting glass). At night the
 		// sail's bands glow densely along u measured from the SE tip edge: pale pink-white (0-8 %),
@@ -1217,11 +1217,11 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float mull = step(fract(u / 1.5), 0.055);
 		float bridge = step(0.92, hash12(vec2(floor(u / 4.5) + 11.0, level)));
 		float h_white = max(band, max(mull, bridge));
-		vec3 sail_base_glass = srgb_to_linear(vec3(0.48, 0.56, 0.64)) * mix(0.32, 1.0, daylight);
-		vec3 glass_sail = mix(sail_base_glass, sky * mix(0.4, 1.0, daylight), 0.36 + refl * 0.65);
+		vec3 sail_base_glass = srgb_to_linear(vec3(0.30, 0.37, 0.44)) * mix(0.32, 1.0, daylight);
+		vec3 glass_sail = mix(sail_base_glass, sky * mix(0.4, 1.0, daylight), 0.22 + refl * 0.65);
 		vec3 cass_h = sail_white * (0.95 + 0.06 * hash12(vec2(floor(u / 3.0), level)));
 		vec3 albedo_sail = mix(glass_sail, cass_h, h_white);
-		// Back block: irregular vertical white strips (~55 % white, 2-8 floors) on mid blue-grey glass.
+		// Back block: irregular vertical white strips (~45 % white, 2-8 floors) on mid blue-grey glass.
 		float col_i = floor(u / 1.5);
 		float fx = fract(u / 1.5);
 		float len_f = floor(5.0 + 7.0 * hash12(vec2(col_i, 1.7)));
@@ -1229,7 +1229,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float v_idx = level + ph;
 		float seg = floor(v_idx / len_f);
 		float seg_pos = mod(v_idx, len_f) / len_f;
-		float strip_on = step(seg_pos, 0.48 + 0.42 * hash12(vec2(col_i, seg + 3.1))) * step(hash12(vec2(col_i, seg + 9.7)), 0.90);
+		float strip_on = step(seg_pos, 0.34 + 0.34 * hash12(vec2(col_i, seg + 3.1))) * step(hash12(vec2(col_i, seg + 9.7)), 0.90);
 		float in_strip = strip_on * step(0.06, fx) * step(fx, 0.94);
 		float glass_grid = max(step(fx, 0.07), step(fy, 0.08));
 		vec3 glass_back = mix(mix(c, sky * mix(0.45, 1.0, daylight), 0.28), silver * 0.92, glass_grid * 0.35);

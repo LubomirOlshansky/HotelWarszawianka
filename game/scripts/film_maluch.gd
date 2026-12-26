@@ -79,7 +79,7 @@ static func make(load_id := "tree", studio := false) -> Node3D:
 		halo.position = Vector3(1.25, 2.05, -0.95)  # on the boar's face
 		car.body.add_child(halo)
 	if not studio:
-		var under: Node3D = (load("res://scripts/film_party.gd") as GDScript).call("shade", Vector2(2.1, 4.0), 0.8)
+		var under: Node3D = (load("res://scripts/film_party.gd") as GDScript).call("shade", Vector2(2.5, 4.5), 1.0)
 		under.position.y = 0.03
 		car._ride.add_child(under)
 	# Old Polish plates: white letters on black.

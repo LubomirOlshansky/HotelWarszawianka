@@ -962,7 +962,7 @@ func _build_tower(site: Dictionary) -> void:
 	if spec["key"] == "zlota44":
 		# Złota 44: the tower is lofted (_zlota_sail); only the podium is built from its parts,
 		# with its roof garden.
-		_zlota_sail(g, glass, roof, skin)
+		_zlota_sail(g, skin)
 		_zlota_garden(parts, g)
 		_zlota_pool(parts, g)
 		_zlota_foot(parts, g)
@@ -3938,398 +3938,386 @@ func _slope_roof(poly: PackedVector2Array, hi: float, lo: float) -> Callable:
 	return func(q: Vector2) -> float: return lerpf(lo, hi, inverse_lerp(lo_d, hi_d, (q - c).dot(axis)))
 
 
-## Złota 44 (3D Tiles + night photos rebuild 2026-11-28; spec docs/landmarks/specs/zlota44.md).
-## Libeskind's 192 m "sail" (Żagiel) is TWO distinct volumes with TWO contrasting skins (both in
-## S_SAIL, picked by the glass colour so no new skin code or draw call is needed):
-##   1. The BACK BLOCK (`_zlota_back`): a straight-sided prism on the mapped core (30 x 37 m,
-##      west and north faces plus the exposed SW and upper NE faces) up to ZLOTA_BACK_TOP (178 m),
-##      clad in dark blue-grey glass with irregular vertical white aluminium strips 2-8 floors tall
-##      (a vertical bar-code / rain pattern). Above its flat roof (with recessed plant and ducts)
-##      stands an OPEN vertical-bar crown frame 7 m tall to ZLOTA_CROWN_TOP (185 m) with aviation
-##      lights at the corners.
-##   2. The SAIL (`_zlota_sail`): a curved, twisting blade wrapped round the east and south faces,
-##      standing 1.8-2.8 m proud of the back block (a crisp step and shadow line at its NE and SW
-##      edges), clad in crisp continuous horizontal white bands at every 3.55 m floor over dark
-##      glass. Its SE leading edge starts as a foot wedge (ZLOTA_WEDGE), pinches in to a waist at
-##      ZLOTA_WAIST (58 m), then sweeps out in a long concave curve to ZLOTA_FLARE (13.5 m) at the
-##      razor-sharp 192 m tip, cut on one straight diagonal plane down to ZLOTA_LOW (151 m) at NE.
-##      At night the sail's horizontal bands glow in a blue -> violet -> red-pink LED gradient
-##      across the face, and a continuous bright red LED line (`_zlota_edge_light`) climbs the SE
-##      leading edge to the tip.
-##   3. The podium's roof garden, pool, south entrance lobby, blade canopy and dark granite plinth
-##      (`_zlota_garden`, `_zlota_pool`, `_zlota_foot`) sit at the base.
-const ZLOTA_NE := Vector2(-1469.5, 291.8)
-const ZLOTA_SE := Vector2(-1462.1, 325.6)
-const ZLOTA_SW := Vector2(-1488.5, 334.8)
-const ZLOTA_NW := Vector2(-1501.1, 298.5)
-const ZLOTA_TIP := 192.0
-const ZLOTA_LOW := 151.0
-const ZLOTA_BACK_TOP := 175.0            # solid back-block roof / plant well floor
-const ZLOTA_CROWN_TOP := 184.5           # top of the 9.5 m open thin-bar crown screen (7.5 m under tip)
-const ZLOTA_PROUD_E := 2.2               # sail proud step off the back block's east face
-const ZLOTA_PROUD_S := 2.0               # sail proud step off the back block's south face
-const ZLOTA_SAIL_SOUTH_END := 0.72       # share of south face (SE -> SW) covered by the sail
-const ZLOTA_BLADE_THICK := 2.2           # thickness of the curved sail blade behind the tip
-const ZLOTA_WEDGE := 3.8
-const ZLOTA_WAIST := 58.0
-const ZLOTA_WAIST_IN := 1.4              # extra inward pinch at the waist so the concave sweep reads strongly
-const ZLOTA_FLARE := 16.5
-const ZLOTA_CURVE := 2.0
-const ZLOTA_EAST_SEGS := 10
-const ZLOTA_SOUTH_SEGS := 6
-const ZLOTA_RINGS := [0.0, 0.04, 0.1, 0.17, 0.25, 0.33, 0.42, 0.52, 0.62, 0.72, 0.81, 0.89, 0.95, 1.0]
+## Złota 44 (outline measured from the 3D view 2026-12-25; spec docs/landmarks/specs/zlota44.md).
+## Libeskind's 192 m "sail" (Żagiel) is TWO volumes with TWO contrasting skins (both in S_SAIL,
+## picked by the glass colour so no new skin code or draw call is needed):
+##   1. The BACK BLOCK (`_zlota_back_block`): straight west and north faces to a slanting parapet
+##      (183 m south, 187 m north-west), clad in blue glass with vertical white strips. From 33 m up
+##      it hangs 4 m out over its own foot on the west; its south face leans in to 90 m and out again.
+##   2. The SAIL (`_zlota_sail`): a slab standing proud of the block on the east side, which faces the
+##      Palace, clad in horizontal white bands. The whole east face is one curve: out at the top, in
+##      by 9 m at 115 m, out again by 9 m at the foot, where it ends in the air over the podium's
+##      garden. It folds round the south (from 90 m up) and the north, and is cut by one slope from
+##      the 192 m tip down to 157 m at the north-east and 143 m round the corner.
+##   3. Under the fold (0 to 90 m) the south side is a leaning face of vertical strips
+##      (`_zlota_leg`), with a triangle of plain glass between it and the slab.
+##   4. The podium's roof garden, pool, south entrance and granite plinth (`_zlota_garden`,
+##      `_zlota_pool`, `_zlota_foot`) sit at the base.
+## Every edge below is a list of (height, metres east, metres north) from ZLOTA_AT.
+const ZLOTA_AT := Vector2(-1470.0, 313.0)
+const ZLOTA_TIP := 192.4
+const ZLOTA_FOLD := 90.0                  # the sail's south fold starts here, the leg ends here
+const ZLOTA_SKIRT := 33.0                 # the back block's underside on the west
+const ZLOTA_DECK := 180.5                 # the roof floor inside the parapet
+## The crease over the south-east corner, from the slab's foot to the tip.
+const ZLOTA_CREASE: Array[Vector3] = [
+	Vector3(38.5, 6.7, -4.5), Vector3(50, 4.2, -6.0), Vector3(60, 2.1, -7.3), Vector3(70, 0.4, -8.6),
+	Vector3(80, -0.9, -9.7), Vector3(90, -2.1, -10.9), Vector3(100, -2.7, -11.4), Vector3(110, -2.8, -12.1),
+	Vector3(120, -2.8, -12.8), Vector3(130, -2.5, -13.2), Vector3(140, -1.6, -13.5), Vector3(150, -0.7, -13.9),
+	Vector3(160, 0.4, -14.3), Vector3(170, 2.1, -14.7), Vector3(180, 4.2, -15.0), Vector3(192.4, 6.6, -15.1)]
+const ZLOTA_NORTH_EAST: Array[Vector3] = [
+	Vector3(36.4, 6.7, 26.0), Vector3(50, 3.6, 25.1), Vector3(60, 0.9, 24.5), Vector3(70, -0.7, 24.2),
+	Vector3(80, -2.1, 23.9), Vector3(90, -3.3, 23.7), Vector3(100, -3.9, 23.9), Vector3(110, -4.3, 24.1),
+	Vector3(120, -4.2, 24.4), Vector3(130, -3.8, 24.9), Vector3(140, -3.3, 25.3), Vector3(150, -2.3, 26.0),
+	Vector3(157, -1.9, 26.5)]
+## Where the bands stop on the north side and on the south side.
+const ZLOTA_NORTH_END: Array[Vector3] = [
+	Vector3(36.4, -5.0, 22.8), Vector3(50, -7.1, 22.9), Vector3(60, -8.8, 22.4), Vector3(70, -15.3, 20.7),
+	Vector3(78, -21.4, 19.2), Vector3(110, -22.5, 18.9), Vector3(130, -21.2, 19.2), Vector3(143, -20.1, 19.6)]
+const ZLOTA_SOUTH_END: Array[Vector3] = [
+	Vector3(90, -16.6, -15.6), Vector3(100, -17.7, -17.0), Vector3(110, -18.6, -18.0), Vector3(120, -19.0, -18.6),
+	Vector3(130, -19.0, -18.9), Vector3(140, -18.7, -19.2), Vector3(150, -17.9, -19.4), Vector3(160, -16.7, -19.5),
+	Vector3(175, -15.1, -20.0)]
+## The leaning strip face under the fold: its south-east and south-west edges, and the inner edge
+## of the slab's thickness beside it.
+const ZLOTA_LEG_EAST: Array[Vector3] = [
+	Vector3(0, 7.6, -13.2), Vector3(33, 5.3, -13.5), Vector3(40, 4.0, -13.6), Vector3(50, 1.6, -13.3),
+	Vector3(60, 0.0, -12.9), Vector3(70, -1.7, -12.6), Vector3(80, -3.5, -12.2), Vector3(90, -5.6, -11.9)]
+const ZLOTA_LEG_WEST: Array[Vector3] = [
+	Vector3(0, -12.7, -20.3), Vector3(33, -13.9, -20.2), Vector3(40, -15.0, -20.3), Vector3(50, -16.3, -19.6),
+	Vector3(60, -17.9, -19.2), Vector3(70, -19.3, -18.8), Vector3(80, -20.2, -18.0), Vector3(90, -20.9, -17.3)]
+const ZLOTA_SLAB_INNER: Array[Vector3] = [
+	Vector3(38.5, 4.9, -6.2), Vector3(50, 2.4, -7.6), Vector3(60, 0.5, -8.9), Vector3(70, -1.3, -10.0),
+	Vector3(80, -3.2, -11.1), Vector3(90, -5.6, -11.9)]
+## The back block's south-west corner and its parapet (height, east, north), clockwise from there:
+## south-west, north-west, north-east, then the diagonal behind the sail's tip.
+const ZLOTA_SOUTH_WEST: Array[Vector3] = [
+	Vector3(33, -23.4, -20.7), Vector3(50, -23.4, -19.8), Vector3(90, -24.0, -17.7), Vector3(120, -23.7, -19.3),
+	Vector3(155, -23.3, -21.1), Vector3(183, -22.6, -22.4)]
+const ZLOTA_PARAPET: Array[Vector3] = [
+	Vector3(183, -22.6, -22.4), Vector3(186.7, -35.6, 14.5), Vector3(184.9, -4.0, 22.5),
+	Vector3(183.3, 1.2, -4.6), Vector3(183, -5.1, -16.3)]
+const ZLOTA_SLOT := -20.8                 # the back block's dark slot starts here, metres east
+const ZLOTA_SOUTH_SLOPE := 0.35           # the south face runs 0.35 m north for each metre east
+## The foot under the block (the mapped core), from its south-west corner to its north-east one.
+const ZLOTA_BASE: Array[Vector2] = [Vector2(-18.5, -21.6), Vector2(-31.1, 14.5), Vector2(0.5, 21.2)]
+## Heights shared by every face that meets the crease, so that no edge opens.
+const ZLOTA_RINGS: Array[float] = [38.5, 50, 60, 70, 80, 90, 105, 120, 135, 150, 165, 180, 192.4]
+const ZLOTA_FOLD_RING := 5                # the index of ZLOTA_FOLD in ZLOTA_RINGS
 # Two S_SAIL glass colours: neutral pale silver selects horizontal bands (sail), mid sky blue-grey
 # (b - r > 0.10 in linear) selects irregular vertical white strips (back block); bright in flat look too.
 const ZLOTA_SAIL_GLASS := Color("#c6c8ca")
-const ZLOTA_BACK_GLASS := Color("#7896b6")
-const ZLOTA_CROWN_BAR := Color("#bcc6d0")
+const ZLOTA_BACK_GLASS := Color("#48627e")
+const ZLOTA_DARK_GLASS := Color("#4f6578")
+const ZLOTA_SHADE := Color("#66747f")     # the returns and ledges beside the slot
+const ZLOTA_SLOPE_GLASS := Color("#8fb2d3")
+const ZLOTA_LAWN := Color("#8fae4e")
 const ZLOTA_COPING := Color("#d4dce2")
-const ZLOTA_LOBBY_AT := 0.35              # z26_lobby: share of the south face from the SE end
+const ZLOTA_LOBBY_AT := 9.8               # z26_lobby: metres along the south face from its east end
 const ZLOTA_LOBBY_W := 12.0
 const ZLOTA_LOBBY_H := 8.1                # the portal head sits on it (8.1-8.7), over the blade at 8.0-8.5
 const ZLOTA_BLADE_LEN := 18.0
 const ZLOTA_BLADE_OUT := 3.0
 const ZLOTA_PLINTH_H := 4.2
-## The red LED outline on the sail's SE leading edge and sloped top edges (crop_from_palace.jpg):
-## uses M_LAMP + 0.75 with silver-white day colour so both strips blend into the aluminium trim by
-## day (<= 0.4 m thin) and glow continuous crimson-red outlining the sail's prow and triangle top
-## at night.
+## The red LED outline on the crease and the sloped top edges (crop_from_palace.jpg): M_LAMP + 0.75
+## with a silver-white day colour, so the thin strips read as aluminium trim by day and glow
+## crimson-red round the sail's prow and top at night.
 const ZLOTA_EDGE := Color("#d4dade")
 const ZLOTA_EDGE_W := 0.38
 const ZLOTA_EDGE_OUT := 0.28
-
-func _zlota_edge_light(rings: Array[PackedVector2Array], tops: PackedFloat32Array, g: float) -> void:
-	var keep := _mode
-	_mode = M_LAMP + 0.75
-	var c := ZLOTA_EAST_SEGS
-	var tips: Array[Vector3] = []
-	var easts: Array[Vector3] = []
-	var souths: Array[Vector3] = []
-	var n_easts: Array[Vector3] = []
-	var n_souths: Array[Vector3] = []
-	for k in ZLOTA_RINGS.size():
-		var r: PackedVector2Array = rings[k]
-		var n := r.size()
-		var p := r[c]
-		var to_e := (r[(c - 1 + n) % n] - p).normalized()
-		var to_s := (r[(c + 1) % n] - p).normalized()
-		var o := (-(to_e + to_s)).normalized()
-		var y := g + float(ZLOTA_RINGS[k]) * tops[c] if k > 0 else g + 1.0
-		var spine := p + o * ZLOTA_EDGE_OUT
-		var pe := spine + to_e * ZLOTA_EDGE_W
-		var ps := spine + to_s * ZLOTA_EDGE_W
-		var ne := Vector2(-to_e.y, to_e.x)
-		if ne.dot(o) < 0.0:
-			ne = -ne
-		var ns := Vector2(-to_s.y, to_s.x)
-		if ns.dot(o) < 0.0:
-			ns = -ns
-		tips.append(Vector3(spine.x, y, spine.y))
-		easts.append(Vector3(pe.x, y, pe.y))
-		souths.append(Vector3(ps.x, y, ps.y))
-		n_easts.append(Vector3(ne.x, 0.0, ne.y))
-		n_souths.append(Vector3(ns.x, 0.0, ns.y))
-	var none := Vector2(-1, -1)
-	for k in tips.size() - 1:
-		_tri(easts[k], tips[k], tips[k + 1], n_easts[k], ZLOTA_EDGE, none, none, none, -1.0, false)
-		_tri(easts[k], tips[k + 1], easts[k + 1], n_easts[k], ZLOTA_EDGE, none, none, none, -1.0, false)
-		_tri(tips[k], souths[k], souths[k + 1], n_souths[k], ZLOTA_EDGE, none, none, none, -1.0, false)
-		_tri(tips[k], souths[k + 1], tips[k + 1], n_souths[k], ZLOTA_EDGE, none, none, none, -1.0, false)
-	# Sloped top edge LED strip along the sail's outer east and south roof edges (tip -> NE and
-	# tip -> SW sail end): thin fascia strip + narrow top ribbon, silver by day, red outline at night.
-	var top_ring: PackedVector2Array = rings[-1]
-	var cw := Geometry2D.is_polygon_clockwise(top_ring)
-	var outer_end := ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS
-	for i in outer_end:
-		var a := top_ring[i]
-		var b := top_ring[i + 1]
-		var e := (b - a).normalized()
-		var o := Vector2(e.y, -e.x) if cw else Vector2(-e.y, e.x)
-		var pa := a + o * 0.14
-		var pb := b + o * 0.14
-		var ia := a - o * 0.24
-		var ib := b - o * 0.24
-		var ya := g + tops[i]
-		var yb := g + tops[i + 1]
-		var nrm := Vector3(o.x, 0.0, o.y)
-		var q0 := Vector3(pa.x, ya - 0.42, pa.y)
-		var q1 := Vector3(pb.x, yb - 0.42, pb.y)
-		var q2 := Vector3(pb.x, yb + 0.12, pb.y)
-		var q3 := Vector3(pa.x, ya + 0.12, pa.y)
-		var r2 := Vector3(ib.x, yb + 0.12, ib.y)
-		var r3 := Vector3(ia.x, ya + 0.12, ia.y)
-		_tri(q0, q1, q2, nrm, ZLOTA_EDGE, none, none, none, -1.0, false)
-		_tri(q0, q2, q3, nrm, ZLOTA_EDGE, none, none, none, -1.0, false)
-		_tri(q3, q2, r2, Vector3.UP, ZLOTA_EDGE, none, none, none, -1.0, false)
-		_tri(q3, r2, r3, Vector3.UP, ZLOTA_EDGE, none, none, none, -1.0, false)
-	_mode = keep
-
-
 ## The podium's roof garden: smaller trees than Varso's sky garden, a lawn bed, a few benches.
 const ZLOTA_TERRACE := {"trees": 10, "h": 4.8, "r": 1.7, "pines": 6, "benches": 3, "step": 4.8}
 
 
-## How far the south-east leading edge flares out at height h: foot wedge pinching inward to a
-## tight waist at ZLOTA_WAIST, then sweeping concavely out to ZLOTA_FLARE at the 192 m tip.
-func _zlota_flare(h: float) -> float:
-	if h < ZLOTA_WAIST:
-		var t := clampf(h / ZLOTA_WAIST, 0.0, 1.0)
-		return lerpf(ZLOTA_WEDGE, -ZLOTA_WAIST_IN, pow(t, 0.75))
-	var t := clampf((h - ZLOTA_WAIST) / (ZLOTA_TIP - ZLOTA_WAIST), 0.0, 1.0)
-	return -ZLOTA_WAIST_IN + (ZLOTA_FLARE + ZLOTA_WAIST_IN) * pow(t, 1.75)
+## A point of the tower's plan (metres east and north of ZLOTA_AT) in the world.
+func _zlota_plan(east: float, north: float) -> Vector2:
+	return ZLOTA_AT + Vector2(east, -north)
 
 
-func _zlota_out(a: Vector2, b: Vector2, away: Vector2) -> Vector2:
-	var e := (b - a).normalized()
-	var o := Vector2(-e.y, e.x)
-	return -o if o.dot(away - a) > 0.0 else o
+## The edge `line` at height h (its end points beyond them), h kept as the point's height over g.
+func _zlota_at(line: Array[Vector3], h: float, g: float) -> Vector3:
+	var p := line[0] if h <= line[0].x else line[-1]
+	for i in line.size() - 1:
+		if h >= line[i].x and h <= line[i + 1].x:
+			p = line[i].lerp(line[i + 1], (h - line[i].x) / (line[i + 1].x - line[i].x))
+			break
+	var q := _zlota_plan(p.y, p.z)
+	return Vector3(q.x, g + h, q.y)
 
 
-## Direction the SE leading edge flares along: strong south AND strong east so the tip clears
-## ZLOTA_SW's z-line from the Palace (h270) and sweeps dramatically east from Złota (h000).
-func _zlota_flare_dir() -> Vector2:
-	var e_out := _zlota_out(ZLOTA_NE, ZLOTA_SE, ZLOTA_NW)
-	var s_out := _zlota_out(ZLOTA_SE, ZLOTA_SW, ZLOTA_NE)
-	return (e_out * 0.45 + s_out * 1.0).normalized()
+## `line` sampled where the crease has its rings `from`..`to`, stretched over the line's own height
+## (the sail's edges end at different heights on the slope and at the foot).
+func _zlota_edge(line: Array[Vector3], g: float, from := 0, to := 12) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for k in range(from, to + 1):
+		var f := (ZLOTA_RINGS[k] - ZLOTA_RINGS[from]) / (ZLOTA_RINGS[to] - ZLOTA_RINGS[from])
+		out.append(_zlota_at(line, lerpf(line[0].x, line[-1].x, f), g))
+	return out
 
 
-## One point on the sail's outer surface (i = 0..ZLOTA_EAST_SEGS east face NE->SE,
-## ZLOTA_EAST_SEGS..ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS south face SE->SW_sail_end) at height h.
-func _zlota_sail_outer(i: int, h: float) -> Vector2:
-	var e_out := _zlota_out(ZLOTA_NE, ZLOTA_SE, ZLOTA_NW)
-	var s_out := _zlota_out(ZLOTA_SE, ZLOTA_SW, ZLOTA_NE)
-	var flare := _zlota_flare_dir() * _zlota_flare(h)
-	var proud_e := ZLOTA_PROUD_E - 0.2 + 0.9 * clampf(h / 155.0, 0.0, 1.0)
-	if i <= ZLOTA_EAST_SEGS:
-		var u := float(i) / float(ZLOTA_EAST_SEGS)
-		return ZLOTA_NE.lerp(ZLOTA_SE, u) + e_out * (proud_e + ZLOTA_CURVE * sin(PI * u)) \
-				+ s_out * (ZLOTA_PROUD_S * pow(u, 1.5)) + flare * pow(u, 1.55)
-	var w := float(i - ZLOTA_EAST_SEGS) / float(ZLOTA_SOUTH_SEGS)
-	var v := ZLOTA_SAIL_SOUTH_END * w
-	return ZLOTA_SE.lerp(ZLOTA_SW, v) + s_out * ZLOTA_PROUD_S \
-			+ e_out * (proud_e * pow(1.0 - w, 1.5)) + flare * pow(1.0 - w, 1.55)
+## The back block's wall point on its south face, `east` metres east, `back` metres behind it.
+func _zlota_south(east: float, h: float, g: float) -> Vector3:
+	var c := _zlota_at(ZLOTA_SOUTH_WEST, h, g)
+	var run := east - (c.x - ZLOTA_AT.x)
+	return c + Vector3(run, 0.0, -run * ZLOTA_SOUTH_SLOPE)
 
 
-## Closed cross-section of the curved sail blade at height h: outer east + south faces, then an
-## inner back wall ZLOTA_BLADE_THICK behind the outer curve, tucked 0.4 m into the back block at
-## its NE and SW ends so the step is crisp and the rising tip reads as a sharp thin blade.
-func _zlota_sail_ring(h: float) -> PackedVector2Array:
-	var e_out := _zlota_out(ZLOTA_NE, ZLOTA_SE, ZLOTA_NW)
-	var s_out := _zlota_out(ZLOTA_SE, ZLOTA_SW, ZLOTA_NE)
-	var f_dir := _zlota_flare_dir()
-	var ring := PackedVector2Array()
-	var outer_n := ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS + 1
-	for i in outer_n:
-		ring.append(_zlota_sail_outer(i, h))
-	# Inner back wall: SW end -> mid south -> behind SE tip -> 2 mid east -> NE end.
-	var sw_in := ZLOTA_SE.lerp(ZLOTA_SW, ZLOTA_SAIL_SOUTH_END) - s_out * 0.4
-	var mid_s := _zlota_sail_outer(ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS / 2, h) - s_out.lerp(f_dir, 0.45).normalized() * ZLOTA_BLADE_THICK
-	var se_in := _zlota_sail_outer(ZLOTA_EAST_SEGS, h) - f_dir * ZLOTA_BLADE_THICK
-	var mid_e2 := _zlota_sail_outer(int(round(ZLOTA_EAST_SEGS * 0.67)), h) - e_out.lerp(f_dir, 0.62).normalized() * ZLOTA_BLADE_THICK
-	var mid_e1 := _zlota_sail_outer(int(round(ZLOTA_EAST_SEGS * 0.33)), h) - e_out.lerp(f_dir, 0.28).normalized() * ZLOTA_BLADE_THICK
-	var ne_in := ZLOTA_NE - e_out * 0.4 + (ZLOTA_SE - ZLOTA_NE).normalized() * 0.4
-	for q: Vector2 in [sw_in, mid_s, se_in, mid_e2, mid_e1, ne_in]:
-		ring.append(q)
-	return ring
+## The back block's north face at `east` metres east, at height y.
+func _zlota_north(east: float, y: float) -> Vector3:
+	var a := ZLOTA_PARAPET[1]
+	var b := ZLOTA_PARAPET[2]
+	var q := _zlota_plan(east, lerpf(a.z, b.z, (east - a.y) / (b.y - a.y)))
+	return Vector3(q.x, y, q.y)
 
 
-## Combined outer plan of the whole tower (sail outer east/south + back block SW/NW/NE) at height h,
-## used by `_zlota_garden`, `_zlota_pool`, `_zlota_foot` and `_collide`.
+## A face between two edges of equal length, in `cols` columns, facing away from the tower's axis
+## (`inward` turns it round). u runs from u0 at `left` to u1 at `right`, v is the height.
+func _zlota_loft(left: Array[Vector3], right: Array[Vector3], cols: int, col: Color, u0: float, u1: float,
+		inward := false) -> void:
+	var axis := Vector3(ZLOTA_AT.x - 14.0, 0.0, ZLOTA_AT.y)
+	for k in left.size() - 1:
+		for i in cols:
+			var t0 := float(i) / cols
+			var t1 := float(i + 1) / cols
+			var a := left[k].lerp(right[k], t0)
+			var b := left[k].lerp(right[k], t1)
+			var c := left[k + 1].lerp(right[k + 1], t1)
+			var d := left[k + 1].lerp(right[k + 1], t0)
+			var n := (c - a).cross(d - b).normalized()
+			var away := (a + c) * 0.5 - axis
+			away.y = 0.0
+			if (n.dot(away) < 0.0) != inward:
+				n = -n
+			var ua := lerpf(u0, u1, t0)
+			var ub := lerpf(u0, u1, t1)
+			if d.distance_to(c) < 0.05:  # the edges meet here: one triangle, not a flat second one
+				_tri(a, b, c, n, col, Vector2(ua, a.y - _g), Vector2(ub, b.y - _g), Vector2(ub, c.y - _g), ZLOTA_TIP)
+				continue
+			_quad(a, b, c, d, n, col, Vector2(ua, a.y - _g), Vector2(ub, b.y - _g), Vector2(ub, c.y - _g),
+					Vector2(ua, d.y - _g), ZLOTA_TIP)
+
+
+## The narrow return between a proud edge and the wall behind it: plain shaded metal.
+func _zlota_return(edge: Array[Vector3], wall: Array[Vector3]) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for k in edge.size() - 1:
+		var n := (edge[k + 1] - edge[k]).cross(wall[k] - edge[k]).normalized()
+		# Both returns look west, away from the sail.
+		if n.x > 0.0:
+			n = -n
+		_quad(edge[k], wall[k], wall[k + 1], edge[k + 1], n, ZLOTA_SHADE)
+	_mode = keep
+
+
+## A lamp strip along `line`, one ribbon towards each of the two faces that meet there.
+func _zlota_led(line: Array[Vector3], side_a: Array[Vector3], side_b: Array[Vector3]) -> void:
+	var keep := _mode
+	_mode = M_LAMP + 0.75
+	var none := Vector2(-1, -1)
+	for side in [side_a, side_b]:
+		for k in line.size() - 1:
+			var p: Array[Vector3] = []
+			for i in [k, k + 1]:
+				var to_a := (side_a[i] - line[i]).normalized()
+				var to_b := (side_b[i] - line[i]).normalized()
+				var spine := line[i] - (to_a + to_b).normalized() * ZLOTA_EDGE_OUT
+				p.append(spine)
+				p.append(spine + (side[i] - line[i]).normalized() * ZLOTA_EDGE_W)
+			var n := (p[2] - p[0]).cross(p[1] - p[0]).normalized()
+			var out := p[0] - line[k]
+			if n.dot(out) < 0.0:
+				n = -n
+			_tri(p[0], p[1], p[3], n, ZLOTA_EDGE, none, none, none, -1.0, false)
+			_tri(p[0], p[3], p[2], n, ZLOTA_EDGE, none, none, none, -1.0, false)
+	_mode = keep
+
+
+## The tower's outer plan at the podium's height or at the ground, from the south face's east end
+## (the entrance side is its first edge): what `_zlota_garden`, `_zlota_pool`, `_zlota_foot` and the
+## collider use. At the podium's roof it takes in the slab, which hangs over the lawn.
 func _zlota_ring(h: float) -> PackedVector2Array:
 	var ring := PackedVector2Array()
-	var outer_n := ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS + 1
-	for i in outer_n:
-		ring.append(_zlota_sail_outer(i, h))
-	ring.append(ZLOTA_SE.lerp(ZLOTA_SW, ZLOTA_SAIL_SOUTH_END))
-	ring.append(ZLOTA_SW)
-	ring.append(ZLOTA_NW)
-	ring.append(ZLOTA_NE)
+	for line: Array[Vector3] in [ZLOTA_LEG_EAST, ZLOTA_LEG_WEST]:
+		var p := _zlota_at(line, h, 0.0)
+		ring.append(Vector2(p.x, p.z))
+	ring.append(_zlota_plan(ZLOTA_LEG_WEST[0].y, ZLOTA_BASE[0].y + (ZLOTA_LEG_WEST[0].y - ZLOTA_BASE[0].x) * ZLOTA_SOUTH_SLOPE))
+	for q in ZLOTA_BASE:
+		ring.append(_zlota_plan(q.x, q.y))
+	if h > 20.0:
+		ring.append(_zlota_plan(ZLOTA_NORTH_EAST[0].y, ZLOTA_NORTH_EAST[0].z))
+		ring.append(_zlota_plan(ZLOTA_CREASE[0].y, ZLOTA_CREASE[0].z))
 	return ring
 
 
-## Plan of the straight back block: the mapped core with a small SE bevel tucked behind the sail's
-## tall prow so the back block never pokes through the sail's waist or sloped tip.
-func _zlota_back_poly() -> PackedVector2Array:
-	return PackedVector2Array([
-		ZLOTA_NE,
-		ZLOTA_NE.lerp(ZLOTA_SE, 0.86),
-		ZLOTA_SW.lerp(ZLOTA_SE, 0.84),
-		ZLOTA_SW,
-		ZLOTA_NW,
-	])
-
-
-func _zlota_sail(g: float, glass: Color, roof: Color, skin: float) -> void:
+func _zlota_sail(g: float, skin: float) -> void:
 	var keep := _mode
-	# 1. The straight back block (irregular vertical white strips in S_SAIL) to ZLOTA_BACK_TOP,
-	#    its flat roof deck with plant, and its 7 m open vertical-bar crown frame to ZLOTA_CROWN_TOP.
-	var back := _zlota_back_poly()
-	_zlota_back_block(back, g, skin)
-	# 2. The curved sail blade wrapped round east & south, cut on one diagonal plane from the
-	#    192 m SE tip down to ZLOTA_LOW (151 m) at NE.
-	var tip := _zlota_sail_outer(ZLOTA_EAST_SEGS, ZLOTA_TIP)
-	var axis := (ZLOTA_NE.lerp(ZLOTA_NW, 0.18) - tip).normalized()
-	var span := 0.0
-	for q in _zlota_sail_ring(ZLOTA_LOW):
-		span = maxf(span, (q - tip).dot(axis))
-	var fall := (ZLOTA_TIP - ZLOTA_LOW) / span
-	var plane := func(q: Vector2) -> float: return ZLOTA_TIP - clampf((q - tip).dot(axis), 0.0, span) * fall
-	var sample_ring := _zlota_sail_ring(0.0)
-	var n := sample_ring.size()
-	var tops := PackedFloat32Array()
-	for i in n:
-		var h: float = plane.call(_zlota_sail_ring(180.0)[i])
-		h = plane.call(_zlota_sail_ring(h)[i])
-		tops.append(plane.call(_zlota_sail_ring(h)[i]))
-	var rings: Array[PackedVector2Array] = []
-	for f: float in ZLOTA_RINGS:
-		var ring := PackedVector2Array()
-		for i in n:
-			ring.append(_zlota_sail_ring(f * tops[i])[i])
-		rings.append(ring)
-	var y0 := g - 0.4
-	var top_ring: PackedVector2Array = rings[-1]
-	var cw := Geometry2D.is_polygon_clockwise(top_ring)
-	var outer_end := ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS
-	for k in ZLOTA_RINGS.size() - 1:
-		var f0: float = ZLOTA_RINGS[k]
-		var f1: float = ZLOTA_RINGS[k + 1]
-		var r0 := rings[k]
-		var r1 := rings[k + 1]
-		for i in n:
-			var j := (i + 1) % n
-			var ya0 := g + f0 * tops[i] if k > 0 else y0
-			var yb0 := g + f0 * tops[j] if k > 0 else y0
-			var a0 := Vector3(r0[i].x, ya0, r0[i].y)
-			var b0 := Vector3(r0[j].x, yb0, r0[j].y)
-			var a1 := Vector3(r1[i].x, g + f1 * tops[i], r1[i].y)
-			var b1 := Vector3(r1[j].x, g + f1 * tops[j], r1[j].y)
-			var e := (r1[j] - r1[i]).normalized()
-			var o := Vector2(e.y, -e.x) if cw else Vector2(-e.y, e.x)
-			var nrm := (b0 - a0).cross(a1 - a0).normalized()
-			if Vector2(nrm.x, nrm.z).dot(o) < 0.0:
-				nrm = -nrm
-			var hi := maxf(tops[i], tops[j])
-			if i < outer_end:
-				# Outer curved sail face: horizontal bands + night gradient measured from the SE tip
-				# edge (u = 0 at SE -> 36 at NE on east face; u = 0 at SE -> 34 at SW sail end).
-				_mode = skin
-				var u0 := 36.0 * float(ZLOTA_EAST_SEGS - i) / float(ZLOTA_EAST_SEGS) if i < ZLOTA_EAST_SEGS \
-						else 34.0 * float(i - ZLOTA_EAST_SEGS) / float(ZLOTA_SOUTH_SEGS)
-				var u1 := 36.0 * float(ZLOTA_EAST_SEGS - (i + 1)) / float(ZLOTA_EAST_SEGS) if i < ZLOTA_EAST_SEGS \
-						else 34.0 * float(i + 1 - ZLOTA_EAST_SEGS) / float(ZLOTA_SOUTH_SEGS)
-				_quad(a0, b0, b1, a1, nrm, ZLOTA_SAIL_GLASS, Vector2(u0, ya0 - _g), Vector2(u1, yb0 - _g),
-						Vector2(u1, b1.y - _g), Vector2(u0, a1.y - _g), hi)
-			else:
-				# Side step returns (NE & SW) and inner back of the rising blade: clean architectural
-				# pale silver-grey metal so the step edge reads crisp and the back of the tip stays unlit.
-				_mode = M_STONE
-				var step_col := Color("#c0c7ce") if (i == outer_end or i == n - 1) else Color("#9aa4ae")
-				_quad(a0, b0, b1, a1, nrm, step_col)
-	_zlota_edge_light(rings, tops, g)
-	# The sail's sloped top cap (glazed silver-grey, matching the roof slope).
+	_zlota_back_block(g, skin)
+	_zlota_leg(g, skin)
+	_mode = skin
+	var crease := _zlota_edge(ZLOTA_CREASE, g)
+	var north_east := _zlota_edge(ZLOTA_NORTH_EAST, g)
+	var north_end := _zlota_edge(ZLOTA_NORTH_END, g)
+	var fold := crease.slice(ZLOTA_FOLD_RING)
+	var south_end := _zlota_edge(ZLOTA_SOUTH_END, g, ZLOTA_FOLD_RING)
+	# The east face, the fold round the north, the fold round the south, the slab's thickness.
+	_zlota_loft(crease, north_east, 4, ZLOTA_SAIL_GLASS, 0.0, 37.0)
+	_zlota_loft(north_east, north_end, 2, ZLOTA_SAIL_GLASS, 37.0, 55.0)
+	_zlota_loft(fold, south_end, 2, ZLOTA_SAIL_GLASS, 0.0, 17.0)
+	var inner := _zlota_edge(ZLOTA_SLAB_INNER, g, 0, ZLOTA_FOLD_RING)
+	_zlota_loft(crease.slice(0, ZLOTA_FOLD_RING + 1), inner, 1, ZLOTA_SAIL_GLASS, 0.0, 2.4)
+	var north_wall: Array[Vector3] = []
+	for p in north_end:
+		north_wall.append(_zlota_north(p.x - ZLOTA_AT.x, p.y))
+	_zlota_return(north_end, north_wall)
+	var south_wall: Array[Vector3] = []
+	for p in south_end:
+		south_wall.append(_zlota_south(p.x - ZLOTA_AT.x, p.y - g, g))
+	_zlota_return(south_end, south_wall)
+	# The cut: one glazed slope from the tip down both ways, back to the block's walls. Behind the
+	# tip it meets the parapet's diagonal.
 	_mode = M_SKIN
-	var up := Vector3(axis.x * fall, 1.0, axis.y * fall).normalized()
-	var idx := Geometry2D.triangulate_polygon(top_ring)
-	if idx.is_empty():
-		idx = Geometry2D.triangulate_delaunay(top_ring)
-	for t in range(0, idx.size(), 3):
-		var a := top_ring[idx[t]]
-		var b := top_ring[idx[t + 1]]
-		var d := top_ring[idx[t + 2]]
-		_tri(Vector3(a.x, g + tops[idx[t]], a.y), Vector3(b.x, g + tops[idx[t + 1]], b.y),
-				Vector3(d.x, g + tops[idx[t + 2]], d.y), up, glass.lerp(roof, 0.45),
-				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	# A red aviation light on the 192 m sail tip itself.
-	var inward := tip - _zlota_flare_dir() * 1.1
-	var tip_y: float = g + plane.call(inward)
-	_red_lamp(_square(inward, 0.35), tip_y - 0.2, tip_y + 0.75)
+	var tip := crease[-1]
+	var ne := north_east[-1]
+	var diagonal: Array[Vector3] = []
+	for i in [3, 4]:
+		var q := _zlota_plan(ZLOTA_PARAPET[i].y, ZLOTA_PARAPET[i].z)
+		diagonal.append(Vector3(q.x, g + ZLOTA_PARAPET[i].x, q.y))
+	var ne_in := _zlota_north(ZLOTA_PARAPET[2].y, ne.y)
+	for t: Array in [[south_end[-1], tip, diagonal[1]], [south_end[-1], diagonal[1], south_wall[-1]],
+			[tip, diagonal[0], diagonal[1]], [tip, ne, ne_in], [tip, ne_in, diagonal[0]],
+			[ne, north_end[-1], north_wall[-1]], [ne, north_wall[-1], ne_in]]:
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		var n := (b - a).cross(c - a).normalized()
+		_tri(a, b, c, n if n.y > 0.0 else -n, ZLOTA_SLOPE_GLASS, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	# The slab's underside over the podium's garden.
+	_mode = M_STONE
+	var under := Color("#aeb6bd")
+	_quad(inner[0], crease[0], north_east[0], north_end[0], Vector3.DOWN, under)
+	# LED lines: the crease, and the cut's two edges.
+	var south_side := inner.slice(0, ZLOTA_FOLD_RING)
+	south_side.append_array(south_end)
+	_zlota_led(crease, north_east, south_side)
+	var low := Vector3(0.0, -4.0, 0.0)
+	_zlota_led([tip, ne, north_end[-1]], [tip + low, ne + low, north_end[-1] + low], [diagonal[0], ne_in, north_wall[-1]])
+	_zlota_led([tip, south_end[-1]], [tip + low, south_end[-1] + low], [diagonal[1], south_wall[-1]])
+	var lamp := Vector2(tip.x, tip.z).lerp(Vector2(diagonal[0].x, diagonal[0].z), 0.12)
+	_red_lamp(_square(lamp, 0.35), tip.y - 1.4, tip.y + 0.55)
 	_mode = keep
 	_collide(_zlota_ring(0.0))
 
 
-## Volume 1: the straight-sided back block (west, north, exposed SW and upper NE faces) in S_SAIL
-## vertical-strip mode, its flat roof at ZLOTA_BACK_TOP (178 m) with plant and ducts, and the 7 m
-## open vertical-bar crown frame rising to ZLOTA_CROWN_TOP (185 m) with aviation lights.
-func _zlota_back_block(back: PackedVector2Array, g: float, skin: float) -> void:
+## The leaning face of vertical strips under the south fold, the plain glass between it and the
+## slab, and the glazed storey under the slab.
+func _zlota_leg(g: float, skin: float) -> void:
 	var keep := _mode
 	_mode = skin
-	var y0 := g - 0.4
-	var y1 := g + ZLOTA_BACK_TOP
-	var run := 0.0
-	for i in back.size():
-		var a := back[i]
-		var b := back[(i + 1) % back.size()]
-		var length := a.distance_to(b)
-		var o := _out(back, a, b)
-		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
-				Vector3(o.x, 0.0, o.y), ZLOTA_BACK_GLASS, Vector2(run, y0 - _g), Vector2(run + length, y0 - _g),
-				Vector2(run + length, ZLOTA_BACK_TOP), Vector2(run, ZLOTA_BACK_TOP), ZLOTA_BACK_TOP)
-		run += length
-	# Flat roof floor at 178 m, recessed plant block and duct runs.
+	var east: Array[Vector3] = []
+	var west: Array[Vector3] = []
+	var wall: Array[Vector3] = []
+	for i in ZLOTA_LEG_EAST.size():
+		var h := ZLOTA_LEG_EAST[i].x
+		east.append(_zlota_at(ZLOTA_LEG_EAST, h, g if i > 0 else g - 0.4))
+		west.append(_zlota_at(ZLOTA_LEG_WEST, h, g if i > 0 else g - 0.4))
+		wall.append(_zlota_south(ZLOTA_LEG_WEST[i].y, maxf(h, ZLOTA_SKIRT), g))
+		wall[i].y = west[i].y
+	_zlota_loft(east, west, 1, ZLOTA_BACK_GLASS, 0.0, 18.0)
+	_zlota_return(west, wall)
+	# Its top, a short slope back to the block's wall under the bands.
+	var end := _zlota_at(ZLOTA_SOUTH_END, ZLOTA_FOLD, g)
+	var lift := Vector3(0.0, 5.0, 0.0)
 	_mode = M_STONE
-	_cap(back, y1, Color("#7d8790"))
-	var axis := (ZLOTA_NE - ZLOTA_SE).normalized()
-	var side := Vector2(-axis.y, axis.x)
-	_zlota_well(back, g, axis, side)
-	# Open vertical-bar crown frame (178..185 m) along the exposed west, north, upper east and SW
-	# edges of the back block (an open architectural screen with sky visible between the bars).
-	_zlota_crown(g)
+	var up := Vector3(0.0, 0.4, 0.9).normalized()
+	_quad(west[-1], end, _zlota_south(end.x - ZLOTA_AT.x, ZLOTA_FOLD, g) + lift,
+			_zlota_south(west[-1].x - ZLOTA_AT.x, ZLOTA_FOLD, g) + lift, up, ZLOTA_SHADE)
+	# The leg leans away from the podium's wall: the sliver between them, in the podium's skin.
+	_mode = M_SKIN + float(S_BANDS) / 16.0
+	var foot := _zlota_plan(7.95, -12.9)
+	_zlota_loft([east[0], east[1]], [Vector3(foot.x, east[0].y, foot.y), Vector3(foot.x, east[1].y - 1.0, foot.y)], 1,
+			ZLOTA_BACK_GLASS, 0.0, 2.6)
+	_mode = M_SKIN + float(S_GRID) / 16.0
+	var glass := Color("#6d8496")
+	var inner := _zlota_edge(ZLOTA_SLAB_INNER, g, 0, ZLOTA_FOLD_RING)
+	var beside: Array[Vector3] = []
+	for p in inner:
+		beside.append(_zlota_at(ZLOTA_LEG_EAST, p.y - g, g))
+	_zlota_loft(beside, inner, 1, glass, 0.0, 9.0)
+	var far := _zlota_north(-2.7, g + ZLOTA_SKIRT - 1.2)
+	var south := _zlota_at(ZLOTA_LEG_EAST, 32.0, g)
+	south.y = far.y
+	_zlota_loft([south, _zlota_at(ZLOTA_LEG_EAST, 38.5, g)], [far, far + Vector3(0.0, 5.0, 0.0)], 1, glass, 0.0, 36.0)
 	_mode = keep
 
 
-## The 9.5 m open thin-bar crown screen (175.0..184.5 m) on the back block's roof: many thin
-## vertical silver-grey fins (0.34 m wide every ~1.5 m) under a slim coping rail, reading as a
-## fine open vertical grid (crop_from_palace.jpg, h180) rather than heavy battlements, with red
-## aviation lights at the NW, NE and SW corners.
-func _zlota_crown(g: float) -> void:
+## The back block: strips on the west, south and north faces and on the east face over the cut, the
+## parapet round a sunken roof full of plant, the underside over the west pavement, the foot.
+func _zlota_back_block(g: float, skin: float) -> void:
 	var keep := _mode
+	_mode = skin
+	var south_west: Array[Vector3] = []
+	var north_west: Array[Vector3] = []
+	var north_east: Array[Vector3] = []
+	var south_in: Array[Vector3] = []
+	var nw := ZLOTA_PARAPET[1]
+	for p in ZLOTA_SOUTH_WEST:
+		var f := (p.x - ZLOTA_SKIRT) / (183.0 - ZLOTA_SKIRT)
+		south_west.append(_zlota_at(ZLOTA_SOUTH_WEST, p.x, g))
+		north_west.append(_zlota_north(nw.y, g + lerpf(ZLOTA_SKIRT, nw.x, f)))
+		north_east.append(_zlota_north(ZLOTA_PARAPET[2].y, g + lerpf(ZLOTA_SKIRT, ZLOTA_PARAPET[2].x, f)))
+		south_in.append(_zlota_south(ZLOTA_PARAPET[4].y if p.x > 150.0 else -8.0, p.x, g))
+	_zlota_loft(south_west, north_west, 1, ZLOTA_BACK_GLASS, 0.0, 39.0)
+	_zlota_loft([north_west[0], north_west[-1]], [north_east[0], north_east[-1]], 1, ZLOTA_BACK_GLASS, 39.0, 71.6)
+	# The south face: strips at the corner, then a tall slot of dark glass that sets the sail off.
+	var slot: Array[Vector3] = []
+	for p in ZLOTA_SOUTH_WEST:
+		slot.append(_zlota_south(ZLOTA_SLOT, p.x, g))
+	_zlota_loft(slot, south_west, 1, ZLOTA_BACK_GLASS, 105.0, 108.0)
+	_mode = M_SKIN + float(S_DARK) / 16.0
+	_zlota_loft(south_in, slot, 1, ZLOTA_DARK_GLASS, 91.0, 105.0)
+	_mode = skin
+	var top: Array[Vector3] = []
+	for p in ZLOTA_PARAPET:
+		var q := _zlota_plan(p.y, p.z)
+		top.append(Vector3(q.x, g + p.x, q.y))
+	_zlota_loft([Vector3(top[2].x, g + 154.0, top[2].z), top[2]], [top[3] - Vector3(0.0, 1.0, 0.0), top[3]], 1,
+			ZLOTA_BACK_GLASS, 71.6, 99.2)
+	# The parapet: a pale coping and its inner side, down to the deck.
 	_mode = M_STONE
-	var y0 := g + ZLOTA_BACK_TOP
-	var y1 := g + ZLOTA_CROWN_TOP
-	var rail_y := y1 - 0.42
-	var e_stop := ZLOTA_NE.lerp(ZLOTA_SE, 0.72)
-	var s_stop := ZLOTA_SW.lerp(ZLOTA_SE, 0.34)
-	var edges: Array = [
-		[ZLOTA_SW, ZLOTA_NW, _zlota_out(ZLOTA_SW, ZLOTA_NW, ZLOTA_SE)],
-		[ZLOTA_NW, ZLOTA_NE, _zlota_out(ZLOTA_NW, ZLOTA_NE, ZLOTA_SW)],
-		[ZLOTA_NE, e_stop, _zlota_out(ZLOTA_NE, ZLOTA_SE, ZLOTA_NW)],
-		[s_stop, ZLOTA_SW, _zlota_out(ZLOTA_SE, ZLOTA_SW, ZLOTA_NE)],
-	]
-	var bar_w := 0.42
-	var bar_d := 0.32
-	# Inset adjacent edges at shared corners (NW, NE, SW) so no two fins or coping rails overlap.
-	for idx_e in edges.size():
-		var ed: Array = edges[idx_e]
-		var a: Vector2 = ed[0]
-		var b: Vector2 = ed[1]
-		var out: Vector2 = ed[2]
-		var along := (b - a).normalized()
-		var trim_a := bar_d + 0.04 if idx_e in [1, 2] else 0.0
-		var trim_b := bar_d + 0.04 if idx_e == 3 else 0.0
-		var a2 := a + along * trim_a
-		var b2 := b - along * trim_b
-		var length := a2.distance_to(b2)
-		var count := maxi(4, roundi(length / 1.55))
-		for k in count + 1:
-			var t := float(k) / float(count)
-			var p := a2.lerp(b2, t)
-			var c := p - out * (bar_d * 0.5)
-			var hx := along * (bar_w * 0.5)
-			var hy := out * (bar_d * 0.5)
-			var fin := PackedVector2Array([c - hx - hy, c + hx - hy, c + hx + hy, c - hx + hy])
-			_prism(fin, y0, rail_y, ZLOTA_CROWN_BAR, Color(0, 0, 0, 0), M_STONE, M_STONE)
-		# Slim 0.42 m top frame rail tying the vertical fins together.
-		var ra := a2 - out * (bar_d * 0.5)
-		var rb := b2 - out * (bar_d * 0.5)
-		var rpoly := PackedVector2Array([ra - out * (bar_d * 0.5), rb - out * (bar_d * 0.5),
-				rb + out * (bar_d * 0.5), ra + out * (bar_d * 0.5)])
-		_prism(rpoly, rail_y, y1, ZLOTA_COPING, ZLOTA_COPING, M_STONE, M_STONE)
-	# Red aviation lights at the NW, NE and SW crown corners.
-	var c_mid := (ZLOTA_NE + ZLOTA_SE + ZLOTA_SW + ZLOTA_NW) * 0.25
-	for corner: Vector2 in [ZLOTA_NW, ZLOTA_NE, ZLOTA_SW]:
-		var p := corner + (c_mid - corner).normalized() * 0.7
-		_red_lamp(_square(p, 0.35), y1, y1 + 0.85)
+	var plan := PackedVector2Array()
+	for p in top:
+		plan.append(Vector2(p.x, p.z))
+	var inside := _ring_out(plan, -0.6)
+	for i in top.size():
+		var j := (i + 1) % top.size()
+		var a := Vector3(inside[i].x, top[i].y, inside[i].y)
+		var b := Vector3(inside[j].x, top[j].y, inside[j].y)
+		_quad(top[i], top[j], b, a, Vector3.UP, ZLOTA_COPING)
+		var o := -_out(plan, plan[i], plan[j])
+		_quad(Vector3(a.x, g + ZLOTA_DECK, a.z), Vector3(b.x, g + ZLOTA_DECK, b.z), b, a, Vector3(o.x, 0.0, o.y),
+				Color("#aab4bd"))
+	_cap(inside, g + ZLOTA_DECK, Color("#7d8790"))
+	_zlota_well(inside, g)
+	for i in 3:
+		var lamp := inside[i]
+		_red_lamp(_square(lamp, 0.35), top[i].y, top[i].y + 0.85)
+	# The foot: the mapped core up to the skirt, and the block's underside round it.
+	_mode = M_STONE
+	var ring := _zlota_ring(0.0)
+	var foot_top := g + ZLOTA_SKIRT - 1.0
+	_mode = M_SKIN + float(S_BANDS) / 16.0
+	for i in range(2, 5):
+		_wall(ring[i], ring[i + 1], g - 0.4, foot_top, _out(ring, ring[i], ring[i + 1]), ZLOTA_BACK_GLASS)
+	_mode = M_STONE
+	# The lid follows the leaning leg's outline at that height, and covers the sliver beside it.
+	var lid := PackedVector2Array([_zlota_plan(7.9, -12.7)])
+	for line: Array[Vector3] in [ZLOTA_LEG_EAST, ZLOTA_LEG_WEST]:
+		var p := _zlota_at(line, ZLOTA_SKIRT - 1.0, 0.0)
+		lid.append(Vector2(p.x, p.z - 0.3))
+	lid.append_array(ring.slice(2))
+	_cap(lid, foot_top, Color("#6d757c"))
+	_quad(south_west[0], north_west[0], north_east[0], south_in[0], Vector3.DOWN, Color("#9aa4ae"))
 	_mode = keep
 
 
@@ -4350,19 +4338,38 @@ func _zlota_garden(parts: Array, g: float) -> void:
 					pieces.append(q)
 		for piece in pieces:
 			_varso_garden(piece, g + h, ZLOTA_TERRACE)
+		# The lawn runs on under the slab, with no trees there.
+		var keep := _mode
+		_mode = M_STONE
+		for q in Geometry2D.intersect_polygons(_pts(b["p"]), _zlota_ring(h)):
+			for bare in Geometry2D.clip_polygons(q, _zlota_ring(0.0)):
+				if bare.size() >= 3 and not Geometry2D.is_polygon_clockwise(bare) and _area(bare) >= 8.0:
+					_cap(bare, g + h + 0.12, ZLOTA_LAWN)
+		_mode = keep
 
 
-## Recessed rooftop plant block and four duct runs on the back block's flat roof deck (ZLOTA_BACK_TOP),
-## inside the open vertical-bar crown frame (top view: mechanical equipment inside the open roof).
-func _zlota_well(box: PackedVector2Array, g: float, axis: Vector2, side: Vector2) -> void:
+## The roof's plant inside the parapet (the top view): a tall block in the middle and a ring of
+## ducts round it, on the deck.
+func _zlota_well(box: PackedVector2Array, g: float) -> void:
 	var keep := _mode
 	_mode = M_STONE
-	var deck := g + ZLOTA_BACK_TOP
-	var c := _centre(box)
+	var deck := g + ZLOTA_DECK
+	var axis := (box[1] - box[0]).normalized()
+	var side := Vector2(-axis.y, axis.x)
+	var c := (box[0] + box[1] + box[2] + box[3]) * 0.25
 	var hx := axis * 8.0
-	var hy := side * 5.5
-	_prism(PackedVector2Array([c - hx - hy, c + hx - hy, c + hx + hy, c - hx + hy]), deck, deck + 2.8,
-			Color("#5e656c"), Color("#6d757c"), M_STONE, M_STONE)
+	var hy := side * 4.0
+	_prism(PackedVector2Array([c - hx - hy, c + hx - hy, c + hx + hy, c - hx + hy]), deck, deck + 5.6,
+			Color("#8a8f93"), Color("#a89c90"), M_STONE, M_STONE)
+	# Two rows of pale air handling units along the west and the north-east parapet.
+	for row: Array in [[box[0].lerp(box[1], 0.22), box[0].lerp(box[1], 0.8)], [box[2].lerp(box[3], 0.12), box[2].lerp(box[3], 0.6)]]:
+		var a: Vector2 = row[0]
+		var b: Vector2 = row[1]
+		var into := (b - a).normalized().orthogonal()
+		if into.dot(c - a) < 0.0:
+			into = -into
+		_prism(PackedVector2Array([a + into * 1.6, b + into * 1.6, b + into * 3.8, a + into * 3.8]), deck, deck + 2.4,
+				PAL_ALUMINIUM, PAL_ALUMINIUM.lightened(0.15), M_STONE, M_STONE)
 	# The long runs cover the corners; the end runs stop at their inner faces (no overlap).
 	var ex := axis * 9.5
 	var ey := side * 7.0
@@ -4412,15 +4419,15 @@ func _zlota_run(ring: PackedVector2Array, i0: int, i1: int, s0: float, s1: float
 
 
 ## z26_lobby, z26_portal, z26_blade, z26_plinth: the south entrance on Złota and the dark foot.
-## All on the foot ring (`_zlota_ring(0.0)`); the south face is its run SE (index
-## ZLOTA_EAST_SEGS) to the soft south-west corner.
+## All on the foot ring (`_zlota_ring(0.0)`); the south face is its first edge, from
+## the east.
 func _zlota_foot(parts: Array, g: float) -> void:
 	var keep := _mode
 	var none := Vector2(-1, -1)
 	var ring := _zlota_ring(0.0)
-	var i0 := ZLOTA_EAST_SEGS
-	var i1 := ZLOTA_EAST_SEGS + ZLOTA_SOUTH_SEGS
-	var sc := ZLOTA_LOBBY_AT * ZLOTA_SE.distance_to(ZLOTA_SW)
+	var i0 := 0
+	var i1 := 1
+	var sc := ZLOTA_LOBBY_AT
 	var l0 := sc - ZLOTA_LOBBY_W * 0.5
 	var l1 := sc + ZLOTA_LOBBY_W * 0.5
 	# z26_lobby: a dark double-height glass quad, 0.08 m out of the skin (warm at night).
