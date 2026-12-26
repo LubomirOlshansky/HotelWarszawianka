@@ -86,6 +86,7 @@ func _build_inflancka_estate(_site: Dictionary) -> void:
 		var look: String = IE_HOUSES[i][5]
 		_ie_house(rings[i][0], rings[i][1], look, rings, IE_WHITE if look == "bands" else IE_WALL, IE_SEDUM, IE_GLASS)
 	_ie_garden()
+	_ie_gate()
 
 
 func _build_stawki_triangle(site: Dictionary) -> void:
@@ -111,7 +112,7 @@ func _ie_house(ring: PackedVector2Array, h: float, look: String, all: Array, wal
 		var b := inner[(i + 1) % inner.size()]
 		_wall(a, b, _g + h - 0.5, _g + h, -_out(inner, a, b), wall.darkened(0.12))
 	_cap(inner, _g + h - 0.5, deck)
-	_collide(ring)
+	_collide_tall(ring)
 	var floors := floori((h - IE_FOOT - 0.9) / IE_FLOOR)
 	for i in ring.size():
 		var a := ring[i]
@@ -187,12 +188,23 @@ func _ie_fits(rect: Rect2, ring: PackedVector2Array) -> bool:
 	return true
 
 
+## The one way in between the houses, on the west side, has the estate's steel gate: residents only.
+func _ie_gate() -> void:
+	var a := _ie_at(0.0, 13.8)
+	var b := _ie_at(0.0, 21.2)
+	var foot := _ground_under(PackedVector2Array([a, b, a.lerp(b, 0.5)]))
+	var width := kit_front_out(a, b, -IE_U)
+	kit_railing(0.0, width, foot + 0.1, foot + 1.9, IE_BAND, 1.2, 0.06)
+	_collide_low(_lrect(Rect2(0.0, -0.1, width, 0.2)), 1.9)
+
+
 ## The garden on the garage's deck, a hand over the ground: brick paths with lawns, red play squares
 ## and hedges laid on them, a clear step apart.
 func _ie_garden() -> void:
 	_mode = M_STONE
 	for bed: Array in [[6.0, 33.0, 154.0, 64.0], [120.0, 14.0, 156.0, 33.0], [112.0, 64.0, 154.0, 74.0], [37.0, 64.0, 112.0, 70.0]]:
 		_prism(kit_ccw(_ie_ring(bed)), _g - 0.6, _g + 0.35, IE_PATH.darkened(0.15), IE_PATH, M_STONE, M_STONE)
+		_collide_span(kit_ccw(_ie_ring(bed)), _g - 1.5, _g + 0.47)  # knee-high where the ground falls
 	for bed: Array in IE_LAWNS:
 		_prism(kit_ccw(_ie_ring(bed)), _g + 0.3, _g + 0.47, IE_LAWN.darkened(0.2), IE_LAWN, M_STONE, M_STONE)
 	for bed: Array in IE_PLAYS:

@@ -88,11 +88,14 @@ func _build_central_garden(_site: Dictionary) -> void:
 
 
 func _cg_shell(outline: PackedVector2Array, bays: Array[String], south: bool) -> void:
-	_g = _ground_under(outline)
+	# The plot falls by over 3 m. On its lowest point the first slab would hang at a bonnet's height on the
+	# high side: the shell stands on the mean ground, and the foot goes down to the low corner.
+	var low := _ground_under(outline)
+	_g = _mean_ground(outline)
 	_mode = M_STONE
 	var ground_core := _ring_out(outline, -CG_ARCADE)
-	_prism(ground_core, _g - 1.0, _g + CG_FIRST - CG_SLAB, CG_VOID, Color.TRANSPARENT, M_STONE)
-	_collide(ground_core)
+	_prism(ground_core, low - 1.0, _g + CG_FIRST - CG_SLAB, CG_VOID, Color.TRANSPARENT, M_STONE)
+	_collide_tall(ground_core)
 
 	# The mapped outer edges belong to the slabs, including the balcony overhangs. The exposed
 	# underside reaches to the backing wall of the open ground floor.
@@ -303,6 +306,9 @@ func _cg_yard(at: Vector2, south: bool) -> void:
 			var pts: Array[Vector3] = []
 			for p in patch:
 				pts.append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.035, p.y))
+			var drop := maxf(maxf(pts[0].y, pts[1].y), maxf(pts[2].y, pts[3].y)) - minf(minf(pts[0].y, pts[1].y), minf(pts[2].y, pts[3].y))
+			if drop > 0.8:
+				continue  # over the edge of the pit a flat patch would hang in the air
 			_quad(pts[0], pts[1], pts[2], pts[3], Vector3.UP, CG_SAND.darkened(h * 0.09))
 	for pond: Vector2 in [Vector2(-4.0, 4.0), Vector2(3.4, -6.0)]:
 		var ring := PackedVector2Array()

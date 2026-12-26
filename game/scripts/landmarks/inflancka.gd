@@ -788,6 +788,7 @@ func _build_inflancka_pools(site: Dictionary) -> void:
 	# The court lies higher than the pools: its own ground, or the lawn covers it.
 	g = _mean_ground(court) + 0.15
 	_prism(court, g - 0.6, g + 0.2, IP_SANDC.darkened(0.2), IP_SANDC, M_STONE, M_STONE)
+	_collide_span(court, g - 1.0, g + 0.5)
 	for sgn: float in [-1.0, 1.0]:
 		var post := IP_SAND + cv * 4.8 * sgn
 		_beam(Vector3(post.x, g, post.y), Vector3(post.x, g + 2.5, post.y), 0.1, IP_STEEL)
@@ -825,7 +826,7 @@ func _ip_slide(g: float) -> void:
 			_beam(prev, here, 0.9, IP_GREEN)
 		prev = here
 	_cap(_ip_circle(c + Vector2(cos(0.4 + TAU * 1.5), sin(0.4 + TAU * 1.5)) * 5.0, 1.6, 12), g + IP_DECK_H + 0.06, IP_WATER)
-	_collide(_ip_circle(c, 1.6, 8))
+	_collide(_ip_circle(c, 3.7, 8))  # round the spiral, not only its posts
 
 
 ## The air dome over the indoor pool: a concrete kerb round OSM's outline, then a cushion over
@@ -880,16 +881,20 @@ func _ip_dome(outline: PackedVector2Array) -> void:
 			var col := IP_DOME.darkened(0.035) if j % 2 == 0 else IP_DOME
 			_quad(a, b, d, e, nrm, col)
 	_ip_entrance(ring, g)
-	_collide(ring)
+	_collide_tall(ring)
 
 
-## The outdoor deck remains dark when closed. Low metal rails stop the deck edge reading as paving.
+## The outdoor deck remains dark when closed. Low metal rails all round stop the deck edge reading as
+## paving, and stop a car.
 func _ip_deck_edges(leisure: PackedVector2Array, lap: PackedVector2Array, top: float) -> void:
 	for deck: PackedVector2Array in [leisure, lap]:
-		var edge := _inflancka_long_edge(deck)
-		var width := kit_front_out(edge[0], edge[1], _out(deck, edge[0], edge[1]))
-		kit_face(-0.22)
-		kit_railing(0.42, width - 0.42, top, top + 0.95, IP_STEEL.darkened(0.34), 0.88, 0.045)
+		for i in deck.size():
+			var a := deck[i]
+			var b := deck[(i + 1) % deck.size()]
+			var width := kit_front_out(a, b, _out(deck, a, b))
+			kit_face(-0.22)
+			kit_railing(0.42, width - 0.42, top, top + 0.95, IP_STEEL.darkened(0.34), 1.75, 0.045)
+		_collide_span(deck, top - 1.5, top + 0.95)
 
 
 ## The doors and small air plant sit on the dome's low curb, keeping the fabric crown clear.
@@ -909,4 +914,5 @@ func _ip_entrance(ring: PackedVector2Array, g: float) -> void:
 	kit_face(0.0)
 	_collide(shell)
 	kit_cooling_row(width * 0.25, 0.96, g + 0.04, 2, 1.6, Vector2(1.25, 0.95), IP_STEEL)
+	_collide_low(_rect(width * 0.25, 0.96, 1.5, 0.5), 1.1)
 

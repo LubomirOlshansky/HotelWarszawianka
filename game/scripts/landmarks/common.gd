@@ -208,6 +208,24 @@ func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
 
 
+## Car collision round a tall house on uneven ground: one wall from under the lowest ground along the ring
+## to 6 m over the highest. `_collide` runs straight between the ground at an edge's two ends, and where
+## that differs by metres (Arkadka's plaza, 7 m over the avenue) the wall passes over or under a car midway.
+func _collide_tall(ring: PackedVector2Array) -> void:
+	var low := INF
+	var high := -INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var y: float = map.terrain_height(p.x, p.y)
+			low = minf(low, y)
+			high = maxf(high, y)
+	_collide_span(ring, low - 1.0, high + 6.0)
+
+
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
 ## ground under it, so nothing invisible stands above it.
 func _collide_low(ring: PackedVector2Array, h: float) -> void:

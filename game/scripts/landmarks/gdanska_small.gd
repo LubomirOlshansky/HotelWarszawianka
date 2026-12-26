@@ -112,6 +112,7 @@ func _build_carwash_slominskiego(site: Dictionary) -> void:
 	# Its low hedge, open where the two paths come in.
 	for run: Array in [[1.5, 12.0], [14.0, 22.0], [24.0, 34.0]]:
 		_lbox((run[0] + run[1]) * 0.5, 1.5, (run[1] - run[0]) * 0.5, 0.5, g - 0.3, g + 0.9, Color("#58723f"))
+		_collide_low(_lrect(Rect2(run[0], 1.0, run[1] - run[0], 1.0)), 0.9)
 	_gs_wash_mouth(CW_WEST, CW_WEST - south * CW_BAR, g)
 	_gs_wash_mouth(CW_EAST, CW_EAST - south * CW_BAR, g)
 	# Rear hall doors on the yard side: three bays with coloured brushes behind them.
@@ -175,6 +176,7 @@ func _build_gdanska_huts(site: Dictionary) -> void:
 				var bins: Array[Color] = [Color("#d8b52f"), Color("#2f6bb0"), Color("#4c7a4a")]
 				for j in bins.size():
 					_kbox(1.2 + j * 1.5, 2.4 + j * 1.5, 0.6, 1.5, _g - 0.2, _g + 1.25, bins[j])
+				_collide_low(_lrect(Rect2(1.2, 0.6, 4.2, 0.9)), 1.25)
 			elif absf(n.x) > 0.7:   # the long sides: a steel door between two barred windows
 				kit_door(wide * 0.5, _g + 0.1, 2.2, 0.65, GH_TRIM, PAL_DARK_STEEL)
 				for u: float in [0.2, 0.8]:

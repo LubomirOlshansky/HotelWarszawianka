@@ -220,7 +220,7 @@ const BUDGET := {
 		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 7600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1700, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
-		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
+		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1409, "zamkowy": 8300,
 		"gpxz": 12000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
 		"manufaktura_praska": 5000, "na_okrzei": 3500, "polskie_radio": 3000,
 		"dom_poselski": 5000, "stary_dom_poselski": 7000,
@@ -812,11 +812,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-3050.14, -1892.02), Vector2(-3082.02, -1916.31)]:
 		if marks.replaces(at):
 			problems.append("vizja_park: the neighbouring LoD2 run at %s would be dropped" % at)
-	# Intraco Prime keeps the western housing and service building. The older Intraco
-	# tower and podium are already modelled, so their LoD2 run centres must still belong to Intraco.
-	for at: Vector2 in [Vector2(-1930.54, -2249.26), Vector2(-1912.99, -2273.93)]:
-		if marks.replaces(at):
-			problems.append("intraco_prime: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Intraco Prime keeps the western housing; the wing west of it is Trójkąt przy Stawki's since
+	# December 2026. The older Intraco tower and podium are already modelled, so their LoD2 run
+	# centres must still belong to Intraco.
+	if marks.replaces(Vector2(-1912.99, -2273.93)):
+		problems.append("intraco_prime: the neighbouring LoD2 run at (-1912.99, -2273.93) would be dropped")
+	if _host_at(marks, Vector2(-1930.54, -2249.26), {}).get("key") != "stawki_triangle":
+		problems.append("stawki_triangle: the LoD2 run at (-1930.54, -2249.26) is not its own")
 	for at: Vector2 in [Vector2(-1864.41, -2278.80), Vector2(-1863.42, -2267.55)]:
 		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "intraco":
 			problems.append("intraco_prime: the existing Intraco no longer owns the LoD2 run at %s" % at)
@@ -2287,10 +2289,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: LoD2 run or OSM shell at %s would stay" % [key, at])
 	for at: Vector2 in [Vector2(-1553.66, 207.12), Vector2(-1545.76, 272.2),
-			Vector2(-1966.95, -2727.92), Vector2(-1978.53, -2728.33),
 			Vector2(-2051.3, -2675.8)]:
 		if marks.replaces(at):
 			problems.append("row 212: neighbouring shell or rail service building at %s would be replaced" % at)
+	# The two service huts by the viaduct have their own model (landmarks/gdanska_small.gd).
+	for at: Vector2 in [Vector2(-1966.95, -2727.92), Vector2(-1978.53, -2728.33)]:
+		if _host_at(marks, at, {}).get("key") != "gdanska_huts":
+			problems.append("gdanska_huts: the hut at %s is not its own" % at)
 	# The east parcel already has city treatment of its own.
 	if _host_at(marks, Vector2(-1446.0, 247.7), {}).get("key") == "warsaw_towers":
 		problems.append("warsaw_towers: the east parcel belongs to another site")
@@ -2772,6 +2777,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: site not found" % key)
 		return
 	var s: Dictionary = marks.sites[k]
+	# The card's place in `info`, as the game reads it: a quiet site earlier in the list has none.
+	k = int(s.get("pick_id", k + 1)) - 1
 	var rec := Recorder.new()
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
@@ -3299,6 +3306,7 @@ const DRESSES_BLOCK := ["blk_2250406 dom_chlopa"]
 const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
+		"inflancka_small inflancka_pools",  # three pavilions round the dome: their middle lies in it
 		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
 		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
 
