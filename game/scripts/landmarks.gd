@@ -801,6 +801,9 @@ const INFO := {
 	"bankowy_east": ["Plac Bankowy 4",
 			"Długi modernistyczny galeriowiec wzdłuż torów tramwajowych z pasażem sklepów i Kerfik Express w parterze.",
 			"Long 1960s modernist gallery slab along the tram tracks with ground-floor shops and Kerfik Express."],
+	"bank_marszalkowska": ["Bank · Marszałkowska 115",
+			"Białe żebra kamienne otaczają dziedziniec nad cofniętym parterem.",
+			"White stone fins wrap a courtyard above the recessed ground floor."],
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
@@ -3498,6 +3501,7 @@ func _find_sites() -> void:
 	_run(&"_find_karowa_corner_pavilions", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
+	_run(&"_find_bank_marszalkowska", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -4353,6 +4357,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gielda", [s])
 			"bankowy_east":
 				_run(&"_build_bankowy_east", [s])
+			"bank_marszalkowska":
+				_run(&"_build_bank_marszalkowska", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
