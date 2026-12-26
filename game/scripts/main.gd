@@ -3102,7 +3102,7 @@ const STORY_BLURBS := {
 	"dekalog": ["Warszawa Kieślowskiego z Claire.", "Kieślowski's Warsaw, with Claire."],
 	"kawa": ["Kawowy rajd po mieście.", "A coffee run across the city."],
 	"padel": ["Czwarty do padla w WTS Deska.", "A fourth for padel at WTS Deska."],
-	"meet": ["Nocny spot na Defiladzie.", "A night car meet on Plac Defilad."],
+	"meet": ["Nocny spot na placu Teatralnym.", "A night car meet on Plac Teatralny."],
 	"kino": ["Kopia filmu, cztery kina.", "One film print, four cinemas."],
 	"tesla": ["Bartek, śmigłowiec i martwe TESŁO.", "Bartek, a helicopter and a dead TESŁO."],
 }
