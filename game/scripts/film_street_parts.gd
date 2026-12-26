@@ -13,6 +13,11 @@ const COOL := Color("#dfe9f2")
 const LIMESTONE := Color("#9f9c90")
 const PIER := Color("#b3b0a4")
 const STONE := Color("#72726e")
+const PALE_STONE := Color("#9caab9")
+const PALE_PIER := Color("#a8b6c6")
+const PALE_BASE := Color("#848f9b")
+const LOGGIA_CONCRETE := Color("#c5d0d8")
+const LOGGIA_PANEL := Color("#b6c1c9")
 const PAVING := Color("#514d47")
 const FRAME := Color("#42484b")
 const IRON := Color("#24292e")
@@ -32,14 +37,16 @@ const HEDGE := Color("#49533b")
 const TOPIARY := Color("#3c4c36")
 const TRAM_RED := Color("#a23f39")
 const TRAM_GLASS := Color("#849da5")
-const POSTER_BLUE := Color("#27546a")
-const POSTER_PINK := Color("#a13565")
-const POSTER_ORANGE := Color("#ffb772")
-const POSTER_MINT := Color("#82e0d3")
+const POSTER_BLUE := Color("#263e50")
+const POSTER_PINK := Color("#593349")
+const POSTER_ORANGE := Color("#b2845d")
+const POSTER_MINT := Color("#6b9c94")
 const DISPLAY := [Color("#9f5550"), Color("#ab916c"), Color("#698468"), Color("#718ba0")]
 const CERAMICS := [Color("#c0b4a0"), Color("#607eaa"), Color("#b9946d")]
 const PRODUCE := [Color("#72874a"), Color("#a35f48"), Color("#a59459")]
 const BASE_TOP := 7.05
+const NORTH_BASE_TOP := 4.2
+const NORTH_ROWS := 12
 const BACK := 0.37  # Above the map wall after the row's 0.5 m offset.
 const TENEMENT_SHELL := 0.5  # StreetLevel.THICK, measured from the same row frame.
 
@@ -51,7 +58,7 @@ static func front(st: SurfaceTool, xf: Transform3D, row: Dictionary) -> bool:
 	var length := a.distance_to(b)
 	match str(row["k"]):
 		"prosta_residential":
-			_shops(st, xf, length, row, BASE_TOP)
+			_shops(st, xf, length, row, BASE_TOP, PALE_STONE, PALE_PIER, PALE_BASE)
 			_residential(st, xf, length, row)
 			if row.has("corner"):
 				_residential_corner(st, xf, length, row)
@@ -60,8 +67,10 @@ static func front(st: SurfaceTool, xf: Transform3D, row: Dictionary) -> bool:
 		"prosta_office":
 			_office(st, xf, length, row)
 		"prosta_north":
-			_shops(st, xf, length, row, 4.2)
-			_north_balconies(st, xf, length, str(row["rhythm"]))
+			_shops(st, xf, length, row, NORTH_BASE_TOP, LOGGIA_CONCRETE, LOGGIA_PANEL, PALE_BASE)
+			_north_balconies(st, xf, length, row)
+		"prosta_north_end":
+			_north_end(st, xf, length, float(row["height"]))
 		_:
 			return false
 	return true
@@ -82,7 +91,7 @@ static func thing(st: SurfaceTool, xf: Transform3D, kind: String, length: float,
 			for i in posts:
 				_bevel_post(st, xf, lerpf(-length * 0.5, length * 0.5, float(i) / (posts - 1)))
 		"tramstop":
-			_tramstop(st, xf, bool(row.get("existing", false)))
+			_tramstop(st, xf, row)
 		_:
 			return false
 	return true
@@ -94,7 +103,8 @@ static func _solid(st: SurfaceTool, xf: Transform3D, low: Vector3, high: Vector3
 
 
 ## Consecutive shop widths fix each pier and fascia to the photographed order.
-static func _shops(st: SurfaceTool, xf: Transform3D, length: float, row: Dictionary, top: float) -> void:
+static func _shops(st: SurfaceTool, xf: Transform3D, length: float, row: Dictionary, top: float,
+		stone := LIMESTONE, pier_paint := PIER, base := STONE) -> void:
 	var units: Array = row["units"]
 	var two_storeys := top > 5.0
 	var face := float(row["face"])
@@ -116,29 +126,29 @@ static func _shops(st: SurfaceTool, xf: Transform3D, length: float, row: Diction
 		var mode := str(unit.get("light", "dark"))
 		var kind := str(unit["kind"])
 		var glow := _room_light(mode)
-		_solid(st, own, Vector3(lo, 0.0, BACK), Vector3(hi, 0.14, face + 0.06), STONE)
+		_solid(st, own, Vector3(lo, 0.0, BACK), Vector3(hi, 0.14, face + 0.06), base)
 		_room(st, own, Rect2(lo, 0.15, hi - lo, fascia - 0.49), Vector2(BACK, face), kind, mode)
 		var sign_front := upper + 0.16 if two_storeys else face + 0.18
 		if two_storeys:
-			_solid(st, own, Vector3(lo + 0.025, 3.235, face - 0.035), Vector3(hi - 0.025, 3.765, sign_front - 0.04), STONE)
+			_solid(st, own, Vector3(lo + 0.025, 3.235, face - 0.035), Vector3(hi - 0.025, 3.765, sign_front - 0.04), base)
 		_sign(st, own, Vector3(0, fascia, sign_front), hi - lo, 0.63, str(unit.get("sign", "")), paint, ink, mode != "dark")
-		if bool(unit.get("blade", false)):
-			_blade(st, own, Vector3(lo + 0.32, fascia + 0.56, sign_front), str(unit["mark"]), paint, ink)
+		if unit.has("blade"):
+			_blade(st, xf, Vector3(x + 0.56, 3.9, sign_front), str(unit["blade"]), paint, ink)
 		if two_storeys:
-			_solid(st, own, Vector3(lo, 3.80, BACK), Vector3(hi, 4.03, upper + 0.13), PIER)
+			_solid(st, own, Vector3(lo, 3.80, BACK), Vector3(hi, 4.03, upper + 0.13), pier_paint)
 			var upstairs := "warm" if i % 4 == 2 and mode != "dark" else "dark"
 			_room(st, own, Rect2(lo, 4.05, hi - lo, 2.65), Vector2(BACK, upper), "office", upstairs)
 			if mode != "dark" and kind != "entry":
 				StreetParts.box(st, own, Vector3(0, 3.12, face + 0.13), Vector3(hi - lo - 0.15, 0.08, 0.12), glow, Models.LIT_WINDOW)
 		var left := x if i == 0 else x - pier * 0.45
-		_solid(st, xf, Vector3(left, -0.18, BACK - 0.14), Vector3(x + pier * 0.5, top - 0.13, face + 0.12), PIER)
+		_solid(st, xf, Vector3(left, -0.18, BACK - 0.14), Vector3(x + pier * 0.5, top - 0.13, face + 0.12), pier_paint)
 		if two_storeys and upper > face:
-			_solid(st, xf, Vector3(left + 0.035, 3.82, face + 0.16), Vector3(x + pier * 0.47, top - 0.16, upper + 0.10), PIER)
+			_solid(st, xf, Vector3(left + 0.035, 3.82, face + 0.16), Vector3(x + pier * 0.47, top - 0.16, upper + 0.10), pier_paint)
 		x += width
-	_solid(st, xf, Vector3(length - 0.25, -0.18, BACK - 0.14), Vector3(length, top - 0.13, face + 0.12), PIER)
+	_solid(st, xf, Vector3(length - 0.25, -0.18, BACK - 0.14), Vector3(length, top - 0.13, face + 0.12), pier_paint)
 	if two_storeys and upper > face:
-		_solid(st, xf, Vector3(length - 0.22, 3.82, face + 0.16), Vector3(length - 0.03, top - 0.16, upper + 0.10), PIER)
-	_solid(st, xf, Vector3(0, top - 0.30, -0.46), Vector3(length, top, upper + 0.38), LIMESTONE)
+		_solid(st, xf, Vector3(length - 0.22, 3.82, face + 0.16), Vector3(length - 0.03, top - 0.16, upper + 0.10), pier_paint)
+	_solid(st, xf, Vector3(0, top - 0.30, -0.46), Vector3(length, top, upper + 0.38), stone)
 
 
 ## Colour for a lit interior and its ceiling fixtures.
@@ -276,13 +286,21 @@ static func _letters(st: SurfaceTool, xf: Transform3D, label: String, at: Vector
 	PixelFont.add_quads(st, label, xf * origin, xf.basis.x, Vector3.DOWN, px, ink, part)
 
 
-## The sign is carried by one bracket, with distinct outward faces on its two sides.
-static func _blade(st: SurfaceTool, xf: Transform3D, at: Vector3, label: String, paint: Color, ink: Color) -> void:
-	StreetParts.box(st, xf, at + Vector3(0, 0.38, 0.19), Vector3(0.09, 0.09, 0.46), IRON)
-	StreetParts.box(st, xf, at + Vector3(0, 0, 0.33), Vector3(0.13, 0.66, 0.66), paint)
-	for side: float in [-1, 1]:
-		var own := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), at + Vector3(side * 0.10, 0, 0.33))
-		_letters(st, own, label, Vector3.ZERO, 0.54, 0.047, ink, Models.LIT_SIGN)
+## A cantilevered sign with the foot clear of traffic, read top to bottom on both faces.
+static func _blade(st: SurfaceTool, xf: Transform3D, foot: Vector3, label: String, paint: Color, ink: Color) -> void:
+	var centre := foot + Vector3(0, 2.0, 0.71)
+	for y: float in [0.24, 3.46]:
+		StreetParts.box(st, xf, foot + Vector3(0, y, -0.11), Vector3(0.12, 0.09, 0.62), IRON)
+	StreetParts.box(st, xf, centre, Vector3(0.14, 4.0, 1.2), paint)
+	var pitch := minf(0.68, 3.50 / label.length())
+	for side: float in [-1.0, 1.0]:
+		var own := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), centre + Vector3.RIGHT * side * 0.082)
+		for s: float in [-1.0, 1.0]:
+			_column(st, own, Vector3(s * 0.55, -1.935, 0), Vector3(s * 0.55, 1.935, 0), 0.016, 0.016, ink, 5, Models.LIT_SIGN)
+			_column(st, own, Vector3(-0.55, s * 1.935, 0), Vector3(0.55, s * 1.935, 0), 0.016, 0.016, ink, 5, Models.LIT_SIGN)
+		for i in label.length():
+			var y := (float(label.length() - 1) * 0.5 - i) * pitch
+			_letters(st, own, label[i], Vector3(0, y, 0), 0.94, pitch / 11.0, ink, Models.LIT_SIGN)
 
 
 ## Six limestone storeys. A wider, darker bay interrupts ranks of narrow French windows.
@@ -297,34 +315,34 @@ static func _residential(st: SurfaceTool, xf: Transform3D, length: float, row: D
 	var stepped := face - 0.91
 	for r in 6:
 		var y := BASE_TOP + storey * r
-		_solid(st, xf, Vector3(0, y + 0.025, BACK), Vector3(length, y + 0.42, face + 0.08), LIMESTONE)
-		_solid(st, xf, Vector3(0, y + 2.72, BACK + 0.035), Vector3(length, y + storey, face + 0.045), PIER.darkened(0.04))
+		_solid(st, xf, Vector3(0, y + 0.025, BACK), Vector3(length, y + 0.42, face + 0.08), PALE_STONE)
+		_solid(st, xf, Vector3(0, y + 2.72, BACK + 0.035), Vector3(length, y + storey, face + 0.045), PALE_PIER.darkened(0.04))
 		for i in rhythm.length():
 			var p := rhythm[i]
 			var wide := pitch * (0.85 if p == "L" else 0.61 if p == "F" else 0.39)
 			var cx := (i + 0.5) * pitch
 			var reveal := minf(face - 0.36, 0.48) if p == "L" else face - 0.25
-			_solid(st, xf, Vector3(i * pitch + 0.025, y + 0.45, BACK), Vector3(cx - wide * 0.5, y + 2.69, face), LIMESTONE)
-			_solid(st, xf, Vector3(cx + wide * 0.5, y + 0.45, BACK + 0.03), Vector3((i + 1) * pitch - 0.025, y + 2.69, face - 0.028), LIMESTONE.darkened(0.035 * (i % 3)))
+			_solid(st, xf, Vector3(i * pitch + 0.025, y + 0.45, BACK), Vector3(cx - wide * 0.5, y + 2.69, face), PALE_STONE)
+			_solid(st, xf, Vector3(cx + wide * 0.5, y + 0.45, BACK + 0.03), Vector3((i + 1) * pitch - 0.025, y + 2.69, face - 0.028), PALE_STONE.darkened(0.035 * (i % 3)))
 			var tint := DARK_GLASS if p == "L" else GLASS
 			if p == "L":
-				_solid(st, xf, Vector3(cx - wide * 0.5, y + 0.47, reveal), Vector3(cx + wide * 0.5, y + 0.57, face + 0.05), STONE)
+				_solid(st, xf, Vector3(cx - wide * 0.5, y + 0.47, reveal), Vector3(cx + wide * 0.5, y + 0.57, face + 0.05), PALE_BASE)
 				StreetParts.box(st, xf, Vector3(cx, y + 0.86, face - 0.035), Vector3(wide - 0.12, 0.60, 0.065), DARK_GLASS.lightened(0.13))
 				StreetParts.box(st, xf, Vector3(cx, y + 1.19, face + 0.02), Vector3(wide, 0.065, 0.08), FRAME)
 			_window(st, xf, Vector3(cx, y + 0.55, reveal), Vector2(wide - 0.10, 2.03), tint, (r * 3 + i + seed) % 4 == 0)
-	_solid(st, xf, Vector3(0, terrace + 0.032, -0.54), Vector3(length, terrace + 0.24, face + 0.13), PIER)
-	_solid(st, xf, Vector3(0.04, terrace + 0.27, face - 0.045), Vector3(length - 0.04, terrace + 0.69, face + 0.065), STONE)
+	_solid(st, xf, Vector3(0, terrace + 0.032, -0.54), Vector3(length, terrace + 0.24, face + 0.13), PALE_PIER)
+	_solid(st, xf, Vector3(0.04, terrace + 0.27, face - 0.045), Vector3(length - 0.04, terrace + 0.69, face + 0.065), PALE_BASE)
 	var bays := maxi(3, roundi(length / 4.2))
 	var bay := length / bays
 	for r in 2:
 		var y := terrace + 0.27 + r * 2.74
-		_solid(st, xf, Vector3(0, y, BACK - 0.07), Vector3(length, y + 0.27, stepped + 0.16), PIER)
+		_solid(st, xf, Vector3(0, y, BACK - 0.07), Vector3(length, y + 0.27, stepped + 0.16), PALE_PIER)
 		for i in bays:
 			var x := bay * i
-			StreetParts.box(st, xf, Vector3(x + 0.13, y + 1.53, (BACK + stepped) * 0.5), Vector3(0.25, 2.42, stepped - BACK + 0.17), PIER)
+			StreetParts.box(st, xf, Vector3(x + 0.13, y + 1.53, (BACK + stepped) * 0.5), Vector3(0.25, 2.42, stepped - BACK + 0.17), PALE_PIER)
 			_window(st, xf, Vector3(x + bay * 0.5 + 0.12, y + 0.36, stepped - 0.11), Vector2(bay - 0.32, 2.26), GLASS.lightened(0.07), (r + i + seed) % 5 == 0)
-		StreetParts.box(st, xf, Vector3(length - 0.13, y + 1.53, (BACK + stepped) * 0.5), Vector3(0.25, 2.42, stepped - BACK + 0.17), PIER)
-	_solid(st, xf, Vector3(0, 30.52, -0.55), Vector3(length, 30.83, stepped + 0.22), PIER)
+		StreetParts.box(st, xf, Vector3(length - 0.13, y + 1.53, (BACK + stepped) * 0.5), Vector3(0.25, 2.42, stepped - BACK + 0.17), PALE_PIER)
+	_solid(st, xf, Vector3(0, 30.52, -0.55), Vector3(length, 30.83, stepped + 0.22), PALE_PIER)
 
 
 ## The offset street and courtyard planes meet at a thick stone jamb. Its ledges step down
@@ -347,7 +365,7 @@ static func _residential_corner(st: SurfaceTool, xf: Transform3D, length: float,
 		var band := bands[i]
 		var a := -0.085 if right else -span.x
 		var b := span.x if right else 0.085
-		_solid(st, jamb, Vector3(a, band.x, -0.71), Vector3(b, band.y, span.y), PIER if i < 2 else LIMESTONE)
+		_solid(st, jamb, Vector3(a, band.x, -0.71), Vector3(b, band.y, span.y), PALE_PIER if i < 2 else PALE_STONE)
 
 
 ## A window has a dark foot, a diffuse upper room and a narrow strip of ceiling light.
@@ -472,22 +490,58 @@ static func _portal(st: SurfaceTool, xf: Transform3D, length: float) -> void:
 	StreetParts.box(st, xf, Vector3(mid, 6.77, 5.51), Vector3(w * 0.79, 0.09, 0.13), COOL, Models.LIT_WINDOW)
 
 
-## Three low balcony rows echo the concrete grid. The back of the kit meets the existing slab.
-static func _north_balconies(st: SurfaceTool, xf: Transform3D, length: float, rhythm: String) -> void:
+## The pale loggia grid uses deep sills and frames at the first four floors. The high rows
+## share the same concrete floor bands and piers, with flat rail panels and glazing.
+static func _north_balconies(st: SurfaceTool, xf: Transform3D, length: float, row: Dictionary) -> void:
+	var rhythm := str(row["rhythm"])
+	var height := float(row["height"])
+	var seed := int(row["seed"])
+	var storey := (height - NORTH_BASE_TOP) / NORTH_ROWS
 	var pitch := length / rhythm.length()
-	for r in 3:
-		var y := 4.24 + r * 2.93
+	for i in rhythm.length() + 1:
+		var x := clampf(i * pitch, 0.10, length - 0.10)
+		_solid(st, xf, Vector3(x - 0.10, NORTH_BASE_TOP, 0.49), Vector3(x + 0.10, height, 1.36), LOGGIA_CONCRETE)
+	for r in NORTH_ROWS:
+		var y := NORTH_BASE_TOP + storey * r
+		_solid(st, xf, Vector3(0, y, 0.47), Vector3(length, y + 0.18, 1.37), LOGGIA_CONCRETE)
 		for i in rhythm.length():
 			var x := (i + 0.5) * pitch
 			var is_balcony := rhythm[i] == "B"
-			var w := pitch * (0.86 if is_balcony else 0.62)
-			_window(st, xf, Vector3(x, y + 0.31, 0.68), Vector2(w, 2.17 if is_balcony else 1.46), GLASS, false)
+			var w := pitch * (0.85 if is_balcony else 0.60)
+			var lit := hash(Vector3i(i, r, seed)) % 5 == 0
+			var glass := Vector3(x, y + (0.33 if is_balcony else 0.87), 0.67)
+			var tall := 2.30 if is_balcony else 1.50
+			if r < 4:
+				_window(st, xf, glass, Vector2(w, tall), GLASS, lit, WARM.darkened(0.30))
+			else:
+				_north_pane(st, xf, glass + Vector3.UP * tall * 0.5, w, tall, lit)
 			if is_balcony:
-				var own := xf.translated_local(Vector3(x, 0, 0))
-				StreetParts.balcony(st, own, y + 0.11, pitch - 0.11, 0.98, "solid", PIER)
-				StreetParts.box(st, xf, Vector3(x, y + 1.50, 1.02), Vector3(0.12, 2.75, 0.98), LIMESTONE)
-			StreetParts.box(st, xf, Vector3(x - pitch * 0.5 + 0.09, y + 1.48, 0.80), Vector3(0.18, 2.76, 0.58), PIER)
-	_solid(st, xf, Vector3(0.03, 13.0, -0.40), Vector3(length - 0.03, 13.18, 0.93), LIMESTONE)
+				var rail := Vector3(x, y + 0.60, 1.35)
+				var panel := LOGGIA_PANEL.lightened(0.025 * ((i + 2 * r) % 3))
+				if r < 4:
+					StreetParts.box(st, xf, rail, Vector3(pitch - 0.16, 0.86, 0.10), panel)
+					StreetParts.box(st, xf, rail + Vector3(0, 0.43, 0), Vector3(pitch - 0.16, 0.055, 0.12), LOGGIA_CONCRETE)
+				else:
+					StreetParts.pane(st, xf, rail, pitch - 0.16, 0.86, panel)
+	_solid(st, xf, Vector3(0, height - 0.21, -0.44), Vector3(length, height, 1.39), LOGGIA_CONCRETE)
+
+
+## The west end has the same backing concrete with narrow punched windows and a plain roof edge.
+static func _north_end(st: SurfaceTool, xf: Transform3D, length: float, height: float) -> void:
+	var storey := (height - NORTH_BASE_TOP) / NORTH_ROWS
+	for r in NORTH_ROWS:
+		var y := NORTH_BASE_TOP + storey * (r + 0.51)
+		_north_pane(st, xf, Vector3(length * 0.69, y, 0.56), 1.08, 1.26, r in [2, 8])
+		if r % 3 == 1:
+			_north_pane(st, xf, Vector3(length * 0.28, y, 0.56), 0.89, 1.26, r == 10)
+	_solid(st, xf, Vector3(0, height - 0.21, -0.10), Vector3(length, height, 0.55), LOGGIA_CONCRETE)
+
+
+## Flat glass, plus a dark mullion to keep the room light in individual windows.
+static func _north_pane(st: SurfaceTool, xf: Transform3D, centre: Vector3, width: float, height: float, lit: bool) -> void:
+	var tint := WARM.darkened(0.39) if lit else GLASS
+	StreetParts.pane(st, xf, centre, width, height, tint, Models.LIT_SIGN if lit else Models.FIXED)
+	StreetParts.pane(st, xf, centre + Vector3.BACK * 0.015, 0.062, height, FRAME)
 
 
 ## A street tree has five to eight separated crowns on visible forks. Position selects one
@@ -515,7 +569,8 @@ static func _nighttree(st: SurfaceTool, xf: Transform3D, height: float) -> void:
 
 
 ## A capped, tapered pole. A narrow fork has five sides; the office pilasters are rounder.
-static func _column(st: SurfaceTool, xf: Transform3D, base: Vector3, top: Vector3, r0: float, r1: float, paint: Color, n := 5) -> void:
+static func _column(st: SurfaceTool, xf: Transform3D, base: Vector3, top: Vector3, r0: float, r1: float, paint: Color,
+		n := 5, part := Models.FIXED) -> void:
 	var up := (top - base).normalized()
 	var right := up.cross(Vector3.BACK).normalized()
 	var across := right.cross(up).normalized()
@@ -528,10 +583,10 @@ static func _column(st: SurfaceTool, xf: Transform3D, base: Vector3, top: Vector
 		var l := base + q * r0
 		var m := top + p * r1
 		var o := top + q * r1
-		_face(st, xf, k, l, o, p + q, paint)
-		_face(st, xf, k, o, m, p + q, paint)
-		_face(st, xf, base, l, k, -up, paint)
-		_face(st, xf, top, m, o, up, paint)
+		_face(st, xf, k, l, o, p + q, paint, part)
+		_face(st, xf, k, o, m, p + q, paint, part)
+		_face(st, xf, base, l, k, -up, paint, part)
+		_face(st, xf, top, m, o, up, paint, part)
 
 
 ## A crown has two uneven rings and closed tips. Its facets get just enough value change to read at night.
@@ -557,11 +612,12 @@ static func _clump(st: SurfaceTool, xf: Transform3D, at: Vector3, radius: Vector
 
 
 ## Point the actual facet normal away from the solid, using `outside` only to pick its sign.
-static func _face(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: Vector3, outside: Vector3, paint: Color) -> void:
+static func _face(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: Vector3, outside: Vector3, paint: Color,
+		part := Models.FIXED) -> void:
 	var n := (b - a).cross(c - a).normalized()
 	if n.dot(outside) < 0.0:
 		n = -n
-	Props.tri(st, xf * a, xf * b, xf * c, xf.basis * n, paint)
+	Props.tri(st, xf * a, xf * b, xf * c, xf.basis * n, paint, part)
 
 
 ## Clipped hedges have a dark, low foot and a continuous bevel along the crown.
@@ -583,9 +639,9 @@ static func _bevel_post(st: SurfaceTool, xf: Transform3D, x: float) -> void:
 	_column(st, xf, Vector3(x, 0.764, 0), Vector3(x, 0.88, 0), 0.058, 0.043, FRAME, 6)
 
 
-## Roof strip and double-sided poster art use the exact case of the city shelter at Daszyńskiego.
-## ONZ has an empty mapped platform at the photographed position and gets the whole shelter.
-static func _tramstop(st: SurfaceTool, xf: Transform3D, existing: bool) -> void:
+## Position the art on the city shelter's existing case. The empty platform at ONZ gets a whole shelter.
+static func _tramstop(st: SurfaceTool, xf: Transform3D, row: Dictionary) -> void:
+	var existing := bool(row.get("existing", false))
 	if not existing:
 		StreetParts.box(st, xf, Vector3(0, 2.53, 0.08), Vector3(4.30, 0.14, 1.91), FRAME)
 		StreetParts.box(st, xf, Vector3(0, 2.46, -0.90), Vector3(4.23, 0.17, 0.08), TRAM_RED)
@@ -601,9 +657,10 @@ static func _tramstop(st: SurfaceTool, xf: Transform3D, existing: bool) -> void:
 			StreetParts.box(st, xf, Vector3(x, 0.21, 0.61), Vector3(0.09, 0.42, 0.27), FRAME)
 		StreetParts.box(st, xf, Vector3(2.08, 1.22, 0.10), Vector3(0.14, 1.90, 1.34), FRAME)
 		StreetParts.box(st, xf, Vector3(0, 2.18, 0.96), Vector3(3.83, 0.09, 0.06), TRAM_GLASS)
-	StreetParts.box(st, xf, Vector3(-0.12, 2.39, -0.38), Vector3(3.48, 0.075, 0.12), COOL, Models.LIT_WINDOW)
+	if not existing or bool(row.get("roof_light", false)):
+		StreetParts.box(st, xf, Vector3(-0.12, 2.39, -0.38), Vector3(3.48, 0.075, 0.12), COOL, Models.LIT_WINDOW)
 	for side: float in [-1, 1]:
-		var frame := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(2.08 + side * 0.15, 1.32, 0.10))
+		var frame := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(2.08 + side * 0.10, 1.32, 0.10))
 		_poster(st, frame, side > 0.0)
 
 
@@ -611,13 +668,13 @@ static func _tramstop(st: SurfaceTool, xf: Transform3D, existing: bool) -> void:
 static func _poster(st: SurfaceTool, xf: Transform3D, night: bool) -> void:
 	var paper := POSTER_BLUE if night else POSTER_PINK
 	var ink := POSTER_MINT if night else POSTER_ORANGE
-	StreetParts.box(st, xf, Vector3.ZERO, Vector3(1.19, 1.60, 0.055), paper, Models.LIT_SIGN)
-	StreetParts.disc(st, xf, Vector2(-0.13, 0.24), Vector2(0.30, 0.31), 0.062, ink, 11, Models.LIT_SIGN)
+	StreetParts.pane(st, xf, Vector3.ZERO, 1.19, 1.63, paper, Models.LIT_SIGN)
+	StreetParts.disc(st, xf, Vector2(-0.13, 0.24), Vector2(0.30, 0.31), 0.01, ink, 11, Models.LIT_SIGN)
 	if night:
-		StreetParts.box(st, xf, Vector3(0.12, -0.10, 0.10), Vector3(0.73, 0.32, 0.055), TRAM_RED, Models.LIT_SIGN)
+		StreetParts.pane(st, xf, Vector3(0.12, -0.10, 0.02), 0.73, 0.32, TRAM_RED, Models.LIT_SIGN)
 		for i in 3:
-			StreetParts.pane(st, xf, Vector3(-0.10 + i * 0.18, -0.06, 0.16), 0.11, 0.13, ink, Models.LIT_SIGN)
+			StreetParts.pane(st, xf, Vector3(-0.10 + i * 0.18, -0.06, 0.03), 0.11, 0.13, ink, Models.LIT_SIGN)
 	else:
-		StreetParts.disc(st, xf, Vector2(-0.13, 0.24), Vector2(0.20, 0.21), 0.097, paper.darkened(0.48), 10, Models.LIT_SIGN)
-		StreetParts.disc(st, xf, Vector2(-0.13, 0.24), Vector2(0.075, 0.075), 0.13, ink, 8, Models.LIT_SIGN)
-	_letters(st, xf, "NOC" if night else "TON", Vector3(0, -0.46, 0.062), 1.01, 0.055, ink, Models.LIT_SIGN)
+		StreetParts.disc(st, xf, Vector2(-0.13, 0.24), Vector2(0.20, 0.21), 0.02, paper.darkened(0.48), 10, Models.LIT_SIGN)
+		StreetParts.disc(st, xf, Vector2(-0.13, 0.24), Vector2(0.075, 0.075), 0.03, ink, 8, Models.LIT_SIGN)
+	_letters(st, xf, "NOC" if night else "TON", Vector3(0, -0.46, 0.02), 1.01, 0.055, ink, Models.LIT_SIGN)

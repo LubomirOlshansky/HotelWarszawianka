@@ -1,18 +1,19 @@
 {
   "_note": "Prosta at night from ONZ towards Daszyńskiego, in metres. Fronts are left to right from the street. Shop units follow Street View where visible.",
   "houses": [
-    {"street": "9022 • limestone wall and pavilion backing", "from": [-2285.2625, 292.6272], "to": [-2336.4625, 310.2272], "wall": "#77766f", "base": "#77766f", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
-    {"street": "9022 • courtyard limestone backing", "from": [-2336.7733, 310.8612], "to": [-2332.9033, 322.2212], "wall": "#77766f", "base": "#77766f", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
-    {"street": "8993 • limestone wall and pavilion backing", "from": [-2362.8638, 319.3276], "to": [-2419.6638, 339.0276], "wall": "#7d7a72", "base": "#7d7a72", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
-    {"street": "8993 • courtyard limestone backing", "from": [-2358.2976, 330.9661], "to": [-2362.2276, 319.6361], "wall": "#7d7a72", "base": "#7d7a72", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
+    {"street": "9022 • limestone wall and pavilion backing", "from": [-2285.2625, 292.6272], "to": [-2336.4625, 310.2272], "wall": "#949faa", "base": "#848f9b", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
+    {"street": "9022 • courtyard limestone backing", "from": [-2336.7733, 310.8612], "to": [-2332.9033, 322.2212], "wall": "#949faa", "base": "#848f9b", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
+    {"street": "8993 • limestone wall and pavilion backing", "from": [-2362.8638, 319.3276], "to": [-2419.6638, 339.0276], "wall": "#99a5b0", "base": "#848f9b", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
+    {"street": "8993 • courtyard limestone backing", "from": [-2358.2976, 330.9661], "to": [-2362.2276, 319.6361], "wall": "#99a5b0", "base": "#848f9b", "base_h": 0.25, "gf": 7.05, "h": 30.7, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 23.65, "look": "blind"}]},
     {"street": "2813 • Prosta, old tenement", "from": [-2419.664, 339.0277], "to": [-2438.964, 345.7277], "wall": "#87817a", "base": "#87817a", "base_h": 0.25, "gf": 14.2, "h": 14.2, "ground": [{"k": "wall", "w": 1}]},
     {"street": "8991 • Prosta, old tenement", "from": [-2438.9677, 345.729], "to": [-2458.0677, 352.529], "wall": "#8c847a", "base": "#8c847a", "base_h": 0.25, "gf": 20.8, "h": 20.8, "ground": [{"k": "wall", "w": 1}]},
     {"street": "1997 • east spandrel backing", "from": [-2455.7633, 358.5274], "to": [-2485.8633, 368.9274], "wall": "#32414b", "base": "#32414b", "base_h": 0.25, "gf": 7.05, "h": 37.3, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 30.25, "look": "blind"}]},
     {"street": "1997 • central spandrel backing", "from": [-2485.8617, 368.9269], "to": [-2517.7617, 379.8269], "wall": "#32414b", "base": "#32414b", "base_h": 0.25, "gf": 7.05, "h": 37.3, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 30.25, "look": "blind"}]},
     {"street": "1997 • west spandrel backing", "from": [-2517.7637, 379.8276], "to": [-2540.5637, 387.7276], "wall": "#32414b", "base": "#32414b", "base_h": 0.25, "gf": 7.05, "h": 37.3, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 30.25, "look": "blind"}]},
-    {"street": "2709 • concrete behind the first three balcony rows", "from": [-1998.4464, 139.2758], "to": [-1935.2464, 118.8758], "wall": "#999990", "base": "#999990", "base_h": 0.25, "gf": 4.2, "h": 13.15, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 8.95, "look": "blind"}]},
-    {"street": "2709 • concrete behind the first three balcony rows", "from": [-1935.2479, 118.8763], "to": [-1920.8479, 114.2763], "wall": "#999990", "base": "#999990", "base_h": 0.25, "gf": 4.2, "h": 13.15, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 8.95, "look": "blind"}]},
-    {"street": "2709 • concrete behind the first three balcony rows", "from": [-1920.8468, 114.276], "to": [-1877.3468, 100.276], "wall": "#999990", "base": "#999990", "base_h": 0.25, "gf": 4.2, "h": 13.15, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 8.95, "look": "blind"}]}
+    {"street": "2709 • full-height loggia backing", "from": [-1999.379, 139.5768], "to": [-1935.2464, 118.8758], "wall": "#b4c0c8", "base": "#adb9c3", "base_h": 0.25, "gf": 4.2, "h": 40.6, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 36.4, "look": "blind"}]},
+    {"street": "2709 • full-height loggia backing", "from": [-1935.2479, 118.8763], "to": [-1920.8479, 114.2763], "wall": "#b4c0c8", "base": "#adb9c3", "base_h": 0.25, "gf": 4.2, "h": 40.6, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 36.4, "look": "blind"}]},
+    {"street": "2709 • full-height loggia backing", "from": [-1920.8468, 114.276], "to": [-1877.3468, 100.276], "wall": "#b4c0c8", "base": "#adb9c3", "base_h": 0.25, "gf": 4.2, "h": 40.6, "ground": [{"k": "open", "w": 1}], "zones": [{"n": 1, "storey": 36.4, "look": "blind"}]},
+    {"street": "2709 • west end backing", "from": [-2003.6218, 125.1135], "to": [-1998.7692, 139.8871], "wall": "#b4c0c8", "base": "#adb9c3", "base_h": 0.25, "gf": 4.2, "h": 40.6, "ground": [{"k": "wall", "w": 1}], "zones": [{"n": 1, "storey": 36.4, "look": "blind"}]}
   ],
   "fronts": [
     {"k": "prosta_residential", "place": "9022 • Prosta, east block", "from": [-2285.2625, 292.6272], "to": [-2336.4625, 310.2272], "face": 0.76, "upper": 2.47, "rhythm": "FLFLSSFSSSSFSFLFLFS", "seed": 1, "corner": ["right", 1.12, 2.41], "units": [
@@ -20,9 +21,9 @@
       {"w": 6.3, "kind": "clinic", "sign": "DOBRY WZROK", "paint": "#33404b", "ink": "#dfe9f2", "light": "cool"},
       {"w": 5.2, "kind": "clothes", "sign": "SZEW W SZEW", "paint": "#4b4340", "ink": "#ffd9a0"},
       {"w": 5.3, "kind": "entry"},
-      {"w": 4.9, "kind": "cafe", "sign": "PARA Z LIŚCI", "paint": "#283c3b", "ink": "#77dfd8", "light": "warm", "blade": true, "mark": "P"},
+      {"w": 4.9, "kind": "cafe", "sign": "PARA Z LIŚCI", "paint": "#283c3b", "ink": "#4aebff", "light": "warm", "blade": "PARA"},
       {"w": 6.0, "kind": "clinic", "sign": "ZĄB W ZĄB", "paint": "#465769", "ink": "#dfe9f2", "light": "cool"},
-      {"w": 5.6, "kind": "beauty", "sign": "POŁYSK", "paint": "#51444d", "ink": "#e879ac", "light": "warm"},
+      {"w": 5.6, "kind": "beauty", "sign": "POŁYSK", "paint": "#51444d", "ink": "#ff52a7", "light": "warm", "blade": "POŁYSK"},
       {"w": 6.1, "kind": "art", "sign": "KĄT W RAMIE", "paint": "#41444b", "ink": "#ffd9a0"},
       {"w": 5.0, "kind": "food", "sign": "ZIELONY STRĄK", "paint": "#364a39", "ink": "#9cda9c", "light": "warm"},
       {"w": 4.6, "kind": "entry"}
@@ -34,9 +35,9 @@
     ]},
     {"k": "prosta_residential", "place": "8993 • Prosta, west block", "from": [-2362.8638, 319.3276], "to": [-2419.6638, 339.0276], "face": 1.1, "upper": 2.64, "rhythm": "LSFSFSSSFFSLFLFSFLF", "seed": 2, "corner": ["left", 1.05, 2.31], "units": [
       {"w": 5.0, "kind": "entry"},
-      {"w": 5.8, "kind": "food", "sign": "PIEC I PIEPRZ", "paint": "#5d483c", "ink": "#ffb178", "light": "warm"},
-      {"w": 5.2, "kind": "clothes", "sign": "MIARA PO MIARZE", "paint": "#514f48", "ink": "#ffd9a0"},
-      {"w": 6.4, "kind": "cafe", "sign": "PAPRYKA I WINO", "paint": "#633e42", "ink": "#f79a89", "light": "warm", "blade": true, "mark": "W"},
+      {"w": 5.8, "kind": "food", "sign": "PIEC I PIEPRZ", "paint": "#5d483c", "ink": "#ff394a", "light": "warm", "blade": "PIEPRZ"},
+      {"w": 5.2, "kind": "clothes", "sign": "MIARA PO MIARZE", "paint": "#514f48", "ink": "#ff52a7", "blade": "MIARA"},
+      {"w": 6.4, "kind": "cafe", "sign": "PAPRYKA I WINO", "paint": "#633e42", "ink": "#f79a89", "light": "warm"},
       {"w": 5.1, "kind": "entry", "light": "warm"},
       {"w": 5.9, "kind": "clinic", "sign": "DOBRE DZIĄSŁO", "paint": "#424f59", "ink": "#dfe9f2", "light": "cool"},
       {"w": 6.3, "kind": "beauty", "sign": "CZESZ SIĘ", "paint": "#4f3d4c", "ink": "#e879ac", "light": "warm"},
@@ -65,9 +66,9 @@
       {"w": 6.2, "kind": "clinic", "sign": "MAŁA KOREKTA", "paint": "#484d55", "ink": "#dfe9f2", "light": "cool"},
       {"w": 5.7, "kind": "office"}
     ]},
-    {"k": "prosta_north", "place": "2709 • north shop parade", "from": [-1998.4464, 139.2758], "to": [-1935.2464, 118.8758], "face": 2.73, "rhythm": "BBBFFBBBBFFBBBBB", "units": [
+    {"k": "prosta_north", "place": "2709 • north shop parade", "from": [-1998.4464, 139.2758], "to": [-1935.2464, 118.8758], "face": 2.73, "rhythm": "BBBFFBBBBFFBBBBB", "height": 40.6, "seed": 17, "units": [
       {"w": 8.4, "kind": "clinic", "sign": "TRZECI ZĄB", "paint": "#4c5354", "ink": "#dfe9f2", "light": "cool"},
-      {"w": 7.2, "kind": "cafe", "sign": "KAWA NA ROGU", "paint": "#593f33", "ink": "#ffbd86", "light": "warm", "blade": true, "mark": "K"},
+      {"w": 7.2, "kind": "cafe", "sign": "KAWA NA ROGU", "paint": "#593f33", "ink": "#ff394a", "light": "warm", "blade": "KAWA"},
       {"w": 8.1, "kind": "art", "sign": "OKNO NA PŁÓTNO", "paint": "#3f453f", "ink": "#ffd9a0"},
       {"w": 8.4, "kind": "office"},
       {"w": 6.8, "kind": "entry"},
@@ -75,16 +76,17 @@
       {"w": 9.4, "kind": "office"},
       {"w": 9.5, "kind": "clothes", "sign": "POD SZEW", "paint": "#4a483e", "ink": "#ffd9a0"}
     ]},
-    {"k": "prosta_north", "place": "2709 • north shop parade", "from": [-1935.2479, 118.8763], "to": [-1920.8479, 114.2763], "face": 2.73, "rhythm": "FBBF", "units": [
+    {"k": "prosta_north", "place": "2709 • north shop parade", "from": [-1935.2479, 118.8763], "to": [-1920.8479, 114.2763], "face": 2.73, "rhythm": "FBBF", "height": 40.6, "seed": 29, "units": [
       {"w": 4.0, "kind": "entry"},
-      {"w": 11.1, "kind": "produce", "sign": "PIETRUSZKA", "paint": "#375c3c", "ink": "#a3d890", "light": "warm", "blade": true, "mark": "P"}
+      {"w": 11.1, "kind": "produce", "sign": "PIETRUSZKA", "paint": "#375c3c", "ink": "#a3d890", "light": "warm"}
     ]},
-    {"k": "prosta_north", "place": "2709 • north shop parade", "from": [-1920.8468, 114.276], "to": [-1877.3468, 100.276], "face": 2.73, "rhythm": "BBBFFBBBBFF", "units": [
+    {"k": "prosta_north", "place": "2709 • north shop parade", "from": [-1920.8468, 114.276], "to": [-1877.3468, 100.276], "face": 2.73, "rhythm": "BBBFFBBBBFF", "height": 40.6, "seed": 41, "units": [
       {"w": 12.0, "kind": "clothes", "sign": "POD KORONKĄ", "paint": "#232229", "ink": "#e983b2", "light": "warm"},
-      {"w": 11.2, "kind": "art", "sign": "GALERIA OKNO", "paint": "#324b6c", "ink": "#80d4ee", "light": "cool"},
+      {"w": 11.2, "kind": "art", "sign": "GALERIA OKNO", "paint": "#324b6c", "ink": "#4aebff", "light": "cool", "blade": "GALERIA"},
       {"w": 8.2, "kind": "clothes", "sign": "DRUGI GUZIK", "paint": "#37343e", "ink": "#ffd9a0"},
       {"w": 14.3, "kind": "ceramics", "sign": "GLINA I KROPKA", "paint": "#3c5078", "ink": "#9ccfeb", "light": "warm"}
-    ]}
+    ]},
+    {"k": "prosta_north_end", "place": "2709 • west end wall", "from": [-2003.6218, 125.1135], "to": [-1998.7692, 139.8871], "height": 40.6}
   ],
   "things": [
     {"k": "nighttree", "at": [-1890, 112], "long": 7.4},
@@ -145,7 +147,11 @@
     {"k": "prosta_bollards", "at": [-2580, 389], "face": -19, "long": 7},
     {"k": "prosta_bollards", "at": [-2619, 411], "face": -19, "long": 6},
     {"k": "tramstop", "at": [-1844, 121.5], "face": 161.9179, "up": 0.4, "existing": false, "place": "Rondo ONZ"},
-    {"k": "tramstop", "at": [-2753.4, 427.9], "face": -16.0428, "up": 0.4, "existing": true, "place": "Rondo Daszyńskiego"}
+    {"k": "tramstop", "at": [-2753.4, 427.9], "face": -16.0428, "up": 0.4, "existing": true, "roof_light": true, "place": "Rondo Daszyńskiego"},
+    {"k": "tramstop", "at": [-2111.3, 212.4], "face": 160.42818, "up": 0.4, "existing": true, "place": "Norblin"},
+    {"k": "tramstop", "at": [-2071.9, 208.2], "face": -19.48057, "up": 0.4, "existing": true, "place": "Norblin"},
+    {"k": "tramstop", "at": [-2080.5, 225.7], "face": -18.90761, "up": 0.0, "existing": true, "place": "Norblin"},
+    {"k": "tramstop", "at": [-1771.2, -37.6], "face": -106.57015, "up": 0.0, "existing": true, "place": "Rondo ONZ • Jana Pawła II"}
   ],
   "glows": [
     {"from": [-2285.797, 291.902], "to": [-2290.199, 293.415], "reach": 6.3, "paint": "#ffd9a0", "power": 0.24},
@@ -190,6 +196,13 @@
     {"from": [-1908.3, 113.211], "to": [-1898.154, 109.945], "reach": 10, "paint": "#80d4ee", "power": 0.32},
     {"from": [-1889.834, 107.268], "to": [-1876.737, 103.053], "reach": 10, "paint": "#9ccfeb", "power": 0.39},
     {"from": [-1845.469, 122.8], "to": [-1842.047, 121.683], "reach": 5, "paint": "#dfe9f2", "power": 0.22},
-    {"from": [-2751.886, 426.653], "to": [-2755.345, 427.648], "reach": 5, "paint": "#dfe9f2", "power": 0.22}
+    {"from": [-2751.886, 426.653], "to": [-2755.345, 427.648], "reach": 5, "paint": "#dfe9f2", "power": 0.22},
+    {"from": [-2306.5253, 296.4045], "to": [-2308.795, 297.1847], "reach": 30, "paint": "#4aebff", "power": 0.54},
+    {"from": [-2316.7274, 299.9114], "to": [-2319.1862, 300.7566], "reach": 29, "paint": "#ff52a7", "power": 0.57},
+    {"from": [-2368.2557, 317.4826], "to": [-2370.5232, 318.269], "reach": 30, "paint": "#ff394a", "power": 0.57},
+    {"from": [-2373.7831, 319.3996], "to": [-2376.2395, 320.2516], "reach": 31, "paint": "#ff52a7", "power": 0.55},
+    {"from": [-1990.0435, 140.3674], "to": [-1987.5692, 139.5687], "reach": 32, "paint": "#ff394a", "power": 0.56},
+    {"from": [-1957.5764, 129.1414], "to": [-1955.2925, 128.4042], "reach": 32, "paint": "#db91b0", "power": 0.52},
+    {"from": [-1909.1151, 114.3031], "to": [-1906.4497, 113.4453], "reach": 32, "paint": "#4aebff", "power": 0.58}
   ]
 }

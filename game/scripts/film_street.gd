@@ -9,7 +9,8 @@ extends Node3D
 ##   houses   street_level.gd's rows: whole fronts of real ground floors, in the race streets' kit
 ##   fronts   the KITS' own fronts: {k, from, to, ...}, `from` the left end seen from the street
 ##   things   the KITS' things or street_parts.gd stands: {k, at: [x, z], face: degrees, long, paint}
-##   glows    light on the ground: {from, to, reach, paint, power}, thrown out to the street from that line
+##   glows    light on the ground: {from, to, reach, paint, power}, thrown out to the street from that line; with a
+##            reach of STREAK_FROM or more it is a sign's reflection on the wet road, which follows the lens
 ##   clear    [{line: [[x, z], ...], reach}]: the town's own trees within reach of it are taken out of the picture
 ##   include  more files under data/film_street, joined to this one
 ##
@@ -23,6 +24,9 @@ const StreetParts := preload("res://scripts/street_parts.gd")
 const KITS: Array[GDScript] = [preload("res://scripts/film_street_parts.gd"), preload("res://scripts/film_street_rondo.gd")]
 const Models := preload("res://scripts/models.gd")
 const GLOW := preload("res://shaders/film_street_glow.gdshader")
+const STREAK := preload("res://shaders/film_street_streak.gdshader")
+## A glow that reaches this far (m) is no shop's light on the pavement but a sign's reflection on the wet road.
+const STREAK_FROM := 20.0
 const LISTS: Array[String] = ["houses", "fronts", "things", "glows", "clear"]
 ## Seconds between two looks for sectors that came in, and the frames a picture waits for its place to load.
 const POLL := 0.25
@@ -173,19 +177,35 @@ static func _lot(lots: Dictionary[Vector2i, SurfaceTool], at: Array) -> SurfaceT
 
 
 static func _glows(parent: Node3D, rows: Array, ground: Callable) -> void:
-	if rows.is_empty():
-		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wet := SurfaceTool.new()
+	wet.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row: Dictionary in rows:
 		var a := Vector2(row["from"][0], row["from"][1])
 		var b := Vector2(row["to"][0], row["to"][1])
 		var right := (b - a).normalized()
-		var out := Vector2(-right.y, right.x) * float(row.get("reach", 7.0))
+		var reach := float(row.get("reach", 7.0))
+		var out := Vector2(-right.y, right.x) * reach
 		# Light spreads: the far edge is wider than the glass by a third of its reach on each side.
-		var grow := right * out.length() * 0.35
+		var grow := right * reach * 0.35
 		var c := Color(str(row.get("paint", "#ffd9a0"))).srgb_to_linear() * float(row.get("power", 0.35))
 		c.a = 1.0
+		if reach >= STREAK_FROM:
+			var foot := (a + b) * 0.5
+			# A streak is level, the street is not: it lies on the highest of the ground it crosses.
+			var top := -INF
+			for part: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				var under := foot + out * part
+				top = maxf(top, float(ground.call(under.x, under.y)))
+			const STEPS := 10
+			for i in STEPS:
+				for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+					wet.set_color(c)
+					wet.set_uv(Vector2(q.x, (i + q.y) / STEPS))
+					wet.set_uv2(Vector2(maxf(a.distance_to(b), 1.2), reach))
+					wet.add_vertex(Vector3(foot.x, top + 0.12, foot.y))
+			continue
 		const N := 6
 		const ROWS := 3
 		for r in ROWS:
@@ -201,13 +221,23 @@ static func _glows(parent: Node3D, rows: Array, ground: Callable) -> void:
 				var v1 := float(r + 1) / ROWS
 				for q: Vector2 in [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)]:
 					corner.call(q.x, q.y)
+	_light_mesh(parent, "Glows", st, GLOW)
+	_light_mesh(parent, "Streaks", wet, STREAK)
+
+
+## One mesh of added light over the finished ground; none when nothing was put in it.
+static func _light_mesh(parent: Node3D, title: String, st: SurfaceTool, shader: Shader) -> void:
+	var mesh := st.commit()
+	if mesh.get_surface_count() == 0:
+		return
 	var mat := ShaderMaterial.new()
-	mat.shader = GLOW
+	mat.shader = shader
 	mat.render_priority = 1  # over the post pass, as the car's beams
 	var mi := MeshInstance3D.new()
-	mi.name = "Glows"
-	mi.mesh = st.commit()
+	mi.name = title
+	mi.mesh = mesh
 	mi.material_override = mat
+	mi.extra_cull_margin = 90.0  # a streak grows out of its foot in the shader
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
