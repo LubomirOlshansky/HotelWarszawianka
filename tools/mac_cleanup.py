@@ -16,7 +16,8 @@ What may go, and only when nothing in it changed for the days given (RULES, work
              checkout, so no fetch is needed first. Only with --worktrees; else only listed.
 Never: the main checkout, NEVER's names, anything a running program has open, a link, a path in the
 keep file. Everything else is not looked at for deleting: saves, keys, film masters (build/handoff),
-Documents, iCloud, store builds (aw-release), other sessions' scratch.
+Documents, iCloud, store builds (aw-release), other sessions' scratch, and a plain folder that was
+once a worktree (--inventory shows it, a person decides).
 
 It does nothing while a build, a film, a bake or a phone run is going (BUSY). Every delete goes
 through tools/safe_rm.py's rules.
@@ -56,7 +57,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from safe_rm import UnsafeDelete, refusal, safe_rmtree  # noqa: E402
+from safe_rm import UnsafeDelete, protected, refusal, safe_rmtree  # noqa: E402
 
 LABEL = "app.aroundwarsaw.cleanup"
 DAY = 86400.0
@@ -263,6 +264,8 @@ def find(places: Places, opened: list | None) -> list:
             item.why_kept = "can't tell whether a program uses it"
         elif any(inside(o, real) for o in opened):
             item.why_kept = "a program has it open"
+        elif item.kind == "worktree":  # git removes it; safe_rm takes no Developer folder as a root
+            item.why_kept = protected(real, home=str(places.home), repo=str(places.main))
         else:
             item.why_kept = refusal(real, str(item.root), home=str(places.home), repo=str(places.main))
     return items
@@ -403,6 +406,7 @@ def selftest() -> int:
             return path
 
         clean = tree("aw-clean", ("game/.godot/x.bin", "build/ios/game.pck", "run.log"))
+        in_dev = tree("aw-dev", root=home / "Developer")
         stay = {
             "uncommitted": tree("aw-edit"), "untracked": tree("aw-new", ("note.txt",)),
             "unpushed": tree("aw-local"), "film": tree("aw-film", ("build/handoff/m.mkv",)),
@@ -439,7 +443,7 @@ def selftest() -> int:
         os.utime(apps / "half.app", (old, old))
         opened = [str(stay["open"] / "a.txt")]
 
-        want = {clean, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace"}
+        want = {clean, in_dev, apps / "old.apk", apps / "old.app", user_temp / "instruments1.ktrace"}
         items = find(places, opened)
         going = {i.path for i in items if not i.why_kept}
         expect(f"goes: {sorted(p.name for p in going ^ want)}", going == want)
