@@ -768,6 +768,15 @@ func call_now() -> bool:
 	return ring()
 
 
+## CONTINUE on his poster (story_quests.gd `play_now`): the job left in the middle, by QUIT or a closed app, goes on from
+## its saved stage as it does by itself after a launch; FLY or DRIVE is asked again while the way to Kemal's is ahead.
+func go_on() -> bool:
+	if not active or saved == Saved.NONE or phase != Phase.IDLE:
+		return false
+	resume_due = true
+	return call_now()
+
+
 ## Replay setup stays in memory. A restart returns to STORY with spent and earned money intact.
 func replay_call() -> bool:
 	return ring()
@@ -869,6 +878,11 @@ func _earns_flight() -> bool:
 ## fly yet, with the kebab still to buy. The unlock is untouched: it comes with the chapter.
 func lends_heli() -> bool:
 	return _earns_flight() and saved <= Saved.TAKEN and heli is FirstFlight.Heli and take_off.is_valid()
+
+
+## What START on his poster does (play_now.gd): lends the helicopter, or goes on from a saved stage (0: not begun).
+func poster_facts() -> Dictionary:
+	return {"loan": active and lends_heli(), "stage": int(saved) if active and saved < Saved.DONE else 0}
 
 
 ## GRAJ in STORY takes the offer unseen (activity.gd `answer_now`); the loan is a choice, so its card shows.

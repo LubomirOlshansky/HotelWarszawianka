@@ -1154,6 +1154,7 @@ func _receipt_job() -> void:
 	root.add_child(dlg)
 	if dlg.lines.is_empty():
 		dlg._ready()
+	_poster_start(hud, dlg)
 	for how: String in ["fly", "drive", "unanswered", "later", "expired", "chase", "chase_later", "no_loan", "reload"]:
 		var t := _loan_probe(0, hud, dlg)
 		var w := t.wallet as SaveWallet
@@ -1270,6 +1271,55 @@ func _receipt_job() -> void:
 		_loan_done(t)
 	hud.free()
 	dlg.free()
+
+
+## F 2026-12-26: START on his poster (story_quests.gd `play_now`) opens FLY or DRIVE with no ring; left unanswered he
+## calls back once more. CONTINUE goes on from the saved stage and never pays the advance again.
+func _poster_start(hud: CanvasLayer, dlg: Node) -> void:
+	for how: String in ["fly", "unanswered", "quit", "bought", "chase"]:
+		var t := _loan_probe(0, hud, dlg)
+		var w := t.wallet as SaveWallet
+		var chase := [how == "chase"]
+		var director := Activities.new()
+		director.wallet = w
+		director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "chase" if chase[0] else ""
+		director.add(t)
+		var story := _retry_story(t, director)
+		var beats: Array[String] = []
+		t.beat.connect(func(id: String, h: String, _at: float) -> void: beats.append(id + ":" + h))
+		var at := "poster (%s): " % how
+		var ok := story.play_now(StoryArc.TAJNY_KEY)
+		if how == "chase":
+			_expect(not ok and t.idle() and not StoryArc.presented(w.intro, StoryArc.TAJNY_KEY), at + "a refused START uses nothing up")
+		else:
+			_expect(ok and t.phase == Tajny.Phase.OFFER and hud.button_words_en == PackedStringArray(["FLY", "DRIVE"])
+					and not beats.any(func(b: String) -> bool: return b.begins_with("tk_call")), at + "START opens the choice, no ring: %s %s" % [hud.button_words_en, beats])
+			_expect(not story.play_now(StoryArc.TAJNY_KEY) and t.phase == Tajny.Phase.OFFER, at + "a second START changes nothing")
+		match how:
+			"unanswered":
+				for k in roundi((t.card_life + 1.0) / 0.5):
+					t._process(0.5)
+				_expect(t.idle() and w.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 0}, at + "nobody answers: his call back is kept: %s" % [w.keep])
+				_tick_story(story, 90.0)
+				_expect(t.phase == Tajny.Phase.RING, at + "he calls back after 90 s")
+			"fly", "quit", "bought":
+				hud.press(0)
+				_expect(t.phase == Tajny.Phase.RUN and w.zl == Tajny.ADVANCE and t.legs == ["air"], at + "FLY flies, the advance paid: %d zł, %s" % [w.zl, t.legs])
+				if how == "bought":
+					t._save(Tajny.Saved.BOUGHT)
+				t.finish("quit")
+				_expect(t.idle() and int(w.intro.get(StoryArc.TAJNY_KEY, 0)) > 0, at + "QUIT keeps the stage the poster reads: %s" % [w.intro])
+				if how != "fly":
+					_expect(story.play_now(StoryArc.TAJNY_KEY, true), at + "CONTINUE goes on")
+					if how == "quit":
+						_expect(t.phase == Tajny.Phase.OFFER and hud.button_words_en == PackedStringArray(["FLY", "DRIVE"]) and hud.body_en.contains("advance is sent"),
+								at + "the way to Kemal's is asked again: %s" % hud.body_en)
+						hud.press(1)
+					_expect(t.phase == Tajny.Phase.RUN and w.zl == Tajny.ADVANCE and int(w.intro.get(StoryArc.TAJNY_KEY, 0)) == (2 if how == "bought" else 1),
+							at + "it runs from its stage, the advance paid once: %d zł" % w.zl)
+		t._hide_own_card()
+		story.free()
+		_loan_done(t)
 
 
 func _checkpoint_callback() -> void:

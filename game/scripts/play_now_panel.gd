@@ -209,6 +209,8 @@ func fit(s: Rect2, top: float, pill_end: Vector2) -> float:
 	var bw := w - 2.0 * PAD * pt
 	_start.position = bx
 	_start.size = Vector2(bw if not _drive.visible else (bw - gap) * 0.5, UiKit.TOUCH * pt)
+	var go := PlayNow.start_word(chosen_offer())
+	_start.text = Lang.pick(str(go[0]), str(go[1]))
 	var dw := QuestBook.words("play_fly" if flying else "play_drive")
 	_drive.text = Lang.pick(str(dw[0]), str(dw[1]))
 	_drive.position = bx + Vector2(_start.size.x + gap, 0.0)
@@ -220,12 +222,9 @@ func fit(s: Rect2, top: float, pill_end: Vector2) -> float:
 
 ## The big poster's words: the tag top left; the title (two lines when it is long) and the small line over the buttons.
 func _big(c: Button, o: Dictionary) -> void:
-	var texts: Array[String] = []
-	for p: Array in PlayNow.parts(o, car):
-		texts.append(Lang.pick(str(p[0]), str(p[1])))
 	var w := c.size.x - 2.0 * PAD * pt
 	var y := c.size.y - (PAD + UiKit.TOUCH + 8.0) * pt
-	var sub := _label(c, 1, " · ".join(texts), UiKit.T_META, UiKit.INK, Vector2(PAD * pt, y), w, 1)
+	var sub := _label(c, 1, _line(PlayNow.parts(o, car)), UiKit.T_META, UiKit.INK, Vector2(PAD * pt, y), w, 2)
 	var title := Lang.pick(str(o["title"][0]), str(o["title"][1]))
 	var font := (c.get_child(0) as Label).get_theme_font("font")
 	var size_pt := 22.0
@@ -239,16 +238,20 @@ func _big(c: Button, o: Dictionary) -> void:
 	l.position = Vector2(PAD + 9.0, PAD) * pt
 
 
-## A small one's words, right of its face: the title in up to two lines, then how long and how far.
+## A card's small line from its parts, its first letter large whatever it opens with.
+static func _line(parts: Array) -> String:
+	var texts := PackedStringArray()
+	for p: Array in parts:
+		texts.append(Lang.pick(str(p[0]), str(p[1])))
+	var s := " · ".join(texts)
+	return s.left(1).to_upper() + s.substr(1)
+
+
+## A small one's words, right of its face: the title in up to two lines, then how it is played and how long.
 func _small(c: Button, o: Dictionary) -> void:
-	var texts: Array[String] = []
-	for p: Array in PlayNow.parts(o, car):
-		var t := Lang.pick(str(p[0]), str(p[1]))
-		if t.left(1).is_valid_int():
-			texts.append(t)
 	var x := (SMALL_H - 4.0) * pt
 	var w := c.size.x - x - 6.0 * pt
-	var sub := _label(c, 1, " · ".join(texts), UiKit.T_FINE, UiKit.SECONDARY_INK, Vector2(x, c.size.y - 6.0 * pt), w, 1)
+	var sub := _label(c, 1, _line(PlayNow.brief(o)), UiKit.T_FINE, UiKit.SECONDARY_INK, Vector2(x, c.size.y - 6.0 * pt), w, 1)
 	_label(c, 0, Lang.pick(str(o["title"][0]), str(o["title"][1])).get_slice(" · ", 0), UiKit.T_SUB, UiKit.GOLD if bool(o["next"]) else UiKit.INK, Vector2(x, sub.position.y), w, 2)
 	(c.get_child(2) as Label).visible = false
 
@@ -262,7 +265,7 @@ func _label(c: Button, line: int, text: String, size_pt: float, ink: Color, foot
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", ink)
 	var lines := most if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w else 1
-	if lines > 1:  # "Chair race · Spire" breaks at its dot
+	if lines > 1 and line == 0:  # "Chair race · Spire" breaks at its dot
 		l.text = text.replace(" · ", "\n")
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if lines > 1 else TextServer.AUTOWRAP_OFF
 	l.max_lines_visible = lines if lines > 1 else -1
