@@ -33,7 +33,7 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 | Zamek Ujazdowski | inflatable boar tears loose with a man on the rope; winter: the castle gets knitted hats and a scarf, the last hat by helicopter |
 | Plac Zamkowy | the Mermaid Parade with a giant ball; winter: the Three Kings' procession with a dragon and camels |
 | Hala Mirowska | oranges spill from a van, orange balloon; winter: a bauble rolls down the street |
-| Legia | first a giant cloth SMACZNEGO! and a pudding, then a giant Warsaw flag with the Syrenka on the pitch and a scooter courier under it; since 26 Dec the match itself: cloths ŻYLETA and WARSZAWA, a stand of flares, a goal, riot police, a police helicopter |
+| Legia | first a giant cloth SMACZNEGO! and a pudding, then a giant Warsaw flag with the Syrenka on the pitch and a scooter courier under it; since 26 Dec that ceremony with a stand of red flares, riot police, rows of police cars with blue lights and a police helicopter (F turned down a ŻYLETA cloth and asked for the ceremony back, and for boars: they do yoga, laze and run on the fenced lawn at the top right) |
 | Footbridge | a motorboat with the river police behind it, midsummer wreaths; winter: Santas on paddle boards |
 | Plac Zbawiciela | trams meet, small Fiats, an evening outside the bar; winter: Christmas trees on Fiats |
 | Karowa | red cabrio over and under the viaduct; winter: plough, sledges; a Story: Rajd Barbórka round the barrel, 740 fans |

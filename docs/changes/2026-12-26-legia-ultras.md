@@ -1,1 +1,1 @@
-- The stadium film shows a real match day now: ŻYLETA and WARSZAWA roll down over the stands, the fans light their flares, the home team scores and the police watch from the pitch, the stairs and a helicopter.
+- The stadium film shows a real match day now: the teams line up by a giant Warsaw flag, one stand burns red flares, the other spells WARSZAWA, and police cars with blue lights and a helicopter guard the stadium, while wild boars do yoga on the lawn next door.

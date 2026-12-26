@@ -31,9 +31,10 @@ extends Node3D
 ##                  stop at each key
 ##                  "flock": n draws it n times, scattered in the air round its own place; "flap": wingbeats and "spin":
 ##                  turns a loop, in whole numbers
+## "pose" on a "boar" or "piglet" of the cast: "yoga", "fall", "back", "sit" or "graze" (`_boar_pose`).
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
-## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for a "cloth", have the line's format).
+## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for one with "flares", have the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
@@ -165,7 +166,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_tyre_marks(spec["marks"])
 	_build_pools()
 	if spec.has("match") and map != null:
-		_show = MatchUltras.new() if (spec["match"] as Dictionary).has("cloth") else MatchShow.new()
+		_show = MatchUltras.new() if (spec["match"] as Dictionary).has("flares") else MatchShow.new()
 		add_child(_show)
 		_show.call("setup", spec["match"], map)
 	elif spec.has("rave") and map != null:
@@ -453,7 +454,9 @@ func figures(t: float) -> Array:
 				one.origin += Vector3(cos(i * 2.4), 0.45 * sin(i * 1.7), sin(i * 2.4)) * 2.1 * sqrt(i)
 			if c.has("flap"):
 				one.basis *= Basis.from_scale(Vector3(1.0, 1.1 + sin(TAU * (float(c["flap"]) * t / span + i * 0.37)), 1.0))
-			out.append([c["id"], c["kind"], c["mesh"], one, _paint(c)])
+			if c.has("pose"):
+				one *= _boar_pose(c, t)
+			out.append([c["id"], c["kind"], c["mesh"], one, _boar_rest(c, t) if c.has("pose") else _paint(c)])
 	return out
 
 
@@ -469,6 +472,38 @@ static func _boar_step(m: Dictionary, s: float) -> Color:
 	var key := hash(str(m["id"]))
 	return BoarModels.custom(kind, BoarModels.step(fposmod(key * 0.37, 1.0), s, speed, size, kind), BoarModels.gait(speed, size, kind), 0.0,
 			kind == BoarModels.PIGLET or key % 2 == 0, fposmod(key * 0.013, 1.0))
+
+
+## What a boar of the cast does where it stands, in its own measures: "yoga" (nose down, up into the tree), "fall" (the
+## same, but it loses its balance), "back" (on its back, rocking), "sit", "graze". boar_herd.gd has the first two for
+## the game; here every move closes with the loop.
+func _boar_pose(c: Dictionary, t: float) -> Transform3D:
+	var k := 0.55 if c["mesh"] == "piglet" else 1.0
+	var own := float(hash(str(c["id"])) % 100) * 0.01
+	var sway := sin(TAU * (12.0 * t / span + own))
+	match str(c["pose"]):
+		"yoga", "fall":
+			var u := fposmod(5.0 * t / span, 1.0) * span / 5.0
+			var falls: bool = c["pose"] == "fall"
+			var up := smoothstep(1.0 + own * 0.25, 1.4 + own * 0.25, u) * (1.0 - smoothstep(4.0, 4.4, u))
+			var down := smoothstep(2.0, 2.8, u) * (1.0 - smoothstep(4.0, 4.4, u)) if falls else 0.0
+			var a := lerpf(-0.5, 1.4, up) * (1.0 - down)
+			var roll := sin(u * (13.0 if falls else 9.0)) * (0.22 if falls else 0.04) * up * (1.0 - down) - PI * 0.5 * down
+			var h := (0.38 if a > 0.0 else -0.27) * sin(a) * k
+			return Transform3D(Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, a), Vector3(-0.2 * k * down, h + 0.4 * k * down, -0.4 * k * up * (1.0 - down)))
+		"back":
+			return Transform3D(Basis(Vector3.BACK, PI + sway * 0.16), Vector3(0.0, 1.15 * k, 0.0))
+		"sit":
+			return Transform3D(Basis(Vector3.BACK, sway * 0.05) * Basis(Vector3.RIGHT, 0.62), Vector3(0.0, 0.38 * sin(0.62) * k, 0.0))
+	return Transform3D.IDENTITY
+
+
+## The same boar's legs, nose and coat, as boar.gdshader reads them: on its back it paddles, else only nose and tail move.
+func _boar_rest(c: Dictionary, t: float) -> Color:
+	var kind := BoarModels.PIGLET if c["mesh"] == "piglet" else BoarModels.SOW
+	var key := hash(str(c["id"]))
+	var graze := 0.5 + 0.5 * sin(TAU * (5.0 * t / span + key % 7 * 0.1)) if c["pose"] == "graze" else 0.0
+	return BoarModels.custom(kind, fposmod(key % 10 * 0.1 + 15.0 * t / span, 1.0), 0.6 if c["pose"] == "back" else 0.0, graze, true, fposmod(key * 0.013, 1.0))
 
 
 ## The value at `s` of [[metres, value], ...], eased between the marks and held at both ends.
