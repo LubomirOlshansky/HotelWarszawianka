@@ -3575,30 +3575,29 @@ const BULWAR_DECK_HU := 5.0    # a strip's half length along the shore
 const BULWAR_DECK_HV := 1.6    # its half depth
 const BULWAR_DECK_H := 0.25    # its top over the ground
 const BULWAR_TIMBER := Color("#a37a52")
-## The 2026 photos (refs/kl_pawil*, 3D Tiles refs/kl_low8): a graphite plinth, glulam posts over
-## charred-timber walls, a dark flat roof and, at one end, a terrace under a white slat pergola.
-const BULWAR_CHAR := Color("#2b2623")
-const BULWAR_POST := Color("#7d4d2f")
+## The concrete, metal and fabric shared by the pavilion row (refs/blvd/sheet_00–02.jpg).
 const BULWAR_PLINTH := Color("#45484d")
 const BULWAR_ROOF := Color("#2e3238")
-const BULWAR_SLAT := Color("#e4e2db")
-const BULWAR_PLINTH_H := 1.0
+const BULWAR_RAIL := Color("#666a6b")
+const BULWAR_CREAM := Color("#eee2c8")
+const BULWAR_PLINTH_H := 1.10
+const BULWAR_LEAN := 0.42
+const BULWAR_GLASS := Color("#434f55")
+const BULWAR_PAW_H := 3.94
 ## Per pavilion, north-west to south-east: the end the pergola stands on (+1 the south-east one).
 const BULWAR_PERGOLA_ENDS: Array[float] = [1.0, -1.0, 1.0, -1.0, -1.0, 1.0]
-const BULWAR_GLASS := Color("#6f8c96")
-const BULWAR_PAW_H := 3.6
-## Per pavilion, north-west to south-east: its neon word ("" none), the umbrellas' canvas, and
-## whether it is open (a lit glass front and a terrace) or shuttered for the season.
+## Per pavilion, north-west to south-east: parody word, fin stain, umbrella canvas, river deck depth.
 const BULWAR_PAWS := [
-	["CUDAK", Color("#f2efe6"), true],
-	["", Color("#2f6fb0"), true],
-	["POMOSTEK", Color("#e9b23c"), true],
-	["", Color("#d9483b"), false],
-	["RZECZKA", Color("#3f9a76"), true],
-	["BAR", Color("#efe6cf"), true],
+	["CUDAK", Color("#9b5435"), Color("#f2efe6"), 3.2],
+	["", Color("#8b593b"), Color("#b5b6b4"), 2.8],
+	["POMOSTEK", Color("#a66a43"), Color("#eae0c9"), 3.3],
+	["", Color("#b7804b"), Color("#c2c2bd"), 2.9],
+	["RZECZKA", Color("#7f5036"), Color("#d8d4c8"), 3.2],
+	["BAR", Color("#a26c43"), Color("#efe6cf"), 3.0],
 ]
-## The containers' paint, in turn.
-const BULWAR_BOXES := [Color("#2f6f8f"), Color("#c8452f"), Color("#e2b23a"), Color("#3f7a4f"), Color("#e8e4da"), Color("#38404a")]
+## The first three older containers keep their paint. The modular kiosks use near-black panels.
+const BULWAR_BOXES := [Color("#2f6f8f"), Color("#c8452f"), Color("#e2b23a")]
+const BULWAR_KIOSK := Color("#27292b")
 ## Per group (BULWAR_BAR_BOXES order): the neon word on its first box.
 ## Groups 3 to 7 are the extra kiosks of the row before Pawilon Tańca (TN_KIOSK_WORDS).
 const BULWAR_BAR_WORDS := ["PIWO", "LEMONIADA", "ZAPIEKANKI", "GOFRY", "LODY", "PIWO", "ZAPIEKANKI", "KAWA"]
@@ -3691,112 +3690,285 @@ func _bulwar_set(f: Array) -> float:
 	return _g
 
 
+## Six summer bars share the same section, with the canopy taking one end of each mapped footprint.
 func _build_bulwar_pavilions(site: Dictionary) -> void:
-	var i := 0
-	for f: Array in site["frames"]:
-		var g := _bulwar_set(f)
+	for i: int in site["frames"].size():
+		var f: Array = site["frames"][i]
+		_bulwar_set(f)
 		_walls.clear()
 		_caps.clear()
+		_mode = M_STONE
 		var sty: Array = BULWAR_PAWS[i % BULWAR_PAWS.size()]
-		var end: float = BULWAR_PERGOLA_ENDS[i % BULWAR_PERGOLA_ENDS.size()]
-		if _a.dot(BULWARY_AXIS) < 0.0:
-			end = -end
-		i += 1
+		var open_end := BULWAR_PERGOLA_ENDS[i % BULWAR_PERGOLA_ENDS.size()] * signf(_a.dot(BULWARY_AXIS))
 		var hu: float = f[3]
 		var hv: float = f[4]
-		var top := g + BULWAR_PAW_H
-		var base := g + BULWAR_PLINTH_H
-		var body := _rect(0.0, 0.0, hu, hv)
-		# The pergola takes a quarter of the length (no more than 9 m); the rest is the house.
-		var pl := minf(9.0, hu * 0.55)
-		var hu0 := -hu if end > 0.0 else -hu + pl
-		var hu1 := hu - pl if end > 0.0 else hu
-		var cu := (hu0 + hu1) * 0.5
-		var hh := (hu1 - hu0) * 0.5
-		_mode = M_STONE
-		_prism(body, g, base, BULWAR_PLINTH, BULWAR_TIMBER.darkened(0.15), M_STONE, M_STONE)
-		_prism(_rect(cu, 0.0, hh, hv), base, top, BULWAR_CHAR, BULWAR_ROOF, M_STONE, M_STONE)
-		_collide(body)
-		_barge_rail(hu0, hu1, -hv, hv, top, 0.18, 0.2, BULWAR_ROOF.lightened(0.05))
-		# The river front: a glass band from the plinth up, lit warm at night when the bar is
-		# open, dark grey shutters when it is not.
-		var open: bool = sty[2]
-		var gu := hu - 1.2
-		var fy0 := base + 0.05
-		var fy1 := top - 0.4
-		var fv := hv + 0.04
-		var g0 := maxf(hu0 + 0.6, -gu)
-		var g1 := minf(hu1 - 0.6, gu)
-		var a0 := _w(g0, fv)
-		var a1 := _w(g1, fv)
-		var nr := Vector3(_b.x, 0.0, _b.y)
-		_mode = M_PAVILION if open else M_STONE
-		_quad(Vector3(a0.x, fy0, a0.y), Vector3(a1.x, fy0, a1.y), Vector3(a1.x, fy1, a1.y), Vector3(a0.x, fy1, a0.y), nr,
-				BULWAR_GLASS if open else Color("#4a4d52"))
-		_mode = M_STONE
-		# Glulam posts over both long faces; on the embankment's side a slatted panel and a door.
-		var n := maxi(2, roundi((hu1 - hu0) / 2.2))
-		for k in n + 1:
-			var u := hu0 + (hu1 - hu0) * k / n
-			u = clampf(u, hu0 + 0.11, hu1 - 0.11)
-			for side: float in [-1.0, 1.0]:
-				var v := side * (hv + 0.1)
-				_wall(_w(u - 0.11, v), _w(u + 0.11, v), base, top - 0.05, _b * side, BULWAR_POST)
-		var slat_u := cu - hh * 0.55 * end
-		_wall(_w(slat_u - 1.9, -hv - 0.05), _w(slat_u + 1.9, -hv - 0.05), base + 0.2, top - 0.5, -_b, BULWAR_POST.darkened(0.12))
-		_lbox(cu + hh * 0.5 * end, -hv - 0.1, 0.6, 0.05, base, base + 2.2, Color("#17181a"))
-		# The open end: posts and beams round a terrace, white slats across the top, a rail.
-		var pu0 := hu1 if end > 0.0 else -hu
-		var pu1 := hu if end > 0.0 else hu0
-		var py := top - 0.12
-		var sy := top + 0.02   # the slats lie on the beams, clear of their tops
-		var posts := maxi(2, roundi((pu1 - pu0) / 2.4))
-		for k in posts + 1:
-			var u := pu0 + (pu1 - pu0) * k / posts
-			u = clampf(u, pu0 + 0.13, pu1 - 0.13)
-			for side: float in [-1.0, 1.0]:
-				var v := side * (hv - 0.13)
-				_prism(_rect(u, v, 0.11, 0.11), base, py - 0.18, BULWAR_POST, Color(0, 0, 0, 0), M_STONE)
-		for side: float in [-1.0, 1.0]:
-			_lbox((pu0 + pu1) * 0.5, side * (hv - 0.13), (pu1 - pu0) * 0.5, 0.13, py - 0.18, py - 0.02, BULWAR_POST.darkened(0.2))
-			_lbox((pu0 + pu1) * 0.5, side * (hv - 0.05), (pu1 - pu0) * 0.5, 0.03, base + 0.95, base + 1.02, BULWAR_ROOF)
-		var slats := maxi(4, roundi((pu1 - pu0) / 0.9))
-		for k in slats:
-			var u0 := pu0 + (pu1 - pu0) * (k + 0.18) / slats
-			var u1 := pu0 + (pu1 - pu0) * (k + 0.72) / slats
-			var p0 := _w(u0, -hv - 0.1)
-			var p1 := _w(u1, -hv - 0.1)
-			var p2 := _w(u1, hv + 0.1)
-			var p3 := _w(u0, hv + 0.1)
-			_quad(Vector3(p0.x, sy, p0.y), Vector3(p1.x, sy, p1.y), Vector3(p2.x, sy, p2.y), Vector3(p3.x, sy, p3.y), Vector3.UP, BULWAR_SLAT)
-		if not open:
-			continue
-		# The terrace before the glass: a timber deck, tables under umbrellas, deck chairs at
-		# its ends, bulbs strung along the eave.
-		var dv := 1.6
-		_lbox(0.0, hv + dv, gu, dv - 0.05, g, g + 0.2, BULWAR_TIMBER, M_STONE, BULWAR_TIMBER.lightened(0.08))
-		var u := -gu + 2.4
-		var k := 0
-		while u <= gu - 2.4:
-			if k % 3 == 2:
-				_bulwar_lezak(u - 0.4, hv + dv, g + 0.2, BULWAR_CANVAS[(i + k) % BULWAR_CANVAS.size()])
-				_bulwar_lezak(u + 0.4, hv + dv, g + 0.2, BULWAR_CANVAS[(i + k + 1) % BULWAR_CANVAS.size()])
-			else:
-				_barge_umbrella(u, hv + dv, g + 0.2, 1.2, sty[1])
-			u += 3.8
-			k += 1
-		var e0 := _w(-gu, hv + 0.15)
-		var e1 := _w(gu, hv + 0.15)
-		var pieces := maxi(1, roundi(2.0 * gu / 12.0))
-		for p in pieces:
-			var t0 := float(p) / pieces
-			var t1 := float(p + 1) / pieces
-			_barge_festoon(Vector3(lerpf(e0.x, e1.x, t0), top - 0.3, lerpf(e0.y, e1.y, t0)),
-					Vector3(lerpf(e0.x, e1.x, t1), top - 0.3, lerpf(e0.y, e1.y, t1)), 0.35, 5)
-		# The bar's name in neon on its rim, on the face the game's camera sees most.
+		var canopy := minf(9.4, hu * 0.55)
+		var u0 := -hu + canopy if open_end < 0.0 else -hu
+		var u1 := hu - canopy if open_end > 0.0 else hu
+		var house := Vector2(u0, u1)
+		var plinth := _bulwar_chamfer(-hu, hu, hv, 0.68)
+		_g = _ground_under(plinth)
+		var base := _g + BULWAR_PLINTH_H
+		var top := _g + BULWAR_PAW_H
+		_prism(plinth, _g - 0.15, base, BULWAR_PLINTH, BULWAR_PLINTH.lightened(0.13), M_STONE, M_STONE)
+		_collide(plinth)
+		_bulwar_paw_shell(house, hv, base, top, sty[1], i)
+		_bulwar_paw_ramp(house, hv, base, open_end)
+		var pergola := Vector2(hu - canopy, hu) if open_end > 0.0 else Vector2(-hu, -hu + canopy)
+		_bulwar_paw_pergola(pergola, hv, base, top, sty[1], 6 + i % 3)
+		_bulwar_paw_patio(hu, hv, sty[3], sty[2], i, open_end)
 		var word: String = sty[0]
 		if word != "":
-			_bulwar_sign(word, hu, hv, top + 0.18, Neon.colour_for(word, float(i) / 7.0))
+			var origin := _o
+			_o = _w((u0 + u1) * 0.5, 0.0)
+			_bulwar_sign(word, (u1 - u0) * 0.5 - 0.28, hv - 0.52, top + 0.14, Neon.colour_for(word, float(i + 1) / 7.0))
+			_o = origin
+
+
+## A chamfered ring in the pavilion frame. The long edges stay at indices 1 and 5.
+func _bulwar_chamfer(u0: float, u1: float, hv: float, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([_w(u0, -hv + cut), _w(u0 + cut, -hv), _w(u1 - cut, -hv), _w(u1, -hv + cut),
+			_w(u1, hv - cut), _w(u1 - cut, hv), _w(u0 + cut, hv), _w(u0, hv - cut)])
+
+
+func _bulwar_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
+
+
+## An inclined facade panel with the facade UVs the glazing shader uses for glass and warm rooms.
+func _bulwar_pane(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y0: float, y1: float, out: Vector2, col: Color) -> void:
+	var p0 := Vector3(a.x, y0, a.y)
+	var p1 := Vector3(b.x, y0, b.y)
+	var p2 := Vector3(c.x, y1, c.y)
+	var p3 := Vector3(d.x, y1, d.y)
+	var n := (p1 - p0).cross(p3 - p0).normalized()
+	if Vector2(n.x, n.z).dot(out) < 0.0:
+		n = -n
+	var width := a.distance_to(b)
+	var h0 := y0 - _g
+	var h1 := y1 - _g
+	_quad(p0, p1, p2, p3, n, col, Vector2(0.0, h0), Vector2(width, h0), Vector2(width, h1), Vector2(0.0, h1), h1)
+
+
+## Draw the raked glazing behind the fins. The inland face has a recessed service bay.
+func _bulwar_paw_shell(house: Vector2, hv: float, base: float, top: float, wood: Color, index: int) -> void:
+	var eave := top - 0.52
+	var mid := (house.x + house.y) * 0.5
+	var pane_v := hv - 0.39
+	var bottom := _bulwar_chamfer(house.x + 0.10, house.y - 0.10, pane_v, 0.62)
+	var upper := _bulwar_chamfer(house.x + 0.10 + BULWAR_LEAN, house.y - 0.10 - BULWAR_LEAN, pane_v - BULWAR_LEAN, 0.62)
+	_mode = M_PAVILION + 0.75
+	for k in bottom.size():
+		if k == 1:
+			continue
+		var j := (k + 1) % bottom.size()
+		_bulwar_pane(bottom[k], bottom[j], upper[j], upper[k], base, eave, _out(bottom, bottom[k], bottom[j]), BULWAR_GLASS)
+	for door_side: float in [-1.0, 1.0]:
+		var corner := 1 if door_side < 0.0 else 2
+		var u := mid + door_side * 1.55
+		var a := _w(u, -pane_v)
+		var b := _w(u, -pane_v + BULWAR_LEAN)
+		_mode = M_PAVILION + 0.75
+		_bulwar_pane(bottom[corner], a, b, upper[corner], base, eave, -_b, BULWAR_GLASS.darkened(0.12))
+		_mode = M_STONE
+		_bulwar_pane(a, a + _b * 0.74, b + _b * 0.74, b, base, eave, -_a * door_side, BULWAR_ROOF)
+	_bulwar_pane(_w(mid - 1.55, -pane_v + 0.74), _w(mid + 1.55, -pane_v + 0.74),
+			_w(mid + 1.55, -pane_v + BULWAR_LEAN + 0.74), _w(mid - 1.55, -pane_v + BULWAR_LEAN + 0.74),
+			base, eave, -_b, BULWAR_ROOF.darkened(0.33))
+	## The round of chamfers leaves the long screens a clear run. Each pair leans together,
+	## and the shorter timber screens mix closely spaced upright slats into the same frame.
+	var left := house.x + 1.3
+	var right := house.y - 1.3
+	var pairs := maxi(1, roundi((right - left) / 2.2))
+	for side: float in [-1.0, 1.0]:
+		var screen := lerpf(left, right, 0.73 if index % 2 == 0 else 0.25)
+		for k in pairs:
+			var c := lerpf(left, right, (float(k) + 0.5) / pairs)
+			if side < 0.0 and absf(c - mid) < 2.5:
+				continue
+			if side < 0.0 and absf(c - screen) < 2.4:
+				for j in 4:
+					var u := c + (float(j) - 1.5) * 0.46
+					_beam(_bulwar_point(u, side * (hv - 0.19), base),
+							_bulwar_point(u, side * (hv - 0.19 - BULWAR_LEAN), eave), 0.13, wood.darkened(0.10), false)
+			else:
+				for lean: float in [-1.0, 1.0]:
+					_beam(_bulwar_point(c + lean * 0.55, side * (hv - 0.19), base),
+							_bulwar_point(c + lean * 0.23, side * (hv - 0.19 - BULWAR_LEAN), eave),
+							0.21, wood.lightened(0.055 * float(k % 3)), false)
+	## Roof fascia set back from the bottom of the fins, with separate pale decking inside the rail.
+	var rim := _bulwar_chamfer(house.x + 0.31, house.y - 0.31, hv - 0.52, 0.62)
+	_prism(rim, eave, top, BULWAR_ROOF, BULWAR_ROOF, M_STONE, M_STONE)
+	_soffit(rim, eave, BULWAR_ROOF.darkened(0.12))
+	_bulwar_boards(mid, 0.0, (house.y - house.x) * 0.5 - 0.94, hv - 0.76, top, top + 0.065, Color("#aeaeaa"))
+	var rail := _bulwar_chamfer(house.x + 0.44, house.y - 0.44, hv - 0.65, 0.62)
+	for k in rail.size():
+		_bulwar_paw_rail(rail[k], rail[(k + 1) % rail.size()], top, top)
+	if index % 2 == 0:
+		_lbox(mid + 1.2, 0.2, 1.25, 0.66, top + 0.065, top + 0.40, BULWAR_ROOF, M_STONE, Color("#60747c"))
+	else:
+		_bulwar_planter(mid - 1.0, 0.35, top + 0.065, 1.15)
+
+
+## The skirt closes the decking below flush boards. Seams are colour changes on shared edges.
+func _bulwar_boards(u: float, v: float, hu: float, hv: float, bottom: float, y: float, col: Color) -> void:
+	_prism(_rect(u, v, hu, hv), bottom, y, col.darkened(0.24), Color.TRANSPARENT, M_STONE)
+	var boards := maxi(1, roundi(2.0 * hv / 0.34))
+	_mode = M_STONE
+	for j in boards:
+		var v0 := v - hv + 2.0 * hv * float(j) / boards
+		var v1 := v - hv + 2.0 * hv * float(j + 1) / boards
+		var shade := col.darkened(0.045 * float(j % 4))
+		_quad(_bulwar_point(u - hu, v0, y), _bulwar_point(u + hu, v0, y),
+				_bulwar_point(u + hu, v1, y), _bulwar_point(u - hu, v1, y), Vector3.UP, shade)
+
+
+## Slim posts and an open handrail follow the roof, the covered deck or a sloping access ramp.
+func _bulwar_paw_rail(a: Vector2, b: Vector2, y0: float, y1: float) -> void:
+	var length := a.distance_to(b)
+	var inset := 0.075 / length
+	var p := Vector3(a.x, y0, a.y)
+	var q := Vector3(b.x, y1, b.y)
+	var h := Vector3.UP * 0.97
+	_beam(p.lerp(q, inset) + h, p.lerp(q, 1.0 - inset) + h, 0.08, BULWAR_RAIL, false)
+	var posts := maxi(1, ceili(length / 3.6))
+	for j in posts:
+		var foot := p.lerp(q, (float(j) + 0.5) / posts)
+		_beam(foot, foot + h, 0.075, BULWAR_RAIL, false)
+
+
+## The service landing and ramp run lengthwise beside the cycle path. The foot takes its level
+## from its own patch of ground while the top meets the plinth.
+func _bulwar_paw_ramp(house: Vector2, hv: float, base: float, end: float) -> void:
+	var mid := (house.x + house.y) * 0.5
+	var pitch := minf(7.4, (house.y - house.x) * 0.5 - 2.4)
+	var u0 := mid - end * 1.55
+	var u1 := u0 - end * pitch
+	var v0 := -hv - 1.46
+	var v1 := -hv - 0.065
+	var landing := _rect(mid, -hv - 0.70, 1.55, 0.76)
+	var y0 := base + 0.065
+	_prism(landing, _ground_under(landing) - 0.12, y0, BULWAR_PLINTH, BULWAR_PLINTH.lightened(0.13), M_STONE, M_STONE)
+	var ring := _rect((u0 + u1) * 0.5, (v0 + v1) * 0.5, absf(u1 - u0) * 0.5, (v1 - v0) * 0.5)
+	var g := _ground_under(ring) - 0.10
+	var toe := _rect(u1, (v0 + v1) * 0.5, 0.16, (v1 - v0) * 0.5)
+	var y1 := minf(y0, _ground_under(toe) + 0.085)
+	var a := _bulwar_point(u0, v0, y0)
+	var b := _bulwar_point(u1, v0, y1)
+	var c := _bulwar_point(u1, v1, y1)
+	var d := _bulwar_point(u0, v1, y0)
+	var n := (b - a).cross(d - a).normalized()
+	_quad(a, b, c, d, n if n.y > 0.0 else -n, BULWAR_PLINTH.lightened(0.15))
+	_bulwar_ramp_edge(a, b, g, -_b)
+	_bulwar_ramp_edge(c, d, g, _b)
+	_bulwar_ramp_edge(b, c, g, -_a * end)
+	_bulwar_paw_rail(_w(u0, v0 + 0.075), _w(u1, v0 + 0.075), y0, y1)
+	_bulwar_paw_rail(_w(mid - 1.55, v0 + 0.075), _w(mid + 1.55, v0 + 0.075), y0, y0)
+
+
+func _bulwar_ramp_edge(a: Vector3, b: Vector3, g: float, out: Vector2) -> void:
+	_quad(Vector3(a.x, g, a.z), Vector3(b.x, g, b.z), b, a, Vector3(out.x, 0.0, out.y), BULWAR_PLINTH)
+
+
+## Rust trestles carry the pleated cream fabric. Two planes per bay make the fold visible
+## from overhead and from below; the fabric lies over the cross beams, so that from the game's view it reads
+## as one pale roof and the beams do not flicker through it.
+func _bulwar_paw_pergola(span: Vector2, hv: float, base: float, top: float, wood: Color, bays: int) -> void:
+	var length := span.y - span.x
+	var mid := (span.x + span.y) * 0.5
+	var y := top - 0.43
+	var half_v := hv - 0.60
+	var edge := wood.darkened(0.26)
+	_bulwar_boards(mid, 0.0, length * 0.5 - 0.16, hv - 0.55, base, base + 0.065, BULWAR_TIMBER)
+	for side: float in [-1.0, 1.0]:
+		var v := side * half_v
+		_beam(_bulwar_point(span.x + 0.12, v, y), _bulwar_point(span.y - 0.16, v, y), 0.20, edge, false)
+		for t in 2:
+			var centre := lerpf(span.x, span.y, 0.18 + 0.64 * t)
+			for leg: float in [-1.0, 1.0]:
+				_beam(_bulwar_point(centre + leg * 0.88, v + side * 0.23, base),
+						_bulwar_point(centre + leg * 0.14, v, y), 0.20, wood, false)
+		var rail_v := side * (hv - 0.12)
+		_bulwar_paw_rail(_w(span.x + 0.70, rail_v), _w(span.y - 0.70, rail_v), base, base)
+	for j in bays + 1:
+		var u := lerpf(span.x + 0.18, span.y - 0.22, float(j) / bays)
+		_beam(_bulwar_point(u, -half_v + 0.09, y + 0.14), _bulwar_point(u, half_v - 0.09, y + 0.14),
+				0.14, edge, false)
+		if j == bays:
+			continue
+		var next := lerpf(span.x + 0.18, span.y - 0.22, float(j + 1) / bays)
+		var fold := (u + next) * 0.5
+		_bulwar_cloth(u + 0.065, fold, half_v, y + 0.36, y + 0.29, BULWAR_CREAM)
+		_bulwar_cloth(fold, next - 0.065, half_v, y + 0.29, y + 0.36, BULWAR_CREAM.darkened(0.105))
+
+
+func _bulwar_cloth(u0: float, u1: float, hv: float, y0: float, y1: float, col: Color) -> void:
+	var a := _bulwar_point(u0, -hv, y0)
+	var b := _bulwar_point(u1, -hv, y1)
+	var c := _bulwar_point(u1, hv, y1)
+	var d := _bulwar_point(u0, hv, y0)
+	var n := (b - a).cross(d - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	var down := Vector3.DOWN * 0.065
+	_quad(a, b, c, d, n, col)
+	_quad(a + down, b + down, c + down, d + down, -n, col.darkened(0.16))
+
+
+## Each river terrace has its own timber platform, summer tables, planters and a serving counter.
+func _bulwar_paw_patio(hu: float, hv: float, depth: float, canvas: Color, index: int, end: float) -> void:
+	var half := minf(hu - 1.4, hu * (0.55 + 0.10 * float(index % 3)))
+	var u := (hu - half - 1.1) * end * 0.55
+	var v := hv + 0.15 + depth * 0.5
+	var deck := _bulwar_patio_deck(u, v, half, depth * 0.5)
+	var tables := mini(4, maxi(2, roundi(2.0 * half / 4.8)))
+	for k in tables:
+		var at := u + end * lerpf(-half + 1.7, half - 1.6, float(k) / (tables - 1))
+		if k == tables - 1:
+			_barge_bar(at, v - 0.12, 0.95, 0.38, deck, BULWAR_TIMBER)
+		else:
+			_barge_umbrella(at, v + 0.08 * (k % 2), deck, 1.7, canvas)
+	for side: float in [-1.0, 1.0]:
+		_bulwar_planter(u + side * (half - 0.63), v + depth * 0.32, deck, 0.52)
+	var run := minf(half - 0.45, 5.0)
+	var wire_v := v - depth * 0.5 + 0.29
+	var head := deck + 2.55
+	for side: float in [-1.0, 1.0]:
+		_beam(_bulwar_point(u + side * run, wire_v, deck), _bulwar_point(u + side * run, wire_v, head),
+				0.10, BULWAR_RAIL, false)
+	var prev := _bulwar_point(u - run, wire_v, head)
+	for k in range(1, 7):
+		var t := float(k) / 6.0
+		var at := _bulwar_point(u + lerpf(-run, run, t), wire_v, head - 1.0 * t * (1.0 - t))
+		_beam(prev, at, 0.06, BULWAR_RAIL.darkened(0.26), false)
+		if k < 6:
+			_lbox(u + lerpf(-run, run, t), wire_v, 0.056, 0.056, at.y - 0.11, at.y, Color("#ffd18a"), M_LAMP)
+		prev = at
+
+
+## Deck boards and the edge share the top level. Sink the skirt to the lowest sample and
+## keep the deck clear of the highest one where the terrain grid slopes across its footprint.
+func _bulwar_patio_deck(u: float, v: float, hu: float, hv: float) -> float:
+	var ring := _rect(u, v, hu, hv)
+	var samples := ring.duplicate()
+	var steps := ceili(2.0 * hu / 2.0)
+	for k in range(steps + 1):
+		var at := lerpf(u - hu, u + hu, float(k) / steps)
+		for across: float in [-hv, 0.0, hv]:
+			samples.append(_w(at, v + across))
+	var g := _ground_under(samples)
+	var high := g
+	for p in samples:
+		high = maxf(high, map.terrain_height(p.x, p.y))
+	var y := high + 0.24
+	_bulwar_boards(u, v, hu, hv, g - 0.12, y, BULWAR_TIMBER.lightened(0.09))
+	return y
+
+
+func _bulwar_planter(u: float, v: float, y: float, hu: float) -> void:
+	_lbox(u, v, hu, 0.28, y, y + 0.35, BULWAR_ROOF)
+	_lbox(u, v, hu - 0.08, 0.20, y + 0.28, y + 0.53, Color("#65734a"), M_STONE, Color("#7e8a5a"))
 
 
 ## A neon word standing on a box's top edge (half sizes hu, hv in the current frame), on the
@@ -3818,77 +3990,128 @@ func _bulwar_sign(word: String, hu: float, hv: float, y: float, tube: Color) -> 
 	signs.append([word, Vector3(at.x, y + 0.02, at.y), Vector3(out.x, 0.0, out.y), k, tube])
 
 
+## Open modular bars face their own timber decks. Reskin the older containers in their existing
+## parade of colours, with the rest picking up the black panel modules in sheets 08–09.
 func _build_bulwar_bars(site: Dictionary) -> void:
-	var i := 0
 	var signed := {}
-	for e: Array in site["items"]:
+	for i: int in site["items"].size():
+		var e: Array = site["items"][i]
 		var grp: int = e[0]
 		var f: Array = e[1]
 		var g := _bulwar_set(f)
 		_walls.clear()
 		_caps.clear()
+		_mode = M_STONE
 		var hu: float = f[3]
 		var hv: float = f[4]
-		var col: Color = BULWAR_BOXES[i % BULWAR_BOXES.size()] if grp < 3 else TN_KIOSK_COLS[(grp - 3) % TN_KIOSK_COLS.size()]
-		i += 1
+		## The mapped near-square kiosks have their longer edge across the promenade;
+		## their service faces and decks still line up along the river.
+		if grp == 1 and absf(_a.dot(BULWAR_RIVER)) > _b.dot(BULWAR_RIVER):
+			var along := _b
+			var river := _a * signf(_a.dot(BULWAR_RIVER))
+			_a = along if along.cross(river) > 0.0 else -along
+			_b = river
+			hu = f[4]
+			hv = f[3]
+		var front: float = BULWAR_BAR_FRONT[grp]
+		var old := grp == 0 and i < BULWAR_BOXES.size()
+		var col: Color = BULWAR_BOXES[i] if old else BULWAR_KIOSK.lightened(0.025 * (i % 3))
+		var roof := g + (2.60 if old else 2.72) + 0.065 * (i % 2)
 		var body := _rect(0.0, 0.0, hu, hv)
-		var shipping := hv < 1.6
-		# Neighbours side by side sit 6 cm apart in height so their roofs never share a plane.
-		var top := g + (2.6 if shipping else 2.8) + 0.06 * (i % 2)
-		if shipping:
-			# A shipping container: corrugated sides (ribs every 0.45 m), a darker top rail.
-			_prism(body, g, top, col, col.darkened(0.15), M_STONE, M_STONE)
-			_mullions(body, g + 0.12, top - 0.12, 0.45, 0.04, col.darkened(0.2))
-		else:
-			# A timber kiosk under a flat roof on a small overhang.
-			_prism(body, g, top, BULWAR_TIMBER.darkened(0.1), Color(0, 0, 0, 0), M_STONE)
-			_prism(_rect(0.0, 0.0, hu + 0.3, hv + 0.3), top, top + 0.2, col, col.darkened(0.1), M_STONE, M_STONE)
+		var back := -front * hv
+		_bulwar_kiosk_panel(_w(-hu, back), _w(hu, back), -_b * front, g - 0.15, roof, col)
+		var glass_end := -1.0 if _a.dot(BEHIND_FACE) < 0.0 else 1.0
+		for side: float in [-1.0, 1.0]:
+			var u := side * hu
+			if side == glass_end:
+				_bulwar_kiosk_glass(u, hv, g, roof, col)
+			else:
+				_bulwar_kiosk_panel(_w(u, -hv), _w(u, hv), _a * side, g - 0.15, roof, col)
+		if old:
+			var ribs := roundi((2.0 * hu - 0.36) / 0.46)
+			var v := back - front * 0.07
+			for j in ribs:
+				var u := lerpf(-hu + 0.18, hu - 0.18, (float(j) + 0.5) / ribs)
+				_beam(_bulwar_point(u, v, g), _bulwar_point(u, v, roof), 0.08, col.darkened(0.19), false)
+		var lid := _rect(0.0, 0.0, hu + 0.12, hv + 0.12)
+		_prism(lid, roof, roof + 0.14, col.darkened(0.24), col.darkened(0.08), M_STONE, M_STONE)
+		_soffit(lid, roof, col.darkened(0.25))
+		_bulwar_kiosk_hatch(hu, hv, front, g, roof, col)
 		_collide(body)
-		# The hatch on the long face the camera sees most: lit inside, a flap propped over it, a
-		# counter under it, a stool or two; deck chairs and an umbrella out in front.
-		var s := 1.0 if _b.dot(BEHIND_FACE) >= 0.0 else -1.0
-		var long_u := hu >= hv
-		var hw := (hu if long_u else hv) * 0.6
-		var depth := hv if long_u else hu
-		var fn := (_b if long_u else _a) * s
-		var side := (_a if long_u else _b)
-		var c := _o + fn * (depth + 0.08)
-		var h0 := c - side * hw
-		var h1 := c + side * hw
-		var nrm := Vector3(fn.x, 0.0, fn.y)
-		_mode = M_LAMP
-		_quad(Vector3(h0.x, g + 1.05, h0.y), Vector3(h1.x, g + 1.05, h1.y), Vector3(h1.x, g + 2.0, h1.y), Vector3(h0.x, g + 2.0, h0.y),
-				nrm, Color(1.0, 0.82, 0.55))
-		_mode = M_STONE
-		var f0 := h0 + fn * 0.9
-		var f1 := h1 + fn * 0.9
-		_two_sided(Vector3(h0.x, g + 2.1, h0.y), Vector3(h1.x, g + 2.1, h1.y), Vector3(f1.x, g + 2.45, f1.y), Vector3(f0.x, g + 2.45, f0.y),
-				col.lightened(0.1))
-		var cc := _o + fn * (depth + 0.18)
-		_prism(PackedVector2Array([cc - side * hw - fn * 0.15, cc + side * hw - fn * 0.15, cc + side * hw + fn * 0.15, cc - side * hw + fn * 0.15]),
-				g, g + 1.0, col.darkened(0.3), BULWAR_TIMBER.lightened(0.1), M_STONE, M_STONE)
-		# Out on the promenade's side (BULWAR_BAR_FRONT: the river's side or the park's, away
-		# from the roads), at every other box: one umbrella and two deck chairs facing the box
-		# (side by side boxes would share the spot).
-		var sign_now := not signed.has(grp)
-		if i % 2 == 0 and not sign_now:
-			continue
-		var ps: float = BULWAR_BAR_FRONT[grp]
-		var fr := f[0] as Vector2 + _b * ps * (hv + 2.8)
-		var keep_a := _a
-		var keep_b := _b
-		_o = fr
-		_b = keep_b * ps
-		_a = Vector2(-_b.y, _b.x)
-		_barge_umbrella(-1.2, 0.0, g, 1.1, BULWAR_CANVAS[i % BULWAR_CANVAS.size()])
-		_bulwar_lezak(0.5, 0.2, g, BULWAR_CANVAS[(i + 1) % BULWAR_CANVAS.size()], -1.0)
-		_bulwar_lezak(1.3, 0.2, g, BULWAR_CANVAS[(i + 2) % BULWAR_CANVAS.size()], -1.0)
-		_o = f[0]
-		_a = keep_a
-		_b = keep_b
-		if sign_now:
+		var depth := 2.55
+		var deck_hu := maxf(1.18, hu - 0.10)
+		var v := front * (hv + 0.48 + depth * 0.5)
+		var deck := _bulwar_patio_deck(0.0, v, deck_hu, depth * 0.5)
+		var umbrellas := 2 if hu > 3.5 else 1
+		for k in umbrellas:
+			var u := 0.0 if umbrellas == 1 else deck_hu * 0.53 * (2.0 * k - 1.0)
+			_barge_umbrella(u, v + front * 0.10, deck, 1.04, Color("#f2efe7"))
+		if not signed.has(grp):
 			signed[grp] = true
-			_bulwar_sign(BULWAR_BAR_WORDS[grp], hu, hv, top + (0.0 if shipping else 0.2), Neon.colour_for(BULWAR_BAR_WORDS[grp], float(grp) / 3.0))
+			var word: String = BULWAR_BAR_WORDS[grp]
+			_bulwar_sign(word, hu, hv, roof + 0.14, Neon.colour_for(word, float(grp) / 3.0))
+
+
+## Wide horizontal cladding courses share edges with the near-black panel joints.
+func _bulwar_kiosk_panel(a: Vector2, b: Vector2, out: Vector2, low: float, high: float, col: Color) -> void:
+	var count := maxi(1, roundi((high - low) / 0.62))
+	for k in count:
+		var y0 := lerpf(low, high, float(k) / count)
+		var y1 := lerpf(low, high, float(k + 1) / count)
+		_wall(a, b, y0, y1 - 0.065, out, col.lightened(0.012 * (k % 2)))
+		_wall(a, b, y1 - 0.065, y1, out, col.darkened(0.47))
+
+
+## A framed window wraps one end of the kiosk, with the same warm night glass as the pavilions.
+func _bulwar_kiosk_glass(u: float, hv: float, g: float, roof: float, col: Color) -> void:
+	var sill := g + 0.34
+	var head := roof - 0.22
+	var post := 0.18
+	var out := _a * signf(u)
+	_wall(_w(u, -hv), _w(u, hv), g - 0.15, sill, out, col)
+	_wall(_w(u, -hv), _w(u, hv), head, roof, out, col)
+	for s: float in [-1.0, 1.0]:
+		_wall(_w(u, s * hv), _w(u, s * (hv - post)), sill, head, out, col)
+	_mode = M_PAVILION + 0.75
+	_wall(_w(u, -hv + post), _w(u, hv - post), sill, head, out, BULWAR_GLASS)
+	_mode = M_STONE
+	_lbox(u + signf(u) * 0.041, 0.0, 0.041, 0.045, sill, head, col.darkened(0.25))
+
+
+## The hatch is cut into the serving face. Dark returns lead back to warm shelves under a propped flap.
+func _bulwar_kiosk_hatch(hu: float, hv: float, front: float, g: float, roof: float, col: Color) -> void:
+	var v := hv * front
+	var inset := v - front * 0.38
+	var width := hu * 0.68
+	var sill := g + 1.04
+	var head := g + 2.09
+	var out := _b * front
+	_bulwar_kiosk_panel(_w(-hu, v), _w(-width, v), out, g - 0.15, roof, col)
+	_bulwar_kiosk_panel(_w(width, v), _w(hu, v), out, g - 0.15, roof, col)
+	_wall(_w(-width, v), _w(width, v), g - 0.15, sill, out, col)
+	_wall(_w(-width, v), _w(width, v), head, roof, out, col)
+	for s: float in [-1.0, 1.0]:
+		_wall(_w(s * width, v), _w(s * width, inset), sill, head, -_a * s, col.darkened(0.22))
+	_mode = M_PAVILION + 0.75
+	_wall(_w(-width, inset), _w(width, inset), sill, head, out, Color("#635348"))
+	_mode = M_STONE
+	_lbox(0.0, v + front * 0.04, width + 0.06, 0.33, sill - 0.08, sill, col, M_STONE, BULWAR_TIMBER.lightened(0.14))
+	_lbox(0.0, inset + front * 0.07, width - 0.10, 0.10, sill + 0.44, sill + 0.52, col.darkened(0.15))
+	_lbox(0.0, inset + front * 0.11, width - 0.14, 0.06, head - 0.17, head - 0.095, Color("#ffcf89"), M_LAMP)
+	var lip := v + front * 0.77
+	var a := _bulwar_point(-width, v, head + 0.13)
+	var b := _bulwar_point(width, v, head + 0.13)
+	var c := _bulwar_point(width, lip, head + 0.34)
+	var d := _bulwar_point(-width, lip, head + 0.34)
+	var n := (b - a).cross(d - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	var down := Vector3.DOWN * 0.075
+	_quad(a, b, c, d, n, col)
+	_quad(a + down, b + down, c + down, d + down, -n, col.darkened(0.18))
+	for s: float in [-1.0, 1.0]:
+		_beam(_bulwar_point(s * width, v, head - 0.23),
+				_bulwar_point(s * width, lip - front * 0.08, head + 0.24), 0.065, BULWAR_RAIL, false)
 
 
 ## The deck strips: a low timber platform on the boulevard's edge, leżaki in a row facing the
@@ -4239,15 +4462,13 @@ const TN_BODY := Color("#f2f1ec")
 const TN_UNITS := [[-8.0, -2.0, 3.0, 1.6, 1.3], [4.0, 2.5, 2.2, 1.5, 1.8], [15.0, -3.0, 1.4, 1.1, 2.4],
 		[-20.0, 3.0, 1.6, 1.0, 1.1], [22.0, 2.0, 1.2, 1.2, 1.6]]
 ## The extra kiosks of the row before the pavilion, from the last mapped one (group 2 of
-## BULWAR_BAR_BOXES) on, along the boulevard: their words, and their dark paint.
+## BULWAR_BAR_BOXES) on, along the boulevard.
 const TN_KIOSK_FROM := Vector2(236.0, -1033.0)
 const TN_KIOSK_DIR := Vector2(0.783, 0.622)
 const TN_KIOSK_STEP := 9.0
 const TN_KIOSK_HU := 4.0
 const TN_KIOSK_HV := 1.3
 const TN_KIOSK_WORDS := ["GOFRY", "LODY", "PIWO", "ZAPIEKANKI", "KAWA"]
-## Black boxes and timber-clad ones with closed shutters, alternating (F's photo of the row).
-const TN_KIOSK_COLS := [Color("#1d1f22"), Color("#8b6140"), Color("#25282c"), Color("#7f5736"), Color("#1b1d20")]
 
 var _bbc_ring := PackedVector2Array()
 

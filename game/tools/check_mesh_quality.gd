@@ -675,8 +675,8 @@ const BUDGET := {
 	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
-	"bulwary_pawilony": 4200,
-	"bulwary_bary": 2800,  # 2026-11-19: five extra dark kiosks before Pawilon Tańca (2282 measured)
+	"bulwary_pawilony": 9500,  # capped at the site's hard limit
+	"bulwary_bary": 3516,  # 2930 measured + 20%
 	"bulwary_pomosty": 1450,
 	"bulwary_basen": 700,
 	"bulwar_syrenka": 5600,  # 2026-12-23 (spec bulwar_syrenka.md): 400 m of seat rows, river wall and railing, plaza, tent barge

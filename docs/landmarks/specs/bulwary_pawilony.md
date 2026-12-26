@@ -1,17 +1,16 @@
 # The riverside bar pavilions on Bulwar Grzymały-Siedleckiego
 
-Site key `bulwary_pawilony` (`_build_bulwar_pavilions` in `game/scripts/landmarks/river.gd`),
-redone 2026-12-24 from the 3D view and June 2026 street photos. Six mapped `pavilion` outlines,
-from (-233, -1478) to (-48, -1286), on the left bank between Wybrzeże Kościuszkowskie and the
-Vistula. The older `bulwary.md` covers the containers and the decks; its pavilion rows (concrete
-with lawn roofs) no longer hold.
+Site key `bulwary_pawilony`, built by `_build_bulwar_pavilions` in `game/scripts/landmarks/river.gd`.
+Six mapped pavilions on the left bank between Wybrzeże Kościuszkowskie and the Vistula.
+`refs/blvd/plan_A.png` and `refs/blvd/osm_A.txt` give the bank frame and the first four outlines.
+Sheets 00–02 show all six from the cycle path and the footbridge.
 
 ## 1. Identity
 
-1. Long low dark boxes by the water: charred-timber walls, warm timber posts in a close row.
-2. Dark flat roofs with a thin rail.
-3. At one end an open terrace under a pergola of white slats.
-4. A graphite plinth that lifts the floor above the promenade.
+1. Long, low volumes on graphite concrete plinths with chamfered corners.
+2. Dark glass and timber fins lean inward. The fins occur in pairs with opposing tilts, with tighter runs of upright slats between the glazed bays on the inland side.
+3. A deep graphite fascia surrounds a pale-grey roof terrace with a slim metal rail.
+4. The open end has a timber floor, rust-coloured trestles and six to eight cream fabric bays.
 
 ## 2. Massing
 
@@ -19,61 +18,69 @@ with lawn roofs) no longer hold.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Six pavilions, 24.6 to 57 m long | 4.3 m pavilion outlines | Low dark boxes, one storey on a plinth, a white slatted end | fixed: 3.6 m, a quarter (at most 9 m) is the pergola |
-| Stage gazebo between the third and fourth | not mapped | A small white-roofed stage | not ours: a temporary event stage |
-| Grey umbrella row on the river side | not mapped | Summer furniture | not ours: seasonal, the terraces already carry umbrellas |
+| Six pavilions, about 25–57 m long | Six 4.3 m pavilion outlines | Low single-storey buildings on plinths with covered ends | fixed at 3.94 m overall with a 1.10 m plinth and up to 9.4 m of the length under cream fabric |
+| Stage gazebo between the third and fourth | Seasonal structure outside the outlines | Small white-roofed stage | not ours (temporary event stage) |
+| River terraces | Seasonal furniture outside the outlines | Umbrellas along the river side | fixed with timber platforms and varying arrangements of tables, counters and planters |
 
-Pergola ends, north-west to south-east, from the 3D view: south-east, north-west, south-east,
-north-west, north-west, south-east. The three north-western pavilions are small in the views, so
-their ends are less sure.
+Canopy ends, north-west to south-east, are south-east, north-west, south-east, north-west,
+north-west and south-east. The earlier top view gave the least certain readings for the first three.
 
 ## 3. Facade
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South-west | the embankment and the reel | 45 | refs/kl_pawil2/street/map_2870322776668391.jpg, refs/kl_pawil2/street/map_27016917951250709.jpg | yes | graphite plinth, timber posts every 2 m, slatted panels, the open pergola end |
-| North-east | the Vistula | 225 | refs/kl_pawil2/street/map_2870322776668391.jpg | no | the same posts before dark glass |
-| North-west | the next pavilion | 135 | refs/kl_pawil2/street/map_2870322776668391.jpg | no | the pergola's posts and rail round the deck |
-| South-east | the next pavilion | 315 | refs/kl_pawil2/street/map_27016917951250709.jpg | no | a dark end wall or the pergola |
+| South-west | Embankment and cycle path | 45 | refs/blvd/sheet_00.jpg, refs/blvd/sheet_01.jpg, refs/blvd/sheet_02.jpg | yes | Graphite plinth, access ramp and railing, recessed service bay, paired fins and close slats |
+| North-east | Vistula and river walk | 225 | refs/blvd/sheet_00.jpg, refs/blvd/sheet_02.jpg | no | Raked glass behind the timber fins, cream or grey umbrellas on river terraces |
+| North-west | The next pavilion | 135 | refs/blvd/sheet_01.jpg, refs/blvd/sheet_02.jpg | no | Chamfered glass end or the open deck with rust-coloured trestles |
+| South-east | The next pavilion | 315 | refs/blvd/sheet_00.jpg, refs/blvd/sheet_01.jpg | no | Open deck under fabric or chamfered enclosed end |
 
 ## 4. Roof
 
-Dark flat roof with a low rim; white slats across the open end, on timber beams.
+The graphite fascia sits inside the plinth line. Pale-grey boards, a slim perimeter rail and
+alternating rooflights and planters finish the flat roof. Each open end has six to eight broad
+folds of cream fabric with rust-brown ribs between them.
 
 ## 5. Colour and material
 
-Charred timber #2b2623, posts #7d4d2f, plinth #45484d, roof #2e3238, slats #e4e2db, deck timber,
-glass #6f8c96. All in the city's one building surface: no new material or draw call.
+Graphite concrete `#45484d`, fascia `#2e3238`, dark blue-grey glazing `#434f55`, cream fabric
+`#eee2c8` and timber stains from rust-red to honey. Meshes use the existing building surface and
+material codes.
 
 ## 6. Ground
 
-Each pavilion stands on the lowest ground under its box. Car collision round the whole outline.
-Terrace decks, umbrellas, deck chairs, festoons and the neon words stay as they were.
+The concrete foot uses `_ground_under` on the chamfered footprint. The cycle-side service landing
+and ramp run along the plinth, with the ramp toe sampled at its own footprint. The river decks
+sample their ground independently. The existing pavilion outlines still provide car collision
+and the ground follows the boulevard terrain.
 
 ## Night and hours
 
-Night check: no night photo (none in the reference packs), family default
+Night check: no night photo (sheets 00–02 show this row by day), family default
 Family: screens and shop glass
 Profile: retail_podium
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby | the river glass of the open pavilions | warm | evening | M_PAVILION |
-| letters | the bar names on the roof edge | neon | evening | _bulwar_sign |
+| lobby | Glazing behind the fins on all six summer bars | warm | evening | M_PAVILION + 0.75 |
+| edges | Bulbs strung above the river decks | amber | evening | M_LAMP |
+| letters | Existing parody names on the roof edge | neon | evening | _bulwar_sign |
 
-By day and in rain: the white slats read against the brown water; the dark roofs shine when wet.
+By day and in rain: the cream fabric and the pale boards mark the roof from above. The glass and
+graphite fascia pick up the sky and wet reflections between the timber fins.
 
 ## 7. Detail level and budget
 
-L2, six buildings in one site: 3940 triangles (2910 before), budget 4200.
+L2 exception for six buildings in one site. The shared building surface measures 8148 triangles
+against a budget of 9500.
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| plinth | prism | the outline's box, 1.0 m | each outline | M_STONE graphite | 4 plinth |
-| house | prism, flat roof, rim | to 3.6 m | all but the pergola end | M_STONE charred | 1 boxes, 2 roofs |
-| posts | quads | 0.22 m every 2.2 m | both long faces | M_STONE timber | 1 posts |
-| glass | quad | plinth to 3.2 m | river face | M_PAVILION | bar fronts |
-| panel | quad and door | 3.8 m | embankment face | M_STONE timber | 1 slatted panel |
-| pergola | posts, beams, slats, rail | up to 9 m long | one end | M_STONE timber and white | 3 pergola |
+| plinth | Chamfered prism | 1.10 m above sampled ground | Each mapped footprint | M_STONE graphite | Concrete base |
+| glazing | Inclined quads | 0.42 m inward rake | Long faces and both ends | M_PAVILION | Dark glass and warm interior |
+| screen | Square timber fins | About 1.1 m apart with tighter slat runs | Both long faces | M_STONE timber | Paired diagonal rhythm |
+| service | Recess, landing and ramp | 3.1 m wide porch, ramp up to 7.4 m | Cycle-path side | M_STONE graphite | Service access |
+| roof | Fascia, boards and rail | 0.52 m fascia, 0.97 m rail | Above the enclosed body | M_STONE | Roof terrace and rooflight or planter |
+| pergola | Trestles, ribs and pleated fabric | Up to 9.4 m long, 6–8 bays | One open end | M_STONE timber and cream fabric | Covered timber terrace |
+| patio | Timber deck and furniture | 2.8–3.3 m deep | River side | M_STONE, M_LAMP | Tables, umbrellas, planters, counters and festoons |

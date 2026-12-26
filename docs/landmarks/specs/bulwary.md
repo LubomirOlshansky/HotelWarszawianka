@@ -1,80 +1,80 @@
-# The Vistula boulevards' dressing (sites `bulwary_pawilony`, `bulwary_bary`, `bulwary_pomosty`)
+# The Vistula boulevards' dressing
 
-Written 2026-11-02 for the Powiśle street-by-street lane (LANDMARKS 2.14, "boulevard dressing:
-deck strips, bar containers"). The Bulwary Wiślane between Most Śląsko-Dąbrowski and Tamka were
-rebuilt in 2017-2020: a granite lower promenade by the water, concrete bar pavilions set into
-the embankment on Bulwar Grzymały-Siedleckiego, timber decks and stepped seating, summer bar
-containers, striped deck chairs everywhere. OpenStreetMap maps the six pavilions as 4.3 m
-`pavilion` boxes and the boulevard's containers and kiosks (at Karowa, by the Marina barge,
-by the Kaskada barge) as blocks up to 14 m tall. No reference photos in the cloud: positions
-measured from `centrum.json` (outlines, the shore runs, steps, roads). The Mac photo check is
-open (QUESTIONS): the pavilions' real fronts and roofs, what the Karowa containers are, colours.
+The Powiśle boulevard has three dressing sites. The six riverside bar pavilions
+(`bulwary_pawilony`) have their own [pavilion spec](bulwary_pawilony.md). This sheet covers
+the small bars (`bulwary_bary`) and the timber strips by the river (`bulwary_pomosty`).
 
 ## 1. Identity
 
-Summer on the boulevard: long low concrete pavilions with lawn on their roofs and glass bars
-facing the river, terraces under umbrellas and bulbs; colourful shipping containers and timber
-kiosks selling beer, lemonade and zapiekanki through a lit hatch; timber deck strips at the
-water's edge with a row of leżaki facing the river. Parody bar names only: CUDAK, POMOSTEK,
-RZECZKA (no real venue's name). Cards: "Pawilony na bulwarach", "Kontenery na bulwarach".
+Low black modular kiosks serve from open, lit hatches beside the white pavilion. Each has a glazed
+end and a small timber terrace with a white umbrella. Three older containers keep blue, red and
+yellow paint. Timber strips along the river carry rows of leżaki. Signs retain the game's parody words.
 
 ## 2. Massing
 
-- Pavilions: each mapped outline's oriented box (25-57 m long, 6-7.4 m deep), 3.6 m tall, its
-  v axis turned to the river (`BULWAR_RIVER`).
-- Containers: an outline under 3.2 m wide is a shipping box 2.6 m tall; wider is a timber
-  kiosk 2.8 m with a 0.2 m roof slab overhanging 0.3 m. Neighbours alternate 6 cm in height.
-- Deck strips: 10 x 3.2 m, 0.25 m high, 4.5 m in from the edge, at 17 spots along the left
-  bank from the Old Town to Tamka (`BULWAR_DECKS`, measured clear of buildings, steps, roads).
+The black kiosk row follows `refs/blvd/plan_B.png` and `refs/blvd/osm_B.txt`. Sheets 04–10
+follow the promenade from the footbridge to the kiosks. Sheets 07–08 also show the separate dark
+timber restaurant at plan B u 223–269, built as `bella_italia` and used here as a reference for
+the terrace furnishings and night lighting.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Modular kiosk row | Six mapped units and one existing infill before Punkt widokowy | Street panoramas show a row of low black boxes with flat roofs | fixed as black-panel modules with lit hatches and glazed ends |
+| Older containers and other small bars | Mapped groups in the park and farther south | Group footprints come from the map | fixed as low kiosks with three coloured containers in the older park group |
+| Dark timber restaurant | Separate retail outline on plan B | Sheets 07–08 show a raked timber facade and a lit pergola | not ours (built by the separate Bella site) |
+| Sun decks | Timber strips sited along the shore runs | Low platforms follow the river | match the existing deck-strip locations |
 
 ## 3. Facade
 
-- Pavilions: river front glazed from 0.3 m to 0.45 m under the top between concrete ends 1.2 m
-  wide, dark mullions every ~2.4 m; the closed pavilion has grey shutters instead. The back
-  (the embankment's side): timber slats and a dark door.
-- Containers: corrugation as ribs every 0.45 m, 4 cm proud; the hatch on the long face the
-  camera sees most, lit inside, a flap propped over it at 2.1-2.45 m, a counter under it.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| River front | The café decks and river | 225 | refs/blvd/sheet_08.jpg, refs/blvd/sheet_09.jpg | yes | White umbrellas on timber platforms, open serving hatches |
+| Inland back | The cycle path by the white pavilion | 45 | refs/blvd/sheet_08.jpg, refs/blvd/sheet_09.jpg | yes | Horizontal black panels separated by dark joints |
+| Ends | Gaps between kiosks | 135 | refs/blvd/sheet_08.jpg, refs/blvd/sheet_09.jpg | no | Glass to one end in a black frame |
 
 ## 4. Roof
 
-- Pavilions: a lawn behind a 0.35 m concrete rim (the real roofs are green).
-- Containers: flat, a shade darker; kiosks: a painted slab.
+The small bars have flat roofs with a 0.14 m fascia and a 0.12 m overhang. Their hatches sit
+under shallow propped flaps.
 
 ## 5. Colour and material
 
-Concrete `#c3c0b8`, timber `#a37a52`, lawn `#6d8b4b`, glass `#6f8c96` (M_PAVILION, lit warm at
-night). Containers in blue, red, yellow, green, cream and graphite. Deck chairs and umbrellas in
-blue, cream, red, yellow and green canvas. Everything in the city's one building surface
-(M_STONE, M_PAVILION, M_LAMP for the hatches and bulbs) plus five new neon words in
-`neon_signs.gd` LANDMARK_WORDS: no new draw calls, no new skin slot.
+Black kiosk panels `#27292b`, dark glass `#434f55`, white canvas `#f2efe7` and timber `#a37a52`.
+The older containers keep blue, red and yellow paint with dark ribs on their backs. The riverside
+strips use mixed canvas colours. The existing mesh surface carries `M_STONE`, `M_PAVILION` and
+`M_LAMP`.
 
-## 6. Ground and night
+## 6. Ground
 
-Each piece stands on the lowest ground under its box; the boulevard, steps and the water are
-the map's own. At night the open pavilions' glass glows, bulbs along their eaves light, the
-hatches glow, and the bar names burn in neon on the face the game's camera sees most
-(BEHIND_FACE). Car collision round the pavilions and the containers; the decks, chairs and
-umbrellas are low and open, like the street furniture.
+Each module and freestanding deck samples its own footprint with `_ground_under`. The collision
+rings follow the modules. The decks and umbrellas are open street furniture.
+
+## Night and hours
+
+Night check: refs/blvd/sheet_09.jpg 2026-08-26
+Family: screens and shop glass
+Profile: retail_podium
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | Glazed ends and the recesses behind the open hatches | warm white | evening | M_PAVILION + 0.75, M_LAMP |
+| letters | The signed modules' roof edges | neon | evening | _bulwar_sign |
+
+By day and in rain: white umbrellas and roof edges mark the modules from above. The dark glass
+catches the sky between the panels.
 
 ## 7. Detail level and budget
 
-L2, triangle budget 3500 at most per site (an exception to L2's 3000: `bulwary_pawilony` is six
-buildings in one site), budgets in `check_mesh_quality.gd`: bulwary_pawilony 3500 (built 2910), bulwary_bary 1760 (1462, 14
-boxes), bulwary_pomosty 1450 (1206, 17 strips).
+L2 exception for the kiosk row and older groups in `bulwary_bary`. The site measures 2930 triangles
+against a budget of 3516. The existing `bulwary_pomosty` budget is 1450 triangles.
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| pavilion | box + rim | the outline's box, 3.6 m, 0.35 m rim | Bulwar Grzymały-Siedleckiego | concrete, lawn top | the bar pavilions |
-| glass front | quad + mullions | 0.3 m to top - 0.45 m | river face | M_PAVILION, dark mullions | the bars' glass |
-| back | timber quad + door | as the front | embankment face | timber, dark door | the back |
-| terrace | timber deck | 3.1 m deep | before the glass | timber | the bar terrace |
-| umbrellas | table + pole + 8-sided cone | 1.1-1.2 m radius | terraces, decks, by the boxes | canvas colours | café tables |
-| leżak | sling + back leg | 0.56 m wide, 0.86 m high | terraces, decks, by the boxes | canvas colours | the deck chairs |
-| festoons | wire + bulbs | 5 per string, 12 m pieces | along the pavilions' river eave | M_LAMP warm | string lights |
-| container | box + ribs | the outline, 2.6 m | Karowa, by the Marina | paint | the bar containers |
-| kiosk | box + slab | the outline, 2.8 m + 0.2 m | by Kaskada, by the Marina | timber, paint | the food kiosks |
-| hatch | lit quad + flap + counter | 60 % of the long face, 1.05-2.0 m | the camera's side | M_LAMP, paint | the serving hatch |
-| deck strip | low box | 10 x 3.2 x 0.25 m | 17 spots by the water | timber | the sun decks |
-| neon | sign | the parody name | top edge, camera side | neon | the bars' names |
+| kiosk | Panel walls and flat lid | Mapped box, about 2.9 m including roof | Along the promenade | M_STONE black | Black modular bar |
+| container | Ribbed walls and flat lid | Mapped box, about 2.8 m including roof | Older group in the park | M_STONE coloured paint | Three original containers |
+| glass | Window and frame | One end above a 0.34 m sill | Kiosk end | M_PAVILION | Glazed end |
+| hatch | Recess, counter and flap | 68% of the serving face, 1.04–2.09 m above ground | Deck side | M_LAMP, M_PAVILION, timber | Open serving hatch |
+| bar deck | Low timber platform and umbrellas | 2.55 m deep | Before each module | M_STONE timber and white canvas | Bar seating |
+| sun deck | Low timber platform with leżaki | 10 × 3.2 × 0.25 m | Existing shore spots | M_STONE timber and canvas | Sun decks |
