@@ -157,6 +157,10 @@ f + 0.155. The lip stands in for a cut reveal: a real 15 cm recess costs
 
 ### Lean parts II: Warsaw's building types (2026-11-28)
 
+`kit_plain_sides(ring, rows, look, done)` gives every wall of a house that has no front of its own
+its ordinary windows, and with `every` a stack of balconies. A yard side without a street photo is
+read from the 3D view and still gets its windows: from above, a blank wall reads as a mistake.
+
 `kit_segmental_panel(u, y, spring, hw, rise, surround, infill, mullions)` draws an
 unlit shallow-arched masonry opening. Use boards, brick or dark glazing as the infill.
 It costs 12 triangles plus two per mullion.

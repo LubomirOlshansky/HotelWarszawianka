@@ -2343,6 +2343,55 @@ func kit_casements(cols: Array, rows: Array, h: float, hw: float, frame: Color, 
 			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim, lights)
 
 
+## Dresses the walls of `ring` that no street photograph shows: rows of ordinary windows on every wall
+## long enough, so a yard side seen from above is never a blank slab. A wall that passes within a metre
+## of a point in `done` is left alone (it has its own front, or a neighbour leans on it). `rows` are the
+## sill heights (absolute). `look` holds `h`, `hw`, `pitch` (metres between windows), `frame`, and if
+## wanted `glass`, `bars`, `sill`, `flat` (`kit_flat`; 0 = by itself), `margin`, `lights`, or `lean`
+## (a frame and a pane only, 4 triangles a window: a big block far from the street); with
+## `every` = n each n-th window is a balcony door behind a `rail` (Rail) in `rail_colour` on a `slab`,
+## `depth` deep, from the row `first` on. The same triangles as the parts it calls.
+func kit_plain_sides(ring: PackedVector2Array, rows: Array, look: Dictionary, done: Array = []) -> void:
+	var h: float = look["h"]
+	var hw: float = look["hw"]
+	var frame: Color = look["frame"]
+	var glass: Color = look.get("glass", PAL_GLASS_DARK)
+	var bars: Bars = look.get("bars", Bars.MULLION)
+	var every: int = look.get("every", 0)
+	var margin: float = look.get("margin", 0.7)
+	var sill: bool = look.get("sill", false)
+	var lights: bool = look.get("lights", true)
+	var bare := Color(0, 0, 0, 0)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var taken := false
+		for at: Vector2 in done:
+			taken = taken or Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < 1.0
+		var room := a.distance_to(b) - margin * 2.0
+		if taken or room < hw * 2.0:
+			continue
+		kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(look.get("flat", 0.0), true)
+		var n := maxi(1, roundi(room / float(look["pitch"])))
+		for c in n:
+			var u := margin + room * (c + 0.5) / n
+			var door := every > 0 and n > 1 and c % every == every / 2
+			for r in rows.size():
+				var y: float = rows[r]
+				var opens := door and r >= int(look.get("first", 0))
+				var low := y - (0.72 if opens else 0.0)
+				if look.get("lean", false):
+					_kquad(u - hw - 0.08, u + hw + 0.08, low - 0.08, y + h + 0.08, _face + 0.055, frame)
+					_kquad(u - hw, u + hw, low, y + h, _face + 0.09, glass, _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5))
+				else:
+					kit_casement(u, low, y + h - low, hw, frame, glass, bars, sill and not opens, bare, lights)
+				if opens:
+					var half := minf(float(look.get("balcony", hw + 0.55)), room / n * 0.5 - 0.05)
+					kit_balcony_run(u - half, u + half, y - 0.82, look["rail"], look["rail_colour"], look["slab"],
+							look.get("depth", 1.0))
+
+
 ## How a home's window looks when the room is lit (`kit_home_window`): AUTO deals one by hash.
 enum HomeLight { AUTO, OPEN, SIDES, DRAWN, BLIND, TV, COOL }
 ## Middle of each room-colour band of the shader's `typed_pane` for homes: amber, pale warm, cool, TV.
@@ -4705,6 +4754,11 @@ func kit_sampler() -> void:
 	kit_panes([1.5, 3.2, 4.8, 6.5], [g + 1.2, g + 5.1], 1.0, 1.6, glass)
 	kit_segmental_panel(2.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, glass, 2)
 	kit_segmental_panel(6.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, PAL_OAK)
+	# The yard sides of a small house: two window rows and a stack of balconies.
+	kit_plain_sides(kit_ccw(PackedVector2Array([Vector2(x0 + 52.0, z0 - 8.0), Vector2(x0 + 60.0, z0 - 8.0),
+			Vector2(x0 + 60.0, z0), Vector2(x0 + 52.0, z0)])), [g + 1.2, g + 4.1], {"h": 1.4, "hw": 0.6,
+			"pitch": 2.4, "frame": PAL_WHITE_STONE, "every": 3, "rail": Rail.GLASS, "rail_colour": PAL_GLASS_PALE,
+			"slab": PAL_PALE_CONCRETE}, [Vector2(x0 + 60.0, z0 - 4.0)])
 	# The east side: a Corinthian colonnade under a beam.
 	kit_front(Vector2(x0 + 48.0, z0), Vector2(x0 + 48.0, z0 - 8.0))
 	kit_colonnade(1.2, 6.8, 4, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)

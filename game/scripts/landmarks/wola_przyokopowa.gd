@@ -81,6 +81,29 @@ func _wp_slice(ring: PackedVector2Array, limits: Rect2) -> PackedVector2Array:
 	return kit_ccw(_simplify(pieces[0], 0.075))
 
 
+## Middles of the walls of `part` that lie inside `whole` (the cut between two volumes of one house),
+## for `kit_plain_sides`: no window looks into the next volume.
+func _wp_joints(part: PackedVector2Array, whole: PackedVector2Array) -> Array:
+	var out: Array = []
+	for i in part.size():
+		var mid := (part[i] + part[(i + 1) % part.size()]) * 0.5
+		var edge := INF
+		for k in whole.size():
+			edge = minf(edge, Geometry2D.get_closest_point_to_segment(mid, whole[k],
+					whole[(k + 1) % whole.size()]).distance_to(mid))
+		if edge > 0.3:
+			out.append(mid)
+	return out
+
+
+## Sill heights of `count` floors, `step` metres apart, the first at `first`.
+func _wp_sills(first: float, step: float, count: int) -> Array:
+	var out: Array = []
+	for k in count:
+		out.append(first + step * k)
+	return out
+
+
 func _build_wp_pitched(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	var ring := kit_ccw(_simplify(outline, 0.075))
@@ -114,6 +137,13 @@ func _build_wp_pitched(site: Dictionary) -> void:
 		kit_peak_dormer(_w(u, 1.8), -_b, eave + 1.05, 1.55, 1.15, 0.6, WP_BLUE_ROOF)
 	for u: float in [1.5, 9.0, 17.0, 25.0, 31.0]:
 		kit_chimney(u, 6.45, eave + 3.72, 1.3, WP_PITCH_WALL, 0.72)
+	# Seven floors under the eaves: brown casements, white balconies on every third axis.
+	var look := {"h": 1.45, "hw": 0.62, "pitch": 2.65, "frame": WP_JOINERY, "flat": 6.0, "lean": true, "every": 3,
+			"rail": Rail.SOLID, "rail_colour": WP_CHALK, "slab": WP_PITCH_WALL, "depth": 0.95, "first": 1}
+	var sills := _wp_sills(_g + 1.5, 2.95, 7)
+	kit_plain_sides(long, sills, look, _wp_joints(long, ring))
+	kit_plain_sides(west, sills, look, _wp_joints(west, ring))
+	kit_plain_sides(end, sills.slice(0, 6), look, _wp_joints(end, ring))
 	_collide(ring)
 
 
@@ -136,6 +166,13 @@ func _build_wp_courtyard_north(site: Dictionary) -> void:
 		_lbox(u, 16.1, 1.25, 0.9, y_west, y_west + 0.85, WP_PLANT)
 	for u: float in [7.4, 14.0, 19.5, 24.1]:
 		_lbox(u, 6.7, 1.4, 1.05, y_east, y_east + 0.94, WP_PLANT)
+	# The long sides are dark bands of wide windows and shallow glass balconies; the two ends are bare
+	# white render in the 3D view, and stay so.
+	var look := {"h": 1.62, "hw": 0.98, "pitch": 2.75, "frame": WP_PLANT, "flat": 6.0, "lean": true, "every": 2,
+			"rail": Rail.GLASS, "rail_colour": PAL_GLASS_STEEL, "slab": WP_CHALK, "depth": 0.9, "first": 1}
+	var ends: Array = [Vector2(-3088.3, 1.0), Vector2(-3042.6, -20.7)]
+	kit_plain_sides(west, _wp_sills(_g + 1.15, 2.95, 8), look, ends + _wp_joints(west, ring))
+	kit_plain_sides(east, _wp_sills(_g + 1.15, 2.95, 9), look, ends + _wp_joints(east, ring))
 	_collide(ring)
 
 
@@ -159,6 +196,13 @@ func _build_wp_courtyard_south(site: Dictionary) -> void:
 	for box: Vector4 in [Vector4(4, 43, 1.7, 2.1), Vector4(8, 51, 1.6, 2.0),
 			Vector4(18, 43, 3.1, 2.2), Vector4(13, 47, 1.15, 1.7)]:
 		_lbox(box.x, box.y, box.z, box.w, y_head, y_head + 1.18, WP_PLANT)
+	# As its twin to the north: dark bands along the yard, bare white ends.
+	var look := {"h": 1.62, "hw": 0.98, "pitch": 2.75, "frame": WP_PLANT, "flat": 6.0, "lean": true, "every": 2,
+			"rail": Rail.GLASS, "rail_colour": PAL_GLASS_STEEL, "slab": WP_CHALK, "depth": 0.9, "first": 1}
+	var ends: Array = [Vector2(-3040.4, 11.8), Vector2(-3040.9, 18.9), Vector2(-3079.4, 28.5),
+			(outline[13] + outline[14]) * 0.5]
+	kit_plain_sides(leg, _wp_sills(_g + 1.15, 2.95, 9), look, ends + _wp_joints(leg, ring))
+	kit_plain_sides(head, _wp_sills(_g + 1.15, 2.95, 10), look, ends + _wp_joints(head, ring))
 	# Grzybowska's oblique photo resolves the upper stack next to the south-west
 	# pier. The trees mask the base and the rest of that end.
 	kit_front_out(outline[13], outline[14], _out(outline, outline[13], outline[14]))
@@ -191,6 +235,20 @@ func _build_wp_point(site: Dictionary) -> void:
 	var tan := Color("#a1917e")
 	_lbox(length * 0.50, -8.8, 9.3, 1.75, top, top + 1.92, tan, M_STONE, WP_SLATE.lightened(0.12))
 	_lbox(length * 0.82, -8.8, 1.10, 1.75, top, top + 0.85, tan, M_STONE, WP_SLATE)
+	# Eleven low floors. The long sides carry rust-brown balconies, the ends a pale stack with white ones.
+	var sides: Array = []
+	var gables: Array = []
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		(sides if a.distance_to(b) > 20.0 else gables).append((a + b) * 0.5)
+	var sills := _wp_sills(_g + 2.35, 2.8, 11)
+	var look := {"h": 1.35, "hw": 0.78, "pitch": 3.0, "frame": WP_CHALK, "flat": 5.5, "lean": true, "every": 3,
+			"rail": Rail.SOLID, "rail_colour": Color("#7d5648"), "slab": WP_BUFF.darkened(0.12), "first": 1}
+	kit_plain_sides(ring, sills, look, gables)
+	look["rail_colour"] = WP_CHALK
+	look["pitch"] = 2.6
+	kit_plain_sides(ring, sills, look, sides)
 	_collide(ring)
 
 
@@ -339,6 +397,13 @@ func _build_wp_tenement(site: Dictionary) -> void:
 				PAL_GLASS_DARK, Bars.MULLION, false)
 		if edge == 6:
 			kit_lobby(0.16, _front_w - 0.16, 2.84, Color("#b29c7b"), true)
+	# The yard sides: plain rows, no balconies.
+	var look := {"h": 1.55, "hw": 0.58, "pitch": 2.9, "frame": WP_JOINERY, "flat": 5.4, "lean": true}
+	var drawn: Array = _wp_joints(ring, corner)
+	for edge: int in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
+		drawn.append((corner[edge] + corner[edge + 1]) * 0.5)
+	kit_plain_sides(ring, _wp_sills(_g + 1.4, 3.23, 5), look, drawn)
+	kit_plain_sides(wing, _wp_sills(_g + 1.4, 3.23, 5), look, [(east[3] + east[4]) * 0.5])
 	_collide(ring)
 	_collide(wing)
 
@@ -380,6 +445,9 @@ func _build_wp_low_range(site: Dictionary) -> void:
 	kit_casements(cols, [_g + 4.41, _g + 7.23, _g + 10.04], 1.30, 0.76, Color("#d9d4c8"),
 			PAL_GLASS_DARK, Bars.MULLION, false)
 	kit_shop_band(1.0, _front_w - 1.0, _g + 0.62, _g + 2.6, 3.9, PAL_GLASS_DARK, 0.0)
+	var look := {"h": 1.3, "hw": 0.74, "pitch": 2.9, "frame": Color("#d9d4c8"), "lean": true}
+	kit_plain_sides(front, _wp_sills(_g + 1.6, 2.81, 4), look, [(outline[4] + outline[5]) * 0.5])
+	kit_plain_sides(rear, _wp_sills(_g + 1.6, 2.81, 2), look)
 	_collide(front)
 	_collide(rear)
 
@@ -398,6 +466,11 @@ func _build_wp_service_house(site: Dictionary) -> void:
 	_prism(kit_ccw(_simplify(main, 0.08)), _g - 0.8, _g + 11.5, Color("#d9dbd5"), roof, M_STONE, M_STONE)
 	_prism(kit_ccw(_simplify(low, 0.08)), _g - 0.8, _g + 7.7, Color("#868b88"), roof, M_STONE, M_STONE)
 	_lbox(-6.9, 7.4, 1.25, 1.0, _g + 11.5, _g + 12.1, WP_PLANT)
+	var look := {"h": 1.35, "hw": 0.7, "pitch": 2.7, "frame": WP_CHALK, "sill": true}
+	main = kit_ccw(_simplify(main, 0.08))
+	low = kit_ccw(_simplify(low, 0.08))
+	kit_plain_sides(main, _wp_sills(_g + 1.5, 3.3, 3), look, _wp_joints(main, ring))
+	kit_plain_sides(low, _wp_sills(_g + 1.5, 3.3, 2), look, _wp_joints(low, ring))
 	_collide(ring)
 
 
@@ -414,6 +487,10 @@ func _build_wp_new_east(site: Dictionary) -> void:
 		var plinth := kit_ccw(_simplify(part, 0.055))
 		_prism(plinth, _g - 0.85, _g + 3.3, WP_CHALK.darkened(0.12), WP_GRAVEL, M_STONE, M_STONE)
 		_collide_low(plinth, 3.3)
+	# Newer than the 3D view: a developer block of its years, an assumption (see the spec).
+	kit_plain_sides(ring, _wp_sills(_g + 4.6, 3.0, 9), {"h": 1.7, "hw": 0.95, "pitch": 3.0, "frame": WP_SLATE,
+			"flat": 6.0, "lean": true, "every": 2, "rail": Rail.GLASS, "rail_colour": PAL_GLASS_PALE,
+			"slab": WP_CHALK, "depth": 1.1})
 	_collide_span(ring, _g + 3.3, _g + 6.0)
 
 
@@ -424,6 +501,12 @@ func _build_wp_new_west(site: Dictionary) -> void:
 	kit_night("flats_warm")
 	kit_flat(6.0, true) # Profile: flats_warm
 	_prism(ring, _g - 0.85, _g + 27.4, WP_CHALK, WP_GRAVEL, M_STONE, M_STONE)
+	# Newer than the 3D view: narrower windows and dark balcony screens than next door, an assumption.
+	kit_ledge_ring(ring, _g + 3.35, 0.24, WP_SLATE, 0.12)
+	kit_plain_sides(ring, _wp_sills(_g + 4.5, 2.9, 8), {"h": 1.6, "hw": 0.7, "pitch": 2.5, "frame": WP_MULLION,
+			"flat": 6.0, "lean": true, "every": 3, "rail": Rail.SCREEN, "rail_colour": WP_SLATE,
+			"slab": WP_CHALK.darkened(0.1), "depth": 1.1, "balcony": 1.24})
+	kit_plain_sides(ring, [_g + 0.55], {"h": 2.3, "hw": 1.1, "pitch": 3.1, "frame": WP_MULLION, "lean": true})
 	_collide(ring)
 
 
@@ -442,4 +525,5 @@ func _build_wp_hall(site: Dictionary) -> void:
 	kit_barrel_roof(Rect2(-0.02, 11.93, 30.69, 9.88), low_y, 1.2, 0.0, wall, roof.darkened(0.09))
 	for u: float in [11.7, 14.1, 17.2]:
 		_lbox(u, 6.0, 0.57, 0.63, low_y + 2.70, low_y + 3.16, WP_PLANT)
+	kit_plain_sides(ring, [_g + 1.75], {"h": 1.35, "hw": 1.35, "pitch": 4.2, "frame": WP_CHALK, "lean": true})
 	_collide_low(ring, 4.3)

@@ -117,6 +117,11 @@ func _build_wo_chlodna64(site: Dictionary) -> void:
 	# break reads there, while its individual openings stay undecorated.
 	var yard := kit_front_out(WO_COURT_NW, WO_COURT_IW, _out(ring, WO_COURT_NW, WO_COURT_IW))
 	kit_proud_block(yard * 0.46, yard * 0.55, 0.38, lobby_top, deck + 0.02, WO_BROWN, 1)
+	# The yard walls carry the same office windows (3D view, camera looking 180 and 270).
+	kit_plain_sides(ring, rows, {"h": 1.4, "hw": 0.7, "pitch": 2.6, "frame": WO_BRONZE, "lean": true}, [
+		(WO_COURT_SE + WO_COURT_S0) * 0.5, (WO_COURT_WN + WO_COURT_WS) * 0.5, (chamfer_a + WO_COURT_SW) * 0.5,
+	])
+	kit_front_out(WO_COURT_NW, WO_COURT_IW, _out(ring, WO_COURT_NW, WO_COURT_IW))
 	for u: float in [4.0, 8.1, 12.3, 16.4, 24.0, 28.1, 32.2, 36.0]:
 		_lbox(u, -3.4, 0.55, 0.55, deck, deck + 0.65, Color("#85847e"))
 	kit_front(WO_COURT_EN, WO_COURT_IN)
@@ -261,6 +266,8 @@ func _wo_ogrodowa_67(ring: PackedVector2Array) -> void:
 	kit_ledge(0.12, width - 0.12, plinth - 0.08, 0.16, WO_67_OCHRE, 0.12)
 
 	_wo_sloping_roof(ring, eaves, 2.1, 2.1, WO_67_WALL, Color("#656f66"))
+	kit_plain_sides(ring, rows, {"h": 1.44, "hw": 0.62, "pitch": 3.0, "frame": WO_WHITE, "flat": 6.0, "lean": true},
+			[(street_a + street_b) * 0.5])
 	kit_front_out(street_a, street_b, Vector2(-0.25, -0.97))
 	for u: float in [2.3, 9.2, 16.5, 21.0]:
 		kit_chimney(u, -6.4, eaves - 0.03, 2.71, Color("#858279"), 0.75)
@@ -300,6 +307,12 @@ func _wo_ogrodowa_65(ring: PackedVector2Array) -> void:
 		kit_shopfront(u, _g + 0.25, plinth - 0.32, 1.13, PAL_DARK_STEEL, PAL_GLASS_DARK, WO_65_BRICK)
 	kit_ledge(0.2, width - 0.2, plinth - 0.1, 0.18, WO_65_WALL, 0.12)
 
+	var look := {"h": 1.5, "hw": 0.66, "pitch": 2.9, "frame": WO_65_BRICK, "flat": 6.0, "lean": true}
+	var sills: Array = [_g + 5.2, _g + 8.28, _g + 11.36]
+	for wing in Geometry2D.clip_polygons(ring, front_zone):
+		kit_plain_sides(kit_ccw(wing), sills, look)
+	kit_plain_sides(street_block, sills, look, [(street_a + street_b) * 0.5])
+	kit_front_out(street_a, street_b, Vector2(-0.25, -0.97))
 	# The added floor has a narrow terrace behind the street eave.
 	kit_face(-1.05)
 	for span: Vector2 in [Vector2(1.18, 7.7), Vector2(8.75, 15.0), Vector2(16.0, width - 1.15)]:
@@ -349,6 +362,9 @@ func _build_wo_grzybowska(site: Dictionary) -> void:
 	kit_shop_band(0.82, stair - 1.36, _g + 0.24, plinth - 0.32, 2.6, PAL_GLASS_DARK)
 	kit_shop_band(stair + 1.36, width - 0.82, _g + 0.24, plinth - 0.32, 2.6, PAL_GLASS_DARK)
 	kit_ledge(0.12, width - 0.12, plinth - 0.08, 0.17, WO_73_BASE, 0.15)
+	kit_plain_sides(ring_73, [_g + 5.55, _g + 8.95, _g + 12.35, _g + 15.75], {"h": 1.45, "hw": 0.64, "pitch": 3.0,
+			"frame": WO_BROWN, "flat": 5.6, "lean": true}, [(a + b) * 0.5, Vector2(-2730.2, 66.0)])
+	kit_front_out(a, b, Vector2(-0.24, -0.97))
 	# The street face of the added storey sits behind the old roof line.
 	kit_face(-1.25)
 	kit_ribbon(2.1, width - 2.1, eaves + 0.45, 1.75, 2.2, WO_BROWN, PAL_GLASS_DARK)
@@ -370,5 +386,8 @@ func _build_wo_grzybowska(site: Dictionary) -> void:
 	for u: float in kit_rhythm(1.0, width - 1.0, [2, 2, -2.9, 2, 2]):
 		kit_shop_pane(u, _g + 0.22, _g + 3.35, 1.13, Color("#5b5249"), PAL_GLASS_DARK)
 	kit_ledge(0.16, width - 0.16, _g + 3.72, 0.14, WO_71_WALL.darkened(0.18), 0.12)
+	kit_plain_sides(ring_71, rows, {"h": 1.7, "hw": 0.6, "pitch": 2.9, "frame": Color("#7d6e60"), "lean": true},
+			[(a + b) * 0.5, Vector2(-2730.2, 66.0)])
+	kit_front_out(a, b, Vector2(-0.24, -0.97))
 	for u: float in [4.2, 11.5, 17.4, 23.5]:
 		kit_chimney(u, -7.6, roof_base - 0.03, 2.45, Color("#988a7e"), 0.75)

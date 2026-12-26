@@ -24,6 +24,7 @@ import sys
 COST = {
     "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
+    "plain_sides": (0, 8, "windows; a balcony door adds a balcony_run"),
     "home_window": (4, 2, "sashes"),   # +2 sill
     "proud_window": (34, 2, "sashes"),  # +8 with a hood
     "proud_block": (6, 0, ""),         # +2 with a lid
