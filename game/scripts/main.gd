@@ -2218,13 +2218,12 @@ func _set_quality(choice: int, save_now := true) -> void:
 	var was := quality_choice
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.BLOCKS)
 	if _started and choice != was and BlockSwap.picked(self, save_now, was) != BlockSwap.SAME: return
-	var kept := BlockSwap.waiting != BlockSwap.NONE  # the saved choice is the next launch's
-	if not kept and quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
+	if not BlockSwap.waits() and quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = Tiers.drawn(quality_choice, auto_quality)
 	Tiers.level = quality
 	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
-	if not kept and settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
+	if not BlockSwap.waits() and settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
 	if map != null:
 		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
@@ -5134,7 +5133,7 @@ func _close_full_map() -> void:
 func _settings_state() -> Dictionary:
 	# Loop G1: the panel's quality row is Auto, then Low..Ultra, Experimental (the choice + 1).
 	var auto_name: String = Tiers.name_of(auto_quality)
-	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": (BlockSwap.waiting if BlockSwap.waiting != BlockSwap.NONE else quality_choice) + 1, "image": int(settings.image_full),
+	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": (BlockSwap.waiting if BlockSwap.waits() else quality_choice) + 1, "image": int(settings.image_full),
 			"auto": auto_name,
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,

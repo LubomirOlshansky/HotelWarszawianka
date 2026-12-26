@@ -18,6 +18,11 @@ static var _choice := NONE
 static var _spot: Array = []
 
 
+## The saved choice is the next launch's, not the level on the screen.
+static func waits() -> bool:
+	return waiting != NONE
+
+
 static func _wanted(m: Node) -> bool:
 	return Tiers.wants_blocks(m.quality_choice, m.auto_quality,
 			RenderingServer.get_video_adapter_name() if m.flags._flag_model == "" else "", int(m.settings.auto_blocks) > 0)
