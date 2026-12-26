@@ -746,7 +746,8 @@ func _room_and_door() -> void:
 	if not ui.press((row.position + row.size * 0.5) * ui.u) or t.room.pints != 1 or ui.taps_open:
 		_fail("a tap on the board's row should pour it (pints %d)" % t.room.pints)
 	t.room.leave()
-	hud.context_pressed.emit(Tapczan.PILL)
+	if not t.go_in() or not t.inside() or t.go_in():
+		_fail("START on the map should go straight in, once (inside %s)" % t.inside())
 	wallet.money = cash
 	if not t.room.order("zero"):
 		_fail("E19 setup: could not order the alcohol-free beer")

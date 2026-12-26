@@ -2,9 +2,10 @@ extends SceneTree
 ## Bokiem na Narodowym, the place: the track's painted line (drift_line.gd) and the stadium round it (drift_venue.gd,
 ## drift_paddock.gd, drift_stadium.gd's builders). No scene, no map. The car, its points and the visit are
 ## check_drift_free.gd's, the quest and the final check_drift_event.gd's. Checks that:
-## - L the figure eight is about 450 m, changes sides twice, has five zones and stays on the floor; car.gd names no
-##   drift script;
-## - V1 the bowl is whole: from the floor every direction ends in the stands under the roof; V2 the
+## - L every track is a run of 15 to 30 s (LENGTH m), stays on the floor, has zones, three goals of a kind drift_stars.gd
+##   knows (no more zones than it has), and both languages; the figure eight changes sides twice, Wisła at least four
+##   times, Agrafka at every hairpin, Patelnia never; car.gd names no drift script;
+## - V, on every track (the triangles on the heaviest): V1 the bowl is whole: from the floor every direction ends in the stands under the roof; V2 the
 ##   venue's triangles at High (floor, bowl, spire, the crowd's cap, flames) are under TRI_BUDGET; V3 the line, the
 ##   zones' boards and cones are at least WALL_CLEAR m inside the track wall; V4 no line sample within ISLAND_CLEAR m of
 ##   an island's grass, no cone on it; V5 the tiers: smoke 64 / 40 / 24, crowd 1,500 / 900 / 400, the crowd has 1,500 to
@@ -17,6 +18,8 @@ extends SceneTree
 
 const DriftLine := preload("res://scripts/drift_line.gd")
 const DriftVenue := preload("res://scripts/drift_venue.gd")
+const DriftDress := preload("res://scripts/drift_dress.gd")
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const DriftPaddock := preload("res://scripts/drift_paddock.gd")
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -26,18 +29,26 @@ const Tiers := preload("res://scripts/tiers.gd")
 const TRI_BUDGET := 60000
 const WALL_CLEAR := 3.5
 const ISLAND_CLEAR := 2.0
+## What a track puts on its islands on purpose (drift_dress.gd).
+const ON_ISLANDS := ["egg", "date", "pigeons", "barge"]
+const LENGTH := Vector2(260.0, 340.0)
+## How often each track changes sides: at least, at most.
+const FLIPS := {"patelnia": [0, 0], "osemka": [2, 2], "wisla": [4, 5], "agrafka": [4, 4]}
 
 var fails: Array[String] = []
-var osemka: RefCounted
+var key := ""
 
 
 func _init() -> void:
-	osemka = DriftLine.load_track("osemka")
-	if osemka == null:
-		print("check_drift: no track")
-		quit(1)
-		return
-	_line()
+	if DriftLine.ids().size() < 4:
+		_fail("L: %d tracks (4)" % DriftLine.ids().size())
+	for id in DriftLine.ids():
+		key = id
+		var ln := DriftLine.load_track(id)
+		_line(ln)
+		_place(ln)
+	key = ""
+	_code()
 	_venue()
 	if fails.is_empty():
 		print("check_drift: OK")
@@ -50,29 +61,44 @@ func _init() -> void:
 
 
 func _fail(what: String) -> void:
-	fails.append(what)
+	fails.append(what if key == "" else key + ": " + what)
 
 
 # --- the line -------------------------------------------------------------------------------------
 
-func _line() -> void:
-	var ln: RefCounted = osemka
-	# The figure eight's geometry: about 450 m, both crossovers flick, zones on their boards.
-	if ln.length < 420.0 or ln.length > 500.0:
-		_fail("line: Ósemka is %.0f m (420-500)" % ln.length)
-	if ln.flips.size() != 2:
-		_fail("line: %d changes of side (2)" % ln.flips.size())
-	if ln.zones.size() != 5:
-		_fail("line: %d zones (5)" % ln.zones.size())
+func _line(ln: RefCounted) -> void:
+	if ln.length < LENGTH.x or ln.length > LENGTH.y:
+		_fail("L: %.0f m (%.0f-%.0f)" % [ln.length, LENGTH.x, LENGTH.y])
+	var flips: Array = FLIPS.get(key, [0, 99])
+	if ln.flips.size() < int(flips[0]) or ln.flips.size() > int(flips[1]):
+		_fail("L: %d changes of side (%s)" % [ln.flips.size(), flips])
+	if ln.zones.size() < 5:
+		_fail("L: %d zones" % ln.zones.size())
+	if ln.goals.size() != DriftStars.EACH:
+		_fail("L: %d goals" % ln.goals.size())
+	for g: Array in ln.goals:
+		if not str(g[0]) in ["points", "zones", "swings", "slide", "yanks"] or int(g[1]) < 1:
+			_fail("L: no such goal: %s" % [g])
+		if str(g[0]) == "zones" and int(g[1]) > ln.zones.size() or str(g[0]) == "yanks" and int(g[1]) > ln.bends.size():
+			_fail("L: the goal %s asks for more than the track has" % [g])
+	for pair: Array in [ln.title, ln.asks, ln.rival]:
+		if str(pair[0]) == "" or str(pair[1]) == "":
+			_fail("L: words without both languages: %s" % [pair])
+	for m: Array in ln.marks:
+		if int(m[0]) >= ln.segments.size():
+			_fail("L: a name for a bend it has not: %s" % [m])
 	for i in ln.pos.size():
 		var q: Vector2 = ln.pos[i]
 		if absf(q.x) > 70.0 or absf(q.y) > 40.0:
 			_fail("line: sample %d at %s is off the floor" % [i, str(q)])
 			break
-	var pr: Vector2 = ln.project(ln.at(100.0) + DriftLine.left(ln.yaw_at(100.0)) * 3.0)
-	if absf(pr.x - 100.0) > 0.6 or absf(pr.y - 3.0) > 0.1:
-		_fail("line: project gives %s for s 100, 3 m left" % str(pr))
-	print("check_drift: line Ósemka %.1f m, changes sides at %s, %d zones" % [ln.length, str(ln.flips), ln.zones.size()])
+	var pr: Vector2 = ln.project(ln.at(20.0) + DriftLine.left(ln.yaw_at(20.0)) * 3.0)
+	if absf(pr.x - 20.0) > 0.6 or absf(pr.y - 3.0) > 0.1:
+		_fail("line: project gives %s for s 20, 3 m left" % str(pr))
+	print("check_drift: %s %.1f m, changes sides at %s, %d zones" % [key, ln.length, str(ln.flips), ln.zones.size()])
+
+
+func _code() -> void:
 	var car_src := FileAccess.get_file_as_string("res://scripts/car.gd")
 	for f in DirAccess.get_files_at("res://scripts"):
 		if f.begins_with("drift_") and f.get_basename() in car_src:
@@ -136,20 +162,17 @@ func _twice() -> void:
 		_fail("V7: only %d words found in drift_tracks.json" % seen.size())
 
 
-func _venue() -> void:
-	var ln: RefCounted = osemka
+## V1 to V4 and V9 for one track.
+func _place(ln: RefCounted) -> void:
 	var t0 := Time.get_ticks_msec()
 	var bowl := DriftVenue.bowl_mesh(ln, DriftPaddock.prints.bind(ln))
-	var spire := DriftVenue.spire_mesh()
-	var crowd := DriftVenue.crowd(int(Tiers.DRIFT["drift_crowd"]))
 	var floor_m := DriftStadium.floor_mesh(ln)
 	var built := Time.get_ticks_msec() - t0
 	_whole(bowl)
-	_twice()
 	var wp := DriftVenue.wall_path(ln)
 	# V2: the triangles at High.
-	var fig := _tris(crowd.mesh)
-	var tris := {"floor": _tris(floor_m), "bowl": _tris(bowl), "spire": _tris(spire), "crowd": fig * crowd.instance_count,
+	var crowd := DriftVenue.crowd(int(Tiers.DRIFT["drift_crowd"]))
+	var tris := {"floor": _tris(floor_m), "bowl": _tris(bowl), "spire": _tris(DriftVenue.spire_mesh()), "crowd": _tris(crowd.mesh) * crowd.instance_count,
 			"flames": _tris(DriftVenue.flame_mesh()) * int(Tiers.DRIFT["drift_flames"]),
 			"fx": _tris(DriftPaddock.fx().mesh) * DriftPaddock.fx().instance_count,
 			"beams": _tris(DriftPaddock.beams().mesh) * DriftPaddock.BEAMS}
@@ -181,7 +204,7 @@ func _venue() -> void:
 	# V4: the islands' grass.
 	for isl: Array in ln.islands:
 		var c := Vector2(float(isl[0]), float(isl[1]))
-		var r := float(isl[2])
+		var r := maxf(float(isl[2]), float(isl[3]))
 		for q: Vector2 in ln.pos:
 			if q.distance_to(c) < r + ISLAND_CLEAR:
 				_fail("V4: the line at %s is %.1f m from the island at %s" % [str(q), q.distance_to(c) - r, str(c)])
@@ -191,6 +214,13 @@ func _venue() -> void:
 				if q.distance_to(c) < r + DriftVenue.KERB_W:
 					_fail("V4: a %s cone or board at %s stands on the island" % [z["kind"], str(q)])
 					break
+	_glow_up(ln)
+	print("check_drift: %s: %d triangles at High %s, floor and bowl built in %d ms" % [key, total, str(tris), built])
+
+
+func _venue() -> void:
+	var crowd := DriftVenue.crowd(int(Tiers.DRIFT["drift_crowd"]))
+	_twice()
 	# V5: the tiers.
 	var want := {Tiers.LOW: [24, 400, 4], Tiers.MEDIUM: [40, 900, 8], Tiers.HIGH: [64, 1500, 16], Tiers.ULTRA: [64, 1500, 16]}
 	for q: int in want:
@@ -236,14 +266,12 @@ func _venue() -> void:
 			_fail("V8: the floodlight shows outside the stadium at night %.1f" % n)
 	if not DriftStadium.flood_on(true, 1.0) or DriftStadium.flood_on(true, 0.0):
 		_fail("V8: the floodlight inside: on at night, off by day")
-	_glow_up(ln)
-	print("check_drift: venue %d triangles at High %s, built in %d ms" % [total, str(tris), built])
 
 
 ## V9: the glow-up's props, prints and fx (drift_paddock.gd).
 func _glow_up(ln: RefCounted) -> void:
 	var n := 0
-	for it: Array in DriftPaddock.items(ln):
+	for it: Array in DriftPaddock.items(ln) + DriftDress.items(ln):
 		var c: Vector2 = it[0]
 		var r: float = it[1]
 		var what := str(it[3])
@@ -259,8 +287,11 @@ func _glow_up(ln: RefCounted) -> void:
 			_fail("V9: the %s at %s is %.1f m from the line (%.1f)" % [what, str(c), d, DriftPaddock.CLEAR])
 		for isl: Array in ln.islands:
 			var ic := Vector2(float(isl[0]), float(isl[1]))
-			if c.distance_to(ic) - r < maxf(float(isl[2]), float(isl[3])) + DriftVenue.KERB_W:
+			if not what in ON_ISLANDS and c.distance_to(ic) - r < maxf(float(isl[2]), float(isl[3])) + DriftVenue.KERB_W:
 				_fail("V9: the %s at %s stands on the island at %s" % [what, str(c), str(ic)])
+	# A floor logo keeps off the wall's long straights too, not only off its corners (TURBO TUR lay under it).
+	if not DriftPaddock.crossed(PackedVector2Array([Vector2(-50, 0), Vector2(50, 0), Vector2(0, 60)]), Rect2(-5, -2, 10, 4)):
+		_fail("V9: a wall's straight across a floor logo goes unseen")
 	var rows := DriftPaddock.print_rows()
 	for k: String in rows:
 		if int(rows[k]) < 0:

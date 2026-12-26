@@ -40,6 +40,7 @@ extends SceneTree
 ## Never touches the real user://save.cfg or settings.cfg; deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_save.gd
 
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const ErrorTrap := preload("res://scripts/error_trap.gd")
@@ -131,6 +132,8 @@ func _v1_fixture() -> ConfigFile:
 	cfg.set_value("police", "escapes_total", 3)
 	cfg.set_value("keep", "podwozka_ratings", [5, 4, 5])
 	cfg.set_value("keep", "podwozka_streak", 2)
+	cfg.set_value("keep", "bokiem_run_wisla", 4210)
+	cfg.set_value("keep", "bokiem_stars_wisla", 5)
 	cfg.set_value("notes", "patelnia", 20261029)
 	cfg.set_value("notes", "bulwary", 20261030)
 	cfg.set_value("notes_chapters", "schodki", 20261030)
@@ -153,6 +156,7 @@ func _check_v1_values(w: Node, label: String) -> void:
 	_expect(w.cautions_today == 2 and w.cautions_day == 20261031 and w.escapes_total == 3, "%s: police %d %d %d" % [label,
 			w.cautions_today, w.cautions_day, w.escapes_total])
 	_expect(w.keep.get("podwozka_ratings") == [5, 4, 5] and int(w.keep.get("podwozka_streak", 0)) == 2, "%s: keep %s" % [label, w.keep])
+	_expect(DriftStars.kept(w.keep, "wisla") == 5 and int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 4210, "%s: the drift stars %s" % [label, w.keep])
 	_expect(w.notes == {"patelnia": 20261029, "bulwary": 20261030}, "%s: notes %s" % [label, w.notes])
 	_expect(w.chapters_done == {"schodki": 20261030}, "%s: chapters %s" % [label, w.chapters_done])
 	_expect(w.tracks == {3: 20261030} and w.track_chapters == 1, "%s: polnoc %s %d" % [label, w.tracks, w.track_chapters])
