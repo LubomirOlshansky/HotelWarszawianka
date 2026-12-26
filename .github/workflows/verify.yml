@@ -1,5 +1,5 @@
 # The verification set on every push to main and every pull request, on Linux with the same Godot
-# as the Mac (4.7.2). A pull request runs the checks its files can break (tools/ci_tier.py picks the
+# as the Mac (4.8). A pull request runs the checks its files can break (tools/ci_tier.py picks the
 # tier from the changed paths; the steps of each group are in tools/ci_steps.txt); a push to main
 # runs everything. The jobs:
 #   tier   picks the tier and runs the Python checks every change gets (seconds).
@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GODOT_VERSION: 4.7.2
+  GODOT_VERSION: '4.8'
 
 jobs:
   tier:

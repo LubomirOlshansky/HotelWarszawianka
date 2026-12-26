@@ -63,7 +63,7 @@ if (( real )); then
 	fi
 fi
 if ! command -v $GODOT > /dev/null; then
-	print -r -- "'$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
+	print -r -- "'$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
 fi
 mkdir -p $out || exit 1
 # A clone Godot has never opened: import first (as tools/verify.sh does), or the game's scripts

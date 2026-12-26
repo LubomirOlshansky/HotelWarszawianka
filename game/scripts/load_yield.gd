@@ -102,7 +102,7 @@ static func _pipe_files(dir: String) -> PackedStringArray:
 	return out
 
 
-## The engine's own header in that file (4.7.2, rendering_device_driver_vulkan.h `PipelineCacheHeader`):
+## The engine's own header in that file (4.7.2 and 4.8 alike, rendering_device_driver_vulkan.h `PipelineCacheHeader`):
 ## its size, and the mark it starts with; the length of the data follows the mark.
 const PIPES_HEADER := 48
 const PIPES_MAGIC := 869

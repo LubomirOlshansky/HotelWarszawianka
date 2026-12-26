@@ -1219,10 +1219,8 @@ func _fit_sheet(s: Rect2, _m: float) -> void:
 		box.content_margin_right = pad
 		box.content_margin_bottom = foot
 	w = floorf(w)
+	var at := Vector2(s.end.x - w, top)  # the panel itself goes there last, see below
 	_note.reset_size()
-	_note.position = Vector2(s.end.x - w, top)
-	_note.size = Vector2(w, s.end.y - top)
-	var at := _note.position
 	_sheet_disc.size = Vector2.ONE * SHEET_DISC * pt
 	_sheet_disc.position = at + Vector2(pad, pad)
 	_sheet_disc.queue_redraw()
@@ -1245,7 +1243,9 @@ func _fit_sheet(s: Rect2, _m: float) -> void:
 	# The words under it: the panel's top margin keeps them clear of the top block.
 	if box != null:
 		box.content_margin_top = _sheet_sub.position.y - at.y + _sheet_sub.size.y + 8.0 * pt
+	# Size first, place last: from Godot 4.8 a new size moves a panel that grows up and left.
 	_note.size = Vector2(w, s.end.y - top)
+	_note.position = at
 	_note_close.visible = true
 	_note_close.size = _note_close.custom_minimum_size
 	_note_close.position = at + Vector2(w - 6.0 * pt - _note_close.size.x, 8.0 * pt)  # its face 10/12 pt in
@@ -2647,7 +2647,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			if not _touches.has(t.index):
 				return  # a release of a press a button took (06: it cleared another finger's tap)
-			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
+			if not t.canceled and _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
 				if not _tap_face(t.position) and not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
 					close_card()  # a tap on the map away from the card closes it (iPhone 14 Dec)

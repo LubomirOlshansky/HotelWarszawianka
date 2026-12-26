@@ -55,7 +55,7 @@ python3 -I tools/bake_sectors.py && python3 -I tools/still_place.py bake STATE.m
 python3 -I tools/still_place.py shot STATE.md /tmp/SLUG                                # summer/ and winter/, about 2 minutes each
 ```
 
-A fresh cloud container first needs Godot 4.7.2 (`GODOT=`), `python3 -I tools/map_pack.py fetch` and one `--headless --path game --import`.
+A fresh cloud container first needs Godot 4.8 (`GODOT=`), `python3 -I tools/map_pack.py fetch` and one `--headless --path game --import`.
 F's stamp is often a December date: the summer picture is taken on a Friday in August, since at weekends the office windows are dark.
 
 ## 2. The real place through F's camera

@@ -30,7 +30,7 @@ func _exit_tree() -> void:
 ## manifest. The file lives in the gitignored build template, but this plugin is tracked and
 ## rewrites it every export, so a fresh `--install-android-build-template` keeps the rule.
 ## `tools/export_android.sh` checks the merged manifest: both required, and VERSION equal to
-## the Vulkan version Godot asks for (Godot 4.7: level 1, 0x401000 = Vulkan 1.1.0).
+## the Vulkan version Godot asks for (Godot 4.7 and 4.8: level 1, 0x401000 = Vulkan 1.1.0).
 class AndroidVulkanRequired extends EditorExportPlugin:
 	const LEVEL := "1"
 	const VERSION := "0x401000"

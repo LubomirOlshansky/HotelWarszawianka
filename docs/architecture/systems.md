@@ -218,6 +218,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `boat.gd` | Boats for the boat race. |
 | `boat_spray.gd`, `boat_streaks.gd` | The boat race shares one MultiMesh spray pool across all boats. Its HUD overlay draws speed streaks, the rank tag and the v2 next-gate chevron or edge arrow with distance. |
 | `gamepad.gd` | Controllers. |
+| `touch_gate.gd` | One finger, one press: the root's last child, so it sees input first, and it drops the second press (`long_press`) that Godot 4.8 sends for a finger held half a second. hud.gd installs it once a session. |
 | `follow_camera.gd` | The follow camera's rules (shared with tests), and the test-only free camera's flag text and view (`--cam=X,Y,Z`, main.gd `_update_free_camera`; check `check_free_cam`, verify step `freecam`). |
 | `eye_view.gd` | The street-level views (follow_camera.gd VIEW_CHASE, VIEW_CABIN and VIEW_HIGH, a DEV setting; VIEW_HIGH also in closed races): a perspective lens put on the game's one camera after the follow camera's step while the player drives, and taken off at the start of the next frame, so every other picture keeps the orthographic camera. Its own ground and house shaders are drawn once behind the loading bar (`prepare`), only in a launch that starts in the view (the saved one); in any other session it draws with the ones from above. Check `check_camera`. |
 | `cabin.gd` | What the driver sees round them in VIEW_CABIN: dashboard, steering wheel, pillars, roof, mirror, fitted to each car's shape. |

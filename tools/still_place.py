@@ -199,7 +199,7 @@ def godot(args, log):
     """Godot with a renderer; in the cloud that is a virtual screen and the software Vulkan driver."""
     env, cmd = dict(os.environ), [os.environ.get("GODOT", "godot")]
     if not shutil.which(cmd[0]):
-        sys.exit("still_place: no '%s': set GODOT to the 4.7.2 binary" % cmd[0])
+        sys.exit("still_place: no '%s': set GODOT to the 4.8 binary" % cmd[0])
     if sys.platform.startswith("linux") and not env.get("DISPLAY"):
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x2000x24"] + cmd
         if os.path.exists("/opt/lavapipe/lvp_icd.json"):

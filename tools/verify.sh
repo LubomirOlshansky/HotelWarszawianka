@@ -710,7 +710,7 @@ for s in $want; do
 done
 
 if ! command -v $GODOT > /dev/null; then
-	print -r -- "FAIL: '$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
+	print -r -- "FAIL: '$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
 fi
 [[ -z $logs ]] && logs=$ROOT/build/verify/$(strftime %Y%m%d-%H%M%S $EPOCHSECONDS)
 mkdir -p $logs || exit 1

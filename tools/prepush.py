@@ -39,8 +39,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GODOT_VERSION = "4.7.2"
-GODOT_SHA256 = "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+GODOT_VERSION = "4.8"
+GODOT_SHA256 = "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
 GODOT_URL = ("https://github.com/godotengine/godot/releases/download/%s-stable/"
              "Godot_v%s-stable_linux.x86_64" % (GODOT_VERSION, GODOT_VERSION))
 MAX_USERS = 40

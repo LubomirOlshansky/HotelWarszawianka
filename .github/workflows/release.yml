@@ -44,7 +44,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GODOT_VERSION: 4.7.2
+  GODOT_VERSION: '4.8'
   CITY: game/map/index.json game/map/index.res game/map/proxies.scn game/map/sectors game/map/shared
 
 jobs:
@@ -146,7 +146,7 @@ jobs:
           done
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
-            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.7.tres
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.8.tres
 
       # A store build: its number, its icons and the statistics token, before Godot reads the project.
       - name: The build's number, icons and statistics token
@@ -226,7 +226,7 @@ jobs:
         run: |
           xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
-          f="Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          f="Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
           grep "  $f\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | shasum -a 256 -c -
           unzip -q "$f" && rm "$f"
@@ -318,7 +318,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
-          f="Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          f="Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
           grep "  $f\$" "$GITHUB_WORKSPACE/tools/godot_checksums.txt" | shasum -a 256 -c -
           unzip -q "$f" && rm "$f"

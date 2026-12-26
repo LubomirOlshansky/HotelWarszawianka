@@ -1,9 +1,9 @@
-# SHA-256 of every Godot file the `release` workflow runs or builds with (4.7.2-stable). Taken on
-# 2026-12-25 from the release's own archives after they matched its SHA512-SUMS.txt. A new Godot
-# version replaces every line the same way.
-cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  Godot_v4.7.2-stable_linux.x86_64.zip
-c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  Godot_v4.7.2-stable_macos.universal.zip
-a15416b528efb0a19a7d187e4d9f4e5336d0689144b111329fb4bd12c4447ad3  android_source.zip
-6d1bb2cfa126a1b1c87e064a35b3cbd181bef0ec784dec1efd1d64dffa8be6cb  android_release.apk
-59e0073f0fa59f552684a861d8f4266b0b34b488a140d6657eac7dd70d1a0a0d  android_debug.apk
-fd3280d10dc75356dded006f6f8813f40a5aebd32d128592b781256d8ffbdff4  ios.zip
+# SHA-256 of every Godot file the `release` workflow runs or builds with (4.8-stable). Taken on
+# 2026-12-26 from the release's own archives after they matched its SHA512-SUMS.txt. A new Godot
+# version replaces every line the same way. 4.8 has no universal Mac editor, only one per chip.
+df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  Godot_v4.8-stable_linux.x86_64.zip
+dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a  Godot_v4.8-stable_macos.arm64.zip
+2080fcfd2ce973b4bf3553caf114ee4b5be013983cd82ca3ddd89a9d09305be1  android_source.zip
+6318a9e7dc145a42da13f5223402efc3012dac2bafab33844ffcf4b876e34e48  android_release.apk
+1814b37b1cb96da6ea6215fefeba2fe48c352f6c1c1a082493dc2bd2031cb023  android_debug.apk
+03c70ecf0ae27885ca93ce942e74dd4c0d5f7354370f7fa2152ba68c24174d1e  ios.zip

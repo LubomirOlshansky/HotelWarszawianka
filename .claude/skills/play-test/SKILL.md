@@ -18,7 +18,7 @@ Who runs it: agent `play-tester` (the main session starts it), or a thread itsel
 - The prebuilt city must be there. `tools/setup_map.sh` makes it: under a minute on the Mac, about
   15 to 20 minutes once in a fresh cloud container. A second worktree needs no new bake when the
   map and the builders are the same: copy `game/map/` (`cp -an`) and `game/.godot/` into it.
-- Cloud: Godot 4.7.2 as `godot`, `xvfb`, `mesa-vulkan-drivers`, `zsh`.
+- Cloud: Godot 4.8 as `godot`, `xvfb`, `mesa-vulkan-drivers`, `zsh`.
 - On the Mac a window opens. If a bench, shoot or export runs there, don't start.
 - 60 s of play takes about 30 s. Runs with different `--run=NAME`
   play side by side; each takes about 4 GB of memory, so at most three in a 16 GB container. Quit each when done.
