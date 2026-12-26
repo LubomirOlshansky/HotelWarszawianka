@@ -7,6 +7,9 @@
 - fixed: exactly 15 fps counted as under 15; a session at the Image row's Full counted against Low
 - fixed: Blocks picked during a job, a flight or a police chase changed half of the settings at once; now the choice is saved and the level on the screen stays until the next launch
 - fixed: at Blocks the trees hid the car in the view from behind, buses all looked alike by day and stayed detailed by night, and each load of the city kept one more parked car model in memory
+- fixed: of the city's triangles sent by the Palace on Low 4 % were in the picture. Dense squares are cut down to 32 m, the market's
+  dressing too, and a tree trunk has 15 triangles for 30; the trunks were never cut by area, because a CylinderMesh counted as 0 triangles
+- fixed: the city loader looks for work only while something loads or the camera has moved 4 m
+- fixed: at Blocks a streamed sector waited one more frame for each replaced piece
 - found: a switch to Blocks puts a car parked off the road back on the nearest lane (block_swap.gd uses the ordinary resume)
-- found: at Blocks a streamed sector waits one more frame for each replaced piece (sector_streamer.gd)
-- found: about 110,000 triangles of the Christmas market on Plac Defilad are one mesh, a third of them in parts under 30 cm; a simpler market for Low would cut the most in one place
+- found: about 110,000 triangles of the Christmas market on Plac Defilad are one mesh, a third of them in parts under 30 cm. They are cut into squares now; a simpler market for Low would still help there

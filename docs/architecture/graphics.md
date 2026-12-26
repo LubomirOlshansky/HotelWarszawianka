@@ -103,10 +103,10 @@ Physical `M_PANE` retains its class, rank and tone fields.
 - **Draw calls**: default views 124-190, helicopter 245, ceiling 500 at any view.
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
 - **Tiles** ([ADR-0053](decisions/0053-culling-tiles.md)): what is drawn is what the culling lets
-  through. Houses and ground are cut in 128 m tiles with shared corners (`chunked_surface.gd`), a tile
-  over 16,000 triangles once more into quarters; still crowds in 128 m cells (`crowds.gd`); heavy
+  through. Houses and ground are cut in 128 m tiles with shared corners (`chunked_surface.gd`), and anything
+  over 6,000 triangles into smaller squares, down to 32 m; still crowds in 128 m cells (`crowds.gd`); heavy
   tree, lamp and parked-car batches and the places' dressing in 256 m cells
-  (`map_builder.gd` INSTANCE_CELL). A batch over the whole map is never culled: split it by area.
+  (`map_builder.gd` INSTANCE_CELL; dressing over 6,000 triangles in 64 m ones). A batch over the whole map is never culled: split it by area.
 - **Scripts**: all systems about 1 ms a frame on the Mac at the spawn.
 - **Adreno shader budget**: the Android driver fails to link fragment shaders past a
   control-flow ceiling. The full building shader and its generated lite copy each count 352 of 505
