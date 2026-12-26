@@ -26,8 +26,8 @@ asphalt (24 Dec review) have more triangles there.
 
 2026-12-26, Zachęta and Plac Grzybowski (squares F6, E7; a cloud bake): s_-2_-1 at 91 nodes, 74 pieces, 4720782
 bytes (from 4006988) and s_-3_-1 at 99, 81, 4251100 (from 3522658): fifty houses with windows, balconies and roofs of
-their own in place of plain blocks, no more pieces. s_-2_-2 at 99, 82, 3593523 (from 91, 74, 3330387): the houses
-north of Kredytowa pass the size at which a block is cut in 128 m tiles.
+their own in place of plain blocks, no more pieces. s_-2_-2 at 99, 82, 3593523 (from 91, 74, 3330387): main itself
+had grown to 97, 80 there before these houses. --probe shows no new draw calls.
 
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
