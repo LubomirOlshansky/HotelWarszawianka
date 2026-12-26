@@ -284,6 +284,11 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
+## Cars that come out of driveways (parking_moves.gd): --parking=on (in a test run too), =0 (none),
+## =X,Z@T[;X,Z@T] (a film: the driveway nearest X,Z, its car starts to roll T s after the city is
+## up, the same every run); --parking-log prints what they do.
+var parking_flag := ""
+var parking_log := false
 ## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
 ## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
 var parcels_flag := -1.0
@@ -1310,6 +1315,10 @@ func parse_with(args: PackedStringArray) -> void:
 			place_scenes_flag = arg.trim_prefix("--place-scenes=")
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
+		elif arg.begins_with("--parking="):
+			parking_flag = arg.trim_prefix("--parking=")
+		elif arg == "--parking-log":
+			parking_log = true
 		elif arg == "--secret-rave":
 			secret_rave = true
 		elif arg in ["--rave-call", "--rave-smola", "--rave-club", "--rave-patio"]:
