@@ -16,8 +16,11 @@ extends "res://scripts/landmarks/shared.gd"
 ## "w" the wall of the lantern storey with a fourth value, its windows. Heights are absolute metres,
 ## as the laser model's, so the numbers can be read straight off the measured roofs.
 ##
-## Plac Zamkowy's houses are drawn by the same functions from their own table, zamkowy_rows.gd.
+## Plac Zamkowy's houses and those across from Holy Cross are drawn by the same functions from tables
+## of their own, zamkowy_rows.gd and krakowskie_rows.gd.
 const ZK := preload("res://scripts/zamkowy_rows.gd")
+const KR := preload("res://scripts/krakowskie_rows.gd")
+const RH_TABLES: Array[Dictionary] = [ZK.SITES, KR.SITES]
 const RH_WHITE := Color("#efebe0")
 const RH_CREAM := Color("#e4d9c0")
 const RH_WALL := Color("#d9d0bd")  # fire walls and their copings
@@ -259,18 +262,19 @@ func _find_rynek_houses() -> void:
 		_add_site(key, zones)
 		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
 		sites[-1]["pick_rings"] = rings
-	for key: String in ZK.SITES:
-		var d: Dictionary = ZK.SITES[key]
-		var zones: Array = []
-		for z: Array in d["zones"]:
-			zones.append(_pts(z))
-		_add_site(key, zones)
-		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
-		var rings: Array[PackedVector2Array] = []
-		for h: Dictionary in d["rows"]:
-			rings.append(_rh_ring(h))
-		sites[-1]["pick_rings"] = rings
-		sites[-1]["replaces_photo_fronts"] = d.get("pf", [])
+	for table: Dictionary in RH_TABLES:
+		for key: String in table:
+			var d: Dictionary = table[key]
+			var zones: Array = []
+			for z: Array in d["zones"]:
+				zones.append(_pts(z))
+			_add_site(key, zones)
+			sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
+			var rings: Array[PackedVector2Array] = []
+			for h: Dictionary in d["rows"]:
+				rings.append(_rh_ring(h))
+			sites[-1]["pick_rings"] = rings
+			sites[-1]["replaces_photo_fronts"] = d.get("pf", [])
 
 
 func _rh_ring(h: Dictionary) -> PackedVector2Array:
@@ -280,7 +284,11 @@ func _rh_ring(h: Dictionary) -> PackedVector2Array:
 func _build_rynek_houses(site: Dictionary) -> void:
 	_no_roof = false
 	var key: String = site["key"]
-	for h: Dictionary in RH_SIDES[key] if RH_SIDES.has(key) else ZK.SITES[key]["rows"]:
+	var houses: Array = RH_SIDES.get(key, [])
+	for table: Dictionary in RH_TABLES:
+		if table.has(key):
+			houses = table[key]["rows"]
+	for h: Dictionary in houses:
 		_rh_house(h)
 	_no_roof = false
 
@@ -310,8 +318,8 @@ func _rh_spaced(row: Dictionary) -> Dictionary:
 	var h := row.duplicate()
 	var foot: float = row.get("base_top", _g + 4.1)
 	h["base_top"] = foot
-	var floors: int = row["floors"]
-	var step := (float(row["eave"]) - foot) / floors
+	var floors: int = row["floors"]  # above the ground floor: 0 for a shed
+	var step := (float(row["eave"]) - foot) / maxi(floors, 1)
 	var rows: Array = []
 	for k in floors:
 		rows.append([foot + step * k + step * 0.27, minf(step * 0.56, 2.0)])
@@ -420,6 +428,8 @@ func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
 		kit_face(0.03 if h.has("top_floor") and top_row else 0.0)
 		for x: float in h["x"]:
 			var head := Head.LINTEL if r == 0 else Head.NONE
+			if h.get("hoods", false) and r == 0:
+				head = Head.GABLE
 			if h.get("head", "") == "seg" and not top_row:
 				head = Head.SEGMENTAL
 			if h.get("arched_top", false) and top_row:
@@ -503,6 +513,11 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 		kit_letters(h["sign"], w * 0.5, 11.75, 0.42, Color("#4a4650"))
 	if h.has("balcony"):
 		kit_balcony(w * 0.5, float(h["balcony"]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
+	for b: Array in h.get("balconies", []):  # several on one front: [share, floor]
+		kit_balcony(w * float(b[0]), float(b[1]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
+	if h.has("gable_mid"):  # a low plastered gable over the middle bays: [share, half width, rise]
+		var m: Array = h["gable_mid"]
+		kit_pediment(w * float(m[0]), w * float(m[1]), eave, float(m[2]), trim, _rh_tile(h), 0.28, col, 0.34)
 	if h.get("hood", false):
 		kit_pediment(w * 0.46, 1.3, 11.6, 0.8, trim, trim.darkened(0.1), 0.35)
 	if h.has("rounds"):
@@ -514,8 +529,9 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 	if h.has("niche"):
 		_rh_niche(w, eave, float(h["niche"]), col, trim)
 	if h.has("gable"):
-		kit_pediment(w * 0.5, w * 0.48, eave, float(h["gable"]), Color(h["col"]).lightened(0.2), RH_COPPER, 0.28, col.darkened(0.12), 0.34)
-		_rh_gable_back(w, eave, float(h["gable"]))
+		var lid := Color(h.get("gable_back", RH_COPPER))
+		kit_pediment(w * 0.5, w * 0.48, eave, float(h["gable"]), Color(h["col"]).lightened(0.2), lid, 0.28, col.darkened(0.12), 0.34)
+		_rh_gable_back(w, eave, float(h["gable"]), h.get("gable_run", 0.0), lid)
 	if h.has("scroll"):
 		_rh_scroll_attic(w, eave, float(h["scroll"]))
 	if h.has("obelisks"):
@@ -599,18 +615,21 @@ func _rh_niche(w: float, eave: float, top: float, col: Color, trim: Color) -> vo
 					u + cos(a1) * hw * float(r[0]), eave + 0.05 + sin(a1) * rise * float(r[0]), float(r[2]), r[1])
 
 
-## The back of no. 18's gable: the triangle's own thickness, so it stands from above.
-func _rh_gable_back(w: float, eave: float, rise: float) -> void:
+## The back of a gable: two slopes that meet the roof behind in a point, or (`deep` over 0) a whole
+## gabled roof that runs `deep` metres back, into the slope of the wing behind it.
+func _rh_gable_back(w: float, eave: float, rise: float, deep: float, col: Color) -> void:
 	var l := _w(w * 0.02, -0.02)
 	var r := _w(w * 0.98, -0.02)
 	var m := _w(w * 0.5, -0.02)
-	var back := _w(w * 0.5, -5.6)
+	var back := _w(w * 0.5, -deep if deep > 0.0 else -5.6)
 	var pl := Vector3(l.x, eave, l.y)
 	var pr := Vector3(r.x, eave, r.y)
 	var pm := Vector3(m.x, eave + rise, m.y)
 	var pb := Vector3(back.x, eave + rise, back.y)
-	_rh_plane(pl, pm, pb, pl, RH_COPPER)
-	_rh_plane(pr, pm, pb, pr, RH_COPPER)
+	var bl := _w(w * 0.02, -deep)
+	var br := _w(w * 0.98, -deep)
+	_rh_plane(pl, pm, pb, pl if deep <= 0.0 else Vector3(bl.x, eave, bl.y), col)
+	_rh_plane(pr, pm, pb, pr if deep <= 0.0 else Vector3(br.x, eave, br.y), col)
 
 
 ## No. 32's attic: a white parapet of scrolls that rises in three waves, a finial on each.
@@ -802,6 +821,8 @@ func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall :=
 			# Beside the lantern storey: its own plaster, 3 cm proud of the bare wall.
 			var step := out * 0.03
 			_quad(_rh_p(q, s, v0, lantern.z) + step, _rh_p(q, s, v1, lantern.z) + step, b + step, a + step, out, wall)
+		if up < 0.0:
+			continue  # a wall kept under its roof: nothing of it stands over the tiles
 		var c := _rh_p(q, s1, v1, y1 + up)
 		var d := _rh_p(q, s1, v0, y0 + up)
 		var n := (b - a).cross(d - a).normalized()

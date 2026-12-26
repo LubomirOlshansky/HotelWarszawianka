@@ -1,6 +1,7 @@
 - Krakowskie Przedmieście from the Palace down to Copernicus is rebuilt as one real street: Holy Cross church with its terrace and Christ over the stairs, Staszic Palace behind Copernicus, the Czapski Palace and the Academy, the Finance Ministry, and the tenements by Oboźna, Traugutta and Królewska, each with its own roof, back and yard.
 - The roadway there is grey granite setts all the way to Świętokrzyska, with flower bowls, café tables, benches and hire bikes along it.
 - The University of Warsaw's campus houses and the Wizytki convent on Krakowskie Przedmieście have their real fronts, tile roofs and colours instead of a random window grid.
+- The houses across from Holy Cross stand one by one: nine coloured fronts with their own dormers and fire walls, the wings in their yards, and St Roch's hospital round its court. By Trębacka the Wessel Palace and its eleven neighbours do too.
 
 ## Backlog
 - found: the Słowiańskie institute wings and the Archiwum UW annex still have the flat window grid

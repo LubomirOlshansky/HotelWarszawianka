@@ -20,7 +20,6 @@ const UWB := {
 	"uw_audytoryjny": {"eave": 17.8, "floors": 2, "bay": 3.9, "wall": "#e8dfc8", "trim": "#f4f0e4", "pilasters": true, "balconies": false, "min_face": 12.0},
 	"uw_mineralogiczny": {"eave": 16.6, "floors": 2, "bay": 3.7, "wall": "#e9dcc0", "trim": "#f4f0e4", "pilasters": false, "balconies": true, "min_face": 12.0},
 	"uw_jezyki": {"eave": 19.0, "floors": 3, "bay": 3.6, "wall": "#e9e9e3", "trim": "#f4f0e4", "pilasters": false, "balconies": false, "min_face": 12.0},
-	"uw_roch": {"eave": 17.0, "floors": 2, "bay": 3.7, "wall": "#eeebe2", "trim": "#f6f2e8", "pilasters": false, "balconies": false, "min_face": 12.0},
 }
 const UWB_BASE := 4.6  ## the rusticated ground floor's height
 

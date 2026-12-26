@@ -823,10 +823,6 @@ const SKINS := [
 				Vector2(-480.4, -748.8), Vector2(-484.3, -746.8), Vector2(-488.2, -755.8), Vector2(-486.5, -756.6)],
 				"roof": "#b5553c"}]},
 	{"key": "stara_buw", "osm": "Stary BUW", "mode": M_MONUMENT, "wall": "#ede4c9", "roof": "#7aa08e"},
-	{"key": "uw_roch", "osm": "Instytut Kultury Polskiej UW", "mode": M_MONUMENT, "wall": "#eeebe2", "roof": "#b5553c", "steep": 0.3,
-			# red tile on the north, east and south ranges; the west range stays blue-grey zinc (3D Tiles 2026-12-13)
-			"roof_zones": [{"ring": [Vector2(-462.0, -641.0), Vector2(-438.0, -641.0), Vector2(-438.0, -592.0), Vector2(-462.0, -592.0)],
-				"roof": "#8b929a"}]},
 	{"key": "uw_jezyki", "osm": "Centrum Nauczania Języków Obcych UW", "mode": M_MONUMENT, "wall": "#e9e9e3", "roof": "#9a9c9a"},
 	{"key": "uw_pomuzealny", "osm": "Wydział Historii UW", "mode": M_MONUMENT, "wall": "#e8e0c9", "roof": "#8a8d8a"},
 	{"key": "uw_szkola_glowna", "osm": "Wydział Archeologii UW", "mode": M_MONUMENT, "wall": "#e2c77e", "roof": "#b5553c"},

@@ -930,6 +930,7 @@ class BuilderMap extends Node3D:
 	var _wall_faces := PackedVector3Array()
 	var data: Dictionary = {}
 	var _terrain := {"step": 10.0}
+	var flat := 0.0  # the height of the flat ground (export_sites.gd --ground=)
 	## How many triangles the builders laid on the roof grid (`_roof_triangle`).
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
@@ -985,7 +986,7 @@ class BuilderMap extends Node3D:
 		return false
 
 	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
+		return flat
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0

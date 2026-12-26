@@ -1549,6 +1549,12 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"kp_row_north": ["Krakowskie Przedmieście 16-22",
+			"Kawa z widokiem na św. Krzyż. Kolejka też ma widok.",
+			"Coffee with a view of Holy Cross. So has the queue."],
+	"kp_row_south": ["Krakowskie Przedmieście 6-14",
+			"Pięć kolorów, pięć dachów, jeden chodnik pełen studentów.",
+			"Five colours, five roofs, one pavement full of students."],
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
@@ -3639,7 +3645,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"syrenka":
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
-			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury":
+			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
+			"kp_row_north", "kp_row_south", "uw_roch":
 				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
@@ -4439,7 +4446,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_uw_skarpa", [s])
 			"uw_straz":
 				_run(&"_build_uw_straz", [s])
-			"uw_roch", "uw_jezyki", "uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny", "uw_mineralogiczny":
+			"uw_jezyki", "uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny", "uw_mineralogiczny":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the classical front grammar is ours
 				_run(&"_build_uw_block", [s])
 			"neofilologii":

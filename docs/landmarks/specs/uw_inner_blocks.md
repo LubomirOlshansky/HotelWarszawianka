@@ -22,7 +22,7 @@ Every block keeps the LoD2 mass (kept skin); the front is a 0.4 m slab 10 cm pro
 | Gmach Audytoryjny (`uw_audytoryjny`) | OSM "Wydział Nauk Politycznych...", wall 17.8 m | pale long block, grey roof (uw_west h270) | match; front rebuilt |
 | Pawilon Mineralogiczny (`uw_mineralogiczny`) | OSM "Wydział Polonistyki UW", wall 16.6 m | cream block, red roof (uw_east h270) | match; front rebuilt |
 | Szkoła Języków Obcych (`uw_jezyki`) | OSM "Centrum Nauczania Języków Obcych UW", wall 19 m | small pale block; all faces under 12 m | match; ends left LoD2's (grammar ready) |
-| Szpital św. Rocha (`uw_roch`) | OSM "Instytut Kultury Polskiej UW", wall 17 m | white ranges round a court, red and zinc roofs (uw_west top) | match; front rebuilt |
+| Szpital św. Rocha (`uw_roch`) | now rebuilt whole from rows | see [kp_row.md](kp_row.md) | fixed: moved to its own row table 2026-12-26 |
 
 ## 3. Facade
 
@@ -55,7 +55,7 @@ Profile: public_dark (institutional blocks lit by chance, `_lit`)
 By day and in rain: the pale plaster takes the low winter sun on the lawn faces; in rain at night the wet lanes reflect a few lit lecture rooms.
 
 ## 8. Detail level and budget
-L2. Budgets (`check_mesh_quality.gd`, measured + 10 %): uw_poseminaryjny 9800, uw_szkola_glowna 3200, uw_porektorski 6400, uw_pomuzealny 7600, uw_audytoryjny 5500, uw_mineralogiczny 6000, uw_jezyki 700, uw_roch 5800. No draw calls added.
+L2. Budgets (`check_mesh_quality.gd`, measured + 10 %): uw_poseminaryjny 9800, uw_szkola_glowna 3200, uw_porektorski 6400, uw_pomuzealny 7600, uw_audytoryjny 5500, uw_mineralogiczny 6000, uw_jezyki 700. No draw calls added.
 
 ## 9. Parts table
 

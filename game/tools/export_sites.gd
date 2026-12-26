@@ -12,6 +12,7 @@ extends SceneTree
 ##   N x f32 material codes (UV2.x: building.gdshader's M_* codes or a house's style seed), N x 2 f32 UV
 ##   (metres along the wall and up; roofs -1) and N x f32 UV2.y (the wall's top): everything
 ##   building.gdshader draws windows, shop fronts and panes from, which the viewer runs as a port.
+## --ground=M puts the flat ground at M metres: for sites whose heights are absolute (rynek_houses.gd).
 ## --zones writes PATH as JSON {key: [[x0, z0, x1, z1, ...], ...]}: every outline a site claims (all parts),
 ##   for tools/front_needs.py, which must test outlines, not boxes (a riverside site's box covers 2 km²).
 ## Prints `export_sites: N sites, M dumped` and exits 0; exit 1 when the map can't be read.
@@ -87,6 +88,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var map := Fakes.BuilderMap.new()
+	map.flat = float(args.get("ground", 0.0))
 	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
 	map._roof_x0 = float(bounds[0])
 	map._roof_z0 = float(bounds[1])
