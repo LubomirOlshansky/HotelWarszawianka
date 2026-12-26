@@ -1886,7 +1886,7 @@ func _mn_signs(word: String, col: Color) -> void:
 # --- InterContinental and the Warsaw Financial Centre (F's photos, 2026-11-08) ---------------
 
 ## Emilii Plater 49. The mapped diagonal void opens off the Plater and north faces;
-## the same line reappears above the flat crown as a tapered, freestanding fin.
+## above the flat crown a screen wall stands along the east edge.
 const IC_SHAFT := [Vector2(-1455.3, 157.9), Vector2(-1444.6, 186.8),
 		Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
 const IC_CUT_NORTH := Vector2(-1471.2, 163.7)
@@ -1895,7 +1895,7 @@ const IC_VOID_CEILING := 69.3
 const IC_DECK := 153.2
 const IC_RIM := 154.0
 const IC_TOP := 164.0
-const IC_GLASS := Color("#74958f")     ## vision glass, Commons 1 and Palace-side 3D views
+const IC_GLASS := Color("#5d7f7c")     ## vision glass, Commons 1 and Palace-side 3D views
 const IC_PANEL := Color("#abc0ba")     ## pale mint opaque cladding between paired windows
 const IC_FRAME := Color("#d6dbd6")     ## silver cladding and transoms
 const IC_STONE := Color("#c3b9a6")     ## beige podium stone and terrace upstands
@@ -2080,35 +2080,40 @@ func _ic_street_face(w: float, out: Vector2) -> void:
 			4, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.28)
 
 
-## The roof line is level. Only the diagonal blade rises to the mapped 164 m.
-## The dark top openings are two inset mechanical runs and the adjacent tall glass.
+## A point on the crown: `s` from the west edge to the east one, `t` from the south edge to the north one.
+func _ic_deck_at(shaft: PackedVector2Array, s: float, t: float) -> Vector2:
+	return shaft[2].lerp(shaft[1], s).lerp(shaft[3].lerp(shaft[0], s), t)
+
+
+func _ic_deck_box(shaft: PackedVector2Array, s0: float, s1: float, t0: float, t1: float) -> PackedVector2Array:
+	return kit_ccw(PackedVector2Array([_ic_deck_at(shaft, s0, t0), _ic_deck_at(shaft, s1, t0),
+			_ic_deck_at(shaft, s1, t1), _ic_deck_at(shaft, s0, t1)]))
+
+
+## The crown (3D Tiles, camera looking 30 and 71 degrees): the mint cladding runs on to a level rim,
+## closed but for one tall glazed corner and a louvre. On the roof a long plant room and two banks of
+## fans, and along the east edge the ten-metre screen wall that is the tower's mark in the skyline.
 func _ic_roof(shaft: PackedVector2Array, word: String) -> void:
 	var g := _g
-	var technical := _ring_out(shaft, -0.68)
-	_strip(technical, shaft, g + 142.5, IC_PANEL)
-	_prism(technical, g + 142.5, g + IC_DECK, IC_RECESS, Color.TRANSPARENT)
 	for i in shaft.size():
 		var a := shaft[i]
 		var b := shaft[(i + 1) % shaft.size()]
 		var w := kit_front_out(a, b, _out(shaft, a, b))
-		for y: float in [142.5, 146.1, 150.1]:
-			kit_ledge(0.2, w - 0.2, g + y, 0.45, IC_PANEL, 0.28)
-		kit_curtain_grid(w * 0.46, w - 0.6, [g + 146.6, g + 150.1, g + IC_DECK], 8,
-				IC_LOBBY_GLASS, IC_PANEL, [], M_PAVILION, 0.25, 0.25)
-		for k in 8:
-			var u := w * 0.46 * (k + 0.5) / 8.0
-			_kquad(u - 0.15, u + 0.15, g + 146.55, g + IC_DECK, 0.06, IC_PANEL)
-		for y: float in [147.4, 148.35, 149.3, 151.0, 151.9, 152.8]:
-			_kquad(0.45, w * 0.46 - 0.25, g + y, g + y + 0.28, -0.35, PAL_DARK_STEEL)
-		if i in [0, 1]:
-			kit_face(0.10)
-			kit_letters(word, w * 0.5, g + 143.15, 2.05, Color("#e3c492"), M_LAMP)
-			kit_face(-0.08)
-			kit_edge_line(Vector2(0.6, g + 153.68), Vector2(w - 0.6, g + 153.68),
-					Color("#d6a97d"), 0.25, M_NIGHT_LAMP)
-	kit_front(shaft[1], shaft[0])
+		_kquad(0.0, w, g + 141.3, g + IC_DECK, 0.13, IC_PANEL)
+		for y: float in [142.5, 146.7, 150.0]:
+			_kquad(0.0, w, g + y, g + y + 0.35, 0.16, IC_FRAME)
+		if i % 2 == 0:
+			# West and east: the clad band alone, seams between the panels.
+			for k in range(1, 8):
+				_kquad(w * k / 8.0 - 0.13, w * k / 8.0 + 0.13, g + 142.85, g + IC_DECK, 0.145, IC_PANEL.darkened(0.10))
+			continue
+		kit_curtain_grid(w * 0.72, w - 0.9, [g + 147.3, g + 149.9, g + 152.7], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.22, 0.25)
+		for k in 4:
+			_kquad(w * 0.42, w * 0.66, g + 147.4 + k * 0.6, g + 147.75 + k * 0.6, 0.06, IC_RECESS)
+		kit_face(0.10)
+		kit_letters(word, w * 0.5, g + 143.4, 2.6, Color("#e3c492"), M_LAMP)
 	_cap(shaft, g + IC_DECK, IC_DECK_COL)
-	# The low roof edge sits over the face. The dark walking strip runs inside the rim.
 	_prism(shaft, g + IC_DECK, g + IC_RIM, IC_FRAME, Color.TRANSPARENT)
 	var inboard := _ring_out(shaft, -0.6)
 	_strip(inboard, shaft, g + IC_RIM, IC_FRAME)
@@ -2116,42 +2121,19 @@ func _ic_roof(shaft: PackedVector2Array, word: String) -> void:
 		var a := inboard[i]
 		var b := inboard[(i + 1) % inboard.size()]
 		_wall(a, b, g + IC_DECK, g + IC_RIM, -_out(inboard, a, b), IC_PANEL)
-	_lbox(21.5, -21.4, 7.6, 4.25, g + IC_DECK, g + 157.0, PAL_ROOF_GREY, M_STONE, PAL_ROOF_PALE)
-	_lbox(22.5, -23.4, 4.45, 1.25, g + 157.0, g + 158.0, PAL_ALUMINIUM)
-	_lbox(8.5, -23.4, 4.0, 5.8, g + IC_DECK, g + 154.7, PAL_ROOF_GREY)
-	for u: float in [6.1, 8.5, 10.9]:
-		_lbox(u, -23.4, 1.02, 4.8, g + 154.7, g + 155.3, PAL_ALUMINIUM)
-		for v: float in [-27.0, -24.6, -22.2, -19.8]:
-			_cap_piece(_circle(_w(u, v), 0.83, 6), g + 155.36, IC_RECESS)
-	_lbox(20.0, -3.35, 8.2, 0.6, g + IC_DECK, g + 153.65, PAL_ROOF_DARK)
-	# Cradle and outreach jib on the Plater side.
-	_lbox(24.7, -3.35, 1.6, 0.5, g + 153.65, g + 154.15, PAL_ALUMINIUM)
-	_lbox(26.5, -4.3, 0.32, 0.32, g + 153.65, g + 155.3, PAL_DARK_STEEL)
-	_lbox(26.5, -2.9, 0.32, 1.72, g + 155.25, g + 155.6, PAL_ALUMINIUM)
-	var rail_width := kit_front(_w(12.5, -5.8), _w(28.5, -5.8))
-	kit_edge_line(Vector2(0.0, g + 154.35), Vector2(rail_width, g + 154.35), PAL_ALUMINIUM, 0.25, M_STONE)
-	kit_face(-0.06)
-	for u: float in [0.2, 4.0, 8.0, 12.0, 15.8]:
-		kit_edge_line(Vector2(u, g + IC_DECK), Vector2(u, g + 154.35), PAL_ALUMINIUM, 0.25, M_STONE)
-	# Diagonal blade. The lower edge starts on the roof deck, while its high end
-	# is at the near corner of the crown beside the signs.
-	var foot := Vector2(-1465.9, 169.2)
-	var tip := shaft[1].lerp(_centre(shaft), 0.065)
-	var across := (tip - foot).orthogonal().normalized() * 0.26
-	var at := _v3(foot, g + IC_DECK)
-	var low := _v3(tip, g + IC_DECK)
-	var high := _v3(tip, g + IC_TOP)
-	var offset := Vector3(across.x, 0.0, across.y)
-	var normal := offset.normalized()
-	_tri(at + offset, low + offset, high + offset, normal, IC_FRAME, Vector2(-1, -1),
-			Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	_tri(at - offset, high - offset, low - offset, -normal, IC_PANEL, Vector2(-1, -1),
-			Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	var n := (high - at).cross(offset).normalized()
-	_quad(at - offset, at + offset, high + offset, high - offset, n if n.y > 0.0 else -n, PAL_ALUMINIUM)
-	_quad(low - offset, high - offset, high + offset, low + offset,
-			_v3((tip - foot).normalized(), 0.0), IC_RECESS)
-	kit_aviation([high + Vector3.UP * 0.25, _v3(shaft[0].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25),
+	_prism(_ic_deck_box(shaft, 0.10, 0.78, 0.37, 0.84), g + IC_DECK, g + 158.4, PAL_ROOF_GREY, PAL_ROOF_PALE, M_STONE, M_STONE)
+	_prism(_ic_deck_box(shaft, 0.62, 0.86, 0.30, 0.48), g + IC_DECK, g + 157.2, PAL_ROOF_GREY.darkened(0.12), PAL_ROOF_GREY, M_STONE, M_STONE)
+	_prism(_ic_deck_box(shaft, 0.20, 0.44, 0.52, 0.66), g + 158.4, g + 159.2, PAL_ALUMINIUM, PAL_ROOF_GREY, M_STONE, M_STONE)
+	for s0: float in [0.07, 0.36]:
+		_prism(_ic_deck_box(shaft, s0, s0 + 0.26, 0.08, 0.27), g + IC_DECK, g + 156.0, PAL_ALUMINIUM.darkened(0.12), PAL_ALUMINIUM, M_STONE, M_STONE)
+		for k in 8:
+			var at := _ic_deck_at(shaft, s0 + 0.035 + 0.063 * (k % 4), 0.125 if k < 4 else 0.225)
+			_cap_piece(_circle(at, 0.82, 6), g + 156.06, IC_RECESS)
+	# The screen wall: flush with the east front from the south corner, open sky over the last quarter.
+	var screen := kit_ccw(PackedVector2Array([shaft[1], shaft[1].lerp(shaft[0], 0.74),
+			_ic_deck_at(shaft, 0.983, 0.74), _ic_deck_at(shaft, 0.983, 0.0)]))
+	_prism(screen, g + IC_RIM, g + IC_TOP, IC_PANEL, IC_FRAME, M_STONE, M_STONE)
+	kit_aviation([_v3(_centre(screen), g + IC_TOP + 0.25), _v3(shaft[3].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25),
 			_v3(shaft[2].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25)], 0.5)
 
 
