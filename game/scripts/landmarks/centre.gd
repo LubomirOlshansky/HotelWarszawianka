@@ -6983,6 +6983,12 @@ const OBELISK_TIP := 27.3
 ## map has it as a building, so it was drawn as a 2.5 m hut with a shop front; the street photos show
 ## a block about 1.1 m high.
 const OBELISK_SHAFT_BOX := Vector2(-110.3, 140.6)
+## The bar round the south obelisk: two eight-sided tents (a white one and a grey one) and white parasols
+## inside the semicircle's kerb. The map holds only the grey tent, as a building, so it stood here as a
+## brown round hut (F, 2026-12-26: "odd boxes"). From the 3D view: [x and z from the obelisk, radius].
+const OBELISK_TENTS := [[Vector2(-4.4, 8.6), 3.7, Color("#e9e6de")], [Vector2(3.6, 8.2), 4.0, Color("#6d7074")]]
+const OBELISK_PARASOLS := [Vector2(-10.9, 1.0), Vector2(-9.4, 4.6), Vector2(-5.6, 0.2), Vector2(-4.6, 3.6),
+		Vector2(5.3, -3.2), Vector2(6.4, 0.4), Vector2(9.7, -5.0), Vector2(10.4, -1.5), Vector2(10.6, 2.0)]
 
 
 func _find_obeliski() -> void:
@@ -6991,7 +6997,41 @@ func _find_obeliski() -> void:
 	for c: Vector2 in OBELISKS:
 		zones.append(_rect(c.x, c.y, 3.1, 3.1))
 	zones.append(_rect(OBELISK_SHAFT_BOX.x, OBELISK_SHAFT_BOX.y, 1.3, 1.7))
+	var bar := _w(OBELISKS[1].x, OBELISKS[1].y)
+	for t: Array in OBELISK_TENTS:
+		zones.append(_octagon(bar + (t[0] as Vector2), float(t[1])))
 	_add_site("obeliski", zones)
+
+
+## Eight corners round `c` in the world.
+func _octagon(c: Vector2, r: float) -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for k in 8:
+		ring.append(c + Vector2.from_angle(TAU * (float(k) + 0.5) / 8.0) * r)
+	return ring
+
+
+## The bar in the south obelisk's semicircle: the tents, and a table under each parasol.
+func _obelisk_bar() -> void:
+	_tr_frame()
+	var bar := _w(OBELISKS[1].x, OBELISKS[1].y)
+	_mode = M_STONE
+	for t: Array in OBELISK_TENTS:
+		var c := bar + (t[0] as Vector2)
+		var ring := _octagon(c, float(t[1]))
+		var g := _ground_under(ring)
+		var cloth: Color = t[2]
+		_frustum(ring, g - 0.2, ring, g + 2.3, cloth.darkened(0.12))
+		_frustum(_octagon(c, float(t[1]) + 0.2), g + 2.3, _octagon(c, 0.5), g + 4.1, cloth)
+		_pyramid(_octagon(c, 0.5), g + 4.1, g + 4.6, cloth.lightened(0.05))
+		_collide(ring)
+	for i in OBELISK_PARASOLS.size():
+		var c: Vector2 = bar + OBELISK_PARASOLS[i]
+		var g := _ground_under(_octagon(c, 0.5))
+		_beam(Vector3(c.x, g, c.y), Vector3(c.x, g + 2.6, c.y), 0.09, Color("#8b8378"))
+		_pyramid(_octagon(c, 1.85), g + 2.4, g + 3.1, Color("#efece4"))
+		_frustum(_octagon(c, 0.55), g + 0.68, _octagon(c, 0.5), g + 0.76, Color("#7a5a3c"))
+		_pyramid(_octagon(c, 0.5), g + 0.76, g + 0.77, Color("#8a6a48"))
 
 
 func _build_obeliski(_site: Dictionary) -> void:
@@ -7044,6 +7084,7 @@ func _build_obeliski(_site: Dictionary) -> void:
 	_lbox(b.x, b.y, 0.7, 1.42, _g + 0.35, _g + 0.8, Color("#3c3d3a"), M_STONE)
 	_lbox(b.x, b.y, 1.12, 1.52, _g + 1.0, _g + 1.14, st.lightened(0.06), M_STONE, st.lightened(0.12))
 	_collide(_rect(b.x, b.y, 1.1, 1.5))
+	_obelisk_bar()
 	_tr_frame()
 
 

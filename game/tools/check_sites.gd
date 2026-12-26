@@ -1196,6 +1196,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for booth: Vector2 in [Vector2(-975.35, 303.38), Vector2(-956.75, 349.25)]:
 		if not marks.replaces(booth):
 			problems.append("jarmark: the car park's old booth at %s still stands in the market" % booth)
+	# The bar's tent by the south obelisk is a building in the map; undrawn by the site it is a brown hut.
+	if not marks.replaces(Vector2(-1034.6, 385.8)):
+		problems.append("obeliski: the map's hut still stands beside the south obelisk")
 	# Chmielna 122 has one LoD2 run. The adjoining flats, offices, and service roofs have their own.
 	var bagienski_run := Vector2(-1944.42, 618.54)
 	if not marks.replaces(bagienski_run) or marks.keeps_lod2_roof(bagienski_run) \
