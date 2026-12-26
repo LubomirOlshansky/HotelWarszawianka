@@ -2409,6 +2409,8 @@ const PARTS: Array[String] = [
 	"wola_karolkowa",
 	"wola_okopowa",
 	"wola_towarowa",
+	"wola_d19_west",
+	"wola_d19_east",
 	"pepeo_tower",
 	"plac_krasinskich",
 	"towarowa",
@@ -3717,8 +3719,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_nocny", [s])
 			"kolejowa":
 				_run(&"_build_kolejowa", [s])
-			"d19":
-				_run(&"_build_d19", [s])
 			"kolejowa43":
 				_run(&"_build_kolejowa43", [s])
 			"asbud":

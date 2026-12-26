@@ -1768,6 +1768,17 @@ const D19_ESTATE := [Vector2(-3082.0, 775.0), Vector2(-2995.0, 770.0), Vector2(-
 		Vector2(-2790.0, 705.0), Vector2(-2770.0, 760.0), Vector2(-2768.5, 800.0), Vector2(-2768.5, 858.0),
 		Vector2(-2830.0, 876.0), Vector2(-2868.0, 890.0), Vector2(-2896.0, 896.0), Vector2(-2908.0, 891.0),
 		Vector2(-3000.0, 915.0), Vector2(-3045.0, 905.0), Vector2(-3045.0, 830.0), Vector2(-3085.0, 815.0)]
+## The same ground cut in two along the estate's middle street: the west houses (site `d19`: H05, H06,
+## H07, H10, H11) and the east ones (site `d19_east`).
+const D19_EAST_HOUSES := ["H03", "H04", "H08", "H12"]
+const D19_WEST_RING := [Vector2(-3082.0, 775.0), Vector2(-2995.0, 770.0), Vector2(-2879.0, 718.0), Vector2(-2879.0, 740.0),
+		Vector2(-2864.0, 745.0), Vector2(-2864.0, 822.0), Vector2(-2847.0, 840.0), Vector2(-2847.0, 881.0),
+		Vector2(-2868.0, 890.0), Vector2(-2896.0, 896.0), Vector2(-2908.0, 891.0), Vector2(-3000.0, 915.0),
+		Vector2(-3045.0, 905.0), Vector2(-3045.0, 830.0), Vector2(-3085.0, 815.0)]
+const D19_EAST_RING := [Vector2(-2879.0, 718.0), Vector2(-2870.0, 714.0), Vector2(-2805.0, 690.0), Vector2(-2790.0, 705.0),
+		Vector2(-2770.0, 760.0), Vector2(-2768.5, 800.0), Vector2(-2768.5, 858.0), Vector2(-2830.0, 876.0),
+		Vector2(-2847.0, 881.0), Vector2(-2847.0, 840.0), Vector2(-2864.0, 822.0), Vector2(-2864.0, 745.0),
+		Vector2(-2879.0, 740.0)]
 ## Its second ring, round house H03 (the podium's outline, 1 m out). It touches ASBUD_ZONE's south
 ## edge, but no part's middle lies in both, so neither site builds the other's.
 const D19_ESTATE_NE := [Vector2(-2796.5, 669.5), Vector2(-2751.0, 652.6), Vector2(-2734.6, 647.0), Vector2(-2729.5, 660.5),
@@ -1917,11 +1928,22 @@ func _find_dzielnica19() -> void:
 	# The laser scan's self-sown trees on the cleared plot stay out of the yard and the frames.
 	for r: PackedVector2Array in [plot, strip]:
 		tree_free.append([r, 0.0, _box_of([r])])
-	var estate := _d19_parts()
-	if not estate.is_empty():
-		_add_site("d19", [PackedVector2Array(D19_ESTATE), PackedVector2Array(D19_ESTATE_NE)])
+	# The estate is two sites (its west and east houses), so that a street view draws only its own half.
+	var west: Array = []
+	var east: Array = []
+	for p: Array in _d19_parts():
+		(east if D19_EAST_HOUSES.has(p[4]) else west).append(p)
+	if not west.is_empty():
+		_add_site("d19", [PackedVector2Array(D19_WEST_RING)])
 		if not sites.is_empty() and sites[-1]["key"] == "d19":
-			sites[-1]["parts"] = estate
+			sites[-1]["parts"] = west
+			sites[-1]["builder"] = &"_build_d19_west"
+	if not east.is_empty():
+		_add_site("d19_east", [PackedVector2Array(D19_EAST_RING), PackedVector2Array(D19_ESTATE_NE)])
+		if not sites.is_empty() and sites[-1]["key"] == "d19_east":
+			sites[-1]["parts"] = east
+			sites[-1]["builder"] = &"_build_d19_east"
+			sites[-1]["quiet"] = true  # the estate's card is d19's
 	var zone := PackedVector2Array(ASBUD_ZONE)
 	var parts: Array = []
 	for bld in data["buildings"]:
@@ -2504,10 +2526,6 @@ func _noho_crane(c: Array) -> void:
 
 
 # --- the estate and Asbud's quarter ---
-
-func _build_d19(site: Dictionary) -> void:
-	_d19_blocks(site, false)
-
 
 func _build_asbud(site: Dictionary) -> void:
 	_d19_blocks(site, true)
