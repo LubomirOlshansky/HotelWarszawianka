@@ -3413,6 +3413,37 @@ func kit_ribbon(u0: float, u1: float, y: float, h: float, step: float, frame: Co
 	_kquad(u0, u1, y + h - minf(0.12, h * 0.1), y + h, f + 0.08, KIT_SHADE)
 
 
+## Paired hotel glazing between opaque piers and spandrels (Emilii Plater 49). Set the
+## full front first. u0/u1 clip it at an opening without restarting the bay rhythm.
+## Each room maps to two PLATER49 skin modules. The spandrels hide the skin's taller
+## glazing and leave its reflective panes, central mullion and hotel lighting visible.
+func kit_hotel_curtain(u0: float, u1: float, y0: float, y1: float, bays: int,
+		glass: Color, panel: Color, frame: Color) -> void:
+	const ROOM_UV := 3.2
+	const DATUM := 16.5
+	const FLOOR := 3.8
+	var bay := _front_w / bays
+	var a := _w(u0, _face)
+	var b := _w(u1, _face)
+	var ua := ROOM_UV * u0 / bay
+	var ub := ROOM_UV * u1 / bay
+	var h0 := y0 - _g
+	var h1 := y1 - _g
+	var keep := _mode
+	_mode = kit_glass_mode(GlassProfiles.PLATER49)
+	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(_b.x, 0.0, _b.y),
+			glass, Vector2(ua, h0), Vector2(ub, h0), Vector2(ub, h1), Vector2(ua, h1), h1)
+	_mode = keep
+	for k in bays + 1:
+		var centre := bay * k
+		_kquad(maxf(u0, centre - bay * 0.17), minf(u1, centre + bay * 0.17),
+				y0, y1, _face + 0.06, panel)
+	for floor_index in range(floori((h0 - DATUM) / FLOOR), ceili((h1 - DATUM) / FLOOR)):
+		var y := _g + DATUM + floor_index * FLOOR
+		_kquad(u0, u1, maxf(y0, y + 1.95), minf(y1, y + FLOOR), _face + 0.09, panel.lightened(0.10))
+		_kquad(u0, u1, maxf(y0, y + 3.55), minf(y1, y + FLOOR), _face + 0.12, frame)
+
+
 ## A curtain wall from u0 to u1, y0 to y1 (absolute): the spandrel field in `spandrel`, a vision
 ## pane in every bay of about `bay` metres on every `floor` metres (lit by chance at night, pane
 ## by pane: an office after hours), and a mullion line 6 cm wide in `mullion` at every bay edge.
@@ -4192,6 +4223,41 @@ func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: C
 	kit_shade(u - hw, u + hw, y, 0.5, wall)
 
 
+## Glazed saw-tooth canopy with a long sloping pane and a steep metal return per bay
+## (Emilii Plater 49). Each folded bay stands forward of the pier line. The outer
+## glass apron and the two end plates close the folds when seen from the pavement.
+func kit_pleated_canopy(u0: float, u1: float, y: float, bays: int, depth: float,
+		rise: float, glass: Color, frame: Color) -> void:
+	var step := (u1 - u0) / bays
+	var depth_axis := Vector3(_b.x, 0.0, _b.y)
+	var side := Vector3(_a.x, 0.0, _a.y)
+	var keep := _mode
+	for k in bays:
+		var u := u0 + k * step
+		var root := _w(u, _face - 0.08)
+		var a := Vector3(root.x, y, root.y)
+		var b := a + side * step * 0.78 + Vector3.UP * rise
+		var c := a + side * step
+		var d := a + depth_axis * depth
+		var e := b + depth_axis * depth
+		var f := c + depth_axis * depth
+		var up := depth_axis.cross(b - a).normalized()
+		var return_up := depth_axis.cross(c - b).normalized()
+		_mode = M_GLASS_ROOF + 0.75
+		_quad(a, b, e, d, up, glass)
+		_mode = M_STONE
+		_quad(b, c, f, e, return_up, frame)
+		var drop := Vector3.UP * 0.28
+		_quad(d - drop, e - drop, e, d, depth_axis, glass.darkened(0.16))
+		_quad(e - drop, f - drop, f, e, depth_axis, frame)
+		if k == 0:
+			_quad(a - drop, d - drop, d, a, -side, frame)
+		if k == bays - 1:
+			_quad(c - drop, f - drop, f, c, side, frame)
+		_quad(d - drop, f - drop, c - drop, a - drop, Vector3.DOWN, glass.darkened(0.27))
+	_mode = keep
+
+
 ## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.
 ## The outer edge rises by half its projection. The tube strips share the building mesh.
 func kit_raked_lattice_canopy(u: float, y: float, hw: float, depth: float, steel: Color, tube: Color) -> void:
@@ -4633,6 +4699,7 @@ func kit_sampler() -> void:
 	# joints, balconies in cells
 	kit_ribbon(28.6, 31.4, g + 1.0, 1.5, 0.95, PAL_WHITE_STONE, glass)
 	kit_canopy(33.25, g + 2.5, 1.2, 1.4, PAL_GREY_STONE, PAL_PALE_CONCRETE)
+	kit_pleated_canopy(24.0, 28.5, g + 3.9, 2, 1.45, 0.85, glass, PAL_ALUMINIUM)
 	kit_raked_lattice_canopy(35.7, g + 4.9, 1.0, 1.4, PAL_IRON, Color("#9ccaff"))
 	kit_scalloped_line(34.5, 37.0, g + 7.7, 2, Color("#e23cf5"))
 	kit_paving_spill(34.65, 36.8, 0.22, 1.65, Color("#aa37b1"))
@@ -4726,3 +4793,6 @@ func kit_sampler() -> void:
 	kit_slab_cladding(0.0, 3.0, g + 0.2, g + 7.8, 1.2, 1.6, [PAL_GREY_STONE, PAL_GREY_GRANITE, PAL_DARK_STEEL])
 	_kquad(3.4, 5.6, g + 0.2, g + 2.8, 0.05, PAL_GLASS_DARK, pack_pane(1, 0.99, 0.5))
 	kit_check_film(3.4, 5.6, g + 0.2, g + 2.8, 0.45, PAL_DARK_STEEL)
+	kit_face(0.06)
+	kit_hotel_curtain(3.18, 5.85, g + 3.1, g + 7.9, 2, glass, PAL_PATINA_COPPER, PAL_ALUMINIUM)
+	kit_face(0.0)
