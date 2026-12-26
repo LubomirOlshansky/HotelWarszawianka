@@ -138,10 +138,14 @@ func _free(more := {}) -> Dictionary:
 ## A HUD that shows its coach only when `shown` is set (the messages director may drop a request).
 class StubHud extends RefCounted:
 	var shown := false
-	func spotlight(_t: String, _w: String, _life := 7.0) -> void:
-		pass
+	var asked := ""
+	var other := ""  # another cue's words in the one slot
+	func spotlight(_t: String, w: String, _life := 7.0) -> void:
+		asked = w
 	func spotlight_target() -> String:
-		return "car" if shown else ""
+		return "car" if shown or other != "" else ""
+	func spotlight_words() -> String:
+		return other if other != "" else (asked if shown else "")
 	func spotlight_off() -> void:
 		shown = false
 
@@ -164,6 +168,13 @@ func _dropped_coach() -> void:
 	hud2.shown = true
 	h2.tick(0.2, f, hud2)
 	_expect(id2 != "" and int(h2.seen.get(id2, 0)) == 1, "a coach that shows is counted once")
+	var h3 := Hints.new()
+	var hud3 := StubHud.new()
+	h3.tick(0.2, _free({"context": Messages.QUEST}), hud3)
+	var id3 := h3.tick(0.2, f, hud3)
+	hud3.other = "Request a helicopter rescue in QUESTS."
+	h3.tick(0.2, f, hud3)
+	_expect(id3 != "" and int(h3.seen.get(id3, 0)) == 0, "another cue on screen does not count as the hint")
 
 
 func _decide() -> void:
@@ -270,6 +281,9 @@ func _decide() -> void:
 	# The first flight: the climb pad until it is used; then "land" near the person.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"flying": true}), null) == "fly", "hanging still on the first flight: how to fly on")
+	# The borrowed flight flew on with the stick let go; the player's own hovers, and the hint says it.
+	var fly_words := h.words("fly").to_lower()
+	_expect(fly_words.contains("hover") or fly_words.contains("zawis"), "the first flight says letting go hovers: %s" % fly_words)
 	_expect(h.tick(0.2, _free({"flying": true, "flew": true}), null) == "climb", "then the climb pad, once it moves")
 	h.tick(0.2, _free({"flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the climb hint goes once the pad is used")
@@ -289,6 +303,7 @@ func _decide() -> void:
 	h = Hints.new()
 	_expect(h.tick(0.2, _free(), null) == "", "no minimap hint before any pay")
 	_expect(h.tick(0.2, _free({"earned": true, "context": Messages.QUEST}), null) == "", "no minimap hint during a job")
+	_expect(h.tick(0.2, _free({"earned": true, "invited": true}), null) == "", "no minimap hint while Kebabulo's job is offered")
 	_expect(h.tick(0.2, _free({"earned": true}), null) == "minimap", "the minimap after the first pay")
 	h.tick(0.2, _free({"earned": true, "map_open": true}), null)
 	_expect(h.current == "" and h.did.has("map"), "the minimap hint goes when the map opens")
@@ -618,7 +633,11 @@ class TipsHud extends Object:
 	var tips_off := false
 	var tips_replay := false
 	var _on := ""
-	func spotlight(t: String, _w: String, _l := 7.0) -> void:
+	var _words := ""
+	func spotlight_words() -> String:
+		return _words if _on != "" else ""
+	func spotlight(t: String, w: String, _l := 7.0) -> void:
+		_words = w
 		_on = t  # shown at once (hints.gd counts a hint once it is on screen, hunt 14 Dec)
 	func spotlight_off() -> void:
 		_on = ""

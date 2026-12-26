@@ -22,6 +22,8 @@
 # under what covers it whole, no hole where it was left out, the ground on the height rule.
 # `streets` runs tools/check_streets.py (map review B): poles on the asphalt, zebras off it,
 # grass medians on tram tracks (S1, S2, S4 FAIL; S3, medians in a junction, is reported).
+# `collisionbench` runs game/tools/check_collision_bench.gd (collision plan PR 2, 2026-12-20): the real car
+# and traffic through Książęca at Kruczkowskiego on a fixed tape; fails on no contacts or a NaN recovery.
 # `handling` runs game/tools/check_handling.gd (G4, 2026-11-01): Cruise's lane change and corner keep
 # the slip under a set value, Sport keeps the old feel, the gas is softer (no map; CI too).
 # `grounded` runs game/tools/check_grounded.gd (F 2026-11-04, "too arcade"): the Grounded handling's
@@ -2361,6 +2363,8 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
+		# Collision plan PR 2: a collision-enabled junction drive (fixed tape, seed); prints car and body us/tick and the hit-frame p99.
+		collisionbench) check collisionbench '^check_collision_bench:' --fixed-fps 60 --quit-after 20000 --script res://tools/check_collision_bench.gd -- --nosave ;;
 		# Smarter police (2026-12-22): the town's cars let a chaser past, and it turns round after a player who does.
 		sirenway) check sirenway '^check_siren_way:' --script res://tools/check_siren_way.gd ;;
 		# The places it may cross the middle of an avenue at fit the committed map (~4 s, no Godot).
@@ -2529,7 +2533,7 @@ for s in $want; do
 		# Loop 10a: where a car can get into the water (whole map), and the game's tow decisions.
 		water) check water '^check_water:' --script res://tools/check_water.gd ;;
 		water-prebuilt) skip_prebuilt water-prebuilt || check water-prebuilt '^check_water:' --script res://tools/check_water.gd -- --prebuilt ;;
-		# 2026-11-14: a sector is the same whatever was built before it (forward and reverse order, ~10 min with a window).
+		# 2026-11-14: a sector is the same whatever was built before it (forward order, reverse order and a clean builder, three runs side by side).
 		sectororder) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown sectororder '^check_sector_order:' --script res://tools/check_sector_order.gd ;;
 		# Loop 3c: the sectors are the whole city (meshes, pixels at 10 spots), streaming misses nothing.
 		# The loading fix (2026-10-31): seven passes now, ~13 min: at least 25 min before it's stopped.

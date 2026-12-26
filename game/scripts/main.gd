@@ -999,13 +999,11 @@ func _load_step(share: float) -> void:
 	await LoadYield.step("build%d" % (i + 1))
 
 
-## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
-## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
-## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
-## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
-## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws
-## twice a second during the build (LoadYield asks for each draw), at WARM_SCALE of its size, so the
-## engine compiles each part's pipelines as the part is added, on its worker threads (ADR-0028); a test run (no title) builds in one go and draws nothing early, as before.
+## The first-launch freeze (2026-12-07, ADR-0028): the view was hidden under the title until the build
+## was done, so its first frame built every shader pipeline at once (18.9 s on a fresh iPhone 11). Now
+## the hidden view draws twice a second during the build (LoadYield asks for each draw), at WARM_SCALE
+## of its size, and the engine's workers compile each part's pipelines as the part is added. A test run
+## (no title) builds in one go and draws nothing early.
 const WARM_SCALE := 0.25
 
 
@@ -1653,7 +1651,7 @@ func _build_world() -> void:
 	if title != null:  # the warm-up may start: the camera, the level's light and the launch's hour are right (ADR-0028)
 		tod.warm(quality, flags)
 		_update_camera(1.0)
-		LoadYield.warm_view = sv
+		LoadYield.warm_start(sv)
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()
@@ -5409,7 +5407,7 @@ func _hints_frame(dt: float) -> void:
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": activities.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"declined": tajny != null and tajny.declines > 0, "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "invited": first10 != null and first10.invites(), "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0

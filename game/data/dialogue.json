@@ -9052,6 +9052,10 @@
     ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł BLIP-em od razu, a po robocie bierzesz mój śmigłowiec.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł by BLIP now, my helicopter when it's done.\"", {"only": "offer_body_heli"}],
     ["„W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em, a do Kemala pożyczam śmigłowiec. Po robocie jest twój.”", "\"KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. Buy one, bring it to the Palm. 50 zł is coming by BLIP, and I'll lend you my helicopter to get there. Finish the job and it's yours.\"", {"only": "offer_loan"}],
     ["„Zaliczka poszła, śmigłowiec stoi, Kemal czeka. Lecisz czy jedziesz?”", "\"The advance is sent, the helicopter's ready, Kemal's waiting. Flying or driving?\"", {"only": "offer_loan_taken"}],
+    ["Zapisuję cię jako „Dowozi”.", "Saved you as “Delivers”.", {"only": "receipt_saved"}],
+    ["Kebabulo szuka tajnego klienta. Pożycza swój śmigłowiec.", "Kebabulo needs a secret customer. Borrow his helicopter.", {"only": "receipt_loan"}],
+    ["Kebabulo szuka tajnego klienta.", "Kebabulo needs a secret customer.", {"only": "receipt_job"}],
+    ["BIORĘ ROBOTĘ", "TAKE THE JOB", {"only": "btn_take_job"}],
     ["LECĘ", "FLY", {"only": "btn_loan_fly"}],
     ["JADĘ AUTEM", "DRIVE", {"only": "btn_loan_drive"}],
     ["Skręcaj palcem. Do Kemala trafi sam.", "Steer with your finger. It knows the way to Kemal's.", {"only": "fly_steer"}],
@@ -9142,6 +9146,8 @@
     ["Miasto już gada.\nRozdział %d/%d: %s.\n%s czeka pod HISTORIĄ.", "The city's talking.\nChapter %d/%d: %s.\nFind %s in STORY.", {"only": "next_body"}],
     ["Miasto już gada. Jeździj, Warszawa sama cię znajdzie.", "The city's talking. Just drive, Warsaw will find you.", {"only": "next_free"}],
     ["HELI ODBLOKOWANY", "HELICOPTER UNLOCKED", {"only": "heli_open"}],
+    ["Teraz wolny lot: leć, gdzie chcesz.\nRozdział %d/%d: %s.\n%s czeka pod HISTORIĄ.", "Free flight now: go where you like.\nChapter %d/%d: %s.\nFind %s in STORY.", {"only": "heli_next_body"}],
+    ["Teraz wolny lot: leć, gdzie chcesz. Warszawa sama cię znajdzie.", "Free flight now: go where you like. Warsaw will find you.", {"only": "heli_next_free"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "btn_play"}],
     ["LECĘ!", "FLY NOW", {"only": "btn_fly"}],
@@ -9325,6 +9331,13 @@
     ["Muu. Największe poidło świata.", "Moo. The biggest trough ever.", {"only": "river"}],
     ["Muu. I ani jednego pastwiska.", "Moo. And not one meadow.", {"only": "city"}],
     ["Muu. A gdzie garderoba?", "Moo. Where's my dressing room?", {"only": "roof"}]
+  ],
+  "sling": [
+    ["LEĆ NAD KRĄG", "CENTRE OVER RING", {"only": "centre"}],
+    ["PUŚĆ I ZAWIŚNIJ", "RELEASE TO HOVER", {"only": "release"}],
+    ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
+    ["WYŻEJ ▲", "HIGHER ▲", {"only": "higher"}],
+    ["TRZYMAJ", "HOLD", {"only": "hold"}]
   ],
   "striker_lift": [
     ["THE WJU, na dach", "THE WJU, the roof", {"only": "title"}],
