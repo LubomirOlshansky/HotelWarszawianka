@@ -1,0 +1,3 @@
+## Backlog
+- changed: the techno rave reel (`--reel=still,rave_most`; F 2026-12-26: no glowing ground, the first version's high view with trams and the Palace, like a real techno night, real sport glasses, better clothes, moves from videos): dry dark sand instead of lit puddles, fewer lamps, one thin laser, smaller loudspeaker stacks, painted sheets instead of a lit sign; five clothing shapes and two-lens wrap glasses; dance moves rebuilt from real techno dancers picture by picture; two river police officers who catch the beat one after the other; a new cut at 138 BPM. Videos only
+- found: a street lamp's halo is made for the view from above; in a lens it stands over the bridge like a moon, so the rave film turns the halos down
