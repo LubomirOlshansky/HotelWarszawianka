@@ -184,6 +184,7 @@ func _make() -> void:
 	_pause = PauseReasons.new(self)
 	var ctx := GameCtx.new()
 	ctx.flags = DevFlags.new()
+	ctx.flags.speakers_flag = "in"  # while it is parked (SpeakerLift.PARKED)
 	ctx.world = world
 	ctx.hud = _hud
 	ctx.wallet = _wallet
