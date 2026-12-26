@@ -1188,6 +1188,11 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("Długa #57: the neighbour at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b12871"):
 		problems.append("villa_bogoria: the old photo front is still registered")
+	# The Christmas market stands on the car park: a building the map still has in its aisles (a ticket
+	# booth) would show as a plain box among the chalets (F, 2026-12-26).
+	for booth: Vector2 in [Vector2(-975.35, 303.38), Vector2(-956.75, 349.25)]:
+		if not marks.replaces(booth):
+			problems.append("jarmark: the car park's old booth at %s still stands in the market" % booth)
 	# Chmielna 122 has one LoD2 run. The adjoining flats, offices, and service roofs have their own.
 	var bagienski_run := Vector2(-1944.42, 618.54)
 	if not marks.replaces(bagienski_run) or marks.keeps_lod2_roof(bagienski_run) \

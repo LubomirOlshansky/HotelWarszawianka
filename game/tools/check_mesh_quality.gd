@@ -618,7 +618,7 @@ const BUDGET := {
 	"tr": 6500,  # 2026-11-15 rebuild from F's 13 photos: concrete shell with red formwork and rebar, two lattice cranes, flags, yard
 	"nozyce": 700,  # the gold scissors on their granite plinth (F's photo, 2026-11-15)
 	"jarmark": 192000,  # 2026-11-22 the official-map rebuild with the object kit (jarmark_kit.gd: shutters, plank grooves, bulbs on every chalet, Santa's Workshop, the castle stage), 190,815 tris, still one mesh, +0 draw calls; the iPhone bench near the Palace is owed before TestFlight. Before: 2026-11-20 the finished Jarmark Warszawski 2026 (F, for the trailer), 69,003 tris: over 200 stalls, the LED tree, the 38 m tower carousel, the Venetian carousel, bulb strings over every aisle; an exception to the L3 cap, a whole 160 by 90 m market in one site, +0 draw calls (one mesh)
-	"obeliski": 600,  # the two 1955 granite obelisks by the Palace and their exit hatches (F, 2026-11-15, 2026-11-17)
+	"obeliski": 1550,  # the two 1955 granite obelisks by the Palace, 27 m, with the key band and garlands, and the air shaft: 1,294 (F, 2026-12-26)
 	"tower_white": 3800,  # 3615 on 2026-12-24 with roof names and floor ledges and roof plant; 2026-12-22: 1009 for the two white towers (2026-12-02, measured) + about 1,030 for the glass block, passage shop and street cafe between the north tower and Poczta Glowna (spec sw27.md, L2) + a tenth of the new part
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
@@ -966,6 +966,7 @@ func _initialize() -> void:
 		_check_profile(only, one)
 		_check_mapped_roof(marks, only, one)
 		_check_centrum_praha(only, one)
+		_check_obelisks(only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
@@ -995,6 +996,7 @@ func _initialize() -> void:
 		_check_profile(key, rec)
 		_check_mapped_roof(marks, key, rec)
 		_check_centrum_praha(key, rec)
+		_check_obelisks(key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
 			continue  # a skin site: it builds nothing of its own
@@ -1242,6 +1244,30 @@ func _check_centrum_praha(key: String, rec: MeshProbe.Recorder) -> void:
 	if absf(from - Florianska.CP_GRID_AT) > 0.1 or absf(to - width) > 0.1:
 		problems.append("centrum_praha: the stone grid runs from %.2f to %.2f m along the crossing front (want %.2f to %.2f)" % [
 				from, to, Florianska.CP_GRID_AT, width])
+
+
+## The Palace's two obelisks stand 27.3 m over their paving and on their spots, both measured on the 3D
+## mesh (2026-12-26). They were 25 m on the wrong corners, then 12 m by an unmeasured number.
+const OBELISK_SPOTS := [Vector2(-1165.4, 32.5), Vector2(-1038.0, 377.6)]
+
+
+func _check_obelisks(key: String, rec: MeshProbe.Recorder) -> void:
+	if key != "obeliski":
+		return
+	for at: Vector2 in OBELISK_SPOTS:
+		var low := INF
+		var top := -INF
+		var tip := Vector2.INF
+		for p in rec.pos:
+			if Vector2(p.x, p.z).distance_to(at) > 6.0:
+				continue
+			low = minf(low, p.y)
+			if p.y > top:
+				top = p.y
+				tip = Vector2(p.x, p.z)
+		var tall := top - low - 0.3   # the plinth goes 0.3 m into the ground
+		if absf(tall - 27.3) > 1.0 or tip.distance_to(at) > 1.0:
+			problems.append("obeliski: the one at %s stands %.1f m tall with its tip at %s (want 27.3 m there)" % [at, tall, tip])
 
 
 ## Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS): a
