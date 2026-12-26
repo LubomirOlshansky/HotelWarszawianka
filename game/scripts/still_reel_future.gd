@@ -7,7 +7,7 @@ extends RefCounted
 
 const Models := preload("res://scripts/models.gd")
 const IDS := ["teslo", "charger", "pad", "taxi_stop", "suitcase", "drone", "kebab_drop", "balcony",
-		"teslo_fly", "sky_pod", "sky_wedge", "sky_van", "sky_taxi", "sky_bus", "city_pod", "city_wedge"]
+		"teslo_fly", "fly_sedan", "fly_suv", "fly_hatch", "fly_van", "fly_taxi", "city_sedan", "city_suv", "city_hatch", "city_van"]
 const YELLOW := Color("#ffc91f")
 const DARK := Color("#22252b")
 const PALE := Color("#f2f0ea")
@@ -44,8 +44,8 @@ static func mesh(id: String) -> ArrayMesh:
 		"kebab_drop": _kebab(s)
 		"balcony": _balcony(s)
 		"teslo_fly": _teslo_fly(s)
-		"sky_pod", "sky_wedge", "sky_van", "sky_taxi", "sky_bus": _sky(s, id.trim_prefix("sky_"))
-		"city_pod", "city_wedge": _sky(s, id.trim_prefix("city_"), true)
+		"fly_sedan", "fly_suv", "fly_hatch", "fly_van", "fly_taxi": _today(s, id.trim_prefix("fly_"), true)
+		"city_sedan", "city_suv", "city_hatch", "city_van": _today(s, id.trim_prefix("city_"), false)
 	return s.mesh()
 
 
@@ -148,20 +148,6 @@ static func _jet(s: Models.Shape, at: Vector3, r: float, length: float) -> void:
 		s.tri(at + Vector3(0.0, -length, 0.0), p, q, Models.fin(Color("#bfe4ff"), Models.LIT_SIGN), out)
 
 
-## A lift fan: a dark ring with a glowing disc, and the glow again under it.
-static func _fan(s: Models.Shape, at: Vector3, r: float) -> void:
-	for k in 12:
-		var a := TAU * k / 12.0
-		var b := TAU * (k + 1) / 12.0
-		var u := Vector3(cos(a), 0.0, sin(a))
-		var v := Vector3(cos(b), 0.0, sin(b))
-		var up := Vector3(0.0, 0.16, 0.0)
-		s.quad(at + u * r - up, at + v * r - up, at + v * r + up, at + u * r + up, Models.fin(DARK), u + v)
-		s.quad(at + u * r + up, at + v * r + up, at + v * r * 0.74 + up, at + u * r * 0.74 + up, Models.fin(PALE), Vector3.UP)
-		s.tri(at + up * 0.5, at + u * r * 0.74 + up * 0.5, at + v * r * 0.74 + up * 0.5, Models.fin(GLOW, Models.LIT_SIGN), Vector3.UP)
-		s.tri(at - up, at + u * r - up, at + v * r - up, Models.fin(GLOW, Models.LIT_SIGN), Vector3.DOWN)
-
-
 ## The TESŁO that flies: after the car shown on 15 October 2026 (white, faceted, a gold-glazed canopy, slits for lamps, a
 ## light bar across the tail over four gas nozzles, a tall rear wing, ten thrusters), with no badge and no name.
 static func _teslo_fly(s: Models.Shape) -> void:
@@ -188,47 +174,56 @@ static func _teslo_fly(s: Models.Shape) -> void:
 		s.box(Vector3(x, 0.64, 2.31), Vector3(0.18, 0.15, 0.03), Models.fin(GLOW, Models.LIT_SIGN))
 
 
-## A flying car without wheels, four lift fans at its corners. `kind`: "pod" (a glass bubble), "wedge" (low and sharp), "van",
-## "taxi" (a yellow pod with its sign), "bus". With `road` it stands on wheels instead: the same pod in the street.
-static func _sky(s: Models.Shape, kind: String, road := false) -> void:
-	var paint := Models.fin(Color.WHITE, Models.PAINT)
-	var glass := Models.fin(Color("#3d6e8f"))
+## A car of today, an electric one as most will be in 2028 (F 2026-12-26: "they fly, but look like the present ones"):
+## "sedan", "suv", "hatch", "taxi" (the sedan in yellow with its sign) or "van", on its wheels. With `jets` it flies on four
+## small gas jets under them, as the TESŁO does; without, it stands in the street.
+static func _today(s: Models.Shape, kind: String, jets: bool) -> void:
+	var paint: Array = Models.fin(YELLOW) if kind == "taxi" else Models.fin(Color.WHITE, Models.PAINT)
+	var glass := Models.fin(Color("#2c3a47"))
 	var dark := Models.fin(DARK)
-	var long := 2.0
-	var wide := 0.95
+	var six := [paint, paint, paint, paint, paint, paint]
+	# How long, high and wide it is beside the sedan, where the cabin begins and ends, and how far back its roof goes.
+	var size := Vector3.ONE
+	var cabin := [-1.0, -0.15, 0.75, 1.9]
+	var roof := 1.44
 	match kind:
-		"pod", "taxi":
-			var body: Array = Models.fin(YELLOW) if kind == "taxi" else paint
-			_loft(s, [[-2.0, 0.55, 0.35, 0.72, 0.62, 0.55, 0.78], [-1.15, 0.85, 0.22, 0.98, 0.78, 0.76, 1.02], [-0.2, 0.88, 0.22, 1.0, 0.86, 0.60, 1.62], [0.8, 0.88, 0.22, 1.0, 0.86, 0.60, 1.60],
-					[2.0, 0.60, 0.40, 0.78, 0.86, 0.60, 1.05]], [body, body, body, body], [body, glass, glass, body], [body, glass, body, glass])
-			if kind == "taxi":
-				s.box(Vector3(0.0, 1.8, 0.3), Vector3(1.0, 0.34, 0.36), Models.fin(Color("#fff6c8"), Models.LIT_SIGN))
-				for k in 7:
-					for sx: float in [-1.0, 1.0]:
-						s.box(Vector3(sx * 0.98, 0.52 + 0.14 * (k % 2), -0.95 + 0.3 * k), Vector3(0.06, 0.14, 0.3), dark)
-		"wedge":
-			long = 2.2
-			_loft(s, [[-2.3, 0.6, 0.3, 0.78, 0.42, 0.5, 0.46], [-0.9, 0.9, 0.2, 1.02, 0.66, 0.74, 0.82], [0.1, 0.9, 0.2, 1.02, 0.78, 0.5, 1.22], [1.0, 0.9, 0.2, 1.02, 0.86, 0.5, 1.16],
-					[2.2, 0.8, 0.4, 0.98, 0.9, 0.8, 0.96]], [paint, paint, paint, paint], [paint, glass, glass, paint], [paint, glass, dark, paint])
+		"suv":
+			size = Vector3(1.02, 1.1, 1.0)
+			cabin = [-1.15, -0.4, 1.35, 2.1]
+			roof = 1.56
+		"hatch":
+			size = Vector3(0.95, 1.05, 0.86)
+			cabin = [-1.3, -0.5, 1.35, 2.15]
+			roof = 1.54
 		"van":
-			long = 2.6
-			wide = 1.1
-			_loft(s, [[-2.7, 0.8, 0.4, 0.95, 0.9, 0.8, 1.2], [-1.7, 1.0, 0.25, 1.15, 1.1, 0.95, 2.1], [2.5, 1.0, 0.25, 1.15, 1.1, 1.0, 2.2], [2.8, 0.9, 0.4, 1.0, 1.1, 0.85, 1.9]],
-					[paint, paint, paint], [glass, paint, paint], [glass, paint, paint])
-			s.box(Vector3(0.0, 1.45, 0.6), Vector3(2.2, 0.3, 3.4), Models.fin(Color("#35d07f")))
-		"bus":
-			long = 5.4
-			wide = 1.25
-			var red := Models.fin(Color("#d3222a"))
-			var yellow := Models.fin(Color("#ffc21a"))
-			_loft(s, [[-6.0, 0.8, 0.5, 1.0, 1.1, 0.8, 1.4], [-4.9, 1.2, 0.3, 1.35, 1.2, 1.1, 2.7], [4.9, 1.2, 0.3, 1.35, 1.2, 1.1, 2.7], [6.0, 0.8, 0.5, 1.0, 1.1, 0.8, 1.9]],
-					[red, red, red], [glass, glass, glass], [glass, yellow, yellow])
-	s.box(Vector3(0.0, 0.44 if kind == "wedge" else 0.7, -long + 0.02 - (0.08 if kind == "wedge" else 0.0)), Vector3(wide * 1.1, 0.06, 0.2), Models.fin(Color.WHITE, Models.LIT_SIGN))
-	s.box(Vector3(0.0, 0.8, long + 0.02), Vector3(wide * 1.3, 0.07, 0.12), Models.fin(Color("#ff2f2f"), Models.LIT_SIGN))
+			size = Vector3(1.06, 1.25, 1.12)
+			cabin = [-2.0, -1.15, 2.1, 2.3]
+			roof = 1.95
+	var at := func(rows: Array) -> Array:
+		return rows.map(func(c: Array) -> Array: return [c[0] * size.z, c[1] * size.x, c[2] * size.y, c[3] * size.x, c[4] * size.y, c[5] * size.x, c[6] * size.y])
+	_loft(s, at.call([[-2.36, 0.70, 0.30, 0.80, 0.50, 0.64, 0.62], [-2.05, 0.84, 0.22, 0.92, 0.62, 0.74, 0.75], [-1.1, 0.90, 0.20, 0.95, 0.78, 0.80, 0.91],
+			[0.0, 0.91, 0.20, 0.96, 0.82, 0.84, 0.95], [1.4, 0.91, 0.20, 0.96, 0.86, 0.82, 0.99], [2.05, 0.86, 0.26, 0.93, 0.84, 0.78, 1.01], [2.36, 0.74, 0.38, 0.84, 0.70, 0.70, 0.93]]),
+			six, six, six)
+	var side: Array = paint if kind == "van" else glass
+	_loft(s, at.call([[cabin[0], 0.76, 0.88, 0.75, 0.90, 0.72, 0.92], [cabin[1], 0.82, 0.90, 0.67, roof - 0.12, 0.58, roof - 0.03],
+			[cabin[2], 0.82, 0.93, 0.67, roof - 0.10, 0.58, roof], [cabin[3], 0.76, 0.97, 0.75, 1.0, 0.70, 1.02]]),
+			[glass, side, glass], [paint, paint, paint], [glass, paint if kind in ["van", "taxi", "hatch"] else glass, glass if kind != "van" else paint])
+	if kind == "van":   # the driver's side windows; the rest is sheet metal
+		for sx: float in [-1.0, 1.0]:
+			s.quad(Vector3(sx * 0.885, 1.2, -1.2), Vector3(sx * 0.885, 1.2, -0.3), Vector3(sx * 0.80, 1.95, -0.3), Vector3(sx * 0.80, 1.95, -1.1), glass, Vector3(sx, 0.2, 0))
 	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			if road:
-				s.wheel(Vector3(sx * wide * 0.9, 0.34, sz * long * 0.66), 0.35, 0.22, 10, sx, dark, Models.fin(PALE))
-			else:
-				_fan(s, Vector3(sx * (wide + 0.62), 0.5, sz * long * 0.72), 0.72)
-				s.box(Vector3(sx * (wide + 0.1), 0.5, sz * long * 0.72), Vector3(0.5, 0.12, 0.3), dark)
+		if kind != "van":  # the pillar between the doors
+			s.quad(Vector3(sx * 0.835 * size.x, 0.92 * size.y, 0.18), Vector3(sx * 0.835 * size.x, 0.92 * size.y, 0.3), Vector3(sx * 0.69 * size.x, (roof - 0.11) * size.y, 0.3), Vector3(sx * 0.69 * size.x, (roof - 0.11) * size.y, 0.18), dark, Vector3(sx, 0.2, 0))
+		s.box(Vector3(sx * 0.62 * size.x, 0.66 * size.y, -2.2 * size.z), Vector3(0.36, 0.07, 0.24), Models.fin(Color.WHITE, Models.LIT_SIGN))
+		s.box(Vector3(sx * 0.92 * size.x, 0.98 * size.y, -0.82 * size.z), Vector3(0.22, 0.12, 0.12), dark)  # the mirror
+		for z: float in [-1.45 * size.z, 1.42 * size.z]:
+			s.wheel(Vector3(sx * 0.955 * size.x, 0.36, z), 0.43, 0.03, 12, sx, dark, dark)
+			s.wheel(Vector3(sx * 0.86 * size.x, 0.34, z), 0.35, 0.28, 12, sx, dark, Models.fin(Color("#a9b0b6")))
+			if jets:
+				_jet(s, Vector3(sx * 0.80 * size.x, 0.02, z), 0.17, 1.1)
+	s.box(Vector3(0.0, 0.82 * size.y, 2.31 * size.z), Vector3(1.5 * size.x, 0.06, 0.12), Models.fin(Color("#ff2f2f"), Models.LIT_SIGN))
+	if kind == "taxi":
+		s.box(Vector3(0.0, roof + 0.13, 0.3), Vector3(0.8, 0.26, 0.3), Models.fin(Color("#fff6c8"), Models.LIT_SIGN))
+		for k in 8:
+			for sx: float in [-1.0, 1.0]:
+				s.box(Vector3(sx * 0.95, 0.60 + 0.11 * (k % 2), -0.9 + 0.24 * k), Vector3(0.05, 0.11, 0.24), dark)

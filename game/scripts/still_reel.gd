@@ -351,7 +351,7 @@ static func _kind(mesh: String) -> String:
 		return "bike"
 	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling", "spray", "flash", "flood_pool"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
-	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_pod", "city_wedge", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
+	return "car" if mesh in ["car", "taxi", "van", "police", "teslo", "teslo_fly", "city_sedan", "city_suv", "city_hatch", "city_van", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
