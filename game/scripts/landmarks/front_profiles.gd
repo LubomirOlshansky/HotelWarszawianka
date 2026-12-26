@@ -128,18 +128,18 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_fp_storey(width, first + k * floor_h, floor_h, top, k, floors, cols, look, profile)
 	if profile.has("stairs") and floors > 0:
 		kit_face(float(profile.get("relief", 0.0)) + 0.03)
-		for stair: Array in profile["stairs"]:
-			kit_stair_strip(width * float(stair[0]), first + 0.3, first + floors * floor_h - 0.28,
-					float(stair[1]) * 0.5, look["accent"], PAL_GLASS_STEEL, floor_h, true)
+		for bay: Array in profile["stairs"]:
+			kit_stair_strip(width * float(bay[0]), first + 0.3, first + floors * floor_h - 0.28,
+					float(bay[1]) * 0.5, look["accent"], PAL_GLASS_STEEL, floor_h, true)
 		kit_face(0.0)
 	if profile.has("night"):
 		_night = prior_night[0]
 		_night_top = prior_night[1]
 		_night_use = prior_night[2]
 	if floors > 0:
-		for stair: Array in profile.get("stair_strips", []):
-			kit_stair_strip(width * float(stair[0]), first + 0.48, first + floors * floor_h - 0.35,
-					float(stair[1]), look["accent"], PAL_GLASS_STEEL, floor_h, true)
+		for bay: Array in profile.get("stair_strips", []):
+			kit_stair_strip(width * float(bay[0]), first + 0.48, first + floors * floor_h - 0.35,
+					float(bay[1]), look["accent"], PAL_GLASS_STEEL, floor_h, true)
 	_wall(_o, end, minf(first + floors * floor_h, top), top, _b, wall)
 	if profile.has("folds"):
 		_fp_folds(width, first, floor_h, floors, profile["folds"])

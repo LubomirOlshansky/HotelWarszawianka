@@ -1217,9 +1217,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: does not replace its LoD2 run at %s" % [key, at])
 	var estate_plot := _host_at(marks, Vector2(-1806, 535), {})
-	if estate_plot.get("key") != "sf_zlota_w_10759" or not estate_plot.has("gone") \
-			or not estate_plot.has("quiet") or estate_plot.has("look"):
-		problems.append("Złota west: the mapped estate plot must stay open and quiet")
+	if estate_plot.get("key") != "sf_zlota_w_10759" or not estate_plot.has("look"):
+		problems.append("Złota west: Chmielna Duo is not on its plot")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b12654"):
 		problems.append("bagienski: the old photo front is still registered")
 	var filtry_tower := Vector2(-1951.0, 1206.0)

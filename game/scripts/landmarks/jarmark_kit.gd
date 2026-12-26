@@ -565,7 +565,24 @@ static func roof_sign(b, at: Vector2, yaw: float, g: float, y: float, text: Stri
 	var c := Ctx.new(b, at, yaw + PI * 0.5, g)
 	var half := (float(b._jm_word_w(text, h)) + 0.5) * 0.5
 	c.box(-half, half, -0.08, 0.08, y, y + h * 1.45, back)
-	c.word(text, 0.0, -0.09, y + h * 0.12, h, WHITE)
+	# Flat lit pixels, one strip a row: solid letters cost six times the triangles.
+	var px := h / 7.0
+	var at_u := float(b._jm_word_w(text, h)) * 0.5
+	for ch in text:
+		var lit := {}
+		for q: Vector2i in b._pow_glyph(ch):
+			lit[q] = true
+		for q: Vector2i in lit:
+			if lit.has(q - Vector2i(1, 0)):
+				continue
+			var e := q
+			while lit.has(e + Vector2i(1, 0)):
+				e += Vector2i(1, 0)
+			var y0 := y + h * 0.12 + float(8 - q.y) * px   # PixelFont.BODY is 2
+			c.quad(c.p(at_u - float(e.x + 1) * px, -0.13, y0), c.p(at_u - float(q.x) * px, -0.13, y0),
+					c.p(at_u - float(q.x) * px, -0.13, y0 + px), c.p(at_u - float(e.x + 1) * px, -0.13, y0 + px),
+					WHITE, M_LAMP, Vector3(-c.v.x, 0.0, -c.v.y))
+		at_u -= (int(b._pow_glyph_w(ch)) + 1) * px
 	c.done()
 
 
@@ -589,15 +606,15 @@ static func container(b, at: Vector2, yaw := 0.0, g := NAN, kind := Cont.WINE) -
 	c.quad(c.p(-2.1, -1.22, 2.25), c.p(2.1, -1.22, 2.25), c.p(2.1, -1.95, 2.55), c.p(-2.1, -1.95, 2.55), col.lightened(0.1), M_STONE, Vector3.ZERO, true)
 	c.box(-2.1, 2.1, -1.8, -1.2, 0.95, 1.02, WOOD.lightened(0.1))
 	# The end the camera sees: a lit window with bottles' dark shelf; over it all a low gable.
-	c.rect_panel(3.02, 0.0, 0.0, 1.7, 1.05, 2.1, Color("#ffc98a"), M_LAMP)
-	c.rect_panel(3.04, 0.0, 0.0, 1.7, 1.4, 1.5, Color("#5a3a24"), M_STONE)
+	c.rect_panel(3.05, 0.0, 0.0, 1.7, 1.05, 2.1, Color("#ffc98a"), M_LAMP)
+	c.rect_panel(3.10, 0.0, 0.0, 1.7, 1.4, 1.5, Color("#5a3a24"), M_STONE)
 	c.gable(3.0, 1.2, 2.72, 0.7, col, Color("#3a3c42"), CLEAR, 0.1, 0.15)
 	# The bulbs round the roof edge.
 	c.noroof(true)
 	var n := 0
-	for k in 13:
+	for k in 7:
 		for sd: float in [-1.0, 1.0]:
-			c.lbulb(-3.0 + 0.5 * float(k), sd * 1.2, 2.66, 0.07, MULTI[n % 4])
+			c.lbulb(-3.0 + float(k), sd * 1.2, 2.66, 0.07, MULTI[n % 4])
 			n += 1
 	for k in 4:
 		for sd: float in [-1.0, 1.0]:
@@ -835,7 +852,7 @@ static func carnival(b, at: Vector2, yaw := 0.0, g := NAN) -> void:
 		pts.append(Vector2(cos(a) * 1.35, 1.0 + sin(a) * 0.45))
 	c.panel(0.0, -1.52, -PI * 0.5, pts, Color("#71bf25"), M_LAMP)
 	# A lit counter in the end the camera sees, the name over it.
-	c.rect_panel(2.07, 0.0, 0.0, 2.2, 0.8, 1.8, Color("#ffd98a"), M_LAMP)
+	c.rect_panel(2.10, 0.0, 0.0, 2.2, 0.8, 1.8, Color("#ffd98a"), M_LAMP)
 	c.done()
 	roof_sign(b, at, yaw, c.g, 2.5, "GRY", Color("#3f7a1c"), 0.8)
 
@@ -1001,8 +1018,8 @@ static func booth(b, at: Vector2, yaw := 0.0, g := NAN, kind := 0) -> void:
 	c.rect_panel(0.0, -0.61, -PI * 0.5, 1.0, 0.9, 2.0, Color("#ff7ab0") if kind == 0 else Color("#ffd0e4"), M_LAMP)
 	c.rect_panel(0.0, -0.62, -PI * 0.5, 0.5, 0.5, 0.8, Color("#ffe9a0"), M_LAMP)
 	# The end the camera sees: a white curtain with a dark gap, and the name on the roof.
-	c.rect_panel(0.76, -0.2, 0.0, 0.6, 0.6, 2.05, WHITE, M_STONE)
-	c.rect_panel(0.76, 0.25, 0.0, 0.3, 0.6, 2.05, Color("#26282e"), M_STONE)
+	c.rect_panel(0.79, -0.2, 0.0, 0.6, 0.6, 2.05, WHITE, M_STONE)
+	c.rect_panel(0.79, 0.25, 0.0, 0.3, 0.6, 2.05, Color("#26282e"), M_STONE)
 	c.done()
 	roof_sign(b, at, yaw, c.g, 2.35, "FOTO" if kind == 0 else "HALO", Color("#7a1d48"), 0.55)
 
@@ -1013,7 +1030,7 @@ static func booth(b, at: Vector2, yaw := 0.0, g := NAN, kind := 0) -> void:
 enum Cabin { WC, STAFF, MEDICAL, SECURITY, OFFICE, INFO }
 
 
-static func cabin(b, at: Vector2, yaw := 0.0, g := NAN, size := Vector2(1.5, 1.2), kind := Cabin.WC) -> void:
+static func cabin(b, at: Vector2, yaw := 0.0, g := NAN, size := Vector2(1.15, 1.2), kind := Cabin.WC) -> void:
 	var c := Ctx.new(b, at, yaw, g)
 	var hu := size.x
 	var hv := size.y
@@ -1025,15 +1042,15 @@ static func cabin(b, at: Vector2, yaw := 0.0, g := NAN, size := Vector2(1.5, 1.2
 		c.quad(c.p(-hu - 0.1, -hv, 2.4), c.p(hu + 0.1, -hv, 2.4), c.p(hu + 0.1, -hv - 0.8, 2.65), c.p(-hu - 0.1, -hv - 0.8, 2.65), Color("#2a58b0"), M_STONE, Vector3.ZERO, true)
 		c.round_panel(hu * 0.7, fy - 0.002, -PI * 0.5, 0.18, 2.1, 8, Color("#2a58b0"), M_LAMP)
 		c.gable(hu, hv, 2.5, 0.8, Color("#ececf0"), Color("#2a58b0"), CLEAR, 0.12, 0.2)
-		c.rect_panel(hu + 0.01, 0.0, 0.0, hv * 1.5, 1.0, 2.0, Color("#ffd9a0"), M_LAMP)
+		c.rect_panel(hu + 0.04, 0.0, 0.0, hv * 1.5, 1.0, 2.0, Color("#ffd9a0"), M_LAMP)
 		c.done()
 		roof_sign(b, at, yaw, c.g, 3.2, "INFO", Color("#1e3f86"), 0.7)
 		return
 	c.box(-hu, hu, -hv, hv, 0.0, 2.5, Color("#ececf0"))
 	# A gable like the chalets' and a door and a lit window in the end the camera sees.
 	c.gable(hu, hv, 2.5, 0.8, Color("#ececf0"), Color("#3a3c42"), CLEAR, 0.12, 0.2)
-	c.rect_panel(hu + 0.01, -0.45, 0.0, 0.8, 0.0, 2.0, Color("#6a6a72"), M_STONE)
-	c.rect_panel(hu + 0.01, 0.5, 0.0, 0.7, 1.1, 1.9, Color("#ffd9a0"), M_LAMP)
+	c.rect_panel(hu + 0.04, -0.45, 0.0, 0.8, 0.0, 2.0, Color("#6a6a72"), M_STONE)
+	c.rect_panel(hu + 0.04, 0.5, 0.0, 0.7, 1.1, 1.9, Color("#ffd9a0"), M_LAMP)
 	match kind:
 		Cabin.WC:
 			c.rect_panel(-hu * 0.5, fy, -PI * 0.5, 0.8, 0.0, 2.0, Color("#6a6a72"), M_STONE)

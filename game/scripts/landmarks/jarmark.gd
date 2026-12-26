@@ -493,7 +493,7 @@ func _jm_kit_objects() -> void:
 				elif an == "g":
 					args.append(g)
 				elif not put_arg and int(d["type"]) == TYPE_VECTOR2 and bld == "cabin":
-					args.append(Vector2(1.5, 1.2))
+					args.append(Vector2(1.15, 1.2))
 				elif not put_arg and int(d["type"]) == TYPE_INT:
 					args.append(e[4])
 					put_arg = true
@@ -1136,11 +1136,17 @@ func _jm_stage(at: Vector2) -> void:
 	_lbox(0.0, 0.0, hu + 0.2, hv + 0.2, g + 5.0, g + 5.5, JM_WHITE, M_STONE, Color("#dcdad4"))
 	# A red and white striped tent roof: from above the flat white slab read as a nameless box
 	# (F, 2026-12-26). The name stands on it for the camera too, besides the gold one on the front.
-	for k in 8:
-		var u0 := -hu - 0.2 + (2.0 * hu + 0.4) * float(k) / 8.0
-		var u1 := u0 + (2.0 * hu + 0.4) / 8.0
-		var stripe := JM_RED if k % 2 == 0 else JM_WHITE
-		_gable(u1, u0, 0.0, hv + 0.35, g + 5.5, 1.5, stripe, stripe.darkened(0.12), true)
+	_gable(hu + 0.2, -hu - 0.2, 0.0, hv + 0.35, g + 5.5, 1.5, JM_WHITE, JM_WHITE.darkened(0.08), true)
+	var step := (2.0 * hu + 0.4) / 9.0
+	for k in 4:
+		var u0 := -hu - 0.2 + step * (2.0 * float(k) + 1.0)
+		for side: float in [-1.0, 1.0]:
+			var pts: Array[Vector3] = []
+			for q: Vector3 in [Vector3(u0, side, 5.55), Vector3(u0 + step, side, 5.55), Vector3(u0 + step, 0.0, 7.05), Vector3(u0, 0.0, 7.05)]:
+				var at_w := _w(q.x, q.y * (hv + 0.33))
+				pts.append(Vector3(at_w.x, g + q.z, at_w.y))
+			_mode = M_STONE
+			_quad(pts[0], pts[1], pts[2], pts[3], Vector3(_b.x * side, 2.0, _b.y * side).normalized(), JM_RED)
 	_no_roof = true
 	_jm_bar(-hu, -hv - 0.25, g + 4.8, hu, -hv - 0.25, g + 4.8, 0.22, JM_LED, M_LAMP)
 	for su: float in [-hu, hu]:
