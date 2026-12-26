@@ -9779,6 +9779,8 @@ func _build_areas(st) -> void:
 			if _cancelled():
 				return  # _build_parts' _flat_cancelled puts the state back
 			var k: String = a["k"]
+			if k == "water" and _mariensztat_basin_ring(a["p"]):
+				continue
 			if k != "plaza" and k != "water" and _area_skipped(a):
 				continue
 			var group := "plaza" if k == "plaza" else ("water" if k == "water" else "green")
@@ -12001,6 +12003,8 @@ func _find_shore_lines() -> Array:
 	var kinds: Array[int] = []
 	var quays: Array[bool] = []
 	for sh in data.get("shore", []):
+		if _mariensztat_basin_ring(sh["p"]):
+			continue
 		runs.append(_pts(sh["p"]))
 		kinds.append(int(sh.get("n", 0)))
 		quays.append(int(sh.get("q", 0)) == 1)
@@ -12013,6 +12017,11 @@ func _find_shore_lines() -> Array:
 	for i in runs.size():
 		lines.append([runs[i], _water_side(runs[i]), kinds[i], _poly_box(runs[i]).grow(2.0), quays[i]])
 	return lines
+
+
+## The hand-built Mariensztat fountain takes the mapped water area and its shore loop.
+func _mariensztat_basin_ring(flat: Array) -> bool:
+	return flat.size() >= 6 and Vector2(flat[0], flat[1]).is_equal_approx(Vector2(-466.1, -1376.3))
 
 
 ## The built runs' granite edge goes into the ground's mesh `st` (see above).
@@ -17454,7 +17463,13 @@ func _build_props() -> void:
 	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
 	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins, &"prop", 3)
-	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true, [], [], &"prop", 2)
+	# The furnished racks at the north end of Garbarska replace this mapped rack.
+	var racks: Array = []
+	var bikes: Array = data.get("bikes", [])
+	for i in range(0, bikes.size() - 2, 3):
+		if not Vector2(bikes[i], bikes[i + 1]).is_equal_approx(Vector2(-443.9, -1392.0)):
+			racks.append_array([bikes[i], bikes[i + 1], bikes[i + 2]])
+	_props(_shared["rack"], metal, racks, 0.0, none, true, [], [], &"prop", 2)
 	var tints: Array[Color] = []
 	var list: Array = data.get("columns", [])
 	for i in range(0, list.size() - 2, 3):

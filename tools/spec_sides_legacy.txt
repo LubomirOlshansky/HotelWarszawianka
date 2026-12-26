@@ -267,7 +267,6 @@ m8.md
 m9.md
 mansjonaria.md
 marcin.md
-mariensztat.md
 marszalkowska94.md
 medyczna.md
 memorial_wolnego_slowa.md

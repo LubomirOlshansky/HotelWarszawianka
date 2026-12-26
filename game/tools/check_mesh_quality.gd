@@ -343,12 +343,12 @@ const BUDGET := {
 	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
-	"mariensztat_rynek": 10450,  # 12 rows, measured 9918
-	"mariensztat_ulica": 13400,  # 19 rows, measured 12720
-	"mariensztat_dobra": 6525,  # 8 rows, measured 6210
-	"bednarska_gora": 9800,  # 10 rows, measured 9266
-	"bednarska_dol": 9350,  # 15 rows, measured 8906
-	"furmanska": 6600,  # 8 rows, measured 6262
+	"mariensztat_rynek": 12400,  # 12 rows, measured 11836
+	"mariensztat_ulica": 15600,  # 19 rows, measured 14978
+	"mariensztat_dobra": 9000,  # 8 rows, measured 8549
+	"bednarska_gora": 13000,  # 10 rows, measured 12499
+	"bednarska_dol": 12200,  # 15 rows, measured 11657
+	"furmanska": 11900,  # 8 rows, measured 11426
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
 	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
@@ -399,7 +399,7 @@ const BUDGET := {
 	"prosta28": 1480,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex (1400); 2026-12-22: the glass gate block on Prosta (spec prosta28_piece.md): 1347 measured, 1089 before
 	"prosta32": 3300,  # 2026-11-06: the diamond lattice, ~480 members of six triangles
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
-	"mariensztat": 660,
+	"mariensztat": 8000,
 	"mennica": 3000,
 	"mirowska": 4800,  # rebuilt 2026-12-24 with gwardii and the four rows below, docs/landmarks/specs/mirowska.md, mirow_market.md, mirow_slabs.md
 	"mirow_market": 4050, "mirow_stalls": 2850, "marszalkowska_111a": 6400, "graniczna_4": 6400, "jpii_32": 1250,

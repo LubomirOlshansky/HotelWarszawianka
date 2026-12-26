@@ -121,10 +121,11 @@ static func add_carousel(st: SurfaceTool, xf: Transform3D, colour: Color) -> voi
 
 ## A 6.5 x 5.5 m rubber-floor patch with a two-seat swing frame, a slide on a 1.6 m deck in
 ## `colour`, a timber-edged sandbox and a spring-rider animal. ~430 tris.
-static func add_playground(st: SurfaceTool, xf: Transform3D, colour: Color) -> void:
+static func add_playground(st: SurfaceTool, xf: Transform3D, colour: Color, floor_patch := true) -> void:
 	var steel := Color("#7d8791")
 	var timber := Color("#8a5a34")
-	_xbox(st, xf, Vector3(0, 0.02, 0), Vector3(6.5, 0.04, 5.5), Color("#a5533f"))
+	if floor_patch:
+		_xbox(st, xf, Vector3(0, 0.02, 0), Vector3(6.5, 0.04, 5.5), Color("#a5533f"))
 	# Swing frame along x at z = 1.8: four posts in two splayed-free pairs, a top bar, two swings.
 	for x: float in [-3.0, -0.8]:
 		for z: float in [1.5, 2.1]:
@@ -151,7 +152,7 @@ static func add_playground(st: SurfaceTool, xf: Transform3D, colour: Color) -> v
 	# The sandbox.
 	var scx := -1.7
 	var scz := -1.3
-	_xbox(st, xf, Vector3(scx, 0.07, scz), Vector3(2.0, 0.06, 1.6), Color("#e3cf9a"))
+	_xbox(st, xf, Vector3(scx, 0.07, scz), Vector3(1.904, 0.06, 1.504), Color("#e3cf9a"))
 	for z: float in [-0.8, 0.8]:
 		_xbox(st, xf, Vector3(scx, 0.14, scz + z), Vector3(2.1, 0.2, 0.1), timber)
 	for x: float in [-1.0, 1.0]:

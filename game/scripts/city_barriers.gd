@@ -120,6 +120,11 @@ const SITE_WALLS := [
 	# Targowa 74's garden front on al. Solidarności: the three mapped fence lines along it are the site's own
 	# railing and collider (praga2.gd _t74_garden_fence), so they were built twice (R20-M3, 2026-12-20).
 	[Vector2(847.7, -2390.1), ""], [Vector2(840.96, -2385.68), ""], [Vector2(805.06, -2360.77), ""],
+	# Rynek Mariensztacki: the basin rim, east parapet, three tree beds and four seats.
+	# The Mariensztat landmark and place draw their replacements and supply the solids.
+	[Vector2(-466.1, -1376.3), ""], [Vector2(-466.6, -1389.6), ""],
+	[Vector2(-478.9, -1367.9), ""], [Vector2(-501.7, -1342.1), ""], [Vector2(-490.6, -1342.4), ""],
+	[Vector2(-498.9, -1350.0), ""], [Vector2(-495.0, -1363.1), ""], [Vector2(-510.4, -1385.7), ""], [Vector2(-487.5, -1388.3), ""],
 ]
 
 ## A fence OSM maps along a bridge (its railing) is the deck's own parapet, which the bridge

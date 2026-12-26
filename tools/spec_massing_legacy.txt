@@ -75,7 +75,6 @@ lipowa1a.md
 lucka.md
 mansjonaria.md
 marcin.md
-mariensztat.md
 mf.md
 mickiewicz.md
 miloserdzie.md

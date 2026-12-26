@@ -6824,50 +6824,6 @@ func _bristol_belvedere() -> void:
 	_prism(_circle(c, 0.13, 6), top + 1.04, top + 2.05, PAL_GOLD, PAL_GOLD, M_STONE, M_STONE)
 	_flood = flood
 
-## Rynek Mariensztacki (BACKLOG M2): the 1949 estate's square. Its six houses on the south side
-## (Mariensztat 19 to 25) each carry a relief panel on the street face (a framed terracotta
-## field, a pale sun and two standing figures), the "socialist-realist" touch the estate is
-## known for; the square's fountain ring stays the map's. A placeholder composition: the real
-## panels' subjects and positions wait for the Mac's photos (QUESTIONS). The card is here.
-## The panels' centres and the face's z (from each house's outline), the face looks north.
-const MARIENSZTAT_PANELS := [
-	Vector2(-522.2, -1334.4), Vector2(-506.9, -1333.9), Vector2(-494.8, -1334.05),
-	Vector2(-482.8, -1334.15), Vector2(-470.9, -1334.3), Vector2(-457.3, -1334.55),
-]
-const MZ_FIELD := Color("#b0634a")
-const MZ_FRAME := Color("#efe6d2")
-
-
-func _find_mariensztat() -> void:
-	var zones: Array = []
-	_a = Vector2(-1.0, 0.0)
-	_b = Vector2(0.0, -1.0)
-	for p: Vector2 in MARIENSZTAT_PANELS:
-		_o = p
-		zones.append(_rect(0.0, 0.5, 2.4, 1.0))
-	_add_site("mariensztat", zones)
-
-
-func _build_mariensztat(_site: Dictionary) -> void:
-	_a = Vector2(-1.0, 0.0)
-	_b = Vector2(0.0, -1.0)
-	_mode = M_STONE
-	for p: Vector2 in MARIENSZTAT_PANELS:
-		_o = p
-		_g = map.terrain_height(p.x, p.y)
-		var g := _g
-		_lbox(0.0, 0.0, 2.3, 0.1, g - 0.3, g + 0.9, MZ_FRAME.darkened(0.25), M_STONE, MZ_FRAME.darkened(0.2))
-		for s: float in [-1.0, 1.0]:  # a pilaster each side, from the plinth up to the panel
-			_lbox(s * 1.95, 0.0, 0.1, 0.08, g + 0.9, g + 5.5, MZ_FRAME, M_STONE, MZ_FRAME)
-		_lbox(0.0, 0.05, 2.0, 0.1, g + 5.5, g + 9.0, MZ_FRAME, M_STONE, MZ_FRAME)
-		_lbox(0.0, 0.08, 1.7, 0.1, g + 5.8, g + 8.7, MZ_FIELD, M_STONE, MZ_FIELD)
-		for s: float in [-1.0, 1.0]:  # a standing figure either side of the sun
-			_lbox(s * 1.1, 0.12, 0.28, 0.12, g + 5.8, g + 7.3, MZ_FRAME, M_STONE, MZ_FRAME)
-			_lbox(s * 1.1, 0.12, 0.18, 0.12, g + 7.3, g + 7.8, MZ_FRAME, M_STONE, MZ_FRAME)
-		var c := _w(0.0, 0.23)
-		_disc(Vector3(c.x, g + 7.8, c.y), Vector3(_b.x, 0.0, _b.y), 0.7, 8, MZ_FRAME)
-
-
 ## Bolesław Prus's statue (Anna Kamieńska-Łapińska, 1977) on Twardowski Square: 3.6 m of bronze,
 ## an old man standing slightly bent in a long coat, hands and cane behind his back, on a low
 ## granite base. K6; the facing (towards the street) is an estimate. Spec prus.md.

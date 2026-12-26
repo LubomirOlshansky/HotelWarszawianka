@@ -976,8 +976,8 @@ const INFO := {
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
 	"mariensztat": ["Rynek Mariensztacki",
-			"Osiedle odbudowane w 1949 roku; bohater filmu „Przygoda na Mariensztacie” z 1954 roku.",
-			"The estate rebuilt in 1949, and the star of the 1954 film \"Przygoda na Mariensztacie\"."],
+			"Fontanna z dwojgiem chłopców, kamienna balustrada i rzeźba Przekupki zdobią rynek osiedla odbudowanego w 1949 roku.",
+			"The market square of the estate rebuilt in 1949 has a fountain with two boys, a stone balustrade and the Przekupka statue."],
 	"zbawiciela": ["Kościół Najświętszego Zbawiciela",
 			"Bazylika z 1911 roku w duchu polskiego renesansu i baroku, z dwiema smukłymi wieżami; od niej wziął nazwę plac.",
 			"The 1911 basilica in the Polish Renaissance and Baroque manner, with two slender towers; the square is named after it."],
@@ -2401,6 +2401,7 @@ const PARTS: Array[String] = [
 	"mokotowska",
 	"the_nest",
 	"old_town",
+	"mariensztat_square",
 	"sad_najwyzszy",
 	"plac",
 	"powisle",
@@ -2418,6 +2419,7 @@ const PARTS: Array[String] = [
 	"railway",
 	"river",
 	"rynek_houses",
+	"mariensztat_parts",
 	"ujazdowski",
 	"row230",
 	"row_231",
@@ -3690,7 +3692,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
 			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
 			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
-				_run(&"_build_rynek_houses", [s])
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":

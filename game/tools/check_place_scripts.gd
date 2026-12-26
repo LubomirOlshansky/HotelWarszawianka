@@ -87,6 +87,9 @@ const KNOWN := {
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"norblin_lane": {"zfight": 56, "float": 284, "low": 8},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
 	"florian_square": {"zfight": 184},  # 2026-12-23: the shared person's own boxes (16 people and the wedding), as at the other places with people
+	# Seven seasonal snow caps rest on furniture in the year-round mesh. Six bracket and lantern
+	# parts are mounted on building 819, which the flat stub does not draw.
+	"mariensztat_life": {"float": 13},
 	"rynek_square": {"float": 3},  # 2026-12-23: a hat, the hair under it and a sleeve of one shopper, cut off from their body by the 48 m tile edge of this check
 	# 2026-12-24: white pitch lines that cross each other in one plane; the benches and chairs over the raised courts
 	"legia_courts": {"zfight": 104, "float": 20},

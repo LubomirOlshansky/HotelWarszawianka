@@ -84,7 +84,11 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 func build() -> void:
 	var cells := {}
 	var all := load_items()
-	all.append_array(Monuments.load_items())
+	for item: Array in Monuments.load_items():
+		# The Mariensztat landmark supplies Przekupka and its plinth.
+		if item[0] == "statue" and item[5] == "Przekupka" and Vector2(item[1], item[2]).distance_to(Vector2(-529.32, -1342.15)) < 2.0:
+			continue
+		all.append(item)
 	for item: Array in all:
 		var key := Vector2i(int(floorf(float(item[1]) / CELL)), int(floorf(float(item[2]) / CELL)))
 		if not cells.has(key):
