@@ -10,6 +10,10 @@
 - fixed: Lena said nothing about a spin or a wall that came while she was speaking
 - fixed: a fast player was past Hrabia five seconds into the run he leads; he hurries now
 - fixed: tools/playtest.py could not steer and give gas together in the stadium
+- fixed: after leaving the stadium the city car drove off by itself when a pedal was down on the way in (hud.gd `away` lets go now, for every venue that sets it)
+- fixed: reversing in the stadium counted as a spin; Lena's box filled the screen in its first frame and covered Hrabia's car; toasts from the way there came up after leaving
+- found: the ✕ inside the stadium leaves on one tap, also in the middle of the final, and there is no pause in there
+- found: the drive panel's English title of the drift quest is Polish and cut off ("BOKIEM NA NARODO…")
 
 ## Evidence
 Whole finals by the test driver (check_drift_event T7): a good driver wins 3 of 3; a clumsy one (0.25 s late, shaky) wins 1 of 3, and 3 of 3 against the eased Hrabia after lost finals. The qualifying cut is 1500: a late driver's laps pay 3254 to 5094, a clumsy one's 530 to 2065.

@@ -305,6 +305,14 @@ func _points() -> void:
 		p.far = 59.0 + i
 		p.tick(b, line, DT)
 	_ok(b.grassy and p.pile == 0.0 and p.slid == 0.0, "P7 a slide on the grass (%s) pays %.1f" % [b.grassy, p.pile])
+	b = Body.new()
+	b.place(line.at(60.0), line.yaw_at(60.0), -4.0)
+	p = Points.new()
+	for i in 60:
+		b.brake = 1.0
+		b.step(DT, ground)
+		p.tick(b, line, DT)
+	_ok(b.u < -1.0 and p.spins == 0, "P6 reversing is no spin (%.1f m/s, %d spins)" % [b.u, p.spins])
 
 
 # --- S ---------------------------------------------------------------------------------------------

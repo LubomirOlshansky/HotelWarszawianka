@@ -81,7 +81,7 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 	_side_t += dt
 	if body.hit > WALL_V:
 		_touch()
-	if deg > SPIN and v > 1.0 and not _lost:
+	if deg > SPIN and v > 1.0 and not _lost and (_run > 0.0 or pile >= 1.0):  # out of a slide: a car in reverse is no spin
 		_drop("spin")
 	var sliding: bool = deg >= FROM and deg <= SPIN and v >= SLOW and not _lost and not body.grassy
 	if sliding:

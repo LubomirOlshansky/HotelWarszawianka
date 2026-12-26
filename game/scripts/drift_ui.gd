@@ -95,6 +95,7 @@ func build(points: float) -> void:
 	_tip = _label(self, "body", UiKit.T_BODY)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip.clip_text = true  # `_process` gives it the height of its lines
 	_tip.add_theme_stylebox_override("normal", UiKit.glass(pt))
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", UiKit.card(pt))
@@ -162,6 +163,12 @@ func say(who: String, text: String, seconds := 5.0) -> void:
 	_tip.text = (who + ": " if who != "" else "") + text
 	_tip_t = seconds
 	_spoken = who != ""
+
+
+## Nothing said, nothing flashing (leaving: the next visit began with the last one's words).
+func quiet() -> void:
+	_flash_t = 0.0
+	_tip_t = 0.0
 
 
 ## The tip box is up (drift_event.gd waits for one line before the next).
@@ -233,10 +240,11 @@ func _process(dt: float) -> void:
 	_tip.visible = _tip_t > 0.0
 	if _tip.visible:
 		_tip.modulate.a = clampf(_tip_t, 0.0, 1.0)
-		_tip.size = Vector2(minf(size.x * 0.6, UiKit.px(520.0, pt)), 0.0)
-		_tip.reset_size()
-		_tip.size.x = minf(size.x * 0.6, UiKit.px(520.0, pt))
-		_tip.position = Vector2(size.x * 0.5 - _tip.size.x * 0.5, size.y * 0.36)
+		# At the side, off the road and Hrabia's car in the middle; about a card it is wide, under the card.
+		var wide := minf(size.x * 0.6, UiKit.px(520.0, pt)) if _card.visible else size.x * 0.3
+		_tip.custom_minimum_size.x = wide
+		_tip.size = Vector2(wide, _tip_height(wide))
+		_tip.position = Vector2(size.x * 0.5 - wide * 0.5 if _card.visible else _strip.position.x, size.y * 0.2)
 	if _card.visible:
 		_card.reset_size()
 		_card.position = (size - _card.size) * 0.5
@@ -255,6 +263,14 @@ func _process(dt: float) -> void:
 			fy = minf(fy, _card.position.y - _flash.size.y - UiKit.px(8.0, pt))
 		_flash.position = Vector2(size.x * 0.5 - _flash.size.x * 0.5, fy)
 	queue_redraw()
+
+
+## The tip's height at this width by its font: the label's own is a frame late, and its first frame filled the screen.
+func _tip_height(wide: float) -> float:
+	var box := _tip.get_theme_stylebox("normal")
+	var text := _tip.get_theme_font("font").get_multiline_string_size(_tip.text, HORIZONTAL_ALIGNMENT_CENTER,
+			wide - box.get_minimum_size().x, _tip.get_theme_font_size("font_size"))
+	return text.y + box.get_minimum_size().y
 
 
 ## For tools/check_hud.gd: the rects the numbers must keep off.

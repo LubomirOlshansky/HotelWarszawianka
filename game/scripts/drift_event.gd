@@ -477,9 +477,9 @@ func _warm_frame(dt: float, said: Array[String]) -> void:
 		tip = _owed
 	elif deg > TOO_DEEP and v > DriftPoints.SLOW:
 		tip = "warm_deep"
-	elif swung:
+	elif swung and sliding:
 		tip = "transition"
-	elif _warm_t >= WARM_HOLD:
+	elif _warm_t >= WARM_HOLD and sliding:  # it was said to a car that stood after a spin
 		tip = "warm_flick"
 	elif _shallow_t > SHALLOW_S:
 		tip = "warm_shallow"
@@ -577,7 +577,7 @@ func _run_card(total: int, fresh: bool) -> void:
 			else:
 				_ui.show_card("%s\n%s · %s\n%s %s · %s %s" % [_w("short"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line),
 						_w("best"), DriftUi.num(quali_best)], [["retry", "retry"], ["leave", "leave"]])
-				_queue_say("retry")
+				_queue_say("retry" if drive.points.spins + drive.points.hits == 0 else "retry_rough")
 				hud.cue("fail")
 			_log("qualifying: run %d, %d (cut %d, best %d)" % [quali_runs, total, q_line, quali_best])
 		Stage.FINAL:
@@ -774,6 +774,10 @@ func _ended() -> void:
 ## The warm-up has no points, and the final's are paid by its own rules.
 func _counts() -> bool:
 	return stage in [Stage.NONE, Stage.QUALI]
+
+
+func _cheers(total: int) -> bool:
+	return stage in [Stage.NONE, Stage.PODIUM] or (stage == Stage.QUALI and total >= q_line)
 
 
 func _best_run() -> int:

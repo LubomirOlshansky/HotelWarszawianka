@@ -744,7 +744,13 @@ var touch_off := false
 # --- end desktop: --no-touch -----------------------------------------------------------------
 ## A venue off the map has the screen (venues.gd; the drift stadium sets it, the PR review): the
 ## hidden HUD takes no touch (no minimap, map, nitro, steering, pinch or landmark tap under it).
-var away := false
+## It lets go of what was held on the way in: `_input` is deaf while `away`, so a finger lifted in there left the gas
+## down and the car drove off by itself outside.
+var away := false:
+	set(on):
+		if on and not away:
+			release_all()
+		away = on
 ## Loop 3h slice 4 (docs/DEMO.md 6.2, 0:05): the ghost finger. first10.gd turns it on after 4 s
 ## without a touch or a key; it is drawn on the pad (no node of its own: +0 draw calls when off)
 ## and goes at the first steer or gas (`_drive_input`). `input_ms`: when the last driving input came

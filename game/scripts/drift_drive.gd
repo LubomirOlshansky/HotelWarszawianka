@@ -157,6 +157,7 @@ func leave() -> void:
 		_smoke.clear()
 	if pad != null:
 		pad.visible = false
+		pad.quiet()
 		pad.let_go()
 
 
@@ -250,19 +251,19 @@ func _say(said: String) -> void:
 	match what:
 		"bank":
 			if n >= 100:
-				pad.flash("bank", "+" + DriftUi.num(n), UiKit.GO)
+				pad.flash("bank", "+" + DriftUi.num(n) if pad.scored else "", UiKit.GO)
 				stadium.hud.cue("checkpoint")
 				Access.buzz(20, 0.5)
 				if n >= 800:
 					stadium._wave()
 		"lost", "spin":
-			pad.flash("spin", DriftUi.num(n) if n < 0 else "", UiKit.ALERT)
+			pad.flash("spin", DriftUi.num(n) if n < 0 and pad.scored else "", UiKit.ALERT)
 			stadium.hud.cue("fail")
 			Access.buzz(60, 1.0)
 		"hit":
 			_shake = 1.0
 			if _hit_gap <= 0.0:
-				pad.flash("wall", DriftUi.num(-n) if n > 0 else "", UiKit.ALERT)
+				pad.flash("wall", DriftUi.num(-n) if n > 0 and pad.scored else "", UiKit.ALERT)
 				Access.buzz(50, 0.9)
 			_hit_gap = 0.6
 		"swing":
@@ -275,6 +276,8 @@ func _say(said: String) -> void:
 			if what == "zona":
 				stadium._fire_flames()
 				stadium._wave()
+		"parked":
+			pad.flash("parked", "", UiKit.ALERT)
 		"away":
 			pad.flash("off_track", "", UiKit.ALERT)
 		"contact":

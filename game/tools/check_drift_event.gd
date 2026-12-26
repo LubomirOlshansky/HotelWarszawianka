@@ -47,13 +47,13 @@ const FINALS := 3
 const CUTS := 5
 
 ## The tags drift_event.gd asks dialogue.json "bokiem" for.
-const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "bank", "transition", "zone", "spin",
+const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "retry_rough", "bank", "transition", "zone", "spin",
 		"warm_kick", "warm_shallow", "warm_deep", "warm_flick", "warm_hand", "warm_wall", "warm_done", "quali_pass", "chase", "draw", "podium", "bjorn", "kaska",
 		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won"]
 ## The 13 lines of 0b.5 (the second tip as critique change 11 has it; its retry line about the wall dropped).
 const OB_TAGS := ["call", "car", "gate", "tip", "bank", "transition", "zone", "spin", "bjorn", "hrabia_lost", "out", "retry"]
 const WORDS := ["warmup", "quali", "final", "start", "to_final", "rematch", "again", "next", "take", "q_line", "you", "hrabia",
-		"close", "contact", "gap", "off_track", "gift", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
+		"close", "contact", "gap", "off_track", "gift", "parked", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
 		"quest_name", "tail", "blurb"]
 
 
@@ -167,7 +167,7 @@ func _drive(run: int, lap: int, how: Callable, seconds := 60.0, best := 3000.0, 
 		d.step(DT, b, p)
 		t += DT
 		out["near"] = minf(out["near"], d.apart)
-		if t > 3.0:
+		if t > 3.0 and not d.done:
 			out["front"] = minf(out["front"], d.ahead)
 			out["rate"] = minf(out["rate"], d.rate)
 		(out["said"] as PackedStringArray).append_array(d.said)

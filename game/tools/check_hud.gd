@@ -570,9 +570,14 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 		ui.bar_on = final
 		ui.bar_you = 12000
 		ui.bar_him = 11000
+		ui.say("Lena", "\"It's holding! Now steer the other way and the tail swings across, right through the middle.\"")
 		await process_frame
+		var tip: Rect2 = ui._tip.get_global_rect()
+		if tip.size.y > ui.size.y * 0.45 or tip.end.x > ui.size.x * 0.42:
+			problems.append("%s drift: Lena's box %s is over the road in its first frame" % [tag, _pts(tip, pt)])
 		await process_frame
 		var keep: Dictionary = ui.layout_rects()
+		keep["tip"] = ui._tip.get_global_rect()
 		var where := "%s drift %s" % [tag, "final" if final else "qualifying"]
 		var numbers: Array[Rect2] = ui.number_rects()
 		if numbers.is_empty():
@@ -581,10 +586,16 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 			for pr: Rect2 in numbers:
 				if pr.intersection(keep[k]).get_area() > pt * pt:
 					problems.append("%s: the points %s cover %s %s" % [where, _pts(pr, pt), k, _pts(keep[k], pt)])
-			if not k.begins_with("bar"):
+			if not k.begins_with("bar") and k != "tip":
 				for b: String in ["bar", "bar_line"]:
 					if keep.has(b) and (keep[b] as Rect2).intersection(keep[k]).get_area() > pt * pt:
 						problems.append("%s: the %s covers %s" % [where, b, k])
+	# In with a foot on the gas: the lift is not heard in there, so the way in lets go.
+	hud.gas = true
+	hud.away = true
+	if hud.gas:
+		problems.append("%s: the gas is still down in a venue (the car drives off alone afterwards)" % tag)
+	hud.away = false
 	layer.queue_free()
 	await process_frame
 

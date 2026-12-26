@@ -64,6 +64,7 @@
 		"close": ["BLISKO!", "CLOSE!"],
 		"contact": ["KONTAKT!", "CONTACT!"],
 		"gap": ["UCIEKASZ!", "PULLING AWAY!"],
+		"parked": ["OMIJA CIĘ!", "HE'S GOING ROUND YOU!"],
 		"gift": ["PREZENT!", "A GIFT!"],
 		"run1": ["PRZEJAZD 1 · PROWADZI HRABIA, TY GONISZ", "RUN 1 · HRABIA LEADS, YOU CHASE"],
 		"run2": ["PRZEJAZD 2 · TY PROWADZISZ, HRABIA GONI", "RUN 2 · YOU LEAD, HRABIA CHASES"],

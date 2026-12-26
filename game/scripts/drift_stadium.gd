@@ -201,6 +201,8 @@ func _enter_stadium() -> void:
 	_beams.visible = false
 	_ui_layer.visible = true
 	_set_awake(true)
+	if hud.get("messages") != null:
+		hud.messages.discard_channel("toast", true)  # the way here is over: it came up in the city afterwards
 	drive.enter(hud, _tod.get("sun") as DirectionalLight3D if _tod != null else null, _bot)
 	best = _best_run()
 	_entered()
@@ -322,12 +324,18 @@ func run_over(total: int, finished: bool) -> void:
 	if fresh:
 		best = total
 	_run_card(total, fresh)
-	_confetti()
+	if _cheers(total):
+		_confetti()
 	_log("run over: %d points, %s%s" % [total, "finished" if finished else "out of time", ", bot" if _bot else ""])
 
 
 ## This run's points can be the best (drift_event.gd: not every stage's).
 func _counts() -> bool:
+	return true
+
+
+## Confetti for this run (drift_event.gd: not for one that failed).
+func _cheers(_total: int) -> bool:
 	return true
 
 
