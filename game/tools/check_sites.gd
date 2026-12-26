@@ -62,7 +62,7 @@ const BUDGET := {
 		"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 		"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 		"ibis_stare_miasto": 2650,  # Row 211
-		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+		"warsaw_towers": 1825, "dworzec_gdanski": 6234,  # Warszawa Gdańska L3, 5195 + 20%
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 		"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 		"mpwik": 1450,  # Row 218 spec budget
@@ -2279,7 +2279,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		"warsaw_towers": [Vector2(-1488.98, 251.92), Vector2(-1512.05, 263.33),
 			Vector2(-1491.5, 252.1), Vector2(-1506.5, 259.2), Vector2(-1522.9, 280.8)],
 		"dworzec_gdanski": [Vector2(-2005.93, -2707.18), Vector2(-2007.9, -2717.8),
-			Vector2(-2010.2, -2694.5), Vector2(-2028.3, -2725.9)],
+			Vector2(-2010.2, -2694.5), Vector2(-2028.3, -2725.9),
+			Vector2(-2019.2, -2714.6), Vector2(-1991.3, -2719.7), Vector2(-2001.5, -2732.0)],
 	}
 	for key: String in row_212_runs:
 		for at: Vector2 in row_212_runs[key]:

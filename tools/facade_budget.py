@@ -50,6 +50,10 @@ COST = {
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
     "raked_lattice_canopy": (116, 0, ""),
+    "roof_service_well": (18, 2, "extra deck corners"),
+    "cooling_row": (10, 16, "units"),
+    "hedge_planter": (20, 0, ""),
+    "play_deck": (60, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
     "open_portal": (58, 36, "trim sets"),
@@ -73,6 +77,7 @@ COST = {
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
     "raked_curtain": (2, 2, "panes"),   # +6 a fin
+    "flagstones": (0, 2, "cells"),
     "slab_cladding": (0, 2, "slabs"),
     "check_film": (0, 1, "cells"),
     "louvre_curtain": (42, 2, "panes and mullions"),
@@ -82,6 +87,9 @@ COST = {
     "solar_rack": (88, 12, "panels"),
     "chimney": (12, 0, ""),
     "depot_bays": (14, 22, "bays"),
+    "intake": (2, 2, "blades"),
+    "cafe_awning": (6, 0, ""),
+    "glass_vault": (24, 12, "ribs"),  # one third for a straight gable
     "shed_lantern": (22, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane

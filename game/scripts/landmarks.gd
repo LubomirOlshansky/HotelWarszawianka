@@ -571,6 +571,12 @@ const INFO := {
 	"radoslawa_osiedle": ["Dzika 6",
 			"Osiedle z czerwonymi basztami. Klatka schodowa jak z zamku, winda jak z bloku.",
 			"The estate with red turrets. A castle's staircase, a block of flats' lift."],
+	"slominskiego19": ["Słomińskiego 19",
+			"Szklany wykusz od alei, tarasy i biała korona nad rondem.",
+			"A glass bay facing the avenue, terraces and a white crown above the roundabout."],
+	"slominskiego17": ["Słomińskiego 17",
+			"Długi dom z zaokrąglonym narożnikiem i sklepami pod podcieniem.",
+			"A long block with a rounded corner and shops under the arcade."],
 	"burakowska_16": ["Burakowska 16",
 			"Nowe bloki ze szklanymi balkonami. Widok na rondo, więc nudno nie jest.",
 			"New flats with glass balconies. They look at the roundabout, so it is never dull."],
@@ -580,6 +586,21 @@ const INFO := {
 	"burakowska_yard": ["Podwórko na Burakowskiej",
 			"Stary dom z czerwonym dachem. Sąsiadów zburzono, on został.",
 			"An old house under a red roof. They pulled its neighbours down; it stayed."],
+	"central_garden": ["Osiedle Jeszcze Chwilka",
+			"Dwa bloki w stanie surowym. Termin oddania? Jeszcze chwilka.",
+			"Two bare apartment shells. When will they be ready? Any minute now."],
+	"inflancka_estate": ["Osiedle przy Inflanckiej", "Białe domy dookoła ogrodu, a ogród stoi na dachu garażu. Marchewki sąsiadów mają widok na korki.",
+			"White houses round a garden, and the garden sits on the roof of the garage."],
+	"stawki_triangle": ["Trójkąt przy Stawki", "Beżowa wieża na działce w kształcie kawałka pizzy.",
+			"A beige tower on a plot shaped like a slice of pizza."],
+	"carwash_slominskiego": ["Myjnia MOKRA FURA", "Zielona myjnia przy Słomińskiego. Szczotki kręcą, fura błyszczy, a po wyjeździe i tak zaczyna padać.",
+			"The green car wash on Słomińskiego. The brushes spin, the car shines, and then it rains."],
+	"gdanska_huts": ["Ceglane budki przy wiadukcie", "Dwie budki techniczne przy Dworcu Gdańskim. Co jest w środku? Nikt nie pyta.",
+			"Two service huts by Gdańska station. What is inside? Nobody asks."],
+	"gdanska_sheds": ["Barak pod czerwonym dachem", "Czerwony dach między parkingiem a torami, obok szara stróżówka.",
+			"A red roof between the car park and the tracks, with a grey watchman's hut beside it."],
+	"inflancka_small": ["Pawilony przy basenach", "Szatnie, kasa i trybunka pod białym dachem przy Inflanckiej.",
+			"Changing rooms, a ticket office and a small stand under a white roof, on Inflancka."],
 	"pepeo_tower": ["Wieża PEPEO ŻUBR", "Beżowy kamień nad zielonym szkłem, na Grzybowskiej.", "Beige stone over green glass, on Grzybowska."],
 	"lucka": ["Łucka City", "Biały wieżowiec mieszkalny przy Łuckiej 15, 100 m, schodkami w dół do Łuckiej i do Prostej. Na dachu INTERBRUK.",
 			"A white residential tower at Łucka 15, 100 m, stepping down to Łucka and to Prosta. INTERBRUK on the roof."],
@@ -672,6 +693,12 @@ const INFO := {
 	"dekalog_estate": ["Osiedle Inflancka, Dzika 6",
 			"Tu Kieślowski kręcił Dekalog: okna naprzeciw okien, 14 pięter.",
 			"Kieślowski shot the Dekalog here: windows facing windows, 14 floors."],
+	"slominskiego5": ["Słomińskiego 5",
+			"Jasny blok nad przejazdem, z przeszkloną wieżą i ogrodem na dachu garażu.",
+			"A pale block over a gateway, with a glazed tower and a garden over the garage."],
+	"slominskiego7": ["Słomińskiego 7",
+			"Dwie wieże z przeszklonymi loggiami nad zielonym dziedzińcem.",
+			"Twin towers with glazed loggias over a green courtyard."],
 	"inflancka_pools": ["Ośrodek Sportowy Inflancka",
 			"Balon nad krytym basenem, latem okrągłe baseny i zjeżdżalnie.",
 			"An air dome over the indoor pool; round pools and slides in summer."],
@@ -1150,8 +1177,8 @@ const INFO := {
 			"Biurowiec przy Siennej 39 z wygiętą fasadą nad ceglastym cokołem.",
 			"A bowed office tower over a brick-coloured base at Sienna 39."],
 	"dworzec_gdanski": ["Dworzec Warszawa Gdańska",
-			"Stacja kolejowa i przesiadka do metra na północnym krańcu Muranowa.",
-			"Railway station and metro interchange in northern Muranow."],
+			"Za szklanymi wejściami do metra widać łukowaty dach hali dworca.",
+			"A curved station hall rises behind the glass metro entrances."],
 	"zegar": ["Kamienica pod Zegarem",
 			"Secesyjna kamienica z zegarem przy Chłodnej 20.",
 			"An Art Nouveau tenement with a clock at Chłodna 20."],
@@ -1468,8 +1495,8 @@ const INFO := {
 			"Plandeka różowa, zielona, liliowa. Cena zależy od pogody.",
 			"Pink, green and lilac tarps. The price depends on the weather."],
 	"arkadia": ["Arkadka",
-			"Największe centrum handlowe w mieście, przy rondzie Radosława: okrągły plac z fontanną, wieża z neonem i parking na dachu.",
-			"The city's biggest mall, by Rondo Radosława: a round fountain plaza, a sign tower and a car park on the roof."],
+			"Największe centrum handlowe w mieście, przy rondzie Radosława: okrągły plac z fontanną, wieża z neonem i wachlarz szklanych dachów.",
+			"The city's biggest mall, by Rondo Radosława: a round fountain plaza, a sign tower and a fan of glass roofs."],
 	"forest": ["Forest",
 			"Biurowiec z zielonymi tarasami i 120-metrową wieżą.",
 			"An office block of planted terraces and a 120 m tower."],
@@ -1495,8 +1522,8 @@ const INFO := {
 			"Dwie wieże mieszkalne w złotych i pomarańczowych ramach. Widok na Mordor w cenie.",
 			"Two towers of flats in gold and orange frames. The view of Mordor comes with the rent."],
 	"gbc": ["Gdański Business Center",
-			"Biurowce przy Inflanckiej: szklana wieża ze ściętym czubkiem i dwa dziesięciopiętrowe bloki z białymi pasami pięter.",
-			"The offices on Inflancka: a glass tower with a slanted crown and two ten-storey blocks with white floor bands."],
+			"Biurowce przy Inflanckiej: ciemna szklana wieża, kamienne skrzydła i cztery bloki z białymi pasami pięter.",
+			"The offices on Inflancka: a dark glass tower, stone wings and four blocks with white floor bands."],
 	"flaga": ["Flaga na rondzie Radosława",
 			"Biało-czerwona na maszcie wysokim na prawie 58 m.",
 			"The white-and-red on a mast almost 58 m tall."],
@@ -2379,6 +2406,13 @@ const PARTS: Array[String] = [
 	"praga3",
 	"plac3krzyzy",
 	"radoslawa",
+	"arkadia",
+	"slominskiego",
+	"central_garden",
+	"gdanska",
+	"inflancka",
+	"gdanska_small",
+	"inflancka_estate",
 	"railway",
 	"river",
 	"rynek_houses",
@@ -2868,7 +2902,6 @@ func _find_sites() -> void:
 	_run(&"_find_dzielnica19", [])
 	_run(&"_find_stacja_muzeum", [])
 	_run(&"_find_kolejowa", [])
-	_run(&"_find_gbc", [])
 	_run(&"_find_bridge", [])
 	_run(&"_find_flag", [])
 	_run(&"_find_swieto", [])
@@ -2918,13 +2951,9 @@ func _find_sites() -> void:
 	_run(&"_find_gpxz", [])
 	# Pokorna 2 (F, 2026-11-01): the 57 m residential block by Muranów, a model with balconies.
 	_run(&"_find_pokorna2", [])
-	# Słomińskiego 5 and 7 (F, 2026-11-28): the flats north of Gdański Business Center, by the facade recipe.
-	_run(&"_find_slominskiego7", [])
-	_run(&"_find_slominskiego5", [])
 	# I Oddział PKO (F's photo, 2026-11-09): the first branch on Marszałkowska, rebuilt as one block.
 	_run(&"_find_pko_branch", [])
 	_run(&"_find_dekalog_estate", [])
-	_run(&"_find_inflancka_pools", [])
 	# Kino Muranów (F's photos, 2026-11-07): the cinema pavilion, its terrace, the arch, the fountain.
 	_run(&"_find_kino_muranow", [])
 	_run(&"_find_kamienica_muranow", [])
@@ -3467,6 +3496,11 @@ func _find_sites() -> void:
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_radoslawa", [])
+	_run(&"_find_slominskiego", [])
+	_run(&"_find_central_garden", [])
+	_run(&"_find_inflancka", [])
+	_run(&"_find_gdanska_small", [])
+	_run(&"_find_inflancka_estate", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -4575,10 +4609,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_id = 0
 				_run(&"_build_pokorna2", [s])
 			"slominskiego7":
-				_id = 0
 				_run(&"_build_slominskiego7", [s])
 			"slominskiego5":
-				_id = 0
 				_run(&"_build_slominskiego5", [s])
 			"pko_branch":
 				_id = 0
@@ -5164,12 +5196,30 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_nowy_swiat_4", [s])
 			"radoslawa_osiedle":
 				_run(&"_build_radoslawa_osiedle", [s])
+			"slominskiego19":
+				_run(&"_build_slominskiego19", [s])
+			"slominskiego17":
+				_run(&"_build_slominskiego17", [s])
 			"burakowska_16":
 				_run(&"_build_burakowska_16", [s])
 			"klopot_hotel":
 				_run(&"_build_klopot_hotel", [s])
 			"burakowska_yard":
 				_run(&"_build_burakowska_yard", [s])
+			"central_garden":
+				_run(&"_build_central_garden", [s])
+			"inflancka_estate":
+				_run(&"_build_inflancka_estate", [s])
+			"stawki_triangle":
+				_run(&"_build_stawki_triangle", [s])
+			"carwash_slominskiego":
+				_run(&"_build_carwash_slominskiego", [s])
+			"gdanska_huts":
+				_run(&"_build_gdanska_huts", [s])
+			"gdanska_sheds":
+				_run(&"_build_gdanska_sheds", [s])
+			"inflancka_small":
+				_run(&"_build_inflancka_small", [s])
 			"pepeo_tower":
 				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":

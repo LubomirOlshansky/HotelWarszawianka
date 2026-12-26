@@ -399,6 +399,7 @@ buw
 carpathia
 cedet
 central
+central_garden
 central_point
 centralna
 centrum_gieldowe
@@ -1476,6 +1477,8 @@ sienna_center
 skyliner
 skysawa
 slabs
+slominskiego17
+slominskiego19
 slominskiego5
 slominskiego7
 slowacki
@@ -1702,3 +1705,9 @@ bracka16
 aleje30_32
 aleje21_33
 aleje11_19
+carwash_slominskiego
+gdanska_huts
+gdanska_sheds
+inflancka_small
+inflancka_estate
+stawki_triangle

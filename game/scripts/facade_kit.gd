@@ -794,7 +794,7 @@ const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
 		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late", "service", "retail", "lobby",
-		"hotel_late", "flats_late", "night_shift"]
+		"hotel_late", "flats_late", "night_shift", "office_panes", "flats_rooms"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
@@ -1045,6 +1045,10 @@ func _night_pane(u: float, y: float, h: float, bay_width: float, storey: float) 
 			if floor_i == 1.0 + floorf(_hash01(0.5, 9.1) * 3.0):
 				rank = 0.05
 			return pack_pane(1, rank, 0.2 + 0.5 * h2)
+		"office_panes":
+			return pack_pane(PANE_OFFICE_ROOM, h, h2)
+		"flats_rooms":
+			return pack_pane(PANE_HOME, h, lerpf(0.42, 0.76, h2))
 		"hotel_grid":
 			var bay := floorf(u / bay_width)
 			var seed := _o.y * 0.831
@@ -1689,6 +1693,78 @@ func kit_rooflight(path: PackedVector2Array, y: float, half_width: float, rise: 
 		_beam(p0, crest, 0.14, metal, false)
 		_beam(p1, crest, 0.14, metal, false)
 	_mode = keep
+
+
+## A shallow barrel of glass over a rectangular terrace conservatory. `plan` is local,
+## with the ridge along u. The existing gallery glass mode supplies the daylight hue.
+func kit_glazed_barrel(plan: Rect2, spring: float, rise: float, glass: Color, frame: Color) -> void:
+	var keep := _mode
+	const SEGS := 6
+	var ribs := maxi(2, roundi(plan.size.x / 1.15))
+	var mid := plan.get_center().y
+	var half_width := plan.size.y * 0.5
+	for i in SEGS:
+		var a0 := PI * float(i) / SEGS
+		var a1 := PI * float(i + 1) / SEGS
+		var v0 := mid + half_width * cos(a0)
+		var v1 := mid + half_width * cos(a1)
+		var h0 := spring + rise * sin(a0)
+		var h1 := spring + rise * sin(a1)
+		var side := _b * (h1 - h0)
+		var normal := Vector3(side.x, v0 - v1, side.y).normalized()
+		var a := _w(plan.position.x, v0)
+		var b := _w(plan.end.x, v0)
+		var c := _w(plan.end.x, v1)
+		var d := _w(plan.position.x, v1)
+		_mode = M_GLASS_ROOF + 0.75
+		_quad(Vector3(a.x, h0, a.y), Vector3(b.x, h0, b.y),
+				Vector3(c.x, h1, c.y), Vector3(d.x, h1, d.y), normal, glass)
+		for end: float in [plan.position.x, plan.end.x]:
+			var middle := _w(end, mid)
+			var p0 := _w(end, v0)
+			var p1 := _w(end, v1)
+			var along := _a if end == plan.end.x else -_a
+			_tri(Vector3(middle.x, spring, middle.y), Vector3(p0.x, h0, p0.y), Vector3(p1.x, h1, p1.y),
+					Vector3(along.x, 0.0, along.y), glass, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+		_mode = M_STONE
+		for j in ribs + 1:
+			var u := lerpf(plan.position.x, plan.end.x, float(j) / ribs)
+			var p0 := _w(u - 0.055, v0)
+			var p1 := _w(u + 0.055, v0)
+			var p2 := _w(u + 0.055, v1)
+			var p3 := _w(u - 0.055, v1)
+			_quad(Vector3(p0.x, h0 + 0.1, p0.y), Vector3(p1.x, h0 + 0.1, p1.y),
+					Vector3(p2.x, h1 + 0.1, p2.y), Vector3(p3.x, h1 + 0.1, p3.y), normal, frame)
+	_mode = keep
+
+
+## A rectangular open roof or terrace frame. Four square posts carry a continuous header
+## and `rafters` crossbars. The caller supplies the supporting roof or deck.
+func kit_pergola(plan: Rect2, y: float, height: float, colour: Color, rafters := 0) -> void:
+	const WIDTH := 0.22
+	var x0 := plan.position.x
+	var x1 := plan.end.x
+	var v0 := plan.position.y
+	var v1 := plan.end.y
+	var head := y + height - WIDTH
+	for u: float in [x0, x1 - WIDTH]:
+		for v: float in [v0, v1 - WIDTH]:
+			_kbox(u, u + WIDTH, v, v + WIDTH, y, head + 0.06, colour)
+	for v: float in [v0, v1 - WIDTH]:
+		_kbox(x0 - 0.035, x1 + 0.035, v - 0.035, v + WIDTH + 0.035, head, head + WIDTH, colour)
+	for i in rafters + 2:
+		var u := lerpf(x0, x1 - WIDTH, float(i) / float(rafters + 1))
+		_kbox(u, u + WIDTH, v0 + WIDTH + 0.035, v1 - WIDTH - 0.035, head, head + WIDTH, colour)
+
+
+## Round pier or wall lamp: a dark octagonal backing and a warm face 9 cm off the wall.
+func kit_round_sconce(u: float, y: float, radius: float, metal: Color, bulb: Color) -> void:
+	for i in 8:
+		var a := Vector2.from_angle(TAU * float(i) / 8.0) * radius
+		var b := Vector2.from_angle(TAU * float(i + 1) / 8.0) * radius
+		_ktri(u, y, u + a.x, y + a.y, u + b.x, y + b.y, _face + 0.04, metal, M_STONE)
+		_ktri(u, y, u + a.x * 0.77, y + a.y * 0.77, u + b.x * 0.77, y + b.y * 0.77,
+				_face + 0.09, bulb, M_LAMP)
 
 
 ## A free column at u, v (local metres), from y0 to y1 (absolute), shaft radius `r`: `TUSCAN` a
@@ -3785,6 +3861,38 @@ func kit_slab_cladding(u0: float, u1: float, y0: float, y1: float, course: float
 			k += 1
 
 
+## Cut flagstones on a wall. Each strip has its own pitched joints and some
+## stones split diagonally. The two halves share a cut, leaving a thin grout line.
+## Set the front before calling so the bond varies with its world position.
+func kit_flagstones(u0: float, u1: float, y0: float, y1: float, tones: Array) -> void:
+	if u1 - u0 < 0.2 or y1 - y0 < 0.2 or tones.is_empty():
+		return
+	var cols := maxi(1, roundi((u1 - u0) / 0.82))
+	var pitch := (u1 - u0) / cols
+	var v := _face + 0.035
+	var left := u0
+	for k in cols:
+		var right := u1 if k == cols - 1 else u0 + pitch * (k + 0.73 + 0.54 * _hash01(k, 9.1))
+		var rows := maxi(1, roundi((y1 - y0) / (0.53 + 0.43 * _hash01(k, 1.4))))
+		var rise := (y1 - y0) / rows
+		var a := y0
+		var b := y0
+		for r in rows:
+			var c := y1 if r == rows - 1 else y0 + rise * (r + 0.65 + 0.7 * _hash01(k, r + 0.2))
+			var d := y1 if r == rows - 1 else y0 + rise * (r + 0.65 + 0.7 * _hash01(k, r + 0.6))
+			var i := int(_hash01(k + 0.3, r + 0.7) * tones.size())
+			var l := left + 0.012
+			var h := right - 0.012
+			if _hash01(k + 0.7, r) < 0.28:
+				_ktri(l, a + 0.012, h - 0.02, b + 0.012, l, c - 0.032, v, tones[i])
+				_ktri(h, b + 0.032, l + 0.02, c - 0.012, h, d - 0.012, v, tones[(i + 1) % tones.size()])
+			else:
+				_ktrap(l, a + 0.012, c - 0.012, h, b + 0.012, d - 0.012, v, tones[i])
+			a = c
+			b = d
+		left = right
+
+
 ## Patterned shop film (The Nest's hairdresser, 2026-12-24): a coarse check of `col` over the glass
 ## from u0 to u1, y0 to y1 (absolute), squares of about `cell` metres. One layer over a pane.
 ## 2 triangles a coloured square.
@@ -4096,14 +4204,18 @@ func kit_u_window(u: float, y0: float, y1: float, hw: float, frame: Color, glass
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
 ## 8 triangles, 10 with the awning.
 func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glass: Color, fascia: Color,
-		awning := Color(0, 0, 0, 0)) -> void:
+		awning := Color(0, 0, 0, 0), independent := false) -> void:
 	var f := _face
 	var lit := _lit(u, y0)
 	if _night_use != Use.LEGACY and _night_use != Use.SERVICE:
 		lit = _retail_glass(u, y0)
+	var door := lit
+	if independent:
+		var leaf := u + hw * 0.7
+		door = _retail_glass(leaf, y0) if _night_use != Use.LEGACY and _night_use != Use.SERVICE else _lit(leaf, y0)
 	_kquad(u - hw, u + hw, y0, y1, f + 0.03, frame)
 	_kquad(u - hw + 0.08, u + hw * 0.4 - 0.04, y0 + 0.45, y1 - 0.08, f + 0.055, glass, lit)
-	_kquad(u + hw * 0.4 + 0.04, u + hw - 0.08, y0 + 0.05, y1 - 0.08, f + 0.055, glass, lit)
+	_kquad(u + hw * 0.4 + 0.04, u + hw - 0.08, y0 + 0.05, y1 - 0.08, f + 0.055, glass, door)
 	_kquad(u - hw - 0.1, u + hw + 0.1, y1, y1 + 0.7, f + 0.03, fascia)
 	if awning.a > 0.0:
 		var keep := _mode
@@ -4187,9 +4299,10 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 
 ## A canopy over an entrance at u, its underside at y (absolute), 2 * `hw` wide and `depth` out:
 ## one slab 0.18 thick in `col` and the shade it throws on `wall` under it. 14 triangles.
-func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color) -> void:
+func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color, shade := true) -> void:
 	_kbox(u - hw, u + hw, _face + 0.01, _face + depth, y, y + 0.18, col)
-	kit_shade(u - hw, u + hw, y, 0.5, wall)
+	if shade:
+		kit_shade(u - hw, u + hw, y, 0.5, wall)
 
 
 ## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.
@@ -4223,6 +4336,75 @@ func kit_raked_lattice_canopy(u: float, y: float, hw: float, depth: float, steel
 			_quad(p - offset, q - offset, q + offset, p + offset, Vector3.UP, tube)
 			_quad(p - offset - Vector3.UP * 0.02, q - offset - Vector3.UP * 0.02,
 					q + offset - Vector3.UP * 0.02, p + offset - Vector3.UP * 0.02, Vector3.DOWN, tube)
+	_mode = keep
+
+
+## Rooftop cooling units on a continuous service curb, each with a dark fan on its lid.
+func kit_cooling_row(u: float, v: float, y: float, count: int, spacing: float, size: Vector2, metal: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var half := size * 0.5
+	_lbox(u, v, spacing * (count - 1) * 0.5 + half.x + 0.13, half.y + 0.14, y - 0.08, y + 0.24, PAL_DARK_STEEL)
+	for k in count:
+		var at := u + (k - (count - 1) * 0.5) * spacing
+		_lbox(at, v, half.x, half.y, y + 0.24, y + 1.08, metal)
+		_cap(_circle(_w(at, v), minf(half.x, half.y) * 0.68, 8), y + 1.112, PAL_IRON)
+	_mode = keep
+
+
+## A flat roof with an open, rectangular mechanical well. The caller fits the well within the ring.
+func kit_roof_service_well(ring: PackedVector2Array, well: Rect2, top: float, depth: float,
+		membrane: Color, lining: Color) -> void:
+	var extent := Rect2()
+	for p: Vector2 in ring:
+		var d := p - _o
+		extent = extent.expand(Vector2(d.dot(_a), d.dot(_b)))
+	extent = extent.grow(1.0)
+	var keep := _mode
+	_mode = M_STONE
+	# The four pieces meet the opening edge to edge and leave the pit genuinely below the roof.
+	for r: Rect2 in [Rect2(extent.position, Vector2(well.position.x, extent.end.y) - extent.position),
+			Rect2(Vector2(well.end.x, extent.position.y), extent.end - Vector2(well.end.x, extent.position.y)),
+			Rect2(Vector2(well.position.x, extent.position.y), Vector2(well.size.x, well.position.y - extent.position.y)),
+			Rect2(Vector2(well.position.x, well.end.y), Vector2(well.size.x, extent.end.y - well.end.y))]:
+		var middle := r.get_center()
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(ring,
+				_rect(middle.x, middle.y, r.size.x * 0.5, r.size.y * 0.5)):
+			_cap(piece, top, membrane)
+	var c := well.get_center()
+	var inner := kit_ccw(_rect(c.x, c.y, well.size.x * 0.5, well.size.y * 0.5))
+	_cap(inner, top - depth, lining)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, top - depth, top, -_out(inner, a, b), lining)
+	_mode = keep
+
+
+## A rectangular planter with a clipped hedge.
+func kit_hedge_planter(u: float, v: float, y: float, size: Vector2, wall: Color, leaves: Color) -> void:
+	var half := size * 0.5
+	var keep := _mode
+	_mode = M_STONE
+	_lbox(u, v, half.x, half.y, y - 0.06, y + 0.42, wall)
+	var crown := _rect(u, v, half.x - 0.18, half.y - 0.16)
+	_frustum(_rect(u, v, half.x - 0.09, half.y - 0.08), y + 0.39, crown, y + 0.82, leaves)
+	_cap(crown, y + 0.82, leaves.lightened(0.12))
+	_mode = keep
+
+
+## Compact roof-deck play area: impact mat, four posts, platform and one downhill chute.
+func kit_play_deck(at: Vector2, y: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_cap(_rect(at.x, at.y, 2.4, 2.45), y + 0.038, Color("#b88f75"))
+	for u: float in [-0.62, 0.62]:
+		for v: float in [-1.13, 0.07]:
+			_lbox(at.x + u, at.y + v, 0.074, 0.074, y + 0.02, y + 1.55, PAL_DARK_STEEL)
+	_lbox(at.x, at.y - 0.53, 0.58, 0.57, y + 1.12, y + 1.31, PAL_TIMBER)
+	var from := _w(at.x, at.y + 0.04)
+	var to := _w(at.x, at.y + 2.04)
+	_beam(Vector3(from.x, y + 1.29, from.y), Vector3(to.x, y + 0.20, to.y), 0.69, Color("#638085"), false)
 	_mode = keep
 
 
@@ -4376,6 +4558,61 @@ func kit_depot_bays(u0: float, u1: float, y0: float, y1: float, n: int, pier: Co
 		_kbox(u0 - 0.05, u1 + 0.05, f + 0.01, f + 0.20, cop_bot, attic_top, pier.lightened(0.05))
 
 
+## Blind service intake. The steel blades sit proud of a continuous dark backing.
+func kit_intake(u0: float, u1: float, y0: float, y1: float, blades: int, steel: Color) -> void:
+	_kquad(u0, u1, y0, y1, _face + 0.06, PAL_IRON)
+	var pitch := (y1 - y0) / blades
+	for i in blades:
+		var y := y0 + i * pitch
+		_kquad(u0 + 0.12, u1 - 0.12, y, y + pitch * 0.42, _face + 0.1, steel)
+
+
+## A sloping café awning, with a shaded underside and hanging valance.
+func kit_cafe_awning(u: float, y: float, width: float, cloth: Color) -> void:
+	var p := _w(u, _face)
+	var mid := Vector3(p.x, y, p.y)
+	var side := Vector3(_a.x, 0.0, _a.y) * (width * 0.5)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var lip := mid + out * 3.0 - Vector3.UP * 0.9
+	var up := (Vector3.UP + out * 0.3).normalized()
+	var drop := Vector3.UP * 0.05
+	var keep := _mode
+	_mode = M_STONE
+	_quad(mid - side, mid + side, lip + side, lip - side, up, cloth)
+	_quad(mid - side - drop, mid + side - drop, lip + side - drop, lip - side - drop, -up, cloth.darkened(0.25))
+	_quad(lip - side, lip + side, lip + side - drop * 8, lip - side - drop * 8, out, cloth.darkened(0.08))
+	_mode = keep
+
+
+## Ribbed barrel light, or a straight gable with two facets. The ribs follow the arch
+## a little above the warm glazing. Solid end cheeks close the vault down to the curb.
+func kit_glass_vault(start: Vector2, end: Vector2, y: float, half_width: float, rise: float,
+		ribs: int, glass: Color, trim: Color, gabled := false) -> void:
+	var keep := _mode
+	var run := Vector3(end.x - start.x, 0.0, end.y - start.y)
+	var axis := run.normalized()
+	var across := axis.cross(Vector3.UP)
+	var foot := Vector3(start.x, y, start.y)
+	var count := 2 if gabled else 6
+	var uv := Vector2(-1, -1)
+	for i in count:
+		var t := 2.0 * i / count - 1.0
+		var s := 2.0 * (i + 1) / count - 1.0
+		var a := foot + across * (t * half_width) + Vector3.UP * (rise * (1.0 - t * t))
+		var b := foot + across * (s * half_width) + Vector3.UP * (rise * (1.0 - s * s))
+		var n := (b - a).cross(axis).normalized()
+		_mode = M_GLASS_ROOF
+		_quad(a, b, b + run, a + run, n, glass)
+		_mode = M_STONE
+		_tri(foot, a, b, -axis, trim, uv, uv, uv, -1.0)
+		_tri(foot + run, a + run, b + run, axis, trim, uv, uv, uv, -1.0)
+		for j in ribs:
+			var off := run * ((j + 0.5) / ribs) + Vector3.UP * 0.065
+			var w := axis * (0.09 if gabled else 0.18)
+			_quad(a + off - w, b + off - w, b + off + w, a + off + w, n, trim)
+	_mode = keep
+
+
 ## A pitched hipped industrial roof skylight lantern standing on a flat or sloped roof in the
 ## current local frame (`_o`, `_a`, `_b`): centred at `(cu, cv)` with half-sizes `(hu, hv)`,
 ## sitting on `y_base + (u - cu) * slope_u + (v - cv) * slope_v`, rising `rise` m above the deck.
@@ -4490,7 +4727,17 @@ func kit_sampler() -> void:
 	var top := g + 19.4
 	var bays := 7
 	var bay := wide / bays
-	_lbox(wide * 0.5, -6.4, wide * 0.5, 6.0, g, top, PAL_SANDSTONE, M_STONE, PAL_ROOF_GREY)
+	kit_glass_vault(_w(2.0, -9.0), _w(8.0, -9.0), top, 1.5, 0.9, 1, PAL_GLASS_NAVY, PAL_ALUMINIUM)
+	kit_cafe_awning(2.1, g + 4.6, 3.2, PAL_OCHRE)
+	kit_front(Vector2(x0 + 30.0, z0 - 12.4), Vector2(x0, z0 - 12.4))
+	kit_intake(1.0, 5.0, g + 1.0, g + 4.0, 6, PAL_DARK_STEEL)
+	kit_front(Vector2(x0, z0), Vector2(x0 + 30.0, z0))
+	var sampler_roof := _rect(wide * 0.5, -6.4, wide * 0.5, 6.0)
+	_prism(sampler_roof, g, top, PAL_SANDSTONE, Color.TRANSPARENT, M_STONE)
+	kit_roof_service_well(sampler_roof, Rect2(20.0, -11.6, 4.8, 2.1), top, 1.3, PAL_ROOF_GREY, PAL_DARK_STEEL)
+	kit_cooling_row(wide * 0.5, -6.4, top, 3, 1.75, Vector2(1.35, 1.0), PAL_ALUMINIUM)
+	kit_hedge_planter(wide * 0.5, -9.7, top, Vector2(5.0, 1.1), PAL_PALE_CONCRETE, Color("#627047"))
+	kit_play_deck(Vector2(wide * 0.81, -6.4), top)
 	kit_wall(0.0, wide, g - 0.3, g + 5.0, PAL_GREY_STONE)
 	kit_wall(0.0, wide, g + 5.0, top, PAL_CREAM_STONE)
 	# Ground floor: shop bays, the door in the middle bay; the grooves only on the piers between.
@@ -4726,3 +4973,9 @@ func kit_sampler() -> void:
 	kit_slab_cladding(0.0, 3.0, g + 0.2, g + 7.8, 1.2, 1.6, [PAL_GREY_STONE, PAL_GREY_GRANITE, PAL_DARK_STEEL])
 	_kquad(3.4, 5.6, g + 0.2, g + 2.8, 0.05, PAL_GLASS_DARK, pack_pane(1, 0.99, 0.5))
 	kit_check_film(3.4, 5.6, g + 0.2, g + 2.8, 0.45, PAL_DARK_STEEL)
+	# The Słomińskiego roof frames and round base lamp.
+	kit_glazed_barrel(Rect2(0.6, -4.45, 3.0, 1.7), g + 8.0, 0.52, PAL_GLASS_PALE, PAL_ALUMINIUM)
+	kit_pergola(Rect2(3.95, -4.45, 1.65, 2.6), g + 8.0, 1.0, PAL_WHITE_STONE, 1)
+	kit_front(Vector2(x0 + 234.0, z0 - 5.0), Vector2(x0 + 228.0, z0 - 5.0))
+	kit_round_sconce(2.65, g + 2.45, 0.19, PAL_DARK_STEEL, Color("#d6ab76"))
+	kit_flagstones(3.2, 5.8, g + 3.0, g + 5.2, [PAL_SANDSTONE, PAL_CREAM_STONE, PAL_WARM_GRANITE])

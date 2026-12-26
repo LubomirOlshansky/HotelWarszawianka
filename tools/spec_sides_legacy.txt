@@ -12,7 +12,6 @@ anna.md
 architektura.md
 archiwum_agad.md
 arkada.md
-arkadia.md
 arte_praga.md
 artes_liberales.md
 astoria.md
@@ -109,7 +108,6 @@ dominikanie.md
 dosir.md
 dsp.md
 duch.md
-dworzec_gdanski.md
 dworzec_wodny.md
 dzieciatka.md
 dziekanka.md
@@ -124,7 +122,6 @@ foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-gbc.md
 generation_park_xz.md
 gfk_polonia.md
 gis.md
@@ -451,8 +448,6 @@ sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
 slabs.md
-slominskiego5.md
-slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md

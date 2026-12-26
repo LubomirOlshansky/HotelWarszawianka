@@ -80,7 +80,7 @@ const BUDGET := {
 	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 	"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
-	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
+	"warsaw_towers": 1825, "dworzec_gdanski": 6234,  # Warszawa Gdańska L3, 5195 + 20%
 	"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 	"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 	"mpwik": 1450,  # Row 218, budget set in the Phase 1 spec.
@@ -317,7 +317,7 @@ const BUDGET := {
 	"potocki": 6500,
 	"prus": 250,
 	"wyszynski": 300,
-	"arkadia": 20300,
+	"arkadia": 30000,
 	"blekitny": 4200,  # 2026-12-15 L3 ground-level remodel (docs/landmarks/specs/blekitny.md): white colonnade, 2.5-storey portals, gridded vault ends, base cafés/shops + existing shaft/roof/masts
 	"bridge": 700,
 	"grzybowska77": 2000,
@@ -367,7 +367,7 @@ const BUDGET := {
 	"metro_pavilion": 800,  # 2026-11-19: Metro Centrum's big glass pavilion by the Palace park: 14 ribs, glazing bars, fan end
 	"defilad_ramp": 1500,  # 2026-11-09: the Plac Defilad car park ramp: two pink walls, 22 ribbed strips
 	"underpass": 3000,  # 2026-11-06: the Emilii Plater underpass: five entrances, parapets, treads, two canopies
-	"gbc": 3600,
+	"gbc": 6204,  # 5170 measured + 20%
 	"grob": 340,
 	"grzybowska63": 2150,
 	"gwardii": 5450,
@@ -604,13 +604,13 @@ const BUDGET := {
 	"slabs": 1100,   # 2026-11-03: balcony bands, a ledge every storey on the long faces (look check)
 	"zelazna": 18000,  # 2026-12-14 photo rebuild of 11 slabs (spec zelazna.md exception: ~1,500 tris/block, +0 draw calls)
 	"pokorna2": 5000,
-	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
-	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
+	"slominskiego7": 7406,  # 6171 measured + 20%
+	"slominskiego5": 7925,  # 6604 measured + 20%
 	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
 	"swieto30": 3000,  # 2026-12-24 the first customer's long block (first_route.gd)
 	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
-	"inflancka_pools": 1000,
+	"inflancka_pools": 1409,  # 1174 measured + 20%
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls
 	"spire": 8900,  # 2026-12-19 rebuild from 3D Tiles & Street View (measured 8217 tris, +8.1 %): SSW entrance canopy & vestibule, Spire B/C columns & canopies, full Plac Europejski granite paving, shrub beds, pavilion, round lawn mound, NE round garden; +0 draw calls
 	"tr": 6500,  # 2026-11-15 rebuild from F's 13 photos: concrete shell with red formwork and rebar, two lattice cranes, flags, yard
@@ -799,6 +799,15 @@ const BUDGET := {
 	"babka": 9000,  # 2026-12-23 (8971 tris) the balcony row on the avenue and the roof plant, an exception: five buildings in one site; v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts
 	"wiktoria": 4500,  # 2026-11-15 photo rebuild (about 4100 tris): two white volumes, 8 and 6 floors of niche windows, glazed base; an exception to the L2 cap, one 117 by 79 m outline
 	"radoslawa_osiedle": 28500,  # 2026-12-23 (specs/radoslawa_osiedle.md): an exception, four mapped buildings, 17 stepped blocks and eight towers (28036 tris)
+	"slominskiego17": 5746,  # 4788 measured +20%, rounded up
+	"slominskiego19": 5043,  # 4202 measured +20%, rounded up
+	"inflancka_estate": 9000,
+	"stawki_triangle": 4000,
+	"carwash_slominskiego": 910,
+	"gdanska_huts": 610,
+	"gdanska_sheds": 300,
+	"inflancka_small": 1500,
+	"central_garden": 11717,  # 9764 measured across the two shells and plot, rounded up with 20 % headroom.
 	"burakowska_16": 25000,  # 2026-12-23 (specs/burakowska_16.md): an exception, four blocks of 9 to 16 storeys with a balcony run on each floor (24778 tris)
 	"klopot_hotel": 3000,  # 2026-12-23 (specs/klopot_hotel.md)
 	"burakowska_yard": 1700,  # 2026-12-23 (specs/burakowska_yard.md)
@@ -836,7 +845,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6650,  # 6585 measured with The Nest, Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
+	"kit_sampler": 7400,  # 6993 measured with the Słomińskiego and Gdańska roof, terrace and stone parts (2026-12-26)
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

@@ -16,6 +16,14 @@ extends "res://scripts/landmarks/common.gd"
 ## grouped by the part it came from.
 
 
+## Warszawa Gdańska. The station owns the poster drums at these two map points,
+## and the collision for the wedge that StreetProps pours beside its west shops.
+const GDANSKA_CLASSIC := Vector2(-1997.5, -2686.6)
+const GDANSKA_MODERN := Vector2(-2024.9, -2675.7)
+const GDANSKA_ACCESS := Vector2(-2014.8, -2683.6)
+const GDANSKA_YAW := -1.20
+
+
 # --- from landmarks/centre.gd -----------------------------------------------------------------------
 
 const COURT_GLASS := Color("#3b4650")
