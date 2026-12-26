@@ -101,6 +101,7 @@ const KNOWN := {
 	"skatepark": {"zfight": 46, "float": 92},
 	"port_jetty": {"zfight": 32},  # 2026-12-24: the ends of the canvases on the moored boats
 	"zamkowy_summer": {"zfight": 113, "float": 12},  # 2026-12-24: the shared person's own boxes (the guests of the café gardens), as at the other places; the oak's leaf balls hang on its limbs, which landmarks/old_town.gd draws
+	"stare_miasto_things": {"zfight": 170, "float": 124},  # 2026-12-26: the shared person's own boxes (café guests); the painters' pictures stand on the Barbican's deck, a landmark's, which the flat stub has not
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)
 	"jarmark_rides": {"float": 274},  # 2026-11-22 (the official-map layout moved the rides; 270 before), 2026-11-21: the turning parts hang on the market's static mast and bases (landmarks/jarmark.gd): the tower's carrier and chairs 20-26 m up, the canopies and sleighs on their poles
 	"trasa_wz": {"zfight": 249, "float": 128},  # 2026-11-15: the walls, rails and stairs keep set heights (walls and steps are sector-only data) and the kiosk front hangs on the map's kiosk, so on the flat stub the pilaster feet meet and the rails and the front stand off the ground
