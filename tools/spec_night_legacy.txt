@@ -6,7 +6,6 @@ adwentysci.md
 alberta.md
 anna.md
 archiwum_agad.md
-arkadia.md
 ateneum.md
 auditorium_maximum.md
 augustyn.md

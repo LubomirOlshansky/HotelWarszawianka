@@ -317,7 +317,7 @@ const BUDGET := {
 	"potocki": 6500,
 	"prus": 250,
 	"wyszynski": 300,
-	"arkadia": 20300,
+	"arkadia": 30000,
 	"blekitny": 4200,  # 2026-12-15 L3 ground-level remodel (docs/landmarks/specs/blekitny.md): white colonnade, 2.5-storey portals, gridded vault ends, base cafés/shops + existing shaft/roof/masts
 	"bridge": 700,
 	"grzybowska77": 2000,

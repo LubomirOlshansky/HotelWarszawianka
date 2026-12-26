@@ -82,6 +82,9 @@ COST = {
     "solar_rack": (88, 12, "panels"),
     "chimney": (12, 0, ""),
     "depot_bays": (14, 22, "bays"),
+    "intake": (2, 2, "blades"),
+    "cafe_awning": (6, 0, ""),
+    "glass_vault": (24, 12, "ribs"),  # one third for a straight gable
     "shed_lantern": (22, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane

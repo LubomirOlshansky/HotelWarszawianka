@@ -4376,6 +4376,61 @@ func kit_depot_bays(u0: float, u1: float, y0: float, y1: float, n: int, pier: Co
 		_kbox(u0 - 0.05, u1 + 0.05, f + 0.01, f + 0.20, cop_bot, attic_top, pier.lightened(0.05))
 
 
+## Blind service intake. The steel blades sit proud of a continuous dark backing.
+func kit_intake(u0: float, u1: float, y0: float, y1: float, blades: int, steel: Color) -> void:
+	_kquad(u0, u1, y0, y1, _face + 0.06, PAL_IRON)
+	var pitch := (y1 - y0) / blades
+	for i in blades:
+		var y := y0 + i * pitch
+		_kquad(u0 + 0.12, u1 - 0.12, y, y + pitch * 0.42, _face + 0.1, steel)
+
+
+## A sloping café awning, with a shaded underside and hanging valance.
+func kit_cafe_awning(u: float, y: float, width: float, cloth: Color) -> void:
+	var p := _w(u, _face)
+	var mid := Vector3(p.x, y, p.y)
+	var side := Vector3(_a.x, 0.0, _a.y) * (width * 0.5)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var lip := mid + out * 3.0 - Vector3.UP * 0.9
+	var up := (Vector3.UP + out * 0.3).normalized()
+	var drop := Vector3.UP * 0.05
+	var keep := _mode
+	_mode = M_STONE
+	_quad(mid - side, mid + side, lip + side, lip - side, up, cloth)
+	_quad(mid - side - drop, mid + side - drop, lip + side - drop, lip - side - drop, -up, cloth.darkened(0.25))
+	_quad(lip - side, lip + side, lip + side - drop * 8, lip - side - drop * 8, out, cloth.darkened(0.08))
+	_mode = keep
+
+
+## Ribbed barrel light, or a straight gable with two facets. The ribs follow the arch
+## a little above the warm glazing. Solid end cheeks close the vault down to the curb.
+func kit_glass_vault(start: Vector2, end: Vector2, y: float, half_width: float, rise: float,
+		ribs: int, glass: Color, trim: Color, gabled := false) -> void:
+	var keep := _mode
+	var run := Vector3(end.x - start.x, 0.0, end.y - start.y)
+	var axis := run.normalized()
+	var across := axis.cross(Vector3.UP)
+	var foot := Vector3(start.x, y, start.y)
+	var count := 2 if gabled else 6
+	var uv := Vector2(-1, -1)
+	for i in count:
+		var t := 2.0 * i / count - 1.0
+		var s := 2.0 * (i + 1) / count - 1.0
+		var a := foot + across * (t * half_width) + Vector3.UP * (rise * (1.0 - t * t))
+		var b := foot + across * (s * half_width) + Vector3.UP * (rise * (1.0 - s * s))
+		var n := (b - a).cross(axis).normalized()
+		_mode = M_GLASS_ROOF
+		_quad(a, b, b + run, a + run, n, glass)
+		_mode = M_STONE
+		_tri(foot, a, b, -axis, trim, uv, uv, uv, -1.0)
+		_tri(foot + run, a + run, b + run, axis, trim, uv, uv, uv, -1.0)
+		for j in ribs:
+			var off := run * ((j + 0.5) / ribs) + Vector3.UP * 0.065
+			var w := axis * (0.09 if gabled else 0.18)
+			_quad(a + off - w, b + off - w, b + off + w, a + off + w, n, trim)
+	_mode = keep
+
+
 ## A pitched hipped industrial roof skylight lantern standing on a flat or sloped roof in the
 ## current local frame (`_o`, `_a`, `_b`): centred at `(cu, cv)` with half-sizes `(hu, hv)`,
 ## sitting on `y_base + (u - cu) * slope_u + (v - cv) * slope_v`, rising `rise` m above the deck.
@@ -4491,6 +4546,11 @@ func kit_sampler() -> void:
 	var bays := 7
 	var bay := wide / bays
 	_lbox(wide * 0.5, -6.4, wide * 0.5, 6.0, g, top, PAL_SANDSTONE, M_STONE, PAL_ROOF_GREY)
+	kit_glass_vault(_w(2.0, -9.0), _w(8.0, -9.0), top, 1.5, 0.9, 1, PAL_GLASS_NAVY, PAL_ALUMINIUM)
+	kit_cafe_awning(2.1, g + 4.6, 3.2, PAL_OCHRE)
+	kit_front(Vector2(x0 + 30.0, z0 - 12.4), Vector2(x0, z0 - 12.4))
+	kit_intake(1.0, 5.0, g + 1.0, g + 4.0, 6, PAL_DARK_STEEL)
+	kit_front(Vector2(x0, z0), Vector2(x0 + 30.0, z0))
 	kit_wall(0.0, wide, g - 0.3, g + 5.0, PAL_GREY_STONE)
 	kit_wall(0.0, wide, g + 5.0, top, PAL_CREAM_STONE)
 	# Ground floor: shop bays, the door in the middle bay; the grooves only on the piers between.

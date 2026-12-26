@@ -3,14 +3,14 @@ extends "res://scripts/place.gd"
 ## 2026-11-21: a wide screen on the tower's base, the shops' signs above it): it plays the game's
 ## own promo, AROUND WARSAW over a synthwave sunset, the same scene as Złote Tarasy's corner screen
 ## (tarasy_screen.gd, shaders/led_screen.gdshader with `only_scene` 1), scaled to this smaller
-## screen. One flat quad, one material, one draw call; skyline.gd's Arkadia tower builds the dark
+## screen. One flat quad, one material, one draw call; arkadia.gd's Arkadia tower builds the dark
 ## box it hangs on. Built at runtime on both city paths, like tarasy_screen.gd.
 
 const TarasyScreen := preload("res://scripts/tarasy_screen.gd")
 const Pixel := preload("res://scripts/pixel_font.gd")
 
 ## The screen's middle on the tower's plaza (south) face, its width, and how far it stands off
-## the tower's centre (the box in skyline.gd's _arkadia_tower, ARKADIA_TOWER + (1.2, 6.2)).
+## the tower's centre (the box in arkadia.gd's _arkadia_tower, ARKADIA_TOWER + (1.2, 6.2)).
 const TOWER := Vector2(-2779.0, -2466.0)
 const CENTRE := Vector2(1.2, 6.85)  # off TOWER: the box's front (6.8) plus a few centimetres
 const WIDTH := 13.0

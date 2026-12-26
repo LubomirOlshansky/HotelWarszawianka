@@ -12,7 +12,6 @@ anna.md
 architektura.md
 archiwum_agad.md
 arkada.md
-arkadia.md
 arte_praga.md
 artes_liberales.md
 astoria.md
