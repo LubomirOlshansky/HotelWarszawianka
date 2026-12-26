@@ -1101,8 +1101,10 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   party: colour for non-open, undressed faces under a pitched roof
 ##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
 ##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
-##       gable: {at, width, rise, run, windows, depth, color, rim}; arched and pediments index floors (-1 is top)
+##       gable: {at, width, rise, run, windows, depth, color, rim, shape}; shape can be "triangle"
+##       arched and pediments index floors (-1 is top); flat_windows uses two planes per casement
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
+##       rustication: [course spacing, height, groove color]; pilasters: {at: [fractions], width, base, top, depth, color}
 ##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
 ##       shops: {widths: [relative widths], color, awning, arches, signs}: deep shop bays;
@@ -1115,10 +1117,11 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
-##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
+##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
 ##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
-##       side of a surveyed roof, below the main deck at the measured ridge height.
+##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
