@@ -56,6 +56,8 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"zamoyski": 5700,  # 2026-12-26: sheet hips, skylights, portals and the flat south range.
+	"kp_nowy_swiat_69": 2100,  # 2026-12-26: two dormer rows and dressed openings. Row total: 7800.
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,

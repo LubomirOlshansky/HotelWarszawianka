@@ -787,7 +787,6 @@ const SKINS := [
 	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
 	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "model": true, "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#6b9e8a"},
-	{"key": "zamoyski", "osm": "Pałac Zamoyskich", "mode": M_MONUMENT, "wall": "#e7dcba", "roof": "#6a6762"},
 	{"key": "mikulski55", "osm": "Kamienica Mikulskiego przy Nowym Świecie 55", "mode": M_MONUMENT, "wall": "#e3c9a2", "roof": "#6d625a"},
 	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
 	{"key": "burger", "osm": "Kamienica Bürgera", "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
@@ -2967,6 +2966,11 @@ const NS4A_GLASS := Color("#b4c6ca")
 ## stood in front of the light box's lower half and over the letters, in both city paths (F, 2026-11-19:
 ## "fixed so many times, still wrong"). This site builds the hotel whole, so `_find_blocks` skips it.
 const MP_BLOCK := "28759009"
+
+
+## The earlier street-block model covered Pałac Zamoyskich, including the lower south roof.
+## Keeping it would put its walls and roof grid over the new whole site.
+const ZAMOYSKI_BLOCK := "28513101"
 
 
 ## Level 26 (the parody of the real Level 27; F 2026-11-01, rebuilt from F's photos 2026-11-22,

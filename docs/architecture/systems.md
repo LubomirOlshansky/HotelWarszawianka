@@ -68,6 +68,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/common.gd` | What two areas of the landmark code share: the map data and the site list, `_add_site`, `_landmark`, `_parts_in`, the ground and the colliders, the shared small parts. |
 | `landmarks/smolna_north.gd` | Smolna’s north-side parcels, from the tenements east of No. 38 to the eastern courtyard. Owns the model, roof and collision for each address in the row. |
 | `landmarks/powstancow.gd` | Landmark area: Plac Powstańców Warszawy: Hotel Warszawa (the Prudential), the hotel wing at Warecka and the pergola with its pavilions over the car park. |
+| `landmarks/kp_zamoyski.gd` | The west side of Nowy Świat between Holy Cross and Świętokrzyska. Builds Pałac Zamoyskich, its flat-roofed south range and the dormered Filologii Klasycznej house with their roofs, facades and colliders. |
 | `landmarks/mlotek.gd` | Młotek (Smolna 8): its find, tower, head, balcony stacks, terrace and planting. Windows come from `mlotek_lights.gd`; its yard is the place `mlotek_yard.gd`. |
 | `mlotek_lights.gd` | Młotek's windows and head glass as one table (F's light reel, 2026-12-22): `landmarks/mlotek.gd` `_build_mlotek` builds every opening from it, a reel rig reads the same panes through `panes()`; `dark` leaves them unlit for the rig, `HEAD_*` set the head's colour. `check_sites.gd` holds the table to the built glass. |
 | `landmarks/kladka_houses.gd` | The two Praga houses of the footbridge reel: Kłopotowskiego 2 and Okrzei 1A. Owns each house's model, roof, windows and collision. |

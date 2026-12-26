@@ -73,7 +73,7 @@ const M_MONUMENT_FLOOD := M_MONUMENT + 0.5
 ## 2026-11-26), and from night plan C5 the other floodlit stone landmarks: their stone walls glow
 ## cream-white at night (facade_kit.gd M_STONE_FLOOD).
 const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kordegarda", "karmelici",
-		"wizytki", "staszic", "czapski", "kazimierzowski", "uruski", "brama_uw", "sw_krzyz", "mickiewicz", "kopernik",
+		"wizytki", "staszic", "zamoyski", "czapski", "kazimierzowski", "uruski", "brama_uw", "sw_krzyz", "mickiewicz", "kopernik",
 		"mostowski",
 		# Night plan C5, first part: the floodlit stone landmarks off Krakowskie (Teatr Wielki, the Royal
 		# Castle and Zygmunt's Column on Plac Zamkowy, Politechnika's main hall, the Sejm). Dom Poselski,
@@ -2110,6 +2110,47 @@ func kit_peak_dormer(at: Vector2, out: Vector2, y: float, w: float, h: float, pi
 			front, glass, Vector2(0, g0 - _g), Vector2(gw * 2.0, g0 - _g), Vector2(gw * 2.0, g1 - _g),
 			Vector2(0, g1 - _g), g1 - _g)
 	_mode = keep
+
+
+## A gabled dormer with straight cheeks and an upright casement (Krakowskie Przedmieście 1).
+## Its pitched cap and cheeks run back into the parent roof at the supplied slope.
+func kit_gabled_dormer(at: Vector2, out: Vector2, y: float, width: float, height: float, pitch: float,
+		body: Color, roof: Color, frame: Color) -> void:
+	var keep_o := _o
+	var keep_a := _a
+	var keep_b := _b
+	var keep_face := _face
+	var keep_mode := _mode
+	_o = at
+	_b = out.normalized()
+	_a = Vector2(_b.y, -_b.x)
+	_face = 0.0
+	_mode = M_STONE
+	var half := width * 0.5
+	var rise := width * 0.29
+	var head := y + height
+	var ridge := Vector3(at.x, head + rise, at.y)
+	var inward := Vector3(-_b.x, 0.0, -_b.y)
+	var ridge_end := ridge + inward * ((height + rise + 0.05) / pitch)
+	var uv := Vector2(-1.0, -1.0)
+	_kquad(-half, half, y - 0.13, head, 0.0, body)
+	_ktri(-half, head, half, head, 0.0, head + rise, 0.0, body)
+	for sign_u: float in [-1.0, 1.0]:
+		var cheek := _w(half * sign_u, 0.0)
+		var front := Vector3(cheek.x, head, cheek.y)
+		var back := front + inward * ((height + 0.05) / pitch)
+		var normal := Vector3(_a.x * sign_u, 0.0, _a.y * sign_u)
+		_tri(front + Vector3.DOWN * (height + 0.13), front, back, normal,
+				body.darkened(0.16), uv, uv, uv, -1.0)
+		var verge := normal * 0.10 - inward * 0.10
+		var n := (normal * rise + Vector3.UP * half).normalized()
+		_quad(front + verge, back + normal * 0.10, ridge_end, ridge - inward * 0.10, n, roof)
+	kit_casement(0.0, y + 0.19, height * 0.69, half * 0.62, frame, PAL_GLASS_DARK, Bars.MULLION, true)
+	_o = keep_o
+	_a = keep_a
+	_b = keep_b
+	_face = keep_face
+	_mode = keep_mode
 
 
 # --- lean parts (2026-11-28): the recognisable window, balcony and loggia in flat layers ----------
@@ -4671,6 +4712,8 @@ func kit_sampler() -> void:
 	kit_metope_frieze(0.0, 10.0, g + 8.0, 1.1, 2.0, PAL_WHITE_STONE, PAL_GREY_STONE)
 	kit_column(5.0, 2.5, g, g + 7.0, PAL_WHITE_STONE, 0.4, Order.DORIC)
 	kit_peak_dormer(Vector2(x0 + 147.0, z0 - 3.0), Vector2(0, 1), g + 10.0, 1.6, 2.0, 0.72, Color("#8a9a84"))
+	kit_gabled_dormer(Vector2(x0 + 150.0, z0 - 2.9), Vector2(0, 1), g + 9.96,
+			1.3, 0.97, 0.55, PAL_CREAM_STONE, PAL_ROOF_GREY, PAL_WHITE_STONE)
 	# Its back: proud piers, a frieze of shields, a cartouche, a railing and a stone ball before it.
 	kit_front(Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0))
 	kit_proud_lesenes([2.0, 8.0], g + 0.6, g + 9.0, 0.9, 0.15, PAL_WHITE_STONE)

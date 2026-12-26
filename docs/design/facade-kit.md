@@ -264,6 +264,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_lights_reset(key)` | forgets a site's listed lights before it is built again | 0 |
 | `kit_dormer(at, out, y, body, trim, glass := PAL_GLASS_DARK)` | a dormer on a roof slope: a box 1.3 m wide, 1.5 m over the slope at its front `at` (`out` the plan step down the slope, `y` the slope's height there), base 0.8 m under it, 1.8 m deep, a small hip cap, a framed 0.8 x 1.0 m window lit by chance; takes its own frame and gives the caller's back (the Royal Castle, 2026-11-26) | about 60 |
 | `kit_peak_dormer(at, out, y, w, h, pitch, roof, glass := PAL_GLASS_DARK)` | a pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall on the slope at `at` (`out` down the slope, `pitch` its rise per plan metre), two roof faces back into the slope, a small lit window; keeps the caller's frame (Targowa 74, 2026-12-19) | 6 |
+| `kit_gabled_dormer(at, out, y, width, height, pitch, body, roof, frame)` | A gabled dormer with upright cheeks, a two-leaf casement and a cap that meets the parent pitch. The height is measured to the dormer's eaves (Krakowskie Przedmieście 1, 2026-12-26). | 19 |
 
 ## 4. The palette
 
