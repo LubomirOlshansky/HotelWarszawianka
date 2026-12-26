@@ -18,6 +18,8 @@ extends "res://scripts/landmarks/common.gd"
 
 # --- from landmarks/centre.gd -----------------------------------------------------------------------
 
+## `kit_seamed_pitch`'s spacing for a smooth sheet roof: 8 cm seams break into dots from the city's camera (2026-12-26).
+const NO_SEAMS := 100000.0
 const COURT_GLASS := Color("#3b4650")
 
 
@@ -814,7 +816,6 @@ const SKINS := [
 				Vector2(-446.1, -769.5), Vector2(-444.7, -766.5), Vector2(-451.8, -763.0), Vector2(-469.9, -753.9),
 				Vector2(-480.4, -748.8), Vector2(-484.3, -746.8), Vector2(-488.2, -755.8), Vector2(-486.5, -756.6)],
 				"roof": "#b5553c"}]},
-	{"key": "stara_buw", "osm": "Stary BUW", "mode": M_MONUMENT, "wall": "#ede4c9", "roof": "#7aa08e"},
 	{"key": "uw_mineralogiczny", "osm": "Wydział Polonistyki UW", "mode": M_MONUMENT, "wall": "#e9dcc0", "roof": "#b5553c"},
 	{"key": "auditorium_maximum", "osm": "Auditorium Maximum", "model": true, "mode": M_MONUMENT, "wall": "#f0f0eb", "roof": "#9da0a5"},
 	{"key": "sejm", "osm": "Sejm RP", "mode": M_MONUMENT, "wall": "#e2e0d8", "roof": "#8d8f8c"},

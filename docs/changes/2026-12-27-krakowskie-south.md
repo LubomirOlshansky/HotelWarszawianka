@@ -7,3 +7,5 @@
 
 ## Backlog
 - found: the Słowiańskie institute wings and the Archiwum UW annex still have the flat window grid
+- found: the Old Library's new body has 19 overlapping spots where its front, flanks and roof meet, and needs its triangle budget raised from 5000 to 7000
+- found: ground still to do in the joint map pass: the Finance Ministry's car park is dark asphalt and its front court has lawns, the oval court behind the Uruski palace is a lawn, no dark ring road in the University yard, full trees on the gate avenue

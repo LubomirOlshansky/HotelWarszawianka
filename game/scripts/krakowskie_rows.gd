@@ -138,17 +138,27 @@ const SITES := {
 		"pf": [],
 		"rows": [
 			# The north pavilion.
-			{"q": [-439.2, -761.1, -432.5, -745.5, -418.2, -751.6, -424.9, -767.3], "foot": true, "col": "#e8dfc8", "base": "#e8dfc8", "trim": "#f4f0e4", "back": "#e8dfc8",
+			{"q": [-439.2, -761.1, -432.5, -745.5, -418.2, -751.6, -424.9, -767.3], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 23.5, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 23.5], [7.78, 28.7, "z"], [15.57, 23.5, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "tent": {"run": 7.2, "bays": 0}, "chimneys": [[0.5, 6.7, 29.7, 2.4]], "lights": [[0.5, 3.0, 4.4, 2.6]]},
 			# The south pavilion.
-			{"q": [-420, -716.4, -413.3, -700.5, -399, -706.7, -405.7, -722.5], "foot": true, "col": "#e8dfc8", "base": "#e8dfc8", "trim": "#f4f0e4", "back": "#e8dfc8",
+			{"q": [-420, -716.4, -413.3, -700.5, -399, -706.7, -405.7, -722.5], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 23.5, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 23.5], [7.78, 28.7, "z"], [15.57, 23.5, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "tent": {"run": 7.2, "bays": 0}, "chimneys": [[0.5, 6.7, 29.7, 2.4]], "lights": [[0.5, 3.0, 4.4, 2.6]]},
 			# The long body between them, its ends inside the pavilions.
-			{"q": [-434.47, -751.67, -416.83, -710.63, -403.73, -716.33, -421.27, -757.27], "foot": true, "col": "#e8dfc8", "base": "#e8dfc8", "trim": "#f4f0e4", "back": "#e8dfc8",
+			{"q": [-434.47, -751.67, -416.83, -710.63, -403.73, -716.33, -421.27, -757.27], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 23.3, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 23.3], [7.16, 28.4, "z"], [14.31, 23.3, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "lights": [[0.198, 3.0, 2.9, 2.4], [0.273, 3.0, 2.9, 2.4], [0.349, 3.0, 2.9, 2.4], [0.424, 3.0, 2.9, 2.4], [0.500, 3.0, 2.9, 2.4], [0.576, 3.0, 2.9, 2.4], [0.651, 3.0, 2.9, 2.4], [0.727, 3.0, 2.9, 2.4], [0.802, 3.0, 2.9, 2.4]]},
+		],
+	},
+	# The Old Library's body: flat dark felt inside a verdigris rim (fronts: old_town.gd _build_stara_buw).
+	"stara_buw": {
+		"zones": [[-334.9, -713.7, -292.7, -732.9, -282.0, -709.6, -324.3, -690.5]],
+		"pf": [],
+		"rows": [
+			{"q": [-292.7, -732.9, -334.9, -713.7, -324.3, -690.5, -282.0, -709.6], "foot": true, "col": "#ede8dc", "base": "#ede8dc", "trim": "#f5efdc", "back": "#ede8dc",
+				"eave": 23.7, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
+				"roof": [[0, 23.9], [12.7, 25.2, "f"], [25.5, 23.9, "f"]], "coping": -0.1, "bare": true, "eaves": 0.0, "sheet": "#66666c"},
 		],
 	},
 	# Gmach Pomuzealny: weathered dark sheet, eight roof windows to the yards.
@@ -157,15 +167,15 @@ const SITES := {
 		"pf": [],
 		"rows": [
 			# The north pavilion.
-			{"q": [-387.4, -640.6, -379.9, -624.3, -366.3, -630.6, -373.8, -646.8], "foot": true, "col": "#e8e0c9", "base": "#e8e0c9", "trim": "#f4f0e4", "back": "#e8e0c9",
+			{"q": [-387.4, -640.6, -379.9, -624.3, -366.3, -630.6, -373.8, -646.8], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 23.5, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 23.5], [7.48, 26.8, "z"], [14.97, 23.5, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BROWN, "tent": {"run": 6.8, "bays": 0}, "chimneys": [[0.35, 6.0, 28.2, 2.2], [0.7, 8.6, 28.0, 2.0]]},
 			# The south pavilion.
-			{"q": [-366.3, -595, -359, -578.7, -345.3, -584.9, -352.8, -601.2], "foot": true, "col": "#e8e0c9", "base": "#e8e0c9", "trim": "#f4f0e4", "back": "#e8e0c9",
+			{"q": [-366.3, -595, -359, -578.7, -345.3, -584.9, -352.8, -601.2], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 23.5, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 23.5], [7.47, 26.8, "z"], [14.95, 23.5, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BROWN, "tent": {"run": 6.8, "bays": 0}, "chimneys": [[0.3, 6.2, 28.2, 2.2], [0.7, 6.2, 27.6, 1.2]]},
 			# The long body between them, its ends inside the pavilions.
-			{"q": [-382.04, -630.5, -362.96, -589.4, -350.66, -595.0, -369.64, -636.2], "foot": true, "col": "#e8e0c9", "base": "#e8e0c9", "trim": "#f4f0e4", "back": "#e8e0c9",
+			{"q": [-382.04, -630.5, -362.96, -589.4, -350.66, -595.0, -369.64, -636.2], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 23.2, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 23.2], [6.79, 26.9, "z"], [13.58, 22.9, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BROWN, "dormers": [[0.211, 2.6, 1.3], [0.294, 2.6, 1.3], [0.376, 2.6, 1.3], [0.459, 2.6, 1.3], [0.541, 2.6, 1.3], [0.624, 2.6, 1.3], [0.706, 2.6, 1.3], [0.789, 2.6, 1.3]], "chimneys": [[0.35, 8.2, 28.0, 1.2], [0.6, 8.2, 28.0, 0.9]]},
 		],
@@ -176,15 +186,15 @@ const SITES := {
 		"pf": [],
 		"rows": [
 			# The east pavilion.
-			{"q": [-306.5, -764.1, -319, -758.3, -313.3, -745.5, -300.7, -751.2], "foot": true, "col": "#e6dcba", "base": "#e6dcba", "trim": "#f4f0e4", "back": "#e6dcba",
+			{"q": [-306.5, -764.1, -319, -758.3, -313.3, -745.5, -300.7, -751.2], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 18.9, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 18.9], [7.04, 21.3, "z"], [14.08, 18.9, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "tent": {"run": 6.4, "bays": 0}, "chimneys": [[0.7, 6.4, 22.7, 2.4]]},
 			# The west pavilion.
-			{"q": [-354.8, -742.3, -367.4, -736.6, -361.7, -723.8, -349.1, -729.4], "foot": true, "col": "#e6dcba", "base": "#e6dcba", "trim": "#f4f0e4", "back": "#e6dcba",
+			{"q": [-354.8, -742.3, -367.4, -736.6, -361.7, -723.8, -349.1, -729.4], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 18.9, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 18.9], [7.03, 21.3, "z"], [14.06, 18.9, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "tent": {"run": 6.4, "bays": 0}, "chimneys": [[0.3, 6.4, 22.7, 2.4]]},
 			# The long body between them, its ends inside the pavilions.
-			{"q": [-312.87, -760.55, -360.53, -739.25, -355.23, -727.15, -307.57, -748.55], "foot": true, "col": "#e6dcba", "base": "#e6dcba", "trim": "#f4f0e4", "back": "#e6dcba",
+			{"q": [-312.87, -760.55, -360.53, -739.25, -355.23, -727.15, -307.57, -748.55], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 18.9, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 18.9], [6.58, 21.5, "z"], [13.16, 18.6, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "lights": [[0.180, 2.6, 1.0, 1.5], [0.260, 2.6, 1.0, 1.5], [0.340, 2.6, 1.0, 1.5], [0.420, 2.6, 1.0, 1.5], [0.500, 2.6, 1.0, 1.5], [0.580, 2.6, 1.0, 1.5], [0.660, 2.6, 1.0, 1.5], [0.740, 2.6, 1.0, 1.5], [0.820, 2.6, 1.0, 1.5], [0.180, 10.0, 1.0, 1.5], [0.260, 10.0, 1.0, 1.5], [0.340, 10.0, 1.0, 1.5], [0.420, 10.0, 1.0, 1.5], [0.500, 10.0, 1.0, 1.5], [0.580, 10.0, 1.0, 1.5], [0.660, 10.0, 1.0, 1.5], [0.740, 10.0, 1.0, 1.5], [0.820, 10.0, 1.0, 1.5]], "chimneys": [[0.3, 6.0, 22.7, 1.2], [0.68, 6.0, 22.7, 1.2]]},
 		],
@@ -195,15 +205,15 @@ const SITES := {
 		"pf": [],
 		"rows": [
 			# The east pavilion.
-			{"q": [-274.5, -691.6, -286.5, -686.2, -281.2, -674.2, -269.1, -679.6], "foot": true, "col": "#e8dcbc", "base": "#e8dcbc", "trim": "#f4f0e4", "back": "#e8dcbc",
+			{"q": [-274.5, -691.6, -286.5, -686.2, -281.2, -674.2, -269.1, -679.6], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 18.2, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 18.2], [6.57, 20.8, "z"], [13.14, 18.2, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BROWN, "tent": {"run": 6.2, "bays": 0}, "chimneys": [[0.6, 7.0, 22.2, 2.2]]},
 			# The west pavilion.
-			{"q": [-323, -669.9, -335.1, -664.5, -329.6, -652.4, -317.5, -657.8], "foot": true, "col": "#e8dcbc", "base": "#e8dcbc", "trim": "#f4f0e4", "back": "#e8dcbc",
+			{"q": [-323, -669.9, -335.1, -664.5, -329.6, -652.4, -317.5, -657.8], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 18.2, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 18.2], [6.65, 20.8, "z"], [13.29, 18.2, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BROWN, "tent": {"run": 6.2, "bays": 0}, "chimneys": [[0.4, 7.0, 22.2, 2.2]]},
 			# The long body between them, its ends inside the pavilions.
-			{"q": [-280.27, -688.36, -328.63, -666.64, -323.73, -655.64, -275.47, -677.36], "foot": true, "col": "#e8dcbc", "base": "#e8dcbc", "trim": "#f4f0e4", "back": "#e8dcbc",
+			{"q": [-280.27, -688.36, -328.63, -666.64, -323.73, -655.64, -275.47, -677.36], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 18.0, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 18.0], [6.01, 20.9, "z"], [12.02, 18.0, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BROWN, "chimneys": [[0.27, 7.0, 22.3, 3.0], [0.5, 7.0, 22.3, 2.6], [0.72, 7.0, 22.3, 3.0]]},
 		],
@@ -214,13 +224,13 @@ const SITES := {
 		"pf": [],
 		"rows": [
 			# The hall-deep block under one hipped roof.
-			{"q": [-255.6, -638.4, -301.9, -618.9, -294.6, -599.1, -247.6, -619.3], "foot": true, "col": "#ebe2cd", "base": "#ebe2cd", "trim": "#f4f0e4", "back": "#ebe2cd",
+			{"q": [-255.6, -638.4, -301.9, -618.9, -294.6, -599.1, -247.6, -619.3], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 20.0, "floors": 0, "bays": 0, "hw": 0.55, "yard_bays": 0, "ground": [],
 				"roof": [[0, 20.0], [10.7, 23.4, "z"], [21.2, 20.0, "z"]], "coping": -0.1, "bare": true, "eaves": 0.72, "sheet": SHEET_BLUE, "tent": {"run": 10.4, "bays": 0},
 				"lights": [[0.233, 3.4, 1.5, 1.5], [0.300, 3.4, 1.5, 1.5], [0.367, 3.4, 1.5, 1.5], [0.433, 3.4, 1.5, 1.5], [0.500, 3.4, 1.5, 1.5], [0.567, 3.4, 1.5, 1.5], [0.633, 3.4, 1.5, 1.5], [0.700, 3.4, 1.5, 1.5], [0.767, 3.4, 1.5, 1.5], [0.269, 6.6, 1.5, 1.5], [0.327, 6.6, 1.5, 1.5], [0.384, 6.6, 1.5, 1.5], [0.442, 6.6, 1.5, 1.5], [0.500, 6.6, 1.5, 1.5], [0.558, 6.6, 1.5, 1.5], [0.616, 6.6, 1.5, 1.5], [0.673, 6.6, 1.5, 1.5], [0.731, 6.6, 1.5, 1.5], [0.250, 16.6, 1.5, 1.5], [0.350, 16.6, 1.5, 1.5], [0.450, 16.6, 1.5, 1.5], [0.550, 16.6, 1.5, 1.5], [0.650, 16.6, 1.5, 1.5], [0.750, 16.6, 1.5, 1.5]],
 				"chimneys": [[0.35, 9.8, 24.8, 1.6], [0.62, 9.8, 24.8, 1.6], [0.5, 12.4, 24.2, 1.2]]},
 			# The entrance bay to the car park.
-			{"q": [-304.7, -612.3, -300.6, -602.1, -297.1, -603.6, -301.2, -613.8], "foot": true, "col": "#ebe2cd", "base": "#ebe2cd", "trim": "#f4f0e4", "back": "#ebe2cd",
+			{"q": [-304.7, -612.3, -300.6, -602.1, -297.1, -603.6, -301.2, -613.8], "foot": true, "col": "#ebe7dc", "base": "#ebe7dc", "trim": "#f4f0e4", "back": "#ebe7dc",
 				"eave": 19.6, "floors": 2, "bays": 3, "hw": 0.55, "yard_bays": 0, "ground": [["d", 0.5, 0.8, 2.6], ["w", 0.18, 0.5, 1.6], ["w", 0.82, 0.5, 1.6]],
 				"roof": [[0, 19.6], [3.8, 19.8, "z"]], "coping": -0.1, "sheet": SHEET_BLUE, "flat": true, "plant": false, "gable": 1.9, "gable_back": SHEET_BLUE, "gable_run": 5.5},
 		],

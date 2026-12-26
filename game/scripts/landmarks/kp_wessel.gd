@@ -403,7 +403,7 @@ func _kp_wessel_roof_details(ring: PackedVector2Array, house: Dictionary, id: in
 		kit_front(Vector2.ZERO, Vector2.RIGHT)
 		var lift := Vector3.UP * 0.44
 		kit_seamed_pitch(strip[0] + lift, strip[1] + lift, strip[2] + lift, strip[3] + lift,
-				PAL_ROOF_PALE, 1.18)
+				PAL_ROOF_PALE, NO_SEAMS)
 		var out := _out(ring, ring[4], ring[5])
 		for pair: Vector2i in [Vector2i(0, 1), Vector2i(1, 3), Vector2i(3, 2), Vector2i(2, 0)]:
 			var p := strip[pair.x]

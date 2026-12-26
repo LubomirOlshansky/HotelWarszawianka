@@ -14,11 +14,11 @@ extends "res://scripts/landmarks/shared.gd"
 ## and the stone, `pilasters` giant pilasters between the bays, `balconies` stone balcony fronts on
 ## the first floor, `min_face` the shortest face that gets a front (the ends of a long block stay LoD2's).
 const UWB := {
-	"uw_poseminaryjny": {"top": 18.5, "floors": 2, "bay": 3.7, "wall": "#e6dcba", "trim": "#f4f0e4", "pilasters": true, "balconies": true, "min_face": 12.0},
-	"uw_szkola_glowna": {"top": 19.7, "floors": 2, "bay": 3.7, "wall": "#ebe2cd", "trim": "#f4f0e4", "pilasters": false, "balconies": false, "min_face": 12.0},
-	"uw_porektorski": {"top": 17.65, "floors": 2, "bay": 3.7, "wall": "#e8dcbc", "trim": "#f4f0e4", "pilasters": false, "balconies": true, "min_face": 12.0},
-	"uw_pomuzealny": {"top": 22.7, "floors": 2, "bay": 3.9, "wall": "#e8e0c9", "trim": "#f4f0e4", "pilasters": true, "balconies": false, "min_face": 12.0},
-	"uw_audytoryjny": {"top": 22.9, "floors": 2, "bay": 3.9, "wall": "#e8dfc8", "trim": "#f4f0e4", "pilasters": true, "balconies": false, "min_face": 12.0},
+	"uw_poseminaryjny": {"top": 18.5, "floors": 2, "bay": 3.7, "wall": "#ebe7dc", "trim": "#f4f0e4", "pilasters": true, "balconies": true, "min_face": 12.0},
+	"uw_szkola_glowna": {"top": 19.7, "floors": 2, "bay": 3.7, "wall": "#ebe7dc", "trim": "#f4f0e4", "pilasters": false, "balconies": false, "min_face": 12.0},
+	"uw_porektorski": {"top": 17.65, "floors": 2, "bay": 3.7, "wall": "#ebe7dc", "trim": "#f4f0e4", "pilasters": false, "balconies": true, "min_face": 12.0},
+	"uw_pomuzealny": {"top": 22.7, "floors": 2, "bay": 3.9, "wall": "#ebe7dc", "trim": "#f4f0e4", "pilasters": true, "balconies": false, "min_face": 12.0},
+	"uw_audytoryjny": {"top": 22.9, "floors": 2, "bay": 3.9, "wall": "#ebe7dc", "trim": "#f4f0e4", "pilasters": true, "balconies": false, "min_face": 12.0},
 	"uw_mineralogiczny": {"eave": 16.6, "floors": 2, "bay": 3.7, "wall": "#e9dcc0", "trim": "#f4f0e4", "pilasters": false, "balconies": true, "min_face": 12.0},
 	"not_dom_technika": {"top": 27.0, "floors": 2, "bay": 3.2, "wall": "#e6dcc6", "trim": "#f0e9da", "pilasters": true, "balconies": false, "arched_first": true, "min_face": 5.0},
 	"traugutta_west": {"top": 28.85, "floors": 3, "bay": 3.7, "wall": "#e2cfb0", "trim": "#efe6d2", "pilasters": false, "balconies": false, "min_face": 5.0},

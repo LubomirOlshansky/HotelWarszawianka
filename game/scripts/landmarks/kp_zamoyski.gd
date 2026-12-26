@@ -129,7 +129,7 @@ func _build_kp_nowy_swiat_69(site: Dictionary) -> void:
 			var start := a.lerp(opposite_a, 0.5).lerp(b.lerp(opposite_b, 0.5), 0.14)
 			var finish := a.lerp(opposite_a, 0.5).lerp(b.lerp(opposite_b, 0.5), 0.86)
 			kit_seamed_pitch(_zam_at(a, HOUSE_EAVE), _zam_at(b, HOUSE_EAVE), _zam_at(start, HOUSE_RIDGE),
-					_zam_at(finish, HOUSE_RIDGE), HOUSE_TILE, 100.0)
+					_zam_at(finish, HOUSE_RIDGE), HOUSE_TILE, NO_SEAMS)
 			var normal := _zam_gradient(_zam_at(a, HOUSE_EAVE), _zam_at(b, HOUSE_EAVE), _zam_at(start, HOUSE_RIDGE))
 			for bay in 9:
 				var t := (float(bay) + 0.5) / 9.0
@@ -147,7 +147,7 @@ func _build_kp_nowy_swiat_69(site: Dictionary) -> void:
 			var start := a.lerp(b, 0.5)
 			var finish := eaves[(i + 3) % eaves.size()].lerp(eaves[(i + 2) % eaves.size()], 0.5)
 			var hip := _zam_at(start.lerp(finish, 0.14), HOUSE_RIDGE)
-			kit_seamed_pitch(_zam_at(a, HOUSE_EAVE), _zam_at(b, HOUSE_EAVE), hip, hip, HOUSE_TILE.darkened(0.08), 100.0)
+			kit_seamed_pitch(_zam_at(a, HOUSE_EAVE), _zam_at(b, HOUSE_EAVE), hip, hip, HOUSE_TILE.darkened(0.08), NO_SEAMS)
 	_kp_house_fronts(ring)
 	_collide(ring)
 
@@ -192,11 +192,11 @@ func _zamoyski_sheet() -> void:
 			# under the cross-gable or doubled sheet surface along the two valleys.
 			var meet := ridge[i].lerp(ridge[i + 1], 0.5)
 			var apex := a.lerp(b, 0.5) + Vector3.UP * 2.68
-			kit_seamed_pitch(a, apex, meet, meet, ZAM_SHEET.darkened(0.03), 1.65)
-			kit_seamed_pitch(apex, b, meet, meet, ZAM_SHEET, 1.65)
+			kit_seamed_pitch(a, apex, meet, meet, ZAM_SHEET.darkened(0.03), NO_SEAMS)
+			kit_seamed_pitch(apex, b, meet, meet, ZAM_SHEET, NO_SEAMS)
 			_zamoyski_rooflights(a, apex, meet, meet, [Vector2(0.40, 0.38), Vector2(0.87, 0.38)])
-			kit_seamed_pitch(a, meet, ridge[i], ridge[i], ZAM_SHEET, 1.65)
-			kit_seamed_pitch(meet, b, ridge[i + 1], ridge[i + 1], ZAM_SHEET, 1.65)
+			kit_seamed_pitch(a, meet, ridge[i], ridge[i], ZAM_SHEET, NO_SEAMS)
+			kit_seamed_pitch(meet, b, ridge[i + 1], ridge[i + 1], ZAM_SHEET, NO_SEAMS)
 			var trim := kit_front_out(east[i], east[i + 1], Vector2.RIGHT)
 			kit_pediment(trim * 0.5, trim * 0.5, _g + ZAM_EAVE, 2.68, ZAM_TRIM, ZAM_SHEET,
 					0.15, ZAM_BASE.darkened(0.12), 0.24)
@@ -204,21 +204,21 @@ func _zamoyski_sheet() -> void:
 			kit_cartouche(trim * 0.5, _g + ZAM_EAVE + 1.06, 1.32, 0.94, ZAM_TRIM.darkened(0.08))
 			kit_front(Vector2.ZERO, Vector2.RIGHT)
 		else:
-			kit_seamed_pitch(a, b, ridge[i], ridge[i + 1], ZAM_SHEET, 1.65)
+			kit_seamed_pitch(a, b, ridge[i], ridge[i + 1], ZAM_SHEET, NO_SEAMS)
 			if i == 1 or i == 3:
 				var east_lights := [Vector2(0.30, 0.67), Vector2(0.39, 0.67), Vector2(0.62, 0.68)] if i == 1 else [Vector2(0.49, 0.60), Vector2(0.75, 0.65)]
 				_zamoyski_rooflights(a, b, ridge[i], ridge[i + 1], east_lights)
 		var wa := _zam_at(west[i], ZAM_EAVE + float(crown[i]))
 		var wb := _zam_at(west[i + 1], ZAM_EAVE + float(crown[i + 1]))
 		_zamoyski_eave_return(wa, wb, Vector2.LEFT)
-		kit_seamed_pitch(wa, wb, ridge[i], ridge[i + 1], ZAM_SHEET.darkened(0.04), 1.65)
+		kit_seamed_pitch(wa, wb, ridge[i], ridge[i + 1], ZAM_SHEET.darkened(0.04), NO_SEAMS)
 		if i > 0 and i < 4:
 			_zamoyski_rooflights(wa, wb, ridge[i], ridge[i + 1], [Vector2(0.30, 0.69), Vector2(0.57, 0.71), Vector2(0.74, 0.69)])
 	for end in [0, east.size() - 1]:
 		var a := _zam_at(east[end], ZAM_EAVE + float(crown[end]))
 		var b := _zam_at(west[end], ZAM_EAVE + float(crown[end]))
 		_zamoyski_eave_return(a, b, Vector2.UP if end == 0 else Vector2.DOWN)
-		kit_seamed_pitch(a, b, ridge[end], ridge[end], ZAM_SHEET.darkened(0.06), 1.65)
+		kit_seamed_pitch(a, b, ridge[end], ridge[end], ZAM_SHEET.darkened(0.06), NO_SEAMS)
 	for index in ridge.size():
 		var at := ridge[index]
 		kit_chimney(at.x - 0.22, at.z, at.y - 0.48, 1.85, ZAM_TRIM.lightened(0.10), 1.05, PAL_ROOF_GREY)

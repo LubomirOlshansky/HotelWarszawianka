@@ -4458,7 +4458,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"grodzicki":
 				_run(&"_build_grodzicki", [s])
 			"stara_buw":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the front and flanks are ours
+				_run(&"_build_rynek_houses", [s])  # the body and its flat roof; the fronts are kit work
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])

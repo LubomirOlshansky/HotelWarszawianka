@@ -136,11 +136,11 @@ func _sz_wings() -> void:
 				_sz_roof_triangle(e0, e1, r1)
 				_sz_roof_triangle(e0, r1, r0)
 			else:
-				kit_seamed_pitch(e0, e1, r0, r1, SZ_COPPER, 1.55 if side == 0 else 1.94)
+				kit_seamed_pitch(e0, e1, r0, r1, SZ_COPPER, NO_SEAMS)
 		kit_seamed_pitch(_sz_roof_point(SZ_STRIP[side], SZ_COURT_TOP), _sz_roof_point(SZ_STRIP[next], SZ_COURT_TOP),
-				_sz_roof_point(ridge0, SZ_RIDGE_Y), _sz_roof_point(ridge1, SZ_RIDGE_Y), SZ_COPPER.lightened(0.06), 2.5)
+				_sz_roof_point(ridge0, SZ_RIDGE_Y), _sz_roof_point(ridge1, SZ_RIDGE_Y), SZ_COPPER.lightened(0.06), NO_SEAMS)
 		kit_seamed_pitch(_sz_roof_point(SZ_COURT[side], SZ_COURT_TOP), _sz_roof_point(SZ_COURT[next], SZ_COURT_TOP),
-				_sz_roof_point(SZ_STRIP[side], SZ_COURT_TOP), _sz_roof_point(SZ_STRIP[next], SZ_COURT_TOP), SZ_INNER, 30.0)
+				_sz_roof_point(SZ_STRIP[side], SZ_COURT_TOP), _sz_roof_point(SZ_STRIP[next], SZ_COURT_TOP), SZ_INNER, NO_SEAMS)
 	kit_flood_wall(0.0)
 
 

@@ -18,6 +18,7 @@ const KP_ZINC := Color("#a4aeb6")
 const KP_PLASTER := Color("#e1d2ab")
 const KP_ARCADE := Color("#c6b9a2")
 ## Comparable light on these north and south surfaces still shows two different party materials.
+const KP_TALL_NOTCH := [Vector2(-386.7, -592.3), Vector2(-393.9, -589.4), Vector2(-391.2, -582.6), Vector2(-383.9, -585.5)]
 const KP_FIRE_BRICK := Color("#b88d79")
 const KP_FIRE_PLASTER := Color("#c8c7c3")
 const KP_BLOCK_METAL := Color("#b9bec1")
@@ -268,7 +269,7 @@ func _kpo_deck(ring: PackedVector2Array, deck: float, top: float, wall: Color, r
 ## Stepped roofs leave a lower dark deck visible between the raised, separately capped fields.
 func _build_kp_sewerynow_tall(site: Dictionary) -> void:
 	var mapped: PackedVector2Array = site["zone"][0]
-	var ring := _simplify(mapped, 0.83)
+	var ring := _kpo_tall_notch(_simplify(mapped, 0.83))
 	_mode = M_STONE
 	_g = float(map.terrain_height(-414.0, -569.0))
 	var bottom := _ground_under(mapped) - 0.65
@@ -282,9 +283,21 @@ func _build_kp_sewerynow_tall(site: Dictionary) -> void:
 		_wall(a, b, bottom, rim, out, KP_FIRE_BRICK if south_party else KP_FIRE_PLASTER)
 	_kpo_deck(ring, deck, rim, KP_FIRE_PLASTER, PAL_ROOF_DARK.darkened(0.12))
 	kit_front(Vector2(-418.7, -564.6), Vector2(-381.8, -579.7))
-	var shoulder := _lrect(Rect2(23.5, -18.9, 14.9, 16.7))
-	_prism(shoulder, deck, deck + 0.95, KP_FIRE_PLASTER, Color.TRANSPARENT)
-	_kpo_deck(shoulder, deck + 0.53, deck + 0.95, KP_FIRE_PLASTER, PAL_ROOF_DARK)
+	# the low roof between the two east wings, and the wings' own dark slopes that fall to it
+	_prism(PackedVector2Array(KP_TALL_NOTCH), bottom, _g + 7.4, KP_FIRE_PLASTER, PAL_ROOF_DARK)
+	var back := 24.2
+	for arm: Array in [[-0.45, -6.6], [-19.0, -14.6]]:  # the outer wall's v, the notch wall's v
+		var high := deck + 1.5
+		var low := deck + 0.12
+		var a := _w(back, arm[0])
+		var b := _w(39.4, arm[0])
+		var c := _w(39.4, arm[1])
+		var d := _w(back, arm[1])
+		var n := Vector3((c - b).normalized().x * 0.2, 1.0, (c - b).normalized().y * 0.2).normalized()
+		_quad(Vector3(a.x, high, a.y), Vector3(b.x, high, b.y), Vector3(c.x, low, c.y), Vector3(d.x, low, d.y), n, PAL_ROOF_DARK)
+		var wall_out := (b - c).normalized()
+		_wall(a, b, deck, high + 0.35, wall_out, KP_FIRE_BRICK if arm[0] > -1.0 else KP_FIRE_PLASTER)
+		_wall(b, c, deck, deck + 0.8, _a, KP_FIRE_PLASTER)
 	var fold := _lrect(Rect2(13.4, -6.0, 9.3, 4.45))
 	_prism(fold, deck, deck + 0.16, PAL_ROOF_DARK, Color.TRANSPARENT)
 	_gable(13.4, 22.7, -3.775, 2.225, deck + 0.16, 0.86, KP_FIRE_PLASTER, PAL_ROOF_DARK)
@@ -296,20 +309,32 @@ func _build_kp_sewerynow_tall(site: Dictionary) -> void:
 	_collide(ring)
 
 
+## The map draws the block whole; the 3D view and the laser roofs show a light well 7 m wide cut into its
+## east end down to a low roof. The well's corners go into the outline, on the edge that faces east.
+func _kpo_tall_notch(ring: PackedVector2Array) -> PackedVector2Array:
+	var cut := PackedVector2Array()
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		cut.append(a)
+		if _out(ring, a, b).x > 0.8 and a.distance_to(b) > 15.0:
+			var well := PackedVector2Array(KP_TALL_NOTCH)
+			if a.distance_squared_to(well[0]) > a.distance_squared_to(well[3]):
+				well.reverse()
+			cut.append_array(well)
+	return cut
+
+
 ## Pale stacks run along the dark sections and leave the east shoulder's centre open.
 func _kpo_tall_roof(deck: float) -> void:
 	for u: float in [2.55, 4.55, 6.75]:
 		kit_chimney(u, -2.2, deck + 0.22, 1.12, PAL_CREAM_STONE, 0.95, PAL_ROOF_PALE)
-	for u: float in [24.75, 27.8, 33.7, 36.5]:
-		kit_chimney(u, -3.05, deck + 0.53, 1.22, PAL_CREAM_STONE, 1.03, PAL_ROOF_PALE)
+	for u: float in [24.75, 29.5, 34.2, 38.3]:
+		kit_chimney(u, -0.9, deck + 0.9, 1.1, PAL_CREAM_STONE, 1.9, PAL_ROOF_PALE)
 	for u: float in [25.6, 30.1, 35.7]:
-		kit_chimney(u, -17.0, deck + 0.53, 0.91, PAL_PALE_CONCRETE, 1.18, PAL_ROOF_PALE)
+		kit_chimney(u, -18.4, deck + 0.9, 0.91, PAL_PALE_CONCRETE, 1.9, PAL_ROOF_PALE)
 	_prism(_lrect(Rect2(22.9, -12.95, 4.15, 3.45)), deck, deck + 1.36,
 			PAL_PALE_CONCRETE, PAL_ROOF_DARK.lightened(0.10))
-	_prism(_lrect(Rect2(29.25, -10.4, 3.05, 2.6)), deck + 0.53, deck + 1.45,
-			PAL_ROOF_PALE, PAL_ALUMINIUM)
-	_prism(_lrect(Rect2(36.2, -13.85, 1.48, 2.65)), deck + 0.53, deck + 1.53,
-			KP_FIRE_PLASTER, PAL_ROOF_DARK)
 
 
 ## The party walls have only scattered ventilation holes. The lightwell walls carry the flats.
@@ -323,9 +348,9 @@ func _kpo_tall_fronts(ring: PackedVector2Array) -> void:
 		kit_flat(5.6, true)  # Profile: flats_warm
 		kit_use(Use.FLAT)
 		if width > 23.0:
-			kit_panes([width * 0.31], [_g + 10.65, _g + 17.2], 0.29, 0.47, PAL_DARK_DOOR, 0.05, false)
-			kit_panes([width * 0.56], [_g + 5.7, _g + 12.0, _g + 19.6, _g + 23.0], 0.36, 0.59, PAL_DARK_DOOR, 0.05, false)
-			kit_panes([width * 0.65], [_g + 15.8, _g + 24.65], 0.28, 0.41, PAL_DARK_DOOR, 0.05, false)
+			for k in 14:  # small holes, no two in one line: the 3D view's party walls
+				var u := width * (0.06 + 0.88 * fmod(0.37 + k * 0.618, 1.0))
+				kit_panes([u], [_g + 4.2 + 1.62 * k], 0.36, 0.95, PAL_DARK_DOOR, 0.05, false)
 			continue
 		if width < 3.0:
 			continue

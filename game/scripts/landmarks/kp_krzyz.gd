@@ -92,20 +92,20 @@ func _krzyz_roof(g: float) -> void:
 		var bend := Vector3(shoulder, e, -27.15)
 		var back := Vector3(shoulder, e, -42.35)
 		var toe := Vector3(shoulder, e, front.z)
-		kit_seamed_pitch(crossing, front, bend, toe, copper)
+		kit_seamed_pitch(crossing, front, bend, toe, copper, NO_SEAMS)
 		kit_seamed_pitch(Vector3(aisle, low, bend.z), Vector3(aisle, low, -9.0),
-				bend, Vector3(shoulder, e, -9.0), copper.darkened(0.04))
+				bend, Vector3(shoulder, e, -9.0), copper.darkened(0.04), NO_SEAMS)
 		var inner := m + side * 10.9
 		var meet := e - 3.3 * 2.8 / 6.65
 		kit_seamed_pitch(Vector3(inner, meet, -9.0), Vector3(inner, meet, front.z),
-				Vector3(shoulder, e, -9.0), toe, copper.darkened(0.04))
+				Vector3(shoulder, e, -9.0), toe, copper.darkened(0.04), NO_SEAMS)
 		var east_corner := Vector3(end, e, bend.z)
 		var west_corner := Vector3(end, e, back.z)
-		kit_seamed_pitch(crossing, hip, bend, east_corner, copper)
-		kit_seamed_pitch(crossing, hip, back, west_corner, copper)
-		kit_seamed_pitch(east_corner, west_corner, hip, hip, copper)
-		kit_seamed_pitch(back, Vector3(shoulder, e, -64.15), crossing, west, copper)
-	kit_seamed_pitch(Vector3(m - 7.6, e, -64.15), Vector3(m + 7.6, e, -64.15), west, west, copper)
+		kit_seamed_pitch(crossing, hip, bend, east_corner, copper, NO_SEAMS)
+		kit_seamed_pitch(crossing, hip, back, west_corner, copper, NO_SEAMS)
+		kit_seamed_pitch(east_corner, west_corner, hip, hip, copper, NO_SEAMS)
+		kit_seamed_pitch(back, Vector3(shoulder, e, -64.15), crossing, west, copper, NO_SEAMS)
+	kit_seamed_pitch(Vector3(m - 7.6, e, -64.15), Vector3(m + 7.6, e, -64.15), west, west, copper, NO_SEAMS)
 
 
 ## The two end points on the north boundary are shared with building 5803.

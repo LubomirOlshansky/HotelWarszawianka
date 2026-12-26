@@ -93,6 +93,7 @@ func _build_czapski(site: Dictionary) -> void:
 		var width := kit_front_out(a, b, out)
 		kit_flat(0.0, true)  # Profile: palace_warm
 		_cz_facade(i, width, eave - _g, risalit, pavilion)
+	_flood = false  # the floodlights stop at the cornice: a lit tile roof outshone the windows
 	_cz_roofs()
 	_collide(ring)
 
@@ -199,7 +200,7 @@ func _cz_facade(edge: int, width: float, height: float, risalit: bool, pavilion:
 		var ridge_back := Vector3(centre, eave + 3.02, -6.6)
 		for u: float in [0.0, width]:
 			kit_seamed_pitch(Vector3(u, eave, 0.0), Vector3(u, eave, -6.6),
-					ridge, ridge_back, CZ_ZINC, 1.1)
+					ridge, ridge_back, CZ_ZINC, NO_SEAMS)
 		var cartouche := _w(centre, 0.44)
 		_disc(Vector3(cartouche.x, eave + 1.13, cartouche.y),
 				Vector3(_b.x, 0.0, _b.y), 0.57, 10, CZ_TRIM)
@@ -406,12 +407,12 @@ func _build_kp_misjonarze_dom(site: Dictionary) -> void:
 	var foot: Array[Vector3] = []
 	for p in plan:
 		foot.append(Vector3(p.x, eave, p.y))
-	kit_seamed_pitch(foot[0], foot[1], west_ridge, joint_ridge, MSZ_METAL, 2.1)
-	kit_seamed_pitch(foot[1], foot[2], joint_ridge, south_ridge, MSZ_METAL, 2.1)
-	kit_seamed_pitch(foot[2], foot[3], south_ridge, south_ridge, MSZ_METAL, 2.1)
-	kit_seamed_pitch(foot[3], foot[4], south_ridge, joint_ridge, MSZ_METAL.lightened(0.11), 2.1)
-	kit_seamed_pitch(foot[4], foot[5], joint_ridge, west_ridge, MSZ_METAL.lightened(0.11), 2.1)
-	kit_seamed_pitch(foot[5], foot[0], west_ridge, west_ridge, MSZ_METAL, 2.1)
+	kit_seamed_pitch(foot[0], foot[1], west_ridge, joint_ridge, MSZ_METAL, NO_SEAMS)
+	kit_seamed_pitch(foot[1], foot[2], joint_ridge, south_ridge, MSZ_METAL, NO_SEAMS)
+	kit_seamed_pitch(foot[2], foot[3], south_ridge, south_ridge, MSZ_METAL, NO_SEAMS)
+	kit_seamed_pitch(foot[3], foot[4], south_ridge, joint_ridge, MSZ_METAL.lightened(0.11), NO_SEAMS)
+	kit_seamed_pitch(foot[4], foot[5], joint_ridge, west_ridge, MSZ_METAL.lightened(0.11), NO_SEAMS)
+	kit_seamed_pitch(foot[5], foot[0], west_ridge, west_ridge, MSZ_METAL, NO_SEAMS)
 	_cap(ring.slice(2, 8), eave, MSZ_METAL)
 	for pair: Array in [[west.lerp(corner, 0.29), 1.12], [west.lerp(corner, 0.63), 1.24],
 			[corner.lerp(south, 0.26), 1.16], [corner.lerp(south, 0.78), 1.23]]:

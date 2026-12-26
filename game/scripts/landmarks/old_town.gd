@@ -4203,7 +4203,9 @@ const KAZIM_WHITE := Color("#f3f1ea")
 
 const UW_CREAM := Color("#ebdcb6")      ## Pałac Uruskich's warm cream plaster (photos 8047, 8049)
 const UW_CREAM_LIT := Color("#f2e7cb")  ## its pilasters, cornice and window surrounds
-const UW_LIB := Color("#ede4c9")        ## the Old Library's pale stone (8056)
+const UW_FELT := Color("#66666c")       ## the dark felt of the palace's court wing and the Old Library (3D view)
+const UW_VERDIGRIS := Color("#7fc0ab")  ## the Old Library's roof rim
+const UW_LIB := Color("#ede8dc")        ## the Old Library's pale stone (8056)
 const UW_LIB_TRIM := Color("#f5efdc")   ## its columns, balustrades and cornice
 const UW_YELLOW := Color("#e6cd7e")     ## Kazimierzowski's garden front (8065, 8066)
 const UW_BRICK := Color("#9a4a36")      ## the escarpment wall's brick (8066-8068)
@@ -4218,6 +4220,8 @@ const UW_BLIND := Color("#d6d4c8")      ## the pale blinds behind its windows
 ## so +v points out (west, down the avenue to the gate). The middle (u 6.1-19.4) stands 2.9 m out.
 const UW_LIB_N := Vector2(-334.9, -713.7)
 const UW_LIB_S := Vector2(-324.3, -690.5)
+const UW_LIB_NE := Vector2(-292.7, -732.9)
+const UW_LIB_SE := Vector2(-282.0, -709.6)
 ## Pałac Uruskich's street front (the board's 3): north end to south end, +v out to the street.
 const UW_URU_N := Vector2(-487.3, -691.7)
 const UW_URU_S := Vector2(-469.2, -650.5)
@@ -4460,27 +4464,27 @@ func _build_uruski(_site: Dictionary) -> void:
 	var trim := UW_CREAM_LIT
 	var glass := PAL_GLASS_DARK
 	var mid := [11.3, 33.8]
-	var base_top := g + 5.0
+	var base_top := g + 4.10
 	# the middle: wall, rustication, the first-floor band, windows with relief panels under the
 	# pedimented ones, cornice, the balcony
 	kit_face(0.1)
-	kit_wall(mid[0], mid[1], g - 0.4, g + 16.0, wall)
+	kit_wall(mid[0], mid[1], g - 0.4, g + 13.60, wall)
 	kit_bands(mid[0], mid[1], g + 0.6, base_top, 0.55, wall)
 	kit_ledge(mid[0], mid[1], base_top, 0.35, trim, 0.12)
 	kit_face(0.15)  # the ground floor's openings stand clear of the rustication's grooves
-	var bays := kit_window_grid(mid[0] + 0.6, mid[1] - 0.6, 7, [g + 1.3], 2.5, Win.SILL, trim, glass, 0.62, [Vector2i(1, 0)])
+	var bays := kit_window_grid(mid[0] + 0.6, mid[1] - 0.6, 7, [g + 1.10], 2.5, Win.SILL, trim, glass, 0.62, [Vector2i(1, 0)])
 	kit_door(bays[1], g, 3.4, 0.75, trim, PAL_OAK)
 	kit_face(0.1)
-	kit_window_grid(mid[0] + 0.6, mid[1] - 0.6, 7, [g + 6.4], 2.6, Win.PEDIMENT, trim, glass, 0.62, [Vector2i(1, 0)])
-	kit_window_grid(mid[0] + 0.6, mid[1] - 0.6, 7, [g + 11.3], 2.1, Win.SILL_HEAD, trim, glass, 0.58)
-	kit_window(bays[1], g + 6.4, 2.9, Win.PEDIMENT, trim, glass, 0.62)  # the balcony door
-	kit_balcony(bays[1], g + 6.2, 1.6, Balcony.IRON, PAL_IRON, trim, 1.1)
+	kit_window_grid(mid[0] + 0.6, mid[1] - 0.6, 7, [g + 5.44], 2.6, Win.PEDIMENT, trim, glass, 0.62, [Vector2i(1, 0)])
+	kit_window_grid(mid[0] + 0.6, mid[1] - 0.6, 7, [g + 9.61], 2.1, Win.SILL_HEAD, trim, glass, 0.58)
+	kit_window(bays[1], g + 5.44, 2.9, Win.PEDIMENT, trim, glass, 0.62)  # the balcony door
+	kit_balcony(bays[1], g + 5.27, 1.6, Balcony.IRON, PAL_IRON, trim, 1.1)
 	for k in bays.size():
 		if k != 1:
-			_kbox(bays[k] - 0.55, bays[k] + 0.55, 0.1, 0.16, g + 5.55, g + 6.05, trim)  # the panel under the sill
-	kit_ledge(mid[0], mid[1], g + 10.6, 0.2, trim)
-	kit_cornice(mid[0], mid[1], g + 16.0, trim, 0.55, 0.9)
-	_uw_uruski_group((bays[1] + bays[2]) * 0.5, g + 16.55, trim.darkened(0.08))
+			_kbox(bays[k] - 0.55, bays[k] + 0.55, 0.1, 0.16, g + 4.72, g + 5.14, trim)  # the panel under the sill
+	kit_ledge(mid[0], mid[1], g + 9.01, 0.2, trim)
+	kit_cornice(mid[0], mid[1], g + 13.60, trim, 0.55, 0.9)
+	_uw_uruski_group((bays[1] + bays[2]) * 0.5, g + 14.07, trim.darkened(0.08))
 	# the risalits: a storey taller, four fluted giant pilasters, the frieze of paired consoles
 	# under the deep cornice (photos 8047, 8049)
 	for r: Array in [[0.0, 11.3], [33.8, 45.0]]:
@@ -4489,49 +4493,64 @@ func _build_uruski(_site: Dictionary) -> void:
 	# where LoD2's mass steps in
 	var side := kit_front(UW_URU_S, Vector2(-456.1, -655.9))
 	kit_face(0.1)  # clear of LoD2's wall on the outline
-	kit_wall(-0.7, side, g - 0.4, g + 20.6, wall)
+	kit_wall(-0.7, side, g - 0.4, g + 16.69, wall)
 	kit_bands(-0.7, side, g + 0.6, base_top, 0.55, wall)
 	kit_ledge(-0.7, side, base_top, 0.35, trim, 0.12)
-	kit_cornice(11.3, side, g + 20.6, trim, 0.6, 1.0)
+	kit_cornice(11.3, side, g + 16.69, trim, 0.6, 1.0)
 	_uw_uruski_risalit(-0.7, 11.3, 0.1, g, base_top, wall, trim, glass)
+	# the north wing by the court is under dark felt, not copper: a hipped skin over LoD2's roof
+	var eave := PackedVector2Array([Vector2(-476.7, -705.6), Vector2(-446.2, -719.0), Vector2(-440.7, -704.9), Vector2(-470.2, -692.3)])
+	var r0 := Vector3(-467.9, 24.05, -701.8)
+	var r1 := Vector3(-449.1, 24.05, -710.0)
+	var low := func(n: int) -> Vector3: return Vector3(eave[n].x, 22.05, eave[n].y)
+	_uw_slope(low.call(0), low.call(1), r1, r0)
+	_uw_slope(low.call(1), low.call(2), r1, r1)
+	_uw_slope(low.call(2), low.call(3), r0, r1)
+	_uw_slope(low.call(3), low.call(0), r0, r0)
 	kit_front(UW_URU_N, UW_URU_S)
 	_collide(_lrect(Rect2(0.0, -1.0, 45.0, 2.0)))
 
 
+## One slope of the north wing's felt roof, an eave line and the ridge over it.
+func _uw_slope(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	_quad(a, b, c, d, n if n.y > 0.0 else -n, UW_FELT)
+
+
 ## One face of Uruski's risalit from u0 to u1 standing at v: rusticated ground floor, three bays
 ## between four fluted giant pilasters with leafy capitals, pedimented first-floor windows over
-## relief panels, the frieze of paired consoles and the deep cornice at g + 20.6.
+## relief panels, the frieze of paired consoles and the deep cornice.
 func _uw_uruski_risalit(u0: float, u1: float, v: float, g: float, base_top: float, wall: Color, trim: Color, glass: Color) -> void:
 	kit_face(v)
-	kit_wall(u0, u1, g - 0.4, g + 20.6, wall)
+	kit_wall(u0, u1, g - 0.4, g + 16.69, wall)
 	kit_bands(u0, u1, g + 0.6, base_top, 0.55, wall)
 	kit_ledge(u0, u1, base_top, 0.35, trim, 0.12)
 	var step := (u1 - u0 - 1.0) / 3.0
 	var flute := trim.darkened(0.12)
 	for i in 4:  # the giant pilasters, fluted, from the first floor to the frieze
 		var pu := u0 + 0.5 + i * step
-		kit_pilaster(pu, base_top + 0.35, g + 18.7, trim, 0.8, 0.16)
+		kit_pilaster(pu, base_top + 0.35, g + 15.15, trim, 0.8, 0.16)
 		for f: float in [-0.2, 0.0, 0.2]:
-			_kbox(pu + f - 0.04, pu + f + 0.04, v + 0.15, v + 0.17, base_top + 0.9, g + 18.0, flute)
-		_kbox(pu - 0.5, pu + 0.5, v - 0.02, v + 0.3, g + 18.0, g + 18.7, trim.lightened(0.04))  # the capital's leaves
+			_kbox(pu + f - 0.04, pu + f + 0.04, v + 0.15, v + 0.17, base_top + 0.9, g + 14.58, flute)
+		_kbox(pu - 0.5, pu + 0.5, v - 0.02, v + 0.3, g + 14.58, g + 15.15, trim.lightened(0.04))  # the capital's leaves
 	var centres: Array[float] = []
 	for i in 3:
 		centres.append(u0 + 0.5 + (i + 0.5) * step)
 	kit_face(v + 0.05)
 	for c: float in centres:
-		kit_window(c, g + 1.3, 2.5, Win.SILL, trim, glass, 0.62)
-		kit_window(c, g + 6.4, 2.6, Win.PEDIMENT, trim, glass, 0.62)
-		kit_window(c, g + 11.0, 2.4, Win.SILL_HEAD, trim, glass, 0.6)
-		kit_window(c, g + 15.4, 2.0, Win.SILL_HEAD, trim, glass, 0.6)
-		_kbox(c - 0.55, c + 0.55, v + 0.05, v + 0.11, g + 5.55, g + 6.05, trim)  # the panel under the sill
+		kit_window(c, g + 1.05, 2.5, Win.SILL, trim, glass, 0.62)
+		kit_window(c, g + 5.18, 2.6, Win.PEDIMENT, trim, glass, 0.62)
+		kit_window(c, g + 8.91, 2.4, Win.SILL_HEAD, trim, glass, 0.6)
+		kit_window(c, g + 12.47, 2.0, Win.SILL_HEAD, trim, glass, 0.6)
+		_kbox(c - 0.55, c + 0.55, v + 0.05, v + 0.11, g + 4.50, g + 4.90, trim)  # the panel under the sill
 	kit_face(v)
-	kit_ledge(u0, u1, g + 10.4, 0.2, trim)
-	kit_ledge(u0, u1, g + 18.7, 0.25, trim, 0.2)  # the frieze's foot
+	kit_ledge(u0, u1, g + 8.42, 0.2, trim)
+	kit_ledge(u0, u1, g + 15.15, 0.25, trim, 0.2)  # the frieze's foot
 	var n := int((u1 - u0) / 0.7)
 	for k in n:  # the paired consoles of the frieze
 		var cu := u0 + 0.35 + k * (u1 - u0 - 0.7) / maxf(n - 1, 1)
-		_kbox(cu - 0.1, cu + 0.1, v, v + 0.7, g + 19.0, g + 20.05, trim)
-	kit_cornice(u0, u1, g + 20.6, trim, 0.6, 1.3)
+		_kbox(cu - 0.1, cu + 0.1, v, v + 0.7, g + 15.39, g + 16.24, trim)
+	kit_cornice(u0, u1, g + 16.69, trim, 0.6, 1.3)
 
 
 ## The sculpture group on Uruski's middle (8047, 8049): a high pedestal with scrolls at its
@@ -4558,7 +4577,7 @@ func _uw_uruski_group(u: float, y: float, col: Color) -> void:
 ## windows over little balustrades, the mezzanine's paired windows, the entablature, balustrades
 ## on the ends, and on the middle the attic with the clock (a real one: the hands show Warsaw's
 ## time) and the sculpture group of three. On the flanks, giant pilasters with busts between the
-## windows (8070), along the 24 m nearest the front.
+## windows (8070), all the way round. The body under the flat felt roof is a row of krakowskie_rows.gd.
 func _build_stara_buw(_site: Dictionary) -> void:
 	kit_front(UW_LIB_N, UW_LIB_S)
 	_g = map.terrain_height((UW_LIB_N.x + UW_LIB_S.x) * 0.5, (UW_LIB_N.y + UW_LIB_S.y) * 0.5)
@@ -4624,10 +4643,8 @@ func _build_stara_buw(_site: Dictionary) -> void:
 				kit_window(cu + s, g + 12.7, 1.25, Win.PLAIN, trim, glass, 0.32)
 			kit_attic(u0, u1, top + 1.7, trim, 1.1, Attic.BALUSTRADE)
 	# the flanks: giant pilasters with busts between the tall windows (photo 8070)
-	for side: Array in [[UW_LIB_N, Vector2(-318.7, -721.8)], [UW_LIB_S, Vector2(-306.4, -698.5)]]:
-		var a0: Vector2 = side[0]
-		var a1: Vector2 = side[1]
-		var length := kit_front(a1, a0) if side[0] == UW_LIB_N else kit_front(a0, a1)
+	for side: Array in [[UW_LIB_NE, UW_LIB_N], [UW_LIB_S, UW_LIB_SE], [UW_LIB_SE, UW_LIB_NE]]:
+		var length := kit_front(side[0], side[1])
 		kit_face(0.1)
 		var n := int(length / 4.6)
 		for k in n + 1:
@@ -4644,6 +4661,16 @@ func _build_stara_buw(_site: Dictionary) -> void:
 		kit_ledge(0.0, length, g + 4.6, 0.3, trim, 0.14)
 		kit_ledge(0.0, length, top, 1.3, trim, 0.1)
 		kit_cornice(0.0, length, top + 1.3, trim, 0.4, 0.8)
+		_kbox(-0.15, length + 0.15, -0.5, 0.3, top + 1.3, top + 2.0, UW_VERDIGRIS)
+	# the roof: the raised middle with its rows of white vents between two glass strips, the long skylight behind
+	kit_front(UW_LIB_NE, UW_LIB_N)
+	for r: Array in [[4.5, 17.0, -15.0, -10.5], [22.5, 26.5, -19.5, -14.5], [22.5, 26.5, -11.0, -6.0]]:
+		_kbox(r[0] - 0.25, r[1] + 0.25, r[2] - 0.25, r[3] + 0.25, g + 17.2, g + 19.7, UW_LIB_TRIM)
+		_kbox(r[0], r[1], r[2], r[3], g + 19.7, g + 19.95, PAL_GLASS_DARK.lightened(0.25))
+	_kbox(27.5, 33.5, -16.5, -9.0, g + 17.2, g + 20.4, UW_FELT.darkened(0.1))
+	for u: float in [21.2, 27.8, 33.2]:
+		for k in 6:
+			_kbox(u - 0.45, u + 0.45, -18.4 + k * 2.4, -17.0 + k * 2.4, g + 18.5, g + 21.0, UW_LIB_TRIM)
 	kit_front(UW_LIB_N, UW_LIB_S)
 	_collide(_lrect(Rect2(6.1, 0.0, 13.3, 3.1)))
 
@@ -10786,7 +10813,6 @@ func _nowa_dziekanka_fronts(north: Vector2, south: Vector2, rear: Vector2, wall:
 	var street_n := _wl(north)
 	var street_s := _wl(south)
 	var rear_n := _wl(rear)
-	var main_court := _w(37.95, -14.73)
 	var step_outer := _w(47.45, -14.71)
 	var step_inner := _w(47.89, -28.28)
 	var inner_taper := _w(45.52, -28.29)
@@ -10837,10 +10863,23 @@ func _nowa_dziekanka_fronts(north: Vector2, south: Vector2, rear: Vector2, wall:
 	kit_panes([bays[0], bays[1]], [_g + 0.72], 0.84, 0.64, glass, 0.060, false)
 	kit_shade(0.17, width - 0.17, _g + 15.47, 0.20, wall)
 
-	width = kit_front(main_court, rear_n)
+	width = kit_front(step_outer, rear_n)
 	kit_night("flats_warm", 16.0)
 	kit_flat(6.2)
-	kit_panes(_spread(1.7, width - 1.7, 9), [_g + 3.0, _g + 6.25, _g + 12.75], 1.17, 1.57, glass)
+	# the yard side: thirteen bays, pink panels beside the attic windows, white verticals between the tall ones
+	var yard := _spread(0.5, width - 0.5, 13)
+	var pitch := (width - 1.0) / 13.0
+	kit_casements(yard, [_g + 6.0], 2.7, 0.85, frame, glass, Bars.CROSS, false)
+	kit_casements(yard, [_g + 12.5], 1.6, 0.75, frame, glass, Bars.MULLION, false)
+	kit_panes(yard, [_g + 2.2], 1.5, 1.2, glass)
+	for i in 14:
+		var seam := 0.5 + pitch * i
+		var lo := maxf(seam - pitch * 0.5 + 0.95, 0.05)
+		var hi := minf(seam + pitch * 0.5 - 0.95, width - 0.05)
+		_kquad(lo, hi, _g + 12.2, _g + 14.9, 0.05, accent)
+		_kquad(maxf(seam - 0.2, 0.02), minf(seam + 0.2, width - 0.02), _g + 5.2, _g + 11.4, 0.07, frame)
+	for h: float in [4.9, 11.6, 15.3]:
+		kit_ledge(0.05, width - 0.05, _g + h, 0.25, frame, 0.14)
 	width = kit_front(step_inner, step_outer)
 	kit_night("glass_lantern")
 	kit_stair_strip(width - 1.85, _g + 2.8, _g + 12.7, 0.52, frame, stair, 3.30)
