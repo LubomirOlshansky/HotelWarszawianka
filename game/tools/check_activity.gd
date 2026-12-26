@@ -2283,6 +2283,7 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 		var shot := str(s.get("shot", task))
 		if task != "":
 			_expect(shots.has(task) and str(shots[task]["kind"]) in Tour.AT_PLACE and s != stops[-1], w + "stop %s: `task` is a shot done at the place, never the last stop's" % sid)
+			_expect(_pair(shots.get(task, {}).get("do")), w + "shot %s needs `do`, the few words of the panel" % task)
 			for k: String in {"slow": ["out"], "laps": ["round", "ring"]}.get(str(shots.get(task, {}).get("kind", "")), []):
 				_expect(s.has(k), w + "stop %s: its task needs `%s`" % [sid, k])
 			own_lines.append(str(s.get("near", "hello")))

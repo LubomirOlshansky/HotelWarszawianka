@@ -68,7 +68,7 @@
 			134.6,
 			838.4
 		],
-		"yaw": 0,
+		"yaw": -30.6,
 		"name": "Frascati",
 		"toast": [
 			"Po Latarnika na Frascati",
@@ -93,7 +93,16 @@
 			],
 			"name": "Plac Trzech Krzyży",
 			"task": "hush",
-			"near": "crosses"
+			"says": [
+				{
+					"at": [
+						-81.9,
+						560.0
+					],
+					"r": 48,
+					"tag": "crosses"
+				}
+			]
 		},
 		{
 			"id": "giants",
@@ -210,6 +219,10 @@
 			"hint": [
 				"Stań na 5 sekund. Posłuchaj miasta",
 				"Stop for 5 seconds. Listen to the city"
+			],
+			"do": [
+				"Stój i słuchaj",
+				"Stop and listen"
 			]
 		},
 		"slow": {
@@ -218,6 +231,10 @@
 			"hint": [
 				"Powoli obok gigantów, do 20 km/h",
 				"Creep past the giants, under 20 km/h"
+			],
+			"do": [
+				"Do 20 km/h",
+				"Under 20 km/h"
 			]
 		},
 		"laps": {
@@ -226,6 +243,10 @@
 			"hint": [
 				"Dwa kółka wokół placu",
 				"Two laps round the square"
+			],
+			"do": [
+				"Dwa kółka",
+				"Two laps"
 			]
 		}
 	},

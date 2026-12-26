@@ -30,6 +30,7 @@ extends "res://scripts/activity.gd"
 ## Pay *guess*: base - a hit's price for each hit + a shot's bonus for each shot; the ✕ drops it.
 ## Cost: nothing per frame while idle but a timer; during the tour one beacon and a status line.
 
+const Lang := preload("res://scripts/lang.gd")
 const Mood := preload("res://scripts/mood.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -40,6 +41,9 @@ const ARRIVE_KMH := StopAssist.STOP_SPEED * 3.6
 const HOLD := 1.0
 const BUMP_FREE := 3.0       # m/s: a softer touch costs nothing
 const BUMP_WAIT := 1.2       # s between two counted hits
+## The last stop's talk: no small talk within this many metres of it, and the card comes after this many seconds at the latest.
+const TALK_NEAR := 130.0
+const TALK_LAST := 18.0
 ## Every kind of shot a tour's data may ask for (the header says what each is).
 const KINDS := ["long", "static", "reverse", "fast", "tunnel", "quiet", "in_time", "hush", "slow", "laps"]
 ## The shots that fill while driving; the others are judged on arrival.
@@ -342,7 +346,7 @@ func _run_tick(dt: float) -> void:
 		_leg_t += dt
 		_shot_tick(dt, p, kmh, float(v[3]) if v.size() > 3 else 0.0)
 		_says_tick(p)
-		_banter_tick(dt)
+		_banter_tick(dt, d)
 	_status(d)
 	if stage == Stage.LEG and stops[stop].has("task"):
 		if not flying and d < arrive:
@@ -447,8 +451,14 @@ func _status(d: float) -> void:
 	var count := "%d/%d" % [mini(stop + (0 if stage == Stage.TO_PICKUP else 1), stops.size()), stops.size()]
 	if stage == Stage.TASK and _kind(_shot()) == "laps":
 		count = "%d/%d" % [mini(int(_shot_t) + 1, int(_need(_shot()))), int(_need(_shot()))]
+	# The night tour's panel names the place on the way and, there, what to do.
+	var facts := {}
+	if stage == Stage.TASK:
+		facts["address"] = Lang.pick(str(shots[_shot()]["do"][0]), str(shots[_shot()]["do"][1]))
+	elif stage == Stage.LEG and mood != null:
+		facts["address"] = str(stops[stop]["name"])
 	status(str(title()[0]), count,
-			"%d m" % roundi(d), hint, progress)
+			"%d m" % roundi(d), hint, progress, Color(0, 0, 0, 0), "", {}, false, facts)
 
 
 ## The leg's shot: a timer or a distance that fills while the player drives the way asked.
@@ -474,6 +484,13 @@ func _shot_tick(dt: float, p: Vector3, kmh: float, forward: float) -> void:
 				_shot_t = _need(shot)
 	if kind in FILLING and _shot_t >= _need(shot):
 		_got(shot)
+
+
+## A place that is driven through does not brake the car, nor ask it to stop (main.gd `_stop_assist`).
+func stop_spot() -> Vector3:
+	if phase == Phase.RUN and stage in [Stage.LEG, Stage.TASK] and _kind(_shot()) in ["slow", "laps"]:
+		return Vector3.INF
+	return super()
 
 
 # --- a task at its place --------------------------------------------------------------------------
@@ -560,10 +577,18 @@ func _hush(quiet: bool) -> void:
 			Sfx.release(row)
 
 
+## A line of dialogue is on the screen or waits for its turn.
+func _speaking() -> bool:
+	return hud.has_method("text_busy") and hud.text_busy()
+
+
 ## The lines before the last card: `talk` is [seconds in, tag], the last one with no tag is when the card comes.
 func _talk_tick(dt: float) -> void:
 	_talk_t += dt
 	var talk: Array = stops[stop]["talk"]
+	# The next line, and the card, wait for the line that is still on the screen.
+	if _talked > 0 and _talk_t < TALK_LAST and _speaking():
+		return
 	while _talked < talk.size() and _talk_t >= float(talk[_talked][0]):
 		if str(talk[_talked][1]) != "":
 			_say(str(talk[_talked][1]), 4.0)
@@ -608,8 +633,11 @@ func _got(shot: String) -> void:
 	_log("shot %s done" % shot)
 
 
-func _banter_tick(dt: float) -> void:
+func _banter_tick(dt: float, left: float) -> void:
 	if stops[stop].get("quiet", false):
+		return
+	# His last words start on time: no small talk just before them.
+	if stops[stop].has("talk") and left < TALK_NEAR:
 		return
 	_banter -= dt
 	if _banter > 0.0:

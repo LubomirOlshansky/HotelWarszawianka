@@ -19,6 +19,14 @@ const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Tour := preload("res://scripts/tour.gd")
 const Weather := preload("res://scripts/weather.gd")
 
+
+## The fake HUD with a line of dialogue on the screen while `talking`.
+class TalkingHud extends Fakes.Hud:
+	var talking := false
+
+	func text_busy() -> bool:
+		return talking
+
 const STEP := 0.1
 const LANE_M := 3.0
 ## The way without the laps is no longer than this (m): "not awfully long" (F).
@@ -127,7 +135,7 @@ func _roads() -> void:
 
 
 func _world() -> void:
-	_hud = Fakes.Hud.new()
+	_hud = TalkingHud.new()
 	_dlg = Fakes.Dialogue.new()
 	_wal = Fakes.Wallet.new()
 	_tod = TimeOfDay.new()
@@ -253,6 +261,7 @@ func _drive() -> void:
 	# The ring: to and fro is no lap; twice round is two.
 	var z := _stop("zbawiciela")
 	_roll(z["says"][0]["at"], z["at"], 40.0)
+	_expect(_t.has_target() and _t.stop_spot() == Vector3.INF, "nothing brakes the car on the ring")
 	_expect(_dlg.said.count("night_latarnik:mokotowska") == 1, "one line on Mokotowska")
 	_expect(_t.stage == Tour.Stage.TASK, "the ring begins")
 	for i in 4:
@@ -269,8 +278,12 @@ func _drive() -> void:
 	_at(_stop("konstytucji")["at"])
 	_run(1.5)
 	_expect(_t.stage == Tour.Stage.TALK and _hud.card == "", "he counts down first")
+	_hud.talking = true
 	_run(12.0)
-	_expect(_t.stage == Tour.Stage.DONE and _hud.card != "", "then the card")
+	_expect(_dlg.said.has("night_latarnik:end_look") and not _dlg.said.has("night_latarnik:end_wait") and _hud.card == "", "his next words and the card wait for the line on the screen")
+	_hud.talking = false
+	_run(6.0)
+	_expect(_dlg.said.has("night_latarnik:end_wait") and _t.stage == Tour.Stage.DONE and _hud.card != "", "then the card")
 	_expect(_night_is_on(), "the night lasts while the card is up")
 	_expect(int(_t.last_result()["pay"]) == 180 + 2 * 25, "paid %s" % [_t.last_result()])
 	_hud.press(0)
