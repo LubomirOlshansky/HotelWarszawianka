@@ -6,33 +6,60 @@ extends Node3D
 const FilmCar := preload("res://scripts/film_car.gd")
 const Release := preload("res://scripts/release.gd")
 
-const PAINT := Color("#a0acb9")
-const WHEELBASE := 2.84
-const AXLES := [-1.42, 1.42]
-const TRACK := 0.825
-const RADIUS := 0.362
-const ARCH_WIDTH := 0.445
-const ROCKER := 0.245
-const END := 2.56
-const SHOULDER := 0.82
-const BUMPER_REACH := 2.727
-const DOOR_FRONT := -0.93
-const DOOR_BACK := 0.58
-const DOOR_HINGE := Vector3(-0.917, 0.0, DOOR_FRONT)
-const ROOF_FRONT := -0.38
-const ROOF_BACK := 0.59
-const DECK := 1.46
+const PAINT := Color("#acb2b8")
+const Surface := preload("res://tools/film_surface.gd")
+const AXLES := [-1.55, 1.30]
+const WHEELBASE := 2.85
+const TRACK := 0.798
+const RADIUS := 0.346
+const ARCH_WIDTH := 0.423
+const ROCKER := 0.235
+const NOSE := -2.435
+const END := 2.495
+const DOOR_FRONT := -0.832
+const DOOR_BACK := 0.739
+const DOOR_HINGE := Vector3(-0.902, 0.0, DOOR_FRONT)
+const ROOF_FRONT := -0.269
+const ROOF_BACK := 0.536
+const PILLAR_TOP := 0.46
+const DECK := 1.651
+const BUMPER_REACH := 2.595
+const HANDLE := Vector2(0.604, 0.793)
 
+# Longitudinal stations in metres. The waist rolls in below the glass, the
+# character line falls towards the tail independently of both wheel crowns.
 const BELT: Array[Vector2] = [
-	Vector2(-END, 0.820), Vector2(-2.32, 0.842), Vector2(-1.53, 0.861),
-	Vector2(DOOR_FRONT, 0.836), Vector2(0.32, 0.834), Vector2(1.19, 0.905),
-	Vector2(1.62, 0.896), Vector2(2.29, 0.839), Vector2(END, 0.806),
-]
+	Vector2(NOSE, 0.851), Vector2(-2.25, 0.884), Vector2(-1.56, 0.927), Vector2(DOOR_FRONT, 0.936),
+	Vector2(0, 0.928), Vector2(0.63, 0.934), Vector2(1.22, 0.958), Vector2(DECK, 0.943),
+	Vector2(2.29, 0.878), Vector2(END, 0.836)]
 const WIDTH: Array[Vector2] = [
-	Vector2(-END, 0.929), Vector2(-2.31, 0.963), Vector2(-1.51, 1.034),
-	Vector2(-0.88, 0.947), Vector2(0.27, 0.934), Vector2(1.40, 1.043),
-	Vector2(1.98, 1.007), Vector2(2.34, 0.970), Vector2(END, 0.935),
-]
+	Vector2(NOSE, 0.913), Vector2(-2.29, 0.938), Vector2(-1.63, 0.956), Vector2(-0.89, 0.924),
+	Vector2(-0.06, 0.911), Vector2(0.62, 0.929), Vector2(1.36, 0.961), Vector2(2.04, 0.95), Vector2(END, 0.917)]
+const CREASE: Array[Vector2] = [
+	Vector2(NOSE, 0.712), Vector2(-1.57, 0.74), Vector2(-0.78, 0.714), Vector2(0.55, 0.688),
+	Vector2(1.32, 0.72), Vector2(1.93, 0.678), Vector2(END, 0.652)]
+
+const LENS_SHADER := """shader_type spatial;
+global uniform float lights_on;
+uniform float studio = 0.0;
+uniform float brake = 0.0;
+uniform int kind;
+void fragment() {
+	vec2 p = UV;
+	float r = length(p);
+	float line = kind == 0 ? p.x * 44.0 : r * 15.0;
+	float freq = 1.0 - smoothstep(0.24, 0.9, fwidth(line));
+	float fresnel_ring = cos(line * 6.283185) * freq;
+	float prism = 0.76 + fresnel_ring * 0.18 + 0.06 * cos(62.83 * p.y);
+	float focus = exp(-5.0 * r * r);
+	vec3 hue = kind == 0 ? vec3(1.0, 0.86, 0.62) : (kind == 1 ? vec3(1.0, 0.027, 0.009) : vec3(1.0, 0.30, 0.032));
+	float energy = kind == 0 ? 1.45 : (kind == 1 ? 0.82 + brake : 0.39);
+	ALBEDO = hue * (0.12 + 0.28 * prism);
+	ROUGHNESS = 0.16 + prism * 0.12;
+	EMISSION = hue * max(lights_on, studio) * energy * prism * (0.56 + 1.1 * focus + 0.54 * smoothstep(0.75, 0.92, r));
+}
+"""
+
 
 const CHROME_SHADER := """shader_type spatial;
 void fragment() {
@@ -47,25 +74,6 @@ void fragment() {
 }
 """
 
-const LENS_SHADER := """shader_type spatial;
-global uniform float lights_on;
-uniform vec4 lens : source_color;
-uniform vec4 light_color : source_color;
-uniform float energy = 1.0;
-uniform float brake = 0.0;
-uniform float studio = 0.0;
-varying vec2 at;
-void vertex() { at = VERTEX.xy; }
-void fragment() {
-	float flutes = mix(0.88, 1.0, sin(at.x * 760.0) * 0.5 + 0.5);
-	float rings = mix(0.90, 1.0, sin(at.y * 520.0) * 0.5 + 0.5);
-	float fine = 1.0 - smoothstep(0.001, 0.004, max(fwidth(at.x), fwidth(at.y)));
-	float glass = mix(0.93, flutes * rings, fine);
-	ALBEDO = lens.rgb * glass;
-	ROUGHNESS = 0.19;
-	EMISSION = light_color.rgb * glass * max(lights_on, studio) * (energy + brake);
-}
-"""
 
 const WHEEL_SHADER := """shader_type spatial;
 uniform float blur = 0.0;
@@ -93,19 +101,6 @@ void fragment() {
 	METALLIC = 0.84 * (1.0 - core);
 	ROUGHNESS = mix(0.16, 0.74, core);
 	EMISSION = vec3(0.052, 0.060, 0.067) * (1.0 - bevel);
-}
-"""
-
-const GRILLE_SHADER := """shader_type spatial;
-varying vec2 at;
-void vertex() { at = VERTEX.xy; }
-void fragment() {
-	vec2 cells = abs(fract(at * vec2(37.0, 69.0)) - 0.5);
-	vec2 fade = clamp(fwidth(at) * vec2(37.0, 69.0), vec2(0.02), vec2(0.4));
-	vec2 ribs = smoothstep(vec2(0.43) - fade, vec2(0.43) + fade, cells);
-	ALBEDO = mix(vec3(0.012, 0.015, 0.019), vec3(0.25, 0.29, 0.33), max(ribs.x, ribs.y));
-	METALLIC = max(ribs.x, ribs.y) * 0.75;
-	ROUGHNESS = 0.4;
 }
 """
 
@@ -145,7 +140,12 @@ func set_paint(paint: Color, glow: float) -> void:
 
 func set_tint(amount: float) -> void:
 	var tint := clampf(amount, 0.0, 1.0)
-	_glass.albedo_color = Color(0.15, 0.22, 0.30, 0.29).lerp(Color(0.035, 0.055, 0.082, 1.0), tint)
+	# Clear takes can still reveal the driver. At the normal filming tint,
+	# write depth so the opposite pane and seats cannot bleed through.
+	_glass.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if tint >= 0.5 else BaseMaterial3D.TRANSPARENCY_ALPHA
+	var color := Color("#34495e").lerp(Color("#080f19"), tint)
+	color.a = lerpf(0.14, 1.0, smoothstep(0.0, 0.5, tint))
+	_glass.albedo_color = color
 
 
 func set_brake(amount: float) -> void:
@@ -167,7 +167,7 @@ func set_door(amount: float) -> void:
 
 ## The actor can take hold of the same latch as the door swings.
 func door_handle() -> Vector3:
-	var at := Vector3(-_flank(0.41, 0.765) - 0.018, 0.765, 0.41)
+	var at := _side(-1, HANDLE.x, HANDLE.y) + Vector3.LEFT * 0.026
 	return _door.transform * (at - DOOR_HINGE)
 
 
@@ -200,548 +200,649 @@ func _show_wheels(blur: float, steer: float) -> void:
 	_dish.set_shader_parameter("blur", clampf(absf(blur), 0.0, TAU / 5.0))
 
 
+func _reflections() -> void:
+	var code := FilmCar.TAIL_SMEAR.replace("uniform float brake = 0.0;",
+			"uniform float brake = 0.0;\nuniform float studio = 0.0;\nuniform float studio_wet = 0.0;")
+	code = code.replace("0.6, wetness) * lights_on", "0.6, max(wetness, studio_wet)) * max(lights_on, studio)")
+	_smear = Surface.shader(code)
+	_smear.render_priority = 1
+	for side: float in [-1.0, 1.0]:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(0.98, 3.25)
+		var smear := MeshInstance3D.new()
+		smear.mesh = plane
+		smear.material_override = _smear
+		add_child(smear)
+		smear.position = Vector3(side * 0.676, 0.024, END + 0.5 * plane.size.y)
+		smear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _build(paint: Color, glow: float) -> void:
-	_paint = _material(paint, 0.56, 0.25)
+	_paint = Surface.material(paint, 0.29, 0.47)
 	_paint.clearcoat_enabled = true
-	_paint.clearcoat = 0.66
-	_paint.clearcoat_roughness = 0.16
+	_paint.clearcoat = 0.58
+	_paint.clearcoat_roughness = 0.19
 	_paint.emission_enabled = true
 	set_paint(paint, glow)
-	_glass = _material(Color.WHITE, 0.12, 0.14)
-	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_chrome = Surface.shader(CHROME_SHADER)
+	_rubber = Surface.material(Color("#151619"), 0.8)
+	_dish = Surface.shader(WHEEL_SHADER)
+	_glass = Surface.material(Color.WHITE, 0.105)
+	_glass.metallic_specular = 0.78
 	_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_glass.render_priority = 1
-	set_tint(0.58)
-	_chrome = _shader(CHROME_SHADER)
-	_rubber = _material(Color("#18191c"), 0.0, 0.88)
-	_head = _lens(Color("#cccaba"), Color("#fff2d6"), 1.85)
-	_tail = _lens(Color("#911b16"), Color("#ff3322"), 0.95)
-	_amber = _lens(Color("#b36723"), Color("#ff9935"), 0.42)
-	_dish = _shader(WHEEL_SHADER)
-	_shell()
-	_cabin()
-	_details()
+	set_tint(0.54)
+	_head = Surface.shader(LENS_SHADER)
+	_tail = Surface.shader(LENS_SHADER)
+	_amber = Surface.shader(LENS_SHADER)
+	_tail.set_shader_parameter("kind", 1)
+	_amber.set_shader_parameter("kind", 2)
+	_door = Node3D.new()
+	_door.name = "DriverDoor"
+	add_child(_door)
+	_door.position = DOOR_HINGE
+	var shell := Surface.new()
+	var trim := Surface.new()
+	var dark := Surface.new()
+	var glass := Surface.new()
+	var stop_lamps := Surface.new()
+	var park_lamps := Surface.new()
+	for side: float in [-1, 1]:
+		_flanks(side, shell, dark, trim, park_lamps, stop_lamps)
+		_door_panel(side, shell, dark, trim, glass)
+	_roof(shell, glass, trim, dark)
+	for end: float in [-1, 1]:
+		_caps(end, shell, dark)
+		_bumper(end, trim, dark)
+	_front(dark, trim, park_lamps)
+	_rear(shell, dark, trim, stop_lamps)
+	_interior(trim, dark)
+	shell.attach(self, "Coachwork", _paint)
+	dark.attach(self, "SealsWellsAndUnderbody", _rubber)
+	trim.attach(self, "Brightwork", _chrome)
+	glass.attach(self, "Glazing", _glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_reflections()
-	for i in AXLES.size():
-		for side: float in [-1.0, 1.0]:
-			_wheel(AXLES[i], side, i == 0)
-
-
-static func _material(color: Color, metal: float, rough: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.metallic = metal
-	mat.roughness = rough
-	return mat
-
-
-static func _shader(code: String) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = code
-	return mat
-
-
-static func _lens(color: Color, emits: Color, energy: float) -> ShaderMaterial:
-	var mat := _shader(LENS_SHADER)
-	mat.set_shader_parameter("lens", color)
-	mat.set_shader_parameter("light_color", emits)
-	mat.set_shader_parameter("energy", energy)
-	return mat
-
-
-static func _mesh(parent: Node3D, label: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = label
-	mi.mesh = mesh
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
-
-
-static func _add(parent: Node3D, label: String, part: FilmCar.Part, mat: Material) -> MeshInstance3D:
-	return _mesh(parent, label, part.mesh(), mat)
+	for z: float in AXLES:
+		for side: float in [-1, 1]:
+			_wheel(z, side)
 
 
 static func _belt(z: float) -> float:
 	return FilmCar._curve(BELT, z)
 
 
-## The shoulder turns in at the crease. Separate front and rear swells die into the door.
-static func _flank(z: float, y: float) -> float:
-	var u := clampf((y - ROCKER) / (_belt(z) - ROCKER), 0.0, 1.0)
-	return FilmCar._curve(WIDTH, z) - 0.095 * pow(1.0 - u, 2.8) - 0.39 * maxf(u - SHOULDER, 0.0)
+static func _sill(z: float) -> float:
+	return ROCKER + 0.075 * smoothstep(1.72, 2.5, z) + 0.034 * smoothstep(1.98, 2.44, -z)
 
 
-static func _rake(p: Vector3) -> Vector3:
-	var end := smoothstep(2.25, END, absf(p.z))
-	p.z -= signf(p.z) * end * 0.046 * pow(absf(p.x) / 0.93, 4.0)
-	return p
+static func _waist(z: float) -> float:
+	return FilmCar._curve(WIDTH, z) - 0.087
 
 
-static func _stations(from: float, to: float, arch: bool) -> PackedFloat32Array:
-	var zs := PackedFloat32Array()
-	var steps := ceili((to - from) / 0.085)
-	for i in steps + 1:
-		zs.append(lerpf(from, to, float(i) / steps))
-	if arch:
-		for axle: float in AXLES:
-			for i in 21:
-				var z := axle - cos(PI * i / 20.0) * ARCH_WIDTH
-				if z > from and z < to:
-					zs.append(z)
-	zs.sort()
-	return zs
+static func _crease(z: float) -> float:
+	return FilmCar._curve(CREASE, z)
 
 
-static func _arch_floor(z: float) -> float:
+# Two curvatures meet in the sharp highlight down the doors. The second
+# swelling follows the perimeter of the arch, including its vertical returns.
+static func _side(side: float, z: float, y: float) -> Vector3:
+	return _flank_point(side, z, y, _crease(z), _belt(z), FilmCar._curve(WIDTH, z))
+
+
+static func _flank_point(side: float, z: float, y: float, c: float, top: float, width: float) -> Vector3:
+	var a := maxf((c - y) / (c - _sill(z)), 0.0)
+	var b := maxf((y - c) / (top - c), 0.0)
+	var x := width - 0.024 * a - 0.061 * a * a * a - 0.025 * b - 0.062 * pow(b, 5)
+	var dz := z - float(AXLES[0 if z < 0 else 1])
+	var r := Vector2(dz, maxf(0, y - 0.325)).length()
+	x += (0.017 + 0.052 * a * a) * (1.0 - smoothstep(0.426, 0.512, r))
+	return _roll(Vector3(side * x, y, z))
+
+
+static func _roll(q: Vector3) -> Vector3:
+	# The nose peaks in the middle. The tail folds under below the lamps.
+	q.z += smoothstep(2.08, -NOSE, -q.z) * (0.042 * pow(absf(q.x), 5) + 0.014 * absf(q.x))
+	q.z -= smoothstep(2.10, END, q.z) * (0.047 * pow(absf(q.x), 6)
+			+ 0.102 * smoothstep(0.661, 0.854, q.y) + 0.071 * (1.0 - smoothstep(0.425, 0.635, q.y)))
+	return q
+
+
+static func _arch(z: float, axle: float) -> float:
+	var u := minf(1, absf(z - axle) / ARCH_WIDTH)
+	return 0.325 + 0.411 * sqrt(1.0 - u * u)
+
+
+func _flanks(side: float, shell: Surface, dark: Surface, trim: Surface,
+		park: Surface, stop_lights: Surface) -> void:
 	for axle: float in AXLES:
-		var t := (z - axle) / ARCH_WIDTH
-		if absf(t) < 1.0:
-			return ROCKER + 0.513 * sqrt(1.0 - t * t)
-	return ROCKER
-
-
-func _side(part: FilmCar.Part, from: float, to: float, arches: bool, y_low := ROCKER) -> void:
-	var lower: Array[PackedVector3Array] = []
-	var upper: Array[PackedVector3Array] = []
-	for z in _stations(from, to, arches):
-		var foot := _arch_floor(z) if arches else y_low
-		var crease := maxf(foot, lerpf(ROCKER, _belt(z), SHOULDER))
-		var flank := PackedVector3Array()
-		var shoulder := PackedVector3Array()
-		for j in 8:
-			var side_y := lerpf(foot, crease, j / 7.0)
-			var top_y := lerpf(crease, _belt(z), j / 7.0)
-			flank.append(Vector3(_flank(z, side_y), side_y, z))
-			shoulder.append(Vector3(_flank(z, top_y), top_y, z))
-		lower.append(flank)
-		upper.append(shoulder)
-	for rows: Array[PackedVector3Array] in [lower, upper]:
-		part.grid(rows, 0, 0.0, Color.WHITE, Vector3(0.0, 0.55, 0.0), _rake)
-
-
-static func _deck_y(z: float, u: float, hood: bool) -> float:
-	var belt := _belt(z)
-	var across := absf(u)
-	if not hood:
-		return belt + 0.036 * (1.0 - pow(across, 4.0))
-	var t := inverse_lerp(-END, DOOR_FRONT, z)
-	var flat := lerpf(0.842, _belt(DOOR_FRONT) + 0.036, t)
-	var pressing := 0.013 * sin(PI * t) * (1.0 - smoothstep(0.51, 0.58, across))
-	var hood_y := lerpf(flat + pressing, belt, smoothstep(0.69, 1.0, across))
-	var cowl_y := belt + 0.036 * (1.0 - pow(across, 4.0))
-	return lerpf(hood_y, cowl_y, smoothstep(0.92, 1.0, t))
-
-
-func _deck(part: FilmCar.Part, from: float, to: float, hood: bool) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for z in _stations(from, to, false):
-		var row := PackedVector3Array()
-		for i in 49:
-			var u := (i - 24) / 24.0
-			row.append(Vector3(u * _flank(z, _belt(z)), _deck_y(z, u, hood), z))
-		rows.append(row)
-	part.grid(rows, 0, 0.0, Color.WHITE, Vector3(0.0, 0.36, 0.0), _rake)
-
-
-func _shell() -> void:
-	var body := FilmCar.Part.new()
-	var wells := FilmCar.Part.new()
-	var bright := FilmCar.Part.new()
-	var tail_panel := FilmCar.Part.new()
-	for side: float in [-1.0, 1.0]:
-		body.mirror = side
-		wells.mirror = side
-		bright.mirror = side
-		_side(body, -END, DOOR_FRONT - 0.005, true)
-		_side(body, DOOR_BACK + 0.005, END, true)
-		for axle: float in AXLES:
+		var start := NOSE if axle < 0 else DOOR_BACK + 0.003
+		var stop := DOOR_FRONT - 0.003 if axle < 0 else END
+		var cuts := [start, axle - ARCH_WIDTH, axle + ARCH_WIDTH, stop]
+		for part in 3:
+			var net := []
 			var lip := PackedVector3Array()
 			var inside := PackedVector3Array()
-			for i in 25:
-				var a := PI * i / 24.0
-				var z := axle - ARCH_WIDTH * cos(a)
-				var y := _arch_floor(z)
-				var x := _flank(z, y)
-				lip.append(Vector3(x + 0.002, y + 0.002, z))
-				inside.append(Vector3(x - 0.24, y - 0.02, z))
-			bright.tube(lip, 0.007, 0, 0.0, Color.WHITE)
-			wells.grid([lip, inside], 0, 0.0, Color.WHITE, Vector3(0.80, 0.94, axle))
-		var sill := PackedVector3Array()
-		for z: float in [DOOR_FRONT - 0.04, -0.6, 0.0, 0.4, DOOR_BACK + 0.04]:
-			sill.append(Vector3(_flank(z, ROCKER) - 0.007, ROCKER + 0.005, z))
-		bright.tube(sill, 0.011, 0, 0.0, Color.WHITE)
-	body.mirror = 1.0
-	_deck(body, -END, DOOR_FRONT, true)
-	_deck(body, DECK, END, false)
-	var nose: Array[PackedVector3Array] = []
-	for j in 13:
-		var height := j / 12.0
-		var y := lerpf(ROCKER, _belt(-END), height)
+			var count := 88 if part == 1 else 26
+			for k in count + 1:
+				var f := float(k) / count
+				var z := lerpf(cuts[part], cuts[part + 1], 0.5 - 0.5 * cos(PI * f) if part == 1 else f)
+				var low := _arch(z, axle) if part == 1 else _sill(z)
+				net.append(_section(side, z, low))
+				if part == 1:
+					var pt := _side(side, z, low)
+					lip.append(pt)
+					inside.append(Vector3(0.61 * side, low, z))
+			shell.grid(net, side < 0)
+			if part == 1:
+				for idx: int in [0, -1]:
+					var z := lip[idx].z
+					lip.insert(0 if idx == 0 else lip.size(), _side(side, z, _sill(z)))
+					inside.insert(0 if idx == 0 else inside.size(), Vector3(0.61 * side, _sill(z), z))
+				trim.tube(lip, 0.007)
+				dark.grid([lip, inside], side < 0)
+				var base := PackedVector3Array()
+				for pt in inside:
+					base.append(Vector3(pt.x, 0.234, pt.z))
+				dark.grid([base, inside], side > 0)
+		# Fold the lower edge into the floor on either side of the opening.
+		for k: int in [0, 2]:
+			dark.patch(1, 24, func(u: float, v: float) -> Vector3:
+				var z := lerpf(cuts[k], cuts[k + 1], v)
+				var edge := _side(side, z, _sill(z))
+				return edge.lerp(Vector3(side * 0.599, 0.239, z), u), side > 0)
+	var sill := PackedVector3Array()
+	for i in 51:
+		sill.append(_side(side, lerpf(-1.11, 0.85, i / 50.0), ROCKER + 0.009))
+	trim.tube(sill, 0.012)
+	shell.patch(3, 64, func(u: float, v: float) -> Vector3:
+		return _side(side, lerpf(DOOR_FRONT, DOOR_BACK, v), lerpf(ROCKER, 0.266, u)), side < 0)
+	dark.cushion(Vector3(0.781 * side, 0.252, -0.13), Vector3(0.059, 0.035, 0.974))
+	# Paired vertical side markers.
+	for z: float in [-2.23, 2.287]:
+		for shift: float in [-0.026, 0.026]:
+			var pos := _side(side, z + shift, 0.56)
+			var turn := Basis(Vector3.RIGHT, 0.22 if z > 0 else -0.04)
+			trim.cushion(pos, Vector3(0.009, 0.062, 0.023), 0.23, turn)
+			dark.cushion(pos + Vector3.RIGHT * side * 0.005, Vector3(0.009, 0.057, 0.019), 0.24, turn)
+			var marker := park if z < 0 else stop_lights
+			marker.cushion(pos + Vector3.RIGHT * side * 0.012, Vector3(0.006, 0.053, 0.015), 0.26, turn)
+
+
+static func _section(side: float, z: float, low: float) -> PackedVector3Array:
+	var line := PackedVector3Array()
+	var c := _crease(z)
+	var top := _belt(z)
+	var width := FilmCar._curve(WIDTH, z)
+	var waist := maxf(low + 0.0001, c)
+	for i in 13:
+		line.append(_flank_point(side, z, lerpf(low, waist, i / 12.0), c, top, width))
+	for i in 14:
+		line.append(_flank_point(side, z, lerpf(waist, top, (i + 1) / 14.0), c, top, width))
+	return line
+
+
+static func _deck(z: float, u: float) -> Vector3:
+	return _roll(Vector3(u * _waist(z), _belt(z) + _crown(z, u), z))
+
+
+static func _crown(z: float, u: float) -> float:
+	var a := absf(u)
+	var crown := 0.022 * (1.0 - pow(a, 4))
+	if z < 0:
+		# Raised fender shoulders, twin pressed ridges and centre spear.
+		var t := smoothstep(0.84, 1.28, -z)
+		crown += t * (0.024 * (1.0 - smoothstep(0.0, 0.044, a))
+				+ 0.021 * smoothstep(0.56, 0.67, a) - 0.023 * smoothstep(0.68, 0.76, a)
+				+ 0.002 * smoothstep(0.76, 1, a))
+	return crown
+
+
+func _caps(end: float, shell: Surface, gaps: Surface) -> void:
+	var front := end < 0
+	var edge := NOSE if front else END
+	var foot := DOOR_FRONT if front else DECK
+	var deck := []
+	for i in 61:
+		var z := lerpf(foot, edge, i / 60.0)
+		var w := _waist(z)
+		var y := _belt(z)
+		var strip := PackedVector3Array()
+		for j in 113:
+			var u := j / 56.0 - 1
+			strip.append(_roll(Vector3(w * u, y + _crown(z, u), z)))
+		deck.append(strip)
+	shell.grid(deck, not front)
+	var net := []
+	for h in 37:
 		var row := PackedVector3Array()
-		for i in 49:
-			var u := (i - 24) / 24.0
-			row.append(Vector3(_flank(-END, y) * u, lerpf(y, _deck_y(-END, u, true), pow(height, 24.0)), -END))
-		nose.append(row)
-	body.grid(nose, 0, 0.0, Color.WHITE, Vector3(0.0, 0.50, 0.0), _rake)
-	_tail_recess(body, tail_panel)
-	_add(self, "LoftedBody", body, _paint)
-	_add(self, "RecessedTailPanel", tail_panel, _material(Color("#303841"), 0.32, 0.43))
-	_add(self, "Wheelhouses", wells, _rubber)
-	_add(self, "ArchAndSillTrim", bright, _chrome)
-	var floor := FilmCar.Part.new()
-	floor.blob(Vector3(0.0, 0.267, 0.03), Vector3(0.77, 0.045, 2.22), 5.0, 0, 0.0, Color.WHITE)
-	_add(self, "Floorpan", floor, _rubber)
+		var t := h / 36.0
+		var y := lerpf(_sill(edge), _belt(edge), t)
+		var width := _side(1, edge, y).x
+		for i in 113:
+			var u := i / 56.0 - 1
+			var rise := _crown(edge, u)
+			var q := _roll(Vector3(width * u, y + rise * pow(t, 8), edge))
+			if not front:
+				# Dished sockets and a soft ledge beneath the trunk lid.
+				var dx := minf(absf(absf(q.x) - 0.55), absf(absf(q.x) - 0.769))
+				var r := Vector2(dx * 0.93, q.y - 0.652).length()
+				q.z -= 0.042 * (1 - smoothstep(0.064, 0.126, r)) + _lid_step(q.x, y)
+			row.append(q)
+		net.append(row)
+	shell.grid(net, front)
+	var return_edge := PackedVector3Array()
+	for q: Vector3 in net[0]:
+		return_edge.append(Vector3(q.x * 0.7, 0.24, end * 2.31))
+	gaps.grid([net[0], return_edge], end > 0)
+	for s: float in [-1, 1]:
+		var seam := PackedVector3Array()
+		for i in 57:
+			var z := lerpf(foot, edge, i / 56.0)
+			seam.append(_deck(z, s * (0.774 if front else 0.763)))
+		gaps.tube(seam, 0.0034)
+	var shut := PackedVector3Array()
+	for i in 65:
+		shut.append(_deck(foot + end * 0.058, 0.77 * (i / 32.0 - 1.0)))
+	gaps.tube(shut, 0.0034)
 
 
-## Each row follows the outer skin or one edge of the inset. Split the sheet at
-## the inset floor so the painted overhang and shadowed panel meet at the bevel.
-func _tail_recess(body: FilmCar.Part, panel: FilmCar.Part) -> void:
-	var rows: Array[PackedVector3Array] = []
-	var heights := [ROCKER, 0.427, 0.510, 0.548, 0.750, 0.778, _belt(END)]
-	for j in heights.size():
-		var y: float = heights[j]
-		var width := _flank(END, y)
-		var row := PackedVector3Array()
-		for i in 49:
-			var u := (i - 24) / 24.0
-			var inner := absf(u) <= 0.875
-			var depth := 0.076 if j in [3, 4] and inner else 0.0
-			var crown := _deck_y(END, u, false) - _belt(END) if j == heights.size() - 1 else 0.0
-			var point := _rake(Vector3(u * width, y + crown, END))
-			point.z -= depth
-			row.append(point)
-		rows.append(row)
-	var inside := Vector3(0.0, 0.64, 2.25)
-	body.grid(rows.slice(0, 4), 0, 0.0, Color.WHITE, inside)
-	body.grid(rows.slice(4), 0, 0.0, Color.WHITE, inside)
-	body.grid([rows[3].slice(0, 4), rows[4].slice(0, 4)], 0, 0.0, Color.WHITE, inside)
-	body.grid([rows[3].slice(45), rows[4].slice(45)], 0, 0.0, Color.WHITE, inside)
-	panel.grid([rows[3].slice(3, 46), rows[4].slice(3, 46)], 0, 0.0, Color.WHITE, inside)
+static func _rail(z: float) -> float:
+	return 1.311 - 0.019 * pow((z - 0.101) / 0.47, 4)
 
 
-static func _roof_x(z: float) -> float:
-	return lerpf(0.645, 0.59, smoothstep(0.18, 0.68, z))
-
-
-static func _roof_y(x: float, z: float) -> float:
-	return 1.37 - 0.035 * pow(x / _roof_x(z), 2.0) - 0.013 * pow((z - 0.08) / 0.54, 4.0)
-
-
-static func _side_point(z: float, y: float) -> Vector3:
-	var base := _belt(z)
+static func _window(side: float, z: float, h: float) -> Vector3:
 	var rail := clampf(z, ROOF_FRONT, ROOF_BACK)
-	var u := clampf((y - base) / (_roof_y(_roof_x(rail), rail) - base), 0.0, 1.0)
-	return Vector3(_flank(z, base) - u * (_flank(z, base) - _roof_x(rail)) + 0.021 * sin(PI * u), y, z)
+	var x := lerpf(_waist(z), 0.697 - 0.024 * rail * rail, h) + 0.014 * sin(PI * h)
+	return Vector3(side * x, lerpf(_belt(z), _rail(rail), h), z)
 
 
-## A side-glass patch in (z, y), sampled into the curved shoulder and roof rail.
-func _side_patch(part: FilmCar.Part, corners: Array[Vector2]) -> PackedVector3Array:
-	var rows: Array[PackedVector3Array] = []
-	for i in 9:
-		var t := i / 8.0
-		var a := corners[0].lerp(corners[3], t)
-		var b := corners[1].lerp(corners[2], t)
+static func _roofline(z: float, u: float) -> Vector3:
+	var crown := 0.028 * (1 - u * u) + 0.023 * (1 - pow(u, 12))
+	return _window(u, z, 1) + Vector3.UP * crown
+
+
+static func _screen(end: float, u: float, h: float) -> Vector3:
+	var foot := DOOR_FRONT if end < 0 else DECK
+	var header := ROOF_FRONT if end < 0 else ROOF_BACK
+	var z := lerpf(foot, header, h)
+	var arc := sin(h * PI) * (1.0 - u * u)
+	var q := _window(u, z, h)
+	q.y += lerpf(_deck(foot, u).y - _belt(foot), _roofline(header, u).y - _rail(header), h) + 0.012 * arc
+	q.z += end * 0.036 * arc
+	return q
+
+
+func _roof(shell: Surface, glass: Surface, trim: Surface, dark: Surface) -> void:
+	shell.patch(112, 38, func(u: float, v: float) -> Vector3:
+		return _roofline(lerpf(ROOF_FRONT, ROOF_BACK, v), 2 * u - 1), true)
+	for side: float in [-1, 1]:
+		var gutter := PackedVector3Array()
+		for i in 31:
+			gutter.append(_roofline(lerpf(ROOF_FRONT, ROOF_BACK, i / 30.0), side))
+		trim.tube(gutter, 0.009)
+	for end: float in [-1, 1]:
+		# Carry the painted sail around the corner onto the sloping rear
+		# surface. The bright reveal follows the inset glass on all four sides.
+		# Split on the deck's 112 columns and the side panels' 40 rows.
+		var span := 45.0 / 56.0 if end > 0 else 1.0
+		var top := 0.90 if end > 0 else 1.0
+		if end > 0:
+			shell.patch(112, 4, func(u: float, v: float) -> Vector3:
+				return _screen(end, 2 * u - 1, lerpf(top, 1, v)))
+			for side: float in [-1, 1]:
+				shell.patch(11, 36, func(u: float, v: float) -> Vector3:
+					return _screen(end, side * lerpf(span, 1, u), v * top), side < 0)
+		glass.patch(90 if end > 0 else 56, 36 if end > 0 else 24, func(u: float, v: float) -> Vector3:
+			return _screen(end, (2 * u - 1) * span, v * top), end < 0)
+		for k: float in [-1, 1]:
+			var edge := PackedVector3Array()
+			var seal := PackedVector3Array()
+			for i in 57:
+				edge.append(_screen(end, (i / 28.0 - 1) * span, (k + 1) * 0.5 * top))
+				seal.append(_screen(end, k * span, i / 56.0 * top))
+			trim.tube(edge, 0.012)
+			dark.tube(seal, 0.015)
+			for i in seal.size():
+				seal[i] += Vector3(k * 0.009, 0.003, end * 0.005)
+			trim.tube(seal, 0.01)
+		if end < 0:
+			for x: float in [-0.84, 0.0]:
+				var blade := PackedVector3Array()
+				for i in 23:
+					blade.append(_screen(-1, x + i * 0.031, 0.07 + 0.035 * i / 22.0) + Vector3.UP * 0.009)
+				dark.tube(blade, 0.006)
+				dark.tube([_screen(-1, x + 0.62, 0), blade[11]], 0.009)
+
+
+# Each panel is ruled in (z, fraction of pillar height). Cut a rounded
+# trapezoid from it, keeping the roof/screen boundaries exactly coincident.
+func _side_glazing(side: float, quarter: bool, shell: Surface, glass: Surface, trim: Surface, seal: Surface) -> void:
+	var rim := PackedVector3Array()
+	var outer := PackedVector3Array()
+	var pane := []
+	for j in 41:
+		var t := j / 40.0
+		var h := lerpf(0.105, 0.78, t) if quarter else lerpf(0.032, 0.885, t)
+		var corner := pow(1.0 - sin(PI * t), 8)
+		var l := lerpf(DOOR_BACK, PILLAR_TOP, t)
+		var r := lerpf(DECK, ROOF_BACK, t)
+		var a := lerpf(0.812, 0.58, t) + 0.017 * corner
+		var b := lerpf(1.314, 0.68, t) + 0.032 * sin(PI * t) - lerpf(0.046, 0.021, t) * corner
+		if not quarter:
+			r = l
+			l = lerpf(DOOR_FRONT, ROOF_FRONT, t)
+			a = lerpf(-0.719, -0.252, t) + 0.049 * corner
+			b = lerpf(0.681, 0.46, t) + 0.021 * sin(PI * t) - 0.039 * corner
 		var row := PackedVector3Array()
-		for j in 13:
-			var q := a.lerp(b, j / 12.0)
-			row.append(_side_point(q.x, q.y))
-		rows.append(row)
-	part.grid(rows, 0, 0.0, Color.WHITE, Vector3(0.0, 1.04, 0.0))
-	var border := PackedVector3Array()
-	border.append_array(rows[0])
-	for i in range(1, rows.size()):
-		border.append(rows[i][-1])
-	for i in range(rows[-1].size() - 2, -1, -1):
-		border.append(rows[-1][i])
-	for i in range(rows.size() - 2, -1, -1):
-		border.append(rows[i][0])
-	return border
+		for i in 41:
+			var z := lerpf(a, b, i / 40.0)
+			row.append(_window(side, z, h))
+		pane.append(row)
+		rim.append(row[0])
+		outer.append(_window(side, l, t))
+		if j == 40:
+			for i in range(1, 40):
+				rim.append(row[i])
+				outer.append(_window(side, lerpf(l, r, i / 40.0), 1))
+	for j in range(40, -1, -1):
+		rim.append(pane[j][-1])
+		outer.append(_window(side, lerpf(DECK, ROOF_BACK, j / 40.0) if quarter else lerpf(DOOR_BACK, PILLAR_TOP, j / 40.0), j / 40.0))
+	for i in range(39, -1, -1):
+		rim.append(pane[0][i])
+		outer.append(_window(side, lerpf(DOOR_BACK, DECK, i / 40.0) if quarter else lerpf(DOOR_FRONT, DOOR_BACK, i / 40.0), 0))
+	glass.grid(pane, side > 0)
+	shell.grid([rim, outer], side > 0, true)
+	if not quarter:
+		# Fold the fixed B pillar into the jamb behind the frameless door.
+		var post := PackedVector3Array()
+		var inside := PackedVector3Array()
+		for j in range(40, -1, -1):
+			var pt: Vector3 = pane[j][-1]
+			post.append(pt)
+			inside.append(pt + Vector3(-side * 0.048, 0, 0.012))
+		shell.grid([post, inside], side < 0)
+	rim = _moulding(rim)
+	seal.tube(rim, 0.0078)
+	for i in rim.size():
+		rim[i].x += side * 0.007
+	trim.tube(rim, 0.0065)
 
 
-func _cabin() -> void:
-	var roof := FilmCar.Part.new()
-	var glass := FilmCar.Part.new()
-	var bright := FilmCar.Part.new()
-	var rows: Array[PackedVector3Array] = []
-	for z in _stations(ROOF_FRONT, ROOF_BACK, false):
-		var row := PackedVector3Array()
-		for i in 19:
-			var x := _roof_x(z) * (i - 9.0) / 9.0
-			row.append(Vector3(x, _roof_y(x, z), z))
-		rows.append(row)
-	roof.grid(rows, 0, 0.0, Color.WHITE, Vector3(0.0, 0.90, 0.0))
-	_screen(glass, bright, DOOR_FRONT, ROOF_FRONT)
-	_screen(glass, bright, DECK, ROOF_BACK)
-	for side: float in [-1.0, 1.0]:
-		glass.mirror = side
-		roof.mirror = side
-		bright.mirror = side
-		var front_base := Vector2(DOOR_FRONT, _belt(DOOR_FRONT))
-		var header := Vector2(ROOF_FRONT, _roof_y(_roof_x(ROOF_FRONT), ROOF_FRONT))
-		var rear_header := Vector2(ROOF_BACK, _roof_y(_roof_x(ROOF_BACK), ROOF_BACK))
-		var rear_base := Vector2(DECK, _belt(DECK))
-		# A and B pillars and the wide sail panel around the inset quarter window.
-		_side_patch(roof, [front_base, Vector2(-0.844, 0.858),
-				Vector2(-0.324, 1.303), header])
-		var header_rows: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
-		for i in 17:
-			var z := lerpf(-0.324, 0.485, i / 16.0)
-			header_rows[0].append(_side_point(z, lerpf(1.303, 1.332, i / 16.0)))
-			header_rows[1].append(Vector3(_roof_x(z), _roof_y(_roof_x(z), z), z))
-		roof.grid(header_rows, 0, 0.0, Color.WHITE, Vector3(0.0, 1.18, 0.0))
-		_side_patch(roof, [Vector2(0.52, 0.843), Vector2(0.622, 0.858),
-				Vector2(0.582, 1.301), Vector2(0.485, 1.332)])
-		var quarter_tip := Vector2(1.205, _belt(1.205) + 0.018)
-		var quarter := _side_patch(glass, [Vector2(0.622, 0.858), quarter_tip,
-				Vector2(0.674, 1.239), Vector2(0.582, 1.301)])
-		bright.tube(quarter, 0.011, 0, 0.0, Color.WHITE)
-		_side_patch(roof, [Vector2(0.585, _belt(0.585)), rear_base,
-				quarter_tip, Vector2(0.622, 0.858)])
-		_side_patch(roof, [rear_base, rear_header, Vector2(0.674, 1.239), quarter_tip])
-		_side_patch(roof, [Vector2(0.582, 1.301), Vector2(0.674, 1.239), rear_header,
-				Vector2(0.485, 1.332)])
-		var drip := PackedVector3Array()
-		for z in _stations(ROOF_FRONT, ROOF_BACK, false):
-			drip.append(Vector3(_roof_x(z), _roof_y(_roof_x(z), z), z))
-		bright.tube(drip, 0.009, 0, 0.0, Color.WHITE)
-		_make_door(side)
-	_add(self, "RoofAndPillars", roof, _paint)
-	_add(self, "WindscreenAndQuarterGlass", glass, _glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add(self, "WindowTrim", bright, _chrome)
-
-	var upholstery := FilmCar.Part.new()
-	for x: float in [-0.47, 0.47]:
-		upholstery.blob(Vector3(x, 0.376, 0.03), Vector3(0.225, 0.098, 0.338), 4.0, 0, 0.0, Color.WHITE)
-		upholstery.blob(Vector3(x, 0.745, 0.284), Vector3(0.227, 0.334, 0.095), 4.0, 0, 0.0, Color.WHITE, Vector3(0.14, 0, 0))
-	upholstery.blob(Vector3(0.0, 0.742, -0.94), Vector3(0.77, 0.105, 0.23), 4.0, 0, 0.0, Color.WHITE)
-	upholstery.blob(Vector3(0.0, 0.456, 1.015), Vector3(0.71, 0.14, 0.41), 4.0, 0, 0.0, Color.WHITE)
-	upholstery.blob(Vector3(0.0, 0.68, 1.335), Vector3(0.70, 0.22, 0.12), 4.0, 0, 0.0, Color.WHITE)
-	upholstery.ring(Vector3(-0.46, 0.85, -0.68), Vector3(0.0, 0.62, 0.78), 0.172, 0.016, 0, Color.WHITE)
-	_add(self, "CabinUpholstery", upholstery, _material(Color("#282628"), 0.0, 0.9))
+## Space the samples by distance before rounding the corners. Near the top of
+## the quarter light, forty glass columns converge into just six centimetres.
+static func _moulding(line: PackedVector3Array) -> PackedVector3Array:
+	var curve := Curve3D.new()
+	for point in line:
+		curve.add_point(point)
+	var length := curve.get_baked_length()
+	var count := ceili(length / 0.012)
+	var rim := PackedVector3Array()
+	for i in count:
+		rim.append(curve.sample_baked(length * i / count))
+	for pass_index in 4:
+		var src := rim.duplicate()
+		for i in count:
+			rim[i] = 0.25 * (src[i - 1] + 2 * src[i] + src[(i + 1) % count])
+	rim.append(rim[0])
+	return rim
 
 
-func _screen(part: FilmCar.Part, bright: FilmCar.Part, foot: float, header: float) -> void:
-	var rows: Array[PackedVector3Array] = []
-	var front := foot < 0.0
-	for i in 11:
-		var t := i / 10.0
-		var row := PackedVector3Array()
-		var edge := _side_point(lerpf(foot, header, t),
-				lerpf(_belt(foot), _roof_y(_roof_x(header), header), t)).x
-		for j in 21:
-			var u := (j - 10.0) / 10.0
-			var bulge := sin(t * PI) * (1.0 - u * u) * 0.043
-			var z := lerpf(foot, header, t) + (bulge if not front else -bulge)
-			var y := lerpf(_belt(foot) + 0.036 * (1.0 - pow(absf(u), 4.0)), _roof_y(u * _roof_x(header), header), t)
-			row.append(Vector3(edge * u, y, z))
-		rows.append(row)
-	part.grid(rows, 0, 0.0, Color.WHITE, Vector3(0.0, 0.63, 0.0))
-	bright.tube(rows[0], 0.012, 0, 0.0, Color.WHITE)
-	bright.tube(rows[-1], 0.011, 0, 0.0, Color.WHITE)
-	for col: int in [0, 20]:
-		var line := PackedVector3Array()
-		for row in rows:
-			line.append(row[col])
-		bright.tube(line, 0.011, 0, 0.0, Color.WHITE)
-
-
-func _make_door(side: float) -> void:
-	var hinge := Node3D.new()
-	hinge.name = "DriverDoor" if side < 0.0 else "PassengerDoor"
-	hinge.position = DOOR_HINGE if side < 0.0 else DOOR_HINGE * Vector3(-1.0, 1.0, 1.0)
-	add_child(hinge)
-	if side < 0.0:
-		_door = hinge
-	var panel := FilmCar.Part.new()
-	panel.mirror = side
-	_side(panel, DOOR_FRONT + 0.006, DOOR_BACK - 0.006, false, ROCKER + 0.015)
-	_add(hinge, "DoorSkin", panel, _paint).position = -hinge.position
-
-	var lining := FilmCar.Part.new()
-	lining.mirror = side
-	lining.blob(Vector3(0.843, 0.55, -0.175), Vector3(0.037, 0.281, 0.725), 6.0, 0, 0.0, Color.WHITE)
-	lining.blob(Vector3(0.802, 0.61, -0.106), Vector3(0.05, 0.039, 0.27), 5.0, 0, 0.0, Color.WHITE)
-	_add(hinge, "InnerDoor", lining, _rubber).position = -hinge.position
-
-	var window := FilmCar.Part.new()
-	window.mirror = side
-	var trim := FilmCar.Part.new()
-	trim.mirror = side
-	var rim := _side_patch(window, [Vector2(-0.844, 0.858), Vector2(0.523, 0.850),
-			Vector2(0.485, 1.332), Vector2(-0.324, 1.303)])
-	trim.tube(rim, 0.010, 0, 0.0, Color.WHITE)
-	var belt := PackedVector3Array()
-	for z in _stations(DOOR_FRONT + 0.006, DOOR_BACK - 0.006, false):
-		belt.append(Vector3(_flank(z, _belt(z)), _belt(z) + 0.002, z))
-	trim.tube(belt, 0.012, 0, 0.0, Color.WHITE)
-	trim.blob(Vector3(_flank(0.41, 0.765) + 0.007, 0.765, 0.41), Vector3(0.012, 0.014, 0.066), 5.0, 0, 0.0, Color.WHITE)
-	trim.blob(Vector3(0.949, 0.923, -0.678), Vector3(0.098, 0.045, 0.049), 4.0, 0, 0.0, Color.WHITE)
-	trim.tube(PackedVector3Array([Vector3(0.872, 0.848, -0.690), Vector3(0.926, 0.91, -0.680)]), 0.018, 0, 0.0, Color.WHITE)
-	_add(hinge, "DoorFittings", trim, _chrome).position = -hinge.position
-	var pane := _add(hinge, "DoorGlass", window, _glass)
-	pane.position = -hinge.position
-	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _details() -> void:
-	var chrome := FilmCar.Part.new()
-	var rubber := FilmCar.Part.new()
-	var head := FilmCar.Part.new()
-	var tail := FilmCar.Part.new()
-	var amber := FilmCar.Part.new()
-	var grille := FilmCar.Part.new()
-	var grille_rim := PackedVector3Array([
-		Vector3(-0.610, 0.533, -2.594), Vector3(0.610, 0.533, -2.594),
-		Vector3(0.610, 0.780, -2.594), Vector3(-0.610, 0.780, -2.594)])
-	grille.grid([grille_rim.slice(0, 2), PackedVector3Array([grille_rim[3], grille_rim[2]])],
-			0, 0.0, Color.WHITE, Vector3(0.0, 0.65, -2.3))
-	_add(self, "BlackCrosshatchGrille", grille, _shader(GRILLE_SHADER))
-	for i in grille_rim.size():
-		var a := grille_rim[i] + Vector3(0.0, 0.0, -0.009)
-		var b := grille_rim[(i + 1) % grille_rim.size()] + Vector3(0.0, 0.0, -0.009)
-		chrome.tube(PackedVector3Array([a, b]), 0.013, 0, 0.0, Color.WHITE)
-	var bumpers := FilmCar.Part.new()
-	for end: float in [-1.0, 1.0]:
-		_bumper(bumpers, end)
-		_plate(end)
-	chrome.tube(PackedVector3Array([Vector3(-0.850, 0.531, 2.534), Vector3(-0.76, 0.532, 2.539),
-			Vector3(0.0, 0.533, 2.554), Vector3(0.76, 0.532, 2.539), Vector3(0.850, 0.531, 2.534)]),
-			0.010, 0, 0.0, Color.WHITE)
-	for side: float in [-1.0, 1.0]:
-		var light := Vector3(side * 0.747, 0.667, -2.597)
-		chrome.blob(light + Vector3(0, 0, 0.042), Vector3(0.121, 0.125, 0.049), 8.0, 0, 0.0, Color.WHITE)
-		rubber.disc(light + Vector3(0, 0, 0.016), Vector3.FORWARD, 0.107, 0.028, 0, Color.WHITE)
-		chrome.ring(light + Vector3(0, 0, -0.017), Vector3.FORWARD, 0.094, 0.010, 0, Color.WHITE)
-		head.disc(light + Vector3(0, 0, -0.011), Vector3.FORWARD, 0.086, 0.013, 0, Color.WHITE)
-		for x: float in [0.559, 0.764]:
-			var at := _rake(Vector3(side * x, 0.650, END)) - Vector3(0, 0, 0.076)
-			_tail_bezel(chrome, at)
-			tail.disc(at + Vector3(0, 0, 0.025), Vector3.BACK, 0.071, 0.012, 0, Color.WHITE)
-		rubber.blob(Vector3(side * 0.762, 0.388, -2.688), Vector3(0.100, 0.035, 0.024), 8.0, 0, 0.0, Color.WHITE)
-		amber.blob(Vector3(side * 0.762, 0.388, -2.709), Vector3(0.084, 0.024, 0.011), 7.0, 0, 0.0, Color.WHITE)
-		amber.blob(Vector3(side * (_flank(-2.21, 0.57) + 0.002), 0.57, -2.21),
-				Vector3(0.009, 0.029, 0.066), 5.0, 0, 0.0, Color.WHITE)
-		tail.blob(Vector3(side * (_flank(2.24, 0.56) + 0.002), 0.56, 2.24),
-				Vector3(0.009, 0.040, 0.033), 5.0, 0, 0.0, Color.WHITE)
-		var tip := Vector3(side * 0.640, 0.268, 2.746)
-		chrome.tube(PackedVector3Array([tip - Vector3(0, -0.046, 0.49), tip - Vector3(0, 0, 0.17), tip]),
-				0.046, 0, 0.0, Color.WHITE, true)
-		chrome.ring(tip, Vector3.BACK, 0.042, 0.006, 0, Color.WHITE)
-		rubber.disc(tip - Vector3(0, 0, 0.060), Vector3.BACK, 0.041, 0.008, 0, Color.WHITE)
-	_add(self, "ChromeBumpers", bumpers, _chrome)
-	_add(self, "ChromeBezelsAndExhaust", chrome, _chrome)
-	_add(self, "LampBucketsAndExhaustInteriors", rubber, _rubber)
-	_add(self, "RoundHeadlights", head, _head)
-	_add(self, "FourTailLamps", tail, _tail)
-	_add(self, "AmberMarkers", amber, _amber)
-	var wipers := FilmCar.Part.new()
-	for x: float in [-0.47, 0.11]:
-		wipers.tube(PackedVector3Array([Vector3(x, 0.877, -0.932),
-				Vector3(x + 0.255, 0.939, -0.842)]), 0.007, 0, 0.0, Color.WHITE)
-		wipers.tube(PackedVector3Array([Vector3(x + 0.066, 0.929, -0.86),
-				Vector3(x + 0.435, 0.946, -0.833)]), 0.008, 0, 0.0, Color.WHITE)
-	_add(self, "ParkedWipers", wipers, _rubber)
-
-
-func _bumper(part: FilmCar.Part, end: float) -> void:
-	# The near-flat face is framed by bevels and the ends curl back into the quarters.
-	var rows: Array[PackedVector3Array] = []
-	for i in 49:
-		var u := (i - 24) / 24.0
-		var z := BUMPER_REACH - 0.257 * pow(absf(u), 9.0)
-		var row := PackedVector3Array()
-		for p: Vector2 in [Vector2(0.317, -0.129), Vector2(0.306, -0.035), Vector2(0.321, -0.012),
-				Vector2(0.343, 0.000), Vector2(0.394, 0.002), Vector2(0.467, 0.001),
-				Vector2(0.495, -0.012), Vector2(0.507, -0.037), Vector2(0.500, -0.132)]:
-			row.append(Vector3(u * 0.974, p.x, end * (z + p.y)))
-		rows.append(row)
-	var inside := Vector3(0.0, 0.406, end * 2.40)
-	part.grid(rows, 0, 0.0, Color.WHITE, inside)
-	for tip: PackedVector3Array in [rows[0], rows[-1]]:
+func _door_panel(side: float, shell: Surface, dark: Surface, trim: Surface, glass: Surface) -> void:
+	_side_glazing(side, true, shell, glass, trim, dark)
+	var moving := side < 0
+	var metal := Surface.new() if moving else shell
+	var black := Surface.new() if moving else dark
+	var bright := Surface.new() if moving else trim
+	var pane := Surface.new() if moving else glass
+	_side_glazing(side, false, shell, pane, bright, black)
+	var rows := []
+	var cap := PackedVector3Array()
+	var inner := PackedVector3Array()
+	for i in 65:
+		var z := lerpf(DOOR_FRONT + 0.003, DOOR_BACK - 0.003, i / 64.0)
+		var line := _section(side, z, 0.268)
+		rows.append(line)
+		cap.append(line[-1])
+		inner.append(Vector3(side * 0.772, _belt(z) - 0.005, z))
+	metal.grid(rows, moving)
+	black.grid([cap, inner], side > 0)
+	bright.tube(cap, 0.01)
+	for idx: int in [0, -1]:
+		var line: PackedVector3Array = rows[idx]
 		var back := PackedVector3Array()
-		for p in tip:
-			back.append(Vector3(p.x * 0.95, p.y, end * 2.38))
-		part.grid([tip, back], 0, 0.0, Color.WHITE, inside)
+		var seam := PackedVector3Array()
+		for pt in line:
+			back.append(Vector3(0.775 * side, pt.y, pt.z))
+			seam.append(pt + Vector3.BACK * (0.003 if idx else -0.003))
+		metal.grid([line, back], (idx==0)==(side > 0))
+		black.tube(seam, 0.004)
+	black.cushion(Vector3(side * 0.807, 0.588, -0.044), Vector3(0.052, 0.318, 0.779), 0.13)
+	black.cushion(Vector3(side * 0.732, 0.586, 0.05), Vector3(0.036, 0.041, 0.35))
+	bright.tube([Vector3(side * 0.75, 0.693, 0.15), Vector3(side * 0.71, 0.66, 0.015), Vector3(side * 0.75, 0.608, -0.03)], 0.012)
+	var at := _side(side, HANDLE.x, HANDLE.y)
+	var out := Vector3.RIGHT * side
+	black.cushion(at, Vector3(0.011, 0.024, 0.085))
+	bright.cushion(at + out * 0.017, Vector3(0.014, 0.014, 0.082), 0.34)
+	bright.turn(_side(side, 0.642, 0.739), out, [Vector2(0, 0.015), Vector2(0.009, 0.014), Vector2(0.01, 0)], 24)
+	black.tube([_side(side, 0.642, 0.735) + out * 0.011, _side(side, 0.642, 0.744) + out * 0.011], 0.002)
+	# Stalk, painted bullet shell, gasket and slightly angled mirror.
+	var root_at := _side(side, -0.525, 0.9)
+	var mirror := Vector3(side * 1.005, 1.01, -0.548)
+	bright.cushion(root_at, Vector3(0.021, 0.023, 0.072))
+	bright.tube([root_at, root_at + out * 0.045 + Vector3.UP * 0.009, mirror - Vector3.UP * 0.03], 0.017)
+	var yaw := Basis(Vector3.UP, -side * 0.24)
+	metal.cushion(mirror, Vector3(0.092, 0.052, 0.064), 0.64, yaw)
+	black.cushion(mirror + yaw.z * 0.039, Vector3(0.084, 0.048, 0.028), 0.57, yaw)
+	bright.cushion(mirror + yaw.z * 0.058, Vector3(0.079, 0.041, 0.01), 0.53, yaw)
+	if moving:
+		metal.attach(_door, "DoorSkin", _paint, DOOR_HINGE)
+		black.attach(_door, "DoorCard", _rubber, DOOR_HINGE)
+		bright.attach(_door, "LatchAndTrim", _chrome, DOOR_HINGE)
+		pane.attach(_door, "FramelessGlass", _glass, DOOR_HINGE).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _tail_bezel(part: FilmCar.Part, at: Vector3) -> void:
-	var rows: Array[PackedVector3Array] = []
-	# Outer barrel, rolled lip, then the inward taper down to the recessed lens.
-	for p: Vector2 in [Vector2(0.104, -0.004), Vector2(0.100, 0.038), Vector2(0.095, 0.060),
-			Vector2(0.085, 0.068), Vector2(0.077, 0.062), Vector2(0.072, 0.037)]:
+func _bumper(end: float, trim: Surface, dark: Surface) -> void:
+	var rear := end > 0
+	var height := 0.392 if rear else 0.371
+	# Rolled upper lip, projecting rub rail and kicked-in lower apron.
+	var section := [Vector2(0.181, 0.081), Vector2(0.092, 0.097), Vector2(0.045, 0.099),
+			Vector2(0.016, 0.093), Vector2(0.005, 0.082), Vector2(0.001, 0.071),
+			Vector2(0, 0.043), Vector2(0.005, 0.032), Vector2(0.021, 0.026),
+			Vector2(0.024, 0.016), Vector2(0.036, -0.076), Vector2(0.048, -0.092),
+			Vector2(0.070, -0.098), Vector2(0.175, -0.095)]
+	var net := []
+	var strip := PackedVector3Array()
+	for i in range(-72, 73):
+		var t := absf(i / 60.0)
+		var turn := maxf(t - 1, 0) * PI * 2.5
+		var x := 0.884 * minf(t, 1) + 0.085 * sin(turn)
+		var z := BUMPER_REACH - 0.048 * minf(t, 1) - 0.085 * (1 - cos(turn))
+		var y := height + (0.037 * (1 - smoothstep(0.275, 0.339, x)) if rear else 0.0)
 		var row := PackedVector3Array()
-		for i in 33:
-			var a := TAU * i / 32.0
-			row.append(at + Vector3(cos(a) * p.x, sin(a) * p.x, p.y))
-		rows.append(row)
-	part.grid(rows, 0, 0.0, Color.WHITE, at - Vector3(0.0, 0.0, 0.018))
-
-
-func _plate(end: float) -> void:
-	var plate := FilmCar.Part.new()
-	plate.blob(Vector3(0.0, 0.404, end * (BUMPER_REACH + 0.008)),
-			Vector3(0.239, 0.057, 0.011), 9.0, 0, 0.0, Color.WHITE)
-	_add(self, "Plate", plate, _material(Color("#d7d9d4"), 0.05, 0.50))
+		for d: Vector2 in section:
+			var wrap := minf(d.x, 0.062)
+			row.append(Vector3(signf(i) * (x - wrap * sin(turn)), y + d.y, end * (z - wrap * cos(turn) - (d.x - wrap))))
+		net.append(row)
+		strip.append(row[7])
+	trim.grid(net, end < 0)
+	dark.tube(strip, 0.005)
+	var plate := Vector3(0, height - 0.013, end * (BUMPER_REACH + 0.009))
+	dark.cushion(plate, Vector3(0.244, 0.065, 0.014), 0.13)
+	var enamel := Surface.new()
+	enamel.cushion(plate + Vector3.BACK * end * 0.014, Vector3(0.237, 0.056, 0.004), 0.13)
+	enamel.attach(self, "Enamel", Surface.material(Color("#dbdedb"), 0.43))
 	var label := Label3D.new()
 	label.text = "WA 0200"
-	label.font_size = 58
-	label.pixel_size = 0.00139
+	label.font_size = 76
+	label.pixel_size = 0.00121
 	label.outline_size = 0
-	label.modulate = Color("#15191e")
+	label.modulate = Color("#11171d")
 	label.shaded = true
 	label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-	label.alpha_scissor_threshold = 0.3
 	label.double_sided = false
-	label.position = Vector3(0.0, 0.407, end * (BUMPER_REACH + 0.024))
-	label.rotation.y = PI if end < 0.0 else 0.0
+	label.position = plate + Vector3.BACK * end * 0.021
+	label.rotation.y = PI if end < 0 else 0.0
 	add_child(label)
+	for s: float in [-1, 1]:
+		for d: float in [0.212, 0.544, 0.84]:
+			var bolt := plate + Vector3(s * d, 0.022, end * (0.019 if d < 0.3 else -0.009 - 0.048 * d))
+			trim.turn(bolt, Vector3.BACK * end, [Vector2(0, 0.009), Vector2(0.005, 0.008), Vector2(0.007, 0)], 16)
 
 
-func _wheel(z: float, side: float, front: bool) -> void:
+static func _lens(batch: Surface, at: Vector3, end: float, radius: float) -> void:
+	var first := batch.p.size()
+	var section := [Vector2(-0.01, radius), Vector2(0.003, radius), Vector2(0.006, radius * 0.965),
+			Vector2(0.006, 0.87 * radius), Vector2(0.003, 0.83 * radius)]
+	for i in 33:
+		var f := 0.81 * (1 - i / 32.0)
+		section.append(Vector2(0.023 - 0.023 * f * f, f * radius))
+	batch.turn(at, Vector3.BACK * end, section, 80)
+	for i in range(first, batch.p.size()):
+		var d := batch.p[i] - at
+		batch.uv[i] = Vector2(d.x, d.y) / radius
+
+
+func _front(dark: Surface, trim: Surface, amber: Surface) -> void:
+	var head := Surface.new()
+	var grille := Surface.new()
+	dark.cushion(Vector3(0, 0.631, -2.449), Vector3(0.613, 0.143, 0.028), 0.14)
+	for i in range(-22, 23):
+		var x := i * 0.0268
+		var z := -2.5 + 0.026 * absf(x)
+		grille.tube([Vector3(x, 0.505, z), Vector3(x, 0.756, z)], 0.0028 if i % 5 else 0.004, 6)
+	for i in 12:
+		var y := 0.502 + i * 0.023
+		grille.tube([Vector3(-0.603, y, -2.486), Vector3(0, y, -2.504), Vector3(0.603, y, -2.486)], 0.0025, 6)
+	grille.attach(self, "EggCrate", Surface.material(Color("#484b4a"), 0.35, 0.5))
+	for y: float in [0.489, 0.771]:
+		trim.tube([Vector3(-0.611, y, -2.49), Vector3(0, y, -2.507), Vector3(0.611, y, -2.49)], 0.009)
+	for s: float in [-1, 1]:
+		trim.tube([Vector3(s * 0.607, 0.49, -2.49), Vector3(s * 0.607, 0.77, -2.49)], 0.009)
+		var center := Vector3(s * 0.748, 0.704, -2.456)
+		trim.cushion(center + Vector3.BACK * 0.031, Vector3(0.14, 0.14, 0.048), 0.26)
+		dark.cushion(center, Vector3(0.129, 0.129, 0.023), 0.27)
+		trim.turn(center, Vector3.FORWARD, [Vector2(0.015, 0.122), Vector2(0.031, 0.119),
+				Vector2(0.037, 0.115), Vector2(0.037, 0.108), Vector2(0.032, 0.102), Vector2(0.023, 0.1)])
+		_lens(head, center + Vector3.FORWARD * 0.03, -1, 0.101)
+		dark.cushion(Vector3(s * 0.75, 0.512, -2.438), Vector3(0.148, 0.047, 0.019), 0.22)
+		for y: float in [0.503, 0.543]:
+			trim.tube([Vector3(s * 0.61, y, -2.47), Vector3(s * 0.884, y, -2.441)], 0.005)
+		var light := Vector3(s * 0.745, 0.346, -2.53)
+		trim.cushion(light, Vector3(0.108, 0.048, 0.008))
+		dark.cushion(light + Vector3.FORWARD * 0.005, Vector3(0.103, 0.043, 0.009))
+		amber.cushion(light + Vector3.FORWARD * 0.012, Vector3(0.094, 0.035, 0.009))
+	head.attach(self, "SealedBeams", _head)
+	amber.attach(self, "ParkLights", _amber)
+
+
+static func _lid_step(x: float, y: float) -> float:
+	return 0.017 * (1 - smoothstep(0.47, 0.57, absf(x))) * smoothstep(0.62, 0.66, y) * (1 - smoothstep(0.739, 0.822, y))
+
+
+func _rear(shell: Surface, dark: Surface, trim: Surface, lamps: Surface) -> void:
+	var reverse := Surface.new()
+	for s: float in [-1, 1]:
+		for x: float in [0.55, 0.769]:
+			var center := Vector3(s * x, 0.652, END - 0.047 * pow(x, 6))
+			# Painted brow merges back into the rolled-down deck. The
+			# polished reveal curls back into a narrow black gasket.
+			shell.turn(center, Vector3.BACK, [Vector2(-0.104, 0.12), Vector2(-0.034, 0.111),
+					Vector2(-0.009, 0.103), Vector2(0.001, 0.098), Vector2(0.002, 0.093)], 80, 1.064)
+			dark.turn(center, Vector3.BACK, [Vector2(-0.012, 0.095), Vector2(0.003, 0.095),
+					Vector2(0.004, 0.089), Vector2(-0.012, 0.07)], 80, 1.058)
+			trim.turn(center, Vector3.BACK, [Vector2(-0.004, 0.091), Vector2(0.009, 0.09),
+					Vector2(0.011, 0.087), Vector2(0.01, 0.084), Vector2(0.002, 0.08), Vector2(-0.008, 0.074)], 80, 1.053)
+			_lens(lamps, center - Vector3.BACK * 0.011, 1, 0.075)
+			trim.turn(center, Vector3.BACK, [Vector2(-0.006, 0.062), Vector2(-0.002, 0.061),
+					Vector2(0.001, 0.059), Vector2(-0.005, 0.058)], 72)
+			if x < 0.6:
+				reverse.turn(center, Vector3.BACK, [Vector2(0.004, 0.035), Vector2(0.011, 0.033), Vector2(0.014, 0)])
+		var lid := PackedVector3Array()
+		for q: Vector2 in [Vector2(0, 0.664), Vector2(0.392, 0.664), Vector2(0.421, 0.669),
+				Vector2(0.437, 0.717), Vector2(0.463, 0.755), Vector2(0.501, 0.778), Vector2(0.546, 0.783),
+				Vector2(0.635, 0.783), Vector2(0.635, 0.83), Vector2(0.635, 0.852)]:
+			var point := _roll(Vector3(s * q.x, q.y, END))
+			point.z -= _lid_step(q.x, q.y)
+			lid.append(point)
+		dark.tube(lid, 0.004)
+		var tip := Vector3(0.61 * s, 0.253, END - 0.045)
+		trim.turn(tip, Vector3.BACK, [Vector2(-0.124, 0.034), Vector2(-0.008, 0.034),
+				Vector2(0.0, 0.033), Vector2(0.0, 0.029), Vector2(-0.04, 0.029)], 48)
+		dark.turn(tip, Vector3.BACK, [Vector2(-0.06, 0.03), Vector2(-0.017, 0.029), Vector2(-0.017, 0)], 48)
+	trim.turn(Vector3(0, 0.738, 2.432), Vector3.BACK, [Vector2(0, 0.019), Vector2(0.011, 0.018), Vector2(0.013, 0)], 32)
+	lamps.attach(self, "FresnelTails", _tail)
+	reverse.attach(self, "ReversePrisms", Surface.material(Color("#dbcac3"), 0.23, 0.12))
+
+
+func _interior(trim: Surface, dark: Surface) -> void:
+	var vinyl := Surface.new()
+	dark.patch(48, 24, func(u: float, v: float) -> Vector3:
+		return _roofline(lerpf(ROOF_FRONT, ROOF_BACK, v), u * 2 - 1) - Vector3.UP * 0.009)
+	dark.cushion(Vector3(0, 0.252, 0.03), Vector3(0.635, 0.048, 2.392), 0.14)
+	dark.cushion(Vector3(0, 0.753, -0.836), Vector3(0.806, 0.118, 0.202), 0.28)
+	dark.cushion(Vector3(0, 0.85, 1.42), Vector3(0.78, 0.057, 0.279), 0.25)
+	vinyl.cushion(Vector3(0, 0.491, 0.84), Vector3(0.735, 0.091, 0.304))
+	vinyl.cushion(Vector3(0, 0.69, 1.158), Vector3(0.728, 0.201, 0.112), 0.42, Basis(Vector3.RIGHT, 0.24))
+	for s: float in [-1, 1]:
+		var x := s * 0.45
+		var tilt := Basis(Vector3.RIGHT, 0.19)
+		vinyl.cushion(Vector3(x, 0.392, -0.017), Vector3(0.247, 0.082, 0.308))
+		vinyl.cushion(Vector3(x, 0.698, 0.257), Vector3(0.24, 0.303, 0.087), 0.38, tilt)
+		vinyl.cushion(Vector3(x, 1.028, 0.315), Vector3(0.16, 0.081, 0.066), 0.43, tilt)
+		for i in range(-4, 5):
+			var at := Vector3(x + i * 0.041, 0.69, 0.172)
+			dark.tube([at - tilt.y * 0.204, at + tilt.y * 0.212], 0.003)
+	var hub := Vector3(-0.452, 0.787, -0.481)
+	var axis := Vector3(0, 0.52, 0.854).normalized()
+	var ring := PackedVector3Array()
+	for i in 73:
+		var a := TAU * i / 72
+		var pt := hub + (Vector3.RIGHT * cos(a) + axis.cross(Vector3.RIGHT) * sin(a)) * 0.18
+		ring.append(pt)
+		if i in [0, 36, 54]:
+			trim.tube([hub, pt], 0.014)
+	dark.tube(ring, 0.014, 14)
+	dark.tube([hub - axis * 0.37, hub], 0.036)
+	vinyl.turn(hub, axis, [Vector2(-0.024, 0.054), Vector2(0.024, 0.052), Vector2(0.034, 0)])
+	dark.tube([Vector3(0, 1.293, -0.297), Vector3(0, 1.202, -0.372)], 0.009)
+	dark.cushion(Vector3(0, 1.195, -0.378), Vector3(0.12, 0.038, 0.018))
+	vinyl.attach(self, "PleatedVinyl", Surface.material(Color("#443c36"), 0.54))
+
+
+func _wheel(z: float, side: float) -> void:
 	var hub := Node3D.new()
-	hub.name = "FrontHub" if front else "RearHub"
 	hub.position = Vector3(side * TRACK, RADIUS, z)
 	add_child(hub)
-	if front:
+	if z < 0:
 		_steering.append(hub)
 	var wheel := Node3D.new()
 	wheel.name = "WheelSpin"
 	hub.add_child(wheel)
 	_wheels.append(wheel)
-	var tyre := FilmCar.Part.new()
-	tyre.mirror = side
-	tyre.lathe([Vector2(-0.119, 0.206), Vector2(-0.132, 0.264), Vector2(-0.130, 0.316),
-			Vector2(-0.113, 0.348), Vector2(-0.082, RADIUS), Vector2(0.081, RADIUS),
-			Vector2(0.111, 0.352), Vector2(0.130, 0.322), Vector2(0.136, 0.278),
-			Vector2(0.127, 0.224), Vector2(0.115, 0.205)], 44, 0, Color.WHITE)
-	_add(wheel, "Tyre", tyre, _rubber)
-	var chrome := FilmCar.Part.new()
-	chrome.mirror = side
-	chrome.lathe([Vector2(0.111, 0.208), Vector2(0.129, 0.206), Vector2(0.136, 0.200),
-			Vector2(0.13, 0.192), Vector2(0.113, 0.183), Vector2(0.102, 0.176)], 36, 0, Color.WHITE)
-	chrome.disc(Vector3(0.124, 0, 0), Vector3.RIGHT, 0.056, 0.018, 0, Color.WHITE)
+	var axis := Vector3.RIGHT * side
+	var tire := Surface.new()
+	var rubber := [Vector2(-0.087, 0.198), Vector2(-0.109, 0.238), Vector2(-0.117, 0.283),
+			Vector2(-0.112, 0.312), Vector2(-0.098, 0.336), Vector2(-0.078, 0.345)]
+	for x: float in [-0.054, -0.018, 0.018, 0.054]:
+		rubber.append_array([Vector2(x - 0.005, RADIUS), Vector2(x - 0.003, 0.339), Vector2(x + 0.003, 0.339), Vector2(x + 0.005, RADIUS)])
+	rubber.append_array([Vector2(0.077, 0.345), Vector2(0.091, 0.341), Vector2(0.104, 0.331),
+			Vector2(0.116, 0.305), Vector2(0.12, 0.283), Vector2(0.118, 0.248), Vector2(0.108, 0.217), Vector2(0.096, 0.195)])
+	tire.turn(Vector3.ZERO, axis, rubber, 96)
+	for d: Vector2 in [Vector2(0.115, 0.299), Vector2(0.118, 0.259), Vector2(0.112, 0.23)]:
+		tire.turn(Vector3.ZERO, axis, [d + Vector2(0, 0.004), d + Vector2(0.004, 0.002), d + Vector2(0.004, -0.002), d - Vector2(0, 0.004)], 96)
+	tire.attach(wheel, "MouldedSidewalls", _rubber)
+	var rim := Surface.new()
+	rim.turn(Vector3.ZERO, axis, [Vector2(-0.102, 0), Vector2(-0.104, 0.196), Vector2(-0.096, 0.201),
+			Vector2(0.097, 0.204), Vector2(0.111, 0.208), Vector2(0.119, 0.206), Vector2(0.121, 0.198),
+			Vector2(0.116, 0.193), Vector2(0.091, 0.189), Vector2(0.068, 0.176), Vector2(0.059, 0.166)], 96)
+	rim.turn(Vector3.ZERO, axis, [Vector2(0.082, 0.056), Vector2(0.12, 0.055), Vector2(0.127, 0.05),
+			Vector2(0.129, 0.039), Vector2(0.126, 0.036), Vector2(0.13, 0.031), Vector2(0.134, 0)])
 	for i in 5:
-		var a := TAU * i / 5.0
-		chrome.disc(Vector3(0.112, sin(a) * 0.075, cos(a) * 0.075), Vector3.RIGHT, 0.011, 0.011, 0, Color.WHITE)
-	_add(wheel, "RimLipCapAndLugs", chrome, _chrome)
-	var dish := FilmCar.Part.new()
-	dish.mirror = side
-	dish.lathe([Vector2(0.104, 0.184), Vector2(0.095, 0.162), Vector2(0.091, 0.108),
-			Vector2(0.107, 0.071), Vector2(0.123, 0.046), Vector2(0.123, 0.0)], 36, 0, Color.WHITE)
-	_add(wheel, "FiveSlotDish", dish, _dish)
-
-
-func _reflections() -> void:
-	var code := FilmCar.TAIL_SMEAR.replace("uniform float brake = 0.0;",
-			"uniform float brake = 0.0;\nuniform float studio = 0.0;\nuniform float studio_wet = 0.0;")
-	code = code.replace("0.6, wetness) * lights_on", "0.6, max(wetness, studio_wet)) * max(lights_on, studio)")
-	_smear = _shader(code)
-	_smear.render_priority = 1
-	for side: float in [-1.0, 1.0]:
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(0.98, 3.25)
-		var smear := _mesh(self, "WetTailSmear", plane, _smear)
-		smear.position = Vector3(side * 0.676, 0.024, END + 0.5 * plane.size.y)
-		smear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a := (i + 0.5) * TAU / 5
+		rim.turn(Vector3(0, 0.075 * cos(a), 0.075 * sin(a)), axis, [Vector2(0.067, 0.012),
+				Vector2(0.102, 0.013), Vector2(0.105, 0.01), Vector2(0.105, 0)], 6)
+	rim.attach(wheel, "PolishedRim", _chrome)
+	var dish := Surface.new()
+	dish.turn(Vector3.ZERO, axis, [Vector2(0.064, 0.18), Vector2(0.053, 0.164), Vector2(0.053, 0.135),
+			Vector2(0.061, 0.11), Vector2(0.083, 0.096), Vector2(0.091, 0.081), Vector2(0.091, 0)], 96)
+	dish.attach(wheel, "RecessedSteel", _dish)

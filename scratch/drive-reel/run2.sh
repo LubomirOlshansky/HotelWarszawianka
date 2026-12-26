@@ -6,7 +6,7 @@ cd /home/user/hotelwarszawianka/game
 W=${SZ%x*}; H=${SZ#*x}
 printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\nwindow/size/window_width_override=%s\nwindow/size/window_height_override=%s\n' $W $H $W $H > override.cfg
 xvfb-run -a -s "-screen 0 ${SZ}x24" godot --path . --resolution $SZ --fixed-fps 30 --quit-after 2400 --write-movie $O/f.png -- \
-  --nosave --nohud --notitle --no-touch --no-input --prebuilt --quality=max --time=night --clock=02:00 --date=20261204 \
-  --film-muscle --no-traffic --weather=clear --wet-hold=0,0.6 --lines=$H --governor=off --life=0 --no-circles --cam=880,-1000 --reel=night,$F,$N,quit "$@" > $O.log 2>&1
+  --nosave --nohud --notitle --no-touch --no-input --prebuilt --quality=max --time=night --clock=${CLK:-02:00} --date=20261020 \
+  --film-muscle --no-traffic --weather=clear --wet-hold=0,0.6 --lines=$H --governor=off --life=0 --no-circles --cam=${CAM:--960,200} --reel=night,$F,$N,quit "$@" > $O.log 2>&1
 rm -f override.cfg
 echo "$N $(ls $O/*.png 2>/dev/null | wc -l) frames"

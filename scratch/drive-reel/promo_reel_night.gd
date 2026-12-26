@@ -87,7 +87,7 @@ func _build() -> void:
 	if Models.film_body or Models.film_muscle:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
 		for c: Node3D in _car.get_children():
 			c.visible = false
-		_car.add_child((load("res://scripts/film_muscle.gd" if Models.film_muscle else "res://scripts/film_car.gd") as GDScript).make(Color("#8e9baa"), 1.0))
+		_car.add_child((load("res://scripts/film_muscle.gd" if Models.film_muscle else "res://scripts/film_car.gd") as GDScript).make(Color("#c6ccd4"), 4.0))
 	# The night fan ahead and the twin tail streaks, as the game's car draws them (car.gd).
 	_beams = MeshInstance3D.new()
 	_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, meshes[2])
