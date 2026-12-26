@@ -1,5 +1,5 @@
 extends Node3D
-## A herd of toy boars that do Warsaw things (a coffee rave, yoga), answer a horn, leap into a truck and ride in it
+## A herd of toy boars that do Warsaw things (a coffee rave, yoga), answer a horn, leap into a trailer and ride in it
 ## (F 2026-12-26; docs/plans/2026-12-26-boar-roundup.md). No rules of play here: the owner (boar_rush.gd) says which
 ## boar is caught and when the herd is called, and hears `landed`. Two draws: the boars are one MultiMesh of
 ## boar_models.gd's boar posed with whole-body moves, and everything they wear and use is boxes in another.
@@ -7,12 +7,17 @@ extends Node3D
 ## A boar: ACT (its trick), COME (called: it looks up, then gallops to the truck for COME_S), LEAP (LEAP_S, to a seat
 ## that follows the moving truck; the seat is taken before the leap), ABOARD. A call that ran out leaves it where it
 ## stands, looking about (its trick is "stand" from then on), and it can be caught or called again.
+##
+## One that `spill` throws off (F 2026-12-26: "turn hard and a few tumble out"): FALL (it tumbles, gets up, shakes itself),
+## CHASE (it gallops along the trailer's own way, so never through a house, and the owner takes it again once it is near).
+## After CHASE_S it has had enough and sits there with its back to the road; the horn still fetches it.
 
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const Gags := preload("res://scripts/boar_gags.gd")
 
-enum State { ACT, COME, LEAP, ABOARD }
+enum State { ACT, COME, LEAP, ABOARD, FALL, CHASE }
 
 signal landed(count: int, kind: int)
 ## The truck went through a stall or the DJ's booth.
@@ -20,6 +25,10 @@ signal smashed(at: Vector3)
 
 const LEAP_S := 0.4
 const LEAP_H := 1.5
+## From further than LEAP_NEAR (m) it is a vault, over the car's roof to the trailer: so much longer and higher a metre (s, m).
+const LEAP_NEAR := 4.0
+const VAULT_S := 0.03
+const VAULT_H := 0.22
 ## A called boar looks up for HEAR_S, then runs for COME_S at this speed, or this much faster than the truck (m/s).
 const HEAR_S := 0.12
 const COME_S := 3.0
@@ -37,6 +46,16 @@ const DOG := -0.5          # yoga's two poses: nose down, and stood up (radians)
 const TREE := 1.4
 const YOGA_S := 4.6        # one round of them
 const TURN := 14.0
+## Off the trailer: so fast outwards and up (m/s), tumbling and up again within so long (s), then after it for so long (s) at
+## this speed (m/s; the car with the trailer does 18): it stays behind on a straight and catches up in the next turn.
+const THROW := 7.5
+const THROW_UP := 5.0
+const FALL_S := 1.15
+const CHASE_S := 9.0
+const CHASE := 15.0
+## The trailer's way is remembered every so many metres, so many of them.
+const CRUMB := 1.5
+const CRUMBS := 160
 ## A group that is gone comes back to its place after so long (s), unseen: with the truck this far off (m).
 const BACK_S := 7.0
 const BACK_M := 58.0
@@ -69,6 +88,8 @@ class Boar:
 	var group := 0
 	var home := Vector3.ZERO
 	var home_yaw := 0.0
+	## Its group's own point.
+	var middle := Vector3.ZERO
 	var at := Vector3.ZERO
 	var yaw := 0.0
 	var phase := 0.0
@@ -84,12 +105,18 @@ class Boar:
 	var lag := 0.0
 	var haste := 1.0
 	var seat := -1
+	## Thrown off: its flight (m/s), and the next crumb of the trailer's way. `sulks`: it gave up.
+	var vel := Vector3.ZERO
+	var crumb := 0
+	var sulks := false
+	## How far its leap was when it began, past LEAP_NEAR (m).
+	var far := 0.0
 	## Where its leap (or its answer to the horn) began, and this frame's pose.
 	var from := Transform3D.IDENTITY
 	var xf := Transform3D.IDENTITY
 
 	func loose() -> bool:
-		return state == State.ACT or state == State.COME
+		return state in [State.ACT, State.COME, State.CHASE]
 
 	## Its height against the grown one's.
 	func share() -> float:
@@ -114,7 +141,7 @@ class Thing:
 
 
 var boars: Array[Boar] = []
-## boar_truck.gd's SEATS (or another carrier's), and the ground: (x, z) -> y, and near a height: (x, z, y) -> y.
+## boar_trailer.gd's `seats` (or another carrier's), and the ground: (x, z) -> y, and near a height: (x, z, y) -> y.
 var seats: Array[Dictionary] = []
 var ground: Callable
 var ground_near: Callable
@@ -132,6 +159,11 @@ var _gone: Array[float] = []
 var _sway := Vector2.ZERO
 var _sway_v := Vector2.ZERO
 var _vel := Vector3.ZERO
+## The carrier, a frame ago.
+var _at := Transform3D.IDENTITY
+## Where it went, the oldest first, and how many crumbs have been dropped from the front.
+var _way: Array[Vector3] = []
+var _way_from := 0
 
 
 func setup(groups: Array, places: Array[Dictionary], first: Callable, near: Callable) -> void:
@@ -175,6 +207,8 @@ func reset() -> void:
 	_sway = Vector2.ZERO
 	_sway_v = Vector2.ZERO
 	_vel = Vector3.ZERO
+	_way.clear()
+	_way_from = 0
 	_gone.clear()
 	_gone.resize(_groups.size())
 	_gone.fill(0.0)
@@ -212,6 +246,7 @@ func _fill(g: int, first: bool) -> void:
 			p = at + Vector2(b.ring.y, 0.0)
 		b.home = Vector3(p.x, ground.call(p.x, p.y), p.y)
 		b.home_yaw = atan2(-look.x, -look.y)
+		b.middle = Vector3(at.x, ground.call(at.x, at.y), at.y)
 		b.at = b.home
 		b.yaw = b.home_yaw
 		_dress(b, boars.size(), first)
@@ -234,7 +269,7 @@ func refill(dt: float, truck: Vector3) -> int:
 	here.resize(_groups.size())
 	here.fill(false)
 	for b in boars:
-		here[b.group] = here[b.group] or b.loose()
+		here[b.group] = here[b.group] or b.state in [State.ACT, State.COME] and not b.sulks
 	var had := boars.size()
 	for g in _groups.size():
 		_gone[g] = 0.0 if here[g] else _gone[g] + dt
@@ -316,21 +351,58 @@ func take(i: int) -> bool:
 	_taken[seat] = true
 	b.seat = seat
 	b.state = State.LEAP
+	b.sulks = false
 	b.haste = 1.0
 	b.t = 0.0
 	b.from = b.xf
+	b.far = clampf(b.xf.origin.distance_to(_seat(b, _at).origin) - LEAP_NEAR, 0.0, 6.0)
 	_drop_cup(i)
 	return true
 
 
-## The middle of each group's loose ones: [[point, its index]].
+## The topmost one on side `way` (1: the right, -1: the left) loses its hold. False: nobody is aboard long enough.
+func spill(way: float, vel: Vector3) -> bool:
+	var who: Boar = null
+	var most := -INF
+	for b in boars:
+		if b.state == State.ABOARD and b.t > 0.35:
+			var at: Vector3 = seats[b.seat]["at"]
+			var high := float(seats[b.seat].get("layer", 0)) * 10.0 + at.x * way
+			if high > most:
+				most = high
+				who = b
+	if who == null:
+		return false
+	_taken[who.seat] = false
+	who.seat = -1
+	who.state = State.FALL
+	who.t = 0.0
+	who.from = who.xf
+	who.vel = vel * 0.55 + _at.basis.orthonormalized().x * way * THROW + Vector3.UP * THROW_UP
+	who.crumb = _way_from + _way.size()
+	return true
+
+
+## Which groups have somebody at their trick.
+func performing() -> Array[bool]:
+	var out: Array[bool] = []
+	out.resize(_groups.size())
+	out.fill(false)
+	for b in boars:
+		out[b.group] = out[b.group] or b.state == State.ACT and b.trick != "stand"
+	return out
+
+
+## The middle of each group's loose ones: [[point, its index]]. The gags between the groups are left out: a surprise.
 func groups_left() -> Array[Array]:
 	var out: Array[Array] = []
 	for g in _groups.size():
+		if _groups[g].has("gag"):
+			continue
 		var sum := Vector3.ZERO
 		var n := 0
 		for b in boars:
-			if b.group == g and b.loose():
+			if b.group == g and b.state in [State.ACT, State.COME] and not b.sulks:
 				sum += b.at
 				n += 1
 		if n > 0:
@@ -346,7 +418,13 @@ func _near(b: Boar, at: Vector3, r: float) -> bool:
 
 func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 	_clock += dt
+	_at = truck
 	_lean(dt, truck, vel)
+	if _way.is_empty() or _way[-1].distance_to(truck.origin) > CRUMB:
+		_way.append(truck.origin)
+		if _way.size() > CRUMBS:
+			_way.pop_front()
+			_way_from += 1
 	for i in boars.size():
 		var b := boars[i]
 		b.t += dt
@@ -359,6 +437,10 @@ func tick(dt: float, truck: Transform3D, vel: Vector3) -> void:
 				_leap(b, truck)
 			State.ABOARD:
 				_ride(b, dt, truck)
+			State.FALL:
+				_fall(b, dt)
+			State.CHASE:
+				_chase(b, dt)
 	_draw(dt)
 
 
@@ -426,9 +508,27 @@ func _act(b: Boar, i: int, dt: float) -> void:
 					0.0, absf(sin(_clock * (6.0 + 3.0 * cross) + i)) * (0.12 + 0.5 * cross))
 		"cut":
 			_cut_in(b, dt)
+		"drag", "chase", "bull", "groom":
+			_gag(b, dt)
+		"sulk":
+			# Sat down, its back to the road, shaking its head.
+			b.xf = _up(b, 0.5, b.yaw + PI + 0.5 * sin(b.t * 5.0) * float(fposmod(b.t, 3.0) < 1.3))
 		_:
 			b.graze = 0.5 + 0.5 * sin(b.t * 1.3)
 			b.xf = _up(b, 0.0, b.yaw)
+
+
+## One of the gags between the groups (boar_gags.gd has the people).
+func _gag(b: Boar, dt: float) -> void:
+	var now := Gags.pose(b.trick, _clock, b.home_yaw, b.ring, b.haste)
+	var mid := b.middle + (now["at"] as Vector3)
+	b.at = Vector3(mid.x, ground_near.call(mid.x, mid.z, b.middle.y), mid.z)
+	b.yaw = now["yaw"]
+	var speed: float = now["speed"]
+	if speed > 0.5:
+		b.phase = BoarModels.step(b.phase, speed * dt, speed, b.size, b.kind)
+		b.gait = BoarModels.gait(speed, b.size, b.kind)
+	b.xf = _up(b, now["up"], b.yaw, 0.0, now["hop"])
 
 
 ## How cross the first of the queue is: 1 while the piglet stands before it.
@@ -492,6 +592,56 @@ func _come(b: Boar, dt: float, truck: Transform3D, vel: Vector3) -> void:
 	b.xf = _up(b, 0.0, b.yaw, 0.0, over * 1.6)
 
 
+## Head over heels to the ground, a bounce, then up on its feet and a shake.
+func _fall(b: Boar, dt: float) -> void:
+	b.gait = 1.5
+	b.phase = fposmod(b.phase + 2.0 * dt, 1.0)
+	b.graze = 0.0
+	b.vel.y -= 16.0 * dt
+	b.at += b.vel * dt
+	var floor_y: float = ground_near.call(b.at.x, b.at.z, _at.origin.y)
+	if b.at.y < floor_y:
+		b.at.y = floor_y
+		b.vel = Vector3(b.vel.x * 0.55, absf(b.vel.y) * 0.35, b.vel.z * 0.55)
+	var k := clampf(b.t / FALL_S, 0.0, 1.0)
+	var rolls := smoothstep(0.0, 0.72, k)
+	b.yaw = atan2(-b.vel.x, -b.vel.z) if Vector2(b.vel.x, b.vel.z).length() > 0.5 else b.yaw
+	var shake := sin(b.t * 46.0) * 0.3 * smoothstep(0.72, 0.78, k) * (1.0 - smoothstep(0.92, 1.0, k))
+	var turn := Basis(Vector3.UP, b.yaw + shake) * Basis(Vector3.RIGHT, -TAU * 2.0 * rolls)
+	# It turns about its belly, not its feet.
+	var belly := 0.45 * b.size * b.share() * float(rolls < 1.0)
+	b.xf = Transform3D(turn.scaled(Vector3.ONE * b.size), b.at + Vector3(0, belly, 0) - turn.y * belly)
+	if k >= 1.0:
+		b.state = State.CHASE
+		b.t = 0.0
+		b.from = b.xf
+
+
+## After the trailer, offended, along the way it went.
+func _chase(b: Boar, dt: float) -> void:
+	b.crumb = maxi(b.crumb, _way_from)
+	var move := CHASE * smoothstep(0.0, 0.5, b.t) * dt
+	var left := move
+	while left > 0.0 and b.crumb - _way_from < _way.size():
+		var to := (_way[b.crumb - _way_from] - b.at) * Vector3(1, 0, 1)
+		if to.length() > 0.05:
+			b.yaw = rotate_toward(b.yaw, atan2(-to.x, -to.z), TURN * dt)
+		var step := minf(left, to.length())
+		b.at += to.normalized() * step
+		left -= maxf(step, 0.01)
+		if to.length() - step < 0.4:
+			b.crumb += 1
+	b.at.y = move_toward(b.at.y, ground_near.call(b.at.x, b.at.z, b.at.y), 8.0 * dt)
+	b.phase = BoarModels.step(b.phase, move, CHASE, b.size, b.kind)
+	b.gait = BoarModels.gait(CHASE, b.size, b.kind)
+	b.xf = _up(b, sin(b.t * 17.0) * 0.08, b.yaw, 0.0, absf(sin(b.t * 10.0)) * 0.3)
+	if b.t > CHASE_S:
+		b.state = State.ACT
+		b.trick = "sulk"
+		b.sulks = true
+		b.t = 0.0
+
+
 ## Its place in the back now.
 func _seat(b: Boar, truck: Transform3D) -> Transform3D:
 	var s := seats[b.seat]
@@ -503,12 +653,12 @@ func _seat(b: Boar, truck: Transform3D) -> Transform3D:
 
 
 func _leap(b: Boar, truck: Transform3D) -> void:
-	var k := clampf(b.t / LEAP_S, 0.0, 1.0)
+	var k := clampf(b.t / (LEAP_S + b.far * VAULT_S), 0.0, 1.0)
 	var to := _seat(b, truck)
 	var turn := b.from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), smoothstep(0.1, 0.9, k))
 	var nose := Quaternion(Vector3.RIGHT, 0.7 * cos(k * PI) * (1.0 - smoothstep(0.8, 1.0, k)))
 	var size := lerpf(b.from.basis.get_scale().x, to.basis.get_scale().x, k)
-	b.xf = Transform3D(Basis(turn * nose).scaled(Vector3.ONE * size), b.from.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * LEAP_H, 0))
+	b.xf = Transform3D(Basis(turn * nose).scaled(Vector3.ONE * size), b.from.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * (LEAP_H + b.far * VAULT_H), 0))
 	b.at = b.xf.origin
 	b.gait = 2.5
 	b.phase = fposmod(b.phase + 0.03, 1.0)
@@ -649,6 +799,16 @@ func _dress(b: Boar, i: int, first: bool) -> void:
 			_put(-1, place, Vector3(0, 0.045, 0), Vector3(size.x - 0.3, 0.05, size.z - 0.3), MATS[(i + 1) % MATS.size()].lightened(0.18))
 
 
+		"drag":
+			_put(i, worn, Vector3(0, 0.72, -0.42), Vector3(0.66, 0.62, 0.12), RED)
+		"groom":
+			# A top hat that sits straight once it stands up, and a bow tie.
+			var hat := worn * Transform3D(Basis(Vector3.RIGHT, -0.82), Vector3(0, 1.0, -0.62))
+			_put(i, hat, Vector3(0, 0.06, 0), Vector3(0.72, 0.07, 0.72), INK)
+			_put(i, hat, Vector3(0, 0.34, 0), Vector3(0.46, 0.52, 0.46), INK)
+			_put(i, hat, Vector3(0, 0.16, 0), Vector3(0.49, 0.12, 0.49), PINK)
+			for s: float in [-1.0, 1.0]:
+				_put(i, worn, Vector3(0.17 * s, 0.3, -0.62), Vector3(0.26, 0.2, 0.2), RED, "", Basis(Vector3.FORWARD, 0.3 * s))
 		"ride":
 			if b.kind == BoarModels.SOW:
 				_scooter(i)

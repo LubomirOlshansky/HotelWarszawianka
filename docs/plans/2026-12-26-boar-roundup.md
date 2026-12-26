@@ -120,6 +120,19 @@ counts from the top: "Cztery, pięć... A ten ostatni to jamnik." / "Four, five.
 Stands on `sling.gd` (the cow, the footballer). New: `sling.gd` carries one load, the chain needs several that follow each other; a load reads from the air only at about car size, so the boars are drawn bigger. Guess: 2 to 3
 agent-days. Not checked: which sandbank the map has. Moving preview: `/mnt/project-files/boar-roundup/boar-rope.mp4`.
 
+## The trailer and the choice (F, 26 December, evening)
+
+F: a trailer on the player's own car that the boars jump into, not a truck; and after the first kebab a screen with two pictures in place of the map, Kebabulo or the boars. F picked "Trailer first, then the choice".
+
+1. **The trailer** (built): `boar_trailer.gd` on the car's tail, every car alike with it (`car.gd` `tow_top`), boars vault over the roof into it, the pile in layers of 6, 5 and 5 that lean back so that the car stays in sight.
+2. **The screen**, once F has driven the trailer. Kebabulo's picture is the bigger one: 17 of the 22 new players who finished the first kebab on build 23 took his job.
+3. **The joins**: after the boars Kebabulo comes at once, after Kebabulo the boars are offered.
+
+4. **Jokes on the way and boars overboard** (built; F: "something funny should happen by the Palace while we drive between", "turn hard and a few tumble out", and no picking them up again): `boar_gags.gd` and `boar_herd.gd` `spill`.
+   They come back by themselves, so the price of a hard turn is time, not a way back.
+5. **The helicopter finish** (F's idea, not built): the full load hangs under the helicopter and goes to a park. From the Palace with a load (27.5 m/s): Ogród Saski 790 m, 29 s; Park Ujazdowski 1,762 m, 64 s; Ogród Krasińskich
+   1,811 m, 66 s; the zoo 2,651 m, 96 s; Park Skaryszewski 3,175 m, 115 s. On the straight line to Ogród Saski no roof within 60 m is over 54 m. The helicopter is still locked at the first choice, so the zoo would lend it.
+
 ## Not here
 
 The fountains themselves. A held junction at Wileński. Becoming a boar. The other ideas (the work call, the dodge game, the robot).

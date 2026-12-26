@@ -6120,7 +6120,7 @@ func consume_nitro_taps() -> int:
 	return taps
 
 
-## A horn in the nitro's place, with the same finger, key and pad button: the zoo's truck alone has one (boar_rush.gd).
+## A horn in the nitro's place, with the same finger, key and pad button: only with the zoo's trailer on (boar_rush.gd).
 ## `ready`: how rested it is (0..1). `lit`: somebody would hear it, the disc pulses.
 var horn_on := false
 var _horn_ready := 1.0
