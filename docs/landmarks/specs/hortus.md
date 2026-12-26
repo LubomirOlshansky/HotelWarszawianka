@@ -42,7 +42,7 @@ attic floor under a dark coping. Flats: pale plaster with punched windows and ba
 
 ## 4. Roof
 
-Flat: pale gravel on the offices and the flats, plant zones at the Topiel corner, on the cross wing and on the flats.
+Flat: a dark walkway along the offices' edge, pale gravel 0.4 m higher inside it, grey service decks at the Topiel corner and on the two wings, plant zones at the Topiel corner, on the cross wing and on the flats.
 
 ## 5. Colour and material
 
@@ -52,7 +52,7 @@ Flat: pale gravel on the offices and the flats, plant zones at the Topiel corner
 | Glass | #506470 | M_SKIN S_GRID, S_FINS |
 | Coping | #5c6165 | M_STONE |
 | Flats | #e5ddd0 | M_SKIN S_PUNCHED |
-| Roofs | #aaa193 | M_STONE |
+| Roofs | #aaa193, decks #868e93 | M_STONE |
 
 ## 6. Ground
 

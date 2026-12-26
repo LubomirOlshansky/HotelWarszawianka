@@ -3,6 +3,7 @@
 
 ## Backlog
 - fixed: twelve old grey houses stood inside newer ones on Browarna, Lipowa, Dobra, Tamka and Smulikowskiego
-- found: a tower on Topiel (map plot 7052) is missing in the map's outlines, so nothing stands there
+- fixed: a twenty-storey block of flats on Konopczyńskiego was drawn as a blue glass office tower; it has its cream walls and balconies now
 - found: the small house 5851 lies inside the University Library's model
-- found: the block behind the red-brick office on Kruczkowskiego (map house 12729) is all yellow in the game; only its street front is yellow, the rest is pale grey
+- found: by the Kruczkowskiego viaduct (x 450 to 480, z -130 to -100) the ground rises in steep cones, a fault of the terrain data
+- found: the hospital block on Czerwonego Krzyża (map building 120) still has the plain look

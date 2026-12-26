@@ -513,6 +513,7 @@ const HORTUS_GLASS := Color("#506470")
 const HORTUS_STONE := Color("#dedad1")
 const HORTUS_ROOF := Color("#aaa193")
 const HORTUS_COPING := Color("#5c6165")
+const HORTUS_DECK := Color("#868e93")
 const HORTUS_PLASTER := Color("#e5ddd0")
 const HORTUS_OFFICE_TOP := 24.6
 const HORTUS_FLATS_TOP := 25.3
@@ -586,7 +587,11 @@ func _build_hortus(site: Dictionary) -> void:
 			for k in range(1, count):
 				_lbox(width * float(k) / float(count), -HORTUS_RECESS * 0.5, 0.25, 0.25,
 						g - 0.5, g + HORTUS_LOBBY, HORTUS_STONE)
-	_cap(ring, g + HORTUS_OFFICE_TOP, HORTUS_ROOF)
+	# A dark walkway along the edge, the beige gravel a step higher inside it.
+	_cap(ring, g + HORTUS_OFFICE_TOP, HORTUS_COPING.lightened(0.12))
+	for q: PackedVector2Array in Geometry2D.offset_polygon(ring, -1.7, Geometry2D.JOIN_MITER):
+		if q.size() >= 3 and absf(_area(q)) > 30.0:
+			_prism(q, g + HORTUS_OFFICE_TOP, g + HORTUS_OFFICE_TOP + 0.4, HORTUS_STONE, HORTUS_ROOF, M_STONE, M_STONE)
 	_collide(ring)
 	if flats.size() >= 3:
 		# Drewniana has a flat gravel roof and pale walls up to the coping.
@@ -610,11 +615,19 @@ func _build_hortus(site: Dictionary) -> void:
 					kit_balcony_run(u - 2.05, u + 2.05, y, Rail.SOLID,
 							HORTUS_PLASTER.darkened(0.35), HORTUS_PLASTER, 1.16)
 		_collide(flats)
-	# Raised plant zones at the Topiel corner, the cross wing and the Drewniana roof.
+	# Grey service decks between the gravel fields: the Topiel corner, the Zajęcza end, the cross wing.
 	_a = Vector2(0.894, -0.448).normalized()
 	_b = Vector2(-_a.y, _a.x)
+	for unit: Vector4 in [Vector4(66.0, -558.0, 8.0, 6.0), Vector4(86.5, -526.0, 4.6, 8.5),
+			Vector4(118.0, -584.0, 5.0, 4.6)]:
+		_o = Vector2(unit.x, unit.y)
+		var on_flats := flats.size() >= 3 and Geometry2D.is_point_in_polygon(_o, flats)
+		var y := g + (HORTUS_FLATS_TOP if on_flats else HORTUS_OFFICE_TOP + 0.4)
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(_rect(0, 0, unit.z, unit.w), flats if on_flats else ring):
+			_prism(q, y, y + 0.22, HORTUS_COPING, HORTUS_DECK, M_STONE, M_STONE)
+	# Raised plant zones at the Topiel corner, the cross wing and the Drewniana roof.
 	for unit: Vector4 in [Vector4(64, -555, 4.4, 2.65), Vector4(86.5, -520, 2.5, 7.0),
-			Vector4(117.5, -514.5, 10.2, 1.5), Vector4(103.5, -558.0, 1.6, 1.0),
+			Vector4(116.0, -515.5, 10.2, 1.6), Vector4(103.5, -558.0, 1.6, 1.0),
 			Vector4(101, -581, 3.0, 2.15), Vector4(128.5, -591.5, 3.05, 3.1),
 			Vector4(136, -573.7, 2.05, 4.25)]:
 		_o = Vector2(unit.x, unit.y)
@@ -625,7 +638,7 @@ func _build_hortus(site: Dictionary) -> void:
 		var y := g + (HORTUS_FLATS_TOP if on_flats else HORTUS_OFFICE_TOP)
 		_lbox(0, 0, unit.z, unit.w, y, y + 0.66, HORTUS_COPING, M_STONE)
 		_lbox(-unit.z * 0.23, 0, unit.z * 0.7, unit.w * 0.73, y + 0.66, y + 1.64,
-				HORTUS_COPING.lightened(0.15), M_STONE, HORTUS_STONE.darkened(0.12))
+				HORTUS_COPING.lightened(0.15), M_STONE, HORTUS_STONE)
 
 
 ## Moderna: the restored half of the Zajęcza front and the taller frame built around it.

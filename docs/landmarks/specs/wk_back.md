@@ -22,7 +22,7 @@ Map: `python3 -I tools/massing_parts.py 0,-960,260,-700`; the rings were laid ov
 | 2302 west wing | 102 corners, 37 x 105 m, h 24.1 m | L-shaped wing of the estate, eight storeys of sand-coloured wall, low tip toward the teal block | fixed: ring simplified at 0.8 m, one prism to 24.1 m |
 | 2282 | 24 corners, 659 m2, h 17.5 m | white L-shaped house on Lipowa, five floors, flat roof, dark ground floor | match |
 | 2280 | 18 corners, 425 m2, h 20.8 m | cream block, six floors, red hip roof | fixed: two stepped tile courses over the eaves |
-| 2289 | 22 corners, 373 m2, h 20.8 m | pale block with balconies, flat roof | match |
+| 2289 | 22 corners, 373 m2, h 20.8 m | pale block with balconies, red hip roof (2026-12-26: the 3D view and LoD2, eave 20.0, ridge 22.5) | fixed: stepped tile courses, one balcony column on each long wall |
 | 2298 | 18 corners, 365 m2, h 20.8 m | cream block with a red hip roof | fixed: stepped tile courses |
 | 2301, 9739, 2303, 5851 | sites or inside BUW | lipowa1a, wk_blocks_a, wk_blocks_b, the library's garden | not ours: already sites |
 | 2284, 2291, 2293, 2294, 2300, 12662 | h 17 to 24 m | Dobra row beyond the frame | not ours: slivers in the frame, left as plain blocks |
