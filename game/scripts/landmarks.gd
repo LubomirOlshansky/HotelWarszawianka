@@ -310,6 +310,12 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
+	"bulwar_solec": ["Schodki na Solcu",
+			"Sześć rzędów kamiennych siedzeń między mostem kolejowym a mostem Poniatowskiego.",
+			"Six rows of stone seats between the railway bridge and Poniatowski Bridge."],
+	"barki_solec": ["Barki na Solcu",
+			"Dwie barki i czerwony holownik. Wieczorem nad pokładem zapalają się żarówki.",
+			"Two barges and a red tug. At dusk a string of bulbs lights up over the deck."],
 	"bulwar_plac": ["Wodny plac zabaw na bulwarach",
 			"Kamienny sum i fontanny z chodnika. Ławica obok pływa w piasku.",
 			"A stone catfish and pavement jets. The shoal next door swims in sand."],
@@ -2336,6 +2342,7 @@ var info: Array[Dictionary] = []
 ## all three).
 const PARTS: Array[String] = [
 	"bulwar_plac",
+	"bulwar_solec",
 	"centre",
 	"churches",
 	"fronts",
@@ -2985,6 +2992,7 @@ func _find_sites() -> void:
 	# The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23, spec bulwar_syrenka.md): the long
 	# steps, the river wall, the plaza's masts, the barges and the bars.
 	_run(&"_find_bulwar_syrenka", [])
+	_run(&"_find_bulwar_solec", [])
 	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
 	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
@@ -4740,6 +4748,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"bulwar_solec":
+				_run(&"_build_bulwar_solec", [s])
+			"barki_solec":
+				_run(&"_build_barki_solec", [s])
 			"bulwar_syrenka":
 				_id = 0  # ground-level steps and walls: no card, not on the picking grid
 				_run(&"_build_bulwar_syrenka", [s])

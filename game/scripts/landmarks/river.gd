@@ -3568,8 +3568,7 @@ const BULWAR_DECKS := [
 	[-315.1, -1596.7, -0.579, -0.815], [28.2, -1237.2, -0.772, -0.635],
 	[84.1, -1191.1, -0.762, -0.647], [127.1, -1154.6, -0.762, -0.647], [206.9, -1086.5, -0.749, -0.662],
 	[283.7, -1018.6, -0.742, -0.671], [339.4, -968.2, -0.742, -0.671], [388.0, -921.8, -0.680, -0.733],
-	# None between the bridge and x 795: the rebuilt bank there (site `bulwar_syrenka`) has its own steps, rows and deck.
-	[808.8, -416.6, -0.575, -0.818], [840.4, -369.3, -0.583, -0.812], [880.5, -308.8, -0.573, -0.819],
+	# The banks by the Syrenka and on Solec have their own rows and landings.
 ]
 const BULWAR_DECK_HU := 5.0    # a strip's half length along the shore
 const BULWAR_DECK_HV := 1.6    # its half depth
