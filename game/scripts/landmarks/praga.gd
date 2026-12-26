@@ -371,11 +371,12 @@ func _build_stadium(site: Dictionary) -> void:
 		var eb: Vector2 = c + ((inner[k1] as Vector2) - c) * PROM_TO
 		var ia: Vector2 = c + ((inner[k] as Vector2) - c) * (PROM_TO - 0.006)
 		var ib: Vector2 = c + ((inner[k1] as Vector2) - c) * (PROM_TO - 0.006)
-		_quad(Vector3(ia.x, deck[k] + 0.05, ia.y), Vector3(ib.x, deck[k1] + 0.05, ib.y),
-				Vector3(eb.x, deck[k1] + 0.05, eb.y), Vector3(ea.x, deck[k] + 0.05, ea.y), Vector3.UP, STADIUM_STAIR)
+		_quad(Vector3(ia.x, deck[k] + 0.025, ia.y), Vector3(ib.x, deck[k1] + 0.025, ib.y),
+				Vector3(eb.x, deck[k1] + 0.025, eb.y), Vector3(ea.x, deck[k] + 0.025, ea.y), Vector3.UP, STADIUM_STAIR)
+		# No higher than this: on the low kerbs 4 cm more is bumper height (check_colliders --through).
 		_mode = M_GOLD_LINE
-		_quad(Vector3(ia.x, deck[k] + 0.09, ia.y), Vector3(ib.x, deck[k1] + 0.09, ib.y),
-				Vector3(eb.x, deck[k1] + 0.09, eb.y), Vector3(ea.x, deck[k] + 0.09, ea.y), Vector3.UP, STADIUM_GOLD)
+		_quad(Vector3(ia.x, deck[k] + 0.05, ia.y), Vector3(ib.x, deck[k1] + 0.05, ib.y),
+				Vector3(eb.x, deck[k1] + 0.05, eb.y), Vector3(ea.x, deck[k] + 0.05, ea.y), Vector3.UP, STADIUM_GOLD)
 		_mode = M_STONE_LIT
 	for st: Dictionary in data.get("steps", []):
 		var sp: Array = st["p"]
@@ -438,10 +439,12 @@ func _build_stadium(site: Dictionary) -> void:
 				_quad(Vector3(q0.x + o1.x, h0, q0.y + o1.y), Vector3(q1.x + o1.x, h1, q1.y + o1.y),
 						Vector3(q1.x + o1.x, h1 + STAIR_RAIL, q1.y + o1.y), Vector3(q0.x + o1.x, h0 + STAIR_RAIL, q0.y + o1.y),
 						Vector3(-side.x * sgn, 0.0, -side.y * sgn), STADIUM_RAIL)
+				# The gold runs on the treads just inside the rail: at rail height it would be one more
+				# drawn thing a car drives through (check_colliders --through).
 				_mode = M_GOLD_LINE
-				var lit := STAIR_RAIL + 0.04
-				_quad(Vector3(q0.x + o0.x, h0 + lit, q0.y + o0.y), Vector3(q0.x + o1.x, h0 + lit, q0.y + o1.y),
-						Vector3(q1.x + o1.x, h1 + lit, q1.y + o1.y), Vector3(q1.x + o0.x, h1 + lit, q1.y + o0.y), Vector3.UP, STADIUM_GOLD)
+				var o2: Vector2 = side * (w * 0.5 - 0.85) * sgn
+				_quad(Vector3(q0.x + o1.x, h0 + 0.04, q0.y + o1.y), Vector3(q0.x + o2.x, h0 + 0.04, q0.y + o2.y),
+						Vector3(q1.x + o2.x, h1 + 0.04, q1.y + o2.y), Vector3(q1.x + o1.x, h1 + 0.04, q1.y + o1.y), Vector3.UP, STADIUM_GOLD)
 				_mode = M_STONE_LIT
 				k = k2
 		if w >= PORTAL_STAIR_W and run_len >= PORTAL_MIN_RUN:
