@@ -15,6 +15,9 @@ extends Node3D
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
+const Access := preload("res://scripts/access.gd")
+## Only for its static translate_view (the boat camera shares it).
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 
 const SPARKS := 72
 const DUST := 28
@@ -294,3 +297,44 @@ func _box(buf: PackedFloat32Array, b: int, p: Vector3, s: float, yaw: float) -> 
 	buf[b + 9] = 0.0
 	buf[b + 10] = c
 	buf[b + 11] = p.z
+
+
+## The crash's camera shake lives here, not in follow_camera.gd: settings.gd (loaded before the
+## first frame, check_boot) reaches follow_camera.gd and must not reach collide_rules.gd.
+var _impact_tier := CollideRules.Feedback.NONE
+var _impact_normal := Vector3.ZERO
+var _impact_usec := 0
+
+
+## Start a camera-only impulse, with a wall-clock lifetime even across camera cuts.
+func start_impact(tier: CollideRules.Feedback, normal: Vector3) -> void:
+	if tier < CollideRules.Feedback.KNOCK or Access.shake() == 0.0:
+		return
+	_impact_tier = tier
+	_impact_normal = normal
+	_impact_usec = Time.get_ticks_usec()
+
+
+## Apply the collision shake after the usual camera placement.
+func shake_cam(cam: Camera3D, view_size: float) -> void:
+	if _impact_tier == CollideRules.Feedback.NONE:
+		return
+	var age := (Time.get_ticks_usec() - _impact_usec) * 0.000001
+	if age >= float(CollideRules.FEEDBACK[_impact_tier]["shake"]):
+		_impact_tier = CollideRules.Feedback.NONE
+		return
+	var basis := cam.global_transform.basis
+	var direction := Vector2(basis.x.dot(_impact_normal), basis.y.dot(_impact_normal))
+	FollowCamera.translate_view(cam, impact_share(_impact_tier, direction, age) * view_size)
+
+
+## Signed offset as a fraction of the view. The initial crash/big punch falls to zero in 40 ms.
+static func impact_share(tier: CollideRules.Feedback, direction: Vector2, age: float) -> Vector2:
+	var shake := Access.shake()
+	if tier < CollideRules.Feedback.KNOCK or shake == 0.0:
+		return Vector2.ZERO
+	var row: Dictionary = CollideRules.FEEDBACK[tier]
+	var trauma := maxf(0.0, 1.0 - age / float(row["shake"]))
+	var punch := float(row["punch"]) * maxf(0.0, 1.0 - age / CollideRules.FEEDBACK_PUNCH_TIME)
+	var amplitude := float(row["view"]) * trauma * trauma * cos(TAU * 13.0 * age) + punch
+	return direction.limit_length() * amplitude * shake

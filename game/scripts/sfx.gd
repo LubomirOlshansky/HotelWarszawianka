@@ -29,7 +29,6 @@ const HORN_GAP := 2.5
 const NPC_HORN_RANGE := 38.0
 const NPC_HORN_GAP := 4.0
 const NPC_HORN_WINDOW := 20.0
-const CollideRules := preload("res://scripts/collide_rules.gd")
 ## The rpm each engine loop was recorded at (tools/make_sfx.py prints them).
 const ENGINE_RPM := [850.0, 2397.0, 4500.0]
 ## Gearbox: the speed (m/s) where each gear tops out; first gear starts at rest.
@@ -1035,13 +1034,14 @@ func engine_softened() -> bool:
 	return _soft_t > 0.0
 
 
-## Play the tick's chosen impact in the shared pool. A fresh episode replaces the previous impact tail.
-func impact(tier: CollideRules.Feedback) -> void:
-	if tier == CollideRules.Feedback.NONE:
+## Play the tick's chosen impact in the shared pool: `row` is its tier's collide_rules.gd FEEDBACK row
+## (passed by main.gd; title.gd loads this script before the first frame, so it must not reach
+## collide_rules.gd: check_boot). A fresh episode replaces the previous impact tail.
+func impact(row: Dictionary) -> void:
+	if row.get("sound", "") == "":
 		return
 	if _impact_voice >= 0:
 		_pool2[_impact_voice].stop()
-	var row: Dictionary = CollideRules.FEEDBACK[tier]
 	_impact_voice = play(row["sound"], row["db"], row["pitch"])
 
 

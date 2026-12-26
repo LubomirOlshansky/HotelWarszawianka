@@ -289,17 +289,17 @@ func _check_tiers(fails: Array[String]) -> void:
 ## Check the production camera calculation at the start, halfway through and after a pulse.
 func _check_shake(fails: Array[String]) -> void:
 	Access.calm = false
-	if FollowCamera.impact_share(Feedback.TAP, Vector2.RIGHT, 0.0) != Vector2.ZERO:
+	if CrashFx.impact_share(Feedback.TAP, Vector2.RIGHT, 0.0) != Vector2.ZERO:
 		fails.append("J8 a tap moved the camera")
 	for tier: Feedback in [Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
 		var row: Dictionary = CollideRules.FEEDBACK[tier]
-		var start := FollowCamera.impact_share(tier, Vector2.RIGHT, 0.0)
-		var half := FollowCamera.impact_share(tier, Vector2.RIGHT, float(row["shake"]) * 0.5)
+		var start := CrashFx.impact_share(tier, Vector2.RIGHT, 0.0)
+		var half := CrashFx.impact_share(tier, Vector2.RIGHT, float(row["shake"]) * 0.5)
 		if start.x <= 0.0 or absf(half.x) > start.x * 0.25 \
-				or FollowCamera.impact_share(tier, Vector2.RIGHT, row["shake"]) != Vector2.ZERO:
+				or CrashFx.impact_share(tier, Vector2.RIGHT, row["shake"]) != Vector2.ZERO:
 			fails.append("J8 tier %d camera shake did not decay on schedule" % tier)
 		Access.calm = true
-		if FollowCamera.impact_share(tier, Vector2.RIGHT, 0.0) != Vector2.ZERO:
+		if CrashFx.impact_share(tier, Vector2.RIGHT, 0.0) != Vector2.ZERO:
 			fails.append("J8 Calm moved the camera at tier %d" % tier)
 		Access.calm = false
 	if CollideRules.FEEDBACK_PUNCH_TIME > 0.05 or CollideRules.FEEDBACK[Feedback.KNOCK]["punch"] != 0.0:

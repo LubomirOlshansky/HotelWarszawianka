@@ -5646,9 +5646,9 @@ func _water_frame(dt: float) -> void:
 func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
 	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
 	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
-	if sfx != null: sfx.impact(tier)
-	Haptics.knock(Car.CollideRules.FEEDBACK[tier]["buzz"])
-	fcam.start_impact(tier, normal)
+	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
+	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))
+	crash_fx.start_impact(tier, normal)
 
 
 ## Loop 10a: the car rolled into the water (car.splashed): the splash, its sound and a buzz,
@@ -7106,7 +7106,7 @@ func _update_camera(dt: float) -> void:
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
-		if not flying and (boat_race == null or not boat_race.boating()): fcam.shake_impact(cam, vsize)
+		if crash_fx != null and not flying and (boat_race == null or not boat_race.boating()): crash_fx.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and lens:

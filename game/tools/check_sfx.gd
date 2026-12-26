@@ -140,7 +140,7 @@ func _impact_voice() -> Array[String]:
 	var sounds: Array[String] = ["thump_soft", "thump_hard", "crash", "crash"]
 	var last_db := -INF
 	for tier: Feedback in [Feedback.TAP, Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
-		sfx.impact(tier)
+		sfx.impact(CollideRules.FEEDBACK[tier])
 		var voice := sfx._impact_voice
 		if voice < 0:
 			out.append("impact tier %d took no voice" % tier)
