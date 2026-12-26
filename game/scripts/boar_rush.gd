@@ -94,6 +94,7 @@ var _last_t := 0.0
 var _beat := 0
 var _bot_way := 0
 var _shown := false
+var _mark_name := ""
 var _parked: Node3D
 var _spot_poll := 0.0
 
@@ -181,9 +182,10 @@ func _open() -> bool:
 
 func _show_mark(on: bool) -> void:
 	_shown = on
+	_mark_name = _pick("name")
 	if hud.get("markers") != null:
 		hud.markers.put_all(tag, [{"key": tag, "layer": MapMarkers.Layer.SERVICE, "at": _start_at(), "colour": BOAR,
-				"shape": MapIcons.POI_SNOUT, "group": tag, "extra": {"name": _pick("name")}}] if on else [])
+				"shape": MapIcons.POI_SNOUT, "group": tag, "extra": {"name": _mark_name}}] if on else [])
 
 
 func quest_entries() -> Array:
@@ -196,7 +198,7 @@ func _idle_tick(dt: float) -> void:
 	if _spot_poll > 0.0 or not vehicle.is_valid():
 		return
 	_spot_poll = SPOT_POLL
-	if _open() != _shown:
+	if _open() != _shown or _pick("name") != _mark_name:  # opened, or the language changed
 		_show_mark(_open())
 	var v: Array = vehicle.call()
 	var far := Vector2(v[0].x, v[0].z).distance_to(_start_at())

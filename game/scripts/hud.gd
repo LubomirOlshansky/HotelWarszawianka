@@ -8116,10 +8116,10 @@ func _draw_nitro(c: Vector2, held: bool) -> void:
 					hot if f >= 0.999 else Color(0.6, 0.6, 0.62))
 	var ink := ACCENT if lit else (INK if ready else SUB)
 	if horn_on:
-		_arr_fan(pts, cols, idx, [c + Vector2(-9, -3) * pt, c + Vector2(-4, -3) * pt, c + Vector2(-4, 3) * pt, c + Vector2(-9, 3) * pt], ink)
-		_arr_fan(pts, cols, idx, [c + Vector2(-4, -3) * pt, c + Vector2(3, -9) * pt, c + Vector2(3, 9) * pt, c + Vector2(-4, 3) * pt], ink)
-		for k in 2:
-			_arr_ring(pts, cols, idx, c + Vector2(1, 0) * pt, (5.5 + 4.0 * k) * pt, (7.3 + 4.0 * k) * pt, -0.75, 0.75, 6, ink)
+		# An old bulb horn, so nobody takes it for the sound switch: the rubber bulb, the tube, the bell.
+		_arr_ring(pts, cols, idx, c + Vector2(-7.5, 0) * pt, 0.0, 4.6 * pt, 0.0, TAU, 14, ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-4, -1.4) * pt, c + Vector2(4, -1.8) * pt, c + Vector2(4, 1.8) * pt, c + Vector2(-4, 1.4) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(3, -1.8) * pt, c + Vector2(7.5, -4) * pt, c + Vector2(10.5, -8.5) * pt, c + Vector2(10.5, 8.5) * pt, c + Vector2(7.5, 4) * pt, c + Vector2(3, 1.8) * pt], ink)
 	else:
 		_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
 		_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)

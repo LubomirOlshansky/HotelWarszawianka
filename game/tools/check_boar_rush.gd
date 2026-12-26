@@ -25,6 +25,8 @@ const Herd := preload("res://scripts/boar_herd.gd")
 const Truck := preload("res://scripts/boar_truck.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
 
+const Lang := preload("res://scripts/lang.gd")
+
 const DT := 1.0 / 30.0
 const OWN := "coupe"
 const FAR := Vector3(-1500, 0, 400)
@@ -432,6 +434,13 @@ func _street() -> void:
 	_q._flag = "spot"
 	_tick(0.5)
 	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no truck or no button")
+	var was := Lang.code
+	for c: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(c)
+		_tick(0.5)
+		_ok(_mark_name() == _q._pick("name"), "R8 the map mark keeps the old language")
+	Lang.set_code(was)
+	_tick(0.5)
 	_hud.quest_on = func() -> bool: return true
 	_tick(0.5)
 	_ok(_q._parked == null and _hud.pill == "", "R8 the circle stays over another quest")
@@ -446,3 +455,8 @@ func _street() -> void:
 	_hud.abort_pressed.emit()
 	_back("the cross after the circle")
 	_q._flag = ""
+
+
+func _mark_name() -> String:
+	var own: Array = _hud.markers.owned(_q.tag)
+	return "" if own.is_empty() else str(own[0].get("name", own[0].get("extra", {}).get("name", "")))
