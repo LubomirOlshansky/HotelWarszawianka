@@ -1,17 +1,18 @@
 extends Node3D
 ## The camera-to-panorama reel (F 2026-12-26, after instagram.com/p/DZhznR2AMkh): a film camera on a tripod on Most
 ## Świętokrzyski with the game on its monitor, then the view lifts off from the car into the skyline at sunset.
-## Videos only (still_reel.gd "lift"). Two takes: AW_LIFT=city (the game's view rising to the panorama) and
-## AW_LIFT=tripod (the camera on the deck, the city take's pictures in AW_SCREEN playing on its monitor).
+## A sow and her piglets knock the camera over (F's pick, 2026-12-26). Videos only (still_reel.gd "lift"). Three takes:
+## AW_LIFT=city (the view from above, rising to the panorama), AW_LIFT=tripod (the camera on the deck, the city take's
+## pictures in AW_SCREEN on its monitor), then AW_LIFT=snout from second 9.8 (the fallen camera).
 
-const Models := preload("res://scripts/models.gd")
+const BoarModels := preload("res://scripts/boar_models.gd")
 
 const AXIS := Vector3(-0.815, 0.0, 0.579)  ## along the bridge, towards the centre
 const SIDE := Vector3(0.579, 0.0, 0.815)  ## the bridge's south side
 const PALACE := Vector3(-1214.0, 0.0, 247.0)
-const HERO_FROM := Vector2(856.05, -988.48)  ## westbound carriageway
-const HERO_TO := Vector2(500.4, -734.9)
-const PUSH := 3.6  ## seconds of the tripod take
+const PUSH := 2.95  ## the tripod take's length: a slow push, then a dive into the falling screen
+const KNOCK := 2.7  ## when the sow takes the leg with her
+const SNOUT_AT := 9.8  ## the reel second the last take starts at
 const SCREEN_H := 0.50
 const LENS_FOV := 50.0
 
@@ -25,7 +26,11 @@ var _done := false
 var _env: Environment = null
 var _screen_tex: ImageTexture = null
 var _foot := Vector3.ZERO
+var _rig: Node3D = null
+var _upright := Transform3D.IDENTITY
+var _boar: MultiMesh = null
 var _screen := Vector3.ZERO
+var _mid := Vector3.ZERO
 
 
 func setup(d: Dictionary, map: Node) -> void:
@@ -66,8 +71,22 @@ func _build() -> void:
 	var p: Array = spec.get("tripod", [818.0, -944.0])
 	_foot = Vector3(p[0], _ground(p[0], p[1]), p[1])
 	print("lift: tripod at ", _foot, " mode ", _mode)
-	if _mode == "tripod":
-		_tripod()
+	_tripod()
+	if _mode == "snout":
+		_sow()
+
+
+## The sow that comes to smell the fallen camera (the herd in the other takes is the reel file's cast).
+func _sow() -> void:
+	_boar = MultiMesh.new()
+	_boar.transform_format = MultiMesh.TRANSFORM_3D
+	_boar.use_custom_data = true
+	_boar.mesh = BoarModels.mesh()
+	_boar.instance_count = 1
+	var g := MultiMeshInstance3D.new()
+	g.multimesh = _boar
+	g.material_override = BoarModels.material()
+	add_child(g)
 
 
 func _sky() -> void:
@@ -140,6 +159,8 @@ func _tripod() -> void:
 	var root := Node3D.new()
 	add_child(root)
 	root.global_transform = Transform3D(Basis(AXIS.cross(Vector3.UP).normalized(), Vector3.UP, -AXIS), _foot)
+	_rig = root
+	_upright = root.global_transform
 	var black := _paint("#17171a", 0.45)
 	var grey := _paint("#3a3c42", 0.35)
 	var orange := _paint("#e8622c")
@@ -169,12 +190,15 @@ func _tripod() -> void:
 		_rod(last, at, 0.006, black, root)
 		last = at
 	var img := Image.create_empty(1080, 1920, false, Image.FORMAT_RGB8)
+	img.fill(Color("#c88a52"))
 	_screen_tex = ImageTexture.create_from_image(img)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_texture = _screen_tex
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # after the post pass: the take's own colours
 	mat.render_priority = 2
+	if _mode != "tripod":
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	mat.disable_fog = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(w, SCREEN_H)
@@ -184,6 +208,7 @@ func _tripod() -> void:
 	scr.position = mid
 	root.add_child(scr)
 	_screen = root.to_global(mid)
+	_mid = mid
 	# The low sun is behind the camera's subject: a soft warm fill so that the rig reads.
 	var fill := OmniLight3D.new()
 	fill.light_color = Color(1.0, 0.78, 0.6)
@@ -191,12 +216,6 @@ func _tripod() -> void:
 	fill.omni_range = 4.5
 	fill.position = Vector3(0.9, 1.9, 1.2)
 	root.add_child(fill)
-
-
-func _hero(t: float) -> Vector3:
-	var along := (HERO_TO - HERO_FROM).normalized()
-	var p := HERO_FROM + along * (float(spec.get("hero_at", 20.0)) + 12.0 * t)
-	return Vector3(p.x, _ground(p.x, p.y), p.y)
 
 
 func _bezier(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float) -> Vector3:
@@ -227,17 +246,33 @@ func _process(_dt: float) -> void:
 		env.fog_density = 0.8
 		env.fog_sky_affect = 0.0
 	var cam := get_viewport().get_camera_3d()
-	if cam == null:
+	if cam == null or _rig == null:
 		return
+	# The knock: over it goes, away from the sow, with one small bounce.
+	var fall := clampf((_t - KNOCK) / 0.42, 0.0, 1.0)
+	var angle := deg_to_rad(84.0) * fall * fall
+	if _t > KNOCK + 0.42:
+		angle = deg_to_rad(84.0 - 7.0 * maxf(sin((_t - KNOCK - 0.42) * 11.0), 0.0) * exp(-(_t - KNOCK - 0.42) * 6.0))
+	if _mode == "snout":
+		angle = deg_to_rad(84.0)
+	_rig.global_transform = Transform3D(Basis(AXIS.normalized(), angle) * _upright.basis, _foot + Vector3.UP * 0.05 * fall)
+	var jolt := exp(-(_t - KNOCK) * 7.0) if _t >= KNOCK else 0.0
+	var shake := Vector3(sin(_t * 71.0), sin(_t * 93.0 + 1.0), sin(_t * 57.0)) * jolt
 	var eye: Vector3
 	var aim: Vector3
 	var fov: float
+	var roll := 0.0
 	if _mode == "tripod":
-		var u := smoothstep(0.0, 1.0, clampf(_t / PUSH, 0.0, 1.0))
 		var fill := SCREEN_H * 0.5 / tan(deg_to_rad(LENS_FOV * 0.5))
-		var from := _screen - AXIS * 2.7 + Vector3.UP * 0.68 + SIDE * 0.22
-		eye = from.lerp(_screen - AXIS * fill, u)
-		aim = (_screen + Vector3.UP * 0.12 - SIDE * 0.04).lerp(_screen, u)
+		var slow := smoothstep(0.0, 1.0, clampf(_t / 2.55, 0.0, 1.0))
+		var dive := smoothstep(2.55, PUSH, _t)
+		var from := _screen - AXIS * 1.5 + Vector3.UP * 0.66 + SIDE * 0.14
+		var near := _screen - AXIS * 1.05 + Vector3.UP * 0.42 + SIDE * 0.06
+		# The dive follows the screen on its way down, straight out of its face.
+		var now := _rig.to_global(_mid)
+		var out := _rig.global_basis.z.normalized()
+		eye = from.lerp(near, slow).lerp(now + out * fill, dive) + shake * 0.03
+		aim = (_screen - Vector3.UP * 0.12).lerp(now, dive) + shake * 0.05
 		fov = LENS_FOV
 		cam.near = 0.04
 		if _dir != "":
@@ -247,25 +282,40 @@ func _process(_dt: float) -> void:
 				if img.get_size() != Vector2i(1080, 1920):
 					img.resize(1080, 1920, Image.INTERPOLATE_LANCZOS)
 				_screen_tex.update(img)
+	elif _mode == "snout":
+		var u := smoothstep(0.0, 1.0, clampf((_t - SNOUT_AT) / 1.1, 0.0, 1.0))
+		eye = _foot - SIDE * 2.1 + Vector3.UP * 0.55
+		aim = eye + AXIS * 4.0 + Vector3.UP * 0.5
+		var sniff := sin(_t * 17.0) * 0.025 * smoothstep(0.9, 1.1, _t - SNOUT_AT)
+		var at := Vector3(eye.x, _foot.y, eye.z) + AXIS * (lerpf(4.2, 1.75, u) + sniff)
+		var scale := 0.95
+		_boar.set_instance_transform(0, Transform3D(Basis.looking_at(-AXIS, Vector3.UP).scaled(Vector3.ONE * scale), at))
+		var speed := 2.2 * (1.0 - u)
+		_boar.set_instance_custom_data(0, BoarModels.custom(BoarModels.SOW, BoarModels.step(0.2, 2.2 * u, speed, scale, BoarModels.SOW),
+				BoarModels.gait(speed, scale, BoarModels.SOW), 0.0, true, 0.4))
+		roll = deg_to_rad(9.0)
+		fov = 52.0
+		cam.near = 0.05
 	else:
-		var car := _hero(_t)
-		var u := smoothstep(4.0, 9.6, _t)
-		var drift := maxf(_t - 9.6, 0.0)
-		var start := car - AXIS * 44.0 + SIDE * 16.0 + Vector3.UP * 46.0
-		var at_rise := _hero(4.0)
-		var end := Vector3(993.0, 58.0, -1020.0) + (PALACE - Vector3(993.0, 0.0, -1020.0)).normalized() * (4.0 * drift)
-		var via1 := at_rise - AXIS * 30.0 + SIDE * 40.0 + Vector3.UP * 58.0
-		var via2 := end + SIDE * 45.0 + Vector3.UP * 14.0
-		eye = start if u <= 0.0 else _bezier(at_rise - AXIS * 44.0 + SIDE * 16.0 + Vector3.UP * 46.0, via1, via2, end, u)
-		var look_car := car + AXIS * 9.0
-		var look_far := Vector3(PALACE.x, 70.0, PALACE.z)
-		var from_dir := (look_car - eye).normalized()
-		var far_dir := (look_far - eye).normalized()
-		var turn := smoothstep(0.05, 0.85, u)
-		aim = eye + from_dir.slerp(far_dir, turn) * 100.0
-		fov = lerpf(36.0, 30.0, u)
+		# From above on the camera and the herd that is coming; then after the herd, and up into the skyline.
+		var herd := _foot + AXIS * (-0.3 + 3.4 * maxf(_t - KNOCK, 0.0))
+		var u := smoothstep(4.0, 8.0, _t)
+		var drift := maxf(_t - 8.0, 0.0)
+		var above := -AXIS * 7.2 + SIDE * 3.6 + Vector3.UP * 16.0
+		var at_rise := _foot + AXIS * (-0.3 + 3.4 * (4.0 - KNOCK))
+		var end := Vector3(993.0, 58.0, -1020.0) + (PALACE - Vector3(993.0, 0.0, -1020.0)).normalized() * (5.0 * drift)
+		var via1 := at_rise - AXIS * 30.0 + SIDE * 18.0 + Vector3.UP * 40.0
+		var via2 := end + AXIS * 30.0 + Vector3.UP * 4.0
+		eye = herd + above if u <= 0.0 else _bezier(at_rise + above, via1, via2, end, u)
+		eye += shake * 0.3
+		var from_dir := (herd + AXIS * 0.6 - eye).normalized()
+		var far_dir := (Vector3(PALACE.x, 70.0, PALACE.z) - eye).normalized()
+		aim = eye + from_dir.slerp(far_dir, smoothstep(0.1, 0.85, u)) * 100.0 + shake * 1.5
+		fov = lerpf(31.0, 30.0, u)
 		cam.near = 0.5
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	cam.fov = fov
 	cam.far = 9000.0
 	cam.look_at_from_position(eye, aim, Vector3.UP)
+	if roll != 0.0:
+		cam.rotate_object_local(Vector3.BACK, roll)
