@@ -1,4 +1,4 @@
-- The friends with the best helicopter missions now ring before the plain 112 rescues, and in the air too: the flying cow and the late footballer.
+- The friends with the best helicopter missions now ring before the plain 112 rescues, and in the air too: the flying cow, the late footballer and Mati's loudspeakers.
 - The night meet's description names the right square (Plac Teatralny), and the boat race says the right story chapter.
 
 ## Backlog

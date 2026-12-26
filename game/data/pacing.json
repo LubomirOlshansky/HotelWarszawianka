@@ -218,6 +218,12 @@
 		"first_call": [420, 660],
 		"call_cool": 1800
 	},
+	"speaker_lift": {
+		"_note": "Mati's loudspeakers for the rave (speaker_lift.gd): between these hours (a yes before nine waits for 22:00); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [17, 24],
+		"first_call": [300, 480],
+		"call_cool": 1800
+	},
 	"striker_lift": {
 		"_note": "Halina's late striker (striker_lift.gd): between these hours (THE WJU's sofas from noon, no match after ten); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
 		"hours": [12, 22],

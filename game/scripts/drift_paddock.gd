@@ -37,8 +37,8 @@ const MARK_TRACK := 1.5
 const MARK_W := 0.3
 const MARK_STEP := 1.2
 const MARK_KAPPA := 0.02
-## Under the ideal line (0.012): lower, the depth buffer fought the floor.
-const MARK_Y := 0.009
+## Under the ideal line (0.017), over a painted road (drift_dress.gd ROAD_Y); lower, the depth buffer fought the floor.
+const MARK_Y := 0.013
 ## The META arch over the finish: the pillars' distance from the line, their radius and height.
 const ARCH_OFF := 7.4
 const ARCH_R := 0.75
@@ -136,20 +136,18 @@ static func marshals(ln: RefCounted) -> Array:
 	return out
 
 
-## The photographers: two outside each loop's far side, crouched, facing in.
+## The photographers: two behind the wall at each far end (-x, +x), where the tyres are, crouched, facing in.
 static func photographers(ln: RefCounted) -> Array:
-	var lp := DriftVenue.loops(ln)
+	var wp := DriftVenue.wall_path(ln)
 	var out: Array = []
-	if lp.size() != 2:
-		return out
-	for k in 2:
-		var c: Vector2 = lp[k][0]
-		var other: Vector2 = lp[1 - k][0]
-		var r: float = float(lp[k][1]) + DriftVenue.WALL_OFF + 2.0
-		var a0 := (c - other).angle()
-		for da in [-0.55, 0.6]:
-			var d := Vector2.from_angle(a0 + da)
-			out.append([_on_floor(c + d * r, 2.0), atan2(d.x, d.y)])
+	for end: float in [0.0, PI]:
+		for da: float in [-0.55, 0.6]:
+			var d := Vector2.from_angle(end + da)
+			var best := wp[0]
+			for q in wp:
+				if q.dot(d) > best.dot(d):
+					best = q
+			out.append([_on_floor(best + d * 2.0, 2.0), atan2(d.x, d.y)])
 	return out
 
 
@@ -346,9 +344,10 @@ static func print_rows() -> Dictionary:
 static func prints(st: SurfaceTool, ln: RefCounted) -> void:
 	var rows := print_rows()
 	var near_z := DriftVenue.HALF.y - BARRIER_IN - 6.2
-	_decal(st, Vector2(-32.0, near_z), Vector2(1, 0), int(rows["TURBO TUR"]), DECAL_TEXEL)
-	_decal(st, Vector2(28.0, near_z), Vector2(1, 0), int(rows["KEBAB FM 87,3"]), DECAL_TEXEL)
-	_decal(st, Vector2(DriftVenue.HALF.x - BARRIER_IN - 6.4, 0.0), Vector2(0, -1), int(rows["OPONY U MIRKA"]), DECAL_TEXEL * 0.8)
+	var wp := DriftVenue.wall_path(ln)
+	_decal_beside(st, wp, Vector2(-32.0, near_z), Vector2(1, 0), int(rows["TURBO TUR"]), DECAL_TEXEL)
+	_decal_beside(st, wp, Vector2(28.0, near_z), Vector2(1, 0), int(rows["KEBAB FM 87,3"]), DECAL_TEXEL)
+	_decal_beside(st, wp, Vector2(DriftVenue.HALF.x - BARRIER_IN - 6.4, 0.0), Vector2(0, -1), int(rows["OPONY U MIRKA"]), DECAL_TEXEL * 0.8)
 	var feet := arch_feet(ln)
 	var across: Vector2 = (feet[1] - feet[0]).normalized()
 	var mid: Vector2 = (feet[0] + feet[1]) * 0.5
@@ -360,6 +359,33 @@ static func prints(st: SurfaceTool, ln: RefCounted) -> void:
 		# The reader's right, looking at the face: -n × up.
 		var right: Vector3 = (-n).cross(Vector3.UP)
 		_banner(st, Vector3(face.x, ARCH_H - 0.17, face.y), right, n, row, BANNER_TEXEL)
+
+
+## A logo moved along its own words until this track's wall doesn't stand on it; left out where it finds no room.
+static func _decal_beside(st: SurfaceTool, wp: PackedVector2Array, c: Vector2, right: Vector2, row: int, texel: float) -> void:
+	var sp := DriftVenue.word_span(maxi(row, 0))
+	var half := right.abs() * (sp.y - sp.x) * texel * 0.5 + right.orthogonal().abs() * DriftVenue.ROW_PX * texel * 0.5
+	for shift: float in [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0]:
+		var at := c + right * shift
+		var room := Rect2(at - half, half * 2.0).grow(0.8)
+		if room.position.abs().x < DriftVenue.HALF.x - 1.0 and absf(room.end.x) < DriftVenue.HALF.x - 1.0 \
+				and not crossed(wp, room):
+			_decal(st, at, right, row, texel)
+			return
+
+
+## The closed wall runs through the rectangle: a corner of it inside, or one of its straights across.
+static func crossed(wp: PackedVector2Array, room: Rect2) -> bool:
+	var a := room.position
+	var c := room.end
+	var sides := [[a, Vector2(c.x, a.y)], [Vector2(c.x, a.y), c], [c, Vector2(a.x, c.y)], [Vector2(a.x, c.y), a]]
+	for i in wp.size():
+		if room.has_point(wp[i]):
+			return true
+		for s: Array in sides:
+			if Geometry2D.segment_intersects_segment(wp[i], wp[(i + 1) % wp.size()], s[0], s[1]) != null:
+				return true
+	return false
 
 
 ## A painted logo flat on the floor, its words' baseline along `right`, read from the near side.

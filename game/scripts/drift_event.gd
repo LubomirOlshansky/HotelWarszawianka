@@ -19,16 +19,20 @@ extends "res://scripts/drift_stadium.gd"
 ##     the quest done, on the result card; a lost final 250 zł and out in qualifying 100 zł, each once
 ##     ever (`keep` LOST_PAID_KEY, OUT_PAID_KEY); the rematch starts at the final (`keep` FINAL_KEY); a draw
 ##     is within DRAW_SHARE of the larger total; ✕ inside: back at the gate, nothing paid.
-##   - After the win the questline is "Bokiem: trening" in QUESTS: the same car on the same track, for the best run
-##     (`keep` RUN_BEST_KEY, the qualifying's and the practice's alike; nothing saved under --nosave).
+##   - TORY (docs/plans/2026-12-26-drift-tracks.md): after the win the questline is "Bokiem: trening" in QUESTS, the
+##     same car on four tracks (drift_picker.gd), three stars on each (drift_stars.gd: the best run, the stars and their
+##     money in `keep`). The card of a failed qualifying and of a lost final goes there too, to practise, and back.
+##     A run without the finish is no best, no star and no cut. Hrabia's share goes by the best qualifying (QUALI_KEY)
+##     alone, so practising never makes him harder.
 ## Words: dialogue.json "bokiem" (each line's `who`), the stadium's words in drift_tracks.json.
 ## Add-ons: Dialogue Manager not used (a two-button call and the stadium's cards; no branching scene);
 ## Beehave not used (Hrabia drives a recorded lap, drift_tandem.gd).
 ## Flags (dev_flags.gd): --drift=quest (the gate forced open, Darek calls at once), --drift=quest:bot (the
 ## whole quest played by itself: the call answered, the car put at the gate, the test driver of drift_pilot.gd
 ## drives, every card pressed; it logs "drift: quest over: ..."), --drift=final:bot (the same, straight to the final as a
-## rematch).
+## rematch), --drift=free:<track> (straight onto that track, no chooser; with :bot it drives itself).
 
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const DriftTandem := preload("res://scripts/drift_tandem.gd")
 const DriftPoints := preload("res://scripts/drift_points.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
@@ -45,9 +49,9 @@ const PRIZE_RESPECT := 150
 const LOST_ZL := 250
 const OUT_ZL := 100
 const PAINT_ID := "bokiem"
-## wallet.gd `keep`: the best run, and "qualified once" (a rematch starts at the final). BEST_KEY is an old save's: the
-## first game's points, only a sign that the stadium was open already.
-const RUN_BEST_KEY := "bokiem_best_free"
+## wallet.gd `keep`: the best qualifying run, and "qualified once" (a rematch starts at the final). BEST_KEY is an old
+## save's: the first game's points, only a sign that the stadium was open already.
+const QUALI_KEY := "bokiem_quali"
 const BEST_KEY := "bokiem_best_osemka"
 const NO_HOURS := Vector2(-1.0, -1.0)
 const FINAL_KEY := "bokiem_final"
@@ -115,6 +119,13 @@ var force_gate := false
 var quest_bot := false
 var police: Node
 var dialogue_node: Node
+
+## On the tracks (TORY), and the stage the player came from: NONE for the practice, QUALI or FINAL to go back to.
+var touring := false
+var _home := Stage.NONE
+var _track := TRACK
+var _next_mark := 0
+var _told := false
 
 var _call_in := INF
 var _gate_was := false
@@ -392,13 +403,70 @@ func _entered() -> void:
 	_ui.retry_on = true
 	_ui.scored = true
 	_ui.bar_on = false
+	_ui.goal = ""
+	touring = false
+	_told = not practice  # the quest has Lena for that
+	_home = Stage.NONE
 	if practice:
-		super._entered()
+		touring = true
+		_track = TRACK
+		var asked := ""
+		for part in _flag.split(":"):
+			if part in DriftLine.ids():
+				asked = part
+		if asked != "" or _bot:
+			_track = asked if asked != "" else TRACK
+			_go_track()
+		else:
+			_open_tracks()
 		return
+	lay(TRACK)
 	if _rematch():
 		_open_final()
 	else:
 		_start_warmup()
+
+
+## TORY: the chooser over the standing car.
+func _open_tracks() -> void:
+	touring = true
+	drive.over = true
+	stage = Stage.NONE
+	best = 0
+	_ui.hide_result()
+	_ui.stage = _w("tracks")
+	_ui.goal = ""
+	_ui.scored = true
+	_ui.quiet()
+	_ui.sheet.open(wallet.keep if wallet != null else {}, _track, {Stage.QUALI: "quali", Stage.FINAL: "rematch"}.get(_home, ""))
+
+
+## Onto the chosen track.
+func _go_track() -> void:
+	lay(_track)
+	best = _best_run()
+	_ui.stage = DriftUi.pick(line.title)
+	_ui.hide_result()
+	_new_run()
+	if not _told:  # once a visit, on the first track
+		_told = true
+		_ui.say("", DriftUi.w("free_tip"), 9.0)
+
+
+## Back from the tracks to where the quest stood.
+func _go_home() -> void:
+	touring = false
+	_ui.hide_result()
+	_ui.goal = ""
+	lay(TRACK)
+	drive.wait_at(0.0)
+	if _home == Stage.FINAL:
+		_open_final()
+		return
+	stage = Stage.QUALI
+	best = quali_best
+	_ui.stage = _w("quali")
+	_ui.show_card(_quali_board(), [["start", "start"], ["tracks", "tracks"]])
 
 
 func _start_warmup() -> void:
@@ -418,6 +486,7 @@ func _new_run() -> void:
 	_warm_t = 0.0
 	_slide_t = 0.0
 	_bot_t = 0.0
+	_next_mark = 0
 	if stage == Stage.WARMUP:
 		super._new_run()
 		drive.limit = WARM_LIMIT
@@ -427,7 +496,7 @@ func _new_run() -> void:
 			_flood_lit(drive.rival)
 		var lap := final_try + pair * 2 + final_run
 		_clock = 0.0
-		drive.start(DriftTandem.make(final_run, lap, maxi(quali_best, _best_run()), finals_lost()))
+		drive.start(DriftTandem.make(final_run, lap, maxi(quali_best, int(wallet.keep.get(QUALI_KEY, 0)) if wallet != null else 0), finals_lost()))
 		_apply_tiers()
 		hud.cue("go")
 		_log("final: run %d (pair %d, try %d, his lap %d at %.0f %%)" % [final_run, pair, final_try, lap % DriftTandem.laps().size(), drive.duel.share * 100.0])
@@ -447,6 +516,17 @@ func _tick_more(dt: float, said: Array[String]) -> void:
 			if (what == "zona" or what.begins_with("bank")) and not _warm_said.has(tag_):
 				_warm_said[tag_] = true
 				_queue_say(tag_)
+	elif touring:
+		_track_frame()
+
+
+## The track's trick counts live under the time, and Wisła says which bridge comes.
+func _track_frame() -> void:
+	var g: Array = line.goals[2]
+	_ui.goal = "%s %d / %d%s" % [_w("live_" + str(g[0])), DriftStars.has(g, drive.points), int(g[1]), " m" if str(g[0]) == "slide" else ""]
+	if _next_mark < line.marks.size() and drive.points.s >= float(line.segments[int(line.marks[_next_mark][0])]["s0"]) - 6.0:
+		_ui.say("", str(line.marks[_next_mark][1]), 2.4)
+		_next_mark += 1
 
 
 ## The practice's bot goes again by itself; the quest's presses the cards.
@@ -562,21 +642,22 @@ static func bot_button(ids: PackedStringArray, runs_done: int, tries := 0) -> St
 func _run_card(total: int, fresh: bool) -> void:
 	match stage:
 		Stage.NONE:
-			super._run_card(total, fresh)
-			_keep_best()
+			_track_card(total, fresh)
 		Stage.WARMUP:
 			_warm_over()
 		Stage.QUALI:
 			quali_runs += 1
-			quali_best = maxi(quali_best, total)
-			_keep_best()
-			if total >= q_line:
+			if finished:
+				quali_best = maxi(quali_best, total)
+				_keep_best(QUALI_KEY, total)
+				_keep_best(DriftStars.run_key(TRACK), total)
+			if finished and total >= q_line:
 				_ui.show_card("%s\n%s · %s\n%s %s" % [_w("passed"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line)], [["to_final", "to_final"]])
 				_queue_say("quali_pass")
 				hud.cue("win")
 			else:
-				_ui.show_card("%s\n%s · %s\n%s %s · %s %s" % [_w("short"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line),
-						_w("best"), DriftUi.num(quali_best)], [["retry", "retry"], ["leave", "leave"]])
+				_ui.show_card("%s\n%s · %s\n%s %s · %s %s" % [_w("short" if finished else "no_finish"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line),
+						_w("best"), DriftUi.num(quali_best)], [["retry", "retry"], ["tracks", "tracks"], ["leave", "leave"]])
 				_queue_say("retry" if drive.points.spins + drive.points.hits == 0 else "retry_rough")
 				hud.cue("fail")
 			_log("qualifying: run %d, %d (cut %d, best %d)" % [quali_runs, total, q_line, quali_best])
@@ -592,6 +673,34 @@ func _run_card(total: int, fresh: bool) -> void:
 				_queue_say("hrabia_run2")
 			else:
 				final_result(_sum(you_runs), _sum(him_runs))
+
+
+## A track's run: its points, what it earned, the goals with their stars.
+func _track_card(total: int, fresh: bool) -> void:
+	var save: Dictionary = wallet.keep if wallet != null else {}
+	var got := DriftStars.earned(line.goals, drive.points) if finished else 0
+	var paid: Array = DriftStars.take(save, line.key, got)
+	if fresh:
+		_keep_best(DriftStars.run_key(line.key), total)
+	if int(paid[1]) > 0 and wallet != null:
+		wallet.pay(int(paid[1]), int(paid[2]), "")
+		_paid += int(paid[1])
+		wallet.save()
+	var head := "%s · %s" % [_w("no_finish" if not finished else "record" if fresh else "run"), DriftUi.num(total)]
+	if fresh:
+		best = total
+	var lines := PackedStringArray()
+	lines.append(DriftPicker.goals_text(line, DriftStars.kept(save, line.key), "\n", drive.points))
+	lines.append("")
+	lines.append("%s %d°   %s %d m" % [_w("top_angle"), roundi(drive.points.best_angle), _w("longest"), roundi(drive.points.longest)])
+	if int(paid[0]) != 0:
+		lines.append("%s  %s%s" % [_w("new_star") if DriftStars.count(paid[0]) == 1 else _w("new_stars") % DriftStars.count(paid[0]),
+				_w("paid") % DriftUi.num(int(paid[1])), "" if int(paid[2]) == 0 else "\n" + _w("all_stars")])
+		_fire_flames()
+		_wave()
+	_ui.show_card("\n".join(lines), [["retry", "retry"], ["tracks", "tracks"], ["leave", "leave"]], head)
+	hud.cue("win" if finished else "fail")
+	_log("track %s: %d, stars %s, new %d, paid %d" % [line.key, total, DriftStars.line_of(DriftStars.kept(save, line.key)), DriftStars.count(paid[0]), int(paid[1])])
 
 
 ## The final's two (or more) runs are in: a win, a loss or a draw (one more pair).
@@ -624,7 +733,7 @@ func final_result(you: int, him: int) -> void:
 			wallet.pay(LOST_ZL, 0, "")
 		_lost_paid = true
 		var tail := "\n\n%s" % (DriftUi.w("paid") % DriftUi.num(paid)) if paid > 0 else ""
-		_ui.show_card("%s\n%s%s" % [_w("lost_final"), line_t, tail], [["rematch", "rematch"], ["leave", "leave"]])
+		_ui.show_card("%s\n%s%s" % [_w("lost_final"), line_t, tail], [["rematch", "rematch"], ["tracks", "tracks"], ["leave", "leave"]])
 		_queue_say("hrabia_won")
 		hud.cue("fail")
 	_log("final: %s %d to %d" % [how, you, him])
@@ -666,7 +775,18 @@ func _prize_words() -> String:
 
 
 func _card_button(id: String) -> void:
+	if touring and id in ["start", "quali", "rematch"]:
+		if id == "start":
+			_track = _ui.sheet.chosen
+			_go_track()
+		else:
+			_go_home()
+		return
 	match id:
+		"tracks":
+			if not touring:
+				_home = stage
+			_open_tracks()
 		"start", "next":
 			_ui.hide_result()
 			_new_run()
@@ -705,7 +825,7 @@ func _open_final() -> void:
 
 ## PONÓW: the practice's and the qualifying's without limit, the warm-up's again; none in the final.
 func _retry() -> void:
-	if not inside() or stage in [Stage.FINAL, Stage.PODIUM]:
+	if not inside() or stage in [Stage.FINAL, Stage.PODIUM] or _ui.sheet.visible:
 		return
 	_ui.hide_result()
 	_new_run()
@@ -716,8 +836,8 @@ func _retry() -> void:
 func _leave() -> void:
 	if phase != Phase.RUN:
 		return
-	if stage == Stage.NONE:
-		_close("practice")
+	if stage == Stage.NONE:  # on the tracks: out of a run to the chooser's stage, and out as from the card that led here
+		_close({Stage.QUALI: "out", Stage.FINAL: "lost"}.get(_home, "practice"))
 		return
 	var card := _ui.result_up()
 	if card and stage == Stage.QUALI and quali_runs > 0 and quali_best < q_line:
@@ -767,6 +887,8 @@ func _ended() -> void:
 	if _call_in == INF and not won():
 		_call_in = _rng.randf_range(NEXT_CALL.x, NEXT_CALL.y)  # ✕ on the drive must not silence Darek for good
 	stage = Stage.NONE
+	touring = false
+	_home = Stage.NONE
 	_dev_in = false
 	_says.clear()
 
@@ -777,17 +899,16 @@ func _counts() -> bool:
 
 
 func _cheers(total: int) -> bool:
-	return stage in [Stage.NONE, Stage.PODIUM] or (stage == Stage.QUALI and total >= q_line)
+	return touring or stage == Stage.PODIUM or (stage == Stage.QUALI and total >= q_line)
 
 
 func _best_run() -> int:
-	return int(wallet.keep.get(RUN_BEST_KEY, 0)) if wallet != null else best
+	return int(wallet.keep.get(DriftStars.run_key(line.key), 0)) if wallet != null else best
 
 
-## A run the clock ended counts too: every metre pays once, so it can't be farmed.
-func _keep_best() -> void:
-	if wallet != null and best > _best_run():
-		wallet.keep_set(RUN_BEST_KEY, best)
+func _keep_best(key: String, total: int) -> void:
+	if wallet != null and total > int(wallet.keep.get(key, 0)):
+		wallet.keep_set(key, total)
 
 
 # --- words ---------------------------------------------------------------------------------------

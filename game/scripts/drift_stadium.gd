@@ -5,12 +5,14 @@ extends "res://scripts/activity.gd"
 ## quest on top of it is drift_event.gd's. The driving, its camera, points and screen are drift_drive.gd's.
 ##   - Inside: the city's HUD aside, the player's car waiting at its spot with its process off, sfx.gd's engine and
 ##     tyres on the stadium's own car, the camera through the venue owner (venues.gd `view`, main.gd's camera line).
-##   - The floor (one mesh, the actors' material): the asphalt, two grass islands, the painted line of drift_line.gd,
-##     the start and finish. What can be knocked over stands on it by itself (drift_yard.gd).
+##   - The floor (one mesh, the actors' material): the asphalt, the track's own road and islands, the painted line of
+##     drift_line.gd, the start and finish. What can be knocked over stands on it by itself (drift_yard.gd).
 ##   - The Stadion Narodowy round it (drift_venue.gd builds it on the first visit): two tiers in red and white, the
 ##     roof ring and the spire with its screen cube, the crowd (one MultiMesh, the tier's cap, phones at night, a wave
 ##     round the bowl on a big bank or a zone), the LED ring and banners with parody sponsors (drift_tracks.json
 ##     `boards`), the islands with their stages, screens and flame jets (FLAME_* , a pool fired by a zone).
+##   - Four tracks (drift_tracks.json, dressed by drift_dress.gd) share it: `lay` changes the floor's and the bowl's
+##     meshes, the jets and what is solid. drift_picker.gd is where the player chooses.
 ##   - Light: the bowl, crowd and boards are unshaded (drift_venue.gdshader: the time of day from the city's
 ##     globals); the floor and the cars, in the actors' lit material, get the venue's own floodlight at night (a
 ##     DirectionalLight3D with no shadow, FLOOD_* , on only inside); the sun lights them by day. Only the cars cast shadows.
@@ -20,6 +22,7 @@ extends "res://scripts/activity.gd"
 ## Add-ons: Beehave and Dialogue Manager not used (a car and a score; no NPC, no conversation).
 
 const DriftLine := preload("res://scripts/drift_line.gd")
+const DriftDress := preload("res://scripts/drift_dress.gd")
 const DriftPaddock := preload("res://scripts/drift_paddock.gd")
 const DriftUi := preload("res://scripts/drift_ui.gd")
 const Skids := preload("res://scripts/skids.gd")
@@ -28,6 +31,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const Models := preload("res://scripts/models.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const DriftDrive := preload("res://scripts/drift_drive.gd")
+const DriftPicker := preload("res://scripts/drift_picker.gd")
 const DriftPad := preload("res://scripts/drift_pad.gd")
 
 const PLACE := Vector3(-9000.0, 0.0, -9000.0)
@@ -64,6 +68,8 @@ var world_node: Node3D
 var line: RefCounted
 var best := 0
 var runs := 0
+## The last run reached the finish.
+var finished := false
 
 var _flag := ""
 var _bot := false
@@ -317,14 +323,15 @@ func bot_again() -> bool:
 	return true
 
 
-## A run is over (drift_drive.gd): its card, and the best.
-func run_over(total: int, finished: bool) -> void:
+## A run is over (drift_drive.gd): its card, and the best (of those that reached the finish).
+func run_over(total: int, done: bool) -> void:
 	runs += 1
-	var fresh := _counts() and total > best
+	finished = done
+	var fresh := finished and _counts() and total > best
 	if fresh:
 		best = total
 	_run_card(total, fresh)
-	if _cheers(total):
+	if finished and _cheers(total):
 		_confetti()
 	_log("run over: %d points, %s%s" % [total, "finished" if finished else "out of time", ", bot" if _bot else ""])
 
@@ -342,7 +349,7 @@ func _cheers(_total: int) -> bool:
 ## The run's card: the practice's points and records (drift_event.gd: the stage's own).
 func _run_card(total: int, fresh: bool) -> void:
 	_ui.show_card(drive.report(total, best, fresh), [["retry", "retry"], ["leave", "leave"]])
-	hud.cue("win")
+	hud.cue("win" if finished else "fail")
 
 
 func _process(dt: float) -> void:
@@ -415,6 +422,8 @@ func _fire_flames() -> void:
 		if d < best_d:
 			best_d = d
 			best_i = i
+	if _flame_spots.is_empty():
+		return
 	var per := DriftVenue.FLAMES_PER_ISLAND
 	var first := best_i - best_i % per
 	# Two instances a jet: Low's cap of 4 fires two of the island's jets.
@@ -525,6 +534,11 @@ func _build() -> void:
 	_ui.retry_pressed.connect(_retry)
 	_ui.leave_pressed.connect(_leave)
 	_ui.card_button.connect(_card_button)
+	var picker := DriftPicker.new()
+	_ui.add_child(picker)
+	picker.build(_ui.pt)
+	picker.pressed.connect(_card_button)
+	_ui.sheet = picker
 	_root.visible = false
 	_ui_layer.visible = false
 
@@ -554,9 +568,6 @@ func _build_venue() -> void:
 	_crowd.material_override = _crowd_mat
 	_crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(_crowd)
-	_flame_spots = DriftVenue.flame_spots(line)
-	_flame_t.resize(_flame_spots.size())
-	_flame_t.fill(99.0)
 	var fmat := StandardMaterial3D.new()
 	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # mixed, not added: a lit floor washed added flames white
@@ -566,9 +577,6 @@ func _build_venue() -> void:
 	var fm := MultiMesh.new()
 	fm.transform_format = MultiMesh.TRANSFORM_3D
 	fm.mesh = DriftVenue.flame_mesh()
-	fm.instance_count = _flame_spots.size() * 2
-	for i in fm.instance_count:
-		fm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.01), _flame_spots[i >> 1]))
 	fm.custom_aabb = AABB(Vector3(-FLOOR.x * 0.5, 0.0, -FLOOR.y * 0.5), Vector3(FLOOR.x, 8.0, FLOOR.y))
 	_flames = MultiMeshInstance3D.new()
 	_flames.name = "Flames"
@@ -578,6 +586,7 @@ func _build_venue() -> void:
 	_flames.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_flames.visible = false
 	_root.add_child(_flames)
+	_place_flames()
 	# The glow-up (2026-12-04): the flares' smoke and the confetti (one draw), the searchlights at night (one).
 	var glow := make_glow(_root)
 	_fx = glow[0]
@@ -588,6 +597,34 @@ func _build_venue() -> void:
 	_flood = make_flood()
 	add_child(_flood)
 	_apply_tiers()
+
+
+## The jets round this track's stages (none without one).
+func _place_flames() -> void:
+	_flame_spots = DriftVenue.flame_spots(line)
+	_flame_t.resize(_flame_spots.size())
+	_flame_t.fill(99.0)
+	var fm := _flames.multimesh
+	fm.instance_count = _flame_spots.size() * 2
+	for i in fm.instance_count:
+		fm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.01), _flame_spots[i >> 1]))
+
+
+## Another track on the same floor: the floor's and the bowl's meshes, the jets, what is solid, the boards. The same
+## draws. The old marks go with the old floor.
+func lay(track: String) -> void:
+	if line.key == track:
+		return
+	var t := Time.get_ticks_msec()
+	line = DriftLine.load_track(track)
+	_floor.mesh = floor_mesh(line)
+	_bowl.mesh = DriftVenue.bowl_mesh(line, DriftPaddock.prints.bind(line))
+	_place_flames()
+	drive.lay(line)
+	_flood_lit(drive.props)
+	_skids.clear()
+	_apply_tiers()
+	_log("track: %s, %.0f m, laid in %d ms" % [track, line.length, Time.get_ticks_msec() - t])
 
 
 ## The glow-up's fx and searchlights as built (check_drift V9), under `root` (the floor's root, hidden when the
@@ -684,7 +721,8 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 	var hx := FLOOR.x * 0.5
 	var hz := FLOOR.y * 0.5
 	_quad(st, [Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), Vector3(hx, 0, hz), Vector3(-hx, 0, hz)], Vector3.UP, ASPHALT, GLOW_FLOOR)
-	# Grass islands (ellipses).
+	DriftDress.paint(st, ln, GLOW_FLOOR)  # the track's own road and arrows
+	# Islands (ellipses): grass, or Wisła's sandbanks.
 	for isl: Array in ln.islands:
 		var c := Vector3(float(isl[0]), 0.01, float(isl[1]))
 		var n := 28
@@ -693,18 +731,21 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 			var a1 := TAU * (i + 1) / n
 			var e0 := c + Vector3(cos(a0) * float(isl[2]), 0, sin(a0) * float(isl[3]))
 			var e1 := c + Vector3(cos(a1) * float(isl[2]), 0, sin(a1) * float(isl[3]))
-			_quad(st, [c, e0, e1, c.lerp(e1, 0.001)], Vector3.UP, GRASS, GLOW_FLOOR)
+			_quad(st, [c, e0, e1, c.lerp(e1, 0.001)], Vector3.UP, DriftDress.soil(isl), GLOW_FLOOR)
 	# The ideal line.
-	_strip(st, ln, 0.0, ln.length, -0.13, 0.13, 0.012, PAINT, GLOW_PAINT)
+	var turn: float = ln.length if ln.second < 0 else float(ln.segments[ln.second]["s0"])
+	_strip(st, ln, 0.0, turn, -0.13, 0.13, 0.017, PAINT, GLOW_PAINT)
+	_strip(st, ln, turn, ln.length, -0.16, 0.16, 0.018, DriftDress.ARROW, GLOW_PAINT)
 	# Start and finish: a checker across the line.
 	for s0 in [0.4, ln.length - 1.4]:
 		for i in 8:
 			for j in 2:
 				var col := PAINT if (i + j) % 2 == 0 else ASPHALT.darkened(0.4)
-				_strip(st, ln, s0 + j * 0.5, s0 + j * 0.5 + 0.5, -3.2 + i * 0.8, -3.2 + (i + 1) * 0.8, 0.016, col, GLOW_PAINT)
+				_strip(st, ln, s0 + j * 0.5, s0 + j * 0.5 + 0.5, -3.2 + i * 0.8, -3.2 + (i + 1) * 0.8, 0.021, col, GLOW_PAINT)
 	# PR 2: the apron to the stands, the track wall, tyres, kerbs, stages and flame posts (drift_venue.gd).
 	DriftVenue.dress(st, ln, GLOW_FLOOR)
 	# The glow-up (2026-12-04): skid marks, barriers, the META arch, the paddock and its people (drift_paddock.gd).
 	DriftPaddock.dress(st, ln, GLOW_FLOOR)
+	DriftDress.dress(st, ln, GLOW_FLOOR)
 	st.index()
 	return st.commit()
