@@ -1,0 +1,281 @@
+{
+	"id": "night",
+	"dev": true,
+	"pay_kind": "night_tour",
+	"name": [
+		"Nocna trasa Latarnika",
+		"The Lamplighter's night tour"
+	],
+	"speaker": "Latarnik",
+	"lines": "night_latarnik",
+	"colour": "#ffb347",
+	"dark": "#2a1c3a",
+	"play_limit": 2400,
+	"banter": [
+		13,
+		18
+	],
+	"pay": {
+		"base": 180,
+		"again": 60,
+		"bump": 12,
+		"shot": 25,
+		"respect": 50,
+		"respect_bump": 6
+	},
+	"bump_max": 5,
+	"shots_of": "shots",
+	"again": [
+		"hello",
+		"crosses",
+		"giants",
+		"mokotowska",
+		"laps",
+		"end_look",
+		"end_wait"
+	],
+	"mood": {
+		"hour": 22.5,
+		"keep": [
+			21.5,
+			23.5
+		],
+		"rain": 0.45,
+		"wet": 1.0,
+		"grade": "taco",
+		"polnoc": true
+	},
+	"call": {
+		"who": "Latarnik",
+		"about": [
+			"Mokra bluza i teoria o każdej latarni w mieście.",
+			"A wet hoodie and a theory about every street lamp in town."
+		]
+	},
+	"offer": {
+		"title": [
+			"LATARNIK: „DZIŚ ZGASNĄ. JEDZIESZ?”",
+			"Latarnik: \"They go out tonight. Coming?\""
+		],
+		"body": [
+			"„Znam całą trasę Burrito Hemingwaya. Pięć placów, jedna noc, zero parasoli. A na końcu gasną latarnie. Dla mnie. Czekam na Frascati.”",
+			"\"I know Burrito Hemingway's whole route. One night, a few squares, no umbrella. And at the end the street lamps go out. For me. I'm on Frascati.\""
+		],
+		"face": "Latarnik"
+	},
+	"pickup": {
+		"at": [
+			134.6,
+			838.4
+		],
+		"yaw": 0,
+		"name": "Frascati",
+		"toast": [
+			"Po Latarnika na Frascati",
+			"Pick Latarnik up on Frascati"
+		],
+		"in": [
+			"Latarnik wsiada. Kapie na tapicerkę i patrzy w górę",
+			"Latarnik gets in. He drips on the seat and looks up"
+		],
+		"status": [
+			"Latarnik czeka pod latarnią: {name}",
+			"Latarnik waits under a lamp: {name}"
+		],
+		"met": "met Latarnik on Frascati"
+	},
+	"stops": [
+		{
+			"id": "crosses",
+			"at": [
+				-81.9,
+				560.0
+			],
+			"name": "Plac Trzech Krzyży",
+			"task": "hush",
+			"near": "crosses"
+		},
+		{
+			"id": "giants",
+			"at": [
+				-56.3,
+				730.5
+			],
+			"out": [
+				-46.9,
+				790.1
+			],
+			"name": "Pod Gigantami",
+			"task": "slow",
+			"near": "giants",
+			"leave": 90,
+			"view": {
+				"yaw": 225
+			}
+		},
+		{
+			"id": "zbawiciela",
+			"at": [
+				-407.5,
+				1539.0
+			],
+			"name": "Plac Zbawiciela",
+			"task": "laps",
+			"near": "laps",
+			"quiet": true,
+			"says": [
+				{
+					"at": [
+						-333.8,
+						1367.3
+					],
+					"r": 30,
+					"tag": "mokotowska"
+				}
+			],
+			"round": [
+				-411,
+				1564.5
+			],
+			"leave": 130,
+			"view": {
+				"tall": 58
+			},
+			"ring": [
+				[
+					-427.4,
+					1547.0
+				],
+				[
+					-433.2,
+					1583.1
+				],
+				[
+					-411.6,
+					1593.5
+				],
+				[
+					-393.2,
+					1583.1
+				],
+				[
+					-390.0,
+					1548.9
+				],
+				[
+					-407.5,
+					1539.0
+				]
+			]
+		},
+		{
+			"id": "konstytucji",
+			"at": [
+				-493.4,
+				1343.4
+			],
+			"name": "Plac Konstytucji",
+			"view": {
+				"yaw": 172,
+				"tall": 55
+			},
+			"talk": [
+				[
+					0.3,
+					"end_look"
+				],
+				[
+					5.0,
+					"end_wait"
+				],
+				[
+					9.5,
+					""
+				]
+			],
+			"title": [
+				"ŚWIECĄ DALEJ",
+				"STILL SHINING"
+			],
+			"body": [
+				"Latarnik wysiada i patrzy na wielkie latarnie. „Dziś nie zgasły. Czyli jutro na pewno.” Zostawia mokry fotel i dobry humor.",
+				"Latarnik gets out and looks up at the great lamps. \"Not tonight. So tomorrow for sure.\" He leaves you a wet seat and a good mood."
+			]
+		}
+	],
+	"shots": {
+		"hush": {
+			"kind": "hush",
+			"need": 5,
+			"hint": [
+				"Stań na 5 sekund. Posłuchaj miasta",
+				"Stop for 5 seconds. Listen to the city"
+			]
+		},
+		"slow": {
+			"kind": "slow",
+			"need": 40,
+			"hint": [
+				"Powoli obok gigantów, do 20 km/h",
+				"Creep past the giants, under 20 km/h"
+			]
+		},
+		"laps": {
+			"kind": "laps",
+			"need": 2,
+			"hint": [
+				"Dwa kółka wokół placu",
+				"Two laps round the square"
+			]
+		}
+	},
+	"words": {
+		"status_leg": [
+			"{name}",
+			"{name}"
+		],
+		"status_shot": [
+			"{name} · {shot}",
+			"{name} · {shot}"
+		],
+		"status_got": [
+			"{name} · Jest klimat",
+			"{name} · That's the mood"
+		],
+		"got": [
+			"Jest klimat! +{pay} zł",
+			"That's the mood! +{pay} zł"
+		],
+		"bump": [
+			"Stuk! Nastrój spada, -{cost} zł",
+			"Bump! There goes the mood, -{cost} zł"
+		],
+		"missed_tag": "missed",
+		"mark_clean": [
+			"Ani jednej stłuczki.",
+			"Not a single bump."
+		],
+		"mark_bumped": [
+			"Zderzak też płakał.",
+			"The bumper cried too."
+		],
+		"end": [
+			"{body}\n{mark} Klimat: {shots}/{of}. +{pay} zł, +{respect} szacunku.\nTe kolory są w Ustawieniach → Kolory → Taco.",
+			"{body}\n{mark} Mood: {shots}/{of}. +{pay} zł, +{respect} respect.\nThese colours live in Settings → Colours → Taco."
+		],
+		"end_button": "DOBRANOC|GOOD NIGHT",
+		"drive_on": "JEDZIEMY|DRIVE ON",
+		"quit": [
+			"Latarnik wysiada. Dalej pójdzie od lampy do lampy",
+			"Latarnik gets out. He'll walk from lamp to lamp"
+		],
+		"no_fly": [
+			"Latarnik jeździ tylko pod latarniami. Najpierw wyląduj",
+			"Latarnik only travels under street lamps. Land first"
+		],
+		"busy": [
+			"Najpierw skończ to, co robisz",
+			"Finish what you're doing first"
+		]
+	}
+}

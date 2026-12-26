@@ -203,6 +203,7 @@ monuments            quick
 napkin               quick
 nightkit             quick
 nightsync            quick
+nighttour quick
 objects              quick
 objecttypes          quick
 offerpairs-moments   smoke     slow

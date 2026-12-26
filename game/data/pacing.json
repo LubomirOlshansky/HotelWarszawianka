@@ -103,6 +103,12 @@
 		"first_call": 480,
 		"call_cool": 1800
 	},
+	"night": {
+		"_note": "The rainy night drive: at any hour (a yes moves the clock), the first call after first_call s, then every call_cool s. DEV only for now, so it never phones.",
+		"hours": [0, 24],
+		"first_call": 900,
+		"call_cool": 2400
+	},
 	"dekalog": {
 		"_note": "The Dekalog tour: between these hours, the first call after first_call s, then every call_cool s.",
 		"hours": [16, 23.5],

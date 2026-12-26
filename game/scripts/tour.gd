@@ -5,24 +5,35 @@ extends "res://scripts/activity.gd"
 ## when the tour has one. On the way each leg asks for one optional shot (a way of driving), and
 ## every hit costs a little.
 ##
-## The two tours are data, one file each (`load_data`):
+## The tours are data, one file each (`load_data`):
 ##   - data/kino_tour.json: "Kino objazdowe" (docs/design/kino-tour.md; F's ask 2026-11-07).
 ##     Wiktor, a director friend, with the only 35 mm copy of his film; four cinemas from south
 ##     to north; a hit scratches one of the reel's five frames.
 ##   - data/dekalog_tour.json: "Dekalog na kółkach" (docs/design/dekalog-tour.md; F's ask
 ##     2026-11-07). Claire, a film student from Lyon; six places where the Dekalog was filmed,
 ##     ending on the Inflancka estate with her question; a hit costs her patience.
-## Until the kit they were two scripts of 479 and 541 lines, the second a near copy of the first.
+##   - data/night_tour.json: the rainy night drive (docs/plans/2026-12-26-night-tour.md; F's ask 2026-12-26).
+##     Latarnik, a fan who believes the street lamps go out for him. DEV and --night-tour= only until F has driven it.
+## Until the kit the first two were scripts of 479 and 541 lines, the second a near copy of the first.
 ##
 ## A leg's shot, by its `kind`: `long` (so long at 5-40 km/h without a hit), `static` (standing
 ## still), `reverse` (metres in reverse), `fast` (seconds over 60 km/h), `tunnel` (through the
 ## tunnel in the data), and two judged on arrival: `quiet` (no hit on the leg) and `in_time`
 ## (there within so many seconds).
 ##
+## The night tour's stops have no card (`task`): the car rolls into the circle and the shot is done there, by its `kind`:
+## `hush` (stand still in silence), `slow` (metres below a speed on the way to the stop's `out`), `laps` (times round the
+## `round` centre along its `ring`). Driving away leaves the bonus and nothing else. A stop's `near` is the guest's line on
+## arrival, `says` are lines at places on the way there, `quiet` a leg with no banter, `view` the camera's side and height,
+## `talk` the lines before the last stop's card. A tour with a `mood` puts its night on when the guest gets in (mood.gd).
+##
 ## Pay *guess*: base - a hit's price for each hit + a shot's bonus for each shot; the ✕ drops it.
 ## Cost: nothing per frame while idle but a timer; during the tour one beacon and a status line.
 
-enum Stage { TO_PICKUP, LEG, STOP, ASK, DONE }
+const Mood := preload("res://scripts/mood.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+
+enum Stage { TO_PICKUP, LEG, STOP, ASK, DONE, TASK, TALK }
 
 ## The car counts as stopped in the ring below this speed, after HOLD s there.
 const ARRIVE_KMH := StopAssist.STOP_SPEED * 3.6
@@ -30,9 +41,21 @@ const HOLD := 1.0
 const BUMP_FREE := 3.0       # m/s: a softer touch costs nothing
 const BUMP_WAIT := 1.2       # s between two counted hits
 ## Every kind of shot a tour's data may ask for (the header says what each is).
-const KINDS := ["long", "static", "reverse", "fast", "tunnel", "quiet", "in_time"]
+const KINDS := ["long", "static", "reverse", "fast", "tunnel", "quiet", "in_time", "hush", "slow", "laps"]
 ## The shots that fill while driving; the others are judged on arrival.
 const FILLING := ["long", "static", "reverse", "fast", "tunnel"]
+
+## The shots of a stop with a `task`, done at the place.
+const AT_PLACE := ["hush", "slow", "laps"]
+## A task's place is left behind this far from it (m), unless the stop says `leave`.
+const LEAVE := 45.0
+const STILL_KMH := 2.0
+const SLOW_KMH := 20.0
+## The next point of a ring leads once the car is this near the one before (m).
+const RING_NEXT := 14.0
+## The view turns to a stop's side in this many seconds, and as calmly back.
+const TURN_S := 2.5
+const VIEW_MOST := 3.0
 
 ## The tour's data file, as read (`configure`).
 var data: Dictionary = {}
@@ -60,6 +83,24 @@ var _shot_t := 0.0
 var _last_pos := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 var _result: Dictionary = {}
+var mood: Mood
+## The guest has been driven before: a tour with `again` pays and speaks its second way.
+var _again := false
+## The `says` of this leg that were said; how far round the ring (degrees, never under 0), the bearing at the last look
+## and the ring's point that leads; how long the talk has run and how many of its lines were said.
+var _said := {}
+var _round := 0.0
+var _bearing := INF
+var _lead := 0
+var _talk_t := 0.0
+var _talked := 0
+## The camera: its yaw as last given, from where it turns, how far (0 to 1), and how long it has been let go (s).
+var _yaw := 0.0
+var _yaw_from := 0.0
+var _turned := 0.0
+var _let_go := TURN_S
+var _car_view: Callable
+var _place_car: Callable
 
 
 ## `Tour.new("dekalog")`, `Tour.new("kino")`: the tour main.gd joins (TD-4 b6). The id is its `tag`
@@ -72,7 +113,7 @@ func _init(id := "") -> void:
 
 ## The tour wires itself (TD-4 b6; main.gd joins each one with one line): off with its own flag at
 ## "0" (--dekalog=0, --kino-tour=0) or when its data can't be read. `autopilot` is on with the flag
-## "auto" too, and the flag set at all calls at any hour.
+## "auto" too, and the flag set at all calls at any hour. A tour marked `dev` has a button of its tag in Settings, DEV.
 func install(ctx: GameCtx) -> bool:
 	var own := _own_flags(ctx)
 	var how: String = own[0]
@@ -91,6 +132,12 @@ func install(ctx: GameCtx) -> bool:
 	force_hours = how != ""
 	vehicle = ctx.vehicle
 	clock = ctx.life_hour
+	_car_view = ctx.car_view
+	_place_car = ctx.place_car
+	if d.has("mood"):
+		mood = Mood.new()
+		mood.setup(ctx)
+		add_child(mood)
 	return true
 
 
@@ -100,6 +147,9 @@ func joined(ctx: GameCtx) -> void:
 	var how: String = _own_flags(ctx)[0]
 	if how in ["go", "auto"]:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			if data.get("dev", false):
+				_ask_in(true)
+				return
 			var at := pickup_at()
 			car.global_position = Vector3(at.x, map.ground_height(at.x, at.y), at.y)
 			car.reset_physics_interpolation()
@@ -116,6 +166,8 @@ func _own_flags(ctx: GameCtx) -> Array:
 			return [ctx.flags.dekalog_flag, ctx.flags.dekalog_log]
 		"kino":
 			return [ctx.flags.kino_flag, ctx.flags.kino_log]
+		"night":
+			return [ctx.flags.night_tour_flag, ctx.flags.night_tour_log]
 	return ["", false]
 
 
@@ -159,6 +211,37 @@ func setup(world: Node3D) -> void:
 	_rng.randomize()
 	if car != null and car.has_signal("bumped"):
 		car.bumped.connect(on_bump)
+	var panel: Variant = hud.get("settings_panel")
+	if data.get("dev", false) and panel is Control and (panel as Control).has_signal("changed"):
+		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
+			if key == tag + "_tour":
+				_ask_in.call_deferred())
+
+
+## DEV's button and =go: the car stands where the guest waits and the tour begins, unless the player is busy (=go `waits`).
+func _ask_in(waits := false) -> void:
+	if phase != Phase.IDLE:
+		return
+	if bool(vehicle.call()[2]):
+		_toast(words["no_fly"])
+		return
+	var why: String = start_blocker.call()
+	if why != "":
+		_log("refused: %s" % why)
+		if waits:
+			get_tree().create_timer(1.0).timeout.connect(_ask_in.bind(true))
+		else:
+			_toast(words["busy"])
+		return
+	var at := pickup_at()
+	_place_car.call(Vector3(at.x, _ground(at), at.y), deg_to_rad(float(data["pickup"].get("yaw", 0.0))))
+	start()
+
+
+## A tour marked `dev` never phones by itself.
+func _idle_tick(dt: float) -> void:
+	if not data.get("dev", false):
+		super(dt)
 
 
 func pickup_at() -> Vector2:
@@ -172,6 +255,11 @@ func stop_at(i: int) -> Vector2:
 ## The tour's name: [Polish, English].
 func title() -> Array:
 	return data.get("name", ["", ""])
+
+
+## A tour with no row of its own in QUESTS says itself what is on.
+func quest_name() -> Array:
+	return title() if data.get("dev", false) and phase == Phase.RUN else []
 
 
 func last_result() -> Dictionary:
@@ -213,6 +301,10 @@ func _begin() -> void:
 	answer = -1
 	shots_done.clear()
 	_result = {}
+	_said.clear()
+	_again = data.has("again") and wallet != null and int(wallet.jobs.get(str(data.get("pay_kind", tag)), 0)) > 0
+	_turned = 0.0
+	_let_go = TURN_S
 	set_target(pickup_at(), true)
 	_toast(data["pickup"]["toast"])
 	_log("to the pickup")
@@ -237,12 +329,25 @@ func _run_tick(dt: float) -> void:
 	var kmh: float = v[1]
 	var flying: bool = v[2]
 	var at := pickup_at() if stage == Stage.TO_PICKUP else stop_at(stop)
+	if stage == Stage.STOP:
+		return  # the dip to black: a card holds the run by itself
+	if stage == Stage.TASK:
+		_task_tick(dt, p, kmh, flying)
+		return
+	if stage == Stage.TALK:
+		_talk_tick(dt)
+		return
 	var d := Vector2(p.x, p.z).distance_to(at)
 	if stage == Stage.LEG:
 		_leg_t += dt
 		_shot_tick(dt, p, kmh, float(v[3]) if v.size() > 3 else 0.0)
+		_says_tick(p)
 		_banter_tick(dt)
 	_status(d)
+	if stage == Stage.LEG and stops[stop].has("task"):
+		if not flying and d < arrive:
+			_task_begin()
+		return
 	if not flying and d < arrive and kmh < ARRIVE_KMH:
 		_hold += dt
 		if _hold >= HOLD:
@@ -257,6 +362,16 @@ func _run_tick(dt: float) -> void:
 
 
 func _picked_up() -> void:
+	if mood != null and not mood.on:
+		stage = Stage.STOP  # nothing counts and nothing moves on while the picture is black
+		clear_target()
+		hide_status()
+		mood.dip(data["mood"], _get_in)
+		return
+	_get_in()
+
+
+func _get_in() -> void:
 	stage = Stage.LEG
 	stop = 0
 	_banter = 6.0
@@ -288,13 +403,13 @@ func _begin_leg() -> void:
 func _aim() -> void:
 	set_target(stop_at(stop), false)
 	var shot := _shot()
-	if shot != "" and not shots_done.has(shot):
+	if shot != "" and not shots_done.has(shot) and not stops[stop].has("task"):
 		_toast(shots[shot]["hint"])
 
 
 ## The shot the leg to `stop` asks for ("" for none).
 func _shot() -> String:
-	return str(stops[stop].get("shot", ""))
+	return str(stops[stop].get("shot", stops[stop].get("task", "")))
 
 
 func _kind(shot: String) -> String:
@@ -310,7 +425,7 @@ func _need(shot: String) -> float:
 func _status(d: float) -> void:
 	var hint: Array = _fill(data["pickup"]["status"], {"name": data["pickup"]["name"]})
 	var progress := 0.0
-	if stage == Stage.LEG:
+	if stage != Stage.TO_PICKUP:
 		var s: Dictionary = stops[stop]
 		var shot := _shot()
 		var keys := {"name": s["name"], "episode": s.get("episode", ""), "tape": "%d/%d" % [bump_max - bumps, bump_max]}
@@ -325,11 +440,14 @@ func _status(d: float) -> void:
 			en["shot"] = shots[shot]["hint"][1]
 			hint = [str(words["status_shot"][0]).format(pl), str(words["status_shot"][1]).format(en)]
 			match _kind(shot):
-				"long", "static", "reverse", "fast":
+				"long", "static", "reverse", "fast", "hush", "slow", "laps":
 					progress = clampf(_shot_t / _need(shot), 0.0, 1.0)
 				"in_time":
 					progress = clampf(1.0 - _leg_t / _need(shot), 0.0, 1.0)
-	status(str(title()[0]), "%d/%d" % [mini(stop + (1 if stage == Stage.LEG else 0), stops.size()), stops.size()],
+	var count := "%d/%d" % [mini(stop + (0 if stage == Stage.TO_PICKUP else 1), stops.size()), stops.size()]
+	if stage == Stage.TASK and _kind(_shot()) == "laps":
+		count = "%d/%d" % [mini(int(_shot_t) + 1, int(_need(_shot()))), int(_need(_shot()))]
+	status(str(title()[0]), count,
 			"%d m" % roundi(d), hint, progress)
 
 
@@ -356,6 +474,111 @@ func _shot_tick(dt: float, p: Vector3, kmh: float, forward: float) -> void:
 				_shot_t = _need(shot)
 	if kind in FILLING and _shot_t >= _need(shot):
 		_got(shot)
+
+
+# --- a task at its place --------------------------------------------------------------------------
+
+func _task_begin() -> void:
+	stage = Stage.TASK
+	_shot_t = 0.0
+	_round = 0.0
+	_bearing = INF
+	_lead = 0
+	var s: Dictionary = stops[stop]
+	if s.has("near"):
+		_say(str(s["near"]), 4.5)
+	_toast(shots[_shot()]["hint"])
+	clear_target()
+	match _kind(_shot()):
+		"hush":
+			set_target(stop_at(stop), false)
+		"slow":
+			set_target(spot(s["out"]), false)
+		"laps":
+			set_target(spot(s["ring"][0]), false)
+	_log("at %s" % s["id"])
+
+
+## The task fills while the car does what it asks; it is over when done, when its way is driven, or far from its place.
+func _task_tick(dt: float, p: Vector3, kmh: float, flying: bool) -> void:
+	var s: Dictionary = stops[stop]
+	var at := Vector2(p.x, p.z)
+	var shot := _shot()
+	var left := at.distance_to(spot(s.get("round", s["at"]))) > float(s.get("leave", LEAVE)) or flying
+	match _kind(shot):
+		"hush":
+			var still := kmh < STILL_KMH and not left
+			_shot_t = _shot_t + dt if still else 0.0
+			_hush(still)
+		"slow":
+			if kmh > 0.5 and kmh <= SLOW_KMH:
+				_shot_t += kmh / 3.6 * dt
+			left = left or at.distance_to(spot(s["out"])) < arrive
+		"laps":
+			_laps_tick(at, s)
+	_status(at.distance_to(Vector2(_target.x, _target.z)))
+	if _shot_t >= _need(shot):
+		_got(shot)
+		_task_end()
+	elif left:
+		_log("%s left undone" % shot)
+		if words.has("missed_tag"):
+			_say(str(words["missed_tag"]), 3.5)
+		_task_end()
+
+
+func _task_end() -> void:
+	_hush(false)
+	clear_target()
+	stop += 1
+	_leg()
+
+
+## Round the ring the way the traffic goes: what is driven back is taken off again, so to and fro makes no lap.
+func _laps_tick(at: Vector2, s: Dictionary) -> void:
+	var from := at - spot(s["round"])
+	var bearing := rad_to_deg(from.angle())
+	if _bearing != INF:
+		_round = maxf(0.0, _round - wrapf(bearing - _bearing, -180.0, 180.0))
+	_bearing = bearing
+	_shot_t = _round / 360.0
+	var ring: Array = s["ring"]
+	if at.distance_to(spot(ring[_lead])) < RING_NEXT:
+		_lead = (_lead + 1) % ring.size()
+		clear_target()  # the same place a little further on: no ping
+		set_target(spot(ring[_lead]), false)
+
+
+## Five seconds of nothing but the rain (sfx.gd DUCKS).
+func _hush(quiet: bool) -> void:
+	if quiet == Sfx.ducked("hush"):
+		return
+	for row: String in ["hush", "hush_sfx"]:
+		if quiet:
+			Sfx.duck(row)
+		else:
+			Sfx.release(row)
+
+
+## The lines before the last card: `talk` is [seconds in, tag], the last one with no tag is when the card comes.
+func _talk_tick(dt: float) -> void:
+	_talk_t += dt
+	var talk: Array = stops[stop]["talk"]
+	while _talked < talk.size() and _talk_t >= float(talk[_talked][0]):
+		if str(talk[_talked][1]) != "":
+			_say(str(talk[_talked][1]), 4.0)
+		_talked += 1
+	if _talked >= talk.size():
+		_finale(-1)
+
+
+## Lines at places on the way (`says`: [{at, r, tag}]), each once.
+func _says_tick(p: Vector3) -> void:
+	for l: Dictionary in stops[stop].get("says", []):
+		if not _said.has(l["tag"]) and Vector2(p.x, p.z).distance_to(spot(l["at"])) < float(l["r"]):
+			_said[l["tag"]] = true
+			_banter = maxf(_banter, 9.0)
+			_say(str(l["tag"]), 4.5)
 
 
 ## Inside the tour's tunnel (the data's `tunnel`: the line between its two portals, a width, a
@@ -386,6 +609,8 @@ func _got(shot: String) -> void:
 
 
 func _banter_tick(dt: float) -> void:
+	if stops[stop].get("quiet", false):
+		return
 	_banter -= dt
 	if _banter > 0.0:
 		return
@@ -395,7 +620,7 @@ func _banter_tick(dt: float) -> void:
 
 ## A hit on the way (the car's `bumped`): one more against the pay, and the leg is no longer quiet.
 func on_bump(_collider: Object, speed: float) -> void:
-	if phase != Phase.RUN or stage != Stage.LEG or speed < BUMP_FREE or _bump_wait > 0.0:
+	if phase != Phase.RUN or not stage in [Stage.LEG, Stage.TASK] or speed < BUMP_FREE or _bump_wait > 0.0:
 		return
 	_bump_wait = BUMP_WAIT
 	_leg_hit = true
@@ -430,6 +655,11 @@ func _arrive() -> void:
 	clear_target()
 	hide_status()
 	_log("stop at %s" % s["id"])
+	if s.has("talk"):
+		stage = Stage.TALK
+		_talk_t = 0.0
+		_talked = 0
+		return
 	if stop < stops.size() - 1:
 		show_card(s["title"], s["body"], PackedStringArray([str(words["drive_on"])]))
 	elif data.has("answers"):
@@ -447,7 +677,8 @@ func _finale(i: int) -> void:
 	stage = Stage.DONE
 	answer = i
 	var s: Dictionary = stops[stop]
-	var amount := maxi(0, int(pay["base"]) - int(pay["bump"]) * bumps) + int(pay["shot"]) * shots_done.size()
+	var base := int(pay["again"] if _again else pay["base"])
+	var amount := maxi(0, base - int(pay["bump"]) * bumps) + int(pay["shot"]) * shots_done.size()
 	var respect := maxi(0, int(pay["respect"]) - int(pay["respect_bump"]) * bumps)
 	result = Result.SILVER
 	pay_and_bank(amount, respect, str(data.get("pay_kind", tag)))
@@ -463,6 +694,49 @@ func _finale(i: int) -> void:
 	_log("done: %d zł, %d respect, %d hits, %d shots, answer %d, %.0f s" % [amount, respect, bumps, shots_done.size(), i, _run_t])
 
 
+## Given up, timed out or paid: the night, the silence and the camera go back.
+func _ended() -> void:
+	_hush(false)
+	if mood != null:
+		mood.off()
+
+
+# --- the camera -----------------------------------------------------------------------------------
+
+## The `view` of the place the car is at ({} none): a leg, a pickup and a card on the way have the player's own.
+func _view() -> Dictionary:
+	if phase != Phase.RUN or not stage in [Stage.TASK, Stage.TALK, Stage.DONE] or stop >= stops.size():
+		return {}
+	return stops[stop].get("view", {})
+
+
+## Only ever wider than the player's own height: `tall` metres.
+func close_shot(focus: Vector3) -> Vector4:
+	var v := _view()
+	if not v.has("tall") or not _car_view.is_valid():
+		return super(focus)
+	return Vector4(focus.x, focus.y, focus.z, clampf(float(v["tall"]) / maxf(float(_car_view.call()), 1.0), 1.0, VIEW_MOST))
+
+
+## Turns to the place's side and, left alone, lets the follow camera take over as slowly.
+func turn_view(yaw: float, from_above := false) -> float:
+	var v := _view()
+	var dt := get_process_delta_time()
+	if v.has("yaw") and not from_above:
+		if _turned == 0.0:
+			_yaw_from = yaw
+		_turned = minf(1.0, _turned + dt / TURN_S)
+		_let_go = 0.0
+		_yaw = _yaw_from + wrapf(float(v["yaw"]) - _yaw_from, -180.0, 180.0) * smoothstep(0.0, 1.0, _turned)
+		return _yaw
+	_turned = 0.0
+	if _let_go < TURN_S and not from_above:
+		_let_go += dt
+		_yaw += wrapf(yaw - _yaw, -180.0, 180.0) * smoothstep(0.0, 1.0, _let_go / TURN_S)
+		return _yaw
+	return yaw
+
+
 # --- words ---------------------------------------------------------------------------------------
 
 ## A [Polish, English] pair with its {keys} filled in.
@@ -476,4 +750,5 @@ func _toast(pair: Array) -> void:
 
 ## The guest speaks a line of the tour's group with this tag, over what else is said.
 func _say(line_tag: String, seconds: float) -> void:
-	dialogue.say(car, str(data["speaker"]), str(data["lines"]), line_tag, seconds, colour, 2.4, true)
+	var tag_now := line_tag + "_again" if _again and line_tag in data["again"] else line_tag
+	dialogue.say(car, str(data["speaker"]), str(data["lines"]), tag_now, seconds, colour, 2.4, true)

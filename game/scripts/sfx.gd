@@ -99,6 +99,9 @@ const DUCKS := {
 	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
+	# The night tour's five seconds of silence (tour.gd "hush"): no music and hardly an engine, so the rain is heard.
+	"hush": ["radio", -60.0, 0.8, 2.0],
+	"hush_sfx": ["SFX", -30.0, 0.8, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
 	# (opening_audio.gd): the radio is a quiet bed under the voice, then swells back.
 	"greeting": ["radio", -16.0, 0.5, 2.5],

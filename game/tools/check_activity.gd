@@ -84,6 +84,7 @@ const WORD_KEYS := {
 	"mark_bumped": [],
 	"quit": [],
 	"no_fly": [],
+	"busy": [],
 }
 const WORDS_NEEDED := ["status_shot", "status_got", "got", "bump", "end", "quit", "no_fly"]
 
@@ -2271,13 +2272,25 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 	_expect(stops.size() >= 2, w + "a tour needs two stops or more")
 	var seen := {}
 	var bare_leg := false
+	var own_lines: Array[String] = []
 	for s: Dictionary in stops:
 		var sid := str(s.get("id", ""))
 		_expect(sid != "" and not seen.has(sid), w + "stop `%s`: the id is missing or used twice" % sid)
 		seen[sid] = true
 		_expect(s.get("at") is Array and s["at"].size() == 2 and str(s.get("name", "")) != "", w + "stop %s needs at [x, z] and a name" % sid)
-		_expect(_pair(s.get("title")) and _pair(s.get("body")), w + "stop %s needs a title and a body in two languages" % sid)
-		var shot := str(s.get("shot", ""))
+		var task := str(s.get("task", ""))
+		_expect(task != "" or (_pair(s.get("title")) and _pair(s.get("body"))), w + "stop %s needs a title and a body in two languages" % sid)
+		var shot := str(s.get("shot", task))
+		if task != "":
+			_expect(shots.has(task) and str(shots[task]["kind"]) in Tour.AT_PLACE and s != stops[-1], w + "stop %s: `task` is a shot done at the place, never the last stop's" % sid)
+			for k: String in {"slow": ["out"], "laps": ["round", "ring"]}.get(str(shots.get(task, {}).get("kind", "")), []):
+				_expect(s.has(k), w + "stop %s: its task needs `%s`" % [sid, k])
+			own_lines.append(str(s.get("near", "hello")))
+		for l: Dictionary in s.get("says", []):
+			own_lines.append(str(l["tag"]))
+		for l: Array in s.get("talk", []):
+			if str(l[1]) != "":
+				own_lines.append(str(l[1]))
 		_expect(shot == "" or shots.has(shot), w + "stop %s: unknown shot `%s`" % [sid, shot])
 		bare_leg = bare_leg or shot == ""
 	# The question at the last stop.
@@ -2319,6 +2332,12 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 			general += 1
 	_expect(general >= 1, w + "no general lines in dialogue.json `%s` (the banter)" % group)
 	var want: Array[String] = ["hello", "bump"]
+	want.append_array(own_lines)
+	for t: String in d.get("again", []):
+		want.append(t + "_again")
+	_expect(not d.has("again") or int(pay.get("again", 0)) > 0, w + "`again` needs `pay.again`")
+	if words.has("missed_tag"):
+		want.append(str(words["missed_tag"]))
 	if words.has("bump_last_tag"):
 		want.append(str(words["bump_last_tag"]))
 	for sid: String in shots:
@@ -2385,7 +2404,7 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 		wal.free()
 		return
 	# The call, the offer, a card at each stop, and the end card after a question.
-	var want_cards := 2 + stops.size() + (1 if d.has("answers") else 0)
+	var want_cards := 2 + stops.filter(func(s: Dictionary) -> bool: return not s.has("task")).size() + (1 if d.has("answers") else 0)
 	_expect(cards == want_cards, w + "%d cards on the way (want %d)" % [cards, want_cards])
 	_expect(wal.jobs == {str(d["pay_kind"]): 1} and wal.write_count() == 1,
 			w + "paid and banked together as `%s` (%s)" % [d["pay_kind"], wal.jobs])
