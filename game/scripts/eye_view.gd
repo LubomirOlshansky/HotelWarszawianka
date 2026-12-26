@@ -76,6 +76,7 @@ var _far_shadow := 900.0
 var _cabin: Cabin
 var _inside: Node3D
 var _car: Node3D
+var _lit: Node3D  ## the car whose light on the road is laid higher for this view
 var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
 
@@ -118,6 +119,9 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 	if _cabin != null and _cabin.visible:
 		_cabin.visible = false
 		_car.hide_body(false)
+	if _lit != null and is_instance_valid(_lit):
+		_lit.lift_beams(false)
+	_lit = null
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
@@ -224,6 +228,9 @@ func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 
 
 func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
+	if _lit != car and car.has_method("lift_beams"):
+		_lit = car
+		car.lift_beams(true)
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y

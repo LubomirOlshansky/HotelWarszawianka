@@ -141,3 +141,8 @@ what other houses use.
 - Trees: stand `archtree` (`long` across) reaches over the road, no leaf under 7.6 m. One every 15 to 20 m a side, sides taking turns.
 - The street level goes in runs of 125 m, houses and stands in one mesh, and a run is not drawn past `STREET_SEEN`: with the runs at
   60 and 200 m the lap cost 20 draw calls more than bare, so now 12 (closed_course_scene.gd).
+- Parked cars: a list `parked` of `[car id, metres, side, from the rail to its middle, turn off the way driven, paint]` (show_cars.gd ids; the four wheels stand on
+  the ground by themselves). Put them where Street View shows them, slanted where the bays are slanted, and move lamps, trees and
+  bollards behind them. They share the street's mesh, so they cost triangles (about 800 each), not draw calls.
+- `cloths`: the parody sponsors on the concrete barriers, `[words, cloth, ink]`. Concrete on straights; red and white is a signal and
+  stands only where the driver brakes or turns, so never paint it elsewhere.

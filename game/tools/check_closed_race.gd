@@ -11,6 +11,7 @@ extends SceneTree
 ##   and its included files are whole, every word in it is one the code draws, the signs' letters are in the
 ##   font and name no real brand, fronts stand behind the rails, and the town's trees by the course go for
 ##   the race and come back;
+## - C3d, C3e its parked cars stand where cars can stand, wheels on the ground, and its barrier neither sinks nor steps;
 ## - C4 the ruler: the metres left fall all the way round, never jump by a lap at a gate, a gate out of
 ##   order counts for nothing, and the race cannot be won by turning round over the line;
 ## - C5 races: every rival comes home on the loop alone, through every gate, in every lap; the town's
@@ -40,6 +41,8 @@ const EyeView := preload("res://scripts/eye_view.gd")
 const StreetLevel := preload("res://scripts/street_level.gd")
 const CourseScene := preload("res://scripts/closed_course_scene.gd")
 const RaceThings := preload("res://scripts/race_things.gd")
+const ShowCars := preload("res://scripts/show_cars.gd")
+const Barrier := preload("res://scripts/course_rail.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
@@ -265,6 +268,9 @@ func _street(c: ClosedCourse) -> void:
 			_expect(shut, "C3b %s: no house closes the open stretch at %.0f m" % [c.id, m])
 			m += 1.0
 	_lens(c, data)
+	_parked(c, data)
+	_barrier(c)
+	_hint_holds()
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var things := RaceThings.new()
 	things.build(data["loose"], c, flat)
@@ -287,6 +293,85 @@ func _street(c: ClosedCourse) -> void:
 	things.free()
 
 
+## C3d, the parked cars: each is a car we have, stands behind the rail and before the houses, in no other car and in no tree, not
+## in a side street's mouth, and with its wheels on the ground on a slope too.
+func _parked(c: ClosedCourse, data: Dictionary) -> void:
+	var hill := func(x: float, z: float) -> float: return x * 0.05 - z * 0.03
+	var feet: Array[PackedVector2Array] = []
+	for row: Array in data.get("parked", []):
+		var who := "C3d %s: the %s parked at %s m, side %s," % [c.id, row[0], row[1], row[2]]
+		if not str(row[0]) in ShowCars.ids():
+			_expect(false, who + " is no car of data/show_cars")
+			continue
+		var at := StreetLevel.parked_at(row, c, hill)
+		var box := ShowCars.mesh(str(row[0]), str(row[5])).get_aabb()
+		var foot := PackedVector2Array()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := at * Vector3(q.x * box.size.x * 0.44, 0.0, q.y * box.size.z * 0.48)
+			foot.append(Vector2(p.x, p.z))
+			var wheel := at * Vector3(q.x * StreetLevel.WHEELS.x, 0.0, q.y * StreetLevel.WHEELS.y)
+			_expect(absf(wheel.y - float(hill.call(wheel.x, wheel.z)) - StreetLevel.PARKED_UP) < 0.03, who + " has a wheel off the ground")
+			_expect(_inside(foot[-1], c.rail_left) == _inside(foot[-1], c.rail_right), who + " reaches over the rail")
+		for b in c.barriers:
+			_expect(Vector2(at.origin.x, at.origin.z).distance_to(b["at"]) > 5.0, who + " stands in a side street's mouth")
+		for f: Dictionary in data["houses"]:
+			for k in 4:
+				_expect(Geometry2D.segment_intersects_segment(foot[k], foot[(k + 1) % 4], Vector2(f["from"][0], f["from"][1]), Vector2(f["to"][0], f["to"][1])) == null,
+						who + " stands in \"%s\"" % f["street"])
+		for other in feet:
+			_expect(Geometry2D.intersect_polygons(foot, other).is_empty(), who + " stands in another car")
+		for s: Array in data["stands"]:
+			if str(s[0]) in ["lime", "archtree", "oldplane", "plane", "tree", "baretree", "crook", "lamp"] and int(s[2]) == int(row[2]) and absf(float(s[1]) - float(row[1])) < 8.0:
+				var r := StreetLevel.rail_at(c, float(s[1]), float(s[2]))
+				_expect(not Geometry2D.is_point_in_polygon(r[0] + r[1] * float(s[3]), foot), who + " stands in a %s" % s[0])
+		feet.append(foot)
+
+
+## C3f, the hint line: with three cars door to door, the nearest one another every tenth of a second, a name stays long enough to be
+## read; a rival that is passed is never said to be ahead.
+func _hint_holds() -> void:
+	var r := ClosedRace.new()
+	r.session = Session.new()
+	var list: Array[Session.Entrant] = []
+	for who: String in ["me", "kosa", "iskra"]:
+		var x := Session.Entrant.new()
+		x.name = who
+		list.append(x)
+	var me := list[0]
+	r.me = me
+	me.left = 500.0
+	var was := []
+	var told := 0
+	for i in 40:
+		r.race_t = i * 0.1
+		list[1].left = 500.0 - (6.0 if i % 2 == 0 else 9.0)
+		list[2].left = 500.0 - (9.0 if i % 2 == 0 else 6.0)
+		var order: Array = [list[2], list[1], me] if i % 2 == 0 else [list[1], list[2], me]
+		r._hint_line(["ahead", order[1]], 2, order, 20.0)
+		if r._told != was:
+			told += 1
+			was = r._told.duplicate()
+	_expect(told <= 4, "C3f: the hint line names another rival %d times in 4 s" % told)
+	list[1].left = 510.0
+	list[2].left = 520.0
+	r._hint_line(["behind", list[1]], 0, list, 20.0)
+	_expect(r._told == ["behind", list[1]], "C3f: the hint line says a rival is ahead that was passed")
+	r.free()
+
+
+## C3e, the barrier's foot: over a bumpy street it never sinks more than SUNK, and shows no step a driver would see.
+func _barrier(c: ClosedCourse) -> void:
+	for line: PackedVector2Array in [c.rail_left, c.rail_right]:
+		var outs := PackedVector2Array()
+		outs.resize(line.size())
+		var bumpy := func(p: Vector2) -> float: return p.x * 0.03 + (0.14 if posmod(int(p.y / 7.0), 3) == 0 else 0.0)
+		var feet := Barrier.feet(line, outs, bumpy)
+		for i in line.size():
+			var on := (i + 1) % line.size()
+			_expect(feet[i] >= float(bumpy.call(line[i])) - Barrier.SUNK - 0.001, "C3e %s: the barrier sinks at %s" % [c.id, line[i]])
+			_expect(absf(feet[on] - feet[i]) < 0.03 * line[i].distance_to(line[on]) + 0.1, "C3e %s: a step of %.2f m in the barrier at %s" % [c.id, feet[on] - feet[i], line[i]])
+
+
 ## C3b, the files: every included one is there, holds only the lists `read` merges, and all its rows arrive.
 func _record(id: String, data: Dictionary) -> void:
 	var dir := DirAccess.open(StreetLevel.DIR + id)
@@ -294,7 +379,7 @@ func _record(id: String, data: Dictionary) -> void:
 		for file: String in dir.get_files():
 			_expect(id + "/" + file.get_basename() in (JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json")) as Dictionary).get("include", []),
 					"C3b %s: %s is not in its \"include\"" % [id, file])
-	var lists := ["houses", "stands", "loose", "overhangs", "open"]
+	var lists := ["houses", "stands", "loose", "overhangs", "open", "parked"]
 	var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json"))
 	var sum := {}
 	var names: Array = [id]
@@ -306,7 +391,7 @@ func _record(id: String, data: Dictionary) -> void:
 		if not got is Dictionary:
 			continue
 		for key: String in got:
-			_expect(key in lists or key.begins_with("_") or (part == id and key in ["include", "finished"]),
+			_expect(key in lists or key.begins_with("_") or (part == id and key in ["include", "finished", "cloths", "road", "tree_reach"]),
 					"C3b %s: %s has \"%s\", which nothing reads" % [id, part, key])
 		for key: String in lists:
 			sum[key] = int(sum.get(key, 0)) + (got.get(key, []) as Array).size()
@@ -557,6 +642,14 @@ func _trees(c: ClosedCourse) -> void:
 	scene._process(1.0)
 	_expect(scene.trees[0].basis.get_scale().length() < 0.01, "C3b %s: a tree beside the course stands through the race" % c.id)
 	_expect(scene.trees[1].is_equal_approx(was[1]), "C3b %s: a tree far from the course was taken" % c.id)
+	# A lamp of the town's in the race lane goes behind the barrier, one behind it stays.
+	for side: float in [-1.0, 1.0]:
+		for m: float in [c.length * 0.1, c.length * 0.45, c.length * 0.9]:
+			var r := StreetLevel.rail_at(c, m, side)
+			var post := (r[0] as Vector2) - (r[1] as Vector2) * 0.8
+			var by := scene._off_course(post)
+			_expect((post + by - (r[0] as Vector2)).dot(r[1]) > 0.2, "C3b %s: a lamp of the town's stands in the race lane at %.0f m" % [c.id, m])
+			_expect(scene._off_course((r[0] as Vector2) + (r[1] as Vector2) * 1.0) == Vector2.ZERO, "C3b %s: a lamp behind the barrier at %.0f m was moved" % [c.id, m])
 	# The sector goes out and comes in again with the same MultiMesh, as the prebuilt city's do.
 	var again := Node3D.new()
 	var twin := batch.duplicate() as MultiMeshInstance3D
