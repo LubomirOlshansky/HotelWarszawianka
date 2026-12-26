@@ -26,6 +26,9 @@ const MULT_MAX := 5.0
 const SWING := 0.3
 const SWING_DEG := 18.0
 const SWING_S := 1.6
+const SWING_M := 5.0
+## The handbrake counts for a bend from this far before it (m).
+const YANK_M := 14.0
 const WALL := 1.0
 const WALL_V := 1.5
 const BANK_S := 1.3
@@ -35,6 +38,7 @@ const AWAY_S := 2.0
 ## The search along the line round the last place (m), so the crossing never swaps the two roads.
 const BACK := 5.0
 const ON := 12.0
+const RECENT := 40.0
 const ZONE_NEAR := 2.0
 const NOSE := 2.0
 const TAIL := 2.1
@@ -56,6 +60,10 @@ var best_angle := 0.0
 var longest := 0.0
 var finished := false
 var zones_hit: Array[int] = []
+## The bends slid through with the handbrake (their segments).
+var yanked: Array[int] = []
+## How much of the time to link the next slide is left, 1..0 (0 with nothing waiting).
+var fuse := 0.0
 var said: Array[String] = []
 var _side := 0
 var _side_t := 99.0
@@ -65,6 +73,8 @@ var _away := 0.0
 var _away_said := false
 var _zone_m := {}
 var _run := 0.0
+var _new := 0.0
+var _swing_at := -INF
 
 
 ## One frame: `body` is the car (drift_body.gd), `line` the track (drift_line.gd).
@@ -87,7 +97,8 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 	if sliding:
 		_straight = 0.0
 		if deg >= SWING_DEG and side != _side:
-			if _side != 0 and _side_t < SWING_S:
+			if _side != 0 and _side_t < SWING_S and far > _swing_at + SWING_M:  # wagging on one spot is no swing
+				_swing_at = far
 				swings += 1
 				mult = minf(MULT_MAX, mult + SWING)
 				said.append("swing")
@@ -97,7 +108,10 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 		best_angle = maxf(best_angle, deg)
 		slid += metres
 		_run += v * dt
-		longest = maxf(longest, _run)
+		_new += metres
+		longest = maxf(longest, _new)
+		if body.hand and metres > 0.0:
+			_yank(line)
 		if metres > 0.0:
 			var pay := metres * PER_M * angle_share(deg) * clampf(v / REF_V, 0.3, 1.4)
 			pile += pay * _zones(body, line, metres) * mult * boost
@@ -106,10 +120,12 @@ func tick(body: RefCounted, line: RefCounted, dt: float) -> void:
 		_straight += dt
 		if _straight > BANK_S:
 			_run = 0.0
+			_new = 0.0
 			if deg < FROM:
 				_lost = false
 				_side = 0
 			bank()
+	fuse = clampf(1.0 - _straight / BANK_S, 0.0, 1.0) if pile >= 1.0 else 0.0
 	if far >= line.length - 1.0:
 		bank()
 		finished = true
@@ -128,6 +144,15 @@ func bank() -> void:
 		said.append("bank:%d" % roundi(pile))
 	pile = 0.0
 	mult = 1.0
+
+
+## The handbrake is up in a slide: the bend it is for.
+func _yank(line: RefCounted) -> void:
+	for i: int in line.bends:
+		var bend: Dictionary = line.segments[i]
+		if s > float(bend["s0"]) - YANK_M and s < float(bend["s1"]) and not i in yanked:
+			yanked.append(i)
+			return
 
 
 func _touch() -> void:
@@ -169,7 +194,10 @@ func _drop(why: String) -> void:
 func _find(p: Vector2, line: RefCounted, dt: float) -> void:
 	var near := _nearest(p, line, s - BACK, s + ON)
 	if near.y > REACH and _away > 0.5:
-		var again := _nearest(p, line, 0.0, far + 1.0)
+		# Where the run got to first: a track's roads pass close by, and an old one would hold the car.
+		var again := _nearest(p, line, far - RECENT, far + 1.0)
+		if again.y > REACH:
+			again = _nearest(p, line, 0.0, far + 1.0)
 		if again.y < REACH:
 			near = again
 	if near.y > REACH:

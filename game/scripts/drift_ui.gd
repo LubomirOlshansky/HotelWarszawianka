@@ -36,6 +36,11 @@ var bar_on := false
 var bar_you := 0
 var bar_him := 0
 
+## A bigger card over the whole screen (drift_picker.gd): with `ids()` and `pressed`; null on a plain screen.
+var sheet: Control
+## The goal that counts live, under the time ("" none).
+var goal := ""
+
 var _left: Label
 var _flash: Label
 var _tip: Label
@@ -52,8 +57,12 @@ var _strip: HBoxContainer
 
 
 static func w(id: String) -> String:
-	var p := DriftLine.word(id)
-	return Lang.pick(str(p[0]), str(p[1]))
+	return pick(DriftLine.word(id))
+
+
+## A [pl, en] in the game's language.
+static func pick(pair: Array) -> String:
+	return Lang.pick(str(pair[0]), str(pair[1]))
 
 
 ## Thousands with a thin gap, as the city's money: 12 340.
@@ -81,6 +90,8 @@ func build(points: float) -> void:
 	add_child(strip)
 	_strip = strip
 	_left = _label(strip, "body", UiKit.T_BODY)
+	_left.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_left.add_theme_constant_override("outline_size", UiKit.px(3.0, pt))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,6 +153,8 @@ func _button(parent: Control, text: String, kind: int) -> Button:
 func on_pad(at: Vector2) -> bool:
 	if at.y < size.y * TOP_SHARE:
 		return false
+	if sheet != null and sheet.visible:
+		return false
 	return not (_card.visible and _card.get_global_rect().has_point(at))
 
 
@@ -181,6 +194,7 @@ func saying() -> bool:
 func show_card(text: String, buttons: Array) -> void:
 	_card_text.text = text
 	for c in _row.get_children():
+		_row.remove_child(c)  # or the next button can't have its name until the frame ends
 		c.queue_free()
 	for i in buttons.size():
 		var id := str(buttons[i][0])
@@ -192,6 +206,9 @@ func show_card(text: String, buttons: Array) -> void:
 
 ## A card's button by its id (the buttons, and drift_event.gd's bot on its test runs).
 func press_card(id: String) -> void:
+	if sheet != null and sheet.visible:
+		sheet.pressed.emit(id)
+		return
 	if not _card.visible:
 		return
 	match id:
@@ -206,6 +223,8 @@ func press_card(id: String) -> void:
 ## The ids of the card's buttons now, in order (none when the card is down).
 func card_ids() -> PackedStringArray:
 	var out := PackedStringArray()
+	if sheet != null and sheet.visible:
+		return sheet.ids()
 	if _card.visible:
 		for c in _row.get_children():
 			if not c.is_queued_for_deletion():
@@ -219,18 +238,21 @@ func card_text() -> String:
 
 func hide_result() -> void:
 	_card.visible = false
+	if sheet != null:
+		sheet.visible = false
 
 
+## A card is up: nobody drives.
 func result_up() -> bool:
-	return _card.visible
+	return _card.visible or sheet != null and sheet.visible
 
 
 func _process(dt: float) -> void:
 	if size != get_viewport_rect().size:
 		size = get_viewport_rect().size  # a Control under a CanvasLayer: its rect is the screen's
 	_left.text = ("%s\n" % stage if stage != "" else "") + "%s %.0f" % [w("time"), clock] \
-			+ ("   %s %s" % [w("best"), num(best)] if best > 0 and scored and not bar_on else "")
-	_retry_b.visible = retry_on
+			+ ("   %s %s" % [w("best"), num(best)] if best > 0 and scored and not bar_on else "") + ("\n" + goal if goal != "" else "")
+	_retry_b.visible = retry_on and not (sheet != null and sheet.visible)
 	_bar.visible = bar_on
 	if bar_on:
 		_bar.text = "%s %s  ·  %s %s" % [w("you"), num(bar_you), w("hrabia"), num(bar_him)]
@@ -270,7 +292,8 @@ func _tip_height(wide: float) -> float:
 	var box := _tip.get_theme_stylebox("normal")
 	var text := _tip.get_theme_font("font").get_multiline_string_size(_tip.text, HORIZONTAL_ALIGNMENT_CENTER,
 			wide - box.get_minimum_size().x, _tip.get_theme_font_size("font_size"))
-	return text.y + box.get_minimum_size().y
+	var lines := roundi(text.y / _tip.get_theme_font("font").get_height(_tip.get_theme_font_size("font_size")))
+	return text.y + box.get_minimum_size().y + maxi(0, lines - 1) * _tip.get_theme_constant("line_spacing")  # without it the last line was cut
 
 
 ## For tools/check_hud.gd: the rects the numbers must keep off.

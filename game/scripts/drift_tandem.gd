@@ -7,7 +7,7 @@ extends RefCounted
 ##     (WAIT) for one who falls behind.
 ##   - Run 2, you lead: he closes in (CHASE_RATE) and hangs on your bumper, but never drives into a slower car: his
 ##     recording slows until he is BEHIND m back. Stand still for PARK_S s and he steers round you and finishes alone.
-##   - BLISKO: the chaser within CLOSE m (centre to centre) earns BOOST (you) or HIS_BOOST (him) times more.
+##   - BLISKO: the chaser within CLOSE m (centre to centre), on the same stretch of road, earns BOOST (you) or HIS_BOOST (him) times more.
 ##   - KONTAKT: the cars are solid. A touch from behind him costs what a wall costs; the next one counts once the cars
 ##     were apart. His recording gives no way, the player's car gets the whole kick.
 ##   - PREZENT: your spin gives him GIFT points.
@@ -23,6 +23,7 @@ const DATA := "res://data/drift_hrabia.json"
 const LEAD_AT := 20.0
 const CHASE_AT := 10.0
 const CLOSE := 10.0
+const CLOSE_ROAD := 25.0
 const BOOST := 1.5
 const HIS_BOOST := 1.2
 const GIFT := 150.0
@@ -190,7 +191,8 @@ func step(dt: float, you: Body, pts: Points) -> void:
 	if closed:
 		you.bump(him)
 		return
-	var near := apart < CLOSE and not parked and not done and you.speed() > PARK_V
+	# The same stretch of road too: at the crossing he can be metres away and half a lap ahead.
+	var near := apart < CLOSE and absf(ahead) < CLOSE_ROAD and not parked and not done and you.speed() > PARK_V
 	close = near and (ahead > 0.0 if run == 1 else ahead < 0.0)
 	pts.boost = BOOST if close and run == 1 else 1.0
 	his += (lap.value(lap.points, t) - lap.value(lap.points, was)) * share * (HIS_BOOST if close and run == 2 else 1.0)

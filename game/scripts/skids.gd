@@ -84,6 +84,13 @@ func _process(dt: float) -> void:
 			_stamp(w, p, heading)
 
 
+## No marks (another track's floor).
+func clear() -> void:
+	multimesh.visible_instance_count = 0
+	_next = 0
+	_last = [Vector3.INF, Vector3.INF]
+
+
 ## One mark of wheel `w` at `p` (its height from the ground), the ring's next slot.
 func _stamp(w: int, p: Vector3, heading: Basis) -> void:
 	var rally: bool = car.get("rally") != null

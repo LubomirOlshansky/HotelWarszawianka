@@ -90,11 +90,9 @@ var _over_t := 0.0
 func build(at: Node, track: RefCounted, layer: CanvasLayer, pt: float) -> void:
 	name = "Drive"
 	stadium = at
-	line = track
-	ground = Yard.ground(line)
 	props = Yard.Props.new()
-	props.build(line)
 	add_child(props)
+	lay(track)
 	_smoke = TyreSmoke.new()
 	_smoke.always = true
 	_smoke.room = TyreSmoke.CAP * 2  # the final's two cars
@@ -114,6 +112,13 @@ func build(at: Node, track: RefCounted, layer: CanvasLayer, pt: float) -> void:
 	pad.build(pt)
 	visible = false
 	pad.visible = false
+
+
+## Another track: what is solid on it, its boards and cones.
+func lay(track: RefCounted) -> void:
+	line = track
+	ground = Yard.ground(line)
+	props.build(line)
 
 
 ## Hrabia's car, made for the first final. True: it is new (the stadium lights it).
@@ -171,6 +176,7 @@ func start(with: Tandem = null, seconds := LIMIT) -> void:
 		duel.ground = ground
 	if bot != null:
 		bot.rival = duel.him if duel != null else null
+		bot.yanks = line.by_hand()
 	props.reset()
 	pad.hide_result()
 	pad.let_go()  # a finger still down from the last run is not this one's
@@ -322,7 +328,7 @@ func finish() -> void:
 	stadium.run_over(roundi(points.total), points.finished)
 
 
-## The run's card for the practice: the points, the best angle, the longest slide, the swings, the best run.
+## The run's numbers on its card: the points, the best angle, the longest slide, the swings, the best run.
 func report(sum: int, best: int, fresh: bool) -> String:
 	return "%s · %s\n\n%s  %d°\n%s  %d m\n%s  %d\n\n%s  %s" % [DriftUi.w("run"), DriftUi.num(sum), DriftUi.w("top_angle"), roundi(points.best_angle),
 			DriftUi.w("longest"), roundi(points.longest), DriftUi.w("swings"), points.swings, DriftUi.w("record" if fresh else "best"), DriftUi.num(best)]
@@ -341,6 +347,7 @@ func frame(dt: float) -> void:
 	pad.points = roundi(points.total)
 	pad.waiting = roundi(points.pile)
 	pad.mult = points.mult
+	pad.fuse = points.fuse
 	pad.near_him = duel != null and duel.close and duel.run == 1
 	pad.clock = clock
 	_shake = maxf(0.0, _shake - dt * 3.0)

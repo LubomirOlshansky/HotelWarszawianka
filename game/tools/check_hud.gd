@@ -62,6 +62,9 @@ const PhoneRules := preload("res://scripts/phone_rules.gd")
 const Lounge := preload("res://scripts/lounge.gd")
 ## PT-104: the drift event's own screen.
 const DriftPad := preload("res://scripts/drift_pad.gd")
+const DriftPicker := preload("res://scripts/drift_picker.gd")
+const DriftUi := preload("res://scripts/drift_ui.gd")
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 const Jobs := preload("res://scripts/jobs.gd")
@@ -568,6 +571,8 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 		ui.near_him = final
 		ui.retry_on = not final
 		ui.bar_on = final
+		ui.goal = "" if final else DriftUi.w("live_yanks") + " 5 / 5"
+		ui.fuse = 0.5
 		ui.bar_you = 12000
 		ui.bar_him = 11000
 		ui.say("Lena", "\"It's holding! Now steer the other way and the tail swings across, right through the middle.\"")
@@ -590,6 +595,7 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 				for b: String in ["bar", "bar_line"]:
 					if keep.has(b) and (keep[b] as Rect2).intersection(keep[k]).get_area() > pt * pt:
 						problems.append("%s: the %s covers %s" % [where, b, k])
+	await _check_drift_picker(ui, pt, tag)
 	# In with a foot on the gas: the lift is not heard in there, so the way in lets go.
 	hud.gas = true
 	hud.away = true
@@ -598,6 +604,33 @@ func _check_drift_numbers(hud: CanvasLayer, pt: float, tag: String) -> void:
 	hud.away = false
 	layer.queue_free()
 	await process_frame
+
+
+## TORY: the whole chooser on the screen, every word inside its card, room left for each track's shape.
+func _check_drift_picker(ui: Control, pt: float, tag: String) -> void:
+	var picker: Control = DriftPicker.new()
+	ui.add_child(picker)
+	picker.build(pt)
+	var save := {DriftStars.ALL_KEY: 1}
+	for id: String in picker._tiles:
+		save[DriftStars.run_key(id)] = 23456
+		save[DriftStars.stars_key(id)] = 7
+	for id: String in picker._tiles:
+		picker.open(save, id, "rematch")
+		await process_frame
+		await process_frame
+		var where := "%s drift chooser on %s" % [tag, id]
+		var panel: Rect2 = picker._panel.get_global_rect()
+		if not Rect2(Vector2.ZERO, ui.get_viewport_rect().size).encloses(panel):
+			problems.append("%s: the card %s runs off the screen" % [where, _pts(panel, pt)])
+		for l: Label in picker.find_children("*", "Label", true, false):
+			var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			if w > l.size.x + 1.0 or not panel.grow(1.0).encloses(l.get_global_rect()):
+				problems.append("%s: '%s' (%.0f px) doesn't fit its %s" % [where, l.text, w, _pts(l.get_global_rect(), pt)])
+		var tile: Control = picker._tiles[id]
+		if tile._name.position.y < pt * 40.0:
+			problems.append("%s: %.0f pt left for the track's shape" % [where, tile._name.position.y / pt])
+	picker.free()
 
 
 func _check_paint_tiles(g: Node, where: String) -> void:
