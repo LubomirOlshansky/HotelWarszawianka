@@ -473,7 +473,6 @@ cyfryzacja
 cyryla_metodego_4
 czapski
 d19
-d19_east # wola_d19_east
 defilad_ramp
 dekalog_estate
 deloitte_house
@@ -1704,30 +1703,34 @@ bracka16
 aleje30_32
 aleje21_33
 aleje11_19
-
-# wola_okopowa.gd
+d19_east
+wk_back_a
+wk_back_b
+wk_back_c
+wk_back_d
+wk_back_e
+wk_blocks_a
+wk_blocks_b
+wk_grzybowska85
+wk_grzybowska85a
+wk_hrubieszowska6a
+wk_hrubieszowska7
+wk_hrubieszowska9
+wk_przyokopowa35
 wo_chlodna64
 wo_grzybowska
 wo_ogrodowa
 wo_unia
-# wola_przyokopowa.gd
-wp_2756
-wp_6161
-wp_6162
+wp_12045
 wp_2747
 wp_2749
 wp_2753
-wp_3120
-wp_4380_4381
-wp_3139_3140
+wp_2756
 wp_3118
-wp_12045
-wp_9679
+wp_3120
+wp_3139_3140
 wp_4377
-# wola_karolkowa.gd
-wk_grzybowska85
-wk_grzybowska85a
-wk_przyokopowa35
-wk_hrubieszowska6a
-wk_hrubieszowska7
-wk_hrubieszowska9
+wp_4380_4381
+wp_6161
+wp_6162
+wp_9679
