@@ -614,7 +614,7 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
-	elif str(o["kind"]) == "race" and not g.rivals.racing():
+	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
 		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
 	elif g.rivals.first_waiting():
 		_fail(where, "Janusz still holds the road")
