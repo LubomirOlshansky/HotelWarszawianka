@@ -48,6 +48,7 @@ var _fps := 12.0
 var _texture: ImageTexture
 var _labels: Dictionary = {}
 var _film_w := 0.0
+var _boxes: Array[Rect2] = []
 
 
 ## [pl, en] of `tag`, [] when there is none.
@@ -84,6 +85,8 @@ func _init() -> void:
 	over.draw.connect(_draw_over.bind(over))
 	add_child(over)
 	_labels["over"] = over
+	for part: String in ["tag", "who", "says"]:
+		_labels[part] = _label(over, UiKit.INK if part == "says" else UiKit.GOLD, 600)
 
 
 func _label(parent: Node, colour: Color, weight: int) -> Label:
@@ -147,6 +150,7 @@ func relabel() -> void:
 	no.text = "×"
 	no.accessibility_name = _pick(words("no"))
 	no.tooltip_text = no.accessibility_name
+	_chips()
 
 
 func _pick(w: Array) -> String:
@@ -186,7 +190,7 @@ func lay(w: float, k: float, short: bool, without_line := false) -> void:
 	size = custom_minimum_size
 	(_labels["over"] as Control).size = size
 	queue_redraw()
-	(_labels["over"] as Control).queue_redraw()
+	_chips()
 
 
 ## The start words in one line inside their button.
@@ -239,7 +243,9 @@ func tick(dt: float) -> void:
 	if _film.show(int(age * _fps) % _film.count()):
 		_texture.update(_film.image)
 		queue_redraw()
-	if said != _said() or float(row.get("life", 0.0)) > 0.0:
+	if said != _said():
+		_chips()
+	elif float(row.get("life", 0.0)) > 0.0:
 		(_labels["over"] as Control).queue_redraw()
 
 
@@ -270,14 +276,8 @@ func _draw() -> void:
 
 
 func _draw_over(over: Control) -> void:
-	var tag := _pick(row.get("tag", []))
-	if tag != "":
-		_chip(over, 8.0, tag, "", UiKit.GOLD)
-	var n := _said()
-	if n >= 0:
-		var both := _pick(row["say"][n])
-		var cut := both.find(": ")
-		_chip(over, -1.0, both.substr(0, cut + 1), both.substr(cut + 2), UiKit.GOLD)
+	for box: Rect2 in _boxes:
+		over.draw_style_box(UiKit.box(UiKit.CARD, Color.TRANSPARENT, _pt, 8.0, 0.0, 0.0), box)
 	var edge := UiKit.box(Color.TRANSPARENT, UiKit.GOLD, _pt, RADIUS, 2.5, 0.0)
 	var life := float(row.get("life", 0.0))
 	if life > 0.0:
@@ -287,17 +287,47 @@ func _draw_over(over: Control) -> void:
 	over.draw_style_box(edge, Rect2(Vector2.ZERO, size))
 
 
-## Dark words over the film: `who` in gold and what they say under it, at `top` points or (-1) at the film's foot.
-func _chip(over: Control, top: float, who: String, text: String, colour: Color) -> void:
+## The words over the film, on dark chips: the tag at the top, a comment (who in gold, what they say) at the foot. Labels,
+## because the v2 font drawn by hand came out as white blocks on the A56 (tools/check_ui_kit.py).
+func _chips() -> void:
+	if _film_w <= 0.0:
+		return  # not laid out yet
+	var tag := _pick(row.get("tag", []))
+	if UiKit.measure_text(tag, 10.0, _pt, UiKit.font_for(600)).x > (_film_w - 26.0) * _pt:
+		tag = "%s %s" % [tag.left(1), tag.get_slice("· ", 1)]  # "★ 1/6" on a narrow card
+	_boxes.clear()
+	if tag != "":
+		_boxes.append(_chip("tag", "", 8.0, tag, ""))
+	var n := _said()
+	var both := _pick(row["say"][n]) if n >= 0 else ""
+	var cut := both.find(": ")
+	if both != "":
+		_boxes.append(_chip("who", "says", -1.0, both.substr(0, cut + 1), both.substr(cut + 2)))
+	(_labels["tag"] as Label).visible = tag != ""
+	(_labels["who"] as Label).visible = both != ""
+	(_labels["says"] as Label).visible = both != ""
+	(_labels["over"] as Control).queue_redraw()
+
+
+## One chip, `top` points down or (-1) at the film's foot; gives its box.
+func _chip(first: String, second: String, top: float, who: String, text: String) -> Rect2:
 	var font := UiKit.font_for(600)
-	var fs := UiKit.px(12.0, _pt)
-	var room := (_film_w - 30.0) * _pt
+	var pts := 12.0
+	var room := (_film_w - 26.0) * _pt
+	while pts > 9.0 and UiKit.measure_text(who, pts, _pt, font).x > room:
+		pts -= 0.5
+	var fs := UiKit.px(pts, _pt)
 	var a := font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var b := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, room, fs) if text != "" else Vector2.ZERO
 	var box := Vector2(minf(maxf(a.x, b.x), room), a.y + b.y) + Vector2(14.0, 6.0) * _pt
 	var at := Vector2(8.0 * _pt, top * _pt if top >= 0.0 else size.y - box.y - 10.0 * _pt)
-	over.draw_style_box(UiKit.box(UiKit.CARD, Color.TRANSPARENT, _pt, 8.0, 0.0, 0.0), Rect2(at, box))
-	var pen := at + Vector2(7.0, 3.0) * _pt + Vector2(0.0, font.get_ascent(fs))
-	over.draw_string(font, pen, who, HORIZONTAL_ALIGNMENT_LEFT, room, fs, colour)
-	if text != "":
-		over.draw_multiline_string(font, pen + Vector2(0.0, a.y), text, HORIZONTAL_ALIGNMENT_LEFT, room, fs, -1, UiKit.INK)
+	var pen := at + Vector2(7.0, 3.0) * _pt
+	for part: Array in [[first, who, 0.0], [second, text, a.y]]:
+		if part[0] == "":
+			continue
+		var l := _labels[part[0]] as Label
+		l.add_theme_font_size_override("font_size", fs)
+		l.text = part[1]
+		l.position = pen + Vector2(0.0, part[2])
+		l.size = Vector2(room + 1.0, 0.0)
+	return Rect2(at, box)

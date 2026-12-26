@@ -146,6 +146,14 @@ func _invite_problems(hud: CanvasLayer) -> String:
 		if l.position.y < last - 6.0 * hud.pt:
 			return "%s runs into the line above it (%.0f, %.0f)" % [part, l.position.y, last]
 		last = l.position.y + l.get_line_count() * float(l.get_line_height() + l.get_theme_constant("line_spacing"))
+	# The film's words: the tag and the speaker in one line, a comment in three at most (it must not hide the film).
+	card.tick(InviteCard.SAY_AFTER + InviteCard.SAY_EVERY * float(states % 3))
+	for box: Rect2 in card._boxes:
+		if box.position.x < 0.0 or box.end.x > card._film_w * hud.pt or box.end.y > card.size.y:
+			return "a chip leaves the film: %s" % box
+	if (card._labels["tag"].visible and card._labels["tag"].get_line_count() > 1) or (card._labels["who"] as Label).get_line_count() > 1 \
+			or (card._labels["says"] as Label).get_line_count() > 3:
+		return "a chip wraps too much: %s" % [["tag", "who", "says"].map(func(p: String) -> Array: return [card._labels[p].text, card._labels[p].get_line_count(), card._labels[p].size])]
 	var row: HBoxContainer = card.buttons
 	if last > row.position.y + 6.0 * hud.pt:
 		return "the text runs into the buttons (%.0f, %.0f)" % [last, row.position.y]

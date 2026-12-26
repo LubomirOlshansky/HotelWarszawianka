@@ -8434,7 +8434,7 @@
     ["śmigłowiec + %d zł", "helicopter + %d zł", {"only": "tajny_heli"}],
     ["Zaliczka poszła. Kup kebab u Kemala i dawaj pod Palmę.", "The advance is sent. Get the kebab from Kemal's to the Palm.", {"only": "tajny_taken"}],
     ["Masz kebab. Kebabulo stoi pod Palmą i głodnieje.", "You have the kebab. Kebabulo's at the Palm, starving.", {"only": "tajny_bought"}],
-    ["Kemal: Czemu tu tyle kamer?", "Kemal: Why so many cameras?", {"only": "tajny_say1"}],
+    ["Kemal: Czemu tu tyle kamer?", "Kemal: Why the cameras?", {"only": "tajny_say1"}],
     ["Kebabulo: Mnie tu nie było.", "Kebabulo: I was never here.", {"only": "tajny_say2"}],
     ["czat: Ostry czy łagodny?", "chat: Hot or mild?", {"only": "tajny_say3"}],
     ["Wejdź tam, gdzie\nnie wpuszczają", "Get in where\nnobody gets in", {"only": "smola_head"}],
