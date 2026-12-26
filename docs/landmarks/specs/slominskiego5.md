@@ -58,7 +58,7 @@ Profile: flats_rooms
 | screen | shops beside the garage and tower | warm on dark joinery | retail hours | kit_shopfront |
 | edges | garage lintel and high passage | pale neutral | dusk to dawn | kit_edge_line |
 
-Physical residential panes roll independently in warm tones. The retained punched skin uses the same individual-pane pattern and flat occupancy. The night pattern and positions of the lit stair panes are inferred from the daylight glazing.
+Physical residential panes roll independently in warm tones. The retained punched skin keeps the city's flat occupancy. The night pattern and positions of the lit stair panes are inferred from the daylight glazing.
 
 By day and in rain: the pale rims and slotted brick-grey lower cladding catch oblique sun. The wet service street reflects the amber shop and lobby points.
 

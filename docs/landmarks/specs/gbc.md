@@ -58,7 +58,7 @@ Profile: office_panes
 | screen | photographed street shop bays | independent amber and window tones | retail hours, declining at closing | kit_shopfront under retail |
 | letters | tower and glass bar fascia | cool white | dusk to dawn | kit_letters with M_LAMP |
 
-Physical office panes take their own work rank. Tower skin panes also take independent ranks under the office clock. Weekend and late-night office occupancy falls, while the entrance glass stays on.
+Physical office panes take their own work rank. The tower's skin lights by floor runs on the same clock. Weekend and late-night office occupancy falls, while the entrance glass stays on.
 
 By day and in rain: the south facade bands and limestone catch low sun. Wet plaza paving can reflect the warmer lobby glass and cool crown signs.
 

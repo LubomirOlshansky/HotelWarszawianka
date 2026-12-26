@@ -56,7 +56,7 @@ Profile: flats_rooms
 | screen | street and corner shop glass | warm retail tones | retail hours | kit_shopfront |
 | edges | garage entrance lintel | soft neutral white | dusk to dawn | kit_edge_line |
 
-The visible residential glass uses independent warm ranks. The existing punched skin uses the same individual-pane pattern on residential hours. Common light locations are inferred from daylight photos.
+The visible residential glass uses independent warm ranks. The existing punched skin keeps the city's residential hours. Common light locations are inferred from daylight photos.
 
 By day and in rain: the sun lights the roof screens and pale loggia rims. Low sunlight and wet pavement pick out the glazed corner and warm lower entries.
 

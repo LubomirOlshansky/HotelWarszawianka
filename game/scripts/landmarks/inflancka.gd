@@ -117,7 +117,7 @@ func _build_gbc(site: Dictionary) -> void:
 		_prism(ring, g - 0.4, g + 5.0, GBC_DARK, none, M_STONE)
 		_gbc_base(ring, g, 5.0, GBC_GLASS, false, [low if ring == tall else tall])
 		var crown := 4.1 if ring == tall else 1.2
-		_prism(ring, g + 5.0, top - crown, GBC_GLASS, none, skin_use(S_GRID, Use.OFFICE, true))
+		_prism(ring, g + 5.0, top - crown, GBC_GLASS, none, skin_use(S_GRID, Use.OFFICE))
 		if ring == tall:
 			_prism(ring, top - crown, top - 0.8, GBC_DARK, GBC_ROOF, M_STONE, M_STONE)
 			_parapet(ring, top - 0.8, 0.8, GBC_DARK)
@@ -379,13 +379,13 @@ const S5_LOOK := {
 	"wall": S5_WALL, "frame": PAL_ALUMINIUM, "accent": Color("#eeeae1"), "roof": SLOM_ROOF,
 	"rail": Rail.SOLID, "floor": 3.0, "ground": 4.6, "unit": [1.5, 1, 1], "unit_w": 9.9, "bands": false,
 	"bars": Bars.NONE, "fronts": [[SLOM_STREET, "windows"], [SLOM_YARD, "stacks"]],
-	"skin_over": 60.0, "plant": false, "shop_band": false, "flat_width": 0.0, "skin_use": Use.FLAT, "independent_skin": true,
+	"skin_over": 60.0, "plant": false, "shop_band": false, "flat_width": 0.0, "skin_use": Use.FLAT,
 }
 const S7_LOOK := {
 	"wall": S7_WALL, "frame": Color("#6e787e"), "accent": Color("#a3b6bf"), "roof": SLOM_ROOF,
 	"rail": Rail.GLASS, "floor": 3.0, "ground": 4.4, "unit": [1.5, 1, 1], "unit_w": 9.6, "bands": false,
 	"bars": Bars.NONE, "fronts": [[SLOM_STREET, "full"], [SLOM_YARD, "stacks"]],
-	"plant": false, "shop_band": false, "flat_width": 0.0, "skin_use": Use.FLAT, "independent_skin": true,
+	"plant": false, "shop_band": false, "flat_width": 0.0, "skin_use": Use.FLAT,
 }
 
 

@@ -856,10 +856,10 @@ func kit_use(use: int) -> void:
 	_night_use = use
 
 
-## The low three bits inside each skin slot carry its use. The half step rolls each pane separately.
-static func skin_use(skin: int, use: int, independent := false) -> float:
+## The low three bits inside each legacy skin's 1/16 slot carry its use.
+static func skin_use(skin: int, use: int) -> float:
 	assert(use >= Use.LEGACY and use <= Use.MIXED)
-	return M_SKIN + (float(skin * 8 + use) + (0.5 if independent else 0.0)) / 128.0
+	return M_SKIN + float(skin * 8 + use) / 128.0
 
 
 # --- light parts (night build plan B2): existing material codes, merged into the site's mesh ---

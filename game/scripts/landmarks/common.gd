@@ -1117,7 +1117,7 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
 ##   shop_band: false for a separately modelled foot. flat_width: 0 gives the kit separate panes.
-##   skin_use and independent_skin set the occupancy of the punched skin on unmodeled sides.
+##   skin_use sets the occupancy of the punched skin on unmodeled sides.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
@@ -1238,7 +1238,7 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			_mf_trimmings(width, g, top, face_look, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
 		_mode = M_STONE if style in ["full", "windows", "blank"] else skin_use(
-				S_PUNCHED, int(look.get("skin_use", Use.LEGACY)), bool(look.get("independent_skin", false)))
+				S_PUNCHED, int(look.get("skin_use", Use.LEGACY)))
 		var base := y0 - (0.0 if bridged else 0.4)
 		if dressed and not bridged and face_look.has("base"):   # the ground floor's own stone
 			var stone_top := minf(g + float(face_look["base"][1]), top - 1.0)

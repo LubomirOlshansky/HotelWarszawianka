@@ -9,7 +9,7 @@ extends SceneTree
 ## No map needed. In source, in every shader under res://shaders, a varying that the vertex stage
 ## fills from UV2 and the fragment stage passes to int() must be declared `flat`. `-- --selftest`
 ## runs the rule on the old building.gdshader lines (must fail) and on the fixed ones (must pass).
-## Curtain IDs and pane-by-pane skin tags also pass through the city mesh, scene and lite swap.
+## Curtain IDs also pass through the city surface, a compressed scene and main.gd's lite swap.
 ## Both building sources must compile in the headless shader parser with the same material inputs.
 ## Prints `check_shader_ids: OK`, else the offending shader and varying, exit 1.
 ##   godot --headless --path game --script res://tools/check_shader_ids.gd
@@ -18,7 +18,6 @@ const DIR := "res://shaders/"
 const Kit := preload("res://scripts/facade_kit.gd")
 const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
 const SAVED := "user://check_shader_ids_glass.scn"
-const INDEPENDENT_SKINS := [[Kit.S_GRID, Kit.Use.OFFICE], [Kit.S_PUNCHED, Kit.Use.FLAT]]
 
 ## The old building.gdshader (smooth `style`, int(style.x)): the rule must flag it.
 const OLD := "varying vec2 style;\nvoid vertex() {\n\tstyle = UV2;\n}\nvoid fragment() {\n\tint mode = style.x >= 2.0 ? int(style.x) : 0;\n}\n"
@@ -85,18 +84,13 @@ func _check_glass_transport() -> PackedStringArray:
 		var x := float(id) * 2.0
 		kit._mode = Kit.kit_glass_mode(id)
 		kit._wall(Vector2(x, 0.0), Vector2(x + 1.0, 0.0), 11.0, 14.0, Vector2.DOWN, Color.WHITE)
-	for i in INDEPENDENT_SKINS.size():
-		var skin: Array = INDEPENDENT_SKINS[i]
-		var x := float(i) * 2.0
-		kit._mode = Kit.skin_use(skin[0], skin[1], true)
-		kit._wall(Vector2(x, 2.0), Vector2(x + 1.0, 2.0), 11.0, 14.0, Vector2.DOWN, Color.WHITE)
 	var meshes := surface.meshes()
 	if meshes.size() != 1:
 		return ["glass transport fixture expected one city mesh"]
 	var mesh := meshes[0]
 	var arrays := mesh.surface_get_arrays(0)
-	if not _surface_codes_match(arrays):
-		return ["runtime curtain or independent skin tags did not round-trip"]
+	if not _glass_ids_match(arrays):
+		return ["runtime curtain tags did not round-trip"]
 	var instance := MeshInstance3D.new()
 	var material := ShaderMaterial.new()
 	material.shader = load(GpuQuirks.BUILDING) as Shader
@@ -142,25 +136,20 @@ func _check_glass_transport() -> PackedStringArray:
 		return ["an old Adreno must draw shaders/old_adreno's ground and building, with today's material inputs (gpu_quirks.gd)"]
 	if lite_uniforms != Array(full_uniforms):
 		return ["lite building shader did not compile with the full shader's material inputs"]
-	if not swapped or baked != arrays or not _surface_codes_match(baked):
-		return ["curtain or skin tags, UVs or normals changed through the saved scene and lite swap"]
-	print("check_shader_ids: curtain tags 0–63 and independent skin tags survived the city mesh, compressed scene and lite swap")
+	if not swapped or baked != arrays or not _glass_ids_match(baked):
+		return ["curtain tags, UVs or normals changed through the saved scene and lite swap"]
+	print("check_shader_ids: curtain tags 0–63 survived the city mesh, compressed scene and lite swap")
 	return []
 
 
-func _surface_codes_match(arrays: Array) -> bool:
+func _glass_ids_match(arrays: Array) -> bool:
 	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	if tags.size() != (Kit.GlassProfiles.COUNT + INDEPENDENT_SKINS.size()) * 6:
+	if tags.size() != Kit.GlassProfiles.COUNT * 6:
 		return false
 	for i in tags.size():
 		var tag := tags[i].x
 		var scaled := fposmod(tag, 1.0) * 128.0
-		if positions[i].z > 1.0:
-			var skin: Array = INDEPENDENT_SKINS[floori(positions[i].x / 2.0)]
-			if int(tag) != int(Kit.M_SKIN) or scaled != float(int(skin[0]) * 8 + int(skin[1])) + 0.5:
-				return false
-			continue
 		var id := roundi(scaled)
 		if int(tag) != int(Kit.M_GLASS) or scaled != float(id) or id != floori(positions[i].x / 2.0):
 			return false
