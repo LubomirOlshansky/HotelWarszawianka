@@ -2099,19 +2099,20 @@ func _ic_roof(shaft: PackedVector2Array, word: String) -> void:
 		var a := shaft[i]
 		var b := shaft[(i + 1) % shaft.size()]
 		var w := kit_front_out(a, b, _out(shaft, a, b))
-		_kquad(0.0, w, g + 141.3, g + IC_DECK, 0.13, IC_PANEL)
+		# Every layer stands at least 2 cm in front of the one behind it, or it flickers or disappears.
+		_kquad(0.0, w, g + 141.3, g + IC_DECK, 0.15, IC_PANEL)
 		for y: float in [142.5, 146.7, 150.0]:
-			_kquad(0.0, w, g + y, g + y + 0.35, 0.16, IC_FRAME)
+			_kquad(0.0, w, g + y, g + y + 0.35, 0.235, IC_FRAME)
 		if i % 2 == 0:
 			# West and east: the clad band alone, seams between the panels.
 			for k in range(1, 8):
-				_kquad(w * k / 8.0 - 0.13, w * k / 8.0 + 0.13, g + 142.85, g + IC_DECK, 0.145, IC_PANEL.darkened(0.10))
+				_kquad(w * k / 8.0 - 0.13, w * k / 8.0 + 0.13, g + 142.85, g + IC_DECK, 0.175, IC_PANEL.darkened(0.10))
 			continue
+		kit_face(0.15)
 		kit_curtain_grid(w * 0.72, w - 0.9, [g + 147.3, g + 149.9, g + 152.7], 5,
 				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.22, 0.25)
 		for k in 4:
-			_kquad(w * 0.42, w * 0.66, g + 147.4 + k * 0.6, g + 147.75 + k * 0.6, 0.06, IC_RECESS)
-		kit_face(0.10)
+			_kquad(w * 0.42, w * 0.66, g + 147.4 + k * 0.6, g + 147.75 + k * 0.6, 0.175, IC_RECESS)
 		kit_letters(word, w * 0.5, g + 143.4, 2.6, Color("#e3c492"), M_LAMP)
 	_cap(shaft, g + IC_DECK, IC_DECK_COL)
 	_prism(shaft, g + IC_DECK, g + IC_RIM, IC_FRAME, Color.TRANSPARENT)
