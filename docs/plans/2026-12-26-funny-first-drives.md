@@ -6,6 +6,9 @@ Later that evening, on the route: "хз я думаю д окемала має �
 then by car to Kebabulo, and back with him in the helicopter. F was asked to correct this if it is wrong.
 Nothing of this goes into main before the cut of 27 December, 10:00.
 
+**What F chose (26 December, evening):** "ладно пока делаєм токо то ш гя написав без фану", read as: for now only the new route (point 4 below), without the jokes.
+The route is built; the boar, the sign on the roof and the stunts wait here.
+
 **Goal:** the road itself makes a new player laugh, within the first minute and again before each stop.
 **Measure:** of those who take Kebabulo's job, the share that reaches the Palm (`tk_palm`) and ends chapter 1. Build 23: 12 of 17, one build, few players, so it shows a
 direction and proves nothing. The first test is simpler: people who have not seen it are watched playing, and either they laugh or they don't.

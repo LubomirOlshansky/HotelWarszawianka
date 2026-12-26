@@ -1,9 +1,9 @@
 extends SceneTree
-## The borrowed first flight (scripts/first_flight.gd): the real helicopter, guided from the Pawilon to
+## The flight home (scripts/first_flight.gd, F 2026-12-26): the real helicopter, guided from the Palm to
 ## Kemal's over the city's own roofs (map/index.res, the prebuilt index), with every kind of thumb. Whatever
 ## the player does it lands at Kemal's in time, at a height a first flight should have, and is never
 ## carried over a tower or stopped by a wall; a player who steers feels it.
-## A second place to start (the player accepted elsewhere) and a taken landing place are flown too.
+## A second place to start (the game was closed after the tasting and goes on from there) and a taken landing place are flown too.
 ##   godot --headless --path game --script res://tools/check_first_flight.gd -- --nosave
 
 const FirstFlight := preload("res://scripts/first_flight.gd")
@@ -16,12 +16,13 @@ const Fakes := preload("res://tools/fakes.gd")
 
 const INDEX := "res://map/index.res"
 const DT := 1.0 / 60.0
-## The Pawilon (jobs.gd FIRST_DOOR_NAME) and Kemal's kerb (check_story_goals.gd prints it).
-const PAWILON := Vector2(-1203.0, -93.0)
+## The meeting's kerb by the Palm (tajny_klient.gd `_find_palm_kerb`) and Kemal's (check_story_goals.gd prints it).
+const PALM_KERB := Vector2(-217.8, 280.5)
 const KEMAL := Vector2(-1647.3, 752.9)
-## Other places a player may accept from: the start, Plac Grzybowski, south of Centralna, by the Palm.
-const ELSEWHERE := [Vector2(-961.6, 95.0), Vector2(-1450.0, 640.0), Vector2(-1000.0, 800.0), Vector2(-214.0, 238.5)]
-const TIME_MAX := 100.0
+## Other places the flight may go on from: the start, by Kemal's, south of Centralna, the Pawilon.
+const ELSEWHERE := [Vector2(-961.6, 95.0), Vector2(-1450.0, 640.0), Vector2(-1000.0, 800.0), Vector2(-1203.0, -93.0)]
+## 1.5 km: hands off about 75 s, the thumb held down all the way the longest.
+const TIME_MAX := 120.0
 const TIME_MIN := 25.0
 const LOW := 55.0
 const HIGH := 95.0
@@ -71,7 +72,7 @@ func _run() -> void:
 	}
 	var plain := PackedVector2Array()
 	for name: String in thumbs:
-		var f := _fly(name, PAWILON, thumbs[name], 0)
+		var f := _fly(name, PALM_KERB, thumbs[name], 0)
 		if name == "hands off":
 			plain = f
 		elif name == "full left" or name == "full right":
@@ -81,7 +82,7 @@ func _run() -> void:
 		var at := _open(near)
 		_fly("hands off from %.0f, %.0f" % [at.x, at.y], at, thumbs["hands off"], 0)
 		_fly("full right from %.0f, %.0f" % [at.x, at.y], at, thumbs["full right"], 0)
-	_fly("two places taken", PAWILON, thumbs["hands off"], 2)
+	_fly("two places taken", PALM_KERB, thumbs["hands off"], 2)
 	_held_thumb()
 	_chapter()
 	_visitor()
@@ -147,7 +148,7 @@ func _fly(name: String, from: Vector2, thumb: Callable, refused: int) -> PackedV
 	if low < INF:
 		_expect(low >= LOW and high <= HIGH, "%s: %.0f to %.0f m over the ground" % [name, low, high])
 	_expect(blocked == 0, "%s: %d steps against a wall%s" % [name, blocked, wall])
-	if from == PAWILON:
+	if from == PALM_KERB:
 		_expect(t >= TIME_MIN, "%s: %.0f s is long enough to be a flight" % [name, t])
 	_expect(not _heli.guide.is_valid() and _heli.auto_lift, "%s: the helicopter is let go" % name)
 	print("  %s: a step takes %.0f us" % [name, step_usec * DT / t])
@@ -160,7 +161,7 @@ func _fly(name: String, from: Vector2, thumb: Callable, refused: int) -> PackedV
 func _held_thumb() -> void:
 	var flight := FirstFlight.new()
 	var places: Array[Vector3] = [Vector3(KEMAL.x, _map.ground_height(KEMAL.x, KEMAL.y), KEMAL.y)]
-	_heli.place(Vector3(PAWILON.x, _map.ground_height(PAWILON.x, PAWILON.y) + 6.0, PAWILON.y), 0.0, Heli.CRUISE)
+	_heli.place(Vector3(PALM_KERB.x, _map.ground_height(PALM_KERB.x, PALM_KERB.y) + 6.0, PALM_KERB.y), 0.0, Heli.CRUISE)
 	flight.start(_heli, places)
 	_heli.steer(Vector2.RIGHT)
 	for k in 4:
@@ -169,21 +170,20 @@ func _held_thumb() -> void:
 	_expect(flight.steered_s > 3.5 * DT, "a held thumb steered %.0f of 4 steps" % (flight.steered_s / DT))
 
 
-## The chapter with the counter only counted, its kerb on the real lanes.
+## The chapter with SZYBA only counted, its kerb on the real lanes.
 class Chapter extends "res://scripts/tajny_klient.gd":
-	var stands := 0
+	var windows := 0
 	var kerb := {}
 
-	func _open_stand() -> void:
-		stands += 1
-		step = "stand"
+	func _open_window() -> void:
+		windows += 1
 
 	func _kerb_at(_id: String) -> Dictionary:
 		return kerb
 
 
-## The chapter's own part (tajny_klient.gd): FLY takes off, the arrow leads to Kemal's, the lines come once
-## each, there is no way out and no pads in the air, and the counter opens after the landing.
+## The chapter's own part (tajny_klient.gd): the way home takes off, the arrow leads to Kemal's, the lines come
+## once each, there is no way out and no pads in the air, and SZYBA opens after the landing, the sticker won.
 func _chapter() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var hud := Fakes.Hud.new()
@@ -206,12 +206,13 @@ func _chapter() -> void:
 	t._beacon.setup(Tajny.COLOUR, Tajny.DARK)
 	var air := [false]
 	t.take_off = func() -> void:
-		_heli.place(Vector3(PAWILON.x, _map.ground_height(PAWILON.x, PAWILON.y) + 6.0, PAWILON.y), 0.0, Heli.CRUISE)
+		_heli.place(Vector3(PALM_KERB.x, _map.ground_height(PALM_KERB.x, PALM_KERB.y) + 6.0, PALM_KERB.y), 0.0, Heli.CRUISE)
 		air[0] = true
 	t.vehicle = func() -> Array: return [_heli.global_position, 0.0, air[0]]
 	_landed = false
 	t.phase = Tajny.Phase.RUN
-	_expect(t._to_fly() and air[0] and t.stage == Tajny.Stage.FLIGHT, "FLY: the chapter takes off")
+	t._go_home()
+	_expect(air[0] and t.stage == Tajny.Stage.FLIGHT, "the way home: the chapter takes off")
 	_expect(hud.guided and t.flies_to_target() and t.has_target() and not t._can_abort() and not t.load_words().is_empty(),
 			"in the air: no height pads, the arrow leads to Kemal's, no way out, HELI can't land it")
 	var said: Array[String] = []
@@ -224,11 +225,12 @@ func _chapter() -> void:
 		if not hud.toasts.is_empty() and (said.is_empty() or said[-1] != str(hud.toasts[-1])):
 			said.append(str(hud.toasts[-1]))
 	_expect(said.size() == 4, "the flight says four things, each once: %s" % [said])
-	_expect(t.stands == 0, "the counter waits for the landing")
+	_expect(t.windows == 0, "SZYBA waits for the landing")
 	air[0] = false
 	for k in roundi(2.0 / DT):
 		t._run_tick(DT)
-	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER, "down: Kemal's counter opens once by itself")
+	_expect(t.windows == 1 and t.stage == Tajny.Stage.PAYOFF and t.won and t.cp == Tajny.Cp.RACED,
+			"down: SZYBA opens once by itself, the sticker is the player's and the landing is saved")
 	_expect(not hud.guided and not _heli.guide.is_valid() and not t.flies_to_target() and t._can_abort(), "down: the helicopter is let go")
 	air[0] = true
 	t.stage = Tajny.Stage.NONE
@@ -241,7 +243,7 @@ func _chapter() -> void:
 
 ## Kebabulo's helicopter comes down ahead of the car (heli_visitor.gd): on open ground clear of the lanes and
 ## the trees for its whole rotor, standing before a car at town pace is past it, never for a car that comes
-## another way, solid once down, boarded only from near it, and gone when it is left behind.
+## another way, solid once down, and gone when it is left behind.
 func _visitor() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var pad := HeliVisitor.PAD
@@ -275,7 +277,6 @@ func _visitor() -> void:
 	_expect(v.state == HeliVisitor.State.STANDS and back > 0.0 and v.heli.global_position.distance_to(
 			Vector3(pad.x, _map.ground_height(pad.x, pad.y), pad.y)) < 2.0, "visitor: down after %.1f s, the car still %.0f m away" % [t, back])
 	_expect(v.get_child_count() == 2, "visitor: a car can't drive through it")
-	_expect(v.board(pad + ahead * 30.0) != Vector3.INF and v.board(pad + ahead * 90.0) == Vector3.INF, "visitor: boarded from near it only")
 	v.tick(pad + ahead * 160.0, ahead, 0.0)
 	_expect(v.state == HeliVisitor.State.DONE and v.heli == null, "visitor: gone once left behind")
 	v.free()

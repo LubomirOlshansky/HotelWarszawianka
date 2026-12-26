@@ -561,13 +561,11 @@ func _play_now(f: Dictionary) -> void:
 		var next := (h["arc"] as Array).filter(func(r: Dictionary) -> bool: return bool(r["next"])).map(func(r: Dictionary) -> String: return "arc_" + str(r["id"]))
 		var three: Array = ids.call(PlayNow.offers(QuestBook.tabs(h), Vector2.ZERO))
 		_expect(next.size() == 1 and next[0] == three[0], "PLAY NOW: the next chapter %s is not the poster of %s" % [next, three])
-	# Kebabulo's poster promises what START gives: the loan only while there is one, CONTINUE on a job left half done.
+	# Kebabulo's poster promises what START gives: CONTINUE on a job left half done.
 	var said := func(parts: Array) -> String: return " · ".join(parts.map(func(p: Array) -> String: return str(p[1])))
 	for c: Array in [[{}, "Kebabulo · car · 5 min", "Car · 5 min", "START"],
-			[{"loan": true, "stage": 0}, "Borrow a helicopter or drive · 5 min", "Heli · 5 min", "START"],
-			[{"loan": true, "stage": 1}, "Borrow a helicopter or drive · 5 min", "Heli · 5 min", "CONTINUE"],
-			[{"loan": false, "stage": 1}, "Kemal's is waiting for your order", "Unfinished", "CONTINUE"],
-			[{"loan": false, "stage": 2}, "Kebabulo is waiting for you", "Unfinished", "CONTINUE"]]:
+			[{"stage": 1}, "Kemal's is waiting for your order", "Unfinished", "CONTINUE"],
+			[{"stage": 2}, "Kebabulo is waiting for you", "Unfinished", "CONTINUE"]]:
 		var h := f.duplicate(true)
 		h["arc"] = QuestBook.StoryArc.rows({}, {})
 		h["opening"] = c[0]
@@ -575,7 +573,7 @@ func _play_now(f: Dictionary) -> void:
 		var o: Dictionary = list[0]
 		var is_said := [said.call(PlayNow.parts(o, Vector2.ZERO)), said.call(PlayNow.brief(o)), PlayNow.start_word(o)[1]]
 		_expect(is_said == c.slice(1), "PLAY NOW: Kebabulo's poster with %s says %s" % [c[0], is_said])
-		_expect(PlayNow.start_word(list[1])[1] == "START" and not bool(list[1]["loan"]), "PLAY NOW: another mission took his words")
+		_expect(PlayNow.start_word(list[1])[1] == "START", "PLAY NOW: another mission took his words")
 	# The chair race has two rows, its chapter's and its own under RACES: one card.
 	var c := f.duplicate(true)
 	c["stories"].append((c["stories"][0] as Dictionary).merged({"id": "chairs", "at": Vector2(500, 0)}, true))

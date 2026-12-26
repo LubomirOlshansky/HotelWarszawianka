@@ -2744,15 +2744,15 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 	fm._place()
 
 
-## What a poster promises is read whole: every kind of mission, the loan and a job left half done, on the big
+## What a poster promises is read whole: every kind of mission, the helicopter and a job left half done, on the big
 ## one in two lines at most and on a small one in one, and CONTINUE beside DRIVE THERE.
 func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	var play: Control = fm._play
 	var was: Dictionary = play.offers[1].duplicate()
 	var forms: Array = []
 	for k: String in play.PlayNow.KINDS:
-		forms.append({"kind": k, "loan": false, "stage": 0})
-	forms += [{"loan": true, "stage": 0}, {"loan": false, "stage": 1}, {"loan": false, "stage": 2}]
+		forms.append({"kind": k, "stage": 0})
+	forms += [{"stage": 1}, {"stage": 2}]
 	for form: Dictionary in forms:
 		play.offers[1].merge(form.merged({"min": 5}), true)
 		for i in [0, 1]:
