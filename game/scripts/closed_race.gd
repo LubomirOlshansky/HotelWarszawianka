@@ -33,6 +33,7 @@ const DialogueTable := preload("res://scripts/dialogue.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Settings := preload("res://scripts/settings.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceCast := preload("res://scripts/race_cast.gd")
@@ -200,8 +201,8 @@ var _spots_shown := false
 var _spot := {}
 var _board: Node3D
 var _spot_poll := 0.0
-## Whether the race's own camera is lent now.
-var _lent := false
+## The view lent for the race now (`_race_view`), -1 none.
+var _lent := -1
 
 
 func install(ctx: GameCtx) -> bool:
@@ -558,7 +559,7 @@ func _tick(dt: float) -> void:
 			_veil.visible = false
 	if phase == Phase.OFFER and _left_spot():
 		withdraw()
-	if _lent and course != null and _fcam != null:
+	if _lent >= 0 and not _from_above and course != null and _fcam != null:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:
 		_measure(dt)
@@ -764,7 +765,7 @@ func _set_grid() -> bool:
 		_cuts = RaceCuts.new()
 	_drop_field()
 	_close_town()
-	_lend(_own_view())
+	_lend(_race_view())
 	session = Session.new()
 	session.lay(course, traffic, _planner, _cuts)
 	resets = 0
@@ -806,20 +807,28 @@ func _set_grid() -> bool:
 	return true
 
 
-## Whether the course brings its own camera (closed_courses.json `view`).
-func _own_view() -> bool:
-	return course.view >= 0 and not _from_above
+## The view the race is driven in: the course's own camera (closed_courses.json `view`) or, from above, the player's. A
+## street-level view kept in the settings is none from above: the fixed one then, for its best times are kept apart. -1: the
+## course has no camera of its own, so the player's stays.
+func _race_view() -> int:
+	if course.view < 0:
+		return -1
+	if not _from_above:
+		return course.view
+	var mine := int(settings.camera_view)
+	return mine if mine < FollowCamera.VIEW_CHASE else FollowCamera.VIEW_NORMAL
 
 
-## The race's own camera, or the player's own back.
-func _lend(on: bool) -> void:
-	if on == _lent or not _lend_view.is_valid():
+## `view` for the race, or the player's own back (-1).
+func _lend(view: int) -> void:
+	if view == _lent or not _lend_view.is_valid():
 		return
-	_lent = on
-	_lend_view.call(course.view if on else -1)
+	_lent = view
+	_lend_view.call(view)
+	var own := view >= 0 and not _from_above
 	if "race_view" in hud:
-		hud.race_view = on
-	if not on and _fcam != null:
+		hud.race_view = own
+	if not own and _fcam != null:
 		_fcam.look_to = INF
 
 
@@ -908,7 +917,7 @@ func _open_town() -> void:
 	_closed = false
 	remove_from_group(&"town_closed")
 	_scene.show_course(false)
-	_lend(false)
+	_lend(-1)
 	if _was.has("walkers"):
 		_walkers.visible = _was["walkers"][0]
 		_walkers.process_mode = _was["walkers"][1]

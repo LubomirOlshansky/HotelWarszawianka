@@ -429,6 +429,7 @@ func _street_views() -> void:
 	var open := cam.global_position.distance_to(car.global_position)
 	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
 	_expect(right.x > size.x, "a target behind on the right points off the right edge (%s)" % right)
+	_same_lamps(cam, sun, car)
 	eyes.release(cam, sun)
 	_expect(not eyes.on and cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.near, 1.0)
 			and is_equal_approx(sun.directional_shadow_max_distance, 900.0), "the orthographic camera comes back whole")
@@ -470,6 +471,30 @@ func _street_views() -> void:
 	await _street_shaders(eyes, cam, sun, car)
 	await _no_stop(cam, sun, car)
 	world.free()
+
+
+## The mesh of the car's light on the road is built when the view changes, not in every frame of it.
+func _same_lamps(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var eyes := EyeView.new()
+	var town := Paints.new()
+	town.building_material.shader = load(GpuQuirks.BUILDING)
+	town.flat_material.shader = load(GpuQuirks.GROUND)
+	car.lift_beams(false)
+	var from_above := car._night_beams.mesh
+	var low: Mesh = null
+	for i in 4:
+		eyes.release(cam, sun)
+		eyes.yaw_now(FollowCamera.VIEW_HIGH, 0.0, 0.0)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		if i == 0:
+			low = car._night_beams.mesh
+		_expect(car._low_lens and car._night_beams.mesh == low, "behind the car the light on the road is built anew in frame %d" % i)
+	for i in 2:
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		_expect(not car._low_lens, "from above the light on the road keeps the low view's shape")
+	_expect(low != from_above, "the low view's light on the road is the one from above")
 
 
 ## Behind the car the ground and the houses draw with the see-through tests left out (GpuQuirks.street_shader:

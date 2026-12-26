@@ -224,7 +224,7 @@ func _set_grid() -> bool:
 	_close_town()
 	_scene.seen_from(_from_above)
 	_scene.visible = _dressed
-	_lend(_own_view())
+	_lend(_race_view())
 	_race_hud(true)
 	_give_car()
 	stars = 0
