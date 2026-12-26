@@ -778,6 +778,9 @@ var _spot_words := ""
 ## "tips_off", first10.gd keeps it); no cue, hint or ghost finger shows then.
 var _coach_id := ""
 var tips_off := false
+## The first delivery's lesson can't be skipped (F 2026-12-26: "let everybody go through it"; first10.gd sets it): its cues
+## carry no SKIP TIPS and a tap beside the control doesn't count as the step done.
+var lesson_must := false
 ## Promo Mode is open (promo_mode.gd `set_on`): its buttons need the taps, so the first-drive lesson
 ## stands down (`lesson_allowed`; its `_lesson_input` swallowed every non-pedal tap).
 var promo_up := false
@@ -3258,22 +3261,19 @@ func compact_welcome() -> void:
 				if arrows_layout != (i == 0):
 					steer_picked.emit("pads", i))
 			_welcome.add_child(tile)
-	var skip_w: float = UiKit.SKIP_WIDTH[k]
-	for i: int in [1, 0]:
-		var b := Button.new()
-		b.name = "button%d" % i
-		b.focus_mode = Control.FOCUS_NONE
-		var x := UiKit.PAD if i == 1 else UiKit.PAD + skip_w + GAP
-		var w := skip_w if i == 1 else dims.x - x - UiKit.PAD
-		b.position = (Vector2(x, dims.y - UiKit.PAD - TOUCH) * pt).round()
-		b.size = (Vector2(w, TOUCH) * pt).round()
-		UiKit.face(b, pt, UiKit.FACE if i else UiKit.GOLD, UiKit.LINE2 if i else Color.TRANSPARENT, UiKit.R_CARD)
-		_welcome.add_child(b)
-		var words: PackedStringArray = _card_buttons.get_node(NodePath(b.name)).get_meta("card_words")
-		var l := UiKit.line(b, Rect2(0, 0, w, TOUCH), pt, UiKit.T_META * Access.text_scale, 600,
-				INK if i else UiKit.ON_GOLD, HORIZONTAL_ALIGNMENT_CENTER, UiKit.BUTTON_TRACKING)
-		l.text = Lang.pick(words[0], words[1]).to_upper()
-		b.pressed.connect(_press_card.bind(i))
+	var go := Button.new()
+	go.name = "button0"
+	go.focus_mode = Control.FOCUS_NONE
+	var w := dims.x - 2.0 * UiKit.PAD
+	go.position = (Vector2(UiKit.PAD, dims.y - UiKit.PAD - TOUCH) * pt).round()
+	go.size = (Vector2(w, TOUCH) * pt).round()
+	UiKit.face(go, pt, UiKit.GOLD, Color.TRANSPARENT, UiKit.R_CARD)
+	_welcome.add_child(go)
+	var words: PackedStringArray = _card_buttons.get_node(NodePath(go.name)).get_meta("card_words")
+	var l := UiKit.line(go, Rect2(0, 0, w, TOUCH), pt, UiKit.T_META * Access.text_scale, 600, UiKit.ON_GOLD,
+			HORIZONTAL_ALIGNMENT_CENTER, UiKit.BUTTON_TRACKING)
+	l.text = Lang.pick(words[0], words[1]).to_upper()
+	go.pressed.connect(_press_card.bind(0))
 	_mark()
 
 
@@ -6988,7 +6988,7 @@ func _set_lesson_ticket(step: int, target: String, title: String, words: String,
 	_coach_words.text = HintWords.words_of("lesson_steer_choice") if _lesson_choice_on() and not done else words
 	_coach_words.add_theme_color_override("font_color", UiKit.GO if done else UiKit.INK)
 	_lesson_title.show()
-	_lesson_next.visible = side == 0
+	_lesson_next.visible = side == 0 and not lesson_must
 	_coach_ticket.z_index = 2
 	_coach_ticket.modulate.a = 1.0
 	_coach_ticket.queue_redraw()
@@ -7069,7 +7069,7 @@ func _lesson_input(event: InputEvent) -> bool:
 		_lesson_touches.erase(event.index)
 		if not event.canceled and event.position.distance_to(gesture[0]) <= 10.0 * pt \
 				and Time.get_ticks_msec() - int(gesture[1]) <= 350 and lesson_step() == int(gesture[2]) \
-				and int(gesture[2]) >= 0:
+				and int(gesture[2]) >= 0 and not lesson_must:
 			lesson_tapped.emit(_lesson_index)
 		return not gesture[3]
 	_lesson_touches.erase(event.index)
@@ -7329,7 +7329,7 @@ func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float
 	_coach_kicker.add_theme_font_size_override("font_size", meta)
 	var kick := _coach_kicker.get_combined_minimum_size().ceil()
 	var skip := Vector2.ZERO
-	if _coach_id != "":
+	if _coach_id != "" and not lesson_must:
 		var label := _coach_skip_button.get_child(0) as Label
 		label.add_theme_font_override("font", UiKit.caps_font(700, 0.0 if compact else 0.8, pt))
 		label.add_theme_font_size_override("font_size", meta)
@@ -7423,6 +7423,8 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	var skip_w := skip_font.get_string_size(skip_label.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, skip_fs).x
 	_coach_skip_button.custom_minimum_size = Vector2(maxf(TOUCH * pt, skip_w + (8.0 if compact else 20.0) * pt), TOUCH * pt).ceil()
 	var skip := (_coach_skip_button.custom_minimum_size + _coach_skip.get_theme_stylebox("panel").get_minimum_size()).ceil()
+	if lesson_must:
+		skip = Vector2.ZERO
 	var box: Rect2
 	if compact:
 		box = _compact_lesson_slot(bounds, blocks, target, skip, pad, gap)
@@ -7437,7 +7439,7 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	_coach_ticket.position = box.position
 	_coach_ticket.size = box.size
 	_coach_skip.size = skip
-	_coach_skip.show()
+	_coach_skip.visible = not lesson_must
 	_coach_ticket.show()
 	_coach_box = box
 	_lesson_fx.show()

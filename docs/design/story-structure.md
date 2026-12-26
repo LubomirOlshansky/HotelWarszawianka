@@ -65,8 +65,8 @@ F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it 
 
 GO shows the stand objective and minimap route right away. The short delivery is optional.
 Leaving the stand area before pickup, timing out while driving with the controls lesson
-inactive, or cancelling or stalling the order retires it for this career. SKIP LESSON (ZNAM GRĘ)
-on the first card skips only the controls lesson and still leads to the short delivery (F 21 Dec).
+inactive, or cancelling or stalling the order retires it for this career. The
+controls lesson on the way has no skip (F 2026-12-26).
 The stand then takes regular orders, and Kebabulo remains the first story invitation. The
 opening rules and thresholds are in [The first ten minutes](../architecture/first-ten-minutes.md).
 
