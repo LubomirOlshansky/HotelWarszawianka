@@ -242,7 +242,7 @@
    "note": "Elektoralna 12: green pitch"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#a04d50",
    "p": [
     [
@@ -265,7 +265,7 @@
    "note": "Elektoralna 12: north running straight"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#a04d50",
    "p": [
     [
@@ -288,7 +288,7 @@
    "note": "Elektoralna 12: south running straight"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#a45153",
    "p": [
     [
@@ -319,7 +319,7 @@
    "note": "Elektoralna 12: west end and games apron"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#a04d50",
    "p": [
     [
@@ -389,7 +389,7 @@
    "note": "Low school: green pitch"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#984b4e",
    "p": [
     [
@@ -448,7 +448,7 @@
    "note": "Low school: north running straight"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#984b4e",
    "p": [
     [
@@ -471,7 +471,7 @@
    "note": "Low school: south running straight"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#a45153",
    "p": [
     [
@@ -510,7 +510,7 @@
    "note": "Low school: west end and games apron"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#984b4e",
    "p": [
     [
@@ -561,7 +561,7 @@
    "note": "Low school: east bend"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#9b5152",
    "p": [
     [
@@ -584,7 +584,7 @@
    "note": "Low school: short red sprint lane beside the gym"
   },
   {
-   "k": "playground",
+   "k": "setts",
    "tone": "#a47761",
    "p": [
     [
@@ -11828,8 +11828,8 @@
    "tone": "#aaa495",
    "p": [
     [
-     -1644.7,
-     -718.0
+     -1645.6,
+     -712.9
     ],
     [
      -1646.2,
@@ -11905,8 +11905,8 @@
      -726.6
     ],
     [
-     -1543.6,
-     -724.0
+     -1546.4,
+     -726.0
     ]
    ]
   }
@@ -12075,7 +12075,11 @@
     -712.0
    ],
    "nose": false,
-   "gaps": [],
+   "gaps": [
+    1,
+    2,
+    3
+   ],
    "note": "Przechodnia: west kerb south of the drive"
   },
   {
@@ -12088,7 +12092,11 @@
     -696.1
    ],
    "nose": false,
-   "gaps": [],
+   "gaps": [
+    0,
+    1,
+    2
+   ],
    "note": "Przechodnia: lower west kerb"
   },
   {
