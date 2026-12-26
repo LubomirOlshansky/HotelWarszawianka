@@ -87,7 +87,7 @@ const READ_PATH := [
 	["palm_tasting", "fan_sub"], ["palm_tasting", "fan_reply"], ["palm_tasting", "card_title"], ["palm_tasting", "place"],
 	["palm_tasting", "card_order"], ["palm_tasting", "card_grade"], ["tajny_klient", "fly_card"], ["tajny_klient", "btn_home"],
 	["tajny_klient", "fly_steer"], ["tajny_klient", "st_fly"], ["tajny_klient", "fly_park"], ["tajny_klient", "fly_towers"],
-	["tajny_klient", "fly_down"], ["tajny_klient", "fly_home"], ["tajny_klient", "kemal_cry"], ["tajny_klient", "result_title"], ["tajny_klient", "badge_gold"],
+	["tajny_klient", "fly_down"], ["tajny_klient", "fly_home"], ["tajny_klient", "home_won"], ["tajny_klient", "kemal_cry"], ["tajny_klient", "result_title"], ["tajny_klient", "badge_gold"],
 	["tajny_klient", "radio"], ["tajny_klient", "next_title"], ["tajny_klient", "next_body"], ["tajny_klient", "btn_play"],
 	["tajny_klient", "heli_next_body"], ["tajny_klient", "heli_next_free"],
 	["tajny_klient", "btn_drive"],
@@ -1121,7 +1121,9 @@ func _way_home() -> void:
 	t._palm_done({})
 	_expect(t.legs == ["air"] and t.cp_at_grid == Tajny.Cp.TASTED and not hud.card_showing(), "way home: after the tasting he flies, TASTED saved first: %s" % [t.legs])
 	t.won = true
-	_expect(t.window_spec()["line"] == t.w("fly_home"), "way home: his line at the window is the flight's")
+	for came: Array in [["air", "fly_home"], ["race", "race_won"], ["", "home_won"]]:
+		t._came = came[0]
+		_expect(t.window_spec()["line"] == t.w(came[1]), "way home: his line at the window after '%s' is %s" % came)
 	_heli_done(t)
 	# The tasting skipped: one card says what comes.
 	t = _heli_probe(0, hud, dlg)
@@ -1717,6 +1719,7 @@ func _settlement() -> void:
 		_expect(commits.size() == 1 and commits[0].props.source == "restore" and commits[0].props.origin_run == 5
 				and commits[0].props.origin_launch == 3 and not commits[0].props.deliberate, "one restored opening")
 		_expect(t.stage == Tajny.Stage.PAYOFF and t.step == "slap", "raced, then closed: resume at SZYBA")
+		_expect(t.window_spec()["line"] == t.w("home_won" if race_won else "race_lost"), "closed at SZYBA: his line fits a drive and a flight")
 		_expect(not StoryArc.is_gold(StoryArc.TAJNY_KEY, w.intro) and w.zl == 0, "the receipt has yet to settle the race")
 		var prior_writes := w.write_count()
 		t._window_ui._close()

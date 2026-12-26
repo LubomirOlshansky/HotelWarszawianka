@@ -9097,6 +9097,7 @@
     ["Kebabulo i inni mają dla ciebie robotę.", "Kebabulo and others have work for you.", {"only": "receipt_map"}],
     ["WYBIERZ MISJĘ", "CHOOSE A MISSION", {"only": "btn_choose"}],
     ["„Wylądował sam, ale trzymałeś się dzielnie. Klej.”", "\"It landed itself, but you held on bravely. Stick it on.\"", {"only": "fly_home"}],
+    ["„Zasłużyłeś. Klej.”", "\"You earned it. Stick it on.\"", {"only": "home_won"}],
     ["„Dobra, wariacie. Wracamy do Kemala kleić MLASK. Moim śmigłowcem.”", "\"Right, you maniac. Back to Kemal's to stick the MLASK. In my helicopter.\"", {"only": "fly_call"}],
     ["LECIMY!", "LET'S FLY!", {"only": "btn_home"}],
     ["Wracamy do Kemala śmigłowcem.", "Back to Kemal's by helicopter.", {"only": "fly_card"}],

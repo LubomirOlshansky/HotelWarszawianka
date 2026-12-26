@@ -969,6 +969,7 @@ func _begin() -> void:
 				wallet.mark_intro(ADVANCE_USED)
 				wallet.pay(ADVANCE, 0)
 			wallet.release_save()
+	_came = ""
 	hud.show_banner(_pick("banner"), COLOUR)
 	_banner_t = BANNER
 	hud.cue("sting")
@@ -1039,6 +1040,10 @@ static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
 
 # --- the flight home --------------------------------------------------------------------------------
 
+## How the player came home in this session: "air", "race", or "" when the game was closed after it (the save
+## holds who won, not how), so his line at the window never thanks a driver for a landing.
+var _came := ""
+
 ## Kebabulo's helicopter comes down ahead of the car on the first delivery of a player who can earn it
 ## (heli_visitor.gd), and goes when the car has left it behind. Four times a second.
 func _visit() -> void:
@@ -1082,6 +1087,7 @@ func _to_fly() -> bool:
 		return false
 	hud.withdraw("tajny-palm")
 	stage = Stage.FLIGHT
+	_came = "air"
 	step = ""
 	_hold_t = 0.0
 	_fly_said = 0
@@ -1779,6 +1785,7 @@ static func grade_text(g: float) -> String:
 # --- chapter 3: the race back and the sticker --------------------------------------------------------
 
 func _start_race() -> void:
+	_came = "race"
 	# PT-73: the Palm directions can still be visible when the race jump reaches the grid.
 	hud.withdraw("tajny-palm")
 	_shop_kerb = _kerb_at(SITE)
@@ -2140,7 +2147,7 @@ func _payoff(player_first: bool) -> void:
 	stage = Stage.PAYOFF
 	hide_status()
 	clear_target()
-	if not _shop_kerb.is_empty() and not flies_home():
+	if not _shop_kerb.is_empty() and _came == "race":
 		_park_porsza({"ring": _shop_kerb["ring"], "heading": _shop_kerb["heading"]})
 	_beat("race_end", "won" if won else "lost")
 	_open_window()
@@ -2172,7 +2179,7 @@ func window_spec() -> Dictionary:
 	var sc := KebabStand.say("sauce_%d" % sauce)
 	return {
 		"won": won,
-		"line": w(("fly_home" if flies_home() else "race_won") if won else "race_lost"),
+		"line": w({"air": "fly_home", "race": "race_won"}.get(_came, "home_won") if won else "race_lost"),
 		"cry": w("kemal_cry"),
 		"title": w("result_title"),
 		"order": ["%s · %s" % [order[0], sc[0]], "%s · %s" % [order[1], sc[1]]],
