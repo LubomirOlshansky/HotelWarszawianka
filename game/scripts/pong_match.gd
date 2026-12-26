@@ -1094,11 +1094,17 @@ static func tap_name(tap: Dictionary) -> String:
 	return Lang.pick(str(names[0]), str(names[1]))
 
 
+## The big callout's cell stands between the chips on the top row and the result card, its 21 px letters over both.
+const BIG_CALL_Y := 11.0
+const CARD_SIZE := Vector2(282.0, 112.0)
+const CARD_Y := 46.0
+
+
 ## The callout and its follow-up occupy the space above the rival's movable bubble.
 func _callout_rect() -> Rect2:
 	var area := Rect2()
 	if _call_t > 0.0 and _call != "":
-		var y := 24.0 if _call_scale >= 3 else (52.0 if _call_scale >= 2 else 64.0)
+		var y := BIG_CALL_Y if _call_scale >= 3 else (52.0 if _call_scale >= 2 else 64.0)
 		var width := float(Kit.text_w(_call, _call_scale)) + 9.0
 		area = Rect2(W * 0.5 - width * 0.5, y, width, 10.0 * _call_scale + 2.0)
 	if _sub_t > 0.0 and _sub != "":
@@ -1125,7 +1131,7 @@ func _draw_words() -> void:
 	if _call_t > 0.0 and _call != "":
 		var y := 52.0 if _call_scale >= 2 else 64.0
 		if _call_scale >= 3:
-			y = 24.0
+			y = BIG_CALL_Y
 		if _call_scale < 3:
 			var cw := Kit.text_w(_call, _call_scale)
 			p.rect(W * 0.5 - cw * 0.5 - 4, y + 1, cw + 9, 9 * _call_scale + 2, Color(Kit.INK, 0.72))
@@ -1154,14 +1160,19 @@ func _draw_words() -> void:
 		p.text(hint, W * 0.5, H - 24, Kit.LINE, 1, true)
 
 
+## Both buttons under the card are as wide as the longer word needs ("BACK TO THE BAR" ran out of a fixed 66 px).
+func result_button_w() -> float:
+	return maxf(66.0, maxf(Kit.text_w(_w("rematch")), Kit.text_w(_w("done"))) + 14.0)
+
+
 ## The receipt (mock 3): the rival's bust at 2x, their line, the cups, the bill of the match, then
 ## REWANŻ and DO BARU.
 func _draw_result() -> void:
 	var p := _pen
-	var cw := 282.0
-	var ch := 112.0
+	var cw := CARD_SIZE.x
+	var ch := CARD_SIZE.y
 	var x := roundf((W - cw) * 0.5)
-	var y := 46.0
+	var y := CARD_Y
 	p.card(x, y, cw, ch, Color(Kit.INK, 0.96), Kit.SLATE_L)
 	p.bust(x + 6, y + 6, rival_id, 2.0, Kit.THEM)
 	p.text(_short(), x + 38, y + 74, Kit.THEM, 1, true)
@@ -1201,7 +1212,7 @@ func _draw_result() -> void:
 	for k in range(0, 82, 2):
 		p.rect(rx + 4 + k, ry + 80, 1, 6 if k % 6 else 8, Kit.INK)
 	# The buttons.
-	var bw := 66.0
+	var bw := result_button_w()
 	var by := y + ch + 8.0
 	_again_rect = Rect2(W * 0.5 - bw - 6, by, bw, 25).grow(4)
 	_bar_rect = Rect2(W * 0.5 + 6, by, bw, 25).grow(4)
