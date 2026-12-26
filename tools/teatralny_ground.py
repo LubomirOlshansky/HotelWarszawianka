@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The ground round Teatr Wielki as the real one has it: a full car park on Plac Teatralny, cars nosed in along
-Moliera, clipped hedges before the opera's wings (squares plan, place F5; docs/areas/plac_teatralny.md).
+Moliera, Trebacka, Fredry, Niecala and Canaletta, the yards behind them, clipped hedges before the opera's wings (squares plan, place F5; docs/areas/plac_teatralny.md).
 
     python3 -I tools/teatralny_ground.py [game/map/centrum.json] [--dry]   (rewrites the map in place)
     python3 -I tools/teatralny_ground.py --check [game/map/centrum.json]   (exit 1 unless applied)
@@ -23,9 +23,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "teatralny_ground"
 TAG = "tea"
-VERSION = 1
+VERSION = 2
 CARS_KEY = "teatralny_cars"
-BOX = (-1060.0, -770.0, -1200.0, -1010.0)   # x0, x1, z0, z1
+BOX = (-1190.0, -690.0, -1200.0, -840.0)   # x0, x1, z0, z1
 
 # the lot's rows: origin, axis along the row, bays, parallel (5 m bays, 2.5 deep) or square on (2.5 m, 5 deep)
 BAYS = [
@@ -40,11 +40,32 @@ BAYS = [
 EMPTY = 7            # one bay in seven stays free
 EMPTY_LONG = 2       # and every other one along the parallel rows: bake_lots draws the rows where the cars stand, and a
                      # full parallel row beside the long square-on one swaps the two and loses a bay
-STREET = "Moliera"
-STREET_ENDS = ((-869.0, -1146.0), (-822.0, -1040.0))   # the nose-in rows run between these two points
-KERB = 3.1           # the kerb's distance from the street's middle line
-NOSE_OFF = 5.6       # a nosed-in car's middle from that line
+# Rows along a street: name, the two points they run between, which sides (1: right hand of from-to), how. "nose" is
+# nosed in on a paved strip outside the kerb, "along" stands along the kerb on the pavement.
+STREETS = [
+    ("Moliera", (-869.0, -1146.0), (-822.0, -1040.0), (-1, 1), "nose", 3.1),
+    ("Trębacka", (-771.0, -1029.0), (-718.0, -1045.0), (-1,), "nose", 2.9),
+    ("Trębacka", (-752.0, -1033.0), (-722.0, -1043.0), (1,), "along", 2.9),
+    ("Aleksandra Fredry", (-949.0, -932.0), (-978.0, -856.0), (1,), "nose", 3.3),
+    ("Aleksandra Fredry", (-949.0, -932.0), (-976.0, -862.0), (-1,), "along", 3.3),
+    ("Niecała", (-1001.0, -984.0), (-1096.0, -860.0), (-1,), "nose", 2.9),   # the east side only, bollards on the west
+    ("Canaletta", (-1046.0, -960.0), (-1122.0, -1000.0), (1,), "nose", 2.9),
+    ("Canaletta", (-1046.0, -960.0), (-1165.0, -1036.0), (-1,), "along", 2.9),
+]
+NOSE_OFF = 2.5       # a nosed-in car's middle from the kerb
 NOSE_STEP = 2.9
+ALONG_OFF = 1.6      # and one that stands along it, on the pavement
+ALONG_STEP = 7.2
+# Cars in the yards: x, z and the way they point (x, z)
+YARDS = [
+    (-803.6, -1086.0, 0.3, 1.0), (-799.4, -1077.0, 0.3, 1.0), (-797.6, -1090.5, 0.3, 1.0), (-791.8, -1066.4, 0.3, 1.0),
+    (-783.6, -1064.0, 1.0, -0.3), (-1032.6, -995.2, 0.7, 0.7), (-1035.4, -987.0, 0.4, 0.9), (-1096.0, -953.6, 0.5, -0.86),
+    (-1092.9, -951.9, 0.5, -0.86), (-1089.9, -950.3, 0.5, -0.86), (-1083.8, -947.0, 0.5, -0.86), (-742.8, -1088.4, 0.3, 1.0),
+    (-735.6, -1081.0, 0.3, 1.0),
+]
+YARD_PAVING = [(-810.0, -1098.0), (-797.0, -1101.0), (-788.6, -1078.0), (-781.4, -1055.0), (-791.6, -1051.6)]
+YARD_TONE = "#8f7266"
+STRIPS = 1 + sum(len(s[3]) for s in STREETS if s[4] == "nose")
 BAY_TONE = "#a5a19a"
 HEDGE_BEDS = [(-921.0, -1120.5), (-895.4, -1139.8), (-1011.7, -1058.1), (-985.3, -1076.8)]   # the beds' middles
 HEDGE_INSET = 0.7
@@ -92,24 +113,31 @@ def _bay_cars():
 
 
 def _street_cars(out):
-    """The nose-in cars on both sides of Moliera and the paved strips under them."""
+    """The cars along the streets round the squares and the paved strips under the nosed-in ones."""
     from florian_ground import yaw_along
     from polin_ground import _nearest
-    (x0, z0), (x1, z1) = STREET_ENDS
-    n = int(math.dist(*STREET_ENDS) // NOSE_STEP)
     cars, strips = [], []
-    for side in (-1, 1):
-        near, far = [], []
-        for k in range(n + 1):
-            _gap, on, (ux, uz) = _nearest(out, STREET, (x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n))
-            sx, sz = -uz * side, ux * side
-            near.append((on[0] + sx * KERB, on[1] + sz * KERB))
-            far.append((on[0] + sx * (NOSE_OFF + 2.6), on[1] + sz * (NOSE_OFF + 2.6)))
-            if (k * 3 + side) % 8 == 0:
-                continue
-            ax, az = ux * 0.3 + sx * 0.95, uz * 0.3 + sz * 0.95
-            cars.append([round(on[0] + sx * NOSE_OFF, 2), round(on[1] + sz * NOSE_OFF, 2), yaw_along(ax, az), (k * 7 + side) % 10])
-        strips.append({"k": "setts", "p": [round(c, 2) for q in near + far[::-1] for c in q], "tone": BAY_TONE, TAG: 1})
+    for row, (name, (x0, z0), (x1, z1), sides, how, kerb) in enumerate(STREETS):
+        nose = how == "nose"
+        n = int(math.hypot(x1 - x0, z1 - z0) // (NOSE_STEP if nose else ALONG_STEP))
+        for side in sides:
+            near, far = [], []
+            for k in range(n + 1):
+                _gap, on, (ux, uz) = _nearest(out, name, (x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n))
+                if ux * (x1 - x0) + uz * (z1 - z0) < 0:
+                    ux, uz = -ux, -uz
+                sx, sz = -uz * side, ux * side
+                near.append((on[0] + sx * kerb, on[1] + sz * kerb))
+                far.append((on[0] + sx * (kerb + NOSE_OFF + 2.6), on[1] + sz * (kerb + NOSE_OFF + 2.6)))
+                if (k * 3 + side + row) % (8 if nose else 5) == 0:
+                    continue
+                off = kerb + (NOSE_OFF if nose else ALONG_OFF)
+                ax, az = (ux * 0.3 + sx * 0.95, uz * 0.3 + sz * 0.95) if nose else (-ux * side, -uz * side)
+                cars.append([round(on[0] + sx * off, 2), round(on[1] + sz * off, 2), yaw_along(ax, az), (k * 7 + side + row) % 10])
+            if nose:
+                strips.append({"k": "setts", "p": [round(c, 2) for q in near + far[::-1] for c in q], "tone": BAY_TONE, TAG: 1})
+    strips.append({"k": "setts", "p": [c for q in YARD_PAVING for c in q], "tone": YARD_TONE, TAG: 1})
+    cars += [[x, z, yaw_along(dx, dz), (k * 3 + 1) % 10] for k, (x, z, dx, dz) in enumerate(YARDS)]
     return cars, strips
 
 
@@ -187,7 +215,7 @@ def check(out):
         return None
     if out.get(STAMP) != VERSION:
         return "the map lacks the pass (stamp)"
-    if sum(1 for s in out["surfaces"] if s.get(TAG) == 1) != 2 or sum(1 for s in out["lines"] if s.get(TAG) == 1) != len(HEDGE_BEDS):
+    if sum(1 for s in out["surfaces"] if s.get(TAG) == 1) != STRIPS or sum(1 for s in out["lines"] if s.get(TAG) == 1) != len(HEDGE_BEDS):
         return "a strip or a hedge is missing or doubled"
     parked = [r for r in _rows(out["parked"], 4) if _here(r[0], r[1])]
     mine = {_key(r) for r in out.get(CARS_KEY, [])}

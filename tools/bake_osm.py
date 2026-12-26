@@ -699,6 +699,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
     import florian_ground
     print(florian_ground.apply(out))
+    # Zacheta and Plac Grzybowski (squares plan F6 and E7, 2026-12-26): parked rows, courts, sand walks, hedges.
+    import zacheta_ground
+    print(zacheta_ground.apply(out))
     # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
     import hala_mirowska_ground
     print(hala_mirowska_ground.apply(out))
@@ -722,6 +725,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
     import plac_zamkowy_ground
     print(plac_zamkowy_ground.apply(out))
+    # The Old Town's lanes and yards and Podwale (F 2026-12-26): setts, Kanonia's grid, gardens, trees, parked cars.
+    import stare_miasto_ground
+    print(stare_miasto_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []

@@ -1,4 +1,5 @@
-- The car park before Teatr Wielki is full again, and cars stand nose-in along Moliera.
-- Pale slabs and Copernicus's round plaza with its orbits on Krakowskie Przedmieście.
-- Parked cars line Nowogrodzka, Poznańska, Żurawia and Wspólna.
-- By Stadion Narodowy there is a go-kart track, and the promenade is asphalt.
+- The car park before Teatr Wielki is full again, and cars stand along Moliera, Trębacka, Fredry and Niecała.
+- Krakowskie Przedmieście by Copernicus has its pale slabs and the round plaza with the planets' orbits.
+- Streets that were empty have their parked cars: Nowogrodzka, Poznańska, Żurawia, Wspólna, and the streets round Zachęta and Plac Grzybowski.
+- The Old Town's lanes and yards have their own paving, trees and cars.
+- By Stadion Narodowy there are woods by the river and a go-kart track, and the promenade is asphalt.

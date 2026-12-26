@@ -10920,8 +10920,7 @@ const STAIR_RISER := 0.16
 ## Treads at least this deep (a short steep flight gets taller risers, not paper-thin treads).
 const STAIR_MIN_TREAD := 0.26
 const STAIR_SAMPLE := 0.25
-const STAIR_WIDE := 5.0   ## half-width from which a flight is a monumental one: striped treads, end blocks
-const STAIR_WIDE_DROP := 0.25   ## and it shows from a lower drop: the ground's highest point across it hides some
+const STAIR_GRAND_DROP := 0.25   ## a grand flight shows from a lower drop: the highest ground across it hides some
 const STAIR_CHEEK_W := 0.28
 const STAIR_CHEEK_UP := 0.16
 const STAIR_TONE := {"stone": "#c6c0b4", "concrete": "#b7b3aa", "sett": "#a29b91", "metal": "#767b81",
@@ -11045,7 +11044,8 @@ func _stair_end_lift(s: Dictionary, at: Vector2, other: Vector2) -> float:
 	return best
 
 
-## One flight as stone steps; false when it drops too little to show (it stays a painted strip).
+## One flight as stone steps; false when it drops too little to show (it stays a painted strip). A grand flight (`bare`,
+## the Palace's: tools/pkin_ground.py) has striped treads and a solid stone block at each corner.
 func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 	var lengths := PackedFloat32Array([0.0])
 	for i in poly.size() - 1:
@@ -11056,6 +11056,7 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 	var lift0 := _stair_end_lift(s, poly[0], poly[poly.size() - 1])
 	var lift1 := _stair_end_lift(s, poly[poly.size() - 1], poly[0])
 	var hw := clampf(float(s.get("w", 2.4)), 1.0, 30.0) * 0.5
+	var grand := int(s.get("bare", 0)) == 1
 	# The profile: the drawn ground under the line (its highest point across the flight, so no
 	# tread sinks into a side slope), plus a deck end's lift blended along it.
 	var n_samp := maxi(2, ceili(total / STAIR_SAMPLE) + 1)
@@ -11075,7 +11076,7 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 		var side := Vector2(-dir.y, dir.x) * hw
 		var g := maxf(terrain_height(p.x, p.y), maxf(terrain_height(p.x + side.x, p.y + side.y),
 				terrain_height(p.x - side.x, p.y - side.y)))
-		if hw >= STAIR_WIDE:   # the ground between the middle and an edge can stand over all three
+		if grand:   # the ground between the middle and an edge can stand over all three
 			for m in range(ceili(-hw), ceili(hw)):
 				var q := p + side * (float(m) / hw)
 				g = maxf(g, terrain_height(q.x, q.y))
@@ -11086,7 +11087,7 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 		prof.append(g + lift0 * (1.0 - t) + lift1 * t)
 	var low_first := prof[0] <= prof[n_samp - 1]
 	var drop := absf(prof[n_samp - 1] - prof[0])
-	if drop < (STAIR_MIN_DROP if hw < STAIR_WIDE else STAIR_WIDE_DROP):
+	if drop < (STAIR_GRAND_DROP if grand else STAIR_MIN_DROP):
 		return false
 	# Monotone from the foot up (a hump in the ground is the flight's own climb), then cut into
 	# risers of drop / n: each sample's tread is the level at or over its ground.
@@ -11118,13 +11119,13 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 		var b := at[k + 1]
 		var side := Vector2(-dirs[k].y, dirs[k].x) * hw
 		var shade := tone if (lv % 2 == 0) else tone.darkened(0.035)
-		# A flight wider than a street's reads as a plain slab from above: its treads carry the lines of the real
+		# A grand flight reads as a plain slab from above: its treads carry the lines of the real
 		# steps, which the coarse ones stand for, in two runs with a landing between.
-		var cuts := 1 if hw < STAIR_WIDE else maxi(1, roundi(a.distance_to(b) / 0.42))
+		var cuts := maxi(1, roundi(a.distance_to(b) / 0.42)) if grand else 1
 		for c in cuts:
 			var a1 := a.lerp(b, float(c) / cuts)
 			var b1 := a.lerp(b, float(c + 1) / cuts)
-			if hw >= STAIR_WIDE:
+			if grand:
 				var along := at[0].distance_to((a1 + b1) * 0.5) / total
 				shade = tone if absf(along - 0.5) < 0.09 or roundi(along * total / 0.42) % 2 == 0 else riser_col
 			_quad(st, Vector3(a1.x + side.x, y, a1.y + side.y), Vector3(b1.x + side.x, y, b1.y + side.y),
@@ -11151,7 +11152,7 @@ func _stair_flight(st, s: Dictionary, poly: PackedVector2Array) -> bool:
 	var line := _stair_simplify(nosing, 0.1)
 	for sgn in [1.0, -1.0]:
 		_stair_cheek(st, line, hw * sgn, sgn)
-		if hw >= STAIR_WIDE:
+		if grand:
 			_stair_block(st, at[0], dirs[0], (hw + 0.45) * sgn, line[0].y)
 			_stair_block(st, at[n_samp - 1], dirs[n_samp - 2], (hw + 0.45) * sgn, line[line.size() - 1].y)
 	var hr := int(s.get("hr", 0))
@@ -11205,7 +11206,7 @@ static func _stair_off(line: PackedVector3Array, i: int, off: float) -> Vector3:
 	return Vector3(-dir.y * off, 0.0, dir.x * off)
 
 
-## The pale stone block that ends each side of a wide flight, `off` metres beside point `p` of its line.
+## The pale stone block that ends each side of a grand flight, `off` metres beside point `p` of its line; the car stops at it.
 func _stair_block(st, p: Vector2, dir: Vector2, off: float, top: float) -> void:
 	var u := dir * 0.6
 	var v := Vector2(-dir.y, dir.x)
@@ -11222,6 +11223,8 @@ func _stair_block(st, p: Vector2, dir: Vector2, off: float, top: float) -> void:
 		var out := ((a + b) * 0.5 - c).normalized()
 		_quad(st, Vector3(a.x, foot, a.y), Vector3(b.x, foot, b.y), Vector3(b.x, y, b.y), Vector3(a.x, y, a.y),
 				Vector3(out.x, 0.0, out.y), STAIR_CHEEK)
+		_solid(&"struct_wall", [Vector3(a.x, foot, a.y), Vector3(b.x, foot, b.y), Vector3(b.x, y, b.y),
+				Vector3(a.x, foot, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, a.y)], {"same": true, "h": 0.6})
 
 
 func _stair_cheek(st, line: PackedVector3Array, off: float, sgn: float) -> void:

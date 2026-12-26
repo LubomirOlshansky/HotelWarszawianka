@@ -211,14 +211,16 @@ from check_furniture import verify_map as verify_furniture_map
 # back at the stops (snap_props.py in_lane took the ground past a street's end for its lane) (markings 18952 -> 19044).
 # Round the Palace of Culture (2026-12-25, tools/pkin_ground.py): 126 parked cars, 22 garden trees; three building
 # sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
-# Squares batch 3 (2026-12-26), each place's own numbers on top of parked 26004, surfaces 1745:
-# - Plac Teatralny (tools/teatralny_ground.py): 116 parked cars (+464 values), 2 strips of setts;
-# - Krakowskie Przedmieście by Copernicus (tools/krakowskie_ground.py): 23 parked cars (+92), 17 surfaces;
-# - behind Aleje, Centralna to Marszałkowska (tools/aleje_ground.py): 279 parked cars (+1116);
-# - the fountains round the Palace (tools/pkin_ground.py v3): 10 pavings in, 3 fountains that aren't there out (+7);
-# - Stadion Narodowy (tools/narodowy_ground.py): 17 trees (trees3d +102, trees3d_crown +17), 178 surfaces.
-EXPECTED = {"trees3d": 317580, "pois": 7552, "trees3d_crown": 52930, "parked": 27676,
-            "surfaces": 1949, "markings": 19044, "symbols": 3840, "lamps": 11596,
+# Squares batch 3 (2026-12-27), on top of trees3d 317478, trees3d_crown 52913, parked 26004, surfaces 1745:
+# - the fountains round the Palace (tools/pkin_ground.py v3), 10 pavings in, 3 fountains that aren't there out: trees3d +0, crowns +0, parked +0, surfaces +7;
+# - Plac Teatralny (tools/teatralny_ground.py): trees3d +0, crowns +0, parked +1000, surfaces +7;
+# - Krakowskie Przedmieście by Copernicus (tools/krakowskie_ground.py): trees3d +120, crowns +20, parked +376, surfaces +22;
+# - behind Aleje, Centralna to Marszałkowska (tools/aleje_ground.py): trees3d +0, crowns +0, parked +1116, surfaces +0;
+# - Stadion Narodowy and Most Poniatowskiego (tools/narodowy_ground.py): trees3d +4098, crowns +683, parked +244, surfaces +178;
+# - the Old Town and Podwale (tools/stare_miasto_ground.py): trees3d +144, crowns +24, parked +332, surfaces +90;
+# - Zachęta, Plac Małachowskiego, Plac Grzybowski (tools/zacheta_ground.py): trees3d +0, crowns +0, parked +1336, surfaces +8.
+EXPECTED = {"trees3d": 321840, "pois": 7552, "trees3d_crown": 53640, "parked": 30408,
+            "surfaces": 2057, "markings": 19044, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -383,6 +385,7 @@ def main() -> int:
     report("FAIL" if rondo else "OK", "rondo radoslawa", rondo or "tree belts, parked cars, the garage drive and the plaza in place")
     powstancow_check(data, report)
     florian_check(data, report)
+    zacheta_check(data, report)
     hala_mirowska_check(data, report)
     teatralny_check(data, report)
     ujazdowski_check(data, report)
@@ -394,6 +397,7 @@ def main() -> int:
     polin_check(data, report)
     pkin_check(data, report)
     plac_zamkowy_check(data, report)
+    stare_miasto_check(data, report)
     square = mdm_square_ground.check(data)
     report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
     square = krzyzy_ground.check(data)
@@ -746,6 +750,12 @@ def narodowy_check(data, report):
     import narodowy_ground
     problem = narodowy_ground.check(data) or narodowy_ground.ao_check(os.path.join(MAP, "ao.bin"))
     report("FAIL" if problem else "OK", "narodowy ground", problem or "kart track, lawns, trees and promenade in place")
+def stare_miasto_check(data, report):
+    """The Old Town's lanes and yards and Podwale (tools/stare_miasto_ground.py): applied once, its layout holds."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stare_miasto_ground
+    problem = stare_miasto_ground.check(data)
+    report("FAIL" if problem else "OK", "stare miasto ground", problem or "setts, yards, trees and parked cars in place")
 
 
 def zbawiciela_check(data, report):
@@ -778,6 +788,12 @@ def teatralny_check(data, report):
     import teatralny_ground
     problem = teatralny_ground.check(data)
     report("FAIL" if problem else "OK", "plac teatralny", problem or "parked cars, strips and hedges in place")
+def zacheta_check(data, report):
+    """Zacheta's and Plac Grzybowski's ground (tools/zacheta_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import zacheta_ground
+    problem = zacheta_ground.check(data)
+    report("FAIL" if problem else "OK", "zacheta and plac grzybowski", problem or "parked cars, courts, walks and hedges in place")
 
 
 def florian_check(data, report):
