@@ -10,12 +10,16 @@ extends "res://scripts/activity.gd"
 ## car is away, and past the back's eight places the boars stand on one another: the pile is the score. Then the result
 ## with AGAIN, as often as the player likes.
 ##
+## Between the groups stand jokes with people in them (boar_gags.gd). Too hard a turn throws a few boars off (`_tumble_out`);
+## they run after the trailer and are caught again once it is slow, so nobody has to drive back for them.
+##
 ## It owns the rules: the clock, what is caught, when the horn may sound, the pay and the record, `wallet.keep.boar_rush`:
 ## {"n": the most in one try, "s": the quickest full trailer or 0, "runs"}. With the trailer on every car
 ## drives alike (TOW_TOP), so no garage buys a record. However it ends, the car stands without it where it was hooked on.
 
 const DialogueTable := preload("res://scripts/dialogue.gd")
 const Models := preload("res://scripts/models.gd")
+const Gags := preload("res://scripts/boar_gags.gd")
 const Trailer := preload("res://scripts/boar_trailer.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
@@ -45,8 +49,23 @@ const GOLD := Color("#ffd23f")
 const BOAR := Color("#c9a26b")
 const DARK := Color("#2b1d12")
 
+## A joke between the groups is heard this near (m), OLÉ! is written up only when it is well in sight, and rests so long (s).
+const GAG_M := 34.0
+const OLE_M := 20.0
+const OLE_REST := 9.0
 ## The most any car drives with the trailer (m/s).
 const TOW_TOP := 18.0
+## A turn harder than this (m/s² sideways, evened out over HARD_S) for TIP_S throws a boar off, then another every NEXT_S, at
+## most SPILL in one turn. The next can only begin SPILL_REST after the last one fell and once it was below EASY (F 2026-12-26: "turn hard and a few tumble out").
+const HARD := 12.0
+const EASY := 8.0
+const HARD_S := 0.12
+const TIP_S := 0.25
+const NEXT_S := 0.22
+const SPILL := 3
+const SPILL_REST := 1.6
+## The words come so long after the first one (s), when it no longer tumbles right under them.
+const SPILL_WORDS := 1.1
 ## A boar this near (m) leaps, on the car's level (m) and with no wall between.
 const CATCH := 6.0
 const LEVEL := 2.5
@@ -89,7 +108,17 @@ var _traffic: Node3D
 var _police: Node
 var _place_car: Callable
 var _trailer: Trailer
+var _gags: Gags
+## Seconds until OLÉ! may stand on the screen again.
+var _ole := 0.0
 var _was := {}
+## The push to the side now (m/s², above 0: to the trailer's right), how long it has been hard, how many it has cost.
+var _push := 0.0
+var _tip := 0.0
+var _spilt := 0
+var _spill_rest := 0.0
+var _words_in := 0.0
+var _vel_was := Vector3.ZERO
 var _horn := 0.0
 var _landed: Array[float] = []
 var _banner_t := 0.0
@@ -288,6 +317,11 @@ func _begin() -> void:
 		herd.name = "BoarHerd"
 		_beacon.get_parent().add_child(herd)
 		herd.setup(_place["groups"], Trailer.seats(), map.ground_height, map.drive_height)
+		_gags = Gags.new()
+		_gags.name = "BoarGags"
+		_beacon.get_parent().add_child(_gags)
+		_gags.setup(_place["groups"], map.ground_height)
+		_gags.happened.connect(_on_gag)
 		herd.landed.connect(_on_landed)
 		herd.smashed.connect(func(at: Vector3) -> void:
 			Access.buzz(60, 0.7)
@@ -319,12 +353,19 @@ func _set_up() -> void:
 	left = seconds
 	_horn = 0.0
 	_landed.clear()
+	_push = 0.0
+	_tip = 0.0
+	_spilt = 0
+	_spill_rest = 0.0
+	_words_in = 0.0
+	_vel_was = Vector3.ZERO
 	_banner_t = 0.0
 	_bot_way = 0
 	hud.hide_banner()
 	hud.consume_nitro_taps()
 	_put_car()
 	herd.visible = true
+	_gags.visible = true
 	herd.reset()
 	_aim()
 	_show_status()
@@ -354,6 +395,8 @@ func _tick(dt: float) -> void:
 		return
 	_trailer.tick(dt, car, car.vel, map.drive_height)
 	herd.tick(dt, _trailer.global_transform, car.vel)
+	_ole -= dt
+	_gags.tick(dt, herd.clock(), herd.performing(), [car.global_position, _trailer.global_position], car.vel)
 	_music(dt)
 	_horn = maxf(_horn - dt, 0.0)
 	if _banner_t > 0.0:
@@ -378,6 +421,7 @@ func _run_tick(dt: float) -> void:
 			left -= dt
 			hud.tick_clock(left)
 			_catch()
+			_tumble_out(dt)
 			herd.crash(car.global_position, car.vel)
 			herd.crash(_trailer.global_position, car.vel)
 			herd.refill(dt, car.global_position)
@@ -465,6 +509,40 @@ func _music(_dt: float) -> void:
 			_sfx.play_at("thump_soft", b.at + Vector3.UP, 2.0)
 
 
+## Too hard a turn: the topmost ones on the outer side go over the edge, if there is room for them there.
+func _tumble_out(dt: float) -> void:
+	var right := _trailer.global_basis.orthonormalized().x
+	# What rides along is thrown the other way.
+	var now: float = -(car.vel - _vel_was).dot(right) / maxf(dt, 0.001)
+	_vel_was = car.vel
+	_push = lerpf(_push, clampf(now, -40.0, 40.0), 1.0 - exp(-dt / HARD_S))
+	_spill_rest -= dt
+	if _words_in > 0.0:
+		_words_in -= dt
+		if _words_in <= 0.0:
+			_shout(_pick("overboard"))
+	if absf(_push) < EASY and _spill_rest <= 0.0:
+		_tip = 0.0
+		_spilt = 0
+	if absf(_push) < HARD or _spilt >= SPILL:
+		return
+	_tip += dt
+	if _tip < TIP_S + NEXT_S * _spilt:
+		return
+	var way := signf(_push)
+	var from := _trailer.global_position + Vector3.UP * 1.3
+	if not bool(clear.call(from, from + right * way * 4.0 + car.vel * 0.4)) or not herd.spill(way, car.vel):
+		return
+	_spilt += 1
+	_spill_rest = SPILL_REST
+	if _spilt == 1:
+		_words_in = SPILL_WORDS
+	if _sfx != null:
+		_sfx.play_at("boar_squeal", _trailer.global_position, 3.0)
+	Access.buzz(60, 0.6)
+	_log("overboard: %d left aboard, push %.1f" % [herd.aboard(), _push])
+
+
 func _on_landed(count: int, kind: int) -> void:
 	_trailer.bump(BUMP[kind])
 	if car.has_method("squat"):
@@ -483,6 +561,18 @@ func _on_landed(count: int, kind: int) -> void:
 		var w := boars_words(count)
 		_shout(Lang.pick(w[0], w[1]))
 	_log("aboard: %d, %.1f s left" % [count, left])
+
+
+## A joke between the groups comes to its point: heard near by, and the bull's is on the screen now and then.
+func _on_gag(what: String, at: Vector3) -> void:
+	var off := at.distance_to(car.global_position)
+	if off > GAG_M or not stage in [Stage.READY, Stage.GO]:
+		return
+	if _sfx != null:
+		_sfx.play_at({"ole": "crowd_cheer", "flash": "phone_shutter", "flip": "boar_squeal"}[what], at)
+	if what == "ole" and off < OLE_M and _ole <= 0.0 and _banner_t <= 0.0:
+		_ole = OLE_REST
+		_shout(_pick("ole"))
 
 
 func _shout(text: String) -> void:
@@ -591,6 +681,7 @@ func _ended() -> void:
 	stage = Stage.NONE
 	remove_from_group(GROUP)
 	herd.visible = false
+	_gags.visible = false
 	hud.hide_banner()
 	hud.set_horn(false, 1.0, false)
 	hud.capture_nitro_taps = false

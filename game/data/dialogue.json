@@ -10290,6 +10290,8 @@
     ["KLAKSON! Usłyszą", "HORN! They will hear you", {"only": "hint_horn"}],
     ["Podjedź blisko", "Drive up close", {"only": "hint_near"}],
     ["DROP!", "DROP!", {"only": "drop"}],
+    ["OLÉ!", "OLÉ!", {"only": "ole"}],
+    ["DZIK ZA BURTĄ!", "BOAR OVERBOARD!", {"only": "overboard"}],
     ["%d NARAZ!", "%d AT ONCE!", {"only": "at_once"}],
     ["KONIEC CZASU", "TIME IS UP", {"only": "time"}],
     ["KOMPLET!", "FULL HOUSE!", {"only": "full"}],

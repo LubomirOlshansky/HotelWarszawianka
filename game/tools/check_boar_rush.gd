@@ -15,6 +15,11 @@ extends SceneTree
 ##     button asks, nothing of them during a run or over another quest.
 ##  R9 the trailer: it hangs on the hitch in every bend, folds no further than FOLD, backing up straightens it, a car put
 ##     elsewhere has it straight behind; it goes round a lamp and never holds the car; every car drives alike with it.
+##  R10 the jokes between the groups: not marked on the map, their boars can be caught, the people get out of the car's way
+##     from any side and are there again with their boar on AGAIN; the four fit the boxes there are; nothing left after.
+##  R11 a hard turn throws off a few, the topmost first, and frees their seats; a soft one and a short jerk nobody; they run
+##     after the trailer on its own way and are aboard again once it is slow; who can't keep up sulks, is not on the map, and
+##     still hears the horn; none falls where a wall is.
 ##   godot --headless --path game --script res://tools/check_boar_rush.gd -- --nosave
 const RealCar := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -24,6 +29,7 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
+const Gags := preload("res://scripts/boar_gags.gd")
 const Trailer := preload("res://scripts/boar_trailer.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
 
@@ -94,6 +100,8 @@ func _run() -> void:
 	_tower()
 	_money()
 	_street()
+	_jokes()
+	_overboard()
 	_towing()
 	await _round_a_lamp()
 	_world.free()
@@ -478,6 +486,118 @@ func _mark_name() -> String:
 # --- the trailer -----------------------------------------------------------------------------------
 
 ## How far the coupling is from the hitch behind the car (m, seen from above), and how far it is folded (radians).
+## R10. The cars of the check drive on open ground, 18 m/s, from every side and at every moment of the joke.
+func _jokes() -> void:
+	_start()
+	_go()
+	var all: Array = _q._place["groups"]
+	var jokes: Array[String] = []
+	for i in all.size():
+		if (all[i] as Dictionary).has("gag"):
+			jokes.append(str(all[i]["id"]))
+			_ok(str(all[i]["gag"]) in Gags.TRICKS and str(all[i]["boars"][0]["trick"]) == str(all[i]["gag"]), "R10 %s: people and boar tell two jokes" % all[i]["id"])
+			_ok(not _q.herd.groups_left().any(func(g: Array) -> bool: return g[1] == i), "R10 %s is marked on the map" % all[i]["id"])
+	_ok(jokes.size() == _q._gags.gags.size() and not jokes.is_empty(), "R10 %d jokes in the data, %d with people" % [jokes.size(), _q._gags.gags.size()])
+	var gags: Gags = _q._gags
+	var here := _q.herd.performing()
+	for g in gags.gags:
+		for turn in 8:
+			for beat in 5:
+				var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 8.0)
+				var clock := 20.0 + beat * 1.37 + turn * 0.31
+				gags.tick(DT, clock, here, [FAR])
+				g.aside.fill(Vector3.ZERO)
+				gags.tick(DT, clock, here, [g.at + Vector3(0, 0, 60)])
+				var at := g.feet[0] - dir * 30.0
+				for i in 80:
+					at += dir * 18.0 * DT
+					clock += DT
+					gags.tick(DT, clock, here, [at], dir * 18.0)
+					_ok(gags._n > 0 and gags._n < Gags.MOST, "R10 %s: %d boxes" % [g.trick, gags._n])
+					for f in g.feet:
+						if f.is_finite():
+							var off := (f - at) * Vector3(1, 0, 1)
+							_ok(absf(off.dot(dir)) > 2.3 or absf(off.dot(dir.cross(Vector3.UP))) > 1.3, "R10 %s, from side %d, beat %d: the car drives over somebody" % [g.trick, turn, beat])
+	for id in jokes:
+		_car.global_position = _q.herd.boars[_group(id)[0]].at
+		_tick(1.5)
+		_ok(_aboard(id) == 1, "R10 the boar of %s can't be caught" % id)
+	for g in gags.gags:
+		_ok(g.gone > 0.0, "R10 %s goes on without its boar" % g.trick)
+	_hud.abort_pressed.emit()
+	_ok(not gags.visible, "R10 the people stay after the end")
+	_tick(1.0)
+	_start()
+	_go()
+	for g in gags.gags:
+		_ok(g.gone == 0.0, "R10 %s has no boar on the next try" % g.trick)
+	_hud.abort_pressed.emit()
+	_tick(1.0)
+
+
+## R11. The car goes round at `v` m/s with `push` m/s² to the side for `s` seconds.
+func _turn(v: float, push: float, s: float) -> void:
+	var t := 0.0
+	while t < s:
+		_car.rotate_y(push / v * DT)
+		_car.vel = -_car.global_basis.z * v
+		_car.global_position += _car.vel * DT
+		_tick()
+		t += DT
+
+
+func _loaded(id: String) -> int:
+	_start()
+	_go()
+	_car.global_position = _q.herd.boars[_group(id)[0]].at
+	_car.vel = Vector3.ZERO
+	_tick(2.0)
+	_car.global_position = FAR
+	_tick(0.5)
+	return _q.herd.aboard()
+
+
+func _in(state: int) -> int:
+	return _q.herd.boars.filter(func(b: Herd.Boar) -> bool: return b.state == state).size()
+
+
+func _overboard() -> void:
+	var had := _loaded("rave")
+	_ok(had >= 3, "R11 only %d aboard to begin with" % had)
+	_turn(12.0, 9.0, 3.0)
+	_turn(12.0, 0.0, 1.0)
+	_turn(12.0, 15.0, 0.2)
+	_turn(12.0, 0.0, 1.0)
+	_ok(_q.herd.aboard() == had, "R11 a soft turn or a jerk throws off %d" % (had - _q.herd.aboard()))
+	_open_air = false
+	_turn(12.0, 15.0, 1.5)
+	_ok(_q.herd.aboard() == had, "R11 somebody falls into a wall")
+	_open_air = true
+	_turn(12.0, 0.0, 2.0)
+	_turn(14.0, 15.0, 1.4)
+	var off := had - _q.herd.aboard()
+	_ok(off >= 1 and off <= BoarRush.SPILL and _in(Herd.State.FALL) == off, "R11 a hard turn throws off %d, %d fall" % [off, _in(Herd.State.FALL)])
+	_ok(_q.herd._taken.count(true) == _q.herd.aboard(), "R11 a seat stays taken")
+	_turn(17.0, 0.0, 2.0)
+	_ok(_in(Herd.State.CHASE) == off, "R11 they don't run after it")
+	for b in _q.herd.boars:
+		if b.state == Herd.State.CHASE:
+			_ok(_q.herd._way.any(func(p: Vector3) -> bool: return (p - b.at).length() < 6.0), "R11 one runs its own way")
+	_turn(3.0, 0.0, 5.0)
+	_ok(_q.herd.aboard() == had, "R11 slow again, %d of %d are back" % [_q.herd.aboard(), had])
+	_turn(14.0, 15.0, 1.4)
+	off = had - _q.herd.aboard()
+	_turn(18.0, 0.0, Herd.FALL_S + Herd.CHASE_S + 1.0)
+	var sulking := _q.herd.boars.filter(func(b: Herd.Boar) -> bool: return b.sulks)
+	_ok(off > 0 and sulking.size() == off, "R11 %d fell, %d gave up" % [off, sulking.size()])
+	if not sulking.is_empty():
+		_ok(not _q.herd.groups_left().any(func(g: Array) -> bool: return (g[0] as Vector3).distance_to(sulking[0].at) < 5.0), "R11 one that gave up is on the map")
+		_ok(_q.herd.hearing(sulking[0].at, 3.0) > 0, "R11 one that gave up is deaf")
+	_hud.abort_pressed.emit()
+	_car.vel = Vector3.ZERO
+	_tick(1.0)
+
+
 func _hang(t: Trailer, car: Node3D) -> Vector2:
 	var nose := t.global_transform * Vector3(0, 0, Trailer.NOSE)
 	var hook := car.global_transform * Vector3(0, 0, Trailer.TAIL + Trailer.GAP)
