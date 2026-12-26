@@ -3736,21 +3736,6 @@ func _bulwar_point(u: float, v: float, y: float) -> Vector3:
 	return Vector3(p.x, y, p.y)
 
 
-## An inclined facade panel with the facade UVs the glazing shader uses for glass and warm rooms.
-func _bulwar_pane(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y0: float, y1: float, out: Vector2, col: Color) -> void:
-	var p0 := Vector3(a.x, y0, a.y)
-	var p1 := Vector3(b.x, y0, b.y)
-	var p2 := Vector3(c.x, y1, c.y)
-	var p3 := Vector3(d.x, y1, d.y)
-	var n := (p1 - p0).cross(p3 - p0).normalized()
-	if Vector2(n.x, n.z).dot(out) < 0.0:
-		n = -n
-	var width := a.distance_to(b)
-	var h0 := y0 - _g
-	var h1 := y1 - _g
-	_quad(p0, p1, p2, p3, n, col, Vector2(0.0, h0), Vector2(width, h0), Vector2(width, h1), Vector2(0.0, h1), h1)
-
-
 ## Draw the raked glazing behind the fins. The inland face has a recessed service bay.
 func _bulwar_paw_shell(house: Vector2, hv: float, base: float, top: float, wood: Color, index: int) -> void:
 	var eave := top - 0.52
@@ -3763,17 +3748,17 @@ func _bulwar_paw_shell(house: Vector2, hv: float, base: float, top: float, wood:
 		if k == 1:
 			continue
 		var j := (k + 1) % bottom.size()
-		_bulwar_pane(bottom[k], bottom[j], upper[j], upper[k], base, eave, _out(bottom, bottom[k], bottom[j]), BULWAR_GLASS)
+		kit_raked_pane(bottom[k], bottom[j], upper[j], upper[k], base, eave, _out(bottom, bottom[k], bottom[j]), BULWAR_GLASS)
 	for door_side: float in [-1.0, 1.0]:
 		var corner := 1 if door_side < 0.0 else 2
 		var u := mid + door_side * 1.55
 		var a := _w(u, -pane_v)
 		var b := _w(u, -pane_v + BULWAR_LEAN)
 		_mode = M_PAVILION + 0.75
-		_bulwar_pane(bottom[corner], a, b, upper[corner], base, eave, -_b, BULWAR_GLASS.darkened(0.12))
+		kit_raked_pane(bottom[corner], a, b, upper[corner], base, eave, -_b, BULWAR_GLASS.darkened(0.12))
 		_mode = M_STONE
-		_bulwar_pane(a, a + _b * 0.74, b + _b * 0.74, b, base, eave, -_a * door_side, BULWAR_ROOF)
-	_bulwar_pane(_w(mid - 1.55, -pane_v + 0.74), _w(mid + 1.55, -pane_v + 0.74),
+		kit_raked_pane(a, a + _b * 0.74, b + _b * 0.74, b, base, eave, -_a * door_side, BULWAR_ROOF)
+	kit_raked_pane(_w(mid - 1.55, -pane_v + 0.74), _w(mid + 1.55, -pane_v + 0.74),
 			_w(mid + 1.55, -pane_v + BULWAR_LEAN + 0.74), _w(mid - 1.55, -pane_v + BULWAR_LEAN + 0.74),
 			base, eave, -_b, BULWAR_ROOF.darkened(0.33))
 	## The round of chamfers leaves the long screens a clear run. Each pair leans together,
@@ -4357,7 +4342,7 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 				var y0 := lerpf(ha, hb, float(j) / m)
 				var y1 := lerpf(ha, hb, float(j + 1) / m)
 				for tp in _schodki_meet(_schodki_strip(f, s0, s1), cp):
-					_cap_piece(tp, y0, SCHODKI_CUT)
+					_cap_piece(tp, y0, SCHODKI_CUT, LAMPLIT)
 				var line := PackedVector2Array([a + d * s1 + side * float(f["lo"]), a + d * s1 + side * float(f["hi"])])
 				for h: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, cp):
 					if h.size() >= 2:
@@ -4374,9 +4359,9 @@ func _schodki_row(piece: PackedVector2Array, f: Dictionary, top: float, s_front:
 	var g := minf(_ground_under(piece), map.terrain_height(c.x, c.y))
 	_schodki_slab(piece, minf(top - 0.5, g - 0.05), top, SCHODKI_RISER, Color(0, 0, 0, 0))
 	for q in _schodki_meet(piece, _schodki_strip(f, s_front - 0.14, s_front + 2.0)):
-		_cap_piece(q, top, SCHODKI_NOSE)
+		_cap_piece(q, top, SCHODKI_NOSE, LAMPLIT)
 	for q in _schodki_meet(piece, _schodki_strip(f, s_front - 40.0, s_front - 0.14)):
-		_cap_piece(q, top, SCHODKI_SEAT)
+		_cap_piece(q, top, SCHODKI_SEAT, LAMPLIT)
 
 
 ## A timber seat board, 0.45 m deep and 0.06 m thick, along 6-8 m of the tread's front.
@@ -5909,7 +5894,7 @@ func _pw_landing(sk: Dictionary) -> void:
 			var strip := PackedVector2Array([PW_O + across * s0 - dir * 400.0, PW_O + across * s0 + dir * 400.0,
 					PW_O + across * s1 + dir * 400.0, PW_O + across * s1 - dir * 400.0])
 			for piece in _schodki_meet(strip, ring):
-				_cap_piece(piece, top, PW_PAVE[int(bd[2])])
+				_cap_piece(piece, top, PW_PAVE[int(bd[2])], LAMPLIT)
 		p += PW_BAND_PERIOD
 	# The drop to the plaza: the ring's edge whose outside is the plaza's floor, well under the landing.
 	for i in ring.size():

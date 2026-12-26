@@ -94,13 +94,13 @@ func _build_bulwar_kopernik(_site: Dictionary) -> void:
 		rings[key] = r
 		match key:
 			"crest", "head":
-				_cap_piece(r, BK_HIGH + 0.03, BK_FLOOR)
+				_cap_piece(r, BK_HIGH + 0.03, BK_FLOOR, LAMPLIT)
 			"top", "apron":
-				_cap_piece(r, BK_TOP + 0.04, BK_FLOOR)
+				_cap_piece(r, BK_TOP + 0.04, BK_FLOOR, LAMPLIT)
 			"quay":
-				_cap_piece(r, BK_QUAY + 0.05, BK_FACE)
+				_cap_piece(r, BK_QUAY + 0.05, BK_FACE, LAMPLIT)
 			"walk":
-				_cap_piece(r, BK_WALK + 0.05, BK_FLOOR.darkened(0.06))
+				_cap_piece(r, BK_WALK + 0.05, BK_FLOOR.darkened(0.06), LAMPLIT)
 			"stone", "stone_w":
 				_bkop_setts(_bkop_pt(r[0], BK_QUAY), _bkop_pt(r[1], BK_QUAY),
 						_bkop_pt(r[2], BK_WALK), _bkop_pt(r[3], BK_WALK), 5)
@@ -143,9 +143,9 @@ func _bkop_steps(r: PackedVector2Array, sk: Dictionary) -> void:
 			var v := float(k + 1) / bays
 			var col := BK_FLOOR.darkened(0.1 * _hash01(k, i) + (0.0 if seat else 0.12))
 			_quad(_bkop_pt(p.lerp(q, u), y), _bkop_pt(p.lerp(q, v), y), _bkop_pt(edge.lerp(end, v), y),
-					_bkop_pt(edge.lerp(end, u), y), Vector3.UP, col)
+					_bkop_pt(edge.lerp(end, u), y), Vector3.UP, col, LAMPLIT, LAMPLIT, LAMPLIT, LAMPLIT)
 		if seat:
-			_quad(_bkop_pt(edge, y), _bkop_pt(end, y), _bkop_pt(h, y), _bkop_pt(l, y), Vector3.UP, BK_NOSE)
+			_quad(_bkop_pt(edge, y), _bkop_pt(end, y), _bkop_pt(h, y), _bkop_pt(l, y), Vector3.UP, BK_NOSE, LAMPLIT, LAMPLIT, LAMPLIT, LAMPLIT)
 		_bkop_panel(_bkop_pt(l, foot), _bkop_pt(h, foot), _bkop_pt(h, y), _bkop_pt(l, y), BK_FACE)
 		_bkop_panel(_bkop_pt(p, low - 0.2), _bkop_pt(l, low - 0.2), _bkop_pt(l, y), _bkop_pt(p, y), BK_FACE)
 		# The right cheek of these two is the retaining wall that _bkop_river_edge draws.

@@ -93,7 +93,7 @@ func _st_strip(p: Vector2, q: Vector2, r: Vector2, s: Vector2, y: float, h: floa
 	var b := _st_pt(q, y)
 	var d := _st_pt(s, h)
 	var n := (d - a).cross(b - a).normalized()
-	_quad(a, b, _st_pt(r, h), d, n if n.y > 0.0 else -n, col)
+	_quad(a, b, _st_pt(r, h), d, n if n.y > 0.0 else -n, col, LAMPLIT, LAMPLIT, LAMPLIT, LAMPLIT)
 
 
 func _st_face(p: Vector2, q: Vector2, low: float, y: float, h: float, col: Color) -> void:
@@ -130,7 +130,7 @@ func _stone_slab(key: String, r: PackedVector2Array) -> void:
 		"b_ramp":
 			_st_strip(r[0], r[3], r[2], r[1], ST_TOP + 0.03, ST_STREET + 0.03, ST_SLAB)
 			return
-	_cap_piece(r, level + 0.03, col)
+	_cap_piece(r, level + 0.03, col, LAMPLIT)
 	# Close the landward skirt where the grid still dips under the upper walk.
 	var first := -1
 	match key:

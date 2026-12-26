@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, bulwary_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
+    import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
     import signal_bindings
     import bake_furniture
     return [
@@ -107,7 +107,6 @@ def passes(map_dir):
         ("road_layers", lambda d: road_layers.apply(d)),
         # The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23), replaces its own tag
         ("bulwar_syrenka_ground", lambda d: bulwar_syrenka_ground.apply(d)),
-        ("bulwary_ground", lambda d: bulwary_ground.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
         ("roof_parts", lambda d: roof_parts.apply(d)),
         ("barrier_tiers", lambda d: barrier_tiers.apply(d, map_dir)),

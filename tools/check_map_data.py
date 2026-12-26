@@ -390,7 +390,6 @@ def main() -> int:
     report("FAIL" if square else "OK", "plac Trzech Krzyzy", square or "limes, knee rails, slabs and the grey cycle path in place")
     praga_beach_check(data, report)
     bulwar_syrenka_check(data, report)
-    bulwary_check(data, report)
     bank = kladka_ground.check(data)
     report("FAIL" if bank else "OK", "footbridge bank", bank or "wood, groyne and lawns in place, no tree on a way")
     carpark = mlotek_carpark.check(data)
@@ -788,14 +787,6 @@ def bulwar_syrenka_check(data, report):
     import bulwar_syrenka_ground
     problem = bulwar_syrenka_ground.check(data)
     report("FAIL" if problem else "OK", "syrenka boulevard", problem or "river edge, plaza bands, lawns and green bank in place")
-
-
-def bulwary_check(data, report):
-    """The left bank's boulevards (tools/bulwary_ground.py): applied once, the plazas' bands and the grey cycle path."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import bulwary_ground
-    problem = bulwary_ground.check(data)
-    report("FAIL" if problem else "OK", "boulevards", problem or "slabs, field stones, plaza bands and grey cycle paths in place")
 
 
 def roof_parts_check(data, report):

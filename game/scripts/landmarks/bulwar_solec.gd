@@ -45,7 +45,7 @@ func _so3(p: Vector2, y: float) -> Vector3:
 
 
 func _so_flat(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, col: Color) -> void:
-	_quad(_so3(a, y), _so3(b, y), _so3(c, y), _so3(d, y), Vector3.UP, col)
+	_quad(_so3(a, y), _so3(b, y), _so3(c, y), _so3(d, y), Vector3.UP, col, LAMPLIT, LAMPLIT, LAMPLIT, LAMPLIT)
 
 
 ## A front runs upstream, including the short returns at the landing corners.

@@ -353,7 +353,14 @@ func _cap(poly: PackedVector2Array, y: float, col: Color) -> void:
 				_cap_piece(q, y, col)
 
 
-func _cap_piece(poly: PackedVector2Array, y: float, col: Color) -> void:
+## The mark of a flat slab that people walk on under street lamps: the shader reads the lamp map (lights.bin)
+## on it, as on the ground beside it. A plain cap stays a roof, dark at night. Metres up a wall in the shader's
+## terms, where its lamp wash is about as strong as the ground's.
+const LAMPLIT := Vector2(0.0, 5.0)
+
+
+## A flat piece at height y; `uv` LAMPLIT for paving, else a roof.
+func _cap_piece(poly: PackedVector2Array, y: float, col: Color, uv := Vector2(-1, -1)) -> void:
 	var idx := Geometry2D.triangulate_polygon(poly)
 	if idx.is_empty():
 		idx = Geometry2D.triangulate_delaunay(poly)
@@ -363,8 +370,7 @@ func _cap_piece(poly: PackedVector2Array, y: float, col: Color) -> void:
 		var c := poly[idx[i + 2]]
 		if absf((b - a).cross(c - a)) < 0.001:
 			continue  # a sliver with a repeated corner: no area, nothing to draw
-		_tri(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.UP, col,
-				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_tri(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.UP, col, uv, uv, uv, -1.0)
 
 
 ## Courtyards (F, 2026-11-03): `poly` less the current site's courts (`_holes`), in pieces
@@ -1837,6 +1843,22 @@ func kit_panes(cols: Array, rows: Array, w: float, h: float, glass: Color, proud
 			_mode = _lit(u, y) if lights else pack_pane(1, 0.99, 0.75)
 			_wall(_w(u - w * 0.5, _face + proud), _w(u + w * 0.5, _face + proud), y, y + h, _b, glass)
 	_mode = keep
+
+
+## A leaning wall panel (a, b at the foot, c, d at the top) facing `out`, with the facade UVs the
+## glazing shader reads for glass and warm rooms: raked pavilion glass, chamfered glass corners.
+func kit_raked_pane(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y0: float, y1: float, out: Vector2, col: Color) -> void:
+	var p0 := Vector3(a.x, y0, a.y)
+	var p1 := Vector3(b.x, y0, b.y)
+	var p2 := Vector3(c.x, y1, c.y)
+	var p3 := Vector3(d.x, y1, d.y)
+	var n := (p1 - p0).cross(p3 - p0).normalized()
+	if Vector2(n.x, n.z).dot(out) < 0.0:
+		n = -n
+	var width := a.distance_to(b)
+	var h0 := y0 - _g
+	var h1 := y1 - _g
+	_quad(p0, p1, p2, p3, n, col, Vector2(0.0, h0), Vector2(width, h0), Vector2(width, h1), Vector2(0.0, h1), h1)
 
 
 ## Tall windows between stone piers across a front `width` wide (a lean part: flat panes, two

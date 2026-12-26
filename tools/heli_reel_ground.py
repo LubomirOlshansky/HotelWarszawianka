@@ -32,13 +32,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "heli_reel_ground"
-VERSION = 2
+VERSION = 1
 TAG = "hr"
 NEAR = 0.6
 WET = "#66798a"      # the splash floor's wet granite
 PALE = "#c6c3bb"     # the boulevard's slabs
 BRICK = "#b08370"    # the gardens' paving
-ASPHALT = "#66676a"  # the boulevard's lane, plain grey (panoramas of June 2024 and August 2026; red until 2026-12-26)
+RED = "#96605a"      # the boulevard's red strip
 SETTS = "#a29c92"    # the lane's granite setts
 # The bank's own frame: u downstream to upstream along the quay from the beach's corner, v inland.
 ORIGIN = (77.7, -1197.7)
@@ -127,7 +127,7 @@ def apply(out):
     own = [("paving", PLAZA_UV, PALE), ("paving", GARDEN_UV, BRICK), ("paving", QUAY_UV, BRICK), ("granite", TAIL_UV, PALE), ("granite", SPLASH_UV, WET)]
     surfaces[:] = kept[:at] + [{"k": k, "p": flat(ring), "tone": tone, TAG: 1} for k, ring, tone in own] + kept[at:]
     for r in promenade:
-        r["tone"] = ASPHALT
+        r["tone"] = RED
     for r in lanes:
         r["tone"] = SETTS
     walks = _walks(out)
@@ -147,7 +147,7 @@ def apply(out):
             if math.dist((trees[i], trees[i + 1]), at) < NEAR:
                 trees[i:i + 6] = tree
     out[STAMP] = VERSION
-    return f"{len(own)} surfaces, {len(promenade)} promenade lanes grey, {len(lanes)} lanes in setts, {len(walks)} walkways on the steps, {gone} benches and bins out, {len(TREES_NEW)} trees moved"
+    return f"{len(own)} surfaces, {len(promenade)} promenade lanes red, {len(lanes)} lanes in setts, {len(walks)} walkways on the steps, {gone} benches and bins out, {len(TREES_NEW)} trees moved"
 
 
 def check(out):
@@ -158,7 +158,7 @@ def check(out):
         return "one of the bank's five surfaces is missing or doubled"
     if any(_is_place(s, ("playground", "fountain"), at) for s in surfaces for at in (SPLASH_AT, BEACH_AT, BASIN_AT)):
         return "the coloured playground tiles or the stone basin are back on the bank"
-    if any(r.get("tone") != ASPHALT for r in _promenade(out)) or any(r.get("tone") != SETTS for r in _lanes(out)):
+    if any(r.get("tone") != RED for r in _promenade(out)) or any(r.get("tone") != SETTS for r in _lanes(out)):
         return "the promenade or the garden lane lost its paving's tone"
     if [p["p"][2:-2] for p, _ in _walks(out)] != [flat(between) for _, _, between in WALKS]:
         return "a footway of the river steps left its walkway"
