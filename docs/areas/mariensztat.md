@@ -20,11 +20,12 @@ brick wall behind the convent's garden, black iron bollards at every corner.
 **(c) Surfaces.** The square: pale slabs in a fine red grid of about 2.35 m, a slate terrace on the west, cobbles with red
 bands before the south row, brick on its lane side. Mariensztat, Garbarska, Sowia: dark blocks with white dashed bays;
 Bednarska: pale setts; walks: grey slabs. The car park behind Bednarska: pale slabs in a red lattice of about 3 m.
-**(d) Structures.** docs/landmarks/specs/mariensztat.md (fountain, Przekupka, balustrade), dom_schichta.md, dziennikarstwa.md;
-the houses are rows in game/scripts/mariensztat_rows.gd.
+**(d) Structures.** docs/landmarks/specs/mariensztat.md (fountain, Przekupka, balustrade), dom_schichta.md, dziennikarstwa.md,
+mariensztat_houses.md (six sites, rows in game/scripts/mariensztat_rows.gd).
 **(e) Furniture.** Black twin lanterns, stone planters, long stone benches, parking meters, bike stands.
 **(f) Life.** Cars stand nose-in on both sides of Garbarska and Sowia and along Bednarska; the kindergarten's garden; the café.
-**(g) Night.** Lanterns, lit windows, the arcade's shops.
+**(g) Night.** The map had no street lamp here at all: 40 lanterns stand in mariensztat_life.gd, their pools of light in
+game/data/garden_lights.json (with the map batch). Lit windows, the arcade's shops.
 
 ## Build
 `tools/mariensztat_ground.py` (a post-pass, joined in a map batch), `game/scripts/mariensztat_life.gd` (place script),

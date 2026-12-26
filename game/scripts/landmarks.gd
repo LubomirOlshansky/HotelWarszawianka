@@ -1350,6 +1350,9 @@ const INFO := {
 	"saski_park": ["Saski Park",
 			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
 			"A curved glass office on Królewska, by the Saxon Garden."],
+	"dom_schichta": ["Dom Schichta",
+			"Przedwojenne biura mydlarni. Dom przy moście przetrwał wojnę.",
+			"Interwar soap maker’s offices. It survived the war beside the bridge."],
 	"dom_dziennikarza": ["Dom Dziennikarza",
 			"Dom prasy przy Foksal, w odbudowanym pałacu Wołowskiego.",
 			"The Foksal press house in the rebuilt Wołowski palace."],
@@ -2378,6 +2381,7 @@ const PARTS: Array[String] = [
 	"front_profiles",
 	"jarmark",
 	"karowa",
+	"dom_schichta",
 	"karowa_yard",
 	"kaw",
 	"kladka",
@@ -3446,6 +3450,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
+	_run(&"_find_dom_schichta", [])
 	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
 	_run(&"_find_desa_unicum", [])
@@ -4472,6 +4477,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])
+			"dom_schichta":
+				_run(&"_build_dom_schichta", [s])
 			"karowa_yard":
 				_id = 0  # quiet: no card
 				_mark_zone(s)

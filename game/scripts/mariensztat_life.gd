@@ -19,6 +19,19 @@ const SQUARE_LAMPS := [Vector2(-509.5, -1382.8), Vector2(-501, -1387), Vector2(-
 		Vector2(-458.2, -1361), Vector2(-474, -1347.8), Vector2(-510, -1347.6)]
 const STREET_LAMPS := [Vector2(-435.5, -1346.6), Vector2(-421.5, -1346.8),
 		Vector2(-405.3, -1347.7), Vector2(-389.5, -1348.3)]
+## The other streets, the lane behind the south row and the car park, which the map gives no lamp at all: a lantern
+## every 23 m or so on alternate pavements, clear of lanes, parked cars, trees and walls. Their pools of light, and those
+## of the lists above, are "mariensztat" in game/data/garden_lights.json (tools/bake_lights.py).
+const QUARTER_LAMPS := [Vector2(-378.2, -1205.9), Vector2(-361.1, -1190.5), Vector2(-198.0, -1322.0), Vector2(-220.0, -1329.2),
+		Vector2(-223.8, -1306.5), Vector2(-245.8, -1313.7), Vector2(-252.0, -1291.5), Vector2(-448.4, -1327.5),
+		Vector2(-452.4, -1304.8), Vector2(-430.8, -1296.8), Vector2(-437.7, -1274.7), Vector2(-415.7, -1267.6),
+		Vector2(-417.4, -1244.5), Vector2(-426.2, -1223.2), Vector2(-449.3, -1226.6), Vector2(-470.0, -1215.2),
+		Vector2(-492.9, -1221.0), Vector2(-514.5, -1211.7), Vector2(-539.0, -1213.3), Vector2(-559.0, -1198.9),
+		Vector2(-541.8, -1366.2), Vector2(-533.0, -1344.9), Vector2(-547.0, -1326.6), Vector2(-535.8, -1306.4),
+		Vector2(-518.0, -1321.1), Vector2(-500.4, -1306.1), Vector2(-483.6, -1321.9), Vector2(-398.2, -1231.6),
+		Vector2(-380.0, -1245.7), Vector2(-357.1, -1243.1), Vector2(-344.1, -1262.2), Vector2(-322.6, -1270.8),
+		Vector2(-299.6, -1271.2), Vector2(-286.6, -1290.4), Vector2(-322.0, -1356.7), Vector2(-344.2, -1364.0),
+		Vector2(-358.5, -1345.9), Vector2(-438.2, -1376.4), Vector2(-295.2, -1231.5), Vector2(-330.5, -1202.6)]
 # Building 819's front edge, from its footprint. Local -Z points out from the facade.
 const BEDNARSKA_FRONT := [Vector2(-379.4, -1221.1), Vector2(-367.1, -1200.5)]
 const CORNER_BOLLARDS := [Vector2(-450, -1339.4), Vector2(-450, -1337.7),
@@ -85,6 +98,14 @@ func build() -> void:
 	_lane_gardens(street)
 	pour(street, true, "MariensztatStreetFurniture", STREET)
 
+	# Poured by neighbourhood, so each lantern lands in its own sector's mesh.
+	for near: Vector2 in [Vector2(-530, -1330), Vector2(-430, -1230), Vector2(-300, -1300)]:
+		var lamps := _tool()
+		for p: Vector2 in QUARTER_LAMPS:
+			if _nearest_quarter(p) == near:
+				_street_lantern(lamps, p)
+		pour(lamps, true, "MariensztatLanterns", near)
+
 	var bednarska := _tool()
 	_bracket_lamps(bednarska)
 	pour(bednarska, true, "BednarskaBracketLamps", BEDNARSKA_FRONT[0])
@@ -93,6 +114,12 @@ func build() -> void:
 	_yard(yard)
 	_playground(yard)
 	pour(yard, true, "MariensztatYards", YARD)
+
+
+func _nearest_quarter(p: Vector2) -> Vector2:
+	if p.x < -460.0:
+		return Vector2(-530, -1330)
+	return Vector2(-430, -1230) if p.x < -365.0 else Vector2(-300, -1300)
 
 
 func _tool() -> SurfaceTool:
@@ -194,6 +221,18 @@ func _lamppost(st: SurfaceTool, p: Vector2, yaw: float) -> void:
 		_beam(st, xf, c, d, 0.055, IRON)
 		_lantern(st, xf.translated_local(d - Vector3.UP * 0.65))
 	_solid(xf, Vector3(0.42, 4.08, 0.42), _solids)
+
+
+## The plain street version: one lantern on top of a slim post, about a third of the square's twin lamp.
+func _street_lantern(st: SurfaceTool, p: Vector2) -> void:
+	var xf := _at(p)
+	_round(st, xf, Vector2(-0.05, 0.19), Vector2(0.62, 0.12), 6, IRON, true)
+	_round(st, xf, Vector2(0.62, 0.075), Vector2(3.62, 0.05), 6, IRON)
+	_box(st, xf, Vector3(0, 3.42, 0), Vector3(0.62, 0.06, 0.06), IRON)
+	_round(st, xf, Vector2(3.6, 0.09), Vector2(3.74, 0.16), 4, IRON)
+	_round(st, xf, Vector2(3.74, 0.15), Vector2(4.16, 0.25), 4, Color("#ffe1a5"), false, Models.LIT_SIGN)
+	_round(st, xf, Vector2(4.16, 0.29), Vector2(4.42, 0.06), 4, IRON, true)
+	_solid(xf, Vector3(0.34, 4.1, 0.34), _solids)
 
 
 func _bracket_lamps(st: SurfaceTool) -> void:
