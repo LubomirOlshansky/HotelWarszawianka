@@ -349,6 +349,12 @@ const BUDGET := {
 	"bednarska_gora": 9800,  # 10 rows, measured 9266
 	"bednarska_dol": 9350,  # 15 rows, measured 8906
 	"furmanska": 6600,  # 8 rows, measured 6262
+	# Podwale, Kapitulna and Senatorska, including the courtyard wings.
+	"podwale_polnoc": 4060,  # 4 houses, measured 3863
+	"podwale_srodek": 5170,  # 5 houses, measured 4923
+	"podwale_dziedziniec": 5370,  # 4 houses, measured 5110
+	"kapitulna": 3790,  # 5 houses, measured 3602
+	"senatorska_rog": 5540,  # 5 houses, measured 5268
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
 	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
@@ -900,6 +906,8 @@ const KNOWN := {
 	# lancets stand on its measured roof and wall, which are not in this mesh
 	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 360}, "mariensztat_dobra": {"plain": 200},
 	"bednarska_gora": {"plain": 154}, "bednarska_dol": {"plain": 310}, "furmanska": {"plain": 170},
+	"podwale_polnoc": {"plain": 92}, "podwale_srodek": {"plain": 226},
+	"podwale_dziedziniec": {"plain": 302}, "kapitulna": {"plain": 264}, "senatorska_rog": {"plain": 330},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
 	"piwna_zapiecek": {"plain": 183}, "piwna_dunaj": {"plain": 155}, "piwna_kosciol": {"plain": 289},
