@@ -30,6 +30,7 @@ def canon(d):
 
 def passes(map_dir):
     import road_fixes, lane_tapers, lane_lines, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, kladka_ground, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, karowa_heights, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, pkin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
+    import plac_bankowy_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -59,6 +60,7 @@ def passes(map_dir):
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
         # Rondo Radosława and Arkadia (2026-12-23), before varso_lot and deska_ground (they append behind it)
         ("radoslawa_ground", lambda d: radoslawa_ground.apply(d)),
+        ("plac_bankowy_ground", plac_bankowy_ground.apply),
         ("varso_lot", lambda d: varso_lot.apply(d)),
         # The Praga bank at Most Świętokrzyski (2026-12-22): beach and woods, replaces its own tag
         ("praga_beach", lambda d: praga_beach.apply(d)),
