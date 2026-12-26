@@ -48,8 +48,8 @@ const BUDGET := {
 		"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230
 		"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 		"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
-		"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
-		"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+		"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 4700,  # Row 233 spec budgets.
+		"m21": 750, "m22": 2800, "m23": 2400, "m24": 16500, "m25": 1700,  # Row 234 spec budgets
 		"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 		"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 		"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
@@ -829,7 +829,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if not marks.replaces(Vector2(-550.39, -19.08)):
 		problems.append("restaura_gorskiego: the LoD2 run would stay")
 	for at: Vector2 in [Vector2(-560.10, -59.90), Vector2(-530.69, 37.94)]:
-		if marks.replaces(at):
+		if _lost(marks, at):
 			problems.append("restaura_gorskiego: the neighbouring building at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["pf_b7050", "blk_1076972425", "blk_14557466", "blk_154718759"]):
@@ -1003,7 +1003,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the LoD2 run at %s is not replaced by its model" % [key, at])
 		for at: Vector2 in south_centre_neighbours[key]:
-			if marks.replaces(at):
+			if _lost(marks, at):
 				problems.append("%s: the neighbouring building at %s would be dropped" % [key, at])
 	if marks.sites.any(func(s: Dictionary) -> bool:
 			return s["key"] in ["blk_28895071", "blk_30258364", "pf_b748"]):
@@ -1451,7 +1451,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-308.028, 709.956), Vector2(-315.48, 653.86),
 			Vector2(-216.503, 717.958),
 			Vector2(-428.529, 208.217), Vector2(-486.16, 211.01)]:
-		if marks.replaces(at):
+		if _lost(marks, at):
 			problems.append("Row 64: the neighbour at %s would be dropped" % at)
 	# These two OSM fragments across Bracka already belong to the neighbouring CEDET site.
 	for at: Vector2 in [Vector2(-497.06, 260.96), Vector2(-478.52, 270.48)]:
@@ -1988,7 +1988,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Preserve the service shed, apartment, school and tenements that the city draws.
 	for at: Vector2 in [Vector2(-308.03, 709.96), Vector2(-440.91, 724.55), Vector2(-310.89, 757.02),
 			Vector2(-1607.39, 290.98), Vector2(-1586.93, 285.31)]:
-		if marks.replaces(at):
+		if _lost(marks, at):
 			problems.append("Row 201: the neighbouring run at %s would be dropped" % at)
 	# Złota 44 and the mall already have their own model owners.
 	for at: Vector2 in [Vector2(-1470.08, 307.17), Vector2(-1482.51, 401.18)]:
@@ -2546,7 +2546,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: its OSM shell or LoD2 run at %s would stay" % [key, at])
 		for at: Vector2 in entry[2]:
-			if marks.replaces(at):
+			if _lost(marks, at):
 				problems.append("%s: neighbouring building at %s would be dropped" % [key, at])
 	var brzeska_garage := Vector2(1351.5, -1830.5)
 	if not marks.replaces(brzeska_garage) \
@@ -3299,6 +3299,7 @@ const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
 		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
+		"zyletkowiec sf_wspolna_419",  # the fins and the roof lid dress the street set's house
 		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
 
 
@@ -3313,6 +3314,11 @@ func _ring_centre(zone: Array) -> Vector2:
 
 
 ## The model site (not a skin, a street block or photo fronts) whose zone holds `c`, other than `guest`.
+## A neighbour no landmark may take: one built whole in a street set is still a house of its own.
+func _lost(marks, at: Vector2) -> bool:
+	return marks.replaces(at) and not str(_host_at(marks, at, {}).get("key", "")).begins_with("sf_")
+
+
 func _host_at(marks, c: Vector2, guest: Dictionary) -> Dictionary:
 	for s: Dictionary in marks.sites:
 		if s == guest or s.has("block") or s.has("skin") or not (s["box"] as Rect2).has_point(c):

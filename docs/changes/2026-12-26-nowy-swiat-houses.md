@@ -1,4 +1,4 @@
-- Nowy Świat, Foksal, Chmielna, Szpitalna, Krucza, Wspólna and Hoża look like themselves: 174 houses got their own roofs, colours, balconies and yards.
+- Nowy Świat, Foksal, Chmielna, Szpitalna, Krucza, Wspólna and Hoża look like themselves: 173 houses got their own roofs, colours, balconies and yards.
 - The chocolate house on Szpitalna and the Ministry of Agriculture with its open colonnade are built anew.
 
 ## Backlog
