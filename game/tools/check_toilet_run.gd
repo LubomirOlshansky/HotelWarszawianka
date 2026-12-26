@@ -50,6 +50,16 @@ class Police extends Node:
 	var off_duty := false
 
 
+## What `hold_car` writes to.
+class Pedals extends Node:
+	var target_dir := Vector3.ONE
+	var steer := 1.0
+	var throttle := 1.0
+	var nitro_on := true
+	var braking := false
+	var parked := false
+
+
 var bad: Array[String] = []
 var _world: Node3D
 var _hud: Fakes.Hud
@@ -141,12 +151,12 @@ func _words() -> void:
 
 
 ## `push` for `seconds`, then as long with none: who fell, in order.
-func _drive(push: Vector3, seconds: float, dt := DT) -> PackedInt32Array:
+func _drive(push: Vector3, seconds: float, dt := DT, speed := 10.0) -> PackedInt32Array:
 	var b := Balance.new()
 	var over := PackedInt32Array()
 	for part: Array in [[Vector3.ZERO, Balance.HOLD + 0.5], [push, seconds], [Vector3.ZERO, maxf(seconds, 1.5)]]:
 		for i in roundi(float(part[1]) / dt):
-			over.append_array(b.step(dt, part[0], 10.0))
+			over.append_array(b.step(dt, part[0], speed))
 	_ok(b.count() + over.size() == Balance.COUNT, "T2 one fell twice, or fell and still stands")
 	return over
 
@@ -165,6 +175,7 @@ func _load() -> void:
 	_ok(_drive(Vector3(0, 0, -9.0), 3.0).is_empty(), "T2 pulling away throws somebody off")
 	_ok(_drive(Vector3(0, 0, 12.0), 1.5).is_empty(), "T2 braking hard before a bend throws somebody off")
 	_ok(_drive(_bend(24, 14.0), 3.0).is_empty(), "T2 a tight bend at 24 km/h throws somebody off")
+	_ok(_drive(Vector3(12, 0, 0), 2.0, DT, 3.5).is_empty(), "T2 turning on the spot at 13 km/h throws somebody off")
 	var some := _drive(_bend(36, 14.0), 3.0)
 	_ok(not some.is_empty() and some.size() < Balance.COUNT and some[0] == Balance.GOLD, "T2 a tight bend at 36 km/h throws %s" % some)
 	_ok(_drive(_bend(55, 14.0), 3.0).size() == Balance.COUNT, "T2 a tight bend at 55 km/h leaves somebody standing")
@@ -293,7 +304,13 @@ func _end() -> void:
 	_stand(_ring() + Vector3(0, 0, 30))
 	_car.vel = Vector3(0, 0, -10)
 	_tick(4.0)
-	_ok(_q.stage == ToiletRun.Stage.GO, "T4 it ends while the truck drives through the circle")
+	var pedals := Pedals.new()
+	_q.hold_car(pedals)
+	_ok(_q.stage == ToiletRun.Stage.LAST and pedals.braking and pedals.throttle == 0.0, "T4 driving into the circle does not end it, or the truck rolls on")
+	pedals.free()
+	_hud.abort_pressed.emit()
+	_back("the cross after a fast finish")
+	_start()
 	_stand(_ring() + Vector3(0, 0, 30))
 	_throw_one()
 	_car.global_position = _ring()

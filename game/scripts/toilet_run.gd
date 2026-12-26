@@ -24,9 +24,9 @@ const GOLD := Color("#ffd23f")
 const RED := Color("#ff5a4a")
 const GREEN := Color("#5fd38a")
 
-## The circle at the bottom, and what counts as standing in it (m, m/s).
-const RING := 6.0
-const STANDING := 1.2
+## The circle at the bottom, and from its middle to the truck's when the nose is in it (m).
+const RING := 9.0
+const NOSE_IN := RING + 2.5
 ## The way's points stand so far apart (m); further off it than OFF the line stays where it was, and it is taken up again
 ## within BACK.
 const POINT_M := 4.0
@@ -47,7 +47,7 @@ const VIEW_END := 0.5
 ## its doors in TURN_S, and stands aside for the card by this share of its height.
 const ROW_LEFT := 8.6
 const TURN_S := 1.4
-const CARD_ASIDE := 0.3
+const CARD_ASIDE := 0.42
 ## One that fell is on the screen so near the truck (m).
 const SEEN := 28.0
 
@@ -266,7 +266,7 @@ func _run_tick(dt: float) -> void:
 		Stage.GO:
 			took += dt
 			var end := _ribbon.spot(INF)
-			if _in_ring(end[0]) and car.vel.length() < STANDING and crew.coming() == 0:
+			if _in_ring(end[0]) and crew.coming() == 0:
 				_arrive(end[1])
 				return
 		Stage.LAST:
@@ -286,8 +286,9 @@ func _touched() -> bool:
 	return absf(car.throttle) > 0.05 or absf(car.steer) > 0.05 or car.target_dir != Vector3.ZERO or car.vel.length() > 1.0
 
 
+## Driving in is enough: the truck then brakes by itself. One that is still running is waited for.
 func _in_ring(end: Vector3) -> bool:
-	return Vector2(car.global_position.x - end.x, car.global_position.z - end.z).length() < RING and absf(car.global_position.y - end.y) < Crew.LEVEL
+	return Vector2(car.global_position.x - end.x, car.global_position.z - end.z).length() < NOSE_IN and absf(car.global_position.y - end.y) < Crew.LEVEL
 
 
 ## Houses, walls and parapets stop a toilet; the truck itself doesn't.

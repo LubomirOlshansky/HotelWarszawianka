@@ -10313,7 +10313,7 @@
     ["Dowieź wszystkie do kółka na dole", "Take them all to the circle at the bottom", {"only": "hint_drive"}],
     ["Zwolnij! Kabina cię goni", "Slow down! A cabin is running after you", {"only": "hint_wait"}],
     ["Jedna się zmęczyła. Podjedź po nią albo jedź bez niej", "One got tired. Go back for it or drive on without it", {"only": "hint_tired"}],
-    ["Zatrzymaj się w kółku", "Stop in the circle", {"only": "hint_stop"}],
+    ["Wjedź w kółko", "Drive into the circle", {"only": "hint_stop"}],
     ["ZAJĘTE!", "OCCUPIED!", {"only": "fell_0"}],
     ["PUKA SIĘ!", "KNOCK FIRST!", {"only": "fell_1"}],
     ["HALO, JA TU SIEDZĘ!", "HELLO, I'M SITTING HERE!", {"only": "fell_2"}],

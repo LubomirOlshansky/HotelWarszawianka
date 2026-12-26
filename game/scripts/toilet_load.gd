@@ -17,6 +17,12 @@ const C := 6.5
 ## How much of the push counts: sideways all of it, braking and pulling away less, or five fell off at every start.
 const BRAKE := 0.4
 const PULL := 0.25
+## A truck that crawls is safe: turning on the spot, backing out of a corner or touching a kerb pushes as hard as a fast
+## bend, and a play test lost all six at 10 km/h. So the push counts CRAWL of itself up to SLOW.x m/s and in full from
+## SLOW.y. After a crash the speed before it counts: it is forgotten at FORGET m/s².
+const CRAWL := 0.35
+const SLOW := Vector2(4.0, 8.0)
+const FORGET := 12.0
 ## The push comes through the truck's own springs (1/s). A crash takes one frame: it is felt as no more than MOST (m/s²), and
 ## goes on until its speed is used up, CARRY of it at most (m/s), so that it is the same at any frame rate.
 const SOFT := 14.0
@@ -36,6 +42,7 @@ var _v := PackedVector2Array()
 var _hold := PackedFloat32Array()
 var _push := Vector2.ZERO
 var _carry := Vector3.ZERO
+var _pace := 0.0
 var _rest := 0.0
 var _clock := 0.0
 
@@ -61,6 +68,7 @@ func settle() -> void:
 	_hold.fill(HOLD)
 	_push = Vector2.ZERO
 	_carry = Vector3.ZERO
+	_pace = 0.0
 	_rest = 0.0
 
 
@@ -72,7 +80,8 @@ func step(dt: float, push: Vector3, speed: float) -> PackedInt32Array:
 	_carry += push * dt
 	push = (_carry / dt).limit_length(MOST)
 	_carry = (_carry - push * dt).limit_length(CARRY)
-	var want := Vector2(push.x, push.z * (BRAKE if push.z > 0.0 else PULL))
+	_pace = maxf(speed, _pace - FORGET * dt)
+	var want := Vector2(push.x, push.z * (BRAKE if push.z > 0.0 else PULL)) * lerpf(CRAWL, 1.0, smoothstep(SLOW.x, SLOW.y, _pace))
 	_rest += dt
 	while _rest >= STEP:
 		_rest -= STEP
