@@ -1119,6 +1119,7 @@ func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Pol
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
+	a.settings = ClosedRace.Settings.new()
 	a._course_id = "koszyki_loop"
 	a.start()
 	for above: bool in [false, true, false]:
