@@ -14,7 +14,7 @@
 			"build8": ["Ustawienia", "Settings"],
 			"sectors": ["Shadery, tekstury", "Textures and shaders"]},
 		"first": {"tag": "", "pl": "Pierwszy start trwa najdłużej. Telefon raz przygotowuje grafikę, potem pójdzie szybciej.", "en": "The first start is the slowest. Your phone prepares the graphics once.", "kind": ["Pierwszy start", "First start"]},
-		"queued": ["Ruszysz zaraz", "You go when ready"], "wait": ["dotknij i jedź", "tap to go at once"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
+		"queued": ["Ruszysz zaraz", "You go when ready"], "wait": ["dotknij i jedź", "tap to go at once"], "news": ["dotknij: dalej", "tap: next"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
 	"tips": [
 		{"tag": "flown", "pl": "Ukończ rozdział Kebabula, żeby odblokować HELI.", "en": "Finish Kebabulo’s chapter to unlock HELI.", "kind": ["Śmigłowiec", "Helicopter"]},
 		{"tag": "raced", "pl": "Sześciu rywali krąży po mieście. Pokonaj ich w dowolnej kolejności.", "en": "Six rivals cruise the city. Beat them in any order.", "kind": ["Wyścigi", "Races"]},

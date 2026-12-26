@@ -53,6 +53,7 @@ func _data() -> void:
 		for key: String in ["place", "words"]:
 			_expect((item[key] as Array).size() == 2 and item[key][0] != "" and item[key][1] != "", "%s: %s is not in two languages" % [id, key])
 		_voices(id)
+	_expect(ResourceLoader.exists(News.BED), "the music under the news is missing: %s" % News.BED)
 	var last := OpeningAudio.landing()
 	_expect(ids.has(last.get("after")), "the last line answers no item")
 	_voices(str(last["id"]))
@@ -144,6 +145,7 @@ func _tapped() -> void:
 	var t := await _title(SCREENS[1])
 	var n: Control = t.news
 	var picture := Vector2(SCREENS[1]) * Vector2(0.5, 0.4)
+	_expect(t._aside.text == t._word("news"), "while she reads, the bar promises \"%s\" for a tap" % t._aside.text)
 	while not n._in(1):
 		await process_frame
 	t._input(_tap(picture))

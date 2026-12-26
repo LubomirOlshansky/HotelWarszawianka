@@ -18,7 +18,8 @@ const Lang := preload("res://scripts/lang.gd")
 const FILE := "res://data/morning_news.json"
 const ART := "res://art/news/%s.webp"
 const VOICE := "res://audio/news/%s_%s.ogg"
-const BED := "res://audio/news/bed.ogg"
+## The quiet music under her, and under the last picture until the start: our own "Dawn on Smolna" from the night station.
+const BED := "res://audio/radio/polnoc_fm/07_swit_na_smolnej.ogg"
 ## The least time an item stays (s), the quiet after its last word, the cross-fade between two pictures.
 const ITEM_S := 5.2
 const PAUSE := 0.6
@@ -27,7 +28,7 @@ const FADE := 0.4
 const STEP := 0.1
 ## The camera's slow push over an item (a share of the picture).
 const PUSH := 0.05
-const BED_DB := -24.0
+const BED_DB := -17.0
 const GONE := 0.3
 ## The dark over the picture's top and bottom (a share of its height, how dark): the title's buttons and bar are drawn for a
 ## night sky and were lost on a bright street.
@@ -53,6 +54,8 @@ var _shown: Dictionary = {}    ## the picture up now: {bg, layers: [[texture, ro
 var _before: Dictionary = {}   ## the one fading out
 var _waiting: Dictionary = {}   ## asked for and not taken yet: path -> true
 var _move := 0.0
+## Since the first item (s): what loops (smoke, blue lights) goes on over the last picture too.
+var _clock := 0.0
 var _shade: GradientTexture2D
 var _fade := 1.0
 var _t0 := 0
@@ -82,8 +85,13 @@ func _init() -> void:
 	items = _data.get("items", [])
 	for item: Dictionary in items:
 		for path in pictures(item) + voices(item):
-			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
-				_waiting[path] = true
+			_ask(path)
+	_ask(BED)
+
+
+func _ask(path: String) -> void:
+	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		_waiting[path] = true
 
 
 func _ready() -> void:
@@ -127,8 +135,8 @@ func start() -> void:
 	if items.is_empty():
 		return
 	playing = true
-	if ResourceLoader.exists(BED) and not _silent():
-		_bed.stream = load(BED)
+	_bed.stream = _take(BED) as AudioStream
+	if _bed.stream != null and not _silent():
 		_bed.play()
 	_begin(0)
 	create_tween().tween_property(self, "modulate:a", 1.0, FADE)
@@ -268,6 +276,7 @@ func _note(how: String) -> void:
 func _process(dt: float) -> void:
 	var step := minf(dt, STEP)
 	_move += step
+	_clock += step
 	if _fade < 1.0:
 		_fade = minf(_fade + step / FADE, 1.0)
 		if _fade >= 1.0:
@@ -294,7 +303,9 @@ func _draw() -> void:
 
 
 ## One picture at `u` (0..1 of its item): it covers the screen round its `focus`, pushed in slowly, and the layers go
-## their way over it, from their first place to their last ([x, y in the picture's pixels, scale]).
+## their way over it, from their first place to their last ([x, y in the picture's pixels, scale]). A layer with `puffs`
+## [how many, seconds] is drawn that many times, one after another along its way, thin at both ends (smoke); one with
+## `flash` [times a second, share of a turn] shines and goes out (blue lights).
 func _picture(p: Dictionary, u: float, alpha: float) -> void:
 	var bg: Texture2D = p["bg"]
 	if bg == null:
@@ -310,17 +321,31 @@ func _picture(p: Dictionary, u: float, alpha: float) -> void:
 	for row: Array in p["layers"]:
 		var tex: Texture2D = row[0]
 		var l: Dictionary = row[1]
-		var from: Array = l["from"]
-		var to: Array = l["to"]
+		if l.has("puffs"):
+			for n in int(l["puffs"][0]):
+				var w := fposmod(_clock / float(l["puffs"][1]) + float(n) / float(l["puffs"][0]), 1.0)
+				_layer(tex, l, at, k, w, 0.0, Color(1, 1, 1, alpha * minf(w * 5.0, 1.0) * (1.0 - w * w)))
+			continue
+		if l.has("flash"):
+			var on := sin(TAU * (_clock * float(l["flash"][0]) + float(l["flash"][1])))
+			tint.a = alpha * smoothstep(-0.1, 0.5, on)
+		else:
+			tint.a = alpha
 		var bob: Array = l.get("bob", [0.0, 0.0])
 		var v := u
 		if l.has("pop"):  # comes up quickly, then stays: [its second, how long]
 			v = 1.0 - pow(1.0 - clampf((u * ITEM_S - float(l["pop"][0])) / float(l["pop"][1]), 0.0, 1.0), 3.0)
-		var s := lerpf(from[2], to[2], v)
-		var full := tex.get_size()
-		var middle := Vector2(l["at"][0], l["at"][1]) + full * 0.5 + Vector2(lerpf(from[0], to[0], v),
-				lerpf(from[1], to[1], v) + float(bob[0]) * sin(TAU * float(bob[1]) * u * ITEM_S))
-		draw_texture_rect(tex, Rect2(at + (middle - full * s * 0.5) * k, full * s * k), false, tint)
+		_layer(tex, l, at, k, v, float(bob[0]) * sin(TAU * float(bob[1]) * u * ITEM_S), tint)
+
+
+## One layer at `v` (0..1) of its way, `lift` pixels lower.
+func _layer(tex: Texture2D, l: Dictionary, at: Vector2, k: float, v: float, lift: float, tint: Color) -> void:
+	var from: Array = l["from"]
+	var to: Array = l["to"]
+	var s := lerpf(from[2], to[2], v)
+	var full := tex.get_size()
+	var middle := Vector2(l["at"][0], l["at"][1]) + full * 0.5 + Vector2(lerpf(from[0], to[0], v), lerpf(from[1], to[1], v) + lift)
+	draw_texture_rect(tex, Rect2(at + (middle - full * s * 0.5) * k, full * s * k), false, tint)
 
 
 ## The place and the words, on the side of the picture that is quiet (`side`).

@@ -60,6 +60,9 @@ The first set had the Palace twice, a Karowa nobody would recognise, grey light,
 Narodowy. So: the Palace only in the first picture, the boars on Plac Zamkowy, the stadium instead of Karowa, sunrise light, a lower and closer
 chase, and the tips of the wait stand where the words stood, not over the cars.
 
+The second look: the blue lights flash and both police cars turn after the red one, the smoke rises in puffs from the pitch, boars and cars have
+a shadow, the bar says what a tap does while she reads, quiet music fills the wait after her last word.
+
 ## Step two, its own pull request: later starts
 
 F: "on the next loadings we could also show some scenes with quests, something new that came, for example", and "like in games, some

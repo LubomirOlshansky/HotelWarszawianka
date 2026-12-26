@@ -426,6 +426,7 @@ func _exit_tree() -> void:
 
 
 func _news_over() -> void:
+	next_tip()  # not the one from before the news again
 	_tip_t = -0.6  # the tips begin over the last picture, once its words have faded
 	_layout()
 	_set_prompt()
@@ -562,7 +563,7 @@ func _set_prompt() -> void:
 		_aside.text = "%s · %d%%" % [stage_text(), roundi(_shown * 100.0)]
 	else:
 		_prompt.text = "%s… %d%%" % [stage_text(), roundi(_shown * 100.0)]
-		_aside.text = _word("wait") if not touch_off else ""
+		_aside.text = _word("news" if reading() else "wait") if not touch_off else ""  # a tap means the next picture while she reads
 	_go.visible = not (ready_to_drive and touch_off and not choosing and not auto_go)
 	_gold = gold
 	_place_bar_words(gold)

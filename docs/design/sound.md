@@ -49,7 +49,7 @@ Early morning city ambience in Central Europe, a tram passing with a two-tone be
 
 ## 3. The announcer
 
-**The morning news (F, 2026-12-26) replaced the line below:** four short items over the first loading and a last line at the car, in Polish and English, `game/audio/news/`, the words in `game/data/morning_news.json`; ElevenLabs voice "Around Warsaw radio announcer".
+**The morning news (F, 2026-12-26) replaced the line below:** four short items over the first loading and a last line at the car, in Polish and English, `game/audio/news/`, the words in `game/data/morning_news.json`; ElevenLabs voice "Around Warsaw radio announcer". Under her, and until the start, "Świt na Smolnej" from the night station, quiet.
 
 **The opening line (F, 2026-11-02): one clip, the same every time, on the first start and after a new game only** (the launches that get the opening flyover; a normal launch goes straight to the radio), short (about 12 s), sunny, with
 one city joke, over the opening only (F picked the roadworks one; no laughing tag); the weather variants below are for later.
