@@ -278,6 +278,12 @@ var first_only := false
 ## wired by first10.gd `link_tajny`): no stand or station starts an ordinary order meanwhile, so a
 ## long pick-a-job delivery never comes before his call (F 21 Dec, build 21).
 var call_first := Callable()
+## Kebabulo's job on the first receipt (tajny_klient.gd `receipt_offer`, wired by first10.gd `link_tajny`): asked once
+## the pay is saved, {} for the plain receipt. `opening_answer(index)` hears the button, or -1 when the receipt went
+## by itself, after this run has ended.
+var opening_offer := Callable()
+var opening_answer := Callable()
+var _opening := {}
 ## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
@@ -1029,8 +1035,9 @@ func _run_tick(dt: float) -> void:
 			_deliver_tick(dt)
 			_route_tick(dt)
 		Stage.RESULT:
-			if _t > RESULT_LIFE or _flat(car.global_position, _result_at) > RESULT_OFF:
-				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > RESULT_LIFE else "drove off"))
+			var life := float(_opening.get("life", RESULT_LIFE))
+			if _t > life or _flat(car.global_position, _result_at) > RESULT_OFF:
+				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > life else "drove off"))
 				_close_result()
 
 
@@ -1207,6 +1214,7 @@ func _ended() -> void:
 		_first_receipt_open = false
 		first_receipt_changed.emit(false)
 	_next_offer = {}
+	_opening = {}
 	_cool_places_near_car()
 	stage = Stage.NONE
 	job = Job.NONE
@@ -2178,8 +2186,9 @@ func _kebab_result() -> void:
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
 	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
+	_opening = opening_offer.call(self) if first and opening_offer.is_valid() else {}
 	if first and first_guided:
-		var hook := StoryArc.words("first_done")
+		var hook: Array = _opening.get("quote", StoryArc.words("first_done"))
 		quote += "„%s”\n" % hook[0]
 		quote_en += "%s\n" % hook[1]
 	var money := "Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [fare, tip,
@@ -2196,6 +2205,10 @@ func _kebab_result() -> void:
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
 			[str(FirstSteps.words("first_delivered_pay")[0]) % [quote, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(0, was_locked),
 			str(FirstSteps.words("first_delivered_pay")[1]) % [quote_en, wallet.zl - zl_before, _money(wallet.zl)] + _unlock_line(1, was_locked)]
+	if not _opening.is_empty():
+		# His job stands right under the customer's words, in view without a scroll; the sum is the ticket's.
+		var ask: Array = _opening["line"]
+		body = [quote + str(ask[0]) + _unlock_line(0, was_locked), quote_en + str(ask[1]) + _unlock_line(1, was_locked)]
 	var next_line: Array = []
 	if not first:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
@@ -2219,7 +2232,7 @@ func _kebab_result() -> void:
 		for lang in 2:
 			var tail := str(next_line[lang]) if lang < next_line.size() else ""
 			body[lang] = (str(quote_line[lang]) + str(race_line[lang]) + ("\n" + tail if tail != "" else "")).strip_edges()
-	show_card(head, body, result_buttons(first, not _next_offer.is_empty()), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
+	show_card(head, body, _opening.get("buttons", result_buttons(first, not _next_offer.is_empty())), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
 
@@ -2252,7 +2265,8 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 
 ## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
 func _unlock_line(lang: int, was_locked: bool) -> String:
-	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
+	# First minute v3: the receipt's last word, unless Kebabulo's job is on it: one thing to do at a time.
+	var city := "\n" + str(FirstSteps.words("fm_city")[lang]) if _opening.is_empty() else ""
 	if not was_locked:
 		return city
 	unlock_told = true
@@ -2279,8 +2293,9 @@ static func result_title(first: bool, heat: float) -> Array:
 
 
 ## The delivered kebab card offers ROUTE only for an available stand. On the guided first
-## order OK alone. B20-5 (F 2026-12-08): after the first delivery congratulations and the money, then
-## stop; no "take the next kebab": Kebabulo's call comes next (tajny_klient.gd AFTER_WIN).
+## order OK alone, unless the receipt offers Kebabulo's job (`_opening`). B20-5 (F 2026-12-08): after the
+## first delivery congratulations and the money, no "take the next kebab". Since F's yes of 2026-12-26 Kebabulo's job stands on it; his call
+## (tajny_klient.gd AFTER_WIN) comes only when nobody answers.
 static func result_buttons(first: bool, available := true) -> PackedStringArray:
 	if first:
 		var ok := FirstSteps.words("first_delivered_ok")
@@ -2489,15 +2504,19 @@ func _card_pressed(index: int) -> void:
 				courier.cancel()
 				finish("quit")  # NOT NOW: no order delivered (Astra fix 1b)
 		Stage.RESULT:
-			_close_result(index == 1, "later")
+			_close_result(index == 1, "later", index)
 
 
 ## Both dismissals use the outcome that opened the card. A delivered kebab can point to the next stand.
-func _close_result(next := false, dismissal := "expired") -> void:
+## `button`: the one pressed, -1 when the card went by itself.
+func _close_result(next := false, dismissal := "expired", button := -1) -> void:
 	var offer := _next_offer
+	var opening := _opening
 	if not offer.is_empty():
 		handoff_step("kebab", "play" if next else dismissal)
 	finish(end_how)
+	if not opening.is_empty():
+		opening_answer.call(button)
 	if next and not offer.is_empty():
 		var ok := point_next_stand(offer) >= 0
 		offer_step("pin", "accepted" if ok else "blocked", "handoff")
@@ -2522,7 +2541,7 @@ func primary() -> bool:
 
 
 func secondary() -> bool:
-	if stage == Stage.ORDER or (stage == Stage.RESULT and not _next_offer.is_empty() and hud.card_is(self)):
+	if stage == Stage.ORDER or (stage == Stage.RESULT and not (_next_offer.is_empty() and _opening.is_empty()) and hud.card_is(self)):
 		_key(1)
 		return true
 	return false

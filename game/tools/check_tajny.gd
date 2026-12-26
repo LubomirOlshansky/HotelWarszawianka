@@ -178,6 +178,7 @@ func _initialize() -> void:
 	_retry_restart()
 	await _helicopter_promise()
 	_loan()
+	_receipt_job()
 	_malformed_invitation()
 	_race_start()
 	_quest_text()
@@ -1130,16 +1131,143 @@ func _loan() -> void:
 	_loan_done(t)
 	# Who isn't asked: the kebab bought, a replay, a save that flies.
 	t = _loan_probe(0, hud, dlg)
-	_expect(t._lends(), "loan: a new player is asked")
+	_expect(t.lends_heli(), "loan: a new player is asked")
 	t.saved = Tajny.Saved.BOUGHT
-	_expect(not t._lends(), "loan: not with the kebab bought")
+	_expect(not t.lends_heli(), "loan: not with the kebab bought")
 	t.saved = Tajny.Saved.NONE
 	t.intent = "replay"
-	_expect(not t._lends(), "loan: not in a replay")
+	_expect(not t.lends_heli(), "loan: not in a replay")
 	t.intent = ""
 	t.wallet.intro[Wallet.LEGACY_FLIGHT] = 1
-	_expect(not t._lends(), "loan: not for a save that flies")
+	_expect(not t.lends_heli(), "loan: not for a save that flies")
 	_loan_done(t)
+	hud.free()
+	dlg.free()
+
+
+## F 2026-12-26: Kebabulo's job stands on the first receipt. The real job's receipt, guide, director and story:
+## his invitation is used up exactly once however the receipt is answered, and the pay is saved before it.
+func _receipt_job() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	for how: String in ["fly", "drive", "unanswered", "later", "expired", "chase", "chase_later", "no_loan", "reload"]:
+		var t := _loan_probe(0, hud, dlg)
+		var w := t.wallet as SaveWallet
+		w.intro.erase(First10.FIRST_WIN_KEY)
+		if how == "no_loan":
+			t.take_off = Callable()
+		var chase := [how == "chase"]
+		var director := Activities.new()
+		director.wallet = w
+		director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "chase" if chase[0] else ""
+		director.add(t)
+		var jobs := Jobs.new()
+		jobs.wallet = w
+		jobs.hud = hud
+		jobs._beacon = Node3D.new()
+		jobs.add_child(jobs._beacon)
+		jobs.courier = Jobs.CourierRace.new()
+		jobs.add_child(jobs.courier)
+		jobs._route = Jobs.RouteLine.new(null)
+		director.add(jobs)
+		var story := _retry_story(t, director)
+		var guide := First10.new()
+		guide.wallet = w
+		guide.jobs = jobs
+		guide.setup(false, true, true)
+		guide.link_tajny(t)
+		var beats: Array[String] = []
+		t.beat.connect(func(id: String, h: String, _at: float) -> void: beats.append(id + ":" + h))
+		jobs.first_guided = true
+		jobs.job = Jobs.Job.KEBAB
+		jobs.stage = Jobs.Stage.RESULT
+		jobs.phase = Activity.Phase.RUN
+		jobs.end_how = "done"
+		jobs._heat = 0.9
+		jobs._order = {"first": true, "stand": 0, "name": "Saska Kępa", "customer": "Ania", "road": 1800.0}
+		jobs._kebab_result()
+		var at := "receipt (%s): " % how
+		var paid := w.zl
+		var saved := _opening_reload(w)
+		_expect(paid > 0 and saved.zl == paid and saved.keep.has(Tajny.WIN_CALL_KEY) and not StoryArc.presented(saved.intro, StoryArc.TAJNY_KEY),
+				at + "the pay and the owed call are saved while it is up, so a closed app gets his call")
+		if how == "chase":
+			_expect(hud.buttons == 1 and hud.body_en.contains("The city is yours") and not hud.body_en.contains("secret customer") and beats.is_empty(),
+					at + "a chapter that can't start is not offered: %s" % hud.body_en)
+		else:
+			_expect(hud.button_words_en == PackedStringArray(["TAKE THE JOB", "LATER"]) and hud.body_en.contains("secret customer")
+					and not hud.body_en.contains("The city is yours") and beats == ["tk_receipt:shown"], at + "it offers his job: %s %s" % [hud.button_words_en, hud.body_en])
+			_expect(hud.body_en.contains("helicopter") == (how != "no_loan"), at + "it names the helicopter only when he can lend it: %s" % hud.body_en)
+		_expect(guide.invites(), at + "the map hint waits")
+		match how:
+			"fly", "drive", "unanswered", "no_loan":
+				hud.press(0)
+				_expect(jobs.idle() and t.phase == Tajny.Phase.OFFER and hud.buttons == 2 and not w.keep.has(Tajny.WIN_CALL_KEY) and w.zl == paid,
+						at + "TAKE THE JOB opens his offer at once (phase %d)" % t.phase)
+				_expect((hud.button_words_en == PackedStringArray(["FLY", "DRIVE"])) == (how != "no_loan"), at + "the choice: %s" % [hud.button_words_en])
+				if how == "unanswered":
+					for k in roundi((t.card_life + 1.0) / 0.5):
+						t._process(0.5)
+					_expect(t.idle() and w.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 0}, at + "an offer nobody answers keeps his call back")
+					_tick_story(story, 90.0)
+					_expect(t.phase == Tajny.Phase.RING and t.w("ring_again")[1] in hud.body_en, at + "he calls back after 90 s: %s" % hud.body_en)
+				else:
+					hud.press(1 if how == "drive" else 0)
+					_expect(t.phase == Tajny.Phase.RUN and w.zl == paid + Tajny.ADVANCE and not w.keep.has(RETRY_KEY), at + "the job runs, the advance paid once")
+					_expect(t.legs == (["air"] if how == "fly" else ["shop"]), at + "it sets off: %s" % [t.legs])
+					_tick_tajny(t, 5.0)
+					t.finish("quit")
+					_tick_tajny(t, 120.0)
+					_tick_story(story, 120.0)
+					_expect(t.idle() and not beats.any(func(b: String) -> bool: return b.begins_with("tk_call")), at + "his call never rings after it: %s" % [beats])
+			"later", "chase_later":
+				chase[0] = how == "chase_later"
+				hud.press(1)
+				_expect(t.idle() and jobs.idle() and t.declines == 1 and not w.keep.has(Tajny.WIN_CALL_KEY) and guide._later_due
+						and w.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 0}, at + "LATER is his call's LATER: put off, two things to do, a call back")
+				_expect(beats.slice(1) == ["tk_receipt:later", "tk_declined:receipt"], at + "its beats: %s" % [beats])
+				_expect(guide.invites(), at + "the map hint waits for the two things too")
+				chase[0] = false
+				_tick_tajny(t, 60.0)
+				_expect(t.idle(), at + "no call ten seconds after LATER")
+				_tick_story(story, 90.0)
+				_expect(t.phase == Tajny.Phase.RING and not t.w("ring_again")[1] in hud.body_en, at + "his first call is no \"me again\": %s" % hud.body_en)
+				hud.press(1)
+				_tick_story(story, 90.0)
+				_expect(t.phase == Tajny.Phase.RING and t.w("ring_last")[1] in hud.body_en, at + "the last one says so: %s" % hud.body_en)
+			"expired", "chase":
+				jobs._close_result()
+				chase[0] = false
+				_expect(jobs.idle() and t.idle() and w.keep.has(Tajny.WIN_CALL_KEY), at + "unanswered, his call stays owed")
+				_tick_tajny(t, Tajny.AFTER_WIN)
+				_expect(t.phase == Tajny.Phase.RING and "tk_call:after_win" in beats, at + "he rings ten seconds later: %s" % [beats])
+			"reload":
+				chase[0] = true  # a chase began while it was up
+				hud.press(0)
+				_expect(t.idle() and jobs.idle() and w.keep.has(Tajny.WIN_CALL_KEY) and "tk_receipt:blocked" in beats, at + "a refused start uses nothing up: %s" % [beats])
+				chase[0] = false
+				_tick_tajny(t, Tajny.AFTER_WIN)
+				_expect(t.phase == Tajny.Phase.RING, at + "he rings once the player is free")
+				hud.hide_card()
+				var back := _opening_install(saved, hud, dlg)
+				var again := Activities.new()
+				again.wallet = saved
+				again.opening_caller = back
+				again.add(back)
+				_tick_tajny(back, Tajny.AFTER_WIN + 1.0)
+				_expect(back.phase == Tajny.Phase.RING and saved.zl == paid, at + "the game closed on the receipt: the money is there and he rings (phase %d, %s, %s)" % [back.phase, saved.keep, saved.intro])
+				back._hide_own_card()
+				back.free()
+		hud.hide_card()
+		saved.free()
+		guide.free()
+		story.free()
+		jobs.free()
+		_loan_done(t)
 	hud.free()
 	dlg.free()
 

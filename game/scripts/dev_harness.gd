@@ -593,11 +593,8 @@ func _opening_drive_frame(dt: float) -> void:
 					or not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
 				_opening_fail("payment, first win, or pending invitation missing from receipt")
 				return
-			if not m.hud._card_actionable():
-				return
-			m.hud.press_card(0)
-			if _opening_receipt_at == INF:
-				_opening_fail("receipt close did not reach the job signal")
+			if m.jobs._opening.is_empty():
+				_opening_fail("the first receipt does not offer Kebabulo's job")
 				return
 			if not _opening_road_track():
 				_opening_fail("no road route out of the delivery")
@@ -607,7 +604,7 @@ func _opening_drive_frame(dt: float) -> void:
 			_opening_road_frame(dt)
 
 
-## The receipt-close signal is the player's first chance to receive the invitation.
+## A receipt left unanswered closes with this signal, and Kebabulo's call is due from then on.
 func _opening_receipt_changed(open: bool) -> void:
 	if not open:
 		_opening_receipt_at = m.first10.t
@@ -647,7 +644,7 @@ func _opening_road_track() -> bool:
 		points[i] = m.graph.point_at(e, m.graph.project(e, points[i]), m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
 	_opening_track.set_route(points, edges)
 	_opening_distance = 0.0
-	return _opening_track.total() > OPENING_ROAD_SPEED * OPENING_RING_LIMIT
+	return _opening_track.total() > OPENING_ROAD_SPEED * OPENING_RING_LIMIT + Jobs.RESULT_OFF
 
 
 func _opening_follow(dt: float, speed: float) -> void:
@@ -667,19 +664,23 @@ func _opening_place(at: Vector2, dir: Vector2, speed: float, height: float) -> v
 	m.car.reset_physics_interpolation()
 
 
-## Use a short low-speed leg so the tip reaches the director, then measure the ring at road speed.
+## The player who drives off without answering the receipt: it closes behind the car, no map tip gets
+## in before Kebabulo, and he rings at road speed. The receipt's own two buttons are check_tajny's.
 func _opening_road_frame(dt: float) -> void:
+	if _opening_receipt_at == INF:
+		_opening_follow(dt, OPENING_ROAD_SPEED)
+		return
 	var elapsed := m.first10.t - _opening_receipt_at
 	if elapsed > OPENING_RING_LIMIT:
 		_opening_fail("no visible owned Kebabulo ring with saved presentation within 15 s of receipt close")
 		return
-	if elapsed >= 2.0 and not _opening_tip_admitted:
-		_opening_fail("the post-delivery map tip did not reach the message director at low speed")
+	if _opening_tip_admitted:
+		_opening_fail("the map tip came before Kebabulo's call")
 		return
 	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
 			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
-		if m.hud._kmh < 50 or not _opening_tip_admitted:
-			_opening_fail("ring presented without a tip submission and HUD speed of at least 50 km/h")
+		if m.hud._kmh < 50:
+			_opening_fail("ring presented below a HUD speed of 50 km/h")
 			return
 		m.hud.press_card(0)
 		if m.tajny.phase != Activity.Phase.OFFER:
@@ -689,7 +690,7 @@ func _opening_road_frame(dt: float) -> void:
 		print("opening-drive: OK ring %.1f s after receipt" % elapsed)
 		m.get_tree().quit()
 		return
-	_opening_follow(dt, 2.0 if elapsed < 2.0 else OPENING_ROAD_SPEED)
+	_opening_follow(dt, OPENING_ROAD_SPEED)
 
 
 func _opening_fail(reason: String) -> void:

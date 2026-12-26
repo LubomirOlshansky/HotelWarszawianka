@@ -4844,6 +4844,29 @@ func _s_o_guided() -> void:
 			and r.hud.body_en.ends_with("PHONE UNLOCKED\nThe city is yours."), "G: the first receipt opens with the phone-only unlock")
 	_close_result()
 	_ok(receipt == [true, false], "G: dismissing the first result releases its reading slot exactly once")
+	# F 2026-12-26: with Kebabulo's job on it (check_tajny.gd plays what follows), the answer comes once, after the run.
+	var answers: Array = []
+	q.opening_offer = func(_closing: Object) -> Dictionary: return {"quote": ["q", "q"], "line": ["Robota", "A job"], "life": 20.0, "buttons": PackedStringArray(["B|T", "P|L"])}
+	q.opening_answer = func(i: int) -> void: answers.append([i, q.idle()])
+	for how: String in ["primary", "secondary", "life", "drove_off"]:
+		q.job = Jobs.Job.KEBAB
+		q.phase = Activity.Phase.RUN
+		q._order = {"first": true, "stand": fs, "name": "Kępa", "customer": "Ania", "road": 900.0}
+		q._result_shown("done")
+		q._kebab_result()
+		_ok(r.hud.buttons == 2 and r.hud.body_en.contains("A job") and not r.hud.body_en.contains("city is yours"), "G %s: the job is on the receipt" % how)
+		match how:
+			"primary": q.primary()
+			"secondary": q.secondary()
+			"life":
+				_f(roundi((Jobs.RESULT_LIFE + 2.0) * 60.0))
+				_ok(not q.idle(), "G: a receipt that asks stays longer than a plain one")
+				_f(roundi(7.0 * 60.0))
+			"drove_off":
+				_by(q._result_at, Jobs.RESULT_OFF + 5.0)
+				_f()
+	_ok(answers == [[0, true], [1, true], [-1, true], [-1, true]], "G: one answer each, after the run has ended: %s" % [answers])
+	q.opening_offer = Callable()
 	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
 	var other: int = (fs + 1) % (q._stands as Array).size()
 	while not q.stand_open(other):
