@@ -4776,7 +4776,7 @@ func _s_o_films() -> void:
 	var ring: Vector3 = _stand(fs)["ring"]
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
-	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_eaten" and _stage() == 1, "G: the pull-in plays the gallery's scene before the drive (stage %d)" % _stage())
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_order" and _stage() == 1, "G: the pull-in plays the museum's order before the drive (stage %d)" % _stage())
 	_skip_film(q)
 	_ok(_stage() == 2 and r.hud.toasts[-1].contains(Jobs.FIRST_DOOR_CUSTOMER), "G: the curator's order drives off after the scene (%s)" % r.hud.toasts[-1])
 	_o_park(300.0, 46.0)
@@ -4788,9 +4788,10 @@ func _s_o_films() -> void:
 	_f()
 	_ok(q.pixel_scenes == null and _stage() == 2, "G: the order taken again doesn't tell the story twice (stage %d)" % _stage())
 	_deliver()
-	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_again" and r.wallet.payments.is_empty() and r.hud.card == "", "G: at the door the second scene comes before the receipt")
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_eaten" and r.wallet.payments.is_empty() and r.hud.card == "", "G: at the door the second scene comes before the receipt")
 	_skip_film(q)
 	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and r.hud.card != "", "G: then the pay and its receipt, once")
+	_ok(r.hud.body_en.begins_with("KEBAB, 2026. Delivery: 0:"), "G: the receipt is the exhibit's label with the player's time (%s)" % r.hud.body_en)
 	_ok(up == [true, false, true, false], "G: the game is held and let go once for each scene: %s" % [up])
 	_ok(not bool(q._make_kebab_order(fs, 1).get("filmed", false)), "G: an ordinary order has no scene")
 

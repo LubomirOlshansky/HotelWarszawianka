@@ -1,5 +1,5 @@
-"""The first kebab (jobs.gd, the guided first order): an art opening in the pavilion on Świętokrzyska. The work is a kebab
-taped to the wall; a hungry man eats it, nobody minds, and the curator orders another. After the delivery it hangs again.
+"""The first kebab (jobs.gd, the guided first order): the museum orders a kebab as an exhibit, to be taped to its wall.
+The player brings it; it hangs, a hungry man eats it, nobody minds, and the curator orders another.
 
 usage: python3 first.py FRAMES.npz [scene ...]   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
 
@@ -97,20 +97,17 @@ def crowd(im, f, nod=False):
     stand(im, VISIT[7 if nod and f % 12 < 6 else 6], 138)
 
 
-def g_look():
-    """The work, the people. He comes in from the left and stops before it."""
-    for f in range(22):
-        im = room()
-        crowd(im, f)
-        x = min(62, -4 + f * 5)
-        under(im, x)
-        stand(im, EATER[(1, 0, 2, 0)[f // 2 % 4]] if x < 62 else EATER[3 if f >= 18 else 0], x + (4 if f >= 18 else 0))
+def g_empty():
+    """The exhibition is open; the exhibit is on its way."""
+    for f in range(17):
+        im = room(False)
+        crowd(im, f + 6)
         yield im
 
 
 def g_bare():
     """Only the tape is left. They look at it as they looked at the kebab; he stands among them and chews."""
-    for f in range(16):
+    for f in range(11):
         im = room(False)
         crowd(im, f + 4, nod=f >= 8)
         under(im, 62)
@@ -139,6 +136,21 @@ def rip(im, x, y, n):
 
 def at(im, a, x, y):
     lay(im, a, x - a.width // 2, y - a.height // 2)
+
+
+def c_kebab():
+    """The kebab on Zdzich's counter, as big as a painting. The light goes over the foil."""
+    for f in range(15):
+        im = Image.new("RGBA", (W, H), (44, 26, 62))
+        d = ImageDraw.Draw(im)
+        d.rectangle((0, 50, W, H), (150, 152, 178)), d.rectangle((0, 50, W, 51), (206, 208, 222)), d.rectangle((0, 80, W, H), (116, 108, 142))
+        d.polygon(((30, 80), (58, 56), (170, 56), (150, 80)), (250, 240, 224)), d.line(((30, 80), (150, 80)), (206, 190, 190))
+        at(im, WRAP[2], 98, 43)
+        g = f - 6
+        if 0 <= g < 4:  # a glint of four pictures, on the foil only
+            x, y = 76 + g * 5, 74 - g * 5
+            d.line((x - 2, y, x + 2, y), WHITE), d.line((x, y - 2, x, y + 2), WHITE)
+        yield im
 
 
 def c_take():
@@ -191,14 +203,6 @@ def f_eat():
         yield im
 
 
-def f_deep():
-    """The same man before the next one."""
-    for f in range(25):
-        im = near(92, 98)
-        bust(im, SEEN[1 if f < 3 else 2 if 3 <= f < 12 and f // 2 % 2 else 4 if f in (18, 19) else 0], 60)
-        yield im
-
-
 def phone(im, f, talk):
     a = 4 if f % 30 in (26, 27) else 3 if f in talk and f // 2 % 2 == 0 else 2
     bust(im, FACE[a], 24)
@@ -206,9 +210,9 @@ def phone(im, f, talk):
 
 def f_order():
     """The curator rings the stand. The Palace looks in."""
-    for f in range(27):
+    for f in range(17):
         im = near(214, 86)
-        phone(im, f, range(2, 20))
+        phone(im, f + 15, range(15, 27))
         yield im
 
 
@@ -235,6 +239,8 @@ def street_parts():
 
 
 BACK, STAND = street_parts()
+## His open mouth, from the pose that has one, for the pose with the phone.
+MOUTH, MOUTH_AT = ZDZICH[2].crop((21, 14, 29, 20)), (21, 14)
 
 
 def driver(im, x, y, back):
@@ -263,19 +269,33 @@ def roll(im, x, y):
     s.put(im)
 
 
+def stall(im, x, y, z, back=True):
+    """The car at `x`, the stand before it with Zdzich `z` behind its counter."""
+    lay(im, CAR, x, y)
+    driver(im, x + 35, y + 7, back)
+    lay(im, STAND, 0, 0)
+    lay(im, z, 44, 83 - ZDZICH[0].height)
+    im.paste(STAND.crop((0, 82, 83, H)), (0, 82))
+
+
+def k_phone():
+    """An order like any other: Zdzich asks what he always asks. The red car waits."""
+    talking = ZDZICH[3].copy()
+    talking.paste(MOUTH, MOUTH_AT)
+    for f in range(31):
+        im = BACK.copy()
+        stall(im, 74, H - CAR.height + 1, talking if 3 <= f < 25 and f // 2 % 2 else ZDZICH[3])
+        yield im
+
+
 def k_hand():
     """The red car stands at the window, Zdzich gives, the driver takes it in, the car goes."""
-    for f in range(28):
+    for f in (*range(8, 12), *range(14, 28)):
         im = BACK.copy()
         x = 74 + (0 if f < 22 else (2, 6, 15, 32, 60, 100)[f - 22])
         y = H - CAR.height + 1 + (1 if f in (22, 23) else 0)
-        lay(im, CAR, x, y)
-        driver(im, x + 35, y + 7, f < 20)
-        lay(im, STAND, 0, 0)
         given = f >= 15
-        z = ZDZICH[0] if f < 2 or given else ZDZICH[2 if f < 12 and f // 2 % 2 == 0 else 1]
-        lay(im, z, 44, 83 - ZDZICH[0].height)
-        im.paste(STAND.crop((0, 82, 83, H)), (0, 82))
+        stall(im, x, y, ZDZICH[0 if given else 1], f < 20)
         n = {8: 8, 9: 15, 15: 20, 16: 17, 17: 13, 18: 9, 19: 5}.get(f, 20 if 10 <= f < 15 else 0)
         if n:
             if given:
@@ -289,7 +309,7 @@ def k_hand():
 
 def g_again():
     """It hangs again, and he is still hungry."""
-    for f in range(26):
+    for f in range(24):
         im = room()
         crowd(im, f)
         cx = 78 if f < 4 else min(98, 78 + (f - 3) * 4)
@@ -300,7 +320,7 @@ def g_again():
         if f >= 7:
             x = min(60, -10 + (f - 7) * 5)
             under(im, x)
-            stand(im, EATER[(1, 0, 2, 0)[f // 2 % 4]] if x < 60 else EATER[0], x)
+            stand(im, EATER[(1, 0, 2, 0)[f // 2 % 4]] if x < 60 else EATER[3 if f >= 22 else 0], x + (4 if f >= 22 else 0))
         yield im
 
 
@@ -315,7 +335,7 @@ def f_again():
         yield im
 
 
-FILMS = {"first_eaten": [g_look, c_take, g_bare, f_eat, f_order, k_hand], "first_again": [c_tape, f_deep, g_again, f_again, g_bare]}
+FILMS = {"first_order": [c_kebab, f_order, k_phone, g_empty, k_hand], "first_eaten": [c_tape, g_again, c_take, f_eat, g_bare, f_again]}
 
 if __name__ == "__main__":
     save(sys.argv[1], {k: v for k, v in FILMS.items() if len(sys.argv) < 3 or k in sys.argv[2:]})

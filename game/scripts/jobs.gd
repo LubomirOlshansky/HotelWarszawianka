@@ -92,10 +92,12 @@ const BUMP_FREE := 3.0
 const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
-const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
+## The museum's own pavilion is made up (F 2026-12-26: somebody orders a kebab for the Museum of Modern Art as an exhibit). The museum
+## itself is across the road from the stand: getting to its kerb takes a turn back that the route can't show yet.
+const FIRST_DOOR_NAME := "Pawilon Muzeum"
 ## Who waits there on the guided first order: the curator of the two pixel scenes round it (F 2026-12-26).
 const FIRST_DOOR_CUSTOMER := "Borys"
-const FIRST_FILMS: Array[String] = ["first_eaten", "first_again"]
+const FIRST_FILMS: Array[String] = ["first_order", "first_eaten"]
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -1522,7 +1524,7 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	# Across the river the customer's line says so; elsewhere any line that fits.
 	var l: Array = dialogue.line("kebab_order", kind, across)
 	var customer: String = dialogue.notes(l).get("customer", CUSTOMERS[rng.randi() % CUSTOMERS.size()])
-	# The kebab eaten off the gallery's wall: that story is only true at the pavilion.
+	# The kebab for the museum's wall: that story is only true at its pavilion.
 	pick["filmed"] = first and first_guided and pick.get("id") == FIRST_DOOR_ID
 	pick["customer"] = FIRST_DOOR_CUSTOMER if pick["filmed"] else customer
 	pick["line"] = l
@@ -1758,8 +1760,9 @@ func _first_handover(i: int, o: Dictionary) -> void:
 	first_delivery_started.emit()
 	var ticket: Array = FirstSteps.words("fm_ticket")
 	hud.toast(str(ticket[0]) % [o["customer"], o["name"]], str(ticket[1]) % [o["customer"], o["name"]], Messages.QUEST_LINE)
-	var words: Array = FirstSteps.words("fm_handover")
-	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
+	if not bool(o.get("filmed", false)):  # else Zdzich has said his line in the scene
+		var words: Array = FirstSteps.words("fm_handover")
+		bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
 	print("kebab order %d: stand %d -> %s (%s), %d m by road, handed over (first minute)" % [_orders, i, o["name"], o["customer"], roundi(o["road"])])
 
 
@@ -2219,6 +2222,12 @@ func _kebab_result() -> void:
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
 	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
+	if first and bool(_order.get("filmed", false)):
+		# The receipt is the exhibit's label: the player's own time, and how long it hung (F 2026-12-26, Astra's idea).
+		var label: Array = FirstSteps.words("fm_exhibit")
+		var drove := "%d:%02d" % [int(_clock) / 60, int(_clock) % 60]
+		quote = str(label[0]) % drove + "\n"
+		quote_en = str(label[1]) % drove + "\n"
 	_opening = opening_offer.call(self) if first and opening_offer.is_valid() else {}
 	if first and first_guided:
 		var hook: Array = _opening.get("quote", StoryArc.words("first_done"))
