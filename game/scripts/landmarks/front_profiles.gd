@@ -54,6 +54,8 @@ func _fp_match(rows: Array, width: float) -> Dictionary:
 
 func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dictionary, style: String, bridged: bool) -> bool:
 	var profile := _fp_match(look.get("facades", []), width)
+	if top - g < float(profile.get("min_height", 0.0)):
+		profile = {}
 	if profile.is_empty() and style not in ["full", "windows"] and not look.has("yard"):
 		return false
 	if profile.has("wall"):
@@ -61,10 +63,15 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	var wall: Color = look["wall"]
 	_mode = M_STONE
 	var bottom := foot if bridged else foot - 0.4
-	var ground := float(look["ground"])
+	var ground := float(profile.get("ground", look["ground"]))
 	var first := foot + 0.3 if bridged else g + maxf(0.6, ground)
 	if profile.has("firewall"):
 		_fp_firewall(width, bottom, top, profile["firewall"])
+		# stair_light: [face fraction, half width, drop below eave, height]
+		if profile.has("stair_light"):
+			var light: Array = profile["stair_light"]
+			kit_casement(width * float(light[0]), top - float(light[2]), float(light[3]),
+					float(light[1]), look["frame"], PAL_GLASS_DARK, Bars.CROSS, false)
 		return true
 	var end := _w(width, 0)
 	if profile.has("yard") or (profile.is_empty() and look.has("yard")):
@@ -319,7 +326,11 @@ func _fp_recess(span: Vector2, y: float, h: float, v: float, row: Dictionary, lo
 	else:
 		kit_deep_loggia(u0, u1, low, high, v, back, wall.darkened(0.48), look["frame"], PAL_GLASS_DARK, _lit_flat((u0 + u1) * 0.5, y))
 		var front := Color(row["color"]) if row.has("color") else look["accent"] as Color
-		_kbox(u0 + 0.035, u1 - 0.035, v - 0.12, v + 0.03, low, low + float(row.get("parapet", 0.78)), front)
+		var rail_top := low + float(row.get("parapet", 0.78))
+		if row.get("flat_panel", false):
+			_kquad(u0 + 0.035, u1 - 0.035, low, rail_top, v + 0.03, front)
+		else:
+			_kbox(u0 + 0.035, u1 - 0.035, v - 0.12, v + 0.03, low, rail_top, front)
 
 
 func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, spec: Dictionary, look: Dictionary) -> void:
@@ -410,6 +421,19 @@ func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, 
 	var high := top if k == floors - 1 else y + h
 	var base: bool = k == 0 and row.get("base", false)
 	var low := _g - 0.4 if base else y
+	# A round bay is faceted at the shoulders, with a flat center for the sash.
+	if row.get("round", false):
+		var shoulder := (span.y - span.x) * 0.17
+		var ring := PackedVector2Array([_w(span.x, -0.03), _w(span.x + shoulder * 0.30, depth * 0.58),
+				_w(span.x + shoulder, depth), _w(span.y - shoulder, depth),
+				_w(span.y - shoulder * 0.30, depth * 0.58), _w(span.y, -0.03)])
+		for i in ring.size() - 1:
+			_wall(ring[i], ring[i + 1], low, high, -(ring[i + 1] - ring[i]).normalized().orthogonal(), wall)
+		if last:
+			_cap(ring, high, look["roof"])
+		if not base and (not _fp_interval(row, k - 1, floors) or k == 0):
+			_soffit(ring, y, wall)
+		return
 	_wall(_w(span.x, 0), _w(span.x, depth), low, high, -_a, wall)
 	_wall(_w(span.x, depth), _w(span.y, depth), low, high, _b, wall)
 	_wall(_w(span.y, depth), _w(span.y, 0), low, high, _a, wall)
@@ -818,6 +842,19 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 	var sag := float((look.get("attic", {}) as Dictionary).get("sag", 0.0)) if rise > 0.0 else 0.0
 	var equipment: Array = look.get("rooftop", [])
 	for row: Array in equipment:
+		# deck: [kind, flat x/z outline, height, wall, roof, glazed?]
+		if row[0] == "deck":
+			var deck := kit_ccw(_pts(row[1]))
+			if rise == 0.0 and deck.size() >= 3 and Array(deck).all(
+					func(p): return Geometry2D.is_point_in_polygon(p, poly)):
+				var high_y := top + float(row[2])
+				_prism(deck, top - 0.06, high_y, Color(row[3]), Color(row[4]), M_STONE, M_STONE)
+				if row.size() > 5 and row[5]:
+					for i in deck.size():
+						var a := deck[i]
+						var b := deck[(i + 1) % deck.size()]
+						_fp_upper(kit_front_out(a, b, _out(deck, a, b)), top, high_y, {}, true)
+			continue
 		# A ridge stack runs with the longest edge, across the ridge on a perpendicular wing.
 		_a = across if row[0] == "party_stack" else along
 		_b = Vector2(-_a.y, _a.x)
@@ -844,7 +881,7 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 		if edge < 0.36 or (attempt < int(stacks[0]) * 9 and not clustered):
 			continue
 		if placed.any(func(p: Vector2): return p.distance_to(at) < 1.60) or equipment.any(
-				func(r): return Vector2(r[1], r[2]).distance_to(at) < maxf(r[3], r[4]) + 0.7):
+				func(r): return r[0] != "deck" and Vector2(r[1], r[2]).distance_to(at) < maxf(r[3], r[4]) + 0.7):
 			continue
 		var kind := k % 6
 		var hw := [1.25, 0.46, 0.64, 0.31, 1.14, 1.02][kind] as float * rng.randf_range(0.83, 1.15)
