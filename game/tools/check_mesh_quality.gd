@@ -820,7 +820,7 @@ const BUDGET := {
 	"burakowska_16": 25000,  # 2026-12-23 (specs/burakowska_16.md): an exception, four blocks of 9 to 16 storeys with a balcony run on each floor (24778 tris)
 	"klopot_hotel": 3000,  # 2026-12-23 (specs/klopot_hotel.md)
 	"burakowska_yard": 1700,  # 2026-12-23 (specs/burakowska_yard.md)
-	"wtt": 2200,  # 2026-12-26 the foot after photos (1826 tris); 2026-11-15 photo rework: crown slits, the mast from its mapped foot
+	"wtt": 2200,  # 2026-12-26 the foot after photos (1952 tris); 2026-11-15 photo rework: crown slits, the mast from its mapped foot
 	"hoza_1": 3600,  # 2026-12-22 (docs/landmarks/specs/hoza_1.md)
 	"mokotowska_73": 1300,  # 2026-12-22 (docs/landmarks/specs/mokotowska_73.md)
 	"mokotowska_71": 3200,  # 2026-12-22 (docs/landmarks/specs/mokotowska_71.md)

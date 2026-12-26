@@ -3753,11 +3753,25 @@ func _wtt_foot(b: Dictionary, poly: PackedVector2Array, parts: Array[Dictionary]
 		var at: Vector2 = ((mid[0] as Vector2) + mid[1]) * 0.5
 		_prism(_square(at, 0.7), g - 0.4, g + h + 1.6, WTT_SLIT, WTT_SLIT, M_STONE, M_STONE)
 	elif not lobby:
-		var c := _centre(poly)
-		for k in 5:
-			var x := c.x - 10.0 + 5.0 * k
-			_prism(PackedVector2Array([Vector2(x - 1.0, c.y - 7.0), Vector2(x + 1.0, c.y - 7.0), Vector2(x + 1.0, c.y + 7.0),
-					Vector2(x - 1.0, c.y + 7.0)]), g + h, g + h + 1.1, WTT_LOBBY, WTT_LOBBY.lightened(0.25), M_STONE, M_STONE)
+		# its roof is glass in a pale steel grid (3D view from above)
+		var deck := Geometry2D.offset_polygon(poly, -1.6)
+		if deck.size() == 1:
+			var pane: PackedVector2Array = deck[0]
+			_prism(pane, g + h, g + h + 0.35, WTT_LOBBY, WTT_SLIT.lightened(0.06), M_STONE, M_STONE)
+			var box := _box_of([pane])
+			var keep := _mode
+			_mode = M_STONE
+			for k in range(1, 12):
+				var across := k < 7
+				var t := k / 7.0 if across else (k - 6) / 6.0
+				var line := PackedVector2Array([Vector2(lerpf(box.position.x, box.end.x, t), box.position.y - 1.0),
+						Vector2(lerpf(box.position.x, box.end.x, t), box.end.y + 1.0)]) if across \
+						else PackedVector2Array([Vector2(box.position.x - 1.0, lerpf(box.position.y, box.end.y, t)),
+						Vector2(box.end.x + 1.0, lerpf(box.position.y, box.end.y, t))])
+				for cut: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, pane):
+					var y := g + h + (0.42 if across else 0.46)
+					_beam(Vector3(cut[0].x, y, cut[0].y), Vector3(cut[-1].x, y, cut[-1].y), 0.22, WTT_LOBBY.lightened(0.3))
+			_mode = keep
 	return true
 
 
