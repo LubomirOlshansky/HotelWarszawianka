@@ -348,6 +348,8 @@ var cassettes: Node
 var flying: Callable
 ## --first10: the replay's scripted triggers (with --autopilot), its lines, the check and the quit.
 var scripted := false
+## The replay's longest ride (m by road): one of 4.4 km made Powiśle 30 s late, with this bound it has about 100 s to spare.
+const REPLAY_RIDE_M := 2500.0
 ## The guide runs on this save (`guide_due` at `begin`).
 var guide := false
 ## This launch is the guide's first (`first_launch`): the opening flyover and the Palace start.
@@ -716,6 +718,8 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	automatic_offers_held = director.automatic_offers_held
 	_foreground_tick = director.foreground_tick
 	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	if scripted and jobs != null and jobs.get("rides") != null:
+		jobs.rides.road_max = REPLAY_RIDE_M
 	_held_cue = int(Hints.STEER_CUES.get(ctx.flags.hint_flag, 0))
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
@@ -1647,6 +1651,9 @@ func link_tajny(tajny: Node) -> void:
 	tajny.wait_first = first_win_waits
 	if jobs != null and "call_first" in jobs and tajny.has_method("win_call_pending"):
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
+	if jobs != null and "opening_offer" in jobs and tajny.has_method("receipt_offer"):
+		jobs.opening_offer = tajny.receipt_offer
+		jobs.opening_answer = tajny.receipt_answer
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
 	if tajny.has_signal("put_off") and not tajny.put_off.is_connected(later_choice):
@@ -1726,6 +1733,12 @@ func later_choice() -> void:
 		return
 	_later_due = true
 	_later_at = t + LATER_DELAY
+
+
+## Kebabulo's invitation, or what LATER to it leads to, is still open: the map's hint waits (hints.gd).
+func invites() -> bool:
+	return _first_receipt or _later_due or _choice_pending or _choice_up \
+			or (_tajny != null and _tajny.has_method("win_call_pending") and bool(_tajny.win_call_pending()))
 
 
 ## The player rang Kebabulo back meanwhile: there is no gap to fill, now or after the chapter.

@@ -1226,10 +1226,9 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	_xmas_solids.clear()
 	_soft_cars = PackedFloat64Array()
 	_soft_guard = PackedFloat64Array()
-	# Lazy caches filled from `data`, which is this sector's file: kept from an earlier sector they would
+	# The lazy cache filled from `data`, which is this sector's file: kept from an earlier sector it would
 	# hold that sector's roads and make the result depend on the build order (check_sector_order.gd).
-	_powisle_segs.clear()
-	_nowy_segs.clear()
+	_data_streets.clear()
 	_scratch_roof.resize(_roof.size())
 	_scratch_roof.fill(NO_ROOF)
 	if proxy_colours:
@@ -1270,8 +1269,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	_solids.clear()
 	_xmas_solids.clear()
 	_wet_lamps = PackedFloat32Array()
-	_powisle_segs.clear()
-	_nowy_segs.clear()
+	_data_streets.clear()
 	data = whole
 	_out = self
 	_in_sector = false
@@ -16842,22 +16840,31 @@ const TAMKA_HOMES := ["apartments", "yes", "residential", "house"]
 
 ## The distance from a point to the nearest Dobra or Tamka centre line (INF beyond 80 m).
 func _powisle_distance(at: Vector2) -> float:
-	if not _powisle_filled:
-		_powisle_filled = true
-		for r in data.get("roads", []):
-			if not POWISLE_STREETS.has(str(r.get("name", ""))) or bool(r.get("bridge", false)):
-				continue
-			var p: Array = r["p"]
-			for i in range(0, p.size() - 3, 2):
-				_powisle_segs.append([Vector2(float(p[i]), float(p[i + 1])), Vector2(float(p[i + 2]), float(p[i + 3]))])
 	var best := INF
-	for sg: Array in _powisle_segs:
+	for sg: Array in _street_lines(&"powisle", POWISLE_STREETS):
 		if absf(at.x - sg[0].x) > 80.0 or absf(at.y - sg[0].y) > 80.0:
 			continue
 		best = minf(best, Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1]).distance_to(at))
 	return best
-var _powisle_segs: Array = []
-var _powisle_filled := false  # a sector with none of the streets reads the roads once, not per call
+
+
+## The centre lines [a, b] of the named streets in `data` (bridges apart), read once and kept under `key`.
+## An entry, empty or not, is the only sign that the roads were read: until 2026-12-26 a separate flag said
+## so, build_sector emptied the lines but not the flag, and every sector after a builder's first had no
+## Dobra, Tamka or Nowy Świat, so their houses lost their fronts in the prebuilt city.
+func _street_lines(key: StringName, names: Array) -> Array:
+	if _data_streets.has(key):
+		return _data_streets[key]
+	var lines := []
+	for r in data.get("roads", []):
+		if not names.has(str(r.get("name", ""))) or bool(r.get("bridge", false)):
+			continue
+		var p: Array = r["p"]
+		for i in range(0, p.size() - 3, 2):
+			lines.append([Vector2(float(p[i]), float(p[i + 1])), Vector2(float(p[i + 2]), float(p[i + 3]))])
+	_data_streets[key] = lines
+	return lines
+var _data_streets := {}  # `_street_lines`' cache, for one sector's `data`: build_sector clears it
 
 
 ## One wall triangle `t` of a Dobra or Tamka tenement: its cornice, string course and, when the
@@ -16903,25 +16910,14 @@ var _mariensztat := PackedVector2Array()
 ## Whether a point stands in the houses of Nowy Świat (NOWY_REACH of its centre line, short of
 ## Al. Jerozolimskie), apart from the historic districts, which keep their own dress.
 func _nowy_swiat(at: Vector2) -> bool:
-	if not _nowy_filled:
-		_nowy_filled = true
-		for r in data.get("roads", []):
-			if str(r.get("name", "")) != NOWY_STREET or bool(r.get("bridge", false)):
-				continue
-			var p: Array = r["p"]
-			for i in range(0, p.size() - 3, 2):
-				var a := Vector2(float(p[i]), float(p[i + 1]))
-				var b := Vector2(float(p[i + 2]), float(p[i + 3]))
-				if a.y < NOWY_END_Z and b.y < NOWY_END_Z:
-					_nowy_segs.append([a, b])
-	for sg: Array in _nowy_segs:
+	for sg: Array in _street_lines(&"nowy", [NOWY_STREET]):
+		if sg[0].y >= NOWY_END_Z or sg[1].y >= NOWY_END_Z:
+			continue
 		if absf(at.x - sg[0].x) > 80.0 or absf(at.y - sg[0].y) > 80.0:
 			continue
 		if Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1]).distance_to(at) < NOWY_REACH:
 			return not _historic(at, 0.0)
 	return false
-var _nowy_segs: Array = []
-var _nowy_filled := false  # as _powisle_filled
 
 
 ## The named Royal Route streets' segments in this map or sector: [a, b, half width + reach].

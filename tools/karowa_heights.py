@@ -17,6 +17,9 @@ What it writes, only on Karowa's bend (x -430..-285, z -995..-885):
   decks   the viaduct's road and walks (landmarks/karowa.gd MK_DECK is the same line; --check compares them)
   aprons  the ground under the deck's two ends
   walls   the footways' retaining walls, their tops moved as much as the footway they hold
+  fills   (version 2, 2026-12-26) the ground in the viaduct's two passages, on their floor from wall to wall. The cars
+          drive the tunnels' floor there, but the ground was still the blurred 10 m grid, up to 0.9 m over it: a slope
+          of paving lay on the right half of the lane
 
 It changes no line, width or index. Runs after karowa_road (whose corridors for the same ways it replaces).
 """
@@ -33,12 +36,13 @@ import karowa_road  # noqa: E402
 from karowa_road import bearing, flat, near, pairs  # noqa: E402
 
 KEY = "karowa_heights"
-VERSION = 1
+VERSION = 2                     # 2 (2026-12-26): the ground under the viaduct's two passages
 
 # The deck's walk height: (bearing round the ring's centre, height there, rise a degree westwards).
 DECK = (16.2, -2.42, 0.0062)
 ROAD_SIDE = 6.2                 # the corridors' half width on the loop and the viaduct's top (roadway up to 5.6 m)
 STREET_SIDE = 4.4               # the same on the upper street (roadway 3.5 m)
+PASS_SIDE = 7.0                 # the passages' (their walls stand 5.95 m out; the drawn ground slopes over 1 m more)
 WALL_MIN = 0.25                 # a wall that would hold less than this is laid flat with its footway
 
 # Surveyed levels (x, z, height): the median across the roadway, averaged over 8 m along it.
@@ -140,6 +144,17 @@ def corridors():
     return out
 
 
+def passages(out):
+    """The passages' corridors, on their tunnels' own floor: two halves with flat ends, so none reaches past the arches."""
+    fills = []
+    for pc in out["tunnels"]["pieces"]:
+        p = pairs(pc["p"])
+        if any(near(p[0], a) and near(p[-1], b) for a, b in karowa_road.PASSES):
+            for l, r in ((PASS_SIDE, 0.05), (0.05, PASS_SIDE)):
+                fills.append({"p": list(pc["p"]), "h": list(pc["h"]), "l": l, "r": r, "k": "road", "s": 1})
+    return fills
+
+
 def _replaced(f):
     """karowa_road's own corridors on these ways (its LOOP_LEVEL, WEST_LEVEL and the first two of CORRIDORS)."""
     if f.get("k") != "road" or not f.get("s") or "rp" in f:
@@ -154,10 +169,18 @@ def _join(out, line):
 
 
 def apply(out, map_dir=None):
-    if KEY in out:
+    if out.get(KEY, {}).get("v") == VERSION:
         return "already applied"
     if karowa_road.KEY not in out:
         return "no Karowa bridge on this map"
+    done = _bend(out) if KEY not in out else "the bend as it was"
+    out["fills"] += passages(out)
+    out[KEY] = {"v": VERSION}
+    return "%s, passages %d" % (done, len(passages(out)))
+
+
+def _bend(out):
+    """Version 1: the loop, the deck, the upper street and what stands beside them."""
     n = {"decks": 0, "aprons": 0, "walks": 0, "walls": 0}
     dk = karowa_road.find_way(out["roads"], "deck")["dk"]
     for pc in out["decks"]["pieces"]:
@@ -198,7 +221,6 @@ def apply(out, map_dir=None):
     keep = [f for f in out["fills"] if not _replaced(f)]
     n["fills"] = "%d for %d" % (len(corridors()), len(out["fills"]) - len(keep))
     out["fills"] = keep + corridors()
-    out[KEY] = {"v": VERSION}
     return ", ".join("%s %s" % kv for kv in n.items())
 
 
@@ -209,6 +231,9 @@ def check(out):
     for c in corridors():
         if c not in out["fills"]:
             bad.append("a corridor from %s is not in the map" % c["p"][:2])
+    under = passages(out)
+    if len(under) != 2 * len(karowa_road.PASSES) or any(c not in out["fills"] for c in under):
+        bad.append("the ground under the viaduct is not on its passages' floor")
     # A roadway corner outside its corridor stands on the bank, and the asphalt is drawn over the driving level.
     for name, side in (("loop", ROAD_SIDE), ("top", ROAD_SIDE)):
         r = karowa_road.find_way(out["roads"], name)

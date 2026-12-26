@@ -22,6 +22,7 @@ The frame is F's and never changes, to the pixel. We change what is in it. One p
 - **Don't stop after stage 2 and don't wait for F between stages.** By 24 December 2026 ten places had stopped after their first before/after picture: none
   had run stage 3 or started stage 4. F gets the picture after stage 3 and the draft after stage 4; the next stage starts the same hour, and F's
   notes go in when they come. Waits only for F: the filmed reel, money, a real person, another frame.
+- Before F sees the draft or a film: skill `reel-check`. The film is made at Max after F's yes to the draft.
 - Two rounds a stage at most. Load a stage's skill when it starts, not all at once.
 - Stage 4's plan and rough video start during stage 2, on today's map. They don't wait for merges.
 - One place per thread. When a stage starts after a long build, ask the coordinator for a fresh thread; the ledger folder is its brief.

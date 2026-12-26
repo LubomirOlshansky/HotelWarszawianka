@@ -652,15 +652,119 @@ func _check_render_extras() -> void:
 	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
 	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
 	var light := build.find("tod.warm(quality, flags)")
-	var hand := build.find("LoadYield.warm_view = sv")
+	var hand := build.find("LoadYield.warm_start(sv)")
 	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
 		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	_check_first_launch()
+	if not main_src.contains('LoadYield.step("build%d" % (i + 1))') or LoadYield.LOOK_AFTER != "build%d" % (Main.LOAD_MARKS.size() - 1):
+		problems.append("loading bar: the city is not drawn for real from the build's last but one step on (%s)" % LoadYield.LOOK_AFTER)
 	for ms: int in [0, 5, 17, 40, 200, 5000]:
 		var gap := LoadYield.gap_after(ms)
 		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
 			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
 	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
 			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+## The empty warm-up view (load_yield.gd `_away`, 2026-12-23) is for a launch with no saved pipelines
+## only: with them kept it cost the Samsung A56 5.5 s a launch. It is gone once the city is looked at.
+func _check_first_launch() -> void:
+	if not LoadYield.first_launch("vulkan", false) or LoadYield.first_launch("vulkan", true) or LoadYield.first_launch("metal", false):
+		problems.append("loading bar: the empty warm-up view is not for a launch without saved Vulkan pipelines alone")
+	for first: bool in [true, false]:
+		var hidden := SubViewport.new()
+		LoadYield._first = first
+		LoadYield.warm_start(hidden)
+		if hidden.get_child_count() != (1 if first else 0) or LoadYield.warm_view != hidden:
+			problems.append("loading bar: %s launch's warm-up has %d empty cameras" % ["the first" if first else "a later", hidden.get_child_count()])
+		LoadYield.warm_look()
+		if LoadYield._away != null:
+			problems.append("loading bar: the warm-up still looks at nothing after warm_look")
+		LoadYield.warm_view = null
+		hidden.free()
+	LoadYield._first = false
+	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
+	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
+	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
+	# there exactly while the file is one the engine takes.
+	var dir := "user://check_tiers_pipes"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("pipelines.cache")
+	var good := path + LoadYield.GOOD_COPY
+	# [mark, length told, bytes more or less than told, driver, whole save kept before (0 none), counted before, after]
+	for row: Array in [[869, 100, 0, 1, 0, 148, 148], [869, 100, 37, 1, 0, 0, 148], [869, 100, 900, 1, 0, 0, 0],
+			[869, 100, 900, 1, 700, 0, 748], [869, 100, 37, 1, 50, 0, 148], [869, 100, 900, 2, 700, 0, 0],
+			[869, 100, -60, 1, 0, 0, 0], [7, 100, 37, 1, 0, 185, 185]]:
+		DirAccess.remove_absolute(good)
+		if row[4] > 0:
+			_save_pipes(path, 869, row[4], 0, 1)
+			LoadYield.look_over(dir)
+			if FileAccess.get_size(good) != LoadYield.PIPES_HEADER + int(row[4]):
+				problems.append("loading bar: a whole save of the pipelines is not copied")
+		_save_pipes(path, row[0], row[1], row[2], row[3])
+		var before := LoadYield.kept_bytes(dir)
+		LoadYield.look_over(dir)
+		var after := LoadYield.kept_bytes(dir)
+		if before != row[5] or after != row[6]:
+			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
+		if LoadYield.noted(dir) != (after > 0):
+			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
+	# A save cut short by a kill: too short for its header long after, so the whole one comes back. The copy
+	# of a file that is not whole is refused, and leaves the good one as it was.
+	_save_pipes(path, 869, 700, 0, 1)
+	LoadYield.look_over(dir)
+	_save_pipes(path, 869, 700, -300, 1)
+	if LoadYield._copy(path, good) == OK or FileAccess.get_size(good) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: half a pipelines file replaces the whole copy")
+	OS.delay_msec((LoadYield.SETTLED_S + 1) * 1000)
+	LoadYield.look_over(dir)
+	if LoadYield.kept_bytes(dir) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: a pipelines file never finished is not put right")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(good)
+	LoadYield.look_over(dir)
+	if LoadYield.noted(dir):
+		problems.append("loading bar: the note outlives the saved pipelines")
+	for f: String in DirAccess.get_files_at(dir):
+		problems.append("loading bar: the look at the saved pipelines leaves %s behind" % f)
+	DirAccess.remove_absolute(dir)
+	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
+		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
+	if not LoadYield._save_owed:
+		problems.append("loading bar: a short save of the pipelines owes no whole one")
+	LoadYield._save_owed = false
+	if not LoadYield.save_now(true, LoadYield.QUIET_LOOKS, 0) or LoadYield.save_now(false, 99, 0) \
+			or LoadYield.save_now(true, LoadYield.QUIET_LOOKS - 1, 0) or LoadYield.save_now(true, 99, LoadYield.SAVES_MAX):
+		problems.append("loading bar: the engine is asked to save its pipelines at the wrong time")
+	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
+		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
+	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
+		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
+	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
+		problems.append("loading bar: the save's shader is freed off the render thread, which the engine refuses")
+	if src.count("get_setting(SAVE_SIZE)") != 1 or src.find("get_setting(SAVE_SIZE)") < src.find("static func begin()"):
+		problems.append("loading bar: the size the engine saves its pipelines at is read during a save, so two at once can leave it at nothing")
+	if src.find("if save_now(") > src.find("elif _changed(PIPES_DIR)") or not src.contains("add_child.call_deferred(Watch.new())"):
+		problems.append("loading bar: a player who leaves soon after the first launch loses its last shaders")
+	if not src.contains("first_launch(driver, noted() and not away)"):
+		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
+
+
+func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_32(mark)
+	file.store_32(told)
+	file.store_64(0)
+	file.store_32(driver)
+	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
+	file.close()
+
+
+func _zeros(n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n)
+	return out
 
 
 ## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
