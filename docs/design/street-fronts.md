@@ -37,6 +37,14 @@ slope in, the other walls rise straight, one ring to the next, so the roof meets
 Without these keys a look builds exactly what it built before (pokorna2, slominskiego5/7 dumps
 byte-identical).
 
+For a corner with its own windows and balconies, `corners: [[x, z, tangent, "chamfer"]]`
+clips a mapped corner to one straight face. Anchor a `facades` row to that face and give it
+its own rhythm and stacks. A facade can carry a rusticated base (`rustication: [spacing, height]`)
+and a lit stair strip (`stair: [fraction, half width]`). A bay can use `bowed: true` for three
+casements on a curve, and a balcony stack can use `curved: true` for half-elliptic slabs. The
+optional `night` profile also lights yard panes on its schedule. The third entry in a
+`yard: [start, end, true]` row selects bare panes for a court.
+
 ## The steps
 
 1. **Find**: `python3 -I tools/front_needs.py` scores every wall that faces a driving road (length x
@@ -45,7 +53,8 @@ byte-identical).
    (`docs/fronts/claims.json`). Output build/fronts/needs.json + needs.md: rows of touching houses
    on one street, street sets of up to 40 houses.
 2. **Set**: `python3 -I tools/front_set.py init --set=NAME --rows=...` writes the set file with
-   starting looks from the house-type zone.
+   starting looks from the house-type zone. For a surveyed list, `--houses=ID,ID,...` uses the
+   zero-based `centrum.json` building indexes, including claimed houses and yard parts.
 2b. **Roofs**: `front_set.py roofs --set=NAME` reads each part's measured roof from the LoD2
    model: `eave` (where the walls stop), `ridge`, and `open` (the outline edges facing a street or
    court). A part with a 1.5-6 m rise gets `roof_shape: "pitched"`: slopes up from the open edges,
@@ -58,6 +67,8 @@ byte-identical).
    tower on it, marked SPLIT: `check_fronts.gd` fails the house until its look has `cuts`/`rest`
    (or it moves to the model queue). A house with no shape line fails too. Dobra's two towers on
    podiums (2355, 2341) left the set for that reason.
+   Run the roof survey before splitting a solid mapped outline around a visible court. The
+   wings inherit the measured levels and need their own open court edges and replacement probes.
 3. **Look**: `front_set.py photos --set=NAME` takes one Street View image per 25 m of street wall
    (refs/fronts-NAME/, never committed; ~300 a day for the whole project; `--max` caps a set,
    default 60). Dobra used 49, Jagiellońska 46. F OK'd Street View for street fronts on
