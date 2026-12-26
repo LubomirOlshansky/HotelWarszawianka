@@ -4643,7 +4643,7 @@ func kit_sampler() -> void:
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
 	kit_loggia(cols[7], g + 9.4, 2.5, 1.5, Rail.SOLID, PAL_SIGNAL_RED, plaster, glass)
 	kit_framed_loggia(cols[3], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_OAK, PAL_GLASS_PALE, glass, 2)
-	kit_deep_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
+	kit_lattice_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)
