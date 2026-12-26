@@ -263,9 +263,11 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `river/river_sim.gd` | Pure 60 Hz river heat. Owns hull movement, contact, course features, boost, pilots, lap timing, recovery and places. |
 | `river/river_waves.gd` | Shared chop, marked crests and tub wake. Samples the hull's height and supplies the uniforms for `river_water.gdshader`. |
 | `river/river_view.gd` | The boat chase camera's pose and FOV. The shared eye view installs its lens for the venue. |
-| `river/river_scene.gd` | The opaque wave grid ends at the baked banks. A rigid skin batches the racers, crews and flags. The boom, quay and crowd draw by visible stretch, with one wake mesh and one MultiMesh per available spectator boat kind. |
-| `river/river_bank.gd` | Uses the course's surveyed quay profile and moored hulls to place wall fittings and the two-frame crowd. |
-| `river/river_models.gd`, `river/river_model_boats.gd`, `river/river_model_fleet.gd`, `river/river_model_marks.gd`, `river/river_model_parts.gd`, `river/river_model_people.gd`, `river/river_model_quay.gd` | The river race's boats, drivers, floating markers, quay and crowd geometry. |
+| `river/river_scene.gd` | Batches the racers, wakes, booms and quay, places inflatable arches and groups spectator boats into a MultiMesh per kind. |
+| `river/river_water_grid.gd` | Uses the surveyed bank frame, boom cuts and city terrain heights to shape one opaque water mesh. Supplies the same height data to the shader and quay. |
+| `river/river_bank.gd` | Uses the course's surveyed quay profile, water height and moored hulls to set the wall, fittings and crowd. |
+| `river/river_arch.gd` | Builds each floating course arch and its banner as one coloured Shape mesh. |
+| `river/river_models.gd`, `river/river_model_boats.gd`, `river/river_model_fleet.gd`, `river/river_model_marks.gd`, `river/river_model_parts.gd`, `river/river_model_people.gd`, `river/river_model_quay.gd`, `river/river_model_spectators.gd` | The river race's boats, drivers, floating markers, quay and crowd geometry. |
 | `river/river_spray.gd` | One pool of flat facets for bow fans, rooster tails, hits and landings. |
 | `check_river_race.gd` | Drives five two-lap heats, tests contact and the course against city data, and checks the shared wave height and venue proxy. Verify step `riverrace`. |
 | `boat_race_v2.gd` | Owns the flagged Szprotka slice and its course overlay, including the training ramp and Poniatowski fork, charge and tap rules, tricks, Szymek's finale duel, and boat-specific camera lead and guide targets. Uses the baked course and the shared boat movement and activity lifecycle. |

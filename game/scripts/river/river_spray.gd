@@ -3,7 +3,7 @@ extends MultiMeshInstance3D
 
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
-const CAPACITY := 224
+const CAPACITY := 768
 const REACH := 78.0
 const GRAVITY := 26.0
 
@@ -68,7 +68,7 @@ func burst(at: Vector3, drift: Vector3, forward: Vector3, count: int) -> void:
 		var out := side * edge
 		var origin := at + out * rand(0.4, 1.2) + forward * rand(-2.5, 2.0)
 		var velocity := drift + out * rand(3.2, 8.0) + forward * rand(-4.0, 1.0)
-		emit(origin, velocity + Vector3.UP * rand(2.8, 7.3), rand(0.11, 0.25), rand(0.24, 0.46))
+		emit(origin, velocity + Vector3.UP * rand(2.8, 7.3), rand(0.06, 0.16), rand(0.24, 0.46))
 
 
 ## Compact visible facets into one upload. The last fifth of life grows into the wash and sinks.
@@ -90,8 +90,8 @@ func step(dt: float, centre: Vector3, water_level: float) -> void:
 		var v := _velocity[i] - Vector3.UP * (GRAVITY * age)
 		var along := v.normalized()
 		var across := Vector3.UP.cross(along).normalized()
-		var w := _size[i] * (0.42 + phase * 1.13)
-		var frame := Basis(across * w, along.cross(across) * w, along * w * 2.15)
+		var w := _size[i] * (0.82 + phase * 0.18)
+		var frame := Basis(across * w, along.cross(across) * w, along * w * 0.83)
 		var b := live * 16
 		_buffer[b] = frame.x.x
 		_buffer[b + 1] = frame.y.x

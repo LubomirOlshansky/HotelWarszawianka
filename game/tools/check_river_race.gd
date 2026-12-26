@@ -5,6 +5,8 @@ extends SceneTree
 const Sim := preload("res://scripts/river/river_sim.gd")
 const View := preload("res://scripts/river/river_view.gd")
 const Scene := preload("res://scripts/river/river_scene.gd")
+const WaterGrid := preload("res://scripts/river/river_water_grid.gd")
+const Bank := preload("res://scripts/river/river_bank.gd")
 const Race := preload("res://scripts/river_race.gd")
 const Eye := preload("res://scripts/eye_view.gd")
 const Venues := preload("res://scripts/venues.gd")
@@ -58,6 +60,7 @@ func _run() -> void:
 	var heat := _new_heat()
 	_contacts(heat)
 	_pace(heat)
+	_arch_passage()
 	_venue()
 	var results := {}
 	var ranks := {}
@@ -78,7 +81,7 @@ func _run() -> void:
 		_ok(seconds < 62.0, "beginner lap %.2f s (want under 62)" % seconds)
 	if careful.finish_time > 0.0:
 		_ok(careful.near_time / careful.finish_time >= 0.60, "careful near a rival %.1f%% (want 60%%)" % (100.0 * careful.near_time / careful.finish_time))
-		_ok(_careful_margin >= 0.3 and _careful_margin <= 2.0, "careful winning margin %.2f s (want 0.3–2 s)" % _careful_margin)
+		_ok(_careful_margin >= 0.3 and _careful_margin <= 1.5, "careful winning margin %.2f s (want 0.3–1.5 s)" % _careful_margin)
 		_ok(_careful_jumps == 2, "careful uses the jetty on both laps")
 	_ok(_largest_overlap <= 0.05, "moving race hulls overlapped by %.2f m" % _largest_overlap)
 	if beginner.finish_time > 0.0:
@@ -107,6 +110,12 @@ func _wet(p: Vector2) -> bool:
 	return x >= 0 and x < _width and z >= 0 and index < _bytes.size() and _bytes[index] > 0
 
 
+func _in_lens(inverse: Transform3D, p: Vector3, scale: float, aspect: float) -> bool:
+	var v := inverse * p
+	var width := -v.z * scale
+	return v.z < -0.3 and v.z > -140.0 and absf(v.x) <= width * aspect and absf(v.y) <= width
+
+
 func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 	var heat := _new_heat(style)
 	var hull := heat.boats[0]
@@ -114,9 +123,8 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 	var pose := Transform3D.IDENTITY
 	var aspect := 16.0 / 9.0
 	heat.seen = func(p: Vector2) -> bool:
-		var v := _camera_pose(camera, heat, 0.0, aspect).affine_inverse() * Vector3(p.x, 0.0, p.y)
-		var width := -v.z * tan(deg_to_rad(camera.lens * 0.5))
-		return v.z < -0.3 and v.z > -140.0 and absf(v.x) <= width * aspect and absf(v.y) <= width
+		return _in_lens(_camera_pose(camera, heat, 0.0, aspect).affine_inverse(),
+				Vector3(p.x, 0.0, p.y), tan(deg_to_rad(camera.lens * 0.5)), aspect)
 	var off_water := ""
 	var beyond := ""
 	var last_rank := 0
@@ -126,6 +134,17 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 	var min_y := 1.0
 	var max_y := 0.0
 	var lowest := 0.0
+	var return_frames := PackedInt32Array([0, 0])
+	var bow_frames := PackedInt32Array([0, 0])
+	var szymek_frames := PackedInt32Array([0, 0])
+	var rail_passes := 0
+	var last_gap := 0.0
+	var max_step := 0.0
+	var max_pace := 0.0
+	var home_pace := 0.0
+	var previous := PackedVector2Array()
+	for boat in heat.boats:
+		previous.append(boat.pos)
 	for _frame in 2900:
 		heat.advance(FRAME, Vector3.ZERO)
 		pose = _camera_pose(camera, heat, FRAME, aspect)
@@ -134,6 +153,24 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 		var stern := hull.pos - hull.forward() * float(Sim.HALF_LENGTH[0])
 		var aft := viewing * Vector3(stern.x, 0.02 + hull.lift(), stern.y)
 		var scale := tan(deg_to_rad(camera.lens * 0.5))
+		if style == "careful":
+			var szymek := heat.boats[1]
+			var gap := szymek.progress - hull.progress
+			if hull.s >= _data["hairpins"][1][0] - 45.0 and last_gap > 0.0 and gap <= 0.0 and hull.offset > szymek.offset:
+				rail_passes += 1
+			last_gap = gap
+		if style == "careful" and hull.s >= _data["hairpins"][0][1] and hull.s < _data["hairpins"][1][0]:
+			var lap := hull.laps.size()
+			var ahead := false
+			return_frames[lap] += 1
+			for rival: Sim.Hull in heat.boats.slice(1):
+				var gap := rival.progress - hull.progress
+				var bow := Vector3(rival.pos.x, rival.lift() + 0.8, rival.pos.y)
+				if gap > 3.0 and gap <= 60.0 and _in_lens(viewing, bow, scale, aspect):
+					ahead = true
+					if rival.kind == 1 and gap >= 12.0 and gap <= 30.0:
+						szymek_frames[lap] += 1
+			bow_frames[lap] += int(ahead)
 		max_x = maxf(max_x, absf(centre.x / (-centre.z * scale * aspect) * 0.5))
 		var y := 0.5 - centre.y / (-centre.z * scale) * 0.5
 		min_y = minf(y, min_y)
@@ -153,6 +190,13 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 			changes += 1
 		last_rank = rank
 		for boat in heat.boats:
+			if style == "careful":
+				max_step = maxf(max_step, boat.pos.distance_to(previous[boat.kind]))
+				previous[boat.kind] = boat.pos
+				var change := absf(boat.pace / float(Sim.PACE[boat.kind]) - 1.0)
+				max_pace = maxf(max_pace, change)
+				if maxf(boat.progress, hull.progress) >= heat.length * heat.laps_to_run - Sim.HOME:
+					home_pace = maxf(home_pace, change)
 			if _frame % 8 == 0:
 				_driven.append(boat.pos)
 			if off_water == "" and not _wet(boat.pos):
@@ -164,6 +208,17 @@ func _play(style: String, ranks: Dictionary) -> Sim.Hull:
 		if hull.finish_time > 0.0:
 			break
 	if style == "careful":
+		_ok(changes >= 4, "careful changed places %d times (want at least 4)" % changes)
+		_ok(rail_passes == 2, "careful passed Szymek on the inside at the railway %d times" % rail_passes)
+		_ok(heat.place(hull) == 1, "careful finished in place %d" % heat.place(hull))
+		_ok(max_step <= 3.2, "a careful heat hull moved %.2f m in 50 ms" % max_step)
+		_ok(max_pace <= 0.12001 and home_pace < 0.0002, "rival pace deviated %.3f%% overall and %.3f%% in the final 200 m" % [100.0 * max_pace, 100.0 * home_pace])
+		for lap in return_frames.size():
+			var visible := 100.0 * bow_frames[lap] / maxi(1, return_frames[lap])
+			var szymek := 100.0 * szymek_frames[lap] / maxi(1, return_frames[lap])
+			_ok(visible >= 55.0, "return lap %d: rival ahead in frame %.1f%% (want 55%%)" % [lap + 1, visible])
+			_ok(szymek >= 55.0, "return lap %d: Szymek in frame at 12–30 m %.1f%% (want 55%%)" % [lap + 1, szymek])
+			print("return lap %d: rival ahead in frame %.1f%%, Szymek in frame at 12–30 m %.1f%%" % [lap + 1, visible, szymek])
 		_ok(max_x <= 0.20 and lowest <= 0.98, "chase framing loses the hull (centre x %.3f, stern y %.3f)" % [max_x, lowest])
 		print("camera: centre x up to %.1f%% from middle, centre y %.1f–%.1f%%, stern y at most %.1f%%" % [max_x * 100, min_y * 100, max_y * 100, lowest * 100])
 		if hull.finish_time > 0.0:
@@ -200,6 +255,7 @@ func _pace(heat: Sim) -> void:
 	var player := heat.boats[0]
 	var rival := heat.boats[1]
 	var base: float = Sim.PACE[1]
+	rival.s = 500.0
 	player.progress = 800.0
 	player.pos = Vector2.ZERO
 	rival.progress = 900.0
@@ -218,6 +274,26 @@ func _pace(heat: Sim) -> void:
 	rival.pos = Vector2(100.0, 0.0)
 	player.progress = heat.length * heat.laps_to_run - 200.0
 	_ok(is_equal_approx(heat._rival_pace(rival), base), "no pace adjustment in the final 200 m")
+
+
+func _arch_passage() -> void:
+	var heat := _new_heat()
+	for gate: Array in _data["arches"]:
+		var s := float(gate[0])
+		var before := s - 0.23
+		var forward := heat.direction(s)
+		var hull := _point_hull(heat, before, 0.0, forward * 40.0)
+		hull.progress = before
+		heat.drive(hull, Vector3(0, 0, 1), false)
+		_ok(hull.arch_passes == 1 and hull.arch_run > 1.0, "arch at %.0f m awards a speed run" % s)
+		if is_equal_approx(s, 860.0):
+			for tick in 6:
+				heat.drive(hull, Vector3(0, 0, 1), false)
+			_ok(hull.vel.length() >= 40.5, "the sprat arch adds speed under throttle")
+		hull.progress = before
+		heat._arches(hull, before - 0.1)
+		heat._arches(hull, before + 0.1)
+		_ok(hull.arch_passes == 1, "arch at %.0f m cannot be farmed or taken backwards" % s)
 
 
 func _city(heat: Sim) -> void:
@@ -264,7 +340,49 @@ func _city(heat: Sim) -> void:
 	_ok(found == 0, "%d driven samples intersect baked city hulls or piers, first at %s" % [found, ", ".join(overlaps)])
 	print("city: physics checked %d centreline and %d driven samples, found %d/%d mapped hulls" % [
 			_data["line"].size(), _driven.size(), hulls_seen, _data["hulls"].size()])
+	_shore(heat, map, level)
 	map.free()
+
+
+func _shore(heat: Sim, map: Node3D, level: float) -> void:
+	var grid := WaterGrid.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/river_water.gdshader")
+	grid.build(heat, map, level, mat)
+	var bank := Bank.new()
+	bank._map = map
+	bank._water = level
+	bank._survey(PackedVector2Array(), _data, grid)
+	var samples := 0
+	var clearance := INF
+	var lowest_wall := INF
+	var worst := Vector2.ZERO
+	for z in range(-120, 861):
+		var cuts := grid.cuts(z)
+		var extent := cuts.z - cuts.x if cuts.w - cuts.z > 0.019 else minf(42.0, cuts.y - cuts.x)
+		for i in ceili(extent / 0.5) + 1:
+			var local := Vector2(cuts.x + minf(i * 0.5, extent), z)
+			var point := grid.world(local)
+			var bed: float = map.terrain_height(point.x, point.y) - level
+			var lift := grid.sheet_extra_height(local)
+			if lift - bed < clearance:
+				clearance = lift - bed
+				worst = local
+			samples += 1
+		if z >= 0:
+			var chop: Vector4 = heat.waves.CHOP
+			lowest_wall = minf(lowest_wall, bank._point(z).y - grid.sheet_extra_height(Vector2(cuts.x, z))
+					- 2.0 * (chop.x + chop.y) - 0.001)
+	var lane_lift := 0.0
+	for s in range(0, floori(heat.length), 2):
+		var w := heat.widths(s)
+		for offset: float in [-w.x + 0.15, -w.x * 0.5, 0.0, w.y * 0.5, w.y - 0.15]:
+			lane_lift = maxf(lane_lift, grid.sheet_extra_height(grid.local(heat.point(s, offset))))
+	_ok(clearance >= -0.002, "sheet sinks %.3f m below city water at bank coordinates %s" % [-clearance, worst])
+	_ok(lane_lift < 0.00001, "shore adds %.4f m inside the race booms" % lane_lift)
+	_ok(lowest_wall >= 0.7, "coping shows %.3f m above the sheet (want 0.7 m)" % lowest_wall)
+	print("water: %d shore probes, lowest sheet clearance %.3f m, maximum inside lift %.4f m, lowest coping %.3f m" % [
+			samples, clearance, lane_lift, lowest_wall])
 
 
 func _overlaps_hull(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D, p: Vector2, level: float) -> bool:
@@ -412,6 +530,7 @@ func _venue() -> void:
 	_ok(not car.visible and car.process_mode == Node.PROCESS_MODE_DISABLED and car.collision_mask == 0 and hud.race_view and not hud.visible,
 			"the hidden proxy and race HUD are in effect")
 	_wave_height(scene)
+	_arch_meshes(scene)
 	activity._grid = 0.0
 	scene.sim.driver = ""
 	hull.energy = 200.0
@@ -436,6 +555,31 @@ func _venue() -> void:
 			and car.collision_mask == 11 and car.visible and car.vel == Vector3(1, 0, 2) and not hud.race_view and hud.visible,
 			"✕ restores the car, HUD and city lens")
 	world.free()
+
+
+func _arch_meshes(scene: Scene) -> void:
+	var counts := PackedInt32Array()
+	_ok(scene._arches.size() == 3, "the start, sprat exit and return bend each have an arch")
+	for i in scene._arches.size():
+		var arch := scene._arches[i]
+		var width := scene.sim.widths(_data["arches"][i][0])
+		var surface := arch.mesh as ArrayMesh
+		var triangles := surface.surface_get_array_index_len(0) / 3
+		var vertices: PackedVector3Array = surface.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var height := INF
+		for vertex in vertices:
+			if vertex.x > -width.y and vertex.x < width.x:
+				height = minf(height, vertex.y)
+		counts.append(triangles)
+		_ok(surface.get_surface_count() == 1 and surface.surface_get_material(0) != null and triangles <= 1500,
+				"arch %d has one material and at most 1500 triangles" % i)
+		_ok(height >= Sim.ARCH_HEADROOM - 0.001, "arch %d lane clearance %.2f m" % [i, height])
+	var spectators := 0
+	for batch: Array in scene._moorings:
+		for base: Transform3D in batch:
+			spectators += 1
+			_ok(_wet(Vector2(base.origin.x, base.origin.z)), "spectator boat is on land at %s" % base.origin)
+	print("furniture: arch triangles %s, %d spectator boats" % [str(counts), spectators])
 
 
 func _wave_height(scene: Scene) -> void:

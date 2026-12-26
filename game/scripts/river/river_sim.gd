@@ -13,10 +13,12 @@ const GRIP := 24.0
 const YAW_RATE := 1.9
 const RADIUS := 1.35
 const KINDS := ["player", "szymek", "kamil", "zdzisiek"]
-const PACE := [1.0, 0.994, 1.025, 0.94]
+const PACE := [1.0, 1.005, 0.995, 0.95]
 const CLOSE := 25.0
 const HOME := 200.0
 const PACE_ADJUST := 0.12
+const ARCH_HEADROOM := 5.5
+const ARCH_RUN := 1.2
 ## Local fore/aft centres and radii follow each model's beam and transom.
 const CONTACT := [
 	[Vector2(-1.79, 1.62), Vector2(0.49, 1.57), Vector2(2.22, 0.91)],
@@ -45,6 +47,10 @@ class Hull:
 	var gap_bits := 0
 	var gap_count := 0
 	var crest_bits := 0
+	var crest_spray := 0
+	var arch_passes := 0
+	var arch_laps := PackedInt32Array([-2, -2, -2])
+	var arch_run := 0.0
 	var jetty := false
 	var wake_time := 0.0
 	var air := 0.0
@@ -63,6 +69,7 @@ class Hull:
 	var wash := 0.0
 	var bump := 0
 	var next_boost := 0.0
+	var pace := 1.0
 	var near_time := 0.0
 	var quiet := 0.0
 	var longest_quiet := 0.0
@@ -152,6 +159,7 @@ func setup(course: Dictionary, laps: int, from: float, style := "", seed_value :
 		var hull := Hull.new()
 		var grid: Array = course["grid"][[2, 0, 1, 3][i]]
 		hull.kind = i
+		hull.pace = PACE[i]
 		hull.place = [3, 1, 2, 4][i]
 		hull.progress = fposmod(from, length) + float(grid[0])
 		if exact_start:
@@ -182,6 +190,14 @@ func point(s: float, offset := 0.0) -> Vector2:
 
 func direction(s: float) -> Vector2:
 	return (point(s + 4.0) - point(s - 4.0)).normalized()
+
+
+func widths(s: float) -> Vector2:
+	var m := fposmod(s, length)
+	var i := index_at(m)
+	var seg := _segments[i]
+	var mix_at := (m - i * spacing) / minf(spacing, length - i * spacing)
+	return Vector2(seg.widths.x, seg.widths.y).lerp(Vector2(seg.widths.z, seg.widths.w), mix_at)
 
 
 static func angle(v: Vector2) -> float:
@@ -226,11 +242,11 @@ func step(controls: Vector3, boost_pressed: bool) -> void:
 	for hull in boats:
 		var input := controls
 		var boost := boost_pressed
-		var pace := _rival_pace(hull)
+		hull.pace = move_toward(hull.pace, _rival_pace(hull), 0.48 * STEP)
 		if hull.kind != 0 or driver != "":
-			input = pilot(hull, driver if hull.kind == 0 else "rival", pace)
+			input = pilot(hull, driver if hull.kind == 0 else "rival", hull.pace)
 			boost = _pilot_boost(hull, input)
-		drive(hull, input, boost, pace)
+		drive(hull, input, boost, hull.pace)
 	var bumped := _touches()
 	for sweep in 5 if bumped else 1:
 		# Course edges and neighbouring hulls can both constrain the same boat.
@@ -249,15 +265,27 @@ func step(controls: Vector3, boost_pressed: bool) -> void:
 func _rival_pace(hull: Hull) -> float:
 	var base: float = PACE[hull.kind]
 	var player := boats[0]
-	var home := length * laps_to_run - HOME
-	if hull.kind == 0 or maxf(player.progress, hull.progress) >= home:
+	var remaining := length * laps_to_run - maxf(player.progress, hull.progress)
+	if hull.kind == 0 or remaining <= HOME:
 		return base
 	var gap := hull.progress - player.progress
+	var home := smoothstep(HOME, HOME + 90.0, remaining)
+	if hull.kind == 1:
+		var plane := smoothstep(810.0, 883.0, hull.s) * (1.0 - smoothstep(1510.0, 1605.0, hull.s))
+		if plane > 0.0:
+			var wake_room := clampf((23.0 - gap) / 23.0, -1.0, 1.0)
+			return base * (1.0 + PACE_ADJUST * wake_room * plane * home)
+	if hull.kind == 3:
+		return base * (1.0 - PACE_ADJUST * clampf((gap + 19.0) / 29.0, -1.0, 1.0) * home)
+	if hull.kind == 2:
+		var dart := -5.0 + 9.0 * sin(hull.s * 0.019)
+		var room := clampf((dart - gap) / 38.0, -1.0, 1.0)
+		return base * (1.0 + 0.085 * room * home)
 	if absf(gap) <= CLOSE or hull.pos.distance_squared_to(player.pos) <= CLOSE * CLOSE:
 		return base
 	if seen.is_valid() and bool(seen.call(hull.pos)):
 		return base
-	return base * (1.0 - signf(gap) * PACE_ADJUST * smoothstep(CLOSE, 66.0, absf(gap)))
+	return base * (1.0 - signf(gap) * PACE_ADJUST * smoothstep(CLOSE, 66.0, absf(gap)) * home)
 
 
 ## Aim the bow at the line without snapping its velocity to the new heading. Water can turn the
@@ -270,6 +298,7 @@ func drive(hull: Hull, input: Vector3, boost: bool, pace := 1.0) -> void:
 		hull.energy -= 100.0
 		hull.burning = BOOST_TIME
 	hull.burning = maxf(0.0, hull.burning - STEP)
+	hull.arch_run = maxf(0.0, hull.arch_run - STEP)
 	hull.wash = maxf(0.0, hull.wash - STEP)
 	var speed := hull.vel.length()
 	var airborne := hull.air > 0.0
@@ -285,7 +314,8 @@ func drive(hull: Hull, input: Vector3, boost: bool, pace := 1.0) -> void:
 	var churn := slow_water(hull.s, hull.offset)
 	var grip := 9.0 if churn else GRIP
 	var side_force := clampf(slip * speed * 6.0, -grip, grip) * (0.2 if airborne else 1.0)
-	var target := (TOP + (BOOST if hull.burning > 0.0 and not hull.scraping else 0.0)) * pace
+	var surge := BOOST if hull.burning > 0.0 and not hull.scraping else 2.2 * smoothstep(0.0, 0.35, hull.arch_run)
+	var target := (TOP + surge) * pace
 	if churn:
 		target *= 0.75
 	if hull.scraping:
@@ -299,10 +329,12 @@ func drive(hull: Hull, input: Vector3, boost: bool, pace := 1.0) -> void:
 		force = -5.0
 	# The hull plows when the bow points across its travel. Small slip still carries speed,
 	# but a pinned wheel at full throttle scrubs it, especially in the turn's churn.
-	var scrub := slip * slip * (90.0 if churn else 52.0)
+	var scrub := slip * slip * (90.0 if churn else 59.0)
 	if hull.finish_time > 0.0:
 		force = -6.0 if speed > 7.0 else 0.0
 	hull.vel = (travel * maxf(0.0, speed + (force - scrub) * STEP) + across * side_force * STEP).limit_length(TOP + BOOST)
+	var previous := hull.progress
+	var last_pos := hull.pos
 	hull.pos += hull.vel * STEP
 	track(hull)
 	_edges(hull)
@@ -310,7 +342,28 @@ func drive(hull: Hull, input: Vector3, boost: bool, pace := 1.0) -> void:
 		hull.air = maxf(0.0, hull.air - STEP)
 		if hull.air == 0.0:
 			hull.slap += 1
+	_arches(hull, previous)
+	if speed > 5.0:
+		for i in waves.marks.size():
+			var mark := waves.crest_mark(i, time)
+			var at := Vector2(mark.x, mark.y)
+			var axis := Vector2(mark.z, mark.w)
+			if (last_pos - at).dot(axis) < 0.0 and (hull.pos - at).dot(axis) >= 0.0 and waves.crest_factor(hull.pos, mark) > 0.4:
+				hull.crest_spray += 1
 	_features(hull)
+
+
+func _arches(hull: Hull, previous: float) -> void:
+	if hull.progress <= previous or hull.scraping or hull.lift() + ramp_height(hull) >= ARCH_HEADROOM - 2.0:
+		return
+	var gates: Array = data["arches"]
+	for i in gates.size():
+		var s := float(gates[i][0])
+		var lap := floori((hull.progress - s) / length)
+		if lap > hull.arch_laps[i] and previous < s + lap * length:
+			hull.arch_laps[i] = lap
+			hull.arch_passes += 1
+			hull.arch_run = ARCH_RUN
 
 
 func slow_water(s: float, offset: float) -> bool:
@@ -546,6 +599,7 @@ func recover(hull: Hull) -> void:
 	hull.backwards = 0.0
 	hull.recovering = 1.5
 	hull.burning = 0.0
+	hull.arch_run = 0.0
 	hull.wash = 0.0
 	hull.resets += 1
 	hull.pos = point(hull.clean, hull.clean_offset)
@@ -597,18 +651,28 @@ func _measure() -> void:
 func pilot(hull: Hull, style: String, pace := 1.0) -> Vector3:
 	var speed := hull.vel.length()
 	var beginner := style == "beginner"
-	var ahead := clampf(speed * (0.63 if beginner else 0.36), 10.0 if beginner else 7.0, 26.0 if beginner else 17.0)
+	var ahead := clampf(speed * (0.56 if beginner else 0.36), 10.0 if beginner else 7.0, 25.0 if beginner else 17.0)
+	if hull.kind == 1:
+		ahead = clampf(speed * 0.47, 8.0, 22.0)
+	if style == "full":
+		ahead = clampf(speed * 0.4, 7.0, 23.0)
+	if style == "careful":
+		ahead = clampf(speed * 0.4, 7.0, 23.0)
 	var aim_s := hull.s + ahead
 	var target_offset := 0.0
 	if style == "rival":
 		target_offset = [0.0, -1.4, 2.7, 5.5][hull.kind] + 1.7 * sin(aim_s * 0.013 + hull.kind * 1.3)
+		if hull.kind == 1:
+			target_offset += 3.4 * smoothstep(820.0, 920.0, aim_s) * (1.0 - smoothstep(1490.0, 1600.0, aim_s))
+		if hull.kind == 2:
+			target_offset += 2.1 * sin(aim_s * 0.024) * smoothstep(875.0, 985.0, aim_s)
 	elif style == "beginner":
 		target_offset = 0.65 * sin(aim_s * 0.016)
 	elif style == "outside":
 		target_offset = 5.5
 	for gap: Array in data["gaps"]:
 		var to_gap := wrapf(float(gap[1]) - aim_s, -length * 0.5, length * 0.5)
-		var tight: bool = style == "gaps" or (style == "rival" and hull.kind == 2) or (gap[0] == "tram" and style == "careful")
+		var tight: bool = style == "gaps" or (gap[0] == "tram" and style == "careful")
 		var line := float(gap[2]) if tight else 0.0
 		if gap[0] == "tram" and style == "outside":
 			line = 16.5
@@ -617,25 +681,36 @@ func pilot(hull: Hull, style: String, pace := 1.0) -> Vector3:
 		var weight := 1.0 - smoothstep(19.0, 80.0 if gap[0] == "tram" else 62.0, absf(to_gap))
 		target_offset = lerpf(target_offset, line, weight)
 
-	if beginner or hull.kind == 3 or style == "careful":
-		var bend_line := -6.0 if hull.kind == 3 else (3.0 if beginner else 0.72)
-		for bend: Array in data["hairpins"]:
+	if beginner or hull.kind > 0 or style == "careful":
+		for i in 2:
+			var bend: Array = data["hairpins"][i]
+			var bend_line: float = [0.72, 0.0, 0.4, 0.1][hull.kind]
+			if hull.kind == 1 and i == 1:
+				bend_line = -3.0
+			if hull.kind == 0:
+				bend_line = 3.0 if beginner else 0.72
 			var distance := absf(wrapf(aim_s - (float(bend[0]) + float(bend[1])) * 0.5, -length * 0.5, length * 0.5))
-			var weight := 1.0 - smoothstep(14.0, 49.0, distance)
+			var weight := 1.0 - smoothstep(18.0, 57.0, distance)
 			target_offset = lerpf(target_offset, bend_line, weight)
 	var aim := (point(aim_s, target_offset) - hull.pos).normalized()
 	var error := wrapf(angle(aim) - hull.yaw, -PI, PI)
 	var steer := clampf(error * (1.45 if beginner else 3.4), -1.0, 1.0)
 	if style == "full":
 		return Vector3(steer, 0.0, 1.0)
-	var target := (TOP + (BOOST if hull.burning > 0.0 else 0.0)) * pace
+	var target := (TOP + (BOOST if hull.burning > 0.0 else 2.2 * smoothstep(0.0, 0.35, hull.arch_run))) * pace
 	var planning_brake := 13.8 if beginner else 14.0
+	var corner_grip := 23.5 if beginner else (20.5 if hull.kind == 3 else 24.0)
+	if hull.kind == 1:
+		var rail: Array = data["hairpins"][1]
+		var approach := smoothstep(float(rail[0]) - 140.0, float(rail[0]) - 55.0, hull.s)
+		planning_brake = lerpf(12.5, 10.4, approach)
+		corner_grip = lerpf(23.5, 18.3, approach)
 	for scan in range(0, 89, 8):
 		var index := index_at(hull.s + scan + (3.0 if beginner else 1.0))
 		var curve := maxf(_curves[index], 0.001)
-		var corner := sqrt((23.5 if beginner else (18.0 if hull.kind == 3 else 24.0)) / curve)
+		var corner := sqrt(corner_grip / curve)
 		target = minf(target, sqrt(corner * corner + 2.0 * planning_brake * float(scan)))
-	var tight_fork := (style == "gaps" or (style == "rival" and hull.kind == 2)) and absf(hull.s - float(data["gaps"][1][1])) < 62.0
+	var tight_fork := style == "gaps" and absf(hull.s - float(data["gaps"][1][1])) < 62.0
 	if tight_fork:
 		target = minf(target, 25.0)
 	if style == "outside" and absf(hull.s - float(data["gaps"][0][1])) < 77.0:
@@ -653,10 +728,21 @@ func pilot(hull: Hull, style: String, pace := 1.0) -> Vector3:
 func _pilot_boost(hull: Hull, input: Vector3) -> bool:
 	if hull.burning > 0.0 or hull.energy < 100.0 or time < hull.next_boost or hull.scraping or absf(hull.offset) > 6.0 or input.y > 0.0:
 		return false
-	if hull.kind == 1 and hull.progress < length * laps_to_run - 310.0 and hull.energy < 200.0:
-		return false
-	for scan in range(0, 121, 12):
-		if _curves[index_at(hull.s + scan)] > 0.011:
+	if hull.kind == 1:
+		var player := boats[0]
+		var gap := hull.progress - player.progress
+		var on_plane := hull.s >= 878.0 and hull.s <= 1490.0
+		var off_rail := hull.s > 22.0 and hull.s < 160.0 and not hull.laps.is_empty() and gap < -4.0
+		if absf(hull.offset) > 3.5 or hull.forward().dot(direction(hull.s)) < 0.992:
 			return false
-	hull.next_boost = time + (8.0 if hull.kind == 2 else 12.0)
+		if on_plane and gap > 10.0 and player.burning == 0.0 and hull.energy < 200.0:
+			return false
+		if not on_plane and not off_rail and hull.progress < length * laps_to_run - 310.0 and hull.energy < 200.0:
+			return false
+	var horizon := 144 if hull.kind == 0 and driver == "careful" else 120
+	var straight := 0.009 if hull.kind == 0 and driver == "careful" else 0.011
+	for scan in range(0, horizon + 1, 12):
+		if _curves[index_at(hull.s + scan)] > straight:
+			return false
+	hull.next_boost = time + (20.0 if hull.kind == 2 else 12.0)
 	return true

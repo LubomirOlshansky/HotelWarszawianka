@@ -1,6 +1,8 @@
 extends Node3D
 ## One stitched sheet, batched course objects, one wake mesh and one spray pool.
 
+const Arch := preload("res://scripts/river/river_arch.gd")
+const WaterGrid := preload("res://scripts/river/river_water_grid.gd")
 const Art := preload("res://scripts/river/river_models.gd")
 const Bank := preload("res://scripts/river/river_bank.gd")
 const Sim := preload("res://scripts/river/river_sim.gd")
@@ -10,11 +12,11 @@ const WaterShader := preload("res://shaders/river_water.gdshader")
 
 const CHUNK := 120.0
 const FLOAT_LENGTH := 2.4
-const SNAP := 32.0
-const BANDS := [96, 128, 208, 352, 576]
-const FIRST_CELL := 2
 const STRETCH_SIGHT := 105.0
-const WAKE_STEP := 1.7
+const WAKE_STEP := 1.25
+const WAKE_WHITE := Color("#f0fafa")
+const WAKE_DARK := Color("#153a42")
+const ARM_SLOPE := 0.3443
 
 var sim: Sim
 var water_y := 0.0
@@ -26,10 +28,8 @@ var _bank_bounds: Array[AABB] = []
 var _reaches: Array[MeshInstance3D] = []
 var _spectators: Array[MultiMeshInstance3D] = []
 var _moorings: Array[Array] = []
-var _bank_origin := Vector2.ZERO
-var _along := Vector2.ZERO
-var _across := Vector2.ZERO
-var _sheet_basis := Basis.IDENTITY
+var water_grid := WaterGrid.new()
+var _arches: Array[MeshInstance3D] = []
 var water: MeshInstance3D
 var _wake_mesh: MeshInstance3D
 var _water_mat: ShaderMaterial
@@ -44,6 +44,7 @@ var _starter_pose := Transform3D.IDENTITY
 var _drops := PackedFloat32Array([0, 0, 0, 0])
 var _slaps := PackedInt32Array([0, 0, 0, 0])
 var _hits := PackedInt32Array([0, 0, 0, 0])
+var _crest_spray := PackedInt32Array([0, 0, 0, 0])
 var _leans := PackedFloat32Array([0, 0, 0, 0])
 var _trails: Array[PackedVector2Array] = []
 
@@ -56,12 +57,16 @@ func build(heat: Sim, level: float, map: Node3D) -> void:
 	_wake_mat.set_shader_parameter("ribbons", true)
 	_boom_mat = _material()
 	_boom_mat.set_shader_parameter("floats", true)
-	_banks()
-	water = _instance(_sheet(), _water_mat)
-	water.transform = Transform3D(_sheet_basis, Vector3(0.0, water_y, 0.0))
-	water.extra_cull_margin = 1.2
+	water_grid.build(sim, map, water_y, _water_mat)
+	_churn()
+	water = _instance(water_grid.mesh(), _water_mat)
+	var flow := water_grid.along
+	var cross := water_grid.across
+	water.basis = Basis(Vector3(-cross.x, 0, -cross.y), Vector3.UP, Vector3(flow.x, 0, flow.y))
+	water.position = Vector3(water_grid.origin.x, water_y, water_grid.origin.y)
+	water.custom_aabb = AABB(Vector3(-520, 0, -576), Vector3(656, 18, 1152))
 	_wake_mesh = _instance(null, _wake_mat)
-	_wake_mesh.position.y = water_y + 0.10
+	_wake_mesh.position.y = water_y + 0.08
 	_rig.name = "RegattaRig"
 	add_child(_rig)
 	var moving := SurfaceTool.new()
@@ -83,10 +88,17 @@ func build(heat: Sim, level: float, map: Node3D) -> void:
 	racers.custom_aabb = AABB(Vector3(280, water_y - 2.0, -1120), Vector3(670, 16, 750))
 	racers.skin = _skin
 	racers.skeleton = racers.get_path_to(_rig)
-	_bank = Bank.build(sim.data, water_y, map)
+	_bank = Bank.build(sim.data, water_y, map, water_grid)
 	_batch_bank()
 	add_child(_bank)
 	_spectator_bunches()
+	for row: Array in sim.data["arches"]:
+		var s := float(row[0])
+		var arch := Arch.build(sim.widths(s), str(row[1]), Color(str(row[2])), Sim.ARCH_HEADROOM)
+		arch.transform = _transform(s, 0.0, 0.0, water_y)
+		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(arch)
+		_arches.append(arch)
 
 
 ## Bake each crowd pose into its quay surface. Each visible reach then takes one draw
@@ -154,34 +166,7 @@ func _material() -> ShaderMaterial:
 	return material
 
 
-## The lookup holds the surveyed left quay and the far bank. Collapse vertices outside
-## those banks, so the blanket reaches into the wall even under bridges.
-func _banks() -> void:
-	var frame: Array = sim.data["bank_frame"]
-	var left: Array = sim.data["left_edge"]
-	var right: Array = sim.data["right_edge"]
-	_bank_origin = Vector2(frame[0], frame[1])
-	_along = Vector2(frame[2], frame[3]).normalized()
-	_across = Vector2(-_along.y, _along.x)
-	_sheet_basis = Basis(Vector3(-_across.x, 0, -_across.y), Vector3.UP, Vector3(_along.x, 0, _along.y))
-	var texels := PackedByteArray()
-	texels.resize(left.size() * 4)
-	for i in left.size():
-		var a: Array = left[i]
-		var b: Array = right[i]
-		var west := (Vector2(a[0], a[1]) - _bank_origin).dot(_across)
-		var east := (Vector2(b[0], b[1]) - _bank_origin).dot(_across)
-		var l := roundi(clampf((west + 128.0) / 640.0, 0.0, 1.0) * 65535.0)
-		var r := roundi(clampf((east + 128.0) / 640.0, 0.0, 1.0) * 65535.0)
-		texels[i * 4] = l >> 8
-		texels[i * 4 + 1] = l & 255
-		texels[i * 4 + 2] = r >> 8
-		texels[i * 4 + 3] = r & 255
-	# UNORM filtering also works on phones without linear filtering of float textures.
-	var profile := Image.create_from_data(left.size(), 1, false, Image.FORMAT_RGBA8, texels)
-	_water_mat.set_shader_parameter("bank_profile", ImageTexture.create_from_image(profile))
-	_water_mat.set_shader_parameter("bank_frame", Vector4(_bank_origin.x, _bank_origin.y, _along.x, _along.y))
-	_water_mat.set_shader_parameter("bank_span", Vector4(frame[4], 1.0 / (left.size() * float(frame[5])), 0.5 / left.size(), 0.0))
+func _churn() -> void:
 	var radii := Vector2.ZERO
 	for i in 2:
 		var turn: Array = sim.data["hairpins"][i]
@@ -191,48 +176,6 @@ func _banks() -> void:
 		radii[i] = float(turn[2])
 		_water_mat.set_shader_parameter(["churn_a", "churn_b"][i], Vector4(centre.x, centre.y, radial.x, radial.y))
 	_water_mat.set_shader_parameter("churn_radii", radii)
-
-
-## Concentric grids share their edge vertices, including the half-steps at changes of resolution.
-## Snap by the largest cell size so a vertex that stays in the same band keeps its world position.
-func _sheet() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for level in BANDS.size():
-		var cell := FIRST_CELL << level
-		var extent: int = BANDS[level]
-		var inner: int = BANDS[level - 1] if level > 0 else 0
-		for z in range(-extent, extent, cell):
-			for x in range(-extent, extent, cell):
-				if level > 0 and x >= -inner and x < inner and z >= -inner and z < inner:
-					continue
-				var a := Vector3(x, 0, z)
-				var b := a + Vector3.RIGHT * cell
-				var c := b + Vector3.BACK * cell
-				var d := a + Vector3.BACK * cell
-				var split := Vector4i.ZERO
-				if level > 0:
-					split.x = int(z == inner and x >= -inner and x < inner)
-					split.y = int(x + cell == -inner and z >= -inner and z < inner)
-					split.z = int(z + cell == -inner and x >= -inner and x < inner)
-					split.w = int(x == inner and z >= -inner and z < inner)
-				if split == Vector4i.ZERO:
-					_triangle(st, a, b, c)
-					_triangle(st, a, c, d)
-					continue
-				var centre := (a + c) * 0.5
-				var rim: Array[Vector3] = [a, b, c, d, a]
-				for i in 4:
-					var from := rim[i]
-					var to := rim[i + 1]
-					if split[i] == 1:
-						var mid := (from + to) * 0.5
-						_triangle(st, centre, from, mid)
-						_triangle(st, centre, mid, to)
-					else:
-						_triangle(st, centre, from, to)
-	st.index()
-	return st.commit()
 
 
 func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
@@ -286,7 +229,7 @@ func _furniture(moving: SurfaceTool) -> void:
 			low = low or (s >= float(stretch[0]) and s <= float(stretch[1]))
 		for offset: float in [-left, right]:
 			var lower := low and offset > 0.0
-			var xf := _transform(s, offset, PI * 0.5, water_y - (0.21 if lower else 0.0))
+			var xf := _transform(s, offset, PI * 0.5, water_y + 0.18 - (0.21 if lower else 0.0))
 			_append(chunk, float_mesh, xf, true)
 			if i % 10 == 0:
 				var marker := xf.scaled_local(Vector3(1.0, 2.2 / 1.66, 1.0))
@@ -340,28 +283,31 @@ func _float_wash(st: SurfaceTool, s: float, offset: float, foam: Color, i: int) 
 			at * Vector3(side * 0.27, 0.0, 1.04))
 
 
-## On the open leg the boats lie in alternating bunches clear of the racing booms.
-## Model sheets can run before the optional fleet factory lands.
+## Six reaches on alternating banks, with open water between groups. The offset
+## is measured to the nearest side of the hull, using its rotated mesh bounds.
 func _spectator_bunches() -> void:
-	var factory := Callable(Art, "spectator_boat")
-	if not factory.is_valid():
-		return
 	var groups: Array[Array] = [[], [], [], [], [], [], [], []]
-	var first := float(sim.data["hairpins"][0][1]) + 36.0
-	var last := float(sim.data["hairpins"][1][0]) - 53.0
-	for i in 26:
-		var bunch := i / 4
-		var s := lerpf(first, last, float(bunch) / 6.0) + (i % 4 - 1.5) * 8.4
-		var side := -1.0 if (i + bunch) % 2 == 0 else 1.0
-		var row: Array = sim.data["line"][sim.index_at(s)]
-		var width := float(row[2 if side < 0.0 else 3])
-		var offset := side * (width + lerpf(4.0, 11.6, fposmod(i * 0.618, 1.0)))
-		var kind := (bunch + 3 * (i % 2)) % groups.size()
-		groups[kind].append(_transform(s, offset, side * 0.34 + sin(i) * 0.64, water_y))
+	var meshes: Array[Mesh] = []
+	for i in groups.size():
+		meshes.append(Art.spectator_boat(i))
+	var reaches := [[882.0, -1, 5], [1001.0, 1, 4], [1100.0, -1, 5],
+			[1287.0, -1, 4], [1401.0, 1, 6], [1510.0, -1, 5]]
+	for bunch in reaches.size():
+		var reach: Array = reaches[bunch]
+		var side := float(reach[1])
+		for i in int(reach[2]):
+			var s := float(reach[0]) + i * 9.0
+			var kind := (bunch * 3 + i) % groups.size()
+			var bounds := meshes[kind].get_aabb()
+			var yaw := side * (0.09 + 0.15 * sin(i * 2.5 + bunch))
+			var beam := bounds.size.x * 0.5 * absf(cos(yaw)) + bounds.size.z * 0.5 * absf(sin(yaw))
+			var width := sim.widths(s)
+			var offset := side * ((width.x if side < 0.0 else width.y) + beam + lerpf(2.0, 4.4, fposmod(i * 0.618, 1.0)))
+			groups[kind].append(_transform(s, offset, yaw, water_y))
 	for i in groups.size():
 		var positions := groups[i]
-		var mesh: Mesh = factory.call(i)
-		if positions.is_empty() or mesh == null:
+		var mesh := meshes[i]
+		if positions.is_empty():
 			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -384,10 +330,13 @@ func at(hull: Sim.Hull, countdown := 0.0) -> Vector3:
 ## Called from the venue after it places the lens, so the water grid and FX use this frame's view.
 func frame(eye: Vector3, dt: float, countdown: float) -> void:
 	var eye_xz := Vector2(eye.x, eye.z)
-	var relative := eye_xz - _bank_origin
-	var anchor := _bank_origin + _along * snappedf(relative.dot(_along), SNAP) + _across * snappedf(relative.dot(_across), SNAP)
+	var z := snappedf(water_grid.local(eye_xz).y, WaterGrid.SNAP)
+	var anchor := water_grid.world(Vector2(0, z))
 	water.position = Vector3(anchor.x, water_y, anchor.y)
 	var clock := sim.time - countdown
+	for arch in _arches:
+		arch.visible = arch.position.distance_squared_to(eye) < 145.0 * 145.0
+		arch.position.y = water_y + sim.waves.height(arch.position.x, arch.position.z, clock)
 	for mat: ShaderMaterial in [_water_mat, _wake_mat, _boom_mat]:
 		sim.waves.uniforms(mat, clock)
 	var up := clampf(3.0 - countdown, 0.0, 1.0) if countdown > 0.0 else 0.0
@@ -469,6 +418,7 @@ func _fleet_frame(eye: Vector3, clock: float) -> void:
 			var sway := sin(clock * 1.9 + p.x * 0.31)
 			var pose := base.rotated_local(Vector3.BACK, sway * 0.09)
 			pose.origin.y += sim.waves.height(p.x, p.z, clock) + sway * 0.075
+			pose.origin.y += water_grid.extra_height(water_grid.local(Vector2(p.x, p.z)))
 			batch.set_instance_transform(live, pose)
 			live += 1
 		batch.visible_instance_count = live
@@ -483,45 +433,128 @@ func _trail(i: int, hull: Sim.Hull, stern: Vector2) -> void:
 		row.clear()
 	if hull.vel.length() > 5.0 and (row.is_empty() or row[0].distance_squared_to(stern) >= WAKE_STEP * WAKE_STEP):
 		row.insert(0, stern)
-		if row.size() > 19:
-			row.resize(19)
+		if row.size() > 18:
+			row.resize(18)
 	_trails[i] = row
 
 
 func _ribbons(eye: Vector3) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var drew := false
-	for row in _trails:
-		if row.size() < 2 or row[0].distance_squared_to(Vector2(eye.x, eye.z)) > 145.0 * 145.0:
+	var visible_hulls: Array[int] = []
+	var eye_xz := Vector2(eye.x, eye.z)
+	for i in sim.boats.size():
+		var hull := sim.boats[i]
+		if hull.pos.distance_squared_to(eye_xz) > 145.0 * 145.0:
 			continue
-		for j in row.size() - 1:
-			var a := row[j]
-			var b := row[j + 1]
-			var dir := (a - b).normalized()
-			var side := Vector2(-dir.y, dir.x)
-			for lane: float in [-1.0, 0.0, 1.0]:
-				var spread := 0.55 + j * 0.22
-				var spread_b := spread + 0.22
-				var light := (1.0 - float(j) / 19.0) * (0.73 if lane == 0.0 else 0.94)
-				light *= 0.80 + 0.20 * sin(j * 2.9 + lane * 1.3 + sim.time * 8.0)
-				var width := (0.13 + spread * 0.06) * (1.0 - float(j) / 20.0)
-				st.set_color(Color(0.26, 0.34, 0.31).lerp(Color(0.84, 0.89, 0.86), light))
-				var p := a + side * (lane * spread - width)
-				var q := a + side * (lane * spread + width)
-				var r := b + side * (lane * spread_b + width)
-				var s := b + side * (lane * spread_b - width)
-				_triangle(st, Vector3(p.x, 0, p.y), Vector3(q.x, 0, q.y), Vector3(r.x, 0, r.y))
-				_triangle(st, Vector3(p.x, 0, p.y), Vector3(r.x, 0, r.y), Vector3(s.x, 0, s.y))
-				drew = true
-	_wake_mesh.mesh = st.commit() if drew else null
+		visible_hulls.append(i)
+		_contact_patch(st, hull)
+	for i in visible_hulls:
+		var hull := sim.boats[i]
+		if hull.air == 0.0:
+			_waterline(st, hull)
+		_wash(st, hull, _trails[i])
+	_wake_mesh.mesh = st.commit() if not visible_hulls.is_empty() else null
+
+
+## Put the soft contact polygon down first. Its edge resolves to the water tone.
+func _contact_patch(st: SurfaceTool, hull: Sim.Hull) -> void:
+	var forward := hull.forward()
+	var side := Vector2(-forward.y, forward.x)
+	var half_length := float(Sim.HALF_LENGTH[hull.kind])
+	var beam: float = Sim.CONTACT[hull.kind][0].y
+	var colour := WAKE_DARK
+	colour.a = lerpf(0.49, 0.12, smoothstep(0.0, 1.6, hull.lift()))
+	for i in 12:
+		var a := TAU * i / 12
+		var b := TAU * (i + 1) / 12
+		var p := hull.pos + forward * (cos(a) * half_length * 1.02) + side * (sin(a) * (beam + 0.46))
+		var q := hull.pos + forward * (cos(b) * half_length * 1.02) + side * (sin(b) * (beam + 0.46))
+		_wake_vertex(st, hull.pos, colour)
+		_wake_vertex(st, p, Color(colour, 0))
+		_wake_vertex(st, q, Color(colour, 0))
+
+
+func _waterline(st: SurfaceTool, hull: Sim.Hull) -> void:
+	var forward := hull.forward()
+	var right := Vector2(-forward.y, forward.x)
+	var half_length := float(Sim.HALF_LENGTH[hull.kind])
+	var beam: float = Sim.CONTACT[hull.kind][0].y
+	var light := smoothstep(0.0, 18.0, hull.vel.length()) * 0.85 + 0.11
+	var widths := [0.79, 0.94, 0.92, 0.66, 0.20, 0.04]
+	for side: float in [-1, 1]:
+		for i in widths.size() - 1:
+			var a := hull.pos + forward * lerpf(-half_length, half_length, i / 5.0) + right * (side * beam * float(widths[i]))
+			var b := hull.pos + forward * lerpf(-half_length, half_length, (i + 1) / 5.0) + right * (side * beam * float(widths[i + 1]))
+			_foam_strip(st, a, b, right * 0.15, right * 0.12, light, light, 0.028)
+
+
+func _wash(st: SurfaceTool, hull: Sim.Hull, row: PackedVector2Array) -> void:
+	if row.size() < 2 or hull.vel.length_squared() <= 16.0:
+		return
+	var forward := hull.forward()
+	var beam: float = Sim.CONTACT[hull.kind][0].y
+	var half_length := float(Sim.HALF_LENGTH[hull.kind])
+	var previous := hull.pos + forward * (half_length * 0.77) if hull.air == 0.0 else row[0]
+	var back := 0.0
+	var last_step := 0.0
+	var active := smoothstep(4.0, 22.0, hull.vel.length())
+	for i in row.size():
+		var next := row[i]
+		var delta := previous - next
+		var distance := delta.length()
+		if distance < 0.05:
+			continue
+		if back >= 22.0:
+			break
+		var dir := delta / distance
+		var across := Vector2(-dir.y, dir.x)
+		var end := minf(back + distance, 22.0)
+		next = previous - dir * (end - back)
+		var patch := fposmod(sin(next.dot(Vector2(0.37, 0.59))) * 11.67, 1.0)
+		for side: float in [-1, 1]:
+			var start_width := 0.15 + back * ARM_SLOPE
+			var end_width := 0.15 + end * ARM_SLOPE
+			var a := previous + across * side * (start_width + last_step)
+			var b := next + across * side * (end_width + (patch - 0.5) * 0.36)
+			_foam_strip(st, a, b, across * (0.21 + last_step * 0.4), across * (0.16 + patch * 0.15),
+					active * (1.0 - smoothstep(3.0, 22.0, back)), active * (1.0 - smoothstep(3.0, 22.0, end)), 0.015)
+		if i > 0:
+			var stern_back := maxf(0.0, back - half_length * 1.77)
+			if stern_back < 12.0:
+				var light := active * (1.0 - smoothstep(7.8, 12.0, stern_back)) * lerpf(0.38, 0.97, patch)
+				for cell in 3:
+					var shift := (cell - 1) * beam * 0.57 + (patch - 0.5) * 0.38
+					var width := beam * (0.28 + 0.14 * fposmod(patch + cell * 0.39, 1.0))
+					_foam_strip(st, previous + across * shift, next + across * (shift - last_step), across * width,
+							across * width * 0.88, light, light * lerpf(0.68, 1.0, patch), 0.019)
+		back = end
+		previous = next
+		last_step = (patch - 0.5) * 0.36
+
+
+func _foam_strip(st: SurfaceTool, a: Vector2, b: Vector2, u: Vector2, v: Vector2, light: float, tail: float, y: float) -> void:
+	for side: float in [-1, 1]:
+		_wake_vertex(st, a, Color(WAKE_WHITE, light), y)
+		_wake_vertex(st, b, Color(WAKE_WHITE, tail), y)
+		_wake_vertex(st, b + side * v, Color(WAKE_WHITE, 0), y)
+		_wake_vertex(st, a, Color(WAKE_WHITE, light), y)
+		_wake_vertex(st, b + side * v, Color(WAKE_WHITE, 0), y)
+		_wake_vertex(st, a + side * u, Color(WAKE_WHITE, 0), y)
+
+
+func _wake_vertex(st: SurfaceTool, p: Vector2, ink: Color, y := 0.0) -> void:
+	st.set_color(ink)
+	st.add_vertex(Vector3(p.x, y, p.y))
 
 
 func _emit(i: int, hull: Sim.Hull, p: Vector3, dt: float, near: bool) -> void:
 	var landing := _slaps[i] != hull.slap
 	var impact := _hits[i] != hull.impacts
+	var crest := _crest_spray[i] != hull.crest_spray
 	_slaps[i] = hull.slap
 	_hits[i] = hull.impacts
+	_crest_spray[i] = hull.crest_spray
 	if not near:
 		return
 	var heading := hull.forward()
@@ -529,21 +562,24 @@ func _emit(i: int, hull: Sim.Hull, p: Vector3, dt: float, near: bool) -> void:
 	var right := Vector3.UP.cross(forward)
 	var speed := hull.vel.length()
 	var drift := Vector3(hull.vel.x, 0.0, hull.vel.y)
-	if landing or impact:
-		_spray.burst(p + Vector3.UP * 0.12, drift * 0.52, forward, 32 if landing else 23)
+	if landing or impact or crest:
+		var surface := water_y + sim.waves.height(p.x, p.z, sim.time)
+		_spray.burst(Vector3(p.x, surface + 0.13, p.z), drift * 0.52, forward,
+				72 if crest or landing else 35)
 	if hull.air > 0.0 or speed < 8.0:
 		return
-	var boost := 1.35 if hull.burning > 0.0 else 1.0
-	_drops[i] += dt * minf((speed - 8.0) * 2.8, 96.0) * boost
+	var boost := hull.burning > 0.0
+	_drops[i] += dt * minf((speed - 8.0) * 8.7, 288.0)
 	var beam: Vector2 = Sim.CONTACT[i][0]
 	var half_length := float(Sim.HALF_LENGTH[i])
 	while _drops[i] >= 1.0:
 		_drops[i] -= 1.0
-		var side := right * (-1.0 if _spray.rand(0.0, 1.0) < 0.5 else 1.0)
-		var bow := p + forward * (half_length * _spray.rand(0.45, 0.77)) + side * (beam.y * 0.48)
-		_spray.emit(bow, drift * _spray.rand(0.52, 0.78) + side * _spray.rand(2.5, 6.5)
-				+ Vector3.UP * _spray.rand(1.4, 3.7), _spray.rand(0.10, 0.20), _spray.rand(0.16, 0.32))
-		var stern := p - forward * half_length + side * _spray.rand(0.02, 0.48)
-		_spray.emit(stern, drift * _spray.rand(0.26, 0.49) - forward * _spray.rand(1.6, 3.8)
-				+ side * _spray.rand(0.7, 3.1) + Vector3.UP * _spray.rand(2.6, 5.8) * boost,
-				_spray.rand(0.11, 0.23), _spray.rand(0.23, 0.42))
+		for sign_side: float in [-1.0, 1.0]:
+			var side := right * sign_side
+			var bow := p + forward * (half_length * _spray.rand(0.34, 0.76)) + side * (beam.y * 0.63)
+			_spray.emit(bow, drift * _spray.rand(0.57, 0.81) + side * _spray.rand(3.0, 10.2)
+					+ Vector3.UP * _spray.rand(1.7, 4.9), _spray.rand(0.06, 0.13), _spray.rand(0.14, 0.29))
+		if boost:
+			var stern := p - forward * half_length + right * _spray.rand(-0.39, 0.39)
+			_spray.emit(stern, drift * _spray.rand(0.14, 0.41) + right * _spray.rand(-2.5, 2.5)
+					+ Vector3.UP * _spray.rand(3.8, 8.2), _spray.rand(0.08, 0.16), _spray.rand(0.20, 0.38))

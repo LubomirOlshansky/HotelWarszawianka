@@ -182,6 +182,26 @@ def point_at(path, distance, metres):
     return add(path[i - 1], sub(path[i], path[i - 1]), t)
 
 
+def swell(s, start, end):
+    return math.sin(math.pi * (s - start) / (end - start))**2 if start < s < end else 0.0
+
+
+def shape_legs(quay, open_water):
+    # Leave both ends tangent to the surveyed hairpins. Distances here refer to the
+    # unshifted survey, before rebuilding the arc-length chain.
+    for path, base, bends in (
+        (quay, 0.0, [(606, 696, -13), (730, 783, -6)]),
+        (open_water, chain(quay)[-1] + math.pi * 24, [(982, 1174, -8), (1320, 1550, 8)]),
+    ):
+        distances = chain(path)
+        original = path[:]
+        for i in range(1, len(path) - 1):
+            s = base + distances[i]
+            offset = sum(amount * swell(s, start, end) for start, end, amount in bends)
+            side = right(unit(sub(original[i + 1], original[i - 1])))
+            path[i] = add(original[i], side, offset)
+
+
 def river_banks(city):
     """Trace the two outer banks from the mapped polygon, including beneath bridge decks."""
     along = unit(BANK_ALONG)
@@ -226,6 +246,7 @@ def bake():
     sprat = arc((356.94, -1039.46), unit((-.78, .62)), 24)
     quay = leg([rail[-1], *QUAY, sprat[0]], unit(sub(rail[-1], rail[-2])), unit(sub(sprat[1], sprat[0])))
     open_water = leg([sprat[-1], *OPEN, rail[0]], unit(sub(sprat[-1], sprat[-2])), unit(sub(rail[1], rail[0])))
+    shape_legs(quay, open_water)
     path = quay + sprat[1:] + open_water[1:] + rail[1:]
     distance = chain(path)
     length = distance[-1]
@@ -236,6 +257,20 @@ def bake():
 
     def heading(s):
         return unit(sub(sample(s + .35), sample(s - .35)))
+
+    bank_along = unit(BANK_ALONG)
+    bank_across = right(bank_along)
+    bank_cuts = [(dot(sub(a, BANK_ORIGIN), bank_across), dot(sub(b, BANK_ORIGIN), bank_across))
+                 for a, b in zip(left_edge, right_edge)]
+
+    def bank_at(p):
+        relative = sub(p, BANK_ORIGIN)
+        row = (dot(relative, bank_along) - BANK_START) / STEP
+        index = math.floor(row)
+        if not 0 <= index < len(bank_cuts) - 1:
+            raise ValueError(f"course point beyond the water sheet at {p}")
+        west, east = add(bank_cuts[index], sub(bank_cuts[index + 1], bank_cuts[index]), row - index)
+        return dot(relative, bank_across) - west, east - dot(relative, bank_across)
 
     # These are the actual baked chords followed by the game. Sample at half a metre to inspect
     # them as well as the analytic path, including the short seam at the lap line.
@@ -259,8 +294,33 @@ def bake():
                 left += 21 * math.sin(math.pi * (s - 380) / 100)**2
             if 285 < s < 404:
                 right_width += 9 * min(1.0, (s - 285) / 36, (404 - s) / 26)**2
+            close = max(swell(s, 606, 680), swell(s, 724, 777))
+            along_wall = max(0.0, min(1.0, (s - 601) / 16.0, (778 - s) / 27.0))
+            survey = dot(sub(p, BANK_ORIGIN), bank_along)
+            raised = max(swell(survey, 246, 273), swell(survey, 589, 620), swell(survey, 674, 729))
+            stand_off = 5.0 + 1.35 * min(1.0, raised * 1.9)
+            if close > 0:
+                # At the two open reaches, widen towards the wall up to the five-metre stand-off.
+                # A mapped hull always takes precedence over that target.
+                edge = left
+                for n in range(1, 57):
+                    probe = add(p, side, -n * .5)
+                    if (bank_at(probe)[0] < stand_off or not water.wet(probe)
+                            or any(box_distance(probe, h) < 1.2 for h in moored)):
+                        edge = n * .5 - .5
+                        break
+                left += (edge - left) * min(1.0, close * 3.0)
+            clearance = max(5.0 * along_wall, stand_off if raised > 0.01 else 0.0)
+            while clearance > 0 and bank_at(add(p, side, -left))[0] < clearance:
+                left -= .1
         elif left_turn + 85 < s < right_turn - 36:
             left, right_width = 15.0, 17.0
+            neck = max(swell(s, 990, 1090), swell(s, 1362, 1458))
+            neck = min(neck * 1.1, 1.0)
+            left -= 4.0 * neck
+            right_width -= 6.0 * neck
+        # Keep the outside float inside the row of short pier noses before the railway.
+        right_width -= 6.0 * min(1.0, swell(s, right_turn - 63, right_turn + 11) * 1.9)
         line.append([*p, left, right_width, int(landward)])
 
     # Limit width change in both directions. The quay envelope is conservative across its corners.
@@ -287,29 +347,19 @@ def bake():
         placement("pontoon", fork, -31),
         placement("jetty", 593, 0),
         placement("dredger", 940, 34),
-        placement("sandbank", 1258, 15),
+        placement("sandbank", 1258, 17),
         placement("start_pontoon", 23, 19),
     ]
     obstacles = [["water_tram", 12, 3], ["pontoon", 9, 2.5], ["sandbank", 12, 2.5]]
     prop_boxes = [box(kind, "Puchar Wisły race fixture", tuple(prop[2:4]), tuple(prop[4:6]), hu, hv)
                   for kind, hu, hv in obstacles for prop in props if prop[0] == kind]
-    bank_along = unit(BANK_ALONG)
-    bank_across = right(bank_along)
-    bank_cuts = [(dot(sub(a, BANK_ORIGIN), bank_across), dot(sub(b, BANK_ORIGIN), bank_across))
-                 for a, b in zip(left_edge, right_edge)]
     for i, p in enumerate(line):
         q = line[(i + 1) % len(line)]
         for j in range(9):
             at = add(p, sub(q, p), j / 8)
             if not water.wet(at):
                 raise ValueError(f"land on centreline at {i * STEP + j / 2:g} m: {at}")
-            relative = sub(at, BANK_ORIGIN)
-            row = (dot(relative, bank_along) - BANK_START) / STEP
-            index = math.floor(row)
-            if not 0 <= index < len(bank_cuts) - 1:
-                raise ValueError(f"centreline beyond the water sheet at {at}")
-            west, east = add(bank_cuts[index], sub(bank_cuts[index + 1], bank_cuts[index]), row - index)
-            if not west < dot(relative, bank_across) < east:
+            if min(bank_at(at)) <= 0:
                 raise ValueError(f"centreline crosses the water sheet's bank at {at}")
             for x, z, radius in piers:
                 if math.dist(at, (x, z)) <= radius + 1.5:
@@ -318,7 +368,7 @@ def bake():
                 if box_distance(at, hull) <= 1.5:
                     raise ValueError(f"{hull[0]} at {i * STEP + j / 2:g} m: {at}")
 
-    gaps = [["tram", tram, 0, 11], ["fork", fork, -23, 12], ["sand", 1258, 9, 8]]
+    gaps = [["tram", tram, 0, 11], ["fork", fork, -23, 12], ["sand", 1258, 8.5, 8]]
     crests = [[*sample(s), *heading(s)] for s in (916, 939, 962)]
     boards = [["right", left_turn - 105], ["right", left_turn - 63],
               ["right", right_turn - 105], ["right", right_turn - 63], ["fork", fork - 105],
@@ -331,6 +381,8 @@ def bake():
             "bank_frame": [*BANK_ORIGIN, *unit(BANK_ALONG), BANK_START, STEP],
             "left_edge": left_edge, "right_edge": right_edge,
             "props": props, "gaps": gaps, "crests": crests, "boards": boards, "decisions": sorted(decisions),
+            "arches": [[0, "START / META", "#d64928"], [860, "GAZ DO DNA", "#146379"],
+                       [1390, "RYBY PATRZĄ", "#ba8021"]],
             "obstacles": obstacles,
             "hairpins": [[left_turn, left_turn + math.pi * 24, 24], [right_turn, length, 20]],
             "bridges": [[fork - 14, fork + 14], [1180, 1215], [right_turn - 10, length]],

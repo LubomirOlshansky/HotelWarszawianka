@@ -16,7 +16,9 @@ uniform float wake_gain;
 global uniform vec3 sky_colour;
 uniform sampler2D bank_profile : filter_linear, repeat_disable;
 uniform vec4 bank_frame;
-uniform vec4 bank_span;
+uniform vec3 bank_span;
+uniform sampler2D bank_height : filter_linear, repeat_disable;
+uniform vec4 height_uv;
 uniform vec4 churn_a;
 uniform vec4 churn_b;
 uniform vec2 churn_radii;
@@ -41,20 +43,37 @@ float ridge(vec2 p, vec4 mark) {
 }
 
 void vertex() {
-	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	xz = p.xz;
+	xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	if (!floats && !ribbons) {
 		vec2 local = xz - bank_frame.xy;
 		vec2 across = vec2(-bank_frame.w, bank_frame.z);
-		float u = (dot(local, bank_frame.zw) - bank_span.x) * bank_span.y + bank_span.z;
-		vec4 encoded = textureLod(bank_profile, vec2(u, 0.5), 0.0);
-		vec2 weights = vec2(65280.0, 255.0) * (640.0 / 65535.0);
-		vec2 banks = vec2(dot(encoded.rg, weights), dot(encoded.ba, weights)) - 128.0;
-		float cross_river = dot(local, across);
-		float moved = clamp(cross_river, banks.x - 0.48, banks.y + 0.25) - cross_river;
-		VERTEX.x -= moved;
-		xz += across * moved;
-		bank_distance = cross_river + moved - banks.x;
+		float row = dot(local, bank_frame.zw);
+		float u = (row - bank_span.x) * bank_span.y + bank_span.z;
+		vec4 encoded = textureLod(bank_profile, vec2(u, 0.25), 0.0);
+		vec4 encoded_boom = textureLod(bank_profile, vec2(u, 0.75), 0.0);
+		vec2 weights = vec2(65280.0, 255.0) / 65535.0;
+		vec2 banks = vec2(dot(encoded.rg, weights), dot(encoded.ba, weights)) * 640.0 - 128.0;
+		vec2 lane_cut = vec2(dot(encoded_boom.rg, weights), dot(encoded_boom.ba, weights)) * 640.0 - 128.0;
+		float wall = banks.x - 0.48;
+		float toe = max(lane_cut.x - 0.85, banks.x);
+		float inner_shore = min(banks.x + 12.0, toe);
+		float column = VERTEX.x;
+		float cross_river = mix(wall, banks.x, clamp(column, 0.0, 1.0));
+		cross_river += (inner_shore - banks.x) * clamp((column - 1.0) / 5.0, 0.0, 1.0);
+		cross_river += (toe - inner_shore) * clamp((column - 6.0) / 7.0, 0.0, 1.0);
+		cross_river += (lane_cut.x - toe) * clamp(column - 13.0, 0.0, 1.0);
+		cross_river += (lane_cut.y - lane_cut.x) * clamp((column - 14.0) / 60.0, 0.0, 1.0);
+		cross_river += (banks.y + 0.25 - lane_cut.y) * clamp((column - 74.0) / 22.0, 0.0, 1.0);
+		VERTEX.x = -cross_river;
+		xz = bank_frame.xy + row * bank_frame.zw + cross_river * across;
+		bank_distance = cross_river - banks.x;
+
+		float shore = cross_river - banks.x;
+		float column_h = min(shore, 56.0) * 0.25 + max(shore - 56.0, 0.0) * 0.125;
+		vec2 sample_uv = vec2(column_h, (row - bank_span.x) * 0.25) * height_uv.xy + height_uv.zw;
+		float difference = dot(textureLod(bank_height, sample_uv, 0.0).rg, weights) * 32.0 - 16.0;
+		float outside = max(lane_cut.x - cross_river, cross_river - lane_cut.y);
+		VERTEX.y += (max(difference, 0.0) + 0.12) * mix(1.0, smoothstep(0.0, 0.85, outside), step(0.019, lane_cut.y - lane_cut.x));
 	}
 	vec2 d = xz - wake.xy;
 	float tub_wake = max(0.0, 1.0 - abs(-dot(d, wake.zw) - tub.y) / tub.y)
@@ -68,10 +87,10 @@ void vertex() {
 		vec2 away = xz - touch.xy;
 		float bend = max(0.0, 1.0 - length(away) / 6.0) * touch.z;
 		VERTEX.xz += away * bend * 0.19;
-		VERTEX.y -= bend * 0.20;
+		VERTEX.y -= bend * 0.09;
 	}
 	white_water = max(crest_height, tub_wake);
-	water_height = p.y + lift;
+	water_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	surface_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -83,9 +102,18 @@ float churn(vec2 p, vec4 mark, float radius) {
 		* smoothstep(-5.0, 3.0, side);
 }
 
+// A single continuous value per advected patch. No high-frequency carrier.
+float patch_value(vec2 flow) {
+	vec2 cells = (flow + vec2(0.52, -0.17) * clock) / vec2(2.7, 3.3);
+	cells.x += fract(floor(cells.y) * 0.61803);
+	vec2 id = floor(cells);
+	vec3 h = fract(vec3(id.xyx) * vec3(0.1031, 0.1099, 0.0973));
+	h += dot(h, h.yzx + 33.33);
+	return fract((h.x + h.y) * h.z);
+}
+
 void fragment() {
-	if (floats || ribbons) {
-		// Foam ribbon tops follow the sheet. The model colours are already in COLOR.
+	if (floats) {
 		ALBEDO = OUTPUT_IS_SRGB ? COLOR.rgb : srgb_to_linear(COLOR.rgb);
 	} else {
 		vec3 face = normalize(cross(dFdx(surface_view), dFdy(surface_view)));
@@ -94,27 +122,25 @@ void fragment() {
 		vec3 sparkle_dir = (VIEW_MATRIX * vec4(0.78, 0.0, -0.62, 0.0)).xyz;
 		float depth = length(surface_view);
 		float near = 1.0 - smoothstep(62.0, 104.0, depth);
-		float slope = clamp(dot(face, sparkle_dir) * 5.2, -0.56, 0.59);
+		float slope = clamp(dot(face, sparkle_dir) * 3.7, -0.39, 0.43);
 		vec3 body = mix(near_water, far_water, smoothstep(22.0, 205.0, depth));
 		body *= 1.0 + slope * near;
 
-		vec2 flow = vec2(dot(xz, bank_frame.zw), dot(xz, vec2(-bank_frame.w, bank_frame.z)));
-		float across = flow.y * 1.65;
-		float row = floor(across);
-		float slide = fract(row * 0.61803);
-		float streak = fract((flow.x + clock * (4.3 + slide * 1.7)) * 0.22 + slide);
-		float glint = step(0.64, slide) * smoothstep(0.18, 0.35, streak) * (1.0 - smoothstep(0.67, 0.95, streak))
-			* (1.0 - smoothstep(0.05, 0.22, abs(fract(across) - 0.5)));
-		float fleck = step(0.88, slide) * step(0.46, streak) * (1.0 - step(0.53, streak)) * glint;
-		body = mix(body, far_water, (0.34 * glint + 0.28 * fleck) * near);
 		float grazing = 1.0 - smoothstep(0.014, 0.055, abs(CAMERA_POSITION_WORLD.y - water_height) / max(depth, 0.1));
 		body = mix(body, min(sky_colour, far_water), grazing * 0.20);
 
-		float breaker = sin(flow.x * 2.1 + flow.y * 2.9 + clock * 3.3) * sin(flow.y * 4.2 - flow.x * 0.63 - clock * 2.0);
-		float rough = max(churn(xz, churn_a, churn_radii.x), churn(xz, churn_b, churn_radii.y));
-		float broken = rough * smoothstep(0.04, 0.75, breaker) * 0.88;
-		float wall = (1.0 - smoothstep(0.08, 1.5, bank_distance)) * (0.52 + 0.46 * breaker);
-		float foam = max(max(wall, fleck * 0.15 * near), smoothstep(0.51, 0.84, white_water + 0.12 * breaker));
-		ALBEDO = mix(mix(body, green_foam, broken), white_foam, foam);
+		if (ribbons) {
+			vec3 ink = OUTPUT_IS_SRGB ? COLOR.rgb : srgb_to_linear(COLOR.rgb);
+			ALBEDO = mix(body, ink, COLOR.a);
+		} else {
+			vec2 flow = vec2(dot(xz, bank_frame.zw), dot(xz, vec2(-bank_frame.w, bank_frame.z)));
+			float detail = 1.0 - smoothstep(23.0, 45.0, depth);
+			float patch = patch_value(flow);
+			float rough = max(churn(xz, churn_a, churn_radii.x), churn(xz, churn_b, churn_radii.y));
+			float broken = rough * mix(0.28, smoothstep(0.16, 0.87, patch) * 0.86, detail);
+			float wall = (1.0 - smoothstep(0.25, 2.3, bank_distance)) * (0.34 + 0.29 * patch * detail);
+			float crest_foam = smoothstep(0.29, 0.84, white_water) * (0.71 + 0.29 * patch * detail);
+			ALBEDO = mix(mix(body, green_foam, broken), white_foam, max(wall, crest_foam));
+		}
 	}
 }

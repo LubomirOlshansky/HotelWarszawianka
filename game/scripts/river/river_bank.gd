@@ -2,6 +2,8 @@ extends RefCounted
 ## One static mesh and one visible crowd frame per reach. World XZ, local y=0 at water.
 ## For lap two replace people_a/people_b with stand on the steps.
 const Shared := preload("res://scripts/landmarks/shared.gd")
+const WaterGrid := preload("res://scripts/river/river_water_grid.gd")
+const Waves := preload("res://scripts/river/river_waves.gd")
 const Quay := preload("res://scripts/river/river_model_quay.gd")
 const People := preload("res://scripts/river/river_model_people.gd")
 const Y := Vector3.UP
@@ -40,8 +42,8 @@ var _figures: Array[People]
 var _id := 0
 
 
-static func build(course: Dictionary, water_y: float, map: Node) -> Node3D:
-	return new()._build(course, water_y, map)
+static func build(course: Dictionary, water_y: float, map: Node, water_grid: WaterGrid = null) -> Node3D:
+	return new()._build(course, water_y, map, water_grid)
 
 
 static func _at(p: Vector2, height := 0.0) -> Vector3:
@@ -52,7 +54,7 @@ static func _distance(p: Vector2) -> float:
 	return (p - START).dot(ALONG)
 
 
-func _build(course: Dictionary, water_y: float, map: Node) -> Node3D:
+func _build(course: Dictionary, water_y: float, map: Node, water_grid: WaterGrid = null) -> Node3D:
 	_map = map
 	_water = water_y
 	var data: Dictionary = {}
@@ -64,7 +66,7 @@ func _build(course: Dictionary, water_y: float, map: Node) -> Node3D:
 	_lane(course)
 	_hulls = course.get("hulls", [])
 	_moorings(course, data)
-	_survey(ring, course)
+	_survey(ring, course, water_grid)
 	var bank := Node3D.new()
 	bank.name = "river_bank"
 	bank.position.y = water_y
@@ -113,7 +115,7 @@ func _lane(course: Dictionary) -> void:
 			_edge[j] = minf(_edge[j], cross - 0.12)
 
 
-func _survey(ring: PackedVector2Array, course: Dictionary) -> void:
+func _survey(ring: PackedVector2Array, course: Dictionary, water_grid: WaterGrid) -> void:
 	var frame: Array = course.get("bank_frame", [])
 	var profile: Array = course.get("left_edge", []) if not frame.is_empty() else []
 	for j in range(0, 865, STEP):
@@ -140,6 +142,13 @@ func _survey(ring: PackedVector2Array, course: Dictionary) -> void:
 			h = BS_LOW + 0.195
 		else:
 			h = maxf(LOWER + 0.04, clampf(h + 0.046, _water + 1.19, _water + 1.54))
+		if water_grid != null:
+			var lift := 0.0
+			for dz: float in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+				var cuts := water_grid.cuts(j + dz)
+				lift = maxf(lift, water_grid.extra_height(Vector2(cuts.x, j + dz)))
+			var chop := 2.0 * (Waves.CHOP.x + Waves.CHOP.y) + 0.001
+			h = maxf(h, _water + lift + chop + 0.72)
 		_wall.append(_at(point, h - _water))
 
 
