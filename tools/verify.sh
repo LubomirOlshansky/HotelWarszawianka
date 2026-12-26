@@ -37,6 +37,8 @@
 # answer's table (collide_rules.gd: monotonic in the angle, never more speed out than in, the traffic
 # shares), and the real car into a wall at 12 cases with v1 (today's block gives exactly the v1
 # table) and mid (the car applies the table); no map, ~1 s.
+# `startcircle` runs game/tools/check_start_circle.gd (2026-12-26): a mission's circle in the street starts a chosen
+# mission and asks a passing car at any speed from 8 to 200 km/h, once, and never from the air.
 # `stopassist` runs game/tools/check_stop_assist.gd (2026-10-31): the car brakes itself into a
 # quest's ring from 30-90 km/h and holds for the quest's hold, never touches a car passing or driving
 # away, lets BRAKE reverse out; the quests share the ring and "stopped" (no map; CI too).
@@ -2123,6 +2125,7 @@ for s in $want; do
 		# The quest stop assist: the car brakes itself into a quest's ring and holds for the hold.
 		handling) check handling '^check_handling:' --fixed-fps 60 --script res://tools/check_handling.gd ;;
 		grounded) check grounded '^check_grounded:' --fixed-fps 60 --script res://tools/check_grounded.gd ;;
+		startcircle) check startcircle '^start_circle:' --script res://tools/check_start_circle.gd ;;
 		stopassist) check stopassist '^check_stop_assist:' --fixed-fps 60 --script res://tools/check_stop_assist.gd ;;
 		# G12: the car and heli quest lines (quest_lines.gd) and G10's START RIDE reach.
 		questlines) check questlines '^check_quest_lines:' --script res://tools/check_quest_lines.gd ;;

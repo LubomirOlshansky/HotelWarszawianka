@@ -186,7 +186,7 @@ func _order_arrival() -> void:
 			and hud.card_is(jobs) and main.quest_pin == order)
 	hud.press(0)
 	main._show_target()
-	_expect("A still has a stop hint after closing B", hud.hint_en == Jobs.PhoneRules.words("pickup_stop")[1])
+	_expect("A still has a stop hint after closing B", hud.hint_en == Jobs.PhoneRules.words("pickup_enter")[1])
 	jobs._look_for_work()
 	main._show_target()
 	_expect("A opens without driving away and releases the route and hold",

@@ -693,8 +693,12 @@ func _room_and_door() -> void:
 		_fail("60 m off: the ring should glow")
 	car_at["pos"] = Vector3(ring.x + 3.0, 0, ring.y)
 	step.call(0.5)
-	if hud.pill_shown(Tapczan.PILL):
-		_fail("driving past at 30 km/h: no pill")
+	if hud.pill_shown(Tapczan.PILL) or t.phase != Activity.Phase.OFFER or not hud.card_is(t):
+		_fail("driven into at 30 km/h: the pub's card, no pill (phase %d)" % t.phase)
+	t.card_pressed(1)
+	step.call(0.5)
+	if t.phase != Activity.Phase.IDLE:
+		_fail("turned down: the ring asks the passing car again")
 	car_at["kmh"] = 0.0
 	step.call(0.5)
 	if not hud.pill_shown(Tapczan.PILL) or hud.pill_word != str(Room.pair("enter")[0]):
@@ -849,7 +853,7 @@ func _room_and_door() -> void:
 	if not t.tipsy._overlay.visible:
 		_fail("back at High the screen pass should return mid-spell")
 	var e := t.quest_entry()
-	if str(e["group"]) != "crawl" or (e["at"] as Vector2).distance_to(Tapczan.door()) > 0.1:
+	if str(e["group"]) != "crawl" or (e["at"] as Vector2).distance_to(ring) > 0.1:
 		_fail("the QUESTS entry: %s" % e)
 	if not hud.markers.has("tapczan:door"):
 		_fail("the maps' mark at the door")

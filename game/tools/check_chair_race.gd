@@ -2327,16 +2327,21 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	world.add_child(v)
 	v.setup(world)
 	v.set_process(false)
+	v.start_blocker = func() -> String: return ""
 	hud.visible = true
-	# The door: the pill at the ring, stopped; none 20 m away.
+	# The door: driven into, its card; after a no, the pill at the ring, stopped; nothing 20 m away.
 	at[0] = Vector3(ChairRace.RING.x + 20.0, 0.0, ChairRace.RING.y)
 	v._door_tick(1.0)
 	if hud.pill_shown(ChairRace.PILL):
 		_fail("K visit: the pill shows 20 m from the ring")
 	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
 	v._door_tick(1.0)
+	if v.phase != v.Phase.OFFER or v._invite_id() != "":
+		_fail("K visit: the ring driven into should bring the door's own card, not the chapter's (phase %d)" % v.phase)
+	v.card_pressed(1)
+	v._door_tick(1.0)
 	if not hud.pill_shown(ChairRace.PILL):
-		_fail("K visit: no pill 3 m from the ring, stopped")
+		_fail("K visit: no pill 3 m from the ring, stopped, after a no")
 	# PR 3b: no map mark before the invite (the door still works); GO IN marks the save invited.
 	if hud.get("markers") != null and hud.markers.has("chairs:door"):
 		_fail("K visit: the staff door's map mark shows before the invite")
@@ -2643,13 +2648,9 @@ func _story(world: Node3D, hud: Node, car: Node3D) -> void:
 	v._run_tick(0.1)
 	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
 	v._run_tick(0.1)
-	if not v._drive:
-		_fail("KS: the visit began at the door at %.0f km/h" % kmh[0])
-	kmh[0] = 0.0
-	v._run_tick(0.1)
 	var lobby: Node = v.get("lobby")
 	if v._drive or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or v.has_target():
-		_fail("KS: stopped at the door, no lobby (drive %s, screen %d, HUD %s)" % [v._drive, lobby.screen, hud.visible])
+		_fail("KS: at the door at %.0f km/h, no lobby (drive %s, screen %d, HUD %s)" % [kmh[0], v._drive, lobby.screen, hud.visible])
 	# A race to its card: the chapter banked with the pay, gold for a win.
 	lobby.tap(lobby.race_at())
 	lobby._process(1.3)

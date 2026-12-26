@@ -859,12 +859,18 @@ func _marker(tint: Color, radius: float) -> Node3D:
 	return circle
 
 
-## Stand `i`'s circle as wide as its pull-in: the guided first order's (`pinned`) is wider than the rest.
+## The player chose this place (the map, the phone, the last receipt's NEXT): its circle is wide and counts at any
+## speed. A stand the car only passes keeps PULL_IN and its speed, since its order starts with no card first.
+func _picked(place: Dictionary, stand := -1) -> bool:
+	return (stand >= 0 and stand == next_stand) or starts.chosen(Vector2(place["ring"].x, place["ring"].z))
+
+
+## Stand `i`'s circle as wide as its pull-in: the guided first order's (`pinned`) and a chosen one's are wider than the rest.
 func _ring_size(i: int) -> void:
 	if i < 0 or i >= _stands.size():
 		return
 	var circle := _stands[i].get("marker") as Beacon.Circle
-	var wide := (FIRST_PULL_IN if i == pinned else PULL_IN) - 1.0
+	var wide := (FIRST_PULL_IN if i == pinned or _picked(_stands[i], i) else PULL_IN) - 1.0
 	if circle != null and circle.radius != wide:
 		circle.draw(KEBAB_COLOUR, wide, Beacon.Pattern.DASHED)
 
@@ -938,10 +944,10 @@ func pickup_status(metres: int, air: bool, goal := Vector3.INF, source := "") ->
 	if not idle():
 		return
 	var title := PhoneRules.words("pickup_title")
-	var hint := PhoneRules.words("pickup_air" if air else ("pickup_stop" if metres <= 40 else "pickup_drive"))
+	var hint := PhoneRules.words("pickup_air" if air else ("pickup_enter" if metres <= 40 else "pickup_drive"))
 	_pickup_up = true
 	var distance := PhoneRules.words("pickup_metres")
-	var cue := PhoneRules.words("pickup_land_short" if air else "pickup_stop_short")
+	var cue := PhoneRules.words("pickup_land_short" if air else "pickup_enter_short")
 	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false,
 			{"job": "pickup", "address": Lang.pick(title[0], title[1]).get_slice(" · ", 1),
 			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": air or metres <= 40,
@@ -1086,9 +1092,11 @@ func _look_for_work() -> void:
 		if not bool(s["open"]) or (first_only and i != pinned):
 			continue
 		var d := _flat(p, s["ring"])
+		_ring_size(i)
 		if s["cool"]:
 			s["cool"] = d < 25.0
-		elif pulls_in(d, speed, i == pinned):
+		elif pulls_in(d, speed, i == pinned) or (d < FIRST_PULL_IN and _picked(s, i)):
+			starts.rest(Vector2(s["ring"].x, s["ring"].z))
 			_begin_kebab(i, _orders)
 			return
 	if first_only:
@@ -1097,7 +1105,8 @@ func _look_for_work() -> void:
 		var d := _flat(p, st["ring"])
 		if st["cool"]:
 			st["cool"] = d < 25.0
-		elif d < PULL_IN and slow:
+		elif (d < PULL_IN and slow) or (d < FIRST_PULL_IN and _picked(st)):
+			starts.rest(Vector2(st["ring"].x, st["ring"].z))
 			_station = st
 			_begin_sloik(_orders)
 			return

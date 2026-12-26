@@ -61,6 +61,8 @@
 		"lap_n": ["OKR. %d", "LAP %d"],
 		"place_big": ["%d. MIEJSCE", "P%d"],
 		"enter": ["WEJDŹ", "GO IN"],
+		"offer_title": ["WYŚCIG KRZESEŁ · SPIRE", "CHAIR RACE · THE SPIRE"],
+		"offer": ["Wejście służbowe, winda na 45. piętro. Krzesła już na starcie.", "The staff door, a lift to floor 45. The chairs are on the grid."],
 		"lobby_title": ["{bank} · RECEPCJA", "{bank} · RECEPTION"],
 		"guard_name": ["PAN ZENEK · OCHRONA", "MR ZENEK · SECURITY"],
 		"race_btn": ["JEDŹ · %d ZŁ", "RACE · %d ZŁ"],

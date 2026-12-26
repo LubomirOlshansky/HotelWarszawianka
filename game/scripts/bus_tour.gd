@@ -32,13 +32,11 @@ const PILL := "bus_tour"
 
 enum Stage { NONE, DRIVE, ASK, STORY, LAST, BILL }
 
-## The stop in the street: seen from, a yes within, and slower than.
+## The stop in the street, a start circle (start_circle.gd): seen from.
 const SPOT_SEEN := 150.0
-const SPOT_NEAR := 9.0
-const SPOT_LEFT := 26.0
-const SPOT_KMH := 6.0
 const SPOT_POLL := 0.25
-const SPOT_R := 5.5
+## The circle where the bus joins its way again.
+const BACK_R := 5.5
 
 ## The circles on the way: half the bus's length more than a car's.
 const RING := 9.0
@@ -205,10 +203,9 @@ func setup(world: Node3D) -> void:
 			hud.hide_pill()
 			# The button is up to SPOT_POLL old: a helicopter that took off since then can't board.
 			var v: Array = vehicle.call()
-			if bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_spot["at"]) > SPOT_NEAR:
+			if bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_spot["at"]) > StartCircle.R + 2.0:
 				return
-			intent = "meet"
-			_offer())
+			enter_circle(_spot["at"], false))
 	car.bumped.connect(_on_bump)
 
 
@@ -335,13 +332,7 @@ func _idle_tick(dt: float) -> void:
 		near = {}
 	if near != _spot:
 		_show_spot(near)
-	var stands: bool = not near.is_empty() and p.distance_to(near["at"]) < SPOT_NEAR and float(v[1]) < SPOT_KMH
-	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
-		if not hud.pill_shown(PILL):
-			var w := _w("pill")
-			hud.show_pill(str(w[0]), str(w[1]), PILL)
-	elif hud.pill_shown(PILL):
-		hud.hide_pill()
+	circle_tick(near.get("at", Vector2.INF), PILL, _w("pill"))
 
 
 ## The parked bus on the kerb, the guide beside it and the circle in the lane; {} takes them away.
@@ -360,7 +351,7 @@ func _show_spot(t: Dictionary) -> void:
 	var at := way[0]
 	var d := (way[1] - way[0]).normalized()
 	var side := Vector2(-d.y, d.x)
-	set_mark(Vector3(at.x, _ground(at), at.y), SPOT_R, colour)
+	set_mark(Vector3(at.x, _ground(at), at.y), StartCircle.R, colour)
 	var kerb := at + side * _kerb(at, d)
 	var stand := kerb + side * 0.5 + d * 9.0
 	_parked = Node3D.new()
@@ -534,7 +525,7 @@ func _follow(p: Vector2) -> void:
 			var back := _ribbon.spot(minf(_m + REJOIN, float(_stops()[_stop]["m"])))
 			_off_s = 0.0
 			_riders("off")
-			set_target(_flat(back[0]), false, back[0], SPOT_R)
+			set_target(_flat(back[0]), false, back[0], BACK_R)
 			_target.y = back[0].y
 		else:
 			if hud.pill_shown(PILL):

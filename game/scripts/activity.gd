@@ -60,6 +60,7 @@ const Beacon := preload("res://scripts/beacon.gd")
 const Access := preload("res://scripts/access.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -354,6 +355,7 @@ func install(ctx: GameCtx) -> bool:
 	wallet = ctx.wallet
 	map = ctx.map
 	clock_node = ctx.tod
+	starts = ctx.starts
 	_scene_up = ctx.scene_up
 	return true
 
@@ -574,6 +576,8 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
+			elif phase == Phase.OFFER and _asked_at.is_finite() and _left_circle():
+				withdraw()
 			elif phase == Phase.OFFER and not offer_busy and not _over_order and bool(order_holds_offers.call()):
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
@@ -1036,6 +1040,46 @@ func withdraw() -> void:
 		_end(call_cool * 0.5)
 
 
+# --- the start circle (start_circle.gd) ----------------------------------------------------------
+
+## The street's start circles, shared by all.
+var starts := StartCircle.new()
+## The circle the offer came from: driving off or taking off puts the card down.
+var _asked_at := Vector2.INF
+
+
+## An idle look at the start circle at `at` (Vector2.INF: none near): starts, asks (`_enter_circle`), or shows the
+## small button `pill` with `words` to a car that stands in it.
+func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true) -> void:
+	var how := StartCircle.Enter.NO
+	if at.is_finite() and vehicle.is_valid():
+		var v: Array = vehicle.call()
+		how = starts.enter(at, Vector2(v[0].x, v[0].z), absf(float(v[1])), bool(v[2]), str(start_blocker.call()) == "", may_ask)
+	if how == StartCircle.Enter.BUTTON and (hud.pill_shown(pill) or hud.pill_free_for(pill)):
+		if not hud.pill_shown(pill):
+			hud.show_pill(str(words[0]), str(words[1]), pill)
+	elif hud.pill_shown(pill):
+		hud.hide_pill()
+	if how == StartCircle.Enter.GO or how == StartCircle.Enter.ASK:
+		_log("the circle: %s" % ("chosen, it starts" if how == StartCircle.Enter.GO else "driven into, it asks"))
+		enter_circle(at, how == StartCircle.Enter.GO)
+
+
+## The car is in the start circle at `at`: it begins (`go`: the player chose this start) or the offer card comes.
+func enter_circle(at: Vector2, go: bool) -> void:
+	intent = "meet"
+	if go:
+		start()
+		return
+	_asked_at = at
+	_offer()
+
+
+func _left_circle() -> bool:
+	var v: Array = vehicle.call()
+	return bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_asked_at) > StartCircle.GONE
+
+
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
 func meet() -> bool:
 	if phase != Phase.IDLE:
@@ -1408,6 +1452,7 @@ func _call_said(choice: String) -> void:
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
 	close_offer("displaced", "world")
+	_asked_at = Vector2.INF
 	before_accept = Callable()
 	intent = ""
 	_handoff_pending = ""

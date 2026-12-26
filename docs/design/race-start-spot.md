@@ -35,8 +35,8 @@ test: something on the map you can drive up to and start the race."
 | --- | --- |
 | Both maps | A chequered-flag mark, "Wyścig · Koszyki", in the race lime. The QUESTS screen's RACES tab has a row for it with SHOW ON MAP, which draws the route. Shown once the story's opening is done, so it is not one more thing in the first minutes. During a mission the mark, the circle and the board are away, as every other mark. |
 | In the street | On Koszykowa, about 50 m before the real start line: a chequered circle at the kerb and, on the pavement, a course board (black, lime arrows, magenta top) with two stacked red-and-white barriers. They are the race's own pieces, so the player meets its look before it starts. |
-| Stopping in the circle | The button WYŚCIG / RACE. No card by itself: people stop there for a red light too. |
-| Tap | The offer card with BIORĘ / NIE TERAZ, a drawing of the lap, and one line: one lap, three rivals, about a minute, seen from behind the car. Driving away puts it down. |
+| Driving into the circle | Since 2026-12-26 (F: "it should go on at once, no braking for it"; `start_circle.gd`): chosen on the map or in QUESTS, the race starts at any speed. Only driven through, the offer card comes by itself, once in five minutes. A car that stands there after a no has the button WYŚCIG / RACE. |
+| The card | The offer card with BIORĘ / NIE TERAZ, a drawing of the lap, and one line: one lap, three rivals, about a minute, seen from behind the car. Driving away puts it down. |
 | TAKE | The fade that exists: the streets shut, the barriers stand, the camera is behind the car, 3-2-1. |
 | Finish | The place in the banner while the car rolls on, then the result card: REMATCH, the same lap from above (or from behind), OK. This is the comparison F and the testers need, with no DEV page. |
 | After | The fade; the barriers are gone and the car is in the normal view where it finished: just past the line, about 50 m from the circle. |
