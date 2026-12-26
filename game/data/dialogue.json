@@ -10273,7 +10273,15 @@
     ["Kto zaopiekuje temat?", "Who'll take ownership of this?", {"only": "chairs_who"}],
     ["Super. Temat zaopiekowany.", "Great. Somebody owns it now.", {"only": "chairs_taken"}],
     ["Kto wyszedł, ten ma temat.", "Whoever left, owns it.", {"only": "chairs_yours"}],
-    ["Krzesła już państwo mają.", "You already have the chairs.", {"only": "chairs_have"}]
+    ["Krzesła już państwo mają.", "You already have the chairs.", {"only": "chairs_have"}],
+    ["Borys, kurator", "Borys, curator", {"only": "who_borys"}],
+    ["Znawca", "Connoisseur", {"only": "who_expert"}],
+    ["Zdzich", "Zdzich", {"only": "who_zdzich"}],
+    ["Odważne.", "Bold.", {"only": "first_bold"}],
+    ["Zjedli nam dzieło. Poproszę nowe.", "They ate the artwork. Send a new one.", {"only": "first_another"}],
+    ["Na miejscu, na wynos czy na ścianę?", "Eat in, take away, or on the wall?", {"only": "first_wall"}],
+    ["Poprzednie było głębsze.", "The last one was deeper.", {"only": "first_deeper"}],
+    ["Zdzichu? To samo.", "Zdzich? Same again.", {"only": "first_same"}]
   ],
   "bus_tour": [
     ["OGÓREK · WYCIECZKA", "OGÓREK · BUS TOUR", {"only": "offer"}],

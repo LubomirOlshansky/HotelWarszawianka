@@ -93,6 +93,9 @@ const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
+## Who waits there on the guided first order: the curator of the two pixel scenes round it (F 2026-12-26).
+const FIRST_DOOR_CUSTOMER := "Borys"
+const FIRST_FILMS: Array[String] = ["first_eaten", "first_again"]
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -277,6 +280,8 @@ var pinned := -1:
 			_ring_size(k)
 ## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
+## The scene before the first drive has been shown (this session).
+var _first_film_seen := false
 ## From GO to pickup, only the pinned stand takes the car.
 var first_only := false
 ## True while Kebabulo's opening call is owed and not yet rung (tajny_klient.gd `win_call_pending`,
@@ -1517,7 +1522,9 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	# Across the river the customer's line says so; elsewhere any line that fits.
 	var l: Array = dialogue.line("kebab_order", kind, across)
 	var customer: String = dialogue.notes(l).get("customer", CUSTOMERS[rng.randi() % CUSTOMERS.size()])
-	pick["customer"] = customer
+	# The kebab eaten off the gallery's wall: that story is only true at the pavilion.
+	pick["filmed"] = first and first_guided and pick.get("id") == FIRST_DOOR_ID
+	pick["customer"] = FIRST_DOOR_CUSTOMER if pick["filmed"] else customer
 	pick["line"] = l
 	pick["across"] = across
 	pick["stand"] = i
@@ -1671,7 +1678,11 @@ func _begin_kebab(i: int, n: int) -> void:
 	_claim()
 	var stand: Node3D = _stands[i]["node"]
 	if bool(o.get("first", false)) and first_guided and not autopilot:
-		_first_handover(i, o)
+		if bool(o["filmed"]) and not _first_film_seen:
+			_first_film_seen = true  # an order dropped and taken again doesn't tell it twice
+			play_scenes([FIRST_FILMS[0]] as Array[String], _first_handover.bind(i, o))
+		else:
+			_first_handover(i, o)
 		return
 	# Loop MW-2: a stand's own vendor lines (zdzich, cienkim, hala, stadium) first.
 	var vtag: String = _stands[i]["tag"]
@@ -2147,7 +2158,9 @@ func _arrive() -> void:
 	# The customer (or the passenger, home at last) stands at the door.
 	_beacon.waving = false
 	_beacon.place(ring3, ARRIVE - 0.5, false, true)
-	if job == Job.KEBAB:
+	if job == Job.KEBAB and bool(_order.get("filmed", false)):
+		play_scenes([FIRST_FILMS[1]] as Array[String], _kebab_result)
+	elif job == Job.KEBAB:
 		_kebab_result()
 	else:
 		_sloik_result()
