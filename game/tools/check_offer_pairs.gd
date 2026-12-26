@@ -97,6 +97,10 @@ func _run() -> void:
 		_fail("boot", "the game did not start in %d frames" % START_FRAMES)
 		quit(1)
 		return
+	# A prebuilt city brings its own ground material: paint a race or the night meet lays with another one stays under the road
+	# when the view goes behind the car.
+	if g._ctx.ground_mat == null or g._ctx.ground_mat != g.map.flat_material:
+		_fail("boot", "the activities' ground material is not the city's (main.gd _ctx.ground_mat)")
 	hud = g.hud
 	acts = g.activities
 	home = g.car.global_transform
