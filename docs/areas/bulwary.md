@@ -44,3 +44,9 @@ night barge 36 x 8 m at u 57.5, v -12.
 ## Left open
 The red cycle path that ends by the big tree on Solec, and the kinked kerbs where the river road splits by Poniatowski (both in
 the map's roads).
+
+## State, 26 December 2026 (paused, F's word)
+Built and seen by day and night; no pull request yet. Passed: landmarks' own models (mesh quality), quay walls, sites, specs, places,
+crowds, colliders of the seven river sectors, architecture, facade kit. Not finished: `verify.sh --quick` (stopped after two steps),
+`check_landmarks` after its FLY_OVER fix, mesh quality after the last touches, the runtime city, the phone. Next: those checks, the
+pull request, then the ground pass (map batch folder `bulwary/`) in the batch after it.
