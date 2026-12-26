@@ -119,9 +119,6 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 	if _cabin != null and _cabin.visible:
 		_cabin.visible = false
 		_car.hide_body(false)
-	if _lit != null and is_instance_valid(_lit):
-		_lit.lift_beams(false)
-	_lit = null
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
@@ -151,6 +148,8 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
 	_dress(map)
+	if not on or _mode == FollowCamera.VIEW_CABIN:
+		_light(null)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
 	if not clear and not _cleared:
 		return
@@ -227,10 +226,20 @@ func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 	return false
 
 
+## The light on the road lies higher for `car` alone (null: for none). Each change builds the car's light mesh anew, so
+## `release`, which every frame starts with, leaves it: the end of the frame (`clear_trees`) knows whether the lens stayed on.
+func _light(car: Node3D) -> void:
+	if car == _lit:
+		return
+	if _lit != null and is_instance_valid(_lit):
+		_lit.lift_beams(false)
+	_lit = car if car != null and car.has_method("lift_beams") else null
+	if _lit != null:
+		_lit.lift_beams(true)
+
+
 func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
-	if _lit != car and car.has_method("lift_beams"):
-		_lit = car
-		car.lift_beams(true)
+	_light(car)
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y
