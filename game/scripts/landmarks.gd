@@ -2338,6 +2338,7 @@ const PARTS: Array[String] = [
 	"karowa",
 	"karowa_yard",
 	"kp_staszic",
+	"kp_krolewska",
 	"kaw",
 	"kladka",
 	"kp_mf",
@@ -2850,6 +2851,8 @@ func _find_sites() -> void:
 	_run(&"_find_szaja", [])
 	# The museum and Plac Piłsudskiego loop (2026-10-31): the square's edges.
 	_run(&"_find_plac", [])
+	_run(&"_find_departament", [])
+	_run(&"_find_plac_photos", [])
 	_run(&"_find_pawilony", [])
 	# G3 (gaulle-and-food-hype.md): LORETKA, the date bar on HOTEL PIURE's roof, in pink, like
 	# METROPOLKA: a 0.2 m zone at the roof's south-east corner keeps the hotel the map's.
@@ -3375,7 +3378,8 @@ func _find_sites() -> void:
 	_run(&"_find_mokotowska", [])
 	_run(&"_find_the_nest", [])
 	_run(&"_find_smolna23", [])
-	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
+	# Quiet sites from here: the Traugutta office and the University campus's escarpment wall and furniture.
+	_run(&"_find_traugutta_block", [])
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
@@ -3705,6 +3709,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_muzeum", [s])
 			"europejski":
 				_run(&"_build_europejski", [s])
+			"departament":
+				_run(&"_build_departament", [s])
+			"traugutta_block":
+				_run(&"_build_traugutta_block", [s])
 			"grob":
 				_run(&"_build_grob", [s])
 			"bruhl_dig":
@@ -5270,8 +5278,9 @@ func _mark_zone(site: Dictionary) -> void:
 # --- Plac Piłsudskiego, part 2 (2026-10-31) ---------------------------------------------------
 
 ## The far skyline's colour of each (sector_proxies.gd, through `tower_colour`).
-const PLAC_WALLS := {"metropolitan": "#8a979c", "wiktoria": "#d9d7d0", "europejski": "#e7ddc5",
-		"grob": "#ddd3bf", "bez_kantow": "#cfcbbf", "departament": "#dccfb2"}
+const PLAC_WALLS := {"metropolitan": Color("#8a979c"), "wiktoria": Color("#d9d7d0"),
+		"europejski": Color("#e7ddc5"), "grob": Color("#ddd3bf"), "bez_kantow": Color("#cfcbbf"),
+		"departament": PAL_GREY_STONE, "traugutta_block": PAL_CREAM_STONE}
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------

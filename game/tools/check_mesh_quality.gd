@@ -56,6 +56,8 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"departament": 4500,  # 2026-12-26: four-storey stone grid, café frontage and comb roof plant.
+	"traugutta_block": 1800,  # 2026-12-26: five rows of paired office bays and raised roof plant.
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,

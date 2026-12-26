@@ -790,8 +790,6 @@ func _find_plac() -> void:
 	if era == 2026:
 		_find_bruhl_dig()
 	_find_plac2()
-	# Plac Piłsudskiego from photos (2026-11-02): the monuments and masts on the square.
-	_find_plac_photos()
 
 
 ## The inward normal of front e (from corner e to e + 1).
@@ -1717,17 +1715,6 @@ const WIK_WINDOW := Color("#7a5a38")
 const WIK_GLASS_BASE := Color("#44535a")
 const WIK_CANOPY := Color("#3b3d3e")
 const WIK_ROOF := Color("#8d8c88")
-## The Królewska edge, kept as LoD2 (or OpenStreetMap) draws it but in its own stone: by name
-## (the landmark outlines). Dom bez Kantów is a model of its own since 2026-11-15: the whole block
-## on the square's south-east corner, Królewska 2 included (`_build_bez_kantow`).
-## `mode` M_MONUMENT draws tall windows between piers, a value under 1 the city's plain windows
-## with that seed (Dom bez Kantów's modernist rows).
-const PLAC_SKINS := [
-	{"key": "bez_kantow", "osm": "Dom Bez Kantów", "mode": 0.37, "wall": "#d3cec2", "roof": "#85837e", "model": true},
-	{"key": "departament", "osm": "Departament Wojskowej Służby Zdrowia", "mode": M_MONUMENT, "wall": "#dccfb2", "roof": "#7c7871"},
-]
-
-
 func _find_plac2() -> void:
 	var metro := _landmark("Metropolitan")
 	var hotel := _landmark("Sofitel Victoria")
@@ -1742,25 +1729,10 @@ func _find_plac2() -> void:
 			_add_site("wiktoria", [hotel])
 			if not sites.is_empty() and sites[-1]["key"] == "wiktoria":
 				sites[-1]["ring"] = _simplify(hotel, 0.8)
-	for t: Dictionary in PLAC_SKINS:
-		var outline := _landmark(t["osm"])
-		if outline.size() < 3:
-			continue
-		# Dom bez Kantów is the whole block now (2026-11-15, `_build_bez_kantow`): its OSM outline is
-		# only the east and south-east wings, LoD2 has the west and north wings apart, so the site's
-		# zone is our own solid outline of the ring and replaces all of them.
-		if t["key"] == "bez_kantow":
-			_add_site("bez_kantow", [_krl_ring(false)])
-			if not sites.is_empty() and sites[-1]["key"] == "bez_kantow":
-				sites[-1]["courts"] = [_krl_ring(true)] as Array[PackedVector2Array]
-			continue
-		_add_site(t["key"], [outline])
-		# `model`: the whole building is a model now (it replaces LoD2); the entry keeps its place in
-		# the site order (tap ids) and its wall colour for the skyline (tower_colour)
-		if t.get("model", false):
-			continue
-		if not sites.is_empty() and sites[-1]["key"] == t["key"]:
-			sites[-1]["skin"] = {"mode": M_MONUMENT_FLOOD if FLOODLIT_SITES.has(t["key"]) and t["mode"] == M_MONUMENT else t["mode"], "wall": Color(t["wall"]), "roof": Color(t["roof"])}
+	# The mapped Dom bez Kantów outline covers only some wings. The whole ring replaces them all.
+	if _landmark("Dom Bez Kantów").size() >= 3:
+		_add_site("bez_kantow", [_krl_ring(false)])
+		sites[-1]["courts"] = [_krl_ring(true)] as Array[PackedVector2Array]
 
 
 ## The Metropolitan: the outline's fronts in glass (M_GLASS) behind granite fins standing out
