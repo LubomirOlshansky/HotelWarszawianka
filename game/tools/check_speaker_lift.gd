@@ -192,7 +192,7 @@ func _make() -> void:
 	_pause = PauseReasons.new(self)
 	var ctx := GameCtx.new()
 	ctx.flags = DevFlags.new()
-	ctx.flags.speakers_flag = "in"  # while it is parked (SpeakerLift.PARKED)
+	SpeakerLift.parked = false  # the players' own way in, also while it waits for the phones
 	ctx.world = world
 	ctx.hud = _hud
 	ctx.wallet = _wallet

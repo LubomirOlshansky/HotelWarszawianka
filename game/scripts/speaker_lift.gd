@@ -27,7 +27,7 @@ enum Stage { NONE, FLY, CARRY, SCENE, RESULT }
 const STORY := "speakers"
 ## Not in the players' game until the police scene has run on a phone (docs/phone-check/26speakers.md); any
 ## --speakers flag brings it in.
-const PARKED := true
+static var parked := true
 const JOB := "speaker_lift"
 const MATI := "Mati"
 const PATROL := "Patrol"
@@ -137,7 +137,7 @@ var _wc := {}
 
 func install(ctx: GameCtx) -> bool:
 	_flag = str(ctx.flags.speakers_flag)
-	if _flag == "0" or (PARKED and _flag == "") or str(ctx.flags.solo_site) != "":
+	if _flag == "0" or (parked and _flag == "") or str(ctx.flags.solo_site) != "":
 		return false
 	super(ctx)
 	name = "SpeakerLift"
