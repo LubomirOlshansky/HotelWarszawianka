@@ -36,7 +36,7 @@ Muted green sheet metal with two long hips, smaller hipped ends and a raised cen
 
 ## Colour
 
-Pale stone `#c8b998`, deeper rustication `#a49578`, ivory frames `#dddcd0`, and green sheet roofs `#79816a`. The stone values come from the street views.
+Pale stone `#c0b192`, deeper rustication `#a49578`, ivory frames `#dddcd0`, and green sheet roofs `#7d9480`. The stone values come from the street views.
 
 ## Ground
 

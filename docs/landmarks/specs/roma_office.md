@@ -36,7 +36,7 @@ Grey felt on the main deck and white setbacks. A slim rail follows the upper ter
 
 ## Colour
 
-Warm beige stone `#d3c5a9`, red-brown base `#80594e`, blue glass `#354e6b` and steel frames `#56626f` follow the daylight street views. The pale upper floors use `#e6e4dc`.
+Warm beige stone `#d9d0c0`, red-brown base `#80594e`, blue glass `#354e6b` and steel frames `#56626f` follow the daylight street views. The pale upper floors use `#e6e4dc`.
 
 ## Ground
 

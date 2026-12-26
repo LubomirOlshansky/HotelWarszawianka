@@ -42,7 +42,7 @@ Mid-grey tower felt inside pale parapets. A central plant housing, low vents and
 | part | colour | material |
 | --- | --- | --- |
 | Bands and ribs | pale grey #c5c6c2 | M_STONE |
-| Ribbon panes | subdued blue #384d60 | M_PANE |
+| Ribbon panes | blue #4d6e8c | M_PANE |
 | Canopy and yard | pale grey fascia, darker grey yard wall #777a7a | M_STONE |
 | Main and return roofs | grey #696d6e | M_STONE |
 

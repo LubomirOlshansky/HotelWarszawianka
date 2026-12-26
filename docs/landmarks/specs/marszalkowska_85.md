@@ -37,10 +37,10 @@ Mid-grey felt and zinc with a pale edging. Long low roof boxes turn across the n
 
 | part | colour | material |
 | --- | --- | --- |
-| plaster | light beige-grey #d4d0c4 | M_STONE |
+| plaster | light beige-grey #dedcd4 | M_STONE |
 | slabs and joinery | warm white #eceae2 | M_STONE |
 | rails | subdued blue-grey and green with pale fascia | M_STONE |
-| felt | mid grey #777a7b | M_STONE |
+| felt | slate grey #5f656d | M_STONE |
 | home glass | slate glass | M_PANE |
 
 ## Ground

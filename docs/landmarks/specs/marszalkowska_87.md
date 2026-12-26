@@ -37,10 +37,10 @@ Neutral mid-grey felt, a pale rim and low transverse rectangular hatches. The lo
 
 | part | colour | material |
 | --- | --- | --- |
-| render | beige-grey #c7c3b7 | M_STONE |
+| render | beige-grey #d9d7cf | M_STONE |
 | joinery and end strip | warm white #eceae2 | M_STONE |
 | balcony rails | muted green, grey, cream and blue-grey | M_STONE |
-| roof felt | mid grey #777a7b | M_STONE |
+| roof felt | slate grey #5f656d | M_STONE |
 | casements and recessed doors | slate glass | M_PANE |
 
 ## Ground
