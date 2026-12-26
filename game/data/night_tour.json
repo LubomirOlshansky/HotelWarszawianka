@@ -231,7 +231,7 @@
 		},
 		"slow": {
 			"kind": "slow",
-			"need": 40,
+			"need": 25,
 			"hint": [
 				"Powoli obok gigantów, do 20 km/h",
 				"Creep past the giants, under 20 km/h"
