@@ -322,7 +322,10 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-26 Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187): the houses stand on their
+## own clean rings in place of the old LoD2 walls, plus the fronts of ground-floor balconies and low awnings
+## (`_collide_proud`): 42132 → 40661 (-1471), `--record`'s count; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 40661
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

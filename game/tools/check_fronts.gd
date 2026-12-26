@@ -33,6 +33,8 @@ const RAYS := [Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.866, -0.5)]
 var problems: Array[String] = []
 var _pos := PackedVector3Array()
 var _grid := {}   ## Vector2i cell -> triangle indexes
+## The middle of every mapped building, by its number; worked out once, since every house is held against all.
+var _centres: Array[Vector2] = []
 
 
 func _initialize() -> void:
@@ -164,6 +166,12 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	var look: Dictionary = s["look"]
 	var attic: Dictionary = look.get("attic", {})
 	var rise := float(attic.get("rise", look.get("roof_rise", 3.0) if look.get("roof_shape", "flat") == "mansard" else 0.0))
+	# A villa's own hip and a pitched roof (LoD2's ridge over its eave) are roof, not a plant room: OUT counts from their ridge.
+	rise = maxf(rise, float((look.get("villa", {}) as Dictionary).get("roof", {}).get("hip", 0.0)))
+	if look.get("roof_shape", "flat") == "pitched":
+		for part: Dictionary in s["parts"]:
+			if float(part.get("eave", 0.0)) > 2.5:
+				rise = maxf(rise, clampf(float(part.get("ridge", 0.0)) - float(part["eave"]), 0.0, 6.0))
 	var polys: Array[PackedVector2Array] = []
 	var tops: Array[float] = []
 	var stepped_polys: Array[PackedVector2Array] = []
@@ -262,12 +270,16 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 		if not marks.replaces(box.get_center()):
 			problems.append("%s: a LoD2 run boxed like part at %s is still drawn (box centre not covered)" % [key, box.get_center().round()])
 	var zone_box: Rect2 = s["box"]
-	for bld: Dictionary in buildings:
-		var p: Array = bld["p"]
-		if p.size() < 6 or own.has(str(p.slice(0, 4))):
+	if _centres.is_empty():
+		for bld: Dictionary in buildings:
+			_centres.append(marks._centre(_pts(bld["p"])) if (bld["p"] as Array).size() >= 6 else Vector2(INF, INF))
+	var reach := zone_box.grow(1.0)
+	for i in buildings.size():
+		var c := _centres[i]
+		if not reach.has_point(c):
 			continue
-		var c: Vector2 = marks._centre(_pts(p))
-		if not zone_box.grow(1.0).has_point(c):
+		var p: Array = buildings[i]["p"]
+		if own.has(str(p.slice(0, 4))):
 			continue
 		var in_house := false
 		for o in outlines:

@@ -74,6 +74,7 @@ const KNOWN := {
 	"park_details": {"zfight": 2357, "float": 3602},
 	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
+	"saska_kepa": {"zfight": 380, "float": 3},  # 2026-12-26: its 27 cafe sets, 14 each, the same coplanar faces as first_scene's; three canopies lie across the defect pass's tile cut, which parts them from their poles
 	"plac_powstancow": {"zfight": 77, "float": 35},  # 35 since 2026-12-24: the long car, turned round, has one more part across the defect pass's tile cut, which parts it from its wheels
 	"tamka": {"zfight": 364, "float": 20},
 	# 2026-12-23: the undersides of shared props (people's shoes, scooters, benches) that rest on the ground, never seen.

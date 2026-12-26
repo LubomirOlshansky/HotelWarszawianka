@@ -24,6 +24,11 @@ triangles; a ground block in each sector passes the 10000 limit and is cut in fo
 2026-12-25: s_0_3 recorded in bytes only, 1636714 -> 1816204: the wheel tracks and gutters cut to the
 asphalt (24 Dec review) have more triangles there.
 
+2026-12-26, Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187), a cloud bake of these
+sectors on the branch: s_3_-1 2538673 -> 4598094 bytes (+81 %), s_4_-1 505287 -> 1493873, s_3_0 1675797 -> 2947178,
+s_4_0 619792 -> 1373621. Windows, balconies and roofs of their own in place of plain LoD2 walls; 5 to 7 nodes and
+pieces more in each, because the heavy house blocks are cut in more 128 m tiles.
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the

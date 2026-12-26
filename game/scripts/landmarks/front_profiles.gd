@@ -488,20 +488,6 @@ func _fp_sag(ring: PackedVector2Array, y: float, sag: float, color: Color) -> vo
 			_tri(a, b, middle, n if n.y > 0.0 else -n, color, uv, uv, uv, -1.0)
 
 
-## Height of the closed roof at a point inside its outline, including its inclined faces.
-func _fp_roof_y(p: Vector2, poly: PackedVector2Array, ring: PackedVector2Array, top: float, rise: float) -> float:
-	if rise == 0.0 or Geometry2D.is_point_in_polygon(p, ring):
-		return top + rise
-	for i in poly.size():
-		var j := (i + 1) % poly.size()
-		var a := poly[i]
-		var out := _out(poly, a, poly[j])
-		var d := (a - ring[i]).dot(out)
-		if d > 0.04 and Geometry2D.is_point_in_polygon(p, PackedVector2Array([a, poly[j], ring[j], ring[i]])):
-			return top + rise * clampf((a - p).dot(out) / d, 0.0, 1.0)
-	return top
-
-
 func _fp_roof_rows(poly: PackedVector2Array, ring: PackedVector2Array, street: Array[bool], top: float,
 		rise: float, look: Dictionary, attic: Dictionary) -> void:
 	for i in poly.size():
@@ -541,7 +527,7 @@ func _fp_roof_rows(poly: PackedVector2Array, ring: PackedVector2Array, street: A
 				var front := _w(u, -depth)
 				if not belt and not Geometry2D.is_point_in_polygon(front, poly):
 					continue
-				var y := top if belt else _fp_roof_y(front, poly, ring, top, rise)
+				var y := top if belt else _mf_roof_y(front, poly, ring, top, rise)
 				_fp_dormer(u, half, depth, y, high, style, row, look)
 
 
@@ -611,8 +597,8 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 	var sag := float((look.get("attic", {}) as Dictionary).get("sag", 0.0)) if rise > 0.0 else 0.0
 	var equipment: Array = look.get("rooftop", [])
 	for row: Array in equipment:
-		_a = along
-		_b = across
+		_a = Vector2.from_angle(deg_to_rad(float(row[7]))) if row.size() > 7 else along
+		_b = Vector2(-_a.y, _a.x)
 		_fp_plant(row, poly, ring, top, rise, sag)
 	var stacks: Array = look.get("chimneys", [])
 	if stacks.is_empty():
@@ -632,7 +618,7 @@ func _fp_rooftop(poly: PackedVector2Array, ring: PackedVector2Array, top: float,
 		if not Geometry2D.is_point_in_polygon(at, poly):
 			continue
 		var edge := _dist_to_ring(at, poly)
-		var clustered := _fp_roof_y(at, poly, ring, top, rise) >= top + rise * 0.50 if rise > 0.0 else (edge <= 3.0 or k % 3 == 2)
+		var clustered := _mf_roof_y(at, poly, ring, top, rise) >= top + rise * 0.50 if rise > 0.0 else (edge <= 3.0 or k % 3 == 2)
 		if edge < 0.36 or (attempt < int(stacks[0]) * 9 and not clustered):
 			continue
 		if placed.any(func(p: Vector2): return p.distance_to(at) < 1.60) or equipment.any(
@@ -659,12 +645,12 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 	var h := float(row[5])
 	var color := Color(row[6] if row.size() > 6 else "#c3c5c3")
 	var rect := _rect(0.0, 0.0, hw + 0.09, hd + 0.09)
-	var y := _fp_roof_y(_o, poly, ring, top, rise)
+	var y := _mf_roof_y(_o, poly, ring, top, rise)
 	var base := y
 	for p in rect:
 		if not Geometry2D.is_point_in_polygon(p, poly):
 			return false
-		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
+		base = minf(base, _mf_roof_y(p, poly, ring, top, rise))
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
 	match kind:
 		"glass":
