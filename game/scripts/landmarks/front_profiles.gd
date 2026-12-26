@@ -84,8 +84,20 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	var floors := maxi(0, floori((top - first - 0.2) / floor_h))
 	var base: Color = look.get("base", [wall])[0]
 	var gate: Array = look.get("gate", []) if not bridged and width > 6.0 else []
+	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
+	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
 	if profile.has("shops") and not bridged and ground > 2.0:
-		_fp_shops(width, bottom, g, first, base, profile["shops"], look)
+		var shops: Dictionary = profile["shops"]
+		var span: Array = shops.get("span", [0.0, 1.0])
+		var start := width * float(span[0])
+		var finish := width * float(span[1])
+		_fp_shops(start, finish, bottom, g, first, base, shops, look)
+		_wall(_o, _w(start, 0), bottom, first, _b, base)
+		_wall(_w(finish, 0), _w(width, 0), bottom, first, _b, base)
+		for u: float in cols:
+			var space := start - u if u < start else u - finish
+			if space > 0.25:
+				_fp_glaze_bay(u, g, ground, minf(space - 0.1, 0.85), 0, 1, look, {})
 	else:
 		_wall(_o, end, bottom, minf(first, top), _b, base)
 		if ground > 2.0 and width > 8.0:
@@ -95,8 +107,6 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 			else:
 				kit_shop_band(0.38, mid - float(gate[0]) - 0.6, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
 				kit_shop_band(mid + float(gate[0]) + 0.6, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
-	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
-	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
 	kit_flat(float(look["unit_w"]) * 0.67)
 	if profile.get("ground_window", false):
 		_fp_glaze_bay(width * 0.5, g, ground, width * 0.5 - 0.15, 0, 1, look, {})
@@ -275,20 +285,21 @@ func _fp_recess(span: Vector2, y: float, h: float, v: float, row: Dictionary, lo
 		_kbox(u0 + 0.035, u1 - 0.035, v - 0.12, v + 0.03, low, low + float(row.get("parapet", 0.78)), front)
 
 
-func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, spec: Dictionary, look: Dictionary) -> void:
+func _fp_shops(start: float, end: float, bottom: float, g: float, top: float, base: Color, spec: Dictionary, look: Dictionary) -> void:
+	var width := end - start
 	var widths: Array = spec.get("widths", [1, 1.4, 0.85])
 	var units := _mf_units(width - 0.6, float(spec.get("repeat", 10.0)), widths)
 	var total: float = units.reduce(func(sum, w): return sum + float(w), 0.0)
-	var u := 0.3
+	var u := start + 0.3
 	var sill := g + 0.18
 	var head := top - 0.78
 	var arched: bool = spec.get("arches", false)
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
 	var signs: Array = spec.get("signs", [])
-	_wall(_o, _w(width, 0), bottom, sill, _b, base)
-	_wall(_o, _w(width, 0), head, top, _b, base)
-	_wall(_o, _w(0.3, 0), sill, head, _b, base)
+	_wall(_w(start, 0), _w(end, 0), bottom, sill, _b, base)
+	_wall(_w(start, 0), _w(end, 0), head, top, _b, base)
+	_wall(_w(start, 0), _w(u, 0), sill, head, _b, base)
 	for k in units.size():
 		var next := u + (width - 0.6) * float(units[k]) / total
 		var half := (next - u) * 0.5
@@ -313,9 +324,9 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 				fascia = Color(signs[k])
 			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, fascia)
 		u = next
-	_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
-	_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
-	_fp_deck(0.3, width - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
+	_wall(_w(end - 0.3, 0), _w(end, 0), sill, head, _b, base)
+	_fp_deck(start + 0.3, end - 0.3, reveal, 0.0, sill, base, Vector3.UP)
+	_fp_deck(start + 0.3, end - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
 
 
 func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, row: Dictionary,
@@ -708,13 +719,26 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 	var hd := float(row[4])
 	var h := float(row[5])
 	var color := Color(row[6] if row.size() > 6 else "#c3c5c3")
-	var rect := _rect(0.0, 0.0, hw + 0.09, hd + 0.09)
+	var rect := _rect(0.0, 0.0, hw + 0.09, (hw if kind == "ring" else hd) + 0.09)
 	var y := _fp_roof_y(_o, poly, ring, top, rise)
 	var base := y
 	for p in rect:
 		if not Geometry2D.is_point_in_polygon(p, poly):
 			return false
 		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
+	if kind == "ring":
+		var outer := _circle(_o, hw, 8)
+		var inner := _circle(_o, hd, 8)
+		var rim := y + h
+		var well := y + h * 0.63
+		_frustum(outer, base - 0.09, outer, rim, color)
+		for i in inner.size():
+			var a := inner[i]
+			var b := inner[(i + 1) % inner.size()]
+			_wall(a, b, well, rim, -_out(inner, a, b), color.darkened(0.28))
+		_strip(inner, outer, rim, color.lightened(0.15))
+		_cap(inner, well, color.darkened(0.76))
+		return true
 	var cap := Color(row[7]) if row.size() > 7 else Color.TRANSPARENT
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color, M_STONE, cap)
 	match kind:
