@@ -39,6 +39,13 @@ slope in, the other walls rise straight, one ring to the next, so the roof meets
 Without these keys a look builds exactly what it built before (pokorna2, slominskiego5/7 dumps
 byte-identical).
 
+Profiled fronts can specify `ribbon` ([start and end face fractions, pane height, bay pitch]) or
+`stairs` ([[face fraction, half width]]) for the kit's ribbon windows and lit stair strips. A
+`solar` rooftop row adds the photovoltaic panel count after its colour and sits on a flat roof.
+The optional `night` key selects a kit room-lighting profile. Shop glass uses the lit pavilion mode.
+Set `recess` on a balcony stack to use the lean loggia. A shop row with `flush` uses lean glazing
+over the plinth. With `mesh_signs`, the words are kit letters on the shared building surface.
+
 ## The steps
 
 1. **Find**: `python3 -I tools/front_needs.py` scores every wall that faces a driving road (length x

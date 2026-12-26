@@ -2218,13 +2218,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: OSM or LoD2 at %s has no replacement" % [key, at])
-	# Two existing street-block sites keep their own runs against the wedge's party wall.
-	for block: String in ["blk_29021440", "blk_29021448"]:
-		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == block):
-			problems.append("lilpopow_warecka: neighbouring street block %s would be lost" % block)
-	for at: Vector2 in [Vector2(-683.15, 183.71), Vector2(-690.46, 154.14)]:
-		if _host_at(marks, at, {}).get("key") == "lilpopow_warecka":
-			problems.append("lilpopow_warecka: neighbouring LoD2 at %s is inside the tenement zone" % at)
+	# The two neighbours are now whole street fronts and still own their runs at the party wall.
+	var warecka_neighbours := {
+		Vector2(-683.15, 183.71): "sf_chmielna_plater_342",
+		Vector2(-690.46, 154.14): "sf_chmielna_plater_346",
+	}
+	for at: Vector2 in warecka_neighbours:
+		if _host_at(marks, at, {}).get("key") != warecka_neighbours[at]:
+			problems.append("lilpopow_warecka: %s would lose its run at %s" % [warecka_neighbours[at], at])
 	# The viaduct's west gate building and south housing stay ordinary city fabric.
 	for at: Vector2 in [Vector2(497.63, 19.34), Vector2(635.82, 1.09)]:
 		if marks.replaces(at):

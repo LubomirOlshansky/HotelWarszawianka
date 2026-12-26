@@ -1103,7 +1103,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
 ##       gable: {at, width, rise, run, windows, depth, color, rim}; arched and pediments index floors (-1 is top)
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
-##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
+##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor;
+##       recess uses the lean kit loggia with a shaded back and solid rail
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
 ##       panel_loggias: [{at, width, depth, color}] recessed columns through all the upper storeys
 ##       stair: [face fraction, half width] for an independently lit stair window strip
@@ -1117,6 +1118,9 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       ribbon: [start fraction, end fraction, pane pitch] for a lean strip of glazing; give the
 ##       adjacent punched bays separately in rhythm. stairs: [[face fraction, width]] for stair
 ##       glazing in blind bays. night: a kit night profile for that face's upper glazing.
+##       shops.flush puts the lean kit shop band over a continuous plinth
+##       strip: [start fraction, end fraction, pane height, bay pitch]: window ribbon in place of the
+##       storey's bays; stair_strips: [[face fraction, half width]]: lit stair strips, bays make way
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       floor, ground: override storey and shop heights on the face; panes: single lit quads.
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
@@ -1129,6 +1133,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
+##       Solar rows append the panel count and use the kit's photovoltaic rack on a flat roof.
+##   night: the kit's room lighting profile for a street front.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]

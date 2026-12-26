@@ -2,7 +2,10 @@ extends "res://scripts/landmarks/shared.gd"
 ## Street-front relief over the mapped shell. Measures on a face run in kit_front_out's frame.
 
 func _build_profiled_front(site: Dictionary) -> void:
-	_mf_site(site, site["look"].merged({"roof_seed": hash(site["key"])}, true))
+	var look: Dictionary = site["look"]
+	if look.has("night"):
+		kit_night(look["night"])
+	_mf_site(site, look.merged({"roof_seed": hash(site["key"])}, true))
 
 
 func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
@@ -133,6 +136,10 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		_night = prior_night[0]
 		_night_top = prior_night[1]
 		_night_use = prior_night[2]
+	if floors > 0:
+		for stair: Array in profile.get("stair_strips", []):
+			kit_stair_strip(width * float(stair[0]), first + 0.48, first + floors * floor_h - 0.35,
+					float(stair[1]), look["accent"], PAL_GLASS_STEEL, floor_h, true)
 	_wall(_o, end, minf(first + floors * floor_h, top), top, _b, wall)
 	if profile.has("folds"):
 		_fp_folds(width, first, floor_h, floors, profile["folds"])
@@ -149,12 +156,15 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary) -> void:
 	var cols := maxi(1, roundi((end - start) / 2.95))
 	var floor_h := float(look["floor"])
+	var lit := look.has("night")
+	if lit:
+		kit_flat(float(look["unit_w"]) * 0.67)
 	for level in maxi(0, floori((top - first - 2.41) / floor_h) + 1):
 		var y := first + 0.66 + level * floor_h
 		for i in cols:
 			var u := lerpf(start, end, (i + 0.5) / cols)
 			_kquad(u - 0.45, u + 0.45, y, y + 1.32, 0.035, look["frame"])
-			_kquad(u - 0.38, u + 0.38, y + 0.07, y + 1.25, 0.07, PAL_GLASS_DARK, M_GLASS)
+			_kquad(u - 0.38, u + 0.38, y + 0.07, y + 1.25, 0.07, PAL_GLASS_DARK, _lit_flat(u, y) if lit else M_GLASS)
 
 
 func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floors: int, cols: Array,
@@ -196,12 +206,25 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 	var course := float(profile.get("course_depth", 0.0))
 	if course > 0.0:
 		kit_ledge(0.0, width, y + 0.18, 0.18, look.get("course", wall.lightened(0.12)), v + course)
+	var strip: Array = profile.get("strip", [])
+	if not strip.is_empty():
+		kit_face(v)
+		kit_ribbon(width * float(strip[0]), width * float(strip[1]), y + 0.85, float(strip[2]),
+				float(strip[3]), look["frame"])
+	var shallow: Array[Vector2] = []
+	for stack: Dictionary in profile.get("stacks", []):
+		if stack.get("recess", false) and _fp_interval(stack, floor_i, floors):
+			shallow.append(_fp_span(width, stack))
 	for i in cols.size():
 		var u := float(cols[i])
 		var stair: Array = profile.get("stair", [])
-		if not stair.is_empty() and absf(u - width * float(stair[0])) < float(stair[1]) + 0.7:
+		if not stair.is_empty() and absf(u - width * float(stair[0])) < float(stair[1]) + 0.7 \
+				or not strip.is_empty() or (profile.get("stair_strips", []) as Array).any(
+				func(row: Array) -> bool: return absf(u - width * float(row[0])) < float(row[1]) + 0.92):
 			continue
 		if runs.any(func(run): return u >= run[0].x - 0.65 and u <= run[0].y + 0.65):
+			continue
+		if shallow.any(func(span: Vector2) -> bool: return u >= span.x - 0.95 and u <= span.y + 0.95):
 			continue
 		if floor_i == 0 and look.has("gate") and absf(u - width * 0.5) < float(look["gate"][0]) + 0.75:
 			continue
@@ -230,8 +253,12 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 		var span := _fp_span(width, stack)
 		if span.y - span.x < 0.65 or not _fp_interval(stack, floor_i, floors):
 			continue
-		var depth := float(stack.get("depth", 1.05))
 		var col := Color(stack.get("color", look["accent"]))
+		if stack.get("recess", false):
+			kit_loggia((span.x + span.y) * 0.5, y + 0.15, h - 0.36, (span.y - span.x) * 0.5,
+					look["rail"], col, wall)
+			continue
+		var depth := float(stack.get("depth", 1.05))
 		var slab := Color(stack.get("slab", wall.darkened(0.12)))
 		kit_balcony_run(span.x, span.y, y + 0.15, look["rail"], col, slab, depth)
 		_mf_low_rail(span.x, span.y, y + 0.15, _g, depth)
@@ -366,54 +393,60 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 	var sill := g + 0.18
 	var head := top - 0.78
 	var arched: bool = spec.get("arches", false)
+	var flush: bool = spec.get("flush", false)
+	var mesh_signs: bool = spec.get("mesh_signs", false)
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
 	var signs_by_bay: Array = spec.get("signs", [])
-	var mesh_signs: bool = spec.get("mesh_signs", false)
-	_wall(_o, _w(width, 0), bottom, sill, _b, base)
-	_wall(_o, _w(width, 0), head, top, _b, base)
-	_wall(_o, _w(0.3, 0), sill, head, _b, base)
+	if flush:
+		_wall(_o, _w(width, 0), bottom, top, _b, base)
+	else:
+		_wall(_o, _w(width, 0), bottom, sill, _b, base)
+		_wall(_o, _w(width, 0), head, top, _b, base)
+		_wall(_o, _w(0.3, 0), sill, head, _b, base)
 	for k in units.size():
 		var next := u + (width - 0.6) * float(units[k]) / total
 		var half := (next - u) * 0.5
 		var mid := u + half
-		_wall(_w(u, reveal), _w(next, reveal), sill, head, _b, dark)
-		_kbox(u, u + 0.18, reveal - 0.04, 0.15, sill - 0.025, head + 0.025, base)
-		_kbox(next - 0.16, next - 0.04, reveal - 0.035, 0.11, sill - 0.018, head + 0.018, base)
-		if arched:
+		var has_sign := k < signs_by_bay.size() and not str(signs_by_bay[k]).is_empty()
+		if flush:
+			kit_shop_band(u, next, sill + 0.12, head - 0.12, next - u, PAL_GLASS_STEEL, 1.0)
+		else:
+			_wall(_w(u, reveal), _w(next, reveal), sill, head, _b, dark)
+			_kbox(u, u + 0.18, reveal - 0.04, 0.15, sill - 0.025, head + 0.025, base)
+			_kbox(next - 0.16, next - 0.04, reveal - 0.035, 0.11, sill - 0.018, head + 0.018, base)
+		if not flush and arched:
 			kit_face(reveal + 0.04)
 			var arch := minf(0.94, half - 0.22)
 			kit_tenement_window(mid, sill + 0.27, head - sill - arch - 0.42, arch, look["frame"],
 					base.lightened(0.12), Head.ARCH_HOOD, PAL_GLASS_STEEL, Bars.MULLION)
 			kit_face(0.0)
-		else:
+		elif not flush:
 			_kquad(u + 0.22, next - 0.2, sill + 0.12, head - 0.12, reveal + 0.08, PAL_GLASS_STEEL, M_PAVILION)
 			_kquad(mid - 0.045, mid + 0.045, sill + 0.12, head - 0.12, reveal + 0.105, look["frame"])
-		if spec.has("awning") and k % 3 != 2:
-			_kbox(u + 0.14, next - 0.12, -0.04, 0.96, head - 0.05, head + 0.17, Color(spec["awning"]))
-		elif not arched:
+		var on_awning: bool = spec.has("awning") and k % 3 != 2
+		if on_awning:
+			var awning_top := head + (0.27 if mesh_signs else 0.17)
+			_kbox(u + 0.14, next - 0.12, -0.04, 0.96, head - 0.05, awning_top, Color(spec["awning"]))
+		elif not arched and (not flush or has_sign):
 			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, dark.lightened(0.25 + 0.07 * (k % 3)))
-		if k < signs_by_bay.size() and not str(signs_by_bay[k]).is_empty():
+		if has_sign:
+			var word := str(signs_by_bay[k])
 			var tube := Color(spec.get("lettering", "#f2d8b4"))
-			var on_awning: bool = spec.has("awning") and k % 3 != 2
 			if mesh_signs and (on_awning or not arched):
-				var word := str(signs_by_bay[k])
-				var letter_h := minf(0.32, (next - u - 0.48) * 7.0 / float(PixelFont.width(word)))
-				if on_awning:
-					_kbox(u + 0.18, next - 0.16, 0.92, 0.99, head - 0.07, head + 0.36, Color(spec["awning"]))
-				kit_face(1.00 if on_awning else 0.35)
-				kit_letters(word, mid, head + (0.0 if on_awning else 0.16), letter_h, tube, M_LAMP)
+				var letter_h := minf(0.25, (next - u - 0.56) * 7.0 / PixelFont.width(word))
+				kit_face(0.97 if on_awning else 0.35)
+				kit_letters(word, mid, head - 0.02 if on_awning else head + 0.18, letter_h, tube, M_LAMP)
 				kit_face(0.0)
-				u = next
-				continue
-			if on_awning:
-				_usign(str(signs_by_bay[k]), mid, 0.575, head - 0.035, _b, next - u - 0.48, 0.19, tube)
+			elif on_awning:
+				_usign(word, mid, 0.575, head - 0.035, _b, next - u - 0.48, 0.19, tube)
 			elif not arched:
-				_usign(str(signs_by_bay[k]), mid, -0.045, head + 0.16, _b, next - u - 0.56, 0.29, tube)
+				_usign(word, mid, -0.045, head + 0.16, _b, next - u - 0.56, 0.29, tube)
 		u = next
-	_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
-	_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
-	_fp_deck(0.3, width - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
+	if not flush:
+		_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
+		_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
+		_fp_deck(0.3, width - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
 
 
 ## The shallow glazing and continuous fascia of postwar shop pavilions.
@@ -805,6 +838,11 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 		if not Geometry2D.is_point_in_polygon(p, poly):
 			return false
 		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
+	if kind == "solar":
+		if not is_equal_approx(base, y):
+			return false
+		kit_solar_rack(-hw, hw, -hd, hd, y - 0.04, int(row[7]), color, PAL_ALUMINIUM, h, 0.2)
+		return true
 	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
 	match kind:
 		"glass":

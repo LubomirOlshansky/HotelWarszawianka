@@ -1768,3 +1768,13 @@ zoo_zabinscy
 zus_senatorska
 zygmunt
 zyletkowiec
+sf_chmielna_plater_12847
+sf_chmielna_plater_340
+sf_chmielna_plater_341
+sf_chmielna_plater_342
+sf_chmielna_plater_345
+sf_chmielna_plater_346
+sf_chmielna_plater_347
+sf_chmielna_plater_348
+sf_chmielna_plater_5414
+sf_chmielna_plater_8333
