@@ -613,6 +613,7 @@ func _reset() -> void:
 		way.unwind(d)
 		_good_at = way.at
 		_round_slid = 0.0
+		_round_hit = false  # a new visit: a barrel touched costs again, a clean circle pays again
 	_put_car(way.pose(way.spot(_good_at)))
 	_log("reset %d at %.0f m" % [resets, _good_at])
 

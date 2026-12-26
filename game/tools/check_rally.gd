@@ -409,9 +409,13 @@ func _barrel_once(a: Node, id: String) -> void:
 		a._process(DT)
 	_expect(a.hits == 1, "R5 %s: a barrel touched counts %d times" % [id, a.hits])
 	_expect(not a.way.donut_now().done, "R5 %s: a car that stands in the barrel has driven round it" % id)
+	a._reset()
+	a.resets = 0
+	_expect(not a._round_hit, "R5 %s: put back before a barrel once touched, the next touch is free and a clean circle pays nothing" % id)
+	_parked_once(a, id)
 	# A slow phone's frames: the car is before the barrel in one and past it in the next.
 	a.hits = 0
-	a._round_hit = false
+	a.way.at = d.from - 1.0
 	for off: float in [-20.0, -2.8, 2.8]:
 		_car.position = Vector3(d.at.x, 0.0, d.at.y + off)
 		_car.rotation.y = 0.0
@@ -428,6 +432,23 @@ func _barrel_once(a: Node, id: String) -> void:
 	a._slide_paid = true
 	a._judge(DT, d, false, 0.0)
 	_expect(not a._slide_paid, "R4 %s: a slide into a circle takes the next slide's second" % id)
+
+
+## A car told of twice stands once, and is drawn as far as the camera in use needs.
+func _parked_once(a: Node, id: String) -> void:
+	var had: Array = a._scene._bays.duplicate()
+	a._scene.unpark()
+	for i in 2:
+		a._scene.park(Transform3D(Basis.IDENTITY, Vector3(5.0, 0.0, 5.0)))
+	a._scene.seen_from(true)
+	a._scene._draw_parked()
+	_expect(a._scene._bay_solids.size() == 1, "R5 %s: a parked car told of twice stands %d times" % [id, a._scene._bay_solids.size()])
+	_expect(a._scene._parked[0].visibility_range_end == 0.0, "R5 %s: the parked cars are not drawn from above" % id)
+	a._scene.seen_from(false)
+	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
+	a._scene.unpark()
+	for bay: Transform3D in had:
+		a._scene.park(bay)
 
 
 ## Nobody stands within reach: from each barrel's circle to each of the people round it lies a solid, and they stand in one
