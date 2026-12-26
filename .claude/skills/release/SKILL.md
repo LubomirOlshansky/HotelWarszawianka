@@ -35,6 +35,9 @@ message allows nothing. Nothing starts on a schedule.
 5. **The Mac** (a session on it, F's word needed): `tools/release.sh --check-keys`,
    `tools/phones_status.sh --need=ios,android`, the main checkout clean, 20 GB free. Reels, bakes and
    benches end 15 minutes before the cut. Never delete a folder to make room without asking whose it is.
+   `tools/mac_cleanup.py` (its text has the rules) lists what may go, and once F has installed its daily run,
+   test apps older than 7 days go by themselves: put the last shipped build's test app, and any other
+   you still measure against, in its keep file.
 6. **Store notes:** `en-GB.txt` and `pl-PL.txt`, 500 characters each at most (skill `warsaw-tone`).
 
 ## 1. Cut
