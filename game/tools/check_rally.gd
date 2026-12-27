@@ -15,6 +15,7 @@ extends SceneTree
 ## Prints "check_rally: OK (...)" or the problems (exit 1). `-- --grips=0.3,0.5,0.8`: only the stage driven by drivers who use so much
 ## of the tyres in the bends, a row each (how the medals' times were set).
 
+const Lang := preload("res://scripts/lang.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Rally := preload("res://scripts/rally.gd")
@@ -27,6 +28,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Settings := preload("res://scripts/settings.gd")
+const RallyScene := preload("res://scripts/rally_scene.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
@@ -368,6 +370,7 @@ func _exits(row: Dictionary) -> void:
 			_step(a, func() -> bool: return a.stage == Rally.Stage.COUNT)
 		if how in ["quit_race", "busted", "other_view", "freed"]:
 			_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
+			_expect(a.quest_name().size() == 2 and a.takes_abort(), "R5 %s %s: QUESTS has no row or no QUIT for the run" % [id, how])
 			_barrel_once(a, id)
 			_behind_rails(a, id)
 			_own_rails(a, id)
@@ -462,6 +465,14 @@ func _parked_once(a: Node, id: String) -> void:
 			"R5 %s: the parked cars' shadows do not follow the graphics level" % id)
 	a._scene.seen_from(false)
 	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
+	for m: float in [a._scene.stage.line_at, a._scene.stage.finish_at]:  # an arch and its word go together
+		var at: Vector2 = a._scene.stage.point(m)
+		var top: float = a._scene.stage.ys[a._scene.stage._i(m)] + RallyScene.ARCH_CLEAR - 1.0
+		for n: MeshInstance3D in a._scene._fine:
+			var loose := 0
+			for v: Vector3 in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				loose += int(v.y > top and Vector2(v.x, v.z).distance_to(at) < a._scene.stage.half_at(m) + 1.0)
+			_expect(loose == 0, "R5 %s: the arch at %.0f m stands without its word far off" % [id, m])
 	a._scene.unpark()
 	for bay: Transform3D in had:
 		a._scene.park(bay)
@@ -547,6 +558,12 @@ func _street(row: Dictionary) -> void:
 	for x: Node in [a, b, a, b]:
 		x._idle_tick(1.0)
 	_expect(_hud.pill == "rally_spot", "R6 %s: no button for a car that stands there (%s)" % [id, _hud.pill])
+	var was: String = Lang.code
+	for code: String in [Lang.EN, Lang.PL]:
+		Lang.set_code(code)
+		a._idle_tick(1.0)
+		_expect(str(_hud.markers.owned("rally")[0]["extra"]["name"]).begins_with("Rally" if code == Lang.EN else "Rajd"), "R6 %s: the flag keeps its name in the other language" % id)
+	Lang.set_code(was)
 	_expect(a.quest_entries().size() == 1 and _hud.markers.owned("rally").size() == 1 and _hud.markers.owned("closed_race").size() > 0, "R6 %s: no flag or no row beside the closed races'" % id)
 	_hud.context_pressed.emit("rally_spot")
 	_expect(a.phase == Rally.Phase.OFFER and b.idle() and _hud.card_is(a), "R6 %s: the button brings no card" % id)
