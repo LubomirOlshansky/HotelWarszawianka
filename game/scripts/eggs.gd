@@ -630,11 +630,16 @@ func _pigeons(dt: float) -> void:
 				_flock_t = 0.0
 				flushed.emit(_flock_centre)
 		Flock.QUEUE:
-			# The kebab drives off: up they go. The car gone without driving (a jump on the map): home.
+			# The kebab drives off, or backs up at them however slowly: up they go. The car gone without
+			# driving (a jump on the map): home.
+			var gone := Vector2(player.x - _queue_car.x, player.z - _queue_car.z)
+			var to_first := Vector2(_line[0].x - _queue_car.x, _line[0].z - _queue_car.z).normalized()
 			if flying or player_vel.length() > QUEUE_SCARE:
 				_burst(_line[0])
-			elif Vector2(player.x - _queue_car.x, player.z - _queue_car.z).length() > 6.0:
+			elif gone.length() > 6.0:
 				queue_home()
+			elif gone.dot(to_first) > QUEUE_BACK:
+				_burst(_line[0])
 	for i in PIGEONS:
 		var p := _pos[i]
 		if _flock == Flock.GROUND:
@@ -694,13 +699,15 @@ func _burst(from: Vector3) -> void:
 
 # The kebab's queue (roof_tricks.gd): how near the flock the car stops, how long birds just flushed stay up
 # before they smell it, the step from one to the next, the first one's distance behind the car's middle, the
-# shortest free stretch worth a queue, and the car's speed (m/s) that ends it.
+# shortest free stretch worth a queue, the car's speed (m/s) that ends it, and how far (m) it may roll back at
+# the first bird, whose place is about 1 m from the bumper.
 const QUEUE_REACH := 34.0
 const QUEUE_AFTER_FLUSH := 2.5
 const QUEUE_STEP := 1.0
 const QUEUE_REAR := 3.0
 const QUEUE_MIN := 3.0
 const QUEUE_SCARE := 1.2
+const QUEUE_BACK := 0.4
 
 
 ## The car at `xf` (its front is -Z) stands by the flock with a kebab on the roof: they queue behind it. False

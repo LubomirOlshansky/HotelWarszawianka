@@ -1799,6 +1799,17 @@ func _check_roof_tricks() -> void:
 	car.position = Vector3(0, 0, 8)
 	both.call(-10.0, 0.2)
 	_expect("kebab: a fast car still scares them", e._flock, Eggs.Flock.AIR)
+	# Backing up at the queue, too slowly to scare them by speed: they are up before the bumper is there.
+	car.position = Vector3(0, 0, 20)
+	both.call(-8.0, 45.0)
+	both.call(0.0, 12.0)
+	_expect("kebab: a third queue", e._flock, Eggs.Flock.QUEUE)
+	car.position.z += 0.2
+	both.call(0.5, 0.1)
+	_expect("kebab: a small roll back leaves them", e._flock, Eggs.Flock.QUEUE)
+	car.position.z += 0.4
+	both.call(0.5, 0.1)
+	_expect("kebab: slowly backing at them flushes them", e._flock, Eggs.Flock.AIR)
 	for n: Node in [e, map, t, said, hud, car, w]:
 		n.queue_free()
 	await process_frame
