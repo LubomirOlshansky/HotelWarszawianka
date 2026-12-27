@@ -1510,9 +1510,8 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	var want_across := rng.randf() < 0.3 and not first
 	var from := Vector2(s["ring"].x, s["ring"].z)
 	var pick := first_pick(i) if first else (_short_pick(i, rng) if i == _short_stand else {})
-	# Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
 	var zag: String = s["zag"]
-	var lo := maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
+	var lo := _least_road(zag)
 	if pick.is_empty():
 		pick = _pick_address(s["edge"], s["s"], from, lo, ACROSS_MAX if want_across else ORDER_MAX, rng,
 				func(a: Dictionary) -> bool: return want_across == ((a["d"] == "praga") != bool(s["across"])))
@@ -1728,15 +1727,30 @@ func _begin_kebab(i: int, n: int) -> void:
 			_go("courier"), i)
 
 
+## What an order of `road` metres pays when it arrives hot (a Zagłębie shop's tag, or "" for a plain stand).
+func _hot_pay(road: float, zag := "") -> int:
+	var hot := 12.0 + road * 0.015 + (10.0 + road * 0.02) * Zaglebie.tip(zag)
+	return roundi(hot * (NIGHT_BONUS if _night() else 1.0) * Zaglebie.pay(zag, _night(), false))
+
+
+## The least and the most a hot kebab from `stand` brings now, by that shop's own pay, tip and shortest trip,
+## a customer across the river included: the address is only known at the stand.
+func hot_pay_range(stand: int) -> Array[int]:
+	var zag := String(_stands[stand].get("zag", ""))
+	return [_hot_pay(_least_road(zag), zag), _hot_pay(ACROSS_MAX, zag)]
+
+
+## Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
+func _least_road(zag: String) -> float:
+	return maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
+
+
 ## Screens v3 (mock 5-zamowienie): the order ticket's parts: the kebab, who and where, the pay if it
 ## arrives hot, and the distance, the time and what else rides on it as chips.
 func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 	var road: float = o["road"]
 	var z := String(zag.get("tag", ""))
-	var fare := 12.0 + road * 0.015
-	var tip := (10.0 + road * 0.02) * Zaglebie.tip(z)
-	var bonus := NIGHT_BONUS if _night() else 1.0
-	var pay := roundi((fare + tip) * bonus * Zaglebie.pay(z, _night(), false))
+	var pay := _hot_pay(road, z)
 	var km := ("%d m" % (roundi(road / 10.0) * 10)) if road < 950.0 else ("%.1f km" % (road / 1000.0))
 	var chips: Array = [[km.replace(".", ","), km], QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
 	if bool(o.get("near_place", false)):
