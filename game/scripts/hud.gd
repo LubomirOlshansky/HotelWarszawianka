@@ -4544,8 +4544,9 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	await LoadYield.tick("minimap mesh")
 	var outline_now := _map_outline
 	var outside_now := _map_outside.duplicate()
+	var city := data.duplicate()  # the worker's own table: the game drops lists from `data` meanwhile (LaneGraph.let_go)
 	_map_art_task = WorkerThreadPool.add_task(func() -> void:
-		_map_art = MapArt.prepare(data, outline_now, outside_now), false, "full map art")
+		_map_art = MapArt.prepare(city, outline_now, outside_now), false, "full map art")
 	_mini_clip = ShaderMaterial.new()
 	_mini_clip.shader = Shader.new()
 	_mini_clip.shader.code = MINI_CLIP
