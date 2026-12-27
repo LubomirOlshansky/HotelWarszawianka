@@ -301,7 +301,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
-				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
+				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}), f.get("rally", {}))
 				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return not str(it["id"]) in RACE_ROWS)
 				_taxi_into(t["items"], f.get("taxi", {}))
 				for it: Dictionary in t["items"]:
@@ -314,7 +314,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
-				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
+				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {}), f.get("rally", {})).filter(
 						func(it: Dictionary) -> bool: return str(it["id"]) in RACE_ROWS)
 				for it: Dictionary in side:
 					it["tab"] = "rivals"
@@ -681,8 +681,14 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	return out
 
 
+## What the rally's row knows: whether a stage was ever finished (rally.gd KEEP holds its best times).
+static func rally_facts(w: Node) -> Dictionary:
+	var kept: Variant = w.keep.get("rally", {}) if w != null else {}
+	return {"driven": kept is Dictionary and not (kept as Dictionary).is_empty()}
+
+
 ## One entry per kind of side job on offer now: its nearest place (or its request), its count.
-static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionary, chairs: Dictionary = {}) -> Array:
+static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionary, chairs: Dictionary = {}, rally: Dictionary = {}) -> Array:
 	var best := {}
 	for e: Dictionary in entries:
 		var g := str(e["group"])
@@ -710,6 +716,8 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
 		if g == "chairs":
 			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
+		elif g == "rally" and rally.has("driven"):
+			it["played"] = 1.0 if bool(rally["driven"]) else 0.0  # its best times tell it: a new rally goes before finished missions
 		var place := [str(e["pl"]), str(e["en"])]
 		it["sub"] = far if far[1] != "" else words("v_on_request")
 		if n > 0:

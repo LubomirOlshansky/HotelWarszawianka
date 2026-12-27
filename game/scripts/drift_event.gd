@@ -407,6 +407,8 @@ func _entered() -> void:
 	_ui.bar_on = false
 	_ui.goal = ""
 	touring = false
+	quali_runs = 0  # this visit's: the last one's must not make its ✕ a short qualifying
+	quali_best = 0
 	_told = not practice  # the quest has Lena for that
 	_home = Stage.NONE
 	if practice:
@@ -424,6 +426,7 @@ func _entered() -> void:
 			_open_tracks()
 		return
 	lay(TRACK)
+	best = _best_run()  # Ósemka's: the last visit may have ended on another track
 	if _rematch():
 		_open_final()
 	else:
@@ -667,6 +670,7 @@ func _run_card(total: int, fresh: bool) -> void:
 				_keep_best(QUALI_KEY, total)
 				_keep_best(DriftStars.run_key(TRACK), total)
 			if finished and total >= q_line:
+				_keep_final()  # won now, whichever way the player leaves from here
 				_ui.show_card("%s\n%s · %s\n%s %s" % [_w("passed"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line)], [["to_final", "to_final"]])
 				_queue_say("quali_pass")
 				hud.cue("win")
@@ -836,9 +840,7 @@ func _open_final() -> void:
 	him_runs.clear()
 	_lost_paid = false
 	_won_paid = false
-	if wallet != null and int(wallet.keep.get(FINAL_KEY, 0)) == 0:
-		wallet.keep[FINAL_KEY] = 1
-		wallet.save()
+	_keep_final()
 	drive.over = true
 	_ui.stage = _w("final")
 	_ui.scored = true
@@ -846,6 +848,13 @@ func _open_final() -> void:
 	_queue_say("hrabia_intro")
 	_queue_say("chase")
 	_log("final: try %d" % final_try)
+
+
+## The way to the final is open for good: the next visit starts there (`_rematch`).
+func _keep_final() -> void:
+	if wallet != null and int(wallet.keep.get(FINAL_KEY, 0)) == 0:
+		wallet.keep[FINAL_KEY] = 1
+		wallet.save()
 
 
 ## PONÓW: the practice's and the qualifying's without limit, the warm-up's again; none in the final.

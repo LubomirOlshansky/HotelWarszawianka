@@ -16,7 +16,7 @@
 		"first": {"tag": "", "pl": "Pierwszy start trwa najdłużej. Telefon raz przygotowuje grafikę, potem pójdzie szybciej.", "en": "The first start is the slowest. Your phone prepares the graphics once.", "kind": ["Pierwszy start", "First start"]},
 		"queued": ["Ruszysz zaraz", "You go when ready"], "wait": ["dotknij i jedź", "tap to go at once"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
 	"tips": [
-		{"tag": "flown", "pl": "Ukończ rozdział Kebabula, żeby odblokować HELI.", "en": "Finish Kebabulo’s chapter to unlock HELI.", "kind": ["Śmigłowiec", "Helicopter"]},
+		{"tag": "flown", "pl": "Kebabulo pożyczy ci HELI. Ukończ jego rozdział, a zostanie twój.", "en": "Kebabulo lends you HELI. Finish his chapter to keep it.", "kind": ["Śmigłowiec", "Helicopter"]},
 		{"tag": "raced", "pl": "Sześciu rywali krąży po mieście. Pokonaj ich w dowolnej kolejności.", "en": "Six rivals cruise the city. Beat them in any order.", "kind": ["Wyścigi", "Races"]},
 		{"tag": "", "pl": "Zgubiłeś ich pod mostem? Taki był plan.", "en": "Lost them under a bridge? That was the plan.", "kind": ["Policja", "Police"]},
 		{"tag": "chased", "pl": "Policja nie daje mandatów. Zatrzymaj się albo odjedź na 100 m.", "en": "The police never fine you. Stop, or get 100 m away.", "kind": ["Policja", "Police"]},
@@ -127,7 +127,7 @@
 		"h_goal": {"pl": "Cel", "en": "Where to go"},
 		"minimap": {"pl": "Dotknij minimapy: cała Warszawa. TRASA prowadzi do celu.", "en": "Tap the minimap: all of Warsaw. ROUTE leads you there."},
 		"quests": {"pl": "ZADANIA na mapie: wszystko, co możesz zacząć.", "en": "QUESTS on the map: everything you can start."},
-		"phone": {"pl": "HISTORIA jest na górze telefonu. Otworzy go dostawa albo pominięcie nauki.", "en": "STORY is at the top of your phone. Deliver or skip the lesson to unlock it."},
+		"phone": {"pl": "HISTORIA jest na górze telefonu. Otworzy go pierwsza dostawa.", "en": "STORY is at the top of your phone. Your first delivery unlocks it."},
 		"h_fly": {"pl": "Lot", "en": "Flying"},
 		"heli": {"pl": "HELI startuje. ▲ w górę, ▼ w dół. AUTO ląduje.", "en": "HELI takes off. ▲ up, ▼ down. CAR lands."},
 		"land": {"pl": "Ląduj nad ulicą, z dala od dachów i wody.", "en": "Land over a street, clear of roofs and water."},
