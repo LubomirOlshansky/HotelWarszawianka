@@ -5341,6 +5341,12 @@ Set in loop 2b from the measurements above; loop 2c (the player's car and the tr
 models) and loop 2d (many more props and jokes: corner shops, e-scooters, delivery riders,
 app taxis) must stay inside them and report the same numbers before and after.
 
+The sector weight check uses the sizes from the editor's initial 4 KiB zstd saves. The final
+64 KiB packing pass runs after `weights.json` is written. The editor now saves at zstd level 19,
+so byte counts may fall against the level 3 record. Lighter sectors only produce a note.
+In the build 24 sample, the installed `.res` and `.scn` total fell from 336.6 to 262.3 MB with
+the larger blocks and higher level. The repacked Blocks pieces accounted for about 15 MB.
+
 **How to measure** (on the Mac, at the iPhone's 2868×1320, Metal; the counters are the ones
 the phone's overlay shows and match it):
 `godot --path game --rendering-driver metal --rendering-method mobile --resolution 2868x1320 --fixed-fps 60 -- --probe --nosave --controls=classic [view]`
@@ -6000,8 +6006,14 @@ still hold, with the paths above.
    (1,762 on the demo map, ~20 a sector), and its map slices inside its scene. Also needed after any
    change to `map_builder.gd`, `chunked_surface.gd`, `landmarks.gd`, `neon_signs.gd`,
    `sector_proxies.gd`; `tools/export_ios.sh` runs 6 and 7. `city.scn` is gone (loop 3c).
+   The bake strips unused tangents from its own eligible mesh surfaces, including unshared
+   MultiMesh meshes and the proxies. After checking heights and writing sector weights,
+   `city_pack.gd` repacks the binary resources with 64 KiB zstd blocks at editor level 19.
+   This includes the houses' `<n>b.res` Blocks pieces, which the iOS export excludes.
    Loop 3d-1: it ends by writing `sectors/city.stamp` (the split's digest and the SHA-256 of the
-   maps and scripts it builds from: `bake_city.gd` / `check_map_data.py` `CITY_INPUTS`).
+   maps and scripts it builds from: `bake_city.gd` / `check_map_data.py` `CITY_INPUTS`, plus
+   the shader sources examined for tangents).
+   `tools/check_map_data.py --fresh` also checks the 64 KiB resource headers.
 
 **What is committed (loop 3d-1, the user's decisions 2026-10-29).** The bake chain's output that
 carries OpenStreetMap is committed: `centrum.json`, `ao.bin`, `lights.bin`, `water.bin` (the
