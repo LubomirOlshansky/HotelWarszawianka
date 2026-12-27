@@ -15,6 +15,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
+const Release := preload("res://scripts/release.gd")  # flags only in a debug run (check_dev_flags)
 
 const O := Vector2(-703.2, -225.0)
 const A := Vector2(0.32948, 0.94416)
@@ -393,7 +394,7 @@ func _long_car(body: StaticBody3D) -> void:
 
 ## Whether a hotel reel is being filmed (still_reel.gd, `--reel=still,hotel_warszawa...`), or its version `which`.
 static func _filmed(which := "") -> bool:
-	for a in OS.get_cmdline_user_args():
+	for a in Release.game_args():
 		if a.begins_with("--reel=still,hotel_warszawa" + which):
 			return true
 	return false

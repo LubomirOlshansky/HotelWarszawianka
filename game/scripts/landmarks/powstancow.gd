@@ -233,11 +233,14 @@ func _hw_ground_floor(g: float) -> void:
 	for c: float in cols:
 		holes.append(Rect2(c - 0.85, 5.8, 1.7, 2.0))
 	_hw_ashlar(-10.4, 11.1, g + 5.6, g + HW_BASE_TOP - 0.25, 0.03, 3, holes)
-	for c: float in cols:
-		_hw_window(c, g + 5.95, 1.3, 1.6, 0.03)
-	for c: float in [-13.75, 13.9]:
-		_hw_window(c, g + 3.2, 1.5, 1.45, 1.0)
-	_hw_window(13.9, g + 0.62, 1.9, 0.7, 1.0)
+	var bronze := HW_COPPER.darkened(0.42)
+	kit_night("hotel_late")
+	_face = 0.03   # the kit's windows stand on the face of each part of the storey
+	kit_casements(cols, [g + 5.95], 1.6, 0.65, bronze, HW_GLASS)
+	_face = 1.0
+	kit_casements([-13.75, 13.9], [g + 3.2], 1.45, 0.75, bronze, HW_GLASS)
+	kit_casement(13.9, g + 0.62, 0.7, 0.95, bronze, HW_GLASS, Bars.MULLION)
+	_face = 0.0
 	_kquad(16.0, 16.45, g + 1.6, g + 2.15, 1.07, HW_COPPER.darkened(0.25))   # the bronze plate
 	# The garage gate at the foot of the ramp: copper leaves under a louvre with the light behind it.
 	_kquad(-15.6, -12.0, g - 0.3, g + 2.75, 0.64, HW_COPPER)
@@ -273,18 +276,20 @@ func _hw_porch(g: float, granite: Color) -> void:
 	var mid := (HW_PORCH.x + HW_PORCH.y) * 0.5
 	var h := _hw_pavement(mid, d + 0.3)   # the square rises half a metre from the garage to the door
 	var inner := HW_PIER.darkened(0.16)
+	_face = 0.12   # the porch's back wall, for the kit's windows in the side bays
 	for s: float in [-1.0, 1.0]:
 		_lbox(mid + s * 4.325, d * 0.5, 0.375, d * 0.5, g - 0.6, g + 4.35, HW_PIER, M_STONE, HW_SHADE)
 		_lbox(mid + s * 1.8, d - 0.36, 0.34, 0.36, g - 0.6, g + 4.35, HW_PIER, M_STONE, HW_SHADE)
 		_lbox(mid + s * 1.8, d - 0.36, 0.4, 0.42, h + 0.1, h + 0.45, granite, M_STONE, HW_SHADE)
 		_kquad(mid + s * 2.725 - 1.225, mid + s * 2.725 + 1.225, g, g + 4.35, 0.12, inner)
-		_hw_window(mid + s * 2.95, h + 2.1, 1.25, 1.35, 0.12)
+		kit_casement(mid + s * 2.95, h + 2.1, 1.35, 0.625, HW_COPPER.darkened(0.42), HW_GLASS)
 		# A bronze lantern on each inner pier, and the copper leaf of the open door.
 		_lbox(mid + s * 1.8, d + 0.1, 0.13, 0.1, h + 2.45, h + 3.15, HW_GLOW, M_LAMP, HW_COPPER.darkened(0.4))
 		_lbox(mid + s * 1.8, d + 0.1, 0.17, 0.13, h + 3.15, h + 3.24, HW_COPPER.darkened(0.4))
 		_lbox(mid + s * 1.8, d + 0.1, 0.17, 0.13, h + 2.36, h + 2.45, HW_COPPER.darkened(0.4))
 		_lbox(mid + s * 1.38, 0.62, 0.05, 0.5, h + 0.1, g + 4.2, HW_COPPER)
 		_lbox(mid + s * 1.3, 0.98, 0.03, 0.04, h + 0.9, h + 2.4, HW_LAMP.darkened(0.15))
+	_face = 0.0
 	_kquad(mid - 1.5, mid + 1.5, g, g + 4.35, 0.12, HW_COPPER)
 	_kquad(mid - 1.26, mid + 1.26, h + 0.1, g + 3.4, 0.16, Color("#f0b45e"), M_LAMP)   # the lobby
 	_kquad(mid - 1.26, mid + 1.26, g + 3.52, g + 4.2, 0.16, HW_DARK, M_PAVILION + 0.90625)
@@ -316,17 +321,6 @@ func _hw_porch(g: float, granite: Color) -> void:
 func _hw_pavement(u: float, v: float) -> float:
 	var p := _w(u, v)
 	return map.terrain_height(p.x, p.y)
-
-
-## A bronze-framed window on the face `v` m out: frame, pane, one glazing cross, a stone sill.
-func _hw_window(u: float, y: float, w: float, h: float, v: float) -> void:
-	var bronze := HW_COPPER.darkened(0.42)
-	_kquad(u - w * 0.5 - 0.1, u + w * 0.5 + 0.1, y - 0.08, y + h + 0.1, v + 0.055, bronze)
-	_hw_panes(false, v + 0.02, 1.0, [u], [y - _g], w, h, HW_GLASS)
-	_kquad(u - 0.03, u + 0.03, y, y + h, v + 0.12, bronze)
-	if h > 1.0:
-		_kquad(u - w * 0.5, u + w * 0.5, y + h * 0.68, y + h * 0.68 + 0.05, v + 0.12, bronze)
-	_lbox(u, v + 0.08, w * 0.5 + 0.18, 0.08, y - 0.2, y - 0.08, HW_SHADE, M_STONE, HW_PIER)
 
 
 ## Sorted sandstone blocks on a face `v` m out: a fine bed joint each course, and about every second

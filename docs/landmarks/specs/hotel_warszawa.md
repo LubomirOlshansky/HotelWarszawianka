@@ -104,7 +104,7 @@ of the portal mirrors the floodlit pilasters.
 
 ## 7. Detail level and budget
 
-L3 (the start area's south, a skyline tower), 4927 triangles, budget 5200 (2026-12-27: the ground floor, +1,217 in the same mesh; 2026-12-23: the light fading up every rib; 2026-12-22: the back block's glass roofs and plant) (check_mesh_quality
+L3 (the start area's south, a skyline tower), 4855 triangles, budget 5200 (2026-12-27: the ground floor, +1,217 in the same mesh; 2026-12-23: the light fading up every rib; 2026-12-22: the back block's glass roofs and plant) (check_mesh_quality
 BUDGET "hotel_warszawa"). No new material, node or draw call. Shots: the front from the square
 (`--at=-740,-170 --yaw=125 --lift=30`), the crown (`--at=-765,-188 --yaw=140 --lift=55`), night, solo.
 
