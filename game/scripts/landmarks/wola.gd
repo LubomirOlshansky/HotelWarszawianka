@@ -1227,7 +1227,7 @@ const MPW_STEEL := Color("#5c666b")                  # tower deck and open rail,
 const MPW_EDGE := Color("#bfd8ff")
 const MPW_WHITE := Color("#f2f0ea")
 const MPW_GRANITE := Color("#3a3b3d")
-const MPW_TILE := Color("#a8492f")
+const MPW_TILE := Color("#b05f42")
 const MPW_ROOF_DARK := Color("#4a4e52")
 ## The west leg's blocks and the halls: [u0, u1, v0, v1, eaves, top] in the frame.
 const MPW_W1 := [-0.8, 9.5, 0.0, 12.0, 15.0, 19.0]

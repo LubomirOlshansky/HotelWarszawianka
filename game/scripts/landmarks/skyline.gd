@@ -3699,8 +3699,9 @@ func _wtt_slab(poly: PackedVector2Array, base: float, g: float, h: float, roof: 
 				var head := minf(sill + 5.5, g + h - 0.8)
 				if sill < y0 + 0.4 or head - sill < 2.0:
 					continue
-				var rank := _hash01(u + _o.x * 0.05, row + _o.y * 0.07)
-				_mode = pack_pane(PANE_OFFICE, rank, 0.58 + 0.2 * rank)
+				var pick := _hash01(u + _o.x * 0.05, row + _o.y * 0.07)
+				# Fewer lit than an office's usual share: each pane is two storeys tall.
+				_mode = pack_pane(PANE_OFFICE, 0.2 + 0.79 * pick, _hash01(row + _o.y * 0.05, u))
 				_wall(a, b, sill, head, _b, WTT_SLAB_GLASS)
 				if row < 3:
 					_mode = M_STONE
@@ -3816,7 +3817,7 @@ func _wtt_foot(b: Dictionary, poly: PackedVector2Array, parts: Array[Dictionary]
 		var box := _box_of([poly])
 		var corner := Vector2(box.end.x, box.position.y)
 		var keep := _mode
-		_mode = M_PAVILION + 0.90625  # one warm-white tone across the cone
+		_mode = M_PAVILION  # warm at night, its mullions kept; the shop-glass tone burnt out to white
 		_frustum(poly, g + mh, _scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM, Color.TRANSPARENT, poly)
 		_mode = keep
 		_cap(_scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM.lightened(0.18))

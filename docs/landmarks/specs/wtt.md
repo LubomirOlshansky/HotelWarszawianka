@@ -93,7 +93,7 @@ Family: office tower, edge and crown
 Profile: office_rows
 
 The drum's floors are lit by the skin. The slab, lobby and stone block use individually lit panes.
-The atrium's sloped glass glows warm white across its full height.
+The atrium's sloped glass glows warm across its full height, behind its glazing bars.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
