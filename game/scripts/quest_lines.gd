@@ -178,7 +178,7 @@ static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 		return false
 	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
 		return false
-	return at.distance_to(pin["at"]) <= PIN_REACH
+	return at.distance_to(pin["at"]) <= float(pin.get("reach", PIN_REACH))
 
 
 ## True when the quest pin `pin` shows its arrow and map target for a player who is `flying`: a place

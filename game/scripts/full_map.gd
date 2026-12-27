@@ -46,7 +46,7 @@ signal seen(id: String)
 signal notebook(target: String)
 ## PLAY NOW's START on an offer (play_now.gd); the map has closed, play_start.gd begins it.
 signal play_started(offer: Dictionary)
-## What was done with PLAY NOW (`how` shown, start, drive), for the play stats.
+## What was done with PLAY NOW (`how` shown, start), for the play stats.
 signal play_noted(how: String, offer: Dictionary)
 
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
@@ -600,7 +600,6 @@ func _build() -> void:
 	_play.pt = pt
 	_play.folded = _play_folded
 	_play.started.connect(_play_start)
-	_play.driven.connect(_play_drive)
 	_play.chosen.connect(func(o: Dictionary) -> void:
 		_fit()
 		var to := _play.place_of(_play.pick)
@@ -1013,7 +1012,7 @@ func open(at: Vector2, yaw: float) -> void:
 	_did_hold = false
 	_did_pin = false
 	_play_shown = false
-	_play.set_offers([] as Array[Dictionary], at, flying)
+	_play.set_offers([] as Array[Dictionary], at)
 	_play.pick = 0
 	_screen.close()
 	_screen.tab = ""  # each visit's QUESTS opens on its first tab (First steps while they last)
@@ -1541,7 +1540,7 @@ func _rebuild() -> void:
 	if not _built:
 		return
 	var busy := not (book.get("now", {}) as Dictionary).is_empty() or not bool(book.get("play_now", false))
-	_play.set_offers(PlayNow.offers(tabs, car, busy), car, flying)
+	_play.set_offers(PlayNow.offers(tabs, car, busy), car)
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):
@@ -1753,7 +1752,8 @@ func edge_rect() -> Rect2:
 	return r.grow(-24.0 * pt)
 
 
-## PLAY NOW's START: why not yet, on the map; else the map closes and the mission begins, at its start or by its call.
+## PLAY NOW's START: why not yet, on the map; else the map closes and
+## play_start.gd takes it: the way to its place, or its call.
 func _play_start(o: Dictionary) -> void:
 	var why: Array = can_teleport.call() if can_teleport.is_valid() else []
 	if not why.is_empty():
@@ -1763,14 +1763,6 @@ func _play_start(o: Dictionary) -> void:
 	play_noted.emit("start", o)
 	close()  # first, or the open map is "a card up" and the start refuses itself
 	play_started.emit(o)
-
-
-## PLAY NOW's DRIVE THERE: its start becomes the pin, so the route is on the road when the map closes.
-func _play_drive(o: Dictionary) -> void:
-	print("full map: play now, drive to %s" % o["id"])
-	play_noted.emit("drive", o)
-	_pin(o["place"])
-	close()
 
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
@@ -2704,9 +2696,6 @@ func _play_pad(button: int) -> bool:
 	match button:
 		JOY_BUTTON_X:
 			_play_start(_play.chosen_offer())
-		JOY_BUTTON_RIGHT_SHOULDER:
-			if not (_play.chosen_offer()["place"] as Dictionary).is_empty():
-				_play_drive(_play.chosen_offer())
 		JOY_BUTTON_DPAD_LEFT:
 			_play.choose(_play.pick - 1)
 		JOY_BUTTON_DPAD_RIGHT:
