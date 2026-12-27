@@ -1046,8 +1046,8 @@ const INFO := {
 			"Hotel przy placu Zawiszy, w kolorowych pasach.",
 			"A hotel on Plac Zawiszy, in colourful bands."],
 	"mariensztat": ["Rynek Mariensztacki",
-			"Osiedle odbudowane w 1949 roku; bohater filmu „Przygoda na Mariensztacie” z 1954 roku.",
-			"The estate rebuilt in 1949, and the star of the 1954 film \"Przygoda na Mariensztacie\"."],
+			"Fontanna z dwojgiem chłopców, kamienna balustrada i rzeźba Przekupki zdobią rynek osiedla odbudowanego w 1949 roku.",
+			"The market square of the estate rebuilt in 1949 has a fountain with two boys, a stone balustrade and the Przekupka statue."],
 	"zbawiciela": ["Kościół Najświętszego Zbawiciela",
 			"Bazylika z 1911 roku w duchu polskiego renesansu i baroku, z dwiema smukłymi wieżami; od niej wziął nazwę plac.",
 			"The 1911 basilica in the Polish Renaissance and Baroque manner, with two slender towers; the square is named after it."],
@@ -1426,6 +1426,9 @@ const INFO := {
 	"saski_park": ["Saski Park",
 			"Łuk szklanych biur przy Królewskiej, naprzeciw Ogrodu Saskiego.",
 			"A curved glass office on Królewska, by the Saxon Garden."],
+	"dom_schichta": ["Dom Schichta",
+			"Przedwojenne biura mydlarni. Dom przy moście przetrwał wojnę.",
+			"Interwar soap maker’s offices. It survived the war beside the bridge."],
 	"dom_dziennikarza": ["Dom Dziennikarza",
 			"Dom prasy przy Foksal, w odbudowanym pałacu Wołowskiego.",
 			"The Foksal press house in the rebuilt Wołowski palace."],
@@ -2527,6 +2530,7 @@ const PARTS: Array[String] = [
 	"villa_kit",
 	"jarmark",
 	"karowa",
+	"dom_schichta",
 	"karowa_yard",
 	"kp_staszic",
 	"kp_krolewska",
@@ -2562,6 +2566,7 @@ const PARTS: Array[String] = [
 	"mokotowska",
 	"the_nest",
 	"old_town",
+	"mariensztat_square",
 	"miodowa_zachod",
 	"sad_najwyzszy",
 	"teatr_wielki",
@@ -2590,6 +2595,7 @@ const PARTS: Array[String] = [
 	"railway",
 	"river",
 	"rynek_houses",
+	"mariensztat_parts",
 	"ujazdowski",
 	"row230",
 	"row_231",
@@ -3622,6 +3628,7 @@ func _find_sites() -> void:
 	_run(&"_find_traugutta_block", [])
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_wierzbowa_houses", [])
+	_run(&"_find_dom_schichta", [])
 	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
 	_run(&"_find_desa_unicum", [])
@@ -3892,12 +3899,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"podwale_polnoc", "podwale_srodek", "podwale_dziedziniec", "kapitulna", "senatorska_rog",\
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
 			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
-			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska",\
 			"kp_row_north", "kp_row_south", "uw_roch", "seminarium", "kp_bednarska_2",\
-			"uw_jezyki", "uw_oficyny", "czackiego_biura":
-				_run(&"_build_rynek_houses", [s])
+			"uw_jezyki", "uw_oficyny", "czackiego_biura",\
+			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])
 			"res_sacra_miser":
-				_run(&"_build_rynek_houses", [s])
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])
 				_run(&"_build_np_twin")
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
@@ -4698,10 +4705,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"grodzicki":
 				_run(&"_build_grodzicki", [s])
 			"stara_buw":
-				_run(&"_build_rynek_houses", [s])  # the body and its flat roof; the fronts are kit work
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])  # the body and its flat roof; the fronts are kit work
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])
+			"dom_schichta":
+				_run(&"_build_dom_schichta", [s])
 			"karowa_yard":
 				_id = 0  # quiet: no card
 				_mark_zone(s)
@@ -4713,7 +4722,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_uw_straz", [s])
 			"uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny",\
 			"not_dom_technika", "traugutta_west":
-				_run(&"_build_rynek_houses", [s])  # walls and roofs
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])  # walls and roofs
 				_run(&"_build_uw_block", [s])  # the campus fronts on them
 			"uw_mineralogiczny":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the classical front grammar is ours

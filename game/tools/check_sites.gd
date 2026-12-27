@@ -102,6 +102,7 @@ const BUDGET := {
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
 		"concept_tower": 2775, "kolmex_prime": 2700,  # Row 215 spec budgets
 		"mpwik": 1450,  # Row 218 spec budget
+		"dom_schichta": 8100,
 		"dom_dziennikarza": 1400, "allegro": 3000, "katakumby": 800,  # Row 219 spec budgets
 		"fort_legionow": 1050, "zoo_sloniarnia": 1050, "zoo_ptaszarnia": 900,
 		"zoo_malpy": 820, "zoo_akwarium": 450, "zoo_zabinscy": 450,  # Row 220 pre-build specs
@@ -497,6 +498,15 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# Building 80's vertex mean falls in the court. The neighbouring garage also
+	# falls inside the replacement hull, but its own footprint is a keep area.
+	var schicht := _ring_centre([marks._pts(data["buildings"][80]["p"])])
+	var garage := _ring_centre([marks._pts(data["buildings"][6972]["p"])])
+	if not marks.replaces(schicht) or _host_at(marks, schicht, {}).get("key") != "dom_schichta":
+		problems.append("dom_schichta: the generic office block would stay")
+	if marks.replaces(garage):
+		problems.append("dom_schichta: the mapped garage would be dropped")
+
 	# The towers replace their LoD2 runs. The stepped gallery and eastern neighbour stay in LoD2.
 	var grzybowska_parts := {
 		Vector2(-2581.2, 50.2): "grzybowska63",
@@ -2899,7 +2909,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = pick_id
 	var walls0 := map._wall_faces.size()
 	match key:
-		"wolf_marszalkowska", "pko_marszalkowska":
+		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
 			marks.build(rec, Rect2(), key)
 		"marszalkowska_87", "marszalkowska_85", "wspolna_47":
 			marks.build(rec, Rect2(), key)

@@ -334,6 +334,7 @@ SITE_AREAS = [
     (-2171.5, -2525.4, -2169.9, -2523.8),  # slominskiego7 (landmarks/inflancka.gd)
     (-2171.7, -2527.2, -2170.1, -2525.6),  # slominskiego7 (landmarks/inflancka.gd)
     (-2348.1, -2364.4, -2346.5, -2362.8),  # inflancka_pools (landmarks/inflancka.gd)
+    (-341.0, -1491.0, -338.0, -1488.0),  # Dom Schichta: the U-shaped office outline (landmarks/dom_schichta.gd)
     (-470.0, -932.0, -400.0, -855.0),  # karowa_yard: the convent's work yard outbuildings (landmarks/karowa_yard.gd)
     (-667.5, 1173.3, -665.5, 1175.3),  # piekna_44 (landmarks/mdm_houses.gd)
     (-701.6, 1186.7, -699.6, 1188.7),  # piekna_46 (landmarks/mdm_houses.gd)

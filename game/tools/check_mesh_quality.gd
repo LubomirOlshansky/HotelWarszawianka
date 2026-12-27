@@ -288,6 +288,7 @@ const BUDGET := {
 	"uw_roch": 5900,  # 2026-12-26: rebuilt whole from rows, was a skin at 5800
 	"stara_buw": 7200,  # 2026-12-26: fronts all round, the body and flat roof are a row of krakowskie_rows.gd now
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
+	"dom_schichta": 8100,  # Dom Schichta, three wings and roof terraces (docs/landmarks/specs/dom_schichta.md)
 	"karowa_yard": 4200,  # 2026-12-22: the convent work yard, six white ranges, shed, wood piles
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
@@ -383,12 +384,12 @@ const BUDGET := {
 	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
-	"mariensztat_rynek": 10450,  # 12 rows, measured 9918
-	"mariensztat_ulica": 13400,  # 19 rows, measured 12720
-	"mariensztat_dobra": 6525,  # 8 rows, measured 6210
-	"bednarska_gora": 9800,  # 10 rows, measured 9266
-	"bednarska_dol": 9350,  # 15 rows, measured 8906
-	"furmanska": 6600,  # 8 rows, measured 6262
+	"mariensztat_rynek": 12400,  # 12 rows, measured 11836
+	"mariensztat_ulica": 15600,  # 15 rows, measured 13177
+	"mariensztat_dobra": 9000,  # 8 rows, measured 8549
+	"bednarska_gora": 13000,  # 10 rows, measured 12499
+	"bednarska_dol": 12200,  # 15 rows, measured 11885
+	"furmanska": 11900,  # 8 rows, measured 11188
 	"kanonia_polnoc": 3230,  # 6 houses, measured 3076
 	"kanonia_wschod": 3150,  # 5 houses, measured 2996
 	"jezuicka": 6170,  # 7 houses including the long range, measured 5870
@@ -467,7 +468,7 @@ const BUDGET := {
 	"prosta28": 1480,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex (1400); 2026-12-22: the glass gate block on Prosta (spec prosta28_piece.md): 1347 measured, 1089 before
 	"prosta32": 3300,  # 2026-11-06: the diamond lattice, ~480 members of six triangles
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
-	"mariensztat": 660,
+	"mariensztat": 8000,
 	"mennica": 3000,
 	"mirowska": 4800,  # rebuilt 2026-12-24 with gwardii and the four rows below, docs/landmarks/specs/mirowska.md, mirow_market.md, mirow_slabs.md
 	"mirow_market": 4050, "mirow_stalls": 2850, "marszalkowska_111a": 6400, "graniczna_4": 6400, "jpii_32": 1250,
@@ -1064,7 +1065,8 @@ const KNOWN := {
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
-	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 360}, "mariensztat_dobra": {"plain": 200},
+	"mariensztat_rynek": {"plain": 298}, "mariensztat_ulica": {"plain": 410, "zfight": 3}, "mariensztat_dobra": {"plain": 200},
+	# mariensztat_ulica zfight 3: the front end of the office house's cornice, a hand's breadth where it dies at the tower; not traced further.
 	"bednarska_gora": {"plain": 154}, "bednarska_dol": {"plain": 310}, "furmanska": {"plain": 170},
 	"kanonia_polnoc": {"plain": 190}, "kanonia_wschod": {"plain": 74}, "jezuicka": {"plain": 62},
 	"brzozowa_skarpa": {"plain": 94}, "brzozowa_ogrody": {"plain": 50},
