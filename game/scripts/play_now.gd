@@ -50,7 +50,7 @@ const PLACES := {
 const PLACE_ANY := "palace"
 ## A job has no giver of its own: the portrait its card shows (none: its icon, large).
 const JOB_FACES := {"kebab": "michal", "call": "kamil", "sloik": "ola", "trend": "nikola", "mlask": "pan_hubert", "drop": "fabian",
-	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek"}
+	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek", "bus_tour": "pani_lucyna"}
 ## What a finished mission loses of its stars (`worth`).
 const PLAYED_STARS := 1.5
 ## A star, and a kind not shown yet, in metres: more than the city is wide, so the way only decides among equals.

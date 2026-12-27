@@ -5077,6 +5077,34 @@ func _first_helps() -> void:
 			var drops := _rows(stats, "first_drop")
 			_ok(drops.size() == 1 and drops[0].reason == "stuck" and int(drops[0].door_m) > 0 and int(drops[0].helps) == said.size(),
 					"H: the statistics say how far the player was and how often they were helped (%s)" % [drops])
+	# Far off for good: who drives past every turn back is let go, who follows the long way round keeps the kebab.
+	for ignores: bool in [true, false]:
+		_rig()
+		var j: Jobs = r.q
+		var rows := _result_stats()
+		j.first_guided = true
+		j.pin_first(j.first_stand())
+		var at := j.stand_ring(j.first_stand())
+		_at(Vector2(at.x, at.z), 3.0)
+		_f()
+		var road := RoadStub.new(j.graph)
+		var kept := j._route
+		j._route = road
+		road.aim(j._order["ring"])
+		j._comes = Jobs.FIRST_COMES  # the customer has come as close as he will
+		var away_from := Vector3(j._order["ring"])
+		for k in roundi(Jobs.FIRST_LEFT) + 40:
+			if not j.first_on():
+				break
+			_by(away_from, 60.0 + minf(12.0 * k, 600.0), 9.0)
+			road.left = 1500.0 - 10.0 * k + (150.0 * floorf(k / 12.0) if ignores else 0.0)
+			_f(60)
+		var ends := _rows(rows, "first_drop")
+		if ignores:
+			_ok(j.idle() and ends.size() == 1 and ends[0].reason == "drove_off", "H: a player who drives away for good is let go (%s)" % [ends])
+		else:
+			_ok(j.first_on() and ends.is_empty(), "H: the long way round, arrow followed, keeps the kebab (%s)" % [ends])
+		j._route = kept
 	# Stopped just short of the ring: other words, then the customer walks up to the car.
 	_rig()
 	var q: Jobs = r.q
