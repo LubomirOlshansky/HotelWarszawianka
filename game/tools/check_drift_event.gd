@@ -776,7 +776,7 @@ func _warmup() -> void:
 	for i in 30:
 		_step(ev)
 	var spun: Array[String] = ["spin"]
-	var speaking := ev._ui.saying()
+	var speaking: bool = ev._ui.saying()
 	ev._tick_more(DT, spun)
 	for i in 60 * 6:
 		_step(ev)

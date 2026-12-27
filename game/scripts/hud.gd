@@ -49,6 +49,7 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
+const TouchGate := preload("res://scripts/touch_gate.gd")  # one finger, one press
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const LessonSteps := preload("res://scripts/lesson_steps.gd")
@@ -63,6 +64,9 @@ const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
 ## Loop 2e: the layout, in points. TOUCH is Apple's smallest comfortable tap; EDGE is kept from
 ## the safe area's sides; the top row starts ROW_Y down and is ROW_H tall.
+const InviteCard := preload("res://scripts/invite_card.gd")
+## A finger already on its way when an invite appears doesn't take it: nothing counts for this long, seconds.
+const INVITE_GRACE := 0.6
 const TOUCH := UiKit.TOUCH
 const EDGE := UiKit.HUD_EDGE
 const GAP := UiKit.GAP
@@ -390,6 +394,9 @@ var _card_face_accent := ACCENT
 var _card_style: StyleBoxFlat
 var _call_style: StyleBoxFlat
 var _call_mode := false
+## A quest's invite on the card in place of the ringing one (invite_card.gd, `show_invite`): the same slot, clock and owner.
+var _invite: InviteCard
+var _invite_up := false
 var _call_box: HBoxContainer
 var _call_screen_box: PanelContainer
 var _call_screen: StyleBoxFlat
@@ -916,6 +923,7 @@ var _bottom_y := 0.0
 
 func _ready() -> void:
 	_prepare_headless_viewport()
+	TouchGate.install(get_tree())
 	messages.started.connect(_render_message)
 	messages.ended.connect(_end_message)
 	_screen = get_viewport().get_visible_rect().size
@@ -1423,7 +1431,9 @@ func _layout() -> void:
 	_placed.clear()
 	_unplaced.clear()
 	_forced.clear()
-	if _call_mode and (not is_equal_approx(_call_w, _call_base()) or _call_about.text != _call_about_full):
+	if _invite_up:
+		_lay_invite(Access.text_scale, false)  # its full form first; it gives way only if it must
+	elif _call_mode and (not is_equal_approx(_call_w, _call_base()) or _call_about.text != _call_about_full):
 		_call_about.text = _call_about_full
 		_set_call_width()  # the phone's own width first; it grows again only if it must
 	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
@@ -1598,6 +1608,14 @@ func _fit_text(c: Control) -> int:
 ## left of the car beside the minimap; else the same without the caller's own line (what the call is
 ## for stays: the night, the quest it invites to). Returns the spot it took, or -1.
 func _fit_call() -> int:
+	if _invite_up:
+		for form: Array in [[1.0, false], [1.0, true]]:
+			_lay_invite(form[0], form[1])
+			var ns := _card.get_combined_minimum_size()
+			var spot := _place(_card, ns, _spots(_card, ns))
+			if spot >= 0:
+				return spot
+		return -1
 	var at := _widen_call()
 	if at < 0 and "\n" in _call_about_full:
 		_call_about.text = _call_about_full.substr(_call_about_full.find("\n") + 1)
@@ -1666,7 +1684,7 @@ func _force_card() -> int:
 			s = _card.get_combined_minimum_size()
 		if at >= 0:
 			return at
-	if _call_mode:
+	if _call_mode and not _invite_up:
 		_set_call_width(minf(float(CALL_STEPS[-1]), side_card_width()))
 		s = _card.get_combined_minimum_size()
 	var cx := _safe.get_center().x - s.x * 0.5
@@ -2129,7 +2147,9 @@ var _can_skip := false
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
 	if card_showing():
-		if _call_mode:
+		if _invite_up:
+			_invite.relabel()
+		elif _call_mode:
 			_label_call()
 		else:
 			_label_card()
@@ -3341,7 +3361,7 @@ func press_card_selection() -> bool:
 
 ## An unclaimed X answers button 1 if the visible card has an owner and a second button.
 func press_card_secondary() -> bool:
-	var buttons: BoxContainer = _call_buttons if _call_mode else _card_buttons
+	var buttons: BoxContainer = _invite.buttons if _invite_up else (_call_buttons if _call_mode else _card_buttons)
 	return _card_actionable() and is_instance_valid(_card_owner) and buttons.get_child_count() > 1 and press_card(1)
 
 
@@ -3527,8 +3547,11 @@ func card_showing() -> bool:
 
 ## A button of the card was pressed: to the card's owner, or to every listener when it has none.
 func _press_card(index: int) -> void:
-	# A call's card: the first button answers (ODBIERZ), any other turns it down (messages.gd).
-	messages.call_closed(index == 0)
+	if _invite_up and _call_t < INVITE_GRACE:
+		return
+	# A call's card: the first button answers (ODBIERZ), any other turns it down (messages.gd). An invite may
+	# have two that start it (fly or drive).
+	messages.call_closed(index < (_invite.starts() if _invite_up else 1))
 	if _card_owner != null and is_instance_valid(_card_owner):
 		_card_owner.card_pressed(index)
 	else:
@@ -3653,19 +3676,11 @@ func _set_call_width(w := 0.0) -> void:
 	_card.reset_size()
 
 
-## An incoming call in the phone view, in the right-hand column beside the car like the side
-## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
-## `about` what they are to you. The
-## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
-## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
-## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
-func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
-		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]),
-		origin := Messages.CallOrigin.AUTO) -> void:
+## The card's slot cleared for a new call or invite.
+func _open_call(origin: Messages.CallOrigin) -> void:
 	_leave_welcome()
 	coach_off(DRIVE_LESSON)
 	_close_history()
-	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card.hide()  # the previous card's placement cannot expose a new call
 	_card_scrim.set_meta("on", false)  # a dimmed receipt's flag must not dim the call (code review 18 Dec)
 	_card_scrim.visible = false
@@ -3675,6 +3690,44 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_set_card_x(-1)
 	_call_origin = origin
 	messages.call_rang(true, origin)
+
+
+## A quest's invite in the call's slot (invite_card.gd): `what` is the activity's `_poster`. It counts as a ringing call for
+## everything else (`call_visible`, the pacing, the owner); its start buttons press 0 (and 1), the × the one after them.
+func show_invite(what: Dictionary, origin := Messages.CallOrigin.AUTO) -> void:
+	_open_call(origin)
+	if _invite == null:
+		_invite = InviteCard.new()
+		_invite.pressed.connect(_press_card)
+		_card.add_child(_invite)
+	_set_call_mode(true, true)
+	_card_side = true
+	_card_bottom = false
+	_call_t = 0.0
+	_invite.fill(what, pt)
+	_lay_invite(Access.text_scale, false)
+	_show(_card, true)
+	hide_pill()
+	_mark()
+
+
+func _lay_invite(k: float, compact: bool) -> void:
+	_invite.lay(minf(side_card_width(), InviteCard.WIDTH), k, _safe.size.y / pt < 400.0, compact)
+	_card.custom_minimum_size.x = 0.0
+	_card.reset_size()
+
+
+## An incoming call in the phone view, in the right-hand column beside the car like the side
+## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
+## `about` what they are to you. The
+## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
+## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
+## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
+func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
+		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]),
+		origin := Messages.CallOrigin.AUTO) -> void:
+	accent = Access.tint(accent)  # colour-safe (access.gd)
+	_open_call(origin)
 	_call_who = who
 	_call_words = PackedStringArray([about, about_en])
 	_call_face_id = face
@@ -3782,9 +3835,12 @@ func _set_face(who: String, accent: Color) -> void:
 
 
 ## The phone view or the card's own rows, and the panel's look to match.
-func _set_call_mode(on: bool) -> void:
+func _set_call_mode(on: bool, invite := false) -> void:
 	_call_mode = on
-	_call_box.visible = on
+	_invite_up = on and invite
+	_call_box.visible = on and not invite
+	if _invite != null:
+		_invite.visible = _invite_up
 	_card_rows.visible = not on
 	_card.add_theme_stylebox_override("panel", _call_style if on else _card_style)
 
@@ -4147,12 +4203,16 @@ func _frame(dt: float) -> void:
 	radio_hold_tick(Time.get_ticks_msec())
 	var ring_visible := call_visible()
 	if ring_visible:
+		if _invite_up:
+			if _call_t == 0.0:
+				cue("offer")
+			_invite.tick(dt)
 		_call_t += dt
 		_call_face.queue_redraw()
 	# The ringtone while the phone view rings (and not a moment after it is answered or gone).
 	# Not under a paused screen (the map, settings, the garage card): the call waits there unseen,
 	# its ring-out timer stopped, so it would ring every 2.6 s for as long as the screen stays open.
-	if ring_visible and (_call_origin != Messages.CallOrigin.PLAYER or _call_t < PLAYER_RING_S):
+	if ring_visible and not _invite_up and (_call_origin != Messages.CallOrigin.PLAYER or _call_t < PLAYER_RING_S):
 		_ringing = true
 		_ring_wait -= dt
 		if _ring_wait <= 0.0:
@@ -6669,7 +6729,7 @@ func _track_map_tap(touch: InputEventScreenTouch) -> void:
 	if touch.pressed and _minimap != null and _minimap.is_visible_in_tree() and _minimap.get_global_rect().has_point(touch.position) and _map_tap.is_empty():
 		_map_tap = [touch.index, touch.position, Time.get_ticks_msec()]
 	elif not touch.pressed and not _map_tap.is_empty() and touch.index == int(_map_tap[0]):
-		var quick := touch.position.distance_to(_map_tap[1]) <= 10.0 * pt and Time.get_ticks_msec() - int(_map_tap[2]) <= 350
+		var quick := not touch.canceled and touch.position.distance_to(_map_tap[1]) <= 10.0 * pt and Time.get_ticks_msec() - int(_map_tap[2]) <= 350
 		_map_tap = []
 		if quick:
 			map_pressed.emit()
@@ -6696,7 +6756,7 @@ func _track_tap(touch: InputEventScreenTouch) -> void:
 		return
 	var start: Array = _taps[touch.index]
 	_taps.erase(touch.index)
-	if touch.position.distance_to(start[0]) <= 10.0 * pt and Time.get_ticks_msec() - int(start[1]) <= 350:
+	if not touch.canceled and touch.position.distance_to(start[0]) <= 10.0 * pt and Time.get_ticks_msec() - int(start[1]) <= 350:
 		tapped.emit(touch.position)
 
 

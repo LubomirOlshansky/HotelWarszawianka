@@ -18,7 +18,7 @@ Who runs it: agent `play-tester` (the main session starts it), or a thread itsel
 - The prebuilt city must be there. `tools/setup_map.sh` makes it: under a minute on the Mac, about
   15 to 20 minutes once in a fresh cloud container. A second worktree needs no new bake when the
   map and the builders are the same: copy `game/map/` (`cp -an`) and `game/.godot/` into it.
-- Cloud: Godot 4.7.2 as `godot`, `xvfb`, `mesa-vulkan-drivers`, `zsh`.
+- Cloud: Godot 4.8 as `godot`, `xvfb`, `mesa-vulkan-drivers`, `zsh`.
 - On the Mac a window opens. If a bench, shoot or export runs there, don't start.
 - 60 s of play takes about 30 s. Runs with different `--run=NAME`
   play side by side; each takes about 4 GB of memory, so at most three in a 16 GB container. Quit each when done.
@@ -82,7 +82,7 @@ python3 -I tools/playtest.py quit
   tell you that a card is covered, cut off or ugly, and it leaves out what is drawn in the world and
   on the minimap (the arrow with "KEBAB 38 m", rings, marks): look at a shot before you say
   "nothing is offered".
-- Kemal's counter, the tasting at the Palm and other full-screen scenes are **drawn**: the list is
+- The tasting at the Palm and some other full-screen scenes are **drawn** (Kemal's counter no longer is): the list is
   empty there and `drive` ends with "the pedals are gone". Take a shot, tap the button's middle by its
   x,y (`tap 425 531`), hold with `hold 640 300 1.2`.
 - Places for `--to=X,Z` and `--at=`: +x is east, +z is south. `game:` gives where the car and the goal
