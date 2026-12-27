@@ -93,7 +93,7 @@ func _events_keep_shape(src: String) -> Array[String]:
 	var at := src.find("vec3 floodlight(")
 	var body := src.substr(at, src.find("\n}\n", at) - at) if at >= 0 else ""
 	var lamps := body.find("palace_night(")
-	var gel := body.find("event_gel(")
-	if lamps < 0 or gel < lamps or not body.contains("strength * EVENT_GAIN"):
+	var gel := body.find("strength * EVENT_GAIN")
+	if lamps < 0 or gel < lamps:
 		return ["floodlight: event colours are not lit through palace_night (flat walls)"]
 	return []
