@@ -372,14 +372,12 @@ func _build_wk43(_site: Dictionary) -> void:
 
 # --- Arkady Kubickiego and the castle gardens ---------------------------------------------------
 
-## Piano House (Zajęcza by Topiel, Powiśle; flats of the 2010s below the music university): a model
-## instead of a plain block. The mapped outline (an L with a saw-toothed west front of 1-2 m
-## steps) rises to 17.8 m in white plaster with dark window strips in a piano keyboard's rhythm
-## (S_KEYS), a glazed ground floor; the top floor is set back 1.6 m in dark glass under a flat
-## roof. Spec docs/landmarks/specs/piano_house.md. Heights from OSM (20.8 m), the rest estimated.
+## Piano House: the three wings and planted roof around the open garden on Topiel.
 const PIANO_WHITE := Color("#eeece6")
-const PIANO_GLASS := Color("#3a4250")
-const PIANO_ROOF := Color("#8d9094")
+const PIANO_GLASS := Color("#42494e")
+const PIANO_ROOF := Color("#555853")
+const PIANO_SEDUM := Color("#90836b")
+const PIANO_RAIL := Color("#79564a")
 const PIANO_BODY := 17.8
 const PIANO_TOP := 20.8
 
@@ -399,31 +397,61 @@ func _build_piano_house(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["ring"]
 	if ring.size() < 3:
 		return
-	_o = Vector2.ZERO
-	_a = Vector2(1, 0)
-	_b = Vector2(0, 1)
 	_g = _ground_under(ring)
 	var g := _g
-	_prism(ring, g - 1.5, g + PIANO_BODY, PIANO_WHITE, PIANO_ROOF, M_SKIN + float(S_KEYS) / 16.0, M_STONE)
-	# the set-back top floor: the outline pulled in 1.6 m (the saw teeth fall away), dark glass
-	var inner := Geometry2D.offset_polygon(_simplify(ring, 1.2), -1.6, Geometry2D.JOIN_MITER)
-	for q: PackedVector2Array in inner:
-		if q.size() >= 3 and absf(_area(q)) > 20.0:
-			_prism(q, g + PIANO_BODY, g + PIANO_TOP, PIANO_GLASS, PIANO_ROOF, M_SKIN + float(S_DARK) / 16.0, M_STONE)
+	var sills := [g + 4.2, g + 7.3, g + 10.4, g + 13.5]
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		var middle := (a + b) * 0.5
+		var court := width > 18.0 and out.dot(Vector2(30, -486) - middle) > 0.0
+		_mode = skin_use(S_DARK, Use.LOBBY)
+		_wall(a, b, g - 1.5, g + 3.6, out, PIANO_GLASS.darkened(0.28))
+		_mode = M_STONE
+		_wall(a, b, g + 3.6, g + PIANO_BODY, out, PIANO_WHITE)
+		if width < 2.4:
+			continue
+		# The end walls and the saw teeth have slits. Wider fronts mix singles with wide loggias.
+		var broad := width >= 14.5
+		var bays := maxi(1, roundi(width / (4.6 if broad else 2.6)))
+		for bay in bays:
+			var u := width * (float(bay) + 0.5) / float(bays)
+			var loggia := broad and bay % 3 == 1
+			kit_panes([u], sills, 2.9 if loggia else (1.25 if broad else 0.62), 2.35, PIANO_GLASS, 0.07)
+			if loggia and (court or out.dot(Vector2(0.45, 0.89)) > 0.8):
+				kit_face(-0.07)
+				for y: float in sills:
+					kit_balcony_run(u - 1.42, u + 1.42, y - 0.16, Rail.SOLID, PIANO_RAIL, PIANO_WHITE, 0.72)
+				kit_face(0.0)
+	_cap(ring, g + PIANO_BODY, PIANO_ROOF)
+	# The setback follows all three wings. A dark edge frames the low planted cover.
+	var crown := _largest(Geometry2D.offset_polygon(_simplify(ring, 1.0), -0.75, Geometry2D.JOIN_MITER))
+	if crown.size() >= 3:
+		_prism(crown, g + PIANO_BODY, g + PIANO_TOP, PIANO_WHITE, PIANO_ROOF, skin_use(S_KEYS, Use.FLAT), M_STONE)
+		for bed: PackedVector2Array in Geometry2D.offset_polygon(crown, -0.85, Geometry2D.JOIN_MITER):
+			_prism(bed, g + PIANO_TOP, g + PIANO_TOP + 0.08, PIANO_SEDUM, PIANO_SEDUM, M_STONE, M_STONE)
+		# Service runs sit along the spine and each return, clear of the roof edge.
+		for unit: Vector4 in [Vector4(5, -496, 2.0, 1.3), Vector4(14, -504, 2.6, 1.6),
+				Vector4(24, -514, 3.2, 1.5), Vector4(35, -524, 2.8, 1.7), Vector4(41, -519, 2.3, 1.55),
+				Vector4(9, -482, 1.45, 2.8), Vector4(16, -468, 1.5, 2.6), Vector4(23, -465, 3.2, 1.3),
+				Vector4(34, -472, 3.8, 2.1), Vector4(42, -475, 1.7, 1.4)]:
+			_o = Vector2(unit.x, unit.y)
+			_a = Vector2(0.7071, -0.7071) if unit.y < -490.0 else Vector2(0.895, -0.446).normalized()
+			_b = Vector2(-_a.y, _a.x)
+			_lbox(0, 0, unit.z, unit.w, g + PIANO_TOP, g + PIANO_TOP + 0.9,
+					PIANO_ROOF, M_STONE, PIANO_WHITE.darkened(0.22))
 	_collide(ring)
 
 
-## Cube House (Topiel by Leszczyńska, Powiśle): a model instead of a plain block. A white
-## eight-storey cube (27.4 m, from OSM) with punched windows (S_PUNCHED), and on every face a
-## staircase of boxed bays, one per floor, stepping left and right (the "cubes"). The mapped
-## jog on one face (a full-height bay) is kept and carries its boxes on its front. Spec docs/landmarks/specs/cube_house.md.
-const CUBE_WHITE := Color("#e9e7e1")
-const CUBE_BAY := Color("#b3aca0")
-const CUBE_ROOF := Color("#86898c")
+## Cube House: a pale gable, dark stacked balconies and a brick-red roof enclosure.
+const CUBE_WHITE := Color("#e7e3dd")
+const CUBE_DARK := Color("#4a494c")
+const CUBE_BRICK := Color("#8b5144")
+const CUBE_ROOF := Color("#4e545a")
 const CUBE_HEIGHT := 27.4
-const CUBE_FLOOR := 2.95
-const CUBE_BAY_W := 2.8
-const CUBE_BAY_OUT := 1.1
+const CUBE_FLOOR := 3.05
 
 
 func _find_cube_house() -> void:
@@ -438,81 +466,60 @@ func _build_cube_house(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["ring"]
 	if ring.size() < 3:
 		return
-	# the local frame: u along the longest edge, v across; the box of the outline in it
-	var longest := 0.0
-	for i in ring.size():
-		var e := ring[(i + 1) % ring.size()] - ring[i]
-		if e.length() > longest:
-			longest = e.length()
-			_a = e.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	_o = _centre(ring)
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for q in ring:
-		var l := _local(q)
-		lo = lo.min(l)
-		hi = hi.max(l)
 	_g = _ground_under(ring)
 	var g := _g
-	_prism(ring, g - 1.5, g + CUBE_HEIGHT, CUBE_WHITE, CUBE_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
-	# a thin plain parapet band round the roof
-	_prism(Geometry2D.offset_polygon(ring, 0.12, Geometry2D.JOIN_MITER)[0], g + CUBE_HEIGHT - 0.5, g + CUBE_HEIGHT + 0.6,
-			CUBE_WHITE.lightened(0.04), CUBE_WHITE, M_STONE, M_STONE)
-	# the bays: on each face one box per floor from the first, stepping between two spots along
-	# the face (on the jogged face, the entrance bay's front, the spots close in to stay on it)
-	var faces := [[Vector2(0, -1), lo.y, hi.x - lo.x], [Vector2(1, 0), hi.x, hi.y - lo.y], [Vector2(-1, 0), lo.x, hi.y - lo.y],
-			[Vector2(0, 1), hi.y, hi.x - lo.x]]
-	# a bay's half width, and its half depth with 0.5 m sunk into the wall (the faces lean a little
-	# off the frame)
-	var half := CUBE_BAY_W * 0.5
-	var depth := (CUBE_BAY_OUT + 0.5) * 0.5
-	for f: Array in faces:
-		var n: Vector2 = f[0]
-		var plane: float = f[1]
-		var span: float = f[2]
-		var spread := 0.25 if _cube_face_straight(ring, n, plane) else 0.15
-		for k in range(1, int(CUBE_HEIGHT / CUBE_FLOOR) - 1):
-			var t := span * spread * (1.0 if k % 2 == 0 else -1.0)
-			var along := Vector2(n.y, n.x).abs()
-			var mid := (lo + hi) * 0.5
-			var c := mid * along + along * t + n * (CUBE_BAY_OUT - depth) + n.abs() * plane
-			var y0 := g + k * CUBE_FLOOR + 0.15
-			_lbox(c.x, c.y, half if n.y != 0.0 else depth, depth if n.y != 0.0 else half, y0, y0 + CUBE_FLOOR - 0.3,
-					CUBE_BAY, M_SKIN + float(S_PUNCHED) / 16.0, CUBE_BAY.darkened(0.1))
+	var roof := g + CUBE_HEIGHT
+	var sills: Array = []
+	for floor_index in 8:
+		sills.append(g + 2.05 + float(floor_index) * CUBE_FLOOR)
+	var lining := _ring_out(ring, -0.28)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		var north_west := out.y < -0.8
+		var south_east := out.y > 0.8
+		var side_stack := south_east and width < 5.0
+		_mode = M_STONE
+		_wall(a, b, g - 1.5, roof, out, CUBE_DARK if north_west or side_stack else CUBE_WHITE)
+		_wall(a, b, roof, roof + 0.64, out, CUBE_ROOF)
+		_wall(lining[i], lining[(i + 1) % ring.size()], roof, roof + 0.64, -out, CUBE_ROOF)
+		if north_west:
+			kit_panes([2.2, 5.9, 9.6, 13.3, 15.7], sills, 1.5, 1.5, CUBE_WHITE.darkened(0.56), 0.07)
+		elif side_stack:
+			for y: float in sills:
+				_kbox(0.2, width - 0.2, -0.09, 0.48, y - 0.18, y, CUBE_DARK)
+				_wall(_w(0.2, 0.41), _w(width - 0.2, 0.41), y, y + 0.85, out, CUBE_ROOF)
+		elif south_east:
+			kit_panes([width * 0.2, width * 0.47, width * 0.74], sills, 1.03, 1.85, CUBE_DARK, 0.07)
+	_cap(ring, roof, CUBE_ROOF.darkened(0.12))
+	_strip(lining, ring, roof + 0.64, CUBE_ROOF.lightened(0.2))
+	_o = Vector2(6.1, -657.6)
+	_a = Vector2(0.89, -0.46).normalized()
+	_b = Vector2(-_a.y, _a.x)
+	# An offset T of brick-red service walls around a light flat cap, clear of all four edges.
+	var head := _lpoly([[-4.9, -2.9], [4.4, -2.9], [4.4, 0.4], [1.5, 0.4],
+			[1.5, 3.9], [-1.9, 3.9], [-1.9, 0.85], [-4.9, 0.85]])
+	_prism(head, roof, roof + 2.85, CUBE_BRICK, CUBE_WHITE.darkened(0.15), M_STONE, M_STONE)
+	for u: float in [-4.1, -1.3, 2.9]:
+		_lbox(u, -4.7, 0.56, 0.7, roof, roof + 0.72, CUBE_ROOF.lightened(0.26))
+	_lbox(0.2, -1.25, 0.62, 0.7, roof + 2.85, roof + 3.24, CUBE_ROOF.lightened(0.35))
 	_collide(ring)
 
 
-## Whether a face of the Cube House (normal n in its local frame, at `plane`) runs straight: every
-## corner on that side of the outline lies within 0.6 m of the plane.
-func _cube_face_straight(ring: PackedVector2Array, n: Vector2, plane: float) -> bool:
-	var near := 0
-	for q in ring:
-		var l := _local(q)
-		var d := l.dot(n) - plane * (n.x + n.y)
-		if absf(d) < 0.6:
-			near += 1
-		elif l.dot(n) > 0.0 and absf(d) < 2.5:
-			return false
-	return near >= 2
-
-
-## Hortus (Topiel 12, Powiśle; 2009-2011 by the Naj studio, on the plot of a sweet factory): a
-## model instead of plain blocks. A closed block round a garden (its trees are the scanned
-## ones). The mapped outline, an L along Topiel and Zajęcza, is the office: six floors to 20.8 m
-## (OSM) of big glass panes in a white frame (S_GRID) over a recessed, dark-glazed ground floor
-## on slim piers along the streets. The flats along Drewniana (the unnamed 20.8 m outline at
-## HORTUS_FLATS_AT) are styled as a pre-war tenement: warm plaster, a cornice, a mansard floor.
-## Spec docs/landmarks/specs/hortus.md; colours and pier rhythm estimated (photo check).
-const HORTUS_GLASS := Color("#5c6f72")
-const HORTUS_ROOF := Color("#8a8d90")
-const HORTUS_PLASTER := Color("#dcc6a3")
-const HORTUS_MANSARD := Color("#5f6367")
-const HORTUS_TOP := 20.8
+## Hortus: the L-shaped offices and the Drewniana flats around the planted court.
+const HORTUS_GLASS := Color("#506470")
+const HORTUS_STONE := Color("#dedad1")
+const HORTUS_ROOF := Color("#aaa193")
+const HORTUS_COPING := Color("#5c6165")
+const HORTUS_DECK := Color("#868e93")
+const HORTUS_PLASTER := Color("#e5ddd0")
+const HORTUS_OFFICE_TOP := 24.6
+const HORTUS_FLATS_TOP := 25.3
 const HORTUS_LOBBY := 4.5
 const HORTUS_RECESS := 1.4
 const HORTUS_PIER := 7.5
-const HORTUS_CORNICE := 17.9
 const HORTUS_FLATS_AT := Vector2(110.0, -580.0)
 
 
@@ -538,62 +545,110 @@ func _build_hortus(site: Dictionary) -> void:
 	if ring.size() < 3:
 		return
 	var hull: PackedVector2Array = site["hull"]
-	_o = Vector2.ZERO
-	_a = Vector2(1, 0)
-	_b = Vector2(0, 1)
+	var flats: PackedVector2Array = site["flats"]
 	_g = _ground_under(ring)
 	var g := _g
-	# the ground floor pulled in under the offices, dark glass (lit warm at night)
 	for q: PackedVector2Array in Geometry2D.offset_polygon(ring, -HORTUS_RECESS, Geometry2D.JOIN_MITER):
 		if q.size() >= 3 and absf(_area(q)) > 30.0:
-			_prism(q, g - 1.5, g + HORTUS_LOBBY, HORTUS_GLASS.darkened(0.2), HORTUS_ROOF, skin_use(S_DARK, Use.LOBBY), M_STONE)
-	# the five office floors over it, glass in a white frame, a plain parapet band on top
-	_prism(ring, g + HORTUS_LOBBY, g + HORTUS_TOP, HORTUS_GLASS, HORTUS_ROOF, skin_use(S_GRID, Use.OFFICE), M_STONE)
-	_prism(ring, g + HORTUS_TOP, g + HORTUS_TOP + 0.6, Color("#e6e4de"), HORTUS_ROOF, M_STONE, M_STONE)
-	# slim piers under the overhang on the street sides (the edges that face out of the block)
+			_prism(q, g - 1.5, g + HORTUS_LOBBY, HORTUS_GLASS.darkened(0.2), Color.TRANSPARENT,
+					skin_use(S_DARK, Use.LOBBY), M_STONE)
+	var office_sills := [g + 5.75, g + 9.5, g + 13.25, g + 17.0]
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		var length := a.distance_to(b)
-		if length < HORTUS_PIER:
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		var middle := (a + b) * 0.5
+		var court := Geometry2D.is_point_in_polygon(middle + out * 3.0, hull)
+		_mode = M_STONE
+		_wall(a, b, g + HORTUS_LOBBY, g + 21.15, out, HORTUS_STONE)
+		_mode = M_STONE if court else skin_use(S_FINS, Use.OFFICE)
+		_wall(a, b, g + 21.15, g + HORTUS_OFFICE_TOP - 0.36, out, HORTUS_STONE if court else HORTUS_GLASS)
+		_mode = M_STONE
+		_wall(a, b, g + HORTUS_OFFICE_TOP - 0.36, g + HORTUS_OFFICE_TOP, out, HORTUS_COPING)
+		if width < 3.0 or (flats.size() >= 3 and Geometry2D.is_point_in_polygon(middle + out, flats)):
 			continue
-		var n := _out(ring, a, b)
-		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + n * 3.0, hull):
-			continue  # a courtyard side
-		var d := (b - a) / length
-		var count := int(length / HORTUS_PIER)
-		var step := length / float(count)
-		for k in range(1, count):
-			var p := a + d * (step * k) - n * (HORTUS_RECESS * 0.5)
-			_prism(PackedVector2Array([p + (d + n) * 0.25, p + (d - n) * 0.25, p - (d + n) * 0.25, p - (d - n) * 0.25]),
-					g - 0.5, g + HORTUS_LOBBY, Color("#e6e4de"), Color(0, 0, 0, 0), M_STONE, M_STONE)
+		# Stone bays dominate. The tall glass breaks are on the two long street elevations.
+		var curtain := not court and width > 45.0
+		if curtain:
+			_kbox(width * 0.40, width * 0.61, -0.07, 0.13, g + HORTUS_LOBBY, g + 20.95,
+					HORTUS_GLASS, skin_use(S_GRID, Use.OFFICE))
+		var bays := maxi(1, roundi(width / 2.8))
+		var axes: Array = []
+		for bay in bays:
+			var u := width * (float(bay) + 0.5) / float(bays)
+			if not curtain or u + 0.9 < width * 0.40 or u - 0.9 > width * 0.61:
+				axes.append(u)
+		kit_panes(axes, office_sills, 1.45, 1.95, HORTUS_GLASS.darkened(0.2), 0.07)
+		if court:
+			kit_panes(axes, [g + 21.75], 1.45, 1.9, HORTUS_GLASS, 0.07)
+		elif width >= HORTUS_PIER:
+			var count := floori(width / HORTUS_PIER)
+			for k in range(1, count):
+				_lbox(width * float(k) / float(count), -HORTUS_RECESS * 0.5, 0.25, 0.25,
+						g - 0.5, g + HORTUS_LOBBY, HORTUS_STONE)
+	# A dark walkway along the edge, the beige gravel a step higher inside it.
+	_cap(ring, g + HORTUS_OFFICE_TOP, HORTUS_COPING.lightened(0.12))
+	for q: PackedVector2Array in Geometry2D.offset_polygon(ring, -1.7, Geometry2D.JOIN_MITER):
+		if q.size() >= 3 and absf(_area(q)) > 30.0:
+			_prism(q, g + HORTUS_OFFICE_TOP, g + HORTUS_OFFICE_TOP + 0.4, HORTUS_STONE, HORTUS_ROOF, M_STONE, M_STONE)
 	_collide(ring)
-	# the flats on Drewniana, a pre-war tenement in looks: plaster, a cornice, a mansard floor
-	var flats: PackedVector2Array = site["flats"]
 	if flats.size() >= 3:
-		_prism(flats, g - 1.5, g + HORTUS_CORNICE, HORTUS_PLASTER, HORTUS_ROOF, M_MONUMENT, M_STONE)
-		var ledge := Geometry2D.offset_polygon(flats, 0.35, Geometry2D.JOIN_MITER)
-		if not ledge.is_empty():
-			_prism(ledge[0], g + HORTUS_CORNICE, g + HORTUS_CORNICE + 0.55, HORTUS_PLASTER.lightened(0.12), HORTUS_ROOF, M_STONE, M_STONE)
-		for q: PackedVector2Array in Geometry2D.offset_polygon(_simplify(flats, 1.0), -1.2, Geometry2D.JOIN_MITER):
-			if q.size() >= 3 and absf(_area(q)) > 30.0:
-				_prism(q, g + HORTUS_CORNICE + 0.55, g + HORTUS_TOP, HORTUS_MANSARD, HORTUS_ROOF, M_STONE, M_STONE)
+		# Drewniana has a flat gravel roof and pale walls up to the coping.
+		_prism(flats, g - 1.5, g + HORTUS_FLATS_TOP - 0.38, HORTUS_PLASTER, Color.TRANSPARENT,
+				skin_use(S_PUNCHED, Use.FLAT), M_STONE)
+		_prism(flats, g + HORTUS_FLATS_TOP - 0.38, g + HORTUS_FLATS_TOP,
+				HORTUS_COPING, HORTUS_ROOF.lightened(0.06), M_STONE, M_STONE)
+		for i in flats.size():
+			var a := flats[i]
+			var b := flats[(i + 1) % flats.size()]
+			var middle := (a + b) * 0.5
+			var out := _out(flats, a, b)
+			if out.dot((Vector2(112, -548) - middle).normalized()) < 0.65 or a.distance_to(b) < 7.0:
+				continue
+			var width := kit_front_out(a, b, out)
+			kit_face(-0.07)
+			var stacks := 2 if width > 17.0 else 1
+			for k in stacks:
+				var u := width * (float(k) + 0.5) / float(stacks)
+				for y: float in [g + 5.9, g + 8.85, g + 11.8, g + 14.75, g + 17.7, g + 20.65]:
+					kit_balcony_run(u - 2.05, u + 2.05, y, Rail.SOLID,
+							HORTUS_PLASTER.darkened(0.35), HORTUS_PLASTER, 1.16)
 		_collide(flats)
+	# Grey service decks between the gravel fields: the Topiel corner, the Zajęcza end, the cross wing.
+	_a = Vector2(0.894, -0.448).normalized()
+	_b = Vector2(-_a.y, _a.x)
+	for unit: Vector4 in [Vector4(66.0, -558.0, 8.0, 6.0), Vector4(86.5, -526.0, 4.6, 8.5),
+			Vector4(118.0, -584.0, 5.0, 4.6)]:
+		_o = Vector2(unit.x, unit.y)
+		var on_flats := flats.size() >= 3 and Geometry2D.is_point_in_polygon(_o, flats)
+		var y := g + (HORTUS_FLATS_TOP if on_flats else HORTUS_OFFICE_TOP + 0.4)
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(_rect(0, 0, unit.z, unit.w), flats if on_flats else ring):
+			_prism(q, y, y + 0.22, HORTUS_COPING, HORTUS_DECK, M_STONE, M_STONE)
+	# Raised plant zones at the Topiel corner, the cross wing and the Drewniana roof.
+	for unit: Vector4 in [Vector4(64, -555, 4.4, 2.65), Vector4(86.5, -520, 2.5, 7.0),
+			Vector4(116.0, -515.5, 10.2, 1.6), Vector4(103.5, -558.0, 1.6, 1.0),
+			Vector4(101, -581, 3.0, 2.15), Vector4(128.5, -591.5, 3.05, 3.1),
+			Vector4(136, -573.7, 2.05, 4.25)]:
+		_o = Vector2(unit.x, unit.y)
+		var on_flats := flats.size() >= 3 and Geometry2D.is_point_in_polygon(_o, flats)
+		var deck := flats if on_flats else ring
+		if not Geometry2D.is_point_in_polygon(_o, deck):
+			continue
+		var y := g + (HORTUS_FLATS_TOP if on_flats else HORTUS_OFFICE_TOP)
+		_lbox(0, 0, unit.z, unit.w, y, y + 0.66, HORTUS_COPING, M_STONE)
+		_lbox(-unit.z * 0.23, 0, unit.z * 0.7, unit.w * 0.73, y + 0.66, y + 1.64,
+				HORTUS_COPING.lightened(0.15), M_STONE, HORTUS_STONE)
 
 
-## Moderna Powiśle (Zajęcza 1A; shown as "Modernka", a parody of the developer's name): a model
-## instead of a plain block. The developer joined a restored pre-war tenement to a new glass
-## wing. The mapped outline (14.2 m, OSM) is split 13.9 m back from its long front on Zajęcza
-## (where the outline's notch says the street block ends): the front is the tenement (cream
-## plaster, tall windows between piers, a cornice), the back the new wing (glass in white floor
-## bands, S_RIBBON) under a set-back penthouse floor in dark glass to 17.4 m (the listing's
-## two-level penthouses). Spec docs/landmarks/specs/moderna.md; which part is old is a guess.
-const MODERNA_PLASTER := Color("#e2d5ba")
+## Moderna: the restored half of the Zajęcza front and the taller frame built around it.
+const MODERNA_PLASTER := Color("#dcd4c6")
+const MODERNA_FRAME := Color("#b6b5ae")
 const MODERNA_GLASS := Color("#4c5966")
-const MODERNA_ROOF := Color("#8b8e90")
-const MODERNA_BODY := 14.2
-const MODERNA_PENT := 17.4
-const MODERNA_FRONT := 13.9
+const MODERNA_ROOF := Color("#686b6e")
+const MODERNA_OLD := 13.6
+const MODERNA_BODY := 17.8
+const MODERNA_PENT := 21.2
 
 
 func _find_moderna() -> void:
@@ -608,36 +663,61 @@ func _build_moderna(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["ring"]
 	if ring.size() < 3:
 		return
-	# the front: the longest edge (on Zajęcza); +v runs into the block
 	var front := 0
 	for i in ring.size():
 		if ring[(i + 1) % ring.size()].distance_to(ring[i]) > ring[(front + 1) % ring.size()].distance_to(ring[front]):
 			front = i
 	var p0 := ring[front]
 	var p1 := ring[(front + 1) % ring.size()]
+	if p0.x > p1.x:
+		var southwest := p1
+		p1 = p0
+		p0 = southwest
 	_o = p0
 	_a = (p1 - p0).normalized()
-	_b = -_out(ring, p0, p1)
+	_b = _out(ring, p0, p1)
+	kit_face(0.0)
 	_g = _ground_under(ring)
 	var g := _g
-	var band := PackedVector2Array([_o - _a * 100.0 - _b * 5.0, _o + _a * 100.0 - _b * 5.0,
-			_o + _a * 100.0 + _b * MODERNA_FRONT, _o - _a * 100.0 + _b * MODERNA_FRONT])
-	# the tenement at the front, its cornice a little proud of the wall
-	for q: PackedVector2Array in Geometry2D.intersect_polygons(ring, band):
-		if q.size() < 3 or absf(_area(q)) < 20.0:
+	var width := p0.distance_to(p1)
+	var join := width * 0.49
+	# The pre-war face is the northeast half along Zajęcza. Both halves sit on the same shop floor.
+	_mode = skin_use(S_DARK, Use.LOBBY)
+	_wall(p0, p1, g - 1.5, g + 3.8, _b, MODERNA_GLASS)
+	_mode = M_STONE
+	_wall(p0, _w(join, 0), g + 3.8, g + MODERNA_BODY, _b, MODERNA_FRAME)
+	_wall(_w(join, 0), p1, g + 3.8, g + MODERNA_OLD, _b, MODERNA_PLASTER)
+	kit_ledge(join, width - 0.12, g + MODERNA_OLD - 0.27, 0.27, MODERNA_PLASTER.lightened(0.08), 0.23)
+	var old_axes: Array = []
+	for k in 5:
+		old_axes.append(lerpf(join, width, (float(k) + 0.5) / 5.0))
+	kit_panes(old_axes, [g + 4.55, g + 7.55, g + 10.55], 1.25, 1.95, MODERNA_GLASS, 0.07)
+	_mode = skin_use(S_RIBBON, Use.FLAT)
+	_wall(_w(join, 0), p1, g + MODERNA_OLD, g + MODERNA_BODY, _b, MODERNA_GLASS)
+	for j in 4:
+		var y := g + 4.0 + float(j) * 3.1
+		kit_panes([join * 0.18, join * 0.5, join * 0.82], [y + 0.08], join * 0.255, 2.55, MODERNA_GLASS, 0.07)
+		kit_face(-0.07)
+		kit_balcony_run(0.5, join - 0.3, y, Rail.GLASS, MODERNA_GLASS.lightened(0.19), MODERNA_FRAME, 0.9)
+		kit_face(0.0)
+	for i in ring.size():
+		if i == front:
 			continue
-		_prism(q, g - 1.5, g + MODERNA_BODY - 0.6, MODERNA_PLASTER, MODERNA_ROOF, M_MONUMENT, M_STONE)
-		var ledge := Geometry2D.offset_polygon(q, 0.3, Geometry2D.JOIN_MITER)
-		if not ledge.is_empty():
-			_prism(ledge[0], g + MODERNA_BODY - 0.6, g + MODERNA_BODY, MODERNA_PLASTER.lightened(0.1), MODERNA_ROOF, M_STONE, M_STONE)
-	# the new wing behind, and its penthouse floor pulled in 1.5 m
-	for q: PackedVector2Array in Geometry2D.clip_polygons(ring, band):
-		if q.size() < 3 or absf(_area(q)) < 20.0 or Geometry2D.is_polygon_clockwise(q):
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		_mode = M_STONE if out.dot(Vector2(-0.87, 0.5)) > 0.8 else skin_use(S_PUNCHED, Use.FLAT)
+		_wall(a, b, g - 1.5, g + MODERNA_BODY, out, MODERNA_FRAME)
+	_mode = M_STONE
+	_cap(ring, g + MODERNA_BODY, MODERNA_ROOF.lightened(0.10))
+	# The street elevation constrains the upper storeys. The older aerial leaves the rear roof unresolved.
+	var upper_band := _rect(width * 0.5, -7.6, width * 0.5 + 2.0, 7.18)
+	for q: PackedVector2Array in Geometry2D.intersect_polygons(ring, upper_band):
+		if absf(_area(q)) < 20.0:
 			continue
-		_prism(q, g - 1.5, g + MODERNA_BODY, MODERNA_GLASS, MODERNA_ROOF, M_SKIN + float(S_RIBBON) / 16.0, M_STONE)
-		for t: PackedVector2Array in Geometry2D.offset_polygon(q, -1.5, Geometry2D.JOIN_MITER):
-			if t.size() >= 3 and absf(_area(t)) > 20.0:
-				_prism(t, g + MODERNA_BODY, g + MODERNA_PENT, MODERNA_GLASS.darkened(0.2), MODERNA_ROOF, M_SKIN + float(S_DARK) / 16.0, M_STONE)
+		_prism(q, g + MODERNA_BODY, g + MODERNA_PENT - 0.35, MODERNA_GLASS, Color.TRANSPARENT,
+				skin_use(S_RIBBON, Use.FLAT), M_STONE)
+		_prism(q, g + MODERNA_PENT - 0.35, g + MODERNA_PENT, MODERNA_FRAME, MODERNA_ROOF, M_STONE, M_STONE)
 	_collide(ring)
 
 

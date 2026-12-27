@@ -109,7 +109,7 @@ func _opening_skip_takeoff(bad: Array[String]) -> void:
 	guide.wallet = game.wallet
 	guide.hud = hud
 	guide.setup(false)
-	var opening := Main.TajnyKlient.new()
+	var opening: Node = load("res://scripts/tajny_klient.gd").new()
 	opening.active = true
 	guide.link_tajny(opening)
 	var stories := Main.StoryQuests.new()

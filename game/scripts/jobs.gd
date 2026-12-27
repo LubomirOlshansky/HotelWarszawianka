@@ -1041,6 +1041,8 @@ func _free() -> bool:
 		return false
 	if others_busy.is_valid() and idle() and bool(others_busy.call()):
 		return false  # story_quests.gd: a questline (boat race, rave...) is on
+	if idle() and bool(road_held.call()):
+		return false  # on the way to a start the player asked for (a rival's ring)
 	if rides != null and rides.busy():
 		return false  # loop 2d-1: one activity at a time
 	if trend != null and trend.busy():
@@ -1091,7 +1093,8 @@ func _run_tick(dt: float) -> void:
 func _look_for_work() -> void:
 	_welcome()
 	var free := _free()
-	_show_places(free)
+	var held := _reserved_stand()
+	_show_places(free, held != _shown_for)
 	if not free:
 		if next_stand >= 0 and not _card_only:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
@@ -1108,7 +1111,7 @@ func _look_for_work() -> void:
 	var slow: bool = speed < PULL_IN_SPEED
 	for i in _stands.size():
 		var s := _stands[i]
-		if not bool(s["open"]) or (first_only and i != pinned):
+		if not bool(s["open"]) or (first_only and i != pinned) or (held >= 0 and i != held):
 			continue
 		var d := _flat(p, s["ring"])
 		_ring_size(i)
@@ -1118,7 +1121,7 @@ func _look_for_work() -> void:
 			starts.rest(Vector2(s["ring"].x, s["ring"].z))
 			_begin_kebab(i, _orders)
 			return
-	if first_only:
+	if first_only or held >= 0:
 		return
 	for st in _stations:
 		var d := _flat(p, st["ring"])
@@ -1129,6 +1132,17 @@ func _look_for_work() -> void:
 			_station = st
 			_begin_sloik(_orders)
 			return
+
+
+## The stand a taken GŁODNO order waits at (-1: none). Until it is picked up no other stand or station glows or takes
+## the car (F 2026-12-27: what is taken comes first).
+func _reserved_stand() -> int:
+	var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
+	var i := int(pin.get("stand", -1)) if pin.get("order", false) else -1
+	return i if stand_open(i) else -1
+
+
+var _shown_for := -1
 
 
 ## PR 4: the notebook's places not found yet (their map points), for the pick's bonus and the
@@ -1213,11 +1227,13 @@ func _show_places(on: bool, again := false) -> void:
 	if on == _places_shown and not again:
 		return
 	_places_shown = on
+	_shown_for = _reserved_stand()
 	var held: Variant = _stands[pinned] if pinned >= 0 and pinned < _stands.size() else null
-	for s in _stands:
-		(s["marker"] as Node3D).visible = on and bool(s["open"]) and not (first_hold and s == held)
+	for i in _stands.size():
+		var s := _stands[i]
+		(s["marker"] as Node3D).visible = on and bool(s["open"]) and not (first_hold and s == held) and _shown_for in [-1, i]
 	for st in _stations:
-		(st["marker"] as Node3D).visible = on
+		(st["marker"] as Node3D).visible = on and _shown_for < 0
 	# The places' marks on the minimap and the full map (map_markers.gd, TD-13: "jobs" owns these;
 	# the round-up's pins during its run are its own).
 	var marks: Array[Dictionary] = []
@@ -1288,9 +1304,8 @@ func _cool_places_near_car() -> void:
 	var p := car.global_position
 	# A drop at the counter must wait for a fresh approach, just like NOT NOW.
 	# A live GŁODNO reservation at a different counter still promises immediate pickup.
-	var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
-	var i := int(pin.get("stand", -1)) if pin.get("order", false) else -1
-	var reserved: Dictionary = _stands[i] if stand_open(i) else {}
+	var i := _reserved_stand()
+	var reserved: Dictionary = _stands[i] if i >= 0 else {}
 	var own: Dictionary = {}
 	if job == Job.KEBAB and _order.has("stand") and int(_order["stand"]) < _stands.size():
 		own = _stands[int(_order["stand"])]

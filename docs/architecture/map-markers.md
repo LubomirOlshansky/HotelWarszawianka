@@ -26,6 +26,7 @@ should grow into. Design background: docs/design/quest-map.md and docs/design/ma
 | --- | --- | --- |
 | Free drive | everything above, the main star glowing | default |
 | Something runs (job, ride, race, rescue, tour, questline) | **quest focus**: street jobs, garage, "?" and questline badges hide; the main star stays without glow; only the active target is loud | the message director's `hud.quest_on` (main.gd: `_quest_running()`, any activity of the kit but the rescue line's cards, a Łuber ride, a trend job) → `stories.focus`, `hud.quest_focus` (`_story_tick`, every 0.25 s) |
+| On the way to something taken (a GŁODNO order, a rival waiting in the ring) | quest focus as for a run; the stands' rings go dark (an order's own stand stays lit) | the director's `automatic_offers_held` (`awaited`: an activity's `awaits_player`) → `hud.quest_on`; `jobs.gd` `_free`, `_reserved_stand` |
 | Flying | car quests' markers hide, heli quests always show once taken; questline badges hide | `quest_lines.gd` `shows`, `StoryQuests.marks(defs, focus or flying)` |
 | Hours and days | a questline outside its hours is dimmed in WĄTKI and its friend says when to come | each def's `hours`, `days` in `story_quests.gd` |
 | Night | minimap night palette; night-only jobs (Leżak depots, courier race) appear | `hud.gd` `_night`, each job's own hours |

@@ -42,7 +42,15 @@ func _find_stadium() -> void:
 	# The Arka's cut (F's photos, 2026-11-21): OSM's slivers of "building" along its cheek walls, the
 	# headwall's strip and the flights' outlines stood as boxes in the cut; the site draws them.
 	var arka_zone := PackedVector2Array([Vector2(1636.6, -728.1), Vector2(1665.1, -679.9), Vector2(1638.9, -664.4), Vector2(1610.3, -712.5)])
-	_add_site("stadium", [zone, arka_zone])
+	# OpenStreetMap's metre-high parapets of the four sunken courts (a `steps` part from 5 to 6 m over a
+	# podium the map draws flat) lay across the promenade as dark bars: the site takes their place.
+	var zones: Array[PackedVector2Array] = [zone, arka_zone]
+	for b: Dictionary in data["buildings"]:
+		if str(b.get("kind", "")) == "steps" and absf(float(b["h"]) - 6.0) < 0.1 and absf(float(b["mh"]) - 5.0) < 0.1:
+			var bar := _pts(b["p"])
+			if bar[0].distance_to(centre) < 200.0:
+				zones.append(Geometry2D.convex_hull(bar))
+	_add_site("stadium", zones)
 	sites[-1]["inner"] = inner
 	sites[-1]["outer"] = outer
 	sites[-1]["centre"] = centre
@@ -111,29 +119,48 @@ static func _median3(a: float, b: float, c: float) -> float:
 ## The bowl in the old stadium's embankment (spec docs/landmarks/specs/stadium.md): a woven
 ## skin leaning out like a basket from the embankment's crest to the roof's edge, red below
 ## and white above like the flag, 72 masts leaning with it and spiking above the roof, a
-## raised white rim and a membrane roof ringing the open middle, two tiers of red seats round
+## quilted membrane ringing the open middle, two tiers of red seats round
 ## a striped pitch, and the needle with the folded roof hanging over the centre on its cables.
 ## The outline at every angle comes from the mapped masts; heights from the mapped parts
 ## (roof rim 44-46.2 m, mast tips 60 m, upper tier 19-38.5 m, hub 37-43 m, folded roof
 ## 55-63 m, needle 30-100 m, over the street round it).
 ## The promenade's inner and outer edges, in inner-mast radii (the concourse glass is at 0.935).
 const PROM_FROM := 0.955
-## F's night photos (2026-11-21): the spikes' tip lamps and the rim's line of light (pale by day).
 ## The roof's opening, half sizes along and across the pitch (the polycarbonate band's inner edge in
 ## the 3D Tiles top view, 2026-11-28), and the band's width.
 const STADIUM_OPEN := Vector2(62.0, 46.0)
 const STADIUM_BAND := 5.0
 const STADIUM_TIP := Color(0.96, 0.97, 1.0)
-const STADIUM_RIM_LIGHT := Color(0.84, 0.87, 0.92)
+## The halo round a mast tip: a third of the tip's own light. At full strength the 72 halos ran
+## together into a string of beads over the bowl (F, 2026-12-26); the night photos show small points.
+const STADIUM_TIP_HALO := Color(0.30, 0.32, 0.36)
+## Night-only gold lines on the stairs and the promenade's edge (F's drone photo), hidden by day.
+const STADIUM_GOLD := Color("#b5641f")
+const M_GOLD_LINE := M_LAMP + 0.125
+## Floodlit seats and grass: plain by day, lit in their own colour at night.
+const M_BOWL_LIT := M_MEMBRANE + 0.5
+## The roof and pale concrete from the open ortho and h092. The red gate heads,
+## blue lettering, grey compression struts and dark glazing are clearest in 3.jpg.
+const STADIUM_CLOTH := Color("#eef3fa")
+const STADIUM_GLAZE := Color("#46525c")
+const STADIUM_GATE := Color("#e7343a")
+const STADIUM_SIGN := Color("#233960")
+const STADIUM_PROP := Color("#a7afb9")
+const STADIUM_GLASS := Color("#293644")
+const STADIUM_WIRE := Color("#697481")
+## The frozen Adreno shader measures a cell in these UV units. Both shaders see
+## two cells per surveyed bay and ten rows regardless of local terrain height.
+const STADIUM_BAY_U := 2.0 * 3.2
+const STADIUM_HEIGHT_V := 10.0 * 1.6
 const STADIUM_LAMP := Color("#fff1cf")
 ## The stairs' light lines (pale sand by day, warm at night), on the mapped stairs within STAIR_REACH m of the centre.
-const STADIUM_STAIR := Color("#e0701a")
+const STADIUM_STAIR := Color("#c5bfb2")
 const STAIR_REACH := 270.0
 ## The stairs' light lines: one per step (F's drone photo, 2026-11-21).
 const STAIR_STEP := 0.6
 ## The handrail light: its height over the treads and its bright warm white (F's night photo).
 const STAIR_RAIL := 0.95
-const STADIUM_RAIL := Color("#f2822a")
+const STADIUM_RAIL := Color("#ded6c4")
 ## The lines ride over the stone treads (map_builder rounds the ground up to whole risers of
 ## 0.16 m): at ground level they were hidden under the treads in checkered bits.
 const STAIR_LIFT := 0.19
@@ -145,28 +172,30 @@ const PORTAL_W := 9.0
 const PORTAL_MIN_RUN := 10.0
 const PORTAL_CONCRETE := Color("#b9b6ae")
 const PORTAL_GLOW := Color("#ffd89a")
-## The Arka (F's photos, 2026-11-21): the road tunnel under the stadium's east plaza, between its
-## two stair blocks (OSM service road 2156). The mouth's centre, the way out (east), the front
+## The Arka (F's photos, 2026-11-21): the entrance under the stadium's east plaza, between its
+## two stair blocks (service road 2082). The mouth's centre, the way out (east), the front
 ## wall's half width and top, the opening's half width and the springing of its arch.
 const ARKA_AT := Vector2(1650.0, -703.5)
 const ARKA_OUT := Vector2(0.86, -0.51)
 const ARKA_HALF := 9.0
 const ARKA_TOP := 10.5
-const ARKA_OPEN := 5.0
+const ARKA_OPEN := 6.5
 const ARKA_RIM := 0.9
 const ARKA_DEPTH := 1.5
 ## Where the headwall stands: this far back along the cut from ARKA_AT (the terrain rises there).
 const ARKA_BACK := 25.5
-const ARKA_SPRING := 4.0
-const ARKA_RISE := 3.5
+const ARKA_SPRING := 3.3
+const ARKA_RISE := 2.7
 const ARKA_GRANITE := Color("#6e655a")
 const ARKA_WHITE := Color("#e9e6df")
 const PROM_TO := 1.04
+## The promenade's kerb is solid where it is higher than this over the ground (m).
+const PROM_STEP := 0.35
 
 
 func _build_stadium(site: Dictionary) -> void:
-	var inner: Array = site["inner"]
-	var outer: Array = site["outer"]
+	var inner: Array[Vector2] = site["inner"]
+	var outer: Array[Vector2] = site["outer"]
 	var c: Vector2 = site["centre"]
 	var n := inner.size()
 	var street := INF
@@ -176,8 +205,7 @@ func _build_stadium(site: Dictionary) -> void:
 	_g = street
 	var pitch: float = map.terrain_height(c.x, c.y)
 	var roof_y := street + 44.0
-	var rim_y := street + 46.2
-	var skin_top := street + 41.0
+	var skin_top := roof_y - 0.45
 	# The pitch's long axis: the masts' principal axis (the outline is an oval round it).
 	var sxx := 0.0
 	var sxy := 0.0
@@ -210,7 +238,6 @@ func _build_stadium(site: Dictionary) -> void:
 	var base := PackedVector2Array()   # the skin's foot, on the crest
 	var mid := PackedVector2Array()    # the basket's belly
 	var top := PackedVector2Array()    # the skin's top, under the roof edge
-	var edge := PackedVector2Array()   # the roof's outer edge
 	var inset := PackedVector2Array()  # the rim's inner foot, where the membrane starts
 	var foot := PackedFloat32Array()
 	for k in n:
@@ -222,40 +249,19 @@ func _build_stadium(site: Dictionary) -> void:
 		# so the basket leans a little less than the masts (it was 0.25 / 0.62: they hid in it).
 		mid.append(vi + (vo - vi) * 0.13)
 		top.append(vi + (vo - vi) * 0.52)
-		edge.append(vo + (vo - c).normalized() * 1.5)
-		inset.append(vo - (vo - c).normalized() * 1.5)
-		foot.append(map.terrain_height(vi.x, vi.y) - 1.0)
+		inset.append(vi.lerp(vo, 0.64))
+		foot.append(map.terrain_height(vi.x, vi.y) + 6.0)
 	# The opening (3D Tiles top view, 2026-11-28): the polycarbonate band's inner edge lies 62 m
 	# along and 46 m across from the centre, not 70 x 54 (the band's outer edge plus 3 m).
 	var hole: PackedVector2Array = oblong.call(STADIUM_OPEN.x, STADIUM_OPEN.y, 4.0)
-	# The concourse: a dark glass curtain wall set back behind the masts' feet, from the
-	# crest to 7.5 m (the Mac photo check, 2026-11-01); the skin starts over it.
-	_mode = M_GLASS
-	var glass := PackedVector2Array()
-	for k in n:
-		glass.append(c + ((inner[k] as Vector2) - c) * 0.935)
-	var grun := 0.0
-	for k in n:
-		var k1 := (k + 1) % n
-		var gl := glass[k].distance_to(glass[k1])
-		var go := (glass[k] + glass[k1]) * 0.5 - c
-		var y0 := minf(foot[k], foot[k1]) - 0.5
-		var y1 := maxf(foot[k], foot[k1]) + 7.5
-		_quad(Vector3(glass[k].x, y0, glass[k].y), Vector3(glass[k1].x, y0, glass[k1].y),
-				Vector3(glass[k1].x, y1, glass[k1].y), Vector3(glass[k].x, y1, glass[k].y),
-				Vector3(go.x, 0.0, go.y).normalized(), Color("#2b3440"),
-				Vector2(grun, y0 - street), Vector2(grun + gl, y0 - street), Vector2(grun + gl, y1 - street),
-				Vector2(grun, y1 - street), y1 - street)
-		grun += gl
-	for k in n:
-		foot[k] += 7.0
-	# The skin: two bands, its panels continuous all the way round (the shader turns them
-	# from red to silver with the height).
+	## Count panels in the two bands together. The bottom follows the original crest,
+	## so a cut in the bank never clips a row or introduces a seam between bays.
 	_mode = M_WEAVE
-	var run := 0.0
 	for k in n:
 		var k1 := (k + 1) % n
-		var len0 := base[k].distance_to(base[k1])
+		var u := STADIUM_BAY_U * k
+		var u1 := STADIUM_BAY_U * (k + 1)
+		var split := 0.45 * STADIUM_HEIGHT_V
 		var out := (base[k] + base[k1]) * 0.5 - c
 		var nrm := Vector3(out.x, 0.0, out.y).normalized()
 		var ym := lerpf(foot[k], skin_top, 0.45)
@@ -266,11 +272,11 @@ func _build_stadium(site: Dictionary) -> void:
 		var m1 := Vector3(mid[k1].x, ym1, mid[k1].y)
 		var t0 := Vector3(top[k].x, skin_top, top[k].y)
 		var t1 := Vector3(top[k1].x, skin_top, top[k1].y)
-		_quad(p0, p1, m1, m0, nrm, Color.WHITE, Vector2(run, foot[k] - street), Vector2(run + len0, foot[k1] - street),
-				Vector2(run + len0, ym1 - street), Vector2(run, ym - street), skin_top - street)
-		_quad(m0, m1, t1, t0, (nrm + Vector3(0, -0.25, 0)).normalized(), Color.WHITE, Vector2(run, ym - street),
-				Vector2(run + len0, ym1 - street), Vector2(run + len0, skin_top - street), Vector2(run, skin_top - street), skin_top - street)
-		run += len0
+		_quad(p0, p1, m1, m0, nrm, Color.WHITE, Vector2(u, 0), Vector2(u1, 0),
+				Vector2(u1, split), Vector2(u, split), STADIUM_HEIGHT_V)
+		_quad(m0, m1, t1, t0, (nrm + Vector3(0, -0.25, 0)).normalized(), Color.WHITE,
+				Vector2(u, split), Vector2(u1, split), Vector2(u1, STADIUM_HEIGHT_V),
+				Vector2(u, STADIUM_HEIGHT_V), STADIUM_HEIGHT_V)
 	_collide(base)
 	# The promenade at the masts' feet on the old embankment's crest, from the concourse's
 	# glass out to the mapped plaza (its lawns and stairs down the bank start there), in two
@@ -301,22 +307,77 @@ func _build_stadium(site: Dictionary) -> void:
 		var ko := (a1 + b1) * 0.5 - c
 		_quad(Vector3(a1.x, ka, a1.y), Vector3(b1.x, kb, b1.y), Vector3(b1.x, deck[k1], b1.y), Vector3(a1.x, deck[k], a1.y),
 				Vector3(ko.x, 0.0, ko.y).normalized(), Color("#a9a59b"))
+		# The kerb stops a car wherever it stands higher than a step (rule R2).
+		if maxf(deck[k] - ka, deck[k1] - kb) > PROM_STEP + 0.3:
+			map._solid(&"landmark", [Vector3(a1.x, ka, a1.y), Vector3(b1.x, kb, b1.y), Vector3(b1.x, deck[k1], b1.y),
+					Vector3(a1.x, ka, a1.y), Vector3(b1.x, deck[k1], b1.y), Vector3(a1.x, deck[k], a1.y)], _r2)
+	## Centre the three-bay sign and its stair on the Arka, independent of the
+	## starting index in the survey. The second entrance is half a turn away.
+	var arka_bay := 0
+	var best := -INF
+	for k in n:
+		var alignment := (dirs[k] + dirs[(k + 1) % n]).normalized().dot(ARKA_OUT)
+		if alignment > best:
+			best = alignment
+			arka_bay = k
+	## The lower gallery behind the steel: warm light at the gates, dark glass between
+	## them, so the red and white basket floats over a dark gap as it does at night.
+	var glass: PackedVector2Array = scaled.call(0.935)
+	kit_night("glass_lantern")
+	for k in n:
+		var k1 := (k + 1) % n
+		var bay := posmod(k - arka_bay, n / 2)
+		var span := kit_front_out(glass[k], glass[k1], dirs[k])
+		kit_flat(0.0)  # Profile: glass_lantern
+		var low := minf(foot[k], foot[k1]) - 7.5
+		var high := maxf(foot[k], foot[k1]) + 0.5
+		var gate_y := (deck[k] + deck[k1]) * 0.5 + 2.85
+		# The arcade is dark in the night photos; only the gates are lit.
+		_kquad(0.0, span, low, gate_y, 0.0, STADIUM_GLASS, M_PAVILION + (0.75 if bay % 4 == 1 else 0.96875))
+		_kquad(0.0, span, gate_y, high, 0.0, STADIUM_GLASS, M_PAVILION + 0.96875)
+		var vi: Vector2 = inner[k]
+		_beam(Vector3(vi.x, deck[k] - 0.25, vi.y), Vector3(base[k].x, foot[k], base[k].y),
+				0.68, STADIUM_PROP)
+		_collide_span(_circle(vi, 0.7, 4), deck[k] - 0.3, deck[k] + 1.3)
+		if bay % 4 == 1:
+			kit_canopy(span * 0.5, gate_y, span * 0.41, 2.35, STADIUM_GATE, STADIUM_GLASS, true)
+		## The cross flights are visible through the open arcade on the two signed
+		## fronts and at the southern gate. Their upper ends enter the basket.
+		if bay in [0, 4, 8, n / 2 - 4] or k == (arka_bay + 13) % n:
+			var bottom := _w(span + 0.5, 3.85)
+			var landing := _w(-0.5, 3.85)
+			var y0 := minf(deck[k], deck[k1]) - 0.12
+			var y1 := y0 + 6.1
+			kit_stair_flight(bottom, landing, y0, y1, 2.4, 34, PORTAL_CONCRETE)
+			var low_end := PackedVector2Array([_w(span + 0.5, 2.5), _w(span - 2.0, 2.5), _w(span - 2.0, 5.2), _w(span + 0.5, 5.2)])
+			_collide_span(low_end, y0 - 0.3, y0 + 1.3)
+			for depth: float in [2.65, 5.05]:
+				var start := _w(span + 0.5, depth)
+				var end := _w(-0.5, depth)
+				_beam(Vector3(start.x, y0 - 0.08, start.y), Vector3(end.x, y1 - 0.08, end.y),
+						0.46, STADIUM_PROP)
+	_mode = M_STONE
 	# F's night photos (2026-11-21): lamp posts round the promenade's outer edge, one every
 	# other mast, and lines of warm light across the mapped stairs down the embankment.
 	for k in range(0, n, 2):
 		var lp: Vector2 = c + ((inner[k] as Vector2) - c) * (PROM_TO - 0.008)
 		_prism(_circle(lp, 0.12, 4), deck[k], deck[k] + 4.6, Color("#3a3c40"), Color("#3a3c40"), M_STONE, M_STONE)
 		_prism(_circle(lp, 0.32, 4), deck[k] + 4.6, deck[k] + 5.0, STADIUM_LAMP, STADIUM_LAMP, M_LAMP, M_LAMP)
-	# F's drone photo: a warm line of light along the promenade's outer edge, at the facade's foot.
-	_mode = M_LAMP
+	## Pale stone in h092, washed warm in the drone view, including after each portal.
+	_mode = M_STONE_LIT
 	for k in n:
 		var k1 := (k + 1) % n
 		var ea: Vector2 = c + ((inner[k] as Vector2) - c) * PROM_TO
 		var eb: Vector2 = c + ((inner[k1] as Vector2) - c) * PROM_TO
 		var ia: Vector2 = c + ((inner[k] as Vector2) - c) * (PROM_TO - 0.006)
 		var ib: Vector2 = c + ((inner[k1] as Vector2) - c) * (PROM_TO - 0.006)
+		_quad(Vector3(ia.x, deck[k] + 0.025, ia.y), Vector3(ib.x, deck[k1] + 0.025, ib.y),
+				Vector3(eb.x, deck[k1] + 0.025, eb.y), Vector3(ea.x, deck[k] + 0.025, ea.y), Vector3.UP, STADIUM_STAIR)
+		# No higher than this: on the low kerbs 4 cm more is bumper height (check_colliders --through).
+		_mode = M_GOLD_LINE
 		_quad(Vector3(ia.x, deck[k] + 0.05, ia.y), Vector3(ib.x, deck[k1] + 0.05, ib.y),
-				Vector3(eb.x, deck[k1] + 0.05, eb.y), Vector3(ea.x, deck[k] + 0.05, ea.y), Vector3.UP, STADIUM_STAIR)
+				Vector3(eb.x, deck[k1] + 0.05, eb.y), Vector3(ea.x, deck[k] + 0.05, ea.y), Vector3.UP, STADIUM_GOLD)
+		_mode = M_STONE_LIT
 	for st: Dictionary in data.get("steps", []):
 		var sp: Array = st["p"]
 		var w := float(st.get("w", 0.0))
@@ -327,13 +388,22 @@ func _build_stadium(site: Dictionary) -> void:
 		if (s0 + s1).distance_to(c * 2.0) > STAIR_REACH * 2.0:
 			continue
 		var run_len := s0.distance_to(s1)
-		var e := (s1 - s0) / maxf(run_len, 0.01)
+		## The paired courts have short mapped links (1.9–2.6 m). They
+		## cross the paving and do not carry the bank flights' lit rails.
+		if run_len < 3.0:
+			continue
+		var e := (s1 - s0) / run_len
 		var side := Vector2(-e.y, e.x)
 		var half := side * w * 0.47
 		# F's drone photo (2026-11-21): every step's nosing glows, so a flight reads as a
 		# block of gold lines from the air; a lit strip runs down both of its edges.
 		var t := 0.3
+		var gold := false
 		while t < run_len - 0.2:
+			# Every other nosing is a gold line that only shows at night; the pale ones stay by day.
+			_mode = M_GOLD_LINE if gold else M_STONE_LIT
+			var tone := STADIUM_GOLD if gold else STADIUM_STAIR
+			gold = not gold
 			var m0 := s0 + e * t
 			var m1 := m0 + e * 0.2
 			var y0: float = _stair_top(m0, side * w * 0.5) + STAIR_LIFT
@@ -345,11 +415,12 @@ func _build_stadium(site: Dictionary) -> void:
 					var g0: Vector2 = gap * sg
 					var g1: Vector2 = half * sg
 					_quad(Vector3(m0.x + g0.x, y0, m0.y + g0.y), Vector3(m0.x + g1.x, y0, m0.y + g1.y),
-							Vector3(m1.x + g1.x, y1, m1.y + g1.y), Vector3(m1.x + g0.x, y1, m1.y + g0.y), Vector3.UP, STADIUM_STAIR)
+							Vector3(m1.x + g1.x, y1, m1.y + g1.y), Vector3(m1.x + g0.x, y1, m1.y + g0.y), Vector3.UP, tone)
 			else:
 				_quad(Vector3(m0.x - half.x, y0, m0.y - half.y), Vector3(m0.x + half.x, y0, m0.y + half.y),
-						Vector3(m1.x + half.x, y1, m1.y + half.y), Vector3(m1.x - half.x, y1, m1.y - half.y), Vector3.UP, STADIUM_STAIR)
+						Vector3(m1.x + half.x, y1, m1.y + half.y), Vector3(m1.x - half.x, y1, m1.y - half.y), Vector3.UP, tone)
 			t += STAIR_STEP
+		_mode = M_STONE_LIT
 		for sgn in [-1.0, 1.0]:
 			var o0: Vector2 = side * (w * 0.5 - 0.15) * sgn
 			var o1: Vector2 = side * (w * 0.5 - 0.5) * sgn
@@ -368,55 +439,89 @@ func _build_stadium(site: Dictionary) -> void:
 				_quad(Vector3(q0.x + o1.x, h0, q0.y + o1.y), Vector3(q1.x + o1.x, h1, q1.y + o1.y),
 						Vector3(q1.x + o1.x, h1 + STAIR_RAIL, q1.y + o1.y), Vector3(q0.x + o1.x, h0 + STAIR_RAIL, q0.y + o1.y),
 						Vector3(-side.x * sgn, 0.0, -side.y * sgn), STADIUM_RAIL)
+				# The gold runs on the treads just inside the rail: at rail height it would be one more
+				# drawn thing a car drives through (check_colliders --through).
+				_mode = M_GOLD_LINE
+				var o2: Vector2 = side * (w * 0.5 - 0.85) * sgn
+				_quad(Vector3(q0.x + o1.x, h0 + 0.04, q0.y + o1.y), Vector3(q0.x + o2.x, h0 + 0.04, q0.y + o2.y),
+						Vector3(q1.x + o2.x, h1 + 0.04, q1.y + o2.y), Vector3(q1.x + o1.x, h1 + 0.04, q1.y + o1.y), Vector3.UP, STADIUM_GOLD)
+				_mode = M_STONE_LIT
 				k = k2
 		if w >= PORTAL_STAIR_W and run_len >= PORTAL_MIN_RUN:
 			_stadium_portal(s0, s1, w)
-			_mode = M_LAMP
+			_mode = M_STONE_LIT
 	_mode = M_STONE
 	_stadium_arka()
 
-	# The roof: the raised rim (its outer face over the skin, its inner face sloping to the
-	# membrane), its soffit back to the skin's top, then the membrane down to the open middle
-	# in panels.
-	for k in n:
-		var k1 := (k + 1) % n
-		var o := (edge[k] + edge[k1]) * 0.5 - c
-		var on := Vector3(o.x, 0, o.y).normalized()
-		_quad(Vector3(edge[k].x, roof_y - 1.6, edge[k].y), Vector3(edge[k1].x, roof_y - 1.6, edge[k1].y),
-				Vector3(edge[k1].x, rim_y, edge[k1].y), Vector3(edge[k].x, rim_y, edge[k].y), on, Color("#dcdee2"))
-		_quad(Vector3(edge[k].x, rim_y, edge[k].y), Vector3(edge[k1].x, rim_y, edge[k1].y),
-				Vector3(inset[k1].x, roof_y, inset[k1].y), Vector3(inset[k].x, roof_y, inset[k].y),
-				(Vector3.UP * 1.5 - on * 2.2).normalized(), Color("#c9ccd1"))
-		_quad(Vector3(edge[k].x, roof_y - 1.6, edge[k].y), Vector3(edge[k1].x, roof_y - 1.6, edge[k1].y),
-				Vector3(top[k1].x, skin_top, top[k1].y), Vector3(top[k].x, skin_top, top[k].y), Vector3.DOWN, Color("#9da1a8"))
-		# F's night photos (2026-11-21): a line of light along the rim's foot, its own grey by day.
-		var e0 := edge[k] + (edge[k] - c).normalized() * 0.05
-		var e1 := edge[k1] + (edge[k1] - c).normalized() * 0.05
-		_mode = M_LAMP
-		_quad(Vector3(e0.x, roof_y - 1.6, e0.y), Vector3(e1.x, roof_y - 1.6, e1.y),
-				Vector3(e1.x, roof_y - 1.0, e1.y), Vector3(e0.x, roof_y - 1.0, e0.y), on, STADIUM_RIM_LIGHT)
-		_mode = M_STONE
-	_mode = M_MEMBRANE
+	## The orthophoto shows eight concentric rows. Each bay shares its two
+	## straight valley edges with its neighbours, right up to the open throat.
 	var hole_y := roof_y - 3.5
+	var valleys := PackedVector3Array()
+	var tips := PackedVector3Array()
+	for k in n:
+		var vo: Vector2 = outer[k]
+		valleys.append(Vector3(inset[k].x, roof_y, inset[k].y))
+		tips.append(Vector3(vo.x, street + 60.0, vo.y))
 	for k in n:
 		var k1 := (k + 1) % n
-		var p0 := Vector3(inset[k].x, roof_y, inset[k].y)
-		var p1 := Vector3(inset[k1].x, roof_y, inset[k1].y)
-		var p2 := Vector3(hole[k1].x, hole_y, hole[k1].y)
-		var p3 := Vector3(hole[k].x, hole_y, hole[k].y)
-		# The last STADIUM_BAND m before the opening are dark grey polycarbonate (the Mac photo
-		# check; its width and tone from the 3D Tiles top view, 2026-11-28).
-		var g0 := p3 + (p0 - p3) * (STADIUM_BAND / p0.distance_to(p3))
-		var g1 := p2 + (p1 - p2) * (STADIUM_BAND / p1.distance_to(p2))
-		var nr := (p1 - p0).cross(p3 - p0).normalized()
-		if nr.y < 0.0:
-			nr = -nr
-		_quad(p0, p1, g1, g0, nr, Color("#f4f4f1") if k % 2 == 0 else Color("#eaebe8"))
-		_quad(g0, g1, p2, p3, nr, Color("#46525c") if k % 2 == 0 else Color("#4e5a64"))
+		var a := valleys[k]
+		var b := valleys[k1]
+		var ia := Vector3(hole[k].x, hole_y, hole[k].y)
+		var ib := Vector3(hole[k1].x, hole_y, hole[k1].y)
+		var peak := kit_tensile_bay(a, b, ia, ib, 8, STADIUM_BAND, STADIUM_CLOTH, STADIUM_GLAZE)
+		## A shallow scalloped soffit closes the skin. The railing shows sky
+		## and membrane between its posts instead of an opaque grey fascia.
+		var sa := Vector3(top[k].x, skin_top, top[k].y)
+		var sb := Vector3(top[k1].x, skin_top, top[k1].y)
+		var uv := Vector2(-1, -1)
+		var apron: Array[Vector3] = [a, sa, sb, b]
+		for j in 3:
+			var normal := (apron[j] - peak).cross(apron[j + 1] - peak).normalized()
+			_tri(peak, apron[j], apron[j + 1], normal if normal.y < 0 else -normal, STADIUM_PROP, uv, uv, uv, -1.0)
+		var span := kit_front_out(top[k], top[k1], dirs[k])
+		kit_railing(0, span, skin_top, roof_y + 1.85, STADIUM_WIRE, span / 3.0, 0.11, true)
+		## The prop bears on the cable valley, inboard of the through column.
+		## The ties in 3.jpg cross between neighbouring heads and rim nodes.
+		var vi: Vector2 = inner[k]
+		var tip := tips[k]
+		_beam(Vector3(vi.x, deck[k] - 0.3, vi.y), tip, 0.46, Color("#e4e6ea"))
+		_beam(a.move_toward(ia, 7.8), tip, 1.22, STADIUM_PROP, true, M_STONE, false, 0.26)
+		var facing := Vector3(dirs[k].x, 0.46, dirs[k].y)
+		kit_stay(tip, tips[k1], facing, 0.11, STADIUM_WIRE)
+		kit_stay(tip, b, facing, 0.13, STADIUM_WIRE)
+		kit_stay(tips[k1], a, facing, 0.13, STADIUM_WIRE)
+		var lamp := tip + Vector3.UP * 0.24
+		kit_aviation([lamp], 0.68, STADIUM_TIP)
+		aviation_colours[lamp] = STADIUM_TIP_HALO
+	## Two narrow carriers span four masts. Place the letters on the outward
+	## side of the curve so the intermediate columns never cut through a glyph.
+	for index: int in [arka_bay, (arka_bay + n / 2) % n]:
+		var left := posmod(index - 1, n)
+		var right := (index + 2) % n
+		var span := kit_front_out(outer[left], outer[right], dirs[index])
+		var y := street + 49.0
+		var h := 4.2
+		var word := "NARODOWY"
+		var centres := kit_rhythm(0, span, [1, 1, 1, 1, 1, 1, 1, 1])
+		for level: float in [y + 0.16, y + h - 0.16]:
+			var start := _w(0, 0.35)
+			var end := _w(span, 0.35)
+			_beam(Vector3(start.x, level, start.y), Vector3(end.x, level, end.y), 0.18, STADIUM_PROP)
+			for j: int in [left, right]:
+				var vi: Vector2 = inner[j]
+				var anchor := Vector3(vi.x, deck[j] - 0.3, vi.y)
+				var mount := anchor.lerp(tips[j], (level - anchor.y) / (tips[j].y - anchor.y))
+				var point := start if start.distance_squared_to(vi) < end.distance_squared_to(vi) else end
+				_beam(mount, Vector3(point.x, level, point.y), 0.15, STADIUM_PROP)
+		for j in word.length():
+			kit_face(0.44)
+			kit_letters(word[j], centres[j], y, h, STADIUM_SIGN, M_STONE, true)
+			kit_face(0.50)
+			kit_letters(word[j], centres[j], y, h, STADIUM_TIP, M_NIGHT_LAMP, true)
 	# The bowl, from the pitch out: advertising boards, the lower tier of red seats, a grey
 	# gangway, the dark glass of the boxes, then the upper tier up under the roof. Every
-	# sixth wedge is a lighter aisle.
-	_mode = M_STONE
+	# second seam has a narrow concrete aisle.
+	_mode = M_BOWL_LIT  # the stands and the pitch are floodlit after dusk
 	var seat := Color("#c42a31")
 	var bowl := [
 		[oblong.call(61.0, 42.0, 8.0), pitch + 0.4, Color("#2d3138")],
@@ -445,8 +550,15 @@ func _build_stadium(site: Dictionary) -> void:
 					nr = -nr
 			elif nr.y < 0.0:
 				nr = -nr
-			var aisle := k % 6 == 0 and col == seat
-			_quad(p0, p1, p2, p3, nr, col.lightened(0.25) if aisle else col)
+			## Split the tier itself, measuring the same width on both edges.
+			## A whole light wedge used to widen to several metres at the back.
+			if k % 2 == 0 and col == seat:
+				var front := p0.move_toward(p1, 1.2)
+				var back := p3.move_toward(p2, 1.2)
+				_quad(p0, front, back, p3, nr, PORTAL_CONCRETE)
+				p0 = front
+				p3 = back
+			_quad(p0, p1, p2, p3, nr, col)
 	# The pitch: grass out to the boards, mown in stripes across it, and its white lines.
 	var rim0: PackedVector2Array = bowl[0][0]
 	_cap(rim0, pitch + 0.4, Color("#4f8a3a"))
@@ -478,45 +590,47 @@ func _build_stadium(site: Dictionary) -> void:
 		# Neighbouring arcs overlap at their joints: every other one 3 cm higher.
 		flat.call(at.call(cos(a0) * 9.15, sin(a0) * 9.15), at.call(cos(a1) * 9.15, sin(a1) * 9.15), 0.6,
 				y_box + (k % 2) * 0.03, line)
-	# The masts: from the foot of the skin, leaning out with it, spiking over the roof.
-	for k in n:
-		var vi: Vector2 = inner[k]
-		var vo: Vector2 = outer[k]
-		var a := Vector3(vi.x, foot[k], vi.y)
-		var b := Vector3(vo.x, street + 60.0, vo.y)
-		_beam(a, b, 0.55, Color("#e4e6ea"))
-		# The spike over the rim, thicker: the stadium's silhouette from the street.
-		var s0 := a.lerp(b, (rim_y - 1.0 - a.y) / (b.y - a.y))
-		_beam(s0, b + (b - a).normalized() * 0.4, 1.0, Color("#f2f3f5"))
-		# F's night photos (2026-11-21): a white lamp on every spike's tip.
-		var tip := b + (b - a).normalized() * 0.4
-		_prism(_circle(Vector2(tip.x, tip.z), 0.6, 4), tip.y - 0.2, tip.y + 0.9, STADIUM_TIP, STADIUM_TIP, M_LAMP, M_LAMP)
-	# The needle (mapped 30-100 m): a white spindle through a dark hub ring where the cables
-	# meet (37-43 m, 15.6 m across), the folded roof stored in a white drum above it (55-63 m,
-	# 21 m across), and a red light on its tip; a cable from the hub to every third mast's
-	# angle on the roof's inner edge.
+	_mode = M_STONE
+	## The stored roof gathers into the spindle above the suspended hub.
 	var steel := Color("#f1f1ee")
-	var ring10 := func(radius: float) -> PackedVector2Array:
+	var spindle := func(radius: float) -> PackedVector2Array:
 		var ring := PackedVector2Array()
-		for k in 10:
-			ring.append(c + Vector2.from_angle(TAU * k / 10.0) * radius)
+		for k in 12:
+			ring.append(c + Vector2.from_angle(TAU * k / 12.0) * radius)
 		return ring
-	_frustum(ring10.call(0.6), street + 30.0, ring10.call(1.0), street + 37.0, steel)
-	_prism(ring10.call(7.8), street + 37.0, street + 43.0, Color("#2c2d31"), Color("#3a3b40"), M_STONE, M_STONE)
-	_frustum(ring10.call(1.0), street + 43.0, ring10.call(1.2), street + 51.5, steel)
-	_frustum(ring10.call(1.2), street + 51.5, ring10.call(10.5), street + 55.0, steel)
-	_frustum(ring10.call(10.5), street + 55.0, ring10.call(10.5), street + 61.0, Color("#e6e7e4"))
-	_frustum(ring10.call(10.5), street + 61.0, ring10.call(1.6), street + 63.5, steel, steel)
-	_frustum(ring10.call(1.0), street + 63.5, ring10.call(0.3), street + 99.0, steel)
-	_prism(ring10.call(0.45), street + 99.0, street + 100.5, Color("#ff3b30"), Color("#ff6a5c"), M_LAMP, M_LAMP)
+	_frustum(spindle.call(0.6), street + 30.0, spindle.call(1.0), street + 37.0, steel)
+	_prism(_circle(c, 7.8, 10), street + 37.0, street + 43.0, Color("#2c2d31"), Color("#3a3b40"), M_STONE, M_STONE)
+	_frustum(spindle.call(1.0), street + 43.0, spindle.call(1.2), street + 51.5, steel)
+	## Alternate pleat crests and recesses. Pull the folds in at the neck,
+	## then spread them under the shallow round cap visible in the ortho.
+	var pleats: Array[PackedVector2Array] = []
+	## At each join put the odd vertices halfway along a shaft edge to seal
+	## the 24-point fabric against the twelve sides of the spindle.
+	var chord := cos(PI / 12.0)
+	for profile: Vector2 in [Vector2(1.2, 1.2 * chord), Vector2(4.4, 3.2), Vector2(8.6, 6.1),
+			Vector2(10.5, 8.8), Vector2(10.5, 10.5), Vector2(1.05, 1.05 * chord)]:
+		var ring := PackedVector2Array()
+		for j in 24:
+			ring.append(c + Vector2.from_angle(TAU * j / 24.0) * profile[j % 2])
+		pleats.append(ring)
+	var levels: Array[float] = [51.5, 53.2, 56.7, 60.4, 61.5, 63.5]
+	for j in levels.size() - 1:
+		_frustum(pleats[j], street + levels[j], pleats[j + 1], street + levels[j + 1], STADIUM_CLOTH)
+	var red := Color("#be2535")
+	for j in 5:
+		_frustum(spindle.call(1.05 - 0.15 * j), street + 63.5 + j * 7.1,
+				spindle.call(0.90 - 0.15 * j), street + 63.5 + (j + 1) * 7.1, red if j % 2 == 0 else steel)
+	kit_bicolour_flag(Vector3(c.x, street + 98.9, c.y), Vector2(7.5, 2.8), 4.5, steel, red)
+	_prism(_circle(c, 0.45, 10), street + 99.0, street + 100.5, Color("#ff3b30"), Color("#ff6a5c"), M_LAMP, M_LAMP)
+	## In the open ortho a radial runs out to each seam. Start at the hub
+	## wall so the ribbons do not overlap in the middle of the pitch.
 	var hub := Vector3(c.x, street + 40.0, c.y)
 	var keep_id := _id
 	_id = 0
-	for k in range(0, n, 3):
-		var h: Vector2 = hole[k]
-		# A few cm of height apart at the hub, so neighbours' flat tops don't z-fight there.
-		var lift := Vector3(0.0, (k / 3 % 5) * 0.03, 0.0)
-		_beam(hub + lift, Vector3(h.x, hole_y, h.y), 0.18, Color("#c8cbd0"), false)
+	# The cables catch the floodlight too: unlit they broke up into dark dots over the bright pitch.
+	for k in n:
+		var anchor := Vector3(hole[k].x, hole_y, hole[k].y)
+		kit_stay(hub.move_toward(anchor, 7.3), anchor, Vector3.UP, 0.16, STADIUM_WIRE, M_BOWL_LIT)
 	_id = keep_id
 
 
@@ -1734,22 +1848,21 @@ func _stadium_portal(s0: Vector2, s1: Vector2, w: float) -> void:
 	var head: float = maxf(map.ground_height(s1.x, s1.y), foot + 3.6)
 	var poly := PackedVector2Array([s0 - side - e * 0.4, s0 + side - e * 0.4, s1 + side, s1 - side])
 	_prism(poly, foot - 0.4, head + 0.25, PORTAL_CONCRETE, PORTAL_CONCRETE.darkened(0.08), M_STONE, M_STONE)
-	# The opening on the block's front, inset from its edges, glowing warm at night (dark glass by day it reads as a doorway).
+	## Keep the doorway dimmer than the warm header over the glass.
 	var f := s0 - e * 0.46
 	var o := side * 0.78
 	var top := foot + minf(head - foot - 0.7, 4.2)
+	var span := kit_front_out(f - o, f + o, -e)
+	_kquad(0.0, span, foot, top, 0.0, STADIUM_GLASS, M_PAVILION)
 	_mode = M_LAMP
-	_quad(Vector3(f.x - o.x, foot, f.y - o.y), Vector3(f.x + o.x, foot, f.y + o.y),
-			Vector3(f.x + o.x, top, f.y + o.y), Vector3(f.x - o.x, top, f.y - o.y), Vector3(-e.x, 0.0, -e.y), PORTAL_GLOW)
-	# A lit line under the block's head beam, as in the photo.
 	_quad(Vector3(f.x - side.x, top + 0.35, f.y - side.y), Vector3(f.x + side.x, top + 0.35, f.y + side.y),
 			Vector3(f.x + side.x, top + 0.5, f.y + side.y), Vector3(f.x - side.x, top + 0.5, f.y - side.y), Vector3(-e.x, 0.0, -e.y), PORTAL_GLOW)
 	_mode = M_STONE
 
 
 ## The Arka (F's photos, 2026-11-21): the stadium's east pedestrian entrance, a granite headwall at the
-## foot of the embankment, at the end of the sunken service road (OSM 2156) that runs down the cut,
-## with a tall white-rimmed arch and lit glass doors, the stair flights running up on both sides.
+## foot of the embankment, at the end of the sunken service road that runs down the cut,
+## with a shallow white-rimmed arch and lit glass doors, the stair flights running up on both sides.
 ## The wall closes the cut: its top is level with the terrace the flights climb to.
 func _stadium_arka() -> void:
 	var e := ARKA_OUT.normalized()
@@ -1792,9 +1905,8 @@ func _stadium_arka() -> void:
 		var o0: Vector2 = out_arch[i]
 		var o1: Vector2 = out_arch[i + 1]
 		_quad(at.call(o0.x, o0.y, 0.0), at.call(o1.x, o1.y, 0.0), at.call(o1.x, ARKA_TOP, 0.0), at.call(o0.x, ARKA_TOP, 0.0), n3, ARKA_GRANITE)
-	# The white rim, proud of the wall, with its legs down to the ground; it glows at night so it reads
-	# from the wide frame.
-	_mode = M_LAMP
+	## The night front shows a light stone arch in shadow around bright glass.
+	_mode = M_STONE
 	for i in segs:
 		var i0: Vector2 = arch[i]
 		var i1: Vector2 = arch[i + 1]
@@ -1805,40 +1917,28 @@ func _stadium_arka() -> void:
 		var u1: float = sg * (ARKA_OPEN + ARKA_RIM)
 		_quad(at.call(minf(u0, u1), 0.0, -0.2), at.call(maxf(u0, u1), 0.0, -0.2), at.call(maxf(u0, u1), ARKA_SPRING, -0.2),
 				at.call(minf(u0, u1), ARKA_SPRING, -0.2), n3, ARKA_WHITE)
-	# The doors: a lit glass front set back under the arch, warm at night.
-	_mode = M_LAMP
+	## Carry the same glazing grid through the spring line into the fanlight.
+	_mode = M_PAVILION
+	var rise := ARKA_SPRING + ARKA_RISE
+	var sill := Vector2(ARKA_OPEN, 0.0)
+	var left := Vector2(0, ARKA_SPRING)
+	var right := Vector2(2.0 * ARKA_OPEN, ARKA_SPRING)
 	_quad(at.call(-ARKA_OPEN, 0.0, 1.2), at.call(ARKA_OPEN, 0.0, 1.2), at.call(ARKA_OPEN, ARKA_SPRING, 1.2),
-			at.call(-ARKA_OPEN, ARKA_SPRING, 1.2), n3, PORTAL_GLOW)
+			at.call(-ARKA_OPEN, ARKA_SPRING, 1.2), n3, STADIUM_GLASS, Vector2.ZERO, Vector2(right.x, 0), right, left, rise)
 	for i in segs:
 		var j0: Vector2 = arch[i]
 		var j1: Vector2 = arch[i + 1]
-		# Two triangles, the one that would have zero area at a springing left out.
+		var uv0 := j0 + sill
+		var uv1 := j1 + sill
 		if i < segs - 1:
-			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), n3, PORTAL_GLOW,
-					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), n3, STADIUM_GLASS,
+					Vector2(uv0.x, ARKA_SPRING), Vector2(uv1.x, ARKA_SPRING), uv1, rise)
 		if i > 0:
-			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), at.call(j0.x, j0.y, 1.2), n3, PORTAL_GLOW,
-					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	# F (2026-11-21): the road to the Arka. A dark asphalt road, 8 m
-	# wide, straight, as F's aerial photo shows: it runs down the middle of the cut square into the doorway.
+			_tri(at.call(j0.x, ARKA_SPRING, 1.2), at.call(j1.x, j1.y, 1.2), at.call(j0.x, j0.y, 1.2), n3, STADIUM_GLASS,
+					Vector2(uv0.x, ARKA_SPRING), uv1, uv0, rise)
+	## Let the mapped service road and plaza meet. A second 10 m asphalt strip
+	## left two dark shoulders beside the narrower carriageway in the cut.
 	_mode = M_STONE
-	var road_len := ARKA_BACK - 1.3  # to the cut's mouth: the plaza's own road goes on from there
-	var rd0 := 0.0
-	while rd0 < road_len:
-		var rd1 := minf(rd0 + 1.5, road_len)
-		var rp := []
-		for rt: float in [rd0, rd1]:
-			var k := rt / road_len
-			var off := 0.0
-			var c0 := a + e * (1.3 + rt) + side * off
-			rp.append(c0)
-		var r0: Vector2 = rp[0]
-		var r1: Vector2 = rp[1]
-		var ry0: float = map.ground_height(r0.x, r0.y) + 0.07
-		var ry1: float = map.ground_height(r1.x, r1.y) + 0.07
-		_quad(Vector3(r0.x - side.x * 5.0, ry0, r0.y - side.y * 5.0), Vector3(r0.x + side.x * 5.0, ry0, r0.y + side.y * 5.0),
-				Vector3(r1.x + side.x * 5.0, ry1, r1.y + side.y * 5.0), Vector3(r1.x - side.x * 5.0, ry1, r1.y - side.y * 5.0), Vector3.UP, Color("#2a2c31"))
-		rd0 = rd1
 	# The cut's cheek walls and their granite parapets (map_builder SUNKEN `arka_cut`: its floor is level).
 	_no_roof = true
 	for sk: Dictionary in map._sunk:
@@ -4165,6 +4265,722 @@ func _pb_kiosk(nw: Vector2, east: Vector2, north: Vector2) -> void:
 	_collide(ring)
 	_g = keep_g
 
+
+# --- Small buildings around Stadion Narodowy (docs/landmarks/specs/nar_*.md) ----------------
+
+## The unnamed OSM parts also ride in the prebuilt site's index (bake_sectors.py SITE_AREAS).
+## Points are inside the parts, so finding them works in both builds without array indices.
+const NAR_SMALL_SITES := {
+	"nar_wybrzeze": [Vector2(1482.3, -133.0), Vector2(1465.2, -135.2), Vector2(1438.9, -172.8),
+			Vector2(1428.7, -159.3)],
+	"nar_toalety": [Vector2(1294.3, -413.2), Vector2(1273.8, -445.2)],
+	"nar_pawilon": [Vector2(1650.0, -439.9), Vector2(1667.1, -429.9)],
+	"nar_wentylatornia": [Vector2(1711.8, -458.4), Vector2(1690.6, -446.7)],
+	"nar_brama": [Vector2(1443.4, -407.1), Vector2(1288.1, -670.7)],
+}
+## Daylight colours from nar_small3, nar_small4 and nar_pav3d. Keep joinery apart from plaster.
+const NAR_PLASTER := Color("#e2ded6")
+const NAR_PINK := Color("#d3c0b6")
+const NAR_BRICK := Color("#90503f")
+const NAR_FRAME := Color("#efeee5")
+const NAR_DOOR := Color("#497795")
+const NAR_GLASS := Color("#414c54")
+const NAR_ROOF := Color("#5b5e64")
+const NAR_METAL := Color("#707578")
+const NAR_WOOD := Color("#423534")
+const NAR_DECK := Color("#ad8963")
+const NAR_CONCRETE := Color("#b9b8b1")
+
+
+## Centroid matching distinguishes the garage strips from larger podium footprints above them.
+func _find_nar_small_sites() -> void:
+	var anchors: Dictionary[Vector2i, Vector2] = {}
+	var outlines_at: Dictionary[Vector2i, PackedVector2Array] = {}
+	for points: Array in NAR_SMALL_SITES.values():
+		for p: Vector2 in points:
+			anchors[Vector2i(p.round())] = p
+	var bounds := Rect2(1250.0, -720.0, 490.0, 620.0)
+	for building: Dictionary in data["buildings"]:
+		var flat: Array = building["p"]
+		if flat.size() < 6 or not bounds.has_point(Vector2(float(flat[0]), float(flat[1]))):
+			continue
+		var ring := _pts(flat)
+		var centre := _centre(ring)
+		var cell := Vector2i(centre.round())
+		if anchors.has(cell) and centre.distance_squared_to(anchors[cell]) < 0.04:
+			outlines_at[cell] = ring
+	for key: String in NAR_SMALL_SITES:
+		var outlines: Array[PackedVector2Array] = []
+		for at: Vector2 in NAR_SMALL_SITES[key]:
+			outlines.append(outlines_at.get(Vector2i(at.round()), PackedVector2Array()))
+		# A partial map keeps its generic parts until the whole replacement can be built.
+		if outlines.any(func(ring: PackedVector2Array) -> bool: return ring.size() < 3):
+			continue
+		_add_site(key, outlines)
+		sites[-1]["quiet"] = true
+		# The steps, yards and returns reach past the suppressed outlines.
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(18.0)
+
+
+## Keep the low service hall at road grade, with the deeper exposed base toward the river.
+func _build_nar_wybrzeze(site: Dictionary) -> void:
+	var hall: PackedVector2Array = site["zone"][0]
+	kit_front(hall[8], hall[9])
+	var road_a := _o
+	var road_b: Vector2 = hall[9]
+	var road_out := -_b
+	_g = (map.terrain_height(road_a.x, road_a.y) + map.terrain_height(road_b.x, road_b.y)) * 0.5
+	_mode = M_STONE
+	var foot := _ground_under(hall) - 0.36
+	_prism(hall, foot, _g + 3.72, NAR_PLASTER, Color.TRANSPARENT)
+	_collide_span(hall, foot, _g + 4.58)
+	# The stepped north-west outline and the higher south-east roof read separately from above.
+	for zone: Vector4 in [Vector4(-0.3, 7.85, 3.99, 0.07),
+			Vector4(7.85, 35.25, 4.25, 0.0), Vector4(35.25, 50.8, 4.58, 0.16)]:
+		var clip := _lrect(Rect2(zone.x, -0.3, zone.y - zone.x, 14.0))
+		for roof: PackedVector2Array in Geometry2D.intersect_polygons(hall, clip):
+			# Roof skirts meet at the height steps. Interior end faces are omitted.
+			_cap(roof, _g + zone.z, NAR_ROOF.lightened(zone.w))
+			for i in roof.size():
+				var a := roof[i]
+				var b := roof[(i + 1) % roof.size()]
+				var u0 := _local(a).x
+				var u1 := _local(b).x
+				if absf(u0 - u1) > 0.04 or u0 < 7.8 or u0 > 35.3:
+					_wall(a, b, _g + 3.72, _g + zone.z, _out(roof, a, b), NAR_ROOF)
+	for step: Vector4 in [Vector4(7.85, 13.44, 3.99, 4.25), Vector4(35.25, 10.37, 4.25, 4.58)]:
+		_wall(_w(step.x, 0.0), _w(step.x, step.y), _g + step.z, _g + step.w, -_a, NAR_ROOF)
+	for at: Vector2 in [Vector2(18.7, 3.0), Vector2(21.8, 6.75), Vector2(25.9, 4.6),
+			Vector2(28.5, 1.6), Vector2(31.5, 6.3), Vector2(41.0, 5.9), Vector2(47.0, 2.3)]:
+		var roof_y := _g + (4.25 if at.x < 35.25 else 4.58)
+		_lbox(at.x, at.y, 0.38, 0.34, roof_y - 0.07, roof_y + 0.42, NAR_METAL)
+	var board_a := _w(1.95, 0.42)
+	var board_b := _w(1.95, 9.42)
+	var rear_door := _w(43.8, 10.38)
+	var rear_stair_foot := _w(40.3, 17.6)
+	_nar_retail_street(road_a, road_b, road_out)
+	var end_width := kit_front_out(hall[7], hall[8], -(road_b - road_a).normalized())
+	_kquad(0.02, end_width - 0.02, _g + 0.05, _g + 3.72, 0.04, NAR_BRICK)
+	kit_face(0.04)
+	kit_night("retail_podium", 4.6)
+	kit_casements(kit_rhythm(0.6, end_width - 0.65, [1, 1, 1, 1, 1]), [_g + 0.83],
+			1.86, 0.45, NAR_FRAME, NAR_GLASS, Bars.NONE, false)
+	# The cropped corner photo shows a full sill band and a raised white centre above it.
+	kit_ledge(0.04, end_width - 0.04, _g + 3.66, 0.42, NAR_PLASTER, 0.15)
+	kit_ledge(1.25, end_width - 1.64, _g + 4.08, 0.57, NAR_FRAME, 0.22)
+	var rear_width := kit_front_out(hall[0], hall[2], -road_out)
+	kit_night("retail_podium", 4.6)
+	var door_u := _local(rear_door).x
+	var rear_bays := kit_rhythm(1.0, rear_width - 1.0, [1, 1, 1, 1, 1, -0.6, 1, 1, 1, 1])
+	kit_casements(rear_bays.filter(func(u: float) -> bool: return absf(u - door_u) > 1.36),
+			[_g + 1.52], 1.32, 0.50, NAR_FRAME, NAR_GLASS, Bars.NONE, false, Color.TRANSPARENT, [], false)
+	_nar_billboard(board_a, board_b)
+	kit_front(hall[8], hall[9])
+	# The second board opens the V towards drivers who come up from the south.
+	var board_c := _w(8.2, 7.4)
+	var board_d := _w(2.6, 1.0)
+	_nar_billboard(board_c, board_d, false)
+	_nar_retail_stair(hall[0], hall[2], -road_out, rear_door, rear_stair_foot)
+	_nar_retail_yard(site["zone"][1])
+
+
+## The river-side flight rises to a narrow reddish shelter and door at the glazed end.
+func _nar_retail_stair(a: Vector2, b: Vector2, out: Vector2, door: Vector2, rear_stair_foot: Vector2) -> void:
+	kit_front_out(a, b, out)
+	var u := _local(door).x
+	var rear_stair_top := _w(u, 1.62)
+	var stair_foot: float = map.terrain_height(rear_stair_foot.x, rear_stair_foot.y)
+	var landing := maxf(_g + 0.08, stair_foot + 0.9)
+	var flank := (rear_stair_top - rear_stair_foot).normalized().orthogonal() * 0.8
+	if flank.dot(_a) < 0.0:
+		flank = -flank
+	var platform := PackedVector2Array([_w(u - 0.98, 0.025), _w(u + 0.98, 0.025),
+			rear_stair_top + flank, rear_stair_top - flank])
+	_prism(platform, landing - 0.18, landing, NAR_METAL, NAR_CONCRETE)
+	_collide_span(platform, landing - 0.18, landing)
+	for t: float in [-0.84, 0.84]:
+		var support := _square(rear_stair_top + flank * t - out * 0.18, 0.079)
+		var ground := _ground_under(support)
+		if ground < landing - 0.15:
+			_prism(support, ground - 0.16, landing - 0.16, NAR_METAL, Color.TRANSPARENT)
+			_collide_span(support, ground - 0.16, landing - 0.16)
+	kit_door(u, landing - 0.04, 1.93, 0.58, NAR_FRAME, NAR_WOOD)
+	kit_canopy(u, landing + 2.24, 1.05, 1.39, NAR_BRICK, NAR_PLASTER, true)
+	var flight := kit_stair_flight(rear_stair_foot, rear_stair_top, stair_foot, landing, 1.6,
+			ceili((landing - stair_foot) / 0.17), NAR_METAL, StairSide.CLOSED, StairSide.CLOSED,
+			0.9, NAR_METAL, stair_foot - 0.12)
+	var treads: Array = flight["treads"]
+	var direction: Vector2 = flight["dir"]
+	var intervals := mini(6, treads.size() - 1)
+	for side: float in [-0.79, 0.79]:
+		var start := rear_stair_foot + direction.orthogonal() * side
+		var last := Vector3.ZERO
+		for i in intervals + 1:
+			var tread: Array = treads[roundi(float(i) * (treads.size() - 1) / intervals)]
+			var at := start + direction * (float(tread[0]) + float(tread[1])) * 0.5
+			var top := Vector3(at.x, float(tread[2]) + 0.9, at.y)
+			_beam(top - Vector3.UP * 0.94, top, 0.044, NAR_METAL)
+			if i > 0:
+				_beam(last, top, 0.048, NAR_METAL)
+			last = top
+	_collide_span(flight["plan"], stair_foot - 0.14, stair_foot + 1.15)
+
+
+## Road height windows run in short groups, with the taller blue doors beyond the strip.
+func _nar_retail_street(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var width := kit_front_out(a, b, out)
+	# This frame runs from the south-east towards the north-west along the roadside.
+	kit_night("retail_podium", 4.6)
+	_kquad(14.0, 37.8, _g - 0.28, _g + 3.67, 0.04, NAR_PINK)
+	kit_face(0.04)
+	kit_casements(kit_rhythm(17.3, 36.7, [-1.0, 1, 1, -0.65, 1, 1, -0.65, 1, 1, 1, -1]),
+			[_g + 2.03], 1.08, 0.80, NAR_FRAME, NAR_GLASS, Bars.NONE, true)
+	kit_face(0.04)
+	kit_door(15.7, _g - 0.04, 2.8, 1.30, NAR_FRAME, NAR_DOOR)
+	kit_face(0.0)
+	kit_door(12.5, _g - 0.04, 2.65, 1.28, NAR_FRAME, NAR_DOOR.darkened(0.14))
+	kit_casements(kit_rhythm(1.6, 10.6, [1, 1, 1, 1]), [_g + 0.85], 2.0, 0.85,
+			NAR_FRAME, NAR_GLASS, Bars.MULLION, false)
+	_kquad(width - 4.15, width - 0.02, _g + 0.04, _g + 3.72, 0.04, NAR_BRICK)
+	kit_face(0.04)
+	kit_casement(width - 2.05, _g + 0.84, 1.88, 0.67, NAR_FRAME, NAR_GLASS, Bars.MULLION, false)
+	kit_face(0.0)
+	kit_casement(width - 9.25, _g + 1.50, 1.20, 1.22, NAR_FRAME, NAR_GLASS, Bars.MULLION, false)
+
+
+## The bridge approach sees a single panel above the brick corner. Its back exposes the lattice.
+func _nar_billboard(a: Vector2, b: Vector2, braced := true) -> void:
+	var width := kit_front(a, b)
+	var base := _g + 3.93
+	var bottom := _g + 5.69
+	var top := bottom + 4.0
+	var steel := NAR_FRAME.darkened(0.13)
+	var at := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	_lbox(width * 0.5, 0.0, width * 0.5, 0.065, bottom, top, NAR_METAL)
+	_kquad(0.12, width - 0.12, bottom + 0.12, top - 0.12, 0.10, Color("#292a39"))
+	for u: float in [0.27, width * 0.5, width - 0.27]:
+		_beam(at.call(u, -0.14, base), at.call(u, -0.14, top - 0.16), 0.15, steel)
+		if braced:
+			_beam(at.call(u, -3.38, base), at.call(u, -0.18, bottom + 1.05), 0.14, steel)
+	if braced:
+		_beam(at.call(0.24, -3.21, base + 0.17), at.call(width - 0.24, -3.21, base + 0.17), 0.11, steel)
+	for y: float in [base + 0.33, bottom + 0.27, top - 0.24]:
+		_beam(at.call(0.24, -0.18, y), at.call(width - 0.24, -0.18, y), 0.11, steel)
+	for u: float in [0.28, width * 0.5]:
+		var next := u + width * 0.5 - 0.27
+		_beam(at.call(u, -0.22, base + 0.36), at.call(next, -0.22, bottom + 0.27), 0.085, steel)
+		_beam(at.call(next, -0.33, base + 0.36), at.call(u, -0.33, bottom + 0.27), 0.085, steel)
+	kit_face(0.10)
+	# Two lines allow full-size characters on a 9 m panel, lit after dusk. The comma has a descender.
+	var headline := "KEBAB FM"
+	var headline_height := 7.0 * 8.30 / PixelFont.width(headline)
+	kit_letters(headline, width * 0.5, bottom + 2.12, headline_height, NAR_FRAME, M_LAMP, true)
+	kit_letters("87,3", width * 0.5, bottom + 0.36, 1.62, Color("#ffc66b"), M_LAMP)
+
+
+## The mapped canopy retains its footprint. Yard pieces use the service lane's frame with
+## positive v towards the river, which keeps both the redrawn plots and the deck off the lane.
+func _nar_retail_yard(canopy: PackedVector2Array) -> void:
+	var length := kit_front(canopy[0], canopy[1])
+	var width := _local(canopy[2]).y
+	_g = _ground_under(canopy)
+	_lbox(length * 0.5, width * 0.5, length * 0.5 + 0.12, width * 0.5 + 0.10,
+			_g + 2.47, _g + 2.64, NAR_ROOF.darkened(0.15))
+	_gable(-0.12, length + 0.12, width * 0.5, width * 0.5 + 0.10, _g + 2.64, 0.42, NAR_METAL, NAR_ROOF)
+	for u: float in [0.40, length * 0.35, length * 0.66, length - 0.40]:
+		for v: float in [0.23, width - 0.23]:
+			var support := _rect(u, v, 0.09, 0.09)
+			var ground := _ground_under(support)
+			_prism(support, ground - 0.18, _g + 2.48, NAR_METAL, Color.TRANSPARENT)
+			_collide_span(support, ground - 0.18, _g + 2.48)
+	kit_front(Vector2(1428.0, -190.0), Vector2(1470.0, -120.0))
+	var tent := _rect(30.0, -4.25, 4.20, 2.00)
+	var terrace := _rect(49.05, -4.06, 3.02, 2.60)
+	var container_at := _local(Vector2(1433.8, -159.8))
+	var container := _rect(container_at.x, container_at.y, 2.70, 0.85)
+	var deck := _rect(39.75, -4.12, 4.90, 1.88)
+	var hedge := _rect(39.50, -1.90, 4.35, 0.19)
+	var fence_from := _w(26.15, -10.0)
+	var fence_gap_a := _w(42.20, -10.0)
+	var fence_gap_b := _w(45.15, -10.0)
+	var fence_to := _w(52.10, -10.0)
+	var strings: Array[Vector2] = [_w(35.08, -2.57), _w(44.39, -2.57), _w(35.08, -5.63), _w(44.39, -5.63)]
+	_nar_yard_hut(container, 2.44, NAR_FRAME)
+	_pp_drape(terrace, NAR_CONCRETE.lightened(0.25), 0.09)
+	_nar_forecourt()
+	_nar_club_tent(tent)
+	kit_front(Vector2(1428.0, -190.0), Vector2(1470.0, -120.0))
+	var deck_y := -INF
+	for p in deck:
+		deck_y = maxf(deck_y, map.terrain_height(p.x, p.y))
+	deck_y += 0.13
+	var deck_foot := _ground_under(deck) - 0.23
+	_prism(deck, deck_foot, deck_y, NAR_DECK.darkened(0.25), NAR_DECK)
+	_collide_span(deck, deck_foot, deck_y)
+	kit_front(deck[0], deck[1])
+	# Long dark seams keep the deck legible above the small tables and canopy fabric.
+	for v: float in [0.57, 1.23, 1.89, 2.55, 3.21]:
+		_cap(_lrect(Rect2(0.06, v, _front_w - 0.12, 0.055)), deck_y + 0.033, NAR_DECK.darkened(0.19))
+	_nar_patio_table(_w(2.23, 1.88), deck_y, Color("#f1e4ce"))
+	_nar_patio_table(_w(7.40, 1.88), deck_y, Color("#e4e1d6"))
+	var hedge_y := _mean_ground(hedge)
+	var leaf := Color("#48543c")
+	_frustum(hedge, _ground_under(hedge) - 0.10, _ring_out(hedge, -0.075), hedge_y + 0.67, leaf, leaf.lightened(0.14))
+	_collide_span(hedge, _ground_under(hedge) - 0.10, hedge_y + 0.67)
+	_nar_patio_string(strings[0], strings[1], deck_y)
+	_nar_patio_string(strings[2], strings[3], deck_y)
+	_nar_forecourt_fence(fence_from, fence_gap_a)
+	_nar_forecourt_fence(fence_gap_b, fence_to)
+
+
+## The small flat-roofed container by the service lane, on its own terrain.
+func _nar_yard_hut(ring: PackedVector2Array, h: float, wall: Color) -> void:
+	var g := _mean_ground(ring)
+	var foot := _ground_under(ring) - 0.27
+	_prism(ring, foot, g + h - 0.15, wall, Color.TRANSPARENT)
+	_prism(_ring_out(ring, 0.10), g + h - 0.15, g + h, NAR_FRAME.darkened(0.05), NAR_FRAME.lightened(0.10))
+	_collide_span(ring, foot, g + h)
+	var width := kit_front_out(ring[0], ring[3], (ring[0] - ring[1]).normalized())
+	kit_door(width * 0.50, g + 0.10, 1.89, 0.61, NAR_METAL, wall.darkened(0.15))
+
+
+## The club's white marquee: low cloth walls, a shallow ridge and clear panes towards the deck.
+func _nar_club_tent(ring: PackedVector2Array) -> void:
+	var length := kit_front(ring[0], ring[1])
+	var depth := _local(ring[2]).y
+	_g = _mean_ground(ring)
+	var foot := _ground_under(ring) - 0.20
+	_prism(ring, foot, _g + 2.15, NAR_FRAME, Color.TRANSPARENT)
+	_gable(-0.10, length + 0.10, depth * 0.5, absf(depth) * 0.5 + 0.10, _g + 2.15, 0.85,
+			NAR_FRAME, NAR_FRAME.lightened(0.12))
+	_collide_span(ring, foot, _g + 2.15)
+	var g := _g
+	var middle := _centre(ring)
+	for edge: int in [0, 1, 2]:
+		var a := ring[edge]
+		var b := ring[(edge + 1) % ring.size()]
+		var width := kit_front_out(a, b, (a + b) * 0.5 - middle)
+		var bays := roundi(width / 2.1)
+		for i in bays:
+			kit_shop_pane(width * (float(i) + 0.5) / bays, g + 0.45, g + 1.85,
+					width / (2.7 * bays), NAR_FRAME, NAR_GLASS)
+
+
+## The pale car park above the club. The mapped stone wall (centrum.json `lines`) holds its edge, with
+## three small ad panels standing against it.
+func _nar_forecourt() -> void:
+	kit_front(Vector2(1465.0, -189.0), Vector2(1475.0, -177.0))   # along the kerb
+	_nar_drape_cells(PackedVector2Array([Vector2(1439.9, -191.6), Vector2(1434.1, -185.4),
+			Vector2(1451.9, -168.1), Vector2(1467.9, -150.9), Vector2(1475.7, -156.6),
+			Vector2(1481.0, -157.2), Vector2(1449.8, -195.0)]), Color("#b9b6ae"), 0.07)
+	var length := kit_front(Vector2(1451.7, -168.1), Vector2(1467.8, -150.8))
+	for i in 3:
+		var u := length * (0.18 + 0.28 * i)
+		var at := _w(u, 0.0)
+		var g: float = map.terrain_height(at.x, at.y)
+		var face: Color = [Color("#b8b9b4"), Color("#8f3f4c"), Color("#3f5f78")][i]
+		_lbox(u, 0.0, 0.07, 0.07, g - 0.15, g + 2.1, NAR_METAL)
+		_lbox(u, 0.0, 1.55, 0.09, g + 2.05, g + 3.15, face)
+
+
+## A broad tabletop and sail mark each seating group when the camera looks down on the deck.
+func _nar_patio_table(centre: Vector2, deck_y: float, fabric: Color) -> void:
+	var g: float = maxf(map.terrain_height(centre.x, centre.y), deck_y)
+	var pole := _square(centre, 0.052)
+	var table := _circle(centre, 0.68, 8)
+	_prism(pole, g - 0.10, g + 2.44, NAR_METAL, Color.TRANSPARENT)
+	_prism(table, g + 0.68, g + 0.78, NAR_DECK.darkened(0.27), NAR_DECK.lightened(0.12))
+	var cover := _circle(centre, 1.24, 8)
+	_pyramid(cover, g + 2.07, g + 2.45, fabric)
+	_collide_span(table, g + 0.56, g + 0.78)
+	_collide_span(pole, g - 0.12, g + 2.44)
+
+
+## The sagging wires ride on separate posts. The shared lamp's night-only setting hides the bulbs by day.
+func _nar_patio_string(a: Vector2, b: Vector2, deck_y: float) -> void:
+	var width := kit_front(a, b)
+	kit_face(-0.125)
+	var y0: float = maxf(map.terrain_height(a.x, a.y), deck_y)
+	var y1: float = maxf(map.terrain_height(b.x, b.y), deck_y)
+	for u: float in [0.0, width]:
+		var ground := y0 if is_zero_approx(u) else y1
+		var post := _rect(u, 0.0, 0.065, 0.065)
+		_prism(post, ground - 0.17, ground + 3.24, NAR_WOOD, NAR_WOOD)
+		_collide_span(post, ground - 0.17, ground + 3.24)
+	var previous := Vector3(a.x, y0 + 3.16, a.y)
+	for i in range(1, 11):
+		var t := float(i) / 10.0
+		var p := a.lerp(b, t)
+		var h := lerpf(y0, y1, t) + 3.16 - 0.37 * sin(PI * t)
+		var next := Vector3(p.x, h, p.y)
+		kit_stay(previous, next, Vector3.UP, 0.035, NAR_WOOD)
+		if i < 10:
+			kit_edge_line(Vector2(width * t - 0.055, h - 0.054), Vector2(width * t + 0.055, h - 0.054),
+					Color("#d5a46a"), 0.11, M_NIGHT_LAMP)
+		previous = next
+
+
+## The light timber fence separates the forecourt without closing the service lane or yard entrance.
+func _nar_forecourt_fence(a: Vector2, b: Vector2) -> void:
+	var width := kit_front(a, b)
+	var spans := ceili(width / 2.8)
+	var wood := NAR_DECK.darkened(0.12)
+	var prev := Vector3.ZERO
+	for i in spans + 1:
+		var u := width * float(i) / spans
+		var p := _w(u, 0.0)
+		var g: float = map.terrain_height(p.x, p.y)
+		var at := Vector3(p.x, g, p.y)
+		_prism(_square(p, 0.074), g - 0.15, g + 1.20, wood.darkened(0.15), wood)
+		if i > 0:
+			for h: float in [0.32, 0.88]:
+				_beam(prev + Vector3.UP * h, at + Vector3.UP * h, 0.088, wood)
+			for t: float in [0.2, 0.4, 0.6, 0.8]:
+				var tab := prev.lerp(at, t) + Vector3(_b.x, 0.0, _b.y) * 0.084
+				tab.y = map.terrain_height(tab.x, tab.z)
+				kit_stay(tab + Vector3.UP * 0.10, tab + Vector3.UP * 1.08,
+						Vector3(_b.x, 0.0, _b.y), 0.27, wood.lightened(0.12))
+			map._solid(&"landmark", [prev - Vector3.UP * 0.15, at - Vector3.UP * 0.15,
+					at + Vector3.UP * 1.20, prev - Vector3.UP * 0.15, at + Vector3.UP * 1.20,
+					prev + Vector3.UP * 1.20], _r2)
+		prev = at
+
+## The plain back faces follow the pitches and colours seen above the river path.
+func _build_nar_toalety(site: Dictionary) -> void:
+	_mode = M_STONE
+	for ring: PackedVector2Array in site["zone"]:
+		var length := kit_front(ring[1], ring[2])
+		var width := absf(_local(ring[3]).y)
+		if ring.size() > 4:
+			width = absf(_local(ring[4]).y)
+		var half := width * 0.5
+		_g = _ground_under(ring)
+		var body := _rect(length * 0.5, half, length * 0.5, half)
+		_prism(body, _g - 0.28, _g + 2.56, NAR_WOOD, Color.TRANSPARENT)
+		_collide_low(body, 2.56)
+		_lbox(length * 0.5, half, length * 0.5 + 0.23, half + 0.23,
+				_g + 2.56, _g + 2.70, NAR_ROOF.darkened(0.36))
+		_gable(-0.23, length + 0.23, half, half + 0.23, _g + 2.70, 1.38,
+				NAR_FRAME, NAR_ROOF.darkened(0.36))
+		var far_end := _w(0.0, width)
+		var near_end := _w(0.0, 0.0)
+		# Shallow joints read as timber in the road view without dressing the wooded wall.
+		var road_a := _w(length, 0.0)
+		var road_b := _w(0.0, 0.0)
+		kit_front(road_a, road_b)
+		kit_joints(0.20, length - 0.20, _g + 0.06, _g + 2.49, 0.76, 8.0, NAR_WOOD)
+		var end := kit_front(near_end, far_end)
+		_kquad(0.08, end - 0.08, _g + 0.10, _g + 2.53, 0.04, NAR_FRAME)
+
+
+## The pavilion's glass end is tall in the middle because the side roofs stop a storey below it.
+func _build_nar_pawilon(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	var annex: PackedVector2Array = site["zone"][1]
+	var length := kit_front(ring[0], ring[1])
+	var width := _local(ring[4]).y
+	_g = _mean_ground(ring)
+	_mode = M_STONE
+	var wall := NAR_PLASTER.darkened(0.05)
+	var roof := Color("#777c7d")
+	var base := _ground_under(ring) - 0.30
+	_prism(ring, base, _g + 2.95, wall, roof)
+	_collide_span(ring, base, _g + 3.0)
+	var middle := _lrect(Rect2(0.12, 4.65, length - 0.22, width - 10.15))
+	_prism(middle, _g + 2.90, _g + 5.43, wall.lightened(0.10), roof.lightened(0.10))
+	# The white plant on the low west strip and dark vents on the raised centre break the plan.
+	_lbox(16.0, width - 2.85, 2.1, 1.17, _g + 2.88, _g + 3.90, NAR_PLASTER)
+	_lbox(15.6, width - 2.60, 0.85, 0.73, _g + 3.84, _g + 4.54, NAR_FRAME)
+	_lbox(19.30, width - 2.85, 0.62, 0.91, _g + 2.90, _g + 3.45, NAR_METAL)
+	for at: Vector2 in [Vector2(9.8, 13.6), Vector2(12.2, 10.5), Vector2(13.5, 11.8), Vector2(18.5, 6.0)]:
+		_lbox(at.x, at.y, 0.25, 0.24, _g + 5.38, _g + 5.76, NAR_METAL)
+	var length_out := _a
+	var side_out := _b
+	var lower_south_a := _w(length, 4.65)
+	var lower_south_b := _w(length, width - 5.50)
+	var lower_north_a := _w(0.12, 4.65)
+	var lower_north_b := _w(0.12, width - 5.50)
+	for edge: int in [0, 2]:
+		var a := middle[edge]
+		var b := middle[edge + 1]
+		var front := kit_front_out(a, b, -side_out if edge == 0 else side_out)
+		var cols: Array[float] = []
+		for bay in 11:
+			cols.append(lerpf(1.65, front - 1.65, float(bay) / 10.0))
+		kit_casements(cols, [_g + 3.54], 0.96, 0.61, NAR_FRAME, NAR_GLASS, Bars.NONE,
+				false, Color.TRANSPARENT, [], false)
+	var north := kit_front_out(lower_north_a, lower_north_b, -length_out)
+	kit_casements(kit_rhythm(0.4, north - 0.4, [-0.45, 1, 1, 1, 1, 1, 1, -0.45]),
+			[_g + 3.54], 1.03, 0.67, NAR_FRAME, NAR_GLASS, Bars.NONE, false, Color.TRANSPARENT, [], false)
+	# The lower wall is a few centimetres ahead of the monitor at its ends.
+	kit_face(0.15)
+	kit_casements(kit_rhythm(0.4, north - 0.4, [-0.45, 1, 1, 1, 1, 1, 1, -0.45]),
+			[_g + 1.12], 1.03, 0.67, NAR_FRAME, NAR_GLASS, Bars.NONE, false, Color.TRANSPARENT, [], false)
+	var south := kit_front_out(lower_south_a, lower_south_b, length_out)
+	kit_night("public_dark", 5.43)
+	var lit: Array[Vector2i] = []
+	for bay in 10:
+		lit.append(Vector2i(bay, 0))
+	kit_curtain_grid(0.18, south - 0.18, [_g + 0.31, _g + 2.91, _g + 5.18], 10,
+			NAR_GLASS, NAR_FRAME, lit, pack_pane(0, 0.25, 0.7), 0.12, 0.16)
+	_g = _ground_under(annex)
+	_prism(annex, _g - 0.25, _g + 1.75, wall, NAR_CONCRETE.lightened(0.18))
+	_collide_low(annex, 1.75)
+
+
+## The technical plant reads as equipment on a court. Keep the empty square visible from above.
+func _build_nar_wentylatornia(site: Dictionary) -> void:
+	var main: PackedVector2Array = site["zone"][0]
+	var west: PackedVector2Array = site["zone"][1]
+	kit_front(main[0], main[1])
+	_mode = M_STONE
+	var court := _lrect(Rect2(-3.2, -2.3, 28.7, 30.8))
+	var square := _rect(8.4, 17.7, 5.15, 4.25)
+	_nar_drape_cells(court, Color("#b8b0a2"), 0.055)
+	_nar_drape_cells(square, Color("#918b83"), 0.125)
+	var south := _rect(21.0, 6.62, 2.40, 5.55)
+	_nar_plant_pad(main, _centre(main), false)
+	_nar_plant_pad(south, _centre(south), true)
+	_g = _ground_under(west)
+	_prism(west, _g - 0.30, _g + 2.30, NAR_PLASTER, NAR_PLASTER.lightened(0.16))
+	_collide_low(west, 2.30)
+	var gates: Array[PackedVector2Array] = [
+		PackedVector2Array([_w(25.5, 15.0), _w(25.5, -2.3), _w(-3.2, -2.3), _w(-3.2, 28.5), _w(7.4, 28.5)]),
+		PackedVector2Array([_w(21.0, 28.5), _w(25.5, 28.5), _w(25.5, 21.0)]),
+	]
+	for line in gates:
+		_nar_plant_fence(line)
+
+
+## Lays paving on uneven ground in cells of about 4 m along the current front's axes. One big sheet
+## cuts through the ground's humps.
+func _nar_drape_cells(ring: PackedVector2Array, colour: Color, lift: float) -> void:
+	var box := Rect2(_local(ring[0]), Vector2.ZERO)
+	for p in ring:
+		box = box.expand(_local(p))
+	var nu := ceili(box.size.x / 4.0)
+	var nv := ceili(box.size.y / 4.0)
+	var cell := box.size / Vector2(nu, nv)
+	for i in nu:
+		for k in nv:
+			var square := _lrect(Rect2(box.position + cell * Vector2(i, k), cell))
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(square, ring):
+				_pp_drape(part, colour, lift)
+
+
+## The highest ground under a rectangle in the current front's axes, sampled about every 2 m.
+func _nar_ground_top(ring: PackedVector2Array) -> float:
+	var box := Rect2(_local(ring[0]), Vector2.ZERO)
+	for p in ring:
+		box = box.expand(_local(p))
+	var top := -INF
+	var nu := ceili(box.size.x / 2.0)
+	var nv := ceili(box.size.y / 2.0)
+	for i in nu + 1:
+		for k in nv + 1:
+			var p := _w(box.position.x + box.size.x * i / nu, box.position.y + box.size.y * k / nv)
+			top = maxf(top, map.terrain_height(p.x, p.y))
+	return top
+
+
+## The two raised pads have red perimeter paving and separately seated equipment.
+func _nar_plant_pad(pad: PackedVector2Array, centre: Vector2, small: bool) -> void:
+	var red := Color("#ae756e")
+	var base := _ground_under(pad)
+	var deck := maxf(_mean_ground(pad) + 0.19, _nar_ground_top(pad) + 0.12)
+	_prism(pad, base - 0.26, deck, NAR_CONCRETE, NAR_CONCRETE.lightened(0.15))
+	if deck - base > 0.4:
+		_collide_span(pad, base - 0.35, deck)  # on the slope's low side the pad is a wall
+	_pp_drape(_ring_out(pad, 0.61), red, 0.112)
+	var c := _local(centre)
+	var units: Array[Vector4] = [Vector4(-4.0, -3.4, 1.16, 1.02), Vector4(-1.1, -3.4, 1.16, 1.02),
+		Vector4(1.8, -3.4, 1.16, 1.02), Vector4(4.7, -3.4, 1.16, 1.02),
+		Vector4(3.6, 2.5, 1.89, 1.50), Vector4(-2.6, 1.2, 1.95, 0.65)]
+	if small:
+		units = [Vector4(0.0, -3.15, 1.43, 1.26), Vector4(0.0, 0.0, 1.43, 1.26),
+				Vector4(0.0, 3.15, 1.43, 1.26)]
+	for i in units.size():
+		var unit := units[i]
+		var footprint := _rect(c.x + unit.x, c.y + unit.y, unit.z, unit.w)
+		var pos := _centre(footprint)
+		var foot: float = maxf(deck, map.terrain_height(pos.x, pos.y) + 0.12)
+		var h := 0.48 if small or i < 4 else (1.62 if i == 4 else 0.89)
+		_prism(footprint, minf(deck, foot) - 0.04, foot + h, NAR_PLASTER,
+				NAR_METAL if i == 4 else NAR_PLASTER.darkened(0.12))
+		_collide_span(footprint, minf(deck, foot) - 0.35, foot + h)
+		if not small and i >= 4:
+			_lbox(c.x + unit.x + 0.38, c.y + unit.y, 0.33, 0.38,
+					foot + h - 0.06, foot + h + 0.43, NAR_METAL.darkened(0.25))
+
+
+## Open fence: the rails run between each pair of surveyed feet and leave the driveway gap clear.
+func _nar_plant_fence(line: PackedVector2Array) -> void:
+	var rail := Color("#545e57")
+	for edge in line.size() - 1:
+		var from := line[edge]
+		var to := line[edge + 1]
+		var along := (to - from).normalized()
+		var facing := Vector3(along.y, 0.0, -along.x)
+		var spans := ceili(from.distance_to(to) / 3.7)
+		var a := from
+		var ga: float = map.terrain_height(a.x, a.y)
+		for i in spans + 1:
+			var b := from.lerp(to, float(i) / spans)
+			var gb: float = map.terrain_height(b.x, b.y)
+			var is_corner := i == 0 or i == spans
+			if i < spans or edge == line.size() - 2:
+				if is_corner:
+					_prism(_square(b, 0.059), gb - 0.18, gb + 1.92, rail, rail)
+				else:
+					kit_stay(Vector3(b.x, gb - 0.10, b.y), Vector3(b.x, gb + 1.90, b.y),
+							facing, 0.11, rail)
+			if i > 0:
+				for y: float in [0.22, 1.85]:
+					kit_stay(Vector3(a.x, ga + y, a.y), Vector3(b.x, gb + y, b.y),
+							Vector3.UP, 0.070, rail)
+				var mid := a.lerp(b, 0.5)
+				var gm: float = map.terrain_height(mid.x, mid.y)
+				kit_stay(Vector3(mid.x, gm - 0.07, mid.y), Vector3(mid.x, gm + 1.85, mid.y),
+						facing, 0.045, rail)
+				var wall := [Vector3(a.x, ga - 0.12, a.y), Vector3(b.x, gb - 0.12, b.y),
+						Vector3(b.x, gb + 1.92, b.y), Vector3(a.x, ga + 1.92, a.y)]
+				map._solid(&"landmark", [wall[0], wall[1], wall[2], wall[0], wall[2], wall[3]], _r2)
+			a = b
+			ga = gb
+
+
+## The two outer deck strips keep their mapped curves. Their closed ends return into the podium.
+func _build_nar_brama(site: Dictionary) -> void:
+	_mode = M_STONE
+	var south: PackedVector2Array = site["zone"][0]
+	var west: PackedVector2Array = site["zone"][1]
+	_nar_garage_strip(south, [5, 4, 3, 2, 1], [7, 8, 9, 10, 11],
+			Vector2(1477.0, -430.4), Vector3(5.0, 0.60, 0.94))
+	_nar_garage_strip(west, [6, 5, 4, 3, 2], [8, 9, 10, 11, 0],
+			Vector2(1338.7, -686.8), Vector3(7.0, 0.22, 0.59))
+
+
+## The strips' walls reach this far under the ground at their corners (m): it dips between two of them.
+const NAR_STRIP_FOOT := 2.5
+
+
+## The driveway edge gains a parapet over its bands, the opposite edge and the low end a plain coping.
+func _nar_garage_strip(ring: PackedVector2Array, drive: Array[int], bank: Array[int], back: Vector2,
+		mouth: Vector3) -> void:
+	_g = _ground_under(ring)
+	var prev: Array[Vector3] = []
+	# The bank bulges between two corners: both ends of a bay stand over its highest ground, or the
+	# ground comes through the deck and a car rolls over the coping.
+	var ground := PackedFloat32Array()
+	ground.resize(drive.size())
+	ground.fill(-INF)
+	for i in drive.size() - 1:
+		for q in 9:
+			var d := ring[drive[i]].lerp(ring[drive[i + 1]], q / 8.0)
+			var e := ring[bank[i]].lerp(ring[bank[i + 1]], q / 8.0)
+			for r in 5:
+				var at := d.lerp(e, r / 4.0)
+				var h: float = map.terrain_height(at.x, at.y)
+				ground[i] = maxf(ground[i], h)
+				ground[i + 1] = maxf(ground[i + 1], h)
+	for i in drive.size():
+		var a := ring[drive[i]]
+		var b := ring[bank[i]]
+		var drive_ground: float = map.terrain_height(a.x, a.y)
+		var bank_ground: float = map.terrain_height(b.x, b.y)
+		var y := maxf(ground[i] + 0.15, _g + lerpf(0.32, 4.75, float(i) / (drive.size() - 1)))
+		var now: Array[Vector3] = [Vector3(a.x, y, a.y), Vector3(b.x, y, b.y),
+				Vector3(a.x, drive_ground - NAR_STRIP_FOOT, a.y), Vector3(b.x, bank_ground - NAR_STRIP_FOOT, b.y)]
+		if not prev.is_empty():
+			var out := (prev[0] - prev[1]).slide(Vector3.UP).normalized()
+			_quad(prev[0], now[0], now[1], prev[1], Vector3.UP, NAR_ROOF)
+			_quad(prev[2], now[2], now[0], prev[0], out, NAR_CONCRETE)
+			_quad(prev[3], now[3], now[1], prev[1], -out, NAR_CONCRETE.darkened(0.12))
+			_beam(prev[0] - out * 0.14 + Vector3.UP * 0.29,
+					now[0] - out * 0.14 + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.15))
+			kit_front_out(Vector2(prev[0].x, prev[0].z), a, Vector2(out.x, out.z))
+			var top := minf(prev[0].y, now[0].y)
+			kit_bands(0.14, _front_w - 0.14, maxf(now[2].y, prev[2].y) + NAR_STRIP_FOOT - 0.32, top - 0.05, 0.58,
+					NAR_CONCRETE, true)
+			map._solid(&"landmark", [prev[2], now[2], now[0] + Vector3.UP * 0.58, prev[2],
+					now[0] + Vector3.UP * 0.58, prev[0] + Vector3.UP * 0.58], _r2)
+			# The bank stands almost level with the deck, so its coping is what keeps a car off the ramp.
+			_beam(prev[1] + out * 0.14 + Vector3.UP * 0.29,
+					now[1] + out * 0.14 + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.08))
+			map._solid(&"landmark", [prev[3], now[3], now[1] + Vector3.UP * 0.58, prev[3],
+					now[1] + Vector3.UP * 0.58, prev[1] + Vector3.UP * 0.58], _r2)
+		else:
+			_quad(now[3], now[2], now[0], now[1],
+					Vector3(now[0].z - now[1].z, 0.0, now[1].x - now[0].x).normalized(), NAR_CONCRETE)
+			_beam(now[1] + Vector3.UP * 0.29, now[0] + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.15))
+			map._solid(&"landmark", [now[3], now[2], now[0] + Vector3.UP * 0.58, now[3],
+					now[0] + Vector3.UP * 0.58, now[1] + Vector3.UP * 0.58], _r2)
+		prev = now
+	var end := Vector2(prev[0].x, prev[0].z)
+	_nar_garage_portal(end, back, ring[drive[-2]] - end, prev[0].y, mouth)
+	_quad(prev[2], prev[3], prev[1], prev[0],
+			Vector3(prev[1].z - prev[0].z, 0.0, prev[0].x - prev[1].x).normalized(), NAR_CONCRETE)
+	_beam(prev[0] + Vector3.UP * 0.29, prev[1] + Vector3.UP * 0.29, 0.57, NAR_CONCRETE.lightened(0.08))
+	map._solid(&"landmark", [prev[2], prev[3], prev[1] + Vector3.UP * 0.58, prev[2],
+			prev[1] + Vector3.UP * 0.58, prev[0] + Vector3.UP * 0.58], _r2)
+
+
+## The deck covers a short return. Set the face forward over the low portion of the mapped apron,
+## and leave the bank under the two approach lanes at its own level.
+func _nar_garage_portal(a: Vector2, b: Vector2, out: Vector2, top: float, mouth: Vector3) -> void:
+	var width := kit_front_out(a, b, out)
+	var from_outer := _o.is_equal_approx(a)
+	var left := width * (mouth.y if from_outer else 1.0 - mouth.z)
+	var right := width * (mouth.z if from_outer else 1.0 - mouth.y)
+	var centre := (left + right) * 0.5
+	var ground := -INF
+	for i in 5:
+		var at := _w(lerpf(left, right, float(i) / 4.0), mouth.x)
+		ground = maxf(ground, map.terrain_height(at.x, at.y))
+	var clear := minf(ground + 3.35, top - 0.55)
+	# The far end stops where the bank rises over the roof, or a car would roll from the bank through it.
+	var near := 0.05
+	var far := width - 0.05
+	while far - near > right - left + 1.0:
+		var bank := -INF
+		for i in 5:
+			var at := _w(far if from_outer else near, mouth.x * i / 4.0)
+			bank = maxf(bank, map.terrain_height(at.x, at.y))
+		if bank <= top:
+			break
+		if from_outer:
+			far -= 0.5
+		else:
+			near += 0.5
+	var cap := _lrect(Rect2(near, -0.06, far - near, mouth.x + 0.29))
+	_prism(cap, clear, top + 0.24, NAR_CONCRETE, NAR_ROOF)
+	_soffit(cap, clear, NAR_CONCRETE.darkened(0.45))
+	# The bank behind lies level with the roof: a coping on its three inner sides keeps a car off it.
+	for i in cap.size():
+		var p := cap[i]
+		var q := cap[(i + 1) % cap.size()]
+		if ((p + q) * 0.5 - _o).dot(_b) * signf((_w(0.0, 1.0) - _o).dot(_b)) < mouth.x:
+			# Each a hand lower than the last, and short of the ledge, so no two tops share a plane.
+			var y := top + 0.52 - 0.05 * i
+			var trim := (q - p).normalized() * 0.4
+			_beam(Vector3(p.x + trim.x, y, p.y + trim.y), Vector3(q.x - trim.x, y, q.y - trim.y), 0.52 - 0.02 * i, NAR_CONCRETE.lightened(0.08))
+	_collide_span(cap, clear, top + 0.76)
+	for run: Vector2 in [Vector2(near, left), Vector2(centre - 0.30, centre + 0.30), Vector2(right, far)]:
+		# The outer two run back to the deck: nothing stands open behind the doors.
+		var depth := 2.4 if run.x > near and run.y < far else mouth.x + 0.06
+		var pier := _lrect(Rect2(run.x, mouth.x - depth, run.y - run.x, depth))
+		var foot := minf(clear - 0.25, _ground_under(pier) - NAR_STRIP_FOOT)
+		_prism(pier, foot, clear, NAR_CONCRETE, Color.TRANSPARENT)
+		_collide_span(pier, foot, clear)
+	# No mapped lane goes in, so each opening ends in a dark door that stops a car.
+	var door := _lrect(Rect2(left - 0.1, mouth.x - 2.2, right - left + 0.2, 0.2))
+	var sill := minf(clear - 0.25, _ground_under(door) - 0.29)
+	_prism(door, sill, clear, NAR_CONCRETE.darkened(0.72), Color.TRANSPARENT)
+	_collide_span(door, sill, clear)
+	kit_face(mouth.x + 0.08)
+	kit_ledge(near + 0.07, far - 0.07, top + 0.24, 0.34, NAR_CONCRETE.lightened(0.18), 0.10)
 
 # --- Okrzei and Szpital Praski, row 44 -------------------------------------------------------
 
