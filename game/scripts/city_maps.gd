@@ -138,7 +138,7 @@ func _blank_array(n: int, format: Image.Format, fill: Color) -> Texture2DArray:
 	return arr
 
 
-## Whether the sector's slices are in.
+## Whether the sector owns a slot, including while its slices are being added.
 func has(key: Vector2i) -> bool:
 	return _slot_of.has(key)
 
@@ -147,18 +147,24 @@ func free_slots() -> int:
 	return _free.size()
 
 
-## Puts a sector's slices ([ao, light, surface]; `part` -1 all three, else only that one: the
-## streamer spreads them over frames) into its slot, taking one first. False when none is free
-## or the slices don't fit.
-func attach(key: Vector2i, slices: Array, part := -1) -> bool:
-	if slices.size() != 3:
-		return false
+## Claims a layer before uploads start so another load can't take it. The table stays hidden.
+func reserve(key: Vector2i) -> int:
 	var slot: int = _slot_of.get(key, -1)
 	if slot < 0:
 		if _free.is_empty():
-			return false
+			return -1
 		slot = _free.pop_back()
 		_slot_of[key] = slot
+	return slot
+
+
+## Uploads [ao, light, surface] to the sector's slot. `part` lets the streamer spread the work over frames.
+func attach(key: Vector2i, slices: Array, part := -1) -> bool:
+	if slices.size() != 3:
+		return false
+	var slot := reserve(key)
+	if slot < 0:
+		return false
 	var arrays: Array[Texture2DArray] = [_ao, _light, _surface]
 	for k in 3:
 		if part >= 0 and k != part:
