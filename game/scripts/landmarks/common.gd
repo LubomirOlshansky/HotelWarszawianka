@@ -1164,6 +1164,11 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
 ##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
 ##           shallow face panels, measured from the building's foot; arch adds a rounded head.
+##       A true third yard entry adds simple sash frames. dress is window surround projection in m.
+##       hoods: {straight, triangular}, floor indexes for deep lintels and pediments on dressed windows.
+##       columns: {span: [left fraction, right fraction], count, radius, depth, color, round, drop}
+##       pediment: {at: fraction, width, rise, run, depth, rim, oculus}; run is the depth of its roof.
+##       shops.fixed uses widths once. shops.portals maps bay index to [half width, spring height, arched].
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
@@ -1176,7 +1181,10 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       deck paints a flat ridge deck separately from the sloping roof faces.
 ##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
 ##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
-##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
+##       Dormers take at_fractions in place of step and style pavilion for a hipped cap.
+##       attic.finish: zinc seams, tile, or worn tile; finish_pitch: [width, course depth] in m.
+##       attic.slopes overrides the sloped edges by [{at: [x,z]}]. roof_parts: [{at, color, attic}] by volume.
+##   rooflights: [{at: [x,z], groups: [count per group], width, length, gap?}]
 ##   volume_looks: [{at: [x, z], roof: color, floor: metres}] overrides either or both
 ##       values on the mapped volume containing the point, after cuts.
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color or heading?]].
@@ -1211,6 +1219,7 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       Floor ranges are inclusive; every and phase optionally stagger balcony rows.
 ##       Solar rows append the panel count and use the kit's photovoltaic rack on a flat roof.
 ##   night: the kit's room lighting profile for a street front.
+##       party_stack runs across the longest edge and has a projecting cap.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> void:
 	var parts: Array = site["parts"]
@@ -1248,6 +1257,8 @@ func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> v
 			else:
 				_mf_part(vol[0], g, y0, g + height, finish, vol_roof)
 		_collide(poly)
+		if foot < 0.5:
+			pocket_rings.append(poly)  # its notches and the slits to its neighbours are closed for a sliding car (PT-7)
 	_mode = M_STONE
 
 

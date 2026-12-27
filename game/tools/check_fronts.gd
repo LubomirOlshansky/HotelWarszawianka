@@ -17,7 +17,7 @@ extends SceneTree
 ##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
 ##     and hold.
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME]
+##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME] [--selftest]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -45,11 +45,14 @@ func _initialize() -> void:
 		return
 	var only := ""
 	var only_set := ""
+	var only_selftest := false   # the broken house alone, without judging the city's
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			only = a.trim_prefix("--site=")
 		elif a.begins_with("--set="):
 			only_set = "sf_" + a.trim_prefix("--set=") + "_"
+		elif a == "--selftest":
+			only_selftest = true
 	var map := Fakes.BuilderMap.new()
 	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
 	map._roof_x0 = float(bounds[0])
@@ -61,15 +64,16 @@ func _initialize() -> void:
 	var houses := 0
 	for s: Dictionary in marks.sites:
 		var key: String = s["key"]
-		if not s.has("street_front"):
+		if only_selftest or not s.has("street_front"):
 			continue
-		if (only != "" and key != only) or (only_set != "" and not key.begins_with(only_set)):
+		var id: String = s.get("sf_id", key)   # a house with a card keeps its landmark key
+		if (only != "" and only not in [key, id]) or (only_set != "" and not id.begins_with(only_set)):
 			continue
 		var rec := MeshProbe.Recorder.new()
 		marks.build(rec, Rect2(), key)
 		houses += 1
-		_judge(marks, key, s, rec, probe.examine(key, rec))
-		_cover(marks, key, s, data["buildings"])
+		_judge(marks, id, s, rec, probe.examine(key, rec))
+		_cover(marks, id, s, data["buildings"])
 	if only == "" and only_set == "":
 		_selftest(marks)
 	map.free()
@@ -91,10 +95,13 @@ func _initialize() -> void:
 func _selftest(marks) -> void:
 	var first: Dictionary = {}
 	for s: Dictionary in marks.sites:
-		if s.has("street_front"):
+		# A house the HOLE probe judges: it leaves out those split into volumes (`cuts`, `rest`, `skin_over`).
+		if s.has("street_front") and not ["cuts", "rest", "skin_over"].any(
+				func(k: String) -> bool: return (s["look"] as Dictionary).has(k)):
 			first = s
 			break
 	if first.is_empty():
+		problems.append("selftest: no street house in one volume to break")
 		return
 	var rec := MeshProbe.Recorder.new()
 	marks.build(rec, Rect2(), first["key"])

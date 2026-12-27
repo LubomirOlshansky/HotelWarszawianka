@@ -227,9 +227,14 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 	for site: Dictionary in sites:
 		if site.has("replaces_block"):
 			replaced[site["replaces_block"]] = true
+	var built := {}   # blocks a street set builds whole (a house's `blocks`)
+	for doc: Dictionary in _sf_docs():
+		for house: Dictionary in doc.get("houses", []):
+			for id: String in house.get("blocks", []):
+				built[id] = true
 	for d: Dictionary in list:
 		var q := _pts(d["outline"])
-		if q.size() < 3:
+		if q.size() < 3 or built.has(str(d["id"])):
 			continue
 		var id := str(d["id"])
 		if replaced.has(id) or id in DE_BLOCKS or id in LM_BLOCKS \
@@ -1177,6 +1182,9 @@ func _wd_zebra(c: Vector2, y: float) -> void:
 ## Kamienica Wedla, from F's three photos: LoD2's mass; the Górskiego and Szpitalna fronts; at the
 ## corner a pediment, the bays of two storeys, a tall zinc roof between two turrets and the zebra.
 func _build_wedel(site: Dictionary) -> void:
+	if site.get("replace_skin", false):
+		_sf_build_card_profile(site)
+		return
 	_g = _ground_under(_pts(WD_OUTLINE))
 	var g := _g
 	_wd_front(WD_EAST, WD_CORNER, 12)
@@ -1500,23 +1508,34 @@ func _pf_roof_detail(field: Dictionary) -> void:
 ## by `_mf_site` (common.gd) from its own `look`: the mapped parts it covers (outline `p`, height
 ## `h`, foot `mh`, copied from the map when the set was read, so both city paths find them without
 ## the map's building list), and the look's colours as "#rrggbb", `rail` and `bars` as the kit's
-## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card).
+## enum names, `fronts` as [[dx, dz], style]. A site "sf_<id>", quiet (no card), unless `card` names the
+## landmark whose site it builds. `blocks` lists the street blocks (street_blocks) it takes the place of.
 const SF_DIR := "res://data/street_fronts"
 
 
-func _find_street_fronts() -> void:
+## The street sets, read once: `_find_blocks` needs the kit houses they replace before the houses are placed.
+var _sf_read: Array = []
+
+
+func _sf_docs() -> Array:
 	var dir := DirAccess.open(SF_DIR)
-	if dir == null:
-		return
+	if dir == null or not _sf_read.is_empty():
+		return _sf_read
 	var files := dir.get_files()
 	files.sort()   # the site order must not depend on the file system
 	for file: String in files:
 		if not file.ends_with(".json"):
 			continue
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SF_DIR + "/" + file))
-		if not doc is Dictionary:
+		if doc is Dictionary:
+			_sf_read.append(doc)
+		else:
 			push_error("street fronts: %s does not parse" % file)
-			continue
+	return _sf_read
+
+
+func _find_street_fronts() -> void:
+	for doc: Dictionary in _sf_docs():
 		for house: Dictionary in doc.get("houses", []):
 			var key := "sf_" + str(house["id"])
 			var zone: Array = []
@@ -1542,19 +1561,81 @@ func _find_street_fronts() -> void:
 			for at: Array in house.get("probes", []):
 				probes.append(_circle(Vector2(at[0], at[1]), 0.65, 4))
 			zone.append_array(probes)
-			_add_site(key, zone)
-			if not sites.is_empty() and sites[-1]["key"] == key:
-				if house.get("open_plot", false):
-					# An obsolete map outline on an open parcel still needs its replacement zone.
-					sites[-1]["quiet"] = true
-					sites[-1]["gone"] = true
-					continue
-				sites[-1]["parts"] = parts
-				sites[-1]["look"] = _sf_look(house["look"])
-				sites[-1]["quiet"] = true
-				sites[-1]["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
-				sites[-1]["budget"] = int(house.get("budget", 0))
-				sites[-1]["shape"] = str(house.get("shape", ""))
+			var site: Dictionary = {}
+			if house.has("card"):   # a landmark with a card (SKINS `model`): its site is there already
+				for s: Dictionary in sites:
+					if s["key"] == house["card"]:
+						site = s
+						if house.get("replace_skin", false):
+							site["replace_skin"] = true
+							site.erase("skin")
+							(site["zone"] as Array).assign(zone)
+							site["box"] = _box_of(zone)
+						else:
+							(site["zone"] as Array).append_array(probes)
+						break
+			else:
+				_add_site(key, zone)
+				if not sites.is_empty() and sites[-1]["key"] == key:
+					site = sites[-1]
+					site["quiet"] = true
+			if house.get("open_plot", false) and not site.is_empty():
+				# An obsolete map outline on an open parcel still needs its replacement zone.
+				site["gone"] = true
+				continue
+			if not site.is_empty():
+				site["sf_id"] = key
+				site["parts"] = parts
+				site["look"] = _sf_look(house["look"])
+				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
+				site["budget"] = int(house.get("budget", 0))
+				site["shape"] = str(house.get("shape", ""))
+
+
+## Route a legacy card's explicit build branch through the street-front builder.
+func _sf_build_card_profile(site: Dictionary) -> void:
+	# Landmarks holds this script in the resource cache before sector building starts.
+	var script := ResourceLoader.get_cached_ref("res://scripts/landmarks/front_profiles.gd") as GDScript
+	var profile = script.new()
+	var shared: Script = get_script().get_base_script()
+	var names: Array[StringName] = []
+	for prop: Dictionary in shared.get_script_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var key: StringName = prop["name"]
+			names.append(key)
+			var value: Variant = get(key)
+			profile.set(key, value)
+			if typeof(value) >= TYPE_PACKED_BYTE_ARRAY:
+				set(key, type_convert(null, typeof(value)))
+	profile._build_profiled_front(site)
+	for key in names:
+		set(key, profile.get(key))
+	var look: Dictionary = site["look"]
+	for turning: Array in look.get("turnings", []):
+		var centre := Vector2(turning[0], turning[1])
+		var levels: Array = turning[2]
+		var lower: Array = levels[0]
+		var ring := _circle(centre, float(lower[1]), 10)
+		for upper: Array in levels.slice(1):
+			var next := _circle(centre, float(upper[1]), 10)
+			_frustum(ring, _g + float(lower[0]), next, _g + float(upper[0]), Color(upper[2]))
+			ring = next
+			lower = upper
+		_cap(ring, _g + float(lower[0]), Color(lower[2]))
+	for face: Dictionary in look.get("facades", []):
+		if not face.has("pier_bands"):
+			continue
+		var spec: Array = face["pier_bands"]
+		var start := Vector2(spec[0][0], spec[0][1])
+		var end := Vector2(spec[1][0], spec[1][1])
+		var width := kit_front(start, end)
+		var bays: Array = face["shops"]["widths"]
+		var total: float = bays.reduce(func(sum, bay): return sum + float(bay), 0.0)
+		var pier := 0.30
+		for bay: float in bays:
+			kit_bands(pier - 0.13, pier + 0.16, _g + 0.24, _g + float(spec[2]), float(spec[3]), look["base"][0])
+			pier += (width - 0.6) * bay / total
+		kit_bands(pier - 0.13, pier + 0.13, _g + 0.24, _g + float(spec[2]), float(spec[3]), look["base"][0])
 
 
 ## A look as the JSON writes it, in the types `_mf_site` reads.
@@ -1606,9 +1687,10 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	if j.has("villa"):
-		look["villa"] = j["villa"]
-	for k: String in ["facades", "attic", "roof_step", "rooflights", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown"]:
+	for k: String in ["villa", "turnings"]:
+		if j.has(k):
+			look[k] = j[k]
+	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown"]:
 		if j.has(k):
 			look[k] = j[k]
 			look["profiled"] = true

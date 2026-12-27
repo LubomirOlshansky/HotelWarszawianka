@@ -1791,8 +1791,8 @@ func _l26_deckchair(p: Vector2, face: Vector2, y: float) -> void:
 ## fronts, warm bulbs under the others' eaves; PAWILONY over the gate on Nowy Świat.
 const PAW_OSM := "Pawilony za Nowym Światem"
 const PAW_WALLS := ["#b84a3a", "#d9a441", "#3f6e8c", "#5d8a5a", "#e5ddcc", "#7a5a8c", "#c96f4a", "#4a4f55"]
-## Roofs: tar paper, grey felt, rusty sheet, mossy felt, so from above the strip is a patchwork.
-const PAW_ROOFS := ["#3b3a38", "#5f5d57", "#7a5f4c", "#4f5c50", "#6e6a64"]
+## Roofs: tar paper and grey felt; from above the real strip is one long dark roof with faint joints.
+const PAW_ROOFS := ["#3b3a38", "#4b4b49", "#57544f", "#44484a", "#5f5d57"]
 const PAW_PLINTH := Color("#2c2c2c")
 const PAW_DOOR := Color("#1f2124")
 const PAW_SHUTTER := Color("#8e9196")

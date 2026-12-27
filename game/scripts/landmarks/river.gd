@@ -909,7 +909,7 @@ func _pt_shaft(c: Vector2, land: Vector2, outer: Vector2, d: float, portal: bool
 			kit_archivolt(r, d, spring, hw + 0.02, 0.18, 0.06, PT_SHADE)
 		else:
 			_kquad(0.0, w, d - 0.04, d + 14.87, 0.0, PT_CREAM)
-		kit_oculus(r, d + 12.9, 0.23, PT_SHADE, PT_GLASS)
+		kit_hex_oculus(r, d + 12.9, 0.23, PT_SHADE, PT_GLASS)
 		if side == "river":
 			# Above the wing, the riverward face shows a square-headed opening below the oculus.
 			kit_slot_window(r, d + 7.55, d + 9.15, 0.45, PT_SHADE, PT_GLASS)
@@ -1688,7 +1688,7 @@ func _pwt_stair_light(u: float, y0: float, y1: float, hw: float, on := true) -> 
 
 ## A round window: a stone ring and dark glass (6 sides).
 func _pwt_oculus(u: float, y: float, r: float) -> void:
-	kit_oculus(u, y, r, PWT_TRIM, KRT_WIN)
+	kit_hex_oculus(u, y, r, PWT_TRIM, KRT_WIN)
 	_pwt_light("oculus", u, y - r, y + r, r, 0.1)
 
 

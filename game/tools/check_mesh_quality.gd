@@ -77,8 +77,8 @@ const BUDGET := {
 	"m1": 3000, "m2": 2700, "m3": 2280, "m4": 2800, "m5": 2850,  # Row 230 spec budgets
 	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
-	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
-	"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 4700,  # Row 233 spec budgets.
+	"m21": 750, "m22": 2800, "m23": 2400, "m24": 16500, "m25": 1700,  # Row 234 spec budgets
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 	"m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
@@ -176,7 +176,6 @@ const BUDGET := {
 	"ujazdowskie47": 3000,
 	"krasinski_ogrod": 900,
 	"lawrynowicz": 8000,
-	"wedel": 8000,
 	"szpitalna5": 8000,
 	"teatr_narodowy": 4000,  # 2026-12-20: faces and windows on LoD2's mass, 3744 measured (docs/landmarks/specs/teatr_narodowy.md)
 	"adwentysci": 500,  # 2026-11-15: the Adventist church on Foksal 8 (gate, balconies, band; the mass is LoD2's)

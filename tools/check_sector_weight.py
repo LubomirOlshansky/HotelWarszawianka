@@ -68,6 +68,11 @@ s_0_-1 2905105 -> 5161563 (+78 %), s_0_-2 3733357 -> 4671978, s_1_-1 3363643 -> 
 balconies and roofs of their own in place of plain walls; nodes and pieces stay inside the slack. Load time on the
 phone is not measured.
 
+2026-12-27, Nowy Świat, Chmielna, Szpitalna, Krucza, Wspólna and Hoża (173 street-set houses and the Ministry of
+Agriculture): five sectors recorded in bytes only, a cloud bake: s_-1_-1 5273530 -> 5955989, s_-1_0 6115583 -> 7415542,
+s_-1_1 4483250 -> 5586295, s_-2_0 9391019 -> 10408608, s_-2_1 4247312 -> 5735723 (+11 to +35 %): roofs, windows and
+balconies of their own in place of plain LoD2 walls. Nodes and pieces stay within the record.
+
 2026-12-25, the first race's houses (street set nowogrodzka, #2087): s_-1_0 recorded in bytes only, 5278887 -> 6115583
 (+16 %, CI's bake): Bracka and the east half of Nowogrodzka with windows, balconies and roofs of their own in place
 of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack; --probe shows no new draw calls.

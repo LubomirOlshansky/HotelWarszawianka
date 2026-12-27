@@ -5365,7 +5365,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 					_id = 0  # not tappable
 					_run(&"_build_photo_fronts", [s])
 				elif s.has("look"):
-					_id = 0  # not tappable
+					if s.get("quiet", false):
+						_id = 0  # not tappable
 					if (s["look"] as Dictionary).has("villa"):
 						_run(&"_build_villa_front", [s])
 					elif (s["look"] as Dictionary).has("profiled"):
