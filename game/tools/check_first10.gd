@@ -142,6 +142,12 @@ func _welcome_hud() -> void:
 			_expect(not hud._phone_button.visible and hud._vehicle_locked, "GO keeps the phone for the first delivery")
 			g._on_first_dropped("x")
 			_expect(hud._phone_button.visible and hud._vehicle_locked and is_equal_approx(hud._vehicle_button.modulate.a, 0.45), "a let-go first order opens Phone alone")
+		hud.clear_all()
+		hud._vehicle_button.pressed.emit()
+		var hint := str(hud._toast_item.get("text_en" if pick else "text_pl", ""))
+		_expect(not hud.call_showing() and not hint.is_empty() and hud._toast.text == hint
+				and ("from the map" in hint if pick else "Odblokujesz go" in hint),
+				"locked HELI explains how to earn flight before and after the phone unlocks")
 		hud.set_flying(true)
 		_expect(not hud._vehicle_locked and not hud.refuse_locked(), "CAR stays available")
 		hud.set_flying(false)
@@ -892,7 +898,7 @@ class Toy:
 	var job_from := INF       # an extra job of the player's own
 	var job_to := INF
 	var scripted := false
-	var heli_call_at := INF
+	var roof_call_at := INF
 	var rescue_ok := true
 	var flies_at := INF       # flies the helicopter by themselves at this second
 	var flies := true         # flies when the guide says so (the heli intro)
@@ -946,7 +952,7 @@ class Toy:
 		return {"input": t >= input_at, "free": not busy, "free_for": free_for,
 				"ordered": ordered, "delivered_t": delivered_t,
 				"raced": raced, "calling": t < calling_until, "trap": trap, "rang": rang,
-				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued,
+				"rescued": rescued, "roof_call": t >= roof_call_at and not rescued,
 				"powisle": powisle, "garage": garage, "earned": earned, "garage_ready": earned, "scripted": scripted,
 				"steps": steps(), "want": want, "retry_t": 0.0, "ways": ways,
 				"jobs_since": jobs_n > jobs_at_intro}
@@ -1271,7 +1277,7 @@ func _scripted() -> void:
 	_expect(ways.get("garage") == "fired", "the replay toy (it earns) still gets the garage intro: %s" % ways.get("garage"))
 	var heli := Toy.new()
 	heli.input_at = 1.0
-	heli.heli_call_at = 100.0
+	heli.roof_call_at = 100.0
 	var h: Dictionary = _play(heli, 200.0)[0]
 	_expect(absf(_at(h, "heli") - 100.0) < 0.3, "a helicopter-only call brings the helicopter's toast at once: %.1f" % _at(h, "heli"))
 	_summary.append("replay toy OK")

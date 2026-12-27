@@ -174,7 +174,7 @@ func decide(f: Dictionary) -> String:
 	var flying := bool(f.get("flying", false))
 	if not flying and float(f.get("stalled", 0.0)) >= STALL_HINT and _left("reverse"):
 		return "reverse"
-	if not flying and bool(f.get("heli_call", false)) and bool(f.get("heli_shown", false)) and _left("heli"):
+	if not flying and bool(f.get("roof_call", false)) and bool(f.get("heli_shown", false)) and _left("heli"):
 		return "heli"
 	if not flying and bool(f.get("heli_shown", false)) and _wants_tesla(f, ctx) and _left("tesla"):
 		return "tesla"
@@ -234,7 +234,7 @@ func done_now(f: Dictionary) -> bool:
 		"phone":
 			return did.has("phoned")
 		"heli":
-			return flying or not bool(f.get("heli_call", false))
+			return flying or not bool(f.get("roof_call", false))
 		"tesla":
 			return flying or not _wants_tesla(f, int(f.get("context", Messages.FREE)))
 		"fly":
@@ -248,7 +248,7 @@ func done_now(f: Dictionary) -> bool:
 
 ## Five times a second (main.gd): takes a hint down when it is done, puts up the next one.
 ## `f`: context (messages.gd), card (a card is up), flying, speed (m/s), in_ring (in a job's ring),
-## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
+## stalled (car.gd), roof_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
 ## flew (moving along now), climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
 ## invited (Kebabulo's job is still being offered: the minimap hint waits), declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:

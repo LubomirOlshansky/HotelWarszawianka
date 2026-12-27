@@ -561,7 +561,7 @@ var quest_pin: Dictionary = {}:
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
 		var left := quest_pin
-		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF))
+		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF), str(v.get("group", "")))
 		activities.pin_changed(left, v)
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
@@ -3109,6 +3109,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
 	stories.vehicle = _ctx.vehicle; stories.starts = _ctx.starts
+	PlayStart.wire_stories(self)
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
@@ -5395,7 +5396,7 @@ func _hints_frame(dt: float) -> void:
 	var f := {"context": hud.messages.context, "card": hud.card_showing(), "flying": flying,
 			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
-			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
+			"roof_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": activities.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
 			"declined": tajny != null and tajny.declines > 0, "invited": first10 != null and first10.invites(), "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
@@ -6249,11 +6250,11 @@ func _guide_on() -> bool:
 
 ## The active target's pin on both maps (the registry's TARGET mark, TD-13), or none when the
 ## main line's star stands for it (`main`, `_main_line_tick`).
-func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF) -> void:
+func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF, lane_fallback := false) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and MainLine.guide_live(_guide_on(), wallet.jobs_done() if wallet != null else 0)
-	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height)
+	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height, lane_fallback)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6380,7 +6381,7 @@ func _show_target() -> void:
 			var cq: Color = quest_pin["colour"]
 			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
-			_put_target(qp, cq, false, source, false, level)
+			_put_target(qp, cq, false, source, false, level, not rival_ring)
 			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
 			if activities.awaited() != null: activities.awaited().out_status(mq, source, Vector3(qp.x, level, qp.y))
 			elif jobs != null and quest_pin.get("order", false):

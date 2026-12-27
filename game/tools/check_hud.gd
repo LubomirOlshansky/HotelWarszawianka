@@ -896,13 +896,14 @@ func _check_toast_language() -> void:
 	hud.queue_free()
 
 
-## F 2026-12-12: a locked HELI (fresh save, no paid job yet) stays on screen greyed, a tap only
-## explains how to unlock it (no take-off), and unlocking makes it a normal chip again.
+## A locked HELI stays greyed and explains itself. The phone and flight can open separately.
 func _check_locked_heli() -> void:
 	var hud := Hud.new()
 	root.add_child(hud)
 	var pressed := [0]
+	var refused := [0]
 	hud.vehicle_pressed.connect(func(): pressed[0] += 1)
+	hud.heli_refused.connect(func() -> void: refused[0] += 1)
 	hud.set_vehicle_shown(false)
 	if not hud._vehicle_button.visible or hud.vehicle_shown or hud._vehicle_button.modulate.a >= 1.0:
 		problems.append("a locked HELI must stay visible and greyed (F 2026-12-12)")
@@ -911,8 +912,13 @@ func _check_locked_heli() -> void:
 	hud._vehicle_button.pressed.emit()
 	if pressed[0] != 0:
 		problems.append("a tap on a locked HELI took off")
-	if [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
-		problems.append("a tap on a locked HELI did not say the first job unlocks it")
+	if not hud.toast_is(str(Hud.LOCKED_HELI[0])) or "Śmigłowiec Kebabula" not in str(hud._toast_item.get("text_pl", "")) \
+			or "Kebabulo’s helicopter" not in str(hud._toast_item.get("text_en", "")):
+		problems.append("a tap on a locked HELI must name Kebabulo's helicopter in both languages")
+	var left := hud._toast_left
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_left != left or hud.messages.queued("toast") != 0 or refused[0] != 2:
+		problems.append("a second locked HELI tap must only count for statistics")
 	hud.clear_all()
 	if not hud.refuse_locked() or [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
 		problems.append("refuse_locked() must refuse a locked HELI with the one locked toast")
@@ -922,23 +928,10 @@ func _check_locked_heli() -> void:
 	var body := main_src.substr(at, main_src.find("\nfunc ", at + 1) - at) if at >= 0 else ""
 	if body.find("hud.refuse_locked()") < 0:
 		problems.append("main.gd _toggle_vehicle must ask hud.refuse_locked() (the H key/pad bypassed a locked HELI)")
-	# 24 Dec: the tap rings the friend who opens it; the toast is for when nobody can ring.
 	hud.clear_all()
-	var rings := [true]
-	hud.heli_call = func() -> bool: return rings[0]
-	hud._toast_item = {}
-	hud._vehicle_button.pressed.emit()
-	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0]:
-		problems.append("a locked HELI that rang the friend must not toast over the call")
-	rings[0] = false
-	hud._vehicle_button.pressed.emit()
-	if hud._toast_item.get("text_pl") != Hud.LOCKED_HELI[0]:
-		problems.append("a locked HELI with nobody to ring must say how to earn it")
-	hud.clear_all()
-	hud._toast_item = {}
 	hud.show_card("Oferta", "Treść", PackedStringArray(["OK"]), Color.WHITE)
 	hud._vehicle_button.pressed.emit()
-	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0] or not hud.card_showing():
+	if hud.toast_is(str(Hud.LOCKED_HELI[0])) or not hud.card_showing() or hud.messages.queued("toast") != 0:
 		problems.append("a locked HELI tapped over an open card must not queue a toast behind it")
 	hud.hide_card()
 	hud.set_vehicle_shown(true)
@@ -2762,7 +2755,7 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 
 
 ## What a poster promises is read whole: every kind of mission, the helicopter and a job left half done, on the big
-## one in two lines at most and on a small one in one, and CONTINUE beside DRIVE THERE.
+## one in two lines at most and on a small one in one.
 func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	var play: Control = fm._play
 	var was: Dictionary = play.offers[1].duplicate()
@@ -2817,8 +2810,8 @@ func _check_roof_screen(g: Node, where: String, pt: float, safe: Rect2) -> void:
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
 ## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
-## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it to a low bar and nothing else moves (`_check_fold_still`); START
-## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
+## big one and a tap on a face on the map does the same; the arrow folds it to a low bar without moving the map
+## or its controls (`_check_fold_still`). START closes the map with the offer, a refusal keeps it open and says why.
 func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " PLAY NOW"
 	var old: Dictionary = fm.book
@@ -2853,7 +2846,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	for k in ["chips", "my_car", "next"]:
 		if not rs.has(k):
 			problems.append("%s: the map's own %s is away beside it" % [where, k])
-	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_drive", "play_fold"]
+	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_fold"]
 	for k: String in mine:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
@@ -2866,7 +2859,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	for k: String in rs:
 		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_sheet"]):
 			problems.append("%s: the sheet and %s overlap" % [where, k])
-	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_start", "play_fold"]]:
+	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_fold"]]:
 		if (rs[pair[0]] as Rect2).intersects(rs[pair[1]]):
 			problems.append("%s: %s and %s overlap" % [where, pair[0], pair[1]])
 	for k: String in ["play_card_1", "play_sheet"]:
@@ -2878,8 +2871,8 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if not fm.edge_rect().has_area() or fm.edge_rect().end.x > (rs["play_sheet"] as Rect2).position.x:
 		problems.append("%s: the main mission's mark waits under the sheet" % where)
 	_check_fonts(fm, where, pt)
-	# START's and DRIVE THERE's words fit their buttons.
-	for b: Button in [fm._play._start, fm._play._drive]:
+	# START's word fits its button.
+	for b: Button in [fm._play._start]:
 		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
 		if words + 8.0 * pt > b.size.x:
 			problems.append("%s: %s is cut (%.0f of %.0f px)" % [where, b.text, words, b.size.x])
@@ -2991,16 +2984,6 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if got != [fm._play.offers[at]["id"]] or fm.visible:
 		problems.append("%s: START gave %s, the map open: %s" % [where, got, fm.visible])
 	fm.play_started.disconnect(on_start)
-	# DRIVE THERE pins the start and closes.
-	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
-	fm.set_book(facts.duplicate(true))
-	var pinned: Array = []
-	var on_pin := func(e: Dictionary) -> void: pinned.append(e.get("id", ""))
-	fm.quest_picked.connect(on_pin)
-	fm._play._drive.pressed.emit()
-	if pinned != [fm._play.offers[0]["place"]["id"]] or fm.visible:
-		problems.append("%s: DRIVE THERE pinned %s, the map open: %s" % [where, pinned, fm.visible])
-	fm.quest_picked.disconnect(on_pin)
 	# Something runs: nothing on offer.
 	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 	facts["now"] = Lines.entry("now", "now", Lines.Line.CAR, "Teraz", "Now", near, Color.WHITE, Lines.NOW)

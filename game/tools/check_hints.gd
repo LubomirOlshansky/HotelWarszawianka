@@ -131,7 +131,7 @@ func _words() -> void:
 ## Free driving, nothing going on.
 func _free(more := {}) -> Dictionary:
 	var f := {"context": Messages.FREE, "card": false, "flying": false, "flew": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
-			"heli_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
+			"roof_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
 	f.merge(more, true)
 	return f
 
@@ -269,9 +269,9 @@ func _decide() -> void:
 	_expect(h.tick(0.2, _free({"stalled": 6.0}), null) == "", "the reverse hint shows once")
 	# A roof call by car: HELI, once; gone at take-off.
 	h = Hints.new()
-	_expect(h.tick(0.2, _free({"heli_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
-	_expect(h.tick(0.2, _free({"heli_call": true}), null) == "heli", "HELI on a roof call by car")
-	h.tick(0.2, _free({"heli_call": true, "flying": true, "flew": true, "climbed": true}), null)
+	_expect(h.tick(0.2, _free({"roof_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
+	_expect(h.tick(0.2, _free({"roof_call": true}), null) == "heli", "HELI on a roof call by car")
+	h.tick(0.2, _free({"roof_call": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the HELI hint goes at the take-off")
 	_expect(h.did.has("flown"), "the flight is noted")
 	# Bartek's TESŁO (story chapter 3): HELI before his call to a player who never flew, once;

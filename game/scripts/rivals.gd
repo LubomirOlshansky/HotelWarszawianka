@@ -2263,21 +2263,6 @@ func call_out(i: int) -> Vector2:
 	return q
 
 
-## PLAY NOW's START on a race (play_start.gd `go`): the race with rival `i` begins here and now, the rival lined up
-## beside the car, as when the car has driven into the ring of `call_out`. False (and nothing changes) when the
-## rival can't be called now, or the car stands on no lane its way to line up on.
-func start_called(i: int) -> bool:
-	if not _may_call(i) or graph.snap(Vector2(car.global_position.x, car.global_position.z), FIRST_SNAP, _car_heading(), true).is_empty():
-		return false
-	end_call_out()
-	called_out = i
-	call_out_generation += 1
-	print("rivals: %s called out, the race starts here" % RIVALS[i]["name"])
-	hud.hide_challenge()
-	start_race(i)
-	return true
-
-
 ## A street rival's challenge that nobody answered goes: the player pressed START on something (play_start.gd).
 func drop_prompt() -> void:
 	if state == State.PROMPT:
@@ -2285,7 +2270,7 @@ func drop_prompt() -> void:
 		hud.hide_challenge()
 
 
-## Rival `i` can be called out now (`call_out`, `start_called`).
+## Rival `i` can be called out now (`call_out`).
 func _may_call(i: int) -> bool:
 	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
 		return false

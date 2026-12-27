@@ -190,8 +190,6 @@ var _glow := -1.0
 var _blur: StandardMaterial3D
 ## Which body it wears (`dress`).
 var rich := false
-## This one wears the rich body at every quality (heli_visitor.gd: fewer draw calls than the boxes).
-var always_rich := false
 ## The tilting node, and the body's parts under it (all but the beacon and the strobe).
 var _body: Node3D
 var _parts: Node3D
@@ -212,7 +210,7 @@ func _ready() -> void:
 	_shadow = _make_shadow()
 	add_child(_shadow)
 	_make_lights()
-	dress(Models.rich_road or always_rich)
+	dress(Models.rich_road)
 
 
 ## Puts on the body for the quality: the rich one on High and above. A new quality shows at the next
@@ -232,7 +230,7 @@ func dress(want_rich: bool) -> void:
 
 ## Puts the helicopter somewhere new without sliding there.
 func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
-	dress(Models.rich_road or always_rich)
+	dress(Models.rich_road)
 	global_position = at
 	rotation.y = yaw
 	yaw_rate = 0.0

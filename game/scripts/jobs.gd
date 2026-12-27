@@ -1041,7 +1041,8 @@ func _free() -> bool:
 		return false
 	if others_busy.is_valid() and idle() and bool(others_busy.call()):
 		return false  # story_quests.gd: a questline (boat race, rave...) is on
-	if idle() and bool(road_held.call()) and _held_place().is_empty():
+	if idle() and (bool(road_held.call()) or (chosen_pin.is_valid() and bool(chosen_pin.call().get("taken", false)))) \
+			and _held_place().is_empty():
 		return false  # on the way to a start the player asked for (a rival's ring)
 	if rides != null and rides.busy():
 		return false  # loop 2d-1: one activity at a time
@@ -1144,7 +1145,7 @@ func _held_place() -> Dictionary:
 	if pin.get("order", false):
 		var i := int(pin.get("stand", -1))
 		return _stands[i] if stand_open(i) else _nowhere
-	if pin.get("taken", false):
+	if pin.get("taken", false) and str(pin.get("group", "")) in ["kebab", "sloik"]:
 		for place: Dictionary in _stands + _stations:
 			if Vector2(place["ring"].x, place["ring"].z).distance_to(pin["at"]) < 1.0 and bool(place.get("open", true)):
 				return place
