@@ -316,6 +316,8 @@ func _mf_portal(width: float, lo: float, hi: float) -> void:
 	kit_stair_flight(foot, top, foot_y, landing, 18.4, 5, PAL_WARM_GRANITE, StairSide.CLOSED, StairSide.CLOSED)
 	_prism(_rect(mid, 1.05, 9.2, 1.10), foot_y - 0.29, landing,
 			PAL_WARM_GRANITE, PAL_PALE_CONCRETE)
+	# The flight stops a car like the wall behind it: five steps would lift it to the doors.
+	_collide(PackedVector2Array([_w(mid - 9.2, 0.0), _w(mid - 9.2, 4.2), _w(mid + 9.2, 4.2), _w(mid + 9.2, 0.0)]), false)
 	for u: float in kit_rhythm(lo, hi, [1, 1, 1]):
 		kit_door(u, landing, 3.32, 1.30, PAL_WHITE_STONE, MF_FRAME)
 		kit_face(0.08)

@@ -269,7 +269,11 @@ func _build_asp_wing(site: Dictionary) -> void:
 		var north_width := kit_front_out(studio_edge, seam_out, _out(rear, studio_edge, seam_out))
 		kit_face(0.055)
 		kit_ribbon(0.95, north_width - 0.95, rear_y - 1.25, 0.99, 1.55, ASP_METAL, PAL_GLASS_STEEL)
-	_collide(outline)
+	if south:
+		_collide(outline)
+	else:  # drawn straight past the map's small steps in this one, so the drawn plan is the solid one
+		_collide(rear)
+		_collide(high)
 	if link.size() >= (8 if south else 7):
 		var deck := PackedVector2Array([link[0], link[2], link[5], link[6]])
 		if south:

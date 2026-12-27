@@ -240,8 +240,8 @@ func _sz_monument() -> void:
 	_prism(_sz_steps(1.47, 1.22), top + 1.04, top + 3.12, SZ_DIE, SZ_DIE)
 	_prism(_sz_steps(1.62, 1.36), top + 3.06, top + 3.35, SZ_DIE.lightened(0.06), SZ_DIE.lightened(0.07))
 	_sz_copernicus(top + 3.35)
-	_collide_low(step, 0.30)
-	_collide(_sz_steps(1.94, 1.65))
+	# One wall at the second step: a car rode up the low ones and stood inside the plinth.
+	_collide(_sz_steps(3.46, 2.96))
 
 
 ## Flat roof rooms sit in the two southern corners and a low green roof covers the

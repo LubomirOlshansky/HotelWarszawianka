@@ -6,4 +6,6 @@
 - The University yard has its real roofs, pale blue and dark sheet instead of red tile, and behind the Finance Ministry stand Dom Technika with its pediment, the Traugutta block with its roof terrace and the offices of Czackiego.
 
 ## Backlog
+- fixed: a car could drive in under a long house wall where the ground dips below its two ends (the seminary's garden front, Zamoyski Palace, the National Bank and others), the known holes round Krakowskie closed
+- fixed: a tree crown on Krakowskie pulled the race streets' whole house kit into the start (22 MB)
 - found: the Słowiańskie institute wings and the Archiwum UW annex still have the flat window grid

@@ -306,7 +306,7 @@ func _build_kp_sewerynow_tall(site: Dictionary) -> void:
 	_kpo_deck(west, deck + 0.22, deck + 0.47, KP_FIRE_PLASTER, PAL_ROOF_DARK.darkened(0.17))
 	_kpo_tall_roof(deck)
 	_kpo_tall_fronts(ring)
-	_collide(ring)
+	_collide(mapped)  # the block whole: the low roof fills the well at street level
 
 
 ## The map draws the block whole; the 3D view and the laser roofs show a light well 7 m wide cut into its

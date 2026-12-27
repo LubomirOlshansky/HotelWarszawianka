@@ -233,6 +233,7 @@ func _traugutta_street(width: float) -> void:
 	kit_stair_flight(foot, _w(u, 0.89), foot_y, landing, 2.56, 9,
 			PAL_GREY_GRANITE, StairSide.CLOSED, StairSide.CLOSED, 0.0, PAL_GREY_GRANITE,
 			foot_y - 0.24, 3)
+	_collide(PackedVector2Array([_w(u - 1.28, 0.0), _w(u - 1.28, 3.3), _w(u + 1.28, 3.3), _w(u + 1.28, 0.0)]), false)
 
 
 ## Both long rear wall segments repeat the street pairs. The short ends have
