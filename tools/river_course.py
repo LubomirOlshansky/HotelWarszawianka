@@ -36,6 +36,13 @@ SYRENKA = (
     ("Syrenka small boats S93", "S", 93, 21.8, 2.6, 2.6 * .34),
     ("Syrenka small boats S-5", "S", -5, 19.5, 11, 1.2),
 )
+# The ships of the left bank's rebuild (summer 2026 panoramas), as world boxes: centre, axis, half length and width.
+LEFT_BANK = [
+    ("Red ship", "landmarks/bulwar_kopernik.gd BK_SHIP", 271.3, -1047.4, .7133, .7009, 19, 3.5),
+    ("Party barge", "landmarks/bulwar_kopernik.gd BK_BARGE", 314.4, -1009.3, .7133, .7009, 18, 4),
+    ("Solec barges", "landmarks/bulwar_solec.gd _build_barki_solec", 912.9, -291.9, .5592, .829, 37, 9.1),
+    ("Solec pontoon", "landmarks/bulwar_solec.gd _build_barki_solec", 856.4, -362.4, .5592, .829, 11, 2.4),
+]
 FRAMES = {
     "S": ((656, -616.5), (.5899, .8075), (.8075, -.5899)),
     "W": ((536.45, -767.64), (.6564, .7545), (.7545, -.6564)),
@@ -45,12 +52,12 @@ FRAMES = {
 # seconds, and it runs between the piers at both arches and at the railway.
 ROUTE = [
     (-60, 30, 9, 9), (20, 34, 9, 9), (85, 43, 9, 9), (145, 54, 9, 9), (205, 79, 9, 10),
-    (262, 72, 10, 9), (326, 105, 9, 9), (388, 87, 9, 9), (430, 90, 9, 9), (478, 97, 9, 9),
+    (262, 72, 10, 9), (326, 105, 9, 9), (388, 103, 9, 9), (430, 98, 9, 9), (478, 99, 9, 9),
     (528, 96, 9, 8), (554, 99.2, 8, 7), (578, 113, 8, 9), (610, 128, 9, 9), (662, 122, 9, 9), (734, 145, 9, 9), (788, 119, 10, 10),
     (842, 140, 9, 9), (902, 131, 9, 9), (957, 125, 10, 10), (1008, 109, 10, 9), (1060, 136, 9, 9),
     (1108, 115, 9, 9), (1152, 97, 10, 9), (1186, 92, 10, 9), (1226, 88, 10, 9), (1262, 87, 10, 9), (1318, 110, 9, 9),
     (1362, 92, 9, 9), (1418, 59, 10, 9), (1476, 82, 9, 9), (1536, 39, 10, 9), (1598, 59, 9, 9),
-    (1652, 20, 10, 9), (1712, 34, 9, 9), (1770, 5, 10, 9), (1820, -1, 9, 9), (1862, -1, 9, 9),
+    (1652, 20, 10, 9), (1712, 34, 9, 9), (1770, 5, 10, 9), (1820, -0.3, 9, 9), (1862, -0.3, 9, 9),
     (1920, 13, 9, 9), (1976, -17, 10, 9), (2030, -16, 9, 9), (2080, -4, 10, 10), (2125, 0, 10, 10),
     (2170, 2, 10, 10), (2212, 2, 10, 10),
 ]
@@ -79,7 +86,7 @@ BUMPERS = [(248, 5), (344, -2), (616, -4), (690, 6), (844, 0), (1008, 6), (1088,
 BOARS = [446, 1284, 1760]
 GATES = [("arch", 42, "START"), ("sprat", 930, "PASZCZA"), ("sprat", 1262, "PASZCZA"), ("arch", 2094, "META")]
 # Things that float beside the lane: kind, along, across, lean against the bank's line.
-SETS = [("grill", 322, 88, 0), ("wedding", 470, 118, 0), ("sauna", 1058, 116, 0), ("ferry", 846, 163, 0),
+SETS = [("grill", 318, 130, 0), ("wedding", 470, 118, 0), ("sauna", 1058, 116, 0), ("ferry", 846, 163, 0),
         ("fireboat", 1240, 112, 0), ("dj", 1474, 63, 0), ("kebab", 1598, 38, 0), ("wedding", 1712, 58, 0),
         ("sauna", 1920, -8, 0), ("dj", 2036, 12, 0)]
 # The audience afloat: small craft just outside the lane, in knots of three with a gap. How far outside the rollers
@@ -182,7 +189,7 @@ def hulls(city):
     for name, key, along, across, hu, hv in SYRENKA:
         origin, u, v = FRAMES[key]
         result.append(box(name, "landmarks/river.gd _bs_boats", add(add(origin, u, along), v, across), u, hu, hv))
-    return result
+    return result + [box(name, source, (x, z), (ux, uz), hu, hv) for name, source, x, z, ux, uz, hu, hv in LEFT_BANK]
 
 
 def box_distance(p, hull):

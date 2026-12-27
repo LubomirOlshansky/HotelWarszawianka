@@ -22,13 +22,8 @@ func _init() -> void:
 	_pop.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_pop)
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = UiKit.PAPER
-	paper.border_color = UiKit.NAV_OUTLINE
-	paper.set_border_width_all(2)
-	paper.set_corner_radius_all(9)
+	var paper := UiKit.box(UiKit.PAPER, UiKit.NAV_OUTLINE, 1.0, 9.0, 2.0, 6.0)
 	paper.corner_radius_bottom_left = 1
-	paper.set_content_margin_all(6.0)
 	paper.content_margin_left = 11.0
 	paper.content_margin_right = 11.0
 	_bubble.add_theme_stylebox_override("panel", paper)
