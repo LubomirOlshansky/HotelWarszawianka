@@ -5,7 +5,7 @@
 
 - fixed: the ten-storey block on Marszałkowska between Żurawia and Wspólna was missing from the city
 - fixed: generic houses and photo overlays between Emilii Plater and Marszałkowska hid the real balcony rhythms and roof shapes
-- fixed: old plain copies of five new houses stood over them (thin map strips on the front, and scan houses whose centre lies in a court); `check_fronts.gd` and `front_set.py old` now find both kinds
+- fixed: old plain copies of five new houses stood over them (thin map strips on the front, and scan houses whose centre lies in a court), one of them in the Powstańców set; `check_fronts.gd` and `front_set.py old` now find both kinds. The scan run that `specs/dsp.md` says to keep at Żurawia 47 is one of these and is replaced
 - found: a long beige slab at about x -830, z 1075 is missing; the game shows a bare brown lot there
 
 ## Evidence

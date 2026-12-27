@@ -1741,31 +1741,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-605.17, 956.97), Vector2(-536.41, 923.17), Vector2(-556.50, 969.23)]:
 		if marks.replaces(at):
 			problems.append("bfg: the neighbouring LoD2 run at %s would be dropped" % at)
-	# Żurawia's OSM shell is replaced. The LoD2 run also carries the taller southern
-	# building, so only the triangles within the DSP cut go below the ground.
+	# Żurawia's OSM shell and the LoD2 run it shares with Poznańska 38 are both replaced: each house has
+	# its own model, and the run's plain walls stood over their fronts (2026-12-26).
 	var dsp_shell := Vector2(-863.18, 736.83)
 	if not marks.replaces(dsp_shell) or _host_at(marks, dsp_shell, {}).get("key") != "dsp":
 		problems.append("dsp: the OSM shell would stay")
-	var dsp_run := Vector2(-868.12, 737.86)
+	if not marks.replaces(Vector2(-868.12, 737.86)):
+		problems.append("dsp: the old LoD2 run would stand over the new fronts")
+	if marks.replaces(Vector2(-850.49, 734.03)):
+		problems.append("dsp: the low neighbour east of the arm would be dropped")
 	var dsp_neighbours := {Vector2(-869.0, 755.0): "sf_wspolna_1529", Vector2(-835.44, 725.82): "sf_wspolna_12636"}
-	var dsp_kept := Vector2(-850.49, 734.03)
-	for at: Vector2 in [dsp_run, dsp_kept]:
-		if marks.replaces(at):
-			problems.append("dsp: the shared run or neighbour at %s would be dropped" % at)
 	for at: Vector2 in dsp_neighbours:
 		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != dsp_neighbours[at]:
 			problems.append("dsp: the neighbour at %s is missing its Wspólna model" % at)
-	var dsp_cut := false
-	for cut: Array in marks.lod2_tops:
-		var ring: PackedVector2Array = cut[0]
-		if not Geometry2D.is_point_in_polygon(dsp_run, ring):
-			continue
-		dsp_cut = Geometry2D.is_point_in_polygon(Vector2(-864.0, 720.0), ring) and float(cut[1]) < 0.0
-		for at: Vector2 in dsp_neighbours.keys() + [dsp_kept]:
-			if Geometry2D.is_point_in_polygon(at, ring):
-				problems.append("dsp: the LoD2 cut reaches the neighbour at %s" % at)
-	if not dsp_cut:
-		problems.append("dsp: the shared LoD2 run keeps the old DSP mass")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1532"):
 		problems.append("dsp: the old photo front is still registered")
 	# Browarna 6 (-85.33, -752.58) and the yard garage (-71.45, -768.80) sit beside Radna 14;
