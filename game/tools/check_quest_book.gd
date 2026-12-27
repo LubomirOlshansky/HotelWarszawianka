@@ -52,7 +52,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"play_now", "play_drive", "play_fly", "play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
+		"play_drive", "play_fly", "play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
 
@@ -535,6 +535,13 @@ func _play_now(f: Dictionary) -> void:
 	_expect(got[1]["kind"] != got[2]["kind"] and got[1]["kind"] != got[0]["kind"], "PLAY NOW: among equals another kind: %s" % [got.map(func(o: Dictionary) -> String: return o["kind"])])
 	for i in range(1, got.size()):
 		_expect(PlayNow.worth(got[i]) <= PlayNow.worth(got[i - 1]), "PLAY NOW: %s before a fuller one" % got[i - 1]["id"])
+	# The rally keeps no count of jobs, only its best times: never driven it goes before a finished mission.
+	var r0 := f.duplicate(true)
+	r0["entries"].append((f["entries"][0] as Dictionary).merged({"id": "rally_karowa", "group": "rally"}, true))
+	for driven: bool in [false, true]:
+		r0["rally"] = {"driven": driven}
+		var row: Array = PlayNow._pool(QuestBook.tabs(r0), Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "job_rally")
+		_expect(row.size() == 1 and float(row[0]["played"]) == float(driven), "PLAY NOW: a rally %s counts as %s" % ["driven" if driven else "never driven", row])
 	# Finished ones step back, and with nothing else on offer the plain jobs still come.
 	var h0 := f.duplicate(true)
 	h0["jobs"]["rave"] = 1

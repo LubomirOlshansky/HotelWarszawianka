@@ -1,16 +1,19 @@
 extends "res://scripts/drift_ui.gd"
-## The free drift game's screen and controls (docs/plans/2026-12-26-drift-rebuild.md): drift_ui.gd's top strip, card,
+## The stadium's screen and controls (docs/plans/2026-12-26-drift-rebuild.md): drift_ui.gd's top strip, card,
 ## flashes and tips, with the big numbers a drifter watches and a thumb for each hand.
 ##   - One hand steers: a finger put down anywhere on its side is the middle, sliding it left or right turns the
 ##     wheels (the middle follows a finger that goes further, so turning back is quick). With Settings' arrows
 ##     layout two arrows stand there instead.
-##   - The other hand: GAZ (anywhere on its side), RĘCZNY above it, the brake next to it (it reverses from a stop).
+##   - The other hand: GAZ (anywhere on its side), RĘCZNY above it (the gas thumb slid onto it holds both), the brake next to it (it reverses from a stop).
 ##   - Settings' left-handed layout swaps the sides. A keyboard: WASD or the arrows, Space the handbrake, R again,
 ##     Esc out. A gamepad: the stick, the triggers, LB / RB the handbrake, A presses the card, B out.
-##   - Numbers: the points and what waits with its multiplier at the top, the angle on its dial and the speed below.
+##   - Numbers: the points and what waits with its multiplier at the top (in the final its bar has the totals, and the
+##     multiplier says when you are close enough to Hrabia for more), the angle on its dial and the speed below.
 ## The game (drift_drive.gd) reads `steer`, `gas`, `brake`, `hand` each frame and writes the numbers.
 
 const Gamepad := preload("res://scripts/gamepad.gd")
+const Points := preload("res://scripts/drift_points.gd")
+const Tandem := preload("res://scripts/drift_tandem.gd")
 
 ## The thumb's way from the middle to full steering (pt) and its curve's start (drive_controls.gd STRIP_CURVE's idea).
 const THROW := 58.0
@@ -29,7 +32,11 @@ var kmh := 0.0
 var mult := 1.0
 var waiting := 0
 var points := 0
-## The gate's bot drives: the thumbs do nothing.
+## The time left to link the next slide, 1..0: a strip under the multiplier.
+var fuse := 0.0
+## Close behind Hrabia: a metre pays more (drift_tandem.gd BOOST).
+var near_him := false
+## The test driver drives: the thumbs do nothing.
 var driven := false
 
 var _fingers := {}
@@ -44,7 +51,6 @@ var _speed: Label
 
 func build(points_: float) -> void:
 	super(points_)
-	_top.visible = false
 	_big = _number(UiKit.T_BANNER * 1.1)
 	_wait = _number(UiKit.T_SCREEN)
 	_wait.add_theme_color_override("font_color", UiKit.GOLD)
@@ -93,7 +99,7 @@ func steer() -> float:
 
 
 func gas() -> float:
-	return float(not driven and (_holds("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) or Gamepad.gas()))
+	return float(not driven and (_holds("gas") or _holds("both") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) or Gamepad.gas()))
 
 
 func brake() -> float:
@@ -101,7 +107,7 @@ func brake() -> float:
 
 
 func hand() -> bool:
-	return not driven and (_holds("hand") or Input.is_physical_key_pressed(KEY_SPACE) or Gamepad.nitro())
+	return not driven and (_holds("hand") or _holds("both") or Input.is_physical_key_pressed(KEY_SPACE) or Gamepad.nitro())
 
 
 func _holds(what: String) -> bool:
@@ -141,6 +147,17 @@ func arrow_at(side: int) -> Vector2:
 	return Vector2(x, a.end.y - float(UiKit.px(62.0, pt)))
 
 
+## For tools/play_as_player.gd: where a pedal is ("gas", "hand", "brake"), and where a steering thumb comes down.
+func pedal_rect(what: String) -> Rect2:
+	var at: Variant = {"gas": gas_at(), "hand": hand_at(), "brake": brake_at()}.get(what)
+	return Rect2((at as Vector2) - Vector2.ONE, Vector2.ONE * 2.0) if at is Vector2 else Rect2()
+
+
+func steer_home() -> Vector2:
+	var a := _area()
+	return Vector2(a.position.x + a.size.x * (0.78 if left_handed else 0.22), a.end.y - float(UiKit.px(110.0, pt)))
+
+
 ## What a finger put down here is.
 func role(at: Vector2) -> String:
 	var pedals := at.x < size.x * 0.45 if left_handed else at.x > size.x * 0.55
@@ -163,7 +180,7 @@ func _input(event: InputEvent) -> void:
 		if not t.pressed:
 			_fingers.erase(t.index)
 			return
-		if not on_pad(t.position) or _card.visible:
+		if not on_pad(t.position) or result_up():
 			return
 		_tip_gone()
 		var what := role(t.position)
@@ -178,6 +195,8 @@ func _input(event: InputEvent) -> void:
 				_at = d.position.x
 				var most := float(UiKit.px(THROW, pt))
 				_mid = clampf(_mid, _at - most, _at + most)
+			"gas", "both":  # the gas thumb slid up onto RĘCZNY holds both: nobody has a third thumb
+				_fingers[d.index] = "both" if role(d.position) == "hand" else "gas"
 			"left", "right":
 				_fingers[d.index] = role(d.position) if role(d.position) in ["left", "right"] else _fingers[d.index]
 	elif event is InputEventKey:
@@ -191,6 +210,8 @@ func _input(event: InputEvent) -> void:
 					retry_pressed.emit()
 				KEY_ENTER, KEY_KP_ENTER:
 					_first()
+				KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D:
+					_choose(-1 if k.physical_keycode in [KEY_LEFT, KEY_A] else 1)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton:
 		var b := event as InputEventJoypadButton
@@ -198,10 +219,17 @@ func _input(event: InputEvent) -> void:
 			leave_pressed.emit()
 		elif b.pressed and b.button_index == JOY_BUTTON_A:
 			_first()
+		elif b.pressed and b.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			_choose(-1 if b.button_index == JOY_BUTTON_DPAD_LEFT else 1)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion or event is InputEventMagnifyGesture or event is InputEventPanGesture \
 			or (event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]):
 		get_viewport().set_input_as_handled()
+
+
+func _choose(way: int) -> void:
+	if sheet != null and sheet.visible:
+		sheet.move(way)
 
 
 func _first() -> void:
@@ -211,27 +239,37 @@ func _first() -> void:
 
 
 func _process(dt: float) -> void:
-	pile = 0
-	total = 0
 	super(dt)
-	_total.text = "%s %.0f" % [w("time"), clock]
-	_clock.text = "%s %s" % [w("best"), num(best)] if best > 0 else ""
-	if _card.visible:
+	if result_up():
 		let_go()
 	_shown_deg = lerpf(_shown_deg, deg, 1.0 - exp(-14.0 * dt))
-	var live := not _card.visible
-	_put(_big, num(points + waiting), size.x * 0.5, _strip.position.y - UiKit.px(6.0, pt), live)
+	var live := not result_up()
+	_put(_big, num(points + waiting), size.x * 0.5, _strip.position.y - UiKit.px(6.0, pt), live and scored and not bar_on)
 	# White: banked. Gold: a slide is still open and a spin would lose it.
 	_big.add_theme_color_override("font_color", UiKit.GOLD if waiting > 0 else UiKit.INK)
-	_put(_wait, "×%.1f" % mult if waiting > 0 else "", size.x * 0.5, _big.position.y + _big.size.y - UiKit.px(10.0, pt), live)
+	var wait := "×%.1f" % mult if waiting > 0 else ""
+	if bar_on and waiting > 0:
+		wait = "+%s  %s" % [num(waiting), wait]
+	if near_him:
+		wait += ("  " if wait != "" else "") + w("close") + " ×%.1f" % Tandem.BOOST
+	_wait.add_theme_color_override("font_color", UiKit.GO if near_him else UiKit.GOLD)
+	var under := _bar.position.y + _bar.size.y if bar_on else _big.position.y + _big.size.y - UiKit.px(10.0, pt)
+	_put(_wait, wait, size.x * 0.5, under, live and scored)
 	var foot := _area().end.y
 	_put(_angle, "%d°" % roundi(_shown_deg), size.x * 0.5, foot - UiKit.px(92.0, pt), live)
 	_angle.add_theme_color_override("font_color", colour_of(_shown_deg))
 	_put(_speed, "%d km/h" % roundi(kmh), size.x * 0.5, foot - UiKit.px(38.0, pt), live)
-	if _tip.visible:  # over the car, clear of the numbers at the foot
-		_tip.position.y = size.y * 0.3
-	if _flash.visible and live:
+	if _flash.visible and live and _wait.visible:
 		_flash.position.y = maxf(_flash.position.y, _wait.position.y + _wait.size.y + UiKit.px(6.0, pt))
+
+
+## For tools/check_hud.gd: the rects of the numbers at the top.
+func number_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for c: Label in [_big, _wait]:
+		if c.visible:
+			out.append(c.get_global_rect())
+	return out
 
 
 func _put(l: Label, text: String, mid: float, y: float, show_it: bool) -> void:
@@ -245,29 +283,40 @@ func _put(l: Label, text: String, mid: float, y: float, show_it: bool) -> void:
 static func colour_of(d: float) -> Color:
 	if d < 12.0:
 		return UiKit.INK
-	if d < 28.0:
+	if d < Points.FULL:
 		return UiKit.GOLD
-	return UiKit.GO if d < 76.0 else UiKit.ALERT
+	return UiKit.GO if d <= Points.DEEP else UiKit.ALERT
 
 
 func _draw() -> void:
 	super()
-	if _card.visible:
+	if result_up():
 		return
+	var nums := number_rects()
+	if not nums.is_empty():
+		var r := nums[0]
+		for q in nums:
+			r = r.merge(q)
+		plate(r)
+	if fuse > 0.0 and fuse < 1.0 and _wait.visible:
+		var wide := float(UiKit.px(110.0, pt))
+		var bar := Rect2(size.x * 0.5 - wide * 0.5, _wait.position.y + _wait.size.y, wide, UiKit.px(5.0, pt))
+		draw_rect(bar.grow(UiKit.px(1.5, pt)), Color(UiKit.OUTLINE, 0.6))
+		draw_rect(Rect2(bar.position, Vector2(wide * fuse, bar.size.y)), UiKit.GOLD if fuse > 0.4 else UiKit.ALERT)
 	# The dial round the angle: how far the car hangs, 0 to 110 degrees.
 	var c := Vector2(size.x * 0.5, _area().end.y - UiKit.px(44.0, pt))
 	var r := float(UiKit.px(DIAL, pt))
 	var from := PI + 0.25
 	var way := PI - 0.5
 	draw_arc(c, r, from, from + way, 40, Color(UiKit.OUTLINE, 0.55), UiKit.px(9.0, pt), true)
-	draw_arc(c, r, from + way * 28.0 / 110.0, from + way * 76.0 / 110.0, 24, Color(UiKit.GO, 0.4), UiKit.px(4.0, pt), true)
+	draw_arc(c, r, from + way * Points.FULL / Points.SPIN, from + way * Points.DEEP / Points.SPIN, 24, Color(UiKit.GO, 0.4), UiKit.px(4.0, pt), true)
 	var share := clampf(_shown_deg / 110.0, 0.0, 1.0)
 	if share > 0.01:
 		draw_arc(c, r, from, from + way * share, 40, colour_of(_shown_deg), UiKit.px(6.0, pt), true)
 	if Gamepad.in_use() or driven:
 		return
-	_disc(gas_at(), GAS_R, w("gas"), _holds("gas"), UiKit.GO)
-	_disc(hand_at(), HAND_R, w("hand"), _holds("hand"), UiKit.GOLD)
+	_disc(gas_at(), GAS_R, w("gas"), _holds("gas") or _holds("both"), UiKit.GO)
+	_disc(hand_at(), HAND_R, w("hand"), _holds("hand") or _holds("both"), UiKit.GOLD)
 	_disc(brake_at(), BRAKE_R, w("brake"), _holds("brake"), UiKit.ALERT)
 	if arrows:
 		for side: int in [-1, 1]:

@@ -127,6 +127,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	var id: String = spec["scenario"]
 	var cohort: String = spec["cohort"]
 	var draw: int = spec["seed"]
+	var preset := StringName(spec.get("collide", COLLISION_PRESET))
 	var course := _build_course(id)
 	var row := spec.duplicate()
 	if course.is_empty():
@@ -155,7 +156,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	graph.clock = 0.0
 	var traffic := Traffic.new()
 	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
-	traffic.collide = COLLISION_PRESET
+	traffic.collide = preset
 	_tree.root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -182,7 +183,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 			racer.stats["catch"] = 1.0
 
 	var car := Car.new()
-	car.collide = COLLISION_PRESET
+	car.collide = preset
 	car.set_model(model)
 	car.set_feel(Upgrades.feel(model))
 	car.set_tuning(stats["top_mult"], stats["pull"], stats["grip"], stats["high"], stats["turn"])

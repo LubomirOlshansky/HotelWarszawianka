@@ -228,31 +228,49 @@ func _touch(ground: Ground, dt: float) -> void:
 		var c := ground.contact(pos + ahead() * side, PROBE_R)
 		if c.z <= 0.0:
 			continue
-		var n := Vector2(c.x, c.y)
-		pos += n * c.z
 		leans = true
-		var arm := ahead() * side - n * PROBE_R
-		var vel := velocity()
-		var at := vel + Vector2(arm.y, -arm.x) * r
-		var into := -at.dot(n)
-		if into <= 0.0:
-			continue
-		if into > hit:
-			hit = into
-			hit_at = pos + arm
-		var arm_n := arm.y * n.x - arm.x * n.y
-		var j := (1.0 + BOUNCE) * into / (1.0 + arm_n * arm_n / K2)
-		var side_v := at.slide(n)
-		var push := n * j - side_v.limit_length(RUB * j)
-		vel += push
-		r += (arm.y * push.x - arm.x * push.y) / K2
-		u = vel.dot(ahead())
-		v = vel.dot(aside())
-		spin = clampf(spin, minf(u, 0.0) - 2.0, maxf(u, 0.0) + 6.0)
+		_shove(Vector2(c.x, c.y), c.z, side, Vector2.ZERO)
 	if leans and speed() > 6.0:
 		var slower := 1.0 - SCRAPE * dt / speed()
 		u *= slower
 		v *= slower
+
+
+## Off another car that gives no way (the final's rival drives a recording): this one is pushed out and kicked.
+## The hardest touch (m/s into it), 0 for none.
+func bump(other: RefCounted) -> float:
+	var hard := 0.0
+	for side: float in [PROBE, -PROBE]:
+		for his: float in [PROBE, -PROBE]:
+			var d: Vector2 = pos + ahead() * side - (other.pos + other.ahead() * his)
+			var deep := PROBE_R * 2.0 - d.length()
+			if deep > 0.0:
+				hard = maxf(hard, _shove(d.normalized() if d.length() > 1e-3 else aside(), deep, side, other.velocity()))
+	return hard
+
+
+## The circle at `side` m along the body stands `deep` m in something whose surface faces `n` and moves at `moves`:
+## out of it, and the kick. How fast it went in (m/s).
+func _shove(n: Vector2, deep: float, side: float, moves: Vector2) -> float:
+	pos += n * deep
+	var arm := ahead() * side - n * PROBE_R
+	var vel := velocity()
+	var at := vel + Vector2(arm.y, -arm.x) * r - moves
+	var into := -at.dot(n)
+	if into <= 0.0:
+		return 0.0
+	if moves == Vector2.ZERO and into > hit:
+		hit = into
+		hit_at = pos + arm
+	var arm_n := arm.y * n.x - arm.x * n.y
+	var j := (1.0 + BOUNCE) * into / (1.0 + arm_n * arm_n / K2)
+	var push := n * j - at.slide(n).limit_length(RUB * j)
+	vel += push
+	r += (arm.y * push.x - arm.x * push.y) / K2
+	u = vel.dot(ahead())
+	v = vel.dot(aside())
+	spin = clampf(spin, minf(u, 0.0) - 2.0, maxf(u, 0.0) + 6.0)
+	return into
 
 
 ## What stands on the floor: one convex wall round it all, solid boxes and posts inside, grass ellipses.
@@ -267,7 +285,7 @@ class Ground:
 	var posts: Array = []
 	var grass: Array = []
 
-	## The wall along `path` (closed here), `thick(point)` m deep on its inside (the tyre stacks).
+	## The wall along `path` (closed here), `thick(inward normal)` m deep on its inside (the tyre stacks).
 	func fence(path: PackedVector2Array, thick := Callable()) -> void:
 		var mid := Vector2.ZERO
 		for p in path:
@@ -280,9 +298,12 @@ class Ground:
 			var n := (b - a).orthogonal().normalized()
 			if n.dot(mid - a) < 0.0:
 				n = -n
+			var deep := float(thick.call(n)) if thick.is_valid() else 0.0
+			if not _in.is_empty() and _in[-1].dot(n) > 0.999999 and _thick[-1] == deep:
+				continue  # one straight wall, however many pieces it is drawn in
 			_edge.append(a)
 			_in.append(n)
-			_thick.append(float(thick.call((a + b) * 0.5)) if thick.is_valid() else 0.0)
+			_thick.append(deep)
 
 	func on_grass(p: Vector2) -> bool:
 		for g: Array in grass:

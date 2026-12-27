@@ -2093,7 +2093,7 @@ func shake_cam(cam: Camera3D, vsize: float) -> void:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	var amp := shake * shake * vsize * (0.006 * Access.shake() if v2_camera() else 0.018)
-	cam.global_translate(cam.global_transform.basis.x * sin(t * 61.0) * amp + cam.global_transform.basis.y * cos(t * 53.0) * amp)
+	FollowCamera.translate_view(cam, Vector2(sin(t * 61.0), cos(t * 53.0)) * amp)
 
 
 ## The camera's share of its size now (1.0 off the water): NITRO_VIEW while the nitro burns, eased.

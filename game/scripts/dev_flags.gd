@@ -324,6 +324,10 @@ var tapczan_flag := ""
 ## --cow=roof (over the roof of the video), --cow=film (its pixel scenes), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
+## Loudspeakers for the rave (speaker_lift.gd): --speakers=call (Mati rings), =fly (taken, near the stack), =carry (hooked
+## on), =check (before Plac Teatralny), =drop (over the ring), =scene (the police scene), =0 (none); --speakers-log.
+var speakers_flag := ""
+var speakers_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
 ## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=gate (over the police at the entrance), --striker=film (its pixel scenes), --striker=0 (none); --striker-log.
 var striker_flag := ""
@@ -333,13 +337,12 @@ var striker_log := false
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
 var vipkac_flag := ""
 var vipkac_log := false
-## Bokiem na Narodowym, the grey box (drift_stadium.gd): --drift=osemka (straight in),
-## --drift=osemka:bot (the decent bot drives), --drift=osemka:pose:H:B (posed for the wedge's shots),
-## a last `:top` (WIDOK Z GÓRY) or `:wide` (the whole stadium, PR 2), --drift=0 (none). Any of them logs the run ("drift: ...").
-## --drift=free (the game with real steering, drift_drive.gd), --drift=free:bot (its look-ahead driver).
-## PR 3, the side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
+## Bokiem na Narodowym (drift_stadium.gd): --drift=free (straight into the practice, as the DEV page's BOKIEM),
+## --drift=free:<track> (patelnia, osemka, agrafka, wisla: onto that track, no chooser), --drift=free:bot (the test
+## driver drives it; with a track, that one), --drift=0 (none). Any of them logs the run ("drift: ...").
+## The side quest (drift_event.gd): --drift=quest (the gate forced open, Darek calls at once),
 ## --drift=quest:bot (the whole quest plays itself: the call, the car put at the gate, the warm-up, the
-## qualifying and the final with the decent bot, every card pressed; "drift: quest over: ..."),
+## qualifying and the final with the test driver, every card pressed; "drift: quest over: ..."),
 ## --drift=final:bot (the same as a rematch: straight to the final).
 var drift_flag := ""
 var tapczan_log := false
@@ -353,9 +356,19 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
+## Puchar Wisły, the test heat (river_race.gd).
+var river_race_flag := ""
+var river_filming := ""
+var river_log := false
 ## The rally stage on Karowa (rally.gd): --rally=go (straight to the start line), =bot (the same, driven by itself), =spot (the car
 ## in the circle in the street, `spot:card` with the offer up), each with `:above` (seen from above), `:at:M` from metre M; =0 (none).
 var rally_flag := ""
+## The timed boar round-up by the Palace (boar_rush.gd): --boar-rush=go (straight to its start), =bot (the same, driven by
+## itself), =spot (its circle in the street and its rows, as players will get them), =0 (off).
+var boar_rush_flag := ""
+## The portable toilets' test on Karowa (toilet_run.gd): --toilets=go (straight into the truck), =bot[:KMH[:all]] (driven by
+## itself at that speed; `all`: it waits for nobody), each with `:at:M` (from metre M of the way), =0 (off).
+var toilets_flag := ""
 ## The sightseeing bus (bus_tour.gd): --bus-tour=stand[:ID] (the car in the stop's circle), =go[:ID[:METRE]] (a tour
 ## under way), =bot[:ID] (the same, driven by itself), =1 (its stops open before the story does); =0 (none).
 var bus_tour_flag := ""
@@ -484,6 +497,8 @@ var mlask_kebab := false
 ## Kebabulo's call 2 s in; =palm: the order made, the car at the Palm's kerb; =race: the tasting done,
 ## the race back to Kemal's on; =0: off, even with the setting on.
 var tajny_flag := ""
+## --tasting2: the test version of the tasting at the Palm, whatever DEV → "Degustacja 2.0" says.
+var tasting2 := false
 var start_kebab := -1
 ## Loop jobs-2: --courier-race[=N] (kebab order N, default 0, with the courier's challenge forced).
 var courier_race := false
@@ -600,9 +615,8 @@ var _flag_controls := -1
 var _flag_pads := -1
 ## --handling=cruise|sport|grounded (or 0..2): the run drives that profile whatever the settings say.
 var _flag_handling := -1
-## The city objects plan, step 6: --collide=v1|soft|mid|firm, the car's collision answer
-## (collide_rules.gd; the car and traffic get it) for the run, over Settings → Świat → Zderzenia
-## (settings.gd `collide`, v1 by default); &"" when not given.
+## --collide=v1|soft|mid|firm|mid2 picks the collision answer for the run. The saved default
+## is Medium (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
 var _flag_collide := &""
 ## Beta values: --lane-assist=on|off overrides Settings → Jazda → Asysta pasa for the run; the
 ## lane's direction is looked up every LANE_EVERY s (lane_assist.gd).
@@ -757,7 +771,13 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append_array(STREET_SAMPLE_FLAGS)
 		expanded.append("--street-report")
 	expanded.append_array(args)
+	var river_laps_next := false
 	for arg in expanded:
+		if river_laps_next:
+			river_laps_next = false
+			if arg.is_valid_int():
+				river_filming += ":laps:" + arg
+				continue
 		if arg == "--traffic-census":
 			traffic_census = true
 		elif arg == "--street-geometry-only":
@@ -1346,6 +1366,10 @@ func parse_with(args: PackedStringArray) -> void:
 			cow_flag = arg.trim_prefix("--cow=")
 		elif arg == "--cow-log":
 			cow_log = true
+		elif arg.begins_with("--speakers="):
+			speakers_flag = arg.trim_prefix("--speakers=")
+		elif arg == "--speakers-log":
+			speakers_log = true
 		elif arg.begins_with("--striker="):
 			striker_flag = arg.trim_prefix("--striker=")
 		elif arg == "--striker-log":
@@ -1373,11 +1397,25 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--closed-race="):
 			closed_race_flag = arg.trim_prefix("--closed-race=")
 			autopilot = autopilot or closed_race_flag.begins_with("bot")
+		elif arg.begins_with("--boar-rush="):
+			boar_rush_flag = arg.trim_prefix("--boar-rush=")
+		elif arg.begins_with("--toilets="):
+			toilets_flag = arg.trim_prefix("--toilets=")
 		elif arg.begins_with("--rally="):
 			rally_flag = arg.trim_prefix("--rally=")
 		elif arg.begins_with("--bus-tour="):
 			bus_tour_flag = arg.trim_prefix("--bus-tour=")
 			autopilot = autopilot or bus_tour_flag.begins_with("bot")
+		elif arg.begins_with("--river-race="):
+			river_race_flag = arg.trim_prefix("--river-race=")
+		elif arg.begins_with("--from:") or arg.begins_with("--laps:"):
+			river_filming += ":" + arg.trim_prefix("--")
+		elif arg == "--laps":
+			river_laps_next = true
+		elif arg.begins_with("--laps="):
+			river_filming += ":laps:" + arg.trim_prefix("--laps=")
+		elif arg == "--river-log":
+			river_log = true
 		elif arg == "--chairs-log":
 			chairs_log = true
 		elif arg == "--rave-log":
@@ -1587,6 +1625,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--mlask-kebab":
 			mlask_kebab = true
 			trend_log = true
+		elif arg == "--tasting2":
+			tasting2 = true
 		elif arg == "--tajny" or arg.begins_with("--tajny="):
 			tajny_flag = arg.trim_prefix("--tajny=") if arg.contains("=") else "on"
 		elif arg == "--zajac":
@@ -1752,7 +1792,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0") or not rally_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
+			or (closed_race_flag != "" and closed_race_flag != "0") or not river_race_flag in ["", "0"] or not rally_flag in ["", "0"] or not boar_rush_flag in ["", "0"] or not toilets_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:

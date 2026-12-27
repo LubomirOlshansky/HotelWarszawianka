@@ -93,8 +93,6 @@ const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
-## The opposing carriageway runs close to the pavilion's westbound kerb.
-const FIRST_DOOR_REACH := 4.0
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -130,6 +128,11 @@ const FIRST_COME := 25.0
 const FIRST_AWAY_HELP := 100.0
 const FIRST_AWAY_COME := 200.0
 const FIRST_COMES := 2
+## A player who wants something else lets the order go (F's list, 2026-12-27): FIRST_AWAY_COME m or more farther off
+## for FIRST_LEFT s, and FIRST_MISSED turns of the way back driven past meanwhile. The turns tell them from a
+## player on a long loop back, who follows the arrow and drives past none.
+const FIRST_LEFT := 45.0
+const FIRST_MISSED := 2
 ## The new spot lies this far ahead of the car by road, and at least COME_GAIN m nearer than the old one.
 const COME_NEAR := 80.0
 const COME_FAR := 190.0
@@ -142,7 +145,9 @@ const COME_STRAIGHT := 0.8
 ## Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand right in front of the player"):
 ## the run starts ~40 m before the first stand (first10.gd START), so a new player still speeding up
 ## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
-const FIRST_PULL_IN := 11.0
+## F 2026-12-26: "bigger circles, easier to hit": as wide as a door's ring, and drawn that wide (`_ring_size`);
+## it caught at 11 m but showed the ordinary 6 m circle.
+const FIRST_PULL_IN := StopAssist.RING
 const FIRST_PULL_IN_SPEED := 12.0
 ## Onboarding phase 2 (13 Dec): the first ticket asks (BIORĘ / NIE TERAZ, no silent start); left
 ## unanswered it closes to free driving after FIRST_ORDER_WAIT s, NIE TERAZ counting the last
@@ -269,7 +274,12 @@ const BOAT_COLOUR := Color("#1f4fa8")
 var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
-var pinned := -1
+var pinned := -1:
+	set(i):
+		var was := pinned
+		pinned = i
+		for k: int in [was, i]:
+			_ring_size(k)
 ## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
 ## From GO to pickup, only the pinned stand takes the car.
@@ -331,6 +341,9 @@ var _come_t := 0.0
 var _helped := false
 var _comes := 0
 var _help_n := 0
+## How long the player has been driving away from the guided first order, and the turns back driven past.
+var _left_t := 0.0
+var _missed := 0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
 ## minute starts then, as after a delivery).
 var first_gone := false
@@ -806,7 +819,7 @@ func _add_first_customer(p: Dictionary) -> void:
 	var ring := graph.point_at(edge, s, kerb_lane + 0.75)
 	_first_customer = {"id": FIRST_DOOR_ID, "name": FIRST_DOOR_NAME, "door": at, "d": "", "office": false,
 			"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "edge": edge, "s": s, "reached": true,
-			"finish": graph.e_b[edge], "stop_reach": FIRST_DOOR_REACH}
+			"finish": graph.e_b[edge]}
 
 
 func _add_station(p: Dictionary, world: Node3D) -> void:
@@ -852,6 +865,16 @@ func _marker(tint: Color, radius: float) -> Node3D:
 	var circle := Beacon.Circle.new()
 	circle.draw(tint, radius, Beacon.Pattern.DASHED)
 	return circle
+
+
+## Stand `i`'s circle as wide as its pull-in: the guided first order's (`pinned`) is wider than the rest.
+func _ring_size(i: int) -> void:
+	if i < 0 or i >= _stands.size():
+		return
+	var circle := _stands[i].get("marker") as Beacon.Circle
+	var wide := (FIRST_PULL_IN if i == pinned else PULL_IN) - 1.0
+	if circle != null and circle.radius != wide:
+		circle.draw(KEBAB_COLOUR, wide, Beacon.Pattern.DASHED)
 
 
 ## The road surface at a point beside lane graph edge e: its own deck (loop 3a, R8: never
@@ -981,29 +1004,36 @@ func stop_spot() -> Vector3:
 
 
 func stop_reach() -> float:
-	return float(_order.get("stop_reach", ARRIVE)) if stage == Stage.DELIVER else ARRIVE
+	return ARRIVE
 
 
 func target_colour() -> Color:
 	return KEBAB_COLOUR if job == Job.KEBAB or _pointing() else SLOIK_COLOUR
 
 
+## Only a card on the screen (a ring, a request) kept the last `_free` from being true: no pickup under it, but
+## the way to the stand stays for when it goes.
+var _card_only := false
+
+
 ## Nothing else on: no rescue call's card or rescue run (the director's `rescue_busy`; TD-3, F
 ## 2026-11-15: its card holds the deliveries as its run does), no race, not flying.
 func _free() -> bool:
+	_card_only = false
 	if flying or bool(rescue_busy.call()):
 		return false
 	if others_busy.is_valid() and idle() and bool(others_busy.call()):
 		return false  # story_quests.gd: a questline (boat race, rave...) is on
 	if rides != null and rides.busy():
 		return false  # loop 2d-1: one activity at a time
-	if idle() and hud != null and hud.cards_up():
-		return false  # no offer over a result or win card (2026-11-08)
 	if trend != null and trend.busy():
 		return false  # loop MW-4
 	if round_busy():
 		return false  # loop jobs-2
-	return rivals == null or not rivals.busy()
+	if rivals != null and rivals.busy():
+		return false
+	_card_only = idle() and hud != null and hud.cards_up()
+	return not _card_only  # no offer over a result or win card (2026-11-08)
 
 
 func _process(dt: float) -> void:
@@ -1046,7 +1076,7 @@ func _look_for_work() -> void:
 	var free := _free()
 	_show_places(free)
 	if not free:
-		if next_stand >= 0:
+		if next_stand >= 0 and not _card_only:
 			# Something else is on now: the pointer to the next stand goes, and its route (unless the
 			# other activity has drawn its own since: hud.gd's owner rule).
 			print("jobs: the pointer to stand %d went (another activity)" % next_stand)
@@ -1813,6 +1843,8 @@ func _go(source := "tap") -> void:
 	_helped = false
 	_comes = 0
 	_help_n = 0
+	_left_t = 0.0
+	_missed = 0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
 	_beacon.place(ring3, stop_reach() - 0.5)
@@ -1935,18 +1967,17 @@ func _progress(d: float, dt: float) -> bool:
 				_best_r = r
 				_best_d = d
 				_reroute_n = 0
+				_missed += 1
 		else:
 			_reroute_n = 0
 	if nearer:
 		_stuck = 0.0
-		if first_guided and first_on() and not heat_frozen and not flying:
-			_first_help(d, dt)
-		return false
+		return first_guided and first_on() and not heat_frozen and not flying and _first_help(d, dt)
 	if heat_frozen:
 		return false  # a police pull-over's card holds the order's clocks, this one too (Astra review v3 F08)
 	_stuck += dt
-	if first_guided and first_on() and not flying:
-		_first_help(d, dt)
+	if first_guided and first_on() and not flying and _first_help(d, dt):
+		return true
 	if job == Job.KEBAB and bool(_order.get("first", false)) and _stuck >= FIRST_STUCK:
 		drop_quiet("stuck")
 		return true
@@ -1963,14 +1994,23 @@ func _progress(d: float, dt: float) -> bool:
 
 ## A player who stands still or drives away on the guided first order: first the line that shows the way,
 ## then the customer comes to the road the car is on. No turn is needed there, so it can't be missed twice.
-func _first_help(d: float, dt: float) -> void:
+## Who still drives on is let go (true: the order is gone), and Kebabulo's call comes.
+func _first_help(d: float, dt: float) -> bool:
 	_first_near = minf(_first_near, d)
 	_come_t = maxf(0.0, _come_t - dt)
 	var away := d - _first_near
 	if _comes < FIRST_COMES and _come_t <= 0.0 and (_stuck >= FIRST_COME or away >= FIRST_AWAY_COME):
 		_come_t = ROAD_SAMPLE
 		if _come_closer():
-			return
+			return false
+	if away >= FIRST_AWAY_COME:
+		_left_t += dt
+		if _left_t >= FIRST_LEFT and _missed >= FIRST_MISSED:
+			drop_quiet("drove_off")
+			return true
+	elif away < FIRST_AWAY_HELP:
+		_left_t = 0.0
+		_missed = 0
 	if not _helped and (_stuck >= FIRST_HELP or away >= FIRST_AWAY_HELP):
 		_helped = true
 		var near := _flat(car.global_position, _order["ring"]) < COME_HERE
@@ -1978,6 +2018,7 @@ func _first_help(d: float, dt: float) -> void:
 		hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
 		_help_n += 1
 		first_helped.emit("way")
+	return false
 
 
 ## Moves the guided order's door to `closer_spot`. False when there is none or it saves too little.
@@ -1987,7 +2028,6 @@ func _come_closer() -> bool:
 		if car.vel.length() >= ARRIVE_SPEED:
 			return false
 		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
-		_order.erase("stop_reach")
 		_comes += 1
 		_help_n += 1
 		first_helped.emit("closer")
@@ -2006,10 +2046,11 @@ func _come_closer() -> bool:
 			"reached": true, "finish": graph.e_b[edge]}, true)
 	if street != "":
 		_order["name"] = street
-	_order.erase("stop_reach")  # any stop in the ordinary ring will do now
 	_comes += 1
 	_helped = false
 	_first_near = INF
+	_left_t = 0.0
+	_missed = 0
 	_come_t = 0.0
 	_best_d = INF
 	_best_r = INF

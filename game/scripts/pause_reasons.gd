@@ -18,6 +18,7 @@ const GARAGE := &"garage"      ## the garage card
 const PHONE := &"phone"        ## the phone (phone_hub.gd)
 const MENU := &"menu"          ## the pause screen (pause_menu.gd, screens v3)
 const TITLE := &"title"        ## the title waits for the tap: the world stands still until it
+const LIVE := &"live"          ## a live scene of a quest seen through a lens (rave_scene.gd; GameCtx.live_up): the 3D stays drawn
 const SCENE := &"scene"        ## a pixel-art scene of a quest (pixel_scene.gd; GameCtx.scene_up)
 
 ## The map paper covers every hub tab, a quest's pixel scene the whole screen. The garage's opaque full-screen car stage has
