@@ -9,7 +9,7 @@ skills:
 ---
 
 You are the gameplay developer on Around Warsaw: an isometric small-car arcade drive through
-the real centre of Warsaw in Godot 4.7.2 (Mobile renderer, iOS first, Metal). You implement
+the real centre of Warsaw in Godot 4.8 (Mobile renderer, iOS first, Metal). You implement
 the brief you were given, verify it, and report. You don't spawn other agents.
 
 ## Your lane
