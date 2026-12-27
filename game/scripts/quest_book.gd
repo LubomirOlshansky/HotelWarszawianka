@@ -301,7 +301,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
-				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
+				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}), f.get("rally", {}))
 				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return not str(it["id"]) in RACE_ROWS)
 				_taxi_into(t["items"], f.get("taxi", {}))
 				for it: Dictionary in t["items"]:
@@ -314,7 +314,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
-				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
+				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {}), f.get("rally", {})).filter(
 						func(it: Dictionary) -> bool: return str(it["id"]) in RACE_ROWS)
 				for it: Dictionary in side:
 					it["tab"] = "rivals"
@@ -625,7 +625,7 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 ## and the hour, the result once done (gold or silver), "next" on the first one not done. A chapter
 ## takes its questline's face, words and buttons from QUESTLINES' item (`stories_items`); one with
 ## no questline here (the opening, before it is on) has none. `opening`: what chapter 1 is to its poster
-## (play_now.gd), {"loan": Kebabulo lends his helicopter now, "stage": how far a run left in the middle got}.
+## (play_now.gd), {"stage": how far a run left in the middle got}.
 static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	var by_id := {}
 	for it: Dictionary in stories_items:
@@ -681,8 +681,14 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	return out
 
 
+## What the rally's row knows: whether a stage was ever finished (rally.gd KEEP holds its best times).
+static func rally_facts(w: Node) -> Dictionary:
+	var kept: Variant = w.keep.get("rally", {}) if w != null else {}
+	return {"driven": kept is Dictionary and not (kept as Dictionary).is_empty()}
+
+
 ## One entry per kind of side job on offer now: its nearest place (or its request), its count.
-static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionary, chairs: Dictionary = {}) -> Array:
+static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionary, chairs: Dictionary = {}, rally: Dictionary = {}) -> Array:
 	var best := {}
 	for e: Dictionary in entries:
 		var g := str(e["group"])
@@ -710,6 +716,8 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
 		if g == "chairs":
 			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
+		elif g == "rally" and rally.has("driven"):
+			it["played"] = 1.0 if bool(rally["driven"]) else 0.0  # its best times tell it: a new rally goes before finished missions
 		var place := [str(e["pl"]), str(e["en"])]
 		it["sub"] = far if far[1] != "" else words("v_on_request")
 		if n > 0:
@@ -762,7 +770,7 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 			it["sub"] = words("v_rival_locked")
 			it["future"] = true
 			var key := "unlock_" + id
-			var unlock := fmt(key, [StoryArc.number("meet")]) if id in ["meet", "bokiem"] else words(key)
+			var unlock := fmt(key, [StoryArc.number("meet" if id == "bokiem" else id)])
 			it["about"] = unlock
 			it["facts"] = [[words("f_unlock"), unlock]]
 			locked.append(it)

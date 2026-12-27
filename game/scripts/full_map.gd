@@ -139,6 +139,11 @@ var can_teleport := Callable()
 ## Why MY CAR is not available now ([pl, en]), or []: the map stays open and says it (code review 13 Dec: the
 ## toast was hushed behind the closed map during a drag).
 var my_car_block := Callable()
+## What waits for the player behind MOJE AUTO, on its button: [pl, en], [] when nothing (Mirek's gift).
+var my_car_gift: Callable:
+	set(value):
+		my_car_gift = value
+		_fit()  # main.gd wires it once the map is up
 var pt := 1.0
 var safe := Rect2()
 
@@ -608,6 +613,7 @@ func _build() -> void:
 			_look_at(to))
 	_play.folded_changed.connect(func() -> void:
 		_play_folded = _play.folded
+		_note_shown.call_deferred()  # after the tapped poster became the big one
 		if _play.folded:
 			centre.x -= _play_push()
 		_fit()
@@ -1088,6 +1094,9 @@ func _fit() -> void:
 	_zoom_in.size = _zoom_in.custom_minimum_size
 	_zoom_out.size = _zoom_out.custom_minimum_size
 	var sheet := sheet_on()
+	var gift: Array = my_car_gift.call() if my_car_gift.is_valid() else []
+	_car_btn.text = Lang.pick("MOJE AUTO", "MY CAR") + ("" if gift.is_empty() else " · " + Lang.pick(str(gift[0]), str(gift[1])))
+	_car_btn.add_theme_color_override("font_color", UiKit.NEON_CYAN if gift.is_empty() else UiKit.GOLD)
 	_car_btn.size = Vector2(_car_btn.get_combined_minimum_size().x, 44.0 * pt)
 	_car_btn.position = s.end - Vector2(0.0, 6.0 * pt) - _car_btn.size
 	_play.visible = on_map and not sheet and not _picker.visible
@@ -1099,6 +1108,9 @@ func _fit() -> void:
 	_zoom_out.position = Vector2(_zoom_in.position.x, zoom_y + m * 0.5)
 	_play.free = Rect2(_zoom_in.position.x + _zoom_in.size.x + m, _close.position.y + _close.size.y + m, 0.0, 0.0)
 	_play.free.end = Vector2(play_left - 2.0 * m - UiKit.TOUCH * pt, (s.end.y if play else _car_btn.position.y - 6.0 * pt - _hold_hint.get_combined_minimum_size().y) - m)  # nor under the arrow, the bottom row or the hint over it
+	if play and not gift.is_empty():  # beside the posters, where the chips are without them
+		_car_btn.position.x = s.position.x
+		_play.free.end.y = _car_btn.position.y - m
 	_zoom_in.visible = on_map
 	_zoom_out.visible = on_map
 	_clock_label.text = _clock_words()
@@ -1126,7 +1138,7 @@ func _fit() -> void:
 		_picker.size = _picker.get_combined_minimum_size()
 		_picker.position = Vector2(s.end.x - m - _picker.size.x, _close.position.y + _close.size.y + m)
 	# The time card owns the corner while it is open; the place sheet hides MY CAR and the pill.
-	_car_btn.visible = not _picker.visible and not sheet and on_map and not play
+	_car_btn.visible = not _picker.visible and not sheet and on_map and (not play or not gift.is_empty())
 	_chip_bar.visible = on_map and not play
 	_badge.size = _badge.custom_minimum_size
 	# Inside ZADANIA's own box (review 12), v3: inline after its word, centred (mock 1-mapa).
@@ -1227,10 +1239,8 @@ func _fit_sheet(s: Rect2, _m: float) -> void:
 		box.content_margin_right = pad
 		box.content_margin_bottom = foot
 	w = floorf(w)
+	var at := Vector2(s.end.x - w, top)  # the panel itself goes there last, see below
 	_note.reset_size()
-	_note.position = Vector2(s.end.x - w, top)
-	_note.size = Vector2(w, s.end.y - top)
-	var at := _note.position
 	_sheet_disc.size = Vector2.ONE * SHEET_DISC * pt
 	_sheet_disc.position = at + Vector2(pad, pad)
 	_sheet_disc.queue_redraw()
@@ -1253,7 +1263,9 @@ func _fit_sheet(s: Rect2, _m: float) -> void:
 	# The words under it: the panel's top margin keeps them clear of the top block.
 	if box != null:
 		box.content_margin_top = _sheet_sub.position.y - at.y + _sheet_sub.size.y + 8.0 * pt
+	# Size first, place last: from Godot 4.8 a new size moves a panel that grows up and left.
 	_note.size = Vector2(w, s.end.y - top)
+	_note.position = at
 	_note_close.visible = true
 	_note_close.size = _note_close.custom_minimum_size
 	_note_close.position = at + Vector2(w - 6.0 * pt - _note_close.size.x, 8.0 * pt)  # its face 10/12 pt in
@@ -1559,9 +1571,8 @@ func _rebuild() -> void:
 		_screen.show_book(tabs)
 	_fit()
 	if _play.open_up() and not _play_shown:
-		_play_shown = true
 		_look_at(centre)  # the car over the panel, not under it
-		play_noted.emit("shown", _play.chosen_offer())
+		_note_shown()
 		if Gamepad.in_use():
 			var pw: Array = QuestBook.words("play_pad")
 			_say([Gamepad.fmt(str(pw[0])), Gamepad.fmt(str(pw[1]))])
@@ -1570,6 +1581,13 @@ func _rebuild() -> void:
 
 ## The one next step (phone.gd `next_step`), the same as Pause and the driving screen show. Set before `set_book`.
 var next_step: Dictionary = {}
+
+
+## The statistics hear once an opening that PLAY NOW was seen: with the map, or when its strips are opened.
+func _note_shown() -> void:
+	if _play.open_up() and not _play_shown:
+		_play_shown = true
+		play_noted.emit("shown", _play.chosen_offer())
 
 
 ## A phone-only chapter still has a destination in STORY.
@@ -2462,7 +2480,7 @@ func _place_coach() -> void:
 	# on the chip bar), so the two never stack.
 	_hold_hint.visible = id != "map_hold" and _hint_room()
 	if id == "map_hold":
-		at.y = (s.end.y if _play.open_up() else _chip_bar.position.y) - m - _coach.size.y
+		at.y = (_chip_bar.position.y if not _play.open_up() else _car_btn.position.y if _car_btn.visible else s.end.y) - m - _coach.size.y
 	if _play.open_up():  # centred on what the posters leave of the map
 		at.x = s.position.x + maxf(0.0, (float((_play.rects()["play_fold"] as Rect2).position.x) - s.position.x - _coach.size.x) * 0.5) if id != "map_quests" else at.x
 	if sheet_on() and id == "map_hold":
@@ -2655,7 +2673,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			if not _touches.has(t.index):
 				return  # a release of a press a button took (06: it cleared another finger's tap)
-			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
+			if not t.canceled and _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
 				if not _tap_face(t.position) and not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
 					close_card()  # a tap on the map away from the card closes it (iPhone 14 Dec)

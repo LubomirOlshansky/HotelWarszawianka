@@ -30,6 +30,7 @@ extends Control
 ## 2026-11-01: Jazda's first column ends with "Utknąłeś? · Stuck?" and POMOC DROGOWA (closes the
 ## card and tows the car onto the nearest road: main.gd `_unstuck`, key "unstuck").
 
+signal river_race_requested
 signal changed(key: String, value: Variant)
 signal closed
 
@@ -950,6 +951,14 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 1))
 	perf_row.add_child(track)
+	var river_words := Dialogue.words("settings", "river_race")
+	var river := _word_button(river_words[0], river_words[1])
+	river.name = "river_race"
+	river.pressed.connect(func() -> void:
+		close()
+		river_race_requested.emit())
+	perf_row.add_child(river)
+
 	# ... and its pilot from behind the car: a lap past Hala Koszyki between barriers, and the same lap
 	# from above, to compare (F 2026-12-23).
 	var koszyki := _word_button("KOSZYKI", "KOSZYKI")

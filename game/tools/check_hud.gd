@@ -2392,7 +2392,8 @@ func _check_history(hud: Hud, tag: String) -> int:
 	hud.messages.mark_all_seen()
 	hud.set_speed(0)
 	hud._frame(Messages.STOP_TIME)
-	hud.open_phone({})
+	hud.open_phone(PhoneRules.model({}))
+	hud.phone_hub.show_people()
 	if hud.phone_hub.find_child("unread", true, false) != null:
 		problems.append(tag + " an unread row with nothing missed")
 	hud.phone_hub.close()
@@ -2417,7 +2418,8 @@ func _check_history(hud: Hud, tag: String) -> int:
 		hud.set_speed(0)
 		hud._frame(Messages.STOP_TIME)
 		# No box of its own on the driving screen (F 2026-12-22): the phone counts them and opens them.
-		hud.open_phone({})
+		hud.open_phone(PhoneRules.model({}))
+		(hud.phone_hub.find_child("app_people", true, false) as Button).pressed.emit()
 		await process_frame
 		await process_frame
 		var unread := hud.phone_hub.find_child("unread", true, false) as Button
@@ -2744,15 +2746,15 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 	fm._place()
 
 
-## What a poster promises is read whole: every kind of mission, the loan and a job left half done, on the big
+## What a poster promises is read whole: every kind of mission, the helicopter and a job left half done, on the big
 ## one in two lines at most and on a small one in one, and CONTINUE beside DRIVE THERE.
 func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	var play: Control = fm._play
 	var was: Dictionary = play.offers[1].duplicate()
 	var forms: Array = []
 	for k: String in play.PlayNow.KINDS:
-		forms.append({"kind": k, "loan": false, "stage": 0})
-	forms += [{"loan": true, "stage": 0}, {"loan": false, "stage": 1}, {"loan": false, "stage": 2}]
+		forms.append({"kind": k, "stage": 0})
+	forms += [{"stage": 1}, {"stage": 2}]
 	for form: Dictionary in forms:
 		play.offers[1].merge(form.merged({"min": 5}), true)
 		for i in [0, 1]:
@@ -2775,6 +2777,27 @@ func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	fm._fit()
 
 
+## Nothing of the roof screen leaves the safe area, lies on another part or is too small for a finger; no word is cut.
+func _check_roof_screen(g: Node, where: String, pt: float, safe: Rect2) -> void:
+	var rs: Dictionary = g.card.ui_rects()
+	for k: String in rs:
+		if not safe.grow(0.5).encloses(rs[k]):
+			problems.append("%s: %s is outside the safe area (%s of %s)" % [where, k, _pts(rs[k], pt), _pts(safe, pt)])
+		if not k in ["card", "mirek", "purse"]:
+			_check_touch("%s %s" % [where, k], rs[k], pt, safe)
+		for other: String in rs:
+			if other > k and not "card" in [k, other] and (rs[k] as Rect2).intersection(rs[other]).get_area() > pt * pt:
+				problems.append("%s: %s overlaps %s" % [where, k, other])
+	if (rs["mirek"] as Rect2).intersects(rs["card"]):
+		problems.append("%s: Mirek's words lie on the tray" % where)
+	_check_fonts(g.card._roof, where, pt)
+	for l: Label in g.card._roof.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			if wide > l.size.x + 1.0:
+				problems.append("%s: \"%s\" is cut (%.0f of %.0f px)" % [where, l.text, wide, l.size.x])
+
+
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
@@ -2792,6 +2815,14 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	facts["play_now"] = true
 	fm.centre = fm.car  # as the map opens
 	fm.set_book(facts.duplicate(true))
+	# The first receipt opens the map like this: posters that are up already move the map no second time.
+	var middle: Vector2 = fm.centre
+	var tips: Variant = fm.hints
+	fm.first_choice()
+	if not fm.centre.is_equal_approx(middle):
+		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
+	fm.hints = tips
+	fm._note_t = 0.0
 	await process_frame
 	_expect_play(fm, where, true)
 	var rs: Dictionary = fm.rects()
@@ -2831,6 +2862,23 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	var car_x: float = fm.to_screen(fm.car).x
 	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: the car is under the sheet" % where)
+	# While Mirek's gift waits (garage.gd), MY CAR says so from the map's first look on, left of the posters.
+	var lang_was := Lang.code
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		fm.my_car_gift = func() -> Array: return ["coś na dach, gratis", "something for your roof, free"]
+		var gs: Dictionary = fm.rects()
+		if not gs.has("my_car") or not str(fm._car_btn.text).contains(" · "):
+			problems.append("%s: MY CAR does not say that the gift waits (%s)" % [where, code])
+			continue
+		_check_touch("%s MY CAR with the gift (%s)" % [where, code], gs["my_car"], pt, safe)
+		for k: String in gs:
+			if k != "my_car" and (gs[k] as Rect2).intersects(gs["my_car"]):
+				problems.append("%s: MY CAR with the gift and %s overlap (%s)" % [where, k, code])
+	Lang.set_code(lang_was)
+	fm.my_car_gift = Callable()
+	if fm.rects().has("my_car"):
+		problems.append("%s: MY CAR stays beside the posters without a gift" % where)
 	# Another card.
 	var at := -1
 	for i in fm._play.offers.size():
@@ -3741,6 +3789,28 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		problems.append("%s MOJE AUTO: a buy is not held for the workshop (%s)" % [tag, act.disabled])
 	if not g.card.stage.visible or g.card.stage.mode != "mine":
 		problems.append("%s MOJE AUTO: the stage is not up in its own mode" % tag)
+	g.close_card()
+	# Mirek's roof screen (garage_roof.gd) in both languages: from the street with his gift, with no money
+	# and after, and at the workshop with its way on to the shop.
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		g.card.queue_free()
+		g.card = null
+		w.tune = {}
+		w.keep.erase(g.GIFT)
+		w.keep.erase(g.INVITE)
+		w.zl = 130
+		g.earn_gift()
+		for how: String in ["remote", "garage"]:
+			g.open_card(g.GarageCard.ROOF, how)
+			for id: String in ["roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]:
+				g.card._roof.picked.emit(id)
+				await process_frame
+				await process_frame
+				_check_roof_screen(g, "%s roof screen %s %s (%s)" % [tag, how, id, code], pt, safe)
+				states += 1
+			g.close_card()
+	Lang.set_code(lang_was)
 	g.close_card()
 	g.card.queue_free()
 	g.queue_free()
