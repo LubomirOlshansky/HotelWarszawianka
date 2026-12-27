@@ -3153,7 +3153,9 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		var c := (rec.pos[t * 3] + rec.pos[t * 3 + 1] + rec.pos[t * 3 + 2]) / 3.0
 		if not reach.has_point(Vector2(c.x, c.z)):
 			outside += 1
-		if rec.codes[t * 3] < 2.0:
+		# 0.3 is the building shader's own tile and sheet roof (rynek_houses.gd RH_ROOF_MODE, miodowa_wschod.gd
+		# MW_ROOF_MODE): it joins the city's building surface, so it is no draw call of its own.
+		if rec.codes[t * 3] < 2.0 and absf(rec.codes[t * 3] - 0.3) > 0.001:
 			plain += 1
 		tiles[Chunked.tile_of(c)] = true
 	if key == "kemal":
