@@ -28,14 +28,17 @@ const WP_OLD_ROOF_CENTRES := {
 
 # Daylight colours from the corresponding orbits and street views in the specs.
 const WP_CHALK := Color("#e0ded7")
-const WP_GRAVEL := Color("#a5a198")
+const WP_GRAVEL := Color("#8c8e90")
 const WP_PLANT := Color("#70797b")
 const WP_PITCH_WALL := Color("#d7d2c6")
-const WP_BLUE_ROOF := Color("#778898")
+const WP_BLUE_ROOF := Color("#72879c")
+const WP_PITCH_RAIL := Color("#969394")
+const WP_FLAT_DARK := 0.33
 const WP_BUFF := Color("#c4ae8a")
 const WP_SLATE := Color("#50555a")
-const WP_DARK := Color("#49484a")
-const WP_SLAB := Color("#292b31")
+const WP_DARK := Color("#515255")
+const WP_SLAB := Color("#5f6163")
+const WP_GLASS_RAIL := Color("#a3b2b9")
 const WP_MULLION := Color("#303942")
 const WP_CREAM := Color("#c1b8a6")
 const WP_JOINERY := Color("#dfdbcf")
@@ -110,41 +113,86 @@ func _build_wp_pitched(site: Dictionary) -> void:
 	_g = _ground_under(ring)
 	kit_front(outline[0], outline[1])
 	kit_night("flats_warm")
-	kit_flat(6.0, true) # Profile: flats_warm
 	var eave := _g + 23.7
 	var west_eave := _g + 24.7
 	var end_eave := _g + 19.1
 	var long := _wp_slice(ring, Rect2(-10.0, -1.0, 60.0, 13.94))
 	var west := _wp_slice(ring, Rect2(32.0, 12.94, 18.0, 12.23))
 	var end := _wp_slice(ring, Rect2(32.0, 25.17, 18.0, 13.0))
+	var inward := _b
+	var gables: Array[Vector2] = []
+	for u: float in [-1.1, 42.0]:
+		# In the mapped facade frame the street is at v = 0. The old triangles had
+		# their fronts at -0.18 m, inside the eave detail, and had no wall below them.
+		var projection := _lrect(Rect2(u - 3.28, -1.12, 6.56, 1.48))
+		long = kit_ccw(Geometry2D.merge_polygons(long, projection)[0])
+		ring = kit_ccw(Geometry2D.merge_polygons(ring, projection)[0])
+		gables.append(_w(u, -1.21))
 	_prism(long, _g - 0.8, eave, WP_PITCH_WALL, WP_BLUE_ROOF, M_STONE, M_STONE)
 	_prism(west, _g - 0.8, west_eave, WP_PITCH_WALL, WP_BLUE_ROOF, M_STONE, M_STONE)
 	_prism(end, _g - 0.8, end_eave, WP_PITCH_WALL, WP_BLUE_ROOF, M_STONE, M_STONE)
 	# The long east ridge, the larger west corner hip and the lower return.
 	_hip(11.9, 6.45, 21.3, 6.6, eave, 4.0, WP_BLUE_ROOF)
-	_hip(40.9, 12.56, 7.95, 12.75, eave, 5.6, WP_BLUE_ROOF)
-	_hip(39.45, 30.9, 6.55, 5.9, end_eave, 4.0, WP_BLUE_ROOF)
-	# Two street gables rise across the south slope, with smaller dormers between.
-	var inward := _b
-	var gables: Array[Vector2] = []
-	for u: float in [-4.4, 39.3]:
-		gables.append(_w(u, -0.18))
-	for base: Vector2 in gables:
+	_hip(40.9, 12.56, 7.95, 12.75, eave, 5.6, WP_BLUE_ROOF.darkened(0.11))
+	_hip(39.45, 30.9, 6.55, 5.9, end_eave, 4.0, WP_BLUE_ROOF.lightened(0.07))
+	for base in gables:
 		kit_front(base, base + inward)
-		_gable(0.0, 6.6, 0.0, 2.55, eave - 0.18, 2.9, WP_PITCH_WALL, WP_BLUE_ROOF, false)
+		_gable(0.0, 7.6, 0.0, 3.35, eave - 0.05, 3.2, WP_PITCH_WALL, WP_BLUE_ROOF, false)
+		# Face the street in the gable's plane for the two small attic panes.
+		kit_front_out(_w(0.0, -1.20), _w(0.0, 1.20), -inward)
+		kit_flat(6.0, true, WP_FLAT_DARK) # Profile: flats_warm
+		_wp_home_bay(0.77, eave + 0.70, 1.06, 0.30, WP_JOINERY)
+		_wp_home_bay(1.63, eave + 0.70, 1.06, 0.30, WP_JOINERY)
 	kit_front(outline[0], outline[1])
-	for u: float in [1.8, 7.3, 12.9, 19.0, 24.9, 30.0]:
-		kit_peak_dormer(_w(u, 1.8), -_b, eave + 1.05, 1.55, 1.15, 0.6, WP_BLUE_ROOF)
+	for u: float in [4.7, 9.5, 15.0, 20.4, 25.6, 30.1]:
+		kit_peak_dormer(_w(u, 1.9), -_b, eave + 1.13, 1.68, 1.22, 0.60, WP_BLUE_ROOF)
 	for u: float in [1.5, 9.0, 17.0, 25.0, 31.0]:
 		kit_chimney(u, 6.45, eave + 3.72, 1.3, WP_PITCH_WALL, 0.72)
-	# Seven floors under the eaves: brown casements, white balconies on every third axis.
-	var look := {"h": 1.45, "hw": 0.62, "pitch": 2.65, "frame": WP_JOINERY, "flat": 6.0, "lean": true, "every": 3,
-			"rail": Rail.SOLID, "rail_colour": WP_CHALK, "slab": WP_PITCH_WALL, "depth": 0.95, "first": 1}
 	var sills := _wp_sills(_g + 1.5, 2.95, 7)
-	kit_plain_sides(long, sills, look, _wp_joints(long, ring))
-	kit_plain_sides(west, sills, look, _wp_joints(west, ring))
-	kit_plain_sides(end, sills.slice(0, 6), look, _wp_joints(end, ring))
+	_wp_pitched_sides(long, ring, sills, -inward)
+	_wp_pitched_sides(west, ring, sills, -inward)
+	_wp_pitched_sides(end, ring, sills.slice(0, 6), -inward)
 	_collide(ring)
+
+
+## Each front has its own flat ranks. The home part varies curtains and blinds within the lit flats.
+func _wp_home_bay(u: float, y: float, h: float, hw: float, frame: Color) -> void:
+	var flat := unpack_pane(_lit_flat(u, y))
+	kit_home_window(u, y, h, hw, [1.0], frame, PAL_GLASS_DARK, flat.y)
+
+
+func _wp_pitched_sides(part: PackedVector2Array, whole: PackedVector2Array, rows: Array, street: Vector2) -> void:
+	var joints := _wp_joints(part, whole)
+	for i in part.size():
+		var a := part[i]
+		var b := part[(i + 1) % part.size()]
+		var width := a.distance_to(b)
+		if width < 2.72 or (a + b) * 0.5 in joints:
+			continue
+		var normal := _out(part, a, b)
+		kit_front_out(a, b, normal)
+		kit_flat(6.0, true, WP_FLAT_DARK) # Profile: flats_warm
+		var street_range := normal.dot(street) > 0.95 and width > 20.0
+		var axes := kit_rhythm(0.45, width - 0.45, [1, 1.5, 1, 1.25, 1.7, 1, 1.35, 1.7, 1.1, 1]
+				if street_range else _wp_equal_bays(width, 2.65))
+		for k in axes.size():
+			var u: float = axes[k]
+			var stack := k in [1, 4, 7] if street_range else axes.size() > 2 and k % 3 == 1
+			for i_row in rows.size():
+				var sill: float = rows[i_row]
+				var balcony := stack and i_row > 0
+				if balcony:
+					var half := 1.35 if street_range else 0.99
+					kit_balcony_run(u - half, u + half, sill - 0.74, Rail.SOLID, WP_PITCH_RAIL,
+							WP_PITCH_RAIL.darkened(0.12), 1.26 if street_range else 0.95)
+				_wp_home_bay(u, sill - 0.65 if balcony else sill, 2.10 if balcony else 1.45, 0.62, WP_JOINERY)
+
+
+func _wp_equal_bays(width: float, pitch: float) -> Array:
+	var rhythm: Array = []
+	rhythm.resize(maxi(1, roundi((width - 1.4) / pitch)))
+	rhythm.fill(1.0)
+	return rhythm
 
 
 func _build_wp_courtyard_north(site: Dictionary) -> void:
@@ -158,14 +206,16 @@ func _build_wp_courtyard_north(site: Dictionary) -> void:
 	var east := _wp_slice(ring, Rect2(4.8, -1.0, 25.0, 26.0))
 	var y_west := _g + 23.8
 	var y_east := _g + 26.8
-	_prism(west, _g - 0.8, y_west, WP_CHALK, WP_GRAVEL, M_STONE, M_STONE)
-	_prism(east, _g - 0.8, y_east, WP_CHALK, WP_GRAVEL, M_STONE, M_STONE)
+	_prism(west, _g - 0.8, y_west, WP_CHALK, WP_GRAVEL.lightened(0.06), M_STONE, M_STONE)
+	_prism(east, _g - 0.8, y_east, WP_CHALK, WP_GRAVEL.lightened(0.06), M_STONE, M_STONE)
 	_parapet(west, y_west, 0.42, WP_CHALK)
 	_parapet(east, y_east, 0.47, WP_CHALK)
 	for u: float in [-16.8, -11.0, -5.0, 1.0]:
 		_lbox(u, 16.1, 1.25, 0.9, y_west, y_west + 0.85, WP_PLANT)
 	for u: float in [7.4, 14.0, 19.5, 24.1]:
 		_lbox(u, 6.7, 1.4, 1.05, y_east, y_east + 0.94, WP_PLANT)
+	_lbox(-7.9, 14.63, 9.5, 0.38, y_west, y_west + 0.43, WP_PLANT.darkened(0.12))
+	_lbox(15.8, 8.15, 9.4, 0.37, y_east, y_east + 0.46, WP_PLANT.darkened(0.12))
 	# The long sides are dark bands of wide windows and shallow glass balconies; the two ends are bare
 	# white render in the 3D view, and stay so.
 	var look := {"h": 1.62, "hw": 0.98, "pitch": 2.75, "frame": WP_PLANT, "flat": 6.0, "lean": true, "every": 2,
@@ -193,6 +243,7 @@ func _build_wp_courtyard_south(site: Dictionary) -> void:
 	_parapet(head, y_head, 0.47, WP_CHALK)
 	for v: float in [4.8, 10.0, 16.0, 23.5, 31.0]:
 		_lbox(7.4, v, 1.7, 1.04, y_leg, y_leg + 0.83, WP_PLANT)
+	_lbox(9.58, 17.9, 0.44, 14.05, y_leg, y_leg + 0.43, WP_PLANT.darkened(0.12))
 	for box: Vector4 in [Vector4(4, 43, 1.7, 2.1), Vector4(8, 51, 1.6, 2.0),
 			Vector4(18, 43, 3.1, 2.2), Vector4(13, 47, 1.15, 1.7)]:
 		_lbox(box.x, box.y, box.z, box.w, y_head, y_head + 1.18, WP_PLANT)
@@ -238,24 +289,29 @@ func _build_wp_point(site: Dictionary) -> void:
 			length = width
 	kit_front_out(ring[edge], ring[(edge + 1) % ring.size()], Vector2.RIGHT)
 	kit_night("panel_estate", top - _g)
-	kit_flat(5.5, true) # Profile: panel_estate
 	var tan := Color("#a1917e")
 	_lbox(length * 0.50, -8.8, 9.3, 1.75, top, top + 1.92, tan, M_STONE, WP_SLATE.lightened(0.12))
 	_lbox(length * 0.82, -8.8, 1.10, 1.75, top, top + 0.85, tan, M_STONE, WP_SLATE)
 	# Eleven low floors. The long sides carry rust-brown balconies, the ends a pale stack with white ones.
-	var sides: Array = []
-	var gables: Array = []
+	var sills := _wp_sills(_g + 2.35, 2.8, 11)
+	# This block's face origins deal fewer early-evening lit flats from the same profile.
+	var dark := 0.22 if site["key"] == "wp_2753" else WP_FLAT_DARK
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		(sides if a.distance_to(b) > 20.0 else gables).append((a + b) * 0.5)
-	var sills := _wp_sills(_g + 2.35, 2.8, 11)
-	var look := {"h": 1.35, "hw": 0.78, "pitch": 3.0, "frame": WP_CHALK, "flat": 5.5, "lean": true, "every": 3,
-			"rail": Rail.SOLID, "rail_colour": Color("#7d5648"), "slab": WP_BUFF.darkened(0.12), "first": 1}
-	kit_plain_sides(ring, sills, look, gables)
-	look["rail_colour"] = WP_CHALK
-	look["pitch"] = 2.6
-	kit_plain_sides(ring, sills, look, sides)
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(5.5, true, dark) # Profile: panel_estate
+		var long_side := width > 20.0
+		var rail := Color("#7d5648") if long_side else WP_CHALK
+		var axes := kit_rhythm(0.7, width - 0.7, _wp_equal_bays(width, 3.0 if long_side else 2.6))
+		for k in axes.size():
+			var u: float = axes[k]
+			for row in sills.size():
+				var sill: float = sills[row]
+				var balcony := row > 0 and k % 3 == 1
+				if balcony:
+					kit_balcony_run(u - 1.03, u + 1.03, sill - 0.82, Rail.SOLID, rail, WP_BUFF.darkened(0.12))
+				_wp_home_bay(u, sill - 0.72 if balcony else sill, 2.07 if balcony else 1.35, 0.78, WP_CHALK)
 	_collide(ring)
 
 
@@ -272,7 +328,8 @@ func _build_wp_okopowa(site: Dictionary) -> void:
 	var terrace: PackedVector2Array = Geometry2D.clip_polygons(ring, cut)[0]
 	upper = kit_ccw(_simplify(upper, 0.075))
 	terrace = kit_ccw(_simplify(terrace, 0.075))
-	var deck := Color("#aaa498")
+	var deck := WP_GRAVEL.lightened(0.04)
+	var wing := terrace
 	var step_y := _g + 7.1
 	_prism(ring, _g - 0.82, step_y, WP_DARK, WP_NO_CAP, M_STONE, M_STONE)
 	_prism(upper, step_y, high_y, WP_DARK, deck, M_STONE, M_STONE)
@@ -327,6 +384,8 @@ func _build_wp_okopowa(site: Dictionary) -> void:
 	_parapet(terrace, low_y, 0.48, WP_SLAB)
 	_lbox(12.0, 10.2, 3.7, 1.5, high_y, high_y + 1.05, WP_PLANT)
 	_lbox(36.0, 6.2, 3.1, 1.5, high_y, high_y + 0.90, WP_PLANT)
+	_lbox(12.0, 7.88, 9.1, 0.59, high_y, high_y + 0.51, WP_PLANT.darkened(0.14))
+	_lbox(30.7, 4.03, 7.7, 0.56, high_y, high_y + 0.50, WP_PLANT.darkened(0.14))
 	for box: Vector3 in [Vector3(1.0, 10.7, 0.85), Vector3(4.1, 13.5, 0.7),
 			Vector3(11.0, 18.0, 0.8), Vector3(20.8, 9.6, 0.85), Vector3(25.0, 6.3, 0.75)]:
 		_lbox(box.x, box.y, box.z, 0.72, high_y, high_y + 0.46, WP_PLANT)
@@ -359,13 +418,16 @@ func _build_wp_okopowa(site: Dictionary) -> void:
 		var b := outline[edge + 1]
 		kit_front_out(a, b, _out(outline, a, b))
 		_wp_okopowa_bands(5, [1.3, 1.0] if _front_w > 8.0 else [1.0], 2.9)
+	_wp_okopowa_wrap(upper, outline, [0, 1, 2, 3, 4, 5, 13], 7, 3.2, 3.31)
+	_wp_okopowa_wrap(wing, outline, [5, 6, 7, 8], 5, 2.9, 3.10)
 	_collide(ring)
 
 
-## Group the street glass with dark gaps between bands and deep shadows at balcony doors.
+
+## Recessed glazing behind the continuous slabs and glass rails.
 func _wp_okopowa_bands(floors: int, groups: Array, base: float) -> void:
 	kit_flat(5.8, true) # Profile: flats_warm
-	var glass := PAL_GLASS_STEEL.darkened(0.28)
+	var glass := PAL_GLASS_STEEL.darkened(0.14)
 	var width := _front_w - 0.9
 	var unit := 0.0
 	for group: float in groups:
@@ -377,16 +439,37 @@ func _wp_okopowa_bands(floors: int, groups: Array, base: float) -> void:
 		for row in floors:
 			var y := _g + base + floor_h * row
 			if groups.size() >= 3 and i % 2 == 1:
-				kit_ribbon(u + 0.40, u + span - 0.40, y + 0.23, 2.55, 1.7, WP_SLAB, glass.darkened(0.22))
-				kit_balcony_run(u + 0.40, u + span - 0.40, y + 0.24,
-						Rail.GLASS, glass, WP_SLAB, 0.72)
+				kit_ribbon(u + 0.40, u + span - 0.40, y + 0.28, 2.50, 1.7, WP_SLAB, glass.darkened(0.22))
 			else:
 				kit_ribbon(u + 0.12, u + span - 0.12, y + 0.34, 2.38, 1.5, WP_MULLION, glass)
 		u += span
+
+
+## A mitred slab and rail follow the street edges, including the short faces of the chamfer.
+func _wp_okopowa_wrap(ring: PackedVector2Array, outline: PackedVector2Array, street: Array,
+		floors: int, base: float, floor_h: float) -> void:
+	var edges: Array = []
+	for i in ring.size():
+		var mid := (ring[i] + ring[(i + 1) % ring.size()]) * 0.5
+		for j: int in street:
+			var p := Geometry2D.get_closest_point_to_segment(mid, outline[j], outline[(j + 1) % outline.size()])
+			if p.distance_to(mid) < 0.12:
+				edges.append(i)
+				break
+	if edges.is_empty():
+		return
+	var rim := _ring_out(ring, 0.52)
+	_mode = M_STONE
 	for row in floors:
 		var y := _g + base + floor_h * row
-		kit_ledge(0.16, _front_w - 0.16, y - 0.20, 0.23, WP_SLAB, 0.24)
-	kit_shade(0.12, _front_w - 0.12, _g + base - 0.02, 0.25, WP_SLAB, 0.052)
+		for i: int in edges:
+			var j := (i + 1) % ring.size()
+			var a := rim[i]
+			var b := rim[j]
+			_wall(a, b, y - 0.26, y + 0.24, _out(rim, a, b), WP_SLAB)
+			_quad(Vector3(ring[i].x, y + 0.24, ring[i].y), Vector3(ring[j].x, y + 0.24, ring[j].y),
+					Vector3(b.x, y + 0.24, b.y), Vector3(a.x, y + 0.24, a.y), Vector3.UP, WP_SLAB.lightened(0.14))
+		kit_terrace_rail(ring, y + 0.24, 1.07, WP_GLASS_RAIL, PAL_ALUMINIUM, -0.44, edges)
 
 
 func _build_wp_tenement(site: Dictionary) -> void:
@@ -514,7 +597,7 @@ func _build_wp_new_east(site: Dictionary) -> void:
 	kit_front(ring[0], ring[1])
 	kit_night("flats_warm")
 	kit_flat(6.0, true) # Profile: flats_warm
-	_prism(ring, _g + 3.3, _g + 30.7, WP_CHALK, WP_GRAVEL, M_STONE, M_STONE)
+	_prism(ring, _g + 3.3, _g + 30.7, WP_CHALK, WP_GRAVEL.lightened(0.03), M_STONE, M_STONE)
 	_mode = M_STONE
 	_soffit(ring, _g + 3.3, WP_CHALK.darkened(0.28))
 	for part: PackedVector2Array in site["plinths"]:
@@ -534,7 +617,7 @@ func _build_wp_new_west(site: Dictionary) -> void:
 	kit_front(ring[0], ring[1])
 	kit_night("flats_warm")
 	kit_flat(6.0, true) # Profile: flats_warm
-	_prism(ring, _g - 0.85, _g + 27.4, WP_CHALK, WP_GRAVEL, M_STONE, M_STONE)
+	_prism(ring, _g - 0.85, _g + 27.4, WP_CHALK, WP_GRAVEL.darkened(0.07), M_STONE, M_STONE)
 	# Newer than the 3D view: narrower windows and dark balcony screens than next door, an assumption.
 	kit_ledge_ring(ring, _g + 3.35, 0.24, WP_SLATE, 0.12)
 	kit_plain_sides(ring, _wp_sills(_g + 4.5, 2.9, 8), {"h": 1.6, "hw": 0.7, "pitch": 2.5, "frame": WP_MULLION,

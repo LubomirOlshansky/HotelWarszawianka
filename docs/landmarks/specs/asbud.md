@@ -29,12 +29,12 @@ north side is the first thing seen from Rondo Daszyńskiego. The towers' name on
 
 ## 4. Roof
 
-Brown gravel decks with black vents behind low parapets. Two pale sunshade strips on the high cream house and along
+Cool grey decks with long rows of air handlers and ducts behind low parapets. Two pale sunshade strips on the high cream house and along
 the office. The towers end in a white rim, white plant and open arms, with ASBUDKA in green letters.
 
 ## 5. Colour and material
 
-Cream #e4ded0, white #e9e7e1, wood #a5845f, gravel #6d625b, sunshades #e0d8bb. Towers: glass #2f4d6c, ribs #e6e1d3,
+Cream #e4ded0, white #e9e7e1, wood #a5845f, deck #686b6d, sunshades #e0d8bb. Towers: glass #2f4d6c, ribs #e6e1d3,
 gold #b99a5c, rust #8f4a34. All M_STONE and the shared window glass.
 
 ## 6. Ground
@@ -57,7 +57,7 @@ By day and in rain: the low sun picks out the towers' white ribs and gold frames
 
 ## 8. Detail level and budget
 
-L2, block-size exception (two towers, five houses). Budget 24700, measured 20615 triangles.
+L2, block-size exception (two towers, five houses). Budget 24198, measured 20165 triangles.
 
 ## 9. Parts table
 

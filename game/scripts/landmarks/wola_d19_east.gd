@@ -5,7 +5,7 @@ extends "res://scripts/landmarks/shared.gd"
 const D19E_AXIS := Vector2(0.942, -0.335)
 const D19E_BASE := 4.3
 const D19E_FLOOR := 3.3
-const D19E_DECK := Color("#827f78")
+const D19E_DECK := Color("#7e8082")
 const D19E_PLANT := Color("#a3a5a1")
 const D19E_GARDEN := Color("#677851")
 const D19E_AMBER := Color("#d9b578")
@@ -153,6 +153,9 @@ func _d19e_storefront(width: float, bays: int, glass: Color, display: Array[int]
 
 
 func _d19e_wings(origin: Vector2, wings: Array, wall: Color, edge: Color, dress: Callable) -> void:
+	var membrane := D19E_DECK.darkened(0.07) if wall == H04_STONE else D19E_DECK
+	if wall in [H08_FRAME, H12_FRAME]:
+		membrane = D19E_DECK.lightened(0.06 if wall == H08_FRAME else 0.11)
 	for wing: Array in wings:
 		var rect: Rect2 = wing[0]
 		var floors: int = wing[1]
@@ -163,7 +166,7 @@ func _d19e_wings(origin: Vector2, wings: Array, wall: Color, edge: Color, dress:
 		for side in 4:
 			_d19e_exposed(origin, rect, side, base, deck, wings, wing[2][side], wall, edge, dress)
 		_d19e_frame(origin)
-		_cap(_lrect(rect), deck, D19E_DECK)
+		_cap(_lrect(rect), deck, membrane)
 		var cap: Rect2 = rect.grow(-inset)
 		if inset > 0.0:
 			kit_terrace_rail(_lrect(rect), deck, 0.94, H08_GLASS if wall == H08_FRAME else H12_GLASS,
@@ -172,7 +175,7 @@ func _d19e_wings(origin: Vector2, wings: Array, wall: Color, edge: Color, dress:
 				var width := _d19e_front(origin, cap, side)
 				dress.call(width, side, deck, top - 0.46, wing[2][side], wall, edge)
 			_d19e_frame(origin)
-			_cap(_lrect(cap), top - 0.46, D19E_DECK)
+			_cap(_lrect(cap), top - 0.46, membrane)
 		if wing.size() == 5:
 			kit_roof_parapet(cap, top - 0.46, top - 0.46, top, edge, edge.lightened(0.12), 0.29)
 		_d19e_plant(cap, top - 0.46, wing[4])
@@ -356,18 +359,23 @@ func _d19e_plant(rect: Rect2, y: float, groups: int) -> void:
 		return
 	var along_u := rect.size.x > rect.size.y
 	var length := rect.size.x if along_u else rect.size.y
+	var breadth := rect.size.y if along_u else rect.size.x
 	var step := (length - 4.0) / groups
 	var middle := rect.get_center()
+	var axis := Vector2.RIGHT if along_u else Vector2.DOWN
+	var cross := Vector2.DOWN if along_u else Vector2.RIGHT
+	var offset := minf(2.25, breadth * 0.24)
 	for i in groups:
 		var along := -length * 0.5 + 2.0 + step * (i + 0.5)
-		var centre := middle + (Vector2(along, 0) if along_u else Vector2(0, along))
-		var long_half := minf(step * 0.32, 3.2)
-		var h := 1.25 if i in [0, groups - 1] else 0.7
-		_lbox(centre.x, centre.y, long_half if along_u else 1.72, 1.72 if along_u else long_half,
-			y, y + h, D19E_PLANT)
-		var duct := centre + (Vector2(0, -2.74) if along_u else Vector2(-2.74, 0))
-		_lbox(duct.x, duct.y, long_half * 0.74 if along_u else 0.40,
-			0.40 if along_u else long_half * 0.74, y, y + 0.36, D19E_PLANT.darkened(0.18))
+		var long_half := minf(step * 0.39, 3.8)
+		for side: float in [-1.0, 1.0]:
+			var centre := middle + axis * along + cross * offset * side
+			var h := 1.25 if side < 0.0 and i in [0, groups - 1] else 0.76
+			_lbox(centre.x, centre.y, long_half if along_u else 1.06, 1.06 if along_u else long_half,
+					y, y + h, D19E_PLANT)
+	var duct := length * 0.5 - 2.0
+	_lbox(middle.x, middle.y, duct if along_u else 0.48, 0.48 if along_u else duct,
+			y, y + 0.50, D19E_PLANT.darkened(0.18))
 
 
 func _d19e_link_planter(rect: Rect2, y: float) -> void:

@@ -41,10 +41,10 @@ The house numbers on H04 and H08 are unconfirmed.
 
 ## 4. Roof
 
-Flat grey decks. H03 has compact plant clusters on each major wing and low pale parapets.
+Cool grey decks vary by house from the #7e8082 base. H03 has low pale parapets on each major wing.
 H04 has a long dark north roof with distributed plant and an exposed lower strip to the south.
 H08 and H12 have inset upper decks with pale rims and dense, low plant. The lower links read
-as open terraces with guard rails. Plant is grouped into boxes and runs at this scale.
+as open terraces with guard rails. Roof equipment stands in two rows with a continuous central duct.
 
 ## 5. Colour and material
 
@@ -76,8 +76,8 @@ By day and in rain: Low sun picks up the white H03 piers and the pale H08 floor 
 
 ## 8. Detail level and budget
 
-L2, triangle budget 8907 for the four-house site (estate exception). The measured 7422 triangles
-cover H03 (3842), H04 (524), H08 (1988) and H12 (1068). The geometry goes into the roof steps,
+L2, triangle budget 17892 for the four-house site (estate exception). The measured 14910 triangles
+cover H03, H04, H08 and H12. The geometry goes into the roof steps,
 loggia depth, commercial base and slab rhythms in the photographed elevations. Unphotographed
 sides stop at massing.
 

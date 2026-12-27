@@ -20,6 +20,10 @@ and NOHO ONE in construction", with eleven photos.
   Polfa pharmaceutical works, about 5 ha by Prosta/Kasprzaka; precast concrete and stone, round
   columns, cornices; the "cascades" are terraces stepping down from penthouses; the first phase has
   its permit; Atlas Ward builds it.
+- May 2, 2026 view from Kasprzaka: refs/wola_noho/street/map_1640936440493417.jpg. The navy
+  hoarding and a dark billboard stand in front of an open yard, with the stepped phase-one houses
+  rising to the south. The orbits in refs/wola_noho/3dtiles/ show the same open yard, service lanes,
+  cabin rows and the cranes along the stepped houses.
 - otodom/tabelaofert listings: "19. Dzielnica" is the estate on Kolejowa and Przyokopowa.
 - OpenStreetMap: the plot is `landuse=construction`; the estate is 65 mapped parts (podiums 4.3 m,
   blocks 14-34 m, set-back top floors), 63 of them in `d19` and two in `kolejowa43`; the Towarowa
@@ -30,13 +34,13 @@ and NOHO ONE in construction", with eleven photos.
   the 2026-12-22 rewrite, so what this spec says they show is carried over from 2026-11-07.
 
 Brand rule: the site's name is the parody OHO ONE, the contractor's ATLAS WIATR, the developer's
-ASBUDKA. The estate's name is a place name (like Osiedle Za Żelazną Bramą). The card does not name
+ASBUDKA. The billboard is plain. The estate's name is a place name (like Osiedle Za Żelazną Bramą). The card does not name
 the drug company: "medicines were made here".
 
 ## 1. Identity
 
-`noho`: the former drug works' plot on Kasprzaka as NOHO ONE's live building site (parody OHO ONE), two
-topped-out blocks in scaffolding, three cranes and a busy yard. `d19`: the west houses of the "19. Dzielnica" estate
+`noho`: the former drug works' plot on Kasprzaka as NOHO ONE's live building site (parody OHO ONE), an
+open work yard with navy hoarding, a billboard and three cranes along its southern edge. `d19`: the west houses of the "19. Dzielnica" estate
 on Kolejowa and Przyokopowa, H05, H06, H07, H10 and H11, each in its own look since 2026-12-26. Kolejowa 43
 (the south wing of H10) is a site of its own, `kolejowa43` ([spec](kolejowa43.md)).
 
@@ -45,8 +49,10 @@ on Kolejowa and Przyokopowa, H05, H06, H07, H10 and H11, each in its own look si
 3D check: refs/wola_d19s/3dtiles/wola_d19s_top.png, with refs/wola_d19n/3dtiles/wola_d19n_top.png and refs/wola_noho/3dtiles/wola_noho_top.png, 2026-12-26
 
 Frame D19_O/A/B: u along Kasprzaka (east), v into the plot (south). `noho`'s zone is the
-OpenStreetMap `construction` outline (NOHO_PLOT): the long block and the Kasprzaka one, both topped
-out at 11 storeys in 3.2 m steps, and a raft. The strip south of it is `noho_strip`.
+OpenStreetMap `construction` outline (NOHO_PLOT). Keep the earth open between Kasprzaka and the
+southern work lane. The May street photo shows the stepped houses beyond the open yard. The
+developer's first phase consists of those three nine-storey houses, already represented by
+`noho_strip`. The two former frame models duplicated that phase, so the plot carries only site works.
 `d19` draws the parts listed in `D19_HOUSES` (wola.gd) for the five west houses, each upper part as a
 volume of its own on the house's podium (`wola_d19_west.gd`). `python3 -I tools/d19_footprints.py
 --check` compares list, rings and map.
@@ -60,7 +66,7 @@ height, because the streamed city's `site_parts` list has other indices.
 | --- | --- | --- | --- | --- |
 | H03 | Kolejowa 49A "B", north-east corner | 11973-11977 | 11978 | [d19_east](d19_east.md) |
 | H04 | centre -2838, 713 | 11979, 11980, 12860 | 11983; canopies 11981, 11982 | [d19_east](d19_east.md) |
-| H05 | centre -3039, 799 | 11996, 11997, 11998, 11999, 12000 | 11971, 11972 | white piers and slab edges, loggias two and two, wood in the reveals |
+| H05 | centre -3039, 799 | 11996, 11997, 11998, 11999, 12000 | 11971, 11972 | smooth white bands, staggered broad loggias and timber boxes |
 | H06 | centre -2931, 751 | 11984 | 11985 | slate walls, white window frames and stepped white balconies |
 | H07 | centre -2918, 802 | 12021-12024 | 12025 | sand walls, jumping windows, dark red shutter panels |
 | H08 | centre -2828, 769, on the east green | 12016-12020, 12026-12031 | 12032 | [d19_east](d19_east.md) |
@@ -89,28 +95,28 @@ Heights are OpenStreetMap tags. Against the 2026-12-26 top views the mapped outl
 | H11 | 5 parts, 4.3-27.4 m, podium 3481 m2 | ranges round a court, stepped in the south-east | match: outline and steps |
 | H12 | 7 parts, 4.3-34 m, podium 2391 m2 | curved ranges round a court | match: outline and court |
 | pavilion 5619 | 4.3 m, 69 m2, retail | a small low roof on the green | not ours: the city builder draws the map's pavilion |
-| `noho` plot | no mapped part, `landuse=construction` | bare sand, cabins and diggers | differs: the view is older than F's October photos, which the frames follow |
-| `noho` strip | no mapped part | two stepped blocks, finished | not ours: site `noho_strip` builds them |
-| stepped block near -3012, 738 | no mapped part | a third stepped block, west of the strip's two | not ours: site `noho_strip` builds it since 2026-12-26 |
+| `noho` plot | `landuse=construction` | graded earth, tracks, spoil, low cabins and diggers | match: keep the open yard and its low work areas |
+| Temporary site works | within the plot | long cabin row on the south service lane, a compact central pad and equipment to the east | fixed: two-high cabins, small slab with starter bars and formwork stacks |
+| Phase-one houses | no mapped part | three stepped blocks across the southern work lane | not ours: site `noho_strip` builds all three |
 
 ## 3. Facade
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| H05 west | Przyokopowa | 270 | refs/wola_d19/street/map_611989026860050.jpg (2021-06-04) | yes | White piers and slab edges in relief, loggias in pairs, wooden reveals; the walled-up tenement stands before it |
+| H05 west | Przyokopowa | 270 | refs/wola_d19/street/map_611989026860050.jpg (2021-06-04) | yes | Broad smooth white fields, wide recessed loggias and timber panels beside the doors; the old works stand across the street |
 | H10 west | the path and lawn west of the estate | 270 | refs/wola_d19/street/map_295118768941537.jpg, refs/wola_d19/street/map_166212522000379.jpg | yes | Pale stone lattice of deep loggias with warm reveals and glass rails, shops behind stone piers |
 | H07 street | the inner street | 90 | refs/wola_d19/street/map_319709056361491.jpg | yes | Sand wall between pale floor lines, windows of two widths that jump from storey to storey, dark red folding shutters, a dark glazed ground floor |
 | H11 east | the inner street towards the east green | 90 | refs/d19_estate/streetview/qeBoQ9rrn6M48IxLvEX60Q_h254.jpg | yes | 8 storeys of beige wall between pale floor lines, punched windows of two widths, loggias with rust-brown folding shutters, a dark glazed ground floor |
 | H06 south | the inner square | 0 | refs/d19_estate/streetview/ViFpZ3fEjGa2nb87H9j4Bg_h009.jpg | yes | Dark slate with white windows and stepped white balconies |
 | courts and backs of the five houses | inward | 180 | none (the courts are closed to the street cameras) | no | The orbit views show the same windows and loggias carried round into the courts |
 | H10 south | ul. Kolejowa | 0 | refs/kolejowa43/streetview/UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg | no | Kolejowa 43, built by its own site and spec |
-| `noho` | Kasprzaka and the east street | 180 | none (F's photos are in the project files, not in refs/) | no | frames, scaffolding and hoarding as listed below |
+| `noho` | Kasprzaka | 180 | refs/wola_noho/street/map_1640936440493417.jpg (2026-05-02) | no | Navy board wall, one large dark billboard on posts, and the stepped structures and pale crane seen across the yard |
 
-- Frames: perimeter columns every 8 m, the lowest floors glazed in dark glass 0.6 m in, 1.08 m
-  safety screens with a yellow top on the open floors; the last stage's slabs run 1.4 m out as
-  balconies on the long sides (Street View).
-- Hoarding: 2.4 m dark grey boards with OHO ONE along Kasprzaka and the east street, galvanised panels
-  elsewhere, three gates.
+- Hoarding: 2.4 m navy boards with OHO ONE along Kasprzaka and the east street, galvanised panels
+  elsewhere and two gates. The plain billboard stands behind the Kasprzaka boards.
+- H05: openings up to 4.5 m wide shift half a bay on alternating rows, with roughly 1 m white
+  bands, clear rails and an orange-brown timber panel at the side of each opening. H10 keeps its
+  aligned stone lattice and deep loggias.
 - Estate: a ground floor of shop glass between piers under a podium roof with gardens; above it every
   upper part gets its house's own front on each wall that no neighbour covers (`_dw_volume`), courts
   included.
@@ -118,22 +124,22 @@ Heights are OpenStreetMap tags. Against the 2026-12-26 top views the mapped outl
 
 ## 4. Roof
 
-Frames: bare top slab, no parapet. Estate: brown-grey decks behind low parapets, rows of air
-handlers, ducts and small boxes 1.5 m off the edge; H07 and H11 keep theirs behind a second parapet. Podiums carry gardens.
+Cool grey estate decks vary slightly by house, with long rows of air handlers and low connecting ducts.
+H07 and H11 keep their plant behind a second parapet. Podiums carry gardens. The cabin row
+is the largest roofed structure in the yard.
 
 ## 5. Colour and material
 
-Concrete #b8b5ae, glass #3e5560, safety rail #d8c23a, hoarding grey #454c53, scaffold boards red #c8322e and white #d9d6cf, panels #8e9497, cranes
-green #4f8a3c, red #c8322e, white #d9d6cf. Estate: H05 white #e6e5df and wood #a37e58; H06 slate #83878b
+Open yard: concrete #b8b5ae, hoarding navy #242e45, galvanised panels #8e9497, pale cabins and
+red-and-white or pale cranes. Estate: H05 white #e6e5df and wood #a5623a; H06 slate #83878b
 and white #e3e2dc; H07 sand #c9c1b2 and red #7a4238; H10 stone #dcd6ca and wood #b08a60; H11 sand #bdb6a8 and
-red #6b3d36; decks #8f887d, garden #6a7752, glass #51656e.
+red #6b3d36; deck base #77797a, garden #6a7752, glass #51656e.
 
 ## 6. Ground
 
-The plot's ground is not flat: every yard item, fence piece, frame and core sits on its own terrain
-sample (`_gy`, `_gy_rect`). The car collides with the hoarding (both rings), each frame and the
-estate's blocks; laser-scan trees on the plot are dropped (tree_free). The green round pavilion 5619 is outside
-the ring, so what the map puts there stays.
+The two pairs of ruts on each work route follow the terrain. Sample yard props and hoarding in
+place, and leave the two fence gates open. The laser-scan trees on the cleared plot are dropped.
+The estate's blocks and the fence runs have car collision.
 
 ## 7. Night and hours
 
@@ -148,30 +154,24 @@ crane lamps.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| letters | OHO ONE on the hoarding, ATLAS WIATR on the site cabins | the signs' own colours | all night | neon_signs LANDMARK_WORDS |
+| letters | OHO ONE on the hoarding | the signs' own colours | all night | neon_signs LANDMARK_WORDS |
 | aviation | a lamp on top of each of the three cranes | red | all night | _red_lamp |
 
-By day and in rain: the low sun catches the pale lattices and the scaffold boards; on a wet night the inner streets mirror the lit windows and the red crane lamps.
+By day and in rain: low sun catches the pale loggia rims and the cabin roofs; on a wet night the inner streets mirror the lit windows and the red crane lamps.
 
 ## 8. Detail level and budget
 
-L2, with a block-size exception: five houses of a whole quarter and a building site, not one building. The triangle budget in `check_mesh_quality.gd` is 36700 for `d19` (measured 30566)
-and 6600 for `noho` (measured 5497). The geometry goes into the
-lattices' piers and slab edges, loggia depth and roof plant, which is what shows from above. No new materials.
+L2, with a block-size exception for the five houses on `d19`. Triangle budget 37779 for `d19`
+(31482 measured) and 4919 for `noho` (4099 measured). Geometry goes into the loggias, roof plant
+and visible yard activity.
 
 ## 9. Parts table
 
 | Part | Shape | Size | Position (u, v) | Material | Feature |
 | --- | --- | --- | --- | --- | --- |
-| Long frame | slabs, columns, screens | 32 × 96 m, 11 storeys, scaffolded | 150-182, 22-118 | concrete, dark glass, yellow rail | the cascade's stepped terraces |
-| Kasprzaka frame | slabs, columns, 2 cores | 68 × 18 m, 11 storeys, scaffolded, cores 12 | 70-138, 9-27 | concrete, dark glass | cores rising ahead of the floors |
-| Foundation slab | raft, starter columns | 32 × 40 m, 30 columns | 8-40, 116-156 | concrete, steel bars | the next block starting |
-| Cranes | lattice mast, jib, counter-jib | 46, 42, 38 m masts | (143, 72), (104, 38), (127, 167) | green, red, white steel | red lamp on top |
-| Yard | pallet blocks, cabins, container, silo, skip, heaps, digger, cars | 55-145 × 34-122 m | across the plot | EPS white, XPS blue, pink, cabins with a red band | ATLAS WIATR cabins |
-| Hoarding | boards in 12 m pieces | 2.4 m high | round both zones | dark grey boards, galvanised panels | OHO ONE, three gates |
+| Concrete pad | slab with starter bars | 23 × 22 m | (138, 80) | concrete, steel | work in progress |
+| Cranes | masts, jibs and counter-jibs | 39, 45 and 50 m masts | (26, 157), (119, 136), (174, 119) | red-and-white and pale steel | lamps above the southern edge |
+| Yard | cabins, formwork, container, skip, heaps, excavators and cars | cabin row 42 × 6 m | along the service lane and across the plot | grey roofs, timber, steel, insulation | low construction activity |
+| Tracks | paired compacted wheel ruts | 2.4 m across | from the gates through the yard | earth | traffic pattern visible from above |
+| Hoarding and billboard | boards with a separate plain panel on posts | 2.4 m hoarding, 15 × 4.85 m billboard | Kasprzaka and around the site | navy boards, galvanised panels | OHO ONE and two gates |
 | Estate houses | mapped volumes on podiums | 5 houses, 4.3-34 m | D19_HOUSES | stone, slate and sand walls, loggias and windows | one look a house |
-
-## Defaults until F's photos say otherwise
-
-The list is /mnt/project-files/dzielnica19/PHOTOS-NEEDED.txt. Defaults built: where the long block stands (the yard
-photo puts it on the east of the plot), the crane count and colours.

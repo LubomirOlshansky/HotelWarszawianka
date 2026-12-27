@@ -42,7 +42,7 @@ small flue on the north wing.
 ## 5. Colour and material
 
 Pale stucco `#c7b598` lightened for the inner wall, ochre
-`#b99358` at the curve, mint `#87b6a1` on the office roofs and charcoal
+`#b99358` at the curve, mint `#6fb799` on the office roofs and charcoal
 `#626466` on the attached ranges.
 
 ## 6. Ground
@@ -66,7 +66,7 @@ By day and in rain: Late sun catches the ochre curve. Wet paving reflects what l
 
 ## 8. Detail level and budget
 
-L2, triangle budget 700 for the three roofs and photographed corner.
+L2, triangle budget 459 for the three roofs and photographed corner (382 measured).
 
 ## 9. Parts table
 
