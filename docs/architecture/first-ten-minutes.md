@@ -21,6 +21,7 @@ The opening teaches driving through an optional short delivery. Payment or lesso
 | DALEJ or PÓŹNIEJ | A shown result introduces its successor. DALEJ starts it and PÓŹNIEJ or JUST DRIVE leaves its SMS. | Preserve the successor and manual access. An unseen successor may still receive one initial call. |
 | Chapter accepted or checkpoint saved | Follow the chapter objective. The advance pays once. Leaving the chapter keeps a manual RESUME action in STORY. | Resume the checkpoint before considering any guide spawn. |
 | Failed or stalled | Retry, resume or confirm an eligible chapter skip. | Restore failure count and eligibility. |
+| Chapter 1's route | By car to Kemal's, by car to the Palm, then back to Kemal's in Kebabulo's helicopter (F 2026-12-26). One card, LET'S FLY!, starts the flight; it steers itself and the thumb leans it. A replay races his Porsza home instead. | A game closed after the tasting comes back with the LET'S FLY! card where the car stands. |
 | Chapter cleared | Resolve the next uncleared friend. Chapter 1 opens HELI and LISTA; the first clear's card is headed HELICOPTER UNLOCKED and answers FLY NOW (takes off at once, the successor waits in STORY), PLAY 2/7, ALL QUESTS or ✕ (just drive). | Preserve clearance and invitation state. |
 | Replay | Temporarily run a cleared chapter. | Preserve career progression and earned rewards. |
 | Historical career | Preserve established story completion and earned flight. | Keep the migrated facts on subsequent loads. |
@@ -135,6 +136,7 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | A spent reading budget and an active caption allow an otherwise eligible call. The live turn, opening grace, guided lesson, receipt and decision holds still apply | `check_messages`, `check_first10` |
 | Chapter 1's first clear says the helicopter is open on CO DALEJ; a replay or an older save's earned flight does not | `check_tajny` |
 | Kebabulo's ring and offer promise the helicopter to a save that can't fly yet, and to no other. A tap on the locked HELI rings him as STORY CALL does; when he can't ring (first delivery, a run, his card already up) one toast says how to earn it | `check_tajny` (`_helicopter_promise`), `check_hud` |
+| The way home from the Palm lands at Kemal's from the Palm's kerb with the thumb off, held up, down, left or right, and never touches a wall; the window follows | `check_first_flight`, `check_tajny` (`_way_home`) |
 | FLY NOW ends the chapter first, leaves the successor's SMS and takes off once | `check_tajny` (`_helicopter_promise`) |
 | The guided first kebab never cools (F 19 Dec): its delivery always pays three stars and its hint does not count down; every other order cools as before | `check_job_play` |
 | Unseen calls retain their delay. Skips survive reload, replay preserves the successor and first-time awards remain unique | `check_story_quests`, `check_save`, `check_stats` |

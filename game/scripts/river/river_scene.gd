@@ -1,130 +1,206 @@
 extends Node3D
-## One stitched sheet, batched course objects, one wake mesh and one spray pool.
+## Everything the boat race draws: one sheet of water, the four boats and their drivers, what lies in the lane,
+## what floats beside it, the quay with its people, the wake and the spray. Heights come from the same waves as
+## the hulls, over the still level of `river_water_grid.gd`.
 
-const Arch := preload("res://scripts/river/river_arch.gd")
 const WaterGrid := preload("res://scripts/river/river_water_grid.gd")
-const Art := preload("res://scripts/river/river_models.gd")
+const Boats := preload("res://scripts/river/river_model_boats.gd")
+const Toys := preload("res://scripts/river/river_model_toys.gd")
+const Sets := preload("res://scripts/river/river_model_sets.gd")
+const Life := preload("res://scripts/river/river_life.gd")
 const Bank := preload("res://scripts/river/river_bank.gd")
 const Sim := preload("res://scripts/river/river_sim.gd")
+const Fans := preload("res://scripts/river/river_model_fans.gd")
 const Spray := preload("res://scripts/river/river_spray.gd")
 const Models := preload("res://scripts/models.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const WaterShader := preload("res://shaders/river_water.gdshader")
 
-const CHUNK := 120.0
-const FLOAT_LENGTH := 2.4
-const STRETCH_SIGHT := 105.0
+## By graphics level, Low to Max: how far ahead things float (m), the spray's pool, the share of its drops.
+const SIGHT := [95.0, 115.0, 140.0, 170.0, 210.0]
+const DROPS := [224, 384, 640, 768, 1024]
+const WET := [0.32, 0.55, 0.85, 1.0, 1.25]
+const BEHIND := 16.0
+const ROLLER := 4.6
 const WAKE_STEP := 1.25
+const TOO_NEAR := 6.6
 const FOAM := [Color("#f4fbfb"), Color("#dcecee"), Color("#b9d6db")]
-const ARCH_COLOURS := [Color("#ed442d"), Color("#35c4bd"), Color("#ffcc33")]
+const SHOWMAN := 2
+## Where a boar that came aboard sits, on each boat.
+const STERNS := [Vector3(0.0, 1.0, -2.3), Vector3(0.0, 1.05, -2.6), Vector3(0.0, 1.1, -1.2), Vector3(0.0, 1.2, -2.6)]
+const SHADE := Color("#0b3440")
 const ARM_SLOPE := 0.3443
+const SHARP := 0.014
+const FANS := ["melon", "swan", "granny", "sup", "kayak", "pierog", "sofa"]
+const BONES := 4  ## hull, flag, driver, right arm
+const GOLD := Vector3(1.0, 0.76, 0.16)
+const PINK := Vector3(1.0, 0.45, 0.62)
+const WHITE := Vector3(0.97, 0.99, 1.0)
+
+
+## One mesh drawn at many places, filled again each frame with those in sight.
+class Flock:
+	var node := MultiMeshInstance3D.new()
+	var buffer := PackedFloat32Array()
+	var live := 0
+
+	func _init(mesh: Mesh, most: int) -> void:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		InstanceBuffers.prepare(mm)
+		mm.mesh = mesh
+		mm.instance_count = most
+		mm.visible_instance_count = 0
+		mm.custom_aabb = AABB(Vector3(-2000, -60, -2000), Vector3(4000, 120, 4000))
+		node.multimesh = mm
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		buffer.resize(most * 16)
+
+	func add(b: Basis, o: Vector3, beat := 0.0) -> void:
+		var i := live * 16
+		if i >= buffer.size():
+			return
+		buffer[i] = b.x.x
+		buffer[i + 1] = b.y.x
+		buffer[i + 2] = b.z.x
+		buffer[i + 3] = o.x
+		buffer[i + 4] = b.x.y
+		buffer[i + 5] = b.y.y
+		buffer[i + 6] = b.z.y
+		buffer[i + 7] = o.y
+		buffer[i + 8] = b.x.z
+		buffer[i + 9] = b.y.z
+		buffer[i + 10] = b.z.z
+		buffer[i + 11] = o.z
+		buffer[i + 12] = beat
+		live += 1
+
+	func send() -> void:
+		node.multimesh.visible_instance_count = live
+		node.visible = live > 0
+		if live > 0:
+			InstanceBuffers.send(node.multimesh.get_rid(), buffer)
+		live = 0
+
+
+## A model that stands or floats at one place along the course.
+class Prop:
+	var node: MeshInstance3D
+	var s := 0.0
+	var base := Transform3D.IDENTITY
+	var rides := 0.0  ## how much of the waves it follows
+	var reach := 0.0
+
 
 var sim: Sim
 var water_y := 0.0
+var look := 2
+var water_grid := WaterGrid.new()
+var water: MeshInstance3D
+var bank: Bank
+var _sight := 140.0
 var _rig := Skeleton3D.new()
 var _skin := Skin.new()
-var _bank: Node3D
-var _bank_frames: Array[Array] = []
-var _bank_bounds: Array[AABB] = []
-var _reaches: Array[MeshInstance3D] = []
-var _spectators: Array[MultiMeshInstance3D] = []
-var _moorings: Array[Array] = []
-var water_grid := WaterGrid.new()
-var _arches: Array[MeshInstance3D] = []
-var water: MeshInstance3D
-var _wake_mesh: MeshInstance3D
+var _rest: Array[Transform3D] = []  ## flag, driver and arm of each boat, on the boat
 var _water_mat: ShaderMaterial
 var _wake_mat: ShaderMaterial
-var _boom_mat: ShaderMaterial
+var _wake_mesh: MeshInstance3D
 var _spray: Spray
-var _rig_children: Array[Transform3D] = []
-var _sprat_bone := -1
-var _sprat_pose := Transform3D.IDENTITY
-var _starter_bone := -1
-var _starter_pose := Transform3D.IDENTITY
-var _drops := PackedFloat32Array([0, 0, 0, 0])
-var _slaps := PackedInt32Array([0, 0, 0, 0])
-var _hits := PackedInt32Array([0, 0, 0, 0])
-var _crest_spray := PackedInt32Array([0, 0, 0, 0])
+var _props: Array[Prop] = []
+var _rollers: Array[Flock] = []
+var _roller_ends: Array[Array] = []  ## per side: rows of [s, x, z, still level]
+var _sprats: Flock
+var _flamingos: Flock
+var _ducks: Flock
+var _sows: Flock
+var _piglets: Flock
+var _fans: Array[Flock] = []  ## the audience afloat, by kind
+var _boards: Flock
+var _arrows: Array[Array] = []
+var _pops: Dictionary = {}  ## sprats on their way up: index -> seconds
+var _owed := PackedFloat32Array([0, 0, 0, 0])
+var _decks: Array[Transform3D] = [Transform3D(), Transform3D(), Transform3D(), Transform3D()]
+var _seats: Array[Transform3D] = [Transform3D(), Transform3D(), Transform3D(), Transform3D()]
 var _leans := PackedFloat32Array([0, 0, 0, 0])
+var _arms := PackedFloat32Array([0, 0, 0, 0])
+var _glances := PackedFloat32Array([0, 0, 0, 0])
 var _trails: Array[PackedVector2Array] = []
 
 
-func build(heat: Sim, level: float, map: Node3D) -> void:
+func build(heat: Sim, level: float, map: Node3D, quality := 2) -> void:
 	sim = heat
 	water_y = level
+	look = clampi(quality, 0, 4)
+	_sight = SIGHT[look]
 	_water_mat = _material()
 	_wake_mat = _material()
 	_wake_mat.set_shader_parameter("ribbons", true)
-	_boom_mat = _material()
-	_boom_mat.set_shader_parameter("floats", true)
 	water_grid.build(sim, map, water_y, _water_mat)
-	_churn()
 	water = _instance(water_grid.mesh(), _water_mat)
 	var flow := water_grid.along
 	var cross := water_grid.across
 	water.basis = Basis(Vector3(-cross.x, 0, -cross.y), Vector3.UP, Vector3(flow.x, 0, flow.y))
 	water.position = Vector3(water_grid.origin.x, water_y, water_grid.origin.y)
-	water.custom_aabb = AABB(Vector3(-520, 0, -576), Vector3(656, 18, 1152))
+	water.custom_aabb = AABB(Vector3(-520, -4, -576), Vector3(656, 22, 1152))
 	_wake_mesh = _instance(null, _wake_mat)
-	_wake_mesh.position.y = water_y + 0.08
+	_wake_mesh.position.y = water_y + 0.07
+	_racers()
+	_spray = Spray.new(DROPS[look])
+	add_child(_spray)
+	_lane()
+	bank = Bank.new()
+	add_child(bank)
+	bank.build(sim.data, water_y, map, water_grid, look)
+
+
+func _instance(mesh: Mesh, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(node)
+	return node
+
+
+func _material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = WaterShader
+	material.set_shader_parameter("look", look)
+	sim.waves.configure(material)
+	return material
+
+
+## The still water at a place, as the city measures heights.
+func level_at(p: Vector2) -> float:
+	return water_y + water_grid.still_at(p)
+
+
+## Hulls, flags, drivers and their right arms in one skinned mesh.
+func _racers() -> void:
 	_rig.name = "RegattaRig"
 	add_child(_rig)
-	var moving := SurfaceTool.new()
-	moving.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for kind: String in Sim.KINDS:
-		var hull := Art.boat(kind) as MeshInstance3D
-		_bind(moving, hull)
-		for part: String in ["flag", "driver"]:
-			var child := hull.get_node(part) as MeshInstance3D
-			_rig_children.append(child.transform)
-			_bind(moving, child)
+		var hull := Boats.new().build(kind) as MeshInstance3D
+		_bind(st, hull)
+		for path: String in ["flag", "driver", "driver/arm"]:
+			var part := hull.get_node(path) as MeshInstance3D
+			_rest.append(part.transform)
+			_bind(st, part)
 		_trails.append(PackedVector2Array())
 		hull.free()
-	_spray = Spray.new()
-	add_child(_spray)
-	_furniture(moving)
-	moving.index()
-	var racers := _instance(moving.commit(), Models.material())
-	racers.custom_aabb = AABB(Vector3(280, water_y - 2.0, -1120), Vector3(670, 16, 750))
+	st.index()
+	var racers := _instance(st.commit(), Models.material())
+	racers.custom_aabb = AABB(Vector3(-2000, -60, -2000), Vector3(4000, 120, 4000))
 	racers.skin = _skin
 	racers.skeleton = racers.get_path_to(_rig)
-	_bank = Bank.build(sim.data, water_y, map, water_grid)
-	_batch_bank()
-	add_child(_bank)
-	_spectator_bunches()
-	for row: Array in sim.data["arches"]:
-		var s := float(row[0])
-		var arch := Arch.build(sim.widths(s), str(row[1]), ARCH_COLOURS[_arches.size()], Sim.ARCH_HEADROOM)
-		arch.transform = _transform(s, 0.0, 0.0, water_y)
-		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(arch)
-		_arches.append(arch)
 
 
-## Bake each crowd pose into its quay surface. Each visible reach then takes one draw
-## and changing which crowd is shown only swaps the mesh.
-func _batch_bank() -> void:
-	for reach: MeshInstance3D in _bank.get_children():
-		var frames: Array[ArrayMesh] = []
-		var bounds := reach.get_aabb()
-		for people: MeshInstance3D in reach.get_children():
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.append_from(reach.mesh, 0, Transform3D.IDENTITY)
-			st.append_from(people.mesh, 0, people.transform)
-			st.index()
-			var frame := st.commit()
-			frame.surface_set_material(0, Models.material())
-			frames.append(frame)
-			bounds = bounds.merge(frame.get_aabb())
-			people.free()
-		reach.mesh = frames[0]
-		_bank_frames.append(frames)
-		_bank_bounds.append(bounds)
-
-
-## Rigid skinning keeps the hulls, drivers and flags in one drawable surface.
-func _bind(st: SurfaceTool, node: MeshInstance3D) -> int:
+func _bind(st: SurfaceTool, node: MeshInstance3D) -> void:
 	var id := _rig.get_bone_count()
 	_rig.add_bone("%s_%d" % [node.name, id])
 	_skin.add_bind(id, Transform3D.IDENTITY)
@@ -141,7 +217,6 @@ func _bind(st: SurfaceTool, node: MeshInstance3D) -> int:
 		st.set_color(colors[i])
 		st.set_uv(uv[i])
 		st.add_vertex(vertices[i])
-	return id
 
 
 func _pose(bone: int, xf: Transform3D) -> void:
@@ -149,282 +224,395 @@ func _pose(bone: int, xf: Transform3D) -> void:
 	_rig.set_bone_pose_rotation(bone, xf.basis.get_rotation_quaternion())
 
 
-func _instance(mesh: Mesh, material: Material) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(node)
-	return node
+func _flock(mesh: Mesh, most: int) -> Flock:
+	var flock := Flock.new(mesh, most)
+	add_child(flock.node)
+	return flock
 
 
-func _material() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = WaterShader
-	sim.waves.configure(material)
-	return material
+func _place(mesh: Mesh, at: Vector2, forward: Vector2, s: float, rides: float, reach := 8.0) -> Prop:
+	var prop := Prop.new()
+	prop.node = _instance(mesh, null)
+	prop.s = s
+	prop.rides = rides
+	prop.reach = reach
+	prop.base = Transform3D(Basis(Vector3.UP, Sim.angle(forward)), Vector3(at.x, level_at(at), at.y))
+	prop.node.transform = prop.base
+	_props.append(prop)
+	return prop
 
 
-func _churn() -> void:
-	var radii := Vector2.ZERO
-	for i in 2:
-		var turn: Array = sim.data["hairpins"][i]
-		var dir := sim.direction(turn[0] + 0.01)
-		var radial := Vector2(dir.y, -dir.x)
-		var centre := sim.point(turn[0]) - radial * float(turn[2])
-		radii[i] = float(turn[2])
-		_water_mat.set_shader_parameter(["churn_a", "churn_b"][i], Vector4(centre.x, centre.y, radial.x, radial.y))
-	_water_mat.set_shader_parameter("churn_radii", radii)
-
-
-func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-
-
-func _append(st: SurfaceTool, mesh: Mesh, xf: Transform3D, floating := false) -> void:
-	var data := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
-	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
-	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
-	for i in indices:
-		st.set_normal((xf.basis * normals[i]).normalized())
-		st.set_color(colors[i])
-		st.set_uv(Vector2(0.0, float(floating)))
-		st.add_vertex(xf * vertices[i])
-
-
-func _transform(s: float, offset: float, along: float, y: float) -> Transform3D:
-	var p := sim.point(s, offset)
-	return Transform3D(Basis(Vector3.UP, Sim.angle(sim.direction(s)) + along), Vector3(p.x, y, p.y))
-
-
-## Keep the boom aligned with the collision envelope. The left quay uses the city's own edge,
-## except where the safe water line is set off from it, which gets the same visible floats.
-func _furniture(moving: SurfaceTool) -> void:
-	var float_mesh := Art.float_piece()
-	var pennant := Art.pennant()
-	var foam := Color("#c2e2db")
-	var line: Array = sim.data["line"]
-	var chunks: Array[SurfaceTool] = []
-	var count := ceili(sim.length / CHUNK)
-	for i in count:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		chunks.append(st)
-	for i in ceili(sim.length / FLOAT_LENGTH):
-		var s := float(i) * FLOAT_LENGTH
-		var k := sim.index_at(s)
-		var row: Array = line[k]
-		var next: Array = line[(k + 1) % line.size()]
-		var mix_at := (s - k * sim.spacing) / minf(sim.spacing, sim.length - k * sim.spacing)
-		var chunk := chunks[mini(int(s / CHUNK), count - 1)]
-		var left := lerpf(row[2], next[2], mix_at)
-		var right := lerpf(row[3], next[3], mix_at)
-		var low := false
-		for stretch: Array in sim.data["low_boom"]:
-			low = low or (s >= float(stretch[0]) and s <= float(stretch[1]))
-		for offset: float in [-left, right]:
-			var lower := low and offset > 0.0
-			var xf := _transform(s, offset, PI * 0.5, water_y + 0.18 - (0.21 if lower else 0.0))
-			_append(chunk, float_mesh, xf, true)
-			if i % 10 == 0:
-				var marker := xf.scaled_local(Vector3(1.0, 2.2 / 1.66, 1.0))
-				marker.origin.y = water_y
-				_append(chunk, pennant, marker, true)
-			if i % 3 != 1:
-				_float_wash(chunk, s, offset, foam, i)
-	for row: Array in sim.data["boards"]:
-		var s := float(row[1])
-		var width := float(line[sim.index_at(s)][3])
-		_append(chunks[int(s / CHUNK)], Art.board(str(row[0])), _transform(s, width + 2.3, 0.0, water_y), true)
-	for row: Array in sim.data["props"]:
-		var kind := str(row[0])
-		var model: MeshInstance3D
-		match kind:
-			"sprat": model = Art.sprat() as MeshInstance3D
-			"water_tram": model = Art.water_tram() as MeshInstance3D
-			"pontoon": model = Art.pontoon() as MeshInstance3D
-			"jetty": model = Art.jetty() as MeshInstance3D
-			"dredger": model = Art.dredger() as MeshInstance3D
-			"sandbank": model = Art.sandbank() as MeshInstance3D
-			_: model = Art.start_pontoon() as MeshInstance3D
-		model.position = Vector3(row[2], water_y, row[3])
-		model.rotation.y = atan2(row[4], row[5])
-		var placement := model.transform
-		if kind == "sprat":
-			_sprat_bone = _bind(moving, model)
-			_sprat_pose = placement
+## What lies in the lane and beside it.
+func _lane() -> void:
+	for row: Array in sim.data["ramps"]:
+		_place(Toys.ramp(row[6], row[7], row[8]), Vector2(row[2], row[3]), Vector2(row[4], row[5]), row[0], 0.0)
+	for row: Array in sim.data["gates"]:
+		var at := Vector2(row[3], row[4])
+		var forward := Vector2(row[5], row[6])
+		if row[0] == "sprat":
+			_place(Toys.mouth(), at + forward * 3.0, forward, row[1], 0.0, 14.0)
 		else:
-			_append(chunks[int(float(row[1]) / CHUNK)], model.mesh, placement)
-		if kind == "start_pontoon":
-			var flag := model.get_node("flag") as MeshInstance3D
-			_starter_bone = _bind(moving, flag)
-			_starter_pose = placement * flag.transform
-		model.free()
-	for st: SurfaceTool in chunks:
-		st.index()
-		var chunk := _instance(st.commit(), _boom_mat)
-		chunk.extra_cull_margin = 1.3
-		_reaches.append(chunk)
+			var w := sim.widths(row[1])
+			var middle := sim.point(row[1], (w.y - w.x) * 0.5)
+			_place(Toys.gantry(_word(str(row[7])), w.x + w.y + 1.6), middle, forward, row[1], 0.0, 6.0)
+	for row: Array in sim.data["sets"]:
+		var at := Vector2(row[2], row[3])
+		var forward := Vector2(row[4], row[5])
+		if row[0] == "fireboat":
+			forward = -forward  # its water cannon throws to one side: away from the lane's far edge, over the boats
+		_place(Sets.afloat(row[0]), at, forward, row[1], 0.75, 12.0)
+	_edges()
+	_sprats = _flock(Toys.sprat(), 64)
+	_flamingos = _flock(Toys.flamingo(), 10)
+	_ducks = _flock(Toys.duck(), Sim.DUCKS)
+	_sows = _flock(Toys.boar(false), 4)
+	_piglets = _flock(Toys.boar(true), 16)
+	_boards = _flock(Toys.arrow(), 24)
+	_plan_arrows()
+	for kind in FANS.size():
+		_fans.append(_flock(Fans.craft(kind), 6))
 
 
-func _float_wash(st: SurfaceTool, s: float, offset: float, foam: Color, i: int) -> void:
-	var at := _transform(s, offset, 0.0, water_y + 0.065)
-	var side := -signf(offset)
-	var width := 0.26 + 0.12 * sin(i * 2.4)
-	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(1.0, 1.0))
-	st.set_color(foam)
-	_triangle(st, at * Vector3(side * 0.25, 0.0, -0.94), at * Vector3(side * (0.31 + width), 0.0, 0.51),
-			at * Vector3(side * 0.27, 0.0, 1.04))
+func _word(word: String) -> String:
+	return "META" if word == "META" else word
 
 
-## Six reaches on alternating banks, with open water between groups. The offset
-## is measured to the nearest side of the hull, using its rotated mesh bounds.
-func _spectator_bunches() -> void:
-	var groups: Array[Array] = [[], [], [], [], [], [], [], []]
-	var meshes: Array[Mesh] = []
-	for i in groups.size():
-		meshes.append(Art.spectator_boat(i))
-	var reaches := [[882.0, -1, 5], [1001.0, 1, 4], [1100.0, -1, 5],
-			[1287.0, -1, 4], [1401.0, 1, 6], [1510.0, -1, 5]]
-	for bunch in reaches.size():
-		var reach: Array = reaches[bunch]
-		var side := float(reach[1])
-		for i in int(reach[2]):
-			var s := float(reach[0]) + i * 9.0
-			var kind := (bunch * 3 + i) % groups.size()
-			var bounds := meshes[kind].get_aabb()
-			var yaw := side * (0.09 + 0.15 * sin(i * 2.5 + bunch))
-			var beam := bounds.size.x * 0.5 * absf(cos(yaw)) + bounds.size.z * 0.5 * absf(sin(yaw))
-			var width := sim.widths(s)
-			var offset := side * ((width.x if side < 0.0 else width.y) + beam + lerpf(2.0, 4.4, fposmod(i * 0.618, 1.0)))
-			groups[kind].append(_transform(s, offset, yaw, water_y))
-	for i in groups.size():
-		var positions := groups[i]
-		var mesh := meshes[i]
-		if positions.is_empty():
+## The inflated rollers along the lane: always on the river side, on the bank side where there is no wall.
+func _edges() -> void:
+	for kind in 4:
+		_rollers.append(_flock(Toys.roller(kind), 64))
+	for side: float in [-1.0, 1.0]:
+		var ends := []
+		var s := 0.0
+		while s < sim.length - 1.0:
+			var w := sim.widths(s)
+			var p := sim.point(s, -w.x - 0.45 if side < 0.0 else w.y + 0.45)
+			var stone := side < 0.0 and int((sim.data["line"][sim.index_at(s)] as Array)[4]) == 1
+			ends.append([s, p.x, p.y, water_grid.still_at(p), stone])
+			s += ROLLER
+		_roller_ends.append(ends)
+
+
+## Three boards on the outside of every sharp bend, pointing into it.
+func _plan_arrows() -> void:
+	var s := 60.0
+	while s < sim.length - 60.0:
+		if sim._curves[sim.index_at(s)] < SHARP:
+			s += 4.0
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = positions.size()
-		RenderingServer.multimesh_set_physics_interpolated(mm.get_rid(), false)
-		var fleet := MultiMeshInstance3D.new()
-		fleet.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		fleet.multimesh = mm
-		fleet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fleet.extra_cull_margin = 1.0
-		add_child(fleet)
-		_spectators.append(fleet)
-		_moorings.append(positions)
+		var turn := sim.direction(s).angle_to(sim.direction(s + 16.0))
+		var side := -signf(turn)  # turning right (plus), the outside is on the left
+		for i in 3:
+			var at_s := s + 2.0 + i * 8.0
+			var w := sim.widths(at_s)
+			var p := sim.point(at_s, (w.y + 1.9) if side > 0.0 else (-w.x - 1.9))
+			var forward := sim.direction(at_s)
+			# The board faces the boats; its arrow (+X) points to the inside of the bend.
+			var b := Basis(Vector3.UP, Sim.angle(forward) + (0.0 if side > 0.0 else PI))
+			_arrows.append([at_s, Transform3D(b, Vector3(p.x, level_at(p), p.y))])
+		s += 34.0
 
 
-func at(hull: Sim.Hull, countdown := 0.0) -> Vector3:
-	var height := sim.waves.height(hull.pos.x, hull.pos.y, sim.time - countdown)
-	return Vector3(hull.pos.x, water_y + height + hull.lift() + sim.ramp_height(hull), hull.pos.y)
+func _arrow_boards(here: float, clock: float) -> void:
+	for row: Array in _arrows:
+		if _seen(row[0], here, 0.0):
+			var xf: Transform3D = row[1]
+			_boards.add(xf.basis * Basis(Vector3.RIGHT, 0.08 * sin(clock * 1.8 + float(row[0]))),
+					xf.origin + Vector3.UP * sim.waves.height(xf.origin.x, xf.origin.z, clock))
+	_boards.send()
 
 
-## Called from the venue after it places the lens, so the water grid and FX use this frame's view.
+## Which roller lies there: chevrons through the bends, a run of gherkins or sausages now and then, else red.
+func _roller_kind(i: int, s: float) -> int:
+	# The yellow ones start well before the bend.
+	if maxf(sim._curves[sim.index_at(s)], maxf(sim._curves[sim.index_at(s + 12.0)], sim._curves[sim.index_at(s + 25.0)])) > SHARP:
+		return 1
+	var food := (i / 9) % 7
+	return 2 if food == 3 else (3 if food == 6 else 0)
+
+
+## Where a hull is drawn.
+func at(hull: Sim.Hull, _countdown := 0.0) -> Vector3:
+	return Vector3(hull.pos.x, level_at(hull.pos) + hull.y, hull.pos.y)
+
+
+## Called once a picture, after the view has its lens.
 func frame(eye: Vector3, dt: float, countdown: float) -> void:
+	var clock := sim.time - countdown
 	var eye_xz := Vector2(eye.x, eye.z)
 	var z := snappedf(water_grid.local(eye_xz).y, WaterGrid.SNAP)
 	var anchor := water_grid.world(Vector2(0, z))
 	water.position = Vector3(anchor.x, water_y, anchor.y)
-	var clock := sim.time - countdown
-	for arch in _arches:
-		arch.visible = arch.position.distance_squared_to(eye) < 145.0 * 145.0
-		arch.position.y = water_y + sim.waves.height(arch.position.x, arch.position.z, clock)
-	for mat: ShaderMaterial in [_water_mat, _wake_mat, _boom_mat]:
+	for mat: ShaderMaterial in [_water_mat, _wake_mat]:
 		sim.waves.uniforms(mat, clock)
-	var up := clampf(3.0 - countdown, 0.0, 1.0) if countdown > 0.0 else 0.0
-	var raised := _starter_pose.rotated_local(Vector3.BACK, -1.05 * (1.0 - up))
-	_pose(_starter_bone, raised.rotated_local(Vector3.UP, sin(clock * 10.0) * 0.10))
-	var sprat := _sprat_pose.rotated_local(Vector3.UP, sin(clock * 0.7) * 0.11)
-	sprat.origin.y += sim.waves.height(sprat.origin.x, sprat.origin.z, clock)
-	_pose(_sprat_bone, sprat)
 	var player := sim.boats[0]
-	var hit := Vector4.ZERO
+	var other := sim.boats[1]
+	for hull in sim.boats:
+		if hull.kind > 0 and hull.pos.distance_squared_to(eye_xz) < other.pos.distance_squared_to(eye_xz):
+			other = hull
+	var life := Life.life()
+	life.set_shader_parameter("clock", clock)
+	life.set_shader_parameter("heroes", Vector4(player.pos.x, player.pos.y, other.pos.x, other.pos.y))
+	for i in sim.boats.size():
+		_boat(i, sim.boats[i], clock, dt, eye)
+	_ribbons(eye_xz, clock)
+	_spray.step(dt, at(player), level_at(player.pos) + 0.05)
+	_afloat(player.s, clock, dt)
+	bank.window(water_grid.local(eye_xz).y, clock)
+
+
+func _boat(i: int, hull: Sim.Hull, clock: float, dt: float, eye: Vector3) -> void:
+	var p := at(hull)
+	var pitch := hull.pitch
+	if i == SHOWMAN and hull.lip and hull.air > 0.0:
+		# Kamil turns his ski right over on every ramp.
+		pitch += TAU * smoothstep(0.0, 1.0, (hull.air - 0.05) / 0.8)
+	var xf := Transform3D(Basis.from_euler(Vector3(-pitch, hull.yaw, -hull.roll)), p)
+	_decks[i] = xf
+	if i > 0 and p.distance_squared_to(eye) < TOO_NEAR * TOO_NEAR:
+		# A boat on the player's tail would fill the lens: it isn't drawn until it is clear of it.
+		xf.origin.y -= 60.0
+	_pose(i * BONES, xf)
+	var flag := _rest[i * 3].rotated_local(Vector3.UP, sin(clock * 25.0 + i) * 0.22)
+	_pose(i * BONES + 1, xf * flag.rotated_local(Vector3.RIGHT, sin(clock * 31.0 + i) * 0.14))
+	_driver(i, hull, xf, clock, dt)
+	var stern := hull.pos - hull.forward() * (float(Sim.HALF_LENGTH[i]) - 0.18)
+	_trail(i, hull, stern)
+	if p.distance_squared_to(eye) < 70.0 * 70.0 and (i == 0 or p.distance_squared_to(eye) > 49.0):
+		_wet(i, hull, p, dt)
+
+
+## The people aboard never sit still: they lean into bends, bounce on their seats, stand up on a jump, shake a
+## fist after a knock and look round at whoever chases them.
+func _driver(i: int, hull: Sim.Hull, xf: Transform3D, clock: float, dt: float) -> void:
+	var quick := 1.0 - exp(-10.0 * dt)
+	_leans[i] = lerpf(_leans[i], clampf(hull.steering * (1.35 if hull.carving else 1.0), -1.3, 1.3), quick)
+	var trick := sin(minf(hull.spin, 1.0) * PI * 0.5) if hull.air > 0.0 else 0.0
+	var done := hull.finish_time > 0.0
+	var angry := hull.shaken > 0.0
+	var arm := 0.0
+	if done:
+		arm = 2.3 + 0.4 * sin(clock * 9.0)
+	elif trick > 0.0:
+		arm = [1.9, 1.2, 2.7, 1.6][i] * trick + 0.25 * sin(clock * 13.0) * trick
+	elif angry:
+		arm = 1.9 + 0.5 * sin(clock * 22.0)
+	elif i == 3:
+		arm = 0.9 * smoothstep(0.55, 0.9, sin(clock * 0.9))  # a sip now and then
+	_arms[i] = lerpf(_arms[i], arm, quick)
+	var glance := 0.0
+	if i > 0 and not done and hull.air == 0.0:
+		var gap := hull.s - sim.boats[0].s
+		if gap > 3.0 and gap < 34.0 and fposmod(clock + i * 1.7, 4.2) < 1.5:
+			glance = 1.9 if i != 2 else -1.9
+	_glances[i] = lerpf(_glances[i], glance, 1.0 - exp(-7.0 * dt))
+	var driver := _rest[i * 3 + 1]
+	# The seat lets go when the hull drops and pushes back when it lands.
+	driver.origin.y += clampf(-hull.rise * 0.028, -0.05, 0.26) + trick * [0.36, 0.24, 0.5, 0.3][i]
+	driver = driver.rotated_local(Vector3.UP, _glances[i])
+	driver = driver.rotated_local(Vector3.BACK, -deg_to_rad(25.0) * _leans[i])
+	var bow := -0.24 if hull.burning > 0.0 else 0.0
+	driver = driver.rotated_local(Vector3.RIGHT, bow - trick * 0.22 + (0.34 * (1.0 - hull.landed / 0.18) if hull.landed < 0.18 else 0.0) + clampf(hull.pitch, -0.3, 0.3) * 0.7)
+	_pose(i * BONES + 2, xf * driver)
+	_seats[i] = xf * driver
+	var shoulder := _rest[i * 3 + 2].rotated_local(Vector3.RIGHT, -_arms[i])
+	if trick > 0.0 and i == 0:
+		shoulder = shoulder.rotated_local(Vector3.BACK, 0.95 * trick)
+	_pose(i * BONES + 3, xf * driver * shoulder)
+
+
+func _seen(s: float, here: float, reach: float) -> bool:
+	return s > here - BEHIND - reach and s < here + _sight + reach
+
+
+func _afloat(here: float, clock: float, dt: float) -> void:
+	for prop in _props:
+		var shown := _seen(prop.s, here, prop.reach)
+		prop.node.visible = shown
+		if not shown or prop.rides <= 0.0:
+			continue
+		var o := prop.base.origin
+		var pose := prop.base.rotated_local(Vector3.BACK, sin(clock * 1.3 + prop.s) * 0.035)
+		pose = pose.rotated_local(Vector3.RIGHT, sin(clock * 1.7 + prop.s * 0.3) * 0.03)
+		pose.origin.y = o.y + sim.waves.height(o.x, o.z, clock) * prop.rides
+		prop.node.transform = pose
+	_roll_edges(here, clock)
+	for i in sim.sprats.size():
+		var sprat := sim.sprats[i]
+		if sprat.w > here + _sight:
+			break
+		var up := float(_pops.get(i, 0.0))
+		if sprat.w < here - 3.0 or (sim.taken[i] & 1 and up <= 0.0):
+			continue
+		if up > 0.0:
+			# Caught: it leaps up over the boat that has it and is gone.
+			up += dt * 2.6
+			_pops[i] = up if up < 1.0 else 0.0
+			var boat := sim.boats[0]
+			var over := at(boat) + Vector3(boat.forward().x, 0.0, boat.forward().y) * 1.6
+			_sprats.add(Basis(Vector3.UP, clock * 14.0).scaled(Vector3.ONE * lerpf(1.25, 0.35, up * up)),
+					over + Vector3.UP * (1.3 + 2.6 * up), i * 0.13)
+			continue
+		var size := 1.45
+		var y := sprat.z + 0.16 * sin(clock * 4.0 + i)
+		var turn := clock * 2.2 + i * 0.5
+		_sprats.add(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size),
+				Vector3(sprat.x, level_at(Vector2(sprat.x, sprat.y)) + maxf(y, sim.waves.height(sprat.x, sprat.y, clock) + 0.5), sprat.y), i * 0.13)
+	_sprats.send()
+	for i in sim.bumpers.size():
+		_bumper(sim.bumpers[i], i, here, clock)
 	for i in sim.boats.size():
 		var hull := sim.boats[i]
-		var forward := hull.forward()
-		var p := at(hull, countdown)
-		var side := forward.cross(hull.vel)
-		var bow := hull.pos + forward * 1.8
-		var stern := hull.pos - forward * (float(Sim.HALF_LENGTH[i]) - 0.18)
-		var pitch := (sim.waves.height(stern.x, stern.y, clock) - sim.waves.height(bow.x, bow.y, clock)) * 0.15
-		var tilt := sim.ramp_height(hull) * 0.14
-		var xf := Transform3D(Basis.from_euler(Vector3(pitch - hull.lift() * 0.11 - tilt, hull.yaw,
-				clampf(side * 0.018, -0.18, 0.18))), p)
-		_pose(i * 3, xf)
-		var flag := _rig_children[i * 2].rotated_local(Vector3.UP, sin(clock * 25.0 + i) * 0.22)
-		flag = flag.rotated_local(Vector3.RIGHT, sin(clock * 31.0 + i) * 0.14)
-		_pose(i * 3 + 1, xf * flag)
-		_leans[i] = lerpf(_leans[i], clampf(hull.steering * 2.3, -1.0, 1.0), 1.0 - exp(-9.0 * dt))
-		var driver := _rig_children[i * 2 + 1].rotated_local(Vector3.BACK, -deg_to_rad(14.0) * _leans[i])
-		_pose(i * 3 + 2, xf * driver)
-		_trail(i, hull, stern)
-		_emit(i, hull, p, dt, p.distance_squared_to(eye) < 70.0 * 70.0)
-		if hull.scraping and (i == 0 or hit.z == 0.0):
-			hit = Vector4(hull.pos.x, hull.pos.y, 1.0, 0.0)
-	_boom_mat.set_shader_parameter("touch", hit)
-	_ribbons(eye)
-	_spray.step(dt, at(player, countdown), water_y + 0.10)
-	_stretch_frame(eye, clock)
-	_fleet_frame(eye, clock)
+		if hull.ring > 0.0 and hull.ring < Sim.RING - 0.35:
+			# The one that was struck comes down over the driver, who has to race on in it.
+			var fall := clampf((Sim.RING - 0.35 - hull.ring) / 0.45, 0.0, 1.0)
+			var waist := _seats[i] * Vector3(0.0, 0.42 + 2.6 * (1.0 - fall) * (1.0 - fall), 0.0)
+			_flamingos.add(_seats[i].basis.rotated(Vector3.UP, (1.0 - fall) * 5.0 + 0.2 * sin(clock * 9.0)).scaled(Vector3.ONE * 0.44), waist, i * 0.2)
+	_flamingos.send()
+	_ducks.send()
+	_arrow_boards(here, clock)
+	_boars(here, clock)
+	_audience(here, clock)
 
 
-func _distance_squared(bounds: AABB, point: Vector3) -> float:
-	var x := point.x - clampf(point.x, bounds.position.x, bounds.end.x)
-	var z := point.z - clampf(point.z, bounds.position.z, bounds.end.z)
-	return x * x + z * z
-
-
-func _near(bounds: AABB, eye: Vector3) -> bool:
-	return _distance_squared(bounds, eye) <= STRETCH_SIGHT * STRETCH_SIGHT
-
-
-func _stretch_frame(eye: Vector3, clock: float) -> void:
-	for reach in _reaches:
-		reach.visible = _near(reach.get_aabb(), eye)
-	for reach: MeshInstance3D in _bank.get_children():
-		var index := reach.get_index()
-		var bounds := _bank_bounds[index]
-		reach.visible = _near(bounds, eye)
-		if not reach.visible:
+## The small craft beside the lane ride the same waves as the race, tipping with their slope.
+func _audience(here: float, clock: float) -> void:
+	var fans: Array = sim.data["fans"]
+	for i in range(0, fans.size(), 2 if look == 0 else 1):
+		var row: Array = fans[i]
+		if not _seen(row[1], here, 0.0):
 			continue
-		var frames := _bank_frames[index]
-		var beat := posmod(floori(clock / 0.45) + index, 2)
-		if frames.size() == 3:
-			var standing := not sim.boats[0].laps.is_empty()
+		var p := Vector2(row[2], row[3])
+		var y := sim.waves.height(p.x, p.y, clock)
+		var forward := sim.direction(row[1])
+		var slope := (sim.waves.height(p.x + forward.x * 1.5, p.y + forward.y * 1.5, clock) - y) / 1.5
+		var b := Basis(Vector3.UP, Sim.angle(forward) + float(row[4])) * Basis(Vector3.RIGHT, -atan(slope) * 0.8)
+		b *= Basis(Vector3.BACK, 0.07 * sin(clock * 1.7 + p.x))
+		_fans[int(row[0])].add(b, Vector3(p.x, level_at(p) + y, p.y), float(row[1]) * 0.17)
+	for flock in _fans:
+		flock.send()
+
+
+func _roll_edges(here: float, clock: float) -> void:
+	var first := maxi(0, int((here - BEHIND) / ROLLER))
+	for ends: Array in _roller_ends:
+		var last := mini(ends.size() - 1, int((here + _sight) / ROLLER))
+		var from := Vector3.ZERO
+		for i in range(first, last + 1):
+			var row: Array = ends[i]
+			var p := Vector2(row[1], row[2])
+			var y := sim.waves.height(p.x, p.y, clock)
+			# It gives where a boat leans on it.
 			for hull in sim.boats:
-				standing = standing or _distance_squared(bounds, Vector3(hull.pos.x, 0.0, hull.pos.y)) <= 60.0 * 60.0
-			if standing:
-				beat = 2
-		if reach.mesh != frames[beat]:
-			reach.mesh = frames[beat]
+				if hull.scraping:
+					var away := p - hull.pos
+					var near := maxf(0.0, 1.0 - away.length() / 7.0)
+					p += away.normalized() * near * 0.9
+					y -= near * 0.2
+			var to := Vector3(p.x, water_y + float(row[3]) + y + 0.06, p.y)
+			if i > first and not ends[i - 1][4]:
+				var along := to - from
+				var b := Basis(Vector3.UP.cross(along).normalized() * 1.5, Vector3.UP * 1.5, along / ROLLER)
+				_rollers[_roller_kind(i, row[0])].add(b, (from + to) * 0.5, i * 0.1)
+			from = to
+	for flock in _rollers:
+		flock.send()
 
 
-func _fleet_frame(eye: Vector3, clock: float) -> void:
-	for i in _spectators.size():
-		var batch := _spectators[i].multimesh
-		var live := 0
-		for base: Transform3D in _moorings[i]:
-			if not _near(AABB(base.origin, Vector3.ZERO), eye):
-				continue
-			var p := base.origin
-			var sway := sin(clock * 1.9 + p.x * 0.31)
-			var pose := base.rotated_local(Vector3.BACK, sway * 0.09)
-			pose.origin.y += sim.waves.height(p.x, p.z, clock) + sway * 0.075
-			pose.origin.y += water_grid.extra_height(water_grid.local(Vector2(p.x, p.z)))
-			batch.set_instance_transform(live, pose)
-			live += 1
-		batch.visible_instance_count = live
-		_spectators[i].visible = live > 0
+func _bumper(bumper: Sim.Bumper, i: int, here: float, clock: float) -> void:
+	if not _seen(bumper.s, here, 2.0) or absf(bumper.at.x) > 5000.0:
+		return
+	var since := sim.time - bumper.hit
+	var p := bumper.at
+	var gone := sim.time - bumper.taken
+	if gone > 0.35 and gone < Sim.RING + 0.5:
+		return  # it is round somebody's waist
+	var y := sim.waves.height(p.x, p.y, clock)
+	var tilt := 0.1 * sin(clock * 1.9 + i)
+	var turn := sin(clock * 0.6 + i * 2.0) * 0.5 + 0.3
+	if since < 2.5:
+		# Struck: it flies off, spins and drifts back.
+		p += bumper.push * since * exp(-2.0 * since)
+		y += maxf(0.0, 6.5 * since - 9.0 * since * since)
+		turn += since * 11.0 * exp(-1.5 * since)
+		tilt += 0.7 * sin(since * 11.0) * exp(-1.8 * since)
+	var age := clampf((sim.time - bumper.born) * 3.0, 0.0, 1.0) if bumper.duck else 1.0
+	var forward := sim.direction(bumper.s)
+	var b := Basis(Vector3.UP, Sim.angle(-forward) + turn) * Basis(Vector3.BACK, tilt)
+	var o := Vector3(p.x, level_at(bumper.at) + y, p.y)
+	if bumper.duck:
+		_ducks.add(b.scaled(Vector3.ONE * lerpf(0.2, 1.15, age)), o + Vector3.UP * sin(age * PI) * 1.6, i * 0.2)
+	else:
+		_flamingos.add(b, o, i * 0.2)
+
+
+func _boars(here: float, clock: float) -> void:
+	for family in sim.boars.size():
+		var place := sim.boars[family]
+		var s := float((sim.data["boars"][family] as Array)[0])
+		if not _seen(s, here, 4.0):
+			continue
+		var side := Vector2(-place.w, place.z)
+		for i in Sim.BOARS:
+			var p := sim.boar_at(family, i)
+			var since := sim.time - sim.boar_hits[family * Sim.BOARS + i]
+			var y := sim.waves.height(p.x, p.y, clock)
+			var b := Basis(Vector3.UP, Sim.angle(side * sim.boar_heading(family, i)))
+			if since < 1.0:
+				y += maxf(0.0, 8.0 * since - 9.0 * since * since)
+				b = b * Basis(Vector3.RIGHT, -TAU * minf(1.0, since / 0.85))
+			var o := Vector3(p.x, level_at(p) + y, p.y)
+			if i == 0:
+				_sows.add(b.scaled(Vector3.ONE * 1.35), o, family * 0.3)
+			else:
+				_piglets.add(b.scaled(Vector3.ONE * 1.35), o, i * 0.23)
+	for i in sim.boats.size():
+		var hull := sim.boats[i]
+		if hull.guest <= 0.0:
+			continue
+		# The one that was hit comes aboard, looks back at everybody and gets off with a somersault.
+		var since := Sim.GUEST - hull.guest
+		var sit: Vector3 = STERNS[i]
+		sit.y += 0.2 * absf(sin(clock * 7.0)) + clampf(-hull.rise * 0.05, 0.0, 0.5)
+		var pose := _decks[i] * Transform3D(Basis(Vector3.UP, PI + 0.5 * sin(clock * 1.6)), sit)
+		if since < 0.8:
+			pose.origin.y += 3.0 * sin(since / 0.8 * PI) + (1.0 - since / 0.8) * -1.0
+			pose.basis = pose.basis * Basis(Vector3.RIGHT, -TAU * since / 0.8)
+		elif hull.guest < 0.8:
+			var off := 1.0 - hull.guest / 0.8
+			var back := hull.forward()
+			pose.origin += Vector3(-back.x, 0.0, -back.y) * off * 6.0 + Vector3.UP * (3.2 * sin(off * PI) - off * 1.2)
+			pose.basis = pose.basis * Basis(Vector3.RIGHT, TAU * off)
+		_piglets.add(pose.basis.scaled(Vector3.ONE * 1.25), pose.origin, i * 0.4)
+	_sows.send()
+	_piglets.send()
+
+
+## Splashes and sparks for what the simulation reports.
+func happened(what: String, who: int, value: float) -> void:
+	var hull := sim.boats[who]
+	var p := at(hull)
+	var surface := level_at(hull.pos) + sim.waves.height(hull.pos.x, hull.pos.y, sim.time) + 0.13
+	var here := Vector3(p.x, surface, p.z)
+	var heading := hull.forward()
+	var forward := Vector3(heading.x, 0.0, heading.y)
+	var drift := Vector3(hull.vel.x, 0.0, hull.vel.y)
+	var share := float(WET[look])
+	match what:
+		"land", "splash":
+			var hard := clampf(hull.slam / 9.0, 0.55, 1.25)
+			_spray.fans(here, drift * 0.85, forward, int((40 + 60.0 * minf(value, 1.5)) * share), WHITE, hard)
+			_spray.ring(here, drift * 0.6, int(36 * share), WHITE, 0.9)
+		"stone", "roller", "bump", "boar", "duck", "flamingo":
+			_spray.burst(here, drift * 0.5, forward, int(40 * share), PINK if what == "flamingo" else WHITE)
+		"carve":
+			_spray.burst(here - forward * 2.0, drift * 0.3, forward, int(50 * share), WHITE)
+		"gate":
+			_spray.ring(here + Vector3.UP, drift * 0.85, int(60 * share), GOLD, 1.5)
+		"sprat":
+			if who == 0:
+				_pops[int(value)] = 0.01
+				_spray.ring(here + forward * 3.0 + Vector3.UP * 1.2, drift * 0.95, maxi(5, int(9 * share)), GOLD, 0.6)
 
 
 func _trail(i: int, hull: Sim.Hull, stern: Vector2) -> void:
@@ -440,19 +628,38 @@ func _trail(i: int, hull: Sim.Hull, stern: Vector2) -> void:
 	_trails[i] = row
 
 
-func _ribbons(eye: Vector3) -> void:
+func _ribbons(eye: Vector2, _clock: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var eye_xz := Vector2(eye.x, eye.z)
 	for hull in sim.boats:
-		if hull.pos.distance_squared_to(eye_xz) <= 145.0 * 145.0:
+		if hull.pos.distance_squared_to(eye) <= 120.0 * 120.0:
 			_wash(st, hull, _trails[hull.kind])
+			_shade(st, hull)
 	_wake_mesh.mesh = st.commit()
+
+
+## A dark shape on the water under a flying hull: without it nobody can tell how high it is.
+func _shade(st: SurfaceTool, hull: Sim.Hull) -> void:
+	var high := hull.y - hull.under
+	if high < 0.45:
+		return
+	var y := water_grid.still_at(hull.pos)
+	var forward := hull.forward() * float(Sim.HALF_LENGTH[hull.kind]) * (1.0 - minf(high, 4.0) * 0.08)
+	var side := Vector2(-forward.y, forward.x) * 0.42
+	st.set_color(SHADE)
+	var last := hull.pos + forward
+	for i in range(1, 9):
+		var turn := TAU * i / 8.0
+		var next := hull.pos + forward * cos(turn) + side * sin(turn)
+		for p: Vector2 in [hull.pos, last, next]:
+			st.add_vertex(Vector3(p.x, y, p.y))
+		last = next
 
 
 func _wash(st: SurfaceTool, hull: Sim.Hull, row: PackedVector2Array) -> void:
 	if row.is_empty() or hull.vel.length_squared() <= 16.0:
 		return
+	var y := water_grid.still_at(hull.pos)
 	var beam: float = Sim.CONTACT[hull.kind][0].y
 	var half_length := float(Sim.HALF_LENGTH[hull.kind])
 	var stern_at := half_length * 1.77
@@ -478,7 +685,7 @@ func _wash(st: SurfaceTool, hull: Sim.Hull, row: PackedVector2Array) -> void:
 					var arm := 0.15 + probe * ARM_SLOPE + (roll - 0.5) * tail * 0.65
 					var width := lerpf(0.15, 0.76, smoothstep(0.7, 15.0, probe))
 					var p := centre + across * side * arm
-					_wedge(st, p, (dir - across * side * ARM_SLOPE).normalized(), width, seed + side)
+					_wedge(st, p, (dir - across * side * ARM_SLOPE).normalized(), width, seed + side, y)
 			var stern := probe - stern_at
 			if stern >= -0.7 and stern < 12.0:
 				var density := active * (1.0 - smoothstep(1.0, 12.0, stern))
@@ -486,7 +693,7 @@ func _wash(st: SurfaceTool, hull: Sim.Hull, row: PackedVector2Array) -> void:
 					var roll := _foam_roll(seed + 5.0 + lane)
 					if roll < density:
 						var shift := (lane - 1) * beam * 0.63 + (roll - 0.5) * beam * 0.44
-						_wedge(st, centre + across * shift, dir, beam * lerpf(0.18, 0.56, roll), seed + 5.0 + lane)
+						_wedge(st, centre + across * shift, dir, beam * lerpf(0.18, 0.56, roll), seed + 5.0 + lane, y)
 			probe += lerpf(0.63, 1.25, tail)
 		if end >= 22.0:
 			break
@@ -498,50 +705,42 @@ static func _foam_roll(seed: float) -> float:
 	return fposmod(sin(seed) * 43758.5453, 1.0)
 
 
-func _wedge(st: SurfaceTool, p: Vector2, dir: Vector2, width: float, seed: float) -> void:
+func _wedge(st: SurfaceTool, p: Vector2, dir: Vector2, width: float, seed: float, y: float) -> void:
 	var side := Vector2(-dir.y, dir.x) * width
 	var roll := _foam_roll(seed + 1.59)
-	var length := lerpf(0.4, 1.2, roll)
+	var length := lerpf(0.7, 1.9, roll)
 	var ink: Color = FOAM[floori(_foam_roll(seed + 4.87) * FOAM.size())]
 	var tail := p - dir * (length * 0.5)
 	st.set_color(ink)
 	for corner: Vector2 in [tail - side * 0.5, tail + side * 0.5 + dir * (length * roll * 0.35),
 			tail + dir * length + side * (roll - 0.5)]:
-		st.add_vertex(Vector3(corner.x, 0.0, corner.y))
+		st.add_vertex(Vector3(corner.x, y, corner.y))
 
 
-func _emit(i: int, hull: Sim.Hull, p: Vector3, dt: float, near: bool) -> void:
-	var landing := _slaps[i] != hull.slap
-	var impact := _hits[i] != hull.impacts
-	var crest := _crest_spray[i] != hull.crest_spray
-	_slaps[i] = hull.slap
-	_hits[i] = hull.impacts
-	_crest_spray[i] = hull.crest_spray
-	if not near:
+## The spray a hull throws while it is on the water, more in a carve and from the outer side.
+func _wet(i: int, hull: Sim.Hull, p: Vector3, dt: float) -> void:
+	var speed := hull.vel.length()
+	if hull.air > 0.0 or speed < 8.0:
 		return
 	var heading := hull.forward()
 	var forward := Vector3(heading.x, 0.0, heading.y)
 	var right := Vector3.UP.cross(forward)
-	var speed := hull.vel.length()
 	var drift := Vector3(hull.vel.x, 0.0, hull.vel.y)
-	if landing or impact or crest:
-		var surface := water_y + sim.waves.height(p.x, p.z, sim.time)
-		_spray.burst(Vector3(p.x, surface + 0.13, p.z), drift * 0.52, forward,
-				72 if crest or landing else 35)
-	if hull.air > 0.0 or speed < 8.0:
-		return
-	var boost := hull.burning > 0.0
-	_drops[i] += dt * minf((speed - 8.0) * 8.7, 288.0)
+	var share := float(WET[look])
+	_owed[i] += dt * minf((speed - 8.0) * 5.0, 170.0) * share * (1.8 if hull.carving else 1.0) * (1.0 if i == 0 else 0.55)
 	var beam: Vector2 = Sim.CONTACT[i][0]
 	var half_length := float(Sim.HALF_LENGTH[i])
-	while _drops[i] >= 1.0:
-		_drops[i] -= 1.0
+	while _owed[i] >= 1.0:
+		_owed[i] -= 1.0
 		for sign_side: float in [-1.0, 1.0]:
 			var side := right * sign_side
-			var bow := p + forward * (half_length * _spray.rand(0.34, 0.76)) + side * (beam.y * 0.63)
-			_spray.emit(bow, drift * _spray.rand(0.57, 0.81) + side * _spray.rand(3.0, 10.2)
-					+ Vector3.UP * _spray.rand(1.7, 4.9), _spray.rand(0.06, 0.13), _spray.rand(0.14, 0.29))
-		if boost:
-			var stern := p - forward * half_length + right * _spray.rand(-0.39, 0.39)
-			_spray.emit(stern, drift * _spray.rand(0.14, 0.41) + right * _spray.rand(-2.5, 2.5)
-					+ Vector3.UP * _spray.rand(3.8, 8.2), _spray.rand(0.08, 0.16), _spray.rand(0.20, 0.38))
+			var heavy := 1.0
+			if hull.carving:
+				heavy = 1.7 if sign_side * hull.steering < 0.0 else 0.5
+			var bow := p + forward * (half_length * _spray.rand(0.3, 0.76)) + side * (beam.y * 0.63)
+			_spray.emit(bow, drift * _spray.rand(0.57, 0.81) + side * _spray.rand(3.0, 9.5) * heavy
+					+ Vector3.UP * _spray.rand(1.7, 5.2) * heavy, _spray.rand(0.07, 0.15), _spray.rand(0.16, 0.36), WHITE)
+		if hull.burning > 0.0 or hull.run > 0.0:
+			var stern := p - forward * half_length + right * _spray.rand(-0.4, 0.4)
+			_spray.emit(stern, drift * _spray.rand(0.14, 0.41) + right * _spray.rand(-2.8, 2.8)
+					+ Vector3.UP * _spray.rand(4.0, 9.5), _spray.rand(0.1, 0.2), _spray.rand(0.22, 0.44), WHITE)
