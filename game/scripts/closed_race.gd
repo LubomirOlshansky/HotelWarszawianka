@@ -33,6 +33,7 @@ const DialogueTable := preload("res://scripts/dialogue.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Settings := preload("res://scripts/settings.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceCast := preload("res://scripts/race_cast.gd")
@@ -196,12 +197,13 @@ var _last_home_t := INF
 ## The courses that start in the street: [{id, name, laps, view, at: Vector2}].
 var _spots: Array[Dictionary] = []
 var _spots_shown := false
+var _marks_lang := ""  # the language the marks' names are in
 ## The spot whose circle and board stand now ({}: none), and the board.
 var _spot := {}
 var _board: Node3D
 var _spot_poll := 0.0
-## Whether the race's own camera is lent now.
-var _lent := false
+## The view lent for the race now (`_race_view`), -1 none.
+var _lent := -1
 
 
 func install(ctx: GameCtx) -> bool:
@@ -338,7 +340,7 @@ func _idle_tick(dt: float) -> void:
 		return
 	_spot_poll = SPOT_POLL
 	var open := _spots_on()
-	if open != _spots_shown:
+	if open != _spots_shown or open and Lang.code != _marks_lang:  # opened, or the language changed
 		_show_marks(open)
 	var v: Array = vehicle.call()
 	var p := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
@@ -371,6 +373,7 @@ func _spots_on() -> bool:
 ## The flags on both maps, while the starts are in the game.
 func _show_marks(on: bool) -> void:
 	_spots_shown = on
+	_marks_lang = Lang.code
 	if hud.get("markers") == null:
 		return
 	var marks: Array = []
@@ -379,6 +382,14 @@ func _show_marks(on: bool) -> void:
 		marks.append({"key": s["id"], "layer": MapMarkers.Layer.SERVICE, "at": s["at"], "colour": GOLD, "shape": MapIcons.POI_FLAG,
 				"group": tag, "extra": {"name": Lang.pick(str(word[0]) % str(s["name"][0]), str(word[1]) % str(s["name"][1]))}})
 	hud.markers.put_all(tag, marks)
+
+
+## QUESTS' NOW row and its QUIT while the race is on.
+func quest_name() -> Array:
+	if phase != Phase.RUN or course == null:
+		return []
+	var word := _say("map_name")
+	return [str(word[0]) % str(course.name[0]), str(word[1]) % str(course.name[1])]
 
 
 ## The row of QUESTS (main.gd `_quest_entries`; quest_book.gd puts it under RACES).
@@ -558,7 +569,7 @@ func _tick(dt: float) -> void:
 			_veil.visible = false
 	if phase == Phase.OFFER and _left_spot():
 		withdraw()
-	if _lent and course != null and _fcam != null:
+	if _lent >= 0 and not _from_above and course != null and _fcam != null:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:
 		_measure(dt)
@@ -764,7 +775,8 @@ func _set_grid() -> bool:
 		_cuts = RaceCuts.new()
 	_drop_field()
 	_close_town()
-	_lend(_own_view())
+	_scene.seen_from(_from_above or course.view < 0)
+	_lend(_race_view())
 	session = Session.new()
 	session.lay(course, traffic, _planner, _cuts)
 	resets = 0
@@ -806,20 +818,28 @@ func _set_grid() -> bool:
 	return true
 
 
-## Whether the course brings its own camera (closed_courses.json `view`).
-func _own_view() -> bool:
-	return course.view >= 0 and not _from_above
+## The view the race is driven in: the course's own camera (closed_courses.json `view`) or, from above, the player's. A
+## street-level view kept in the settings is none from above: the fixed one then, for its best times are kept apart. -1: the
+## course has no camera of its own, so the player's stays.
+func _race_view() -> int:
+	if course.view < 0:
+		return -1
+	if not _from_above:
+		return course.view
+	var mine := int(settings.camera_view)
+	return mine if mine < FollowCamera.VIEW_CHASE else FollowCamera.VIEW_NORMAL
 
 
-## The race's own camera, or the player's own back.
-func _lend(on: bool) -> void:
-	if on == _lent or not _lend_view.is_valid():
+## `view` for the race, or the player's own back (-1).
+func _lend(view: int) -> void:
+	if view == _lent or not _lend_view.is_valid():
 		return
-	_lent = on
-	_lend_view.call(course.view if on else -1)
+	_lent = view
+	_lend_view.call(view)
+	var own := view >= 0 and not _from_above
 	if "race_view" in hud:
-		hud.race_view = on
-	if not on and _fcam != null:
+		hud.race_view = own
+	if not own and _fcam != null:
 		_fcam.look_to = INF
 
 
@@ -873,6 +893,8 @@ func _close_town() -> void:
 	if not course.town:
 		_was["patrols"] = traffic.police_target
 		traffic.police_target = 0
+		if police != null and "off_duty" in police:
+			police.off_duty = true
 	if police != null and "gentle" in police:
 		_was["gentle"] = police.gentle
 		police.gentle = true
@@ -908,7 +930,7 @@ func _open_town() -> void:
 	_closed = false
 	remove_from_group(&"town_closed")
 	_scene.show_course(false)
-	_lend(false)
+	_lend(-1)
 	if _was.has("walkers"):
 		_walkers.visible = _was["walkers"][0]
 		_walkers.process_mode = _was["walkers"][1]
@@ -927,6 +949,8 @@ func _open_town() -> void:
 	traffic.density_most = _was["most"]
 	if _was.has("patrols"):
 		traffic.police_target = _was["patrols"]
+		if police != null and "off_duty" in police:
+			police.off_duty = false
 		_was.erase("patrols")
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]

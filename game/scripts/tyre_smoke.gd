@@ -24,15 +24,19 @@ const WHEEL := Vector3(0.78, 0.15, 1.3)
 
 ## A place whose show is its smoke (drift_drive.gd) lights it on a weak phone too, with that tier's few puffs.
 var always := false
+## The ring's length, before it is in the tree: more than CAP where two cars smoke at once (one drawing for both). Only a
+## tier without a cap of its own gives them all; a weak phone keeps its few.
+var room := CAP
 
 var _age := PackedFloat32Array()
 var _at := PackedVector3Array()
 var _going := PackedVector3Array()
 var _big := PackedFloat32Array()
 var _next := 0
-var _way := 0.0
 var _left := 0.0
-var _side := 1.0
+## Each car's metres since its last puff, and which wheel is next.
+var _way := PackedFloat32Array([0.0, 0.0])
+var _side := PackedFloat32Array([1.0, 1.0])
 
 
 func _ready() -> void:
@@ -45,18 +49,18 @@ func _ready() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = ball
-	mm.instance_count = CAP
+	mm.instance_count = room
 	mm.visible_instance_count = 0
 	multimesh = mm
 	material_override = paint
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)  # the puffs move every frame; none alive, nothing is drawn
-	_age.resize(CAP)
+	_age.resize(room)
 	_age.fill(LIFE)
-	_at.resize(CAP)
-	_going.resize(CAP)
-	_big.resize(CAP)
+	_at.resize(room)
+	_going.resize(room)
+	_big.resize(room)
 
 
 ## A lumpy ball of 48 triangles, light on top and grey below: its light is in its colours.
@@ -79,28 +83,29 @@ static func _puff_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## The car slides at `v` (m/s) for `dt` s: a puff every EVERY m, from one back wheel and then the other.
-func slide(car: Transform3D, v: float, dt: float, big := 1.0) -> void:
-	_way += v * dt
-	if _way < EVERY:
+## The car slides at `v` (m/s) for `dt` s: a puff every EVERY m, from one back wheel and then the other. `who`: which of
+## two cars.
+func slide(car: Transform3D, v: float, dt: float, big := 1.0, who := 0) -> void:
+	_way[who] += v * dt
+	if _way[who] < EVERY:
 		return
-	_way = fmod(_way, EVERY)
-	_side = -_side
-	puff(car * (WHEEL * Vector3(_side, 1.0, 1.0)), Vector3.UP * RISE * big, big)
+	_way[who] = fmod(_way[who], EVERY)
+	_side[who] = -_side[who]
+	puff(car * (WHEEL * Vector3(_side[who], 1.0, 1.0)), Vector3.UP * RISE * big, big)
 
 
 ## One puff at `at` that goes `going` m in its life, `big` times the wheels' size.
 func puff(at: Vector3, going: Vector3, big: float) -> void:
 	if Access.calm or (Tiers.level < Tiers.HIGH and not always):
 		return  # a weaker phone has no room for it
-	var cap := clampi(int(Tiers.value(Tiers.level, "drift_smoke", CAP)), 1, CAP)
+	var cap := clampi(int(Tiers.value(Tiers.level, "drift_smoke", room)), 1, room)
 	_next = (_next + 1) % cap
 	_age[_next] = 0.0
 	_at[_next] = at
 	_going[_next] = going
 	_big[_next] = big
 	_left = LIFE
-	multimesh.visible_instance_count = CAP
+	multimesh.visible_instance_count = cap
 
 
 func clear() -> void:
@@ -118,7 +123,7 @@ func _process(dt: float) -> void:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var eye := cam.global_position if cam != null else Vector3.INF
-	for i in CAP:
+	for i in room:
 		_age[i] = minf(_age[i] + dt, LIFE)
 		var k := _age[i] / LIFE
 		# It swells fast and then melts from the outside in.

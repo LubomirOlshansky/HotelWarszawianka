@@ -619,6 +619,14 @@ func _trees(c: ClosedCourse) -> void:
 	for n: Node in [map, solids, scene]:
 		root.add_child(n)
 	scene.build(c, map, Models.material(), solids)
+	# From above the lens is farther than STREET_SEEN: a run it doesn't draw is a wall nobody sees.
+	for above: bool in [true, false]:
+		scene.seen_from(above)
+		for tree in scene._crowns:
+			_expect(tree.visible == not above, "C3b %s: a crown over the road hides the car from above, or is missing from behind" % c.id)
+		for run in scene._runs:
+			_expect((run.visibility_range_end == 0.0) == above, "C3b %s: the street seen %s is drawn to %.0f m" % [c.id, "from above" if above else "from behind",
+					run.visibility_range_end])
 	var near := c.rail_left[0]
 	var far := near
 	for p: Vector2 in c.rail_left:
@@ -1074,12 +1082,55 @@ func _arm(traffic: Node3D, s: Session, c: ClosedCourse, ghost, me: Session.Entra
 
 class Police extends Node:
 	var gentle := false
+	var off_duty := false
 
 
 ## The town as the race found it (C6): what `_close_town` changes, a search over shut streets and the save.
 func _town(traffic: Node3D, police: Police, wallet: Node, node: int) -> Array:
 	return [_graph.closed.size(), _graph.e_shut.duplicate(), traffic.density_most, traffic.density, traffic.crazy_target,
-			police.gentle, _graph.distances_to(node, INF, false), wallet._save_config().encode_to_text(), wallet._writes]
+			police.gentle or police.off_duty, _graph.distances_to(node, INF, false), wallet._save_config().encode_to_text(), wallet._writes]
+
+
+## The game as the race's own activity sees it, on the test's town.
+func _ctx(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Police, car: RaceCar) -> GameCtx:
+	var ctx := GameCtx.new()
+	ctx.flags = {"closed_race_flag": "", "autopilot": false, "out_dir": ""}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.map = _bench._map
+	ctx.world = world
+	ctx.graph = _graph
+	ctx.traffic = traffic
+	ctx.police = police
+	ctx.settings = null
+	ctx.car = car
+	ctx.vehicle = func() -> Array: return [car.position, 0.0, false]
+	ctx.place_car = func(at: Vector3, yaw: float) -> void:
+		car.position = at
+		car.rotation.y = yaw
+	return ctx
+
+
+## C6b, the race's own street in either view: from above all of it is drawn, from behind the car only what is near, also after
+## a rematch in the other view (the town stays shut in between).
+func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Police, car: RaceCar) -> void:
+	var a := ClosedRace.new()
+	_expect(a.install(_ctx(hud, wallet, world, traffic, police, car)), "C6b: the activity is not there")
+	world.add_child(a)
+	a.setup(world)
+	a.set_process(false)
+	a.settings = ClosedRace.Settings.new()
+	a._course_id = "koszyki_loop"
+	a.start()
+	for above: bool in [false, true, false]:
+		a._from_above = above
+		a._begin()
+		_step(a, func() -> bool: return a.stage != ClosedRace.Stage.FADE_OUT)
+		_expect(not a._scene._runs.is_empty() and not a._scene._crowns.is_empty(), "C6b: koszyki_loop has no street level")
+		for run: MeshInstance3D in a._scene._runs:
+			_expect((run.visibility_range_end == 0.0) == above, "C6b: the street is not drawn for the race seen from %s" % ("above" if above else "behind"))
+	a.finish()
+	a.free()
 
 
 func _exits() -> void:
@@ -1111,21 +1162,7 @@ func _exits() -> void:
 	_graph.streets_changed.connect(func() -> void: told[0] += 1)
 	for how: String in ["ok", "again", "quit_fade", "quit_set", "quit_count", "quit_race", "timeout", "busted", "freed"]:
 		var a := ClosedRace.new()
-		var ctx := GameCtx.new()
-		ctx.flags = {"closed_race_flag": "", "autopilot": false, "out_dir": ""}
-		ctx.hud = hud
-		ctx.wallet = wallet
-		ctx.map = _bench._map
-		ctx.world = world
-		ctx.graph = _graph
-		ctx.traffic = traffic
-		ctx.police = police
-		ctx.settings = null
-		ctx.car = car
-		ctx.vehicle = func() -> Array: return [car.position, 0.0, false]
-		ctx.place_car = func(at: Vector3, yaw: float) -> void:
-			car.position = at
-			car.rotation.y = yaw
+		var ctx := _ctx(hud, wallet, world, traffic, police, car)
 		_expect(a.install(ctx), "C6: the activity is not there")
 		world.add_child(a)
 		a.setup(world)
@@ -1138,6 +1175,7 @@ func _exits() -> void:
 		_step(a, func() -> bool: return how == "quit_fade" or a.stage != ClosedRace.Stage.FADE_OUT)
 		if how != "quit_fade":
 			_expect(_graph.closed.size() == c.shut.size() and traffic.density_most < INF and police.gentle, "C6 %s: the town is not shut" % how)
+			_expect(police.off_duty != c.town, "C6 %s: patrol cars drive into the shut streets" % how)
 			_expect(bus.route == _graph.distances_to(over) and bus.route != open_way, "C6 %s: the bus still goes by the open town's streets" % how)
 		if how != "quit_fade" and how != "quit_set":
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.COUNT)
@@ -1181,10 +1219,11 @@ func _exits() -> void:
 			_expect(bus.route == open_way, "C6 %s: the bus still goes by the shut town's streets" % how)
 			_expect(told[0] == (0 if how == "quit_fade" else 2), "C6 %s: the keepers of distances were told %d times" % [how, told[0]])
 			a.free()
+	_views(hud, wallet, world, traffic, police, car)
 	_spots(traffic, police, wallet, hud, car, world)
 	for n: Node in [traffic, cam, police, wallet, hud, car, world]:
 		n.free()
-	_notes.append("9 ways out, the town as it was")
+	_notes.append("9 ways out, the town as it was · the street drawn in both views")
 
 
 func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D, world: Node3D) -> void:
@@ -1267,7 +1306,7 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 			_expect(a.attempt_name() == "closed_race_%s" % id, "C7 %s: the stats' name %s" % [id, a.attempt_name()])
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
-			_expect(views == [c.view, -1] and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
+			_expect(views == [c.view, a._race_view()] and a._race_view() < ClosedRace.FollowCamera.VIEW_CHASE and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
 			a._result(false)
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)

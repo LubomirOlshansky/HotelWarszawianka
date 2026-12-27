@@ -690,8 +690,9 @@ var _card_language := ""
 
 
 ## The player's car belongs to a race for now: a drag has its tuning, a rally has lent another one, a closed race is under way.
+## The sightseeing bus and every other lent vehicle count too: a switch mid-run would finish the job in the wrong one.
 static func car_races(player: Node, meet: Node) -> bool:
-	return (meet != null and meet.tuned()) or player.get("rally") != null or not player.get_tree().get_nodes_in_group(&"town_closed").is_empty()
+	return (player.has_method("borrowed") and player.borrowed()) or (meet != null and meet.tuned()) or player.get("rally") != null or not player.get_tree().get_nodes_in_group(&"town_closed").is_empty()
 
 
 func open_card(start_tab := "paint", how := "garage") -> void:

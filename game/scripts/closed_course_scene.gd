@@ -94,6 +94,8 @@ const STREET_RUN := 125.0
 ## Metres from the lens to the nearest end of a run beyond which the street level is not drawn: down a straight a front is a
 ## few pixels wide there.
 const STREET_SEEN := 190.0
+## The stands (street_parts.gd) whose leaves hang over the lane.
+const OVER_ROAD: Array[String] = ["archtree", "oldplane"]
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -144,6 +146,10 @@ var _body: StaticBody3D
 var _walls: StaticBody3D
 var _static: MeshInstance3D
 var _high: MultiMeshInstance3D
+## The street level's runs, each drawn within STREET_SEEN from behind the car.
+var _runs: Array[MeshInstance3D] = []
+## The crowns that reach over the road, apart from the runs: from above they would hide the car.
+var _crowns: Array[MeshInstance3D] = []
 ## The street level, null and empty where the course has none.
 var things: RaceThings
 ## The brands on the barrier's cloths: [name, ground, letters] (street_level data `cloths`).
@@ -383,6 +389,7 @@ func _street_level(data: Dictionary, material: Material) -> void:
 		return
 	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
 	var rows: Dictionary[int, SurfaceTool] = {}
+	var crowns: Dictionary[int, SurfaceTool] = {}
 	for row: Dictionary in data["houses"]:
 		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"]))), row, ground)
 		_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK, -1.0, float(row["h"]), ground))
@@ -393,16 +400,27 @@ func _street_level(data: Dictionary, material: Material) -> void:
 		for i in line.size() - 1:
 			_solid(StreetLevel.wall_block(_at(line[i]), _at(line[i + 1]), float(row["out"]), float(row["low"]), float(row["high"]), ground))
 	for row: Array in data["stands"]:
-		StreetLevel.add_stand(_lot(rows, row[1]), row, _course, ground)
+		StreetLevel.add_stand(_lot(crowns if row[0] in OVER_ROAD else rows, row[1]), row, _course, ground)
 	for row: Array in data.get("parked", []):
 		Cars.put(_lot(rows, row[1]), str(row[0]), str(row[5]), StreetLevel.parked_at(row, _course, ground))
 	for k: int in rows:
-		var piece := _piece(self, rows[k], material, "Street")
-		piece.visibility_range_end = STREET_SEEN + piece.mesh.get_aabb().size.length() * 0.5
+		_runs.append(_piece(self, rows[k], material, "Street"))
+	for k: int in crowns:
+		_crowns.append(_piece(self, crowns[k], material, "Crowns"))
+	seen_from(false)
 	things = RaceThings.new()
 	things.name = "RaceThings"
 	add_child(things)
 	things.build(data["loose"], _course, ground)
+
+
+## The street level is drawn as far as the camera in use needs: the city's own stands farther above than STREET_SEEN, and what is
+## not drawn is still solid.
+func seen_from(above: bool) -> void:
+	for n in _crowns:
+		n.visible = not above
+	for n: MeshInstance3D in _runs + _crowns:
+		n.visibility_range_end = 0.0 if above else STREET_SEEN + n.mesh.get_aabb().size.length() * 0.5
 
 
 ## A wall of a house, for the cars and for the lens (eye_view.gd WALLS): the drawn fronts stand off the city's own

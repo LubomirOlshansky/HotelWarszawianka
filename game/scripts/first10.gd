@@ -808,6 +808,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		hud.card_pressed.connect(_on_card)
 		if "tips_off" in hud:  # a check's toy HUD has no cues
 			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
+			hud.lesson_must = first_win
 			hud.tips_skipped.connect(_on_tips_skipped)
 			hud.lesson_tapped.connect(_on_lesson_tap)
 			hud.steer_picked.connect(_on_steer_picked)
@@ -1127,16 +1128,15 @@ func assist_at() -> Vector3:
 
 
 ## Step 1, the controls card (F 2026-12-14: minimal text): the welcome, one tag line, the controls in
-## one short line for the scheme and input now (`controls_line`), JEDŹMY! and ZNAM GRĘ (skip the tour).
+## one short line for the scheme and input now (`controls_line`), JEDŹMY!
 func _show_controls() -> void:
 	if hud == null or hud.cards_up():
 		return
 	var tag: Array = FirstSteps.words("fm_tag")
 	var lines := controls_words()
 	var go: Array = FirstSteps.words("fm_go")
-	var skip: Array = FirstSteps.words("fm_skip")
 	hud.show_card(str(tag[0]), str(lines[0]),
-			PackedStringArray(["%s|%s" % [go[0], go[1]], "%s|%s" % [skip[0], skip[1]]]), CHOICE_COLOUR, false,
+			PackedStringArray(["%s|%s" % [go[0], go[1]]]), CHOICE_COLOUR, false,
 			str(tag[1]), str(lines[1]))
 	if hud.has_method("compact_welcome"):
 		hud.compact_welcome()
@@ -1163,24 +1163,16 @@ func controls_words() -> Array:
 	return [Gamepad.fmt(str(w[0])), Gamepad.fmt(str(w[1]))]
 
 
-## The controls card answered: JEDŹMY! (0) starts the free drive with the controls lesson; ZNAM GRĘ (1)
-## skips the lesson only (F 21 Dec, build 21: skipping the tutorial used to retire the short first
-## delivery too, so the player met Kebabulo's offer card and chapter 1's long drive first). Both go
-## to the stand: the short guided order is still the first job, and the usual exits (400 m away,
-## 90 s driven, a dropped order) still let it go.
-func _controls_pick(index: int) -> void:
+## The controls card answered: JEDŹMY! starts the free drive with the controls lesson. There is no way past the
+## lesson (F 2026-12-26: "let everybody go through it"; it had ZNAM GRĘ): it is done by driving, and a player who
+## already steers never sees that step.
+func _controls_pick() -> void:
 	_controls_up = false
 	if hud != null and hud.card_is(self):
 		hud.hide_card()
 	_input_base = int(hud.input_ms) if hud != null and "input_ms" in hud else 0
 	_driven = 0.0
-	if index == 0:
-		_to_phase("drive")
-		return
-	wallet.hold_save()  # the retired lesson and the drive phase in one save
-	_end_lesson("skipped")
 	_to_phase("drive")
-	wallet.release_save()
 
 
 ## Called only from the guide branch that actually presents the arrow.
@@ -1684,6 +1676,7 @@ func _first_win_end(result: String) -> void:
 		hint_at = Vector3.INF
 	if hud != null and hud.has_method("coach_off"):
 		hud.coach_off()
+		hud.lesson_must = false
 	if jobs != null and "first_hold" in jobs:
 		jobs.first_hold = false
 		jobs.first_only = false
@@ -2431,7 +2424,7 @@ func _hold_padel(on: bool) -> void:
 ## card's.
 func card_pressed(index: int) -> void:
 	if _controls_up:
-		_controls_pick(index)
+		_controls_pick()
 	elif _choice_up:
 		_pick(index)
 	elif _all_up:

@@ -299,6 +299,16 @@ class Hud extends CanvasLayer:
 	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
 		nitro_display = [owned, charge, bottles, burning]
 
+	var horn: Array = [false, 1.0, false]
+
+	## The pedals are off the screen while the car is held.
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
+
+	func set_horn(on: bool, ready: float, lit: bool) -> void:
+		horn = [on, ready, lit]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 
@@ -1182,8 +1192,9 @@ class Sfx extends Node3D:
 		played.append([n, at])
 
 	## A one-shot with no place (sfx.gd `play`): kept as [name, Vector3.INF].
-	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> void:
+	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> int:
 		played.append([n, Vector3.INF])
+		return -1
 
 	func horn_player() -> void:
 		play("horn_player")
