@@ -989,7 +989,6 @@ func _opposing_side_ok(e: int) -> bool:
 			and e_shut[e] == INF and e_open[e] == -INF
 
 
-## Reserve per-edge slots for the cache without computing exclusions or merges.
 ## The game has its graph: drop the city's lists it was made from. Everything in them has a packed copy
 ## here and nothing in the game reads them again (about 6 MB of small dictionaries, 2026-12-27).
 static func let_go(city: Dictionary) -> void:
@@ -997,6 +996,7 @@ static func let_go(city: Dictionary) -> void:
 	city.erase("road_rule_marks")
 
 
+## Reserve per-edge slots for the cache without computing exclusions or merges.
 func _init_road_cache(edges: Array) -> void:
 	_move_first.resize(edges.size())
 	_move_first.fill(-1)
