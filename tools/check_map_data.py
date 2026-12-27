@@ -231,8 +231,12 @@ from check_furniture import verify_map as verify_furniture_map
 # - Marszałkowska, Złota and Emilii Plater (tools/marszalkowska_ground.py), markings +24: trees3d +510, crowns +85, parked +1120, surfaces +114;
 # - western Wola (tools/wola_west_ground.py), lamps +100: trees3d +1212, crowns +202, parked +2444, surfaces +11;
 # - Nowy Świat, Chmielna and Krucza (tools/nowy_swiat_ground.py), markings +40: trees3d +1602, crowns +267, parked +2156, surfaces +208.
-EXPECTED = {"trees3d": 339252, "pois": 7552, "trees3d_crown": 56542, "parked": 44100,
-            "surfaces": 3469, "markings": 19248, "symbols": 3840, "lamps": 11698,
+# Squares batch 4 (2026-12-27), on top of batch 3:
+# - Krakowskie Przedmieście by Copernicus, version 3 (lawns, the campus in one stone): trees3d +60, crowns +10, surfaces +9;
+# - behind Aleje, version 4 (three cars fewer): parked -12;
+# - the Vistula boulevards' left bank (tools/bulwary_ground.py), 54 stone strips and plaza bands: surfaces +54.
+EXPECTED = {"trees3d": 339312, "pois": 7552, "trees3d_crown": 56552, "parked": 44088,
+            "surfaces": 3532, "markings": 19248, "symbols": 3840, "lamps": 11698,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -426,6 +430,7 @@ def main() -> int:
     report("FAIL" if square else "OK", "plac Trzech Krzyzy", square or "limes, knee rails, slabs and the grey cycle path in place")
     praga_beach_check(data, report)
     bulwar_syrenka_check(data, report)
+    bulwary_check(data, report)
     bank = kladka_ground.check(data)
     report("FAIL" if bank else "OK", "footbridge bank", bank or "wood, groyne and lawns in place, no tree on a way")
     carpark = mlotek_carpark.check(data)
@@ -896,6 +901,14 @@ def bulwar_syrenka_check(data, report):
     import bulwar_syrenka_ground
     problem = bulwar_syrenka_ground.check(data)
     report("FAIL" if problem else "OK", "syrenka boulevard", problem or "river edge, plaza bands, lawns and green bank in place")
+
+
+def bulwary_check(data, report):
+    """The left bank's boulevards (tools/bulwary_ground.py): applied once, the plazas' bands and the grey cycle path."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bulwary_ground
+    problem = bulwary_ground.check(data)
+    report("FAIL" if problem else "OK", "boulevards", problem or "slabs, field stones, plaza bands and grey cycle paths in place")
 
 
 def roof_parts_check(data, report):

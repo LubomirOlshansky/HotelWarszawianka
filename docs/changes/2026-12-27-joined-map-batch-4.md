@@ -1,0 +1,3 @@
+- The Vistula boulevards below the Old Town and Powiśle have their striped plazas, field stones and grey cycle paths, with lamp light on them at night.
+- The University yard on Krakowskie Przedmieście lies in one pale stone, with lawns and full trees round it.
+- Behind Aleje Jerozolimskie the paving by the palace follows its real edge, and no parked car touches the next one.
