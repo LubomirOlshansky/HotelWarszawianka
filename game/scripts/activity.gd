@@ -132,6 +132,8 @@ var better_first: Callable = func() -> bool: return false
 ## Another activity waits for the player at its start (`awaits_player`): nothing else begins on the way there. The
 ## director sets this (`road_held`).
 var road_held: Callable = func() -> bool: return false
+## Takes the map's pin away (main.gd `quest_pin`). The director sets this.
+var drop_pin: Callable = func() -> void: pass
 ## The director's opening admission also applies to callers with their own pacing.
 var auto_admitted: Callable = func() -> bool: return true
 ## Flight-dependent offers also ask for the story milestone on manual starts.
@@ -1775,6 +1777,21 @@ func awaits_player() -> bool:
 
 ## The player gave up the start this one waits at, or began something else.
 func let_go() -> void:
+	pass
+
+
+## The way to that start, while it waits (`awaits_player`): the QUESTS row of what is on, and the status line with the ✕
+## (main.gd `_show_target` gives the metres, the route's source and the goal).
+func out_pin() -> Dictionary:
+	return {}
+
+
+func out_status(_metres: int, _source: String, _goal: Vector3) -> void:
+	pass
+
+
+## The map's pin (main.gd `quest_pin`) went from `was` to `v` ({}: none).
+func pin_changed(_was: Dictionary, _v: Dictionary) -> void:
 	pass
 
 

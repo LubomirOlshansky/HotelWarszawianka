@@ -2297,13 +2297,16 @@ func call_out_live(generation: int) -> bool:
 	return called_out >= 0 and generation == call_out_generation
 
 
-## The quest pin to the ring where the called rival waits (main.gd `quest_pin`), or (`now`) the QUESTS row of what is on.
-func out_pin(now := false) -> Dictionary:
+func out_pin() -> Dictionary:
 	var who := str(RIVALS[called_out]["name"])
-	var at := Vector2(_out_pos.x, _out_pos.z)
-	if now:
-		return Lines.entry("now", "now", Lines.Line.CAR, "Teraz · Rywal · %s" % who, "Now · Rival · %s" % who, at, RACE_COLOUR, Lines.NOW)
-	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, at, RACE_COLOUR)
+	return Lines.entry("now", "now", Lines.Line.CAR, "Teraz · Rywal · %s" % who, "Now · Rival · %s" % who,
+			Vector2(_out_pos.x, _out_pos.z), RACE_COLOUR, Lines.NOW)
+
+
+## The quest pin to the ring where the called rival waits (main.gd `quest_pin`).
+func ring_pin() -> Dictionary:
+	var who := str(RIVALS[called_out]["name"])
+	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, Vector2(_out_pos.x, _out_pos.z), RACE_COLOUR)
 	e["who"] = who
 	e["call_out"] = call_out_generation
 	return e
@@ -2346,7 +2349,7 @@ func let_go() -> void:
 
 
 ## The way to the ring, on the status line (main.gd `_show_target`): who waits, how far, what to do, and the ✕.
-func out_status(metres: int, source: String) -> void:
+func out_status(metres: int, source: String, goal: Vector3) -> void:
 	if not awaits_player() or not idle():
 		return
 	var who := str(RIVALS[called_out]["name"])
@@ -2355,7 +2358,7 @@ func out_status(metres: int, source: String) -> void:
 	_out_status = true
 	status(Lang.pick(str(title[0]), str(title[1])) % who, "", "%d m" % metres, hint, 0.0, RACE_COLOUR, "", {}, false,
 			{"job": "call_out", "address": who, "state": Lang.pick(str(title[0]), str(title[1])).get_slice(" · ", 0),
-			"nav_goal": _out_pos, "nav_source": source})
+			"nav_goal": goal, "nav_source": source})
 
 
 func _hide_out_status() -> void:
