@@ -37,6 +37,11 @@ static func split(st: SurfaceTool) -> SurfaceTool:
 	return st
 
 
+## `st`'s thin faces stay with it again, till the next `split`: for a thing that must not lose a part before the rest of it.
+static func keep(st: SurfaceTool) -> void:
+	tools.erase(st)
+
+
 ## Whether `st`'s thin faces go into the cells. The builders that ask also run on the thread that streams the city's sectors
 ## (sector_streamer.gd), and that one must not look into `tools` while a set is adding to it; its tools are never named here.
 static func splits(st: SurfaceTool) -> bool:

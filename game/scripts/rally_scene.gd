@@ -595,7 +595,9 @@ func _arch(st: SurfaceTool, paint: SurfaceTool, m: float, words: Array) -> void:
 	var y := stage.ys[stage._i(m)]
 	var xf := Transform3D(Basis(Vector3.UP, stage.yaws[stage._i(m)]), Vector3(at.x, _height(at, y), at.y))
 	var half := stage.half_at(m) + 1.6
+	FineParts.keep(st)  # the arch is seen from far off, and never without its word
 	RallyProps.arch(st, xf, half, ARCH_CLEAR, str(words[0]), str(words[1]))
+	FineParts.split(st)
 	for x: float in [-half, half]:
 		_collider(Vector3(1.9, 3.0, 1.9), Transform3D(xf.basis, xf * Vector3(x, 1.5, 0)))
 		RallyProps.smoke_pot(st, xf.translated_local(Vector3(x * 0.84, FENCE_H, 1.7)))  # on the blocks: beside them there is no room
