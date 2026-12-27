@@ -34,6 +34,7 @@ barriertiers         smoke
 beach                local     slow
 bikeriders           quick
 blockeaves           quick
+boarrush quick
 boatrace             quick
 boot                 quick
 boot-run             smoke
@@ -64,6 +65,8 @@ chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
 citynow              quick
+citypack             quick
+citytangents         smoke
 cityzfight           smoke     slow
 classic              local     slow
 closedrace quick
@@ -118,6 +121,7 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
+filmstreet quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
@@ -202,6 +206,7 @@ monuments            quick
 napkin               quick
 nightkit             quick
 nightsync            quick
+nighttour quick
 objects              quick
 objecttypes          quick
 offerpairs-moments   smoke     slow
@@ -293,6 +298,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
@@ -327,6 +333,7 @@ spec                 quick
 spiremotion          quick
 splash               local     slow
 stairs               quick
+startcircle          quick
 stats                quick
 steering             quick
 stopassist           smoke
@@ -364,6 +371,7 @@ through-2            through   slow
 through-3            through   slow
 through-4            through   slow
 tiers                quick
+toiletrun quick
 tour-run             local     slow
 tracker              quick
 trafficbodies        quick

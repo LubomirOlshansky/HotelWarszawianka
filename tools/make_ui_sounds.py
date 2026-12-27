@@ -16,10 +16,12 @@ one arcade voice (the blip's square-and-sine, in C), short and dry so it reads o
   checkpoint.wav a ring or gate passed: two quick notes, E6 then A6
   win.wav        a race won, a job done: C5 E5 G5 rising into a held C6 and G5, a little echo
   fail.wav       a race lost, a run timed out: G4, E4, then C4 bending down, on a dull square
+  tap.wav        a kit button pressed: 30 ms of dull wood, no pitch to speak of, under everything else
   tick.wav       each of a clock's last ten seconds: a dry woodblock click
   step.wav       a quest's next step: G5 then D6, soft bell partials
   offer.wav      a job or quest offered on a card: D6 F#6 A6, quick and light
   ping.wav       the game pointing something out (an alert note): one soft E6 ding
+  ratchet.wav    Mirek's roof screen opening: the shutter's clank and nine ratchet clicks
 
 The Tajny klient set (plan doc "First 10 minutes: Tajny klient", the sound phase), all original:
   mlask.wav      the MLASK sting (2 s): a hummed "m", a wet cartoon smack falling in pitch, a bass
@@ -255,6 +257,20 @@ def tick():
     return out
 
 
+def tap():
+    # a fingertip on a wooden box: a 520 Hz knock that dies in 6 ms and a breath of soft noise
+    rnd = random.Random(48)
+    n = int(RATE * 0.03)
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / RATE
+        lp += (rnd.uniform(-1.0, 1.0) - lp) * 0.35
+        s = math.sin(math.tau * 520.0 * t) * math.exp(-t / 0.006) + 0.5 * lp * math.exp(-t / 0.003)
+        out.append(s * min(1.0, i / (RATE * 0.001)) * min(1.0, (n - i) / (RATE * 0.005)))
+    return out
+
+
 def step():
     return add_echo(lowpass(tone(783.99, 0.11, 0.15, 0.003, 0.05, bell=0.3) + tone(1174.66, 0.38, 0.15, 0.003, 0.3, bell=0.3), 0.45), 0.1, 0.22)
 
@@ -264,6 +280,22 @@ def offer():
     for k, f in enumerate((1174.66, 1479.98, 1760.0)):
         out += tone(f, 0.06 if k < 2 else 0.2, 0.25, 0.002, 0.03 if k < 2 else 0.15)
     return lowpass(out, 0.45)
+
+
+def ratchet():
+    # Mirek's roof screen: the shutter lands (a low clank), then nine ratchet clicks, the last one tight
+    n = int(RATE * 0.16)
+    noise = _noise(n, 31)
+    clank = [(0.8 * math.sin(math.tau * 96.0 * i / RATE) + 0.35 * noise[i]) * math.exp(-i / (RATE * 0.035)) for i in range(n)]
+    parts = [gap(0.12) + clank]
+    m = int(RATE * 0.02)
+    for k in range(9):
+        grit = _noise(m, 60 + k)
+        f = 1750.0 + 45.0 * k
+        gain = 0.55 if k < 8 else 0.9
+        click = [gain * (0.6 * math.sin(math.tau * f * i / RATE) + 0.5 * grit[i]) * math.exp(-i / (RATE * 0.004)) for i in range(m)]
+        parts.append(gap(0.26 + 0.038 * k) + click)
+    return lowpass(layer(*parts), 0.6)
 
 
 def ping():
@@ -423,7 +455,7 @@ def voice_fan():
 
 SOUNDS = (("blip", blip), ("tune", tune), ("start", start), ("ring", ring),
           ("count", count), ("go", go), ("checkpoint", checkpoint), ("win", win), ("fail", fail),
-          ("tick", tick), ("step", step), ("offer", offer), ("ping", ping),
+          ("tick", tick), ("tap", tap), ("step", step), ("offer", offer), ("ping", ping), ("ratchet", ratchet),
           ("mlask", mlask), ("drumroll", drumroll), ("sting", sting),
           ("voice_kebabulo", voice_kebabulo), ("voice_kemal", voice_kemal), ("voice_zbyszek", voice_zbyszek), ("voice_fan", voice_fan))
 

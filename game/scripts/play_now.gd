@@ -12,8 +12,7 @@ extends RefCounted
 ## "kind" (KINDS), "min" (0: not known), "at" (map point or INF), "colour", "place": the entry START
 ## and DRIVE THERE take ({}: nowhere to drive), "ask": the entry START hands on when there is no
 ## place, "key": that button's key (full_map.gd `_on_acted`), "next": the
-## story's next chapter, "stars": how much happens in it (quest_appeal.gd), "loan": START lends Kebabulo's helicopter
-## or lets the player drive, "stage": how far a job left in the middle got (0: not begun), so START says CONTINUE}.
+## story's next chapter, "stars": how much happens in it (quest_appeal.gd), "stage": how far a job left in the middle got (0: not begun), so START says CONTINUE}.
 
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -32,7 +31,7 @@ const MINUTES := {
 	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 3,
 	"chairs": 1, "closed_race": 2, "rally": 2, "rival": 1, "final": 3,
 	"tajny": 5, "tesla": 3, "padel": 3, "smola": 3, "rave": 4, "meet": 6, "boat": 3,
-	"bus_tour": 6, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "speakers": 4, "striker": 4, "wedding": 8,
+	"bus_tour": 6, "boar_rush": 2, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "speakers": 4, "striker": 4, "wedding": 8,
 	"vipkac_shop": 3, "vipkac_drop": 3,
 }
 ## Rows that are no mission to start from here: a shop, a tape to find, and the Łuber ride (its START
@@ -50,7 +49,7 @@ const PLACES := {
 const PLACE_ANY := "palace"
 ## A job has no giver of its own: the portrait its card shows (none: its icon, large).
 const JOB_FACES := {"kebab": "michal", "call": "kamil", "sloik": "ola", "trend": "nikola", "mlask": "pan_hubert", "drop": "fabian",
-	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek"}
+	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek", "bus_tour": "pani_lucyna"}
 ## What a finished mission loses of its stars (`worth`).
 const PLAYED_STARS := 1.5
 ## A star, and a kind not shown yet, in metres: more than the city is wide, so the way only decides among equals.
@@ -147,7 +146,7 @@ static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
 			"scene": str(PLACES.get(_line(id), PLACE_ANY)), "kind": kind(it), "min": minutes(id), "at": at,
 			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played, "stars": Appeal.stars(_line(id)),
 			"next": id.begins_with("arc_") and bool(it.get("new", false)),
-			"loan": bool(opening.get("loan", false)), "stage": int(opening.get("stage", 0)),
+			"stage": int(opening.get("stage", 0)),
 			"d": car.distance_to(at) if at != Vector2.INF else ASK_M}
 
 
@@ -199,12 +198,10 @@ static func start_word(o: Dictionary) -> Array:
 
 
 ## The big card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).
-## It promises what START gives (Astra, 2026-12-26): the loan of the helicopter while there is one, and on a
+## It promises what START gives (Astra, 2026-12-26): on a
 ## job left in the middle who waits, for the minutes are the whole job's.
 static func parts(o: Dictionary, car: Vector2) -> Array:
 	var out: Array = []
-	if bool(o["loan"]):
-		return [QuestBook.words("play_loan"), _min_words(o)]
 	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_waits_%d" % mini(int(o["stage"]), 2))]
 	if str(o["who"][1]) != "":
@@ -221,9 +218,9 @@ static func parts(o: Dictionary, car: Vector2) -> Array:
 ## A small card's line, "Race · 1 min": how it is played, in the short word that leaves the minutes their room. The
 ## metres stay on the big one: START puts the car there, and the face on the map shows the place.
 static func brief(o: Dictionary) -> Array:
-	if int(o["stage"]) > 0 and not bool(o["loan"]):
+	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_short_continue")]
-	var out: Array = [QuestBook.words("play_short_" + ("heli" if bool(o["loan"]) else str(o["kind"])))]
+	var out: Array = [QuestBook.words("play_short_" + str(o["kind"]))]
 	if int(o["min"]) > 0:
 		out.append(_min_words(o))
 	return out

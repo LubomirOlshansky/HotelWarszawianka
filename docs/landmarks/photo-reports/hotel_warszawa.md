@@ -82,3 +82,12 @@ There is no true aerial photo of it on Commons: use ortho.jpg for the roofs.
 ### ortho.jpg
 GUGiK orthophoto, WMS https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution, layer Raster, WMS 1.3.0, EPSG:4326, bbox (lat,lon) 52.234917,21.011148,52.236363,21.013492, 2285x2285 px, ~160 m square, fetched 2026-11-02, open data. It leans: the tower roof is shifted a few metres from the base.
 Frame (north up): game x = -877.0 + px*0.0700, z = -261.3 + py*0.0700 (px, py in the 2285 px original; the viewer shows 1932 px, scale by 1.18).
+
+## Ground floor, looked at again (2026-12-27)
+
+Street View of April 2026 (from the lane, headings 250 and 285) and Mapillary of March 2021 (awizonosz, CC BY-SA 4.0),
+kept in refs/hotel_gf and refs/hotel_tvp, reference only. Corrections to the above: the porch projects about 2 m and is
+open between square piers, with a black and copper door set back in the middle bay; the copper parts either side are
+deep niches with a glass door in the lower two thirds, under the outermost of the seven windows; there are no other
+ground-floor windows in the shaft, only sorted ashlar; the garage ramp ends at a copper gate in the south wing; six or
+seven box trees stand in tall rust-coloured tubs on and before the steps.

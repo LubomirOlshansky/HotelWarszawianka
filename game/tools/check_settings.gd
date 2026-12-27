@@ -590,6 +590,15 @@ func _check_retap() -> bool:
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
 	tap.call("season", 0)
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	# A test's button past the panel's edge can't be tapped (the boar round-up's, 2026-12-26).
+	panel.set_page("dev")
+	panel.show_dev_group(3)
+	await process_frame
+	await process_frame
+	for b: Control in panel.find_child("dev_tests", true, false).get_children():
+		if b.get_global_rect().end.x > vp.size.x:
+			print("DEV, TESTS: %s ends at %d of %d px" % [b, b.get_global_rect().end.x, vp.size.x])
+			good = false
 	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
@@ -620,6 +629,7 @@ func _check_howto() -> bool:
 				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
 				all += str(line[1]) + " "
 		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+		good = good and not all.to_lower().contains("skip")  # the controls lesson can't be skipped
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true

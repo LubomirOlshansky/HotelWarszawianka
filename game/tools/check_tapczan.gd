@@ -680,6 +680,8 @@ func _room_and_door() -> void:
 	var director := Activities.new()
 	director.add(t)
 	var ring := Tapczan.ring_point()
+	if t.quest_entry()["at"] != ring:
+		_fail("the pin leads past the ring: the chosen pub would not open by driving in")
 	var step := func(s: float) -> void:
 		for k in roundi(s / 0.05):
 			t._process(0.05)
@@ -693,8 +695,12 @@ func _room_and_door() -> void:
 		_fail("60 m off: the ring should glow")
 	car_at["pos"] = Vector3(ring.x + 3.0, 0, ring.y)
 	step.call(0.5)
-	if hud.pill_shown(Tapczan.PILL):
-		_fail("driving past at 30 km/h: no pill")
+	if hud.pill_shown(Tapczan.PILL) or t.phase != Activity.Phase.OFFER or not hud.card_is(t):
+		_fail("driven into at 30 km/h: the pub's card, no pill (phase %d)" % t.phase)
+	t.card_pressed(1)
+	step.call(0.5)
+	if t.phase != Activity.Phase.IDLE:
+		_fail("turned down: the ring asks the passing car again")
 	car_at["kmh"] = 0.0
 	step.call(0.5)
 	if not hud.pill_shown(Tapczan.PILL) or hud.pill_word != str(Room.pair("enter")[0]):
@@ -850,7 +856,7 @@ func _room_and_door() -> void:
 	if not t.tipsy._overlay.visible:
 		_fail("back at High the screen pass should return mid-spell")
 	var e := t.quest_entry()
-	if str(e["group"]) != "crawl" or (e["at"] as Vector2).distance_to(Tapczan.door()) > 0.1:
+	if str(e["group"]) != "crawl" or (e["at"] as Vector2).distance_to(ring) > 0.1:
 		_fail("the QUESTS entry: %s" % e)
 	if not hud.markers.has("tapczan:door"):
 		_fail("the maps' mark at the door")
@@ -952,4 +958,18 @@ func _check_pong_words(v: PongMatch) -> void:
 	var with_name := Rect2(bubble.position - Vector2(0.0, 7.0), bubble.size + Vector2(0.0, 10.0))
 	if with_name.intersects(v._callout_rect()) or not Rect2(0, 0, v.W, PongMatch.H).encloses(with_name):
 		_fail("PT-107: the rival's bubble overlaps the penalty or leaves the screen")
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		var bw := v.result_button_w()
+		for key: String in ["rematch", "done"]:
+			if Kit.text_w(v._w(key)) + 6.0 > bw:
+				_fail("the pub: '%s' (%s) runs out of its button on the result card" % [v._w(key), lang])
+		if bw * 2.0 + 12.0 > PongMatch.CARD_SIZE.x:
+			_fail("the pub: the result card's buttons are wider than the card (%s)" % lang)
+	v._call = v._w("lost")
+	v._call_scale = 3
+	# A letter starts 2 rows under its cell's top and is 7 rows high (pixel_kit.gd `text`), each 3 px here.
+	var top := v._callout_rect().position.y + 2.0 * 3.0
+	if top < 16.0 or top + 7.0 * 3.0 > PongMatch.CARD_Y:
+		_fail("the pub: the big result word runs into the chips or under the result card (%.0f to %.0f)" % [top, top + 21.0])
 	Lang.set_code(old)

@@ -27,7 +27,8 @@ People, trams and small street things keep their Low models: they are boxes alre
 
 - `block_city.gd` turns any building mesh into blocks (`faces`), and any vehicle (`vehicle`). Nothing is
   modelled twice: a new house gets its blocks from the next bake.
-- `tools/bake_city.gd` saves each house mesh's blocks beside it (`<n>b.res`, about 15 MB for the city).
+- `tools/bake_city.gd` saves each house mesh's blocks beside it (`<n>b.res`, about 15 MB for the city
+  with 64 KiB zstd blocks). The iOS export leaves those files out.
   `sector_streamer.gd` loads those under the detailed mesh's path, so the detailed one is never read. A runtime city
   (no bake) turns its meshes as it builds.
 - `shaders/blocks/` holds the shaders: unlit, one sun and one ambient colour from `time_of_day.gd`
@@ -37,7 +38,7 @@ People, trams and small street things keep their Low models: they are boxes alre
 
 ## Who gets it
 
-- **Settings, Graphics level, Klocki / Blocks**: any phone.
+- **Settings, Graphics level, Klocki / Blocks**: Android and desktop.
 - **Auto**: a phone whose chip is in `tiers.gd blocks_gpu`, or whose last session at Low was
   unplayable (`quality_keep.gd BLOCKS_FLOOR`, more than a quarter of three minutes under 15 fps). A phone at 15 to 30 fps
   keeps the usual city on Auto (F 2026-12-25) and can still pick blocks by hand. From the next start, never in the
@@ -46,6 +47,8 @@ People, trams and small street things keep their Low models: they are boxes alre
   again, it keeps the blocks until the next build, where one calm session earns another try. The way up is always
   blocks, Low, then a saved step. A phone on the chip list keeps the blocks on Auto. Only cool minutes count.
 - **Saved** as Low plus `world/blocks`, so an older build draws Low, not Max.
+- **iOS** uses Low for a saved Blocks choice or `--quality=blocks`. Auto cannot choose or earn
+  Blocks, and the settings row omits it. `tiers.gd` owns the platform check.
 - Going to or from Blocks loads the city again (`block_swap.gd`): every mesh is another one. The car stays where it
   stood; with a run on, the first delivery not made or in the air the choice waits for the next start and a toast says so.
 
@@ -55,4 +58,4 @@ People, trams and small street things keep their Low models: they are boxes alre
 - A new kind of vehicle goes through `models.gd blocky`.
 - `block_city.gd TURN` and `blocks.gdshaderinc GRID` are one number (`check_tiers.gd` compares them and builds a test house).
 - After a change in `block_city.gd` the prebuilt city needs a new bake: the blocks are saved files.
-- Test with `--quality=blocks` (or `potato`), both cities.
+- On Android or desktop, test with `--quality=blocks` (or `potato`) on both city paths.

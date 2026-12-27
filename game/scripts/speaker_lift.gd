@@ -31,6 +31,7 @@ const PATROL := "Patrol"
 const COLOUR := Color("#7dff5a")        ## his glow stick
 const PICK_COLOUR := Color("#ffc23a")   ## the pickup ring, as every flown pickup
 const ART := "res://art/rave/party.res"
+const ThreadedArt := preload("res://scripts/threaded_art.gd")
 const SCENE := "res://scripts/rave_scene.gd"
 const MUSIC := "res://audio/rave/lekko_techno.ogg"
 const BUS := &"Speakers"
@@ -146,6 +147,7 @@ func install(ctx: GameCtx) -> bool:
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
 	flown = true
+	early_call = true
 	log_on = bool(ctx.flags.speakers_log)
 	vehicle = ctx.vehicle
 	clock = ctx.hour
@@ -211,6 +213,10 @@ func open() -> bool:
 
 func ring() -> bool:
 	return open() and super()
+
+
+func can_call() -> bool:
+	return open()
 
 
 ## The words of tag `t` (dialogue.json group `speaker_lift`), kept once read; `args` fill its {0}, {1}...
@@ -283,7 +289,8 @@ func _can_abort() -> bool:
 
 func _begin() -> void:
 	_put_away()
-	ResourceLoader.load_threaded_request(ART)
+	if ThreadedArt.on_worker():
+		ResourceLoader.load_threaded_request(ART)
 	_scene_script = load(SCENE)  # now, not in the cut to the scene: it takes a tenth of a second to read
 	_at = Vector3(HOME.x, _ground(HOME), HOME.y)
 	_yaw = HOME_YAW
@@ -309,7 +316,7 @@ func _begin() -> void:
 
 ## The stack, Mati and the people at the ring, once their meshes are in.
 func _build() -> void:
-	_art = ResourceLoader.load_threaded_get(ART) as RavePartyArt
+	_art = (ResourceLoader.load_threaded_get(ART) if ThreadedArt.on_worker() else load(ART)) as RavePartyArt
 	var world := _beacon.get_parent()
 	_rig = Node3D.new()
 	_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # moved every frame (its children too)
@@ -410,7 +417,7 @@ func _tick(dt: float) -> void:
 	if stage == Stage.NONE:
 		return
 	if _rig == null:
-		if ResourceLoader.load_threaded_get_status(ART) != ResourceLoader.THREAD_LOAD_LOADED and stage == Stage.FLY and phase == Phase.RUN:
+		if ThreadedArt.on_worker() and ResourceLoader.load_threaded_get_status(ART) != ResourceLoader.THREAD_LOAD_LOADED and stage == Stage.FLY and phase == Phase.RUN:
 			return
 		_build()
 	_clock += dt

@@ -368,10 +368,10 @@ func _loading_bar() -> void:
 		var st3 := Settings.new()
 		st3.load_bar = {"scripts": 1000} if later else {}
 		t3.plan_settings = st3
-		t3._bar_words = {"first": {"pl": "wolno", "en": "slow"}}
-		t3.tips = [{"pl": "rada", "en": "tip"}]
-		t3.phase("scripts")
-		_expect(t3.tips.size() == (1 if later else 2), "the slow-start tip shows on the first launch only (later %s: %d tips)" % [later, t3.tips.size()])
+		t3.phase("scripts")  # as boot.gd does: before the title is in the tree
+		var slow: Variant = t3._bar_words.get("first")
+		_expect(slow is Dictionary and (t3.tips[0] == slow) != later and t3.tips.count(slow) == (0 if later else 1),
+				"the slow-start tip opens the first launch only (later %s: %s)" % [later, t3.tips[0]])
 		t3.free()
 	t1.phase("files")
 	var span_files: Array = Title.bar_shares(Title.load_plan(st.load_bar))["files"]

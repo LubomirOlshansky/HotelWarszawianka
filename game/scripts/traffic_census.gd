@@ -261,7 +261,7 @@ func overtake_sweep(d: Traffic.Driver, actor: Traffic.Driver, term: String, lane
 ## Count a hard brake with the inserter as the binding leader, once per crossing.
 ## Keep observing for a second after settle while the follower adjusts its gap.
 func overtake_brake(d: Traffic.Driver, inserter: Traffic.Driver) -> void:
-	var hint := _traffic.scene_hint
+	var hint: Manners.SceneHint = _traffic.scene_hint
 	var now := _traffic.graph.clock
 	if not inserter.parked and _in_view(inserter.pos, inserter.size.y) \
 			and ((inserter.edge == hint.edge and (inserter.scene_bypass == hint.generation \
@@ -293,7 +293,7 @@ func overtake_brake(d: Traffic.Driver, inserter: Traffic.Driver) -> void:
 func _check_player_contact() -> void:
 	if not _traffic.player_on_road:
 		return
-	var moves := _traffic._lane_moves
+	var moves: Manners.LaneMoves = _traffic._lane_moves
 	for i in moves.owner_count:
 		var d := moves.owners[i]
 		if d.move_state < Manners.Move.CROSS or d.move_state == Manners.Move.DISPLACED \
@@ -366,7 +366,7 @@ func scene_summary() -> Dictionary:
 
 
 func _sample_scene() -> void:
-	var hint := _traffic.scene_hint
+	var hint: Manners.SceneHint = _traffic.scene_hint
 	if hint.edge < 0:
 		return
 	var g := _traffic.graph
@@ -421,7 +421,7 @@ func _in_move_view(d: Traffic.Driver) -> bool:
 
 func _sample() -> void:
 	var graph := _traffic.graph
-	var moves := _traffic._lane_moves
+	var moves: Manners.LaneMoves = _traffic._lane_moves
 	for i in moves.owner_count:
 		var d := moves.owners[i]
 		if not d.active or d.parked or d.in_conn or d.move_generation != d.generation \

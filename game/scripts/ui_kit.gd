@@ -306,6 +306,7 @@ const GAME_STEP_LABEL := 18.0
 const MARKS := {
 	"pause": '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
 	"phone": '<rect x="5.5" y="2.5" width="13" height="19" rx="3" fill="none" stroke="white" stroke-width="2"/><rect x="10" y="17" width="4" height="1.8" rx=".9"/>',
+	"call": '<path d="M6.6 6.4c.2 6 5 10.8 11 11" fill="none" stroke="white" stroke-width="3.2"/><rect x="3.6" y="3.4" width="6" height="5" rx="1.6" transform="rotate(-8 6.6 5.9)"/><rect x="15.2" y="14.6" width="5.4" height="6" rx="1.6" transform="rotate(8 17.9 17.6)"/>',
 	"radio": '<path d="M8.5 5.2v9.6a3.3 3.3 0 1 0 2 3V9.1l7.5-1.7v5.4a3.3 3.3 0 1 0 2 3V2.6Z"/>',
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
@@ -341,12 +342,43 @@ static func mark(key: String, diameter: int) -> Texture2D:
 
 ## A zero-padding hit with independent art. A negative expand margin keeps the painted face inset.
 static func face(b: Button, pt: float, fill := NIGHT_CARD, edge := LINE2, radius := TOUCH * 0.5, inset := 0.0) -> void:
+	clicks(b)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		var focus := state == "focus"
 		var rim := GOLD if focus or state in ["pressed", "hover_pressed"] else edge
 		var style := box(Color.TRANSPARENT if focus else fill, rim, pt, radius, 1.0, 0.0)
 		style.set_expand_margin_all(-inset * pt)
 		b.add_theme_stylebox_override(state, style)
+
+
+## What a kit button's press sounds like: sfx.gd puts its `tap` here (`setup_buses`), so the title, which is on
+## screen before the sounds are loaded, doesn't load them for a tick.
+static var press_sound := Callable()
+
+
+## `b` ticks when it is pressed, once however often it is dressed. A button whose press
+## must stay silent (Promo Mode, where the player films) carries the meta "silent".
+static func clicks(b: Button) -> void:
+	if not b.has_meta("clicks"):
+		b.set_meta("clicks", true)
+		b.pressed.connect(func() -> void:
+			if press_sound.is_valid() and not b.has_meta("silent"):
+				press_sound.call())
+
+
+## `l` keeps to one line: a text too long for its width gets smaller, from its own size to `least`, before
+## it ends in "…". The label keeps the height of its full size, so nothing under it moves.
+static func shrinks(l: Label, least: float, pt: float) -> void:
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.resize_font_to_fit = true
+	var sizes := func() -> void:  # again when Settings changes the text size
+		l.maximum_font_size = l.get_theme_font_size("font_size")
+		l.minimum_font_size = mini(px(least, pt), l.maximum_font_size)
+		l.custom_minimum_size.y = ceilf(l.get_theme_font("font").get_height(l.maximum_font_size))
+	sizes.call()
+	l.theme_changed.connect(sizes)
 
 
 ## All states share one physical diameter and the same centred art rectangle.
@@ -420,6 +452,7 @@ static func pill_button(word: String, pt: float, size_pt: float, spacing: float,
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.set_meta("pill", true)
+	clicks(b)
 	var off := StyleBoxEmpty.new()
 	var on := box(GOLD, Color.TRANSPARENT, pt, TOUCH * 0.5 - INSET, 0.0, 0.0)
 	on.set_expand_margin_all(-INSET * pt)
@@ -645,6 +678,7 @@ static func button_boxes(kind: int, pt: float, radius := R_CARD) -> Dictionary:
 ## writes button words upper case) and its font size `font_pt`. `focus` false keeps the focus ring
 ## off (touch-only buttons).
 static func style_button(b: Button, kind: int, pt: float, font_pt := T_SUB, radius := R_CARD, focus := false) -> void:
+	clicks(b)
 	var boxes := button_boxes(kind, pt, radius)
 	for state in boxes:
 		if state == "focus" and not focus:

@@ -104,6 +104,8 @@ func _brakes() -> void:
 	var traits := {"indicate": 2.0, "flash": 0.0}
 	_run(st, d, traits, 0.5)
 	_expect(not st.brake, "brake lights on a car that holds its speed")
+	# The post-process quad redraws the screen over every transparent thing of priority 0.
+	_expect(RaceSignals.material().render_priority > 0, "the lamps are painted over by the post-process quad")
 	d.accel_now = -1.0
 	_run(st, d, traits, 0.5)
 	_expect(not st.brake, "brake lights for lifting off (-1 m/s²)")
@@ -292,6 +294,15 @@ func _flashes() -> void:
 	d.held_up = 30.0
 	_run(st, d, {"indicate": 3.0, "flash": 0.0}, 5.0)
 	_expect(st.flashes == 0 and not st.flash, "a rival that never flashes its headlights did")
+	# With Calm on nothing blinks: a struck rival's indicators burn steady, its headlights stay as they are.
+	var was: bool = RaceSignals.Access.calm
+	RaceSignals.Access.calm = true
+	st = RaceSignals.State.new()
+	st.struck()
+	for k in roundi((RaceSignals.STRUCK_S - 0.1) / DT):
+		RaceSignals.tick(st, d, _graph, traits, DT)
+		_expect(st.left and st.right and not st.flash, "a struck rival blinks with Calm on")
+	RaceSignals.Access.calm = was
 
 
 func _body() -> void:

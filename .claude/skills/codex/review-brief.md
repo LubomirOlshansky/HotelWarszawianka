@@ -1,6 +1,6 @@
 # Codex review brief (standard, used by tools/codex_review.py)
 
-You are reviewing merged code in the Around Warsaw repo (Godot 4.7 GDScript game, Python bake
+You are reviewing merged code in the Around Warsaw repo (Godot 4.8 GDScript game, Python bake
 tools). The repo is the current directory. READ-ONLY: do not edit files, do not run the game, do
 not change git state (git log/show/diff/grep are fine).
 

@@ -37,6 +37,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const LaunchMark := preload("res://scripts/launch_mark.gd")
+const Launch := preload("res://scripts/launch_record.gd")
 const ExitReason := preload("res://scripts/exit_reason.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
@@ -57,18 +58,6 @@ const JUMP := 80.0
 const HITCH_MS := 100.0
 
 enum Mode { OFF, LOG, SEND }
-
-## Shared by the game scenes of one process (New Game reloads main.gd). No scene references.
-class Launch:
-	var ordinal := 0
-	var run := 0
-	var stretch := 0
-	var stage := -1
-	var controlled := false
-	var input_pending := false
-	var foreground_ms := 0
-	var first_move_ms := -1
-	var moving_s := 0
 
 const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"]
 const SCHEMA := 2
@@ -166,7 +155,7 @@ const EVENTS := {
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
-	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), resume, player.
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), view_back (a race's own camera is gone), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
@@ -201,6 +190,8 @@ const EVENTS := {
 	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
+	## The player set off the trick of the load on the roof (roof_tricks.gd): `id` the load.
+	"roof_trick": {"id": TYPE_STRING, "t_play_s": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -743,6 +734,9 @@ func watch(ctx: Dictionary) -> void:
 			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
 		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
 			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
+	var roof_tricks: Object = ctx.get("roof_tricks")
+	if roof_tricks != null:
+		roof_tricks.tricked.connect(func(id: String) -> void: track("roof_trick", {"id": id, "t_play_s": _play}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D

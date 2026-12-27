@@ -2041,8 +2041,8 @@ func _kit() -> void:
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
-	if a.race_view.get_parent() != hud.get_parent():
-		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
+	if a.race_view != null or a.lobby != null:
+		_fail("K: the race or the lobby is made with the game: their code belongs to the first visit (TD-55)")
 	var main := Main.new()
 	main.hud = hud
 	main.car = car
@@ -2091,6 +2091,8 @@ func _kit() -> void:
 	a._idle_tick(0.1)
 	if not a.inside() or hud.visible or car.process_mode != Node.PROCESS_MODE_DISABLED or drawn[0]:
 		_fail("K: inside: the HUD, the car's process or the city's 3D still on")
+	if a.race_view.get_parent() != hud.get_parent():
+		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
 	var frames := 0
 	while a.phase == a.Phase.RUN and frames < 9000:
 		a.race_view._process(1.0 / 60.0)
@@ -2327,16 +2329,21 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	world.add_child(v)
 	v.setup(world)
 	v.set_process(false)
+	v.start_blocker = func() -> String: return ""
 	hud.visible = true
-	# The door: the pill at the ring, stopped; none 20 m away.
+	# The door: driven into, its card; after a no, the pill at the ring, stopped; nothing 20 m away.
 	at[0] = Vector3(ChairRace.RING.x + 20.0, 0.0, ChairRace.RING.y)
 	v._door_tick(1.0)
 	if hud.pill_shown(ChairRace.PILL):
 		_fail("K visit: the pill shows 20 m from the ring")
 	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
 	v._door_tick(1.0)
+	if v.phase != v.Phase.OFFER or v._invite_id() != "":
+		_fail("K visit: the ring driven into should bring the door's own card, not the chapter's (phase %d)" % v.phase)
+	v.card_pressed(1)
+	v._door_tick(1.0)
 	if not hud.pill_shown(ChairRace.PILL):
-		_fail("K visit: no pill 3 m from the ring, stopped")
+		_fail("K visit: no pill 3 m from the ring, stopped, after a no")
 	# PR 3b: no map mark before the invite (the door still works); GO IN marks the save invited.
 	if hud.get("markers") != null and hud.markers.has("chairs:door"):
 		_fail("K visit: the staff door's map mark shows before the invite")
@@ -2482,7 +2489,6 @@ func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
 	v.set_process(false)
 	v._scene_up = ctx.scene_up
 	hud.visible = true
-	var lobby: Node = v.get("lobby")
 	# Each answer in turn, then -1: she is left without one. A save without a race each time.
 	for answer: int in [0, 1, 2, PixelTalk.LEFT]:
 		wallet.keep.erase("chair_races")
@@ -2505,9 +2511,9 @@ func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
 		if v.talk != null or v.pixel_scenes != null or paused or not v.race_view.inside or hud.visible:
 			_fail("KP: after answer %d the race did not start (paused %s, HUD %s)" % [answer, paused, hud.visible])
 		v.race_view.leave()
-		if lobby.screen == lobby.Screen.BYE or not _film(v, "chairs_back"):
+		if v.lobby.screen == v.lobby.Screen.BYE or not _film(v, "chairs_back"):
 			_fail("KP: after the race Kasia's invitation did not come before the goodbye")
-		if lobby.screen != lobby.Screen.BYE or paused:
+		if v.lobby.screen != v.lobby.Screen.BYE or paused:
 			_fail("KP: after the invitation Zenek did not say goodbye")
 		_down(v)
 	# Raced before; the floor by night; the chapter played again.
@@ -2520,8 +2526,8 @@ func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
 	hour[0] = 12.0
 	v.enter()
 	v.replay_run = true
-	lobby.press_race()
-	lobby._process(1.3)
+	v.lobby.press_race()
+	v.lobby._process(1.3)
 	_bare(v, "a replay")
 	print("chair_race: KP the scenes: the meeting, Kasia's question with three answers and none, the invitation, never twice, by night or in a replay")
 	v.free()
@@ -2627,12 +2633,9 @@ func _story(world: Node3D, hud: Node, car: Node3D) -> void:
 		_fail("KS: the questline def %s" % [d])
 	if QuestBook.StoryArc.number(ChairRace.STORY_ID) != 4:
 		_fail("KS: the chair race is chapter %d of the story, want 4" % QuestBook.StoryArc.number(ChairRace.STORY_ID))
-	# The call, the offer, the drive.
+	# The invite, the drive.
 	if not v.ring() or v.phase != v.Phase.RING:
 		_fail("KS: Aga's call did not ring")
-	v.card_pressed(0)
-	if v.phase != v.Phase.OFFER:
-		_fail("KS: the call answered gave no offer (phase %d)" % v.phase)
 	v.card_pressed(0)
 	if v.phase != v.Phase.RUN or not v._drive or v.run_story != ChairRace.STORY_ID or not hud.visible or not drawn[0] \
 			or not v.has_target() or not v.takes_abort():
@@ -2643,13 +2646,9 @@ func _story(world: Node3D, hud: Node, car: Node3D) -> void:
 	v._run_tick(0.1)
 	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
 	v._run_tick(0.1)
-	if not v._drive:
-		_fail("KS: the visit began at the door at %.0f km/h" % kmh[0])
-	kmh[0] = 0.0
-	v._run_tick(0.1)
 	var lobby: Node = v.get("lobby")
 	if v._drive or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or v.has_target():
-		_fail("KS: stopped at the door, no lobby (drive %s, screen %d, HUD %s)" % [v._drive, lobby.screen, hud.visible])
+		_fail("KS: at the door at %.0f km/h, no lobby (drive %s, screen %d, HUD %s)" % [kmh[0], v._drive, lobby.screen, hud.visible])
 	# A race to its card: the chapter banked with the pay, gold for a win.
 	lobby.tap(lobby.race_at())
 	lobby._process(1.3)

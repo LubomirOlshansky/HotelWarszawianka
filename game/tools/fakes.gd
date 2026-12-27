@@ -144,6 +144,10 @@ class Hud extends CanvasLayer:
 	## What the player holds (hud.gd `release_all`): a check sets it, whoever pauses the game lets go of it.
 	var held := false
 
+	## Whether an activity has put the zoom buttons away (hud.gd `hold_zoom`).
+	var zoom_held := false
+	func hold_zoom(on: bool) -> void:
+		zoom_held = on
 	func release_all() -> void:
 		held = false
 
@@ -182,6 +186,21 @@ class Hud extends CanvasLayer:
 		side = true
 		face = f
 		body_en = be
+
+	## A quest's invite: its start buttons, then the ×.
+	func show_invite(what: Dictionary, _origin := 0) -> void:
+		var btn := PackedStringArray()
+		for g: Array in what["go"]:
+			btn.append("%s|%s" % g)
+		btn.append("×")
+		var says: Array[String] = []
+		for k in 2:
+			var tag: Array = what["tag"]
+			says.append(" ".join([str(tag[k]) if not tag.is_empty() else "", str(what["line"][k]), str(what["reward"][k])]).strip_edges())
+		_up(str(what["head"][0]).replace("\n", " "), says[0], btn)
+		side = true
+		card_en = str(what["head"][1]).replace("\n", " ")
+		body_en = says[1]
 
 	func _up(title: String, text: String, btn: PackedStringArray) -> void:
 		_owner = null
@@ -291,6 +310,11 @@ class Hud extends CanvasLayer:
 	var nitro_taps := 0
 	var nitro_display: Array = []
 
+	## A finger on the nitro's place, or on the horn that has it: the real one counts it only for an owner that asked.
+	func tap_nitro() -> void:
+		if capture_nitro_taps:
+			nitro_taps += 1
+
 	func consume_nitro_taps() -> int:
 		var taps := nitro_taps
 		nitro_taps = 0
@@ -298,6 +322,16 @@ class Hud extends CanvasLayer:
 
 	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
 		nitro_display = [owned, charge, bottles, burning]
+
+	var horn: Array = [false, 1.0, false]
+
+	## The pedals are off the screen while the car is held.
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
+
+	func set_horn(on: bool, ready: float, lit: bool) -> void:
+		horn = [on, ready, lit]
 
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
@@ -930,6 +964,8 @@ class BuilderMap extends Node3D:
 	var _wall_faces := PackedVector3Array()
 	var data: Dictionary = {}
 	var _terrain := {"step": 10.0}
+	var flat := 0.0  # the height of the flat ground (export_sites.gd --ground=)
+	var hills := {}  # or the real ground, terrain.json as read (export_sites.gd --ground=map)
 	## How many triangles the builders laid on the roof grid (`_roof_triangle`).
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
@@ -984,8 +1020,13 @@ class BuilderMap extends Node3D:
 				return true
 		return false
 
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
+	func terrain_height(x: float, z: float) -> float:
+		if hills.is_empty():
+			return flat
+		var i := clampi(roundi((x - float(hills["x0"])) / float(hills["step"])), 0, int(hills["nx"]) - 1)
+		var j := maxi(roundi((z - float(hills["z0"])) / float(hills["step"])), 0)
+		var h: Array = hills["h"]
+		return float(h[mini(j * int(hills["nx"]) + i, h.size() - 1)])
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
@@ -1174,6 +1215,9 @@ class Sfx extends Node3D:
 	## Every `play_at`'s [name, where], in order.
 	var played: Array = []
 	var softened := 0
+	## The rig's load (toilet_run.gd): the knocking cabins and the runners' feet.
+	var rattle := 0.0
+	var feet := 0.0
 
 	## THE TAPCZAN's room bed (sfx.gd `pub_bed`): on while the player is inside.
 	var pub_on := false

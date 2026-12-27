@@ -67,6 +67,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "pkin_hoardings", "script": preload("res://scripts/pkin_hoardings.gd"), "node": "PkinHoardings", "tris": 6000, "own": 0},
 	{"key": "tamka", "script": preload("res://scripts/tamka.gd"), "node": "Tamka", "tris": 138300, "own": 2},
 	{"key": "bulwar_food", "script": preload("res://scripts/bulwar_food.gd"), "node": "BulwarFood", "tris": 2950, "own": 0},
+	{"key": "bulwary_life", "script": preload("res://scripts/bulwary_life.gd"), "node": "BulwaryLife", "tris": 30000, "own": 0},
 	{"key": "jarmark_rides", "script": preload("res://scripts/jarmark_rides.gd"), "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
 	{"key": "syrenka_plaza", "script": preload("res://scripts/syrenka_plaza.gd"), "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
@@ -86,6 +87,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
 	{"key": "radoslawa_square", "script": preload("res://scripts/radoslawa_square.gd"), "node": "RadoslawaSquare", "tris": 12500, "own": 0},
+	{"key": "gdanska_life", "script": preload("res://scripts/gdanska_life.gd"), "node": "GdanskaLife", "tris": 30000, "own": 0},
 	{"key": "mariensztat_life", "script": preload("res://scripts/mariensztat_life.gd"), "node": "MariensztatLife", "tris": 22600, "own": 1,
 			"solo": ["mariensztat"]},
 	{"key": "rynek_square", "script": preload("res://scripts/rynek_square.gd"), "node": "RynekSquare", "tris": 40000, "own": 1,
@@ -97,6 +99,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "plac_powstancow", "script": preload("res://scripts/plac_powstancow.gd"), "node": "PlacPowstancow", "tris": 11000, "own": 0},
 	{"key": "krasinskich_square", "script": preload("res://scripts/krasinskich_square.gd"), "node": "KrasinskichSquare", "tris": 2900, "own": 0},
 	{"key": "krzyzy_square", "script": preload("res://scripts/krzyzy_square.gd"), "node": "KrzyzySquare", "tris": 60000, "own": 0},
+	{"key": "nowy_swiat_street", "script": preload("res://scripts/nowy_swiat_street.gd"), "node": "NowySwiatStreet", "tris": 66000, "own": 0},
 	{"key": "zamkowy_summer", "script": preload("res://scripts/zamkowy_summer.gd"), "node": "ZamkowySummer", "tris": 12000, "own": 0,
 			"solo": ["zamkowy"]},
 	{"key": "stare_miasto_things", "script": preload("res://scripts/stare_miasto_things.gd"), "node": "StareMiastoThings", "tris": 13500, "own": 0},
@@ -114,14 +117,19 @@ const TABLE: Array[Dictionary] = [
 	{"key": "music_garden", "script": preload("res://scripts/music_garden.gd"), "node": "MusicGarden", "tris": 17200, "own": 0},
 	{"key": "museum_strip", "script": preload("res://scripts/museum_strip.gd"), "node": "MuseumStrip", "tris": 4000, "own": 0},
 	{"key": "palace_forecourt", "script": preload("res://scripts/palace_forecourt.gd"), "node": "PalaceForecourt", "tris": 8200, "own": 0},
+	{"key": "palace_fountains", "script": preload("res://scripts/palace_fountains.gd"), "node": "PalaceFountains", "tris": 22800, "own": 1},
 	{"key": "skatepark", "script": preload("res://scripts/skatepark.gd"), "node": "Skatepark", "tris": 11200, "own": 0},
 	{"key": "port_jetty", "script": preload("res://scripts/port_jetty.gd"), "node": "PortJetty", "tris": 2200, "own": 0},
 	{"key": "mlotek_yard", "script": preload("res://scripts/mlotek_yard.gd"), "node": "MlotekYard", "tris": 1600, "own": 0,
 			"solo": ["mlotek"]},
 	{"key": "karowa_garden", "script": preload("res://scripts/karowa_garden.gd"), "node": "KarowaGarden", "tris": 3500, "own": 0},
+	{"key": "saska_kepa", "script": preload("res://scripts/saska_kepa.gd"), "node": "SaskaKepa", "tris": 9000, "own": 0},
+	{"key": "krakowskie_life", "script": preload("res://scripts/krakowskie_life.gd"), "node": "KrakowskieLife", "tris": 7800, "own": 0},
+	{"key": "aleje_yards", "script": preload("res://scripts/aleje_yards.gd"), "node": "AlejeYards", "tris": 16000, "own": 0},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
 			"study": true},
+	{"key": "teatralny_square", "script": preload("res://scripts/teatralny_square.gd"), "node": "TeatralnySquare", "tris": 16000, "own": 0},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.

@@ -45,6 +45,14 @@ The dated source manifest records the supplied tiles as 2026-12-03.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Nowogrodzka | 180 | refs/a_now/street/map_1160574051469599.jpg, refs/a_now/street/map_469653037914940.jpg | yes | red-brown lower floors with grouped windows, pale upper rows of wide panes, the eagle panel by the corner |
+| east | Poznańska | 90 | refs/a_pozn_m/street/map_470077591245180.jpg, refs/a_pozn_m/street/map_197580559282369.jpg | yes | the maroon ground floor at the south end with wide dark windows; the pale floors above come from the oblique 3D view |
+| south | garden by Żurawia | 0 | none (trees hide the end wall in every street photo found; read in the oblique 3D view) | no | white blank end wall with one maroon stair strip of small dark panes |
+| west | inner yard | 270 | none (a closed yard; read in the oblique 3D view) | no | evenly spaced plain openings on the long pale wing |
+
+
 On Nowogrodzka from west to east, use the 11 repeated punched bays, the
 wide red entrance shaft and two corner bays. Start with the rhythm
 `[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -2.0, 1.1, 1.1]`.
@@ -59,8 +67,9 @@ On Poznańska from north to south, use the long pale band's repeated
 windows and the wider intervals at its ends. The low bar rhythm is
 `[1.15, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.15]`.
 The stepped tower continues with four wider columns
-`[1.0, 1.15, 1.15, 1.0]` along Poznańska and four on the south end
-`[1.05, 1, 1, 1.05]`. Give the sandstone base a slightly recessed
+`[1.0, 1.15, 1.15, 1.0]` along Poznańska. The south end wall is white
+and blank but for one maroon stair strip, two rows of small dark panes wide,
+over a maroon ground floor. Give the sandstone base a slightly recessed
 service door and horizontal shade lines. Use a three-light grid on the main Nowogrodzka rows,
 T-bar casements on Poznańska and thin casements on the secondary rows.
 Use two to five columns of lean panes on short court fronts, with
@@ -82,10 +91,10 @@ inner corner stays below the lower roofline.
 
 ## 5. Colour and material
 
-The wall is pale warm limestone plaster `#c8c0b7`, the accent is muted
-red sandstone `#8d6155` and frames are dark charcoal brown `#383b40`.
-Use charcoal membrane `#575960` on the main roof, `#494c54` on the
-north terrace and a slightly paler `#696b70` on the upper roofs.
+The wall is near-white plaster `#dedad4`, the accent is muted
+maroon sandstone `#7c4c46` and frames are dark charcoal brown `#383b40`.
+Use charcoal membrane `#535b66` on the main roof, `#494c54` on the
+north terrace and a slightly paler `#626b76` on the upper roofs.
 Use M_STONE for the shell and M_PANE for the planned glazing.
 
 ## 6. Ground

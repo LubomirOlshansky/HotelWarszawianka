@@ -31,17 +31,20 @@ extends Node3D
 ##                  stop at each key
 ##                  "flock": n draws it n times, scattered in the air round its own place; "flap": wingbeats and "spin":
 ##                  turns a loop, in whole numbers
+## "pose" on a "boar" or "piglet" of the cast: "yoga", "fall", "back", "sit" or "graze" (`_boar_pose`).
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
-## "match": a match day in Stadion Leguminy (match_show.gd has the line's format).
+## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for one with "flares", have the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
+## "lift": a camera on a bridge that a boar knocks over, then a flight to the skyline (lift_show.gd).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
 ## So are boats and what floats: still_reel_river.gd IDS, and a summer evening's props: still_reel_evening.gd IDS.
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
-## Karowa's night rally: still_reel_rally.gd IDS.
+## Karowa's night rally: still_reel_rally.gd IDS; Hotel Warszawa's star and its roof snow: still_reel_hotel.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
+## "door": true lets one walk into a house: its way ends inside a real doorway.
 ## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
@@ -60,7 +63,10 @@ const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
+const MatchUltras := preload("res://scripts/match_ultras.gd")
+const MatchBear := preload("res://scripts/match_bear.gd")
 const RaveShow := preload("res://scripts/rave_show.gd")
+const LiftShow := preload("res://scripts/lift_show.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
@@ -72,6 +78,7 @@ const River := preload("res://scripts/still_reel_river.gd")
 const Evening := preload("res://scripts/still_reel_evening.gd")
 const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
+const Hotel := preload("res://scripts/still_reel_hotel.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -81,8 +88,8 @@ const FENCE_CELL := 16.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
 ## Coats, knitted hats and scarves: the reels so far are summer ones; a winter figure asks for its `look`.
 const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
-const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0, "tram": 3.2}
-const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
+const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "line": 0.2, "bus": 3.0, "tram": 3.2}
+const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "line": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3), "tram": Vector2(5.2, 1.2)}
 ## What cannot stand where something else stands: people may stand close, a car needs its own room.
 const SOLID := ["car", "bus", "bike", "tram"]
 
@@ -143,6 +150,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 	var winter: bool = spec.get("season", "") == "winter"
 	if winter:
 		Winter.bare_trees(map)
+		Winter.snowy_edge(map)
 	for d: Dictionary in spec["movers"]:
 		for one: Dictionary in _train(d):
 			movers.append(_mover(one.merged({"winter": winter})))
@@ -164,9 +172,14 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_tyre_marks(spec["marks"])
 	_build_pools()
 	if spec.has("match") and map != null:
-		_show = MatchShow.new()
+		var day: Dictionary = spec["match"]
+		_show = MatchBear.new() if day.has("bear") else (MatchUltras.new() if day.has("flares") else MatchShow.new())
 		add_child(_show)
 		_show.call("setup", spec["match"], map)
+	elif spec.has("lift") and map != null:
+		_show = LiftShow.new()
+		add_child(_show)
+		_show.call("setup", spec["lift"], map)
 	elif spec.has("rave") and map != null:
 		_show = RaveShow.new()
 		add_child(_show)
@@ -346,7 +359,7 @@ static func _kind(mesh: String) -> String:
 		return "bus"
 	if mesh in ["bike", "roadie", "moto", "scooter", "sledge", "mounted"]:
 		return "bike"
-	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sling", "spray", "flash", "flood_pool"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
+	if mesh in ["puff", "mat", "yoga_mat", "confetti", "scarf", "scarf_knot", "scarf_fringe", "scarf_pole", "sausages", "sling", "spray", "flash", "flood_pool", "camera_flash", "star_shades", "star_chain", "star_hat", "roof_slab", "roof_burst", "roof_heap", "snow_lump"]:  # snow or paper in the air, a cloth and a mat on the ground are in nobody's way
 		return "line"
 	return "car" if mesh in ["car", "taxi", "van", "police", "ball_float", "mermaid_float", "king_float"] or mesh.begins_with("camel") or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
@@ -452,7 +465,9 @@ func figures(t: float) -> Array:
 				one.origin += Vector3(cos(i * 2.4), 0.45 * sin(i * 1.7), sin(i * 2.4)) * 2.1 * sqrt(i)
 			if c.has("flap"):
 				one.basis *= Basis.from_scale(Vector3(1.0, 1.1 + sin(TAU * (float(c["flap"]) * t / span + i * 0.37)), 1.0))
-			out.append([c["id"], c["kind"], c["mesh"], one, _paint(c)])
+			if c.has("pose"):
+				one *= _boar_pose(c, t)
+			out.append([c["id"], c["kind"], c["mesh"], one, _boar_rest(c, t) if _is_boar(c["mesh"]) else _paint(c)])
 	return out
 
 
@@ -468,6 +483,38 @@ static func _boar_step(m: Dictionary, s: float) -> Color:
 	var key := hash(str(m["id"]))
 	return BoarModels.custom(kind, BoarModels.step(fposmod(key * 0.37, 1.0), s, speed, size, kind), BoarModels.gait(speed, size, kind), 0.0,
 			kind == BoarModels.PIGLET or key % 2 == 0, fposmod(key * 0.013, 1.0))
+
+
+## What a boar of the cast does where it stands, in its own measures: "yoga" (nose down, up into the tree), "fall" (the
+## same, but it loses its balance), "back" (on its back, rocking), "sit", "graze". boar_herd.gd has the first two for
+## the game; here every move closes with the loop.
+func _boar_pose(c: Dictionary, t: float) -> Transform3D:
+	var k := 0.55 if c["mesh"] == "piglet" else 1.0
+	var own := float(hash(str(c["id"])) % 100) * 0.01
+	var sway := sin(TAU * (12.0 * t / span + own))
+	match str(c.get("pose", "")):
+		"yoga", "fall":
+			var u := fposmod(5.0 * t / span, 1.0) * span / 5.0
+			var falls: bool = c["pose"] == "fall"
+			var up := smoothstep(1.0 + own * 0.25, 1.4 + own * 0.25, u) * (1.0 - smoothstep(4.0, 4.4, u))
+			var down := smoothstep(2.0, 2.8, u) * (1.0 - smoothstep(4.0, 4.4, u)) if falls else 0.0
+			var a := lerpf(-0.5, 1.4, up) * (1.0 - down)
+			var roll := sin(u * (13.0 if falls else 9.0)) * (0.22 if falls else 0.04) * up * (1.0 - down) - PI * 0.5 * down
+			var h := (0.38 if a > 0.0 else -0.27) * sin(a) * k
+			return Transform3D(Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, a), Vector3(-0.2 * k * down, h + 0.4 * k * down, -0.4 * k * up * (1.0 - down)))
+		"back":
+			return Transform3D(Basis(Vector3.BACK, PI + sway * 0.16), Vector3(0.0, 1.15 * k, 0.0))
+		"sit":
+			return Transform3D(Basis(Vector3.BACK, sway * 0.05) * Basis(Vector3.RIGHT, 0.62), Vector3(0.0, 0.38 * sin(0.62) * k, 0.0))
+	return Transform3D.IDENTITY
+
+
+## The same boar's legs, nose and coat, as boar.gdshader reads them: on its back it paddles, else only nose and tail move.
+func _boar_rest(c: Dictionary, t: float) -> Color:
+	var kind := BoarModels.PIGLET if c["mesh"] == "piglet" else BoarModels.SOW
+	var key := hash(str(c["id"]))
+	var graze := 0.5 + 0.5 * sin(TAU * (5.0 * t / span + key % 7 * 0.1)) if c.get("pose") == "graze" else 0.0
+	return BoarModels.custom(kind, fposmod(key % 10 * 0.1 + 15.0 * t / span, 1.0), 0.6 if c.get("pose") == "back" else 0.0, graze, true, fposmod(key * 0.013, 1.0))
 
 
 ## The value at `s` of [[metres, value], ...], eased between the marks and held at both ends.
@@ -560,6 +607,8 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 static func _mesh(id: String) -> ArrayMesh:
 	if id in MatchShow.IDS:
 		return MatchShow.mesh(id)
+	if id in MatchUltras.CAST:
+		return MatchUltras.sausages()
 	if id.begins_with("tram_"):
 		return _tram_meshes(id)[int(id.get_slice("/", 1))]
 	if id in Winter.IDS:
@@ -574,6 +623,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Knit.mesh(id)
 	if id in Rally.IDS:
 		return Rally.mesh(id)
+	if id in Hotel.IDS:
+		return Hotel.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_").get_slice("#", 0), "#" + id.get_slice("#", 1) if "#" in id else "")
 	match id:
@@ -991,7 +1042,7 @@ func _hero_nodes(id: String, n: int) -> Array:
 
 func _place(t: float) -> void:
 	if _show != null:
-		_show.call("pose", fposmod(t, span) if _show is RaveShow else fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
+		_show.call("pose", fposmod(t, span) if _show is RaveShow or _show is LiftShow else fposmod(t + 8.0, span) - 8.0)  # the lead-in before the first second is before the show
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and has_node("TyreMarks"):
@@ -1085,6 +1136,9 @@ func crossings() -> PackedStringArray:
 			for j in range(floori(lo.y), floori(hi.y) + 1):
 				(near.get_or_add(Vector2i(i, j), []) as Array).append(w)
 	var seen := {}
+	for m in movers + cast:
+		if m.has("door"):
+			seen[m["id"]] = true
 	var was := {}
 	for n in range(first_frame, last_frame + 1, 3):
 		var count := {}

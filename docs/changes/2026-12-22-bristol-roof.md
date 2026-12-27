@@ -1,1 +1,0 @@
-- Hotel Bristol's lower roof is light blue-grey zinc, like the real one, instead of near-black.

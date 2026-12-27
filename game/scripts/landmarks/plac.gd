@@ -761,6 +761,8 @@ const GROB_PLANTERS := [
 const GROB_SHRUB := Color("#3f5a34")
 const GROB_ROW := 2.98            # each row of piers this far from the axis
 const GROB_STONE := Color("#ddd3bf")
+const GROB_COPPER := Color("#6d9a9c")
+const GROB_PLASTER := Color("#eceae2")
 const GROB_GRANITE := Color("#7f7c78")
 const GROB_BRONZE := Color("#4f4a40")
 const GROB_FLAME := Color("#ffb04a")
@@ -790,8 +792,6 @@ func _find_plac() -> void:
 	if era == 2026:
 		_find_bruhl_dig()
 	_find_plac2()
-	# Plac Piłsudskiego from photos (2026-11-02): the monuments and masts on the square.
-	_find_plac_photos()
 
 
 ## The inward normal of front e (from corner e to e + 1).
@@ -1312,17 +1312,34 @@ func _build_grob(_site: Dictionary) -> void:
 	_g = map.terrain_height(GROB.x, GROB.y)
 	var g := _g
 	var light := GROB_STONE.lightened(0.06)
+	# The arcade is floodlit all night (the night photo in the spec).
+	kit_flood(FLOOD_WARM)
 	_lbox(0.0, 0.0, 7.6, 4.4, g - 0.5, g + 0.3, GROB_GRANITE, M_STONE, GROB_GRANITE)
 	for v: float in [-GROB_ROW, GROB_ROW]:
 		for u: float in GROB_PIERS:
-			_lbox(u, v, 0.65, 0.65, g + 0.3, g + 5.0, GROB_STONE, M_STONE, GROB_STONE)
-			_lbox(u, v, 0.8, 0.8, g + 5.0, g + 5.35, light, M_STONE, light)
+			_prism(_rect(u, v, 0.65, 0.65), g + 0.3, g + 5.0, GROB_STONE, Color.TRANSPARENT, M_STONE)
+			_prism(_rect(u, v, 0.8, 0.8), g + 5.0, g + 5.35, light, Color.TRANSPARENT, M_STONE)
 		# The arches between the piers, on the row's outer face.
 		var face := v + signf(v) * 0.65
 		for k in GROB_PIERS.size() - 1:
 			_arch(float(GROB_PIERS[k]) + 0.65, float(GROB_PIERS[k + 1]) - 0.65, face, g + 3.6, g + 5.35, GROB_STONE)
-	_lbox(0.0, 0.0, 6.3, 3.75, g + 5.35, g + 7.3, GROB_STONE, M_STONE, GROB_STONE.darkened(0.08))
-	_lbox(0.0, 0.0, 6.55, 4.0, g + 7.3, g + 7.65, light, M_STONE, light.darkened(0.1))
+	# White attic and balustrade round a sunk blue-green sheet roof, and over every pier the stub of the
+	# palace's colonnade (photos 2 and 5).
+	var rim := _rect(0.0, 0.0, 6.3, 3.75)
+	_prism(rim, g + 5.35, g + 7.3, GROB_PLASTER, Color.TRANSPARENT, M_STONE)
+	_cap(kit_ccw(rim), g + 6.6, GROB_COPPER)
+	var middle := _w(0.0, 0.0)
+	for k in 4:
+		var p := rim[k]
+		var q := rim[(k + 1) % 4]
+		var inward := (middle - (p + q) * 0.5).normalized()
+		_quad(Vector3(p.x, g + 6.6, p.y), Vector3(q.x, g + 6.6, q.y), Vector3(q.x, g + 7.3, q.y), Vector3(p.x, g + 7.3, p.y), Vector3(inward.x, 0.0, inward.y),
+				GROB_PLASTER.darkened(0.12))
+	for v: float in [-3.4, 3.4]:
+		for k in GROB_PIERS.size():
+			_prism(_rect(clampf(float(GROB_PIERS[k]), -5.8, 5.8), v, 0.48, 0.42), g + 7.2, g + 8.0 + 0.16 * ((k * 2 + int(v > 0.0)) % 3),
+					GROB_STONE, light, M_STONE, M_STONE)
+	_flood = false
 	_grob_memorial()
 	_collide(_rect(0.0, 0.0, 6.3, 3.7))
 	_grob_planters()
@@ -1342,11 +1359,9 @@ func _grob_planters() -> void:
 ## The memorial furniture shared by today's remnant and the original gallery.
 func _grob_memorial() -> void:
 	var g := _g
-	_lbox(0.0, 0.0, 1.2, 0.8, g + 0.3, g + 0.55, GROB_GRANITE.darkened(0.3), M_STONE, GROB_GRANITE.darkened(0.3))
-	_lbox(-0.75, -0.95, 0.3, 0.3, g + 0.3, g + 0.6, Color("#c8323a"), M_STONE, Color("#c8323a"))
-	_lbox(0.75, -0.95, 0.3, 0.3, g + 0.3, g + 0.6, Color("#f1efe8"), M_STONE, Color("#f1efe8"))
+	_cap(kit_ccw(_rect(0.0, 0.0, 1.2, 0.8)), g + 0.34, GROB_GRANITE.darkened(0.3))
 	var bowl := _w(0.0, -1.9)
-	_prism(_circle(bowl, 0.35, 6), g + 0.3, g + 1.0, GROB_BRONZE, GROB_BRONZE, M_STONE, M_STONE)
+	_prism(_circle(bowl, 0.35, 4), g + 0.3, g + 1.0, GROB_BRONZE, GROB_BRONZE, M_STONE, M_STONE)
 	_mode = M_LAMP
 	_pyramid(_circle(bowl, 0.26, 4), g + 1.0, g + 1.75, GROB_FLAME)
 	_mode = M_STONE
@@ -1679,55 +1694,57 @@ func _saski_roofs(side: float, ring: PackedVector2Array, court: PackedVector2Arr
 			Vector2(34.0, 31.6), Vector2(50.0, 31.6)]:
 		kit_chimney(side * at.x, at.y, g + 16.22, 1.23, SASKI_STONE.darkened(0.12))
 const METRO_COURT_R := 25.4
-## The three passages into the courtyard: the middles of the bridges mapped over them (6.6 m up).
+## Centres of the three mapped bridges into the courtyard and of the roof plant.
 const METRO_GATES := [Vector2(-806.8, -900.0), Vector2(-826.5, -949.5), Vector2(-775.2, -947.6)]
-## The three blocks' plant rooms (the mapped 23.1-27.4 m parts), by their middles.
 const METRO_BLOCKS := [Vector2(-832.6, -921.6), Vector2(-804.6, -963.0), Vector2(-775.4, -909.0)]
-const METRO_H := 20.8          # the fin walls' top (mapped: six storeys)
-const METRO_RING_H := 24.1     # the seventh storey (mapped), METRO_SETBACK behind the fins
-const METRO_TOP_H := 27.4      # the plant rooms (mapped)
-const METRO_SETBACK := 2.0
+const METRO_BASE_H := 5.0
+const METRO_H := 20.8
+const METRO_RING_H := 24.1
+const METRO_TOP_H := 27.9
+const METRO_CROWN_H := 30.1
+const METRO_CROWN_SIDES := 40
+const METRO_UPPER_SETBACK := 4.35
+const METRO_SETBACK := 2.4
 const METRO_GATE_H := 6.6
 const METRO_GATE_W := 6.0
-const METRO_FIN_STEP := 1.8    # the fins: one every 1.8 m round the fronts, 0.34 m thick, 0.9 m deep
-const METRO_FIN_W := 0.34
-const METRO_FIN_D := 0.9
-const METRO_GRANITE := Color("#bfb8ac")
-const METRO_GLASS := Color("#5d6c73")
-const METRO_ROOF := Color("#9a9a96")
-const METRO_PAVING := Color("#aaa59c")
-const METRO_GATE := Color("#2a2d30")
-const METRO_POOL := Color("#47606c")
+const METRO_FIN_STEP := 2.4
+const METRO_POST_STEP := 6.5
+const METRO_GRANITE := Color("#777c80")
+const METRO_GLASS := Color("#4a6b76")
+const METRO_SKY_GLASS := Color("#93b4bb")
+const METRO_SLAB := Color("#3f4347")
+const METRO_SOFFIT := Color("#30353a")
+const METRO_SLOT := Color("#b9c8ce")
+const METRO_STONE := Color("#cdc6b8")
+const METRO_SILVER := Color("#b9c0c3")
+const METRO_ROOF := Color("#5e6163")
+## The white floor edges between the court's glass ribbons.
+const METRO_COURT_BAND := Color("#dfe5e6")
+const METRO_UPPER_GLASS := Color("#56747f")
+const METRO_EAVE := Color("#e6eaec")
+const METRO_PLANT_WALL := Color("#dfe3e6")
+const METRO_PLANT_ROOF := Color("#b4babd")
+const METRO_LOUVRE := Color("#6d7276")
+const METRO_CROWN := Color("#d9dde2")
+const METRO_CROWN_INSIDE := Color("#c3c9d0")
+const METRO_CROWN_POST := Color("#7b8288")
+const METRO_CROWN_RIM := Color("#eceff1")
+const METRO_PAVING := Color("#bcb7ac")
+const METRO_LOBBY := Color("#8ba6b2")
+const METRO_SHOPS := [Color("#b99a78"), Color("#8ba6b2"), Color("#c4a988"), Color("#7c8f98")]
+const METRO_LAMP := Color("#c7e0f1")
+const METRO_POOL := Color("#71848c")
 const METRO_JET := Color("#e4eff2")
-## Hotel Wiktoria (parody of the 1970s Sofitel Victoria): two white modernist volumes on a glazed
-## base. The long slab runs along the Królewska front (the north edge of its outline), eight floors
-## of bronze-tinted windows each in a shadowed niche between white fins; the wing at the square's
-## end runs back at six floors; the glazed base is set back under them, with a terrace slab at the
-## first-floor level over the whole outline and a dark canopy at the entrance; a plant room on the
-## slab. No sign text: the real brand's name is not used.
-const WIK_BASE_H := 6.5           # the glazed base and the terrace over it (photos)
-const WIK_FLOOR_H := 3.0          # a floor of the white volumes
-const WIK_SLAB_ROWS := 8          # window floors of the long slab
-const WIK_WING_ROWS := 6          # and of the wing at the square's end
-const WIK_SLAB_D := 17.0          # the slab's depth: an estimate (a double-loaded hotel floor)
-const WIK_WING_W := 19.0          # the wing's width: an estimate
-const WIK_PITCH := 3.0            # the window bay
+## Hotel Wiktoria. Both long bars are five room floors high. The two terraces are the
+## podium roof, open to the sky either side of a central service spine.
+const WIK_BASE_H := 8.3
+const WIK_FLOOR_H := 3.3
+const WIK_TOP := 26.35
 const WIK_WHITE := Color("#e8e7e1")
-const WIK_WINDOW := Color("#7a5a38")
+const WIK_WINDOW := Color("#584d45")
 const WIK_GLASS_BASE := Color("#44535a")
 const WIK_CANOPY := Color("#3b3d3e")
-const WIK_ROOF := Color("#8d8c88")
-## The Królewska edge, kept as LoD2 (or OpenStreetMap) draws it but in its own stone: by name
-## (the landmark outlines). Dom bez Kantów is a model of its own since 2026-11-15: the whole block
-## on the square's south-east corner, Królewska 2 included (`_build_bez_kantow`).
-## `mode` M_MONUMENT draws tall windows between piers, a value under 1 the city's plain windows
-## with that seed (Dom bez Kantów's modernist rows).
-const PLAC_SKINS := [
-	{"key": "bez_kantow", "osm": "Dom Bez Kantów", "mode": 0.37, "wall": "#d3cec2", "roof": "#85837e", "model": true},
-	{"key": "departament", "osm": "Departament Wojskowej Służby Zdrowia", "mode": M_MONUMENT, "wall": "#dccfb2", "roof": "#7c7871"},
-]
-
-
+const WIK_ROOF := Color("#696c74")
 func _find_plac2() -> void:
 	var metro := _landmark("Metropolitan")
 	var hotel := _landmark("Sofitel Victoria")
@@ -1742,103 +1759,263 @@ func _find_plac2() -> void:
 			_add_site("wiktoria", [hotel])
 			if not sites.is_empty() and sites[-1]["key"] == "wiktoria":
 				sites[-1]["ring"] = _simplify(hotel, 0.8)
-	for t: Dictionary in PLAC_SKINS:
-		var outline := _landmark(t["osm"])
-		if outline.size() < 3:
-			continue
-		# Dom bez Kantów is the whole block now (2026-11-15, `_build_bez_kantow`): its OSM outline is
-		# only the east and south-east wings, LoD2 has the west and north wings apart, so the site's
-		# zone is our own solid outline of the ring and replaces all of them.
-		if t["key"] == "bez_kantow":
-			_add_site("bez_kantow", [_krl_ring(false)])
-			if not sites.is_empty() and sites[-1]["key"] == "bez_kantow":
-				sites[-1]["courts"] = [_krl_ring(true)] as Array[PackedVector2Array]
-			continue
-		_add_site(t["key"], [outline])
-		# `model`: the whole building is a model now (it replaces LoD2); the entry keeps its place in
-		# the site order (tap ids) and its wall colour for the skyline (tower_colour)
-		if t.get("model", false):
-			continue
-		if not sites.is_empty() and sites[-1]["key"] == t["key"]:
-			sites[-1]["skin"] = {"mode": M_MONUMENT_FLOOD if FLOODLIT_SITES.has(t["key"]) and t["mode"] == M_MONUMENT else t["mode"], "wall": Color(t["wall"]), "roof": Color(t["roof"])}
+	# The mapped Dom bez Kantów outline covers only some wings. The whole ring replaces them all.
+	if _landmark("Dom Bez Kantów").size() >= 3:
+		_add_site("bez_kantow", [_krl_ring(false)])
+		sites[-1]["courts"] = [_krl_ring(true)] as Array[PackedVector2Array]
 
 
-## The Metropolitan: the outline's fronts in glass (M_GLASS) behind granite fins standing out
-## from the ground to the parapet; the courtyard's wall in glass with painted fins (S_FINS: seen
-## only from above); dark openings where the three passages go through, under a granite lintel;
-## a flat roof with a parapet; the seventh storey set back, the three plant rooms on top; in the
-## courtyard the paving and the round fountain with its jets.
+## Metropolitan, Plac Piłsudskiego 1–3. The three gate notches in the mapped office outline
+## carry recessed glazed links above a walk-through base (docs/landmarks/specs/metropolitan.md).
 func _build_metropolitan(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var court := _circle(METRO_COURT, METRO_COURT_R, 40)
-	_prism(ring, g - 0.6, g + METRO_H, METRO_GLASS, none, M_GLASS)
-	_inside_wall(court, g - 0.6, g + METRO_H, METRO_GLASS, M_SKIN + S_FINS / 16.0)
-	_mode = M_STONE
-	_cap_holes(ring, [court], g + METRO_H, METRO_ROOF)
-	_parapet(ring, g + METRO_H, 0.9, METRO_GRANITE)
-	_parapet(court, g + METRO_H, 0.9, METRO_GRANITE)
-	# The passages: where each meets the outer front and the courtyard.
-	var doors := PackedVector2Array()
+	var ring := kit_ccw(site["ring"])
+	ring.reverse()  # the kit's local u follows this winding with the street on the left
+	var courtyard_y: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
+	_g = lerpf(_ground_under(ring), courtyard_y, 0.5)
+	var court := _circle(METRO_COURT, METRO_COURT_R, 32)
+	var exits := PackedVector2Array()
+	var passages: Array[PackedVector2Array] = []
 	for gate: Vector2 in METRO_GATES:
-		var d := (gate - METRO_COURT).normalized()
-		var t := Vector2(-d.y, d.x)
-		var p := _exit_point(ring, METRO_COURT, d, 120.0)
-		doors.append(p)
-		var half := METRO_GATE_W * 0.5
-		_mode = M_STONE
-		_wall(p + d * 0.45 - t * half, p + d * 0.45 + t * half, g - 0.6, g + METRO_GATE_H, d, METRO_GATE)
-		_wall(p + d * 0.95 - t * (half + 0.6), p + d * 0.95 + t * (half + 0.6), g + METRO_GATE_H, g + METRO_GATE_H + 0.9, d, METRO_GRANITE)
-		var q := METRO_COURT + d * (METRO_COURT_R - 0.3)
-		_wall(q - t * half, q + t * half, g - 0.6, g + METRO_GATE_H, -d, METRO_GATE)
-	_fins(ring, g - 0.6, g + METRO_H + 0.9, METRO_FIN_STEP, METRO_FIN_W, METRO_FIN_D, METRO_GRANITE, doors,
-			METRO_GATE_W * 0.5 + 0.8)
-	# The seventh storey, set back from the fins and from the courtyard.
-	var upper := _largest(Geometry2D.offset_polygon(ring, -METRO_SETBACK, Geometry2D.JOIN_MITER))
-	var court2 := _circle(METRO_COURT, METRO_COURT_R + METRO_SETBACK, 40)
-	# the seventh storey and the plant rooms are silver metal over a glazed band (photo 2026-11-07)
-	var light := Color("#aab5ba")
-	if upper.size() >= 3:
-		_prism(upper, g + METRO_H, g + METRO_RING_H, light, none, M_GLASS)
-		_inside_wall(court2, g + METRO_H, g + METRO_RING_H, light, M_GLASS)
-		_mode = M_STONE
-		_cap_holes(upper, [court2], g + METRO_RING_H, METRO_ROOF.lightened(0.05))
-		_parapet(upper, g + METRO_RING_H, 0.6, METRO_GRANITE)
-		# The plant rooms: each block's outer part, inside a wedge round its middle.
-		var inner := _largest(Geometry2D.offset_polygon(ring, -6.0, Geometry2D.JOIN_MITER))
-		var core := _circle(METRO_COURT, METRO_COURT_R + 10.0, 24)
-		for mid: Vector2 in METRO_BLOCKS:
-			var d := (mid - METRO_COURT).normalized()
-			var wedge := PackedVector2Array([METRO_COURT, METRO_COURT + d.rotated(-0.45) * 120.0,
-					METRO_COURT + d * 120.0, METRO_COURT + d.rotated(0.45) * 120.0])
-			for piece in Geometry2D.intersect_polygons(inner, wedge):
-				for part in Geometry2D.clip_polygons(piece, core):
-					if absf(_area(part)) > 40.0:
-						_prism(_simplify(part, 0.4), g + METRO_RING_H, g + METRO_TOP_H, light.lightened(0.08), METRO_ROOF,
-								M_STONE, M_STONE)
-	# The courtyard: its paving, the round fountain and its jets.
-	var gc: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
+		var axis := (gate - METRO_COURT).normalized()
+		var across := Vector2(-axis.y, axis.x) * METRO_GATE_W * 0.5
+		var mouth := _exit_point(ring, METRO_COURT, axis, 120.0)
+		var end := mouth + axis * 10.0
+		exits.append(mouth)
+		passages.append(PackedVector2Array([METRO_COURT - across, end - across, end + across, METRO_COURT + across]))
+	_metro_street(ring, exits)
+	_metro_ground(ring, court, passages, exits)
+	_metro_court(court)
+	_metro_roof(ring, court)
+
+
+## The square and street wings share the fin pitch. At a gate the mapped notch is already
+## recessed from the curved fin line, so its central edge takes only the pale link glazing.
+func _metro_street(ring: PackedVector2Array, exits: PackedVector2Array) -> void:
+	kit_night("office_rows")
+	var run := 0.0
+	var post := METRO_POST_STEP * 0.68
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var w := kit_front(a, b)
+		var mid := a.lerp(b, 0.5)
+		var gate := _metro_link(mid, _b, exits)
+		var finned := _metro_clear(mid, exits, 4.4) or w > 9.0
+		kit_flat(0.0)  # Profile: office_rows
+		if gate:
+			kit_curtain_grid(0.0, w, [_g + METRO_GATE_H, _g + 11.25, _g + 16.05, _g + METRO_H],
+					maxi(1, roundi(w / 2.1)), METRO_SLOT, METRO_SILVER, [],
+					pack_pane(PANE_OFFICE_ROOM, 0.12, 0.75), 0.055, 0.07, true)
+			_collide_span(PackedVector2Array([a, b]), _g + METRO_GATE_H, _g + METRO_H, false)
+		else:
+			var glass := METRO_GLASS.lightened(0.055) if _b.y > 0.3 else METRO_GLASS
+			var prev_out := _out(ring, ring[posmod(i - 1, ring.size())], a)
+			var next_out := _out(ring, b, ring[(i + 2) % ring.size()])
+			var mitres := Vector2(_a.dot(prev_out) / (1.0 + _b.dot(prev_out)),
+					_a.dot(next_out) / (1.0 + _b.dot(next_out))) * 0.81
+			kit_fin_curtain(w, run, _g + METRO_BASE_H, _g + METRO_H, 5, METRO_FIN_STEP,
+					glass, METRO_SKY_GLASS, METRO_GRANITE, METRO_SLAB, finned, mitres)
+			_wall(a, b, _g + METRO_BASE_H - 0.17, _g + METRO_BASE_H, _b, METRO_SOFFIT)
+			_collide_span(PackedVector2Array([a, b]), _g + METRO_BASE_H, _g + METRO_H, false)
+		while post < run + w:
+			var u := clampf(post - run, 0.0, w)
+			if not gate and _metro_clear(_w(u, 0.0), exits, 5.0):
+				var p := _w(u, -0.85)
+				var foot := _ground_under(_circle(p, 0.45, 8)) - 0.12
+				kit_column(u, -0.85, foot, _g + METRO_BASE_H - 0.17, METRO_STONE, 0.45, Order.ROUND)
+				_collide_span(_circle(p, 0.45, 8), foot, _g + METRO_BASE_H - 0.17)
+				var start := maxf(0.0, u - 0.42)
+				var end := minf(w, u + 0.42)
+				var y := _g + METRO_BASE_H - 0.215
+				kit_face(-0.32)
+				kit_edge_line(Vector2(start, y), Vector2(end, y), METRO_LAMP, 0.10)
+				kit_face(0.0)
+			post += METRO_POST_STEP
+		run += w
+
+
+func _metro_clear(p: Vector2, exits: PackedVector2Array, gap: float) -> bool:
+	for mouth in exits:
+		if p.distance_squared_to(mouth) < gap * gap:
+			return false
+	return true
+
+
+## The bridge end is the back edge of its notch, transverse to the passage.
+func _metro_link(mid: Vector2, out: Vector2, exits: PackedVector2Array) -> bool:
+	for mouth in exits:
+		var axis := (mouth - METRO_COURT).normalized()
+		if mid.distance_to(mouth) < 4.4 and absf((mid - mouth).dot(axis)) < 1.1 and out.dot(axis) > 0.78:
+			return true
+	return false
+
+
+## Open the annulus to the three street mouths. The resulting pieces are ground-floor wings
+## with their own inner, outer and passage walls, rather than a solid invisible perimeter.
+func _metro_wings(outline: PackedVector2Array, court: PackedVector2Array,
+		passages: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var pieces: Array[PackedVector2Array] = [outline]
+	for cut in passages:
+		var next: Array[PackedVector2Array] = []
+		for piece in pieces:
+			next.append_array(Geometry2D.clip_polygons(piece, cut))
+		pieces = next
+	var wings: Array[PackedVector2Array] = []
+	for piece in pieces:
+		wings.append_array(Geometry2D.clip_polygons(piece, court))
+	return wings
+
+
+func _metro_ground(ring: PackedVector2Array, court: PackedVector2Array, passages: Array[PackedVector2Array],
+		exits: PackedVector2Array) -> void:
+	var lower := _largest(Geometry2D.offset_polygon(ring, -METRO_SETBACK, Geometry2D.JOIN_MITER))
+	var soffit := _g + METRO_BASE_H - 0.17
 	_mode = M_STONE
-	_cap(court, gc + 0.04, METRO_PAVING)
-	_prism(_circle(METRO_COURT, 7.0, 24), gc - 0.2, gc + 0.22, METRO_GRANITE, METRO_POOL, M_STONE, M_STONE)
-	for k in 8:
-		var j := METRO_COURT + Vector2.from_angle(TAU * k / 8.0) * 4.2
-		_beam(Vector3(j.x, gc + 0.22, j.y), Vector3(j.x, gc + 1.7, j.y), 0.14, METRO_JET)
-	_collide(ring)
+	for wing in _metro_wings(ring, court, passages):
+		_soffit(wing, soffit, METRO_SOFFIT)
+	for wing in _metro_wings(lower, court, passages):
+		for i in wing.size():
+			var a := wing[i]
+			var b := wing[(i + 1) % wing.size()]
+			var out := _out(wing, a, b)
+			var w := kit_front_out(a, b, out)
+			var mid := a.lerp(b, 0.5)
+			var radial := (mid - METRO_COURT).normalized()
+			var courtyard := radial.dot(out) < -0.80
+			var foot := _ground_under(PackedVector2Array([a, mid, b])) - 0.15
+			if absf(radial.dot(out)) < 0.26:
+				_wall(a, b, foot, soffit, out, METRO_SLAB)
+			elif not courtyard:
+				# Cafés and lobbies between dark posts, each on its own hours, not one white band.
+				kit_face(0.0)
+				_wall(a, b, foot, soffit, out, METRO_SLAB)
+				var n := maxi(1, roundi(w / METRO_POST_STEP))
+				for k in n:
+					var unit := (int(absf(a.x) + absf(a.y)) + k) % 4
+					var glass: Color = METRO_SHOPS[unit]
+					var rank := 0.8 if glass.b > glass.r else 0.7
+					_kquad(w * k / n + 0.14, w * (k + 1) / n - 0.14, foot + 0.4, soffit - 0.3, 0.05, glass,
+							pack_pane(PANE_LOBBY, 0.12 + 0.24 * unit, rank))
+			else:
+				kit_face(-0.12)
+				kit_crown_band(foot, soffit, METRO_LOBBY)
+				if courtyard:
+					var y := soffit - 0.10
+					kit_face(-0.055)
+					kit_edge_line(Vector2(0.02, y), Vector2(w - 0.02, y), METRO_LAMP, 0.11)
+			_collide_span(PackedVector2Array([a, b]), foot, soffit, false)
+	for i in passages.size():
+		var cut := passages[i]
+		var axis := (exits[i] - METRO_COURT).normalized()
+		var side := Vector2(-axis.y, axis.x)
+		for piece in Geometry2D.intersect_polygons(ring, cut):
+			for bridge in Geometry2D.clip_polygons(piece, court):
+				_soffit(bridge, _g + METRO_GATE_H, METRO_SOFFIT)
+				for k in bridge.size():
+					var a := bridge[k]
+					var b := bridge[(k + 1) % bridge.size()]
+					if absf((b - a).normalized().dot(axis)) > 0.999:
+						_wall(a, b, soffit, _g + METRO_GATE_H, _out(bridge, a, b), METRO_SOFFIT)
+		# Real gaps between slender pavement posts admit walkers while keeping cars out.
+		for k in range(-2, 3):
+			var p := exits[i] - axis * 1.3 + side * k * 1.18
+			var footprint := _circle(p, 0.12, 6)
+			var foot := _ground_under(footprint)
+			_prism(footprint, foot - 0.09, foot + 0.83, METRO_SLAB, METRO_SILVER, M_STONE, M_STONE)
+			_collide_span(footprint, foot - 0.09, foot + 0.83)
+
+
+func _metro_court(court: PackedVector2Array) -> void:
+	var storey := (METRO_H - METRO_BASE_H) / 5.0
+	_inside_wall(court, _g + METRO_BASE_H - 0.17, _g + METRO_BASE_H,
+			METRO_SILVER.darkened(0.28), M_STONE)
+	_inside_wall(court, _g + METRO_BASE_H, _g + METRO_H, METRO_COURT_BAND,
+			skin_use(S_RIBBON, Use.OFFICE), 3.8 / storey)
+	var gc: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
+	var water := _circle(METRO_COURT, 6.9, court.size())
+	var middle := _circle(METRO_COURT, 16.0, court.size())
+	_mode = M_STONE
+	# Drape the apron between the flush fountain and the shop walls; the city ground is
+	# higher at some of the court's doors than around the jets.
+	var edges: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	for i in court.size():
+		edges[0].append(Vector3(water[i].x, gc + 0.065, water[i].y))
+		for j in range(1, 3):
+			var p := middle[i] if j == 1 else court[i]
+			edges[j].append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.045, p.y))
+	for j in 2:
+		for i in court.size():
+			var next := (i + 1) % court.size()
+			_quad(edges[j][i], edges[j][next], edges[j + 1][next], edges[j + 1][i], Vector3.UP, METRO_PAVING)
+	_cap(water, gc + 0.065, METRO_POOL)
+	for k in 6:
+		var p := METRO_COURT + Vector2.from_angle(TAU * k / 6.0) * 4.2
+		_beam(Vector3(p.x, gc + 0.065, p.y), Vector3(p.x, gc + 1.45, p.y), 0.12, METRO_JET)
+	_beam(Vector3(METRO_COURT.x, gc + 0.065, METRO_COURT.y),
+			Vector3(METRO_COURT.x, gc + 1.9, METRO_COURT.y), 0.15, METRO_JET)
+
+
+func _metro_roof(ring: PackedVector2Array, court: PackedVector2Array) -> void:
+	var deck := _g + METRO_H
+	var roof := _g + METRO_RING_H
+	var upper := _largest(Geometry2D.offset_polygon(ring, -METRO_UPPER_SETBACK, Geometry2D.JOIN_MITER))
+	var eave := _largest(Geometry2D.offset_polygon(upper, 1.0, Geometry2D.JOIN_MITER))
+	var roof_deck := _largest(Geometry2D.offset_polygon(eave, -0.45, Geometry2D.JOIN_MITER))
+	var crown_r := METRO_COURT_R + 3.0
+	var court_top := _circle(METRO_COURT, crown_r - 0.50, METRO_CROWN_SIDES)
+	_mode = M_STONE
+	_cap_holes(ring, [court], deck, METRO_ROOF)
+	_prism(upper, deck, roof - 0.50, METRO_UPPER_GLASS, Color.TRANSPARENT, skin_use(S_MIRROR, Use.SERVICE))
+	_inside_wall(court_top, deck, roof, METRO_UPPER_GLASS, skin_use(S_MIRROR, Use.SERVICE))
+	_prism(eave, roof - 0.50, roof, METRO_EAVE, Color.TRANSPARENT, M_STONE)
+	_cap_holes(eave, [upper], roof - 0.50, METRO_EAVE.darkened(0.15), true)
+	_cap_holes(eave, [roof_deck], roof, METRO_EAVE)
+	_cap_holes(roof_deck, [court_top], roof, METRO_ROOF)
+	kit_panel_screen_ring(METRO_COURT, crown_r, roof, _g + METRO_CROWN_H, METRO_CROWN_SIDES,
+			METRO_CROWN, METRO_CROWN_INSIDE, METRO_CROWN_POST, METRO_CROWN_RIM)
+	_metro_plant(roof, crown_r, roof_deck)
+
+
+## Each plant room spreads across its wing, with a straight round-ended outer wall and a
+## concave inner wall that joins the screen. Four horizontal louvres cover the court half.
+func _metro_plant(roof: float, crown_r: float, roof_deck: PackedVector2Array) -> void:
+	var top := _g + METRO_TOP_H
+	var screen := _circle(METRO_COURT, crown_r - 0.20, METRO_CROWN_SIDES)
+	for mid: Vector2 in METRO_BLOCKS:
+		var axis := (mid - METRO_COURT).normalized()
+		kit_front(METRO_COURT, METRO_COURT + Vector2(axis.y, -axis.x))
+		var core := _lpoly([[-8.0, crown_r - 4.0], [8.0, crown_r - 4.0],
+				[11.2, crown_r + 8.0], [-11.2, crown_r + 8.0]])
+		var rounded := _largest(Geometry2D.offset_polygon(core, 3.0, Geometry2D.JOIN_ROUND))
+		var plant := _largest(Geometry2D.clip_polygons(_simplify(rounded, 0.14), screen))
+		plant = _largest(Geometry2D.intersect_polygons(plant, roof_deck))
+		_prism(plant, roof, top, METRO_PLANT_WALL, METRO_PLANT_ROOF, M_STONE, M_STONE)
+		var grille := _largest(Geometry2D.offset_polygon(plant, -0.65, Geometry2D.JOIN_MITER))
+		for i in 4:
+			var slat := _rect(0.0, crown_r + 1.35 + i * 1.40, 12.5, 0.43)
+			for strip in Geometry2D.intersect_polygons(grille, slat):
+				_cap(strip, top + 0.035, METRO_LOUVRE.lightened(0.06 * (i % 2)))
 
 
 ## A wall round the inside of a ring (a courtyard), facing its middle, in `mode`.
-func _inside_wall(ring: PackedVector2Array, y0: float, y1: float, col: Color, mode: float) -> void:
+func _inside_wall(ring: PackedVector2Array, y0: float, y1: float, col: Color, mode: float, scale_y := 1.0) -> void:
 	var keep := _mode
 	_mode = mode
 	var run := 0.0
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		_wall(a, b, y0, y1, -_out(ring, a, b), col, run)
-		run += a.distance_to(b)
+		var width := a.distance_to(b)
+		var out := -_out(ring, a, b)
+		if scale_y == 1.0:
+			_wall(a, b, y0, y1, out, col, run)
+		else:
+			# Fit the painted spandrel rhythm to the measured floor height.
+			var h := (y1 - y0) * scale_y
+			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+					Vector3(out.x, 0.0, out.y), col, Vector2(run, 0.0), Vector2(run + width, 0.0),
+					Vector2(run + width, h), Vector2(run, h), h)
+		run += width
 	_mode = keep
 
 
@@ -1892,101 +2069,110 @@ func _fins(ring: PackedVector2Array, y0: float, y1: float, step: float, w: float
 	_mode = keep
 
 
-## Hotel Wiktoria: the podium over the whole outline in dark glass under a stone fascia, the
-## slab along the Królewska front in ribbon windows, a parapet and a plant room on it.
+## Królewska is the long north edge. Set the frame at its west end, clear of the projecting
+## canopy. Two narrow stair volumes flank the south bar at its ends.
 func _build_wiktoria(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["ring"]
 	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	# The frame: u east along the longest front facing north (Królewska), v south into the plot.
-	_a = Vector2.RIGHT
-	var longest := 0.0
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		if _out(ring, a, b).y < -0.7 and a.distance_to(b) > longest:
-			longest = a.distance_to(b)
-			_a = (b - a).normalized() * (1.0 if b.x >= a.x else -1.0)
+	_o = Vector2(-777.2, -648.5)
+	_a = Vector2(0.9701, -0.2425).normalized()
 	_b = Vector2(-_a.y, _a.x)
-	_o = _centre(ring)
-	var lo := Vector2(INF, INF)
-	var hi := -lo
-	for q in ring:
-		lo = lo.min(_local(q))
-		hi = hi.max(_local(q))
-	var y_base := g + WIK_BASE_H
-	var inner := _largest(Geometry2D.offset_polygon(ring, -0.4, Geometry2D.JOIN_MITER))
-	if inner.size() < 3:
-		inner = ring
-	# The glazed base, set back 1.2 m under the white volumes (they overhang it), and the terrace
-	# slab at the first-floor level over the whole outline.
-	var base := _largest(Geometry2D.offset_polygon(inner, -1.2, Geometry2D.JOIN_MITER))
-	_prism(base if base.size() >= 3 else inner, g - 0.6, y_base, WIK_GLASS_BASE, none, M_GLASS)
-	_cap(inner, y_base, WIK_WHITE.darkened(0.06))
-	# The entrance canopy at the west end of the Królewska front: a dark slab on two piers.
-	_kbox(lo.x + 3.0, lo.x + 21.0, lo.y - 4.5, lo.y + 0.5, g + 4.6, g + 5.3, WIK_CANOPY)
-	for pu in [lo.x + 4.0, lo.x + 20.0]:
-		_kbox(pu - 0.25, pu + 0.25, lo.y - 4.2, lo.y - 3.7, g, g + 4.6, WIK_CANOPY)
-	# The two white volumes: the long slab along Królewska (eight floors) and the wing at the
-	# square's end running back (six floors).
-	var slab_rect := PackedVector2Array([_wl(Vector2(lo.x - 2.0, lo.y - 2.0)), _wl(Vector2(hi.x + 2.0, lo.y - 2.0)),
-			_wl(Vector2(hi.x + 2.0, lo.y + WIK_SLAB_D)), _wl(Vector2(lo.x - 2.0, lo.y + WIK_SLAB_D))])
-	var wing_rect := PackedVector2Array([_wl(Vector2(hi.x - WIK_WING_W, lo.y + WIK_SLAB_D - 1.0)), _wl(Vector2(hi.x + 2.0, lo.y + WIK_SLAB_D - 1.0)),
-			_wl(Vector2(hi.x + 2.0, hi.y + 2.0)), _wl(Vector2(hi.x - WIK_WING_W, hi.y + 2.0))])
-	for vol: Array in [[slab_rect, WIK_SLAB_ROWS, wing_rect], [wing_rect, WIK_WING_ROWS, slab_rect]]:
-		var rows_n: int = vol[1]
-		var roof_y := y_base + 1.2 + WIK_FLOOR_H * float(rows_n)
-		for piece in Geometry2D.intersect_polygons(inner, vol[0]):
-			if absf(_area(piece)) < 150.0:
-				continue
-			var poly := _simplify(piece, 0.6)
-			_prism(poly, y_base, roof_y, WIK_WHITE, WIK_ROOF, M_STONE, M_STONE)
-			_wik_faces(poly, vol[2], y_base, roof_y, rows_n)
-			if rows_n == WIK_SLAB_ROWS:
-				var c := _local(_centre(poly))
-				_prism(_rect(c.x + 8.0, c.y, 9.0, 4.0), roof_y, roof_y + 3.2, WIK_ROOF.lightened(0.08),
-						WIK_ROOF, M_STONE, M_STONE)
+	_face = 0
+	kit_night("hotel_grid")
+	var y := _g + WIK_BASE_H
+	var top := _g + WIK_TOP
+	_prism(_rect(50.6, 25.5, 48.8, 24.0), _g - 0.6, y, WIK_GLASS_BASE, Color.TRANSPARENT, M_GLASS)
+	_lbox(50.6, 25.5, 50.35, 25.45, y - 0.51, y, WIK_WHITE, M_STONE, Color("#655957"))
+	for z: float in [7.25, 43.75]:
+		_lbox(50.6, z, 50.35, 7.25, y, top, WIK_WHITE, M_STONE, WIK_ROOF)
+		kit_roof_parapet(Rect2(0.25, z - 7.25, 100.7, 14.5), top, top, top + 0.34, WIK_WHITE, WIK_ROOF, 0.32)
+		for x: float in [8.3, 16.4, 24.5, 76.7, 84.8, 92.9]:
+			_lbox(x, z, 0.55, 0.74, top, top + 0.56, WIK_ROOF.lightened(0.32))
+	_lbox(50.6, 25.5, 9.9, 11, y, top, WIK_WHITE, M_STONE, WIK_ROOF)
+	_lbox(50.6, 26.8, 7.4, 12.13, top, top + 2.67, WIK_ROOF.lightened(0.15), M_STONE, WIK_ROOF)
+	_lbox(50.6, 43.44, 22.9, 4.51, top, top + 2.04, WIK_ROOF.lightened(0.2), M_STONE, WIK_ROOF)
+	for u: float in [31, 35, 66, 70]:
+		_lbox(u, 43.5, 1.27, 1.67, top + 2.04, top + 2.5, WIK_CANOPY, M_STONE, WIK_GLASS_BASE)
+	for k in 7:
+		_prism(_circle(_w(44 + k * 2.2, 40.7), 0.84, 8), top + 2.04, top + 2.86,
+				WIK_WHITE, WIK_CANOPY, M_STONE, M_STONE)
+	for u: float in [-2.25, 103.45]:
+		_lbox(u, 37.66, 2.5, 4.91, _g - 0.6, top + 0.14, WIK_WHITE, M_STONE, WIK_ROOF)
+	# Only the west deck has a long grate. Three joints cross the east terrace.
+	_lbox(20.4, 20.6, 14.5, 2.1, y, y + 0.21, WIK_CANOPY)
+	for i in 28:
+		_lbox(6.9 + i, 20.6, 0.085, 2.08, y + 0.21, y + 0.27, WIK_ROOF.lightened(0.3))
+	for x: float in [74.4, 82.2, 90]:
+		_lbox(x, 25.5, 0.17, 10.98, y, y + 0.09, WIK_ROOF.lightened(0.23))
+	for z: float in [17, 21.7, 27.2, 33.5]:
+		_lbox(47.2, z, 0.64, 0.81, top + 2.67, top + 3.09, WIK_CANOPY, M_STONE, WIK_ROOF.lightened(0.34))
+	for side: float in [-1, 1]:
+		var long_axis := _a
+		var depth_axis := _b
+		_a = depth_axis
+		_b = long_axis * side
+		# The end elevations have the joints of the stone panels but no room windows.
+		var end_face := 100.95 if side > 0 else -0.25
+		_wiktoria_panels(0, 14.5, end_face, 4)
+		_wiktoria_panels(36.5, 51, end_face, 4)
+		_wiktoria_panels(32.75, 42.57, end_face + 5, 3)
+		_wiktoria_panels(14.5, 36.5, 60.5 if side > 0 else -40.7, 6)
+		# The terrace sits on a dark ribbon of glass between pale spandrels.
+		var podium := 99.4 if side > 0 else -1.8
+		for h: float in [1.05, 3.47]:
+			_kquad(1.5, 49.5, _g + h, _g + h + 0.92, podium + 0.05, WIK_WHITE)
+		kit_face(60.5 if side > 0 else -40.7)
+		kit_casements([18.26], [y + 1.21, y + 4.51, y + 7.81, y + 11.11, y + 14.41],
+				2.05, 1.02, WIK_CANOPY, WIK_WINDOW, Bars.NONE)
+		_a = long_axis
+		_b = depth_axis * side
+		kit_face(51.0 if side > 0 else 0.0)
+		_wiktoria_rooms(0.25, 100.95, 26)
+		kit_face(14.5 if side > 0 else -36.5)
+		_wiktoria_rooms(0.25, 40.7, 10)
+		kit_face(14.5 if side > 0 else -36.5)
+		_wiktoria_rooms(60.5, 100.95, 10)
+		_b = depth_axis
+	# Deep glazing on the north side and an extended porte-cochère on two pairs of piers.
+	_b = -_b
+	kit_face(-1.5)
+	kit_curtain_grid(1.8, 99.4, [_g + 0.28, _g + 4.14, y - 0.51], 40, WIK_GLASS_BASE, WIK_CANOPY,
+			[], M_PAVILION, 0.12, 0.21, true)
+	for x: float in [5.2, 21.3, 37.4, 53.5, 69.6, 85.7, 96]:
+		_lbox(x, -0.83, 0.65, 0.77, _g - 0.7, y - 0.51, WIK_WHITE.darkened(0.15))
+	_kbox(33.1, 81.7, -1.44, 7.45, _g + 4.07, _g + 4.69, WIK_CANOPY)
+	for x: float in [34, 48.1, 66.7, 80.8]:
+		_lbox(x, 6.56, 0.32, 0.43, _g - 0.5, _g + 4.07, WIK_WHITE)
+	kit_face(7.45)
+	_kquad(33.42, 81.38, _g + 4.18, _g + 4.33, 7.51, Color("#ead2a0"), M_LAMP)
 	_collide(ring)
 
 
-## The windows of one white volume's fronts: a window of
-## bronze-tinted glass every WIK_PITCH metres on each floor, white fins between them and a sill under
-## each, so every window sits in a shadowed niche (the real facade's deep panel reveals); a thin
-## parapet. Short fronts (the blank end walls, under 20 m) and fronts hidden inside the other volume get the parapet only.
-func _wik_faces(poly: PackedVector2Array, other: PackedVector2Array, y0: float, y1: float, rows_n: int) -> void:
-	for k in poly.size():
-		var p := poly[k]
-		var q := poly[(k + 1) % poly.size()]
-		var le := p.distance_to(q)
-		if le < 0.8:
-			continue
-		var out := _out(poly, p, q)
-		if (Vector2(-(q - p).y, (q - p).x)).dot(out) < 0.0:
-			var tmp := p
-			p = q
-			q = tmp
-		var mid := (p + q) * 0.5
-		# a front standing inside the other volume is hidden: no windows on it
-		var on_ring := not Geometry2D.is_point_in_polygon(mid + out * 1.5, other)
-		kit_front(p, q)
-		kit_face(0.0)
-		if on_ring and le >= 20.0:
-			var m := maxi(1, roundi(le / WIK_PITCH))
-			var step := le / float(m)
-			var cs: Array = []
-			var rows: Array = []
-			for i in m:
-				cs.append((float(i) + 0.5) * step)
-			for r in rows_n:
-				rows.append(y0 + 1.2 + WIK_FLOOR_H * float(r))
-			kit_panes(cs, rows, step - 1.1, 1.5, WIK_WINDOW, 0.04)
-			for i in m + 1:
-				var fu := float(i) * step
-				_kbox(maxf(fu - 0.18, 0.0), minf(fu + 0.18, le), 0.0, 0.3, y0, y1, WIK_WHITE.darkened(0.04))
-			for yr in rows:
-				kit_ledge(0.0, le, float(yr) - 0.25, 0.2, WIK_WHITE, 0.3)
-		kit_cornice(0.0, le, y1, WIK_WHITE, 0.3, 0.35)
+func _wiktoria_panels(start: float, end: float, face: float, count: int) -> void:
+	var joint := WIK_WHITE.darkened(0.17)
+	for k in range(1, count):
+		var u := lerpf(start, end, float(k) / count)
+		_kquad(u - 0.044, u + 0.044, _g + WIK_BASE_H, _g + WIK_TOP, face + 0.026, joint)
+	for k in 5:
+		var y := _g + WIK_BASE_H + k * WIK_FLOOR_H + 0.54
+		_kquad(start, end, y, y + 0.078, face + 0.048, joint)
+
+
+## Repeated white panels with a dark recess, a bronze pane and narrow projecting joint.
+func _wiktoria_rooms(start: float, end: float, count: int) -> void:
+	var pitch := (end - start) / count
+	var bays: Array[float] = []
+	for i in count:
+		bays.append(start + pitch * (i + 0.5))
+	for i in range(1, count):
+		var u := start + pitch * i
+		_kbox(u - 0.092, u + 0.092, _face - 0.12, _face + 0.18, _g + WIK_BASE_H, _g + WIK_TOP, WIK_WHITE.darkened(0.045))
+	for floor_i in 5:
+		var sill := _g + WIK_BASE_H + 1.21 + floor_i * WIK_FLOOR_H
+		kit_casements(bays, [sill], 2.04, 1.06, WIK_CANOPY, WIK_WINDOW, Bars.NONE, false)
+		kit_ledge(start, end, sill - 0.31, 0.17, WIK_WHITE, 0.26)
+		kit_shade(start, end, sill - 0.31, 0.095, WIK_WHITE)
+	kit_face(0)
 
 
 # --- Interwar neighbours of Plac Piłsudskiego (promo reel) ---------------------------------------
@@ -2323,17 +2509,17 @@ func _reel_house_row(at: Vector2, axis: Vector2, houses: Array, colours: Array, 
 ## Frame: u along the front from its north end (u < 0) to the church's side, +v out of the front.
 const ZACHETA := Vector2(-833.4, -593.3)
 const ZACHETA_AXIS := Vector2(0.3339, 0.9426)
-const ZACHETA_BACK := -45.0
-const ZACHETA_HU := Vector2(-24.0, 23.0)   # the front's ends (u)
-const ZACHETA_WIN := [-20.4, -17.0, -13.4, -9.8, 9.8, 13.4, 17.0, 20.4]
-const ZACHETA_DOORS := [-4.2, 0.0, 4.1]
+const ZACHETA_TRIM := Color("#f7f3e9")
+const ZACHETA_FRAME := Color("#e4e1d6")
+const ZACHETA_COPPER := Color("#8da696")
 const ZACHETA_WHITE := Color("#ebeae4")
-const ZACHETA_BASE := Color("#d4d3cd")
-const ZACHETA_COLUMN := Color("#b9bab5")
+const ZACHETA_BASE := Color("#bfb9ad")
+const ZACHETA_COLUMN := Color("#948e84")
 const ZACHETA_GLASS := Color("#3d4850")
 const ZACHETA_DOOR := Color("#4a3328")
 const ZACHETA_ROOF := Color("#8d9092")
-const ZACHETA_SKY := Color("#9fb0b8")
+const ZACHETA_SKY := Color("#82909d")
+const ZACHETA_BAR := Color("#a9b4bd")
 const ZACHETA_SCULPT := Color("#f4f3ee")
 const ZACHETA_IRON := Color("#2f3331")
 
@@ -2347,55 +2533,130 @@ func _find_zacheta() -> void:
 
 
 func _build_zacheta(site: Dictionary) -> void:
+	_g = _ground_under(site["ring"])
 	_o = ZACHETA
 	_a = ZACHETA_AXIS.normalized()
 	_b = Vector2(_a.y, -_a.x)
-	var u0 := ZACHETA_HU.x
-	var u1 := ZACHETA_HU.y
-	var body := _rect((u0 + u1) * 0.5, ZACHETA_BACK * 0.5, (u1 - u0) * 0.5, -ZACHETA_BACK * 0.5)
-	_g = _ground_under(body)
+	_face = 0.0
+	kit_night("public_dark")
+	kit_flood(FLOOD_CREAM)
+	kit_flood_wall(17.0)
+	# The church and Królewska walls diverge from the axis of the portico.
+	var plan := _lpoly([[-21, 0], [21, 0], [22.6, -2.4], [22.6, -9], [23.3, -9],
+			[27, -46.6], [-20, -45.2], [-23.3, -43.3], [-26.7, -2.4], [-23.4, -2.4], [-22, -1.7]])
+	var clear := Color(0, 0, 0, 0)
+	_prism(plan, _g - 0.8, _g + 3.0, ZACHETA_BASE, clear, M_STONE)
+	_prism(plan, _g + 3.0, _g + 16.3, ZACHETA_WHITE, ZACHETA_ROOF, M_STONE, M_STONE)
+	for y: float in [3.0, 8.1, 14.7]:
+		kit_ledge_ring(plan, _g + y, 0.55 if y > 14 else 0.32, ZACHETA_TRIM, 0.5 if y > 14 else 0.24)
+	kit_ledge_ring(plan, _g + 16.24, 0.18, ZACHETA_TRIM, 0.16)
+	_zacheta_roofs()
+	_zacheta_portico()
+	_collide(site["ring"])
+	_collide(_rect(0, 2.1, 7.8, 2.1))
+	# Recessed north end, Królewska, service front, church. Keep the blind gallery walls.
+	for i: int in [8, 7, 5, 4]:
+		var width := kit_front_out(plan[i], plan[i + 1], _out(plan, plan[i], plan[i + 1]))
+		kit_night("public_dark")
+		kit_shade(0, width, _g + 14.7, 0.32, ZACHETA_BASE)
+		match i:
+			8:
+				_zacheta_arch(1.6, 9.55, 12.15)
+				_kquad(0.7, 2.5, _g, _g + 3.8, 0.09, ZACHETA_DOOR)
+			7:
+				_zacheta_order(width, [3.3, 7, 10.7, 16.6, 20.3, 24, 30, 33.7, 37.4])
+			5:
+				_zacheta_service(width)
+			4:
+				# Three groups of pale recesses below a blind hall wall (h045).
+				var axes := [2.85, 6.35, 9.85, 15.7, 19.2, 22.7, 28.7, 32.2]
+				kit_casements(axes,
+						[_g + 0.73], 1.22, 0.68, ZACHETA_FRAME, ZACHETA_GLASS, Bars.THIRDS)
+				kit_shade(0, width, _g + 8.1, 0.34, ZACHETA_COLUMN)
+				for x: float in axes:
+					_zacheta_arch(x, 3.96, 5.94, true)
+				for x: float in [0.78, 12.75, 25.7, width - 1.1]:
+					_kbox(x - 0.72, x + 0.72, -0.1, 0.32, _g + 3.32, _g + 14.7, ZACHETA_TRIM)
+
+
+## Two archivolts, a transom and a continuous mullion. The south ground-floor triplet is infilled.
+func _zacheta_arch(u: float, sill: float, spring: float, blind := false, door := false) -> void:
+	var hw := 1.06 if door else 0.84
+	var at := _w(u, _face)
+	var y := _g + sill
+	var top := _g + spring
+	_arch_panel(at, _a, _b, hw + 0.31, y - 0.12, top, ZACHETA_BASE, 0.06, M_STONE)
+	_arch_panel(at, _a, _b, hw + 0.18, y, top, ZACHETA_TRIM, 0.1, M_STONE)
+	var pane := ZACHETA_WHITE if blind else (ZACHETA_DOOR if door else ZACHETA_GLASS)
+	_arch_panel(at, _a, _b, hw, y, top, pane, 0.14, M_STONE if blind or door else _lit_flat(u, y))
+	var frame := ZACHETA_IRON if door else ZACHETA_FRAME
+	_kquad(u - 0.065, u + 0.065, y, top + hw, _face + 0.18, frame)
+	_kquad(u - hw, u + hw, top - 0.09, top + 0.04, _face + 0.21, frame)
+	if door:
+		for s: float in [-0.52, 0.52]:
+			for h: float in [2.25, 3.7]:
+				_kquad(u + s - 0.34, u + s + 0.34, _g + h, _g + h + 1.12, _face + 0.19, ZACHETA_DOOR.lightened(0.13))
+	else:
+		kit_ledge(u - 1.13, u + 1.13, y - 0.17, 0.17, ZACHETA_TRIM, 0.31)
+		_kbox(u - 0.21, u + 0.21, _face - 0.06, _face + 0.27, top + 0.91, top + 1.35, ZACHETA_TRIM)
+
+
+func _zacheta_order(width: float, bays: Array, front := false) -> void:
+	var start := -width * 0.5 if front else 0.0
+	for k in 9:
+		var y := _g + 3.54 + k * 0.51
+		_kquad(start, start + width, y, y + 0.065, 0.028, ZACHETA_BASE)
+	for u: float in bays:
+		if not front or absf(u) > 6:
+			kit_casement(u, _g + 0.7, 1.18, 0.69, ZACHETA_FRAME, ZACHETA_GLASS, Bars.THIRDS)
+			_zacheta_arch(u, 3.96, 5.94, front and u > 0)
+		else:
+			_zacheta_arch(u, 1.68, 5.82, false, true)
+		_zacheta_arch(u, 9.55, 11.98)
+		_kquad(u - 0.76, u + 0.76, _g + 8.55, _g + 9.26, 0.08, ZACHETA_BASE)
+		_kquad(u - 0.63, u + 0.63, _g + 8.67, _g + 9.16, 0.12, ZACHETA_WHITE)
+		if front and absf(u) < 6:
+			continue
+		if u != 9.9:
+			kit_pilaster(u - 1.78, _g + 8.42, _g + 14.48, ZACHETA_TRIM, 0.44, 0.24)
+		if u in [17.1, 10.7, 24.0, 37.4]:
+			kit_pilaster(u + 1.78, _g + 8.42, _g + 14.48, ZACHETA_TRIM, 0.44, 0.24)
+
+
+func _zacheta_service(width: float) -> void:
+	for u: float in [1.1, 15.8, 30.5, width - 1.2]:
+		_kbox(u - 0.8, u + 0.8, -0.15, 0.29, _g + 3.32, _g + 14.7, ZACHETA_TRIM)
+	for x: float in [3.3, 18, 32.7]:
+		var basement := [x, x + 9.36] if x < 4 else [x, x + 3.12, x + 6.24, x + 9.36]
+		kit_casements(basement, [_g + 0.8], 1.2, 0.61, ZACHETA_FRAME, ZACHETA_GLASS, Bars.MULLION)
+		if x < 4:
+			for k in 4:
+				_zacheta_arch(x + k * 3.12, 3.93, 6.12)
+		else:
+			_kquad(x - 1, x + 10.4, _g + 3.6, _g + 7.8, 0.05, ZACHETA_WHITE.darkened(0.04))
+	_kquad(6.7, 9.1, _g, _g + 2.85, 0.09, ZACHETA_DOOR)
+	kit_face(0.29)
+	kit_casement(1.1, _g + 10.1, 2.6, 0.68, ZACHETA_FRAME, ZACHETA_GLASS)
+
+
+func _zacheta_portico() -> void:
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var light := ZACHETA_WHITE.lightened(0.05)
-	# windows and doors first, so the walls behind them stay whole (they stand 7 cm proud)
-	_mode = M_GLASS
-	for u: float in ZACHETA_WIN:
-		# the outer pair sit in the end pavilions, which stand 0.5 m forward
-		var f := 0.57 if absf(u) > 20.0 else 0.07
-		_wall(_w(u - 0.75, f), _w(u + 0.75, f), g + 4.2, g + 7.2, _b, ZACHETA_GLASS)
-		_wall(_w(u - 0.8, f), _w(u + 0.8, f), g + 9.6, g + 13.0, _b, ZACHETA_GLASS)
-		_wall(_w(u - 0.55, f), _w(u + 0.55, f), g + 0.7, g + 1.9, _b, ZACHETA_GLASS)
-	for u: float in ZACHETA_DOORS:
-		_wall(_w(u - 0.8, 0.07), _w(u + 0.8, 0.07), g + 9.6, g + 13.0, _b, ZACHETA_GLASS)
-	_mode = M_STONE
-	for u: float in ZACHETA_DOORS:
-		_wall(_w(u - 0.95, 0.07), _w(u + 0.95, 0.07), g + 1.8, g + 6.8, _b, ZACHETA_DOOR)
-	# body: the front in plain stone (its windows are its own), the other faces in M_MONUMENT
-	var corners := [_w(u0, ZACHETA_BACK), _w(u1, ZACHETA_BACK), _w(u1, 0.0), _w(u0, 0.0)]
-	var outs := [-_b, _a, _b, -_a]
-	for i in 4:
-		var a: Vector2 = corners[i]
-		var b: Vector2 = corners[(i + 1) % 4]
-		_wall(a, b, g - 0.5, g + 3.0, outs[i], ZACHETA_BASE.darkened(0.06))
-		_wall(a, b, g + 3.0, g + 8.2, outs[i], ZACHETA_BASE)
-		_mode = M_STONE if i == 2 else M_MONUMENT
-		_wall(a, b, g + 8.2, g + 15.3, outs[i], ZACHETA_WHITE)
-		_mode = M_STONE
-	var band := _largest(Geometry2D.offset_polygon(body, 0.18, Geometry2D.JOIN_MITER))
-	_prism(band, g + 8.2, g + 8.8, light, light, M_STONE, M_STONE)
-	var eave := _largest(Geometry2D.offset_polygon(body, 0.5, Geometry2D.JOIN_MITER))
-	_prism(eave, g + 14.6, g + 15.3, light, ZACHETA_ROOF, M_STONE, M_STONE)
-	_parapet(body, g + 15.3, 1.3, ZACHETA_WHITE)
-	# end pavilions: forward 0.5 m, an attic, an acroterion
-	for p: Vector2 in [Vector2(u0 + 2.9, 0.0), Vector2(u1 - 2.9, 0.0)]:
-		_lbox(p.x, 0.25, 2.9, 0.25, g - 0.5, g + 3.0, ZACHETA_BASE.darkened(0.06), M_STONE, ZACHETA_BASE)
-		_lbox(p.x, 0.25, 2.9, 0.25, g + 3.0, g + 15.3, ZACHETA_WHITE, M_STONE, light)
-		_lbox(p.x, -0.6, 2.4, 1.1, g + 15.3, g + 17.4, ZACHETA_WHITE, M_STONE, light)
-		_pyramid(_rect(p.x, -0.6, 1.0, 0.7), g + 17.4, g + 19.2, ZACHETA_SCULPT)
-	# pylons, columns on pedestals, the entablature, the ARTIBVS attic, the pediment
+	var light := ZACHETA_TRIM
+	_zacheta_order(42, [-17.1, -13.5, -9.9, -4.1, 0, 4.1, 9.9, 13.5, 17.1], true)
+	kit_shade(-21, 21, g + 14.7, 0.29, ZACHETA_BASE)
 	for s: float in [-1.0, 1.0]:
-		_lbox(s * 7.0, 0.6, 1.6, 0.6, g - 0.5, g + 17.0, ZACHETA_WHITE, M_STONE, light)
-		_lbox(s * 2.2, 1.6, 0.9, 0.9, g - 0.5, g + 3.4, ZACHETA_BASE, M_STONE, ZACHETA_BASE.lightened(0.05))
+		_lbox(s * 20.12, 0.16, 0.93, 0.38, g - 0.5, g + 16.95, ZACHETA_WHITE)
+		_lbox(s * 20.12, 0.12, 1.06, 0.57, g + 14.48, g + 15.34, light)
+		_pyramid(_rect(s * 20.12, 0.16, 0.82, 0.44), g + 16.95, g + 18.21, ZACHETA_SCULPT)
+		for k in 9:
+			var x := s * (9.3 + k * 1.14)
+			_kquad(x - 0.4, x + 0.4, g + 15.5, g + 16, 0.065, ZACHETA_BASE)
+			if k % 3 == 1:
+				_lbox(x, 0, 0.2, 0.23, g + 15.25, g + 16.77, light)
+				_pyramid(_rect(x, 0, 0.24, 0.27), g + 16.77, g + 17.16, light)
+		_lbox(s * 7.0, 0.6, 1.6, 0.68, g - 0.5, g + 16.96, ZACHETA_WHITE)
+		_lbox(s * 7.0, 1.18, 1.7, 0.36, g + 14.1, g + 15.2, light)
+		_lbox(s * 2.2, 1.6, 0.9, 0.9, g - 0.5, g + 3.4, ZACHETA_BASE, M_STONE, light)
 		_column(s * 2.2, 1.6, 0.62, g + 3.4, g + 15.2, ZACHETA_COLUMN)
 		# a candelabrum on its pedestal before each pylon
 		_lbox(s * 7.0, 3.0, 0.7, 0.7, g - 0.5, g + 2.2, ZACHETA_BASE, M_STONE, ZACHETA_BASE)
@@ -2414,29 +2675,110 @@ func _build_zacheta(site: Dictionary) -> void:
 	# The pediment faces +v: swap the frame so _gable's u runs out of the front.
 	_a = keep_b
 	_b = -keep_a
-	_gable(2.5, -6.0, 0.0, 9.6, g + 18.8, 4.2, ZACHETA_WHITE, ZACHETA_ROOF)
-	_a = keep_a
+	_gable(2.5, -0.5, 0.0, 9.6, g + 18.8, 4.2, ZACHETA_BASE, ZACHETA_COPPER, false)
+	_a = -keep_a
 	_b = keep_b
-	# the tympanum's sculpture: a tall group in the middle, lower groups to the corners
-	for grp: Array in [[0.0, 1.3, 3.1], [-2.8, 1.2, 1.9], [2.8, 1.2, 1.9], [-5.6, 1.1, 0.9], [5.6, 1.1, 0.9]]:
-		_lbox(grp[0], 2.65, grp[1], 0.2, g + 18.8, g + 18.8 + float(grp[2]), ZACHETA_SCULPT, M_STONE, ZACHETA_SCULPT)
+	kit_face(2.2)
+	kit_letters("A R T I B V S", 0, g + 16.96, 0.84, Color("#a08a64"))
+	kit_face(0)
+	_a = keep_a
+	# Low relief, with the heads and sloping folds standing clear of the shaded stone.
+	for i in range(-5, 6):
+		var x := i * 1.23
+		var h := 3.33 - absf(x) * 0.415
+		var lean := sin(i * 1.7) * 0.23
+		var foot := _rect(x, 2.68, 0.61, 0.28)
+		var shoulder := _rect(x + lean, 2.63, 0.43, 0.22)
+		_frustum(foot, g + 18.8, shoulder, g + 18.8 + h * 0.71, ZACHETA_SCULPT, light)
+		var centre := _w(x + lean, 2.69)
+		var brow := _circle(centre, minf(0.32, h * 0.19), 7)
+		_frustum(_circle(centre, 0.14, 7), g + 18.8 + h * 0.71, brow, g + 18.8 + h * 0.9, light)
+		_frustum(brow, g + 18.8 + h * 0.9, _circle(centre, 0.11, 7), g + 18.8 + h, ZACHETA_SCULPT, light)
 	_beam(Vector3(_w(-9.8, 2.85).x, g + 18.75, _w(-9.8, 2.85).y), Vector3(_w(0.0, 2.85).x, g + 23.1, _w(0.0, 2.85).y), 0.45, light)
 	# (the right one 6 cm further out: the two meet at the apex, and coplanar faces flicker)
 	_beam(Vector3(_w(9.8, 2.91).x, g + 18.75, _w(9.8, 2.91).y), Vector3(_w(0.0, 2.91).x, g + 23.1, _w(0.0, 2.91).y), 0.45, light)
 	# steps
-	for k in 4:
-		_lbox(0.0, (4.0 - k) * 0.5, 6.0, (4.0 - k) * 0.5, g - 0.5, g + 0.45 * (k + 1), ZACHETA_BASE, M_STONE,
+	for k in 7:
+		_lbox(0.0, (4.2 - k * 0.55) * 0.5, 6.0, (4.2 - k * 0.55) * 0.5, g - 0.5, g + 0.24 * (k + 1), ZACHETA_BASE, M_STONE,
 				ZACHETA_BASE.lightened(0.04))
-	# the halls behind: a raised block and its glass roof
-	_lbox(-1.0, -22.0, 10.0, 14.0, g + 15.3, g + 19.0, ZACHETA_WHITE, M_STONE, none)
-	_mode = M_GLASS_ROOF
-	_frustum(_rect(-1.0, -22.0, 10.0, 14.0), g + 19.0, _rect(-1.0, -22.0, 0.3, 4.3), g + 23.8, ZACHETA_SKY, ZACHETA_SKY)
-	_mode = M_STONE
-	_collide(site["ring"])
-	# the steps, the columns and the candelabra stand in front of the mapped outline
-	_collide(_rect(0.0, 2.0, 7.8, 2.0))
-	for s: float in [-1.0, 1.0]:
-		_collide(_rect(s * 7.0, 3.0, 0.7, 0.7))
+
+
+## Hip planes carry inset roof windows. Interpolate their corners on the slope so that the
+## copper border keeps its depth even where a pitch runs out at a diagonal valley.
+func _zacheta_pitch(a: Vector2, b: Vector2, c: Vector2, d: Vector2, low: float, high: float, glass := true,
+		high_end := 0.0, span := Vector2(0.1, 0.9)) -> void:
+	var p := Vector3(a.x, _g + low, a.y)
+	var q := Vector3(b.x, _g + low, b.y)
+	var r := Vector3(c.x, _g + high, c.y)
+	# A ridge between eaves that converge has to fall with them, or the pitch twists and cuts its glass.
+	var s := Vector3(d.x, _g + (high_end if high_end > 0.0 else high), d.y)
+	kit_seamed_pitch(p, q, r, s, ZACHETA_COPPER, 1.32)
+	if glass:
+		var lift := Vector3.UP * 0.09
+		var left := p.lerp(r, 0.28) + lift
+		var right := q.lerp(s, 0.28) + lift
+		kit_seamed_pitch(left.lerp(right, span.x), left.lerp(right, span.y),
+				r.lerp(s, span.x) + lift, r.lerp(s, span.y) + lift, ZACHETA_SKY, 0.78)
+
+
+func _zacheta_roofs() -> void:
+	var deck := _lpoly([[-26.2, -9], [23.3, -9], [27, -46.6], [-20, -45.2], [-23.3, -43.3]])
+	_prism(deck, _g + 16.3, _g + 19.0, ZACHETA_WHITE, ZACHETA_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(deck, _g + 18.55, 0.45, ZACHETA_TRIM, 0.22)
+	_flood = false  # only the walls are floodlit: the copper and the rooflight stay dark
+	# New L-wing, with a tall strip just under the coping and plant behind the rooflight.
+	for i: int in [2, 4]:
+		var a := deck[i]
+		var b := deck[(i + 1) % deck.size()]
+		var dir := (b - a).normalized()
+		var out := _out(deck, a, b)
+		var count := 24 if i == 2 else 10
+		for j in count:
+			var mid := a + (b - a) * ((j + 0.5) / count if i == 2 else (j + 0.5) / 21.0)
+			_wall(mid - dir * 0.59 + out * 0.06, mid + dir * 0.59 + out * 0.06,
+					_g + 17.14, _g + 18.32, out, ZACHETA_GLASS)
+	_lbox(-2.6, -30.6, 10.1, 7.25, _g + 19, _g + 21, ZACHETA_ROOF)
+	kit_rooflight([_w(-12.7, -30.6), _w(7.5, -30.6)], _g + 21, 7.25, 3.45, 1.2, Color("#7f8fa0"), ZACHETA_BAR)
+	for lantern: Array in [[Vector2(12.4, -4.9), Vector2(17.6, -4.9), 19.1, 2.3, 1.75], [Vector2(15.6, -17.2), Vector2(15.6, -10.4), 20.3, 3.7, 2.7]]:
+		var ends: Array[Vector2] = [_w(lantern[0].x, lantern[0].y), _w(lantern[1].x, lantern[1].y)]
+		kit_rooflight(PackedVector2Array(ends), _g + float(lantern[2]), lantern[3], lantern[4], 2.2, ZACHETA_SKY, ZACHETA_SKY.lightened(0.12))
+	_lbox(-14.5, -30.6, 1.8, 7.2, _g + 19, _g + 21.05, ZACHETA_COPPER)
+	for v: float in [-36, -33, -30, -27]:
+		_lbox(-14.4, v, 0.56, 0.49, _g + 21.05, _g + 21.77, ZACHETA_ROOF)
+	_lbox(-18.3, -28.5, 1.8, 2.4, _g + 19, _g + 20.5, ZACHETA_IRON)
+	for v: float in [-29.9, -28.5, -27.1]:
+		_prism(_circle(_w(-18.3, v), 0.61, 8), _g + 20.5, _g + 20.8, ZACHETA_BASE, ZACHETA_GLASS, M_STONE, M_STONE)
+	for u: float in [-16, -10, -4, 2, 6]:
+		_lbox(u, -40, 0.54, 0.4, _g + 19, _g + 19.82, ZACHETA_BASE)
+	# Close the exposed gable ends down to the deck.
+	_lbox(0, -4.84, 9.35, 4.36, _g + 16.3, _g + 18.8, ZACHETA_WHITE)
+	_ktri(7.5, _g + 19, 23.3, _g + 19, 15.4, _g + 21.51, -9, ZACHETA_COPPER)
+	var saved_a := _a
+	var saved_b := _b
+	_b = -saved_b
+	_ktri(-9.35, _g + 18.8, 9.35, _g + 18.8, 0, _g + 23, 22.8, ZACHETA_COPPER)
+	_a = saved_b
+	for side: float in [-1, 1]:
+		_b = saved_a * side
+		_ktri(-9, _g + 19, -5, _g + 19.6, -5, _g + 19, 20.9, ZACHETA_COPPER)
+		_kquad(-9, -5, _g + 16.3, _g + 19, 20.9, ZACHETA_COPPER)
+		_ktri(-5, _g + 16.3, -5, _g + 19.6, -0.45, _g + 16.3, 20.9, ZACHETA_COPPER)
+	_a = saved_a
+	_b = saved_b
+	# Long hall alongside the church. Its far end is a hip, its near end meets the cross roof.
+	_zacheta_pitch(Vector2(26.9, -46.5), Vector2(23.3, -9), Vector2(16.8, -37.8), Vector2(15.4, -9), 19, 21.95, true, 21.51, Vector2(0.06, 0.66))
+	_zacheta_pitch(Vector2(7.5, -45.95), Vector2(7.5, -9), Vector2(16.8, -37.8), Vector2(15.4, -9), 19, 21.95, true, 21.51, Vector2(0.06, 0.66))
+	_zacheta_pitch(Vector2(7.5, -45.95), Vector2(26.9, -46.5), Vector2(16.8, -37.8), Vector2(16.8, -37.8), 19, 21.95, false)
+	_zacheta_pitch(Vector2(-25, -22.8), Vector2(-26, -9), Vector2(-17, -16), Vector2(-17, -16), 19, 21.6, false)
+	_zacheta_pitch(Vector2(-25, -22.8), Vector2(-6, -22.8), Vector2(-17, -16), Vector2(-6, -16), 19, 21.6, false)
+	_zacheta_pitch(Vector2(-26, -9), Vector2(-6, -9), Vector2(-17, -16), Vector2(-6, -16), 19, 21.6)
+	for s: float in [-1, 1]:
+		_zacheta_pitch(Vector2(s * 9.35, -0.5), Vector2(s * 9.35, -22.8), Vector2(0, -0.5), Vector2(0, -22.8), 18.8, 23)
+		_zacheta_pitch(Vector2(s * 9.35, -0.45), Vector2(s * 20.9, -0.45), Vector2(s * 9.35, -5), Vector2(s * 20.9, -5), 16.3, 19.6)
+		_zacheta_pitch(Vector2(s * 9.35, -9), Vector2(s * 20.9, -9), Vector2(s * 9.35, -5), Vector2(s * 20.9, -5), 19, 19.6, false)
+		for v: float in [-12, -20]:
+			_lbox(s * 21.35, v, 0.4, 0.42, _g + 19, _g + 21.4, ZACHETA_BASE)
+	_flood = true
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------
