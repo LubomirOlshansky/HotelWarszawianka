@@ -34,6 +34,10 @@ func _init() -> void:
 		var got := str(Lights.for_date(int(d[0]), int(d[1]), int(d[2])).get("id", ""))
 		if got != str(want[d]):
 			bad.append("%d-%02d-%02d: %s, want %s" % [d[0], d[1], d[2], got if got != "" else "gold", want[d] if want[d] != "" else "gold"])
+	# While the calendar is off (F, 2026-12-27) the game shows gold on every one of those dates.
+	for d: Array in want:
+		if not Lights.CALENDAR_ON and not Lights.tonight(int(d[0]), int(d[1]), int(d[2])).is_empty():
+			bad.append("%d-%02d-%02d: the calendar is off, but the Palace is not gold" % d)
 	var late: Array = Lights.night_of({"year": 2026, "month": 11, "day": 12, "hour": 2, "minute": 30, "second": 0})
 	if late != [2026, 11, 11]:
 		bad.append("02:30 on 12 November belongs to %s, want 2026-11-11" % [late])

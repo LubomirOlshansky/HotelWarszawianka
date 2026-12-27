@@ -6136,8 +6136,8 @@ func _set_palace_lights(local: Dictionary) -> void:
 	if key == _palace_night:
 		return
 	_palace_night = key
-	var e := PalaceLights.for_date(int(night[0]), int(night[1]), int(night[2]))
-	if event_day != null and event_day.palace_lit:
+	var e := PalaceLights.tonight(int(night[0]), int(night[1]), int(night[2]))
+	if PalaceLights.CALENDAR_ON and event_day != null and event_day.palace_lit:
 		e = PalaceLights.by_id("independence")
 	if flags.palace_lights_id != "":
 		e = PalaceLights.by_id(flags.palace_lights_id)
