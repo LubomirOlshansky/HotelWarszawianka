@@ -95,6 +95,10 @@ func _build_bulwar_kopernik(_site: Dictionary) -> void:
 		match key:
 			"crest", "head":
 				_cap_piece(r, BK_HIGH + 0.03, BK_FLOOR, LAMPLIT)
+				# Inland the ground lies up to a metre under the slab: solid to the floor and no higher.
+				for i in range(5 if key == "crest" else 2, r.size()):
+					var edge := _bkop_pt(r[(i + 1) % r.size()], BK_HIGH + 0.03)
+					_bkop_stop(_bkop_pt(r[i], BK_HIGH + 0.03), edge, BK_TOP - 0.3)
 			"top", "apron":
 				_cap_piece(r, BK_TOP + 0.04, BK_FLOOR, LAMPLIT)
 			"quay":
@@ -234,9 +238,25 @@ func _bkop_museum(crest: PackedVector2Array, ramp: PackedVector2Array, head: Pac
 	_bkop_rail(_bkop_pt(head[0], BK_HIGH + 0.03), _bkop_pt(head[1], BK_HIGH + 0.03))
 	_bkop_stop(_bkop_pt(p, -15.6), _bkop_pt(q, BK_HIGH + 1), BK_TOP - 0.3)
 	_bkop_stop(_bkop_pt(head[0], BK_HIGH + 1), _bkop_pt(head[1], BK_HIGH + 1), BK_TOP - 0.3)
+	var foot_end := head[1] - inland * 4.6
+	_bkop_close(p, q, foot_p, foot_q, _bkop_foot(foot_p), _bkop_foot(foot_q))
+	_bkop_close(head[0], head[1], foot_q, foot_end, _bkop_foot(foot_q), _bkop_foot(foot_end))
 	# The setts go on to the flight. A plain wall here let the ground's slope show before it.
-	_bkop_setts(_bkop_pt(foot_q, _bkop_foot(foot_q)), _bkop_pt(head[1] - inland * 4.6, _bkop_foot(head[1] - inland * 4.6)),
+	_bkop_setts(_bkop_pt(foot_q, _bkop_foot(foot_q)), _bkop_pt(foot_end, _bkop_foot(foot_end)),
 			_bkop_pt(head[1], BK_HIGH + 0.05), _bkop_pt(head[0], BK_HIGH + 0.05), 5)
+
+
+## A bank's crest has its railing's stop. This closes its foot and its ends, or a car drives in under the stones.
+func _bkop_close(p: Vector2, q: Vector2, foot_p: Vector2, foot_q: Vector2, low_p: float, low_q: float) -> void:
+	_bkop_stop(_bkop_pt(foot_p, low_p + 0.9), _bkop_pt(foot_q, low_q + 0.9), BK_TOP - 0.3)
+	_bkop_stop(_bkop_pt(foot_p, low_p + 0.9), _bkop_pt(p, BK_HIGH + 1), BK_TOP - 0.3)
+	_bkop_stop(_bkop_pt(foot_q, low_q + 0.9), _bkop_pt(q, BK_HIGH + 1), BK_TOP - 0.3)
+	# And rows inside, closer than a car is wide: the map's lane runs along the foot.
+	var rows := ceili(maxf(p.distance_to(foot_p), q.distance_to(foot_q)) / 1.6)
+	for i in range(1, rows):
+		var t := float(i) / rows
+		_bkop_stop(_bkop_pt(foot_p.lerp(p, t), lerpf(low_p, BK_HIGH, t) + 0.9),
+				_bkop_pt(foot_q.lerp(q, t), lerpf(low_q, BK_HIGH, t) + 0.9), BK_TOP - 0.3)
 
 
 ## The lane's own level at the foot of a bank. The blurred grid climbs towards the terrace, so
@@ -248,6 +268,9 @@ func _bkop_foot(p: Vector2) -> float:
 ## Rounded warm stones in dark mortar, the same courses as bulwar_stone's banks so that the two
 ## meet without a seam. `climbs`: the foot follows the ramp instead of the lane.
 func _bkop_stones(p: Vector2, q: Vector2, foot_p: Vector2, foot_q: Vector2, climbs: bool) -> void:
+	var low_p := -16.6 if climbs else _bkop_foot(foot_p)
+	var low_q := BK_HIGH - 0.05 if climbs else _bkop_foot(foot_q)
+	_bkop_close(p, q, foot_p, foot_q, low_p, low_q)
 	var count := maxi(1, roundi(p.distance_to(q) / 1.6))
 	for j in count:
 		var t := float(j) / count
@@ -285,6 +308,7 @@ func _bkop_shrubs(p: Vector2, q: Vector2, lot: int) -> void:
 		var c := p.lerp(q, (i + 0.5) / n)
 		var h := 0.62 + 0.34 * _hash01(i, lot)
 		_frustum(_circle(c, 1.02, 7), BK_HIGH, _circle(c, 0.62, 7), BK_HIGH + h, BK_LEAF[(i + lot) % 3])
+		_collide_span(_circle(c, 0.8, 5), BK_HIGH - 2.0, BK_HIGH + h)
 
 
 ## The two moored hulls lie clear of the quay in the bank's own frame.

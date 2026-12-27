@@ -3840,8 +3840,8 @@ const SUNKEN := [
 		"ring": [Vector2(-356.50, -1656.68), Vector2(-351.94, -1646.62), Vector2(-332.96, -1619.49), Vector2(-307.36, -1583.05),
 			Vector2(-294.65, -1565.71), Vector2(-284.00, -1551.67), Vector2(-258.03, -1520.17), Vector2(-247.22, -1509.34),
 			Vector2(-233.27, -1496.26), Vector2(-229.31, -1491.73), Vector2(-222.30, -1484.20), Vector2(-215.95, -1477.53),
-			Vector2(-199.59, -1459.27), Vector2(-154.70, -1407.80), Vector2(-172.23, -1390.88), Vector2(-252.21, -1476.57),
-			Vector2(-247.17, -1481.44), Vector2(-276.35, -1511.65), Vector2(-277.79, -1510.26), Vector2(-297.89, -1533.94),
+			Vector2(-199.59, -1459.27), Vector2(-154.70, -1407.80), Vector2(-172.23, -1390.88), Vector2(-175.12, -1395.32), Vector2(-224.92, -1447.31), Vector2(-248.70, -1486.91),
+			Vector2(-250.65, -1485.03), Vector2(-276.35, -1511.65), Vector2(-277.79, -1510.26), Vector2(-297.89, -1533.94),
 			Vector2(-305.40, -1548.93), Vector2(-309.26, -1559.11), Vector2(-324.18, -1579.45), Vector2(-339.30, -1588.48),
 			Vector2(-366.68, -1628.49), Vector2(-369.52, -1644.10)]},
 	{"key": "stone_a_garden", "site": "bulwar_stone_a", "style": "seats", "sub": 5, "hb": -17.05, "raise": true, "cut": true, "ha": -14.3, "rows": 5, "ride": true,
@@ -3849,17 +3849,19 @@ const SUNKEN := [
 		"ring": [Vector2(-276.35, -1511.65), Vector2(-262.11, -1496.90), Vector2(-264.16, -1488.94), Vector2(-281.38, -1506.78)]},
 	{"key": "stone_a_garden_e", "site": "bulwar_stone_a", "style": "seats", "sub": 5, "hb": -17.05, "raise": true, "cut": true, "ha": -14.3, "rows": 5, "ride": true,
 		"a": Vector2(-257.07, -1481.61), "b": Vector2(-252.04, -1486.47),
-		"ring": [Vector2(-258.63, -1493.30), Vector2(-247.17, -1481.44), Vector2(-252.21, -1476.57), Vector2(-260.68, -1485.35)]},
+		"ring": [Vector2(-258.63, -1493.30), Vector2(-250.65, -1485.03), Vector2(-255.68, -1480.17), Vector2(-260.68, -1485.35)]},
 	{"key": "stone_a_474", "site": "bulwar_stone_a", "style": "stair", "sub": 5, "hb": -17.05, "raise": true, "ha": -14.3, "rows": 16, "ride": true,
 		"a": Vector2(-264.02, -1488.80), "b": Vector2(-258.98, -1493.66),
 		"ring": [Vector2(-258.63, -1493.30), Vector2(-260.68, -1485.35), Vector2(-264.16, -1488.94), Vector2(-262.11, -1496.90)]},
 	{"key": "stone_a_bridge", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
 		"a": Vector2(-366.68, -1628.49), "b": Vector2(-366.68, -1628.49),
 		"ring": [Vector2(-366.68, -1628.49), Vector2(-339.30, -1588.48), Vector2(-341.53, -1586.33), Vector2(-368.98, -1626.27)]},
+	# The one-way lane down from the embankment runs on at street level: the crest reaches out under it.
 	{"key": "stone_a_crest", "site": "bulwar_stone_a", "style": "floor", "sub": 5, "hb": -14.3, "raise": true,
 		"a": Vector2(-305.40, -1548.93), "b": Vector2(-305.40, -1548.93),
 		"ring": [Vector2(-305.40, -1548.93), Vector2(-297.89, -1533.94), Vector2(-277.79, -1510.26), Vector2(-281.38, -1506.78),
-			Vector2(-252.21, -1476.57), Vector2(-172.23, -1390.88), Vector2(-175.10, -1388.10), Vector2(-255.08, -1473.79),
+			Vector2(-255.70, -1480.15), Vector2(-248.70, -1486.91), Vector2(-224.92, -1447.31), Vector2(-175.12, -1395.32), Vector2(-172.23, -1390.88), Vector2(-175.10, -1388.10),
+			Vector2(-255.08, -1473.79),
 			Vector2(-284.26, -1504.00), Vector2(-303.64, -1528.39), Vector2(-313.75, -1540.87)]},
 	# The second plaza. Two flights flank the recessed landing. Beyond it 687 leads down to the
 	# narrow quay under the pavilions. The landward ramp climbs behind the cycle path.
@@ -4211,8 +4213,8 @@ const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 ## by Prosta, where the street is lower too. Nodes a street stands on must keep the street's own level.
 const GRID_HOLD_RINGS: Array = [
 	# Stone boulevard street lip (the lower paths are cut back down inside their own rings).
-	[[Vector2(-299.32, -1532.56), Vector2(-250.05, -1478.66), Vector2(-170.21, -1393.11), Vector2(-61.88, -1278.07),
-			Vector2(-68.36, -1271.82), Vector2(-177.40, -1386.16), Vector2(-257.96, -1471.02), Vector2(-305.08, -1527.00)], -14.3, -14.1],
+	[[Vector2(-299.32, -1532.56), Vector2(-257.00, -1485.85), Vector2(-249.08, -1493.49), Vector2(-236.58, -1480.54), Vector2(-218.09, -1445.57), Vector2(-170.21, -1393.11), Vector2(-61.88, -1278.07),
+			Vector2(-66.20, -1273.90), Vector2(-123.50, -1333.95), Vector2(-124.79, -1341.05), Vector2(-155.00, -1373.04), Vector2(-162.04, -1374.58), Vector2(-175.24, -1388.25), Vector2(-257.96, -1471.02), Vector2(-305.08, -1527.00)], -14.3, -14.22],
 	# Keep the grass verge beside Solec's upper walk where the ten-metre grid blurs the bank.
 	[[Vector2(788.5005, -442.0294), Vector2(905.2934, -278.3642), Vector2(925.5904, -248.6320), Vector2(949.0761, -211.4011),
 		Vector2(968.2051, -177.1419), Vector2(957.5939, -169.9841), Vector2(938.4649, -204.2434), Vector2(914.9792, -241.4743),

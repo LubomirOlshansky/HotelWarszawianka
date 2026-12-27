@@ -3849,6 +3849,8 @@ func _bulwar_paw_ramp(house: Vector2, hv: float, base: float, end: float) -> voi
 	_bulwar_ramp_edge(c, d, g, _b)
 	_bulwar_ramp_edge(b, c, g, -_a * end)
 	_bulwar_paw_rail(_w(u0, v0 + 0.075), _w(u1, v0 + 0.075), y0, y1)
+	# The ramp and its landing are one low block to a car.
+	_collide_low(_rect((mid + end * 1.55 + u1) * 0.5, (v0 + v1) * 0.5, absf(mid + end * 1.55 - u1) * 0.5, (v1 - v0) * 0.5), BULWAR_PLINTH_H)
 	_bulwar_paw_rail(_w(mid - 1.55, v0 + 0.075), _w(mid + 1.55, v0 + 0.075), y0, y0)
 
 
@@ -3912,10 +3914,12 @@ func _bulwar_paw_patio(hu: float, hv: float, depth: float, canvas: Color, index:
 		var at := u + end * lerpf(-half + 1.7, half - 1.6, float(k) / (tables - 1))
 		if k == tables - 1:
 			_barge_bar(at, v - 0.12, 0.95, 0.38, deck, BULWAR_TIMBER)
+			_collide_low(_rect(at, v - 0.12, 0.95, 0.38), 1.2)
 		else:
 			_barge_umbrella(at, v + 0.08 * (k % 2), deck, 1.7, canvas)
 	for side: float in [-1.0, 1.0]:
 		_bulwar_planter(u + side * (half - 0.63), v + depth * 0.32, deck, 0.52)
+		_collide_low(_rect(u + side * (half - 0.63), v + depth * 0.32, 0.52, 0.28), 0.75)
 	var run := minf(half - 0.45, 5.0)
 	var wire_v := v - depth * 0.5 + 0.29
 	var head := deck + 2.55
@@ -4027,6 +4031,8 @@ func _build_bulwar_bars(site: Dictionary) -> void:
 		var deck_hu := maxf(1.18, hu - 0.10)
 		var v := front * (hv + 0.48 + depth * 0.5)
 		var deck := _bulwar_patio_deck(0.0, v, deck_hu, depth * 0.5)
+		var terrace := _rect(0.0, v, deck_hu, depth * 0.5)
+		_collide_span(terrace, _ground_under(terrace) - 1.0, deck + 0.7)
 		var umbrellas := 2 if hu > 3.5 else 1
 		for k in umbrellas:
 			var u := 0.0 if umbrellas == 1 else deck_hu * 0.53 * (2.0 * k - 1.0)
@@ -4120,6 +4126,9 @@ func _build_bulwar_decks(site: Dictionary) -> void:
 		for c in n:
 			var u := -BULWAR_DECK_HU + 1.2 + c * 1.5
 			_bulwar_lezak(u, 0.05, y, BULWAR_CANVAS[(k + c) % BULWAR_CANVAS.size()])
+		# The row stops a car: a drawn chair is not driven through.
+		var row := 0.75 * (n - 1)
+		_collide_low(_rect(-BULWAR_DECK_HU + 1.2 + row, 0.05, row + 0.4, 0.7), BULWAR_DECK_H + 0.9)
 		if k % 2 == 0:
 			_barge_umbrella(BULWAR_DECK_HU - 1.6, 0.0, y, 1.2, BULWAR_CANVAS[(k + 3) % BULWAR_CANVAS.size()])
 		k += 1
@@ -4192,6 +4201,7 @@ func _build_bulwary_pool(_site: Dictionary) -> void:
 ## (0 is local +u), the arc rising over its first half and falling.
 func _bulwary_fish(u: float, v: float, flen: float, yaw: float, col: Color, g: float) -> void:
 	_lbox(u, v, 0.45, 0.45, g - 0.2, g + 0.55, BULWARY_STONE, M_STONE, BULWARY_STONE.lightened(0.1))
+	_collide_low(_rect(u, v, 0.45, 0.45), 1.2)
 	var dir := _a * cos(yaw) + _b * sin(yaw)
 	var pt := func(t: float) -> Vector3:
 		var w := _w(u, v) + dir * (t - 0.5) * flen

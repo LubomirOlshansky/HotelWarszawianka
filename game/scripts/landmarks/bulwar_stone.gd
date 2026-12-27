@@ -143,7 +143,7 @@ func _stone_slab(key: String, r: PackedVector2Array) -> void:
 		"b_field":
 			first = 3
 		"a_crest":
-			first = 5
+			first = 8
 		"b_crest":
 			first = 4
 		"b_head":
@@ -151,6 +151,8 @@ func _stone_slab(key: String, r: PackedVector2Array) -> void:
 	if first >= 0:
 		for i in range(first, r.size() - 1 if key == "b_head" else r.size()):
 			_st_face(r[i], r[(i + 1) % r.size()], ST_TOP - 0.25, level + 0.03, level + 0.03, ST_FACE)
+			# Solid up to the floor and no higher, so a car on the floor itself rolls over it.
+			_st_stop(r[i], r[(i + 1) % r.size()], ST_TOP - 0.25, level + 0.03, level + 0.03)
 
 
 ## The index ranges follow the upstream front edges of each SUNKEN ring. Omit rails
@@ -160,7 +162,9 @@ func _st_edge(r: PackedVector2Array, first: int, end: int, level: float) -> void
 		var p := r[i]
 		var q := r[(i + 1) % r.size()]
 		_st_face(p, q, ST_BED, level + 0.04, level + 0.04, ST_FACE)
-		_st_stop(p, q, ST_BED, level + 1.1, level + 1.1)
+		# The rail leans half a metre inland, so the stop stands at its feet and not on the wall's face.
+		var feet := Vector2(p.y - q.y, q.x - p.x).normalized() * 0.2
+		_st_stop(p + feet, q + feet, ST_BED, level + 1.1, level + 1.1)
 		_st_rail(p, q, level, level, StoneRail.WATER)
 
 
@@ -183,7 +187,13 @@ func _stone_west(r: Dictionary) -> void:
 	_st_bank(_w(15, 22), _w(31, 27), 4.2)
 	_st_bank(_w(31, 27), _w(62, 29), 4.2)
 	_st_face(_w(62, 29), _w(62, 34), ST_TOP, ST_STREET + 0.03, ST_STREET + 0.03, ST_FACE)
-	_st_bank(_w(104, 34), _w(221.2, 36), 4.2)
+	# The lane from the embankment ends here at street level, over a wall.
+	_st_face(_w(99, 34), _w(99, 24.3), ST_TOP, ST_STREET + 0.03, ST_STREET + 0.03, ST_FACE)
+	_st_rail(_w(99, 34), _w(99, 24.3), ST_STREET, ST_STREET, StoneRail.GLASS)
+	_st_stop(_w(99, 34), _w(99, 24.3), ST_TOP - 0.3, ST_STREET + 1.1, ST_STREET + 1.1)
+	_st_slabs(_w(99, 24.3), _w(144, 34.7))
+	_st_bank(_w(144, 34.7), _w(216, 35), 4.2)
+	_st_bank(_w(216, 35), _w(221.2, 36), 4.2)
 
 
 func _stone_east(r: Dictionary) -> void:
@@ -392,14 +402,36 @@ func _st_bank(p: Vector2, q: Vector2, width: float) -> void:
 			var col := ST_COBBLE.lightened(shade) if (i + 2 * j) % 3 else ST_COBBLE.darkened(shade)
 			_st_strip(a, b, b + dy, a + dy, lerpf(foot, h, t), lerpf(foot, h, f), col)
 	_st_rail(p, q, ST_STREET, ST_STREET, StoneRail.CAST)
+	_st_close(p, q, width)
+
+
+## A slope is stopped along its crest and its foot and at both ends: without the ends a car rolled in
+## between the two and drove on inside the stones.
+func _st_close(p: Vector2, q: Vector2, width: float) -> void:
+	var foot := _b * width
 	_st_stop(p, q, ST_TOP - 0.3, ST_STREET + 1.1, ST_STREET + 1.1)
-	_st_stop(p - _b * width, q - _b * width, ST_TOP - 0.3, ST_TOP + 0.9, ST_TOP + 0.9)
+	_st_stop(p - foot, q - foot, ST_TOP - 0.3, ST_TOP + 0.9, ST_TOP + 0.9)
+	for end: Vector2 in [p, q]:
+		_st_stop(end - foot, end, ST_TOP - 0.3, ST_TOP + 0.9, ST_STREET + 1.1)
+	_st_fill(p, q, width, ST_TOP, ST_STREET)
+
+
+## Rows of stops inside a slope, closer than a car is wide: the map's lane runs along the foot of some
+## banks, and a car that starts there must not stand in the stones.
+func _st_fill(p: Vector2, q: Vector2, width: float, low: float, high: float) -> void:
+	var rows := ceili(width / 1.6)
+	for i in range(1, rows):
+		var t := float(i) / rows
+		var y := lerpf(low, high, t) + 0.9
+		_st_stop(p - _b * (width * (1.0 - t)), q - _b * (width * (1.0 - t)), ST_TOP - 0.3, y, y)
 
 
 ## The top of the wall at ST_WALL: slabs from its face back to the street's own slab, which starts at 38.0.
 func _st_sill(from: float, to: float) -> void:
 	var y := ST_STREET + 0.045
 	_st_strip(_w(from, ST_WALL), _w(to, ST_WALL), _w(to, 37.98), _w(from, 37.98), y, y, ST_SLAB)
+	# The ground behind lies up to a metre lower than the slab: from there the wall is solid too.
+	_st_stop(_w(from, 38.3), _w(to, 38.3), ST_TOP - 0.3, y, y)
 
 
 ## An ivy slope from the crest `p`-`q` down to the promenade, `width` deep: four rows of lumps that
@@ -424,8 +456,7 @@ func _st_ivy(p: Vector2, q: Vector2, width: float) -> void:
 				var normal := (b - a).cross(c - a).normalized()
 				_tri(a, b, c, normal if normal.y > 0.0 else -normal, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 	_st_rail(p, q, ST_STREET, ST_STREET, StoneRail.CAST)
-	_st_stop(p, q, ST_TOP - 0.3, ST_STREET + 1.1, ST_STREET + 1.1)
-	_st_stop(p - _b * width, q - _b * width, ST_TOP - 0.3, ST_TOP + 0.9, ST_TOP + 0.9)
+	_st_close(p, q, width)
 
 
 ## Three courses of pale ashlar beside the sloping foot ramp.
@@ -515,3 +546,6 @@ func _st_field(r: PackedVector2Array, runs: int, level := ST_STREET) -> void:
 			_st_rail(p, q, level, level, StoneRail.CAST)
 		_st_stop(p, q, ST_TOP - 0.3, level + 1, level + 1)
 		_st_stop(p - _b * 3.8, q - _b * 3.8, ST_TOP - 0.3, level, level)
+		for end: Vector2 in [p, q]:
+			_st_stop(end - _b * 3.8, end, ST_TOP - 0.3, level, level + 1)
+		_st_fill(p, q, 3.8, ST_TOP, level)
