@@ -28,6 +28,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Settings := preload("res://scripts/settings.gd")
+const RallyScene := preload("res://scripts/rally_scene.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
@@ -464,6 +465,14 @@ func _parked_once(a: Node, id: String) -> void:
 			"R5 %s: the parked cars' shadows do not follow the graphics level" % id)
 	a._scene.seen_from(false)
 	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
+	for m: float in [a._scene.stage.line_at, a._scene.stage.finish_at]:  # an arch and its word go together
+		var at: Vector2 = a._scene.stage.point(m)
+		var top: float = a._scene.stage.ys[a._scene.stage._i(m)] + RallyScene.ARCH_CLEAR - 1.0
+		for n: MeshInstance3D in a._scene._fine:
+			var loose := 0
+			for v: Vector3 in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				loose += int(v.y > top and Vector2(v.x, v.z).distance_to(at) < a._scene.stage.half_at(m) + 1.0)
+			_expect(loose == 0, "R5 %s: the arch at %.0f m stands without its word far off" % [id, m])
 	a._scene.unpark()
 	for bay: Transform3D in had:
 		a._scene.park(bay)
