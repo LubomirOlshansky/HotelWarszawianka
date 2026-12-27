@@ -1,4 +1,4 @@
-"""Cut a boar episode: python3 -I cut.py FRAMES_DIR OUT.mp4 [places|krakA|krakB|krakDay|oldDay|nowords]. Shots, their beats, sounds and words are below (120 BPM, a beat = 15 pictures)."""
+"""Cut a boar episode: python3 -I cut.py FRAMES_DIR OUT.mp4 [places|krakA|krakB|krakDay|oldDay|oldDay3|nowords]. Shots, their beats, sounds and words are below (120 BPM, a beat = 15 pictures)."""
 import subprocess, sys, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -33,18 +33,34 @@ if "oldDay" in sys.argv:  # the Old Town by day, no bus: here and there, then th
     FROM = {"f05": 8}
     WORDS = [("Warsaw locals", "part 3: the Old Town", 0, 4), ("Nobody rented skates.", "", at("d15") + .5, at("d16") + 2)]
     FX = [("oink1", 1.0, 2.0, 0.0, -7, 0), ("oink3", 2.9, 4.2, at("f03"), -8, 0), ("oink2", 2.9, 4.4, at("f08") + .2, -8, .3), ("ice1", 2.6, 5.0, at("d15") + .4, -5, 0), ("oink0", 4.4, 6.0, at("d16") + .3, -5, 0)]
+FLASH = []  # beats where the photo is taken: a flash and a click
+if "oldDay3" in sys.argv:  # the family photo that the smallest one spoils, everywhere; the rink only at the end
+    CUT = [("n01", 3), ("f02", 2), ("n02", 3), ("f05", 1), ("n03", 2), ("n05", 3), ("f07", 1), ("n08", 8)]
+    at = lambda n: sum(b for q, b in CUT[:[q for q, _ in CUT].index(n)])
+    FROM = {"f05": 8, "f02": 4, "n05": 4, "f07": 10}
+    WORDS = [("Warsaw locals", "part 3: the Old Town", 0, 2), ("Family photo, take 4.", "", at("n02"), at("f05")), ("Take 9.", "", at("n03"), at("n05")), ("Take 17.", "", at("n05"), at("f07")),
+        ("Take 41.", "low", at("n08") + 1.2, at("n08") + 6), ("Good enough.", "", at("n08") + 6.6, at("n08") + 8)]
+    FLASH = [at("f02"), at("f05"), at("n05"), at("f07"), at("n08") + 6.6]
+    FX = [("oink1", 1.0, 2.0, 1.4, -6, 0), ("oink3", 2.9, 4.2, at("n02") + 1.6, -8, -.2), ("oink2", 2.9, 4.4, at("n05") + 1.2, -8, .3), ("ice1", 2.6, 5.0, at("n08") + .9, -7, 0), ("oink3", 2.9, 4.2, at("n08") + 3, -8, -.2), ("oink0", 4.4, 6.0, at("n08") + 5.8, -5, 0)]
 if "nowords" in sys.argv: WORDS = []
 beats = sum(b for _, b in CUT); n = beats * 15; W, H = Image.open(f"{SRC}/{CUT[0][0]}_0000.png").size
 def read(f): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", SND + f + ".mp3", "-ar", str(SR), "-ac", "2", "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2)
-x = read("music1")[:n * SR // 30].copy() * .62; x[-300:] *= np.linspace(1, 0, 300)[:, None]
+off = 4 * SR if "oldDay3" in sys.argv else 0  # the sister reel starts on the first bar
+x = read("music1")[off:off + n * SR // 30].copy() * .62; x[-300:] *= np.linspace(1, 0, 300)[:, None]
 for f, a, b, at, db, pan in FX:
     s = read(f)[int(a * SR):int(b * SR)].copy(); k = 1500; s[:k // 5] *= np.linspace(0, 1, k // 5)[:, None]; s[-k:] *= np.linspace(1, 0, k)[:, None]
     s *= 10 ** (db / 20) / max(1e-4, np.abs(s).max()) * np.array([1 - max(pan, 0), 1 + min(pan, 0)]); i = int(at * SR / 2); m = min(len(s), len(x) - i)
     x[i:i + m] = x[i:i + m] * (1 - .35 * np.minimum(1, np.abs(s[:m]).max(1, keepdims=True) * 4)) + s[:m]
+rng = np.random.default_rng(3)
+for b in FLASH:  # a camera's shutter: two short clacks
+    for lag, amp in ((0, .5), (.07, .38)):
+        i = int((b / 2 - .1 + lag) * SR); m = min(1900, len(x) - i); q = np.arange(m) / SR
+        x[i:i + m] += (amp * (rng.normal(size=m) * .45 * np.exp(-q * 260) + np.sin(q * 2 * np.pi * 1900) * np.exp(-q * 190)))[:, None]
 x = np.tanh(x * 1.05) * .89; open("/tmp/bs/cut.f32", "wb").write(x.astype(np.float32).tobytes())
 def words(a, b):
+    low = b == "low"; b = "" if low else b
     im = Image.new("RGBA", (1080, 1920)); sh = Image.new("L", im.size, 0); d = ImageDraw.Draw(im); e = ImageDraw.Draw(sh)
-    top = 330 if not b else 1330  # a single line goes in the sky, clear of the boars
+    top = 1330 if b else 1420 if low else 260 if "oldDay3" in sys.argv else 330  # a single line goes in the sky, clear of the boars
     for t, y, z in ((a, top, 84 if b else 74), (b, 1428, 58)):
         f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if "places" in sys.argv else "/mnt/project-files/karowa-reel/rally/v3/PixelifySans-B.ttf", z if "places" not in sys.argv else z * .8)
         e.text((92, y + 3), t, font=f, fill=235, stroke_width=5, stroke_fill=235, features=["-liga"]); d.text((90, y), t, font=f, fill="white", features=["-liga"])
@@ -56,6 +72,9 @@ j = 0
 for name, b in CUT:
     for i in range(b * 15):
         im = Image.open(f"{SRC}/{name}_{i + FROM.get(name, 0):04d}.png").convert("RGB")
+        for b in FLASH:
+            g = {-3: .5, -2: .75, -1: .45}.get(j - round(b * 15), 0)
+            if g: im = Image.blend(im, Image.new("RGB", im.size, "white"), g)
         for l, p, q in lay:
             if p <= j < q: im.paste(l, (0, 0), l)
         ff.stdin.write(im.tobytes()); j += 1

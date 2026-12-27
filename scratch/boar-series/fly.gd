@@ -129,6 +129,27 @@ func _pose(b: Dictionary, t: float, own: float, fold: float, walk := false, stil
 		(b["wings"][q] as Node3D).rotation = Vector3(0.0, 0.0, s * lerpf(0.16 + 0.5 * sin(beat), -0.85 + 0.06 * sin(beat * 0.5), fold))
 		(b["outer"][q] as Node3D).rotation = Vector3(0.0, 0.0, s * lerpf(0.02 + 0.36 * sin(beat - 0.9), -0.35, fold))
 
+## A boar with a way of its own: "solos": [{"j": which, "size", "abs": 1, "keys": [[seconds, x, up, z, yaw, pitch, roll, fold], ...]}, ...].
+## Without "abs" the place is metres [ahead, right, up] of the lead's and the yaw counts from its heading. fold 1: wings in, legs still.
+func _keys(a: Array, t: float) -> Array:
+	var j := 0
+	while j < a.size() - 2 and t > float(a[j + 1][0]): j += 1
+	if a.size() == 1: return a[0].slice(1)
+	var p: Array = a[maxi(j - 1, 0)]
+	var b: Array = a[j]
+	var c: Array = a[j + 1]
+	var d: Array = a[mini(j + 2, a.size() - 1)]
+	var L := float(c[0]) - float(b[0])
+	var u := clampf((t - float(b[0])) / L, 0.0, 1.0)
+	var out: Array = []
+	for q in range(1, 8):
+		var m0 := (float(c[q]) - float(p[q])) / maxf(float(c[0]) - float(p[0]), 0.01) * L
+		var m1 := (float(d[q]) - float(b[q])) / maxf(float(d[0]) - float(b[0]), 0.01) * L
+		var u2 := u * u
+		var u3 := u2 * u
+		out.append((2 * u3 - 3 * u2 + 1) * float(b[q]) + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * float(c[q]) + (u3 - u2) * m1)
+	return out
+
 func _g(x: float, z: float) -> float:
 	return float(main.get("map").call("ground_height", x, z))
 
@@ -183,7 +204,7 @@ func late() -> void:
 		family = [_one(false), _one(true), _one(true), _one(true)]
 	var s: Dictionary = shots[i]
 	var secs := float(s["secs"])
-	var t := secs * float(OS.get_environment("AW_STILL")) if OS.has_environment("AW_STILL") else (k + int(s.get("from", 0))) / 30.0
+	var t := secs * float(s.get("still", OS.get_environment("AW_STILL"))) if OS.has_environment("AW_STILL") else (k + int(s.get("from", 0))) / 30.0
 	var u := t / secs
 	var size := float(s.get("size", 2.0))
 	var kids: Array = s.get("kids", [[3.2, -1.7, 0.3, 1.0, 0.0], [3.9, 1.6, -0.1, 1.0, 0.0], [5.6, -0.4, 0.5, 1.0, 0.0]])
@@ -256,8 +277,23 @@ func late() -> void:
 			if s.has("glide"): turn = turn * Basis(Vector3.UP, (2.6 if j % 2 == 0 else -3.4) * exp(-tl * 3.4))  # "glide": it comes to rest facing its way
 			else: turn = turn * Basis(Vector3.UP, (1.0 - exp(-(tl - land) * 1.3)) * TAU * (1.35 if j % 2 == 0 else -1.6)) * Basis(Vector3.RIGHT, -0.12 * fold * exp(-(tl - land)))
 		if shod and (fold > 0.0 or walk): at.y += BLADE * z * (0.62 if b["young"] else 1.0)
+		var solo: Dictionary = {}
+		for q: Dictionary in s.get("solos", []):
+			if int(q["j"]) == j: solo = q
+		if not solo.is_empty():
+			var v := _keys(solo["keys"], t)
+			z = size * float(solo.get("size", 1.0))
+			var ground := _g(s["floor"][0], s["floor"][1]) if s.has("floor") else _g(s["way"][0][0], s["way"][0][2])
+			var abs: bool = solo.get("abs", 0) == 1
+			if solo.get("own", 0) == 1: ground = _g(v[0], v[2])  # each on its own ground
+			at = Vector3(v[0], ground + v[1], v[2]) if abs else pos + flat * v[0] + right * v[1] + Vector3.UP * v[2]
+			fold = clampf(v[6], 0.0, 1.0)
+			if fold <= 0.0: at.y += 0.06 * size * -sin(TAU * (HZ * t + own) + 0.4)
+			turn = (Basis() if abs else Basis.looking_at(flat, Vector3.UP)) * Basis(Vector3.UP, deg_to_rad(v[3])) * Basis(Vector3.RIGHT, deg_to_rad(v[4])) * Basis(Vector3.BACK, deg_to_rad(v[5]))
+			if shod and fold < 0.5: (b["mm"] as MultiMesh).mesh = Boar.mesh()  # the skates come on as it touches the ice
+			if shod and fold >= 0.5: at.y += BLADE * z * (0.62 if b["young"] else 1.0)
 		n.global_transform = Transform3D(turn.scaled(Vector3.ONE * z), at)
-		_pose(b, t, own, fold, walk, s.has("sit"))
+		_pose(b, t, own, fold, walk, s.has("sit") or not solo.is_empty())
 	if s.has("queue"):  # they stand and wait: "queue": [[x, z, looks to x, looks to z, size], ...], "folk": people beside them [x, z, to x, to z, coat, trousers]
 		for j in family.size():
 			var q: Array = s["queue"][j]
@@ -327,6 +363,7 @@ func late() -> void:
 				for j in family.size():
 					var w: Vector3 = _way(s, (tt - (0.0 if j == 0 else float(j) * 0.25)) / secs)[0]
 					if w.y - y < 2.5: spots.append([Vector2(w.x, w.z), 2.6])
+				for q: Array in s.get("clear", []): spots.append([Vector2(q[0], q[1]), q[2]])
 				for q in figs.size():
 					for sp: Array in spots:
 						if (figs[q][0] as Vector2).distance_to(sp[0]) < sp[1]: away[q] = true
@@ -339,6 +376,10 @@ func late() -> void:
 	cam.far = 5000.0
 	cam.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP if absf((look - eye).normalized().y) < 0.99 else flat)
 	main.set("cam_focus", Vector3(near.x, _g(near.x, near.y), near.y))
+	if k == 0 and wait == 1 and i == 0 and OS.has_environment("AW_PROBE"):
+		for q in OS.get_environment("AW_PROBE").split(";"):
+			var v := q.split_floats(",")
+			print("fly: g ", q, " ", _g(v[0], v[1]))
 	(main.get("sun") as DirectionalLight3D).directional_shadow_max_distance = float(s.get("shadow", 420.0))
 	var map: Object = main.get("map")
 	for m: ShaderMaterial in map.get("cut_materials") + map.get("fade_materials"):
