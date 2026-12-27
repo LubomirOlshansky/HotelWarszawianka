@@ -652,8 +652,8 @@ func clear_scene(i: int) -> void:
 
 
 ## The night-buses loop (the player's horn): walkers within `r` m of `at` walking towards it turn
-## round. Returns how many did.
-func startle(at: Vector2, r: float) -> int:
+## round. Returns how many did. With `run` (m/s) all of them take to their heels, for as long as they are there.
+func startle(at: Vector2, r: float, run := 0.0) -> int:
 	var n := 0
 	for k in MAX:
 		if _alive[k] == 0:
@@ -662,6 +662,7 @@ func startle(at: Vector2, r: float) -> int:
 		if q.distance_squared_to(at) > r * r:
 			continue
 		var i := _path[k]
+		_speed[k] = maxf(_speed[k], run)
 		var ahead := _at(i, clampf(_s[k] + _dir[k], _lo[i], _hi[i]))
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
