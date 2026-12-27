@@ -322,7 +322,10 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-27 the ground of fifteen places (map batch 3, #2197), per class against main df056e8d: parked 1464 → 8770
+## (+7306, its new parked cars, about eight faces each, most of them round Marszałkowska and the stadium), hedge +20 in
+## (-2, 1), no other class moved: 42132 → 49458 (+7326), `--record --verbose` on both; both paths agree.
+const TOTAL_TYPED := 49458
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

@@ -70,18 +70,18 @@ static func floor38_flag(tier: String) -> int:
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
-	{"name": "Low", "lens_sight": 140.0, "lens_shadow": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
-	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 110.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
+	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "lens_sight": 300.0, "lens_shadow": 110.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
+	{"name": "High", "lens_sight": 300.0, "lens_shadow": 110.0, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 440.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -246,6 +246,8 @@ static func set_soft_filter(want: int) -> bool:
 ## `fallback`. Keys are QUALITY's (shadows, shadow_size, glow, rain, reflect, reflect_refine, traffic, people,
 ## small_shadows, tree_limbs, panel_holes, fine_trees, step, budget, full, msaa, aniso, lod, soft)
 ## `lens_sight` and `lens_shadow` (how far the view from behind the car sees and its shadows reach, m, eye_view.gd),
+## `lens_fine`, `lens_street`, `lens_people` and `lens_parked` (how far that view draws a race set's thin parts (fine_parts.gd), its
+## houses and stands, its spectators and its parked cars, m, closed_course_scene.gd and rally_scene.gd),
 ## plus `scale`: the image's whole screen pixels per image pixel, exact (no style, step or budget).
 static var overrides: Dictionary = {}
 
