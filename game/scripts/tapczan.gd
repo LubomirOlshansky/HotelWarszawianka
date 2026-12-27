@@ -26,8 +26,10 @@ extends "res://scripts/activity.gd"
 ##
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m.
 
-const Room := preload("res://scripts/tapczan_room.gd")
-const Sim := preload("res://scripts/pong_sim.gd")
+## The room with its beer pong, loaded as the player first goes in (`_make_room`), not with the game
+## (check_load_memory.gd).
+const ROOM := "res://scripts/tapczan_room.gd"
+const Words := preload("res://scripts/tapczan_words.gd")
 const Tipsy := preload("res://scripts/tipsy.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
@@ -45,7 +47,8 @@ const AMBER := Color("#ffb347")
 const AMBER_D := Color("#7a4a12")
 const PILL := "tapczan"
 
-var room: Room
+## The room (tapczan_room.gd), made on the first visit; null until then.
+var room: Node3D
 ## The sound (sfx.gd; from the ctx at install): the room's bed while inside, the pour, the clink and
 ## the ball (the room and the pong view get it through `room.sfx`). Null in checks.
 var sfx: Node:
@@ -92,19 +95,6 @@ func install(ctx: GameCtx) -> bool:
 
 func setup(world: Node3D) -> void:
 	super.setup(world)
-	room = Room.new()
-	room.name = "TapczanRoom"
-	room.hud = hud
-	room.wallet = wallet
-	room.log_on = log_on
-	# --nohud (shots of the room alone): the room's own panel stays hidden too.
-	room.panel_off = bool(_ctx_hide_hud)
-	room.sfx = sfx
-	room.city_drawn = _city_drawn
-	add_child(room)
-	room.left.connect(_on_left)
-	room.drank.connect(func(drinks: float) -> void: tipsy.add(drinks))
-	room.pong_over.connect(_on_pong)
 	tipsy = Tipsy.new()
 	tipsy.name = "Tipsy"
 	tipsy.hud = hud
@@ -123,10 +113,28 @@ func setup(world: Node3D) -> void:
 				"shape": MapIcons.POI_MUG, "group": "crawl"}])
 
 
+## The room, on the first visit.
+func _make_room() -> void:
+	if room != null:
+		return
+	room = load(ROOM).new()
+	room.name = "TapczanRoom"
+	room.hud = hud
+	room.wallet = wallet
+	room.log_on = log_on
+	# --nohud (shots of the room alone): the room's own panel stays hidden too.
+	room.panel_off = bool(_ctx_hide_hud)
+	room.sfx = sfx
+	room.city_drawn = _city_drawn
+	add_child(room)
+	room.left.connect(_on_left)
+	room.drank.connect(func(drinks: float) -> void: tipsy.add(drinks))
+	room.pong_over.connect(_on_pong)
+
+
 ## Test starts at the join: straight in, a self-playing game, or the tipsy minute.
 func joined(ctx: GameCtx) -> void:
 	cam = ctx.world.get_viewport().get_camera_3d() if ctx.world != null else null
-	room.cam = cam
 	if log_on:
 		var e := quest_entry()
 		var m: Variant = hud.get("markers")
@@ -136,6 +144,7 @@ func joined(ctx: GameCtx) -> void:
 	var mode := _flag.get_slice(":", 0)
 	match mode:
 		"in", "pong", "taps", "pour":
+			_make_room()
 			room.auto_play = mode == "pong"
 			if mode == "pong" and _flag.contains(":"):
 				room.auto_rival = _flag.get_slice(":", 1)
@@ -173,7 +182,7 @@ static func ring_point() -> Vector2:
 
 ## The SIDE JOBS row's entry (quest_lines.gd), for QUESTS and its SHOW ON MAP pin.
 func quest_entry() -> Dictionary:
-	var t := Room.pair("quest_title")
+	var t := Words.pair("quest_title")
 	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), ring_point(), AMBER)
 
 
@@ -204,12 +213,12 @@ func _idle_tick(dt: float) -> void:
 			set_mark(Vector3(ring.x, _ground(ring), ring.y), StartCircle.R, AMBER)
 		elif _mark != null:
 			_mark.visible = false
-	circle_tick(ring if want_mark else Vector2.INF, PILL, Room.pair("enter"), bool(opening_settled.call()))
+	circle_tick(ring if want_mark else Vector2.INF, PILL, Words.pair("enter"), bool(opening_settled.call()))
 
 
 ## The card for a car that only drives into the ring.
 func _offer_card() -> Dictionary:
-	return {"title": Room.pair("offer_title"), "body": Room.pair("offer")}
+	return {"title": Words.pair("offer_title"), "body": Words.pair("offer")}
 
 
 # --- the run: inside ---------------------------------------------------------------------------
@@ -229,6 +238,7 @@ func _begin() -> void:
 		_car_body.process_mode = Node.PROCESS_MODE_DISABLED
 	if cam == null and world_node != null and world_node.is_inside_tree():
 		cam = world_node.get_viewport().get_camera_3d()
+	_make_room()
 	room.cam = cam
 	room.enter(world_node)
 	if sfx != null:
@@ -239,13 +249,13 @@ func _begin() -> void:
 func _on_pong(result: int, stake: int, drinks: int) -> void:
 	tipsy.add(drinks)
 	var before := int(wallet.get("zl")) if wallet != null else 0
-	if result == Sim.ME and stake > 0 and wallet != null:
+	if result == room.Sim.ME and stake > 0 and wallet != null:
 		wallet.pay(stake, 5, "pong")
 		_pong_won += stake
 	# Chair race PR 3b: a game against the open-space crew is how they meet you; chair_race.gd's COTAM invite follows.
 	if room.last_rival() == "office" and wallet != null and wallet.has_method("keep_set"):
 		wallet.keep_set("tapczan_office_played", 1)
-	_log("pong paid: %s vs %s, stake %d, wallet %d -> %d" % [Sim.RESULT_NAMES[result], room.last_rival(), stake,
+	_log("pong paid: %s vs %s, stake %d, wallet %d -> %d" % [room.Sim.RESULT_NAMES[result], room.last_rival(), stake,
 			before, int(wallet.get("zl")) if wallet != null else 0])
 
 
@@ -256,7 +266,7 @@ func _on_left() -> void:
 
 
 func _ended() -> void:
-	if room.inside:
+	if room != null and room.inside:
 		room.inside = false
 	hud.visible = _hud_was
 	if sfx != null:
@@ -273,7 +283,7 @@ func _can_abort() -> bool:
 
 
 func grounded() -> Array:
-	return Room.pair("leave") if phase == Phase.RUN else []
+	return Words.pair("leave") if phase == Phase.RUN else []
 
 
 ## No arrow, no stop assist: the door's ring is a mark, not a target.

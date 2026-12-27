@@ -680,6 +680,8 @@ func _room_and_door() -> void:
 	var director := Activities.new()
 	director.add(t)
 	var ring := Tapczan.ring_point()
+	if t.quest_entry()["at"] != ring:
+		_fail("the pin leads past the ring: the chosen pub would not open by driving in")
 	var step := func(s: float) -> void:
 		for k in roundi(s / 0.05):
 			t._process(0.05)

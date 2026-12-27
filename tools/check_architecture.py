@@ -26,8 +26,10 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    landmarks/shared.gd, are listed in landmarks.gd's PARTS (it loads them one at a time and calls
    into them with `_run`), define no function another part defines, and are never preloaded by
    any script under game/scripts/ (it would be compiled with main.tscn at the start; since 2026-12-26
-   not only landmarks.gd, the bases and the parts are held to it). Neither are the side scenes of
-   OPENED_LATER. game/tools/check_load_memory.gd measures the result.
+   not only landmarks.gd, the bases and the parts are held to it). And the start reaches none of the
+   side scenes of OPENED_LATER: no chain of `preload`s and `extends` leads from main.gd or a landmark
+   part to one (since 2026-12-27 the whole chain is followed, so a scene may preload its own pieces).
+   game/tools/check_load_memory.gd measures the result.
 6. Android ids (2026-12-21, Play updates failing on the Nothing phone): the Android preset keeps the
    Play package id, and `tools/export_android.sh --apk` (debug key, for adb) builds under its own
    DEV_PACKAGE, never the Play id (a debug-signed install blocks Play's updates).
@@ -91,7 +93,12 @@ MAX_EXTENDS_DEPTH = 4
 MAX_CHAIN_LINES = 30000
 LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarmark_kit.gd"}
 # Side scenes `load()`ed when the player first opens them, so the start never compiles them.
-OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_window_ui.gd", "lounge.gd")
+OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_window_ui.gd", "lounge.gd",
+        # 2026-12-27 (TD-55): the chair race, the drift stadium, the beer pong and THE TAPCZAN's room.
+        "chair_match.gd", "chair_lobby.gd", "chair_art.gd", "chair_sim.gd",
+        "drift_venue.gd", "drift_dress.gd", "drift_paddock.gd", "drift_yard.gd", "drift_drive.gd", "drift_ui.gd",
+        "drift_picker.gd", "drift_pad.gd", "drift_tandem.gd", "drift_points.gd", "drift_body.gd", "drift_pilot.gd",
+        "tapczan_room.gd", "tapczan_ui.gd", "pong_match.gd", "pong_sim.gd")
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
@@ -381,10 +388,24 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
                         "time (part_scripts), and what two parts or the game share goes to landmarks/shared.gd (rule 5)")
-        for late in OPENED_LATER:
-            if f'"res://scripts/{late}"' in code:
-                problems.append(f"game/scripts/{rel} preloads {late}: it loads when the player first opens it, "
-                        "not with the start (rule 5, OPENED_LATER)")
+    came = {rel: "" for rel in ["main.gd", *parts] if rel in texts}  # each script the start compiles: who brought it
+    todo = list(came)
+    while todo:
+        rel = todo.pop()
+        lines = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln or ln.startswith("extends"))
+        for got in re.findall(r'\b(?:preload\s*\(\s*|extends\s+)"res://scripts/([^"]+\.gd)"', lines):
+            if got in texts and got not in came:
+                came[got] = rel
+                todo.append(got)
+    for late in OPENED_LATER:
+        if late in came:
+            chain = [late]
+            while came[chain[-1]]:
+                chain.append(came[chain[-1]])
+            problems.append(f"game/scripts/{chain[1]} preloads {late}, and the start loads it ({' -> '.join(chain[::-1])}): "
+                    "it loads when the player first opens it (rule 5, OPENED_LATER)")
+        elif late not in texts:
+            problems.append(f"OPENED_LATER names {late}, and there is no game/scripts/{late} (rule 5)")
     return problems
 
 
@@ -632,6 +653,9 @@ def selftest() -> int:
             ("eggs.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/river.gd\")\n",
                 "game/scripts/eggs.gd preloads the part landmarks/river.gd"),
             ("main.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/lounge.gd\")\n", "any:game/scripts/main.gd preloads lounge.gd"),
+            ("lang.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/chair_match.gd\")\n",
+                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it (main.gd -> "),
+            ("chair_match.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/pong_match.gd\")\n", ""),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
         ]
         for rel, change, want in cases:
