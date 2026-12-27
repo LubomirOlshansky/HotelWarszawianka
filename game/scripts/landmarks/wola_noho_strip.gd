@@ -11,6 +11,8 @@ const NS_FLOORS := 8
 const NS_FULL := 3
 ## How far an upper storey steps back on the street sides and the wings' ends.
 const NS_STEP := 1.75
+## How far the tall piers stand out from the ground floor's glass.
+const NS_PIER := 0.74
 const NS_RIM := Color("#dfdbd0")
 const NS_DECK := Color("#858789")
 const NS_PLANT := Color("#b4b8b8")
@@ -91,7 +93,17 @@ func _ns_house(house: Array) -> void:
 	_g = _ground_under(foot)
 	_mode = M_STONE
 	_prism(foot, _g - 1.0, _g + NS_BASE - 0.3, NS_DARK, Color.TRANSPARENT, M_STONE)
-	_collide(foot)
+	# The car stops at the tall piers, which stand proud of the dark ground floor. In short pieces: the
+	# ground along one side rises and falls by metres, and each piece's foot is on the ground at its ends.
+	var line := PackedVector2Array()
+	var piers_line := _ring_out(foot, NS_PIER)
+	for i in piers_line.size():
+		var from := piers_line[i]
+		var to := piers_line[(i + 1) % piers_line.size()]
+		var pieces := ceili(from.distance_to(to) / 5.0)
+		for k in pieces:
+			line.append(from.lerp(to, float(k) / pieces))
+	_collide(line)
 	pocket_rings.append(foot)
 	kit_night("flats_warm")
 	for i in foot.size():
@@ -104,7 +116,7 @@ func _ns_house(house: Array) -> void:
 			var axes: Array = []
 			for k in piers:
 				axes.append(lerpf(0.74, w - 0.74, float(k) / (piers - 1)))
-			kit_pier_slots(axes, _g, _g + NS_BASE + 2.0 * NS_FLOOR, 0.50, 0.74, NS_RIM, false)
+			kit_pier_slots(axes, _g, _g + NS_BASE + 2.0 * NS_FLOOR, 0.50, NS_PIER, NS_RIM, false)
 	for floor in NS_FLOORS:
 		var steps := maxi(0, floor - NS_FULL + 1)
 		var ring := kit_ccw(_ns_ring(house, steps))

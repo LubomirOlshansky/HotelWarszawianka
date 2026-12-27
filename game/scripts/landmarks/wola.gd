@@ -1473,7 +1473,8 @@ func _build_mpw(site: Dictionary) -> void:
 	# The light strip on W2's flat roof.
 	_prism(_mpw_rect(8.0, 11.0, 14.0, 61.0), g + 15.5, g + 15.8, Color("#b8bcbf"), Color("#b8bcbf"), M_STONE, M_STONE)
 	_mpw_tower()
-	_collide(ring)
+	# The north-east wing stands a little outside the mapped outline.
+	_collide(_largest(Geometry2D.merge_polygons(ring, _mpw_rect(red[0], red[1], red[2], red[3]))))
 	# The grounds.
 	_mpw_office_block()
 	_mpw_gatehouse()
@@ -2377,7 +2378,16 @@ func _noho_tracks() -> void:
 		[Vector2(88, 31), Vector2(74, 23), Vector2(54, 24), Vector2(40, 34),
 			Vector2(38, 54), Vector2(43, 76), Vector2(55, 92), Vector2(76, 105)],
 	]
-	for route: Array in routes:
+	for bends: Array in routes:
+		# Short pieces, so the ruts lie on the uneven ground instead of bridging its dips.
+		var route: Array = []
+		for i in bends.size() - 1:
+			var from: Vector2 = bends[i]
+			var to: Vector2 = bends[i + 1]
+			var pieces := ceili(from.distance_to(to) / 3.0)
+			for k in pieces:
+				route.append(from.lerp(to, float(k) / pieces))
+		route.append(bends[-1])
 		for side: float in [-1.18, 1.18]:
 			var last := PackedVector3Array()
 			for i in route.size():

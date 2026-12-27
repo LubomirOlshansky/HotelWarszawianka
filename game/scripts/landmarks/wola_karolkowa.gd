@@ -101,7 +101,7 @@ func _build_wk_grzybowska85(site: Dictionary) -> void:
 			var cols := kit_rhythm(0.8, width - 0.8, [1, -1.4, 1, 1, -0.8, 1, 1, 1])
 			kit_casements(cols, [deck + 0.50], 1.69, 0.57, WK_ALU, WK_GLASS, Bars.NONE, false)
 	kit_terrace_rail(ring, deck, 1.05, WK_RAIL, WK_ALU, 0.15, terrace_edges)
-	_collide(plinth)
+	_collide(ring)  # the shop bands and the overhang reach out to the house's own line
 
 
 ## Both street fronts leave genuine openings in the wall for their grouped loggia stacks.
@@ -156,7 +156,8 @@ func _wk_yard_sides(ring: PackedVector2Array, first: float, step: float, floors:
 	for row in floors:
 		sills.append(first + step * row)
 	kit_plain_sides(ring, sills, {"h": 1.6, "hw": 0.72, "pitch": 2.9, "frame": frame, "glass": WK_GLASS, "flat": 6.0,
-			"lean": true, "every": 3, "rail": Rail.GLASS, "rail_colour": WK_RAIL, "slab": WK_WHITE, "depth": 1.15}, drawn)
+			"lean": true, "every": 3, "rail": Rail.GLASS, "rail_colour": WK_RAIL, "slab": WK_WHITE, "depth": 1.15,
+			"first": 1}, drawn)  # the lowest row hangs too near the yard, which rises, for a balcony
 
 
 func _wk_85_retail(width: float, street: bool) -> void:
