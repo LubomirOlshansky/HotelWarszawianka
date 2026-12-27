@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Pure: `offers` picks them from the rows QUESTS already has (quest_book.gd `tabs`), so an activity
 ## with a QUESTS row joins by itself; its length goes into MINUTES. play_now_panel.gd draws them,
-## full_map.gd holds the panel, play_start.gd puts the car at the start. Check: check_quest_book.gd.
+## full_map.gd holds the panel, play_start.gd takes the choice. Check: check_quest_book.gd.
 ##
 ## An offer: {"id" (its QUESTS row), "slot" (SLOTS: why it was picked), "title": [pl, en], "who": [pl, en], "face" (its portrait's file, "" none), "icon" (a key
 ## of quest_book.gd ICONS), "scene" (PLACES),
@@ -62,7 +62,7 @@ const ASK_M := 1200.0
 ## The three for the rows `tabs` (quest_book.gd) with the car at `car`: [] while something runs (`busy`).
 ## The story's next chapter is always one of them and the big poster (the panel covers the map's NEXT button). The
 ## rest go by `worth`: a mission where less happens never stands before a fuller one. Among equals a kind not
-## shown yet goes first, then the nearest (START puts the car there, so the way matters least).
+## shown yet goes first, then the nearest.
 static func offers(tabs: Array, car: Vector2, busy := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if busy:
@@ -216,7 +216,7 @@ static func parts(o: Dictionary, car: Vector2) -> Array:
 
 
 ## A small card's line, "Race · 1 min": how it is played, in the short word that leaves the minutes their room. The
-## metres stay on the big one: START puts the car there, and the face on the map shows the place.
+## metres stay on the big one, and the face on the map shows the place.
 static func brief(o: Dictionary) -> Array:
 	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_short_continue")]

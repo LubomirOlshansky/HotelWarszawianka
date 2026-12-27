@@ -175,7 +175,7 @@ func _check_delivery_hud(hud: Hud) -> void:
 	jobs.pickup_status(20, true)
 	_expect(hud._status_title.text == Lang.pick("Wyląduj", "Land first"), "short airborne cue")
 	jobs.pickup_status(20, false)
-	_expect(hud._status_title.text == Lang.pick("Stań w kręgu", "Stop in the ring"), "short stand cue")
+	_expect(hud._status_title.text == Lang.pick("Wjedź w krąg", "Drive into it"), "short stand cue")
 	jobs.clear_pickup()
 	jobs.stage = Jobs.Stage.DELIVER
 	jobs._order = {"name": "Marszałkowska 136", "customer": "Krzysiek", "fair": 120.0, "ring": Vector3(100, 0, 20)}
@@ -893,7 +893,7 @@ class Toy:
 	var job_from := INF       # an extra job of the player's own
 	var job_to := INF
 	var scripted := false
-	var heli_call_at := INF
+	var roof_call_at := INF
 	var rescue_ok := true
 	var flies_at := INF       # flies the helicopter by themselves at this second
 	var flies := true         # flies when the guide says so (the heli intro)
@@ -947,7 +947,7 @@ class Toy:
 		return {"input": t >= input_at, "free": not busy, "free_for": free_for,
 				"ordered": ordered, "delivered_t": delivered_t,
 				"raced": raced, "calling": t < calling_until, "trap": trap, "rang": rang,
-				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued,
+				"rescued": rescued, "roof_call": t >= roof_call_at and not rescued,
 				"powisle": powisle, "garage": garage, "earned": earned, "garage_ready": earned, "scripted": scripted,
 				"steps": steps(), "want": want, "retry_t": 0.0, "ways": ways,
 				"jobs_since": jobs_n > jobs_at_intro}
@@ -1272,7 +1272,7 @@ func _scripted() -> void:
 	_expect(ways.get("garage") == "fired", "the replay toy (it earns) still gets the garage intro: %s" % ways.get("garage"))
 	var heli := Toy.new()
 	heli.input_at = 1.0
-	heli.heli_call_at = 100.0
+	heli.roof_call_at = 100.0
 	var h: Dictionary = _play(heli, 200.0)[0]
 	_expect(absf(_at(h, "heli") - 100.0) < 0.3, "a helicopter-only call brings the helicopter's toast at once: %.1f" % _at(h, "heli"))
 	_summary.append("replay toy OK")

@@ -540,7 +540,7 @@ static func engaged(f: Dictionary) -> bool:
 
 ## The beats the director fires now, at second `now`, from the facts `f` (met's, plus: free,
 ## free_for (seconds free without a break), delivered_t (-1: no delivery yet), calling (a rival is
-## rolling up), rescued, earned, heli_call (a helicopter-only call is up), want (the intros the
+## rolling up), rescued, earned, roof_call (a helicopter-only call is up), want (the intros the
 ## choice card's pick asks for first), retry_t (no intro before this second), ways (beat -> "fired"
 ## or "met", as `how`), scripted) and the beats already triggered (`done`: beat -> second). "done"
 ## too, when the guide is over.
@@ -564,7 +564,7 @@ static func decide(now: float, f: Dictionary, done: Dictionary) -> Array[String]
 			and ((delivered >= 0.0 and now >= delivered + CHOICE_AFTER) or now >= CHOICE_LATEST):
 		out.append("choice")
 	# The helicopter's toast never waits once a rescue is done or a call needs it.
-	if not is_done.call("heli") and (f.get("rescued", false) or f.get("heli_call", false)):
+	if not is_done.call("heli") and (f.get("rescued", false) or f.get("roof_call", false)):
 		out.append("heli")
 	if is_done.call("choice"):
 		var nxt := next_intro(now, f, done)
@@ -1953,7 +1953,7 @@ func facts() -> Dictionary:
 		"trap": police != null and police.first_armed(),
 		"rang": missions != null and not missions.idle(),
 		"rescued": wallet != null and int(wallet.jobs.get("rescue", 0)) > 0,
-		"heli_call": missions != null and missions.has_method("call_needs_heli") and missions.call_needs_heli(),
+		"roof_call": missions != null and missions.has_method("call_needs_heli") and missions.call_needs_heli(),
 		"powisle": districts != null and districts.is_discovered("powisle"),
 		"garage": garage != null and garage.is_shown(),
 		"earned": wallet != null and (wallet.jobs_done() > 0 or int(wallet.zl) > 0),

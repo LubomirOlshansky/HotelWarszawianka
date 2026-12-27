@@ -75,6 +75,7 @@ var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
 var _road_taken: Callable
+var _drop_pin: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
 ## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
@@ -121,11 +122,12 @@ var _last: Activity = null
 var _holds := {}
 
 
-## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup).
-func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable()) -> void:
+## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup). `drop_pin`: main.gd's pin goes.
+func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable(), drop_pin := Callable()) -> void:
 	_automatic_hold = automatic_hold
 	abort_fallback = fallback
 	_road_taken = road_taken
+	_drop_pin = drop_pin
 
 
 ## The player is on the way to something they took: a food order until its tracked route is reached or expires, or an
@@ -147,6 +149,12 @@ func road_held(a: Activity) -> bool:
 	return awaited(a) != null
 
 
+## The map's pin went from `was` to `v`: whoever waits at a pinned start hears it.
+func pin_changed(was: Dictionary, v: Dictionary) -> void:
+	for a in list:
+		a.pin_changed(was, v)
+
+
 ## An activity joins: from now on it asks the director whether it may phone. `world`: its own
 ## test for everything outside the kit, when `world_free` does not fit it (the EV tow starts from
 ## the air, which `world_free` refuses).
@@ -159,6 +167,8 @@ func add(a: Activity, world := Callable()) -> void:
 	a.request_up = offering.bind(a)
 	a.order_holds_offers = automatic_offers_held.bind(a)
 	a.road_held = road_held.bind(a)
+	if _drop_pin.is_valid():
+		a.drop_pin = _drop_pin
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)

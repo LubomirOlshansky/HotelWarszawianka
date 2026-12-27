@@ -30,6 +30,9 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Models := preload("res://scripts/models.gd")
 const Ogorek := preload("res://scripts/ogorek.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const First10 := preload("res://scripts/first10.gd")
 const Main := preload("res://scripts/main.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 
@@ -297,7 +300,8 @@ func _quiet(t: Dictionary) -> void:
 		_ok(at[i + 1] - at[i] < SILENCE, "B2 %s: %.0f m from %.0f with nothing to hear or do" % [t["id"], at[i + 1] - at[i], at[i]])
 
 
-## The phone: nearest first, the ones not driven before the driven.
+## The phone: nearest first, the ones not driven before the driven; always one from
+## the first kebab on (F 2026-12-27).
 func _phone() -> void:
 	var a: Dictionary = _q.tours[0]
 	var o := _q.phone_offer(a["at"])
@@ -307,6 +311,15 @@ func _phone() -> void:
 	_ok(not str(o.get("entry", {}).get("id", "")).ends_with(a["id"]), "B6 the phone names a tour already driven before a new one")
 	_wallet.keep_set(BusTour.KEEP, {})
 	_ok(_q.quest_entries().size() == _q.tours.size(), "B6 not every tour is in QUESTS")
+	# A new player: shut during the first delivery, open with the phone, long before Kebabulo's chapter is done.
+	var intro: Dictionary = _wallet.intro.duplicate()
+	_wallet.intro = {StoryArc.OPENING_RULES: 1}
+	_ok(_q.phone_offer(a["at"]).is_empty(), "B6 a tour is offered during the first delivery")
+	_q._show_marks(false)
+	_wallet.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
+	_ok(not _q.phone_offer(a["at"]).is_empty(), "B6 no tour in the phone right after the first kebab")
+	_wallet.intro = intro
+	_q._show_marks(true)
 
 
 # --- the driver ------------------------------------------------------------------------------------
@@ -349,8 +362,17 @@ func _seek_now() -> void:
 
 
 func _get_in(t: Dictionary) -> void:
-	_kmh = 0.0
+	# Driven into at speed the circle asks by itself (start_circle.gd); after a no the button stays for a bus that stands.
+	_q.starts = StartCircle.new()
+	_kmh = 50.0
+	_car.global_position = Vector3(t["at"].x + 60.0, 0.0, t["at"].y)
+	_tick(1.0)
+	_ok(_q.phase == Activity.Phase.IDLE, "%s: a card 60 m from the bus" % t["id"])
 	_car.global_position = Vector3(t["at"].x, 0.0, t["at"].y)
+	_tick(1.0)
+	_ok(_q.phase == Activity.Phase.OFFER, "%s: no card for a car that drives into the circle" % t["id"])
+	_hud.press(1)
+	_kmh = 0.0
 	_tick(1.0)
 	_ok(_hud.pill_shown(BusTour.PILL), "%s: no button beside the bus" % t["id"])
 	_flying = true  # hunt 24 E1: HELI, then the button before it is refreshed

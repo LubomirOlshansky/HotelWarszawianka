@@ -39,10 +39,7 @@ const GROUP := &"boar_rush"
 const FOR_ALL := false
 const KEEP := "boar_rush"
 const PILL := "boar_rush"
-## The circle's radius, how near and slow the button comes (m, km/h), how far the parked trailer is drawn, how often it looks (s).
-const SPOT_R := 5.0
-const SPOT_NEAR := 9.0
-const SPOT_KMH := 25.0
+## Its start circle (start_circle.gd): how far off the parked trailer is drawn (m), how often it looks (s).
 const SPOT_SEEN := 150.0
 const SPOT_POLL := 0.25
 const GOLD := Color("#ffd23f")
@@ -174,9 +171,8 @@ func setup(world: Node3D) -> void:
 			hud.hide_pill()
 			# The button is up to SPOT_POLL old: a helicopter that took off since then can't board.
 			var v: Array = vehicle.call()
-			if not bool(v[2]) and Vector2(v[0].x, v[0].z).distance_to(_start_at()) < SPOT_NEAR:
-				intent = "meet"
-				_offer())
+			if not bool(v[2]) and Vector2(v[0].x, v[0].z).distance_to(_start_at()) <= StartCircle.R + 2.0:
+				enter_circle(_start_at(), false))
 
 
 func joined(_ctx: GameCtx) -> void:
@@ -241,13 +237,7 @@ func _idle_tick(dt: float) -> void:
 	var focus: Variant = hud.get("quest_on")
 	var busy: bool = focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call())
 	_show_spot(_shown and not bool(v[2]) and far < SPOT_SEEN and not busy)
-	var stands := _parked != null and far < SPOT_NEAR and float(v[1]) < SPOT_KMH
-	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
-		if not hud.pill_shown(PILL):
-			var w := _say("pill")
-			hud.show_pill(str(w[0]), str(w[1]), PILL)
-	elif hud.pill_shown(PILL):
-		hud.hide_pill()
+	circle_tick(_start_at() if _parked != null else Vector2.INF, PILL, _say("pill"))
 
 
 ## The zoo's trailer waiting beside the circle.
@@ -261,7 +251,7 @@ func _show_spot(on: bool) -> void:
 		return
 	var at := _start_at()
 	var d := (Vector2(_place["toward"][0], _place["toward"][1]) - at).normalized()
-	set_mark(Vector3(at.x, _ground(at), at.y), SPOT_R, BOAR)
+	set_mark(Vector3(at.x, _ground(at), at.y), StartCircle.R, BOAR)
 	_parked = Trailer.new()
 	_beacon.get_parent().add_child(_parked)
 	var stand := at + Vector2(-d.y, d.x) * 4.6 - d * 2.0

@@ -57,9 +57,9 @@ static func words(key: String) -> Array:
 
 ## Every key the model and the view ask for (check_phone_hub.gd checks them against the file).
 static func keys() -> Array:
-	var k: Array = ["b_close", "b_back", "b_take", "busy", "no_ride", "order_on", "race_on", "none_luber", "none_glodno", "none_ogorek",
+	var k: Array = ["b_close", "b_back", "b_take", "busy", "no_ride", "order_on", "race_on", "way_on", "none_luber", "none_glodno", "none_ogorek",
 			"job_luber", "job_luber_sub", "job_glodno", "job_glodno_sub", "job_ogorek", "job_ogorek_sub", "job_pay", "job_pay_range",
-			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
+			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_enter", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_expired", "people_waits", "people_empty", "people_again",
@@ -113,16 +113,22 @@ static func card_of(home: Dictionary) -> String:
 
 ## Why a job of WORK cannot be asked for now ([] it can). Phone review 2026-12-20 (C09): the player is the
 ## driver, so ŁUBER says what is in the way, never "no drivers".
+## `why` is what is on, in the map's own words (main.gd `_teleport_refusal`); without it a plain "not now".
 static func job_off(key: String, facts: Dictionary) -> Array:
+	var now: Array = facts.get("why", [])
+	if now.is_empty():
+		now = words("busy")
 	if key == "luber":
 		if bool(facts.get("can_ride", false)):
 			return []
-		return words("no_ride") if bool(facts.get("flying", false)) else words("busy")
+		return words("no_ride") if bool(facts.get("flying", false)) else now
 	if bool(facts.get("pin", {}).get("order", false)):
 		return words("order_on")
 	if facts.get("pin", {}).has("call_out"):
 		return words("race_on")
-	return words("busy") if bool(facts.get("busy", false)) else []
+	if facts.get("pin", {}).get("taken", false):
+		return words("way_on")
+	return now if bool(facts.get("busy", false)) else []
 
 
 ## One card of WORK: {"key", "colour", "title", "sub", "pay" ([] none), "who" (the passenger's face, ""), "ready"}.

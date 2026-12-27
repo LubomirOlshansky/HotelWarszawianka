@@ -10,7 +10,8 @@
 
 ## Evidence
 - START on a race calls the rival into the ring (main.gd `_call_rival_out`, the same as in QUESTS). Functions only the old START used are gone (`greet_now`, `offer_at`, `start_called`, `go_in`).
-- Owner: `play_start.gd` (`go` sets the quest pin, `put` only ever uses a lane), `quest_lines.gd` (`reach` on a pin). DRIVE THERE is gone from the posters, START does the same.
-- `play_start.gd` puts the greeting request on the pin. `story_quests.gd` uses it at the normal walk-up distance and speed, then removes the pin when the friend greets. Dropping or replacing the pin cancels the request. `target_route.gd` finds a drivable lane for fixed pins outside its local search, and `full_map.gd` draws that route at any zoom.
-- Guard: `check_offer_pairs.gd` presses START on every mission with a place, on the road and from the air: the car stays where it is and the pin is the mission's place. `check_tapczan.gd`: the pin ends only where GO IN shows.
+- Owner: `play_start.gd` sets the quest pin. A car mission without a place asks the player to land first.
+- `play_start.gd` puts the greeting request on the pin. `story_quests.gd` uses it when the player reaches the friend, and the start consumes the pin. Dropping or replacing the pin cancels the request. `target_route.gd` finds a drivable lane for fixed pins outside its local search, and `full_map.gd` draws that route at any zoom.
+- A roadside fare keeps its pin until the chosen request opens. `trend_job.gd` uses the player's start gate on arrival, so the quiet time still holds automatic offers.
+- Guard: `check_offer_pairs.gd` presses START on missions with a place, on the road and from the air. The car stays where it is and the pin is the mission's place. At THE TAPCZAN the circle consumes the pin when the player drives in.
 - `check_offer_pairs.gd` also checks a replay on arrival, cancellation, a fresh greeting after a decline and the boar route at close zoom. `check_target_route.gd` checks the boar pin and its road endpoint.

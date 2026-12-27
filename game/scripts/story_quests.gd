@@ -43,6 +43,7 @@ extends Node
 ## Cost: a 0.25 s timer; one shared start beacon (circle, waving friend: about 8 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
+const StartCircle := preload("res://scripts/start_circle.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -56,11 +57,11 @@ const PhoneRules := preload("res://scripts/phone_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
-signal start_arrived
-
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
 const GREET_R := 30.0
 const GREET_KMH := 22.0
+## The circle drawn round a start (m).
+const CIRCLE_R := GREET_R * 0.5
 ## The friend greets again only after the car has been this far away (after an answer).
 const REARM_R := 80.0
 ## After the card ran out unanswered, a drive out of the greeting circle is enough: the player who
@@ -92,6 +93,8 @@ static var RERING_CHAPTERS: Array = Pacer.ids("story", "rering_chapters")
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
+## The street's start circles (start_circle.gd): a friend the player chose, or drives in to, needs no braking.
+var starts: StartCircle
 ## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
 ## () -> String: the friend requested by the current START pin ("" none).
@@ -345,8 +348,17 @@ static func nearest(list: Array, at: Vector2, reach: float, skip := {}) -> int:
 
 
 ## The friend walks up: close enough, slow enough, on the ground.
-static func greet_ready(at: Vector2, start: Vector2, kmh: float, flying: bool) -> bool:
-	return not flying and start != Vector2.INF and at.distance_to(start) <= GREET_R and kmh <= GREET_KMH
+## Within `quick` m of the start the speed doesn't matter.
+static func greet_ready(at: Vector2, start: Vector2, kmh: float, flying: bool, quick := 0.0) -> bool:
+	return not flying and start != Vector2.INF and at.distance_to(start) <= GREET_R and (kmh <= GREET_KMH or at.distance_to(start) <= quick)
+
+
+## How near a start (m) a car at any speed is met: all of GREET_R when the player chose it, else its circle as drawn,
+## unless the friend was driven past lately.
+func _quick(start: Vector2) -> float:
+	if starts == null:
+		return 0.0
+	return GREET_R if starts.chosen(start) else (CIRCLE_R if starts.fresh(start) else 0.0)
 
 
 ## The map's badges now: [points, colours] of the starts; none in focus (a quest under way).
@@ -731,23 +743,23 @@ func step(elapsed := TICK) -> void:
 			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
 			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
 			_beacon.tall = main_start
-			_beacon.place(Vector3(s.x, y, s.y), GREET_R * 0.5)
+			_beacon.place(Vector3(s.x, y, s.y), CIRCLE_R)
 		else:
 			_beacon.visible = false
 	if greeting >= 0 or any_busy or flying:
 		return
 	var wish := str(start_wish.call()) if start_wish.is_valid() else ""
-	var wanted := find(wish) if wish != "" else -1
-	var requested := wanted >= 0 and shown(defs[wanted]) and greet_ready(at, defs[wanted]["at"], float(v[1]), flying) \
-			and (admitted(wish) or admitted(wish, true))
+	var requested := wish != ""
 	if requested:
-		near = wanted
-	if near < 0:
+		near = find(wish)
+		if near < 0 or not shown(defs[near]) or not (admitted(wish) or admitted(wish, true)):
+			return
+	if near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at, "story")):
 		return
 	if not requested and _greeted.has(str(defs[near]["id"])):
 		_note_wait(str(defs[near]["id"]), "greeted already, drive %.0f m away to re-arm" % float(_greeted[str(defs[near]["id"])]), at, defs[near]["at"])
 		return
-	if not greet_ready(at, defs[near]["at"], float(v[1]), flying):
+	if not greet_ready(at, defs[near]["at"], float(v[1]), flying, _quick(defs[near]["at"])):
 		return
 	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
 		return
@@ -763,8 +775,6 @@ func step(elapsed := TICK) -> void:
 		_note_wait(str(defs[near]["id"]), "the questline's own state is not idle", at, defs[near]["at"])
 		return
 	_greet(near, requested and admitted(wish, true))
-	if requested and hud.card_is(self):
-		start_arrived.emit()
 
 
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
@@ -800,6 +810,8 @@ func _meet_owner(d: Dictionary) -> Activity:
 func _greet(i: int, replaying := false) -> void:
 	var d := defs[i]
 	_greeted[str(d["id"])] = REARM_R
+	if starts != null:
+		starts.rest(d["at"])
 	greeting = i
 	_greet_t = 0.0
 	_greeting_replay = replaying

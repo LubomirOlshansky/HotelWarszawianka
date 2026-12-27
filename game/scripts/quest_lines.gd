@@ -64,6 +64,10 @@ const STORY_ROWS := 12
 const GROUP_KEEP := {"cassette": 3}
 ## The quest pin counts as reached within this many metres (ground plane).
 const PIN_REACH := 25.0
+## Roadside jobs that present a request on arrival (trend_job.gd).
+const FARE_STARTS := ["trend", "mlask", "drop"]
+## The groups whose place uses up its pin when the player reaches the circle, friend, stand or roadside request.
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush"] + FARE_STARTS
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -176,9 +180,9 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 	if pin.is_empty() or bool(pin.get("order", false)) or pin.has("start_story") or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
-	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR or str(pin.get("group", "")) in STARTS:
 		return false
-	return at.distance_to(pin["at"]) <= float(pin.get("reach", PIN_REACH))
+	return at.distance_to(pin["at"]) <= PIN_REACH
 
 
 ## True when the quest pin `pin` shows its arrow and map target for a player who is `flying`: a place
@@ -194,9 +198,11 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 const ORDER_HOLD := 300.0
 
 
-## The pin leads to something the player took (a food order, a rival in the ring), not only to a place.
+## The pin leads to something the player took (a food order, a rival in the ring, a mission by START), not only to a place.
+## Not a tour taken on the phone (its pin has "tour"): "taken" takes the maps' focus (taken_way.gd), and with it the tour's
+## own bus and circle would hide.
 static func taken(pin: Dictionary) -> bool:
-	return bool(pin.get("order", false)) or pin.has("call_out")
+	return bool(pin.get("order", false)) or pin.has("call_out") or bool(pin.get("taken", false))
 
 
 ## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.

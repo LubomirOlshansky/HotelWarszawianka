@@ -40,6 +40,7 @@ const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
 const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sliders' steps
 const FeelTune := preload("res://scripts/feel_tune.gd")  # DEV's „Strojenie jazdy" steps
+const Tiers := preload("res://scripts/tiers.gd")
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SECONDARY_INK
@@ -1062,6 +1063,8 @@ func _advanced_page(body: Control) -> void:
 	page.name = "advanced_page"
 	_heading(adv[0], "Poziom grafiki", "Graphics level")
 	var quality := QUALITY.duplicate(true)
+	if not Tiers.blocks_available():
+		quality.pop_back()
 	quality[0] = _auto_words()
 	_segments(adv[0], "quality", quality)
 	_heading(adv[1], "Klatki na sekundę", "Frame rate")
