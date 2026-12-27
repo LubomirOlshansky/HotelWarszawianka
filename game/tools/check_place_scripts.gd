@@ -201,6 +201,7 @@ func _initialize() -> void:
 	var places := Places.new()
 	places.name = "Places"
 	_build_and_count(places, map, ctx)
+	_nowy_swiat_solids(places)
 	_mdm_square(map, ctx)
 	_phone(data, places.facts)
 	_solo(map, ctx)
@@ -219,6 +220,24 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Every kiosk, shed and garage on Nowy Świat's data rows stops a car: a box of the place's body
+## stands on the row (drawn alone until 2026-12-27, a car drove through them).
+func _nowy_swiat_solids(places: Node3D) -> void:
+	var body := places.get_node_or_null("NowySwiatStreet/NowySwiatSolids") as StaticBody3D
+	var at: Array[Vector2] = []
+	if body != null:
+		for cs: CollisionShape3D in body.get_children():
+			at.append(Vector2(cs.position.x, cs.position.z))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/places/nowy_swiat_street.json"))
+	for part: Dictionary in data["parts"]:
+		for kind: String in ["kiosk", "shed", "garage"]:
+			for group: Array in part.get("fixed", {}).get(kind, {}).values():
+				for row: Array in group:
+					var p := Vector2(row[0], row[1])
+					if not at.any(func(q: Vector2) -> bool: return q.distance_to(p) < 0.1):
+						problems.append("nowy_swiat_street: the %s at (%.1f, %.1f) has no collider" % [kind, p.x, p.y])
 
 
 func _zbawiciela_patrol(map: Node3D, ctx: Dictionary, fixture: String) -> void:
