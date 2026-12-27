@@ -1207,9 +1207,9 @@ const MIROWSKA_DOOR := Color("#33271f")
 ## round-arched windows with a blind fourth bay, paired small arches under them, a cream frieze
 ## and attic. Behind it the halls in pale render under grey-blue metal gables (ridges N-S in the
 ## middle, E-W with red steel grids on the gables facing Freedom Park), the low yard wing with
-## the museum doors, and at the halls' south-east corner the observation tower: a steel frame,
-## a concrete shaft whose east face tapers out as a wedge carrying the white Kotwica, the black
-## mesh platform and cabin at 28-31.5 m, the flag. Around it: the hipped brick office block, the
+## the museum doors, and at the halls' south-east corner the observation tower: an open stair frame,
+## a concrete wedge carrying the white Kotwica, the steel platform and glazed cabin, and the flag.
+## Around it: the cross-gabled brick office block, the
 ## gatehouse with its pinnacles, the KASA pavilion, the brick fence with railings on Przyokopowa,
 ## the Tobruk bunker, and in the park the curved black granite Wall of Remembrance with the bell.
 ## Frame: u east, v south from the outline's NW corner, turned with its west wall (2.4 degrees).
@@ -1223,10 +1223,11 @@ const MPW_FLAT := Color("#6c7073")
 const MPW_GLASS := Color("#3a4248")
 const MPW_RED := Color("#9a2a25")                   # the steel grids on the east gables
 const MPW_CONCRETE := Color("#8a8a88")
-const MPW_STEEL := Color("#2a2523")
+const MPW_STEEL := Color("#5c666b")                  # tower deck and open rail, refs/mpw/8.jpg
+const MPW_EDGE := Color("#bfd8ff")
 const MPW_WHITE := Color("#f2f0ea")
 const MPW_GRANITE := Color("#3a3b3d")
-const MPW_TILE := Color("#b5683f")
+const MPW_TILE := Color("#a8492f")
 const MPW_ROOF_DARK := Color("#4a4e52")
 ## The west leg's blocks and the halls: [u0, u1, v0, v1, eaves, top] in the frame.
 const MPW_W1 := [-0.8, 9.5, 0.0, 12.0, 15.0, 19.0]
@@ -1249,11 +1250,15 @@ const MPW_TOWER := [48.8, 55.8, 32.7, 40.7]
 const MPW_WALL := [Vector2(-2903.0, 141.0), Vector2(-2891.0, 167.0), Vector2(-2879.0, 192.0),
 		Vector2(-2866.0, 218.0), Vector2(-2858.0, 236.0), Vector2(-2848.0, 255.0)]
 const MPW_BELL := Vector2(-2873.0, 204.0)
+## Four exhibit frames on the paved west side of the wall, measured in the GUGiK ortho.
+const MPW_EXHIBITS := [Vector2(-2886.6, 184.0), Vector2(-2881.9, 192.8),
+		Vector2(-2877.7, 202.1), Vector2(-2873.4, 211.4)]
 const MPW_OFFICE := Vector2(-2931.0, 130.0)         # the hipped office block's centre
 const MPW_OFFICE_AXIS := Vector2(0.9673, -0.2543)
 const MPW_GATEHOUSE := Rect2(-2959.0, 142.3, 9.4, 6.1)
 const MPW_KASA := Rect2(-2911.5, 139.5, 7.0, 11.5)
 const MPW_TOBRUK := Vector2(-2926.0, 117.0)
+var _mpw_dark_pane := pack_pane(PANE_HOME, 0.99, 0.44)
 
 
 func _mpw_frame() -> void:
@@ -1314,7 +1319,7 @@ func _mpw_win(at: Vector2, along: Vector2, out: Vector2, hw: float, sill: float,
 		rim := MPW_BAND) -> void:
 	_arch_panel(at, along, out, hw + 0.25, _g + sill - 0.2, _g + spring, rim, 0.04, M_STONE + FLOOD_SOFT if rim == MPW_BAND else M_STONE)
 	if glass.a > 0.0:
-		_arch_panel(at, along, out, hw, _g + sill, _g + spring, glass, 0.08, M_GLASS)
+		_arch_panel(at, along, out, hw, _g + sill, _g + spring, glass, 0.08, _mpw_dark_pane)
 
 
 ## A block of the west leg: brick to the eaves, a cream attic to its top, a flat roof.
@@ -1391,10 +1396,10 @@ func _build_mpw(site: Dictionary) -> void:
 		if i == 3:
 			_arch_panel(at, south, -east, 1.2, g + 6.2, g + 9.4, MPW_CREAM, 0.075, M_STONE)
 		else:
-			_arch_panel(at, south, -east, 1.2, g + 6.2, g + 9.4, MPW_GLASS, 0.08, M_GLASS)
+			_arch_panel(at, south, -east, 1.2, g + 6.2, g + 9.4, MPW_GLASS, 0.08, _mpw_dark_pane)
 		_arch_panel(at, south, -east, 1.4, g + 0.6, g + 2.3, MPW_BAND, 0.04, M_STONE + FLOOD_SOFT)
 		for s: float in [-0.7, 0.7]:
-			_arch_panel(_w(0.0, v + s), south, -east, 0.42, g + 0.8, g + 2.3, MPW_GLASS, 0.08, M_GLASS)
+			_arch_panel(_w(0.0, v + s), south, -east, 0.42, g + 0.8, g + 2.3, MPW_GLASS, 0.08, _mpw_dark_pane)
 		_mpw_win(at, south, -east, 0.4, 4.0, 4.8, MPW_GLASS)
 	for i in 12:
 		var v := 11.8 + 4.6 * i
@@ -1431,7 +1436,7 @@ func _build_mpw(site: Dictionary) -> void:
 			Color(0, 0, 0, 0), M_STONE)
 	_arch_panel(_w(14.5, 0.3), east, -south, 3.6, g + 0.0, g + 3.4, MPW_CREAM.lightened(0.05), 0.04, M_STONE)
 	for u: float in [12.4, 14.5, 16.6]:
-		_arch_panel(_w(u, 0.3), east, -south, 0.7, g + 0.0, g + 2.1, MIROWSKA_DOOR, 0.08, M_GLASS)
+		_arch_panel(_w(u, 0.3), east, -south, 0.7, g + 0.0, g + 2.1, MIROWSKA_DOOR, 0.08, pack_pane(PANE_LOBBY, 0.05, 0.65))
 	for k in 5:
 		var wu := 22.0 + 3.5 * k
 		_mpw_win(_w(wu, 0.3), east, -south, 0.35, 3.0, 4.2, MPW_GLASS, MPW_CREAM.darkened(0.12))
@@ -1458,7 +1463,7 @@ func _build_mpw(site: Dictionary) -> void:
 		_mpw_hall(h)
 	_mpw_grid(57.7, 4.5, 23.0, 12.0, 17.0)
 	_mpw_grid(57.7, 27.0, 45.0, 11.0, 15.0)
-	_mode = M_GLASS
+	_mode = _mpw_dark_pane
 	_wall(_w(57.75, 12.5), _w(57.75, 15.5), g, g + 4.0, east, MIROWSKA_DOOR)
 	_mode = M_STONE
 	for v: float in [8.5, 18.5]:
@@ -1476,6 +1481,7 @@ func _build_mpw(site: Dictionary) -> void:
 	_mpw_fence()
 	_mpw_tobruk()
 	_mpw_wall_of_remembrance()
+	_mpw_exhibits()
 
 
 ## Only the street side of the west leg is brick (Commons photos 1 and 5, 3D view): the south block's
@@ -1488,7 +1494,7 @@ func _mpw_white_side(east: Vector2, south: Vector2) -> void:
 	_parapet(_mpw_rect(b[0], b[1], b[2], b[3]), g + float(b[4]), 0.5, white)
 	_prism(_mpw_rect(MPW_W2N[0], MPW_W2N[1], MPW_W2N[2], MPW_W2N[3]), g - 0.6, g + float(MPW_W2N[4]), white, MPW_FLAT, M_STONE, M_STONE)
 	_wall(_w(18.05, 45.2), _w(18.05, 63.5), g - 0.4, g + 14.0, east, white)
-	_mode = M_GLASS
+	_mode = _mpw_dark_pane
 	for storey in 4:
 		var y := g + 0.9 + 3.6 * storey
 		for k in 4:
@@ -1514,9 +1520,8 @@ func _mpw_flag(p: Vector2, y: float, flen: float) -> void:
 	_mode = keep
 
 
-## The observation tower (2004): a steel frame to 14 m, the concrete shaft to the platform at
-## 28 m, its east face a wedge leaning out to 1.5 m with the white Kotwica; the black mesh
-## platform, the cabin to 31.5 m and the flag at 36 m. Lit blue-white under the platform at night.
+## The observation tower (2004): open stair landings to the platform at 28 m. The east wedge
+## carries the white Kotwica. The glazed cabin rises to 31.5 m and the flag to 36 m.
 func _mpw_tower() -> void:
 	_mpw_frame()
 	var g := _g
@@ -1527,22 +1532,29 @@ func _mpw_tower() -> void:
 	var v0: float = t[2]
 	var v1: float = t[3]
 	var vc := (v0 + v1) * 0.5
-	# the steel frame: four corner columns, crossed braces on the two open faces above the roofs
-	for c: Vector2 in [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]:
-		var p := _w(c.x, c.y)
-		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + 14.2, p.y), 0.4, Color("#4a4846"))
-	for f: Array in [[Vector2(u1, v0), Vector2(u1, v1)], [Vector2(u0, v0), Vector2(u1, v0)], [Vector2(u0, v1), Vector2(u1, v1)]]:
-		var a := _w(f[0].x, f[0].y)
-		var b := _w(f[1].x, f[1].y)
-		# the two braces of a cross a beam's width apart, so their faces never share a plane
-		var off := (a + b) * 0.5 - _w((u0 + u1) * 0.5, vc)
-		off = off.normalized() * 0.3
-		_beam(Vector3(a.x + off.x, g + 10.5, a.y + off.y), Vector3(b.x + off.x, g + 14.0, b.y + off.y), 0.22, Color("#4a4846"))
-		_beam(Vector3(b.x + off.x * 2.0, g + 10.5, b.y + off.y * 2.0), Vector3(a.x + off.x * 2.0, g + 14.0, a.y + off.y * 2.0), 0.22,
-				Color("#4a4846"))
-	_prism(_mpw_rect(u0 + 2.0, u1 - 2.0, v0 + 2.0, v1 - 2.0), g, g + 14.0, MPW_CONCRETE.darkened(0.15), Color(0, 0, 0, 0), M_STONE, M_STONE)
-	# the shaft and the wedge on its east face
-	_prism(_mpw_rect(u0, u1, v0, v1), g + 14.0, g + 27.5, MPW_CONCRETE, MPW_CONCRETE, M_STONE, M_STONE)
+	# Four corner columns and a recessed lift core. Each landing leaves an opening for the
+	# stairs. Their flights alternate between two lanes, joined by the landings at either end.
+	for u: float in [u0 + 0.24, u1 - 0.24]:
+		for v: float in [v0 + 0.24, v1 - 0.24]:
+			_lbox(u, v, 0.24, 0.24, g - 0.4, g + 27.55, MPW_CONCRETE)
+	var core := MPW_STEEL.darkened(0.43)
+	_lbox(u1 - 1.6, vc, 0.95, 2.65, g - 0.4, g + 27.55, core)
+	var shaft := _mpw_rect(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05)
+	var stairwell := _mpw_rect(u0 + 0.52, u1 - 2.6, v0 + 1.18, v1 - 1.18)
+	var y := g + 1.0
+	for floor_i in 10:
+		_prism(shaft, y - 0.25, y, MPW_CONCRETE, Color.TRANSPARENT, M_STONE)
+		_strip(stairwell, shaft, y, MPW_STEEL)
+		_strip(stairwell, shaft, y - 0.25, core, true)
+		if floor_i >= 4:  # the first four flights are enclosed by the hall
+			var reverse := floor_i % 2 == 1
+			var lane := u0 + (2.95 if reverse else 1.4)
+			var foot := _w(lane, v1 - 1.18 if reverse else v0 + 1.18)
+			var landing := _w(lane, v0 + 1.18 if reverse else v1 - 1.18)
+			var flight_top := minf(y + 2.7, g + 27.5)
+			kit_stair_flight(foot, landing, y, flight_top, 1.3, 16, MPW_STEEL)
+		y += 2.7
+	# The concrete wedge carries the Kotwica on the east face.
 	var w0 := _mpw_rect(u1, u1 + 0.05, vc - 3.5, vc + 3.5)
 	var w1 := _mpw_rect(u1, u1 + 1.5, vc - 3.5, vc + 3.5)
 	_frustum(w0, g + 12.0, w1, g + 27.5, MPW_CONCRETE.lightened(0.04), MPW_CONCRETE)
@@ -1572,17 +1584,10 @@ func _mpw_tower() -> void:
 		_quad(face.call(a.x + side.x, 20.0 + a.y + side.y, pr), face.call(b.x + side.x, 20.0 + b.y + side.y, pr),
 				face.call(b.x - side.x, 20.0 + b.y - side.y, pr), face.call(a.x - side.x, 20.0 + a.y - side.y, pr), n3, MPW_WHITE)
 	_mode = M_STONE
-	# the platform on its cantilever, the mesh rail, the cabin, the light under it, the flag
-	var pu0 := u0 - 2.0
-	var pv1 := v1 + 1.0
-	_prism(_mpw_rect(pu0, u1, v0, pv1), g + 27.5, g + 28.0, MPW_STEEL, MPW_STEEL.lightened(0.1), M_STONE, M_STONE)
-	_parapet(_mpw_rect(pu0, u1, v0, pv1), g + 28.0, 1.1, MPW_STEEL)
-	var cu := (pu0 + u1) * 0.5
-	var cv := (v0 + pv1) * 0.5
-	_prism(_mpw_rect(cu - 2.5, cu + 2.5, cv - 2.5, cv + 2.5), g + 28.0, g + 31.5, MPW_STEEL, MPW_STEEL.darkened(0.1), M_STONE, M_STONE)
-	_mode = M_LAMP
-	_prism(_mpw_rect(pu0 + 1.0, u1 - 1.0, v0 + 1.0, pv1 - 1.0), g + 27.2, g + 27.5, Color("#bfd8ff"), Color(0, 0, 0, 0), M_LAMP, M_LAMP)
-	_mode = M_STONE
+	var cu := (u0 + u1) * 0.5
+	var cv := vc + 0.45
+	_mpw_tower_deck(_mpw_rect(u0 - 1.8, u1 + 1.55, v0 - 0.45, v1 + 1.0), cu, cv, g)
+	_mpw_frame()
 	var pole := _w(cu, cv)
 	_beam(Vector3(pole.x, g + 31.5, pole.y), Vector3(pole.x, g + 36.0, pole.y), 0.15, Color("#d8d8d4"))
 	var f0 := _w(cu, cv + 0.08)
@@ -1595,8 +1600,41 @@ func _mpw_tower() -> void:
 					Vector3(nn.x, 0.0, nn.y), col)
 
 
-## The power station's office block (now the museum's offices): four storeys in brick with cream
-## pilaster strips between the window columns, an orange tiled hipped roof, two chimneys.
+## The open railing sits inside the illuminated outer fascia. The thin upper return of the
+## fixture keeps the blue-white outline visible from the elevated camera.
+func _mpw_tower_deck(deck: PackedVector2Array, cu: float, cv: float, g: float) -> void:
+	var cabin := _rect(cu, cv, 2.35, 2.35)
+	var roof := _rect(cu, cv, 2.53, 2.53)
+	_prism(deck, g + 27.5, g + 28.0, MPW_STEEL, MPW_STEEL.lightened(0.1), M_STONE, M_STONE)
+	_soffit(deck, g + 27.5, MPW_STEEL.darkened(0.16))
+	var edge := _ring_out(deck, 0.13)
+	_prism(edge, g + 27.72, g + 28.02, MPW_EDGE, Color.TRANSPARENT, M_LAMP)
+	_mode = M_LAMP
+	_strip(deck, edge, g + 28.02, MPW_EDGE)
+	_mode = M_STONE
+	var rail := _ring_out(deck, -0.24)
+	for i in rail.size():
+		var a := rail[i]
+		var b := rail[(i + 1) % rail.size()]
+		var width := kit_front_out(a, b, _out(rail, a, b))
+		kit_railing(0.0, width, g + 28.0, g + 29.18, MPW_STEEL, 0.88, 0.07)
+	_prism(roof, g + 31.33, g + 31.5, MPW_STEEL, MPW_STEEL.lightened(0.13), M_STONE, M_STONE)
+	_soffit(roof, g + 31.33, MPW_STEEL)
+	for i in cabin.size():
+		var a := cabin[i]
+		var b := cabin[(i + 1) % cabin.size()]
+		var width := kit_front_out(a, b, _out(cabin, a, b))
+		_kquad(0.0, width, g + 28.0, g + 31.33, 0.0, MPW_STEEL)
+		for bay in 4:
+			var u0 := bay * width / 4.0 + 0.065
+			var u1 := (bay + 1) * width / 4.0 - 0.065
+			_kquad(u0, u1, g + 28.18, g + 31.23, 0.045, MPW_GLASS, _mpw_dark_pane)
+			_kquad(u0, u1, g + 28.18, g + 31.23, 0.08, Color("#776958"), M_NIGHT_LAMP)
+		_kquad(0.0, width, g + 29.16, g + 29.24, 0.12, MPW_STEEL)
+
+
+## The power station's office block: four brick storeys with a central cross-gable on each
+## long face. The two rooflight groups flank each gable on the tiled hip.
 func _mpw_office_block() -> void:
 	_o = MPW_OFFICE
 	_a = MPW_OFFICE_AXIS.normalized()
@@ -1605,46 +1643,66 @@ func _mpw_office_block() -> void:
 	_g = _ground_under(ring)
 	var g := _g
 	_prism(ring, g - 0.6, g + 12.5, MPW_BRICK, Color(0, 0, 0, 0), M_STONE + FLOOD_SOFT, M_STONE)
-	_hip(0.0, 0.0, 11.3, 6.9, g + 12.5, 4.5, MPW_TILE)
-	for side: Array in [[11.0, 6.6, _b, _a], [11.0, -6.6, -_b, _a], [6.6, 11.0, _a, _b], [6.6, -11.0, -_a, _b]]:
-		var half: float = side[0]
-		var at: float = side[1]
-		var out: Vector2 = side[2]
-		var along: Vector2 = side[3]
-		var base := _o + out * absf(at)
-		var cols := floori(half * 2.0 / 3.2)
-		var t0 := -cols * 1.6
-		# cream panels between the windows of the two upper storeys only (photos 7, 10 and 27)
-		for k in range(1, cols):
-			var s := t0 + 3.2 * k
-			var p := base + out * 0.03 + along * s
-			_wall(p - along * 0.6, p + along * 0.6, g + 6.9, g + 11.7, out, Color("#c9bfae"))
-		_mode = M_GLASS
-		for k in cols:
-			var s := t0 + 3.2 * k + 1.6
-			var p := base + out * 0.06 + along * s
-			for sill: float in [1.0, 4.3, 7.6, 10.4]:
-				_wall(p - along * 0.5, p + along * 0.5, g + sill, g + sill + 1.6, out, Color("#4a3a32"))
-		_mode = M_STONE
-	# rooflights in pairs on both long slopes (3D view): panes 6 cm over the tiles
-	var slope := 4.5 / 6.9
-	var up := Vector2(slope, 1.0).normalized()
-	_mode = M_GLASS
+	var eave := g + 12.5
+	var rise := 5.4
+	var slope := rise / 6.75  # _hip leaves a 0.15 m strip along its ridge
+	_hip(0.0, 0.0, 11.3, 6.9, eave, rise, MPW_TILE)
 	for side: float in [-1.0, 1.0]:
-		var n := Vector3(_b.x * side * up.x, up.y, _b.y * side * up.x)
-		for s: float in [-4.6, -3.2, -0.7, 0.7, 3.2, 4.6]:
-			var low := _w(s, side * 4.9)
-			var high := _w(s, side * 3.3)
-			var yl := g + 12.5 + (6.9 - 4.9) * slope
-			var yh := g + 12.5 + (6.9 - 3.3) * slope
-			var hw := _a * 0.45
-			var lift := n * 0.06
-			_quad(Vector3(low.x - hw.x, yl, low.y - hw.y) + lift, Vector3(low.x + hw.x, yl, low.y + hw.y) + lift,
-					Vector3(high.x + hw.x, yh, high.y + hw.y) + lift, Vector3(high.x - hw.x, yh, high.y - hw.y) + lift, n, MPW_GLASS.lightened(0.15))
+		var out := _b * side
+		_mpw_office_gable(side, eave, slope)
+		for u: float in [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]:
+			if u != 0.0:
+				var panel := _w(u, side * 6.64)
+				_wall(panel - _a * 0.82, panel + _a * 0.82, g + 7.1, g + 12.0, out, MPW_CREAM)
+			var at := _w(u, side * (7.58 if u == 0.0 else 6.7))
+			_mode = _mpw_dark_pane
+			for sill: float in [1.0, 4.3, 7.6, 10.4]:
+				_wall(at - _a * 0.5, at + _a * 0.5, g + sill, g + sill + 1.55, out, MPW_GLASS)
+			_mode = M_STONE
+		for u: float in [-7.6, -5.4, -3.2, 3.2, 5.4, 7.6]:
+			# The outer lights are lower so their frames stay below the hip line.
+			var v := 4.85 if absf(u) > 7.0 else 3.85
+			kit_pitch_rooflight(Vector3(u, eave + (6.9 - v) * slope, side * v), Vector2(0.85, 1.35),
+					Vector2(0.0, -side * slope), MPW_STEEL, MPW_GLASS)
+		_mode = _mpw_dark_pane
+		for v: float in [-3.2, 0.0, 3.2]:
+			var at := _w(side * 11.06, v)
+			for sill: float in [1.0, 4.3, 7.6, 10.4]:
+				_wall(at - _b * 0.5, at + _b * 0.5, g + sill, g + sill + 1.55, _a * side, MPW_GLASS)
 	_mode = M_STONE
 	for s: float in [-6.0, 6.0]:
-		_lbox(s, 1.5, 0.45, 0.45, g + 14.0, g + 17.8, MPW_BRICK, M_STONE, MPW_BAND)
+		_lbox(s, 1.5, 0.45, 0.45, eave + 2.8, eave + rise + 0.65, MPW_BRICK, M_STONE, MPW_BAND)
 	_collide(ring)
+
+
+## The brick projection rises out of the main facade. The two tiled cheeks meet the main
+## pitch along valleys from the corners at the eaves to the end of the cross ridge.
+func _mpw_office_gable(side: float, eave: float, slope: float) -> void:
+	var front := 7.5
+	var hw := 1.65
+	var rise := 3.65
+	var projection := _rect(0.0, side * 7.02, hw, 0.48)
+	_prism(projection, _g - 0.6, eave, MPW_BRICK, Color.TRANSPARENT, M_STONE + FLOOD_SOFT)
+	_collide(projection)
+	var pa := _w(-hw, side * front)
+	var pb := _w(hw, side * front)
+	var pc := _w(0.0, side * front)
+	var pd := _w(0.0, side * (6.9 - rise / slope))
+	var a := Vector3(pa.x, eave, pa.y)
+	var b := Vector3(pb.x, eave, pb.y)
+	var peak := Vector3(pc.x, eave + rise, pc.y)
+	var valley := Vector3(pd.x, eave + rise, pd.y)
+	var normal := Vector3(_b.x * side, 0.0, _b.y * side)
+	_tri(a, b, peak, normal, MPW_BRICK, Vector2(0.0, eave - _g), Vector2(hw * 2.0, eave - _g),
+			Vector2(hw, eave + rise - _g), eave + rise - _g)
+	for e: Vector3 in [a, b]:
+		var up := (peak - e).cross(valley - e).normalized()
+		var uv := Vector2(-1.0, -1.0)
+		_tri(e, peak, valley, up if up.y > 0.0 else -up, MPW_TILE, uv, uv, uv, -1.0)
+	var at := pc + _b * side * 0.06
+	_mode = _mpw_dark_pane
+	_wall(at - _a * 0.38, at + _a * 0.38, eave + 0.5, eave + 1.55, _b * side, MPW_GLASS)
+	_mode = M_STONE
 
 
 ## The gatehouse at the gate: brick, a dark metal gable, three stepped pinnacles with tile caps.
@@ -1680,7 +1738,7 @@ func _mpw_kasa() -> void:
 	for s: float in [-2.2, 0.0, 2.2]:
 		_arch_panel(Vector2(cx + s, r.position.y), Vector2.RIGHT, Vector2.UP, 0.75, g + 0.2, g + 2.4,
 				MPW_CREAM if s != 0.0 else MPW_CREAM.darkened(0.05), 0.04, M_STONE)
-	_arch_panel(Vector2(cx, r.position.y), Vector2.RIGHT, Vector2.UP, 0.55, g + 0.0, g + 2.0, MIROWSKA_DOOR, 0.08, M_GLASS)
+	_arch_panel(Vector2(cx, r.position.y), Vector2.RIGHT, Vector2.UP, 0.55, g + 0.0, g + 2.0, MIROWSKA_DOOR, 0.08, _mpw_dark_pane)
 	_collide(ring)
 
 
@@ -1752,12 +1810,34 @@ func _mpw_wall_of_remembrance() -> void:
 	if n.x > 0.0:
 		n = -n
 	var c := p2 + d * (MPW_BELL - p2).dot(d)
-	_mode = M_GLASS
+	_mode = _mpw_dark_pane
 	_wall(c + n * 0.33 - d * 0.9, c + n * 0.33 + d * 0.9, g + 1.1, g + 3.3, n, Color("#141516"))
 	_mode = M_STONE
 	var b := c + n * 0.75
 	_frustum(_circle(b, 0.22, 8), g + 2.35, _circle(b, 0.42, 8), g + 1.45, Color("#4a3f36"), Color("#4a3f36"))
-	_prism(_circle(b, 0.1, 6), g + 2.35, g + 3.0, MPW_STEEL, Color(0, 0, 0, 0), M_STONE, M_STONE)
+	_prism(_circle(b, 0.1, 6), g + 2.35, g + 3.0, Color("#2a2523"), Color(0, 0, 0, 0), M_STONE, M_STONE)
+
+
+## The steel exhibit frames stand on the terrace, with open backs and muted east-facing panels.
+func _mpw_exhibits() -> void:
+	_a = Vector2.DOWN
+	_b = Vector2.RIGHT
+	var steel := MPW_STEEL.darkened(0.24)
+	for centre: Vector2 in MPW_EXHIBITS:
+		_o = centre
+		_g = _ground_under(_rect(0.0, 0.0, 2.2, 1.15))
+		var top := _g + 7.1
+		for u: float in [-2.2, 2.2]:
+			for v: float in [-1.15, 1.15]:
+				var post := _rect(u, v, 0.11, 0.11)
+				_prism(post, _ground_under(post) - 0.25, top, steel, steel, M_STONE, M_STONE)
+				_collide(post)
+		for y: float in [_g + 0.3, _g + 2.55, top - 0.08]:
+			for v: float in [-1.15, 1.15]:
+				_lbox(0.0, v, 2.09, 0.065, y - 0.07, y + 0.07, steel)
+			for u: float in [-2.2, 2.2]:
+				_lbox(u, 0.0, 0.065, 1.04, y - 0.07, y + 0.07, steel)
+		_wall(_w(-2.09, 1.15), _w(2.09, 1.15), _g + 2.62, top - 0.15, _b, Color("#484b46"))
 
 
 # --- Wola's "19. Dzielnica": the Kolejowa estate, Asbud's towers, the old drug works' building site ---
