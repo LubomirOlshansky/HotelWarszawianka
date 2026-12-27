@@ -392,6 +392,7 @@ static func shrinks(l: Label, least: float, pt: float) -> void:
 			l.set_meta("full_size", l.get_theme_font_size("font_size"))
 		l.custom_minimum_size.y = ceilf(l.get_theme_font("font").get_height(l.get_meta("full_size")))
 		fit.call()
+	l.set_meta("fit", fit)  # for a caller that needs the size before the next frame
 	sizes.call()
 	l.theme_changed.connect(sizes)
 	l.draw.connect(fit)  # drawn again after a new text or a new width
