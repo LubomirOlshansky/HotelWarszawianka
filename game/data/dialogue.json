@@ -8528,7 +8528,7 @@
     ["Heli", "Heli", {"only": "play_short_heli"}],
     ["Łódź", "Boat", {"only": "play_short_boat"}],
     ["Gra", "Game", {"only": "play_short_game"}],
-    ["{x}: START · {rb}: jedź tam · krzyżak w bok: następna misja, w dół: zwiń", "{x}: START · {rb}: drive there · D-pad left or right: next mission, down: fold", {"only": "play_pad"}],
+    ["{x}: START · krzyżak w bok: następna misja, w dół: zwiń", "{x}: START · D-pad left or right: next mission, down: fold", {"only": "play_pad"}],
     ["SZCZEGÓŁY", "DETAILS", {"only": "b_details"}],
     ["Główny wątek", "Main quest", {"only": "legend_main"}],
     ["Wątek", "Questline", {"only": "legend_story"}],
