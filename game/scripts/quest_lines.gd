@@ -64,6 +64,9 @@ const STORY_ROWS := 12
 const GROUP_KEEP := {"cassette": 3}
 ## The quest pin counts as reached within this many metres (ground plane).
 const PIN_REACH := 25.0
+## The groups whose place is a start circle (start_circle.gd), a friend's or a stand's: driving in starts it, so its pin
+## stays, to be seen and taken off, until the start has used it.
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush"]
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -176,9 +179,9 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
-	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR or str(pin.get("group", "")) in STARTS:
 		return false
-	return at.distance_to(pin["at"]) <= float(pin.get("reach", PIN_REACH))
+	return at.distance_to(pin["at"]) <= PIN_REACH
 
 
 ## True when the quest pin `pin` shows its arrow and map target for a player who is `flying`: a place
@@ -192,13 +195,11 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 ## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
 ## most this many seconds (map_track.gd `order_on`); then the order's route goes too.
 const ORDER_HOLD := 300.0
-## A tour taken on the phone (its pin's "tour") keeps the pin up to the bus itself (its "reach"; bus_tour.gd SPOT_NEAR):
-## driving by loses neither the arrow nor the hold. No "taken": that is a mission by START, which takes the maps' focus
-## (taken_way.gd), and with focus the tour's own bus and circle would hide.
-const TOUR_REACH := 9.0
 
 
 ## The pin leads to something the player took (a food order, a rival in the ring, a mission by START), not only to a place.
+## Not a tour taken on the phone (its pin has "tour"): "taken" takes the maps' focus (taken_way.gd), and with it the tour's
+## own bus and circle would hide.
 static func taken(pin: Dictionary) -> bool:
 	return bool(pin.get("order", false)) or pin.has("call_out") or bool(pin.get("taken", false))
 

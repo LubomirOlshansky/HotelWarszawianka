@@ -59,7 +59,7 @@ static func words(key: String) -> Array:
 static func keys() -> Array:
 	var k: Array = ["b_close", "b_back", "b_take", "busy", "no_ride", "order_on", "race_on", "way_on", "none_luber", "none_glodno", "none_ogorek",
 			"job_luber", "job_luber_sub", "job_glodno", "job_glodno_sub", "job_ogorek", "job_ogorek_sub", "job_pay", "job_pay_range",
-			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
+			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_enter", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_expired", "people_waits", "people_empty", "people_again",
