@@ -36,6 +36,7 @@ extends CharacterBody3D
 var spent_usec := 0
 
 const Access := preload("res://scripts/access.gd")
+const Contact := preload("res://scripts/car_contact.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
@@ -1242,17 +1243,6 @@ func _step(dt: float) -> void:
 	_body.rotation.z = lerpf(_body.rotation.z, lean, 1.0 - exp(-10.0 * dt))
 	var pitch := 0.03 if brake_now and speed > 1.0 else (-0.02 if gas > 0.0 else 0.0)
 	_body.rotation.x = lerpf(_body.rotation.x, pitch, 1.0 - exp(-8.0 * dt))
-
-
-## Best measured point on one collider in the current physics step.
-class Contact:
-	var id := 0
-	var collider: Object
-	var velocity := Vector3.ZERO
-	var closing := 0.0
-	var own := 0.0
-	var normal := Vector3.ZERO
-	var position := Vector3.ZERO
 
 
 ## Measure every slide point before dispatch, since pressure can change a mover's speed.

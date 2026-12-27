@@ -2942,7 +2942,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	await traffic.setup(g, map, cam, {})
 	traffic.spawning = false
 	var focus := Vector3(70.0, 0.0, 0.0)
-	var moves := traffic._lane_moves
+	var moves: Manners.LaneMoves = traffic._lane_moves
 	traffic.player_pos = Vector3(234.0, 0.0, 0.0)
 	var cold := g._move_first.count(-1)
 	moves.step(traffic)
@@ -3143,7 +3143,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 ## The actual town drive step observes lead time and trajectory on every update.
 func _check_smooth_move(traffic: Traffic, d: Traffic.Driver, focus: Vector3) -> void:
 	var g := traffic.graph
-	var moves := traffic._lane_moves
+	var moves: Manners.LaneMoves = traffic._lane_moves
 	var dt := 1.0 / 60.0
 	traffic.player_pos = Vector3(212.0, 0.0, 19.0)
 	_edge_view(traffic, Vector3(212.0, 0.0, 0.0))
@@ -3621,7 +3621,7 @@ func _check_overtake_contention(traffic: Traffic, d: Traffic.Driver, lead: Traff
 	var g := traffic.graph
 	g.warm_road_rules(d.edge)
 	_edge_view(traffic, d.pos)
-	var moves := traffic._lane_moves
+	var moves: Manners.LaneMoves = traffic._lane_moves
 	var slow_gap := lead.s - d.s - (lead.length + d.length) * 0.5
 	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 65.0)
 	lead.v = 15.6
@@ -4744,7 +4744,7 @@ func _brake_crossing(traffic: Traffic, d: Traffic.Driver, ttc: float, speed: flo
 
 func _check_scene_glances(traffic: Traffic) -> void:
 	var g := traffic.graph
-	var hint := traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	hint.edge = 0
 	hint.lane = 1
 	hint.span = Vector2(140.0, 155.0)

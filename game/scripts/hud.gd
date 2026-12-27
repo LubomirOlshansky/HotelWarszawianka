@@ -864,7 +864,9 @@ const MINI_MARGIN := 120.0
 const MINI_AHEAD := 60.0
 var _mini_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mini_vertices := PackedVector2Array()
-var _mini_colours := PackedColorArray()
+## A triangle's colour is one byte, its place in the palette: a few colours paint all of the map.
+var _mini_colours := PackedByteArray()
+var _mini_palette := PackedColorArray()
 ## The middle of the cut drawn now (INF: the whole city's mesh).
 var _mini_origin := Vector2.INF
 ## The worker's task (-1: none): first the index, then a cut round `_mini_next`.
@@ -4746,7 +4748,11 @@ func _index_minimap(verts: PackedVector2Array, cols: PackedColorArray) -> void:
 	_mini_vertices = verts
 	var unit := MINI_CELL * _mini_base_scale
 	for i in range(0, verts.size(), 3):
-		_mini_colours.append(cols[i])
+		var ink := _mini_palette.find(cols[i])
+		if ink < 0:
+			ink = _mini_palette.size()
+			_mini_palette.append(cols[i])
+		_mini_colours.append(ink)
 		var lo := Vector2i((verts[i].min(verts[i + 1]).min(verts[i + 2]) / unit).floor())
 		var hi := Vector2i((verts[i].max(verts[i + 1]).max(verts[i + 2]) / unit).floor())
 		for x in range(lo.x, hi.x + 1):
@@ -4783,7 +4789,7 @@ func _cut_minimap(at: Vector2) -> Array:
 		if i == prev:
 			continue
 		prev = i
-		var colour := _mini_colours[i / 3]
+		var colour := _mini_palette[_mini_colours[i / 3]]
 		for j in 3:
 			verts[n] = _mini_vertices[i + j]
 			cols[n] = colour
