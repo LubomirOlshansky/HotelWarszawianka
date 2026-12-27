@@ -9,7 +9,7 @@
 		"s_-1_-2": {
 			"nodes": 109,
 			"pieces": 89,
-			"bytes": 4810617
+			"bytes": 5399689
 		},
 		"s_-1_-3": {
 			"nodes": 93,
@@ -52,19 +52,19 @@
 			"bytes": 1878478
 		},
 		"s_-2_-1": {
-			"nodes": 91,
-			"pieces": 74,
-			"bytes": 4720782
+			"nodes": 94,
+			"pieces": 76,
+			"bytes": 4578373
 		},
 		"s_-2_-2": {
-			"nodes": 99,
-			"pieces": 82,
-			"bytes": 3593523
+			"nodes": 96,
+			"pieces": 79,
+			"bytes": 3688443
 		},
 		"s_-2_-3": {
-			"nodes": 105,
-			"pieces": 85,
-			"bytes": 6205343
+			"nodes": 109,
+			"pieces": 88,
+			"bytes": 5730017
 		},
 		"s_-2_-4": {
 			"nodes": 105,

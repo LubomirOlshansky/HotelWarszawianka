@@ -23,6 +23,8 @@ arte_praga
 artes_liberales
 asbud
 asp37
+asp_north
+asp_south
 astoria
 atelier
 ateneum
@@ -481,6 +483,7 @@ cst
 cube_house
 cyfryzacja
 cyryla_metodego_4
+czackiego_biura
 czapski
 d19
 defilad_ramp
@@ -698,6 +701,7 @@ konwiktorska_9
 kopernik
 kopernika_6
 kopernika_8
+kopernika_block
 kordegarda
 kosciuszkowcy
 kossakowski
@@ -705,6 +709,15 @@ koszyki
 koszykowa_35
 kozia9
 kozia_long
+kp_bednarska_2
+kp_heyna_row
+kp_misjonarze_dom
+kp_nowy_swiat_69
+kp_obozna
+kp_row_north
+kp_row_south
+kp_saxe
+kp_sewerynow_tall
 krakowiacy
 krakowskie_45_55
 krakowskie_57_67
@@ -875,6 +888,7 @@ noho
 norblin
 nordic_park
 norway_house
+not_dom_technika
 nowa_dziekanka
 nowa_kreslarnia
 nowogrodzka31
@@ -1380,6 +1394,7 @@ ratuszowa_10
 ratuszowa_12_14
 reduta_bp
 rembielinskiego
+res_sacra_miser
 resort
 restaura_gorskiego
 rez_foksal
@@ -1412,6 +1427,7 @@ schillera_4
 schodki_wisla
 sejm
 sejm_fr_front_wing
+seminarium
 senator
 sf_bankowy_elektoralna_1595
 sf_bankowy_elektoralna_2109
@@ -1829,6 +1845,8 @@ towarowa22
 tower75
 tower_white
 tr
+traugutta_block
+traugutta_west
 trojca
 trybuna
 tvp_powstancow
@@ -1852,6 +1870,7 @@ uw_audytoryjny
 uw_jezyki
 uw_kampus
 uw_mineralogiczny
+uw_oficyny
 uw_pomuzealny
 uw_porektorski
 uw_poseminaryjny
@@ -1871,6 +1890,7 @@ warsztat_mirka
 wcc
 wcf
 wedel
+wessel
 weteranow_1
 weteranow_tyl
 wiadukt_markiewicza

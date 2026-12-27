@@ -84,7 +84,6 @@ crown_square.md
 crown_tower.md
 cst.md
 cyfryzacja.md
-czapski.md
 czestochowska.md
 dekalog_estate.md
 deloitte_house.md
@@ -267,7 +266,6 @@ mercure_centrum.md
 mercure_grand.md
 meridian.md
 metropoint.md
-mf.md
 mickiewicz.md
 mik.md
 miloserdzie.md
@@ -447,7 +445,6 @@ stadion_pkp.md
 stalowa_north.md
 stalowa_south_east.md
 stalowa_south_west.md
-staszic.md
 stolowka_pw.md
 stratos.md
 strzelnica_legia.md
@@ -505,7 +502,6 @@ wilenska_south_west.md
 wise_point.md
 wiselka.md
 wizytki.md
-wizytki_klasztor.md
 wola_center.md
 wsa.md
 wschodnia.md

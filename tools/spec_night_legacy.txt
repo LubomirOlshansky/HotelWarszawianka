@@ -31,7 +31,6 @@ city_gate.md
 crown_point.md
 crown_square.md
 crown_tower.md
-czapski.md
 czestochowska.md
 dekalog_estate.md
 dobra_tamka.md
@@ -83,7 +82,6 @@ mansjonaria.md
 marcin.md
 mariensztat.md
 meridian.md
-mf.md
 mickiewicz.md
 miloserdzie.md
 misjonarze.md
@@ -161,7 +159,6 @@ solec_dom.md
 spektrum.md
 stacja_muzeum.md
 stadion_pkp.md
-staszic.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
@@ -184,7 +181,6 @@ wedel.md
 wiecha_swieta.md
 wiejska_row.md
 wizytki.md
-wizytki_klasztor.md
 wola_center.md
 wschodnia.md
 wtt.md

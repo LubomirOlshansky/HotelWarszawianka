@@ -96,6 +96,9 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"24881929", "24881931", "24881932", "24881933", "24881936", "23555922", "422341753",  # University houses round the yard: built whole (krakowskie_rows.gd).
+	"137087743",  # Bednarska 2: built whole (krakowskie_rows.gd).
+	"50228695",  # Czackiego 3/5, Dom Technika NOT: built whole (czackiego_rows.gd).
 	"30621661",  # Kaskada: glass, stone screens and turret are built whole in daszynski.gd
 	"151852496", "151852497",  # Plac Zamkowy by Piwna: the coloured fronts, built whole (zamkowy_rows.gd).
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
@@ -230,7 +233,7 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 			continue
 		var id := str(d["id"])
 		if replaced.has(id) or id in DE_BLOCKS or id in LM_BLOCKS \
-				or id in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] or id in JZ_BLOCKS:
+				or id in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK, ZAMOYSKI_BLOCK] or id in JZ_BLOCKS:
 			continue
 		var key := "blk_" + id
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]
@@ -1431,7 +1434,13 @@ func _find_photo_fronts() -> void:
 		var key := "pf_" + str(d["id"])
 		_add_site(key, [_pts(d["outline"])])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": true}
+			var skin := {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": d.get("tiles", true)}
+			var roof_zones: Array[Dictionary] = []
+			for field: Dictionary in d.get("roof_zones", []):
+				roof_zones.append({"ring": _pts(field["ring"]), "roof": Color(field["roof"])})
+			if not roof_zones.is_empty():
+				skin["roof_zones"] = roof_zones
+			sites[-1]["skin"] = skin
 			sites[-1]["fronts"] = d
 			sites[-1]["quiet"] = true
 
@@ -1443,6 +1452,8 @@ func _build_photo_fronts(site: Dictionary) -> void:
 	if str(d["id"]) != "145110262":  # No. 26 has a whole front of its own
 		for f: Dictionary in d["fronts"]:
 			_pf_front(f, d)
+	for field: Dictionary in d.get("roof_details", []):
+		_pf_roof_detail(field)
 	for face: Dictionary in d.get("shop_glazing", []):
 		var a := Vector2(face["a"][0], face["a"][1])
 		var b := Vector2(face["b"][0], face["b"][1])
@@ -1459,6 +1470,29 @@ func _build_photo_fronts(site: Dictionary) -> void:
 			_pf_puslowski(d)
 		"b2101":
 			_pf_ujazdowskie28()
+
+
+## Photo fronts can place roof detail against an existing LoD2 pitch. Each row
+## gives the height in game metres at its inset and the roof pitch in that frame.
+func _pf_roof_detail(field: Dictionary) -> void:
+	var a := Vector2(field["a"][0], field["a"][1])
+	var b := Vector2(field["b"][0], field["b"][1])
+	var width := kit_front(a, b)
+	var level: float = field["level"]
+	var pitch: float = field["pitch"]
+	var inset: float = field["inset"]
+	var rise_along: float = field.get("rise_along", 0.0)
+	var colour := Color(field["colour"])
+	var size := Vector2(field["size"][0], field["size"][1])
+	for t: float in field["axes"]:
+		var u := width * t
+		var roof_y := level + rise_along * t
+		if field["kind"] == "peak":
+			kit_peak_dormer(_w(u, -inset), _b * signf(pitch), roof_y - 0.07, size.x, size.y,
+					absf(pitch), colour, PAL_GLASS_DARK)
+		else:
+			kit_pitch_rooflight(Vector3(u, roof_y, -inset), size, Vector2(rise_along / width, -pitch),
+					colour, PAL_GLASS_NAVY)
 
 
 ## The street fronts pipeline (F, 2026-12-05; docs/design/street-fronts.md): houses an agent read
