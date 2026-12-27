@@ -14,6 +14,7 @@ extends SceneTree
 ##     CISZA!, any other skips to the card; the camera, the pause and the HUD are as they were after each; the officers'
 ##     take has no jump in it.
 ##   godot --headless --path game --script res://tools/check_speaker_lift.gd -- --nosave
+const Access := preload("res://scripts/access.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -291,6 +292,7 @@ func _untouched() -> void:
 	s.by_hand = true
 	_ok(paused and _pause.held(PauseReasons.LIVE) and not _hud.visible, "the game runs on under the scene")
 	_ok(_cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "the scene does not take the camera")
+	_calm(s)
 	var parts: Array[int] = []
 	var secs := 0.0
 	var before := -1
@@ -307,6 +309,29 @@ func _untouched() -> void:
 	_ok(secs > 15.0 and secs < 24.0, "the scene lasts %.1f s by itself" % secs)
 	_ok(not s.in_time, "nobody tapped, and it was in time")
 	_after_scene("untouched")
+
+
+## Calm (no flashing, no shaking): over half a second of one shot the lights burn steady and the hand holds still.
+func _calm(s: RaveScene) -> void:
+	var part := s.part
+	var t := s.t
+	var was := Access.calm
+	for calm: bool in [true, false]:
+		Access.calm = calm
+		for p: int in [RaveScene.Part.PARTY, RaveScene.Part.LIGHT]:
+			s.part = p
+			s.t = 0.0
+			var seen := {}
+			for i in 30:
+				s._age += DT
+				s._beats += DT * 2.2
+				s._pose_boat()
+				s._pose_lights()
+				seen["%s %.3f" % [s._beacons.map(func(b: Node3D) -> bool: return b.visible), s._stage_light.light_energy]] = true
+			_ok((seen.size() == 1) == calm, "Calm %s, part %d: %d looks of the lights in half a second" % ["on" if calm else "off", p, seen.size()])
+	Access.calm = was
+	s.part = part
+	s.t = t
 
 
 func _after_scene(how: String) -> void:

@@ -98,6 +98,7 @@ POSTERS = ["#e07a5f", "#9db4d8", "#e8d36a", "#81b29a", "#e8a6b8"]
 AWNINGS = ["#e63946", "#2a9d8f", "#ffd23f"]
 MAX_ITEMS = 900
 MAX_SECTOR = 85  # the placer stops here; the stop kits may add a few more, up to the loader's 100
+MAX_SECTOR_WITH_KITS = 100
 SECTOR = 512.0
 PROBE_FROM, PROBE_TO, PROBE_STEP = 1.5, 8.0, 0.5
 STOP_REACH = 40.0
@@ -178,13 +179,13 @@ class Placer:
                     return False
         return True
 
-    def clear(self, kind, x, z, skip=()):
+    def clear(self, kind, x, z, skip=(), sector_limit=MAX_SECTOR):
         if self.excluded(x, z):
             return False
         if len(self.items) >= MAX_ITEMS:
             return False
         key = (int(x // SECTOR), int(z // SECTOR))
-        if self.sector.get(key, 0) >= MAX_SECTOR:
+        if self.sector.get(key, 0) >= sector_limit:
             return False
         if self.solids.blocked(x, z, RADIUS[kind] + 0.15, skip=skip) is not None:
             return False
@@ -581,6 +582,8 @@ def beside_of(area):
 
 
 def bake(data):
+    import marszalkowska_ground
+
     pl = Placer(data)
     for area in point_fixes(data).values():
         beside = beside_of(area)
@@ -622,6 +625,7 @@ def bake(data):
     stops = stop_kits(pl, roads) + platform_kits(pl, roads) + tram_island_kits(pl)
     square_terraces(pl)
     zielona_planters(pl)
+    marszalkowska_ground.add_street_details(pl, MAX_SECTOR_WITH_KITS)
     items = sorted(pl.items, key=lambda i: (i[1], i[2], i[0]))
     return items, stops
 

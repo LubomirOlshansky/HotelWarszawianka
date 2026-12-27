@@ -211,6 +211,12 @@ func current() -> Activity:
 	return null
 
 
+## The activity that is on names its own run in QUESTS (a closed race, the boar round-up), so it has a QUIT there.
+func names_run() -> bool:
+	var on := current()
+	return on != null and not on.quest_name().is_empty()
+
+
 func busy() -> bool:
 	return current() != null
 

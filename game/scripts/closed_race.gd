@@ -197,6 +197,7 @@ var _last_home_t := INF
 ## The courses that start in the street: [{id, name, laps, view, at: Vector2}].
 var _spots: Array[Dictionary] = []
 var _spots_shown := false
+var _marks_lang := ""  # the language the marks' names are in
 ## The spot whose circle and board stand now ({}: none), and the board.
 var _spot := {}
 var _board: Node3D
@@ -339,7 +340,7 @@ func _idle_tick(dt: float) -> void:
 		return
 	_spot_poll = SPOT_POLL
 	var open := _spots_on()
-	if open != _spots_shown:
+	if open != _spots_shown or open and Lang.code != _marks_lang:  # opened, or the language changed
 		_show_marks(open)
 	var v: Array = vehicle.call()
 	var p := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
@@ -372,6 +373,7 @@ func _spots_on() -> bool:
 ## The flags on both maps, while the starts are in the game.
 func _show_marks(on: bool) -> void:
 	_spots_shown = on
+	_marks_lang = Lang.code
 	if hud.get("markers") == null:
 		return
 	var marks: Array = []
@@ -380,6 +382,14 @@ func _show_marks(on: bool) -> void:
 		marks.append({"key": s["id"], "layer": MapMarkers.Layer.SERVICE, "at": s["at"], "colour": GOLD, "shape": MapIcons.POI_FLAG,
 				"group": tag, "extra": {"name": Lang.pick(str(word[0]) % str(s["name"][0]), str(word[1]) % str(s["name"][1]))}})
 	hud.markers.put_all(tag, marks)
+
+
+## QUESTS' NOW row and its QUIT while the race is on.
+func quest_name() -> Array:
+	if phase != Phase.RUN or course == null:
+		return []
+	var word := _say("map_name")
+	return [str(word[0]) % str(course.name[0]), str(word[1]) % str(course.name[1])]
 
 
 ## The row of QUESTS (main.gd `_quest_entries`; quest_book.gd puts it under RACES).
