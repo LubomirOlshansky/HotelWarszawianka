@@ -5969,7 +5969,7 @@ func _process(dt: float) -> void:
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
 		hole = 0.0; leaf_hole = 0.0  # --no-ghost: the see-through hole is off too
-	eyes.clear_trees(map, car_view)
+	eyes.clear_trees(map, car_view); tod.see_from_behind(eyes.on)
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
