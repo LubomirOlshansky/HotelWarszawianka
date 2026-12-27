@@ -11,7 +11,7 @@ extends SceneTree
 ##  R6 a group caught whole comes back only while the truck is away; the tower takes every seat once, layer by layer, and
 ##     only a full one ends the try early; the stall flies once;
 ##  R7 the result pays by the boar, the first try and a better one get more, a worse one never lowers the record;
-##  R8 for players: closed until FOR_ALL; open, the circle, the trailer, the mark and the QUESTS row stand together, the
+##  R8 for players: closed until chapter 1 is over (and FOR_ALL); open, the circle, the trailer, the mark and the QUESTS row stand together, the
 ##     button asks, nothing of them during a run or over another quest.
 ##  R9 the trailer: it hangs on the hitch in every bend, folds no further than FOLD, backing up straightens it, a car put
 ##     elsewhere has it straight behind; it goes round a lamp and never holds the car; every car drives alike with it.
@@ -466,9 +466,14 @@ func _street() -> void:
 	var at := _q._start_at()
 	_car.global_position = Vector3(at.x, 0, at.y)
 	_tick(0.5)
+	_q.opening_settled = func() -> bool: return false
+	_tick(0.5)
+	_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street before chapter 1 is over")
+	_q.opening_settled = func() -> bool: return true
 	if not BoarRush.FOR_ALL:
+		_tick(0.5)
 		_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street for players")
-	_q._flag = "spot"
+		_q._flag = "spot"
 	_tick(0.5)
 	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no trailer or no button")
 	var was := Lang.code
