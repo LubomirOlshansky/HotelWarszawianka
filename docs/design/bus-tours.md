@@ -66,7 +66,7 @@ so each time). No stretch is without something for 280 m.
 **The view (round 2).** 70 m tall on the road, always. It leans at most 28 m to the house she names, on a soft spring (about 2 s), never in a jump.
 At a circle it takes 2.6 s to come down to a low angle (30°) in front of the place, sways there very slowly while the card is up, and needs 2 s to go back.
 The pedals are away while the bus is held, which gives the card room beside the place.
-The zoom buttons are away during a tour, since the tour has its own view.
+The zoom buttons are away during a tour, and a pinch does nothing, since the tour has its own view.
 
 **A tap on a house (round 2).** Any time on the road. A house of the tour: her line about it, and a new piece with each tap. Any other of the
 city's named buildings: the words of its card in the free drive. A plain house: a dry remark. The foot of a house with a name glows meanwhile. She says at the start that you can.

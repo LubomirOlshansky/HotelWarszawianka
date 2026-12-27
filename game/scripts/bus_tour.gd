@@ -980,12 +980,18 @@ func _camera(dt: float) -> void:
 	var want := Vector2.ZERO
 	if stage == Stage.DRIVE and _left > 0.0 and not _off and (_said.get("sight", {}) as Dictionary).has("at") and str(_said["kind"]) != "find":
 		var at: Array = _said["sight"]["at"]
-		var yaw := car.global_rotation.y
+		var across := _across()
 		var to := Vector2(at[0], at[1]) - _flat(car.global_position)
-		want = Vector2(to.dot(Vector2(cos(yaw), -sin(yaw))), to.dot(Vector2(-sin(yaw), -cos(yaw)))).clamp(-LEAN, LEAN)
+		want = Vector2(to.dot(across), to.dot(Vector2(across.y, -across.x))).clamp(-LEAN, LEAN)
 	var k := 2.0 / LEAN_S
 	_lean_v += ((want - _lean) * k * k - _lean_v * 2.0 * k) * dt
 	_lean += _lean_v * dt
+
+
+## The screen's right on the ground: the lean is measured and laid on along it, whichever way the bus faces.
+func _across() -> Vector2:
+	var cam := get_viewport().get_camera_3d()
+	return Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized() if cam != null else Vector2.RIGHT
 
 
 ## Eased 0 to 1.
@@ -1005,8 +1011,7 @@ func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
 	var tall := VIEW
-	var cam := get_viewport().get_camera_3d()
-	var across := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized() if cam != null else Vector2.RIGHT
+	var across := _across()
 	var by := across * _lean.x + Vector2(across.y, -across.x) * _lean.y
 	var road := focus + Vector3(by.x, 0.0, by.y)
 	var share := _posed_share()
@@ -1053,7 +1058,8 @@ func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
 		return true
 	_tap_t = TAP_GAP
 	if not _seek.is_empty():
-		if _hit(_seek, origin, dir, car.global_position.y):
+		# The one she asks for is paid: a thing with no walls has to be tapped itself, not the pavement round it.
+		if _hit(_seek, origin, dir, car.global_position.y, TAP_NEAR):
 			_found(true)
 			return true
 		var no: Array = _w("not_that") if str(info.get("name", "")) != "" else _w("not_it")
@@ -1107,8 +1113,9 @@ func _found(ok: bool) -> void:
 		_left = 0.0
 
 
-## Whether a ray goes through the walls of a sight (its outline up to TAP_TOP, TAP_NEAR m generous).
-static func _hit(s: Dictionary, origin: Vector3, dir: Vector3, ground: float) -> bool:
+## Whether a ray goes through the walls of a sight (its outline up to TAP_TOP, TAP_NEAR m generous), or within `round_m` of
+## the foot of one without walls.
+static func _hit(s: Dictionary, origin: Vector3, dir: Vector3, ground: float, round_m := TAP_ROUND) -> bool:
 	var ring: PackedVector2Array = s.get("ring", PackedVector2Array())
 	var at := Vector2(s["at"][0], s["at"][1])
 	var y := ground + TAP_TOP
@@ -1121,7 +1128,7 @@ static func _hit(s: Dictionary, origin: Vector3, dir: Vector3, ground: float) ->
 			for i in ring.size():
 				if Geometry2D.get_closest_point_to_segment(q, ring[i], ring[(i + 1) % ring.size()]).distance_to(q) < TAP_NEAR:
 					return true
-		elif y < ground + 14.0 and q.distance_to(at) < TAP_ROUND:
+		elif y < ground + 14.0 and q.distance_to(at) < round_m:
 			return true
 		y -= 2.0
 	return false

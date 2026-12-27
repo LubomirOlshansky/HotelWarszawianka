@@ -6836,6 +6836,8 @@ func _zoom_view(steps: int) -> void:
 	if flying:
 		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
 		return
+	if hud.zoom_held:
+		return  # the tour's view isn't the player's to zoom: nothing changes, nothing is saved
 	base_size = fcam.ask_zoom(base_size, steps)
 	settings.view = base_size
 	settings.save()
@@ -6844,14 +6846,11 @@ func _zoom_view(steps: int) -> void:
 ## The follow-camera loop: a pinch (`ratio`: the fingers' span now / before) steps the zoom each
 ## time the span has changed by PINCH_STEP since the last step.
 func _on_pinch(ratio: float) -> void:
-	_pinch_run *= ratio
-	if _pinch_run >= FollowCamera.PINCH_STEP:
+	_pinch_run = 1.0 if hud.zoom_held else _pinch_run * ratio
+	var closer := _pinch_run >= FollowCamera.PINCH_STEP
+	if closer or _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
-		_zoom_view(-1)
-		hud.count_pinch(wallet)
-	elif _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
-		_pinch_run = 1.0
-		_zoom_view(1)
+		_zoom_view(-1 if closer else 1)
 		hud.count_pinch(wallet)
 
 

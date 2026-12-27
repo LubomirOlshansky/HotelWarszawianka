@@ -2,3 +2,5 @@
 - Tap a building during a tour and she tells you about it.
 - "Find it": she describes a building, and you tap the right one.
 - About twice as many stories, a fifth stop on every tour, and questions with two real answers, sometimes from a passenger.
+- found: the bus tour's receipt has no row of its own for the houses found, their money is in the total
+- found: while pani Lucyna asks for Złota 44 the view gives no help towards the skyline

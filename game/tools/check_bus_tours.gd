@@ -9,7 +9,8 @@ extends SceneTree
 ##  B4 a careless one: fast past the photos, hits and wrong answers: still finished and paid, never under one star;
 ##     a hit is one hit however long it scrapes, and a slow or a soft one is none;
 ##  B7 the view: one height on the road and no jerk, at a circle it settles on the place and afterwards lets go of it,
-##     and the zoom buttons are away only during a tour;
+##     it leans to the house whichever way the camera looks, and the zoom buttons are away only during a tour, when a
+##     pinch changes and saves nothing;
 ##  B8 a tap: the house she asks for is found by a tap on it and by no other, is told anyway once passed, and any house
 ##     of the tour, any landmark and a plain house each get an answer;
 ##  B5 the way left: the planner's route takes over, a shortcut is taken as driven, a circle left behind is skipped,
@@ -29,6 +30,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Models := preload("res://scripts/models.gd")
 const Ogorek := preload("res://scripts/ogorek.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const Main := preload("res://scripts/main.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 
 const DT := 1.0 / 20.0
@@ -114,6 +116,7 @@ func _run() -> void:
 	_careless(_q.tours[0])
 	_lost(_q.tours[1])
 	_given_up(_q.tours[2])
+	_pinches()
 	_world.free()
 	_bench.close()
 	_forget_file()
@@ -339,6 +342,8 @@ func _seek_now() -> void:
 	var n := _q.found
 	_ok(_tap(_flat(_car.global_position) - Vector2(300.0, 300.0)) and _q.found == n and _q._seek == s, "B8 a tap elsewhere finds %s" % s["id"])
 	_ok(str(_q._said["kind"]) == "tap", "B8 a wrong tap gets no answer")
+	if not s.get("outline", true):
+		_ok(_tap(Vector2(s["at"][0], s["at"][1] + 10.0)) and _q.found == n, "B8 a tap on the pavement before %s finds it" % s["id"])
 	_ok(not "35" in _hud.status, "B8 the photo hint holds up her answer")
 	_ok(_tap(Vector2(s["at"][0], s["at"][1])) and _q.found == n + 1 and _q._seek.is_empty(), "B8 a tap on %s doesn't find it" % s["id"])
 
@@ -428,6 +433,52 @@ func _settled() -> void:
 	_ok(not _tap(Vector2(look[0], look[1])) or _q.stage == BusTour.Stage.ASK, "B8 a tap behind the card answers it")
 
 
+## B7: the view leans to the house she tells of whichever way the camera looks beside the bus.
+func _leans(house: Dictionary) -> void:
+	var cam := Camera3D.new()
+	_world.add_child(cam)
+	cam.make_current()
+	var to := (Vector2(house["at"][0], house["at"][1]) - _flat(_car.global_position)).normalized()
+	for turn: float in [0.0, 90.0, 180.0, 270.0]:
+		cam.rotation = Vector3(deg_to_rad(-50.0), _car.rotation.y + deg_to_rad(turn), 0.0)
+		_q._lean = Vector2.ZERO
+		_q._lean_v = Vector2.ZERO
+		_tap(Vector2(house["at"][0], house["at"][1]))
+		for i in 20:
+			_q._camera(DT)
+		var v := _q.close_shot(_car.global_position)
+		var by := Vector2(v.x, v.z) - _flat(_car.global_position)
+		_ok(by.dot(to) > 1.0, "B7 the view leans away from %s with the camera turned by %.0f" % [house["id"], turn])
+	cam.free()
+	_eye = Vector2.INF
+
+
+## B7: fingers on the glass, through main.gd's own way: during a tour they change and save no zoom.
+class ZoomHud extends CanvasLayer:
+	var zoom_held := false
+	var pinches := 0
+	func count_pinch(_wallet: Node) -> void:
+		pinches += 1
+
+
+func _pinches() -> void:
+	var main := Main.new()
+	var hud := ZoomHud.new()
+	main.hud = hud
+	main.settings.persistent = false
+	main.base_size = 40.0
+	main.settings.view = 40.0
+	for held: bool in [true, false]:
+		hud.zoom_held = held
+		for i in 3:
+			main._on_pinch(1.0 / 1.9)
+		_ok((main.base_size == 40.0 and main.settings.view == 40.0 and hud.pinches == 0) == held, "B7 a pinch %s" % ("during a tour changes the player's own zoom" if held else "after a tour does nothing"))
+		main._zoom_view(-1)
+		_ok(not held or main.settings.view == 40.0, "B7 a zoom step during a tour is saved")
+	hud.free()
+	main.free()
+
+
 ## B8: what a tap gets while nothing is asked for.
 func _touched(t: Dictionary) -> void:
 	_get_in(t)
@@ -437,6 +488,7 @@ func _touched(t: Dictionary) -> void:
 	for i in 2:
 		_ok(_tap(Vector2(house["at"][0], house["at"][1])) and _q._said["sight"] == house, "B8 a tap on %s gets another answer" % house["id"])
 		said[_q._said["line"][0]] = true
+	_leans(house)
 	_ok(said.size() == 2, "B8 a second tap on %s says the same again" % house["id"])
 	var far := Vector2(9000.0, 9000.0)
 	_tap(far, {"name": "Dom", "pl": "Opis.", "en": "Words.", "box": Rect2(far, Vector2(20, 20))})
