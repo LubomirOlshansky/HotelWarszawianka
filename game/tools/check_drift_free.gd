@@ -21,7 +21,7 @@ extends SceneTree
 ## - V (the visit, on stand-ins): V1 a test drive from the DEV page is the practice, V2 on the way out the camera, the sun's
 ##   shadows and the sound's car are as they were, V3 its best is kept, and never opens the quest's gate, V4 the
 ##   quest's own visit drives the same car, V5 the chooser: every track is laid, with its own ground and boards, and a
-##   driver can start on it, V6 a car that lost the track is put back on it.
+##   driver can start on it, V6 a car that lost the track, or stands at a wall while the gas is tapped, is put back on it.
 ## Prints `check_drift_free: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_free.gd
 
@@ -456,6 +456,29 @@ func _points() -> void:
 	_ok(b.u < -1.0 and p.spins == 0, "P6 reversing is no spin (%.1f m/s, %d spins)" % [b.u, p.spins])
 
 
+## V6: a car at a wall whose driver taps the gas, never holding it for STUCK s, is put back too.
+func _tapped(ev: DriftEvent) -> void:
+	var drive: Drive = ev.drive
+	drive.points.away = 0.0
+	drive.clock = 5.0
+	var from: Vector2 = ev.line.at(40.0) + Vector2(3.0, 0.0)
+	drive.body.place(from, 0.0)
+	for tap in 5:
+		drive.body.gas = 1.0
+		for i in roundi(Drive.STUCK * 0.5 / DT):
+			drive._put_back(DT)
+		drive.body.gas = 0.0
+		for i in 24:
+			drive._put_back(DT)
+	_ok(drive.body.pos.distance_to(ev.line.at(40.0)) < 0.1, "V6 a car whose driver taps the gas at a wall is put back")
+	from = drive.body.pos + Vector2(3.0, 0.0)
+	drive.body.place(from, 0.0)
+	drive._stuck = 0.0
+	for i in roundi(Drive.STUCK * 3.0 / DT):
+		drive._put_back(DT)
+	_ok(drive.body.pos == from, "V6 a car parked with no pedal down stays where it is")
+
+
 # --- S ---------------------------------------------------------------------------------------------
 
 func _touch(pad: Pad, i: int, at: Vector2, down: bool) -> void:
@@ -581,6 +604,7 @@ func _visit() -> void:
 	ev.drive.points.away = Drive.LOST + 0.1
 	ev.drive._put_back(DT)
 	_ok(ev.drive.body.pos.distance_to(ev.line.at(40.0)) < 0.1, "V6 a lost car is put back where it left the track")
+	_tapped(ev)
 	ev._retry()
 	for i in 5:
 		await process_frame

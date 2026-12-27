@@ -49,7 +49,7 @@ const CRAWL := 4.0
 const EASE := 1.4
 ## A run ends after this long (s).
 const LIMIT := 90.0
-## Still for this long with a pedal down (s): the car is put back on the track.
+## Still for this long with a pedal down (s, tapping adds up): the car is put back on the track.
 const STUCK := 2.0
 ## So is one that has been off the track this long (s): after a crash nobody finds the right end of it.
 const LOST := 4.0
@@ -305,7 +305,10 @@ func _say(said: String) -> void:
 
 ## A car that can't get out by itself, or lost the track in a run that counts, goes back on it, facing along it.
 func _put_back(dt: float) -> void:
-	_stuck = _stuck + dt if body.speed() < 1.0 and (body.gas > 0.0 or body.brake > 0.0) and clock > 1.0 else 0.0
+	if body.speed() >= 1.0 or clock <= 1.0:
+		_stuck = 0.0
+	elif body.gas > 0.0 or body.brake > 0.0:  # letting go only pauses it: many tap the gas at a wall, never holding it for STUCK
+		_stuck += dt
 	if _stuck < STUCK and not (points.away > LOST and pad.scored):
 		return
 	_stuck = 0.0
