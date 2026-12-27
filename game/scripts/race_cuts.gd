@@ -1,12 +1,10 @@
 extends RefCounted
-## Street races R3 (docs/design/street-races.md, F 2026-11-05: "they go only by the roads, never
-## the skróty"): the racers' shortcuts. game/data/race_cuts.json (tools/race_cuts.py) lists straight
-## cuts between two junctions across a plaza, a forecourt, a car park, a lawn or a wide pavement,
-## checked for a clear 2.8 m corridor and level ground. Here they are snapped to the lane graph's
-## nodes and handed out by knowledge: a rival knowing `share` of them gets each cut whose hash
-## (cut, rival) falls under it, the same ones every race (Zbyszek knows all, Słoik none).
+## Rivals can win by knowing shortcuts (F, 2026-12-13, street-races.md §9). The legacy cuts in
+## race_cuts.json join two ground junctions. The classifier keeps at-grade pavement crossings
+## with spans for Traffic's walker check. Knowledge hashes the original cut id and rival seed,
+## so the same rivals know a cut after other cuts are removed (Zbyszek knows all, Słoik none).
 ##
-## A cut is driven both ways, and joins the far junction's roads only where the cut doesn't turn
+## An approved direction joins the far junction's roads only where the cut doesn't turn
 ## more than EXIT_TURN off the road's way (worked out once, at load: `exits`). `links(share, seed)`
 ## gives the racer's table (traffic.gd Driver.cuts: {node: [edge on, metres, ...]}) and the
 ## routing's extra links (lane_graph.gd distances_to's `extra_in`: {node: [from, cost, ...]}: the
@@ -67,6 +65,8 @@ var width := PackedFloat32Array()
 var kind := PackedStringArray()
 ## Per race link (from `first_link` on), its id in the file.
 var link_id := PackedStringArray()
+## The original id of each legacy cut, including across filtering and map resnaps.
+var original_id := PackedInt32Array()
 ## Racer AI step 6a: the district each cut and link lies in (data/districts.json's id by the
 ## middle of its two junctions; "" outside them all), for a rival's home ground (`links`' `home`).
 var area := PackedStringArray()
@@ -89,12 +89,14 @@ static var _shapes := {}
 ## The wrong-way hops by the junctions they join, {Vector2i(a, b): the one-way street (edge) from
 ## b to a that the hop drives against}.
 static var _against := {}
+## Widened footway spans projected onto the directed chord of the snapped junctions.
+static var _footways: Dictionary[Vector2i, PackedFloat32Array] = {}
 var _graph
 
 
 ## Reads the file and snaps every cut to the graph (an exact match first: the file is made from
 ## the same centrum.json; else the nearest node within SNAP).
-func load_cuts(graph, path := PATH) -> void:
+func load_cuts(graph, path := PATH, include_rejected := false, links_path := "") -> void:
 	a.clear()
 	b.clear()
 	length.clear()
@@ -104,11 +106,13 @@ func load_cuts(graph, path := PATH) -> void:
 	width.clear()
 	kind.clear()
 	link_id.clear()
+	original_id.clear()
 	missed = 0
 	total = 0
 	_graph = graph
-	var pending := _load_links(graph, LINKS_PATH if path == PATH else "")
-	_read_cuts(graph, path)
+	var pending := _load_links(graph, LINKS_PATH if path == PATH else links_path)
+	_footways.clear()
+	_read_cuts(graph, path, include_rejected)
 	# The links after the cuts, so a cut keeps its number (and so who knows it, `knows`).
 	first_link = a.size()
 	for l: Array in pending:
@@ -127,7 +131,7 @@ func load_cuts(graph, path := PATH) -> void:
 	_mark_areas(graph)
 
 
-func _read_cuts(graph, path: String) -> void:
+func _read_cuts(graph, path: String, include_rejected: bool) -> void:
 	if not FileAccess.file_exists(path):
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -138,7 +142,11 @@ func _read_cuts(graph, path: String) -> void:
 	for n in graph.node_pos.size():
 		var p: Vector2 = graph.node_pos[n]
 		exact[Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))] = n
-	for c: Array in parsed.get("cuts", []):
+	var rows: Array = parsed.get("cuts", [])
+	if include_rejected and parsed.has("rejected"):
+		rows = rows + parsed.get("rejected", [])
+		rows.sort_custom(func(left: Array, right: Array) -> bool: return left[5] < right[5])
+	for c: Array in rows:
 		total += 1
 		var na := _node(graph, exact, Vector2(c[0], c[1]))
 		var nb := _node(graph, exact, Vector2(c[2], c[3]))
@@ -147,14 +155,62 @@ func _read_cuts(graph, path: String) -> void:
 			continue
 		a.append(na)
 		b.append(nb)
-		length.append(graph.node_pos[na].distance_to(graph.node_pos[nb]))
-		# A race link between the same two junctions: the link is that way (its curve, `curve`), the
-		# cut is the other way only.
-		exits_ab.append(PackedInt32Array() if _shapes.has(Vector2i(na, nb)) else _exits(graph, na, nb))
-		exits_ba.append(PackedInt32Array() if _shapes.has(Vector2i(nb, na)) else _exits(graph, nb, na))
+		var metres: float = graph.node_pos[na].distance_to(graph.node_pos[nb])
+		length.append(metres)
+		original_id.append(int(c[5]) if c.size() > 5 else a.size() - 1)
+		var directed: bool = c.size() > 6 and c[6] is Array and c[6].size() == 2 \
+				and (c[6][0] is Array or c[6][0] is String)
+		var ab := Vector2i(na, nb)
+		var ba := Vector2i(nb, na)
+		# A proved link owns its direction when it joins the same junctions.
+		for way in 2:
+			var pair := ab if way == 0 else ba
+			var blocked: bool = directed and c[6][way] is String and not include_rejected
+			var exits := PackedInt32Array() if blocked or _shapes.has(pair) else _exits(graph, pair.x, pair.y)
+			if way == 0:
+				exits_ab.append(exits)
+			else:
+				exits_ba.append(exits)
+			if directed and not exits.is_empty() and c[6][way] is Array:
+				_merge_spans(pair, PackedFloat32Array(c[6][way]))
 		shape.append(PackedVector2Array())
 		width.append(99.0)
 		kind.append("cut")
+		if not directed and c.size() > 6 and c[6] is Array and not c[6].is_empty():
+			var chord := Vector2(c[0], c[1]).distance_to(Vector2(c[2], c[3]))
+			var forward := PackedFloat32Array()
+			var reverse := PackedFloat32Array()
+			var spans: Array = c[6]
+			for k in spans.size():
+				forward.append(float(spans[k]) / chord * metres)
+				reverse.append((1.0 - float(spans[spans.size() - 1 - k]) / chord) * metres)
+			_merge_spans(ab, forward)
+			_merge_spans(ba, reverse)
+
+
+## Several legacy ids can snap to the same pair. Keep all of their crossing coverage.
+static func _merge_spans(pair: Vector2i, spans: PackedFloat32Array) -> void:
+	if spans.is_empty() or _shapes.has(pair):
+		return
+	var intervals: Array[Vector2] = []
+	for endpoints: PackedFloat32Array in [footways(pair), spans]:
+		for k in range(0, endpoints.size() - 1, 2):
+			intervals.append(Vector2(endpoints[k], endpoints[k + 1]))
+	intervals.sort_custom(func(left: Vector2, right: Vector2) -> bool: return left.x < right.x)
+	var merged := PackedFloat32Array()
+	for interval in intervals:
+		if not merged.is_empty() and interval.x <= merged[-1]:
+			merged[-1] = maxf(merged[-1], interval.y)
+		else:
+			merged.append(interval.x)
+			merged.append(interval.y)
+	_footways[pair] = merged
+
+
+## Footway spans in the cut's driving direction. A proved race link owns its own curve and
+## has no legacy spans, including where it overrides one direction of a cut.
+static func footways(cut: Vector2i) -> PackedFloat32Array:
+	return _footways.get(cut, PackedFloat32Array())
 
 
 ## The race links of `path` with a proof (none for ""): each a one-way cut from a to b with its
@@ -264,11 +320,12 @@ static func knows(i: int, share: float, seed: int) -> bool:
 ## of `share`, the race links of `yards` the racer dares (`narrow`: the narrowest it takes, m), and
 ## the wrong-way hops of `hops` (0: it never drives against a one-way street) but those along the
 ## streets of `no_hop` ({edge: true}: the hops it has refused this race, RacePlanner.Plan).
+## `no_cut` excludes refused directions by their ordered pair of junctions.
 ## A cut is not handed out onto a road of `shut` ({edge: true}: the streets its plan has found
 ## blocked. Step 6a: the metres round a blocked street counted the cut that joins the blocked
 ## street itself, 720 m short for Janusz behind a wall on Leona Kruczkowskiego; the plan she
 ## drives by never did).
-func links(share: float, seed: int, yards := 0.0, narrow := 99.0, hops := 0.0, no_hop := {}, home := [], shut := {}) -> Array:
+func links(share: float, seed: int, yards := 0.0, narrow := 99.0, hops := 0.0, no_hop := {}, home := [], shut := {}, no_cut := {}) -> Array:
 	var table := {}
 	var extra := {}
 	for i in a.size():
@@ -276,7 +333,7 @@ func links(share: float, seed: int, yards := 0.0, narrow := 99.0, hops := 0.0, n
 		# it dares; a wrong-way hop is a dare, not knowledge, and stays its own share.
 		var at_home := not home.is_empty() and area[i] != "" and home.has(area[i])
 		if shape[i].is_empty():
-			if not at_home and not knows(i, share, seed):
+			if not at_home and not knows(original_id[i], share, seed):
 				continue
 		elif kind[i] == "wrong":
 			if not knows(i - first_link + LINK_SEED, hops, seed) or no_hop.has(hop(a[i], b[i])):
@@ -285,6 +342,9 @@ func links(share: float, seed: int, yards := 0.0, narrow := 99.0, hops := 0.0, n
 			continue
 		for way in 2:
 			var from := a[i] if way == 0 else b[i]
+			var to := b[i] if way == 0 else a[i]
+			if no_cut.has(Vector2i(from, to)):
+				continue
 			var exits: PackedInt32Array = exits_ab[i] if way == 0 else exits_ba[i]
 			for g in exits:
 				if shut.has(g):

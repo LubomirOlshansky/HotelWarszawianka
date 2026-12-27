@@ -1,5 +1,14 @@
 # Pałac Prezydencki (the Presidential Palace): spec
 
+**v3, 2026-12-22 (Karowa reel pilot, job 7: the court and the back).** Where v3 differs from
+v2 and v1 below, v3 wins: the court is paved with pale stone slabs in a grid and the monument
+stands on a lighter paved square (no asphalt drive); the iron fence and the two sentry boxes stand
+on the hedge line behind the statue (u 57, seen on the night photo), not across the court at u 22;
+the statue is at u 75; the main block is only as wide as the court (v -24..25) with a 2 m white
+attic on the court side, a green sheet roof with skylights and two end bays on the garden side;
+low green-roofed links close the gaps beside it; the white garden pavilion with a ribbed dome
+stands at u -18, v -31.5; a long glazed gallery runs along the garden front.
+
 **v2, 2026-11-26 (Krakowskie Przedmieście rework for the trailer, F's go): a whole rebuild for the
 Codex queue.** Read "v2 changes" first; sections 1-8 below are the v1 spec, still right where v2
 does not overrule them. Refs (gitignored, never committed): `refs/kp_prezydencki/3dtiles/` (Google
@@ -96,6 +105,24 @@ forecourt on Krakowskie Przedmieście, the President's seat.
 
 ## 2. Massing
 
+3D check: refs/prez_block/3dtiles/prez_block_top.png 2026-12-22
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| part at -465, -953 | h 30.7 m, 537 m2 | Karowa 18a | not ours (site karowa18a) |
+| part at -491, -945 | h 20.8 m, 670 m2 | Karowa 20 beside the Bristol | not ours (LoD2 block, job 2) |
+| part at -607, -1008 | h 14.2 m, 193 m2 | the north street pavilion | match |
+| Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca at -582, -1036 | h 14 m | the Carmelite church | not ours (its own site) |
+| part at -491, -982 | h 14 m, 344 m2 | dome pavilion and its link | fixed: pavilion 9.6 m with dome, link 12.4 m, green roof |
+| part at -537, -1037 | h 14 m, 694 m2 | the range between the north wing and the church | not ours (LoD2 and the church) |
+| part at -506, -1009 | h 10.9 m, 1198 m2 | the main block, three floors and an attic | fixed: v -24..25, eaves 15.5 m |
+| part at -467, -986 | h 7.6 m, 55 m2 | outbuilding in the garden | not ours: a neighbouring plot that the city draws as its own LoD2 block |
+| part at -546, -955 | h 7.6 m, 1222 m2 | the south wing | match |
+| part at -591, -998 | h 7.6 m, 995 m2 | the north wing | match |
+| part at -475, -963 | h 4.3 m, 504 m2 | the flat roof behind the Bristol | not ours: a neighbouring plot that the city draws as its own LoD2 block |
+| part at -485, -983 | h 3 m, 76 m2 | the ribbed dome | fixed: radius 4.7 m, apex 14.5 m |
+| garden gallery | not mapped | long glazed lean-to along the garden front | fixed: added, 4.8 m, with its porch |
+
 Plan frame: origin (-514.0, -1005.5), the middle of the main block's front; u towards the
 street, axis (-0.9089, 0.4170) (WNW); v across (v < 0 north). From the outline: main block
 u -25..0, v -41..42 (with a garden annex u -25..-14, v 42..50); north wing u 0..84, v -40.5..-25.5;
@@ -106,6 +133,14 @@ pavilions 12 m to the cornice *(photo check: storeys)*. The forecourt between th
 forecourt) goes too.
 
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| court front of the main block | street, over the court | 270 | refs/prezydencki/night_1.jpg, refs/prezydencki/1.jpg | yes | seven ground-floor arches, six engaged columns, attic with figures |
+| street ends and lions | Krakowskie Przedmieście | 270 | refs/prezydencki/night_1.jpg, refs/prezydencki/2.jpg | yes | two pavilions, bollards, chains, lions, lit plaques, statue |
+| north outer side | the church | 180 | none (a narrow closed passage, seen only from the air) | no | two-storey wing, plain windows |
+| south outer side | the Bristol | 0 | none (a narrow closed passage, seen only from the air) | no | wing, link and dome pavilion |
+| garden back | the palace garden | 90 | none (the garden is closed to the public, seen only from the air) | no | two end bays, long glazed gallery, dome pavilion |
 
 - **Base**: rusticated, 4 m (the ground floor), a step darker.
 - **Floors**: tall windows between pilasters (M_MONUMENT) to the eaves; a cornice 0.4 m proud.
@@ -148,7 +183,24 @@ by the outline, the fence, the pedestals and the statue. Card: "Pałac Prezydenc
 książę Józef Poniatowski na koniu i cztery kamienne lwy.", EN "Prince Józef Poniatowski on
 horseback and four stone lions before it."
 
+## Night and hours
+
+Night check: refs/prezydencki/night_1.jpg 2026-12-22 (F's photo of 2026-11-26, from the street).
+Family: floodlit stone
+Profile: palace_warm
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| flood | wings, main block, pavilions, dome | cream white | dusk to dawn | FLOODLIT_SITES (stone and monument walls) |
+| lobby | wing lanterns and the lit plaques | warm | dusk to dawn | M_LAMP |
+
+By day and in rain: the pale slabs and white walls take the low sun; the court is unlit ground at
+night, so the lit walls frame a dark floor as on the photo.
+
 ## 7. Detail level and budget
+
+v3: L3, triangle budget 10000, an exception above the L3 range: the site covers a whole block and
+its paved court (about 1,300 triangles of slabs, 9,100 measured), all in the shared material.
 
 L2 for the wings, L3 for the portico, the statue and the gate: triangle budget 1300 (1181
 measured after the 2026-11-08 photo pass, in `check_mesh_quality.gd`). Shots: `--solo=prezydencki

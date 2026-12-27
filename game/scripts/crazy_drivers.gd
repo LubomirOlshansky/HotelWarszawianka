@@ -21,6 +21,7 @@ extends Node
 const CrazyRoute := preload("res://scripts/crazy_route.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 ## A cut-in or block counts within this of the player's car (m).
 const CUT_NEAR := 25.0
@@ -148,7 +149,7 @@ func step(dt: float) -> void:
 func _cut(d: Object) -> void:
 	cuts += 1
 	if sfx != null:
-		sfx.play_at("horn", (d.pos as Vector3) + Vector3.UP * 0.5)
+		sfx.try_traffic_horn((d.pos as Vector3) + Vector3.UP * 0.5, false, 0.0, Sfx.HornReason.CRAZY)
 		horns += 1
 	_log("%s cut in at %.0f, %.0f" % [GROUPS[d.crazy], d.pos.x, d.pos.z])
 	if _talked.has(d) or dialogue == null:

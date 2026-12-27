@@ -110,7 +110,7 @@ func build() -> void:
 			"lamp":
 				Props.add_park_lamp(st, xf)
 		count += 1
-	pour(st.commit(), true, "SkwerZlotaProps")
+	pour(st, true, "SkwerZlotaProps")
 	part(body)
 
 

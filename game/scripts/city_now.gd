@@ -39,7 +39,7 @@ static func facts(hour: float, weekday: int, extra := {}) -> Array[Dictionary]:
 			out.append(f)
 	for id: String in Packs.RUN_CLUBS:
 		var club: Dictionary = Packs.RUN_CLUBS[id]
-		if Packs.club_on(club["hours"], h, weekday):
+		if Packs.club_count(club, h, weekday) > 0:
 			out.append(_fact("run_club:" + id, "run_club", club["name"], club["name"]))
 	if Fans.match_on(h, weekday):
 		out.append(_fact("match", "match"))

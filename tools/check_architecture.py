@@ -25,7 +25,14 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    Android). The landmark parts (every game/scripts/landmarks/*.gd but LANDMARK_BASES) each extend
    landmarks/shared.gd, are listed in landmarks.gd's PARTS (it loads them one at a time and calls
    into them with `_run`), define no function another part defines, and are never preloaded by
-   landmarks.gd, the bases or another part. game/tools/check_load_memory.gd measures the result.
+   any script under game/scripts/ (it would be compiled with main.tscn at the start; since 2026-12-26
+   not only landmarks.gd, the bases and the parts are held to it). And the start reaches none of the
+   side scenes of OPENED_LATER: no chain of `preload`s and `extends` leads from main.gd or a landmark
+   part to one (since 2026-12-27 the whole chain is followed, so a scene may preload its own pieces).
+   game/tools/check_load_memory.gd measures the result.
+6. Android ids (2026-12-21, Play updates failing on the Nothing phone): the Android preset keeps the
+   Play package id, and `tools/export_android.sh --apk` (debug key, for adb) builds under its own
+   DEV_PACKAGE, never the Play id (a debug-signed install blocks Play's updates).
 4. Ratchets (RATCHETS): a count that may go down, not up. An exact one fails above its number
    and warns below it, so the pull request that lowers it writes the new number here (the warning
    does not hold up another lane's change). A band (main.gd's size) has room above the measured
@@ -52,7 +59,11 @@ POLISH = re.compile("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 # Scripts whose Polish words are the city's own (signs, shop fronts, place and street names, the
 # font's glyphs), not lines of play: TD-19 counts the rest. A place script (`extends place.gd`)
 # and anything under landmarks/ count as signs too.
-SIGN_SCRIPTS = {"landmarks.gd", "storefronts.gd", "neon_signs.gd", "map_builder.gd", "map_icons.gd", "pixel_font.gd"}
+SIGN_SCRIPTS = {"landmarks.gd", "storefronts.gd", "neon_signs.gd", "map_builder.gd", "map_icons.gd", "pixel_font.gd",
+        # The 3D padel clubs' painted boards (WTS DESKA, PALETY PADEL · BŁONIA): signs on walls, not words said.
+        "padel3d/venue.gd", "padel3d/venue_deska.gd", "padel3d/venue_palety.gd",
+        # Lettering built into the quay plaque and the starter's pontoon.
+        "river/river_bank.gd", "river/river_model_fleet.gd"}
 
 # Boundaries at zero: (name, regex, whether the regex reads the strings, the scripts allowed). The
 # regex reads the code with comments and strings blanked, or with comments only blanked when the
@@ -73,13 +84,21 @@ BOUNDARIES = [
 
 # The scripts whose code a sector's build runs on the streamer's worker, and the calls that wait for
 # the main thread there (comments and strings blanked; `preload` is compile time and passes).
-WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd"}
+WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd", "front_kit.gd",
+                  "chain_catalogue.gd", "furniture_models.gd"}
 WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
 WORKER_LIST = "game/tools/worker_main_thread.json"
 # 5. Script chains (2026-12-06): how deep and how long one `extends` chain may be.
 MAX_EXTENDS_DEPTH = 4
 MAX_CHAIN_LINES = 30000
 LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarmark_kit.gd"}
+# Side scenes `load()`ed when the player first opens them, so the start never compiles them.
+OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_window_ui.gd", "lounge.gd",
+        # 2026-12-27 (TD-55): the chair race, the drift stadium, the beer pong and THE TAPCZAN's room.
+        "chair_match.gd", "chair_lobby.gd", "chair_art.gd", "chair_sim.gd",
+        "drift_venue.gd", "drift_dress.gd", "drift_paddock.gd", "drift_yard.gd", "drift_drive.gd", "drift_ui.gd",
+        "drift_picker.gd", "drift_pad.gd", "drift_tandem.gd", "drift_points.gd", "drift_body.gd", "drift_pilot.gd",
+        "tapczan_room.gd", "tapczan_ui.gd", "pong_match.gd", "pong_sim.gd")
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
@@ -180,7 +199,7 @@ RATCHETS = {
     "main.gd functions": (258, "band"),  # 252 + 6
     "main.gd _build_* lines": (1613, "band"),  # 1,573 + 40 after TD-4 b12 (the wiring of the kit is out; phase 2 next)
     "main.gd flags. reads": (470, "band"),  # 460 + 10 after TD-4 b12 (activities read their own; test flags in the harness)
-    "main.gd private busy tests": (4, "exact"),  # _free_block, _story_free, _world_free, _ev_free (TD-1)
+    "main.gd private busy tests": (3, "exact"),  # _free_block, _story_free, _world_free, _ev_free (TD-1)
     # TD-4 b (docs/design/wiring-out-of-main.md): an activity of the kit wires itself and main.gd joins
     # it with `_join` (or `_install`, then `_add`); this counts the calls still wired by hand (the two
     # tours share one). Measured on b1's head (2026-11-15): 12; on b2's: 11; on b3's: 10; on b4's: 9; on b5's: 8; on b6's: 7; on b7's: 6; on b8's: 4 (Łuber and the deliveries, two); on b9's: 3; on b10's: 2; on b11's: 1; on b12's: 0 (the rescue line, the last). It stays at 0.
@@ -191,7 +210,8 @@ RATCHETS = {
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
     # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
-    "wallet writes outside wallet.gd": (102, "exact"),
+    # 99 on 2026-12-24 (Za deckami gone; its follower in Smoła keeps two values, not five).
+    "wallet writes outside wallet.gd": (98, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
@@ -359,15 +379,61 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
     for name in listed:
         if f"landmarks/{name}.gd" not in texts:
             problems.append(f"landmarks.gd's PARTS names {name}, and there is no game/scripts/landmarks/{name}.gd (rule 5)")
-    for rel in ["landmarks.gd", "facade_kit.gd"] + sorted(LANDMARK_BASES) + parts:
-        if rel not in texts:
-            continue
+    # Every script of the game, not only the landmarks' own (2026-12-26): seven small ones preloaded a part
+    # for a constant or two, and each part was compiled with main.tscn at the start.
+    for rel in sorted(texts):
         # A preload line outside a comment (the code lines only: blanking every part is slow).
         code = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln)
         for part in parts:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
-                        "time (part_scripts), and what two parts share goes to landmarks/shared.gd (rule 5)")
+                        "time (part_scripts), and what two parts or the game share goes to landmarks/shared.gd (rule 5)")
+    came = {rel: "" for rel in ["main.gd", *parts] if rel in texts}  # each script the start compiles: who brought it
+    todo = list(came)
+    while todo:
+        rel = todo.pop()
+        lines = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln or ln.startswith("extends"))
+        for got in re.findall(r'\b(?:preload\s*\(\s*|extends\s+)"res://scripts/([^"]+\.gd)"', lines):
+            if got in texts and got not in came:
+                came[got] = rel
+                todo.append(got)
+    for late in OPENED_LATER:
+        if late in came:
+            chain = [late]
+            while came[chain[-1]]:
+                chain.append(came[chain[-1]])
+            problems.append(f"game/scripts/{chain[1]} preloads {late}, and the start loads it ({' -> '.join(chain[::-1])}): "
+                    "it loads when the player first opens it (rule 5, OPENED_LATER)")
+        elif late not in texts:
+            problems.append(f"OPENED_LATER names {late}, and there is no game/scripts/{late} (rule 5)")
+    return problems
+
+
+PLAY_PACKAGE = "com.olshanskysoft.nocnawarszawa"
+
+
+def android_package_problems(root: pathlib.Path) -> list[str]:
+    """Rule 6: the debug APK never shares the Play package id (the Nothing phone's failing updates).
+
+    A test phone that holds a debug-signed build under the Play package id cannot take a Google Play
+    update (INSTALL_FAILED_UPDATE_INCOMPATIBLE: the signatures differ) until the app is uninstalled.
+    So the committed Android preset keeps the Play id, and tools/export_android.sh --apk sets a
+    different DEV_PACKAGE (not the Play id, not empty) in its temporary copy of the preset."""
+    problems = []
+    presets, script = root / "game" / "export_presets.cfg", root / "tools" / "export_android.sh"
+    try:
+        cfg, sh = presets.read_text(encoding="utf-8"), script.read_text(encoding="utf-8")
+    except OSError:
+        return problems  # a --root copy without them (the selftest's) has nothing to check
+    m = re.search(r'name="Android".*?package/unique_name="([^"]*)"', cfg, re.S)
+    if not m or m.group(1) != PLAY_PACKAGE:
+        problems.append(f"game/export_presets.cfg: the Android preset's package/unique_name must be {PLAY_PACKAGE} (Play has it) (rule 6)")
+    dev = re.search(r"^DEV_PACKAGE=(\S+)", sh, re.M)
+    if not dev or dev.group(1) == PLAY_PACKAGE or not dev.group(1).startswith(PLAY_PACKAGE + "."):
+        problems.append(f"tools/export_android.sh needs DEV_PACKAGE={PLAY_PACKAGE}.<suffix> for --apk: a debug build under "
+                        "the Play id blocks every Play update on that phone (rule 6)")
+    if "package/unique_name=" not in sh or "$DEV_PACKAGE" not in sh.split("if (( apk ))", 1)[-1].split("else", 1)[0]:
+        problems.append("tools/export_android.sh --apk does not set the preset's package id to $DEV_PACKAGE (rule 6)")
     return problems
 
 
@@ -459,6 +525,9 @@ def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
 
     # 5. Script chains.
     problems.extend(chain_problems(scripts_dir, scripts))
+
+    # 6. The debug APK's own package id.
+    problems.extend(android_package_problems(root))
 
     # 4. Ratchets.
     for name, (ceiling, kind) in RATCHETS.items():
@@ -581,6 +650,12 @@ def selftest() -> int:
             ("landmarks/row_237.gd", "\nfunc _build_kemal(_s: Dictionary) -> void:\n\tpass\n", "func _build_kemal is in both"),
             ("landmarks/row_237.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/centre.gd\")\n",
                 "game/scripts/landmarks/row_237.gd preloads the part landmarks/centre.gd"),
+            ("eggs.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/river.gd\")\n",
+                "game/scripts/eggs.gd preloads the part landmarks/river.gd"),
+            ("main.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/lounge.gd\")\n", "any:game/scripts/main.gd preloads lounge.gd"),
+            ("lang.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/chair_match.gd\")\n",
+                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it (main.gd -> "),
+            ("chair_match.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/pong_match.gd\")\n", ""),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
         ]
         for rel, change, want in cases:

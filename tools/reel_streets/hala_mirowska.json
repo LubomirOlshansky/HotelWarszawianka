@@ -1,0 +1,22 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap one-ways and widths as in centrum.json; Street View of May 2026 and Mapillary 2019 to 2025 (cars parked nose-in on both sides of Plac Mirowski, no bus stop on it); no bus is filmed",
+ "streets": {
+  "Plac Mirowski": {
+   "bus": [],
+   "note": "The market's delivery street, two-way, cars nose-in on both sides."
+  },
+  "Ptasia": {
+   "bus": [],
+   "note": "Two-way, runs on into Plac Mirowski."
+  },
+  "Marszałkowska": {
+   "bus": [],
+   "note": "Buses run here, none is filmed; look the lines up before one is."
+  },
+  "Aleja Jana Pawła II": {
+   "bus": [],
+   "note": "Trams in the middle; no bus is filmed."
+  }
+ }
+}

@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## The frame is the market's (landmarks/jarmark.gd: u along Marszałkowska, v towards the Palace).
 
-const Market := preload("res://scripts/landmarks/jarmark.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 
 ## The view this near the market's middle (m) brings the strollers up.
@@ -47,7 +47,7 @@ const PAIR_GAP := 0.42
 
 ## The market's middle on the map.
 static func centre() -> Vector2:
-	return Market._jm_world(CENTRE_UV.x, CENTRE_UV.y)
+	return Shared._jm_world(CENTRE_UV.x, CENTRE_UV.y)
 
 
 ## Is the market's walking life up, the view this near and the market open?
@@ -57,14 +57,14 @@ static func near(eye: Vector2, hour: float) -> bool:
 
 ## How high a stroller stands at p over the ground (the market's asphalt on the car park).
 static func lift(p: Vector2) -> float:
-	return Market.jarmark_lift(p)
+	return Shared.jarmark_lift(p)
 
 
 ## The strollers' figures at clock `t` and `hour`: [position (map x, z), yaw, shirt, trousers, scale].
 static func walker_figures(t: float, hour: float) -> Array:
 	var out: Array = []
 	var n := roundi(WALKERS.size() * Crowds.jarmark_level(hour, false))
-	var a := Market.JM_AXIS.normalized()
+	var a := Shared.JM_AXIS.normalized()
 	var b := Vector2(-a.y, a.x)
 	for i in n:
 		var w: Array = WALKERS[i]
@@ -80,7 +80,7 @@ static func walker_figures(t: float, hour: float) -> Array:
 		var face := (a * duv.x + b * duv.y).normalized()
 		var side := Vector2(-face.y, face.x)
 		var uv := p0.lerp(p1, k)
-		var centre_ := Market._jm_world(uv.x, uv.y) + side * float(w[4]) * float(ai[4])
+		var centre_ := Shared._jm_world(uv.x, uv.y) + side * float(w[4]) * float(ai[4])
 		var yaw := atan2(-face.x, -face.y)
 		var c1 := Color(str(w[5]))
 		var c2 := Color(str(w[6])) if str(w[6]) != "" else c1

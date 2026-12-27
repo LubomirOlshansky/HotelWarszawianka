@@ -23,6 +23,7 @@ const TargetRoute := preload("res://scripts/target_route.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 
 const DT := 1.0 / 20.0
 const SPEED := 12.0
@@ -53,7 +54,7 @@ class GuideHud extends Fakes.Hud:
 	var junction := Vector2.INF
 	var lane_near := false
 
-	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF) -> void:
+	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF, _generation := -1) -> void:
 		turn_m = distance if ok else -1.0
 		trip_m = road_m if ok else -1.0
 		exit_hint = exit if ok else 0
@@ -74,6 +75,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_reverse_heading()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not data is Dictionary:
 		print("check_road_arrow: FAIL (no map/centrum.json)")
@@ -88,6 +90,7 @@ func _run() -> void:
 	_hint_timing(20.0)
 	_hint_timing(40.0)
 	_roundabout_exit()
+	_first_delivery_turn(data["pois"], map)
 	_offroad_connector()
 	_blocked_tail()
 	rng.seed = 20261203
@@ -118,6 +121,28 @@ func _run() -> void:
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		problems.append(what)
+
+
+## A smoothed travel heading must converge when the car reverses along the same axis.
+func _reverse_heading() -> void:
+	var hud := Fakes.Hud.new()
+	var tr := TargetRoute.new(hud)
+	hud.heading = Vector2.RIGHT
+	tr._car_tick(0.1)
+	for i in 8:
+		hud.car_at += Vector2.RIGHT
+		tr._car_tick(0.1)
+	for i in 8:
+		hud.car_at += Vector2.LEFT
+		tr._car_tick(0.1)
+	_expect(tr._heading().dot(Vector2.LEFT) > 0.9, "reversing on the same axis changes the travel heading")
+	hud.car_at += Vector2.DOWN * 300.0
+	tr._car_tick(0.1)
+	hud.car_at += Vector2.DOWN
+	tr._car_tick(0.1)
+	_expect(tr._heading().dot(Vector2.DOWN) > 0.9, "a tow clears the old travel direction")
+	tr.free()
+	hud.free()
 
 
 ## The hint starts within one simulation step of its speed-scaled range, then reaches zero and
@@ -223,6 +248,60 @@ func _check_entrance(track: RouteTrack, turn: Dictionary, at: Vector3, label: St
 	var junction := track.pts[k] if int(turn["exit"]) > 0 else turn["junction"] as Vector2
 	var past := s - graph.project(edge, junction)
 	_expect(past >= 4.0 and past <= 6.0, label + " is 4–6 m inside the outgoing road (%.2f m)" % past)
+
+
+func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
+	var jobs := Jobs.new()
+	jobs.graph = graph
+	jobs.map = map
+	for poi: Dictionary in pois:
+		if poi.get("id") == "n1272611815":
+			jobs._add_first_customer(poi)
+			break
+	var door: Dictionary = jobs._first_customer
+	jobs.free()
+	_expect(not door.is_empty(), "the pavilion has a delivery destination")
+	if door.is_empty():
+		return
+	var ring: Vector3 = door["ring"]
+	var goal := Vector2(ring.x, ring.z)
+	var line := RouteLine.new(graph)
+	line.to_lane(door["edge"], door["s"], goal)
+	var approach := 4965
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	hud.markers.set_target(goal, Color.ORANGE)
+	for metres: float in [18.0, 14.0, 8.0]:
+		var s: float = graph.e_len[approach] - metres
+		hud.car_at = graph.point_at(approach, s, graph.lane_offset(approach, 0))
+		hud.heading = graph.direction(approach, s)
+		var route := line.candidate(hud.car_at, hud.heading)
+		hud.set_minimap_route(route, Color.RED, "jobs", line.ids)
+		tr.tick(DT)
+		var turn := tr.next_turn()
+		var label := "pavilion at %.0f m" % metres
+		_expect(turn.get("side") == -1 and hud.junction.is_finite(), label + " keeps the left cue and junction dot")
+		if turn.get("side") == -1:
+			_check_entrance(tr._shown, tr._shown.turns[tr._next], turn["entrance"], label)
+			_expect(turn.get("street") == "Świętokrzyska", label + " names Świętokrzyska")
+	var west := 3085
+	hud.car_at = graph.point_at(west, 25.0, graph.lane_offset(west, 0))
+	hud.heading = graph.direction(west, 25.0)
+	var passed := line.candidate(hud.car_at, hud.heading)
+	hud.set_minimap_route(passed, Color.RED, "jobs", line.ids)
+	tr.tick(DT)
+	_expect(tr.next_turn().is_empty() and not hud.junction.is_finite(), "the pavilion crossing cue clears once past it")
+	var straight := 260
+	hud.car_at = graph.point_at(approach, graph.e_len[approach] - 8.0, graph.lane_offset(approach, 0))
+	hud.heading = graph.direction(approach, graph.e_s1[approach])
+	line.to_lane(straight, graph.e_s0[straight] + 20.0)
+	var bypass := line.candidate(hud.car_at, hud.heading)
+	hud.markers.set_target(bypass[-1], Color.ORANGE)
+	hud.set_minimap_route(bypass, Color.RED, "jobs", line.ids)
+	tr.tick(DT)
+	_expect(tr.next_turn().is_empty(), "a route that continues on Marszałkowska clears the pavilion turn")
+	tr.free()
+	hud.free()
 
 
 ## A route can contain an open-ground link. Being on that line does not put the car on a lane.

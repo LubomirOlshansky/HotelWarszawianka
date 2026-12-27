@@ -16,9 +16,9 @@ const Tour := preload("res://scripts/tour.gd")
 
 const SCRIPTS := "res://scripts"
 ## A script's own name filled from the file.
-const OWN := "static var ([A-Z_]+): [A-Za-z0-9]+ = Pacer\\.(num|span|pair)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
+const OWN := "static var ([A-Z_]+): [A-Za-z0-9]+ = Pacer\\.(num|span|pair|ids)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
 ## Any ask with a written source and key.
-const ASK := "Pacer\\.(num|span|pair)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
+const ASK := "Pacer\\.(num|span|pair|ids)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
 
 var _fails: Array[String] = []
 var _numbers := 0
@@ -39,6 +39,7 @@ func _go() -> void:
 		return
 	_expect(d.has("lengths"), "missing lengths table")
 	_sane(d)
+	_street_moments(d.get("street_moments", {}))
 	_asks()
 	_tours()
 	_unused(d)
@@ -51,6 +52,20 @@ func _go() -> void:
 		for f in _fails:
 			print("check_pacing: FAIL " + f)
 		quit(1)
+
+
+func _street_moments(config: Dictionary) -> void:
+	var lookahead: Array = config.get("lookahead", [])
+	var major_gap: Array = config.get("major_gap", [])
+	_expect(lookahead.size() == 2 and major_gap.size() == 2 and float(major_gap[0]) > float(lookahead[1]),
+			"street moments need a major quiet interval longer than a placement horizon")
+	var small_gap: Array = config.get("small_gap", [])
+	_expect(small_gap.size() == 2 and major_gap.size() == 2 and float(small_gap[0]) > float(lookahead[1])
+			and float(small_gap[1]) < float(major_gap[0]),
+			"street moments: small ones come more often than big ones, and further apart than a placement horizon")
+	var apart: float = config.get("apart", 0.0)
+	_expect(apart > 0.0 and small_gap.size() == 2 and apart < float(small_gap[0]), "street moments: `apart` is shorter than the small gap")
+	_expect(float(config.get("kind_gap", 0.0)) >= 300.0, "street moments: a seen kind rests at least 5 minutes")
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -86,7 +101,13 @@ func _sane(d: Dictionary) -> void:
 			_numbers += 1
 			var v: Variant = src[k]
 			var w := "%s.%s" % [s, k]
-			if s == "reading":
+			if s == "story" and k == "rering_chapters":
+				var arc := preload("res://scripts/story_arc.gd")
+				_expect(v is Array and not v.is_empty() and v.all(func(id: Variant) -> bool: return id in arc.ids()),
+						w + " must list story chapter ids")
+			elif s == "story" and k == "rering_max":
+				_expect((v is float or v is int) and float(v) > 0.0 and float(v) == floorf(v), w + " must be a positive integer")
+			elif s == "reading":
 				_expect((v is float or v is int) and float(v) == floorf(v) and (float(v) >= 0.0 if k in ["fast", "quiet"] else float(v) > 0.0),
 						w + " must be a whole word allowance")
 			elif typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
@@ -125,6 +146,16 @@ func _all_numbers(a: Array) -> bool:
 	return true
 
 
+## A script's static value, or the one its inner class holds (road_rules.gd Recency).
+func _held(script: GDScript, own_name: String) -> Variant:
+	for holder: Variant in [script] + script.get_script_constant_map().values():
+		if holder is GDScript and (holder == script or (holder as GDScript).resource_path == ""):
+			var value: Variant = (holder as GDScript).get(own_name)
+			if value != null:
+				return value
+	return null
+
+
 ## The scripts that ask, read as text and loaded: every own name holds the file's value.
 func _asks() -> void:
 	var own := RegEx.create_from_string(OWN)
@@ -142,7 +173,8 @@ func _asks() -> void:
 			_names += 1
 			var own_name := m.get_string(1)
 			var file: Variant = _wanted(m.get_string(2), m.get_string(3), m.get_string(4))
-			_expect(script.get(own_name) == file, "%s %s is %s, the file says %s" % [f, own_name, str(script.get(own_name)), str(file)])
+			var held: Variant = _held(script, own_name)
+			_expect(held == file, "%s %s is %s, the file says %s" % [f, own_name, str(held), str(file)])
 		for m: RegExMatch in ask.search_all(text):
 			_wanted(m.get_string(1), m.get_string(2), m.get_string(3))
 	# The kit's defaults are fields, filled when an activity is made.
@@ -158,6 +190,8 @@ func _wanted(fn: String, source: String, key: String) -> Variant:
 			return Pacer.num(source, key)
 		"span":
 			return Pacer.span(source, key)
+		"ids":
+			return Pacer.ids(source, key)
 		_:
 			return Pacer.pair(source, key)
 

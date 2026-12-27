@@ -71,7 +71,7 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
         "missing or left behind (car falls through or sticks), worker-thread safety.",
     ),
     "platform": (
-        ("game/project.godot", "game/export_presets.cfg", "game/addons/nw_android_export", "tools/export_", ".github/",
+        ("game/project.godot", "game/export_presets.cfg", "game/addons/nw_android_export", "game/icons/", "tools/export_", ".github/",
          "tools/ci_", "tools/verify.sh"),
         "Export and platform settings (iOS/Android), project settings that change every device, "
         "CI and gate rules that could skip a check or pass on failure.",
@@ -83,7 +83,7 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
     ),
 }
 # Paths no review needs (docs, art, sound); anything else unmatched is reported.
-QUIET = ("docs/", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE")
+QUIET = ("docs/", ".gitignore", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE")
 
 
 def git(*args: str) -> str:

@@ -12,6 +12,30 @@ F approved the proposal as posted in the thread; the voice-over comes later; tes
 after the build. Code: `game/scripts/street_meet.gd`, check `game/tools/check_street_meet.gd`
 (verify step `meet`).
 
+## Where it happens now (F's build 21 pass, 21 Dec)
+
+F: "redesign the whole quest", through the best modelled places, not Praga. This section wins over
+the places named further down, which are the record of the earlier versions.
+
+| Beat | Place | Why there |
+| --- | --- | --- |
+| Meet 1, raid 1 | Plac Teatralny, before Teatr Wielki | an open square under a landmark, clear of fences and the Christmas market |
+| The race | Senatorska, **the gate on Plac Bankowy**, Marszałkowska, Aleje Jerozolimskie by Śródmieście station | about 2.6 km. The gate keeps the pack off Plac Piłsudskiego: the shortest way passes the Tomb, where nothing of the quest may go |
+| Meet 2, raid 2 | the lawn and paths north of Aleje by Śródmieście station | next to the race's finish; the light watches Aleje, the ways out are east and north |
+| The drag | the northbound Chałubińskiego flyover past Centralna | 440 m dead straight, two lanes between rails, no junction, no lights, no cross traffic; 800 m from meet 2 |
+
+- **The race has two legs.** The arrow, the beacon and the status lead to the gate, then to the finish;
+  the finish counts for nobody before the gate. Every rival's plan for the second leg is searched on
+  the way to the gate (`race_session.gd` `_plan_ahead`).
+- **Rivals drive into the second ring** in view instead of appearing in it.
+- **The strip is a deck.** Every height on it comes from `strip_at`; traffic on the roundabout under it
+  is not on the strip. It is kept clear 160 m past the finish, so the car can coast out.
+- **Tried and dropped for the drag:** Emilii Plater (the road wanders and is 6 m wide, trees hide it from
+  the driving camera), Aleje (lights and cross traffic), Zieleniecka (Praga).
+- **Measured** (real car, average driver, three draws): the race 142 s in Low traffic and 208 s in Busy
+  (the stadium race 180 and 251). The drag in the city: perfect shifts 11.5 s, Tadek 13.4 s, a run
+  left to the automatic box 15.7 s.
+
 ## Names (parodies only)
 
 | Who / what | In game | Parody of |
@@ -26,7 +50,7 @@ after the build. Code: `game/scripts/street_meet.gd`, check `game/tools/check_st
 No characters, quotes, catchphrases or memes from the films or games that inspired the genre
 (`check_street_meet` rejects the obvious ones and every brand in `brand_denylist.json`).
 
-## The flow
+## The flow (as first built; places: see above)
 
 1. **The call** (night, 21:00-04:00, nothing else on; 4-8 minutes into a night, then 25-40 min
    apart). ODBIERZ / ODRZUĆ, then JADĘ! / NIE DZIŚ. The rescue calls pause.

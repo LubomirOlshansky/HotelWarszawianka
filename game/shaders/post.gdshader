@@ -14,6 +14,10 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 // night, smeared a little along the ray (rough water, wet asphalt). Steps per pixel
 // are the quality setting's (0 switches it off). Then the rain: three layers of
 // one-pixel streaks falling at a slant, drifting with the view a little.
+//
+// Winter snowfall (weather.gd set_season, Settings → Pora roku, --season=winter): two layers
+// on Low and Medium, three above. The dots drift down and sideways and catch the light. Off (one
+// branch) unless it is winter; never together with the rain streaks.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/ghost.gdshaderinc"
@@ -71,7 +75,10 @@ uniform float rain = 0.0;
 uniform float rain_density = 1.0;
 uniform vec2 rain_shift = vec2(0.0);
 global uniform float wetness;
+uniform float snowfall = 0.0;
+global uniform float simple_snow;
 global uniform float daylight;
+global uniform vec3 edge_haze;
 global uniform float lights_on;
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -132,6 +139,26 @@ float rain_layer(vec2 frag, vec2 cell_size, float speed, float len, float slant,
 	return on * (0.45 + 0.55 * (p.y - y0) / len);
 }
 
+// Snowflakes of one layer: in some cells a `size`-pixel dot, falling at `speed` px/s and
+// swaying sideways by up to `sway` px, each row on its own phase.
+// Compute the dot and its wider rim from the same drifting cell, including at full quality.
+vec2 snow_layer(vec2 frag, float cell, float speed, float sway, float density, vec2 sizes, float seed) {
+	vec2 p = frag;
+	p.y -= TIME * speed;
+	float row = floor(p.y / cell);
+	p.x += sin(TIME * (0.6 + 0.5 * hash(vec2(row, seed))) + hash(vec2(seed, row)) * 6.283) * sway + TIME * speed * 0.12;
+	vec2 c = floor(p / cell);
+	if (hash(c + seed) > density) {
+		return vec2(0.0);
+	}
+	vec2 o = (c + 0.2 + 0.6 * vec2(hash(c + seed + 1.7), hash(c + seed + 3.1))) * cell;
+	vec2 d = abs(p - o);
+	return step(vec2(max(d.x, d.y)), sizes * 0.5) * (0.55 + 0.45 * hash(c + seed + 5.3));
+}
+
+// Nearer than this (metres) a lens sees only the car's cabin (cabin.gd), and it is dry in there.
+const float CABIN_REACH = 1.7;
+
 void fragment() {
 	vec2 px = 1.0 / VIEWPORT_SIZE;
 	vec3 col = texture(screen_tex, SCREEN_UV).rgb;
@@ -148,6 +175,14 @@ void fragment() {
 	jump = max(jump, -vd.z - c);
 	jump = max(jump, -vu.z - c);
 	float edge = step(depth_threshold, jump);
+	// The street-level views (eye_view.gd) look through a perspective lens: the ground running away
+	// from the eye jumps more than any threshold between two pixels, so an edge is where 1 / depth
+	// leaves the straight line a flat surface gives it.
+	bool lens = PROJECTION_MATRIX[3].w < 0.5;
+	if (lens) {
+		float bend = max(2.0 + c * (1.0 / vr.z + 1.0 / vl.z), 2.0 + c * (1.0 / vd.z + 1.0 / vu.z));
+		edge = step(depth_threshold / (c + depth_threshold), bend);
+	}
 	if (edge > 0.0 && occlusion_radius > 0.0) {
 		// No outlines on the occlusion ghost's pixels (loop 1): every pixel it keeps stands
 		// in front of the street showing through beside it, and outlining each one turned
@@ -156,7 +191,7 @@ void fragment() {
 		edge *= 1.0 - step(0.02, ghost_fade(vc.xy, wc.xz));
 	}
 
-	if (reflect_steps > 0 && texture(depth_tex, SCREEN_UV).r > 0.0 && jump < 0.6) {
+	if (reflect_steps > 0 && texture(depth_tex, SCREEN_UV).r > 0.0 && (lens ? edge < 0.5 && c > CABIN_REACH : jump < 0.6)) {
 		// A level surface? Its normal from the neighbours (view space, then world).
 		vec3 n_view = normalize(cross(vr - vl, vu - vd));
 		vec3 n = (INV_VIEW_MATRIX * vec4(n_view, 0.0)).xyz;
@@ -190,6 +225,12 @@ void fragment() {
 			vec3 r_view = (VIEW_MATRIX * vec4(r, 0.0)).xyz;
 			vec2 duv = (PROJECTION_MATRIX * vec4(r_view, 0.0)).xy * 0.5;
 			float span = 30.0;
+			if (lens) {
+				// Through a lens every pixel looks its own way and the ray bends on the screen: each
+				// step below is put through the projection, longer steps further out.
+				r_view = reflect(normalize(vc), (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+				span = 90.0;
+			}
 			float step_t = span / float(reflect_steps);
 			float thickness = step_t * 0.6 + 2.0;
 			ivec2 bp = ivec2(FRAGCOORD.xy) % 4;
@@ -202,6 +243,14 @@ void fragment() {
 				}
 				float t = step_t * (float(k) + jitter);
 				vec2 uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
+				if (lens) {
+					float before = t;
+					t *= t / span;
+					thickness = 1.0 + 2.0 * step_t * before / span;
+					vec4 on = PROJECTION_MATRIX * vec4(vc + r_view * t, 1.0);
+					duv = (on.xy / on.w * 0.5 + 0.5 - SCREEN_UV) / max(t, 0.001);
+					uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
+				}
 				if (uv.y < 0.0 || uv.y > 1.0 || uv.x < 0.0 || uv.x > 1.0) {
 					break;
 				}
@@ -216,6 +265,9 @@ void fragment() {
 					float lo = max(t - step_t, 0.0);
 					float hi = t;
 					for (int b = 0; b < reflect_refine; b++) {
+						if (lens) {
+							break;  // its steps bend on the screen: the coarse hit is enough
+						}
 						float mid = 0.5 * (lo + hi);
 						vec2 muv = SCREEN_UV + duv * mid + vec2(wobble, 0.0);
 						float gap = c - r_view.z * mid - linear_depth(muv, INV_PROJECTION_MATRIX);
@@ -227,10 +279,11 @@ void fragment() {
 					}
 					t = hi;
 					uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
+					vec2 smear = lens ? vec2(0.0, 5.0 * px.y) : duv * step_t * 0.35;
 					// A hit: smear it a little along the ray (rough water, wet asphalt).
 					vec3 hit = texture(screen_tex, uv).rgb * 0.5
-							+ texture(screen_tex, uv - duv * step_t * 0.35).rgb * 0.25
-							+ texture(screen_tex, uv + duv * step_t * 0.35).rgb * 0.25;
+							+ texture(screen_tex, uv - smear).rgb * 0.25
+							+ texture(screen_tex, uv + smear).rgb * 0.25;
 					// By day the water shows what stands over it as a darker band (its shade),
 					// not a pale copy of a concrete deck reading as a wake (loop 1).
 					hit = mix(hit, col * 0.62, water * (1.0 - lights_on));
@@ -251,6 +304,12 @@ void fragment() {
 		col = mix(col, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount);
 	}
 	col = mix(col, col * 0.32, edge * outline_strength);
+	if (lens) {
+		// The far half of what the lens sees fades into the sky, outlines and all.
+		vec4 end = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+		float haze = smoothstep(0.45, 0.97, c * -end.w / end.z);
+		col = mix(col, mix(edge_haze, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount), haze);
+	}
 
 	if (g_rod > 0.0) {
 		float l0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -319,6 +378,26 @@ void fragment() {
 				+ rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
 		vec3 drop = mix(vec3(0.42, 0.46, 0.62), vec3(0.78, 0.82, 0.88), daylight);
 		col = mix(col, drop, clamp(s, 0.0, 1.0) * 0.55);
+	}
+
+	if (snowfall > 0.0) {
+		// Snowfall: a faint veil by day, and three layers of flakes (far: small, slow, many;
+		// near: two-pixel, faster, few), drifting with the view; they take the light behind them.
+		col = mix(col, vec3(0.62, 0.64, 0.7), 0.06 * snowfall * daylight);
+		vec2 f = FRAGCOORD.xy;
+		float far = 0.0;
+		if (simple_snow < 0.5) {
+			far = snow_layer(f + rain_shift * 0.3, 8.0, 14.0, 2.5, 0.45 * snowfall, vec2(1.0), 2.0).x;
+		}
+		vec2 mid = snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, vec2(3.0, 4.5), 8.0);
+		vec2 near = snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.35 * snowfall, vec2(5.0, 7.0), 14.0);
+		float fl = clamp(far * 0.5 + mid.x * 0.75 + near.x, 0.0, 1.0);
+		float bl = dot(col, vec3(0.299, 0.587, 0.114));
+		// a faint blue-grey rim so a flake still reads over white snow (art review, boar reel)
+		float rim = max(near.y, mid.y);
+		col = mix(col, col * vec3(0.8, 0.84, 0.92), step(0.01, rim) * (1.0 - step(0.01, near.x + mid.x)) * smoothstep(0.55, 0.85, bl));
+		vec3 flake = mix(vec3(0.5, 0.53, 0.62), vec3(0.95, 0.97, 1.0), daylight) + col * 0.5 + vec3(bl * 0.35);
+		col = mix(col, flake, fl * 0.9);
 	}
 
 	if (levels > 0.5) {

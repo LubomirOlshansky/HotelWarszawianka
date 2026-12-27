@@ -32,8 +32,9 @@ so the player saw the car and not the corner it had to take.
 - The window is a little longer when the car moves fast (up to 12 m more along the travel).
 - A few shader instructions more where the ghost runs (building, ground, post, neon, wall marks);
   none where the window is shut (the radius is 0 and the functions return first).
-- Trees still don't open the gate (the roof grid has no crowns); under a canopy only the small
-  hole round the car helps, and only when a roof or deck opened the gate.
+- Since 19 Dec trees feed the same walk (map_builder.gd `_mark_crowns`/`crown_covers`, follow_camera.gd
+  `crowned`): a crown between the camera and the car opens the leaves' own hole (`crown_shown`) and
+  never the buildings' ghost, so a park's trees don't half-draw the roofs round a car seen past them.
 
 Chosen against: opening the window whenever a deck is anywhere near (the gate's point is to stay
 shut over a seen car), and a bigger window instead of the peek (a wider circle ghosts more roofs
@@ -46,3 +47,6 @@ longer window flickers or ghosts too much in narrow streets.
 
 ## History
 - 2026-12-07: written with #1431 (F's "the windows when the car is behind a building").
+- 2026-12-19: tree crowns join the same walk (a build 20 tester's "big crowns in the Powiśle park hide
+  the car"): a crown grid beside the roof grid, saved in the prebuilt index; crowns open only the
+  leaves' hole. Guarded in check_ghost_gate.

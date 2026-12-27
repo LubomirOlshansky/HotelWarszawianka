@@ -22,9 +22,12 @@ extends SceneTree
 
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
 const MARQUES := ["passat", "skoda", "škoda", "volkswagen", "sprinter", "octavia", "tdi"]
 
@@ -40,12 +43,6 @@ class FakeMap extends Node3D:
 		return 0.0
 	func roof_height(_x: float, _z: float) -> float:
 		return -1000.0
-
-
-class FakeSfx extends Node:
-	var played: Array = []
-	func play_at(n: String, at: Vector3, _gain_db := 0.0) -> void:
-		played.append([n, at])
 
 
 class FakeBubbles extends Control:
@@ -100,7 +97,7 @@ func _run() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	var m := Models.traffic_mesh(1)
+	var m := Models.traffic_mesh(1, false)
 	if m.get_surface_count() != 1:
 		problems.append("taxi family: %d surfaces (want 1)" % m.get_surface_count())
 	if m.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM1 == 0:
@@ -108,6 +105,10 @@ func _check_mesh(digest: PackedStringArray) -> void:
 	var shapes: Array = Models.TRAFFIC[1]
 	if shapes.size() != 4:
 		problems.append("TRAFFIC[1]: %d shapes (want 4: city, Łuber, supercar, Pasatini)" % shapes.size())
+	if (FleetLooks.body_shape(shapes, 0.0) != Models.TAXI_CITY
+			or FleetLooks.body_shape(shapes, 0.5) != Models.TAXI_APP
+			or FleetLooks.body_shape(shapes, 1.0) != Models.TAXI_APP):
+		problems.append("taxi boundaries must keep both special shapes behind their gates")
 	var ps: Dictionary = shapes[Models.TAXI_PASAT]
 	if str(ps["name"]) != "pasatini" or float(ps["share"]) != 0.0:
 		problems.append("TRAFFIC[1][%d]: %s share %.2f (want pasatini, 0)" % [Models.TAXI_PASAT, ps["name"], ps["share"]])
@@ -225,7 +226,7 @@ func _check_traffic(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> voi
 	var town_n := 0
 	# The crazy drivers' owner from the start (its fares: crazy_route.gd), its voice tested below.
 	var cd := CrazyDrivers.new()
-	var fsfx := FakeSfx.new()
+	var fsfx := Fakes.Sfx.new()
 	root.add_child(fsfx)
 	var dlg := Dialogue.new()
 	var bubbles := FakeBubbles.new()
@@ -310,7 +311,8 @@ func _check_traffic(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> voi
 		bubbles.ok = false
 		one.blocks += 1
 		cd.step(0.25)
-		if cd.cuts != 1 or cd.lines != 0 or fsfx.played.size() != 1 or str(fsfx.played[0][0]) != "horn":
+		if cd.cuts != 1 or cd.lines != 0 or fsfx.horn_reasons != [Sfx.HornReason.CRAZY] \
+				or fsfx.played.size() != 1 or str(fsfx.played[0][0]) != "horn":
 			problems.append("tick: refused cut-in made %d cuts, %d lines, sounds %s (want 1, 0, a horn)" % [cd.cuts, cd.lines, fsfx.played])
 		cd.step(0.25)
 		if cd.lines != 0:

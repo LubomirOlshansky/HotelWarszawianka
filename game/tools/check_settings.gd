@@ -15,6 +15,8 @@ extends SceneTree
 ## (Sport to 1, Cruise to the default, Grounded to Realnie, the sensitivity's offset halved). Deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_settings.gd
 
+const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Access := preload("res://scripts/access.gd")
@@ -39,9 +41,9 @@ func _initialize() -> void:
 	fresh.load_file()
 	var defaults := fresh.controls == 1 and fresh.traffic == Settings.DEFAULT_TRAFFIC and fresh.quality == Settings.AUTO \
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
-			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
+			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -114,7 +116,7 @@ func _initialize() -> void:
 	a.style = 3
 	a.grade = 1  # Neon by choice (Warsaw is the default, F 2026-11-15)
 	a.zone_cap = true
-	a.handling = 1
+	a.handling = 0  # arcade by choice (Realnie is the default since 2026-12-21) survives
 	a.collide = 3  # firm and hard fences by choice (mid and breakable are the defaults since 2026-11-16) survive
 	a.soft_fences = false
 	a.character = 0.8
@@ -133,12 +135,13 @@ func _initialize() -> void:
 	a.pitch = 50.0
 	a.camera_view = 2
 	a.rivals = 2  # Ostro (race-difficulty.md) survives the round trip
+	a.season = 1  # Zima by choice (Lato is the default, F 2026-12-14) survives the round trip
 	a.save()
 	var b := Settings.new()
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2 \
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2 and b.season == 1 \
 			and b.nav_hints == Access.Hints.CLEAR
 	# The rivals level (race-difficulty.md): a value out of range loads clamped.
 	var bad := ConfigFile.new()
@@ -152,7 +155,7 @@ func _initialize() -> void:
 		same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
-	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
+	for row: Array in [[1, 0.5, 1.0, 1], [0, 0.5, Settings.CHARACTER_DEFAULT, 1], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 1]]:
 		var old := ConfigFile.new()
 		old.set_value("game", "handling", row[0])
 		old.set_value("game", "sensitivity", row[1])
@@ -235,10 +238,12 @@ func _initialize() -> void:
 	var sc := Settings.new()
 	sc.path = SCRATCH_OLD
 	sc.load_file()
-	# The row's choices are collide_rules.gd's presets, v1 first (the panel's COLLIDE, main.gd's index).
+	# The DEV row appends the session-only trial after the saved choices.
 	var collide_ok := sc.collide == Settings.COLLIDE_PRESETS - 1 and not sc.soft_fences \
-			and CollideRules.PRESETS.size() == Settings.COLLIDE_PRESETS and CollideRules.PRESETS[0] == CollideRules.V1 \
-			and SettingsPanel.COLLIDE.size() == Settings.COLLIDE_PRESETS
+			and CollideRules.PRESETS[0] == CollideRules.V1 \
+			and CollideRules.PRESETS.find(CollideRules.MID2) == Settings.COLLIDE_PRESETS \
+			and SettingsPanel.COLLIDE.size() == CollideRules.PRESETS.size() \
+			and CollideRules.PRESETS[Settings.DEFAULT_COLLIDE] == CollideRules.MID
 	print("collision preset from a hand-edited file: %s (%d, fences %s)" % ["OK" if collide_ok else "WRONG", sc.collide,
 			"breakable" if sc.soft_fences else "hard"])
 	ok = ok and collide_ok
@@ -290,12 +295,14 @@ func _initialize() -> void:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
+	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
+	ok = _check_padel_3d() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -329,7 +336,85 @@ func _check_tint() -> bool:
 	return good
 
 
-## Colour-safe's 3D markers (beacon.gd): off, every ring is a full ring in its own colour; on, the
+## Calm and colour-safe reach the emergency roof lenses (LC-L01, 20 Dec): actor.gdshader draws them
+## and reads only the shader global `access_lights`, so Access.apply must hand both settings over
+## (Calm: steady lenses like police.gd's halos; colour-safe: the red lens white), and the shader must
+## gate its flash on that global. Before the fix the halos went steady while the bar kept flashing.
+func _check_emergency_lenses() -> bool:
+	var A := preload("res://scripts/access.gd")
+	var was := [A.calm, A.color_safe]
+	const Models := preload("res://scripts/models.gd")
+	var clock := Models.new()
+	var previous_pattern := Models.emergency_pattern
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	var good := Models.PRODUCTION_BEACON == Models.Beacon.LEGACY
+	var phase := 0.49
+	clock.advance_beacon(phase)
+	for mode in [0, 1, 3, 2, 0]:
+		var settings := Settings.new()
+		settings.calm = bool(mode & 1)
+		settings.color_safe = bool(mode & 2)
+		A.apply(settings)
+		clock.refresh_beacon_access()
+		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe)) \
+				and is_equal_approx(clock._beacon_time, phase) \
+				and Models.emergency_lights.is_equal_approx(Models.emergency_sample(phase, Models.Beacon.LEGACY, settings.calm))
+	Models.set_emergency_pattern(previous_pattern)
+	Models.set_emergency_sample(Vector4.ZERO)
+	# The dummy renderer cannot shade a frame. Check that both sources of emission use the
+	# resolved lens and that the exact ivory branch bypasses the normal contrast reduction.
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var fragment := src.get_slice("void fragment()", 1)
+	var ivory := fragment.find("if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75))")
+	var blue := fragment.find("lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));")
+	var street := fragment.find("lens * lamp_light(world_pos.xz)")
+	var exact := RegEx.create_from_string("lens = vec3\\(1\\.0, 0\\.97, 0\\.88\\);\\s*\\} else \\{")
+	var gated := src.contains("global uniform vec2 access_lights") and fragment.contains("access_lights.x > 0.5") \
+			and ivory >= 0 and blue > ivory and street > blue and exact.search(fragment, ivory) != null \
+			and fragment.contains("lens * lit * (1.2 + 2.8 * lights_on)") \
+			and not fragment.contains("tint * lamp_light")
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses: four live settings %s, street-light shader paths %s" % [
+			"OK" if good else "WRONG", "OK" if gated else "WRONG"])
+	return good and gated and _check_live_light_settings(A, was, src)
+
+
+func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
+	var good := true
+	var on := Settings.new()
+	on.calm = true
+	on.color_safe = true
+	A.apply(on)
+	var on_got: Vector2 = A.lights_pushed
+	good = good and on_got == Vector2(1, 1)
+	var off := Settings.new()
+	A.apply(off)
+	var got: Vector2 = A.lights_pushed
+	good = good and got == Vector2(0, 0)
+	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
+			and src.contains("access_lights.y > 0.5")
+	good = good and gated
+	# Review 2026-12-22: Calm holds the HUD's police lights and the challenge's headlight flash too.
+	var car: Node = load("res://scripts/car.gd").new()
+	for calm: bool in [true, false]:
+		A.calm = calm
+		var turns := {}
+		for k in 7:
+			turns[Main.Hud.lights_flip(100)] = true
+			OS.delay_msec(37)
+		car.flash_lights()
+		good = good and turns.size() == (1 if calm else 2) and (float(car._flash) > 0.0) != calm
+	car.free()
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses follow Calm/colour-safe: %s (global on %s then off %s, shader gated %s)" % ["OK" if good else "WRONG", on_got, got, gated])
+	return good
+
+
+## Colour-safe's 3D markers (beacon.gd): off, every circle is whole and in its own colour; on, the
 ## drop-off's green turns blue, the rescue pickup's ring is dashed and the race ring chequered
 ## (white blocks between coloured ones), so the race and rescue rings differ by more than hue;
 ## switching the setting mid-call re-draws a placed beacon without a restart.
@@ -363,9 +448,9 @@ func _check_beacons() -> bool:
 			var fine: bool = b.shown_colour() == want_col and st["coloured"] > 0
 			match shape:
 				B.Pattern.SOLID:
-					fine = fine and st["quads"] == 32 and st["white"] == 0
+					fine = fine and st["blocks"] == B.SEGMENTS and st["white"] == 0
 				B.Pattern.DASHED:
-					fine = fine and st["quads"] == B.DASHES and st["white"] == 0
+					fine = fine and st["blocks"] == B.DASHES and st["white"] == 0
 				B.Pattern.CHEQUER:
 					fine = fine and st["white"] > 0 and st["white"] == st["coloured"]
 			if not fine:
@@ -380,17 +465,22 @@ func _check_beacons() -> bool:
 	return good
 
 
-## Quads in a ring mesh, and how many are white (the chequer's) or coloured.
+## Blocks of wall in a circle's mesh (UV.x is 1 on the wall, two triangles a block), and how many are
+## white (the chequer's) or coloured.
 func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 	var arrays := mesh.surface_get_arrays(0)
 	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var out := {"quads": cols.size() / 6, "white": 0, "coloured": 0}
-	for q in cols.size() / 6:
-		var c: Color = cols[q * 6]
-		if c.r > 0.9 and c.g > 0.9 and c.b > 0.9:
-			out["white"] += 1
-		else:
-			out["coloured"] += 1
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var out := {"blocks": 0, "white": 0, "coloured": 0}
+	var i := 0
+	while i < cols.size():
+		if uvs[i].x < 0.5:
+			i += 3
+			continue
+		var c: Color = cols[i]
+		out["blocks"] += 1
+		out["white" if c.r > 0.9 and c.g > 0.9 and c.b > 0.9 else "coloured"] += 1
+		i += 6
 	return out
 
 
@@ -428,8 +518,24 @@ func _restore_defaults() -> bool:
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
 		ok = false
 	ok = _check_night_picker(game) and ok
+	ok = _check_collision_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## The DEV trial changes the live car and leaves the saved chooser index on Medium.
+func _check_collision_picker(game: DefaultsGame) -> bool:
+	var panel: Control = game.hud.settings_panel
+	panel.set_page("dev")
+	panel.show_dev_group(0)
+	var trial := CollideRules.PRESETS.find(CollideRules.MID2)
+	panel._groups["collide"][trial].pressed.emit()
+	var ok: bool = game.car.collide == CollideRules.MID2 and game.settings.collide == Settings.DEFAULT_COLLIDE \
+			and game._collide_preset() == CollideRules.MID
+	panel._groups["collide"][Settings.DEFAULT_COLLIDE].pressed.emit()
+	ok = ok and game.car.collide == CollideRules.MID
+	print("DEV collision picker: %s" % ("Mid2 live, Medium saved and selectable" if ok else "WRONG"))
 	return ok
 
 
@@ -479,6 +585,21 @@ func _check_retap() -> bool:
 	good = good and asked == [["quality", 2]] and panel._chosen("quality") == 2
 	tap.call("weather", 0)
 	good = good and asked == [["quality", 2]] and panel._chosen("weather") == 0
+	var third: Button = panel._groups["weather"][2]
+	tap.call("season", 1)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
+	tap.call("season", 0)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	# A test's button past the panel's edge can't be tapped (the boar round-up's, 2026-12-26).
+	panel.set_page("dev")
+	panel.show_dev_group(3)
+	await process_frame
+	await process_frame
+	for b: Control in panel.find_child("dev_tests", true, false).get_children():
+		if b.get_global_rect().end.x > vp.size.x:
+			print("DEV, TESTS: %s ends at %d of %d px" % [b, b.get_global_rect().end.x, vp.size.x])
+			good = false
+	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
 	stats._on_setting("quality", 2)
@@ -508,13 +629,14 @@ func _check_howto() -> bool:
 				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
 				all += str(line[1]) + " "
 		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+		good = good and not all.to_lower().contains("skip")  # the controls lesson can't be skipped
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
 	root.add_child(vp)
-	var panel: Control = SettingsPanel.new()
-	panel.pt = 3.0
-	vp.add_child(panel)
+	var hud := Main.Hud.new()
+	vp.add_child(hud)
+	var panel: Control = hud.settings_panel
 	panel.open({"controls": 1, "follow": true, "pads": 1})
 	await process_frame
 	var on := [true]
@@ -532,10 +654,61 @@ func _check_howto() -> bool:
 	var toggle: Button = panel.find_child("tips_toggle", true, false)
 	if toggle != null:
 		toggle.pressed.emit()
+	good = good and int(panel._lit.get("tips_row", -1)) == 0  # K17-5: General's tips switch follows How to Play
 	var replay: Button = panel.find_child("tips_replay", true, false)
 	if replay != null:
 		replay.pressed.emit()
 	good = good and asked == [["tips", 0], ["tips_replay", 1]]
+	panel.open({"controls": 1, "pads": 1})  # replay closes the card
+	var old_lang := Lang.code
+	var old_pad := Gamepad.last_pad
+	for mode: String in ["pad", "keys", "touch"]:
+		var pad := mode == "pad"
+		hud.set_keys_mode(mode == "keys", false)
+		Lang.code = Lang.EN if pad else Lang.PL
+		Gamepad.last_pad = Gamepad.last_other + int(pad)
+		var state := {"controls": 0 if pad else 1, "pads": 0, "follow": true}
+		panel.rebuild(state)
+		await process_frame
+		for reopen: bool in [false, true]:
+			if reopen:
+				panel.close()
+				panel.open(state)
+				await process_frame
+			var scroll := panel._howto.get_parent() as ScrollContainer
+			var words := SettingsPanel.howto_word("pad_point" if pad else ("keys" if mode == "keys" else "gas"))
+			var line := panel._howto.get_child(1) as Label
+			good = good and panel.page() == "howto" and line.is_visible_in_tree() and line.text == Lang.pick(words[0], words[1])
+			good = good and panel._howto.find_children("tips_replay", "Button", true, false).size() == 1
+			good = good and scroll.scroll_vertical == 0 and (not pad or panel.focus_target().has_focus())
+			scroll.scroll_vertical = 100
+	Lang.code = old_lang
+	Gamepad.last_pad = old_pad
+	# PICTURE and ACCESS fit the smallest phone whole, in both languages: FOTKA and Left-handed were cut
+	# at the foot with nothing to say the page scrolls (UI critique 2026-12-21).
+	var small := SubViewport.new()
+	small.size = Vector2i(1334, 750)
+	small.disable_3d = true
+	root.add_child(small)
+	var small_hud := Main.Hud.new()
+	small.add_child(small_hud)
+	var little: Control = small_hud.settings_panel
+	little.open({"controls": 1, "pads": 1})
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.code = code
+		await process_frame
+		little.rebuild({"controls": 1, "pads": 1})
+		for page: String in ["picture", "access"]:
+			little.set_page(page)
+			await process_frame
+			await process_frame
+			var body := little._pages[SettingsPanel.page_of(page)] as ScrollContainer
+			var tall: float = (body.get_child(0) as Control).get_combined_minimum_size().y
+			if tall > body.size.y + 0.5:
+				good = false
+				print("settings %s %s: %.0f px of rows in %.0f px" % [page, code, tall, body.size.y])
+	small.queue_free()
+	Lang.code = old_lang
 	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
 	vp.queue_free()
 	await process_frame
@@ -590,6 +763,25 @@ func _check_confirms() -> bool:
 	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
 	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
 		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	# Android safety (2026-12-22): BRING BACK THE PREVIOUS GAME shows only when one is kept, and asks twice.
+	if panel._previous_button.visible:
+		problems.append("the previous game is offered when none is kept")
+	panel.sync(state.merged({"previous": true}))
+	panel._previous_button.pressed.emit()
+	if not panel._previous_button.visible or asked.has("previous_game"):
+		problems.append("the previous game: hidden, or taken on the first tap")
+	panel._previous_button.pressed.emit()
+	if not asked.has("previous_game"):
+		problems.append("the previous game: the second tap did nothing")
+	# Arming one confirm takes the others back: their timer is stale by then and would never do it.
+	for pair: Array in [["_on_new_game_pressed", "_on_previous_pressed", "_new_game_armed"],
+			["_on_previous_pressed", "_on_defaults_pressed", "_previous_armed"],
+			["_on_defaults_pressed", "_on_new_game_pressed", "_defaults_armed"]]:
+		panel._disarm_confirms()
+		panel.call(pair[0])
+		panel.call(pair[1])
+		if panel.get(pair[2]):
+			problems.append("%s stays armed after another confirm was armed" % pair[2])
 	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
 	vp.queue_free()
 	await process_frame
@@ -614,3 +806,39 @@ class DefaultsGame extends Main:
 
 	func _apply_extras() -> void:
 		pass
+
+
+## 3D padel for Saturday's testers (release, 2026-12-18): a missing file is Auto; the old on/off key's
+## on still means on and its off (the old default) loads as Auto; Auto, off and on round-trip; Auto
+## offers the 3D court from High graphics up and keeps the pixel match alone on Low and Medium.
+func _check_padel_3d() -> bool:
+	const Door := preload("res://scripts/padel_door.gd")
+	var good := true
+	var fresh := Settings.new()
+	fresh.path = "user://settings_check_missing.cfg"
+	fresh.load_file()
+	if fresh.padel_3d != Settings.AUTO:
+		print("  padel 3D: a missing file gives %d, not Auto" % fresh.padel_3d)
+		good = false
+	for c: Array in [[{"padel_3d": true}, 1], [{"padel_3d": false}, Settings.AUTO], [{"padel_3d_mode": 0}, 0],
+			[{"padel_3d_mode": 1}, 1], [{"padel_3d_mode": Settings.AUTO}, Settings.AUTO], [{"padel_3d_mode": 7}, 1]]:
+		var cfg := ConfigFile.new()
+		for k: String in (c[0] as Dictionary):
+			cfg.set_value("debug", k, c[0][k])
+		cfg.save(SCRATCH_OLD)
+		var s := Settings.new()
+		s.path = SCRATCH_OLD
+		s.load_file()
+		if s.padel_3d != int(c[1]):
+			print("  padel 3D: %s loads as %d, wanted %d" % [c[0], s.padel_3d, c[1]])
+			good = false
+	if FileAccess.file_exists(SCRATCH_OLD):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	for q in range(Tiers.NAMES.size()):
+		if Door.offers_3d(Settings.AUTO, q) != (q >= Door.AUTO_3D_FROM) or Door.offers_3d(0, q) or not Door.offers_3d(1, q):
+			print("  padel 3D: graphics level %s offers the wrong courts" % Tiers.NAMES[q])
+			good = false
+	if SettingsPanel.AUTO_OFF_ON.size() != 3:
+		print("  padel 3D: the switch is not Auto, Off, On")
+		good = false
+	return good

@@ -1313,6 +1313,13 @@ def narrow_decks(m):
     return n
 
 
+def _tube_near_surface(m, x, z):
+    """Whether a tunnel's floor under (x, z) is within MOUTH of the ground (a portal's end), or
+    unknown there: only then do a building's walls over the tube reach its lanes (open_lod2)."""
+    floors = [h for h, _, _ in m.tunnels.at(x, z)]
+    return not floors or m.terrain(x, z) - min(floors) < MOUTH
+
+
 def open_lod2(m):
     """Loop 3b (check_drive.gd): where a LoD2 building's wall stands in a lane's car corridor
     (lane +- 1.1 m: OpenStreetMap's road and GUGiK's outline a metre apart, a pavilion's corner
@@ -1353,8 +1360,13 @@ def open_lod2(m):
                 x, z = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
                 # Loop 3e: and where a building over a tunnel (the Copernicus Science Centre over the
                 # Wisłostrada's tubes, a block over W-Z's west end) reaches down into a tube's lanes.
+                # Only where the tube is near the surface (MOUTH, as check_roads C5): a wall's solid
+                # starts 1 m under the ground, so a car in a tube 5+ m down never meets it, while
+                # opening it lets the car ON the ground drive through the house (F, 2026-12-20,
+                # the houses by Plac Zamkowy over the W-Z tunnel: three houses, no walls at all).
                 if any(cr.seg_dist2(x, z, la, lb) < 1.1 ** 2 for la, lb in lanes.at(x, z)) or \
-                        any(cr.seg_dist2(x, z, la, lb) < (DRIVE_HALF + 0.3) ** 2 for la, lb in tube.at(x, z)):
+                        (any(cr.seg_dist2(x, z, la, lb) < (DRIVE_HALF + 0.3) ** 2 for la, lb in tube.at(x, z))
+                         and _tube_near_surface(m, x, z)):
                     if not any(math.hypot(x - c[0], z - c[1]) < 1.5 for c in out):
                         out.append([round(x, 2), round(z, 2), 2.5])
     return out

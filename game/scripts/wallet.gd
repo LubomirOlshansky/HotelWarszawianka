@@ -5,9 +5,9 @@ extends Node
 ## side jobs pay their fares and tips. The garage loop: the złoty buy paint jobs at Warsztat u
 ## Mirka (garage.gd: `spend`, `paint`, `paints`; the save's [garage] section).
 ##
-## Loop 3h slice 1, save v2: the file carries `[save] version` (VERSION). A file without it is
+## The file carries `[save] version` (VERSION). A file without it is
 ## version 1 (every save before loop 3h): `migrate` brings it up to date in memory, a copy of the
-## old file is kept beside it once (`user://save.v1.cfg`, BACKUP), and the next save writes v2.
+## old file is kept beside it once (`user://save.v1.cfg`, BACKUP), and the next save writes VERSION.
 ## Nothing is renamed from v1 to v2, so every section of v1 (wallet, jobs, best, eggs, police,
 ## keep, notes, chapters, PÓŁNOC FM, tapes, Kadr, the garage) loads as it was; v2 adds the
 ## districts (discovered, jobs done in each) and the Syrenki. A section this build does not know
@@ -44,18 +44,30 @@ signal save_failed(error: int)
 
 const SafeFile := preload("res://scripts/safe_file.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 
 const PATH := "user://save.cfg"
-## A lost drag's remaining pot, still in play during a rematch and cashed on reload.
+## A lost drag's pending payout, cashed on reload if the player leaves on the result.
 const MEET_POT_KEY := "meet_pending_pot"
+## An accepted drag rematch's stake and whether a completed loss earned it.
+const MEET_REMATCH_KEY := "meet_rematch"
+## The night races lost in a row (ladder.gd LOST_KEY's family), for the easier rematch.
+const MEET_LOST_KEY := "race_lost_meet"
+## The accepted night's tier and, after the pack race, its finishing place and stake.
+const MEET_NIGHT_KEY := "meet_night"
 ## Legacy chapter number of the friend who should call first after a story result.
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
 const OWED_CHAPTER_ID_KEY := "qowed_id"
-## The handoff's PÓŹNIEJ on the owed chapter: restored as the longer delay after a restart (code review 13 Dec).
+## An old PÓŹNIEJ marker migrates to a presented invitation.
 const OWED_LATER_KEY := "qowed_later"
+const OWED_TIME_KEY := "qowed_time"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
-const VERSION := 2
+const VERSION := 4
+const FIRST_WIN_KEY := "first_win"
+const FIRST_WIN_PAID := 1
+const FIRST_WIN_SKIPPED := 2
+const LEGACY_FLIGHT := "legacy_flight"
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
 const SECTIONS := ["save", "wallet", "jobs", "best", "eggs", "police", "keep", "notes", "notes_chapters",
 		"polnoc", "tapes", "kadr", "kadr_photos", "garage", "districts", "district_jobs", "syrenki", "ladder", "intro", "cassettes", "napkin", "session", "seen", "end"]
@@ -203,8 +215,18 @@ var _saved_frame := -1
 
 
 func _ready() -> void:
+	_finish_restore()
 	load_save()
 	keep_copy()
+
+
+## A number read from a save file: ints, floats and bools count, anything else (an array, a string, null from
+## a hand-edited or foreign file) is the default. A bare int(...) on such a value raises and aborts load_save,
+## which drops every section after it (daily review R19-S1).
+static func _num(v: Variant, default: Variant) -> Variant:
+	if typeof(v) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+		return type_convert(v, typeof(default))
+	return default
 
 
 func load_save() -> void:
@@ -216,7 +238,8 @@ func load_save() -> void:
 		cfg = _recover(why)
 		if cfg == null:
 			return
-	loaded_version = int(cfg.get_value("save", "version", 1))
+	_heal(cfg)
+	loaded_version = _num(cfg.get_value("save", "version", 1), 1)
 	newer = loaded_version > VERSION
 	if newer:
 		# Astra bug hunt 2026-12-07 A05: the title dismissal shows why this session is read-only.
@@ -237,90 +260,116 @@ func load_save() -> void:
 			_extra[section] = {}
 			for key in cfg.get_section_keys(section):
 				_extra[section][key] = cfg.get_value(section, key)
-	zl = int(cfg.get_value("wallet", "zl", 0))
-	respect = int(cfg.get_value("wallet", "respect", 0))
+	zl = _num(cfg.get_value("wallet", "zl", 0), 0)
+	respect = _num(cfg.get_value("wallet", "respect", 0), 0)
 	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
-		jobs[key] = int(cfg.get_value("jobs", key, 0))
+		jobs[key] = _num(cfg.get_value("jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("best") if cfg.has_section("best") else PackedStringArray()):
-		best[key] = float(cfg.get_value("best", key, 0.0))
+		var value: Variant = cfg.get_value("best", key, 0.0)
+		if key.begins_with("chair_gp_floor38_f2_") or key.begins_with("chair_gp_lap_floor38_f2_"):
+			var limit := 3600.0 if key.begins_with("chair_gp_lap_") else 10800.0
+			if (value is int or value is float) and value >= 1.0 and value <= limit:
+				best[key] = snappedf(float(value), 0.001)
+		else:
+			best[key] = _num(value, 0.0)
 	for key in (cfg.get_section_keys("eggs") if cfg.has_section("eggs") else PackedStringArray()):
 		var v: Variant = cfg.get_value("eggs", key, false)
 		if v is int and int(v) > 0:
 			eggs[key] = int(v)
 		elif v is bool and v:
 			eggs[key] = 1
-	cautions_today = int(cfg.get_value("police", "cautions_today", 0))
-	cautions_day = int(cfg.get_value("police", "cautions_day", 0))
-	escapes_total = int(cfg.get_value("police", "escapes_total", 0))
+	cautions_today = _num(cfg.get_value("police", "cautions_today", 0), 0)
+	cautions_day = _num(cfg.get_value("police", "cautions_day", 0), 0)
+	escapes_total = _num(cfg.get_value("police", "escapes_total", 0), 0)
 	for key in (cfg.get_section_keys("keep") if cfg.has_section("keep") else PackedStringArray()):
 		if key != SEEN_CAREER_KEY:
 			keep[key] = cfg.get_value("keep", key)
 	for key in (cfg.get_section_keys("notes") if cfg.has_section("notes") else PackedStringArray()):
-		notes[key] = int(cfg.get_value("notes", key, 0))
+		notes[key] = _num(cfg.get_value("notes", key, 0), 0)
 	for key in (cfg.get_section_keys("notes_chapters") if cfg.has_section("notes_chapters") else PackedStringArray()):
-		chapters_done[key] = int(cfg.get_value("notes_chapters", key, 0))
+		chapters_done[key] = _num(cfg.get_value("notes_chapters", key, 0), 0)
 	for key in (cfg.get_section_keys("polnoc") if cfg.has_section("polnoc") else PackedStringArray()):
 		if key.begins_with("track_"):
-			tracks[int(key.trim_prefix("track_"))] = int(cfg.get_value("polnoc", key, 0))
-	track_chapters = int(cfg.get_value("polnoc", "chapters", 0))
+			tracks[int(key.trim_prefix("track_"))] = _num(cfg.get_value("polnoc", key, 0), 0)
+	track_chapters = _num(cfg.get_value("polnoc", "chapters", 0), 0)
 	for key in (cfg.get_section_keys("tapes") if cfg.has_section("tapes") else PackedStringArray()):
-		tapes[key] = int(cfg.get_value("tapes", key, 0))
+		tapes[key] = _num(cfg.get_value("tapes", key, 0), 0)
 	for key in (cfg.get_section_keys("kadr") if cfg.has_section("kadr") else PackedStringArray()):
-		kadr[key] = int(cfg.get_value("kadr", key, 0))
+		kadr[key] = _num(cfg.get_value("kadr", key, 0), 0)
 	for key in (cfg.get_section_keys("kadr_photos") if cfg.has_section("kadr_photos") else PackedStringArray()):
 		kadr_photos[key] = str(cfg.get_value("kadr_photos", key, ""))
 	paint = str(cfg.get_value("garage", "paint", "red"))
 	for key in (cfg.get_section_keys("garage") if cfg.has_section("garage") else PackedStringArray()):
 		if key.begins_with("own_"):
-			paints[key.trim_prefix("own_")] = int(cfg.get_value("garage", key, 1))
+			paints[key.trim_prefix("own_")] = _num(cfg.get_value("garage", key, 1), 1)
 		elif key.begins_with("ownc_"):
-			cars[key.trim_prefix("ownc_")] = int(cfg.get_value("garage", key, 1))
+			cars[key.trim_prefix("ownc_")] = _num(cfg.get_value("garage", key, 1), 1)
 		elif key.begins_with("tune_"):
-			tune[key.trim_prefix("tune_")] = clampi(int(cfg.get_value("garage", key, 0)), 0, 3)
+			tune[key.trim_prefix("tune_")] = clampi(_num(cfg.get_value("garage", key, 0), 0), 0, 3)
 	car = str(cfg.get_value("garage", "car", "hatch"))
 	if car != "hatch" and not cars.has(car):
 		car = "hatch"  # a car not owned (an edited file): back to the hatch
 	nitro = bool(cfg.get_value("garage", "nitro", false))
 	for key in (cfg.get_section_keys("districts") if cfg.has_section("districts") else PackedStringArray()):
-		districts[key] = int(cfg.get_value("districts", key, 1))
+		districts[key] = _num(cfg.get_value("districts", key, 1), 1)
 	for key in (cfg.get_section_keys("district_jobs") if cfg.has_section("district_jobs") else PackedStringArray()):
-		district_jobs[key] = int(cfg.get_value("district_jobs", key, 0))
+		district_jobs[key] = _num(cfg.get_value("district_jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("syrenki") if cfg.has_section("syrenki") else PackedStringArray()):
-		syrenki[key] = int(cfg.get_value("syrenki", key, 1))
+		syrenki[key] = _num(cfg.get_value("syrenki", key, 1), 1)
 	for key in (cfg.get_section_keys("ladder") if cfg.has_section("ladder") else PackedStringArray()):
-		ladder[key] = int(cfg.get_value("ladder", key, 1))
+		ladder[key] = _num(cfg.get_value("ladder", key, 1), 1)
 	for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
 		if key == OWED_CHAPTER_ID_KEY:
 			# Migrate the first string IDs. Older v2 builds cast every intro value to int.
 			if not keep.has(key):
 				set_owed_chapter(str(cfg.get_value("intro", key)))
 		else:
-			intro[key] = int(cfg.get_value("intro", key, 1))
+			# A hand-edited or foreign value (an array, a dictionary) must not abort the load and drop
+			# every later section: keep only numbers, skip the rest.
+			var raw: Variant = cfg.get_value("intro", key, 1)
+			if typeof(raw) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+				intro[key] = int(raw)
+	LessonSteps.migrate(intro)
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
-		cassettes[key] = int(cfg.get_value("cassettes", key, 1))
+		cassettes[key] = _num(cfg.get_value("cassettes", key, 1), 1)
 	for key in (cfg.get_section_keys("napkin") if cfg.has_section("napkin") else PackedStringArray()):
-		napkin[key] = int(cfg.get_value("napkin", key, 1))
+		napkin[key] = _num(cfg.get_value("napkin", key, 1), 1)
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
-	_away = away_from(int(session.get(SEEN_AT, -1)), int(Time.get_unix_time_from_system()))
+	_away = away_from(_num(session.get(SEEN_AT, -1), -1), int(Time.get_unix_time_from_system()))
 	_seen = PackedByteArray()
 	if cfg.has_section("seen") and (not cfg.has_section_key("seen", "career")
 			or cfg.get_value("seen", "career") == cfg.get_value("keep", SEEN_CAREER_KEY, false)):
 		_seen = _seen_bits(cfg.get_value("seen", "bits", ""))
 	if _seen.size() > SEEN_MAX / 8:
 		_seen.resize(SEEN_MAX / 8)  # a broken or foreign value: the frame's bits only
-	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
-	StoryArc.settle_old(intro, jobs)
 	# Older chapter numbers changed when the chair race joined. The debt is to the next chapter.
 	if intro.erase(OWED_CHAPTER_KEY) and not keep.has(OWED_CHAPTER_ID_KEY):
 		var next := StoryArc.next_id(intro, jobs)
 		if next != "":
 			set_owed_chapter(next)
+	for id: String in StoryArc.ids():
+		if intro.has(StoryArc.NEW_KEY + id) or intro.has(StoryArc.RUN_KEY + id):
+			intro[StoryArc.PRESENTED_KEY + id] = 1
+		if intro.has(StoryArc.RUN_KEY + id):
+			intro[StoryArc.STARTED_KEY + id] = 1
+	if int(intro.get(StoryArc.TAJNY_NO, 0)) > 0:
+		intro[StoryArc.PRESENTED_KEY + StoryArc.TAJNY_KEY] = 1
+	if keep.has(OWED_CHAPTER_ID_KEY):
+		var raw_owed: Variant = keep[OWED_CHAPTER_ID_KEY]
+		var owed: String = String(raw_owed) if raw_owed is String else ""
+		var valid_owed := not StoryArc.chapter(owed).is_empty()
+		if valid_owed and keep.has(OWED_LATER_KEY):
+			intro[StoryArc.PRESENTED_KEY + owed] = 1
+		if not valid_owed or StoryArc.presented(intro, owed):
+			clear_owed_chapter()
 	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
 	if not newer and keep.has(MEET_POT_KEY):
-		zl += maxi(0, int(keep[MEET_POT_KEY]))
+		zl += maxi(0, _num(keep[MEET_POT_KEY], 0))
 		clear_pending_meet_pot()
 		save()
+	elif load_note == "repaired":
+		save()  # the healed record is on the disk before anything else can go wrong
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The
@@ -345,7 +394,7 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
 ## were cut short. A sealed file also needs both integer wallet values to be a good copy.
-## Older unsealed saves keep their original validation and are sealed on the next write.
+## One bad job count or meet checkpoint is no damage: `heal` mends it and the rest of the record stays.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
@@ -357,6 +406,56 @@ static func damage(cfg: ConfigFile) -> String:
 		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
 			return "invalid wallet"
 	return ""
+
+
+## Android safety (2026-12-22): mends in `cfg` the single values that used to reject the whole file
+## (a job count that is no whole number from 0 up, a malformed night-meet checkpoint), and returns
+## their names. With the file rejected the player lost everything since the last launch, or, when a
+## newer build made a rule stricter and the copy failed it too, the whole career. A bad count takes
+## `spare`'s (the last launch's copy) when that is good, else it goes; a bad checkpoint goes (an old one could pay twice).
+static func heal(cfg: ConfigFile, spare: ConfigFile = null) -> PackedStringArray:
+	var mended := PackedStringArray()
+	for section: String in ["jobs", "district_jobs"]:
+		for key: String in (cfg.get_section_keys(section) if cfg.has_section(section) else PackedStringArray()):
+			if _valid_count(cfg.get_value(section, key)):
+				continue
+			mended.append(section + "/" + key)
+			var good: Variant = spare.get_value(section, key, null) if spare != null else null
+			if _valid_count(good):
+				cfg.set_value(section, key, good)
+			else:
+				cfg.erase_section_key(section, key)
+	for key: String in [MEET_REMATCH_KEY, MEET_NIGHT_KEY]:
+		if not cfg.has_section_key("keep", key):
+			continue
+		var saved: Variant = cfg.get_value("keep", key)
+		if not (_valid_meet_rematch(saved) if key == MEET_REMATCH_KEY else _valid_meet_night(saved)):
+			mended.append("keep/" + key)
+			cfg.erase_section_key("keep", key)
+	return mended
+
+
+static func _valid_count(v: Variant) -> bool:
+	return v is int and v >= 0
+
+
+## Mends the loaded record (`heal`); the file as it was is kept aside, as a damaged one is. The note
+## "repaired" is for the stats only: the player lost nothing worth a message.
+func _heal(cfg: ConfigFile) -> void:
+	var spare := ConfigFile.new()
+	if not FileAccess.file_exists(copy_path()) or read_whole(copy_path(), spare) != "":
+		spare = null
+	var mended := heal(cfg, spare)
+	if mended.is_empty():
+		return
+	if load_note == "":
+		load_note = "repaired"
+		bad_why = "invalid " + ", ".join(mended)
+		var aside := _bad_name()
+		if SafeFile.copy(path, aside) == OK:
+			bad_path = aside
+			_trim_bad()
+	print("wallet: %s had bad values, mended: %s" % [path, ", ".join(mended)])
 
 
 static func _yes(v: Variant) -> bool:
@@ -468,8 +567,54 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 				else:
 					cfg.erase_section_key("eggs", key)
 		v = 2
+	if v < 3:
+		_migrate_opening(cfg)
+		v = 3
+	if v < 4:
+		var facts := {}
+		var counts := {}
+		for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
+			facts[key] = cfg.get_value("intro", key)
+		for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
+			counts[key] = cfg.get_value("jobs", key)
+		if StoryArc.settle_old(facts, counts):
+			for key: String in facts:
+				if key.begins_with(StoryArc.DONE_KEY) or key.begins_with(StoryArc.GOLD_KEY):
+					cfg.set_value("intro", key, facts[key])
+		v = 4
 	cfg.set_value("save", "version", v)
 	return v
+
+
+## Freeze chapter credit from pre-opening careers and keep flight earned under the first-pay rule.
+static func _migrate_opening(cfg: ConfigFile) -> void:
+	var facts := {}
+	var counts := {}
+	for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
+		facts[key] = cfg.get_value("intro", key)
+	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
+		counts[key] = cfg.get_value("jobs", key)
+	if facts.has(FIRST_WIN_KEY) and not facts.has("done"):
+		facts[StoryArc.TAJNY_OWED] = 1
+	if StoryArc.is_done(StoryArc.TAJNY_KEY, facts, counts):
+		cfg.set_value("intro", StoryArc.DONE_KEY + StoryArc.TAJNY_KEY, 1)
+		return
+	var paid := false
+	for key: String in counts:
+		if int(counts[key]) > 0 and is_success_kind(key):
+			paid = true
+			break
+	cfg.set_value("intro", StoryArc.OPENING_RULES, 1)
+	if int(facts.get(StoryArc.TAJNY_KEY, 0)) == 0:
+		cfg.set_value("intro", StoryArc.TAJNY_OWED, 1)
+	if paid:
+		cfg.set_value("intro", LEGACY_FLIGHT, 1)
+	if paid or facts.has(FIRST_WIN_KEY) or int(facts.get(StoryArc.TAJNY_NO, 0)) > 0:
+		var result: Variant = facts.get(FIRST_WIN_KEY)
+		# V2 normally wrote an integer marker. Honor any explicit legacy text and use payment for an ambiguous marker.
+		var legacy_result: String = String(result) if result is String else ""
+		var skipped := legacy_result == "skipped" or (not paid and legacy_result != "paid")
+		cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
 
 
 ## Onboarding phase 2 (13 Dec, plan P4): seconds since the save was last written in play, read once at
@@ -554,6 +699,35 @@ func settle(fn: Callable) -> Variant:
 	var result: Variant = fn.call()
 	release_save()
 	return result
+
+
+## A skip touches career facts only. Roll them back if the atomic replacement fails.
+func commit_chapter_skip(id: String, retire_checkpoint: Callable) -> bool:
+	if newer or blocked or _held > 0 or id == "" or StoryArc.next_id(intro, jobs) != id:
+		return false
+	var old_intro := intro.duplicate()
+	var old_keep := keep.duplicate(true)
+	intro[StoryArc.SKIP_KEY + id] = 1
+	intro.erase(StoryArc.RUN_KEY + id)
+	intro.erase(StoryArc.NEW_KEY + id)
+	clear_run_origin(id)
+	StoryArc.clear_attempts(id, intro)
+	keep_unset(StoryArc.RERING_KEY + id)
+	if retire_checkpoint.is_valid():
+		retire_checkpoint.call(intro, keep)
+	var miss: Variant = keep.get(StoryArc.MISSED_KEY)
+	if miss is Dictionary and miss.get("id") == id:
+		keep.erase(StoryArc.MISSED_KEY)
+	clear_owed_chapter()
+	var next := StoryArc.next_id(intro, jobs)
+	if next != "" and not StoryArc.presented(intro, next):
+		set_owed_chapter(next)
+	save()
+	if not persistent or save_error == OK:
+		return true
+	intro.assign(old_intro)
+	keep.assign(old_keep)
+	return false
 
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.
@@ -717,11 +891,67 @@ func previous_path() -> String:
 	return path.get_basename() + ".prev.cfg"
 
 
+## Android safety (2026-12-22): Settings → BRING BACK THE PREVIOUS GAME. True when `start_over` kept a whole
+## save this build can read. Read from the disk once a scene (the panel asks on every sync).
+func previous_ready() -> bool:
+	if not persistent or newer or blocked:
+		return false
+	if _previous < 0:
+		var cfg := ConfigFile.new()
+		_previous = int(FileAccess.file_exists(previous_path()) and read_whole(previous_path(), cfg) == ""
+				and int(_num(cfg.get_value("save", "version", 1), 1)) <= VERSION)
+	return _previous == 1
+
+
+var _previous := -1
+
+
+## Where the running career waits while the two files change places.
+func _parked_path() -> String:
+	return path.get_basename() + ".swap.cfg"
+
+
+## Android safety: the previous game becomes the save, and this one (when it has any progress) the
+## previous, so the step can be taken back. Nothing is written after it (`blocked`): main.gd loads
+## the scene, and with it the save, again. False with both files as they were.
+func restore_previous() -> bool:
+	if not previous_ready():
+		return false
+	flush()
+	if save_error != OK:
+		return false
+	if not has_progress():
+		if SafeFile.move(previous_path(), path) != OK:
+			return false
+	else:
+		if SafeFile.copy(path, _parked_path()) != OK:
+			return false
+		if SafeFile.copy(previous_path(), path) != OK:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_parked_path()))
+			return false
+		_finish_restore()
+	blocked = true
+	print("wallet: the previous game is back%s" % (", this one kept as %s" % previous_path() if has_progress() else ""))
+	return true
+
+
+## The swap's last step, and at launch the end of one a crash cut in half: the parked career becomes
+## the previous game once that one is the save; before that, it is only a spare copy of the save.
+func _finish_restore() -> void:
+	if not persistent or not FileAccess.file_exists(_parked_path()):
+		return
+	if FileAccess.get_file_as_bytes(path) == FileAccess.get_file_as_bytes(previous_path()):
+		SafeFile.move(_parked_path(), previous_path())
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_parked_path()))
+
+
 ## Save and resume: anything worth resuming (money, respect, a job, a find, a beaten rival, a
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
 	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
-	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened"))
+	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES)) \
+			+ int(intro.has(LessonSteps.DONE_KEY)) + int(intro.has(LessonSteps.STEP_KEY))
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
@@ -733,7 +963,8 @@ func has_progress() -> bool:
 func start_over() -> bool:
 	if newer or blocked:
 		return false
-	if persistent and FileAccess.file_exists(path):
+	# A second NEW GAME on an untouched career must not replace the real one kept before it.
+	if persistent and FileAccess.file_exists(path) and (has_progress() or not FileAccess.file_exists(previous_path())):
 		var copied := SafeFile.copy(path, previous_path())
 		if copied != OK:
 			print("wallet: could not copy %s to %s (%s); no new game, the record is as it was" % [path, previous_path(), error_string(copied)])
@@ -748,6 +979,7 @@ func start_over() -> bool:
 		if save_error != OK:
 			return false
 	reset(false)
+	_previous = -1
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true
 
@@ -846,21 +1078,60 @@ func add_job_bonus(amount: int, gain: int) -> void:
 	respect += gain
 
 
+## Presents a story invitation and records a committed attempt in the same write.
+func mark_story_invitation(id: String, started: bool) -> void:
+	if StoryArc.mark_invitation(intro, id, started):
+		save()
+
+
+func mark_intro(key: String) -> void:
+	if not intro.has(key):
+		intro[key] = 1
+		save()
+
+
+## Save the next unfinished driving step, or its completion when the lesson retires.
+func save_lesson_step(step: int) -> void:
+	if step >= 0:
+		intro.erase(LessonSteps.DONE_KEY)
+		intro[LessonSteps.STEP_KEY] = step
+		save()
+	else:
+		var had_step := intro.erase(LessonSteps.STEP_KEY)
+		if had_step or not intro.has(LessonSteps.DONE_KEY):
+			intro[LessonSteps.DONE_KEY] = 1
+			save()
+
+
+func count_chapter_failure(id: String) -> int:
+	var key := StoryArc.FAILURES_KEY + id
+	var count := int(intro.get(key, 0)) + 1
+	intro[key] = count
+	return count
+
+
+## Checkpoint and foreground flushes share this progress with the rest of the career.
+func chapter_stall_progress(id: String, delta_ms: int, checkpoint: bool) -> int:
+	var key := StoryArc.STALLED_KEY + id
+	if checkpoint:
+		intro.erase(key)
+		return 0
+	var ms := int(intro.get(key, 0)) + delta_ms
+	intro[key] = ms
+	return ms
+
+
 ## Records the next friend's priority so it can be saved with the chapter result.
 func set_owed_chapter(id: String) -> void:
 	keep[OWED_CHAPTER_ID_KEY] = id
 	keep.erase(OWED_LATER_KEY)
-
-
-## The owed chapter was put off (PÓŹNIEJ): the longer delay survives a restart.
-func set_owed_later() -> void:
-	if keep.has(OWED_CHAPTER_ID_KEY):
-		keep[OWED_LATER_KEY] = true
+	keep.erase(OWED_TIME_KEY)
 
 
 ## Clears the next friend's priority and reports whether the caller has a change to save.
 func clear_owed_chapter() -> bool:
 	keep.erase(OWED_LATER_KEY)
+	keep.erase(OWED_TIME_KEY)
 	return keep.erase(OWED_CHAPTER_ID_KEY)
 
 
@@ -875,6 +1146,65 @@ func set_pending_meet_pot(amount: int) -> void:
 ## Clears the drag pot before payout or rematch. True when a saved pot was pending.
 func clear_pending_meet_pot() -> bool:
 	return keep.erase(MEET_POT_KEY)
+
+
+## The countdown keeps its stake even if that stake is zero. The caller saves with the run mark.
+func set_meet_rematch(stake: int, earned: bool) -> void:
+	keep[MEET_REMATCH_KEY] = {"stake": stake, "earned": earned}
+
+
+## An accepted rematch's checkpoint, or an empty dictionary for a save without one.
+func meet_rematch() -> Dictionary:
+	var saved: Variant = keep.get(MEET_REMATCH_KEY)
+	return saved if _valid_meet_rematch(saved) else {}
+
+
+## A checkpoint is usable for both restore and backup recovery only with its full payload.
+static func _valid_meet_rematch(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("stake") is int and saved.stake >= 0 and saved.get("earned") is bool
+
+
+## Clear the countdown before settling or quitting it. The caller saves the associated result.
+func clear_meet_rematch() -> void:
+	keep.erase(MEET_REMATCH_KEY)
+
+
+## The night race's place `p` for the easier rematch: the last places add one to the streak lost in a
+## row (ladder.gd `ease_of`), a win clears it, a podium leaves it. The caller saves.
+func count_meet_race(p: int) -> void:
+	if p == 1:
+		keep.erase(MEET_LOST_KEY)
+	elif p > 3:
+		keep[MEET_LOST_KEY] = meet_races_lost() + 1
+
+
+func meet_races_lost() -> int:
+	return int(keep.get(MEET_LOST_KEY, 0))
+
+
+## The race payment saves its place and stake. The stadium verdict advances the same checkpoint.
+func set_meet_night(tier: int, place := 0, stake := 0, raid_resolved := false) -> void:
+	keep[MEET_NIGHT_KEY] = {"tier": tier, "place": place, "stake": stake}
+	if raid_resolved:
+		keep[MEET_NIGHT_KEY]["raid_resolved"] = true
+
+
+## The resumable night's checkpoint. Older saves can have a run mark with no checkpoint.
+func meet_night() -> Dictionary:
+	var saved: Variant = keep.get(MEET_NIGHT_KEY)
+	return saved if _valid_meet_night(saved) else {}
+
+
+static func _valid_meet_night(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("tier") is int and saved.tier >= 1 and saved.tier <= 4 \
+			and saved.get("place") is int and saved.place >= 0 \
+			and saved.get("stake") is int and saved.stake >= 0 \
+			and saved.get("raid_resolved", false) is bool and (not saved.get("raid_resolved", false) or saved.place > 0)
+
+
+## Clear with the run mark at the end of the night.
+func clear_meet_night() -> void:
+	keep.erase(MEET_NIGHT_KEY)
 
 
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,
@@ -982,10 +1312,33 @@ func keep_set(key: String, value: Variant) -> void:
 	save()
 
 
+## A running clock updates the next snapshot without writing the file on each tick.
+func keep_progress(key: String, value: Variant) -> void:
+	keep[key] = value
+
+
 ## Drops `key` from [keep] without a save of its own: the caller's next write takes it (a settlement
 ## held with `hold_save`, trend_job.gd's padel games, Astra hunt A14).
 func keep_unset(key: String) -> void:
 	keep.erase(key)
+
+
+## Owns the look or roof load `id` for nothing, with the values in `kept` that go with it (null erases one), all
+## in one write (garage.gd `take_gift`). False, and nothing changed, when it could not be written.
+func take_free(id: String, kept: Dictionary) -> bool:
+	var old_tune := tune.duplicate()
+	var old_keep := keep.duplicate(true)
+	tune[id] = 1
+	keep.merge(kept, true)
+	for key: String in kept:
+		if kept[key] == null:
+			keep.erase(key)
+	save()
+	if not persistent or save_error == OK:
+		return true
+	tune.assign(old_tune)
+	keep.assign(old_keep)
+	return false
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

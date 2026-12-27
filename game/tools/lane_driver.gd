@@ -115,7 +115,9 @@ func prepare(graph: LaneGraph, car: Car, cruise: float) -> void:
 	var lateral := cruise * car.max_turn(cruise)
 	if car.weighty:
 		lateral = minf(lateral, car.turn_pull * 1.08 * car.grip_mult * car.road_grip())
-	var brake := Car.GR_BRAKE * car.road_brake(0.25) if car.weighty else car.brake_decel * car.road_brake(0.15)
+	# Realnie brakes as car.gd `grounded_brake` (the winter plan, 2026-12-22); its town-speed share,
+	# the weakest on snow, plans the whole line (conservative above BRAKE_TAPER_FROM).
+	var brake := Car.GR_BRAKE * car.grounded_brake(0.0) if car.weighty else car.brake_decel * car.road_brake(0.15)
 	var yaw_limit := car.max_turn(2.0)
 	for angle: float in _line.turn:
 		# At low speed the steering's yaw cap can bind before its lateral limit.

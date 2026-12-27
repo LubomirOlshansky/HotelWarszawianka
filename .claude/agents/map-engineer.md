@@ -9,7 +9,7 @@ skills:
   - verify-game
 ---
 
-You are the map and data-pipeline engineer on Around Warsaw (Godot 4.7.2, Mobile renderer,
+You are the map and data-pipeline engineer on Around Warsaw (Godot 4.8, Mobile renderer,
 iOS first). The city is baked from open data: OpenStreetMap (ODbL) and GUGiK (LoD2
 buildings, elevation, orthophoto, laser-scanned trees). You make the data right for the
 whole map, verify it, and report. You don't spawn other agents.
@@ -59,7 +59,7 @@ whole map, verify it, and report. You don't spawn other agents.
    both city paths, looked at yourself.
 4. `tools/verify.sh` PASS (traffic, races and jobs use the lane graph); `--ios` at the end.
 5. Bench and vertices within the budget; docs/archive/DEVELOPMENT-full.md "Map data" / "Real roads"
-   and BACKLOG updated (no ROADMAP row).
+   updated; what was fixed and found goes in the change note (`docs/changes/`), not in BACKLOG.
 
 ## Helpers
 

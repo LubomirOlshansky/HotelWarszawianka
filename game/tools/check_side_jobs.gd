@@ -29,6 +29,7 @@ extends SceneTree
 ## Prints "check_side_jobs: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_side_jobs.gd [-- --verbose]
 
+const Car := preload("res://scripts/car.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
@@ -67,7 +68,7 @@ class FakeJobs extends Node:
 	func own_busy() -> bool:
 		return false
 	func _marker(_c: Color, _r: float) -> Node3D:
-		return Node3D.new()
+		return RoundupJob.Beacon.Circle.new()
 	func depots_shown(_on: bool) -> void:
 		pass
 	func places_dirty() -> void:
@@ -116,6 +117,7 @@ func _run() -> void:
 	_check_race_rules()
 	await _check_route_timeout()
 	await _check_race()
+	await _check_jars_nudge()
 	_check_roundup_rules()
 	_play()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
@@ -192,6 +194,43 @@ func _check_route_timeout() -> void:
 				"E24 the jobs tick did not reap the finished route while the courier was idle")
 	cr.free()
 	jobs.free()
+
+
+## Drive into a moving lead car with the jars listener attached to the production signal.
+func _check_jars_nudge() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var car := Car.new()
+	world.add_child(car)
+	car.set_physics_process(false)
+	var other := AnimatableBody3D.new()
+	other.sync_to_physics = false
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 1.5, 4.0)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	other.add_child(shape)
+	other.set_meta(Car.CollideRules.CONTACT_VELOCITY, func() -> Vector3: return Vector3(0.0, 0.0, -19.0))
+	other.position = Vector3(0.0, 0.75, -4.02)
+	world.add_child(other)
+	var jobs := Jobs.new()
+	jobs.job = Jobs.Job.SLOIK
+	jobs.stage = Jobs.Stage.DELIVER
+	world.add_child(jobs)
+	jobs.set_process(false)
+	jobs.set_physics_process(false)
+	car.bumped.connect(jobs._on_bump)
+	var clinks: Array[int] = []
+	jobs.jars.connect(func(kind: int) -> void: clinks.append(kind))
+	await physics_frame
+	await physics_frame
+	car.vel = Vector3(0.0, 0.0, -20.0)
+	car._step(DT)
+	var touched := car.get_slide_collision_count() > 0
+	_expect(touched and clinks.is_empty() and jobs._stress == 0.0 and jobs._jars == Jobs.JARS,
+			"C01: nudging a moving car with the jars should make contact without a crash")
+	print("  C01 jars moving nudge: contact %s, clinks %d, jars %d/%d" % [touched, clinks.size(), jobs._jars, Jobs.JARS])
+	world.free()
 
 
 func _check_race_rules() -> void:
@@ -640,7 +679,7 @@ class PlayJobs extends Node:
 
 	func _marker(c: Color, r: float) -> Node3D:
 		markers.append([c, r])
-		return Node3D.new()
+		return RoundupJob.Beacon.Circle.new()
 
 	func depots_shown(on: bool) -> void:
 		shown.append(on)
@@ -1171,7 +1210,7 @@ func _p_round() -> void:
 	_ok(_ps.collected.size() == n_col and _ru.boot == 5, "a full boot picks nothing")
 	_ok(_ru.target_position() == A and _ru.target_colour() == RoundupJob.COLOUR and _ru.stop_spot() == A, "full boot: the depot is the target and the stop")
 	var b: Node3D = _ru._beacon
-	_ok(b.visible and b.global_position == A and b._ring_radius == RoundupJob.DEPOT_R - 0.5 and b._column.visible and not b._person.visible,
+	_ok(b.visible and b.global_position == A and b._ring_radius == RoundupJob.DEPOT_R - 0.5 and b._ring.visible and not b._person.visible,
 			"full boot: the ring stands at the depot")
 	_ok(_hud.status == "Bagażnik pełny: wracaj do strefy" and _hud.hint_en == "The boot is full: back to the zone", "full boot hint")
 	_ok(_hud.distance == "%d m" % roundi(_dist(_lez(2), A)), "full boot distance %s" % _hud.distance)

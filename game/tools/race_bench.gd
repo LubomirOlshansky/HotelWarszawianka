@@ -24,6 +24,7 @@ extends RefCounted
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Models := preload("res://scripts/models.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
@@ -143,9 +144,8 @@ const SPAWN_START := "spawn"
 const FINAL_START := "poniatowski"
 const FINAL_RIVAL := "Seba z Pragi"
 ## Racer AI step 6b part 1b, the night club's pack race (street_meet.gd): the course "club" from
-## the door of meet 1 (Plac Defilad) to the door's junction of meet 2 (by the National Stadium),
-## the doors as street_meet.gd finds them (`find_meets`); the eight racers of ladder.gd CLUB come
-## onto the kerb lane where and when the scatter brings them (`scatter_plan`, glides at GLIDE_V
+## the door of meet 1 (Plac Teatralny) through the gate on Plac Bankowy to the finish on Aleje (`find_meets`); the eight racers of
+## ladder.gd CLUB come onto the kerb lane where and when the scatter brings them (glides at GLIDE_V
 ## STAGGER s apart from the raid on; the plans searched from then, as street_meet.gd does); the
 ## test player in the next lane level with the last of them (behind it on a road of one lane).
 ## A race of the pack is a row per racer (`pack`); on clear roads alone it also races each racer
@@ -214,14 +214,17 @@ const ROUTES := {
 ## draws of the town's cars it was run in (a pair's seconds with the player over all its draws
 ## against its seconds alone over the same draws: one race in traffic is 5 to 12 % from the
 ## next draw's with nothing changed, and the worst of thirty such races passed or failed with the
-## draw, step 4a), and no single race in traffic more than INDEPENDENCE_ONE (a rival that does
-## something else altogether because of the player: the turn back behind a car that only waits);
+## draw, step 4a), and no single race in traffic more than INDEPENDENCE_ONE outside the span of its
+## times alone over the draws run (a rival that does something else altogether because of the
+## player: the turn back behind a car that only waits). The span and not one race alone: from
+## Tamka in Busy Janusz' time alone runs from 124 to 308 s over 24 draws, so one race against one
+## failed by luck on a sixth of them, whatever the change under test was (2026-12-25);
 const INDEPENDENCE := 0.15
 const INDEPENDENCE_ONE := 0.4
 ## A pair is held to INDEPENDENCE over its draws only with INDEPENDENCE_DRAWS of them or more: one
 ## race's time moves 11 to 12 % with the draw of the town's cars by itself (tools/race_traffic.sh,
 ## step 4b's fit), and a rival out of the player's sight pays the mean of them. With fewer (the
-## quick matrix has one draw) each race is held to INDEPENDENCE_ONE only.
+## quick matrix has one draw with a player) each race is held to INDEPENDENCE_ONE only.
 const INDEPENDENCE_DRAWS := 3
 ## a count over races in traffic is also given draw by draw for the draws with this many races
 ## or more (the whole set run again with other dice);
@@ -357,6 +360,7 @@ class Probe:
 	var overlap_log: Array = []
 	var slips := 0
 	var slips_seen := 0
+	var gridlock_released := false
 	var passes := 0
 	var overtaken := 0
 	var behind_longest := 0.0
@@ -472,6 +476,8 @@ class Probe:
 				if d.visible:
 					slips_seen += 1
 			_squeezing = squeezing
+		if d is Traffic.Driver and d.recovery != null and d.recovery.failed:
+			gridlock_released = true
 		if frames % 2 == 0:
 			_scan(t, traffic, ghost, player_live)
 		cars += traffic.drivers().size() - (1 if ghost == null else 2)
@@ -986,6 +992,8 @@ func race(spec: Dictionary) -> Dictionary:
 			"finished": false, "time": TIME_LIMIT, "hold_s": 0.0}
 	if spec.has("via_name"):
 		out["via"] = spec["via_name"]
+	if spec.get("reference", false):
+		out["reference"] = true
 	var name := String(spec["rival"])
 	var who := rival_index(name)
 	var rung := Ladder.rung_of(name)
@@ -1029,10 +1037,13 @@ func race(spec: Dictionary) -> Dictionary:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
+	traffic.lorries.most = int(spec.get("lorries", traffic.lorries.most))
 	var level := int(spec.get("traffic", sit.get("traffic", -1)))
 	traffic.spawning = level >= 0
 	if level >= 0:
@@ -1041,6 +1052,11 @@ func race(spec: Dictionary) -> Dictionary:
 		traffic._rng.seed = 2026 + int(out["seed"])
 	var body := Node3D.new()
 	traffic.add_child(body)
+	if spec.get("sporting_body", false):
+		var visual := MeshInstance3D.new()
+		body.add_child(visual)
+		var style: int = Rivals.RIVALS[who]["style"]
+		traffic.bind_body_detail(visual, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 	var d = traffic.add_node_driver(body, Rivals.RIVALS[who]["size"], e0, lane0, s0)
 	d.held = true
 	var ghost = null
@@ -1148,6 +1164,7 @@ func race(spec: Dictionary) -> Dictionary:
 			# the town's traffic as it is; then it is armed and sets off (`start`).
 			for k in legs.size():
 				session.plan(r, k)
+			_warm_bench_plan(session.plan(r, r.leg), d.edge)
 			session.start(r)
 			plan_s = _plan_time(d)
 			# F 2026-11-16: in the first race she no longer waits at the line for the player.
@@ -1161,13 +1178,16 @@ func race(spec: Dictionary) -> Dictionary:
 				var own = null
 				if kind == PRO:
 					var pro_table: Dictionary = links_of(PRO_KNOWS)[0]
-					own = planner.plan(fin["node"], pro_skill(), PLAYER_TOP, pro_table, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+					own = _test_player_plan(fin, pro_skill(), pro_table, traffic.commit_preview)
 					_arm_pro(traffic, ghost, fin["node"], racer_to(PRO_KNOWS, fin["node"], fin["ends"]), pro_table, own)
 				else:
 					if not spec.get("no_plan", false) and (kind == "follower" or sit.has("wall")):
-						own = planner.plan(fin["node"], stats, PLAYER_TOP, table if kind == "follower" else {}, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+						own = _test_player_plan(fin, stats, table if kind == "follower" else {}, traffic.commit_preview)
 					_arm_player(traffic, ghost, kind, fin["node"], plain, dist, table, own)
 		if started:
+			session.plan_tick(false)
+			if ghost != null and ghost.plan != null and not ghost.cut_pending:
+				ghost.plan.step(ghost.edge, Traffic.PLAN_SLICE)
 			if hold and Rivals.first_start_step(t, ghost.v) == "release":
 				hold = false
 				d.held = false
@@ -1244,11 +1264,9 @@ func race(spec: Dictionary) -> Dictionary:
 ## club<k>/pack/club/<situation>/<player>, its rival "club<k>", its tuning "pack"), and on clear
 ## roads with no player each racer alone first (club<k>/solo/club/clear/none). `spec`: situation
 ## (a SITUATIONS key without a wall, a wreck or a parked car), player ("none" or a PLAYERS entry the
-## pack is raced against), seed. The session as street_meet.gd races it: one for the field, the
-## plans one racer a frame (`round_robin`), home on arriving or THERE_M m from the junction, home
-## racers out of racer mode. Each row also has `session_most_usec`, the most one frame of the
-## session's work took after the start (its plans, the order, the effort and the lights of all
-## eight), and `session_start_usec`, the start's frame (all of them sent off at once).
+## pack is raced against), seed. The pack shares the game's finish and distance field and
+## searches plans one racer a frame. Each row also has `session_most_usec` for the busiest frame
+## of race work and `session_start_usec` for the start.
 func pack(spec: Dictionary) -> Array:
 	var rows: Array = []
 	var sit: Dictionary = SITUATIONS.get(String(spec.get("situation", "clear")), {})
@@ -1268,14 +1286,15 @@ func pack(spec: Dictionary) -> Array:
 ## The two sites and the scatter grid used by the street-meet pack bench.
 func pack_course() -> Dictionary:
 	var meets := StreetMeet.find_meets(graph, null, _data["origin"])
-	if meets.size() < 2:
+	if meets.size() < 2 or meets[1]["finish"].is_empty():
 		return {}
+	var finish: Dictionary = meets[1]["finish"]
 	var door: Dictionary = meets[0]["door"]
 	var slots: Array = meets[0]["slots"]
 	var froms: Array[Vector3] = []
 	for k in Ladder.CLUB.size():
 		froms.append(meets[0]["at"] if k == Ladder.CLUB.size() - 1 else slots[k])
-	return {"door": door, "goal": meets[1]["at"], "node": graph.e_b[int(meets[1]["door"]["e"])],
+	return {"door": door, "goal": finish["at"], "node": finish["node"], "gate": finish["gate"],
 			"froms": froms, "scatter": StreetMeet.scatter_plan(graph, door, froms)}
 
 
@@ -1294,8 +1313,8 @@ func _pack_race(spec: Dictionary) -> Array:
 	var door: Dictionary = course["door"]
 	var e0: int = door["e"]
 	var node: int = course["node"]
+	var gate: int = course["gate"]
 	var goal: Vector3 = course["goal"]
-	var plain := roads_to(node)
 	var lane0: int = graph.e_lanes[e0] - 1
 	var club := Ladder.CLUB.size()
 	var who: Array = range(club) if solo < 0 else [solo]
@@ -1306,6 +1325,8 @@ func _pack_race(spec: Dictionary) -> Array:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1321,11 +1342,11 @@ func _pack_race(spec: Dictionary) -> Array:
 	# spot on the door's road (`grid_s`), STAGGER s after the one before, at GLIDE_V m/s (Lena
 	# from the middle, where she drifts), and races from the moment it is there (the pin comes
 	# PIN_AFTER s after the sirens: t = 0).
-	var session := RaceSession.new()
+	var session := StreetMeet.PackRace.new()
 	session.setup(graph, traffic, planner, cuts, _roads)
-	session.course(PackedInt32Array([node]))
-	session.round_robin = true
-	session.home_within = StreetMeet.THERE_M
+	session.stadium_course(node, goal, gate)
+	var plain := graph.distances_to(node, INF, true, planner.links(node, session.ends))
+	var to_gate := graph.distances_to(gate, INF, true, planner.links(gate, {}))
 	var froms: Array[Vector3] = course["froms"]
 	var scatter: Array = course["scatter"]
 	var outs: Array = []
@@ -1351,7 +1372,8 @@ func _pack_race(spec: Dictionary) -> Array:
 		var id := "club%d/%s/%s/%s/%s" % [k, tuning, PACK_START, situation + ("-s%d" % int(spec["seed"]) if int(spec.get("seed", 0)) != 0 else ""), kind]
 		outs.append({"id": id, "rival": "club%d" % k, "tuning": tuning, "start": PACK_START, "situation": situation, "player": kind,
 				"seed": int(spec.get("seed", 0)), "finished": false, "time": TIME_LIMIT, "hold_s": 0.0,
-				"route_m": graph.remaining(session.distances(session.racers[session.racers.size() - 1], 0), e0, s), "road_m": graph.remaining(plain, e0, s)})
+				"route_m": graph.remaining(session.distances(session.racers[-1], 0), e0, s) + session.distances(session.racers[-1], 1)[gate],
+				"road_m": graph.remaining(to_gate, e0, s) + plain[gate]})
 	var ghost = null
 	if kind != "none":
 		ghost = traffic.add_ghost(e0, 0 if lane0 > 0 else lane0, back_s if lane0 > 0 else maxf(back_s - StreetMeet.GRID, graph.e_s0[e0]))
@@ -1400,7 +1422,7 @@ func _pack_race(spec: Dictionary) -> Array:
 			started = true
 			t = 0.0
 			if ghost != null:
-				_arm_player(traffic, ghost, kind, node, plain, plain, {})
+				_arm_player(traffic, ghost, kind, gate, to_gate, to_gate, {})
 		# The racers that reach the road: into traffic and away (street_meet.gd `_hand_over`).
 		for k in n:
 			var r: RaceSession.Racer = session.racers[k]
@@ -1435,7 +1457,7 @@ func _pack_race(spec: Dictionary) -> Array:
 				if ghost == null:
 					player_left = INF
 				elif player_live:
-					player_left = RaceSession.remaining_from(graph, plain, Vector2(ghost.pos.x, ghost.pos.z), goal)
+					player_left = session.left_at(ghost.pos)
 				else:
 					player_left = 0.0
 				session.rank(player_left)
@@ -1469,7 +1491,9 @@ func _pack_race(spec: Dictionary) -> Array:
 				if r.sig.indicating():
 					lit[k] += 1
 			conn[k] = 1 if r.d.in_conn else 0
-		if player_live and (ghost.arrived or Vector2(ghost.pos.x, ghost.pos.z).distance_to(Vector2(goal.x, goal.z)) <= StreetMeet.ARRIVE_R):
+		if player_live and not session.gate_passed and session.player_gate(ghost.pos):
+			_arm_player(traffic, ghost, kind, node, plain, plain, {})  # through the gate, on to the finish
+		if player_live and session.gate_passed and session.at_finish(ghost.pos):
 			player_live = false
 			for o: Dictionary in outs:
 				o["player_time"] = snappedf(t, 0.01)
@@ -1532,6 +1556,8 @@ func chase(spec: Dictionary) -> Array:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1603,7 +1629,7 @@ func chase(spec: Dictionary) -> Array:
 			# chasers armed as police_unit.gd `pursue` arms them, each asking for its route.
 			var own = null
 			if c.has("cut"):
-				own = planner.plan(fin["node"], Ladder.racer(Ladder.rung_of(String(c["cut"]))), PLAYER_TOP, table, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+				own = _test_player_plan(fin, Ladder.racer(Ladder.rung_of(String(c["cut"]))), table, traffic.commit_preview)
 			_arm_player(traffic, ghost, kind, fin["node"], pdist, pdist, table, own)
 			for d in chasers:
 				PoliceUnit.arm_chase(d, traffic, route, top)
@@ -1616,6 +1642,7 @@ func chase(spec: Dictionary) -> Array:
 				# police.gd's perception, 5 times a second: the player's street, each chaser's distance.
 				var hit := ChaseRoute.player_street(graph, p, Vector2(-sin(ghost.yaw), -cos(ghost.yaw)), ghost.v)
 				street = int(hit[0]) if not hit.is_empty() else -1
+				route.perceive(street, p)
 			# police.gd `_replan_one`: one chaser a frame, those that asked first, else the one due.
 			var who = route.next(chasers, t)
 			if who != null and who.active and not who.parked:
@@ -1730,6 +1757,8 @@ func crazy(spec: Dictionary) -> Dictionary:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1856,7 +1885,8 @@ func _fill(out: Dictionary, probe: Probe, d, r: RaceSession.Racer, session: Race
 	if OS.is_stdout_verbose() and crawl.y > CRAWL_MAX and probe.crawl_end >= 0:
 		print("    longest crawl %.1f s ended at %.1f s on %s (%.0f, %.0f) at %.1f m/s" % [crawl.y, probe.crawl_end * DT, probe._street(probe.edge_at[probe.crawl_end]), probe.px[probe.crawl_end], probe.pz[probe.crawl_end], probe.v[probe.crawl_end]])
 	var n := maxi(probe.frames, 1)
-	out["winner"] = "player" if out.has("player_time") else ("rival" if out["finished"] else "nobody")
+	var eligible: bool = not probe.gridlock_released or out.get("player", "none") == "none"
+	out["winner"] = "player" if out.has("player_time") else ("rival" if out["finished"] and eligible else "nobody")
 	out["left_m"] = (snappedf(session.metres_left(r), 1.0) if session != null else -1.0) if not out["finished"] else 0.0
 	out["driven_m"] = snappedf(probe.driven, 1.0)
 	out["mean_kmh"] = snappedf(probe.driven / maxf(float(out["time"]) - float(out["hold_s"]), 1.0) * 3.6, 0.1)
@@ -1873,6 +1903,7 @@ func _fill(out: Dictionary, probe: Probe, d, r: RaceSession.Racer, session: Race
 	out["overtaken"] = probe.overtaken
 	out["slips"] = probe.slips
 	out["slips_seen"] = probe.slips_seen
+	out["gridlock_released"] = probe.gridlock_released
 	out["overlaps"] = probe.overlaps
 	out["rams"] = probe.rams
 	out["head_ons"] = probe.head_ons
@@ -1936,6 +1967,19 @@ func _look(cam: Camera3D, focus: Vector3) -> void:
 	cam.global_transform = Transform3D(basis, focus + basis.z * VIEW_BACK)
 
 
+## The test player's planner uses the same policy switch as the racer session.
+func _test_player_plan(finish: Dictionary, stats: Dictionary, table: Dictionary, commit_preview: bool) -> RacePlanner.Plan:
+	return planner.plan(finish["node"], stats, PLAYER_TOP, table, 0.0, PackedInt32Array(),
+			finish["at"], RaceSession.FINISH_RADIUS, null, true, false, Vector2.ZERO, {}, not commit_preview)
+
+
+## Explicit preparation for bench fixtures that arm and time a driver in the same tick.
+func _warm_bench_plan(plan: RacePlanner.Plan, edge: int) -> void:
+	if plan != null:
+		while not plan.step(edge, Traffic.PLAN_SLICE):
+			pass
+
+
 ## The test player sets off (rivals.gd `_start_ghost`): the roads only, at its pace; the follower
 ## takes the rival's own way (its shortcuts too) so it can stay behind it.
 func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedFloat32Array, dist: PackedFloat32Array, table: Dictionary,
@@ -1952,6 +1996,7 @@ func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedF
 		ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, PLAYER_TOP)
 		ghost.race_p = PullCurve.P
 		ghost.race_lat = 8.5
+	_warm_bench_plan(plan, ghost.edge)
 	if kind == "follower":
 		ghost.cuts = table
 		traffic.race_to(ghost, node, dist, plan)
@@ -1971,6 +2016,7 @@ static func pro_skill() -> Dictionary:
 ## The pro sets off (PRO above): armed as a racer (RaceSession.arm_racer, the car's own top), its
 ## plan `plan` and the shortcuts of `table`; never boosted (the catch-up is the rivals').
 func _arm_pro(traffic: Node3D, ghost, node: int, plain: PackedFloat32Array, table: Dictionary, plan) -> void:
+	_warm_bench_plan(plan, ghost.edge)
 	RaceSession.arm_racer(ghost, pro_skill(), Ladder.pace(Ladder.RUNGS.size() - 1), PLAYER_TOP, table, 7)
 	traffic.race_to(ghost, node, plain, plan)
 	ghost.held = false
@@ -2018,6 +2064,9 @@ static func judge(results: Array) -> Array:
 	# by the same four marks, all of them by their own two.
 	var crazies: Array = []
 	var crazed: Array = []
+	# Races run only for the rival's time alone (a spec's `reference`): Independence's measure of
+	# one race in traffic, and no other mark's.
+	var references: Array = []
 	for r: Dictionary in results:
 		if r.has("error"):
 			continue
@@ -2030,6 +2079,9 @@ static func judge(results: Array) -> Array:
 			chases.append(r)
 			if r.get("mode", "") == "new":
 				chased.append(r)
+			continue
+		if r.get("reference", false):
+			references.append(r)
 			continue
 		if by_id.has(r["id"]):
 			repeats.append(r)
@@ -2093,6 +2145,15 @@ static func judge(results: Array) -> Array:
 	var draws := {}
 	for key: String in groups:
 		var g: Dictionary = groups[key]
+		# The rival's times alone in each kind of traffic, over the draws: [least, most].
+		var alone := {}
+		for r: Dictionary in g.values() + references:
+			if r["player"] == "none" and _in_traffic(r) and r["finished"] and \
+					key == "%s/%s/%s" % [String(r["id"]).get_slice("/", 0), r["tuning"], r["start"]]:
+				var kind: String = r["situation"]
+				var t := _run(r)
+				var span: Array = alone.get(kind, [t, t])
+				alone[kind] = [minf(span[0], t), maxf(span[1], t)]
 		for sp: String in g:
 			var base: Dictionary = g.get(sp.get_slice("/", 0) + "/none", {})
 			if base.is_empty() or sp.ends_with("/none") or sp.ends_with("/" + PRO) or not base["finished"]:
@@ -2114,8 +2175,10 @@ static func judge(results: Array) -> Array:
 					dev = x
 					worst = r["id"]
 				continue
-			if x > one:
-				one = x
+			var span: Array = alone[r["situation"]]
+			var out_by := maxf(_run(r) / maxf(span[1], 1.0) - 1.0, 1.0 - _run(r) / maxf(span[0], 1.0))
+			if out_by > one:
+				one = out_by
 				worst_one = r["id"]
 			var pair := "%s/%s/%s" % [key, r["situation"], r["player"]]
 			if not pairs.has(pair):
@@ -2144,7 +2207,7 @@ static func judge(results: Array) -> Array:
 		indep_worst = worst_one
 	out.append(_mark("independence", "Independence", indep_ok if judged > 0 else null,
 			"the rival's time moves with the player up to %d %% on clear roads (limit %d %%)%s%s%s" % [roundi(dev * 100.0), roundi(INDEPENDENCE * 100.0),
-			"; in traffic up to %d %% for a pair over its draws (limit %d %%; %d pairs, %d draws) and %d %% in one race (limit %d %%)" % [
+			"; in traffic up to %d %% for a pair over its draws (limit %d %%; %d pairs, %d draws) and %d %% in one race past its times alone (limit %d %%)" % [
 				roundi(pair_dev * 100.0), roundi(INDEPENDENCE * 100.0), pairs.size(), draws.size(), roundi(one * 100.0), roundi(INDEPENDENCE_ONE * 100.0)] if not pairs.is_empty() else "",
 			"; %d of %d races it finishes alone it never finishes with the player" % [lost, judged] if lost > 0 else "",
 			"; %d not judged here: boxed in behind the player's stopped car with no lane to pass in (Finishes counts it)" % boxed if boxed > 0 else ""],

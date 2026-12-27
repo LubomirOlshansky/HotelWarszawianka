@@ -1,6 +1,6 @@
 # ADR-0026: The helicopter lifts itself over roofs ahead, brakes harder than it speeds up, and its camera waits under a held stick
 
-- Status: proposed (lands with #1432)
+- Status: replaced by ADR-0044
 - Date: 2026-12-07
 - PRs: #1432, #1613
 - Area: gameplay
@@ -49,3 +49,4 @@ low pass between towers.
   faces the stick at heli.gd TURN_RATE 8/s (was the velocity at 2.2/s, ~1 s to face a 90° stick) and
   keeps its heading when let go. F was offered a camera that stays put after a release and chose to
   keep the swing round behind the heading; check_heli_handling guards both.
+- 2026-12-20: ADR-0044 replaces screen-relative steering and the camera wait.

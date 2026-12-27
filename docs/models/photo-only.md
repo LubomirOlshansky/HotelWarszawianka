@@ -19,7 +19,7 @@ Add a line when another place turns out the same way.
 - `skyliner`: 3D Tiles show it half built with cranes (Rondo Daszyńskiego, about 2019)
 - `unit`: 3D Tiles show a building pit
 - `gpy`: 3D Tiles show a building pit (Generation Park Y)
-- `mennica`: 3D Tiles show a building pit (Mennica Legacy Tower, Prosta)
+- `mennica`: 3D Tiles show a building pit (Mennica Legacy Tower, Prosta). Rebuilt from photos on 2026-12-22 at F's word (docs/landmarks/specs/mennica.md)
 - `hub_b`: 3D Tiles show The Warsaw HUB half built with cranes
 - `hub_c`: 3D Tiles show The Warsaw HUB half built with cranes
 - `crowne`: 3D Tiles show The Warsaw HUB's hotel tower half built

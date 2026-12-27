@@ -75,7 +75,7 @@ func _run() -> void:
 func _rules() -> void:
 	var want := {
 		L.TARGET: [true, true, true, true, true, true],
-		L.MAIN: [true, false, true, true, true, true],  # off the minimap during a job (one offer model)
+		L.MAIN: [true, true, true, true, true, true],  # always (F 2026-12-21: the main mission always on the map)
 		L.STORY: [true, false, false, true, true, true],
 		L.JOB: [true, false, true, true, false, true],
 		L.PLACE: [true, false, true, false, false, false],
@@ -248,14 +248,21 @@ func _hud() -> void:
 	_expect(st_free > base and st_air == air_base and st_focus == focus_base2,
 			"minimap: the questline badge in free drive (%d over %d), not in the air (%d, %d), not in focus (%d, %d)" % [st_free, base, st_air, air_base, st_focus, focus_base2])
 	markers.clear("stories")
-	# The main line's star: shown in free drive, off the minimap in focus (the one offer model, F 2026-12-10:
-	# during a job the minimap shows only the job).
+	# The main line's gold spot: shown in free drive and, quieter, in focus (F 2026-12-21: "the main
+	# mission always on the map, bold and gold"; the one offer model of F 2026-12-10 had hidden it
+	# during a job), and bigger than a questline's badge.
 	markers.put_all("main", MainLine.map_marks(Vector2(-60, 10)))
 	var star_free := await _tris(hud)
 	hud.quest_focus = true
 	var star_focus := await _tris(hud)
 	hud.quest_focus = false
-	_expect(star_free > base and star_focus == focus_base2, "minimap: the main star in free drive (%d), not in focus (%d, %d)" % [star_free, star_focus, focus_base2])
+	_expect(star_free > base and star_focus > focus_base2 and star_focus < star_free,
+			"minimap: the main spot in free drive (%d) and, without its glow, in focus (%d over %d)" % [star_free, star_focus, focus_base2])
+	_expect(Hud.MAIN_SPOT_R > 2.0 * 4.5 * Hud.STORY_BADGE_K,
+			"minimap: the main spot (r %.1f pt) is bigger than twice a questline badge's disc (r %.1f pt)" % [Hud.MAIN_SPOT_R, 4.5 * Hud.STORY_BADGE_K])
+	# Its own run's target: the spot stands for it, no second pin under it.
+	_expect(MapMarkers.under_main(Vector2(-60, 10.5), Vector2(-60, 10)) and not MapMarkers.under_main(Vector2(-60, 40), Vector2(-60, 10))
+			and not MapMarkers.under_main(Vector2(-60, 10), Vector2.INF), "the main chapter's target is drawn as the spot alone")
 	markers.clear("main")
 	# The active target: drawn in free drive, in focus and in the air; gone with its mark.
 	markers.put(MapMarkers.ACTIVE_TARGET, L.TARGET, Vector2(50, -20), Color.ORANGE, 0, "target")
@@ -297,21 +304,28 @@ func _hud() -> void:
 	hud.set_clock_night(0.0)
 	_check_look(hud, false)
 	paused = true
-	settings.map_look_chosen = true
-	settings.map_night = true
+	fm._looks[1].pressed.emit()
 	await create_timer(0.35).timeout
 	_check_look(hud, true)
-	settings.save()
 	var loaded := Settings.new()
 	loaded.path = settings.path
 	loaded.load_file()
 	_expect(settings.last_save_ok and loaded.map_night and loaded.map_look_chosen, "night survives a settings round trip")
 	hud.set_clock_night(0.0)
 	_expect(is_equal_approx(float(hud.get("_night")), 1.0), "a chosen night look ignores the lamps")
+	fm._looks[0].pressed.emit()
+	loaded.load_file()
+	_expect(not loaded.map_night and loaded.map_look_chosen, "day survives a settings round trip")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
-	settings.map_night = false
 	await create_timer(0.35).timeout
 	_check_look(hud, false)
+	# F 2026-12-17: the snowflake on the map flips Lato / Zima and tells main.gd.
+	var winters: Array = []
+	fm.season_toggled.connect(func(w: bool) -> void: winters.append(w))
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true] and bool(fm.get("winter_on")), "the map's snowflake asks for winter")
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true, false] and not bool(fm.get("winter_on")), "the snowflake again asks for summer")
 	paused = false
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),
@@ -408,6 +422,33 @@ func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	hud.set_quest_focus(false)
 	game._show_target()
 	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin again after the chapter")
+	# One actual target update for the 265 m door with a 343 m road.
+	var arrow_was := Main.Access.arrow
+	Main.Access.arrow = Main.Access.ARROW_ROUTE
+	game.flying = false
+	game.car = Main.Car.new()
+	world.add_child(game.car)
+	game.car.set_physics_process(false)
+	chapter.hud = hud
+	chapter.phase = Activity.Phase.RUN
+	chapter._target = game.car.global_position + Vector3.FORWARD * 265.0
+	var route := preload("res://scripts/target_route.gd").new(hud)
+	game.add_child(route)
+	game._show_target()
+	route._measured_leg = hud.markers.target_generation
+	route._measured_goal = hud.markers.destination
+	route.road_m = 342.6
+	route._to_hud(hud.minimap_car(), hud.markers.destination, 0.0)
+	chapter.status("Door", "", "265 m", ["", ""], 0.0)
+	_expect(hud._target_label == "343 m" and hud._status_distance.text == "343 m" and hud.status_now().distance == "343 m",
+			"pointer, mission and Pause must use the same measured distance")
+	chapter._target += Vector3.FORWARD * 10.0
+	chapter.status("Next", "", "275 m", ["", ""], 0.0)
+	game._show_target()
+	_expect(hud._target_label == "275 m" and hud.status_now().distance == "275 m", "handover uses current proximity")
+	chapter.hide_status()
+	Main.Access.arrow = arrow_was
+	game.car.free()
 	game.view.free()
 	game.free()
 

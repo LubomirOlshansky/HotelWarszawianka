@@ -33,6 +33,8 @@ var turns: Array[Dictionary] = []
 var seg := 0
 var along := 0.0
 var off_d := INF
+## Changes when the path changes. Trimming geometry already behind the car preserves it.
+var revision := 0
 
 
 func _init(lane_graph: LaneGraph) -> void:
@@ -40,10 +42,12 @@ func _init(lane_graph: LaneGraph) -> void:
 
 
 ## Takes a polyline (and its edges); works it out again only when it changed.
-func set_route(route: PackedVector2Array, edges: PackedInt32Array) -> void:
+func set_route(route: PackedVector2Array, edges: PackedInt32Array, sliding_start := false) -> void:
 	var route_ids := edges if edges.size() == route.size() else PackedInt32Array()
 	if (is_same(route, pts) or route == pts) and (is_same(route_ids, ids) or route_ids == ids):
 		return
+	if not sliding_start or not _same_forward_path(route, route_ids):
+		revision += 1
 	var previous := next_turn()
 	var ring: Dictionary = turns[previous] if previous >= 0 and int(turns[previous]["exit"]) > 0 else {}
 	pts = route.duplicate()
@@ -67,6 +71,23 @@ func set_route(route: PackedVector2Array, edges: PackedInt32Array) -> void:
 		turns[0]["exit"] = ring["exit"]
 		turns[0]["junction"] = ring["junction"]
 		turns[0]["side"] = ring["side"]
+
+
+## Provisional walks may start at a new point on the same road every refresh. Preserve identity
+## when the new start lies on the old path and the entire remaining polyline and IDs agree.
+func _same_forward_path(route: PackedVector2Array, edges: PackedInt32Array) -> bool:
+	var start := pts.size() - route.size()
+	if start < 0 or route.size() < 2 or edges.is_empty() != ids.is_empty():
+		return false
+	if route[0].distance_squared_to(Geometry2D.get_closest_point_to_segment(route[0], pts[start], pts[start + 1])) > 0.0004:
+		return false
+	for i in range(1, route.size()):
+		if route[i] != pts[start + i]:
+			return false
+	for i in edges.size():
+		if edges[i] != ids[start + i]:
+			return false
+	return true
 
 
 func total() -> float:
@@ -113,6 +134,13 @@ func point_along(d: float) -> Vector2:
 	return pts[k - 1].lerp(pts[k], 0.0 if s < 0.001 else (d - cum[k - 1]) / s)
 
 
+## Copy only the nearby travel path. Encounter queries cannot mutate the display track.
+func ahead_snapshot(distance: float) -> Dictionary:
+	var end := mini(pts.size(), cum.bsearch(along + distance) + 1)
+	return {"points": pts.slice(seg, end), "edges": ids.slice(seg, end) if not ids.is_empty() else ids,
+			"distances": cum.slice(seg, end), "along": along, "off_route": off_d}
+
+
 ## The first turn not yet passed (8 m past its end), -1 none.
 func next_turn() -> int:
 	for i in turns.size():
@@ -132,7 +160,9 @@ func trim() -> void:
 	var turn: Dictionary = turns[next].duplicate() if next >= 0 and float(turns[next]["at"]) - offset < TURN_ARM else {}
 	if not turn.is_empty() and offset > float(turn["at"]):
 		entrance_of(turn)
+	var previous_revision := revision
 	set_route(pts.slice(start), ids.slice(start))
+	revision = previous_revision
 	if turn.is_empty():
 		return
 	turn["at"] = float(turn["at"]) - offset
@@ -189,17 +219,16 @@ func entrance_of(t: Dictionary) -> Vector3:
 	var start := last
 	while start > int(t["first"]) and ids[start] == edge:
 		start -= 1
-	var d := minf(cum[start] + ENTRANCE_M, total())
-	var k := cum.bsearch(d)
-	while k > start and ids[k] != edge:
-		k -= 1
-	d = minf(d, cum[k])
-	if d - cum[start] < 4.0:
+	var last_on_edge := last + 1
+	while last_on_edge + 1 < ids.size() and ids[last_on_edge + 1] == edge:
+		last_on_edge += 1
+	# The route can bridge a small gap between centrelines. Measure from the
+	# junction along the outgoing edge so that gap does not skew the marker.
+	var entry_s := graph.project(edge, pts[start])
+	var s := minf(entry_s + ENTRANCE_M, graph.project(edge, pts[last_on_edge]))
+	if s - entry_s < 4.0:
 		return Vector3.INF
-	var p := point_along(d)
-	var s := graph.project(edge, p)
-	if graph.point_at(edge, s).distance_squared_to(p) > 0.0004:
-		return Vector3.INF
+	var p := graph.point_at(edge, s)
 	t["entrance"] = Vector3(p.x, graph.height(edge, s), p.y)
 	t["entrance_start"] = cum[start]
 	t["entrance_street"] = graph.e_name[edge]
@@ -209,6 +238,9 @@ func entrance_of(t: Dictionary) -> Vector3:
 func _find_turns() -> void:
 	turns = []
 	var l := total()
+	# A short tail to a kerbside stop is part of the arrival, outside the turn cues.
+	if ids.size() >= 2 and ids[-1] < 0 and ids[-2] >= 0 and l - cum[-2] < ENTRANCE_M:
+		l = cum[-2]
 	var ring_from := 0 if not ids.is_empty() and _is_ring(ids[0]) else -1
 	for k in range(1, pts.size()):
 		if not ids.is_empty():
@@ -222,9 +254,19 @@ func _find_turns() -> void:
 				continue
 			if on_ring:
 				continue
-		if cum[k] < TURN_ARM or l - cum[k] < 1.0:
+		if l - cum[k] < 1.0:
 			continue
 		var deg := _bend(k, k)
+		if cum[k] < TURN_ARM:
+			# An activity can refresh inside the 15 m sample window. The directed
+			# edges still identify the turn while the route takes that same exit.
+			if ids.is_empty() or ids[k] < 0 or ids[k + 1] < 0 or ids[k] == ids[k + 1]:
+				continue
+			var approach := ids[k]
+			var exit := ids[k + 1]
+			if graph.e_b[approach] != graph.e_a[exit]:
+				continue
+			deg = rad_to_deg(graph.direction(approach, graph.e_s1[approach]).angle_to(graph.direction(exit, graph.e_s0[exit])))
 		if absf(deg) < TURN_DEG:
 			continue
 		if not turns.is_empty() and cum[k] - float(turns[-1]["end"]) < TURN_MERGE and int(turns[-1]["exit"]) == 0:

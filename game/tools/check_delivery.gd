@@ -18,6 +18,8 @@ extends SceneTree
 ##      guided first order's stand is one of them; each new stand's kiosk stands clear of the lanes
 ##      (KIOSK_LANE m), outside every building's outline and KIOSK_CLEAR m from every lamp, bench,
 ##      bin, advertising column and shelter of the map (the map's solids by its kiosk);
+##      the guided delivery reaches its ring from the spawn and pickup with a left turn at
+##      Świętokrzyska, permitted approach lanes, and no U-turn;
 ##   6. discover jobs PR 2 (job_places.gd): with the map's sites (built as the game builds them),
 ##      ORDERS_PER_STAND orders from every open stand and RIDES ŁUBER rides stay inside their bands,
 ##      the way there passes modelled sites for at least MIN_BUILT of its length (the median), more
@@ -31,12 +33,17 @@ extends SceneTree
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const First10 := preload("res://scripts/first10.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
+const StopAssist := preload("res://scripts/stop_assist.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Rides := preload("res://scripts/rides.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
+const Storefronts := preload("res://scripts/storefronts.gd")
+const Notebook := preload("res://scripts/notebook.gd")
 
 ## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
 const MIN_OPEN := 20
@@ -52,6 +59,9 @@ const MIN_BUILT := 0.7
 const PICK_MS := 25.0
 const MIN_FRESH_GAIN := 0.08
 const CHAIN := 12
+## 24 Dec: one set of rolls swings the gain by 15 points on the same map (6 to 20 over six sets), so one
+## joined street failed it. The mean of three sets is measured; the gain asked for is the same.
+const FRESH_ROLLS := 3
 
 
 ## A wallet that only knows the visited map (wallet.gd `seen`) and the notebook's finds.
@@ -100,7 +110,7 @@ func _run() -> void:
 	world.add_child(jobs.dialogue)
 	var origin: Array = data.get("origin", [52.234, 21.024])
 	var rules := Jobs.stand_rules(origin)
-	var closed: PackedVector2Array = rules["closed"]
+	var fronts := Jobs.stand_fronts()
 	var map_stands := PackedVector2Array()
 	var pois: Array = data.get("pois", []).duplicate()
 	var zag: Array = Zaglebie.extra_pois(origin)
@@ -110,24 +120,30 @@ func _run() -> void:
 	pois.append_array(zag)
 	pois.append_array(rules["new"])
 	var placed_map := 0
+	var rings: Array[Vector2] = []   # every stand with room at its kerb, in the map's order, whatever its shop
 	for k in pois.size():
 		var p: Dictionary = pois[k]
 		if k == before_new:
 			placed_map = (jobs.get("_stands") as Array).size()
 		match str(p["k"]):
 			"kebab":
-				var q: Dictionary = p.duplicate()
+				var q := Jobs.stand_poi(p, rules, fronts)
 				var at := Vector2(float(p["x"]), float(p["z"]))
-				q["open"] = not Jobs.is_closed(at, closed)
 				if not p.has("id") and not p.has("zag"):
 					map_stands.append(at)
 					if Zaglebie.replaces(origin, at):
 						continue
 				jobs.call("_add_stand", q, null, world)
+				var half := float(p.get("w", 7.0)) * 0.5
+				var kerb: Dictionary = jobs.call("_kerb", Vector2(p["door"][0], p["door"][1]), at, half, [2.4, 1.6, 3.4, 4.4])
+				if not kerb.is_empty():
+					rings.append(kerb["centre"] + kerb["side"] * maxf(half - 2.0, 0.0))
 			"address":
 				var door: Array = p["door"]
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
+			"food":
+				jobs._add_first_customer(p)
 	var stands: Array = jobs.get("_stands")
 	if before_new == pois.size():
 		placed_map = stands.size()  # the rules add no new stand
@@ -140,8 +156,10 @@ func _run() -> void:
 	summary["heat"] = _check_heat(jobs)
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
+	summary["first_route"] = _check_first_route(jobs, graph, data)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	summary["off_road"] = _check_off_road(jobs, data)
+	summary["fronts"] = _check_fronts(jobs, rings, origin)
 	summary["built"] = _check_built(jobs, graph, data)
 	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
@@ -232,7 +250,19 @@ func _check_heat(jobs: Jobs) -> String:
 	for l: Array in [hot, warm, cold]:
 		# One line on the status card (the old hint, "Jedź do pomarańczowego światła", was 30).
 		_expect(String(l[0]).length() <= 40 and String(l[1]).length() <= 40, "a heat line over 40 characters: %s" % [l])
-	return "hot 50 s, warm 25 s, cold"
+	# Mirek's warm bag: the same kebab cools half as fast, and the seconds on the card say so.
+	var w: Node = load("res://scripts/wallet.gd").new()
+	w.persistent = false
+	w.tune["bag"] = 1
+	var had: Variant = jobs.wallet
+	jobs.wallet = w
+	jobs.set("_heat", 1.0)
+	var bagged: Array = jobs.heat_hint()
+	jobs.wallet = had
+	w.free()
+	_expect(String(bagged[0]).begins_with("Gorący jeszcze 100 s"), "heat 1.0 in the warm bag, fair 100 s: '%s' (want 100 s hot)" % bagged[0])
+	_expect(is_equal_approx(Jobs.cool_rate(100.0, true) * 2.0, Jobs.cool_rate(100.0, false)), "the bag does not halve the cooling")
+	return "hot 50 s, warm 25 s, cold; in the warm bag hot 100 s"
 
 
 ## 4. NASTĘPNE from a door: the nearest stand by road, pointed at, routed; the owner rule.
@@ -367,9 +397,8 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 	# the stand: on the real map its ring is on the road just ahead of the start, in the first view.
 	if jobs.first_stand() >= 0:
 		var ring := jobs.stand_ring(jobs.first_stand())
-		var f10 := load("res://scripts/first10.gd")
-		var h: float = deg_to_rad(f10.START_HEADING)
-		var to: Vector2 = Vector2(ring.x, ring.z) - (f10.START as Vector2)
+		var h := deg_to_rad(First10.START_HEADING)
+		var to := Vector2(ring.x, ring.z) - First10.START
 		var ahead := to.dot(Vector2(sin(h), -cos(h)))
 		var aside := absf(to.cross(Vector2(sin(h), -cos(h))))
 		_expect(ahead > 15.0 and ahead < 60.0 and aside < 8.0,
@@ -377,12 +406,115 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
 
 
+func _check_first_route(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
+	var i := jobs.first_stand()
+	if i < 0:
+		return "no first stand"
+	var order := jobs._make_kebab_order(i, 0, true)
+	_expect(order.get("id") == "n1272611815" and bool(order.get("reached", false)),
+			"the opening stand must send the guided order to the reachable Świętokrzyska pavilion")
+	if order.is_empty() or not bool(order.get("reached", false)):
+		return "no reachable guided order"
+	var h := deg_to_rad(First10.START_HEADING)
+	var heading := Vector2(sin(h), -cos(h))
+	# main.gd places the opening car in the kerb lane before handing over control.
+	var spawn := graph.kerb_spot(First10.START, 12.0, heading)
+	_expect(not spawn.is_empty(), "the opening spawn must snap in its driving direction")
+	if spawn.is_empty():
+		return "no spawn lane"
+	var ring: Vector3 = order["ring"]
+	var goal := Vector2(ring.x, ring.z)
+	var edge: int = order["edge"]
+	var s: float = order["s"]
+	_check_first_stop(graph, edge, s, goal, Jobs.ARRIVE)
+	var line := RouteLine.new(graph)
+	line.to_lane(edge, s, goal)
+	var pickup := jobs.stand_ring(i)
+	_check_first_leg(line, spawn[0], heading, edge, goal, "spawn")
+	var turn := _check_first_leg(line, Vector2(pickup.x, pickup.z), heading, edge, goal, "pickup")
+	if turn.x >= 0:
+		_check_first_paint(graph, data, turn.x, turn.y)
+	return "%s, %.0f m from pickup" % [order["name"], order["road"]]
+
+
+func _check_first_leg(line: RouteLine, at: Vector2, heading: Vector2, goal_edge: int, goal: Vector2, label: String) -> Vector2i:
+	var graph := line.graph
+	var path := line.candidate(at, heading)
+	var metres := line.road_left(at, heading)
+	_expect(metres >= 200.0 and metres <= 450.0, "%s: the first delivery is %.0f road metres" % [label, metres])
+	var prev := -1
+	var turn := Vector2i(-1, -1)
+	for edge in line.ids:
+		if edge < 0 or edge == prev:
+			continue
+		if prev >= 0:
+			var deg := rad_to_deg(graph.direction(prev, graph.e_s1[prev]).angle_to(graph.direction(edge, graph.e_s0[edge])))
+			_expect(edge in graph.node_out[graph.e_b[prev]], "%s: disconnected edges %d → %d" % [label, prev, edge])
+			_expect(edge != graph.e_reverse[prev] and absf(deg) < RouteTrack.UTURN_DEG,
+					"%s: first-delivery U-turn at %d → %d (%.1f°)" % [label, prev, edge, deg])
+			var allowed := false
+			for k in graph.e_lanes[prev]:
+				allowed = allowed or graph.lane_allows(prev, k, edge)
+			_expect(allowed, "%s: no lane permits %d → %d" % [label, prev, edge])
+			if turn.x < 0 and absf(deg) >= RouteTrack.TURN_DEG:
+				turn = Vector2i(prev, edge)
+				_expect(deg < 0.0 and graph.e_name[prev] == "Marszałkowska" and graph.e_name[edge] == "Świętokrzyska",
+						"%s: the first turn should be left at Świętokrzyska (%.1f° at %d → %d)" % [label, deg, prev, edge])
+		prev = edge
+	_expect(not path.is_empty() and path[-1].distance_to(goal) < 0.5 and prev == goal_edge,
+			"%s: the first-delivery route must end at the ring" % label)
+	var track := RouteTrack.new(graph)
+	track.set_route(path, line.ids)
+	_expect(turn.x >= 0 and not track.turns.is_empty() and int(track.turns[0]["side"]) == -1,
+			"%s: the first navigation cue must point left" % label)
+	for cue in track.turns:
+		_expect(absf(float(cue["deg"])) < RouteTrack.UTURN_DEG,
+				"%s: the first-delivery line bends back %.1f°" % [label, cue["deg"]])
+	return turn
+
+
+func _check_first_stop(graph: LaneGraph, edge: int, s: float, goal: Vector2, reach: float) -> void:
+	var kerb := graph.point_at(edge, s, graph.lane_offset(edge, graph.e_lanes[edge] - 1))
+	_expect(kerb.distance_to(goal) < reach - StopAssist.INSIDE,
+			"the westbound kerb lane reaches the guided stop and its assist")
+
+
+func _check_first_paint(graph: LaneGraph, data: Dictionary, approach: int, left: int) -> void:
+	var codes: Array = data["graph"]["edges"][approach].get("tl", [])
+	_expect(not codes.is_empty() and codes[0] == "LT", "the opening approach explicitly marks lane 0 LT in the graph")
+	var heading := graph.direction(approach, graph.e_s1[approach])
+	var straight := -1
+	for f in graph.node_out[graph.e_b[approach]]:
+		if graph.e_name[f] == graph.e_name[approach] and absf(heading.angle_to(graph.direction(f, graph.e_s0[f]))) < 0.6:
+			straight = f
+			break
+	_expect(straight >= 0 and graph.lane_allows(approach, 0, left) and graph.lane_allows(approach, 0, straight),
+			"the leftmost approach lane allows the left and straight exits")
+	var marked := false
+	for symbol: Dictionary in data["symbols"]:
+		if symbol.get("k") != "arrow":
+			continue
+		var at := Vector2(symbol["x"], symbol["z"])
+		if at.distance_to(graph.node_pos[graph.e_b[approach]]) > 60.0:
+			continue
+		var d: Array = symbol["d"]
+		var s := graph.project(approach, at)
+		if s < graph.e_s1[approach] - 50.0 or s > graph.e_s1[approach] + 1.0:
+			continue
+		var lane := graph.point_at(approach, s, graph.lane_offset(approach, 0))
+		if at.distance_to(lane) < 0.6 and Vector2(d[0], d[1]).dot(graph.direction(approach, s)) > 0.9:
+			_expect(symbol.get("t") == "LT", "the leftmost approach lane paints left and straight")
+			marked = true
+	_expect(marked, "the leftmost approach lane has a painted arrow")
+
+
 ## 5b. The new stands' kiosks against the lanes, the buildings and the street solids of the map.
 func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map: int) -> String:
 	var stands: Array = jobs.get("_stands")
 	var kiosks: Array[Vector2] = []
 	for i in range(placed_map, stands.size()):
-		kiosks.append(Vector2(stands[i]["at"].x, stands[i]["at"].z))
+		if not bool(stands[i]["pav"]):  # a shop front is on its house's own wall (_check_fronts)
+			kiosks.append(Vector2(stands[i]["at"].x, stands[i]["at"].z))
 	for k in kiosks:
 		_expect(graph.snap(k, KIOSK_LANE).is_empty(), "a new stand's kiosk at %.0f, %.0f stands on a lane" % [k.x, k.y])
 	var solids := 0
@@ -407,6 +539,77 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 				solids += 1
 				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
 	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
+
+
+## F 2026-12-22 ("integrate them with some building ... not just generically scattered booths"): every stand is a
+## front in a house, a pavilion of the Zagłębie, a booth its card names, or `gone`; no unnamed generic
+## kiosk is left. A front is near its ring and faces its side of the street, no two stands share a
+## name, and neighbours (LOOK_NEAR) don't share a look.
+const FRONT_REACH := 45.0
+const LOOK_NEAR := 200.0
+
+
+func _check_fronts(jobs: Jobs, rings: Array[Vector2], origin: Array) -> String:
+	var looks := {}
+	for r: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Jobs.FRONTS_PATH))["stores"]:
+		if str(r["chain"]) == "kebab" and str(r["state"]) == "placed":
+			looks[Vector2(r["door"][0], r["door"][1])] = str(r["fit"].get("look", ""))
+	var deny: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/brand_denylist.json"))["names"]
+	var names := {}
+	var n := {"front": 0, "booth": 0, "gone": 0}
+	var stands: Array = jobs.get("_stands")
+	for i in stands.size():
+		var st: Dictionary = stands[i]
+		if str(st["zag"]) != "":
+			continue
+		if bool(st["gone"]):
+			n["gone"] += 1
+			_expect(not bool(st["open"]) and (st["node"] as Node3D).get_child_count() == 0, "stand %d is gone but open or still drawn" % i)
+			continue
+		var at := Vector2(st["at"].x, st["at"].z)
+		var name := str(st["name"]) if bool(st["pav"]) else str(st.get("own_name", ""))
+		n["front" if bool(st["pav"]) else "booth"] += 1
+		_expect(name != "", "stand %d at %.0f, %.0f is a generic kiosk: give it a card (chain_cards/kebab.json) and re-run tools/chain_stores.py" % [i, at.x, at.y])
+		_expect(not names.has(name), "two kebab stands are called %s" % name)
+		names[name] = true
+		_expect(not deny.has(name.to_lower()), "kebab stand %s is a real brand" % name)
+		if bool(st["pav"]) and bool(st["open"]):
+			var to := Vector2(st["ring"].x, st["ring"].z) - at
+			var out := Vector2(-sin((st["node"] as Node3D).rotation.y), -cos((st["node"] as Node3D).rotation.y))
+			_expect(to.length() < FRONT_REACH and to.dot(out) > 0.0, "%s's front is %.0f m from its ring, facing it %.2f" % [name, to.length(), to.normalized().dot(out)])
+	for a: Vector2 in looks:
+		for b: Vector2 in looks:
+			if a != b and a.distance_to(b) < LOOK_NEAR:
+				_expect(looks[a] != looks[b], "kebab fronts at %s and %s look the same (%s)" % [a, b, looks[a]])
+	# Best times are saved by a stand's number: no front, booth or `gone` line may drop or move one in the list.
+	_expect(rings.size() == stands.size(), "%d stands, %d kebab pois with room at the kerb: the saved numbers shift" % [stands.size(), rings.size()])
+	for i in mini(rings.size(), stands.size()):
+		_expect(Vector2(stands[i]["ring"].x, stands[i]["ring"].z).distance_to(rings[i]) < 0.1, "stand %d's ring is not its poi's: the order changed" % i)
+	# The vendors' own lines: each named stand's tag goes to the stand with that board, and never to a `gone` one.
+	var shops := Storefronts.new()
+	shops.jobs = jobs
+	var at := {}
+	for id in ["u_zdzicha", "na_cienkim"]:
+		for p: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))["places"]:
+			if str(p["id"]) == id:
+				at[id] = {"at": Notebook.project(origin, p["near"][0], p["near"][1])}
+	shops._kebab_boards(at)
+	for id: String in at:
+		var board: String = Storefronts.NAMED_STANDS[id][0]
+		var tag: String = Storefronts.NAMED_STANDS[id][1]
+		var with := []
+		for i in stands.size():
+			if str(stands[i]["tag"]) == tag:
+				with.append(str(stands[i]["name"]))
+		_expect(with == [board], "the vendor tag %s is on %s, want one stand, %s" % [tag, with, board])
+	shops.free()
+	for i in stands.size():
+		if bool(stands[i]["gone"]):
+			_expect(str(stands[i]["tag"]) == "" and jobs.stand_points()[i].x > 1.0e5 and (jobs.stand_frames()[i][0] as Vector3).x > 1.0e5,
+					"gone stand %d can still get a tag, a courier or a guest" % i)
+			_expect(jobs.stand_trips(Vector2(stands[i]["ring"].x, stands[i]["ring"].z), true, i).is_empty(), "gone stand %d is offered for a trip" % i)
+	_expect(n["booth"] <= 4, "%d stands are booths; the rest belong in houses" % n["booth"])
+	return "%d in houses, %d booths, %d gone" % [n["front"], n["booth"], n["gone"]]
 
 
 ## F 2026-12-14 ("the kebab stands on the street"): every stand's kiosk, old and new, off the asphalt: not
@@ -593,42 +796,44 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
-		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
-		for start in range(0, open.size(), maxi(1, open.size() / 8)):
-			w.cells.clear()
-			var i: int = open[start]
-			for n in CHAIN:
-				var s: Dictionary = stands[i]
-				var rng := RandomNumberGenerator.new()
-				rng.seed = n * 7907 + i * 131 + 3
-				var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
-						func(_a: Dictionary) -> bool: return true)
-				if pick.is_empty():
-					break
-				# The squares this drive passes, against what was seen before it (the same measure both ways).
-				var cells := {}
-				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
-				if bool(pick["reached"]):
-					jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
-				var fresh := 0
-				for c: int in cells:
-					fresh += 0 if w.cells.has(c) else 1
-					w.cells[c] = true
-				fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
-				if not blind:
-					built.append(float(pick["built"]))
-				count += 1
-				# The next stand: the open one nearest the door, not this one.
-				var door: Vector2 = pick["door"]
-				var best := -1
-				var best_d := INF
-				for k in open:
-					var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
-					if k != i and d < best_d:
-						best_d = d
-						best = k
-				i = best
+		# A chain from every open stand: the measure is the visited map's gain over the whole stand set. A
+		# sample of the starts swings with what is built (14 Dec: three starts, 10 points by one added stand;
+		# 23 Dec: eight starts, +6 where all 32 give +11, by nine new houses).
+		for roll in FRESH_ROLLS:
+			for start in open.size():
+				w.cells.clear()
+				var i: int = open[start]
+				for n in CHAIN:
+					var s: Dictionary = stands[i]
+					var rng := RandomNumberGenerator.new()
+					rng.seed = n * 7907 + i * 131 + 3 + roll * 1000003
+					var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+							func(_a: Dictionary) -> bool: return true)
+					if pick.is_empty():
+						break
+					# The squares this drive passes, against what was seen before it (the same measure both ways).
+					var cells := {}
+					var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+					if bool(pick["reached"]):
+						jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
+					var fresh := 0
+					for c: int in cells:
+						fresh += 0 if w.cells.has(c) else 1
+						w.cells[c] = true
+					fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
+					if not blind:
+						built.append(float(pick["built"]))
+					count += 1
+					# The next stand: the open one nearest the door, not this one.
+					var door: Vector2 = pick["door"]
+					var best := -1
+					var best_d := INF
+					for k in open:
+						var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
+						if k != i and d < best_d:
+							best_d = d
+							best = k
+					i = best
 		means.append(fresh_sum / float(maxi(count, 1)))
 		jobs.wallet = null
 		w.free()

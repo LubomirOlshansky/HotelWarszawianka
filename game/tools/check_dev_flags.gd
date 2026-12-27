@@ -34,9 +34,11 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_dev_flags.gd
 
 const DevFlags := preload("res://scripts/dev_flags.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const DEV := "res://scripts/dev_flags.gd"
 const MAIN := "res://scripts/main.gd"
+const Exposure := preload("res://scripts/street_exposure.gd")
 const HARNESS := "res://scripts/dev_harness.gd"
 ## This check, which names the harness in its own messages.
 const SELF := "res://tools/check_dev_flags.gd"
@@ -47,12 +49,13 @@ const RUN_DECISIONS := ["_governor_on", "_crash_auto", "_rave_auto", "_shisha_au
 ## The lists that must play with no harness: a tester's launch and the whole-game runs of the
 ## proofs and of Autopilot (their flags without a test flag).
 const NO_HARNESS_LISTS := [
-	["--nosave"],
+	["--nosave"], ["--nosave", "--place-clock-hold", "--place-seed=17"],
 	["--nosave", "--notitle", "--prebuilt", "--gps-in=100000", "--parody-log", "--crawl-log", "--rave-log",
 		"--shisha-log", "--padel-log", "--trend-log", "--meet-log", "--boat-log", "--dekalog-log", "--kino-log",
 		"--ev-log", "--stories-log", "--clock=20:30", "--date=20261114", "--call-in=100000"],
 	["--nosave", "--notitle", "--autopilot", "--clock=12:00", "--date=20261114"],
 	["--nosave", "--free", "--nohud", "--prebuilt", "--no-police", "--no-traffic"],
+	["--nosave", "--fleet=bogus", "--bar-test=bogus", "--fleet-access=bogus", "--fleet-motion=bogus"],
 ]
 ## One list per test flag that runs the harness's code (parse_with's; the three of
 ## `parse_stream()` are set directly). {STOPS} and {EGG} are filled in.
@@ -64,12 +67,21 @@ const HARNESS_LISTS := [
 	["--nosave", "--drag=600:300:300:100:0:320"], ["--nosave", "--stops={STOPS}"],
 	["--nosave", "--shots=300"], ["--nosave", "--ram-test"], ["--nosave", "--egg={EGG}"],
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
+	["--nosave", "--traffic-census"],
+	["--nosave", "--traffic-lamps"], ["--nosave", "--traffic-lamps=steady"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
+	["--nosave", "--opening-drive"],
+	["--nosave", "--fleet=emergency"], ["--nosave", "--bar-test=blue"],
+	["--nosave", "--fleet-access=calm"], ["--nosave", "--fleet-motion=hold"],
+	["--nosave", "--place-pass=03a"],
 ]
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
-const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report"]}
+const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"],
+		"seed_street_traffic": ["street_report"], "street_geometry_only": ["street_report"],
+		"_place_start_callback": ["place_pass"], "_place_start": ["place_pass"], "_place_environment": ["place_pass"], "_build_furniture_specimen": ["solo_site"],
+		"_build_traffic_lamps": ["traffic_lamps"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.
@@ -100,9 +112,11 @@ func _go() -> void:
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
 	_street_sample()
+	_opening_drive()
 	_barrier_flags()
 	_race_flags_skip_title()
 	_reel_builds_at_runtime()
+	_emergency_fleet()
 	if _fails.is_empty():
 		print("check_dev_flags: OK (%d flag values in dev_flags.gd, written there only; %d of main's own, each documented; an empty list parses in %d µs; the harness loads in one place, after both parsers and only when `wants_harness()` (%d values) is true: false for an empty list and %d lists without a test flag (--nosave alone first), true for %d test flags; %d harness calls, each behind `harness != null`: %d under a test of a value that loads the harness, %d reading their own flags)" % [fields.size(), owned.size(), usec, wants.size(), lists[0], lists[1], calls[0], calls[1], calls[0] - calls[1]])
 		quit(0)
@@ -112,13 +126,98 @@ func _go() -> void:
 		quit(1)
 
 
+func _emergency_fleet() -> void:
+	var game: Node = load(MAIN).new()
+	var f: DevFlags = game.get("flags")
+	f.m = game
+	f.parse_with(PackedStringArray(["--lineup", "--fleet=emergency"]))
+	if f.bar_test != 0 or f.fleet_motion != "pass" or not f.no_traffic or f.show_title:
+		_fails.append("emergency fleet defaults to a Legacy pass with no traffic or title")
+	f.parse_with(PackedStringArray(["--bar-test=group", "--fleet-access=both", "--fleet-motion=swap"]))
+	if f.bar_test != 2 or f.fleet_access != "both" or f.fleet_motion != "swap":
+		_fails.append("emergency fleet did not select Group, both access options, and reverse pass")
+	var rows: Array = load(HARNESS)._fleet_rows(f.fleet)
+	var roles := {}
+	var moving := 0
+	for row: Dictionary in rows:
+		roles[Vector2i(row.kind, row.shape)] = row.mode
+		moving += int(row.speed > 0.0)
+	var want := {Vector2i(4, 0): 2, Vector2i(4, 1): 2, Vector2i(4, 2): 2, Vector2i(4, 3): 2, Vector2i(3, 2): 2}
+	if roles != want or rows.size() != roles.size() or moving != 2:
+		_fails.append("emergency fleet needs its five active roles and two moving vehicles")
+	_fleet_driving_level(game, f)
+	game.get("wet_streaks").free()
+	game.free()
+
+
+## fakes.gd's flat map raised to the fleet deck (8 m), with a lower road under it.
+class FleetLevelMap extends Fakes.FlatMap:
+	func ground_height(_x: float, _z: float) -> float:
+		return 8.0
+
+	func drive_height(_x: float, z: float, near_y: float) -> float:
+		if near_y >= 0.0:
+			return 8.0
+		return -5.0 if z > -7.0 or near_y < -4.5 else -4.0
+
+
+func _fleet_driving_level(game: Node, f: DevFlags) -> void:
+	var models := preload("res://scripts/models.gd")
+	var access := preload("res://scripts/access.gd")
+	var world := Node3D.new()
+	root.add_child(world)
+	game.car = CharacterBody3D.new()
+	world.add_child(game.car)
+	game.car.position.y = -4.0
+	game.map = FleetLevelMap.new()
+	world.add_child(game.map)
+	game.tod = preload("res://scripts/time_of_day.gd").new()
+	game.tod.lights_on = 1.0
+	f.parse_with(PackedStringArray(["--fleet=emergency", "--fleet-motion=swap", "--fleet-access=normal"]))
+	var harness: RefCounted = load(HARNESS).new()
+	harness.m = game
+	var saved_access := Vector2i(int(access.calm), int(access.color_safe))
+	var saved_pattern := models.emergency_pattern
+	var saved_sample: Vector4 = models.emergency_lights
+	models.set_emergency_sample(Vector4(0.5, 0.5, 0.5, 0.65))
+	harness._build_fleet(world)
+	var patrol: Dictionary = harness._fleet[0]
+	var began_below := is_equal_approx(patrol.drive_y, -4.0)
+	harness._fleet_frame(1.0)
+	var dropped := is_equal_approx(patrol.drive_y, -5.0)
+	# Return across the same position and verify the lookup carries the lowered driving level.
+	harness._fleet_elapsed = 0.0
+	harness._fleet_frame(0.0)
+	if not began_below or not dropped or not is_equal_approx(patrol.drive_y, -5.0) \
+			or not is_equal_approx(harness._fleet_halos._halo_buf[7], -4.8):
+		_fails.append("emergency fixture driving height did not carry through to the road pool")
+	access.calm = bool(saved_access.x)
+	access.color_safe = bool(saved_access.y)
+	access.push_lights()
+	models.set_emergency_pattern(saved_pattern)
+	models.set_emergency_sample(saved_sample)
+	game.tod.free()
+	world.free()
+
+
+## The production opening harness takes control from its own driver and starts with a fresh save.
+func _opening_drive() -> void:
+	var game: Node = load(MAIN).new()
+	var f: DevFlags = game.get("flags")
+	f.m = game
+	f.parse_with(PackedStringArray(["--opening-drive", "--autopilot", "--title"]))
+	if not f.opening_drive or f.autopilot or f.show_title or not f.no_save:
+		_fails.append("opening-drive starts a title-free drive without autopilot or saves")
+	game.free()
+
+
 ## The preset goes through the same parsers, including the switches needed by a test run.
 func _street_sample() -> void:
 	var game: Node = load(MAIN).new()
 	var f: DevFlags = game.get("flags")
 	f.m = game
 	f.parse_with(PackedStringArray(["--street-sample", "--street-route=hoza", "--street-seed=17", "--street-report=x.json"]))
-	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17:
+	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17 or f.street_seconds != 120:
 		_fails.append("street sample does not preserve the report destination and seed")
 	if f._crash_auto or f.show_title or not f.free_roam:
 		_fails.append("street route does not start a title-free test drive")
@@ -126,12 +225,44 @@ func _street_sample() -> void:
 		_fails.append("street sample does not start in daylight at 11:00 on 2026-12-11")
 	if f._flag_traffic != 1 or f._flag_quality != f.Tiers.HIGH:
 		_fails.append("street sample should use Low traffic and High quality")
-	if f.crash_flag != "on" or f.ambulance_flag != "on" or f.wedding_flag != "on" or not is_equal_approx(f.elka_flag, 0.025):
+	if f.crash_flag != "on" or f.ambulance_flag != "on" or f.wedding_flag != "on" or f.pursuit_flag != "on" or not is_equal_approx(f.elka_flag, 0.025):
 		_fails.append("street sample does not restore the street timers and Elka share")
 	if f.barrier_day != 20261211:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
 	if not f._flag_soft or f._flag_collide != &"mid":
 		_fails.append("street sample does not use soft scenery and mid collisions")
+	f.parse_with(PackedStringArray(["--street-clubs", "--clock=14:00"]))
+	if not f.street_clubs or not f.street_report or f.live_clock != "14:00" or f.street_seconds != 300:
+		_fails.append("five-minute club report does not keep its requested clock")
+	f.parse_with(PackedStringArray(["--street-sample", "--street-route=aleje", "--street-seconds=300", "--traffic=busy"]))
+	if f.street_seconds != 300 or f.street_route != "aleje" or f._flag_traffic != 3:
+		_fails.append("street sample lost the long Busy Aleje override")
+	var place := DevFlags.new()
+	place.m = game
+	place.parse_with(PackedStringArray(["--street-sample", "--place-pass=03a", "--title", "--place-clock-hold",
+			"--street-seed=43", "--place-seed=17", "--date=20260717", "--barriers=20260717"]))
+	if not place.street_report or not place.free_roam or place.show_title or not place.place_clock_hold \
+			or place.place_pass != "03a" or place.live_date != 20260717 or place.barrier_day != 20260717:
+		_fails.append("place pass lost its title-free setup or recipe overrides")
+	if place.street_seed != 43 or place.place_seed != 17 or f.place_clock_hold or f.place_pass != "":
+		_fails.append("place seed or hold leaked into the street sample flags")
+	var sample := Exposure.new()
+	Exposure.active = sample
+	sample.place_seed = place.place_seed
+	if Exposure.place_owner_seed(1611, 11) != 1611:
+		_fails.append("a seed without place mode changed the production owner seed")
+	sample.place_mode = true
+	if Exposure.place_owner_seed(1611, 11) != 28 or Exposure.place_owner_seed(1703, 23) != 40 \
+			or Exposure.place_owner_seed(4404, 37) != 54 or Exposure.place_owner_seed(2611, 53) != 70:
+		_fails.append("place seed failed to isolate the four owner streams")
+	Exposure.active = null
+	var harness: Object = load(HARNESS).new()
+	var graph_script := preload("res://scripts/lane_graph.gd")
+	var graph := graph_script.new({"nodes": [0, 0, 0, 10], "scc": [1, 1], "ctrl": [],
+			"edges": [{"a": 0, "b": 1, "p": [0, 0, 0, 10], "s0": 0, "s1": 10,
+					"n": 1, "o": 0, "lw": 3, "v": 30, "k": "residential"}]}, null)
+	if harness._place_track_from(graph, 0, 5.0, Vector2(0, 5)) != null or harness._place_edge_ok(graph, graph.e_reverse[0]):
+		_fails.append("short or reversed one-way place route did not fail closed")
 	game.free()
 
 
@@ -144,6 +275,20 @@ func _barrier_flags() -> void:
 		f.parse_with(PackedStringArray(args))
 		if f.barrier_day != 20261111 or f._flag_barriers != &"typed":
 			_fails.append("barrier day and style did not survive %s" % [args])
+	var fence := DevFlags.new()
+	fence.m = game
+	if fence.fence_v2:
+		_fails.append("fence v2 should be off by default")
+	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed"]))
+	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed":
+		_fails.append("fence v2 must coexist with the barrier day and look")
+	var cull := DevFlags.new()
+	cull.m = game
+	if cull.no_barrier_cull:
+		_fails.append("barrier culling should be enabled by default")
+	cull.parse_with(PackedStringArray(["--no-barrier-cull"]))
+	if not cull.no_barrier_cull:
+		_fails.append("--no-barrier-cull should disable the visibility trial")
 	game.free()
 
 

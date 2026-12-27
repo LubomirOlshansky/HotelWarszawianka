@@ -58,7 +58,7 @@ const OWN := {
 	"Calls": ["put"],
 }
 ## The functions that make a class a stand-in for the HUD, and for the dialogue or the bubbles.
-const HUD_MARKS := ["toast", "ambient_toast", "show_note", "show_card", "show_side_card", "show_call", "show_status",
+const HUD_MARKS := ["toast", "ambient_toast", "show_note", "show_card", "show_side_card", "show_call", "show_invite", "show_status",
 		"show_pill", "show_banner", "show_challenge", "set_minimap_route", "set_minimap_dots",
 		"set_quest_dots"]
 const TALK_MARKS := ["say", "say_ambient", "say_reaction"]
@@ -77,7 +77,7 @@ const BUILDER_MARKS := ["_solid", "_roof_triangle", "_grid_height", "platform_to
 ## to fakes.gd with that work's next change to the check.
 const LEFT := {
 	"check_police.gd": ["FakeHud", "FakeBubbles", "FakeMap", "FakeRadio"],
-	"check_crazy_drivers.gd": ["FakeBubbles", "FakeMap", "FakeSfx"],
+	"check_crazy_drivers.gd": ["FakeBubbles", "FakeMap"],
 	"check_ladder.gd": ["FakeMap"],
 	"check_race_cuts.gd": ["FakeMap"],
 	"check_race_links.gd": ["FakeMap"],

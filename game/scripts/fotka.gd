@@ -36,8 +36,6 @@ const SUBJECT_LIFT := 8.0
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
-const CARD_BG := UiKit.CARD
-const KADR_COLOUR := UiKit.NEON_CYAN  # the brand cyan (was #1ae6ff)
 const T_TITLE := 17.0
 const T_BODY := 15.0
 const T_SUB := 13.0
@@ -187,6 +185,17 @@ func close() -> void:
 	if log_on:
 		print("fotka: closed")
 	closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _open:
+		return
+	var key := event as InputEventKey
+	var button := event as InputEventJoypadButton
+	if (key != null and key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)) \
+			or (button != null and button.pressed and button.button_index in [JOY_BUTTON_B, JOY_BUTTON_BACK]):
+		close()
+		get_viewport().set_input_as_handled()
 
 
 func _place_camera() -> void:
@@ -364,6 +373,23 @@ func _on_pad(e: InputEvent) -> void:
 
 
 # --- the shutter -------------------------------------------------------------------------
+
+## The screen as it is drawn now, cut to `cut` (the viewport's own units) and shrunk to `out` pixels; null when there
+## is no image (the headless runs). For a picture taken inside a quest (wedding.gd). The caller has already put away
+## what must not be in it and waited for the frame; reading the screen back stalls that one frame.
+static func snap(vp: Viewport, cut: Rect2, out: Vector2i) -> Image:
+	var img := vp.get_texture().get_image()
+	if img == null or img.is_empty():
+		return null
+	var k := Vector2(img.get_size()) / vp.get_visible_rect().size
+	img = img.get_region(Rect2i(Vector2i((cut.position * k).round()), Vector2i((cut.size * k).round())))
+	img.convert(Image.FORMAT_RGB8)
+	# Halved first: straight down from three times the size drops thin lines.
+	while img.get_width() >= out.x * 2:
+		img.shrink_x2()
+	img.resize(out.x, out.y, Image.INTERPOLATE_BILINEAR)
+	return img
+
 
 ## Takes the photo: the UI off for a frame, the screen saved as a PNG, a Kadr checked. Returns
 ## the path ("" when the screen gave no image: the headless runs).

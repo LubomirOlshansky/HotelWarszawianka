@@ -20,6 +20,8 @@ const MIN_ROOF := 20.0       # a roof rescue is at least this high above the str
 const ROOF_PARODIES := {"puro": "Hotel Piure", "caffè nero": "Green Caffè Nerwo", "caffe nero": "Green Caffè Nerwo"}
 const ROOF_LOW := 6.0        # cassettes.gd: a roof for a cassette is at least this high
 const OPEN_RADIUS := 4.5     # street spots need this much open sky for the helicopter
+## A hospital's ring lies on a street at most this far from its door (`_street_by`).
+const STREET_REACH := 90.0
 ## Map north: rescue spots keep this far inside the map's outline (map_builder.gd `in_map`; it was
 ## the bounding box shrunk by as much, which let a spot fall in the corner left outside). The jobs'
 ## pad since 2026-11-22 (lane_graph.gd TARGET_PAD, was 40 m): no call to the very end of the map.
@@ -47,6 +49,10 @@ var peacock: Dictionary = {}
 var hospitals: Array[Dictionary] = []
 var road_points := PackedVector2Array()
 var road_names := PackedStringArray()
+## The streets a hospital's ring may lie on (no service road, no bridge, no
+## living street: some of those are closed to through cars) and the box round each.
+var _streets: Array[PackedVector2Array] = []
+var _street_boxes: Array[Rect2] = []
 
 
 func _init() -> void:
@@ -161,8 +167,9 @@ func flat_roof(poly: PackedVector2Array, min_up := MIN_ROOF) -> Vector3:
 		while x < hi.x:
 			var p := Vector2(x, z)
 			var h: float = map.roof_height(x, z)
-			if h > best_h and map.in_map(p, -EDGE_PAD) and Geometry2D.is_point_in_polygon(p, poly) \
-					and h - map.ground_height(x, z) >= min_up and _is_flat(x, z, h, cell):
+			# The ground last: its height is the dear part (decks, aprons, seams), the rest are lookups.
+			if h > best_h and Geometry2D.is_point_in_polygon(p, poly) and map.in_map(p, -EDGE_PAD) \
+					and _is_flat(x, z, h, cell) and h - map.ground_height(x, z) >= min_up:
 				best_h = h
 				best = Vector3(x, h, z)
 			x += cell
@@ -222,7 +229,9 @@ func find_pois(pois: Array) -> void:
 		var z := float(p["z"])
 		if kind == "hospital":
 			var door: Array = p["door"]
-			var spot := _open_near(float(door[0]), float(door[1]), 40.0)
+			var spot := _street_by(Vector2(float(door[0]), float(door[1])))
+			if spot == Vector3.INF:
+				spot = _open_near(float(door[0]), float(door[1]), 40.0)
 			if spot != Vector3.INF:
 				hospitals.append({"name": name, "pos": spot, "children": name.to_lower().contains("dzieci")})
 			continue
@@ -300,11 +309,46 @@ func _open_near(x: float, z: float, reach: float) -> Vector3:
 	return Vector3.INF
 
 
+## The open point nearest to `door` on a street (the middle of the road, as a street call's person), at most
+## STREET_REACH away; Vector3.INF when there is none. The door itself is often in a closed yard: the arrow
+## then ended on the street behind the building and a car could not get into the ring (112's first call
+## to the hospital by Dobra, found 2026-12-26).
+func _street_by(door: Vector2) -> Vector3:
+	var near: Array[Vector3] = []  # x, z, metres from the door
+	for i in _streets.size():
+		if not _street_boxes[i].grow(STREET_REACH).has_point(door):
+			continue
+		var poly := _streets[i]
+		for j in poly.size() - 1:
+			if door.distance_to(Geometry2D.get_closest_point_to_segment(door, poly[j], poly[j + 1])) > STREET_REACH:
+				continue
+			var n := maxi(1, ceili(poly[j].distance_to(poly[j + 1]) / 2.0))
+			for k in n + 1:
+				var p := poly[j].lerp(poly[j + 1], float(k) / n)
+				var d := p.distance_to(door)
+				if d <= STREET_REACH:
+					near.append(Vector3(p.x, p.y, d))
+	near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
+	for c in near:
+		if _is_open(c.x, c.y):
+			return Vector3(c.x, map.ground_height(c.x, c.y), c.y)
+	return Vector3.INF
+
+
 func collect_road_names(roads: Array) -> void:
 	for r in roads:
-		if r["name"] == "" or r["k"] == "service":
+		if r["k"] == "service":
 			continue
 		var flat_pts: Array = r["p"]
+		if r["k"] != "living_street" and not bool(r.get("bridge", false)) and flat_pts.size() >= 4:
+			var poly := _pts(flat_pts)
+			var box := Rect2(poly[0], Vector2.ZERO)
+			for q in poly:
+				box = box.expand(q)
+			_streets.append(poly)
+			_street_boxes.append(box)
+		if r["name"] == "":
+			continue
 		for i in range(0, flat_pts.size() - 1, 2):
 			road_points.append(Vector2(flat_pts[i], flat_pts[i + 1]))
 			road_names.append(r["name"])

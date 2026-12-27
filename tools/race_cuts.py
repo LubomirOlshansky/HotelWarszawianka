@@ -11,15 +11,22 @@ moves node ids keeps them) and the metres it saves. rivals.gd loads it, snaps th
 graph's nodes and gives each rival the share of cuts it knows (ladder.gd `cuts`).
 
 Usage:
+    python3 -I tools/race_cuts.py --classify [--report] [--cuts=game/data/race_cuts.json]
+        [--map=game/map/centrum.json] [--out=game/data/race_cuts.json]
     python3 -I tools/race_cuts.py [--map=game/map/centrum.json] [--terrain=game/map/terrain.json]
         [--out=game/data/race_cuts.json] [--svg=build/race_cuts.svg]
-Run it again after a centrum.json re-bake (check_race_cuts.gd fails when cuts no longer resolve).
+Classify the committed cuts using the game’s driven curves and preserve their original knowledge.
+The report uses the initialized Godot project to count the ladder's viable shortcuts.
+Use the full bake with the terrain file when intentionally rebuilding the set of shortcuts.
 """
 import heapq
 import json
 import math
 import os
+import subprocess
 import sys
+import tempfile
+from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIN_LEN = 22.0       # shorter: a junction curve does it already
@@ -34,6 +41,12 @@ CROSS_MAX = 1        # carriageways crossed on the way (a cut over a whole junct
 STEP_MAX = 1.2       # terrain off the straight slope (m)
 SLOPE_MAX = 0.1
 CELL = 40.0
+FOOT_ALONG = 12.0   # continuous metres inside the mapped footway
+CURVE_STEP = 0.5    # maximum spacing using the cubic control polygon as a length bound
+CURVE_PAD = 0.01    # covers the sagitta between curve samples within the widened corridor
+FOOT_PARALLEL = math.cos(math.radians(20))
+CUTS_PATH = os.path.join(ROOT, "game/data/race_cuts.json")
+SURFACE_KEYS = ("paths", "ped_zones", "areas", "kerbs", "kerb_drops", "steps")
 POINTS = {  # list: (stride, radius m)
 	"trees3d": (6, 1.3), "lamps": (2, 0.35), "parked": (4, 2.5), "columns": (3, 0.9),
 	"shelters": (3, 2.2), "benches": (3, 1.0), "bins": (3, 0.5), "bikes": (3, 1.1),
@@ -106,10 +119,301 @@ def seg_seg(a, b, c, d):
 	return min(seg_dist(a, c, d), seg_dist(b, c, d), seg_dist(c, a, b), seg_dist(d, a, b))
 
 
+def add_bounds(grid, points, margin, item):
+	xs, zs = zip(*points)
+	grid.add_box(min(xs) - margin, min(zs) - margin, max(xs) + margin, max(zs) + margin, item)
+
+
+def merge_spans(spans):
+	merged = []
+	for start, end in sorted(spans):
+		if merged and start <= merged[-1][1] + 1e-8:
+			merged[-1][1] = max(end, merged[-1][1])
+		else:
+			merged.append([start, end])
+	return merged
+
+
+def dot(a, b):
+	return a[0] * b[0] + a[1] * b[1]
+
+
+def sub(a, b):
+	return a[0] - b[0], a[1] - b[1]
+
+
+def capsule_span(a, u, length, c, d, radius):
+	"""Intersect a chord (metres on a + u*s) with the strip and round ends of a footway."""
+	axis = sub(d, c)
+	size = math.hypot(*axis)
+	v = axis[0] / size, axis[1] / size
+	across = -v[1], v[0]
+	delta = sub(a, c)
+	lo, hi = 0.0, length
+	for normal, lower, upper in ((v, 0.0, size), (across, -radius, radius)):
+		at, rate = dot(delta, normal), dot(u, normal)
+		if abs(rate) < 1e-10:
+			if not lower <= at <= upper:
+				hi = -1.0
+			continue
+		enter, leave = sorted(((lower - at) / rate, (upper - at) / rate))
+		lo, hi = max(lo, enter), min(hi, leave)
+	spans = [(lo, hi)] if hi > lo else []
+	for centre in (c, d):
+		diff = sub(centre, a)
+		mid = dot(diff, u)
+		rise_sq = radius * radius - (diff[0] * u[1] - diff[1] * u[0]) ** 2
+		if rise_sq > 0:
+			reach = math.sqrt(rise_sq)
+			lo, hi = max(0.0, mid - reach), min(length, mid + reach)
+			if hi > lo:
+				spans.append((lo, hi))
+	return spans
+
+
+def surface_rows(data, key):
+	for row in data.get(key, []):
+		if key == "kerb_drops":
+			if row["k"] == "raised":
+				yield row
+			continue
+		if key == "paths" and row["k"] not in ("foot", "zebra"):
+			continue
+		if key == "areas" and row["k"] != "plaza":
+			continue
+		if key in ("paths", "kerbs", "steps") and row.get("dk", -1) >= 0:
+			continue
+		if len(row["p"]) >= (6 if key in ("areas", "ped_zones") else 4):
+			yield row
+
+
+def fingerprint_rows(rows):
+	# Match check_race_cuts.gd. Fold row lengths and ordered values at 0.1 mm precision.
+	checksum = 0
+	for row in rows:
+		checksum = (checksum * 31 + len(row)) % 2147483647
+		for value in row:
+			checksum = (checksum * 31 + math.floor(value * 10000 + 0.5)) % 2147483647
+	return [len(rows), checksum]
+
+
+def source_fingerprint(data):
+	graph = data["graph"]
+	# Snapping, directed connectivity and lane geometry used by the Godot curve export.
+	edges = [[e["a"], e["b"], e.get("cf", 0), int(e["k"] == "service"),
+			  e["n"], e["lw"], e["o"], e["s0"], e["s1"]] + e["p"] for e in graph["edges"]]
+	result = {"nodes": fingerprint_rows([graph["nodes"], graph["scc"]]), "edges": fingerprint_rows(edges)}
+	for key in SURFACE_KEYS:
+		rows = []
+		for row in surface_rows(data, key):
+			if key == "kerb_drops":
+				rows.append([row["x"], row["z"]])
+			elif key == "paths":
+				rows.append([row["w"]] + row["p"])
+			else:
+				rows.append(row["p"])
+		result[key] = fingerprint_rows(rows)
+	return result
+
+
+class CutSurfaces:
+	def __init__(self, data):
+		self.feet, self.zones, self.steps, self.kerbs = (Grid() for _ in range(4))
+		for path in surface_rows(data, "paths"):
+			half = path["w"] * 0.5
+			pts = ring(path["p"])
+			for c, d in zip(pts, pts[1:]):
+				if c != d:
+					add_bounds(self.feet, (c, d), half + HALF + CURVE_PAD, (c, d, half))
+		for key in ("ped_zones", "areas"):
+			for area in surface_rows(data, key):
+				poly = ring(area["p"])
+				add_bounds(self.zones, poly, HALF + CURVE_PAD, (key, poly))
+		for key, grid in (("kerbs", self.kerbs), ("steps", self.steps)):
+			for line in surface_rows(data, key):
+				pts = ring(line["p"])
+				for c, d in zip(pts, pts[1:]):
+					add_bounds(grid, (c, d), HALF + CURVE_PAD, (c, d))
+		self.raised = [(k["x"], k["z"]) for k in surface_rows(data, "kerb_drops")]
+
+	def classify(self, curve, origin, direction):
+		points = ring(curve)
+		count = math.ceil(3.0 * max(math.dist(a, b) for a, b in zip(points, points[1:])) / CURVE_STEP)
+		if count == 0:
+			return "", [], False
+		p, q, r, s = points
+		a = p
+		length = 0.0
+		crossing, along = [], []
+		kerb = False
+		radius = HALF + CURVE_PAD
+		for k in range(1, count + 1):
+			t = k / count
+			u = 1.0 - t
+			b = tuple(u ** 3 * x + 3 * u * u * t * y + 3 * u * t * t * z + t ** 3 * w
+					  for x, y, z, w in zip(p, q, r, s))
+			delta = sub(b, a)
+			step = math.hypot(*delta)
+			if step == 0:
+				continue
+			tangent = delta[0] / step, delta[1] / step
+			box = min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+			for key, poly in self.zones.near(*box):
+				if inside(a, poly) or inside(b, poly) or any(
+					seg_seg(a, b, c, d) <= radius for c, d in zip(poly, poly[1:] + poly[:1])
+				):
+					return ("pedestrian zone" if key == "ped_zones" else "plaza"), [], False
+			if any(seg_dist(p, a, b) <= radius for p in self.raised):
+				return "raised kerb drop", [], False
+			if any(seg_seg(a, b, c, d) < radius - 0.3 for c, d in self.steps.near(*box)):
+				return "step", [], False
+			projection, rate = dot(sub(a, origin), direction), dot(tangent, direction)
+			for c, d, half in self.feet.near(*box):
+				axis = sub(d, c)
+				if abs(dot(tangent, axis)) >= FOOT_PARALLEL * math.hypot(*axis):
+					along.extend((length + x, length + y) for x, y in capsule_span(a, tangent, step, c, d, half))
+				for x, y in capsule_span(a, tangent, step, c, d, half + radius):
+					crossing.append(sorted((projection + rate * x, projection + rate * y)))
+			kerb = kerb or any(seg_seg(a, b, c, d) <= radius for c, d in self.kerbs.near(*box))
+			length += step
+			a = b
+		if any(end - start >= FOOT_ALONG for start, end in merge_spans(along)):
+			return "along footway", [], False
+		return "", crossing, kerb
+
+
+def driven_curves(map_path, rows):
+	with tempfile.TemporaryDirectory() as temp:
+		source = os.path.join(temp, "originals.json")
+		output = os.path.join(temp, "curves.json")
+		with open(source, "w", encoding="utf-8") as f:
+			json.dump({"cuts": [row[:6] for row in rows]}, f)
+		run_check("--export-curves", map_path, source, "--out=" + output)
+		with open(output, encoding="utf-8") as f:
+			return json.load(f)
+
+
+def classify(data, rows, out_path, map_path):
+	surfaces = CutSurfaces(data)
+	if rows and len(rows[0]) == 5:
+		rows = legacy_ids(data["graph"], rows)
+	variants = driven_curves(map_path, rows)
+	cuts, rejected = [], []
+	counts = Counter()
+	for row in sorted(rows, key=lambda c: c[5]):
+		cut = row[:6]
+		bake = variants.get(str(cut[5]))
+		directions = []
+		for way in range(2):
+			if not bake or not bake[way]:
+				reason = "no driven variant" if bake else "unmatched"
+				directions.append(reason)
+				counts[reason] += 1
+				continue
+			a, b = ring(bake[2])
+			if way == 1:
+				a, b = b, a
+			size = math.dist(a, b)
+			direction = tuple(v / size for v in sub(b, a))
+			crossing = []
+			touches_kerb = False
+			for curve in bake[way]:
+				reason, spans, kerb = surfaces.classify(curve, a, direction)
+				if reason:
+					break
+				crossing.extend(spans)
+				touches_kerb |= kerb
+			if reason:
+				directions.append(reason)
+				counts[reason] += 1
+			else:
+				rounded = [(math.floor((x - CURVE_PAD) * 10000) / 10000,
+							math.ceil((y + CURVE_PAD) * 10000) / 10000) for x, y in crossing]
+				spans = [m for span in merge_spans(rounded) for m in span]
+				directions.append(spans)
+				counts["with footway spans" if spans else "without footway spans"] += 1
+				counts["touching ordinary kerbs"] += touches_kerb
+		(cuts if any(isinstance(way, list) for way in directions) else rejected).append(cut + [directions])
+	with open(out_path, "w", encoding="utf-8") as f:
+		note = ("Legacy racer cuts [ax, az, bx, bz, metres saved, original id, [A→B, B→A]]. Each direction has footway spans in snapped chord metres or a rejection reason. "
+				"Rejected originals keep their reason in place of spans for the knowledge audit. "
+				"Run tools/race_cuts.py --classify.")
+		f.write('{"_note": ' + json.dumps(note) + ',\n')
+		f.write('"source_fingerprint": ' + json.dumps(source_fingerprint(data)) + ',\n"cuts": [\n')
+		f.write(",\n".join(json.dumps(c) for c in cuts))
+		f.write('\n],\n"rejected": [\n')
+		f.write(",\n".join(json.dumps(c) for c in rejected))
+		f.write("\n]}\n")
+	print(f"race_cuts: {len(rows)} legacy cuts, {len(cuts)} kept in at least one direction, {len(rejected)} unavailable both ways", flush=True)
+	return counts, cuts
+
+
+def legacy_ids(graph, rows):
+	"""Assign the original Godot ids, which counted only cuts that snapped in the legacy map."""
+	nodes = ring(graph["nodes"])
+	exact = {tuple(round(v * 10) for v in p): i for i, p in enumerate(nodes)}
+	adjacent, through = set(), set()
+	for edge in graph["edges"]:
+		if edge.get("cf", 0):
+			continue
+		ends = (edge["a"], edge["b"])
+		adjacent.update(ends)
+		if edge["k"] != "service":
+			through.update(ends)
+	core = Grid()
+	for i, p in enumerate(nodes):
+		if graph["scc"][i] and (i not in adjacent or i in through):
+			add_bounds(core, (p,), 4.0, (i, p))
+
+	def snap(p):
+		i = exact.get(tuple(round(v * 10) for v in p))
+		if i is not None:
+			return i
+		near = ((math.dist(p, at), n) for n, at in core.near(*p, *p))
+		dist, i = min(near, default=(math.inf, -1))
+		return i if dist <= 4.0 else -1
+
+	matched, missed = [], []
+	for row in rows:
+		a, b = snap(row[:2]), snap(row[2:4])
+		(missed if a < 0 or b < 0 or a == b else matched).append(row)
+	# Unmatched chords had no id in the old runtime. Reserve ids for them after the matched
+	# ones so they can recover on a later map bake without changing anyone else's knowledge.
+	return [row + [i] for i, row in enumerate(matched + missed)]
+
+
+def run_check(mode, map_path, cuts_path, *args):
+	subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", os.path.join(ROOT, "game"),
+					"--quit-after", "6000", "--script", "res://tools/check_race_cuts.gd", "--", "--nosave",
+					mode, "--map=" + os.path.abspath(map_path), "--cuts=" + os.path.abspath(cuts_path), *args],
+				   check=True)
+
+
+def report(counts, map_path, out_path):
+	print("  Directed results:")
+	for reason in ("along footway", "pedestrian zone", "plaza", "raised kerb drop", "step",
+				   "with footway spans", "without footway spans", "touching ordinary kerbs", "no driven variant", "unmatched"):
+		print(f"  {reason}: {counts[reason]}")
+	print("  Terrain was not re-verified in classify mode. The legacy slope and step pass was retained.")
+	print("  Mapped pedestrian zones and plazas are excluded. Marszałkowska, LIM and de Gaulle busy bands use the live gate.", flush=True)
+	run_check("--classify-report", map_path, out_path)
+
+
 def main():
-	data = json.load(open(arg("map", os.path.join(ROOT, "game/map/centrum.json"))))
+	map_path = arg("map", os.path.join(ROOT, "game/map/centrum.json"))
+	data = json.load(open(map_path, encoding="utf-8"))
+	if "--classify" in sys.argv:
+		previous = json.load(open(arg("cuts", CUTS_PATH), encoding="utf-8"))
+		rows = previous["cuts"] + previous.get("rejected", [])
+		out_path = arg("out", CUTS_PATH)
+		counts, _ = classify(data, rows, out_path, map_path)
+		if "--report" in sys.argv:
+			report(counts, map_path, out_path)
+		return
 	terrain_path = arg("terrain", os.path.join(ROOT, "game/map/terrain.json"))
-	terrain = json.load(open(terrain_path)) if os.path.exists(terrain_path) else None
+	if not os.path.exists(terrain_path):
+		sys.exit("race_cuts: terrain is required for a full bake. Use --classify for the committed cuts.")
+	terrain = json.load(open(terrain_path, encoding="utf-8"))
 	g = data["graph"]
 	flat = g["nodes"]
 	nodes = [(flat[k], flat[k + 1]) for k in range(0, len(flat) - 1, 2)]
@@ -127,8 +431,6 @@ def main():
 		out[e["a"]].append((e["b"], length))
 
 	def height(x, z):
-		if terrain is None:
-			return 0.0
 		fx = (x - terrain["x0"]) / terrain["step"]
 		fz = (z - terrain["z0"]) / terrain["step"]
 		i = max(0, min(terrain["nx"] - 2, int(fx)))
@@ -286,11 +588,8 @@ def main():
 		if not w:
 			cuts.append([round(nodes[a][0], 1), round(nodes[a][1], 1), round(nodes[b][0], 1), round(nodes[b][1], 1), round(save)])
 	cuts.sort(key=lambda c: (c[0], c[1], c[2], c[3]))
-	out_path = arg("out", os.path.join(ROOT, "game/data/race_cuts.json"))
-	with open(out_path, "w") as f:
-		f.write('{"_note": "Street races R3: racer shortcuts [ax, az, bx, bz, metres saved] between two junctions. Made by tools/race_cuts.py from centrum.json; do not edit by hand, re-run it.",\n"cuts": [\n')
-		f.write(",\n".join(json.dumps(c) for c in cuts))
-		f.write("\n]}\n")
+	out_path = arg("out", CUTS_PATH)
+	_, cuts = classify(data, cuts, out_path, map_path)
 	print("race_cuts: %d candidate pairs, %d clear -> %s; rejected: %s" % (len(pairs), len(cuts), os.path.relpath(out_path, ROOT),
 			", ".join("%s %d" % (k, v) for k, v in sorted(why.items()) if k != "ok")))
 	svg = arg("svg", "")

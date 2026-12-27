@@ -262,7 +262,8 @@ func _button() -> void:
 		_expect(card.encloses(report.get_global_rect()) and card.encloses(credits.get_global_rect()),
 				"RAPORT and LICENCJE are inside the card (card %s, report %s, credits %s)" % [card, report.get_global_rect(), credits.get_global_rect()])
 		_expect(not report.get_global_rect().intersects(credits.get_global_rect()), "and do not overlap")
-		_expect(is_equal_approx(report.get_global_rect().position.y, credits.get_global_rect().position.y), "in one row")
+		# Screens v3 (mock 8): the pages are link rows, one under another in OGÓLNE's right column.
+		_expect(is_equal_approx(report.get_global_rect().position.x, credits.get_global_rect().position.x), "in one column")
 		report.pressed.emit()
 		_expect(not panel.is_open(), "a tap on RAPORT closes the card")
 		_expect(_asked == [["report", 1]], "and asks for the report (got %s)" % [_asked])

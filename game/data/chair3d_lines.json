@@ -1,0 +1,209 @@
+{
+ "source": "Circle Back 41370c6 art/CircleBack-Audio.json (the owner's cue sheet): spoken lines and speakers; Polish captions from src/i18n.js",
+ "dialogue": [
+  {
+   "id": "vo_01",
+   "speaker": "hr",
+   "text": "Let’s circle back. Three times.",
+   "pl": "Wróćmy do tematu. Trzy razy."
+  },
+  {
+   "id": "vo_02",
+   "speaker": "hr",
+   "text": "This meeting is optional. Attendance is mandatory.",
+   "pl": "Spotkanie jest opcjonalne. Obecność obowiązkowa."
+  },
+  {
+   "id": "vo_03",
+   "speaker": "hr",
+   "text": "As a reminder, we do have a process.",
+   "pl": "Przypominam, że mamy procedury."
+  },
+  {
+   "id": "vo_04",
+   "speaker": "hr",
+   "text": "Thank you for flagging.",
+   "pl": "Dziękuję za sygnał."
+  },
+  {
+   "id": "vo_05",
+   "speaker": "hr",
+   "text": "We’ll take this offline.",
+   "pl": "Omówimy to po spotkaniu."
+  },
+  {
+   "id": "vo_06",
+   "speaker": "hr",
+   "text": "Please consider the environment before printing.",
+   "pl": "Zanim wydrukujesz, pomyśl o środowisku."
+  },
+  {
+   "id": "vo_07",
+   "speaker": "hr",
+   "text": "I’m seeing a lot of alignment here.",
+   "pl": "Widzę, że wszyscy zmierzamy w tym samym kierunku."
+  },
+  {
+   "id": "vo_08",
+   "speaker": "hr",
+   "text": "Thanks. That’s all I needed.",
+   "pl": "Dzięki. Tyle wystarczy."
+  },
+  {
+   "id": "vo_09",
+   "speaker": "hr",
+   "text": "Productivity is up.",
+   "pl": "Wydajność rośnie."
+  },
+  {
+   "id": "vo_10",
+   "speaker": "hr",
+   "text": "One last thing before you go.",
+   "pl": "Jeszcze jedno, zanim wyjdziesz."
+  },
+  {
+   "id": "vo_11",
+   "speaker": "hr",
+   "text": "Fantastic work. We’ve promoted your manager.",
+   "pl": "Świetna robota. Twój szef dostał awans."
+  },
+  {
+   "id": "vo_12",
+   "speaker": "hr",
+   "text": "Unfortunately, the budget was approved for one.",
+   "pl": "Niestety budżet wystarczy dla jednej osoby."
+  },
+  {
+   "id": "vo_13",
+   "speaker": "hr",
+   "text": "I’ve put fifteen minutes on your calendar.",
+   "pl": "Masz w kalendarzu kwadrans ze mną."
+  },
+  {
+   "id": "vo_14",
+   "speaker": "hr",
+   "text": "You met expectations. We’ve moved them.",
+   "pl": "Spełniasz oczekiwania. Właśnie je podnieśliśmy."
+  },
+  {
+   "id": "vo_15",
+   "speaker": "hr",
+   "text": "For training purposes, this incident was recorded.",
+   "pl": "Incydent nagrano w celach szkoleniowych."
+  },
+  {
+   "id": "vo_16",
+   "speaker": "hr",
+   "text": "As discussed, we’ll revisit this.",
+   "pl": "Zgodnie z ustaleniami wrócimy do tematu."
+  },
+  {
+   "id": "vo_17",
+   "speaker": "rider",
+   "text": "Yes, I’m at my desk.",
+   "pl": "Tak, jestem przy biurku."
+  },
+  {
+   "id": "vo_18",
+   "speaker": "rider",
+   "text": "Absolutely. I’ve got the deck open.",
+   "pl": "Oczywiście. Mam otwartą prezentację."
+  },
+  {
+   "id": "vo_19",
+   "speaker": "ma",
+   "text": "You report to me now.",
+   "pl": "Teraz podlegasz mnie."
+  },
+  {
+   "id": "vo_20",
+   "speaker": "ma",
+   "text": "That’s two departments.",
+   "pl": "To już dwa działy."
+  },
+  {
+   "id": "vo_21",
+   "speaker": "risk",
+   "text": "Outside my risk appetite.",
+   "pl": "Przekracza mój apetyt na ryzyko."
+  },
+  {
+   "id": "vo_22",
+   "speaker": "risk",
+   "text": "Within tolerance.",
+   "pl": "W granicach tolerancji."
+  },
+  {
+   "id": "vo_23",
+   "speaker": "intern",
+   "text": "Sorry. Sorry. Sorry.",
+   "pl": "Przepraszam. Przepraszam. Przepraszam."
+  },
+  {
+   "id": "vo_24",
+   "speaker": "intern",
+   "text": "Does this convert to full-time?",
+   "pl": "Czy potem dostanę etat?"
+  },
+  {
+   "id": "vo_25",
+   "speaker": "md",
+   "text": "Who approved that?",
+   "pl": "Kto to zatwierdził?"
+  },
+  {
+   "id": "vo_26",
+   "speaker": "md",
+   "text": "Looping everyone in.",
+   "pl": "Dodaję wszystkich do wiadomości."
+  },
+  {
+   "id": "vo_27",
+   "speaker": "legal",
+   "text": "That was already there.",
+   "pl": "To już tu było."
+  },
+  {
+   "id": "vo_28",
+   "speaker": "legal",
+   "text": "No further comment.",
+   "pl": "Bez komentarza."
+  },
+  {
+   "id": "vo_29",
+   "speaker": "it",
+   "text": "Have you tried turning it around?",
+   "pl": "A może obrócić w drugą stronę?"
+  },
+  {
+   "id": "vo_30",
+   "speaker": "it",
+   "text": "It says tray two.",
+   "pl": "Pisze, że podajnik drugi."
+  },
+  {
+   "id": "vo_31",
+   "speaker": "trading",
+   "text": "Buy the dip.",
+   "pl": "Kupuj na spadkach."
+  },
+  {
+   "id": "vo_32",
+   "speaker": "trading",
+   "text": "Make it a double.",
+   "pl": "Poproszę podwójne."
+  },
+  {
+   "id": "vo_33",
+   "speaker": "ops",
+   "text": "Listen to those bearings.",
+   "pl": "Słyszysz te łożyska?"
+  },
+  {
+   "id": "vo_34",
+   "speaker": "ops",
+   "text": "That’s coming out of my budget.",
+   "pl": "To pójdzie z mojego budżetu."
+  }
+ ]
+}

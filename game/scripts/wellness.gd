@@ -280,7 +280,7 @@ static func _tbox(st: SurfaceTool, xf: Transform3D, size: Vector3, colour: Color
 	var one := SurfaceTool.new()
 	one.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Models.box(one, Vector3.ZERO, size, colour, part)
-	st.append_from(one.commit(), 0, xf)
+	Models.append_arrays(st, one.commit_to_arrays(), xf)
 
 
 static func _at(x: float, y: float, z: float, yaw := 0.0) -> Transform3D:
@@ -663,16 +663,3 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 		lines_said += 1
 		if log_on:
 			print("wellness: line %s/%s: %s" % [group, tag, l[0]])
-
-
-## The spot nearest a point (for --wellness-now shots and the log): [kind, id, Vector3] or [].
-func nearest_to(p: Vector2) -> Array:
-	var best: Array = []
-	var bd := INF
-	for s in spots:
-		var a: Vector3 = s["at"]
-		var d := Vector2(a.x, a.z).distance_to(p)
-		if d < bd:
-			bd = d
-			best = [s["kind"], s["id"], a]
-	return best

@@ -16,6 +16,7 @@ const Napkin := preload("res://scripts/napkin.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const MAX_LEN := 70
 const ORIGIN := [52.234, 21.024]
@@ -242,10 +243,11 @@ func _check_dawn(nap: Napkin, wallet: Wallet) -> void:
 	for k in ids.size() - 1:
 		wallet.intro["qdone_" + ids[k]] = 1
 	wallet.intro.erase("qdone_" + ids[ids.size() - 1])
+	wallet.intro[StoryArc.SKIP_KEY + ids[ids.size() - 1]] = 1
 	nap.tick(far, 0.5)
 	if hud.card != "" or wallet.intro.has(Napkin.DAWN_KEY):
 		problems.append("the dawn card came with %d of %d chapters done" % [ids.size() - 1, ids.size()])
-	wallet.intro["qdone_" + ids[ids.size() - 1]] = 1
+	QuestBook.mark_done(wallet.intro, ids[ids.size() - 1])
 	hud.card = "someone else's"
 	nap.tick(far, 0.5)
 	if wallet.intro.has(Napkin.DAWN_KEY):

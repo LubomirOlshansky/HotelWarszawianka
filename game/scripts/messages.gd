@@ -36,6 +36,12 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## OFFER_SPACING s after the last card of any kind closed (`spaced`). `offer_ok` is the gate for an
 ## offer (free roam, settled, spaced, past the quiet time), `call_ok` adds the call gap to it.
 ##
+## One message line (F 2026-12-22: "messages appear at random, wherever there is room"): the radio, a
+## find, a landmark, the job's feedback and a person's words share ONE place behind the car (hud.gd
+## `line_slot`), so the channels in LINE never show together, standing or moving. While the player
+## moves (or flies: a helicopter hanging still over a rescue is not parked) a street bubble counts as a
+## voice too. A finished job instruction that must stay up steps aside for a line and comes back after it.
+##
 ## Requests reserve room but spend words only when the renderer confirms a visible frame.
 ## Renderers keep their geometry and visible time. The director owns every pending line.
 
@@ -53,9 +59,18 @@ enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
 enum {SHOW, DEFER, DROP}
 
+## Who placed a call: a friend's call by its own clock (AUTO), a story re-ring (RETRY), one the
+## player asked for (PLAYER), or the 112 dispatcher's line (LINE). Only AUTO changes the refusal
+## streak (`declines`): the dispatcher's calls space the next call, but an unanswered one is not the
+## player turning a friend down (release gate 19 Dec: hands-off, two unanswered dispatcher calls
+## grew the gap to 600 s and no friend rang in 15 minutes; tools/verify.sh `calls-soak`).
+enum CallOrigin { AUTO, RETRY, PLAYER, LINE }
+
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
-const CHANNELS := ["ticker", "toast", "note", "find", "bubble", "panel", "coach", "call"]
+const CHANNELS := ["ticker", "toast", "note", "find", "info", "bubble", "panel", "coach", "call"]
+## The channels that share the message line behind the car.
+const LINE := ["ticker", "toast", "note", "find", "info", "panel"]
 
 ## The lowest priority each channel shows at once in each context; below it a line is deferred
 ## (`note`) or dropped (`ticker`, `toast`: a radio line or a flavour toast is stale a minute later).
@@ -100,7 +115,7 @@ const SPEECH := ["panel", "bubble"]
 static var TTL: float = Pacer.num("expiry", "note")
 static var TOAST_TTL: float = Pacer.num("expiry", "toast")
 static var EXPIRY := {"note": TTL, "find": TTL, "toast": TOAST_TTL,
-		"ticker": Pacer.num("expiry", "ticker"), "panel": Pacer.num("expiry", "panel"),
+		"info": TOAST_TTL, "ticker": Pacer.num("expiry", "ticker"), "panel": Pacer.num("expiry", "panel"),
 		"bubble": Pacer.num("expiry", "bubble"), "coach": Pacer.num("expiry", "coach"),
 		"call": Pacer.num("expiry", "call")}
 static var BUDGET := [Pacer.num("reading", "stopped"), Pacer.num("reading", "free"),
@@ -133,9 +148,18 @@ var unseen := 0
 ## steering is not read over. A quest's own lines and first10's guidance are not covered.
 var driven := 0.0
 const NEW_PLAYER_S := 30.0
+const OPENING_CONTROL_S := 20.0
 ## First minute v3 (F 2026-12-14: one thing at a time): first10.gd's guided first minute runs (the
 ## controls card to the first receipt); the same quiet holds for its whole length.
 var guided := false
+## The opening reads one block at a time, including when stopped.
+var opening_active := false
+var decision_up: Callable
+var _opening_phase := ""
+var _opening_receipt := false
+var _control_s := INF
+var _control_started := false
+var _decision_up := false
 ## Shown, deferred and dropped lines by channel (check_messages.gd, the bench log).
 var shown: Dictionary = {}
 var deferred: Dictionary = {}
@@ -144,6 +168,8 @@ var attention := FREE_DRIVE
 var _slow_since := 0.0
 var _attention_due := STOP_TIME
 var _kmh := 0.0
+## In the helicopter: never "stopped", even at 0 km/h (hud.gd set_flying).
+var airborne := false
 var _queue: Array[Dictionary] = []
 var _active: Array[Dictionary] = []
 var _expires_at := INF
@@ -170,6 +196,7 @@ var _done_at := -INF
 var _card_at := -INF
 ## A call's card is up and not answered or turned down yet (`call_closed`).
 var _call_open := false
+var _call_origin := CallOrigin.AUTO
 ## Calls turned down or rung out in a row (`gap_now`); an answered one resets it.
 var declines := 0
 var calls := 0
@@ -280,7 +307,107 @@ static func context_of(quest: bool, chase: bool, focus: bool) -> int:
 
 ## True until the player has driven NEW_PLAYER_S s this session, and while the first minute is guided.
 func new_player_quiet() -> bool:
-	return driven < NEW_PLAYER_S or guided
+	return driven < NEW_PLAYER_S or opening_broadcast_quiet()
+
+
+## Arm before title dismissal and carry forward playable time from a prior launch.
+func arm_opening(elapsed := 0.0) -> void:
+	_control_s = clampf(elapsed, 0.0, OPENING_CONTROL_S)
+	_control_started = false
+	_discard_opening_broadcasts()
+
+
+func start_control() -> void:
+	_control_started = true
+
+
+## Main feeds playable foreground time, including stationary driving and explicit skip.
+func control_tick(dt: float) -> void:
+	if _control_started and _control_s < OPENING_CONTROL_S:
+		_control_s = minf(_control_s + dt, OPENING_CONTROL_S)
+
+
+func opening_broadcast_quiet() -> bool:
+	return _control_s < OPENING_CONTROL_S or guided or _opening_receipt
+
+
+## A phase change retires its captions before the next instruction is issued.
+func set_opening_phase(phase: String) -> void:
+	if _opening_phase == phase:
+		return
+	_opening_phase = phase
+	guided = phase != ""
+	_clear_opening_reading()
+	if guided:
+		_discard_opening_broadcasts()
+
+
+func set_opening_receipt(open: bool) -> void:
+	_opening_receipt = open
+	if open:
+		_clear_opening_reading()
+		_discard_opening_broadcasts()
+	_retry_at = -INF
+
+
+func _discard_opening_broadcasts() -> void:
+	for list: Array[Dictionary] in [_queue, _active]:
+		for i in range(list.size() - 1, -1, -1):
+			if _automatic_broadcast(list[i]):
+				_remove(list[i])
+
+
+static func _automatic_broadcast(q: Dictionary) -> bool:
+	return q.get("host", false) or (q.channel == "ticker" and q.priority <= RADIO)
+
+
+func _exclusive_opening() -> bool:
+	return opening_active or guided or _opening_receipt or _control_s < OPENING_CONTROL_S
+
+
+func _clear_opening_reading() -> void:
+	_retry_at = -INF
+	for i in range(_queue.size() - 1, -1, -1):
+		var waiting := _queue[i]
+		if waiting.channel not in DEFERS and not waiting.persistent and not _safety(waiting):
+			_queue.remove_at(i)
+	for i in range(_active.size() - 1, -1, -1):
+		var live := _active[i]
+		if _safety(live):
+			continue
+		_retire(live, false)
+		if (live.persistent or live.channel in DEFERS) and clock < live.until:
+			# Preserve the original expiry and credit any words already shown.
+			if live.seen:
+				live.credit = live.words
+			live.seen = false
+			live.erase("moving")
+			_enqueue(live)
+
+
+## A tapped landmark ranks as the player's own action, not as a warning.
+static func _safety(q: Dictionary) -> bool:
+	return q.priority == ALERT and q.channel not in ["ticker", "info"]
+
+
+func _opening_priority(q: Dictionary) -> int:
+	if _safety(q):
+		return ALERT + 2
+	if q.channel == "coach":
+		return ALERT + 1 if guided else INFO
+	if q.channel in ["ticker", "info"] and q.priority == ALERT:
+		return RADIO
+	return int(q.priority)
+
+
+func _sync_opening_decision() -> void:
+	var up := _exclusive_opening() and (_opening_receipt or (decision_up.is_valid() and bool(decision_up.call())))
+	if _decision_up == up:
+		return
+	_decision_up = up
+	_retry_at = -INF
+	if up:
+		_clear_opening_reading()
 
 
 ## The six second limit also releases the budget and the automatic call gate.
@@ -300,6 +427,7 @@ func nav_turn_waiting() -> bool:
 ## A frame only advances scalars. Visit the queue on expiry or an actual change of eligibility.
 func tick(dt: float, now_context: int, speed_kmh := 0.0) -> void:
 	clock += dt
+	_sync_opening_decision()
 	# Reversing passes a negative speed; `_kmh` keeps its size, so compare sizes or every frame in reverse
 	# takes the full path.
 	var speed := absf(speed_kmh)
@@ -325,6 +453,16 @@ func tick(dt: float, now_context: int, speed_kmh := 0.0) -> void:
 	_update_attention()
 
 
+## Taking off ends a stop at once; landing starts counting one.
+func set_airborne(on: bool) -> void:
+	if on == airborne:
+		return
+	airborne = on
+	if not on and _kmh < STOP_KMH:
+		_slow_since = clock
+	_update_attention()
+
+
 ## A long stop inside a junction never overrides its live navigation hold.
 func _update_attention() -> void:
 	var state := QUEST_DRIVE if context == QUEST else FREE_DRIVE
@@ -336,12 +474,15 @@ func _update_attention() -> void:
 		_attention_due = _nav_turn_at + NAV_TURN_MAX
 	elif _kmh > Chatter.MUTE_KMH:
 		state = FAST
+	elif airborne:
+		pass
 	elif clock >= _slow_since + STOP_TIME:
 		state = STOPPED
 	else:
 		_attention_due = _slow_since + STOP_TIME
 	if state == attention:
 		return
+	var parked := attention == STOPPED
 	attention = state
 	attention_changed.emit()
 	_retry_at = -INF
@@ -364,11 +505,74 @@ func _update_attention() -> void:
 				_enqueue(q)
 			else:
 				_missed(q)
+	if parked:
+		_one_voice()
 
 
-## An automatic caller with its own spacing (the opening) still needs a free reading slot.
+## True when `a` and `b` can't be on screen together: they share the message line, or the player moves
+## and must hear one voice.
+func contends(a: Dictionary, b: Dictionary) -> bool:
+	if a.channel in LINE and b.channel in LINE:
+		return true
+	return attention != STOPPED and (a.channel in LINE or a.channel == "bubble") and (b.channel in LINE or b.channel == "bubble") \
+			and not (a.channel == "bubble" and b.channel == "bubble" and context == CHASE)
+
+
+## Pulling away from a stop: a bubble and a line that stood together become one voice, the more
+## important one (the newer of two equals).
+func _one_voice() -> void:
+	var best := NOTHING_READY
+	for q in _active:
+		if (q.channel in LINE or q.channel == "bubble") and (best.is_empty() or q.priority >= best.priority):
+			best = q
+	if best.is_empty():
+		return
+	for i in range(_active.size() - 1, -1, -1):
+		var q := _active[i]
+		if not is_same(q, best) and contends(q, best):
+			_step_aside(q, best)
+
+
+## `live` gives its place to `q`: an instruction that still holds, a person's words cut by a warning, and
+## a find nobody had time to read wait for their turn again; anything else is over.
+func _step_aside(live: Dictionary, q: Dictionary) -> void:
+	_retire(live, false)
+	var unread: bool = live.channel in DEFERS and clock < live.until and (not live.seen or clock < live.visible_at + TOAST_GLANCE)
+	if live.persistent or unread or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
+		if unread and live.seen:
+			live.credit = live.words
+		live.erase("moving")
+		live.seen = false
+		_enqueue(live)
+	else:
+		_missed(live)
+
+
+## Reading admission combines the opening's single slot with the current caption budget.
 func attention_ok() -> bool:
+	if _exclusive_opening() and (_decision_up or not _active.is_empty()):
+		return false
 	return attention == STOPPED or spent + _reserved < int(BUDGET[attention])
+
+
+## A ringing card waits for free play outside the opening holds and live turns. Callers own
+## their pacing and ground rules, and the caption budget stays available for reading decisions.
+## `over_order`: the only quest on is a taken food order on its way (the caller knows), which may be rung over.
+func ring_ok(over_order := false) -> bool:
+	return (context == FREE or (over_order and context == QUEST)) and not nav_turn_waiting() and not _decision_up \
+			and not _opening_receipt and not guided and _control_s >= OPENING_CONTROL_S
+
+
+## Status meters and navigation stay visible. A competing caption takes the explanatory line.
+func status_instruction_ok() -> bool:
+	if not _exclusive_opening():
+		return true
+	if _decision_up:
+		return false
+	for q: Dictionary in _active:
+		if str(q.get("id", "")) != "status_hint":  # the instruction itself holding the slot is not a competitor
+			return false
+	return true
 
 
 ## Occupancy changes wake a sleeping queue, including the end of a tapped landmark card.
@@ -399,9 +603,12 @@ static func moving_time(words: int) -> float:
 	return maxf(2.5, 0.5 + words / 3.5) * Access.text_scale
 
 
-## Persistent instructions have no reading timeout. Their owner retires them on success.
+## Objectives normally stay up until their owner retires them. A timed objective keeps its
+## renderer's remaining display time if a higher-priority caption interrupts it.
 static func hold(q: Dictionary, parked: float, fades: float) -> float:
-	if q.persistent:
+	if q.has("reading_left"):
+		return float(q.reading_left)
+	if q.persistent and not q.get("resume_reading", false):
 		return INF
 	return moving_time(q.words) + fades if q.moving else parked
 
@@ -412,6 +619,8 @@ func admits(channel: String, priority: int) -> bool:
 
 ## Legacy query and explicit enqueue. A query never creates a phantom on-screen caption.
 func decide(channel: String, priority: int, occupied := false) -> int:
+	if channel == "hint":
+		channel = "coach"
 	return request({"channel": channel, "priority": priority, "probe": true, "occupied": occupied,
 			"optional": channel != "toast" or priority != INFO})
 
@@ -435,9 +644,10 @@ func hold_for_turn(channel: String, priority: int, args: Array, report := false)
 ## An id names one message. An objective names its persistent instruction and any number of
 ## spoken lines. The latter share its withdrawal, never its replacement or infinite lifetime.
 func request(req: Dictionary) -> int:
+	_sync_opening_decision()
 	var channel: String = req.get("channel", "")
 	if channel == "call":
-		return SHOW if attention_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
+		return SHOW if ring_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
 	if not EXPIRY.has(channel):
 		push_warning("messages.gd: unknown caption channel " + channel)
 		return DROP
@@ -485,7 +695,7 @@ func _words(q: Dictionary) -> void:
 
 ## Resolve identities before testing occupancy. Replacement and coalescing can free the slot.
 func _submit(q: Dictionary) -> int:
-	if q.until <= clock:
+	if q.until <= clock or (opening_broadcast_quiet() and _automatic_broadcast(q)):
 		return DROP
 	if q.coalesce_key == "track":
 		# A tune can emit both a report and a track before the first frame is drawn.
@@ -528,10 +738,11 @@ func _submit(q: Dictionary) -> int:
 
 ## Arrival between frames cannot jump an eligible earlier line of equal or higher priority.
 func _outranked(q: Dictionary) -> bool:
-	if q.priority == ALERT or q.report or clock < _retry_at:
+	var exclusive := _exclusive_opening()
+	if _safety(q) or (not exclusive and (q.priority == ALERT or q.report)) or clock < _retry_at:
 		return false
 	for old in _queue:
-		if old.priority < q.priority or (attention == STOPPED and old.slot != q.slot):
+		if _reading_priority(old) < _reading_priority(q) or (not exclusive and attention == STOPPED and old.slot != q.slot):
 			continue
 		if _due(old) <= clock and _rule(old) == SHOW:
 			return true
@@ -606,12 +817,17 @@ func _rule(q: Dictionary) -> int:
 		return DROP
 	if (q.get("host", false) or q.get("flavour", false)) and new_player_quiet():
 		return DROP
+	if opening_broadcast_quiet() and _automatic_broadcast(q):
+		return DROP
 	# Astra review v3 F14: in the guided first minute the radio's own captions and ambient lines wait too;
 	# a find waits for its end. The player's own radio touch (ALERT) and the lesson's lines still show.
 	if guided and q.channel == "find":
 		return DEFER  # a notebook find (INFO) waits for the lesson's end too (round 2 R20)
 	if guided and q.priority <= RADIO and q.channel in ["ticker", "toast"]:
 		return DROP
+	var exclusive := _exclusive_opening()
+	if exclusive and _decision_up and not _safety(q):
+		return DEFER if q.persistent or q.channel in DEFERS else DROP
 	if q.channel == "ticker" and q.priority < QUEST_LINE and ticker_busy:
 		return DROP
 	if not _fits(q, _cost(q)):
@@ -620,10 +836,25 @@ func _rule(q: Dictionary) -> int:
 	if q.channel == "note" and note_busy and q.priority < QUEST_LINE:
 		return DEFER
 	for live in _active:
+		if exclusive:
+			if _opening_priority(q) <= _opening_priority(live):
+				return DEFER
+			continue
 		if live.report and q.channel == "ticker" and q.coalesce_key == "track":
 			return DROP
 		if q.priority == ALERT:
+			# A warning goes first. Two of them on the one line: the first is seen before the next takes it,
+			# and the player's own radio or landmark tap never cuts one.
+			if live.priority == ALERT and live.slot != q.slot and contends(q, live) and not _safety(q) and _safety(live):
+				return DEFER
+			if live.priority == ALERT and live.slot != q.slot and contends(q, live) and _safety(live):
+				var glance: float = (live.visible_at if live.seen else live.at) + TOAST_GLANCE
+				if clock < glance:
+					_retry_at = minf(_retry_at, glance)
+					return DEFER
 			continue
+		if q.channel == "coach" or live.channel == "coach":
+			return DEFER
 		if q.channel == "bubble" and live.channel == "panel":
 			return DROP
 		if q.channel == "panel" and live.channel == "bubble":
@@ -639,12 +870,14 @@ func _rule(q: Dictionary) -> int:
 				if clock >= live.visible_at + TOAST_GLANCE:
 					continue
 				_retry_at = minf(_retry_at, live.visible_at + TOAST_GLANCE)
-			if live.persistent and q.priority == QUEST_LINE and not q.persistent:
+			if live.persistent and not q.persistent and (q.priority == QUEST_LINE or _read(live)):
 				continue
 			if q.priority <= live.priority or live.priority == ALERT:
 				return DEFER
-		elif attention != STOPPED and not live.persistent and not q.persistent and q.channel != "coach":
-			if q.priority < QUEST_LINE or (live.priority >= QUEST_LINE and not q.report):
+		elif contends(q, live):
+			if live.persistent and not q.persistent and (q.priority == QUEST_LINE or _read(live)):
+				continue  # a line speaks over a standing instruction, which comes back after it
+			if q.priority < QUEST_LINE or live.priority >= QUEST_LINE:
 				return DEFER
 	if attention != STOPPED and clock < _gap_until and q.priority != ALERT and not q.report and not _related(q, _previous):
 		_retry_at = minf(_retry_at, _gap_until)
@@ -665,6 +898,14 @@ static func _erase_same(list: Array, q: Dictionary) -> void:
 	var i := _index_same(list, q)
 	if i >= 0:
 		list.remove_at(i)
+
+
+## A standing instruction the player has had time to read: any line that may show now can borrow its place.
+func _read(q: Dictionary) -> bool:
+	var due: float = q.visible_at + moving_time(q.words) if q.seen else INF
+	if clock < due:
+		_retry_at = minf(_retry_at, due)
+	return clock >= due
 
 
 static func _related(a: Dictionary, b: Dictionary) -> bool:
@@ -746,7 +987,7 @@ func next_ready(busy := false) -> Dictionary:
 		if busy and q.channel == "note":
 			_retry_at = -INF
 			continue
-		if _rule(q) == SHOW and (best < 0 or q.priority > _queue[best].priority):
+		if _rule(q) == SHOW and (best < 0 or _reading_priority(q) > _reading_priority(_queue[best])):
 			best = i
 	if best < 0:
 		return NOTHING_READY
@@ -760,20 +1001,19 @@ func next_ready(busy := false) -> Dictionary:
 	return out
 
 
+func _reading_priority(q: Dictionary) -> int:
+	return _opening_priority(q) if _exclusive_opening() else int(q.priority)
+
+
 func _start(q: Dictionary) -> void:
 	if q.channel == "panel" and context == CHASE:
 		discard_channel("panel")
 	for i in range(_active.size() - 1, -1, -1):
 		var live := _active[i]
-		if (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
+		if _exclusive_opening() or (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
+				or (live.channel == "coach" and q.priority == ALERT) or contends(q, live) \
 				or (attention != STOPPED and live.optional and not q.optional):
-			_retire(live, false)
-			if live.persistent or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
-				live.erase("moving")
-				live.seen = false
-				_enqueue(live)
-			else:
-				_missed(live)
+			_step_aside(live, q)
 	q.moving = attention != STOPPED
 	if q.get("flavour", false):
 		_ambient_toast_at = clock
@@ -880,24 +1120,33 @@ func gap_now() -> float:
 	return maxf(CALL_GAP, minf(DECLINE_MAX, DECLINE_GAP * float(declines)))
 
 
-## A call rang just now (any caller). `card`: its card waits for an answer (`call_closed`); the
-## rescue line's pill (false) counts from its ring.
-func call_rang(card := true) -> void:
+## A call rang just now. Its origin remains attached until the card closes.
+## The rescue line's pill (card false) counts from its ring.
+func call_rang(card := true, origin := CallOrigin.AUTO) -> void:
+	_call_origin = origin
 	_call_at = clock
 	_card_at = clock
 	_call_open = card
 	calls += 1
 
 
-## The call's card went: answered (the gap again, the no's forgotten) or not (turned down, rung
-## out, taken away: the next call waits longer). The gap counts from now.
+## Closing a call starts the gap. Only an ordinary automatic call changes the refusal streak.
 func call_closed(answered: bool) -> void:
 	if not _call_open:
 		return
 	_call_open = false
 	_call_at = clock
 	_card_at = clock
-	declines = 0 if answered else declines + 1
+	if _call_origin == CallOrigin.AUTO:
+		declines = 0 if answered else declines + 1
+
+
+## Displacement still observes card spacing, without recording a decline.
+func call_interrupted() -> void:
+	if _call_open:
+		_call_open = false
+		_call_at = clock
+		_card_at = clock
 
 
 ## A call's card is up, not answered yet.
@@ -918,6 +1167,15 @@ func finished() -> void:
 ## The quiet time after a finish is on: no offer comes by itself for CALL_QUIET s after a run ended.
 func quiet() -> bool:
 	return clock - _done_at < CALL_QUIET
+
+
+## A line can still be waiting for placement or finishing its visible reading time.
+func has_request(id: String) -> bool:
+	for list: Array[Dictionary] in [_active, _queue]:
+		for q: Dictionary in list:
+			if q.id == id:
+				return true
+	return false
 
 
 func queued(channel := "") -> int:
@@ -943,3 +1201,24 @@ func summary() -> String:
 	for c: String in CHANNELS:
 		parts.append("%s %d/%d/%d" % [c, shown[c], deferred[c], dropped[c]])
 	return "messages %s: shown/deferred/dropped %s, %d waiting, %d calls (%d turned down in a row)" % [CONTEXT_NAMES[context], ", ".join(parts), _queue.size(), calls, declines]
+
+
+## Floor 38's single live ticker. Race time supplies expiry, and lower-priority arrivals drop.
+class RaceTicker:
+	enum {FLAVOUR, CHARGE, PASS, AWARD, RESULT, ALERT, HAZARD}
+
+	var text := ""
+	var priority := FLAVOUR
+	var until := 0.0
+
+	func offer(line: String, rank: int, at: float, duration := 1.6) -> void:
+		if line.is_empty() or (at < until and rank < priority):
+			return
+		text = line
+		priority = rank
+		until = at + duration
+
+	func current(now: float, status := "", status_priority := FLAVOUR) -> String:
+		if not status.is_empty() and (now >= until or status_priority >= priority):
+			return status
+		return text if now < until else ""

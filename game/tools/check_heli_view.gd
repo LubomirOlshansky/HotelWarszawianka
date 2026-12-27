@@ -39,6 +39,17 @@ func _init() -> void:
 			problems.append("a %.0f m helicopter view shows less city than the old closest" % v)
 	var last_share := 1.0
 	var h := 0.0
+	# Every zoom step (F 2026-12-20: the − / + buttons fly too), not only the start.
+	for view: float in FollowCamera.HELI_VIEWS:
+		var hv := 0.0
+		while hv <= Heli.MAX_HEIGHT:
+			var ft := 0.5 - Main.heli_aim_share(hv) * hv * cos(deg_to_rad(PITCH)) / (view + Main.heli_widen(hv))
+			if ft < FRAME_TOP or ft > FRAME_BOTTOM:
+				problems.append("at %.0f m in the %.0f m view the helicopter sits %.0f %% from the top" % [hv, view, ft * 100.0])
+			hv += 5.0
+	var hud_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	if hud_src.contains("zb.visible = not flying"):
+		problems.append("hud.gd hides the zoom buttons in flight (F 2026-12-20: a pinch alone was the only zoom)")
 	while h <= Heli.MAX_HEIGHT:
 		var share: float = Main.heli_aim_share(h)
 		var widen: float = Main.heli_widen(h)

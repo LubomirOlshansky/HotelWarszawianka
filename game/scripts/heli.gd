@@ -1,5 +1,5 @@
 extends Node3D
-## Arcade rescue helicopter: flies towards where the stick points, holds a height
+## Arcade rescue helicopter: steers by heading, holds a height
 ## above the ground, banks into turns, and treats buildings as solid by reading
 ## the city's roof-height grid (no physics queries).
 ##
@@ -7,6 +7,12 @@ extends Node3D
 ## about 1.5 m above it, and the skids never go below the ground, a bridge deck
 ## or a roof. When the city's lights are on (`lights`, set by the game) a red
 ## beacon and a white strobe blink, and a searchlight throws a pool on the ground.
+##
+## Two bodies on the same skids, the same rotor height and the same rope: the boxes below on Low and
+## Medium, heli_body.gd's on High and above (`dress`).
+
+const Models := preload("res://scripts/models.gd")
+const HeliBody := preload("res://scripts/heli_body.gd")
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -33,9 +39,28 @@ const PAD := 12.0            # metres kept from the map's edge
 ## a copy taken before the transparent pass, which would wipe them out.
 const AFTER_POST := 1
 
-## Inputs, set every frame by the game: a world direction whose length (0..1)
-## is the share of top speed, and -1..1 to sink or climb.
-var input_dir := Vector3.ZERO
+## Player steering in stick axes (x right, y down). Scripted flights set `input_dir` in world space.
+const MAX_YAW_RATE := TAU * 80.0 / 360.0  # rad/s
+const YAW_EASE := 0.15                    # seconds to ease into a turn
+const REVERSE_SHARE := 0.2                # 10 m/s at full back stick without a load
+const REVERSE_AT := 0.5                   # m/s forward before reverse engages
+var yaw_rate := 0.0                       # rad/s, positive to the left
+var _stick := Vector2.ZERO
+var _thumb := Vector2.ZERO  # the last steer(): a guided flight reads it on every physics step
+var _world_input := Vector3.ZERO
+var input_dir: Vector3:
+	get:
+		if _stick.y == 0.0:
+			return _world_input
+		var forward := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+		if _stick.y < 0.0:
+			return forward * -_stick.y
+		return Vector3.ZERO if vel.dot(forward) > REVERSE_AT else forward * (-_stick.y * REVERSE_SHARE)
+	set(direction):
+		_world_input = direction
+		_stick = Vector2.ZERO
+		yaw_rate = 0.0
+## -1..1 to sink or climb.
 var climb := 0.0
 ## Fly straight down to whatever is below and emit `landed`.
 var landing := false
@@ -62,8 +87,8 @@ const LAND_BRAKE := 3.0       # 1/s, how fast a landing sheds its sideways speed
 ## cruise height (45 m) was under every tower in the centre and a roof taller than the skids
 ## stopped the helicopter dead until the player found the climb pad (PT-70); and it braked as
 ## slowly as it sped up (1.3/s: 26 m and 3.3 s to stop from full speed, past every pad).
-## The lift: every LIFT_EVERY s the roof grid is read along the way it flies (and the way the stick
-## pushes), from under it to LOOK_T s ahead (at most LOOK_MAX m), every LOOK_STEP m, LOOK_PAD m wider
+## The lift: every LIFT_EVERY s the roof grid is read along the current and requested velocity,
+## from under it to LOOK_T s ahead (at most LOOK_MAX m), every LOOK_STEP m, LOOK_PAD m wider
 ## than the fuselage; the tallest top plus LIFT_CLEAR (plus LIFT_ROPE with a car on the sling)
 ## becomes a floor the height may not go under, held LIFT_HOLD s after the last tall read so a row
 ## of towers doesn't bob it. The player's own height (`alt_target`) is untouched, so past the tower
@@ -118,6 +143,8 @@ var ceiling := MAX_HEIGHT
 var _ceiling_wait := 0.0
 ## True on a frame where a building stopped the helicopter.
 var blocked := false
+## True on a frame where the lift slowed it for a tower by itself (sling.gd: that swing is not the pilot's).
+var held_back := false
 ## False: no lift at all, the roofs stop it as before ADR-0026 (check_landmarks.gd flies at each
 ## site to prove its roof grid is solid; the lift would carry it over and prove nothing).
 var auto_lift := true
@@ -125,7 +152,7 @@ var auto_lift := true
 var lift_y := -INF
 var _lift_hold := 0.0
 var _lift_wait := 0.0
-## How far ahead along the stick the read last met a roof above the skids (m; INF: none).
+## How far along the requested course the last read met a roof above the skids (m, INF if clear).
 var _lift_hit := INF
 
 ## 0..1, how far the city's lights are on; the game sets it every frame.
@@ -134,6 +161,9 @@ var lights := 0.0
 ## auto_share of top speed and hovers there; INF: steered by the game's input as usual.
 var auto_to := Vector2.INF
 var auto_share := 0.6
+## A guided flight (first_flight.gd): (stick, dt) -> the wanted direction in the world, asked at the top
+## of every step in place of the player's own; the player's ▲ ▼ do nothing under it.
+var guide: Callable
 ## False: no searchlight beam or pool at night (the promo helicopter, F 2026-11-21: only its
 ## beacon and strobe as it approaches).
 var searchlight := true
@@ -147,14 +177,26 @@ var _nav: Array[StandardMaterial3D] = []
 func add_nav_lights() -> void:
 	_nav.append(_glow_box(Vector3(0.35, 0.22, 0.35), Vector3(-1.15, 0.1, 0.2), Color("#ff3020")))
 	_nav.append(_glow_box(Vector3(0.35, 0.22, 0.35), Vector3(1.15, 0.1, 0.2), Color("#2aff6a")))
-	_nav.append(_glow_box(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.2, 7.0), Color("#f4f6ff")))
-	_nav.append(_glow_box(Vector3(1.3, 0.7, 0.12), Vector3(0, 0.35, -2.05), Color("#ffd690")))
+	_nav.append(_glow_box(Vector3(0.3, 0.3, 0.3), Vector3(0, 1.0, 7.5) if rich else Vector3(0, 1.2, 7.0), Color("#f4f6ff")))
+	if not rich:  # the rich body's cabin is lit by itself
+		_nav.append(_glow_box(Vector3(1.3, 0.7, 0.12), Vector3(0, 0.35, -2.05), Color("#ffd690")))
 var _beacon: StandardMaterial3D
 var _strobe: StandardMaterial3D
 var _search: MeshInstance3D
 var _search_beam: MeshInstance3D
 var _blink := 0.0
+## The rich body's night glow as last set (-1: not yet).
+var _glow := -1.0
+var _blur: StandardMaterial3D
+## Which body it wears (`dress`).
+var rich := false
+## This one wears the rich body at every quality (heli_visitor.gd: fewer draw calls than the boxes).
+var always_rich := false
+## The tilting node, and the body's parts under it (all but the beacon and the strobe).
 var _body: Node3D
+var _parts: Node3D
+var _beacon_box: MeshInstance3D
+var _strobe_box: MeshInstance3D
 var _rotor: Node3D
 var _tail_rotor: Node3D
 var _shadow: MeshInstance3D
@@ -164,17 +206,36 @@ var _spin := 0.0
 
 
 func _ready() -> void:
-	_body = _make_body()
+	_body = Node3D.new()
+	_body.position.y = HeliBody.PIVOT
 	add_child(_body)
 	_shadow = _make_shadow()
 	add_child(_shadow)
 	_make_lights()
+	dress(Models.rich_road or always_rich)
+
+
+## Puts on the body for the quality: the rich one on High and above. A new quality shows at the next
+## take-off (`place`), never in flight, so a change of level is not a hitch in the air; the rich
+## body is the cheaper one in draw calls, so a phone that drops a level gains nothing by a swap.
+func dress(want_rich: bool) -> void:
+	if _parts != null and want_rich == rich:
+		return
+	rich = want_rich
+	if _parts != null:
+		_parts.free()
+	_parts = _make_rich_body() if rich else _make_body()
+	_body.add_child(_parts)
+	_beacon_box.position = HeliBody.BEACON_AT - Vector3(0.0, HeliBody.PIVOT, 0.0) if rich else BEACON_AT
+	_strobe_box.position = HeliBody.STROBE_AT - Vector3(0.0, HeliBody.PIVOT, 0.0) if rich else STROBE_AT
 
 
 ## Puts the helicopter somewhere new without sliding there.
 func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
+	dress(Models.rich_road or always_rich)
 	global_position = at
 	rotation.y = yaw
+	yaw_rate = 0.0
 	vel = Vector3.ZERO
 	vy = 0.0
 	_acc = Vector3.ZERO
@@ -194,6 +255,12 @@ func speed() -> float:
 	return Vector2(vel.x, vel.z).length()
 
 
+func steer(stick: Vector2) -> void:
+	_stick = stick.clamp(-Vector2.ONE, Vector2.ONE)
+	_thumb = _stick
+	_world_input = Vector3.ZERO
+
+
 ## 0..1, how fast the rotor turns (it spins up after take-off): the rotor sound's pitch.
 func rotor_speed() -> float:
 	return _spin
@@ -210,12 +277,23 @@ func _step(dt: float) -> void:
 	if auto_to != Vector2.INF:
 		var to := auto_to - Vector2(p.x, p.z)
 		input_dir = Vector3(to.x, 0.0, to.y).normalized() * auto_share if to.length() > 8.0 else Vector3.ZERO
+	if guide.is_valid():
+		input_dir = guide.call(_thumb, dt)
+		climb = 0.0
+	if landing or _stick.x == 0.0:
+		yaw_rate = 0.0
+	else:
+		yaw_rate = lerpf(yaw_rate, -_stick.x * MAX_YAW_RATE, 1.0 - exp(-dt / YAW_EASE))
+		rotation.y = wrapf(rotation.y + yaw_rate * dt, -PI, PI)
+	var direction := input_dir
 	var before := vel
 	# A heavy machine, not a cursor: ease towards the wanted velocity.
 	var top := MAX_SPEED * (1.0 - LOAD_SLOW * sling)
-	var want := Vector3.ZERO if landing else input_dir.limit_length(1.0) * top
+	var want := Vector3.ZERO if landing else direction.limit_length(1.0) * top
 	_lift_step(p, want, dt)
+	var asked := want.length()
 	want = _lift_slow(p, want, top)
+	held_back = want.length() < asked - 0.5
 	var ease_rate := LAND_BRAKE if landing else _ease_rate(want)
 	vel = vel.lerp(want, 1.0 - exp(-ease_rate * (1.0 - LOAD_EASE * sling) * dt))
 
@@ -236,9 +314,9 @@ func _step(dt: float) -> void:
 			nz = p.z
 			vel = Vector3.ZERO
 		# Pushed into a wall it wasn't flying at (the read ahead missed it): lift over that wall.
-		if auto_lift and not landing and input_dir != Vector3.ZERO:
-			var wall: float = top_height.call(p.x + input_dir.x * (RADIUS + LOOK_PAD),
-					p.z + input_dir.z * (RADIUS + LOOK_PAD), RADIUS)
+		if auto_lift and not landing and direction != Vector3.ZERO:
+			var wall: float = top_height.call(p.x + direction.x * (RADIUS + LOOK_PAD),
+					p.z + direction.z * (RADIUS + LOOK_PAD), RADIUS)
 			lift_y = maxf(lift_y, wall + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0))
 			_lift_hold = LIFT_HOLD
 	# Vector2 is single precision: a moved axis is one the clamp changed by more than its rounding.
@@ -265,6 +343,14 @@ func _step(dt: float) -> void:
 		if climb > 0.0 and ground + alt_target < p.y:
 			alt_target = p.y - ground
 		floor_alt = minf(floor_alt, alt_target)
+	elif auto_lift and climb >= 0.0 and floor_alt - alt_target > STEP:
+		# F, build 21: "if you linger in the helicopter it keeps wanting to land". A roof above the
+		# player's height under it (the lift let go of a hover over the roof it had lifted it over)
+		# used to become the height itself, so it sank the lift's clearance and sat on the roof.
+		# Now it hovers that clearance over it (and the rope's, with a car on the sling); ▼ still
+		# sets it down on the roof, and a roof it was set down on is not lifted off again. The lift's
+		# clearance, so only with the lift on: without it a low ledge under it threw it over the wall.
+		alt_target = floor_alt + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0)
 	alt_target = clampf(alt_target + climb * CLIMB_RATE * dt, floor_alt, maxf(ceiling, surface - ground))
 	var target_y := surface if landing else ground + alt_target
 	var rise := 13.0
@@ -310,8 +396,8 @@ func _ease_rate(want: Vector3) -> float:
 	return EASE_BRAKE
 
 
-## The lift's read (see LIFT_EVERY): the tallest top along the way it flies and the way the stick
-## points, from under the helicopter to LOOK_T s ahead; sets `lift_y` or lets it go after LIFT_HOLD.
+## The lift's read (see LIFT_EVERY): the tallest roof along the current and requested velocity,
+## from under the helicopter to LOOK_T s ahead. Sets `lift_y` or lets it go after LIFT_HOLD.
 func _lift_step(p: Vector3, want: Vector3, dt: float) -> void:
 	_lift_hold -= dt
 	_lift_wait -= dt
@@ -441,19 +527,15 @@ func _solid(x: float, z: float, y: float) -> bool:
 	return float(top_height.call(x, z, RADIUS)) > y + STEP
 
 
-## F 2026-12-14 (build 21 test: "why doesn't it turn at once when it starts flying"): the body faces
-## the stick at TURN_RATE (1/s; 90° in ~0.3 s, was 2.2 toward the velocity: ~1 s), and with the stick
-## let go it keeps the heading it has (before, it chased the dying velocity while the camera swung
-## round behind it).
-const TURN_RATE := 8.0
+## Scripted flights ease the nose towards their world-space course at this rate (1/s).
+const COURSE_GAIN := 8.0
 
 
 func _turn_and_tilt(dt: float, before: Vector3) -> void:
 	var resting := height_above < 0.1 and speed() < 1.0
-	# Face the stick (the way it is about to fly); let go, hold the heading.
-	var face := Vector2(input_dir.x, input_dir.z)
+	var face := Vector2(_world_input.x, _world_input.z)
 	if face.length() > 0.05 and not resting:
-		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), 1.0 - exp(-TURN_RATE * dt))
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), 1.0 - exp(-COURSE_GAIN * dt))
 	# Bank into the turn and dip the nose when speeding up, from the smoothed acceleration.
 	_acc = _acc.lerp((vel - before) / maxf(dt, 0.001), 1.0 - exp(-6.0 * dt))
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
@@ -477,11 +559,18 @@ func _update_shadow(x: float, z: float) -> void:
 	_shadow_mat.albedo_color.a = lerpf(0.6, 0.36, h)
 
 
+## The boxes' beacon and strobe, from the pivot (the rich body's are in heli_body.gd).
+const BEACON_AT := Vector3(0, 2.26, 6.75)
+const STROBE_AT := Vector3(0, -0.82, 0.6)
+
+
 ## Beacon (red, on the fin), strobe (white, under the belly) and the searchlight:
 ## a pool on whatever is below, a little ahead, and a faint beam down to it.
 func _make_lights() -> void:
-	_beacon = _glow_box(Vector3(0.22, 0.16, 0.22), Vector3(0, 2.26, 6.75), Color("#ff2a1c"))
-	_strobe = _glow_box(Vector3(0.2, 0.08, 0.2), Vector3(0, -0.82, 0.6), Color("#f4f6ff"))
+	_beacon = _glow_box(Vector3(0.22, 0.16, 0.22), BEACON_AT, Color("#ff2a1c"))
+	_beacon_box = _body.get_child(-1)
+	_strobe = _glow_box(Vector3(0.2, 0.08, 0.2), STROBE_AT, Color("#f4f6ff"))
+	_strobe_box = _body.get_child(-1)
 	var glow := load("res://scripts/models.gd").glow_material() as ShaderMaterial
 	_search = MeshInstance3D.new()
 	var st := SurfaceTool.new()
@@ -540,6 +629,11 @@ func _update_lights(dt: float, x: float, z: float) -> void:
 	var night := lights > 0.001
 	_search.visible = night and searchlight
 	_search_beam.visible = night and searchlight
+	if rich and _glow != lights:
+		_glow = lights
+		HeliBody.material().emission_energy_multiplier = lights
+		# The sweep is unshaded: dimmed with the day, or its pale rim would shine at night.
+		_blur.albedo_color = Color.WHITE.lerp(Color(0.35, 0.36, 0.45, 0.7), lights)
 	for m: StandardMaterial3D in _nav:
 		m.emission_energy_multiplier = 4.0 if night else 0.0
 	if not night:
@@ -592,12 +686,52 @@ func _make_shadow() -> MeshInstance3D:
 	return mi
 
 
+## The rich body's four pieces (heli_body.gd): hull, blades, their sweep and the tail fan.
+func _make_rich_body() -> Node3D:
+	var root := Node3D.new()
+	var o := Vector3(0.0, -HeliBody.PIVOT, 0.0)
+	var meshes := HeliBody.meshes()
+	_part(root, meshes[0], HeliBody.material())
+	_rotor = _part(root, meshes[1], HeliBody.material())
+	_rotor.position = o + HeliBody.ROTOR_AT
+	_tail_rotor = _part(root, meshes[2], HeliBody.material())
+	_tail_rotor.position = o + HeliBody.FAN_AT
+	var blur := _blur_material()
+	_blur = blur
+	_glow = -1.0
+	blur.albedo_color = Color.WHITE
+	blur.vertex_color_use_as_albedo = true
+	blur.vertex_color_is_srgb = true
+	blur.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var disc := _part(root, HeliBody.disc_mesh(), blur)
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.position = o + HeliBody.ROTOR_AT + Vector3(0.0, 0.03, 0.0)
+	return root
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+## The see-through material of the blades' sweep.
+func _blur_material() -> StandardMaterial3D:
+	var blur := StandardMaterial3D.new()
+	blur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blur.albedo_color = Color(0.16, 0.17, 0.19, 0.16)
+	blur.render_priority = AFTER_POST
+	return blur
+
+
 func _make_body() -> Node3D:
 	# A red-and-white rescue helicopter from boxes, readable at pixel scale. No
 	# markings. The front is -Z; the pivot sits in the cabin so it tilts naturally.
 	var root := Node3D.new()
-	root.position.y = 1.6
-	var o := Vector3(0, -1.6, 0)
+	var o := Vector3(0, -HeliBody.PIVOT, 0)
 	var red := Color("#c8322b")
 	var white := Color("#f2efe8")
 	var glass := Color("#2f3f52")
@@ -641,12 +775,7 @@ func _make_body() -> Node3D:
 	cyl.height = 0.02
 	cyl.radial_segments = 24
 	cyl.rings = 1
-	var blur := StandardMaterial3D.new()
-	blur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	blur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	blur.albedo_color = Color(0.16, 0.17, 0.19, 0.16)
-	blur.render_priority = AFTER_POST
-	cyl.material = blur
+	cyl.material = _blur_material()
 	disc.mesh = cyl
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	disc.position = o + Vector3(0, 3.42, -0.2)

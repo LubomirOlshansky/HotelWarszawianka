@@ -29,7 +29,7 @@ const ROAD := Color("#4f535a")
 const LANDMARK := {"palace": Color("#d8c49c"), "tarasy": Color("#8fb4cb"), "rotunda": Color("#bcc2c6"),
 		"varso": Color("#5f7f9f"), "stadium": Color("#c9473b"), "centralna": Color("#a9adb0"),
 		"poniatowski": Color("#b9b09a"), "muzeum": Color("#c9bfa9"),
-		"mdm": Color("#cdbfa3")}
+		"mdm": Color("#cdbfa3"), "mdm_wyzwolenia": Color("#a8523e")}
 ## Past this many metres from the camera a proxy is dropped (beyond the farthest view).
 const RANGE_END := 2400.0
 
@@ -125,6 +125,7 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 			var ground_mix: Vector2 = map.ground_mix_at(mid)
 			if ground_mix.y > 0.5:
 				col = col.lerp(MapBuilder.COL["road"], ground_mix.y)
+			col = map.photo_ground_colour(Rect2(x, z, x1 - x, z1 - z), col)
 			var traced: bool = map.ground_detail_box.has_point(mid)
 			for pass_kind in ["plaza", "green", "water"]:
 				for a: Array in near:

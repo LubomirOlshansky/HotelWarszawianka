@@ -1,5 +1,5 @@
 {
-	"_about": "Which kebab stands give orders (F 2026-12-10, docs/design/discover-jobs.md): orders only where the city is well built. `closed`: a map kebab stand within CLOSED_R m of one of these [lat, lon] keeps its kiosk on the street (and its name, tag and couriers) but has no ring, no map mark and gives no orders; picked by how much of the road within 1.2 km passes modelled sites and how many sites and notebook places stand near it (the method: docs/design/discover-jobs.md). `new`: stands added where the city is well built and no stand was near, at a real address door ([lat, lon], `w` the kiosk's width, m). Reopen a stand by deleting its line once its area is modelled.",
+	"_about": "Which kebab stands give orders (F 2026-12-10, docs/design/discover-jobs.md): orders only where the city is well built. `closed`: a map kebab stand within CLOSED_R m of one of these [lat, lon] keeps its shop front (and its name, tag and couriers) but has no ring, no map mark and gives no orders; picked by how much of the road within 1.2 km passes modelled sites and how many sites and notebook places stand near it (the method: docs/design/discover-jobs.md). `new`: stands added where the city is well built and no stand was near, at a real address door ([lat, lon], `w` the kiosk's width, m). `gone` (F 2026-12-22): a map stand in the open with no shop near; it is not drawn, not solid, closed, and only keeps its place in the list (records are saved by it). Every other stand is a front in its real house (game/data/chain_stores.json, chain `kebab`; names and looks: chain_cards/kebab.json) or a booth. Reopen a stand by deleting its line once its area is modelled.",
 	"closed": [
 		{"ll": [52.234409, 21.033308], "street": "Aleja 3 Maja"},
 		{"ll": [52.220433, 21.011994], "street": "Lwowska"},
@@ -24,6 +24,10 @@
 		{"ll": [52.252719, 21.03086], "street": "Aleja „Solidarności”"},
 		{"ll": [52.256054, 21.038697], "street": "Aleja „Solidarności”"},
 		{"ll": [52.257695, 21.035463], "street": "Inżynierska"}
+	],
+	"gone": [
+		{"ll": [52.237144, 21.0198], "street": "Świętokrzyska by the Kopernika roundabout"},
+		{"ll": [52.236928, 21.0468], "street": "the slope under Aleja Księcia Józefa Poniatowskiego"}
 	],
 	"new": [
 		{"id": "senatorska", "street": "Senatorska 12", "ll": [52.24509, 21.011037], "w": 5.5},

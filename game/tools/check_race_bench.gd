@@ -36,17 +36,21 @@ extends SceneTree
 ##   --merge=A,B,..  run no race: judge the races of these --part files together, as one run
 ## With Godot's own --verbose (before the --) every car driven through is printed where it happens.
 ## --real-car runs the graph-only Car harness at --fixed-fps 60. See tools/race_bench.sh for
-## cohort, catch and run-count filters, --jobs=N and --guard.
+## cohort, catch and run-count filters, --jobs=N, --guard and --collide=PRESET.
 ## Prints "check_race_bench: OK (...)" or the problems (exit 1).
 
 const RealCarBench := preload("res://tools/real_car_bench.gd")
+const Settings := preload("res://scripts/settings.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
+const Models := preload("res://scripts/models.gd")
 const BASELINE := "res://data/race_bench.json"
 const JANUSZ := "Janusz z Paszatem"
 const SEBA := "Seba z Pragi"
 ## The full matrix's other draws of the town's cars (a spec's `seed`), beside each race's own.
 const DRAWS := [3, 4]
 const REAL_ROW := "real-car result "
+const RaceSession := preload("res://scripts/race_session.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 var _bench: RaceBench
 var _results: Array = []
@@ -121,6 +125,8 @@ func _run() -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	if merge.is_empty():
+		if only == "" and part < 0:
+			_sporting_replay()
 		for s: Dictionary in specs:
 			s["trace"] = "--trace" in args
 			if not _race(s):
@@ -214,14 +220,31 @@ func _run() -> void:
 	else:
 		for p in _problems:
 			print("  PROBLEM " + p)
-		print("check_race_bench: %d problems" % _problems.size())
+		print("check_race_bench: %d problems, the first: %s" % [_problems.size(), _problems[0]])
 		quit(1)
+
+
+func _sporting_replay() -> void:
+	var spec := _spec("Janusz z Paszatem", "ladder", "tamka", "clear", "none")
+	var reference := _bench.race(spec)
+	if not reference.get("finished", false):
+		_problems.append("Janusz's reference sporting replay did not finish")
+	spec["sporting_body"] = true
+	var before := Models.rich_road
+	for rich: bool in [false, true]:
+		Models.rich_road = rich
+		var replay := _bench.race(spec)
+		for key: String in ["finished", "time", "top_kmh", "edges", "edge_s", "winner"]:
+			if not reference.has(key) or not replay.has(key) or reference[key] != replay[key]:
+				_problems.append("Janusz sporting replay differs at %s (%s detail)" % [key, "rich" if rich else "lean"])
+	Models.rich_road = before
+	print("racebench: Janusz replay compared with lean and rich sporting bodies")
 
 
 ## The races to run. Quick: the prototype race from Tamka (where F raced) with Janusz z Paszatem: a
 ## ladder race on clear roads against every test player, in heavy traffic, with the street
 ## blocked and with a crash; the guided first race; the three forced routes from Leszczyńska;
-## one race twice. Full: both starts and both tunings under everything, all six rivals, and the
+## one race twice; Janusz alone in three more draws of the traffic. Full: both starts and both tunings under everything, all six rivals, and the
 ## guided first race to the Palace from Marszałkowska (RaceBench.PALACE: the finish's circle).
 func _matrix(full: bool) -> Array:
 	var out: Array = []
@@ -260,6 +283,13 @@ func _matrix(full: bool) -> Array:
 		for tuning: String in ["ladder", "first"]:
 			out.append(_spec(JANUSZ, tuning, "leszczynska", "clear", RaceBench.PRO))
 	if not full:
+		# Janusz alone in other draws of the town's cars: what one race in traffic with a player is
+		# held against (RaceBench.INDEPENDENCE_ONE).
+		for draw: int in [1, 2, 3]:
+			var s := _spec(JANUSZ, "ladder", "tamka", "heavy", "none")
+			s["seed"] = draw
+			s["reference"] = true
+			out.append(s)
 		out.append_array(_pack_matrix(false))
 		out.append_array(_chase_matrix(false))
 		out.append_array(_crazy_matrix(false))
@@ -375,9 +405,13 @@ func _matrix(full: bool) -> Array:
 
 ## Seed indices are shared across catch modes and builds.
 func _real_matrix(args: PackedStringArray) -> Array[Dictionary]:
+	var traffic := _option(args, "traffic", Settings.TRAFFIC_KEYS[Settings.DEFAULT_TRAFFIC])
+	var level := Settings.TRAFFIC_KEYS.find("busy" if traffic == "heavy" else traffic)
+	if level < 0:
+		return []
 	if "--guard" in args:
-		return [_real_spec("guided", "pro", "on", 1), _real_spec("guided", "pro", "on", 2),
-				_real_spec("guided", "pro", "off", 1), _real_spec("mike", "novice", "on", 0)]
+		return [_real_spec("guided", "pro", "on", 1, level), _real_spec("guided", "pro", "on", 2, level),
+				_real_spec("guided", "pro", "off", 1, level), _real_spec("mike", "novice", "on", 0, level)]
 	var only := _option(args, "only", "")
 	var cohort := _option(args, "cohort", "")
 	var catch := _option(args, "catch", "")
@@ -391,16 +425,17 @@ func _real_matrix(args: PackedStringArray) -> Array[Dictionary]:
 		for c: String in RealCarBench.COHORTS if cohort == "" else [cohort]:
 			for mode: String in ["on", "off"] if catch == "" else [catch]:
 				for draw in int(count):
-					var spec := _real_spec(scenario, c, mode, draw, "--stock" in args)
+					var spec := _real_spec(scenario, c, mode, draw, level, "--stock" in args)
 					if only == "" or String(spec["id"]).contains(only):
 						specs.append(spec)
 	return specs
 
 
-static func _real_spec(scenario: String, cohort: String, catch: String, draw: int, stock := false) -> Dictionary:
+static func _real_spec(scenario: String, cohort: String, catch: String, draw: int, traffic_level: int, stock := false) -> Dictionary:
 	var build := "stock" if stock else "class"
 	return {"id": "%s/%s/%s/%s/%d" % [scenario, cohort, catch, build, draw],
-			"scenario": scenario, "cohort": cohort, "catch": catch, "build": build, "seed": draw}
+			"scenario": scenario, "cohort": cohort, "catch": catch, "build": build, "seed": draw,
+			"traffic_level": traffic_level}
 
 
 static func _option(args: PackedStringArray, key: String, fallback: String) -> String:
@@ -439,8 +474,9 @@ static func _real_worker(specs: Array[Dictionary], first: int, stride: int, trac
 		rows.append(row)
 		print("real-car %s · player %s s · rival %s s · boost %.3f · %s" % [
 				row["id"], row.get("player_s"), row.get("rival_s"), float(row.get("max_boost", 0.0)),
-				row.get("error", "finite %s, jumps %d, unsticks %d" % [
-					row.get("finite", false), row.get("player_jumps", -1), row.get("unsticks", -1)])])
+				row.get("error", "rivals %d finished, %d DNF · longest stall %.2f s · %d recovery episodes · finite %s, jumps %d, unsticks %d" % [
+					row.get("rival_finishes", 0), row.get("rival_dnfs", 0), row.get("longest_rival_stall_s", 0.0),
+					row.get("recovery_episodes", 0), row.get("finite", false), row.get("player_jumps", -1), row.get("unsticks", -1)])])
 	return rows
 
 
@@ -486,9 +522,13 @@ func _run_real_draw(draw: String, trace: bool) -> void:
 func _run_real(args: PackedStringArray) -> void:
 	var guard := "--guard" in args
 	var specs := _real_matrix(args)
+	var preset := RealCarBench.Car.CollideRules.parse(_option(args, "collide", String(RealCarBench.COLLISION_PRESET)))
+	if preset != RealCarBench.COLLISION_PRESET:
+		for spec: Dictionary in specs:
+			spec["collide"] = String(preset)
 	var jobs := _option(args, "jobs", "1")
 	if specs.is_empty() or not jobs.is_valid_int() or int(jobs) < 1:
-		print("check_race_bench: FAIL invalid real-car filters, run count or worker count")
+		print("check_race_bench: FAIL invalid real-car filters, traffic level, run count or worker count")
 		quit(2)
 		return
 	if "--list" in args:
@@ -505,7 +545,7 @@ func _run_real(args: PackedStringArray) -> void:
 		if row.has("error"):
 			_problems.append("%s · %s" % [row["id"], row["error"]])
 	if guard and _problems.is_empty():
-		_guard_real(rows)
+		_guard_real(rows, preset)
 		# Reverse two different draws and dispatch them on two workers. Compare by draw, including
 		# the nonzero seed that previously changed with its position in the batch.
 		var replay := _real_draws([specs[1], specs[0]], 2, trace)
@@ -516,16 +556,17 @@ func _run_real(args: PackedStringArray) -> void:
 				if replay[k] != original:
 					_problems.append("%s · replay differs with reversed draws and two workers" % original["id"])
 	var summary := _real_summary(rows)
+	var traffic_name: String = Settings.TRAFFIC_NAMES[int(specs[0]["traffic_level"])]
 	if json_path != "":
-		_write_json(json_path, {"map": "graph-only", "traffic": "Low", "physics_hz": 60,
-				"collision_preset": String(RealCarBench.COLLISION_PRESET),
+		_write_json(json_path, {"map": "graph-only", "traffic": traffic_name, "physics_hz": 60,
+				"collision_preset": String(preset),
 				"races": rows, "summary": summary})
 	if md_path != "":
 		var file := FileAccess.open(md_path, FileAccess.WRITE)
 		if file == null:
 			_problems.append("cannot write %s" % md_path)
 		else:
-			file.store_string(_real_markdown(summary))
+			file.store_string(_real_markdown(summary, rows, traffic_name))
 	for problem: String in _problems:
 		print("check_race_bench: FAIL %s" % problem)
 	var result := "OK" if _problems.is_empty() else "FAIL"
@@ -535,20 +576,67 @@ func _run_real(args: PackedStringArray) -> void:
 
 
 ## The guard gates physical validity and the requested bench settings.
-func _guard_real(rows: Array[Dictionary]) -> void:
+func _guard_real(rows: Array[Dictionary], preset: StringName) -> void:
 	for r: Dictionary in rows:
 		if r["player_dnf"] or r["rival_dnfs"] != 0 or not r["finite"] or r["player_jumps"] != 0 or r["rival_jumps"] != 0 or r["unsticks"] != 0:
 			_problems.append("%s · expected two finite finishes without a jump or unstick" % r["id"])
 		elif float(r["player_s"]) <= 0.0 or float(r["rival_s"]) <= 0.0:
 			_problems.append("%s · nonpositive crossing time" % r["id"])
-		if r["player_collision_preset"] != "mid" or r["traffic_collision_preset"] != "mid":
-			_problems.append("%s · player and traffic must both use Mid" % r["id"])
+		if r["player_collision_preset"] != preset or r["traffic_collision_preset"] != preset:
+			_problems.append("%s · player and traffic must both use %s" % [r["id"], preset])
 		var boost := float(r["max_boost"])
 		var cap := float(r["opponents"][0]["catch_cap"])
 		if (r["catch"] == "off" and (boost != 1.0 or cap != 1.0)) or (r["catch"] == "on" and (boost > 1.6 or cap > 1.6)):
 			_problems.append("%s · unexpected boost %.6f" % [r["id"], boost])
+		var trace: Dictionary = r.get("trace", {})
+		if trace.get("sample_hz") != 5 or trace.get("rivals", []).size() != r["opponents"].size():
+			_problems.append("%s · expected a 5 Hz trace for each rival" % r["id"])
 	if rows[3]["phone_s"] == null:
 		_problems.append("Mike's phone event did not fire")
+	if preset == RealCarBench.Car.CollideRules.MID2:
+		# Medium's guided finishes in physics ticks, in the order of the three guard draws.
+		var medium_ticks: Array[int] = [2454, 3533, 2454]
+		for k in medium_ticks.size():
+			var player: Variant = rows[k]["player_s"]
+			if player != null and roundi(float(player) * 60.0) > medium_ticks[k] + 60:
+				_problems.append("%s · Mid2 finished more than 1 s behind Medium" % rows[k]["id"])
+	_guard_final_finish()
+
+
+func _guard_final_finish() -> void:
+	var bench := RaceBench.new()
+	if not bench.open(root):
+		_problems.append("cannot open the final finish fixture · %s" % bench.error)
+		return
+	var real := RealCarBench.new(bench, self)
+	var course := real._build_course("final")
+	if course.is_empty():
+		_problems.append("cannot build the final finish fixture")
+		bench.close()
+		return
+	var goal: Vector3 = course["goal"]
+	var checkpoints := PackedFloat64Array([1.0, 2.0, 3.0])
+	# Cross on and between rank ticks, with Seba a frame before, alongside, or after.
+	for frame: int in [240, 241]:
+		var t := (frame + 1) * RealCarBench.DT
+		for rival_offset: int in [-1, 0, 1]:
+			var session := RaceSession.new()
+			session.legs = course["legs"]
+			session.home_circle = false
+			var rival := RaceSession.Racer.new()
+			rival.d = Traffic.Driver.new()
+			rival.started = true
+			rival.leg = session.legs.size() - 1
+			session.racers.append(rival)
+			if rival_offset < 0:
+				rival.d.arrived = true
+				real._advance_finishes(session, course, goal, checkpoints, t - RealCarBench.DT, false)
+			rival.d.arrived = rival_offset <= 0
+			var place := real._advance_finishes(session, course, goal, checkpoints, t, true)
+			if place != (2 if rival_offset < 0 else 1) or rival.home != (rival_offset <= 0):
+				_problems.append("final finish · wrong place or finish frame (frame %d, Seba offset %d, player place %d)" %
+						[frame, rival_offset, place])
+	bench.close()
 
 
 ## Aggregates include every draw in the win and DNF counts. Gaps use paired finishes only.
@@ -615,9 +703,9 @@ static func _number(value: Variant) -> String:
 	return "—" if value == null else "%.1f" % float(value)
 
 
-static func _real_markdown(summary: Array[Dictionary]) -> String:
+static func _real_markdown(summary: Array[Dictionary], rows: Array[Dictionary], traffic_name: String) -> String:
 	var lines := PackedStringArray([
-		"Graph-only real-car races at 60 Hz in Low traffic with Mid collisions for both player and traffic. Gap is rival minus player in seconds. For the meet, rival time is the first opponent across. Times, gap and place are medians. Reversals, visibility and stalls are means.",
+		"Graph-only real-car races at 60 Hz in %s traffic with Mid collisions for both player and traffic. Gap is rival minus player in seconds. For the meet, rival time is the first opponent across. Times, gap and place are medians. Reversals, visibility and player stalls are means." % traffic_name,
 		"", "| Scenario / cohort / catch / build | Wins / N | Player s | Rival s | Gap s | IQR s | Player / rival DNFs | Close | Place | Lead reversals | Visible s | Stall s |",
 		"|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
 	for r: Dictionary in summary:
@@ -625,6 +713,32 @@ static func _real_markdown(summary: Array[Dictionary]) -> String:
 				r["id"], r["wins"], r["runs"], _number(r["player_median_s"]), _number(r["rival_median_s"]),
 				_number(r["gap_median_s"]), _number(r["gap_iqr_s"]), r["player_dnfs"], r["rival_dnfs"], r["close"],
 				_number(r["place_median"]), _number(r["lead_mean"]), _number(r["visible_mean_s"]), _number(r["stall_mean_s"])])
+	lines.append_array(["", "A rival stall counts consecutive racing frames below 0.5 m/s in either direction.",
+			"", "| Race | Rival finishes | Rival DNFs | Longest rival stall (s) | Recovery episodes |",
+			"|---|---:|---:|---:|---:|"])
+	for r: Dictionary in rows:
+		if not r.has("error"):
+			lines.append("| %s | %d | %d | %.2f | %d |" % [r["id"], r["rival_finishes"], r["rival_dnfs"],
+					r["longest_rival_stall_s"], r["recovery_episodes"]])
+	lines.append_array(["", "## Rival traces", "",
+		"Stalls require one second below 1 m/s with less than 0.2 m of travel per sample. Tram, walker/cut and signal waits are counted separately. Reasons show episodes / seconds. Bypasses show visible / unseen firings.",
+		"", "| Draw | Rival | Sampled s | Stalls / stuck s | Waits / wait s | Reasons | Cross ignore | Squeeze | Shoulder | U-turn exits | Route replacements | Lead changes |",
+		"|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|"])
+	for row: Dictionary in rows:
+		for rival: Dictionary in row.get("trace", {}).get("rivals", []):
+			var reasons := PackedStringArray()
+			for reason: String in rival["reasons"]:
+				var count: Dictionary = rival["reasons"][reason]
+				if count["seconds"] > 0.0:
+					reasons.append("%s %d / %.1f" % [reason.replace("_", " "), count["episodes"], count["seconds"]])
+			var cells := PackedStringArray([row["id"], rival["name"], _number(rival["sampled_s"]),
+				"%d / %.1f" % [rival["stall_episodes"], rival["stuck_s"]], "%d / %.1f" % [rival["wait_episodes"], rival["wait_s"]],
+				", ".join(reasons) if not reasons.is_empty() else "—"])
+			for kind: String in ["cross_ignore", "squeeze", "shoulder"]:
+				var count: Dictionary = rival["bypasses"][kind]
+				cells.append("%d / %d" % [count["visible"], count["unseen"]])
+			cells.append_array(["%d" % rival["uturn_exits"], "%d" % rival["route_replacements"], "%d" % rival["lead_changes"]])
+			lines.append("| " + " | ".join(cells) + " |")
 	return "\n".join(lines) + "\n"
 
 

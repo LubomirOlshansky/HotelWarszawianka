@@ -29,9 +29,11 @@ class OrderHud extends Fakes.Hud:
 	var quest_focus := false
 
 	var arrow := false
+	var arrow_metres := -1
 
-	func set_target(_at: Vector2, _label: String, _colour: Color, show_arrow: bool) -> void:
+	func set_target(_at: Vector2, _label: String, _colour: Color, show_arrow: bool, metres := -1) -> void:
 		arrow = show_arrow
+		arrow_metres = metres
 
 
 class OrderCar extends CharacterBody3D:
@@ -125,7 +127,8 @@ func _order_arrival() -> void:
 	main.heli.position = Vector3(20, 5, 0)
 	main.flying = true
 	main._show_target()
-	_expect("pickup arrow and line in flight", hud.arrow and hud.hint_en == Jobs.PhoneRules.words("pickup_air")[1] and hud.distance == "20 m")
+	_expect("pickup arrow and line agree in flight", hud.arrow and hud.arrow_metres == 20
+			and hud.hint_en == Jobs.PhoneRules.words("pickup_air")[1] and hud.distance == "20 m")
 	main.quest_pin = Lines.entry("other", "garage", Lines.Line.CAR, "M", "M", Vector2.ONE, Color.RED)
 	_expect("replacement clears pickup only", hud.status_title == "" and not main.activities.abort())
 	main.quest_pin = order
@@ -238,7 +241,7 @@ func _taken_pin(e: Array) -> void:
 	_expect("main.gd tests the pin's reach with `flying`", src.contains("Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)"))
 	# 2026-12-11 review: the hold moved from `_free_block` into the director's automatic-offer gate,
 	# so rivals and ŁUBER see it too (check_rivals.gd and check_ride_play.gd play it).
-	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup)"))
+	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup,"))
 	_expect("main.gd `quest_on` counts an order as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"))
 
 

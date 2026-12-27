@@ -2,11 +2,12 @@
 # The site turntable: every side of ONE landmark on one PNG sheet in about a minute, so a builder
 # and F can check a model from all round instead of taking ten single shots.
 #
-#   tools/turntable.sh KEY [--looks=lit,flat,sil,night] [--out=DIR] [--tile=480x360] [-- game flags]
+#   tools/turntable.sh KEY|--furniture=KIND [--looks=lit,flat,sil,night] [--out=DIR] [--tile=480x360] [-- game flags]
 #
 # KEY is a landmark site key (game/scripts/landmarks.gd; `rotunda`, `palace`, `dom_partii`).
 # A kept skin (SKINS in landmarks/fronts.gd, LoD2's mass recoloured) shows its LoD2 building(s)
 # alone in the skin (`pko_marszalkowska`).
+# KIND is a street furniture catalogue ID, such as lamp.led.single.
 # game/tools/site_cams.gd builds the site alone (milliseconds) and works out the cameras from its
 # bounding box: 8 yaws at pitch -25 (lo_000 ... lo_315), 8 at pitch -50 (hi_*) and `top`. Then one
 # game run per look, in parallel (--solo=KEY --solo-look=lit|flat|sil, --cams, one shot each; the
@@ -14,7 +15,7 @@
 # look, the low ring and the top: the spec's "Night and hours" from every side, night build plan
 # Part A3), and game/tools/shot_sheet.gd pastes them:
 #   row 1 lit lo, row 2 lit hi, row 3 flat lo, row 4 sil lo, row 5 night lo, row 6 the tops (lit,
-#   flat, sil, night);
+#   flat, sil, night), plus the night underside for furniture;
 #   columns left to right: yaw 0, 45, ... 315 (0 = the view from the south, the camera's default).
 # Output in DIR (default shots/turntable_KEY/): the single PNGs (KEY_<look>_<cam>.png) and
 # KEY_turntable.png; the last line printed is the sheet's path and the legend.
@@ -35,6 +36,7 @@ GODOT=${GODOT:-godot}
 FRAME=30
 
 key=""
+furniture=""
 looks=(lit flat sil night)
 jobs_max=${TURNTABLE_JOBS:-3}
 out=""
@@ -42,6 +44,7 @@ tile=480x360
 extra=()
 while (( $# )); do
 	case $1 in
+		--furniture=*) furniture=${1#--furniture=} ;;
 		--looks=*) looks=(${(s:,:)${1#--looks=}}) ;;
 		--out=*) out=${1#--out=} ;;
 		--tile=*) tile=${1#--tile=} ;;
@@ -52,8 +55,16 @@ while (( $# )); do
 	esac
 	shift
 done
-[[ -n $key ]] || { print -r -- "usage: tools/turntable.sh KEY [--looks=lit,flat,sil] [--out=DIR] [--tile=480x360]"; exit 2; }
-[[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "KEY '$key' is not a site key"; exit 2; }
+if [[ -n $furniture ]]; then
+	[[ -z $key && $furniture =~ '^[a-z0-9_]+(\.[a-z0-9_]+)+$' ]] || { print -r -- "use one furniture catalogue ID"; exit 2; }
+	key=$furniture
+	measure=("--furniture=$furniture")
+	subject=("--furniture=$furniture")
+else
+	[[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "usage: tools/turntable.sh KEY|--furniture=KIND [--looks=lit,flat,sil,night] [--out=DIR] [--tile=480x360]"; exit 2; }
+	measure=("--site=$key")
+	subject=("--solo=$key")
+fi
 [[ $tile == <->x<-> ]] || { print -r -- "--tile must look like 480x360"; exit 2; }
 for l in $looks; do
 	[[ $l == (lit|flat|sil|night) ]] || { print -r -- "unknown look '$l' (lit, flat, sil, night)"; exit 2; }
@@ -78,7 +89,7 @@ guard() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV or die "cannot 
 t0=$EPOCHREALTIME
 # 1. the cameras
 guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd --quit-after 3600 \
-	-- --nosave --site=$key --tile=$tile $extra > $out/site_cams.log 2>&1
+	-- --nosave "${measure[@]}" --tile=$tile $extra > $out/site_cams.log 2>&1
 cams_all=$(sed -n 's/^cams: //p' $out/site_cams.log)
 lift=$(sed -n 's/^lift: //p' $out/site_cams.log)
 if [[ -z $cams_all || -z $lift ]]; then
@@ -90,7 +101,13 @@ grep -m1 '^site_cams:' $out/site_cams.log
 # 2. one game run per look, in parallel
 look_cams() {
 	local -a c=(${(s:+:)cams_all})
-	[[ $1 != lit ]] && c=(${(M)c:#(lo_|top)*})
+	if [[ $1 == night && -n $furniture ]]; then
+		c=(${(M)c:#(lo_|top|under)*})
+	elif [[ $1 != lit ]]; then
+		c=(${(M)c:#(lo_|top)*})
+	elif [[ -n $furniture ]]; then
+		c=(${c:#under:*})
+	fi
 	print -r -- ${(j:+:)c}
 }
 run_look() {
@@ -100,7 +117,7 @@ run_look() {
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution $tile --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
 		-- --nosave --nohud --no-traffic --quality=low --time=$tod --shots=$FRAME --out=$tmp \
-		--solo=$key --solo-look=$solo --lift=$lift "--cams=$(look_cams $look)" $extra ) > $tmp/log.txt 2>&1
+		"${subject[@]}" --solo-look=$solo --lift=$lift "--cams=$(look_cams $look)" $extra ) > $tmp/log.txt 2>&1
 }
 running=0
 for look in $looks; do
@@ -139,6 +156,12 @@ for look in $looks; do
 	[[ -f $src ]] && mv $src $dst
 	files+=($dst)
 done
+if [[ -n $furniture ]] && (( ${looks[(I)night]} )); then
+	src=$out/.tmp_night/under_$(printf '%04d' $FRAME).png
+	dst=$out/${key}_night_under.png
+	[[ -f $src ]] && mv $src $dst
+	files+=($dst)
+fi
 for look in $looks; do
 	got=($out/${key}_${look}_*.png(N))
 	if (( ! $#got )); then
@@ -149,7 +172,7 @@ for look in $looks; do
 done
 sheet=$out/${key}_turntable.png
 guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd --quit-after 3600 \
-	-- --out=$sheet --cols=8 $files > $out/shot_sheet.log 2>&1
+	-- --nosave --out=$sheet --cols=8 $files > $out/shot_sheet.log 2>&1
 grep -E '^shot_sheet: (missing|none)' $out/shot_sheet.log
 dark=0
 for f in $files; do [[ -f $f ]] || dark=$(( dark + 1 )); done

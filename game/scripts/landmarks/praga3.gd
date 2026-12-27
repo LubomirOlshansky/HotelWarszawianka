@@ -1424,10 +1424,6 @@ const N16_RIDGE_STACKS := {
 const N16_AMBER := Color("#b67e41")
 const N16_CREAM := Color("#ddc498")
 
-# One bay of the parking hall, set behind the guardhouse where the yard tracks fan out.
-# The ridged end is the part seen from the access street.
-const N16_DEPOT_GABLE := [2014.0, -2425.0, 2025.0, -2430.3, 2048.0, -2382.6, 2037.0, -2377.3]
-
 
 ## Bent OSM footprints and LoD2 runs can have their centre in an open court.
 ## The small cuts suppress those runs without claiming the rest of the court.
@@ -1452,8 +1448,6 @@ func _find_n16_streets() -> void:
 			continue
 		for centre: Vector2 in N16_COURT_CUTS.get(key, []):
 			outlines.append(_square(centre, 0.32))
-		if key == "kaweczynska_depot_front":
-			outlines.append(_pts(N16_DEPOT_GABLE))
 		_add_site(key, outlines)
 		sites[-1]["quiet"] = true
 
@@ -1488,8 +1482,6 @@ func _build_n16_street(site: Dictionary) -> void:
 				var deck := kit_ccw(_pts(step[3]))
 				_n16_dress_range(deck, step[1], plot[3], fronts, j + maxi(1, ranges.size()), step[0])
 				_prism(deck, _g + float(step[0]), _g + float(step[1]), plot[3], step[2])
-	if key == "kaweczynska_depot_front":
-		_n16_depot_hall(_pts(N16_DEPOT_GABLE))
 
 
 ## The slight party-wall clearance keeps adjoining ranges from sharing a face.
@@ -1792,26 +1784,6 @@ func _n16_street_level(u: float, bay: int, bay_width: float, height: float, trea
 			kit_casement(u, sill, pane_h, sash_hw, frame, glass, Bars.TEE, true)
 
 
-func _n16_depot_hall(outline: PackedVector2Array) -> void:
-	var ring := kit_ccw(outline)
-	var wall := Color("#93634d")
-	var roof := Color("#65666d")
-	_g = _ground_under(ring)
-	var eave := _g + 7.7
-	_prism(ring, _g - 0.85, eave, wall, Color.TRANSPARENT)
-	var a := ring[0]
-	var b := ring[3]
-	var across := (b - a).normalized()
-	var along := Vector2(-across.y, across.x)
-	_n16_gable(ring, along, across, eave, 3.2, wall, roof)
-	var width := kit_front_out(a, b, _out(ring, b, a))
-	kit_night("industrial", 10.9)
-	kit_shade(0.3, width - 0.3, eave - 0.08, 0.26, wall)
-	for u: float in kit_rhythm(1.0, width - 1.0, [1, 1, -0.65, 1, 1, 1, 1, 1]):
-		kit_gateway(u, _g + 0.08, 4.3, 1.72, wall.darkened(0.23), false)
-		kit_casement(u, _g + 5.35, 1.34, 1.42, Color("#4f534f"), PAL_GLASS_DARK, Bars.THIRDS, false)
-
-
 # --- Jagiellońska and the west end of Białostocka (N17) --------------------------
 
 const JAGIELLONSKA_OUTLINES := {
@@ -1824,6 +1796,7 @@ const JAGIELLONSKA_OUTLINES := {
 	"jagiellonska_plebania": [Vector2(554.3, -2285.1)],
 	"jagiellonska_praga_i": [Vector2(508.1, -2321.7), Vector2(461.9, -2394.0),
 		Vector2(502.7, -2387.2), Vector2(473.1, -2432.4), Vector2(407.6, -2479.5)],
+	"cyryla_metodego_4": [Vector2(595.1, -2320.6)],
 	"bialostocka_west": [Vector2(920.7, -2183.8), Vector2(944.1, -2192.8),
 		Vector2(946.9, -2177.2), Vector2(961.4, -2210.5)],
 	"bialostocka_school": [Vector2(1046.8, -2213.0), Vector2(1008.9, -2212.5),
@@ -1902,7 +1875,7 @@ func _jagiellonska_street(width: float, height: float, wall: Color, accent: Colo
 	var public := lyceum or style == JagiellonskaFront.PUBLIC
 	var estate := style == JagiellonskaFront.ESTATE
 	var dressed := style == JagiellonskaFront.DRESSED
-	var base_colour := wall.lerp(accent, 0.55)
+	var base_colour := wall.lerp(accent, float(detail.get("base_tone", 0.55)))
 	if lyceum:
 		base_colour = Color("#aaa297")
 		_kquad(0.13, width - 0.13, _g - 0.12, _g + 1.17, 0.026, base_colour)
@@ -2021,6 +1994,8 @@ func _build_jagiellonska(site: Dictionary) -> void:
 			_jagiellonska_plebania(outlines[0])
 		"jagiellonska_praga_i":
 			_jagiellonska_praga_i(outlines)
+		"cyryla_metodego_4":
+			_cyryla_metodego_4(outlines[0])
 		"bialostocka_west":
 			_jagiellonska_bialostocka(outlines)
 		"bialostocka_school":
@@ -2200,36 +2175,82 @@ func _jagiellonska_plebania(outline: PackedVector2Array) -> void:
 	var origin := Vector2(526.0, -2305.0)
 	kit_front(origin, origin + JAGIELLONSKA_AXIS)
 	_g = _ground_under(outline)
-	var sand := Color("#d3be98")
-	var ochre := Color("#a78352")
-	var tile := Color("#a35a52")
-	var stone := Color("#aa7b55")
+	var sand := Color("#e3d3a4")
+	var ochre := Color("#a98650")
+	var tile := Color("#a9504a")
+	var stone := Color("#b7833f")
 	var front := _jagiellonska_range([[16.35, 11.04], [46.32, 11.15], [46.46, 0.28], [16.53, 0.37]],
 		8.5, 4.7, sand, ochre, 0.95)
 	_jagiellonska_facades(front, 8.5, sand, stone, JagiellonskaFront.DRESSED, {
-		0: [[1.1, 1, 1, 1.25, 1, 1, 1.1], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true}],
-		1: [[1.12, 1, 1.10], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true}],
-		3: [[1, 1.13, 1], 1, 3.9, {"tall": 2.45, "hood": true}],
+		0: [[1.1, 1, 1, 1.25, 1, 1, 1.1], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true, "base_tone": 0.14}],
+		1: [[1.12, 1, 1.10], 1, 3.9, {"tall": 2.45, "base_tall": 2.12, "hood": true, "base_tone": 0.14}],
+		3: [[1, 1.13, 1], 1, 3.9, {"tall": 2.45, "hood": true, "base_tone": 0.14}],
 	}, [2])
 	var return_wall := _jagiellonska_range([[46.5, 0.26], [46.55, -14.9], [36.02, -14.75], [36.03, 0.27]],
 		8.5, 4.0, sand, ochre, 0.7)
 	_jagiellonska_facades(return_wall, 8.5, sand, stone, JagiellonskaFront.DRESSED, {
-		0: [[1, 1.2, 1, 1.2], 1, 3.9, {"lobby": 2, "closes": false, "tall": 2.35}],
+		0: [[1, 1.2, 1, 1.2], 1, 3.9, {"lobby": 2, "closes": false, "tall": 2.35, "base_tone": 0.14}],
 	}, [2])
 	var court := _jagiellonska_range([[16.55, 0.27], [16.8, -20.62], [26.63, -20.36], [26.55, 0.27]],
 		7.9, 3.9, sand.darkened(0.06), tile)
 	_jagiellonska_facades(court, 7.9, sand, stone, JagiellonskaFront.DRESSED, {
-		0: [[1, 1, 1.2, 1, 1], 1, 3.70, {"doors": [2]}],
+		0: [[1, 1, 1.2, 1, 1], 1, 3.70, {"doors": [2], "base_tone": 0.14}],
 	}, [1, 2])
 	var rear := _jagiellonska_range([[36.04, -14.85], [34.48, -36.82], [47.59, -36.62], [46.53, -14.88]],
 		8.4, 4.4, sand, tile)
 	_jagiellonska_facades(rear, 8.4, sand, stone, JagiellonskaFront.PLAIN, {
-		2: [[1, 1.1, 1], 1, 3.70],
+		2: [[1, 1.1, 1], 1, 3.70, {"base_tone": 0.14}],
 	}, [0, 1])
 	var bay := _lpoly([[33.66, 0.20], [36.0, 0.20], [36.0, -7.18], [33.82, -7.18],
 		[33.58, -4.26], [32.05, -3.7], [31.73, -2.2], [32.3, -0.86]])
 	_jagiellonska_deck(bay, 8.4, sand, ochre)
 	_pyramid(bay, _g + 8.42, _g + 11.4, ochre)
+	# The white chimney stacks along the ridges (3D Tiles view, 2026-12-22).
+	for at: Array in [[21.5, 4.2, 12.4], [27.5, 7.6, 12.2], [35.5, 4.0, 12.6], [41.5, 6.0, 12.6],
+			[41.3, -5.0, 12.0], [41.2, -11.0, 12.0], [21.7, -7.0, 11.4], [41.0, -26.0, 12.3]]:
+		_lbox(at[0], at[1], 0.62, 0.42, _g + 9.6, _g + at[2] + 0.9, Color("#e9e6dc"), M_STONE, Color("#8d7f78"))
+
+
+## Świętych Cyryla i Metodego 4 (3D Tiles view and Mapillary street photos, 2026-12-22): a plain
+## cream housing block of five floors, 70 m long, its windows in even rows, under a flat dark roof
+## with a row of small vents and stair houses. The end towards Jagiellońska shows over the parish house.
+func _cyryla_metodego_4(outline: PackedVector2Array) -> void:
+	var origin := Vector2(560.6, -2307.2)
+	var along := Vector2(0.8176, -0.5758)
+	kit_front(origin, origin + along)
+	_g = _ground_under(outline)
+	var height := 16.6
+	var cream := Color("#e4d6b0")
+	var roof := Color("#54575e")
+	var ring := _jagiellonska_deck(outline, height, cream, cream.lightened(0.15))
+	var fronts := {}
+	var yards: Array = []
+	for i in ring.size():
+		var side := ring[(i + 1) % ring.size()] - ring[i]
+		var length := side.length()
+		if length < 5.0:
+			continue
+		# The long wall on the street has the stairs and doors, and the end wall four windows a floor.
+		var out := _out(ring, ring[i], ring[(i + 1) % ring.size()])
+		if absf(side.normalized().dot(along)) > 0.9 and out.dot(Vector2(along.y, -along.x)) > 0.5 and length > 30.0:
+			fronts[i] = [[1, 1, -0.6, 1, 1, 1, 1, 1, -0.6, 1, 1, 1], 4, 3.2,
+					{"window": 0.66, "stairs": [0.21, 0.705], "doors": [2, 7]}]
+		elif absf(side.normalized().dot(along)) < 0.3:
+			fronts[i] = [[1, 1, 1, 1], 4, 3.2, {"window": 0.66}]
+		else:
+			yards.append(i)
+	_jagiellonska_facades(ring, height, cream, Color("#c9b88c"), JagiellonskaFront.PLAIN, fronts, yards,
+			Color("#5b4a3c"))
+	# The dark membrane inside the parapet's pale rim, then the stair houses and the vents.
+	for inner in Geometry2D.offset_polygon(ring, -0.45):
+		if inner.size() >= 3 and not Geometry2D.is_polygon_clockwise(inner) == Geometry2D.is_polygon_clockwise(ring):
+			inner.reverse()
+		_cap(inner, _g + height + 0.04, roof)
+	for u: float in [12.0, 34.0]:
+		_lbox(u, 7.0, 1.7, 1.2, _g + height - 0.05, _g + height + 1.9, cream.darkened(0.05), M_STONE, roof.lightened(0.1))
+	for i in 9:
+		var u := 5.0 + 5.2 * i
+		_lbox(u, 4.2 if i % 2 == 0 else 10.2, 0.45, 0.42, _g + height - 0.05, _g + height + 1.0 + 0.3 * (i % 3), Color("#b8b2a6"))
 
 
 func _jagiellonska_praga_i(outlines: Array) -> void:
@@ -3528,3 +3549,239 @@ func _targowa_81_bistro_sign(u: float) -> void:
 		var left := start + x * pixel
 		var top := _g + 3.13 - (row - PixelFont.BODY) * pixel
 		_kquad(left, left + pixel, top - pixel, top, 0.11, Color("#efd8b8")))
+
+
+# --- Jamnik, Kijowska 11 (docs/landmarks/specs/jamnik.md) ------------------------------------
+
+## Jamnik ("the dachshund"): the 1971-73 prefab slab facing Warszawa Wschodnia, 506 x 10.5 m in
+## one straight line, a grey ground floor and six storeys in ochre and grey panels, stacks of
+## loggias, a blue-grey flat roof and the dachshund mural on its west end. Read from the street
+## photos of every side and the 3D view (2026-12-14). JAM_A and JAM_B are the ends of the face on
+## Kijowska; JAM_IN is a point inside the mapped outline.
+const JAM_A := Vector2(1476.2, -2021.4)
+const JAM_B := Vector2(1932.9, -2238.7)
+const JAM_DEPTH := 10.5
+const JAM_IN := Vector2(1702.4, -2134.6)
+const JAM_BASE := 3.4                   # the ground floor and garage plinth
+const JAM_FLOORS := 6
+const JAM_FLOOR := 2.85
+const JAM_PARAPET := 0.35
+const JAM_HOUSES: Array[float] = [0.13, 0.37, 0.63, 0.88]   # the low roof houses, along the slab
+const JAM_OCHRE := Color("#d8c092")
+const JAM_CREAM := Color("#dfc795")
+const JAM_PEACH := Color("#e6c193")    # the courtyard face, warmer in its own shade
+const JAM_GREY := Color("#bdb9ae")
+const JAM_IVORY := Color("#e7e0ca")
+const JAM_WALK := Color("#e4e4e0")
+const JAM_PLINTH := Color("#a7a7a2")
+const JAM_FRAME := Color("#eeede8")
+const JAM_RECESS := Color("#6f634c")   # the shade inside a loggia, lit by its flat at night
+const JAM_RAIL := Color("#d3d1c9")
+const JAM_ROOF := Color("#5f7f9c")
+const JAM_VENT := Color("#4d535b")
+const JAM_NAVY := Color("#2f466b")
+const JAM_DOG := Color("#e8d2a8")
+const JAM_EAR := Color("#8a5a3a")
+
+
+func _find_jamnik() -> void:
+	var q := _outline_at(JAM_IN)
+	if q.size() < 3:
+		return
+	_add_site("jamnik", [_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER))])
+
+
+func _build_jamnik(_site: Dictionary) -> void:
+	var along := (JAM_B - JAM_A).normalized()
+	var north := Vector2(along.y, -along.x)
+	if north.y > 0.0:
+		north = -north
+	var d := JAM_A + north * JAM_DEPTH
+	var c := JAM_B + north * JAM_DEPTH
+	var ring := PackedVector2Array([JAM_A, JAM_B, c, d])
+	_g = _ground_under(ring)
+	var g := _g
+	var floor0 := g + JAM_BASE
+	var top := floor0 + JAM_FLOOR * JAM_FLOORS + JAM_PARAPET
+	_mode = M_STONE
+	for e: Array in [[JAM_A, JAM_B, -north, JAM_OCHRE], [c, d, north, JAM_PEACH], [JAM_B, c, along, JAM_CREAM], [d, JAM_A, -along, JAM_NAVY]]:
+		_wall(e[0], e[1], g - 0.4, floor0, e[2], JAM_PLINTH)
+		_wall(e[0], e[1], floor0, top, e[2], e[3])
+	var cap := ring.duplicate()
+	if Geometry2D.is_polygon_clockwise(cap):
+		cap.reverse()
+	_cap(cap, top - 0.15, JAM_ROOF)
+	_jamnik_street(kit_front_out(JAM_A, JAM_B, -north), floor0, top)
+	_jamnik_yard(kit_front_out(d, c, north), floor0, top)
+	_jamnik_mural(kit_front_out(d, JAM_A, -along), floor0, top)
+	_jamnik_roof(ring, top)
+	_mode = M_STONE
+	_collide(ring)
+
+
+## The face on Kijowska: a repeating unit of one loggia stack and two window bays (every fifth
+## unit a double loggia), grey panel patches that change side floor by floor, and shops below.
+func _jamnik_street(width: float, floor0: float, top: float) -> void:
+	var g := _g
+	var units := int(width / 9.3)
+	var unit := width / units
+	kit_flat(unit * 0.39)  # Profile: panel_estate
+	for k in units:
+		var u0 := unit * k
+		var double := k % 5 == 2
+		var loggias: Array[float] = [u0 + 1.05]
+		var bays: Array[float] = [u0 + unit * 0.42, u0 + unit * 0.80]
+		if double:
+			loggias.append(u0 + 3.2)
+			bays = [u0 + unit * 0.72]
+		# The grey panel column beside each loggia stack, full height.
+		var edge: float = loggias[-1] + 1.0
+		_kquad(edge, edge + 0.55, floor0, top - JAM_PARAPET, 0.03, JAM_GREY)
+		for f in JAM_FLOORS:
+			var y := floor0 + JAM_FLOOR * f
+			for u: float in loggias:
+				# A loggia in two layers, not `kit_loggia`'s five: the block has some 390 of them
+				# and its sector's weight is ratcheted (check_sector_weight.py).
+				_kquad(u - 0.95, u + 0.95, y + 0.12, y + 2.67, 0.03, JAM_RECESS, _lit_flat(u, y))
+				_kquad(u - 0.95, u + 0.95, y + 0.12, y + 1.12, 0.055, JAM_RAIL)
+			for i in bays.size():
+				var u := bays[i]
+				var side := -1.0 if (k + i + f) % 2 == 0 else 1.0
+				_kquad(u + side * 0.35 - 0.75, u + side * 0.35 + 0.75, y, y + 0.86, 0.03,
+						JAM_GREY if k % 2 == 0 else JAM_IVORY)
+				# One wide window in its white frame, lit by its flat.
+				_kquad(u - 1.19, u + 1.09, y + 0.88, y + 2.47, 0.055, JAM_FRAME)
+				_kquad(u - 1.1, u + 1.0, y + 0.95, y + 2.4, 0.08, PAL_GLASS_DARK, _lit_flat(u, y))
+	# The ground floor: shop glass in most units, a shade line under the first floor, the signs.
+	kit_flat(0.0)
+	for k in units:
+		if k % 6 == 4:
+			continue
+		kit_shop_band(unit * k + 0.6, unit * (k + 1) - 0.6, g + 0.5, g + 2.55, 2.8, PAL_GLASS_DARK)
+	# The pale railing along the walk at the foot: a top rail and a post every unit's third.
+	_kquad(0.0, width, g + 1.0, g + 1.12, 1.6, JAM_WALK)
+	_kquad(0.0, width, g + 0.55, g + 0.62, 1.6, JAM_WALK)
+	for k in units:
+		var u := width * (k + 0.5) / units
+		_kquad(u - 0.05, u + 0.05, g, g + 1.0, 1.575, JAM_WALK)
+	for sign: Array in [[0.06, "PRZYCHODNIA", Color("#2458a8")], [0.42, "APTEKA", Color("#2e8a57")],
+			[0.78, "SKLEP 24H", Color("#b23a33")]]:
+		var at: float = width * float(sign[0])
+		_kquad(at - 3.6, at + 3.6, g + 2.6, g + 3.3, 0.2, sign[2])
+		kit_face(0.22)
+		kit_letters(sign[1], at, g + 2.72, 0.46, JAM_FRAME)
+		kit_face(0.0)
+
+
+## The courtyard face: the same bays as plain white-framed panes, a narrow stair window column
+## and an entrance for each stairwell, and the raised walk on top of the plinth.
+func _jamnik_yard(width: float, floor0: float, top: float) -> void:
+	var g := _g
+	var stairs := 43
+	var bay := width / stairs
+	kit_flat(3.6)  # Profile: panel_estate
+	for k in stairs:
+		var u0 := bay * k
+		for f in JAM_FLOORS:
+			var y := floor0 + JAM_FLOOR * f
+			# A grey surround ties the pair of windows; the third stands alone.
+			_kquad(u0 + bay * 0.2 - 1.0, u0 + bay * 0.47 + 1.0, y + 0.9, y + 2.4, 0.03, JAM_GREY)
+			for u: float in [u0 + bay * 0.2, u0 + bay * 0.47, u0 + bay * 0.86]:
+				kit_panes([u], [y + 1.05], 1.68, 1.2, PAL_GLASS_DARK, 0.06)
+		var stair := u0 + bay * 0.67
+		# The grey stair column with a window every second storey, each lit on its own.
+		_kquad(stair - 0.78, stair + 0.78, floor0, top - JAM_PARAPET, 0.03, JAM_GREY)
+		for i in 3:
+			var y := floor0 + 0.35 + JAM_FLOOR * 2.0 * i
+			_kquad(stair - 0.42, stair + 0.42, y, y + JAM_FLOOR * 2.0 - 0.5, 0.055, PAL_GLASS_DARK, _lit(stair + 3.1, y))
+		# A bare canopy slab: kit_canopy's shade would lie in the stair column's own plane.
+		_kbox(stair - 1.0, stair + 1.0, 0.01, 0.9, floor0 + 2.5, floor0 + 2.68, JAM_GREY)
+		_kquad(stair - 0.6, stair + 0.6, floor0, floor0 + 2.2, 0.08, JAM_VENT)
+	kit_balcony_run(0.0, width, floor0, Rail.SCREEN, JAM_VENT, JAM_PLINTH, 1.3)
+	# Passages under the slab with a flight of steps up to the walk, and the dark garage windows.
+	for at: float in [0.16, 0.5, 0.83]:
+		_kquad(width * at - 2.2, width * at + 2.2, g, g + 2.9, 0.05, Color("#25282d"))
+		_jamnik_stair(width * at + 2.6, 1.0, 1.32, g, floor0)
+	for k in stairs:
+		var u := bay * k + bay * 0.3
+		if [0.16, 0.5, 0.83].all(func(at: float) -> bool: return absf(u - width * at) > 3.6):
+			kit_panes([u], [g + 1.3], 2.4, 0.8, PAL_GLASS_DARK, 0.04, false)
+
+
+## A flight of steps along the current front from the ground at u up to the walk at `top`, going
+## the way `dir` says, `v` metres out: six treads, each a box down to the ground.
+func _jamnik_stair(u: float, dir: float, v: float, g: float, top: float) -> void:
+	for i in 6:
+		var a := u + dir * 0.75 * (5 - i)
+		var b := a + dir * 0.75
+		_kbox(minf(a, b), maxf(a, b), v, v + 1.3, g, g + (top - g) * (i + 1) / 6.0, JAM_PLINTH)
+
+
+## The west end: the dachshund mural, our own drawing of the long dog that winds up the gable.
+func _jamnik_mural(width: float, floor0: float, top: float) -> void:
+	# Below the mural: the steel stair to a landing and the print shop's board.
+	var g := _g
+	_kbox(width * 0.55, width - 0.4, 0.02, 1.3, floor0 - 0.18, floor0, JAM_PLINTH)
+	_jamnik_stair(width * 0.55, -1.0, 0.02, g, floor0)
+	_kquad(width * 0.12, width * 0.48, g + 1.5, g + 3.0, 0.12, Color("#e8c23a"))
+	kit_face(0.14)
+	kit_letters("FOTO", width * 0.3, g + 1.9, 0.7, Color("#b23a33"))
+	kit_face(0.0)
+	var h := top - JAM_PARAPET - floor0
+	var path: Array[Vector2] = [Vector2(0.12, 0.10), Vector2(0.70, 0.10), Vector2(0.70, 0.30),
+			Vector2(0.30, 0.30), Vector2(0.30, 0.52), Vector2(0.70, 0.52), Vector2(0.70, 0.74),
+			Vector2(0.38, 0.74), Vector2(0.38, 0.86)]
+	var hw := 0.95
+	var at := func(p: Vector2) -> Vector2: return Vector2(p.x * width, floor0 + p.y * h)
+	for i in path.size() - 1:
+		var a: Vector2 = at.call(path[i])
+		var b: Vector2 = at.call(path[i + 1])
+		if absf(a.y - b.y) < 0.01:
+			# A level length owns both its corners.
+			_kquad(minf(a.x, b.x) - hw, maxf(a.x, b.x) + hw, a.y - hw, a.y + hw, 0.05, JAM_DOG)
+		else:
+			var last := i == path.size() - 2
+			_kquad(a.x - hw, a.x + hw, minf(a.y, b.y) + hw, maxf(a.y, b.y) - (0.0 if last else hw), 0.05, JAM_DOG)
+	var head: Vector2 = at.call(Vector2(0.38, 0.88))
+	_kquad(head.x - 1.0, head.x + 1.6, head.y - 0.7, head.y + 1.1, 0.08, JAM_DOG)
+	_kquad(head.x + 1.6, head.x + 3.0, head.y - 0.6, head.y + 0.25, 0.08, JAM_DOG)
+	_kquad(head.x + 2.55, head.x + 3.2, head.y - 0.15, head.y + 0.4, 0.11, Color("#2a2420"))
+	_kquad(head.x + 0.85, head.x + 1.2, head.y + 0.35, head.y + 0.7, 0.11, Color("#2a2420"))
+	_kquad(head.x - 0.7, head.x + 0.5, head.y - 1.6, head.y + 0.9, 0.12, JAM_EAR)
+	# The tail, the paws, and the little white houses round the dog.
+	var tail: Vector2 = at.call(path[0])
+	_kquad(tail.x - 1.6, tail.x - 0.95, tail.y + 0.2, tail.y + 2.2, 0.08, JAM_DOG)
+	for p: Vector2 in [Vector2(0.2, 0.05), Vector2(0.62, 0.05)]:
+		var q: Vector2 = at.call(p)
+		_kquad(q.x - 0.45, q.x + 0.45, q.y - 0.75, q.y + 0.2, 0.08, JAM_EAR)
+	for p: Vector2 in [Vector2(0.86, 0.14), Vector2(0.12, 0.34), Vector2(0.9, 0.4), Vector2(0.1, 0.63),
+			Vector2(0.88, 0.66), Vector2(0.78, 0.9), Vector2(0.08, 0.92), Vector2(0.5, 0.41), Vector2(0.52, 0.63)]:
+		var q: Vector2 = at.call(p)
+		_kquad(q.x - 0.45, q.x + 0.45, q.y - 0.45, q.y + 0.3, 0.04, JAM_FRAME)
+		_kquad(q.x - 0.6, q.x + 0.6, q.y + 0.3, q.y + 0.55, 0.04, JAM_DOG)
+		_kquad(q.x - 0.12, q.x + 0.12, q.y - 0.45, q.y, 0.065, JAM_NAVY)
+
+
+## The flat roof: pairs of vent caps down the middle, the joints between the slab's sections,
+## a few stair and lift houses, and the parapet round the edge.
+func _jamnik_roof(ring: PackedVector2Array, top: float) -> void:
+	var width := kit_front(JAM_A, JAM_B)
+	var mid := JAM_DEPTH * 0.5 * signf((ring[3] - ring[0]).dot(Vector2(-_a.y, _a.x)))
+	_mode = M_STONE
+	var vents := 24
+	for k in vents:
+		var u := width * (k + 0.5) / vents
+		# No vents under a roof house.
+		if JAM_HOUSES.any(func(at: float) -> bool: return absf(u - width * at) < 4.0):
+			continue
+		for du: float in [-0.7, 0.7]:
+			_kbox(u + du - 0.4, u + du + 0.4, mid - 0.45, mid + 0.45, top - 0.15, top + 0.55, JAM_VENT)
+	for k in range(1, 9):
+		var u := width * k / 9.0
+		_kbox(u - 0.15, u + 0.15, minf(0.0, mid * 2.0), maxf(0.0, mid * 2.0), top - 0.15, top - 0.02, JAM_RAIL)
+	for at: float in JAM_HOUSES:
+		_kbox(width * at - 2.8, width * at + 2.8, mid - 2.6, mid + 2.6, top - 0.15, top + 1.3, JAM_ROOF.darkened(0.12))
+	var rim := ring.duplicate()
+	if Geometry2D.is_polygon_clockwise(rim):
+		rim.reverse()
+	_ring_slab(rim, top - 0.2, top + 0.05, 0.14, JAM_CREAM.darkened(0.18))

@@ -31,3 +31,5 @@ F makes `gate` required in GitHub (then the audit can shrink to judgement calls)
 - 2026-10-30: threads may merge their own PRs (F).
 - 2026-11-12: `gate` and CI tiers.
 - 2026-12-06: written (backfilled).
+- 2026-12-22: `gate` runs on `!cancelled()`, not `always()`: an outdated run ends at once and no longer holds the newer one back. Tested: a waiting gate ends as `cancelled`, never `skipped` (GitHub counts skipped as passed). Guard: `ci_tier.py --selftest`, `gate_faults`.
+- 2026-12-23: a job runs its steps side by side (`tools/ci_lanes.py`), so a full run is 11 jobs, not 20. The steps are the same. A step that judges real time goes in its `ALONE` list.

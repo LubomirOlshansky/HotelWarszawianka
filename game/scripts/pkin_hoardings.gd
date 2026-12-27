@@ -17,7 +17,7 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const Pixel := preload("res://scripts/pixel_font.gd")
-const Centre := preload("res://scripts/landmarks/centre.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 
 ## The hoarding's line: from u RUN_U0 along u in 3 m panels at v RUN_V (the panels' street face).
 const RUN_U0 := -99.0
@@ -53,8 +53,8 @@ var _bz: Vector3
 func build() -> void:
 	_st = SurfaceTool.new()
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_ax = Vector3(Centre.PKIN_A.x, 0, Centre.PKIN_A.y)
-	_bz = Vector3(Centre.PKIN_B.x, 0, Centre.PKIN_B.y)
+	_ax = Vector3(Shared.PKIN_A.x, 0, Shared.PKIN_A.y)
+	_bz = Vector3(Shared.PKIN_B.x, 0, Shared.PKIN_B.y)
 	_basis = Basis(_ax, Vector3.UP, _bz)
 	var named := 0
 	for i in RUN.length():
@@ -84,12 +84,12 @@ func build() -> void:
 	# The last post.
 	Props.obox(_st, _at(RUN_U0 + RUN.length() * PANEL, RUN_V) + Vector3.UP * (PANEL_H * 0.5), _basis, Vector3(0.1, PANEL_H + 0.1, 0.14), POST)
 	_bollards()
-	pour(_st.commit(), true, "PkinHoardings")
+	pour(_st, true, "PkinHoardings")
 
 
 ## The ground at a point of the Palace's frame (flat 0 without a map).
 func _at(u: float, v: float) -> Vector3:
-	var p := Centre.PKIN_O + Centre.PKIN_A * u + Centre.PKIN_B * v
+	var p := Shared.PKIN_O + Shared.PKIN_A * u + Shared.PKIN_B * v
 	return Vector3(p.x, map.ground_height(p.x, p.y) if map != null else 0.0, p.y)
 
 
