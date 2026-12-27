@@ -103,6 +103,7 @@ SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars
 SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote Tarasy", "Lumen", "Skylight", "Rotunda PKO", "Varso Tower",
               # Bella Wiślana (landmarks/river.gd _find_bella_italia, 2026-12-10): the OSM ring `Bella Italia`
               "Bella Italia",
+              "Ministerstwo Finansów",
               # Varso Place (Krajobraz K3, 2026-11-02): the roof terraces on Varso 1 and 2 (landmarks.gd
               # _build_varso_place reads their parts' heights; the buildings stay the map's)
               "Varso I", "Varso II",
@@ -129,6 +130,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "PKP Warszawa Śródmieście", "Lussi",
               # Ujazdowski Castle (2026-11-01): a model on its mapped outline
               "Zamek Ujazdowski",
+              "Pałac Staszica",  # Whole palace and the court (landmarks/kp_staszic.gd).
               # HOTEL PIURE's rooftop sign LORETKA (landmarks.gd _build_loretka reads its parts' height)
               "Puro Warszawa Centrum",
               # Level 26, the rooftop club on the Atlas Tower (landmarks.gd _build_level26_club reads its crown)
@@ -166,6 +168,19 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-365.6, -517.8, -365.2, -517.4),  # kp_obozna, the unnamed L-shaped range
+    (-408.8, -579.6, -408.3, -579.2),  # kp_sewerynow_tall
+    (-336.6, -486.5, -336.1, -486.0),  # kopernika_block
+    (-470.0, -508.0, -424.0, -342.0),  # Nowy Świat palace and its north neighbour (kp_zamoyski.gd)
+    (-563.0, -551.0, -560.0, -548.0),  # traugutta_block (landmarks/kp_krolewska.gd)
+    # Krakowskie Przedmieście 4 to 26 with their yards (krakowskie_rows.gd).
+    (-445.0, -640.0, -363.0, -500.0),
+    # The seminary behind the Carmelites, Res Sacra Miser with its court, Bednarska 2 (the same file).
+    (-533.0, -1100.0, -529.0, -1096.0), (-618.0, -1233.0, -600.0, -1215.0), (-600.0, -1184.0, -592.0, -1176.0),
+    # The University yard (the same file) and the block between Traugutta and Czackiego (czackiego_rows.gd).
+    (-456.0, -790.0, -410.0, -680.0), (-370.0, -765.0, -220.0, -580.0), (-740.0, -520.0, -636.0, -350.0),
+    # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
+    (-724.0, -1182.0, -679.0, -1056.0),
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
@@ -631,7 +646,9 @@ SITE_AREAS = [
     (1695, -1705, 1760, -1645),   # church_chrystusa_krola
     (-2275, -380, -2235, -335),   # church_baptysci
     (-1115, 858, -1086, 892),   # church_barbara
-    (-545, -600, -460, -535),   # church_misjonarze
+    (-541, -590, -466, -545),   # kp_misjonarze_dom (7141)
+    (-543, -639, -497, -630),   # asp_north (474 and 7087)
+    (-523, -620, -490, -596),   # asp_south (475 and 6663)
     (-95, -780, -45, -725),   # church_misjonarze_radna
     (-1040, -1432, -974, -1380),   # church_kapucyni_klasztor
     (-810, -1590, -752, -1533),   # church_franciszkanki_piwna

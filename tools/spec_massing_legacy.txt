@@ -28,7 +28,6 @@ cerkiew.md
 chrystusa_krola.md
 churches.md
 cube_house.md
-czapski.md
 czestochowska.md
 dekalog_estate.md
 dobra_tamka.md
@@ -76,7 +75,6 @@ lucka.md
 mansjonaria.md
 marcin.md
 mariensztat.md
-mf.md
 mickiewicz.md
 miloserdzie.md
 miodowa.md
@@ -150,7 +148,6 @@ solec_dom.md
 spektrum.md
 stacja_muzeum.md
 stadion_pkp.md
-staszic.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
@@ -173,7 +170,6 @@ wiecha.md
 wiecha_swieta.md
 wiktoria.md
 wizytki.md
-wizytki_klasztor.md
 wschodnia.md
 wszystkich.md
 wtt.md

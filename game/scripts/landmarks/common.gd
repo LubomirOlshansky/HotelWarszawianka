@@ -181,6 +181,15 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 				break
 		var p0 := a
 		var g0: float = _collide_foot(a)
+		# So does an edge whose ground dips under the straight line between its feet: a car drove in below the wall
+		# (the seminary's garden front on the escarpment, check_colliders.gd kind T, 2026-12-27).
+		var g_end: float = _collide_foot(b)
+		for k in range(1, n):
+			if steps == n:
+				break
+			var mid := a.lerp(b, float(k) / n)
+			if map.terrain_height(mid.x, mid.y) < lerpf(g0, g_end, float(k) / n):
+				steps = n
 		for k in range(1, steps + 1):
 			var p1 := a.lerp(b, float(k) / steps)
 			var g1: float = _collide_foot(p1)

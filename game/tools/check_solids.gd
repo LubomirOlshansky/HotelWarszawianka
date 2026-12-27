@@ -322,7 +322,9 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-27 a landmark's wall goes in 4 m pieces where the ground dips under it (landmarks/common.gd `_collide`): a car
+## drove in below the straight foot. 42132 → 42250 (+118), landmark class only, in (-2, 0), (-2, 1) and (0, 0).
+const TOTAL_TYPED := 42250
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

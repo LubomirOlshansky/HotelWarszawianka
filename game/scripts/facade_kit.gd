@@ -72,8 +72,8 @@ const M_MONUMENT_FLOOD := M_MONUMENT + 0.5
 ## Krakowskie Przedmieście's floodlit palaces, churches and monuments (F's night photos,
 ## 2026-11-26), and from night plan C5 the other floodlit stone landmarks: their stone walls glow
 ## cream-white at night (facade_kit.gd M_STONE_FLOOD).
-const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kordegarda", "karmelici",
-		"wizytki", "staszic", "czapski", "kazimierzowski", "uruski", "brama_uw", "sw_krzyz", "mickiewicz", "kopernik",
+const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kordegarda", "karmelici", "wessel",
+		"wizytki", "staszic", "zamoyski", "czapski", "kazimierzowski", "uruski", "brama_uw", "sw_krzyz", "mickiewicz", "kopernik",
 		"mostowski",
 		# Night plan C5, first part: the floodlit stone landmarks off Krakowskie (Teatr Wielki, the Royal
 		# Castle and Zygmunt's Column on Plac Zamkowy, Politechnika's main hall, the Sejm). Dom Poselski,
@@ -1320,6 +1320,8 @@ const PAL_SIGNAL_RED := Color("#c8322e")  # red paint
 
 ## Window styles of `kit_window`: what surrounds the pane (docs/design/facade-kit.md section 3).
 enum Win { PLAIN, SILL, SILL_HEAD, FRAMED, HOODED, PEDIMENT, ARCHED }
+## Krakowskie Przedmieście 41 has pale gabled dormers in a steep tile skirt.
+enum Dormer { HIP, GABLE }
 ## Balcony kinds of `kit_balcony`: iron rail and bars, solid stone balustrade, parapet wall.
 enum Balcony { IRON, STONE, PARAPET, ROUND }
 ## What stands on a cornice (`kit_attic`): a plain parapet or a balustrade with piers.
@@ -1808,6 +1810,26 @@ func kit_round_window(at: Vector2, along: Vector2, out: Vector2, y0: float, spri
 	_arch_panel(at, along, out, hw, y0, spring, glass, 0.09, mode if mode >= 0.0 else _lit(l.x + l.y, y0))
 
 
+## A semicircular fanlight with a stepped stone surround and radial glazing bars.
+## The concentric lower arc ties the spokes together in Pałac Staszica's attic.
+func kit_fanlight(u: float, spring: float, radius: float, trim: Color, frame: Color, glass: Color) -> void:
+	var outer := radius + 0.25
+	var inner := radius * 0.39
+	var v := _face
+	for i in 12:
+		var a := Vector2.from_angle(PI * i / 12.0)
+		var b := Vector2.from_angle(PI * (i + 1) / 12.0)
+		_ktri(u, spring, u + a.x * outer, spring + a.y * outer, u + b.x * outer, spring + b.y * outer, v + 0.04, trim)
+		var reveal := radius + 0.12
+		_ktri(u, spring, u + a.x * reveal, spring + a.y * reveal, u + b.x * reveal, spring + b.y * reveal, v + 0.075, trim.darkened(0.28))
+		_ktri(u, spring, u + a.x * radius, spring + a.y * radius, u + b.x * radius, spring + b.y * radius, v + 0.11, glass, M_GLASS)
+		_kdiag(u + a.x * inner, spring + a.y * inner, u + b.x * inner, spring + b.y * inner, 0.039, v + 0.18, frame)
+	for i in range(1, 8):
+		var p := Vector2.from_angle(PI * i / 8.0)
+		_kdiag(u + p.x * 0.20, spring + p.y * 0.20, u + p.x * radius * 0.985, spring + p.y * radius * 0.985, 0.035, v + 0.145, frame)
+	kit_ledge(u - outer - 0.10, u + outer + 0.10, spring - 0.15, 0.14, trim, 0.27)
+
+
 ## A window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`
 ## (absolute); `h` a float or an array with one per sill; `skip` holds `Vector2i(bay, floor)` to
 ## leave out. Returns the bay centres.
@@ -2047,7 +2069,8 @@ func kit_lantern(u: float, v: float, y: float, h: float, r: float, wall: Color, 
 ## slope at the front, its base 0.8 m under it and 1.8 m deep up the slope, in `body`; a small hip cap
 ## over it; and a framed window 0.8 x 1.0 m in `trim` and `glass` (lit by chance at night). Cheeks are
 ## the box's sides. Keeps the caller's frame.
-func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK) -> void:
+func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK,
+		style := Dormer.HIP, cover := PAL_ROOF_DARK) -> void:
 	var keep_o := _o
 	var keep_a := _a
 	var keep_b := _b
@@ -2060,14 +2083,61 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 	_face = 0.0
 	var top := y + 1.5
 	_prism(_rect(0.0, -0.9, 0.65, 0.9), y - 0.8, top, body, Color(0, 0, 0, 0), M_STONE)
-	_frustum(_rect(0.0, -0.9, 0.78, 1.05), top, _rect(0.0, -0.9, 0.05, 0.55), top + 0.55, body.darkened(0.12),
-			body.darkened(0.16))
+	if style == Dormer.GABLE:
+		var along := _a
+		var outward := _b
+		_a = outward
+		_b = -along
+		_gable(0.0, -1.8, 0.0, 0.65, top, 0.55, trim, cover)
+		_a = along
+		_b = outward
+	else:
+		_frustum(_rect(0.0, -0.9, 0.78, 1.05), top, _rect(0.0, -0.9, 0.05, 0.55), top + 0.55, body.darkened(0.12),
+				body.darkened(0.16))
 	kit_window(0.0, y + 0.2, 1.0, Win.FRAMED, trim, glass, 0.4)
 	_o = keep_o
 	_a = keep_a
 	_b = keep_b
 	_face = keep_face
 	_mode = keep_mode
+
+
+## A zinc-clad round dormer at Oboźna. The barrel curves down around the head of the
+## window and runs back into the tile pitch. Pitch is the main roof's rise per plan metre.
+func kit_barrel_dormer(at: Vector2, out: Vector2, y: float, width: float, rise: float, pitch: float,
+		metal: Color, glass := PAL_GLASS_DARK) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var norm := out.normalized()
+	var along := Vector2(-norm.y, norm.x)
+	var forward := Vector3(norm.x, 0.0, norm.y)
+	var sideways := Vector3(along.x, 0.0, along.y)
+	var radius := width * 0.5
+	var spring := y + rise - radius
+	var centre := Vector3(at.x, spring, at.y)
+	var foot := Vector3(at.x, y - 0.18, at.y)
+	var reach := 1.0 / maxf(pitch, 0.1)
+	var skin := metal.darkened(0.14)
+	const UV := Vector2(-1.0, -1.0)
+	_quad(foot - sideways * radius, foot + sideways * radius, centre + sideways * radius,
+			centre - sideways * radius, forward, skin)
+	for side: float in [-1.0, 1.0]:
+		var top := centre + sideways * radius * side
+		var meet := top - forward * ((top.y - y) * reach + 0.14)
+		_tri(foot + sideways * radius * side, top, meet, sideways * side, metal, UV, UV, UV, -1.0)
+	for i in 8:
+		var a := Vector2.from_angle(PI * i / 8.0)
+		var b := Vector2.from_angle(PI * (i + 1) / 8.0)
+		var p := centre + (sideways * a.x + Vector3.UP * a.y) * radius
+		var q := centre + (sideways * b.x + Vector3.UP * b.y) * radius
+		var p_back := p - forward * ((p.y - y) * reach + 0.14)
+		var q_back := q - forward * ((q.y - y) * reach + 0.14)
+		var normal := (sideways * (a.x + b.x) + Vector3.UP * (a.y + b.y)).normalized()
+		_tri(centre, p, q, forward, skin, UV, UV, UV, -1.0)
+		_quad(p, q, q_back, p_back, normal, metal)
+	kit_round_window(at, along, norm, y + 0.16, spring - 0.035, radius * 0.56,
+			metal.lightened(0.22), glass, radius * 0.14)
+	_mode = keep
 
 
 ## A pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall standing on the
@@ -2110,6 +2180,47 @@ func kit_peak_dormer(at: Vector2, out: Vector2, y: float, w: float, h: float, pi
 			front, glass, Vector2(0, g0 - _g), Vector2(gw * 2.0, g0 - _g), Vector2(gw * 2.0, g1 - _g),
 			Vector2(0, g1 - _g), g1 - _g)
 	_mode = keep
+
+
+## A gabled dormer with straight cheeks and an upright casement (Krakowskie Przedmieście 1).
+## Its pitched cap and cheeks run back into the parent roof at the supplied slope.
+func kit_gabled_dormer(at: Vector2, out: Vector2, y: float, width: float, height: float, pitch: float,
+		body: Color, roof: Color, frame: Color) -> void:
+	var keep_o := _o
+	var keep_a := _a
+	var keep_b := _b
+	var keep_face := _face
+	var keep_mode := _mode
+	_o = at
+	_b = out.normalized()
+	_a = Vector2(_b.y, -_b.x)
+	_face = 0.0
+	_mode = M_STONE
+	var half := width * 0.5
+	var rise := width * 0.29
+	var head := y + height
+	var ridge := Vector3(at.x, head + rise, at.y)
+	var inward := Vector3(-_b.x, 0.0, -_b.y)
+	var ridge_end := ridge + inward * ((height + rise + 0.05) / pitch)
+	var uv := Vector2(-1.0, -1.0)
+	_kquad(-half, half, y - 0.13, head, 0.0, body)
+	_ktri(-half, head, half, head, 0.0, head + rise, 0.0, body)
+	for sign_u: float in [-1.0, 1.0]:
+		var cheek := _w(half * sign_u, 0.0)
+		var front := Vector3(cheek.x, head, cheek.y)
+		var back := front + inward * ((height + 0.05) / pitch)
+		var normal := Vector3(_a.x * sign_u, 0.0, _a.y * sign_u)
+		_tri(front + Vector3.DOWN * (height + 0.13), front, back, normal,
+				body.darkened(0.16), uv, uv, uv, -1.0)
+		var verge := normal * 0.10 - inward * 0.10
+		var n := (normal * rise + Vector3.UP * half).normalized()
+		_quad(front + verge, back + normal * 0.10, ridge_end, ridge - inward * 0.10, n, roof)
+	kit_casement(0.0, y + 0.19, height * 0.69, half * 0.62, frame, PAL_GLASS_DARK, Bars.MULLION, true)
+	_o = keep_o
+	_a = keep_a
+	_b = keep_b
+	_face = keep_face
+	_mode = keep_mode
 
 
 # --- lean parts (2026-11-28): the recognisable window, balcony and loggia in flat layers ----------
@@ -2648,7 +2759,7 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 ## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
 ## recessed round arch with continuous glass, shaded reveal and shadowed sill; a projecting
 ## square hood on two stone brackets; a plain projecting hood under sheet metal, in the colour `cap`.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL, METAL_HOOD }
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL, METAL_HOOD, LEAN_BRACKET_HOOD }
 
 
 ## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
@@ -2862,11 +2973,12 @@ func kit_moulded_cornice_ring(ring: PackedVector2Array, y0: float, h: float, pro
 
 
 ## A small square-headed window in a thick wall (a stair, a tower): a flat stone surround, a sill
-## strip and dark glass, always dark; the light, if any, is a `kit_night_pane` 0.1 m out. 6 triangles.
-func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color, glass := PAL_GLASS_DARK) -> void:
+## strip and dark glass. Set `lights` to light the pane on the current profile. 6 triangles.
+func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color,
+		glass := PAL_GLASS_DARK, lights := false) -> void:
 	_kquad(u - hw - 0.14, u + hw + 0.14, y0 - 0.12, y1 + 0.16, _face + 0.04, trim)
 	_kquad(u - hw - 0.2, u + hw + 0.2, y0 - 0.24, y0 - 0.1, _face + 0.08, trim)
-	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass)
+	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass, _lit_flat(u, y0) if lights else M_STONE)
 
 
 ## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
@@ -2947,6 +3059,14 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 				_kdiag(u - hw, ym, u + hw * 0.70, y_arch, dt, vb, frame)
 				_kdiag(u + hw, ym, u - hw * 0.70, y_arch, dt, vb, frame)
 		_kquad(u - sw - 0.04, u + sw + 0.04, y - 0.16, y - 0.01, f + 0.13, trim.lightened(0.08))
+		return
+	if head == Head.LEAN_BRACKET_HOOD:
+		# Studio rows of the Academy: a thin sill and surround under a projecting hood on two short brackets.
+		kit_slot_window(u, y, top, hw, frame, glass)
+		kit_proud_block(u - hw - 0.25, u + hw + 0.25, 0.27, top + 0.20, top + 0.36, trim, 1)
+		for side: float in [-1.0, 1.0]:
+			var bracket := u + side * (hw + 0.13)
+			_kquad(bracket - 0.09, bracket + 0.09, top - 0.12, top + 0.20, f + 0.10, trim.darkened(0.15))
 		return
 	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
 	if head == Head.NONE:
@@ -4491,8 +4611,15 @@ func kit_sampler() -> void:
 	var bays := 7
 	var bay := wide / bays
 	_lbox(wide * 0.5, -6.4, wide * 0.5, 6.0, g, top, PAL_SANDSTONE, M_STONE, PAL_ROOF_GREY)
+	_gable(10.0, 16.0, -7.0, 2.5, top, 1.5, PAL_CREAM_STONE, PAL_ROOF_TILE)
+	kit_barrel_dormer(_w(13.0, -5.3), _b, top + 0.48, 1.35, 1.23, 0.60, PAL_ALUMINIUM)
 	kit_wall(0.0, wide, g - 0.3, g + 5.0, PAL_GREY_STONE)
 	kit_wall(0.0, wide, g + 5.0, top, PAL_CREAM_STONE)
+	# High in the long side return, above the test shops.
+	kit_front(Vector2(x0 + 30.0, z0 - 12.4), Vector2(x0 + 30.0, z0))
+	_b = Vector2.RIGHT
+	kit_fanlight(6.0, g + 14.0, 1.25, PAL_WHITE_STONE, PAL_ALUMINIUM, glass)
+	kit_front(Vector2(x0, z0), Vector2(x0 + 30.0, z0))
 	# Ground floor: shop bays, the door in the middle bay; the grooves only on the piers between.
 	var spans: Array[Vector2] = []
 	var centres := _spread(0.0, wide, bays)
@@ -4550,6 +4677,7 @@ func kit_sampler() -> void:
 	kit_lantern(pw * 0.5, -4.0, wall_top + 0.4, 2.4, 1.3, PAL_WHITE_STONE, PAL_PATINA_COPPER, glass, 8)
 	kit_rooflight(PackedVector2Array([_w(1.0, -6.3), _w(2.1, -6.3), _w(2.1, -4.1)]),
 			wall_top, 0.45, 0.38, 0.45, PAL_GLASS_PALE, PAL_ALUMINIUM)
+	kit_dormer(_w(8.8, -1.2), _b, wall_top, PAL_CREAM_STONE, PAL_WHITE_STONE, glass, Dormer.GABLE)
 	kit_pier_slots([2.0, 8.0], g + 0.02, g + 3.6, 0.55, 0.3, PAL_WHITE_STONE)
 	# The west side: flat lit panes.
 	kit_front(Vector2(x0 + 38.0, z0 - 8.0), Vector2(x0 + 38.0, z0))
@@ -4619,7 +4747,8 @@ func kit_sampler() -> void:
 			elif c == 3 and r == 3:
 				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, Head.ARCH_HOOD, glass, Bars.DIAMOND)
 			else:
-				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, heads[r], glass, Bars.TEE)
+				var head: Head = Head.LEAN_BRACKET_HOOD if c == 3 and r == 1 else heads[r]
+				kit_tenement_window(tcols[c], wy, 1.7, 0.6, PAL_OAK, PAL_WHITE_STONE, head, glass, Bars.TEE)
 	kit_oriel(5.3, g + 4.5, g + 13.2, 1.3, PAL_CREAM_STONE, PAL_OAK, glass, 2.9)
 	for cu: float in [1.6, 7.0, 12.4]:
 		kit_chimney(cu, -2.6, wtop, 1.7, PAL_SIGNAL_RED.darkened(0.35))
@@ -4671,6 +4800,8 @@ func kit_sampler() -> void:
 	kit_metope_frieze(0.0, 10.0, g + 8.0, 1.1, 2.0, PAL_WHITE_STONE, PAL_GREY_STONE)
 	kit_column(5.0, 2.5, g, g + 7.0, PAL_WHITE_STONE, 0.4, Order.DORIC)
 	kit_peak_dormer(Vector2(x0 + 147.0, z0 - 3.0), Vector2(0, 1), g + 10.0, 1.6, 2.0, 0.72, Color("#8a9a84"))
+	kit_gabled_dormer(Vector2(x0 + 150.0, z0 - 2.9), Vector2(0, 1), g + 9.96,
+			1.3, 0.97, 0.55, PAL_CREAM_STONE, PAL_ROOF_GREY, PAL_WHITE_STONE)
 	# Its back: proud piers, a frieze of shields, a cartouche, a railing and a stone ball before it.
 	kit_front(Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0))
 	kit_proud_lesenes([2.0, 8.0], g + 0.6, g + 9.0, 0.9, 0.15, PAL_WHITE_STONE)

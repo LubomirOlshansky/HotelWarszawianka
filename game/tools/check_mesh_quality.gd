@@ -56,6 +56,15 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"kp_obozna": 5500,  # 2026-12-26: the two tile ridges, arcade and dressed square bays.
+	"kp_sewerynow_tall": 2400,  # 2026-12-26: stepped party walls, roof pieces and plant.
+	"kopernika_block": 2000,  # 2026-12-26: six floors, north balconies and sheet roof.
+	"zamoyski": 5700,  # 2026-12-26: sheet hips, skylights, portals and the flat south range.
+	"kp_nowy_swiat_69": 2100,  # 2026-12-26: two dormer rows and dressed openings. Row total: 7800.
+	"departament": 4500,  # 2026-12-26: four-storey stone grid, café frontage and comb roof plant.
+	"traugutta_block": 1800,  # 2026-12-26: five rows of paired office bays and raised roof plant.
+		# 2026-12-26: individual roof breaks and hero fronts from Trębacka to Miodowa.
+		"wessel": 4500, "kp_saxe": 3500, "kp_heyna_row": 6000,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
@@ -191,12 +200,11 @@ const BUDGET := {
 	"church_plebania_augustyn": 500,  # 2026-11-15: St Augustine's presbytery from LoD2 (measured 311)
 	"church_plebania_katedra_polowa": 600,  # 2026-11-15: the Field Cathedral's presbytery from photos and LoD2 (measured 537)
 	"church_reformaci_klasztor": 2000,  # 2026-12-10: L2 refit of Reformati friary quadrangle (4 wings, Court 49, hooded windows, portals)
-	"church_wizytki_klasztor": 900,  # 2026-11-15: the Visitation sisters' convent from LoD2
+	"church_wizytki_klasztor": 1400,  # 2026-12-17: sill bands and ridge chimneys added to the LoD2 convent (was 900, 2026-11-15)
 	"church_sala_faustyny": 250,  # 2026-11-14: the St Faustina hall in Ochota (measured 182)
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
 	"church_kapucyni_klasztor": 900,  # 2026-11-14: the Capuchin monastery on Miodowa (measured 797)
 	"church_misjonarze_radna": 600,  # 2026-11-14: the Missionaries' house on Radna (measured 514)
-	"church_misjonarze": 1150,  # 2026-11-14: the Missionaries' house on Krakowskie Przedmieście (measured 1053)
 	"church_barbara": 220,  # 2026-11-14: St Barbara's brick chapel (measured 162)
 	"church_baptysci": 200,  # 2026-11-14: the Baptists' box on Waliców (measured 146)
 	"church_chrystusa_krola": 880,  # 2026-11-14: Christ the King and its chapel (measured 768)
@@ -246,7 +254,15 @@ const BUDGET := {
 	"ostrogski": 870,
 	"brama_uw": 4000,  # 2026-11-15: rebuilt from F's photos, banded pilasters, iron gates, lamps, flags
 	"uruski": 5000,  # 2026-11-15: Pałac Uruskich's street front and the risalit over the gate, from F's photos (4342 built)
-	"stara_buw": 5000,  # 2026-11-15: the Old Library's front and flanks from F's photos
+	"uw_poseminaryjny": 12500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_szkola_glowna": 9500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_porektorski": 10500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_pomuzealny": 9600,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_audytoryjny": 9500,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_mineralogiczny": 6000,
+	"uw_jezyki": 1700,  # 2026-12-26: walls and roof are rows of krakowskie_rows.gd now
+	"uw_roch": 5900,  # 2026-12-26: rebuilt whole from rows, was a skin at 5800
+	"stara_buw": 7200,  # 2026-12-26: fronts all round, the body and flat roof are a row of krakowskie_rows.gd now
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
 	"karowa_yard": 4200,  # 2026-12-22: the convent work yard, six white ranges, shed, wood piles
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
@@ -343,6 +359,15 @@ const BUDGET := {
 	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
 	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
 	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
+	"uw_oficyny": 1600,  # 2026-12-26
+	"not_dom_technika": 7700,  # 2026-12-26: Dom Technika with its hall
+	"traugutta_west": 13200,  # 2026-12-26: a whole block, 230 m of street fronts and the yard
+	"czackiego_biura": 8900,  # 2026-12-26: three office houses
+	"seminarium": 11500,  # 2026-12-26: 13 ranges round the garden court, 70 dormers
+	"res_sacra_miser": 8000,  # 2026-12-26: 9 ranges round the court and the church's twin front
+	"kp_bednarska_2": 1800,  # 2026-12-26
+	"kp_row_north": 6000,  # 2026-12-26: 4 street houses and 4 yard ranges
+	"kp_row_south": 7900,  # 2026-12-26: 5 street houses and 7 yard wings
 	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
 	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
 	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
@@ -390,8 +415,8 @@ const BUDGET := {
 	"mennica": 3000,
 	"mirowska": 4800,  # rebuilt 2026-12-24 with gwardii and the four rows below, docs/landmarks/specs/mirowska.md, mirow_market.md, mirow_slabs.md
 	"mirow_market": 4050, "mirow_stalls": 2850, "marszalkowska_111a": 6400, "graniczna_4": 6400, "jpii_32": 1250,
-	# Open courtyards (F, 2026-11-03): mf and muzeum gained their walled, windowed courts.
-	"mf": 2350,
+	# 2026-12-26: all ministry wings, two giant orders and five dressed storeys on the street fronts.
+	"mf": 9500,
 	"poczta": 710,
 	"bez_kantow": 8000,  # 2026-11-15 Dom bez Kantów and Królewska 2 rebuilt whole from F's photos and the orthophoto: the ring, arcades, panes, cornices (measured 6679)
 	"politechnika": 950,  # 2026-11-15 front from F's photos: the columned middle on Plac Politechniki, attic and figures, stairs, lamp pillars
@@ -647,7 +672,10 @@ const BUDGET := {
 	"cedet": 2300,
 	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
-	"czapski": 860,
+	"czapski": 4500,  # 2026-12-26: four metal helms, dormers and dressed court and garden fronts
+	"asp_south": 3000,  # 2026-12-26: Traugutta and court facades, skylights and low entrance link
+	"asp_north": 3000,  # 2026-12-26: court facades, studio roof and low entrance link
+	"kp_misjonarze_dom": 3500,  # 2026-12-26: joined sheet hips, street arcade and court window rows
 	"kazimierzowski": 2200,  # 2026-11-15: + the garden front, its gable and the howitzer (F's photos)
 	"smolensk": 120,
 	"pilsudski": 160,
@@ -749,9 +777,9 @@ const BUDGET := {
 	"port_praski": 26600,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
 	"kosciuszkowcy": 900,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges; 2026-12-24 the plaza's paving lines and band on the ground (measured 689)
-	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)
+	"sw_krzyz": 9000,  # 2026-12-26 L3: folded copper pitches, tower louvres, sculpted front and two stair flights
 	"sejm": 1400,
-	"staszic": 360,
+	"staszic": 9500,  # 2026-12-26: L3 exception for the full palace, copper roof, court and Copernicus.
 	"palac_pod_blacha": 3650,
 	"biblioteka_krolewska": 1150,
 	"zamek": 24500,  # 2026-11-26 pass 3: the whole castle as one model, LoD2 gone (the named exception to L3; spec section 7)
@@ -836,7 +864,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6650,  # 6585 measured with The Nest, Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
+	"kit_sampler": 6930,  # 2026-12-26: sample the palace fanlight, the zinc dormer and the Krakowskie gabled dormer.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
@@ -869,7 +897,8 @@ const BUDGET := {
 ## shader's windows on purpose (UV2.x a seed 0..1 or the typed tenement 1.x), the way a street
 ## block's `facade` walls do (fronts.gd _build_block): they go into the same building surface, so no
 ## draw call of their own; any plain triangle more than that number still fails.
-## rynek_* and the Plac Zamkowy sites "plain": the roof planes of the houses take the building shader's own tile and sheet
+## kp_row_north "zfight": the ends of two sheds' gutter boards inside the wall that closes them, never seen.
+## rynek_*, the Plac Zamkowy and the krakowskie_rows.gd sites "plain": the roof planes of the houses take the building shader's own tile and sheet
 ## surfaces (UV2.x 0.3, as the city's roofs do), in the same building surface.
 ## dom_chlopa "plain": the one wall quad (works.gd _dch_fill_front) over its south-west front, the same way.
 const KNOWN := {
@@ -885,6 +914,11 @@ const KNOWN := {
 	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
 	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
 	# lancets stand on its measured roof and wall, which are not in this mesh
+	"uw_audytoryjny": {"plain": 16}, "uw_porektorski": {"plain": 16}, "uw_szkola_glowna": {"plain": 12}, "uw_oficyny": {"plain": 4},
+	"uw_pomuzealny": {"plain": 48}, "uw_poseminaryjny": {"plain": 16}, "uw_jezyki": {"plain": 6}, "stara_buw": {"plain": 4}, "uruski": {"float": 1},
+	"traugutta_west": {"plain": 20}, "not_dom_technika": {"plain": 22}, "czackiego_biura": {"plain": 28},
+	"seminarium": {"plain": 296}, "res_sacra_miser": {"plain": 244}, "kp_bednarska_2": {"plain": 36},
+	"kp_row_north": {"plain": 96, "zfight": 4}, "kp_row_south": {"plain": 108}, "uw_roch": {"plain": 98},
 	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
 	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
 	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "rynek_barssa": {"plain": 222}, "rynek_dekerta": {"plain": 108}, "rynek_kollataj": {"plain": 236}, "rynek_zakrzewski": {"plain": 147}, "towarowa22": {"float": 5}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
