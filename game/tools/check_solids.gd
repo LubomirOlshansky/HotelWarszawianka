@@ -322,7 +322,10 @@ const TOTAL := 43589
 ## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
 ## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
 ## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
-const TOTAL_TYPED := 42132
+## 2026-12-27 the left bank's boulevards (#2222), in (1, -1) and (2, -1): quay walls, rails, seat ends and the moored
+## barges by Kopernik and on Solec stop a car, their mapped wall lines go (city_barriers.gd SITE_WALLS):
+## 42132 → 42262 (+130), this check's own count on the branch; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 42262
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
