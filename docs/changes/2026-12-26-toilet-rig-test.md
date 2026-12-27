@@ -1,0 +1,3 @@
+## Backlog
+- found: the portable toilets' DEV test is now a big rig with twelve of them on Wisłostrada at up to 90 km/h, against the clock of a concert: road works, steel plates that throw all twelve up (and off, two in a row at speed), rolls of toilet paper that buy time, joggers who need one, boars that a horn button scares, the queue at the end. It has its own diesel, air brake and horn, and the people inside scream. It replaces the small truck on Karowa (Settings, DEV, TESTY, KIBELKI). The full mission of docs/plans/2026-12-26-toilet-truck.md waits for F's word after a drive
+- found: the town's cars don't stop for the boars of `toilet_road.gd`; the crossing is only empty when the rig gets there. A busy street needs more than that

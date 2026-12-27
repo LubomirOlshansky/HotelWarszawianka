@@ -1,5 +1,5 @@
 {
-	"_note": "The timed boar round-up north of the Palace (boar_rush.gd; docs/plans/2026-12-26-boar-roundup.md, data for the mission). Places are map x, z. A group stands `at` a point and looks `toward` another; a boar's `spot` is metres to the right of that point and in front of it. When one of a group hears the horn, all come. `ring` [radius, m/s]: they go round `at`, a boar's `spot` is then [metres further out, minus metres behind]. `gold`: the best group, gold on the map. `bot`: the test driver's way, [x, z, km/h], a fourth value: the horn there.",
+	"_note": "The timed boar round-up north of the Palace (boar_rush.gd; docs/plans/2026-12-26-boar-roundup.md, data for the mission). Places are map x, z. A group stands `at` a point and looks `toward` another; a boar's `spot` is metres to the right of that point and in front of it. When one of a group hears the horn, all come. `ring` [radius, m/s]: they go round `at`, a boar's `spot` is then [metres further out, minus metres behind]. `gag`: a joke between the groups with people in it (boar_gags.gd), not marked on the map. `gold`: the best group, gold on the map. `bot`: the test driver's way, [x, z, km/h], a fourth value: the horn there.",
 	"start": [-1190.0, 79.0],
 	"toward": [-1238.0, 96.5],
 	"seconds": 60,
@@ -38,6 +38,18 @@
 			{"kind": "piglet", "trick": "queue", "spot": [0.1, -5.5]},
 			{"kind": "sow", "trick": "queue", "spot": [0, -8.3]},
 			{"kind": "piglet", "trick": "cut", "spot": [1.8, -7.6]}
+		]},
+		{"id": "leash", "gag": "drag", "at": [-1300.5, 70.5], "toward": [-1300.5, 60.0], "ring": [6.5, 6.5], "boars": [
+			{"kind": "sow", "trick": "drag", "spot": [0, 0]}
+		]},
+		{"id": "guard", "gag": "chase", "at": [-1263.0, 117.5], "toward": [-1263.0, 107.0], "ring": [5.5, 6.0], "boars": [
+			{"kind": "piglet", "trick": "chase", "spot": [0, 0]}
+		]},
+		{"id": "bull", "gag": "bull", "at": [-1225.0, 84.0], "toward": [-1234.4, 87.4], "boars": [
+			{"kind": "sow", "trick": "bull", "spot": [0, 0]}
+		]},
+		{"id": "wedding", "gag": "groom", "at": [-1221.0, 102.5], "toward": [-1218.3, 95.0], "boars": [
+			{"kind": "sow", "trick": "groom", "spot": [0, 0]}
 		]}
 	]
 }

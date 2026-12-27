@@ -1,6 +1,8 @@
 {
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
+  "pf_b6148": "replaced by kapitulna: Miodowa 12 is built whole as three houses in the Old Town's street set (2026-12-26)",
+  "pf_b1853": "replaced by senatorska_srebrny, the whole office at Miodowa and Senatorska",
   "blk_34627283": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
   "blk_34627284": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
   "blk_34627285": "replaced by sf_mirowska_786: Plac Mirowski 10 is built whole in the market's street set (2026-12-24)",
@@ -80,6 +82,22 @@
   "pf_b112": "replaced by aleje21_33: the house is built whole from the 3D view and photos (the first quests' route, 2026-12-25)",
   "pf_b174": "replaced by aleje21_33: the house is built whole from the 3D view and photos (the first quests' route, 2026-12-25)",
   "pf_b173": "replaced by aleje21_33: the house is built whole from the 3D view and photos (the first quests' route, 2026-12-25)",
-  "pf_30241325": "replaced by aleje11_19: the house is built whole from the 3D view and photos (the first quests' route, 2026-12-25)"
+  "pf_30241325": "replaced by aleje11_19: the house is built whole from the 3D view and photos (the first quests' route, 2026-12-25)",
+  "pf_b1885": "replaced by sf_bankowy_senatorska_1885: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
+  "pf_b1887": "replaced by sf_bankowy_senatorska_1887: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
+  "pf_b1890": "replaced by sf_bankowy_senatorska_1890: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
+  "pf_b372": "replaced by sf_bankowy_solidarnosci_372: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
+  "pf_b810": "replaced by sf_bankowy_saski_815: the house is built whole from the 3D view (Plac Bankowy squares, 2026-12-26)",
+  "pf_b811": "replaced by sf_bankowy_saski_815: the house is built whole from the 3D view (Plac Bankowy squares, 2026-12-26)",
+  "pf_b812": "replaced by sf_bankowy_saski_815: the house is built whole from the 3D view (Plac Bankowy squares, 2026-12-26)",
+  "pf_b1399": "replaced by prozna_14, the complete Wolanowski tenement with its pavement canopy",
+  "prozna": "replaced by prozna_7 and prozna_9. The street furniture remains in prozna_furniture",
+  "blk_422648044": "replaced by bagno_7: the slab, entrance wings and roof are built whole (2026-12-26)",
+  "blk_30621665": "replaced by bagno_5: the slab, entrance wings and roof are built whole (2026-12-26)",
+  "blk_30621666": "replaced by bagno_3: the slab, entrance wings and roof are built whole (2026-12-26)",
+  "pf_b495": "replaced by swietokrzyska_32_34: the flats and shops are built whole (2026-12-26)",
+  "pf_b1393": "replaced by swietokrzyska_32_34: the flats and shops are built whole (2026-12-26)",
+  "pf_b8233": "replaced by swietokrzyska_32_34: the flats and shops are built whole (2026-12-26)",
+  "m36": "replaced by nar_wybrzeze: the riverside hall is built whole from the 3D view and street photos (2026-12-26)"
  }
 }

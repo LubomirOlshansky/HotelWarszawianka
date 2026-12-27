@@ -49,6 +49,14 @@ class OrderJobs extends Jobs:
 		return {"stand": i, "road": 800.0, "name": "Door", "customer": "Customer", "across": false,
 				"ring": Vector3(800, 0, 0), "reached": false, "edge": -1, "finish": -1, "s": 0.0}
 
+class Waiting extends Main.Activity:
+	var waits := false
+	func awaits_player() -> bool:
+		return waits
+	func let_go() -> void:
+		waits = false
+
+
 var _problems := 0
 
 
@@ -166,13 +174,38 @@ func _order_arrival() -> void:
 	jobs.fail = false
 	jobs._stands[0].cool = false
 	main.quest_pin = order
-	# Take B while A is reserved, then quit B from QUESTS while parked at A.
+	# While A is reserved the other counters neither glow nor take the car (F 2026-12-27).
 	var second := jobs._stands[0].duplicate()
+	second.marker = Node3D.new()
+	rig.add_child(second.marker)
 	second.ring = Vector3(100, 0, 0)
 	second.at = second.ring
 	jobs._stands.append(second)
+	jobs._shown_for = -1  # shown before this one was built
 	car.position = second.ring
 	jobs._look_for_work()
+	_expect("with an order taken another counter is dark and starts nothing", jobs.idle() and not hud.card_showing()
+			and marker.visible and not second.marker.visible)
+	# On the way to a start the player asked for (a rival's ring) no counter works at all, until the ✕.
+	var rival := Waiting.new()
+	rig.add_child(rival)
+	rival.waits = true
+	main.activities.add(rival)
+	main.quest_pin = {}
+	jobs._look_for_work()
+	_expect("on the way to a rival's ring the counters are dark and start nothing", jobs.idle() and not hud.card_showing()
+			and not marker.visible and not second.marker.visible)
+	_expect("the ✕ lets the waiting one go", main.activities.abort() and not rival.waits)
+	jobs._look_for_work()
+	_expect("in free drive the counter works again", hud.card_is(jobs) and jobs.stage == Jobs.Stage.ORDER)
+	jobs._abandon("test")
+	jobs._close_result()
+	rival.waits = false
+	second.cool = false
+	jobs._stands[0].cool = false
+	main.quest_pin = order
+	# B taken before A was reserved: quit B from QUESTS while parked at A.
+	jobs._begin_kebab(1, 0)
 	main._show_target()
 	hud.press(0)
 	_expect("B is underway and A remains reserved", jobs.stage == Jobs.Stage.DELIVER and main.quest_pin == order)
@@ -256,7 +289,8 @@ func _taken_pin(e: Array) -> void:
 	# 2026-12-11 review: the hold moved from `_free_block` into the director's automatic-offer gate,
 	# so rivals and ŁUBER see it too (check_rivals.gd and check_ride_play.gd play it).
 	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.holds_offers(quest_pin), _drop_food_pickup,"))
-	_expect("main.gd `quest_on` counts an order as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"))
+	# Not `automatic_offers_held`: a taken tour holds offers too, and with focus its own bus and circle would hide.
+	_expect("main.gd `quest_on` counts an order and a waiting race as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)"))
 
 
 ## G12 part 2: the lists' rules (quest_lines.gd `rows`, `far_text`, `pin_reached`).

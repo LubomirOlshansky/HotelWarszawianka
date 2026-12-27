@@ -55,6 +55,8 @@ const PRAGA_APPROACH := {
 ## Rows 230–237: take off from the street or yard and aim just inside the model's roof.
 ## Nearby roofs can intercept the longer approach. A taller neighbour shares cells at Prosta.
 const MODEL_APPROACH := {
+	# Approach over Elektoralna, with both courts behind the target.
+	"urzad_miar": [Vector2(-1563.7, -833.9), Vector2(-1552.7, -814.8), 11.5],
 	"branicki_ns": [Vector2(-218.0, 176.0), Vector2(-208.3, 202.8), 8.0],
 	# The relocated hall and No. 6 both face a clear approach from Aleje.
 	"sowa": [Vector2(-62.6, 155.8), Vector2(-59.0, 174.0), 4.5],
@@ -92,7 +94,7 @@ const MODEL_APPROACH := {
 	"m33": [Vector2(-380, 531), Vector2(-391, 550), 8.0],
 	"m34": [Vector2(-2986, 162), Vector2(-2968, 162), 12.0],
 	"m35": [Vector2(1795, -1461), Vector2(1795, -1479), 8.0],
-	"m36": [Vector2(1491, -134), Vector2(1491, -152), 4.0],
+	"nar_wybrzeze": [Vector2(1491, -134), Vector2(1491, -152), 3.0],
 	"m37": [Vector2(2037, -1511), Vector2(2037, -1493), 9.0],
 	"m38": [Vector2(-2137, 308), Vector2(-2142, 291), 12.0],
 	"m39": [Vector2(-2213, 331), Vector2(-2217, 313), 9.0],
@@ -357,6 +359,8 @@ func _fly_checks() -> int:
 			alt = 20.0  # the hotel stands 31.5-40 m; its west link meets PZU Tower, whose 92 m cell at the seam would lift the heli over it
 		elif info["key"] == "cyfryzacja":
 			alt = 12.0  # the ministry stands 16.65 m; its west end is a few metres from Centrum Królewska, whose 54 m cell would lift the heli over it
+		elif info["key"] == "towarowa25":
+			alt = 5.0  # the low block stands 8.7 m; the 36 m office behind it shares its box and would lift the heli over it
 		elif info["key"] == "wschodnia_podm":
 			alt = 4.0  # the suburban hall stands 4.3-4.8 m to its eaves (folds 7.1 m); the 14 m Koleje Mazowieckie office in its box lifts the default over it
 		elif info["key"] == "port_halls":
