@@ -24,8 +24,6 @@ const GONE := 50.0
 ## Driven through or turned down, a circle offers itself again after REST s and from AWAY m off.
 const AWAY := 60.0
 const REST := 300.0
-## The pin goes a little before the circle (quest_lines.gd PIN_REACH); the choice stands this much longer (s).
-const KEPT := 60.0
 ## Between two looks a car drives less than this (m); further, it was put there.
 const JUMP := 25.0
 ## Two places nearer than this (m) are the same one.
@@ -34,27 +32,23 @@ const SAME := 3.0
 ## Seconds, for the rests: a check gives its own.
 var clock: Callable = func() -> float: return Time.get_ticks_msec() * 0.001
 
+## The choice led to its start: the pin goes (main.gd).
+var used: Callable = func() -> void: pass
+
 var _aim := Vector2.INF
-var _aim_until := INF
 ## place -> {"armed", "until", "last": where the car was, "in": a chosen start entered and not begun yet}
 var _places := {}
 
 
-## The player's pin stands at `at` now (Vector2.INF: none).
+## The player's pin stands at `at` now (Vector2.INF: none). The choice lives exactly as long as the pin: it stays on
+## the map up to the start (quest_lines.gd STARTS), so whoever changes their mind can take it off.
 func aim(at: Vector2) -> void:
 	_aim = at
-	_aim_until = INF
-
-
-## The pin at `at` went because the car is there.
-func keep(at: Vector2) -> void:
-	_aim = at
-	_aim_until = float(clock.call()) + KEPT
 
 
 ## The player asked for the start at `at`.
 func chosen(at: Vector2) -> bool:
-	return _aim.is_finite() and _aim.distance_to(at) < SAME and float(clock.call()) <= _aim_until
+	return _aim.is_finite() and _aim.distance_to(at) < SAME
 
 
 ## The start at `at` was not offered to a passing car lately.
@@ -70,6 +64,7 @@ func rest(at: Vector2) -> void:
 	s["until"] = float(clock.call()) + REST
 	if chosen(at):
 		_aim = Vector2.INF
+		used.call()
 
 
 ## The car at `p` (map x, z), `kmh` fast, by the circle at `at`. `free`: nothing else holds the player. `may_ask` off:

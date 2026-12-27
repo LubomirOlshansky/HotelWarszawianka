@@ -426,6 +426,7 @@ var _status: Panel
 var _status_title: Label
 var _status_clock: Label
 var _status_distance: Label
+var _status_tip: Label
 var _status_track: Control
 var _status_bar: Panel
 var _status_facts := {}
@@ -2215,7 +2216,7 @@ func pill_free() -> bool:
 ## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
-const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "rally_spot": 1, "bus_tour": 1, "unstuck": 2, "call": 3,
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "rally_spot": 1, "bus_tour": 1, "boar_rush": 1, "unstuck": 2, "call": 3,
 		"drag": 4, "drag_shift": 4, "closed_race": 4, "rally": 4}
 
 
@@ -2848,6 +2849,9 @@ func _build_status() -> void:
 	_status_distance = UiKit.line(_status, UiKit.STATUS_DISTANCE[large], pt, font_pt, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
 	_status_clock = UiKit.line(_status, UiKit.STATUS_STATE[large], pt, UiKit.T_META * Access.text_scale,
 			600, UiKit.SECONDARY_INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_status_tip = UiKit.line(_status, Rect2(), pt, UiKit.T_BODY * Access.text_scale, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_status_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_tip.hide()
 	var track: Rect2 = UiKit.STATUS_TRACK[large]
 	_status_track = Panel.new()
 	_status_track.position = (track.position * pt).round()
@@ -2907,6 +2911,19 @@ func _size_status() -> void:
 	if not _status_facts.is_empty():
 		_status_title.text = _objective(_status_facts.objective, _status_facts.badge)
 		_status_bar.size.x = _status_track.size.x * float(_status_facts.get("heat", _status_facts.progress))
+	_size_status_tip()
+
+
+func _size_status_tip() -> void:
+	var dims := UiKit.STATUS_LARGE if Access.text_scale > 1.0 else UiKit.STATUS
+	var height := 52.0 * Access.text_scale
+	UiKit.leading(_status_tip, UiKit.T_BODY * Access.text_scale, pt, height, 600)
+	_status_tip.position = (Vector2(8.0, dims.y - 5.0) * pt).round()
+	_status_tip.size = (Vector2(dims.x - 16.0, height) * pt).round()
+	var size_now := (Vector2(dims.x, dims.y + height * float(_status_tip.visible)) * pt).round()
+	_status.custom_minimum_size = size_now
+	_status.size = size_now
+	_mark()
 
 
 ## A call or a result: title, text, and up to three buttons (emit card_pressed(index)), each
@@ -3855,6 +3872,11 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 		messages.withdraw("status_hint")
 	_status_chase = chase
 	var action := Lang.pick(hint, hint_en)
+	var tip_text := action if facts.get("tip_row", false) else ""
+	if _status_tip.text != tip_text:
+		_status_tip.text = tip_text
+		_status_tip.visible = tip_text != ""
+		_size_status_tip()
 	title = Lang.title(title)
 	var objective := str(facts.get("address", title.get_slice(" → ", 1) if " → " in title else title))
 	if action != "" and (facts.get("urgent", false) or (chase and clock == "" and not facts.has("address"))):
@@ -3891,7 +3913,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 			messages.withdraw("status_hint")
 			_hint_key = shape
 			_hint_left = Chatter.read_time(action) + HINT_HOLD if action != "" else 0.0
-			if action != "" and action != objective and facts.get("explain", true) and not _hints_read.has(shape):
+			if action != "" and action != objective and tip_text == "" and facts.get("explain", true) and not _hints_read.has(shape):
 				_sync_messages()
 				messages.request({"channel": "toast", "priority": Messages.QUEST_LINE, "id": "status_hint",
 						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
@@ -5316,6 +5338,19 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 				_tri_rect(Rect2(at + Vector2(-0.56 + 0.4 * k, -0.28) * h, Vector2(0.3, 0.24) * h), white)
 			for k: float in [-0.36, 0.36]:
 				_tri_fan(at + Vector2(k, 0.34) * h, h * 0.17, 0.0, TAU, ink)
+		MapIcons.POI_SNOUT:
+			# A boar's face in `colour`: two ears, the pink snout with its nostrils, two tusks.
+			var h := half * 1.25
+			var ink := Color(OUTLINE, colour.a)
+			for k: float in [-0.7, 0.7]:
+				_tri_fan(at + Vector2(k, -0.7) * h, h * 0.36, 0.0, TAU, ink)
+			_tri_fan(at, h + o, 0.0, TAU, ink)
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_fan(at + Vector2(0, 0.24) * h, h * 0.5, 0.0, TAU, Color(1.0, 0.62, 0.66, colour.a))
+			for k: float in [-0.2, 0.2]:
+				_tri_fan(at + Vector2(k, 0.24) * h, h * 0.12, 0.0, TAU, ink)
+				_tri_fan(at + Vector2(k * 2.0, -0.4) * h, h * 0.12, 0.0, TAU, ink)
+				_tri_rect(Rect2(at + Vector2(k * 3.0 - 0.07, 0.1) * h, Vector2(0.14, 0.4) * h), white)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -6100,9 +6135,29 @@ func consume_nitro_taps() -> int:
 	return taps
 
 
+## A horn in the nitro's place, with the same finger, key and pad button: the zoo's truck alone has one (boar_rush.gd).
+## `ready`: how rested it is (0..1). `lit`: somebody would hear it, the disc pulses.
+var horn_on := false
+var _horn_ready := 1.0
+var _horn_lit := false
+
+
+func set_horn(on: bool, ready: float, lit: bool) -> void:
+	if on != horn_on and _pad != null:
+		_pad.queue_redraw()
+	horn_on = on
+	_horn_ready = ready
+	_horn_lit = lit
+
+
 ## G13: the nitro's state from the car (main.gd, every frame): owned (the disc shows), the kit's
 ## fill, N1's bottles and whether one burns. The disc redraws only when it would visibly change.
 func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+	if horn_on:  # the lent truck's horn has the disc (`set_horn`)
+		owned = true
+		charge = _horn_ready
+		bottles = 1
+		burning = _horn_lit and Time.get_ticks_msec() % 500 < 300
 	var q := roundf(charge * 48.0) / 48.0
 	if owned == nitro_owned and is_equal_approx(q, nitro_charge) and bottles == nitro_bottles and burning == nitro_burning:
 		return
@@ -8097,8 +8152,17 @@ func _draw_nitro(c: Vector2, held: bool) -> void:
 			_arr_ring(pts, cols, idx, c, r - 3.5 * pt, r, a0, lerpf(a0, a1, f), maxi(2, roundi(14.0 * f)),
 					hot if f >= 0.999 else Color(0.6, 0.6, 0.62))
 	var ink := ACCENT if lit else (INK if ready else SUB)
-	_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
-	_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)
+	if horn_on:
+		# An old bulb horn, so nobody takes it for the sound switch: the rubber bulb, the tube, the bell.
+		c.x -= 2.5 * pt
+		_arr_ring(pts, cols, idx, c + Vector2(-7.5, 0) * pt, 0.0, 4.6 * pt, 0.0, TAU, 14, ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-4, -1.4) * pt, c + Vector2(4, -1.8) * pt, c + Vector2(4, 1.8) * pt, c + Vector2(-4, 1.4) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(3, -1.8) * pt, c + Vector2(7.5, -4) * pt, c + Vector2(10.5, -8.5) * pt, c + Vector2(10.5, 8.5) * pt, c + Vector2(7.5, 4) * pt, c + Vector2(3, 1.8) * pt], ink)
+		for k in 2:
+			_arr_ring(pts, cols, idx, c + Vector2(8, 0) * pt, (4.8 + 3.2 * k) * pt, (6.3 + 3.2 * k) * pt, -0.6, 0.6, 5, ink)
+	else:
+		_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)
 	RenderingServer.canvas_item_add_triangle_array(_pad.get_canvas_item(), idx, pts, cols)
 
 

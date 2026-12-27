@@ -1,35 +1,147 @@
 {
 	"_note": "Bokiem na Narodowym, the drift in the Stadion Narodowy venue (docs/design/drift-narodowy.md 0b and 6, critique-drift.md section 4; drift_venue.gd builds the stadium round the floor). A track is its ideal line as segments from a start point and heading (yaw in degrees, 0 = towards -z, + = left, the game's rotation.y); `straight` m, `arc` [radius m, sweep degrees, +1 left / -1 right]. Zones: `zona` (the tail at the outer board) and `klip` (the nose at an inner cone), on a segment between two fractions of it, BOARD m from the line. Words: [Polish, English] (warsaw-tone). Islands (the stadium, PR 2): the grass inside each loop, the loop's radius less 6.5 m: the KLIP cones stand on the asphalt. Boards (PR 2): the LED rings' words (and the track wall's banners' colours), Polish only in the world (the 5x7 pixel font) with the English gloss here, `fg` and `bg` their colours; parody sponsors only (warsaw-tone). Screens: the stages' and the spire cube's two short lines each (one word a line), with the whole phrase and its English in `text`.",
 	"tracks": {
-		"osemka": {
-			"name": ["Ósemka", "Figure eight"],
-			"start": [5.0, 24.0],
+		"patelnia": {
+			"name": ["Patelnia", "The Frying Pan"],
+			"asks": ["Jeden bok dookoła jajka. Drugie kółko (żółte) ciaśniejsze.", "One slide round the egg. The second lap (yellow) is tighter."],
+			"rival": ["Przebij Kaśkę", "Beat Kaśka"],
+			"start": [52.0, -20.0],
 			"yaw": 90.0,
 			"segments": [
-				{"straight": 40.0},
-				{"arc": [24.0, 216.87, -1]},
-				{"straight": 56.0},
-				{"arc": [18.0, 253.74, 1]},
-				{"straight": 56.0},
-				{"arc": [24.0, 216.80, -1]},
-				{"straight": 40.0}
+				{"straight": 48.0},
+				{"arc": [24.0, 360.0, 1]},
+				{"arc": [16.0, 180.0, 1]},
+				{"straight": 32.0}
 			],
 			"zones": [
-				{"kind": "zona", "seg": 1, "from": 0.33, "to": 0.62, "side": "out"},
-				{"kind": "klip", "seg": 1, "from": 0.80, "to": 0.90, "side": "in"},
-				{"kind": "klip", "seg": 4, "from": 0.70, "to": 0.82, "side": "in"},
-				{"kind": "klip", "seg": 3, "from": 0.14, "to": 0.24, "side": "in"},
-				{"kind": "zona", "seg": 3, "from": 0.42, "to": 0.72, "side": "out"}
+				{"kind": "klip", "seg": 1, "from": 0.09, "to": 0.17, "side": "in"},
+				{"kind": "zona", "seg": 1, "from": 0.27, "to": 0.42, "side": "out"},
+				{"kind": "klip", "seg": 1, "from": 0.53, "to": 0.61, "side": "in"},
+				{"kind": "zona", "seg": 1, "from": 0.78, "to": 0.92, "side": "out"},
+				{"kind": "klip", "seg": 2, "from": 0.35, "to": 0.65, "side": "in"}
 			],
-			"islands": [[-35.0, 0.0, 17.5, 17.5], [35.0, 0.0, 11.5, 11.5]]
+			"islands": [[4.0, -3.0, 8.5, 8.5, "pan"]],
+			"pans": [[4.0, 4.0, 29.5]],
+			"second": 2,
+			"things": [["egg", 3.0, -1.5], ["date", 7.5, -7.0, 20], ["pigeons", 8.4, 1.2]],
+			"goals": [["reach", 2500], ["slide", 170], ["points", 4800]]
+		},
+		"osemka": {
+			"name": ["Ósemka", "The Figure Eight"],
+			"asks": ["Dwie przekładki, tył idzie z lewej na prawą i z powrotem.", "Two transitions: the tail goes from one side to the other and back."],
+			"rival": ["Przebij Hrabiego", "Beat Hrabia"],
+			"start": [-47.0, 33.0],
+			"yaw": 0.0,
+			"segments": [
+				{"straight": 34.0},
+				{"arc": [22.0, 150.0, -1]},
+				{"straight": 24.826},
+				{"arc": [21.0, 300.0, 1]},
+				{"straight": 24.826},
+				{"arc": [22.0, 54.0, -1]},
+				{"straight": 6.0}
+			],
+			"zones": [
+				{"kind": "klip", "seg": 1, "from": 0.5, "to": 0.7, "side": "in"},
+				{"kind": "zona", "seg": 1, "from": 0.76, "to": 0.96, "side": "out"},
+				{"kind": "klip", "seg": 3, "from": 0.18, "to": 0.31, "side": "in"},
+				{"kind": "zona", "seg": 3, "from": 0.46, "to": 0.67, "side": "out"},
+				{"kind": "klip", "seg": 3, "from": 0.79, "to": 0.9, "side": "in"},
+				{"kind": "klip", "seg": 5, "from": 0.16, "to": 0.58, "side": "in"}
+			],
+			"islands": [[-25.0, -1.0, 12.0, 12.0], [24.65, -1.0, 14.5, 14.5]],
+			"road": {"colour": "#4b4e56", "edge": "#8d919b", "half": 3.4},
+			"goals": [["reach", 1200], ["swings", 2], ["points", 5000]]
+		},
+		"agrafka": {
+			"name": ["Agrafka", "The Safety Pin"],
+			"asks": ["Pięć nawrotów, każdy ciaśniejszy. Na ostatnich ręczny to nie wstyd.", "Five hairpins, each tighter. No shame in the handbrake on the last ones."],
+			"rival": ["Przebij babcię Leny", "Beat Lena's gran"],
+			"start": [-60.0, 21.0],
+			"yaw": 0.0,
+			"segments": [
+				{"straight": 30.0},
+				{"arc": [14.0, 180.0, -1]},
+				{"straight": 18.0},
+				{"arc": [13.0, 180.0, 1]},
+				{"straight": 18.0},
+				{"arc": [12.0, 180.0, -1]},
+				{"straight": 18.0},
+				{"arc": [11.0, 180.0, 1]},
+				{"straight": 18.0},
+				{"arc": [10.0, 180.0, -1]},
+				{"straight": 30.0}
+			],
+			"zones": [
+				{"kind": "klip", "seg": 1, "from": 0.3, "to": 0.7, "side": "in"},
+				{"kind": "zona", "seg": 3, "from": 0.3, "to": 0.75, "side": "out"},
+				{"kind": "klip", "seg": 5, "from": 0.3, "to": 0.7, "side": "in"},
+				{"kind": "zona", "seg": 7, "from": 0.3, "to": 0.75, "side": "out"},
+				{"kind": "klip", "seg": 9, "from": 0.3, "to": 0.7, "side": "in"}
+			],
+			"islands": [[-46.0, 4.0, 4.4, 6.0, "grass"], [-19.0, -4.0, 3.8, 6.0, "grass"], [6.0, 4.0, 3.2, 6.0, "grass"], [29.0, -4.0, 2.6, 6.0, "grass"], [50.0, 4.0, 2.2, 6.0, "grass"]],
+			"road": {"colour": "#aab2bd", "edge": "#5c636d", "half": 1.0},
+			"things": [["barrel", -46.0, -9.0], ["barrel", -19.0, 9.0], ["barrel", 6.0, -9.0], ["barrel", 29.0, 9.0], ["barrel", 50.0, -9.0], ["pin", 71.2, 0.0]],
+			"goals": [["reach", 2500], ["yanks", 4], ["points", 6000]]
+		},
+		"wisla": {
+			"name": ["Wisła", "The Vistula"],
+			"asks": ["Pod prąd, od mostu do mostu: przekładka za przekładką.", "Upstream, bridge to bridge: one transition after another."],
+			"rival": ["Przebij Bjørna", "Beat Bjørn"],
+			"start": [60.0, -5.42],
+			"yaw": 45.0,
+			"segments": [
+				{"straight": 18},
+				{"arc": [20, 90, 1]},
+				{"straight": 14},
+				{"arc": [20, 90, -1]},
+				{"straight": 10},
+				{"arc": [20, 135, 1]},
+				{"straight": 12},
+				{"arc": [20, 135, 1]},
+				{"straight": 14},
+				{"arc": [20, 90, -1]},
+				{"straight": 14},
+				{"arc": [20, 90, 1]},
+				{"straight": 12}
+			],
+			"zones": [
+				{"kind": "klip", "seg": 1, "from": 0.35, "to": 0.7, "side": "in"},
+				{"kind": "zona", "seg": 3, "from": 0.3, "to": 0.75, "side": "out"},
+				{"kind": "zona", "seg": 5, "from": 0.35, "to": 0.6, "side": "out"},
+				{"kind": "klip", "seg": 7, "from": 0.3, "to": 0.6, "side": "in"},
+				{"kind": "zona", "seg": 9, "from": 0.3, "to": 0.75, "side": "out"},
+				{"kind": "klip", "seg": 11, "from": 0.3, "to": 0.7, "side": "in"}
+			],
+			"islands": [[-38.0, 5.0, 11.0, 11.0, "stage"], [35.0, 4.0, 11.0, 11.0, "sand"]],
+			"road": {"colour": "#2a6592", "edge": "#9fd0e6", "half": 4.2},
+			"things": [["barge", 35.0, 4.0, 62]],
+			"marks": [[1, "MOST GDAŃSKI"], [3, "ŚLĄSKO-DĄBROWSKI"], [5, "ŚWIĘTOKRZYSKI"], [7, "PONIATOWSKIEGO"], [9, "ŁAZIENKOWSKI"], [11, "SIEKIERKOWSKI"]],
+			"goals": [["reach", 1500], ["chain", 3], ["points", 3500]]
 		}
 	},
+	"order": ["patelnia", "osemka", "agrafka", "wisla"],
 	"words": {
+		"tracks": ["TORY", "TRACKS"],
+		"no_finish": ["NIE MA METY", "DIDN'T FINISH"],
+		"new_star": ["NOWA GWIAZDKA!", "NEW STAR!"],
+		"new_stars": ["%d NOWE GWIAZDKI!", "%d NEW STARS!"],
+		"all_stars": ["KOMPLET! Narodowy jest twój. Do pierwszego meczu.", "ALL OF THEM! The Narodowy is yours. Until the next match."],
+		"goal_reach": ["%s punktów", "%s points"],
+		"goal_swings": ["Przekładki: %s", "Transitions: %s"],
+		"goal_chain": ["Przekładki bez przerwy: %s", "Transitions in one go: %s"],
+		"goal_slide": ["Jeden bok: %s m", "One slide: %s m"],
+		"goal_yanks": ["Nawroty z ręcznym: %s", "Handbrake hairpins: %s"],
+		"live_swings": ["PRZEKŁADKI", "TRANSITIONS"],
+		"live_chain": ["BEZ PRZERWY", "IN ONE GO"],
+		"live_slide": ["JEDEN BOK", "ONE SLIDE"],
+		"live_yanks": ["Z RĘCZNYM", "HANDBRAKE"],
 		"time": ["CZAS", "TIME"],
 		"bank": ["ZAKSIĘGOWANE", "BANKED"],
 		"zona": ["ZONA!", "ZONE!"],
 		"klip": ["KLIP!", "CLIP!"],
 		"flick": ["PRZEKŁADKA!", "TRANSITION!"],
+		"yank": ["NAWRÓT!", "HAIRPIN!"],
 		"spin": ["BĄCZEK!", "SPIN!"],
 		"retry": ["PONÓW", "RETRY"],
 		"leave": ["WYJDŹ", "EXIT"],
@@ -82,8 +194,8 @@
 	},
 	"event": {
 		"_note": "The side quest (drift_event.gd): q_line is the qualifying cut, set so that a clumsy driver passes it in a few tries and a late one at once (check_drift_event Q); the board's other two names and scores (names only, no cars).",
-		"q_line": 1500,
-		"board": [["Kaśka „Ścinka”", 2400], ["Bjørn", 1900]]
+		"q_line": 1800,
+		"board": [["Kaśka „Ścinka”", 4900], ["Bjørn", 3600]]
 	},
 	"boards": [
 		{"text": ["TURBO TUR", "Turbo Tur (a parody energy drink; a tur is an aurochs)"], "fg": "#2a1606", "bg": "#ff7a1a"},

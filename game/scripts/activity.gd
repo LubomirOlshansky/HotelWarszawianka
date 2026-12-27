@@ -260,6 +260,8 @@ var first_call: float = Pacer.num("activity", "first_call")
 var call_cool: float = Pacer.num("activity", "call_cool")
 ## A call or an offer nobody answers goes after this long (s).
 var card_life := 12.0
+## The opened offer's own time (s), for one with a story to read and a choice to make; 0: `card_life`, as the ring's.
+var opened_life := 0.0
 ## The run gives up after this long (s) without finishing; 0 for no limit.
 var play_limit := 0.0
 ## The target ring's radius (m): the stop assist's ring.
@@ -582,7 +584,7 @@ func _process(dt: float) -> void:
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
-			elif _t > card_life and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
+			elif _t > life_now() and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
 				close_offer("expired", "timer")
 				_hide_own_card()
 				if phase == Phase.RING:
@@ -793,6 +795,11 @@ func invitation_id() -> String:
 ## call, past the quiet time after a finish); true with a HUD that has none (a check's).
 func _call_gate() -> bool:
 	return hud == null or not hud.has_method("call_ok") or bool(hud.call_ok())
+
+
+## How long the call or the opened offer that is up now waits for a press (s).
+func life_now() -> float:
+	return opened_life if phase == Phase.OFFER and opened_life > 0.0 else card_life
 
 
 ## The quiet time after a finish is on (hud.gd `offers_quiet`, TD-3): an offer that does not ask the
@@ -1054,7 +1061,8 @@ func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true) -> vo
 	var how := StartCircle.Enter.NO
 	if at.is_finite() and vehicle.is_valid():
 		var v: Array = vehicle.call()
-		how = starts.enter(at, Vector2(v[0].x, v[0].z), absf(float(v[1])), bool(v[2]), str(start_blocker.call()) == "", may_ask)
+		how = starts.enter(at, Vector2(v[0].x, v[0].z), absf(float(v[1])), bool(v[2]), str(start_blocker.call()) == "",
+				may_ask and not bool(order_holds_offers.call()))  # nobody asked for the card: an order on its way holds it
 	if how == StartCircle.Enter.BUTTON and (hud.pill_shown(pill) or hud.pill_free_for(pill)):
 		if not hud.pill_shown(pill):
 			hud.show_pill(str(words[0]), str(words[1]), pill)

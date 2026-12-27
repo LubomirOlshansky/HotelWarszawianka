@@ -27,8 +27,23 @@ var bends: Array[int] = []
 var flips := PackedFloat32Array()
 ## Zones: {"kind", "side", "s0", "s1", "sign" (the bend's), "points": PackedVector2Array along the board}.
 var zones: Array[Dictionary] = []
-## Grass islands [x, z, half width, half depth] (floor decoration, not a rule).
+## Islands [x, z, half width, half depth, kind]: "stage" (grass, a stage on it, flames round it; the kind left out),
+## "grass" or "sand" (nothing on it). The car is slow on all of them.
 var islands: Array = []
+## What dresses the track (drift_dress.gd): its painted road, the pans [x, z, radius], the things standing on it, and from
+## which segment on the line is yellow (a second lap round the same place; -1 none).
+var road := {}
+var pans: Array = []
+var things: Array = []
+var second := -1
+## The bends' names said on the way, [segment, name] (Wisła's bridges).
+var marks: Array = []
+## The stars' goals (drift_stars.gd).
+var goals: Array = []
+## Its name, what it asks for, and whose points its first star beats, each [pl, en].
+var title: Array = ["", ""]
+var asks: Array = ["", ""]
+var rival: Array = ["", ""]
 static var _data: Dictionary = {}
 
 
@@ -66,6 +81,24 @@ static func load_track(id: String) -> RefCounted:
 	return line
 
 
+## Every track's id, in the order they are offered.
+static func ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	for id: String in data().get("order", []):
+		out.append(id)
+	return out
+
+
+## This track is driven with the handbrake (the test driver may pull it).
+func by_hand() -> bool:
+	return goals.any(func(g: Array) -> bool: return str(g[0]) == "yanks")
+
+
+## An island has a stage (and flames).
+static func staged(isl: Array) -> bool:
+	return isl.size() < 5 or str(isl[4]) == "stage"
+
+
 ## The forward direction on the floor (x, z) of heading `y` (rad): rotation.y's -z turned by y.
 static func dir(y: float) -> Vector2:
 	return Vector2(-sin(y), -cos(y))
@@ -79,6 +112,15 @@ static func left(y: float) -> Vector2:
 func build(t: Dictionary) -> void:
 	name_pair = t.get("name", [key, key])
 	islands = t.get("islands", [])
+	road = t.get("road", {})
+	pans = t.get("pans", [])
+	things = t.get("things", [])
+	second = int(t.get("second", -1))
+	marks = t.get("marks", [])
+	goals = t.get("goals", [])
+	title = t.get("name", title)
+	asks = t.get("asks", asks)
+	rival = t.get("rival", rival)
 	var st: Array = t.get("start", [0.0, 0.0])
 	var p := Vector2(float(st[0]), float(st[1]))
 	var y := deg_to_rad(float(t.get("yaw", 0.0)))

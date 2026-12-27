@@ -64,6 +64,9 @@ const STORY_ROWS := 12
 const GROUP_KEEP := {"cassette": 3}
 ## The quest pin counts as reached within this many metres (ground plane).
 const PIN_REACH := 25.0
+## The groups whose place is a start circle (start_circle.gd), a friend's or a stand's: driving in starts it, so its pin
+## stays, to be seen and taken off, until the start has used it.
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story"]
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -176,7 +179,7 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
-	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR or str(pin.get("group", "")) in STARTS:
 		return false
 	return at.distance_to(pin["at"]) <= PIN_REACH
 

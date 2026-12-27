@@ -5,6 +5,9 @@
 
 ## Backlog
 - fixed: the Karowa rally's offer lay over both pedals, so braking or the gas took it (found by playing this change)
+- fixed: a mission picked on the map stays there, and can be taken off, right up to its circle; before, its pin went 25 m short while the start stayed armed (code review PM-01)
+- fixed: a circle only driven through shows no offer while a kebab order is on its way (code review PM-02)
+- found: the timed boar round-up (DEV only, `boar_rush.gd`) still asks the player to stop in its 5 m circle and press a button; its own thread moves it to `circle_tick`
 - found: with an offer up, the helicopter button does nothing and says nothing
 - fixed: the bus tour, the races, the pub and the office door asked the player to stop in a small circle and press a button (F, 2026-12-26)
 

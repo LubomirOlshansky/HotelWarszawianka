@@ -8,8 +8,8 @@ extends RefCounted
 ##   - `spire_mesh`: the centre spire with its hub, the hanging screen cube and the cables to the roof's edge.
 ##   - `crowd`: one MultiMesh of figures on the treads, front rows first, so a tier's cap takes the first N.
 ##   - `dress`: the lit dressing added to the floor's mesh (the actors' material, no extra draw call): the
-##     apron to the stands, the concrete track wall along the loops' offsets (drift_yard.gd makes it
-##     solid), tyre stacks on the loops' far sides, the islands' red and white
+##     apron to the stands, the concrete track wall round the line (drift_yard.gd makes it
+##     solid), tyre stacks at its two far ends, the islands' red and white
 ##     kerbs, the stages and their truss, the inflatable Turbo Tur can, the flame posts.
 ##   - `flame_mesh`, `flame_spots`: the flame jets' shape and where they stand (drift_stadium.gd pools them).
 ##   - `atlas`: the boards' words (drift_tracks.json `boards`, Polish only in the world, the 5×7 pixel font)
@@ -65,10 +65,11 @@ const NEEDLE_Y := 100.0
 const CUBE := Vector2(8.0, 5.0)
 ## Where the stages' screens and what stands on the track face (yaw 45°).
 const FACE := Vector2(0.70710678, 0.70710678)
-## The track wall: the loops' radius plus WALL_OFF, WALL_H high; tyre stacks on each loop's far side.
+## The track wall: WALL_OFF off the line's outermost parts, WALL_H high; tyre stacks where it faces +x or -x.
 const WALL_OFF := 8.0
 const WALL_H := 1.15
 const TYRE_ARC := 0.75
+const WALL_STEP := 1.4
 ## The kerb round each island and the flame posts on it.
 const KERB_W := 0.6
 const FLAMES_PER_ISLAND := 4
@@ -272,55 +273,45 @@ static func lit_prism(st: SurfaceTool, c: Vector3, r: float, h: float, sides: in
 
 # --- the track's own shapes -------------------------------------------------------------------------
 
-## The line's loops: [centre (Vector2), radius], one each (the west loop's two arcs are one).
-static func loops(ln: RefCounted) -> Array:
-	var out: Array = []
-	for d: Dictionary in ln.segments:
-		if d["kind"] != "arc":
-			continue
-		var c: Vector2 = d["centre"]
-		var seen := false
-		for l: Array in out:
-			if (l[0] as Vector2).distance_to(c) < 1.0:
-				seen = true
-		if not seen:
-			out.append([c, float(d["r"])])
-	return out
-
-
-## The track wall's path: round both loops at their radius + WALL_OFF, joined by the outer tangents
-## (a closed polygon, points about 1.5 m apart). Empty unless the line has two loops.
+## The track wall's path (a closed convex polygon, its bends in steps of about WALL_STEP m): WALL_OFF off the outermost
+## parts of the line, whatever its shape. Convex on purpose: the car can always turn round inside it, and
+## drift_body.gd's fence is one convex shape.
 static func wall_path(ln: RefCounted) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var lp := loops(ln)
-	if lp.size() != 2:
+	var hull := Geometry2D.convex_hull(ln.pos)  # closed: the first point again at the end
+	var n := hull.size() - 1
+	if n < 3:
 		return out
-	var c1: Vector2 = lp[0][0]
-	var r1: float = float(lp[0][1]) + WALL_OFF
-	var c2: Vector2 = lp[1][0]
-	var r2: float = float(lp[1][1]) + WALL_OFF
-	var d := c1.distance_to(c2)
-	var a0 := (c2 - c1).angle()
-	var th := acos(clampf((r1 - r2) / d, -1.0, 1.0))
-	# The far side of loop 2, the tangent back to loop 1, round loop 1's far side, the tangent to loop 2.
-	_arc(out, c2, r2, a0 - th, a0 + th)
-	_arc(out, c1, r1, a0 + th, a0 + TAU - th)
-	out.append(out[0])  # the far tangent: without it the wall had a 70 m hole by the paddock (seen from the car)
+	var turn := signf((hull[1] - hull[0]).cross(hull[2] - hull[1]))
+	var raw := PackedVector2Array()
+	for i in n:
+		# Round each corner of the hull from one edge's outward normal to the next one's.
+		var before := (hull[i] - hull[(i + n - 1) % n]).orthogonal() * turn
+		var after := (hull[i + 1] - hull[i]).orthogonal() * turn
+		var swing := before.angle_to(after)
+		var steps := maxi(1, ceili(absf(swing) * WALL_OFF / WALL_STEP))
+		for k in steps + 1:
+			raw.append(hull[i] + Vector2.from_angle(before.angle() + swing * k / steps) * WALL_OFF)
+	for i in raw.size():
+		# The line's own bends come sampled every half metre: thin them out, but keep both ends of a straight.
+		var next := raw[(i + 1) % raw.size()]
+		if out.is_empty() or out[out.size() - 1].distance_to(raw[i]) >= WALL_STEP or raw[i].distance_to(next) > WALL_STEP * 1.5:
+			out.append(raw[i])
+	out.append(out[0])
 	return out
 
 
-static func _arc(out: PackedVector2Array, c: Vector2, r: float, a0: float, a1: float) -> void:
-	var n := maxi(2, ceili(r * (a1 - a0) / 1.5))
-	for i in n + 1:
-		var a := lerpf(a0, a1, float(i) / n)
-		out.append(c + Vector2(cos(a), sin(a)) * r)
+## Tyre stacks stand in front of the wall where it faces one of the far ends (+x, -x): its outward normal `out_n`.
+static func tyres_at(out_n: Vector2) -> bool:
+	return absf(out_n.x) > cos(TYRE_ARC)
 
 
 ## The flame posts' tops (stadium coordinates): FLAMES_PER_ISLAND round each island's rim.
 static func flame_spots(ln: RefCounted) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for isl: Array in ln.islands:
-		out.append_array(flame_spots_for(isl))
+		if DriftLine.staged(isl):
+			out.append_array(flame_spots_for(isl))
 	return out
 
 
@@ -340,9 +331,9 @@ static func dress(st: SurfaceTool, ln: RefCounted, glow: float) -> void:
 		var ai := Vector2(clampf(a.x, -HALF.x, HALF.x), clampf(a.y, -HALF.y, HALF.y))
 		var bi := Vector2(clampf(b.x, -HALF.x, HALF.x), clampf(b.y, -HALF.y, HALF.y))
 		lit_quad(st, [Vector3(ai.x, 0, ai.y), Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(bi.x, 0, bi.y)], Vector3.UP, APRON, glow)
-	# The track wall along the loops' offsets, and its tyre stacks on each loop's far side.
+	# The track wall, and its tyre stacks at the far ends.
 	var wp := wall_path(ln)
-	var lp := loops(ln)
+	var k := 0
 	for i in wp.size() - 1:
 		var a := wp[i]
 		var b := wp[i + 1]
@@ -352,16 +343,10 @@ static func dress(st: SurfaceTool, ln: RefCounted, glow: float) -> void:
 		var out_n := _out_normal(wp, i)
 		var c := mid + out_n * 0.3
 		lit_box(st, Vector3(c.x, WALL_H * 0.5, c.y), Vector3(0.6, WALL_H, a.distance_to(b) + 0.02), atan2(-(b - a).x, -(b - a).y), WALL, glow)
-	if lp.size() == 2:
-		var c1: Vector2 = lp[0][0]
-		var c2: Vector2 = lp[1][0]
-		var k := 0
-		for pair in [[c1, float(lp[0][1]), (c1 - c2).angle()], [c2, float(lp[1][1]), (c2 - c1).angle()]]:
-			var r: float = float(pair[1]) + WALL_OFF - 0.45
-			var n := int(r * TYRE_ARC * 2.0 / 0.72)
-			for j in n + 1:
-				var a: float = float(pair[2]) - TYRE_ARC + 2.0 * TYRE_ARC * float(j) / n
-				var p: Vector2 = (pair[0] as Vector2) + Vector2(cos(a), sin(a)) * r
+		if tyres_at(out_n):
+			var n := maxi(1, roundi(a.distance_to(b) / 0.72))
+			for j in n:
+				var p := a.lerp(b, (j + 0.5) / n) - out_n * 0.45
 				k += 1
 				lit_prism(st, Vector3(p.x, 0, p.y), 0.36, 0.85, 8, TYRE_PAINT if k % 3 == 0 else TYRE, TYRE.lightened(0.15), glow)
 	# The islands' kerbs, their stages and flame posts; the can on the first.
@@ -382,6 +367,8 @@ static func dress(st: SurfaceTool, ln: RefCounted, glow: float) -> void:
 			for p: Vector2 in q:
 				q3.append(Vector3(ic.x + p.x, 0.02, ic.y + p.y))
 			lit_quad(st, q3, Vector3.UP, KERB_RED if i % 2 == 0 else KERB_WHITE, glow)
+		if not DriftLine.staged(isl):
+			continue
 		var yaw := _stage_yaw()
 		var bs := Basis(Vector3.UP, yaw)
 		var sc := Vector3(ic.x, 0, ic.y) + bs * Vector3(0, 0, -1.0)
@@ -514,6 +501,8 @@ static func bowl_mesh(ln: RefCounted, extra := Callable()) -> ArrayMesh:
 	var screens := screen_lines()
 	var si := 0
 	for isl: Array in ln.islands:
+		if not DriftLine.staged(isl):
+			continue
 		var sc := Vector3(float(isl[0]), 0, float(isl[1])) + bs * Vector3(0, 0, -1.0)
 		var face := sc + bs * Vector3(0, 0, -2.6)
 		var pair: Array = screens[mini(si, screens.size() - 1)]
@@ -555,7 +544,7 @@ static func _boards_along(st: SurfaceTool, pts: PackedVector2Array, inward: Arra
 			var sp := spans[k % n_b]
 			var blen := (sp.y - sp.x) * TEXEL
 			var pos := s + p - board_s
-			var in_board := pos < blen
+			var in_board := pos < blen - 1e-6  # a rounding error short of its end the step was too small to add up: it never ended
 			var end_in := blen if in_board else blen + BOARD_GAP
 			var step := minf(end_in - pos, seg - p)
 			if step > 1e-5 and on[i]:

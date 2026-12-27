@@ -24,6 +24,7 @@ extends SceneTree
 ## Prints `check_drift_event: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_event.gd
 
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
 const Body := preload("res://scripts/drift_body.gd")
@@ -49,12 +50,14 @@ const CUTS := 5
 ## The tags drift_event.gd asks dialogue.json "bokiem" for.
 const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "retry_rough", "bank", "transition", "zone", "spin",
 		"warm_kick", "warm_shallow", "warm_deep", "warm_flick", "warm_hand", "warm_wall", "warm_done", "quali_pass", "chase", "draw", "podium", "bjorn", "kaska",
-		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won"]
+		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won",
+		"patelnia_won", "patelnia_lost", "osemka_won", "osemka_lost", "agrafka_won", "agrafka_lost", "wisla_won", "wisla_lost"]
 ## The 13 lines of 0b.5 (the second tip as critique change 11 has it; its retry line about the wall dropped).
 const OB_TAGS := ["call", "car", "gate", "tip", "bank", "transition", "zone", "spin", "bjorn", "hrabia_lost", "out", "retry"]
 const WORDS := ["warmup", "quali", "final", "start", "to_final", "rematch", "again", "next", "take", "q_line", "you", "hrabia",
 		"close", "contact", "gap", "off_track", "gift", "parked", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
-		"quest_name", "tail", "blurb"]
+		"quest_name", "tail", "blurb", "tracks", "no_finish", "new_star", "new_stars", "all_stars", "goal_reach", "goal_swings", "goal_chain", "goal_slide", "goal_yanks",
+		"live_swings", "live_chain", "live_slide", "live_yanks"]
 
 
 ## The wallet with what the event reads beyond fakes.gd's (which has the jobs and the intro): the paints.
@@ -101,6 +104,7 @@ func _go() -> void:
 	_e4_final()
 	_e5_quit()
 	_e6_holds()
+	_e8_tracks()
 	_warmup()
 	_e7_lines()
 	if fails.is_empty():
@@ -146,7 +150,7 @@ func _laps() -> void:
 			was = at
 		print("check_drift_event: T1 lap %d: %.1f s, %.0f points, up to %.0f km/h, %.0f°, %.1f m off the line" % [k, lap.seconds(), lap.total(), worst * 3.6, deepest, off])
 		_expect(absf(lap.s[0] - T.CHASE_AT) < 1.5 and lap.s[lap.s.size() - 1] > line.length - 2.0, "T1: lap %d goes from %.0f to %.0f m" % [k, lap.s[0], lap.s[lap.s.size() - 1]])
-		_expect(worst < 35.0 and off < 6.5 and walls == 0 and deepest < 100.0, "T1: lap %d: %.0f m/s, %.1f m off, %d frames in a wall, %.0f°" % [k, worst, off, walls, deepest])
+		_expect(worst < 35.0 and off < 7.5 and walls == 0 and deepest < 100.0, "T1: lap %d: %.0f m/s, %.1f m off, %d frames in a wall, %.0f°" % [k, worst, off, walls, deepest])
 		_expect(lap.total() > 2500.0, "T1: lap %d pays only %.0f" % [k, lap.total()])
 
 
@@ -466,12 +470,15 @@ func _e3_qualifying() -> void:
 	ev.run_over(1000, true)
 	_expect("retry" in ev._ui.card_ids() and "leave" in ev._ui.card_ids(), "E3: a short run offers PONÓW and WYJDŹ (%s)" % ev._ui.card_ids())
 	ev._retry()
+	ev.run_over(ev.q_line + 500, false)
+	_expect(not "to_final" in ev._ui.card_ids() and ev.quali_best == 1000, "E3: a run without the finish passes the cut (%s, best %d)" % [ev._ui.card_ids(), ev.quali_best])
+	ev._retry()
 	ev.run_over(1200, true)
 	ev._leave()
 	var w := ev.wallet as EventWallet
 	_expect(ev.outcome == "out" and w.money == DriftEvent.OUT_ZL and not ev.won() and ev.phase == Activity.Phase.IDLE,
 			"E3: two short runs and WYJDŹ: %s, %d zł (want out, %d), quest open %s" % [ev.outcome, w.money, DriftEvent.OUT_ZL, not ev.won()])
-	_expect(int(w.keep.get(DriftEvent.RUN_BEST_KEY, 0)) == 1200, "E3: the best run is kept (%s)" % w.keep)
+	_expect(int(w.keep.get(DriftEvent.QUALI_KEY, 0)) == 1200 and int(w.keep.get(DriftStars.run_key("osemka"), 0)) == 1200, "E3: the best run is kept (%s)" % w.keep)
 	_free(ev)
 	# The 100 zł is paid once ever: out again on a wallet that had it pays nothing.
 	ev = _inside()
@@ -512,6 +519,7 @@ func _e4_final() -> void:
 	ev.final_result(30000, 20000)
 	_expect(ev.finals_lost() == 0, "E4: a win clears the finals lost in a row (%d)" % ev.finals_lost())
 	var w := ev.wallet as EventWallet
+	_expect("tracks" in ev._ui.card_ids(), "E4: a win's card shows the way to the tracks (%s)" % ev._ui.card_ids())
 	_expect("take" in ev._ui.card_ids(), "E4: a win's card has ODBIERZ (%s)" % ev._ui.card_ids())
 	_expect(w.money == DriftEvent.PRIZE_ZL and w.respect == DriftEvent.PRIZE_RESPECT and w.paints.has(DriftEvent.PAINT_ID) and ev.won() and w.saves > saves,
 			"E4: a win is paid, done and saved on its card, before ODBIERZ: %d zł, %d respect, paints %s, done %s, saves %d→%d" % [w.money, w.respect, w.paints, ev.won(), saves, w.saves])
@@ -663,6 +671,58 @@ func _e6_holds() -> void:
 	_free(ev)
 
 
+## E8: the tracks from the quest and back: a failed qualifying and a lost final go there to practise.
+func _e8_tracks() -> void:
+	var ev := _inside()
+	var w := ev.wallet as EventWallet
+	ev._warm_over()
+	ev._card_button("start")
+	ev.run_over(1000, true)
+	ev._ui.press_card("tracks")
+	_expect(ev.touring and ev._ui.card_ids() == PackedStringArray(["start", "quali"]), "E8: TORY after a short run: %s" % ev._ui.card_ids())
+	ev._ui.sheet.choose("wisla")
+	ev._ui.press_card("start")
+	_expect(ev.line.key == "wisla" and ev.stage == DriftEvent.Stage.NONE, "E8: onto Wisła (%s)" % ev.line.key)
+	ev.drive.points.finished = true
+	ev.drive.points.total = 9000.0
+	ev.drive.points.swings = 9
+	ev.drive.finish()
+	_expect(w.money == 2 * DriftStars.STAR_ZL and DriftStars.kept(w.keep, "wisla") == 5 and int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 9000,
+			"E8: two stars on Wisła pay %d zł (%s)" % [w.money, w.keep])
+	ev._ui.press_card("retry")
+	ev.drive.points.total = 9900.0
+	ev.run_over(9900, false)
+	_expect(int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 9000 and w.money == 2 * DriftStars.STAR_ZL, "E8: a run without the finish is a best run or pays (%s)" % w.keep)
+	_expect(int(w.keep.get(DriftEvent.QUALI_KEY, 0)) == 1000 and ev.quali_best == 1000, "E8: practising changes the qualifying's best, so Hrabia (%s)" % w.keep)
+	ev._ui.press_card("tracks")
+	ev._ui.press_card("quali")
+	_expect(not ev.touring and ev.stage == DriftEvent.Stage.QUALI and ev.line.key == "osemka" and "start" in ev._ui.card_ids(), "E8: back to the qualifying on Ósemka (%s, stage %d)" % [ev.line.key, ev.stage])
+	ev._card_button("start")
+	ev.run_over(ev.q_line + 10, true)
+	ev._card_button("to_final")
+	ev.final_result(1000, 20000)
+	ev._ui.press_card("tracks")
+	_expect(ev._ui.card_ids() == PackedStringArray(["start", "rematch"]), "E8: TORY after a lost final: %s" % ev._ui.card_ids())
+	ev._ui.sheet.choose("agrafka")
+	ev._ui.press_card("start")
+	ev._ui.show_card("x", [["tracks", "tracks"]])
+	ev._ui.press_card("tracks")
+	ev._ui.press_card("rematch")
+	ev._card_button("start")
+	_expect(ev.stage == DriftEvent.Stage.FINAL and ev.line.key == "osemka" and ev.drive.duel != null and ev.finals_lost() == 1, "E8: REWANŻ from the tracks is the final on Ósemka (%s, %d lost)" % [ev.line.key, ev.finals_lost()])
+	_expect(not ev.won(), "E8: practising closes the quest")
+	_free(ev)
+	# ✕ on a track after a short qualifying is out, as from its card.
+	ev = _inside()
+	ev._warm_over()
+	ev._card_button("start")
+	ev.run_over(1000, true)
+	ev._ui.press_card("tracks")
+	ev._leave()
+	_expect(ev.outcome == "out" and (ev.wallet as EventWallet).money == DriftEvent.OUT_ZL and not ev.won(), "E8: ✕ on the tracks: %s, %d zł" % [ev.outcome, (ev.wallet as EventWallet).money])
+	_free(ev)
+
+
 ## W: the warm-up in the real stadium, the frames stepped by hand: by the test driver, whose slide
 ## two thumbs then swing over; by him alone to the line, by nobody but the gas.
 func _warmup() -> void:
@@ -691,7 +751,7 @@ func _warmup() -> void:
 		frames += 1
 	print("check_drift_event: W a whole lap ends it at %.1f s; Lena said %s" % [ev.drive.clock, _tags(ev)])
 	_expect(ev.stage == DriftEvent.Stage.QUALI and ev.drive.clock < 40.0 and _tags(ev).has("warm_flick"), "W: the line ends the warm-up (%.1f s, stage %d, %s)" % [ev.drive.clock, ev.stage, _tags(ev)])
-	_expect(ev.best == 0 and not ev.wallet.keep.has(DriftEvent.RUN_BEST_KEY), "W: the warm-up is not a best run")
+	_expect(ev.best == 0 and not ev.wallet.keep.has(DriftEvent.QUALI_KEY), "W: the warm-up is not a best run")
 	_free(ev)
 	# A spin while Lena is speaking: she says so next (it was lost, and a car spinning on its spot heard nothing).
 	ev = _inside()

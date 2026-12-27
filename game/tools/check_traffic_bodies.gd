@@ -2533,6 +2533,21 @@ func _check_mid2_aftermath(traffic: Traffic, g: LaneGraph) -> void:
 	traffic._on_mover_contact(body, 0.5, -basis.z * 10.5, basis.z, point, false)
 	if not is_equal_approx(d.v, 10.2) or not traffic._hit_drivers.is_empty() or d.hit_flash != 0.0:
 		problems.append("Mid2 light rear pressure must transfer speed without starting another reaction")
+	# Hunt 26 Dec (guided race seed 1, a 1.1 s stall): a car rammed square from behind swerves
+	# out of the player's way in Mid2 as in Medium, on the first hit and while it is pushed, and
+	# is not pushed down the road into the queue ahead.
+	for began: bool in [true, false]:
+		d.slide = 0.0
+		traffic._clear_hit(d)
+		traffic.player_pos = body.global_position + basis.z * 4.4
+		traffic.player_vel = -basis.z * 18.0
+		traffic._on_mover_contact(body, 8.0, -basis.z * 18.0, basis.z, body.global_position + basis.z * 2.2, began)
+		if d.slide == 0.0 or absf(d.slide) > Traffic.SHOVE_SLIDE:
+			problems.append("Mid2 square rear %s did not swerve the car aside (slide %.2f m/s)" % ["hit" if began else "push", d.slide])
+	d.slide = 0.0
+	traffic._clear_hit(d)
+	traffic.player_pos = d.pos
+	traffic.player_vel = Vector3.ZERO
 	var obstacle := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()

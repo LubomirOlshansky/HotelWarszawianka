@@ -213,8 +213,10 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
+## The zoo's open truck (boar_truck.gd) and the portable toilets', the same one (toilet_crew.gd): half its box.
+const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [18.0, 1.0]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
@@ -1137,6 +1139,9 @@ func _step(dt: float) -> void:
 				# A small push back off the wall (out of corners too).
 				vel += n * minf(lost * WALL_PUSH, 1.2)
 		_contact = 0.25
+		# Let go of this tick's collision objects, so get_slide_collision may reuse its own next
+		# tick instead of making new ones (audit note on #2147).
+		_slide_hits.fill(null)
 	else:
 		vel = velocity
 		_impact_cooldown = 0.0
@@ -1621,6 +1626,11 @@ func _body_spring(speed: float, dt: float) -> void:
 	_roll_v += (w * w * (roll_to - _body.rotation.z) - 2.0 * BODY_DAMP * w * _roll_v) * dt
 	_body.rotation.x += _pitch_v * dt
 	_body.rotation.z += _roll_v * dt
+
+
+## Something heavy lands in the back: it goes down by `by` (radians) and the springs bring it up. Only the look.
+func squat(by: float) -> void:
+	_body.rotation.x += by
 
 
 ## Loop 3b-2: a kerb hopped takes a little speed and bounces the body; an island or a median
@@ -2191,7 +2201,7 @@ func _tune_note() -> void:
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else HALF
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model in ["boar_truck", "toilet_truck"] else HALF)
 	if want == half:
 		return
 	half = want

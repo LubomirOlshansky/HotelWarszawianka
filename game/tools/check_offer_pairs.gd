@@ -41,6 +41,7 @@ const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const StartCircle := preload("res://scripts/start_circle.gd")
+const QuestLines := preload("res://scripts/quest_lines.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 
@@ -52,7 +53,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "river"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -369,6 +370,9 @@ func _places() -> Dictionary:
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
 	out["TRACK on the DEV page"] = {"is": "closed_race", "pressed": true, "due": hud.settings_panel.changed.emit.bind("closed_race", 1)}
+	out["DZIKI on the DEV page"] = {"is": "boar_rush", "pressed": true, "due": hud.settings_panel.changed.emit.bind("boar_rush", 1)}
+	out["Puchar Wisły on the DEV page"] = {"is": "river", "pressed": true, "due": hud.settings_panel.river_race_requested.emit}
+	out["KIBELKI on the DEV page"] = {"is": "toilets", "pressed": true, "due": hud.settings_panel.changed.emit.bind("toilets", 1)}
 	return out
 
 
@@ -380,7 +384,7 @@ func _flat(p: Vector3) -> Vector2:
 ## down lately (this check puts the car straight into it, again and again).
 func _circle(tag: String, at: Vector2) -> Dictionary:
 	var starts: RefCounted = g._ctx.starts
-	return {"is": tag, "at": at, "due": func() -> void:
+	return {"is": tag, "at": at, "asks": true, "due": func() -> void:
 		starts._places.erase(at)
 		starts._place(at, Vector2.INF)}
 
@@ -400,6 +404,11 @@ func _circles_apart() -> void:
 			var d := (spots[a] as Vector2).distance_to(spots[b])
 			if a < b and d < 2.0 * StartCircle.R:
 				_fail("%s, %s" % [a, b], "their start circles overlap: %.1f m apart" % d)
+	# Its pin stays on the map up to the start, or a choice could not be taken back in front of the circle.
+	for a: Activity in g.activities.list:
+		for e: Dictionary in a.quest_entries() if a.has_method("quest_entries") else []:
+			if (e["at"] as Vector2) in spots.values() and not str(e["group"]) in QuestLines.STARTS:
+				_fail(str(e["id"]), "a start circle whose group is not in quest_lines.gd STARTS")
 
 
 ## A rival drives up beside the car.
@@ -632,16 +641,18 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
 	var n := 0
-	while _on().is_empty() and g.quest_pin.get("call_out") == null and n < PATIENCE:
+	while _on().is_empty() and n < PATIENCE:
 		await process_frame
 		n += 1
 	var now := _on()
-	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
+	if now.size() != 1:
 		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
 	elif not now.is_empty() and now[0].ends_with(" rings") and str(o["ask"].get("action", "")) == "story":
 		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
+	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
+		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
 	elif g.rivals.first_waiting():
 		_fail(where, "Janusz still holds the road")
 	elif log_on:
@@ -791,14 +802,16 @@ func _moment(row: String, m: Dictionary) -> void:
 			_put_at(c["at"])
 		if c.has("owed"):
 			g.stories._queue_owed(c["next"])
-		var by_itself: bool = not c.has("at") and not c.has("pressed")
+		var by_itself: bool = c.has("asks") or not c.has("at") and not c.has("pressed")
 		for i in int(took[name]) + MARGIN:
 			_pacing_open()
 			_make_due(c)
 			_hold_card()
 			await process_frame
 			var now := _on()
-			if now.size() > 1 or (now != before and by_itself and m.has("keeps") and _moment_on(m, before)):
+			# A circle's button for a car that stands there is the player's to press.
+			var only_button: bool = c.has("asks") and before.is_empty() and now.size() == 1 and now[0] == "%s button" % c["is"]
+			if now.size() > 1 or (now != before and not only_button and by_itself and m.has("keeps") and _moment_on(m, before)):
 				_fail("%s, %s" % [row, name], "%s became %s" % [before, now])
 				await _clear()
 				break

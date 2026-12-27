@@ -22,6 +22,7 @@ signal card_button(id: String)
 ## The top strip's share of the screen's height (0b.3: the pad is everything under it).
 const TOP_SHARE := 0.18
 const FLASH_S := 1.3
+const PLATE_A := 0.62
 
 var pt := 1.0
 var best := 0
@@ -36,10 +37,16 @@ var bar_on := false
 var bar_you := 0
 var bar_him := 0
 
+## A bigger card over the whole screen (drift_picker.gd): with `ids()` and `pressed`; null on a plain screen.
+var sheet: Control
+## The goal that counts live, under the time ("" none).
+var goal := ""
+
 var _left: Label
 var _flash: Label
 var _tip: Label
 var _card: PanelContainer
+var _card_head: Label
 var _card_text: Label
 var _flash_t := 0.0
 var _tip_t := 0.0
@@ -52,8 +59,12 @@ var _strip: HBoxContainer
 
 
 static func w(id: String) -> String:
-	var p := DriftLine.word(id)
-	return Lang.pick(str(p[0]), str(p[1]))
+	return pick(DriftLine.word(id))
+
+
+## A [pl, en] in the game's language.
+static func pick(pair: Array) -> String:
+	return Lang.pick(str(pair[0]), str(pair[1]))
 
 
 ## Thousands with a thin gap, as the city's money: 12 340.
@@ -81,6 +92,8 @@ func build(points: float) -> void:
 	add_child(strip)
 	_strip = strip
 	_left = _label(strip, "body", UiKit.T_BODY)
+	_left.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_left.add_theme_constant_override("outline_size", UiKit.px(3.0, pt))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -96,7 +109,9 @@ func build(points: float) -> void:
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip.clip_text = true  # `_process` gives it the height of its lines
-	_tip.add_theme_stylebox_override("normal", UiKit.glass(pt))
+	var box := UiKit.glass(pt)
+	box.bg_color.a = 0.9  # read over the crowd
+	_tip.add_theme_stylebox_override("normal", box)
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", UiKit.card(pt))
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -104,6 +119,9 @@ func build(points: float) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
 	_card.add_child(col)
+	_card_head = _label(col, "title", UiKit.T_BANNER * 0.7)
+	_card_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_head.add_theme_color_override("font_color", UiKit.GOLD)
 	_card_text = _label(col, "body", UiKit.T_BODY)
 	_card_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_row = HBoxContainer.new()
@@ -142,6 +160,8 @@ func _button(parent: Control, text: String, kind: int) -> Button:
 func on_pad(at: Vector2) -> bool:
 	if at.y < size.y * TOP_SHARE:
 		return false
+	if sheet != null and sheet.visible:
+		return false
 	return not (_card.visible and _card.get_global_rect().has_point(at))
 
 
@@ -177,10 +197,13 @@ func saying() -> bool:
 
 
 ## The card with `text` and its buttons, [id, word key] each, the first the primary: "retry" and
-## "leave" press PONÓW and WYJDŹ, any other id comes out of `card_button`.
-func show_card(text: String, buttons: Array) -> void:
+## "leave" press PONÓW and WYJDŹ, any other id comes out of `card_button`. `head`: big and gold over the text.
+func show_card(text: String, buttons: Array, head := "") -> void:
+	_card_head.text = head
+	_card_head.visible = head != ""
 	_card_text.text = text
 	for c in _row.get_children():
+		_row.remove_child(c)  # or the next button can't have its name until the frame ends
 		c.queue_free()
 	for i in buttons.size():
 		var id := str(buttons[i][0])
@@ -192,6 +215,9 @@ func show_card(text: String, buttons: Array) -> void:
 
 ## A card's button by its id (the buttons, and drift_event.gd's bot on its test runs).
 func press_card(id: String) -> void:
+	if sheet != null and sheet.visible:
+		sheet.pressed.emit(id)
+		return
 	if not _card.visible:
 		return
 	match id:
@@ -206,6 +232,8 @@ func press_card(id: String) -> void:
 ## The ids of the card's buttons now, in order (none when the card is down).
 func card_ids() -> PackedStringArray:
 	var out := PackedStringArray()
+	if sheet != null and sheet.visible:
+		return sheet.ids()
 	if _card.visible:
 		for c in _row.get_children():
 			if not c.is_queued_for_deletion():
@@ -214,23 +242,31 @@ func card_ids() -> PackedStringArray:
 
 
 func card_text() -> String:
-	return _card_text.text if _card.visible else ""
+	return (_card_head.text + "\n" if _card_head.visible else "") + _card_text.text if _card.visible else ""
 
 
 func hide_result() -> void:
 	_card.visible = false
+	if sheet != null:
+		sheet.visible = false
 
 
+## A card is up: nobody drives.
 func result_up() -> bool:
-	return _card.visible
+	return _card.visible or sheet != null and sheet.visible
 
 
 func _process(dt: float) -> void:
 	if size != get_viewport_rect().size:
 		size = get_viewport_rect().size  # a Control under a CanvasLayer: its rect is the screen's
-	_left.text = ("%s\n" % stage if stage != "" else "") + "%s %.0f" % [w("time"), clock] \
-			+ ("   %s %s" % [w("best"), num(best)] if best > 0 and scored and not bar_on else "")
-	_retry_b.visible = retry_on
+	var up := result_up()  # nobody drives: the last run's clock says nothing, and the card has its own PONÓW
+	var lines := PackedStringArray([stage] if stage != "" else [])
+	if not up:
+		lines.append("%s %.0f" % [w("time"), clock] + ("   %s %s" % [w("best"), num(best)] if best > 0 and scored and not bar_on else ""))
+		if goal != "":
+			lines.append(goal)
+	_left.text = "\n".join(lines)
+	_retry_b.visible = retry_on and not up
 	_bar.visible = bar_on
 	if bar_on:
 		_bar.text = "%s %s  ·  %s %s" % [w("you"), num(bar_you), w("hrabia"), num(bar_him)]
@@ -239,7 +275,7 @@ func _process(dt: float) -> void:
 	_tip_t -= dt
 	_tip.visible = _tip_t > 0.0
 	if _tip.visible:
-		_tip.modulate.a = clampf(_tip_t, 0.0, 1.0)
+		_tip.modulate.a = clampf(_tip_t / 0.4, 0.0, 1.0)
 		# At the side, off the road and Hrabia's car in the middle; about a card it is wide, under the card.
 		var wide := minf(size.x * 0.6, UiKit.px(520.0, pt)) if _card.visible else size.x * 0.3
 		_tip.custom_minimum_size.x = wide
@@ -261,6 +297,7 @@ func _process(dt: float) -> void:
 			fy = maxf(fy, _bar.position.y + _bar.size.y + UiKit.px(6.0, pt))
 		if _card.visible:  # over the run's card, not on it
 			fy = minf(fy, _card.position.y - _flash.size.y - UiKit.px(8.0, pt))
+			_flash.visible = fy > 0.0
 		_flash.position = Vector2(size.x * 0.5 - _flash.size.x * 0.5, fy)
 	queue_redraw()
 
@@ -270,7 +307,8 @@ func _tip_height(wide: float) -> float:
 	var box := _tip.get_theme_stylebox("normal")
 	var text := _tip.get_theme_font("font").get_multiline_string_size(_tip.text, HORIZONTAL_ALIGNMENT_CENTER,
 			wide - box.get_minimum_size().x, _tip.get_theme_font_size("font_size"))
-	return text.y + box.get_minimum_size().y
+	var lines := roundi(text.y / _tip.get_theme_font("font").get_height(_tip.get_theme_font_size("font_size")))
+	return text.y + box.get_minimum_size().y + maxi(0, lines - 1) * _tip.get_theme_constant("line_spacing")  # without it the last line was cut
 
 
 ## For tools/check_hud.gd: the rects the numbers must keep off.
@@ -291,9 +329,19 @@ func bar_rect() -> Rect2:
 	return Rect2(Vector2(size.x * 0.5 - wide * 0.5, UiKit.px(12.0, pt)), Vector2(wide, UiKit.px(10.0, pt)))
 
 
+## A dark plate behind words that would stand on the adverts and the crowd.
+func plate(r: Rect2) -> void:
+	var box := UiKit.glass(pt)
+	box.bg_color.a = PLATE_A
+	r.position -= global_position
+	draw_style_box(box, r.grow_individual(UiKit.px(8.0, pt), UiKit.px(4.0, pt), UiKit.px(8.0, pt), UiKit.px(2.0, pt)))
+
+
 ## The live bar: your side gold from the left, Hrabia's red from the right, each its share of the two totals so far
 ## (half and half before anyone scores).
 func _draw() -> void:
+	if _left.text != "" and not result_up():
+		plate(_left.get_global_rect())
 	if not bar_on:
 		return
 	var r := bar_rect()

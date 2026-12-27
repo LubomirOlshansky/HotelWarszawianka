@@ -1,7 +1,7 @@
 extends SceneTree
 ## The start circles' rule (start_circle.gd; F 2026-12-26: "drive into the circle and it goes on, no braking"):
-##   S1 a start the player chose begins at any speed, wherever the looks four times a second fall, also after
-##      the pin went before the circle; held by something else it begins once that is over, and not from far off;
+##   S1 a start the player chose begins at any speed, wherever the looks four times a second fall, the pin
+##      staying on the map until then, and not once it was taken off; held by something else it begins once that is over, and not from far off;
 ##   S2 a circle only driven through asks once at any speed, never starts, and then keeps quiet: after the
 ##      rest AND a drive away it asks again;
 ##   S3 a car that stands in a quiet circle (after a no, a red light, a game that begins there) has the button;
@@ -10,6 +10,7 @@ extends SceneTree
 ## Run: godot --headless --path game --script res://tools/check_start_circle.gd
 
 const StartCircle := preload("res://scripts/start_circle.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 const Enter := StartCircle.Enter
 const AT := Vector2(500.0, -300.0)
 const LOOK := 0.25
@@ -61,22 +62,36 @@ func _chosen() -> void:
 				s.aim(AT)
 				_ok("S1 chosen at %.0f km/h, %.1f m aside: %s" % [kmh, aside, "started once"], _drive(s, kmh, aside, i / 8.0) == [Enter.GO])
 				_ok("S1 the choice is used up", not s.chosen(AT))
+	for group: String in Lines.STARTS:
+		var pin := Lines.entry(group, group, Lines.Line.CAR, "", "", AT, Color.RED)
+		_ok("S1 the pin of %s stays on the map up to its start" % group, not Lines.pin_reached(pin, AT))
+	_ok("S1 another place's pin goes near it", Lines.pin_reached(Lines.entry("garage", "garage", Lines.Line.CAR, "", "", AT, Color.RED), AT))
 	var kept := _circles()
+	var used := [0]
+	kept.used = func() -> void: used[0] += 1
 	kept.aim(AT)
-	kept.aim(Vector2.INF)
-	kept.keep(AT)
-	_ok("S1 the pin went 25 m before: it still starts", _drive(kept, 50.0) == [Enter.GO])
+	kept.enter(AT, AT + Vector2(15.0, 0.0), 0.0, false, true)
+	_now += 600.0
+	_ok("S1 stopped short for long: it still starts, and the pin hears it once", _drive(kept, 50.0) == [Enter.GO] and used[0] == 1)
+	_ok("S1 a circle only passed takes no pin", _drive(_passed(kept), 50.0) == [Enter.ASK] and used[0] == 1)
 	var dropped := _circles()
 	dropped.aim(AT)
 	dropped.aim(Vector2.INF)
 	_ok("S1 a pin taken off starts nothing by itself", _drive(dropped, 50.0) == [Enter.ASK])
-	var old := _circles()
-	old.keep(AT)
-	_now += StartCircle.KEPT + 1.0
-	_ok("S1 the choice does not last for ever", _drive(old, 50.0) == [Enter.ASK])
+	dropped = _circles()
+	dropped.aim(AT)
+	dropped.enter(AT, AT + Vector2(15.0, 0.0), 0.0, false, true)
+	dropped.aim(Vector2.INF)
+	_ok("S1 ... also stopped 15 m short of the circle", _drive(dropped, 50.0) == [Enter.ASK])
 	var other := _circles()
 	other.aim(AT + Vector2(30.0, 0.0))
 	_ok("S1 another place chosen: this one only asks", _drive(other, 50.0) == [Enter.ASK])
+
+
+## `s` after its rest.
+func _passed(s: StartCircle) -> StartCircle:
+	_now += StartCircle.REST
+	return s
 
 
 func _passing() -> void:
