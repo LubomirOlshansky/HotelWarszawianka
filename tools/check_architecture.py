@@ -392,6 +392,10 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
                         "time (part_scripts), and what two parts or the game share goes to landmarks/shared.gd (rule 5)")
+        for kit, users in RACE_ONLY.items():
+            if rel not in users and f'"res://scripts/{kit}"' in code:
+                problems.append(f"game/scripts/{rel} preloads {kit}, a race street's kit that loads with the race: "
+                        "what a place shares with it goes to props.gd or place_kit.gd (rule 5, RACE_ONLY)")
     came = {rel: "" for rel in ["main.gd", *parts] if rel in texts}  # each script the start compiles: who brought it
     todo = list(came)
     while todo:
@@ -410,10 +414,6 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
                     "it loads when the player first opens it (rule 5, OPENED_LATER)")
         elif late not in texts:
             problems.append(f"OPENED_LATER names {late}, and there is no game/scripts/{late} (rule 5)")
-        for kit, users in RACE_ONLY.items():
-            if rel not in users and f'"res://scripts/{kit}"' in code:
-                problems.append(f"game/scripts/{rel} preloads {kit}, a race street's kit that loads with the race: "
-                        "what a place shares with it goes to props.gd or place_kit.gd (rule 5, RACE_ONLY)")
     return problems
 
 
