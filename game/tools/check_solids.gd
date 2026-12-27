@@ -354,7 +354,11 @@ const TOTAL := 43589
 ## 42132 → 42262 (+130), this check's own count on the branch; CI's fresh bake compares the paths.
 ## 2026-12-27 house batch 1 joined on the squares' ground: the three changes above add up exactly, -1471 -306 -550
 ## (#2215, #2212, #2192, #2205 and #2180 move no face in SECTORS): 49458 → 47131, `--record` on a fresh bake.
-const TOTAL_TYPED := 47131
+## 2026-12-27 house batch 2 joined on batch 1, by sector: (-2, 1) -3935 (Aleje and Nowy Świat's streets), (-2, 0) -2231
+## (the squares by the Palace), (3, -1) +272, (1, -1) +164 (the boulevards), (0, 0) +10, (2, -1) +2. The parts alone add up
+## to -6185; the join is 467 faces more, 272 of them pockets at Saska Kępa: #2217 gives every street set its pocket walls,
+## and batch 1's sets get them only here: 47131 → 41413 (-5718), `--record` on a fresh bake.
+const TOTAL_TYPED := 41413
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

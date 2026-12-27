@@ -17,6 +17,11 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-27, house batch 2 joined on batch 1 (#2194, #2216, #2217, #2219, #2221, #2224, #2222; a cloud bake of the joined
+branch): the sectors it touched are recorded again as they bake together. All 120 sectors go 8580 -> 8578 nodes, 6703 ->
+6703 pieces, 290.3 -> 302.4 MB. The largest rises over batch 1: s_-2_1 4456291 -> 6576805 bytes (Aleje and Nowy Swiat's
+streets share it), s_-1_-2 4832284 -> 6082330, s_-1_0 6407982 -> 7475354, s_-1_1 4608099 -> 5650547.
+
 2026-12-27, house batch 1 joined on the squares' ground (#2180, #2187, #2190, #2192, #2195, #2205, #2212, #2215 on
 #2197; a cloud bake of the joined branch): each house PR had recorded its sectors without the ground and without its
 neighbours, so the twenty it touched are recorded again as they bake together. All 120 sectors go 8553 -> 8580 nodes,
