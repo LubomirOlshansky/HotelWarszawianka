@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbhna0fpw0rly"
-path="res://.godot/imported/icon_bus.png-f7078a4e4a272afbec100145b09c0ecd.ctex"
+uid="uid://b2e6l4j05bog8"
+path="res://.godot/imported/inside.png-5c1854ff391c2d9f149a2394becca8bc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/mission_cards/icon_bus.png"
-dest_files=["res://.godot/imported/icon_bus.png-f7078a4e4a272afbec100145b09c0ecd.ctex"]
+source_file="res://art/kemal/inside.png"
+dest_files=["res://.godot/imported/inside.png-5c1854ff391c2d9f149a2394becca8bc.ctex"]
 
 [params]
 

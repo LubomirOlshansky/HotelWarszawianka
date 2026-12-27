@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b4sdwcejniu7y"
-path="res://.godot/imported/glodno.png-ad6b80c14ea67ca894648ebec903a495.ctex"
+uid="uid://cebre2ulx5pr"
+path="res://.godot/imported/face_pani_lucyna.png-c7ac6441989e558e0e0a0776ad5fb912.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/phone_icons/glodno.png"
-dest_files=["res://.godot/imported/glodno.png-ad6b80c14ea67ca894648ebec903a495.ctex"]
+source_file="res://art/mission_cards/face_pani_lucyna.png"
+dest_files=["res://.godot/imported/face_pani_lucyna.png-c7ac6441989e558e0e0a0776ad5fb912.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

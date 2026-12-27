@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ofqwo4ft25qr"
-path="res://.godot/imported/quests.png-29e3588d0d4981caf32ff85f74cdb259.ctex"
+uid="uid://6l2mo54xeu0k"
+path="res://.godot/imported/tv.png-4664da04cac14e526e7ea2337565addd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/phone_icons/quests.png"
-dest_files=["res://.godot/imported/quests.png-29e3588d0d4981caf32ff85f74cdb259.ctex"]
+source_file="res://art/kemal/tv.png"
+dest_files=["res://.godot/imported/tv.png-4664da04cac14e526e7ea2337565addd.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
