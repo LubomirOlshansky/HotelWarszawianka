@@ -49,6 +49,8 @@ batalion_kilinski
 bazar
 bazar_polna
 bbn
+bednarska_dol
+bednarska_gora
 bella_italia
 benona
 bez_kantow
@@ -387,6 +389,8 @@ brzeska_east_north
 brzeska_east_south
 brzeska_west_north
 brzeska_west_south
+brzozowa_ogrody
+brzozowa_skarpa
 brzozowski
 bulwar_plac
 bulwar_syrenka
@@ -504,6 +508,8 @@ dom_technika
 dosir
 dsp
 dtc
+dunaj_szeroki
+dunaj_waski
 dworzec_gdanski
 dworzec_wodny
 dziekanka
@@ -543,6 +549,7 @@ frascati_8_10a
 frascati_gate_north
 frascati_gate_south
 fuel_solidarnosci100
+furmanska
 galeria_wilenska
 gaulle
 gbc
@@ -623,6 +630,7 @@ jerozolimskie_59
 jerozolimskie_61
 jerozolimskie_83
 jezuici
+jezuicka
 jm
 jp2_13
 jp2_21
@@ -641,6 +649,9 @@ kamienica_roeslera
 kamienica_rozyckiego
 kancelaria_senatu
 kancelaria_wum
+kanonia_polnoc
+kanonia_wschod
+kapitulna
 karmelici
 karowa18a
 karowa_14_16
@@ -702,6 +713,7 @@ krasinski_ogrod
 krongold
 krucza51
 kruczk_towers
+krzywe_kolo
 ksiazeca_6
 landau
 lawrynowicz
@@ -760,6 +772,9 @@ maly_powstaniec
 mansjonaria
 manufaktura_praska
 mariensztat
+mariensztat_dobra
+mariensztat_rynek
+mariensztat_ulica
 marina
 marsz136
 marszalkowska94
@@ -860,6 +875,8 @@ nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
 nowowiejska
+nowomiejska_wschod
+nowomiejska_zachod
 nowy_swiat15
 nowy_swiat_2
 nowy_swiat_4
@@ -1251,6 +1268,9 @@ piekna_44
 piekna_46
 pijana
 pilsudski
+piwna_dunaj
+piwna_kosciol
+piwna_zapiecek
 pko_branch
 pko_marszalkowska
 plac3krzyzy_16
@@ -1276,6 +1296,9 @@ pod_gryfami
 pod_karczochem
 pod_sowami
 pod_strzelcem
+podwale_dziedziniec
+podwale_polnoc
+podwale_srodek
 pokorna2
 polin
 politechnika
@@ -1366,6 +1389,7 @@ rostkowski
 rotunda
 rotunda_dynasy
 rpo
+rycerska
 rynek
 rynek_barssa
 rynek_dekerta
@@ -1456,6 +1480,8 @@ sf_bankowy_solidarnosci_3449
 sf_bankowy_solidarnosci_3450
 sf_bankowy_solidarnosci_372
 sf_bankowy_solidarnosci_9620
+senatorska_rog
+senatorska_srebrny
 sf_dobra_12663
 sf_dobra_12814
 sf_dobra_1345
@@ -1642,6 +1668,9 @@ sw_krzyz
 swedecenter
 swieto
 swieto30
+swietojanska_jezuici
+swietojanska_zachod
+swietojanska_zaulek
 swietojerska_9
 swietokrzyska14
 sww

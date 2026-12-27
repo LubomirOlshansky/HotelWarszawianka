@@ -98,6 +98,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "nowy_swiat_street", "script": preload("res://scripts/nowy_swiat_street.gd"), "node": "NowySwiatStreet", "tris": 66000, "own": 0},
 	{"key": "zamkowy_summer", "script": preload("res://scripts/zamkowy_summer.gd"), "node": "ZamkowySummer", "tris": 12000, "own": 0,
 			"solo": ["zamkowy"]},
+	{"key": "stare_miasto_things", "script": preload("res://scripts/stare_miasto_things.gd"), "node": "StareMiastoThings", "tris": 13500, "own": 0},
 	{"key": "praga_campfire", "script": preload("res://scripts/praga_campfire.gd"), "node": "PragaCampfire", "tris": 2000, "own": 1},
 	{"key": "deska_garden", "script": preload("res://scripts/deska_garden.gd"), "node": "DeskaGarden", "tris": 1230, "own": 0,
 			"solo": ["deski"]},

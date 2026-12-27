@@ -9,13 +9,11 @@ arkadia.md
 ateneum.md
 augustyn.md
 baptysci.md
-barbakan.md
 barbara.md
 barki.md
 barki_bary.md
 batalion_kilinski.md
 bazar.md
-bazylianie.md
 bez_kantow.md
 bgk.md
 brama_uw.md
@@ -24,7 +22,6 @@ browary.md
 bulwary.md
 bulwary_basen.md
 cedet.md
-cerkiew.md
 chrystusa_krola.md
 churches.md
 cube_house.md
@@ -57,8 +54,6 @@ jezuici.md
 kaplica_florianska.md
 kaplica_hoza.md
 kaplica_lucka.md
-kapucyni.md
-kapucyni_klasztor.md
 karol.md
 kaskada.md
 katedra_polowa.md
@@ -79,7 +74,6 @@ mariensztat.md
 mf.md
 mickiewicz.md
 miloserdzie.md
-miodowa.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
