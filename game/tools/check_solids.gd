@@ -352,7 +352,9 @@ const TOTAL := 43589
 ## 2026-12-27 the left bank's boulevards (#2222), in (1, -1) and (2, -1): quay walls, rails, seat ends and the moored
 ## barges by Kopernik and on Solec stop a car, their mapped wall lines go (city_barriers.gd SITE_WALLS):
 ## 42132 → 42262 (+130), this check's own count on the branch; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 49458
+## 2026-12-27 house batch 1 joined on the squares' ground: the three changes above add up exactly, -1471 -306 -550
+## (#2215, #2212, #2192, #2205 and #2180 move no face in SECTORS): 49458 → 47131, `--record` on a fresh bake.
+const TOTAL_TYPED := 47131
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

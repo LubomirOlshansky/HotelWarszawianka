@@ -17,6 +17,12 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-27, house batch 1 joined on the squares' ground (#2180, #2187, #2190, #2192, #2195, #2205, #2212, #2215 on
+#2197; a cloud bake of the joined branch): each house PR had recorded its sectors without the ground and without its
+neighbours, so the twenty it touched are recorded again as they bake together. All 120 sectors go 8553 -> 8580 nodes,
+6675 -> 6703 pieces, 272.2 -> 290.3 MB. Over the old records: s_3_-1 99/80/5232576 (Saska Kepa's and the stadium's
+houses each recorded it alone, 4598094 and 2959756 bytes), s_3_0 64/52/3140472, s_4_0 52/39/1462947.
+
 2026-12-26: recorded in bytes only s_-1_-3 at 3504361 (from 2597534), s_-2_-3 at 6205343 (from 5037078) and s_-2_-4 at
 7348431 (from 4987773): the Old Town's 208 houses, the Barbican and Miodowa's palaces join the sectors' landmark meshes
 in place of plain blocks. Nodes and pieces stay inside the record's slack.
