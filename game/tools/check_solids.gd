@@ -328,6 +328,9 @@ const TOTAL := 43589
 ## 2026-12-26 lower Powiśle's houses (street sets powisle_*, #2190), in (0, 0) and (1, -1): they stand on their own clean
 ## rings in place of LoD2 walls, and what they draw at bumper height is solid: 42132 → 41582 (-550), `--record`;
 ## CI's fresh bake compares the paths (TOTAL not measured again).
+## 2026-12-26 Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187): the houses stand on their
+## own clean rings in place of the old LoD2 walls, plus the fronts of ground-floor balconies and low awnings
+## (`_collide_proud`): 42132 → 40661 (-1471), `--record`'s count; CI's fresh bake compares the paths.
 const TOTAL_TYPED := 49458
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken

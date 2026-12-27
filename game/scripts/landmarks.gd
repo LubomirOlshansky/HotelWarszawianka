@@ -2432,6 +2432,7 @@ const PARTS: Array[String] = [
 	"churches",
 	"fronts",
 	"front_profiles",
+	"villa_kit",
 	"jarmark",
 	"karowa",
 	"karowa_yard",
@@ -5303,7 +5304,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 					_run(&"_build_photo_fronts", [s])
 				elif s.has("look"):
 					_id = 0  # not tappable
-					if (s["look"] as Dictionary).has("profiled"):
+					if (s["look"] as Dictionary).has("villa"):
+						_run(&"_build_villa_front", [s])
+					elif (s["look"] as Dictionary).has("profiled"):
 						_run(&"_build_profiled_front", [s])
 					else:
 						_mf_site(s, s["look"])

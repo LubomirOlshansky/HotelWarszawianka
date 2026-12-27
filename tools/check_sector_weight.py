@@ -48,6 +48,11 @@ bytes (from 4006988) and s_-3_-1 at 99, 81, 4251100 (from 3522658): fifty houses
 their own in place of plain blocks, no more pieces. s_-2_-2 at 99, 82, 3593523 (from 91, 74, 3330387): main itself
 had grown to 97, 80 there before these houses. --probe shows no new draw calls.
 
+2026-12-26, Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187), a cloud bake of these
+sectors on the branch: s_3_-1 2538673 -> 4598094 bytes (+81 %), s_4_-1 505287 -> 1493873, s_3_0 1675797 -> 2947178,
+s_4_0 619792 -> 1373621. Windows, balconies and roofs of their own in place of plain LoD2 walls; 5 to 7 nodes and
+pieces more in each, because the heavy house blocks are cut in more 128 m tiles.
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
