@@ -469,14 +469,14 @@ func _ui() -> void:
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm.visible = false
 
-	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB drives there.
+	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB does nothing.
 	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
 	var story := func(id: String, x: float) -> Dictionary: return {"id": id, "pl": id, "en": id, "who": ["Mati", "Mati"], "at": Vector2(x, 0.0)}
 	var facts := {"car": Vector2(10.0, 20.0), "play_now": true, "stories": [story.call("kawa", 60.0), story.call("boat", 90.0)]}
 	fm.set_book(facts)
 	said = (note.get_child(0).get_child(0) as Label).text
-	if not note.visible or not said.contains("START") or said.contains("{"):
-		fails.append("PLAY NOW: the note doesn't name the pad's START (%s)" % said)
+	if not note.visible or not said.contains("START") or said.contains("{") or said.contains("RB"):
+		fails.append("PLAY NOW: the note doesn't name the pad's START alone (%s)" % said)
 	var begun := []
 	fm.play_started.connect(func(o: Dictionary) -> void: begun.append(o["id"]))
 	fm._input(_press(JOY_BUTTON_DPAD_RIGHT, true))
@@ -492,8 +492,8 @@ func _ui() -> void:
 	var pinned := []
 	fm.quest_picked.connect(func(e: Dictionary) -> void: pinned.append(e.get("id", "")))
 	fm._input(_press(JOY_BUTTON_RIGHT_SHOULDER, true))
-	if pinned.size() != 1 or fm.visible:
-		fails.append("PLAY NOW: RB pinned %s, the map open %s" % [pinned, fm.visible])
+	if not pinned.is_empty() or not fm.visible:  # it was DRIVE THERE, which START does since 2026-12-27
+		fails.append("PLAY NOW: RB still pins %s, the map open %s" % [pinned, fm.visible])
 	fm.visible = false
 
 	# P15
