@@ -11,6 +11,11 @@ const WW_GLASS := Color("#3d4548")
 
 const FD_STONE := Color("#ddd6c6")
 const FD_FRAME := Color("#2f3336")
+const FD_ASHLAR := Color("#d3c9b2")  # the north house: dressed stone
+const FD_BRICK := Color("#aea28b")  # the south house: grey-buff brick
+const FD_DRESSING := Color("#c4b99f")  # and its stone
+const FD_WHITE := Color("#ece8dd")
+const FD_DOOR := Color("#5c3a2c")
 const FD_FELT := Color("#55585a")
 const FD_MINT := Color("#9cbfa6")
 const FD_ZINC := Color("#b8bcbe")
@@ -232,8 +237,8 @@ func _build_fredry6(site: Dictionary) -> void:
 	_g = _ww_datum(Vector2(-968.5, -890.4))
 	kit_night("office_rows")
 	kit_use(Use.OFFICE)
-	_ww_fredry_house(PackedVector2Array(FD_NORTH), _g + 19.0, true)
-	_ww_fredry_house(PackedVector2Array(FD_SOUTH), _g + 17.8, false)
+	_ww_fredry_house(PackedVector2Array(FD_NORTH), _g + 20.3, true)
+	_ww_fredry_house(PackedVector2Array(FD_SOUTH), _g + 21.3, false)
 	var service: PackedVector2Array = site["zone"][2]
 	var low := _g + 11.0
 	_prism(service, _ww_foot(service), low, FD_STONE.darkened(0.07), FD_FELT, M_STONE, M_STONE)
@@ -246,6 +251,7 @@ func _build_fredry6(site: Dictionary) -> void:
 
 func _ww_fredry_house(ring: PackedVector2Array, eave: float, north: bool) -> void:
 	var plaster := FD_STONE.lightened(0.22) if north else FD_STONE
+	var street := 1 if north else 0
 	var foot := _ww_foot(ring)
 	for i in ring.size():
 		var a := ring[i]
@@ -254,19 +260,21 @@ func _ww_fredry_house(ring: PackedVector2Array, eave: float, north: bool) -> voi
 		var mint := north and yard
 		var out := _out(ring, a, b)
 		var top := eave - 2.28 if mint else eave
-		_wall(a, b, foot, top, out, plaster)
+		var skin := plaster if i != street else (FD_ASHLAR if north else FD_BRICK)
+		_wall(a, b, foot, top, out, skin)
 		if mint:
 			_wall(a, b, top, eave, out, FD_MINT)
 		var width := kit_front_out(a, b, out)
 		kit_flat(width / 7.0) # Profile: office_rows
-		if (north and i == 1) or (not north and i == 0):
-			_ww_fredry_street(width, eave, north, plaster)
+		if i == street:
+			_ww_fredry_street(width, eave, north, skin)
 		elif not north and i in [1, 2, 3]:
 			_ww_fredry_party(width, i, eave)
 		elif yard:
 			var bays := _spread(0.4, width - 0.4, maxi(1, roundi(width / 2.5)))
 			kit_casements(bays, [eave - 11.7, eave - 8.3, eave - 4.9], 1.54, 0.75,
 					FD_FRAME, WW_GLASS, Bars.CROSS, false, Color.TRANSPARENT)
+			kit_panes(bays, [eave - 14.3], 1.3, 1.5, WW_GLASS)
 			if mint:
 				var top_bays := _spread(0.3, width - 0.3, mini(7, maxi(2, roundi(width / 1.65))))
 				kit_panes(top_bays, [eave - 1.6], 0.76, 0.76, FD_FRAME)
@@ -280,22 +288,111 @@ func _ww_fredry_house(ring: PackedVector2Array, eave: float, north: bool) -> voi
 	_collide(ring)
 
 
+## Both street fronts from the street photo of 2019: four tall storeys over a stone plinth. The
+## north house is dressed stone with a gate bay at each end, the south one grey-buff brick with
+## its entrance bay against the north house.
 func _ww_fredry_street(width: float, eave: float, north: bool, plaster: Color) -> void:
-	kit_ledge(0.03, width - 0.03, eave - 0.38, 0.38, plaster.lightened(0.18), 0.29)
-	kit_ledge(0.03, width - 0.03, eave - 15.57, 0.19, plaster.darkened(0.09), 0.11)
+	var stone := FD_ASHLAR if north else FD_DRESSING
+	_ww_fredry_ground(0.0, width, stone)
+	kit_ledge(0.0, width, _g + 1.62, 0.18, stone.lightened(0.1), 0.14)
+	kit_ledge(0.0, width, _g + 7.3, 0.34, stone.lightened(0.16), 0.26)
+	kit_ledge(0.0, width, eave - 0.95, 0.35, stone.darkened(0.06), 0.30)
+	kit_ledge(0.0, width, eave - 0.60, 0.60, stone.lightened(0.12), 0.72)
 	if north:
-		kit_ledge(0.03, width - 0.03, eave - 11.78, 0.15, plaster.lightened(0.17), 0.13)
-		kit_lesenes(0.37, width - 0.37, eave - 15.2, eave - 0.45, 2, plaster.lightened(0.24), 0.31)
-	var centres := kit_rhythm(0.22, width - 0.22, [1.12, 1, 1, 1.05, 1, 1, 1.12])
-	for row in 5:
-		var y := eave - 15.25 + row * 3.04
-		for u: float in centres:
-			if north and row == 1:
-				kit_tenement_window(u, y, 1.93, 0.78, FD_FRAME, plaster.lightened(0.27),
-						Head.LINTEL, WW_GLASS, Bars.MULLION)
-			else:
-				kit_casement(u, y, 1.86, 0.76, FD_FRAME, WW_GLASS, Bars.MULLION, true,
-						plaster.lightened(0.2) if north else Color.TRANSPARENT)
+		_ww_fredry_stone(width, eave, stone)
+	else:
+		_ww_fredry_brick(width, eave, stone, plaster)
+
+
+## The rusticated ground floor: a stone skin 4 cm proud with its course lines. Parts on it stand on
+## a face of 0.07, clear of the lines.
+func _ww_fredry_ground(u0: float, u1: float, stone: Color) -> void:
+	var keep := _face
+	_kquad(u0, u1, _g - 0.5, _g + 7.3, keep + 0.04, stone.darkened(0.05))
+	kit_face(keep + 0.035)
+	kit_joints(u0, u1, _g + 1.8, _g + 7.2, 99.0, 1.0, stone)
+	kit_face(keep)
+
+
+func _ww_fredry_stone(width: float, eave: float, stone: Color) -> void:
+	var pale := stone.lightened(0.18)
+	kit_ledge(0.0, width, _g + 12.75, 0.22, pale, 0.14)
+	kit_ledge(0.0, width, _g + 17.35, 0.20, pale, 0.14)
+	var axes := kit_rhythm(4.6, width - 4.6, [1, 1, 1, 1, 1])
+	kit_face(0.07)
+	kit_panes(axes, [_g + 0.95], 1.1, 0.75, WW_GLASS, 0.05, false)
+	for u: float in axes:
+		kit_tenement_window(u, _g + 2.75, 2.75, 1.02, FD_WHITE, pale, Head.ARCH, WW_GLASS, Bars.CROSS)
+	kit_face(0.0)
+	for u: float in axes:
+		_kquad(u - 1.0, u + 1.0, _g + 7.7, _g + 8.3, 0.03, pale)
+		kit_tenement_window(u, _g + 8.6, 2.65, 0.66, FD_WHITE, pale, Head.GABLE, WW_GLASS, Bars.MULLION)
+		kit_tenement_window(u, _g + 13.45, 2.35, 0.64, FD_WHITE, pale, Head.SEGMENTAL, WW_GLASS, Bars.MULLION)
+	# The deep brackets under the cornice throw the dark row that the view from above shows.
+	kit_shade(0.0, width, eave - 1.62, 0.66, stone, 0.03)
+	for j in 8:
+		var u := width * (j + 0.5) / 8.0
+		kit_proud_block(u - 0.17, u + 0.17, 0.42, eave - 1.72, eave - 0.95, pale)
+	for mid: float in [2.3, width - 2.3]:
+		kit_face(0.0)
+		kit_proud_block(mid - 2.15, mid + 2.15, 0.32, _g - 0.5, eave - 0.95, stone)
+		kit_face(0.32)
+		_ww_fredry_ground(mid - 2.15, mid + 2.15, stone)
+		for side: float in [-1.75, 1.75]:
+			_kquad(mid + side - 0.24, mid + side + 0.24, _g + 7.7, eave - 1.0, 0.35, pale)
+		kit_face(0.39)
+		kit_gateway(mid, _g, 3.95, 1.22, pale)
+		_kquad(mid - 1.0, mid + 1.0, _g, _g + 3.3, 0.47, WW_JOINERY.darkened(0.45))
+		kit_face(0.32)
+		kit_balcony_run(mid - 1.95, mid + 1.95, _g + 7.75, Rail.SOLID, pale, stone, 1.15)
+		for side: float in [-1.6, 1.6]:
+			kit_proud_block(mid + side - 0.16, mid + side + 0.16, 0.7, _g + 6.75, _g + 7.57, pale)
+		kit_tenement_window(mid, _g + 8.0, 2.85, 0.78, FD_WHITE, pale, Head.ARCH, WW_GLASS, Bars.CROSS)
+		kit_balcony_run(mid - 1.35, mid + 1.35, _g + 13.1, Rail.SOLID, pale, stone, 0.72)
+		kit_tenement_window(mid, _g + 13.4, 2.4, 0.72, FD_WHITE, pale, Head.ARCH, WW_GLASS, Bars.CROSS)
+	kit_face(0.0)
+
+
+func _ww_fredry_brick(width: float, eave: float, stone: Color, brick: Color) -> void:
+	# The entrance bay stands at the end that touches the north house.
+	var from_joint := _w(0.0, 0.0).distance_to(FD_SOUTH[0]) < width * 0.5
+	var bay := 2.1 if from_joint else width - 2.1
+	var pale := stone.lightened(0.14)
+	kit_ledge(0.0, width, _g + 13.05, 0.16, stone, 0.10)
+	kit_ledge(0.0, width, _g + 17.15, 0.20, stone, 0.12)
+	var axes := kit_rhythm(4.3, width - 0.4, [1, 1, 1, 1, 1]) if from_joint \
+			else kit_rhythm(0.4, width - 4.3, [1, 1, 1, 1, 1])
+	for j in 5:
+		var u: float = axes[j]
+		if j == 2:
+			kit_face(0.14)
+			kit_gateway(u, _g + 0.3, 4.25, 0.95, pale)
+			_kquad(u - 0.8, u + 0.8, _g + 0.3, _g + 4.0, 0.23, FD_DOOR)
+		else:
+			kit_face(0.07)
+			kit_tenement_window(u, _g + 2.45, 2.65, 0.92, FD_FRAME, pale, Head.ARCH, WW_GLASS, Bars.CROSS)
+			kit_panes([u], [_g + 0.95], 0.95, 0.7, WW_GLASS, 0.05, false)
+		kit_face(0.0)
+		_ww_fredry_brick_rows(u, pale)
+	kit_proud_block(bay - 2.0, bay + 2.0, 0.17, _g - 0.5, eave - 0.95, brick)
+	kit_face(0.17)
+	_ww_fredry_ground(bay - 2.0, bay + 2.0, stone)
+	kit_face(0.24)
+	kit_door(bay, _g + 0.1, 3.3, 1.05, pale, FD_DOOR)
+	kit_tenement_window(bay, _g + 4.05, 1.0, 0.86, FD_WHITE, pale, Head.ARCH, WW_GLASS, Bars.MULLION)
+	kit_face(0.17)
+	_ww_fredry_brick_rows(bay, pale)
+	kit_balcony_run(bay - 1.45, bay + 1.45, _g + 13.3, Rail.SOLID, stone, stone.darkened(0.12), 1.05)
+	kit_face(0.0)
+	# The drainpipe beside the entrance bay is dark in every view.
+	var pipe := bay + (2.15 if from_joint else -2.15)
+	_kbox(pipe - 0.07, pipe + 0.07, 0.0, 0.17, _g + 0.4, eave - 0.95, FD_FRAME)
+
+
+func _ww_fredry_brick_rows(u: float, pale: Color) -> void:
+	kit_tenement_window(u, _g + 8.25, 2.85, 0.68, FD_WHITE, pale, Head.SEGMENTAL, WW_GLASS, Bars.MULLION)
+	kit_tenement_window(u, _g + 13.6, 2.15, 0.66, FD_WHITE, pale, Head.LINTEL, WW_GLASS, Bars.MULLION)
+	kit_tenement_window(u, _g + 17.75, 1.75, 0.60, FD_WHITE, pale, Head.NONE, WW_GLASS, Bars.MULLION)
 
 
 func _ww_fredry_party(width: float, edge: int, eave: float) -> void:
