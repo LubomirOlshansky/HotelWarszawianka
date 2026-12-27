@@ -1,1 +1,0 @@
-- Delivery vans now drive in courier colours: SKRYTKOMAT, DEPESZA, ŻÓŁTY BOX, ADAGIO BOX and GOŁĄB, with a few plain ones left.
