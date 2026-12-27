@@ -102,7 +102,8 @@ OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_
         "tapczan_room.gd", "tapczan_ui.gd", "pong_match.gd", "pong_sim.gd")
 # The race streets' house kit (2,400 lines, 23 MB of the start's peak) loads with a race: only these may preload it.
 # A place took it for one tree crown (2026-12-27); what the city shares goes to props.gd or place_kit.gd.
-RACE_ONLY = {"street_parts.gd": {"street_level.gd"}}
+# The film streets take it too: promo_mode.gd loads them for a reel take only, and no store build has them.
+RACE_ONLY = {"street_parts.gd": {"street_level.gd", "film_street.gd", "film_street_parts.gd", "film_street_rondo.gd"}}
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
