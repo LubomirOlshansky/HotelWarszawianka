@@ -480,10 +480,10 @@ func _ui() -> void:
 	var begun := []
 	fm.play_started.connect(func(o: Dictionary) -> void: begun.append(o["id"]))
 	fm._input(_press(JOY_BUTTON_DPAD_RIGHT, true))
-	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
 	if fm._play.pick != 1 or fm._play.open_up():
 		fails.append("PLAY NOW: the cross picked card %d, folded %s" % [fm._play.pick, not fm._play.open_up()])
-	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
+	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
 	fm._input(_press(JOY_BUTTON_X, true))
 	if begun != [fm._play.offers[1]["id"]] or fm.visible:
 		fails.append("PLAY NOW: X started %s, the map open %s" % [begun, fm.visible])
