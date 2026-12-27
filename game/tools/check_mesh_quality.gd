@@ -165,7 +165,6 @@ const BUDGET := {
 	"ujazdowskie47": 3000,
 	"krasinski_ogrod": 900,
 	"lawrynowicz": 8000,
-	"wedel": 8000,
 	"szpitalna5": 8000,
 	"teatr_narodowy": 4000,  # 2026-12-20: faces and windows on LoD2's mass, 3744 measured (docs/landmarks/specs/teatr_narodowy.md)
 	"adwentysci": 500,  # 2026-11-15: the Adventist church on Foksal 8 (gate, balconies, band; the mass is LoD2's)
