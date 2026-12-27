@@ -152,7 +152,7 @@ func _run() -> void:
 		await _exits()
 		_caches()
 		_held_pace()
-	_cast()
+		_cast()
 	_bench.close()
 	if _problems == 0:
 		print("check_closed_race: OK (%s)" % " · ".join(_notes))
