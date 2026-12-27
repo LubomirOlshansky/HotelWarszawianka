@@ -41,10 +41,10 @@ natural in the existing world. Built in `scripts/city_life.gd` (the riders), `sc
 
 | Gag | Where and when | Words |
 | --- | --- | --- |
-| Riders | 1 near the view 07-14, 4 from 14-22, 3 till midnight, 2 till 02:30; 35% on a road's kerb edge (the couriers' roads), 25% on footways, the rest on cycle paths; 36-54 km/h; 25% two on one deck, 15% of the solos on one wheel | - |
+| Riders | 1 near the view 07-14, 4 from 14-22, 3 till midnight, 2 till 02:30; 35% on a road's kerb edge (the couriers' roads), 25% on footways, the rest on cycle paths; 20-29 km/h (36-54 until F, 2026-12-26: "they fly about too sharply"), braking for corners and turning round on a half circle at a path's end; 25% two on one deck, 15% of the solos on one wheel | - |
 | Walkers leap | a rider's line 3 m ahead: walkers within 3.5 m (footway) or 1.6 m (beside a path or kerb) hop aside to the far side of their footway, the ones walking into him turn round | `kukuryznik_walker` (any; `zone` inside a 12 km/h zone), one shout per 18 s |
 | Near miss | the car's path: he swerves or hops as a Pędzik does | `kukuryznik` `near_miss` |
-| Overtake | a kerb rider within 16 m behind the car at 25 km/h or more going his way: the car's speed + 4 m/s (up to 100 km/h), past, his line; back to his speed 40 m on | `overtake` |
+| Overtake | a kerb rider within 16 m behind the car at 20-40 km/h going his way: the car's speed + 3 m/s (up to 50 km/h), past, his line; back to his speed 40 m on | `overtake` |
 | Wipeout / mum | every 90-200 s a rider 12-80 m from the view in sight: on the ground 7 s (scooter on its side, phone up) or on the phone 9 s; up and away when the car comes within 6 m | `gleba`, `mama` |
 | Kebab gang | at night, one stand in three (a new set each day): three riders standing by their scooters beside the kiosk | `gang` for a car rolling by under 25 km/h, once a minute |
 | Kukuryźnik Mob | 22:30-02:00, at most every 10 min: 5-7 riders in a column on one road, 4.5 m apart, taking the same way at every junction, gone after 2 min out of sight | `mob` |
