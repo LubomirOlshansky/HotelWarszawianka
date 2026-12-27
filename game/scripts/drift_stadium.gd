@@ -735,7 +735,11 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 	# The ideal line.
 	var turn: float = ln.length if ln.second < 0 else float(ln.segments[ln.second]["s0"])
 	_strip(st, ln, 0.0, turn, -0.13, 0.13, 0.017, PAINT, GLOW_PAINT)
-	_strip(st, ln, turn, ln.length, -0.16, 0.16, 0.018, DriftDress.ARROW, GLOW_PAINT)
+	# The second lap's in dashes, so that the first one's is the road to take.
+	var dash := turn
+	while dash < ln.length:
+		_strip(st, ln, dash, minf(dash + 1.6, ln.length), -0.13, 0.13, 0.018, DriftDress.ARROW, GLOW_PAINT)
+		dash += 3.4
 	# Start and finish: a checker across the line.
 	for s0 in [0.4, ln.length - 1.4]:
 		for i in 8:

@@ -49,8 +49,10 @@ const CRAWL := 4.0
 const EASE := 1.4
 ## A run ends after this long (s).
 const LIMIT := 90.0
-## Still for this long with a pedal down (s): the car is put back on the track.
+## Still for this long with a pedal down (s, tapping adds up): the car is put back on the track.
 const STUCK := 2.0
+## So is one that has been off the track this long (s): after a crash nobody finds the right end of it.
+const LOST := 4.0
 ## It smokes from this angle (deg), or when the wheels spin this much faster than the car (m/s); the puffs' size grows with it.
 const SMOKE_DEG := 9.0
 const SMOKE_SPIN := 4.0
@@ -275,6 +277,9 @@ func _say(said: String) -> void:
 		"swing":
 			pad.flash("flick")
 			stadium.hud.cue("step")
+		"yank":
+			pad.flash("yank")
+			stadium.hud.cue("step")
 		"zona", "klip":
 			pad.flash(what)
 			stadium.hud.cue("ping")
@@ -298,12 +303,16 @@ func _say(said: String) -> void:
 	stadium._log("drive: %s at %.0f m, %.0f km/h, %.0f°" % [said, points.s, body.speed() * 3.6, rad_to_deg(body.angle())])
 
 
-## A car that can't get out by itself goes back on the track, facing along it.
+## A car that can't get out by itself, or lost the track in a run that counts, goes back on it, facing along it.
 func _put_back(dt: float) -> void:
-	_stuck = _stuck + dt if body.speed() < 1.0 and (body.gas > 0.0 or body.brake > 0.0) and clock > 1.0 else 0.0
-	if _stuck < STUCK:
+	if body.speed() >= 1.0 or clock <= 1.0:
+		_stuck = 0.0
+	elif body.gas > 0.0 or body.brake > 0.0:  # letting go only pauses it: many tap the gas at a wall, never holding it for STUCK
+		_stuck += dt
+	if _stuck < STUCK and not (points.away > LOST and pad.scored):
 		return
 	_stuck = 0.0
+	points.away = 0.0
 	body.place(line.at(points.s), line.yaw_at(points.s))
 	_yaw = body.yaw
 	_place(car)
