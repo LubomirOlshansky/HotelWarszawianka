@@ -882,13 +882,14 @@ func _check_toast_language() -> void:
 	hud.queue_free()
 
 
-## F 2026-12-12: a locked HELI (fresh save, no paid job yet) stays on screen greyed, a tap only
-## explains how to unlock it (no take-off), and unlocking makes it a normal chip again.
+## A locked HELI stays greyed and explains itself. The phone and flight can open separately.
 func _check_locked_heli() -> void:
 	var hud := Hud.new()
 	root.add_child(hud)
 	var pressed := [0]
+	var refused := [0]
 	hud.vehicle_pressed.connect(func(): pressed[0] += 1)
+	hud.heli_refused.connect(func() -> void: refused[0] += 1)
 	hud.set_vehicle_shown(false)
 	if not hud._vehicle_button.visible or hud.vehicle_shown or hud._vehicle_button.modulate.a >= 1.0:
 		problems.append("a locked HELI must stay visible and greyed (F 2026-12-12)")
@@ -897,8 +898,13 @@ func _check_locked_heli() -> void:
 	hud._vehicle_button.pressed.emit()
 	if pressed[0] != 0:
 		problems.append("a tap on a locked HELI took off")
-	if [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
-		problems.append("a tap on a locked HELI did not say the first job unlocks it")
+	if not hud.toast_is(str(Hud.LOCKED_HELI[0])) or "Śmigłowiec Kebabula" not in str(hud._toast_item.get("text_pl", "")) \
+			or "Kebabulo’s helicopter" not in str(hud._toast_item.get("text_en", "")):
+		problems.append("a tap on a locked HELI must name Kebabulo's helicopter in both languages")
+	var left := hud._toast_left
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_left != left or hud.messages.queued("toast") != 0 or refused[0] != 2:
+		problems.append("a second locked HELI tap must only count for statistics")
 	hud.clear_all()
 	if not hud.refuse_locked() or [hud._toast_item.get("text_pl"), hud._toast_item.get("text_en")] != Hud.LOCKED_HELI:
 		problems.append("refuse_locked() must refuse a locked HELI with the one locked toast")
@@ -908,23 +914,10 @@ func _check_locked_heli() -> void:
 	var body := main_src.substr(at, main_src.find("\nfunc ", at + 1) - at) if at >= 0 else ""
 	if body.find("hud.refuse_locked()") < 0:
 		problems.append("main.gd _toggle_vehicle must ask hud.refuse_locked() (the H key/pad bypassed a locked HELI)")
-	# 24 Dec: the tap rings the friend who opens it; the toast is for when nobody can ring.
 	hud.clear_all()
-	var rings := [true]
-	hud.heli_call = func() -> bool: return rings[0]
-	hud._toast_item = {}
-	hud._vehicle_button.pressed.emit()
-	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0]:
-		problems.append("a locked HELI that rang the friend must not toast over the call")
-	rings[0] = false
-	hud._vehicle_button.pressed.emit()
-	if hud._toast_item.get("text_pl") != Hud.LOCKED_HELI[0]:
-		problems.append("a locked HELI with nobody to ring must say how to earn it")
-	hud.clear_all()
-	hud._toast_item = {}
 	hud.show_card("Oferta", "Treść", PackedStringArray(["OK"]), Color.WHITE)
 	hud._vehicle_button.pressed.emit()
-	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0] or not hud.card_showing():
+	if hud.toast_is(str(Hud.LOCKED_HELI[0])) or not hud.card_showing() or hud.messages.queued("toast") != 0:
 		problems.append("a locked HELI tapped over an open card must not queue a toast behind it")
 	hud.hide_card()
 	hud.set_vehicle_shown(true)

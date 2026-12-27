@@ -1206,12 +1206,25 @@ func _receipt_job() -> void:
 		t.beat.connect(func(id: String, h: String, _at: float) -> void: beats.append(id + ":" + h))
 		jobs.first_guided = true
 		jobs.job = Jobs.Job.KEBAB
-		jobs.stage = Jobs.Stage.RESULT
 		jobs.phase = Activity.Phase.RUN
 		jobs.end_how = "done"
 		jobs._heat = 0.9
 		jobs._order = {"first": true, "stand": 0, "name": "Saska Kępa", "customer": "Ania", "road": 1800.0}
+		if how == "start":
+			var map := Main.MapBuilder.new()
+			t.add_child(map)
+			t.map = map
+			t.jobs = jobs
+			jobs.stage = Jobs.Stage.DELIVER
+			t._tick(0.25)
+			_expect(not t._world.find_children("*", "", true, false).any(func(n: Node) -> bool: return n is Tajny.FirstFlight.Heli),
+					"the first delivery adds no helicopter to the world")
+		jobs.stage = Jobs.Stage.RESULT
 		jobs._kebab_result()
+		if how == "start":
+			t._tick(0.25)
+			_expect(not t._world.find_children("*", "", true, false).any(func(n: Node) -> bool: return n is Tajny.FirstFlight.Heli),
+					"the first receipt adds no helicopter to the world")
 		var at := "receipt (%s): " % how
 		var paid := w.zl
 		var saved := _opening_reload(w)
@@ -1600,38 +1613,44 @@ func _opening_reload(w: SaveWallet) -> SaveWallet:
 	return back
 
 
-## First ten minutes review 2026-12-24: the call and the offer say the chapter earns the helicopter, a
-## locked HELI rings Kebabulo while he can ring, and the first clear's card flies with one tap.
+## The locked chip explains the reward, QUESTS can call for the job, and the first clear's card flies.
 func _helicopter_promise() -> void:
-	var hud := Fakes.Hud.new()
+	var live_hud := Hud.new()
 	var dlg := Dialogue.new()
-	root.add_child(hud)
+	root.add_child(live_hud)
 	root.add_child(dlg)
 	var w := SaveWallet.new()
 	First10.prepare_career(w)
 	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
-	var t := _opening_install(w, hud, dlg, CallbackProbe.new())
+	var t := _opening_install(w, live_hud, dlg, CallbackProbe.new())
 	var director := Activities.new()
 	director.wallet = w
 	director.add(t)
 	var story := _retry_story(t, director)
-	var locked_tap := hud.heli_call
-	_expect(t.fly_now.is_valid() and locked_tap.is_valid(), "the opening is wired to the HELI chip")
-	story.opening_available = func() -> bool: return false
-	_expect(not locked_tap.call() and t.idle(), "locked HELI during the first delivery: no call, the toast says how to earn it")
-	story.opening_available = Callable()
-	_expect(locked_tap.call() and t.phase == Tajny.Phase.RING, "locked HELI after the first delivery rings Kebabulo")
-	_expect(not locked_tap.call() and t.phase == Tajny.Phase.RING, "a second tap leaves the ringing call alone")
-	_expect(hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"), "the call promises the helicopter: %s" % hud.body_en)
-	hud.press(0)
-	_expect(t.phase == Tajny.Phase.RUN and not locked_tap.call(), "locked HELI in the chapter keeps to the toast")
+	story.opening_available = First10.phone_available.bind(w)
+	live_hud.flight_access = First10.heli_available.bind(w)
+	live_hud.set_vehicle_shown(First10.phone_available(w))
+	_expect(t.fly_now.is_valid() and story.playable(StoryArc.TAJNY_KEY), "after the first delivery the job can be taken while HELI is locked")
+	live_hud._vehicle_button.pressed.emit()
+	_expect(t.idle() and not live_hud.card_showing() and not live_hud.call_showing(), "locked HELI never rings an available Kebabulo")
+	_expect(live_hud.toast_is(str(live_hud._toast_item.get("text_pl", ""))) and "from the map" in str(live_hud._toast_item.get("text_en", "")),
+			"locked HELI points to Kebabulo's job on the map")
+	live_hud.clear_all()
+	if t.idle():
+		_expect(story.start(StoryArc.TAJNY_KEY) and t.phase == Tajny.Phase.RING, "QUESTS still rings Kebabulo")
+	_expect("helicopter" in str(t._ring_hook(StoryArc.TAJNY_KEY)[1]) and "śmigłowiec" in str(t._ring_hook(StoryArc.TAJNY_KEY)[0]),
+			"Kebabulo's call promises the helicopter in both languages")
+	_expect(t.answer_now(), "Kebabulo's job can still be taken")
 	w.intro[Wallet.LEGACY_FLIGHT] = 1
 	_expect(not str(t._ring_hook(StoryArc.TAJNY_KEY)[1]).contains("helicopter") and not str(t._offer_card()["body"][1]).contains("helicopter"),
 			"a save that already flies gets no promise")
 	story.free()
 	t.free()
 	w.free()
+	live_hud.free()
 	# The card's four answers: LECĘ, GRAJ 2/7, WSZYSTKIE ZADANIA and the ✕ (JEŻDŻĘ).
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
 	for answer: int in [0, 1, 2, 3]:
 		w = SaveWallet.new()
 		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
