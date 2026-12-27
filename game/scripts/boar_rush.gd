@@ -30,9 +30,9 @@ const PLACE := "res://data/boar_rush.json"
 const WORDS := "boar_rush"
 ## On while a run has the only boars in town: dziki.gd's families stay away.
 const GROUP := &"boar_rush"
-## Its circle, its map mark and its QUESTS row are for every player (true), or for our own tests with the flag alone. The
-## audit wants it measured on the Samsung A56 first (PR #2162).
-const FOR_ALL := false
+## Its circle, its map mark and its QUESTS row are for every player once chapter 1 is over (F, 2026-12-27), as the
+## rally's; false puts them back behind the DEV button and the flag.
+const FOR_ALL := true
 const KEEP := "boar_rush"
 const PILL := "boar_rush"
 ## The circle's radius, how near and slow the button comes (m, km/h), how far the parked truck is drawn, how often it looks (s).
