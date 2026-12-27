@@ -1,11 +1,11 @@
 extends RefCounted
-## The borrowed first flight (F 2026-12-24, docs/plans/2026-12-24-first-flight.md): Kebabulo lends his
-## helicopter for the way to Kemal's. It heads there by itself at about half speed; the thumb turns it
+## The first flight (F 2026-12-24, docs/plans/2026-12-24-first-flight.md; since 2026-12-26 it is the way home
+## from the Palm): Kebabulo takes the player back to Kemal's in his helicopter. It heads there by itself at about half speed; the thumb turns it
 ## as in normal flight, inside a corridor read from the roof grid at take-off, so the tallest towers
 ## (Złota 44, Varso) stand beside the player and are never climbed; near Kemal's it lands by itself.
 ##
 ## heli.gd asks `guide` for the wanted direction once a step (`Heli.guide`); this never moves the
-## helicopter. tajny_klient.gd owns it: it starts the flight, says the lines and opens the counter.
+## helicopter. tajny_klient.gd owns it: it starts the flight, says the lines and opens Kemal's window.
 
 const Heli := preload("res://scripts/heli.gd")
 
@@ -30,10 +30,12 @@ const TURN := deg_to_rad(60.0)
 const SLICE := 25.0
 const CELL := 10.0
 const REACH := 200.0
-const READ := 14.0
+const READ := 18.0
 const ROOM := 70.0
 ## The middle may move this many cells from one slice to the next.
 const SHIFT := 1
+## An edge may come in this much from one slice to the next (m): 31 degrees off the way, inside LEAN.
+const CLOSES := 15.0
 ## What a cell under a tall roof costs the middle's search, against 1 a metre off the straight line.
 const BLOCKED := 100000.0
 ## The thumb is held inside the corridor this far ahead (m).
@@ -235,5 +237,9 @@ func _read_room() -> void:
 			right += 1
 		var a := (left - side) * CELL
 		var b := (right - side) * CELL
+		if i < slices - 1:
+			# It closes on a tower ahead no faster than the helicopter can turn away from it.
+			a = maxf(a, _room[i + 1].x - CLOSES)
+			b = minf(b, _room[i + 1].y + CLOSES)
 		_room[i] = Vector4(a, b, (a + b) * 0.5, maxf(HEIGHT, row[j] + HEIGHT - LOW_ROOF))
 		j = came[i][j]

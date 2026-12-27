@@ -1314,11 +1314,6 @@ func close_card() -> void:
 		_hide_own_card()
 
 
-## Start button `index` of the invite was pressed, just before the start (an invite with two ways to go).
-func _poster_taken(_index: int) -> void:
-	pass
-
-
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
 	if phase == Phase.RING and not poster.is_empty():
@@ -1327,7 +1322,6 @@ func card_pressed(index: int) -> void:
 		if taken:
 			if intent == "":
 				intent = choice_source()
-			_poster_taken(index)
 			_start_ringing()
 			return
 		_hide_own_card()
