@@ -21,7 +21,7 @@
 		"rival": {"play": 2, "events": 1, "scene": 0, "why": "a street race against a named rival"},
 		"final": {"play": 2, "events": 1, "scene": 1, "why": "the Six's last night race"},
 		"bus_tour": {"play": 1, "events": 2, "scene": 1, "why": "an old bus, a guide on the houses, true or false, passengers' photos"},
-		"boar_rush": {"play": 2, "events": 1, "scene": 2, "why": "the zoo's truck, boars at a rave, yoga and a doughnut queue, a wobbling tower of them against the clock"},
+		"boar_rush": {"play": 2, "events": 1, "scene": 2, "why": "the zoo's trailer on your own car, boars at a rave, yoga and a doughnut queue, a wobbling tower of them against the clock"},
 		"vipkac_shop": {"play": 1, "events": 2, "scene": 0, "why": "bags that crumple, a client who changes her mind half way"},
 		"vipkac_drop": {"play": 1, "events": 1, "scene": 1, "why": "three people of the queue committee, a queue at the door"},
 		"dekalog": {"play": 1, "events": 1, "scene": 1, "why": "a tour of Kieślowski's places, a shot to drive on each leg"},
