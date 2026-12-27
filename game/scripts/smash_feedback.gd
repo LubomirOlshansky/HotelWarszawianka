@@ -35,6 +35,8 @@ func impact(sound: String, kind: StringName, at: Vector3, gain_db: float, buzz_m
 	if buzz_ms <= 0:
 		return
 	Access.buzz(buzz_ms, buzz_strength)
+	if kind == &"box":
+		return  # the courier has his own words (crash_scenes.gd)
 	var now: float = clock.call()
 	if dialogue != null and now - _said_t > SAY_GAP and randf() < SAY_CHANCE:
 		var said: Array = dialogue.say_reaction(func() -> Vector3: return at, "", "smash", "hedge" if kind == &"hedge" else "fence",

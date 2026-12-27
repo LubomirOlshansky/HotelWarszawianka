@@ -43,6 +43,7 @@ extends Node
 ## Cost: a 0.25 s timer; one shared start beacon (circle, waving friend: about 8 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
+const StartCircle := preload("res://scripts/start_circle.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -59,6 +60,8 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
 const GREET_R := 30.0
 const GREET_KMH := 22.0
+## The circle drawn round a start (m).
+const CIRCLE_R := GREET_R * 0.5
 ## The friend greets again only after the car has been this far away (after an answer).
 const REARM_R := 80.0
 ## After the card ran out unanswered, a drive out of the greeting circle is enough: the player who
@@ -68,8 +71,6 @@ const LAPSED_R := GREET_R
 const LEAVE_M := 15.0
 ## The start beacon stands within this many metres of the nearest start.
 const BEACON_R := 320.0
-## The minimap pins a questline's badge to its rim up to this far (the garage's reach).
-const MINI_REACH := 1500.0
 ## The in-person card's life (s), then it goes as if NIE TERAZ (F 2026-11-09: 15 s was gone before a driver looked up).
 const CARD_LIFE := 45.0
 const TICK := 0.25
@@ -92,6 +93,8 @@ static var RERING_CHAPTERS: Array = Pacer.ids("story", "rering_chapters")
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
+## The street's start circles (start_circle.gd): a friend the player chose, or drives in to, needs no braking.
+var starts: StartCircle
 ## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
@@ -204,6 +207,10 @@ func bind_opening(call: Callable) -> void:
 	var opening := call.get_object() if call.is_valid() else null
 	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
+	# Chapter 1 earns the helicopter: its locked chip rings the opening, and the opening's card flies as the chip does.
+	if opening != null and "fly_now" in opening and hud != null and "heli_call" in hud:
+		hud.heli_call = callback.bind(StoryArc.TAJNY_KEY, "heli")
+		opening.fly_now = hud.vehicle_pressed.emit
 
 
 func bind_director(director: RefCounted, settings: Object, police: Node) -> void:
@@ -339,8 +346,17 @@ static func nearest(list: Array, at: Vector2, reach: float, skip := {}) -> int:
 
 
 ## The friend walks up: close enough, slow enough, on the ground.
-static func greet_ready(at: Vector2, start: Vector2, kmh: float, flying: bool) -> bool:
-	return not flying and start != Vector2.INF and at.distance_to(start) <= GREET_R and kmh <= GREET_KMH
+## Within `quick` m of the start the speed doesn't matter.
+static func greet_ready(at: Vector2, start: Vector2, kmh: float, flying: bool, quick := 0.0) -> bool:
+	return not flying and start != Vector2.INF and at.distance_to(start) <= GREET_R and (kmh <= GREET_KMH or at.distance_to(start) <= quick)
+
+
+## How near a start (m) a car at any speed is met: all of GREET_R when the player chose it, else its circle as drawn,
+## unless the friend was driven past lately.
+func _quick(start: Vector2) -> float:
+	if starts == null:
+		return 0.0
+	return GREET_R if starts.chosen(start) else (CIRCLE_R if starts.fresh(start) else 0.0)
 
 
 ## The map's badges now: [points, colours] of the starts; none in focus (a quest under way).
@@ -441,6 +457,12 @@ func _withdraw(why: String) -> void:
 	if not hud.has_method("card_is") or hud.card_is(self):
 		hud.hide_card()
 	greeting = -1
+
+
+## A friend standing at the car goes when a police chase starts, as a ringing call does (activities.gd
+## `chase_started`): a yes would start a chapter under the chase.
+func withdraw_friend(why: String) -> void:
+	_withdraw(why)
 
 
 ## In the air at the last `owed_tick`: the owed friend can't ring there.
@@ -719,15 +741,15 @@ func step(elapsed := TICK) -> void:
 			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
 			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
 			_beacon.tall = main_start
-			_beacon.place(Vector3(s.x, y, s.y), GREET_R * 0.5)
+			_beacon.place(Vector3(s.x, y, s.y), CIRCLE_R)
 		else:
 			_beacon.visible = false
-	if greeting >= 0 or near < 0:
+	if greeting >= 0 or near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at)):
 		return
 	if _greeted.has(str(defs[near]["id"])):
 		_note_wait(str(defs[near]["id"]), "greeted already, drive %.0f m away to re-arm" % float(_greeted[str(defs[near]["id"])]), at, defs[near]["at"])
 		return
-	if not greet_ready(at, defs[near]["at"], float(v[1]), flying):
+	if not greet_ready(at, defs[near]["at"], float(v[1]), flying, _quick(defs[near]["at"])):
 		return
 	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
 		return
@@ -743,6 +765,24 @@ func step(elapsed := TICK) -> void:
 		_note_wait(str(defs[near]["id"]), "the questline's own state is not idle", at, defs[near]["at"])
 		return
 	_greet(near)
+
+
+## PLAY NOW's START put the car by questline `id`'s start (play_start.gd): its friend walks up at once. The
+## player asked for it, so no pacing holds it; a chapter played before starts by its own replay. True when
+## a card is up.
+func greet_now(id: String) -> bool:
+	var i := find(id)
+	if i < 0:
+		return false
+	_withdraw("another start was picked")
+	if not admitted(id):
+		return start(id)
+	_greeted.erase(id)
+	var idle: Callable = defs[i].get("idle", Callable())
+	if focus or (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "":
+		return false  # `step` greets once it can
+	_greet(i)
+	return true
 
 
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
@@ -778,6 +818,8 @@ func _meet_owner(d: Dictionary) -> Activity:
 func _greet(i: int) -> void:
 	var d := defs[i]
 	_greeted[str(d["id"])] = REARM_R
+	if starts != null:
+		starts.rest(d["at"])
 	greeting = i
 	_greet_t = 0.0
 	var c := _now()
@@ -945,9 +987,10 @@ func _resolve(id: String, playing: bool, closing: Activity = null, offer := fals
 		if ready.is_valid() and not bool(ready.call()):
 			return Callable()
 	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	var act := call.get_object() as Activity if call.is_valid() else null
+	air_ok = air_ok or (act != null and act.flown)  # a mission that is flown is asked for from the air too
 	if not call.is_valid() or talking() or (not air_ok and flying):
 		return Callable()
-	var act := call.get_object() as Activity
 	if act != null and not act.idle():
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
@@ -976,6 +1019,17 @@ func start(id: String) -> bool:
 	if admitted(id, true):
 		return _dispatch(id, false, "replay", true)
 	return callback(id, "quests") if StoryArc.number(id) > 0 else _dispatch(id, false)
+
+
+## PLAY NOW's START on a friend with no place to meet (play_start.gd): their offer card at once, no ringing phone
+## (Kebabulo's: FLY or DRIVE). `resume`: a chapter left in the middle goes on where it stopped (`go_on`).
+func play_now(id: String, resume := false) -> bool:
+	if admitted(id, true):
+		return start(id)
+	var act := _chapter_activity(id)
+	if resume and act != null and act.has_method("go_on"):
+		return _resolve(id, true).is_valid() and bool(act.call("go_on"))
+	return _dispatch(id, false, "play_now", true)
 
 
 ## CALL shows the shared ring card. RETRY and RESUME retain their direct-offer path.
@@ -1028,7 +1082,8 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false, pl
 				act.call_origin = Activity.CallOrigin.AUTO
 	if ok and id == owed and (act == null or act.phase != Activity.Phase.RING):
 		_clear_owed()
-	return ok and (not playing or act == null or act.phase == Activity.Phase.RUN)
+	# OFFER: a chapter that has a choice to make shows its card (tajny_klient.gd: fly or drive to Kemal's)
+	return ok and (not playing or act == null or act.phase in [Activity.Phase.RUN, Activity.Phase.OFFER])
 
 
 ## A visible handoff or an expired delivery window leaves persistent manual access.
@@ -1209,7 +1264,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		text = []
 	elif not reason.is_empty():
 		action = "blocked"
-	elif flying:
+	elif flying and (act == null or not act.flown):
 		action = "blocked"
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():

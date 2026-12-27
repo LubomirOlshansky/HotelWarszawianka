@@ -64,6 +64,9 @@ const STORY_ROWS := 12
 const GROUP_KEEP := {"cassette": 3}
 ## The quest pin counts as reached within this many metres (ground plane).
 const PIN_REACH := 25.0
+## The groups whose place is a start circle (start_circle.gd), a friend's or a stand's: driving in starts it, so its pin
+## stays, to be seen and taken off, until the start has used it.
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush"]
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -73,6 +76,14 @@ const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const NOW := "now"
 ## G12c: groups that move (a rival cruising in traffic): main.gd moves the pin with them.
 const MOVING := ["rival"]
+
+
+## The NOW row of `run`, an activity that names itself (activity.gd `quest_name`).
+static func run_entry(run: Node, flying: bool) -> Dictionary:
+	var name: Array = run.quest_name()
+	var at: Vector3 = run.target_position()
+	return entry("now", "now", Line.HELI if flying else Line.CAR, "Teraz · %s" % name[0], "Now · %s" % name[1],
+			Vector2(at.x, at.z) if at != Vector3.INF else Vector2.INF, run.target_colour(), NOW)
 
 
 ## A quest for the list: `id` unique, `group` (kebab, sloik, cassette...), its line, its name
@@ -168,7 +179,7 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
-	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR or str(pin.get("group", "")) in STARTS:
 		return false
 	return at.distance_to(pin["at"]) <= PIN_REACH
 
@@ -184,6 +195,13 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 ## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
 ## most this many seconds (map_track.gd `order_on`); then the order's route goes too.
 const ORDER_HOLD := 300.0
+
+
+## The pin leads to something the player took (a food order, a rival in the ring, a mission by START), not only to a place.
+## Not a tour taken on the phone (its pin has "tour"): "taken" takes the maps' focus (taken_way.gd), and with it the tour's
+## own bus and circle would hide.
+static func taken(pin: Dictionary) -> bool:
+	return bool(pin.get("order", false)) or pin.has("call_out") or bool(pin.get("taken", false))
 
 
 ## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.
@@ -210,16 +228,6 @@ static func pad_move(sel: int, count: int, dir: int) -> int:
 ## step, Collection after the first find. While something runs only Now shows (as the tab did).
 ## full_map.gd draws `sections`; the rivals' chips and the collection's line come with it.
 
-## The sections, in the order the list shows them.
-const SECTIONS := ["now", "steps", "town", "rivals", "friends", "collection"]
-const SECTION_TITLES := {
-	"now": ["TERAZ", "NOW"],
-	"steps": ["PIERWSZE KROKI", "FIRST STEPS"],
-	"rivals": ["RYWALE", "RIVALS"],
-	"town": ["W MIEŚCIE", "AROUND TOWN"],
-	"friends": ["ZNAJOMI", "FRIENDS"],
-	"collection": ["KOLEKCJA", "COLLECTION"],
-}
 ## The First steps left that the list shows (the critique: two or three, not seven).
 const STEPS_SHOWN := 3
 ## Around town's rows at most: one per kind of job, nearest first.

@@ -10,7 +10,9 @@ Fails (exit 1) when
   K3  a shelter or bench stands in a lane, a building, the water or a carriageway polygon;
   K4  a bench does not face the nearest footway or path (within 0.3 rad), BENCH_LEFT_MAX excepted;
   K5  a cafe set (game/data/street_details.json) is not against a shopfront on paving: not CAFE_FRONT
-      from a building outline, or in a park or on a lawn;
+      from a building outline, or in a park or on a lawn. The photographed open terrace before Złote
+      Tarasy (tools/marszalkowska_ground.py FURNITURE, row "58") stands free of the front, so only
+      the lawn half counts there;
   K6  the stops' paint (tools/bus_stops.py) is missing or out of place: the map's `stopzz` and
       `stopkerb` markings differ from what bus_stops.py makes of it now (re-run it), a zigzag point
       is outside the lanes or on a zebra's, cycle crossing's or stop line's reach, a yellow kerb line
@@ -32,6 +34,7 @@ sys.path.insert(0, TOOLS)
 import snap_props as S  # noqa: E402
 import bake_street_details as B  # noqa: E402
 import bus_stops as BS  # noqa: E402
+import marszalkowska_ground as MG  # noqa: E402
 
 LEFT_MAX = 25
 BENCH_LEFT_MAX = 80
@@ -117,7 +120,8 @@ def main():
             continue
         n_cafe += 1
         gap = pl.solids.segs.dist(x, z, "building")
-        if pl.green.inside(x, z) or not (B.CAFE_FRONT[0] - 0.2 <= gap <= B.CAFE_FRONT[1] + 0.2):
+        front = MG.on_open_terrace(x, z) or B.CAFE_FRONT[0] - 0.2 <= gap <= B.CAFE_FRONT[1] + 0.2
+        if pl.green.inside(x, z) or not front:
             bad.append("K5 cafe set at %.1f, %.1f is not on paving against a shopfront" % (x, z))
     n_zz, n_kb = stop_paint(d, w, bad)
     print("check_stops counts: %d bus-road shelters (%d without a clear spot, %d tram stops skipped), %d benches "

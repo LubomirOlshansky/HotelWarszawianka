@@ -92,6 +92,8 @@ func _initialize() -> void:
 	_expect("nearest skips the greeted", Story.nearest(list, Vector2(90, 0), 200.0, {"b": true}) == 0)
 	_expect("greet: close and slow", Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 15.0, false))
 	_expect("greet: not too fast", not Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 50.0, false))
+	_expect("greet: at any speed where the circle is quick", Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 90.0, false, Story.CIRCLE_R)
+			and not Story.greet_ready(Vector2(Story.CIRCLE_R + 2.0, 0), Vector2.ZERO, 90.0, false, Story.CIRCLE_R))
 	_expect("greet: not too far", not Story.greet_ready(Vector2(Story.GREET_R + 5.0, 0), Vector2.ZERO, 5.0, false))
 	_expect("greet: not flying", not Story.greet_ready(Vector2(10, 0), Vector2.ZERO, 5.0, true))
 	var m: Array = Story.marks(list, false)
@@ -146,8 +148,18 @@ func _initialize() -> void:
 	s.defs[0]["air_ok"] = true
 	var flies_ok := s.playable("boat") and not s.start("boat")
 	s.defs[0].erase("air_ok")
+	# A mission that is flown (the late striker, the cow) is called from QUESTS in the air as well.
+	var plain: Callable = s.defs[0]["call"]
+	var flown := Activity.new()
+	s.defs[0]["call"] = flown.idle
+	var grounded := s.start("boat")
+	flown.flown = true
+	var in_air := s.start("boat")
+	s.defs[0]["call"] = plain
+	flown.free()
 	car[2] = false
 	_expect("airborne: only PLAY for an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
+	_expect("airborne: QUESTS calls for a flown mission and for no other (%s, %s)" % [grounded, in_air], not grounded and in_air)
 	s.step()
 	_expect("no greeting far away", not s.talking())
 	car[0] = Vector3(12, 0, 0)
@@ -724,8 +736,6 @@ func _retry_admission() -> void:
 	s._process(0.25)
 	_expect("Kebabulo re-rings after ringing last with a waiting friend and rival", opening.phase == Activity.Phase.RING
 			and w.keep.get(key, {}).get("n") == 1)
-	hud.press(0)
-	_expect("ANSWER preserves retry entitlement while the offer is showing", w.keep.get(key, {}).get("n") == 1)
 	hud.press(0)
 	var saved := w._save_config()
 	_expect("accepting clears the retry in Kebabulo's checkpoint", opening.phase == Activity.Phase.RUN

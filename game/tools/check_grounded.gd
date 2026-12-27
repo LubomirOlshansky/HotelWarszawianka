@@ -37,7 +37,6 @@ var _start := Vector3.ZERO
 var _r := {}
 ## Per-run measures.
 var _stop_at := -1.0
-var _yaw_final := 0.0
 var _yaw_seen: Array[float] = []
 var _max_slip := 0.0
 var _max_lat := 0.0

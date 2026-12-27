@@ -9,7 +9,7 @@ config/version="0.1"
 config/quit_on_go_back=false
 run/main_scene="res://boot.tscn"
 run/flush_stdout_on_print=true
-config/features=PackedStringArray("4.7", "Mobile")
+config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.659, 0.804, 0.902, 1)
 boot_splash/show_image=false
@@ -25,6 +25,10 @@ enabled=PackedStringArray("res://addons/nw_android_export/plugin.cfg")
 [autoload]
 
 PhantomCameraManager="*res://addons/phantom_camera/scripts/managers/phantom_camera_manager.gd"
+
+[compression]
+
+formats/zstd/compression_level.editor=19
 
 [display]
 
@@ -72,6 +76,10 @@ access_lights={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+emergency_lights={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 daylight={
 "type": "float",
 "value": 1.0
@@ -83,6 +91,18 @@ night_share={
 night_hours={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 0)
+}
+block_sun={
+"type": "vec3",
+"value": Vector3(1.25, 1.02, 0.73)
+}
+block_sun_dir={
+"type": "vec3",
+"value": Vector3(0.28, 0.77, 0.57)
+}
+block_ambient={
+"type": "vec3",
+"value": Vector3(0.33, 0.39, 0.49)
 }
 night_sky={
 "type": "vec3",

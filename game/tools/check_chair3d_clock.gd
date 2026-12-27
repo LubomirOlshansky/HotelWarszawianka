@@ -3,29 +3,28 @@ extends SceneTree
 ## through chair3d/clock.gd at 30, 60 and 120 frames a second, on uneven frames, with dropped frames and
 ## with a pause whose wall time is thrown away, must give the same race to the bit: the player's and
 ## every bot's state, and the same events on the same ticks. A press is used once; a release across a
-## pause never comes back as a press. Also times one eight-chair tick (p99.9 under the budget).
+## pause never comes back as a press. Also times one eight-chair tick against yardstick.gd's
+## fixed piece of script (the median under TYPICAL_YARDS of it, p99.9 under TICK_YARDS).
 ##
 ##   godot --headless --path game --quit-after 600 --script res://tools/check_chair3d_clock.gd -- --nosave
 ## Prints `chair3d clock: OK` and exits 0, or the failures and exits 1.
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
+const Yardstick := preload("res://tools/yardstick.gd")
 const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const RACE_SECONDS := 24.0
-## p99.9 of one eight-chair tick on the Mac, ms (the phone has ~5 ms of game script a frame).
-const TICK_BUDGET_MS := 1.5
-
-# Time the production pre-move work, including the single shared snapshot.
-class TimedRace extends Race:
-	var bots_usec := 0
-
-	func _prepare_bots(by_slot: Array) -> void:
-		var start := Time.get_ticks_usec()
-		super(by_slot)
-		bots_usec = Time.get_ticks_usec() - start
+## What a tick may cost, in yardsticks (yardstick.gd): the median tick and p99.9, the 6th worst of
+## COST_TICKS. Until 2026-12-23 p99.9 was held under 1.5 ms on the clock, and CI read up to 1.68 ms for
+## the same work. Measured: median 2.2 to 2.7, p99.9 2.9 with the reference rules and 3.4 with v2 after
+## enough passes (0.6 to 1.1 ms; the phone has ~5 ms of game script a frame).
+const TYPICAL_YARDS := 3.2
+const TICK_YARDS := 4.5
+const COST_TICKS := 6000
 
 
 var _fail: Array[String] = []
+var _costs: PackedStringArray = []
 
 
 ## The script: [race time, action, value]. Gas from GO, a bend's steering, a drift, a held back kick in
@@ -130,7 +129,7 @@ func _init() -> void:
 	_cost(CupRules.V2)
 	_touch_commands()
 	if _fail.is_empty():
-		print("chair3d clock: OK")
+		print("chair3d clock: OK (tick in yardsticks: %s)" % "; ".join(_costs))
 		quit(0)
 	else:
 		for f in _fail:
@@ -203,26 +202,20 @@ func _touch_commands() -> void:
 
 
 func _cost(rules: String) -> void:
-	var race := TimedRace.new({"id": 8, "chair": 0, "seed": 2008, "rules": rules})
-	var c := Race.Cmd.new()
-	c.gas = true
-	c.back = 0
-	var times: Array[float] = []
-	var bots: Array[float] = []
-	for t in 6000:
-		c.steer = clampf((race.track.curve_at(race.player().s + 2.0) * 7.0 - race.player().x) * .78, -1.0, 1.0)
-		var t0 := Time.get_ticks_usec()
-		race.step(Race.TICK, c)
-		times.append((Time.get_ticks_usec() - t0) / 1000.0)
-		bots.append(race.bots_usec / 1000.0)
-		race.events.clear()
-	times.sort()
-	var p50: float = times[times.size() / 2]
-	var p999: float = times[int(times.size() * 0.999)]
-	print("chair3d clock: %s eight-chair tick p50 %.3f ms, p99.9 %.3f ms, max %.3f ms" % [rules, p50, p999, times[-1]])
-	if rules == CupRules.V2:
-		bots.sort()
-		print("chair3d clock: v2 bots and snapshot per tick p50 %.3f ms, p99.9 %.3f ms, max %.3f ms" %
-			[bots[bots.size() / 2], bots[int(bots.size() * .999)], bots[-1]])
-	if p999 > TICK_BUDGET_MS:
-		_fail.append("%s tick p99.9 %.3f ms over %.1f ms" % [rules, p999, TICK_BUDGET_MS])
+	var begin := func() -> Callable:
+		var race := Race.new({"id": 8, "chair": 0, "seed": 2008, "rules": rules})
+		var c := Race.Cmd.new()
+		c.gas = true
+		c.back = 0
+		return func(_t: int) -> int:
+			c.steer = clampf((race.track.curve_at(race.player().s + 2.0) * 7.0 - race.player().x) * .78, -1.0, 1.0)
+			var start := Time.get_ticks_usec()
+			race.step(Race.TICK, c)
+			var usec := Time.get_ticks_usec() - start
+			race.events.clear()
+			return usec
+	var cost := Yardstick.new().measure(rules + " eight-chair tick", begin, COST_TICKS, TYPICAL_YARDS, TICK_YARDS)
+	print("chair3d clock: " + cost.text)
+	_costs.append("%s %.2f, p99.9 %.2f, %d passes" % [rules, cost.typical, cost.tail, cost.passes])
+	if cost.fault != "":
+		_fail.append(cost.fault)

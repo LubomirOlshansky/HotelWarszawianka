@@ -49,8 +49,9 @@ const SITUATIONS := ["start", "pass", "passed", "miss", "out", "bump", "finish",
 const STEP := 1.0 / 60.0
 const V1_BASE_SEED := 1
 # From the "v1 baseline:" line of this probe run on origin/main e00aada (2026-12-20): v2 must not move v1.
-const V1_BASE_TIME := 83.810015
-const V1_BASE_ORDER: Array[int] = [14, 22, 30, 38, 46, 60, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 199, 222, 230, 238, 246, 254, 270, 288, 296, 304, 315]
+# Recorded again 2026-12-23 with the same v1 code, on the course laid along the rebuilt bank by the Syrenka.
+const V1_BASE_TIME := 84.321716
+const V1_BASE_ORDER: Array[int] = [14, 22, 30, 38, 46, 60, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 199, 222, 230, 238, 246, 254, 270, 288, 296, 304, 314]
 
 
 ## The map's water from water.bin's shore channel; flat ground.
@@ -1039,10 +1040,10 @@ func _police_boat_flag(expected: bool) -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var rhs := source.get_slice("police.flying = ", 1).get_slice("\n", 0).get_slice("#", 0).strip_edges()
 	var flag := Expression.new()
-	if flag.parse(rhs, ["flying", "boat_race", "boating"]) != OK:
+	if flag.parse(rhs, ["flying", "boat_race", "venues"]) != OK:
 		_fail("B-09 could not read Main's police flag")
 		return
-	var ignored: Variant = flag.execute([false, _r, _r.busy()])
+	var ignored: Variant = flag.execute([false, _r, preload("res://scripts/venues.gd").new()])
 	_ok(not flag.has_execute_failed() and ignored == expected,
 			"B-09 police ignore the player on the drive to the pontoon (flag %s, want %s)" % [ignored, expected])
 

@@ -329,6 +329,7 @@ func load_save() -> void:
 			var raw: Variant = cfg.get_value("intro", key, 1)
 			if typeof(raw) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
 				intro[key] = int(raw)
+	LessonSteps.migrate(intro)
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
 		cassettes[key] = _num(cfg.get_value("cassettes", key, 1), 1)
 	for key in (cfg.get_section_keys("napkin") if cfg.has_section("napkin") else PackedStringArray()):
@@ -1320,6 +1321,24 @@ func keep_progress(key: String, value: Variant) -> void:
 ## held with `hold_save`, trend_job.gd's padel games, Astra hunt A14).
 func keep_unset(key: String) -> void:
 	keep.erase(key)
+
+
+## Owns the look or roof load `id` for nothing, with the values in `kept` that go with it (null erases one), all
+## in one write (garage.gd `take_gift`). False, and nothing changed, when it could not be written.
+func take_free(id: String, kept: Dictionary) -> bool:
+	var old_tune := tune.duplicate()
+	var old_keep := keep.duplicate(true)
+	tune[id] = 1
+	keep.merge(kept, true)
+	for key: String in kept:
+		if kept[key] == null:
+			keep.erase(key)
+	save()
+	if not persistent or save_error == OK:
+		return true
+	tune.assign(old_tune)
+	keep.assign(old_keep)
+	return false
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

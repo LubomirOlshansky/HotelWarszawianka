@@ -34,10 +34,23 @@ func _init() -> void:
 		var got := str(Lights.for_date(int(d[0]), int(d[1]), int(d[2])).get("id", ""))
 		if got != str(want[d]):
 			bad.append("%d-%02d-%02d: %s, want %s" % [d[0], d[1], d[2], got if got != "" else "gold", want[d] if want[d] != "" else "gold"])
+	# While the calendar is off (F, 2026-12-27) the game shows gold on every one of those dates.
+	for d: Array in want:
+		if not Lights.CALENDAR_ON and not Lights.tonight(int(d[0]), int(d[1]), int(d[2])).is_empty():
+			bad.append("%d-%02d-%02d: the calendar is off, but the Palace is not gold" % d)
 	var late: Array = Lights.night_of({"year": 2026, "month": 11, "day": 12, "hour": 2, "minute": 30, "second": 0})
 	if late != [2026, 11, 11]:
 		bad.append("02:30 on 12 November belongs to %s, want 2026-11-11" % [late])
+	# The calendar is the real one: a game clock dated to Friday 25 December must not keep
+	# Christmas on the Palace on the 27th; --date= (shots) keeps the game's date.
+	var game := {"year": 2026, "month": 12, "day": 25, "hour": 21, "minute": 0, "second": 0}
+	var utc := Time.get_unix_time_from_datetime_string("2026-12-27T20:00:00")
+	if Lights.lights_night(game, 0, utc) != [2026, 12, 27]:
+		bad.append("the Palace's lights follow the game clock's date, not the real one")
+	if Lights.lights_night(game, 20261225, utc) != [2026, 12, 25]:
+		bad.append("--date= no longer sets the Palace's lights")
 	var src := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	bad.append_array(_events_keep_shape(src))
 	for u: String in ["flood_mode", "flood_a", "flood_b", "flood_cycle"]:
 		if not ("uniform" in src and src.contains(u)):
 			bad.append("building.gdshader has no %s" % u)
@@ -76,3 +89,15 @@ func _nightly_warm(src: String) -> Array[String]:
 	if body.contains("luma") or RegEx.create_from_string("vec3\\(\\s*[a-z_]+\\s*\\)").search(body) != null:
 		out.append("palace_night: mixes the stone towards grey (the tower reads white)")
 	return out
+
+
+## An event night is lit through the ordinary night's lamps and ribs (palace_night), so the
+## walls keep their shape: the colours once had a flat wash of their own, far over full strength.
+func _events_keep_shape(src: String) -> Array[String]:
+	var at := src.find("vec3 floodlight(")
+	var body := src.substr(at, src.find("\n}\n", at) - at) if at >= 0 else ""
+	var lamps := body.find("palace_night(")
+	var gel := body.find("strength * EVENT_GAIN")
+	if lamps < 0 or gel < lamps:
+		return ["floodlight: event colours are not lit through palace_night (flat walls)"]
+	return []

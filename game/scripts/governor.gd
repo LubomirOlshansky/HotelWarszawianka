@@ -39,8 +39,11 @@ const Tiers := preload("res://scripts/tiers.gd")
 const TOP := 2
 const EVERY := 0.5
 const WINDOW := 3.0
-const DROP_SHARE := 0.05
-const RAISE_SHARE := 0.005
+## Graphics settings review (2026-12-24): 8 % and 2 %, were 5 % and 0.5 %. Android's pacing misses 4-6 % of the
+## refreshes on phones with room to spare (build 21: Galaxy S24 56-58 fps, S25 family 55), so they sat at
+## the floor, 40 % of the traffic gone, for no gain in fps, and never earned a raise.
+const DROP_SHARE := 0.08
+const RAISE_SHARE := 0.02
 const RAISE_AFTER := 30.0
 const RAISE_AFTER_MAX := 240.0
 const HOLD := 10.0

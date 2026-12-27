@@ -21,8 +21,9 @@ doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "S
 
 --fresh[ --barriers=LOOK][ --fence-v2]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
---if-needed and tools/verify.sh use it). With --barriers=typed a city stamped with another walls
-look counts as stale (tools/export_android.sh --skip-city).
+--if-needed and tools/verify.sh use it). The prebuilt resource headers must use 64 KiB zstd blocks.
+With --barriers=typed a city stamped with another walls look counts as stale
+(tools/export_android.sh --skip-city).
 
 --inputs: no map needed. Follows game/tools/bake_city.gd through the scripts it reaches (res://
 paths, `extends`, class_name uses, comments left out) and fails when a reached script, or a
@@ -33,6 +34,7 @@ props.gd say, left the prebuilt city "fresh"). A change to a city input needs th
 Prints one line per check: OK / WARN / FAIL. Exits 1 if any check fails.
 Reads only; writes nothing.
 """
+import io
 import ast
 import hashlib
 import json
@@ -51,7 +53,15 @@ from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
+import kladka_ground
+import mdm_square_ground
+import heli_reel_ground
+import krasinskich_ground
+import krzyzy_ground
 import mlotek_carpark
+import nowy_swiat_ground
+import radoslawa_ground
+import saska_ground
 import signal_bindings
 from bake_furniture import FIELDS
 from check_furniture import verify_map as verify_furniture_map
@@ -152,9 +162,78 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22036,
-            "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
-            "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
+# 2026-12-22, Karowa's viaduct and both roads at their surveyed widths (tools/karowa_road.py): kerbs
+# 9500 -> 9497, markings 13306 -> 13338 (double line, pit wedge, forecourt), 6 forecourt cars (22036 -> 22060).
+# The wood round the cerkiew by Dworzec Wileński (2026-12-22, planted_trees.py PLACE wilenski_church):
+# six full-grown trees the scan missed (trees3d 309030 -> 309066, trees3d_crown 51505 -> 51511).
+# Plac Powstańców Warszawy as finished in September 2026 (2026-12-22, tools/powstancow_square.py): 54
+# young trees where the map had none (trees3d 309030 -> 309354, trees3d_crown 51505 -> 51559), the
+# maze's gravel, its granite walk and 4 paving stripes (surfaces 1634 -> 1641).
+# The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
+# the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
+# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
+# in the angled bays for the lot bake's 9 (parked 22060 -> 22284), 88 bay lines and 1 lot kerb
+# (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
+# Aleje Ujazdowskie before Pod Gigantami (2026-12-23, tools/ujazdowskie_ground.py): the gate's drive of
+# setts (surfaces 1635 -> 1636) and two bicycle symbols (symbols 3838 -> 3840).
+# St Florian's Cathedral (2026-12-23, tools/florian_ground.py): 24 trees in the park, on the lawns and in
+# the church garden (trees3d 310398 -> 310542, trees3d_crown 51733 -> 51757), 43 parked cars on Floriańska
+# (parked 22284 -> 22456), the red patch, two walks and 6 rows of setts (surfaces 1636 -> 1645).
+# The clipped trees before the Supreme Court's columns (2026-12-23, planted_trees.py PLACE sad_najwyzszy):
+# nine small trees (trees3d 310542 -> 310596, trees3d_crown 51757 -> 51766).
+# Road layers (2026-12-23, tools/road_layers.py): the white lines along kerbs became 4487 gutter strips
+# (edge lines 5605 -> 1618) and the painted lanes got 5526 wheel-track strips (markings 13427 -> 19485).
+# Plac Konstytucji round the car park (2026-12-23, tools/mdm_square_ground.py): 92 young and yard trees
+# the scan lacks (trees3d 310920 -> 311472, trees3d_crown 51820 -> 51912).
+# Plac Powstańców's street lamps (2026-12-23, road_objects.json powstancow_lamps): nine slim lamps along
+# both kerbs, where the map had two for the square (lamps 11578 -> 11596).
+# The helicopter reel's two places (2026-12-23, tools/heli_reel_ground.py + road_objects.json leszczynska,
+# skwer_church_road): 9 parked cars (parked 22456 -> 22492); the bank's five surfaces for its two
+# playgrounds and a stone basin (surfaces 1652 -> 1654); two garden trees out, two in.
+# Karowa's park and upper street (2026-12-24, tools/karowa_park.py): 127 park, loop, yard and slope trees and
+# shrubs (trees3d 311472 -> 312234, trees3d_crown 51912 -> 52039), 26 parked cars (parked 22492 -> 22596),
+# walks, plaza, bed, sand and the parking strip for the rubber playground (surfaces 1654 -> 1659), the double
+# line and red panels for the dashes (markings 19485 -> 19489).
+# Three squares joined on that map (2026-12-24): Rondo Radosława's tree belts (tools/radoslawa_ground.py, 208 trees,
+# 43 parked cars), Plac Trzech Krzyży's young limes (tools/krzyzy_ground.py, 33 trees) and Plac Krasińskich
+# (tools/krasinskich_ground.py, 22 trees, 33 parked cars, 2 slab pavements, 16 red cycle strips the streets do not have):
+# trees3d 312234 -> 313812, trees3d_crown 52039 -> 52302, parked 22596 -> 22900, surfaces 1659 -> 1661,
+# markings 19489 -> 19473.
+# Round Stadion Leguminy and Torwar (tools/legia_ground.py): 70 trees, 210 parked cars, 2 forecourts. The square round
+# POLIN (tools/polin_ground.py): 20 trees, 100 parked cars, 17 surfaces. Plac Zamkowy (tools/plac_zamkowy_ground.py):
+# four pavings and two brick lines. trees3d 313812 -> 314352, trees3d_crown 52302 -> 52392, parked 22900 -> 24140,
+# surfaces 1661 -> 1686.
+# Plac Zbawiciela (16 trees, 5 surfaces), Hala Mirowska (16 trees, 153 parked cars) and Zamek Ujazdowski (195 trees,
+# 7 parked cars, 42 surfaces), 2026-12-24: trees3d 314352 -> 315714, trees3d_crown 52392 -> 52619,
+# parked 24140 -> 24780, surfaces 1686 -> 1733.
+# The car park south of Varso (tools/varso_lot.py v6): a concrete slab with 11 patches, 160 more parked cars and no
+# bay lines on it; 22 parked cars on Świętokrzyska (road_objects.json): parked 24780 -> 25500, surfaces 1733 -> 1745,
+# markings 19473 -> 18952. The Praga bank by the Abakanowicz footbridge (tools/kladka_ground.py): 147 trees and
+# 125 bushes, trees3d 315714 -> 317346, trees3d_crown 52619 -> 52891.
+# Lane changes redrawn (2026-12-24, tools/lane_lines.py): 377 places, their lines in fewer or more
+# pieces, 637 kerbs back on the edge of the asphalt and 34 yellow kerb lines
+# back at the stops (snap_props.py in_lane took the ground past a street's end for its lane) (markings 18952 -> 19044).
+# Round the Palace of Culture (2026-12-25, tools/pkin_ground.py): 126 parked cars, 22 garden trees; three building
+# sites paved (kind only). trees3d 317346 -> 317478, trees3d_crown 52891 -> 52913, parked 25500 -> 26004.
+# Squares batch 3 (2026-12-27), on top of trees3d 317478, trees3d_crown 52913, parked 26004, surfaces 1745:
+# - the fountains round the Palace (tools/pkin_ground.py v3), 10 pavings in, 3 fountains that aren't there out: trees3d +0, crowns +0, parked +0, surfaces +7;
+# - Plac Teatralny (tools/teatralny_ground.py): trees3d +1140, crowns +190, parked +1036, surfaces +8;
+# - Krakowskie Przedmieście by Copernicus (tools/krakowskie_ground.py): trees3d +120, crowns +20, parked +376, surfaces +22;
+# - behind Aleje, Centralna to Marszałkowska (tools/aleje_ground.py), markings +184: trees3d +54, crowns +9, parked +1688, surfaces +38;
+# - Stadion Narodowy and Most Poniatowskiego (tools/narodowy_ground.py): trees3d +4098, crowns +683, parked +244, surfaces +178;
+# - the Old Town and Podwale (tools/stare_miasto_ground.py): trees3d +144, crowns +24, parked +332, surfaces +90;
+# - Zachęta, Plac Małachowskiego, Plac Grzybowski (tools/zacheta_ground.py): trees3d +0, crowns +0, parked +1336, surfaces +8;
+# - lower Powiśle (tools/powisle_squares_ground.py): trees3d +2646, crowns +441, parked +3028, surfaces +40;
+# - Mariensztat and Bednarska (tools/mariensztat_ground.py): trees3d +480, crowns +80, parked +776, surfaces +147;
+# - Saska Kępa and Rondo Waszyngtona (tools/saska_ground.py, 7 cars fewer beside Narodowy's): trees3d +4128, crowns +688, parked +1992, surfaces +514;
+# - Plac Bankowy's yards (tools/plac_bankowy_ground.py), lamps +2, markings -44 (the old car park's hatching): trees3d +2238, crowns +373, parked +1012, surfaces +315;
+# - Arkadia and Dworzec Gdański (tools/gdanska_ground.py): trees3d +3402, crowns +567, parked +584, surfaces +24;
+# - Marszałkowska, Złota and Emilii Plater (tools/marszalkowska_ground.py), markings +24: trees3d +510, crowns +85, parked +1120, surfaces +114;
+# - western Wola (tools/wola_west_ground.py), lamps +100: trees3d +1212, crowns +202, parked +2444, surfaces +11;
+# - Nowy Świat, Chmielna and Krucza (tools/nowy_swiat_ground.py), markings +40: trees3d +1602, crowns +267, parked +2156, surfaces +208.
+EXPECTED = {"trees3d": 339252, "pois": 7552, "trees3d_crown": 56542, "parked": 44100,
+            "surfaces": 3469, "markings": 19248, "symbols": 3840, "lamps": 11698,
+            "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
 FURNITURE_EXPECTED = {"furniture": 308, "furniture_heads": 264, "furniture_suppressed": 72,
@@ -191,7 +270,8 @@ ALL_DEFAULT_MAX = 11.3
 # openings 256 -> 254): the Świętokrzyska promenade's edge at (-1288, -36) is now a ride-over low wall,
 # so the path opening between it and the plastered wall at (-1232, -54) is no longer an opening in a
 # hard line and both lose their gate end (in the Palace grounds' zone: no gate is drawn there).
-GATES_EXPECTED = {"lines": 854, "gaps": 372, "gap_m": 951.3, "ends": 611, "leaves": 0}
+# Squares batch 3 (2026-12-27): Nowy Świat to Krucza +6 lines, 2 gaps of 6.8 m, 4 ends; Plac Bankowy's yards +2 lines, 2 ends.
+GATES_EXPECTED = {"lines": 861, "gaps": 373, "gap_m": 955.5, "ends": 617, "leaves": 0}
 # The low walls (F, 2026-12-03, tools/object_types.py v7, `low_hard` below): the low hard lines kept
 # hard on purpose: 182 with a hazard behind (deck 93, drop 66, water 23), 8 landmark site looks on
 # Plac Zamkowy, 7 of another thread's (Plac Defilad's south-west corner), 1 the --wander survey's trap
@@ -207,14 +287,15 @@ SCC_SHARE = 0.95
 # Shaders are referenced by path, so they need no rebuild.
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
                "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
-               "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
-               "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
-               "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-               "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
-               "scripts/house_types.gd", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
+               "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd",
+               "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
+               "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
+               "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
+               "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
-               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+               "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/palace_basins.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+               "scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
                "scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
                "scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
                "scripts/props.gd", "scripts/rail_cut.gd", "scripts/rail_yard.gd", "scripts/ratusz_hub.gd",
@@ -223,7 +304,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
                "data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
                # 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
-               "scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json"]
+               "scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
 CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 SETUP = "run tools/setup_map.sh"
@@ -313,9 +394,48 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    rondo = radoslawa_ground.check(data)
+    report("FAIL" if rondo else "OK", "rondo radoslawa", rondo or "tree belts, parked cars, the garage drive and the plaza in place")
+    saska = saska_ground.check(data)
+    report("FAIL" if saska else "OK", "saska kepa", saska or "gardens, yards, beds and parked cars in place")
+    powstancow_check(data, report)
+    florian_check(data, report)
+    zacheta_check(data, report)
+    hala_mirowska_check(data, report)
+    teatralny_check(data, report)
+    ujazdowski_check(data, report)
+    zbawiciela_check(data, report)
+    legia_check(data, report)
+    krakowskie_check(data, report)
+    aleje_check(data, report)
+    narodowy_check(data, report)
+    powisle_squares_check(data, report)
+    mariensztat_check(data, report)
+    gdanska_check(data, report)
+    marszalkowska_check(data, report)
+    wola_west_check(data, report)
+    polin_check(data, report)
+    pkin_check(data, report)
+    street = nowy_swiat_ground.check(data)
+    report("FAIL" if street else "OK", "Nowy Świat and Chmielna", street or "surveyed ground in place")
+    plac_zamkowy_check(data, report)
+    stare_miasto_check(data, report)
+    square = mdm_square_ground.check(data)
+    report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
+    square = krzyzy_ground.check(data)
+    report("FAIL" if square else "OK", "plac Trzech Krzyzy", square or "limes, knee rails, slabs and the grey cycle path in place")
+    praga_beach_check(data, report)
+    bulwar_syrenka_check(data, report)
+    bank = kladka_ground.check(data)
+    report("FAIL" if bank else "OK", "footbridge bank", bank or "wood, groyne and lawns in place, no tree on a way")
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
+    bank = heli_reel_ground.check(data)
+    report("FAIL" if bank else "OK", "helicopter reel's ground", bank or "the bank's surfaces, the river steps' walkways and the garden lane as laid out")
+    square = krasinskich_ground.check(data)
+    report("FAIL" if square else "OK", "plac Krasińskich",
+           square or "setts, slabs, trees and parked cars as laid out, no cycle strip, no car in a lane")
     bankowy_routes(data, report)
     dry_fountains(data, report)
 
@@ -617,6 +737,167 @@ def deska_check(data, report):
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
 
 
+def powstancow_check(data, report):
+    """Plac Powstańców Warszawy (tools/powstancow_square.py): applied once, no tree on a way or in a house."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import powstancow_square
+    problem = powstancow_square.check(data)
+    report("FAIL" if problem else "OK", "powstancow square", problem or "gravel, walks, stripes and trees in place")
+
+
+def legia_check(data, report):
+    """Round Stadion Leguminy and Torwar (tools/legia_ground.py): applied once, no parked car in another or in a tree."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import legia_ground
+    problem = legia_ground.check(data)
+    report("FAIL" if problem else "OK", "legia ground", problem or "forecourts, cars, trees and steps in place")
+
+
+def krakowskie_check(data, report):
+    """Krakowskie Przedmieście by Copernicus (tools/krakowskie_ground.py): applied once, its cars in place."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import krakowskie_ground
+    problem = krakowskie_ground.check(data)
+    report("FAIL" if problem else "OK", "krakowskie ground", problem or "slabs, the orbit plaza and the parked cars in place")
+def aleje_check(data, report):
+    """The streets behind Aleje (tools/aleje_ground.py): applied once, its cars stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import aleje_ground
+    problem = aleje_ground.check(data)
+    report("FAIL" if problem else "OK", "aleje ground", problem or "yards, street finishes, parked cars and trees in place")
+def narodowy_check(data, report):
+    """Round Stadion Narodowy and Most Poniatowskiego's towers (tools/narodowy_ground.py): applied once, and the
+    promenade's shade map is not the inside of a house (tools/bake_ao.py open_terraces)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import narodowy_ground
+    problem = narodowy_ground.check(data) or narodowy_ground.ao_check(os.path.join(MAP, "ao.bin"))
+    report("FAIL" if problem else "OK", "narodowy ground", problem or "kart track, lawns, trees and promenade in place")
+def stare_miasto_check(data, report):
+    """The Old Town's lanes and yards and Podwale (tools/stare_miasto_ground.py): applied once, its layout holds."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stare_miasto_ground
+    problem = stare_miasto_ground.check(data)
+    report("FAIL" if problem else "OK", "stare miasto ground", problem or "setts, yards, trees and parked cars in place")
+def powisle_squares_check(data, report):
+    """Lower Powiśle (tools/powisle_squares_ground.py): applied once, its cars stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import powisle_squares_ground
+    problem = powisle_squares_ground.check(data)
+    report("FAIL" if problem else "OK", "powisle squares ground", problem or "parked cars, yards and trees in place")
+def mariensztat_check(data, report):
+    """Mariensztat and Bednarska (tools/mariensztat_ground.py): applied once, its trees and cars stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mariensztat_ground
+    problem = mariensztat_ground.check(data)
+    report("FAIL" if problem else "OK", "mariensztat ground", problem or "the market, streets, lawns, trees and parked cars in place")
+def marszalkowska_check(data, report):
+    """Marszałkowska, Złota and Emilii Plater (tools/marszalkowska_ground.py): applied once, its cars stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import marszalkowska_ground
+    problem = marszalkowska_ground.check(data)
+    report("FAIL" if problem else "OK", "marszalkowska ground", problem or "beds, trees, rows and paving in place")
+
+
+def gdanska_check(data, report):
+    """Arkadia and Dworzec Gdański (tools/gdanska_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import gdanska_ground
+    problem = gdanska_ground.check(data)
+    report("FAIL" if problem else "OK", "gdanska ground", problem or "trees, forecourt, allotments and cars in place")
+def wola_west_check(data, report):
+    """Western Wola (tools/wola_west_ground.py): applied once, its cars, trees, bins and lamps stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import wola_west_ground
+    problem = wola_west_ground.check(data)
+    report("FAIL" if problem else "OK", "wola west ground", problem or "cars, lawns, trees, bins and lamps in place")
+
+
+def zbawiciela_check(data, report):
+    """Plac Zbawiciela's ground (tools/zbawiciela_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import zbawiciela_ground
+    problem = zbawiciela_ground.check(data)
+    report("FAIL" if problem else "OK", "plac Zbawiciela", problem or "beds, paved tracks, pavements, hedges and trees in place")
+
+
+def ujazdowski_check(data, report):
+    """Zamek Ujazdowski's ground (tools/ujazdowski_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ujazdowski_ground
+    problem = ujazdowski_ground.check(data)
+    report("FAIL" if problem else "OK", "zamek ujazdowski", problem or "paving, trees, cars and footbridge in place")
+
+
+def hala_mirowska_check(data, report):
+    """Hala Mirowska's ground (tools/hala_mirowska_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hala_mirowska_ground
+    problem = hala_mirowska_ground.check(data)
+    report("FAIL" if problem else "OK", "hala mirowska", problem or "parked cars and trees in place")
+
+
+def teatralny_check(data, report):
+    """Plac Teatralny's ground (tools/teatralny_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import teatralny_ground
+    problem = teatralny_ground.check(data)
+    report("FAIL" if problem else "OK", "plac teatralny", problem or "parked cars, strips and hedges in place")
+def zacheta_check(data, report):
+    """Zacheta's and Plac Grzybowski's ground (tools/zacheta_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import zacheta_ground
+    problem = zacheta_ground.check(data)
+    report("FAIL" if problem else "OK", "zacheta and plac grzybowski", problem or "parked cars, courts, walks and hedges in place")
+
+
+def florian_check(data, report):
+    """St Florian's Cathedral's surroundings (tools/florian_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import florian_ground
+    problem = florian_ground.check(data)
+    report("FAIL" if problem else "OK", "st florian", problem or "park, trees, bays and cars in place")
+
+
+def polin_check(data, report):
+    """The square round the POLIN museum (tools/polin_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import polin_ground
+    problem = polin_ground.check(data)
+    report("FAIL" if problem else "OK", "polin square", problem or "setts, beds, trees and parked cars in place")
+
+
+def pkin_check(data, report):
+    """Round the Palace of Culture (tools/pkin_ground.py): applied once, its cars and trees stand free."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import pkin_ground
+    problem = pkin_ground.check(data)
+    report("FAIL" if problem else "OK", "palace surroundings", problem or "finished streets, parked cars and trees in place")
+
+
+def plac_zamkowy_check(data, report):
+    """Plac Zamkowy's pavings (tools/plac_zamkowy_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import plac_zamkowy_ground
+    problem = plac_zamkowy_ground.check(data)
+    report("FAIL" if problem else "OK", "plac zamkowy", problem or "four pavings, two brick lines, walks toned")
+
+
+def praga_beach_check(data, report):
+    """The Praga bank at Most Świętokrzyski (tools/praga_beach.py): applied once, no tree on a way."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import praga_beach
+    problem = praga_beach.check(data)
+    report("FAIL" if problem else "OK", "praga beach", problem or "beach, wood floors, trees and bushes in place")
+
+
+def bulwar_syrenka_check(data, report):
+    """The boulevard by the Syrenka (tools/bulwar_syrenka_ground.py): applied once, the river's edge on the bank."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bulwar_syrenka_ground
+    problem = bulwar_syrenka_ground.check(data)
+    report("FAIL" if problem else "OK", "syrenka boulevard", problem or "river edge, plaza bands, lawns and green bank in place")
+
+
 def roof_parts_check(data, report):
     """tools/roof_parts.py: the Platinum Towers' cores stand at their wall strips' height (2026-12-11:
     a core 3 m lower left the strips as loose fins over the glass bays)."""
@@ -723,6 +1004,40 @@ def rule_mismatch(stamp, fence_v2):
     return ""
 
 
+def packed_resource(f):
+    """Whether an open file is a whole RSCC resource packed with zstd in 64 KiB blocks (the block
+    table adds up to the file's length and the closing magic is there; the blocks aren't unpacked)."""
+    header = f.read(16)
+    if len(header) != 16:
+        return False
+    magic, mode, block_size, raw_size = struct.unpack("<4sIII", header)
+    if magic != b"RSCC" or mode != 2 or block_size != 65536 or raw_size == 0:
+        return False
+    count = raw_size // block_size + 1
+    table = f.read(count * 4)
+    if len(table) != count * 4:
+        return False
+    f.seek(16 + len(table) + sum(struct.unpack("<%dI" % count, table)))
+    return f.read() == b"RSCC"
+
+
+def first_unpacked_resource(map_dir):
+    paths = [os.path.join(map_dir, name) for name in ("index.res", "proxies.scn")]
+    for folder in ("sectors", "shared"):
+        for root, dirs, files in os.walk(os.path.join(map_dir, folder)):
+            dirs.sort()
+            paths.extend(os.path.join(root, f) for f in sorted(files) if f.endswith((".res", ".scn")))
+    for path in paths:
+        try:
+            with open(path, "rb") as f:
+                if packed_resource(f):
+                    continue
+        except OSError:
+            pass
+        return os.path.relpath(path, map_dir)
+    return ""
+
+
 def city_state(keys, split_digest, look="", fence_v2=False):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
@@ -741,6 +1056,8 @@ def city_state(keys, split_digest, look="", fence_v2=False):
     # An input the stamp lists but the tree no longer has (a deleted street-front set) is stale too:
     # the sectors still hold what it drew (Codex review 2026-12-12, platform #4).
     changed += ["%s (removed)" % p for p in removed_inputs(stamp.get("inputs", {}), city_inputs())]
+    changed += [p for p, digest in stamp.get("tangent_shaders", {}).items()
+                if sha256_file(os.path.join(ROOT, "game", p)) != digest]
     if split_digest and stamp.get("split") != split_digest:
         changed.insert(0, "the sector split")
     # --barriers=LOOK: a city baked in another walls look is not the one asked for (Codex review
@@ -753,6 +1070,9 @@ def city_state(keys, split_digest, look="", fence_v2=False):
         changed.insert(0, mismatch)
     if changed:
         return "STALE", "built from another %s: %s" % (", ".join(changed[:4]), rebuild)
+    unpacked = first_unpacked_resource(MAP)
+    if unpacked:
+        return "STALE", "%s has no 64 KiB zstd resource header: %s" % (unpacked, rebuild)
     return "OK", "%d sector scenes, index.res and proxies.scn built from today's split, maps and scripts" % len(keys)
 
 
@@ -905,6 +1225,14 @@ def inputs_check():
         failed += 1
     # The guards themselves (Codex review 2026-12-12): a key split over lines is still read, a key
     # that cannot be read is a gap, a street-block file is a city input, a deleted input is stale.
+    def rscc(mode, block, raw):
+        return io.BytesIO(b"RSCC" + struct.pack("<IIII", mode, block, raw, 5) + b"block" + b"RSCC")
+    good = rscc(2, 65536, 123).getvalue()
+    if not packed_resource(io.BytesIO(good)) or any(packed_resource(f) for f in (
+            rscc(2, 4096, 123), rscc(1, 65536, 123), rscc(2, 65536, 0), io.BytesIO(b"RSRC" + good[4:]),
+            io.BytesIO(good[:12]), io.BytesIO(good[:16]), io.BytesIO(good[:-1]), io.BytesIO(good[:-4]))):
+        print("check_map_data: FAIL: the packed resource check must ask for a whole 64 KiB RSCC zstd file")
+        failed += 1
     split_key = "key=map-derived-${{ hashFiles(\n 'game/scripts/**'\n)}}"
     if key_gaps_in(split_key, ["scripts/a.gd", "data/street_blocks/1.bin"]) != ["data/street_blocks/1.bin"]:
         print("check_map_data: FAIL: the cache-key reader misses a street_blocks gap in a key split over lines")

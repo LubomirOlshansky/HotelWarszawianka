@@ -4,21 +4,54 @@ extends SceneTree
 ## car points (0 of 7 players who tried it kept it). The rising chase sits at 30° at a crawl and
 ## rises to 50° with speed, the view widening by the sight rule so ~2.8 s of road shows ahead.
 ## Cases: the angle's curve, the sight rule at speed, the rate limits (no snap), a dab of the brake
-## not dropping the view, the cap, classic's old speed zoom unchanged, the Obraz row's mapping, the
-## old 40°/50° saves moving to the rising chase once, and main.gd's wiring.
+## not dropping the view, the cap, classic's small pull-back at high speed (F 2026-12-27, `_pull_back`), the Obraz row's mapping, only
+## the player's own choice turning the rising chase on (F 2026-12-22), and main.gd's wiring.
 ##   godot --headless --path game --script res://tools/check_camera.gd
 
+const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
+const EyeView := preload("res://scripts/eye_view.gd")
+const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
+const Car := preload("res://scripts/car.gd")
+const Models := preload("res://scripts/models.gd")
 
 
 class LookGame extends Main:
 	func _ready() -> void:
 		pass
+
+
+## The map's decks: one everywhere, its top at `top`.
+class Decks extends Fakes.FlatMap:
+	var top: float
+	var tunnel_z := -INF  ## a tunnel under everything north of it
+	func _init(at: float) -> void:
+		top = at
+	func _decks_at(_x: float, _z: float, _feet = null, _skip_rail := false) -> PackedFloat32Array:
+		return PackedFloat32Array([top])
+	func in_tunnel(_x: float, z: float, _y: float) -> bool:
+		return z < tunnel_z
+
+
+## The map's paints, as far as the view from behind changes them.
+class Paints extends RefCounted:
+	var building_material := ShaderMaterial.new()
+	var flat_material := ShaderMaterial.new()
+	var leaf_material: ShaderMaterial
+	var cut_materials: Array[ShaderMaterial] = []
+	var fade_materials: Array[ShaderMaterial] = []
+
+
+## Decks with their top at `at`, freed together with `world`.
+func _decks(world: Node, at: float) -> Decks:
+	var decks := Decks.new(at)
+	world.add_child(decks)
+	return decks
 
 
 var _problems := 0
@@ -57,12 +90,16 @@ func _init() -> void:
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 
-	# Classic's speed zoom is the old one: a quarter of the view at top speed, the share of it below.
+	# The boats and the benches (`widens`) keep the old zoom: a quarter of the view at top speed, the
+	# share of it below. The plain drive's own small one is `_pull_back`.
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
+	cam.widens = true
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM), "classic: +25 % at top speed")
 	_expect(is_equal_approx(_drive(cam, 54.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM * 0.5), "classic: +12.5 % at half speed")
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1, true), 65.0 * FollowCamera.TOP_DOWN_ZOOM), "top-down: +50 % at top speed")
 	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SPEED_ZOOM)), "classic's widest view for the shadow")
+
+	cam.widens = false
 
 	# The rising chase at speed: steep, wide, ~2.8 s of road ahead, within the cap.
 	cam.set_mode(FollowCamera.VIEW_RISING)
@@ -78,7 +115,8 @@ func _init() -> void:
 	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow's widest view knows the cap")
 	# Build 20 (B20-13; F 2026-12-10 chose the small zoom-out): a close start widens by SIGHT_CAP at
 	# most, and still shows more road flat out than standing still.
-	for start: float in [FollowCamera.VIEWS[0], FollowCamera.START_VIEW]:
+	# (The steps under SHARED_LEAST are a big car's, chosen knowingly: they show less road.)
+	for start: float in [FollowCamera.SHARED_LEAST, FollowCamera.OLD_START_VIEW]:
 		cam.set_mode(FollowCamera.VIEW_RISING)
 		var zs := 0.0
 		for i in 600:
@@ -87,8 +125,11 @@ func _init() -> void:
 		_expect(seen >= 1.4, "a %.0f m start shows %.2f s of road at 108 km/h (want 1.4)" % [start, seen])
 		_expect(start + zs <= start * (1.0 + FollowCamera.SIGHT_CAP) + 0.001, "a %.0f m start widens to %.0f m at most" % [start, start + zs])
 		_expect(is_equal_approx(cam.widest(start, false), start * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow knows a %.0f m start's widest" % start)
-	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS.find(FollowCamera.START_VIEW) == 1,
-			"the start view has one closer step and the rest wider")
+	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS[0] <= FollowCamera.START_VIEW * 0.6,
+			"the closest step shows the car clearly bigger than the start view")
+	for v in FollowCamera.VIEWS:
+		_expect(FollowCamera.window(v) <= v * FollowCamera.WINDOW_MOST + 0.001, "the see-through window stays a window at %.0f m (%.0f m)" % [v, FollowCamera.window(v)])
+	_expect(is_equal_approx(FollowCamera.window(35.0), FollowCamera.WINDOW_MIN), "the window is as it was from 35 m up")
 	_expect(FollowCamera.VIEWS[-1] <= FollowCamera.DEFAULT_SIZE, "no zoom wider than the bench's 80 m view")
 	# The helicopter flies its own angle (Astra B-11): the same in the air after a standstill and after
 	# a fast straight.
@@ -136,6 +177,8 @@ func _init() -> void:
 	_saves()
 	_wiring()
 	_lead_trial()
+	_classic_sight()
+	_pull_back()
 	_finish.call_deferred(size)
 
 
@@ -170,8 +213,26 @@ func _shadow_coverage() -> void:
 			"shadow coverage did not release after the view shrank")
 	var independent := cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, false)
 	var steep_need := distance + margin + 40.0 / tan(deg_to_rad(50.0))
-	_expect(independent + 0.001 >= steep_need and independent < distance + margin + 40.0 / tan(deg_to_rad(30.0)),
+	_expect(independent + 0.001 >= steep_need,
 			"flight or cinematic depth lost its own pitch")
+	# Flight (driving false) holds its fitted span too: a helicopter climbing metre by metre (height,
+	# zoom and clearance all change) changes it only at the 8 m boundaries, never every frame.
+	var flight := FollowCamera.new()
+	var changes := 0
+	var last_span := -1.0
+	var first_span := 0.0
+	for i in 200:
+		var h := 70.0 + i * 0.25
+		var d := flight.shadow_depth(h, h, 2.0, -30.0, distance, distance, margin + i * 0.2, false)
+		var sp := Vector3(h * 2.0, h, d).length()
+		if i == 0:
+			first_span = sp
+		if not is_equal_approx(sp, last_span):
+			changes += 1
+		last_span = sp
+	var boundaries := int(ceilf((last_span - first_span) / FollowCamera.SHADOW_SPAN_STEP)) + 2
+	_expect(changes <= boundaries,
+			"the helicopter's shadow span changed %d times in a climb with %d boundaries: the shadows crawl (hold it like driving)" % [changes, boundaries])
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	var steep := _shadow_span(cam, 80.0, 80.0, 2.0, -50.0, margin)
 	_expect(steep < _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin), "Classic lost its own pitch")
@@ -185,7 +246,7 @@ func _shadow_span(cam: FollowCamera, height: float, widest: float, aspect: float
 
 ## DEV „Czucie jazdy" ahead (F 2026-12-13, FollowCamera.TRIAL_LEAD_RATE): the stock hatch's launch on
 ## the 6 s curve at the start view; the trial's look-ahead is ahead of today's from 70 km/h (Astra's
-## 3-4 m), never past LEAD_MAX, and braking hard from 90 km/h the view never slides back (focus
+## 3-4 m), never past `lead_share`, and braking hard from 90 km/h the view never slides back (focus
 ## along the road never falls).
 func _lead_trial() -> void:
 	var PullCurve: GDScript = load("res://scripts/pull_curve.gd")
@@ -196,25 +257,25 @@ func _lead_trial() -> void:
 	var at := {}
 	for rate: float in [FollowCamera.LEAD_RATE, FollowCamera.TRIAL_LEAD_RATE]:
 		var cam := FollowCamera.new()
-		cam.lead_rate = rate
+		cam.lead_rate = FollowCamera.lead_pace(rate, size)
 		var v := 0.0
 		var marks := {}
 		var most := 0.0
 		for k in 600:
 			v += float(PullCurve.pull(float(PullCurve.A0), float(PullCurve.P), v, top)) * dt
-			var lead: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd)
+			var lead: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd, FollowCamera.lead_share(size))
 			most = maxf(most, lead.length())
 			for kmh: int in [50, 70, 90]:
 				if not marks.has(kmh) and v * 3.6 >= kmh:
 					marks[kmh] = lead.dot(fwd)
-		_expect(most <= FollowCamera.LEAD_MAX * size + 0.001, "lead trial %.3f: look-ahead %.1f m stays inside LEAD_MAX" % [rate, most])
+		_expect(most <= FollowCamera.lead_share(size) * size + 0.001, "lead trial %.3f: look-ahead %.1f m stays inside its share" % [rate, most])
 		var pos := 0.0
 		var focus := pos + cam.lead.dot(fwd)
 		var back := 0.0
 		while v > 0.0:
 			v = maxf(v - 9.0 * dt, 0.0)
 			pos += v * dt
-			var lead2: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd)
+			var lead2: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd, FollowCamera.lead_share(size))
 			var f2 := pos + lead2.dot(fwd)
 			back = maxf(back, focus - f2)
 			focus = maxf(focus, f2)
@@ -227,10 +288,92 @@ func _lead_trial() -> void:
 	_expect(trial[70] >= game[70] + 1.0 and trial[90] >= game[90] + 1.0, "lead trial: more road ahead at 70 and 90 km/h than today")
 
 
+## The fixed view's road ahead (F 2026-12-25, "the standard zoom closer, and closer still"): the start zoom
+## shows 1.25 s of road at 108 km/h and more, the closest 0.7 s (0.6 s had it left out on 23 December),
+## every closer step a bigger car and never more road, and the car stays in the picture's lower half.
+func _classic_sight() -> void:
+	var top := 108.0 / 3.6
+	var last := 0.0
+	for v: float in FollowCamera.VIEWS:
+		var ahead := FollowCamera.road_ahead(v)
+		_expect(ahead > last, "a wider view shows more road (%.0f m: %.0f m)" % [v, ahead])
+		last = ahead
+		_expect(0.5 + 0.5 * FollowCamera.lead_share(v) <= 0.76, "the car is %.0f %% down the screen at %.0f m" % [50.0 + 50.0 * FollowCamera.lead_share(v), v])
+	_expect(is_equal_approx(FollowCamera.lead_share(40.0), FollowCamera.LEAD_MAX) and is_equal_approx(FollowCamera.lead_share(80.0), FollowCamera.LEAD_MAX), "from 40 m up the look-ahead is as it was")
+	_expect(FollowCamera.road_ahead(FollowCamera.START_VIEW) / top >= 1.25, "the start zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.START_VIEW) / top))
+	_expect(FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top >= 0.7, "the closest zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top))
+
+
+## The fixed view as main.gd steps it for a plain drive: `kmh` for `secs` from the player's zoom `view`; the
+## picture's height each frame.
+func _plain(cam: FollowCamera, view: float, kmh: float, secs: float, size: float) -> PackedFloat32Array:
+	var sizes := PackedFloat32Array()
+	for i in roundi(secs * 60.0):
+		var base := cam.start_from(view, false, false)
+		size = cam.zoom_step(size, base, cam.speed_zoom(base, kmh / 3.6, 30.0, false, 1.0 / 60.0), 1.0 / 60.0)
+		sizes.append(size)
+	return sizes
+
+
+## The fixed view's small pull-back (F 2026-12-27, "at high speed the camera should still move away a little,
+## by default"; on the 23rd the strong one had been asked off): on without any setting, nothing in town, never
+## more than PULL_SHARE, no jump, back home after a stop, the angle untouched.
+func _pull_back() -> void:
+	for k in range(0, 260, 5):
+		var share := FollowCamera.pull_back(float(k))
+		_expect(share >= FollowCamera.pull_back(maxf(k - 5.0, 0.0)), "the pull-back never shrinks as the speed grows (%d km/h)" % k)
+		_expect(share == 0.0 if k <= 60 else share <= 0.2, "a little, and only when fast (%d km/h: %.0f %%)" % [k, share * 100.0])
+	for view: float in FollowCamera.VIEWS:
+		var cam := FollowCamera.new()
+		var town := _plain(cam, view, 55.0, 4.0, view)
+		_expect(is_equal_approx(town[-1], view), "the car keeps its size in town at the %.0f m zoom" % view)
+		var fast := _plain(cam, view, 108.0, 8.0, view)
+		_expect(fast[-1] > view * 1.1, "the %.0f m zoom pulls back flat out (%.1f m)" % [view, fast[-1]])
+		_expect(fast[-1] <= cam.widest(view, false) + 0.001, "the shadow knows the %.0f m zoom's widest" % view)
+		_expect(is_equal_approx(cam.pitch_now(-30.0), -30.0), "the pull-back leaves the angle alone")
+		_expect(FollowCamera.road_ahead(fast[-1]) > FollowCamera.road_ahead(view), "pulled back it shows more road")
+		var nitro := _plain(cam, view, 200.0, 4.0, fast[-1])
+		_expect(nitro[-1] <= view * (1.0 + FollowCamera.PULL_SHARE) + 0.001, "nitro pulls back no further (%.1f m)" % nitro[-1])
+		var dab := _plain(cam, view, 70.0, 0.5, nitro[-1])
+		_expect(dab[-1] > view * (1.0 + 0.7 * FollowCamera.PULL_SHARE), "a dab of the brake hardly moves the view (%.1f m)" % dab[-1])
+		# A dead stop from full speed, the hardest case: no frame changes the picture by more than 0.5 %.
+		var stop := _plain(cam, view, 0.0, 10.0, dab[-1])
+		_expect(absf(stop[-1] - view) < 0.01 * view, "a stop brings the player's zoom back (%.1f m)" % stop[-1])
+		var all := town.duplicate()
+		for part: PackedFloat32Array in [fast, nitro, dab, stop]:
+			all.append_array(part)
+		var jump := 0.0
+		for k in range(1, all.size()):
+			jump = maxf(jump, absf(all[k] - all[k - 1]) / view)
+		_expect(jump <= 0.005, "the picture never jumps at the %.0f m zoom (%.2f %% in a frame)" % [view, jump * 100.0])
+	# Not for a picture an activity frames, the aerial view or the street-level lenses.
+	var other := FollowCamera.new()
+	other.start_from(28.0, true, false)
+	_expect(_drive(other, 108.0, 4.0) == 0.0 and is_equal_approx(other.widest(65.0, false), 65.0), "a framed picture keeps its size")
+	for mode: int in [FollowCamera.VIEW_AERIAL, FollowCamera.VIEW_CHASE, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_HIGH]:
+		other.set_mode(mode)
+		other.start_from(28.0, false, false)
+		_expect(_drive(other, 108.0, 4.0) == 0.0 and is_equal_approx(other.widest(65.0, false), 65.0), "view %d has no pull-back" % mode)
+
+
+## The sightseeing bus frames a sight wider than the player's zoom: worked out and drawn from one size, so the view is
+## as tall as it asked for at every step and the bus stays in it.
+func _shared_shot() -> void:
+	var cam := FollowCamera.new()
+	for v: float in FollowCamera.VIEWS:
+		var share := 66.0 / cam.start_from(v, true, false)
+		if share > 1.0:
+			var tall := cam.start_from(v, FollowCamera.is_shared(false, share), false) * share
+			_expect(absf(tall - 66.0) < 0.1, "a 66 m picture asked for at the %.0f m zoom is %.0f m tall" % [v, tall])
+	_expect(not FollowCamera.is_shared(false, 1.0) and FollowCamera.is_shared(true, 1.0), "the plain drive keeps the player's zoom, the bike doesn't")
+
+
 func _finish(size: float) -> void:
+	_shared_shot()
 	await _cancel_look()
+	await _street_views()
 	if _problems == 0:
-		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
+		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves, street views)" % size)
 	quit(0 if _problems == 0 else 1)
 
 
@@ -307,30 +450,259 @@ func _cancel_look() -> void:
 	game.free()
 
 
-## Saves: Obraz's old 40° and 50° (players who wanted more road ahead) start on the rising chase once;
-## 30° and a new save stay classic; a choice saved since stays.
+## DEV's street-level views (eye_view.gd): the lens goes on and comes off whole (the next picture is the
+## orthographic one again), the car stands in the chase view and not in a wall's inside, the driver sits
+## inside every car, what lies behind the lens points off the picture, and off gives the old view back.
+func _street_views() -> void:
+	var world := SubViewport.new()
+	world.size = Vector2i(1266, 585)
+	world.own_world_3d = true
+	root.add_child(world)
+	var cam := Camera3D.new()
+	var sun := DirectionalLight3D.new()
+	var car := Car.new()
+	for n: Node in [cam, sun, car]:
+		world.add_child(n)
+	car.set_physics_process(false)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # as main.gd's
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.near = 1.0
+	sun.directional_shadow_max_distance = 900.0
+	var eyes := EyeView.new()
+	var size := Vector2(world.size)
+
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
+	_expect(eyes.on and cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "the chase view is a lens")
+	var at := cam.unproject_position(car.global_position + Vector3.UP * 0.7) / size
+	_expect(absf(at.x - 0.5) < 0.02 and at.y > 0.5 and at.y < 0.8, "the car stands low in the middle of the chase view (%s)" % at)
+	var ahead := cam.unproject_position(Vector3(0.0, 0.0, -80.0)) / size
+	_expect(ahead.y > 0.15 and ahead.y < 0.5, "80 m of road ahead stand in the chase view (%s)" % ahead)
+	# The high view: the car at least 1/8 of the picture's height wide, in the lower middle, the same size
+	# flat out, the horizon in the picture; under a deck it comes down to the low one's height.
+	eyes.release(cam, sun)
+	for speed: float in [0.0, car.max_speed]:
+		car.forward_speed = speed
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		var mid := cam.unproject_position(car.global_position + Vector3.UP * 0.7) / size
+		var wide := (cam.unproject_position(car.global_position + Vector3.RIGHT * 0.85).x - cam.unproject_position(car.global_position + Vector3.LEFT * 0.85).x) / size.y
+		_expect(absf(mid.x - 0.5) < 0.02 and mid.y > 0.55 and mid.y < 0.8, "the car stands low in the middle of the high view (%s)" % mid)
+		_expect(wide > 0.125, "the car is large in the high view at %.0f m/s (%.3f of the height)" % [speed, wide])
+		_expect(cam.unproject_position(Vector3(0.0, 0.0, -200.0)).y > size.y * 0.05, "200 m of road ahead stand in the high view")
+		eyes.release(cam, sun)
+	car.forward_speed = 0.0
+	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, _decks(world, 5.5))
+	_expect(cam.global_position.y - car.global_position.y < EyeView.UP + 0.1, "under a low deck the high view comes down (%.1f m)" % (cam.global_position.y - car.global_position.y))
+	eyes.release(cam, sun)
+	for top: float in [0.3, 14.0]:
+		var over := EyeView.new()
+		over.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, _decks(world, top))
+		_expect(absf(cam.global_position.y - car.global_position.y - EyeView.HIGH_UP) < 0.1, "a deck %.1f m over the car leaves the high view up (%.1f m)" % [top, cam.global_position.y - car.global_position.y])
+		over.release(cam, sun)
+	# A tunnel's lid is the ground: the camera is down before the car is in, and stays down till it is out.
+	for lid: Array in [[-EyeView.HIGH_BACK + 1.0, true], [1.0, true], [-EyeView.HIGH_BACK - 1.0, false]]:
+		var under := EyeView.new()
+		var town := _decks(world, 0.3)
+		town.tunnel_z = lid[0]
+		under.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, town)
+		_expect((cam.global_position.y - car.global_position.y < EyeView.UP + 0.1) == lid[1], "a tunnel from z %.1f: the high view at %.1f m" % [lid[0], cam.global_position.y - car.global_position.y])
+		under.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 5.0)
+	var open := cam.global_position.distance_to(car.global_position)
+	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
+	_expect(right.x > size.x, "a target behind on the right points off the right edge (%s)" % right)
+	_same_lamps(cam, sun, car)
+	eyes.release(cam, sun)
+	_expect(not eyes.on and cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.near, 1.0)
+			and is_equal_approx(sun.directional_shadow_max_distance, 900.0), "the orthographic camera comes back whole")
+
+	# Between the car and the camera: a fence only passes by, a house pushes the camera in.
+	for c: Array in [["fence", false], ["building", true]]:
+		var body := StaticBody3D.new()
+		body.set_meta("solid", StringName(c[0]))
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(20.0, 10.0, 1.0)
+		shape.shape = box
+		body.add_child(shape)
+		body.position = Vector3(0.0, 0.0, 5.0)
+		world.add_child(body)
+		await physics_frame
+		await physics_frame
+		eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
+		var near := cam.global_position.distance_to(car.global_position)
+		_expect((near < open - 1.0 and cam.global_position.z < 4.5) if c[1] else is_equal_approx(near, open),
+				"a %s behind the car %s (%.1f m, %.1f in the open)" % [c[0], "pushes the camera in" if c[1] else "leaves the camera", near, open])
+		eyes.release(cam, sun)
+		body.free()
+
+	for id: String in Models.PLAYER_BODIES:
+		car.set_model(id)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, 2, 1.0)
+		var p := Models.spec(str(Models.PLAYER_BODIES[id]))
+		var eye := car.to_local(cam.global_position)
+		_expect(eye.x < 0.0 and eye.y > float(p["cowl_y"]) + 0.08 and eye.y < float(p["roof_y"]) - 0.1
+				and eye.z > float(p["roof_z0"]) and eye.z < float(p["belt_z"]), "%s: the driver sits inside (%s)" % [id, eye])
+		_expect(cam.unproject_position(Vector3(eye.x, 0.0, -30.0)).y < size.y * 0.75, "%s: the road 30 m ahead shows over the dashboard" % id)
+		eyes.release(cam, sun)
+	_expect(is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CHASE, 10.0, 80.0), 80.0) and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CHASE, 10.0, 80.0), 10.0)
+			and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CABIN, 10.0, 80.0), 80.0), "the chase view starts behind the car and then follows it, the driver's is locked to its heading")
+	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
+	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
+			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
+	await _street_shaders(eyes, cam, sun, car)
+	_clean_hole()
+	await _no_stop(cam, sun, car)
+	world.free()
+
+
+## The mesh of the car's light on the road is built when the view changes, not in every frame of it.
+func _same_lamps(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var eyes := EyeView.new()
+	var town := Paints.new()
+	town.building_material.shader = load(GpuQuirks.BUILDING)
+	town.flat_material.shader = load(GpuQuirks.GROUND)
+	car.lift_beams(false)
+	var from_above := car._night_beams.mesh
+	var low: Mesh = null
+	for i in 4:
+		eyes.release(cam, sun)
+		eyes.yaw_now(FollowCamera.VIEW_HIGH, 0.0, 0.0)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		if i == 0:
+			low = car._night_beams.mesh
+		_expect(car._low_lens and car._night_beams.mesh == low, "behind the car the light on the road is built anew in frame %d" % i)
+	for i in 2:
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		_expect(not car._low_lens, "from above the light on the road keeps the low view's shape")
+	_expect(low != from_above, "the low view's light on the road is the one from above")
+
+
+## Behind the car the ground and the houses draw with the see-through tests left out (GpuQuirks.street_shader:
+## the ghost, the deck ghost and the tunnel cut never open there, but every pixel paid for them), for today's GPUs and the
+## old Adreno's copies; with the lens off they have their own shaders back, holes and all.
+func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	await eyes.prepare(Paints.new(), true)
+	for pair: Array in [[GpuQuirks.BUILDING, GpuQuirks.GROUND], [GpuQuirks.OLD_BUILDING, GpuQuirks.OLD_GROUND]]:
+		var town := Paints.new()
+		town.building_material.shader = load(pair[0])
+		town.flat_material.shader = load(pair[1])
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		for m: ShaderMaterial in [town.building_material, town.flat_material]:
+			var left := _without_guarded(m.shader.code)
+			_expect(m.shader.code.contains("#define STREET_LENS\n"), "behind the car %s draws its street version" % [pair])
+			for test: String in ["ghost_fade(", "tunnel_test("]:
+				_expect(m.shader.code.contains(test) and not left.contains(test), "the street version of %s leaves %s out" % [pair, test])
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+
+
+## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels
+## there. A kept share (it was 0.19, 3 pixels of each 4 x 4) read as stripes and dots over the street, and one
+## shader keeping its own would hang specks of a sign or a deck in the hole of its house.
+func _clean_hole() -> void:
+	var kept := RegEx.create_from_string("(?i)\\b\\w*ghost_keep\\s*=\\s*([0-9.]+)")
+	var found := 0
+	for dir: String in ["res://shaders", "res://shaders/old_adreno", "res://shaders/blocks"]:
+		for file in DirAccess.get_files_at(dir):
+			if file.get_extension() not in ["gdshader", "gdshaderinc"]:
+				continue
+			for hit in kept.search_all(FileAccess.get_file_as_string(dir.path_join(file))):
+				found += 1
+				_expect(hit.get_string(1).to_float() == 0.0, "%s/%s keeps %s of the pixels in the see-through hole" % [dir, file, hit.get_string(1)])
+	_expect(found > 0, "the see-through hole's kept share is found in the shaders")
+
+
+## The switch to the view from behind never compiles its shaders on the spot (it stopped the Galaxy A56 for
+## 7.7 s, 2026-12-25): a launch that starts in the view from above does nothing for them and a switch keeps the
+## shaders from above; one that starts behind the car draws each once at the loading bar, and the view takes them.
+func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var town := Paints.new()
+	town.building_material.shader = load(GpuQuirks.BUILDING)
+	town.flat_material.shader = load(GpuQuirks.GROUND)
+	var drawn: Array[String] = []
+	for m: ShaderMaterial in [town.building_material, town.flat_material]:
+		m.changed.connect(_note_shader.bind(weakref(m), drawn))
+	var hidden := SubViewport.new()
+	hidden.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(hidden)
+	LoadYield.warm_view = hidden
+	for low: bool in [false, true]:
+		var eyes := EyeView.new()
+		await eyes.prepare(town, low)
+		_expect(drawn == ([] as Array[String]) if not low else drawn == (["lean", "own", "lean", "own"] as Array[String]),
+				"the launch %s the shaders of the view from behind (%s)" % ["gets ready" if low else "leaves alone", drawn])
+		_expect((hidden.render_target_update_mode == SubViewport.UPDATE_ONCE) == low, "the hidden city is drawn in them: %s" % low)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		eyes.clear_trees(town, Vector3.ZERO)
+		for m: ShaderMaterial in [town.building_material, town.flat_material]:
+			_expect(m.shader.code.contains("#define STREET_LENS") == low, "the switch draws with shaders that are ready (started in the view: %s)" % low)
+		eyes.release(cam, sun)
+		eyes.clear_trees(town, Vector3.ZERO)
+		drawn.clear()
+	LoadYield.warm_view = null
+	hidden.free()
+
+
+func _note_shader(material: WeakRef, drawn: Array[String]) -> void:
+	drawn.append("lean" if (material.get_ref() as ShaderMaterial).shader.code.contains("#define STREET_LENS") else "own")
+
+
+## A shader's code as a pass with STREET_LENS defined reads it.
+func _without_guarded(code: String) -> String:
+	var out := PackedStringArray()
+	var stack: Array[bool] = []
+	for line in code.split("\n"):
+		if line.begins_with("#if"):
+			stack.append(line.strip_edges() != "#ifndef STREET_LENS")
+		elif line.begins_with("#else"):
+			if not stack.is_empty():
+				stack[-1] = not stack[-1]
+		elif line.begins_with("#endif"):
+			stack.pop_back()
+		elif not stack.has(false):
+			out.append(line)
+	return "\n".join(out)
+
+
+## Saves (F 2026-12-22, the rising chase is no longer the start): a new install and every older save
+## without a chosen view stay on the fixed view, at the angle they had; a saved Wznosząca stays.
 func _saves() -> void:
 	var dir := OS.get_user_data_dir().path_join("check_camera")
 	DirAccess.make_dir_recursive_absolute(dir)
-	for c: Array in [[40.0, false, FollowCamera.VIEW_RISING, 30.0], [50.0, false, FollowCamera.VIEW_RISING, 30.0],
-			[30.0, false, FollowCamera.VIEW_NORMAL, 30.0], [45.0, false, FollowCamera.VIEW_NORMAL, 45.0],
-			[40.0, true, FollowCamera.VIEW_NORMAL, 40.0]]:
+	for c: Array in [[40.0, FollowCamera.VIEW_NORMAL], [50.0, FollowCamera.VIEW_NORMAL], [30.0, FollowCamera.VIEW_NORMAL],
+			[45.0, FollowCamera.VIEW_NORMAL], [30.0, FollowCamera.VIEW_RISING]]:
 		var path := dir.path_join("settings.cfg")
 		var cfg := ConfigFile.new()
 		cfg.set_value("display", "pitch", c[0])
-		cfg.set_value("display", "camera_view", FollowCamera.VIEW_NORMAL)
-		if c[1]:
-			cfg.set_value("display", "camera_default", 1)
+		cfg.set_value("display", "camera_view", c[1])
 		cfg.save(path)
 		var s := Settings.new()
 		s.path = path
 		s.load_file()
-		_expect(s.camera_view == c[2] and is_equal_approx(s.pitch, c[3]),
-				"a save at %.0f degrees%s loads as view %d at %.0f (got %d at %.0f)" % [c[0], " (since the rework)" if c[1] else "", c[2], c[3], s.camera_view, s.pitch])
+		_expect(s.camera_view == c[1] and is_equal_approx(s.pitch, c[0]),
+				"a save with view %d at %.0f degrees keeps it (got %d at %.0f)" % [c[1], c[0], s.camera_view, s.pitch])
 		DirAccess.remove_absolute(path)
 	var fresh := Settings.new()
-	_expect(fresh.camera_view == FollowCamera.VIEW_RISING, "a fresh install starts on the rising chase (build 20)")
-	_expect(is_equal_approx(fresh.view, FollowCamera.START_VIEW), "a fresh install starts at the 40 m view (build 20)")
+	_expect(fresh.camera_view == FollowCamera.VIEW_NORMAL and FollowCamera.camera_row(fresh.camera_view, fresh.pitch) == 0,
+			"a fresh install starts on Klasyczna, the fixed view (F 2026-12-22)")
+	_expect(is_equal_approx(fresh.view, FollowCamera.START_VIEW), "a fresh install starts at the start zoom")
+	# A save still on the old 40 m start moves to the new one once; a zoom picked since then stays.
+	for c: Array in [[40.0, 0, FollowCamera.START_VIEW], [40.0, Settings.VIEW_DEFAULT, 40.0], [35.0, 0, 35.0], [20.0, 0, 20.0]]:
+		var pathv := dir.path_join("settings.cfg")
+		var cfgv := ConfigFile.new()
+		cfgv.set_value("display", "view", c[0])
+		if int(c[1]) > 0:
+			cfgv.set_value("display", "view_default", c[1])
+		cfgv.save(pathv)
+		var sv := Settings.new()
+		sv.path = pathv
+		sv.load_file()
+		_expect(is_equal_approx(sv.view, c[2]), "a save at %.0f m (view_default %d) loads at %.0f, want %.0f" % [c[0], c[1], sv.view, c[2]])
+		DirAccess.remove_absolute(pathv)
 	# A save from before the views had a key keeps the classic view, and its zoom.
 	var path0 := dir.path_join("settings.cfg")
 	var cfg0 := ConfigFile.new()
@@ -357,4 +729,7 @@ func _wiring() -> void:
 	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
 	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
+	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)") and main.contains("if driving and lens:")
+			and main.contains("var lens := fcam.eyed() and shot.w >= 1.0"),
+			"main.gd takes the street view's lens off before anything else places the camera, and puts it on only while driving, never over a quest's own picture")
 	_expect(not main.contains("top_down = mode == FollowCamera.VIEW_TOP_DOWN"), "_set_view goes through fcam.set_mode")

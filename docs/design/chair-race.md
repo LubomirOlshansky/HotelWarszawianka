@@ -30,7 +30,7 @@ the constant. The real bank's name is on `game/data/brand_denylist.json` `names`
 | The activity | the Activity kit: `chair_race.gd extends activity.gd`, no call, `start()` from the pill, `rescue_calls = RescueCalls.HOLD`, `_can_abort()` false inside | the shape of `tapczan.gd` |
 | Being "inside" | the venue owner `venues.gd` (`add("chairs", inside, view, "foot")`), not a hand-OR in main.gd (TD-39) | no 3D room: `view` returns false, the city's 3D is off |
 | The game | `chair_sim.gd` (pure rules, 60 Hz) and `chair_match.gd` (the pixel canvas, touch, sound), the shape of `pong_sim.gd` + `pong_match.gd`; drawn through `pixel_kit.gd` | city 3D off through `GameCtx.city_drawn` |
-| Words | spoken lines in `game/data/dialogue.json` groups `chair_*` (section 9); labels, tuning, track and bots in `game/data/chair_race.json` (as `tapczan.json`, `decks.json`) | none in code |
+| Words | spoken lines in `game/data/dialogue.json` groups `chair_*` (section 9); labels, tuning, track and bots in `game/data/chair_race.json` (as `tapczan.json`, `dawn.json`) | none in code |
 | Money, records | `wallet.pay(zl, respect, "chair_gp")`, `wallet.spend`, `wallet.record`, `wallet.keep` (section 7) | no new section, no VERSION bump |
 | Sounds, haptics | `hud.cue`, rows in `Sfx.SHOTS`, `Access.buzz`; the radio ducked by a `Sfx.DUCKS` row | no private player |
 | Flags | `dev_flags.gd` (section 10), the DEV page button | |
@@ -151,7 +151,7 @@ line. The player starts sixth.
 - **Laps:** 3. About 20 s a lap, 60 to 65 s a race.
 - **Goal:** first wins; the top three are paid.
 - **The chair rolls by itself** at `ROLL`. Nobody can stall on the track.
-- **Touch** (zones in screen points of the safe area, measured by the check as `decks_match.gd`
+- **Touch** (zones in screen points of the safe area, measured by the check as `dawn_match.gd`
   `zones()` is):
   - left 45 %: a sliding steer, the car's own default (settings `PADS_SLIDER`). The point the thumb
     lands on is the middle; 44 pt to a side is full lock, 6 pt of dead zone.
@@ -249,7 +249,7 @@ What the game pays today (read from the code and data, 2026-11-30):
 | Activity | Pay | Source |
 | --- | --- | --- |
 | Beer pong win | the rival's stake, 80 / 120 / 150 zł, +5 respect; a loss costs no money | `tapczan.json` rivals, `tapczan.gd` `_on_pong` |
-| A set on the decks | 0 / 30 / 60 / 120 zł and 5 / 15 / 30 / 50 respect by tier, once a visit | `decks.json` `tips`, `respect` |
+| A night of Do świtu | 0 / 30 / 60 / 120 zł and 5 / 15 / 30 / 50 respect by tier, once a visit | `dawn.json` `tips`, `respect` |
 | Boat race by place | 150+40, 60+15, 25+5, 0 | `boat_race.gd` `PAY` |
 | A rival's race | stake 60 to 300 zł; +100 respect the first win, +20 a rematch | `ladder.gd` `RUNGS`, `WIN_GAIN`, `REMATCH_GAIN` |
 | The rave's door | 50 zł to go in | `rave.gd` `ENTRY` |
@@ -284,10 +284,10 @@ often a new player makes the podium (aim: third or better in half of the first f
 
 - **PR 1 (grey box):** flat rects only: a grey floor, dark walls, the core, the line, six coloured
   chairs with a nose mark, the HUD. No more than 400 rects.
-- **PR 2:** padel's, pong's and the decks' pixel look through `pixel_kit.gd`: carpet tiles, desks
+- **PR 2:** padel's, pong's and Smoła's pixel look through `pixel_kit.gd`: carpet tiles, desks
   with screens, partitions, the glass rooms, the kitchen, colleagues at their desks who throw their
   arms up as the leader passes, the window band with Wola's skyline by the clock. No more than 1,500
-  untextured rects (the decks' ceiling); `Kit.rects` read by the check.
+  untextured rects (`check_dawn.gd`'s ceiling); `Kit.rects` read by the check.
 - **Cost:** while it plays the city's 3D is off, so the frame is one canvas of about 467 x 216 px and
   one small native Control. The sim: six chairs at 60 Hz, each tested against the wall segments near
   its place on the line only; nothing allocated in a tick but the events. Idle: one distance test

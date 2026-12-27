@@ -211,9 +211,15 @@ def road_sections(data, frame, chain, station):
             yield source, centre, (dx, dz), ((1 - f) * widths[i] + f * widths[i + 1]) / 2
 
 
+STOP_KERB_AT = (-993.8, -11.43)   # the shelter's stop kerb on Marszałkowska
+
+
 def verify_boarding(state):
     owners = pilot.boarding_owners(state)
-    for assembly in ("platforms[169]", "markings[12824]"):
+    # The stop's painted kerb by its place, not its row: any pass that adds or drops a line moves the rows.
+    stop = next((f"markings[{i}]" for i, m in enumerate(state.data["markings"])
+                 if m["k"] == "stopkerb" and math.dist(m["p"][:2], STOP_KERB_AT) < 1.0), "stop kerb by Centrum")
+    for assembly in ("platforms[169]", stop):
         require(owners.get(assembly) == ["embedded_shelter_flag"],
                 f"{assembly}: expected one embedded shelter flag owner")
     require("first_scene_stop" in owners.get("platforms[83]", []), "First Scene stop lost its platform claim")

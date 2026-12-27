@@ -5,7 +5,8 @@ extends Node3D
 ## - the Palm on Rondo de Gaulle'a, on the roundabout's island, with a neon ring
 ##   and uplights at night;
 ## - pigeons on Plac Defilad, pecking; they burst into the air when the car (or the
-##   helicopter) comes close, circle, and land again once it has gone;
+##   helicopter) comes close, circle, and land again once it has gone; a car with the giant kebab
+##   on its roof that stops by them gets them all in a queue behind it (roof_tricks.gd);
 ## - roadwork barriers with a REMONT sign round a dig on a different street every
 ##   day (seeded by the date); the car knocks them about;
 ## - a crowd waiting at Patelnia by Metro Centrum;
@@ -17,6 +18,7 @@ extends Node3D
 ## them; driving past one shows its text with the English underneath. Loop 1: one
 ## advertising column in six wears a joke poster (`column_posters`), read the same way.
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
@@ -26,7 +28,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Wallet := preload("res://scripts/wallet.gd")
-const River := preload("res://scripts/landmarks/river.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 
 const EGG_COLOUR := Color("#ff4fd8")
 const NEAR := 30.0
@@ -80,7 +82,7 @@ var _inner_len := 0.0
 var _quiet := 0.0
 
 # Pigeons: home spots, where they are, and the flock's state.
-enum Flock { GROUND, AIR, LANDING }
+enum Flock { GROUND, AIR, LANDING, QUEUE }
 var _flock := Flock.GROUND
 var _flock_t := 0.0
 var _home := PackedVector3Array()
@@ -91,6 +93,12 @@ var _phase := PackedFloat32Array()
 var _ground_mm: MultiMesh
 var _air_mm: MultiMesh
 var _flock_centre := Vector3.ZERO
+## The queue behind the kebab car: each pigeon's place (index into `_line`), the places from the car back, and
+## where they look.
+var _place := PackedInt32Array()
+var _line := PackedVector3Array()
+var _line_yaw := 0.0
+var _queue_car := Vector3.ZERO
 
 # Barriers and cones: {node, vel: Vector3, spin}.
 var _knockables: Array[Dictionary] = []
@@ -136,7 +144,7 @@ func setup(nodes: Dictionary, data: Dictionary) -> void:
 	if pois.has("syrenka"):
 		# The statue's measured spot (landmarks/river.gd, 2026-11-20): the bake's point is a guess
 		# on the lower promenade (OSM maps no artwork there), 48 m from where she stands.
-		_build_mermaid(Vector3(River.POWISLE_SYRENKA.x, 0.0, River.POWISLE_SYRENKA.y), River.POWISLE_SYRENKA_YAW)
+		_build_mermaid(Vector3(Shared.POWISLE_SYRENKA.x, 0.0, Shared.POWISLE_SYRENKA.y), Shared.POWISLE_SYRENKA_YAW)
 	_build_billboards(data, palm)
 	_build_column_posters(data)
 	var where := PackedStringArray()
@@ -390,8 +398,10 @@ func _build_gaulle_lawn() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Models.traffic_mesh(1)
+	Models.InstanceBuffers.prepare(mm)
+	mm.mesh = Models.traffic_mesh(1, false)
 	mm.instance_count = INNER_TAXIS
+	Models.InstanceBuffers.whiten(mm)
 	var paints := [Color("#f2f2ee"), Color("#1c1d20"), Color("#24324a")]
 	for i in INNER_TAXIS:
 		var paint: Color = paints[i % paints.size()]
@@ -606,16 +616,7 @@ func _pigeons(dt: float) -> void:
 	match _flock:
 		Flock.GROUND:
 			if scare:
-				_flock = Flock.AIR
-				_flock_t = 0.0
-				for i in PIGEONS:
-					var away := Vector3(_pos[i].x - player.x, 0.0, _pos[i].z - player.z).normalized()
-					if away == Vector3.ZERO:
-						away = Vector3.FORWARD
-					away = away.rotated(Vector3.UP, _rng.randf_range(-0.8, 0.8))
-					_vel[i] = away * _rng.randf_range(3.0, 6.0) + Vector3.UP * _rng.randf_range(4.0, 7.0)
-				flushed.emit(_flock_centre)
-				_found("pigeons")
+				_burst(_flock_centre)
 			elif flat > 260.0:
 				return
 		Flock.AIR:
@@ -628,6 +629,17 @@ func _pigeons(dt: float) -> void:
 				_flock = Flock.AIR
 				_flock_t = 0.0
 				flushed.emit(_flock_centre)
+		Flock.QUEUE:
+			# The kebab drives off, or backs up at them however slowly: up they go. The car gone without
+			# driving (a jump on the map): home.
+			var gone := Vector2(player.x - _queue_car.x, player.z - _queue_car.z)
+			var to_first := Vector2(_line[0].x - _queue_car.x, _line[0].z - _queue_car.z).normalized()
+			if flying or player_vel.length() > QUEUE_SCARE:
+				_burst(_line[0])
+			elif gone.length() > 6.0:
+				queue_home()
+			elif gone.dot(to_first) > QUEUE_BACK:
+				_burst(_line[0])
 	for i in PIGEONS:
 		var p := _pos[i]
 		if _flock == Flock.GROUND:
@@ -648,6 +660,8 @@ func _pigeons(dt: float) -> void:
 			_vel[i] = _vel[i].lerp(want, 1.0 - exp(-1.2 * dt))
 			p += _vel[i] * dt
 			_yaw[i] = atan2(-_vel[i].x, -_vel[i].z)
+		elif _flock == Flock.QUEUE:
+			p = _to_place(i, p, dt)
 		else:
 			var to := _home[i] - p
 			var d := to.length()
@@ -667,6 +681,137 @@ func _pigeons(dt: float) -> void:
 		if done:
 			_flock = Flock.GROUND
 	_write_pigeons()
+
+
+## Up in the air, away from the player.
+func _burst(from: Vector3) -> void:
+	_flock = Flock.AIR
+	_flock_t = 0.0
+	for i in PIGEONS:
+		var away := Vector3(_pos[i].x - player.x, 0.0, _pos[i].z - player.z).normalized()
+		if away == Vector3.ZERO:
+			away = Vector3.FORWARD
+		away = away.rotated(Vector3.UP, _rng.randf_range(-0.8, 0.8))
+		_vel[i] = away * _rng.randf_range(3.0, 6.0) + Vector3.UP * _rng.randf_range(4.0, 7.0)
+	flushed.emit(from)
+	_found("pigeons")
+
+
+# The kebab's queue (roof_tricks.gd): how near the flock the car stops, how long birds just flushed stay up
+# before they smell it, the step from one to the next, the first one's distance behind the car's middle, the
+# shortest free stretch worth a queue, the car's speed (m/s) that ends it, and how far (m) it may roll back at
+# the first bird, whose place is about 1 m from the bumper.
+const QUEUE_REACH := 34.0
+const QUEUE_AFTER_FLUSH := 2.5
+const QUEUE_STEP := 1.0
+const QUEUE_REAR := 3.0
+const QUEUE_MIN := 3.0
+const QUEUE_SCARE := 1.2
+const QUEUE_BACK := 0.4
+
+
+## The car at `xf` (its front is -Z) stands by the flock with a kebab on the roof: they queue behind it. False
+## when it is too far, they were flushed a moment ago, they queue already or there is no room.
+func queue_up(xf: Transform3D) -> bool:
+	if _home.is_empty() or _flock == Flock.QUEUE or (_flock == Flock.AIR and _flock_t < QUEUE_AFTER_FLUSH) \
+			or Vector2(xf.origin.x - _flock_centre.x, xf.origin.z - _flock_centre.z).length() > QUEUE_REACH:
+		return false
+	var back := Vector3(xf.basis.z.x, 0.0, xf.basis.z.z).normalized()
+	var front := xf.origin + back * QUEUE_REAR
+	var want := PIGEONS * QUEUE_STEP
+	var way := Vector3.ZERO
+	var free := 0.0
+	# Straight back, or bent aside by what stands there (a parked car, a wall).
+	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]:
+		var dir := back.rotated(Vector3.UP, turn)
+		var room := _free_way(xf.origin + back * 2.2, front, dir, want)
+		if room > free + 0.5:
+			free = room
+			way = dir
+	if free < QUEUE_MIN:
+		return false
+	_line.clear()
+	var per_row := maxi(2, int(free / QUEUE_STEP))
+	var side := Vector3(-way.z, 0.0, way.x)
+	for k in PIGEONS:
+		# A crooked line; where the room is short it turns back beside itself.
+		var row := k / per_row
+		var along := (k % per_row if row % 2 == 0 else per_row - 1 - k % per_row) * QUEUE_STEP
+		var q := front + way * along + side * (sin(k * 0.8) * 0.2 + row * 0.75 + _rng.randf_range(-0.06, 0.06))
+		_line.append(_on_ground(Vector2(q.x, q.z)))
+	_line_yaw = atan2(way.x, way.z)
+	# The nearest bird takes the first place left.
+	_place.resize(PIGEONS)
+	_place.fill(-1)
+	for k in PIGEONS:
+		var best := -1
+		var best_d := INF
+		for i in PIGEONS:
+			var d := _pos[i].distance_squared_to(_line[k])
+			if _place[i] < 0 and d < best_d:
+				best = i
+				best_d = d
+		_place[best] = k
+	_queue_car = xf.origin
+	if _flock == Flock.GROUND:
+		flushed.emit(_flock_centre)
+	_flock = Flock.QUEUE
+	_flock_t = 0.0
+	return true
+
+
+## Metres free along `dir` from `front`, up to `want`: nothing solid from the bumper to the first bird or
+## along the line.
+func _free_way(bumper: Vector3, front: Vector3, dir: Vector3, want: float) -> float:
+	var space := get_world_3d().direct_space_state
+	var up := Vector3.UP * 0.5
+	var skip: Array[RID] = []
+	if _car != null:
+		skip.append(_car.get_rid())
+	var near := PhysicsRayQueryParameters3D.create(bumper + up, front + up, 0xFFFFFFFF, skip)
+	if not space.intersect_ray(near).is_empty():
+		return 0.0
+	var line := PhysicsRayQueryParameters3D.create(front + up, front + dir * want + up, 0xFFFFFFFF, skip)
+	var hit := space.intersect_ray(line)
+	return want if hit.is_empty() else maxf(0.0, front.distance_to((hit["position"] as Vector3) - up) - 0.4)
+
+
+## Bird `i` on its way to its place, one after another, in a low hop; there it looks at the car.
+func _to_place(i: int, p: Vector3, dt: float) -> Vector3:
+	if _flock_t < _place[i] * 0.05:
+		return p
+	var to := _line[_place[i]] - p
+	var d := to.length()
+	if d < 0.15:
+		_yaw[i] = lerp_angle(_yaw[i], _line_yaw + sin(_t * 0.7 + _phase[i]) * 0.35, 1.0 - exp(-5.0 * dt))
+		return _line[_place[i]]
+	var flat := Vector2(to.x, to.z).length()
+	to.y += minf(flat * 0.3, 1.6)
+	_vel[i] = _vel[i].lerp(to.normalized() * minf(8.0, d * 2.0 + 0.6), 1.0 - exp(-4.0 * dt))
+	if flat > 0.3:
+		_yaw[i] = atan2(-_vel[i].x, -_vel[i].z)
+	return p + _vel[i] * dt
+
+
+func queueing() -> bool:
+	return _flock == Flock.QUEUE
+
+
+## The first bird's head once it stands at the car, for its order; an empty Callable before that.
+func queue_mouth() -> Callable:
+	if _flock != Flock.QUEUE:
+		return Callable()
+	var first := _place.find(0)
+	if _pos[first].distance_to(_line[0]) > 0.15:
+		return Callable()
+	return func() -> Vector3: return _pos[first] + Vector3(0.0, 0.7, 0.0) if _flock == Flock.QUEUE else Vector3.INF
+
+
+## The queue breaks up and the birds go back to their spot (nothing when there is no queue).
+func queue_home() -> void:
+	if _flock == Flock.QUEUE:
+		_flock = Flock.LANDING
+		_flock_t = 0.0
 
 
 func _write_pigeons() -> void:
@@ -946,11 +1091,12 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	shape.position.y = 1.0
 	body.add_child(shape)
 	node.add_child(body)
-	# A cool floodlight at night.
+	# A white floodlight at night (street photos: she stands out pale over the dark square), round the bronze where
+	# she kneels on her low pedestal.
 	var halo := MeshInstance3D.new()
-	halo.mesh = Props.halo(6.5, Color(0.45, 0.95, 1.0, 0.45))
+	halo.mesh = Props.halo(6.5, Color(1.0, 0.96, 0.84, 0.3))
 	halo.material_override = Props.glow_material(true, 1.5)
-	halo.position = Vector3(0, 5.2, 0)  # round the bronze, 3.3 m up on her pedestal
+	halo.position = Vector3(Shared.POWISLE_FIGURE_V, 3.6, -Shared.POWISLE_FIGURE_U)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
 	halo.add_to_group("night_lights")
@@ -1205,6 +1351,11 @@ func _poster_band(v0: float, v1: float) -> ArrayMesh:
 
 # --- the frame ---------------------------------------------------------------------------
 
+## On a bus tour only the guide talks about the sights.
+func _on_tour() -> bool:
+	return _car != null and str(_car.get("model")) == "ogorek"
+
+
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
@@ -1218,7 +1369,7 @@ func _process(dt: float) -> void:
 		var at: Vector3 = e["at"]
 		var d := Vector2(player.x - at.x, player.z - at.z).length()
 		var inside: bool = d < float(e["near"]) and (not flying or player.y - at.y < 90.0)
-		if inside and not e["inside"] and e["cool"] <= 0.0 and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not e["inside"] and e["cool"] <= 0.0 and _quiet <= 0.0 and bubbles.count() == 0 and not _on_tour():
 			e["cool"] = 60.0
 			_quiet = 5.0
 			dialogue.say(e["anchor"], e["speaker"], e["group"], "", 4.5, EGG_COLOUR, e["height"])
@@ -1226,17 +1377,23 @@ func _process(dt: float) -> void:
 			e["inside"] = true
 		elif not inside:
 			e["inside"] = false
+	_read_signs()
+	last_usec = Time.get_ticks_usec() - t0
+
+
+## A billboard or a joke poster beside the player is read out once per visit.
+func _read_signs() -> void:
 	for s in _signs:
 		var at: Vector3 = s["at"]
 		var inside := Vector2(player.x - at.x, player.z - at.z).length() < float(s.get("near", 26.0))
-		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0 and not bubbles.muted():
 			_quiet = 4.0
 			var l: Array = s["line"]
-			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"])
+			# A billboard's words are street talk: read only at walking pace, never in a quest (F 2026-12-22).
+			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"], Chatter.AMBIENT)
 			s["inside"] = true
 		elif not inside:
 			s["inside"] = false
-	last_usec = Time.get_ticks_usec() - t0
 
 
 ## Loop 2e: the eggs' names in Polish, for the note card (wallet.gd EGGS has the English).

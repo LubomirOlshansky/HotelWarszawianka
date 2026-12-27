@@ -5,7 +5,7 @@
 - PRs: #1411 (replaces the chain of TD-10, 2026-11-15, and its growth to 38 scripts)
 - Area: platform
 - Owner: game/scripts/landmarks.gd (`PARTS`, `part_scripts()`, `_run`), game/scripts/landmarks/shared.gd
-- Guards: verify step `loadmemory` (check_load_memory.gd: landmarks + parts under 350 MB peak, main.tscn under 800 MB); `check_architecture.py` rule 5 (no `extends` chain deeper than 4 scripts or longer than 30,000 lines; every part extends `shared.gd` and is in `PARTS`; no function in two parts; no preload of a part); `worker_main_thread.json` (`part_scripts` main thread only)
+- Guards: verify step `loadmemory` (check_load_memory.gd: landmarks + parts under 350 MB peak, main.tscn under 800 MB); `check_architecture.py` rule 5 (no `extends` chain deeper than 4 scripts or longer than 30,000 lines; every part extends `shared.gd` and is in `PARTS`; no function in two parts; no preload of a part by any game script, since 2026-12-26 also outside `landmarks/`); `worker_main_thread.json` (`part_scripts` main thread only)
 
 ## Context
 TD-10 split `landmarks.gd` (43,000 lines) into area files as one inheritance ladder, so every

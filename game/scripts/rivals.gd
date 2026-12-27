@@ -59,6 +59,7 @@ const RaceSignals := preload("res://scripts/race_signals.gd")
 const RaceReport := preload("res://scripts/race_report.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 
 const CHALLENGE_RANGE := 15.0
 ## The Six (first hour step 5, F 2026-11-15; spec section 4 "Found on the street"): with the
@@ -145,6 +146,9 @@ const HUMAN_LINES := {
 }
 ## The Palm is the finish when it is at most this far by road from her; else an ordinary one.
 const FIRST_FAR := 1600.0
+## The race offered after LATER to Kebabulo's call: this long by road, to the finish nearest the start.
+const NEAR_MIN := 600.0
+const NEAR_MAX := 1400.0
 ## She rolls up from about FIRST_BACK m behind; the prompt waits FIRST_WAIT s for the flash, or
 ## until the player is FIRST_AWAY m from her; she gives up rolling up after FIRST_ROLL s.
 const FIRST_BACK := 45.0
@@ -312,6 +316,9 @@ var final_on := false
 ## sixth win's card offers (main.gd: the clock to 22:00, the way CZEKAM DO 21:00 does it).
 var called_out := -1
 var call_out_generation := 0
+## The called rival waits in the ring (`call_out`, from the map or the win card's NEXT): main.gd leads the player there.
+signal waiting
+var _out_status := false
 var _out_t := 0.0
 var _out_pos := Vector3.INF
 var homing := true
@@ -435,6 +442,9 @@ var _nudged := false
 ## `call_first(name, false)`: she stops behind the car held, says her line and waits with no prompt on
 ## screen for the choice card's pick (first10.gd): `first_start` or `first_decline`.
 var _quiet_call := false
+## The race on offer is the short one (`call_first` near), and the finish it was offered with.
+var _first_near := false
+var _near_goal: Dictionary = {}
 ## The result card's NEXT button: the rival it calls out (RIVALS' index, -1: none).
 var _next_rival := -1
 var first_race := false
@@ -468,6 +478,7 @@ func install(ctx: GameCtx) -> bool:
 	tod = ctx.tod  # loop 3h slice 3: the final waits for the night
 	night_now = ctx.night_now  # first hour step 5: the sixth win's NOC
 	graph = ctx.graph as LaneGraph
+	graph.streets_changed.connect(func() -> void: _dist_to.clear())
 	traffic = ctx.traffic as Traffic
 	bubbles = ctx.bubbles
 	car = ctx.car
@@ -529,7 +540,8 @@ func setup(world: Node3D, data := {}) -> void:
 		body.name = "body"
 		node.add_child(body)
 		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(r["style"])
+		var style: int = r["style"]
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 		mi.material_override = Models.material()
 		body.add_child(mi)
 		if r["style"] == 0:
@@ -563,7 +575,7 @@ func setup(world: Node3D, data := {}) -> void:
 		beams.add_to_group("night_lights")
 		body.add_child(beams)
 		# Step 6a: its brake lights, indicators and headlight flash (hidden until one is lit).
-		var lamps := RaceSignals.build(r["size"])
+		var lamps := RaceSignals.build(r["size"], Models.rival_signal_anchors(r["style"]))
 		body.add_child(lamps)
 		_bodies.append(body)
 		_signals.append(lamps)
@@ -830,7 +842,7 @@ func start_race(i: int, finish := {}) -> void:
 	_next_rival = -1
 	_rematch = {"i": i, "spot": [d.edge, d.lane, d.s], "car": car.global_transform, "finish": {}}
 	_start_node = graph.e_a[d.edge]
-	_finish = _first_finish() if first_race else finish
+	_finish = _first_finish(d) if first_race else finish
 	if first_race and not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
 		_finish = {}  # the player is far from the Palm (another stand's order): a nearer finish, the same tuning
 	if _finish.is_empty():
@@ -876,6 +888,20 @@ func _pick_finish(d) -> Dictionary:
 	if fits.is_empty():
 		return nearest
 	return fits[(_races * 7 + rival * 3) % fits.size()]
+
+
+## The finish nearest `d` in a straight line whose road there is NEAR_MIN to NEAR_MAX m ({}: none).
+func near_finish(d) -> Dictionary:
+	var from := Vector2(d.pos.x, d.pos.z)
+	var best := {}
+	var best_far := INF
+	for f in _finishes:
+		var road := graph.remaining(_distances(f["node"]), d.edge, d.s)
+		var far := Vector2(f["pos"].x, f["pos"].z).distance_to(from)
+		if road >= NEAR_MIN and road <= NEAR_MAX and far < best_far:
+			best = f
+			best_far = far
+	return best
 
 
 ## The roads' own distances to `node` (cached; the race sessions share the cache).
@@ -1086,6 +1112,8 @@ func _tick(dt: float) -> void:
 		_cooldown[i] = maxf(0.0, _cooldown[i] - dt)
 	_update_tags()
 	_rival_dot()
+	if not awaits_player():
+		_hide_out_status()
 	if state == State.RACE:
 		_signal_tick(dt)
 	elif _sig_on:
@@ -1164,7 +1192,7 @@ func _prompt_blocked() -> bool:
 
 
 func _look_for_challenge() -> void:
-	if flying or guide_hold or _prompt_blocked():
+	if flying or guide_hold or called_out >= 0 or _prompt_blocked():
 		return
 	if _rest_t > 0.0:
 		return  # The Six: a moment after a race's card
@@ -1600,6 +1628,8 @@ func _ended() -> void:
 
 ## Bumped mid-race (or just bumped): the rival complains.
 func _on_bumped(d) -> void:
+	if traffic.last_bump_own <= Traffic.CollideRules.BUMP_SPEED:
+		return
 	var i := _drivers.find(d)
 	if i < 0 or bubbles.is_talking(_nodes[i]):
 		return
@@ -1659,7 +1689,11 @@ func _update_tags() -> void:
 # --- loop 3h slice 4: the guided first race ------------------------------------------------
 
 ## The Palm's finish (FIRST_FINISH), or {} if the map has none.
-func _first_finish() -> Dictionary:
+func _first_finish(d) -> Dictionary:
+	if _first_near:
+		if _near_goal.is_empty():  # kept, so the race ends where the card said
+			_near_goal = near_finish(d)
+		return _near_goal
 	for f in _finishes:
 		if f["name"] == FIRST_FINISH:
 			return f
@@ -1832,7 +1866,8 @@ func _cruise(d) -> void:
 ## the rival is unknown or no lane is near the car. `prompt` false (the choice card, first hour
 ## step 3): she stops behind the car held and says her line, with no prompt and no flash back; the
 ## card's START RACE is `first_start`, anything else `first_decline`; `first_stopped` says she is there.
-func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
+## `near`: a short race whose finish stays close (`near_finish`), not the Palm.
+func call_first(name := "Janusz z Paszatem", prompt := true, near := false) -> bool:
 	if state != State.CRUISE or _caller >= 0 or flying:
 		return false
 	var i := -1
@@ -1856,6 +1891,8 @@ func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
 	_call_up = false
 	_nudged = false
 	_quiet_call = not prompt
+	_first_near = near
+	_near_goal = {}
 	rival = i
 	print("first race: %s rolls up %.0f m behind (edge %d)" % [name, FIRST_BACK, spot[0]])
 	return true
@@ -2065,10 +2102,11 @@ func first_start() -> bool:
 	return true
 
 
-## Release the staged rival. The side ticket closes quietly when ignored or displaced.
-func first_decline(quiet := false) -> void:
+## Release the staged rival. The side ticket closes quietly when ignored or displaced. `cool`: she leaves the
+## player alone for a while, or her RACE prompt comes up seconds after they chose something else.
+func first_decline(quiet := false, cool := false) -> void:
 	if _caller >= 0:
-		_first_give_up(not quiet, false)
+		_first_give_up(not quiet, cool)
 
 
 ## The road distance in metres from the first race's rival (the one rolling up, or Janusz z Paszatem where
@@ -2081,7 +2119,7 @@ func first_route_m() -> float:
 	if i < 0 or i >= _drivers.size():
 		return -1.0
 	var d = _drivers[i]
-	var f := _first_finish()
+	var f := _first_finish(d)
 	var m := INF
 	if not f.is_empty():
 		m = graph.remaining(_distances(f["node"]), d.edge, d.s)
@@ -2202,9 +2240,7 @@ func _home_tick(dt: float) -> void:
 ## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Janusz
 ## rolling up, Seba waiting for the final, a rival locked on the old ladder, no lane found).
 func call_out(i: int) -> Vector2:
-	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
-		return Vector2.INF
-	if (i == _seba and _seba_waiting) or not rung_open(i):
+	if not _may_call(i):
 		return Vector2.INF
 	end_call_out()
 	var at := car.global_position
@@ -2222,13 +2258,65 @@ func call_out(i: int) -> Vector2:
 	_marker(false)
 	_beacon.recolour(RACE_COLOUR)
 	_beacon.place(_out_pos, CALL_RADIUS - 2.0)
+	waiting.emit()
 	print("rivals: %s called out, waits %.0f m away" % [RIVALS[i]["name"], Vector2(q.x - at.x, q.y - at.z).length()])
 	return q
+
+
+## PLAY NOW's START on a race (play_start.gd `go`): the race with rival `i` begins here and now, the rival lined up
+## beside the car, as when the car has driven into the ring of `call_out`. False (and nothing changes) when the
+## rival can't be called now, or the car stands on no lane its way to line up on.
+func start_called(i: int) -> bool:
+	if not _may_call(i) or graph.snap(Vector2(car.global_position.x, car.global_position.z), FIRST_SNAP, _car_heading(), true).is_empty():
+		return false
+	end_call_out()
+	called_out = i
+	call_out_generation += 1
+	print("rivals: %s called out, the race starts here" % RIVALS[i]["name"])
+	hud.hide_challenge()
+	start_race(i)
+	return true
+
+
+## A street rival's challenge that nobody answered goes: the player pressed START on something (play_start.gd).
+func drop_prompt() -> void:
+	if state == State.PROMPT:
+		state = State.CRUISE
+		hud.hide_challenge()
+
+
+## Rival `i` can be called out now (`call_out`, `start_called`).
+func _may_call(i: int) -> bool:
+	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
+		return false
+	return not (i == _seba and _seba_waiting) and rung_open(i)
 
 
 ## A pin lasts for this call-out, including the ground-level ring's full arrival check.
 func call_out_live(generation: int) -> bool:
 	return called_out >= 0 and generation == call_out_generation
+
+
+func out_pin() -> Dictionary:
+	var who := str(RIVALS[called_out]["name"])
+	return Lines.entry("now", "now", Lines.Line.CAR, "Teraz · Rywal · %s" % who, "Now · Rival · %s" % who,
+			Vector2(_out_pos.x, _out_pos.z), RACE_COLOUR, Lines.NOW)
+
+
+## The quest pin to the ring where the called rival waits (main.gd `quest_pin`).
+func ring_pin() -> Dictionary:
+	var who := str(RIVALS[called_out]["name"])
+	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, Vector2(_out_pos.x, _out_pos.z), RACE_COLOUR)
+	e["who"] = who
+	e["call_out"] = call_out_generation
+	return e
+
+
+## The quest pin went from `was` to `v`: another place, or STOP TRACKING, and this rival doesn't wait on unseen.
+func pin_changed(was: Dictionary, v: Dictionary) -> void:
+	var left := int(was.get("call_out", -1))
+	if left != int(v.get("call_out", -1)) and call_out_live(left):
+		let_go()
 
 
 func call_out_position() -> Vector3:
@@ -2242,8 +2330,41 @@ func end_call_out() -> void:
 	_drivers[called_out].held = false
 	called_out = -1
 	_out_pos = Vector3.INF
+	_hide_out_status()
 	if not _marker_on:
 		_beacon.visible = false
+
+
+## The kit's question: the race is taken, its start is still ahead. In the air it waits without a word.
+func awaits_player() -> bool:
+	return called_out >= 0 and not flying
+
+
+func let_go() -> void:
+	if called_out < 0:
+		return
+	var w: Array = FirstSteps.words("out_cancel")
+	end_call_out()
+	hud.toast(str(w[0]), str(w[1]))
+
+
+## The way to the ring, on the status line (main.gd `_show_target`): who waits, how far, what to do, and the ✕.
+func out_status(metres: int, source: String, goal: Vector3) -> void:
+	if not awaits_player() or not idle():
+		return
+	var who := str(RIVALS[called_out]["name"])
+	var title: Array = FirstSteps.words("out_title")
+	var hint: Array = FirstSteps.words("out_drive")
+	_out_status = true
+	status(Lang.pick(str(title[0]), str(title[1])) % who, "", "%d m" % metres, hint, 0.0, RACE_COLOUR, "", {}, false,
+			{"job": "call_out", "address": who, "state": Lang.pick(str(title[0]), str(title[1])).get_slice(" · ", 0),
+			"nav_goal": goal, "nav_source": source})
+
+
+func _hide_out_status() -> void:
+	if _out_status:
+		_out_status = false
+		hide_status()
 
 
 ## While a call-out waits: the car in its ring starts the race; it gives up after CALL_WAIT s.
@@ -2253,6 +2374,8 @@ func _out_tick(dt: float) -> void:
 	_out_t += dt
 	if _out_t > CALL_WAIT:
 		print("rivals: %s stopped waiting" % RIVALS[called_out]["name"])
+		var gone: Array = FirstSteps.words("out_gone")
+		hud.toast(str(gone[0]) % RIVALS[called_out]["name"], str(gone[1]) % RIVALS[called_out]["name"])
 		end_call_out()
 		return
 	if flying or not bool(free_now.call()) or bool(request_up.call()):

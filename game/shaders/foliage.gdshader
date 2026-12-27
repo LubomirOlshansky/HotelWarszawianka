@@ -7,13 +7,12 @@ shader_type spatial;
 // crown is pushed out and in by a few lumps of its own (seeded by where it stands), with
 // its facets' normals taken from the pixels so the light follows the new shape; a
 // two-tone pixel dapple of darker leaves; autumn crowns towards rust and olive (pure
-// orange is the jobs' colour). Parked cars (sway 0) keep their paint as it is: loop 3b-2
-// re-baked city.scn with models.gd PARKED_PAINT (no red: red is the player's), so the
-// look loop's repaint of the old red parked cars here is gone.
+// orange is the jobs' colour). Parked cars use dedicated mesh tags for their outlines and finishes.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
+#include "res://shaders/parked.gdshaderinc"
 
 global uniform float rain;
 uniform float clouds = 0.18;
@@ -27,7 +26,7 @@ uniform vec3 wash = vec3(0.0);
 // Christmas 2026 (F 12 Dec, the city's photos): every tree along Krakowskie Przedmieście wrapped
 // in warm fairy lights, crowns and trunks, Plac Zamkowy to Świętokrzyska. The street's middle as
 // a polyline (centrum.json roads "Krakowskie Przedmieście", binned every 90 m) and how far out
-// its trees stand; `fairy_lights` 0 turns it off (the seasons switch, S0).
+// its trees stand; `fairy_lights` 0 turns it off (map_builder.gd show_xmas).
 const int KP_N = 11;
 const vec2 KP_LINE[11] = vec2[](vec2(-712.0, -1420.0), vec2(-703.7, -1302.9), vec2(-681.1, -1213.2),
 		vec2(-663.8, -1091.0), vec2(-646.4, -1031.2), vec2(-604.1, -932.6), vec2(-567.2, -842.0),
@@ -66,6 +65,11 @@ uniform float limbs = 1.0;
 
 uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
 uniform float fade_radius = 6.0;
+// 1 while a lens stands behind the car (eye_view.gd): a tree between it and the car goes whole, crown and
+// trunk, by how near its middle is to the line of sight. A hole of a radius cut every crown beside a
+// street into a ring from down there. `tree_gone` is worked out once for a tree.
+uniform float lens_fade = 0.0;
+varying flat float tree_gone;
 
 // The broadleaf crown's middle in its model space (map_builder.gd _broadleaf_mesh) and how
 // far the lumps push it out and in (share of the radius).
@@ -154,6 +158,19 @@ vec3 autumn(vec3 c) {
 }
 
 void vertex() {
+	paint = COLOR.rgb * tint;
+	tree_gone = 0.0;
+	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+		vec3 middle = (VIEW_MATRIX * MODEL_MATRIX * vec4(sway > 0.0 ? CROWN_MIDDLE : vec3(0.0), 1.0)).xyz;
+		float half_wide = sway > 0.0 ? length(MODEL_MATRIX[0].xyz) * CROWN_HALF.x : 0.4;
+		float near = length(middle - car_view * clamp(dot(middle, car_view) / dot(car_view, car_view), 0.0, 1.0));
+		tree_gone = 1.0 - smoothstep(half_wide + 0.2, half_wide + 1.8, near);
+	}
+	if (parked_part(UV.x)) {
+		int preset = int(clamp(round((1.0 - COLOR.a) * 255.0), 0.0, 15.0));
+		parked_shape(VERTEX, NORMAL, preset, CUSTOM0, CUSTOM1, CUSTOM2);
+		paint = parked_color(UV.x, VERTEX.y, preset, paint);
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lift_h = VERTEX.y;
 	fairy = 0.0;
@@ -172,7 +189,6 @@ void vertex() {
 		}
 		fairy = fairy_lights * (1.0 - smoothstep(KP_REACH - 3.0, KP_REACH, dmin));
 	}
-	paint = COLOR.rgb * tint;
 	leaves = 1.0;
 	bark = 0.0;
 	holes = 0.0;
@@ -256,8 +272,11 @@ void fragment() {
 		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
 	}
 	// Winter (tree_season.w): white on the upper side of each facet,
-	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
-	if (tree_season.w > 0.001) {
+	// limb and conifer tier; a bare crown's twig haze greys towards the snow. Trees and trunks only
+	// (the same rule as the fairy lights above): a parked car (sway 0, tint 1) keeps its paint. The
+	// 0.35 m snow cells are a few pixels on a 1.4 m roof and reshuffled every frame in the
+	// helicopter view, the parked car's black-and-white flicker (F, 2026-12-20, build 21).
+	if (tree_season.w > 0.001 && (sway > 0.0 || distance(tint, vec3(1.0)) > 0.001)) {
 		// Powiśle snow reel (F 12 Dec): no crown stays summer green under the snow; evergreen
 		// kinds fade to a dull, frosted tone like the rest.
 		float lum = dot(col, vec3(0.3, 0.59, 0.11));
@@ -287,8 +306,9 @@ void fragment() {
 	}
 
 	float d = length(VERTEX.xy - car_view.xy);
-	if (VERTEX.z > car_view.z + 0.5 && d < fade_radius) {
-		float fade = smoothstep(fade_radius, fade_radius * 0.5, d);
+	bool hole = lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	if (hole || tree_gone > 0.01) {
+		float fade = max(tree_gone, hole ? smoothstep(fade_radius, fade_radius * 0.5, d) : 0.0);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float threshold = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
 		if (threshold < fade * 0.92) {

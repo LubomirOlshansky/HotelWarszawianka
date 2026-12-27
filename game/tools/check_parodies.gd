@@ -53,6 +53,30 @@ var verbose := false
 var veh: Array = [Vector3.INF, 0.0, false]
 
 
+## Whether the metro entrance `m` stands on the middle of a flight of `steps`, along it.
+func _over_flight(steps: Array, m: Dictionary) -> bool:
+	var at := Vector2(m["at"].x, m["at"].z)
+	var down := Vector2(sin(m["yaw"]), cos(m["yaw"]))
+	for s: Dictionary in steps:
+		var f: Array = s["p"]
+		var a := Vector2(float(f[0]), float(f[1]))
+		var b := Vector2(float(f[-2]), float(f[-1]))
+		if at.distance_to((a + b) * 0.5) < 0.5 and absf((b - a).normalized().dot(down)) > 0.98:
+			return true
+	return false
+
+
+## How far `at` is from the nearest carriageway's edge, in metres.
+func _to_road(roads: Array, at: Vector2) -> float:
+	var best := INF
+	for r: Dictionary in roads:
+		var p: Array = r["p"]
+		for i in range(0, p.size() - 2, 2):
+			var on := Geometry2D.get_closest_point_to_segment(at, Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]))
+			best = minf(best, at.distance_to(on) - float(r["w"]) * 0.5)
+	return best
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
@@ -113,14 +137,15 @@ func _run() -> void:
 	var setup_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	_check_picks(sf, data, book, graph)
 	_check_words(lines)
+	_check_fields(lines)
 	_check_glow()
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	if problems.is_empty():
-		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d triangles)" % [
+		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
 				sf.shops.size(), _triple_n, sf.venues.size(), sf.scooters.size(), sf.zones.size(), sf.metros.size(), sf.docks.size(), wall,
-				setup_ms, tick_us, tris[0], tris[1], tris[2]])
+				setup_ms, tick_us, tris[0], tris[1], tris[2], tris[6]])
 		quit(0)
 	else:
 		for p in problems:
@@ -300,7 +325,7 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		var k := str(p.get("k", ""))
 		nz += int(k == "scooter_zone")
 		nl += int(k == "scooter")
-		nm += int(k == "subway_entrance" and int(p.get("u", 0)) != 1)
+		nm += int(Storefronts.has_street_entrance(p))
 	_expect(sf.scooters.size() == nl and sf.zones.size() == nz, "Leżaks: %d in %d zones (the data has %d and %d)" % [sf.scooters.size(), sf.zones.size(), nl, nz])
 	_expect(sf.metros.size() == nm and nm >= 60, "metro entrances: %d (the data has %d street ones)" % [sf.metros.size(), nm])
 	var nd := 0
@@ -321,6 +346,19 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		if m["station"] == Storefronts.GDANSKA and m["ref"] in Storefronts.GDANSKA_FLIGHTS:
+			_expect(m["form"] == "wedge" and not m["lift"], "Dworzec Gdański ref %s: wrong canopy" % m["ref"])
+			var down := Vector2(sin(m["yaw"]), cos(m["yaw"]))
+			for offset: float in [-5.5, 0.0, 5.5]:
+				var centre := Vector2(m["at"].x, m["at"].z) + offset * down
+				_expect(_to_road(data["roads"], centre) >= 2.45, "Dworzec Gdański ref %s: wedge in road" % m["ref"])
+		# Dworzec Wileński's glass stands over a mapped stair (centrum.json `steps`), its deep end at the
+		# entrance point's end of the flight; "canopy" or "steps" is the fallback of a ref without a row.
+		if str(m["station"]) == Storefronts.WILENSKI:
+			_expect(str(m["form"]).begins_with("shard") and _over_flight(data["steps"], m),
+				"Dworzec Wileński ref %s: %s not over its stair" % [m["ref"], m["form"]])
+			var room := _to_road(data["roads"], Vector2(m["at"].x, m["at"].z)) - Props.shard_half_width(m["form"]) - 0.18
+			_expect(room > -0.15, "Dworzec Wileński ref %s: %s stands %.1f m into the road" % [m["ref"], m["form"], -room])
 		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
 		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
 		if str(m["station"]) == "Rondo ONZ":
@@ -446,10 +484,30 @@ func _check_glow() -> void:
 				var q := p + Vector2i(d % 5 - 2, d / 5 - 2)
 				if q.x >= 0 and q.x < Neon.ATLAS_W and q.y >= Neon.ROW_H and q.y < Neon.ROW_H * 2:
 					var g := 1.0 - (absi(q.x - p.x) + absi(q.y - p.y)) / 4.0
-					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, g), 0, 1))
+					# Neon.light cuts a half byte off; since Godot 4.8 set_pixel rounds it.
+					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, floorf(g * 255.0) / 255.0), 0, 1))
 		for p: Vector2i in tube:
 			img.set_pixelv(p, Color(1, 1, 0, 1))
 		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
+
+
+## In every group of the file, a line's Polish and English take the same number of values (%s, %d), and so do all
+## lines with the same {"only": key}. A wedding shout filed among the closed race's words broke its "AHEAD %s %s s".
+func _check_fields(lines: Dictionary) -> void:
+	var field := RegEx.create_from_string("%[+\\-0-9.]*[sdf]")
+	for g: String in lines:
+		if not lines[g] is Array:
+			continue
+		var by_key := {}
+		for l: Variant in lines[g]:
+			if not l is Array or (l as Array).size() < 2 or not l[0] is String or not l[1] is String:
+				continue
+			var n := field.search_all(str(l[0]).replace("%%", "")).size()
+			_expect(field.search_all(str(l[1]).replace("%%", "")).size() == n, "%s: PL and EN take different values: %s" % [g, l])
+			if (l as Array).size() < 3 or not l[2] is Dictionary or not (l[2] as Dictionary).has("only"):
+				continue
+			var key := str(l[2]["only"])
+			_expect(int(by_key.get_or_add(key, n)) == n, "%s: a line for \"%s\" takes other values than its first: %s" % [g, key, l[0]])
 
 
 func _check_words(lines: Dictionary) -> void:
@@ -671,12 +729,17 @@ func _frames(sf: Storefronts, seconds: float) -> void:
 func _check_meshes() -> Array[int]:
 	var out: Array[int] = []
 	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 300, "Pędzik rider"]]
-	# The metro entrances: the three forms with a lift, each into a mesh of its own (≤ 900 triangles).
-	for form: String in ["canopy", "steps", "footway"]:
+	# Exercise the whole prop including any common treads, lift and post.
+	for form: String in ["canopy", "steps", "footway", "wedge"]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		Props.add_metro_entrance(st, Transform3D.IDENTITY, form, true)
-		rows.append([st.commit(), 900, "metro entrance " + form])
+		var entrance := st.commit()
+		if form == "wedge":
+			var size := entrance.get_aabb().size
+			_expect(entrance.get_surface_count() == 1 and size.z >= 11.0 and size.x >= 4.8 and size.y >= 4.5,
+					"Dworzec Gdański: expected one long, tall wedge")
+		rows.append([entrance, 250 if form == "wedge" else 900, "metro entrance " + form])
 	for row: Array in rows:
 		var m: ArrayMesh = row[0]
 		var n := 0

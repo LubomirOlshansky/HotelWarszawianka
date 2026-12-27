@@ -112,7 +112,8 @@ extends SceneTree
 ## collider, 1.7 m of invisible wall braided along the median for ~300 m. Fixed: a barrier drawn
 ## under 0.3 m is not solid, like the stop platforms (city_barriers.gd BARRIER_SOLID_MIN). The five
 ## spots drive along and across the median; all fail on the old map (a sweep of 120 lines along
-## and across it: 47 failed before, none on the median after).
+## and across it: 47 failed before, none on the median after). Since 2026-12-26 trees stand down the
+## middle of the median, so the three lines along it run 3 m beside the trunks.
 ##
 ## F's recording of build 21 (2026-12-20): near Plac Zamkowy the car drove into a house and sat in it.
 ## The three houses at (-740, -1385..-1405) stand over the W-Z tunnel, 10 m down there; the bake opened
@@ -194,10 +195,10 @@ const SPOTS := [
 	[1322.0, 676.2, 107.0, 8.0, 5.0, 0.6, "Port Czerniakowski footbridge east, the boulevard's cycle path over the mouth to Majami Wawa"],
 	[1394.0, 698.4, 287.0, 8.0, 5.0, 0.5, "Port Czerniakowski footbridge west, from the spit onto the deck"],
 	[1298.0, 674.0, 20.0, 7.0, 2.0, 0.6, "Port Czerniakowski footbridge, north out of the car park over the old site fence onto the cycle path"],
-	[-1373.0, 290.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median by the Palace, south along the planting beds"],
+	[-1375.8, 291.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median by the Palace, south along the planting beds"],
 	[-1368.0, 305.0, 170.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median, south, drifting 10° towards the west carriageway"],
-	[-1341.0, 380.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median south, by the Palace's west terrace"],
-	[-1331.0, 410.0, -20.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median north from the Złota crossing (F's screenshot)"],
+	[-1338.2, 379.0, 160.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median south, by the Palace's west terrace"],
+	[-1333.8, 411.0, -20.0, 10.0, 3.0, 0.8, "PT-47 Emilii Plater's median north from the Złota crossing (F's screenshot)"],
 	[-1362.0, 350.0, 130.0, 8.0, 3.0, 0.8, "PT-47 Emilii Plater, across the median from the west carriageway to the east"],
 	[-511.0, -1451.0, 235.0, 9.0, 1.5, 0.6, "Grodzka's ramp by the Royal Castle, west up the bend past Pałac pod Blachą", 235.0],
 	[-525.0, -1443.0, 250.0, 9.0, 1.5, 0.6, "Grodzka's ramp by the Royal Castle, west up the climb", 250.0],
@@ -235,13 +236,11 @@ const SPOTS := [
 	[-1619.2, 688.3, -129.0, 8.0, 3.0, 0.0, "WKD slot's east end, west-south-west over the plaza above the tunnel", null, false, 99.0, 11.0],
 	[-1623.0, 694.0, -120.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the plaza along the tunnel's roof", null, false, 99.0, 11.0],
 	[-1612.0, 692.0, -150.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the car park's edge towards the slot's mouth", null, false, 99.0, 11.0],
-	# Mirek's workshop on Grzybowska (F, 2026-12-21: "I can't enter"): the plot is a fenced building site in
-	# OpenStreetMap and its fence stood solid across the forecourt (landmarks.gd site_free opens it).
-	# Up the driveway to the bay, from the pavement where F's car stood (on the old map both slide along the
-	# fence and never reach the bay), and back out through the front (stopped by it).
-	[-1720.8, -254.4, 150.0, 7.0, 2.4, 0.5, "Mirek's workshop, off Grzybowska up the driveway to the bay", -156.0, false, null, null, [-1727.0, -235.0, 2.0]],
-	[-1723.9, -246.2, -135.0, 6.0, 1.3, 0.6, "Mirek's workshop, from the pavement (F's spot) to the bay", -135.0, false, null, null, [-1730.0, -238.3, 2.5]],
-	[-1730.0, -238.3, -30.0, 6.0, 1.2, 0.6, "Mirek's workshop, from the bay straight out to Grzybowska"],
+	# Mirek's workshop on Emilii Plater (F, 2026-12-22; on Grzybowska before, F 2026-12-21: "I can't enter"): the
+	# plot has a solid hoarding on all four sides in OpenStreetMap (landmarks.gd site_free opens it). From the
+	# carriageway over the pavement and between the portal's pylons onto the platform, and straight back out.
+	[-1445.3, 113.8, -108.9, 8.0, 2.6, 0.5, "Mirek's workshop, off Emilii Plater through the portal to the platform", -108.9, false, null, null, [-1484.1, 127.1, 2.5]],
+	[-1484.1, 127.1, 71.1, 8.0, 3.8, 0.5, "Mirek's workshop, from the platform straight out to Emilii Plater", 71.1],
 	# Kino Muranów's forecourt (F, 2026-12-20: the doors were buried two thirds deep by the grid's ramp,
 	# the side stairs a sloped slab). The forecourt is now a flat floor at the sill (8.10) with its own
 	# rings along the wings (map_builder.gd SUNKEN km_*), the flights are the site's (muranow.gd

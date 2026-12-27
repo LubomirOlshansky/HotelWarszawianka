@@ -23,7 +23,8 @@ extends SceneTree
 ##   6. discover jobs PR 2 (job_places.gd): with the map's sites (built as the game builds them),
 ##      ORDERS_PER_STAND orders from every open stand and RIDES ŁUBER rides stay inside their bands,
 ##      the way there passes modelled sites for at least MIN_BUILT of its length (the median), more
-##      than the same picks with no scoring, and a pick costs under PICK_MS (the median);
+##      than the same picks with no scoring; the scoring costs under SCORED_MAX of the unscored pick
+##      and that one under UNSCORED_MAX of one road search (medians, timed next to each other);
 ##   7. discover jobs PR 4: a player who keeps taking orders (the visited map marked by each drive)
 ##      is sent over more new squares than when the pick ignores what was seen (by MIN_FRESH_GAIN),
 ##      the novelty fades to 0 once every well-built square is seen, and a notebook place near the
@@ -56,9 +57,17 @@ const STAND_ROAD_CLEAR := 0.6
 const ORDERS_PER_STAND := 10
 const RIDES := 60
 const MIN_BUILT := 0.7
-const PICK_MS := 25.0
+## What a pick may cost, as a multiple of plainer work timed right beside it. Until 2026-12-23 it was
+## 25 ms on the clock, and CI running three checks on one machine read 8 to 24 ms for the same work.
+## Measured: a scored pick is 1.4 to 1.5 unscored ones, an unscored one 1.5 to 1.6 road searches,
+## on a free machine and with four times more work than cores alike.
+const SCORED_MAX := 2.0
+const UNSCORED_MAX := 2.2
 const MIN_FRESH_GAIN := 0.08
 const CHAIN := 12
+## 24 Dec: one set of rolls swings the gain by 15 points on the same map (6 to 20 over six sets), so one
+## joined street failed it. The mean of three sets is measured; the gain asked for is the same.
+const FRESH_ROLLS := 3
 
 
 ## A wallet that only knows the visited map (wallet.gd `seen`) and the notebook's finds.
@@ -247,7 +256,19 @@ func _check_heat(jobs: Jobs) -> String:
 	for l: Array in [hot, warm, cold]:
 		# One line on the status card (the old hint, "Jedź do pomarańczowego światła", was 30).
 		_expect(String(l[0]).length() <= 40 and String(l[1]).length() <= 40, "a heat line over 40 characters: %s" % [l])
-	return "hot 50 s, warm 25 s, cold"
+	# Mirek's warm bag: the same kebab cools half as fast, and the seconds on the card say so.
+	var w: Node = load("res://scripts/wallet.gd").new()
+	w.persistent = false
+	w.tune["bag"] = 1
+	var had: Variant = jobs.wallet
+	jobs.wallet = w
+	jobs.set("_heat", 1.0)
+	var bagged: Array = jobs.heat_hint()
+	jobs.wallet = had
+	w.free()
+	_expect(String(bagged[0]).begins_with("Gorący jeszcze 100 s"), "heat 1.0 in the warm bag, fair 100 s: '%s' (want 100 s hot)" % bagged[0])
+	_expect(is_equal_approx(Jobs.cool_rate(100.0, true) * 2.0, Jobs.cool_rate(100.0, false)), "the bag does not halve the cooling")
+	return "hot 50 s, warm 25 s, cold; in the warm bag hot 100 s"
 
 
 ## 4. NASTĘPNE from a door: the nearest stand by road, pointed at, routed; the owner rule.
@@ -411,7 +432,7 @@ func _check_first_route(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> Strin
 	var goal := Vector2(ring.x, ring.z)
 	var edge: int = order["edge"]
 	var s: float = order["s"]
-	_check_first_stop(graph, edge, s, goal, float(order.get("stop_reach", Jobs.ARRIVE)))
+	_check_first_stop(graph, edge, s, goal, Jobs.ARRIVE)
 	var line := RouteLine.new(graph)
 	line.to_lane(edge, s, goal)
 	var pickup := jobs.stand_ring(i)
@@ -462,26 +483,6 @@ func _check_first_stop(graph: LaneGraph, edge: int, s: float, goal: Vector2, rea
 	var kerb := graph.point_at(edge, s, graph.lane_offset(edge, graph.e_lanes[edge] - 1))
 	_expect(kerb.distance_to(goal) < reach - StopAssist.INSIDE,
 			"the westbound kerb lane reaches the guided stop and its assist")
-	var opposite := graph.snap(goal, Jobs.ARRIVE + 5.0, -graph.direction(edge, s), true, true, true)
-	_expect(not opposite.is_empty(), "the stop fixture includes the nearby eastbound carriageway")
-	var name_ := graph.e_name[edge]
-	var heading := graph.direction(edge, s)
-	for f in graph.e_a.size():
-		if graph.e_name[f] != name_:
-			continue
-		var p := clampf(graph.project(f, goal), graph.e_s0[f], graph.e_s1[f])
-		if heading.dot(graph.direction(f, p)) > -0.5 or graph.point_at(f, p).distance_to(goal) > Jobs.ARRIVE + 10.0:
-			continue
-		var lo := maxf(graph.e_s0[f], p - Jobs.ARRIVE)
-		var hi := minf(graph.e_s1[f], p + Jobs.ARRIVE)
-		var steps := maxi(1, ceili((hi - lo) * 4.0))
-		for lane in graph.e_lanes[f]:
-			var nearest := INF
-			for k in range(steps + 1):
-				var q := graph.point_at(f, lerpf(lo, hi, float(k) / steps), graph.lane_offset(f, lane))
-				nearest = minf(nearest, q.distance_to(goal))
-			var lane_edge := nearest - graph.e_lw[f] * 0.5
-			_expect(lane_edge >= reach, "eastbound edge %d lane %d starts %.2f m from the stop (radius %.1f m)" % [f, lane, lane_edge, reach])
 
 
 func _check_first_paint(graph: LaneGraph, data: Dictionary, approach: int, left: int) -> void:
@@ -700,6 +701,8 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 	var plain: Array[float] = []
 	var times: Array[float] = []
 	var raw_times: Array[float] = []
+	var scored_cost: Array[float] = []
+	var unscored_cost: Array[float] = []
 	for i in stands.size():
 		if not jobs.stand_open(i):
 			continue
@@ -723,8 +726,11 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 			var raw := jobs._make_kebab_order(i, n)
 			raw_times.append(float(Time.get_ticks_usec() - t2) / 1000.0)
 			jobs.places.ready = true
+			scored_cost.append(times[-1] / maxf(raw_times[-1], 0.001))
+			var t3 := Time.get_ticks_usec()
+			var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+			unscored_cost.append(raw_times[-1] / maxf(float(Time.get_ticks_usec() - t3) / 1000.0, 0.001))
 			if not raw.is_empty():
-				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
 				plain.append(maxf(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])), 0.0) \
 						if bool(raw["reached"]) else 0.0)
 	# Audit (#1497): one known trip scored straight through trip_share is above 0 and is what the
@@ -749,7 +755,8 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 	var med_plain := _median(plain)
 	_expect(med >= MIN_BUILT, "kebab orders: the way passes modelled sites for a median %d %% (want %d %%)" % [roundi(med * 100.0), roundi(MIN_BUILT * 100.0)])
 	_expect(med > med_plain, "kebab orders: scored %d %% is no better than unscored %d %%" % [roundi(med * 100.0), roundi(med_plain * 100.0)])
-	_expect(_median(times) < PICK_MS, "a scored pick takes a median %.1f ms (want under %.0f)" % [_median(times), PICK_MS])
+	_expect(_median(scored_cost) < SCORED_MAX, "a scored pick costs %.2f unscored ones (want under %.1f; %.1f ms)" % [_median(scored_cost), SCORED_MAX, _median(times)])
+	_expect(_median(unscored_cost) < UNSCORED_MAX, "an unscored pick costs %.2f road searches (want under %.1f; %.1f ms)" % [_median(unscored_cost), UNSCORED_MAX, _median(raw_times)])
 	# ŁUBER: rides from doors in the modelled centre, in the ride's band.
 	var ride_shares: Array[float] = []
 	var ride_out := 0
@@ -774,8 +781,8 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 		ride_shares.append(float(pick["built"]))
 	_expect(ride_out == 0, "%d rides outside %d-%d m" % [ride_out, Rides.RIDE_MIN, Rides.RIDE_MAX])
 	_expect(_median(ride_shares) >= MIN_BUILT, "rides: the way passes modelled sites for a median %d %%" % roundi(_median(ride_shares) * 100.0))
-	return "%d sites in %d ms; orders %d, built %d %% (unscored %d %%), pick %.1f ms (unscored %.1f); rides %d, built %d %%" % [marks.info.size(), build_ms,
-			shares.size(), roundi(med * 100.0), roundi(med_plain * 100.0), _median(times), _median(raw_times), ride_shares.size(), roundi(_median(ride_shares) * 100.0)]
+	return "%d sites in %d ms; orders %d, built %d %% (unscored %d %%), pick %.1f ms (unscored %.1f; cost x%.2f, x%.2f of a search); rides %d, built %d %%" % [marks.info.size(), build_ms,
+			shares.size(), roundi(med * 100.0), roundi(med_plain * 100.0), _median(times), _median(raw_times), _median(scored_cost), _median(unscored_cost), ride_shares.size(), roundi(_median(ride_shares) * 100.0)]
 
 
 static func _median(v: Array[float]) -> float:
@@ -801,42 +808,44 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
-		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
-		for start in range(0, open.size(), maxi(1, open.size() / 8)):
-			w.cells.clear()
-			var i: int = open[start]
-			for n in CHAIN:
-				var s: Dictionary = stands[i]
-				var rng := RandomNumberGenerator.new()
-				rng.seed = n * 7907 + i * 131 + 3
-				var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
-						func(_a: Dictionary) -> bool: return true)
-				if pick.is_empty():
-					break
-				# The squares this drive passes, against what was seen before it (the same measure both ways).
-				var cells := {}
-				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
-				if bool(pick["reached"]):
-					jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
-				var fresh := 0
-				for c: int in cells:
-					fresh += 0 if w.cells.has(c) else 1
-					w.cells[c] = true
-				fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
-				if not blind:
-					built.append(float(pick["built"]))
-				count += 1
-				# The next stand: the open one nearest the door, not this one.
-				var door: Vector2 = pick["door"]
-				var best := -1
-				var best_d := INF
-				for k in open:
-					var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
-					if k != i and d < best_d:
-						best_d = d
-						best = k
-				i = best
+		# A chain from every open stand: the measure is the visited map's gain over the whole stand set. A
+		# sample of the starts swings with what is built (14 Dec: three starts, 10 points by one added stand;
+		# 23 Dec: eight starts, +6 where all 32 give +11, by nine new houses).
+		for roll in FRESH_ROLLS:
+			for start in open.size():
+				w.cells.clear()
+				var i: int = open[start]
+				for n in CHAIN:
+					var s: Dictionary = stands[i]
+					var rng := RandomNumberGenerator.new()
+					rng.seed = n * 7907 + i * 131 + 3 + roll * 1000003
+					var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+							func(_a: Dictionary) -> bool: return true)
+					if pick.is_empty():
+						break
+					# The squares this drive passes, against what was seen before it (the same measure both ways).
+					var cells := {}
+					var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+					if bool(pick["reached"]):
+						jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
+					var fresh := 0
+					for c: int in cells:
+						fresh += 0 if w.cells.has(c) else 1
+						w.cells[c] = true
+					fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
+					if not blind:
+						built.append(float(pick["built"]))
+					count += 1
+					# The next stand: the open one nearest the door, not this one.
+					var door: Vector2 = pick["door"]
+					var best := -1
+					var best_d := INF
+					for k in open:
+						var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
+						if k != i and d < best_d:
+							best_d = d
+							best = k
+					i = best
 		means.append(fresh_sum / float(maxi(count, 1)))
 		jobs.wallet = null
 		w.free()

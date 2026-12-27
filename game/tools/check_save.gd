@@ -40,6 +40,7 @@ extends SceneTree
 ## Never touches the real user://save.cfg or settings.cfg; deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_save.gd
 
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const ErrorTrap := preload("res://scripts/error_trap.gd")
@@ -131,6 +132,8 @@ func _v1_fixture() -> ConfigFile:
 	cfg.set_value("police", "escapes_total", 3)
 	cfg.set_value("keep", "podwozka_ratings", [5, 4, 5])
 	cfg.set_value("keep", "podwozka_streak", 2)
+	cfg.set_value("keep", "bokiem_run_wisla", 4210)
+	cfg.set_value("keep", "bokiem_stars_wisla", 5)
 	cfg.set_value("notes", "patelnia", 20261029)
 	cfg.set_value("notes", "bulwary", 20261030)
 	cfg.set_value("notes_chapters", "schodki", 20261030)
@@ -153,6 +156,7 @@ func _check_v1_values(w: Node, label: String) -> void:
 	_expect(w.cautions_today == 2 and w.cautions_day == 20261031 and w.escapes_total == 3, "%s: police %d %d %d" % [label,
 			w.cautions_today, w.cautions_day, w.escapes_total])
 	_expect(w.keep.get("podwozka_ratings") == [5, 4, 5] and int(w.keep.get("podwozka_streak", 0)) == 2, "%s: keep %s" % [label, w.keep])
+	_expect(DriftStars.kept(w.keep, "wisla") == 5 and int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 4210, "%s: the drift stars %s" % [label, w.keep])
 	_expect(w.notes == {"patelnia": 20261029, "bulwary": 20261030}, "%s: notes %s" % [label, w.notes])
 	_expect(w.chapters_done == {"schodki": 20261030}, "%s: chapters %s" % [label, w.chapters_done])
 	_expect(w.tracks == {3: 20261030} and w.track_chapters == 1, "%s: polnoc %s %d" % [label, w.tracks, w.track_chapters])
@@ -308,9 +312,27 @@ func _malformed_intro_value() -> void:
 	w.path = _scratch_dir.path_join("intro_value.cfg")
 	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
 	w.load_save()
-	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+	_expect(not w.intro.has("lesson_step") and not w.intro.has(LessonSteps.STEP_KEY) and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
 			"a non-numeric intro value is skipped and later sections still load")
 	w.free()
+	_old_lesson_steps()
+
+
+## The lesson's order changed on 2026-12-22 (GAS, STEER, BRAKE, REVERSE to GAS, BRAKE, STEER): an older
+## save goes on without skipping a control it still owed, and the old key never counts as progress.
+func _old_lesson_steps() -> void:
+	for row: Array in [[0, LessonSteps.LessonStep.GAS], [1, LessonSteps.LessonStep.BRAKE], [2, LessonSteps.LessonStep.BRAKE], [3, -1]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", Wallet.VERSION)
+		cfg.set_value("wallet", "zl", 0)
+		cfg.set_value("intro", "lesson_step", row[0])
+		var w := Wallet.new()
+		w.path = _scratch_dir.path_join("lesson_%d.cfg" % row[0])
+		_expect(cfg.save(w.path) == OK, "old lesson fixture writes")
+		w.load_save()
+		_expect(w.intro.get(LessonSteps.STEP_KEY, -1) == row[1] and w.intro.has(LessonSteps.DONE_KEY) == (row[1] == -1)
+				and not w.intro.has("lesson_step") and not w.has_progress(), "old lesson step %d goes on at %d: %s" % [row[0], row[1], w.intro])
+		w.free()
 
 
 ## One damaged (array) value per numeric section: the load never aborts, the damaged key falls back to
@@ -901,12 +923,12 @@ func _resume() -> void:
 	w.intro[LessonSteps.DONE_KEY] = 1
 	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
 	w.intro.erase(LessonSteps.DONE_KEY)
-	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.STEER
 	w.save()
 	var lesson := Wallet.new()
 	lesson.path = _scratch
 	lesson.load_save()
-	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE and not lesson.has_progress(),
+	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER and not lesson.has_progress(),
 			"the next lesson step round-trips without counting as career progress")
 	lesson.free()
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
@@ -951,7 +973,7 @@ func _resume() -> void:
 			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
 	repaired.free()
 	b.pay(40, 2, "kebab")
-	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.STEER
 	b.save()
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()

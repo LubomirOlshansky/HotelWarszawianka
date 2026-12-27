@@ -1,0 +1,447 @@
+{
+ "frames": 360,
+ "fps": 30,
+ "streets": "swietokrzyski",
+ "take": [
+  0,
+  8.8
+ ],
+ "view": [
+  700,
+  -10,
+  -850,
+  140,
+  -19,
+  330
+ ],
+ "clear": [],
+ "roads": {
+  "west": {
+   "y": "top",
+   "pts": [
+    904.9,
+    -1023.31,
+    0,
+    500.4,
+    -734.9,
+    0
+   ]
+  },
+  "east": {
+   "y": "top",
+   "pts": [
+    505.8,
+    -728.4,
+    0,
+    516.3,
+    -736.0,
+    0,
+    924.04,
+    -1025.21,
+    0
+   ]
+  }
+ },
+ "movers": [
+  {
+   "id": "hero",
+   "mesh": "player_mjata",
+   "road": "west",
+   "start": 8.95,
+   "from": 43.4,
+   "to": 186.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4,
+   "paint": "#d72b29"
+  },
+  {
+   "id": "green",
+   "mesh": "show_nowa",
+   "road": "west",
+   "start": 8.95,
+   "from": 128.4,
+   "to": 271.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4,
+   "paint": "#2f6e4e"
+  },
+  {
+   "id": "bawarka",
+   "mesh": "show_bawarka#23262d",
+   "road": "west",
+   "start": 8.95,
+   "from": 187.4,
+   "to": 330.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4
+  },
+  {
+   "id": "nowa",
+   "mesh": "show_nowa#8a8f94",
+   "road": "west",
+   "start": 8.95,
+   "from": 272.4,
+   "to": 415.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4
+  },
+  {
+   "id": "maluch_w",
+   "mesh": "show_maluch",
+   "road": "west",
+   "start": 8.95,
+   "from": 331.4,
+   "to": 474.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4
+  },
+  {
+   "id": "late1",
+   "mesh": "show_maluch",
+   "road": "west",
+   "start": 9.917,
+   "from": 0.0,
+   "to": 131.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4
+  },
+  {
+   "id": "late2",
+   "mesh": "show_bawarka#5a6470",
+   "road": "west",
+   "start": 2.333,
+   "from": 0.0,
+   "to": 78.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 1.4,
+   "behind": "under the picture's lower edge: the lens looks past the bridge's east end"
+  },
+  {
+   "id": "taxi",
+   "mesh": "taxi",
+   "road": "west",
+   "start": 8.95,
+   "from": 85.4,
+   "to": 228.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": -1.4,
+   "paint": "#f2f2ee"
+  },
+  {
+   "id": "taxi2",
+   "mesh": "taxi",
+   "road": "west",
+   "start": 8.95,
+   "from": 229.4,
+   "to": 372.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": -1.4,
+   "paint": "#f2f2ee"
+  },
+  {
+   "id": "late3",
+   "mesh": "show_nowa#b8b2a4",
+   "road": "west",
+   "start": 8.95,
+   "from": 7.4,
+   "to": 150.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": -1.4
+  },
+  {
+   "id": "late4",
+   "mesh": "taxi",
+   "road": "west",
+   "start": 1.0,
+   "from": 0.0,
+   "to": 94.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": -1.4,
+   "paint": "#f2f2ee",
+   "behind": "under the picture's lower edge: the lens looks past the bridge's east end"
+  },
+  {
+   "id": "green2",
+   "mesh": "show_nowa#2c3f5c",
+   "road": "west",
+   "start": 8.95,
+   "from": 153.4,
+   "to": 296.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": -1.4
+  },
+  {
+   "id": "e1",
+   "mesh": "show_bawarka#23262d",
+   "road": "east",
+   "start": 8.95,
+   "from": 5.4,
+   "to": 148.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0
+  },
+  {
+   "id": "e2",
+   "mesh": "show_maluch",
+   "road": "east",
+   "start": 8.95,
+   "from": 60.4,
+   "to": 203.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0
+  },
+  {
+   "id": "e3",
+   "mesh": "van",
+   "road": "east",
+   "start": 8.95,
+   "from": 89.4,
+   "to": 232.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0
+  },
+  {
+   "id": "e4",
+   "mesh": "show_nowa#7d2a26",
+   "road": "east",
+   "start": 8.95,
+   "from": 149.4,
+   "to": 292.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0
+  },
+  {
+   "id": "e5",
+   "mesh": "show_maluch",
+   "road": "east",
+   "start": 8.95,
+   "from": 204.4,
+   "to": 347.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0
+  },
+  {
+   "id": "van",
+   "mesh": "van",
+   "road": "east",
+   "start": 8.95,
+   "from": 233.4,
+   "to": 376.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0
+  },
+  {
+   "id": "silver",
+   "mesh": "show_bawarka",
+   "road": "east",
+   "start": 8.95,
+   "from": 293.4,
+   "to": 436.8,
+   "speed": [
+    [
+     0,
+     12.0
+    ],
+    [
+     520,
+     12.0
+    ]
+   ],
+   "side": 0.0,
+   "paint": "#23262d"
+  }
+ ],
+ "cast": [],
+ "lift": {
+  "hero_at": 20,
+  "far": [
+   "s_-4_-2",
+   "s_-4_-1",
+   "s_-4_0",
+   "s_-4_1",
+   "s_-3_-2",
+   "s_-3_-1",
+   "s_-3_0",
+   "s_-3_1",
+   "s_-2_-2",
+   "s_-2_-1",
+   "s_-2_0",
+   "s_-2_1",
+   "s_-1_-2",
+   "s_-1_-1",
+   "s_-1_0",
+   "s_-1_1",
+   "s_-6_-1",
+   "s_-6_0",
+   "s_-5_-1",
+   "s_-5_0",
+   "s_-5_1"
+  ],
+  "camera": [
+   816.8,
+   -945.7
+  ]
+ }
+}

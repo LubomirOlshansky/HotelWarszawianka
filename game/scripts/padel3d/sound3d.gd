@@ -11,6 +11,7 @@ extends Node
 
 const Metrics := preload("res://scripts/padel3d/metrics.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const PixelSounds := preload("res://scripts/padel_px/sounds.gd")
 const BUS := &"Padel3D"
 const VOICES := 14
 ## How much quieter the far ear is on each side bus, dB, and how much one degree off the middle of the
@@ -208,6 +209,13 @@ func hit(kind: StringName, at: Vector3, speed: float) -> void:
 		_at("hit_soft", at, lerpf(-5.5, -0.5, hard), lerpf(0.94, 1.12, hard))
 	else:
 		_at("hit_flat", at, lerpf(-4.5, 1.0, hard) + (2.5 if kind == &"serve" else 0.0), lerpf(0.97, 1.08, hard))
+
+
+## The boar's grunt (guest3d.gd), made at the first one.
+func snort(at: Vector3, pitch := 1.0) -> void:
+	if not _streams.has("snort"):
+		_streams["snort"] = [PixelSounds.snort(_rng)]
+	_at("snort", at, -1.0, pitch)
 
 
 ## The ball meets the court: floor, glass, fence or net, at `speed` m/s into it.

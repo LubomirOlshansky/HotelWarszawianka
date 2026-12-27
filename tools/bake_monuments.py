@@ -43,9 +43,11 @@ OSM = os.path.join(ROOT, "docs", "inventory", "osm_candidates.json")
 LAT0, LON0 = 52.2340, 21.0240  # the map's origin (bake_osm.ORIGIN)
 M_LAT = 110574.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
-KINDS = ["statue", "bust", "allegory", "stone", "stele", "obelisk", "cross", "sculpture", "bench", "plaque"]
+KINDS = ["statue", "bust", "allegory", "stone", "stele", "obelisk", "cross", "sculpture", "bench", "plaque", "stone_tree"]
 RADIUS = {"statue": 1.3, "bust": 0.5, "allegory": 0.6, "stone": 0.7, "stele": 0.6, "obelisk": 1.0,
-          "cross": 0.8, "sculpture": 0.9, "bench": 1.0, "plaque": 0.0}
+          "cross": 0.8, "sculpture": 0.9, "bench": 1.0, "plaque": 0.0, "stone_tree": 1.3}
+# Real shapes no tag tells: (kind by the tags, name) -> the piece that stands there.
+REAL = {("statue", "Janusz Korczak"): "stone_tree"}
 MAX_ITEMS = 1200
 SNAP = 8.0          # a free-standing piece moves at most this far off a road or a building
 WALL = 12.0         # a plaque looks for a wall this close
@@ -64,6 +66,7 @@ SKIP = [
     ("Syrena", 551.0, -692.0, 60.0),                  # the riverside Mermaid (site syrenka_powisle)
     ("Syrenka Warszawska", -806.5, -1745.5, 10.0),    # the Old Town Mermaid (site syrenka)
     ("Adam Mickiewicz", -626.6, -1073.6, 15.0),
+    ("Ks. Ignacy Jan Skorupka", 414.4, -2006.3, 10.0),   # before St Florian's (florian_square.gd)
     ("Bolesław Prus", -519.7, -860.3, 15.0),
     ("Stefan Wyszyński", -503.0, -792.6, 15.0),
     ("Józef Poniatowski", -582.0, -973.0, 30.0),      # before the Presidential Palace (site prezydencki)
@@ -156,6 +159,8 @@ def kind_of(t):
 
 def colour_of(kind, t):
     mat = t.get("material", "")
+    if kind == "stone_tree":
+        return STONE
     if kind in ("stone", "stele", "obelisk"):
         return GRANITE if mat in ("", "granite", "stone") else STONE
     if kind == "allegory":
@@ -325,6 +330,7 @@ class Baker:
                 continue
             if kind == "statue" and "memorial" not in t and self.saski and P.point_in_poly(x, z, self.saski):
                 kind = "allegory"
+            kind = REAL.get((kind, name), kind)
             spot = self.snap(kind, x, z)
             if spot is None:
                 dropped[kind] = dropped.get(kind, 0) + 1

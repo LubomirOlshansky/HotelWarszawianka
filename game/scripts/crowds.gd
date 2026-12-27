@@ -56,6 +56,7 @@ extends Node3D
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const NorblinLife := preload("res://scripts/norblin_life.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
@@ -94,7 +95,10 @@ const FOOT_REACH := 40.0
 const STEPS_MAX := 180
 ## Punkt widokowy's seat flights and the Patton quay steps (2026-12-11, F: people sitting on the stairs)
 ## share the band's sitters.
-const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low"]
+const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low",
+		"bs_w_rows", "bs_m_rows", "bs_s_rows", "stone_a_garden", "stone_a_garden_e", "stone_b_garden", "stone_b_garden_e",
+		"bk_low_w", "bk_low", "bk_low_e", "bk_rows", "bk_rows_e",
+		"solec_rows_0", "solec_rows_1", "solec_rows_2", "solec_rows_3"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga
 ## half: the bridge is 450 m long, so each half comes up within ACTIVE_R of its own middle). The most each half shows at its peak, on
@@ -331,7 +335,7 @@ const PLAN_C_ID := "plan_c"
 ## yard), most people, radius to look for footways (m)]. A spot that finds no footway puts its
 ## people in a loose spiral round the point.
 const CHILL := {
-	"chill_norblin": [Vector2(-2236.0, 204.0), 30, 34.0],  # the court's mouth on the glass street (photo report)
+	"chill_norblin": [Vector2(-2214.9, 211.2), 14, 9.0],  # the machine square, open ground (norblin_life.gd's gardens hold the rest)
 	"chill_browary": [Vector2(-2503.0, -100.0), 36, 36.0],
 	"chill_koszyki": [Vector2(-884.0, 1266.0), 30, 30.0],
 	"chill_elektrownia": [Vector2(241.0, -704.0), 34, 32.0],  # 2026-11-13: the setts plaza by Dobra (the model's rebuild)
@@ -402,7 +406,7 @@ const NOWY_SWIAT := {
 ## navy, olive and black, no party colours. id -> [spot (the pavement 3 m out of the palace's street
 ## face, game coordinates), most people, radius]. The same machinery as NOWOGRODZKA.
 const NOWY_SWIAT_NIGHT := {
-	"pub_nowy_pijalnia": [Vector2(-274.5, 190.0), 12, 9.0],
+	"pub_nowy_pijalnia": [Vector2(-274.6, 186.5), 12, 9.0],
 	"pub_nowy_gate": [Vector2(-266.0, 122.0), 8, 10.0],
 	"pub_nowy_north": [Vector2(-279.0, 160.0), 6, 8.0],
 }
@@ -541,7 +545,7 @@ const COATS := ["#1f1f22", "#1c2230", "#2b2c2f", "#3a3b3f", "#c9a23a", "#e8e4d8"
 const ZAKWAS_TAG := "zag_rozen"
 const ZAKWAS_ID := "trend_zakwas"
 const ZAKWAS_MAX := 18
-## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; powisle3.gd
+## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; leszczynska.gd
 ## `_wk_a_lodziarnia`): a trend-style queue along the block's front from its hatch (shared.gd
 ## WK_LODY_GATE), under the awning (WK_LODY_OUT_M out from the wall). Open 11:00-22:00; a summer evening
 ## is its busiest (WK_LODY_MAX at 17-21), a winter one 2 and nobody in the rain.
@@ -739,6 +743,9 @@ var _props_buf := PackedFloat32Array()
 var props_shown := 0
 ## The footways near the crowds: {pts: PackedVector2Array, dk: int, w: float, k: String}.
 var _foot: Array[Dictionary] = []
+## The same by place: a cell of FOOT_CELL m -> the indices of the footways whose box touches it.
+var _foot_cells := {}
+const FOOT_CELL := 64.0
 var _route_task := -1
 var _route_out: Array = []
 var _route_in := {}
@@ -1441,7 +1448,10 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	yards.merge(NOWY_SWIAT)
 	for cid: String in yards:
 		var cs: Array = yards[cid]
-		_add_site({"id": cid, "kind": "chill", "at": cs[0], "max": int(cs[1]), "radius": float(cs[2])})
+		var yard := {"id": cid, "kind": "chill", "at": cs[0], "max": int(cs[1]), "radius": float(cs[2])}
+		if cid == "chill_norblin":
+			yard["talk"] = "norblin"
+		_add_site(yard)
 	for qid: String in PORT_PRASKI:
 		var qs: Array = PORT_PRASKI[qid]
 		_add_site({"id": qid, "kind": "chill", "at": qs[0], "max": int(qs[1]), "radius": float(qs[2]), "talk": "port_praski"})
@@ -1493,6 +1503,10 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		var total := (bp["seats"] as Array).size() + (bp["standing"] as Array).size() + (bp["staff"] as Array).size()
 		_add_site({"id": bid, "kind": "bar", "at": bp["centre"], "max": mini(total, int(BAR_MAX[bid])), "plan": bp,
 				"barge": bid in BAR_BARGES})
+	# Fabryka Norblina's gardens (F, 2026-12-22): norblin_lane.gd's tables, the same plan.
+	var works := NorblinLife.plans(ground)
+	for nid: String in works:
+		_add_site({"id": nid, "kind": "bar", "at": works[nid]["centre"], "max": int(works[nid]["max"]), "plan": works[nid], "barge": false})
 	for uid: String in CAMPUS:
 		var us: Array = CAMPUS[uid]
 		_add_site({"id": uid, "kind": "chill", "campus": true, "at": us[0], "max": int(us[1]), "radius": float(us[2]),
@@ -1934,13 +1948,41 @@ func _scan_paths(data: Dictionary, from: Array, ends: Array) -> void:
 		for i in n:
 			pts.append(Vector2(float(flat[i * 2]), float(flat[i * 2 + 1])))
 		_foot.append({"pts": pts, "dk": int(p.get("dk", -1)), "w": float(p.get("w", 2.0)), "k": k})
+		var box := MapBuilderData._poly_box(pts)
+		for x in range(floori(box.position.x / FOOT_CELL), floori(box.end.x / FOOT_CELL) + 1):
+			for z in range(floori(box.position.y / FOOT_CELL), floori(box.end.y / FOOT_CELL) + 1):
+				var c := Vector2i(x, z)
+				if not _foot_cells.has(c):
+					_foot_cells[c] = []
+				(_foot_cells[c] as Array).append(_foot.size() - 1)
+
+
+## The footways with a part maybe within `reach` of `p` (every one that has one), in `_foot`'s order.
+func _foot_near(p: Vector2, reach: float) -> Array:
+	var found := {}
+	for x in range(floori((p.x - reach) / FOOT_CELL), floori((p.x + reach) / FOOT_CELL) + 1):
+		for z in range(floori((p.y - reach) / FOOT_CELL), floori((p.y + reach) / FOOT_CELL) + 1):
+			for i: int in _foot_cells.get(Vector2i(x, z), []):
+				found[i] = true
+	var out := found.keys()
+	out.sort()
+	return out
+
+
+## Somebody of a site (a queue, a café, a stop) stands within `reach` m of `at`, drawn now or not.
+func standing_near(at: Vector3, reach: float) -> bool:
+	for s in sites:
+		for f: Array in s["inst"]:
+			if (f[0] as Vector3).distance_squared_to(at) < reach * reach:
+				return true
+	return false
 
 
 ## The footway point nearest `p` within `reach`: [path index, segment, the point], or [].
 func nearest_foot(p: Vector2, reach: float) -> Array:
 	var best: Array = []
 	var best_d := reach
-	for i in _foot.size():
+	for i: int in _foot_near(p, reach):
 		var f: Dictionary = _foot[i]
 		if f["k"] != "foot" or int(f["dk"]) >= 0:
 			continue
@@ -2082,9 +2124,13 @@ func _place_steps(s: Dictionary) -> void:
 	var guitar := centre
 	var guitar_y := NAN
 	var first := true
+	# The bands share a pool of people, but the bridge gardens are over a kilometre
+	# from the guitarist. Each band needs to wake the pool within sight of its own seats.
+	var centres: Array[Vector2] = []
 	for key: String in STEPS_KEYS:
 		var spec := MapBuilderData.sunk_spec(key)
 		var plan := Landmarks.schodki_plan(spec)
+		centres.append(plan["centre"])
 		var stair: Dictionary = _sunk_live(key)
 		var n := int(plan["n"])
 		var by_group := {}
@@ -2100,8 +2146,13 @@ func _place_steps(s: Dictionary) -> void:
 			if not by_group.has(gid):
 				by_group[gid] = []
 			(by_group[gid] as Array).append(slot)
+		# Reserve one early group per small garden. In the full seeded shuffle the
+		# eastern terrace otherwise gets no sitters even at the summer cap of 180.
+		var garden := key in ["stone_a_garden", "stone_b_garden"]
 		for gid: int in by_group:
-			groups.append([rng.randf(), by_group[gid]])
+			var order := rng.randf()
+			groups.append([order * 0.01 if garden else order, by_group[gid]])
+			garden = false
 		for st: Array in plan["standing"]:
 			var slot := {"p": st[0], "pose": STAND, "yaw": float(st[1]), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
 			if not stair.is_empty():
@@ -2143,6 +2194,7 @@ func _place_steps(s: Dictionary) -> void:
 	s["face"] = face
 	s["guitar"] = guitar
 	s["guitar_y"] = guitar_y
+	s["step_centres"] = centres
 	s["at"] = centre
 	s["door"] = centre + face * 8.0
 
@@ -2223,7 +2275,10 @@ func _place_square(s: Dictionary) -> void:
 	# First scene item 6: the street's standers at the kiosk and on the paving don't sit.
 	var chill := str(s["kind"]) == "chill" and bool(s.get("sit", true))
 	var muted := bool(s.get("muted", false))
-	for f in _foot:
+	# Only the footways in reach: every group walked the whole city's in 2.5 m steps, 2.4 s of the
+	# launch (2026-12-22).
+	for i: int in _foot_near(at, radius):
+		var f := _foot[i]
 		if f["k"] != "foot":
 			continue
 		var pts: PackedVector2Array = f["pts"]
@@ -2652,11 +2707,6 @@ static func _ring_len(ring: Array) -> float:
 	return l
 
 
-## F's asks: whether the band is shown now (for check_crowds and the log).
-func ring_on() -> bool:
-	return _ring != null and _ring.visible
-
-
 # --- drawing -------------------------------------------------------------------------------
 
 func _build_drawing() -> void:
@@ -3008,6 +3058,7 @@ func tick(step: float) -> void:
 	var steps_lvl := 0.0
 	var plan_lvl := 0.0
 	var any_held := not _held_sites.is_empty()
+	var xmas: bool = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
 	for s in sites:
 		var kind := str(s["kind"])
 		var want := 0
@@ -3028,9 +3079,9 @@ func tick(step: float) -> void:
 			"kladka":
 				want = roundi(int(s["max"]) * k * steps_level(hour, month, rain, sunset))
 			"jarmark":
-				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
+				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if xmas else 0
 			"wiecha":
-				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if xmas else 0
 			"fontann":
 				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
@@ -3122,6 +3173,11 @@ func tick(step: float) -> void:
 				s["guitar_on"] = g
 				s["dirty"] = true
 		var near := eye2.distance_to(s["at"]) <= ACTIVE_R
+		if kind == "steps" and not near:
+			for centre: Vector2 in s.get("step_centres", []):
+				if eye2.distance_to(centre) <= ACTIVE_R:
+					near = true
+					break
 		if near != bool(s["active"]):
 			s["active"] = near
 			s["dirty"] = true
@@ -3332,6 +3388,25 @@ func _office_talk(s: Dictionary, step: float, hour: float, rain: bool) -> void:
 	s["chat_t"] = _rng.randf_range(OFFICE_GAP.x, OFFICE_GAP.y)
 	office_lines += 1
 	_say(_anchor(s, _rng.randi() % maxi(int(s["n"]), 1)), "", "office", office_tag(hour, rain), BUBBLE)
+
+
+## Where the standing person nearest to `p` within `reach` m speaks from, on screen and on its level (the
+## crowds on roofs and decks are over it); an empty Callable when there is none (roof_tricks.gd's sofa).
+func standing_by(p: Vector3, reach: float) -> Callable:
+	var best := reach
+	var who := Vector3.INF
+	for s in sites:
+		for f: Array in s["inst"]:
+			var at: Vector3 = f[0]
+			if int(f[2]) == SIT or absf(at.y - p.y) > 3.0:
+				continue
+			var d := Vector2(at.x - p.x, at.z - p.z).length()
+			if d < best:
+				best = d
+				who = at
+	if who == Vector3.INF or (on_screen.is_valid() and not on_screen.call(who, 2.0)):
+		return Callable()
+	return func() -> Vector3: return who + Vector3(0, 2.0, 0)
 
 
 ## A bubble anchor on figure `i` of site `s` (0: the bouncer at a queue).

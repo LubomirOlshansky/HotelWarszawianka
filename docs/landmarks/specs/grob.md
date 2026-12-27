@@ -24,13 +24,20 @@ palace (`palac_saski`) stands there instead.
 
 ## Facade and exposed faces
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Square front | Plac Piłsudskiego | 90 | refs/grob/5.jpg, refs/grob/4.jpg | yes | Three arches on four sandstone piers, white attic, a balustrade between the stubs of four columns. |
+| Garden front | Saxon Garden | 270 | refs/grob/2.jpg | yes | The same three arches and four column stubs, guards' posts to each side. |
+| Ends | north and south | 0 | refs/grob/3.jpg | no | One open arch, the stubs at both corners. |
+
 The piers are pale sandstone with darker plinths; the arches open on both rows; the attic is plain
 with a lighter cornice. The planters' frames are the arcade's dark granite (`GROB_GRANITE`), their
 tops a dark clipped green (`GROB_SHRUB` #3f5a34), lighter on top.
 
 ## Roof
 
-The attic's flat top over the middle; the planters are open beds.
+White attic and balustrade (`GROB_PLASTER` #eceae2) round a sunk blue-green sheet roof (`GROB_COPPER` #6d9a9c), with
+the stub of a column over each of the eight piers (photos 2 and 5, 3D view 2026-12-26); the planters are open beds.
 
 ## Colour and material
 
@@ -52,6 +59,7 @@ Profile: public_dark
 
 | Element | Where | Colour | Hours | Kit call |
 | --- | --- | --- | --- | --- |
+| flood | the whole arcade, inside and out | warm white | all night | `kit_flood(FLOOD_WARM)` |
 | flood | the eternal flame's bowl before the slab | warm orange | all night | `M_LAMP` pyramid |
 
 By day and in rain: the planters stay unlit; their frames read as dark stone, the shrubs as a dark
@@ -59,7 +67,7 @@ mass beside the pale arcade.
 
 ## Detail level and budget
 
-L2. Budget 340 triangles (`check_mesh_quality.gd` BUDGET `grob`): built 322, of which the two
+L2. Budget 340 triangles (`check_mesh_quality.gd` BUDGET `grob`): built 334, of which the two
 planters take 40.
 
 ## Parts table

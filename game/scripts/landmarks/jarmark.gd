@@ -50,41 +50,9 @@ const JM_WIRE := Color("#2b2c2f")
 const JM_RAINBOW := [Color("#e8333a"), Color("#f08a24"), Color("#f2d230"), Color("#4cc35a"), Color("#2fa8e0"),
 		Color("#3a5be0"), Color("#9a4ad8")]
 
-## Every other object of the official map at its georeferenced spot (u, v): the box's bottom through
-## the homography, a ride's radius back. Placeholder anchors for the kit's new models
-## (landmarks/jarmark_kit.gd wires them: the kurant, the tree carousel, the castle stage, the food
-## zone, the fun house, the bars, the photo booths...) and the source for the constants below.
-const JM_PLAN := {
-	"wejscie-01": Vector2(176.8, -8.4), "wejscie-02": Vector2(226.2, -5.6), "wejscie-03": Vector2(271.0, -9.4),
-	"wejscie-04": Vector2(161.4, 16.3), "wejscie-05": Vector2(161.1, 38.8), "wejscie-06": Vector2(91.6, 23.9),
-	"wejscie-07": Vector2(270.2, 29.4), "wejscie-08": Vector2(267.6, 73.0), "wejscie-09": Vector2(136.2, 95.7),
-	"wejscie-10": Vector2(86.4, 133.6), "metro-1": Vector2(226.5, 20.3), "metro-3": Vector2(142.4, -24.3),
-	"metro-2": Vector2(227.5, -21.4), "p2-l": Vector2(170.5, 86.7), "kontenery-na-odpady": Vector2(239.4, 88.8),
-	"wino-1": Vector2(177.6, 87.3), "strefa-gastronomiczna": Vector2(193.0, 89.2), "bar-1": Vector2(158.9, 67.8),
-	"p1-k": Vector2(205.6, 87.9), "kiosk-k1": Vector2(214.4, 86.3), "wino-4": Vector2(141.4, 44.6),
-	"wino-5": Vector2(151.3, 44.2), "bar-2": Vector2(225.2, 64.3), "wino-3": Vector2(216.1, 51.6),
-	"wino-2": Vector2(264.5, 64.4), "bar-4": Vector2(186.1, 23.2), "kiosk-k2": Vector2(265.1, 53.1),
-	"wino-6": Vector2(216.7, 21.5), "bar-3": Vector2(265.3, 41.3), "plac-zabaw": Vector2(48.6, 129.5),
-	"trybuna": Vector2(79.9, 100.8), "karuzela-wenecka": Vector2(134.8, 124.4),
-	"namiot-piernikowy": Vector2(120.0, 84.2), "fotel-mikolaja-zet": Vector2(135.5, 83.9),
-	"koszykowka-2": Vector2(152.4, 87.7), "koszykowka-1": Vector2(160.9, 87.2),
-	"labirynt-swiateczny": Vector2(118.1, 63.9), "karuzela-widokowa": Vector2(137.7, 63.2),
-	"sciana-murali": Vector2(130.3, 46.1), "karuzela-filizanki": Vector2(101.3, 25.8),
-	"carnival-2": Vector2(226.2, 72.2), "carnival-1": Vector2(231.9, 71.9), "budka-telefoniczna": Vector2(250.0, 70.9),
-	"carnival-3": Vector2(199.2, 32.4), "automaty-pluszaki": Vector2(216.4, 30.2),
-	"karuzela-choinka": Vector2(198.6, 9.8), "carnival-4": Vector2(210.5, -5.7), "kurant": Vector2(243.4, 7.2),
-	"fotobudka-1": Vector2(60.0, 135.2), "fotobudka-2": Vector2(129.8, 99.8), "bankomat-1": Vector2(129.4, 98.3),
-	"fotobudka-3": Vector2(146.2, 73.6), "fotobudka-6": Vector2(118.9, 44.9), "medycyna": Vector2(229.6, 44.8),
-	"dla-pracownikow-2": Vector2(234.9, 44.1), "ochrona": Vector2(232.0, 41.5),
-	"serwis-sprzatajacy": Vector2(235.5, 40.8), "punkt-m": Vector2(164.9, 8.6), "wc-damskie-2": Vector2(239.3, 40.8),
-	"wc-damskie-1": Vector2(241.8, 40.5), "wc-meskie-2": Vector2(245.2, 40.6), "wc-meskie-1": Vector2(247.9, 40.3),
-	"dla-pracownikow": Vector2(250.6, 40.2), "tech-supp": Vector2(166.0, -0.4), "biuro": Vector2(175.8, -0.0),
-	"fotobudka-5": Vector2(264.1, 36.7), "bankomat-2": Vector2(264.1, 34.5), "fotobudka-4": Vector2(223.6, 12.2),
-	"bankomat-3": Vector2(223.5, 5.7), "domek-mikolaja": Vector2(246.6, 70.8),
-}
 
 ## Every placed object of the market by name (gen_anchors.py, 2026-11-21): [kit builder, u, v, quarter, arg].
-## The official map's labelled objects (JM_PLAN), its unlabelled decorations read by eye (+-2 m) and the
+## The official map's labelled objects, its unlabelled decorations read by eye (+-2 m) and the
 ## photo details F asked for. An empty builder is a reference point or a thing jarmark.gd builds itself;
 ## "led_figure_hung" is led_figure 5 m up. `_jm_kit_objects` builds each one whose builder the kit has.
 const JM_ANCHORS := {
@@ -248,7 +216,6 @@ const JM_ANCHORS := {
 	"led-angel-9-3a": ["led_figure", 83.5, 31.3, 2, 1],
 	"led-angel-9-3b": ["led_figure", 83.5, 35.1, 0, 1],
 }
-const JM_HEXBAR := JM_KURANT
 ## The south gate's sign and GRZANIEC booth (F's drone img4); the LED hat stands 16 m towards the
 ## street from it. Strings and figures keep clear of both.
 const JM_SOUTH_GATE := Vector2(258.5, 66.0)
@@ -259,6 +226,8 @@ const JM_LINES := [[158.0, 0.0, 60.0], [259.0, -3.0, 80.0], [90.5, 46.0, 95.0]]
 ## Kept clear of parked cars besides JM_PAVED: the Plac Centralny part, [u0, u1, v0, v1] (its chalets, rides
 ## and kit objects span u 14-147, v -24-135; v from -9.5 so Marszałkowska's own parking lane stays).
 const JM_PARK_FREE := [[10.0, 147.0, -9.5, 140.0]]
+## Two ticket booths of the car park, mapped as buildings (u, v): the market covers their ground.
+const JM_OLD_BOOTHS := [Vector2(207.1, 26.1), Vector2(256.6, 24.5)]
 ## The car park's old bay lines that still show in the aisles (v).
 const JM_BAYS := [17.0, 40.0, 60.0]
 ## The tower carousel's carrier at its top (metres over the ground); jarmark_rides.gd runs it down to the base.
@@ -314,6 +283,10 @@ func _find_jarmark() -> void:
 		zones.append(_rect(h[0], h[1], big, big))
 	for c: Vector2 in [JM_TREE, JM_CAROUSEL, JM_TOWER, JM_TEACUPS, JM_SANTA, JM_KURANT, JM_STAGE, JM_FOODZONE, JM_ENTRY_TREE]:
 		zones.append(_rect(c.x, c.y, 4.0, 4.0))
+	# The old car park's booths, still mapped as buildings: plain tan boxes in the middle of the aisles
+	# (F, 2026-12-26). The market stands there now, so they go.
+	for c: Vector2 in JM_OLD_BOOTHS:
+		zones.append(_rect(c.x, c.y, 2.4, 2.4))
 	_add_site("jarmark", zones)
 	# The cars that park on Plac Defilad the rest of the year, and the trees in the rides' way.
 	for p: Array in JM_PAVED:
@@ -520,7 +493,7 @@ func _jm_kit_objects() -> void:
 				elif an == "g":
 					args.append(g)
 				elif not put_arg and int(d["type"]) == TYPE_VECTOR2 and bld == "cabin":
-					args.append(Vector2(1.5, 1.2))
+					args.append(Vector2(1.15, 1.2))
 				elif not put_arg and int(d["type"]) == TYPE_INT:
 					args.append(e[4])
 					put_arg = true
@@ -1161,6 +1134,19 @@ func _jm_stage(at: Vector2) -> void:
 	for su: float in [-hu + 0.15, hu - 0.15]:
 		_lbox(su, 0.0, 0.15, hv, g, g + 4.97, JM_WHITE, M_STONE, JM_WHITE)
 	_lbox(0.0, 0.0, hu + 0.2, hv + 0.2, g + 5.0, g + 5.5, JM_WHITE, M_STONE, Color("#dcdad4"))
+	# A red and white striped tent roof: from above the flat white slab read as a nameless box
+	# (F, 2026-12-26). The name stands on it for the camera too, besides the gold one on the front.
+	_gable(hu + 0.2, -hu - 0.2, 0.0, hv + 0.35, g + 5.5, 1.5, JM_WHITE, JM_WHITE.darkened(0.08), true)
+	var step := (2.0 * hu + 0.4) / 9.0
+	for k in 4:
+		var u0 := -hu - 0.2 + step * (2.0 * float(k) + 1.0)
+		for side: float in [-1.0, 1.0]:
+			var pts: Array[Vector3] = []
+			for q: Vector3 in [Vector3(u0, side, 5.55), Vector3(u0 + step, side, 5.55), Vector3(u0 + step, 0.0, 7.05), Vector3(u0, 0.0, 7.05)]:
+				var at_w := _w(q.x, q.y * (hv + 0.33))
+				pts.append(Vector3(at_w.x, g + q.z, at_w.y))
+			_mode = M_STONE
+			_quad(pts[0], pts[1], pts[2], pts[3], Vector3(_b.x * side, 2.0, _b.y * side).normalized(), JM_RED)
 	_no_roof = true
 	_jm_bar(-hu, -hv - 0.25, g + 4.8, hu, -hv - 0.25, g + 4.8, 0.22, JM_LED, M_LAMP)
 	for su: float in [-hu, hu]:
@@ -1168,6 +1154,9 @@ func _jm_stage(at: Vector2) -> void:
 	_no_roof = false
 	_jm_word("SCENA", 0.0, -hv - 0.2, g + 5.5, 1.1, JM_GOLD, M_LAMP)
 	_collide(_rect(0.0, 0.0, hu + 0.2, hv + 0.2))
+	var world := _o
+	_jm_frame()
+	JmKit.roof_sign(self, world, _a.angle(), g, 7.0, "SCENA", JM_RED.darkened(0.35), 1.1)
 	_jm_frame()
 	_jm_ledtree(at.x - 9.0, at.y - 3.0, 3.8)
 	_jm_ledtree(at.x + 9.0, at.y - 3.0, 3.8)

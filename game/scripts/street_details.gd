@@ -14,8 +14,8 @@ const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 
 const FILE := "res://data/street_details.json"
-## The cell size of one mesh (the map's sector size).
-const CELL := 512.0
+## The cell size of one mesh (places.gd CELL: a quarter of a map sector).
+const CELL := 256.0
 ## Footprint halves (x, z) of the pad under a tall prop, and of the car's box for the solid ones.
 const PAD := {"kiosk": Vector2(1.6, 1.2), "stall": Vector2(1.4, 1.0), "cafe": Vector2(1.4, 1.4),
 		"cart": Vector2(1.0, 0.7), "column": Vector2(0.7, 0.7), "heater": Vector2(0.4, 0.4)}
@@ -50,15 +50,15 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 		"stall":
 			Props.add_flower_stall(st, xf)
 		"cafe":
-			Props.add_cafe_set(st, xf, Color(colour))
+			Props.add_cafe_set(st, xf, Color.from_string(colour, Color("#eee7d5")), -1.0, Color("#8a5a34"), colour != "open")
 		"planter":
-			Props.add_planter(st, xf, Color(colour))
+			Props.add_planter(st, xf, Color.from_string(colour, Color("#586949")), colour == "long")
 		"column":
 			Props.add_ad_column(st, xf, Color(colour))
 		"bollards":
 			Props.add_bollards(st, xf)
 		"ball_bollard":
-			Props.add_ball_top_bollard(st, xf)
+			Props.add_ball_top_bollard(st, xf, colour)
 		"cart":
 			Props.add_ice_cream_cart(st, xf, Color(colour))
 		"post":

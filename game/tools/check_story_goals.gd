@@ -37,7 +37,12 @@ const KNOWN := {
 	"dekalog tour / Krakowskie Przedmieście 27": "31 m from the nearest connected lane (Kozia)",
 }
 
+## The new player's first delivery ends here (jobs.gd FIRST_DOOR_NAME), and the road from it to Kemal's stop is at most this (m).
+const PAWILON := Vector2(-1203.0, -93.0)
+const SHOP_ROAD_M := 1450.0
+
 var _goals: Array[Dictionary] = []
+var _broken := 0
 
 
 func _initialize() -> void:
@@ -60,7 +65,7 @@ func _run() -> void:
 	_vipkac(spawn)
 	# Kuba's padel at Klub DESKA (trend_job.gd): the gate by Zaruskiego 8, across two roads from the lanes.
 	_goal("Padel / Klub DESKA gate", TrendJob.DESKI_GATE, spawn, TrendJob.DESKI_GATE, 0.0, true)
-	var failures := 0
+	var failures := _broken
 	var known := 0
 	for g: Dictionary in _goals:
 		var label: String = g["name"]
@@ -178,12 +183,64 @@ func _tajny(graph: LaneGraph, map: Node3D, data: Dictionary, origin: Array, spaw
 	_goal("Tajny klient leg 1 / Kemal's kerb", shop_at, spawn)
 	_goal("Tajny klient leg 2 / the Palm's kerb", palm_at, shop_at if shop_at.is_finite() else spawn, Tajny.PALM, Tajny.PALM_AREA_R)
 	# The race back's finish circle: across both carriageways of Aleje Jerozolimskie (`race_finish`).
+	if shop.has("ring"):
+		_both_sides(graph, shop, palm_at)
 	var race_at := Tajny.race_finish(graph, shop_at, int(shop["edge"]), float(shop["s"])) if shop.has("ring") else Vector2.INF
 	_goal("Tajny klient leg 3 / race back to Kemal's", race_at, palm_at if palm_at.is_finite() else spawn)
 	tajny.free()
 	crowds.free()
 	jobs.free()
 	car.free()
+
+
+## Kemal's stop from both sides of Aleje Jerozolimskie (24 Dec: his door is on the far side for a new
+## player, and going round to it cost 600 m on the first drive): from the Pawilon the stop is the
+## near carriageway and well under the old 1.9 km; a car level with the shop in any lane of either
+## carriageway has arrived, and one 40 m before it has not; the
+## car the counter leaves at his kerb faces the shorter way to the Palm.
+func _both_sides(graph: LaneGraph, shop: Dictionary, palm_at: Vector2) -> void:
+	var ring := _xz(shop["ring"])
+	var e := int(shop["edge"])
+	var s := float(shop["s"])
+	var across := Tajny.far_side(graph, ring, e, s)
+	if across.is_empty():
+		_rule(false, "Kemal's street has no other carriageway any more")
+		return
+	var lanes: Array = [[e, s], across]
+	var stops := Tajny.shop_stops(graph, ring, e, s, PAWILON, Vector2.ZERO)
+	var from_home := stops[0]
+	var home := graph.snap(PAWILON, START_SNAP, Vector2.ZERO, true)
+	var metres := Tajny.road_to(graph, home, across[0], across[1])
+	_goal("Tajny klient leg 1 / Kemal's from across the street", from_home, PAWILON)
+	_rule(from_home.distance_to(graph.point_at(across[0], across[1], 0.0)) < from_home.distance_to(ring) and metres < SHOP_ROAD_M,
+			"from the Pawilon the stop is across the street and %.0f m away (limit %.0f; his own kerb %.0f)" % [
+			metres, SHOP_ROAD_M, Tajny.road_to(graph, home, e, s)])
+	var own := Tajny.shop_stops(graph, ring, e, s, graph.point_at(e, s - 30.0, 0.0), graph.direction(e, s))[0]
+	_rule(own == ring, "a car already on Kemal's side is sent to his kerb")
+	for side: Array in lanes:
+		for lane in graph.e_lanes[side[0]]:
+			var gap := func(back: float) -> float:
+				var p := graph.point_at(side[0], side[1] - back, graph.lane_offset(side[0], lane))
+				return minf(p.distance_to(stops[0]), p.distance_to(stops[1]))
+			_rule(gap.call(0.0) <= Tajny.SHOP_R and gap.call(40.0) > Tajny.SHOP_R, "edge %d lane %d: level with the shop %.1f m from a stop, 40 m before %.1f m (circle %.0f)" % [
+					side[0], lane, gap.call(0.0), gap.call(40.0), Tajny.SHOP_R])
+	var pose := Tajny.kerb_pose(graph, e, s)
+	var nose := -pose.basis.z
+	var palm := graph.snap(palm_at, LANE_M, Vector2.ZERO, true)
+	if palm.is_empty():
+		return
+	var start := graph.snap(_xz(pose.origin), 3.0, Vector2(nose.x, nose.z), true)
+	_rule(not start.is_empty() and int(start[0]) == e, "the car after the counter stands in a lane of Kemal's side, facing its way")
+	if not start.is_empty():
+		var kerb_m := Tajny.road_to(graph, start, palm[0], palm[2])
+		var far_m := Tajny.road_to(graph, [across[0], 0, across[1]], palm[0], palm[2])
+		_rule(kerb_m < far_m, "to the Palm %.0f m from Kemal's kerb, %.0f m from across" % [kerb_m, far_m])
+
+
+func _rule(ok: bool, what: String) -> void:
+	print("%s | %s" % ["ok" if ok else "FAIL", what])
+	if not ok:
+		_broken += 1
 
 
 ## The kino and dekalog tours' pickups and stops (data/kino_tour.json, dekalog_tour.json), from the spawn.

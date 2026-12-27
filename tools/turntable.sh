@@ -6,7 +6,7 @@
 #
 # KEY is a landmark site key (game/scripts/landmarks.gd; `rotunda`, `palace`, `dom_partii`).
 # A kept skin (SKINS in landmarks/fronts.gd, LoD2's mass recoloured) shows its LoD2 building(s)
-# alone in the skin (`pko_marszalkowska`).
+# alone in the skin (`departament`).
 # KIND is a street furniture catalogue ID, such as lamp.led.single.
 # game/tools/site_cams.gd builds the site alone (milliseconds) and works out the cameras from its
 # bounding box: 8 yaws at pitch -25 (lo_000 ... lo_315), 8 at pitch -50 (hi_*) and `top`. Then one

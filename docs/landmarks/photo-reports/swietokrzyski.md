@@ -2,6 +2,11 @@
 Files: refs/swietokrzyski/ (4 photos: 1 the pylon from the bank, 2 the pylon from the water, 3 along the deck to the pylon, 4 wide side view; ortho.jpg 340 m square).
 Ortho frame (north up): **x = 545.0 + px*0.1107, z = -1052.0 + py*0.1107** (3072 px file). Gathered 2026-11-06 on F's Mac; licences in SOURCES.md; positions ±5 m (the pylon leans in the ortho). Model: `_build_swieto` (landmarks.gd, SWIETO_*). No spec file.
 
+## Corrected 2026-12-22
+The legs stand **across** the road, one outside each railing, not along the deck (the 3D view, photo 3
+and 14 photos on the deck). Built to `docs/landmarks/specs/swieto.md`; the lines below on the pylon and
+"Gaps against the model" 1, 2 and 4 are out of date.
+
 ## What the photos show
 - **The pylon is an A-frame in the long direction, not one leaning shaft.** Photo 4 (side view from the river): two slim concrete legs rise from below the deck, spread
   about **26 m apart at deck level, taper and join at the top**, about **80 m above the deck**; above the join a short mast with the aviation light. The legs continue **below

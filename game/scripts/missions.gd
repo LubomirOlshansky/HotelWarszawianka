@@ -58,6 +58,8 @@ const PHASE_OF := {State.IDLE: Phase.IDLE, State.CLOSED: Phase.IDLE, State.RINGI
 ## docs/DEMO.md 6.2 puts the first rescue at 4:00 in the scripted first ten minutes).
 static var FIRST_CALL: float = Pacer.num("rescue", "first_call")
 static var NEXT_CALL: float = Pacer.num("rescue", "next_call")
+## The dispatcher tries again this long (s) after a friend's better mission took the turn (`better_first`).
+const BETTER_WAIT := 5.0
 
 var state := State.IDLE:
 	set(s):
@@ -310,11 +312,16 @@ func can_request() -> bool:
 		return false
 	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
 		return false
-	# A chase takes every offer card down (activities.gd `chase_started`), so QUESTS puts none up in one.
-	if hud != null and hud.has_method("context_now") and int(hud.context_now()) >= Messages.CHASE:
+	if _chase_on():
 		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
 			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())
+
+
+## A chase takes every offer card down (activities.gd `chase_started`) and holds no kit slot, so
+## neither the dispatch key nor QUESTS may put a rescue card up in one.
+func _chase_on() -> bool:
+	return hud != null and hud.has_method("context_now") and int(hud.context_now()) >= Messages.CHASE
 
 
 ## G12 part 2: the ZADANIA list's rescue row: a call only the helicopter reaches (a roof or a sandbar,
@@ -423,7 +430,7 @@ func primary() -> bool:
 ## the card now, a ringing one too; not while another activity of the kit is on (the director's
 ## `free_now`, as every other activity's call obeys; 2026-11-15: M offered a call during a tour).
 func call_now() -> void:
-	if bool(opening_settled.call()) and not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
+	if bool(opening_settled.call()) and not _held() and not _chase_on() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
 		offer(number + 1)
 
 
@@ -561,6 +568,8 @@ func _idle_tick(dt: float) -> void:
 		if not _call_gate() or (hud.has_method("cards_up") and bool(hud.cards_up())):
 			_call_in = 0.0
 			_waited = _session
+		elif bool(better_first.call()):
+			_call_in = BETTER_WAIT
 		elif not _ring_turn():
 			_call_in = 0.0
 		else:

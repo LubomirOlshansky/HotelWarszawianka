@@ -65,7 +65,7 @@ if [[ $seconds != <1-300> ]]; then
 	exit 2
 fi
 if ! command -v "$GODOT" >/dev/null; then
-	print -u2 -r -- "street sample: Godot 4.7.2 is required (set GODOT=/path/to/godot)"
+	print -u2 -r -- "street sample: Godot 4.8 is required (set GODOT=/path/to/godot)"
 	exit 1
 fi
 if [[ $city == prebuilt && ( ! -f $GAME/map/index.res || ! -f $GAME/map/proxies.scn || ! -d $GAME/map/sectors ) ]]; then
@@ -170,7 +170,7 @@ for path in sys.argv[8:]:
         if snapshot.get("sector_meshes", True) != sector_meshes:
             sys.exit(f"street sample: sector mesh mode differed in {path}")
         if snapshot["prebuilt"] != (city == "prebuilt") or not owners["crash_scenes"]["active"]["scheduler"] or not all(
-                road[kind] for kind in ("ambulance", "wedding", "elka")):
+                road[kind] for kind in ("ambulance", "wedding", "pursuit", "elka")):
             sys.exit(f"street sample: city path or a preset street switch differed in {path}")
         if snapshot["car_physics"] or snapshot["car_collision_layer"] or snapshot["car_collision_mask"]:
             sys.exit(f"street sample: the route rig did not disable car physics and collision in {path}")
@@ -283,4 +283,6 @@ if club_rows:
     count_fast = sum(gap < 120.0 for gap in repeat_gaps)
     print(f"Named club repeats within 120 s  {count_fast}")
 PY
+print
+python3 -I "$ROOT/tools/street_beat.py" "${reports[@]}"
 print -u2 -r -- "street sample: finished in ${SECONDS}s"

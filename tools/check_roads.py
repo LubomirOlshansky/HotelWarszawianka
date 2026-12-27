@@ -21,7 +21,7 @@ and the raw OpenStreetMap export (for C7 only; skipped when it isn't there).
 | C8  lanes      | a lane's height steps > 0.5 m within 4 m, or edges meeting at a node differ by > 0.2 m |
 | C9  thru decks | a building's top is above a deck's slab bottom inside the deck's corridor; or (map review A) a scanned tree's crown reaches into a deck between its slab's bottom and the head room over it |
 | C10 landmarks  | a landmark collider within 0.5 m of a lane corridor (lane offset +- 1.2 m) |
-| C11 under      | (map round 2) a road's, carriageway's, tram's or rail's surface on the ground lies more than 0.1 m under the drawn ground (map_builder `_build_ground`'s mesh) |
+| C11 under      | (map round 2) a road's, carriageway's, tram's or rail's surface on the ground lies more than 0.1 m under the drawn ground (map_builder `_build_ground`'s mesh); in a tunnel, the ground lies in the way: 0.1 to 3 m over its road for more than 8 m |
 
 Each finding prints with map coordinates and a ready `--at=` view. Findings listed in
 tools/check_roads_allow.json (each entry: rule, at, r, reason, source; optional name) are
@@ -66,6 +66,7 @@ SLAB = 1.3 + 0.08         # C9: the slab under every deck (map_builder _build_br
 TREE_HEAD = {"road": 3.5, "rail": 3.5, "tram": 3.5, "path": 2.5}   # C9 (map review A): bake_structures CROWN_HEAD
 LANDMARK_PAD = 0.5        # C10
 UNDER_MAX = 0.10          # C11 (map round 2): a surface this far under the drawn ground is hidden (the rail beds' 0.2 m depth bias holds 0.1 m at the 30 degree view; roads 0.3 m hold 0.15 m)
+TONGUE_TOP, TONGUE_RUN = 3.0, 8.0   # C11 in a tunnel: ground this low over its road, for this long, is no roof and no portal's slope but a bank the cars drive through (Karowa's passages, 2026-12-26)
 LANE_HALF = 1.2
 TRAM_HALF, RAIL_HALF = 1.5, 2.0
 HEIGHT_STEP = 8.0         # lane_graph.gd
@@ -87,12 +88,13 @@ COLOURS = {"C1": (255, 60, 60), "C2": (255, 140, 0), "C3": (255, 230, 0), "C4": 
            "C9": (190, 120, 255), "C10": (255, 170, 170), "C11": (255, 255, 120)}
 
 
-# Most Poniatowskiego's tower shafts and stair turrets (landmarks.gd PT_SHAFT, PT_SHAFT_U,
-# PT_SHAFT_V, PT_TURRET): the shaft's half size, its centre past the seat's land end and out
-# from its deck-side face; the turret's (along, out, radius) in the seat's frame.
+# Most Poniatowskiego's shafts and south stair enclosures (landmarks/river.gd). The stair
+# noses have different centres and radii in the fixed west and east seat frames.
 PT_SHAFT, PT_SHAFT_U, PT_SHAFT_V = 3.5, 0.5, 3.5
-PT_TURRET = (3.5, 9.5, 2.5)
-PT_RAMP_BOX = (-0.6, 6.6, 11.8)   # the north groups' stair (landmarks.gd PT_RAMP_BOX: u0, u1, v1; v0 = hv)
+PT_STAIR_W = (3.10, 8.03, 3.04)
+PT_STAIR_E = (4.75, 8.88, 2.98)
+PT_STAIR_WN = (2.80, 7.85, 2.95)
+PT_STAIR_EN = (4.63, 7.86, 2.98)
 
 def pairs(f):
     return list(zip(f[0::2], f[1::2]))
@@ -564,8 +566,8 @@ class Landmarks:
         # tools/bake_structures.py), as landmarks.gd builds them: the plinth (0.6 m round the
         # shaft) is the collider, the zone is the one the bake wrote.
         # Since the photo build (landmarks.gd `_pt_group`) each group is also its shaft at the
-        # land end (PT_SHAFT*) and, on the south groups, a stair turret (PT_TURRET), on the north
-        # ones the switchback stair (PT_RAMP_BOX), all solid.
+        # land end (PT_SHAFT*) and, on the south groups, a rounded enclosure. The north and south noses use separate
+        # surveyed positions in the fixed seat frames.
         seats = d.get("towers", [])
         if len(seats) == 4:
             self.towers = []
@@ -592,12 +594,16 @@ class Landmarks:
                 su, sv, r = t["hu"] + PT_SHAFT_U, -t["hv"] + PT_SHAFT_V, PT_SHAFT + 0.3
                 self.colliders.append(("poniatowski tower", [at(su + u, sv + v) for u, v in ((-r, -r), (r, -r), (r, r), (-r, r))]))
                 if cz > pz:
-                    tu, tv, tr = PT_TURRET
-                    self.colliders.append(("poniatowski tower", [at(tu + tr * math.cos(k * math.pi / 4), tv + tr * math.sin(k * math.pi / 4)) for k in range(8)]))
+                    tu, tv, tr = PT_STAIR_W if cx < mx else PT_STAIR_E
                 else:
-                    u0, u1, v1 = PT_RAMP_BOX
-                    v0 = t["hv"]
-                    self.colliders.append(("poniatowski tower", [at(u, v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]))
+                    tu, tv, tr = PT_STAIR_WN if cx < mx else PT_STAIR_EN
+                back = t["hv"] + 0.075
+                drum = [at(tu + tr, back)]
+                for k in range(8):
+                    angle = math.pi * k / 7
+                    drum.append(at(tu + math.cos(angle) * tr, tv + math.sin(angle) * tr))
+                drum.append(at(tu - tr, back))
+                self.colliders.append(("poniatowski tower", drum))
                 zone.append(pairs(t["zone"]))
             self.zones.append(("poniatowski", zone, []))
             return
@@ -1293,6 +1299,30 @@ class Check:
                 for o in (-half, 0.0, half):
                     if probe(x + nx * o, z + nz * o, f"road {self.name(r)}", self.name(r)):
                         break
+        # A tunnel's road lies on the tunnel's floor, and the ground over it is its roof. A portal's slope climbs
+        # there within a few metres; ground that stays low over the road was never dug out.
+        for r in m.d.get("tunnels", {}).get("roads", []):
+            half = max(r["w"] * 0.5 - 0.3, 0.0)
+            ps, run = sample(pairs(r["p"]), 1.0), []
+            for k in range(len(ps) + 1):
+                worst = 0.0
+                if k < len(ps):
+                    (x, z), a, b = ps[k], ps[max(k - 1, 0)], ps[min(k + 1, len(ps) - 1)]
+                    ln = math.dist(a, b) or 1.0
+                    nx, nz = -(b[1] - a[1]) / ln, (b[0] - a[0]) / ln
+                    for o in (-half, -half * 0.5, 0.0, half * 0.5, half):
+                        samples += 1
+                        qx, qz = x + nx * o, z + nz * o
+                        d = m.drawn(qx, qz) - m.tunnel_height(r["tn"], qx, qz)
+                        if UNDER_MAX < d < TONGUE_TOP:
+                            worst = max(worst, d)
+                if worst > 0.0:
+                    run.append((worst, x, z))
+                    continue
+                if run and math.dist(run[0][1:], run[-1][1:]) > TONGUE_RUN:
+                    d, x, z = max(run)
+                    self.add("C11", x, z, f"tunnel road {self.name(r)} {d:.2f} m under the drawn ground for {len(run)} m", self.name(r), d)
+                run = []
         for c in m.d.get("carriage", []):
             if c.get("dk") is not None:
                 continue

@@ -43,7 +43,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -238,10 +238,12 @@ func _initialize() -> void:
 	var sc := Settings.new()
 	sc.path = SCRATCH_OLD
 	sc.load_file()
-	# The row's choices are collide_rules.gd's presets, v1 first (the panel's COLLIDE, main.gd's index).
+	# The DEV row appends the session-only trial after the saved choices.
 	var collide_ok := sc.collide == Settings.COLLIDE_PRESETS - 1 and not sc.soft_fences \
-			and CollideRules.PRESETS.size() == Settings.COLLIDE_PRESETS and CollideRules.PRESETS[0] == CollideRules.V1 \
-			and SettingsPanel.COLLIDE.size() == Settings.COLLIDE_PRESETS
+			and CollideRules.PRESETS[0] == CollideRules.V1 \
+			and CollideRules.PRESETS.find(CollideRules.MID2) == Settings.COLLIDE_PRESETS \
+			and SettingsPanel.COLLIDE.size() == CollideRules.PRESETS.size() \
+			and CollideRules.PRESETS[Settings.DEFAULT_COLLIDE] == CollideRules.MID
 	print("collision preset from a hand-edited file: %s (%d, fences %s)" % ["OK" if collide_ok else "WRONG", sc.collide,
 			"breakable" if sc.soft_fences else "hard"])
 	ok = ok and collide_ok
@@ -341,6 +343,45 @@ func _check_tint() -> bool:
 func _check_emergency_lenses() -> bool:
 	var A := preload("res://scripts/access.gd")
 	var was := [A.calm, A.color_safe]
+	const Models := preload("res://scripts/models.gd")
+	var clock := Models.new()
+	var previous_pattern := Models.emergency_pattern
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	var good := Models.PRODUCTION_BEACON == Models.Beacon.LEGACY
+	var phase := 0.49
+	clock.advance_beacon(phase)
+	for mode in [0, 1, 3, 2, 0]:
+		var settings := Settings.new()
+		settings.calm = bool(mode & 1)
+		settings.color_safe = bool(mode & 2)
+		A.apply(settings)
+		clock.refresh_beacon_access()
+		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe)) \
+				and is_equal_approx(clock._beacon_time, phase) \
+				and Models.emergency_lights.is_equal_approx(Models.emergency_sample(phase, Models.Beacon.LEGACY, settings.calm))
+	Models.set_emergency_pattern(previous_pattern)
+	Models.set_emergency_sample(Vector4.ZERO)
+	# The dummy renderer cannot shade a frame. Check that both sources of emission use the
+	# resolved lens and that the exact ivory branch bypasses the normal contrast reduction.
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var fragment := src.get_slice("void fragment()", 1)
+	var ivory := fragment.find("if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75))")
+	var blue := fragment.find("lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));")
+	var street := fragment.find("lens * lamp_light(world_pos.xz)")
+	var exact := RegEx.create_from_string("lens = vec3\\(1\\.0, 0\\.97, 0\\.88\\);\\s*\\} else \\{")
+	var gated := src.contains("global uniform vec2 access_lights") and fragment.contains("access_lights.x > 0.5") \
+			and ivory >= 0 and blue > ivory and street > blue and exact.search(fragment, ivory) != null \
+			and fragment.contains("lens * lit * (1.2 + 2.8 * lights_on)") \
+			and not fragment.contains("tint * lamp_light")
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses: four live settings %s, street-light shader paths %s" % [
+			"OK" if good else "WRONG", "OK" if gated else "WRONG"])
+	return good and gated and _check_live_light_settings(A, was, src)
+
+
+func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
 	var good := true
 	var on := Settings.new()
 	on.calm = true
@@ -352,7 +393,6 @@ func _check_emergency_lenses() -> bool:
 	A.apply(off)
 	var got: Vector2 = A.lights_pushed
 	good = good and got == Vector2(0, 0)
-	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
 	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
 			and src.contains("access_lights.y > 0.5")
 	good = good and gated
@@ -478,8 +518,24 @@ func _restore_defaults() -> bool:
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
 		ok = false
 	ok = _check_night_picker(game) and ok
+	ok = _check_collision_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## The DEV trial changes the live car and leaves the saved chooser index on Medium.
+func _check_collision_picker(game: DefaultsGame) -> bool:
+	var panel: Control = game.hud.settings_panel
+	panel.set_page("dev")
+	panel.show_dev_group(0)
+	var trial := CollideRules.PRESETS.find(CollideRules.MID2)
+	panel._groups["collide"][trial].pressed.emit()
+	var ok: bool = game.car.collide == CollideRules.MID2 and game.settings.collide == Settings.DEFAULT_COLLIDE \
+			and game._collide_preset() == CollideRules.MID
+	panel._groups["collide"][Settings.DEFAULT_COLLIDE].pressed.emit()
+	ok = ok and game.car.collide == CollideRules.MID
+	print("DEV collision picker: %s" % ("Mid2 live, Medium saved and selectable" if ok else "WRONG"))
 	return ok
 
 
@@ -534,6 +590,15 @@ func _check_retap() -> bool:
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
 	tap.call("season", 0)
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	# A test's button past the panel's edge can't be tapped (the boar round-up's, 2026-12-26).
+	panel.set_page("dev")
+	panel.show_dev_group(3)
+	await process_frame
+	await process_frame
+	for b: Control in panel.find_child("dev_tests", true, false).get_children():
+		if b.get_global_rect().end.x > vp.size.x:
+			print("DEV, TESTS: %s ends at %d of %d px" % [b, b.get_global_rect().end.x, vp.size.x])
+			good = false
 	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
@@ -564,6 +629,7 @@ func _check_howto() -> bool:
 				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
 				all += str(line[1]) + " "
 		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+		good = good and not all.to_lower().contains("skip")  # the controls lesson can't be skipped
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
@@ -707,6 +773,15 @@ func _check_confirms() -> bool:
 	panel._previous_button.pressed.emit()
 	if not asked.has("previous_game"):
 		problems.append("the previous game: the second tap did nothing")
+	# Arming one confirm takes the others back: their timer is stale by then and would never do it.
+	for pair: Array in [["_on_new_game_pressed", "_on_previous_pressed", "_new_game_armed"],
+			["_on_previous_pressed", "_on_defaults_pressed", "_previous_armed"],
+			["_on_defaults_pressed", "_on_new_game_pressed", "_defaults_armed"]]:
+		panel._disarm_confirms()
+		panel.call(pair[0])
+		panel.call(pair[1])
+		if panel.get(pair[2]):
+			problems.append("%s stays armed after another confirm was armed" % pair[2])
 	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
 	vp.queue_free()
 	await process_frame

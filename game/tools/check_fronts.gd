@@ -13,11 +13,12 @@ extends SceneTree
 ##     counts, which must all be 0 (there is no ratchet: a house the pipeline writes is new);
 ##   - COVER: the plain map house under each part is hidden (keeps_building false, a LoD2 run's box
 ##     centre replaced) even when the outline is concave and its centre falls outside it (the
-##     z-fight on Jagiellońska 1757, 2026-12-06), and no other map building's centre is taken;
+##     z-fight on Jagiellońska 1757, 2026-12-06), no other map building's centre is taken, and no
+##     wall-thin old part is left standing on the new front;
 ##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
 ##     and hold.
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME]
+##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME] [--selftest]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -27,12 +28,17 @@ const OUT_PLAN := 1.6
 const OVER_TOP := 2.9    ## a plant room (2.6) and its lip over the tallest roof
 const INSIDE := 0.4      ## the probe points stand this far inside a wall
 const STEP := 1.2        ## the probe grid along a wall and up it
+const STRIP_TALL := 10.0   ## a map part taller than this and thinner than STRIP_THICK on a front hides it
+const STRIP_THICK := 1.2
+const STRIP_AROUND := 20.0 ## its outline is at least this long: a small filler between two houses hides nothing
 const CELL := 2.0        ## the triangle grid's cell (plan)
 const RAYS := [Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.866, -0.5)]   ## (out, up) of each ray, unit
 
 var problems: Array[String] = []
 var _pos := PackedVector3Array()
 var _grid := {}   ## Vector2i cell -> triangle indexes
+## The middle of every mapped building, by its number; worked out once, since every house is held against all.
+var _centres: Array[Vector2] = []
 
 
 func _initialize() -> void:
@@ -43,11 +49,14 @@ func _initialize() -> void:
 		return
 	var only := ""
 	var only_set := ""
+	var only_selftest := false   # the broken house alone, without judging the city's
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			only = a.trim_prefix("--site=")
 		elif a.begins_with("--set="):
 			only_set = "sf_" + a.trim_prefix("--set=") + "_"
+		elif a == "--selftest":
+			only_selftest = true
 	var map := Fakes.BuilderMap.new()
 	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
 	map._roof_x0 = float(bounds[0])
@@ -59,15 +68,16 @@ func _initialize() -> void:
 	var houses := 0
 	for s: Dictionary in marks.sites:
 		var key: String = s["key"]
-		if not s.has("street_front"):
+		if only_selftest or not s.has("street_front"):
 			continue
-		if (only != "" and key != only) or (only_set != "" and not key.begins_with(only_set)):
+		var id: String = s.get("sf_id", key)   # a house with a card keeps its landmark key
+		if (only != "" and only not in [key, id]) or (only_set != "" and not id.begins_with(only_set)):
 			continue
 		var rec := MeshProbe.Recorder.new()
 		marks.build(rec, Rect2(), key)
 		houses += 1
-		_judge(marks, key, s, rec, probe.examine(key, rec))
-		_cover(marks, key, s, data["buildings"])
+		_judge(marks, id, s, rec, probe.examine(key, rec))
+		_cover(marks, id, s, data["buildings"])
 	if only == "" and only_set == "":
 		_selftest(marks)
 	map.free()
@@ -89,10 +99,13 @@ func _initialize() -> void:
 func _selftest(marks) -> void:
 	var first: Dictionary = {}
 	for s: Dictionary in marks.sites:
-		if s.has("street_front"):
+		# A house the HOLE probe judges: it leaves out those split into volumes (`cuts`, `rest`, `skin_over`).
+		if s.has("street_front") and not ["cuts", "rest", "skin_over"].any(
+				func(k: String) -> bool: return (s["look"] as Dictionary).has(k)):
 			first = s
 			break
 	if first.is_empty():
+		problems.append("selftest: no street house in one volume to break")
 		return
 	var rec := MeshProbe.Recorder.new()
 	marks.build(rec, Rect2(), first["key"])
@@ -131,12 +144,28 @@ func _selftest(marks) -> void:
 		problems.append("selftest: an open roof on %s was not found (ROOF probe blind)" % first["key"])
 	# 3. A slab 3 m off the front (the photo-front overlay that stood off its wall).
 	_pos = rec.pos.duplicate()
-	var e := (polys[0][1] - polys[0][0]).normalized()
-	var off := Vector2(e.y, -e.x)
-	var mid := (polys[0][0] + polys[0][1]) * 0.5
-	if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
-		off = -off
-	var far := mid + off * 3.0
+	# Off a wall with free space before it: the first wall of an L-shaped house can face its own yard.
+	var far := Vector2.ZERO
+	var free := -1.0
+	for i in polys[0].size():
+		var p := polys[0][i]
+		var q := polys[0][(i + 1) % polys[0].size()]
+		var e := (q - p).normalized()
+		var off := Vector2(e.y, -e.x)
+		var mid := (p + q) * 0.5
+		if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
+			off = -off
+		var gap := INF
+		for poly in polys:
+			if Geometry2D.is_point_in_polygon(mid + off * 3.0, poly):
+				gap = -1.0
+				break
+			for j in poly.size():
+				var near := Geometry2D.get_closest_point_to_segment(mid + off * 3.0, poly[j], poly[(j + 1) % poly.size()])
+				gap = minf(gap, near.distance_to(mid + off * 3.0))
+		if gap > free + 0.01:
+			free = gap
+			far = mid + off * 3.0
 	for v: Vector3 in [Vector3(far.x, 4.0, far.y), Vector3(far.x + 0.5, 4.0, far.y), Vector3(far.x, 5.0, far.y)]:
 		_pos.append(v)
 	if _out(polys, top + OVER_TOP + 3.0).is_empty():
@@ -162,13 +191,24 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	_pos = rec.pos
 	_index()
 	var look: Dictionary = s["look"]
-	var rise := float(look.get("roof_rise", 3.0)) if look.get("roof_shape", "flat") == "mansard" else 0.0
+	var attic: Dictionary = look.get("attic", {})
+	var rise := float(attic.get("rise", look.get("roof_rise", 3.0) if look.get("roof_shape", "flat") == "mansard" else 0.0))
+	# A villa's own hip and a pitched roof (LoD2's ridge over its eave) are roof, not a plant room: OUT counts from their ridge.
+	rise = maxf(rise, float((look.get("villa", {}) as Dictionary).get("roof", {}).get("hip", 0.0)))
+	if look.get("roof_shape", "flat") == "pitched":
+		for part: Dictionary in s["parts"]:
+			if float(part.get("eave", 0.0)) > 2.5:
+				rise = maxf(rise, clampf(float(part.get("ridge", 0.0)) - float(part["eave"]), 0.0, 6.0))
 	var polys: Array[PackedVector2Array] = []
 	var tops: Array[float] = []
+	var stepped_polys: Array[PackedVector2Array] = []
+	var stepped_tops: Array[float] = []
+	var tier_walls: Array = []
+	var tier_count := 0
 	var top := 0.0
 	for part: Dictionary in s["parts"]:
-		# The outline the builder walls (_mf_site: kit_ccw of the outline simplified to 1 m).
-		var poly: PackedVector2Array = marks.kit_ccw(marks._simplify(_pts(part["p"]), 1.0))
+		# Use the builder's outline, including any rounded corner segments.
+		var poly: PackedVector2Array = marks._mf_outline(part, look)
 		polys.append(poly)
 		var eave := _eave(part, look)
 		# `_mf_volumes`: the look's `rest` sets the part's height, its `cuts` stand at their own.
@@ -176,11 +216,31 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 			if Geometry2D.is_point_in_polygon(r[0], poly):
 				eave = float(r[1])
 		tops.append(eave)
-		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) and not look.has("rest") else eave)
+		top = maxf(top, float(part["ridge"]) if eave != float(part["h"]) and not look.has("rest") and not attic.has("rise") else eave)
 		for c: Array in look.get("cuts", []):
 			top = maxf(top, float(c[1]))
+		if look.has("setbacks"):
+			# The mapped footprint still needs a cap. At an upper tier, check its own
+			# walls and cap as well, including the new eave above each terrace.
+			var original := _eave(part, look)
+			for vol: Array in marks._mf_volumes(poly, original, look):
+				var tiers: Array = marks._mf_tiers(vol[0], vol[1], look)
+				stepped_polys.append(vol[0])
+				stepped_tops.append(float(vol[1]) if tiers.is_empty() else float(tiers[0][1]))
+				if not look.has("cuts") and not tiers.is_empty():
+					tops[-1] = float(tiers[0][1])
+				tier_count += tiers.size()
+				for tier: Array in tiers:
+					stepped_polys.append(tier[0])
+					stepped_tops.append(float(tier[2]))
+					tier_walls.append_array(_holes([tier[0]], [float(tier[2])], {}, float(tier[1])))
+	if look.has("setbacks") and tier_count == 0:
+		problems.append("%s: no mapped part fits its specified setbacks" % key)
 	var holes := _holes(polys, tops, look)
-	var roofs := _roofs(polys, tops)
+	holes.append_array(tier_walls)
+	var roofs := _roofs(polys, tops) if not look.has("setbacks") else _roofs(stepped_polys, stepped_tops)
+	if look.has("crown"):   # a set-back body over the flat top (front_profiles.gd _fp_crown)
+		top = maxf(top, float(look["crown"]["body"]["to"]))
 	var out := _out(polys, top + rise + OVER_TOP)
 	var budget := int(s.get("budget", 0))
 	print("fronts: %-22s %5d tris (budget %s)  hole %d  roof %d  out %d  zfight %d  float %d  degenerate %d  badnormal %d  plain %d" % [
@@ -206,6 +266,21 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 			problems.append("%s: %d %s%s" % [key, f[kind], kind, _at(at)])
 
 
+## Whether `part` is a wing of the mapped house `whole`: a house drawn round its court is split into
+## wings (Nowogrodzka 12 to 18), so its map outline is ours although no part repeats it and its centre
+## lies in the court. A neighbour never holds nine tenths of our part.
+func _wing_of(part: PackedVector2Array, whole: PackedVector2Array) -> bool:
+	var area := func(ring: PackedVector2Array) -> float:
+		var sum := 0.0
+		for k in ring.size():
+			sum += ring[k].cross(ring[(k + 1) % ring.size()])
+		return absf(sum) * 0.5
+	var shared := 0.0
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(part, whole):
+		shared += area.call(piece)
+	return shared > 0.9 * float(area.call(part))
+
+
 ## COVER: the map tests one point of a building (vertex mean, box centre) against the site zones;
 ## both points of every part's own outline must be replaced, and no other building whose centre
 ## stands outside the house may be dropped by this site's probe circles (fronts.gd).
@@ -224,19 +299,34 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 		if not marks.replaces(box.get_center()):
 			problems.append("%s: a LoD2 run boxed like part at %s is still drawn (box centre not covered)" % [key, box.get_center().round()])
 	var zone_box: Rect2 = s["box"]
-	for bld: Dictionary in buildings:
-		var p: Array = bld["p"]
-		if p.size() < 6 or own.has(str(p.slice(0, 4))):
+	if _centres.is_empty():
+		for bld: Dictionary in buildings:
+			_centres.append(marks._centre(_pts(bld["p"])) if (bld["p"] as Array).size() >= 6 else Vector2(INF, INF))
+	var reach := zone_box.grow(1.0)
+	var around := zone_box.grow(40.0)   # a thin part on the front can have its middle outside `reach`
+	for i in buildings.size():
+		var c := _centres[i]
+		if not around.has_point(c):
 			continue
-		var c: Vector2 = marks._centre(_pts(p))
-		if not zone_box.grow(1.0).has_point(c):
+		var bld: Dictionary = buildings[i]
+		var p: Array = bld["p"]
+		if own.has(str(p.slice(0, 4))):
+			continue
+		if float(bld.get("h", 0.0)) > STRIP_TALL and _is_strip(_pts(p), outlines, zone_box):
+			if marks.keeps_building(bld):
+				problems.append("%s: a thin old map part at %s (h %.1f) still stands on the new front: name its centre in \"probes\"" % [key, marks._centre(_pts(p)), float(bld["h"])])
+			continue
+		if not reach.has_point(c):
 			continue
 		var in_house := false
 		for o in outlines:
 			if Geometry2D.is_point_in_polygon(c, o):
 				in_house = true
 				break
-		if in_house:
+		if in_house or _wing_of(outlines[0], _pts(p)):
+			continue
+		# A bay hung on this front, or a wall-thin step of it, may be named in "probes" on purpose.
+		if (float(bld.get("mh", 0.0)) > 2.0 or _is_strip(_pts(p), outlines, zone_box)) and _named(c, s):
 			continue
 		for z: PackedVector2Array in s["zone"]:
 			if Geometry2D.is_point_in_polygon(c, z):
@@ -244,11 +334,48 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 				break
 
 
+## True when the set names this point on purpose (a house's "probes").
+func _named(c: Vector2, s: Dictionary) -> bool:
+	for at: Array in s.get("probes", []):
+		if c.distance_to(Vector2(at[0], at[1])) < 0.65:
+			return true
+	return false
+
+
+## True for a wall-thin map part (a bay or a step in the front that OSM draws on its own) lying on this
+## house's outline. Its centre falls outside the house, so the map keeps it, and its plain wall hides the
+## new front (Nowogrodzka 8106 and 8165, 2026-12-26).
+func _is_strip(poly: PackedVector2Array, outlines: Array[PackedVector2Array], near: Rect2) -> bool:
+	if not near.grow(STRIP_THICK).has_point(poly[0]):
+		return false
+	var area := 0.0
+	var around := 0.0
+	for i in poly.size():
+		var b := poly[(i + 1) % poly.size()]
+		area += poly[i].cross(b) * 0.5
+		around += poly[i].distance_to(b)
+	if around < STRIP_AROUND or 2.0 * absf(area) / around > STRIP_THICK:
+		return false
+	var touching := 0
+	for q in poly:
+		for o in outlines:
+			var on := Geometry2D.is_point_in_polygon(q, o)
+			for i in o.size():
+				if on:
+					break
+				on = q.distance_to(Geometry2D.get_closest_point_to_segment(q, o[i], o[(i + 1) % o.size()])) < 0.35
+			if on:
+				touching += 1
+				break
+	return touching * 5 >= poly.size() * 2
+
+
 ## Probe points 0.4 m inside every wall, on a grid up to just under the eave, each seen from
 ## outside along every ray in RAYS: a ray that gets there unblocked looks into the house.
-func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictionary) -> Array:
+func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictionary, bottom := 0.0) -> Array:
 	var found: Array = []
 	var skip_over := float(look.get("skin_over", INF))
+	var edge_min := 0.15 if look.has("corners") else 2.0
 	for pi in polys.size():
 		var poly := polys[pi]
 		var h := tops[pi]
@@ -259,7 +386,7 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 			var a := poly[i]
 			var b := poly[(i + 1) % n]
 			var length := a.distance_to(b)
-			if length < 2.0:
+			if length < edge_min:
 				continue
 			var along := (b - a) / length
 			var out := Vector2(along.y, -along.x)   # outward for a counter-clockwise ring (y = z down)
@@ -268,13 +395,14 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 			if _shared(a, b, polys, pi):
 				continue   # a wall against another part of the house: inside, never seen
 			var ys: Array[float] = []
-			var y := 0.6
+			var y := bottom + 0.6
 			while y < h - 0.5:
 				ys.append(y)
 				y += STEP
 			ys.append(h - 0.15)   # just under the eave: the gap F saw
-			var t := 0.6
-			while t <= length - 0.6:
+			var pad := minf(0.6, length * 0.5)
+			var t := pad
+			while t <= length - pad:
 				var inner := a + along * t - out * INSIDE
 				t += STEP
 				if _inside_others(inner, polys, pi):

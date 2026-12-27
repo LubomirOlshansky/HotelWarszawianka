@@ -193,6 +193,19 @@ func _check_posters(data: Dictionary) -> void:
 			var motion: Variant = poster.get_instance_shader_parameter(POSTER_MOTION)
 			if motion != null and motion != Vector4.ZERO:
 				problems.append("billboards: the flat poster opts into motion")
+	# A billboard is read out as street talk: at walking pace only, never over the road at speed.
+	var speech := Fakes.Bubbles.new()
+	eggs.bubbles = speech
+	eggs._signs.back()["inside"] = false
+	eggs.player = Vector3(moving_at.x, 0.0, moving_at.y)
+	for fast: bool in [true, false]:
+		speech.mute = fast
+		eggs._read_signs()
+		if speech.said.is_empty() != fast:
+			problems.append("billboards: %s" % ("read out over the road at speed" if fast else "not read out at walking pace"))
+	if speech.kinds.any(func(k: int) -> bool: return k != Fakes.Chatter.AMBIENT):
+		problems.append("billboards: read out as more than street talk")
+	speech.free()
 	eggs.free()
 	dialogue.free()
 	map.free()

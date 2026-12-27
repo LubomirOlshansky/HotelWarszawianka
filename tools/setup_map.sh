@@ -27,6 +27,10 @@
 emulate -L zsh
 set -e
 ROOT=${0:A:h:h}
+# A project's cloud thread doesn't run .claude/settings.json's hooks: turn the push check on as a git hook.
+if [[ $CLAUDE_CODE_REMOTE == true && -z $CI && -z "$(git -C $ROOT config core.hooksPath)" ]]; then
+	git -C $ROOT config core.hooksPath tools/githooks || true
+fi
 GODOT=${GODOT:-godot}
 if [[ ! -f $ROOT/game/map/grounds.bin ]]; then
 	print -r -- "setup_map: missing game/map/grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
@@ -71,7 +75,7 @@ if (( full )); then
 	grep -E '^(terrain|LoD2)' $ROOT/build/setup_gugik.log
 fi
 if ! command -v $GODOT > /dev/null; then
-	print -r -- "setup_map: '$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
+	print -r -- "setup_map: '$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
 fi
 cd $ROOT/game
 if [[ ! -d .godot/imported ]]; then

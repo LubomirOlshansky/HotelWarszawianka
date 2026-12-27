@@ -2,7 +2,7 @@
 # Prebuild the city, then export the signed Android App Bundle for Google Play:
 # build/android/nocnawarszawa-<version name>-<version code>.aab (the "Android" preset).
 #
-# usage: tools/export_android.sh [--skip-city] [--apk]
+# usage: tools/export_android.sh [--skip-city] [--apk | --test-key]
 #   --skip-city  don't re-split the map or rebuild the prebuilt sectors when they are already
 #                there and match their inputs (loop 3d-1: they are derived, not tracked, so
 #                tools/setup_map.sh --if-needed still makes them when missing or stale)
@@ -12,8 +12,11 @@
 #                under the Play package makes every later Google Play update fail on that phone
 #                (INSTALL_FAILED_UPDATE_INCOMPATIBLE, the signatures differ) until the app is
 #                uninstalled (the Nothing phone, 2026-12-21). tools/check_architecture.py rule 6.
+#   --test-key   the same release AAB signed with a key made for this run and thrown away, named
+#                ...-TESTKEY.aab: proves the build where the upload key isn't (the `release`
+#                workflow). Play refuses it.
 #
-# Needs (README, "Android (Google Play)"): Godot 4.7.2's Android export templates, the Android
+# Needs (README, "Android (Google Play)"): Godot 4.8's Android export templates, the Android
 # SDK and a JDK set in Godot's editor settings, and the upload key at
 # ~/.android-keys/nocnawarszawa-upload.jks with its password in the login keychain
 # (service nocnawarszawa-android-upload, account upload). No key, user or password is ever
@@ -23,13 +26,16 @@ set -e
 DEV_PACKAGE=com.olshanskysoft.nocnawarszawa.dev
 skip_city=0
 apk=0
+test_key=0
 for arg in "$@"; do
 	case $arg in
 		--skip-city) skip_city=1 ;;
 		--apk) apk=1 ;;
+		--test-key) test_key=1 ;;
 		*) echo "unknown option: $arg"; exit 2 ;;
 	esac
 done
+(( apk && test_key )) && { echo "--apk and --test-key contradict" >&2; exit 2; }
 cd "${0:A:h}/../game"
 # The Autopilot playtest autoload must never ship (tools/autopilot.sh).
 if grep -q '^AutopilotPlaytest=' project.godot; then
@@ -45,7 +51,7 @@ vcode=$(print -r -- $opts | sed -n 's/^version\/code=\([0-9]*\)/\1/p')
 package=$(print -r -- $opts | sed -n 's/^package\/unique_name="\(.*\)"/\1/p')
 # Perf thread (2026-11-23): the version code and commit for the play stats (play_stats.gd
 # BUILD_STAMP; PostHog's app_build said "0.1" for every build). Gitignored, made at each export.
-print -r -- "{\"build\": \"${vcode:-dev}\", \"commit\": \"$(git -C .. rev-parse --short HEAD 2>/dev/null || cat ../COMMIT 2>/dev/null)\"}" > data/build_stamp.json
+print -r -- "{\"build\": \"${vcode:-dev}\", \"commit\": \"$(cat ../RELEASE_SHA 2>/dev/null || git -C .. rev-parse --short HEAD 2>/dev/null || cat ../COMMIT 2>/dev/null)\"}" > data/build_stamp.json
 
 # A clone Godot has never opened must be imported first: bake_city.gd on an unimported project
 # can't resolve the add-ons' class names (PhantomCameraHost) and the export then crashes in its
@@ -72,7 +78,19 @@ else
 	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
-# Godot installs the Gradle build template (game/android/build, gitignored) on the first run.
+# Godot installs the Gradle build template (game/android/build, gitignored) on the first run, and again after
+# an engine update: a template of another version stops the export, and its old files would stay under the
+# new ones, so it is moved to build/ first.
+engine=$(godot --version)
+engine=${engine%%.official*}
+if [[ -f android/.build_version ]]; then
+	had=$(cat android/.build_version)
+	if [[ $had != $engine && -d android/build ]]; then
+		mkdir -p ../build
+		mv android/build ../build/android-template-$had-$(date +%s)
+		echo "android template: $had moved to build/, $engine is installed now"
+	fi
+fi
 template=()
 [[ -f android/build/build.gradle ]] || template=(--install-android-build-template)
 mkdir -p ../build/android
@@ -91,14 +109,25 @@ if (( apk )); then
 	package=$DEV_PACKAGE
 	godot --headless --path . $template --export-debug "Android" $out
 else
-	ks=$HOME/.android-keys/nocnawarszawa-upload.jks
-	[[ -f $ks ]] || { echo "no upload key at $ks (README, \"Android (Google Play)\")"; exit 1; }
-	export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$ks
-	export GODOT_ANDROID_KEYSTORE_RELEASE_USER=upload
-	GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(security find-generic-password -a upload \
-		-s nocnawarszawa-android-upload -w) || { echo "the upload key's password is not in the login keychain"; exit 1; }
-	export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
 	out=../build/android/nocnawarszawa-$vname-$vcode.aab
+	export GODOT_ANDROID_KEYSTORE_RELEASE_USER=upload
+	if (( test_key )); then
+		out=${out%.aab}-TESTKEY.aab
+		ks_dir=$(mktemp -d "${TMPDIR:-/tmp}/aw-testkey.XXXXXX")
+		ks=$ks_dir/test.jks
+		trap 'rm -f $ks; rmdir $ks_dir' EXIT
+		GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(openssl rand -hex 16)
+		export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
+		keytool -genkeypair -keystore $ks -alias upload -storepass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD \
+			-keyalg RSA -keysize 2048 -validity 2 -dname "CN=throwaway test key" 2> /dev/null
+	else
+		ks=$HOME/.android-keys/nocnawarszawa-upload.jks
+		[[ -f $ks ]] || { echo "no upload key at $ks (README, \"Android (Google Play)\")"; exit 1; }
+		GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(security find-generic-password -a upload \
+			-s nocnawarszawa-android-upload -w) || { echo "the upload key's password is not in the login keychain"; exit 1; }
+		export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
+	fi
+	export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$ks
 	rm -f $out
 	merged=android/build/build/intermediates/merged_manifests/standardRelease/processStandardReleaseManifest/AndroidManifest.xml
 	rm -f $merged
@@ -140,5 +169,6 @@ fi
 
 [[ -f $out ]] || { echo "export failed: no $out"; exit 1; }
 echo "built: build/android/${out:t}"
-echo "size: $(( $(stat -f %z $out) / 1048576 )) MB ($(stat -f %z $out) bytes)"
+bytes=$(( $(wc -c < $out) ))
+echo "size: $(( bytes / 1048576 )) MB ($bytes bytes)"
 echo "package: $package  version: $vname ($vcode)"

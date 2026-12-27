@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (43)
+## Open (78)
 
 - 2026-11-13 (#647): Experimental graphics, Mac shots against Ultra at night and in the rain: do MSAA 4x, the post shader's depth outlines and the mirror reflections still agree (the trailer's `--trailer-aa=0` was the escape)?
 - 2026-11-19 (#936): F's call: a level with every Experimental extra at the x2 image (60 fps on the 16 Pro Max), with the full image as its own choice for shots and trailers (the website's shots use Experimental at full resolution)
@@ -50,3 +50,38 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-12-20 (#1724): s_-4_-3's sector weight recorded on purpose in bytes: 3,111,615 (was 2,706,778, +15 %). Its ground piece grew 0.65 to 0.98 MB because the site's 13 floor rings draw the forecourt, the flights' feet and the fountain in 2 m (1 m) ground sub-cells instead of the 10 m grid, which is the fix for the buried doors; nodes 60 and pieces 42 (one fewer each), draw calls unchanged, nothing duplicated
 - 2026-12-20 (#1786): B09, the boat story blurb says "three laps" and the lock line says chapter 6 (it is 7); left for the promotion PR so the flag-off path stays unchanged here
 - 2026-12-20 (#1796): Taco is the reel's grade B only (no reel lamp-glow or wet-road extras beyond what weather already gives); the phone cost of the mist and halation taps at night is unmeasured (bench owed)
+- 2026-12-22 (#1912): a reel's posed car stood on wheels that never turned; `--film-car` turns, steers and blurs them
+- 2026-12-22 (#1933): the site key `church_trojca_praga` is an old mistake (it is Powiśle, not Praga)
+- 2026-12-22 (#1872): the green bike stands between the station and the north gate tower may read as a stray railing (Młotek reel ground check, point 10)
+- 2026-12-23 (#1980): a Pędzik courier's and a moped rider's wheels turn only in reels (`--film-riders`), not in the game
+- 2026-12-23 (#2008): the reels' small scenes (wedding, balloons, a walking parcel) could also happen in the city; plan in docs/design/place-scenes.md. F picked Karowa first (2026-12-23); the other places wait for F
+- 2026-12-23 (#2004): the reel cast (`still_reel.gd`) and the place scenes each draw their own bride, balloons and piano; `scene_props.gd` can serve both once the reel is finished
+- 2026-12-24 (#2077): the summer cast of the Hala Mirowska still-shot reel (`game/data/still_reels/hala_mirowska.json`): a market van that loses its oranges, boars and pigeons that react, an orange hot-air balloon, open-air boxing by the old boxing hall, a silent disco on a roof
+- 2026-12-24 (#2077): meshes for still-shot reels, videos only: orange load, oranges, crates, boxing ring, window cleaners' cradle, orange balloon (`still_reel.gd`); bauble, rink, sleigh (`still_reel_winter.gd`)
+- 2026-12-24 (#2038): summer and winter casts for a still-shot reel of the museum square (`game/data/still_reels/polin.json`, `polin_winter.json`, videos only), its street card, and new things in the reel's rig: `kite_sun`, the museum's summer stage and deckchairs, daffodils, a roof being cleared of snow
+- 2026-12-24 (#2023): a still-shot reel can name the seconds it uses (`"take"`), so a reel with a hard cut is checked only there
+- 2026-12-24 (#2039): the website's Smoła lines (site/src/strings.json) still say "take over the decks"; change them when the build with Till Dawn is out
+- 2026-12-24 (#2029): a winter cast for the Karowa still-shot reel (`game/data/still_reels/karowa_winter.json`): a sliding Maluch with a tree on its roof, a snow plough and its queue, a sledging hill, a boar pulling sledges, winter swimmers, carollers
+- 2026-12-24 (#2029): winter figures for still-shot reels (`still_reel_winter.gd`), `"season": "winter"` and `"slide"` in the rig
+- 2026-12-24 (#2029): a winter reel gets bare trees with boughs and twigs (`still_reel_winter.gd` `bare_trees`, videos only)
+- 2026-12-24 (#2029): `tools/reel/karowa_winter.sh` films the winter Karowa reel on the Mac (bake near the frame, still, take)
+- 2026-12-24 (#2059): the moving cast of the Zamek Ujazdowski still-shot reel, summer and winter (`game/data/still_reels/ujazdowski.json`, `ujazdowski_winter.json`): the art centre's inflatable boar tears loose from its ropes; in winter it lifts a string of five sledges
+- 2026-12-24 (#2059): figures for still-shot reels (`still_reel.gd`): the balloon boar with and without its winter hat, a thick rope, a rope's end
+- 2026-12-24 (#2059): the reel's street card (`tools/reel_streets/ujazdowski.json`): the bus lines of Trasa Łazienkowska below the castle
+- 2026-12-24 (#2036): the castle's courtyard, forecourt and car park are lawns with loop roads on the map, and the terrace by the canal is grass where the real one is paved (the ground pass of the same reel place)
+- 2026-12-24 (#2081): the evening and winter casts of the Plac Zbawiciela still-shot reel (`game/data/still_reels/zbawiciela_evening.json`, `zbawiciela_winter.json`) and its street card
+- 2026-12-24 (#2081): trams in a still-shot reel (`"mesh": "tram_smile"` and the rest): their cars follow each other round the bends, and the layout check keeps cars off them
+- 2026-12-24 (#2081): a summer evening's props for still-shot reels (`still_reel_evening.gd`): painted lane barriers, cafe tables with people, a DJ, strings of lamps, light on the ground
+- 2026-12-24 (#2081): `tools/reel_traffic.py` also reports anyone on foot who is on a road away from a pedestrian crossing (F, 24 Dec), for every reel
+- 2026-12-24 (#2081): in the two finished Karowa films the best man, two walkers and the skiers are on the road away from a crossing; listed on its street card, to be moved when those reels are filmed again
+- 2026-12-25 (#2096): a reel's file may give `marks`, dark tyre lines on a deck; reel props in `still_reel_river.gd`: police boat, wreaths, Santas and snowflakes on boards, a board with a Christmas tree, skaters
+- 2026-12-25 (#2096): a transparent StandardMaterial3D put into the reel's world was not drawn at all in a Max take (opaque was); the cause was not looked for
+- 2026-12-25 (#2111): the rally stage around Karowa's still-reel cast for low cameras (`tools/reel/karowa_rally/`: stage, slush, powder, 14 cameras), filmed on the Mac clip by clip with `tools/reel/karowa_rally.sh`
+- 2026-12-25 (#2111): a boxy rally coupe among the show cars (`kwadrat`), and a finer rally hatch (`rajdowka`); a show car marked `"reel"` may have up to 5,000 triangles (`check_garage.gd`)
+- 2026-12-25 (#2111): for a perspective camera far above the road, `ground.gdshader` pulls the asphalt up to 18 % nearer than it is, so it covers cars; the reel lays `lens.patch` on it while it films
+- 2026-12-25 (#2111): Pixelify Sans's capital B has open left corners and reads as a G; the reel uses a copy with a closed B
+- 2026-12-25 (#2095): `"paved"` on a reel's street card: squares and pavements that a closed event itself drives on (`tools/reel_traffic.py`)
+- 2026-12-25 (#2107): a still-shot reel of a techno rave under Most Śląsko-Dąbrowski, Praga side (`--reel=still,rave_most`; F 2026-12-25): `rave_show.gd` builds the loudspeakers, the DJ, 330 dancers in black, lamps, lasers and the river police's searchlight, and every move sits on the beat of a 150 BPM track. Videos only
+- 2026-12-25 (#2107): a still-shot reel can bring its own cameras with a real lens, cut on the bar, and show far map sectors in full (the Palace on the skyline)
+- 2026-12-25 (#2079): reel props in `still_reel_knit.gd`: a tower's hat, a scarf in pieces, its fringe, bow and poles, a sling, and the helicopter as a figure
+- 2026-12-26 (#2120): the night reel's rig (promo_reel_night.gd, not on main) clears cars from the lane while they are in the picture; fix it before it is used again

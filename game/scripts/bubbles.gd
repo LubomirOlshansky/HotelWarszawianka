@@ -120,7 +120,10 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 	if not chatter.allows(kind, other, key):
 		chatter.dropped[kind] += 1
 		return false
-	var person := kind in [Chatter.QUEST, Chatter.POLICE] and Portraits.has_face(speaker)
+	# At speed a speaker without a face (the navigation) talks on the message line too, with an initial: a bubble
+	# over the road would be a second place to look (F 2026-12-22).
+	var person := kind in [Chatter.QUEST, Chatter.POLICE] \
+			and (Portraits.has_face(speaker) or (speaker != "" and chatter.kmh > Chatter.STREET_KMH))
 	var rank := Messages.QUEST_LINE if kind == Chatter.QUEST else Messages.AMBIENT
 	if kind == Chatter.POLICE:
 		rank = Messages.ALERT
@@ -150,7 +153,8 @@ func _render_speech(item: Dictionary) -> void:
 	var b := {"item": item, "anchor": anchor, "speaker": speaker, "line": line, "sub": "", "age": 0.0,
 			"life": typing + Messages.hold(item, parked, FADE + Messages.SPEECH_IN), "typing": typing,
 			"accent": Access.tint(item.get("accent", UiKit.GOLD)), "height": item.get("height", 0.0), "kind": kind,
-			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": item.get("small", false)}
+			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": item.get("small", false),
+			"loud": item.get("key", "") in Chatter.LOUD_KEYS}
 	if item.channel == "panel":
 		b["face"] = true
 		b["tex"] = Portraits.face(speaker)
@@ -195,9 +199,9 @@ func _make_room() -> void:
 
 
 ## Ambient chatter (crowds, dog walkers, bus stops...) keeps quiet while the player drives
-## faster than AMBIENT_MUTE_KMH; quest, police and rival lines use `say` and always show.
-## Phase 0.2: the whole budget is chatter.gd's (its MUTE_KMH is this).
-const AMBIENT_MUTE_KMH := Chatter.MUTE_KMH
+## faster than AMBIENT_MUTE_KMH (walking pace since 2026-12-22); quest, police and rival lines use `say` and always show.
+## Phase 0.2: the whole budget is chatter.gd's (its STREET_KMH is this).
+const AMBIENT_MUTE_KMH := Chatter.STREET_KMH
 
 ## Gives the player's speed in km/h (main.gd); unset means never muted.
 var kmh: Callable
@@ -420,6 +424,8 @@ func _frame(dt: float) -> void:
 		var b := _bubbles[i]
 		if messages.attention != Messages.STOPPED:
 			b.typing = 0.0
+		if chatter.kmh > Chatter.STREET_KMH and int(b["kind"]) >= Chatter.REACTION and not b["loud"]:
+			b["life"] = minf(b["life"], float(b["age"]) + FADE)  # the street's words stay behind
 		if b.get("waiting", false):
 			b["waited"] = float(b.get("waited", 0.0)) + dt
 		else:
@@ -760,10 +766,17 @@ func _panel_step(dt: float) -> void:
 func _panel_geometry() -> Array:
 	var area := _area()
 	var w := minf(PANEL_W, area.size.x / pt * PANEL_SHARE)
+	var hud := get_parent()
+	var slot := Rect2()
+	if hud != null and hud.has_method("line_slot"):
+		slot = hud.line_slot()
+		w = slot.size.x / pt
 	var m := _measure(_cur, w - PAD * 2.0 - FACE - FACE_GAP)
 	m["size"].x = w * pt
 	var size: Vector2 = m["size"]
 	var rect := Rect2(Vector2(area.position.x + (area.size.x - size.x) * 0.48, area.end.y - size.y - 4.0 * pt), size)
+	if slot.size.x > 0.0:
+		rect.position = Vector2(slot.position.x, slot.position.y - size.y)
 	return [rect, m]
 
 
