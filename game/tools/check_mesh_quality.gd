@@ -757,6 +757,7 @@ const BUDGET := {
 	"wojewodzki": 5000,
 	"gielda": 5500,
 	"mniszchow": 5600,
+	"urzad_miar": 8000,
 	"bankowy_east": 4500,
 	"bank_marszalkowska": 3000,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450

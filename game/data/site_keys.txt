@@ -1940,3 +1940,4 @@ zielna_41_43
 zielna_45
 towarowa25a
 towarowa25
+urzad_miar

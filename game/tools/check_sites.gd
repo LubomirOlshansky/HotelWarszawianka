@@ -22,6 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Elektoralna := preload("res://scripts/landmarks/elektoralna.gd")
 const Mdm := preload("res://scripts/landmarks/mdm.gd")
 const Florianska := preload("res://scripts/landmarks/florianska.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -235,6 +236,7 @@ const BUDGET := {
 		"dom_pod_krolami": 2200, "palac_blanka": 2250,
 		"paca": 9000, "chodkiewicz": 4500,
 		"petyskus": 2350, "reduta_bp": 1450, "puro_hotel": 2200,
+		"urzad_miar": 8000,
 		"mik": 1550, "kamienica_osnosa": 2150,
 		"strzelnica_legia": 205,
 		"wiselka": 850,
@@ -3073,6 +3075,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"graniczna_a", "graniczna_b", "dom_studencki_4", "bursa_6", "sp_210":
 			marks.build(rec, Rect2(), key)
+		"urzad_miar":
+			marks.build(rec, Rect2(), key)
 		"mercure_grand", "mercure_centrum", "pge_hq", "centrum_gieldowe", \
 		"ministerstwo_rozwoju", "urzad_miasta", "uokik":
 			marks.build(rec, Rect2(), key)
@@ -3199,6 +3203,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		var z := floori((377.0 - map._roof_z0) / map.ROOF_CELL)
 		if marks._pick.decode_u16((z * map._roof_nx + x) * 2) == pick_id:
 			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
+	if key == "urzad_miar":
+		_check_gum_courts(map, rec)
 	var cells := 0
 	var wrong_id := false
 	for c in map._roof_nx * map._roof_nz:
@@ -3267,6 +3273,27 @@ func _check_osnosa_lane(faces: PackedVector3Array, first: int) -> void:
 		if Geometry2D.segment_intersects_segment(a, b, left, right) != null:
 			problems.append("kamienica_osnosa: the Twarda car wall crosses the dead-end lane at (-1827, 84)")
 			return
+
+
+## The map keeps only this block's outer ring, so a filled outline puts one flat roof over both
+## courtyards. The courts (beside their planted trees) stay open to the sky, and the wings round them roofed.
+func _check_gum_courts(map: Fakes.BuilderMap, rec: Recorder) -> void:
+	for probe: Array in [
+			["east court", 22.0, 24.0, false], ["east court", 42.0, 24.0, false],
+			["west court", 66.0, 28.0, false], ["west court", 82.0, 44.0, false],
+			["street wing", 50.0, 6.0, true], ["middle wing", 54.0, 34.0, true]]:
+		var p: Vector2 = Elektoralna.GUM_O + float(probe[1]) * Elektoralna.GUM_U + float(probe[2]) * Elektoralna.GUM_V
+		var top := -INF
+		for i in range(0, rec.pos.size(), 3):
+			var a := rec.pos[i]
+			var b := rec.pos[i + 1]
+			var c := rec.pos[i + 2]
+			if Geometry2D.point_is_inside_triangle(p, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+				top = maxf(top, maxf(a.y, maxf(b.y, c.y)))
+		var ground: float = map.terrain_height(p.x, p.y)
+		if (top > ground + 9.0) != bool(probe[3]):
+			problems.append("urzad_miar: %s at (%.0f, %.0f) should be %s (top %.1f m over the ground)" % [
+					probe[0], probe[1], probe[2], "roofed" if probe[3] else "open", top - ground])
 
 
 ## Verify that a lit entrance still reaches the existing queue and there is a tube fascia above it.

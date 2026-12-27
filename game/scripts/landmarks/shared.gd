@@ -16,6 +16,13 @@ extends "res://scripts/landmarks/common.gd"
 ## grouped by the part it came from.
 
 
+## Plac Bankowy's copper, wood and glass, shared by the Giełda and Elektoralna 2.
+const BANK_ROOF := Color("#74a08d")       # patinated green copper roofs and dome (3D Tiles)
+const BANK_BROWN := Color("#4e3629")      # dark oak-brown wooden window frames (Giełda & Wojewodzki)
+const BANK_DARK := Color("#28323c")       # dark glass and shadowed recesses
+const BANK_WARM := Color("#e4c48a")       # warm amber night illumination inside arcade vaults
+
+
 # --- from landmarks/centre.gd -----------------------------------------------------------------------
 
 const COURT_GLASS := Color("#3b4650")
