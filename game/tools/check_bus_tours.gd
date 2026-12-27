@@ -297,7 +297,8 @@ func _quiet(t: Dictionary) -> void:
 		_ok(at[i + 1] - at[i] < SILENCE, "B2 %s: %.0f m from %.0f with nothing to hear or do" % [t["id"], at[i + 1] - at[i], at[i]])
 
 
-## The phone: nearest first, the ones not driven before the driven.
+## The phone: nearest first, the ones not driven before the driven; shut before Kebabulo's chapter, and open at
+## once when it is skipped in the phone, where no tick comes to refresh the map.
 func _phone() -> void:
 	var a: Dictionary = _q.tours[0]
 	var o := _q.phone_offer(a["at"])
@@ -307,6 +308,13 @@ func _phone() -> void:
 	_ok(not str(o.get("entry", {}).get("id", "")).ends_with(a["id"]), "B6 the phone names a tour already driven before a new one")
 	_wallet.keep_set(BusTour.KEEP, {})
 	_ok(_q.quest_entries().size() == _q.tours.size(), "B6 not every tour is in QUESTS")
+	var settled := _q.opening_settled
+	_q.opening_settled = func() -> bool: return false
+	_ok(not _q.tours_open() and _q.phone_offer(a["at"]).is_empty(), "B6 the phone offers a tour before Kebabulo's chapter")
+	_q._show_marks(false)
+	_q.opening_settled = settled
+	_ok(_q.tours_open() and not _q.phone_offer(a["at"]).is_empty(), "B6 no tour in the phone right after the chapter was skipped there")
+	_q._show_marks(true)
 
 
 # --- the driver ------------------------------------------------------------------------------------

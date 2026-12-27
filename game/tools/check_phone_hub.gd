@@ -54,6 +54,8 @@ func _initialize() -> void:
 	_expect(Rules.job_off("luber", {"busy": true}) == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
 	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
 			"busy or an order waiting: the food and the bus say so")
+	_expect(Rules.job_off("ogorek", {"tours_shut": true, "busy": true, "pin": {"order": true}}) == Rules.words("ogorek_first") and Rules.job_off("glodno", {"tours_shut": true}).is_empty(),
+			"before Kebabulo's chapter the bus says what to do first, whatever else is on")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
 			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
 	_expect((routed["next"] as Dictionary).is_empty() and routed.card == Rules.CARD_STORY, "a chapter on its route: no optional pin card that only closes the phone (PH-02)")
@@ -235,7 +237,7 @@ func _work_fits() -> void:
 	var prior_scale := Access.text_scale
 	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
 			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
-			Rules.job_card("ogorek", {}, Rules.words("busy"))]
+			Rules.job_card("ogorek", {}, Rules.words("ogorek_first"))]
 	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
@@ -254,11 +256,11 @@ func _work_fits() -> void:
 				_buttons(hub, 3 + 2, at)
 				_expect((hub.find_child("take_ogorek", true, false) as Button).disabled and not (hub.find_child("take_luber", true, false) as Button).disabled,
 						at + ": only a job that is on takes a tap")
-				for key: String in ["luber", "glodno"]:
+				for key: String in ["luber", "glodno", "ogorek"]:
 					var card := hub.find_child("take_" + key, true, false) as Control
 					_expect(card.get_global_rect().grow(1.0).encloses((card.find_child("picture", true, false) as Control).get_global_rect()),
 							"%s: %s's picture hangs out of its card" % [at, key])
-					for part: String in ["job", "pay", "take", "detail"]:
+					for part: String in ["job", "detail"] if (card as Button).disabled else ["job", "pay", "take", "detail"]:
 						var l := card.find_child(part, true, false) as Label
 						var font := l.get_theme_font("font")
 						var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x if part != "detail" else 0.0

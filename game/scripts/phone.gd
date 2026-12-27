@@ -338,6 +338,8 @@ func _show_work() -> void:
 	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "pin": current_pin()}
 	var rides: Variant = m.get("rides")
 	f.can_ride = rides != null and rides.can_request() and not f.flying
+	var tours := _bus_tours()
+	f["tours_shut"] = tours != null and not tours.tours_open()
 	var pos: Vector3 = m.call("_vehicle_position")
 	var at := Vector2(pos.x, pos.z)
 	var cards: Array = []
@@ -362,7 +364,7 @@ func _show_work() -> void:
 						if not offer.is_empty():
 							offer["pay"] = jobs.hot_pay_range(int(offer.entry.stand))
 				"ogorek":
-					owner = _bus_tours()
+					owner = tours
 					if owner != null:
 						offer = owner.phone_offer(at)
 		if not offer.is_empty():

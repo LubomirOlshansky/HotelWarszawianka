@@ -307,6 +307,11 @@ func _open() -> bool:
 	return _flag != "" or bool(opening_settled.call())
 
 
+## False until Kebabulo's chapter is done or skipped: the phone then says so (phone_rules.gd `job_off`).
+func tours_open() -> bool:
+	return _open()
+
+
 ## [stars, times] of a tour so far.
 func best(id: String) -> Array:
 	var kept: Variant = wallet.keep.get(KEEP, {}) if wallet != null else {}
@@ -335,7 +340,8 @@ func quest_entries() -> Array:
 
 ## The phone's OGÓREK: the nearest tour not driven yet, else the nearest. {} when there is none now.
 func phone_offer(from: Vector2) -> Dictionary:
-	if not _shown or phase != Phase.IDLE:
+	# Not `_shown`: it waits for the next tick, and none comes while the phone is open (a chapter skipped there).
+	if not _open() or phase != Phase.IDLE:
 		return {}
 	var sorted := tours.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

@@ -8435,6 +8435,7 @@
     ["Na razie pusto. Poznasz ich na mieście.", "Nobody yet. You'll meet them around town.", {"only": "people_empty"}],
     ["TERAZ", "NOW", {"only": "k_now"}],
     ["Autobusy są w zajezdni", "The buses are at the depot", {"only": "none_ogorek"}],
+    ["Najpierw zrób robotę dla Kebabula", "Finish Kebabulo’s job first", {"only": "ogorek_first"}],
     ["Napisz", "Feedback", {"only": "app_cotam"}],
     ["Najpierw wyląduj", "Land first", {"only": "no_ride"}],
     ["Nie teraz", "Not now", {"only": "busy"}],
