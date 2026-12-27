@@ -707,6 +707,7 @@ func _button(parent: Control, key: String, text: String, pressed: Callable, kind
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(36.0 * _pt, 32.0 * _pt)
+	b.set_meta("silent", true)  # the player films here: no tick in the film
 	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.pressed.connect(pressed)
 	b.set_meta("kind", kind)
@@ -828,6 +829,7 @@ func _mark(key: String, chosen: bool) -> void:
 		return
 	var kind: int = UiKit.Kind.SELECTED if chosen else int(b.get_meta("kind", UiKit.Kind.SECONDARY))
 	var text := b.text
+	b.set_meta("silent", true)  # the player films here: no tick in the film
 	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.text = text
 
@@ -1113,6 +1115,9 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		(load("res://scripts/film_rain.gd") as GDScript).call("make", m, world, str(flags.get("film_rain")))
 	if "film_splash" in flags and str(flags.get("film_splash")) != "-":
 		(load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, str(flags.get("film_splash")))
+	if "film_street" in flags and str(flags.get("film_street")) != "" and ResourceLoader.exists("res://scripts/film_street.gd"):
+		# An exported game leaves it and its data out (export_presets.cfg).
+		(load("res://scripts/film_street.gd") as GDScript).call("make", m, map, world, str(flags.get("film_street")))
 	if "film_riders" in flags and flags.get("film_riders") and ResourceLoader.exists("res://scripts/film_riders.gd"):
 		# An exported game leaves it and its models out (export_presets.cfg).
 		(load("res://scripts/film_riders.gd") as GDScript).call("make", m, world)

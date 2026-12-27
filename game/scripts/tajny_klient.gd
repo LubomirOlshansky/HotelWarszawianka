@@ -698,8 +698,8 @@ func win_call_tick() -> bool:
 	# from the phone does not hold this call: the stands wait for it (`win_call_pending`), so an order
 	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2). To the HUD that
 	# order is a quest (main.gd `quest_on`), so the gate hears that it is the only one: `start_blocker`
-	# has refused every real run by then.
-	if str(start_blocker.call()) != "" \
+	# has refused every real run by then. The way to a mission the player took does hold it (`road_held`).
+	if str(start_blocker.call()) != "" or bool(road_held.call()) \
 			or not bool(auto_admitted.call()) or not _ring_gate(bool(order_holds_offers.call())):
 		return true
 	if wallet.intro.has(StoryArc.OPENING_RULES):

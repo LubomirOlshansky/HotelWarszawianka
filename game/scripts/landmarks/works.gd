@@ -1042,6 +1042,16 @@ func _build_zyletkowiec(site: Dictionary) -> void:
 			_ubox(c - 0.25, c + 0.25, -0.1, 1.0, g - 0.3, g + ZYL_GF, ZYL_PIER)
 			# the fin, up into the lid
 			_ubox(c - 0.18, c + 0.18, -0.1, 0.95, g + ZYL_GF, g + ZYL_TOP, ZYL_FIN)
+		# The house's own collider ends at its wall: the row of piers a metre in front of it is
+		# solid too, along its face and round both ends, so no car drives into them.
+		var u0 := float(f[1]) - 0.25
+		var u1 := float(f[1]) + float(f[2]) * float(int(f[3]) - 1) + 0.25
+		var face: Array[Vector2] = [Vector2(u0, 0.0), Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u1, 0.0)]
+		for i in 3:
+			var c0 := _o + _a * face[i].x + _b * face[i].y
+			var c1 := _o + _a * face[i + 1].x + _b * face[i + 1].y
+			map._solid(&"landmark", [Vector3(c0.x, g - 1.0, c0.y), Vector3(c1.x, g - 1.0, c1.y), Vector3(c1.x, g + ZYL_GF, c1.y),
+					Vector3(c0.x, g - 1.0, c0.y), Vector3(c1.x, g + ZYL_GF, c1.y), Vector3(c0.x, g + ZYL_GF, c0.y)], _r2)
 	# --- the lid: a thin dark edge round the overhang, a pale underside, a shallow slope up to
 	# a flat top
 	var eave := _inset_ring(ring, -ZYL_EAVE)

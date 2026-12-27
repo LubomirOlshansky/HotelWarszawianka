@@ -9,6 +9,7 @@ extends RefCounted
 const Main := preload("res://scripts/main.gd")
 const Heli := preload("res://scripts/heli.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
@@ -485,8 +486,8 @@ func _put_lorry(traffic: Traffic, at: Vector2) -> void:
 	var g: LaneGraph = m.graph
 	if _lorry_spots.is_empty():
 		for e in g.e_a.size():
-			var s: float = g.e_s0[e] + Traffic.Lorries.LENGTH * 0.5
-			while traffic.lorries.roads[e] != 0 and s < g.e_s1[e] - Traffic.Lorries.LENGTH * 0.5:
+			var s: float = g.e_s0[e] + Lorries.LENGTH * 0.5
+			while traffic.lorries.roads[e] != 0 and s < g.e_s1[e] - Lorries.LENGTH * 0.5:
 				for lane in g.e_lanes[e]:
 					var away := g.point_at(e, s, g.lane_offset(e, lane)).distance_to(at)
 					if away > LORRY_NEAR.x and away < LORRY_NEAR.y and g.lane_available_for(e, lane, 0):
@@ -500,7 +501,7 @@ func _put_lorry(traffic: Traffic, at: Vector2) -> void:
 	var spot: Array = _lorry_spots[0]
 	var p := g.point_at(spot[1], spot[3], g.lane_offset(spot[1], spot[2]))
 	for d in traffic.drivers():
-		if not d.persistent and Vector2(d.pos.x, d.pos.z).distance_to(p) < Traffic.Lorries.LENGTH:
+		if not d.persistent and Vector2(d.pos.x, d.pos.z).distance_to(p) < Lorries.LENGTH:
 			traffic._release(d)
 	traffic.add_lorry(spot[1], spot[2], spot[3], _lorry_count % 7, 11 + 29 * _lorry_count)
 	_lorry_count += 1

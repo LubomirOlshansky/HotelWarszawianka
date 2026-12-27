@@ -10,9 +10,13 @@ const CELL := preload("res://scripts/map_builder.gd").INSTANCE_CELL
 const IRON := Color("#292d30")
 const RIM := Color("#424344")
 const LEAF := Color("#466049")
+## The kinds a car must not drive through: the walls of each, as drawn below (width, height, depth).
+const SOLIDS := {"kiosk": Vector3(2.18, 2.36, 1.76), "shed": Vector3(1.65, 1.86, 2.10), "garage": Vector3(2.60, 2.06, 4.40)}
 const FLOWERS := [Color("#a75a66"), Color("#c29b57"), Color("#e0d4af"), Color("#907795"), Color("#bc6d61")]
 const BUSH_RING := [Vector2(-1, -0.56), Vector2(-0.56, -1), Vector2(0.56, -1), Vector2(1, -0.56),
 	Vector2(1, 0.56), Vector2(0.56, 1), Vector2(-0.56, 1), Vector2(-1, 0.56)]
+
+var _solids: StaticBody3D
 
 
 func build() -> void:
@@ -20,6 +24,9 @@ func build() -> void:
 	if not data is Dictionary:
 		push_error("Nowy Świat street dressing data is unreadable")
 		return
+	_solids = StaticBody3D.new()
+	_solids.name = "NowySwiatSolids"
+	_solids.set_meta(&"solid", &"prop")  # the city objects plan's solid class (solidity.gd)
 	var fixed := {}
 	for part: Dictionary in data["parts"]:
 		_dress(fixed, part.get("fixed", {}))
@@ -33,6 +40,7 @@ func build() -> void:
 			_court(_batch(fixed, _point(court[0])), court)
 	for cell: Vector2i in fixed:
 		pour(fixed[cell], true, "NowySwiatStreet", (Vector2(cell) + Vector2.ONE * 0.5) * CELL)
+	part(_solids)
 
 
 func _batch(batches: Dictionary, p: Vector2) -> SurfaceTool:
@@ -51,6 +59,17 @@ func _dress(batches: Dictionary, kinds: Dictionary) -> void:
 				var p := _point(row)
 				var xf := Transform3D(Basis(Vector3.UP, float(row[2])), _ground(p, 0.04))
 				_prop(_batch(batches, p), kind, xf, row)
+				if SOLIDS.has(kind):
+					_solid(xf, SOLIDS[kind])
+
+
+func _solid(xf: Transform3D, size: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.transform = xf.translated_local(Vector3.UP * size.y * 0.5)
+	_solids.add_child(shape)
 
 
 func _prop(st: SurfaceTool, kind: String, xf: Transform3D, row: Array) -> void:

@@ -3,6 +3,7 @@ extends RefCounted
 ## computes the binding gaps and commits any lane change through its usual clearance.
 
 const Traffic := preload("res://scripts/traffic.gd")
+const LaneMove := preload("res://scripts/lane_move.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -140,8 +141,7 @@ static func race_traffic(traffic: Traffic, session: RefCounted, on: bool) -> voi
 
 
 static func speed_factor(d: Traffic.Driver, road_class: int) -> float:
-	# LaneGraph groups unclassified with residential, and service with living streets.
-	return minf(d.speed_factor, 1.10 if road_class == 2 else 1.00)
+	return LaneMoves.speed_factor(d, road_class)
 
 
 static func reset(d: Traffic.Driver, keep_profile: bool) -> void:
@@ -195,7 +195,7 @@ static func scene_queue(hint: SceneHint, d: Traffic.Driver) -> bool:
 ## supplies advance warning, the far end for returning, and optional glances.
 static func scene_accel(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver,
 		physical_gap: float, gap: float, pace: float, controlled: bool, dt: float) -> float:
-	var hint := traffic.scene_hint
+	var hint: SceneHint = traffic.scene_hint
 	if d.edge != hint.edge or d.in_conn or d.kind > Traffic.Kind.VAN or not d.route.is_empty() \
 			or not LaneMoves.uses_lane_reservation(traffic, d):
 		return INF
@@ -441,9 +441,7 @@ static func plain_bypass(traffic: Traffic, d: Traffic.Driver, parked: bool, lead
 ## An available arc can close temporarily while the driver is approaching.
 ## Keep the steering room while its recorded obstacle still binds the gap.
 static func _bypass_gap(d: Traffic.Driver, gap: float) -> float:
-	if d.move_state < Move.COMMIT and absf(d.s + gap - d.move_obstacle_at) < 1.5:
-		return maxf(0.0, gap - LaneMoves.APPROACH_GAP + Traffic.MIN_GAP)
-	return gap
+	return LaneMoves.bypass_gap(d, gap)
 
 
 ## Once the driver starts the verified arc, let it use the room reserved
@@ -525,7 +523,7 @@ static func _look_crossing(traffic: Traffic, d: Traffic.Driver, player_speed: fl
 					if ttc < best:
 						best = ttc
 						generation = other.generation
-			var moves := traffic._lane_moves
+			var moves: LaneMoves = traffic._lane_moves
 			for i in moves.owner_count:
 				var other := moves.owners[i]
 				if other.edge == e and other.lane != d.lane and other.move_state >= Move.CROSS:
@@ -757,11 +755,8 @@ static func bump(traffic: Traffic, d: Traffic.Driver, speed: float) -> void:
 		d.nervous_stop_until = now + minf(braking_time + 0.75, 3.0)
 
 
-## A queued intention owns no space. A signal owns a gap, a move owns that gap
-## and its swept body, and a recovery keeps the body visible until it is back in lane.
-enum Move { FOLLOW, PREPARE, SIGNAL_AND_CHECK, COMMIT, CROSS, SETTLE, RECOVER, DISPLACED }
-## Higher values win. A committed owner is checked before any of these intentions.
-enum MoveReason { OVERTAKE, RETURN, BALANCE, SCENE_RETURN, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
+const Move := LaneMove.Move
+const MoveReason := LaneMove.MoveReason
 enum OvertakeEvent { OPPORTUNITY, ACCEPTED, PASSED, RETURN_OPPORTUNITY, RETURNED }
 enum OvertakeStage {
 	ELIGIBLE, MOVING_SLOWER_LEADER, OBSERVED, SPEED_ADVANTAGE, PERMITTED_LANE,
@@ -966,7 +961,7 @@ class LaneMoves:
 				_track_overtake(traffic, d, pace)
 			if d.ovt_service and d.move_reason == MoveReason.OVERTAKE and following and lead != null \
 					and lead.generation == d.ovt_leader_generation:
-				return Traffic.Manners._bypass_gap(d, gap)
+				return bypass_gap(d, gap)
 			return gap
 		if not following or lead == null or d.kind > Traffic.Kind.VAN or not d.visible \
 				or traffic.graph.e_lanes[d.edge] < 2 or gap > maxf(28.0, 2.5 * pace) or lead.edge != d.edge \
@@ -1135,12 +1130,21 @@ class LaneMoves:
 				return true
 		return false
 
+	static func speed_factor(d: Traffic.Driver, road_class: int) -> float:
+		# LaneGraph groups unclassified with residential, and service with living streets.
+		return minf(d.speed_factor, 1.10 if road_class == 2 else 1.00)
+
+	static func bypass_gap(d: Traffic.Driver, gap: float) -> float:
+		if d.move_state < Move.COMMIT and absf(d.s + gap - d.move_obstacle_at) < 1.5:
+			return maxf(0.0, gap - APPROACH_GAP + Traffic.MIN_GAP)
+		return gap
+
 	## Predict the ordinary IDM pull and braking from the same bumper-gap model as `_drive`.
 	static func _pace(traffic: Traffic, d: Traffic.Driver) -> float:
 		var g := traffic.graph
 		var factor := d.speed_factor
 		if d.manner_profile and d.temperament == Temperament.IMPATIENT and g.e_class[d.edge] >= 2:
-			factor = Traffic.Manners.speed_factor(d, g.e_class[d.edge])
+			factor = speed_factor(d, g.e_class[d.edge])
 		var pace := g.e_speed[d.edge] * factor
 		if traffic.snow > 0.0 and traffic._town_car(d, Traffic.racing_mode(d)):
 			pace *= 1.0 - Traffic.SNOW_SLOW * traffic.snow
@@ -1311,7 +1315,7 @@ class LaneMoves:
 			cost = maxf(0.0, rear_before - rear_after)
 		if returning:
 			return OvertakeStage.GAP_INCENTIVE
-		var following_gap := Traffic.Manners._bypass_gap(d, source_gap) if d.ovt_service else source_gap
+		var following_gap := bypass_gap(d, source_gap) if d.ovt_service else source_gap
 		var current := _following_acceleration(traffic, d, d.v, pace, following_gap, source.v)
 		var target := _following_acceleration(traffic, d, d.v, pace, front_gap, front_speed)
 		return OvertakeStage.GAP_INCENTIVE if target - current - d.politeness * cost >= OVT_INCENTIVE[profile] \

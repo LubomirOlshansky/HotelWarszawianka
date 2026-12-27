@@ -787,6 +787,11 @@ func _first_call() -> void:
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
 	_expect(t.idle(), "a different card holds the initial call")
 	world_held[0] = false
+	var free_road := t.road_held
+	t.road_held = func() -> bool: return true
+	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
+	_expect(t.idle(), "the way to a mission the player took holds the initial call (F 2026-12-27)")
+	t.road_held = free_road
 	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
 	_expect(t.idle(), "the call waits the eligible delay")
 	_tick_tajny(t, 0.5)

@@ -7,6 +7,7 @@ extends SceneTree
 ##     (every instance), the colliders' faces, the roof and picking grids and the landmark cards.
 ## parked requires a refreshed bake and readable MultiMesh buffers. parked-legacy checks runtime
 ## slots and compatibility with an older untagged bake, including under the headless renderer.
+## tangents checks the saved city meshes and proxies against the materials that draw them.
 ## (a) pixels: renders SPOTS (10, five of them on sector borders: kerbs and markings, a bridge
 ##     deck over the river, the water, the stadium) in the real game twice, with --monolithic
 ##     and with the prebuilt sectors streamed (the car jumps to each spot, --spots), the same
@@ -30,7 +31,7 @@ extends SceneTree
 ##     distance from the view's centre and the most of the view's ground they covered.
 ## Needs a renderer (the pixels, and the meshes' data): a window opens.
 ##   godot --path game --resolution 1280x720 --script res://tools/check_streaming.gd
-##       [-- --only=stats,identity,parked,parked-legacy,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
+##       [-- --only=stats,identity,parked,parked-legacy,tangents,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
 ##       --barriers=classic|typed|panels (W2, W4: the whole city, the sectors and the game runs in that look; bake
 ##       the prebuilt city in it first)]
 ## Prints `check_streaming: OK` (exit 0) or the problems (exit 1). --soak=15 is the 15-minute
@@ -42,6 +43,7 @@ const Models := preload("res://scripts/models.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
+const BakeCity := preload("res://tools/bake_city.gd")
 ## x, z, heading (degrees: the camera looks that way): the spawn, then sector borders.
 const SPOTS := [
 	[-911.6, 278.6, 0.0],     # the spawn (Plac Defilad), inside sector -2,0
@@ -70,7 +72,7 @@ const SPOT_FRAMES := 150
 var problems: Array[String] = []
 ## What the OK line says (each part's result).
 var notes: Array[String] = []
-var only: PackedStringArray = ["identity", "parked", "pixels", "soak", "pass"]
+var only: PackedStringArray = ["identity", "parked", "tangents", "pixels", "soak", "pass"]
 ## The passes part (d) runs (--passes=): the strict ones (no frame may miss a sector in the view,
 ## none load at once) and the loading fix's (no proxy over PROXY_SHARE of the view's ground).
 var passes: PackedStringArray = ["heli", "car", "heli-low", "switch", "start", "look", "jump"]
@@ -108,6 +110,8 @@ func _run() -> void:
 		_parked_sectors(false)
 	if "parked-legacy" in only:
 		_parked_sectors(true)
+	if "tangents" in only:
+		_prebuilt_tangents()
 	if "pixels" in only:
 		_pixels()
 	if "soak" in only:
@@ -123,6 +127,38 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_streaming: %d problems" % problems.size())
 		quit(1)
+
+
+func _prebuilt_tangents() -> void:
+	var paths: Array[String] = ["res://map/proxies.scn"]
+	for file in DirAccess.get_files_at("res://map/sectors"):
+		if file.begins_with("s_") and file.ends_with(".scn"):
+			paths.append("res://map/sectors/".path_join(file))
+	if paths.size() == 1:
+		problems.append("tangents: no prebuilt sector scenes")
+		return
+	var surfaces := 0
+	var shaders := {}
+	for path in paths:
+		var packed := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+		if packed == null:
+			problems.append("tangents: cannot load " + path)
+			continue
+		var sector := packed.instantiate() as Node3D
+		var uses := BakeCity.mesh_tangent_uses(sector, shaders)
+		for mesh: ArrayMesh in uses:
+			var keep: PackedByteArray = uses[mesh]
+			for i in mesh.get_surface_count():
+				surfaces += 1
+				var format := mesh.surface_get_format(i)
+				if format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES:
+					continue  # the proxies: normal and tangent share their bytes there, nothing to save
+				if format & Mesh.ARRAY_FORMAT_TANGENT and not keep[i]:
+					problems.append("unused tangents: %s surface %d" % [mesh.resource_path, i])
+		sector.free()
+	if surfaces == 0:
+		problems.append("tangents: no city mesh surfaces found")
+	notes.append("%d prebuilt mesh surfaces checked for tangents" % surfaces)
 
 
 ## Leave a sector pending so the counters can be exercised without loading map assets.

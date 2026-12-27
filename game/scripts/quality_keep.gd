@@ -294,7 +294,7 @@ func _auto_verdict(m: Object) -> void:
 			# Code review 13 Dec: the cool steps taken live count too (High to Low is two, not one), so the next
 			# launch starts where this session ended; a hot drop earns nothing.
 			s.auto_drop = mini(int(s.auto_drop) + maxi(1, _cool_steps), 3)
-		elif not Tiers.blocks and not Tiers.mac and _auto_floor > _auto_s * STRUGGLE_SHARE:
+		elif Tiers.blocks_available() and not Tiers.blocks and not Tiers.mac and _auto_floor > _auto_s * STRUGGLE_SHARE:
 			# Nothing lower but the blocks: from the next launch (tiers.gd wants_blocks). A second time on one build
 			# keeps them until the next build: the city must not change its look every few launches.
 			s.auto_blocks = 2 if int(s.auto_blocks) < 0 else 1

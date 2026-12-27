@@ -5,8 +5,8 @@ extends "res://scripts/activity.gd"
 ##
 ## A course with a `spot` in closed_courses.json also starts in the street (F 2026-12-24, "something on the map you
 ## can drive up to and start the race", docs/design/race-start-spot.md): a flag on both maps and a row in QUESTS under
-## RACES; a circle at the kerb and a course board on the pavement; WYŚCIG / RACE once the car stops in it, the offer
-## card with the lap drawn, and the same race. The result offers the lap again and, on a course with a camera of its
+## RACES; a circle at the kerb and a course board on the pavement; driven into, the offer card with the lap drawn (none when
+## the player chose this start: start_circle.gd), and the same race. The result offers the lap again and, on a course with a camera of its
 ## own, the same lap in the other view.
 ##
 ## This script is the run: the fade, the grid, 3-2-1, the status line, RESET, the result and the
@@ -46,6 +46,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const RaceWalk := preload("res://scripts/race_walk.gd")
+const LapSketch := preload("res://scripts/lap_sketch.gd")
 
 ## The course's look with its street kit (street_level.gd, street_parts.gd), loaded when a race or a start board first
 ## needs it (`_scenery`) and not with the game: preloaded, its 4,500 lines are compiled together with
@@ -71,14 +72,9 @@ const LOOK_SIDE := 28.0
 const BEND_M := 10.0
 const LOOK_TURN := Vector2(70.0, 110.0)
 const PILL := "closed_race"
-## The start in the street: its button, how near its circle and board are drawn, the button comes (standing) and
-## the open card goes again (m), the circle's radius.
+## The start in the street, a start circle (start_circle.gd): its button, how near its circle and board are drawn (m).
 const SPOT_PILL := "race_spot"
 const SPOT_SEEN := 120.0
-const SPOT_NEAR := 7.0
-const SPOT_LEFT := 20.0
-const SPOT_R := 2.8
-const SPOT_KMH := 6.0
 const SPOT_POLL := 0.25
 ## The board stands this far past the carriageway (m).
 const BOARD_OFF := 1.7
@@ -292,7 +288,7 @@ func setup(world: Node3D) -> void:
 			if bool(vehicle.call()[2]):  # it took off since the last look at the start (Astra R01, 2026-12-26)
 				_toast("land_first")
 			else:
-				_ask())
+				enter_circle(_spot["at"], false))
 	var panel: Variant = hud.get("settings_panel")
 	if panel is Control and (panel as Control).has_signal("changed"):
 		(panel as Control).connect("changed", func(key: String, v: Variant) -> void:
@@ -357,13 +353,7 @@ func _idle_tick(dt: float) -> void:
 		near = {}
 	if near != _spot:
 		_show_spot(near)
-	var stands: bool = not near.is_empty() and p.distance_to(near["at"]) < SPOT_NEAR and absf(float(v[1])) < SPOT_KMH
-	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(spot_pill) or hud.pill_free_for(spot_pill)):
-		if not hud.pill_shown(spot_pill):
-			var w := _say("spot")
-			hud.show_pill(str(w[0]), str(w[1]), spot_pill)
-	elif hud.pill_shown(spot_pill):
-		hud.hide_pill()
+	circle_tick(near.get("at", Vector2.INF), spot_pill, _say("spot"))
 
 
 ## Whether the starts are in the game: for our own tests alone (DEV's switch or a test's flag; F 2026-12-24: "we
@@ -413,7 +403,7 @@ func _show_spot(s: Dictionary) -> void:
 	if s.is_empty():
 		return
 	var at: Vector2 = s["at"]
-	set_mark(Vector3(at.x, _ground(at), at.y), SPOT_R, GOLD)
+	set_mark(Vector3(at.x, _ground(at), at.y), StartCircle.R, GOLD)
 	_mark.pattern = Beacon.Pattern.CHEQUER
 	var lane := graph.snap(at, 12.0, Vector2.ZERO, true, true)
 	if lane.is_empty():
@@ -427,12 +417,11 @@ func _show_spot(s: Dictionary) -> void:
 	_board.global_transform = xf
 
 
-## The button pressed: the offer, with the player's course and the race's own camera.
-func _ask() -> void:
+## The course of the circle the car is in, with the race's own camera.
+func enter_circle(at: Vector2, go: bool) -> void:
 	_course_id = str(_spot["id"])
 	_from_above = false
-	intent = "meet"
-	_offer()
+	super(at, go)
 
 
 func _offer_card() -> Dictionary:
@@ -468,13 +457,6 @@ func _sketch_spots(_lap: ClosedCourse) -> Array:
 	return []
 
 
-## Driving away puts the card down, and so does taking off.
-func _left_spot() -> bool:
-	var v: Array = vehicle.call()
-	var p: Vector3 = v[0]
-	return _spot.is_empty() or bool(v[2]) or Vector2(p.x, p.z).distance_to(_spot["at"]) > SPOT_LEFT
-
-
 ## --closed-race=spot: the car in the circle, `:card` with the offer up.
 func _stand_in() -> void:
 	var at: Vector2 = _spots[0]["at"]
@@ -485,51 +467,7 @@ func _stand_in() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:
 			if phase == Phase.IDLE and not _spot.is_empty():
 				hud.hide_pill()
-				_ask())
-
-
-## The lap as the offer card draws it: the way round, the line, and the way it is driven.
-class LapSketch extends Control:
-	const SIZE := Vector2(96.0, 72.0)
-	const PAD := 9.0
-	var way := PackedVector2Array()
-	var points := 1.0
-	## A lap; else a way from a start to a finish.
-	var closed := true
-	var spots: Array[Array] = []
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		if way.size() < 3:
-			return
-		var box := Rect2(way[0], Vector2.ZERO)
-		for p in way:
-			box = box.expand(p)
-		var room := size - Vector2.ONE * PAD * 2.0 * points
-		var zoom := minf(room.x / box.size.x, room.y / box.size.y)
-		var line := PackedVector2Array()
-		for p in way:
-			line.append(size * 0.5 + (p - box.get_center()) * zoom)
-		if closed:
-			line.append(line[0])
-		draw_polyline(line, Color("#141418"), 7.0 * points, true)
-		draw_polyline(line, GOLD, 3.4 * points, true)
-		for s: Array in spots:
-			var at := size * 0.5 + ((s[0] as Vector2) - box.get_center()) * zoom
-			draw_circle(at, 6.5 * points, Color("#141418"), true, -1.0, true)
-			draw_circle(at, 4.6 * points, s[1], true, -1.0, true)
-		# The line, a chequered tile, and an arrow a little way on.
-		var q := 2.6 * points
-		for k in 9:
-			draw_rect(Rect2(line[0] + (Vector2(k % 3, k / 3) - Vector2.ONE * 1.5) * q, Vector2.ONE * q),
-					Color.WHITE if k % 2 == 0 else Color("#141418"))
-		var i := line.size() / 2
-		var d := (line[i + 1] - line[i]).normalized()
-		var n := Vector2(-d.y, d.x)
-		draw_colored_polygon(PackedVector2Array([line[i] + d * 7.0 * points, line[i] - d * 4.0 * points + n * 6.0 * points,
-				line[i] - d * 4.0 * points - n * 6.0 * points]), Color.WHITE)
+				enter_circle(_spot["at"], false))
 
 
 func _say(key: String) -> Array:
@@ -569,8 +507,6 @@ func _tick(dt: float) -> void:
 		_veil.modulate.a = move_toward(_veil.modulate.a, _veil_to, dt / FADE)
 		if _veil.modulate.a <= 0.0 and _veil_to <= 0.0:
 			_veil.visible = false
-	if phase == Phase.OFFER and _left_spot():
-		withdraw()
 	if _lent >= 0 and not _from_above and course != null and _fcam != null:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:

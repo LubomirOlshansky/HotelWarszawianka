@@ -765,7 +765,8 @@ func _wk_scatter(piece: PackedVector2Array, y: float, d: Vector2, seed: int, ds:
 # --- The blocks behind the Wybrzeże blocks (docs/landmarks/specs/wk_back.md) -----------------------
 # Plain mapped outlines in the Pawilon Tańca reel's background: the new slab beside the power
 # station, the sand-coloured west wing of the courtyard block, and four Lipowa houses. L2, found by
-# their first point like wk_blocks_*; `WKB` holds each one's dress.
+# their first point like wk_blocks_*; `WKB` holds each one's dress
+# (`stacks`: the colour of one balcony column on every long wall).
 
 const WKB := {
 	"wk_back_a": {"at": [Vector2(186.5, -715.8)], "h": 20.8, "wall": "#cbc8c0", "slab": "#e2e0da",
@@ -773,12 +774,13 @@ const WKB := {
 	"wk_back_b": {"at": [Vector2(88.6, -866.6)], "h": 24.1, "wall": "#dbc78f", "slab": "#efe6d0",
 			"frame": "#4a3d33", "floors": 8, "pitch": 2.95, "style": "casement", "roof": ["flat"]},
 	"wk_back_c": {"at": [Vector2(13.5, -847.5)], "h": 17.5, "wall": "#e6e3da", "slab": "#f2f0ea",
-			"frame": "#4a4f55", "floors": 5, "pitch": 3.2, "style": "casement", "roof": ["flat"]},
+			"frame": "#4a4f55", "floors": 5, "pitch": 3.2, "style": "casement", "roof": ["flat"],
+			"stacks": "#4c5055"},
 	"wk_back_d": {"at": [Vector2(65.1, -822.7)], "h": 20.8, "wall": "#e2dccb", "slab": "#f0ebde",
 			"frame": "#4b4540", "floors": 6, "pitch": 3.2, "style": "casement", "roof": ["hip"]},
-	"wk_back_e": {"at": [Vector2(77.1, -772.5), Vector2(91.3, -769.0)], "h": 20.8, "wall": "#dcd8cc",
-			"slab": "#ece8dc", "frame": "#4b4540", "floors": 6, "pitch": 3.2, "style": "casement",
-			"roof": ["flat", "hip"]},
+	"wk_back_e": {"at": [Vector2(77.1, -772.5), Vector2(91.3, -769.0)], "h": 20.8, "wall": "#e8dcc4",
+			"slab": "#f0e8d8", "frame": "#4b4540", "floors": 6, "pitch": 3.2, "style": "casement",
+			"roof": ["hip", "hip"], "stacks": "#8f8478"},
 }
 const WKB_ROOF := Color("#6d7176")
 const WKB_TILES := Color("#a34b3e")
@@ -886,3 +888,8 @@ func _wkb_faces(poly: PackedVector2Array, spec: Dictionary, wall: Color, slab: C
 			kit_ledge(0.0, width, _g + 3.3, 0.25, slab, 0.12)
 		else:
 			kit_panes(cols, rows, 1.1, 1.7, PAL_GLASS_DARK, 0.04)
+		if spec.has("stacks") and width > 8.0:
+			kit_face(-0.07)
+			for y: float in rows.slice(1):
+				kit_balcony_run(width * 0.5 - 1.6, width * 0.5 + 1.6, y - 0.75, Rail.SOLID, Color(str(spec["stacks"])), slab, 1.0)
+			kit_face(0.0)

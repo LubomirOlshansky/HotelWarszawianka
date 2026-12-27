@@ -21,8 +21,9 @@ doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "S
 
 --fresh[ --barriers=LOOK][ --fence-v2]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
---if-needed and tools/verify.sh use it). With --barriers=typed a city stamped with another walls
-look counts as stale (tools/export_android.sh --skip-city).
+--if-needed and tools/verify.sh use it). The prebuilt resource headers must use 64 KiB zstd blocks.
+With --barriers=typed a city stamped with another walls look counts as stale
+(tools/export_android.sh --skip-city).
 
 --inputs: no map needed. Follows game/tools/bake_city.gd through the scripts it reaches (res://
 paths, `extends`, class_name uses, comments left out) and fails when a reached script, or a
@@ -33,6 +34,7 @@ props.gd say, left the prebuilt city "fresh"). A change to a city input needs th
 Prints one line per check: OK / WARN / FAIL. Exits 1 if any check fails.
 Reads only; writes nothing.
 """
+import io
 import ast
 import hashlib
 import json
@@ -287,7 +289,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd",
                "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
-               "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
+               "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
                "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
                "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
@@ -1002,6 +1004,40 @@ def rule_mismatch(stamp, fence_v2):
     return ""
 
 
+def packed_resource(f):
+    """Whether an open file is a whole RSCC resource packed with zstd in 64 KiB blocks (the block
+    table adds up to the file's length and the closing magic is there; the blocks aren't unpacked)."""
+    header = f.read(16)
+    if len(header) != 16:
+        return False
+    magic, mode, block_size, raw_size = struct.unpack("<4sIII", header)
+    if magic != b"RSCC" or mode != 2 or block_size != 65536 or raw_size == 0:
+        return False
+    count = raw_size // block_size + 1
+    table = f.read(count * 4)
+    if len(table) != count * 4:
+        return False
+    f.seek(16 + len(table) + sum(struct.unpack("<%dI" % count, table)))
+    return f.read() == b"RSCC"
+
+
+def first_unpacked_resource(map_dir):
+    paths = [os.path.join(map_dir, name) for name in ("index.res", "proxies.scn")]
+    for folder in ("sectors", "shared"):
+        for root, dirs, files in os.walk(os.path.join(map_dir, folder)):
+            dirs.sort()
+            paths.extend(os.path.join(root, f) for f in sorted(files) if f.endswith((".res", ".scn")))
+    for path in paths:
+        try:
+            with open(path, "rb") as f:
+                if packed_resource(f):
+                    continue
+        except OSError:
+            pass
+        return os.path.relpath(path, map_dir)
+    return ""
+
+
 def city_state(keys, split_digest, look="", fence_v2=False):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
@@ -1020,6 +1056,8 @@ def city_state(keys, split_digest, look="", fence_v2=False):
     # An input the stamp lists but the tree no longer has (a deleted street-front set) is stale too:
     # the sectors still hold what it drew (Codex review 2026-12-12, platform #4).
     changed += ["%s (removed)" % p for p in removed_inputs(stamp.get("inputs", {}), city_inputs())]
+    changed += [p for p, digest in stamp.get("tangent_shaders", {}).items()
+                if sha256_file(os.path.join(ROOT, "game", p)) != digest]
     if split_digest and stamp.get("split") != split_digest:
         changed.insert(0, "the sector split")
     # --barriers=LOOK: a city baked in another walls look is not the one asked for (Codex review
@@ -1032,6 +1070,9 @@ def city_state(keys, split_digest, look="", fence_v2=False):
         changed.insert(0, mismatch)
     if changed:
         return "STALE", "built from another %s: %s" % (", ".join(changed[:4]), rebuild)
+    unpacked = first_unpacked_resource(MAP)
+    if unpacked:
+        return "STALE", "%s has no 64 KiB zstd resource header: %s" % (unpacked, rebuild)
     return "OK", "%d sector scenes, index.res and proxies.scn built from today's split, maps and scripts" % len(keys)
 
 
@@ -1184,6 +1225,14 @@ def inputs_check():
         failed += 1
     # The guards themselves (Codex review 2026-12-12): a key split over lines is still read, a key
     # that cannot be read is a gap, a street-block file is a city input, a deleted input is stale.
+    def rscc(mode, block, raw):
+        return io.BytesIO(b"RSCC" + struct.pack("<IIII", mode, block, raw, 5) + b"block" + b"RSCC")
+    good = rscc(2, 65536, 123).getvalue()
+    if not packed_resource(io.BytesIO(good)) or any(packed_resource(f) for f in (
+            rscc(2, 4096, 123), rscc(1, 65536, 123), rscc(2, 65536, 0), io.BytesIO(b"RSRC" + good[4:]),
+            io.BytesIO(good[:12]), io.BytesIO(good[:16]), io.BytesIO(good[:-1]), io.BytesIO(good[:-4]))):
+        print("check_map_data: FAIL: the packed resource check must ask for a whole 64 KiB RSCC zstd file")
+        failed += 1
     split_key = "key=map-derived-${{ hashFiles(\n 'game/scripts/**'\n)}}"
     if key_gaps_in(split_key, ["scripts/a.gd", "data/street_blocks/1.bin"]) != ["data/street_blocks/1.bin"]:
         print("check_map_data: FAIL: the cache-key reader misses a street_blocks gap in a key split over lines")
