@@ -218,7 +218,8 @@ func _fill(g: int, first: bool) -> void:
 		boars.append(b)
 
 
-## As many instances as there are boars and boxes.
+## As many instances as there are boars and boxes. A new count wipes every instance, so only `reset` and `_draw` call it:
+## anywhere else the whole herd is gone from the picture until the next `tick`.
 func _fit() -> void:
 	if _mm.instance_count != boars.size():
 		_mm.instance_count = boars.size()
@@ -242,8 +243,6 @@ func refill(dt: float, truck: Vector3) -> int:
 		if _gone[g] > BACK_S and Vector2(truck.x - at[0], truck.z - at[1]).length() > BACK_M:
 			_gone[g] = 0.0
 			_fill(g, false)
-	if boars.size() > had:
-		_fit()
 	return boars.size() - had
 
 
@@ -533,6 +532,8 @@ func _ride(b: Boar, dt: float, truck: Transform3D) -> void:
 
 
 func _draw(dt: float) -> void:
+	if _mm.instance_count != boars.size() or _boxes.instance_count != _things.size():
+		_fit()
 	var box := AABB(boars[0].xf.origin, Vector3.ZERO)
 	for i in boars.size():
 		var b := boars[i]
