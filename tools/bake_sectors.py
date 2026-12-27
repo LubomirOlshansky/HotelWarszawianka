@@ -171,6 +171,15 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    # wola_karolkowa.gd: unnamed apartment and historic outlines.
+    (-3101.0, 138.0, -3013.0, 200.0),  # wk_grzybowska85
+    (-3093.0, 201.0, -3008.0, 242.0),  # wk_grzybowska85a
+    (-3003.0, 188.0, -2977.0, 226.0),  # wk_przyokopowa35
+    (-3109.0, 828.0, -3088.0, 856.0),  # wk_przyokopowa10
+    (-3090.0, 583.0, -3063.0, 620.0),  # noho_office
+    (-3060.0, 388.0, -2999.0, 430.0),  # wk_hrubieszowska6a and the two attached ranges
+    (-3062.0, 444.0, -3035.0, 466.0),  # wk_hrubieszowska7
+    (-3089.0, 449.0, -3057.0, 472.0),  # wk_hrubieszowska9
     (1438.0, -174.0, 1440.0, -172.0), (1464.0, -136.0, 1466.0, -134.0),
     (1481.0, -134.0, 1484.0, -132.0), (1427.5, -160.5, 1430.0, -158.0),  # nar_wybrzeze
     (1293.0, -414.5, 1295.5, -412.0), (1272.5, -446.5, 1275.0, -444.0),  # nar_toalety
@@ -710,7 +719,11 @@ SITE_AREAS = [
     (-2748.0, -2282.0, -2657.0, -2167.0),   # Babka Tower's 34 m office block (landmarks.gd TOWERS babka "with")
     (-2700.0, 560.0, -2655.0, 650.0),       # The Warsaw HUB's towers (landmarks.gd TOWERS "at")
     (-2723.0, 487.0, -2689.0, 538.0),       # and its round-ended hotel tower (TOWERS crowne "at")
-    (-3085.0, 690.0, -2745.0, 915.0),       # Wola's 19. Dzielnica estate (landmarks.gd D19_ESTATE's box)
+    (-3085.0, 690.0, -2745.0, 915.0),       # Wola's 19. Dzielnica estate (wola.gd D19_ESTATE's box)
+    # wola_d19_east: the three houses west of the lawn, and H03 in the north-east ring.
+    (-2879.0, 690.0, -2768.5, 881.0),
+    (-2797.0, 647.0, -2722.0, 707.0),
+    (-2992.0, 892.0, -2935.0, 926.0),       # kolejowa43: Kolejowa 43, southern wing of 19. Dzielnica (wola.gd)
     (-2884.0, 526.0, -2738.0, 656.0),       # and Asbud's Towarowa Towers quarter (ASBUD_ZONE's box)
     (-2795.0, 805.0, -2465.0, 1000.0),  # Stacja Muzeum, its sidings and Nocny Targ
     (-3112.0, 928.0, -2928.0, 1046.0),  # Kolejowa 8/10, the pinball museum, the teal club
@@ -903,6 +916,18 @@ SITE_AREAS = [
     (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
     (302.0, -1645.0, 329.0, -1605.0),   # klopotowskiego_2 (kladka_houses.gd): the unnamed slab outline
     (380.0, -1657.0, 407.0, -1634.0),   # okrzei_1a (kladka_houses.gd): the unnamed tower outline
+    # wola_okopowa.gd: boxes enclose the means of the parts selected by each site's finder.
+    (-2864, -230, -2860, -226),  # wo_chlodna64
+    (-2806, -287, -2782, -234),  # wo_unia
+    (-2882, -317, -2822, -277),  # wo_ogrodowa
+    (-2739, 66, -2712, 71),      # wo_grzybowska
+    # wola_przyokopowa.gd: narrow boxes round the unnamed outline centres, including joined parts.
+    (-3068, -70, -3066, -68), (-3065, -8, -3063, -6), (-3057, 31, -3055, 33),
+    (-3096, -112, -3094, -110), (-3009, -84, -3007, -82), (-3035, -133, -3033, -131),
+    (-2992, -122, -2990, -120), (-2952, 82, -2950, 84), (-2930, 85, -2928, 87),
+    (-2918, 74, -2916, 76), (-2922, 63, -2920, 65), (-2973, -37, -2971, -35),
+    (-2979, 45, -2977, 47), (-2977, 40, -2975, 41), (-2979, 60, -2978, 61),
+    (-3007, 49, -3005, 51), (-3103, 90, -3101, 92),
     (-112.0, -1180.0, -55.0, -1128.0),   # karowa_corner_pavilions (kladka_west.gd): the four unnamed outlines
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm
@@ -1358,6 +1383,8 @@ def main(map_dir):
     index["cut_walls"] = [{"k": ln["k"], "ty": ln.get("ty", ""), "p": ln["p"]} for ln in data.get("lines", [])
                           if (ln.get("k") == "wall" or (ln.get("k") == "fence" and str(ln.get("ty", "")).startswith("parapet")))
                           and _near_cut(ln["p"])]
+    # Roadside placement can check the same oriented shelter footprint before loading any sector.
+    index["shelter_footprints"] = data.get("shelters", [])
     # The car parks' outlines, city-wide: props and billboards keep off them (eggs.gd).
     index["lots"] = [{"k": a["k"], "p": a["p"]} for a in data.get("surfaces", []) if a["k"] == "parking"]
     index["sectors"] = {"size": SECTOR, "margin": MARGIN, "point_margin": POINT_MARGIN,

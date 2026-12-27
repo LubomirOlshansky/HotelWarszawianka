@@ -52,7 +52,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"play_drive", "play_fly", "play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
+		"play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_land", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
 
@@ -117,6 +117,11 @@ func _initialize() -> void:
 	await process_frame
 	_ride_entry()
 	_words()
+	var facts := {"street_records":{"title":["Rekord ulicy", "Street record"],
+			"rows":[[["Tamka","Tamka"],["Rekord · 15,0 s","Best · 15.0 s"]]]}}
+	var records := QuestBook._collection(facts)
+	_expect(records.size() == 1 and records[0].id == "col_street_records" and records[0].facts == facts.street_records.rows
+			and not records[0].has("progress"), "road records add Collection detail without a progression denominator")
 	var f := _facts()
 	_tabs(f)
 	_steps(f)

@@ -79,6 +79,7 @@ signal nitro_started
 signal jammed
 ## Loop 10a: rolled into the water, at `speed` m/s (once; the game splashes and tows it out).
 signal splashed(speed: float)
+signal relocated
 
 @export var max_speed := 30.0        # m/s, about 108 km/h
 ## Loop 3d-1: the most the gas asks for here (main.gd sets it in a pedestrian zone: 20 km/h).
@@ -1707,6 +1708,7 @@ func relocate(to: Transform3D) -> void:
 			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
+	relocated.emit()
 
 
 ## The stuck offer starts again from here (a tow has just moved the car, maybe only a few metres).
@@ -1731,6 +1733,7 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	relocated.emit()
 	if rally != null:
 		rally.reset()
 	_body.position.y = 0.0

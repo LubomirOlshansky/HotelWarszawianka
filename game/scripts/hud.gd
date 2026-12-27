@@ -277,7 +277,7 @@ var climb := 0.0
 var flying := false
 ## A guided flight (tajny_klient.gd, first_flight.gd): the ▲ ▼ pads and the ✕ are away, and hints about flying keep quiet.
 var guided := false
-## Whether the opening has unlocked HELI and the phone.
+## Whether the opening has unlocked the phone.
 var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
 ## safe area in pixels.
@@ -290,16 +290,15 @@ var _speed: Label
 ## Screens v3: "km/h" beside the number, and the pill under both.
 var _speed_unit: Label
 var _speed_plate: StyleBoxFlat
+var _radar_flash := 0.0
 var _speed_text := ""
 var _vehicle_button: Button
 ## Older fixtures share one access flag. Governed saves resolve the two independently.
 var flight_access := Callable()
 var _vehicle_locked := false
-## A locked HELI pressed: rings the friend whose chapter opens it (story_quests.gd `bind_opening`: Kebabulo) and returns true;
-## false when nobody can ring now, and the toast says it instead.
-var heli_call := Callable()
 const LOCKED_ALPHA := 0.45
 static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
+static var LOCKED_HELI_MAP: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked_map")
 var _phone_button: Button
 ## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
 var phone_badge := 0
@@ -2642,6 +2641,31 @@ func toast(text: String, gloss := "", priority := Messages.INFO, objective_id :=
 			"text_pl": text, "text_en": gloss, "objective_id": objective_id, "resume_reading": resume_reading})
 
 
+func street_control() -> bool:
+	return visible and not settings_open() and not full_map_open() and not phone_open() \
+			and not pause_open() and _history_panel == null
+
+
+func street_readable() -> bool:
+	return messages.request({"channel": "toast", "priority": Messages.INFO, "optional": true,
+			"words": 4, "probe": true}) == Messages.SHOW
+
+
+func street_receipt(id: String, pair: Array, life: float, availability: Callable) -> int:
+	_sync_messages()
+	return messages.request({"id": id, "channel": "toast", "priority": Messages.INFO, "optional": true,
+			"text_pl": pair[0], "text_en": pair[1], "expires": life, "availability": availability})
+
+
+func street_flash() -> bool:
+	if not _speed.visible or not street_control():
+		return false
+	_radar_flash = 0.65
+	_speed_plate.border_color = ACCENT
+	_speed_plate.set_border_width_all(maxi(2, roundi(2.0 * pt)))
+	return true
+
+
 ## Activities retire the instruction and the dialogue of a completed stage together.
 func withdraw(id: String) -> void:
 	messages.withdraw(id)
@@ -4190,6 +4214,12 @@ func _process(dt: float) -> void:
 
 
 func _frame(dt: float) -> void:
+	if _radar_flash > 0.0:
+		_radar_flash = maxf(0.0, _radar_flash - dt)
+		var tint := 1.0 if Access.calm and _radar_flash > 0.0 else minf(1.0, _radar_flash / 0.45)
+		_speed_plate.border_color = UiKit.LINE2.lerp(ACCENT, tint)
+		if _radar_flash == 0.0:
+			_speed_plate.set_border_width_all(maxi(1, roundi(pt)))
 	# The pause owner covers the HUD. All three reading clocks and their queues see the same time.
 	var covered := get_tree().paused or not visible
 	var reading_dt := 0.0 if covered or _history_panel != null else dt
@@ -7901,16 +7931,14 @@ func refuse_locked() -> bool:
 	return _vehicle_locked
 
 
-## Players tap the locked chip again and again (build 21: 7 of 28, three times in a row), so the tap
-## leads to the helicopter: Kebabulo's call when it can ring, else one toast that says how to earn it.
-## Over an open card (his call, his offer) it says nothing: the card names the helicopter, and a toast
-## queued behind it held back the first instruction of the chapter.
+## Says whose helicopter it is and what earns it; from the phone's unlock on, Kebabulo's job is on the map too. Nothing over
+## an open card: a toast queued behind his offer held back the first instruction of the chapter.
 func explain_locked() -> void:
 	heli_refused.emit()
-	if card_showing():
+	if card_showing() or toast_is(LOCKED_HELI[0]) or toast_is(LOCKED_HELI_MAP[0]):
 		return
-	if not heli_call.is_valid() or not bool(heli_call.call()):
-		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+	var words := LOCKED_HELI_MAP if vehicle_shown else LOCKED_HELI
+	toast(words[0], words[1], Messages.ALERT)
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.

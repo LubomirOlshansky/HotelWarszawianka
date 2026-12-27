@@ -39,7 +39,6 @@ dominikanie.md
 duch.md
 dworzec_wodny.md
 dzieciatka.md
-dzielnica19.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
@@ -84,7 +83,6 @@ misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
 mostowski.md
-mpw.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
@@ -174,7 +172,6 @@ wiejska_row.md
 wizytki.md
 wola_center.md
 wschodnia.md
-wtt.md
 zachodni_brzezek.md
 zielonoswiatkowy.md
 zwycieska.md

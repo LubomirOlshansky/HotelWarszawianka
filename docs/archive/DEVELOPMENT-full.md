@@ -5515,6 +5515,12 @@ construction fills with two paved yards and a lawn. It keeps 279 street cars and
 from version 1. The changes since version 1 are 145 parked cars, 9 trees, 38 surfaces and a net 184
 markings. `tools/check_map_data.py` records the counts. The lot and sector bakes follow the ground pass.
 
+**Map batch 4 (2026-12-27).** The last grounds of the squares, laid together. Krakowskie Przedmieście by
+Copernicus (`tools/krakowskie_ground.py` version 3): lawns, the University yard in one stone, 10 more trees.
+Behind Aleje (`tools/aleje_ground.py` version 4): the palace's paving edge, no car against its neighbour.
+The Vistula boulevards (`tools/bulwary_ground.py`): 4 slab and stone grounds, 54 strips and bands, 5 grey cycle
+paths, with 122 lamp pools in `lights.bin`. Counts: trees3d 339312, crowns 56552, parked 44088, surfaces 3532.
+
 **Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
 road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
 between two OSM ways: 377 places. Lanes that go on are paired through the graph's links, their lines run
@@ -6312,6 +6318,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--radio-log` | loop MW-5: print `radio:` lines (tunes, track changes, host lines with the gap since the last, unlocks, PÓŁNOC FM on air / reruns) and the city sounds' `sounds:` lines (emitters on and off, chimes, tolls, the 02:00 beat) |
 | `--unlock=all\|N[,N]` | loop MW-5: every PÓŁNOC FM track for this run (nothing saved), or open track N as an egg would (toast, saved unless `--nosave`) |
 
+| `--street-records=off` | Disable road records and the FOTORADAR signs for comparison runs. |
+| `--street-records=log` | Print each placed FOTORADAR camera ID and world position once as a `street_records: camera` line. |
+| `--record-drive=tamka\|marsz\|swiet\|aleje` | Follow the validated camera lane past both block timing planes and print completions, feedback and admission failures. Run with `--nosave --notitle --free`. |
 | `--notitle` | skip the title screen (the testing flags `--demo --shots --autopilot --race --mission --rival --bench` skip it anyway) |
 | `--title` | show the title screen even with those flags (for screenshots) |
 | `--kebab=N` | put the car in a stand's ring and take kebab order N (the same N gives the same order; stand N mod 7) |
@@ -6329,7 +6338,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--closed-race=go` / `--closed-race=bot` (each with `:rivals:N`, 1 to 7, and `:course:ID`, e.g. `koszyki_loop`, the track seen from behind the car; `:look:0` without its street level; `:above` the same race from above) / `--closed-race=go:course:ID:walk:STEP[,FROM,TO]` (with `--out=DIR`) / `--closed-race=0` | 2026-12-22: closed-city racing's test version (closed_race.gd): `go` puts the car on the Palace loop's grid 1.5 s after the city is built (the same as the DEV page's TOR / TRACK button); `bot` turns `--autopilot` on, a driver like the rivals' drives the player's car for the two laps and the result card is left; prints `closed race: home, place ...` with every time. `walk` (2026-12-24, race_walk.gd): no race, the car is put down every STEP m of the lap (FROM to TO), the race camera's pictures ahead, left and right and `walk.json` go to `--out`, then the game quits; needs a renderer (tools/race_street.py runs it) |
 | `--river-race=go` (with `:bot[:careful\|full\|beginner]`, `:laps:N` or `:from:METRES`), `--river-log` | Puchar Wisły's test grid. The default is two laps. `:from:METRES` starts the boat at that course position and the finish stays at the lap line. Standalone `--from:METRES` and `--laps=N` also work. Add `:still` to suppress the first-start instruction or `:nohud` to hide the HUD until exiting the heat. The bot drives the selected style and returns to the car after the result card. The log prints the start and result. |
 | `--rally=go` / `--rally=bot` / `--rally=spot[:card]` (each with `:above`) / `--rally=0` | The rally stage on Karowa (`rally.gd`): straight to the start line in the lent car, from behind it or from above; driven by itself; the car in the start's circle in the street (`:card` with the offer up); none. |
-| `--boar-rush=go` / `--boar-rush=bot` / `--boar-rush=spot` / `--boar-rush=0` | The timed boar round-up by the Palace (`boar_rush.gd`): straight to its start, the trailer on; driven by itself along the data's `bot` way; at its circle in the street, with the map mark and the QUESTS row as players will get them; off. In the game: Settings, DEV, TESTY, DZIKI |
+| `--boar-rush=go` / `--boar-rush=bot` / `--boar-rush=lift` / `--boar-rush=spot` / `--boar-rush=0` | The timed boar round-up by the Palace (`boar_rush.gd`): straight to its start, the trailer on; driven by itself along the data's `bot` way; the trailer full and the time up, for the flight to the park; at its circle in the street, with the map mark and the QUESTS row as players will get them; off. In the game: Settings, DEV, TESTY, DZIKI |
 | `--toilets=go` / `--toilets=bot[:KMH[:all]]` / `--toilets=0` | The portable toilets on Wisłostrada (`toilet_run.gd`): straight into the big rig; driven by itself at KMH (24; the rig does 90), waiting for those who run unless `all`; each with `:at:M` (from metre M of the way); off. In the game: Settings, DEV, TESTY, KIBELKI |
 | `--night-tour=go` / `auto` / `call` / `0`, `--night-tour-log` | Latarnik's rainy night drive (`tour.gd`, `data/night_tour.json`), a second after the city is built: the car stands by him on Frascati and the drive begins; the same with the cards answered by themselves; he phones; off. In the game: Settings, DEV, TESTY, NOCNA TRASA |
 | `--bus-tour=stand[:ID]` / `go[:ID[:METRE]]` / `bot[:ID[:METRE]]` / `1` / `0` (ID `trakt`, `szklo` or `praga`) | 2026-12-25: the sightseeing bus (bus_tour.gd), about 1.5 s after the city is built: the car in the circle beside the parked bus; a tour under way, from that metre of its way; the same driven by the game to its receipt; only the log and the stops open at once; none at all |

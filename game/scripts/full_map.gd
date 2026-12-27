@@ -46,7 +46,7 @@ signal seen(id: String)
 signal notebook(target: String)
 ## PLAY NOW's START on an offer (play_now.gd); the map has closed, play_start.gd begins it.
 signal play_started(offer: Dictionary)
-## What was done with PLAY NOW (`how` shown, start, drive), for the play stats.
+## What was done with PLAY NOW (`how` shown, start), for the play stats.
 signal play_noted(how: String, offer: Dictionary)
 
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
@@ -54,6 +54,7 @@ const Lang := preload("res://scripts/lang.gd")
 const MapArt := preload("res://scripts/map_art.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 ## The route by road (nav rethink 2026-12-13): line and outline widths (pt), and how near (m) its
 ## first point must be to the car for the line to start at the car.
 const FULL_ROUTE_W := 4.0
@@ -607,7 +608,6 @@ func _build() -> void:
 	_play.pt = pt
 	_play.folded = _play_folded
 	_play.started.connect(_play_start)
-	_play.driven.connect(_play_drive)
 	_play.chosen.connect(func(_o: Dictionary) -> void:
 		_fit()
 		var to := _play.place_of(_play.pick)
@@ -1016,7 +1016,7 @@ func open(at: Vector2, yaw: float) -> void:
 	_did_hold = false
 	_did_pin = false
 	_play_shown = false
-	_play.set_offers([] as Array[Dictionary], at, flying)
+	_play.set_offers([] as Array[Dictionary], at)
 	_play.pick = 0
 	_screen.close()
 	_screen.tab = ""  # each visit's QUESTS opens on its first tab (First steps while they last)
@@ -1558,7 +1558,7 @@ func _rebuild() -> void:
 	if not _built:
 		return
 	var busy := not (book.get("now", {}) as Dictionary).is_empty() or not bool(book.get("play_now", false))
-	_play.set_offers(PlayNow.offers(tabs, car, busy), car, flying)
+	_play.set_offers(PlayNow.offers(tabs, car, busy), car)
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):
@@ -1774,9 +1774,12 @@ func edge_rect() -> Rect2:
 	return r.grow(-24.0 * pt)
 
 
-## PLAY NOW's START: why not yet, on the map; else the map closes and the mission begins, at its start or by its call.
+## PLAY NOW's START: why not yet, on the map; else the map closes and
+## play_start.gd takes it: the way to its place, or its call.
 func _play_start(o: Dictionary) -> void:
 	var why: Array = can_teleport.call() if can_teleport.is_valid() else []
+	if why.is_empty() and flying and (o["place"] as Dictionary).is_empty() and str(o["kind"]) != "heli":
+		why = QuestBook.words("play_land")
 	if not why.is_empty():
 		_say(why)
 		return
@@ -1784,14 +1787,6 @@ func _play_start(o: Dictionary) -> void:
 	play_noted.emit("start", o)
 	close()  # first, or the open map is "a card up" and the start refuses itself
 	play_started.emit(o)
-
-
-## PLAY NOW's DRIVE THERE: its start becomes the pin, so the route is on the road when the map closes.
-func _play_drive(o: Dictionary) -> void:
-	print("full map: play now, drive to %s" % o["id"])
-	play_noted.emit("drive", o)
-	_pin(o["place"])
-	close()
 
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
@@ -2577,11 +2572,14 @@ func _say(lines: Array) -> void:
 	_fit()
 
 
-## The HUD's road route (the activity's own or target_route.gd's) on the screen, from the car to the
-## target at `tp` (empty: none, or it doesn't end near the target: the straight line then).
+## The HUD's road route on screen. A fixed pin may have a current route ending at its nearest lane.
 func _route_to(tp: Vector2) -> PackedVector2Array:
 	var pts: PackedVector2Array = hud.minimap_route() if hud != null and hud.has_method("minimap_route") else PackedVector2Array()
-	if pts.size() < 2 or to_screen(pts[pts.size() - 1]).distance_to(tp) > 40.0 * pt:
+	if pts.size() < 2:
+		return PackedVector2Array()
+	var fixed_pin: bool = markers.target_lane_fallback and hud.minimap_route_owner() == TargetRoute.OWNER \
+			and tp == to_screen(markers.destination)
+	if not fixed_pin and to_screen(pts[-1]).distance_to(tp) > 40.0 * pt:
 		return PackedVector2Array()
 	# Nav rethink 2026-12-13 (Codex finding): join the car only when the route starts at it; a
 	# straight link across a block to a route on another road is not a way to drive.
@@ -2725,9 +2723,6 @@ func _play_pad(button: int) -> bool:
 	match button:
 		JOY_BUTTON_X:
 			_play_start(_play.chosen_offer())
-		JOY_BUTTON_RIGHT_SHOULDER:
-			if not (_play.chosen_offer()["place"] as Dictionary).is_empty():
-				_play_drive(_play.chosen_offer())
 		JOY_BUTTON_DPAD_LEFT:
 			_play.choose(_play.pick - 1)
 		JOY_BUTTON_DPAD_RIGHT:

@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 MAP = os.path.join(os.path.dirname(HERE), "game", "map", "centrum.json")
 STAMP = "aleje_ground"
-VERSION = 3
+VERSION = 4
 TAG = "aleje"
 CARS_KEY = "aleje_cars"
 GROWN_KEY = "aleje_grown"
@@ -132,7 +132,7 @@ SURFACES = {
     "east_front_court": ("parking", "#68686c", ((-880, 552), (-864, 546), (-850, 577), (-871, 585))),
     # top_c: the office garden, slab passage and a separate leaf-filled circular bed.
     "palace_passage": ("concrete", SLABS, ((-884, 609), (-875, 601), (-869, 612), (-866, 629),
-        (-856, 650), (-851, 668), (-841, 693), (-860, 701), (-872, 672), (-878, 651), (-876, 645))),
+        (-856, 650), (-851, 668), (-841, 693), (-866, 699), (-876, 672), (-882, 652), (-880, 646))),
     "palace_parking": ("parking", "#777779", ((-864, 622), (-847, 617), (-838, 644), (-855, 650))),
     "poz_apron": ("concrete", SLABS, ((-918, 752), (-906, 747), (-900, 765), (-898, 777), (-908, 781))),
 }
@@ -502,7 +502,7 @@ def _yard_parking(layout, others):
                     continue
                 if paint:
                     dividers.update((i, i + 1))
-                if i not in empty and not _conflict(car, others):
+                if i not in empty and (x, z) not in EMPTY and not _conflict(car, others):
                     cars.append(car)
                     others.append(car)
             for i in sorted(dividers):
@@ -541,9 +541,10 @@ def _new_trees(out, layout, parked):
     out[TREES_KEY] = [row[:2] for row in rows]
 
 
+# Places left empty: a car there would touch its neighbour's doors or stand on a hatched corner.
+EMPTY = {(-900.5, 708.66), (-929.83, 638.64), (-908.88, 703.59), (-814.07, 846.63), (-819.95, 828.96)}
 # Small corrections to v1 bays whose nominal footprint touches a kerb, trunk or wall.
 STREET_ADJUST = {
-    (-900.5, 708.66): (-895.75, 707.91),
     (-959.58, 628.74): (-959.58, 628.99),
     (-938.17, 647.73): (-938.67, 647.73),
     (-936.23, 653.57): (-936.48, 653.57),
@@ -606,7 +607,7 @@ def apply(out):
     layout = YardLayout(out)
     parked = out["parked"]
     existing = _local_rows(parked, 4)
-    street = car_rows(out)
+    street = [car for car in car_rows(out) if tuple(car[:2]) not in EMPTY]
     for car in street:
         car[:2] = STREET_ADJUST.get(tuple(car[:2]), car[:2])
     street = [car for i, car in enumerate(street) if _conflict(car, street[:i]) is None]

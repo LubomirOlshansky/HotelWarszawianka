@@ -185,7 +185,7 @@ func _init() -> void:
 func _shadow_coverage() -> void:
 	var cam := FollowCamera.new()
 	cam.set_mode(FollowCamera.VIEW_RISING)
-	var distance := Main.CAMERA_DISTANCE
+	var distance := FollowCamera.CAMERA_DISTANCE
 	var margin := Main.FAR_MARGIN
 	for view in FollowCamera.VIEWS:
 		var widest := cam.widest(view, false)
@@ -239,7 +239,7 @@ func _shadow_coverage() -> void:
 
 
 func _shadow_span(cam: FollowCamera, height: float, widest: float, aspect: float, pitch: float, clearance: float) -> float:
-	var distance := Main.CAMERA_DISTANCE
+	var distance := FollowCamera.CAMERA_DISTANCE
 	var depth := cam.shadow_depth(height, widest, aspect, pitch, distance, distance, clearance, true)
 	return Vector3(height * aspect, height, depth).length()
 

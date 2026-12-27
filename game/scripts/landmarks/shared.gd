@@ -3443,7 +3443,7 @@ static func wiecha_plan() -> Array:
 
 # --- from landmarks/wola.gd -------------------------------------------------------------------------
 
-const MPW_BRICK := Color("#b4553f")
+const MPW_BRICK := Color("#a65a46")
 
 
 # --- Sąd Rejonowy przy Ogrodowej 51A (docs/landmarks/specs/sad_rejonowy_ogrodowa.md) ---------
