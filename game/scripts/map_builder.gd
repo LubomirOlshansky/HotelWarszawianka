@@ -117,7 +117,6 @@ const L_LOT_BAY := 23.0
 ## asphalt that the shader darkens by the distance from their middle (UV2.y).
 const L_TRACK := 24.0
 const L_GUTTER := 25.0
-const L_ROAD_SETTS := 26.0
 const LOTS_FILE := "res://map/lots.json"
 const GROUND_POC_FILE := "res://data/ground_poc.json"
 const GROUND_CLASSES_FILE := "res://data/ground_classes.json"
@@ -10359,7 +10358,7 @@ func _build_roads(st) -> void:
 			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
 		var finish: String = r.get("s", "")
-		_layer = L_ROAD_SETTS if finish == "setts" else (L_PLAZA if finish == "concrete" else L_ROAD)
+		_layer = L_PLAZA if finish == "concrete" else L_ROAD
 		var col: Color = COL["road_minor"] if minor else COL["road"]
 		if r.has("tone"):
 			col = Color(r["tone"])  # a car park's aisle in the lot's own asphalt (centralna_ground.py)
@@ -10370,9 +10369,6 @@ func _build_roads(st) -> void:
 		# and its paler asphalt poked up through the street in flags cut along the grid lines.
 		# A lower depth bias (between the rail beds' and the roads') keeps it under every street.
 		_drape_bias = MINOR_ROAD_BIAS if minor and keep >= 0.0 else keep
-		# Setts cover the asphalt wear strips while the paint and kerbs keep their own depth.
-		if finish == "setts" and keep >= 0.0:
-			_drape_bias = 0.337
 		_dk = int(r.get("dk", -1))
 		var full := _pts(r["p"])
 		var tapered: bool = r.has("wv")

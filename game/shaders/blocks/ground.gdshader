@@ -85,7 +85,7 @@ void fragment() {
 		base = mix(base, vec3(dot(base, vec3(0.33))), 0.45);
 		depth = 0.12;
 		soft = 1.25;
-	} else if (id == 6 || id == 24 || id == 25 || id == 26 || id == 22) {
+	} else if (id == 6 || id == 24 || id == 25 || id == 22) {
 		base *= 0.94 + 0.12 * tile;
 		depth = 0.12;
 		soft = 0.0;

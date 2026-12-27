@@ -14,4 +14,4 @@ Eight single buildings: marszalkowska_85, marszalkowska_87, wspolna_47, wolf_mar
 
 The shapes come from the 3D view and the LoD2 roofs, the fronts from dated street photos. Shaded rear walls and some roof fittings are approximate.
 
-The ground of the place (parked cars, yard paving, setts on Poznańska, trees) is a map pass and lands with the next joint map batch, not here. Until then the setts layer in `map_builder.gd` and `ground.gdshader` has nothing to draw.
+The ground of the place (parked cars, yard paving, setts on Poznańska, trees) is a map pass and lands with the next joint map batch, not here. The cobbles on Poznańska are drawn as plain road for now: their own ground layer changes the shader for old Adreno phones, which needs a phone run first, so it is left for a later change.
