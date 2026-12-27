@@ -182,7 +182,7 @@ func _mz_wall(a: Vector2, b: Vector2, out: Vector2, ya: float, yb: float, colour
 
 
 ## The seamed slopes follow a second plan ring. Capping that ring preserves every notch below.
-func _mz_roof(ring: PackedVector2Array, crown: PackedVector2Array, eaves: Array, ridge: float,
+func _mz_crown_roof(ring: PackedVector2Array, crown: PackedVector2Array, eaves: Array, ridge: float,
 		colour: Color, seam: float) -> void:
 	for i in ring.size():
 		var j := (i + 1) % ring.size()
@@ -253,7 +253,7 @@ func _mz_bank_roof() -> void:
 	var eaves: Array = []
 	eaves.resize(MZ_BANK.size())
 	eaves.fill(attic_eave)
-	_mz_roof(MZ_BANK_DECK, _ring_out(MZ_BANK_DECK, -0.52), eaves, MZ_BANK_RIDGE, MZ_BANK_ROOF, 4.3)
+	_mz_crown_roof(MZ_BANK_DECK, _ring_out(MZ_BANK_DECK, -0.52), eaves, MZ_BANK_RIDGE, MZ_BANK_ROOF, 4.3)
 	for side: Vector2i in [Vector2i(0, 10), Vector2i(1, 24), Vector2i(2, 2), Vector2i(3, 10)]:
 		var run := _mh_front(MZ_BANK_DECK, side.x, "office_rows")
 		_mz_yard_rows(run, side.y, [19.15], 0.78, 1.48)
@@ -343,7 +343,7 @@ func _mz_hip(ring: PackedVector2Array, crown: PackedVector2Array, eave: float, r
 	var eaves: Array = []
 	eaves.resize(ring.size())
 	eaves.fill(eave)
-	_mz_roof(ring, crown, eaves, ridge, roof, spacing)
+	_mz_crown_roof(ring, crown, eaves, ridge, roof, spacing)
 
 
 ## The long yard halls have no windows to speak of: what they show from above is a row of ridged
@@ -501,12 +501,12 @@ func _build_mazowiecka_11a(_site: Dictionary) -> void:
 	_mz_yard_rows(upper_yard, 7, [12.8, 16.10, 19.4], 1.77, 1.5)
 	var back := _mh_front(MZ_11A_WING, 2, "public_dark")
 	_mz_yard_rows(back, 5, [1.5, 5.1, 8.2], 1.28, 1.49)
-	_mz_arcade()
+	_mz_11a_arcade()
 
 
 ## The retained screen has three real openings. The old piers carry the cornice and collide
 ## individually, so the court between the screen and the brick gallery stays open.
-func _mz_arcade() -> void:
+func _mz_11a_arcade() -> void:
 	var width := _mh_front(MZ_11A_ARCADE, 0, "public_dark")
 	var g := _g
 	var arches := _mz_axes(width, [0.27, 0.5, 0.73])
@@ -707,7 +707,7 @@ func _build_mazowiecka_6_8(_site: Dictionary) -> void:
 	_mz_passage(MZ_68, MZ_68_OPEN, clearance, eave, MZ_68_WALL)
 	var crown: PackedVector2Array = [Vector2(-729.0, -364.3), Vector2(-724.7, -327.1),
 		Vector2(-720.3, -328.5), Vector2(-725.5, -365.1)]
-	_mz_roof(MZ_68, crown, [eave, eave, eave, eave], ridge, MZ_68_ROOF, 1.72)
+	_mz_crown_roof(MZ_68, crown, [eave, eave, eave, eave], ridge, MZ_68_ROOF, 1.72)
 	_mz_low_wing(MZ_68_LINK, 18.85, MZ_68_WALL.darkened(0.11), MZ_68_ROOF.darkened(0.08))
 
 	# The cross wing's flat deck and a small setback above the grid facing Dowcip.
@@ -802,7 +802,7 @@ func _build_mazowiecka_2_4(_site: Dictionary) -> void:
 		_wall(MZ_24[edge], MZ_24[j], g + (5.2 if edge == 0 else -1.1), g + eave,
 			_out(MZ_24, MZ_24[edge], MZ_24[j]), MZ_24_WALL)
 	_collide(MZ_24)
-	_mz_roof(MZ_24, crown, [eave, eave, eave, eave, eave, eave], ridge, MZ_24_ROOF, 1.85)
+	_mz_crown_roof(MZ_24, crown, [eave, eave, eave, eave, eave, eave], ridge, MZ_24_ROOF, 1.85)
 	var yard := _mh_front(MZ_24, 2, "office_rows")
 	_mz_yard_rows(yard, 10, [1.52, 6.28, 10.5, 14.72, 18.65], 1.15, 1.65)
 
