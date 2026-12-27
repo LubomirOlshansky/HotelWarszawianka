@@ -778,12 +778,16 @@ func _build_wp_showroom(site: Dictionary) -> void:
 		_soffit(strip, beam_y - 0.26, steel)
 	for post: Vector2 in [nose, near_north.lerp(nose, 0.12)]:
 		_beam(Vector3(post.x, _g - 0.13, post.y), Vector3(post.x, beam_y - 0.25, post.y), 0.34, steel)
+		_collide(_square(post, 0.2))
+	# The flags stand on the corner by the junction (photo from the north-east).
 	kit_front_out(outline[19], outline[0], Vector2.RIGHT)
+	var north := 1.0 if _w(0.0, 0.0).distance_to(outline[19]) > 1.0 else -1.0
 	for i in 3:
-		var u := 1.45 + i * 1.08
-		var v := 4.06 + i * 0.32
+		var u := (_front_w if north > 0.0 else 0.0) + north * (1.2 - i * 1.08)
+		var v := 5.2 + i * 0.32
 		var y := _g + 8.43 - 0.21 * i
 		_kbox(u - 0.035, u + 0.035, v - 0.035, v + 0.035, _g - 0.38, y, PAL_ALUMINIUM)
+		_collide(_square(_w(u, v), 0.1))
 		for side: float in [-1.0, 1.0]:
 			_wall(_w(u, v), _w(u, v + 0.89), y - 2.74, y - 0.12, side * _a, Color("#393245"))
 	_collide(ring)
