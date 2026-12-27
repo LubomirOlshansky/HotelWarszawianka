@@ -1502,9 +1502,8 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	var want_across := rng.randf() < 0.3 and not first
 	var from := Vector2(s["ring"].x, s["ring"].z)
 	var pick := first_pick(i) if first else (_short_pick(i, rng) if i == _short_stand else {})
-	# Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
 	var zag: String = s["zag"]
-	var lo := maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
+	var lo := _least_road(zag)
 	if pick.is_empty():
 		pick = _pick_address(s["edge"], s["s"], from, lo, ACROSS_MAX if want_across else ORDER_MAX, rng,
 				func(a: Dictionary) -> bool: return want_across == ((a["d"] == "praga") != bool(s["across"])))
@@ -1726,9 +1725,16 @@ func _hot_pay(road: float, zag := "") -> int:
 	return roundi(hot * (NIGHT_BONUS if _night() else 1.0) * Zaglebie.pay(zag, _night(), false))
 
 
-## The least and the most a hot kebab brings now: the address is only known at the stand.
-func hot_pay_range() -> Array[int]:
-	return [_hot_pay(ORDER_MIN), _hot_pay(ORDER_MAX)]
+## The least and the most a hot kebab from `stand` brings now, by that shop's own pay, tip and shortest trip,
+## a customer across the river included: the address is only known at the stand.
+func hot_pay_range(stand: int) -> Array[int]:
+	var zag := String(_stands[stand].get("zag", ""))
+	return [_hot_pay(_least_road(zag), zag), _hot_pay(ACROSS_MAX, zag)]
+
+
+## Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
+func _least_road(zag: String) -> float:
+	return maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
 
 
 ## Screens v3 (mock 5-zamowienie): the order ticket's parts: the kebab, who and where, the pay if it

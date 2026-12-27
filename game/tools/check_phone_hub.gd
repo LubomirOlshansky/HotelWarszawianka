@@ -102,9 +102,19 @@ func _job_cards() -> void:
 	_expect(card.ready and card.who == "Ola" and card.pay[0] == "%d zł" % pay.fare and "Ola" in card.sub[1] and "2.1 km" in card.sub[1] and "2,1 km" in card.sub[0],
 			"ŁUBER's card: who, how far and the fare: %s" % card)
 	var hot := Jobs.new()
-	var span := hot.hot_pay_range()
-	var ticket: Dictionary = hot._order_ticket({"road": Jobs.ORDER_MAX, "customer": "Ola", "name": "Złota", "across": false}, {})
-	_expect(span[0] < span[1] and ticket.sum == "+%d" % span[1], "GŁODNO's range ends at the longest order's hot pay: %s, %s" % [span, ticket.sum])
+	var ids: Array = [""]
+	for shop: Dictionary in Jobs.Zaglebie.SHOPS:
+		ids.append(str(shop["tag"]))
+	for id: String in ids:
+		hot._stands.append({"zag": id})
+	var span := hot.hot_pay_range(0)
+	for i in ids.size():
+		var shop: Dictionary = Jobs.Zaglebie.shop(ids[i])
+		var least := maxf(Jobs.ORDER_MIN, float(shop.get("min_road", 0.0)))
+		var got := hot.hot_pay_range(i)
+		for road: float in [least, 1200.0, Jobs.ORDER_MAX, Jobs.ACROSS_MAX]:
+			var sum := int(str(hot._order_ticket({"road": maxf(road, least), "customer": "Ola", "name": "Złota", "across": false}, {} if shop.is_empty() else shop.merged({"tag": ids[i]})).sum))
+			_expect(sum >= got[0] and sum <= got[1], "GŁODNO's range %s of stand '%s' misses the ticket's %d for %.0f m" % [got, ids[i], sum, road])
 	hot.free()
 	card = Rules.job_card("glodno", {"far": ["412 m", "412 m"], "pay": span})
 	_expect(card.pay[0] == "%d–%d zł" % span and "412 m" in card.sub[0], "GŁODNO's card: %s" % card)
@@ -465,6 +475,25 @@ func _unread_in_people() -> void:
 	hub.refresh_home()
 	_expect(hub.app() == "people" and hub.find_child("unread", true, false) == null and hub.find_child("none", true, false) != null,
 			"read: the row goes, and an empty PEOPLE says so")
+	# A missed call that runs out leaves the reader where they were (code review PM-05).
+	var rows := []
+	for i in 12:
+		rows.append({"id": "f%d" % i, "friend": ["Mati", "Mati"], "title": ["Smoła", "Smoła"], "cleared": true, "playable": true})
+	hub.show_home(Rules.model({"friends": rows, "missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]}))
+	hub.show_people()
+	await process_frame
+	await process_frame
+	hub._scroll.scroll_vertical = 200
+	(hub.find_child("replay_f9", true, false) as Button).focus_mode = Control.FOCUS_ALL
+	(hub.find_child("replay_f9", true, false) as Button).grab_focus()
+	await process_frame
+	var was := hub._scroll.scroll_vertical
+	hub.refresh_home(Rules.model({"friends": rows}))
+	await process_frame
+	await process_frame
+	_expect(was > 0 and hub._scroll.scroll_vertical == was and hub.find_child("missed_rave", true, false) == null,
+			"PEOPLE stays at %d after a missed call ran out: %d" % [was, hub._scroll.scroll_vertical])
+	_expect(str(root.gui_get_focus_owner().name) == "replay_f9", "PEOPLE keeps the pad's focus")
 	hub.free()
 
 

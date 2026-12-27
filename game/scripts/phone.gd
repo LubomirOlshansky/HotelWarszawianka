@@ -360,7 +360,7 @@ func _show_work() -> void:
 					if jobs != null and jobs.places_available():
 						offer = Rules.food_offer(jobs.stand_trips(at, f.flying), at)
 						if not offer.is_empty():
-							offer["pay"] = jobs.hot_pay_range()
+							offer["pay"] = jobs.hot_pay_range(int(offer.entry.stand))
 				"ogorek":
 					owner = _bus_tours()
 					if owner != null:

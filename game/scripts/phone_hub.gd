@@ -143,7 +143,15 @@ func refresh_home(model := _home_model) -> void:
 	if _app == "":
 		show_home(_home_model)
 	elif _app == "people":
+		# A missed call that ran out must not throw the reader back to the top, nor take the pad's focus.
+		var at := _scroll.scroll_vertical
+		var focused := get_viewport().gui_get_focus_owner()
+		var focus_name := str(focused.name) if focused != null and _body.is_ancestor_of(focused) else ""
 		show_people()
+		UiKit.layout_now(_frame)
+		if focus_name != "":
+			_focus_pad(focus_name)
+		_scroll.scroll_vertical = at
 
 
 func close() -> void:
