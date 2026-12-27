@@ -51,7 +51,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "river"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -377,6 +377,7 @@ func _places() -> Dictionary:
 	out["DZIKI on the DEV page"] = {"is": "boar_rush", "pressed": true, "due": hud.settings_panel.changed.emit.bind("boar_rush", 1)}
 	out["Puchar Wisły on the DEV page"] = {"is": "river", "pressed": true, "due": hud.settings_panel.river_race_requested.emit}
 	out["KIBELKI on the DEV page"] = {"is": "toilets", "pressed": true, "due": hud.settings_panel.changed.emit.bind("toilets", 1)}
+	out["NOCNA TRASA on the DEV page"] = {"is": "night", "pressed": true, "due": hud.settings_panel.changed.emit.bind("night_tour", 1)}
 	return out
 
 

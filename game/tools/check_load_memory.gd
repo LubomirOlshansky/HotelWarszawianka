@@ -7,6 +7,19 @@
 ## parts, as the game does, and fails when either peak passes its budget, so a new chain, a part
 ## preloaded from the game or a hub of big preloads cannot creep back in.
 ##
+## It also fails when the loaded game KEEPS parse trees (2026-12-27: 108 MB of the 183 MB of code on a
+## phone). Godot frees a script's tree after compiling unless the trees hold each other in a ring, and
+## then never. Two habits make one:
+##   1. a script that others extend names its own inner class in code (`Racer.new()`, `Racer.of(x)`):
+##      give the class a file of its own (racer.gd, car_contact.gd);
+##   2. two scripts name each other's types in fields, field defaults or signatures that both use
+##      (traffic.gd's Driver and race_commit.gd): leave one side untyped, or move the shared enum to a
+##      third file (lane_move.gd). `const A := preload(...)` both ways alone is fine, and so is naming
+##      each other inside function bodies, unless one of the two is extended.
+## A ring keeps everything it reaches too, so one line costs 5 to 50 MB. To find it: load the scripts
+## one by one and print the static memory after each; a small file that adds megabytes extends or uses
+## the culprit.
+##
 ## Usage: godot --headless --path game --script res://tools/check_load_memory.gd
 ## Prints `check_load_memory: OK (...)` and exits 0, or the problems and exits 1. Needs a debug
 ## (editor) build: release templates do not count memory.
@@ -18,6 +31,9 @@ extends SceneTree
 ## only grows. Room for growth, far under the old numbers. Godot 4.8 adds about 6 MB to 4.7.2 (2026-12-26).
 const PARTS_PEAK_MB := 350
 const MAIN_PEAK_MB := 800
+## KB kept for each source line of the scripts main.tscn brings in: 0.52 on 2026-12-27, 0.98 with the
+## rings. New code alone does not move it; the room is a ring of about 13 MB.
+const KEPT_KB_A_LINE := 0.57
 
 var problems: Array[String] = []
 
@@ -37,20 +53,44 @@ func _initialize() -> void:
 			problems.append("landmark part %s did not load" % name)
 	if parts_peak > PARTS_PEAK_MB:
 		problems.append("loading landmarks.gd and its parts peaks at %d MB, over %d MB: a part too big, a chain, or parts that preload one another (landmarks.gd PARTS)" % [parts_peak, PARTS_PEAK_MB])
+	var before := _cached_scripts()
+	var static_before := OS.get_static_memory_usage()
 	var t1 := Time.get_ticks_msec()
 	var main_scene: Resource = load("res://main.tscn")
 	var main_peak := OS.get_static_memory_peak_usage() / 1048576
 	var main_ms := Time.get_ticks_msec() - t1
+	var kept := OS.get_static_memory_usage() - static_before
+	var lines := 0
+	for path: String in _cached_scripts():
+		if not before.has(path):
+			lines += FileAccess.get_file_as_string(path).count("\n")
+	var kb_a_line := kept / 1024.0 / maxi(lines, 1)
+	if kb_a_line > KEPT_KB_A_LINE:
+		problems.append("the loaded scripts keep %.2f KB a source line (%d MB for %d lines), over %.2f: Godot holds parse trees it should have freed (this file's header says what does it and how to find it)" % [
+				kb_a_line, kept / 1048576, lines, KEPT_KB_A_LINE])
 	if main_scene == null:
 		problems.append("main.tscn did not load")
 	if main_peak > MAIN_PEAK_MB:
 		problems.append("loading main.tscn peaks at %d MB, over %d MB: a script chain or a hub of preloads too big to compile at once (see this file's header)" % [main_peak, MAIN_PEAK_MB])
 	if problems.is_empty():
-		print("check_load_memory: OK (%d landmark parts %d MB peak in %d ms, main.tscn %d MB in %d ms)" % [
-				scripts.size(), parts_peak, parts_ms, main_peak, main_ms])
+		print("check_load_memory: OK (%d landmark parts %d MB peak in %d ms, main.tscn %d MB in %d ms, %.2f KB kept a line)" % [
+				scripts.size(), parts_peak, parts_ms, main_peak, main_ms, kb_a_line])
 		quit(0)
 	else:
 		print("check_load_memory: %d problems" % problems.size())
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+func _cached_scripts() -> Dictionary:
+	var found := {}
+	var folders := ["res://scripts"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd") and ResourceLoader.has_cached(folder.path_join(file)):
+				found[folder.path_join(file)] = true
+	return found

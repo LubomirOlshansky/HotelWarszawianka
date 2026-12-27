@@ -380,7 +380,12 @@ func _tower() -> void:
 	_tick(Herd.BACK_S + 3.0)
 	_ok(herd.boars.size() == all and herd.aboard() == 4, "R6 the rave comes back under the player's eyes")
 	_car.global_position = FAR
+	# A new instance count wipes the whole MultiMesh, so it may only change where the frame is drawn (27 Dec: the tower
+	# blinked each time a group came back).
+	var drawn := herd._mm.instance_count
+	_ok(herd.refill(DT, FAR) == 4 and herd._mm.instance_count == drawn, "R6 every boar is gone for a frame when a group comes back")
 	_tick(0.5)
+	_ok(herd._mm.instance_count == herd.boars.size(), "R6 %d boars drawn of %d" % [herd._mm.instance_count, herd.boars.size()])
 	_ok(herd.boars.size() == all + 4 and _group("rave").size() == 8, "R6 a rave caught whole does not come back")
 	_tick(Herd.BACK_S + 1.0)
 	_ok(herd.boars.size() == all + 4, "R6 a group that dances comes again")

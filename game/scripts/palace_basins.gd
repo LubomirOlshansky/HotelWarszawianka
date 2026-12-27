@@ -15,6 +15,8 @@ const ALL: Array[Dictionary] = [
 	{"key": "sw", "c": Vector2(-1220.9, 425.4), "r": 4.55, "r_in": 3.6, "rim": 0.66, "water": 0.42, "core": 1.0},
 ]
 const SAMPLES := 16
+const PARK_SIDES := 48   ## the park basin's rim is stone in this many straight pieces, an iron fountain's in IRON_SIDES
+const IRON_SIDES := 20
 
 
 ## The basin whose ring is centred at `p` (a map outline's middle), or {}.
@@ -23,6 +25,15 @@ static func at(p: Vector2) -> Dictionary:
 		if p.distance_to(b["c"]) < 1.0:
 			return b
 	return {}
+
+
+## The rim's outer edge as it is drawn, a closed ring: the car stops at the stone, not at the map's outline.
+static func rim_ring(b: Dictionary) -> PackedVector2Array:
+	var sides := PARK_SIDES if b["key"] == "park" else IRON_SIDES
+	var ring := PackedVector2Array()
+	for i in sides + 1:
+		ring.append(b["c"] + Vector2.from_angle(TAU * (i % sides) / sides) * float(b["r"]))
+	return ring
 
 
 ## The highest ground at the basin's rim: its stone and water are level, the ground round it is not.
