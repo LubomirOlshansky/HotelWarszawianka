@@ -17,6 +17,9 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-27: recorded in bytes only s_-1_-3 at 4009915 (from 3504361, a cloud bake of the sector): Mariensztat's houses with
+every side, dormers and chimneys, Dom Schichta and the square's things. Nodes and pieces stay inside the record.
+
 2026-12-26: recorded in bytes only s_-1_-3 at 3504361 (from 2597534), s_-2_-3 at 6205343 (from 5037078) and s_-2_-4 at
 7348431 (from 4987773): the Old Town's 208 houses, the Barbican and Miodowa's palaces join the sectors' landmark meshes
 in place of plain blocks. Nodes and pieces stay inside the record's slack.
