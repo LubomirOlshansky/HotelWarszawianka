@@ -28,7 +28,7 @@ extends SceneTree
 ## Budgets in MB of the engine's static memory peak, measured with Godot 4.7.2 on Linux on
 ## 2026-12-06: landmarks.gd and its 35 parts alone 213 MB (the old chain: 916 MB), then main.tscn
 ## 525 MB (1,333 MB before the fix). The parts load first, in a fresh process, because the peak
-## only grows. Room for growth, far under the old numbers.
+## only grows. Room for growth, far under the old numbers. Godot 4.8 adds about 6 MB to 4.7.2 (2026-12-26).
 const PARTS_PEAK_MB := 350
 const MAIN_PEAK_MB := 800
 ## KB kept for each source line of the scripts main.tscn brings in: 0.52 on 2026-12-27, 0.98 with the

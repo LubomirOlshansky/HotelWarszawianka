@@ -304,6 +304,8 @@ func _tub() -> void:
 
 func _driver(kind: String) -> MeshInstance3D:
 	var d := Parts.new()
+	var arm := Parts.new()
+	var at_shoulder := Vector3.ZERO
 	var ski := kind == "kamil"
 	var old := kind == "zdzisiek"
 	var tall := kind == "szymek"
@@ -319,9 +321,20 @@ func _driver(kind: String) -> MeshInstance3D:
 		var shoulder := rot * Vector3(s * 0.25, 0.491, 0)
 		var elbow := Vector3(s * 0.338, 0.23, 0.374 if ski else 0.149)
 		var hand := Vector3(s * 0.282, 0.3, 0.677) if ski else Vector3(s * 0.18, 0.392, 0.535)
-		d.beam(shoulder, elbow, 0.165, shirt)
-		d.beam(elbow, hand, 0.119, INK if ski else SKIN)
-		d.b(hand, Vector3(0.138, 0.12, 0.13), SKIN)
+		var sheet := d
+		if s < 0.0:
+			# The right arm turns at its own shoulder: it punches the air, shakes a fist or lifts a mug.
+			sheet = arm
+			elbow -= shoulder
+			hand -= shoulder
+			at_shoulder = shoulder
+			shoulder = Vector3.ZERO
+		sheet.beam(shoulder, elbow, 0.165, shirt)
+		sheet.beam(elbow, hand, 0.119, INK if ski else SKIN)
+		sheet.b(hand, Vector3(0.138, 0.12, 0.13), SKIN)
+		if s < 0.0 and old:
+			arm.pipe(hand + Y * 0.02, hand + Y * 0.26, 0.09, WHITE, 6)
+			arm.b(hand + Vector3(-0.12, 0.14, 0), Vector3(0.05, 0.14, 0.05), WHITE)
 	d.xform = Transform3D(rot, Vector3.ZERO)
 	d.stack(Vector3.ZERO, [[-0.075, 0.194, 0.139, 0], [0.09, 0.209, 0.151, 0], [0.47, 0.26, 0.18, 0], [0.57, 0.202, 0.134, 0]], [shirt, vest, vest])
 	for h: float in [0.145, 0.39]:
@@ -354,4 +367,6 @@ func _driver(kind: String) -> MeshInstance3D:
 		d.b(Vector3(0, 0.778, 0.172), Vector3(0.294, 0.08, 0.057), INK)
 		d.beam(Vector3(0, 0.836, -0.184), Vector3(0, 0.925, -0.141), 0.045, LIME if ski else RED)
 		d.beam(Vector3(0, 0.925, -0.141), Vector3(0, 0.947, 0.074), 0.045, LIME if ski else RED)
-	return d.node("driver", HELM[kind])
+	var body := d.node("driver", HELM[kind])
+	body.add_child(arm.node("arm", at_shoulder))
+	return body
