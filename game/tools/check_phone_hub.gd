@@ -52,8 +52,12 @@ func _initialize() -> void:
 	_expect(Rules.job_off("luber", {"can_ride": true}).is_empty() and Rules.job_off("glodno", {}).is_empty() and Rules.job_off("ogorek", {}).is_empty(), "free: every job can be asked for")
 	_expect(Rules.job_off("luber", {"busy": true, "flying": true}) == Rules.words("no_ride"), "no ride in the air: says land first")
 	_expect(Rules.job_off("luber", {"busy": true}) == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	_expect(Rules.job_off("glodno", {"pin": {"call_out": 1}}) == Rules.words("race_on"), "a rival waits in the ring: no food order over the race")
 	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
 			"busy or an order waiting: the food and the bus say so")
+	var chased := ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
+	for key: String in ["luber", "glodno", "ogorek"]:
+		_expect(Rules.job_off(key, {"busy": true, "why": chased}) == chased, key + ": what is on is named, not only 'not now'")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
 			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
 	_expect((routed["next"] as Dictionary).is_empty() and routed.card == Rules.CARD_STORY, "a chapter on its route: no optional pin card that only closes the phone (PH-02)")
@@ -201,7 +205,7 @@ func _co_teraz_view() -> void:
 func _action_words() -> void:
 	var pin := Lines.entry("stand", "kebab", Lines.Line.CAR, "Budka", "Stand", Vector2.ONE, Color.RED)
 	var cases: Array = [
-		[{"pin": pin}, "b_guide"],
+		[{"pin": pin}, "b_end_route"],
 		[{"pin": pin.merged({"order": true})}, "b_view_pickup"],
 		[{"garage_buy": ["Nitro", "Nitro"]}, "b_guide"],
 		[{"trip": pin.merged({"road": 120.0})}, "b_guide"],
@@ -235,7 +239,7 @@ func _work_fits() -> void:
 	var prior_scale := Access.text_scale
 	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
 			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
-			Rules.job_card("ogorek", {}, Rules.words("busy"))]
+			Rules.job_card("ogorek", {}, ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"])]
 	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
@@ -254,11 +258,11 @@ func _work_fits() -> void:
 				_buttons(hub, 3 + 2, at)
 				_expect((hub.find_child("take_ogorek", true, false) as Button).disabled and not (hub.find_child("take_luber", true, false) as Button).disabled,
 						at + ": only a job that is on takes a tap")
-				for key: String in ["luber", "glodno"]:
+				for key: String in ["luber", "glodno", "ogorek"]:
 					var card := hub.find_child("take_" + key, true, false) as Control
 					_expect(card.get_global_rect().grow(1.0).encloses((card.find_child("picture", true, false) as Control).get_global_rect()),
 							"%s: %s's picture hangs out of its card" % [at, key])
-					for part: String in ["job", "pay", "take", "detail"]:
+					for part: String in ["job", "detail"] if (card as Button).disabled else ["job", "pay", "take", "detail"]:
 						var l := card.find_child(part, true, false) as Label
 						var font := l.get_theme_font("font")
 						var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x if part != "detail" else 0.0
@@ -614,8 +618,8 @@ func _ride_preview() -> void:
 	game.police.phase = Main.Police.Phase.CHASE
 	game.phone.open_app("luber")
 	var card := hub.find_child("take_luber", true, false) as Button
-	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(Rules.words("busy")[0], Rules.words("busy")[1]),
-			"chase: ŁUBER's card explains why it cannot be had")
+	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(game._teleport_refusal()[0], game._teleport_refusal()[1]),
+			"chase: ŁUBER's card names the chase")
 	_expect(rides.peek().is_empty() and rides.peeked.is_empty(), "chase: peek returns no fare")
 	hub.close()
 	game.police.phase = Main.Police.Phase.CALM
@@ -800,7 +804,13 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.id == shown.id and main.quest_pin.at == shown.at and not main.tracking.order_on(main.quest_pin),
 			"a home tap tracks the displayed stand without taking an order")
-	main.quest_pin = {}
+	# The same place again: its route is on, so the card says so and the tap ends it (never GUIDE ME).
+	hub.open(Rules.model(phone.facts()))
+	var on := Rules.words("k_pin")
+	_expect((hub.find_child("kicker", true, false) as Label).text == Lang.pick(on[0], on[1]), "a pinned place says its route is on")
+	(hub.find_child("next", true, false) as Button).pressed.emit()
+	_expect(main.quest_pin.is_empty() and not hub.is_open() and hud.toasts == [Rules.words("route_ended")[0]], "END ROUTE takes the route off")
+	hud.toasts.clear()
 	hub.open(Rules.model(phone.facts()))
 	var stale := Rules.words("stale")[0] as String
 	hub.closed.connect(func() -> void: jobs._stands[1].open = false, CONNECT_ONE_SHOT)
@@ -852,7 +862,7 @@ func _co_teraz_facts() -> void:
 	var stories := TestStories.new()
 	stories.wallet = wallet
 	stories.start_block = func() -> String: return "" if stories.ok else "busy"
-	var opening := Main.TajnyKlient.new()
+	var opening: Node = load("res://scripts/tajny_klient.gd").new()
 	opening.active = true
 	stories.bind_opening(opening.call_now)
 	stories.add({"id": "tesla", "call": func() -> bool: return true})

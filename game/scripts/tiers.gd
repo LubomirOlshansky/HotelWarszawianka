@@ -154,16 +154,32 @@ const BLOCKS_NAME := "Blocks"
 const BLOCKS_ROW := {"budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
 		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
 
+## A check can stand in for another platform. The iOS export ships without the baked Blocks pieces.
+static var blocks_platform_override := ""
+
+
+static func blocks_available() -> bool:
+	var platform := OS.get_name() if blocks_platform_override.is_empty() else blocks_platform_override
+	return platform != "iOS"
+
+
+## Keep unsupported Blocks choices in the range of the settings row, with Low as their fallback.
+static func clamp_choice(choice: int) -> int:
+	choice = clampi(choice, AUTO, BLOCKS)
+	return LOW if choice == BLOCKS and not blocks_available() else choice
+
 
 ## The level drawn for a choice, `auto` being what Auto picked.
 static func drawn(choice: int, auto: int) -> int:
-	return LOW if blocks or choice == BLOCKS else (auto if choice == AUTO else choice)
+	if choice == BLOCKS or (blocks_available() and blocks):
+		return LOW
+	return auto if choice == AUTO else choice
 
 
 ## Whether a choice draws blocks: picked by hand, or Auto at Low on a GPU that can't hold Low
 ## (`blocks_gpu`), or on a phone whose last session at Low was unplayable (`earned`, quality_keep.gd).
 static func wants_blocks(choice: int, auto: int, adapter: String, earned: bool) -> bool:
-	return choice == BLOCKS or (choice == AUTO and auto == LOW and (earned or blocks_gpu(adapter)))
+	return blocks_available() and (choice == BLOCKS or (choice == AUTO and auto == LOW and (earned or blocks_gpu(adapter))))
 
 
 ## The GPUs that ran Low under about 12 fps on players' phones (PostHog, builds 20 to 23: Adreno 505, 610, 618
@@ -608,7 +624,7 @@ static func parse(text: String) -> int:
 			"experimental": EXPERIMENTAL, "exp": EXPERIMENTAL, "max": EXPERIMENTAL,
 			"blocks": BLOCKS, "potato": BLOCKS}
 	if named.has(t):
-		return named[t]
+		return clamp_choice(named[t])
 	if t.is_valid_int():
 		return clampi(int(t), LOW, ULTRA)
 	return -2

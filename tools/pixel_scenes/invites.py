@@ -21,7 +21,7 @@ W, H = 128, 176
 ## point here; the cow's fine pixels as they are.
 FILMS = {
     "striker": ((84, 0), (74, 16), [("oskar_pickup", 47, 63, 51, 4), ("oskar_pickup", 98, 121, 50, 4)]),
-    "cow": ((74, 0), (88, 16), [("cow_beach", 0, 22, 256, 1)]),
+    "cow": ((74, 0), (88, 16), [("cow_beach", 54, 76, 78, 1)]),
     "tajny": ((70, 0), (80, 16), []),
     "smola": ((80, 16), (80, 0), [("smola_door", 54, 74, 86, 4), ("smola_ask", 0, 13, 16, 4)]),
     "chairs": ((60, 0), (84, 16), [("chairs_out", 82, 114, 100, 4)]),

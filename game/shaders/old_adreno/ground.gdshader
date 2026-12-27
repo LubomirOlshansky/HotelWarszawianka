@@ -71,7 +71,7 @@ const vec3 DAY_WATER = vec3(0.41, 0.6, 0.6);
 // The deck ghost: a deck's surface this far over the car's ground or more is cut (a car on the
 // deck itself, or on a ramp beside it, keeps its road), keeping building.gdshader's ghost_keep.
 const float DECK_GHOST_OVER = 2.5;
-const float DECK_GHOST_KEEP = 0.19;
+const float DECK_GHOST_KEEP = 0.0;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 // Lot paint drapes onto the terrain with the fill. Its depth bias clears both
 // MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
@@ -453,7 +453,7 @@ void fragment() {
 	bool under_deck = world_pos.y < deck_y - 1.5;
 #ifndef STREET_LENS
 	// The deck ghost (F, 2026-11-07): a deck's road, walks and markings between the car under it
-	// and the camera keep only the ghost's thin dither, as a building's walls do; the ground under
+	// and the camera go in the ghost, as a building's walls do; the ground under
 	// the deck (under_deck) and everything near the car's own height stay whole.
 	if (all(bvec3(surf.a > 0.0, !under_deck, world_pos.y > ghost_car_y + DECK_GHOST_OVER))) {
 		float cut = ghost_fade(VERTEX.xy, wp);

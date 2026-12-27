@@ -26,6 +26,10 @@ enabled=PackedStringArray("res://addons/nw_android_export/plugin.cfg")
 
 PhantomCameraManager="*res://addons/phantom_camera/scripts/managers/phantom_camera_manager.gd"
 
+[compression]
+
+formats/zstd/compression_level.editor=19
+
 [display]
 
 window/size/viewport_width=1280

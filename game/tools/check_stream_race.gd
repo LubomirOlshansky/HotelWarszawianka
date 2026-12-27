@@ -8,6 +8,7 @@ extends SceneTree
 ## sectors are far away and while they load, it must be wholly there or wholly gone.
 
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const CityMaps := SectorStreamer.CityMaps
 const ThreadedArt := preload("res://scripts/threaded_art.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const PadelDoor := preload("res://scripts/padel_door.gd")
@@ -67,7 +68,12 @@ func _run() -> void:
 		await _christmas(streamer, camera)
 	var unloads := streamer.unloads
 	var forced := streamer.forced
+	if problem == "":
+		await _map_slot_race(streamer)
+	var maps: CityMaps = streamer.map.city_maps
 	root.remove_child(streamer)
+	if problem == "" and maps.free_slots() != CityMaps.SLOTS:
+		problem = "map slots: quitting did not return every slot"
 	streamer.free()
 	world.free()
 	if problem == "":
@@ -78,11 +84,75 @@ func _run() -> void:
 	if problem == "" and (unloads == 0 or forced == 0):
 		problem = "the jumps did not force a load and unload"
 	if problem == "":
-		print("check_stream_race: OK (%d forced loads, %d unloads; Christmas gone and back, twice switched as it loaded)" % [forced, unloads])
+		print("check_stream_race: OK (%d forced loads, %d unloads; Christmas and the last map slot checked)" % [forced, unloads])
 		quit(0)
 	else:
 		print("check_stream_race: FAIL (%s)" % problem)
 		quit(1)
+
+
+## Starts adding on the last slot, then makes another sector finish before the first map upload.
+func _map_slot_race(streamer: SectorStreamer) -> void:
+	streamer._drop_task()
+	for key: Vector2i in streamer.keys:
+		if streamer._state[key]["s"] != SectorStreamer.QUEUED:
+			streamer._unload(key)
+	await process_frame
+	var maps: CityMaps = streamer.map.city_maps
+	if maps.free_slots() != CityMaps.SLOTS:
+		problem = "map slots: unloading did not return every slot"
+		return
+	var sliced: Dictionary[Vector2i, bool] = {}
+	streamer.sector_ready.connect(func(sector: Node3D) -> void:
+		if sector.has_meta("map_slices"):
+			sliced[SectorStreamer._key_of(str(sector.name).trim_prefix("s_"))] = true)
+	var streamed := Vector2i(-1, 2)
+	var forced := Vector2i(0, -3)
+	for key: Vector2i in streamer.keys:
+		if maps.free_slots() == 1:
+			break
+		if key != streamed and key != forced:
+			streamer._load_now(key)
+	if maps.free_slots() != 1:
+		problem = "map slots: could not fill all but one slot"
+		return
+	streamer._state[streamed]["s"] = SectorStreamer.WANTED
+	streamer._poll_worker(Vector3.ZERO)
+	var adding: Dictionary = streamer._state[streamed]
+	if adding["s"] != SectorStreamer.ADDING or adding["map_part"] != 0 or not sliced.has(streamed):
+		problem = "map slots: the streamed sector did not reach ADDING with slices waiting"
+		return
+	streamer._load_now(forced)
+	if streamer._state[forced]["s"] != SectorStreamer.IN or not sliced.has(forced) or not maps.has(forced):
+		problem = "map slots: the forced sector did not finish with its slices"
+		return
+	var queue: Array = adding["queue"]
+	for step in queue.size() + 3:
+		streamer._add_nodes(Time.get_ticks_usec())
+		if adding["s"] == SectorStreamer.IN:
+			break
+	if adding["s"] != SectorStreamer.IN:
+		problem = "map slots: the streamed sector did not finish"
+		return
+	var taken := 0
+	for key: Vector2i in streamer.keys:
+		if streamer._state[key]["s"] == SectorStreamer.IN and sliced.has(key):
+			if not maps.has(key):
+				problem = "map slots: %s is IN with slices and no slot" % SectorStreamer.MapBuilder.sector_name(key)
+				return
+			taken += 1
+	if taken + maps.free_slots() != CityMaps.SLOTS:
+		problem = "map slots: %d taken plus %d free, expected %d" % [taken, maps.free_slots(), CityMaps.SLOTS]
+		return
+	streamer._unload(streamed)
+	streamer._state[streamed]["s"] = SectorStreamer.WANTED
+	streamer._poll_worker(Vector3.ZERO)
+	if streamer._state[streamed]["s"] != SectorStreamer.ADDING:
+		problem = "map slots: the streamed sector did not return to ADDING"
+		return
+	streamer._unload(streamed)
+	if maps.has(streamed) or maps.free_slots() != CityMaps.SLOTS - taken + 1:
+		problem = "map slots: unloading an unfinished sector did not return its slot"
 
 
 ## Leaves for GATE, switches the set there, comes back, and switches it again as the sectors load.
