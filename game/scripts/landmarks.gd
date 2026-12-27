@@ -3884,12 +3884,11 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
 			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
 			"kp_row_north", "kp_row_south", "uw_roch", "seminarium", "kp_bednarska_2",\
-			"uw_jezyki", "uw_oficyny", "czackiego_biura":
-				_run(&"_build_rynek_houses", [s])
+			"uw_jezyki", "uw_oficyny", "czackiego_biura",\
 			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
 				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])
 			"res_sacra_miser":
-				_run(&"_build_rynek_houses", [s])
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])
 				_run(&"_build_np_twin")
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
@@ -4692,7 +4691,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"grodzicki":
 				_run(&"_build_grodzicki", [s])
 			"stara_buw":
-				_run(&"_build_rynek_houses", [s])  # the body and its flat roof; the fronts are kit work
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])  # the body and its flat roof; the fronts are kit work
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])
@@ -4709,7 +4708,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_uw_straz", [s])
 			"uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny",\
 			"not_dom_technika", "traugutta_west":
-				_run(&"_build_rynek_houses", [s])  # walls and roofs
+				_run(&"_build_rynek_houses", [s, _owners[&"_mz_face_parts"]])  # walls and roofs
 				_run(&"_build_uw_block", [s])  # the campus fronts on them
 			"uw_mineralogiczny":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the classical front grammar is ours

@@ -379,7 +379,7 @@ var _mz_parts: RefCounted
 var _slab_chimneys := false  # Mariensztat's estate has long chimney slabs, the Old Town square stacks
 
 
-func _build_rynek_houses(site: Dictionary, mariensztat_parts: RefCounted = null) -> void:
+func _build_rynek_houses(site: Dictionary, mariensztat_parts: RefCounted) -> void:
 	_mz_parts = mariensztat_parts
 	_no_roof = false
 	var key: String = site["key"]
