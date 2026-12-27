@@ -158,6 +158,16 @@ var _tip_w := 0.0
 var _safe := Rect2()
 
 
+## The words come before the tree: boot.gd starts the first phase on a title that isn't in it yet, and
+## `phase` puts the first start's own tip in front.
+func _init() -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
+	if d is Dictionary:
+		tips = (d as Dictionary).get("tips", [])
+		_kicker = (d as Dictionary).get("kicker", ["", ""])
+		_bar_words = (d as Dictionary).get("bar", {})
+
+
 func _ready() -> void:
 	layer = 20
 	_root = Control.new()
@@ -214,11 +224,6 @@ func _ready() -> void:
 	for l: Label in [_tip_kind, _tip]:
 		_root.remove_child(l)
 		_card.add_child(l)
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
-	if d is Dictionary:
-		tips = (d as Dictionary).get("tips", [])
-		_kicker = (d as Dictionary).get("kicker", ["", ""])
-		_bar_words = (d as Dictionary).get("bar", {})
 	_new_btn = _make_button()
 	_yes_btn = _make_button()
 	_no_btn = _make_button()
