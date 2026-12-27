@@ -1,4 +1,5 @@
 - Western Wola round the Uprising Museum is built house by house: the 19. Dzielnica estate, the stepped blocks by NOHO, the streets round Okopowa, Chłodna, Karolkowa and Przyokopowa, and the Towarowa Towers.
+- West of Przyokopowa the blocks look like their street photos: a black glass car showroom with flags, a white grid with timber panels, two checkered blocks, a blue workshop and balconies as wide as a room.
 - The Uprising Museum has its white court side and a quiet evening light on the old brick; the Warsaw Trade Tower has its stone piers, an open crown and the glass atrium at its foot; the museum's lookout tower is an open stair frame again.
 
 ## Backlog
