@@ -21,8 +21,8 @@ read off the top views on a metre grid; their lean was taken out with the estate
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South | the courts and the estate lane | 0 | none (no supplied view from the estate lane) | yes | The orbits show deep pale slab edges, glass behind them, and rails around the terraces |
-| North | the building site | 180 | refs/wola_noho/street/map_1640936440493417.jpg (2026-05-02) | no | The middle and west houses are under construction. Deep pale decks step back above two to three floors of tall pale columns. The board wall hides their feet |
+| South | the courts and the estate lane | 0 | none (no supplied view from the estate lane) | no | The orbits show deep pale slab edges, glass behind them, and rails around the terraces |
+| North | the building site | 180 | refs/wola_noho/street/map_1640936440493417.jpg (2026-05-02) | yes | The middle and west houses are under construction. Deep pale decks step back above two to three floors of tall pale columns. The board wall hides their feet |
 | East and west | the lanes between the houses | 90 | none (built after the street coverage) | no | Terraces one above the other, seen in the orbit views |
 
 ## 4. Roof
