@@ -198,10 +198,6 @@ func straight(f: float) -> bool:
 	return _straight[floori(f) & MASK] != 0
 
 
-func kick_clear(f: float) -> bool:
-	return _clear_straight[floori(f) & MASK] != 0
-
-
 func bend_ahead(f: float) -> float:
 	var next := ceili(f)
 	return _bend_ahead[next & MASK] + (next - f) * _spacing

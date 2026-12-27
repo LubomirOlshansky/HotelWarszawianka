@@ -67,7 +67,8 @@ compiled as WebGL2 with `glslangValidator` (apt `glslang-tools`) at every build,
 when they don't compile or when the game adds a varying the port does not know (8 Dec: a new
 argument to `facade()` emptied every model on the live site). Fine window patterns shimmer a
 little zoomed out on a low-DPI screen (the game fades them through its own lighting); accepted. The GLB
-packs have a ceiling, `MAX_GLB_BYTES` (140 MB; 123 MB on 7 Dec): the build fails over it. The
+packs have a ceiling, `MAX_GLB_BYTES` (220 MB; 154.5 MB on 24 Dec): the build fails over it, and
+the site then stays on its last good build. The
 turntable (`tools/turntable.sh KEY`) is still the check for a model.
 
 ## When you add or change a model

@@ -53,10 +53,10 @@ func _initialize() -> void:
 	var keys: Array = []
 	for a: Dictionary in m["apps"]:
 		keys.append(a["key"])
-	_expect(keys == ["luber", "glodno", "quests", "cotam"], "apps order %s" % [keys])
-	_expect(bool(m["apps"][3]["enabled"]), "COTAM is the feedback form, always on")
-	_expect(bool(m["apps"][0]["enabled"]) and bool(m["apps"][1]["enabled"]) and bool(m["apps"][2]["enabled"]), "three apps on")
-	_expect(str(m["apps"][2]["sub"][1]).ends_with("12"), "the jobs count shows: %s" % [m["apps"][2]["sub"]])
+	_expect(keys == ["luber", "glodno", "ogorek", "quests", "cotam"], "apps order %s" % [keys])
+	_expect(bool(m["apps"][4]["enabled"]), "COTAM is the feedback form, always on")
+	_expect(bool(m["apps"][0]["enabled"]) and bool(m["apps"][1]["enabled"]) and bool(m["apps"][2]["enabled"]) and bool(m["apps"][3]["enabled"]), "four apps on")
+	_expect(str(m["apps"][3]["sub"][1]).ends_with("12"), "the jobs count shows: %s" % [m["apps"][3]["sub"]])
 	var off := Rules.model({"can_ride": false, "busy": true, "flying": true})
 	_expect(not bool(off["apps"][0]["enabled"]) and off["apps"][0]["sub"] == Rules.words("no_ride"), "no ride in the air: off and says land first")
 	var off_ground := Rules.model({"can_ride": false, "busy": true})
@@ -64,9 +64,9 @@ func _initialize() -> void:
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
 			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
 	_expect((routed["next"] as Dictionary).is_empty(), "a chapter on its route: no optional pin row that only closes the phone (PH-02)")
-	_expect(not bool(off["apps"][1]["enabled"]), "busy: the food app is off")
-	_expect(bool(off["apps"][2]["enabled"]), "QUESTS stays on")
-	_expect(Rules.kind("luber") == "offer" and Rules.kind("glodno") == "offer" and Rules.kind("quests") == "screen"
+	_expect(not bool(off["apps"][1]["enabled"]) and not bool(off["apps"][2]["enabled"]), "busy: the food and the bus app are off")
+	_expect(bool(off["apps"][3]["enabled"]), "QUESTS stays on")
+	_expect(Rules.kind("luber") == "offer" and Rules.kind("glodno") == "offer" and Rules.kind("ogorek") == "offer" and Rules.kind("quests") == "screen"
 			and Rules.kind("cotam") == "form" and Rules.kind("x") == "", "what each app does")
 	var entries := [
 		{"id": "a", "group": "kebab", "pl": "Daleki Kebab", "en": "Far Kebab", "at": Vector2(500, 0), "colour": Color.RED},
@@ -140,6 +140,9 @@ func _co_teraz_rules() -> void:
 			and str(one[0]["title"][1]).contains("Dispatch 112"), "a caller's \"pl|en\" name splits: %s" % [one[0]["title"]])
 	var busy := Rules.model({"busy": true, "story": story, "missed": missed})
 	_expect(busy["next"].is_empty() and (busy["missed"] as Array).is_empty(), "something on: no suggestion and no call back")
+	var one_off: Array = Rules.model({"busy": false, "missed": missed, "missed_off": ["mirek"]})["missed"]
+	_expect(one_off.size() == 1 and one_off[0].tag == "rescue",
+			"a missed call that would be refused now has no row, the next one has: %s" % [one_off])
 	var smola := {"id": "smola", "title": ["Smoła", "Smoła"], "friend": ["Mati", "Mati"], "n": 5, "of": 7, "missed": true}
 	var mati := Rules.model({"story": smola, "missed": [{"tag": "rave", "story": "rave", "who": "Mati"},
 			{"tag": "rave", "story": "smola", "who": "Mati"}]})
@@ -161,7 +164,7 @@ func _co_teraz_view() -> void:
 			"missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]})
 	hub.open(m)
 	await process_frame
-	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ; ZADANIA is its tile), one missed call
+	_buttons(hub, 5 + 1 + 2, "CO TERAZ? home")  # five apps, the close bar, the suggestion (PROWADŹ; ZADANIA is its tile), one missed call
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
 	_expect(got == ["next:garage:garage", "missed:rave:rave"], "CO TERAZ? presses came back as %s" % [got])
@@ -179,6 +182,7 @@ func _co_teraz_view() -> void:
 	hub.close()
 	hub.queue_free()
 	await _tiles_fit()
+	await _unread_gives_way()
 	await _one_page()
 
 
@@ -262,7 +266,7 @@ func _small_iphones() -> void:
 				_handset_bounds(hub, at + " offer")
 				_full_line(hub, "offer_title", Lang.pick(copy[0], copy[2]).trim_prefix("ŁUBER · "), at)
 				var title := hub.find_child("offer_title", true, false) as Label
-				if surge and code == Lang.EN:
+				if surge and code == Lang.EN and scale > 1.0:
 					_expect(title != null and title.get_visible_line_count() >= 2, at + ": surge fixture exercises a wrapped title")
 				_expect(hub.find_child("take", true, false) != null and hub.find_child("close", true, false) != null,
 						at + ": TAKE and the home bar stay available")
@@ -523,6 +527,42 @@ func _one_page() -> void:
 	Lang.set_code(lang_was)
 
 
+## Unread messages never push the next suggestion out of the phone: a home that shows it with nothing
+## unread shows it with three unread as well, and the way to the list stays (F 2026-12-22).
+func _unread_gives_way() -> void:
+	var lang_was := Lang.code
+	var story := {"id": "tesla", "n": 2, "of": 7, "friend": ["Bartek", "Bartek"],
+			"title": ["Stanęło TESŁO", "The dead TESŁO"], "text": Phone.StoryArc.hook("tesla", "sms"), "missed": false}
+	var pin := Lines.entry("chosen", "places", Lines.Line.CAR, "Wybrany cel", "Chosen destination", Vector2.ONE, Color.RED)
+	var folded := 0
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for h_pt: float in [339.0, 354.0, 375.0, 390.0, 430.0]:
+			var seen := {}
+			for unread: int in [0, 3]:
+				var hub := PhoneHub.new()
+				hub.pt = 2.0
+				hub.safe = Rect2(0, 0, 667.0 * 2.0, h_pt * 2.0)
+				hub.unread = func() -> int: return unread
+				root.add_child(hub)
+				hub.open(Rules.model({"story": story, "pin": pin}))
+				await process_frame
+				await process_frame
+				seen[unread] = hub.find_child("next_ticket", true, false) != null
+				var b := hub.find_child("unread", true, false) as Button
+				if unread > 0:
+					var at := "%s, %d pt tall, 3 unread" % [code, int(h_pt)]
+					_expect(b != null and b.size.y >= 44.0 * hub.pt - 0.5, at + ": no way to the messages, or under 44 pt")
+					if b != null and b.get_parent().name == &"status":
+						folded += 1
+						var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+						_expect(words <= b.size.x, at + ": the folded row's words are cut off")
+				hub.free()
+			_expect(seen[3] or not seen[0], "%s, %d pt tall: unread messages pushed the next suggestion out" % [code, int(h_pt)])
+	_expect(folded > 0, "no home was tight enough to fold the unread row")
+	Lang.set_code(lang_was)
+
+
 func _check_missed_chip(hub: PhoneHub, chip: Button, at: String) -> void:
 	var caller := chip.find_child("missed_caller", true, false) as Label
 	var count := chip.find_child("missed_count", true, false) as Label
@@ -626,7 +666,7 @@ func _view(m: Dictionary) -> void:
 	hub.offer_skipped.connect(func(k: String) -> void: _got.append("skip:" + k))
 	hub.open(m)
 	_expect(hub.is_open() and hub.app() == "", "opens on the home")
-	_buttons(hub, 4 + 1, "home")  # four apps and the close cross
+	_buttons(hub, 5 + 1, "home")  # five apps and the close cross
 	(hub.find_child("app_glodno", true, false) as Button).pressed.emit()
 	(hub.find_child("app_quests", true, false) as Button).pressed.emit()
 	_expect(_got == ["app:glodno", "app:quests"], "presses came back as %s" % [_got])

@@ -11,22 +11,28 @@ const Crowd := preload("res://scripts/padel3d/crowd.gd")
 # Columns correspond to COUNTS. The side variants reuse the same four scene
 # instances, and the side geometry in play covers both walls.
 # 2026-12-22: +1 surface, +56 triangles, +1 material for the spot a swipe aims at, drawn only while a finger swipes.
+# 2026-12-24: +1 surface, +1 material for the ball's trail and sparks (fx3d.gd, one draw while something flies, none
+# otherwise); the players wear hats, glasses and buns, part of their own surface: up to 13,000 more triangles.
+# 2026-12-25: block players and block people in the stands (cube_cast.gd, crowd.gd): half the triangles, a tenth of
+# the casters' in the hall, no cloth textures; +1 material for the boar family (guest3d.gd, one draw while they are in).
 const BASELINE := {
 	"deska": [
-		[41, 149793, 32, 140069, 13, 120723, 33, 0, 9, 1522688],
-		[42, 173131, 33, 163407, 14, 143147, 33, 0, 9, 1522688],
-		[42, 173407, 33, 163683, 14, 143091, 33, 0, 9, 1522688],
-		[42, 173407, 33, 163683, 14, 143091, 33, 0, 9, 1522688],
-		[42, 173407, 33, 163683, 14, 143091, 33, 0, 9, 1522688],
+		[42, 72000, 31, 55200, 11, 35800, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
+		[42, 85000, 31, 68200, 11, 48000, 35, 0, 5, 474112],
 	],
 	"palety": [
-		[46, 147539, 37, 137815, 10, 90329, 34, 0, 12, 1851392],
-		[46, 183687, 37, 173963, 10, 91097, 34, 0, 12, 1851392],
-		[46, 212017, 37, 202293, 10, 91097, 34, 0, 12, 1851392],
-		[46, 212017, 37, 202293, 10, 91097, 34, 0, 12, 1851392],
-		[46, 212017, 37, 202293, 10, 91097, 34, 0, 12, 1851392],
+		[46, 68200, 35, 51400, 10, 11400, 36, 0, 8, 802816],
+		[46, 87800, 35, 71000, 10, 12000, 36, 0, 8, 802816],
+		[46, 106800, 35, 90000, 10, 12000, 36, 0, 8, 802816],
+		[46, 106800, 35, 90000, 10, 12000, 36, 0, 8, 802816],
+		[46, 106800, 35, 90000, 10, 12000, 36, 0, 8, 802816],
 	],
 }
+## The cup round whose pair has the most triangles (Seba and Mati).
+const HEAVIEST := 1
 const STATIC_SIGNS := {"deska": 3, "palety": 7}
 const FAR_FOLIAGE_HIGH := 16297 # At least 20% below the 3a 20,372 triangle batch.
 const COUNTS := ["surfaces", "triangles", "visible_surfaces", "visible_triangles",
@@ -100,7 +106,7 @@ func _run() -> void:
 			var match_node: CanvasLayer = script.new()
 			root.add_child(match_node)
 			match_node.enter({"quality": tier, "seed": 3, "indoor": venue == "palety",
-				"auto_play": true, "stay_on": true, "measure": _measure,
+				"mode": &"cup", "cup": {"round": HEAVIEST}, "auto_play": true, "stay_on": true, "measure": _measure,
 				"settings": {"sound": _measure, "voices": _measure}})
 			if _measure:
 				print("padel3d budget: %s/%d visit %d construction_ms %s build_pipelines %s" % [
@@ -187,8 +193,8 @@ func _check(view: SubViewport, venue: String, tier: int) -> void:
 		_fail("DESKA has no leaf texture")
 	if venue == "palety":
 		print("padel3d budget: PALETY/%d crowd triangles %d" % [tier, _counts.crowd_triangles])
-		if tier >= 2 and (_counts.crowd_triangles < 85000 or _counts.crowd_triangles > 95000):
-			_fail("PALETY High crowd is outside 85,000–95,000 triangles")
+		if tier >= 2 and (_counts.crowd_triangles < 40000 or _counts.crowd_triangles > 60000):
+			_fail("PALETY High crowd is outside 40,000–60,000 triangles")
 	if venue == "deska" and tier >= 2 and (_counts.far_foliage_triangles <= 0 or _counts.far_foliage_triangles > FAR_FOLIAGE_HIGH):
 		_fail("DESKA High far foliage must use at most %d triangles" % FAR_FOLIAGE_HIGH)
 	if _counts.sign_viewports > 0 or _counts.static_signs < STATIC_SIGNS[venue]:

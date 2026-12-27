@@ -104,11 +104,16 @@ static func _load_words() -> Dictionary:
 	return (d as Dictionary).get("hints", {}) if d is Dictionary else {}
 
 
+## --hint=steer_left / steer_right holds the first delivery's STEER cue up, on the probe too: its cost
+## is measured standing still, on against off (first10.gd `hold_steer_cue`; the side, as in `lesson_coach`).
+const STEER_CUES := {"steer_left": -1, "steer_right": 1}
+
+
 ## The run's flags (dev_flags.gd): off on the bench, the probe and the demo and with --no-hints;
 ## --hint=ID; --map-coach (the map's coach marks as if never seen).
 func use_flags(flags: Object) -> void:
-	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints)
 	force = str(flags.hint_flag)
+	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints) or STEER_CUES.has(force)
 	if bool(flags.map_coach):
 		for id: String in MAP_IDS:
 			seen.erase(id)
@@ -186,7 +191,7 @@ func decide(f: Dictionary) -> String:
 			and not did.has("phoned") and _left("phone"):
 		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
-	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
+	if ctx == Messages.FREE and _since >= GAP and asked and not bool(f.get("invited", false)) and not did.has("map") and _left("minimap"):
 		return "minimap"
 	return ""
 
@@ -242,7 +247,7 @@ func done_now(f: Dictionary) -> bool:
 ## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
 ## flew (moving along now), climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
-## declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
+## invited (Kebabulo's job is still being offered: the minimap hint waits), declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
 ## `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
@@ -257,6 +262,9 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
 			did.erase("map")
 			dirty = true
+	if hud != null and hud.get("guided") == true:  # the borrowed flight flies and lands by itself
+		f["flying"] = false
+		f["stalled"] = 0.0
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
 	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":
@@ -281,14 +289,17 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	if current != "":
 		up_for += dt
 		if not _counted and hud != null:
-			if hud.spotlight_target() != "":
+			# Its own words, not any cue: another one up (first10.gd's flight tip) once counted the
+			# first flight's hint as read, and it never showed (PR 2134 play-test).
+			if hud.spotlight_words() == words(current):
 				_counted = true
 				seen[current] = int(seen.get(current, 0)) + 1
 				dirty = true
 			elif up_for > UNSHOWN_S:  # dropped before it was ever shown: take it back, ask again later
 				changed.emit(current, "dropped")
 				current = ""
-				hud.spotlight_off()
+				if not (hud.has_method("coach_up") and str(hud.coach_up()) != ""):
+					hud.spotlight_off()  # another's cue shares the slot: not ours to take down
 				_since = 0.0
 		if current != "" and done_now(f):
 			changed.emit(current, _end_how(f))

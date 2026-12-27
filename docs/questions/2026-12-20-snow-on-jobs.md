@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-20 · driving · Snow drift on side jobs (default: unchanged, jobs keep the snowy road)** — The snow drift PR keeps the 11 Dec rule: races and other timed runs get a dry road, side jobs (deliveries, ŁUBER, courier race, trend jobs) keep the snow. Astra's review (SN01) says timed jobs with rewards or records should be dry too. Default built: unchanged, so winter deliveries drift. Alternative: every busy activity drives dry (one line in main.gd's feed_snow call), the city still looks white.

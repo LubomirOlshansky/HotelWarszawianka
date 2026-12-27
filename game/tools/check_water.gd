@@ -44,7 +44,6 @@ const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Car := preload("res://scripts/car.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
-const MAP_PATH := "res://map/centrum.json"
 
 ## The car's collision box (car.gd) and how far it is lifted off the ground.
 const BOX := Vector3(1.8, 1.2, 4.0)

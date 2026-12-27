@@ -75,6 +75,14 @@ const NOW := "now"
 const MOVING := ["rival"]
 
 
+## The NOW row of `run`, an activity that names itself (activity.gd `quest_name`).
+static func run_entry(run: Node, flying: bool) -> Dictionary:
+	var name: Array = run.quest_name()
+	var at: Vector3 = run.target_position()
+	return entry("now", "now", Line.HELI if flying else Line.CAR, "Teraz · %s" % name[0], "Now · %s" % name[1],
+			Vector2(at.x, at.z) if at != Vector3.INF else Vector2.INF, run.target_colour(), NOW)
+
+
 ## A quest for the list: `id` unique, `group` (kebab, sloik, cassette...), its line, its name
 ## [pl, en], its place (map x, z; Vector2.INF for a request) and colour, and `action` for a request
 ## ("ride", "call", "peacock"; NOW for the quest under way; "" for a place to drive or fly to).
@@ -210,16 +218,6 @@ static func pad_move(sel: int, count: int, dir: int) -> int:
 ## step, Collection after the first find. While something runs only Now shows (as the tab did).
 ## full_map.gd draws `sections`; the rivals' chips and the collection's line come with it.
 
-## The sections, in the order the list shows them.
-const SECTIONS := ["now", "steps", "town", "rivals", "friends", "collection"]
-const SECTION_TITLES := {
-	"now": ["TERAZ", "NOW"],
-	"steps": ["PIERWSZE KROKI", "FIRST STEPS"],
-	"rivals": ["RYWALE", "RIVALS"],
-	"town": ["W MIEŚCIE", "AROUND TOWN"],
-	"friends": ["ZNAJOMI", "FRIENDS"],
-	"collection": ["KOLEKCJA", "COLLECTION"],
-}
 ## The First steps left that the list shows (the critique: two or three, not seven).
 const STEPS_SHOWN := 3
 ## Around town's rows at most: one per kind of job, nearest first.

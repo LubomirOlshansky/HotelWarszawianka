@@ -13,7 +13,7 @@ signal map_pressed
 signal next_pressed(step: Dictionary)
 signal quests_pressed
 signal settings_pressed
-signal howto_pressed
+signal tow_pressed
 ## F 21 Dec: the beta's "write to the author" button, found at once (opens the feedback card, feedback.gd).
 signal feedback_pressed
 
@@ -76,7 +76,7 @@ func open(m: Dictionary) -> void:
 ## Read the same campaign and route state as Phone without saving, starting a job, or changing
 ## the suggestion Phone would revalidate after a tap.
 static func model_of(m: Node) -> Dictionary:
-	var out := {"zl": 0, "stars": 0, "lines": [0, 0], "quests_new": 0}
+	var out := {"zl": 0, "stars": 0, "lines": [0, 0], "quests_new": 0, "flying": m.get("flying") == true}
 	var wallet: Variant = m.get("wallet")
 	var stories: Variant = m.get("stories")
 	var hud: CanvasLayer = m.get("hud")
@@ -255,7 +255,7 @@ func bind(host: Node, release: Callable) -> void:
 		host.call("_open_full_map")
 		var hud: Variant = host.get("hud")
 		if hud != null and hud.full_map_open():
-			hud.full_map.open_screen(QuestBook.first_tab(hud.full_map.tabs)))
+			hud.full_map.open_screen())
 	settings_pressed.connect(func() -> void: leave.call(); host.call("_open_settings"))
 	feedback_pressed.connect(func() -> void:
 		leave.call()
@@ -263,12 +263,8 @@ func bind(host: Node, release: Callable) -> void:
 		host.call("_open_settings")
 		if hud != null and hud.settings_open():
 			hud.settings_panel.open_feedback())
-	howto_pressed.connect(func() -> void:
-		leave.call()
-		var hud: Variant = host.get("hud")
-		host.call("_open_settings")
-		if hud != null and hud.settings_open() and hud.settings_panel.page() != "howto":
-			hud.settings_panel.show_howto())
+	# A stuck player looks here first (UX critique step 6; HOW TO PLAY is on Settings → OGÓLNE).
+	tow_pressed.connect(func() -> void: leave.call(); host.call("_unstuck"))
 
 
 func close() -> void:
@@ -373,7 +369,10 @@ func _build_left(m: Dictionary, at: Vector2, width: float, compact: bool) -> voi
 	_row("map", row_size, "M").pressed.connect(func() -> void: map_pressed.emit())
 	_row("quests", row_size, fresh).pressed.connect(func() -> void: quests_pressed.emit())
 	_row("settings", row_size).pressed.connect(func() -> void: settings_pressed.emit())
-	_row("howto", row_size).pressed.connect(func() -> void: howto_pressed.emit())
+	var tow := _row("tow", row_size)
+	tow.pressed.connect(func() -> void: tow_pressed.emit())
+	tow.disabled = bool(m.get("flying", false))  # it lifts the car onto the nearest road, not the helicopter
+	tow.modulate.a = 0.5 if tow.disabled else 1.0
 	_row("feedback", row_size).pressed.connect(func() -> void: feedback_pressed.emit())
 
 

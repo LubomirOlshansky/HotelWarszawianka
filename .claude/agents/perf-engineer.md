@@ -54,7 +54,8 @@ measure, cut the biggest cost, measure again, and report numbers. You don't spaw
 2. `tools/verify.sh` PASS, including `check_steering.gd` (driving feel must not change).
 3. Before/after shots at 2532x1170 at the measured spots, day and night, both city paths.
 4. `tools/verify.sh --ios` BUILD SUCCEEDED at the end.
-5. Budgets / Quality / flags notes in docs/archive/DEVELOPMENT-full.md, BACKLOG updated (no ROADMAP row).
+5. Budgets / Quality / flags notes in docs/archive/DEVELOPMENT-full.md; what was
+   fixed and found goes in the change note (`docs/changes/`), not in BACKLOG.
 
 ## Helpers
 

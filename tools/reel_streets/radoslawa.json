@@ -1,0 +1,15 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Aleja Jana Pawła II": {"bus": [], "night": ["N12", "N13", "N46", "N62", "N63"], "not": ["truck"], "note": "By day only trams (16, 17, 19, 33 on both sides, 22, 27, 28 also north). Day line 500 touches only the last 100 m south of the roundabout, on its way to Dzika. South of the roundabout the limit is 5 t."},
+  "Rondo Zgrupowania AK „Radosław”": {"bus": ["409", "500"], "night": ["N12", "N13", "N46", "N62", "N63"]},
+  "Zygmunta Słomińskiego": {"bus": ["409", "500"], "night": ["N12", "N62"]},
+  "Okopowa": {"bus": ["180", "409", "500"], "night": ["N41", "N91"], "note": "409 and 500 by the roundabout, 180 further south."},
+  "Dzika": {"bus": ["500"], "note": "Only the piece between Okopowa and Jana Pawła II; the part past it has a 5 t limit."},
+  "Parysowska": {"bus": []},
+  "Młocińska": {"bus": []},
+  "Pasaż Krzysztofa Kolbergera": {"bus": []},
+  "Żubra": {"bus": []}
+ }
+}

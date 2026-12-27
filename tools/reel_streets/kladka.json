@@ -1,0 +1,22 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap through centrum.json, 2026-12-24 (one-way marks, widths, names)",
+ "streets": {
+  "Wybrzeże Kościuszkowskie": {
+   "bus": [],
+   "note": "Two one-way carriageways of three lanes. Bus lines not looked up (the timetable sites cannot be reached from the cloud), so the reel has none."
+  },
+  "Karowa": {
+   "bus": [],
+   "note": "Lowest block, two-way, lights at the river. Karowa's own card has 106, 118 and N16 here; left out."
+  },
+  "Wybrzeże Szczecińskie": {
+   "bus": [],
+   "note": "Two one-way carriageways right of Okrzei, one two-way road left of it. Bus lines not looked up (the timetable sites cannot be reached from the cloud), so the reel has none."
+  },
+  "Stefana Okrzei": {
+   "bus": [],
+   "note": "One way, away from the river. Bus lines not looked up (the timetable sites cannot be reached from the cloud), so the reel has none."
+  }
+ }
+}

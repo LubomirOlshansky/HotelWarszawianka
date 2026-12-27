@@ -3,7 +3,8 @@ extends SceneTree
 ## through chair3d/clock.gd at 30, 60 and 120 frames a second, on uneven frames, with dropped frames and
 ## with a pause whose wall time is thrown away, must give the same race to the bit: the player's and
 ## every bot's state, and the same events on the same ticks. A press is used once; a release across a
-## pause never comes back as a press. Also times one eight-chair tick (p99.9 under the budget).
+## pause never comes back as a press. Also times one eight-chair tick (p99.9 under the budget), each
+## tick at its fastest of COST_PASSES identical runs.
 ##
 ##   godot --headless --path game --quit-after 600 --script res://tools/check_chair3d_clock.gd -- --nosave
 ## Prints `chair3d clock: OK` and exits 0, or the failures and exits 1.
@@ -14,6 +15,11 @@ const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const RACE_SECONDS := 24.0
 ## p99.9 of one eight-chair tick on the Mac, ms (the phone has ~5 ms of game script a frame).
 const TICK_BUDGET_MS := 1.5
+const COST_TICKS := 6000
+## The race is deterministic, so every pass does the same work on the same tick: a costly tick is
+## costly in all of them, a shared machine stalling the process is not. One pass let a few such
+## stalls (p99.9 of 6000 is the 6th worst) fail CI.
+const COST_PASSES := 3
 
 # Time the production pre-move work, including the single shared snapshot.
 class TimedRace extends Race:
@@ -203,19 +209,24 @@ func _touch_commands() -> void:
 
 
 func _cost(rules: String) -> void:
-	var race := TimedRace.new({"id": 8, "chair": 0, "seed": 2008, "rules": rules})
-	var c := Race.Cmd.new()
-	c.gas = true
-	c.back = 0
 	var times: Array[float] = []
 	var bots: Array[float] = []
-	for t in 6000:
-		c.steer = clampf((race.track.curve_at(race.player().s + 2.0) * 7.0 - race.player().x) * .78, -1.0, 1.0)
-		var t0 := Time.get_ticks_usec()
-		race.step(Race.TICK, c)
-		times.append((Time.get_ticks_usec() - t0) / 1000.0)
-		bots.append(race.bots_usec / 1000.0)
-		race.events.clear()
+	times.resize(COST_TICKS)
+	times.fill(INF)
+	bots.resize(COST_TICKS)
+	bots.fill(INF)
+	for p in COST_PASSES:
+		var race := TimedRace.new({"id": 8, "chair": 0, "seed": 2008, "rules": rules})
+		var c := Race.Cmd.new()
+		c.gas = true
+		c.back = 0
+		for t in COST_TICKS:
+			c.steer = clampf((race.track.curve_at(race.player().s + 2.0) * 7.0 - race.player().x) * .78, -1.0, 1.0)
+			var t0 := Time.get_ticks_usec()
+			race.step(Race.TICK, c)
+			times[t] = minf(times[t], (Time.get_ticks_usec() - t0) / 1000.0)
+			bots[t] = minf(bots[t], race.bots_usec / 1000.0)
+			race.events.clear()
 	times.sort()
 	var p50: float = times[times.size() / 2]
 	var p999: float = times[int(times.size() * 0.999)]

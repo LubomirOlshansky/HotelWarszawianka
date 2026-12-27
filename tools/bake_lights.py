@@ -8,6 +8,7 @@ Usage: python3 -I tools/bake_lights.py game/map
 
 Reads  game/map/centrum.json (lamps, roads, paths, buildings), game/map/lod2.json (footprints)
        and game/data/mdm_shop_lights.json (oriented shop fronts and arcade depths)
+       and game/data/garden_lights.json (a place's own small lights)
 Writes lights.bin with citywide RG8 pools and generated support transforms.
 The pilot's compact support and socket records come from centrum.json.
 
@@ -452,6 +453,31 @@ def paint_shop_spill(warm, w, h, x0, z0, blocked):
     print(f"shop spill: {len(fronts)} MDM frontages in {perf_counter() - start:.3f} s")
 
 
+def paint_garden_lights(warm, w, h, x0, z0, blocked):
+    """The small lights of a place's gardens (bulb strings, pendants, table lamps), too low and too many
+    to be street lamps: soft warm pools from game/data/garden_lights.json, {place: [[x, z, radius, peak]]}.
+    They stop at walls, lighting the wall's foot, and overlap with max(), so a row of them reads as one
+    even glow and never adds up on top of a street lamp (Fabryka Norblina's lane, F 2026-12-22)."""
+    source = Path(__file__).resolve().parents[1] / "game/data/garden_lights.json"
+    places = json.loads(source.read_text(encoding="utf-8"))
+    for cx, cz, radius, peak in (light for lights in places.values() for light in lights):
+        for j in range(max(0, math.floor((cz - radius - z0) / PX)), min(h, math.ceil((cz + radius - z0) / PX))):
+            z = z0 + (j + 0.5) * PX
+            for i in range(max(0, math.floor((cx - radius - x0) / PX)), min(w, math.ceil((cx + radius - x0) / PX))):
+                x = x0 + (i + 0.5) * PX
+                r = math.hypot(x - cx, z - cz)
+                if r >= radius:
+                    continue
+                clear = max(0.0, r - SINK)
+                steps = int(clear / STEP)
+                if any(blocked(cx + (x - cx) * k * STEP / r, cz + (z - cz) * k * STEP / r) for k in range(1, steps + 1)):
+                    continue
+                q = 1.0 - (r / radius) ** 2
+                at = j * w + i
+                warm[at] = max(warm[at], peak * (0.55 * q + 0.45 * q * q))
+    print(f"garden lights: {sum(len(v) for v in places.values())} in {len(places)} places")
+
+
 # Lit shop fronts (night-drive reel, F 2026-12-07): at night the high streets' ground floors read
 # by the light of their shop windows on the pavement, not only by the lamps. Along the named
 # streets below, the bake finds the building line on the street's outer side (a one-way
@@ -865,6 +891,7 @@ def main(map_dir):
 
     # MDM's frontages after the high-street strip, with max(): they fill gaps, never stack past it.
     paint_shop_spill(warm, w, h, x0, z0, blocked)
+    paint_garden_lights(warm, w, h, x0, z0, blocked)
 
     data = bytearray(w * h * 2)
     lit = 0

@@ -1,2 +1,0 @@
-part: 3
-| 22zzcbintro1 | On the A56 and the iPhone 11, race a Circle Back cup on floor 38: watch the caster intro once and tap Skip on the next start; in the race pause, tap Restart and the station; after the cup open Wyniki and ▶ Pokaż incydent; then turn reduced motion on and race again | the intro and Skip read and Skip, Restart and a test drive go straight to the grid; the pause sheet with Restart, station and the nitro guide fits the iPhone 11; the replay plays slowed and Close returns to the card; with reduced motion there is no intro and no slow-motion | #1699 |

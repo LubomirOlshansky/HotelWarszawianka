@@ -663,16 +663,3 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 		lines_said += 1
 		if log_on:
 			print("wellness: line %s/%s: %s" % [group, tag, l[0]])
-
-
-## The spot nearest a point (for --wellness-now shots and the log): [kind, id, Vector3] or [].
-func nearest_to(p: Vector2) -> Array:
-	var best: Array = []
-	var bd := INF
-	for s in spots:
-		var a: Vector3 = s["at"]
-		var d := Vector2(a.x, a.z).distance_to(p)
-		if d < bd:
-			bd = d
-			best = [s["kind"], s["id"], a]
-	return best

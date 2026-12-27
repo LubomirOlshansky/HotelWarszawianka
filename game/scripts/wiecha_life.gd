@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## The frame is the first scene's (first_scene.gd FRAME_*: u north along Marszałkowska, v east).
 
-const Decor := preload("res://scripts/landmarks/wiecha_swieta.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 
 ## The view this near the pasaż's middle (m) brings the strollers up.
@@ -45,7 +45,7 @@ const PAIR_GAP := 0.42
 
 ## The pasaż's middle on the map.
 static func centre() -> Vector2:
-	return Decor._wx_world(CENTRE_UV.x, CENTRE_UV.y)
+	return Shared._wx_world(CENTRE_UV.x, CENTRE_UV.y)
 
 
 ## Is the pasaż's walking life up, the view this near and the hour right?
@@ -76,7 +76,7 @@ static func _along(path: Array, run: PackedFloat32Array, s: float) -> Array:
 static func walker_figures(t: float, hour: float) -> Array:
 	var out: Array = []
 	var n := roundi(WALKERS.size() * Crowds.wiecha_level(hour, false))
-	var a := Decor.FirstScene.FRAME_S.normalized()
+	var a := Shared.FirstScene.FRAME_S.normalized()
 	var b := Vector2(-a.y, a.x)
 	for i in n:
 		var w: Array = WALKERS[i]
@@ -91,7 +91,7 @@ static func walker_figures(t: float, hour: float) -> Array:
 		var face := (a * duv.x + b * duv.y).normalized()
 		var side := Vector2(-face.y, face.x)
 		var uv: Vector2 = at[0]
-		var centre_ := Decor._wx_world(uv.x, uv.y) + side * float(w[4]) * way
+		var centre_ := Shared._wx_world(uv.x, uv.y) + side * float(w[4]) * way
 		var yaw := atan2(-face.x, -face.y)
 		var c1 := Color(str(w[5]))
 		var c2 := Color(str(w[6])) if str(w[6]) != "" else c1

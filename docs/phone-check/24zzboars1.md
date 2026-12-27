@@ -1,0 +1,2 @@
+part: 5
+| 24zzboars1 | Samsung A56 at High: the bench with `--boars=show --at=-1588.1,-1707.6` against `--boars=off` at the same place | The family of toy boars costs under 0.25 ms; their legs move with the ground and their shadows show; no hitch when a family first appears. On the Nothing Phone too: the boars are drawn by day and night, with no new "Failed to link shaders" line | F 2026-12-23, better boars |

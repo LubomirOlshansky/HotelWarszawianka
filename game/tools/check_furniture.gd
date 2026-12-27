@@ -371,7 +371,7 @@ func _check_dressing_index(full: Dictionary, phone: Node3D) -> void:
 		var cells := {}
 		var rows: Array = data["furniture_signs"]
 		for i in range(0, rows.size(), 7):
-			var cell := Vector2i(floori(float(rows[i]) / Builder.SECTOR), floori(float(rows[i + 1]) / Builder.SECTOR))
+			var cell := Vector2i(floori(float(rows[i]) / Places.CELL), floori(float(rows[i + 1]) / Places.CELL))
 			cells["places_%d_%d_ns" % [cell.x, cell.y]] = true
 		var bounds := {}
 		for mesh: MeshInstance3D in hub.sector_meshes:

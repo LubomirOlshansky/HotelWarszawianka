@@ -14,8 +14,8 @@ const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 
 const FILE := "res://data/street_details.json"
-## The cell size of one mesh (the map's sector size).
-const CELL := 512.0
+## The cell size of one mesh (places.gd CELL: a quarter of a map sector).
+const CELL := 256.0
 ## Footprint halves (x, z) of the pad under a tall prop, and of the car's box for the solid ones.
 const PAD := {"kiosk": Vector2(1.6, 1.2), "stall": Vector2(1.4, 1.0), "cafe": Vector2(1.4, 1.4),
 		"cart": Vector2(1.0, 0.7), "column": Vector2(0.7, 0.7), "heater": Vector2(0.4, 0.4)}

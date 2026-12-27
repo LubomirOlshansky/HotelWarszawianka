@@ -35,7 +35,10 @@ static func request(paths: PackedStringArray) -> void:
 ## `paths` is in, 0..1.
 static func poll(paths: PackedStringArray) -> float:
 	var part := 0.0
-	if _asked != "":
+	if _asked != "" and not _on_worker():
+		_hold(_asked, load(_asked))
+		_asked = ""
+	elif _asked != "":
 		var progress := []
 		var status := ResourceLoader.load_threaded_get_status(_asked, progress)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -107,13 +110,20 @@ static func _hold(path: String, resource: Resource) -> void:
 	_held[path] = {"resource": resource, "generated": {}}
 
 
+## The headless renderer (checks, CI) gives out mesh RIDs without a lock, so a file loading on a worker while
+## the game frees or makes a mesh corrupts both ("Initializing already initialized RID", decision 0005; two
+## pull requests failed on it, 2026-12-23). It compiles no shader, so it cannot deadlock: `poll` loads there.
+static func _on_worker() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
 static func _next() -> void:
 	while _asked == "" and not _queue.is_empty():
 		var p := _queue[0]
 		_queue.remove_at(0)
 		if _held.has(p):
 			continue
-		if ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p, "", false) == OK:
+		if ResourceLoader.exists(p) and (not _on_worker() or ResourceLoader.load_threaded_request(p, "", false) == OK):
 			_asked = p
 		else:
 			_hold(p, null)

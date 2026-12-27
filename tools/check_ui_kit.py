@@ -203,7 +203,7 @@ def drive_lesson_problems() -> list:
     problems = []
     hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
     for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_arrows", "_draw_lesson_swipe",
-                 "_draw_lesson_check", "_draw_lesson_reverse_arrow"):
+                 "_draw_lesson_check"):
         body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
         if body is None or IMMEDIATE.search(body[1]):
             problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
@@ -211,8 +211,11 @@ def drive_lesson_problems() -> list:
     if re.search(r'\b(?:preload|load)\("res://scripts/first10\.gd"\)', hud):
         problems.append("hud.gd must use the shared lesson steps without loading first10.gd")
     fields = {"lesson_done_word": 1, "lesson_steer_arrows": 5}
-    for step in ("gas", "steer", "brake", "reverse"):
-        fields[f"lesson_{step}_title"] = 2
+    for step in ("gas", "steer", "brake", "left", "right"):
+        if step in ("left", "right"):  # STEER before a turn on the first delivery
+            fields[f"lesson_{step}_arrows"] = 5
+        else:
+            fields[f"lesson_{step}_title"] = 2
         fields.update({f"lesson_{step}_{mode}": 5 for mode in
                        ("gas", "point", "key", "key_point", "pad", "pad_point")})
     for key, limit in fields.items():

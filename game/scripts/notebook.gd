@@ -416,11 +416,6 @@ static func today() -> int:
 	return int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
 
 
-## "30.10.2026" from yyyymmdd.
-static func date_text(ymd: int) -> String:
-	return "%02d.%02d.%04d" % [ymd % 100, (ymd / 100) % 100, ymd / 10000]
-
-
 ## A place found for the first time: the save, +5 respect, the toast, the sound, the buzz; a
 ## chapter complete pays +50 zł and +30 respect once. False if it was in the notebook already.
 func record(id: String, date := 0) -> bool:

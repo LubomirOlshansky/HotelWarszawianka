@@ -482,11 +482,11 @@ func _find_pickup() -> bool:
 
 func _refused(timed_out: bool) -> void:
 	if timed_out:
-		hud.toast("Nieodebrane połączenie: %s" % _group_name()[0], "Missed call: %s" % _group_name()[1])
+		hud.toast("Nieodebrane: %s" % _group_name()[0], "Missed call: %s" % _group_name()[1])
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Pojadą tramwajem. Głośno.", "Declined. They'll take the tram. Loudly.")
 	else:
-		hud.toast("„Trudno! Zamówimy kogoś z aplikacji. On na pewno nie zna barów.”", "\"Fine! We'll get someone off the app. He won't know the bars.\"")
+		hud.toast("„Trudno! Weźmiemy kogoś z aplikacji.”", "\"Fine! We'll get someone off the app.\"")
 
 
 # --- the crawl ----------------------------------------------------------------------------------

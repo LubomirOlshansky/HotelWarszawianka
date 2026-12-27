@@ -1,0 +1,11 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Nowy Świat": {"bus": ["116", "127", "131", "171", "180", "503", "517", "E-2"], "night": ["N33", "N83"], "note": "Open to all traffic here; the part closed to cars begins north of Rondo de Gaulle'a, outside the frame."},
+  "Plac Trzech Krzyży": {"bus": ["108", "116", "118", "127", "131", "166", "171", "180", "503", "517", "E-2"], "night": ["N33", "N83"], "note": "One-way round the church island; the short lane on the island's edge is for buses only."},
+  "Książęca": {"bus": ["108", "118", "127", "131", "166", "171"], "night": ["N33", "N83"], "not": ["truck"], "note": "Weight limit 5 t: no lorries or coaches."},
+  "Hoża": {"bus": []},
+  "Mokotowska": {"bus": [], "contraflow": ["bike", "scooter"]}
+ }
+}

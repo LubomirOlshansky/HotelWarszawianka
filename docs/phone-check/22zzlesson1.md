@@ -1,2 +1,0 @@
-part: 2
-| 22zzlesson1 | New game, first drive: do each lesson step (GAS, BRAKE, hold BRAKE standing still to reverse) on the pedals; then restart and tap elsewhere to skip a step, on A56 and iPhone, in day and at night, a second finger outside, and on the Mac with a click on a non-pedal button | the ring and card read in daylight and at night, Android fonts are not blocks, the pedals still drive through, a tap or click elsewhere only moves to the next step (it swallows taps on other buttons while the lesson is up), COFA flips while braking at rest | #1661 |

@@ -58,6 +58,13 @@ func use_flags(f: DevFlags) -> void:
 	if f.pigeons_at > 0.0:
 		keep_awake = true
 		flush_in = f.pigeons_at
+	if f.life_flag == 0:  # a still-shot reel brings its own people: the tree stands lit, nobody round it
+		empty = true
+		_tree_t = TREE_SHOW
+
+
+## --life=0: nobody here, awake or not.
+var empty := false
 ## How long the last update took, for --bench.
 var last_usec := 0
 
@@ -379,7 +386,7 @@ func _process(dt: float) -> void:
 	_tree_step(dt)
 	_strollers(dt)
 	_pigeons(dt)
-	christmas.tick(dt, _lit, _tree_t if _tree_t >= 0.0 and _tree_t < TREE_SHOW else -1.0)
+	christmas.tick(dt, _lit and _xmas(), _tree_t if _tree_t >= 0.0 and _tree_t < TREE_SHOW else -1.0)
 	last_usec = Time.get_ticks_usec() - t0
 
 
@@ -401,9 +408,14 @@ var tree_k := 1.0
 var show_delay := -1.0
 
 
+## The Christmas set stands (map_builder.gd `show_xmas`): no tree, no crowd round it.
+func _xmas() -> bool:
+	return map.get(&"xmas_shown") != false
+
+
 ## Starts the ramp the first time the lights are on and the player is within TREE_SEEN_R.
 func _tree_lights(pos: Vector3, lit: bool) -> void:
-	if _tree_t >= 0.0 or not lit:
+	if _tree_t >= 0.0 or not lit or not _xmas():
 		return
 	if Vector2(pos.x, pos.z).distance_to(Landmarks.ZAMKOWY_TREE) > TREE_SEEN_R:
 		return
@@ -415,6 +427,12 @@ func _tree_lights(pos: Vector3, lit: bool) -> void:
 	if show_delay >= 0.0:
 		print("tree show: start at engine frame %d" % Engine.get_process_frames())
 	_tree_step(0.0)
+
+
+## Videos (promo_play.gd): the tree is lit already and its crowd has gone.
+func after_the_show() -> void:
+	_tree_t = TREE_SHOW
+	christmas.send_home()
 
 
 ## The video's wait (--tree-show): the tree's lights off until the show starts.
@@ -443,6 +461,6 @@ func tick(pos: Vector3, vel: Vector3, fly: bool, lit := false) -> void:
 	player = pos
 	player_vel = vel
 	flying = fly
-	var near := keep_awake or Vector2(pos.x - CENTRE.x, pos.z - CENTRE.y).length() < ACTIVE_R
+	var near := not empty and (keep_awake or Vector2(pos.x - CENTRE.x, pos.z - CENTRE.y).length() < ACTIVE_R)
 	if near != _awake:
 		_wake(near)

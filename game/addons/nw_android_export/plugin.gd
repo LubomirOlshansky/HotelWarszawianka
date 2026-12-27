@@ -1,6 +1,7 @@
 @tool
 extends EditorPlugin
-## The Android export's one change to Godot's manifest (the Vulkan follow-up to the first
+## The Android export's two changes to Godot's manifest: Vulkan required, and what Android may back up
+## (`_backup_rules`, ADR-0052). The first (the Vulkan follow-up to the first
 ## Android build, 2026-10-29): Godot writes `android.hardware.vulkan.level` and
 ## `android.hardware.vulkan.version` as `android:required="false"`, so Google Play would offer
 ## the game to OpenGL-only phones, where the Mobile renderer can't start (`fallback_to_opengl3`
@@ -33,6 +34,11 @@ func _exit_tree() -> void:
 class AndroidVulkanRequired extends EditorExportPlugin:
 	const LEVEL := "1"
 	const VERSION := "0x401000"
+	## What Android may put in the player's own Google backup (or carry to their next phone): the save, the
+	## game NEW GAME replaced, and the settings (wallet.gd PATH and previous_path, settings.gd PATH;
+	## check_save.gd compares them). An include list, so everything else in user:// stays out: the
+	## statistics' random ID and its queue, the photos, the crash and launch files, the shader cache.
+	const KEPT := ["save.cfg", "save.prev.cfg", "settings.cfg"]
 
 	func _get_name() -> String:
 		return "NocnaWarszawaAndroidVulkanRequired"
@@ -63,8 +69,31 @@ class AndroidVulkanRequired extends EditorExportPlugin:
 			'    xmlns:tools="http://schemas.android.com/tools">',
 			'    <uses-feature tools:node="replace" android:name="android.hardware.vulkan.level" android:required="true" android:version="%s" />' % LEVEL,
 			'    <uses-feature tools:node="replace" android:name="android.hardware.vulkan.version" android:required="true" android:version="%s" />' % VERSION,
+			'    <application android:fullBackupContent="@xml/nw_backup_rules" android:dataExtractionRules="@xml/nw_data_extraction_rules" />',
 			"</manifest>",
 			"",
 		]))
 		f.close()
+		_backup_rules(folder + "/res/xml")
 		print("android vulkan: level %s and version %s required (src/%s/AndroidManifest.xml)" % [LEVEL, VERSION, variant])
+
+	## The two rule files the manifest names: Android 11 and older read the first, 12 and newer the
+	## second. `domain="file"` is the app's files folder, which is Godot's user:// on Android.
+	func _backup_rules(folder: String) -> void:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+		var rows := ""
+		for file: String in KEPT:
+			rows += '        <include domain="file" path="%s" />\n' % file
+		var head := '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by addons/nw_android_export on every Android export; don\'t edit. -->\n'
+		var texts := {
+			"nw_backup_rules.xml": head + "<full-backup-content>\n" + rows + "</full-backup-content>\n",
+			"nw_data_extraction_rules.xml": head + "<data-extraction-rules>\n    <cloud-backup>\n" + rows + "    </cloud-backup>\n    <device-transfer>\n" + rows + "    </device-transfer>\n</data-extraction-rules>\n",
+		}
+		for name: String in texts:
+			var f := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
+			if f == null:
+				push_error("android backup: can't write %s/%s" % [folder, name])
+				continue
+			f.store_string(texts[name])
+			f.close()
+		print("android backup: only %s" % ", ".join(KEPT))

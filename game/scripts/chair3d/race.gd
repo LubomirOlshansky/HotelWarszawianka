@@ -149,7 +149,6 @@ class Rider:
 	var chain := 0
 	var feat := ""
 	var trait_id := 0
-	var lane_side := 0.0
 	var last_side := 99.0
 	var apex := 0.0
 	var stamp_at := {}

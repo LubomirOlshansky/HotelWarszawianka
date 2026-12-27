@@ -77,7 +77,6 @@ const RACE_MAX := 360.0
 ## Bus stops: a shelter this far right of a bus road's kerb lane line (m); the nearest STOPS_NEAR
 ## within STOP_RANGE of the view get figures; the day's hours; the stop bubble's reach and gaps.
 const STOP_SIDE := Vector2(1.5, 10.0)
-const STOP_EDGE_REACH := 18.0
 const STOPS_NEAR := 4
 const STOP_RANGE := 170.0
 const DAY_FROM := 6.0
@@ -186,6 +185,7 @@ func setup(data: Dictionary) -> void:
 	if p.size() >= 2:
 		_palm = Vector2(float(p[0]), float(p[1]))
 	bays = hub_bays(graph)
+	graph.streets_changed.connect(func() -> void: _dist_cache.clear())
 	if data.has("shelters"):
 		add_shelters(data["shelters"])
 	if map != null and map.get("_shared") is Dictionary:

@@ -131,11 +131,16 @@ func _go() -> void:
 	_want(_m.sim.score.points == Vector2i.ZERO and _m.tally.longest == 0, "a rematch did not start from zero")
 	await _tap(&"skip")
 	await _wait(1.0)
+	# The boar is on the court when the match is left: she must not stay on the title.
+	_m._guest.come(_m.sim)
+	await _wait(0.5)
+	_want(_m._guest.visible, "the boar on the court isn't drawn")
 	_m.toggle_pause()
 	await _tap(&"quit")
 	_is("one tap on Leave match only asks", &"pause", &"pause")
 	await _tap(&"quit")
 	_is("left the match", &"title", &"title")
+	_want(not _m._guest.here() and not _m._guest.visible, "the boar stayed on the title")
 	_want(_ended == 1, "an abandoned match was reported")
 	await _practice(&"target", "14-target", 12)
 	await _practice(&"practice", "16-machine", 20)
@@ -144,6 +149,7 @@ func _go() -> void:
 	_m.queue_free()
 	await _wait(0.3)
 	await _score_feedback()
+	await _cup()
 	await _lesson()
 	_want(AudioServer.bus_count == buses, "audio buses were left behind")
 	print("padel3d flow: ", "OK" if _bad == 0 else "%d FAILED" % _bad)
@@ -371,6 +377,60 @@ func _score_feedback() -> void:
 		"resumed full scoreboard did not show sets 1–0 and games 2–2")
 	_m.queue_free()
 	await _wait(0.2)
+
+
+## The cup from its last round: the final's pair on court, a loss that keeps the round, a win that gives
+## the title and starts again; and the flame, tapped with a finger, only when it is full.
+func _cup() -> void:
+	const Pairs := preload("res://scripts/padel_pairs.gd")
+	var kept := {}
+	_m = Match.new()
+	root.add_child(_m)
+	_m.keep.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+	_m.enter({"menus": true, "touch": true, "stay_on": true, "fixed_venue": true, "cup": {"round": Pairs.FINAL, "titles": 0},
+		"settings": {"lesson": true, "swipe_seen": true, "intro": false}})
+	await _tap(&"match")
+	await _shot("18-cup")
+	await _tap(&"start")
+	_want(_m.mode == &"cup" and _m._cast.slice(2) == Array(Pairs.pair(Pairs.FINAL)["players"], TYPE_STRING, "", null) and _m._them().contains("Zbyszek"),
+		"the final does not stand Prezes and Zbyszek on the court: %s, %s" % [_m._cast, _m._them()])
+	_m.auto_play = true
+	for won: bool in [false, true]:
+		_want(_m.sim.power_on and not bool(_m._hud.layout()["power_hit"].size.x < 43.5 * _m._hud.layout()["scale"]), "the flame is missing or smaller than a finger")
+		if won:
+			_touch_flame()
+			_want(not _m._armed, "an empty flame armed a PETARDA")
+			_m.sim.bars[0] = 1.0
+			_m._show_play()
+			_touch_flame()
+			_want(_m._armed and _m._turned(_m._controls.command(0.0))["petarda"], "a full flame did not arm the PETARDA")
+		_m.sim.resume(Vector2i(2, 2))
+		_m.sim.score.points = Vector2i(3, 0) if won else Vector2i(0, 3)
+		_score_point(0 if won else 1)
+		var cup: Dictionary = kept.get("cup", {})
+		_want(cup == ({"round": 0, "titles": 1} if won else {"round": Pairs.FINAL, "titles": 0}), "after %s the final the cup is %s" % ["winning" if won else "losing", cup])
+		await _until(func() -> bool: return _m.stage == &"result", 8.0)
+		await _wait(0.4)
+		await _shot("19-cup-%s" % ("won" if won else "lost"))
+		_fingers("cup result")
+		await _tap(&"rematch")
+	_want(_m._pair == 0 and _m._cast[2] == "kasia", "a won cup did not start again with the first pair")
+	var open: Dictionary = _m._open_match()
+	_want(open["mode"] == "cup" and open["pair"] == 0, "an open cup match forgot its pair: %s" % open)
+	for pair: Dictionary in Pairs.PAIRS:
+		for line: String in ["_d", "_won", "_lost"]:
+			_want(_m._menus.words(str(pair["id"]) + line) != str(pair["id"]) + line, "no words for %s%s" % [pair["id"], line])
+	_m.queue_free()
+	await _wait(0.2)
+
+
+func _touch_flame() -> void:
+	for down: bool in [true, false]:
+		var t := InputEventScreenTouch.new()
+		t.position = (_m._hud.layout()["power_hit"] as Rect2).get_center()
+		t.pressed = down
+		_m._unhandled_input(t)
+	_want(not _m._controls.holding(), "a tap on the flame also began a swing")
 
 
 func _score_point(team: int) -> void:
