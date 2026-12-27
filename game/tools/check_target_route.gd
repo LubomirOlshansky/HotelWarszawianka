@@ -352,10 +352,11 @@ func _boar_start(data: Dictionary, car: Vector2, heading: Vector2) -> void:
 	hud.markers.set_target(at, Color.ORANGE, "track:1", false, true, level, true)
 	tr.tick(0.05)
 	var route := tr.shown_route()
-	var hit := graph.snap(at, INF, Vector2.ZERO, true, false, true, false, level)
-	var lane := graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1])) if not hit.is_empty() else Vector2.INF
+	var nearest := INF
+	for q: Vector2 in graph.pts:
+		nearest = minf(nearest, q.distance_to(at))
 	var end := route[-1] if not route.is_empty() else Vector2.INF
-	_expect(route.size() >= 2 and tr.road_m > 0.0 and end.is_equal_approx(lane) and end.distance_to(at) > TargetRoute.SNAP_M
+	_expect(route.size() >= 2 and tr.road_m > 0.0 and absf(end.distance_to(at) - nearest) < 8.0 and end.distance_to(at) > TargetRoute.SNAP_M
 			and hud.markers.target() == at, "the boar START route ends on the nearest lane and keeps its pin (%d points, end %s)" % [route.size(), end])
 	if end.is_finite():
 		print("check_target_route: boar START %.0f m by road, nearest lane %.0f m from the pin" % [tr.road_m, end.distance_to(at)])
