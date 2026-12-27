@@ -52,6 +52,7 @@ func _initialize() -> void:
 	_expect(Rules.job_off("luber", {"can_ride": true}).is_empty() and Rules.job_off("glodno", {}).is_empty() and Rules.job_off("ogorek", {}).is_empty(), "free: every job can be asked for")
 	_expect(Rules.job_off("luber", {"busy": true, "flying": true}) == Rules.words("no_ride"), "no ride in the air: says land first")
 	_expect(Rules.job_off("luber", {"busy": true}) == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	_expect(Rules.job_off("glodno", {"pin": {"call_out": 1}}) == Rules.words("race_on"), "a rival waits in the ring: no food order over the race")
 	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
 			"busy or an order waiting: the food and the bus say so")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
@@ -201,7 +202,7 @@ func _co_teraz_view() -> void:
 func _action_words() -> void:
 	var pin := Lines.entry("stand", "kebab", Lines.Line.CAR, "Budka", "Stand", Vector2.ONE, Color.RED)
 	var cases: Array = [
-		[{"pin": pin}, "b_guide"],
+		[{"pin": pin}, "b_end_route"],
 		[{"pin": pin.merged({"order": true})}, "b_view_pickup"],
 		[{"garage_buy": ["Nitro", "Nitro"]}, "b_guide"],
 		[{"trip": pin.merged({"road": 120.0})}, "b_guide"],
@@ -800,7 +801,13 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.id == shown.id and main.quest_pin.at == shown.at and not main.tracking.order_on(main.quest_pin),
 			"a home tap tracks the displayed stand without taking an order")
-	main.quest_pin = {}
+	# The same place again: its route is on, so the card says so and the tap ends it (never GUIDE ME).
+	hub.open(Rules.model(phone.facts()))
+	var on := Rules.words("k_pin")
+	_expect((hub.find_child("kicker", true, false) as Label).text == Lang.pick(on[0], on[1]), "a pinned place says its route is on")
+	(hub.find_child("next", true, false) as Button).pressed.emit()
+	_expect(main.quest_pin.is_empty() and not hub.is_open() and hud.toasts == [Rules.words("route_ended")[0]], "END ROUTE takes the route off")
+	hud.toasts.clear()
 	hub.open(Rules.model(phone.facts()))
 	var stale := Rules.words("stale")[0] as String
 	hub.closed.connect(func() -> void: jobs._stands[1].open = false, CONNECT_ONE_SHOT)
