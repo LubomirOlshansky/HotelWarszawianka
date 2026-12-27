@@ -9,7 +9,7 @@ const WK_SITES := [
 	["wk_hrubieszowska9", Vector2(-3074, 460), &"_build_wk_hrubieszowska9"],
 ]
 const WK_WHITE := Color("#dedbd2")
-const WK_WOOD := Color("#a87951")
+const WK_WOOD := Color("#8d6d52")  # brown timber; #a87951 turned orange in the low sun
 const WK_DARK := Color("#3e4249")
 const WK_ALU := Color("#303438")
 const WK_GLASS := Color("#495862")

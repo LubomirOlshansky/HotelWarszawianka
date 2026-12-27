@@ -3817,8 +3817,15 @@ func _wtt_foot(b: Dictionary, poly: PackedVector2Array, parts: Array[Dictionary]
 		var box := _box_of([poly])
 		var corner := Vector2(box.end.x, box.position.y)
 		var keep := _mode
-		_mode = M_PAVILION  # warm at night, its mullions kept; the shop-glass tone burnt out to white
-		_frustum(poly, g + mh, _scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM, Color.TRANSPARENT, poly)
+		# At night the lobby lights only the foot of the glass; the rest is closed shop glass, dark with
+		# the same mullions. All of it lit was the brightest thing on the street.
+		var lit := 0.3
+		var waist := _scaled(poly, corner, lerpf(1.0, 0.62, lit))
+		var waist_y := lerpf(g + mh, g + h - 1.0, lit)
+		_mode = M_PAVILION
+		_frustum(poly, g + mh, waist, waist_y, WTT_ATRIUM, Color.TRANSPARENT, poly)
+		_mode = M_PAVILION + 0.96875
+		_frustum(waist, waist_y, _scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM, Color.TRANSPARENT, poly)
 		_mode = keep
 		_cap(_scaled(poly, corner, 0.62), g + h - 1.0, WTT_ATRIUM.lightened(0.18))
 		return true

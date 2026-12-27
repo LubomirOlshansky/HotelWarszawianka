@@ -43,7 +43,7 @@ terrace on Grzybowska. The construction capture does not resolve the finished pl
 
 ## 5. Colour and material
 
-Warm white `#dedbd2`, timber `#a87951`, charcoal `#3e4249`,
+Warm white `#dedbd2`, timber `#8d6d52` (the photo's `#a87951` turns orange in the game's sun), charcoal `#3e4249`,
 slate blue-grey glass `#495862` and muted grey roof `#626466`.
 The glass and shop base share the city building surface.
 
