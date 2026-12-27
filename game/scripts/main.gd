@@ -1751,14 +1751,14 @@ func _build_world() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: wallet.pay(flags.pop_flag))
 	await _load_mark(0.26)
 	if data.has("graph"):
-		if graph == null:
-			graph = LaneGraph.new(data["graph"], map, data)
+		if graph == null: graph = LaneGraph.new(data["graph"], map, data)
 		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
 		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
 			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)
 			cam_focus = car.global_position
 	promo_heli = PromoMode.make_video_rigs(flags, map, world, self, graph, data)
-	if flags.contacts_to != "" and harness != null: harness._start_contact_log(data)
+	if flags.contacts_to != "":
+		if harness != null: harness._start_contact_log(data)
 	LaneGraph.let_go(data)
 	_start_soft_things()
 	if flags.collider_view:
