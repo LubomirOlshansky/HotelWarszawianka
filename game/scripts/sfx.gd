@@ -329,6 +329,9 @@ const UI := {
 	"voice_fan": ["res://audio/ui/voice_fan.wav", -16.0],
 	# Mirek's shutter and his ratchet (garage_roof.gd).
 	"ratchet": ["res://audio/ui/ratchet.wav", -10.0],
+	# Kemal's shop (kemal_scene.gd), where the city's own sounds stand still too: his knife, a boar.
+	"carve": ["res://audio/sfx/blade_whiff.wav", -17.0],
+	"boar": ["res://audio/sfx/boar_grunt.wav", -7.0],
 }
 ## Positional sounds: full level within UNIT metres of the listener, gone past REACH.
 const UNIT := 14.0

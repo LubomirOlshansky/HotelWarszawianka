@@ -1160,6 +1160,10 @@ func meet_in_person(k := "rave") -> bool:
 	return true
 
 
+func _reward() -> Array:
+	return up_to(int(pay_for(true)[0]))
+
+
 ## He asks: the pickup at his block; JADĘ! / NIE DZIŚ. Nothing to offer without a kerb to meet at.
 func _offer_card() -> Dictionary:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
