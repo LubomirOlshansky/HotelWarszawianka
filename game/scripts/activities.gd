@@ -128,9 +128,23 @@ func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := C
 	_road_taken = road_taken
 
 
-## A taken food order holds offers until its tracked route is reached or expires.
-func automatic_offers_held() -> bool:
-	return _automatic_hold.is_valid() and bool(_automatic_hold.call())
+## The player is on the way to something they took: a food order until its tracked route is reached or expires, or an
+## activity other than `a` that waits at its start (`awaited`).
+func automatic_offers_held(a: Activity = null) -> bool:
+	return awaited(a) != null or (_automatic_hold.is_valid() and bool(_automatic_hold.call()))
+
+
+## The activity (other than `a`) that waits for the player at its start, or null. F 2026-12-27: on the way to Janusz's
+## ring the kebab stands still glowed and took the car, because only a run counted as "something is on".
+func awaited(a: Activity = null) -> Activity:
+	for o in list:
+		if o != a and o.awaits_player():
+			return o
+	return null
+
+
+func road_held(a: Activity) -> bool:
+	return awaited(a) != null
 
 
 ## An activity joins: from now on it asks the director whether it may phone. `world`: its own
@@ -143,7 +157,8 @@ func add(a: Activity, world := Callable()) -> void:
 	a.free_now = may_start.bind(a)
 	a.start_blocker = start_blocker.bind(a)
 	a.request_up = offering.bind(a)
-	a.order_holds_offers = automatic_offers_held
+	a.order_holds_offers = automatic_offers_held.bind(a)
+	a.road_held = road_held.bind(a)
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
@@ -259,7 +274,7 @@ func busy_tag() -> String:
 ## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
 ## Janusz z Paszatem rolling up for the first race).
 func may_start(a: Activity, retry := false) -> bool:
-	if automatic_offers_held() or slot_blocker(a) != null:
+	if automatic_offers_held(a) or slot_blocker(a) != null:
 		return false
 	if retry:
 		return automatic_admitted(a) and (not player_world_block.is_valid() or str(player_world_block.call(null, false)) == "")
@@ -587,7 +602,13 @@ func abort() -> bool:
 		if a.takes_abort():
 			a.abort()
 			return true
-	return abort_fallback.is_valid() and not busy() and bool(abort_fallback.call())
+	if busy():
+		return false
+	var waits := awaited()
+	if waits != null:
+		waits.let_go()
+		return true
+	return abort_fallback.is_valid() and bool(abort_fallback.call())
 
 
 ## `a` hears the ✕ through the director from now on: its own line to the signal (activity.gd `setup`,
@@ -719,6 +740,9 @@ func _started(a: Activity) -> void:
 	# vanish without a word (build 22 play-test): let the order go out loud instead.
 	if _road_taken.is_valid() and not a.keeps_pickup():
 		_road_taken.call()
+	var waits := awaited(a)
+	if waits != null:
+		waits.let_go()
 	run_started.emit(a)
 	clear_miss(a)
 	for o in list:

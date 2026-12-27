@@ -316,7 +316,7 @@ func _run(a: Node, seconds: float) -> void:
 func _focus_wiring() -> void:
 	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"),
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or activities.automatic_offers_held(), missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
 	# R17-G3: a roadside kebab asks the director's blockers AND Tajny klient's run (not in stories.defs).
 	_expect(src.contains("jobs.others_busy = _jobs_blocked") and src.contains("return _quest_running() or (tajny != null and tajny.busy())"),

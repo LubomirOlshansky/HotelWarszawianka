@@ -52,6 +52,7 @@ func _initialize() -> void:
 	_expect(Rules.job_off("luber", {"can_ride": true}).is_empty() and Rules.job_off("glodno", {}).is_empty() and Rules.job_off("ogorek", {}).is_empty(), "free: every job can be asked for")
 	_expect(Rules.job_off("luber", {"busy": true, "flying": true}) == Rules.words("no_ride"), "no ride in the air: says land first")
 	_expect(Rules.job_off("luber", {"busy": true}) == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	_expect(Rules.job_off("glodno", {"pin": {"call_out": 1}}) == Rules.words("race_on"), "a rival waits in the ring: no food order over the race")
 	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
 			"busy or an order waiting: the food and the bus say so")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},

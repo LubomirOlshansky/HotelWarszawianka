@@ -129,6 +129,9 @@ var my_turn: Callable = func() -> bool: return true
 ## A friend's fuller mission, not played yet, took this one's turn to ring (`come_forward`): only the rescue
 ## line asks. The director sets this (`better_first`).
 var better_first: Callable = func() -> bool: return false
+## Another activity waits for the player at its start (`awaits_player`): nothing else begins on the way there. The
+## director sets this (`road_held`).
+var road_held: Callable = func() -> bool: return false
 ## The director's opening admission also applies to callers with their own pacing.
 var auto_admitted: Callable = func() -> bool: return true
 ## Flight-dependent offers also ask for the story milestone on manual starts.
@@ -1755,6 +1758,17 @@ func _ended() -> void:
 ## Another activity's run has just started (`a`, the director's notice, before its `_begin`): the
 ## rescue line puts off its ringing call for a run that restarts the calls (`a.rescue_calls`).
 func other_started(_a: Node) -> void:
+	pass
+
+
+## The player asked for this one and is on the way to its start (a rival who waits in the ring): no run yet, but
+## taken all the same, so the city goes quiet as for a run and the ✕ lets it go (`let_go`).
+func awaits_player() -> bool:
+	return false
+
+
+## The player gave up the start this one waits at, or began something else.
+func let_go() -> void:
 	pass
 
 
