@@ -99,6 +99,8 @@ var _said := {}
 var _round := 0.0
 var _bearing := INF
 var _lead := 0
+## The farthest the car has come along a slow stretch (m), from the stop to its `out`.
+var _far := 0.0
 var _talk_t := 0.0
 var _talked := 0
 ## The camera: its yaw as last given, from where it turns, how far (0 to 1), and how long it has been let go (s).
@@ -148,6 +150,7 @@ func install(ctx: GameCtx) -> bool:
 		mood = Mood.new()
 		mood.setup(ctx)
 		add_child(mood)
+		car.towed.connect(abort)  # a tow ends the night, as giving up does
 	return true
 
 
@@ -315,6 +318,7 @@ func _begin() -> void:
 	_again = data.has("again") and wallet != null and int(wallet.jobs.get(str(data.get("pay_kind", tag)), 0)) > 0
 	_turned = 0.0
 	_let_go = TURN_S
+	_note_t = 0.0
 	set_target(pickup_at(), true)
 	_toast(data["pickup"]["toast"])
 	_log("to the pickup")
@@ -461,7 +465,7 @@ func _status(d: float) -> void:
 		count = "%d/%d" % [mini(int(_shot_t) + 1, int(_need(_shot()))), int(_need(_shot()))]
 	# The night tour's panel names the place on the way and, there, what to do.
 	var facts := {}
-	if stage == Stage.TASK:
+	if stage == Stage.TASK and not shots_done.has(_shot()):
 		facts["address"] = Lang.pick(str(shots[_shot()]["do"][0]), str(shots[_shot()]["do"][1]))
 	elif mood != null and stage != Stage.TO_PICKUP:
 		facts["address"] = str(stops[stop]["name"])
@@ -513,6 +517,7 @@ func _task_begin() -> void:
 	_round = 0.0
 	_bearing = INF
 	_lead = 0
+	_far = -INF
 	var s: Dictionary = stops[stop]
 	if s.has("near"):
 		_say(str(s["near"]), 4.5)
@@ -540,18 +545,26 @@ func _task_tick(dt: float, p: Vector3, kmh: float, flying: bool) -> void:
 			_shot_t = _shot_t + dt if still else 0.0
 			_hush(still)
 		"slow":
-			if kmh > 0.5 and kmh <= SLOW_KMH:
-				_shot_t += kmh / 3.6 * dt
+			# New metres towards the exit only: driving back, or the same stretch again, counts nothing.
+			var from := spot(s["at"])
+			var along := (at - from).dot((spot(s["out"]) - from).normalized())
+			if _far == -INF:
+				_far = maxf(along, 0.0)
+			if along > _far:
+				if kmh <= SLOW_KMH:
+					_shot_t += along - _far
+				_far = along
 			left = left or at.distance_to(spot(s["out"])) < arrive
 		"laps":
 			_laps_tick(at, s)
 	_status(at.distance_to(Vector2(_target.x, _target.z)))
-	if _shot_t >= _need(shot):
+	if _shot_t >= _need(shot) and not shots_done.has(shot):
 		_got(shot)
-		_task_end()
-	elif left:
-		_log("%s left undone" % shot)
-		if words.has("missed_tag"):
+		left = left or _kind(shot) != "slow"  # there the view stays on the place to its end
+	if left:
+		if not shots_done.has(shot):
+			_log("%s left undone" % shot)
+		if words.has("missed_tag") and not shots_done.has(shot):
 			_say(str(words["missed_tag"]), 3.5)
 		_task_end()
 

@@ -111,6 +111,9 @@ var _wet_held := false
 var _lent := false
 var _lent_wet := 0.0
 var _own_state := CLEAR
+## The wait for the next shower when the loan began (-1: one was falling), and what it goes on with after the hand-back.
+var _own_gap := -1.0
+var _gap_after := -1.0
 ## The filming rain (film_rain.gd, --film-rain) draws the drops itself: no streaks on the picture.
 var film := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
@@ -330,6 +333,7 @@ func borrow(rain: float, wetness: float) -> void:
 	_lent = true
 	_lent_wet = wetness
 	_own_state = state
+	_own_gap = gap if phase == IDLE else -1.0
 	amount = rain
 	wet = 0.0 if season == SEASON_WINTER else wetness
 	_flip()
@@ -343,6 +347,7 @@ func give_back() -> void:
 	_lent = false
 	if showers:
 		_from = amount
+		_gap_after = _own_gap
 		_start_phase(FADE, BLEND * 2.0)
 	else:
 		state = _own_state
@@ -435,7 +440,8 @@ func _shower(dt: float) -> void:
 				FADE:
 					amount = 0.0
 					phase = IDLE
-					gap = _range(GAP)
+					gap = _gap_after if _gap_after >= 0.0 else _range(GAP)
+					_gap_after = -1.0
 					_log("over, next in %.0f s" % gap)
 	_held = held
 	# the streets follow the rain (a light shower leaves them damp) and dry slowly after it

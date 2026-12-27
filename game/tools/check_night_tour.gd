@@ -82,6 +82,7 @@ func _go() -> void:
 	for how: String in ["pickup", "dip", "crosses", "giants", "laps", "talk", "card"]:
 		await _give_up(how)
 	await _own_pick()
+	await _slowly()
 	await _showers()
 	_expect(_weather.mode == _settings.weather and _settings.season == 0, "the settings keep the player's weather")
 	for f in _fails:
@@ -255,8 +256,13 @@ func _drive() -> void:
 	_run(2.5)
 	_expect(_t.shots_done == ["hush"] and _t.stop == 1 and _t.stage == Tour.Stage.LEG, "five seconds of silence")
 	_expect(_t._note_t > 0.0 and "25" in str(_t._note[0]), "the panel says what it paid")
-	# The Giants: too fast leaves the bonus, and the drive goes on.
+	# The Giants: slowly back towards the square earns nothing.
 	var g := _stop("giants")
+	_at(g["at"], 15.0)
+	_run(STEP)
+	_roll(g["at"], Tour.spot(g["at"]) + (Tour.spot(g["at"]) - Tour.spot(g["out"])).normalized() * 40.0, 15.0)
+	_expect(_t.stage == Tour.Stage.TASK and _t._shot_t < 1.0, "driving away from the giants earns nothing (%.1f m)" % _t._shot_t)
+	# The Giants: too fast leaves the bonus, and the drive goes on.
 	_roll(g["at"], g["out"], 45.0)
 	_expect(_t.shots_done == ["hush"] and _t.stop == 2, "driven past too fast: no bonus, on to the next (stop %d)" % _t.stop)
 	# The ring: to and fro is no lap; twice round is two.
@@ -298,6 +304,24 @@ func _drive() -> void:
 	_hud.press(0)
 	_own_again("paid again")
 	_wal.jobs = {}
+
+
+## The slow roll pays once it is long enough and the view stays to the end of the stretch; a pay note never reaches the next run.
+func _slowly() -> void:
+	await _get_in()
+	_at(_stop("crosses")["at"], 50.0)
+	_run(0.3)
+	_at(Vector2(900, 900), 50.0)
+	_run(0.3)
+	var g := _stop("giants")
+	var a := Tour.spot(g["at"])
+	_roll(a, a.lerp(Tour.spot(g["out"]), 0.6), 15.0)
+	_expect(_t.shots_done == ["slow"] and _t.stage == Tour.Stage.TASK and _t._view().has("look"), "paid, and the view stays on the giants")
+	_t.abort()
+	_own_again("given up with a pay note up")
+	_t.start()
+	_expect(_t._note_t == 0.0, "the next run starts without the old pay note")
+	_t.abort()
 
 
 ## Past every place without its task, to the last stop's card.
@@ -364,10 +388,12 @@ func _own_pick() -> void:
 ## A player on Showers: the borrowed rain ends too, and their next shower keeps its clock.
 func _showers() -> void:
 	_weather.set_mode(Weather.M_CHANGEABLE)
+	_weather.gap = 40.0
 	await _get_in()
 	_expect(_night_is_on(), "Showers: the night's rain")
 	_run(120.0)
 	_expect(_night_is_on(), "Showers: it holds for the whole drive")
 	_t.abort()
 	_run(Weather.BLEND * 2.0 + 1.0)
+	_expect(_weather.gap > 20.0 and _weather.gap < 41.0, "Showers: the wait goes on where it was (%.0f s)" % _weather.gap)
 	_expect(_weather.amount == 0.0 and _weather.showers and _weather.mode == Weather.M_CHANGEABLE, "Showers: the rain is over (%.2f)" % _weather.amount)
