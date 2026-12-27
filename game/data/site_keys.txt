@@ -1474,7 +1474,6 @@ sf_bankowy_orla_2131
 sf_bankowy_orla_2132
 sf_bankowy_orla_2133
 sf_bankowy_orla_9612
-sf_bankowy_podworka_1938
 sf_bankowy_podworka_2030
 sf_bankowy_podworka_2031
 sf_bankowy_podworka_5623
@@ -1859,7 +1858,6 @@ sf_zgoda_11767
 sf_zgoda_12249
 sf_zgoda_12422
 sf_zgoda_279
-sf_zgoda_280
 sf_zgoda_3214
 sf_zgoda_3215
 sf_zgoda_3216
