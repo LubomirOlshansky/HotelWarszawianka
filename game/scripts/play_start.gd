@@ -18,6 +18,12 @@ static func wire(m: Node) -> void:
 		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
 
 
+## The friend picked with START greets on arrival, and then the pin has done its work (main.gd `_build_stories`, once).
+static func wire_stories(m: Node) -> void:
+	m.stories.start_wish = func() -> String: return str(m.quest_pin.get("start_story", ""))
+	m.stories.start_arrived.connect(func() -> void: m.quest_pin = {})
+
+
 ## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the
 ## full map with the posters and one line that says what to do. False when the map can't open now.
 static func first_choice(m: Node) -> bool:

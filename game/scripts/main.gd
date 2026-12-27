@@ -3117,8 +3117,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
 	stories.vehicle = _ctx.vehicle
-	stories.start_wish = func() -> String: return str(quest_pin.get("start_story", ""))
-	stories.start_arrived.connect(func() -> void: quest_pin = {})
+	PlayStart.wire_stories(self)
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
