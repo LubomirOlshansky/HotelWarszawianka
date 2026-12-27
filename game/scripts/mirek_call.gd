@@ -99,13 +99,25 @@ func pending() -> bool:
 func _free_moment() -> bool:
 	if garage.is_open() or str(start_blocker.call()) != "":
 		return false
-	if vehicle.is_valid() and bool(vehicle.call()[2]):
+	if _flying():
 		return false
 	return not hud.has_method("ring_ok") or bool(hud.ring_ok())
 
 
+func _flying() -> bool:
+	return vehicle.is_valid() and bool(vehicle.call()[2])
+
+
+## The closer look's time left: it is the car's, so one earned in the air waits for the ground, and taking
+## off in the middle of one ends it.
+static func look_step(left: float, flying: bool, dt: float) -> float:
+	if flying:
+		return left if left >= LOOK_HOLD + LOOK_EASE else 0.0
+	return maxf(0.0, left - dt)
+
+
 func _idle_tick(dt: float) -> void:
-	_look = maxf(0.0, _look - dt)
+	_look = look_step(_look, _flying(), dt)
 	if autopilot or _session < _next_call or not pending():
 		return
 	_free = _free + dt if _free_moment() else 0.0
@@ -116,7 +128,7 @@ func _idle_tick(dt: float) -> void:
 
 ## Up in the helicopter the car is not there to show: the card goes, and comes again on the ground.
 func _tick(_dt: float) -> void:
-	if phase == Phase.OFFER and vehicle.is_valid() and bool(vehicle.call()[2]):
+	if phase == Phase.OFFER and _flying():
 		_hide_own_card()
 		withdraw()
 
@@ -160,6 +172,6 @@ func _ended() -> void:
 
 
 func close_shot(focus: Vector3) -> Vector4:
-	if _look <= 0.0:
+	if _look <= 0.0 or _flying():
 		return super(focus)
 	return Vector4(focus.x, focus.y, focus.z, lerpf(1.0, LOOK, smoothstep(0.0, LOOK_EASE, _look)))

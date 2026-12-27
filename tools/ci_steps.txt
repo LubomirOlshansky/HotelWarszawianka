@@ -34,6 +34,7 @@ barriertiers         smoke
 beach                local     slow
 bikeriders           quick
 blockeaves           quick
+boarrush quick
 boatrace             quick
 boot                 quick
 boot-run             smoke
@@ -293,6 +294,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
@@ -322,6 +324,7 @@ smooth               quick
 softthings           smoke
 solids               smoke
 sounds               quick
+speakerlift          quick
 spec                 quick
 spiremotion          quick
 splash               local     slow
@@ -363,6 +366,7 @@ through-2            through   slow
 through-3            through   slow
 through-4            through   slow
 tiers                quick
+toiletrun quick
 tour-run             local     slow
 tracker              quick
 trafficbodies        quick

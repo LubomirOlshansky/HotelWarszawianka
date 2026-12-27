@@ -65,6 +65,15 @@ not cleared for a release.
 | 86,0 PÓŁNOC FM | Mgła nad Pałacem | Around Warsaw | own: synthesised by `tools/make_music.py --set=polnoc` (all rights reserved) |
 | 86,0 PÓŁNOC FM | Świt na Smolnej | Around Warsaw | own: synthesised by `tools/make_music.py --set=polnoc` (all rights reserved) |
 
+## Mati's loudspeakers
+
+The hard techno under the helicopter and at the rave (`game/audio/rave/lekko_techno.ogg`, 138 BPM), and the police lamp's
+clunk and whoop (`game/audio/rave/police_lamp.wav`, mixed from the game's own sounds).
+
+| Track | Artist | Licence |
+| --- | --- | --- |
+| LEKKO TECHNO | Around Warsaw | own: generated with ElevenLabs (Creator plan, commercial licence) |
+
 ## Smoła's night
 
 The hard techno track of Do świtu, the game in Smoła (`game/audio/club/dawn_hard_techno.ogg`, 155 BPM).

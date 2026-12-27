@@ -30,6 +30,7 @@ extends Control
 ## 2026-11-01: Jazda's first column ends with "Utknąłeś? · Stuck?" and POMOC DROGOWA (closes the
 ## card and tows the car onto the nearest road: main.gd `_unstuck`, key "unstuck").
 
+signal river_race_requested
 signal changed(key: String, value: Variant)
 signal closed
 
@@ -914,8 +915,11 @@ func _dev_page(body: Control) -> Control:
 	# TESTY
 	var tests := _cells(_dev_sections[3], [1, 2, 2])
 	_heading(tests[0], "Licznik wydajności", "Performance overlay")
-	var perf_row := HBoxContainer.new()
-	perf_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	var perf_row := HFlowContainer.new()  # the tests wrap: in one row the last ones stood off a phone's screen
+	for gap: String in ["h_separation", "v_separation"]:
+		perf_row.add_theme_constant_override(gap, ceili(UiKit.GAP * pt))
+	tests[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	perf_row.name = "dev_tests"
 	tests[0].add_child(perf_row)
 	_segments(perf_row, "perf", ON_OFF)
 	# Loop 2b: a minute on the bench route, then a result card to copy (main.gd).
@@ -947,6 +951,14 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 1))
 	perf_row.add_child(track)
+	var river_words := Dialogue.words("settings", "river_race")
+	var river := _word_button(river_words[0], river_words[1])
+	river.name = "river_race"
+	river.pressed.connect(func() -> void:
+		close()
+		river_race_requested.emit())
+	perf_row.add_child(river)
+
 	# ... and its pilot from behind the car: a lap past Hala Koszyki between barriers, and the same lap
 	# from above, to compare (F 2026-12-23).
 	var koszyki := _word_button("KOSZYKI", "KOSZYKI")
@@ -969,6 +981,20 @@ func _dev_page(body: Control) -> Control:
 			close()
 			changed.emit("rally", v[0]))
 		perf_row.add_child(stage)
+	# The timed boar round-up by the Palace (boar_rush.gd), for F to try (2026-12-26).
+	var boars := _word_button("DZIKI", "BOARS")
+	boars.name = "boar_rush"
+	boars.pressed.connect(func():
+		close()
+		changed.emit("boar_rush", 1))
+	perf_row.add_child(boars)
+	# The portable toilets on Karowa (toilet_run.gd), part 1: F drives it before the whole mission is built (2026-12-26).
+	var toilets := _word_button("KIBELKI", "TOILETS")
+	toilets.name = "toilets"
+	toilets.pressed.connect(func():
+		close()
+		changed.emit("toilets", 1))
+	perf_row.add_child(toilets)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.

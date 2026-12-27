@@ -512,11 +512,36 @@ func _check_invite() -> void:
 	_pass_time(m, 400.0)
 	_expect("invite: never again after LATER", m.idle() and hud.card == "", true)
 	_expect("invite: the gift still waits after a restart", m.garage.gift_waiting(), true)
+	_check_close_look(m)
 	_free_mirek(m)
 	w2.free()
 	hud.free()
 	world.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## The closer look after the gift is the car's: taken from MY CAR in the air it waits for the ground, and
+## taking off in the middle of it ends it (code review of 27 Dec 2026, PM-06).
+func _check_close_look(m: Node) -> void:
+	var up := [false]
+	var near := func() -> bool: return m.close_shot(Vector3.ZERO).w < 1.0
+	m.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, up[0], 0.0]
+	up[0] = true
+	m.garage.mode = "remote"
+	m.garage.shop_action.emit("gift", "roof_tree", 0)
+	m.garage.closed.emit()
+	_expect("close look: never on the helicopter", near.call(), false)
+	_pass_time(m, 30.0)
+	up[0] = false
+	_expect("close look: it waited for the car", near.call(), true)
+	_pass_time(m, 0.5)
+	up[0] = true
+	_pass_time(m, 0.5)
+	up[0] = false
+	_expect("close look: taking off ends it", near.call(), false)
+	m.garage.closed.emit()
+	_pass_time(m, MirekCall.LOOK_HOLD + MirekCall.LOOK_EASE + 0.5)
+	_expect("close look: over by itself on the ground", near.call(), false)
 
 
 ## One free load: whichever starter, whatever the money, in one write, once.

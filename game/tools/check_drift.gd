@@ -3,7 +3,7 @@ extends SceneTree
 ## drift_paddock.gd, drift_stadium.gd's builders). No scene, no map. The car, its points and the visit are
 ## check_drift_free.gd's, the quest and the final check_drift_event.gd's. Checks that:
 ## - L every track is a run of 15 to 30 s (LENGTH m), stays on the floor, has zones, three goals of a kind drift_stars.gd
-##   knows (no more zones than it has), and both languages; the figure eight changes sides twice, Wisła at least four
+##   knows (no more than it has, the first below its rival's points), and both languages; the figure eight changes sides twice, Wisła at least four
 ##   times, Agrafka at every hairpin, Patelnia never; car.gd names no drift script;
 ## - V, on every track (the triangles on the heaviest): V1 the bowl is whole: from the floor every direction ends in the stands under the roof; V2 the
 ##   venue's triangles at High (floor, bowl, spire, the crowd's cap, flames) are under TRI_BUDGET; V3 the line, the
@@ -77,10 +77,12 @@ func _line(ln: RefCounted) -> void:
 	if ln.goals.size() != DriftStars.EACH:
 		_fail("L: %d goals" % ln.goals.size())
 	for g: Array in ln.goals:
-		if not str(g[0]) in ["points", "zones", "swings", "slide", "yanks"] or int(g[1]) < 1:
+		if not str(g[0]) in ["reach", "points", "swings", "chain", "slide", "yanks"] or int(g[1]) < 1:
 			_fail("L: no such goal: %s" % [g])
-		if str(g[0]) == "zones" and int(g[1]) > ln.zones.size() or str(g[0]) == "yanks" and int(g[1]) > ln.bends.size():
+		if str(g[0]) in ["swings", "chain"] and int(g[1]) > ln.flips.size() or str(g[0]) == "yanks" and int(g[1]) > ln.bends.size():
 			_fail("L: the goal %s asks for more than the track has" % [g])
+	if str(ln.goals[0][0]) != "reach" or str(ln.goals[DriftStars.RIVAL][0]) != "points" or int(ln.goals[0][1]) > int(ln.goals[DriftStars.RIVAL][1]) * 0.6:
+		_fail("L: the goals go from an easy one to the rival's: %s" % [ln.goals])
 	for pair: Array in [ln.title, ln.asks, ln.rival]:
 		if str(pair[0]) == "" or str(pair[1]) == "":
 			_fail("L: words without both languages: %s" % [pair])
