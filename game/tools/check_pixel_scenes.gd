@@ -135,7 +135,7 @@ func _plays(ids: Array[String]) -> void:
 	_ok(s != null and paused and not _drawn and not _hud.visible, "a scene is up, but the game runs, the city is drawn or the HUD shows")
 	_ok(s != null and s.get_viewport() == _hud.get_viewport(), "the scene is drawn into the city's hidden viewport: a grey screen")
 	var seen: Array[String] = []
-	for i in 3000:
+	for i in ids.size() * 1200:  # a minute a scene: a stuck one still ends the check, more scenes don't
 		if _thens > 0:
 			break
 		if s.id not in seen:
