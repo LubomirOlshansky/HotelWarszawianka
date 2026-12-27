@@ -26,7 +26,7 @@ Two tenement ranges at Aleksandra Fredry 6 and 8, on the west side of the street
 | East yard wall | back of the north house street range | 270 | none (no street-level photo reaches this side; read from the 3D view, 2026-12-26) | no | Three glazed rows and a mint upper row against the green roof. |
 | West yard wall and returns | north house wing and western boundary | 90 | none (no street-level photo reaches this side; read from the 3D view, 2026-12-26) | no | Large four-pane windows and small square openings on the mint upper court faces. |
 | South yard and low court range | deep yard and west side | 270 | none (no street-level photo reaches this side; read from the 3D view, 2026-12-26) | no | Large four-pane openings around the high yard, dark skylight deck on the low range. |
-| South party wall | south plot | 0 | none (no street-level photo reaches this side; read from the 3D view, 2026-12-26) | yes | Pale wall with eight small windows in a loose group, two dark lines and thin scars. |
+| South party wall | bare ground and the garden | 0 | refs/fredry6/streetview/2HorE4iD7mAlpaRqCtrdkg_h325.jpg (Street View, 2019-09, local only) | yes | A bare pale-ochre wall that rises to the ridge, two rows of small windows in its western part, two thin dark lines across it, chimney stacks on the ridge. |
 
 ## 4. Roof
 
@@ -34,7 +34,7 @@ North metal pitches turn from pale grey on Fredry to light green around the yard
 
 ## 5. Colour and material
 
-North front stone `#d3c9b2`, south front brick `#aea28b` with stone `#c4b99f`, white window frames `#ece8dd`, doors `#5c3a2c`. Yard plaster `#ddd6c6`, yard joinery `#2f3336`, mint metal and upper storey `#9cbfa6`, dark felt `#55585a`, south pitch `#ab887a`. Shared building material throughout.
+North front stone `#d3c9b2`, south front brick `#aea28b` with stone `#c4b99f`, white window frames `#ece8dd`, doors `#5c3a2c`. bare south wall `#d8cdb0`. Yard plaster `#ddd6c6`, yard joinery `#2f3336`, mint metal and upper storey `#9cbfa6`, dark felt `#55585a`, south pitch `#ab887a`. Shared building material throughout.
 
 ## 6. Ground
 
@@ -55,9 +55,9 @@ By day and in rain: The east face takes morning light. The dark courtyard glass 
 
 ## 8. Detail level and budget
 
-L2, triangle budget 4000 triangles maximum. The mesh check measured 3984 triangles. Exception for the two hero street elevations and fully modeled roofs. Hero sides carry the reel detail. One shared mesh with zero added materials, lights or draw calls.
+L2, triangle budget 4000 triangles maximum. The mesh check measured 3996 triangles. Exception for the two hero street elevations and fully modeled roofs. Hero sides carry the reel detail. One shared mesh with zero added materials, lights or draw calls.
 
-Heights of the south front were measured on the street photo from the camera's mapped place (ground-floor arch top 6.1 m, first-floor sill 8.2 m, second 13.6 m, third about 18 m); they agree with the LoD2 roof. The exact ridge and hip locations, blank-wall patch shapes and office-hours glazing are modeled interpretations.
+Heights of the south front were measured on the street photo from the camera's mapped place (ground-floor arch top 6.1 m, first-floor sill 8.2 m, second 13.6 m, third about 18 m); they agree with the LoD2 roof. The exact ridge and hip locations and the office-hours glazing are modeled interpretations.
 
 ## 9. Parts
 

@@ -16,6 +16,7 @@ const FD_BRICK := Color("#aea28b")  # the south house: grey-buff brick
 const FD_DRESSING := Color("#c4b99f")  # and its stone
 const FD_WHITE := Color("#ece8dd")
 const FD_DOOR := Color("#5c3a2c")
+const FD_PARTY := Color("#d8cdb0")  # the bare wall towards the garden
 const FD_FELT := Color("#55585a")
 const FD_MINT := Color("#9cbfa6")
 const FD_ZINC := Color("#b8bcbe")
@@ -261,6 +262,8 @@ func _ww_fredry_house(ring: PackedVector2Array, eave: float, north: bool) -> voi
 		var out := _out(ring, a, b)
 		var top := eave - 2.28 if mint else eave
 		var skin := plaster if i != street else (FD_ASHLAR if north else FD_BRICK)
+		if not north and i in [1, 2, 3]:
+			skin = FD_PARTY
 		_wall(a, b, foot, top, out, skin)
 		if mint:
 			_wall(a, b, top, eave, out, FD_MINT)
@@ -396,15 +399,11 @@ func _ww_fredry_brick_rows(u: float, pale: Color) -> void:
 
 
 func _ww_fredry_party(width: float, edge: int, eave: float) -> void:
-	kit_shade(0.03, width - 0.03, eave - 5.8, 0.10, FD_STONE, 0.04)
-	kit_shade(0.03, width - 0.03, eave - 12.1, 0.15, FD_STONE, 0.04)
+	kit_shade(0.03, width - 0.03, eave - 5.8, 0.10, FD_PARTY, 0.04)
+	kit_shade(0.03, width - 0.03, eave - 12.1, 0.15, FD_PARTY, 0.04)
 	if edge == 1:
 		var group := _spread(width * 0.09, width * 0.43, 4)
 		kit_panes(group, [eave - 9.35, eave - 6.44], 0.64, 0.89, WW_GLASS, 0.075)
-		for j in 4:
-			var u := width * (0.52 + 0.10 * j)
-			kit_shade(u, u + width * 0.07, eave - 2.1 - 0.38 * j, 1.9 + 0.36 * j,
-					FD_STONE.lightened(0.22), 0.070)
 
 
 func _ww_fredry_north_roof(ring: PackedVector2Array, eave: float) -> void:
@@ -431,6 +430,9 @@ func _ww_fredry_south_roof(ring: PackedVector2Array, eave: float) -> void:
 		var j := i + 1
 		_ww_pitch(_ww_point(ring[i], eave), _ww_point(ring[j], eave),
 				_ww_point(ridge[j], eave + 3.6), _ww_point(ridge[i], eave + 3.6), FD_ROOF, 0.98)
+	for along: float in [0.22, 0.46]:
+		var stack := elbow.lerp(west, along)
+		_prism(_circle(stack, 0.62, 4), eave + 2.9, eave + 4.7, FD_PARTY, FD_FELT, M_STONE, M_STONE)
 	var out := _out(ring, ring[7], ring[0])
 	_tri(_ww_point(ring[7], eave), _ww_point(ring[0], eave), _ww_point(east, eave + 3.6),
 			Vector3(out.x, 0.0, out.y), FD_STONE, Vector2.ZERO, Vector2.RIGHT, Vector2.UP, eave + 3.6 - _g)
