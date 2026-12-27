@@ -51,7 +51,9 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river", "way"]
+## The way to a place taken with START on the map (taken_way.gd) holds the others back and never runs: check_quest_lines.gd has it.
+const NEVER_RUNS := ["way"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -745,7 +747,7 @@ func _rows() -> void:
 		if g._free_block(true, true) != "" or not _on().is_empty() or not hud.visible:
 			_fail(name, "over, and something still holds the next start: %s" % _why())
 	for a: Activity in acts.list:
-		if only == "" and not ran.has(a):
+		if only == "" and not ran.has(a) and not NEVER_RUNS.has(a.tag):
 			_fail(a.tag, "no column starts it, so its run was never tried")
 
 
